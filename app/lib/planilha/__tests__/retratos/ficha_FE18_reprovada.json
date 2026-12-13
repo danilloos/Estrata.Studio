@@ -1,0 +1,207 @@
+{
+  "propriedades": {"temDataCriacao":true,"criador":"Estrata.Studio","ultimoModificadoPor":"Unknown"},
+  "fontePadrao": {"nome":"Calibri","tamanho":11},
+  "nomesDefinidos": [],
+  "abas": [
+    {
+      "nome": "Ficha",
+      "padrao": {"alturaLinha":15},
+      "colunas": [{"de":"A","ate":"A","largura":38},{"de":"B","ate":"D","largura":24}],
+      "linhas": [
+        {"n":1,"estilo":{"negrito":true,"tamanho":13,"corFonte":"#FFFFFF","preenchimento":"#1F3A5F"}},
+        {"n":4,"estilo":{"negrito":true,"corFonte":"#1F3A5F"}},
+        {"n":21,"estilo":{"negrito":true,"corFonte":"#1F3A5F"}},
+        {"n":26,"estilo":{"negrito":true,"corFonte":"#1F3A5F"}},
+        {"n":29,"estilo":{"negrito":true,"corFonte":"#1F3A5F"}}
+      ],
+      "celulas": [
+        {
+          "end": "A1",
+          "tipo": "texto",
+          "valor": "FE18 — Controle de Temperatura de Insumos e da Mistura — Usina",
+          "estilo": {"negrito":true,"tamanho":13,"corFonte":"#FFFFFF","preenchimento":"#1F3A5F"}
+        },
+        {
+          "end": "B1",
+          "tipo": "vazia",
+          "estilo": {"negrito":true,"tamanho":13,"corFonte":"#FFFFFF","preenchimento":"#1F3A5F"}
+        },
+        {
+          "end": "C1",
+          "tipo": "vazia",
+          "estilo": {"negrito":true,"tamanho":13,"corFonte":"#FFFFFF","preenchimento":"#1F3A5F"}
+        },
+        {
+          "end": "D1",
+          "tipo": "vazia",
+          "estilo": {"negrito":true,"tamanho":13,"corFonte":"#FFFFFF","preenchimento":"#1F3A5F"}
+        },
+        {
+          "end": "A2",
+          "tipo": "texto",
+          "valor": "Norma: DNIT 031/2024-ES; ABNT NBR 15184:2021 (curva viscosidade–temperatura)"
+        },
+        {"end":"A4","tipo":"texto","valor":"Identificação","estilo":{"negrito":true,"corFonte":"#1F3A5F"}},
+        {"end":"A5","tipo":"texto","valor":"Código"},
+        {"end":"B5","tipo":"texto","valor":"PCS-000042"},
+        {"end":"A6","tipo":"texto","valor":"Unidade"},
+        {"end":"B6","tipo":"texto","valor":"Unidade A"},
+        {"end":"A7","tipo":"texto","valor":"Obra"},
+        {"end":"B7","tipo":"texto","valor":"Obra Teste"},
+        {"end":"A8","tipo":"texto","valor":"Contrato"},
+        {"end":"B8","tipo":"texto","valor":"C-1"},
+        {"end":"A9","tipo":"texto","valor":"Rodovia"},
+        {"end":"B9","tipo":"texto","valor":"BR-116"},
+        {"end":"A10","tipo":"texto","valor":"Pista"},
+        {"end":"B10","tipo":"texto","valor":"—"},
+        {"end":"A11","tipo":"texto","valor":"Estaca / km"},
+        {"end":"B11","tipo":"texto","valor":"km 10+200"},
+        {"end":"A12","tipo":"texto","valor":"Faixa"},
+        {"end":"B12","tipo":"texto","valor":"—"},
+        {"end":"A13","tipo":"texto","valor":"Posição"},
+        {"end":"B13","tipo":"texto","valor":"—"},
+        {"end":"A14","tipo":"texto","valor":"Registro"},
+        {"end":"B14","tipo":"texto","valor":"R-1"},
+        {"end":"A15","tipo":"texto","valor":"Data da coleta"},
+        {"end":"B15","tipo":"texto","valor":"01/12/2026"},
+        {"end":"A16","tipo":"texto","valor":"Data do ensaio"},
+        {"end":"B16","tipo":"texto","valor":"02/12/2026"},
+        {"end":"A17","tipo":"texto","valor":"Hora do ensaio"},
+        {"end":"B17","tipo":"texto","valor":"—"},
+        {"end":"A18","tipo":"texto","valor":"Status"},
+        {"end":"B18","tipo":"texto","valor":"Reprovado"},
+        {"end":"A19","tipo":"texto","valor":"Versão"},
+        {"end":"B19","tipo":"numero","valor":1},
+        {"end":"A21","tipo":"texto","valor":"Atributos","estilo":{"negrito":true,"corFonte":"#1F3A5F"}},
+        {"end":"A22","tipo":"texto","valor":"Executor"},
+        {"end":"B22","tipo":"texto","valor":"texto executor"},
+        {"end":"A23","tipo":"texto","valor":"Tipo de agregado"},
+        {"end":"B23","tipo":"texto","valor":"Basáltico"},
+        {"end":"A24","tipo":"texto","valor":"Temperatura de projeto da mistura (°C)"},
+        {"end":"B24","tipo":"numero","valor":1.1},
+        {"end":"A26","tipo":"texto","valor":"Motivo da reprovação","estilo":{"negrito":true,"corFonte":"#1F3A5F"}},
+        {"end":"A27","tipo":"texto","valor":"Temperatura fora da faixa em 2 registros."},
+        {"end":"A29","tipo":"texto","valor":"Inconsistências","estilo":{"negrito":true,"corFonte":"#1F3A5F"}},
+        {"end":"A30","tipo":"texto","valor":"erro"},
+        {"end":"B30","tipo":"texto","valor":"Acima do limite."},
+        {"end":"A31","tipo":"texto","valor":"aviso"},
+        {"end":"B31","tipo":"texto","valor":"Intervalo irregular."}
+      ],
+      "mesclagens": ["A1:D1"],
+      "congelado": null,
+      "filtro": null,
+      "validacoes": []
+    },
+    {
+      "nome": "Registros de temperatura",
+      "padrao": {"alturaLinha":15},
+      "colunas": [{"de":"A","ate":"P","largura":16}],
+      "linhas": [{"n":1,"estilo":{"negrito":true,"preenchimento":"#E8EEF5"}}],
+      "celulas": [
+        {"end":"A1","tipo":"texto","valor":"#","estilo":{"negrito":true,"preenchimento":"#E8EEF5"}},
+        {"end":"B1","tipo":"texto","valor":"Registro nº","estilo":{"negrito":true,"preenchimento":"#E8EEF5"}},
+        {"end":"C1","tipo":"texto","valor":"Hora","estilo":{"negrito":true,"preenchimento":"#E8EEF5"}},
+        {
+          "end": "D1",
+          "tipo": "texto",
+          "valor": "Temp. ligante — tanque (°C)",
+          "estilo": {"negrito":true,"preenchimento":"#E8EEF5"}
+        },
+        {
+          "end": "E1",
+          "tipo": "texto",
+          "valor": "Temp. ligante — bomba dosadora (°C)",
+          "estilo": {"negrito":true,"preenchimento":"#E8EEF5"}
+        },
+        {
+          "end": "F1",
+          "tipo": "texto",
+          "valor": "Temp. agregado — saída secador (°C)",
+          "estilo": {"negrito":true,"preenchimento":"#E8EEF5"}
+        },
+        {"end":"G1","tipo":"texto","valor":"Placa do caminhão","estilo":{"negrito":true,"preenchimento":"#E8EEF5"}},
+        {
+          "end": "H1",
+          "tipo": "texto",
+          "valor": "Temp. mistura — 1ª leitura (°C)",
+          "estilo": {"negrito":true,"preenchimento":"#E8EEF5"}
+        },
+        {
+          "end": "I1",
+          "tipo": "texto",
+          "valor": "Temp. mistura — 2ª leitura (°C)",
+          "estilo": {"negrito":true,"preenchimento":"#E8EEF5"}
+        },
+        {
+          "end": "J1",
+          "tipo": "texto",
+          "valor": "Temp. mistura — 3ª leitura (°C)",
+          "estilo": {"negrito":true,"preenchimento":"#E8EEF5"}
+        },
+        {
+          "end": "K1",
+          "tipo": "texto",
+          "valor": "Temp. mistura — média (°C)",
+          "estilo": {"negrito":true,"preenchimento":"#E8EEF5"}
+        },
+        {
+          "end": "L1",
+          "tipo": "texto",
+          "valor": "Temp. mistura — status (tolerância configurada)",
+          "estilo": {"negrito":true,"preenchimento":"#E8EEF5"}
+        },
+        {
+          "end": "M1",
+          "tipo": "texto",
+          "valor": "Umidade da mistura (%)",
+          "estilo": {"negrito":true,"preenchimento":"#E8EEF5"}
+        },
+        {
+          "end": "N1",
+          "tipo": "texto",
+          "valor": "Umidade — status (umidade máxima configurada)",
+          "estilo": {"negrito":true,"preenchimento":"#E8EEF5"}
+        },
+        {"end":"O1","tipo":"texto","valor":"Hora de saída","estilo":{"negrito":true,"preenchimento":"#E8EEF5"}},
+        {"end":"P1","tipo":"texto","valor":"Local de aplicação","estilo":{"negrito":true,"preenchimento":"#E8EEF5"}},
+        {"end":"A2","tipo":"numero","valor":1},
+        {"end":"B2","tipo":"texto","valor":"registro 1"},
+        {"end":"C2","tipo":"texto","valor":"08:30"},
+        {"end":"D2","tipo":"numero","valor":1.47},
+        {"end":"E2","tipo":"numero","valor":1.84},
+        {"end":"F2","tipo":"numero","valor":2.21},
+        {"end":"G2","tipo":"texto","valor":"placa_caminhao 1"},
+        {"end":"H2","tipo":"numero","valor":2.58},
+        {"end":"I2","tipo":"numero","valor":2.95},
+        {"end":"J2","tipo":"numero","valor":3.32},
+        {"end":"K2","tipo":"numero","valor":2.9499999999999997},
+        {"end":"L2","tipo":"texto","valor":"—"},
+        {"end":"M2","tipo":"numero","valor":3.69},
+        {"end":"N2","tipo":"texto","valor":"—"},
+        {"end":"O2","tipo":"texto","valor":"08:30"},
+        {"end":"P2","tipo":"texto","valor":"local_aplicacao 1"},
+        {"end":"A3","tipo":"numero","valor":2},
+        {"end":"B3","tipo":"texto","valor":"registro 2"},
+        {"end":"C3","tipo":"texto","valor":"09:30"},
+        {"end":"D3","tipo":"numero","valor":4.06},
+        {"end":"E3","tipo":"numero","valor":4.43},
+        {"end":"F3","tipo":"numero","valor":4.8},
+        {"end":"G3","tipo":"texto","valor":"placa_caminhao 2"},
+        {"end":"H3","tipo":"numero","valor":5.17},
+        {"end":"I3","tipo":"numero","valor":5.54},
+        {"end":"J3","tipo":"numero","valor":5.91},
+        {"end":"K3","tipo":"numero","valor":5.54},
+        {"end":"L3","tipo":"texto","valor":"—"},
+        {"end":"M3","tipo":"numero","valor":6.28},
+        {"end":"N3","tipo":"texto","valor":"—"},
+        {"end":"O3","tipo":"texto","valor":"09:30"},
+        {"end":"P3","tipo":"texto","valor":"local_aplicacao 2"}
+      ],
+      "mesclagens": [],
+      "congelado": {"linhas":1,"colunas":0},
+      "filtro": null,
+      "validacoes": []
+    }
+  ],
+  "partesExtras": []
+}

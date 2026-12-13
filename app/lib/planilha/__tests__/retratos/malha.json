@@ -1,0 +1,132 @@
+{
+  "propriedades": {"temDataCriacao":true,"criador":"Estrata.Studio","ultimoModificadoPor":"Unknown"},
+  "fontePadrao": {"nome":"Calibri","tamanho":11},
+  "nomesDefinidos": [],
+  "abas": [
+    {
+      "nome": "Malha",
+      "padrao": {"alturaLinha":15},
+      "colunas": [
+        {"de":"A","ate":"D","largura":10},
+        {"de":"E","ate":"E","largura":11},
+        {"de":"F","ate":"F","largura":21},
+        {"de":"G","ate":"G","largura":16},
+        {"de":"H","ate":"H","largura":10},
+        {"de":"I","ate":"I","largura":18},
+        {"de":"J","ate":"J","largura":13},
+        {"de":"K","ate":"K","largura":15},
+        {"de":"L","ate":"L","largura":24},
+        {"de":"M","ate":"M","largura":10},
+        {"de":"N","ate":"N","largura":19},
+        {"de":"O","ate":"O","largura":10},
+        {"de":"P","ate":"P","largura":17},
+        {"de":"Q","ate":"Q","largura":11},
+        {"de":"R","ate":"R","largura":15},
+        {"de":"S","ate":"S","largura":12},
+        {"de":"T","ate":"T","largura":19},
+        {"de":"U","ate":"U","largura":20},
+        {"de":"V","ate":"V","largura":25},
+        {"de":"W","ate":"W","largura":19},
+        {"de":"X","ate":"Y","largura":16}
+      ],
+      "linhas": [{"n":1,"estilo":{"negrito":true}}],
+      "celulas": [
+        {"end":"A1","tipo":"texto","valor":"Rodovia","estilo":{"negrito":true}},
+        {"end":"B1","tipo":"texto","valor":"UF","estilo":{"negrito":true}},
+        {"end":"C1","tipo":"texto","valor":"Km","estilo":{"negrito":true}},
+        {"end":"D1","tipo":"texto","valor":"Latitude","estilo":{"negrito":true}},
+        {"end":"E1","tipo":"texto","valor":"Longitude","estilo":{"negrito":true}},
+        {"end":"F1","tipo":"texto","valor":"Rodovia coincidente","estilo":{"negrito":true}},
+        {"end":"G1","tipo":"texto","valor":"Km coincidente","estilo":{"negrito":true}},
+        {"end":"H1","tipo":"texto","valor":"Estado","estilo":{"negrito":true}},
+        {"end":"I1","tipo":"texto","valor":"Trecho de origem","estilo":{"negrito":true}},
+        {"end":"J1","tipo":"texto","valor":"Pista Atual","estilo":{"negrito":true}},
+        {"end":"K1","tipo":"texto","valor":"Pista Pós-PER","estilo":{"negrito":true}},
+        {"end":"L1","tipo":"texto","valor":"Acostamento Atual (TH)","estilo":{"negrito":true}},
+        {"end":"M1","tipo":"texto","valor":"Zona","estilo":{"negrito":true}},
+        {"end":"N1","tipo":"texto","valor":"Sobre Ponte (OAE)","estilo":{"negrito":true}},
+        {"end":"O1","tipo":"texto","valor":"TH","estilo":{"negrito":true}},
+        {"end":"P1","tipo":"texto","valor":"Zona de projeto","estilo":{"negrito":true}},
+        {"end":"Q1","tipo":"texto","valor":"Município","estilo":{"negrito":true}},
+        {"end":"R1","tipo":"texto","valor":"Km SNV (DNIT)","estilo":{"negrito":true}},
+        {"end":"S1","tipo":"texto","valor":"Trecho SNV","estilo":{"negrito":true}},
+        {"end":"T1","tipo":"texto","valor":"Obra PER Prevista","estilo":{"negrito":true}},
+        {"end":"U1","tipo":"texto","valor":"Obra PER - Sentido","estilo":{"negrito":true}},
+        {"end":"V1","tipo":"texto","valor":"Ano Previsto (Obra PER)","estilo":{"negrito":true}},
+        {"end":"W1","tipo":"texto","valor":"Prazo de Execução","estilo":{"negrito":true}},
+        {"end":"X1","tipo":"texto","valor":"Anotação livre","estilo":{"negrito":true}},
+        {"end":"Y1","tipo":"texto","valor":"Situação (SNV)","estilo":{"negrito":true}},
+        {"end":"A2","tipo":"texto","valor":"BR-000/XX"},
+        {"end":"B2","tipo":"texto","valor":"XX"},
+        {"end":"C2","tipo":"texto","valor":"422+500"},
+        {"end":"D2","tipo":"numero","valor":-12.2229857134},
+        {"end":"E2","tipo":"numero","valor":-38.9652694832},
+        {"end":"L2","tipo":"texto","valor":"Sim"},
+        {"end":"M2","tipo":"texto","valor":"Rural"},
+        {"end":"R2","tipo":"numero","valor":422.871},
+        {"end":"X2","tipo":"texto","valor":"texto com espaço  duplo"},
+        {"end":"Y2","tipo":"texto","valor":"Divergente (>100 m ou >150 m)"},
+        {"end":"A3","tipo":"texto","valor":"BR-000/XX"},
+        {"end":"B3","tipo":"texto","valor":"XX"},
+        {"end":"C3","tipo":"texto","valor":"422+600"},
+        {"end":"D3","tipo":"numero","valor":-12.224},
+        {"end":"E3","tipo":"numero","valor":-38.965},
+        {"end":"F3","tipo":"texto","valor":"BR-999/XX"},
+        {"end":"G3","tipo":"texto","valor":"12+250"},
+        {"end":"M3","tipo":"texto","valor":"Urbana"},
+        {"end":"A4","tipo":"texto","valor":"BR-111/YY"},
+        {"end":"B4","tipo":"texto","valor":"YY"},
+        {"end":"C4","tipo":"texto","valor":"0+000"},
+        {"end":"D4","tipo":"numero","valor":-10.5},
+        {"end":"E4","tipo":"numero","valor":-40.5},
+        {"end":"L4","tipo":"texto","valor":"Não"},
+        {"end":"X4","tipo":"texto","valor":"=1+1"}
+      ],
+      "mesclagens": [],
+      "congelado": {"linhas":1,"colunas":0},
+      "filtro": null,
+      "validacoes": []
+    },
+    {
+      "nome": "Instruções",
+      "padrao": {"alturaLinha":15},
+      "colunas": [{"de":"A","ate":"A","largura":120}],
+      "linhas": [{"n":1,"estilo":{"negrito":true}}],
+      "celulas": [
+        {"end":"A1","tipo":"texto","valor":"Como editar esta planilha","estilo":{"negrito":true}},
+        {"end":"A2","tipo":"texto","valor":""},
+        {
+          "end": "A3",
+          "tipo": "texto",
+          "valor": "1. Cada linha é um marco quilométrico da malha. A chave é Rodovia + Km — não altere essas duas colunas."
+        },
+        {
+          "end": "A4",
+          "tipo": "texto",
+          "valor": "2. Latitude, Longitude, Rodovia coincidente e Km coincidente são somente leitura: para mudar a posição ou o endereço de um marco, reimporte o KMZ."
+        },
+        {
+          "end": "A5",
+          "tipo": "texto",
+          "valor": "3. Edite livremente as demais colunas. Célula vazia APAGA o valor daquele campo."
+        },
+        {
+          "end": "A6",
+          "tipo": "texto",
+          "valor": "4. Pode acrescentar colunas: cada coluna nova vira um campo extra do marco."
+        },
+        {
+          "end": "A7",
+          "tipo": "texto",
+          "valor": "5. Linhas de marcos que não existem na malha são recusadas — marcos novos entram pelo KMZ."
+        },
+        {"end":"A8","tipo":"texto","valor":"6. Ao reimportar, o sistema mostra tudo o que vai mudar antes de gravar."}
+      ],
+      "mesclagens": [],
+      "congelado": null,
+      "filtro": null,
+      "validacoes": []
+    }
+  ],
+  "partesExtras": []
+}

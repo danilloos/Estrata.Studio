@@ -3,7 +3,7 @@ import JSZip from "jszip";
 /**
  * Conferência do CONTEÚDO de um .xlsx enviado por usuário, antes de entregá-lo à biblioteca de Excel.
  *
- * `verificarZip` (lib/sondagem/planilha_xlsx.ts) já barra bomba de compressão (tamanho inflado de
+ * `verificarZip` (lib/planilha/zip.ts, chamada pelos dois leitores) já barra bomba de compressão (tamanho inflado de
  * verdade, entradas, sobreposição). Ela não olha o XML: um arquivo de ~38 KB com
  * `<mergeCell ref="A1:XFD1048576"/>` passa por ela e o ExcelJS esgota a memória ao expandir a faixa
  * célula a célula. Aqui o XML é varrido por expressão regular (sem árvore DOM) e o arquivo é
