@@ -3,14 +3,12 @@ import ExcelJS from "exceljs";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { COLUNAS, cabecalhoDaColuna, lerPlanilhaSondagens } from "@/lib/domain/sondagem/planilha";
+import { ErroPlanilhaSondagens, lerArquivoSondagens, textoDaCelula } from "../planilha_xlsx";
 import {
-  ErroPlanilhaSondagens,
   IMPORTACAO_MAX_DESCOMPACTADO_BYTES,
   IMPORTACAO_MAX_ENTRADA_BYTES,
-  lerArquivoSondagens,
-  textoDaCelula,
   verificarZip,
-} from "../planilha_xlsx";
+} from "@/lib/planilha/zip";
 
 async function montar(montador: (wb: ExcelJS.Workbook) => void): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();

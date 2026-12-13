@@ -1,0 +1,1541 @@
+{
+  "propriedades": {"temDataCriacao":true,"criador":"Estrata.Studio","ultimoModificadoPor":"Unknown"},
+  "fontePadrao": {"nome":"Calibri","tamanho":11},
+  "nomesDefinidos": [],
+  "abas": [
+    {
+      "nome": "LOCA",
+      "padrao": {"alturaLinha":15},
+      "colunas": [
+        {"de":"A","ate":"B","largura":14},
+        {"de":"C","ate":"C","largura":17.6},
+        {"de":"D","ate":"D","largura":16.8},
+        {"de":"E","ate":"E","largura":17.6},
+        {"de":"F","ate":"F","largura":24.8},
+        {"de":"G","ate":"H","largura":14},
+        {"de":"I","ate":"I","largura":16},
+        {"de":"J","ate":"J","largura":21.6},
+        {"de":"K","ate":"K","largura":25.6},
+        {"de":"L","ate":"L","largura":18.4},
+        {"de":"M","ate":"M","largura":20.8},
+        {"de":"N","ate":"N","largura":34},
+        {"de":"O","ate":"O","largura":33.6},
+        {"de":"P","ate":"P","largura":20.8},
+        {"de":"Q","ate":"Q","largura":21.6},
+        {"de":"R","ate":"R","largura":24},
+        {"de":"S","ate":"S","largura":20},
+        {"de":"T","ate":"T","largura":28},
+        {"de":"U","ate":"U","largura":24.8},
+        {"de":"V","ate":"W","largura":26.4},
+        {"de":"X","ate":"Y","largura":31.2},
+        {"de":"Z","ate":"Z","largura":17.6},
+        {"de":"AA","ate":"AA","largura":24},
+        {"de":"AB","ate":"AB","largura":25.6},
+        {"de":"AC","ate":"AC","largura":26.4},
+        {"de":"AD","ate":"AD","largura":15.2},
+        {"de":"AE","ate":"AE","largura":14},
+        {"de":"AF","ate":"AF","largura":14.4},
+        {"de":"AG","ate":"AG","largura":30.4},
+        {"de":"AH","ate":"AH","largura":23.2},
+        {"de":"AI","ate":"AI","largura":32},
+        {"de":"AJ","ate":"AK","largura":20},
+        {"de":"AL","ate":"AM","largura":18.4},
+        {"de":"AN","ate":"AN","largura":21.6},
+        {"de":"AO","ate":"AO","largura":14},
+        {"de":"AP","ate":"AP","largura":24.8},
+        {"de":"AQ","ate":"AQ","largura":15.2},
+        {"de":"AR","ate":"AR","largura":16},
+        {"de":"AS","ate":"AS","largura":16.8},
+        {"de":"AT","ate":"AT","largura":20.8},
+        {"de":"AU","ate":"AU","largura":16.8}
+      ],
+      "linhas": [
+        {"n":1,"altura":34,"estilo":{"negrito":true,"corFonte":"#FFFFFF","alinhamentoV":"center","quebraTexto":true}}
+      ],
+      "celulas": [
+        {
+          "end": "A1",
+          "tipo": "texto",
+          "valor": "Furo (LOCA_ID)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#045820","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "B1",
+          "tipo": "texto",
+          "valor": "Tipo (LOCA_TYPE)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#045820","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "C1",
+          "tipo": "texto",
+          "valor": "Finalidade (LOCA_PURP)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "D1",
+          "tipo": "texto",
+          "valor": "Executora (LOCA_CONT)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "E1",
+          "tipo": "texto",
+          "valor": "Laboratório (LOCA_LAB)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "F1",
+          "tipo": "texto",
+          "valor": "Responsável técnico (LOCA_RESP)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "G1",
+          "tipo": "texto",
+          "valor": "CREA (LOCA_CREA)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "H1",
+          "tipo": "texto",
+          "valor": "ART (LOCA_ART)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "I1",
+          "tipo": "texto",
+          "valor": "Sondador (LOCA_DRLR)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "J1",
+          "tipo": "texto",
+          "valor": "Nº do documento (LOCA_DOCN)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "K1",
+          "tipo": "texto",
+          "valor": "Revisão do documento (LOCA_DOCR)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "L1",
+          "tipo": "texto",
+          "valor": "Contrato / OS (LOCA_OS)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "M1",
+          "tipo": "texto",
+          "valor": "Origem do dado (LOCA_SRCE)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "N1",
+          "tipo": "texto",
+          "valor": "Lote / projeto / contrato da origem (LOCA_SRCR)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "O1",
+          "tipo": "texto",
+          "valor": "Data do documento (referência) (LOCA_DOCD)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "P1",
+          "tipo": "texto",
+          "valor": "Data de início (LOCA_STAR)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "Q1",
+          "tipo": "texto",
+          "valor": "Data de término (LOCA_ENDD)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "R1",
+          "tipo": "texto",
+          "valor": "Prof. programada m (LOCA_PDEP)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "S1",
+          "tipo": "texto",
+          "valor": "Prof. final m (LOCA_FDEP)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#045820","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "T1",
+          "tipo": "texto",
+          "valor": "Critério de paralisação (LOCA_STOP)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "U1",
+          "tipo": "texto",
+          "valor": "Obs. da paralisação (LOCA_STOO)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "V1",
+          "tipo": "texto",
+          "valor": "Revestimento diâm. mm (LOCA_CASD)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "W1",
+          "tipo": "texto",
+          "valor": "Revestimento compr. m (LOCA_CASL)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "X1",
+          "tipo": "texto",
+          "valor": "Amostrador diâm. externo mm (LOCA_SMPE)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "Y1",
+          "tipo": "texto",
+          "valor": "Amostrador diâm. interno mm (LOCA_SMPI)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "Z1",
+          "tipo": "texto",
+          "valor": "Martelo kg (LOCA_HAMW)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "AA1",
+          "tipo": "texto",
+          "valor": "Altura de queda cm (LOCA_HAMH)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "AB1",
+          "tipo": "texto",
+          "valor": "Sistema de percussão (LOCA_HAMS)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "AC1",
+          "tipo": "texto",
+          "valor": "Diâmetro do trado pol (LOCA_AUGD)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "AD1",
+          "tipo": "texto",
+          "valor": "Rodovia (LOCA_ROAD)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "AE1",
+          "tipo": "texto",
+          "valor": "Km (LOCA_CNGE)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "AF1",
+          "tipo": "texto",
+          "valor": "Km SNV (LOCA_CSNV)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "AG1",
+          "tipo": "texto",
+          "valor": "Km estimado por correlação (LOCA_CEST)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "AH1",
+          "tipo": "texto",
+          "valor": "Estaca de projeto (LOCA_STAC)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "AI1",
+          "tipo": "texto",
+          "valor": "Referencial do estaqueamento (LOCA_STRF)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "AJ1",
+          "tipo": "texto",
+          "valor": "Lado ou faixa (LOCA_SIDE)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "AK1",
+          "tipo": "texto",
+          "valor": "Afastamento m (LOCA_OFFS)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "AL1",
+          "tipo": "texto",
+          "valor": "UTM leste m (LOCA_NATE)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "AM1",
+          "tipo": "texto",
+          "valor": "UTM norte m (LOCA_NATN)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "AN1",
+          "tipo": "texto",
+          "valor": "Zona (fuso) UTM (LOCA_ZONE)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "AO1",
+          "tipo": "texto",
+          "valor": "Datum (LOCA_DATM)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "AP1",
+          "tipo": "texto",
+          "valor": "Fuso/datum inferido (LOCA_DATI)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "AQ1",
+          "tipo": "texto",
+          "valor": "Latitude (LOCA_LAT)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "AR1",
+          "tipo": "texto",
+          "valor": "Longitude (LOCA_LON)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "AS1",
+          "tipo": "texto",
+          "valor": "Cota boca m (LOCA_GL)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "AT1",
+          "tipo": "texto",
+          "valor": "Origem da cota (LOCA_GLOR)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "AU1",
+          "tipo": "texto",
+          "valor": "Observação (LOCA_REM)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {"end":"A2","tipo":"texto","valor":"EXEMPLO-SP-01"},
+        {"end":"B2","tipo":"texto","valor":"SP"},
+        {"end":"D2","tipo":"texto","valor":"Geotécnica Exemplo Ltda"},
+        {"end":"F2","tipo":"texto","valor":"Eng. Fulano de Tal"},
+        {"end":"G2","tipo":"texto","valor":"CREA-BA 000000"},
+        {"end":"H2","tipo":"texto","valor":"ART 0000000"},
+        {"end":"P2","tipo":"texto","valor":"03/02/2026"},
+        {"end":"Q2","tipo":"texto","valor":"04/02/2026"},
+        {"end":"R2","tipo":"texto","valor":"12"},
+        {"end":"S2","tipo":"texto","valor":"10,45"},
+        {"end":"T2","tipo":"texto","valor":"Limite de N-SPT (NBR 6484)"},
+        {"end":"Z2","tipo":"texto","valor":"65"},
+        {"end":"AA2","tipo":"texto","valor":"75"},
+        {"end":"AB2","tipo":"texto","valor":"manual"},
+        {"end":"AD2","tipo":"texto","valor":"BR-116/BA"},
+        {"end":"AE2","tipo":"texto","valor":"56+300"},
+        {"end":"AJ2","tipo":"texto","valor":"LD"},
+        {"end":"AK2","tipo":"texto","valor":"8"},
+        {"end":"AS2","tipo":"texto","valor":"812,3"},
+        {"end":"AT2","tipo":"texto","valor":"levantamento RN"},
+        {"end":"AU2","tipo":"texto","valor":"Exemplo: apague esta linha."},
+        {"end":"A3","tipo":"texto","valor":"EXEMPLO-TR-01"},
+        {"end":"B3","tipo":"texto","valor":"TR"},
+        {"end":"S3","tipo":"texto","valor":"3"},
+        {"end":"AC3","tipo":"texto","valor":"4"},
+        {"end":"AD3","tipo":"texto","valor":"BR-116/BA"},
+        {"end":"AE3","tipo":"texto","valor":"57,1"},
+        {"end":"AJ3","tipo":"texto","valor":"LE"},
+        {"end":"AK3","tipo":"texto","valor":"5"},
+        {"end":"A4","tipo":"texto","valor":"EXEMPLO-PI-01"},
+        {"end":"B4","tipo":"texto","valor":"PI"},
+        {"end":"S4","tipo":"texto","valor":"1,5"},
+        {"end":"AD4","tipo":"texto","valor":"BR-116/BA"},
+        {"end":"AE4","tipo":"texto","valor":"58+000"},
+        {"end":"AL4","tipo":"texto","valor":"485284,0024"},
+        {"end":"AM4","tipo":"texto","valor":"8291327,5"},
+        {"end":"AN4","tipo":"texto","valor":"23"},
+        {"end":"AO4","tipo":"texto","valor":"SIRGAS 2000"},
+        {"end":"A5","tipo":"texto","valor":"EXEMPLO-PP-01"},
+        {"end":"B5","tipo":"texto","valor":"PP"},
+        {"end":"S5","tipo":"texto","valor":"0,8"},
+        {"end":"AD5","tipo":"texto","valor":"BR-116/BA"},
+        {"end":"AE5","tipo":"texto","valor":"59+200"},
+        {"end":"AJ5","tipo":"texto","valor":"eixo"},
+        {"end":"A6","tipo":"texto","valor":"EXEMPLO-RT-01"},
+        {"end":"B6","tipo":"texto","valor":"RT"},
+        {"end":"S6","tipo":"texto","valor":"15"},
+        {"end":"AD6","tipo":"texto","valor":"BR-324/BA"},
+        {"end":"AE6","tipo":"texto","valor":"10+500"},
+        {"end":"AQ6","tipo":"texto","valor":"-12,9714"},
+        {"end":"AR6","tipo":"texto","valor":"-38,5014"},
+        {"end":"A7","tipo":"texto","valor":"EXEMPLO-MI-01"},
+        {"end":"B7","tipo":"texto","valor":"MI"},
+        {"end":"S7","tipo":"texto","valor":"12"},
+        {"end":"AD7","tipo":"texto","valor":"BR-116/BA"},
+        {"end":"AE7","tipo":"texto","valor":"60+000"},
+        {"end":"AJ7","tipo":"texto","valor":"LD"},
+        {"end":"AK7","tipo":"texto","valor":"10"},
+        {"end":"A8","tipo":"texto","valor":"EXEMPLO-DCP-01"},
+        {"end":"B8","tipo":"texto","valor":"DCP"},
+        {"end":"J8","tipo":"texto","valor":"Vol. 3B Estudos Geotécnicos"},
+        {"end":"M8","tipo":"texto","valor":"acervo DNIT"},
+        {"end":"N8","tipo":"texto","valor":"DNIT BR-116/BA Lote 04"},
+        {"end":"O8","tipo":"texto","valor":"01/12/2017"},
+        {"end":"S8","tipo":"texto","valor":"0,8"},
+        {"end":"AD8","tipo":"texto","valor":"BR-116/BA"},
+        {"end":"AE8","tipo":"texto","valor":"291,193"},
+        {"end":"AF8","tipo":"texto","valor":"291,193"},
+        {"end":"AG8","tipo":"texto","valor":"Sim"},
+        {"end":"AH8","tipo":"texto","valor":"824+00"},
+        {"end":"AI8","tipo":"texto","valor":"Projeto DNIT Lote 04 — eixo"},
+        {"end":"AJ8","tipo":"texto","valor":"LD"}
+      ],
+      "mesclagens": [],
+      "congelado": {"linhas":1,"colunas":0},
+      "filtro": null,
+      "validacoes": [
+        {
+          "tipo": "list",
+          "permitirVazio": true,
+          "mostrarErro": false,
+          "lista": ["concessão","acervo DNIT","acervo de terceiro"],
+          "faixas": ["M2:M1000"]
+        },
+        {
+          "tipo": "list",
+          "permitirVazio": true,
+          "mostrarErro": false,
+          "lista": ["LD","LE","eixo","canteiro"],
+          "faixas": ["AJ2:AJ1000"]
+        },
+        {
+          "tipo": "list",
+          "permitirVazio": true,
+          "mostrarErro": false,
+          "lista": ["levantamento RN","arbitrária","cota do boletim"],
+          "faixas": ["AT2:AT1000"]
+        },
+        {
+          "tipo": "list",
+          "permitirVazio": true,
+          "mostrarErro": false,
+          "lista": ["manual","automático"],
+          "faixas": ["AB2:AB1000"]
+        },
+        {
+          "tipo": "list",
+          "permitirVazio": true,
+          "mostrarErro": false,
+          "lista": ["Sim","Não"],
+          "faixas": ["AG2:AG1000","AP2:AP1000"]
+        },
+        {
+          "tipo": "list",
+          "permitirVazio": true,
+          "mostrarErro": false,
+          "lista": ["SIRGAS 2000","SAD69","WGS84"],
+          "faixas": ["AO2:AO1000"]
+        },
+        {
+          "tipo": "list",
+          "permitirVazio": true,
+          "mostrarErro": false,
+          "lista": ["SP","TR","PI","PP","RT","MI","DCP"],
+          "faixas": ["B2:B1000"]
+        }
+      ]
+    },
+    {
+      "nome": "GEOL",
+      "padrao": {"alturaLinha":15},
+      "colunas": [
+        {"de":"A","ate":"A","largura":14},
+        {"de":"B","ate":"B","largura":15.2},
+        {"de":"C","ate":"D","largura":16.8},
+        {"de":"E","ate":"E","largura":15.2},
+        {"de":"F","ate":"F","largura":14},
+        {"de":"G","ate":"G","largura":30.4},
+        {"de":"H","ate":"H","largura":14.4},
+        {"de":"I","ate":"I","largura":24.8},
+        {"de":"J","ate":"J","largura":26.4},
+        {"de":"K","ate":"K","largura":14},
+        {"de":"L","ate":"L","largura":15.2},
+        {"de":"M","ate":"O","largura":14},
+        {"de":"P","ate":"P","largura":21.6},
+        {"de":"Q","ate":"Q","largura":16.8}
+      ],
+      "linhas": [
+        {"n":1,"altura":34,"estilo":{"negrito":true,"corFonte":"#FFFFFF","alinhamentoV":"center","quebraTexto":true}}
+      ],
+      "celulas": [
+        {
+          "end": "A1",
+          "tipo": "texto",
+          "valor": "Furo (LOCA_ID)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#045820","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "B1",
+          "tipo": "texto",
+          "valor": "Prof. de (GEOL_TOP)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#045820","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "C1",
+          "tipo": "texto",
+          "valor": "Prof. até (GEOL_BASE)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#045820","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "D1",
+          "tipo": "texto",
+          "valor": "Descrição (GEOL_DESC)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#045820","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "E1",
+          "tipo": "texto",
+          "valor": "Unidade (GEOL_GEOL)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "F1",
+          "tipo": "texto",
+          "valor": "Cor (GEOL_COL)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "G1",
+          "tipo": "texto",
+          "valor": "Consistência / compacidade (GEOL_CONS)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "H1",
+          "tipo": "texto",
+          "valor": "Origem (GEOL_ORIG)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "I1",
+          "tipo": "texto",
+          "valor": "Função no pavimento (GEOL_PFUN)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "J1",
+          "tipo": "texto",
+          "valor": "Material do pavimento (GEOL_PMAT)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "K1",
+          "tipo": "texto",
+          "valor": "Lente (GEOL_LENS)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "L1",
+          "tipo": "texto",
+          "valor": "Amostra (GEOL_SAMP)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "M1",
+          "tipo": "texto",
+          "valor": "HRB (GEOL_HRB)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "N1",
+          "tipo": "texto",
+          "valor": "SUCS (GEOL_SUCS)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "O1",
+          "tipo": "texto",
+          "valor": "MCT (GEOL_MCT)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "P1",
+          "tipo": "texto",
+          "valor": "Umidade natural % (GEOL_MC)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "Q1",
+          "tipo": "texto",
+          "valor": "Observação (GEOL_REM)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {"end":"A2","tipo":"texto","valor":"EXEMPLO-SP-01"},
+        {"end":"B2","tipo":"texto","valor":"0"},
+        {"end":"C2","tipo":"texto","valor":"1,5"},
+        {"end":"D2","tipo":"texto","valor":"Aterro de argila arenosa marrom"},
+        {"end":"E2","tipo":"texto","valor":"aterro"},
+        {"end":"F2","tipo":"texto","valor":"Marrom"},
+        {"end":"G2","tipo":"texto","valor":"média"},
+        {"end":"H2","tipo":"texto","valor":"aterro"},
+        {"end":"A3","tipo":"texto","valor":"EXEMPLO-SP-01"},
+        {"end":"B3","tipo":"texto","valor":"1,5"},
+        {"end":"C3","tipo":"texto","valor":"10,45"},
+        {"end":"D3","tipo":"texto","valor":"Silte arenoso variegado"},
+        {"end":"E3","tipo":"texto","valor":"residual_maduro"},
+        {"end":"F3","tipo":"texto","valor":"Variegada"},
+        {"end":"G3","tipo":"texto","valor":"medianamente compacta"},
+        {"end":"H3","tipo":"texto","valor":"residual"},
+        {"end":"A4","tipo":"texto","valor":"EXEMPLO-TR-01"},
+        {"end":"B4","tipo":"texto","valor":"0"},
+        {"end":"C4","tipo":"texto","valor":"3"},
+        {"end":"D4","tipo":"texto","valor":"Argila siltosa vermelha"},
+        {"end":"E4","tipo":"texto","valor":"coluvio"},
+        {"end":"F4","tipo":"texto","valor":"Vermelha"},
+        {"end":"G4","tipo":"texto","valor":"rija"},
+        {"end":"H4","tipo":"texto","valor":"transportado"},
+        {"end":"P4","tipo":"texto","valor":"18,2"},
+        {"end":"A5","tipo":"texto","valor":"EXEMPLO-PI-01"},
+        {"end":"B5","tipo":"texto","valor":"0"},
+        {"end":"C5","tipo":"texto","valor":"0,12"},
+        {"end":"D5","tipo":"texto","valor":"Concreto asfáltico"},
+        {"end":"E5","tipo":"texto","valor":"revestimento"},
+        {"end":"H5","tipo":"texto","valor":"pavimento"},
+        {"end":"I5","tipo":"texto","valor":"revestimento"},
+        {"end":"J5","tipo":"texto","valor":"CA"},
+        {"end":"A6","tipo":"texto","valor":"EXEMPLO-PI-01"},
+        {"end":"B6","tipo":"texto","valor":"0,12"},
+        {"end":"C6","tipo":"texto","valor":"1,5"},
+        {"end":"D6","tipo":"texto","valor":"Brita graduada simples"},
+        {"end":"E6","tipo":"texto","valor":"base"},
+        {"end":"H6","tipo":"texto","valor":"pavimento"},
+        {"end":"I6","tipo":"texto","valor":"base"},
+        {"end":"J6","tipo":"texto","valor":"BGS"},
+        {"end":"A7","tipo":"texto","valor":"EXEMPLO-PP-01"},
+        {"end":"B7","tipo":"texto","valor":"0"},
+        {"end":"C7","tipo":"texto","valor":"0,1"},
+        {"end":"D7","tipo":"texto","valor":"Tratamento superficial"},
+        {"end":"H7","tipo":"texto","valor":"pavimento"},
+        {"end":"I7","tipo":"texto","valor":"revestimento"},
+        {"end":"J7","tipo":"texto","valor":"TSD"},
+        {"end":"A8","tipo":"texto","valor":"EXEMPLO-PP-01"},
+        {"end":"B8","tipo":"texto","valor":"0,1"},
+        {"end":"C8","tipo":"texto","valor":"0,8"},
+        {"end":"D8","tipo":"texto","valor":"Solo-brita"},
+        {"end":"H8","tipo":"texto","valor":"pavimento"},
+        {"end":"I8","tipo":"texto","valor":"base"},
+        {"end":"J8","tipo":"texto","valor":"solo-brita"},
+        {"end":"A9","tipo":"texto","valor":"EXEMPLO-RT-01"},
+        {"end":"B9","tipo":"texto","valor":"0"},
+        {"end":"C9","tipo":"texto","valor":"6"},
+        {"end":"D9","tipo":"texto","valor":"Solo residual de gnaisse"},
+        {"end":"E9","tipo":"texto","valor":"saprolito"},
+        {"end":"H9","tipo":"texto","valor":"saprolito"},
+        {"end":"A10","tipo":"texto","valor":"EXEMPLO-RT-01"},
+        {"end":"B10","tipo":"texto","valor":"6"},
+        {"end":"C10","tipo":"texto","valor":"15"},
+        {"end":"D10","tipo":"texto","valor":"Gnaisse pouco alterado"},
+        {"end":"E10","tipo":"texto","valor":"rocha_alterada"},
+        {"end":"H10","tipo":"texto","valor":"rocha alterada"},
+        {"end":"A11","tipo":"texto","valor":"EXEMPLO-MI-01"},
+        {"end":"B11","tipo":"texto","valor":"0"},
+        {"end":"C11","tipo":"texto","valor":"5"},
+        {"end":"D11","tipo":"texto","valor":"Areia argilosa"},
+        {"end":"E11","tipo":"texto","valor":"aluviao"},
+        {"end":"H11","tipo":"texto","valor":"transportado"},
+        {"end":"A12","tipo":"texto","valor":"EXEMPLO-MI-01"},
+        {"end":"B12","tipo":"texto","valor":"5"},
+        {"end":"C12","tipo":"texto","valor":"12"},
+        {"end":"D12","tipo":"texto","valor":"Rocha alterada"},
+        {"end":"E12","tipo":"texto","valor":"rocha_alterada"},
+        {"end":"H12","tipo":"texto","valor":"rocha alterada"},
+        {"end":"A13","tipo":"texto","valor":"EXEMPLO-DCP-01"},
+        {"end":"B13","tipo":"texto","valor":"0"},
+        {"end":"C13","tipo":"texto","valor":"0,8"},
+        {"end":"D13","tipo":"texto","valor":"Subleito argilo-arenoso"},
+        {"end":"H13","tipo":"texto","valor":"pavimento"},
+        {"end":"I13","tipo":"texto","valor":"subleito"},
+        {"end":"L13","tipo":"texto","valor":"EXEMPLO-DCP-01-SL"}
+      ],
+      "mesclagens": [],
+      "congelado": {"linhas":1,"colunas":0},
+      "filtro": null,
+      "validacoes": [
+        {
+          "tipo": "list",
+          "permitirVazio": true,
+          "mostrarErro": false,
+          "lista": ["aterro","transportado","residual","saprolito","rocha alterada","rocha sã","pavimento"],
+          "faixas": ["H2:H1000"]
+        },
+        {
+          "tipo": "list",
+          "permitirVazio": true,
+          "mostrarErro": false,
+          "lista": ["revestimento","base","sub-base","reforço","subleito"],
+          "faixas": ["I2:I1000"]
+        },
+        {"tipo":"list","permitirVazio":true,"mostrarErro":false,"lista":["Sim","Não"],"faixas":["K2:K1000"]}
+      ]
+    },
+    {
+      "nome": "ISPT",
+      "padrao": {"alturaLinha":15},
+      "colunas": [
+        {"de":"A","ate":"A","largura":14},
+        {"de":"B","ate":"B","largura":14.4},
+        {"de":"C","ate":"E","largura":16.8},
+        {"de":"F","ate":"H","largura":22.4},
+        {"de":"I","ate":"I","largura":15.2},
+        {"de":"J","ate":"J","largura":22.4}
+      ],
+      "linhas": [
+        {"n":1,"altura":34,"estilo":{"negrito":true,"corFonte":"#FFFFFF","alinhamentoV":"center","quebraTexto":true}}
+      ],
+      "celulas": [
+        {
+          "end": "A1",
+          "tipo": "texto",
+          "valor": "Furo (LOCA_ID)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#045820","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "B1",
+          "tipo": "texto",
+          "valor": "Prof. m (ISPT_TOP)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#045820","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "C1",
+          "tipo": "texto",
+          "valor": "Golpes 1ª (ISPT_INC1)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "D1",
+          "tipo": "texto",
+          "valor": "Golpes 2ª (ISPT_INC2)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "E1",
+          "tipo": "texto",
+          "valor": "Golpes 3ª (ISPT_INC3)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "F1",
+          "tipo": "texto",
+          "valor": "Penetração 1ª cm (ISPT_PEN1)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "G1",
+          "tipo": "texto",
+          "valor": "Penetração 2ª cm (ISPT_PEN2)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "H1",
+          "tipo": "texto",
+          "valor": "Penetração 3ª cm (ISPT_PEN3)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "I1",
+          "tipo": "texto",
+          "valor": "Amostra (ISPT_SAMP)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "J1",
+          "tipo": "texto",
+          "valor": "Método de avanço (ISPT_METH)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {"end":"A2","tipo":"texto","valor":"EXEMPLO-SP-01"},
+        {"end":"B2","tipo":"texto","valor":"1"},
+        {"end":"C2","tipo":"texto","valor":"2"},
+        {"end":"D2","tipo":"texto","valor":"3"},
+        {"end":"E2","tipo":"texto","valor":"4"},
+        {"end":"J2","tipo":"texto","valor":"TC"},
+        {"end":"A3","tipo":"texto","valor":"EXEMPLO-SP-01"},
+        {"end":"B3","tipo":"texto","valor":"2"},
+        {"end":"C3","tipo":"texto","valor":"3"},
+        {"end":"D3","tipo":"texto","valor":"4"},
+        {"end":"E3","tipo":"texto","valor":"6"},
+        {"end":"J3","tipo":"texto","valor":"TC"},
+        {"end":"A4","tipo":"texto","valor":"EXEMPLO-SP-01"},
+        {"end":"B4","tipo":"texto","valor":"10"},
+        {"end":"C4","tipo":"texto","valor":"20"},
+        {"end":"D4","tipo":"texto","valor":"30"},
+        {"end":"E4","tipo":"texto","valor":"40"},
+        {"end":"F4","tipo":"texto","valor":"15"},
+        {"end":"G4","tipo":"texto","valor":"15"},
+        {"end":"H4","tipo":"texto","valor":"9"},
+        {"end":"J4","tipo":"texto","valor":"lavagem"},
+        {"end":"A5","tipo":"texto","valor":"EXEMPLO-MI-01"},
+        {"end":"B5","tipo":"texto","valor":"1"},
+        {"end":"C5","tipo":"texto","valor":"5"},
+        {"end":"D5","tipo":"texto","valor":"6"},
+        {"end":"E5","tipo":"texto","valor":"8"}
+      ],
+      "mesclagens": [],
+      "congelado": {"linhas":1,"colunas":0},
+      "filtro": null,
+      "validacoes": [{"tipo":"list","permitirVazio":true,"mostrarErro":false,"lista":["TC","TH","lavagem"],"faixas":["J2:J1000"]}]
+    },
+    {
+      "nome": "WSTG",
+      "padrao": {"alturaLinha":15},
+      "colunas": [
+        {"de":"A","ate":"A","largura":14},
+        {"de":"B","ate":"B","largura":21.6},
+        {"de":"C","ate":"D","largura":14},
+        {"de":"E","ate":"E","largura":21.6},
+        {"de":"F","ate":"F","largura":20},
+        {"de":"G","ate":"G","largura":30.4}
+      ],
+      "linhas": [
+        {"n":1,"altura":34,"estilo":{"negrito":true,"corFonte":"#FFFFFF","alinhamentoV":"center","quebraTexto":true}}
+      ],
+      "celulas": [
+        {
+          "end": "A1",
+          "tipo": "texto",
+          "valor": "Furo (LOCA_ID)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#045820","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "B1",
+          "tipo": "texto",
+          "valor": "Tipo de leitura (WSTG_TYPE)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#045820","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "C1",
+          "tipo": "texto",
+          "valor": "Data (WSTG_DATE)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "D1",
+          "tipo": "texto",
+          "valor": "Hora (WSTG_TIME)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "E1",
+          "tipo": "texto",
+          "valor": "NA não encontrado (WSTG_NF)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "F1",
+          "tipo": "texto",
+          "valor": "Prof. do NA m (WSTG_DPTH)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "G1",
+          "tipo": "texto",
+          "valor": "Prof. do furo na leitura m (WSTG_BDEP)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {"end":"A2","tipo":"texto","valor":"EXEMPLO-SP-01"},
+        {"end":"B2","tipo":"texto","valor":"inicial"},
+        {"end":"C2","tipo":"texto","valor":"04/02/2026"},
+        {"end":"D2","tipo":"texto","valor":"08:30"},
+        {"end":"F2","tipo":"texto","valor":"2,1"},
+        {"end":"G2","tipo":"texto","valor":"10,45"},
+        {"end":"A3","tipo":"texto","valor":"EXEMPLO-SP-01"},
+        {"end":"B3","tipo":"texto","valor":"24h"},
+        {"end":"C3","tipo":"texto","valor":"05/02/2026"},
+        {"end":"D3","tipo":"texto","valor":"08:30"},
+        {"end":"F3","tipo":"texto","valor":"1,9"},
+        {"end":"G3","tipo":"texto","valor":"10,45"},
+        {"end":"A4","tipo":"texto","valor":"EXEMPLO-TR-01"},
+        {"end":"B4","tipo":"texto","valor":"inicial"},
+        {"end":"E4","tipo":"texto","valor":"Sim"},
+        {"end":"A5","tipo":"texto","valor":"EXEMPLO-RT-01"},
+        {"end":"B5","tipo":"texto","valor":"inicial"},
+        {"end":"F5","tipo":"texto","valor":"4,2"},
+        {"end":"A6","tipo":"texto","valor":"EXEMPLO-MI-01"},
+        {"end":"B6","tipo":"texto","valor":"inicial"},
+        {"end":"E6","tipo":"texto","valor":"Sim"}
+      ],
+      "mesclagens": [],
+      "congelado": {"linhas":1,"colunas":0},
+      "filtro": null,
+      "validacoes": [
+        {
+          "tipo": "list",
+          "permitirVazio": true,
+          "mostrarErro": false,
+          "lista": ["inicial","24h","outro"],
+          "faixas": ["B2:B1000"]
+        },
+        {"tipo":"list","permitirVazio":true,"mostrarErro":false,"lista":["Sim","Não"],"faixas":["E2:E1000"]}
+      ]
+    },
+    {
+      "nome": "CORE",
+      "padrao": {"alturaLinha":15},
+      "colunas": [
+        {"de":"A","ate":"A","largura":14},
+        {"de":"B","ate":"B","largura":15.2},
+        {"de":"C","ate":"C","largura":16.8},
+        {"de":"D","ate":"D","largura":16},
+        {"de":"E","ate":"E","largura":20},
+        {"de":"F","ate":"F","largura":14},
+        {"de":"G","ate":"G","largura":23.2},
+        {"de":"H","ate":"H","largura":25.6},
+        {"de":"I","ate":"I","largura":16.8}
+      ],
+      "linhas": [
+        {"n":1,"altura":34,"estilo":{"negrito":true,"corFonte":"#FFFFFF","alinhamentoV":"center","quebraTexto":true}}
+      ],
+      "celulas": [
+        {
+          "end": "A1",
+          "tipo": "texto",
+          "valor": "Furo (LOCA_ID)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#045820","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "B1",
+          "tipo": "texto",
+          "valor": "Prof. de (CORE_TOP)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#045820","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "C1",
+          "tipo": "texto",
+          "valor": "Prof. até (CORE_BASE)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#045820","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "D1",
+          "tipo": "texto",
+          "valor": "Diâmetro (CORE_DIAM)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "E1",
+          "tipo": "texto",
+          "valor": "Recuperação % (CORE_PREC)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "F1",
+          "tipo": "texto",
+          "valor": "RQD % (CORE_RQD)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "G1",
+          "tipo": "texto",
+          "valor": "Grau de alteração (CORE_WEAT)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "H1",
+          "tipo": "texto",
+          "valor": "Grau de fraturamento (CORE_FRAC)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "I1",
+          "tipo": "texto",
+          "valor": "Observação (CORE_REM)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {"end":"A2","tipo":"texto","valor":"EXEMPLO-RT-01"},
+        {"end":"B2","tipo":"texto","valor":"6"},
+        {"end":"C2","tipo":"texto","valor":"9"},
+        {"end":"D2","tipo":"texto","valor":"NX"},
+        {"end":"E2","tipo":"texto","valor":"85"},
+        {"end":"F2","tipo":"texto","valor":"40"},
+        {"end":"G2","tipo":"texto","valor":"A2"},
+        {"end":"H2","tipo":"texto","valor":"F3"},
+        {"end":"A3","tipo":"texto","valor":"EXEMPLO-RT-01"},
+        {"end":"B3","tipo":"texto","valor":"9"},
+        {"end":"C3","tipo":"texto","valor":"15"},
+        {"end":"D3","tipo":"texto","valor":"NX"},
+        {"end":"E3","tipo":"texto","valor":"95"},
+        {"end":"F3","tipo":"texto","valor":"75"},
+        {"end":"G3","tipo":"texto","valor":"A1"},
+        {"end":"H3","tipo":"texto","valor":"F2"},
+        {"end":"A4","tipo":"texto","valor":"EXEMPLO-MI-01"},
+        {"end":"B4","tipo":"texto","valor":"5"},
+        {"end":"C4","tipo":"texto","valor":"12"},
+        {"end":"D4","tipo":"texto","valor":"HX"},
+        {"end":"E4","tipo":"texto","valor":"90"},
+        {"end":"F4","tipo":"texto","valor":"60"}
+      ],
+      "mesclagens": [],
+      "congelado": {"linhas":1,"colunas":0},
+      "filtro": null,
+      "validacoes": [
+        {"tipo":"list","permitirVazio":true,"mostrarErro":false,"lista":["A1","A2","A3","A4"],"faixas":["G2:G1000"]},
+        {
+          "tipo": "list",
+          "permitirVazio": true,
+          "mostrarErro": false,
+          "lista": ["F1","F2","F3","F4","F5"],
+          "faixas": ["H2:H1000"]
+        },
+        {
+          "tipo": "list",
+          "permitirVazio": true,
+          "mostrarErro": false,
+          "lista": ["NX","HX","BX","HQ","NQ"],
+          "faixas": ["D2:D1000"]
+        }
+      ]
+    },
+    {
+      "nome": "DPRB",
+      "padrao": {"alturaLinha":15},
+      "colunas": [{"de":"A","ate":"A","largura":14},{"de":"B","ate":"B","largura":28},{"de":"C","ate":"C","largura":21.6}],
+      "linhas": [
+        {"n":1,"altura":34,"estilo":{"negrito":true,"corFonte":"#FFFFFF","alinhamentoV":"center","quebraTexto":true}}
+      ],
+      "celulas": [
+        {
+          "end": "A1",
+          "tipo": "texto",
+          "valor": "Furo (LOCA_ID)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#045820","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "B1",
+          "tipo": "texto",
+          "valor": "Penetração acumulada mm (DPRB_DPTH)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#045820","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "C1",
+          "tipo": "texto",
+          "valor": "Golpes da série (DPRB_BLOW)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#045820","alinhamentoV":"center","quebraTexto":true}
+        },
+        {"end":"A2","tipo":"texto","valor":"EXEMPLO-DCP-01"},
+        {"end":"B2","tipo":"texto","valor":"0"},
+        {"end":"C2","tipo":"texto","valor":"1"},
+        {"end":"A3","tipo":"texto","valor":"EXEMPLO-DCP-01"},
+        {"end":"B3","tipo":"texto","valor":"45"},
+        {"end":"C3","tipo":"texto","valor":"5"},
+        {"end":"A4","tipo":"texto","valor":"EXEMPLO-DCP-01"},
+        {"end":"B4","tipo":"texto","valor":"110"},
+        {"end":"C4","tipo":"texto","valor":"5"}
+      ],
+      "mesclagens": [],
+      "congelado": {"linhas":1,"colunas":0},
+      "filtro": null,
+      "validacoes": []
+    },
+    {
+      "nome": "LAB",
+      "padrao": {"alturaLinha":15},
+      "colunas": [
+        {"de":"A","ate":"B","largura":14},
+        {"de":"C","ate":"C","largura":20},
+        {"de":"D","ate":"D","largura":16.8},
+        {"de":"E","ate":"F","largura":17.6},
+        {"de":"G","ate":"I","largura":20},
+        {"de":"J","ate":"K","largura":21.6},
+        {"de":"L","ate":"L","largura":23.2},
+        {"de":"M","ate":"P","largura":14},
+        {"de":"Q","ate":"Q","largura":27.2},
+        {"de":"R","ate":"R","largura":34},
+        {"de":"S","ate":"S","largura":21.6},
+        {"de":"T","ate":"T","largura":14},
+        {"de":"U","ate":"U","largura":17.6},
+        {"de":"V","ate":"V","largura":34},
+        {"de":"W","ate":"W","largura":21.6},
+        {"de":"X","ate":"X","largura":24.8}
+      ],
+      "linhas": [
+        {"n":1,"altura":34,"estilo":{"negrito":true,"corFonte":"#FFFFFF","alinhamentoV":"center","quebraTexto":true}}
+      ],
+      "celulas": [
+        {
+          "end": "A1",
+          "tipo": "texto",
+          "valor": "Furo (LOCA_ID)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#045820","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "B1",
+          "tipo": "texto",
+          "valor": "Amostra (SAMP_ID)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#045820","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "C1",
+          "tipo": "texto",
+          "valor": "Data do ensaio (LAB_DATE)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "D1",
+          "tipo": "texto",
+          "valor": "Laboratório (LAB_LAB)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "E1",
+          "tipo": "texto",
+          "valor": "Passante 2\" % (GRAD_2)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "F1",
+          "tipo": "texto",
+          "valor": "Passante 1\" % (GRAD_1)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "G1",
+          "tipo": "texto",
+          "valor": "Passante 3/4\" % (GRAD_34)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "H1",
+          "tipo": "texto",
+          "valor": "Passante 3/8\" % (GRAD_38)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "I1",
+          "tipo": "texto",
+          "valor": "Passante nº 4 % (GRAD_N4)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "J1",
+          "tipo": "texto",
+          "valor": "Passante nº 10 % (GRAD_N10)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "K1",
+          "tipo": "texto",
+          "valor": "Passante nº 40 % (GRAD_N40)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "L1",
+          "tipo": "texto",
+          "valor": "Passante nº 200 % (GRAD_N200)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "M1",
+          "tipo": "texto",
+          "valor": "LL % (LLPL_LL)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "N1",
+          "tipo": "texto",
+          "valor": "IP % (LLPL_PI)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "O1",
+          "tipo": "texto",
+          "valor": "IG (LAB_IG)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "P1",
+          "tipo": "texto",
+          "valor": "HRB (LAB_HRB)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "Q1",
+          "tipo": "texto",
+          "valor": "Energia de compactação (CMPG_ENER)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "R1",
+          "tipo": "texto",
+          "valor": "Massa esp. aparente seca máx. g/cm³ (CMPG_MAXD)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "S1",
+          "tipo": "texto",
+          "valor": "Umidade ótima % (CMPG_MCOP)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "T1",
+          "tipo": "texto",
+          "valor": "ISC % (CBRT_CBR)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "U1",
+          "tipo": "texto",
+          "valor": "Expansão % (CBRT_SWEL)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "V1",
+          "tipo": "texto",
+          "valor": "Massa esp. aparente seca in situ g/cm³ (IDEN_DDEN)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "W1",
+          "tipo": "texto",
+          "valor": "Umidade in situ % (IDEN_MC)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "X1",
+          "tipo": "texto",
+          "valor": "Grau de compactação % (IDEN_GC)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {"end":"A2","tipo":"texto","valor":"EXEMPLO-DCP-01"},
+        {"end":"B2","tipo":"texto","valor":"EXEMPLO-DCP-01-SL"},
+        {"end":"J2","tipo":"texto","valor":"92"},
+        {"end":"K2","tipo":"texto","valor":"71"},
+        {"end":"L2","tipo":"texto","valor":"38,5"},
+        {"end":"M2","tipo":"texto","valor":"31"},
+        {"end":"N2","tipo":"texto","valor":"12"},
+        {"end":"P2","tipo":"texto","valor":"A-6"},
+        {"end":"Q2","tipo":"texto","valor":"normal"},
+        {"end":"R2","tipo":"texto","valor":"1,862"},
+        {"end":"S2","tipo":"texto","valor":"14,2"},
+        {"end":"T2","tipo":"texto","valor":"9"},
+        {"end":"U2","tipo":"texto","valor":"0,6"},
+        {"end":"V2","tipo":"texto","valor":"1,790"},
+        {"end":"W2","tipo":"texto","valor":"15,1"},
+        {"end":"X2","tipo":"texto","valor":"96,1"}
+      ],
+      "mesclagens": [],
+      "congelado": {"linhas":1,"colunas":0},
+      "filtro": null,
+      "validacoes": [
+        {
+          "tipo": "list",
+          "permitirVazio": true,
+          "mostrarErro": false,
+          "lista": ["normal","intermediária","modificada"],
+          "faixas": ["Q2:Q1000"]
+        }
+      ]
+    },
+    {
+      "nome": "Instruções",
+      "padrao": {"alturaLinha":15},
+      "colunas": [{"de":"A","ate":"A","largura":150,"estilo":{"alinhamentoV":"top","quebraTexto":true}}],
+      "linhas": [
+        {"n":1,"estilo":{"negrito":true,"tamanho":14}},
+        {"n":3,"estilo":{"negrito":true}},
+        {"n":14,"estilo":{"negrito":true}},
+        {"n":26,"estilo":{"negrito":true}},
+        {"n":41,"estilo":{"negrito":true}},
+        {"n":49,"estilo":{"negrito":true}}
+      ],
+      "celulas": [
+        {
+          "end": "A1",
+          "tipo": "texto",
+          "valor": "Como preencher a planilha-modelo de sondagens",
+          "estilo": {"negrito":true,"tamanho":14,"alinhamentoV":"top","quebraTexto":true}
+        },
+        {"end":"A2","tipo":"texto","valor":"","estilo":{"alinhamentoV":"top","quebraTexto":true}},
+        {
+          "end": "A3",
+          "tipo": "texto",
+          "valor": "Estrutura",
+          "estilo": {"negrito":true,"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A4",
+          "tipo": "texto",
+          "valor": "• LOCA: uma linha por furo (localização, execução, equipamento). É a aba mestra: todo furo das outras abas precisa existir aqui.",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A5",
+          "tipo": "texto",
+          "valor": "• GEOL: camadas do furo. ISPT: golpes do SPT. WSTG: nível d'água. CORE: manobras de sondagem rotativa. DPRB: leituras do penetrômetro dinâmico (DCP). LAB: ensaios de laboratório por amostra.",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A6",
+          "tipo": "texto",
+          "valor": "• LAB: uma linha por amostra; a coluna Amostra (SAMP_ID) precisa ser igual à coluna Amostra de uma camada do mesmo furo na GEOL. Cada linha vira ensaios ligados à camada (granulometria, limites, compactação/ISC, densidade in situ/GC), lançados na obra ativa e visíveis em toda a concessão. Densidades em g/cm³.",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A7",
+          "tipo": "texto",
+          "valor": "• DPRB: uma linha por série de golpes, com a penetração acumulada lida na régua (mm). Só em furos DCP.",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A8",
+          "tipo": "texto",
+          "valor": "• Nas abas GEOL, ISPT, WSTG e CORE a coluna \"Furo\" repete o código do furo da aba LOCA, exatamente igual.",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A9",
+          "tipo": "texto",
+          "valor": "• O sistema lê as colunas pelo código entre parênteses no cabeçalho (ex.: LOCA_ID). Pode renomear o texto, não apague nem troque o código.",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A10",
+          "tipo": "texto",
+          "valor": "• Não renomeie as abas nem apague colunas obrigatórias. Colunas que você não usa podem ficar vazias.",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A11",
+          "tipo": "texto",
+          "valor": "• Tamanho do lote: para arquivos grandes, importe em lotes de até 200 furos (a gravação é furo a furo e arquivos enormes podem estourar o tempo). Limite absoluto: 10 MB e 2.000 furos.",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A12",
+          "tipo": "texto",
+          "valor": "• Cada furo precisa ter um código único; código nas abas GEOL/ISPT/WSTG/CORE que não exista na LOCA é recusado. Um código quase igual ao da LOCA (SP-1 em vez de SP-01) exclui o furo da LOCA para não truncar os dados já salvos.",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {"end":"A13","tipo":"texto","valor":"","estilo":{"alinhamentoV":"top","quebraTexto":true}},
+        {
+          "end": "A14",
+          "tipo": "texto",
+          "valor": "Formatos aceitos",
+          "estilo": {"negrito":true,"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A15",
+          "tipo": "texto",
+          "valor": "• Km: 56+300 ou 56,3 (vírgula decimal). Informe também a rodovia no formato BR-116/BA.",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A16",
+          "tipo": "texto",
+          "valor": "• Números com vírgula decimal (10,45). Coordenada UTM: 485284,0024 — sem a vírgula o valor sai da faixa plausível e a linha é recusada.",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A17",
+          "tipo": "texto",
+          "valor": "• Coordenada UTM exige zona (fuso, de 18 a 25) e datum (SIRGAS 2000, SAD69 ou WGS84). Alternativa: latitude e longitude em graus decimais.",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A18",
+          "tipo": "texto",
+          "valor": "• Posição: informe km + rodovia, ou UTM (com fuso e datum), ou latitude/longitude. Com UTM, km e rodovia são opcionais.",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A19",
+          "tipo": "texto",
+          "valor": "• Datas: dd/mm/aaaa. Hora: HH:MM. Campos Sim/Não: Sim ou Não.",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A20",
+          "tipo": "texto",
+          "valor": "• Tipo do furo: SP (SPT), TR (trado), PI (poço de inspeção), PP (sondagem de pavimento), RT (rotativa), MI (mista) ou DCP (penetrômetro dinâmico).",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A21",
+          "tipo": "texto",
+          "valor": "• Cota da boca: informe também a origem (levantamento RN, arbitrária ou cota do boletim, quando a RN não é declarada). Sem cota, o sistema estima pela malha/MDT depois.",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A22",
+          "tipo": "texto",
+          "valor": "• Origem do dado: concessão (padrão), acervo DNIT ou acervo de terceiro, com o lote/projeto/contrato. Furo de acervo precisa de data: a de execução ou, sem ela, a Data do documento (referência), que não substitui a data de execução.",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A23",
+          "tipo": "texto",
+          "valor": "• Acervo de projeto: Estaca de projeto e Referencial do estaqueamento (lote, eixo, via lateral) guardam a posição original do boletim. Km estimado por correlação = Sim marca o km como não medido. Fuso/datum inferido = Sim marca coordenada UTM cujo fuso e datum não estão no documento.",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A24",
+          "tipo": "texto",
+          "valor": "• SPT: penetração de 0 a 15 cm (vazio = 15 cm); golpes inteiros, sem negativos. SPT só em furos SP e MI; manobras só em RT e MI; nível d'água não vale para sondagem de pavimento.",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {"end":"A25","tipo":"texto","valor":"","estilo":{"alinhamentoV":"top","quebraTexto":true}},
+        {
+          "end": "A26",
+          "tipo": "texto",
+          "valor": "Unidades geotécnicas (coluna Unidade da aba GEOL)",
+          "estilo": {"negrito":true,"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A27",
+          "tipo": "texto",
+          "valor": "Informe o CÓDIGO da unidade da concessão. Código fora do catálogo gera aviso e a camada entra como \"não classificada\" (não bloqueia).",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A28",
+          "tipo": "texto",
+          "valor": "• revestimento — Revestimento asfáltico",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {"end":"A29","tipo":"texto","valor":"• base — Base","estilo":{"alinhamentoV":"top","quebraTexto":true}},
+        {
+          "end": "A30",
+          "tipo": "texto",
+          "valor": "• sub_base — Sub-base",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {"end":"A31","tipo":"texto","valor":"• aterro — Aterro","estilo":{"alinhamentoV":"top","quebraTexto":true}},
+        {
+          "end": "A32",
+          "tipo": "texto",
+          "valor": "• aluviao — Solo aluvionar",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A33",
+          "tipo": "texto",
+          "valor": "• coluvio — Solo coluvionar",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A34",
+          "tipo": "texto",
+          "valor": "• residual_maduro — Solo residual maduro",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A35",
+          "tipo": "texto",
+          "valor": "• residual_jovem — Solo residual jovem",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A36",
+          "tipo": "texto",
+          "valor": "• saprolito — Saprolito",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A37",
+          "tipo": "texto",
+          "valor": "• rocha_alterada — Rocha alterada",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A38",
+          "tipo": "texto",
+          "valor": "• rocha_sa — Rocha sã",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A39",
+          "tipo": "texto",
+          "valor": "(a concessão pode ter acrescentado ou renomeado unidades: vale o catálogo da concessão.)",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {"end":"A40","tipo":"texto","valor":"","estilo":{"alinhamentoV":"top","quebraTexto":true}},
+        {
+          "end": "A41",
+          "tipo": "texto",
+          "valor": "O que acontece ao importar",
+          "estilo": {"negrito":true,"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A42",
+          "tipo": "texto",
+          "valor": "1. O sistema analisa o arquivo e mostra um relatório linha a linha. Nada é gravado nessa etapa.",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A43",
+          "tipo": "texto",
+          "valor": "2. Erro em qualquer linha de um furo (LOCA ou filhas) exclui o furo INTEIRO — nunca se grava furo pela metade. Aviso não bloqueia.",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A44",
+          "tipo": "texto",
+          "valor": "3. Furo com código novo é criado; furo com código já existente na concessão é ATUALIZADO (os dados da LOCA são substituídos).",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A45",
+          "tipo": "texto",
+          "valor": "4. Das abas GEOL, ISPT, WSTG, CORE e DPRB, só as que trazem linhas para o furo substituem a lista existente dele; as que não trazem ficam como estão. A LAB só acrescenta: ensaio do mesmo tipo já lançado na camada é mantido.",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A46",
+          "tipo": "texto",
+          "valor": "5. Furo conferido que for atualizado volta a rascunho.",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A47",
+          "tipo": "texto",
+          "valor": "6. Limites por arquivo: 10 MB, 2000 furos e 50000 linhas de camadas e ensaios.",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {"end":"A48","tipo":"texto","valor":"","estilo":{"alinhamentoV":"top","quebraTexto":true}},
+        {
+          "end": "A49",
+          "tipo": "texto",
+          "valor": "Linhas de exemplo",
+          "estilo": {"negrito":true,"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A50",
+          "tipo": "texto",
+          "valor": "Cada aba traz um furo de exemplo por tipo, com código iniciado por EXEMPLO-. Apague essas linhas (ou troque o código) antes de importar: o sistema as recusa de propósito.",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        }
+      ],
+      "mesclagens": [],
+      "congelado": null,
+      "filtro": null,
+      "validacoes": []
+    }
+  ],
+  "partesExtras": []
+}

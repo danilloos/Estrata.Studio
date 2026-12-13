@@ -3,6 +3,7 @@ import ExcelJS from "exceljs";
 import { NOME_PRODUTO } from "@/lib/brand";
 import { logger } from "@/lib/logger";
 import { MENSAGEM_FORA_DOS_LIMITES, verificarLimitesXlsx } from "@/lib/planilha/limites_xlsx";
+import { verificarZip } from "@/lib/planilha/zip";
 import {
   montarPlanilha,
   type LinhaPlanilha,
@@ -59,6 +60,13 @@ export async function gerarPlanilhaMalha(marcos: MarcoPlanilha[]): Promise<Buffe
 export async function lerPlanilhaMalha(
   bytes: Buffer
 ): Promise<{ cabecalho: string[]; linhas: LinhaPlanilha[] }> {
+  // Antes de tudo: estrutura do zip e tamanho REAL inflado (um xlsx pequeno pode descompactar para gigabytes).
+  const motivoZip = verificarZip(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+  if (motivoZip) {
+    logger.warn({ motivo: motivoZip }, "[malha.planilha_xlsx] zip recusado");
+    throw new ErroPlanilha(MENSAGEM_FORA_DOS_LIMITES);
+  }
+
   // Antes de o exceljs ver o arquivo: uma faixa gigante (ex.: mesclagem A1:XFD1048576) esgota a memória.
   const motivoLimites = await verificarLimitesXlsx(bytes);
   if (motivoLimites) {

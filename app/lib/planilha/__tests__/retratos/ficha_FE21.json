@@ -1,0 +1,210 @@
+{
+  "propriedades": {"temDataCriacao":true,"criador":"Estrata.Studio","ultimoModificadoPor":"Unknown"},
+  "fontePadrao": {"nome":"Calibri","tamanho":11},
+  "nomesDefinidos": [],
+  "abas": [
+    {
+      "nome": "Ficha",
+      "padrao": {"alturaLinha":15},
+      "colunas": [{"de":"A","ate":"A","largura":38},{"de":"B","ate":"D","largura":24}],
+      "linhas": [
+        {"n":1,"estilo":{"negrito":true,"tamanho":13,"corFonte":"#FFFFFF","preenchimento":"#1F3A5F"}},
+        {"n":4,"estilo":{"negrito":true,"corFonte":"#1F3A5F"}},
+        {"n":21,"estilo":{"negrito":true,"corFonte":"#1F3A5F"}}
+      ],
+      "celulas": [
+        {
+          "end": "A1",
+          "tipo": "texto",
+          "valor": "FE21 — Controle de Execução de Mistura Asfáltica — Pista",
+          "estilo": {"negrito":true,"tamanho":13,"corFonte":"#FFFFFF","preenchimento":"#1F3A5F"}
+        },
+        {
+          "end": "B1",
+          "tipo": "vazia",
+          "estilo": {"negrito":true,"tamanho":13,"corFonte":"#FFFFFF","preenchimento":"#1F3A5F"}
+        },
+        {
+          "end": "C1",
+          "tipo": "vazia",
+          "estilo": {"negrito":true,"tamanho":13,"corFonte":"#FFFFFF","preenchimento":"#1F3A5F"}
+        },
+        {
+          "end": "D1",
+          "tipo": "vazia",
+          "estilo": {"negrito":true,"tamanho":13,"corFonte":"#FFFFFF","preenchimento":"#1F3A5F"}
+        },
+        {"end":"A2","tipo":"texto","valor":"Norma: DNIT 031/2024-ES"},
+        {"end":"A4","tipo":"texto","valor":"Identificação","estilo":{"negrito":true,"corFonte":"#1F3A5F"}},
+        {"end":"A5","tipo":"texto","valor":"Código"},
+        {"end":"B5","tipo":"texto","valor":"PCS-000042"},
+        {"end":"A6","tipo":"texto","valor":"Unidade"},
+        {"end":"B6","tipo":"texto","valor":"Unidade A"},
+        {"end":"A7","tipo":"texto","valor":"Obra"},
+        {"end":"B7","tipo":"texto","valor":"Obra Teste"},
+        {"end":"A8","tipo":"texto","valor":"Contrato"},
+        {"end":"B8","tipo":"texto","valor":"C-1"},
+        {"end":"A9","tipo":"texto","valor":"Rodovia"},
+        {"end":"B9","tipo":"texto","valor":"BR-116"},
+        {"end":"A10","tipo":"texto","valor":"Pista"},
+        {"end":"B10","tipo":"texto","valor":"—"},
+        {"end":"A11","tipo":"texto","valor":"Estaca / km"},
+        {"end":"B11","tipo":"texto","valor":"km 10+200"},
+        {"end":"A12","tipo":"texto","valor":"Faixa"},
+        {"end":"B12","tipo":"texto","valor":"—"},
+        {"end":"A13","tipo":"texto","valor":"Posição"},
+        {"end":"B13","tipo":"texto","valor":"—"},
+        {"end":"A14","tipo":"texto","valor":"Registro"},
+        {"end":"B14","tipo":"texto","valor":"R-1"},
+        {"end":"A15","tipo":"texto","valor":"Data da coleta"},
+        {"end":"B15","tipo":"texto","valor":"01/12/2026"},
+        {"end":"A16","tipo":"texto","valor":"Data do ensaio"},
+        {"end":"B16","tipo":"texto","valor":"02/12/2026"},
+        {"end":"A17","tipo":"texto","valor":"Hora do ensaio"},
+        {"end":"B17","tipo":"texto","valor":"—"},
+        {"end":"A18","tipo":"texto","valor":"Status"},
+        {"end":"B18","tipo":"texto","valor":"Rascunho"},
+        {"end":"A19","tipo":"texto","valor":"Versão"},
+        {"end":"B19","tipo":"numero","valor":1},
+        {"end":"A21","tipo":"texto","valor":"Atributos","estilo":{"negrito":true,"corFonte":"#1F3A5F"}},
+        {"end":"A22","tipo":"texto","valor":"Camada"},
+        {"end":"B22","tipo":"texto","valor":"texto camada"},
+        {"end":"A23","tipo":"texto","valor":"Data de execução"},
+        {"end":"B23","tipo":"texto","valor":"—"},
+        {"end":"A24","tipo":"texto","valor":"Executante (empreiteiro)"},
+        {"end":"B24","tipo":"texto","valor":"texto executante_empreiteiro"},
+        {"end":"A25","tipo":"texto","valor":"Temperatura de projeto da mistura (°C)"},
+        {"end":"B25","tipo":"numero","valor":1.1},
+        {"end":"A26","tipo":"texto","valor":"Espessura da camada (cm)"},
+        {"end":"B26","tipo":"numero","valor":1.47}
+      ],
+      "mesclagens": ["A1:D1"],
+      "congelado": null,
+      "filtro": null,
+      "validacoes": []
+    },
+    {
+      "nome": "Registros de execução",
+      "padrao": {"alturaLinha":15},
+      "colunas": [{"de":"A","ate":"T","largura":16}],
+      "linhas": [{"n":1,"estilo":{"negrito":true,"preenchimento":"#E8EEF5"}}],
+      "celulas": [
+        {"end":"A1","tipo":"texto","valor":"#","estilo":{"negrito":true,"preenchimento":"#E8EEF5"}},
+        {"end":"B1","tipo":"texto","valor":"Ordem de chegada","estilo":{"negrito":true,"preenchimento":"#E8EEF5"}},
+        {"end":"C1","tipo":"texto","valor":"Caminhão — placa","estilo":{"negrito":true,"preenchimento":"#E8EEF5"}},
+        {
+          "end": "D1",
+          "tipo": "texto",
+          "valor": "Temperatura — caminhão (°C)",
+          "estilo": {"negrito":true,"preenchimento":"#E8EEF5"}
+        },
+        {
+          "end": "E1",
+          "tipo": "texto",
+          "valor": "Caminhão — status (tolerância configurada)",
+          "estilo": {"negrito":true,"preenchimento":"#E8EEF5"}
+        },
+        {
+          "end": "F1",
+          "tipo": "texto",
+          "valor": "Temperatura — acabadora (°C)",
+          "estilo": {"negrito":true,"preenchimento":"#E8EEF5"}
+        },
+        {
+          "end": "G1",
+          "tipo": "texto",
+          "valor": "Acabadora — status (tolerância configurada)",
+          "estilo": {"negrito":true,"preenchimento":"#E8EEF5"}
+        },
+        {
+          "end": "H1",
+          "tipo": "texto",
+          "valor": "Temperatura — rolagem inicial (°C)",
+          "estilo": {"negrito":true,"preenchimento":"#E8EEF5"}
+        },
+        {
+          "end": "I1",
+          "tipo": "texto",
+          "valor": "Rolagem inicial — status (tolerância configurada)",
+          "estilo": {"negrito":true,"preenchimento":"#E8EEF5"}
+        },
+        {
+          "end": "J1",
+          "tipo": "texto",
+          "valor": "Temperatura — rolagem final (°C)",
+          "estilo": {"negrito":true,"preenchimento":"#E8EEF5"}
+        },
+        {
+          "end": "K1",
+          "tipo": "texto",
+          "valor": "Temperatura ambiente (°C)",
+          "estilo": {"negrito":true,"preenchimento":"#E8EEF5"}
+        },
+        {
+          "end": "L1",
+          "tipo": "texto",
+          "valor": "Temperatura — superfície da pista (°C)",
+          "estilo": {"negrito":true,"preenchimento":"#E8EEF5"}
+        },
+        {
+          "end": "M1",
+          "tipo": "texto",
+          "valor": "Superfície — status (piso configurado)",
+          "estilo": {"negrito":true,"preenchimento":"#E8EEF5"}
+        },
+        {"end":"N1","tipo":"texto","valor":"Peso (toneladas)","estilo":{"negrito":true,"preenchimento":"#E8EEF5"}},
+        {"end":"O1","tipo":"texto","valor":"Nº ticket","estilo":{"negrito":true,"preenchimento":"#E8EEF5"}},
+        {"end":"P1","tipo":"texto","valor":"Horário — chegada","estilo":{"negrito":true,"preenchimento":"#E8EEF5"}},
+        {"end":"Q1","tipo":"texto","valor":"Horário — descarga","estilo":{"negrito":true,"preenchimento":"#E8EEF5"}},
+        {"end":"R1","tipo":"texto","valor":"Horário — final","estilo":{"negrito":true,"preenchimento":"#E8EEF5"}},
+        {"end":"S1","tipo":"texto","valor":"Início (estaca/km)","estilo":{"negrito":true,"preenchimento":"#E8EEF5"}},
+        {"end":"T1","tipo":"texto","valor":"Final (estaca/km)","estilo":{"negrito":true,"preenchimento":"#E8EEF5"}},
+        {"end":"A2","tipo":"numero","valor":1},
+        {"end":"B2","tipo":"texto","valor":"ordem_chegada 1"},
+        {"end":"C2","tipo":"texto","valor":"caminhao_placa 1"},
+        {"end":"D2","tipo":"numero","valor":1.84},
+        {"end":"E2","tipo":"texto","valor":"—"},
+        {"end":"F2","tipo":"numero","valor":2.21},
+        {"end":"G2","tipo":"texto","valor":"—"},
+        {"end":"H2","tipo":"numero","valor":2.58},
+        {"end":"I2","tipo":"texto","valor":"—"},
+        {"end":"J2","tipo":"numero","valor":2.95},
+        {"end":"K2","tipo":"numero","valor":3.32},
+        {"end":"L2","tipo":"numero","valor":3.69},
+        {"end":"M2","tipo":"texto","valor":"—"},
+        {"end":"N2","tipo":"numero","valor":4.06},
+        {"end":"O2","tipo":"texto","valor":"ticket_numero 1"},
+        {"end":"P2","tipo":"texto","valor":"08:30"},
+        {"end":"Q2","tipo":"texto","valor":"08:30"},
+        {"end":"R2","tipo":"texto","valor":"08:30"},
+        {"end":"S2","tipo":"texto","valor":"estaca_inicio 1"},
+        {"end":"T2","tipo":"texto","valor":"estaca_final 1"},
+        {"end":"A3","tipo":"numero","valor":2},
+        {"end":"B3","tipo":"texto","valor":"ordem_chegada 2"},
+        {"end":"C3","tipo":"texto","valor":"caminhao_placa 2"},
+        {"end":"D3","tipo":"numero","valor":4.43},
+        {"end":"E3","tipo":"texto","valor":"—"},
+        {"end":"F3","tipo":"numero","valor":4.8},
+        {"end":"G3","tipo":"texto","valor":"—"},
+        {"end":"H3","tipo":"numero","valor":5.17},
+        {"end":"I3","tipo":"texto","valor":"—"},
+        {"end":"J3","tipo":"numero","valor":5.54},
+        {"end":"K3","tipo":"numero","valor":5.91},
+        {"end":"L3","tipo":"numero","valor":6.28},
+        {"end":"M3","tipo":"texto","valor":"—"},
+        {"end":"N3","tipo":"numero","valor":6.65},
+        {"end":"O3","tipo":"texto","valor":"ticket_numero 2"},
+        {"end":"P3","tipo":"texto","valor":"09:30"},
+        {"end":"Q3","tipo":"texto","valor":"09:30"},
+        {"end":"R3","tipo":"texto","valor":"09:30"},
+        {"end":"S3","tipo":"texto","valor":"estaca_inicio 2"},
+        {"end":"T3","tipo":"texto","valor":"estaca_final 2"}
+      ],
+      "mesclagens": [],
+      "congelado": {"linhas":1,"colunas":0},
+      "filtro": null,
+      "validacoes": []
+    }
+  ],
+  "partesExtras": []
+}

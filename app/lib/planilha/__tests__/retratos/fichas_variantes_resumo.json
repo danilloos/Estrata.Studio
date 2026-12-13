@@ -1,0 +1,229 @@
+[
+ {
+  "fe": "FE02",
+  "variante": null,
+  "abas": [
+   "Ficha",
+   "Compactação",
+   "ISC CBR Expansão"
+  ],
+  "celulas": 368,
+  "sha1": "6767bca9464fa37ef3098b0c2cddfed207e5fe29"
+ },
+ {
+  "fe": "FE07",
+  "variante": null,
+  "abas": [
+   "Ficha"
+  ],
+  "celulas": 101,
+  "sha1": "db39fdf45cf87ecbab3798a02f76ac4970f82add"
+ },
+ {
+  "fe": "FE08",
+  "variante": null,
+  "abas": [
+   "Ficha"
+  ],
+  "celulas": 87,
+  "sha1": "ed3e5d0f39f4ec6c39834ea7060bdce56bb0add8"
+ },
+ {
+  "fe": "FE09",
+  "variante": null,
+  "abas": [
+   "Ficha"
+  ],
+  "celulas": 257,
+  "sha1": "33bf0af752c6175e6e50b3911c7b03aacdc046d2"
+ },
+ {
+  "fe": "FE12",
+  "variante": null,
+  "abas": [
+   "Ficha",
+   "Grãos da fração 75 mm",
+   "Grãos da fração 63 mm",
+   "Grãos da fração 50 mm",
+   "Grãos da fração 37,5 mm",
+   "Grãos da fração 25 mm",
+   "Grãos da fração 19 mm",
+   "Grãos da fração 12,5 mm",
+   "Grãos da fração 9,5 mm"
+  ],
+  "celulas": 206,
+  "sha1": "54645cc36777a5a23538bb8403b5b98d5a39171b"
+ },
+ {
+  "fe": "FE14",
+  "variante": null,
+  "abas": [
+   "Ficha"
+  ],
+  "celulas": 136,
+  "sha1": "c7bd403f80a72e317acafd94e547523cd5ad1bd1"
+ },
+ {
+  "fe": "FE15",
+  "variante": null,
+  "abas": [
+   "Ficha"
+  ],
+  "celulas": 144,
+  "sha1": "bebcc0fef6337f47453ccb35c579b5dcd75fce66"
+ },
+ {
+  "fe": "FE17",
+  "variante": null,
+  "abas": [
+   "Ficha"
+  ],
+  "celulas": 134,
+  "sha1": "ab281010fb1dfe3a9055357fc892aa9cbbdf85b9"
+ },
+ {
+  "fe": "FE17",
+  "variante": "cap_30_45",
+  "abas": [
+   "Ficha"
+  ],
+  "celulas": 136,
+  "sha1": "bcd7e547c8f82da014c00b178233dfc9c4a37e97"
+ },
+ {
+  "fe": "FE18",
+  "variante": null,
+  "abas": [
+   "Ficha",
+   "Registros de temperatura"
+  ],
+  "celulas": 91,
+  "sha1": "85ee3370d3dcd6a23ba9279d31167d1fdd390a94"
+ },
+ {
+  "fe": "FE19",
+  "variante": null,
+  "abas": [
+   "Ficha"
+  ],
+  "celulas": 242,
+  "sha1": "c34c304dd9734c1f85021749374a9a6248d85bc7"
+ },
+ {
+  "fe": "FE20",
+  "variante": null,
+  "abas": [
+   "Ficha",
+   "Teor de Ligante",
+   "Granulometria",
+   "Marshall",
+   "Rice + Volumetria",
+   "ISC   Classificação"
+  ],
+  "celulas": 400,
+  "sha1": "faffe7708d4ae1c8ba4a8d6a5c70a156bcbeade4"
+ },
+ {
+  "fe": "FE20",
+  "variante": "a_25",
+  "abas": [
+   "Ficha",
+   "Teor de Ligante",
+   "Granulometria",
+   "Marshall",
+   "Rice + Volumetria",
+   "ISC   Classificação"
+  ],
+  "celulas": 402,
+  "sha1": "7592e22bb747ff943e111cc879d88e965d6271e0"
+ },
+ {
+  "fe": "FE20",
+  "variante": "b_19",
+  "abas": [
+   "Ficha",
+   "Teor de Ligante",
+   "Granulometria",
+   "Marshall",
+   "Rice + Volumetria",
+   "ISC   Classificação"
+  ],
+  "celulas": 402,
+  "sha1": "f5e67ec36cd3c7a707083c1d1e2f2ce78bf54d4b"
+ },
+ {
+  "fe": "FE20",
+  "variante": "c_12_5",
+  "abas": [
+   "Ficha",
+   "Teor de Ligante",
+   "Granulometria",
+   "Marshall",
+   "Rice + Volumetria",
+   "ISC   Classificação"
+  ],
+  "celulas": 402,
+  "sha1": "2643f5f0e727d10fd647f457ddb54c94d78da9a1"
+ },
+ {
+  "fe": "FE20",
+  "variante": "d_9_5",
+  "abas": [
+   "Ficha",
+   "Teor de Ligante",
+   "Granulometria",
+   "Marshall",
+   "Rice + Volumetria",
+   "ISC   Classificação"
+  ],
+  "celulas": 402,
+  "sha1": "41342cf8a69f7b4d69c8658ca6ec24c6fa836c4f"
+ },
+ {
+  "fe": "FE21",
+  "variante": null,
+  "abas": [
+   "Ficha",
+   "Registros de execução"
+  ],
+  "celulas": 107,
+  "sha1": "7dd680978e52cc3d9d15cdbb1514f6ef2eada55f"
+ },
+ {
+  "fe": "FE22",
+  "variante": null,
+  "abas": [
+   "Ficha"
+  ],
+  "celulas": 98,
+  "sha1": "b3381ae1cb043dce3fec8f988c48fad62885d9c2"
+ },
+ {
+  "fe": "FE24",
+  "variante": null,
+  "abas": [
+   "Ficha",
+   "Leituras Merlin"
+  ],
+  "celulas": 93,
+  "sha1": "df378743443d35de9c2404e0ab3e171a41e82f3b"
+ },
+ {
+  "fe": "FE33",
+  "variante": null,
+  "abas": [
+   "Ficha"
+  ],
+  "celulas": 109,
+  "sha1": "aff5195e3977db0d4f61c752bb25fee8c91117a3"
+ },
+ {
+  "fe": "FE34",
+  "variante": null,
+  "abas": [
+   "Ficha"
+  ],
+  "celulas": 97,
+  "sha1": "fa13288da321028d7f75464b74f60940721b717b"
+ }
+]
