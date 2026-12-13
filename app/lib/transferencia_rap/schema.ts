@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z, msgTipo } from "@/lib/zod";
 import { PLACA_REGEX, PLACA_MENSAGEM, normalizarPlaca } from "@/lib/domain/placa";
 
 /**
@@ -15,8 +15,8 @@ import { PLACA_REGEX, PLACA_MENSAGEM, normalizarPlaca } from "@/lib/domain/placa
  */
 
 export const TRANSFERENCIA_RAP_FORM_SCHEMA = z.object({
-  pilha_origem_id: z.string().trim().uuid("Selecione a pilha de origem"),
-  usina_destino_id: z.string().trim().uuid("Selecione a usina de destino"),
+  pilha_origem_id: z.string().trim().guid("Selecione a pilha de origem"),
+  usina_destino_id: z.string().trim().guid("Selecione a usina de destino"),
   data: z
     .string()
     .trim()
@@ -28,7 +28,7 @@ export const TRANSFERENCIA_RAP_FORM_SCHEMA = z.object({
     .min(1, "Hora é obrigatória")
     .regex(/^\d{2}:\d{2}$/, "Use o formato HH:MM"),
   volume_m3: z
-    .number({ invalid_type_error: "Volume deve ser numérico" })
+    .number({ error: msgTipo("Volume deve ser numérico") })
     .positive("Volume deve ser > 0")
     .max(100_000, "Volume máximo: 100.000 m³"),
   placa_caminhao: z

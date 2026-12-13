@@ -1,5 +1,5 @@
 import "server-only";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { logger } from "@/lib/logger";
 import { NOME_PRODUTO } from "@/lib/brand";
 import { configSmtp, enviarPorSmtp } from "./smtp";

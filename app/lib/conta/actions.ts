@@ -1,7 +1,7 @@
 "use server";
 
 import { cookies } from "next/headers";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { APP_URL } from "@/lib/app-url";
 import { requireUser } from "@/lib/auth";
 import { ACTIVE_OBRA_COOKIE } from "@/lib/auth-cookie";

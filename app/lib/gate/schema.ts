@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 
 /**
  * Gates configuráveis (P4) — cascata tenant→obra, mesmo padrão de
@@ -62,7 +62,7 @@ export const GATE_DEFAULTS: Record<
 });
 
 export const GATE_REGRA_INPUT_SCHEMA = z.object({
-  obraId: z.string().uuid().nullable(),
+  obraId: z.string().guid().nullable(),
   gateCode: z.enum(GATE_CODES),
   exigeGestor: z.boolean(),
   exigeJustificativa: z.boolean(),

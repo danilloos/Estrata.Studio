@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { z, type ZodTypeAny } from "zod";
+import type { ZodType } from "zod";
+import { z, msgTipo } from "@/lib/zod";
 import { requireUser, getActiveObraContext, podeEscrever, podeEscreverSondagem, SO_CONSULTA } from "@/lib/auth";
 import { fieldErrorsFrom } from "@/lib/form/field-errors";
 import { logger } from "@/lib/logger";
@@ -80,7 +81,7 @@ export async function salvarSondagemAction(id: string, input: unknown): Promise<
 }
 
 /** Substituição integral de uma lista de filhas: valida o array inteiro, depois grava. */
-async function salvarLista<S extends ZodTypeAny>(
+async function salvarLista<S extends ZodType>(
   id: string,
   input: unknown,
   schema: S,
@@ -148,9 +149,9 @@ export async function excluirSondagemAction(id: string, justificativa?: string):
 }
 
 const AJUSTE_CAMADA = z.object({
-  camadaId: z.string().uuid("Camada inválida."),
-  unidade_id: z.string().uuid("Unidade inválida.").nullable(),
-  lente: z.boolean({ invalid_type_error: "Lente inválida.", required_error: "Lente inválida." }),
+  camadaId: z.string().guid("Camada inválida."),
+  unidade_id: z.string().guid("Unidade inválida.").nullable(),
+  lente: z.boolean({ error: msgTipo("Lente inválida.", "Lente inválida.") }),
 });
 
 /** Ajuste manual da correlação no perfil longitudinal (§Sondagens §6): unidade + lente de UMA camada. */

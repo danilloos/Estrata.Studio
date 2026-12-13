@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { CAMPOS_RECONHECIDOS } from "@/lib/domain/malha/campos";
 
 /**

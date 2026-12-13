@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { ehNomeHachura } from "@/lib/domain/sondagem/hachuras";
 import { NEGADO, type AdminActionState } from "@/lib/admin/_shared";
 import { autorizar, podeAdministrar } from "@/lib/auth";
@@ -21,7 +21,7 @@ import {
  * conexão do dono, ver `reordenarUnidades`).
  */
 
-const uuid = z.string().uuid();
+const uuid = z.string().guid();
 const GRUPOS = ["pavimento", "aterro", "transportado", "residual", "saprolito", "rocha"] as const;
 
 const dadosSchema = z.object({

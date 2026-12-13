@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { requireUser, podeEscreverSondagem, SO_CONSULTA } from "@/lib/auth";
 import { createServerClient } from "@/lib/supabase-server";
 import { anexarArquivoSondagem, excluirAnexoSondagem } from "@/lib/sondagem/anexo";
@@ -16,7 +16,7 @@ export interface AnexoActionState {
   avisos?: string[];
 }
 
-const UUID = z.string().uuid();
+const UUID = z.string().guid();
 const TIPO = z.preprocess((v) => (v === null || v === "" ? undefined : v), z.enum(TIPOS_ANEXO).optional());
 
 export async function anexarSondagemAction(sondagemId: string, formData: FormData): Promise<AnexoActionState> {

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { isOneOf } from "@/lib/domain/lista";
 
 /**
@@ -103,11 +103,11 @@ const URL_REFERENCIA = z
   .or(z.literal("").transform(() => undefined));
 
 export const LIGANTE_FORM_SCHEMA = z.object({
-  id: z.string().uuid().optional(),
+  id: z.string().guid().optional(),
   codigo: z.string().trim().min(1, "Informe o código").max(50),
   nome: z.string().trim().min(1, "Informe o nome").max(200),
   categoria: z.enum(LIGANTE_CATEGORIAS as [LiganteCategoria, ...LiganteCategoria[]], {
-    errorMap: () => ({ message: "Selecione a categoria" }),
+    error: "Selecione a categoria",
   }),
   nome_anp_oficial: z.string().trim().max(200).optional().or(z.literal("").transform(() => undefined)),
   descricao_padrao: z.string().trim().max(500).optional().or(z.literal("").transform(() => undefined)),
@@ -119,12 +119,12 @@ export const LIGANTE_FORM_SCHEMA = z.object({
 export type LiganteFormValues = z.infer<typeof LIGANTE_FORM_SCHEMA>;
 
 export const MATERIAL_PETREO_FORM_SCHEMA = z.object({
-  id: z.string().uuid().optional(),
+  id: z.string().guid().optional(),
   codigo: z.string().trim().min(1, "Informe o código").max(50),
   nome: z.string().trim().min(1, "Informe o nome").max(200),
   categoria: z.enum(
     MATERIAL_PETREO_CATEGORIAS as [MaterialPetreoCategoria, ...MaterialPetreoCategoria[]],
-    { errorMap: () => ({ message: "Selecione a categoria" }) }
+    { error: "Selecione a categoria" }
   ),
   densidade_solta_t_m3: z.number().positive().max(9.999).optional(),
   densidade_compactada_t_m3: z.number().positive().max(9.999).optional(),

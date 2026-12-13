@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 
 /** Tipos e validação do ciclo do lote da usina (T-250 fatia 3). */
 
@@ -7,20 +7,20 @@ export const JUSTIFICATIVA_REABERTURA_MAX = 500;
 const DATA_ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 export const ABRIR_LOTE_SCHEMA = z.object({
-  usina_id: z.string().uuid("Usina inválida."),
-  dosagem_id: z.string().uuid("Escolha o traço."),
+  usina_id: z.string().guid("Usina inválida."),
+  dosagem_id: z.string().guid("Escolha o traço."),
   /** AAAA-MM-DD; vazio = hoje (data de Brasília, no banco). */
   data: z
     .string()
     .trim()
-    .optional()
     .transform((v) => v || undefined)
-    .refine((v) => v === undefined || DATA_ISO.test(v), "Data inválida."),
+    .refine((v) => v === undefined || DATA_ISO.test(v), "Data inválida.")
+    .optional(),
 });
 export type AbrirLoteValues = z.infer<typeof ABRIR_LOTE_SCHEMA>;
 
 export const REABRIR_LOTE_SCHEMA = z.object({
-  lote_id: z.string().uuid("Lote inválido."),
+  lote_id: z.string().guid("Lote inválido."),
   justificativa: z
     .string()
     .trim()

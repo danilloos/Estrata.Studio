@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z, msgTipo } from "@/lib/zod";
 import type { StatusBadgeStatus } from "@/lib/domain/types";
 import {
   ENSAIO_ETAPAS,
@@ -82,7 +82,7 @@ export type EnsaioResultado = z.infer<typeof ENSAIO_RESULTADO_SCHEMA>;
  * Motivo: com `.or()`, a primeira branch `.string().optional()` aceita ""
  * e o Zod para no primeiro sucesso — a transform da segunda branch nunca
  * roda, e "" chega intacto no output, quebrando `?? null` em
- * buildInsertPayload. A exceção é `ref_id`, que tem `.uuid()` antes do
+ * buildInsertPayload. A exceção é `ref_id`, que tem `.guid()` antes do
  * `.or()` (UUID rejeita "", então a segunda branch de fato roda lá).
  */
 export const ENSAIO_FORM_SCHEMA = z.object({
@@ -104,7 +104,7 @@ export const ENSAIO_FORM_SCHEMA = z.object({
   ref_id: z
     .string()
     .trim()
-    .uuid("Referência inválida")
+    .guid("Referência inválida")
     .optional()
     .or(z.literal("").transform(() => undefined)),
   ref_label: z
@@ -126,7 +126,7 @@ export const ENSAIO_FORM_SCHEMA = z.object({
     .optional(),
   resultado_valor: z
     .union([
-      z.number({ invalid_type_error: "Valor do resultado inválido" }),
+      z.number({ error: msgTipo("Valor do resultado inválido") }),
       z.string().trim().min(1, "Valor do resultado é obrigatório"),
     ]),
   resultado_unidade: z

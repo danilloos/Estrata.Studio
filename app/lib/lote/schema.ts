@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z, msgTipo } from "@/lib/zod";
 import { isIsoDate } from "@/lib/domain/format";
 import { LOTE_STATUSES, isLoteStatus, type LoteCiclo, type LoteStatus } from "./status";
 import type { StatusBadgeStatus } from "@/lib/domain/types";
@@ -70,9 +70,9 @@ export const LOTE_FORM_SCHEMA = z.object({
     .string()
     .trim()
     .min(1, "Selecione a dosagem")
-    .uuid("Dosagem inválida"),
+    .guid("Dosagem inválida"),
   quantidade_usinada_t: z
-    .number({ invalid_type_error: "Informe um número" })
+    .number({ error: msgTipo("Informe um número") })
     .positive("Quantidade deve ser maior que zero")
     .max(999_999_999, "Quantidade acima do limite da coluna"),
   // `.trim().max().optional()` sozinho NÃO normaliza "" → undefined: o
@@ -88,26 +88,26 @@ export const LOTE_FORM_SCHEMA = z.object({
   usina_id: z
     .string()
     .trim()
-    .uuid("Usina inválida")
+    .guid("Usina inválida")
     .optional()
     .or(z.literal("").transform(() => undefined)),
   teor_ligante_aferido: z
-    .number({ invalid_type_error: "Informe um número" })
+    .number({ error: msgTipo("Informe um número") })
     .min(TEOR_MIN, "Teor deve ser ≥ 0")
     .max(TEOR_MAX, "Teor deve ser ≤ 100")
     .optional(),
   teor_rap_aferido: z
-    .number({ invalid_type_error: "Informe um número" })
+    .number({ error: msgTipo("Informe um número") })
     .min(TEOR_MIN, "%RAP deve ser ≥ 0")
     .max(TEOR_MAX, "%RAP deve ser ≤ 100")
     .optional(),
   temperatura_mistura: z
-    .number({ invalid_type_error: "Informe um número" })
+    .number({ error: msgTipo("Informe um número") })
     .min(TEMP_MIN, "Temperatura inválida")
     .max(TEMP_MAX, "Temperatura inválida")
     .optional(),
   temperatura_ambiente: z
-    .number({ invalid_type_error: "Informe um número" })
+    .number({ error: msgTipo("Informe um número") })
     .min(TEMP_MIN, "Temperatura inválida")
     .max(TEMP_MAX, "Temperatura inválida")
     .optional(),
@@ -125,7 +125,7 @@ export const LOTE_FORM_SCHEMA = z.object({
   ),
   // T-107 — PDF ENG PAV §2.5: campos de dicionário sem regra de negócio.
   umidade_percent: z
-    .number({ invalid_type_error: "Informe um número" })
+    .number({ error: msgTipo("Informe um número") })
     .min(TEOR_MIN, "Umidade deve ser ≥ 0")
     .max(TEOR_MAX, "Umidade deve ser ≤ 100")
     .optional(),
@@ -140,13 +140,13 @@ export const LOTE_FORM_SCHEMA = z.object({
   nfe_id: z
     .string()
     .trim()
-    .uuid("NF-e inválida")
+    .guid("NF-e inválida")
     .optional()
     .or(z.literal("").transform(() => undefined)),
   pilha_id: z
     .string()
     .trim()
-    .uuid("Pilha inválida")
+    .guid("Pilha inválida")
     .optional()
     .or(z.literal("").transform(() => undefined)),
   observacao: z

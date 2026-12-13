@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 
 /**
  * Contrato da importação de obras do KMZ PER (T-169 f6).
@@ -25,7 +25,7 @@ export const candidataObraSchema = z.object({
   /** Chave do catálogo fixo (`TIPOS_OBRA`) OU uuid de `tipo_obra_cliente`. */
   tipo: z
     .string()
-    .refine((t) => CHAVE_TIPO.test(t) || z.string().uuid().safeParse(t).success, {
+    .refine((t) => CHAVE_TIPO.test(t) || z.string().guid().safeParse(t).success, {
       message: "tipo fora do padrão",
     }),
   rodovia: z.string().regex(RODOVIA),
@@ -38,7 +38,7 @@ export const candidataObraSchema = z.object({
     .refine((o) => Object.keys(o).length <= 60, { message: "origem_per demais" }),
   /** Candidatas com o mesmo `grupo` viram UMA obra (§6.2 "juntar candidatas"). */
   grupo: z.number().int().min(0),
-  lote_id: z.string().uuid().nullable(),
+  lote_id: z.string().guid().nullable(),
 });
 
 export const importarObrasSchema = z

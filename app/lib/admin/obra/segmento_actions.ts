@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { createServerClient } from "@/lib/supabase-server";
 import { createAdminClient } from "@/lib/supabase-admin";
 import { geometriaParam } from "@/lib/db/sql-builder";
@@ -96,7 +96,7 @@ const DEPENDENTES_DO_TRECHO = [
 export async function removerSegmentoWizardAction(trechoId: string): Promise<AdminActionState> {
   const ctx = await autorizar();
   if (!podeAdministrar(ctx)) return NEGADO;
-  if (!z.string().uuid().safeParse(trechoId).success) return NEGADO;
+  if (!z.string().guid().safeParse(trechoId).success) return NEGADO;
 
   const supabase = await createServerClient();
   const { data: trecho } = await supabase

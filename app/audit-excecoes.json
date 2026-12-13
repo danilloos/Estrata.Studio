@@ -1,8 +1,1 @@
-[
-  {
-    "pacote": "zod",
-    "ghsa": "GHSA-mrhx-c7xc-m3w5",
-    "ate": "2027-01-31",
-    "motivo": "DoS de memória em coleção enorme validada por zod 3. Só sai com a migração para zod 4 (75 arquivos), que também deve conferir o limite de tamanho das coleções na entrada."
-  }
-]
+[]

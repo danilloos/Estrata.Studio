@@ -23,7 +23,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { logger } from "@/lib/logger";
 import { classificarErroBanco, type ErroBancoEntrada } from "@/lib/db/erro";
 import { estourouLimite, respostaRateLimit } from "@/lib/rate-limit";

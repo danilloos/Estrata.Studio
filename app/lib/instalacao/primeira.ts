@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Sql } from "postgres";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { criarTenantSchema, projetoFormSchema } from "@/lib/admin/schema";
 import { linhaNovoTenant } from "@/lib/admin/tenant/linha";
 import { linhaNovoProjeto } from "@/lib/admin/projeto/linha";

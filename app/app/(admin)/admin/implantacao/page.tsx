@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { listProjetosOptions } from "@/lib/admin/queries";
 import {
   lerMarcosParaParticao,
@@ -39,7 +39,7 @@ export default async function ImplantacaoPage({
   const params = await searchParams;
   const concessoes = await listProjetosOptions();
   // Só vale concessão que a RLS entrega — id forjado na URL é ignorado.
-  const concessao = z.string().uuid().safeParse(params.concessao).success
+  const concessao = z.string().guid().safeParse(params.concessao).success
     ? concessoes.find((c) => c.id === params.concessao) ?? null
     : null;
 

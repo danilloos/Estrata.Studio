@@ -11,7 +11,7 @@
  * `mistura_tipo` e `status` espelham os CHECKs da tabela (7 e 4 valores).
  */
 
-import { z } from "zod";
+import { z, msgTipo } from "@/lib/zod";
 import { CURVA_SCHEMA, type CurvaProjeto } from "./curva";
 
 // ----------------------------------------------------------------------------
@@ -54,7 +54,7 @@ export type MisturaTipo = (typeof MISTURA_TIPO_OPTIONS)[number]["value"];
 const uuidOptional = z
   .string()
   .trim()
-  .uuid("Seleção inválida")
+  .guid("Seleção inválida")
   .optional()
   .or(z.literal("").transform(() => undefined));
 
@@ -74,7 +74,7 @@ export const COMPONENTE_SCHEMA = z
     ligante_id: uuidOptional,
     material_petreo_id: uuidOptional,
     percentual: z
-      .number({ invalid_type_error: "Percentual deve ser numérico" })
+      .number({ error: msgTipo("Percentual deve ser numérico") })
       .positive("Percentual deve ser > 0")
       .max(100, "Percentual máximo: 100%"),
     origem_id: uuidOptional,
@@ -134,7 +134,7 @@ export const DOSAGEM_FORM_SCHEMA = z.object({
     .transform((v) => (v === "" ? undefined : v))
     .optional(),
   temperatura_alvo: z
-    .number({ invalid_type_error: "Temperatura deve ser numérica" })
+    .number({ error: msgTipo("Temperatura deve ser numérica") })
     .positive("Temperatura deve ser > 0")
     .optional()
     .or(z.literal("").transform(() => undefined)),

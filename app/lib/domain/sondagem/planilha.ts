@@ -321,7 +321,7 @@ function validarBasico(aba: AbaPlanilha, v: Celulas): void {
 }
 
 interface IssueZod {
-  path: (string | number)[];
+  path: PropertyKey[];
   message: string;
 }
 

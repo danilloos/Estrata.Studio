@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { podeGerirNc, requireActiveObra, requireUser } from "@/lib/auth";
 import { getLoteById } from "@/lib/lote/detalhe/queries";
 import { calcularMediasLote } from "@/lib/lote/detalhe/media";
@@ -23,7 +23,7 @@ export async function abrirNcMediaLoteAction(loteId: string, parametro: string):
   if (!(await podeGerirNc(obraId))) {
     return { ok: false, error: "Só o gestor da obra ou o administrador abrem NC pela média do lote." };
   }
-  if (!z.string().uuid().safeParse(loteId).success || !isParametroNcMediaLote(parametro)) {
+  if (!z.string().guid().safeParse(loteId).success || !isParametroNcMediaLote(parametro)) {
     return { ok: false, error: "Lote ou parâmetro inválido." };
   }
   const lote = await getLoteById(loteId, obraId);

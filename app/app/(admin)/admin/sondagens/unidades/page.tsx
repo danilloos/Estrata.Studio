@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { listProjetosOptions } from "@/lib/admin/queries";
 import { autorizar, podeAdministrar } from "@/lib/auth";
 import { listarUnidadesAdmin } from "@/lib/sondagem/unidades_admin";
@@ -24,7 +24,7 @@ export default async function UnidadesPage({ searchParams }: { searchParams: Pro
 
   const params = await searchParams;
   const concessoes = await listProjetosOptions();
-  const pedida = z.string().uuid().safeParse(params.concessao).success
+  const pedida = z.string().guid().safeParse(params.concessao).success
     ? concessoes.find((c) => c.id === params.concessao)
     : undefined;
   const concessao = pedida ?? (concessoes.length === 1 ? concessoes[0] : null);

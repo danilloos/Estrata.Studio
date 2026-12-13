@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import {
   podeEscrever,
   podeGerirNc,
@@ -96,7 +96,7 @@ const CAMPOS_SCHEMA = z.object({
 });
 
 const MOVER_SCHEMA = z.object({
-  tarefaId: z.string().uuid(),
+  tarefaId: z.string().guid(),
   de: z.enum(ETAPAS_NC),
   para: z.enum(ETAPAS_NC),
   campos: CAMPOS_SCHEMA.optional(),
@@ -169,7 +169,7 @@ export async function moverNcAction(
 /** Ocorrências da NC (DECISÃO-82): só de NC que a RLS mostra a quem pede. */
 export async function ocorrenciasNcAction(tarefaId: string): Promise<OcorrenciasResultado> {
   await requireUser();
-  const id = z.string().uuid().safeParse(tarefaId);
+  const id = z.string().guid().safeParse(tarefaId);
   if (!id.success) return { ok: true, itens: [] };
   const nc = await getNc(id.data);
   if (!nc) return { ok: true, itens: [] };
@@ -179,7 +179,7 @@ export async function ocorrenciasNcAction(tarefaId: string): Promise<Ocorrencias
 /** Salva campos sem mudar de etapa (botão "Salvar" do painel). */
 export async function salvarNcAction(tarefaId: string, campos: unknown): Promise<NcActionState> {
   await requireUser();
-  const id = z.string().uuid().safeParse(tarefaId);
+  const id = z.string().guid().safeParse(tarefaId);
   const parsed = CAMPOS_SCHEMA.safeParse(campos);
   if (!id.success || !parsed.success) return { ok: false, error: "Dados inválidos." };
 

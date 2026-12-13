@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import type { EtapaInvestigacao } from "@/lib/domain/jazida_catalogo";
 import {
   isItemKey,
@@ -97,7 +97,7 @@ const textoOpcional = z.preprocess(
 
 export const ETAPA_FORM_SCHEMA = z
   .object({
-    jazida_id: z.string().uuid("Jazida inválida."),
+    jazida_id: z.string().guid("Jazida inválida."),
     etapa: z.enum(PONTO_ETAPAS),
     status: z.enum(ETAPA_STATUS).default("em_andamento"),
     data_inicio: dataOpcional,
@@ -166,7 +166,7 @@ export interface JazidaEvidenciaRow {
 }
 
 export const EVIDENCIA_FORM_SCHEMA = z.object({
-  jazida_id: z.string().uuid("Jazida inválida."),
+  jazida_id: z.string().guid("Jazida inválida."),
   item_key: z.string().refine(isItemKey, "Item de evidência desconhecido."),
   status: z.enum(STATUS_EVIDENCIA_FORM),
   rastreabilidade: textoOpcional,
@@ -234,7 +234,7 @@ const itemKeyOpcional = z.preprocess(
 
 export const NC_FORM_SCHEMA = z
   .object({
-    jazida_id: z.string().uuid("Jazida inválida."),
+    jazida_id: z.string().guid("Jazida inválida."),
     severidade: z.enum(NC_SEVERIDADES),
     item_key: itemKeyOpcional,
     descricao: z.string().trim().min(1, "Descrição obrigatória.").max(2000),
@@ -339,7 +339,7 @@ const ACOES_RECOMENDADAS: readonly [AcaoRecomendada, ...AcaoRecomendada[]] = [
  * por este form).
  */
 export const ANALISE_FORM_SCHEMA = z.object({
-  jazida_id: z.string().uuid("Jazida inválida."),
+  jazida_id: z.string().guid("Jazida inválida."),
   nota: z.coerce.number().min(0).max(5),
   conclusao_viabilidade: z.enum(CONCLUSOES),
   status_tecnico: z.enum(STATUS_TECNICOS),

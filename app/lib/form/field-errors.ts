@@ -19,7 +19,7 @@
 
 /** Issue do zod, na forma mínima que estes helpers consomem. */
 interface ZodIssueLike {
-  path: ReadonlyArray<string | number>;
+  path: ReadonlyArray<PropertyKey>;
   message: string;
 }
 

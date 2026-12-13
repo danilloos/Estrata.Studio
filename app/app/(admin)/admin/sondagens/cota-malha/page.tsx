@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { listProjetosOptions } from "@/lib/admin/queries";
 import { autorizar, podeAdministrar } from "@/lib/auth";
 import { coberturaDaConcessao } from "@/lib/sondagem/cota_malha";
@@ -25,7 +25,7 @@ export default async function CotaMalhaPage({ searchParams }: { searchParams: Pr
 
   const params = await searchParams;
   const concessoes = await listProjetosOptions();
-  const pedida = z.string().uuid().safeParse(params.concessao).success
+  const pedida = z.string().guid().safeParse(params.concessao).success
     ? concessoes.find((c) => c.id === params.concessao)
     : undefined;
   const concessao = pedida ?? (concessoes.length === 1 ? concessoes[0] : null);

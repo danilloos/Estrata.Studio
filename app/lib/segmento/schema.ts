@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z, msgTipo } from "@/lib/zod";
 import { isOneOf } from "@/lib/domain/lista";
 
 /**
@@ -25,9 +25,9 @@ export function isSegmentoTipoPista(v: string): v is SegmentoTipoPista {
 }
 
 export const SEGMENTO_CADASTRO_SCHEMA = z.object({
-  trecho_id: z.string().trim().uuid("Selecione um trecho"),
+  trecho_id: z.string().trim().guid("Selecione um trecho"),
   ordem: z
-    .number({ invalid_type_error: "Ordem deve ser numérica" })
+    .number({ error: msgTipo("Ordem deve ser numérica") })
     .int("Deve ser um número inteiro")
     .min(1, "Ordem deve ser ≥ 1"),
   km_ref_inicial: z

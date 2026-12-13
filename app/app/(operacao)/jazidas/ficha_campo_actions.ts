@@ -2,7 +2,7 @@
 
 import { podeEscrever, SO_CONSULTA } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { PONTO_COLETA_FORM_SCHEMA } from "@/lib/jazida/schema";
 import { createPontoColetaComEvidencias } from "@/lib/jazida/queries";
 import { erroDeCampo } from "@/lib/form/field-errors";
@@ -24,8 +24,8 @@ export interface FichaCampoActionState {
 }
 
 const PAYLOAD_SCHEMA = z.object({
-  pontoColetaId: z.string().uuid(),
-  jazidaId: z.string().uuid(),
+  pontoColetaId: z.string().guid(),
+  jazidaId: z.string().guid(),
   codigo: z.string(),
   dataColeta: z.string(),
   etapa: z.string(),
@@ -40,7 +40,7 @@ const PAYLOAD_SCHEMA = z.object({
   capturadoLng: z.number().nullable(),
   camadas: z.array(
     z.object({
-      id: z.string().uuid(),
+      id: z.string().guid(),
       ordem: z.number().int(),
       cotaInicialM: z.string(),
       cotaFinalM: z.string(),

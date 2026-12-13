@@ -7,7 +7,7 @@
  * `tenant_id`/`criado_por` não vão no form — injetados pela action.
  */
 
-import { z } from "zod";
+import { z, msgTipo } from "@/lib/zod";
 import { optionalString } from "@/lib/form/optional-string";
 import { cnpjField } from "@/lib/empreiteira/schema";
 
@@ -27,20 +27,20 @@ export const LABORATORIO_FORM_SCHEMA = z.object({
   empreiteira_id: z
     .string()
     .trim()
-    .uuid()
+    .guid()
     .optional()
     .or(z.literal("").transform(() => null as unknown as string)),
   endereco: optionalString(300),
   municipio: optionalString(100),
   uf: optionalString(2),
   latitude: z
-    .number({ invalid_type_error: "Informe um número" })
+    .number({ error: msgTipo("Informe um número") })
     .min(-90, "Latitude mínima -90")
     .max(90, "Latitude máxima 90")
     .optional()
     .or(z.literal("").transform(() => null as unknown as number)),
   longitude: z
-    .number({ invalid_type_error: "Informe um número" })
+    .number({ error: msgTipo("Informe um número") })
     .min(-180, "Longitude mínima -180")
     .max(180, "Longitude máxima 180")
     .optional()

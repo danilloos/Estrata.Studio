@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 
 /**
  * Habilitação de FE por cliente/obra (P3 da fila viva) — cascata
@@ -14,7 +14,7 @@ import { z } from "zod";
 export const FE_CODE_REGEX = /^FE[0-9]{2}$/;
 
 export const FE_HABILITADA_INPUT_SCHEMA = z.object({
-  obraId: z.string().uuid().nullable(),
+  obraId: z.string().guid().nullable(),
   feCode: z.string().regex(FE_CODE_REGEX, "Código de FE inválido"),
   habilitada: z.boolean(),
 });

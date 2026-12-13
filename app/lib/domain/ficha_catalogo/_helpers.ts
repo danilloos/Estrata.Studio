@@ -14,7 +14,7 @@
  * Spec: SPECS-Pavicycle.studio.md §M5-Fichas §5.4
  */
 
-import { z } from "zod";
+import { z, msgTipo } from "@/lib/zod";
 import { tryEvaluate } from "./_safe_eval";
 import { FICHA_CATALOG } from "./index";
 import type {
@@ -573,7 +573,7 @@ function mergeFormulas(
  */
 export function buildZodSchema(spec: FichaSpec): z.ZodObject<
   Record<string, z.ZodTypeAny>,
-  "strip"
+  z.core.$strip
 > {
   const shape: Record<string, z.ZodTypeAny> = {};
 
@@ -664,11 +664,13 @@ function buildBaseSchemaForTipo(
 ): z.ZodTypeAny {
   switch (tipo) {
     case "number":
+      // `message` do zod 3 só valia para erro de tipo (e entrada ausente); no
+      // zod 4 ele cobriria também `.min()`/`.max()`. `msgTipo` mantém o escopo.
       return z.coerce.number({
-        message: "Deve ser um número",
+        error: msgTipo("Deve ser um número", "Deve ser um número"),
       });
     case "text":
-      return z.string({ message: "Deve ser texto" });
+      return z.string({ error: msgTipo("Deve ser texto", "Deve ser texto") });
     case "date":
       return z
         .string()
@@ -739,8 +741,9 @@ function buildBaseSchemaForTipo(
         })
         .optional();
     case "formula_output":
-      // Saída calculada — não é input, schema não se aplica.
-      return z.unknown();
+      // Saída calculada — não é input, schema não se aplica. `.optional()`: no
+      // zod 4 a chave `z.unknown()` passou a ser obrigatória; no zod 3 podia faltar.
+      return z.unknown().optional();
     default: {
       const _exhaustive: never = tipo;
       return z.unknown();

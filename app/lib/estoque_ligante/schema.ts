@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z, msgTipo } from "@/lib/zod";
 
 /**
  * Schema Zod do Estoque de Ligante (Fase 1 do plano dos 5 módulos).
@@ -30,19 +30,19 @@ export const AJUSTE_ESTOQUE_MODO_LABEL: Record<AjusteEstoqueModo, string> = {
 };
 
 export const AJUSTE_ESTOQUE_FORM_SCHEMA = z.object({
-  usina_id: z.string().trim().uuid("Selecione a usina"),
-  ligante_id: z.string().trim().uuid("Selecione o ligante"),
+  usina_id: z.string().trim().guid("Selecione a usina"),
+  ligante_id: z.string().trim().guid("Selecione o ligante"),
   /** T-104: tanque específico afetado pelo ajuste — opcional (ajuste pode
    *  ser do estoque da usina como um todo, sem discriminar por tanque). */
   tanque_id: z
     .string()
     .trim()
-    .uuid("Tanque inválido")
+    .guid("Tanque inválido")
     .optional()
     .or(z.literal("").transform(() => undefined)),
   modo: z.enum(AJUSTE_ESTOQUE_MODOS),
   quantidade_t: z
-    .number({ invalid_type_error: "Quantidade deve ser numérica" })
+    .number({ error: msgTipo("Quantidade deve ser numérica") })
     .positive("Quantidade deve ser maior que 0"),
   motivo: z.string().trim().min(1, "Informe o motivo do ajuste").max(500),
 });

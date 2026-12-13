@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { requireUser } from "@/lib/auth";
 import {
   salvarLimiteAceite,
@@ -25,9 +25,9 @@ import { salvarGateRegra, removerGateRegra } from "@/lib/gate/queries";
 import type { GateWriteResult } from "@/lib/gate/queries";
 
 // T-224 F4 (item 14): ids e escopo vêm do cliente — uuid conferido antes do banco.
-const ID_SCHEMA = z.string().uuid();
+const ID_SCHEMA = z.string().guid();
 const LIMITE_ARGS_SCHEMA = z.object({
-  obraId: z.string().uuid().nullable(),
+  obraId: z.string().guid().nullable(),
   tipo: z.string(),
   valores: z.record(z.string(), z.number().finite()),
 });
@@ -93,7 +93,7 @@ export async function removerLimiteAceiteAction(
  */
 const escopoCampoSchema = z
   .object({
-    obraId: z.string().uuid().nullable(),
+    obraId: z.string().guid().nullable(),
     tipo: z.string().refine(isLimiteTipo, "Tipo de limite inválido."),
     campo: z.string().min(1),
   })
@@ -163,7 +163,7 @@ export async function historicoLimiteAction(args: {
 }): Promise<HistoricoLimiteItem[]> {
   await requireUser();
   if (!isLimiteTipo(args.tipo)) return [];
-  if (args.obraId !== null && !z.string().uuid().safeParse(args.obraId).success) return [];
+  if (args.obraId !== null && !z.string().guid().safeParse(args.obraId).success) return [];
   return listHistoricoLimite(args.tipo, args.obraId);
 }
 
@@ -181,7 +181,7 @@ export async function recalcularFichasAbertasAction(args: {
   await requireUser();
   const p = z
     .object({
-      obraId: z.string().uuid().nullable(),
+      obraId: z.string().guid().nullable(),
       tipo: z.string().refine(isLimiteTipo, "Tipo de limite inválido."),
     })
     .safeParse(args);
@@ -200,7 +200,7 @@ export async function recalcularFichasAbertasAction(args: {
 /** Jobs de recálculo recentes do escopo (faixa de andamento da tela de calibração). */
 export async function listarRecalculosAction(args: { obraId: string | null }): Promise<RecalculoJob[]> {
   await requireUser();
-  const p = z.object({ obraId: z.string().uuid().nullable() }).safeParse(args);
+  const p = z.object({ obraId: z.string().guid().nullable() }).safeParse(args);
   if (!p.success) return [];
   let jobs: RecalculoJob[];
   try {

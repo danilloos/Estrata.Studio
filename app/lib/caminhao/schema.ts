@@ -3,7 +3,7 @@
  * Autoridade: supabase/migrations/0130_t250_caminhao.sql (+ 0133: empreiteira habilitada).
  */
 
-import { z } from "zod";
+import { z, msgTipo } from "@/lib/zod";
 import { optionalString } from "@/lib/form/optional-string";
 import { parseNumeroPtBr } from "@/lib/form/parse-form-value";
 import { PLACA_REGEX, PLACA_MENSAGEM, normalizarPlaca } from "@/lib/domain/placa";
@@ -14,7 +14,7 @@ const capacidade = (rotulo: string, max: number, unidade: string) =>
   z.preprocess(
     (v) => (typeof v === "string" ? parseNumeroPtBr(v) : v),
     z
-      .number({ required_error: `${rotulo} é obrigatória`, invalid_type_error: `${rotulo} é obrigatória` })
+      .number({ error: msgTipo(`${rotulo} é obrigatória`, `${rotulo} é obrigatória`) })
       .positive(`${rotulo} deve ser maior que 0`)
       .max(max, `${rotulo} máxima: ${max} ${unidade}`)
   );
@@ -32,7 +32,7 @@ export const MOTORISTA_SCHEMA = z.object(MOTORISTA_CAMPOS);
 export type MotoristaValues = z.infer<typeof MOTORISTA_SCHEMA>;
 
 export const CAMINHAO_FORM_SCHEMA = z.object({
-  empreiteira_id: z.string().trim().uuid("Selecione a empreiteira"),
+  empreiteira_id: z.string().trim().guid("Selecione a empreiteira"),
   placa: z.string().transform(normalizarPlaca).refine((p) => PLACA_REGEX.test(p), PLACA_MENSAGEM),
   capacidade_t: capacidade("Capacidade em toneladas", CAPACIDADE_T_MAX, "t"),
   capacidade_m3: capacidade("Capacidade em m³", CAPACIDADE_M3_MAX, "m³"),

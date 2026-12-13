@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { listProjetosOptions } from "@/lib/admin/queries";
@@ -33,7 +33,7 @@ export default async function TrechosPage({ searchParams }: { searchParams: Prom
 
   const concessoes = await listProjetosOptions();
   // Só vale concessão que a RLS entrega — id forjado na URL é ignorado.
-  const pedida = z.string().uuid().safeParse(params.concessao).success
+  const pedida = z.string().guid().safeParse(params.concessao).success
     ? (concessoes.find((c) => c.id === params.concessao) ?? null)
     : null;
   const escolhida = pedida ?? (concessoes.length === 1 ? concessoes[0] : null);

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 
 /**
  * T-73 — Plano de Controle Tecnológico (PCT).
@@ -31,7 +31,7 @@ export interface PlanoControleRow {
 
 export const planoControleFormSchema = z
   .object({
-    obra_id: z.string().uuid().nullable(),
+    obra_id: z.string().guid().nullable(),
     fe_code: z.string().trim().min(1, "Selecione um FE"),
     quantidade_fixa: z.number().int().positive().nullable(),
     frequencia_valor: z.number().positive().nullable(),

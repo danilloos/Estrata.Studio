@@ -1,6 +1,6 @@
 "use server";
 
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { createServerClient } from "@/lib/supabase-server";
 import { logger } from "@/lib/logger";
 import { classificarErroBanco } from "@/lib/db/erro";
@@ -14,7 +14,7 @@ export interface AssumeTenantState {
   error?: string;
 }
 
-const TENANT_ID_SCHEMA = z.string().uuid();
+const TENANT_ID_SCHEMA = z.string().guid();
 
 /** T-262: grava o fim exato da assunção aberta neste navegador. Falha não trava a troca (cai em "expiração"). */
 async function encerrarAssuncaoAberta(

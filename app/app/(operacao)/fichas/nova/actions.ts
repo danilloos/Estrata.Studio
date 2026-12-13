@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 
 import { requireUser, listAccessibleObras, podeEscrever, SO_CONSULTA } from "@/lib/auth";
 import { createServerClient } from "@/lib/supabase-server";
@@ -70,9 +70,9 @@ export async function consultarEquipamentoAction(
 }
 
 const ABRIR_FICHA_SCHEMA = z.object({
-  obraId: z.string().uuid("Obra inválida"),
-  trechoId: z.string().uuid("Trecho inválido"),
-  etapaObraId: z.string().uuid("Etapa inválida"),
+  obraId: z.string().guid("Obra inválida"),
+  trechoId: z.string().guid("Trecho inválido"),
+  etapaObraId: z.string().guid("Etapa inválida"),
   comentarioEtapa: z
     .string()
     .trim()
@@ -86,7 +86,7 @@ const ABRIR_FICHA_SCHEMA = z.object({
     .regex(/^FE\d{2}$/, "Tipo de ensaio (FE##) inválido"),
   equipamentoId: z
     .string()
-    .uuid("Equipamento inválido")
+    .guid("Equipamento inválido")
     .optional()
     .or(z.literal("").transform(() => undefined)),
 });

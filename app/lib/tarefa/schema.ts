@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 
 /**
  * Schema de Tarefa (T-63) — tipos de linha + validação de forms.
@@ -46,9 +46,9 @@ export const TAREFA_FORM_SCHEMA = z.object({
     .optional(),
   /** user_ids dos responsáveis (min 1 — kanban do responsável depende disso). */
   responsaveis: z
-    .array(z.string().uuid())
+    .array(z.string().guid())
     .min(1, "Pelo menos 1 responsável é obrigatório."),
-  apoios: z.array(z.string().uuid()).default([]),
+  apoios: z.array(z.string().guid()).default([]),
 }).refine(
   (v) =>
     !v.data_inicio_planejada ||

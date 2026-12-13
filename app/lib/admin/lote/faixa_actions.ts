@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { createServerClient } from "@/lib/supabase-server";
 import { createAdminClient } from "@/lib/supabase-admin";
 import { logger } from "@/lib/logger";
@@ -77,7 +77,7 @@ export async function adicionarFaixaLoteAction(input: unknown): Promise<AdminAct
 export async function removerFaixaLoteAction(faixaId: string): Promise<AdminActionState> {
   const ctx = await autorizar();
   if (!podeAdministrar(ctx)) return NEGADO;
-  if (!z.string().uuid().safeParse(faixaId).success) return NEGADO;
+  if (!z.string().guid().safeParse(faixaId).success) return NEGADO;
 
   const supabase = await createServerClient();
   const { data: faixa } = await supabase.from("lote_faixa").select("id").eq("id", faixaId).maybeSingle();

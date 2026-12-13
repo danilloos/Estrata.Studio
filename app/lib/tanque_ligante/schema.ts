@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z, msgTipo } from "@/lib/zod";
 
 /**
  * Schema Zod do Tanque de Ligante (T-104).
@@ -12,13 +12,13 @@ import { z } from "zod";
  */
 
 export const TANQUE_LIGANTE_FORM_SCHEMA = z.object({
-  ligante_id: z.string().trim().uuid("Selecione o ligante"),
+  ligante_id: z.string().trim().guid("Selecione o ligante"),
   codigo: z.string().trim().min(1, "Informe o código do tanque").max(50),
   capacidade_m3: z
-    .number({ invalid_type_error: "Capacidade deve ser numérica" })
+    .number({ error: msgTipo("Capacidade deve ser numérica") })
     .positive("Capacidade deve ser maior que 0"),
   densidade_estoque_kgm3: z
-    .number({ invalid_type_error: "Densidade deve ser numérica" })
+    .number({ error: msgTipo("Densidade deve ser numérica") })
     .positive("Densidade deve ser maior que 0")
     .optional(),
   observacao: z

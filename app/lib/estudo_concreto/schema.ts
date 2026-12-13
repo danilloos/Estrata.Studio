@@ -6,7 +6,7 @@
  * alinhados às fichas FE07/FE08 (T-67): fck/fctm de projeto.
  */
 
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { optionalString } from "@/lib/form/optional-string";
 
 const numericOptional = z

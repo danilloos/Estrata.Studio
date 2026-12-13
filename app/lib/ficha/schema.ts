@@ -1,5 +1,5 @@
 import { isConformidade, type ConformidadeFicha } from "@/lib/ficha/conformidade";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { isIsoDate } from "@/lib/domain/format";
 import type { StatusBadgeStatus } from "@/lib/domain/types";
 import {
@@ -205,7 +205,7 @@ export const FICHA_INSERT_SCHEMA = z.object({
   etapa_obra_id: z
     .string()
     .trim()
-    .uuid("Etapa inválida")
+    .guid("Etapa inválida")
     .optional()
     .or(z.literal("").transform(() => undefined)),
   comentario_etapa: z
@@ -219,26 +219,26 @@ export const FICHA_INSERT_SCHEMA = z.object({
   ensaio_id: z
     .string()
     .trim()
-    .uuid("Ensaio inválido")
+    .guid("Ensaio inválido")
     .optional()
     .or(z.literal("").transform(() => undefined)),
   projeto_dosagem_id: z
     .string()
     .trim()
-    .uuid("Projeto de dosagem inválido")
+    .guid("Projeto de dosagem inválido")
     .optional()
     .or(z.literal("").transform(() => undefined)),
   lote_usinagem_id: z
     .string()
     .trim()
-    .uuid("Lote inválido")
+    .guid("Lote inválido")
     .optional()
     .or(z.literal("").transform(() => undefined)),
   // Funil control-usina (recebimento, 2026-08-24) — NF-e de origem da carga.
   nfe_id: z
     .string()
     .trim()
-    .uuid("NF-e inválida")
+    .guid("NF-e inválida")
     .optional()
     .or(z.literal("").transform(() => undefined)),
 });
@@ -342,7 +342,7 @@ export function buildFichaInsert(
  * mesma decisão de design que `PERIODO_STATUS_UPDATE_SCHEMA` (T-29.B).
  */
 export const FICHA_STATUS_UPDATE_SCHEMA = z.object({
-  fichaId: z.string().trim().uuid("Ficha inválida"),
+  fichaId: z.string().trim().guid("Ficha inválida"),
 
   novoStatus: z
     .string()

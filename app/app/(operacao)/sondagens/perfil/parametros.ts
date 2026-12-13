@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { lerKm, lerNumero } from "@/lib/domain/malha/numeros";
 import type { SelecaoFuros } from "@/lib/sondagem/perfil_queries";
 import { texto, type Params } from "../filtro";
@@ -17,7 +17,7 @@ const FAIXAS = {
   vao: { min: 50, max: 5000, padrao: PADRAO.vaoMaxM, rotulo: "Vão máximo", unid: " m" },
 } as const;
 
-const UUID = z.string().uuid();
+const UUID = z.string().guid();
 
 export interface ParametrosPerfil {
   sel: SelecaoFuros | null;

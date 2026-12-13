@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z, msgTipo } from "@/lib/zod";
 import { lerKm } from "@/lib/domain/malha/numeros";
 import { TRECHO_BASE_FIELDS } from "@/lib/trecho/schema";
 import { ladoPistaNovaSchema, type LadoPistaNova } from "./trecho/schema";
@@ -119,7 +119,7 @@ export const tenantFormSchema = z.object({
     .trim()
     .regex(/^#[0-9A-Fa-f]{6}$/, "Cor deve ser um hex #RRGGBB"),
   max_versoes_restauraveis: z
-    .number({ invalid_type_error: "Informe um número" })
+    .number({ error: msgTipo("Informe um número") })
     .int("Deve ser um número inteiro")
     .min(1, "Mínimo 1 versão")
     .max(20, "Máximo 20 versões"),
@@ -246,14 +246,14 @@ export const obraFormSchema = z
       .or(z.literal(""))
       .transform((v) => (v === "" ? null : v))
       .nullable(),
-    projeto_id: z.string().uuid("Selecione uma concessão"),
+    projeto_id: z.string().guid("Selecione uma concessão"),
     status: z.enum(OBRA_STATUS),
     // T-166: vínculo opcional com o Lote. "" (opção "Sem lote" do select) e
     // ausência viram null. Que o lote seja DA MESMA concessão é checado na
     // action e garantido no banco pela FK composta da mig 0081.
     lote_concessao_id: z
       .string()
-      .uuid("Lote inválido")
+      .guid("Lote inválido")
       .or(z.literal(""))
       .nullable()
       .optional()
@@ -283,7 +283,7 @@ export interface EtapaObraRow {
 export const etapaObraFormSchema = z.object({
   nome: z.string().trim().min(2, "Nome obrigatório (mín. 2 caracteres)").max(120, "Máximo 120 caracteres"),
   ordem: z
-    .number({ invalid_type_error: "Ordem deve ser numérica" })
+    .number({ error: msgTipo("Ordem deve ser numérica") })
     .int("Deve ser um número inteiro")
     .min(0, "Ordem deve ser ≥ 0"),
 });
@@ -319,7 +319,7 @@ export interface LoteConcessaoRow {
 }
 
 export const loteConcessaoFormSchema = z.object({
-  projeto_id: z.string().uuid("Selecione uma concessão"),
+  projeto_id: z.string().guid("Selecione uma concessão"),
   // Maiúsculas: o UNIQUE (tenant, projeto, codigo) do banco diferencia caixa,
   // então "l001" e "L001" conviveriam como lotes distintos na mesma concessão.
   codigo: z
@@ -343,12 +343,12 @@ export type LoteConcessaoFormValues = z.infer<typeof loteConcessaoFormSchema>;
 const kmDeFormulario = (rotulo: string) =>
   z.preprocess(
     (v) => (typeof v === "string" ? lerKm(v) ?? v : v),
-    z.number({ invalid_type_error: `${rotulo} ilegível — use 120+000 ou 120,5` }).min(0).max(99_999.999)
+    z.number({ error: msgTipo(`${rotulo} ilegível — use 120+000 ou 120,5`) }).min(0).max(99_999.999)
   );
 
 export const faixaLoteFormSchema = z
   .object({
-    lote_concessao_id: z.string().uuid("Lote inválido"),
+    lote_concessao_id: z.string().guid("Lote inválido"),
     rodovia: z.string().trim().min(1, "Selecione a rodovia"),
     km_inicial: kmDeFormulario("Km inicial"),
     km_final: kmDeFormulario("Km final"),
@@ -367,7 +367,7 @@ export type FaixaLoteFormValues = z.infer<typeof faixaLoteFormSchema>;
  */
 export const faixaObraFormSchema = z
   .object({
-    obra_id: z.string().uuid("Obra inválida"),
+    obra_id: z.string().guid("Obra inválida"),
     rodovia: z.string().trim().min(1, "Selecione a rodovia"),
     km_inicial: kmDeFormulario("Km inicial"),
     km_final: kmDeFormulario("Km final"),
@@ -405,11 +405,11 @@ export const obraWizardFormSchema = z
       .or(z.literal(""))
       .transform((v) => (v === "" ? null : v))
       .nullable(),
-    projeto_id: z.string().uuid("Selecione uma concessão"),
+    projeto_id: z.string().guid("Selecione uma concessão"),
     status: z.enum(OBRA_STATUS),
     lote_concessao_id: z
       .string()
-      .uuid("Lote inválido")
+      .guid("Lote inválido")
       .or(z.literal(""))
       .nullable()
       .optional()
@@ -423,7 +423,7 @@ export const obraWizardFormSchema = z
       .transform((v) => (v ? v : null)),
     tipo_cliente_id: z
       .string()
-      .uuid("Tipo inválido")
+      .guid("Tipo inválido")
       .or(z.literal(""))
       .nullable()
       .optional()
@@ -431,7 +431,7 @@ export const obraWizardFormSchema = z
     ano_concessao: z.preprocess(
       (v) => (v === "" || v === null || v === undefined ? null : typeof v === "string" ? Number(v) : v),
       z
-        .number({ invalid_type_error: "Ano ilegível" })
+        .number({ error: msgTipo("Ano ilegível") })
         .int("Ano deve ser inteiro")
         .min(1, "Ano entre 1 e 50")
         .max(50, "Ano entre 1 e 50")
@@ -472,7 +472,7 @@ export const tipoObraClienteFormSchema = z.object({
     .toLowerCase(),
   nome: z.string().trim().min(2, "Nome obrigatório (mín. 2 caracteres)").max(120, "Máximo 120 caracteres"),
   familia: z.enum(["ampliacao_capacidade", "melhorias", "restauracao", "operacional"], {
-    message: "Selecione a família",
+    error: "Selecione a família",
   }),
 });
 export type TipoObraClienteFormValues = z.infer<typeof tipoObraClienteFormSchema>;
@@ -487,7 +487,7 @@ export type TipoObraClienteFormValues = z.infer<typeof tipoObraClienteFormSchema
  */
 export const segmentoWizardFormSchema = z
   .object({
-    obra_id: z.string().uuid("Obra inválida"),
+    obra_id: z.string().guid("Obra inválida"),
     rodovia: z.string().trim().min(1, "Selecione a rodovia"),
     km_inicial: kmDeFormulario("Km inicial"),
     km_final: kmDeFormulario("Km final"),
@@ -533,7 +533,7 @@ export const usuarioFormSchema = z.object({
 export type UsuarioFormValues = z.infer<typeof usuarioFormSchema>;
 
 export const membershipSchema = z.object({
-  projeto_id: z.string().uuid("Projeto inválido"),
+  projeto_id: z.string().guid("Projeto inválido"),
   role: z.enum(USER_ROLES),
 });
 export type MembershipValues = z.infer<typeof membershipSchema>;
@@ -547,7 +547,7 @@ export type MembershipValues = z.infer<typeof membershipSchema>;
 export const convidarUsuarioSchema = z.object({
   email: z.string().trim().email("E-mail inválido"),
   nome: z.string().trim().min(2, "Nome obrigatório (mín. 2 caracteres)"),
-  projeto_id: z.string().uuid("Selecione um projeto"),
+  projeto_id: z.string().guid("Selecione um projeto"),
   role: z.enum(USER_ROLES),
 });
 export type ConvidarUsuarioValues = z.infer<typeof convidarUsuarioSchema>;

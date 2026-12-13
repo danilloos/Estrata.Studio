@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { autorizar, podeAdministrar } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase-admin";
 import { createServerClient } from "@/lib/supabase-server";
@@ -27,7 +27,7 @@ import { confirmarLocalizacaoSchema, descreverBloqueio } from "./schema";
  * conexão direta.
  */
 
-const uuid = z.string().uuid();
+const uuid = z.string().guid();
 
 const FRASES_VINCULO = {
   rls: "Sem permissão para alterar este acesso.",

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 
 /**
  * Política de privacidade por cliente (T-269, DECISÃO-102). O cliente é o controlador; a VDC é operadora.

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z, msgTipo } from "@/lib/zod";
 import { isOneOf } from "@/lib/domain/lista";
 import { ROTULO_031, SERIE_031, TOLERANCIA_031 } from "@/lib/domain/ficha_catalogo/FE20_teor_granul_marshall";
 import { FE04_CAMADAS, FE04_CAMADA_ROTULO } from "@/lib/domain/ficha_catalogo/FE04_compactacao_in_situ";
@@ -558,10 +558,10 @@ export const CAMPO_DIRECAO: Record<LimiteTipo, Record<string, "min" | "max">> =
 // ----------------------------------------------------------------------------
 
 const numeroPositivo = (msg: string) =>
-  z.number({ invalid_type_error: msg }).positive(msg);
+  z.number({ error: msgTipo(msg) }).positive(msg);
 
 const numeroNaoNegativo = (msg: string) =>
-  z.number({ invalid_type_error: msg }).min(0, msg);
+  z.number({ error: msgTipo(msg) }).min(0, msg);
 
 export const META_GC_SCHEMA = z.object({
   min_percent: numeroPositivo("Meta GC deve ser um percentual positivo").max(
@@ -706,7 +706,7 @@ const temperaturaC = numeroPositivo("Temperatura inválida").max(400);
 const percentual = numeroPositivo("Percentual inválido").max(200);
 const penetracao = numeroPositivo("Penetração inválida").max(500);
 const ductilidade = numeroPositivo("Ductilidade inválida").max(300);
-const variacaoC = z.number({ invalid_type_error: "Variação inválida" }).min(-50, "Variação inválida").max(50, "Variação inválida");
+const variacaoC = z.number({ error: msgTipo("Variação inválida") }).min(-50, "Variação inválida").max(50, "Variação inválida");
 
 /** Par `<x>_min<y>` / `<x>_max<y>`: o mínimo não passa do máximo (faixa invertida reprovaria tudo). */
 function faixasCoerentes(v: Record<string, number>, ctx: z.RefinementCtx): void {
@@ -733,8 +733,8 @@ export const CAP_50_70_SCHEMA = z.object({
   pa_min_c: temperaturaC,
   // Temperatura real (até 400 °C) ou exatamente o sentinela "sem teto": 540 por engano não passa.
   pa_max_c: temperaturaC.or(z.literal(SEM_TETO_PA_C)),
-  ist_min: z.number({ invalid_type_error: "IST inválido" }).min(-10, "IST inválido").max(10, "IST inválido"),
-  ist_max: z.number({ invalid_type_error: "IST inválido" }).min(-10, "IST inválido").max(10, "IST inválido"),
+  ist_min: z.number({ error: msgTipo("IST inválido") }).min(-10, "IST inválido").max(10, "IST inválido"),
+  ist_max: z.number({ error: msgTipo("IST inválido") }).min(-10, "IST inválido").max(10, "IST inválido"),
   perda_massa_max_pct: numeroPositivo("Perda de massa inválida").max(10),
   delta_pa_rtfot_max_c: numeroPositivo("Variação inválida").max(50),
 }).superRefine(faixasCoerentes);
@@ -820,7 +820,7 @@ export const TEXTURA_PISTA_SCHEMA = z
 
 export const INDICE_FORMA_SCHEMA = z.object({
   forma_max: z
-    .number({ invalid_type_error: "Índice de forma inválido" })
+    .number({ error: msgTipo("Índice de forma inválido") })
     .positive("Índice de forma deve ser maior que zero")
     .max(10, "Índice de forma não passa de 10"),
 });
