@@ -3,6 +3,7 @@ import ExcelJS from "exceljs";
 import { inflateRawSync } from "node:zlib";
 import { logger } from "@/lib/logger";
 import { detectarMimeArquivo, MIME_XLSX } from "@/lib/anexo/tipo";
+import { MENSAGEM_FORA_DOS_LIMITES, verificarLimitesXlsx } from "@/lib/planilha/limites_xlsx";
 import type { LinhaBruta } from "@/lib/domain/sondagem/planilha";
 import {
   ABAS_PLANILHA,
@@ -170,6 +171,13 @@ export async function lerArquivoSondagens(
     throw new ErroPlanilhaSondagens(
       "A planilha é grande demais para importar (o conteúdo descompactado passa do limite). Remova abas e linhas sobrando ou divida em lotes de até 200 furos."
     );
+  }
+
+  // Um xlsx pequeno também pode pedir ao exceljs faixas de milhões de células (mesclagem, validação...).
+  const motivoLimites = await verificarLimitesXlsx(bytes);
+  if (motivoLimites) {
+    logger.warn({ motivo: motivoLimites }, "[sondagem.planilha_xlsx] planilha fora dos limites");
+    throw new ErroPlanilhaSondagens(MENSAGEM_FORA_DOS_LIMITES);
   }
 
   const wb = new ExcelJS.Workbook();
