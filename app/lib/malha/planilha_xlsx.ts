@@ -1,6 +1,8 @@
 import "server-only";
 import ExcelJS from "exceljs";
 import { NOME_PRODUTO } from "@/lib/brand";
+import { logger } from "@/lib/logger";
+import { MENSAGEM_FORA_DOS_LIMITES, verificarLimitesXlsx } from "@/lib/planilha/limites_xlsx";
 import {
   montarPlanilha,
   type LinhaPlanilha,
@@ -57,6 +59,13 @@ export async function gerarPlanilhaMalha(marcos: MarcoPlanilha[]): Promise<Buffe
 export async function lerPlanilhaMalha(
   bytes: Buffer
 ): Promise<{ cabecalho: string[]; linhas: LinhaPlanilha[] }> {
+  // Antes de o exceljs ver o arquivo: uma faixa gigante (ex.: mesclagem A1:XFD1048576) esgota a memória.
+  const motivoLimites = await verificarLimitesXlsx(bytes);
+  if (motivoLimites) {
+    logger.warn({ motivo: motivoLimites }, "[malha.planilha_xlsx] planilha fora dos limites");
+    throw new ErroPlanilha(MENSAGEM_FORA_DOS_LIMITES);
+  }
+
   const wb = new ExcelJS.Workbook();
   try {
     // O cast cobre a divergência dos tipos de Buffer entre @types/node e exceljs.
