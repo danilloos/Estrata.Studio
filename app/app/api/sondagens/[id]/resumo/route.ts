@@ -6,7 +6,7 @@
  * sessão do usuário: o RLS decide o que ele vê (furo invisível = 404). Nunca o client admin.
  */
 import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { logger } from "@/lib/logger";
 import { createServerClient } from "@/lib/supabase-server";
 import { carregarResumoFuro } from "@/lib/sondagem/resumo_queries";
@@ -18,7 +18,7 @@ export const runtime = "nodejs";
 /** Varrer o mapa dispara muitas leituras (150 ms de espera no cliente + cache por furo). */
 const LIMITE_POR_MINUTO = 120;
 const SEM_CACHE = { "Cache-Control": "no-store" };
-const ID_SCHEMA = z.string().uuid();
+const ID_SCHEMA = z.string().guid();
 
 export async function GET(_req: NextRequest, props: { params: Promise<{ id: string }> }) {
   const { id } = await props.params;

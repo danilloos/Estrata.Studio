@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z, msgTipo, msgTipoEnum } from "@/lib/zod";
 import { optionalString } from "@/lib/form/optional-string";
 import { lerKm, lerNumero } from "@/lib/domain/malha/numeros";
 import type { CbrSubleito, NaResumo } from "@/lib/domain/sondagem/resumo";
@@ -19,10 +19,10 @@ const lerTextoKm = (v: unknown) => (vazio(v) ? undefined : typeof v === "string"
 
 const MSG_NUM = "Valor numérico inválido";
 const MSG_KM = "Km inválido (ex.: 56,300 ou 56+300)";
-const numero = () => z.preprocess(lerTexto, z.number({ invalid_type_error: MSG_NUM, required_error: "Campo obrigatório" }));
-const numeroOpt = () => z.preprocess(lerTexto, z.number({ invalid_type_error: MSG_NUM }).optional());
-const km = () => z.preprocess(lerTextoKm, z.number({ invalid_type_error: MSG_KM, required_error: "Informe o km" }));
-const kmOpt = () => z.preprocess(lerTextoKm, z.number({ invalid_type_error: MSG_KM }).optional());
+const numero = () => z.preprocess(lerTexto, z.number({ error: msgTipo(MSG_NUM, "Campo obrigatório") }));
+const numeroOpt = () => z.preprocess(lerTexto, z.number({ error: msgTipo(MSG_NUM) }).optional());
+const km = () => z.preprocess(lerTextoKm, z.number({ error: msgTipo(MSG_KM, "Informe o km") }));
+const kmOpt = () => z.preprocess(lerTextoKm, z.number({ error: msgTipo(MSG_KM) }).optional());
 const enumOpt = <T extends [string, ...string[]]>(valores: T) =>
   z.preprocess((v) => (vazio(v) ? undefined : v), z.enum(valores).optional());
 const data = () =>
@@ -60,12 +60,12 @@ const POSICAO_SCHEMA = z.discriminatedUnion("modo", [
     utm_fuso: z.preprocess(
       lerTexto,
       z
-        .number({ invalid_type_error: "Fuso inválido", required_error: "Informe o fuso UTM" })
+        .number({ error: msgTipo("Fuso inválido", "Informe o fuso UTM") })
         .int("Fuso inválido")
         .min(18, "Fuso entre 18 e 25")
         .max(25, "Fuso entre 18 e 25")
     ),
-    datum: z.enum(DATUNS, { required_error: "Informe o datum", invalid_type_error: "Informe o datum" }),
+    datum: z.enum(DATUNS, { error: msgTipoEnum("Informe o datum", "Informe o datum") }),
     rodovia: rodoviaOpt,
     km: kmOpt(),
   }),
@@ -88,10 +88,10 @@ const positivo = (max: number) =>
 export const SONDAGEM_FORM_SCHEMA = z
   .object({
     codigo: z.string().trim().min(1, "Informe o código").max(60, "Máximo 60 caracteres"),
-    tipo: z.enum(TIPOS_SONDAGEM, { required_error: "Informe o tipo", invalid_type_error: "Tipo inválido" }),
+    tipo: z.enum(TIPOS_SONDAGEM, { error: msgTipoEnum("Tipo inválido", "Informe o tipo") }),
     sondagem_origem_id: z.preprocess(
       (v) => (vazio(v) ? undefined : v),
-      z.string().uuid("Sondagem de origem inválida").optional()
+      z.string().guid("Sondagem de origem inválida").optional()
     ),
     finalidade: optionalString(120),
     executora: optionalString(120),
@@ -126,7 +126,7 @@ export const SONDAGEM_FORM_SCHEMA = z
     km_snv: kmOpt(),
     km_estimado: z.boolean().default(false),
     datum_inferido: z.boolean().default(false),
-    origem_dado: z.preprocess((v) => (vazio(v) ? "concessao" : v), z.enum(ORIGENS_DADO, { invalid_type_error: "Origem inválida" })),
+    origem_dado: z.preprocess((v) => (vazio(v) ? "concessao" : v), z.enum(ORIGENS_DADO, { error: msgTipoEnum("Origem inválida") })),
     origem_ref: optionalString(120),
     data_documento: data(),
     observacao: optionalString(2000),
@@ -169,7 +169,7 @@ export type SondagemForm = z.infer<typeof SONDAGEM_FORM_SCHEMA>;
 const inteiroOpt = () =>
   z.preprocess(
     lerTexto,
-    z.number({ invalid_type_error: MSG_NUM }).int("Número inteiro").min(0, "Não pode ser negativo").optional()
+    z.number({ error: msgTipo(MSG_NUM) }).int("Número inteiro").min(0, "Não pode ser negativo").optional()
   );
 const pct = () => numeroOpt().refine((v) => v === undefined || (v >= 0 && v <= 100), "Entre 0 e 100");
 const hora = () =>
@@ -188,7 +188,7 @@ export const CAMADA_FORM_SCHEMA = z
     origem: enumOpt(["aterro", "transportado", "residual", "saprolito", "rocha_alterada", "rocha_sa", "pavimento"]),
     funcao_pavimento: enumOpt(["revestimento", "base", "sub_base", "reforco", "subleito"]),
     material_pavimento: optionalString(60),
-    unidade_id: z.preprocess((v) => (vazio(v) ? undefined : v), z.string().uuid("Unidade inválida").optional()),
+    unidade_id: z.preprocess((v) => (vazio(v) ? undefined : v), z.string().guid("Unidade inválida").optional()),
     lente: z.boolean().default(false),
     amostra_codigo: optionalString(60),
     hrb: optionalString(20),
@@ -206,7 +206,7 @@ export type CamadaForm = z.infer<typeof CAMADA_FORM_SCHEMA>;
 const pen = () =>
   z.preprocess(
     lerTexto,
-    z.number({ invalid_type_error: MSG_NUM }).min(0, "Entre 0 e 15 cm").max(15, "Entre 0 e 15 cm").default(15)
+    z.number({ error: msgTipo(MSG_NUM) }).min(0, "Entre 0 e 15 cm").max(15, "Entre 0 e 15 cm").default(15)
   );
 
 export const SPT_FORM_SCHEMA = z.object({
@@ -224,7 +224,7 @@ export type SptForm = z.infer<typeof SPT_FORM_SCHEMA>;
 
 export const NA_FORM_SCHEMA = z
   .object({
-    tipo: z.enum(["inicial", "24h", "outro"], { required_error: "Informe o tipo", invalid_type_error: "Tipo inválido" }),
+    tipo: z.enum(["inicial", "24h", "outro"], { error: msgTipoEnum("Tipo inválido", "Informe o tipo") }),
     data: data(),
     hora: hora(),
     nao_encontrado: z.boolean().default(false),
@@ -267,7 +267,7 @@ export const DCP_FORM_SCHEMA = z.object({
   prof_mm: numero().refine((v) => v >= 0 && v <= 10000, "Penetração entre 0 e 10.000 mm"),
   golpes: z.preprocess(
     lerTexto,
-    z.number({ invalid_type_error: MSG_NUM, required_error: "Informe os golpes" }).int("Número inteiro de golpes").min(1, "Ao menos 1 golpe")
+    z.number({ error: msgTipo(MSG_NUM, "Informe os golpes") }).int("Número inteiro de golpes").min(1, "Ao menos 1 golpe")
   ),
 });
 export type DcpForm = z.infer<typeof DCP_FORM_SCHEMA>;
@@ -285,7 +285,7 @@ const densidade = () => numeroOpt().refine((v) => v === undefined || (v > 0 && v
 const limite = () =>
   z.preprocess(
     (v) => (vazio(v) ? undefined : typeof v === "string" && /^n[pl]$/i.test(v.trim()) ? v.trim().toUpperCase() : lerTexto(v)),
-    z.union([z.enum(NP_NL), z.number({ invalid_type_error: "Use um número, NP ou NL" }).min(0, "Não pode ser negativo")]).optional()
+    z.union([z.enum(NP_NL), z.number({ error: msgTipo("Use um número, NP ou NL") }).min(0, "Não pode ser negativo")]).optional()
   );
 const faixa = (max: number) => numeroOpt().refine((v) => v === undefined || (v >= 0 && v <= max), `Entre 0 e ${max}`);
 

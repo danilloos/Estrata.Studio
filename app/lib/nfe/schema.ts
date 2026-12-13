@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z, msgTipo } from "@/lib/zod";
 import { isIsoDate } from "@/lib/domain/format";
 import { NFE_STATUSES, isNFeStatus, type NFeStatus } from "./status";
 import type { StatusBadgeStatus } from "@/lib/domain/types";
@@ -42,33 +42,33 @@ export const NFE_FORM_SCHEMA = z.object({
     .string()
     .trim()
     .min(1, "Selecione o ligante")
-    .uuid("Ligante inválido"),
+    .guid("Ligante inválido"),
   quantidade_t: z
-    .number({ invalid_type_error: "Informe um número" })
+    .number({ error: msgTipo("Informe um número") })
     .positive("Quantidade deve ser maior que zero")
     .max(999_999_999, "Quantidade acima do limite da coluna"),
   fornecedor_id: z
     .string()
     .trim()
-    .uuid("Fornecedor inválido")
+    .guid("Fornecedor inválido")
     .optional()
     .or(z.literal("").transform(() => undefined)),
   local_entrega_id: z
     .string()
     .trim()
-    .uuid("Local de entrega inválido")
+    .guid("Local de entrega inválido")
     .optional()
     .or(z.literal("").transform(() => undefined)),
   usina_id: z
     .string()
     .trim()
-    .uuid("Usina inválida")
+    .guid("Usina inválida")
     .optional()
     .or(z.literal("").transform(() => undefined)),
   tanque_id: z
     .string()
     .trim()
-    .uuid("Tanque inválido")
+    .guid("Tanque inválido")
     .optional()
     .or(z.literal("").transform(() => undefined)),
   data_chegada: z.preprocess(
@@ -80,7 +80,7 @@ export const NFE_FORM_SCHEMA = z.object({
       .optional()
   ),
   valor_unitario: z
-    .number({ invalid_type_error: "Informe um número" })
+    .number({ error: msgTipo("Informe um número") })
     .positive("Valor deve ser maior que zero")
     .max(999_999_999, "Valor acima do limite")
     .optional(),

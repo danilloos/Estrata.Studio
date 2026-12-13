@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { autorizar, podeAdministrar } from "@/lib/auth";
 import { MAX_BYTES_COTA } from "@/lib/domain/sondagem/cota";
 import { concessaoVisivel } from "@/lib/sondagem/unidades_admin";
@@ -23,7 +23,7 @@ import {
 const NEGADO = { ok: false as const, error: "Sem permissão para esta operação." };
 
 const entrada = z.object({
-  projetoId: z.string().uuid(),
+  projetoId: z.string().guid(),
   fonte: z.enum(["mdt_anadem", "topografia_projeto"]),
   fonteRef: z
     .string()
@@ -78,7 +78,7 @@ export async function recalcularCotasAction(
 ): Promise<{ ok: true; furosAtualizados: number } | { ok: false; error: string }> {
   const ctx = await autorizar();
   if (!podeAdministrar(ctx) || !ctx!.tenantId) return NEGADO;
-  const id = z.string().uuid().safeParse(projetoId);
+  const id = z.string().guid().safeParse(projetoId);
   if (!id.success) return { ok: false, error: "Dados inválidos." };
   if (!(await concessaoVisivel(id.data))) return NEGADO;
   const r = await recalcularCotas(id.data);

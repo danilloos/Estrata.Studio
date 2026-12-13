@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z, msgTipo } from "@/lib/zod";
 import type { StatusBadgeStatus } from "@/lib/domain/types";
 import {
   MOTIVO_APLICACAO_LABEL,
@@ -49,20 +49,20 @@ export const APLICACAO_FORM_SCHEMA = TRECHO_BASE_FIELDS.extend({
   lote_id: z
     .string()
     .trim()
-    .uuid("Lote inválido")
+    .guid("Lote inválido")
     .optional()
     .or(z.literal("").transform(() => undefined)),
   usina_id: z
     .string()
     .trim()
-    .uuid("Usina inválida")
+    .guid("Usina inválida")
     .optional()
     .or(z.literal("").transform(() => undefined)),
   // T-272 F8: período de medição da aplicação. Vazio = o banco liga sozinho (mês com 1 período) ou deixa sem período.
   periodo_medicao_id: z
     .string()
     .trim()
-    .uuid("Período inválido")
+    .guid("Período inválido")
     .optional()
     .or(z.literal("").transform(() => undefined)),
   data_aplicacao: z
@@ -76,19 +76,19 @@ export const APLICACAO_FORM_SCHEMA = TRECHO_BASE_FIELDS.extend({
     .min(1, "Motivo da aplicação é obrigatório")
     .refine(isMotivoAplicacao, "Motivo inválido"),
   espessura_mm: z
-    .number({ invalid_type_error: "Espessura deve ser numérica" })
+    .number({ error: msgTipo("Espessura deve ser numérica") })
     .positive("Espessura deve ser > 0")
     .max(1000, "Espessura máxima: 1000 mm"),
   area_m2: z
-    .number({ invalid_type_error: "Área deve ser numérica" })
+    .number({ error: msgTipo("Área deve ser numérica") })
     .positive("Área deve ser > 0")
     .max(1_000_000, "Área máxima: 1.000.000 m²"),
   quantidade_t: z
-    .number({ invalid_type_error: "Quantidade deve ser numérica" })
+    .number({ error: msgTipo("Quantidade deve ser numérica") })
     .positive("Quantidade deve ser > 0")
     .max(100_000, "Quantidade máxima: 100.000 t"),
   temperatura_c: z
-    .number({ invalid_type_error: "Temperatura deve ser numérica" })
+    .number({ error: msgTipo("Temperatura deve ser numérica") })
     .min(-50, "Temperatura mínima: -50 °C")
     .max(200, "Temperatura máxima: 200 °C")
     .optional()

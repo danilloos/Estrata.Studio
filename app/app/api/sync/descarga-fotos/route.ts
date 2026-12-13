@@ -5,7 +5,7 @@
  * permissão em `lib/descarga/sync`.
  */
 import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { estourouLimite } from "@/lib/rate-limit";
 import { recusarOrigemInvalida } from "@/lib/http/origem";
 import { contentLengthExcede } from "@/lib/http/corpo";
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
   } catch {
     return json({ ok: false, code: "bad_request", error: "Envio inválido." }, 400);
   }
-  const id = z.string().uuid().safeParse(fd.get("descarga_id"));
+  const id = z.string().guid().safeParse(fd.get("descarga_id"));
   const [termometro, descarga] = await Promise.all([lerFotoSaida(fd, "foto_termometro"), lerFotoSaida(fd, "foto_descarga")]);
   if (!id.success || !termometro.foto || !descarga.foto) {
     return json({ ok: false, code: "validation", error: "Fotos da descarga inválidas ou faltando (termômetro e descarga)." }, 400);

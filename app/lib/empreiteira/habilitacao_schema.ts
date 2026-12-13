@@ -3,7 +3,7 @@
  * `obra_empreiteira` (migration 0012): contrato_numero, data_inicio, data_fim, ativa.
  */
 
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { optionalString } from "@/lib/form/optional-string";
 
 const dataIso = (msg: string) =>
@@ -15,7 +15,7 @@ const dataIso = (msg: string) =>
 
 export const HABILITACAO_FORM_SCHEMA = z
   .object({
-    obra_id: z.string().trim().uuid("Selecione a obra"),
+    obra_id: z.string().trim().guid("Selecione a obra"),
     data_inicio: dataIso("Informe o início da vigência (AAAA-MM-DD)"),
     data_fim: z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? undefined : v), dataIso("Fim inválido (AAAA-MM-DD)").optional()),
     contrato_numero: optionalString(100),

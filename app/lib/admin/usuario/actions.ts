@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { createServerClient } from "@/lib/supabase-server";
 import { createAdminClient } from "@/lib/supabase-admin";
 import { logger } from "@/lib/logger";
@@ -380,7 +380,7 @@ export async function convidarUsuarioAction(
   return resultadoConvite(enviado, link.actionLink);
 }
 
-const userIdSchema = z.string().uuid();
+const userIdSchema = z.string().guid();
 
 /**
  * Passo 2 do invariante de `../_shared.ts` para reenviar/revogar (T-168 C4):

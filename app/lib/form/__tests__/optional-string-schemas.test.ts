@@ -22,7 +22,7 @@ const CASOS: Array<[string, Record<string, ZodTypeAny>, string[]]> = [
     "razao_social", "nome_fantasia", "situacao_cadastral", "cnae_descricao",
     "municipio", "uf", "cep",
   ]],
-  ["laboratorio", LABORATORIO_FORM_SCHEMA.innerType().shape, [
+  ["laboratorio", LABORATORIO_FORM_SCHEMA.shape, [
     "endereco", "municipio", "uf", "contato_nome", "contato_tel",
   ]],
   ["usina", USINA_FORM_SCHEMA.shape, [

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z, msgTipo } from "@/lib/zod";
 import { isIsoDate } from "@/lib/domain/format";
 import { PLACA_REGEX, PLACA_MENSAGEM, normalizarPlaca } from "@/lib/domain/placa";
 import {
@@ -28,11 +28,11 @@ import {
  */
 
 export const FRESAGEM_FORM_SCHEMA = TRECHO_BASE_FIELDS.extend({
-  empreiteira_id: z.string().trim().uuid("Selecione a empreiteira"),
-  equipamento_id: z.string().trim().uuid("Selecione o equipamento"),
-  destino_tipo: z.enum(["patio", "usina"], { errorMap: () => ({ message: "Selecione o destino" }) }),
-  patio_id: z.string().trim().uuid().optional().or(z.literal("")),
-  usina_id: z.string().trim().uuid().optional().or(z.literal("")),
+  empreiteira_id: z.string().trim().guid("Selecione a empreiteira"),
+  equipamento_id: z.string().trim().guid("Selecione o equipamento"),
+  destino_tipo: z.enum(["patio", "usina"], { error: "Selecione o destino" }),
+  patio_id: z.string().trim().guid().optional().or(z.literal("")),
+  usina_id: z.string().trim().guid().optional().or(z.literal("")),
   data: z
     .string()
     .trim()
@@ -44,11 +44,11 @@ export const FRESAGEM_FORM_SCHEMA = TRECHO_BASE_FIELDS.extend({
     .min(1, "Hora é obrigatória")
     .regex(/^\d{2}:\d{2}$/, "Use o formato HH:MM"),
   volume_m3: z
-    .number({ invalid_type_error: "Volume deve ser numérico" })
+    .number({ error: msgTipo("Volume deve ser numérico") })
     .positive("Volume deve ser > 0")
     .max(100_000, "Volume máximo: 100.000 m³"),
   largura_m: z
-    .number({ invalid_type_error: "Largura deve ser numérica" })
+    .number({ error: msgTipo("Largura deve ser numérica") })
     .positive("Largura deve ser > 0")
     .max(50, "Largura máxima: 50 m"),
   placa_caminhao: z
@@ -100,11 +100,11 @@ export interface FresagemInsertPayload {
  */
 export const FRESAGEM_UPDATE_SCHEMA = z.object({
   volume_m3: z
-    .number({ invalid_type_error: "Volume deve ser numérico" })
+    .number({ error: msgTipo("Volume deve ser numérico") })
     .positive("Volume deve ser > 0")
     .max(100_000, "Volume máximo: 100.000 m³"),
   largura_m: z
-    .number({ invalid_type_error: "Largura deve ser numérica" })
+    .number({ error: msgTipo("Largura deve ser numérica") })
     .positive("Largura deve ser > 0")
     .max(50, "Largura máxima: 50 m"),
   placa_caminhao: z

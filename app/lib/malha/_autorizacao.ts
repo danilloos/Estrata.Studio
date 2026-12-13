@@ -1,5 +1,5 @@
 import "server-only";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { autorizar, podeAdministrar } from "@/lib/auth";
 import { createServerClient } from "@/lib/supabase-server";
 
@@ -26,7 +26,7 @@ export async function autorizarConcessao(
   const ctx = await autorizar();
   if (!ctx) return falhaMalha(401, "Não autenticado.");
   if (!podeAdministrar(ctx)) return falhaMalha(403, "Só o administrador do cliente altera a malha.");
-  if (!z.string().uuid().safeParse(projetoId).success) return falhaMalha(400, "Concessão inválida.");
+  if (!z.string().guid().safeParse(projetoId).success) return falhaMalha(400, "Concessão inválida.");
 
   const supabase = await createServerClient();
   const { data: projeto } = await supabase

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z, msgTipo } from "@/lib/zod";
 import { AJUSTE_ESTOQUE_MODOS } from "@/lib/estoque_ligante/schema";
 
 /**
@@ -23,7 +23,7 @@ export type AjusteRapModo = (typeof AJUSTE_ESTOQUE_MODOS)[number];
 export const AJUSTE_RAP_FORM_SCHEMA = z.object({
   modo: z.enum(AJUSTE_ESTOQUE_MODOS),
   quantidade_m3: z
-    .number({ invalid_type_error: "Quantidade deve ser numérica" })
+    .number({ error: msgTipo("Quantidade deve ser numérica") })
     .positive("Quantidade deve ser maior que 0"),
   motivo: z.string().trim().min(1, "Informe o motivo do ajuste").max(500),
 });

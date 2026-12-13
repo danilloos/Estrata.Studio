@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import type { PapelSatelite } from "./geo";
 
 /**
@@ -43,7 +43,7 @@ export interface JazidaMalhaRow {
 }
 
 export const MALHA_FORM_SCHEMA = z.object({
-  jazida_id: z.string().uuid("Jazida inválida."),
+  jazida_id: z.string().guid("Jazida inválida."),
   /** Prefixo dos 5 poços gerados: "{codigo_base}-CENTRO"/"-N"/"-S"/"-E"/"-W". */
   codigo_base: z.string().trim().min(1, "Código obrigatório.").max(30),
   latitude: z.number().min(-90).max(90),
@@ -96,7 +96,7 @@ const massaOpcional = z.preprocess(
 );
 
 export const AMOSTRA_FORM_SCHEMA = z.object({
-  ponto_coleta_camada_id: z.string().uuid("Camada inválida."),
+  ponto_coleta_camada_id: z.string().guid("Camada inválida."),
   massa_kg: massaOpcional,
   numero_lacre: textoOpcional,
   finalidade: z.enum(AMOSTRA_FINALIDADES),
@@ -127,7 +127,7 @@ export function buildAmostraPayload(values: AmostraFormValues): AmostraInsertPay
 }
 
 export const DESCARTE_FORM_SCHEMA = z.object({
-  amostra_id: z.string().uuid(),
+  amostra_id: z.string().guid(),
   data_descarte: z.string().date("Data do descarte obrigatória."),
   motivo_descarte: z
     .string()

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 
 /**
  * Perfil do usuário — dados pessoais (Task usuário 2026-08-22 #3).

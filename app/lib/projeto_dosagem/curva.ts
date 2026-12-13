@@ -4,7 +4,7 @@
  * Puro: sem banco, sem Next. A curva é guardada em % PASSANTE por peneira da série da
  * DNIT 031/2024-ES (`SERIE_031`); a FE20 usa % RETIDA acumulada (`gr_projeto`), por isso a conversão.
  */
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { SERIE_031, type Peneira031 } from "@/lib/domain/ficha_catalogo/FE20_teor_granul_marshall";
 import { parseFormNumber } from "@/lib/form/parse-form-value";
 

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 
 import { requireUser, listAccessibleObras, podeEscrever, SO_CONSULTA } from "@/lib/auth";
 import { createServerClient } from "@/lib/supabase-server";
@@ -19,8 +19,8 @@ import { hojeLocal } from "@/lib/domain/format";
  */
 
 const ABRIR_FICHA_RECEBIMENTO_SCHEMA = z.object({
-  obraId: z.string().uuid("Obra inválida"),
-  nfeId: z.string().uuid("NF-e inválida"),
+  obraId: z.string().guid("Obra inválida"),
+  nfeId: z.string().guid("NF-e inválida"),
   feCode: z
     .string()
     .trim()

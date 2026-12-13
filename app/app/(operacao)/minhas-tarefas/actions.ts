@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { requireUser, requireActiveObra, podeEscrever, SO_CONSULTA } from "@/lib/auth";
 import {
   arquivarTarefa,
@@ -157,13 +157,13 @@ const colunaKanban = z
   .refine((v): v is TarefaStatus => KANBAN_COLUNAS.includes(v as TarefaStatus));
 
 const MOVER_SCHEMA = z.object({
-  tarefaId: z.string().uuid(),
+  tarefaId: z.string().guid(),
   de: colunaKanban,
   para: colunaKanban,
   vizinhos: z
     .object({
-      anteriorId: z.string().uuid().nullable(),
-      seguinteId: z.string().uuid().nullable(),
+      anteriorId: z.string().guid().nullable(),
+      seguinteId: z.string().guid().nullable(),
     })
     .optional(),
 });
@@ -397,7 +397,7 @@ export async function carregarDetalheTarefaAction(
 // ----------------------------------------------------------------------------
 
 const ANEXO_MAX_BYTES = 10 * 1024 * 1024; // = file_size_limit do bucket (mig 0088)
-const UUID = z.string().uuid();
+const UUID = z.string().guid();
 
 export async function anexarArquivoTarefaAction(
   formData: FormData

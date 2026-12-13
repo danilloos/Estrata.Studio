@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { requireUser, requireActiveObra, podeEscrever, SO_CONSULTA } from "@/lib/auth";
 import {
   isLoteStatus,
@@ -20,7 +20,7 @@ import { SYNC_LIMITS } from "@/lib/offline/protocol";
 
 // T-224 F4 (item 14): forma da entrada conferida por zod antes do banco.
 const ENTRADA_SCHEMA = z.object({
-  loteId: z.string().trim().uuid(),
+  loteId: z.string().trim().guid(),
   novoStatus: z.string().trim(),
   justificativa: z.string().trim().max(SYNC_LIMITS.textoLongo),
 });

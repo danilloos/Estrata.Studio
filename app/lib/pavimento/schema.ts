@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z, msgTipo } from "@/lib/zod";
 import {
   TRECHO_BASE_FIELDS,
   buildTrechoInsert,
@@ -57,9 +57,9 @@ export type PavimentoCamadaTipoFormValues = z.infer<typeof PAVIMENTO_CAMADA_TIPO
 // ----------------------------------------------------------------------------
 
 const CAMADA_LINHA_SCHEMA = z.object({
-  tipo_id: z.string().trim().uuid("Selecione um tipo de camada"),
+  tipo_id: z.string().trim().guid("Selecione um tipo de camada"),
   espessura_cm: z
-    .number({ invalid_type_error: "Espessura deve ser numérica" })
+    .number({ error: msgTipo("Espessura deve ser numérica") })
     .positive("Espessura deve ser maior que 0")
     .max(500, "Espessura máxima: 500 cm"),
 });
@@ -71,7 +71,7 @@ function trechoKmRefine(d: { km_inicial: number; km_final: number }): boolean {
 
 export const PAVIMENTO_DIMENSIONAMENTO_FORM_SCHEMA = TRECHO_BASE_FIELDS.extend({
   numero_n: z
-    .number({ invalid_type_error: "Número N deve ser numérico" })
+    .number({ error: msgTipo("Número N deve ser numérico") })
     .positive("Número N deve ser maior que 0"),
   numero_referencia: z
     .string()

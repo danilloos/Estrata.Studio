@@ -2,7 +2,7 @@
  * Schema da descarga pela carga (T-250 fatia 6, DECISÃO-90). Autoridade: migration 0143
  * (`registrar_descarga`, `fn_sync_descarga`, recusa e pendência). Mesmos limites da saída.
  */
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { optionalString } from "@/lib/form/optional-string";
 import { TRECHO_FAIXAS, MOTIVOS_APLICACAO } from "@/lib/trecho/status";
 import {
@@ -27,14 +27,14 @@ export const REGISTRAR_DESCARGA_SCHEMA = z
     codigo: z.string().trim().regex(CODIGO_CARGA_REGEX, "Código da carga inválido"),
     rodovia: z.string().trim().min(1, "Informe a rodovia").max(40).transform((v) => v.toUpperCase()),
     km: numero("o km", 0, KM_MAX),
-    faixa: z.enum(TRECHO_FAIXAS as [string, ...string[]], { errorMap: () => ({ message: "Escolha a faixa" }) }),
+    faixa: z.enum(TRECHO_FAIXAS as [string, ...string[]], { error: "Escolha a faixa" }),
     temperatura_c: numero("a temperatura na chegada", 0, TEMPERATURA_C_MAX, true),
     termometro_id: uuid("Escolha o termômetro"),
     aplicacao_id: uuid("Escolha ou crie a aplicação do dia"),
     aplicacao_nova: z
       .object({
         trecho_id: uuid("Escolha o trecho da aplicação"),
-        motivo: z.enum(MOTIVOS_APLICACAO as [string, ...string[]], { errorMap: () => ({ message: "Escolha o motivo da aplicação" }) }),
+        motivo: z.enum(MOTIVOS_APLICACAO as [string, ...string[]], { error: "Escolha o motivo da aplicação" }),
         espessura_mm: numero("a espessura (mm)", 0, ESPESSURA_MM_MAX, true),
         /** T-272 F8: só quando o mês tem 2+ períodos; nulo = o banco decide (0175). */
         periodo_medicao_id: uuid("Período de medição inválido").optional(),
@@ -58,7 +58,7 @@ export type DescargaOfflineDados = z.input<typeof DESCARGA_OFFLINE_SCHEMA>;
 
 export const RESOLVER_DESCARGA_SCHEMA = z.object({
   descarga_id: uuid("Descarga não identificada"),
-  decisao: z.enum(CONFERENCIA_DECISOES, { errorMap: () => ({ message: "Escolha aceitar ou cancelar" }) }),
+  decisao: z.enum(CONFERENCIA_DECISOES, { error: "Escolha aceitar ou cancelar" }),
   justificativa: z.string().trim().min(1, "Informe a justificativa").max(500),
 });
 

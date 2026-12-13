@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z, msgTipo } from "@/lib/zod";
 import { formatDate, hojeLocal } from "@/lib/domain/format";
 import type { LocalizacaoAcesso } from "@/lib/domain/obra/localizacao";
 
@@ -144,7 +144,7 @@ export const MSG_ESTUDO_REF = `Use de ${ESTUDO_REF_MIN} a ${ESTUDO_REF_MAX} cara
 /** Data (dia de São Paulo) não futura e referência aparada, 2–200. */
 export const confirmarLocalizacaoSchema = z.object({
   estudo_data: z
-    .string({ required_error: MSG_ESTUDO_DATA })
+    .string({ error: msgTipo(undefined, MSG_ESTUDO_DATA) })
     .regex(/^\d{4}-\d{2}-\d{2}$/, MSG_ESTUDO_DATA)
     .refine((v) => !Number.isNaN(Date.parse(v)), MSG_ESTUDO_DATA)
     .refine((v) => v <= hojeLocal(), MSG_ESTUDO_DATA_FUTURA),

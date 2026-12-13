@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 
 /**
  * String opcional com limite. String vazia (ou só espaços) → `undefined`,

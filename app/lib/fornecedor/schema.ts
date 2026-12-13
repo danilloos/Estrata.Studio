@@ -9,7 +9,7 @@
  * (razao_social, nome_fantasia, situacao_cadastral, endereço).
  */
 
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { optionalString } from "@/lib/form/optional-string";
 
 /**

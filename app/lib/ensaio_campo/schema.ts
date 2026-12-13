@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z, msgTipo } from "@/lib/zod";
 import { isIsoDate } from "@/lib/domain/format";
 import {
   TRECHO_BASE_FIELDS,
@@ -53,19 +53,19 @@ export const CORPO_PROVA_SCHEMA = z.object({
     .min(1, "Data de extração é obrigatória")
     .refine(isIsoDate, "Use o formato AAAA-MM-DD"),
   densidade_cp_extraido: z
-    .number({ invalid_type_error: "Densidade do CP deve ser numérica" })
+    .number({ error: msgTipo("Densidade do CP deve ser numérica") })
     .positive("Densidade do CP deve ser > 0")
     .max(10, "Densidade máxima: 10 g/cm³")
     .optional()
     .or(z.literal("").transform(() => undefined)),
   densidade_dosagem_laboratorio: z
-    .number({ invalid_type_error: "Densidade de dosagem deve ser numérica" })
+    .number({ error: msgTipo("Densidade de dosagem deve ser numérica") })
     .positive("Densidade de dosagem deve ser > 0")
     .max(10, "Densidade máxima: 10 g/cm³")
     .optional()
     .or(z.literal("").transform(() => undefined)),
   teor_aferido: z
-    .number({ invalid_type_error: "Teor aferido deve ser numérico" })
+    .number({ error: msgTipo("Teor aferido deve ser numérico") })
     .min(0, "Teor aferido deve ser ≥ 0")
     .max(20, "Teor aferido máximo: 20%")
     .optional()
@@ -106,7 +106,7 @@ export const ENSAIO_CAMPO_FORM_SCHEMA = TRECHO_BASE_FIELDS.extend({
   aplicacao_id: z
     .string()
     .trim()
-    .uuid("Aplicação inválida")
+    .guid("Aplicação inválida")
     .optional()
     .or(z.literal("").transform(() => undefined)),
   responsavel: z

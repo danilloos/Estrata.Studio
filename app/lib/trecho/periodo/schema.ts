@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import type { StatusBadgeStatus } from "@/lib/domain/types";
 import type { PeriodoMedicaoStatus } from "../status";
 
@@ -30,7 +30,7 @@ export { periodoMedicaoToBadgeStatus };
  * queries.ts centraliza a lógica perto do DB (defense in depth).
  */
 export const PERIODO_STATUS_UPDATE_SCHEMA = z.object({
-  periodoId: z.string().trim().uuid("Período de medição inválido"),
+  periodoId: z.string().trim().guid("Período de medição inválido"),
   novoStatus: z
     .string()
     .trim()
@@ -70,7 +70,7 @@ export const PERIODO_MEDICAO_CREATE_SCHEMA = z.object({
     .string()
     .trim()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Mês de referência inválido"),
-  empreiteira_id: z.string().trim().uuid("Selecione uma empreiteira"),
+  empreiteira_id: z.string().trim().guid("Selecione uma empreiteira"),
 });
 
 export type PeriodoMedicaoCreateValues = z.infer<

@@ -2,7 +2,7 @@
  * Schema da saída de carga (T-250 fatia 4a, DECISÃO-78). Autoridade: migration 0138
  * (`registrar_saida`, `cancelar_saida`, `indicar_destino_retida`, `encerrar_retencao`).
  */
-import { z } from "zod";
+import { z, msgTipo } from "@/lib/zod";
 import { optionalString } from "@/lib/form/optional-string";
 import { parseNumeroPtBr } from "@/lib/form/parse-form-value";
 import { TRECHO_FAIXAS, TRECHO_SENTIDOS } from "@/lib/trecho/status";
@@ -20,12 +20,12 @@ const numero = (rotulo: string, min: number, max: number, minExclusivo = false) 
   z.preprocess(
     (v) => (typeof v === "string" ? parseNumeroPtBr(v) : v),
     z
-      .number({ required_error: `Informe ${rotulo}`, invalid_type_error: `Informe ${rotulo}` })
+      .number({ error: msgTipo(`Informe ${rotulo}`, `Informe ${rotulo}`) })
       .refine((n) => (minExclusivo ? n > min : n >= min), `${rotulo} inválido`)
       .refine((n) => n <= max, `${rotulo} acima do limite`)
   );
 
-const uuid = (msg: string) => z.string().trim().uuid(msg);
+const uuid = (msg: string) => z.string().trim().guid(msg);
 
 /** Código da carga já formatado `XXXX-XXXX` (alfabeto de 30, L8); o sinal é conferido no banco. */
 export const CODIGO_CARGA_REGEX = /^[2-9A-HJKMNP-TV-Z]{4}-[2-9A-HJKMNP-TV-Z]{4}$/;
@@ -44,8 +44,8 @@ export const REGISTRAR_SAIDA_SCHEMA = z.object({
   termometro_id: uuid("Escolha o termômetro"),
   rodovia: z.string().trim().min(1, "Informe a rodovia").max(40).transform((v) => v.toUpperCase()),
   km: numero("o km", 0, KM_MAX),
-  sentido: z.enum(TRECHO_SENTIDOS as [string, ...string[]], { errorMap: () => ({ message: "Escolha o sentido" }) }),
-  faixa: z.enum(TRECHO_FAIXAS as [string, ...string[]], { errorMap: () => ({ message: "Escolha a faixa" }) }),
+  sentido: z.enum(TRECHO_SENTIDOS as [string, ...string[]], { error: "Escolha o sentido" }),
+  faixa: z.enum(TRECHO_FAIXAS as [string, ...string[]], { error: "Escolha a faixa" }),
   peso_t: numero("o peso", 0, PESO_T_MAX, true),
   temperatura_c: numero("a temperatura", 0, TEMPERATURA_C_MAX, true),
   ticket_balanca: z.string().trim().min(1, "Informe o ticket da balança ou a nota").max(60),
@@ -53,7 +53,7 @@ export const REGISTRAR_SAIDA_SCHEMA = z.object({
   justificativa_empreiteira: optionalString(500),
   // 5b: chave idempotente do cliente + código do celular (a fila reusa os dois se a rede cair depois do
   // commit) e a troca de motorista feita sem sinal (vale para o caminhão).
-  saida_id: z.string().trim().uuid().optional().or(z.literal("").transform(() => undefined)),
+  saida_id: z.string().trim().guid().optional().or(z.literal("").transform(() => undefined)),
   codigo: z.string().trim().regex(CODIGO_CARGA_REGEX, "Código da carga inválido").optional().or(z.literal("").transform(() => undefined)),
   motorista_nome: optionalString(120),
   motorista_whatsapp: optionalString(30),
@@ -92,7 +92,7 @@ export type SaidaOfflineDados = z.input<typeof SAIDA_OFFLINE_SCHEMA>;
 
 export const RESOLVER_CONFERENCIA_SCHEMA = z.object({
   saida_id: uuid("Saída não identificada"),
-  decisao: z.enum(CONFERENCIA_DECISOES, { errorMap: () => ({ message: "Escolha aceitar ou cancelar" }) }),
+  decisao: z.enum(CONFERENCIA_DECISOES, { error: "Escolha aceitar ou cancelar" }),
   justificativa: z.string().trim().min(1, "Informe a justificativa").max(500),
 });
 

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { createServerClient } from "@/lib/supabase-server";
 import { logger } from "@/lib/logger";
 import { requireUser } from "@/lib/auth";
@@ -17,7 +17,7 @@ import { NEGADO, type AdminActionState } from "@/lib/admin/_shared";
  * dono do banco ignoraria `auth.uid()` e deixaria a RPC sem saber quem pede.
  */
 
-const USER_ID = z.string().uuid();
+const USER_ID = z.string().guid();
 const GENERICO = "Falha ao gravar. Atualize a página e tente novamente.";
 
 async function chamar(

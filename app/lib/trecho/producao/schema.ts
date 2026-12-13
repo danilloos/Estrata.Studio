@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z, msgTipo } from "@/lib/zod";
 import {
   ETAPA_SERVICO_LABEL,
   ETAPAS_SERVICO,
@@ -34,8 +34,8 @@ import { TRECHO_BASE_FIELDS, trechoKmRefine } from "../schema";
  * antes do INSERT).
  */
 export const PRODUCAO_ETAPA_FORM_SCHEMA = TRECHO_BASE_FIELDS.extend({
-  periodo_medicao_id: z.string().trim().uuid("Período de medição inválido"),
-  empreiteira_id: z.string().trim().uuid("Empreiteira inválida"),
+  periodo_medicao_id: z.string().trim().guid("Período de medição inválido"),
+  empreiteira_id: z.string().trim().guid("Empreiteira inválida"),
   etapa_servico: z
     .string()
     .trim()
@@ -48,7 +48,7 @@ export const PRODUCAO_ETAPA_FORM_SCHEMA = TRECHO_BASE_FIELDS.extend({
     .transform((v) => (v === "" ? undefined : v))
     .optional(),
   quantidade: z
-    .number({ invalid_type_error: "Quantidade deve ser numérica" })
+    .number({ error: msgTipo("Quantidade deve ser numérica") })
     .positive("Quantidade deve ser > 0")
     .max(10_000_000, "Quantidade máxima: 10.000.000"),
   unidade: z
@@ -57,7 +57,7 @@ export const PRODUCAO_ETAPA_FORM_SCHEMA = TRECHO_BASE_FIELDS.extend({
     .min(1, "Unidade é obrigatória")
     .refine(isProducaoUnidade, "Unidade inválida"),
   valor_unitario: z
-    .number({ invalid_type_error: "Valor unitário deve ser numérico" })
+    .number({ error: msgTipo("Valor unitário deve ser numérico") })
     .nonnegative("Valor unitário deve ser ≥ 0")
     .max(1_000_000, "Valor unitário máximo: 1.000.000")
     .optional()

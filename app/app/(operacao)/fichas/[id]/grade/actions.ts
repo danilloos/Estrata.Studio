@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser, requireActiveObra, podeEscrever, SO_CONSULTA } from "@/lib/auth";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { updateFichaBody, updateFichaLote } from "@/lib/ficha/queries";
 import { brutoDeProjetoDaFicha, valoresDeProjetoDaFicha } from "@/lib/ficha/valores_projeto";
 import { calcularFicha } from "@/lib/ficha/calculo";
@@ -60,7 +60,7 @@ export async function updateFichaLoteAction(
   await requireUser();
   const obraId = await requireActiveObra();
   if (!(await podeEscrever())) return { ok: false, error: SO_CONSULTA };
-  const uuid = z.string().uuid();
+  const uuid = z.string().guid();
   if (!uuid.safeParse(fichaId).success || (loteId !== null && !uuid.safeParse(loteId).success)) {
     return { ok: false, error: "Ficha ou lote inválido." };
   }

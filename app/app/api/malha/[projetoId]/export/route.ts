@@ -6,7 +6,7 @@
  * redirect, padrão dos downloads por `<a href>` (/api/jazidas/export).
  */
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { logger } from "@/lib/logger";
 import { createServerClient } from "@/lib/supabase-server";
 import { lerMarcosCompletos } from "@/lib/malha/queries";
@@ -33,7 +33,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pro
   if (estourouLimite(`malha-export:${user.id}`, 10, 60_000)) return respostaRateLimit();
 
   const { projetoId } = await params;
-  if (!z.string().uuid().safeParse(projetoId).success) {
+  if (!z.string().guid().safeParse(projetoId).success) {
     return NextResponse.json({ error: "Concessão inválida." }, { status: 400, headers: semCache });
   }
 

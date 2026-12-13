@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z, msgTipo } from "@/lib/zod";
 import { optionalString } from "@/lib/form/optional-string";
 import type { StatusBadgeStatus } from "@/lib/domain/types";
 
@@ -55,7 +55,7 @@ const semNaN = <T extends z.ZodTypeAny>(schema: T) =>
 const percentualOpcional = (msg: string) =>
   semNaN(
     z
-      .number({ invalid_type_error: "Informe um número" })
+      .number({ error: msgTipo("Informe um número") })
       .min(0, msg)
       .max(100, msg)
       .optional()
@@ -71,7 +71,7 @@ export const PILHA_FORM_SCHEMA = z
     usina_id: z
       .string()
       .trim()
-      .uuid("Usina inválida")
+      .guid("Usina inválida")
       .optional()
       .or(z.literal("").transform(() => undefined)),
     rodovia: optionalString(60, "Máximo 60 caracteres"),
@@ -91,14 +91,14 @@ export const PILHA_FORM_SCHEMA = z
       .or(z.literal("").transform(() => undefined)),
     latitude: semNaN(
       z
-        .number({ invalid_type_error: "Informe um número" })
+        .number({ error: msgTipo("Informe um número") })
         .min(-90, "Latitude mínima -90")
         .max(90, "Latitude máxima 90")
         .optional()
     ),
     longitude: semNaN(
       z
-        .number({ invalid_type_error: "Informe um número" })
+        .number({ error: msgTipo("Informe um número") })
         .min(-180, "Longitude mínima -180")
         .max(180, "Longitude máxima 180")
         .optional()

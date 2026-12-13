@@ -5,7 +5,7 @@
  * Mestre por PROJETO (concessão) — espelha `projeto_dosagem` (T-Fase2).
  */
 
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { optionalString } from "@/lib/form/optional-string";
 
 export const ESTUDO_SOLO_TIPOS_FONTE = ["jazida", "pedreira", "emprestimo"] as const;
@@ -35,7 +35,7 @@ export const ESTUDO_SOLO_FORM_SCHEMA = z.object({
   jazida_id: z
     .string()
     .trim()
-    .uuid("Jazida inválida")
+    .guid("Jazida inválida")
     .optional()
     .or(z.literal("").transform(() => undefined)),
   material_tipo: optionalString(150),

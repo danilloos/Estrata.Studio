@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { requireUser, requireActiveObra, podeEscrever, SO_CONSULTA } from "@/lib/auth";
 import { criarFichaDoLote } from "@/lib/lote/saida/queries";
 
@@ -16,7 +16,7 @@ export async function criarFichaDoLoteAction(loteId: string, feCode: string): Pr
   await requireUser();
   const obraId = await requireActiveObra();
   if (!(await podeEscrever())) return { ok: false, error: SO_CONSULTA };
-  if (!z.string().uuid().safeParse(loteId).success) return { ok: false, error: "Lote inválido." };
+  if (!z.string().guid().safeParse(loteId).success) return { ok: false, error: "Lote inválido." };
   const r = await criarFichaDoLote(loteId, obraId, feCode);
   if (r.ok) {
     revalidatePath("/fichas");

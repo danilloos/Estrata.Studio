@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 
 /**
  * Versão vigente dos Termos e do Aviso de Privacidade (T-259, DECISÃO-89/94). Fonte única: as páginas

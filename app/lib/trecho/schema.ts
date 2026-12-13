@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z, msgTipo } from "@/lib/zod";
 import { isIsoDate } from "@/lib/domain/format";
 import {
   ETAPA_SERVICO_LABEL,
@@ -91,10 +91,10 @@ export const TRECHO_BASE_FIELDS = z.object({
     .min(1, "Rodovia é obrigatória")
     .max(20, "Máximo 20 caracteres"),
   km_inicial: z
-    .number({ invalid_type_error: "KM inicial deve ser numérico" })
+    .number({ error: msgTipo("KM inicial deve ser numérico") })
     .min(0, "KM inicial deve ser ≥ 0"),
   km_final: z
-    .number({ invalid_type_error: "KM final deve ser numérico" })
+    .number({ error: msgTipo("KM final deve ser numérico") })
     .min(0, "KM final deve ser ≥ 0"),
   sentido: z
     .string()
@@ -112,11 +112,11 @@ export const TRECHO_BASE_FIELDS = z.object({
     .min(1, "Faixa é obrigatória")
     .refine(isTrechoFaixa, "Faixa inválida"),
   latitude: z
-    .number({ invalid_type_error: "Latitude deve ser numérica" })
+    .number({ error: msgTipo("Latitude deve ser numérica") })
     .min(-90, "Latitude mínima: -90")
     .max(90, "Latitude máxima: 90"),
   longitude: z
-    .number({ invalid_type_error: "Longitude deve ser numérica" })
+    .number({ error: msgTipo("Longitude deve ser numérica") })
     .min(-180, "Longitude mínima: -180")
     .max(180, "Longitude máxima: 180"),
 });
@@ -205,21 +205,21 @@ export const TRECHO_CADASTRO_SCHEMA = z
       .min(1, "Rodovia é obrigatória")
       .max(20, "Máximo 20 caracteres"),
     km_inicial: z
-      .number({ invalid_type_error: "KM inicial deve ser numérico" })
+      .number({ error: msgTipo("KM inicial deve ser numérico") })
       .min(0, "KM inicial deve ser ≥ 0"),
     km_final: z
-      .number({ invalid_type_error: "KM final deve ser numérico" })
+      .number({ error: msgTipo("KM final deve ser numérico") })
       .min(0, "KM final deve ser ≥ 0")
       .optional(),
     sentido: z.string().trim().optional(),
     pista: z.string().trim().optional(),
     faixa: z.string().trim().optional(),
     latitude: z
-      .number({ invalid_type_error: "Latitude deve ser numérica" })
+      .number({ error: msgTipo("Latitude deve ser numérica") })
       .min(-90, "Latitude mínima: -90")
       .max(90, "Latitude máxima: 90"),
     longitude: z
-      .number({ invalid_type_error: "Longitude deve ser numérica" })
+      .number({ error: msgTipo("Longitude deve ser numérica") })
       .min(-180, "Longitude mínima: -180")
       .max(180, "Longitude máxima: 180"),
   })

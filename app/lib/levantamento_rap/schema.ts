@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z, msgTipo } from "@/lib/zod";
 import { isIsoDate } from "@/lib/domain/format";
 import { OPCOES_CONTAMINACAO, type Contaminacao } from "@/lib/pilha/schema";
 
@@ -53,14 +53,14 @@ export const LEVANTAMENTO_FORM_SCHEMA = z
       .min(1, "Data é obrigatória")
       .refine(isIsoDate, "Use o formato AAAA-MM-DD"),
     volume_m3: z
-      .number({ invalid_type_error: "Informe o volume" })
+      .number({ error: msgTipo("Informe o volume") })
       .positive("Volume deve ser maior que zero")
       .max(999_999_999, "Volume acima do limite da coluna"),
     forma_levantamento: z.enum(FORMA_LEVANTAMENTO_VALUES, {
-      errorMap: () => ({ message: "Selecione a forma de levantamento" }),
+      error: "Selecione a forma de levantamento",
     }),
     contaminacao: z.enum(OPCOES_CONTAMINACAO, {
-      errorMap: () => ({ message: "Indique se há contaminação" }),
+      error: "Indique se há contaminação",
     }),
     // `.optional().or(z.literal(""))` sozinho NÃO normaliza "" → undefined:
     // o schema-base (`z.string().trim().max()`) já aceita string vazia (sem

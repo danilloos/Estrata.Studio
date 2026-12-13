@@ -8,7 +8,7 @@
  * no INSERT. `tenant_id`/`criado_por` também não — injetados pela action.
  */
 
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { optionalString } from "@/lib/form/optional-string";
 
 /**

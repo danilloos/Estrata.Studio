@@ -6,7 +6,7 @@
  * permanente, 401 sessão, 403 permanente, 5xx transiente. Regra e permissão em `lib/carga/sync`.
  */
 import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { estourouLimite } from "@/lib/rate-limit";
 import { recusarOrigemInvalida } from "@/lib/http/origem";
 import { contentLengthExcede } from "@/lib/http/corpo";
@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
   } catch {
     return json({ ok: false, code: "bad_request", error: "Envio inválido." }, 400);
   }
-  const id = z.string().uuid().safeParse(fd.get("saida_id"));
+  const id = z.string().guid().safeParse(fd.get("saida_id"));
   const [termometro, caminhao] = await Promise.all([
     lerFoto(fd, "foto_termometro"),
     lerFoto(fd, "foto_caminhao"),

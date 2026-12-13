@@ -3,7 +3,7 @@
  * Tenant-scoped. Tem campos de contato extras (contato_nome/email/tel).
  */
 
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { optionalString } from "@/lib/form/optional-string";
 
 export const cnpjField = z

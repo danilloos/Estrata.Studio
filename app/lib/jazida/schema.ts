@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z, msgTipo } from "@/lib/zod";
 import { optionalString } from "@/lib/form/optional-string";
 
 /**
@@ -89,12 +89,12 @@ export const JAZIDA_FORM_SCHEMA = z
       .or(z.literal("").transform(() => undefined))
       .optional(),
     latitude: z
-      .number({ invalid_type_error: "Informe um número" })
+      .number({ error: msgTipo("Informe um número") })
       .min(-90, "Latitude mínima -90")
       .max(90, "Latitude máxima 90")
       .optional(),
     longitude: z
-      .number({ invalid_type_error: "Informe um número" })
+      .number({ error: msgTipo("Informe um número") })
       .min(-180, "Longitude mínima -180")
       .max(180, "Longitude máxima 180")
       .optional(),
@@ -103,7 +103,7 @@ export const JAZIDA_FORM_SCHEMA = z
     proprietario_id: z
       .string()
       .trim()
-      .uuid("Fornecedor inválido")
+      .guid("Fornecedor inválido")
       .optional()
       .or(z.literal("").transform(() => undefined)),
     licenca_ambiental_numero: optionalString(80, "Máximo 80 caracteres"),
@@ -239,7 +239,7 @@ export interface JazidaOption {
 // ---------------------------------------------------------------------------
 
 export const PONTO_COLETA_FORM_SCHEMA = z.object({
-  jazida_id: z.string().uuid("Jazida inválida"),
+  jazida_id: z.string().guid("Jazida inválida"),
   codigo: z
     .string()
     .trim()
@@ -250,11 +250,11 @@ export const PONTO_COLETA_FORM_SCHEMA = z.object({
   campanha: optionalString(120, "Máximo 120 caracteres"),
   tipo_ponto: optionalString(60, "Máximo 60 caracteres"),
   latitude: z
-    .number({ invalid_type_error: "Informe um número" })
+    .number({ error: msgTipo("Informe um número") })
     .min(-90, "Latitude mínima -90")
     .max(90, "Latitude máxima 90"),
   longitude: z
-    .number({ invalid_type_error: "Informe um número" })
+    .number({ error: msgTipo("Informe um número") })
     .min(-180, "Longitude mínima -180")
     .max(180, "Longitude máxima 180"),
   profundidade_m: numericOptional.refine(

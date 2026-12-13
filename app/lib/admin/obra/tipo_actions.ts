@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { createServerClient } from "@/lib/supabase-server";
 import { createAdminClient } from "@/lib/supabase-admin";
 import { logger } from "@/lib/logger";
@@ -68,7 +68,7 @@ export async function salvarTipoObraClienteAction(
 ): Promise<AdminActionState> {
   const ctx = await autorizar();
   if (!podeAdministrar(ctx)) return NEGADO;
-  if (!z.string().uuid().safeParse(tipoId).success) return NEGADO;
+  if (!z.string().guid().safeParse(tipoId).success) return NEGADO;
 
   const parsed = tipoObraClienteFormSchema.safeParse(input);
   if (!parsed.success) return erroDeCampo<AdminActionState>(parsed.error);
@@ -115,7 +115,7 @@ export async function salvarTipoObraClienteAction(
 export async function arquivarTipoObraClienteAction(tipoId: string): Promise<AdminActionState> {
   const ctx = await autorizar();
   if (!podeAdministrar(ctx)) return NEGADO;
-  if (!z.string().uuid().safeParse(tipoId).success) return NEGADO;
+  if (!z.string().guid().safeParse(tipoId).success) return NEGADO;
 
   const supabase = await createServerClient();
   const { data: alvo } = await supabase

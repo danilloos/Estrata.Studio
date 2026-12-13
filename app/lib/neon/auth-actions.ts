@@ -1,7 +1,7 @@
 "use server";
 
 import { cookies } from "next/headers";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { logger } from "@/lib/logger";
 import { APP_URL } from "@/lib/app-url";
 import { adminSql } from "@/lib/supabase-admin";

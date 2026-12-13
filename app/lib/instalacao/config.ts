@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 
 /**
  * Configuração da INSTALAÇÃO (Onda 3 da abertura do código): quem opera esta cópia do produto perante a LGPD.

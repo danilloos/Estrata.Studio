@@ -4,7 +4,7 @@
  * importável nos dois lados (ADR-002 D2).
  */
 
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { SAIDA_OFFLINE_SCHEMA, type SaidaOfflineDados, type TicketCargaDados } from "@/lib/carga/schema";
 import { DESCARGA_OFFLINE_SCHEMA, type DescargaOfflineDados } from "@/lib/descarga/schema";
 import {
@@ -261,19 +261,19 @@ export const SYNC_LIMITS = {
 } as const;
 
 export const SYNC_BODY_SCHEMA = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   kind: z.enum(OFFLINE_OP_KINDS),
   entries: z
-    .record(z.string().max(SYNC_LIMITS.textoLongo))
+    .record(z.string(), z.string().max(SYNC_LIMITS.textoLongo))
     .refine(
       (o) => Object.keys(o).length <= SYNC_LIMITS.entriesCampos,
       `Máximo ${SYNC_LIMITS.entriesCampos} campos por operação.`
     )
     .optional(),
-  trechoId: z.string().uuid().optional(),
-  entidadeId: z.string().uuid().optional(),
-  cpIds: z.array(z.string().uuid()).max(SYNC_LIMITS.corposProva).optional(),
-  targetId: z.string().uuid().optional(),
+  trechoId: z.string().guid().optional(),
+  entidadeId: z.string().guid().optional(),
+  cpIds: z.array(z.string().guid()).max(SYNC_LIMITS.corposProva).optional(),
+  targetId: z.string().guid().optional(),
   novoStatus: z.string().max(SYNC_LIMITS.textoCurto).optional(),
   justificativa: z.string().max(SYNC_LIMITS.textoLongo).optional(),
   // T-224 F3 (B-12): last-write-wins — data no futuro (além de 5 min de folga de relógio) venceria tudo.
@@ -282,12 +282,12 @@ export const SYNC_BODY_SCHEMA = z.object({
     .datetime()
     .refine((s) => Date.parse(s) <= Date.now() + 5 * 60_000, "Data no futuro.")
     .optional(),
-  origemObraId: z.string().uuid().optional(),
-  origemUserId: z.string().uuid().optional(),
+  origemObraId: z.string().guid().optional(),
+  origemUserId: z.string().guid().optional(),
   pontoColeta: z
     .object({
-      pontoColetaId: z.string().uuid(),
-      jazidaId: z.string().uuid(),
+      pontoColetaId: z.string().guid(),
+      jazidaId: z.string().guid(),
       codigo: z.string().max(SYNC_LIMITS.textoCurto),
       dataColeta: z.string().max(SYNC_LIMITS.textoCurto),
       etapa: z.string().max(SYNC_LIMITS.textoCurto),
@@ -303,7 +303,7 @@ export const SYNC_BODY_SCHEMA = z.object({
       camadas: z
         .array(
           z.object({
-            id: z.string().uuid(),
+            id: z.string().guid(),
             ordem: z.number().int(),
             cotaInicialM: z.string().max(SYNC_LIMITS.textoCurto),
             cotaFinalM: z.string().max(SYNC_LIMITS.textoCurto),

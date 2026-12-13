@@ -6,7 +6,7 @@
  * CEP da BrasilAPI.
  */
 
-import { z } from "zod";
+import { z, msgTipo } from "@/lib/zod";
 import { optionalString } from "@/lib/form/optional-string";
 import { codigoUsinaValido, normalizarCodigoUsina } from "@/lib/domain/usina/codigo";
 
@@ -60,7 +60,7 @@ export const USINA_FORM_SCHEMA = z.object({
   tecnico_responsavel_id: z
     .string()
     .trim()
-    .uuid("Técnico inválido")
+    .guid("Técnico inválido")
     .optional()
     .or(z.literal("").transform(() => undefined)),
 });
@@ -72,7 +72,7 @@ const coordenada = (rotulo: string, limite: number) =>
   z.preprocess(
     (v) => (typeof v === "string" && v.trim() !== "" ? Number(v.trim().replace(",", ".")) : Number.NaN),
     z
-      .number({ invalid_type_error: `Informe a ${rotulo}` })
+      .number({ error: msgTipo(`Informe a ${rotulo}`) })
       .refine((n) => Number.isFinite(n), `Informe a ${rotulo}`)
       .refine((n) => n >= -limite && n <= limite, `${rotulo[0].toUpperCase()}${rotulo.slice(1)} de -${limite} a ${limite}`)
   );
