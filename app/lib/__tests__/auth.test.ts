@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
 
 /**
  * Testes de listAccessibleObras — T-11.4 (c) + T-O0.
@@ -277,7 +277,7 @@ describe("listAccessibleObras — is_tenant_admin fallback (T-11.4c + T-O0)", ()
   // TODAS as concessões — mesmo tendo membership em alguma delas.
   // ------------------------------------------------------------------------
 
-  function supabaseComSpyDeObra(isTenantAdmin: boolean, obraIn: ReturnType<typeof vi.fn>) {
+  function supabaseComSpyDeObra(isTenantAdmin: boolean, obraIn: Mock<(ids: string[]) => void>) {
     const base = buildSupabase({
       projeto_membership: { data: [{ projeto_id: "p1", role: "gestor" }], error: null },
       projeto: {

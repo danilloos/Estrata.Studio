@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { TarefaAnexoRow } from "@/lib/tarefa/schema";
 import { TarefaAnexos } from "../TarefaAnexos";
@@ -23,7 +23,7 @@ const meu: TarefaAnexoRow = {
 };
 const alheio: TarefaAnexoRow = { ...meu, id: "a-alheio", nome_arquivo: "foto.png", pode_excluir: false };
 
-let onMudou: ReturnType<typeof vi.fn>;
+let onMudou: Mock<() => Promise<void>>;
 beforeEach(() => {
   anexar.mockReset().mockResolvedValue({ ok: true, id: TAREFA });
   excluir.mockReset().mockResolvedValue({ ok: true, id: "a-meu" });
