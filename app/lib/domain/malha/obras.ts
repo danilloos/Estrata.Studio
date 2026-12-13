@@ -268,26 +268,3 @@ function lerCandidata(p: PlacemarkBruto, linha: number, tipo: TipoObra): Leitura
     avisos,
   };
 }
-
-// ---------------------------------------------------------------------------
-// §6.2 — lote sugerido
-// ---------------------------------------------------------------------------
-
-export interface LoteParaSugestao {
-  id: string;
-  codigo: string;
-  faixas: readonly FaixaLote[];
-}
-
-/** Primeiro lote cuja faixa da rodovia contém o km — `[inicial, final)`. */
-export function sugerirLote(
-  rodovia: string,
-  km: number,
-  lotes: readonly LoteParaSugestao[]
-): { id: string; codigo: string } | null {
-  for (const lote of lotes) {
-    const dentro = lote.faixas.some((f) => f.rodovia === rodovia && km >= f.km_inicial && km < f.km_final);
-    if (dentro) return { id: lote.id, codigo: lote.codigo };
-  }
-  return null;
-}

@@ -3,8 +3,6 @@
  * item 5); o CHECK da migration 0143 tem teste de paridade (`lib/__tests__/descarga_paridade_sql.test.ts`).
  * Faixa da pista usa a lista do trecho (`FAIXAS` em `lib/trecho/status`).
  */
-import type { StatusBadgeStatus } from "@/lib/domain/types";
-
 export const DESCARGA_STATUS = ["registrada", "recusada_pista", "cancelada"] as const;
 export type DescargaStatus = (typeof DESCARGA_STATUS)[number];
 
@@ -12,12 +10,6 @@ export const DESCARGA_STATUS_LABEL: Readonly<Record<DescargaStatus, string>> = O
   registrada: "Descarregada",
   recusada_pista: "Recusada na pista",
   cancelada: "Cancelada",
-});
-
-export const DESCARGA_STATUS_BADGE: Readonly<Record<DescargaStatus, StatusBadgeStatus>> = Object.freeze({
-  registrada: "valido",
-  recusada_pista: "bloqueado",
-  cancelada: "rascunho",
 });
 
 export function isDescargaStatus(v: unknown): v is DescargaStatus {

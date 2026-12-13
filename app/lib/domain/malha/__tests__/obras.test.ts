@@ -2,7 +2,6 @@ import { describe, it, expect } from "vitest";
 import {
   foraDaFatia,
   normalizarCandidatasObras,
-  sugerirLote,
   type IntervaloFaixaObra,
 } from "@/lib/domain/malha/obras";
 import type { FaixaLote } from "@/lib/domain/malha/particao";
@@ -328,33 +327,5 @@ describe("T-169 f6 normalizarCandidatasObras (§6.2)", () => {
     expect(r.total).toBe(3);
     expect(r.candidatas).toHaveLength(2);
     expect(r.relatorio.map((i) => i.linha)).toEqual([2]);
-  });
-});
-
-describe("T-169 f6 sugerirLote (§6.2)", () => {
-  const lotes = [
-    { id: "u1", codigo: "LT01", faixas: [faixaLote("BR-116/BA", 0, 150, "LT01")] },
-    {
-      id: "u2",
-      codigo: "LT02",
-      faixas: [faixaLote("BR-116/BA", 150, 428.93, "LT02"), faixaLote("BR-324/BA", 512.9, 519.338, "LT02")],
-    },
-  ];
-
-  it("km dentro da faixa do lote sugere o lote", () => {
-    expect(sugerirLote("BR-116/BA", 300, lotes)).toEqual({ id: "u2", codigo: "LT02" });
-    expect(sugerirLote("BR-116/BA", 100, lotes)).toEqual({ id: "u1", codigo: "LT01" });
-  });
-
-  it("km na borda (endpoint da faixa) sugere o lote", () => {
-    expect(sugerirLote("BR-116/BA", 150, lotes)).toEqual({ id: "u2", codigo: "LT02" });
-  });
-
-  it("rodovia sem cobertura → null", () => {
-    expect(sugerirLote("BR-116/PE", 50, lotes)).toBeNull();
-  });
-
-  it("km fora de qualquer faixa da rodovia → null", () => {
-    expect(sugerirLote("BR-116/BA", 429, lotes)).toBeNull();
   });
 });

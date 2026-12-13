@@ -124,17 +124,3 @@ export const PENDENCIA_FILTER_OPTIONS: {
   { value: "amarracao", label: "Ensaio faltante" },
   { value: "amostragem", label: "Amostragem PCT" },
 ];
-
-/** Typeguard — útil para validar query params futuros (T-24.A). */
-export function isPendenciaOrigemTipo(
-  v: string
-): v is PendenciaOrigemTipo {
-  return (
-    v === "nfe" ||
-    v === "lote" ||
-    v === "pilha" ||
-    v === "ensaio" ||
-    v === "amarracao" ||
-    v === "amostragem"
-  );
-}

@@ -1,5 +1,5 @@
 import { listProjetos, listUsuarios } from "@/lib/admin/queries";
-import { emailConfigurado } from "@/lib/notifications/resend";
+import { emailConfigurado } from "@/lib/notifications/enviar";
 import { UsuariosTable } from "./UsuariosTable";
 import { ConvidarUsuarioPanel } from "./ConvidarUsuarioPanel";
 

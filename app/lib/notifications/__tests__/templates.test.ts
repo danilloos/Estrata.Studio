@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from "vitest";
 const { sendSystemEmailMock } = vi.hoisted(() => ({
   sendSystemEmailMock: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock("../resend", () => ({ sendSystemEmail: sendSystemEmailMock }));
+vi.mock("../enviar", () => ({ sendSystemEmail: sendSystemEmailMock }));
 
 import {
   notificarAcessoCancelado,
