@@ -1,0 +1,84 @@
+import { describe, it, expect } from "vitest";
+import { z } from "zod";
+import {
+  CAMADA_FORM_SCHEMA,
+  NA_FORM_SCHEMA,
+  SONDAGEM_FORM_SCHEMA,
+  SPT_FORM_SCHEMA,
+} from "@/lib/sondagem/schema";
+import { estadoDeDetalhe, montarFilha, montarSondagem } from "../form/estado";
+import { DETALHE } from "./fixtures";
+
+const semNulos = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined));
+
+describe("estadoDeDetalhe → payload (modo edição, round-trip)", () => {
+  const e = estadoDeDetalhe(DETALHE);
+
+  it("pré-preenche como o técnico digitaria: decimal pt-BR e km em estaca", () => {
+    expect(e.prof_final_m).toBe("12,45");
+    expect(e.posicao).toMatchObject({ modo: "km", rodovia: "BR-116/BA", km: "56+300", lado: "LD", afastamento_m: "3,5" });
+    expect(e.execucao.amostrador_de_mm).toBe("50,8");
+    expect(e.cota_boca_m).toBe("250,4");
+    expect(e.camadas[0].prof_ate_m).toBe("1,2");
+    expect(e.na[0].hora).toBe("08:30");
+  });
+
+  it("a sondagem volta ao servidor com os mesmos valores do furo", () => {
+    const p = SONDAGEM_FORM_SCHEMA.parse(montarSondagem(e));
+    const d = DETALHE.dados;
+    expect(p).toMatchObject({
+      codigo: "SP-07", tipo: "spt", prof_final_m: 12.45, executora: "GeoBahia", finalidade: "Fundação de OAE",
+      data_inicio: "2026-03-10", data_fim: "2026-03-12", prof_programada_m: 15, criterio_paralisacao: "nspt_limite",
+      revestimento_diam_mm: 76.2, amostrador_de_mm: 50.8, amostrador_di_mm: 34.9, martelo_kg: 65, queda_cm: 75,
+      sistema: "manual", cota_boca_m: 250.4, cota_origem: "levantamento_rn",
+      posicao: { modo: "km", rodovia: "BR-116/BA", km: 56.3, lado: "LD", afastamento_m: 3.5 },
+    });
+    expect(p.laboratorio).toBeUndefined();
+    expect(d.laboratorio).toBeNull();
+  });
+
+  it("filhas voltam iguais, inclusive colunas que o formulário não mostra (hrb, sucs, umidade, método de avanço)", () => {
+    const camadas = z.array(CAMADA_FORM_SCHEMA).parse(montarFilha(e, "camadas"));
+    const esperado = DETALHE.camadas.map(({ id: _id, ...c }) => semNulos(c));
+    expect(camadas.map((c) => semNulos(c as Record<string, unknown>))).toEqual(esperado);
+
+    const spt = z.array(SPT_FORM_SCHEMA).parse(montarFilha(e, "spt"));
+    expect(spt.map((c) => semNulos(c as Record<string, unknown>))).toEqual(
+      DETALHE.spt.map(({ id: _id, nspt: _n, ...c }) => semNulos(c))
+    );
+
+    const na = z.array(NA_FORM_SCHEMA).parse(montarFilha(e, "na"));
+    expect(na).toEqual([{ tipo: "inicial", data: "2026-03-10", hora: "08:30", nao_encontrado: false, prof_na_m: 3.2, prof_furo_m: 4 }]);
+  });
+
+  it("cota estimada (mdt/topografia) não volta como informada: fica em branco para o servidor reestimar", () => {
+    const est = estadoDeDetalhe({ ...DETALHE, cota_origem: "mdt", dados: { ...DETALHE.dados, cota_origem: "mdt" } });
+    expect(est.cota_boca_m).toBe("");
+    expect(est.cota_origem).toBe("");
+  });
+
+  it("coordenada com km projetado não manda o km como digitado", () => {
+    const utm = estadoDeDetalhe({
+      ...DETALHE,
+      dados: { ...DETALHE.dados, coord_origem: "utm", km_origem: "projetado", utm_e: 485284.0024, utm_n: 8643210.5, utm_fuso: 24, datum: "sirgas2000" },
+    });
+    expect(utm.posicao).toMatchObject({ modo: "utm", utm_e: "485284,0024", utm_n: "8643210,5", utm_fuso: "24", datum: "sirgas2000", rodovia: "", km: "" });
+  });
+});
+
+describe("campos de abas/seções escondidas pelo tipo não vão no payload", () => {
+  it("equipamento de percussão fica no estado mas sai do payload de pavimento", () => {
+    const e = { ...estadoDeDetalhe(DETALHE), tipo: "pavimento" as const };
+    const p = montarSondagem(e);
+    expect(p.martelo_kg).toBe("");
+    expect(e.execucao.martelo_kg).toBe("65");
+    expect(montarSondagem({ ...e, tipo: "spt" }).martelo_kg).toBe("65");
+  });
+
+  it("função/material do pavimento só vão para pavimento e poço", () => {
+    const base = estadoDeDetalhe(DETALHE);
+    const e = { ...base, camadas: base.camadas.map((c) => ({ ...c, funcao_pavimento: "base", material_pavimento: "BGS" })) };
+    expect(montarFilha(e, "camadas")[0]).toMatchObject({ funcao_pavimento: "", material_pavimento: "" });
+    expect(montarFilha({ ...e, tipo: "pavimento" }, "camadas")[0]).toMatchObject({ funcao_pavimento: "base", material_pavimento: "BGS" });
+  });
+});

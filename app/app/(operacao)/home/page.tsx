@@ -1,0 +1,71 @@
+import { HomeMapFirst } from "@/components/home/HomeMapFirst";
+import { AcessosDaObra, AvisoAcesso, AvisoPacote } from "@/components/home/AcessosDaObra";
+import { getActiveObraId } from "@/lib/auth";
+import { createServerClient } from "@/lib/supabase-server";
+import { getHomeAcessos, getHomeAlertas, getHomeCadeia, getHomeKpis, getHomeTrechos } from "@/lib/home/queries";
+import { getObraNc } from "@/lib/mapas/queries";
+import { countTarefasAtivasUsuario } from "@/lib/tarefa/queries";
+
+/**
+ * /home — Dashboard executivo map-first (Fase 8, 2026-08-26).
+ *
+ * Server Component. Todos os dados são reais (Fase 8.1 aposentou os mocks
+ * de `lib/home-data.ts`) — layout map-first delegado a `HomeMapFirst`
+ * (client, carrega `HomeMap`/maplibre-gl via `next/dynamic({ssr:false})`).
+ */
+export default async function HomePage() {
+  const activeObraId = await getActiveObraId();
+
+  if (!activeObraId) {
+    return (
+      <div className="px-4 py-5 lg:px-8 lg:py-7 max-w-[1280px]">
+        <h1 className="font-display font-bold text-[26px] text-forest-ink leading-tight">Visão geral</h1>
+        <p className="text-app-body text-lichen mt-2">Selecione uma obra para ver o resumo consolidado.</p>
+      </div>
+    );
+  }
+
+  const supabase = await createServerClient();
+  const [{ data: obra }, tarefasAtivas, kpis, cadeia, alertas, trechos, obraNc, acessos] = await Promise.all([
+    supabase.from("obra").select("nome").eq("id", activeObraId).maybeSingle(),
+    countTarefasAtivasUsuario(),
+    getHomeKpis(activeObraId),
+    getHomeCadeia(activeObraId),
+    getHomeAlertas(activeObraId),
+    getHomeTrechos(activeObraId),
+    getObraNc(activeObraId),
+    // T-281 G: acessos desta obra, ou a principal se a obra ativa é um acesso.
+    getHomeAcessos(activeObraId),
+  ]);
+  const { pacote } = acessos;
+  const temAcessos = acessos.acessos.length > 0 || acessos.principal !== null || !!pacote;
+
+  return (
+    <>
+      {temAcessos && (
+        <div className="px-4 pt-5 lg:px-8 lg:pt-7 max-w-[1600px] mx-auto">
+          {/* T-282: acesso do pacote do TH, acesso com principal, ou obra principal com seus acessos. */}
+          {pacote ? (
+            <div className="flex flex-col gap-3">
+              <AvisoPacote rotulo={pacote.rotulo} provisoria={acessos.provisoria} />
+              <AcessosDaObra titulo={`Outros acessos do ${pacote.codigo}`} acessos={pacote.irmaos} />
+            </div>
+          ) : acessos.principal ? (
+            <AvisoAcesso principal={acessos.principal} provisoria={acessos.provisoria} />
+          ) : (
+            <AcessosDaObra acessos={acessos.acessos} />
+          )}
+        </div>
+      )}
+      <HomeMapFirst
+        obraNome={obra?.nome ?? null}
+        tarefasAtivas={tarefasAtivas}
+        kpis={kpis}
+        cadeia={cadeia}
+        alertas={alertas}
+        trechos={trechos}
+        obraNc={obraNc}
+      />
+    </>
+  );
+}

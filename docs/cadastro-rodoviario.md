@@ -1,0 +1,398 @@
+# Cadastro Rodoviário
+
+Especificação da capacidade de cadastro da rodovia em células de 20 m. É o contrato para quem vai construí-la. As decisões citadas como "D1" a "D21" estão em `docs/decisoes.md`, seção "Cadastro Rodoviário".
+
+Onde aparece **CONFERIR**, o número, a norma ou o formato não tem origem confirmada. Não use como regra fechada antes de conferir.
+
+## 1. O que é
+
+O cadastro descreve a plataforma da rodovia como uma malha de **pixels de pavimento**. Cada pixel é o cruzamento de três chaves:
+
+| Chave | O que é |
+|---|---|
+| Eixo | Uma linha de pavimento contínuo com medida própria: pista simples, cada pista de uma pista dupla, marginal, alça, rotatória ou acesso |
+| Célula | Um trecho de 20 m do eixo (D1) |
+| Posição transversal | Faixa de rolamento, acostamento, faixa de segurança, canteiro, faixa adicional, faixa de mudança de velocidade ou baia |
+
+Sobre os pixels o cadastro guarda largura, comprimento e área, e liga a eles a estrutura do pavimento, os serviços executados (construção, recuperação, conserva) e as obras previstas, ao longo de todo o ciclo de vida.
+
+Para que serve:
+
+- Selecionar pixels devolve a **área somada** (m²) e a **extensão em faixa·km**, por posição e no total. Exemplo: 1 faixa·km com 3,60 m de largura = 3.600 m².
+- A mesma seleção é o quantitativo para orçar fresagem, recapeamento ou microrrevestimento.
+- O cadastro responde tanto "onde começa a terceira faixa" (km exato) quanto "quais pixels têm terceira faixa".
+- O cadastro responde "como era a seção em uma data passada": nada é apagado, tudo tem vigência.
+
+## 2. Onde fica
+
+- **Camada:** Núcleo. Fica sempre ligado para todo cliente (D20). Não depende da tabela de módulos por cliente. Execução e Planejamento leem o cadastro; o cadastro não importa nada desses módulos.
+- **Código:** `app/lib/cadastro/` (`actions.ts`, `queries.ts`, `schema.ts`, `status.ts`) e `app/lib/domain/cadastro/` (cálculo puro). Componentes em `app/components/cadastro/`. Quando a pasta `lib/nucleo/` existir, o assunto muda para lá sem mudar de regra.
+- **Rota:** `app/app/(concessao)/cadastro/`. O grupo `(concessao)` abre sem obra ativa e decide a escrita pela concessão.
+- **Banco:** tabelas no esquema `public`, todas com `tenant_id` e `projeto_id` (a concessão), RLS ligada e políticas no padrão da malha: `tenant_id = current_tenant_id()` e `projeto_id in user_project_ids()`, com as funções chamadas por `(select ...)`, nunca por linha.
+- **Tabelas derivadas** (células, pixels, seção resolvida, estrutura vigente) são gravadas só pelas funções de regeneração, que rodam como dono. Para o usuário elas são só leitura, no padrão de `trecho_homogeneo`.
+- **Sem funções de borda e sem serviço externo.** A segmentação e a regeneração da grade são funções SQL. O cálculo de largura a partir dos parâmetros da seção fica em `lib/domain/cadastro/`, puro e testado.
+
+## 3. Regras decididas
+
+### 3.1 Célula e endereço
+
+1. A célula tem **20 m** de comprimento (D1). São 50 células por km de eixo.
+2. Todo lugar da rodovia tem **dois endereços aceitos** em busca e em lançamento: km da concessão e km SNV (D2). O sistema converte um no outro nos dois sentidos, interpolando entre marcos vizinhos.
+3. A grade é **cortada em km SNV** (D3). As células começam em múltiplos de 0,020 km do km SNV. A chave da célula leva o código do trecho SNV, porque o km SNV recomeça entre trechos. O km da concessão de cada célula é calculado e guardado na célula.
+4. A versão do SNV é a **202607A**, a dos marcos da malha atual, **congelada** (D4). Versões futuras do SNV entram por tabela de equivalência, sem recortar a grade.
+5. Marco sem km SNV ou sem trecho SNV fica fora da grade.
+6. Marginais, acessos e alças não existem no SNV. Têm estaqueamento próprio, a partir de 0, amarrado ao km SNV do eixo principal no início (e no fim, na marginal).
+7. O comprimento real da célula é um campo. A primeira e a última célula, as igualdades de quilometragem e os ramos raramente fecham em 20 m.
+8. **Eventos guardam os dois endereços.** Todo registro com km exato (seção, componente, serviço, terrapleno) guarda a medida no eixo e o km da concessão. Se a grade precisar ser refeita, nenhum evento se perde.
+
+### 3.2 Posição transversal e numeração das faixas
+
+1. A posição transversal tem **código fixo**, contado a partir do eixo para fora, e não acompanha a pintura vigente. Faixa renumerada por obra não move o histórico.
+2. **Faixa 1 é a mais interna** (a mais próxima do eixo ou do canteiro). A numeração cresce ao se afastar do eixo (D5). A regra vale em todo o sistema, não só no cadastro.
+3. Códigos de posição:
+
+| Código | Posição |
+|---|---|
+| `CC` | Canteiro central. Só no eixo da pista crescente (D16) |
+| `AI` | Acostamento ou faixa de segurança interna |
+| `F1` a `F6` | Faixas de rolamento; `F1` é a mais interna |
+| `FA` | Faixa adicional (terceira faixa de subida, faixa de ultrapassagem) |
+| `FX` | Faixa de aceleração, desaceleração ou entrelaçamento |
+| `AE` | Acostamento externo |
+| `BD` | Baia, refúgio ou parada de ônibus |
+
+   Em pista simples, um sufixo indica o lado: `F1-C`, `F1-D`, `AE-C`, `AE-D` (crescente e decrescente).
+4. O número de faixas vai de 1 a 6 por eixo e sentido. Não há limite em `F3`.
+5. Nas tabelas que já existem (`trecho`, `saida_carga`, `descarga_carga`), a lista de faixas muda para a numeração nova. Os registros gravados migram diretamente: `faixa_a` → faixa 1, `faixa_b` → faixa 2, `faixa_c` → faixa 3, sem revisão por obra (D6). Os códigos exatos da lista nova e o destino de `acostamento` e `central` estão em "Pontos abertos".
+
+### 3.3 Eixos
+
+| Tipo | Código | Regra |
+|---|---|---|
+| Pista simples | `PS` | Um eixo para os dois sentidos |
+| Pista dupla, sentido crescente | `PC` | Um eixo por pista; km herdado do eixo de referência da rodovia |
+| Pista dupla, sentido decrescente | `PD` | Idem; mantém o km crescente da rodovia |
+| Via marginal | `MD`, `ME` | Eixo próprio, lado direito ou esquerdo, amarrado ao eixo principal no início e no fim |
+| Alça ou ramo | `RA` | Eixo próprio, estaqueado de 0 a partir do nariz; pertence a um dispositivo; liga eixo de origem e de destino |
+| Rotatória | `RT` | Eixo fechado, estaqueado no sentido de circulação |
+| Acesso | `AC` | Eixo próprio, curto; acesso muito curto tem uma única célula de comprimento real |
+
+1. Pista dupla são **dois eixos** (`PC` e `PD`). O canteiro é cadastrado uma vez, **no eixo da pista crescente** (D16).
+2. Marginal e acesso têm sempre eixo independente, com estaqueamento, greide, seção, células e pixels próprios. Nunca são colunas do eixo principal.
+3. Toda alça pertence a um dispositivo. O dispositivo lista seus ramos, rotatórias e faixas auxiliares, e assim soma a área do trevo inteiro.
+4. **A fronteira entre pista e alça é o nariz físico.** Antes dele, o pavimento é faixa `FX` do eixo principal; depois, é pixel do eixo `RA`. Assim a área do nariz não conta duas vezes nem fica de fora.
+5. O eixo principal de cada rodovia e UF nasce dos marcos de `malha_marco`, sem digitação.
+
+### 3.4 Fonte da verdade e grade derivada
+
+1. A fonte da verdade são os **eventos lineares com km exato**. A grade de células e pixels é **derivada**: uma função SQL a regenera por eixo e intervalo a cada mudança.
+2. Ninguém edita pixel. Edita-se o evento; a grade é refeita.
+3. Um atributo de evento vale para a célula quando cobre **mais da metade** do comprimento dela (regra de predominância). Larguras variáveis entram pela **média ponderada** na célula.
+4. **Existente, planejado e executado são cenários** do mesmo banco (`EXISTENTE`, `PLANEJADO`, `EXECUTADO`). Todo registro tem vigência (data de início e de fim). Fim vazio = vigente. **Nada é apagado:** obra nova encerra a vigência do registro anterior e cria outro.
+5. **Existência é separada da largura.** "Sem acostamento" é `existe = não`, não largura zero. Componente inexistente não gera pixel.
+
+### 3.5 Pixel e desenho
+
+1. A tabela de pixel guarda **só atributos**: chave, largura, comprimento e área. **Não guarda polígono** (D7).
+2. A tela desenha a malha com **three.js dentro do MapLibre**, por textura de dados ou malha instanciada (D8). O servidor manda um vetor compacto (posição, largura, valor temático) por intervalo pedido, nunca GeoJSON de pixel.
+3. Para QGIS e exportação geográfica, o polígono do pixel é **calculado sob demanda** por função PostGIS, só do trecho pedido (D9). A função desloca o eixo lateralmente pelas larguras cadastradas.
+4. Banco: PostgreSQL com PostGIS, o mesmo do produto (D10).
+
+### 3.6 Fontes e escopo de carga
+
+1. Eixos, larguras, greide e taludes vêm de **LiDAR móvel e ortofoto** (D11). O projeto as built não é fonte primária; entra como referência.
+2. A primeira carga é **uma concessão inteira**, sem trecho piloto (D12). A carga é em lote por rodovia.
+3. A **estrutura existente** vem de sondagens, poços e projetos antigos, sem GPR (D14). A estrutura de um furo é estendida ao trecho entre furos, com campo de **confiabilidade**.
+
+### 3.7 Serviços, conserva e lançamento pela contratada
+
+1. Cada intervenção é registrada **uma vez**, com km exato e posições atingidas. O sistema a distribui pelos pixels. O histórico de um pixel é a lista, por data, dos serviços que o tocaram.
+2. A ligação serviço × pixel guarda a **fração da área** coberta (0 a 1). Remendo parcial entra com fração menor que 1 e não conta o pixel inteiro.
+3. A **conserva rotineira** (remendo, tapa-buraco, selagem) é registrada **por pixel, com fração de área** (D13), como qualquer intervenção.
+4. A contratada lança o serviço **por formulário**; a engenharia **valida** (D17). Estados do lançamento: `lancado`, `validado`, `rejeitado`. **Só o lançamento validado altera estrutura e greide.**
+5. A conserva é lançada na interface do empreiteiro e reaproveita o que já existe: contrato (`obra_empreiteira`), medição mensal (`periodo_medicao`, por obra e empreiteira) e trava de período fechado. Período fechado continua travando a inclusão, a edição e a exclusão. Hoje nenhum usuário é ligado a uma empreiteira; o acesso da contratada está em "Pontos abertos".
+6. Fresagem remove espessura do topo da estrutura; recapeamento empilha camada. A estrutura vigente do pixel é o resultado acumulado.
+7. A estrutura original entra como o primeiro serviço de cada pixel, com data e fonte, mesmo quando vem de sondagem.
+8. Recapeamento com espessura líquida positiva marca o perfil do greide do trecho como desatualizado (gabarito sob viaduto, drenagem).
+
+### 3.8 Corte e aterro
+
+Na primeira fase o terrapleno guarda **condição, altura, inclinação, área de face e área em planta** (D15), por eixo, lado e trecho. Áreas de seção e volumes ficam para depois.
+
+### 3.9 Consulta e integrações da primeira fase
+
+1. Consulta (D18): aplicativo web com seleção de pixels, leitura pelo QGIS e exportação Excel.
+2. Integrações da primeira fase (D19): seções homogêneas para SGP e HDM-4; relatórios de monitoração da ANTT; Civil 3D e BIM (alinhamento, greide, seções); orçamento de Capex (quantitativos por seleção de pixels).
+
+### 3.10 Início
+
+A capacidade começa depois de a instalação básica estar pronta (D21). As migrations do cadastro seguem a numeração deste repositório (`0176` em diante, sem lacuna: `docs/banco.md`).
+
+## 4. Modelo de dados
+
+Convenções para todas as tabelas: `id uuid`, `tenant_id`, `projeto_id`, `criado_em`, `atualizado_em`. Medidas em metros com duas casas, salvo indicação. Km em `numeric(10,3)`. Campo vazio = "não levantado"; zero = "não existe" só onde a tabela não tem campo de existência.
+
+Nas tabelas de evento: `eixo_id`, `med_ini`, `med_fim` (medida no eixo: km SNV nos eixos principais, estaca própria nos demais), `km_conc_ini`, `km_conc_fim` (km da concessão, calculado na gravação), `cenario`, `vig_ini`, `vig_fim`, `fonte`, `dt_levantamento`.
+
+Os nomes abaixo são os do projeto da capacidade. Qualquer troca de nome se faz antes da primeira migration.
+
+### 4.1 Rede
+
+**`eixo`**: cada linha de pavimento contínuo.
+
+| Coluna | Tipo | Significado |
+|---|---|---|
+| `codigo` | text | Ex.: `BR116BA-PC`, `BR116BA-MD-03`, `BR116BA-RA-0412-2`. Único por concessão |
+| `rodovia`, `uf` | text | Como em `malha_marco` |
+| `tipo` | text | `PS`, `PC`, `PD`, `MD`, `ME`, `RA`, `RT`, `AC` (lista com teste de paridade) |
+| `sentido` | text | `crescente`, `decrescente`; vazio em `PS` e `RT` |
+| `eixo_pai_id` | uuid | Eixo principal ao qual se amarra (marginal, alça, acesso) |
+| `dispositivo_id` | uuid | Dispositivo do ramo ou da rotatória |
+| `lado` | text | `D` ou `E`, para marginal e acesso |
+| `amarracao_ini`, `amarracao_fim` | numeric(10,3) | Km SNV do eixo principal no início e no fim |
+| `geom` | geometry(LineStringM, 4326) | Linha com medida; nos eixos principais, uma parte por trecho SNV (tabela seguinte) |
+| `cenario`, `vig_ini`, `vig_fim` | | Um eixo planejado (pista nova de duplicação) nasce em `PLANEJADO` |
+
+Restrições: `eixo_pai_id` obrigatório em `MD`, `ME`, `RA`, `AC`; `dispositivo_id` obrigatório em `RA`; `sentido` obrigatório em `PC` e `PD`.
+
+**`eixo_snv`**: as partes do eixo principal, uma por trecho SNV.
+
+| Coluna | Tipo | Significado |
+|---|---|---|
+| `eixo_id`, `ordem` | | Parte do eixo, em ordem de percurso |
+| `versao_snv` | text | `202607A` |
+| `trecho_snv` | text | Código do trecho SNV |
+| `km_snv_ini`, `km_snv_fim` | numeric(10,3) | Medida da parte |
+| `km_conc_ini`, `km_conc_fim` | numeric(10,3) | Km da concessão nos extremos |
+| `geom` | geometry(LineStringM, 4326) | M = km SNV |
+
+Restrição: partes do mesmo eixo não se sobrepõem em km SNV dentro do mesmo trecho SNV.
+
+**`dispositivo`**: interseção, trevo, retorno. Colunas: `codigo`, `tipo`, eixo e km de referência. Os ramos e rotatórias apontam para ele por `eixo.dispositivo_id`.
+
+**`snv_equivalencia`**: tabela de equivalência entre a versão congelada e uma versão posterior do SNV, e entre o km SNV e outras referências (km de placa, estaca de projeto). Colunas: versão de origem e de destino, trecho, km de origem, km de destino. Nasce quando chegar a primeira versão nova.
+
+### 4.2 Greide
+
+**`eixo_greide_piv`**: perfil de projeto ou as built, por PIV.
+
+| Coluna | Tipo | Significado |
+|---|---|---|
+| `eixo_id`, `km_piv` | | Chave com `cenario` e vigência |
+| `cota_piv` | numeric(8,3) | m |
+| `rampa_entrada_pct`, `rampa_saida_pct` | numeric | %, com sinal no sentido crescente da medida |
+| `comp_curva_m`, `km_pcv`, `km_ptv` | | Curva vertical parabólica; zero se não houver |
+| `tipo_curva` | text | `concava`, `convexa` |
+| `valor_k` | numeric | Derivado: comprimento / diferença algébrica de rampas |
+
+**`eixo_perfil`**: perfil levantado.
+
+| Coluna | Tipo | Significado |
+|---|---|---|
+| `eixo_id`, `km` | | Cota a cada 10 m, mais pontos notáveis (encontro de OAE, nariz) |
+| `cota_m` | numeric(8,3) | Altitude ortométrica do eixo |
+| `fonte` | text | `malha_cota` (primeira fonte), `lidar`, `gnss`, `topografia`, `bim` |
+| `precisao_m`, `dt_levantamento` | | |
+| `datum_vertical` | text | Altitude ortométrica do SGB; nunca altura elipsoidal bruta. O documento de referência cita a rede de Imbituba: **CONFERIR** a referência vertical vigente do IBGE |
+| `desatualizado` | boolean | Marcado por serviço validado com espessura líquida positiva |
+
+Derivados por célula, nunca digitados: cota inicial e final, rampa média `(cota_fim − cota_ini) / comp_real_m × 100`, rampa máxima, curva vertical (não, côncava, convexa).
+
+### 4.3 Seção transversal paramétrica
+
+A lógica é a de submontagens e montagens de projeto de corredor: componentes com parâmetros, montados em uma seção-tipo e aplicados a um trecho de eixo.
+
+**`secao_tipo`**: seção-tipo com versão. Seis famílias: pista simples; pista dupla (por pista); multifaixa sem canteiro; via marginal; alça ou ramo; seção sobre OAE.
+
+**`secao_componente`**: componente da seção-tipo, em ordem do eixo para fora, por lado: faixa, faixa de segurança, acostamento, canteiro, barreira, sarjeta, talude. Guarda o valor padrão de cada parâmetro.
+
+**`secao_aplicada`**: seção-tipo aplicada a um eixo, de `med_ini` a `med_fim`, com parâmetros sobrepostos, cenário e vigência.
+
+Parâmetros (padrão na seção-tipo, sobreposição no trecho aplicado):
+
+| Parâmetro | Tipo | Regra |
+|---|---|---|
+| `n_faixas` | inteiro, 1 a 6 | Gera as posições `F1` a `Fn` |
+| `larg_faixa` | número ou lista | Um valor para todas ou um por faixa |
+| `existe_fx_seg_int`, `larg_fx_seg_int` | sim/não, número | Faixa de segurança interna |
+| `existe_ai`, `larg_ai`, `tipo_ai` | sim/não, número, lista | Acostamento interno |
+| `existe_ae`, `larg_ae`, `tipo_ae` | sim/não, número, lista | Acostamento externo: pavimentado, não pavimentado |
+| `existe_fx_seg_ext`, `larg_fx_seg_ext` | sim/não, número | Faixa de segurança externa, quando não há acostamento |
+| `existe_fa`, `lado_fa`, `larg_fa` | sim/não, lista, número | Faixa adicional |
+| `larg_canteiro`, `tipo_canteiro` | número, lista | Só em pista dupla, obrigatório: gramado, pavimentado, barreira rígida, defensa |
+| `decliv_transversal_pct` | número | Abaulamento ou superelevação, por lado |
+| `estrutura_tipo` | texto | Estrutura de camadas padrão de cada componente pavimentado |
+| `incl_corte`, `incl_aterro` | razão H:V | Taludes |
+| `alt_max_lance`, `larg_banqueta` | número | Banquetas em talude alto |
+| `dispositivo_drenagem` | lista | Sarjeta, valeta, meio-fio, nenhum |
+
+A validação dos parâmetros é um esquema `zod` em `lib/cadastro/schema.ts`. Os parâmetros ficam em `jsonb` validado na gravação.
+
+**Componentes com geometria longitudinal** (início, tapers e fim com km exato):
+
+| Tabela | Parâmetros | Gera |
+|---|---|---|
+| `faixa_adicional` | lado; `med_ini`; `comp_taper_entrada`; `comp_largura_plena`; `comp_taper_saida`; `larg_plena`; tipo (subida, ultrapassagem, 2+1); mantém acostamento e `larg_ae` no trecho | Posição `FA`, largura crescendo de 0 à plena no taper; ajuste do acostamento externo |
+| `faixa_aux` | lado; tipo (desaceleração, aceleração, entrelaçamento); terminal (paralelo, taper direto); `med_ini`; `comp_taper`; `comp_faixa`; `larg` | Posição `FX`, ligada ao acesso ou à alça que serve |
+| `acesso` | km; lado; tipo (propriedade, comercial, via municipal, posto, área de descanso); `larg_boca`; `raio_concordancia`; `comp_pavimentado`; faixas de desaceleração e aceleração; faixa central de conversão; situação (regular, irregular, a regularizar) | Eixo `AC` com pixels próprios |
+| `ramo` | dispositivo; eixo de origem e de destino; `km_nariz_fisico` e `km_nariz_teorico` nos dois extremos; `n_faixas`; `larg_faixa`; faixas de segurança; `raio_minimo`; sobrelargura; superelevação máxima; tipo (direcional, semidirecional, laço, diamante) | Eixo `RA` com pixels próprios; área do nariz como pixel especial ligado à célula do eixo principal |
+| `oae` | tipo (ponte, viaduto, passagem superior, passagem inferior, túnel); `med_ini`; `med_fim`; `larg_tabuleiro`; eixos atendidos | Células sobre OAE: tipo de pavimento "tabuleiro" |
+
+**`secao_transversal`** (derivada): resultado resolvido de `secao_aplicada` mais os componentes. Uma linha por eixo, posição e intervalo, com largura no início e no fim do intervalo (largura linear por partes), existência, pavimentado, tipo de pavimento, cenário, vigência e a origem (seção aplicada ou componente). O cálculo é feito em `lib/domain/cadastro/` e gravado por uma action; a função SQL de regeneração lê esta tabela para cortar os pixels.
+
+### 4.4 Grade
+
+**`cadastro_celula`** (derivada):
+
+| Coluna | Tipo | Significado |
+|---|---|---|
+| `eixo_id`, `trecho_snv`, `med_ini` | | Chave. `med_ini` em múltiplos de 0,020, salvo extremos e igualdades |
+| `med_fim` | numeric(10,3) | |
+| `comp_real_m` | numeric(8,2) | Comprimento medido no eixo |
+| `km_conc_ini`, `km_conc_fim` | numeric(10,3) | Km da concessão calculado |
+| `centro` | geometry(Point, 4326) | Centro da célula, com `latitude` e `longitude` como colunas geradas (padrão de `malha_marco`) |
+| `trecho_homogeneo_id` | uuid | Segmento homogêneo vigente |
+| `municipio`, `dispositivo_id` | | |
+
+**`cadastro_pixel`** (derivada):
+
+| Coluna | Tipo | Significado |
+|---|---|---|
+| `celula_id`, `posicao`, `cenario`, `vig_ini` | | Chave |
+| `larg_m` | numeric(6,2) | Largura média da posição na célula |
+| `comp_real_m` | numeric(8,2) | Herdado da célula |
+| `area_m2` | numeric(10,2), gerada | `larg_m × comp_real_m` |
+| `pavimentado` | boolean | Canteiro gramado e acostamento não pavimentado ficam fora das somas de pavimento |
+| `tipo_pavimento` | text | Flexível, semirrígido, rígido, invertido, tabuleiro de OAE |
+| `vig_fim` | date | |
+
+Sem polígono, sem geometria. Volume esperado: 200 mil a 400 mil pixels por cenário para cerca de 500 km (estimativa grosseira).
+
+### 4.5 Terrapleno
+
+**`terrapleno`** (evento por eixo, lado e trecho):
+
+| Coluna | Significado |
+|---|---|
+| `lado` | Esquerdo ou direito |
+| `condicao` | Corte, aterro, seção mista, em nível, OAE |
+| `altura_max_m`, `altura_media_m` | Altura do talude |
+| `inclinacao`, `n_banquetas` | Geometria do talude |
+| `dist_offset_m` | Distância do eixo à crista do corte ou ao pé do aterro |
+| `area_planta_m2` | Projeção horizontal do talude |
+| `area_face_m2` | Área inclinada da face (revestimento vegetal, roçada, proteção) |
+| `material`, `protecao` | Solo ou rocha; grama, concreto projetado, tela |
+
+Fora da primeira fase: áreas de seção de corte e aterro, volumes e ligação com contenção.
+
+### 4.6 Ciclo de vida
+
+**Visão de serviços** (`vw_servico_cadastro`): une `aplicacao_cbuq`, `fresagem_registro` e `conserva_registro` em uma forma só: tipo, fase, eixo, intervalo, posições, largura executada, camada, espessura aplicada ou fresada, data, empreiteira, período de medição, estado.
+
+**`conserva_registro`**: lançamento de conserva rotineira.
+
+| Coluna | Significado |
+|---|---|
+| `obra_id`, `empreiteira_id`, `periodo_medicao_id` | Contrato e medição já existentes |
+| `tipo_servico` | Remendo, tapa-buraco, selagem de trincas (lista a fechar) |
+| `eixo_id`, `med_ini`, `med_fim`, `km_conc_ini`, `km_conc_fim` | Local |
+| `posicoes` | Lista de posições atingidas |
+| `area_m2` ou `largura_exec_m` | O que foi executado; a fração por pixel é calculada |
+| `esp_aplicada_cm` | |
+| `dt_execucao` | |
+| `estado` | `lancado`, `validado`, `rejeitado` |
+| `validado_por`, `validado_em`, `motivo_rejeicao` | |
+
+Gatilho de período aberto igual ao de `producao_etapa` e `aplicacao_cbuq`.
+
+**`servico_pixel`** (derivada): serviço × pixel com `fracao` (0 a 1). Só serviços validados entram.
+
+**`cadastro_estrutura`** (derivada): estrutura vigente por pixel e camada: material, espessura, data de execução, `fonte` (projeto, sondagem, poço, serviço), `confiabilidade`.
+
+### 4.7 Obras previstas
+
+Obra prevista **não ganha tabela nova**. É `obra` + `obra_faixa` + o catálogo de tipos (`lib/domain/malha/tipos_obra.ts`). O cadastro gera a partir delas o cenário `PLANEJADO`:
+
+- **Duplicação:** o eixo `PS` continua `EXISTENTE`. Em `PLANEJADO` vira `PC` ou `PD`, nasce o eixo da pista nova (lado em `obra.lado_pista_nova`), com greide de projeto, e o canteiro passa a ser obrigatório.
+- **Terceira faixa ou acostamento:** não cria eixo. Gera seção em `PLANEJADO` com a posição `FA` ou `AE`.
+- **Marginal, acesso ou dispositivo:** cria eixos em `PLANEJADO`, amarrados ao eixo principal.
+- **Obra concluída:** o as built entra como `EXECUTADO`; a vigência do `EXISTENTE` anterior é encerrada na data de abertura ao tráfego.
+
+## 5. O que já existe e o que o cadastro acrescenta
+
+| Conceito | Já existe | O cadastro acrescenta |
+|---|---|---|
+| Referência por km | `malha_marco` (ponto por km da concessão, por rodovia e UF; leito coincidente em `rodovia_coincidente`, `km_coincidente`); funções `malha_linha`, `sondagem_ponto_por_km`, `sondagem_km_por_ponto` | Eixos por pista, marginal, alça, rotatória e acesso; linha com medida; conversão km concessão ↔ km SNV |
+| SNV | Atributos `km_snv` e `trecho_snv` em `malha_marco.atributos` (`lib/domain/malha/campos.ts`) | Grade cortada em SNV; versão congelada; equivalência |
+| Greide | `malha_cota` (cota por marco; fontes `mdt_anadem`, `topografia_projeto`); `malha_cota_no_km` | Greide por eixo: PIV e perfil a cada 10 m; `malha_cota` é a primeira fonte |
+| Tipo de pista, acostamento, OAE | Atributos `pista_atual`, `pista_pos_per`, `acostamento_atual` (sim/não), `sobre_ponte` | Larguras, número de faixas, seção paramétrica, tabela de OAE |
+| Segmento homogêneo | `trecho_homogeneo`, `trecho_homogeneo_faixa` | A célula aponta para o segmento vigente |
+| Obra prevista | `obra`, `obra_faixa`, `tipos_obra.ts`, importação de KMZ do PER | Cenário `PLANEJADO` gerado das obras |
+| Posição transversal | `trecho.pista` (`principal`, `marginal`, `alca_acesso`) e `trecho.faixa`; mesma lista de faixas em `saida_carga` e `descarga_carga`; constante `TRECHO_FAIXAS` em `lib/trecho/status.ts` | Lista renumerada (faixa 1 = interna); códigos de posição do cadastro |
+| Serviço executado | `aplicacao_cbuq` e `fresagem_registro` (local pelo `trecho`), `descarga_carga` | Distribuição por pixel com fração; `conserva_registro` |
+| Estrutura | `pavimento_dimensionamento` e `pavimento_camada` por trecho; `sondagem` e `sondagem_camada` por furo | Estrutura vigente por pixel e camada, com confiabilidade |
+| Lançamento por contratada | `empreiteira`, `obra_empreiteira`, `periodo_medicao` por obra e empreiteira, travas de período fechado | Formulário de conserva com validação pela engenharia |
+| Mapa e planilha | MapLibre; exportação e reimportação de planilha com prévia, diff e confirmação por hash (`lib/malha/reimport.ts`, `lib/domain/malha/planilha.ts`); importação de KMZ | Desenho em three.js; importação de larguras e perfil no mesmo padrão |
+
+## 6. Regras de cálculo
+
+1. **Largura por km.** A largura de cada posição ao longo do eixo sai da seção aplicada e dos componentes longitudinais, como função linear por partes da medida. O cálculo é puro, em `lib/domain/cadastro/`.
+2. **Terceira faixa.** A largura no taper cresce linearmente de 0 à plena. A área da faixa inteira fecha exatamente com `larg_plena × (comp_largura_plena + (comp_taper_entrada + comp_taper_saida) / 2)`.
+3. **Largura do pixel** = média da largura da posição ao longo da célula (integral da função dividida pelo comprimento). Em taper, a área fecha; a forma não.
+4. **Área do pixel** = largura média × comprimento real, em coluna calculada. A área nunca é digitada.
+5. **Área de uma seleção** = soma de `area_m2` dos pixels selecionados, por eixo, intervalo e posição, no cenário e na data escolhidos, só pixels pavimentados quando a pergunta é de pavimento. A extensão em faixa·km sai ao lado, por posição.
+6. **Área de serviço** = soma de `area_m2 × fracao` de `servico_pixel`.
+7. **Intervalo que corta célula.** Quando o intervalo pedido não cai em limite de célula (exemplo: km 100+030 a 100+170), o cálculo usa os eventos com km exato, não a grade. A grade daria 160 m em vez de 140 m.
+8. **Comprimento.** O comprimento é medido no eixo. Em alças e rotatórias de raio pequeno, a faixa externa é mais longa que a interna; nesses eixos a área vem do **polígono sob demanda**, não de largura × comprimento.
+9. **Nariz físico** é o limite entre a faixa `FX` do eixo principal e o eixo `RA`.
+10. **Canteiro** é obrigatório em pista dupla e fica no eixo `PC`.
+11. **Conversão de km.** km concessão ↔ km SNV por interpolação linear entre os dois marcos vizinhos do mesmo trecho SNV. Fora do alcance dos marcos, a conversão não devolve valor.
+12. **Consistência de faixas.** Em cada célula, o número de faixas da seção = quantidade de pixels `F1` a `Fn` com largura maior que zero.
+
+## 7. Regras de validação
+
+Rodam na regeneração e na importação. Devolvem a lista de células reprovadas, com a regra e o valor. Os limites numéricos são **proposta, calibrar com o primeiro lote real**.
+
+| # | Regra | Condição |
+|---|---|---|
+| 1 | Canteiro obrigatório | Pista dupla exige largura de canteiro maior que zero e tipo de canteiro no eixo `PC` |
+| 2 | Canteiro proibido | Pista simples exige largura de canteiro igual a zero |
+| 3 | Par de pistas | Toda célula de eixo `PC` tem célula correspondente em eixo `PD` no mesmo km, e vice-versa |
+| 4 | Fechamento da plataforma | Largura da plataforma = soma de faixas, acostamentos e, em pista dupla, canteiro e pista oposta; tolerância de 0,20 m (proposta, calibrar com o primeiro lote real) |
+| 5 | Continuidade | Células consecutivas sem buraco nem sobreposição; soma dos comprimentos reais = extensão do eixo |
+| 6 | Terceira faixa | Faixa adicional exige lado e largura; trecho contínuo menor que 200 m gera alerta (proposta, calibrar com o primeiro lote real) |
+| 7 | OAE | Célula sobre OAE exige OAE existente, tipo de pavimento "tabuleiro" e larguras até a largura do tabuleiro |
+| 8 | Marginais e alças | Ligação exige eixo existente, com km de amarração dentro da célula ou na vizinha |
+| 9 | Vigência | Para a mesma chave e cenário, períodos de vigência não se sobrepõem |
+| 10 | Greide | Rampa média entre −12% e +12%; salto de cota maior que 3 m entre células vizinhas gera alerta (proposta, calibrar com o primeiro lote real) |
+| 11 | Número de faixas | Número de faixas da seção = pixels de faixa com largura maior que zero |
+| 12 | Soma de áreas | Soma das áreas dos pixels = área calculada dos eventos, dentro de tolerância a definir (proposta, calibrar com o primeiro lote real) |
+
+## 8. Fora da primeira fase
+
+- Áreas de seção e volumes de corte e aterro; ligação com obras de contenção.
+- GPR como fonte de estrutura.
+- Projeto as built como fonte primária de geometria.
+- Alinhamento horizontal (PI, raio, espiral, superelevação) em tabela própria.
+- Condição medida por campanha (IRI, deflexão, trilha de roda, trincamento, atrito) na chave do pixel.
+- Trecho piloto: a carga é da concessão inteira.
+- Reclassificação das faixas gravadas obra a obra: a migração é direta.
+
+## 9. Pontos abertos
+
+Cada ponto é uma pergunta a fazer ao dono.
+
+1. **Códigos da lista de faixas nas telas de obra.** Depois da troca, a lista de `trecho`, saída e descarga de carga fica com "Faixa 1, Faixa 2, Faixa 3, Acostamento, Canteiro central", ou passa a usar já os códigos do cadastro (`F1` a `F6`, acostamento interno e externo, faixa adicional)?
+2. **Acostamento e canteiro já gravados.** Os registros com "acostamento" não dizem se é interno ou externo. Eles ficam como "acostamento" sem lado, ou viram acostamento externo por padrão?
+3. **Faixa de segurança externa e faixa central de conversão** não têm código de posição na lista. Usam o código de acostamento com um tipo próprio, ou ganham código novo?
+4. **Cobertura do LiDAR.** O levantamento inclui marginais, acessos e alças? Qual a data, a precisão altimétrica e o datum? Em que formato chega (planilha, nuvem, linhas)?
+5. **Localização no formulário da contratada.** A contratada informa km da concessão, km SNV, placa ou coordenada do celular convertida pelo sistema?
+6. **Prazo e responsável pela validação** dos lançamentos da contratada. Lançamento não validado entra na medição do mês?
+7. **Acesso da contratada.** Hoje nenhum usuário é ligado a uma empreiteira. Quem lança a conserva: um usuário da contratada com papel próprio, ou a equipe da concessão em nome dela?
+8. **Espaçamento máximo entre sondagens** para estender a estrutura de um furo a um trecho.
+9. **Formato de troca** com o SGP contratado e com o modelo de relatório de monitoração da ANTT.
+10. **Formato de troca com Civil 3D e BIM.** O documento de referência cita LandXML e IFC 4.3: **CONFERIR** na documentação. Qual entra primeiro?
+11. **Leitura pelo QGIS.** O QGIS lê um arquivo baixado do aplicativo para o trecho pedido, ou um login de leitura direto no banco?
+12. **Conserva fora de obra.** A conserva rotineira usa uma obra que represente o contrato de conserva, para reaproveitar a medição por obra e empreiteira?
+13. **Tolerâncias** das regras 4, 6, 10 e 12 e o erro aceitável da conversão de km para célula de 20 m: calibrar com o primeiro lote real.
+14. **Lista de tipos de conserva** (remendo, tapa-buraco, selagem de trincas e outros).

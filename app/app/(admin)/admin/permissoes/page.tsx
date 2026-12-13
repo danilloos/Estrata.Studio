@@ -1,0 +1,162 @@
+import { ROLE_LABEL, USER_ROLES } from "@/lib/admin/schema";
+
+/**
+ * `/admin/permissoes` — matriz por papel, READ-ONLY (T-88).
+ *
+ * Documental: reflete o RBAC real que as policies de RLS já aplicam, não é
+ * um editor de papel customizado — o produto tem 7 papéis fixos
+ * (`public.user_role`), sem permissão granular por ação no banco.
+ */
+const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[number], boolean>> }[] = [
+  { acao: "Validar ficha", permitido: { owner: true, admin: true, gestor: true } },
+  // T-272 F4 (DECISÃO-108/109, 0162): ficha validada/reprovada/repetida/descartada só muda com validador.
+  { acao: "Reabrir, mudar status ou apagar ficha finalizada", permitido: { owner: true, admin: true, gestor: true } },
+  // T-272 F10 (DECISÃO-115, 0165): vínculo ficha-equipamento trava igual à ficha finalizada.
+  { acao: "Vincular ou desvincular equipamento em ficha finalizada", permitido: { owner: true, admin: true, gestor: true } },
+  {
+    acao: "Lançar ensaio",
+    permitido: { owner: true, admin: true, gestor: true, operador: true },
+  },
+  { acao: "Bloquear lote", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Encerrar ou cancelar NC", permitido: { owner: true, admin: true, gestor: true } },
+  {
+    acao: "Mover NC de etapa (operador só se for o responsável da NC)",
+    permitido: { owner: true, admin: true, gestor: true },
+  },
+  // T-250 (DECISÃO-73): papéis da usina. Espelham pode_fiscalizar_usina / pode_apontar (0127).
+  { acao: "Cadastrar usina e ligar a obra", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Abrir e fechar lote na usina", permitido: { owner: true, admin: true, gestor: true, fiscal_usina: true } },
+  // DECISÃO-73: reabrir lote fechado (com justificativa) é do admin/gestor; espelha pode_reabrir_lote (0136).
+  { acao: "Reabrir lote fechado (com justificativa)", permitido: { owner: true, admin: true, gestor: true } },
+  // T-272 F7 (DECISÃO-109, 0163): reabrir período fechado, com justificativa gravada; espelha `podeReabrirPeriodo`.
+  { acao: "Reabrir período de medição fechado (com justificativa)", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Registrar saída do lote", permitido: { owner: true, admin: true, gestor: true, fiscal_usina: true } },
+  // T-250 fatia 4a (DECISÃO-78, migration 0138): pode_registrar_saida (cancelar e destino da retida) e
+  // pode_encerrar_retencao (gestor/admin).
+  { acao: "Cancelar saída (com motivo, sem descarga)", permitido: { owner: true, admin: true, gestor: true, fiscal_usina: true } },
+  { acao: "Informar destino da carga retida (retorno à usina)", permitido: { owner: true, admin: true, gestor: true, fiscal_usina: true } },
+  { acao: "Encerrar retenção de carga", permitido: { owner: true, admin: true, gestor: true } },
+  // T-250.5 (0141): fn_sync_saida usa pode_registrar_saida; resolver_conferencia_saida usa
+  // pode_resolver_conferencia (= pode_reabrir_lote: gestor/admin).
+  { acao: "Enviar saída feita sem internet (fila do celular)", permitido: { owner: true, admin: true, gestor: true, fiscal_usina: true } },
+  { acao: "Resolver pendência de conferência da saída (aceitar ou cancelar)", permitido: { owner: true, admin: true, gestor: true } },
+  // DECISÃO-79 (LGPD): pode_ver_motorista / trocar_motorista_caminhao (0138); leitor e apontador não veem.
+  { acao: "Ver motorista do caminhão (nome e WhatsApp)", permitido: { owner: true, admin: true, gestor: true, fiscal_usina: true, operador: true } },
+  { acao: "Trocar motorista do caminhão", permitido: { owner: true, admin: true, gestor: true, fiscal_usina: true } },
+  { acao: "Cadastrar caminhão", permitido: { owner: true, admin: true, gestor: true, fiscal_usina: true } },
+  // DECISÃO-75: o fiscal não cadastra empreiteira. A habilitação (obra_empreiteira, com vigência) é
+  // do admin do cliente e do gestor da obra (policy oe_manage, migration 0012); o caminhão só aceita
+  // empreiteira habilitada e vigente (empreiteira_habilitada_para_mim, migration 0133).
+  { acao: "Habilitar empreiteira na obra (vínculo com vigência)", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Registrar descarga", permitido: { owner: true, admin: true, gestor: true, apontador: true } },
+  // T-250 fatia 6 (DECISÃO-90): pode_apontar (0127) registra, envia sem internet e informa o retorno da
+  // carga recusada na pista; pode_conferir_descarga (0143) = gestor da obra ou admin.
+  { acao: "Enviar descarga feita sem internet (fila do celular)", permitido: { owner: true, admin: true, gestor: true, apontador: true } },
+  { acao: "Informar retorno à usina da carga recusada na pista", permitido: { owner: true, admin: true, gestor: true, apontador: true } },
+  { acao: "Encerrar recusa na pista", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Conferir descarga (pendência sem internet, cancelar descarga)", permitido: { owner: true, admin: true, gestor: true } },
+  // T-250 6b (DECISÃO-91): fechar_aplicacao_descarga = pode_apontar; ligar_descarga_carga = pode_conferir_descarga.
+  { acao: "Fechar aplicação do dia (área) na descarga", permitido: { owner: true, admin: true, gestor: true, apontador: true } },
+  { acao: "Ligar descarga à carga certa (carga não encontrada)", permitido: { owner: true, admin: true, gestor: true } },
+  // T-255 (migration 0142): dosagem aprovada ou obsoleta é só leitura para todos os papéis;
+  // mudar exige nova revisão.
+  { acao: "Editar dosagem aprovada ou obsoleta (crie nova revisão)", permitido: {} },
+  // T-272 F3 (migration 0161, DECISÃO-112): pode_aprovar_dosagem = admin do cliente (o gestor prepara e pede);
+  // aprovado só sai para obsoleto. O interruptor do gate aprovar_dosagem não vale mais.
+  { acao: "Aprovar projeto de dosagem (só o admin do cliente)", permitido: { owner: true, admin: true } },
+  // T-281 (0166/0168/0170): trechos homogêneos, divisão de obra e obra principal do acesso = admin do cliente
+  // (podeAdministrar na tela e nas actions; policy obra_update / projeto_update no banco).
+  // T-282 (0171): confirmar a localização de um acesso = mesma escrita de obra (policy obra_update, is_tenant_admin).
+  { acao: "Recalcular trechos homogêneos, dividir obra por trecho, corrigir a obra principal de um acesso e confirmar a localização de um acesso", permitido: { owner: true, admin: true } },
+  { acao: "Gerir usuários", permitido: { owner: true, admin: true } },
+  // T-269 (migration 0148): política de privacidade do cliente = admin do cliente (policy tpp_insert, is_tenant_admin).
+  { acao: "Cadastrar política de privacidade do cliente", permitido: { owner: true, admin: true } },
+  { acao: "Editar acento do tenant", permitido: { owner: true, admin: true } },
+  {
+    acao: "Ver relatórios",
+    permitido: {
+      owner: true,
+      admin: true,
+      gestor: true,
+      operador: true,
+      leitor: true,
+    },
+  },
+];
+
+export default function AdminPermissoesPage() {
+  return (
+    <div>
+      <div className="pill-category inline-block">Permissões</div>
+      <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">
+        Matriz por papel
+      </h1>
+      <p className="mt-1 text-app-body text-lichen max-w-2xl">
+        Documental — reflete as policies de RLS já em vigor. Papéis vêm de{" "}
+        <code className="font-mono text-app-label text-saffron">
+          public.user_role
+        </code>
+        ; não há edição granular por ação.
+      </p>
+
+      <p className="mt-6 text-app-label text-lichen xl:hidden">Role a tabela para o lado para ver todos os papéis.</p>
+      <div className="mt-2 xl:mt-6 rounded-card bg-paper elev-lattice overflow-hidden">
+        {/* Rola na horizontal dentro do cartão (mesmo padrão do DataTable); a página não estoura. A coluna Ação fica fixa. */}
+        <div className="overflow-x-auto">
+        <table className="w-full min-w-[820px] border-collapse">
+          <thead>
+            <tr className="bg-forest-ink text-parchment">
+              <th className="sticky left-0 z-10 bg-forest-ink text-left px-4 py-2.5 text-app-eyebrow font-mono uppercase tracking-[0.06em]">
+                Ação
+              </th>
+              {USER_ROLES.map((r) => (
+                <th
+                  key={r}
+                  className="text-center px-3 py-2.5 text-app-eyebrow font-mono uppercase tracking-[0.06em]"
+                >
+                  {ROLE_LABEL[r]}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {ACOES.map((linha, i) => (
+              <tr
+                key={linha.acao}
+                className={`data-border border-t-0 ${
+                  i % 2 === 1 ? "bg-[rgba(0,31,31,0.02)]" : ""
+                }`}
+              >
+                <td className="sticky left-0 z-10 bg-paper px-4 py-2.5 text-app-cell text-forest-ink">
+                  {linha.acao}
+                </td>
+                {USER_ROLES.map((r) => (
+                  <td key={r} className="text-center px-3 py-2.5">
+                    {linha.permitido[r] ? (
+                      <span className="text-status-ok-text">✓</span>
+                    ) : (
+                      <span className="text-mist">—</span>
+                    )}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        </div>
+      </div>
+
+      {/* T-209: o Master Admin não é um papel de `user_role`; entra aqui como nota. */}
+      <p data-testid="nota-master-admin" className="mt-4 text-app-body text-lichen max-w-2xl">
+        <strong className="text-forest-ink">Master Admin</strong> (equipe da plataforma) fica
+        fora desta matriz: dentro do cliente que assumiu, age como administrador desse
+        cliente — mesmas ações da coluna Administrador, só nesse cliente. Quem tem o perfil é
+        gerido em{" "}
+        <a href="/admin/master-admins" className="underline">
+          Master Admins
+        </a>
+        .
+      </p>
+    </div>
+  );
+}

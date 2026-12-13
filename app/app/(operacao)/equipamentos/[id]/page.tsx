@@ -1,0 +1,99 @@
+/**
+ * Tela — Detalhe/edição de Equipamento (T-69).
+ * QR code (para colar no equipamento) + status de calibração + form de edição.
+ */
+
+import { SoEscrita } from "@/lib/hooks/usePodeEscrever";
+import { notFound } from "next/navigation";
+import { requireUser } from "@/lib/auth";
+import { getEquipamentoById } from "@/lib/equipamento/queries";
+import { EquipamentoFormPanel } from "../EquipamentoFormPanel";
+import { EtiquetaEquipamento } from "./EtiquetaEquipamento";
+import { BackLink } from "@/components/ui/BackLink";
+import { QrCode } from "@/components/ui/QrCode";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import {
+  computeCalibracaoStatus,
+  calibracaoToBadgeStatus,
+  CALIBRACAO_STATUS_LABEL,
+} from "@/lib/equipamento/status";
+import { APP_URL } from "@/lib/app-url";
+
+export default async function EquipamentoDetalhePage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  await requireUser();
+  const { id } = await params;
+  const equipamento = await getEquipamentoById(id);
+  if (!equipamento) notFound();
+
+  const status = computeCalibracaoStatus(equipamento.data_validade);
+  const qrValue = `${APP_URL}/equipamentos/${equipamento.id}`;
+
+  return (
+    <div className="p-4 lg:p-6 max-w-[1200px] mx-auto space-y-5" data-testid="equipamento-detalhe-page">
+      <BackLink href="/equipamentos" label="Equipamentos" />
+
+      <header className="flex items-start justify-between gap-4 flex-wrap">
+        <div>
+          <h1 className="font-sans font-bold text-forest-ink text-2xl font-mono">{equipamento.codigo}</h1>
+          <p className="text-app-body text-lichen mt-1">{equipamento.descricao}</p>
+        </div>
+        <StatusBadge
+          status={calibracaoToBadgeStatus(status)}
+          label={CALIBRACAO_STATUS_LABEL[status]}
+        />
+      </header>
+
+      {status === "vencido" && (
+        <div
+          className="rounded-md border border-status-block-dot bg-status-block-bg text-status-block-text px-4 py-3 text-app-body"
+          role="alert"
+          data-testid="equipamento-alerta-vencido"
+        >
+          Certificado de calibração vencido. Ensaios com este equipamento seguem permitidos,
+          mas o registro do ensaio exibirá este aviso — regularize a calibração assim que possível.
+        </div>
+      )}
+      {status === "a_vencer" && (
+        <div
+          className="rounded-md border border-status-warn-dot bg-status-warn-bg text-status-warn-text px-4 py-3 text-app-body"
+          data-testid="equipamento-alerta-a-vencer"
+        >
+          Certificado vence em até 60 dias — programe a recalibração.
+        </div>
+      )}
+
+      <div className="bg-paper border border-subtle rounded-lg p-6 flex flex-col sm:flex-row gap-6 items-start">
+        <QrCode
+          value={qrValue}
+          label={equipamento.codigo}
+          size={140}
+          ariaLabel={`QR Code do equipamento ${equipamento.codigo} — imprimir e colar no equipamento`}
+        />
+        <div className="space-y-3">
+          <p className="text-app-label text-lichen max-w-sm">
+            Imprima e cole este QR no equipamento — a leitura pelo app mobile
+            (menu Campo → scanner) abre a ficha de ensaio com ele já
+            identificado.
+          </p>
+          <EtiquetaEquipamento
+            qrValue={qrValue}
+            codigo={equipamento.codigo}
+            descricao={equipamento.descricao}
+            marca={equipamento.marca ?? null}
+          />
+        </div>
+      </div>
+
+      <SoEscrita>
+      <div className="bg-paper border border-subtle rounded-lg p-6">
+        <h2 className="font-sans font-bold text-forest-ink text-lg mb-4">Editar cadastro</h2>
+        <EquipamentoFormPanel equipamento={equipamento} />
+      </div>
+      </SoEscrita>
+    </div>
+  );
+}

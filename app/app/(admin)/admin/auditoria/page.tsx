@@ -1,0 +1,198 @@
+import Link from "next/link";
+import {
+  AUDITORIA_POR_PAGINA,
+  listAuditoria,
+  listEntidadesAuditadas,
+} from "@/lib/admin/queries";
+import { calcularDiff } from "@/lib/admin/schema";
+import { formatTimestamp } from "@/lib/domain/format";
+import { getAdminContext } from "@/lib/admin/queries";
+import { listAssuncoes } from "@/lib/platform/queries";
+import { TrilhaAssuncoes } from "@/components/platform/TrilhaAssuncoes";
+
+const ACAO_LABEL: Record<string, string> = {
+  INSERT: "criação",
+  UPDATE: "alteração",
+  DELETE: "remoção",
+};
+
+const ACAO_PASTEL: Record<string, string> = {
+  INSERT: "bg-section-chain text-chart-olive",
+  UPDATE: "bg-section-lab text-chart-iris",
+  DELETE: "bg-status-block-bg text-status-block-text",
+};
+
+interface SearchParams {
+  entidade?: string;
+  acao?: string;
+  pagina?: string;
+}
+
+/**
+ * `/admin/auditoria` — trilha imutável (T-77), com diff antes/depois.
+ *
+ * Filtros via query string (progressive enhancement — funciona sem JS,
+ * mesmo padrão de `/pendencias`). Paginação server-side: a tabela pode
+ * crescer sem limite, `range()` no Postgres evita carregar tudo.
+ */
+export default async function AdminAuditoriaPage(
+  props: {
+    searchParams: Promise<SearchParams>;
+  }
+) {
+  const searchParams = await props.searchParams;
+  const pagina = Math.max(1, Number(searchParams.pagina ?? "1") || 1);
+  const acao = searchParams.acao as "INSERT" | "UPDATE" | "DELETE" | undefined;
+
+  const ctx = await getAdminContext();
+  const [{ linhas, total }, entidades, assuncoes] = await Promise.all([
+    listAuditoria({
+      entidade: searchParams.entidade || undefined,
+      acao,
+      pagina,
+      porPagina: AUDITORIA_POR_PAGINA,
+    }),
+    listEntidadesAuditadas(),
+    // T-262: acessos da VDC (Master Admin) a este cliente; a RLS só entrega ao admin do cliente e aos Masters.
+    ctx?.tenantId ? listAssuncoes({ tenantId: ctx.tenantId }) : Promise.resolve([]),
+  ]);
+
+  const totalPaginas = Math.max(1, Math.ceil(total / AUDITORIA_POR_PAGINA));
+
+  function hrefComFiltro(patch: Partial<SearchParams>): string {
+    const params = new URLSearchParams();
+    const next = { ...searchParams, ...patch };
+    if (next.entidade) params.set("entidade", next.entidade);
+    if (next.acao) params.set("acao", next.acao);
+    if (next.pagina && next.pagina !== "1") params.set("pagina", next.pagina);
+    const qs = params.toString();
+    return qs ? `/admin/auditoria?${qs}` : "/admin/auditoria";
+  }
+
+  return (
+    <div>
+      <div className="pill-category inline-block">Auditoria</div>
+      <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">
+        Trilha com diff antes/depois
+      </h1>
+      <p className="mt-1 text-app-body text-lichen max-w-2xl">
+        Imutável — toda escrita em app_user, tenant, projeto, membership e
+        platform_admin. {total} registro{total === 1 ? "" : "s"} nesse escopo.
+      </p>
+
+      <form className="mt-6 flex flex-wrap items-end gap-3" action="/admin/auditoria">
+        <label>
+          <span className="block text-app-label text-lichen mb-1">Entidade</span>
+          <select
+            name="entidade"
+            defaultValue={searchParams.entidade ?? ""}
+            className="px-3 py-2 rounded-input border border-data text-app-body"
+          >
+            <option value="">Todas</option>
+            {entidades.map((e) => (
+              <option key={e} value={e}>
+                {e}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <span className="block text-app-label text-lichen mb-1">Ação</span>
+          <select
+            name="acao"
+            defaultValue={searchParams.acao ?? ""}
+            className="px-3 py-2 rounded-input border border-data text-app-body"
+          >
+            <option value="">Todas</option>
+            <option value="INSERT">Criação</option>
+            <option value="UPDATE">Alteração</option>
+            <option value="DELETE">Remoção</option>
+          </select>
+        </label>
+        <button type="submit" className="btn btn-outline btn-sm">
+          Filtrar
+        </button>
+      </form>
+
+      <div className="mt-6 flex flex-col gap-2">
+        {linhas.length === 0 && (
+          <p className="text-app-body text-lichen">Nenhum registro para este filtro.</p>
+        )}
+        {linhas.map((l) => {
+          const diffs = calcularDiff(l.antes, l.depois);
+          return (
+            <div key={l.id} className="rounded-sm bg-paper data-border px-4 py-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="font-mono text-app-eyebrow text-lichen">
+                  {formatTimestamp(l.ts)}
+                </span>
+                <span className="text-app-label font-medium text-forest-ink">
+                  {l.autor_nome ?? "sistema"}
+                </span>
+                <span
+                  className={`font-mono text-app-eyebrow uppercase px-2 py-0.5 rounded-badge ${ACAO_PASTEL[l.acao]}`}
+                >
+                  {l.entidade_tipo} · {ACAO_LABEL[l.acao]}
+                </span>
+                <span className="ml-auto font-mono text-app-eyebrow text-mist">
+                  {l.entidade_id?.slice(0, 8) ?? "—"}
+                </span>
+              </div>
+              {diffs.length > 0 && (
+                <div className="mt-2 flex flex-col gap-1 pl-1">
+                  {diffs.map((d) => (
+                    <div key={d.campo} className="text-app-cell font-mono">
+                      <span className="text-lichen">{d.campo}: </span>
+                      {d.antes !== null && (
+                        <span className="text-status-block-text line-through">
+                          {d.antes}
+                        </span>
+                      )}
+                      {d.antes !== null && d.depois !== null && (
+                        <span className="text-mist"> → </span>
+                      )}
+                      {d.depois !== null && (
+                        <span className="text-status-ok-text">{d.depois}</span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <TrilhaAssuncoes
+        titulo="Acessos da VDC"
+        descricao="Quando alguém da VDC (Master Admin) entrou neste cliente, por quê e até quando."
+        linhas={assuncoes}
+        agoraMs={Date.now()}
+      />
+
+      {totalPaginas > 1 && (
+        <div className="mt-6 flex items-center gap-3 font-mono text-app-eyebrow">
+          <Link
+            href={hrefComFiltro({ pagina: String(Math.max(1, pagina - 1)) })}
+            className={pagina <= 1 ? "pointer-events-none text-mist" : "text-saffron"}
+          >
+            ‹ anterior
+          </Link>
+          <span className="text-lichen">
+            {pagina} de {totalPaginas}
+          </span>
+          <Link
+            href={hrefComFiltro({
+              pagina: String(Math.min(totalPaginas, pagina + 1)),
+            })}
+            className={
+              pagina >= totalPaginas ? "pointer-events-none text-mist" : "text-saffron"
+            }
+          >
+            próxima ›
+          </Link>
+        </div>
+      )}
+    </div>
+  );
+}

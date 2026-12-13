@@ -1,0 +1,26 @@
+# Reduz contexto de build (acelera docker build / evita enviar lixo)
+node_modules
+.next
+.git
+.gitignore
+*.log
+npm-debug.log*
+.DS_Store
+
+# Testes / coverage não entram no contexto de produção
+coverage
+.nyc_output
+
+# VS Code / IDE
+.vscode
+.idea
+
+# Segredos locais nunca entram na imagem (T-214 C-20). O .env.production do
+# Dockerfile.prod nasce dentro do build, depois do COPY.
+.env*
+!.env.example
+
+# Docker meta
+Dockerfile
+.dockerignore
+docker-compose*.yml

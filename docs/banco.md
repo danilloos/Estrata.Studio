@@ -1,0 +1,108 @@
+# Banco de dados
+
+Postgres 17 com PostGIS. Em instalação: o do serviço contratado ou o contêiner `postgis/postgis:17-3.5` da pilha de servidor próprio. Localmente, para desenvolver e testar: o mesmo contêiner.
+
+## Duas camadas de SQL
+
+| Arquivo | Papel | Roda |
+|---|---|---|
+| `db/bootstrap/00_plataforma_shim.sql` | Chão de plataforma: papéis `anon`, `authenticated`, `service_role`, `authenticator`; esquemas `auth`, `storage`, `extensions`; funções `auth.uid()`, `auth.jwt()`, `auth.role()`; tabelas mínimas `auth.users`, `storage.buckets`, `storage.objects`; extensões `pgcrypto`, `uuid-ossp` e `postgis` | Sempre antes das migrations; é idempotente |
+| `db/migrations/0001_base.sql` | O banco do aplicativo: extensões `btree_gist` e `pg_trgm`, o esquema `public` completo (tabelas, tipos, funções, gatilhos, políticas de acesso, permissões), as políticas de `storage.objects`, as linhas de referência e os privilégios padrão | Uma vez, em banco novo |
+
+O chão fica separado porque, num provedor gerenciado, os papéis, o login e o armazenamento vêm da plataforma dele. O shim só os imita onde o provedor não os dá (servidor próprio, banco local, banco de teste).
+
+Linhas de referência na base: `ligante`, `limite_campo_regra`, `material_petreo_padrao` e os cinco registros de `storage.buckets`. As linhas entram com os gatilhos de auditoria desligados, para não gerar histórico de auditoria.
+
+## Como o `migrate.sh` trabalha
+
+```bash
+db/tools/migrate.sh "postgresql://usuario:senha@host/banco"
+```
+
+1. Confere a pasta `db/migrations` sem tocar no banco (regras abaixo).
+2. Aplica o shim.
+3. Garante a tabela de registro `supabase_migrations.schema_migrations` (colunas `version`, `name`; versão no formato `NNNN`).
+4. Compara cada arquivo com o registro, versão e nome, antes de aplicar qualquer um.
+5. Aplica as pendentes em ordem; cada uma aplica e registra na mesma transação. Se falhar, nada daquela migration fica no banco e o script para.
+
+Opção `--dry-run`: não aplica o shim, não cria o registro, não aplica nada. Só lê o banco e imprime o que seria aplicado.
+
+O script precisa de `psql` no `PATH` (versão 17 de preferência; a 16 funciona para arquivos `.sql`).
+
+### Numeração e registro
+
+- A base é `0001_base.sql`. As migrations seguintes começam em `0176` e seguem sem lacuna: `0176`, `0177`, `0178`...
+- Versões `0002` a `0175` são uma faixa reservada. Um arquivo nessa faixa faz o script abortar sempre ("faixa reservada").
+- Versão repetida na pasta ou lacuna na sequência: o script aborta.
+- Versão registrada no banco com nome diferente do arquivo: o script aborta e mostra os dois nomes. Nenhuma migration é aplicada.
+- Única exceção: a versão `0001`, quando o registro do banco tem todas as versões de uma numeração anterior, de `0001` a `0175` (os números `0094` e `0156` nunca existiram nela e não são exigidos). É o estado de um banco montado por aquela numeração. O script imprime `base considerada aplicada` e segue com as migrations `0176` em diante. Se faltar qualquer outra versão da faixa, a exceção não vale e o script aborta. O registro existente não é reescrito.
+
+Em banco novo (registro vazio), o script aplica a base, registra `0001`/`base` e depois aplica `0176` em diante.
+
+O teste `db/tests/migrate_registro_test.sh` cobre essas regras em bancos descartáveis. Ele recebe a URL do servidor **sem nome de banco** e precisa de `psql`:
+
+```bash
+db/tests/migrate_registro_test.sh postgresql://postgres:senha@127.0.0.1:5432
+```
+
+Há um exemplo completo, com `docker run`, no cabeçalho do próprio arquivo.
+
+### Conferir uma instalação antes de atualizar
+
+Num banco que já recebeu migrations, veja o que seria aplicado sem aplicar (`docs/atualizacao.md`):
+
+```bash
+db/tools/migrate.sh --dry-run "postgresql://usuario:senha@host/banco"
+```
+
+Saída esperada com nada pendente:
+
+```
+migrate: dry-run: nada será aplicado nem gravado.
+migrate: dry-run: 0 migration(s) seriam aplicada(s).
+```
+
+Com uma migration `0176_x.sql` na pasta, aparece também `→ 0176_x (dry-run: seria aplicada)` e a última linha diz `1 migration(s)`. Num banco montado pela numeração anterior, aparece ainda a linha `base considerada aplicada`. Qualquer aborto é motivo para parar e não aplicar.
+
+## Como criar a migration 0176 e as seguintes
+
+1. Crie `db/migrations/0176_<assunto>.sql` (a seguinte é `0177`, e assim por diante). Número sequencial, sem pular, sem editar migration já aplicada, nunca na faixa `0002`–`0175`.
+2. Escreva SQL idempotente quando for razoável (`if not exists`). Sem comentário de histórico: diga só o que o objeto faz.
+3. Toda função nova que uma política ou o aplicativo chama precisa de `grant execute ... to authenticated` na própria migration. Objeto novo nasce sem `SELECT` para `anon` e sem `EXECUTE` para `PUBLIC` (privilégios padrão da base).
+4. Tabela nova de cliente: `tenant_id`, `enable row level security`, política de leitura e de escrita, e casos novos na suíte de acesso (próxima seção).
+5. Lista de valores que também existe no código (CHECK, enum): crie ou atualize o teste de paridade (veja `docs/desenvolvimento.md`). Os testes leem `db/migrations/0001_base.sql` pelo helper `app/lib/__tests__/base_sql.ts`; se uma migration 0176+ redefinir a lista, aponte o teste para ela.
+6. Rode o banco local do zero e a suíte de acesso (`CONTRIBUTING.md`).
+
+## Suíte de acesso (RLS)
+
+`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 664 casos PASSaram.`
+
+Em Windows e macOS (Docker Desktop):
+
+```bash
+cd app
+npm run db:local:up && npm run db:local:reset && npm run db:local:migrate
+npm run test:rls:local
+```
+
+Em Linux, os comandos equivalentes estão em `CONTRIBUTING.md`. Sem Docker, num PostGIS comum: `db/tools/migrate.sh <url>` e depois `psql <url> -v ON_ERROR_STOP=1 -f db/tests/rls_isolation_test.sql`.
+
+## Primeira empresa de uma instalação nova
+
+Depois do `migrate.sh` e com as tabelas do login (`neon_auth`) criadas pelo serviço de login, o banco ainda não tem empresa nem administrador. O comando `npm run instalacao:criar` (`app/scripts/criar-instalacao.ts`, lógica em `app/lib/instalacao/primeira.ts`) cria a primeira empresa, a concessão, o administrador e o administrador da plataforma pela conexão do dono. Uso, opções e regras: `docs/publicacao.md`, seção "Primeira empresa e primeiro administrador". Ele não cria as tabelas do login nem altera o esquema.
+
+Teste de integração, num servidor com Docker e os contêineres do ambiente de desenvolvimento (cria e apaga só bancos `est_o5_*`):
+
+```bash
+db/tests/instalacao_primeira_test.sh
+```
+
+Ele monta um banco com `migrate.sh` e um stand-in do serviço de login (`db/tests/fixtures/neon_auth_standin.sql`, só para teste), roda o comando de verdade (criação, repetição, `--dry-run`, recusas) e confere o resultado por SQL, inclusive o uso pela RLS (`db/tests/instalacao_usavel_test.sql`, com claims de JWT simulados). Fica fora da suíte de acesso e do `vitest` porque precisa de Docker e leva cerca de 25 segundos; rode ao mexer em `app/lib/instalacao/`, em `app/lib/neon/usuarios.ts` ou nas tabelas `tenant`, `projeto`, `app_user`, `projeto_membership` e `platform_admin`. Os nomes de contêiner, rede e volume que ele espera estão no cabeçalho do arquivo.
+
+## Tabelas do login em servidor próprio
+
+Com login gerenciado, o esquema `neon_auth` pertence ao provedor. Em servidor próprio quem o cria é o serviço `auth/`, com SQL versionado em `auth/migracoes/` (aplicado por `npm run migrar` do serviço, registro em `neon_auth._migracoes`). Não é migration numerada do produto: colidiria com o esquema do provedor no caminho gerenciado. `auth/test/schema.test.mjs` compara o SQL com o que o Better Auth exige. O shim (`00_plataforma_shim.sql`) só instala o PostGIS se ele ainda não existir; sem superusuário e sem PostGIS ele para dizendo o que fazer.
+
+## Scripts fora das migrations
+
+`db/integracao/` guarda SQL que não é migration: roda à mão, como dono do banco. Detalhes em `db/integracao/README.md`.

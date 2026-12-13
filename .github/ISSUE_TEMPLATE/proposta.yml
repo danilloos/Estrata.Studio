@@ -1,0 +1,49 @@
+name: Propor uma melhoria
+description: Uma ideia de funcionalidade ou de mudança. Mudança grande de fluxo ou de arquitetura começa por aqui.
+title: "[proposta] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Antes de propor, veja `docs/decisoes.md` (decisões vigentes) e `docs/arquitetura.md`. Não cole dados de cliente real.
+  - type: textarea
+    id: problema
+    attributes:
+      label: Qual problema isto resolve
+      description: Quem tem o problema e o que acontece hoje.
+    validations:
+      required: true
+  - type: textarea
+    id: proposta
+    attributes:
+      label: O que você propõe
+    validations:
+      required: true
+  - type: textarea
+    id: alternativas
+    attributes:
+      label: Alternativas que você considerou
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área
+      options:
+        - Execução
+        - Planejamento
+        - Cadastro rodoviário
+        - Instalação e operação
+        - Documentação
+        - Outra
+    validations:
+      required: true
+  - type: dropdown
+    id: contribuir
+    attributes:
+      label: Você pode implementar?
+      options:
+        - Sim, abro o pull request
+        - Posso ajudar
+        - Não
+    validations:
+      required: true

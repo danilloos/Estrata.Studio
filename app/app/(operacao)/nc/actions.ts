@@ -1,0 +1,194 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import {
+  podeEscrever,
+  podeGerirNc,
+  podeMoverNc,
+  requireActiveObra,
+  requireUser,
+  SO_CONSULTA,
+} from "@/lib/auth";
+import {
+  abrirNcManual,
+  getNc,
+  listOcorrenciasNc,
+  moverEtapaNc,
+  salvarCamposNc,
+  type NcCamposPatch,
+} from "@/lib/tarefa/nc/queries";
+import {
+  DISPOSICOES_NC,
+  ETAPAS_NC,
+  ORIGENS_NC_MANUAIS,
+  validarMovimentoNc,
+  type DadosNc,
+  type EtapaNc,
+} from "@/lib/tarefa/nc/status";
+import type { OcorrenciasResultado } from "@/lib/tarefa/nc/ocorrencias";
+
+/**
+ * Server Actions do quadro de NC (T-218 f1). Mesmo contrato de
+ * `minhas-tarefas/actions.ts`: online-only, estado discriminado. As travas de
+ * etapa rodam aqui (mensagem boa) e de novo no trigger da migration 0115.
+ */
+
+export type NcActionState =
+  | { ok: true; id: string }
+  | { ok: false; error?: string; fieldErrors?: Record<string, string> }
+  | null;
+
+const SEM_PERMISSAO_MOVER = "Só o responsável, o gestor da obra ou o administrador movem esta NC.";
+const SEM_PERMISSAO_GERIR = "Só o gestor da obra ou o administrador encerram ou cancelam uma NC.";
+
+const texto = (max: number) => z.string().trim().max(max);
+
+const ABRIR_SCHEMA = z.object({
+  titulo: z.string().trim().min(3, "Título deve ter ao menos 3 caracteres.").max(200, "Título deve ter no máximo 200 caracteres."),
+  descricao: texto(2000),
+  prioridade: z.enum(["baixa", "media", "alta", "urgente"]),
+  prazo: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida (use AAAA-MM-DD).").or(z.literal("")),
+  origem_nc: z.enum(ORIGENS_NC_MANUAIS as unknown as [string, ...string[]]),
+  referencia: texto(200),
+});
+
+/** Abre NC manual na obra corrente (D24/D25). */
+export async function abrirNcAction(_prev: NcActionState, formData: FormData): Promise<NcActionState> {
+  const user = await requireUser();
+  const obraId = await requireActiveObra();
+  if (!(await podeEscrever(obraId))) return { ok: false, error: SO_CONSULTA };
+
+  const parsed = ABRIR_SCHEMA.safeParse({
+    titulo: String(formData.get("titulo") ?? ""),
+    descricao: String(formData.get("descricao") ?? ""),
+    prioridade: String(formData.get("prioridade") ?? "alta"),
+    prazo: String(formData.get("prazo") ?? ""),
+    origem_nc: String(formData.get("origem_nc") ?? ""),
+    referencia: String(formData.get("referencia") ?? ""),
+  });
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) {
+      const key = issue.path.join(".");
+      if (!fieldErrors[key]) fieldErrors[key] = issue.message;
+    }
+    return { ok: false, error: "Verifique os campos.", fieldErrors };
+  }
+
+  const r = await abrirNcManual({
+    obraId,
+    criadoPor: user.id,
+    ...parsed.data,
+    origem_nc: parsed.data.origem_nc as (typeof ORIGENS_NC_MANUAIS)[number],
+  });
+  if (r.ok) revalidatePath("/nc");
+  return r;
+}
+
+const CAMPOS_SCHEMA = z.object({
+  disposicao: z.enum(DISPOSICOES_NC).nullable().optional(),
+  disposicao_justificativa: texto(2000).nullable().optional(),
+  causa_raiz: texto(4000).nullable().optional(),
+  acao_corretiva: texto(4000).nullable().optional(),
+  evidencia_eficacia: texto(4000).nullable().optional(),
+  motivo_cancelamento: texto(2000).nullable().optional(),
+});
+
+const MOVER_SCHEMA = z.object({
+  tarefaId: z.string().uuid(),
+  de: z.enum(ETAPAS_NC),
+  para: z.enum(ETAPAS_NC),
+  campos: CAMPOS_SCHEMA.optional(),
+});
+
+/** Texto vazio vira null; chave ausente fica de fora do patch. */
+function limparCampos(c: z.infer<typeof CAMPOS_SCHEMA> | undefined): NcCamposPatch {
+  const patch: NcCamposPatch = {};
+  if (!c) return patch;
+  for (const [k, v] of Object.entries(c)) {
+    if (v === undefined) continue;
+    (patch as Record<string, unknown>)[k] = typeof v === "string" && v.trim() === "" ? null : v;
+  }
+  return patch;
+}
+
+/**
+ * Muda a NC de etapa, gravando antes os campos que a etapa exige (D31: o
+ * painel abre no campo que falta e devolve tudo junto). Encerrar e cancelar
+ * exigem gestor/admin; avançar, voltar e preencher exigem `podeMoverNc`.
+ */
+export async function moverNcAction(
+  tarefaId: string,
+  de: string,
+  para: string,
+  campos?: unknown
+): Promise<NcActionState> {
+  await requireUser();
+  const parsed = MOVER_SCHEMA.safeParse({ tarefaId, de, para, campos });
+  if (!parsed.success) return { ok: false, error: "Movimento inválido." };
+  const entrada = parsed.data;
+
+  const nc = await getNc(entrada.tarefaId);
+  if (!nc) return { ok: false, error: "NC não encontrada ou sem acesso." };
+  if (!(await podeEscrever(nc.obra_id))) return { ok: false, error: SO_CONSULTA };
+  if (!(await podeMoverNc(nc.id))) return { ok: false, error: SEM_PERMISSAO_MOVER };
+  if ((entrada.para === "encerrada" || entrada.para === "cancelada") && !(await podeGerirNc(nc.obra_id))) {
+    return { ok: false, error: SEM_PERMISSAO_GERIR };
+  }
+  if (nc.etapa_nc !== entrada.de) {
+    return { ok: false, error: "A NC mudou de etapa. Recarregue o quadro." };
+  }
+
+  const patch = limparCampos(entrada.campos);
+  const dados: DadosNc = {
+    disposicao: nc.disposicao,
+    disposicao_justificativa: nc.disposicao_justificativa,
+    causa_raiz: nc.causa_raiz,
+    acao_corretiva: nc.acao_corretiva,
+    evidencia_eficacia: nc.evidencia_eficacia,
+    motivo_cancelamento: nc.motivo_cancelamento,
+    migrada: nc.migrada,
+    ...patch,
+  };
+  const validacao = validarMovimentoNc(entrada.de as EtapaNc, entrada.para as EtapaNc, dados);
+  if (!validacao.ok) {
+    return { ok: false, error: validacao.error, fieldErrors: { [validacao.campo]: validacao.error } };
+  }
+
+  const gravou = await salvarCamposNc(nc.id, patch);
+  if (!gravou.ok) return gravou;
+  const r = await moverEtapaNc({ tarefaId: nc.id, de: entrada.de as EtapaNc, para: entrada.para as EtapaNc });
+  if (r.ok) {
+    revalidatePath("/nc");
+    revalidatePath("/minhas-tarefas");
+  }
+  return r;
+}
+
+/** Ocorrências da NC (DECISÃO-82): só de NC que a RLS mostra a quem pede. */
+export async function ocorrenciasNcAction(tarefaId: string): Promise<OcorrenciasResultado> {
+  await requireUser();
+  const id = z.string().uuid().safeParse(tarefaId);
+  if (!id.success) return { ok: true, itens: [] };
+  const nc = await getNc(id.data);
+  if (!nc) return { ok: true, itens: [] };
+  return listOcorrenciasNc(nc.id);
+}
+
+/** Salva campos sem mudar de etapa (botão "Salvar" do painel). */
+export async function salvarNcAction(tarefaId: string, campos: unknown): Promise<NcActionState> {
+  await requireUser();
+  const id = z.string().uuid().safeParse(tarefaId);
+  const parsed = CAMPOS_SCHEMA.safeParse(campos);
+  if (!id.success || !parsed.success) return { ok: false, error: "Dados inválidos." };
+
+  const nc = await getNc(id.data);
+  if (!nc) return { ok: false, error: "NC não encontrada ou sem acesso." };
+  if (!(await podeEscrever(nc.obra_id))) return { ok: false, error: SO_CONSULTA };
+  if (!(await podeMoverNc(nc.id))) return { ok: false, error: SEM_PERMISSAO_MOVER };
+
+  const r = await salvarCamposNc(nc.id, limparCampos(parsed.data));
+  if (r.ok) revalidatePath("/nc");
+  return r;
+}

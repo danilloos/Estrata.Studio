@@ -1,0 +1,49 @@
+# Estrata.Studio — Render Blueprint
+# Docs: https://render.com/docs/blueprint-spec
+#
+# O nome do serviço (`pavicycle`) é interno e não muda.
+# Notas de hospedagem: docs/publicacao.md.
+#
+# **Env vars NUNCA neste arquivo** — vão no painel do Render (Environment). O
+# arquivo é versionado; segredo em arquivo versionado é fuga. Variáveis que o
+# serviço espera (só os nomes; para que serve cada uma: docs/configuracao.md):
+#
+#   NEON_DATA_API_URL            = URL da Data API do Neon (termina em /rest/v1)
+#   NEON_AUTH_BASE_URL           = URL do Neon Auth (Better Auth; termina em /auth)
+#   NEON_AUTH_ORIGIN             = (opcional) Origin enviado ao Better Auth; padrão: NEXT_PUBLIC_APP_URL.
+#                                  Precisa estar na lista de origens confiáveis dele
+#   DATABASE_URL_ADMIN           = conexão Postgres do dono do banco, pelo pooler (só lado servidor)
+#   STORAGE_S3_ENDPOINT          = https://<conta>.r2.cloudflarestorage.com   (Cloudflare R2)
+#   STORAGE_S3_BUCKET            = nome do bucket
+#   STORAGE_S3_ACCESS_KEY_ID / STORAGE_S3_SECRET_ACCESS_KEY = par de chaves do R2
+#   STORAGE_S3_REGION            = auto (padrão; opcional)
+#   NEXT_PUBLIC_APP_URL          = https://app.suaempresa.com.br  (OBRIGATÓRIA em produção; origem usada para
+#                                  GERAR link e QR; entra no build como ARG: definir ANTES do primeiro deploy)
+#   NEXT_PUBLIC_MAPTILER_KEY     = chave do MapTiler (entra no build)
+#   RESEND_API_KEY               = chave do Resend; sem ela nenhum e-mail sai (loga `error`)
+#   EMAIL_REMETENTE              = endereço do remetente (OBRIGATÓRIA em produção; domínio verificado no Resend)
+#   EMAIL_RESPONDER_PARA         = (opcional) endereço para onde vão as respostas dos e-mails do sistema (Reply-To)
+#   INSTALACAO_OPERADOR_NOME / _CNPJ / _CIDADE / _CONTATO, INSTALACAO_SUBOPERADORES, INSTALACAO_LOCAL_DADOS
+#                                = identidade do operador dos dados nos textos legais (OBRIGATÓRIAS; sem elas
+#                                  o aceite dos Termos fica bloqueado). Opcionais: INSTALACAO_OPERADOR_NOME_CURTO,
+#                                  INSTALACAO_SUBOPERADORES_POLITICA, INSTALACAO_NOTA_TRANSFERENCIA
+#   MONITORAMENTO_ATIVO          = (opcional) 1 liga o Sentry em produção; RENDER=true (que o Render define
+#                                  sozinho) vale igual
+#   CONTA_EMAIL_PEPPER           = segredo do HMAC do e-mail de contas canceladas — NUNCA rotacionar:
+#                                  perder/trocar torna contas canceladas irrecuperáveis
+#   NEXT_PUBLIC_SENTRY_DSN       = (opcional; dele sai também o host liberado na CSP)
+#   Outras, todas opcionais (ver docs/configuracao.md): LOG_LEVEL, SMTP_* e EMAIL_MOTOR (e-mail por SMTP),
+#   MAPA_ESTILO_URL / MAPA_ESTILO_HIBRIDO_URL (estilo de mapa próprio), NEON_AUTH_JWT_ISSUER / _AUDIENCE,
+#   FAUNDR_ERRORS / FAUNDR_DSN, STORAGE_SHAREPOINT_TENANTS e SP_*
+#
+# Saúde: `/api/health` responde 200 só com o banco acessível (503 caso contrário).
+
+services:
+  - type: web
+    name: pavicycle
+    env: docker
+    dockerfilePath: ./app/Dockerfile.prod
+    dockerContext: ./app
+    plan: free
+    healthCheckPath: /api/health
+    autoDeploy: true

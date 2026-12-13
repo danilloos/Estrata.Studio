@@ -1,0 +1,222 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { requireUser, requireActiveObra, podeEscrever, SO_CONSULTA } from "@/lib/auth";
+import { z } from "zod";
+import { updateFichaBody, updateFichaLote } from "@/lib/ficha/queries";
+import { brutoDeProjetoDaFicha, valoresDeProjetoDaFicha } from "@/lib/ficha/valores_projeto";
+import { calcularFicha } from "@/lib/ficha/calculo";
+import {
+  getSpec,
+  buildZodSchema,
+  isCampoTravado,
+  semCamposVazios,
+  validarMaxLinhasLog,
+} from "@/lib/domain/ficha_catalogo/_helpers";
+import { isFichaStatusTerminal } from "@/lib/ficha/status";
+import { parseFormJsonField } from "@/lib/form/parse-form-value";
+
+/**
+ * Server Actions — Grade Ficha (T-40.B Phase 1).
+ *
+ * `updateFichaBodyAction` — auto-save do body jsonb (atributos + resultado_bruto)
+ * com recálculo server-side de `resultado_calc` + `inconsistencias`.
+ *
+ * **Single source of truth:** cliente envia apenas inputs (`atributos` +
+ * `resultado_bruto`); servidor recalcula outputs via `calcular(spec, valores)`
+ * e validações via `validar(spec, valores)`. Risco de desync entre Pratt
+ * parser client-side (live recalc) e servidor é eliminado — garantia de
+ * que o snapshot no DB passou pelo mesmo `_safe_eval` que os testes validam.
+ *
+ * **Defense in depth:**
+ *   1. `isFichaStatusTerminal(status)` (UI gate) — desabilita inputs.
+ *   2. `isCampoTravado(campo, valores)` (T-80) — campo travado rejeitado
+ *      no servidor, não só desabilitado na grade.
+ *   3. `buildZodSchema(spec).partial()` — valida field-level (min/max/enum/
+ *      pattern) só do que veio preenchido; obrigatoriedade fica para a
+ *      transição a `validado` (T-204).
+ *   4. RLS `ficha_write` (mig 0017) — bloqueia estados terminais no DB.
+ *   5. `updateFichaBody` (T-196) — relê o estado terminal no banco e só grava
+ *      se a `versao` enviada ainda for a atual; senão devolve `conflito`.
+ *
+ * Retorna `{ ok: true, versao }` em sucesso ou `{ ok: false, error }`.
+ *
+ * `null` = estado inicial (nunca submetido).
+ */
+export type UpdateFichaBodyState =
+  | { ok: true; versao: number }
+  | { ok: false; error?: string; conflito?: true }
+  | null;
+
+/**
+ * T-227 S4.8 (DECISÃO-66): liga a ficha FE20/FE22 a um lote da mesma obra
+ * (`null` desliga). Mesma permissão do cadastro (`podeEscrever`); a regra de
+ * obra, de FE e de ficha terminal é de `updateFichaLote`.
+ */
+export async function updateFichaLoteAction(
+  fichaId: string,
+  loteId: string | null
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireUser();
+  const obraId = await requireActiveObra();
+  if (!(await podeEscrever())) return { ok: false, error: SO_CONSULTA };
+  const uuid = z.string().uuid();
+  if (!uuid.safeParse(fichaId).success || (loteId !== null && !uuid.safeParse(loteId).success)) {
+    return { ok: false, error: "Ficha ou lote inválido." };
+  }
+  const r = await updateFichaLote(fichaId, obraId, loteId);
+  if (r.error) return { ok: false, error: r.error };
+  // A média de cada lote muda: o novo ganha a ficha, o anterior a perde.
+  revalidatePath("/fichas");
+  revalidatePath(`/fichas/${fichaId}`);
+  for (const id of new Set([loteId, r.anterior])) {
+    if (id) revalidatePath(`/lotes/${id}`);
+  }
+  return { ok: true };
+}
+
+export async function updateFichaBodyAction(
+  _prev: UpdateFichaBodyState,
+  formData: FormData
+): Promise<UpdateFichaBodyState> {
+  // 1. Contexto server-side.
+  await requireUser();
+  const obraId = await requireActiveObra();
+  if (!(await podeEscrever())) return { ok: false, error: SO_CONSULTA };
+
+  // 2. Extrai FormData.
+  const fichaId = String(formData.get("fichaId") ?? "").trim();
+  const feCode = String(formData.get("feCode") ?? "").trim().toUpperCase();
+  const varianteRaw = String(formData.get("variante") ?? "").trim();
+  const variante = varianteRaw || undefined;
+  const status = String(formData.get("status") ?? "").trim();
+  const atributosEnviados = parseFormJsonField(formData.get("atributos"));
+  let resultadoBruto = parseFormJsonField(formData.get("resultado_bruto"));
+
+  // T-196: versão em que o cliente baseou a edição (concorrência otimista).
+  const versaoRaw = Number(formData.get("versao"));
+  const versaoEsperada =
+    formData.get("versao") !== null && Number.isInteger(versaoRaw) ? versaoRaw : undefined;
+
+  if (!fichaId) return { ok: false, error: "Ficha inválida." };
+
+  // 3. Estado terminal — early return (defense in depth além do RLS).
+  if (isFichaStatusTerminal(status)) {
+    return {
+      ok: false,
+      error: `Ficha em estado terminal (${status}) — somente leitura.`,
+    };
+  }
+
+  // 4. Validação dinâmica field-level quando FE catalogada.
+  const spec = getSpec(feCode, variante);
+  // 4·0. Variante removida do catálogo (T-192b) — `getSpec` cai em silêncio na
+  // spec base quando o código não existe (a spec resolvida mantém `variantes`
+  // da base). Sem esta recusa, ficha antiga (ex.: FE20 `b_dnit`) recalcularia
+  // contra a faixa base sem aviso.
+  if (
+    variante &&
+    spec?.variantes?.length &&
+    !spec.variantes.some((v) => v.code === variante)
+  ) {
+    return {
+      ok: false,
+      error: `Variante "${variante}" não existe mais no catálogo da ${feCode}. Escolha a faixa de novo.`,
+    };
+  }
+  if (spec) {
+    // 4a. Campo travado (T-80) — a UI desabilita o input, mas o gate real é
+    // aqui: sem isso a trava seria decorativa (bastaria um POST direto).
+    // Mesma lógica de defense in depth já aplicada a `isFichaStatusTerminal`.
+    const valoresParaTrava = { ...atributosEnviados, ...resultadoBruto };
+    const travadoViolado = [...spec.atributos, ...spec.resultado_bruto].find(
+      (campo) =>
+        campo.name in resultadoBruto && isCampoTravado(campo, valoresParaTrava)
+    );
+    if (travadoViolado) {
+      return {
+        ok: false,
+        error: `Campo travado não pode ser editado: ${travadoViolado.label}.`,
+      };
+    }
+
+    // 4a'. Linhas de registro: o servidor não grava mais que `maxLinhas` (DECISÃO-58).
+    const erroLinhas = validarMaxLinhasLog(spec, resultadoBruto);
+    if (erroLinhas) return { ok: false, error: erroLinhas };
+
+    // 4b. Rascunho parcial (T-204): a ficha nasce vazia e a grade salva a
+    // cada célula — aqui só se valida tipo/faixa do que veio preenchido.
+    // Obrigatoriedade é cobrada na transição para `validado`
+    // (`updateFichaStatus`).
+    const dynamicCheck = buildZodSchema(spec)
+      .partial()
+      .safeParse(semCamposVazios(resultadoBruto));
+    if (!dynamicCheck.success) {
+      const firstIssue = dynamicCheck.error.issues[0];
+      return {
+        ok: false,
+        error: `Campo inválido: ${firstIssue.path.join(".") || "valor"} — ${firstIssue.message}`,
+      };
+    }
+    resultadoBruto = dynamicCheck.data as Record<string, unknown>;
+  }
+
+  // 5. Recálculo server-side de outputs + inconsistências.
+  //    Mesma lógica da grade client-side (live recalc), mas
+  //    refeita no servidor para garantir snapshot único persistido.
+  //    T-91/T-182: gates configuráveis da FE (FE20, FE19…) resolvidos AQUI,
+  //    independente do client. `limitesConfig` entra POR ÚLTIMO no merge:
+  //    um `lim_*` forjado em atributos/resultado_bruto do FormData nunca
+  //    sobrescreve o limite configurado (nenhum campo de catálogo usa o
+  //    prefixo `lim_`). FE sem gate configurável → {}.
+  //    T-192b: defaults de select semeados também aqui (como na criação e no
+  //    painel) — só no cálculo, o body persistido segue o que o cliente mandou.
+  // S3a.4: ficha com traço usa o valor de projeto do traço no lugar do digitado e grava o mesmo.
+  // S3b.3/DECISÃO-58: FE02 de referência e sua invalidação (regras em `calcularFicha`).
+  const {
+    atributos,
+    resultadoBruto: resultadoBrutoFinal,
+    resultadoCalc,
+    inconsistencias,
+    limites: limitesConfig,
+  } = await calcularFicha({
+    feCode,
+    variante,
+    obraId,
+    atributos: atributosEnviados,
+    resultadoBruto,
+    valoresProjeto: await valoresDeProjetoDaFicha(fichaId, feCode),
+    // T-245: a curva do traço vence a digitada (grava o valor forçado).
+    brutoProjeto: await brutoDeProjetoDaFicha(fichaId, feCode),
+  });
+
+  // 6. Persiste.
+  const result = await updateFichaBody(
+    fichaId,
+    obraId,
+    {
+      atributos,
+      resultado_bruto: resultadoBrutoFinal,
+      resultado_calc: resultadoCalc,
+      inconsistencias,
+      limites_aplicados: limitesConfig,
+    },
+    versaoEsperada
+  );
+
+  if (result.error || !result.id) {
+    return {
+      ok: false,
+      error: result.error ?? "Falha ao salvar ficha.",
+      ...(result.conflito ? { conflito: true as const } : {}),
+    };
+  }
+
+  // 7. Revalidação — detalhe refaz a consulta.
+  revalidatePath(`/fichas/${fichaId}`);
+  revalidatePath(`/fichas/${fichaId}/grade`);
+  // resultado_calc novo muda a média do lote da ficha.
+  if (result.loteId) revalidatePath(`/lotes/${result.loteId}`);
+
+  return { ok: true, versao: result.versao ?? 0 };
+}

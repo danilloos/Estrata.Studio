@@ -1,0 +1,326 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Modal } from "@/components/ui/Modal";
+import { inputClsData } from "@/components/ui/inputCls";
+import { formatDate, formatTimestamp } from "@/lib/domain/format";
+import type { NcCard } from "@/lib/tarefa/nc/queries";
+import type { OcorrenciaNc, OcorrenciasResultado } from "@/lib/tarefa/nc/ocorrencias";
+import {
+  DISPOSICAO_NC_LABEL,
+  DISPOSICOES_NC,
+  ETAPAS_NC_ATIVAS,
+  ETAPA_NC_LABEL,
+  ORIGEM_NC_LABEL,
+  type DadosNc,
+  type DisposicaoNc,
+  type EtapaNc,
+} from "@/lib/tarefa/nc/status";
+import type { NcActionState } from "./actions";
+
+/**
+ * Painel da NC (T-218 f1, D31): campos da etapa + Avançar / Voltar / Encerrar /
+ * Cancelar. Abre no campo que falta quando o arraste esbarra numa trava.
+ * Quem só consulta vê os dados sem controle de escrita (D30, `podeMover`).
+ */
+
+export type NcCampos = Pick<
+  DadosNc,
+  | "disposicao"
+  | "disposicao_justificativa"
+  | "causa_raiz"
+  | "acao_corretiva"
+  | "evidencia_eficacia"
+  | "motivo_cancelamento"
+>;
+type Campos = NcCampos;
+
+const labelCls = "block text-app-label font-semibold text-lichen uppercase tracking-wide";
+
+function camposDe(nc: NcCard): Campos {
+  return {
+    disposicao: nc.disposicao,
+    disposicao_justificativa: nc.disposicao_justificativa,
+    causa_raiz: nc.causa_raiz,
+    acao_corretiva: nc.acao_corretiva,
+    evidencia_eficacia: nc.evidencia_eficacia,
+    motivo_cancelamento: nc.motivo_cancelamento,
+  };
+}
+
+export interface NcPanelProps {
+  nc: NcCard;
+  /** Etapa de destino pendente (veio de um arraste barrado por campo faltando). */
+  alvoInicial: EtapaNc | null;
+  /** Campo a destacar ao abrir. */
+  focoInicial: string | null;
+  podeMover: boolean;
+  podeGerir: boolean;
+  onFechar: () => void;
+  mover: (tarefaId: string, de: EtapaNc, para: EtapaNc, campos: Campos) => Promise<NcActionState>;
+  salvar: (tarefaId: string, campos: Campos) => Promise<NcActionState>;
+  /** Ocorrências da NC (DECISÃO-82): comentários com o código da carga e o link do ticket. */
+  carregarOcorrencias?: (tarefaId: string) => Promise<OcorrenciasResultado>;
+}
+
+function Ocorrencias({ itens }: { itens: OcorrenciaNc[] }) {
+  if (itens.length === 0) return null;
+  return (
+    <section className="space-y-2" data-testid="nc-ocorrencias">
+      <h3 className={labelCls}>Ocorrências ({itens.length})</h3>
+      <ul className="space-y-2 text-app-body text-forest-ink">
+        {itens.map((o) => (
+          <li key={o.id} className="border border-data rounded p-2">
+            <p className="text-app-label text-lichen">
+              {formatTimestamp(o.quando)}
+              {o.codigo && o.href && (
+                <>
+                  {" · carga "}
+                  <a href={o.href} className="font-mono underline">{o.codigo}</a>
+                </>
+              )}
+            </p>
+            <p className="whitespace-pre-wrap">{o.texto}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function NcPanel({
+  nc,
+  alvoInicial,
+  focoInicial,
+  podeMover,
+  podeGerir,
+  onFechar,
+  mover,
+  salvar,
+  carregarOcorrencias,
+}: NcPanelProps) {
+  const [ocorrencias, setOcorrencias] = useState<OcorrenciaNc[]>([]);
+  const [erroOcorrencias, setErroOcorrencias] = useState(false);
+  useEffect(() => {
+    if (!carregarOcorrencias) return;
+    let vivo = true;
+    // 4b-c: erro (do banco ou de rede) vira aviso, não lista vazia em silêncio.
+    carregarOcorrencias(nc.id)
+      .then((r) => {
+        if (!vivo) return;
+        setErroOcorrencias(!r.ok);
+        setOcorrencias(r.ok ? r.itens : []);
+      })
+      .catch(() => vivo && setErroOcorrencias(true));
+    return () => {
+      vivo = false;
+    };
+  }, [carregarOcorrencias, nc.id]);
+  const [campos, setCampos] = useState<Campos>(() => camposDe(nc));
+  const [alvo, setAlvo] = useState<EtapaNc | null>(alvoInicial);
+  const [erro, setErro] = useState<string | null>(null);
+  const [erros, setErros] = useState<Record<string, string>>({});
+  const [pendente, setPendente] = useState(false);
+  const refs = useRef<Record<string, HTMLElement | null>>({});
+
+  const terminal = nc.etapa_nc === "encerrada" || nc.etapa_nc === "cancelada";
+  const editavel = podeMover && !terminal;
+  const i = ETAPAS_NC_ATIVAS.indexOf(nc.etapa_nc);
+  const anterior = i > 0 ? ETAPAS_NC_ATIVAS[i - 1] : null;
+  const proxima = i >= 0 && i < ETAPAS_NC_ATIVAS.length - 1 ? ETAPAS_NC_ATIVAS[i + 1] : null;
+  const cancelando = alvo === "cancelada";
+
+  useEffect(() => {
+    if (focoInicial) refs.current[focoInicial]?.focus();
+  }, [focoInicial]);
+
+  function set<K extends keyof Campos>(k: K, v: Campos[K]) {
+    setCampos((c) => ({ ...c, [k]: v }));
+  }
+
+  async function executar(fn: () => Promise<NcActionState>, depois: "fechar" | "ficar") {
+    setPendente(true);
+    setErro(null);
+    setErros({});
+    try {
+      const r = await fn();
+      if (r?.ok) {
+        if (depois === "fechar") onFechar();
+        return;
+      }
+      setErro(r?.error ?? "Não foi possível concluir.");
+      const fe = r && !r.ok ? r.fieldErrors : undefined;
+      if (fe) {
+        setErros(fe);
+        const primeiro = Object.keys(fe)[0];
+        if (primeiro) refs.current[primeiro]?.focus();
+      }
+    } catch {
+      setErro("Falha de rede. Tente de novo.");
+    } finally {
+      setPendente(false);
+    }
+  }
+
+  const irPara = (para: EtapaNc) => {
+    if (para !== alvo) setAlvo(para);
+    void executar(() => mover(nc.id, nc.etapa_nc, para, campos), "fechar");
+  };
+
+  const campoErro = (k: string) =>
+    erros[k] ? <p className="mt-1 text-app-label text-status-block-text">{erros[k]}</p> : null;
+  const cls = (k: string) =>
+    `${inputClsData} ${erros[k] || focoInicial === k ? "!border-status-block-dot" : ""}`;
+
+  return (
+    <Modal
+      open
+      onOpenChange={(o) => !o && onFechar()}
+      titulo={`${nc.numero ?? "NC"} · ${nc.titulo}`}
+      descricao={`${ETAPA_NC_LABEL[nc.etapa_nc]} · ${nc.obra_nome}`}
+      maxW="2xl"
+    >
+      <div className="space-y-4 p-5" data-testid="nc-painel">
+        {erro && (
+          <p role="alert" data-testid="nc-painel-erro" className="p-2 rounded bg-status-block-bg text-app-body text-status-block-text">
+            {erro}
+          </p>
+        )}
+
+        <dl className="grid grid-cols-2 gap-3 text-app-body text-forest-ink">
+          <div>
+            <dt className={labelCls}>Origem</dt>
+            <dd>{ORIGEM_NC_LABEL[nc.origem_nc]}{nc.referencia ? ` · ${nc.referencia}` : ""}</dd>
+          </div>
+          <div>
+            <dt className={labelCls}>Prazo</dt>
+            <dd>{nc.prazo ? formatDate(nc.prazo) : "—"}</dd>
+          </div>
+          <div className="col-span-2">
+            <dt className={labelCls}>Responsável</dt>
+            <dd>{nc.responsaveis.length > 0 ? nc.responsaveis.map((r) => r.nome).join(", ") : "Sem responsável"}</dd>
+          </div>
+          {nc.descricao && (
+            <div className="col-span-2">
+              <dt className={labelCls}>Descrição</dt>
+              <dd className="whitespace-pre-wrap">{nc.descricao}</dd>
+            </div>
+          )}
+          {nc.origem_href && (
+            <div className="col-span-2">
+              <a href={nc.origem_href} className="text-app-label text-forest-ink underline">Ver origem</a>
+            </div>
+          )}
+        </dl>
+
+        {erroOcorrencias ? (
+          <p role="alert" className="p-2 rounded bg-status-warn-bg text-app-body text-status-warn-text">
+            Não foi possível carregar as ocorrências.
+          </p>
+        ) : (
+          <Ocorrencias itens={ocorrencias} />
+        )}
+
+        <fieldset disabled={!editavel || pendente} className="space-y-4">
+          <div>
+            <label htmlFor="nc-disposicao" className={labelCls}>Disposição</label>
+            <select
+              id="nc-disposicao"
+              ref={(el) => { refs.current.disposicao = el; }}
+              value={campos.disposicao ?? ""}
+              onChange={(e) => set("disposicao", (e.target.value || null) as DisposicaoNc | null)}
+              className={cls("disposicao")}
+              data-testid="nc-input-disposicao"
+            >
+              <option value="">Escolha…</option>
+              {DISPOSICOES_NC.map((d) => (
+                <option key={d} value={d}>{DISPOSICAO_NC_LABEL[d]}</option>
+              ))}
+            </select>
+            {campoErro("disposicao")}
+          </div>
+          <Area id="disposicao_justificativa" rotulo="Justificativa técnica da disposição" valor={campos.disposicao_justificativa} onChange={(v) => set("disposicao_justificativa", v)} refs={refs} cls={cls} erro={campoErro("disposicao_justificativa")} />
+          <Area id="causa_raiz" rotulo="Causa raiz" valor={campos.causa_raiz} onChange={(v) => set("causa_raiz", v)} refs={refs} cls={cls} erro={campoErro("causa_raiz")} />
+          <Area id="acao_corretiva" rotulo="Ação corretiva" valor={campos.acao_corretiva} onChange={(v) => set("acao_corretiva", v)} refs={refs} cls={cls} erro={campoErro("acao_corretiva")} />
+          <Area id="evidencia_eficacia" rotulo="Evidência de eficácia" valor={campos.evidencia_eficacia} onChange={(v) => set("evidencia_eficacia", v)} refs={refs} cls={cls} erro={campoErro("evidencia_eficacia")} />
+          {(cancelando || nc.etapa_nc === "cancelada" || campos.motivo_cancelamento) && (
+            <Area id="motivo_cancelamento" rotulo="Motivo do cancelamento" valor={campos.motivo_cancelamento} onChange={(v) => set("motivo_cancelamento", v)} refs={refs} cls={cls} erro={campoErro("motivo_cancelamento")} />
+          )}
+        </fieldset>
+
+        {terminal && (
+          <p className="text-app-label text-lichen" data-testid="nc-terminal">
+            NC {nc.etapa_nc === "encerrada" ? "encerrada" : "cancelada"}: sem novas alterações.
+          </p>
+        )}
+
+        {editavel && (
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-data pt-4">
+            <button type="button" className="btn btn-outline btn-sm" disabled={pendente} data-testid="nc-btn-salvar"
+              onClick={() => void executar(() => salvar(nc.id, campos), "ficar")}>
+              Salvar
+            </button>
+            {anterior && (
+              <button type="button" className="btn btn-outline btn-sm" disabled={pendente} data-testid="nc-btn-voltar"
+                onClick={() => irPara(anterior)}>
+                Voltar para {ETAPA_NC_LABEL[anterior]}
+              </button>
+            )}
+            {podeGerir && !cancelando && (
+              <button type="button" className="btn btn-outline btn-sm" disabled={pendente} data-testid="nc-btn-cancelar"
+                onClick={() => setAlvo("cancelada")}>
+                Cancelar NC
+              </button>
+            )}
+            {cancelando && (
+              <button type="button" className="btn btn-fill btn-sm" disabled={pendente} data-testid="nc-btn-confirmar-cancelar"
+                onClick={() => irPara("cancelada")}>
+                Confirmar cancelamento
+              </button>
+            )}
+            {proxima && !cancelando && (proxima !== "encerrada" || podeGerir) && (
+              <button type="button" className="btn btn-fill btn-sm" disabled={pendente} data-testid="nc-btn-avancar"
+                onClick={() => irPara(proxima)}>
+                {proxima === "encerrada" ? "Encerrar NC" : `Avançar para ${ETAPA_NC_LABEL[proxima]}`}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+function Area({
+  id,
+  rotulo,
+  valor,
+  onChange,
+  refs,
+  cls,
+  erro,
+}: {
+  id: string;
+  rotulo: string;
+  valor: string | null;
+  onChange: (v: string | null) => void;
+  refs: React.MutableRefObject<Record<string, HTMLElement | null>>;
+  cls: (k: string) => string;
+  erro: React.ReactNode;
+}) {
+  return (
+    <div>
+      <label htmlFor={`nc-${id}`} className={labelCls}>{rotulo}</label>
+      <textarea
+        id={`nc-${id}`}
+        rows={3}
+        ref={(el) => { refs.current[id] = el; }}
+        value={valor ?? ""}
+        onChange={(e) => onChange(e.target.value === "" ? null : e.target.value)}
+        className={cls(id)}
+        data-testid={`nc-input-${id}`}
+      />
+      {erro}
+    </div>
+  );
+}

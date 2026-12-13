@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Estrata.Studio — sem conexão</title>
+    <link rel="icon" href="/brand/icons/favicon-32.png" />
+    <style>
+      :root { color-scheme: light; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+        background: #f7f6f2;
+        color: #001f1f;
+      }
+      .card {
+        max-width: 420px;
+        padding: 40px 36px;
+        text-align: center;
+        background: #fff;
+        border-radius: 16px;
+        border: 1px solid #e3e5e1;
+        box-shadow: 0 8px 24px rgba(0, 31, 31, 0.08);
+      }
+      .marca {
+        display: block;
+        width: 64px; height: 64px;
+        margin: 0 auto 20px;
+        border-radius: 16px;
+        background: #001f1f;
+      }
+      h1 { font-size: 20px; margin: 0 0 8px; }
+      p { font-size: 14px; line-height: 1.6; color: #5c7070; margin: 0 0 20px; }
+      .hint { font-size: 12.5px; color: #667474; margin: 0; }
+      button {
+        margin-top: 22px;
+        padding: 10px 22px;
+        font-size: 14px;
+        font-weight: 600;
+        color: #fff;
+        background: #001f1f;
+        border: 0;
+        border-radius: 8px;
+        cursor: pointer;
+      }
+      button:hover { background: #1e3938; }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <svg class="marca" viewBox="0 0 100 100" role="img" aria-label="Estrata.Studio">
+        <g transform="translate(50 50) scale(0.92) translate(-50 -50)">
+          <path fill="#C5973A" d="M11.2,10.85 H79 A11,11 0 0 1 79,32.85 H11.2 Q10,32.85 10,31.65 V12.05 Q10,10.85 11.2,10.85 Z" />
+          <path fill="#f7f6f2" d="M11.2,39.05 H63.65 A7.85,7.85 0 0 1 63.65,54.75 H11.2 Q10,54.75 10,53.55 V40.25 Q10,39.05 11.2,39.05 Z" />
+          <path fill="#f7f6f2" d="M11.2,60.95 H48 A6.3,6.3 0 0 1 48,73.55 H11.2 Q10,73.55 10,72.35 V62.15 Q10,60.95 11.2,60.95 Z" />
+          <path fill="#f7f6f2" d="M11.2,79.75 H34.8 A4.7,4.7 0 0 1 34.8,89.15 H11.2 Q10,89.15 10,87.95 V80.95 Q10,79.75 11.2,79.75 Z" />
+        </g>
+      </svg>
+      <h1>Sem conexão</h1>
+      <p>
+        Esta página não foi carregada antes e precisa de internet na
+        primeira visita.
+      </p>
+      <p class="hint">
+        Páginas já visitadas continuam disponíveis offline — e lançamentos de
+        campo enfileirados sincronizam sozinhos quando a conexão volta.
+      </p>
+      <button onclick="location.reload()">Tentar novamente</button>
+    </main>
+  </body>
+</html>

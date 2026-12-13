@@ -1,0 +1,172 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import {
+  getAplicacaoById,
+  listAplicacaoFotos,
+} from "@/lib/trecho/aplicacao/queries";
+import { formatDate } from "@/lib/domain/format";
+import { AREA_EM_ABERTO } from "@/lib/trecho/format";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import {
+  MOTIVO_APLICACAO_LABEL,
+  motivoAplicacaoToBadgeStatus,
+} from "@/lib/trecho/status";
+import { FotosCampoPanel } from "@/components/campo/FotosCampoPanel";
+import { anexarFotoAction } from "../actions";
+
+/**
+ * /aplicacoes/[id] (T-66) — detalhe da aplicação + fotos de campo.
+ *
+ * Destino natural pós-registro no fluxo de campo: resumo do lançamento
+ * (trecho, lote vinculado, térmico) + upload de fotos (só-online v1).
+ */
+export default async function AplicacaoDetalhePage(
+  props: {
+    params: Promise<{ id: string }>;
+  }
+) {
+  const params = await props.params;
+  const aplicacao = await getAplicacaoById(params.id);
+  if (!aplicacao) notFound();
+
+  const fotos = await listAplicacaoFotos(aplicacao.id);
+
+  const km =
+    aplicacao.trecho != null
+      ? `${aplicacao.trecho.km_inicial.toLocaleString("pt-BR")} – ${aplicacao.trecho.km_final.toLocaleString("pt-BR")}`
+      : "—";
+
+  return (
+    <div className="space-y-4 p-4 lg:p-6 max-w-[760px] mx-auto" data-testid="aplicacao-detalhe-page">
+      <header className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="font-sans font-bold text-forest-ink text-xl">
+            Aplicação · {formatDate(aplicacao.data_aplicacao)}
+          </h1>
+          <p className="text-app-label text-lichen mt-1">
+            <Link href="/aplicacoes" className="text-accent-700 underline">
+              ← voltar às aplicações
+            </Link>
+          </p>
+        </div>
+        {/*
+          O badge codifica o MOTIVO da aplicação (tom: corretiva = danger,
+          programada = attention, ampliação = success) — não o status do
+          registro. Sem o `label` explícito o pill saía escrito "Reprovado"
+          numa aplicação em rascunho (achado do passe visual T-66), lido como
+          "aplicação reprovada". O tom permanece; o texto agora diz o motivo.
+        */}
+        <StatusBadge
+          status={motivoAplicacaoToBadgeStatus(
+            aplicacao.motivo_aplicacao as never
+          )}
+          label={
+            MOTIVO_APLICACAO_LABEL[
+              aplicacao.motivo_aplicacao as keyof typeof MOTIVO_APLICACAO_LABEL
+            ] ?? aplicacao.motivo_aplicacao
+          }
+        />
+      </header>
+
+      <section className="rounded-lg border border-subtle bg-paper p-4 elev-lattice">
+        <dl className="grid grid-cols-2 gap-4 text-app-body">
+          <div className="col-span-2">
+            <dt className="text-label-sm font-sans font-semibold text-lichen uppercase tracking-wide">
+              Trecho
+            </dt>
+            <dd className="text-forest-ink font-semibold">
+              {aplicacao.trecho
+                ? `${aplicacao.trecho.rodovia} · km ${km} · ${aplicacao.trecho.sentido}/${aplicacao.trecho.pista}`
+                : "—"}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-label-sm font-sans font-semibold text-lichen uppercase tracking-wide">
+              Lote (ticket)
+            </dt>
+            <dd className="text-forest-ink font-semibold">
+              {aplicacao.lote ? (
+                <Link
+                  href={`/lotes/${aplicacao.lote.id}`}
+                  className="text-accent-700 underline"
+                  data-testid="aplicacao-link-lote"
+                >
+                  {aplicacao.lote.ticket}
+                </Link>
+              ) : (
+                "—"
+              )}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-label-sm font-sans font-semibold text-lichen uppercase tracking-wide">
+              Usina
+            </dt>
+            <dd className="text-forest-ink font-semibold">
+              {aplicacao.usina?.nome ?? "—"}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-label-sm font-sans font-semibold text-lichen uppercase tracking-wide">
+              Espessura
+            </dt>
+            <dd className="text-forest-ink font-semibold">
+              {aplicacao.espessura_mm.toLocaleString("pt-BR")} mm
+            </dd>
+          </div>
+          <div>
+            <dt className="text-label-sm font-sans font-semibold text-lichen uppercase tracking-wide">
+              Temperatura
+            </dt>
+            <dd className="text-forest-ink font-semibold">
+              {aplicacao.temperatura_c != null
+                ? `${aplicacao.temperatura_c.toLocaleString("pt-BR")} °C`
+                : "—"}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-label-sm font-sans font-semibold text-lichen uppercase tracking-wide">
+              Área
+            </dt>
+            <dd className="text-forest-ink font-semibold">
+              {/* T-250 6b: aplicação aberta pela descarga ainda sem área = "em aberto". */}
+              {aplicacao.area_m2 === null
+                ? AREA_EM_ABERTO
+                : `${aplicacao.area_m2.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} m²`}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-label-sm font-sans font-semibold text-lichen uppercase tracking-wide">
+              Quantidade
+            </dt>
+            <dd className="text-forest-ink font-semibold">
+              {aplicacao.quantidade_t.toLocaleString("pt-BR", {
+                maximumFractionDigits: 1,
+              })}{" "}
+              t
+            </dd>
+          </div>
+          {aplicacao.observacao && (
+            <div className="col-span-2">
+              <dt className="text-label-sm font-sans font-semibold text-lichen uppercase tracking-wide">
+                Observação
+              </dt>
+              <dd className="text-forest-ink">{aplicacao.observacao}</dd>
+            </div>
+          )}
+        </dl>
+      </section>
+
+      <FotosCampoPanel
+        entidadeId={aplicacao.id}
+        fieldName="aplicacao_id"
+        fotos={fotos.map((f) => ({
+          id: f.id,
+          url: f.url,
+          nome_arquivo: f.nome_arquivo,
+        }))}
+        action={anexarFotoAction}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,211 @@
+import { describe, it, expect } from "vitest";
+import { baseSql, corpoDaFuncao } from "@/lib/__tests__/base_sql";
+import { ROLE_LABEL } from "@/lib/admin/schema";
+import { render, screen, within } from "@testing-library/react";
+import AdminPermissoesPage from "../page";
+
+describe("/admin/permissoes — Master Admin (T-209, SEC-5 regra 6)", () => {
+  it("explica que o Master Admin age como administrador do cliente assumido", () => {
+    render(<AdminPermissoesPage />);
+    const nota = screen.getByTestId("nota-master-admin");
+    expect(nota).toHaveTextContent(/age como administrador desse cliente/);
+    expect(screen.getByRole("link", { name: "Master Admins" })).toHaveAttribute(
+      "href",
+      "/admin/master-admins",
+    );
+  });
+});
+
+describe("/admin/permissoes — papéis da usina (T-250, SEC-5 regra 6)", () => {
+  const colunas = () => screen.getAllByRole("columnheader").map((c) => c.textContent);
+
+  it("mostra as colunas Fiscal da usina e Apontador", () => {
+    render(<AdminPermissoesPage />);
+    expect(colunas()).toEqual(expect.arrayContaining(["Fiscal da usina", "Apontador"]));
+  });
+
+  function marcas(acao: RegExp): string[] {
+    const linha = screen.getByRole("row", { name: acao });
+    return within(linha).getAllByRole("cell").slice(1).map((c) => c.textContent ?? "");
+  }
+
+  it("fiscal da usina abre/fecha lote e registra saída; apontador não", () => {
+    render(<AdminPermissoesPage />);
+    const cab = colunas().slice(1);
+    const fiscal = cab.indexOf("Fiscal da usina");
+    const apontador = cab.indexOf("Apontador");
+    for (const acao of [/abrir e fechar lote/i, /registrar saída/i, /cadastrar caminhão/i]) {
+      const m = marcas(acao);
+      expect(m[fiscal]).toBe("✓");
+      expect(m[apontador]).toBe("—");
+    }
+  });
+
+  it("reabrir lote fechado: só owner/admin/gestor (pode_reabrir_lote, migration 0136); fiscal não", () => {
+    render(<AdminPermissoesPage />);
+    const cab = colunas().slice(1);
+    const m = marcas(/reabrir lote/i);
+    expect(m[cab.indexOf("Gestor")]).toBe("✓");
+    expect(m[cab.indexOf("Administrador")]).toBe("✓");
+    expect(m[cab.indexOf("Fiscal da usina")]).toBe("—");
+    expect(m[cab.indexOf("Apontador")]).toBe("—");
+  });
+
+  it("apontador registra descarga; fiscal não", () => {
+    render(<AdminPermissoesPage />);
+    const cab = colunas().slice(1);
+    const m = marcas(/registrar descarga/i);
+    expect(m[cab.indexOf("Apontador")]).toBe("✓");
+    expect(m[cab.indexOf("Fiscal da usina")]).toBe("—");
+  });
+
+  it("o fiscal da usina NÃO cadastra nem habilita empreiteira (DECISÃO-75): sem linha de 'rápida'; habilitar é do admin e do gestor", () => {
+    render(<AdminPermissoesPage />);
+    expect(screen.queryByRole("row", { name: /empreiteira rápida/i })).not.toBeInTheDocument();
+    const cab = colunas().slice(1);
+    const m = marcas(/habilitar empreiteira na obra/i);
+    expect(m[cab.indexOf("Fiscal da usina")]).toBe("—");
+    expect(m[cab.indexOf("Apontador")]).toBe("—");
+    expect(m[cab.indexOf("Administrador")]).toBe("✓");
+    expect(m[cab.indexOf("Gestor")]).toBe("✓");
+  });
+
+  it("Cadastrar caminhão = papéis de pode_cadastrar_caminhao()", () => {
+    const lista = /pm\.role in \(([^)]*)\)/.exec(corpoDaFuncao("pode_cadastrar_caminhao", baseSql()));
+    const noBanco = [...lista![1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    render(<AdminPermissoesPage />);
+    const cab = colunas().slice(1);
+    for (const acao of [/cadastrar caminhão/i]) {
+      const m = marcas(acao);
+      const permitidos = cab.filter((_, i) => m[i] === "✓");
+      expect([...permitidos].sort()).toEqual(
+        noBanco.map((r) => ROLE_LABEL[r as keyof typeof ROLE_LABEL]).sort()
+      );
+    }
+  });
+
+  it("saída de carga (0138): fiscal cancela e indica destino da retida; só gestor/admin encerram a retenção", () => {
+    render(<AdminPermissoesPage />);
+    const cab = colunas().slice(1);
+    for (const acao of [/cancelar saída/i, /destino da carga retida/i]) {
+      const m = marcas(acao);
+      expect(m[cab.indexOf("Fiscal da usina")]).toBe("✓");
+      expect(m[cab.indexOf("Gestor")]).toBe("✓");
+      expect(m[cab.indexOf("Apontador")]).toBe("—");
+      expect(m[cab.indexOf("Visualizador")]).toBe("—");
+    }
+    const enc = marcas(/encerrar retenção/i);
+    expect(enc[cab.indexOf("Gestor")]).toBe("✓");
+    expect(enc[cab.indexOf("Administrador")]).toBe("✓");
+    expect(enc[cab.indexOf("Fiscal da usina")]).toBe("—");
+  });
+
+  it("T-250.5 (0141): registrar saída sem internet = fiscal/gestor/admin; resolver a pendência de conferência = só gestor/admin", () => {
+    render(<AdminPermissoesPage />);
+    const cab = colunas().slice(1);
+    const off = marcas(/saída feita sem internet/i);
+    for (const p of ["Fiscal da usina", "Gestor", "Administrador"]) expect(off[cab.indexOf(p)]).toBe("✓");
+    for (const p of ["Apontador", "Visualizador"]) expect(off[cab.indexOf(p)]).toBe("—");
+    const res = marcas(/resolver pendência de conferência/i);
+    for (const p of ["Gestor", "Administrador"]) expect(res[cab.indexOf(p)]).toBe("✓");
+    for (const p of ["Fiscal da usina", "Apontador", "Visualizador"]) expect(res[cab.indexOf(p)]).toBe("—");
+  });
+
+  it("T-250.6 (0143): descarga sem internet e retorno da recusada = apontador/gestor/admin; encerrar recusa e conferir = só gestor/admin; fiscal nada", () => {
+    render(<AdminPermissoesPage />);
+    const cab = colunas().slice(1);
+    for (const acao of [/descarga feita sem internet/i, /retorno à usina da carga recusada/i]) {
+      const m = marcas(acao);
+      for (const p of ["Apontador", "Gestor", "Administrador"]) expect(m[cab.indexOf(p)]).toBe("✓");
+      for (const p of ["Fiscal da usina", "Visualizador"]) expect(m[cab.indexOf(p)]).toBe("—");
+    }
+    for (const acao of [/encerrar recusa na pista/i, /conferir descarga/i]) {
+      const m = marcas(acao);
+      for (const p of ["Gestor", "Administrador"]) expect(m[cab.indexOf(p)]).toBe("✓");
+      for (const p of ["Apontador", "Fiscal da usina", "Visualizador"]) expect(m[cab.indexOf(p)]).toBe("—");
+    }
+  });
+
+  it("T-250.6b: fechar aplicação do dia = apontador/gestor/admin; ligar descarga à carga certa = gestor/admin", () => {
+    render(<AdminPermissoesPage />);
+    const cab = colunas().slice(1);
+    const fechar = marcas(/fechar aplicação do dia/i);
+    for (const p of ["Apontador", "Gestor", "Administrador"]) expect(fechar[cab.indexOf(p)]).toBe("✓");
+    for (const p of ["Fiscal da usina", "Visualizador"]) expect(fechar[cab.indexOf(p)]).toBe("—");
+    const ligar = marcas(/ligar descarga à carga certa/i);
+    for (const p of ["Gestor", "Administrador"]) expect(ligar[cab.indexOf(p)]).toBe("✓");
+    for (const p of ["Apontador", "Fiscal da usina", "Visualizador"]) expect(ligar[cab.indexOf(p)]).toBe("—");
+  });
+
+  it("Ver/trocar motorista (DECISÃO-79): ver = fiscal, gestor, admin e operador; trocar = sem o operador; leitor e apontador nada", () => {
+    render(<AdminPermissoesPage />);
+    const cab = colunas().slice(1);
+    const ver = marcas(/ver motorista/i);
+    for (const p of ["Fiscal da usina", "Gestor", "Administrador", "Operador"]) expect(ver[cab.indexOf(p)]).toBe("✓");
+    for (const p of ["Visualizador", "Apontador"]) expect(ver[cab.indexOf(p)]).toBe("—");
+    const trocar = marcas(/trocar motorista/i);
+    for (const p of ["Fiscal da usina", "Gestor", "Administrador"]) expect(trocar[cab.indexOf(p)]).toBe("✓");
+    for (const p of ["Operador", "Visualizador", "Apontador"]) expect(trocar[cab.indexOf(p)]).toBe("—");
+  });
+
+  it("T-272 F3 (0161, DECISÃO-112): aprovar projeto de dosagem = só o admin do cliente (gestor prepara e pede)", () => {
+    render(<AdminPermissoesPage />);
+    const cab = colunas().slice(1);
+    const m = marcas(/aprovar projeto de dosagem/i);
+    expect(m[cab.indexOf("Administrador")]).toBe("✓");
+    for (const p of ["Gestor", "Operador", "Visualizador", "Apontador", "Fiscal da usina"]) expect(m[cab.indexOf(p)]).toBe("—");
+  });
+
+  it("T-272 F4 (0162, DECISÃO-108/109): reabrir, mudar status ou apagar ficha finalizada = dono, admin e gestor; operador só lê", () => {
+    render(<AdminPermissoesPage />);
+    const cab = colunas().slice(1);
+    const m = marcas(/reabrir, mudar status ou apagar ficha finalizada/i);
+    for (const p of [ROLE_LABEL.owner, "Gestor", "Administrador"]) expect(m[cab.indexOf(p)]).toBe("✓");
+    for (const p of ["Operador", "Visualizador", "Apontador", "Fiscal da usina"]) expect(m[cab.indexOf(p)]).toBe("—");
+  });
+
+  it("T-272 F10 (0165, DECISÃO-115): vincular ou desvincular equipamento em ficha finalizada = dono, admin e gestor; operador não", () => {
+    render(<AdminPermissoesPage />);
+    const cab = colunas().slice(1);
+    const m = marcas(/vincular ou desvincular equipamento em ficha finalizada/i);
+    for (const p of [ROLE_LABEL.owner, "Gestor", "Administrador"]) expect(m[cab.indexOf(p)]).toBe("✓");
+    for (const p of ["Operador", "Visualizador", "Apontador", "Fiscal da usina"]) expect(m[cab.indexOf(p)]).toBe("—");
+  });
+
+  it("T-272 F7 (0163, DECISÃO-109): reabrir período de medição fechado (com justificativa) = dono, admin e gestor; operador não", () => {
+    render(<AdminPermissoesPage />);
+    const cab = colunas().slice(1);
+    const m = marcas(/reabrir período de medição fechado/i);
+    for (const p of [ROLE_LABEL.owner, "Gestor", "Administrador"]) expect(m[cab.indexOf(p)]).toBe("✓");
+    for (const p of ["Operador", "Visualizador", "Apontador", "Fiscal da usina"]) expect(m[cab.indexOf(p)]).toBe("—");
+  });
+
+  it("papéis novos não lançam ensaio", () => {
+    render(<AdminPermissoesPage />);
+    const cab = colunas().slice(1);
+    const m = marcas(/lançar ensaio/i);
+    expect(m[cab.indexOf("Fiscal da usina")]).toBe("—");
+    expect(m[cab.indexOf("Apontador")]).toBe("—");
+  });
+});
+
+describe("/admin/permissoes — T-282", () => {
+  it("a linha dos trechos homogêneos inclui confirmar a localização de um acesso; só dono e administrador", () => {
+    render(<AdminPermissoesPage />);
+    const cab = screen.getAllByRole("columnheader").map((c) => c.textContent).slice(1);
+    const linha = screen.getByRole("row", { name: /confirmar a localização de um acesso/i });
+    const m = within(linha).getAllByRole("cell").slice(1).map((c) => c.textContent ?? "");
+    for (const p of [ROLE_LABEL.owner, "Administrador"]) expect(m[cab.indexOf(p)]).toBe("✓");
+    for (const p of ["Gestor", "Operador", "Visualizador", "Apontador", "Fiscal da usina"]) expect(m[cab.indexOf(p)]).toBe("—");
+  });
+
+  it("em tela estreita avisa que a tabela rola para o lado, e a primeira coluna fica fixa", () => {
+    render(<AdminPermissoesPage />);
+    const dica = screen.getByText("Role a tabela para o lado para ver todos os papéis.");
+    expect(dica.className).toContain("xl:hidden");
+    const linha = screen.getByRole("row", { name: /validar ficha/i });
+    expect(within(linha).getAllByRole("cell")[0].className).toContain("sticky");
+    expect(within(linha).getAllByRole("cell")[0].className).toContain("left-0");
+    expect(screen.getAllByRole("columnheader")[0].className).toContain("sticky");
+  });
+});

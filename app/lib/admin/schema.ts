@@ -1,0 +1,665 @@
+import { z } from "zod";
+import { lerKm } from "@/lib/domain/malha/numeros";
+import { TRECHO_BASE_FIELDS } from "@/lib/trecho/schema";
+import { ladoPistaNovaSchema, type LadoPistaNova } from "./trecho/schema";
+
+/**
+ * T-88 (T-76) — contratos da área administrativa.
+ *
+ * Dois níveis de administração convivem em `/admin`, e a diferença importa:
+ *
+ *   - ADMIN DO TENANT (`app_user.is_tenant_admin`) — administra o PRÓPRIO
+ *     cliente: usuários, projetos, memberships, acento visual, auditoria.
+ *   - SUPERADMIN DE PLATAFORMA (`platform_admin`, T-75) — tudo isso em
+ *     QUALQUER cliente, via impersonação de tenant. A lista de concessões e
+ *     o botão "assumir" só existem para ele.
+ *
+ * A fronteira de segurança real é a RLS (`current_tenant_id()` v3), não estes
+ * tipos — eles só descrevem o que a UI pode desenhar.
+ */
+
+/** Papéis de `public.user_role` (enum criado na migration 0000). */
+export const USER_ROLES = [
+  "owner",
+  "admin",
+  "gestor",
+  "operador",
+  "leitor",
+  // T-250 (migration 0126): papéis da usina.
+  "fiscal_usina",
+  "apontador",
+] as const;
+export type UserRole = (typeof USER_ROLES)[number];
+
+export const ROLE_LABEL: Record<UserRole, string> = {
+  owner: "Proprietário",
+  admin: "Administrador",
+  gestor: "Gestor",
+  operador: "Operador",
+  leitor: "Visualizador",
+  fiscal_usina: "Fiscal da usina",
+  apontador: "Apontador",
+};
+
+// ---------------------------------------------------------------------------
+// Contexto de acesso
+// ---------------------------------------------------------------------------
+
+export interface AdminContext {
+  userId: string;
+  email: string | null;
+  /** Tenant efetivo — o impersonado, quando há impersonação ativa. */
+  tenantId: string | null;
+  tenantNome: string | null;
+  tenantSlug: string | null;
+  corAcento: string;
+  isTenantAdmin: boolean;
+  isPlatformAdmin: boolean;
+  /** Tenant "de casa" do superadmin, quando ele está impersonando outro. */
+  impersonandoDe: { id: string; nome: string } | null;
+}
+
+// ---------------------------------------------------------------------------
+// Tenants (concessões) — só superadmin
+// ---------------------------------------------------------------------------
+
+export interface TenantRow {
+  id: string;
+  nome: string;
+  slug: string;
+  cnpj: string | null;
+  status: "ativo" | "suspenso" | "cancelado";
+  cor_acento: string;
+  /** Quantas versões históricas ficam disponíveis para restauro (default 2). */
+  max_versoes_restauraveis: number;
+  /** URL pública do logo (bucket tenant-logos) — null = sem logo. */
+  logo_url: string | null;
+  endereco: string | null;
+  municipio: string | null;
+  uf: string | null;
+  cep: string | null;
+  /** T-227 C5 — política de qualidade do cliente (opcional). */
+  politica_qualidade_nome: string | null;
+  politica_qualidade_codigo: string | null;
+  criado_em: string;
+  /** Agregados para a listagem — evitam N+1 no render. */
+  usuarios: number;
+  projetos: number;
+}
+
+const optionalTrimmed = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((v) => (v === "" ? null : v))
+    .optional()
+    .nullable();
+
+export const tenantFormSchema = z.object({
+  nome: z.string().trim().min(2, "Nome obrigatório (mín. 2 caracteres)"),
+  slug: z
+    .string()
+    .trim()
+    .min(2, "Slug obrigatório")
+    .regex(
+      /^[a-z0-9-]+$/,
+      "Slug aceita só minúsculas, números e hífen (vai para URL)"
+    ),
+  cnpj: z
+    .string()
+    .trim()
+    .regex(/^\d{14}$/, "CNPJ deve ter 14 dígitos")
+    .or(z.literal(""))
+    .transform((v) => (v === "" ? null : v))
+    .nullable(),
+  status: z.enum(["ativo", "suspenso", "cancelado"]),
+  cor_acento: z
+    .string()
+    .trim()
+    .regex(/^#[0-9A-Fa-f]{6}$/, "Cor deve ser um hex #RRGGBB"),
+  max_versoes_restauraveis: z
+    .number({ invalid_type_error: "Informe um número" })
+    .int("Deve ser um número inteiro")
+    .min(1, "Mínimo 1 versão")
+    .max(20, "Máximo 20 versões"),
+  endereco: optionalTrimmed(200),
+  municipio: optionalTrimmed(100),
+  uf: optionalTrimmed(2),
+  cep: optionalTrimmed(9),
+  politica_qualidade_nome: optionalTrimmed(200),
+  politica_qualidade_codigo: optionalTrimmed(60),
+});
+
+/** Nova concessão (Task usuário 2026-08-22 #5) — só platform_admin cria. */
+export const criarTenantSchema = z.object({
+  nome: z.string().trim().min(2, "Nome obrigatório (mín. 2 caracteres)"),
+  slug: z
+    .string()
+    .trim()
+    .min(2, "Slug obrigatório")
+    .regex(/^[a-z0-9-]+$/, "Slug aceita só minúsculas, números e hífen"),
+  cnpj: z
+    .string()
+    .trim()
+    .regex(/^\d{14}$/, "CNPJ deve ter 14 dígitos")
+    .or(z.literal(""))
+    .transform((v) => (v === "" ? null : v))
+    .nullable(),
+  politica_qualidade_nome: optionalTrimmed(200),
+  politica_qualidade_codigo: optionalTrimmed(60),
+});
+export type CriarTenantValues = z.infer<typeof criarTenantSchema>;
+export type TenantFormValues = z.infer<typeof tenantFormSchema>;
+
+// ---------------------------------------------------------------------------
+// Projetos (concessões dentro do tenant)
+// ---------------------------------------------------------------------------
+
+export interface ProjetoRow {
+  id: string;
+  nome: string;
+  codigo: string | null;
+  status: "ativo" | "encerrado";
+  rodovias: string[];
+  criado_em: string;
+  membros: number;
+  obras: number;
+  /** T-210 — logo da concessão (bucket tenant-logos); null = nome em texto. */
+  logo_url: string | null;
+}
+
+// ---------------------------------------------------------------------------
+// Obras (Task usuário 2026-08-22 #2/#5) — não existia NENHUMA tela de CRUD
+// antes desta fatia; `obra` (migration 0011) só era populada por seed manual.
+// ---------------------------------------------------------------------------
+
+export const OBRA_STATUS = ["ativo", "pausado", "encerrado"] as const;
+export type ObraStatus = (typeof OBRA_STATUS)[number];
+
+export const OBRA_STATUS_LABEL: Record<ObraStatus, string> = {
+  ativo: "Ativo",
+  pausado: "Pausado",
+  encerrado: "Encerrado",
+};
+
+export interface ObraRow {
+  id: string;
+  nome: string;
+  codigo: string | null;
+  status: ObraStatus;
+  projeto_id: string;
+  projeto_nome: string;
+  criado_em: string;
+  latitude: number | null;
+  longitude: number | null;
+  /** T-166 — Lote ao qual a obra pertence (opcional). */
+  lote_concessao_id: string | null;
+  lote_codigo: string | null;
+  /** T-208 — nome gerado pela malha (renomeado pelo sistema); editar o nome desliga. */
+  nome_automatico: boolean;
+  /** T-210 — parte digitada do nome (sem o prefixo Zona · TH); null = nome automático. */
+  nome_base?: string | null;
+  /** T-281 — chave do tipo no catálogo fixo (o campo "Lado da pista nova" só vale para `duplicacao`). */
+  tipo_catalogo?: string | null;
+  /** T-281 (DECISÃO-129) — lado da pista nova de uma duplicação; nulo = não informado. */
+  lado_pista_nova?: LadoPistaNova | null;
+  /** T-208 — só preenchido por `getObraById` (embed das faixas); o formulário decide o botão com isso. */
+  tem_faixa?: boolean;
+}
+
+/** T-166 — opção do seletor de Lote; `projeto_id` permite filtrar pela concessão escolhida. */
+export interface LoteOpcao {
+  id: string;
+  projeto_id: string;
+  codigo: string;
+  descricao: string;
+}
+
+/**
+ * Latitude/longitude: ambos-ou-nenhum (Mapas F6 — marker da obra na camada
+ * de NC). `.optional()` além de `.nullable()` — callers anteriores a esta
+ * fatia (ex.: `criarObraAction`, testes existentes) não enviam essas
+ * chaves; ausência é tratada igual a `null` (obra sem coordenada, comum).
+ */
+const obraGeoSchema = z
+  .object({
+    latitude: z.number().min(-90).max(90).nullable().optional(),
+    longitude: z.number().min(-180).max(180).nullable().optional(),
+  })
+  .transform((v) => ({
+    latitude: v.latitude ?? null,
+    longitude: v.longitude ?? null,
+  }))
+  .refine((v) => (v.latitude === null) === (v.longitude === null), {
+    message: "Latitude e longitude devem ser informadas juntas (ambas ou nenhuma).",
+    path: ["latitude"],
+  });
+
+export const obraFormSchema = z
+  .object({
+    nome: z.string().trim().min(2, "Nome obrigatório (mín. 2 caracteres)"),
+    codigo: z
+      .string()
+      .trim()
+      .max(40, "Código muito longo")
+      .or(z.literal(""))
+      .transform((v) => (v === "" ? null : v))
+      .nullable(),
+    projeto_id: z.string().uuid("Selecione uma concessão"),
+    status: z.enum(OBRA_STATUS),
+    // T-166: vínculo opcional com o Lote. "" (opção "Sem lote" do select) e
+    // ausência viram null. Que o lote seja DA MESMA concessão é checado na
+    // action e garantido no banco pela FK composta da mig 0081.
+    lote_concessao_id: z
+      .string()
+      .uuid("Lote inválido")
+      .or(z.literal(""))
+      .nullable()
+      .optional()
+      .transform((v) => (v ? v : null)),
+    // T-281 (DECISÃO-129): lado da pista nova da duplicação. Ausente = não mexe
+    // no que está gravado; "" = "Não informado" (grava nulo).
+    lado_pista_nova: ladoPistaNovaSchema.optional(),
+  })
+  .and(obraGeoSchema);
+export type ObraFormValues = z.infer<typeof obraFormSchema>;
+
+// ---------------------------------------------------------------------------
+// Contexto da obra (funil Control, 2026-08-24): trechos + catálogo de etapas.
+// Cadastro restrito a Admin Cliente/Master, mesma tela `/admin/obras/[id]`.
+// Tipos/schema de trecho vivem em `lib/trecho/` (domínio canônico); só o
+// formulário de etapa (entidade nova, sem outro consumidor) mora aqui.
+// ---------------------------------------------------------------------------
+
+export interface EtapaObraRow {
+  id: string;
+  nome: string;
+  ordem: number;
+  ativo: boolean;
+  criado_em: string;
+}
+
+export const etapaObraFormSchema = z.object({
+  nome: z.string().trim().min(2, "Nome obrigatório (mín. 2 caracteres)").max(120, "Máximo 120 caracteres"),
+  ordem: z
+    .number({ invalid_type_error: "Ordem deve ser numérica" })
+    .int("Deve ser um número inteiro")
+    .min(0, "Ordem deve ser ≥ 0"),
+});
+export type EtapaObraFormValues = z.infer<typeof etapaObraFormSchema>;
+
+export const projetoFormSchema = z.object({
+  nome: z.string().trim().min(2, "Nome obrigatório (mín. 2 caracteres)"),
+  codigo: z
+    .string()
+    .trim()
+    .max(40, "Código muito longo")
+    .or(z.literal(""))
+    .transform((v) => (v === "" ? null : v))
+    .nullable(),
+  status: z.enum(["ativo", "encerrado"]),
+});
+export type ProjetoFormValues = z.infer<typeof projetoFormSchema>;
+
+// ---------------------------------------------------------------------------
+// Lote de concessão (T-166) — nível entre Concessão (projeto) e Obra. Tabela
+// `lote_concessao` (nome desambiguado porque `lote_usinagem` já ocupa o
+// termo); a UI mostra "Lote".
+// ---------------------------------------------------------------------------
+
+export interface LoteConcessaoRow {
+  id: string;
+  projeto_id: string;
+  projeto_nome: string;
+  codigo: string;
+  descricao: string;
+  obras: number;
+  criado_em: string;
+}
+
+export const loteConcessaoFormSchema = z.object({
+  projeto_id: z.string().uuid("Selecione uma concessão"),
+  // Maiúsculas: o UNIQUE (tenant, projeto, codigo) do banco diferencia caixa,
+  // então "l001" e "L001" conviveriam como lotes distintos na mesma concessão.
+  codigo: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9]{4}$/, "Código deve ter exatamente 4 letras ou números")
+    .transform((v) => v.toUpperCase()),
+  descricao: z
+    .string()
+    .trim()
+    .min(1, "Descrição obrigatória")
+    .max(200, "Máximo 200 caracteres"),
+});
+export type LoteConcessaoFormValues = z.infer<typeof loteConcessaoFormSchema>;
+
+/**
+ * Faixa de malha de um lote (T-169 f5, `lote_faixa`). O km aceita estaca
+ * ("120+000") ou número ("120,5"), com o mesmo leitor do KMZ.
+ * Intervalo semiaberto [início, fim) — o mesmo do EXCLUDE da mig 0082.
+ */
+const kmDeFormulario = (rotulo: string) =>
+  z.preprocess(
+    (v) => (typeof v === "string" ? lerKm(v) ?? v : v),
+    z.number({ invalid_type_error: `${rotulo} ilegível — use 120+000 ou 120,5` }).min(0).max(99_999.999)
+  );
+
+export const faixaLoteFormSchema = z
+  .object({
+    lote_concessao_id: z.string().uuid("Lote inválido"),
+    rodovia: z.string().trim().min(1, "Selecione a rodovia"),
+    km_inicial: kmDeFormulario("Km inicial"),
+    km_final: kmDeFormulario("Km final"),
+  })
+  .refine((f) => f.km_final > f.km_inicial, {
+    path: ["km_final"],
+    message: "Km final deve ser maior que o inicial",
+  });
+export type FaixaLoteFormValues = z.infer<typeof faixaLoteFormSchema>;
+
+/**
+ * Faixa de uma OBRA (T-169 f6, `obra_faixa`). Diferente da faixa de lote,
+ * sobreposição é permitida (uma obra pode invadir outra — vira aviso, não
+ * erro) e intervalo PONTUAL é válido: obra do tipo ponto (praça, OAE…) grava
+ * km_final = km_inicial (§6.1).
+ */
+export const faixaObraFormSchema = z
+  .object({
+    obra_id: z.string().uuid("Obra inválida"),
+    rodovia: z.string().trim().min(1, "Selecione a rodovia"),
+    km_inicial: kmDeFormulario("Km inicial"),
+    km_final: kmDeFormulario("Km final"),
+    // Sentido é texto livre no KMZ PER ("Sentido/Tipo"); opcional.
+    sentido: z
+      .string()
+      .trim()
+      .max(120, "Máximo 120 caracteres")
+      .or(z.literal(""))
+      .nullable()
+      .optional()
+      .transform((v) => (v ? v : null)),
+  })
+  .refine((f) => f.km_final >= f.km_inicial, {
+    path: ["km_final"],
+    message: "Km final deve ser maior ou igual ao inicial (ponto: iguais)",
+  });
+export type FaixaObraFormValues = z.infer<typeof faixaObraFormSchema>;
+
+const CHAVE_TIPO_OBRA = /^[a-z0-9_]{2,40}$/; // mesmo padrão de tipos_obra.ts / tipo_obra_cliente.codigo
+
+/**
+ * Obra criada pelo wizard de implantação (T-169 f6, etapa Obras): tipo de
+ * obra (catálogo fixo OU tipo do cliente, XOR — CHECK da mig 0082), ano de
+ * concessão e a 1ª faixa OBRIGATÓRIA — toda obra manual nasce com pelo menos
+ * uma fatia; faixas extras entram pela tela (FaixasDaObra).
+ */
+export const obraWizardFormSchema = z
+  .object({
+    nome: z.string().trim().min(2, "Nome obrigatório (mín. 2 caracteres)").max(200),
+    codigo: z
+      .string()
+      .trim()
+      .max(40, "Código muito longo")
+      .or(z.literal(""))
+      .transform((v) => (v === "" ? null : v))
+      .nullable(),
+    projeto_id: z.string().uuid("Selecione uma concessão"),
+    status: z.enum(OBRA_STATUS),
+    lote_concessao_id: z
+      .string()
+      .uuid("Lote inválido")
+      .or(z.literal(""))
+      .nullable()
+      .optional()
+      .transform((v) => (v ? v : null)),
+    tipo_catalogo: z
+      .string()
+      .regex(CHAVE_TIPO_OBRA, "Tipo inválido")
+      .or(z.literal(""))
+      .nullable()
+      .optional()
+      .transform((v) => (v ? v : null)),
+    tipo_cliente_id: z
+      .string()
+      .uuid("Tipo inválido")
+      .or(z.literal(""))
+      .nullable()
+      .optional()
+      .transform((v) => (v ? v : null)),
+    ano_concessao: z.preprocess(
+      (v) => (v === "" || v === null || v === undefined ? null : typeof v === "string" ? Number(v) : v),
+      z
+        .number({ invalid_type_error: "Ano ilegível" })
+        .int("Ano deve ser inteiro")
+        .min(1, "Ano entre 1 e 50")
+        .max(50, "Ano entre 1 e 50")
+        .nullable()
+    ),
+    faixa_rodovia: z.string().trim().min(1, "Selecione a rodovia"),
+    faixa_km_inicial: kmDeFormulario("Km inicial"),
+    faixa_km_final: kmDeFormulario("Km final"),
+    faixa_sentido: z
+      .string()
+      .trim()
+      .max(120, "Máximo 120 caracteres")
+      .or(z.literal(""))
+      .nullable()
+      .optional()
+      .transform((v) => (v ? v : null)),
+  })
+  .refine((o) => o.faixa_km_final >= o.faixa_km_inicial, {
+    path: ["faixa_km_final"],
+    message: "Km final deve ser maior ou igual ao inicial (ponto: iguais)",
+  })
+  .refine((o) => (o.tipo_catalogo !== null) !== (o.tipo_cliente_id !== null), {
+    path: ["tipo_catalogo"],
+    message: "Escolha UM tipo — do catálogo ou do cliente",
+  });
+export type ObraWizardFormValues = z.infer<typeof obraWizardFormSchema>;
+
+/**
+ * Tipo de obra próprio do cliente (`tipo_obra_cliente`, mig 0082). Código
+ * lowercase_snake, NÃO pode colidir com chave do catálogo fixo (o catálogo é
+ * TS — a checagem é aqui na action, o banco não o conhece).
+ */
+export const tipoObraClienteFormSchema = z.object({
+  codigo: z
+    .string()
+    .trim()
+    .regex(CHAVE_TIPO_OBRA, "Código deve ser lowercase_snake (2–40: a-z, 0-9, _)")
+    .toLowerCase(),
+  nome: z.string().trim().min(2, "Nome obrigatório (mín. 2 caracteres)").max(120, "Máximo 120 caracteres"),
+  familia: z.enum(["ampliacao_capacidade", "melhorias", "restauracao", "operacional"], {
+    message: "Selecione a família",
+  }),
+});
+export type TipoObraClienteFormValues = z.infer<typeof tipoObraClienteFormSchema>;
+
+/**
+ * Segmento criado pelo wizard (T-169 f7, etapa Segmentos) — grava `trecho`
+ * (rótulo "Segmento" desde a T-166) COM geometria derivada da malha via
+ * `malha_linha`/`malha_ponto` (§5): o usuário digita rodovia+km, nunca
+ * coordenada. Linear apenas — trecho pontual segue no funil da obra.
+ * sentido/pista/faixa vêm de `TRECHO_BASE_FIELDS`: o CHECK
+ * `trecho_linear_completo` (mig 0046) exige os 3 enums em trecho linear.
+ */
+export const segmentoWizardFormSchema = z
+  .object({
+    obra_id: z.string().uuid("Obra inválida"),
+    rodovia: z.string().trim().min(1, "Selecione a rodovia"),
+    km_inicial: kmDeFormulario("Km inicial"),
+    km_final: kmDeFormulario("Km final"),
+    ...TRECHO_BASE_FIELDS.pick({ sentido: true, pista: true, faixa: true }).shape,
+  })
+  .refine((f) => f.km_final >= f.km_inicial, {
+    path: ["km_final"],
+    message: "Km final deve ser maior ou igual ao inicial",
+  });
+export type SegmentoWizardFormValues = z.infer<typeof segmentoWizardFormSchema>;
+
+// ---------------------------------------------------------------------------
+// Usuários
+// ---------------------------------------------------------------------------
+
+export interface UsuarioMembership {
+  projeto_id: string;
+  projeto_nome: string;
+  role: UserRole;
+}
+
+export interface UsuarioRow {
+  id: string;
+  nome: string | null;
+  email: string | null;
+  is_tenant_admin: boolean;
+  criado_em: string;
+  /** Vem do GoTrue (`banned_until`), não de coluna em `app_user`. */
+  bloqueado: boolean;
+  /** null enquanto o convite está pendente — o createUser do GoTrue preenche last_sign_in_at sem login real. */
+  ultimo_acesso: string | null;
+  /** GoTrue `email_confirmed_at` nulo: o link do convite ainda não foi usado (T-168). */
+  convite_pendente: boolean;
+  /** Quando o último link foi gerado (`invited_at`, senão `confirmation_sent_at`); a UI só o mostra se pendente. */
+  convite_enviado_em: string | null;
+  memberships: UsuarioMembership[];
+}
+
+export const usuarioFormSchema = z.object({
+  nome: z.string().trim().min(2, "Nome obrigatório (mín. 2 caracteres)"),
+  is_tenant_admin: z.boolean(),
+});
+export type UsuarioFormValues = z.infer<typeof usuarioFormSchema>;
+
+export const membershipSchema = z.object({
+  projeto_id: z.string().uuid("Projeto inválido"),
+  role: z.enum(USER_ROLES),
+});
+export type MembershipValues = z.infer<typeof membershipSchema>;
+
+/**
+ * Convite de novo usuário (T-79). Projeto+papel são obrigatórios aqui —
+ * diferente de `membershipSchema` (adicionar acesso a um usuário que já
+ * existe), um usuário recém-criado sem NENHUM projeto não consegue fazer
+ * nada no sistema, então o convite já nasce com o primeiro acesso definido.
+ */
+export const convidarUsuarioSchema = z.object({
+  email: z.string().trim().email("E-mail inválido"),
+  nome: z.string().trim().min(2, "Nome obrigatório (mín. 2 caracteres)"),
+  projeto_id: z.string().uuid("Selecione um projeto"),
+  role: z.enum(USER_ROLES),
+});
+export type ConvidarUsuarioValues = z.infer<typeof convidarUsuarioSchema>;
+
+// ---------------------------------------------------------------------------
+// Auditoria
+// ---------------------------------------------------------------------------
+
+export interface AuditoriaRow {
+  id: string;
+  ts: string;
+  acao: "INSERT" | "UPDATE" | "DELETE";
+  entidade_tipo: string;
+  entidade_id: string | null;
+  user_id: string | null;
+  autor_nome: string | null;
+  antes: Record<string, unknown> | null;
+  depois: Record<string, unknown> | null;
+  /** Localização do dispositivo no momento do input — null em tabelas ainda não retrofitadas. */
+  capturado_lat: number | null;
+  capturado_lng: number | null;
+}
+
+/** Tabelas que aceitam `restaurar_versao` — mesma allowlist da migration 0037. */
+export const ENTIDADES_RESTAURAVEIS = [
+  "nota_fiscal",
+  "lote_usinagem",
+  "ensaio",
+  "ensaio_campo",
+  "trecho",
+  "aplicacao_cbuq",
+  "producao_etapa",
+  "tarefa",
+  "equipamento",
+  "pavimento_dimensionamento",
+  "ligante_ajuste_estoque",
+  "fresagem_registro",
+  "estoque_pilha",
+] as const;
+export type EntidadeRestauravel = (typeof ENTIDADES_RESTAURAVEIS)[number];
+
+/** Um campo que mudou — o "de → para" que a trilha renderiza. */
+export interface AuditoriaDiff {
+  campo: string;
+  antes: string | null;
+  depois: string | null;
+}
+
+export interface AuditoriaFiltro {
+  entidade?: string;
+  acao?: "INSERT" | "UPDATE" | "DELETE";
+  userId?: string;
+  desde?: string;
+  ate?: string;
+  pagina: number;
+  porPagina: number;
+}
+
+export const AUDITORIA_POR_PAGINA = 50;
+
+/**
+ * T-209 (D6): autor de uma linha de auditoria que não resolve em `app_user` do
+ * cliente corrente — na prática, o Master Admin da VDC dentro do cliente. O
+ * admin do cliente vê o que foi feito, sem nome nem e-mail da pessoa.
+ */
+export const AUTOR_EXTERNO = "Suporte VDC (Master Admin)";
+
+/**
+ * Colunas que a trilha nunca mostra no diff.
+ *
+ * `atualizado_em`/`criado_em` mudam em toda escrita e afogariam o diff real
+ * em ruído. Os `*_id` de chave estrangeira ficam de fora porque um UUID cru
+ * não diz nada a quem audita — a mudança relevante já aparece pelo campo de
+ * negócio ao lado.
+ */
+const CAMPOS_OCULTOS = new Set([
+  "atualizado_em",
+  "criado_em",
+  "id",
+  "tenant_id",
+  "project_id",
+]);
+
+/**
+ * Extrai os campos que realmente mudaram entre `antes` e `depois`.
+ *
+ * INSERT mostra o estado inicial (antes = null), DELETE mostra o que sumiu
+ * (depois = null), UPDATE mostra só a diferença. Puro — testável sem banco.
+ */
+export function calcularDiff(
+  antes: Record<string, unknown> | null,
+  depois: Record<string, unknown> | null
+): AuditoriaDiff[] {
+  const chaves = new Set([
+    ...Object.keys(antes ?? {}),
+    ...Object.keys(depois ?? {}),
+  ]);
+
+  const diffs: AuditoriaDiff[] = [];
+  for (const campo of chaves) {
+    if (CAMPOS_OCULTOS.has(campo)) continue;
+    const a = normalizar(antes?.[campo]);
+    const d = normalizar(depois?.[campo]);
+    if (a === d) continue;
+    diffs.push({ campo, antes: a, depois: d });
+  }
+  return diffs.sort((x, y) => x.campo.localeCompare(y.campo));
+}
+
+function normalizar(v: unknown): string | null {
+  if (v === null || v === undefined) return null;
+  if (typeof v === "string") return v;
+  if (typeof v === "number" || typeof v === "boolean") return String(v);
+  return JSON.stringify(v);
+}

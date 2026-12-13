@@ -1,0 +1,46 @@
+import { describe, it, expect, vi } from "vitest";
+import { render, screen, fireEvent } from "@testing-library/react";
+
+vi.mock("next/navigation", () => ({ usePathname: () => "/sondagens/s1" }));
+vi.mock("@/lib/obra/actions", () => ({ setActiveObraIdAction: vi.fn(async () => ({ ok: true as const })) }));
+
+import { ContextSwitcher, type ConcessaoGrupo } from "../ContextSwitcher";
+
+const SEM_OBRA: ConcessaoGrupo[] = [
+  {
+    projetoId: "p-1",
+    projetoNome: "Concessão A",
+    ativa: false,
+    obras: [{ id: "o-1", nome: "Obra 1", codigo: "O1", ativa: false }],
+  },
+];
+
+describe("ContextSwitcher sem obra escolhida (T-281 J2)", () => {
+  it("mostra 'Nenhuma obra escolhida' no botão", () => {
+    render(<ContextSwitcher concessoes={SEM_OBRA} logoUrl={null} tenantNome="Cliente" />);
+    expect(screen.getByText("Nenhuma obra escolhida", { selector: "[data-switcher-obra]" })).toBeInTheDocument();
+  });
+
+  it("o menu oferece só 'Escolher obra no mapa', que leva a /obras", () => {
+    render(<ContextSwitcher concessoes={SEM_OBRA} logoUrl={null} tenantNome="Cliente" />);
+    fireEvent.click(screen.getByRole("button", { expanded: false }));
+    const link = screen.getByRole("link", { name: "Escolher obra no mapa" });
+    expect(link).toHaveAttribute("href", "/obras");
+    expect(screen.queryByRole("menuitem")).toBeNull();
+  });
+
+  it("sem nenhuma obra acessível o menu também oferece o caminho para /obras", () => {
+    render(<ContextSwitcher concessoes={[]} logoUrl={null} tenantNome="Cliente" />);
+    fireEvent.click(screen.getByRole("button", { expanded: false }));
+    expect(screen.getByRole("link", { name: "Escolher obra no mapa" })).toHaveAttribute("href", "/obras");
+  });
+
+  it("com obra ativa nada muda: lista as obras e mantém 'Ver obras no mapa'", () => {
+    const ativa: ConcessaoGrupo[] = [{ ...SEM_OBRA[0], ativa: true, obras: [{ ...SEM_OBRA[0].obras[0], ativa: true }] }];
+    render(<ContextSwitcher concessoes={ativa} logoUrl={null} tenantNome="Cliente" />);
+    expect(screen.getByText("Obra 1", { selector: "[data-switcher-obra]" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { expanded: false }));
+    expect(screen.getByRole("menuitem", { name: /Obra 1/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ver obras no mapa" })).toBeInTheDocument();
+  });
+});

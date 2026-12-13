@@ -1,0 +1,100 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { logoutAction } from "@/lib/logout";
+import { limparAoExpirarSessao } from "@/lib/offline/db";
+import { INACTIVITY_TIMEOUT_MS } from "@/lib/session-timeout";
+
+/**
+ * Watchdog de inatividade — camada de UX do timeout de 1h.
+ *
+ * **Não é a garantia.** A garantia é o middleware (`lib/session-timeout.ts`):
+ * ele carimba `pavicycle_last_seen` a cada request e derruba a sessão no
+ * servidor. Este componente existe porque o middleware só age quando há
+ * request — uma aba parada continuaria mostrando dado da obra na tela até
+ * alguém clicar. Aqui o logout dispara sozinho ao completar a janela.
+ *
+ * Atividade = qualquer um dos eventos de `EVENTOS`, mais o retorno da aba ao
+ * primeiro plano (`visibilitychange`): quem volta de outra aba depois de 2h
+ * cai no logout imediatamente, sem esperar um novo ciclo.
+ *
+ * O timer é rearmado por `resetar()` em vez de contar num intervalo — um
+ * `setTimeout` único é mais barato que polling e não acorda a aba à toa.
+ */
+/**
+ * `focus` NÃO entra: voltar para a aba não é atividade — se entrasse, uma
+ * máquina que hibernou 3h ganharia sessão nova só por reabrir a aba, que é
+ * exatamente o caso que `visibilitychange` existe para pegar. `mousemove`
+ * também fica de fora (ruidoso demais; interação real gera pointerdown).
+ */
+const EVENTOS = ["pointerdown", "keydown", "scroll", "touchstart"] as const;
+
+export function InactivityWatchdog() {
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const ultimaAtividadeRef = useRef(Date.now());
+  const derrubandoRef = useRef(false);
+
+  useEffect(() => {
+    async function derrubar() {
+      // Guarda de reentrância: `visibilitychange` e o timer podem disparar
+      // juntos; duas chamadas de logoutAction() dariam erro de navegação.
+      if (derrubandoRef.current) return;
+      derrubandoRef.current = true;
+      try {
+        // T-214 B-02: por inatividade a fila NÃO é apagada (a pessoa não
+        // escolheu sair); só os caches de página e ops antigas sem origem.
+        // Falha aqui não pode impedir o logout.
+        await limparAoExpirarSessao();
+      } catch {
+        // segue o logout mesmo sem conseguir limpar
+      }
+      await logoutAction();
+    }
+
+    /** Só derruba se a janela realmente passou — timer de aba em segundo
+     *  plano é throttled e a máquina pode ter dormido no meio. O relógio é a
+     *  fonte, o `setTimeout` é só o agendador. */
+    function verificar() {
+      if (Date.now() - ultimaAtividadeRef.current >= INACTIVITY_TIMEOUT_MS) {
+        void derrubar();
+      } else {
+        agendar();
+      }
+    }
+
+    function agendar() {
+      if (timerRef.current) clearTimeout(timerRef.current);
+      const restante =
+        INACTIVITY_TIMEOUT_MS - (Date.now() - ultimaAtividadeRef.current);
+      timerRef.current = setTimeout(verificar, Math.max(0, restante));
+    }
+
+    function resetar() {
+      if (derrubandoRef.current) return;
+      ultimaAtividadeRef.current = Date.now();
+      agendar();
+    }
+
+    /** Voltar para a aba depois de dormir: checa o relógio antes de rearmar —
+     *  senão uma máquina que hibernou 3h "ganharia" mais 1h de sessão. */
+    function aoTrocarVisibilidade() {
+      if (document.visibilityState === "visible") verificar();
+    }
+
+    resetar();
+    for (const evento of EVENTOS) {
+      window.addEventListener(evento, resetar, { passive: true });
+    }
+    document.addEventListener("visibilitychange", aoTrocarVisibilidade);
+
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+      for (const evento of EVENTOS) {
+        window.removeEventListener(evento, resetar);
+      }
+      document.removeEventListener("visibilitychange", aoTrocarVisibilidade);
+    };
+  }, []);
+
+  return null;
+}

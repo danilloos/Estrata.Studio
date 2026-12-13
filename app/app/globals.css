@@ -1,0 +1,474 @@
+/* ============================================================================
+ * PaviCycle.Studio — Design Tokens (T-84, rebranding VDC × Lattice)
+ *
+ * Fonte canônica: `DESIGN.md` (tokens de design), neste arquivo e em tailwind.config.ts
+ * Brief: SPECS-Pavicycle.studio.md §DS-Studio (D1-D27, decisões fechadas).
+ *
+ * TOKENS STUDIO (`--parchment`, `--forest-ink`, `--accent-*`, …) — a paleta
+ * real, única camada de cor deste arquivo. A camada COMPAT (nomes herdados
+ * `--brand-*`/`--graphite`/`--gray-*`/`--success-*`/`--attention-*`/
+ * `--danger-*`/`--sync-*`/`--input-bg`, que reapontava pros valores acima)
+ * foi REMOVIDA em T-89 (2026-08-24) — os 137 usos residuais em 46 arquivos
+ * foram migrados pro nome Studio equivalente antes da remoção (ver Handoff
+ * §Fatia 7). `--hover-row`/`--hover-card-alt` sobrevivem: são cor própria,
+ * nunca foram alias de nada, só estavam classificados ali por engano.
+ *
+ * FORMATO: cores em CANAIS ("R G B", não hex) porque o tailwind.config.ts usa
+ * `rgb(var(--x) / <alpha-value>)` — é o que faz `bg-forest-ink/40` gerar CSS.
+ * Usos em CSS puro precisam de `rgb(var(--x))`. Exceções documentadas abaixo
+ * são as vars com alpha EMBUTIDA (rgba), usadas sem slash.
+ *
+ * ACENTO POR TENANT: `--accent-*` são default VDC (Ciano Técnico) aqui e são
+ * SOBRESCRITAS em runtime pelo provider de tema (T-85), inline no elemento
+ * raiz do shell. Regra da DS: o acento do tenant nunca vira cor de dado, cor
+ * de status, nem o CTA primário — o CTA é SEMPRE Forest Ink.
+ * ========================================================================== */
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ----------------------------------------------------------------------------
+ * @font-face — três famílias (§Tipografia da DS), subset latin, self-hosted
+ * em /public/fonts. Latin (U+0000-00FF) cobre pt-BR inteiro; sem subset extra.
+ *   Space Grotesk 500 — marca, display, H1–H2, KPI
+ *   Inter 400/500/600 — UI, corpo, grade (arquivo variável único)
+ *   IBM Plex Mono 400/500 — todo dado técnico, IDs, fórmulas
+ * -------------------------------------------------------------------------- */
+
+@font-face {
+  font-family: "Space Grotesk";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/SpaceGrotesk-500.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("/fonts/Inter-var.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/IBMPlexMono-400.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/IBMPlexMono-500.woff2") format("woff2");
+}
+
+/* ----------------------------------------------------------------------------
+ * :root — camada 1: tokens Studio
+ * -------------------------------------------------------------------------- */
+
+:root {
+  /* ---- Canvas & estrutura (Lattice) ---- */
+  --parchment: 247 246 242; /* #f7f6f2 — canvas; NUNCA branco puro no corpo */
+  --paper: 255 255 255; /* #ffffff — superfície elevada (card) */
+  --forest-ink: 0 31 31; /* #001f1f — texto/estrutura/drawer/CTA; nunca preto */
+  --forest-ink-hover: 30 57 56; /* rgba(0,31,31,.88) achatado sobre parchment */
+  --lichen: 92 112 112; /* #5c7070 — texto secundário */
+  --stone: 102 116 116; /* #667474 — texto silencioso (AA 4,50:1 sobre parchment; #6a7878 dava 4,25:1) */
+  --mist: 136 148 148; /* #889494 — metadado / texto mínimo */
+  --slate: 69 82 82; /* #455252 — borda escura */
+
+  /* ---- Marca & destaque ---- */
+  --meadow: 205 250 206; /* #cdface — EXCLUSIVO do Category Pill Badge (D21) */
+  --amber: 215 168 74; /* #D7A84A — valor sobre Forest Ink; dot/borda.
+                          NÃO usar para texto sobre parchment (2,3:1) */
+  --saffron: 141 92 17; /* #8d5c11 — valor/texto técnico sobre parchment (5,29:1).
+                          #a36a14 media 4,20:1 sobre parchment (falha AA); segue em --chart-saffron */
+
+  /* ---- Acento por tenant — DEFAULT = Ciano Técnico VDC (§3) ----
+     Sobrescritas em runtime pelo provider de tema (T-85). */
+  --accent-50: 230 247 247; /* #e6f7f7 */
+  --accent-300: 34 184 181; /* #22B8B5 — nav ativa sobre Forest Ink (≥4,5:1) */
+  --accent-500: 34 184 181; /* #22B8B5 — borda / anel de foco (≥3:1) */
+  --accent-700: 11 111 108; /* #0b6f6c — links / ação sobre parchment (≥4,5:1) */
+  --accent-900: 8 63 61; /* #083f3d */
+
+  /* ---- Status — FIXO, nunca sobrescrito por tenant ----
+     Os `*-bg` da DS são rgba sobre parchment; aqui vão ACHATADOS em canais
+     porque são sempre pintados sobre o canvas (chip contido). */
+  --status-ok-text: 0 61 61; /* #003d3d */
+  --status-ok-dot: 25 185 180; /* #19B9B4 */
+  --status-ok-bg: 222 228 224; /* rgba(0,61,61,.10) sobre parchment */
+  --status-warn-text: 141 92 17; /* #8d5c11 — 4,57:1 sobre o chip (#a36a14 dava 3,86:1) */
+  --status-warn-dot: 215 168 74; /* #D7A84A */
+  --status-warn-bg: 237 229 215; /* rgba(163,106,20,.12) sobre parchment */
+  --status-block-text: 142 42 36; /* #8E2A24 */
+  --status-block-dot: 179 53 46; /* #B3352E */
+  --status-block-bg: 240 227 222; /* rgba(179,53,46,.10) sobre parchment */
+  --status-draft-text: 69 82 82; /* #455252 — 6,9:1 sobre o chip (#6a7878 dava 3,9:1) */
+  --status-draft-dot: 136 148 148; /* #889494 */
+  --status-draft-bg: 236 234 228; /* #eceae4 */
+
+  /* ---- Pastéis de seção (D22) — taxonomia; só em card contido ---- */
+  --section-overview: 228 247 249; /* #e4f7f9 mint — Visão geral */
+  --section-chain: 248 251 231; /* #f8fbe7 lime — Cadeia produtiva */
+  --section-lab: 225 225 250; /* #e1e1fa lavender — Controle tecnológico */
+  --section-registry: 252 242 254; /* #fcf2fe blush — Cadastros */
+  --support-buttercream: 255 243 194; /* #fff3c2 — faixa de contexto admin */
+  --support-sage: 239 245 206; /* #eff5ce */
+  --support-petal: 253 229 255; /* #fde5ff */
+
+  /* ---- Camada de dado — multicor categórico (D26) ----
+     Todo gráfico tem equivalente tabular. */
+  --chart-forest: 42 78 28; /* #2a4e1c */
+  --chart-teal: 0 61 61; /* #003d3d */
+  --chart-olive: 81 92 11; /* #515c0b */
+  --chart-plum: 122 34 81; /* #7a2251 */
+  --chart-saffron: 163 106 20; /* #a36a14 */
+  --chart-iris: 101 46 163; /* #652ea3 */
+  --chart-cyan: 34 184 181; /* #22B8B5 */
+  --chart-lichen: 92 112 112; /* #5c7070 */
+
+  /* ---- Alpha EMBUTIDA (rgba) — usadas sem slash, var() direto ---- */
+  --data-border: rgba(0, 31, 31, 0.12); /* borda REAL de tabela/grade/carta */
+  --state-hover: rgba(0, 31, 31, 0.04); /* state layer hover 4% */
+  --state-press: rgba(0, 31, 31, 0.08); /* state layer press 8% */
+
+  /* ---- Gradiente halo (D23) — SÓ login e loader de marca ---- */
+  --halo: radial-gradient(
+    circle,
+    rgb(191, 241, 245) 32%,
+    rgb(169, 235, 169) 64%,
+    rgb(103, 226, 235)
+  );
+
+  /* --------------------------------------------------------------------------
+   * :root — utilitários Studio sem <alpha-value> (ver cabeçalho — camada
+   * COMPAT removida em T-89, 2026-08-24)
+   * ------------------------------------------------------------------------ */
+
+  /* Bordas sutis — alpha embutida, var() direto (sem slash) */
+  --border-subtle: var(--data-border);
+  --border-input: rgba(0, 31, 31, 0.15);
+
+  /* Hover de linha/card — cor própria, nunca foi alias de token Studio */
+  --hover-row: 237 237 234; /* state-hover achatado sobre parchment */
+  --hover-card-alt: 236 234 228; /* #eceae4 */
+
+  /* CSS-only (hex, sem canal) */
+  --bg-operacional: #f7f6f2; /* parchment */
+  --admin-sidebar: #001f1f; /* forest ink */
+  --tooltip-bg: #001f1f; /* TipBasic — balão escuro */
+}
+
+/* ----------------------------------------------------------------------------
+ * DARK (D10) — pares declarados, não desenhados nem validados. A flag que
+ * liga `data-theme="dark"` não existe ainda; o bloco existe para que um token
+ * novo nasça sempre em par, como a DS exige.
+ * -------------------------------------------------------------------------- */
+
+:root[data-theme="dark"] {
+  --parchment: 10 22 22; /* #0a1616 */
+  --paper: 15 31 31; /* #0f1f1f */
+  --forest-ink: 238 242 240; /* #eef2f0 */
+  --forest-ink-hover: 210 216 214;
+  --lichen: 159 176 174; /* #9fb0ae */
+  --stone: 138 153 151; /* #8a9997 */
+  --mist: 111 125 123; /* #6f7d7b */
+  --slate: 43 58 58; /* #2b3a3a */
+  --meadow: 159 224 122; /* #9fe07a */
+  --saffron: 215 168 74; /* #d7a84a */
+  --accent-300: 47 210 206; /* #2fd2ce */
+  --accent-500: 34 184 181; /* #22B8B5 */
+  --accent-700: 86 214 210; /* #56d6d2 — claro para AA sobre canvas escuro */
+  --status-ok-text: 95 214 209; /* #5fd6d1 */
+  --status-warn-text: 226 186 99; /* #e2ba63 */
+  --status-block-text: 232 134 127; /* #e8867f */
+  --section-overview: 15 45 48; /* #0f2d30 */
+  --section-chain: 36 42 16; /* #242a10 */
+  --section-lab: 34 34 58; /* #22223a */
+  --section-registry: 44 24 50; /* #2c1832 */
+  --data-border: rgba(238, 242, 240, 0.14);
+  --state-hover: rgba(255, 255, 255, 0.05);
+  --state-press: rgba(255, 255, 255, 0.1);
+}
+
+/* ----------------------------------------------------------------------------
+ * Defaults globais
+ * -------------------------------------------------------------------------- */
+
+html {
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+  color: rgb(var(--forest-ink));
+  background-color: var(--bg-operacional);
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ----------------------------------------------------------------------------
+ * @layer components — primitivas da Lattice
+ * -------------------------------------------------------------------------- */
+
+@layer components {
+  /* Numerais tabulares obrigatórios em qualquer dado (§9.6). */
+  .tnum,
+  table td,
+  .kpi-value,
+  .grid-cell {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Elevação Lattice (D25): pilha de 4% em 5 camadas + anel de 1px que
+     SUBSTITUI a borda. Card usa isto; dado NÃO (ver .data-border). */
+  .elev-lattice {
+    box-shadow:
+      0 12px 12px -6px rgba(0, 31, 31, 0.04),
+      0 6px 6px -3px rgba(0, 31, 31, 0.04),
+      0 3px 3px -1.5px rgba(0, 31, 31, 0.04),
+      0 1px 1px -0.5px rgba(0, 31, 31, 0.08),
+      0 0 0 1px rgba(0, 31, 31, 0.04);
+  }
+
+  /* Exceção declarada: em tabela/grade/carta a LINHA É INFORMAÇÃO — borda
+     real de 1px, zero sombra. */
+  .data-border {
+    border: 1px solid var(--data-border);
+    box-shadow: none;
+  }
+
+  /* Botão pílula (D20) — par preenchido + contornado. O preenchido é SEMPRE
+     Forest Ink, nunca o acento do tenant. */
+  .btn {
+    border-radius: 29px;
+    font-weight: 500;
+    padding: 13px 18px;
+    /* T-159 fatia 2: tato físico no toque — o botão "afunda" 2% no
+       :active. Propriedade `scale` (Transforms L2) compõe com qualquer
+       transform utilitário; reduced-motion desliga via guard global. */
+    transition:
+      background 150ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      scale 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .btn:active {
+    scale: 0.98;
+  }
+  .btn-fill {
+    background: rgb(var(--forest-ink));
+    color: rgb(var(--parchment));
+  }
+  .btn-fill:hover {
+    background: rgb(var(--forest-ink-hover));
+  }
+  .btn-outline {
+    background: transparent;
+    color: rgb(var(--forest-ink));
+    border: 1.5px solid rgb(var(--forest-ink));
+  }
+  .btn-sm {
+    padding: 8px 14px;
+  }
+
+  /* Category Pill Badge (D21) — Meadow é EXCLUSIVO deste componente. */
+  .pill-category {
+    background: rgb(var(--meadow));
+    color: rgb(var(--forest-ink));
+    border-radius: 22px;
+    padding: 4px 12px;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 11px;
+    letter-spacing: 0.88px;
+    text-transform: uppercase;
+    box-shadow: 0 0 0 1px rgba(0, 31, 31, 0.12);
+  }
+
+  /* T-80: estado "travada (hachura sutil)" da grade de ficha — distinto do
+   * cinza plano de somente-leitura (ficha terminal). Listras diagonais em
+   * tinta forest a 6% sobre parchment, DS §Grade linha 493/622-624. */
+  .grade-cell-travado {
+    background-color: rgb(var(--parchment));
+    background-image: repeating-linear-gradient(
+      45deg,
+      rgb(var(--forest-ink) / 0.06) 0px,
+      rgb(var(--forest-ink) / 0.06) 1px,
+      transparent 1px,
+      transparent 6px
+    );
+  }
+
+  /* Loader de marca (§6.3 do DS Brief — "anéis do testemunho sobre o halo",
+     só em carga de tela cheia). Pulso viaja anel a anel via animation-delay
+     escalonado (ver BrandIcon `animated`) — não é giro genérico de spinner,
+     é a metáfora dos estratos "acordando" de fora pra dentro. Mesma curva
+     `ease-out cubic-bezier(.2,.8,.2,1)` do resto do motion (§4.3, D-motion);
+     `prefers-reduced-motion` já desliga toda animação globalmente (acima). */
+  @keyframes brand-loader-ring {
+    0%,
+    100% {
+      opacity: 0.3;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+  .brand-loader-ring {
+    animation: brand-loader-ring 1.6s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+    transform-origin: 22px 22px;
+  }
+
+  /* ---- T-159 (2026-09-22): entradas de página/painel/overlay (§4.3 D-motion).
+     Mesma curva lattice do resto do motion, sem mola. Durações embutidas na
+     animation — os tokens `duration-state/panel` do tailwind.config são para
+     `transition-*`, não `animation-*`. Entrada apenas (v1): Radix desmonta o
+     dialog no fechamento; exit animado exigiria forceMount e fica para a
+     fatia 2 se o passe visual pedir. O `panel-enter` anima a propriedade
+     `scale` (CSS Transforms L2), NÃO `transform` — assim compõe com os
+     utilitários `-translate-x-1/2 -translate-y-1/2` de centralização dos
+     dialogs Radix em vez de sobrescrevê-los. `prefers-reduced-motion`
+     desliga tudo via guard global (acima). */
+  @keyframes page-enter {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  .animate-page-enter {
+    animation: page-enter 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  @keyframes overlay-enter {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  .animate-overlay-enter {
+    animation: overlay-enter 150ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  @keyframes panel-enter {
+    from {
+      opacity: 0;
+      scale: 0.98;
+    }
+    to {
+      opacity: 1;
+      scale: 1;
+    }
+  }
+  .animate-panel-enter {
+    animation: panel-enter 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  /* T-159 fatia 2 — snackbar sobe de baixo (translate Y via propriedade
+     `translate`, Transforms L2: compõe com o `-translate-x-1/2` de
+     centralização do elemento em vez de sobrescrevê-lo). Entrada-only v1:
+     a fila FIFO desmonta o item ao expirar; exit fade exigiria estado
+     "saindo" no provider — só se o passe visual pedir. */
+  @keyframes snackbar-enter {
+    from {
+      opacity: 0;
+      translate: 0 12px;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+  .animate-snackbar-enter {
+    animation: snackbar-enter 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  /* T-159 fatia 4 — a régua de tendência "desenha" da esquerda para a direita
+     DEPOIS que o valor do KPI assenta: o atraso de 400ms espelha
+     `KPI_COUNT_UP_MS` (KpiValorAnimado). Só entra em card com `valorAnimado`;
+     sem a prop a tendência aparece direto, como sempre apareceu. */
+  @keyframes regua-enter {
+    from {
+      opacity: 0;
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      opacity: 1;
+      clip-path: inset(0 0 0 0);
+    }
+  }
+  .animate-regua-enter {
+    animation: regua-enter 220ms cubic-bezier(0.2, 0.8, 0.2, 1) 400ms both;
+  }
+}
+
+/* ----------------------------------------------------------------------------
+ * Foco — anel do acento do tenant, 2px, offset 2px (WCAG 2.2 AA).
+ * Fora de @layer para vencer utilitários de outline.
+ * -------------------------------------------------------------------------- */
+
+:focus-visible {
+  outline: 2px solid rgb(var(--accent-500));
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ----------------------------------------------------------------------------
+ * Impressão de etiqueta (QR de equipamento, 2026-08-24): só a .print-area
+ * sai na folha — o resto da tela fica invisível (layout preservado, sem
+ * saltos de reflow antes do print). Botões do modal ficam fora (print:hidden).
+ * ---------------------------------------------------------------------------- */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
+  .print-area {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: white;
+  }
+}
+
+/* ----------------------------------------------------------------------------
+ * T-263 — controles do MapLibre (zoom, bússola) com 44 px em tela de toque.
+ * Os botões padrão têm 29 px; em campo o dedo erra. Só para ponteiro grosso,
+ * o desktop continua com o tamanho da biblioteca.
+ * -------------------------------------------------------------------------- */
+@media (pointer: coarse) {
+  /* Botão pílula (D20): 44 px de altura mínima no toque; o padding do desktop não muda. */
+  .btn,
+  .btn-sm {
+    min-height: 44px;
+  }
+  /* dois seletores: o CSS do MapLibre carrega depois deste e ganharia o empate */
+  .maplibregl-ctrl.maplibregl-ctrl-group button {
+    width: 44px;
+    height: 44px;
+  }
+}

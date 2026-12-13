@@ -1,0 +1,573 @@
+/**
+ * FichaPdfDocument — PDF genérico data-driven para Ficha (T-40.C).
+ *
+ * Renderiza a partir do FichaSpec + FichaDetalheRow, sem lógica FE-específica.
+ *
+ * Estrutura (espelha spec §8):
+ *   1. Header com o nome do produto + unique_id + fe_code + titulo spec.
+ *   2. Identificação (unidade/obra/rodovia/estaca/contrato).
+ *   3. Datas (coleta/ensaio) + responsáveis.
+ *   4. Resultados principais (outputs_principais do spec).
+ *   5. Bandas (agruparPorBanda) — inputs + outputs por prefixo.
+ *   6. Auditoria (criado_por/validado_por/status/parecer).
+ *
+ * **Por que genérico:** Wave 1 tem 7 FEs com 100+ campos cada. Fazer
+ * layout PDF por-FE seria 7× o trabalho para a mesma fidelidade visual.
+ * A versão genérica cobre 80% do caso de uso (relatório de auditoria);
+ * Excel template-based cobre os 20% restantes (relatório oficial para
+ * fiscalização com fidelidade total ao .xlsx legado).
+ *
+ * **Spec referência:** SPECS-Pavicycle.studio.md §M5-Fichas §8.
+ *
+ * **T-40.C (2026-08-05).**
+ */
+
+import React from "react";
+import {
+  Document,
+  Page,
+  View,
+  Text,
+  Image,
+  StyleSheet,
+  Font,
+} from "@react-pdf/renderer";
+import type { FichaSpec } from "@/lib/domain/ficha_catalogo/_types";
+import type { FichaDetalheRow } from "@/lib/ficha/schema";
+import {
+  prefixToBanda,
+  type BandaGrupo,
+} from "@/lib/domain/ficha_catalogo/_bandas";
+import type { Campo } from "@/lib/domain/ficha_catalogo/_types";
+import { FICHA_STATUS_LABEL } from "@/lib/ficha/status";
+import { palavraDaSaida, rotuloDaSaida } from "@/lib/domain/ficha_catalogo/_rotulos";
+import { FICHA_PARECER_LABEL } from "@/lib/ficha/status";
+import { CHART_COLORS } from "@/lib/theme/chart-colors";
+import { ENDOSSO_FABRICANTE, NOME_PRODUTO } from "@/lib/brand";
+import { montarTabelaLogPdf, type TabelaLogPdf } from "./tabela_log";
+
+// ----------------------------------------------------------------------------
+// Helpers (pure — testáveis sem React)
+// ----------------------------------------------------------------------------
+
+/**
+ * Agrupa campos por banda (prefixo) — para o PDF fica em ordem:
+ *   1. Cabeçalho (atributos sem prefixo)
+ *   2. Demais bandas em ordem de primeiro-aparecimento no spec.
+ *
+ * Diferente do GradeFicha (que colapsa), o PDF mostra todas as bandas
+ * sempre (output final = relatório estático).
+ */
+export function agruparPorBandaPDF(
+  atributos: readonly Campo[],
+  resultadoBruto: readonly Campo[]
+): readonly BandaGrupo[] {
+  const grupos: BandaGrupo[] = [];
+  const pushCampo = (campo: Campo) => {
+    const banda = prefixToBanda(campo.name);
+    let g = grupos.find((x) => x.banda === banda);
+    if (!g) {
+      g = { banda, campos: [] };
+      grupos.push(g);
+    }
+    g = { banda, campos: [...g.campos, campo] };
+    grupos[grupos.findIndex((x) => x.banda === banda)] = g;
+  };
+  // Campo `oculto` é dado do sistema (ex.: UUID da FE02 de referência): não entra no laudo.
+  for (const a of atributos) if (!a.oculto) pushCampo(a);
+  for (const r of resultadoBruto) if (!r.oculto) pushCampo(r);
+  // Cabeçalho primeiro (estável).
+  grupos.sort((a, b) => {
+    if (a.banda === "Cabeçalho") return -1;
+    if (b.banda === "Cabeçalho") return 1;
+    return 0;
+  });
+  return grupos;
+}
+
+const ISO_DATA = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:?\d{2})?)?$/;
+
+/**
+ * Formata valor para exibição compacta no PDF.
+ * Números: até 4 casas decimais sem trailing zeros.
+ */
+export function formatarValorPDF(value: unknown): string {
+  if (value === null || value === undefined || value === "") return "—";
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) return "—";
+    return String(Number(value.toFixed(4)));
+  }
+  if (typeof value === "boolean") return value ? "Sim" : "Não";
+  // T-247: data ISO solta (atributo de data) sai em dd/mm/aaaa, como o resto do laudo.
+  if (typeof value === "string" && ISO_DATA.test(value)) return formatarData(value);
+  if (typeof value === "string") return value;
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
+}
+
+/**
+ * Atributos que o laudo já mostra em "Identificação" e "Datas" (T-247): a banda "Detalhes" não os repete.
+ * Só some o que tem exatamente o mesmo valor da coluna da ficha; se diferirem, os dois aparecem.
+ */
+const COLUNAS_DO_CABECALHO = [
+  "obra",
+  "contrato",
+  "rodovia",
+  "pista",
+  "faixa",
+  "data_coleta",
+  "data_ensaio",
+] as const;
+
+function normalizarParaComparar(valor: unknown): string {
+  const t = String(valor ?? "").trim();
+  return ISO_DATA.test(t) ? t.slice(0, 10) : t;
+}
+
+export function camposRepetidosNoCabecalho(ficha: FichaDetalheRow): ReadonlySet<string> {
+  const atributos = ficha.atributos ?? {};
+  const repetidos = new Set<string>();
+  for (const nome of COLUNAS_DO_CABECALHO) {
+    const coluna = normalizarParaComparar((ficha as unknown as Record<string, unknown>)[nome]);
+    if (coluna !== "" && normalizarParaComparar(atributos[nome]) === coluna) repetidos.add(nome);
+  }
+  return repetidos;
+}
+
+/**
+ * Formata data ISO para pt-BR (dd/mm/aaaa).
+ */
+export function formatarData(isoStr: string | null): string {
+  if (!isoStr) return "—";
+  const d = new Date(isoStr);
+  // `new Date('not-a-date')` não lança — retorna Date com getTime()=NaN.
+  if (Number.isNaN(d.getTime())) return isoStr;
+  return d.toLocaleDateString("pt-BR");
+}
+
+// ----------------------------------------------------------------------------
+// Estilos
+// ----------------------------------------------------------------------------
+
+// T-89 (rebranding): paleta Lattice via CHART_COLORS — react-pdf não lê CSS
+// var (mesma restrição do Recharts), então os hex vêm da fonte única em
+// lib/theme/chart-colors.ts em vez de repetir o teal do tema antigo aqui.
+const styles = StyleSheet.create({
+  page: {
+    padding: 32,
+    fontSize: 9,
+    fontFamily: "Helvetica",
+    color: CHART_COLORS.forestInk,
+  },
+  headerRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    borderBottomWidth: 2,
+    borderBottomColor: CHART_COLORS.forestInk,
+    paddingBottom: 8,
+    marginBottom: 12,
+  },
+  headerLeft: { flexDirection: "column", gap: 2 },
+  // T-100: bounding box fixo (aspect ratio preservado via objectFit) — logos
+  // de cliente variam muito de proporção, não dá pra confiar no intrínseco.
+  logo: { width: 100, height: 32, objectFit: "contain", marginBottom: 2 },
+  headerRight: { flexDirection: "column", alignItems: "flex-end", gap: 2 },
+  brand: { fontSize: 16, fontFamily: "Helvetica-Bold", color: CHART_COLORS.forestInk },
+  subtitle: { fontSize: 8, color: CHART_COLORS.lichen },
+  uniqueId: {
+    fontFamily: "Helvetica-Bold",
+    fontSize: 10,
+    color: CHART_COLORS.forestInk,
+  },
+  // Category Pill Badge (DS D21) — Meadow é EXCLUSIVO deste papel.
+  feCode: {
+    fontFamily: "Helvetica-Bold",
+    fontSize: 8,
+    color: CHART_COLORS.forestInk,
+    backgroundColor: CHART_COLORS.meadow,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 2,
+  },
+  titleSection: {
+    marginBottom: 12,
+  },
+  title: {
+    fontSize: 14,
+    fontFamily: "Helvetica-Bold",
+    color: CHART_COLORS.forestInk,
+    marginBottom: 2,
+  },
+  norma: { fontSize: 8, color: CHART_COLORS.lichen, fontStyle: "italic" },
+  section: { marginBottom: 10 },
+  sectionTitle: {
+    fontSize: 9,
+    fontFamily: "Helvetica-Bold",
+    color: CHART_COLORS.forestInk,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+    marginBottom: 4,
+    borderBottomWidth: 1,
+    borderBottomColor: CHART_COLORS.dataBorder,
+    paddingBottom: 2,
+  },
+  row: {
+    flexDirection: "row",
+    paddingVertical: 2,
+    borderBottomWidth: 0.5,
+    borderBottomColor: CHART_COLORS.dataBorder,
+  },
+  label: {
+    flex: 1,
+    color: CHART_COLORS.stone,
+    fontFamily: "Helvetica",
+  },
+  value: {
+    flex: 1,
+    color: CHART_COLORS.forestInk,
+    fontFamily: "Helvetica-Bold",
+    textAlign: "right",
+  },
+  grid2: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 4,
+  },
+  gridItem: {
+    flexGrow: 1,
+    minWidth: "48%",
+    borderWidth: 0.5,
+    borderColor: CHART_COLORS.dataBorder,
+    padding: 4,
+    borderRadius: 2,
+  },
+  gridLabel: {
+    fontSize: 7,
+    color: CHART_COLORS.lichen,
+    textTransform: "uppercase",
+    letterSpacing: 0.3,
+  },
+  gridValue: {
+    fontSize: 11,
+    fontFamily: "Helvetica-Bold",
+    color: CHART_COLORS.forestInk,
+    marginTop: 1,
+  },
+  outputRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingVertical: 3,
+    borderBottomWidth: 0.5,
+    borderBottomColor: CHART_COLORS.dataBorder,
+  },
+  outputLabel: { color: CHART_COLORS.stone, flex: 1 },
+  outputValue: {
+    fontFamily: "Helvetica-Bold",
+    color: CHART_COLORS.forestInk,
+    textAlign: "right",
+    minWidth: "30%",
+  },
+  bandaHeader: {
+    backgroundColor: CHART_COLORS.parchment,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    fontFamily: "Helvetica-Bold",
+    fontSize: 8,
+    color: CHART_COLORS.forestInk,
+    marginTop: 6,
+    marginBottom: 2,
+    borderRadius: 2,
+  },
+  pageLandscape: {
+    padding: 32,
+    paddingBottom: 48,
+    fontSize: 8,
+    fontFamily: "Helvetica",
+    color: CHART_COLORS.forestInk,
+  },
+  tabela: { marginTop: 2 },
+  tabelaCabecalho: {
+    flexDirection: "row",
+    backgroundColor: CHART_COLORS.parchment,
+    borderBottomWidth: 1,
+    borderBottomColor: CHART_COLORS.dataBorder,
+  },
+  tabelaLinha: {
+    flexDirection: "row",
+    borderBottomWidth: 0.5,
+    borderBottomColor: CHART_COLORS.dataBorder,
+  },
+  tabelaTh: { flex: 1, padding: 3, fontSize: 6.5, fontFamily: "Helvetica-Bold" },
+  tabelaTd: { flex: 1, padding: 3, fontSize: 7 },
+  tabelaTdReprovado: { color: CHART_COLORS.blockDark, fontFamily: "Helvetica-Bold" },
+  footer: {
+    position: "absolute",
+    bottom: 16,
+    left: 32,
+    right: 32,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    borderTopWidth: 0.5,
+    borderTopColor: CHART_COLORS.dataBorder,
+    paddingTop: 4,
+    fontSize: 7,
+    color: CHART_COLORS.mist,
+  },
+});
+
+// ----------------------------------------------------------------------------
+// Documento
+// ----------------------------------------------------------------------------
+
+export interface FichaPdfDocumentProps {
+  readonly spec: FichaSpec;
+  readonly ficha: FichaDetalheRow;
+  /**
+   * Nome do cliente dono do laudo. Vem do `tenant` da ficha, nunca de
+   * constante — até 2026-08-20 o cabeçalho tinha o nome de uma empresa
+   * fixo no código, o que fazia o documento assinado de QUALQUER
+   * cliente sair com o nome dessa empresa. Opcional só para não quebrar
+   * chamada antiga; sem valor, o cabeçalho omite a linha em vez de chutar.
+   */
+  readonly tenantNome?: string;
+  /**
+   * Data URI (`data:image/...;base64,...`) da logo do tenant (T-100).
+   * SEMPRE data URI, nunca URL remota — `renderPdf` já resolveu os bytes
+   * antes de montar o documento, então o `<Image>` do react-pdf nunca
+   * depende de rede durante a renderização (uma URL de logo fora do ar
+   * quebraria TODO laudo do cliente, não só a exibição da logo).
+   */
+  readonly tenantLogoUrl?: string;
+  /** Código (não o UUID) da FE02 de referência da FE04, resolvido no servidor. */
+  readonly fe02RefCodigo?: string;
+}
+
+export function FichaPdfDocument({
+  spec,
+  ficha,
+  tenantNome,
+  tenantLogoUrl,
+  fe02RefCodigo,
+}: FichaPdfDocumentProps) {
+  const atributos = spec.atributos;
+  const resultadoBruto = spec.resultado_bruto;
+  const resultadoCalc = ficha.resultado_calc ?? {};
+  const atributosValues = ficha.atributos ?? {};
+  const brutoValues = ficha.resultado_bruto ?? {};
+  const repetidos = camposRepetidosNoCabecalho(ficha);
+  const grupos = agruparPorBandaPDF(atributos, resultadoBruto)
+    .map((g) => ({ ...g, campos: g.campos.filter((c) => !repetidos.has(c.name)) }))
+    .filter((g) => g.campos.length > 0);
+  const outputsPrincipais = spec.outputs_principais ?? [];
+  // T-247: cada ficha de log (FE04 furos, FE18, FE21, FE24) vira uma tabela em página paisagem.
+  const contextoLog = { ...atributosValues, ...brutoValues, ...resultadoCalc };
+  const tabelasLog = resultadoBruto
+    .filter((c) => c.tipo === "table_log_rows" && !c.oculto)
+    .map((campo) => ({
+      campo,
+      tabela: montarTabelaLogPdf(campo, brutoValues[campo.name], contextoLog, ficha.limites_aplicados ?? {}),
+    }))
+    .filter((t) => t.tabela.linhas.length > 0);
+  const tabelaDoCampo = (nome: string) => tabelasLog.find((t) => t.campo.name === nome)?.tabela;
+
+  return (
+    <Document
+      title={`Ficha ${ficha.codigo_exibicao ?? ficha.unique_id ?? ficha.fe_code} — ${spec.titulo}`}
+      author={NOME_PRODUTO}
+      subject={spec.norma_principal}
+    >
+      <Page size="A4" style={styles.page}>
+        {/* Header — o cliente vem primeiro: o laudo é dele. Estrata.Studio
+            e o fabricante (vdc.studio) assinam embaixo, como endosso (DS §7 impressão). */}
+        <View style={styles.headerRow}>
+          <View style={styles.headerLeft}>
+            {tenantLogoUrl && <Image src={tenantLogoUrl} style={styles.logo} />}
+            {tenantNome && <Text style={styles.brand}>{tenantNome}</Text>}
+            <Text style={styles.subtitle}>
+              {ENDOSSO_FABRICANTE}
+            </Text>
+            <Text style={styles.subtitle}>Controle tecnológico de pavimento</Text>
+          </View>
+          <View style={styles.headerRight}>
+            <Text style={styles.feCode}>{ficha.fe_code}{ficha.variante ? ` · ${ficha.variante}` : ""}</Text>
+            <Text style={styles.uniqueId}>{ficha.codigo_exibicao ?? ficha.unique_id ?? `Ficha ${ficha.fe_code}`}</Text>
+            <Text style={styles.subtitle}>v{ficha.versao} · {FICHA_STATUS_LABEL[ficha.status]}</Text>
+          </View>
+        </View>
+
+        {/* Título da FE */}
+        <View style={styles.titleSection}>
+          <Text style={styles.title}>{spec.titulo}</Text>
+          <Text style={styles.norma}>Norma: {spec.norma_principal}</Text>
+        </View>
+
+        {/* Identificação */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Identificação</Text>
+          <ItemRow label="Unidade" value={ficha.unidade} />
+          <ItemRow label="Obra" value={ficha.obra} />
+          <ItemRow label="Rodovia" value={ficha.rodovia ?? "—"} />
+          <ItemRow label="Estaca / km" value={ficha.estaca_km} />
+          <ItemRow label="Contrato" value={ficha.contrato} />
+          {ficha.pista && <ItemRow label="Pista" value={ficha.pista} />}
+          {ficha.faixa && <ItemRow label="Faixa" value={ficha.faixa} />}
+          {fe02RefCodigo && <ItemRow label="FE02 de referência" value={fe02RefCodigo} />}
+          {ficha.registro_num && (
+            <ItemRow label="Registro" value={ficha.registro_num} />
+          )}
+        </View>
+
+        {/* Datas + Responsáveis */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Datas & Responsáveis</Text>
+          <ItemRow label="Data coleta" value={formatarData(ficha.data_coleta)} />
+          <ItemRow label="Data ensaio" value={formatarData(ficha.data_ensaio)} />
+          {ficha.coletado_por && (
+            <ItemRow label="Coletado por" value={ficha.coletado_por} />
+          )}
+          {ficha.ensaiado_por && (
+            <ItemRow label="Ensaiado por" value={ficha.ensaiado_por} />
+          )}
+          {ficha.validado_por && (
+            <ItemRow label="Validado por" value={ficha.validado_por} />
+          )}
+          {ficha.validado_em && (
+            <ItemRow label="Validado em" value={formatarData(ficha.validado_em)} />
+          )}
+          {ficha.parecer && (
+            <ItemRow label="Parecer" value={FICHA_PARECER_LABEL[ficha.parecer]} />
+          )}
+        </View>
+
+        {/* Resultados principais */}
+        {outputsPrincipais.length > 0 && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Resultados principais</Text>
+            {outputsPrincipais.map((name) => {
+              const value = resultadoCalc[name];
+              return (
+                <View
+                  key={name}
+                  style={styles.outputRow}
+                  wrap={false}
+                >
+                  <Text style={styles.outputLabel}>
+                    {rotuloDaSaida(spec, name)}
+                  </Text>
+                  <Text style={styles.outputValue}>
+                    {palavraDaSaida(name, value) ?? formatarValorPDF(value)}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+        )}
+
+        {/* Bandas (inputs) */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Detalhes do ensaio</Text>
+          {grupos.map((grupo) => (
+            <View key={grupo.banda} wrap={false}>
+              <Text style={styles.bandaHeader}>{grupo.banda}</Text>
+              {grupo.campos.map((campo) => {
+                const valor =
+                  campo.name in atributosValues
+                    ? atributosValues[campo.name]
+                    : campo.name in brutoValues
+                    ? brutoValues[campo.name]
+                    : campo.name in resultadoCalc
+                    ? resultadoCalc[campo.name]
+                    : null;
+                const log = campo.tipo === "table_log_rows";
+                const resumoLog = tabelaDoCampo(campo.name)
+                  ? `${tabelaDoCampo(campo.name)?.linhas.length} registro(s), na tabela do fim do laudo`
+                  : "Nenhum registro";
+                return (
+                  <View key={campo.name} style={styles.row}>
+                    <Text style={styles.label}>{campo.label}</Text>
+                    <Text style={styles.value}>
+                      {log ? resumoLog : palavraDaSaida(campo.name, valor) ?? formatarValorPDF(valor)}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          ))}
+        </View>
+
+        {/* Footer */}
+        <View style={styles.footer} fixed>
+          <Text>
+            {NOME_PRODUTO} · {ficha.codigo_exibicao ?? ficha.unique_id ?? ficha.id}
+            {ficha.codigo_exibicao && ficha.unique_id ? ` (ref. interna: ${ficha.unique_id})` : ""}
+            {" "}· v{ficha.versao}
+          </Text>
+          <Text render={({ pageNumber, totalPages }) =>
+            `${pageNumber} / ${totalPages}`
+          } />
+        </View>
+      </Page>
+      {tabelasLog.map(({ campo, tabela }) => paginaTabelaLog(campo, tabela, ficha))}
+    </Document>
+  );
+}
+
+/**
+ * Página em paisagem com a tabela de um campo de log (T-247). Função, não componente: o laudo roda em
+ * `paraElementoDoReactPdf`, que resolve componentes de função sem hooks; aqui devolve o `<Page>` direto.
+ * O cabeçalho da tabela é `fixed`: repete em toda página quando as linhas passam de uma folha.
+ */
+function paginaTabelaLog(campo: Campo, tabela: TabelaLogPdf, ficha: FichaDetalheRow) {
+  return (
+    <Page key={campo.name} size="A4" orientation="landscape" style={styles.pageLandscape}>
+      <Text style={styles.sectionTitle}>
+        {campo.label} — {ficha.codigo_exibicao ?? ficha.unique_id ?? ficha.fe_code}
+      </Text>
+      <View style={styles.tabela}>
+        <View style={styles.tabelaCabecalho} fixed>
+          {tabela.colunas.map((rotulo, i) => (
+            <Text key={i} style={styles.tabelaTh}>
+              {rotulo}
+            </Text>
+          ))}
+        </View>
+        {tabela.linhas.map((linha, r) => (
+          <View key={r} style={styles.tabelaLinha} wrap={false}>
+            {linha.map((texto, c) => (
+              <Text
+                key={c}
+                style={texto === "Reprovado" ? [styles.tabelaTd, styles.tabelaTdReprovado] : styles.tabelaTd}
+              >
+                {texto}
+              </Text>
+            ))}
+          </View>
+        ))}
+      </View>
+      <View style={styles.footer} fixed>
+        <Text>
+          {NOME_PRODUTO} · {ficha.codigo_exibicao ?? ficha.unique_id ?? ficha.id} · v{ficha.versao}
+        </Text>
+        <Text render={({ pageNumber, totalPages }) => `${pageNumber} / ${totalPages}`} />
+      </View>
+    </Page>
+  );
+}
+
+interface ItemRowProps {
+  readonly label: string;
+  readonly value: string;
+}
+
+function ItemRow({ label, value }: ItemRowProps) {
+  return (
+    <View style={styles.row}>
+      <Text style={styles.label}>{label}</Text>
+      <Text style={styles.value}>{value}</Text>
+    </View>
+  );
+}

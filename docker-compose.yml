@@ -1,0 +1,54 @@
+# Windows/Docker Desktop. No servidor de dev use docker-compose.server.yml.
+# Estrata.Studio — docker-compose (frontend Next.js dev)
+# Backend é o Neon (Postgres + Data API + Managed Better Auth) e o R2 — serviços
+# gerenciados, nada a orquestrar aqui. Postgres local só para migrations/suíte
+# RLS: `npm run db:local:up` (app/package.json).
+#
+# Uso:
+#   docker compose up -d --build    # sobe em background (rebuild na 1a vez ~2 min)
+#   docker compose logs -f web      # acompanha logs do Next.js
+#   docker compose down             # para o container
+#
+# Restart policy: unless-stopped (sobrevive reboot do Docker Desktop; respeita stop manual)
+#
+# Endereço: http://localhost:3000
+
+services:
+  web:
+    container_name: pavicycle_web
+    build:
+      context: ./app
+      dockerfile: Dockerfile
+    ports:
+      # T-214 C-20: só nesta máquina, não em todas as interfaces da rede.
+      - "127.0.0.1:3000:3000"
+    volumes:
+      # Bind mount do código: mudanças refletem no container (HMR)
+      - ./app:/app
+      # Volume anônimo: preserva node_modules instalado no build (não sobrescreve pelo host)
+      - /app/node_modules
+    # Credenciais do Neon (branch de dev — nunca `main`), R2 e Resend vêm do
+    # mesmo app/.env.local do `npm run dev`; ver app/.env.example.
+    env_file:
+      - ./app/.env.local
+    environment:
+      NEXT_PUBLIC_APP_URL: "http://localhost:3000"
+      # HMR no Docker Desktop Windows
+      WATCHPACK_POLLING: "true"
+      CHOKIDAR_USEPOLLING: "true"
+    extra_hosts:
+      # Garante resolução de host.docker.internal (já padrão no Docker Desktop Windows,
+      # mas explícito para robustez)
+      - "host.docker.internal:host-gateway"
+    # T-40.B (2026-08-03): rodar como root para evitar EACCES no bind mount
+    # Windows — o Next.js dev server precisa escrever em /app/.next/types/
+    # mas o bind mount do Windows não propaga permissions Unix corretamente.
+    # Em produção (Dockerfile separado) usaremos user node sem bind mount.
+    user: root
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:3000/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s

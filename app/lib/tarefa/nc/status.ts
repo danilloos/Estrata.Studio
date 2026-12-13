@@ -1,0 +1,176 @@
+/**
+ * Etapas, origens e disposições da NC (T-218 f1, SPECS §T-218-WeKan §3).
+ *
+ * Fonte única das listas: o CHECK da migration 0115 tem teste de paridade com
+ * estas constantes. Puro (sem `server-only`): a UI e as actions usam a mesma
+ * validação de movimento; o banco repete as travas em trigger.
+ */
+import type { TarefaStatus } from "@/lib/domain/tarefa";
+
+export const ETAPAS_NC = [
+  "aberta",
+  "disposicao",
+  "analise_causa",
+  "acao_corretiva",
+  "verificacao_eficacia",
+  "encerrada",
+  "cancelada",
+] as const;
+export type EtapaNc = (typeof ETAPAS_NC)[number];
+
+/** As 6 colunas sempre visíveis do quadro (D27); cancelada fica oculta. */
+export const ETAPAS_NC_ATIVAS: readonly EtapaNc[] = ETAPAS_NC.filter((e) => e !== "cancelada");
+
+export const ETAPA_NC_LABEL: Record<EtapaNc, string> = {
+  aberta: "Aberta",
+  disposicao: "Disposição",
+  analise_causa: "Análise de causa",
+  acao_corretiva: "Ação corretiva",
+  verificacao_eficacia: "Verificação de eficácia",
+  encerrada: "Encerrada",
+  cancelada: "Cancelada",
+};
+
+/** `tarefa.status` derivado da etapa (trigger no banco faz o mesmo). */
+export const ETAPA_NC_STATUS: Record<EtapaNc, TarefaStatus> = {
+  aberta: "aberta",
+  disposicao: "em_andamento",
+  analise_causa: "em_andamento",
+  acao_corretiva: "em_andamento",
+  verificacao_eficacia: "em_andamento",
+  encerrada: "concluida",
+  cancelada: "cancelada",
+};
+
+export const ORIGENS_NC = [
+  "ficha_reprovada",
+  "inspecao_campo",
+  "auditoria",
+  "reclamacao",
+  "fiscalizacao",
+  "ensaio",
+  "usina",
+  // T-250 6b (DECISÃO-91): recusa na pista e localização da descarga.
+  "descarga",
+  "outra",
+] as const;
+export type OrigemNc = (typeof ORIGENS_NC)[number];
+
+export const ORIGEM_NC_LABEL: Record<OrigemNc, string> = {
+  ficha_reprovada: "Ficha reprovada",
+  inspecao_campo: "Inspeção de campo",
+  auditoria: "Auditoria",
+  reclamacao: "Reclamação",
+  fiscalizacao: "Fiscalização (ANTT/verificador)",
+  ensaio: "Ensaio / controle tecnológico",
+  usina: "Usina",
+  descarga: "Descarga",
+  outra: "Outra",
+};
+
+/** Origens automáticas (ficha reprovada; usina — T-250, DECISÃO-80; descarga — T-250 6b, DECISÃO-91). */
+const ORIGENS_NC_AUTOMATICAS: readonly OrigemNc[] = ["ficha_reprovada", "usina", "descarga"];
+
+/** Origens oferecidas no formulário manual. */
+export const ORIGENS_NC_MANUAIS: readonly OrigemNc[] = ORIGENS_NC.filter((o) => !ORIGENS_NC_AUTOMATICAS.includes(o));
+
+/** Parâmetros da média do lote que podem abrir NC (T-227 S4.4, DECISÃO-65). */
+export const PARAMETROS_NC_MEDIA_LOTE = ["teor", "espessura"] as const;
+export type ParametroNcMediaLote = (typeof PARAMETROS_NC_MEDIA_LOTE)[number];
+
+export const PARAMETRO_NC_MEDIA_LOTE_LABEL: Record<ParametroNcMediaLote, string> = {
+  teor: "teor de ligante",
+  espessura: "espessura",
+};
+
+/** `tarefa_nc.referencia` da NC da média: chave de idempotência por lote + parâmetro. */
+export function referenciaNcMediaLote(ticket: string, parametro: ParametroNcMediaLote): string {
+  return `Lote ${ticket} — média de ${PARAMETRO_NC_MEDIA_LOTE_LABEL[parametro]}`;
+}
+
+/** Título da NC da média: nasce junto com a tarefa, então também acha duplicata se a gravação da referência falhar. */
+export function tituloNcMediaLote(ticket: string, parametro: ParametroNcMediaLote): string {
+  return `NC — lote ${ticket}: média de ${PARAMETRO_NC_MEDIA_LOTE_LABEL[parametro]} fora do critério`;
+}
+
+export function isParametroNcMediaLote(v: unknown): v is ParametroNcMediaLote {
+  return typeof v === "string" && (PARAMETROS_NC_MEDIA_LOTE as readonly string[]).includes(v);
+}
+
+export const DISPOSICOES_NC = ["usar_como_esta", "retrabalhar", "remover_rejeitar"] as const;
+export type DisposicaoNc = (typeof DISPOSICOES_NC)[number];
+
+export const DISPOSICAO_NC_LABEL: Record<DisposicaoNc, string> = {
+  usar_como_esta: "Usar como está",
+  retrabalhar: "Retrabalhar",
+  remover_rejeitar: "Remover / rejeitar",
+};
+
+export function isEtapaNc(v: unknown): v is EtapaNc {
+  return typeof v === "string" && (ETAPAS_NC as readonly string[]).includes(v);
+}
+
+const SEQUENCIA: readonly EtapaNc[] = ETAPAS_NC_ATIVAS;
+
+/**
+ * D11 + P11: avança 1 por vez, volta para qualquer etapa anterior, cancela de
+ * qualquer etapa não final. Encerrada e cancelada são terminais.
+ */
+export function transicaoNcPermitida(de: EtapaNc, para: EtapaNc): boolean {
+  if (de === para || de === "encerrada" || de === "cancelada") return false;
+  if (para === "cancelada") return true;
+  const i = SEQUENCIA.indexOf(de);
+  const j = SEQUENCIA.indexOf(para);
+  return j === i + 1 || j < i;
+}
+
+/** Campos da NC que as travas de saída olham (`tarefa_nc`). */
+export interface DadosNc {
+  disposicao: DisposicaoNc | null;
+  disposicao_justificativa: string | null;
+  causa_raiz: string | null;
+  acao_corretiva: string | null;
+  evidencia_eficacia: string | null;
+  motivo_cancelamento: string | null;
+  migrada: boolean;
+}
+
+export type ResultadoMovimentoNc =
+  | { ok: true }
+  | { ok: false; campo: keyof DadosNc | "etapa"; error: string };
+
+const preenchido = (v: string | null | undefined): boolean => Boolean(v && v.trim().length > 0);
+
+/**
+ * Valida o movimento e os campos exigidos para sair de `de` rumo a `para`.
+ * Só avanço e cancelamento exigem campo; voltar é livre (D11, D26).
+ */
+export function validarMovimentoNc(de: EtapaNc, para: EtapaNc, d: DadosNc): ResultadoMovimentoNc {
+  if (!transicaoNcPermitida(de, para)) {
+    return { ok: false, campo: "etapa", error: "Movimento de etapa não permitido para esta NC." };
+  }
+  if (para === "cancelada") {
+    return preenchido(d.motivo_cancelamento)
+      ? { ok: true }
+      : { ok: false, campo: "motivo_cancelamento", error: "Informe o motivo do cancelamento." };
+  }
+  const avanca = SEQUENCIA.indexOf(para) > SEQUENCIA.indexOf(de);
+  if (!avanca) return { ok: true };
+
+  if (de === "disposicao") {
+    if (!d.disposicao) return { ok: false, campo: "disposicao", error: "Registre a disposição antes de avançar." };
+    if (d.disposicao === "usar_como_esta" && !preenchido(d.disposicao_justificativa)) {
+      return { ok: false, campo: "disposicao_justificativa", error: "“Usar como está” exige justificativa técnica." };
+    }
+  }
+  if (de === "analise_causa" && !preenchido(d.causa_raiz)) {
+    return { ok: false, campo: "causa_raiz", error: "Registre a causa raiz antes de avançar." };
+  }
+  if (de === "acao_corretiva" && !preenchido(d.acao_corretiva)) {
+    return { ok: false, campo: "acao_corretiva", error: "Registre a ação corretiva antes de avançar." };
+  }
+  if (para === "encerrada" && !d.migrada && !preenchido(d.evidencia_eficacia)) {
+    return { ok: false, campo: "evidencia_eficacia", error: "Registre a evidência de eficácia para encerrar." };
+  }
+  return { ok: true };
+}

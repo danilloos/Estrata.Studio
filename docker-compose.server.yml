@@ -1,0 +1,69 @@
+# Compose do servidor de desenvolvimento (aplicativo + PostGIS local).
+# Linux: sem polling de arquivos e sem root (o docker-compose.yml da raiz é o
+# contorno do Docker Desktop no Windows).
+#
+#   docker compose -f docker-compose.server.yml up -d --build
+#   docker compose -f docker-compose.server.yml logs -f web
+#   docker compose -f docker-compose.server.yml down
+#   docker exec pavicycle_web npm run test:server   # suíte sem as variáveis do .env.local
+#
+# Primeira vez (volume novo nasce com dono root; o app roda como 1000):
+#   docker compose -f docker-compose.server.yml up --no-start
+#   docker run --rm -v pavicycle_web_node_modules:/nm alpine chown -R 1000:1000 /nm
+#
+# `npm run db:server:reset` e `db:server:migrate` chamam o docker do host: rodar
+# no host, em app/. Host sem Node: copiar o comando do package.json.
+#
+# Acesso: túnel `ssh -L 3000:127.0.0.1:3000 servidor`, depois http://localhost:3000
+name: pavicycle
+
+services:
+  web:
+    container_name: pavicycle_web
+    build:
+      context: ./app
+      dockerfile: Dockerfile
+    user: "1000:1000"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./app:/app
+      - web_node_modules:/app/node_modules
+      # Só leitura: testes de paridade leem estes caminhos a partir de `app/../`.
+      - ./db:/db:ro
+      - ./docker-compose.server.yml:/docker-compose.server.yml:ro
+    env_file:
+      - ./app/.env.local
+    environment:
+      NEXT_PUBLIC_APP_URL: "http://localhost:3000"
+      WATCHPACK_POLLING: "false"
+      CHOKIDAR_USEPOLLING: "false"
+    mem_limit: 6g
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:3000/login"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+
+  pg:
+    container_name: pavicycle_pg
+    image: postgis/postgis:17-3.5
+    ports:
+      - "127.0.0.1:54329:5432"
+    volumes:
+      # Pasta da árvore (antes volume nomeado): os dados sobrevivem a recreate do contêiner.
+      - ./dados/pg:/var/lib/postgresql/data
+    environment:
+      POSTGRES_PASSWORD: testpw
+    mem_limit: 2g
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  web_node_modules:

@@ -1,0 +1,21 @@
+{
+  "name": "estrata-login",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Serviço de login do servidor próprio (Better Auth): sessão, JWT ES256 e JWKS. Substitui o login gerenciado.",
+  "license": "Apache-2.0",
+  "author": "VDC Engenharia e Planejamento Ltda",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/index.mjs",
+    "migrar": "node src/migrar.mjs",
+    "test": "node --test --test-reporter=spec"
+  },
+  "dependencies": {
+    "better-auth": "1.7.30",
+    "pg": "8.23.1"
+  }
+}

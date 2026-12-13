@@ -1,0 +1,143 @@
+# Verificação automática: tipos, testes, build, suíte de acesso entre clientes, serviço de login e auditoria de dependências.
+#
+# - Roda em pull request e em push para `main`.
+# - Nenhum segredo é usado. A senha `testpw` abaixo é de um banco descartável que só existe durante o job.
+# - Cada job só roda em repositório público (`if: ${{ !github.event.repository.private }}`): enquanto o repositório
+#   for privado, nada executa e nada é cobrado.
+# - Ações fixadas pela tag da versão maior (@v4). Fixar pelo SHA do commit é um endurecimento posterior.
+# - Privilégio mínimo: o token só lê o conteúdo do repositório.
+name: Verificação
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verificacao-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tipos-e-testes:
+    name: Tipos e testes
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Instalar dependências
+        run: npm ci
+      - name: Tipos
+        run: npx tsc --noEmit -p .
+      - name: Testes
+        run: npx vitest run --pool=forks
+
+  build:
+    name: Build
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: app
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      # Endereço fictício: o build exige o endereço público, mas nada o contata.
+      NEXT_PUBLIC_APP_URL: https://app.exemplo.com.br
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Instalar dependências
+        run: npm ci
+      - name: Build de produção
+        run: npx next build
+
+  acesso:
+    name: Suíte de acesso entre clientes
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_PASSWORD: testpw
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      SERVIDOR: postgresql://postgres:testpw@127.0.0.1:5432
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cliente psql
+        run: |
+          command -v psql >/dev/null || { sudo apt-get update && sudo apt-get install -y postgresql-client; }
+          psql --version
+      - name: Criar o banco
+        run: psql "$SERVIDOR/postgres" -v ON_ERROR_STOP=1 -c "create database estrata_ci"
+      - name: Aplicar o chão de plataforma e as migrations
+        run: bash db/tools/migrate.sh "$SERVIDOR/estrata_ci"
+      - name: Suíte de acesso (RLS)
+        run: psql "$SERVIDOR/estrata_ci" -v ON_ERROR_STOP=1 -f db/tests/rls_isolation_test.sql
+      - name: Teste do registro e das travas do migrate.sh
+        run: bash db/tests/migrate_registro_test.sh "$SERVIDOR"
+
+  login:
+    name: Serviço de login
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: auth
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: auth/package-lock.json
+      - name: Instalar dependências
+        run: npm ci
+      - name: Testes
+        run: npm test
+
+  auditoria:
+    name: Auditoria de dependências
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Portão do npm audit
+        # `npm audit` sai com código diferente de zero quando acha qualquer vulnerabilidade; quem decide é o portão
+        # (app/scripts/audit-gate.ts), que lê o JSON, reprova alta e crítica sem exceção em app/audit-excecoes.json
+        # (ou com exceção vencida) e deixa passar o resto. Por isso o pipeline não pode usar pipefail.
+        run: |
+          set +o pipefail
+          npm audit --omit=dev --json | node scripts/audit-gate.ts

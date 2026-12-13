@@ -1,0 +1,45 @@
+export interface MapaObraNc {
+  obraId: string;
+  nome: string;
+  latitude: number | null;
+  longitude: number | null;
+  taxaNcPct: number | null;
+}
+
+export interface MapaUsinaProducao {
+  usinaId: string;
+  nome: string;
+  latitude: number;
+  longitude: number;
+  producaoT: number;
+}
+
+export interface MapaUsinaEstoque {
+  usinaId: string;
+  nome: string;
+  latitude: number | null;
+  longitude: number | null;
+  saldoLiganteT: number;
+  saldoRapM3: number;
+}
+
+export interface MapaPatioFresagem {
+  patioId: string;
+  nome: string;
+  latitude: number;
+  longitude: number;
+  volumeM3: number;
+}
+
+/** Só pontos com coordenada válida entram no mapa — filtro compartilhado pelas 4 camadas. */
+export function comGeo<T extends { latitude: number | null; longitude: number | null }>(
+  rows: T[]
+): (T & { latitude: number; longitude: number })[] {
+  return rows.filter(
+    (r): r is T & { latitude: number; longitude: number } =>
+      typeof r.latitude === "number" &&
+      typeof r.longitude === "number" &&
+      Number.isFinite(r.latitude) &&
+      Number.isFinite(r.longitude)
+  );
+}

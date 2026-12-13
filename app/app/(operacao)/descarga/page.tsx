@@ -1,0 +1,67 @@
+/**
+ * Tela — Descarga pela carga (T-250 fatia 6, DECISÃO-90; SPECS §Lote-Usina L11, L39). Celular primeiro:
+ * o apontador lê o QR do ticket (ou digita o código), confere a carga e registra a descarga na obra ativa,
+ * ligada à aplicação do dia. Gestor/admin tratam pendências de conferência e recusas na pista.
+ * Botões e actions usam as mesmas funções de permissão (SEC-5 item 4).
+ */
+import { podeApontar, podeConferirDescarga, requireActiveObra, requireUser } from "@/lib/auth";
+import { listTermometrosVigentes } from "@/lib/carga/queries";
+import {
+  listAplicacoesAbertas,
+  listAplicacoesParaFechar,
+  listDescargasDesde,
+  listPendenciasDescarga,
+  listTrechosDaObra,
+  marcaDaObra,
+} from "@/lib/descarga/queries";
+import { listPeriodosParaAplicacao } from "@/lib/trecho/aplicacao/queries";
+import { hojeLocal, OFFSET_BRASILIA } from "@/lib/domain/format";
+import { DescargaForm } from "./DescargaForm";
+import { DescargasLista } from "./DescargasLista";
+import { AplicacoesDoDia } from "./AplicacoesDoDia";
+
+export default async function DescargaPage() {
+  await requireUser();
+  const obraId = await requireActiveObra();
+  const [apontador, conferente] = await Promise.all([podeApontar(obraId), podeConferirDescarga(obraId)]);
+  if (!apontador && !conferente) {
+    return (
+      <p className="p-4 text-app-body text-lichen" data-testid="descarga-sem-permissao">
+        Você não registra descarga nesta obra (apontador, gestor ou administrador).
+      </p>
+    );
+  }
+  const hoje = hojeLocal();
+  const [trechos, aplicacoes, anteriores, termometros, marca, doDia, pendencias, periodos] = await Promise.all([
+    listTrechosDaObra(obraId),
+    listAplicacoesAbertas(obraId, hoje),
+    listAplicacoesParaFechar(obraId, hoje),
+    listTermometrosVigentes(),
+    marcaDaObra(obraId),
+    listDescargasDesde(obraId, `${hoje}T00:00:00${OFFSET_BRASILIA}`),
+    listPendenciasDescarga(obraId),
+    // T-272 F8: períodos de medição para escolher quando o mês tem 2 ou mais.
+    listPeriodosParaAplicacao(obraId),
+  ]);
+
+  return (
+    <div className="p-4 lg:p-6 max-w-[720px] mx-auto space-y-5" data-testid="descarga-page">
+      <header>
+        <h1 className="font-sans font-bold text-forest-ink text-2xl">Descarga de carga</h1>
+        <p className="text-app-body text-lichen mt-1">Leia o QR do ticket ou digite o código, confira a carga e registre.</p>
+      </header>
+      {apontador && (
+        <DescargaForm
+          obraId={obraId}
+          trechos={trechos}
+          aplicacoes={aplicacoes}
+          termometros={termometros}
+          marca={marca}
+          periodos={periodos}
+        />
+      )}
+      {apontador && <AplicacoesDoDia aplicacoes={aplicacoes} anteriores={anteriores} />}
+      <DescargasLista doDia={doDia} pendencias={pendencias} podeApontar={apontador} podeConferir={conferente} />
+    </div>
+  );
+}

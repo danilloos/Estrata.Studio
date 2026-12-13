@@ -1,0 +1,660 @@
+import { logger } from "@/lib/logger";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { createServerClient } from "./supabase-server";
+import type { UserContext } from "./ficha/status";
+import { ehLocalizacaoAcesso, type LocalizacaoAcesso } from "./domain/obra/localizacao";
+
+/**
+ * Helpers de autenticação server-side + contexto de obra ativa.
+ *
+ * Hierarquia canônica (T-O0, 2026-07-20):
+ *   tenant → projeto (CONCESSÃO) → obra (UNIDADE DE CONTROLE) → lançamentos
+ *
+ * Cookie `pavicycle_obra_id`:
+ *   - Gravado após seleção na escolha de obra (`/obras`, server action).
+ *   - Lido por Server Components para escopo queries à obra ativa.
+ *   - Validade 1 ano, SameSite=Lax, Secure em produção.
+ *
+ * `requireUser()` / `requireActiveObra()`:
+ *   - Server-only. Redirecionam para /login se faltar contexto.
+ *   - Use no topo de layouts/páginas protegidas.
+ *
+ * Membership = hierárquico: `projeto_membership` PERMANECE (acesso à
+ * concessão). Granularidade de obra vive em `obra_empreiteira` (T-U3) e
+ * `spot_check_acesso` (T-U4) — NÃO criar `obra_membership` (decisão 2026-07-20).
+ */
+
+export { ACTIVE_OBRA_COOKIE } from "./auth-cookie";
+import { ACTIVE_OBRA_COOKIE } from "./auth-cookie";
+
+const COOKIE_OPTS = {
+  path: "/",
+  maxAge: 60 * 60 * 24 * 365, // 1 ano
+  sameSite: "lax" as const,
+  secure: process.env.NODE_ENV === "production",
+  httpOnly: true,
+};
+
+export interface ObraSummary {
+  id: string;
+  nome: string;
+  codigo: string | null;
+  role: string;
+  /** ID do projeto (concessão) pai — para queries que ainda precisam dele. */
+  projeto_id: string;
+  /** Nome do projeto pai (concessão) — para exibir na UI. */
+  projeto_nome: string;
+  /** Código do projeto pai, se houver. */
+  projeto_codigo: string | null;
+  /** T-281: TH, lote do TH, obra principal (se for acesso) e tipo. Ausentes até a migration 0166 rodar. */
+  trecho_homogeneo_id?: string | null;
+  trecho_homogeneo_codigo?: string | null;
+  trecho_homogeneo_lote_id?: string | null;
+  obra_principal_id?: string | null;
+  tipo_catalogo?: string | null;
+  /** T-282: estado da localização do acesso (nulo fora de acesso). Ausente até a migration 0171 rodar. */
+  localizacao_estado?: LocalizacaoAcesso | null;
+}
+
+/**
+ * Obtém o ID da obra ativa a partir do cookie. Server-only.
+ */
+export async function getActiveObraId(): Promise<string | null> {
+  const cookieStore = await cookies();
+  return cookieStore.get(ACTIVE_OBRA_COOKIE)?.value ?? null;
+}
+
+/**
+ * Grava a obra ativa no cookie. Server action / route handler.
+ */
+export async function setActiveObraId(obraId: string): Promise<void> {
+  const cookieStore = await cookies();
+  cookieStore.set(ACTIVE_OBRA_COOKIE, obraId, COOKIE_OPTS);
+}
+
+/**
+ * Limpa o cookie de obra ativa (logout / troca de obra).
+ */
+export async function clearActiveObraId(): Promise<void> {
+  const cookieStore = await cookies();
+  cookieStore.delete(ACTIVE_OBRA_COOKIE);
+}
+
+/**
+ * Lista obras acessíveis pelo usuário autenticado.
+ *
+ * Estratégia (hierárquica):
+ *   1. Busca `projeto_membership` do usuário → lista de projeto_ids.
+ *   2. Busca todas as obras cujo `projeto_id` está nessa lista (RLS já
+ *      filtra por `user_has_project(projeto_id)`).
+ *   3. JOIN com `projeto` para incluir nome/código da concessão.
+ *   4. Tenant_admin (com ou sem memberships): busca todas as obras do
+ *      tenant; role da membership quando houver, senão "admin".
+ *
+ * Retorna `null` se não houver usuário logado (chamador decide redirecionar).
+ */
+const COLUNAS_OBRA = "id, nome, codigo, projeto_id, projeto(nome, codigo)";
+const COLUNAS_OBRA_TH =
+  "id, nome, codigo, projeto_id, trecho_homogeneo_id, obra_principal_id, tipo_catalogo, projeto(nome, codigo), trecho_homogeneo(codigo, lote_concessao_id)";
+/** T-282: a mesma leitura mais o estado da localização (migration 0171). */
+const COLUNAS_OBRA_TH_T282 = COLUNAS_OBRA_TH.replace("tipo_catalogo,", "tipo_catalogo, localizacao_estado,");
+
+type ThJoin = { codigo: string; lote_concessao_id: string | null };
+interface ObraRow {
+  id: string;
+  nome: string;
+  codigo: string | null;
+  projeto_id: string;
+  projeto: unknown;
+  trecho_homogeneo_id?: string | null;
+  obra_principal_id?: string | null;
+  tipo_catalogo?: string | null;
+  localizacao_estado?: string | null;
+  trecho_homogeneo?: ThJoin | ThJoin[] | null;
+}
+
+export async function listAccessibleObras(): Promise<ObraSummary[] | null> {
+  const supabase = await createServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return null;
+
+  // Passo 1: memberships do usuário (RLS já filtra por user_id via JWT).
+  const { data: memberships, error: mErr } = await supabase
+    .from("projeto_membership")
+    .select("projeto_id, role")
+    .eq("user_id", user.id);
+
+  if (mErr) {
+    logger.warn({ err: mErr }, "[auth] listAccessibleObras (memberships)");
+    return [];
+  }
+
+  let projetoIds: string[];
+  let roleByProjeto: Map<string, string>;
+
+  // T-11.4: checar is_tenant_admin antes de rotular role:"admin".
+  // T-209: via `is_tenant_admin()` e não pela linha `app_user`, que a RLS
+  // esconde do Master Admin enquanto ele assume outro cliente.
+  const { data: ehAdmin } = await supabase.rpc("is_tenant_admin");
+  const isTenantAdmin = Boolean(ehAdmin);
+
+  // D-B (2026-09-28): o admin do cliente vê TODAS as concessões mesmo tendo
+  // membership em alguma — antes, 1 membership prendia o admin a ela.
+  if (memberships && memberships.length > 0 && !isTenantAdmin) {
+    projetoIds = memberships.map((m) => m.projeto_id);
+    roleByProjeto = new Map(memberships.map((m) => [m.projeto_id, m.role]));
+  } else {
+    // Todos os projetos que a RLS libera (`projeto_select` abre o tenant
+    // inteiro para o tenant_admin).
+    const { data: tenantProjects, error: tErr } = await supabase
+      .from("projeto")
+      .select("id, nome, codigo");
+
+    if (tErr) {
+      logger.warn({ err: tErr }, "[auth] listAccessibleObras (tenant)");
+      return [];
+    }
+
+    const fallbackRole = isTenantAdmin ? "admin" : "operador";
+    const roleDaMembership = new Map((memberships ?? []).map((m) => [m.projeto_id, m.role]));
+    projetoIds = (tenantProjects ?? []).map((p) => p.id);
+    roleByProjeto = new Map(projetoIds.map((id) => [id, roleDaMembership.get(id) ?? fallbackRole]));
+  }
+
+  if (projetoIds.length === 0) return [];
+
+  // Passo 2: obras dos projetos (RLS valida via user_has_project no pai).
+  const lerObras = (colunas: string) =>
+    supabase.from("obra").select(colunas).in("projeto_id", projetoIds).is("excluido_em", null);
+  let { data: obrasRaw, error: oErr } = await lerObras(COLUNAS_OBRA_TH_T282);
+  // T-282: o app pode subir antes da migration 0171: erro que cita a coluna nova -> relê sem ela.
+  if (oErr && /localizacao_estado/.test(oErr.message ?? "")) ({ data: obrasRaw, error: oErr } = await lerObras(COLUNAS_OBRA_TH));
+  // T-281: o app pode subir antes da migration 0166 (coluna/tabela ausente): relê com as colunas antigas.
+  if (oErr) ({ data: obrasRaw, error: oErr } = await lerObras(COLUNAS_OBRA));
+  const obras = obrasRaw as unknown as ObraRow[] | null;
+
+  if (oErr) {
+    logger.warn({ err: oErr }, "[auth] listAccessibleObras (obras)");
+    return [];
+  }
+
+  return (obras ?? []).map((o) => {
+    // Supabase retorna o JOIN como array (mesmo em FK 1:1); pegamos [0].
+    const projetoJoin = o.projeto as unknown as
+      | { nome: string; codigo: string | null }
+      | { nome: string; codigo: string | null }[]
+      | null;
+    const projeto = Array.isArray(projetoJoin)
+      ? projetoJoin[0] ?? null
+      : projetoJoin;
+    return {
+      id: o.id,
+      nome: o.nome,
+      codigo: o.codigo,
+      role: roleByProjeto.get(o.projeto_id) ?? "operador",
+      projeto_id: o.projeto_id,
+      projeto_nome: projeto?.nome ?? "—",
+      projeto_codigo: projeto?.codigo ?? null,
+      ...camposHierarquia(o),
+    };
+  });
+}
+
+/** Campos T-281; só entram quando a leitura nova funcionou (ausentes = migration pendente). */
+function camposHierarquia(o: ObraRow): Partial<ObraSummary> {
+  if (!("trecho_homogeneo_id" in o)) return {};
+  const th = Array.isArray(o.trecho_homogeneo) ? o.trecho_homogeneo[0] : o.trecho_homogeneo;
+  return {
+    trecho_homogeneo_id: o.trecho_homogeneo_id ?? null,
+    trecho_homogeneo_codigo: th?.codigo ?? null,
+    trecho_homogeneo_lote_id: th?.lote_concessao_id ?? null,
+    obra_principal_id: o.obra_principal_id ?? null,
+    tipo_catalogo: o.tipo_catalogo ?? null,
+    ...("localizacao_estado" in o
+      ? { localizacao_estado: ehLocalizacaoAcesso(o.localizacao_estado) ? o.localizacao_estado : null }
+      : {}),
+  };
+}
+
+/**
+ * Exige usuário autenticado. Redireciona para /login caso contrário.
+ */
+export async function requireUser() {
+  const supabase = await createServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    redirect("/login");
+  }
+  return user;
+}
+
+/**
+ * Exige obra ativa no cookie. Redireciona para /obras (escolha de obra, T-207)
+ * caso o usuário esteja logado mas sem obra selecionada, **ou** caso o
+ * cookie aponte para uma obra que o usuário não acessa (T-45 — defesa em
+ * profundidade: `setActiveObraIdAction` já valida antes de gravar o cookie,
+ * mas nada impede editar o cookie manualmente no browser para um `obra_id`
+ * arbitrário; sem esta checagem, RLS vira o único ponto de falha para
+ * dezenas de Server Actions que dependem só de `requireActiveObra()`).
+ *
+ * Pré-requisito: chamar após `requireUser()` ou equivalente.
+ */
+export async function requireActiveObra(): Promise<string> {
+  const obraCookie = (await cookies()).get(ACTIVE_OBRA_COOKIE)?.value;
+  if (!obraCookie) {
+    redirect("/obras");
+  }
+
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("user_has_obra", {
+    p_obra: obraCookie,
+  });
+  if (error || !data) {
+    redirect("/obras");
+  }
+
+  return obraCookie;
+}
+
+/**
+ * Contexto completo da obra ativa: `{ obraId, projetoId }`.
+ *
+ * Usado por queries que tocam tabelas ainda escopadas por `projeto_id`
+ * (ex.: `projeto_dosagem` que PERMANECE no nível de concessão por decisão
+ * T-O0). O caller passa `projetoId` para filtros `projeto_dosagem.project_id`
+ * e `obraId` para filtros `lote_usinagem.obra_id` etc.
+ *
+ * Redireciona para /obras se não houver obra ativa (igual `requireActiveObra`).
+ * Retorna `projetoId: null` se a obra não existir mais (RLS bloqueou ou foi
+ * deletada) — o caller decide como tratar (tipicamente: empty list).
+ */
+export async function getActiveObraContext(): Promise<{
+  obraId: string;
+  projetoId: string | null;
+}> {
+  const obraId = await requireActiveObra();
+  const supabase = await createServerClient();
+  const { data } = await supabase
+    .from("obra")
+    .select("projeto_id")
+    .eq("id", obraId)
+    .maybeSingle();
+  return { obraId, projetoId: data?.projeto_id ?? null };
+}
+
+// ----------------------------------------------------------------------------
+// Decisão de permissão compartilhada (CLAUDE.md §SEC-5 item 4; AUD-C).
+// Antes em `lib/admin/_shared.ts` (`autorizar`, `podeAdministrar`) e
+// `lib/ficha/queries.ts` (`resolveUserContext`). Botão e action usam a mesma
+// função; não reescrever a conta com `is_tenant_admin || ...` em outro lugar.
+// ----------------------------------------------------------------------------
+
+/**
+ * Contexto de autorização, lido com RLS ligada.
+ *
+ * `tenantId` é o tenant EFETIVO (o impersonado, quando o superadmin está
+ * dentro de outro cliente) — é ele que define o escopo de escrita.
+ */
+export async function autorizar(): Promise<{
+  userId: string;
+  tenantId: string | null;
+  isTenantAdmin: boolean;
+  isPlatformAdmin: boolean;
+} | null> {
+  const supabase = await createServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const [{ data: appUser }, { data: isPlatform }, { data: tenant }] =
+    await Promise.all([
+      supabase
+        .from("app_user")
+        .select("is_tenant_admin")
+        .eq("id", user.id)
+        .maybeSingle(),
+      supabase.rpc("is_platform_admin"),
+      supabase.from("tenant").select("id").maybeSingle(),
+    ]);
+
+  return {
+    userId: user.id,
+    tenantId: (tenant?.id as string | undefined) ?? null,
+    isTenantAdmin: Boolean(appUser?.is_tenant_admin),
+    isPlatformAdmin: Boolean(isPlatform),
+  };
+}
+
+export function podeAdministrar(ctx: Awaited<ReturnType<typeof autorizar>>): boolean {
+  return Boolean(ctx && (ctx.isTenantAdmin || ctx.isPlatformAdmin));
+}
+
+/**
+ * Resolve UserContext (is_tenant_admin, is_gestor_obra) para o state machine.
+ *
+ *   - `is_tenant_admin` via `is_tenant_admin()` RPC.
+ *   - `is_gestor_obra` via `user_is_gestor_for_obra(obra_id)` RPC.
+ *
+ * Falha silenciosa: em erro, retorna false em ambos (deny by default).
+ */
+export async function resolveUserContext(
+  supabase: Awaited<ReturnType<typeof createServerClient>>,
+  _userId: string,
+  obraId: string
+): Promise<UserContext> {
+  const [admin, gestor] = await Promise.all([
+    supabase.rpc("is_tenant_admin"),
+    supabase.rpc("user_is_gestor_for_obra", { p_obra: obraId }),
+  ]);
+
+  if (admin.error) {
+    logger.warn({ err: admin.error }, "[ficha.resolveUserContext.is_tenant_admin]");
+  }
+  if (gestor.error) {
+    logger.warn({ err: gestor.error }, "[ficha.resolveUserContext.user_is_gestor_for_obra]");
+  }
+
+  return {
+    is_tenant_admin: Boolean(admin.data) && !admin.error,
+    is_gestor_obra: Boolean(gestor.data) && !gestor.error,
+  };
+}
+
+/**
+ * T-214 D2 (DECISAO-32 item 7): espelha `pode_escrever_obra` (migration 0112).
+ * Admin do tenant ou papel de lista fechada na obra: owner, admin, gestor ou
+ * operador (T-250, migration 0127). `leitor`, `fiscal_usina` e `apontador` NAO
+ * escrevem em geral; os dois da usina tem `podeFiscalizarUsina`/`podeApontar`.
+ * O banco ja bloqueia; a UI usa esta funcao para esconder os controles.
+ * Sem obra ou com erro na RPC, nega (deny by default).
+ */
+/** Frase que as actions devolvem quando `podeEscrever()` nega (T-214 D2). */
+export const SO_CONSULTA = "Seu papel nesta obra é só de consulta. Peça a um gestor para fazer a alteração.";
+
+export async function podeEscrever(obraId?: string | null): Promise<boolean> {
+  const obra = obraId ?? (await getActiveObraId());
+  if (!obra) return false;
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("pode_escrever_obra", { p_obra: obra });
+  if (error) {
+    logger.warn({ err: error }, "[auth.podeEscrever]");
+    return false;
+  }
+  return Boolean(data);
+}
+
+/**
+ * T-281 J2 (DECISÃO-128): escrever numa CONCESSÃO, sem olhar a obra ativa. Espelha
+ * `pode_escrever_projeto` (migration 0127). Sem concessão ou com erro na RPC, nega.
+ */
+export async function podeEscreverConcessao(projetoId: string): Promise<boolean> {
+  if (!projetoId) return false;
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("pode_escrever_projeto", { p_projeto: projetoId });
+  if (error) {
+    logger.warn({ err: error }, "[auth.podeEscreverConcessao]");
+    return false;
+  }
+  return Boolean(data);
+}
+
+/**
+ * T-281 J2 (DECISÃO-128): escrever num furo vale pela concessão DO FURO (lida pela sessão do
+ * usuário, então a RLS esconde furo alheio), nunca pela obra ativa. Sem linha ou com erro, nega.
+ * Botão e action usam esta função (SEC-5 item 4).
+ */
+export async function podeEscreverSondagem(sondagemId: string): Promise<boolean> {
+  if (!sondagemId) return false;
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.from("sondagem").select("projeto_id").eq("id", sondagemId).maybeSingle();
+  if (error) {
+    logger.warn({ err: error }, "[auth.podeEscreverSondagem]");
+    return false;
+  }
+  const projetoId = (data as { projeto_id?: string } | null)?.projeto_id;
+  return projetoId ? podeEscreverConcessao(projetoId) : false;
+}
+
+/**
+ * T-272 F7 (DECISÃO-109): reabrir período de medição fechado — admin do cliente ou gestor da obra.
+ * Espelha a regra da trigger `fn_periodo_medicao_immutable` (migration 0163: `is_tenant_admin()` ou
+ * `user_is_gestor_for_obra(obra)`); botão e action usam esta função (SEC-5 item 4). Erro na RPC nega.
+ */
+export async function podeReabrirPeriodo(obraId?: string | null): Promise<boolean> {
+  const obra = obraId ?? (await getActiveObraId());
+  if (!obra) return false;
+  const supabase = await createServerClient();
+  const [admin, gestor] = await Promise.all([
+    supabase.rpc("is_tenant_admin"),
+    supabase.rpc("user_is_gestor_for_obra", { p_obra: obra }),
+  ]);
+  if (admin.error || gestor.error) {
+    logger.warn({ err: admin.error ?? gestor.error }, "[auth.podeReabrirPeriodo]");
+    return false;
+  }
+  return Boolean(admin.data) || Boolean(gestor.data);
+}
+
+/**
+ * T-250: cadastrar, editar e ligar usina — admin do cliente OU gestor da obra.
+ * Espelha a RLS de `usina`/`usina_obra` e `criar_usina` (migrations 0127/0128).
+ * Botao e action usam esta funcao (SEC-5 item 4). Erro na RPC nega.
+ */
+export async function podeGerirUsina(obraId?: string | null): Promise<boolean> {
+  const obra = obraId ?? (await getActiveObraId());
+  if (!obra) return false;
+  return adminOuGestorDaObra(obra);
+}
+
+/**
+ * Fonte única de "obras que posso gerir" (usina, habilitação de empreiteira):
+ * `is_tenant_admin()` OU a obra estar em `gestor_obra_ids()` (gestor, admin ou
+ * OWNER do projeto, migration 0118), a mesma regra das policies. Duas RPCs, sem
+ * laço por obra e sem comparar papel com texto. Erro em qualquer RPC nega tudo.
+ */
+async function regraGestaoDeObras(): Promise<{ admin: boolean; gestorDe: ReadonlySet<string> } | null> {
+  const supabase = await createServerClient();
+  const [admin, gestor] = await Promise.all([supabase.rpc("is_tenant_admin"), supabase.rpc("gestor_obra_ids")]);
+  if (admin.error || gestor.error) {
+    logger.warn({ err: admin.error ?? gestor.error }, "[auth.regraGestaoDeObras]");
+    return null;
+  }
+  const ids = Array.isArray(gestor.data) ? (gestor.data as unknown[]).map(String) : [];
+  return { admin: Boolean(admin.data), gestorDe: new Set(ids) };
+}
+
+async function adminOuGestorDaObra(obraId: string): Promise<boolean> {
+  const regra = await regraGestaoDeObras();
+  return Boolean(regra && (regra.admin || regra.gestorDe.has(obraId)));
+}
+
+/** Das obras dadas (ex.: `listAccessibleObras`), as que o usuário pode gerir; mesma regra de `adminOuGestorDaObra`. */
+export async function obrasQuePossoGerir<T extends { id: string }>(obras: readonly T[]): Promise<T[]> {
+  const regra = await regraGestaoDeObras();
+  if (!regra) return [];
+  return regra.admin ? [...obras] : obras.filter((o) => regra.gestorDe.has(o.id));
+}
+
+/**
+ * T-250.2e (DECISÃO-75): habilitar empreiteira em obra (`obra_empreiteira`).
+ * Espelha a policy `oe_manage` (0012/0134): admin do cliente OU gestor/admin/owner
+ * do projeto da obra (`gestor_obra_ids`). Botão, página e action usam a mesma
+ * regra (SEC-5 item 4); erro na RPC nega.
+ */
+export async function podeHabilitarEmpreiteira(obraId: string): Promise<boolean> {
+  if (!obraId) return false;
+  return adminOuGestorDaObra(obraId);
+}
+
+async function podePorRpc(rpc: string, obraId?: string | null): Promise<boolean> {
+  const obra = obraId ?? (await getActiveObraId());
+  if (!obra) return false;
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc(rpc, { p_obra: obra });
+  if (error) {
+    logger.warn({ err: error }, `[auth.${rpc}]`);
+    return false;
+  }
+  return Boolean(data);
+}
+
+/**
+ * T-250 (DECISÃO-73): fiscal da usina — abre/fecha lote, registra saída,
+ * cadastra caminhão e empreiteira rápida. Admin, gestor ou `fiscal_usina` da
+ * obra. Espelha `pode_fiscalizar_usina` (migration 0127).
+ */
+export async function podeFiscalizarUsina(obraId?: string | null): Promise<boolean> {
+  return podePorRpc("pode_fiscalizar_usina", obraId);
+}
+
+async function podePorUsina(rpc: string, usinaId: string): Promise<boolean> {
+  if (!usinaId) return false;
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc(rpc, { p_usina: usinaId });
+  if (error) {
+    logger.warn({ err: error }, `[auth.${rpc}]`);
+    return false;
+  }
+  return Boolean(data);
+}
+
+/**
+ * T-250 fatia 3 (DECISÃO-76): abrir e fechar lote da usina — admin do cliente ou
+ * fiscal/gestor de alguma obra atendida pela usina. Espelha `pode_abrir_lote(usina)`
+ * (migration 0136); botão e action usam esta função. Erro na RPC nega.
+ */
+export async function podeAbrirLote(usinaId: string): Promise<boolean> {
+  return podePorUsina("pode_abrir_lote", usinaId);
+}
+
+/**
+ * T-250 fatia 3 (DECISÃO-73): reabrir lote fechado — admin do cliente ou gestor de
+ * obra atendida pela usina. Espelha `pode_reabrir_lote(usina)` (migration 0136).
+ */
+export async function podeReabrirLote(usinaId: string): Promise<boolean> {
+  return podePorUsina("pode_reabrir_lote", usinaId);
+}
+
+/**
+ * T-250 fatia 4a (DECISÃO-78): registrar, cancelar e indicar destino de carga retida —
+ * fiscal da usina, gestor ou admin. Espelha `pode_registrar_saida(usina)` (migration 0138).
+ */
+export async function podeRegistrarSaida(usinaId: string): Promise<boolean> {
+  return podePorUsina("pode_registrar_saida", usinaId);
+}
+
+/**
+ * T-250 fatia 4a (DECISÃO-78): encerrar a retenção da carga — gestor ou admin.
+ * Espelha `pode_encerrar_retencao(usina)` (migration 0138).
+ */
+export async function podeEncerrarRetencao(usinaId: string): Promise<boolean> {
+  return podePorUsina("pode_encerrar_retencao", usinaId);
+}
+
+/**
+ * T-272 F3 (DECISÃO-112, revê a 108): aprovar projeto de dosagem — só o admin do cliente; o gestor
+ * prepara e pede. Espelha `pode_aprovar_dosagem()` (migration 0161; o isolamento entre clientes vem
+ * da RLS da dosagem); botão e action usam esta função. Erro na RPC nega.
+ */
+export async function podeAprovarDosagem(): Promise<boolean> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("pode_aprovar_dosagem");
+  if (error) {
+    logger.warn({ err: error }, "[auth.podeAprovarDosagem]");
+    return false;
+  }
+  return Boolean(data);
+}
+
+/**
+ * T-250 fatia 5 (DECISÃO-83): resolver a pendência de conferência da saída feita sem internet
+ * (aceitar com justificativa ou cancelar) — gestor ou admin. Espelha `pode_resolver_conferencia(usina)`
+ * (migration 0141); botão e action usam esta função.
+ */
+export async function podeResolverConferencia(usinaId: string): Promise<boolean> {
+  return podePorUsina("pode_resolver_conferencia", usinaId);
+}
+
+/**
+ * T-250 (DECISÃO-79, LGPD): ver o motorista do caminhão — fiscal da usina, gestor,
+ * admin e operador (de obra atendida por usina). Espelha `pode_ver_motorista()`
+ * (migration 0138); a RLS de `caminhao_motorista` aplica a mesma regra.
+ */
+export async function podeVerMotorista(): Promise<boolean> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("pode_ver_motorista");
+  if (error) {
+    logger.warn({ err: error }, "[auth.podeVerMotorista]");
+    return false;
+  }
+  return Boolean(data);
+}
+
+/**
+ * T-250 (DECISÃO-73): apontador — registra a descarga. Admin, gestor ou
+ * `apontador` da obra. Espelha `pode_apontar` (migration 0127).
+ */
+export async function podeApontar(obraId?: string | null): Promise<boolean> {
+  return podePorRpc("pode_apontar", obraId);
+}
+
+/**
+ * T-250 fatia 6 (DECISÃO-90): conferir a descarga — encerrar a recusa na pista, resolver a pendência de
+ * conferência (offline) e cancelar descarga — gestor da obra ou admin. Espelha `pode_conferir_descarga`
+ * (migration 0143); botão e action usam esta função.
+ */
+export async function podeConferirDescarga(obraId?: string | null): Promise<boolean> {
+  return podePorRpc("pode_conferir_descarga", obraId);
+}
+
+/**
+ * T-250 fatia 2 (DECISÃO-68/73): cadastrar caminhão do cliente e empreiteira
+ * rápida. Admin do cliente ou owner/admin/gestor/fiscal_usina em algum projeto
+ * do cliente (sem obra: o caminhão é do cliente). Espelha
+ * `pode_cadastrar_caminhao()` (migration 0130); nega em erro da RPC.
+ */
+export async function podeCadastrarCaminhao(): Promise<boolean> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("pode_cadastrar_caminhao");
+  if (error) {
+    logger.warn({ err: error }, "[auth.podeCadastrarCaminhao]");
+    return false;
+  }
+  return Boolean(data);
+}
+
+/**
+ * T-218 f1 (D30): quem move a NC de etapa — responsável, gestor da obra ou
+ * admin. Espelha `pode_mover_nc` (migration 0115); o trigger repete a regra.
+ */
+export async function podeMoverNc(tarefaId: string): Promise<boolean> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("pode_mover_nc", { p_tarefa: tarefaId });
+  if (error) {
+    logger.warn({ err: error }, "[auth.podeMoverNc]");
+    return false;
+  }
+  return Boolean(data);
+}
+
+/**
+ * T-218 f1: encerrar ou cancelar NC — só gestor da obra ou admin.
+ * Espelha `pode_gerir_nc` (migration 0115).
+ */
+export async function podeGerirNc(obraId: string): Promise<boolean> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("pode_gerir_nc", { p_obra: obraId });
+  if (error) {
+    logger.warn({ err: error }, "[auth.podeGerirNc]");
+    return false;
+  }
+  return Boolean(data);
+}

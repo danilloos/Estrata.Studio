@@ -1,0 +1,20 @@
+[
+  {
+    "pacote": "zod",
+    "ghsa": "GHSA-mrhx-c7xc-m3w5",
+    "ate": "2027-01-31",
+    "motivo": "DoS de memória em coleção enorme validada por zod 3. Só sai com zod 4 (75 arquivos): PR próprio F1b da T-224, que também confere o limite de tamanho das coleções na entrada."
+  },
+  {
+    "pacote": "postcss",
+    "ghsa": "GHSA-6g55-p6wh-862q",
+    "ate": "2027-01-31",
+    "motivo": "postcss embutido no next 15, usado só no build, sem CSS vindo de usuário. Só sai com next 16 (PR #165 do Dependabot): F1c da T-224."
+  },
+  {
+    "pacote": "postcss",
+    "ghsa": "GHSA-r28c-9q8g-f849",
+    "ate": "2027-01-31",
+    "motivo": "postcss embutido no next 15, usado só no build, sem CSS vindo de usuário. Só sai com next 16 (PR #165 do Dependabot): F1c da T-224."
+  }
+]

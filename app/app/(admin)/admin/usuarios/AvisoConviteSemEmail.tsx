@@ -1,0 +1,57 @@
+"use client";
+
+import { useState } from "react";
+
+/**
+ * Convite criado, mas o e-mail não saiu (T-214 D1): mostra a falha ao admin e
+ * deixa copiar o link para mandar por outro canal. O link nunca é registrado
+ * em log — só vive na resposta da action e na área de transferência.
+ */
+export function AvisoConviteSemEmail({ link }: { link: string }) {
+  const [copiado, setCopiado] = useState(false);
+  const [erroCopia, setErroCopia] = useState(false);
+
+  async function copiar() {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopiado(true);
+      setErroCopia(false);
+    } catch {
+      setCopiado(false);
+      setErroCopia(true);
+    }
+  }
+
+  return (
+    <div role="alert" className="space-y-2">
+      <p className="text-app-label text-status-warn-text">
+        O convite foi criado, mas o e-mail não foi enviado. Copie o link e envie
+        por outro canal. O link vale por 24 horas e só pode ser usado uma vez.
+      </p>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <button type="button" onClick={() => void copiar()} className="btn btn-outline btn-sm">
+          Copiar link
+        </button>
+        {copiado && (
+          <span role="status" className="text-app-label text-status-ok-text">
+            Link copiado.
+          </span>
+        )}
+        {erroCopia && (
+          <span className="text-app-label text-status-block-text">
+            Não foi possível copiar. Selecione o link abaixo e copie à mão.
+          </span>
+        )}
+      </div>
+      {erroCopia && (
+        <input
+          readOnly
+          value={link}
+          aria-label="Link do convite"
+          onFocus={(e) => e.currentTarget.select()}
+          className="w-full px-3 py-2 rounded-input border border-data text-app-cell"
+        />
+      )}
+    </div>
+  );
+}

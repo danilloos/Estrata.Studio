@@ -1,0 +1,292 @@
+# Estrata.Studio em servidor próprio: banco, login, API de dados, arquivos e aplicativo, sem conta em fornecedor.
+# Guia completo: README.md desta pasta e docs/instalacao.md.
+#
+#   ./scripts/gerar-env.sh                       # cria o arquivo .env com segredos aleatórios
+#   docker compose up -d --build                 # sobe tudo
+#   docker compose --profile ferramentas run --rm ferramentas npm run instalacao:criar -- ...   # primeira empresa
+#
+# Só o proxy publica porta. Banco, login, API de dados e arquivos ficam na rede interna do compose.
+# Nenhum valor secreto está neste arquivo: tudo vem do .env (modelo: .env.exemplo).
+name: ${PROJETO:-estrata}
+
+x-reinicio: &reinicio
+  restart: unless-stopped
+
+services:
+  # --- Banco: Postgres 17 + PostGIS ------------------------------------------------------------------------
+  db:
+    <<: *reinicio
+    image: postgis/postgis:17-3.5
+    container_name: ${PROJETO:-estrata}_db
+    mem_limit: 1g
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina no .env (rode scripts/gerar-env.sh)}
+      POSTGRES_DB: ${POSTGRES_DB:-estrata}
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ${POSTGRES_DB:-estrata}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # --- Migrações do produto e papéis do banco (roda, termina) ----------------------------------------------
+  migrar:
+    image: postgis/postgis:17-3.5
+    container_name: ${PROJETO:-estrata}_migrar
+    mem_limit: 1g
+    restart: "no"
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-estrata}
+      REST_SENHA: ${REST_SENHA:?defina no .env}
+      AUTH_DB_SENHA: ${AUTH_DB_SENHA:?defina no .env}
+    volumes:
+      - ../../db:/repo/db:ro
+      - ./scripts:/deploy:ro
+    entrypoint: ["bash", "/deploy/migrar.sh"]
+
+  # --- Login: tabelas do esquema neon_auth (roda, termina) -------------------------------------------------
+  migrar_login:
+    build: { context: ../../auth }
+    image: ${PROJETO:-estrata}-login:local
+    container_name: ${PROJETO:-estrata}_migrar_login
+    mem_limit: 1g
+    restart: "no"
+    depends_on:
+      migrar: { condition: service_completed_successfully }
+    environment:
+      AUTH_MIGRACAO_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-estrata}
+      AUTH_DB_PAPEL: auth_servico
+    command: ["node", "src/migrar.mjs"]
+
+  # --- Login: Better Auth (sessão, token ES256, JWKS) ------------------------------------------------------
+  auth:
+    <<: *reinicio
+    build: { context: ../../auth }
+    image: ${PROJETO:-estrata}-login:local
+    container_name: ${PROJETO:-estrata}_auth
+    mem_limit: 1g
+    depends_on:
+      migrar_login: { condition: service_completed_successfully }
+    environment:
+      DATABASE_URL: postgresql://auth_servico:${AUTH_DB_SENHA}@db:5432/${POSTGRES_DB:-estrata}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?defina no .env}
+      BETTER_AUTH_URL: http://auth:3000
+      AUTH_BASE_PATH: /auth
+      AUTH_TRUSTED_ORIGINS: ${APP_URL:?defina no .env}
+      AUTH_JWKS_ARQUIVO: /jwks/jwks.json
+      AUTH_JWKS_INTERVALO_S: ${AUTH_JWKS_INTERVALO_S:-5}
+      AUTH_JWKS_ESPERA_MS: ${AUTH_JWKS_ESPERA_MS:-500}
+      AUTH_JWKS_ROTACAO_DIAS: ${AUTH_JWKS_ROTACAO_DIAS:-90}
+      AUTH_JWKS_GRACA_DIAS: ${AUTH_JWKS_GRACA_DIAS:-2}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    volumes:
+      - jwks:/jwks
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # --- API de dados: PostgREST (confia nas chaves do login, assume o papel `authenticated`) ----------------
+  rest:
+    <<: *reinicio
+    image: postgrest/postgrest:v16.8
+    container_name: ${PROJETO:-estrata}_rest
+    mem_limit: 1g
+    depends_on:
+      auth: { condition: service_healthy }
+    environment:
+      PGRST_DB_URI: postgresql://authenticator:${REST_SENHA}@db:5432/${POSTGRES_DB:-estrata}
+      PGRST_DB_SCHEMAS: public
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_JWT_SECRET: "@/jwks/jwks.json"
+      PGRST_JWT_AUD: http://auth:3000
+      PGRST_OPENAPI_MODE: disabled
+      PGRST_SERVER_PORT: "3000"
+      PGRST_ADMIN_SERVER_PORT: "3001"
+    volumes:
+      - jwks:/jwks:ro
+    # Sem healthcheck de propósito: a imagem não tem shell nem wget, e `postgrest --ready` exige escutar só em localhost
+    # (o aplicativo, em outro contêiner, não alcançaria a API). O painel de administração do PostgREST (porta 3001,
+    # /ready e /live) fica na rede interna para quem monitora de fora.
+
+  # --- Arquivos: SeaweedFS com porta S3 (Apache-2.0) -------------------------------------------------------
+  arquivos:
+    <<: *reinicio
+    image: chrislusf/seaweedfs:4.57
+    container_name: ${PROJETO:-estrata}_arquivos
+    mem_limit: 1g
+    environment:
+      AWS_ACCESS_KEY_ID: ${STORAGE_S3_ACCESS_KEY_ID:?defina no .env}
+      AWS_SECRET_ACCESS_KEY: ${STORAGE_S3_SECRET_ACCESS_KEY:?defina no .env}
+    command: ["server", "-dir=/data", "-s3", "-s3.port=8333", "-ip.bind=0.0.0.0", "-master.volumeSizeLimitMB=1024"]
+    volumes:
+      - arquivos:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null --server-response http://127.0.0.1:8333/ 2>&1 | grep -q 'HTTP/'"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # --- Arquivos: cria o bucket do produto (roda, termina; repetir não faz mal) -----------------------------
+  arquivos_init:
+    image: chrislusf/seaweedfs:4.57
+    container_name: ${PROJETO:-estrata}_arquivos_init
+    mem_limit: 256m
+    restart: "no"
+    depends_on:
+      arquivos: { condition: service_healthy }
+    environment:
+      S3_ENDPOINT: http://arquivos:8333
+      S3_BUCKET: ${STORAGE_S3_BUCKET:-estrata-arquivos}
+      S3_KEY: ${STORAGE_S3_ACCESS_KEY_ID}
+      S3_SECRET: ${STORAGE_S3_SECRET_ACCESS_KEY}
+    volumes:
+      - ./scripts:/deploy:ro
+    entrypoint: ["sh", "/deploy/criar-bucket.sh"]
+
+  # --- Aplicativo (imagem de produção do repositório) ------------------------------------------------------
+  app:
+    <<: *reinicio
+    build:
+      context: ../../app
+      dockerfile: Dockerfile.prod
+      args:
+        NEXT_PUBLIC_APP_URL: ${APP_URL:?defina no .env}
+        NEXT_PUBLIC_MAPTILER_KEY: ${NEXT_PUBLIC_MAPTILER_KEY:-}
+        # Sem efeito: app/Dockerfile.prod não declara este ARG. O estilo chega ao navegador em execução
+        # pelo MAPA_ESTILO_URL do ambiente do serviço (lib/instalacao/navegador.ts).
+        NEXT_PUBLIC_MAPA_ESTILO_URL: ${MAPA_ESTILO_URL:-}
+    image: ${PROJETO:-estrata}-app:local
+    container_name: ${PROJETO:-estrata}_app
+    mem_limit: 2g
+    depends_on:
+      rest: { condition: service_started }
+      auth: { condition: service_healthy }
+      arquivos_init: { condition: service_completed_successfully }
+      proxy: { condition: service_healthy }
+    environment:
+      DATABASE_URL_ADMIN: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-estrata}
+      AUTH_BASE_URL: http://auth:3000/auth
+      DATA_API_URL: http://rest:3000
+      AUTH_ORIGIN: ${APP_URL}
+      NEON_AUTH_JWT_ISSUER: http://auth:3000
+      NEON_AUTH_JWT_AUDIENCE: http://auth:3000
+      STORAGE_S3_ENDPOINT: ${ARQUIVOS_URL:?defina no .env}
+      STORAGE_S3_BUCKET: ${STORAGE_S3_BUCKET:-estrata-arquivos}
+      STORAGE_S3_ACCESS_KEY_ID: ${STORAGE_S3_ACCESS_KEY_ID}
+      STORAGE_S3_SECRET_ACCESS_KEY: ${STORAGE_S3_SECRET_ACCESS_KEY}
+      CONTA_EMAIL_PEPPER: ${CONTA_EMAIL_PEPPER:?defina no .env}
+      EMAIL_REMETENTE: ${EMAIL_REMETENTE:?defina no .env}
+      EMAIL_RESPONDER_PARA: ${EMAIL_RESPONDER_PARA:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_SECURE: ${SMTP_SECURE:-}
+      MAPA_ESTILO_URL: ${MAPA_ESTILO_URL:-}
+      INSTALACAO_OPERADOR_NOME: ${INSTALACAO_OPERADOR_NOME:-}
+      INSTALACAO_OPERADOR_NOME_CURTO: ${INSTALACAO_OPERADOR_NOME_CURTO:-}
+      INSTALACAO_OPERADOR_CNPJ: ${INSTALACAO_OPERADOR_CNPJ:-}
+      INSTALACAO_OPERADOR_CIDADE: ${INSTALACAO_OPERADOR_CIDADE:-}
+      INSTALACAO_OPERADOR_CONTATO: ${INSTALACAO_OPERADOR_CONTATO:-}
+      INSTALACAO_SUBOPERADORES: ${INSTALACAO_SUBOPERADORES:-}
+      INSTALACAO_LOCAL_DADOS: ${INSTALACAO_LOCAL_DADOS:-}
+      # Certificado local do proxy (primeira execução em https://localhost). Em domínio real fica vazio.
+      NODE_EXTRA_CA_CERTS: ${CA_EXTRA:-}
+    volumes:
+      # Só o certificado público da autoridade local (nunca o diretório de dados do proxy, que guarda as chaves).
+      - proxy_ca:/proxy-ca:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  # --- Proxy com TLS (único serviço com porta publicada) ---------------------------------------------------
+  proxy:
+    <<: *reinicio
+    image: caddy:2.11.9-alpine
+    container_name: ${PROJETO:-estrata}_proxy
+    mem_limit: 512m
+    environment:
+      APP_HOST: ${APP_HOST:?defina no .env}
+      ARQUIVOS_HOST: ${ARQUIVOS_HOST:?defina no .env}
+      PROXY_PORTA: ${PROXY_PORTA:-443}
+      CA_LOCAL: ${CA_EXTRA:+1}
+    ports:
+      - "${PROXY_BIND:-0.0.0.0}:${PROXY_PORTA:-443}:${PROXY_PORTA:-443}"
+      - "${PROXY_BIND:-0.0.0.0}:${PROXY_HTTP_PORTA:-80}:80"
+    # Copia o certificado raiz LOCAL (público) para um volume que o aplicativo lê; o diretório de dados do Caddy é só do
+    # root e guarda as chaves da autoridade. Em domínio real o arquivo nunca aparece e nada é copiado.
+    command:
+      - sh
+      - -c
+      - |
+        ( i=0
+          while [ ! -f /data/caddy/pki/authorities/local/root.crt ] && [ $$i -lt 90 ]; do i=$$((i+1)); sleep 1; done
+          [ -f /data/caddy/pki/authorities/local/root.crt ] && cp /data/caddy/pki/authorities/local/root.crt /ca/root.crt && chmod 644 /ca/root.crt
+        ) &
+        exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - proxy_data:/data
+      - proxy_config:/config
+      - proxy_ca:/ca
+    networks:
+      default:
+        # O aplicativo fala com o endereço de arquivos pelo mesmo nome que o navegador usa.
+        aliases:
+          - ${ARQUIVOS_HOST}
+    healthcheck:
+      # O certificado raiz local só existe depois que o Caddy gera a autoridade; o aplicativo espera por ele.
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:2019/config/ && { [ -z \"$$CA_LOCAL\" ] || [ -f /ca/root.crt ]; }"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # --- Opcional: servidor de e-mail de teste (perfil `correio`) --------------------------------------------
+  correio:
+    <<: *reinicio
+    profiles: ["correio"]
+    image: axllent/mailpit:v1.35.0
+    container_name: ${PROJETO:-estrata}_correio
+    mem_limit: 256m
+    ports:
+      - "127.0.0.1:${CORREIO_PORTA:-8025}:8025"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8025/livez"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # --- Ferramentas (perfil `ferramentas`): comandos de linha de comando, como a primeira empresa -----------
+  ferramentas:
+    profiles: ["ferramentas"]
+    build:
+      context: ../../app
+      dockerfile: ../deploy/servidor-proprio/Dockerfile.ferramentas
+    image: ${PROJETO:-estrata}-ferramentas:local
+    container_name: ${PROJETO:-estrata}_ferramentas
+    mem_limit: 1g
+    restart: "no"
+    depends_on:
+      migrar_login: { condition: service_completed_successfully }
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_APP_URL: ${APP_URL}
+      DATABASE_URL_ADMIN: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-estrata}
+
+volumes:
+  dbdata:
+  jwks:
+  arquivos:
+  proxy_data:
+  proxy_config:
+  proxy_ca:

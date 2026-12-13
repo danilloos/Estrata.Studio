@@ -1,0 +1,824 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+const h = vi.hoisted(() => ({
+  rpc: {} as Record<string, (args: Record<string, unknown>) => unknown>,
+  rpcCalls: [] as string[],
+  tabelas: {} as Record<string, unknown>,
+  inserts: [] as { tabela: string; linhas: unknown }[],
+  updates: [] as { tabela: string; patch: Record<string, unknown> }[],
+  adminUpdates: [] as { tabela: string; patch: Record<string, unknown> }[],
+  txCalls: [] as string[],
+  txSql: [] as { sql: string; values: unknown[] }[],
+  /** Linhas devolvidas pelo `select` dentro da transação (camadas atuais + contagem de ensaios). */
+  txSelect: [] as Record<string, unknown>[],
+  bulk: [] as { rows: Record<string, unknown>[]; cols: string[] }[],
+  eqs: [] as { tabela: string; adm: boolean; col: string; val: unknown }[],
+  filtros: [] as { tabela: string; op: string; col: string; val: unknown }[],
+  selects: [] as { tabela: string; cols: string }[],
+  sqlFalha: null as unknown,
+  begin: 0,
+  ranges: [] as { tabela: string; de: number; ate: number }[],
+  teto: Infinity,
+  ctx: { isTenantAdmin: false, isPlatformAdmin: false } as Record<string, boolean>,
+}));
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/auth", () => ({
+  requireUser: async () => ({ id: "u1" }),
+  autorizar: async () => ({ userId: "u1", tenantId: "t1", ...h.ctx }),
+  podeAdministrar: (c: { isTenantAdmin: boolean; isPlatformAdmin: boolean } | null) =>
+    Boolean(c && (c.isTenantAdmin || c.isPlatformAdmin)),
+}));
+
+function cadeia(tabela: string, adm: boolean) {
+  const c: Record<string, unknown> = {};
+  const volta = () => c;
+  for (const m of ["order", "limit", "is"]) c[m] = volta;
+  c.select = (cols: string) => {
+    h.selects.push({ tabela, cols });
+    return c;
+  };
+  for (const op of ["gte", "lte", "ilike"]) {
+    c[op] = (col: string, val: unknown) => {
+      h.filtros.push({ tabela, op, col, val });
+      return c;
+    };
+  }
+  c.eq = (col: string, val: unknown) => {
+    h.eqs.push({ tabela, adm, col, val });
+    return c;
+  };
+  c.insert = (linhas: unknown) => {
+    h.inserts.push({ tabela, linhas });
+    return c;
+  };
+  c.update = (patch: Record<string, unknown>) => {
+    (adm ? h.adminUpdates : h.updates).push({ tabela, patch });
+    return c;
+  };
+  let faixa: [number, number] | null = null;
+  c.range = (de: number, ate: number) => {
+    faixa = [de, ate];
+    h.ranges.push({ tabela, de, ate });
+    return c;
+  };
+  const resp = () => {
+    const r = (tabela in h.tabelas ? h.tabelas[tabela] : { data: null, error: null }) as { data: unknown; error: unknown };
+    // Com `range`, o "Data API" devolve só a faixa pedida (até `h.teto` linhas).
+    if (faixa && Array.isArray(r.data)) {
+      const [de, ate] = faixa;
+      return { ...r, data: r.data.slice(de, Math.min(ate + 1, de + h.teto)) };
+    }
+    return r;
+  };
+  c.maybeSingle = async () => resp();
+  c.single = async () => resp();
+  c.then = (ok: (v: unknown) => unknown) => Promise.resolve(resp()).then(ok);
+  return c;
+}
+
+vi.mock("@/lib/supabase-server", () => ({
+  createServerClient: async () => ({
+    from: (t: string) => cadeia(t, false),
+    rpc: async (fn: string, args: Record<string, unknown>) => {
+      h.rpcCalls.push(fn);
+      return { data: h.rpc[fn] ? h.rpc[fn](args) : null, error: null };
+    },
+  }),
+}));
+
+vi.mock("@/lib/supabase-admin", () => ({
+  createAdminClient: () => ({ from: (t: string) => cadeia(t, true) }),
+  adminSql: () => ({
+    begin: async (fn: (tx: unknown) => Promise<void>) => {
+      h.begin += 1;
+      if (h.sqlFalha) throw h.sqlFalha;
+      const tx = (...args: unknown[]) => {
+        if (Array.isArray(args[0]) && "raw" in (args[0] as object)) {
+          const sql = (args[0] as string[]).join("?").trim();
+          h.txCalls.push(sql.split(" ")[0]);
+          h.txSql.push({ sql, values: args.slice(1) });
+          if (sql.startsWith("select")) return h.txSelect;
+        } else if (Array.isArray(args[0])) {
+          h.bulk.push({ rows: args[0] as Record<string, unknown>[], cols: args.slice(1) as string[] });
+        }
+        return [];
+      };
+      await fn(tx);
+    },
+  }),
+}));
+
+import {
+  resolverPosicao,
+  createSondagem,
+  salvarCamadas,
+  salvarSpt,
+  salvarNa,
+  salvarManobras,
+  excluirSondagem,
+  updateSondagem,
+  listUnidades,
+  listSondagens,
+} from "../queries";
+import { SONDAGEM_FORM_SCHEMA, type CamadaForm } from "../schema";
+
+const pt = (lng: number, lat: number) => ({ type: "Point", coordinates: [lng, lat] });
+
+beforeEach(() => {
+  h.rpc = {};
+  h.rpcCalls = [];
+  h.tabelas = {};
+  h.inserts = [];
+  h.updates = [];
+  h.adminUpdates = [];
+  h.txCalls = [];
+  h.txSql = [];
+  h.txSelect = [];
+  h.bulk = [];
+  h.eqs = [];
+  h.filtros = [];
+  h.selects = [];
+  h.sqlFalha = null;
+  h.begin = 0;
+  h.ranges = [];
+  h.teto = Infinity;
+  h.ctx = { isTenantAdmin: false, isPlatformAdmin: false };
+});
+
+describe("resolverPosicao", () => {
+  it("km sem malha → erro de campo", async () => {
+    const r = await resolverPosicao("p1", { modo: "km", rodovia: "BR-116/BA", km: 56.3 });
+    expect(r).toEqual({ ok: false, campo: "posicao.km", erro: "Não há malha cadastrada neste intervalo" });
+    // prova de que o mock do client interceptou a chamada
+    expect(h.rpcCalls).toContain("sondagem_ponto_por_km");
+  });
+
+  it("km com malha → EWKT lng/lat na ordem certa", async () => {
+    h.rpc.sondagem_ponto_por_km = () => pt(-41.5, -12.25);
+    const r = await resolverPosicao("p1", { modo: "km", rodovia: "BR-116/BA", km: 56.3 });
+    expect(r).toMatchObject({ ok: true, geom: "SRID=4326;POINT(-41.5 -12.25)", km: 56.3, km_origem: "informado" });
+  });
+
+  it("km com afastamento no último marco avisa que o deslocamento não foi aplicado", async () => {
+    h.rpc.sondagem_ponto_por_km = () => pt(-41.5, -12.25); // mesmo ponto com e sem afastamento
+    const r = await resolverPosicao("p1", { modo: "km", rodovia: "BR-116/BA", km: 99, lado: "LD", afastamento_m: 30 });
+    expect(r.ok && r.avisos.join(" ")).toMatch(/afastamento lateral não foi aplicado/);
+  });
+
+  it("UTM corrompida → erro mencionando vírgula decimal", async () => {
+    h.rpc.sondagem_utm_para_ponto = () => null;
+    const r = await resolverPosicao("p1", {
+      modo: "utm", utm_e: 90791327888, utm_n: 9078994.39, utm_fuso: 24, datum: "sirgas2000",
+    });
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.campo).toBe("posicao.utm_n");
+    expect(!r.ok && r.erro).toMatch(/vírgula decimal/);
+    expect(h.rpcCalls).toContain("sondagem_utm_para_ponto");
+  });
+
+  it("UTM longe da malha → salva sem km e avisa 1 km", async () => {
+    h.rpc.sondagem_utm_para_ponto = () => pt(-41, -12);
+    h.rpc.sondagem_km_por_ponto = () => [];
+    const r = await resolverPosicao("p1", {
+      modo: "utm", utm_e: 485284, utm_n: 9078994, utm_fuso: 24, datum: "sirgas2000",
+    });
+    expect(r).toMatchObject({ ok: true, km: null, rodovia: null, km_origem: null });
+    expect(r.ok && r.avisos[0]).toMatch(/1 km/);
+  });
+
+  it("latlng perto da malha → km projetado", async () => {
+    h.rpc.sondagem_km_por_ponto = () => [{ rodovia: "BR-116/BA", km: "12.345", distancia_eixo_m: "8.5" }];
+    const r = await resolverPosicao("p1", { modo: "latlng", lat: -12, lng: -41 });
+    expect(r).toMatchObject({ ok: true, rodovia: "BR-116/BA", km: 12.345, km_origem: "projetado", distancia_eixo_m: 8.5 });
+  });
+
+  it("latlng perto da malha → lado sai da projeção no eixo (mig 0103); valor desconhecido vira null", async () => {
+    h.rpc.sondagem_km_por_ponto = () => [{ rodovia: "BR-116/BA", km: "12.345", distancia_eixo_m: "8.5", lado: "LD" }];
+    const r = await resolverPosicao("p1", { modo: "latlng", lat: -12, lng: -41 });
+    expect(r).toMatchObject({ ok: true, km_origem: "projetado", lado_projetado: "LD" });
+
+    h.rpc.sondagem_km_por_ponto = () => [{ rodovia: "BR-116/BA", km: "12.345", distancia_eixo_m: "8.5", lado: "norte" }];
+    const r2 = await resolverPosicao("p1", { modo: "latlng", lat: -12, lng: -41 });
+    expect(r2).toMatchObject({ ok: true, lado_projetado: null });
+  });
+
+  it("km informado e coordenada divergentes 350 m → aviso e km_origem informado", async () => {
+    h.rpc.sondagem_km_por_ponto = () => [{ rodovia: "BR-116/BA", km: 10, distancia_eixo_m: 5 }];
+    // 0,00315° de latitude ≈ 350 m
+    h.rpc.sondagem_ponto_por_km = () => pt(-41, -12 + 0.00315);
+    const r = await resolverPosicao("p1", { modo: "latlng", lat: -12, lng: -41, rodovia: "BR-116/BA", km: 10 });
+    expect(r).toMatchObject({ ok: true, km: 10, km_origem: "informado" });
+    expect(r.ok && r.avisos[0]).toMatch(/divergem 3\d\d m/);
+  });
+});
+
+describe("resolverPosicao — km digitado junto com coordenada", () => {
+  const latlng = { modo: "latlng" as const, lat: -12, lng: -41, rodovia: "BR-116/BA", km: 10 };
+
+  it("coordenada a mais de 1 km da malha mantém o aviso mesmo com km digitado", async () => {
+    h.rpc.sondagem_km_por_ponto = () => [];
+    h.rpc.sondagem_ponto_por_km = () => pt(-41, -12);
+    const r = await resolverPosicao("p1", latlng);
+    expect(r).toMatchObject({ ok: true, km: 10, rodovia: "BR-116/BA", km_origem: "informado" });
+    expect(r.ok && r.avisos.join(" ")).toMatch(/1 km da malha/);
+  });
+
+  it("km digitado sem malha não é gravado e avisa que sai do perfil", async () => {
+    h.rpc.sondagem_km_por_ponto = () => [{ rodovia: "BR-116/BA", km: 10, distancia_eixo_m: 5 }];
+    h.rpc.sondagem_ponto_por_km = () => null;
+    const r = await resolverPosicao("p1", latlng);
+    expect(r).toMatchObject({ ok: true, km: null, rodovia: null, km_origem: null });
+    expect(r.ok && r.avisos.join(" ")).toMatch(/sem malha neste km.*perfil longitudinal/i);
+  });
+
+  it("concessão sem malha com km digitado: km nulo e os dois avisos", async () => {
+    const r = await resolverPosicao("p1", latlng);
+    expect(r).toMatchObject({ ok: true, km: null, rodovia: null, km_origem: null });
+    expect(r.ok && r.avisos).toHaveLength(2);
+    expect(r.ok && r.avisos.join(" ")).toMatch(/1 km da malha/);
+  });
+});
+
+describe("createSondagem", () => {
+  const form = (posicao: unknown, extra = {}) => {
+    const r = SONDAGEM_FORM_SCHEMA.safeParse({ codigo: "SP-001", tipo: "spt", prof_final_m: "10", posicao, ...extra });
+    if (!r.success) throw new Error(JSON.stringify(r.error.issues));
+    return r.data;
+  };
+
+  it("cota vazia + malha_cota_no_km → grava cota estimada com origem mdt", async () => {
+    h.tabelas.app_user = { data: { tenant_id: "t1" }, error: null };
+    h.tabelas.sondagem = { data: { id: "s1" }, error: null };
+    h.rpc.sondagem_ponto_por_km = () => pt(-41.5, -12.25);
+    h.rpc.malha_cota_no_km = () => [{ cota_m: "212.5", fonte: "mdt" }];
+    const r = await createSondagem("p1", form({ modo: "km", rodovia: "BR-116/BA", km: "56+300" }));
+    expect(r).toEqual({ id: "s1", avisos: [] });
+    const ins = h.inserts.find((i) => i.tabela === "sondagem")!.linhas as Record<string, unknown>;
+    expect(ins).toMatchObject({
+      tenant_id: "t1", projeto_id: "p1", criado_por: "u1", cota_boca_m: 212.5, cota_origem: "mdt",
+      coord_origem: "malha", rodovia: "BR-116/BA", km: 56.3, geom: "SRID=4326;POINT(-41.5 -12.25)",
+    });
+  });
+
+  it("concessão sem malha + latlng → salva só com a coordenada, km nulo e aviso", async () => {
+    h.tabelas.app_user = { data: { tenant_id: "t1" }, error: null };
+    h.tabelas.sondagem = { data: { id: "s2" }, error: null };
+    const r = await createSondagem("p1", form({ modo: "latlng", lat: "-12,5", lng: "-41,25" }));
+    expect(r.id).toBe("s2");
+    expect(r.avisos[0]).toMatch(/1 km/);
+    const ins = h.inserts.find((i) => i.tabela === "sondagem")!.linhas as Record<string, unknown>;
+    expect(ins).toMatchObject({ km: null, rodovia: null, coord_origem: "latlng", cota_boca_m: null, cota_origem: null });
+    expect(ins.geom).toBe("SRID=4326;POINT(-41.25 -12.5)");
+  });
+
+  it("km sem malha → erro de campo e nada é gravado", async () => {
+    h.tabelas.app_user = { data: { tenant_id: "t1" }, error: null };
+    const r = await createSondagem("p1", form({ modo: "km", rodovia: "BR-116/BA", km: "1" }));
+    expect(r).toMatchObject({ error: "Não há malha cadastrada neste intervalo", campo: "posicao.km" });
+    expect(h.inserts.find((i) => i.tabela === "sondagem")).toBeUndefined();
+  });
+
+  it("código duplicado vira mensagem em pt-BR", async () => {
+    h.tabelas.app_user = { data: { tenant_id: "t1" }, error: null };
+    h.tabelas.sondagem = { data: null, error: { message: "duplicate key value", code: "23505" } };
+    const r = await createSondagem("p1", form({ modo: "latlng", lat: "-12", lng: "-41" }));
+    expect(r.error).toBe("Já existe uma sondagem com este código nesta concessão.");
+  });
+});
+
+describe("salvarCamadas", () => {
+  const camada = (de: number, ate: number): CamadaForm => ({ prof_de_m: de, prof_ate_m: ate, descricao: "Areia", lente: false });
+
+  it("camadas sobrepostas são recusadas antes de gravar", async () => {
+    h.tabelas.sondagem = { data: { tenant_id: "t1", projeto_id: "p1", prof_final_m: 5, id: "s1" }, error: null };
+    const r = await salvarCamadas("s1", [camada(0, 2), camada(1, 3)]);
+    expect(r.ok).toBe(false);
+    expect(r.error).toMatch(/Camadas sobrepostas/);
+    expect(h.begin).toBe(0);
+  });
+
+  it("membro que enxerga e atualiza a sondagem substitui as camadas pela conexão do dono", async () => {
+    h.tabelas.sondagem = { data: { tenant_id: "t1", projeto_id: "p1", prof_final_m: 5, id: "s1" }, error: null };
+    const r = await salvarCamadas("s1", [camada(0, 2), camada(2, 5)]);
+    expect(r).toEqual({ ok: true, alterado: true });
+    expect(h.updates.some((u) => u.tabela === "sondagem" && "atualizado_em" in u.patch)).toBe(true);
+    expect(h.begin).toBe(1);
+    // select = conteúdo atual (comparação R23) + guard das camadas (ids/ensaios)
+    expect(h.txCalls).toEqual(["select", "select", "delete", "insert"]);
+  });
+
+  it("sem permissão de update (RLS devolve 0 linhas) não escreve nada", async () => {
+    // select do pai enxerga; o update pelo client RLS volta vazio
+    let n = 0;
+    h.tabelas = {
+      get sondagem() {
+        n += 1;
+        return n === 1
+          ? { data: { tenant_id: "t1", projeto_id: "p1", prof_final_m: 5 }, error: null }
+          : { data: null, error: null };
+      },
+    };
+    const r = await salvarCamadas("s1", [camada(0, 2)]);
+    expect(r.ok).toBe(false);
+    expect(h.begin).toBe(0);
+  });
+});
+
+describe("salvarCamadas — ids das camadas e ensaios ligados (T-193 ponte)", () => {
+  const pai = { data: { tenant_id: "t1", projeto_id: "p1", prof_final_m: 9, id: "s1" }, error: null };
+  const camada = (de: number, ate: number): CamadaForm => ({ prof_de_m: de, prof_ate_m: ate, descricao: "Areia", lente: false });
+  // Como o postgres.js devolve: numeric como string, count(*) como string (bigint).
+  const atual = (id: string, de: string, ate: string, ensaios: string) => ({ id, prof_de_m: de, prof_ate_m: ate, ensaios });
+
+  it("camadas de intervalo inalterado mantêm o id; a nova recebe id próprio", async () => {
+    h.tabelas.sondagem = pai;
+    h.txSelect = [atual("c-1", "0.00", "2.00", "3"), atual("c-2", "2.00", "5.00", "0")];
+    const r = await salvarCamadas("s1", [camada(0, 2), camada(2, 5), camada(5, 9)]);
+    expect(r.ok).toBe(true);
+    const { rows, cols } = h.bulk[0];
+    expect(cols).toContain("id");
+    expect(rows[0].id).toBe("c-1");
+    expect(rows[1].id).toBe("c-2");
+    expect(rows[2].id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(rows[2].id).not.toBe("c-1");
+  });
+
+  it("o select do guard é escopado pelo sondagem_id e pelo projeto_id do pai (valores ligados no SQL)", async () => {
+    h.tabelas.sondagem = pai;
+    h.txSelect = [];
+    await salvarCamadas("s1", [camada(0, 1)]);
+    // 1º select = conteúdo atual (R23); o guard das camadas é o que conta ensaios
+    const sel = h.txSql.find((q) => q.sql.startsWith("select") && q.sql.includes("ensaio"))!;
+    expect(sel.sql).toContain("c.sondagem_id = ?");
+    expect(sel.sql).toContain("c.projeto_id = ?");
+    expect(sel.values).toEqual(["s1", "p1"]);
+  });
+
+  it("ruído de ponto flutuante no intervalo (1.4999999 vs \"1.50\") ainda preserva o id", async () => {
+    h.tabelas.sondagem = pai;
+    h.txSelect = [atual("c-1", "0.00", "1.50", "2")];
+    const r = await salvarCamadas("s1", [camada(0, 1.4999999)]);
+    expect(r.ok).toBe(true);
+    expect(h.bulk[0].rows[0].id).toBe("c-1");
+  });
+
+  it("remover camada COM ensaios é recusado, nomeando a camada e a contagem; nada é gravado", async () => {
+    h.tabelas.sondagem = pai;
+    h.txSelect = [atual("c-1", "0.00", "1.00", "0"), atual("c-2", "1.00", "2.45", "2")];
+    const r = await salvarCamadas("s1", [camada(0, 1)]);
+    expect(r).toEqual({
+      ok: false,
+      error: "A camada 1,00–2,45 m tem 2 ensaios ligados. Mova ou exclua os ensaios antes de alterar o intervalo.",
+    });
+    expect(h.txCalls).toEqual(["select", "select"]);
+    expect(h.bulk).toHaveLength(0);
+  });
+
+  it("mudar o intervalo de camada com ensaios também é recusado (singular)", async () => {
+    h.tabelas.sondagem = pai;
+    h.txSelect = [atual("c-1", "1.00", "2.45", "1")];
+    const r = await salvarCamadas("s1", [camada(1, 3)]);
+    expect(r.ok).toBe(false);
+    expect(r.error).toBe("A camada 1,00–2,45 m tem 1 ensaio ligado. Mova ou exclua os ensaios antes de alterar o intervalo.");
+  });
+
+  it("remover camada SEM ensaios segue normalmente", async () => {
+    h.tabelas.sondagem = pai;
+    h.txSelect = [atual("c-1", "0.00", "1.00", "0"), atual("c-2", "1.00", "2.45", "0")];
+    const r = await salvarCamadas("s1", [camada(0, 1)]);
+    expect(r).toEqual({ ok: true, alterado: true });
+    expect(h.bulk[0].rows.map((x) => x.id)).toEqual(["c-1"]);
+    expect(h.txCalls).toEqual(["select", "select", "delete", "insert"]);
+  });
+
+  it("outras filhas (SPT) não passam pela reconciliação nem ganham coluna id", async () => {
+    h.tabelas.sondagem = pai;
+    await salvarSpt("s1", [{ prof_m: 1, pen_1_cm: 15, pen_2_cm: 15, pen_3_cm: 15 } as never]);
+    expect(h.txCalls).toEqual(["select", "delete", "insert"]);
+    expect(h.bulk[0].cols).not.toContain("id");
+  });
+});
+
+describe("excluirSondagem", () => {
+  it("não-admin é recusado e nada é gravado", async () => {
+    const r = await excluirSondagem("s1");
+    expect(r).toEqual({ ok: false, error: "Sem permissão para esta operação." });
+    expect(h.adminUpdates).toHaveLength(0);
+  });
+
+  it("admin com sondagem visível grava excluido_em pelo admin client", async () => {
+    h.ctx = { isTenantAdmin: true, isPlatformAdmin: false };
+    h.tabelas.sondagem = { data: { id: "s1" }, error: null };
+    const r = await excluirSondagem("s1");
+    expect(r).toEqual({ ok: true });
+    expect(h.adminUpdates[0].tabela).toBe("sondagem");
+    expect(typeof h.adminUpdates[0].patch.excluido_em).toBe("string");
+  });
+
+  it("admin sem visibilidade da sondagem (outro tenant) não exclui", async () => {
+    h.ctx = { isTenantAdmin: true, isPlatformAdmin: false };
+    const r = await excluirSondagem("s9");
+    expect(r.ok).toBe(false);
+    expect(h.adminUpdates).toHaveLength(0);
+  });
+});
+
+describe("substituirFilhas — colunas fixas por tabela", () => {
+  const pai = { data: { tenant_id: "t1", projeto_id: "p1", prof_final_m: 9, id: "s1" }, error: null };
+  const base = { prof_de_m: 0, prof_ate_m: 1, descricao: "A", lente: false };
+
+  it("linha 0 sem cor e linha 1 com cor: mesmas colunas, ausentes viram null", async () => {
+    h.tabelas.sondagem = pai;
+    const r = await salvarCamadas("s1", [
+      { ...base } as CamadaForm,
+      { ...base, prof_de_m: 1, prof_ate_m: 2, cor: "marrom" } as CamadaForm,
+    ]);
+    expect(r.ok).toBe(true);
+    const { rows, cols } = h.bulk[0];
+    expect(cols).toContain("cor");
+    expect(cols).toEqual(expect.arrayContaining(["tenant_id", "projeto_id", "sondagem_id", "unidade_id"]));
+    expect(rows[0].cor).toBeNull();
+    expect(rows[1].cor).toBe("marrom");
+    for (const row of rows) for (const c of cols) expect(row[c]).not.toBeUndefined();
+  });
+
+  it("linha 0 com cor e linha 1 sem: o valor da linha 0 não vaza e a 1 vira null", async () => {
+    h.tabelas.sondagem = pai;
+    await salvarCamadas("s1", [
+      { ...base, cor: "marrom" } as CamadaForm,
+      { ...base, prof_de_m: 1, prof_ate_m: 2 } as CamadaForm,
+    ]);
+    const { rows, cols } = h.bulk[0];
+    expect(cols).toContain("cor");
+    expect(rows.map((r) => r.cor)).toEqual(["marrom", null]);
+    for (const row of rows) for (const c of cols) expect(row[c]).not.toBeUndefined();
+  });
+
+  it("SPT: golpes ausentes numa linha viram null, colunas idênticas", async () => {
+    h.tabelas.sondagem = pai;
+    await salvarSpt("s1", [
+      { prof_m: 1, pen_1_cm: 15, pen_2_cm: 15, pen_3_cm: 15 } as never,
+      { prof_m: 2, golpes_1: 3, pen_1_cm: 15, pen_2_cm: 15, pen_3_cm: 15 } as never,
+    ]);
+    const { rows, cols } = h.bulk[0];
+    expect(cols).toContain("golpes_1");
+    expect(rows.map((r) => r.golpes_1)).toEqual([null, 3]);
+  });
+
+  it("apaga escopado por sondagem_id e projeto_id do pai lido sob RLS", async () => {
+    h.tabelas.sondagem = pai;
+    await salvarCamadas("s1", [{ ...base } as CamadaForm]);
+    const del = h.txSql.find((q) => q.sql.startsWith("delete"))!;
+    expect(del.sql).toMatch(/sondagem_id/);
+    expect(del.sql).toMatch(/projeto_id/);
+    expect(del.values).toEqual(expect.arrayContaining(["s1", "p1"]));
+  });
+});
+
+describe("FK composta → mensagem em pt-BR", () => {
+  const form = () => {
+    const r = SONDAGEM_FORM_SCHEMA.safeParse({
+      codigo: "SP-001", tipo: "spt", prof_final_m: "10",
+      posicao: { modo: "latlng", lat: "-12", lng: "-41" },
+    });
+    if (!r.success) throw new Error(JSON.stringify(r.error.issues));
+    return r.data;
+  };
+
+  it("furo de origem de outra concessão", async () => {
+    h.tabelas.app_user = { data: { tenant_id: "t1" }, error: null };
+    h.tabelas.sondagem = {
+      data: null,
+      error: { code: "23503", message: 'violates foreign key constraint "sondagem_origem_fk"' },
+    };
+    const r = await createSondagem("p1", form());
+    expect(r.error).toBe("Furo de origem não pertence a esta concessão.");
+  });
+
+  it("unidade geotécnica de outra concessão nas camadas (erro do postgres.js)", async () => {
+    h.tabelas.sondagem = { data: { tenant_id: "t1", projeto_id: "p1", prof_final_m: 5, id: "s1" }, error: null };
+    h.sqlFalha = Object.assign(new Error("violates foreign key constraint"), {
+      code: "23503",
+      constraint_name: "sondagem_camada_unidade_fk",
+    });
+    const r = await salvarCamadas("s1", [{ prof_de_m: 0, prof_ate_m: 1, descricao: "A", lente: false }]);
+    expect(r.error).toBe("Unidade geotécnica não pertence a esta concessão.");
+  });
+});
+
+describe("excluirSondagem — escopo da escrita pelo dono", () => {
+  it("o soft-delete filtra por id, tenant_id e projeto_id da linha visível", async () => {
+    h.ctx = { isTenantAdmin: true, isPlatformAdmin: false };
+    h.tabelas.sondagem = { data: { id: "s1", tenant_id: "t1", projeto_id: "p1" }, error: null };
+    await excluirSondagem("s1");
+    const adm = h.eqs.filter((e) => e.adm && e.tabela === "sondagem").map((e) => [e.col, e.val]);
+    expect(adm).toEqual(expect.arrayContaining([["id", "s1"], ["tenant_id", "t1"], ["projeto_id", "p1"]]));
+  });
+});
+
+describe("conferida → rascunho ao editar", () => {
+  const form = () => {
+    const r = SONDAGEM_FORM_SCHEMA.safeParse({
+      codigo: "SP-001", tipo: "spt", prof_final_m: "10",
+      posicao: { modo: "latlng", lat: "-12", lng: "-41" },
+    });
+    if (!r.success) throw new Error("form");
+    return r.data;
+  };
+  const AVISO = "Sondagem voltou a rascunho: confira novamente.";
+
+  it("updateSondagem de furo conferido grava status rascunho e avisa", async () => {
+    h.tabelas.sondagem = { data: { id: "s1", projeto_id: "p1", status: "conferida" }, error: null };
+    const r = await updateSondagem("s1", form());
+    expect(r.ok).toBe(true);
+    expect(r.avisos).toContain(AVISO);
+    const up = h.updates.find((u) => u.tabela === "sondagem" && "codigo" in u.patch)!;
+    expect(up.patch.status).toBe("rascunho");
+  });
+
+  it("updateSondagem de rascunho não mexe no status", async () => {
+    h.tabelas.sondagem = { data: { id: "s1", projeto_id: "p1", status: "rascunho" }, error: null };
+    const r = await updateSondagem("s1", form());
+    expect(r.avisos).not.toContain(AVISO);
+    const up = h.updates.find((u) => u.tabela === "sondagem" && "codigo" in u.patch)!;
+    expect("status" in up.patch).toBe(false);
+  });
+
+  it("salvar filhas de furo conferido volta a rascunho na mesma transação", async () => {
+    h.tabelas.sondagem = {
+      data: { tenant_id: "t1", projeto_id: "p1", prof_final_m: 5, id: "s1", status: "conferida" },
+      error: null,
+    };
+    const r = await salvarCamadas("s1", [{ prof_de_m: 0, prof_ate_m: 1, descricao: "A", lente: false }]);
+    expect(r.ok).toBe(true);
+    expect(r.avisos).toContain(AVISO);
+    expect(h.begin).toBe(1);
+    const up = h.txSql.find((q) => q.sql.startsWith("update"))!;
+    expect(up.sql).toMatch(/status/);
+    expect(up.values).toEqual(expect.arrayContaining(["s1", "p1"]));
+  });
+});
+
+describe("conferida só volta a rascunho quando o conteúdo gravado muda (R23)", () => {
+  const AVISO = "Sondagem voltou a rascunho: confira novamente.";
+  const form = (extra: Record<string, unknown> = {}) => {
+    const r = SONDAGEM_FORM_SCHEMA.safeParse({
+      codigo: "SP-001", tipo: "spt", prof_final_m: "10", executora: "Geo Bahia", data_inicio: "2026-03-02",
+      posicao: { modo: "latlng", lat: "-12", lng: "-41" },
+      ...extra,
+    });
+    if (!r.success) throw new Error(JSON.stringify(r.error.issues));
+    return r.data;
+  };
+  /** Como o Data API devolve a linha: numeric como texto, geom em GeoJSON, colunas extras. */
+  const gravada = (over: Record<string, unknown> = {}) => ({
+    data: {
+      id: "s1", projeto_id: "p1", tenant_id: "t1", status: "conferida", codigo: "SP-001", tipo: "spt",
+      prof_final_m: "10.00", executora: "Geo Bahia", data_inicio: "2026-03-02", rodovia: null, km: null,
+      lado: null, afastamento_m: null, geom: { type: "Point", coordinates: [-41, -12] }, coord_origem: "latlng",
+      utm_e: null, utm_n: null, utm_fuso: null, datum: null, km_origem: null, distancia_eixo_m: null,
+      cota_boca_m: null, cota_origem: null, estaca: null, estaqueamento: null, km_snv: null, datum_inferido: false,
+      origem_dado: "concessao", origem_ref: null, data_documento: null,
+      criado_em: "2026-03-05T10:00:00Z", ...over,
+    },
+    error: null,
+  });
+  const gravouPai = () => h.updates.some((u) => u.tabela === "sondagem" && ("codigo" in u.patch || "status" in u.patch));
+
+  it("pai idêntico: não grava, segue conferida e sem aviso de rascunho (mas passa pela trava de escrita)", async () => {
+    h.tabelas.sondagem = gravada();
+    const r = await updateSondagem("s1", form());
+    expect(r.ok).toBe(true);
+    expect(r.alterado).toBe(false);
+    expect(r.avisos).not.toContain(AVISO);
+    expect(gravouPai()).toBe(false);
+    expect(h.updates.some((u) => u.tabela === "sondagem" && "atualizado_em" in u.patch)).toBe(true);
+  });
+
+  it("pai idêntico mas sem permissão de escrita (RLS devolve 0 linhas no toque): recusa", async () => {
+    let n = 0;
+    h.tabelas = {
+      get sondagem() {
+        n += 1;
+        return n === 1 ? gravada() : { data: null, error: null };
+      },
+    };
+    const r = await updateSondagem("s1", form());
+    expect(r.ok).toBe(false);
+  });
+
+  it("um campo diferente ainda volta a rascunho", async () => {
+    h.tabelas.sondagem = gravada({ executora: "Outra" });
+    const r = await updateSondagem("s1", form());
+    expect(r.alterado).toBe(true);
+    expect(r.avisos).toContain(AVISO);
+    expect(h.updates.find((u) => u.tabela === "sondagem" && "codigo" in u.patch)!.patch.status).toBe("rascunho");
+  });
+
+  it("posição resolvida diferente (geom) também conta como mudança", async () => {
+    h.tabelas.sondagem = gravada({ geom: { type: "Point", coordinates: [-41.001, -12] } });
+    expect((await updateSondagem("s1", form())).avisos).toContain(AVISO);
+  });
+
+  describe("arredondamento decimal do Postgres (nunca falso idêntico)", () => {
+    it.each([
+      ["2.50", "2.5", false], ["10.45", "10,45", false], ["2.50", "2.504", false],
+      ["2.50", "2.505", true], ["1.10", "1.15", true], ["0.28", "0.285", true],
+    ])("pai: gravado %s, digitado %s → alterado=%s", async (gravado, digitado, alterado) => {
+      h.tabelas.sondagem = gravada({ prof_final_m: gravado });
+      const r = await updateSondagem("s1", form({ prof_final_m: digitado }));
+      expect(r.alterado).toBe(alterado);
+      expect(gravouPai()).toBe(alterado);
+    });
+
+    it.each([["-2.500", "-2.5", false], ["-2.500", "-2.5005", true]])(
+      "cota negativa: gravado %s, digitado %s → alterado=%s",
+      async (gravado, digitado, alterado) => {
+        h.tabelas.sondagem = gravada({ cota_boca_m: gravado, cota_origem: "levantamento_rn" });
+        const r = await updateSondagem("s1", form({ cota_boca_m: digitado, cota_origem: "levantamento_rn" }));
+        expect(r.alterado).toBe(alterado);
+      }
+    );
+
+    it.each([["12.50", 12.5, false], ["12.50", 12.505, true], ["1.10", 1.15, true]])(
+      "filha (camadas): umidade gravada %s, enviada %s → alterado=%s",
+      async (gravado, enviado, alterado) => {
+        h.tabelas.sondagem = { data: { tenant_id: "t1", projeto_id: "p1", prof_final_m: 9, id: "s1", status: "conferida" }, error: null };
+        h.txSelect = [{ prof_de_m: "0.00", prof_ate_m: "2.00", descricao: "Areia", cor: null, consistencia_compacidade: null, origem: null,
+          funcao_pavimento: null, material_pavimento: null, unidade_id: null, lente: "false", amostra_codigo: null, hrb: null,
+          sucs: null, mct: null, umidade_pct: gravado, observacao: null }];
+        const r = await salvarCamadas("s1", [{ prof_de_m: 0, prof_ate_m: 2, descricao: "Areia", umidade_pct: enviado, lente: false }]);
+        expect(r.ok && r.alterado).toBe(alterado);
+      }
+    );
+  });
+
+  const pai = { data: { tenant_id: "t1", projeto_id: "p1", prof_final_m: 9, id: "s1", status: "conferida" }, error: null };
+  const semEscrita = () => {
+    expect(h.txCalls).toEqual(["select"]);
+    expect(h.bulk).toHaveLength(0);
+  };
+
+  it("camadas idênticas (outra ordem, numeric como texto): nada apagado/inserido, segue conferida", async () => {
+    h.tabelas.sondagem = pai;
+    h.txSelect = [
+      { prof_de_m: "2.00", prof_ate_m: "9.00", descricao: "Argila", cor: "marrom", consistencia_compacidade: null, origem: null,
+        funcao_pavimento: null, material_pavimento: null, unidade_id: null, lente: "false", amostra_codigo: null, hrb: null,
+        sucs: null, mct: null, umidade_pct: "12.50", observacao: null },
+      { prof_de_m: "0.00", prof_ate_m: "2.00", descricao: "Areia", cor: null, consistencia_compacidade: null, origem: null,
+        funcao_pavimento: null, material_pavimento: null, unidade_id: null, lente: "false", amostra_codigo: null, hrb: null,
+        sucs: null, mct: null, umidade_pct: null, observacao: null },
+    ];
+    const r = await salvarCamadas("s1", [
+      { prof_de_m: 0, prof_ate_m: 2, descricao: "Areia", lente: false },
+      { prof_de_m: 2, prof_ate_m: 9, descricao: "Argila", cor: "marrom", umidade_pct: 12.5, lente: false },
+    ]);
+    expect(r).toEqual({ ok: true, alterado: false });
+    semEscrita();
+  });
+
+  it("SPT idêntico: nada apagado/inserido", async () => {
+    h.tabelas.sondagem = pai;
+    h.txSelect = [{ prof_m: "1.00", golpes_1: "3", golpes_2: "4", golpes_3: "5", pen_1_cm: "15.0", pen_2_cm: "15.0", pen_3_cm: "15.0", amostra_codigo: null, metodo_avanco: null }];
+    const r = await salvarSpt("s1", [{ prof_m: 1, golpes_1: 3, golpes_2: 4, golpes_3: 5, pen_1_cm: 15, pen_2_cm: 15, pen_3_cm: 15 }]);
+    expect(r).toEqual({ ok: true, alterado: false });
+    semEscrita();
+  });
+
+  it("NA idêntico (hora HH:MM contra HH:MM:SS do banco): nada apagado/inserido", async () => {
+    h.tabelas.sondagem = pai;
+    h.txSelect = [{ tipo: "24h", data: "2026-03-03", hora: "08:30:00", nao_encontrado: "false", prof_na_m: "3.20", prof_furo_m: "10.00" }];
+    const r = await salvarNa("s1", [{ tipo: "24h", data: "2026-03-03", hora: "08:30", nao_encontrado: false, prof_na_m: 3.2, prof_furo_m: 10 }]);
+    expect(r).toEqual({ ok: true, alterado: false });
+    semEscrita();
+  });
+
+  it("manobras idênticas: nada apagado/inserido", async () => {
+    h.tabelas.sondagem = pai;
+    h.txSelect = [{ prof_de_m: "10.00", prof_ate_m: "11.50", diametro: "NX", recuperacao_pct: "90.0", rqd_pct: "75.0", grau_alteracao: null, grau_fraturamento: null, observacao: null }];
+    const r = await salvarManobras("s1", [{ prof_de_m: 10, prof_ate_m: 11.5, diametro: "NX", recuperacao_pct: 90, rqd_pct: 75 }]);
+    expect(r).toEqual({ ok: true, alterado: false });
+    semEscrita();
+  });
+
+  it("filha com um campo diferente: substitui e volta a rascunho", async () => {
+    h.tabelas.sondagem = pai;
+    h.txSelect = [{ prof_m: "1.00", golpes_1: "3", golpes_2: "4", golpes_3: "5", pen_1_cm: "15.0", pen_2_cm: "15.0", pen_3_cm: "15.0", amostra_codigo: null, metodo_avanco: null }];
+    const r = await salvarSpt("s1", [{ prof_m: 1, golpes_1: 3, golpes_2: 4, golpes_3: 6, pen_1_cm: 15, pen_2_cm: 15, pen_3_cm: 15 }]);
+    expect(r).toEqual({ ok: true, alterado: true, avisos: [AVISO] });
+    expect(h.txCalls).toEqual(["select", "delete", "insert", "update"]);
+  });
+});
+
+describe("updateSondagem — troca de tipo que deixaria filhas órfãs (R17)", () => {
+  const form = (tipo: string) => {
+    const r = SONDAGEM_FORM_SCHEMA.safeParse({
+      codigo: "SP-001", tipo, prof_final_m: "10",
+      posicao: { modo: "latlng", lat: "-12", lng: "-41" },
+    });
+    if (!r.success) throw new Error(JSON.stringify(r.error.issues));
+    return r.data;
+  };
+  const pai = () => ({ data: { id: "s1", projeto_id: "p1", status: "rascunho" }, error: null });
+  const gravouPai = () => h.updates.some((u) => u.tabela === "sondagem" && "codigo" in u.patch);
+
+  it.each([
+    ["trado", "sondagem_spt", 12, "Este furo tem 12 cravações SPT gravadas. Apague-as antes de mudar o tipo para Trado."],
+    ["spt", "sondagem_manobra", 3, "Este furo tem 3 manobras gravadas. Apague-as antes de mudar o tipo para SPT (percussão)."],
+    ["pavimento", "sondagem_na", 1, "Este furo tem 1 leitura de nível d'água gravada. Apague-a antes de mudar o tipo para Sondagem de pavimento."],
+  ])("%s com linhas em %s é recusado por campo tipo, sem gravar", async (tipo, tabela, n, msg) => {
+    h.tabelas.sondagem = pai();
+    h.tabelas[tabela] = { data: null, count: n, error: null };
+    const r = await updateSondagem("s1", form(tipo));
+    expect(r).toEqual({ ok: false, error: msg, campo: "tipo", avisos: [] });
+    expect(gravouPai()).toBe(false);
+    // contagem pelo client RLS, escopada ao furo
+    expect(h.eqs).toContainEqual({ tabela, adm: false, col: "sondagem_id", val: "s1" });
+  });
+
+  it("sem linhas nas listas que somem, a troca é aceita", async () => {
+    h.tabelas.sondagem = pai();
+    h.tabelas.sondagem_spt = { data: null, count: 0, error: null };
+    const r = await updateSondagem("s1", form("trado"));
+    expect(r.ok).toBe(true);
+    expect(gravouPai()).toBe(true);
+  });
+
+  it("linhas em lista que o tipo novo mantém não bloqueiam", async () => {
+    h.tabelas.sondagem = pai();
+    h.tabelas.sondagem_spt = { data: null, count: 9, error: null };
+    h.tabelas.sondagem_na = { data: null, count: 2, error: null };
+    expect((await updateSondagem("s1", form("mista"))).ok).toBe(true);
+  });
+
+  it("erro ao contar → recusa sem gravar", async () => {
+    h.tabelas.sondagem = pai();
+    h.tabelas.sondagem_spt = { data: null, count: null, error: { message: "boom" } };
+    const r = await updateSondagem("s1", form("trado"));
+    expect(r.ok).toBe(false);
+    expect(gravouPai()).toBe(false);
+  });
+});
+
+describe("listUnidades", () => {
+  it("lista o catálogo da concessão com hachura, ordem, grupo e cor pelo client RLS", async () => {
+    const u = { id: "u1", codigo: "aterro", nome: "Aterro", ordem: 2, grupo: "aterro", cor_hex: "#a0a0a0", hachura: "cruzado" };
+    h.tabelas.sondagem_unidade = { data: [u], error: null };
+    const r = await listUnidades("p1");
+    expect(r).toEqual([u]);
+    const cols = h.selects.find((x) => x.tabela === "sondagem_unidade")!.cols.split(",").map((c) => c.trim());
+    expect(cols).toEqual(expect.arrayContaining(["id", "codigo", "nome", "ordem", "grupo", "cor_hex", "hachura"]));
+    expect(h.eqs).toContainEqual({ tabela: "sondagem_unidade", adm: false, col: "projeto_id", val: "p1" });
+  });
+
+  it("erro de leitura vira lista vazia", async () => {
+    h.tabelas.sondagem_unidade = { data: null, error: { message: "boom" } };
+    expect(await listUnidades("p1")).toEqual([]);
+  });
+});
+
+describe("listSondagens — filtros (§7)", () => {
+  it("período em data_inicio e executora por trecho, sem diferenciar maiúsculas", async () => {
+    h.tabelas.sondagem = { data: [], error: null };
+    await listSondagens("p1", { dataDe: "2026-03-01", dataAte: "2026-03-31", executora: "geo_bahia%" });
+    expect(h.filtros).toEqual(
+      expect.arrayContaining([
+        { tabela: "sondagem", op: "gte", col: "data_inicio", val: "2026-03-01" },
+        { tabela: "sondagem", op: "lte", col: "data_inicio", val: "2026-03-31" },
+        // curingas digitados valem como texto, não como padrão
+        { tabela: "sondagem", op: "ilike", col: "executora", val: "%geo\\_bahia\\%%" },
+      ])
+    );
+    expect(h.eqs).toContainEqual({ tabela: "sondagem", adm: false, col: "projeto_id", val: "p1" });
+  });
+
+  it("origem do dado filtra por igualdade (T-195)", async () => {
+    h.tabelas.sondagem = { data: [], error: null };
+    await listSondagens("p1", { origemDado: "acervo_dnit" });
+    expect(h.eqs).toContainEqual({ tabela: "sondagem", adm: false, col: "origem_dado", val: "acervo_dnit" });
+  });
+
+  it("lê todas as páginas até a vazia (servidor com teto de linhas) e devolve ok", async () => {
+    h.teto = 2;
+    const linhas = Array.from({ length: 5 }, (_, i) => ({ id: `s${i}`, codigo: `SP-${i}`, geom: null }));
+    h.tabelas.sondagem = { data: linhas, error: null };
+    const r = await listSondagens("p1");
+    expect(r.ok && r.sondagens.map((s) => s.codigo)).toEqual(["SP-0", "SP-1", "SP-2", "SP-3", "SP-4"]);
+    expect(h.ranges.map((x) => x.de)).toEqual([0, 2, 4, 5]);
+  });
+
+  it("erro de leitura volta como falha, nunca como lista vazia", async () => {
+    h.tabelas.sondagem = { data: null, error: { message: "boom" } };
+    const r = await listSondagens("p1");
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.error).toMatch(/Não foi possível carregar/);
+  });
+
+  it("sem filtro de data/executora não acrescenta condição", async () => {
+    h.tabelas.sondagem = { data: [], error: null };
+    await listSondagens("p1", { tipo: "spt" });
+    expect(h.filtros.filter((f) => f.col === "data_inicio" || f.col === "executora")).toEqual([]);
+  });
+});

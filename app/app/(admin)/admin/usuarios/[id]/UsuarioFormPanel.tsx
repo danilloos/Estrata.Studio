@@ -1,0 +1,329 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  definirBloqueioUsuarioAction,
+  reenviarConviteAction,
+  removerMembershipAction,
+  revogarConviteAction,
+  salvarMembershipAction,
+  salvarUsuarioAction,
+} from "@/lib/admin/usuario/actions";
+import type { AdminActionState, ConviteActionState } from "@/lib/admin/_shared";
+import { ROLE_LABEL, USER_ROLES, type UserRole, type UsuarioRow } from "@/lib/admin/schema";
+import { formatDate } from "@/lib/domain/format";
+import { ConfirmDialog } from "@/components/ui/Dialog";
+import { AcessoBadge } from "../AcessoBadge";
+import { AvisoConviteSemEmail } from "../AvisoConviteSemEmail";
+
+interface ProjetoOpcao {
+  id: string;
+  nome: string;
+}
+
+export function UsuarioFormPanel({
+  usuario,
+  projetos,
+  ehVoceMesmo,
+}: {
+  usuario: UsuarioRow;
+  projetos: ProjetoOpcao[];
+  ehVoceMesmo: boolean;
+}) {
+  const router = useRouter();
+  const [nome, setNome] = useState(usuario.nome ?? "");
+  const [isAdmin, setIsAdmin] = useState(usuario.is_tenant_admin);
+  const [state, setState] = useState<AdminActionState | null>(null);
+  const [pending, setPending] = useState(false);
+  const [bloqueando, setBloqueando] = useState(false);
+  const [conviteState, setConviteState] = useState<ConviteActionState | null>(null);
+  const [reenviando, setReenviando] = useState(false);
+  const [revogarAberto, setRevogarAberto] = useState(false);
+
+  const [novoProjeto, setNovoProjeto] = useState(projetos[0]?.id ?? "");
+  const [novoRole, setNovoRole] = useState<UserRole>("operador");
+  const [salvandoMembership, setSalvandoMembership] = useState(false);
+
+  function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setPending(true);
+    void (async () => {
+      try {
+        const result = await salvarUsuarioAction(usuario.id, {
+          nome,
+          is_tenant_admin: isAdmin,
+        });
+        setState(result);
+        if (result.ok) router.refresh();
+      } finally {
+        setPending(false);
+      }
+    })();
+  }
+
+  function onBloquear(bloquear: boolean) {
+    setBloqueando(true);
+    void (async () => {
+      try {
+        const result = await definirBloqueioUsuarioAction(usuario.id, bloquear);
+        setState(result);
+        if (result.ok) router.refresh();
+      } finally {
+        setBloqueando(false);
+      }
+    })();
+  }
+
+  function onReenviarConvite() {
+    setReenviando(true);
+    void (async () => {
+      try {
+        const result = await reenviarConviteAction(usuario.id);
+        setConviteState(result);
+        if (result.ok) router.refresh();
+      } finally {
+        setReenviando(false);
+      }
+    })();
+  }
+
+  async function onRevogarConvite(motivo: string) {
+    const result = await revogarConviteAction(usuario.id, motivo);
+    if (result.ok) router.push("/admin/usuarios");
+    else setConviteState(result);
+  }
+
+  function onAdicionarMembership() {
+    if (!novoProjeto) return;
+    setSalvandoMembership(true);
+    void (async () => {
+      try {
+        const result = await salvarMembershipAction(usuario.id, {
+          projeto_id: novoProjeto,
+          role: novoRole,
+        });
+        setState(result);
+        if (result.ok) router.refresh();
+      } finally {
+        setSalvandoMembership(false);
+      }
+    })();
+  }
+
+  function onRemoverMembership(projetoId: string) {
+    void (async () => {
+      const result = await removerMembershipAction(usuario.id, projetoId);
+      setState(result);
+      if (result.ok) router.refresh();
+    })();
+  }
+
+  const projetosDisponiveis = projetos.filter(
+    (p) => !usuario.memberships.some((m) => m.projeto_id === p.id)
+  );
+
+  return (
+    <div className="grid gap-5 md:grid-cols-2 items-start">
+      <form onSubmit={onSubmit} className="rounded-card bg-paper p-5 elev-lattice space-y-4">
+        <div className="flex items-center gap-2.5">
+          <span className="pill-category">Usuários</span>
+          <span className="font-display text-app-card text-forest-ink">
+            {usuario.email ?? usuario.id}
+          </span>
+        </div>
+
+        <label className="block">
+          <span className="text-app-label font-medium text-lichen">Nome</span>
+          <input
+            value={nome}
+            onChange={(e) => setNome(e.target.value)}
+            className="mt-1 w-full px-3 py-2 rounded-input border border-data text-app-body"
+          />
+        </label>
+
+        <label className="flex items-center gap-2.5">
+          <input
+            type="checkbox"
+            checked={isAdmin}
+            onChange={(e) => setIsAdmin(e.target.checked)}
+            disabled={ehVoceMesmo && usuario.is_tenant_admin}
+          />
+          <span className="text-app-body text-forest-ink">
+            Administrador deste cliente
+          </span>
+        </label>
+        {ehVoceMesmo && usuario.is_tenant_admin && (
+          <p className="text-app-label text-mist -mt-2">
+            Você não pode remover o próprio acesso de admin aqui.
+          </p>
+        )}
+
+        {state && !state.ok && (
+          <p className="text-app-label text-status-block-text">{state.error}</p>
+        )}
+
+        <div className="flex items-center gap-3">
+          <button type="submit" disabled={pending} className="btn btn-fill btn-sm">
+            {pending ? "Salvando…" : "Salvar"}
+          </button>
+          {state?.ok && (
+            <span className="text-app-label text-status-ok-text">Salvo.</span>
+          )}
+        </div>
+
+        <div className="pt-3 border-t border-data">
+          <div className="flex flex-wrap items-center gap-2.5 mb-2">
+            <p className="text-app-label font-medium text-lichen">Acesso</p>
+            <AcessoBadge usuario={usuario} />
+            {usuario.convite_pendente && usuario.convite_enviado_em && (
+              <span className="text-app-label text-mist">
+                convite enviado em {formatDate(usuario.convite_enviado_em)}
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => onBloquear(!usuario.bloqueado)}
+            disabled={bloqueando || ehVoceMesmo}
+            className={`btn btn-sm ${
+              usuario.bloqueado ? "btn-fill" : "btn-outline"
+            }`}
+          >
+            {bloqueando
+              ? "Aplicando…"
+              : usuario.bloqueado
+              ? "Liberar acesso"
+              : "Bloquear acesso"}
+          </button>
+          {ehVoceMesmo && (
+            <p className="mt-1.5 text-app-label text-mist">
+              Você não pode bloquear a si mesmo.
+            </p>
+          )}
+
+          {usuario.convite_pendente && (
+            <div className="mt-3 flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={onReenviarConvite}
+                disabled={reenviando}
+                className="btn btn-outline btn-sm"
+              >
+                {reenviando ? "Reenviando…" : "Reenviar convite"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setRevogarAberto(true)}
+                className="btn btn-outline btn-sm text-status-block-text"
+              >
+                Revogar convite
+              </button>
+            </div>
+          )}
+          {conviteState?.ok && conviteState.emailEnviado === false && conviteState.conviteLink && (
+            <div className="mt-1.5">
+              <AvisoConviteSemEmail link={conviteState.conviteLink} />
+            </div>
+          )}
+          {conviteState?.ok && conviteState.emailEnviado !== false && (
+            <p role="status" className="mt-1.5 text-app-label text-status-ok-text">
+              Convite reenviado.
+            </p>
+          )}
+          {conviteState && !conviteState.ok && (
+            <p role="alert" className="mt-1.5 text-app-label text-status-block-text">
+              {conviteState.error}
+            </p>
+          )}
+        </div>
+      </form>
+
+      <ConfirmDialog
+        open={revogarAberto}
+        onOpenChange={setRevogarAberto}
+        titulo="Revogar convite?"
+        descricao="A conta pendente é apagada e o link enviado deixa de funcionar. Para dar acesso de novo, será preciso convidar outra vez."
+        justificativaLabel="Motivo da revogação"
+        confirmarLabel="Revogar convite"
+        onConfirmar={onRevogarConvite}
+      />
+
+      <div className="rounded-card bg-paper p-5 elev-lattice">
+        <div className="flex items-center gap-2.5 mb-4">
+          <span className="pill-category">Membership</span>
+          <span className="font-display text-app-card text-forest-ink">
+            Acesso por projeto
+          </span>
+        </div>
+
+        <div className="flex flex-col gap-2 mb-4">
+          {usuario.memberships.length === 0 && (
+            <p className="text-app-body text-lichen">Sem projetos vinculados.</p>
+          )}
+          {usuario.memberships.map((m) => (
+            <div
+              key={m.projeto_id}
+              className="flex items-center gap-3 rounded-sm data-border px-3 py-2"
+            >
+              <span className="flex-1 text-app-body text-forest-ink">
+                {m.projeto_nome}
+              </span>
+              <span className="font-mono text-app-eyebrow uppercase text-lichen">
+                {ROLE_LABEL[m.role]}
+              </span>
+              <button
+                type="button"
+                onClick={() => onRemoverMembership(m.projeto_id)}
+                className="text-app-label text-status-block-text"
+              >
+                Remover
+              </button>
+            </div>
+          ))}
+        </div>
+
+        {projetosDisponiveis.length > 0 && (
+          <div className="flex items-end gap-2 pt-3 border-t border-data">
+            <label className="flex-1">
+              <span className="text-app-label text-lichen">Projeto</span>
+              <select
+                value={novoProjeto}
+                onChange={(e) => setNovoProjeto(e.target.value)}
+                className="mt-1 w-full px-2.5 py-1.5 rounded-input border border-data text-app-cell"
+              >
+                {projetosDisponiveis.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nome}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span className="text-app-label text-lichen">Papel</span>
+              <select
+                value={novoRole}
+                onChange={(e) => setNovoRole(e.target.value as UserRole)}
+                className="mt-1 px-2.5 py-1.5 rounded-input border border-data text-app-cell"
+              >
+                {USER_ROLES.map((r) => (
+                  <option key={r} value={r}>
+                    {ROLE_LABEL[r]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              onClick={onAdicionarMembership}
+              disabled={salvandoMembership}
+              className="btn btn-outline btn-sm"
+            >
+              {salvandoMembership ? "…" : "Adicionar"}
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,13 @@
+# Ferramentas de linha de comando do aplicativo (scripts de app/scripts, entre eles o da primeira empresa).
+# A imagem de produção (app/Dockerfile.prod, output standalone) NÃO leva scripts/ nem vite-node; esta leva.
+# Contexto de build: app/ (o compose já aponta). Não sobe servidor: roda um comando e sai.
+#
+#   docker compose --profile ferramentas run --rm ferramentas npm run instalacao:criar -- --empresa "..." ...
+FROM node:24-alpine
+WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY . .
+USER node
+CMD ["npm", "run"]

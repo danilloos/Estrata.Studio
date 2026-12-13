@@ -1,0 +1,42 @@
+import { describe, it, expect, vi, afterEach } from "vitest";
+
+// T-224 F4 (item 18): cabeçalhos de produção do next.config.
+type Header = { key: string; value: string };
+type Regra = { source: string; headers: Header[] };
+
+async function carregar() {
+  vi.resetModules();
+  vi.stubEnv("NODE_ENV", "production");
+  // @ts-expect-error -- next.config.mjs é JS sem declaração de tipo
+  const mod = await import("../next.config.mjs");
+  const cfg = mod.default as { poweredByHeader?: boolean; headers: () => Promise<Regra[]> };
+  return { cfg, regras: await cfg.headers() };
+}
+
+function valor(regras: Regra[], source: string, key: string) {
+  return regras.find((r) => r.source === source)?.headers.find((h) => h.key === key)?.value;
+}
+
+describe("T-224 F4 cabeçalhos de produção", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("não anuncia o framework (x-powered-by)", async () => {
+    const { cfg } = await carregar();
+    expect(cfg.poweredByHeader).toBe(false);
+  });
+
+  it("isola a janela e os recursos na própria origem (COOP/CORP)", async () => {
+    const { regras } = await carregar();
+    expect(valor(regras, "/(.*)", "Cross-Origin-Opener-Policy")).toBe("same-origin");
+    expect(valor(regras, "/(.*)", "Cross-Origin-Resource-Policy")).toBe("same-origin");
+  });
+
+  it("o logo público continua carregável por outra origem (e-mail)", async () => {
+    const { regras } = await carregar();
+    const publico = regras.filter((r) => r.source.startsWith("/api/arquivos/publico"));
+    expect(publico).toHaveLength(1);
+    // Regra específica vem DEPOIS da geral: no Next a última vence para a mesma chave.
+    expect(regras.indexOf(publico[0])).toBeGreaterThan(regras.findIndex((r) => r.source === "/(.*)"));
+    expect(valor(regras, publico[0].source, "Cross-Origin-Resource-Policy")).toBe("cross-origin");
+  });
+});

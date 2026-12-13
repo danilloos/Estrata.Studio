@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Modelo de KMZ/KML de malha para o Estrata.Studio (T-169).
+  Um Placemark = um marco quilométrico, um ponto a cada 100 m.
+  Campos obrigatórios: Rodovia (com UF), UF, Km.
+  Km coincidente: só em leito coincidente, com Rodovia "A+B/UF" — ver o 4º marco.
+  Qualquer outro <Data name> é aceito e guardado como veio.
+  Coordenadas: longitude,latitude,altitude (WGS84).
+-->
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>Malha da concessão — modelo</name>
+    <Folder>
+      <name>BR-116/BA</name>
+      <Placemark>
+        <name>100+000</name>
+        <ExtendedData>
+          <Data name="Rodovia"><value>BR-116/BA</value></Data>
+          <Data name="Estado"><value>Bahia</value></Data>
+          <Data name="UF"><value>BA</value></Data>
+          <Data name="Km"><value>100,000</value></Data>
+          <Data name="Trecho de origem"><value>Trecho 01</value></Data>
+          <Data name="Pista Atual"><value>Simples</value></Data>
+          <Data name="Pista Pós-PER"><value>Dupla</value></Data>
+          <Data name="Acostamento Atual (TH)"><value>Sim</value></Data>
+          <Data name="Zona"><value>Rural</value></Data>
+          <Data name="Sobre Ponte (OAE)"><value>Não</value></Data>
+          <Data name="TH"><value>TH_01</value></Data>
+          <Data name="Km SNV (DNIT)"><value>100,350</value></Data>
+          <Data name="Trecho SNV"><value>116BBA0000</value></Data>
+          <Data name="Obra PER Prevista"><value>Duplicação</value></Data>
+          <Data name="Obra PER - Sentido"><value>Norte; Sul</value></Data>
+          <Data name="Ano Previsto (Obra PER)"><value>Ano 5</value></Data>
+          <Data name="Prazo de Execução"><value>24 meses</value></Data>
+        </ExtendedData>
+        <Point><coordinates>-39.100000,-10.500000,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>100+100</name>
+        <ExtendedData>
+          <Data name="Rodovia"><value>BR-116/BA</value></Data>
+          <Data name="UF"><value>BA</value></Data>
+          <Data name="Km"><value>100,100</value></Data>
+          <Data name="Pista Atual"><value>Simples</value></Data>
+          <Data name="Zona"><value>Rural</value></Data>
+        </ExtendedData>
+        <Point><coordinates>-39.100000,-10.500900,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>100+200</name>
+        <ExtendedData>
+          <Data name="Rodovia"><value>BR-116/BA</value></Data>
+          <Data name="UF"><value>BA</value></Data>
+          <Data name="Km"><value>100,200</value></Data>
+          <Data name="Observação da equipe"><value>Campo livre: guardado e devolvido na planilha</value></Data>
+        </ExtendedData>
+        <Point><coordinates>-39.100000,-10.501800,0</coordinates></Point>
+      </Placemark>
+    </Folder>
+    <Folder>
+      <name>Leito coincidente (exemplo)</name>
+      <Placemark>
+        <name>15+000</name>
+        <ExtendedData>
+          <Data name="Rodovia"><value>BR-324+BR-116/BA</value></Data>
+          <Data name="UF"><value>BA</value></Data>
+          <Data name="Km"><value>15,000</value></Data>
+          <Data name="Km coincidente"><value>200,000</value></Data>
+        </ExtendedData>
+        <Point><coordinates>-39.000000,-11.500000,0</coordinates></Point>
+      </Placemark>
+    </Folder>
+  </Document>
+</kml>

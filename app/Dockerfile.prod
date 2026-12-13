@@ -1,0 +1,95 @@
+# Estrata.Studio — Dockerfile PRODUÇÃO
+# Multi-stage: deps → builder → runner. Usa `output: "standalone"` do Next.js
+# (next.config.mjs) para gerar `.next/standalone/` com node_modules mínimo +
+# server.js próprio — runner não precisa de `next start`, apenas `node server.js`.
+#
+# **Não substitui o Dockerfile de dev** (`app/Dockerfile`) — aquele é single-stage
+# com bind mount para HMR; este é otimizado para imagem final mínima.
+#
+# **Porta:** lê de `$PORT` (Render injeta o valor em runtime). Não hardcodar 3000.
+# **Sessão:** cookies HTTP-only próprios (`pc_session`/`pc_jwt`, lib/neon/session)
+# — nenhuma variável de ambiente entra no bundle do client para auth.
+
+# ---------------------------------------------------------------------------
+# Stage 1 — deps (npm ci com dev deps: build precisa de TypeScript/Tailwind/PostCSS)
+# Node 24 (LTS ativo): o Node 20 está fora de suporte desde 2026-04 e o CI já
+# valida em 24.
+# ---------------------------------------------------------------------------
+FROM node:24-alpine AS deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+
+# ---------------------------------------------------------------------------
+# Stage 2 — builder (gera .next/standalone + .next/static)
+# ---------------------------------------------------------------------------
+FROM node:24-alpine AS builder
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+# Build em modo produção ativa otimizações + habilita o `headers()` (cabeçalhos de segurança).
+ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
+# NEXT_PUBLIC_* precisa existir EM BUILD TIME (Next inlina no bundle client).
+# Env vars do serviço no Render viram build args — mas SÓ entram no build se o
+# Dockerfile declarar ARG correspondente (senão `next build` roda sem o valor
+# e o client fica sem DSN).
+ARG NEXT_PUBLIC_SENTRY_DSN
+ENV NEXT_PUBLIC_SENTRY_DSN=$NEXT_PUBLIC_SENTRY_DSN
+# (A configuração de banco, login e arquivos é toda server-side — `NEON_*`,
+# `DATABASE_URL_ADMIN`, `STORAGE_S3_*` — lida em RUNTIME, sem precisar de ARG
+# de build.)
+# Idem para o MapTiler: mesma causa do Sentry (o mapa funcionava local e ficava
+# undefined em produção). A fonte de verdade é a injeção RUNTIME em
+# `app/layout.tsx` (window.__MAPTILER_KEY__); este ARG é cinto e suspensório.
+# O estilo de mapa de servidor próprio (MAPA_ESTILO_URL) não precisa de ARG: chega
+# ao navegador em execução, por lib/instalacao/navegador.ts.
+ARG NEXT_PUBLIC_MAPTILER_KEY
+ENV NEXT_PUBLIC_MAPTILER_KEY=$NEXT_PUBLIC_MAPTILER_KEY
+# OBRIGATÓRIO em produção: endereço público da instalação (ex.: https://app.suaempresa.com.br).
+# É a origem usada para GERAR link e QR e vai gravada no bundle do navegador, por isso precisa
+# estar definida NO `docker build` (--build-arg ou variável de serviço da hospedagem). Sem ela,
+# lib/app-url.ts não inventa endereço: o convite falha com erro de configuração claro.
+ARG NEXT_PUBLIC_APP_URL
+ENV NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL
+# 2026-08-20: número de build automático, sem gate humano — cada deploy no
+# Render gera uma imagem nova, então cada `docker build` roda este RUN de
+# novo e carimba um timestamp UTC fresco. Diferente do Sentry acima
+# (que dependem de env var do SERVIÇO, que o build do Render não recebe),
+# este valor nasce DENTRO do próprio build, então não tem o problema de
+# "env var ausente em build time" — funciona sempre, sem ARG/secret nenhum.
+# `next build` carrega `.env.production` nativamente e inlina NEXT_PUBLIC_*.
+RUN echo "NEXT_PUBLIC_BUILD_NUMBER=$(date -u +%Y%m%d.%H%M)" >> .env.production
+RUN npm run build
+
+# ---------------------------------------------------------------------------
+# Stage 3 — runner (imagem final mínima, usuário não-root)
+# ---------------------------------------------------------------------------
+FROM node:24-alpine AS runner
+WORKDIR /app
+
+ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
+# HOSTNAME=0.0.0.0 é mandatório: o standalone server.js precisa escutar em todas
+# as interfaces para ser alcançável de fora do container (caso padrão do Next.js).
+# PORT é o padrão do Render em runtime — deixamos 3000 só como fallback.
+ENV HOSTNAME=0.0.0.0
+ENV PORT=3000
+
+# Usuário não-root (sistema) — prática obrigatória; node:24-alpine não traz um
+# usuário `nextjs` por padrão, criamos aqui.
+RUN addgroup --system --gid 1001 nodejs && \
+    adduser --system --uid 1001 nextjs
+
+# Standalone traz server.js + node_modules mínimo + package.json + next.config.
+# Static e public NÃO vêm no standalone — copiamos à parte (docs Next.js).
+COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+COPY --from=builder --chown=nextjs:nodejs /app/public ./public
+
+USER nextjs
+
+EXPOSE 3000
+
+# standalone server.js honra $PORT e $HOSTNAME automaticamente.
+CMD ["node", "server.js"]

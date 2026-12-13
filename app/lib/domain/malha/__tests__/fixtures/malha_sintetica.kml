@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+<Document>
+<name>Malha sintética — fixture de teste (dados fictícios)</name>
+<Folder><name>recorte</name>
+<Placemark>
+  <name>25+700</name>
+  <ExtendedData>
+    <Data name="Rodovia"><value>BR-116/PE</value></Data>
+    <Data name="UF"><value>PE</value></Data>
+    <Data name="Km"><value>25,700</value></Data>
+    <Data name="Acostamento Atual (TH)"><value>Não</value></Data>
+    <Data name="Km SNV (DNIT)"><value>25,594</value></Data>
+    <Data name="Trecho SNV"><value>116BPE0001</value></Data>
+    <Data name="Situação (SNV)"><value>Divergente (&gt;100 m ou &gt;150 m)</value></Data>
+  </ExtendedData>
+  <Point><coordinates>-39.0,-8.0,0</coordinates></Point>
+</Placemark>
+<Placemark>
+  <name>422+000</name>
+  <ExtendedData>
+    <Data name="Rodovia"><value>BR-116/BA</value></Data>
+    <Data name="UF"><value>BA</value></Data>
+    <Data name="Km"><value>422,000</value></Data>
+    <Data name="Acostamento Atual (TH)"><value>Sim</value></Data>
+    <Data name="Km SNV (DNIT)"><value>422,010</value></Data>
+    <Data name="Trecho SNV"><value>116BBA0001</value></Data>
+    <Data name="Situação (SNV)"><value>Coincide</value></Data>
+  </ExtendedData>
+  <Point><coordinates>-39.0,-9.0,0</coordinates></Point>
+</Placemark>
+<Placemark>
+  <name>422+100</name>
+  <ExtendedData>
+    <Data name="Rodovia"><value>BR-116/BA</value></Data>
+    <Data name="UF"><value>BA</value></Data>
+    <Data name="Km"><value>422,100</value></Data>
+    <Data name="Acostamento Atual (TH)"><value>Sim</value></Data>
+    <Data name="Km SNV (DNIT)"><value>422,110</value></Data>
+    <Data name="Trecho SNV"><value>116BBA0001</value></Data>
+    <Data name="Situação (SNV)"><value>Coincide</value></Data>
+  </ExtendedData>
+  <Point><coordinates>-39.0,-8.9991,0</coordinates></Point>
+</Placemark>
+<Placemark>
+  <name>422+500</name>
+  <ExtendedData>
+    <Data name="Rodovia"><value>BR-116+BR-324/BA</value></Data>
+    <Data name="UF"><value>BA</value></Data>
+    <Data name="Km"><value>422,500</value></Data>
+    <Data name="Acostamento Atual (TH)"><value>Sim</value></Data>
+    <Data name="Trecho SNV"><value>116BBA0001</value></Data>
+    <Data name="Situação (SNV)"><value>Coincide</value></Data>
+  </ExtendedData>
+  <Point><coordinates>-39.0,-8.9955,0</coordinates></Point>
+</Placemark>
+<Placemark>
+  <name>422+600</name>
+  <ExtendedData>
+    <Data name="Rodovia"><value>BR-116+BR-324/BA</value></Data>
+    <Data name="UF"><value>BA</value></Data>
+    <Data name="Km"><value>422,600</value></Data>
+    <Data name="Acostamento Atual (TH)"><value>Sim</value></Data>
+    <Data name="Trecho SNV"><value>116BBA0001</value></Data>
+    <Data name="Situação (SNV)"><value>Coincide</value></Data>
+  </ExtendedData>
+  <Point><coordinates>-39.0,-8.9946,0</coordinates></Point>
+</Placemark>
+</Folder>
+</Document>
+</kml>

@@ -1,0 +1,287 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { salvarTenantAction } from "@/lib/admin/tenant/actions";
+import type { AdminActionState } from "@/lib/admin/_shared";
+import { useTrocarCliente } from "@/lib/hooks/useTrocarCliente";
+import { MotivoAssuncaoDialog } from "@/components/platform/MotivoAssuncaoDialog";
+import type { TenantRow } from "@/lib/admin/schema";
+import { TenantAccentValidator } from "./TenantAccentValidator";
+import { LogoUploadPanel } from "./LogoUploadPanel";
+
+/**
+ * Form de edição de concessão + botão "Assumir este tenant".
+ *
+ * Segue o padrão manual `useState` pending do resto do app (React 18 —
+ * `useActionState`/`startTransition(async)` são armadilha conhecida, ver
+ * EquipamentoFormPanel).
+ */
+export function TenantFormPanel({
+  tenant,
+  isOwnTenant,
+}: {
+  tenant: TenantRow;
+  isOwnTenant: boolean;
+}) {
+  const router = useRouter();
+  const [nome, setNome] = useState(tenant.nome);
+  const [slug, setSlug] = useState(tenant.slug);
+  const [cnpj, setCnpj] = useState(tenant.cnpj ?? "");
+  const [status, setStatus] = useState(tenant.status);
+  const [corAcento, setCorAcento] = useState(tenant.cor_acento);
+  const [maxVersoes, setMaxVersoes] = useState(tenant.max_versoes_restauraveis);
+  const [endereco, setEndereco] = useState(tenant.endereco ?? "");
+  const [municipio, setMunicipio] = useState(tenant.municipio ?? "");
+  const [uf, setUf] = useState(tenant.uf ?? "");
+  const [cep, setCep] = useState(tenant.cep ?? "");
+  const [politicaNome, setPoliticaNome] = useState(tenant.politica_qualidade_nome ?? "");
+  const [politicaCodigo, setPoliticaCodigo] = useState(tenant.politica_qualidade_codigo ?? "");
+
+  const [state, setState] = useState<AdminActionState | null>(null);
+  const [pending, setPending] = useState(false);
+  // T-262: assumir pede o motivo (diálogo); o hook troca e leva a /obras.
+  const { trocar, pending: assumindo, erro: erroAssumir, alvo, confirmarMotivo, cancelarMotivo } = useTrocarCliente();
+
+  const fieldError = (field: string) =>
+    state && !state.ok ? state.fieldErrors?.[field] : undefined;
+
+  function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setPending(true);
+    void (async () => {
+      try {
+        const result = await salvarTenantAction(tenant.id, {
+          nome,
+          slug,
+          cnpj,
+          status,
+          cor_acento: corAcento,
+          max_versoes_restauraveis: maxVersoes,
+          endereco,
+          municipio,
+          uf,
+          cep,
+          politica_qualidade_nome: politicaNome,
+          politica_qualidade_codigo: politicaCodigo,
+        });
+        setState(result);
+        if (result.ok) router.refresh();
+      } finally {
+        setPending(false);
+      }
+    })();
+  }
+
+  function onAssumir() {
+    trocar(tenant.id, tenant.nome);
+  }
+
+  return (
+    <div className="grid gap-5 md:grid-cols-2 items-start">
+      <form onSubmit={onSubmit} className="rounded-card bg-paper p-5 elev-lattice space-y-4">
+        <div className="flex items-center gap-2.5">
+          <span className="pill-category">Cadastro</span>
+          <span className="font-display text-app-card text-forest-ink">
+            Dados da concessão
+          </span>
+        </div>
+
+        <label className="block">
+          <span className="text-app-label font-medium text-lichen">Nome</span>
+          <input
+            value={nome}
+            onChange={(e) => setNome(e.target.value)}
+            className="mt-1 w-full px-3 py-2 rounded-input border border-data text-app-body"
+          />
+          {fieldError("nome") && (
+            <p className="text-app-label text-status-block-text mt-1">
+              {fieldError("nome")}
+            </p>
+          )}
+        </label>
+
+        <label className="block">
+          <span className="text-app-label font-medium text-lichen">Slug</span>
+          <input
+            value={slug}
+            onChange={(e) => setSlug(e.target.value)}
+            className="mt-1 w-full px-3 py-2 rounded-input border border-data font-mono text-app-cell"
+          />
+          {fieldError("slug") && (
+            <p className="text-app-label text-status-block-text mt-1">
+              {fieldError("slug")}
+            </p>
+          )}
+        </label>
+
+        <label className="block">
+          <span className="text-app-label font-medium text-lichen">CNPJ</span>
+          <input
+            value={cnpj}
+            onChange={(e) => setCnpj(e.target.value)}
+            placeholder="somente números"
+            className="mt-1 w-full px-3 py-2 rounded-input border border-data font-mono text-app-cell tnum"
+          />
+        </label>
+
+        <label className="block">
+          <span className="text-app-label font-medium text-lichen">Status</span>
+          <select
+            value={status}
+            onChange={(e) => setStatus(e.target.value as TenantRow["status"])}
+            className="mt-1 w-full px-3 py-2 rounded-input border border-data text-app-body"
+          >
+            <option value="ativo">Ativo</option>
+            <option value="suspenso">Suspenso</option>
+            <option value="cancelado">Cancelado</option>
+          </select>
+        </label>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <label className="block sm:col-span-2">
+            <span className="text-app-label font-medium text-lichen">Endereço</span>
+            <input
+              value={endereco}
+              onChange={(e) => setEndereco(e.target.value)}
+              placeholder="Rua, número"
+              className="mt-1 w-full px-3 py-2 rounded-input border border-data text-app-body"
+            />
+          </label>
+          <label className="block">
+            <span className="text-app-label font-medium text-lichen">Município</span>
+            <input
+              value={municipio}
+              onChange={(e) => setMunicipio(e.target.value)}
+              className="mt-1 w-full px-3 py-2 rounded-input border border-data text-app-body"
+            />
+          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block">
+              <span className="text-app-label font-medium text-lichen">UF</span>
+              <input
+                value={uf}
+                onChange={(e) => setUf(e.target.value.toUpperCase())}
+                maxLength={2}
+                className="mt-1 w-full px-3 py-2 rounded-input border border-data text-app-body uppercase"
+              />
+            </label>
+            <label className="block">
+              <span className="text-app-label font-medium text-lichen">CEP</span>
+              <input
+                value={cep}
+                onChange={(e) => setCep(e.target.value)}
+                placeholder="00000-000"
+                className="mt-1 w-full px-3 py-2 rounded-input border border-data font-mono text-app-cell"
+              />
+            </label>
+          </div>
+        </div>
+
+        <fieldset className="space-y-3">
+          <legend className="text-app-label font-medium text-lichen">
+            Política de qualidade
+          </legend>
+          <label className="block">
+            <span className="text-app-label text-lichen">Nome do documento</span>
+            <input
+              value={politicaNome}
+              onChange={(e) => setPoliticaNome(e.target.value)}
+              maxLength={200}
+              placeholder="Política de Controle Tecnológico de Obras"
+              className="mt-1 w-full px-3 py-2 rounded-input border border-data text-app-body"
+            />
+            {fieldError("politica_qualidade_nome") && (
+              <p className="text-app-label text-status-block-text mt-1">
+                {fieldError("politica_qualidade_nome")}
+              </p>
+            )}
+          </label>
+          <label className="block">
+            <span className="text-app-label text-lichen">Código do documento</span>
+            <input
+              value={politicaCodigo}
+              onChange={(e) => setPoliticaCodigo(e.target.value)}
+              maxLength={60}
+              placeholder="IN-ENG-01-R07"
+              className="mt-1 w-full px-3 py-2 rounded-input border border-data font-mono text-app-cell"
+            />
+            {fieldError("politica_qualidade_codigo") && (
+              <p className="text-app-label text-status-block-text mt-1">
+                {fieldError("politica_qualidade_codigo")}
+              </p>
+            )}
+          </label>
+        </fieldset>
+
+        <label className="block">
+          <span className="text-app-label font-medium text-lichen">
+            Versões restauráveis por registro
+          </span>
+          <input
+            type="number"
+            min={1}
+            max={20}
+            value={maxVersoes}
+            onChange={(e) => setMaxVersoes(Number(e.target.value))}
+            className="mt-1 w-full px-3 py-2 rounded-input border border-data text-app-body tnum"
+          />
+          {fieldError("max_versoes_restauraveis") && (
+            <p className="text-app-label text-status-block-text mt-1">
+              {fieldError("max_versoes_restauraveis")}
+            </p>
+          )}
+        </label>
+
+        {state && !state.ok && (
+          <p className="text-app-label text-status-block-text">{state.error}</p>
+        )}
+
+        <div className="flex items-center gap-3">
+          <button type="submit" disabled={pending} className="btn btn-fill btn-sm">
+            {pending ? "Salvando…" : "Salvar"}
+          </button>
+          {state?.ok && (
+            <span className="text-app-label text-status-ok-text">Salvo.</span>
+          )}
+        </div>
+
+        {!isOwnTenant && (
+          <div className="pt-3 border-t border-data">
+            <button
+              type="button"
+              onClick={onAssumir}
+              disabled={assumindo}
+              className="btn btn-outline btn-sm"
+            >
+              {assumindo ? "Assumindo…" : "Assumir este tenant"}
+            </button>
+            <p className="mt-1.5 text-app-label text-mist">
+              A UI passa a mostrar os dados de {tenant.nome} até você voltar
+              pelo banner de impersonação.
+            </p>
+          </div>
+        )}
+      </form>
+
+      {alvo && (
+        <MotivoAssuncaoDialog
+          clienteNome={alvo.nome}
+          pending={assumindo}
+          erro={erroAssumir}
+          onConfirmar={confirmarMotivo}
+          onCancelar={cancelarMotivo}
+        />
+      )}
+
+      <div className="space-y-5">
+        <LogoUploadPanel tenantId={tenant.id} logoUrl={tenant.logo_url} />
+        <TenantAccentValidator
+          value={corAcento}
+          onChange={setCorAcento}
+          error={fieldError("cor_acento")}
+        />
+      </div>
+    </div>
+  );
+}

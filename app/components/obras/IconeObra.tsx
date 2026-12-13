@@ -1,0 +1,23 @@
+import { ICONES, iconeDe } from "@/lib/domain/obra/icones";
+
+export interface IconeObraProps {
+  chave: string | null;
+  size?: number;
+  className?: string;
+  /** Com título vira imagem nomeada; sem título é decorativo. */
+  title?: string;
+}
+
+export function IconeObra({ chave, size = 20, className, title }: IconeObraProps) {
+  const paths = ICONES[iconeDe(chave)];
+  return (
+    <svg
+      viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor"
+      strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" className={className}
+      aria-hidden={title ? undefined : true} role={title ? "img" : undefined}
+    >
+      {title ? <title>{title}</title> : null}
+      {paths.map((d) => <path key={d} d={d} />)}
+    </svg>
+  );
+}

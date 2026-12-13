@@ -1,0 +1,133 @@
+import type { ComponentType, SVGProps } from "react";
+import { HomeIcon } from "./HomeIcon";
+import { IndicadoresIcon } from "./IndicadoresIcon";
+import { MapasIcon } from "./MapasIcon";
+import { TarefasIcon } from "./TarefasIcon";
+import { NaoConformidadesIcon } from "./NaoConformidadesIcon";
+import { NotasFiscaisIcon } from "./NotasFiscaisIcon";
+import { UsinagemIcon } from "./UsinagemIcon";
+import { SaidasCargaIcon } from "./SaidasCargaIcon";
+import { PilhasRapIcon } from "./PilhasRapIcon";
+import { FresagemIcon } from "./FresagemIcon";
+import { DescargaIcon } from "./DescargaIcon";
+import { AplicacaoIcon } from "./AplicacaoIcon";
+import { ProducaoIcon } from "./ProducaoIcon";
+import { FichasEnsaioIcon } from "./FichasEnsaioIcon";
+import { EnsaiosIcon } from "./EnsaiosIcon";
+import { EstudosIcon } from "./EstudosIcon";
+import { DimensionamentoIcon } from "./DimensionamentoIcon";
+import { JazidasIcon } from "./JazidasIcon";
+import { SondagensIcon } from "./SondagensIcon";
+import { UsinasIcon } from "./UsinasIcon";
+import { EmpreiteirasIcon } from "./EmpreiteirasIcon";
+import { CaminhoesIcon } from "./CaminhoesIcon";
+import { FornecedoresIcon } from "./FornecedoresIcon";
+import { LaboratoriosIcon } from "./LaboratoriosIcon";
+import { EquipamentosIcon } from "./EquipamentosIcon";
+import { AdminHomeIcon } from "./AdminHomeIcon";
+import { ImplantacaoIcon } from "./ImplantacaoIcon";
+import { ProjetosIcon } from "./ProjetosIcon";
+import { LotesIcon } from "./LotesIcon";
+import { ObrasIcon } from "./ObrasIcon";
+import { UsuariosIcon } from "./UsuariosIcon";
+import { PermissoesIcon } from "./PermissoesIcon";
+import { PrivacidadeIcon } from "./PrivacidadeIcon";
+import { AuditoriaIcon } from "./AuditoriaIcon";
+import { PlanoControleIcon } from "./PlanoControleIcon";
+import { CamadasPavimentoIcon } from "./CamadasPavimentoIcon";
+import { UnidadesGeotecnicasIcon } from "./UnidadesGeotecnicasIcon";
+import { CotaMalhaIcon } from "./CotaMalhaIcon";
+import { ConcessoesIcon } from "./ConcessoesIcon";
+import { MasterAdminsIcon } from "./MasterAdminsIcon";
+import { InsumosIcon } from "./InsumosIcon";
+
+export type { NavIconProps } from "./NavIconBase";
+export {
+  HomeIcon,
+  IndicadoresIcon,
+  MapasIcon,
+  TarefasIcon,
+  NaoConformidadesIcon,
+  NotasFiscaisIcon,
+  UsinagemIcon,
+  SaidasCargaIcon,
+  PilhasRapIcon,
+  FresagemIcon,
+  DescargaIcon,
+  AplicacaoIcon,
+  ProducaoIcon,
+  FichasEnsaioIcon,
+  EnsaiosIcon,
+  EstudosIcon,
+  DimensionamentoIcon,
+  JazidasIcon,
+  SondagensIcon,
+  UsinasIcon,
+  EmpreiteirasIcon,
+  CaminhoesIcon,
+  FornecedoresIcon,
+  LaboratoriosIcon,
+  EquipamentosIcon,
+  AdminHomeIcon,
+  ImplantacaoIcon,
+  ProjetosIcon,
+  LotesIcon,
+  ObrasIcon,
+  UsuariosIcon,
+  PermissoesIcon,
+  PrivacidadeIcon,
+  AuditoriaIcon,
+  PlanoControleIcon,
+  CamadasPavimentoIcon,
+  UnidadesGeotecnicasIcon,
+  CotaMalhaIcon,
+  ConcessoesIcon,
+  MasterAdminsIcon,
+  InsumosIcon,
+};
+
+/** Rota do item de menu -> ícone. Uma entrada por item (T-275). */
+export const NAV_ICON_BY_HREF: Record<string, ComponentType<SVGProps<SVGSVGElement>>> = {
+  "/home": HomeIcon,
+  "/qualidade": IndicadoresIcon,
+  "/mapas": MapasIcon,
+  "/minhas-tarefas": TarefasIcon,
+  "/nc": NaoConformidadesIcon,
+  "/nfe": NotasFiscaisIcon,
+  "/lotes": UsinagemIcon,
+  "/saidas": SaidasCargaIcon,
+  "/rap": PilhasRapIcon,
+  "/fresagem": FresagemIcon,
+  "/descarga": DescargaIcon,
+  "/aplicacoes": AplicacaoIcon,
+  "/producao": ProducaoIcon,
+  "/fichas": FichasEnsaioIcon,
+  "/ensaios": EnsaiosIcon,
+  "/estudos": EstudosIcon,
+  "/dimensionamento": DimensionamentoIcon,
+  "/jazidas": JazidasIcon,
+  "/sondagens": SondagensIcon,
+  "/usinas": UsinasIcon,
+  "/empreiteiras": EmpreiteirasIcon,
+  "/caminhoes": CaminhoesIcon,
+  "/fornecedores": FornecedoresIcon,
+  "/laboratorios": LaboratoriosIcon,
+  "/equipamentos": EquipamentosIcon,
+  "/admin": AdminHomeIcon,
+  "/admin/implantacao": ImplantacaoIcon,
+  "/admin/projetos": ProjetosIcon,
+  "/admin/lotes": LotesIcon,
+  "/admin/obras": ObrasIcon,
+  "/admin/trechos": CotaMalhaIcon,
+  "/admin/usuarios": UsuariosIcon,
+  "/admin/permissoes": PermissoesIcon,
+  "/admin/privacidade": PrivacidadeIcon,
+  "/admin/auditoria": AuditoriaIcon,
+  "/admin/plano-controle": PlanoControleIcon,
+  "/admin/pavimento-camadas": CamadasPavimentoIcon,
+  "/admin/sondagens/unidades": UnidadesGeotecnicasIcon,
+  "/admin/sondagens/cota-malha": CotaMalhaIcon,
+  "/admin/clientes": ConcessoesIcon,
+  "/admin/master-admins": MasterAdminsIcon,
+  "/admin/insumos": InsumosIcon,
+};

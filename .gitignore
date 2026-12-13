@@ -1,0 +1,52 @@
+# Estrata.Studio — .gitignore raiz
+
+# Node / build
+node_modules/
+.next/
+out/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# Ambiente
+.env
+.env.local
+.env.*.local
+
+# Testes
+coverage/
+.playwright-mcp/
+
+# Editor / SO
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Python
+__pycache__/
+*.pyc
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Binários grandes e material externo: não versionar
+*.msapp
+*.pbix
+*.cdr
+*.mp4
+*.pptx
+*.zip
+
+# Dados locais do banco de desenvolvimento
+dados/
+
+# Ferramentas locais de agentes (não versionadas)
+.claude/
+.superpowers/
+.faundr/

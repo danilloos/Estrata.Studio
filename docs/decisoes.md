@@ -1,0 +1,95 @@
+# Decisões vigentes
+
+O código segue estas decisões. Mudar uma delas é decisão do dono do produto.
+
+## Clientes e dados
+
+- **Uma pessoa, um cliente.** Cada usuário pertence a um só cliente (`app_user.tenant_id`). A equipe da plataforma entra em um cliente pelo modo de assunção (`platform_admin`), com motivo registrado.
+- **O cliente é o controlador dos dados** que insere no produto. A plataforma é operadora desses dados e controladora só da conta e do uso.
+- **Local dos dados é escolha de quem opera.** Os Termos citam onde os dados ficam e quais fornecedores os tratam, a partir da configuração do operador (`INSTALACAO_LOCAL_DADOS`, `INSTALACAO_SUBOPERADORES`).
+- **Produto proibido a menores de 18 anos.** O aceite dos termos exige a confirmação.
+- Dado de política corporativa de um cliente (limites de aceite próprios) é dado desse cliente, separado do código do produto.
+
+## Arquitetura
+
+- **Um código-base, um banco, vários módulos.** Cada cliente liga os módulos que contratou (a implementar).
+- **Regra de negócio em SQL e em `lib/domain/`.** O cálculo é puro e testado.
+- **Isolamento por RLS**, não por filtro escrito em cada consulta.
+- **Sem Realtime, sem funções de borda e sem funções do provedor de banco.** Mudar isso exige decisão explícita.
+- **Operação privilegiada por conexão direta do dono do banco**, nunca por papel de serviço via HTTP.
+- **Um arquivo-base de banco** (`0001_base.sql`) mais migrations numeradas a partir da `0176` (`docs/banco.md`).
+- **Migrations em produção são aplicadas à mão**, uma pessoa de cada vez, com a conexão do dono do banco (`docs/atualizacao.md`). O `migrate.sh` confere a numeração antes de aplicar.
+
+## Fichas de ensaio
+
+- Cada ficha tem um código (`FE02`, `FE17`, `FE20`...). **Pendente:** renumerar para códigos ligados à norma pública que cada ficha segue, com tabela de correspondência para as fichas já gravadas.
+- Fórmulas e limites citam normas públicas (DNIT, DNER, ABNT, ASTM). **Pendente:** conferir cada fórmula deduzida com o responsável técnico.
+
+## Produto
+
+- **Nome:** Estrata.Studio, forma curta "E.S", com o endosso do fabricante (`app/lib/brand.ts`).
+- **Visual e marca:** `DESIGN.md`. O logotipo é marca desenhada pelo titular.
+- **Endereço e remetente:** vêm da configuração da instalação (`NEXT_PUBLIC_APP_URL`, `EMAIL_REMETENTE`); nenhum valor fixo no código (bloco "Instalação neutra" abaixo).
+- **Nomes internos** (cookies, banco, pacote, serviço, container) mantêm o nome anterior de propósito (`docs/desenvolvimento.md`).
+- **Fora do produto:** a atualização de preços por índice de um cliente específico.
+
+## Código aberto
+
+- **Licença:** Apache-2.0, texto sem alteração em `LICENSE`. Titular: VDC Engenharia e Planejamento Ltda, ano 2026, registrado em `NOTICE`.
+- **Crédito do desenvolvedor:** "Estrata.Studio by vdc.studio" fica no produto.
+- **Marca fora da licença:** o nome "Estrata.Studio", o endosso "vdc.studio" e o logotipo de quatro barras são marca da titular (`MARCA.md`). Bifurcação pode dizer "baseado no Estrata.Studio". Não pode se apresentar como o original nem como endossada pela VDC, e deve trocar nome e logotipo ao distribuir produto modificado.
+- **Uso:** uso comercial e personalização livre são permitidos. O repositório não dá garantia. A VDC oferece consultoria de implantação.
+- **Terceiros:** ícones Lucide, fontes (OFL) e dados de tabelas públicas do DNIT têm créditos em `NOTICE`. O texto da OFL fica ao lado de cada família de fonte.
+- **Nomes internos** (pacote `pavicycle`, `private: true`) ficam como estão. `private: true` evita publicação acidental no npm.
+
+## Instalação neutra
+
+- **Operador dos dados:** razão social, CNPJ, cidade, contato, fornecedores e local dos dados vêm de variáveis `INSTALACAO_*` lidas por `app/lib/instalacao/config.ts` (validação com `zod`). Os textos legais (`app/lib/lgpd/textos/`) são modelos do produto, funções dessa configuração. Sem configuração, as páginas dizem "Operador não configurado nesta instalação" e o aceite dos Termos é recusado no servidor: nunca um nome falso.
+- **Versão dos Termos:** os dados do operador não sobem `TERMOS_VERSAO` sozinhos. Trocar a entidade operadora, ou os fornecedores de forma relevante, sobe a versão à mão (todos aceitam de novo).
+- **Endereço e remetente:** em produção, `NEXT_PUBLIC_APP_URL` (ARG de build) e `EMAIL_REMETENTE` são obrigatórios e a falta aparece com mensagem clara no ponto de uso. Em desenvolvimento e teste valem `http://localhost:3000` e `nao-responda@exemplo.com.br`. `/api/health` continua só medindo o banco.
+- **Marca em um arquivo:** `app/lib/brand.ts` (nome, sufixo, fabricante, textos do manifesto). O manifesto do PWA é a rota `app/app/manifest.ts`. Quem faz fork edita também `app/public/offline.html` e regenera os ícones (`scripts/gen-brand-icons.mjs`).
+- **Monitoramento e mapa:** o Sentry liga com `MONITORAMENTO_ATIVO=1` em produção (`RENDER=true` segue aceito como sinônimo). Os hosts do Sentry e do mapa na CSP saem do DSN e da URL de estilo configurados.
+- **Vários clientes ou um só:** o modelo não muda (cliente, concessão, obra; papel de administrador da plataforma). Uma instalação pode servir várias empresas ou uma só; a política de privacidade de cada cliente continua no banco.
+
+## Servidor próprio, sem fornecedor
+
+Compose pronto em `deploy/servidor-proprio/`; o caminho hospedado (banco, login e API de dados gerenciados) não mudou.
+
+- **Login próprio:** serviço pequeno em `auth/` (Better Auth 1.7.30, `pg`), configurado para o aplicativo não mudar: cookie `__Secure-neon-auth.session_token`, token ES256 com JWKS em `<base>/.well-known/jwks.json`, `role: "authenticated"` no token, ids uuid, tabelas no esquema `neon_auth`, cadastro aberto desligado (a conta nasce pelo convite e pelo comando da primeira empresa).
+- **Tabelas do login ficam em `auth/migracoes/`, não em `db/migrations/`:** no caminho hospedado essas tabelas pertencem ao provedor do login, então uma migration numerada do produto colidiria com elas. O serviço versiona o próprio SQL e `auth/test/schema.test.mjs` falha se uma versão nova do Better Auth pedir tabela ou coluna que ele não cria.
+- **API de dados:** PostgREST oficial com versão fixada. Ele lê as chaves de um arquivo, não de uma URL. O serviço de login grava o JWKS num volume compartilhado e avisa o PostgREST pelo próprio banco (`NOTIFY pgrst, 'reload config'`): sem socket do Docker e sem sinal entre contêineres. O aviso sai também logo depois de uma chave nova ser criada e antes de o token assinado com ela sair; uma volta a cada 5 segundos é a rede de segurança. Chave antiga continua no arquivo durante o período de graça (2 dias).
+- **Arquivos:** SeaweedFS (Apache-2.0) com porta S3. MinIO não serve: é AGPL e a edição comunitária deixou de publicar imagens. O aplicativo usa um bucket só; o navegador busca os links assinados no endereço de arquivos, por isso ele é um segundo nome no proxy (`arquivos.<domínio>`).
+- **Endereços dos serviços:** nomes neutros (`AUTH_BASE_URL`, `DATA_API_URL`, `AUTH_ORIGIN`) como sinônimos dos `NEON_*`, lidos num só ponto (`app/lib/instalacao/servicos.ts`). Quando os dois existem, o nome `NEON_*` vale: a instalação hospedada nunca muda de comportamento, mesmo que outra ferramenta defina um nome genérico.
+- **E-mail:** dois motores (`app/lib/notifications/enviar.ts`). Resend continua igual; SMTP por `nodemailer` liga com `SMTP_HOST`. Os dois configurados: vale o Resend (`EMAIL_MOTOR=smtp` escolhe à mão). Sem nenhum: o e-mail não sai e o convite devolve o link ao administrador.
+- **Mapa:** o endereço do estilo vem de `MAPA_ESTILO_URL` (e `MAPA_ESTILO_HIBRIDO_URL`); vence a chave do MapTiler; sem nenhum dos dois, o aviso de sempre. O host entra na CSP.
+- **TLS:** o proxy (Caddy) termina o TLS porque o cookie do aplicativo é `Secure`. Primeira execução em `https://localhost` com certificado local; domínio real com Let's Encrypt automático.
+- **Sem limitador no serviço de login:** todos os pedidos chegam do aplicativo, do mesmo endereço, e o limite por IP viraria um limite global. A proteção contra tentativa em massa fica no proxy da frente.
+- **Banco:** o dono do banco do compose é `postgres` (superusuário). Quem exigir dono sem superusuário precisa instalar o PostGIS antes e rodar o shim; o shim agora explica o que falta em vez de errar por permissão.
+
+## Cadastro Rodoviário
+
+Especificação: `docs/cadastro-rodoviario.md`.
+
+- **D1. Célula de 20 m.** Resolve melhor tapers e narizes; 50 células por km de eixo.
+- **D2. Dois endereços.** Km da concessão e km SNV são aceitos em busca e em lançamento; o sistema converte nos dois sentidos, interpolando entre marcos.
+- **D3. Grade cortada em km SNV.** A chave da célula leva o trecho SNV e o km SNV; o km da concessão é calculado por célula.
+- **D4. SNV 202607A congelado.** É a versão dos marcos da malha atual. Versões futuras entram por tabela de equivalência.
+- **D5. Faixa 1 é a mais interna**, e a numeração cresce ao se afastar do eixo. A troca vale em todo o sistema, não só no cadastro.
+- **D6. Migração direta das faixas gravadas:** `faixa_a` → 1, `faixa_b` → 2, `faixa_c` → 3, sem revisão por obra.
+- **D7. Pixel só com atributos:** chave, largura, comprimento e área. Sem polígono gravado, para não inflar o banco (centenas de milhares de pixels por cenário).
+- **D8. Desenho em three.js dentro do MapLibre**, por textura de dados ou malha instanciada.
+- **D9. Polígono sob demanda.** QGIS e exportação geográfica usam polígono calculado por função PostGIS, só do trecho pedido.
+- **D10. Plataforma:** PostgreSQL com PostGIS, o banco atual.
+- **D11. Fontes de geometria:** LiDAR móvel e ortofoto. As built não é fonte primária.
+- **D12. Escopo de carga:** uma concessão inteira, sem piloto.
+- **D13. Conserva rotineira por pixel, com fração de área**, lançada na interface do empreiteiro: reaproveita contrato, medição mensal e trava de período fechado.
+- **D14. Estrutura existente** de sondagens, poços e projetos antigos, com confiabilidade. Sem GPR.
+- **D15. Corte e aterro na primeira fase:** condição, altura, inclinação, área de face e área em planta. Seções e volumes depois.
+- **D16. Canteiro cadastrado no eixo da pista crescente.**
+- **D17. Lançamento de serviços pela contratada, por formulário; a engenharia valida.** Só o validado altera estrutura e greide.
+- **D18. Consulta:** aplicativo web com seleção de pixels, QGIS e exportação Excel.
+- **D19. Integrações da primeira fase:** SGP e HDM-4, relatórios de monitoração da ANTT, Civil 3D e BIM, orçamento de Capex.
+- **D20. Núcleo, sempre ligado** para todo cliente. Execução e Planejamento leem do cadastro.
+- **D21. Construção só depois da instalação básica** estar pronta: o cadastro nasce neste repositório, já no modelo aberto.
+
+Divergência registrada sobre a régua da grade (D3): a recomendação técnica era cortar a grade no km da concessão, porque a maior parte dos marcos diverge mais de 100 m do km SNV. O dono escolheu o km SNV. Custo se a escolha se mostrar errada: regenerar células e pixels, que são dados derivados. Nenhum evento se perde, porque os eventos guardam os dois endereços.

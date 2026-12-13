@@ -1,0 +1,114 @@
+# Atualização
+
+Como passar uma instalação existente para uma versão mais nova do código. A versão suportada é o ramo `main`.
+
+O banco muda por **migrations numeradas** (`db/migrations/`). O aplicativo e o serviço de login mudam por imagens novas. Não existe migration de volta: se algo der errado depois de aplicar uma migration, o caminho é restaurar o backup ([`backup.md`](backup.md)).
+
+## 1. Antes de começar
+
+1. Leia o [`CHANGELOG.md`](../CHANGELOG.md): procure variáveis novas, mudanças que exigem ação e migrations novas.
+2. Faça o backup do banco, dos arquivos e do `.env` ([`backup.md`](backup.md), seção 2). Não pule este passo quando há migration nova.
+3. Confira se há variável nova em [`configuracao.md`](configuracao.md) que a sua instalação ainda não define.
+
+## 2. Servidor próprio (`deploy/servidor-proprio/`)
+
+Os comandos rodam em `deploy/servidor-proprio/`.
+
+1. Baixe o código novo.
+
+   ```bash
+   git pull
+   ```
+
+2. Veja o que o banco aplicaria, sem aplicar. O comando usa o serviço `migrar` da própria pilha, que já tem a rede, o código das migrations e as senhas:
+
+   ```bash
+   docker compose run --rm --no-deps --entrypoint bash migrar -c \
+     'cd /repo && db/tools/migrate.sh --dry-run "postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}"'
+   ```
+
+   Saída com nada pendente: `migrate: dry-run: 0 migration(s) seriam aplicada(s).` Com migration nova aparece também uma linha `→ 0176_assunto (dry-run: seria aplicada)`. Se o comando abortar, **pare**: leia a mensagem (seção 4) e não siga.
+
+3. Reconstrua e suba. O `up` reconstrói as imagens, aplica as migrations pendentes do produto (serviço `migrar`) e as do login (serviço `migrar_login`) antes de subir o login, a API de dados e o aplicativo. Os dois serviços são idempotentes.
+
+   ```bash
+   docker compose up -d --build
+   ```
+
+   Se você usa o servidor de e-mail de teste, acrescente `--profile correio`.
+
+4. Confira.
+
+   ```bash
+   docker compose ps
+   docker compose exec app wget -qO- http://127.0.0.1:3000/api/health
+   ```
+
+   Esperado: serviços `healthy` e `{"ok":true,"db":"up",...}`.
+
+### O login tem migrations próprias
+
+As tabelas do login (esquema `neon_auth`) não são migrations numeradas do produto. Elas ficam em `auth/migracoes/` e o serviço `migrar_login` as aplica sozinho a cada `up`, com registro em `neon_auth._migracoes`. Para rodar à mão, com a conexão do dono do banco: `AUTH_MIGRACAO_URL=postgresql://... npm run migrar`, dentro de `auth/`.
+
+### O que rotacionar
+
+| O quê | Como |
+|---|---|
+| `POSTGRES_PASSWORD` | Troque antes no banco (`docker compose exec -T db psql -U postgres -c "alter role postgres password 'NOVA'"`), depois no `.env`, e rode `docker compose up -d`. O serviço `migrar` reaplica as senhas dos outros papéis. |
+| `REST_SENHA`, `AUTH_DB_SENHA` | Troque no `.env` e rode `docker compose up -d`. O `migrar` define a nova senha no papel. |
+| `STORAGE_S3_ACCESS_KEY_ID`, `STORAGE_S3_SECRET_ACCESS_KEY` | Troque no `.env` e recrie os serviços: `docker compose up -d --force-recreate arquivos app`. |
+| Chave de assinatura do login | Rotaciona sozinha a cada 90 dias (`AUTH_JWKS_ROTACAO_DIAS`). A chave antiga vale por mais 2 dias (`AUTH_JWKS_GRACA_DIAS`). Nada a fazer. |
+| `BETTER_AUTH_SECRET` | Trocar invalida as chaves de assinatura guardadas no banco: é preciso apagá-las (`delete from neon_auth.jwks`) e todos precisam entrar de novo. Faça só se o segredo vazou. |
+| **`CONTA_EMAIL_PEPPER`** | **Nunca.** Perder ou trocar torna irrecuperáveis as contas canceladas. |
+
+## 3. Serviços gerenciados
+
+A ordem importa: **a migration vai antes do código que depende dela.** Uma migration que o código antigo tolera pode ir antes sem risco.
+
+1. Faça o backup do banco com os recursos do provedor e guarde as variáveis de ambiente atuais.
+2. Num clone atualizado do repositório (`git pull`), com `psql` (versão 16 ou mais nova) instalado, veja o que seria aplicado:
+
+   ```bash
+   db/tools/migrate.sh --dry-run "postgresql://dono:SENHA@host/banco"
+   ```
+
+3. Aplique, **uma pessoa, à mão, com a conexão do dono do banco**, e confira a saída:
+
+   ```bash
+   db/tools/migrate.sh "postgresql://dono:SENHA@host/banco"
+   ```
+
+   O script aplica o chão de plataforma (idempotente), depois cada migration pendente; cada uma roda e se registra na mesma transação. Se uma falhar, nada dela fica no banco e o script para.
+4. Construa a imagem nova e publique-a ([`instalacao.md`](instalacao.md), caminho B, passos 6 e 7). Confira `GET /api/health`.
+5. Se o serviço de login gerenciado exigir mudança, siga a documentação do provedor. O aplicativo não depende de versão específica do login além do contrato descrito em [`instalacao.md`](instalacao.md).
+
+## 4. A regra de numeração que protege o banco
+
+O `db/tools/migrate.sh` confere a pasta e o registro **antes** de aplicar qualquer coisa. Ele aborta, sem tocar no banco, nestes casos:
+
+- a primeira migration não é a `0001` (a base);
+- a numeração depois da `0001` não começa em `0176` ou tem lacuna (`0176`, `0177`, `0178`, sem pular);
+- existe arquivo `0002` a `0175`: essa faixa é reservada e nunca se usa;
+- há duas migrations com a mesma versão;
+- uma versão já registrada no banco tem **nome diferente** do arquivo (sinal de que a migration foi editada depois de aplicada, ou de que o banco é de outra linha de código). A mensagem mostra os dois nomes e nada é aplicado.
+
+Consequências para quem usa e para quem contribui:
+
+- **Nunca edite uma migration já aplicada.** Crie uma nova.
+- O registro fica em `supabase_migrations.schema_migrations` (o nome do esquema é histórico e permanece).
+- `--dry-run` não aplica o chão de plataforma, não cria o registro e não aplica nada: só lê o banco e imprime o plano. Use sempre antes.
+- Banco de uma instalação antiga, que já tem o registro das versões `0001` a `0175` da numeração anterior: o script imprime `base considerada aplicada` e segue com a `0176` em diante. Em instalação nova isso não aparece.
+
+Detalhes do funcionamento do script e do teste que o cobre: [`banco.md`](banco.md).
+
+## 5. Se algo der errado
+
+1. Não rode a migration de novo às cegas. Leia a mensagem do script.
+2. Se a migration falhou, ela não deixou rastro no banco (transação única). Corrija a causa e repita.
+3. Se o aplicativo novo não sobe, não há como desfazer a migration. Restaure o backup ([`backup.md`](backup.md), seção 3) e volte ao código anterior (`git checkout` da versão anterior e `docker compose up -d --build`).
+
+## 6. O que este guia não cobre
+
+- Atualização de versão **maior** do Postgres (por exemplo 17 para 18).
+- Atualização sem parada (o `up` recria o aplicativo e há alguns segundos de indisponibilidade).
+- Migração entre os dois caminhos de instalação (servidor próprio e serviços gerenciados).

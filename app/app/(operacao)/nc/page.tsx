@@ -1,0 +1,93 @@
+import Link from "next/link";
+import { getActiveObraContext, podeGerirNc, podeMoverNc, requireUser } from "@/lib/auth";
+import { listNcs } from "@/lib/tarefa/nc/queries";
+import { NcBoard } from "./NcBoard";
+import { NcFormPanel } from "./NcFormPanel";
+import { abrirNcAction, moverNcAction, ocorrenciasNcAction, salvarNcAction } from "./actions";
+
+/**
+ * /nc (T-218 f1) — quadro de não conformidades por etapa.
+ *
+ * Escopo e filtro por searchParams (links server-side, sem JS):
+ *   ?obra=todas       → todas as obras que o usuário enxerga (D28)
+ *   ?canceladas=1     → mostra a coluna Cancelada (D27)
+ *   ?nc=<id>          → abre o painel da NC (destino do card em /minhas-tarefas)
+ * Todo membro da obra vê todas as NCs (D29); a RLS limita o resto.
+ */
+export default async function NcPage(props: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  const sp = await props.searchParams;
+  const todasObras = sp?.obra === "todas";
+  const canceladas = sp?.canceladas === "1";
+  const ncInicialId = typeof sp?.nc === "string" ? sp.nc : null;
+
+  const [user, { obraId }] = await Promise.all([requireUser(), getActiveObraContext()]);
+  const ncs = await listNcs({ obraId: todasObras ? null : obraId, incluirCanceladas: canceladas });
+
+  // Permissão calculada pelas mesmas funções das actions (SEC-5 item 4).
+  const obras = [...new Set(ncs.map((n) => n.obra_id))];
+  if (!obras.includes(obraId)) obras.push(obraId);
+  const gestorPorObra = await Promise.all(obras.map(async (o) => ((await podeGerirNc(o)) ? o : null)));
+  const obrasGestor = gestorPorObra.filter((o): o is string => o !== null);
+  const idsMovivel = (
+    await Promise.all(
+      ncs.map(async (n) =>
+        obrasGestor.includes(n.obra_id) || n.responsaveis.some((r) => r.user_id === user.id)
+          ? (await podeMoverNc(n.id))
+            ? n.id
+            : null
+          : null
+      )
+    )
+  ).filter((id): id is string => id !== null);
+
+  const linkCls = (ativo: boolean) =>
+    `inline-flex min-h-11 items-center lg:min-h-0 px-3 py-1.5 rounded-full text-app-label font-semibold border transition-colors ${
+      ativo ? "bg-forest-ink/10 text-forest-ink border-forest-ink" : "bg-paper text-lichen border-data hover:bg-parchment"
+    }`;
+  const href = (obraTodas: boolean, canc: boolean) => {
+    const q = new URLSearchParams();
+    if (obraTodas) q.set("obra", "todas");
+    if (canc) q.set("canceladas", "1");
+    const s = q.toString();
+    return s ? `/nc?${s}` : "/nc";
+  };
+
+  const abertas = ncs.filter((n) => n.etapa_nc !== "encerrada" && n.etapa_nc !== "cancelada").length;
+
+  return (
+    <div className="space-y-4 p-4 lg:p-6 max-w-[1600px] mx-auto">
+      <header className="flex flex-wrap items-baseline justify-between gap-3">
+        <div>
+          <div className="pill-category inline-block">Fazer agora</div>
+          <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">Não conformidades</h1>
+          <p className="mt-1 text-app-body text-lichen">
+            {abertas} em tratamento · clique num card para abrir, arraste entre as etapas para mover.
+          </p>
+        </div>
+        <NcFormPanel action={abrirNcAction} />
+      </header>
+
+      <div className="flex flex-wrap items-center gap-2" data-testid="nc-filtros">
+        <Link href={href(false, canceladas)} className={linkCls(!todasObras)}>Obra corrente</Link>
+        <Link href={href(true, canceladas)} className={linkCls(todasObras)}>Todas as obras</Link>
+        <span className="w-px h-5 border-l border-data mx-1" aria-hidden />
+        <Link href={href(todasObras, !canceladas)} className={linkCls(canceladas)} data-testid="nc-filtro-canceladas">
+          Mostrar canceladas
+        </Link>
+      </div>
+
+      <NcBoard
+        ncs={ncs}
+        mostrarCanceladas={canceladas}
+        obrasGestor={obrasGestor}
+        idsMovivel={idsMovivel}
+        ncInicialId={ncInicialId}
+        mover={moverNcAction}
+        salvar={salvarNcAction}
+        ocorrencias={ocorrenciasNcAction}
+      />
+    </div>
+  );
+}

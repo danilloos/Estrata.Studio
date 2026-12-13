@@ -1,0 +1,89 @@
+{
+  "name": "pavicycle",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "author": "VDC Engenharia e Planejamento Ltda",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/danilloos/Estrata.Studio"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:server": "env -i PATH=\"$PATH\" HOME=/tmp vitest run",
+    "test:watch": "vitest",
+    "test:rls": "psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -f ../db/tests/rls_isolation_test.sql",
+    "db:local:up": "docker run -d --name pavicycle_ci_pg -p 54329:5432 -e POSTGRES_PASSWORD=testpw postgis/postgis:17-3.5",
+    "db:local:reset": "docker exec pavicycle_ci_pg psql -U postgres -q -c \"drop database if exists pavicycle_ci\" -c \"create database pavicycle_ci\"",
+    "db:local:migrate": "docker run --rm -v \"$PWD/..:/repo\" -w /repo postgis/postgis:17-3.5 db/tools/migrate.sh postgresql://postgres:testpw@host.docker.internal:54329/pavicycle_ci",
+    "db:server:reset": "docker exec pavicycle_pg psql -U postgres -q -c \"drop database if exists pavicycle_ci\" -c \"create database pavicycle_ci\"",
+    "db:server:migrate": "docker run --rm --network pavicycle_default -v \"$PWD/..:/repo\" -w /repo postgis/postgis:17-3.5 db/tools/migrate.sh postgresql://postgres:testpw@pg:5432/pavicycle_ci",
+    "instalacao:criar": "vite-node -c vitest.config.ts scripts/criar-instalacao.ts --",
+    "test:rls:local":"docker exec -i pavicycle_ci_pg psql -U postgres -d pavicycle_ci -v ON_ERROR_STOP=1 -f /dev/stdin < ../db/tests/rls_isolation_test.sql"
+  },
+  "dependencies": {
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
+    "@faundr/errors": "^1.0.1",
+    "@neondatabase/postgrest-js": "^0.2.0-beta",
+    "@radix-ui/react-dialog": "^1.1.23",
+    "@radix-ui/react-popover": "^1.1.23",
+    "@radix-ui/react-tabs": "^1.1.21",
+    "@react-pdf/renderer": "^4.5.1",
+    "@sentry/nextjs": "^10.78.0",
+    "aws4fetch": "^1.0.20",
+    "clsx": "^2.1.1",
+    "exceljs": "^4.4.0",
+    "framer-motion": "^14.14.0",
+    "jose": "^6.2.12",
+    "jszip": "^3.10.1",
+    "katex": "^0.16.47",
+    "maplibre-gl": "^6.14.0",
+    "next": "^15.5.29",
+    "nodemailer": "^10.6.6",
+    "pino": "^9.14.0",
+    "postgres": "^3.4.9",
+    "qrcode.react": "^4.2.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-hook-form": "^7.52.1",
+    "react-katex": "^3.1.0",
+    "recharts": "^2.15.4",
+    "server-only": "^0.0.1",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.2",
+    "@types/node": "^20.14.10",
+    "@types/nodemailer": "^8.0.2",
+    "@types/react": "^18.3.3",
+    "@types/react-dom": "^18.3.0",
+    "@types/react-katex": "^3.0.4",
+    "@vitejs/plugin-react": "^4.7.0",
+    "autoprefixer": "^10.4.19",
+    "axe-core": "^4.13.0",
+    "eslint": "^8.57.0",
+    "eslint-config-next": "^15.5.25",
+    "jsdom": "^29.1.1",
+    "playwright-core": "^1.62.1",
+    "postcss": "^8.4.39",
+    "tailwindcss": "^3.4.6",
+    "typescript": "^5.5.3",
+    "vitest": "^2.0.3"
+  },
+  "overrides": {
+    "unzipper": "^0.12.4",
+    "next": {
+      "postcss": "^8.5.32"
+    }
+  }
+}

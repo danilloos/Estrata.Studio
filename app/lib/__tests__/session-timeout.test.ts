@@ -1,0 +1,56 @@
+import { describe, it, expect } from "vitest";
+import {
+  INACTIVITY_TIMEOUT_MS,
+  LAST_SEEN_COOKIE_OPTS,
+  sessaoExpiradaPorInatividade,
+} from "@/lib/session-timeout";
+
+const AGORA = 1_760_000_000_000;
+
+describe("sessaoExpiradaPorInatividade", () => {
+  it("expira quando o carimbo passa de 1h", () => {
+    const carimbo = String(AGORA - INACTIVITY_TIMEOUT_MS - 1);
+    expect(sessaoExpiradaPorInatividade(carimbo, AGORA)).toBe(true);
+  });
+
+  it("não expira exatamente na borda de 1h", () => {
+    const carimbo = String(AGORA - INACTIVITY_TIMEOUT_MS);
+    expect(sessaoExpiradaPorInatividade(carimbo, AGORA)).toBe(false);
+  });
+
+  it("não expira com atividade recente", () => {
+    const carimbo = String(AGORA - 59 * 60 * 1000);
+    expect(sessaoExpiradaPorInatividade(carimbo, AGORA)).toBe(false);
+  });
+
+  it("não expira sem carimbo (primeiro request após o login)", () => {
+    expect(sessaoExpiradaPorInatividade(undefined, AGORA)).toBe(false);
+  });
+
+  it("não expira com carimbo ilegível — o request seguinte reescreve", () => {
+    expect(sessaoExpiradaPorInatividade("abacaxi", AGORA)).toBe(false);
+    expect(sessaoExpiradaPorInatividade("", AGORA)).toBe(false);
+    expect(sessaoExpiradaPorInatividade("-1", AGORA)).toBe(false);
+  });
+
+  it("não expira com carimbo no futuro (relógio divergente)", () => {
+    expect(sessaoExpiradaPorInatividade(String(AGORA + 60_000), AGORA)).toBe(false);
+  });
+
+  it("aceita janela customizada", () => {
+    const carimbo = String(AGORA - 5_000);
+    expect(sessaoExpiradaPorInatividade(carimbo, AGORA, 1_000)).toBe(true);
+    expect(sessaoExpiradaPorInatividade(carimbo, AGORA, 10_000)).toBe(false);
+  });
+});
+
+describe("LAST_SEEN_COOKIE_OPTS", () => {
+  it("é httpOnly — JS da página não forja carimbo", () => {
+    expect(LAST_SEEN_COOKIE_OPTS.httpOnly).toBe(true);
+    expect(LAST_SEEN_COOKIE_OPTS.sameSite).toBe("lax");
+  });
+
+  it("sobrevive à janela de inatividade — senão o carimbo velho sumiria do request e viraria 'primeiro acesso'", () => {
+    expect(LAST_SEEN_COOKIE_OPTS.maxAge * 1000).toBeGreaterThan(INACTIVITY_TIMEOUT_MS);
+  });
+});

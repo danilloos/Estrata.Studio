@@ -1,0 +1,54 @@
+Estrata.Studio
+Copyright 2026 VDC Engenharia e Planejamento Ltda
+
+Este produto é licenciado sob a Apache License, Version 2.0 (arquivo LICENSE).
+Crédito do desenvolvedor: "Estrata.Studio by vdc.studio".
+
+Marca: o nome "Estrata.Studio", o endosso "vdc.studio" e o logotipo de quatro barras
+são marcas da titular e não são licenciados pela licença do código. Veja MARCA.md.
+
+------------------------------------------------------------------------
+Material de terceiros distribuído neste repositório
+------------------------------------------------------------------------
+
+1. Ícones Lucide (licença ISC)
+   Caminhos SVG copiados da biblioteca Lucide (lucide-static).
+   Copyright (c) 2026 Lucide Icons and Contributors
+   Copyright (c) 2013-present Cole Bemis (trecho derivado do Feather, licença MIT)
+   Texto completo: app/components/icons/nav/LICENSE-lucide.md
+
+2. Fontes (SIL Open Font License, Version 1.1)
+   - IBM Plex Mono (app/public/fonts/IBMPlexMono-400.woff2, IBMPlexMono-500.woff2)
+     Copyright 2017 IBM Corp. All rights reserved.
+     Texto: app/public/fonts/OFL-IBMPlexMono.txt
+   - Inter (app/public/fonts/Inter-var.woff2)
+     Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
+     Texto: app/public/fonts/OFL-Inter.txt
+   - Space Grotesk (app/public/fonts/SpaceGrotesk-500.woff2 e app/scripts/assets/SpaceGrotesk-500.ttf)
+     Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)
+     Texto: app/public/fonts/OFL-SpaceGrotesk.txt e app/scripts/assets/OFL-SpaceGrotesk.txt
+
+3. Dados de norma pública
+   app/lib/domain/fator-pagamento/tabelas-dnit.json reproduz valores de tabelas públicas do
+   DNIT (nível de qualidade pelo método do desvio padrão, fator de pagamento).
+   Norma e edição: CONFERIR (o arquivo não registra o número nem a edição da norma).
+
+4. Instalação em servidor próprio (deploy/servidor-proprio/ e auth/)
+   Estas peças não são copiadas para o repositório: o compose as baixa como imagens, e o serviço
+   de login (auth/) as instala como dependências. Cada uma segue a própria licença.
+   Pacotes do serviço de login (auth/package.json):
+   - better-auth 1.7.30 (licença MIT), https://github.com/better-auth/better-auth
+   - pg (node-postgres) 8.23.1 (licença MIT), https://github.com/brianc/node-postgres
+   Pacote do aplicativo (app/package.json):
+   - nodemailer 10.x (licença MIT-0), envio de e-mail por SMTP, https://github.com/nodemailer/nodemailer
+   Imagens de contêiner usadas pelo compose (versões fixadas em deploy/servidor-proprio/docker-compose.yml):
+   - postgis/postgis 17-3.5: PostgreSQL (licença PostgreSQL) e PostGIS (GPL-2.0-or-later). Executado como serviço
+     separado, sem ser incorporado ao código deste repositório.
+   - postgrest/postgrest v16.8 (licença MIT), https://github.com/PostgREST/postgrest
+   - chrislusf/seaweedfs 4.57 (licença Apache-2.0), armazenamento de arquivos com porta S3,
+     https://github.com/seaweedfs/seaweedfs
+   - caddy 2.11.9 (licença Apache-2.0), proxy com TLS, https://github.com/caddyserver/caddy
+   - axllent/mailpit v1.35.0 (licença MIT), servidor de e-mail de teste (perfil opcional `correio`),
+     https://github.com/axllent/mailpit
+   - node 24-alpine (licença MIT do Node.js; Alpine Linux com licenças variadas), base das imagens do
+     login e das ferramentas.

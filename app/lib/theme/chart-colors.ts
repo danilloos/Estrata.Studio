@@ -1,0 +1,57 @@
+/**
+ * Cores de gráfico (T-89) — fonte única para SVG/canvas.
+ *
+ * Recharts (e libs de charting em geral) recebem `stroke`/`fill` como string
+ * literal em atributo SVG — `var(--x)` não é portável ali (suporte
+ * inconsistente entre navegadores em atributo de apresentação, ao contrário
+ * de propriedade CSS). Por isso este módulo existe: espelha os HEX exatos
+ * dos tokens de `globals.css` num único lugar TS, em vez de cada componente
+ * de gráfico reinventar o próprio hex do tema antigo como o `CepChart` fazia antes
+ * do rebranding.
+ *
+ * Ao mudar um valor aqui, mudar o par em `globals.css` também — são o
+ * mesmo token, só que hex (SVG) em vez de canais (CSS var).
+ */
+export const CHART_COLORS = {
+  saffron: "#a36a14", // valor/linha de média — DS §CEP "linha de média Saffron"
+  okDot: "#19B9B4", // ponto/status conforme
+  warnDot: "#D7A84A", // ponto/status de atenção
+  blockDot: "#B3352E", // ponto/linha fora de controle
+  blockDark: "#8E2A24", // contorno de ponto não conforme
+  mist: "#889494", // rótulo/eixo, texto mínimo
+  dataBorder: "#e0dcd3", // grid/eixo — aprox. opaca de rgba(0,31,31,.12) sobre parchment
+  sectionChain: "#f8fbe7", // zona de especificação (lime, DS §Paleta)
+  chartForest: "#2a4e1c", // camada de dado — matiz "revestimento" (mapa de calor)
+  chartTeal: "#003d3d", // camada de dado — Mapas F6, estoque de ligante
+  chartOlive: "#515c0b", // camada de dado — Mapas F6, fresagem
+  chartPlum: "#7a2251", // camada de dado — categórico D26 (sondagens por tipo)
+  chartIris: "#652ea3", // camada de dado — categórico D26 (sondagens por tipo)
+  // ---- Camadas de entidade /mapas (T-154) — distintas das 4 analíticas acima ----
+  mapObra: "#1d5bbf", // camada de entidade — obras
+  mapTrechoAtivo: "#2e9e44", // camada de entidade — trechos em obra ativa
+  mapUsina: "#c026d3", // camada de entidade — usinas asfálticas
+  mapPilhaRap: "#7c3aed", // camada de entidade — pilhas de RAP
+  mapLaboratorio: "#0891b2", // camada de entidade — laboratórios
+  mapSondagem: "#92400e", // camada de entidade — sondagens (T-193)
+  mapProducaoBolha: "#ea580c", // camada analítica (T-155/156) — bolha de produção por usina
+  mapNcBolha: "#dc2626", // camada analítica (T-156) — bolha de NCs por obra
+  mapRapBolha: "#9333ea", // camada analítica (T-156) — bolha de volumes de RAP por pátio
+  mapNfeBolha: "#2563eb", // camada analítica (T-156) — bolha de recebimento de insumos (NF-e)
+  mapEnsaioBolha: "#0d9488", // camada analítica (T-157) — bolha de ensaios por laboratório
+  // ---- Escolha de obra /obras (T-207) — situação da obra ----
+  obraAtiva: "#19B9B4", // = okDot
+  obraPausada: "#D7A84A", // = warnDot
+  obraEncerrada: "#889494", // = mist
+  mapFundoFallback: "#EEF1F0", // fundo do mapa sem chave MapTiler (T-207)
+  mapContornoPonto: "#FFFFFF", // contorno do ponto/ícone de obra (T-207/T-212)
+  // ---- Camadas de material da home /obras (T-212) — ícone branco sobre o disco (contraste ≥ 3:1) ----
+  mapJazida: "#8a6d1f", // jazidas/empréstimos — ocre escuro, distinto de obraPausada
+  mapPedreira: "#5b6475", // pedreiras — cinza-azulado, distinto de obraEncerrada
+  // ---- Estrutura Lattice (também usado por lib/export/pdf — mesma
+  // restrição do Recharts: react-pdf não lê CSS var, só string literal) ----
+  forestInk: "#001f1f", // tinta/estrutura/CTA/borda — DS §Paleta
+  lichen: "#5c7070", // texto secundário
+  stone: "#6a7878", // texto silencioso
+  parchment: "#f7f6f2", // canvas — nunca branco puro no corpo
+  meadow: "#cdface", // exclusivo do Category Pill Badge
+} as const;

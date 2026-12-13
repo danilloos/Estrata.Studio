@@ -1,0 +1,22 @@
+# Proxy com TLS. Os nomes vêm do .env (APP_HOST, ARQUIVOS_HOST, PROXY_PORTA).
+#
+# Primeira execução: APP_HOST=localhost e ARQUIVOS_HOST=arquivos.localhost. O Caddy cria uma autoridade certificadora
+# local e emite o certificado sozinho; o navegador avisa que não confia (esperado, aceite o aviso uma vez).
+# Domínio real: aponte o DNS dos dois nomes para este servidor, deixe as portas 80 e 443 abertas e ponha os nomes no
+# .env. O Caddy obtém e renova o certificado (Let's Encrypt) sozinho. Veja docs/instalacao.md.
+{
+	https_port {$PROXY_PORTA:443}
+	# Sem painel de administração fora do contêiner (o healthcheck lê só de dentro).
+	admin 127.0.0.1:2019
+}
+
+{$APP_HOST} {
+	encode zstd gzip
+	reverse_proxy app:3000
+}
+
+# Arquivos: o navegador busca as imagens e anexos por links assinados neste nome. O cabeçalho Host chega ao
+# armazenamento sem alteração (a assinatura do S3 depende dele).
+{$ARQUIVOS_HOST} {
+	reverse_proxy arquivos:8333
+}

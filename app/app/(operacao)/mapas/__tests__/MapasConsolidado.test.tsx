@@ -1,0 +1,59 @@
+import { describe, it, expect, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+
+vi.mock("maplibre-gl", () => ({
+  default: {
+    Map: class {},
+    Marker: class {},
+    NavigationControl: class {},
+  },
+}));
+
+import { MapasConsolidado, corNc, raioPorValor } from "../MapasConsolidado";
+
+describe("corNc", () => {
+  it("null → cinza (sem fichas avaliadas)", () => {
+    expect(corNc(null)).toBe("#889494");
+  });
+
+  it("<5% → ok", () => {
+    expect(corNc(2)).toBe("#19B9B4");
+  });
+
+  it("entre 5% e 15% → atenção", () => {
+    expect(corNc(10)).toBe("#D7A84A");
+  });
+
+  it(">15% → bloqueado", () => {
+    expect(corNc(20)).toBe("#B3352E");
+  });
+});
+
+describe("raioPorValor", () => {
+  it("max=0 → raio fixo (evita divisão por zero)", () => {
+    expect(raioPorValor(0, 0)).toBe(10);
+  });
+
+  it("valor=max → raio máximo (22px)", () => {
+    expect(raioPorValor(100, 100)).toBe(22);
+  });
+
+  it("valor=0 → raio mínimo (8px)", () => {
+    expect(raioPorValor(0, 100)).toBe(8);
+  });
+
+  it("escala por raiz quadrada — meio do domínio não é meio do raio", () => {
+    // sqrt(50/100) ≈ 0.707 → 8 + 0.707*14 ≈ 17.9 → 18
+    expect(raioPorValor(50, 100)).toBe(18);
+  });
+});
+
+describe("MapasConsolidado", () => {
+  it("sem NEXT_PUBLIC_MAPTILER_KEY, mostra fallback", () => {
+    render(
+      <MapasConsolidado obraNc={null} producao={[]} estoque={[]} fresagem={[]} />
+    );
+    expect(screen.getByTestId("mapas-fallback")).toBeInTheDocument();
+    expect(screen.getByText(/Mapa indisponível/)).toBeInTheDocument();
+  });
+});
