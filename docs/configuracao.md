@@ -125,8 +125,6 @@ O mapa mostra um aviso ("Mapa indisponível") quando não há estilo configurado
 | `NEXT_PUBLIC_SENTRY_DSN` | Não | Construção | Endereço do projeto Sentry para registro de erros. Sem ele o Sentry fica desligado. Dele sai também o host liberado na CSP. | `https://CHAVE@o0.ingest.sentry.io/0` |
 | `MONITORAMENTO_ATIVO` | Não | Execução | `1` ou `true` liga o envio de erros ao Sentry em produção; `0` ou `false` desliga. Sem ela o Sentry fica desligado, salvo `RENDER=true`. | `1` |
 | `RENDER` | Não | Execução | Sinônimo de `MONITORAMENTO_ATIVO=1` quando esta não está definida. A hospedagem Render define `RENDER=true` sozinha. | `true` |
-| `FAUNDR_ERRORS` | Não | Execução | `1` liga o registro de erros do servidor no Faundr, serviço opcional de terceiro. Só vale em produção e com `FAUNDR_DSN`. Deixe desligado se não usa. | `1` |
-| `FAUNDR_DSN` | Não | Execução | Endereço de recepção do Faundr. Sem ele o recurso fica desligado. | `https://CHAVE@faundr.exemplo.com.br/1` |
 | `LOG_LEVEL` | Não | Execução | Nível de registro (`pino`) do aplicativo e do serviço de login. Padrão `info`. | `info` |
 
 ## 9. Serviço de login (`auth/`)

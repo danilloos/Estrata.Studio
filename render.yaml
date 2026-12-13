@@ -34,7 +34,7 @@
 #   NEXT_PUBLIC_SENTRY_DSN       = (opcional; dele sai também o host liberado na CSP)
 #   Outras, todas opcionais (ver docs/configuracao.md): LOG_LEVEL, SMTP_* e EMAIL_MOTOR (e-mail por SMTP),
 #   MAPA_ESTILO_URL / MAPA_ESTILO_HIBRIDO_URL (estilo de mapa próprio), NEON_AUTH_JWT_ISSUER / _AUDIENCE,
-#   FAUNDR_ERRORS / FAUNDR_DSN, STORAGE_SHAREPOINT_TENANTS e SP_*
+#   STORAGE_SHAREPOINT_TENANTS e SP_*
 #
 # Saúde: `/api/health` responde 200 só com o banco acessível (503 caso contrário).
 

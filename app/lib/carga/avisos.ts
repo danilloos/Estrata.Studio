@@ -4,7 +4,7 @@ import { after } from "next/server";
 import { logger } from "@/lib/logger";
 import { notificarNcCargaRetida } from "@/lib/tarefa/nc/queries";
 import { createAdminClient } from "@/lib/supabase-admin";
-import { sendSystemEmail } from "@/lib/notifications/resend";
+import { sendSystemEmail } from "@/lib/notifications/enviar";
 import { esc, renderEmailShell } from "@/lib/notifications/email-shell";
 import { APP_URL } from "@/lib/app-url";
 import { CONFERENCIA_MOTIVO_LABEL, isConferenciaMotivo } from "./status";

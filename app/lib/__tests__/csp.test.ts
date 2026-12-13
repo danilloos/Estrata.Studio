@@ -51,11 +51,6 @@ describe("buildCsp", () => {
     expect(connectSrc(buildCsp("x", undefined, { mapaEstiloUrl: "javascript:alert(1)" }))).toBe(connectSrc(buildCsp("x")));
   });
 
-  it("não libera o Faundr no navegador (T-253: só o servidor envia erros ao Faundr)", () => {
-    // O host vem do DSN configurado (FAUNDR_DSN); sem a variável, um DSN de exemplo.
-    const host = new URL(process.env.FAUNDR_DSN || "https://chave-falsa@erros.exemplo.test/1").host;
-    expect(connectSrc(buildCsp("x"))).not.toContain(host);
-  });
 
   it("libera a origem do endpoint de arquivos configurado (§Migracao-Neon §4)", () => {
     const connect = connectSrc(buildCsp("x", "http://127.0.0.1:54321"));

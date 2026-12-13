@@ -9,9 +9,6 @@ import { z } from "zod";
 export const POLITICA_TIPOS = ["link", "texto"] as const;
 export type PoliticaTipo = (typeof POLITICA_TIPOS)[number];
 
-/** Versão do modelo padrão, usada quando o cliente ainda não cadastrou política. Vive só no código. */
-export const POLITICA_VERSAO_MODELO = 0;
-
 export const POLITICA_URL_MAX = 2000;
 export const POLITICA_TEXTO_MIN = 20;
 export const POLITICA_TEXTO_MAX = 50000;

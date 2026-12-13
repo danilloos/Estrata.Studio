@@ -1,6 +1,6 @@
 import "server-only";
 import { esc, renderEmailShell } from "./email-shell";
-import { sendSystemEmail } from "./resend";
+import { sendSystemEmail } from "./enviar";
 import { APP_URL } from "@/lib/app-url";
 import { NOME_PRODUTO } from "@/lib/brand";
 import { LIMITE_TIPO_LABEL, isLimiteTipo } from "@/lib/limite_aceite/schema";
