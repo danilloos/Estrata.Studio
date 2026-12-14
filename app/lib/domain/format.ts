@@ -62,6 +62,15 @@ export function formatDecimal(
 }
 
 /**
+ * Decimal pt-BR com no máximo `casas` casas e sem zeros à direita: 59.3333 → "59,3333", 65 → "65".
+ * Resumo da ficha (tela e PDF): só exibição, o valor guardado não muda.
+ */
+export function formatDecimalAte(valor: number, casas: number = 4): string {
+  if (!Number.isFinite(valor)) return "—";
+  return fmtDecimal(0, casas).format(valor);
+}
+
+/**
  * Massa em kg com separador de milhar: 5200 → "5.200 kg".
  */
 export function formatMassa(kg: number): string {

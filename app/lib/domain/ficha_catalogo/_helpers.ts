@@ -15,6 +15,7 @@
  */
 
 import { z, msgTipo } from "@/lib/zod";
+import { formatDecimal } from "../format";
 import { tryEvaluate } from "./_safe_eval";
 import { FICHA_CATALOG } from "./index";
 import type {
@@ -616,6 +617,13 @@ export function camposObrigatoriosVazios(
   );
 }
 
+/** Limite em pt-BR com as casas que ele tem (100 → "100", 1000.5 → "1.000,5"). */
+function limitePtBr(v: number): string {
+  return formatDecimal(v, String(v).split(".")[1]?.length ?? 0);
+}
+const msgMinimo = (v: number) => `Deve ser maior ou igual a ${limitePtBr(v)}`;
+const msgMaximo = (v: number) => `Deve ser menor ou igual a ${limitePtBr(v)}`;
+
 /**
  * Constrói o schema zod para um único campo.
  * Exportado apenas para testes isolados.
@@ -626,8 +634,8 @@ export function buildFieldSchema(campo: Campo): z.ZodTypeAny {
   // Aplica restrições numéricas
   if (campo.tipo === "number") {
     let numSchema = schema as z.ZodNumber;
-    if (campo.min !== undefined) numSchema = numSchema.min(campo.min);
-    if (campo.max !== undefined) numSchema = numSchema.max(campo.max);
+    if (campo.min !== undefined) numSchema = numSchema.min(campo.min, msgMinimo(campo.min));
+    if (campo.max !== undefined) numSchema = numSchema.max(campo.max, msgMaximo(campo.max));
     if (campo.decimals !== undefined && campo.decimals >= 0) {
       // Para decimals, usamos refine porque step múltiplo é raramente
       // necessário (decimals define o arredondamento na UI).
@@ -709,7 +717,7 @@ function buildBaseSchemaForTipo(
       // LSE/LIE/Pas são derivados (só-leitura) — não validados aqui.
       return z
         .object({
-          retida_acumulada: z.record(z.string(), z.number().min(0).max(100)),
+          retida_acumulada: z.record(z.string(), z.number().min(0, msgMinimo(0)).max(100, msgMaximo(100))),
         })
         .optional();
     case "table_replicates":

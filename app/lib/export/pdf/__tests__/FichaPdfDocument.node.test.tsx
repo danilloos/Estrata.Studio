@@ -13,6 +13,11 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { inflateSync } from "node:zlib";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+const { lerPublicoMock } = vi.hoisted(() => ({ lerPublicoMock: vi.fn() }));
+vi.mock("@/lib/neon/storage", async (orig) => ({
+  ...(await orig<typeof import("@/lib/neon/storage")>()),
+  lerPublico: lerPublicoMock,
+}));
 import { renderPdf } from "../render";
 import { FE17_CAP_50_70 } from "@/lib/domain/ficha_catalogo/FE17_cap_50_70";
 import type { FichaDetalheRow } from "@/lib/ficha/schema";
@@ -21,7 +26,7 @@ const PNG_1X1_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
 const JPEG_1X1_BASE64 =
   "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=";
-const LOGO_URL = "https://cdn.example.com/logo";
+const LOGO_URL = "/api/arquivos/publico/tenant-logos/t1/logo.png";
 
 function makeFicha(overrides: Partial<FichaDetalheRow> = {}): FichaDetalheRow {
   return {
@@ -115,22 +120,10 @@ function contarOperadoresDeTexto(pdf: Buffer): number {
   return total;
 }
 
+/** D-01: o logo é lido pelo armazenamento (não por `fetch`); o mock devolve os bytes do tipo pedido. */
 function stubLogo(base64: string, contentType: string) {
   const bytes = Buffer.from(base64, "base64");
-  const ab = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-  const original = globalThis.fetch;
-  vi.stubGlobal(
-    "fetch",
-    vi.fn((input: string | URL | Request, init?: RequestInit) => {
-      const url = typeof input === "string" ? input : input.toString();
-      if (url !== LOGO_URL) return original(input, init);
-      return Promise.resolve({
-        ok: true,
-        headers: { get: () => contentType },
-        arrayBuffer: async () => ab,
-      } as unknown as Response);
-    })
-  );
+  lerPublicoMock.mockResolvedValue(new Response(bytes, { status: 200, headers: { "Content-Type": contentType } }));
 }
 
 function gravar(nome: string, pdf: Buffer) {

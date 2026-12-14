@@ -39,6 +39,7 @@ import {
   type BandaGrupo,
 } from "@/lib/domain/ficha_catalogo/_bandas";
 import type { Campo } from "@/lib/domain/ficha_catalogo/_types";
+import { formatDecimalAte } from "@/lib/domain/format";
 import { FICHA_STATUS_LABEL } from "@/lib/ficha/status";
 import { palavraDaSaida, rotuloDaSaida } from "@/lib/domain/ficha_catalogo/_rotulos";
 import { FICHA_PARECER_LABEL } from "@/lib/ficha/status";
@@ -95,7 +96,7 @@ export function formatarValorPDF(value: unknown): string {
   if (value === null || value === undefined || value === "") return "—";
   if (typeof value === "number") {
     if (!Number.isFinite(value)) return "—";
-    return String(Number(value.toFixed(4)));
+    return formatDecimalAte(value);
   }
   if (typeof value === "boolean") return value ? "Sim" : "Não";
   // T-247: data ISO solta (atributo de data) sai em dd/mm/aaaa, como o resto do laudo.

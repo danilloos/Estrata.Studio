@@ -14,7 +14,7 @@ const h = vi.hoisted(() => ({
 function chain(table: string): Record<string, unknown> {
   const r = (): Res => h.results[table] ?? { data: null, error: null };
   const c: Record<string, unknown> = {};
-  for (const m of ["select", "eq", "neq", "gte", "lte", "in", "is", "order", "limit"]) {
+  for (const m of ["select", "eq", "neq", "gte", "lt", "lte", "in", "is", "order", "limit"]) {
     c[m] = () => c;
   }
   c.single = () => Promise.resolve(r());
