@@ -84,7 +84,7 @@ describe("GradeActionBar — render base", () => {
     );
   });
 
-  // Celular (390 px): grupo com flex-shrink-0 mantém a largura dos 3 botões
+  // Celular (390 px): grupo com shrink-0 mantém a largura dos 3 botões
   // lado a lado e passa da janela; max-w-full deixa os botões quebrarem de linha.
   it("grupo de exportação nunca passa da largura da barra (max-w-full, sem flex-shrink-0)", () => {
     renderBar();

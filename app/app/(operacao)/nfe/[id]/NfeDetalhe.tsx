@@ -426,7 +426,7 @@ function Field({
       <dd
         className={clsx(
           "font-sans font-semibold text-forest-ink text-body-sm",
-          multiline && "whitespace-pre-wrap break-words"
+          multiline && "whitespace-pre-wrap wrap-break-word"
         )}
       >
         {hasValue ? value : "—"}

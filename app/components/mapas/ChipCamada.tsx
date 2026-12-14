@@ -23,7 +23,7 @@ const BASE =
   "flex items-center gap-1.5 px-2.5 py-1.5 rounded-input border border-data text-app-label font-medium";
 const PAINEL = "min-h-11 lg:min-h-0";
 const SOBRE_MAPA =
-  "relative bg-paper/95 shadow-sm before:absolute before:inset-x-0 before:-inset-y-[7px] before:content-[''] lg:before:hidden";
+  "relative bg-paper/95 shadow-xs before:absolute before:inset-x-0 before:inset-y-[-7px] before:content-[''] lg:before:hidden";
 
 export function ChipCamada({ cor, ativo, onClick, children, testId, sobreMapa = false }: ChipCamadaProps) {
   return (

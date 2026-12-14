@@ -261,7 +261,7 @@ title={item.tooltip}
 <span className="text-app-label text-forest-ink/80 truncate">
 {item.label}
 </span>
-<div className="flex items-center gap-2 flex-shrink-0">
+<div className="flex items-center gap-2 shrink-0">
 <span
 className="text-app-label font-mono text-forest-ink"
 data-output-value
@@ -312,7 +312,7 @@ minLength={20}
 maxLength={2000}
 rows={2}
 placeholder="Ex.: Todos os parâmetros dentro da faixa de aceitação."
-className="w-full px-2 py-1 border border-parchment rounded text-app-body text-forest-ink resize-y focus:outline-none focus:ring-1"
+className="w-full px-2 py-1 border border-parchment rounded text-app-body text-forest-ink resize-y focus:outline-hidden focus:ring-1"
 data-validar-justificativa
 />
 </label>

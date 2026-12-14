@@ -170,7 +170,7 @@ export function NcPanel({
   const campoErro = (k: string) =>
     erros[k] ? <p className="mt-1 text-app-label text-status-block-text">{erros[k]}</p> : null;
   const cls = (k: string) =>
-    `${inputClsData} ${erros[k] || focoInicial === k ? "!border-status-block-dot" : ""}`;
+    `${inputClsData} ${erros[k] || focoInicial === k ? "border-status-block-dot!" : ""}`;
 
   return (
     <Modal

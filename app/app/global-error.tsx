@@ -54,13 +54,13 @@ export default function GlobalError({
               <div className="flex gap-3 mt-4">
                 <button
                   onClick={reset}
-                  className="py-2.5 px-5 rounded-[7px] bg-forest-ink text-white text-[14px] font-bold hover:bg-forest-ink transition-colors"
+                  className="py-2.5 px-5 rounded-sm bg-forest-ink text-white text-[14px] font-bold hover:bg-forest-ink transition-colors"
                 >
                   Tentar novamente
                 </button>
                 <button
                   onClick={() => window.location.assign("/home")}
-                  className="py-2.5 px-5 rounded-[7px] border border-subtle text-[14px] font-bold text-forest-ink hover:bg-parchment transition-colors"
+                  className="py-2.5 px-5 rounded-sm border border-subtle text-[14px] font-bold text-forest-ink hover:bg-parchment transition-colors"
                 >
                   Ir para a Home
                 </button>

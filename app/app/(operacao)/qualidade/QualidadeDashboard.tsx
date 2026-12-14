@@ -201,7 +201,7 @@ function EmptyState() {
       </p>
       <Link
         href="/fichas"
-        className="inline-block mt-4 px-4 py-2 rounded-[7px] bg-forest-ink text-parchment text-app-body font-semibold"
+        className="inline-block mt-4 px-4 py-2 rounded-sm bg-forest-ink text-parchment text-app-body font-semibold"
         data-testid="qualidade-empty-cta"
       >
         Cadastrar primeira ficha

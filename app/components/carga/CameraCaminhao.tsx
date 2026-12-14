@@ -167,7 +167,7 @@ export function CameraCaminhao({ foto, onCapturada, erro, textos = TEXTOS_CAMINH
 
       {montado && aberta && createPortal(
         <div role="dialog" aria-modal="true" aria-label={textos.titulo}
-          className="fixed inset-0 z-[70] bg-black flex flex-col">
+          className="fixed inset-0 z-70 bg-black flex flex-col">
           <video ref={videoRef} playsInline muted autoPlay className="flex-1 w-full object-contain" />
           <div className="p-4 space-y-3 bg-black">
             <p className="text-app-body text-white">{textos.instrucao}</p>

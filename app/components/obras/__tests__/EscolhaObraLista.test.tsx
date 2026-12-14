@@ -91,7 +91,7 @@ describe("EscolhaObraLista", () => {
     setup({ obras: [obra({ id: "a", tipo_rotulo: "Acostamento", faixas: [f] })] });
     const el = screen.getByText(/Acostamento · BR-116\/BA km 231,89–270,00/);
     expect(el.className).not.toMatch(/truncate/);
-    expect(el.className).toMatch(/break-words/);
+    expect(el.className).toMatch(/wrap-break-word/);
   });
 
   it("título automático (T-211): km fica no título, que quebra linha; subtítulo traz rodovia e principal do TH", () => {
@@ -100,7 +100,7 @@ describe("EscolhaObraLista", () => {
     setup({ obras: [obra({ id: "a", nome, tipo_rotulo: "Passarela", th_principal: "Duplicação", faixas: [f] })] });
     const titulo = screen.getByText(nome);
     expect(titulo.className).not.toMatch(/truncate/);
-    expect(titulo.className).toMatch(/break-words/);
+    expect(titulo.className).toMatch(/wrap-break-word/);
     expect(screen.getByText("BR-116/BA · principal do TH: Duplicação")).toBeInTheDocument();
   });
 

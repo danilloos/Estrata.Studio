@@ -27,14 +27,14 @@ export default async function CampoPage() {
         <SoEscrita>
         <Link
           href="/campo/aplicar"
-          className="min-h-[56px] flex items-center justify-center px-4 rounded-[7px] border border-subtle bg-paper text-center text-[14px] font-bold text-forest-ink hover:bg-parchment transition-colors"
+          className="min-h-[56px] flex items-center justify-center px-4 rounded-sm border border-subtle bg-paper text-center text-[14px] font-bold text-forest-ink hover:bg-parchment transition-colors"
         >
           Registrar aplicação (sem vínculo)
         </Link>
         </SoEscrita>
         <Link
           href="/minhas-tarefas"
-          className="min-h-[56px] flex items-center justify-center px-4 rounded-[7px] border border-subtle bg-paper text-center text-[14px] font-bold text-forest-ink hover:bg-parchment transition-colors"
+          className="min-h-[56px] flex items-center justify-center px-4 rounded-sm border border-subtle bg-paper text-center text-[14px] font-bold text-forest-ink hover:bg-parchment transition-colors"
         >
           Minhas tarefas
         </Link>

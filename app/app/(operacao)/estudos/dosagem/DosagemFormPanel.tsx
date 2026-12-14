@@ -336,7 +336,7 @@ ctaLabel={isEdit ? "Editar dosagem" : "+ Nova dosagem"}
                 type="checkbox"
                 data-testid="dosagem-input-ativo"
                 {...register("ativo")}
-                className="h-4 w-4 accent-[var(--accent)]"
+                className="h-4 w-4 accent-(--accent)"
               />
               Dosagem ativa
             </label>

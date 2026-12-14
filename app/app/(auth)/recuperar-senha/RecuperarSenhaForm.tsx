@@ -97,7 +97,7 @@ export function RecuperarSenhaForm() {
           type="submit"
           disabled={pending}
           data-submit-button
-          className="w-full py-3 rounded-[7px] bg-forest-ink text-white text-[14px] font-bold disabled:opacity-70 hover:bg-forest-ink transition-colors"
+          className="w-full py-3 rounded-sm bg-forest-ink text-white text-[14px] font-bold disabled:opacity-70 hover:bg-forest-ink transition-colors"
         >
           {pending ? "Enviando…" : "Enviar link de recuperação"}
         </button>

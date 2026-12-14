@@ -80,7 +80,7 @@ function TypeaheadChips({
             key={uid}
             type="button"
             onClick={() => onToggle(uid)}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-forest-ink/8 text-forest-ink text-app-label font-semibold hover:brightness-95"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-forest-ink text-app-label font-semibold hover:brightness-95"
           >
             {nomeDe(uid)}
             <span aria-hidden>×</span>

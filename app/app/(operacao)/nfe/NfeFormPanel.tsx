@@ -467,7 +467,7 @@ function inputCls(hasError: boolean): string {
     "bg-paper border rounded-md",
     "px-3 py-2 text-body-sm text-forest-ink",
     "placeholder:text-lichen",
-    "focus:outline-none focus:ring-1 focus:ring-accent-500 focus:border-accent-500",
+    "focus:outline-hidden focus:ring-1 focus:ring-accent-500 focus:border-accent-500",
     "disabled:opacity-60",
     hasError ? "border-status-block-dot" : "border-input"
   );

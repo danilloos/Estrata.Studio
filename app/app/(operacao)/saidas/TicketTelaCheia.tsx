@@ -73,7 +73,7 @@ export function TicketTelaCheia({ detalhe, url, voltar, podeRegistrar, podeEncer
 
   if (!montado) return null;
   return createPortal(
-    <div className="fixed inset-0 z-[70] overflow-y-auto bg-paper px-4 py-5 space-y-4" data-testid="ticket-tela-cheia">
+    <div className="fixed inset-0 z-70 overflow-y-auto bg-paper px-4 py-5 space-y-4" data-testid="ticket-tela-cheia">
       <TicketCarga ticket={ticket} url={url} />
       <div className="max-w-sm mx-auto space-y-3">
         {liberada && (

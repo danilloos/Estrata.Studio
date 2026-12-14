@@ -127,7 +127,7 @@ function EditarCampoForm({
 
   return (
     <form onSubmit={salvar} className="space-y-3" data-testid="calibracao-form">
-      <p className="text-app-label text-lichen break-words">
+      <p className="text-app-label text-lichen wrap-break-word">
         {row.ensaio} — {rotuloCampo(row.campo)}. Norma: {semTeto(row.tipo, row.campo, row.valorNorma) ? "sem teto" : `${formatDecimalVariavel(row.valorNorma)} ${row.unidade}`} ({row.norma}).
       </p>
       <div>
@@ -388,9 +388,9 @@ export function CalibracaoPanel({
 
       <RadixDialog.Root open={pergunta !== null} onOpenChange={(o) => !o && setPergunta(null)}>
         <RadixDialog.Portal>
-          <RadixDialog.Overlay className="fixed inset-0 z-[90] bg-forest-ink/40" />
+          <RadixDialog.Overlay className="fixed inset-0 z-90 bg-forest-ink/40" />
           <RadixDialog.Content
-            className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[91] w-[480px] max-w-[96vw] bg-paper rounded-card elev-lattice p-5 space-y-4"
+            className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-91 w-[480px] max-w-[96vw] bg-paper rounded-card elev-lattice p-5 space-y-4"
             aria-describedby={undefined}
           >
             <RadixDialog.Title className="font-display text-app-card text-forest-ink">

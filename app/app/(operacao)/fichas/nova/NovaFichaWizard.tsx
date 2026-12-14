@@ -83,16 +83,16 @@ const STATUS_CALIBRACAO_LABEL: Record<string, string> = {
 };
 
 const inputCls =
-  "w-full min-h-[56px] px-3 rounded-[7px] border border-input bg-paper text-[16px] text-forest-ink focus:outline-none focus:ring-2 focus:ring-accent-500/40 focus:border-accent-500 disabled:opacity-60";
+  "w-full min-h-[56px] px-3 rounded-sm border border-input bg-paper text-[16px] text-forest-ink focus:outline-hidden focus:ring-2 focus:ring-accent-500/40 focus:border-accent-500 disabled:opacity-60";
 const selectCls =
-  "w-full min-h-[56px] px-3 rounded-[7px] border border-input bg-paper text-[16px] text-forest-ink focus:outline-none focus:ring-2 focus:ring-accent-500/40 focus:border-accent-500";
+  "w-full min-h-[56px] px-3 rounded-sm border border-input bg-paper text-[16px] text-forest-ink focus:outline-hidden focus:ring-2 focus:ring-accent-500/40 focus:border-accent-500";
 const labelCls = "block text-app-label font-medium text-lichen mb-1";
 const btnVoltar =
-  "flex-1 min-h-[56px] rounded-[7px] border border-subtle text-[15px] font-bold text-forest-ink hover:bg-parchment transition-colors";
+  "flex-1 min-h-[56px] rounded-sm border border-subtle text-[15px] font-bold text-forest-ink hover:bg-parchment transition-colors";
 const btnCancelar =
-  "min-h-[44px] px-4 rounded-[7px] text-[15px] font-medium text-lichen hover:bg-parchment hover:text-forest-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/60 transition-colors";
+  "min-h-[44px] px-4 rounded-sm text-[15px] font-medium text-lichen hover:bg-parchment hover:text-forest-ink focus:outline-hidden focus-visible:ring-2 focus-visible:ring-accent-500/60 transition-colors";
 const btnAvancar =
-  "flex-1 min-h-[56px] rounded-[7px] bg-forest-ink text-parchment text-[15px] font-bold disabled:opacity-60 hover:bg-forest-ink-hover transition-colors";
+  "flex-1 min-h-[56px] rounded-sm bg-forest-ink text-parchment text-[15px] font-bold disabled:opacity-60 hover:bg-forest-ink-hover transition-colors";
 
 export function NovaFichaWizard({
   equipamentoInicial,
@@ -296,7 +296,7 @@ export function NovaFichaWizard({
               type="submit"
               disabled={buscando}
               data-testid="nova-ficha-btn-consultar"
-              className="min-h-[56px] px-5 rounded-[7px] bg-forest-ink text-parchment text-[15px] font-bold disabled:opacity-60 hover:bg-forest-ink-hover transition-colors whitespace-nowrap"
+              className="min-h-[56px] px-5 rounded-sm bg-forest-ink text-parchment text-[15px] font-bold disabled:opacity-60 hover:bg-forest-ink-hover transition-colors whitespace-nowrap"
             >
               {buscando ? "Consultando…" : "Consultar"}
             </button>
@@ -480,7 +480,7 @@ export function NovaFichaWizard({
                   rows={3}
                   maxLength={2000}
                   data-testid="nova-ficha-comentario"
-                  className="w-full px-3 py-2 rounded-[7px] border border-input bg-paper text-[16px] text-forest-ink focus:outline-none focus:ring-2 focus:ring-accent-500/40 focus:border-accent-500"
+                  className="w-full px-3 py-2 rounded-sm border border-input bg-paper text-[16px] text-forest-ink focus:outline-hidden focus:ring-2 focus:ring-accent-500/40 focus:border-accent-500"
                 />
               </div>
             </>
@@ -516,7 +516,7 @@ export function NovaFichaWizard({
                 onClick={() => aoEscolherClasse(c.value)}
                 data-testid={`nova-ficha-classe-${c.value}`}
                 className={clsx(
-                  "min-h-[56px] px-4 rounded-[7px] border text-[16px] font-bold text-left transition-colors",
+                  "min-h-[56px] px-4 rounded-sm border text-[16px] font-bold text-left transition-colors",
                   classe === c.value
                     ? "border-accent-500 bg-accent-500/10 text-forest-ink"
                     : "border-subtle text-forest-ink hover:bg-parchment"

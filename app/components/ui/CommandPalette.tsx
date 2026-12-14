@@ -100,9 +100,9 @@ export function CommandPalette({ items }: { items: CommandItem[] }) {
     >
       <RadixDialog.Portal>
         {/* T-159: mesma coreografia lattice dos demais dialogs (f2). */}
-        <RadixDialog.Overlay className="fixed inset-0 bg-forest-ink/40 z-[90] animate-overlay-enter" />
+        <RadixDialog.Overlay className="fixed inset-0 bg-forest-ink/40 z-90 animate-overlay-enter" />
         <RadixDialog.Content
-          className="fixed left-1/2 top-[18vh] -translate-x-1/2 z-[91] w-[560px] max-w-[92vw] rounded-card bg-paper elev-lattice overflow-hidden animate-panel-enter"
+          className="fixed left-1/2 top-[18vh] -translate-x-1/2 z-91 w-[560px] max-w-[92vw] rounded-card bg-paper elev-lattice overflow-hidden animate-panel-enter"
           data-command-palette
         >
           <RadixDialog.Title className="sr-only">
@@ -121,7 +121,7 @@ export function CommandPalette({ items }: { items: CommandItem[] }) {
               }}
               onKeyDown={onKeyDown}
               placeholder="Ir para lote, ficha, ação…"
-              className="flex-1 bg-transparent text-app-body focus:outline-none"
+              className="flex-1 bg-transparent text-app-body focus:outline-hidden"
             />
             <kbd className="font-mono text-app-eyebrow text-mist">ESC</kbd>
           </div>

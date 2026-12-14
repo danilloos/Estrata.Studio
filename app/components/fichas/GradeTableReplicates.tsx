@@ -257,7 +257,7 @@ return (
 <tr
 key={rowCode}
 className={clsx(
-"border-b border-subtle/40 hover:bg-parchment/20",
+"border-b hover:bg-parchment/20",
 isLast && "border-b-0"
 )}
 data-testid={`grade-table-replicates-row-${rowCode}`}
@@ -293,7 +293,7 @@ data-row={rowCode}
 className={clsx(
 // T-70: min-h-11 (44px) — mesmo alvo de toque da grade principal.
 "w-20 min-h-11 px-2 py-1 text-right rounded font-mono text-[13px]",
-"border focus:outline-none focus:ring-2 focus:ring-accent-500/30",
+"border focus:outline-hidden focus:ring-2 focus:ring-accent-500/30",
 severidade === "erro"
 ? "border-status-block-dot/60"
 : severidade === "alerta"
@@ -314,7 +314,7 @@ data-testid={`grade-table-replicates-fill-${colCode}-${rowCode}`}
 className={clsx(
 "w-2 h-3 rounded-sm cursor-crosshair",
 "bg-forest-ink/40 hover:bg-forest-ink/70",
-"flex-shrink-0"
+"shrink-0"
 )}
 />
 )}

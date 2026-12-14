@@ -95,7 +95,7 @@ className={clsx(
 // Layout inline com o texto ao redor
 "inline-flex items-baseline gap-1.5 cursor-pointer",
 // Herda fonte/cor do contexto (valor aparece como parte do texto)
-"[font:inherit] [color:inherit]",
+"[font:inherit] text-inherit",
 )}
 >
 <span className="font-sans font-bold">{value}</span>
@@ -119,7 +119,7 @@ className={clsx(
 <span
 aria-hidden="true"
 onClick={() => setOpen(false)}
-className="fixed inset-0 z-[90] cursor-default"
+className="fixed inset-0 z-90 cursor-default"
 />
 
 {/* Card de memória de cálculo */}
@@ -131,7 +131,7 @@ aria-label="Memória de cálculo"
 // superfície de card do resto do produto, não mais uma sombra
 // ad-hoc hardcoded em rgba.
 className={clsx(
-"absolute left-0 top-[calc(100%+10px)] z-[95]",
+"absolute left-0 top-[calc(100%+10px)] z-95",
 "w-[330px] max-w-[90vw]",
 "bg-paper",
 "rounded-card",
@@ -175,11 +175,11 @@ className={clsx(
 
 {/* Fórmula — KaTeX quando formulaTex disponível, fallback plain text */}
 {formulaTex && formulaTex.trim().length > 0 ? (
-<div className="bg-parchment rounded-sm px-3 py-2.5 mb-2.5 text-accent-700 break-words overflow-x-auto">
+<div className="bg-parchment rounded-sm px-3 py-2.5 mb-2.5 text-accent-700 wrap-break-word overflow-x-auto">
 <InlineMath math={formulaTex} />
 </div>
 ) : (
-<div className="bg-parchment rounded-sm px-3 py-2.5 mb-2.5 font-mono font-semibold text-[13px] leading-[1.5] text-accent-700 break-words">
+<div className="bg-parchment rounded-sm px-3 py-2.5 mb-2.5 font-mono font-semibold text-[13px] leading-normal text-accent-700 wrap-break-word">
 {formula}
 </div>
 )}
@@ -191,7 +191,7 @@ className={clsx(
 key={`${v.label}-${i}`}
 className={clsx(
 "flex items-center justify-between gap-3",
-"py-1 border-b border-black/[0.05]",
+"py-1 border-b border-black/5",
 "font-sans text-[12.5px] leading-[1.4] text-forest-ink",
 "last:border-b-0",
 )}

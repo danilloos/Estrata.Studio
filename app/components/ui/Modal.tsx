@@ -44,11 +44,11 @@ export function Modal({
         {/* T-159 fatia 2: entrada lattice (globals.css) — overlay fade,
             painel assenta. Mesmo padrão de ConfirmDialog/FormPanel. */}
         <RadixDialog.Overlay
-          className="fixed inset-0 z-[90] bg-forest-ink/40 backdrop-blur-[1px] animate-overlay-enter"
+          className="fixed inset-0 z-90 bg-forest-ink/40 backdrop-blur-[1px] animate-overlay-enter"
           data-testid="modal-overlay"
         />
         <RadixDialog.Content
-          className={`fixed left-1/2 top-1/2 z-[95] w-[calc(100vw-2rem)] ${MAXW_CLS[maxW]} -translate-x-1/2 -translate-y-1/2 rounded-card bg-paper elev-lattice flex max-h-[88vh] flex-col focus:outline-none animate-panel-enter`}
+          className={`fixed left-1/2 top-1/2 z-95 w-[calc(100vw-2rem)] ${MAXW_CLS[maxW]} -translate-x-1/2 -translate-y-1/2 rounded-card bg-paper elev-lattice flex max-h-[88vh] flex-col focus:outline-hidden animate-panel-enter`}
           data-testid="modal-content"
         >
           <header className="flex items-start justify-between gap-3 border-b border-data px-5 py-4">

@@ -127,7 +127,7 @@ export function Topbar({
           </span>
         </div>
 
-        <span className="hidden xl:block h-[22px] w-px bg-[var(--data-border)]" />
+        <span className="hidden xl:block h-[22px] w-px bg-(--data-border)" />
 
         <time
           className="hidden lg:block font-mono text-app-cell tnum text-lichen"
@@ -137,7 +137,7 @@ export function Topbar({
           {formatarDataHoje()}
         </time>
 
-        <span className="hidden lg:block h-[22px] w-px bg-[var(--data-border)]" />
+        <span className="hidden lg:block h-[22px] w-px bg-(--data-border)" />
 
         {/* T-159 fatia 3: ⌕ abre a CommandPalette global (⌘K no físico,
             botão no touch — mesmo destino via custom event). */}

@@ -64,10 +64,10 @@ className={clsx(
 "absolute left-0 bottom-[calc(100%+8px)]",
 "min-w-[210px] max-w-[260px]",
 "bg-forest-ink text-parchment",
-"text-xs leading-[1.5] font-normal",
+"text-xs leading-normal font-normal",
 "px-[11px] py-[9px]",
 "rounded-sm",
-"pointer-events-none z-80",
+"pointer-events-none",
 "shadow-[0_8px_20px_rgba(0,0,0,0.25)]",
 "transition-[opacity,transform] duration-150 ease-out",
 open

@@ -176,14 +176,14 @@ export function JazidaMapPanel({
         style={{ position: "absolute", inset: 0 }}
         data-testid="jazida-map"
       />
-      <div className="absolute top-2 left-2 bg-paper/95 backdrop-blur rounded-card border border-data px-2.5 py-2 z-10">
+      <div className="absolute top-2 left-2 bg-paper/95 backdrop-blur-sm rounded-card border border-data px-2.5 py-2 z-10">
         <div className="text-app-label font-medium text-lichen mb-1.5">
           Legenda
         </div>
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-1.5">
             <span
-              className="inline-block w-2.5 h-2.5 rounded-full border border-white shadow-sm"
+              className="inline-block w-2.5 h-2.5 rounded-full border border-white shadow-xs"
               style={{ backgroundColor: COR_APROVEITAVEL }}
               aria-hidden="true"
             />
@@ -191,7 +191,7 @@ export function JazidaMapPanel({
           </div>
           <div className="flex items-center gap-1.5">
             <span
-              className="inline-block w-2.5 h-2.5 rounded-full border border-white shadow-sm"
+              className="inline-block w-2.5 h-2.5 rounded-full border border-white shadow-xs"
               style={{ backgroundColor: COR_SEM }}
               aria-hidden="true"
             />

@@ -262,7 +262,7 @@ function clsxButton(target: LoteStatus, pending: boolean): string {
       : "bg-accent-500 text-parchment hover:bg-accent-700";
   return [
     "w-full sm:w-auto px-4 py-2 rounded font-sans font-semibold text-app-body",
-    "transition-colors focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-accent-500",
+    "transition-colors focus:outline-hidden focus:ring-2 focus:ring-offset-1 focus:ring-accent-500",
     pending ? "opacity-60 cursor-not-allowed" : "cursor-pointer",
     tone,
   ].join(" ");

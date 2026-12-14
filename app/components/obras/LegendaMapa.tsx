@@ -41,7 +41,7 @@ function Amostra({ estilo }: { estilo: EstiloTraco }) {
 }
 
 const ITEM =
-  "flex shrink-0 items-center gap-1.5 rounded-input px-2 py-1 min-h-[32px] [@media(pointer:coarse)]:min-h-11 text-app-label font-medium " +
+  "flex shrink-0 items-center gap-1.5 rounded-input px-2 py-1 min-h-[32px] pointer-coarse:min-h-11 text-app-label font-medium " +
   "transition-colors duration-state ease-lattice motion-reduce:transition-none hover:bg-accent-50 active:scale-[0.97]";
 
 /** Legenda do mapa de obras: cor = situação (linha 1), ícone = tipo (linha 2), traçado (linha 3). */
@@ -82,7 +82,7 @@ export function LegendaMapa({
   const temDetalhes = tipos.length > 0 || traco.length > 0;
 
   return (
-    <div className="pointer-events-auto flex max-w-full flex-col self-start gap-1 rounded-card border border-data bg-paper/95 p-1.5 shadow-sm">
+    <div className="pointer-events-auto flex max-w-full flex-col self-start gap-1 rounded-card border border-data bg-paper/95 p-1.5 shadow-xs">
       <div role="group" aria-label="Legenda: situação da obra" className="flex gap-1.5">
         {SITUACOES.map((s) => {
           const ativa = situacoesAtivas.includes(s);

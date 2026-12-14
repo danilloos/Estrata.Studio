@@ -41,9 +41,9 @@ function Item({ p, destacado, onDestacar, obraAtiva, onAbrir }: { p: PontoMateri
       onFocus={() => onDestacar(p.id)} onBlur={() => onDestacar(null)}
       className="flex items-center gap-3 px-3.5 py-3 border border-data rounded-lg transition-colors duration-state ease-lattice motion-reduce:transition-none data-[destacada=true]:border-forest-ink data-[destacada=true]:bg-accent-50">
       <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
-        <span className="text-[13.5px] font-semibold text-forest-ink break-words">{p.titulo}</span>
+        <span className="text-[13.5px] font-semibold text-forest-ink wrap-break-word">{p.titulo}</span>
         {p.codigo && p.codigo !== p.titulo && <span className="text-[11.5px] text-lichen">{p.codigo}</span>}
-        {p.detalhe && <span className="text-[11.5px] text-lichen break-words">{p.detalhe}</span>}
+        {p.detalhe && <span className="text-[11.5px] text-lichen wrap-break-word">{p.detalhe}</span>}
         {local && <span className="text-[11.5px] text-lichen">{local}</span>}
         {p.coord === null && <span className="text-[11.5px] text-lichen">sem localização</span>}
       </div>

@@ -138,7 +138,7 @@ export function FormPanel({
                 150ms + painel assentando 220ms (keyframes lattice em
                 globals.css; o scale compõe com os translate de centro). */}
             <RadixDialog.Overlay
-              className="fixed inset-0 z-[90] bg-forest-ink/40 animate-overlay-enter"
+              className="fixed inset-0 z-90 bg-forest-ink/40 animate-overlay-enter"
               data-form-panel-overlay
             />
             <RadixDialog.Content
@@ -147,7 +147,7 @@ export function FormPanel({
               // quebraria esse par silenciosamente.
               ref={painelRef}
               className={clsx(
-                "fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[91]",
+                "fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-91",
                 "w-[880px] max-w-[98vw] max-h-[94vh] overflow-auto",
                 // T-165: `resize` nativo do CSS — o navegador desenha a alça no
                 // canto inferior direito e faz o trabalho. Depende de `overflow`
