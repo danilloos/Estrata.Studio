@@ -37,6 +37,19 @@ export const LAST_SEEN_COOKIE = "pavicycle_last_seen";
 /** Marca na querystring do /login que o logout veio do timeout, não do usuário. */
 export const MOTIVO_INATIVIDADE = "inatividade";
 
+/** Para onde mandar quem está com a sessão vencida (mesmo destino do middleware). */
+export const URL_LOGIN_INATIVIDADE = `/login?motivo=${MOTIVO_INATIVIDADE}`;
+
+export const MSG_SESSAO_EXPIRADA = "Sua sessão expirou. Entre de novo para continuar.";
+
+/**
+ * Server action chamada com a sessão vencida: o middleware responde com o HTML
+ * do login e o Next lança este erro genérico, em inglês. Reconhecemos pela frase.
+ */
+export function ehErroSessaoExpirada(err: unknown): boolean {
+  return err instanceof Error && /unexpected response was received from the server/i.test(err.message);
+}
+
 /**
  * Opções do cookie de carimbo. `maxAge` propositalmente maior que a janela:
  * o cookie precisa SOBREVIVER ao vencimento para que o middleware consiga

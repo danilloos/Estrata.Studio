@@ -55,3 +55,9 @@ export const CHART_COLORS = {
   parchment: "#f7f6f2", // canvas — nunca branco puro no corpo
   meadow: "#cdface", // exclusivo do Category Pill Badge
 } as const;
+
+/**
+ * `itemSorter` do Tooltip do recharts 3: mantém as séries na ordem em que o gráfico as declara
+ * (o padrão novo ordena por nome). Na Legend basta `itemSorter={null}`; o tipo do Tooltip não aceita `null`.
+ */
+export const ordemDeclarada = () => 0;

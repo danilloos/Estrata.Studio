@@ -156,6 +156,13 @@ describe("abrirNcAction", () => {
   it("título curto é recusado", async () => {
     expect(await abrirNcAction(null, form({ titulo: "ab" }))).toMatchObject({ ok: false });
   });
+  it("P-06: descrição acima de 2.000 devolve a frase do campo", async () => {
+    const r = await abrirNcAction(null, form({ descricao: "x".repeat(2001) }));
+    expect(r).toMatchObject({
+      ok: false,
+      fieldErrors: { descricao: "Descrição deve ter no máximo 2000 caracteres." },
+    });
+  });
   it("leitor não abre", async () => {
     podeEscrever.mockResolvedValue(false);
     expect(await abrirNcAction(null, form())).toEqual({ ok: false, error: "so consulta" });

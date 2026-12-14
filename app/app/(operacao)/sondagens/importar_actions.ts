@@ -6,6 +6,7 @@ import { logger } from "@/lib/logger";
 import type { ProblemaImport } from "@/lib/domain/sondagem/planilha";
 import { analisarArquivo, gravarArquivo, type ResultadoFuro, type ResumoAnalise } from "@/lib/sondagem/importar";
 import { IMPORTACAO_MAX_BYTES } from "@/lib/sondagem/planilha_xlsx";
+import { MSG_IMPORTACAO_GRANDE } from "@/lib/sondagem/schema";
 
 /**
  * Importação de sondagens por planilha (T-193 Task 9) — SPECS §Sondagens §7.
@@ -48,7 +49,7 @@ async function lerEntrada(formData: FormData): Promise<Entrada> {
 
   const arquivo = formData.get("arquivo");
   if (!(arquivo instanceof File) || arquivo.size === 0) return { error: "Escolha o arquivo .xlsx da planilha-modelo." };
-  if (arquivo.size > IMPORTACAO_MAX_BYTES) return { error: "O arquivo passa de 10 MB. Divida a planilha em mais de um arquivo." };
+  if (arquivo.size > IMPORTACAO_MAX_BYTES) return { error: MSG_IMPORTACAO_GRANDE };
   return { projetoId, obraId, bytes: Buffer.from(await arquivo.arrayBuffer()), nome: arquivo.name };
 }
 

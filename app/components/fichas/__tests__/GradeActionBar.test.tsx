@@ -17,6 +17,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { GradeActionBar } from "../GradeActionBar";
+import { PodeEscreverProvider } from "@/lib/hooks/usePodeEscrever";
 import type { FichaVersaoRow } from "@/lib/ficha/schema";
 import type { FichaStatus } from "@/lib/ficha/status";
 
@@ -172,11 +173,14 @@ describe("GradeActionBar — Visibilidade por status", () => {
     expect(screen.getByTestId("grade-action-descartado")).toBeInTheDocument();
   });
 
-  it("status=validado (terminal): nenhum botão de status visível", () => {
+  // P-02: validado só oferece os destinos da máquina (reprovado/repetido),
+  // nunca Salvar/Validar/Descartar. Adaptado de propósito (antes: nenhum botão).
+  it("status=validado (terminal): só Reprovar e Repetir (destinos da máquina)", () => {
     renderBar({ status: "validado", podeValidar: true });
     expect(screen.queryByTestId("grade-action-salvar")).toBeNull();
     expect(screen.queryByTestId("grade-action-validado")).toBeNull();
-    expect(screen.queryByTestId("grade-action-repetido")).toBeNull();
+    expect(screen.getByTestId("grade-action-reprovado")).toBeInTheDocument();
+    expect(screen.getByTestId("grade-action-repetido")).toBeInTheDocument();
     expect(screen.queryByTestId("grade-action-descartado")).toBeNull();
     expect(screen.getByTestId("grade-action-bar")).toHaveAttribute(
       "data-terminal",
@@ -483,6 +487,67 @@ describe("GradeActionBar — avanço de status (A6)", () => {
       renderBar({ status });
       expect(screen.queryByTestId("grade-action-form-em_coleta")).toBeNull();
       expect(screen.queryByTestId("grade-action-form-em_ensaio")).toBeNull();
+    }
+  );
+});
+
+describe("GradeActionBar — reabertura de ficha finalizada (P-02)", () => {
+  it("reprovado + validador: mostra Repetir ensaio, não Reprovar nem Validar", () => {
+    renderBar({ status: "reprovado", podeValidar: true });
+    expect(screen.getByTestId("grade-action-repetido")).toHaveTextContent("Repetir ensaio");
+    expect(screen.queryByTestId("grade-action-reprovado")).toBeNull();
+    expect(screen.queryByTestId("grade-action-validado")).toBeNull();
+  });
+
+  it("validado + sem papel de validador: nenhum botão de status", () => {
+    renderBar({ status: "validado", podeValidar: false });
+    expect(screen.queryByTestId("grade-action-reprovado")).toBeNull();
+    expect(screen.queryByTestId("grade-action-repetido")).toBeNull();
+  });
+
+  it("Reprovar numa ficha validada continua exigindo justificativa de 20 caracteres", () => {
+    renderBar({ status: "validado", podeValidar: true });
+    fireEvent.click(screen.getByTestId("grade-action-reprovado"));
+    const campo = screen.getByTestId("grade-action-justificativa-reprovado");
+    expect(campo).toHaveAttribute("minlength", "20");
+    expect(campo).toBeRequired();
+  });
+});
+
+describe("GradeActionBar — somente leitura (P-05)", () => {
+  function renderLeitor(status: FichaStatus) {
+    return render(
+      <PodeEscreverProvider podeEscrever={false}>
+        <GradeActionBar
+          fichaId="ficha-1"
+          status={status}
+          podeValidar={true}
+          versoes={[makeVersao(1)]}
+          onSaveManual={vi.fn(async () => true)}
+          autoSaveStatus="idle"
+        />
+      </PodeEscreverProvider>
+    );
+  }
+
+  it.each(["rascunho", "em_ensaio", "validado", "reprovado", "repetido"] as const)(
+    "%s: leitor não vê nenhum botão de escrita, mas exporta e vê histórico",
+    (status) => {
+      renderLeitor(status);
+      expect(screen.queryByTestId("grade-action-salvar")).toBeNull();
+      for (const alvo of [
+        "em_coleta",
+        "em_ensaio",
+        "validado",
+        "reprovado",
+        "repetido",
+        "descartado",
+      ]) {
+        expect(screen.queryByTestId(`grade-action-form-${alvo}`)).toBeNull();
+        expect(screen.queryByTestId(`grade-action-${alvo}`)).toBeNull();
+      }
+      expect(screen.getByTestId("grade-action-export-pdf")).toBeInTheDocument();
+      expect(screen.getByTestId("grade-action-historico")).toBeInTheDocument();
     }
   );
 });

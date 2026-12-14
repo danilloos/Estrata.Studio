@@ -83,7 +83,7 @@ const POSICAO_SCHEMA = z.discriminatedUnion("modo", [
 // ---------------------------------------------------------------------------
 
 const positivo = (max: number) =>
-  numeroOpt().refine((v) => v === undefined || (v > 0 && v <= max), `Valor entre 0 e ${max}`);
+  numeroOpt().refine((v) => v === undefined || (v > 0 && v <= max), `Valor deve ser maior que 0 e até ${max}`);
 
 export const SONDAGEM_FORM_SCHEMA = z
   .object({
@@ -106,7 +106,7 @@ export const SONDAGEM_FORM_SCHEMA = z
     data_inicio: data(),
     data_fim: data(),
     prof_programada_m: positivo(1000),
-    prof_final_m: numero().refine((v) => v > 0 && v <= 1000, "Profundidade final entre 0 e 1000 m"),
+    prof_final_m: numero().refine((v) => v > 0 && v <= 1000, "Profundidade final deve ser maior que 0 e até 1000 m"),
     criterio_paralisacao: enumOpt(CRITERIOS_PARALISACAO.map((c) => c.valor) as [string, ...string[]]),
     paralisacao_obs: optionalString(500),
     revestimento_diam_mm: positivo(1000),
@@ -411,6 +411,8 @@ export type TipoAnexo = (typeof TIPOS_ANEXO)[number];
 /** 9,5 MB: folga para o envelope multipart dentro do `serverActions.bodySizeLimit` (10 MB) do Next. */
 export const ANEXO_MAX_BYTES = 9_961_472;
 export const ANEXO_MAX_ROTULO = "9,5 MB";
+/** Frase única do tamanho da planilha de importação (cliente e servidor). */
+export const MSG_IMPORTACAO_GRANDE = "O arquivo passa de 10 MB. Divida a planilha em mais de um arquivo.";
 
 export interface SondagemAnexoRow {
   id: string;

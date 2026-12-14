@@ -186,6 +186,10 @@ export function buildTrechoInsert(
 // Cadastro de trecho (funil Control, 2026-08-24) — TRECHO_CADASTRO_SCHEMA
 // ----------------------------------------------------------------------------
 
+/** Teto do km no cadastro (mesmo do wizard de segmento); a coluna é numeric(10,3). */
+const KM_CADASTRO_MAX = 99_999.999;
+const MSG_KM_MAX = (rotulo: string) => `${rotulo} deve ser no máximo 99.999,999`;
+
 /**
  * Schema do cadastro standalone de trecho em `/admin/obras/[id]` (Admin
  * Cliente/Master). Separado de `TRECHO_BASE_FIELDS` de propósito: os 3
@@ -206,10 +210,12 @@ export const TRECHO_CADASTRO_SCHEMA = z
       .max(20, "Máximo 20 caracteres"),
     km_inicial: z
       .number({ error: msgTipo("KM inicial deve ser numérico") })
-      .min(0, "KM inicial deve ser ≥ 0"),
+      .min(0, "KM inicial deve ser ≥ 0")
+      .max(KM_CADASTRO_MAX, MSG_KM_MAX("KM inicial")),
     km_final: z
       .number({ error: msgTipo("KM final deve ser numérico") })
       .min(0, "KM final deve ser ≥ 0")
+      .max(KM_CADASTRO_MAX, MSG_KM_MAX("KM final"))
       .optional(),
     sentido: z.string().trim().optional(),
     pista: z.string().trim().optional(),

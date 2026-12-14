@@ -54,7 +54,7 @@
     "react-dom": "^18.3.1",
     "react-hook-form": "^7.93.0",
     "react-katex": "^3.1.0",
-    "recharts": "^2.15.4",
+    "recharts": "^3.11.3",
     "server-only": "^0.0.1",
     "xlsx": "file:vendor/xlsx-0.20.3.tgz",
     "zod": "^4.6.7"

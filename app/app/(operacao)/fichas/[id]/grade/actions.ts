@@ -153,9 +153,14 @@ export async function updateFichaBodyAction(
       .safeParse(semCamposVazios(resultadoBruto));
     if (!dynamicCheck.success) {
       const firstIssue = dynamicCheck.error.issues[0];
+      // P-16: mostra o rótulo do campo (a pessoa não conhece o código interno).
+      const codigo = String(firstIssue.path[0] ?? "");
+      const rotulo =
+        [...spec.atributos, ...spec.resultado_bruto].find((c) => c.name === codigo)?.label ??
+        (firstIssue.path.join(".") || "valor");
       return {
         ok: false,
-        error: `Campo inválido: ${firstIssue.path.join(".") || "valor"} — ${firstIssue.message}`,
+        error: `Campo inválido: ${rotulo} — ${firstIssue.message}`,
       };
     }
     resultadoBruto = dynamicCheck.data as Record<string, unknown>;

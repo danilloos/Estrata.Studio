@@ -63,6 +63,7 @@ vi.mock("../auth-client", () => ({
 import {
   definirSenhaComTokenAction,
   entrarAction,
+  linkSenhaValidoAction,
   solicitarRecuperacaoAction,
   trocarSenhaAction,
 } from "../auth-actions";
@@ -113,6 +114,26 @@ describe("trocarSenhaAction — aviso de senha alterada", () => {
     expect(r).toEqual({ ok: true });
     expect(m.getSessionUser).toHaveBeenCalledWith("sessao-antiga");
     expect(m.notificarSenhaAlterada).not.toHaveBeenCalled();
+  });
+});
+
+describe("linkSenhaValidoAction (P-11) — confere o token sem consumi-lo", () => {
+  it("token vigente → true; só lê (select), nunca chama resetPassword", async () => {
+    m.sqlRows = [{ ok: 1 }];
+    expect(await linkSenhaValidoAction("tok")).toBe(true);
+    expect(m.sqlCalls[0].texto).toMatch(/select/i);
+    expect(m.sqlCalls[0].values).toContain("reset-password:tok");
+    expect(m.resetPassword).not.toHaveBeenCalled();
+  });
+
+  it("token usado, vencido ou inventado → false", async () => {
+    m.sqlRows = [];
+    expect(await linkSenhaValidoAction("tok")).toBe(false);
+  });
+
+  it("token vazio → false, sem consultar o banco", async () => {
+    expect(await linkSenhaValidoAction("")).toBe(false);
+    expect(m.sqlCalls).toHaveLength(0);
   });
 });
 
