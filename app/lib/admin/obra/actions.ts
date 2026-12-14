@@ -5,6 +5,7 @@ import { createServerClient } from "@/lib/supabase-server";
 import { createAdminClient } from "@/lib/supabase-admin";
 import { geometriaParam } from "@/lib/db/sql-builder";
 import { logger } from "@/lib/logger";
+import { classificarErroBanco } from "@/lib/db/erro";
 import {
   buildTrechoCadastroInsert,
   TRECHO_CADASTRO_SCHEMA,
@@ -533,7 +534,22 @@ export async function criarProjetoAction(
 
   if (error) {
     logger.error({ err: error }, "[admin.criarProjetoAction]");
-    if ((error as { code?: string }).code === "23505") {
+    if (classificarErroBanco(error) === "duplicado") {
+      // Duas unicidades: (cliente, código) e (cliente, nome normalizado). O SQLSTATE é o mesmo;
+      // quem repetiu o nome se descobre comparando com os projetos ativos do cliente.
+      const { data: ativos } = await admin
+        .from("projeto")
+        .select("nome")
+        .eq("tenant_id", ctx!.tenantId)
+        .is("excluido_em", null);
+      const normalizar = (s: string) => s.trim().toLowerCase();
+      const nomeRepetido = ((ativos ?? []) as { nome: string }[]).some(
+        (p) => normalizar(p.nome) === normalizar(parsed.data.nome)
+      );
+      if (nomeRepetido) {
+        const msg = "Já existe um projeto com este nome neste cliente. Escolha outro nome.";
+        return { ok: false, error: msg, fieldErrors: { nome: msg } };
+      }
       return {
         ok: false,
         error: "Já existe um projeto com este código no tenant.",

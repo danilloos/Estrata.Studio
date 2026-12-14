@@ -16675,6 +16675,35 @@ exception when others then
 end $$;
 reset role;
 
+-- C684 — nome de projeto único por cliente (0177): repetido no mesmo cliente é recusado (sem diferença
+-- de caixa nem de espaços nas pontas); outro cliente pode usar o mesmo nome; nome de projeto excluído volta a servir.
+do $$
+declare caso constant text := 'C684_projeto_nome_unico_por_cliente';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; b constant uuid := '00000000-0000-0000-0000-0000000000b2';
+  v_mesmo_cliente boolean := false; v_outro_cliente boolean := false; v_reuso boolean := false;
+begin
+  begin
+    insert into public.projeto (tenant_id, nome, codigo) values (a, '  projeto a1 ', 'A1-DUP');
+  exception when unique_violation then v_mesmo_cliente := true;
+  end;
+  begin
+    insert into public.projeto (tenant_id, nome, codigo) values (b, 'Projeto A1', 'B-IGUAL');
+    v_outro_cliente := true;
+  exception when unique_violation then v_outro_cliente := false;
+  end;
+  begin
+    update public.projeto set excluido_em = now() where id = '00000000-0000-0000-0000-000000000b20';
+    insert into public.projeto (tenant_id, nome, codigo) values (b, 'Projeto B1', 'B1-NOVO');
+    v_reuso := true;
+  exception when unique_violation then v_reuso := false;
+  end;
+  insert into _test_results values (caso,
+    case when v_mesmo_cliente and v_outro_cliente and v_reuso then 'PASS' else 'FAIL' end,
+    format('repetido no cliente recusado=%s; outro cliente aceito=%s; nome de excluído reutilizável=%s', v_mesmo_cliente, v_outro_cliente, v_reuso));
+exception when others then
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
 -- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------
