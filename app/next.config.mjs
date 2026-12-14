@@ -94,7 +94,12 @@ const nextConfig = {
   },
   // unzipper >= 0.12 (override do package.json) faz `require` de
   // `@aws-sdk/client-s3` na fonte S3, que o app não usa (exceljs só lê buffer);
-  // sem este alias o webpack falha com "Module not found" no build.
+  // sem este alias o build falha com "Module not found".
+  // Next 16 empacota com Turbopack (padrão em dev e build): vale `turbopack.resolveAlias`.
+  // O `webpack()` abaixo só vale em `next build --webpack` (saída de emergência).
+  turbopack: {
+    resolveAlias: { "@aws-sdk/client-s3": "./lib/modulo-vazio.ts" },
+  },
   webpack(config) {
     config.resolve.alias = { ...config.resolve.alias, "@aws-sdk/client-s3": false };
     return config;
