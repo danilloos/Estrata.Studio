@@ -64,7 +64,7 @@ O GitHub roda essas verificações em cada pull request (`.github/workflows/veri
 |---|---|
 | `app/` | Aplicativo Next.js: `app/` (rotas), `components/`, `lib/` (domínio, auth, banco, arquivos), `scripts/` |
 | `auth/` | Serviço de login do servidor próprio (Better Auth) |
-| `db/migrations/` | Migrations SQL; hoje `0001_base.sql` e `0176_ver_relatorios.sql`; a próxima é `0177` |
+| `db/migrations/` | Migrations SQL; hoje `0001_base.sql`, `0176_ver_relatorios.sql` e `0177_projeto_nome_unico.sql`; a próxima é `0178` |
 | `db/bootstrap/` | Chão de plataforma: papéis, esquemas `auth` e `storage`, extensões |
 | `db/tools/` | `migrate.sh`, que aplica o chão e as migrations pendentes |
 | `db/tests/` | Suíte SQL de acesso entre clientes e teste do `migrate.sh` |

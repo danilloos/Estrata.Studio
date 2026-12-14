@@ -32,7 +32,7 @@ O script precisa de `psql` no `PATH` (versão 17 de preferência; a 16 funciona 
 
 ### Numeração e registro
 
-- A base é `0001_base.sql`. A primeira migration depois dela tem de ser a `0176` (já existe: `0176_ver_relatorios.sql`) e as seguintes seguem sem lacuna: `0177`, `0178`... A próxima a criar é a `0177`.
+- A base é `0001_base.sql`. A primeira migration depois dela tem de ser a `0176` (já existe: `0176_ver_relatorios.sql`) e as seguintes seguem sem lacuna: `0177` (já existe: `0177_projeto_nome_unico.sql`), `0178`... A próxima a criar é a `0178`.
 - Regra de aplicação: o script lê a pasta em ordem e aplica só as versões que o registro do banco ainda não tem. Em banco novo aplica a `0001` e a `0176`. Em banco que já tem a `0001`, aplica só a `0176` e as seguintes.
 - Versões `0002` a `0175` são uma faixa reservada. Um arquivo nessa faixa faz o script abortar sempre ("faixa reservada").
 - Versão repetida na pasta ou lacuna na sequência: o script aborta.
