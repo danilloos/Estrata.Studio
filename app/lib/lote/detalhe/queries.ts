@@ -305,6 +305,14 @@ export async function listAplicacoesByLote(
   });
 }
 
+/**
+ * Coluna `date` como texto "AAAA-MM-DD". A API de dados devolve texto; a conexão direta do dono (postgres.js)
+ * devolve `Date` (meia-noite UTC). Quem lê pelos dois caminhos normaliza aqui, na fronteira (Q-01).
+ */
+function dataComoTexto(v: unknown): string {
+  return v instanceof Date ? v.toISOString().slice(0, 10) : String(v);
+}
+
 /** Saída → saída de resultado_calc que carrega o desvio de cada ficha (DECISÃO-64). */
 const DESVIO_POR_FE = {
   FE20: "tl_delta_projeto",
@@ -354,7 +362,7 @@ export async function listFichasMediaDoLote(
     (fe === "FE20" ? teor : espessura).push({
       fichaId: r.id as string,
       codigo: (r.codigo_exibicao as string) ?? (r.id as string),
-      dataColeta: r.data_coleta as string,
+      dataColeta: dataComoTexto(r.data_coleta),
       status: r.status as string,
       desvio,
     });

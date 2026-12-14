@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 import { ContextSwitcher, type ConcessaoGrupo, type TrechoSwitcher } from "./ContextSwitcher";
 import { ClienteSwitcher, type ClienteSwitcherProps } from "./ClienteSwitcher";
 import { sairManual } from "@/lib/offline/logout";
-import { hojeLocal } from "@/lib/domain/format";
+import { FUSO_PADRAO, hojeLocal } from "@/lib/domain/format";
 import { ROLE_LABEL as ROLE_LABEL_PAPEL } from "@/lib/admin/schema";
 
 export interface TopbarContext {
@@ -34,7 +34,9 @@ const ROLE_LABEL: Record<string, string> = {
 
 /** Formata data atual por extenso em pt-BR. Ex.: "9 jul 2026". */
 function formatarDataHoje(): string {
+  // Fuso fixo: servidor (UTC) e navegador têm de escrever o mesmo dia, senão a hidratação falha (#418).
   return new Date().toLocaleDateString("pt-BR", {
+    timeZone: FUSO_PADRAO,
     day: "numeric",
     month: "short",
     year: "numeric",

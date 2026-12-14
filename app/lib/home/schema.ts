@@ -265,3 +265,12 @@ export const HOME_SHORTCUTS: HomeShortcut[] = [
   { icon: "RA", label: "Nova pilha RAP", desc: "Cadastrar pilha georreferenciada", href: "/rap" },
   { icon: "BI", label: "Ver indicadores", desc: "Abrir dashboard de BI", href: "/qualidade" },
 ];
+
+/** Quem não vê relatórios não recebe o atalho dos indicadores (`/qualidade` é relatório). */
+export function atalhosDaHome(verRelatorios: boolean): HomeShortcut[] {
+  return verRelatorios ? HOME_SHORTCUTS : HOME_SHORTCUTS.filter((s) => s.href !== "/qualidade");
+}
+
+/** Q-04: `/home?aviso=…` depois que `exigirVerRelatorios` barra a rota; a tela inicial explica o porquê. */
+export const AVISO_SEM_RELATORIOS = "sem-relatorios";
+export const TEXTO_AVISO_SEM_RELATORIOS = "Seu perfil não tem acesso a fichas, indicadores e não conformidades.";

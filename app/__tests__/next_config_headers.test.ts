@@ -39,4 +39,22 @@ describe("T-224 F4 cabeçalhos de produção", () => {
     expect(regras.indexOf(publico[0])).toBeGreaterThan(regras.findIndex((r) => r.source === "/(.*)"));
     expect(valor(regras, publico[0].source, "Cross-Origin-Resource-Policy")).toBe("cross-origin");
   });
+
+  // Q-02 (r2): a logomarca dos e-mails (/brand/…) é carregada direto pelo navegador em webmail.
+  // Valor efetivo = o da ÚLTIMA regra que casa com o caminho (como o Next aplica).
+  const efetivo = (regras: Regra[], caminho: string) => {
+    const casa = (src: string) => new RegExp(`^${src.replace(/:path\*/g, ".*").replace(/\(\.\*\)/g, ".*")}$`).test(caminho);
+    return regras
+      .filter((r) => casa(r.source))
+      .flatMap((r) => r.headers)
+      .filter((h) => h.key === "Cross-Origin-Resource-Policy")
+      .at(-1)?.value;
+  };
+
+  it("a logomarca dos e-mails carrega de outra origem; o resto do app continua same-origin", async () => {
+    const { regras } = await carregar();
+    expect(efetivo(regras, "/brand/pavicycle-studio-lockup.png")).toBe("cross-origin");
+    expect(efetivo(regras, "/home")).toBe("same-origin");
+    expect(efetivo(regras, "/api/fichas/abc/export")).toBe("same-origin");
+  });
 });

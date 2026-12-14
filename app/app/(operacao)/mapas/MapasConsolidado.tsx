@@ -219,7 +219,7 @@ export function MapasConsolidado({
         el.dataset.camada = camada;
         el.dataset.markerId = item.id;
 
-        const marker = new maplibregl.Marker(el)
+        const marker = new maplibregl.Marker({ element: el })
           .setLngLat([item.longitude, item.latitude])
           .addTo(map);
         grupo.set(item.id, marker);

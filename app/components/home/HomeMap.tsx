@@ -316,7 +316,7 @@ function syncCamada(params: {
       popup.setLngLat([item.longitude, item.latitude]).setDOMContent(item.buildPopup()).addTo(map);
     });
 
-    const marker = new maplibregl.Marker(el).setLngLat([item.longitude, item.latitude]).addTo(map);
+    const marker = new maplibregl.Marker({ element: el }).setLngLat([item.longitude, item.latitude]).addTo(map);
     grupo.set(item.id, marker);
   });
 }

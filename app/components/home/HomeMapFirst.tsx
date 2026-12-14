@@ -7,7 +7,7 @@ import { BarraInferior } from "./BarraInferior";
 import { KpiFaixa } from "./KpiFaixa";
 import { RastreabilidadeChain } from "./RastreabilidadeChain";
 import type { HomeMapFocusTarget } from "./HomeMap";
-import { HOME_SHORTCUTS, type HomeAlerta, type HomeCadeiaEtapa, type HomeKpis, type HomeTrecho } from "@/lib/home/schema";
+import type { HomeAlerta, HomeCadeiaEtapa, HomeKpis, HomeShortcut, HomeTrecho } from "@/lib/home/schema";
 import type { MapaObraNc } from "@/lib/mapas/schema";
 
 /**
@@ -30,6 +30,8 @@ export interface HomeMapFirstProps {
   alertas: HomeAlerta[];
   trechos: HomeTrecho[];
   obraNc: MapaObraNc | null;
+  /** Atalhos do rodapé já filtrados pela permissão (`atalhosDaHome`). */
+  atalhos: HomeShortcut[];
 }
 
 export function HomeMapFirst({
@@ -40,6 +42,7 @@ export function HomeMapFirst({
   alertas,
   trechos,
   obraNc,
+  atalhos,
 }: HomeMapFirstProps) {
   const [focusTarget, setFocusTarget] = useState<HomeMapFocusTarget | null>(null);
 
@@ -89,7 +92,7 @@ export function HomeMapFirst({
       {/* Rodapé fixo: cadeia de rastreabilidade + atalhos (Fase 8, decisão do plano). */}
       <div className="flex flex-col gap-4">
         <RastreabilidadeChain steps={cadeia} />
-        <AtalhosGrid items={HOME_SHORTCUTS} />
+        <AtalhosGrid items={atalhos} />
       </div>
     </div>
   );

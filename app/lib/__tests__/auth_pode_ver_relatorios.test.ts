@@ -147,9 +147,10 @@ describe("exigirVerRelatorios (páginas)", () => {
     rpcMock.mockImplementation(async (fn: string) => ({ data: fn === "user_has_obra" ? true : ve, error: null }));
   }
 
-  it("quem não vê relatórios volta para /home (mesmo destino do requireAdmin)", async () => {
+  // Q-04 (r2): mudança de propósito — o destino continua /home, agora com o aviso do porquê (antes: "/home" puro, sem explicação).
+  it("quem não vê relatórios volta para /home com o aviso (mesmo destino do requireAdmin)", async () => {
     rpcObraValida(false);
-    await expect(exigirVerRelatorios()).rejects.toThrow("REDIRECT /home");
+    await expect(exigirVerRelatorios()).rejects.toThrow("REDIRECT /home?aviso=sem-relatorios");
     expect(rpcMock).toHaveBeenCalledWith("pode_ver_relatorios", { p_obra: "obra-ativa" });
   });
 

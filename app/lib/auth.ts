@@ -6,6 +6,7 @@ import type { UserContext } from "./ficha/status";
 import { ehLocalizacaoAcesso, type LocalizacaoAcesso } from "./domain/obra/localizacao";
 import { papelVeRelatorios } from "./admin/schema";
 import { classificarErroBanco } from "./db/erro";
+import { AVISO_SEM_RELATORIOS } from "./home/schema";
 
 /**
  * Helpers de autenticação server-side + contexto de obra ativa.
@@ -438,7 +439,7 @@ export async function podeVerRelatorios(obraId?: string | null): Promise<boolean
  */
 export async function exigirVerRelatorios(): Promise<string> {
   const obra = await requireActiveObra();
-  if (!(await podeVerRelatorios(obra))) redirect("/home");
+  if (!(await podeVerRelatorios(obra))) redirect(`/home?aviso=${AVISO_SEM_RELATORIOS}`);
   return obra;
 }
 

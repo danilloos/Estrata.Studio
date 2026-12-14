@@ -6,6 +6,7 @@ const h = vi.hoisted(() => ({
   obraAtiva: "o1" as string | null,
   verRelatorios: true,
   podeVerRelatorios: vi.fn<(obra?: string | null) => Promise<boolean>>(),
+  atalhos: [] as { href: string }[],
   getHomeKpis: vi.fn<(obra: string, ver?: boolean) => Promise<object>>(),
   getObraNc: vi.fn<(obra: string, ver?: boolean) => Promise<object | null>>(),
   acessos: { acessos: [], principal: null } as {
@@ -34,14 +35,21 @@ vi.mock("@/lib/home/queries", () => ({
 }));
 vi.mock("@/lib/mapas/queries", () => ({ getObraNc: (obra: string, ver?: boolean) => h.getObraNc(obra, ver) }));
 vi.mock("@/lib/tarefa/queries", () => ({ countTarefasAtivasUsuario: async () => 0 }));
-vi.mock("@/components/home/HomeMapFirst", () => ({ HomeMapFirst: () => <div data-testid="home-map-first" /> }));
+vi.mock("@/components/home/HomeMapFirst", () => ({
+  HomeMapFirst: (p: { atalhos: { href: string }[] }) => {
+    h.atalhos = p.atalhos;
+    return <div data-testid="home-map-first" />;
+  },
+}));
 vi.mock("@/lib/obra/actions", () => ({ setActiveObraIdAction: vi.fn() }));
 
 import HomePage from "../page";
 
-async function renderizar() {
-  render(await HomePage());
+async function renderizar(aviso?: string) {
+  render(await HomePage({ searchParams: Promise.resolve(aviso ? { aviso } : {}) }));
 }
+
+const TEXTO_AVISO = "Seu perfil não tem acesso a fichas, indicadores e não conformidades.";
 
 beforeEach(() => {
   h.obraAtiva = "o1";
@@ -122,6 +130,38 @@ describe("/home — acessos (T-281 G)", () => {
     await renderizar();
     expect(h.podeVerRelatorios).toHaveBeenCalledWith("o1");
     expect(h.getHomeKpis).toHaveBeenCalledWith("o1", false);
+  });
+
+  // Q-04 (r2): quem abriu fichas/indicadores/NC pelo endereço volta para cá com ?aviso=sem-relatorios.
+  it("sem relatórios e vindo de rota bloqueada: mostra o aviso", async () => {
+    h.verRelatorios = false;
+    await renderizar("sem-relatorios");
+    expect(screen.getByRole("status")).toHaveTextContent(TEXTO_AVISO);
+  });
+
+  it("sem o parâmetro: nenhum aviso", async () => {
+    h.verRelatorios = false;
+    await renderizar();
+    expect(screen.queryByText(TEXTO_AVISO)).toBeNull();
+  });
+
+  it("quem vê relatórios não recebe o aviso, mesmo com o parâmetro na barra", async () => {
+    await renderizar("sem-relatorios");
+    expect(screen.queryByText(TEXTO_AVISO)).toBeNull();
+  });
+
+  // Q-06 (r2): o atalho "BI" leva a /qualidade (relatório).
+  it("sem relatórios: o atalho 'Ver indicadores' (/qualidade) some; os outros ficam", async () => {
+    h.verRelatorios = false;
+    await renderizar();
+    const hrefs = h.atalhos.map((a) => a.href);
+    expect(hrefs).not.toContain("/qualidade");
+    expect(hrefs).toEqual(expect.arrayContaining(["/nfe", "/lotes", "/rap"]));
+  });
+
+  it("com relatórios: o atalho 'Ver indicadores' aparece", async () => {
+    await renderizar();
+    expect(h.atalhos.map((a) => a.href)).toContain("/qualidade");
   });
 
   it("campo: o marcador do mapa é pedido sem a taxa de NC", async () => {

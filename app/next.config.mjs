@@ -43,6 +43,16 @@ const logoPublicoHeaders = {
 };
 
 /**
+ * Mesma exceção para a logomarca dos e-mails (`/brand/pavicycle-studio-lockup.png`, ver `email-shell.ts`):
+ * webmail que busca a imagem direto no navegador a bloqueava com `same-origin`. Tudo em `public/brand/` é
+ * marca pública (lockup e ícones do app), sem dado de cliente.
+ */
+const marcaPublicaHeaders = {
+  source: "/brand/:path*",
+  headers: [{ key: "Cross-Origin-Resource-Policy", value: "cross-origin" }],
+};
+
+/**
  * Headers específicos do PWA (T-60):
  *   - /sw.js DEVE ser revalidado sempre (SW stale = updates presos; o
  *     browser o consulta a cada navegação, mas só se não estável em cache
@@ -109,6 +119,7 @@ const nextConfig = {
     return [
       { source: "/(.*)", headers: securityHeaders },
       logoPublicoHeaders,
+      marcaPublicaHeaders,
       ...pwaHeaders,
     ];
   },
