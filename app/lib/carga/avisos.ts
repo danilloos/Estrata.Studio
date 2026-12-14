@@ -5,7 +5,7 @@ import { logger } from "@/lib/logger";
 import { notificarNcCargaRetida } from "@/lib/tarefa/nc/queries";
 import { createAdminClient } from "@/lib/supabase-admin";
 import { sendSystemEmail } from "@/lib/notifications/enviar";
-import { esc, renderEmailShell } from "@/lib/notifications/email-shell";
+import { assuntoEmail, renderEmailShell } from "@/lib/notifications/email-shell";
 import { APP_URL } from "@/lib/app-url";
 import { CONFERENCIA_MOTIVO_LABEL, isConferenciaMotivo } from "./status";
 
@@ -59,15 +59,24 @@ export async function notificarPendenciaConferencia(saidaId: string): Promise<vo
   for (const u of destinatarios) {
     sendSystemEmail({
       to: u.email,
-      subject: `Carga ${saida.codigo} — pendência de conferência`,
-      html: renderEmailShell({
-        titulo: `Carga ${saida.codigo} (${saida.placa}) — pendência de conferência`,
+      subject: assuntoEmail(`Carga ${saida.codigo} — pendência de conferência`),
+      ...renderEmailShell({
+        preheader: `A carga ${saida.codigo} foi aceita e precisa de conferência.`,
+        titulo: `Carga ${saida.codigo} — pendência de conferência`,
+        nome: u.nome,
+        status: { tom: "atencao", texto: "Pendência de conferência" },
         paragrafos: [
-          `Olá, ${esc(u.nome)}. A saída foi feita sem internet e chegou ao servidor com conflito. A carga foi aceita e precisa de conferência.`,
-          `Motivo(s): ${esc(motivos.join("; "))}.`,
-          "O gestor ou o administrador resolve na tela da saída: aceita com justificativa ou cancela.",
+          "A saída foi feita sem internet e chegou ao servidor com conflito.",
+          "A carga foi aceita e precisa de conferência.",
+          "Na tela da saída, aceite a carga com justificativa ou cancele-a.",
         ],
-        cta: { label: "Abrir a saída", href },
+        dados: [
+          { rotulo: "Carga", valor: saida.codigo },
+          { rotulo: "Placa", valor: saida.placa },
+          { rotulo: "Motivo", valor: motivos.join("; ") },
+        ],
+        cta: { label: "Abrir saída", href },
+        motivo: "Você recebeu este aviso porque acompanha as saídas desta obra como fiscal, gestor ou administrador.",
       }),
     }).catch((err: unknown) => logger.warn({ err, saidaId }, "[carga.notificarPendenciaConferencia] envio"));
   }

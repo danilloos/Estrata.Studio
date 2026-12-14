@@ -374,6 +374,9 @@ export async function convidarUsuarioAction(
     email: parsed.data.email,
     tenantNome: (tenant?.nome as string | undefined) ?? NOME_PRODUTO,
     actionLink: link.actionLink,
+    nome: parsed.data.nome,
+    projetoNome: projeto.nome as string,
+    papel: ROLE_LABEL[parsed.data.role],
   });
 
   revalidatePath("/admin/usuarios");
