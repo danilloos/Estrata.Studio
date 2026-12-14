@@ -38,6 +38,7 @@ Lista de valores (status, classes, papéis) tem uma constante exportada no `stat
 
 - Português do Brasil em telas, mensagens e comentários. Código, commits e PRs em inglês.
 - Mantenha o fim de linha do arquivo.
+- Tailwind 4 não tem `tailwind.config.ts`. Cores, tipografia e forma ficam em `@theme` dentro de `app/app/globals.css`.
 - Não coloque segredo no repositório. Valores só em `.env.local` (não versionado) e no painel de hospedagem. O `app/.env.example` lista nomes, nunca valores.
 - Material de terceiros (logotipo, fonte, planilha, norma privada) não entra no repositório. Fórmulas e limites citam normas públicas (DNIT, DNER, ABNT, ASTM).
 

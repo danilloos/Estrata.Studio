@@ -62,7 +62,7 @@ Quando a mudança aparece na tela, abra-a no navegador, no celular e no computad
 
 ## Migrations
 
-- A base do banco é `db/migrations/0001_base.sql`. A migration nova começa em `0176` e segue **sem lacuna**: `0176`, `0177`, `0178`.
+- A base do banco é `db/migrations/0001_base.sql`. Existe também a `0176_ver_relatorios.sql`. A migration nova é a `0177` e segue **sem lacuna**: `0177`, `0178`, `0179`. O `migrate.sh` exige que a primeira depois da base seja a `0176`.
 - **Nunca** crie arquivo de `0002` a `0175` (faixa reservada) e **nunca** edite uma migration já aplicada: crie outra.
 - Tabela nova de cliente: `tenant_id`, RLS ligada, política de leitura e de escrita e casos novos em `db/tests/rls_isolation_test.sql`, no mesmo pull request.
 - Mudou papel ou regra de acesso no SQL? No mesmo PR: a função compartilhada em `app/lib/auth.ts`, a matriz da página `/admin/permissoes` e o teste de acesso.
