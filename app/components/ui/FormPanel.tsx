@@ -147,7 +147,7 @@ export function FormPanel({
               // quebraria esse par silenciosamente.
               ref={painelRef}
               className={clsx(
-                "fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-91",
+                "fixed left-1/2 top-1/2 z-91",
                 "w-[880px] max-w-[98vw] max-h-[94vh] overflow-auto",
                 // T-165: `resize` nativo do CSS — o navegador desenha a alça no
                 // canto inferior direito e faz o trabalho. Depende de `overflow`
@@ -158,9 +158,10 @@ export function FormPanel({
                 "px-5 py-4 animate-panel-enter"
               )}
               style={{
-                // Propriedade `translate` (não `transform`): compõe com os
-                // utilitários de centralização do Radix em vez de anulá-los.
-                translate: `${geometria.x}px ${geometria.y}px`,
+                // Tailwind 4: `-translate-x-1/2` gera a propriedade `translate`, a
+                // mesma do arraste; o inline venceria a classe e o painel perderia
+                // o centro. Por isso centro (-50%) e deslocamento saem juntos aqui.
+                translate: `calc(-50% + ${geometria.x}px) calc(-50% + ${geometria.y}px)`,
                 width: geometria.w ?? undefined,
                 height: geometria.h ?? undefined,
               }}

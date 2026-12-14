@@ -80,6 +80,20 @@ expect(body.className).toMatch(/fixed/);
 expect(container.querySelector("[data-form-panel-overlay]")).not.toBeNull();
 });
 
+it("centraliza e desloca na MESMA propriedade `translate` (Tailwind 4: classe e inline colidem)", () => {
+const { container } = render(
+<FormPanel title="Nova NF-e" defaultOpen>
+corpo
+</FormPanel>
+);
+const body = container.querySelector("[data-form-panel-body]") as HTMLElement;
+// No v4 `-translate-x-1/2` gera `translate:`; o inline `translate:` o anularia.
+expect(body.className).not.toMatch(/-translate-[xy]-1\/2/);
+expect(body.style.translate).toBe("calc(-50% + 0px) calc(-50% + 0px)");
+expect(body.className).toMatch(/left-1\/2/);
+expect(body.className).toMatch(/top-1\/2/);
+});
+
 it("Escape fecha o cadastro", () => {
 const { container } = render(<FormPanel title="X">corpo</FormPanel>);
 fireEvent.click(screen.getByRole("button", { expanded: false }));

@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import "../instrumentation-client";
 import "./globals.css";
 import { TopProgressBar } from "@/components/ui/TopProgressBar";
+import { AvisoNavegador } from "@/components/ui/AvisoNavegador";
 import { scriptDeConfiguracao } from "@/lib/instalacao/navegador";
 import { emDeployProducao } from "@/lib/deploy-env";
 import { ENDOSSO_FABRICANTE, NOME_PRODUTO } from "@/lib/brand";
@@ -86,6 +87,7 @@ export default async function RootLayout({
         />
       </head>
       <body>
+        <AvisoNavegador nonce={nonce} />
         <script
           nonce={nonce}
           dangerouslySetInnerHTML={{

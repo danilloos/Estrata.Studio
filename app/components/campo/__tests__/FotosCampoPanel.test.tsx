@@ -48,6 +48,17 @@ describe("FotosCampoPanel", () => {
     expect(screen.getByTestId("fotos-grid").children).toHaveLength(2);
   });
 
+  it("espaça os filhos com gap, não com space-y (o último filho é um sr-only)", () => {
+    render(
+      <FotosCampoPanel entidadeId="a1" fieldName="aplicacao_id" fotos={[]} action={actionMock} />
+    );
+    const secao = screen.getByTestId("fotos-campo-panel");
+    expect(secao.className).not.toMatch(/space-y/);
+    expect(secao.className).toMatch(/\bflex\b/);
+    expect(secao.className).toMatch(/\bflex-col\b/);
+    expect(secao.className).toMatch(/\bgap-3\b/);
+  });
+
   it("online: sem aviso de offline", () => {
     render(
       <FotosCampoPanel entidadeId="a1" fieldName="aplicacao_id" fotos={[]} action={actionMock} />

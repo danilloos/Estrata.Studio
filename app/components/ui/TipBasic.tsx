@@ -69,7 +69,7 @@ className={clsx(
 "rounded-sm",
 "pointer-events-none",
 "shadow-[0_8px_20px_rgba(0,0,0,0.25)]",
-"transition-[opacity,transform] duration-150 ease-out",
+"transition-[opacity,transform,translate] duration-150 ease-out",
 open
 ? "opacity-100 visible translate-y-0"
 : "opacity-0 invisible translate-y-1"

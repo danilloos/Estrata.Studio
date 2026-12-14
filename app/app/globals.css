@@ -233,12 +233,39 @@
         [type='hidden']
       )
     ),
-  select,
   textarea {
     background-color: field;
   }
+  /* O select era cinza no Tailwind 3 (rgb 239); `buttonface` computa 252 no
+     Chromium atual, por isso o valor fixo. */
+  select {
+    background-color: #efefef;
+  }
+  /* O v4 põe `opacity: 1` nos controles e anulava o esmaecido do select
+     desabilitado (0.7 no navegador). */
+  select:disabled {
+    opacity: 0.7;
+  }
   ::file-selector-button {
     background-color: buttonface;
+  }
+
+  /* O v4 zera o padding de toda célula; o v3 deixava o 1px do navegador. */
+  td,
+  th {
+    padding: 1px;
+  }
+
+  /* `font: inherit` do v4 faz o controle herdar `tabular-nums` do td; no v3 era normal. */
+  input,
+  select,
+  textarea {
+    font-variant-numeric: normal;
+  }
+
+  /* O v4 volta o campo de busca para `appearance: auto`; o v3 usava textfield. */
+  [type='search'] {
+    appearance: textfield;
   }
 
   /* O Preflight do Tailwind 3 deixava botão com cursor de mão; o v4 não. */

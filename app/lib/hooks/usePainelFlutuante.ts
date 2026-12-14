@@ -12,11 +12,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
  * redimensionar conforme a própria tela.
  *
  * `x`/`y` são deslocamento a partir do CENTRO (0,0 = centralizado), não
- * coordenada absoluta: o painel é posicionado por `-translate-x-1/2
- * -translate-y-1/2`, e o deslocamento é aplicado na propriedade `translate`
- * (CSS Transforms L2), que COMPÕE com esses utilitários em vez de
- * sobrescrevê-los — mesma razão pela qual as keyframes do T-159 animam
- * `scale`/`translate` e não `transform`.
+ * coordenada absoluta: o `FormPanel` soma `calc(-50% + x)` na propriedade
+ * `translate` (CSS Transforms L2). No Tailwind 4 `-translate-x-1/2` gera essa
+ * mesma propriedade, então o centro não pode mais vir de classe.
  */
 
 const PREFIXO_STORAGE = "pavicycle_painel_";
