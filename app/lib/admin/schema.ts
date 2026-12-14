@@ -41,6 +41,18 @@ export const ROLE_LABEL: Record<UserRole, string> = {
   apontador: "Apontador",
 };
 
+/**
+ * "Ver relatórios" da matriz (fichas de ensaio, indicadores de qualidade e quadro de NC): papéis que
+ * veem na obra. O admin do cliente vê sempre. Paridade com `pode_ver_relatorios_obra_ids()` (migration
+ * 0176) em `lib/__tests__/ver_relatorios_paridade_sql.test.ts`. A decisão por obra é `podeVerRelatorios`
+ * (lib/auth.ts); o menu e a matriz usam `papelVeRelatorios`.
+ */
+export const PAPEIS_VER_RELATORIOS = ["owner", "admin", "gestor", "operador", "leitor"] as const satisfies readonly UserRole[];
+
+export function papelVeRelatorios(papel: string | null | undefined): boolean {
+  return PAPEIS_VER_RELATORIOS.some((p) => p === papel);
+}
+
 // ---------------------------------------------------------------------------
 // Contexto de acesso
 // ---------------------------------------------------------------------------

@@ -15,7 +15,12 @@ vi.mock("@/lib/rate-limit", () => ({
 }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => ({ value: "obra-1" }) }) }));
-vi.mock("@/lib/auth", () => ({ ACTIVE_OBRA_COOKIE: "pavicycle_obra_id" }));
+// P-04: a exportação pergunta podeVerRelatorios; aqui o papel vê (o 403 por papel tem teste próprio).
+vi.mock("@/lib/auth", () => ({
+  ACTIVE_OBRA_COOKIE: "pavicycle_obra_id",
+  podeVerRelatorios: async () => true,
+  SEM_ACESSO_RELATORIOS: "sem acesso a relatórios",
+}));
 vi.mock("@/lib/supabase-server", () => ({
   createServerClient: async () => ({
     auth: { getUser: async () => ({ data: { user: { id: "u1" } } }) },

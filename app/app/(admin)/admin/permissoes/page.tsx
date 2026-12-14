@@ -1,4 +1,4 @@
-import { ROLE_LABEL, USER_ROLES } from "@/lib/admin/schema";
+import { PAPEIS_VER_RELATORIOS, ROLE_LABEL, USER_ROLES } from "@/lib/admin/schema";
 
 /**
  * `/admin/permissoes` — matriz por papel, READ-ONLY (T-88).
@@ -74,15 +74,10 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
   // T-269 (migration 0148): política de privacidade do cliente = admin do cliente (policy tpp_insert, is_tenant_admin).
   { acao: "Cadastrar política de privacidade do cliente", permitido: { owner: true, admin: true } },
   { acao: "Editar acento do tenant", permitido: { owner: true, admin: true } },
+  // P-04 (0176): podeVerRelatorios nas telas e na exportação; pode_ver_relatorios nas políticas de leitura.
   {
-    acao: "Ver relatórios",
-    permitido: {
-      owner: true,
-      admin: true,
-      gestor: true,
-      operador: true,
-      leitor: true,
-    },
+    acao: "Ver relatórios (fichas de ensaio, indicadores e não conformidades)",
+    permitido: Object.fromEntries(PAPEIS_VER_RELATORIOS.map((r) => [r, true])),
   },
 ];
 

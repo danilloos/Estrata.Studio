@@ -1,4 +1,4 @@
-import { getActiveObraContext, requireUser, resolveUserContext, podeEscrever } from "@/lib/auth";
+import { exigirVerRelatorios, getActiveObraContext, requireUser, resolveUserContext, podeEscrever } from "@/lib/auth";
 import { createServerClient } from "@/lib/supabase-server";
 import { podeTransitarFichaComRole } from "@/lib/ficha/status";
 import { listFichas } from "@/lib/ficha/queries";
@@ -31,6 +31,8 @@ export default async function FichasPage(
     searchParams?: Promise<Record<string, string | string[] | undefined>>;
   }
 ) {
+  // P-04: fichas são "Ver relatórios" — fiscal da usina e apontador voltam para /home.
+  await exigirVerRelatorios();
   const searchParams = await props.searchParams;
   const { obraId } = await getActiveObraContext();
   const filters = searchParams

@@ -1,6 +1,6 @@
 import { EXPORTERS } from "@/lib/export/excel";
 import { notFound } from "next/navigation";
-import { requireActiveObra, requireUser, resolveUserContext } from "@/lib/auth";
+import { exigirVerRelatorios, requireUser, resolveUserContext } from "@/lib/auth";
 import { createServerClient } from "@/lib/supabase-server";
 import {
   getFichaById,
@@ -42,8 +42,9 @@ export default async function FichaDetalhePage(
     params: Promise<{ id: string }>;
   }
 ) {
+  // P-04: ficha é "Ver relatórios" — fiscal da usina e apontador voltam para /home.
+  const obraId = await exigirVerRelatorios();
   const params = await props.params;
-  const obraId = await requireActiveObra();
   const user = await requireUser();
   const { id } = params;
 

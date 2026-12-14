@@ -10,7 +10,7 @@ import {
   usaBarraInferior,
   MAX_DESTINOS_BARRA_INFERIOR,
 } from "@/lib/nav";
-import { USER_ROLES } from "@/lib/admin/schema";
+import { USER_ROLES, papelVeRelatorios } from "@/lib/admin/schema";
 
 /** Rótulos do menu de um papel, por grupo, na ordem em que aparecem. */
 function rotulos(papel: string | null | undefined) {
@@ -115,6 +115,27 @@ describe("nav — menuDoPapel", () => {
     expect(rotulos(null)).toEqual(leitor);
     expect(rotulos(undefined)).toEqual(leitor);
     expect(rotulos("visitante")).toEqual(leitor);
+  });
+});
+
+describe("nav — itens de relatório (P-04, mesma regra da guarda das telas)", () => {
+  it("Fichas de ensaio, Indicadores e Não conformidades são os itens de relatório", () => {
+    expect(NAV_ITEMS.filter((i) => i.relatorio).map((i) => i.href).sort()).toEqual(["/fichas", "/nc", "/qualidade"]);
+  });
+
+  it("item de relatório só aparece para papel que vê relatórios (papelVeRelatorios), em todo papel", () => {
+    for (const papel of USER_ROLES) {
+      const hrefs = menuDoPapel(papel).flatMap((g) => g.items.map((i) => i.href));
+      for (const item of NAV_ITEMS.filter((i) => i.relatorio)) {
+        expect(hrefs.includes(item.href)).toBe(item.papeis.includes(papel) && papelVeRelatorios(papel));
+      }
+    }
+  });
+
+  it("nenhum item de relatório lista fiscal_usina ou apontador", () => {
+    for (const item of NAV_ITEMS.filter((i) => i.relatorio)) {
+      expect(item.papeis.every((p) => papelVeRelatorios(p))).toBe(true);
+    }
   });
 });
 

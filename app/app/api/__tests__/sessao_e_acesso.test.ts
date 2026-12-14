@@ -32,7 +32,12 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => (h.cookieObra ? { value: h.cookieObra } : undefined) }),
 }));
-vi.mock("@/lib/auth", () => ({ ACTIVE_OBRA_COOKIE: "pavicycle_obra_id" }));
+// P-04: a exportação de ficha pergunta podeVerRelatorios; aqui o papel vê (o 403 por papel tem teste próprio).
+vi.mock("@/lib/auth", () => ({
+  ACTIVE_OBRA_COOKIE: "pavicycle_obra_id",
+  podeVerRelatorios: async () => true,
+  SEM_ACESSO_RELATORIOS: "sem acesso a relatórios",
+}));
 vi.mock("@/lib/supabase-server", () => ({
   createServerClient: async () => ({
     auth: { getUser: async () => ({ data: { user: h.user } }) },

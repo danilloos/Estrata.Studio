@@ -6,6 +6,7 @@ import {
   podeEscrever,
   podeGerirNc,
   podeMoverNc,
+  podeVerRelatorios,
   requireActiveObra,
   requireUser,
   SO_CONSULTA,
@@ -173,6 +174,8 @@ export async function ocorrenciasNcAction(tarefaId: string): Promise<Ocorrencias
   if (!id.success) return { ok: true, itens: [] };
   const nc = await getNc(id.data);
   if (!nc) return { ok: true, itens: [] };
+  // P-04: o painel da NC é do quadro (relatório); a RLS ainda mostra ao fiscal/apontador a NC que abriram.
+  if (!(await podeVerRelatorios(nc.obra_id))) return { ok: true, itens: [] };
   return listOcorrenciasNc(nc.id);
 }
 
