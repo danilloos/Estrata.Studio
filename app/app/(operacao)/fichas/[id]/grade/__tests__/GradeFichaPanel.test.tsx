@@ -3,12 +3,13 @@
  * T-187, SPECS §Qualidade-Formulas-R3). A célula exibe `value ?? default`;
  * sem semear o estado, recálculo e auto-save nunca viam o default.
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render } from "@testing-library/react";
 import type { FichaDetalheRow } from "@/lib/ficha/schema";
 
 const gradeProps: { values?: Record<string, unknown> }[] = [];
 const autoSaveOpts: { watchedValues?: { atributos: Record<string, unknown> } }[] = [];
+let autoSaveExtra: Record<string, unknown> = {};
 
 vi.mock("../GradeFicha", () => ({
   GradeFicha: (props: { values: Record<string, unknown> }) => {
@@ -23,7 +24,7 @@ vi.mock("../../EquipamentosDaFicha", () => ({ EquipamentosDaFicha: () => null })
 vi.mock("@/lib/hooks/useFichaAutoSave", () => ({
   useFichaAutoSave: (opts: { watchedValues: { atributos: Record<string, unknown> } }) => {
     autoSaveOpts.push(opts);
-    return { status: "idle", lastSavedAt: null, lastError: null, versao: null, flush: vi.fn() };
+    return { status: "idle", lastSavedAt: null, lastError: null, versao: null, flush: vi.fn(), ...autoSaveExtra };
   },
 }));
 
@@ -67,6 +68,29 @@ describe("GradeFichaPanel — defaults de select no estado inicial", () => {
   it("number com default (teor_projeto) não é semeado", () => {
     render(<GradeFichaPanel ficha={fichaFE20({})} />);
     expect(gradeProps.at(-1)?.values?.teor_projeto).toBeUndefined();
+  });
+});
+
+describe("GradeFichaPanel — P-03 sessão expirada ao salvar", () => {
+  afterEach(() => {
+    autoSaveExtra = {};
+  });
+
+  it("mostra a frase em português e o link para entrar de novo", () => {
+    autoSaveExtra = {
+      status: "error",
+      lastError: "Sua sessão expirou. Entre de novo para continuar.",
+      sessaoExpirada: true,
+    };
+    const { getByTestId, getByRole } = render(<GradeFichaPanel ficha={fichaFE20({})} />);
+    expect(getByTestId("grade-ficha-autosave-status")).toHaveTextContent(/sessão expirou/i);
+    expect(getByRole("link", { name: "Entrar" })).toHaveAttribute("href", "/login?motivo=inatividade");
+  });
+
+  it("erro comum não mostra o link", () => {
+    autoSaveExtra = { status: "error", lastError: "RLS blocked", sessaoExpirada: false };
+    const { queryByRole } = render(<GradeFichaPanel ficha={fichaFE20({})} />);
+    expect(queryByRole("link", { name: "Entrar" })).toBeNull();
   });
 });
 
