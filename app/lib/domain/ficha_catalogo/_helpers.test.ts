@@ -431,6 +431,29 @@ describe("buildFieldSchema — tipos individuais", () => {
   }
 });
 
+describe("buildFieldSchema — mensagens de limite em português (D-03b)", () => {
+  const msgs = (campo: Campo, v: unknown) => {
+    const r = buildFieldSchema(campo).safeParse(v);
+    return r.success ? [] : r.error.issues.map((i) => i.message);
+  };
+  const num = (extra: Partial<Campo>): Campo => ({ name: "x", label: "X", tipo: "number", required: true, ...extra });
+
+  it("acima do máximo: 'Deve ser menor ou igual a 100'", () => {
+    expect(msgs(num({ max: 100 }), 120)).toEqual(["Deve ser menor ou igual a 100"]);
+  });
+  it("abaixo do mínimo: 'Deve ser maior ou igual a 0'", () => {
+    expect(msgs(num({ min: 0 }), -1)).toEqual(["Deve ser maior ou igual a 0"]);
+  });
+  it("limite formatado em pt-BR (milhar e vírgula)", () => {
+    expect(msgs(num({ max: 1000.5 }), 2000)).toEqual(["Deve ser menor ou igual a 1.000,5"]);
+  });
+  it("granulometria (9 peneiras) acima de 100", () => {
+    const campo: Campo = { name: "g", label: "G", tipo: "table_9peneiras", required: true };
+    expect(msgs(campo, { retida_acumulada: { "5_8": 120 } })).toEqual(["Deve ser menor ou igual a 100"]);
+    expect(msgs(campo, { retida_acumulada: { "5_8": -3 } })).toEqual(["Deve ser maior ou igual a 0"]);
+  });
+});
+
 // ----------------------------------------------------------------------------
 // getSpec — testado em FE17_cap_50_70.test.ts (Phase 3) com FICHA_CATALOG real
 // ----------------------------------------------------------------------------

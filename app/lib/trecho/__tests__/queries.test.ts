@@ -14,6 +14,7 @@ interface Chain extends QueryResult {
   eq: () => Chain;
   neq: () => Chain;
   gte: () => Chain;
+  lt: () => Chain;
   lte: () => Chain;
   in: () => Chain;
   is: () => Chain;
@@ -32,6 +33,7 @@ function makeChain(result: QueryResult): Chain {
     eq: () => makeChain(result),
     neq: () => makeChain(result),
     gte: () => makeChain(result),
+    lt: () => makeChain(result),
     lte: () => makeChain(result),
     in: () => makeChain(result),
     is: () => makeChain(result),

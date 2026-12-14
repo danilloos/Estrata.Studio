@@ -89,9 +89,10 @@ describe("formatarValorPDF", () => {
 
   it("formata número com até 4 casas (sem trailing zeros)", () => {
     expect(formatarValorPDF(65)).toBe("65");
-    expect(formatarValorPDF(1.5)).toBe("1.5");
-    expect(formatarValorPDF(1.23456)).toBe("1.2346");
-    expect(formatarValorPDF(1.1)).toBe("1.1");
+    // D-03c: decimal em pt-BR (vírgula), como as células da grade.
+    expect(formatarValorPDF(1.5)).toBe("1,5");
+    expect(formatarValorPDF(1.23456)).toBe("1,2346");
+    expect(formatarValorPDF(1.1)).toBe("1,1");
   });
 
   it("retorna '—' para NaN/Infinity", () => {

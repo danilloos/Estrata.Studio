@@ -1,5 +1,6 @@
 import "server-only";
 import { logger } from "@/lib/logger";
+import { inicioMesSeguinte } from "@/lib/domain/mes";
 import { createServerClient } from "@/lib/supabase-server";
 import { resolveTenantId } from "@/lib/tenant";
 import { requireUser } from "@/lib/auth";
@@ -270,7 +271,7 @@ export async function listPeriodosParaAplicacao(
     .neq("status", "cancelado");
   if (data && data.length >= 7) {
     const mes = data.slice(0, 7);
-    query = query.gte("mes_referencia", `${mes}-01`).lte("mes_referencia", `${mes}-31`);
+    query = query.gte("mes_referencia", `${mes}-01`).lt("mes_referencia", inicioMesSeguinte(mes));
   }
   const { data: rows, error } = await query
     .order("mes_referencia", { ascending: false })
