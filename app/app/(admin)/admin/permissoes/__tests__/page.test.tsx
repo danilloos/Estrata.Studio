@@ -210,6 +210,17 @@ describe("/admin/permissoes — T-282", () => {
     expect(m[cab.indexOf("Apontador")]).toBe("—");
   });
 
+  it("campo: NC só vai para quem vê relatórios; o fiscal vê só a situação do laboratório do lote", () => {
+    render(<AdminPermissoesPage />);
+    const cab = screen.getAllByRole("columnheader").map((c) => c.textContent).slice(1);
+    const marcadosDa = (nome: RegExp) => {
+      const m = within(screen.getByRole("row", { name: nome })).getAllByRole("cell").slice(1).map((c) => c.textContent ?? "");
+      return USER_ROLES.filter((r) => m[cab.indexOf(ROLE_LABEL[r])] === "✓").sort();
+    };
+    expect(marcadosDa(/receber uma nc como responsável ou apoio/i)).toEqual([...PAPEIS_VER_RELATORIOS].sort());
+    expect(marcadosDa(/ver só a situação do laboratório de cada lote/i)).toEqual(["fiscal_usina"]);
+  });
+
   it("em tela estreita avisa que a tabela rola para o lado, e a primeira coluna fica fixa", () => {
     render(<AdminPermissoesPage />);
     const dica = screen.getByText("Role a tabela para o lado para ver todos os papéis.");

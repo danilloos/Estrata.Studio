@@ -59,6 +59,12 @@ function agregarTaxaNc(rows: readonly { nc_count: number | string | null; avalia
   return totalAvaliados > 0 ? Math.round((totalNc / totalAvaliados) * 10000) / 100 : null;
 }
 
+/** Resposta vazia no lugar da consulta da taxa de NC (quem não vê relatórios). */
+const SEM_LINHAS = Promise.resolve({
+  data: [] as { nc_count: number | string | null; avaliados: number | string | null }[],
+  error: null,
+});
+
 /**
  * KPIs da Home (substitui `KPI_MOCK`).
  *
@@ -73,7 +79,7 @@ function agregarTaxaNc(rows: readonly { nc_count: number | string | null; avalia
  * fica de fora — é contagem de bloqueios ativos AGORA, não um fluxo
  * mensal (ver doc de `HomeKpis`).
  */
-export async function getHomeKpis(obraId: string): Promise<HomeKpis> {
+export async function getHomeKpis(obraId: string, verRelatorios = true): Promise<HomeKpis> {
   const supabase = await createServerClient();
   const inicioAtual = inicioDoMesCorrente();
   const inicioAnterior = inicioDoMesAnterior();
@@ -103,8 +109,13 @@ export async function getHomeKpis(obraId: string): Promise<HomeKpis> {
       .select("id", { count: "exact", head: true })
       .or(escopo)
       .eq("status", "bloqueado"),
-    supabase.from("vw_kpi_taxa_nc").select("nc_count, avaliados").eq("obra_id", obraId).eq("mes", inicioAtual),
-    supabase.from("vw_kpi_taxa_nc").select("nc_count, avaliados").eq("obra_id", obraId).eq("mes", inicioAnterior),
+    // Campo: sem acesso a relatórios (fiscal da usina, apontador) a taxa de NC nem é consultada.
+    verRelatorios
+      ? supabase.from("vw_kpi_taxa_nc").select("nc_count, avaliados").eq("obra_id", obraId).eq("mes", inicioAtual)
+      : SEM_LINHAS,
+    verRelatorios
+      ? supabase.from("vw_kpi_taxa_nc").select("nc_count, avaliados").eq("obra_id", obraId).eq("mes", inicioAnterior)
+      : SEM_LINHAS,
   ]);
 
   if (lotesErr) logger.warn({ err: lotesErr }, "[home.getHomeKpis.lotesMes]");
@@ -138,6 +149,7 @@ export async function getHomeKpis(obraId: string): Promise<HomeKpis> {
     tendenciaVolumeCap: lotesOk ? calcularTendencia(atual.volumeT, anterior.volumeT) : undefined,
     tendenciaRap: lotesOk ? calcularTendencia(atual.rapMedioPct, anterior.rapMedioPct) : undefined,
     tendenciaNc: ncOk ? calcularTendencia(taxaNcPct, taxaNcPctAnterior) : undefined,
+    ...(verRelatorios ? {} : { semTaxaNc: true as const }),
   };
 }
 

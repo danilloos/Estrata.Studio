@@ -4,6 +4,10 @@ import { render, screen } from "@testing-library/react";
 /** T-281 G: bloco "Acessos desta obra" e aviso "Este acesso faz parte da obra …" na home. */
 const h = vi.hoisted(() => ({
   obraAtiva: "o1" as string | null,
+  verRelatorios: true,
+  podeVerRelatorios: vi.fn<(obra?: string | null) => Promise<boolean>>(),
+  getHomeKpis: vi.fn<(obra: string, ver?: boolean) => Promise<object>>(),
+  getObraNc: vi.fn<(obra: string, ver?: boolean) => Promise<object | null>>(),
   acessos: { acessos: [], principal: null } as {
     acessos: { id: string; nome: string; km: string | null; provisoria?: boolean }[];
     principal: { id: string; nome: string } | null;
@@ -12,20 +16,23 @@ const h = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/lib/auth", () => ({ getActiveObraId: async () => h.obraAtiva }));
+vi.mock("@/lib/auth", () => ({
+  getActiveObraId: async () => h.obraAtiva,
+  podeVerRelatorios: (obra?: string | null) => h.podeVerRelatorios(obra),
+}));
 vi.mock("@/lib/supabase-server", () => ({
   createServerClient: async () => ({
     from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { nome: "Obra 1" } }) }) }) }),
   }),
 }));
 vi.mock("@/lib/home/queries", () => ({
-  getHomeKpis: async () => ({}),
+  getHomeKpis: (obra: string, ver?: boolean) => h.getHomeKpis(obra, ver),
   getHomeCadeia: async () => [],
   getHomeAlertas: async () => [],
   getHomeTrechos: async () => [],
   getHomeAcessos: async () => h.acessos,
 }));
-vi.mock("@/lib/mapas/queries", () => ({ getObraNc: async () => null }));
+vi.mock("@/lib/mapas/queries", () => ({ getObraNc: (obra: string, ver?: boolean) => h.getObraNc(obra, ver) }));
 vi.mock("@/lib/tarefa/queries", () => ({ countTarefasAtivasUsuario: async () => 0 }));
 vi.mock("@/components/home/HomeMapFirst", () => ({ HomeMapFirst: () => <div data-testid="home-map-first" /> }));
 vi.mock("@/lib/obra/actions", () => ({ setActiveObraIdAction: vi.fn() }));
@@ -38,6 +45,10 @@ async function renderizar() {
 
 beforeEach(() => {
   h.obraAtiva = "o1";
+  h.verRelatorios = true;
+  h.podeVerRelatorios.mockReset().mockImplementation(async () => h.verRelatorios);
+  h.getHomeKpis.mockReset().mockResolvedValue({});
+  h.getObraNc.mockReset().mockResolvedValue(null);
   h.acessos = { acessos: [], principal: null };
 });
 
@@ -104,6 +115,29 @@ describe("/home — acessos (T-281 G)", () => {
     };
     await renderizar();
     expect(screen.getAllByText("Localização provisória")).toHaveLength(1);
+  });
+
+  it("campo: sem acesso a relatórios, a página pede os indicadores sem a taxa de NC", async () => {
+    h.verRelatorios = false;
+    await renderizar();
+    expect(h.podeVerRelatorios).toHaveBeenCalledWith("o1");
+    expect(h.getHomeKpis).toHaveBeenCalledWith("o1", false);
+  });
+
+  it("campo: o marcador do mapa é pedido sem a taxa de NC", async () => {
+    h.verRelatorios = false;
+    await renderizar();
+    expect(h.getObraNc).toHaveBeenCalledWith("o1", false);
+  });
+
+  it("quem vê relatórios: o marcador vem com a taxa", async () => {
+    await renderizar();
+    expect(h.getObraNc).toHaveBeenCalledWith("o1", true);
+  });
+
+  it("quem vê relatórios: os indicadores vêm com a taxa de NC", async () => {
+    await renderizar();
+    expect(h.getHomeKpis).toHaveBeenCalledWith("o1", true);
   });
 
   it("sem obra ativa: nada de acessos", async () => {

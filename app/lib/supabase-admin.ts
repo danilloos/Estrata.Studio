@@ -14,8 +14,9 @@ import { criarStorage } from "@/lib/neon/storage";
  * (`lib/db/sql-builder`). Usuários do Auth (convite, bloqueio, remoção) NÃO
  * passam por aqui: vivem em `lib/neon/auth-client` (admin do Neon Auth).
  *
- * Uso restrito à área `/admin` e às importações. Para tudo que RLS já
- * resolve, usar `createServerClient()`.
+ * Uso: área `/admin` e importações. Fora delas, leitura pelo dono só quando o chamador já provou o acesso
+ * pela RLS e só um resultado mínimo sai do servidor (hoje: `notificarNcCargaRetida` e a situação do laboratório
+ * do lote, `listFichasMediaDoLote`). Para tudo que a RLS já resolve, usar `createServerClient()`.
  */
 
 let sql: Sql | null = null;

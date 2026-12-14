@@ -1,6 +1,6 @@
 import { HomeMapFirst } from "@/components/home/HomeMapFirst";
 import { AcessosDaObra, AvisoAcesso, AvisoPacote } from "@/components/home/AcessosDaObra";
-import { getActiveObraId } from "@/lib/auth";
+import { getActiveObraId, podeVerRelatorios } from "@/lib/auth";
 import { createServerClient } from "@/lib/supabase-server";
 import { getHomeAcessos, getHomeAlertas, getHomeCadeia, getHomeKpis, getHomeTrechos } from "@/lib/home/queries";
 import { getObraNc } from "@/lib/mapas/queries";
@@ -26,14 +26,16 @@ export default async function HomePage() {
   }
 
   const supabase = await createServerClient();
+  // Campo: a taxa de NC é indicador de relatório; fiscal da usina e apontador não a recebem (nem a consulta roda).
+  const verRelatorios = await podeVerRelatorios(activeObraId);
   const [{ data: obra }, tarefasAtivas, kpis, cadeia, alertas, trechos, obraNc, acessos] = await Promise.all([
     supabase.from("obra").select("nome").eq("id", activeObraId).maybeSingle(),
     countTarefasAtivasUsuario(),
-    getHomeKpis(activeObraId),
+    getHomeKpis(activeObraId, verRelatorios),
     getHomeCadeia(activeObraId),
     getHomeAlertas(activeObraId),
     getHomeTrechos(activeObraId),
-    getObraNc(activeObraId),
+    getObraNc(activeObraId, verRelatorios),
     // T-281 G: acessos desta obra, ou a principal se a obra ativa é um acesso.
     getHomeAcessos(activeObraId),
   ]);

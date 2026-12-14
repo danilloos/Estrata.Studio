@@ -235,6 +235,7 @@ export function TarefaModal({
           <TarefaFormPanel
             action={ehCriacao ? createTarefaAction : updateTarefaAction}
             membros={membros}
+            ehNc={(ehCriacao ? origem?.origem_tipo : tarefa?.origem_tipo) === "nc"}
             origem={ehCriacao ? origem : null}
             tarefaId={ehCriacao ? undefined : (tarefa?.id ?? undefined)}
             tarefaInicial={

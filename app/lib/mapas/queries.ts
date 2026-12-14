@@ -21,11 +21,14 @@ function inicioDoMesCorrente(): string {
  * FEs/meses de `vw_kpi_taxa_nc` (soma de nc_count/avaliados, não média das
  * médias — evita distorcer o peso de meses/FEs com poucas fichas).
  */
-export async function getObraNc(obraId: string): Promise<MapaObraNc | null> {
+export async function getObraNc(obraId: string, verRelatorios = true): Promise<MapaObraNc | null> {
   const supabase = await createServerClient();
   const [{ data: obra, error: obraError }, { data: nc, error: ncError }] = await Promise.all([
     supabase.from("obra").select("id, nome, latitude, longitude").eq("id", obraId).maybeSingle(),
-    supabase.from("vw_kpi_taxa_nc").select("nc_count, avaliados").eq("obra_id", obraId),
+    // Campo: sem acesso a relatórios a taxa nem é consultada; o marcador da obra continua.
+    verRelatorios
+      ? supabase.from("vw_kpi_taxa_nc").select("nc_count, avaliados").eq("obra_id", obraId)
+      : Promise.resolve({ data: null, error: null }),
   ]);
 
   if (obraError || !obra) {
@@ -43,6 +46,7 @@ export async function getObraNc(obraId: string): Promise<MapaObraNc | null> {
     latitude: obra.latitude,
     longitude: obra.longitude,
     taxaNcPct: totalAvaliados > 0 ? Math.round((totalNc / totalAvaliados) * 10000) / 100 : null,
+    ...(verRelatorios ? {} : { semTaxa: true as const }),
   };
 }
 

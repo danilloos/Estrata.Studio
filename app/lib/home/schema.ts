@@ -1,4 +1,5 @@
 import type { StatusBadgeStatus } from "@/lib/domain/types";
+import type { MapaObraNc } from "@/lib/mapas/schema";
 import type { KpiCardProps, KpiTendencia } from "@/components/ui/KpiCard";
 import type { PendenciaOrigemTipo } from "@/lib/pendencia/schema";
 import type { SegmentoTipoPista } from "@/lib/segmento/schema";
@@ -32,6 +33,14 @@ export interface HomeKpis {
   tendenciaVolumeCap?: KpiTendencia;
   tendenciaRap?: KpiTendencia;
   tendenciaNc?: KpiTendencia;
+  /** Quem não vê relatórios (fiscal da usina, apontador): a taxa de NC nem é consultada e o cartão some. */
+  semTaxaNc?: true;
+}
+
+/** Texto do balão do marcador da obra no mapa; null = sem linha de taxa (quem não vê relatórios). */
+export function textoPopupNc(obraNc: MapaObraNc): string | null {
+  if (obraNc.semTaxa) return null;
+  return obraNc.taxaNcPct === null ? "Sem fichas avaliadas" : `${obraNc.taxaNcPct.toFixed(1)}% de não conformidade`;
 }
 
 export const HOME_KPIS_ZERO: HomeKpis = {
@@ -123,13 +132,17 @@ export function buildHomeKpiCards(
       unidade: "ativos",
       valorAnimado: kpis.lotesBloqueados,
     },
-    {
-      label: "Taxa de não conformidade",
-      value: kpis.taxaNcPct === null ? "—" : kpis.taxaNcPct.toLocaleString("pt-BR", { maximumFractionDigits: 1 }),
-      unidade: "%",
-      tendencia: inverterSemantica(kpis.tendenciaNc),
-      valorAnimado: kpis.taxaNcPct ?? undefined,
-    },
+    ...(kpis.semTaxaNc
+      ? []
+      : [
+          {
+            label: "Taxa de não conformidade",
+            value: kpis.taxaNcPct === null ? "—" : kpis.taxaNcPct.toLocaleString("pt-BR", { maximumFractionDigits: 1 }),
+            unidade: "%",
+            tendencia: inverterSemantica(kpis.tendenciaNc),
+            valorAnimado: kpis.taxaNcPct ?? undefined,
+          },
+        ]),
   ];
 
   if (!extras) return base;

@@ -4,6 +4,8 @@ export interface MapaObraNc {
   latitude: number | null;
   longitude: number | null;
   taxaNcPct: number | null;
+  /** Quem não vê relatórios (fiscal da usina, apontador): a taxa não foi consultada; o marcador não mostra taxa. */
+  semTaxa?: true;
 }
 
 export interface MapaUsinaProducao {

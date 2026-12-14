@@ -149,6 +149,31 @@ describe("getHomeKpis", () => {
     expect(kpis.tendenciaRap).toMatchObject({ direcao: "up" });
   });
 
+  it("campo: sem acesso a relatórios, a taxa de NC nem é consultada", async () => {
+    queue = {
+      lote_usinagem: [{ data: [{ quantidade_usinada_t: 100, teor_rap_aferido: 20 }] }, { data: [] }, { count: 1 }],
+      vw_kpi_taxa_nc: [{ data: [{ nc_count: 1, avaliados: 20 }] }, { data: [] }],
+    };
+    const kpis = await getHomeKpis(OBRA_ID, false);
+    expect(counters["vw_kpi_taxa_nc"]).toBeUndefined();
+    expect(kpis.semTaxaNc).toBe(true);
+    expect(kpis.taxaNcPct).toBeNull();
+    expect(kpis.tendenciaNc).toBeUndefined();
+    expect(kpis.volumeCapMesT).toBe(100);
+    expect(kpis.lotesBloqueados).toBe(1);
+  });
+
+  it("quem vê relatórios: a taxa de NC é consultada e não leva a marca semTaxaNc", async () => {
+    queue = {
+      lote_usinagem: [{ data: [] }, { data: [] }, { count: 0 }],
+      vw_kpi_taxa_nc: [{ data: [{ nc_count: 1, avaliados: 20 }] }, { data: [] }],
+    };
+    const kpis = await getHomeKpis(OBRA_ID, true);
+    expect(counters["vw_kpi_taxa_nc"]).toBe(2);
+    expect(kpis.semTaxaNc).toBeUndefined();
+    expect(kpis.taxaNcPct).toBe(5);
+  });
+
   it("sem lotes no mês anterior (base zero, atual > 0) → tendencia undefined, não +Infinity%", async () => {
     queue = {
       lote_usinagem: [{ data: [{ quantidade_usinada_t: 100, teor_rap_aferido: 20 }] }, { data: [] }, { count: 0 }],

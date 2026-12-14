@@ -8,6 +8,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const h = vi.hoisted(() => ({
   podeVerRelatorios: vi.fn<(obra?: string | null) => Promise<boolean>>(),
   calcularMediasLote: vi.fn(),
+  situacaoLaboratorioLote: vi.fn(),
+  podeFiscalizarUsina: vi.fn<(obra?: string | null) => Promise<boolean>>(),
   props: null as Record<string, unknown> | null,
 }));
 
@@ -17,12 +19,25 @@ vi.mock("@/lib/auth", () => ({
   podeEscrever: async () => false,
   podeGerirNc: async () => false,
   podeVerRelatorios: h.podeVerRelatorios,
+  podeFiscalizarUsina: h.podeFiscalizarUsina,
 }));
 vi.mock("@/lib/lote/detalhe/queries", () => ({
-  getLoteById: async () => ({ id: "lote-1", ticket: "T-1", teor_ligante_aferido: null, temperatura_mistura: null }),
+  getLoteById: async () => ({
+    id: "lote-1",
+    ticket: "T-1",
+    teor_ligante_aferido: null,
+    temperatura_mistura: null,
+    fp_calculado: 0.944,
+    fp_status: "aprovado",
+    fp_parametro_limitante: "grau_compactacao",
+    fp_calculado_em: "2026-12-01T10:00:00Z",
+  }),
   listAplicacoesByLote: async () => [],
 }));
-vi.mock("@/lib/lote/detalhe/media", () => ({ calcularMediasLote: h.calcularMediasLote }));
+vi.mock("@/lib/lote/detalhe/media", () => ({
+  calcularMediasLote: h.calcularMediasLote,
+  situacaoLaboratorioLote: h.situacaoLaboratorioLote,
+}));
 vi.mock("@/lib/limite_aceite/queries", () => ({ getLimiteEfetivo: vi.fn() }));
 vi.mock("@/lib/ficha/valores_projeto", () => ({ temperaturaAlvoDoTraco: vi.fn() }));
 vi.mock("../LoteDetalhe", () => ({
@@ -43,6 +58,8 @@ describe("/lotes/[id]: média do lote só para quem vê relatórios", () => {
   beforeEach(() => {
     h.props = null;
     h.podeVerRelatorios.mockReset();
+    h.podeFiscalizarUsina.mockReset().mockResolvedValue(true);
+    h.situacaoLaboratorioLote.mockReset().mockResolvedValue("aguardando");
     h.calcularMediasLote.mockReset().mockResolvedValue({
       medias: { teor: { estado: "conforme" }, espessura: { estado: "conforme" } },
       leituraFalhou: false,
@@ -55,6 +72,52 @@ describe("/lotes/[id]: média do lote só para quem vê relatórios", () => {
     expect(h.podeVerRelatorios).toHaveBeenCalledWith("obra-1");
     expect(h.calcularMediasLote).not.toHaveBeenCalled();
     expect(h.props?.mediasLote).toEqual([]);
+  });
+
+  it("fiscal da usina: recebe só a situação do laboratório (palavra), no lugar da média", async () => {
+    h.podeVerRelatorios.mockResolvedValue(false);
+    h.situacaoLaboratorioLote.mockResolvedValue("reprovado");
+    await abrir();
+    expect(h.situacaoLaboratorioLote).toHaveBeenCalledWith("obra-1", "lote-1");
+    expect(h.props?.situacaoLaboratorio).toBe("reprovado");
+    expect(h.props?.mediasLote).toEqual([]);
+  });
+
+  it("apontador (sem relatórios e sem ser fiscal da usina): nem a média nem a situação do laboratório", async () => {
+    h.podeVerRelatorios.mockResolvedValue(false);
+    h.podeFiscalizarUsina.mockResolvedValue(false);
+    await abrir();
+    expect(h.podeFiscalizarUsina).toHaveBeenCalledWith("obra-1");
+    expect(h.situacaoLaboratorioLote).not.toHaveBeenCalled();
+    expect(h.calcularMediasLote).not.toHaveBeenCalled();
+    expect(h.props?.situacaoLaboratorio).toBeUndefined();
+    expect(h.props?.mediasLote).toEqual([]);
+  });
+
+  it("sem relatórios: o fator de pagamento não chega ao componente (nem os campos fp_* no lote)", async () => {
+    h.podeVerRelatorios.mockResolvedValue(false);
+    await abrir();
+    expect(h.props?.ocultarFp).toBe(true);
+    const lote = h.props?.lote as Record<string, unknown>;
+    expect(lote.fp_calculado).toBeNull();
+    expect(lote.fp_status).toBeNull();
+    expect(lote.fp_parametro_limitante).toBeNull();
+    expect(lote.fp_calculado_em).toBeNull();
+    expect(JSON.stringify(h.props)).not.toMatch(/0\.944|grau_compactacao/);
+  });
+
+  it("quem vê relatórios: o fator de pagamento segue como era", async () => {
+    h.podeVerRelatorios.mockResolvedValue(true);
+    await abrir();
+    expect(h.props?.ocultarFp).toBeFalsy();
+    expect((h.props?.lote as Record<string, unknown>).fp_calculado).toBe(0.944);
+  });
+
+  it("quem vê relatórios: nada muda, a situação simples nem é pedida", async () => {
+    h.podeVerRelatorios.mockResolvedValue(true);
+    await abrir();
+    expect(h.situacaoLaboratorioLote).not.toHaveBeenCalled();
+    expect(h.props?.situacaoLaboratorio).toBeUndefined();
   });
 
   it("quem vê relatórios: calcula e mostra teor e espessura", async () => {

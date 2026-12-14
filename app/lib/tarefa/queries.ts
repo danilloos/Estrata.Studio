@@ -4,6 +4,7 @@ import { NOME_CURTO } from "@/lib/brand";
 import { createServerClient } from "@/lib/supabase-server";
 import { resolveTenantId } from "@/lib/tenant";
 import { requireUser } from "@/lib/auth";
+import { papelVeRelatorios } from "@/lib/admin/schema";
 import {
   efeitoDatasParaTransicao,
   filtroJanelaKanban,
@@ -25,6 +26,7 @@ import type {
 import { caminhoInternoOuNull } from "./schema";
 import { notificarAtribuicaoTarefa } from "@/lib/notifications/templates";
 import { translatePgError, type TarefaWriteResult } from "./_shared";
+import { atribuicaoNcRecusada } from "./nc/atribuicao";
 import { hojeLocal } from "@/lib/domain/format";
 
 /**
@@ -258,7 +260,7 @@ export async function listMembrosObra(
   if (!obra?.projeto_id) return [];
   const { data, error } = await supabase
     .from("projeto_membership")
-    .select("user_id, role, app_user!inner(nome, email)")
+    .select("user_id, role, app_user!inner(nome, email, is_tenant_admin)")
     .eq("projeto_id", obra.projeto_id as string)
     .order("nome", { foreignTable: "app_user", ascending: true });
   if (error) {
@@ -270,8 +272,8 @@ export async function listMembrosObra(
     user_id: string;
     role: string;
     app_user:
-      | { nome: string; email: string }
-      | Array<{ nome: string; email: string }>;
+      | { nome: string; email: string; is_tenant_admin?: boolean }
+      | Array<{ nome: string; email: string; is_tenant_admin?: boolean }>;
   }>;
   return rows.map((m) => {
     const u = Array.isArray(m.app_user) ? m.app_user[0] : m.app_user;
@@ -280,6 +282,8 @@ export async function listMembrosObra(
       nome: u?.nome ?? "",
       email: u?.email ?? "",
       role: m.role,
+      // Mesma regra de `podeVerRelatorios`: admin do cliente ou papel de PAPEIS_VER_RELATORIOS.
+      ve_relatorios: u?.is_tenant_admin === true || papelVeRelatorios(m.role),
     };
   });
 }
@@ -304,6 +308,13 @@ export async function createTarefa(args: {
   const tenantId = await resolveTenantId(supabase, criadoPor);
   if (!tenantId) {
     return { ok: false, error: "Não foi possível confirmar sua sessão. Atualize a página; se continuar, saia e entre novamente." };
+  }
+
+  // Campo: NC só vai para quem vê relatórios (tarefa comum não tem essa regra).
+  const uidsAtribuidos = [...values.responsaveis, ...values.apoios];
+  if (origem?.tipo === "nc" && uidsAtribuidos.length > 0) {
+    const recusa = atribuicaoNcRecusada(await listMembrosObra(obraId), uidsAtribuidos);
+    if (recusa) return { ok: false, error: recusa };
   }
 
   const payload = {
@@ -614,11 +625,19 @@ export async function updateTarefa(
 
   const { data: atual } = await supabase
     .from("tarefa")
-    .select("id, status, tenant_id, concluida_por")
+    .select("id, status, tenant_id, concluida_por, obra_id, origem_tipo")
     .eq("id", tarefaId)
     .maybeSingle();
   if (!atual) {
     return { ok: false, error: "Tarefa não encontrada ou sem permissão." };
+  }
+  // Campo: NC só vai para quem vê relatórios (tarefa comum não tem essa regra).
+  if (atual.origem_tipo === "nc") {
+    const recusa = atribuicaoNcRecusada(await listMembrosObra(atual.obra_id as string), [
+      ...values.responsaveis,
+      ...values.apoios,
+    ]);
+    if (recusa) return { ok: false, error: recusa };
   }
 
   const patch: Record<string, unknown> = {

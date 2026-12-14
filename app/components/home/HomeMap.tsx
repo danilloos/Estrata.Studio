@@ -6,7 +6,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { CHART_COLORS } from "@/lib/theme/chart-colors";
 import { corNc } from "@/lib/mapas/color";
 import { SEGMENTO_TIPO_PISTA_LABEL } from "@/lib/segmento/schema";
-import type { HomeAlerta, HomeSegmentoResumo, HomeTrecho } from "@/lib/home/schema";
+import { textoPopupNc, type HomeAlerta, type HomeSegmentoResumo, type HomeTrecho } from "@/lib/home/schema";
 import type { MapaObraNc } from "@/lib/mapas/schema";
 import { useAplicarBasemap, useBasemap, type BasemapId } from "@/lib/hooks/useBasemap";
 import { ChipCamada } from "@/components/mapas/ChipCamada";
@@ -340,10 +340,12 @@ function popupShell(): { root: HTMLDivElement; title: HTMLDivElement; body: HTML
 function buildNcPopup(obraNc: MapaObraNc): HTMLElement {
   const { root, title, body } = popupShell();
   title.textContent = obraNc.nome;
-  const linha = document.createElement("div");
-  linha.textContent =
-    obraNc.taxaNcPct === null ? "Sem fichas avaliadas" : `${obraNc.taxaNcPct.toFixed(1)}% de não conformidade`;
-  body.appendChild(linha);
+  const texto = textoPopupNc(obraNc);
+  if (texto) {
+    const linha = document.createElement("div");
+    linha.textContent = texto;
+    body.appendChild(linha);
+  }
   return root;
 }
 

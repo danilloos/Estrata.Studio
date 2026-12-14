@@ -1,6 +1,7 @@
 import "server-only";
 import { logger } from "@/lib/logger";
 import { createServerClient } from "@/lib/supabase-server";
+import { createAdminClient } from "@/lib/supabase-admin";
 import { requireUser } from "@/lib/auth";
 import { isLoteStatus, type LoteStatus } from "../status";
 import type { LoteAplicacaoVinculada, LoteDetalhe } from "../schema";
@@ -316,13 +317,21 @@ const DESVIO_POR_FE = {
  * banco devolve listas vazias (a média vira "não avaliada", sem derrubar a página).
  */
 export async function listFichasMediaDoLote(
-  loteId: string
+  loteId: string,
+  opcoes?: { comoDono?: { obraId: string } }
 ): Promise<{ teor: FichaMediaLote[]; espessura: FichaMediaLote[]; leituraFalhou: boolean }> {
-  const supabase = await createServerClient();
-  const { data, error } = await supabase
+  // `comoDono`: só para a etiqueta de situação de quem não vê relatórios (fiscal da usina). A conexão do dono
+  // não passa pela RLS; a trava é o lote e a obra que o chamador já provou acessíveis. O resultado nunca sai da
+  // camada do servidor: quem chama só repassa a palavra da situação.
+  const supabase = opcoes?.comoDono
+    ? (createAdminClient() as unknown as Awaited<ReturnType<typeof createServerClient>>)
+    : await createServerClient();
+  let consulta = supabase
     .from("ficha_en_saio")
     .select("id, codigo_exibicao, fe_code, status, data_coleta, resultado_calc")
-    .eq("lote_usinagem_id", loteId)
+    .eq("lote_usinagem_id", loteId);
+  if (opcoes?.comoDono) consulta = consulta.eq("obra_id", opcoes.comoDono.obraId);
+  const { data, error } = await consulta
     .in("fe_code", Object.keys(DESVIO_POR_FE))
     .in("status", [...MEDIA_LOTE_STATUS_ELEGIVEIS])
     .is("excluido_em", null)
