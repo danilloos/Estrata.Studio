@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Dropzone } from "@/components/ui/Dropzone";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { ANEXO_MAX_BYTES, MSG_IMPORTACAO_GRANDE } from "@/lib/sondagem/schema";
 import {
   analisarImportacaoAction,
   confirmarImportacaoAction,
@@ -39,6 +40,11 @@ export function ImportarSondagens() {
   const [estado, setEstado] = useState<Estado>({ fase: "inicial" });
 
   async function analisar(arquivo: File) {
+    // Acima disso o Next corta o corpo antes da action (HTTP 500): confere aqui, antes de enviar.
+    if (arquivo.size > ANEXO_MAX_BYTES) {
+      setEstado({ fase: "inicial", erro: MSG_IMPORTACAO_GRANDE });
+      return;
+    }
     setEstado({ fase: "analisando", arquivo });
     const fd = new FormData();
     fd.set("arquivo", arquivo);

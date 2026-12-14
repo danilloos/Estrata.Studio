@@ -48,6 +48,8 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
   // do admin do cliente e do gestor da obra (policy oe_manage, migration 0012); o caminhão só aceita
   // empreiteira habilitada e vigente (empreiteira_habilitada_para_mim, migration 0133).
   { acao: "Habilitar empreiteira na obra (vínculo com vigência)", permitido: { owner: true, admin: true, gestor: true } },
+  // P-01: cadastrar a empreiteira em si é só do admin do cliente (policy empreiteira_write, is_tenant_admin).
+  { acao: "Cadastrar empreiteira (só o admin do cliente)", permitido: { owner: true, admin: true } },
   { acao: "Registrar descarga", permitido: { owner: true, admin: true, gestor: true, apontador: true } },
   // T-250 fatia 6 (DECISÃO-90): pode_apontar (0127) registra, envia sem internet e informa o retorno da
   // carga recusada na pista; pode_conferir_descarga (0143) = gestor da obra ou admin.

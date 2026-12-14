@@ -62,7 +62,8 @@ export function NcFormPanel({
         </div>
         <div>
           <label htmlFor="nc-descricao" className={labelCls}>Descrição</label>
-          <textarea id="nc-descricao" name="descricao" rows={3} className={inputClsData} />
+          <textarea id="nc-descricao" name="descricao" rows={3} maxLength={2000} className={inputClsData} />
+          {fe("descricao") && <p className="mt-1 text-app-label text-status-block-text">{fe("descricao")}</p>}
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>

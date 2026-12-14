@@ -7,12 +7,14 @@ import { MSG_ACEITE_OBRIGATORIO } from "@/lib/lgpd/termos";
 // submit troca token + senha numa Server Action que já abre a sessão.
 const definirSenha = vi.fn();
 const push = vi.fn();
+const linkValido = vi.fn();
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push }),
 }));
 vi.mock("@/lib/neon/auth-actions", () => ({
   definirSenhaComTokenAction: (token: string, senha: string, aceite?: unknown) => definirSenha(token, senha, aceite),
+  linkSenhaValidoAction: (token: string) => linkValido(token),
 }));
 // T-269: o convite mostra a política do cliente que convidou.
 vi.mock("@/lib/lgpd/actions", () => ({
@@ -33,6 +35,7 @@ function abrirCom(url: string, modo?: "recuperacao" | "convite" | "restauracao")
 describe("NovaSenhaForm", () => {
   beforeEach(() => {
     definirSenha.mockReset();
+    linkValido.mockReset().mockResolvedValue(true);
     restaurar.mockReset();
     push.mockReset();
     vi.useRealTimers();
@@ -66,6 +69,15 @@ describe("NovaSenhaForm", () => {
   it("com token, recuperação mostra o form", async () => {
     abrirCom("/recuperar-senha/nova?token=tok-1");
     expect(await screen.findByLabelText("Nova senha")).toBeInTheDocument();
+  });
+
+  // P-11: o token é conferido (sem consumir) ao abrir a tela.
+  it("token já usado ou vencido: mostra o aviso e nenhum campo", async () => {
+    linkValido.mockResolvedValueOnce(false);
+    abrirCom("/convite?token=tok-usado", "convite");
+    expect(await screen.findByText(/link inválido ou expirado/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Nova senha")).toBeNull();
+    expect(linkValido).toHaveBeenCalledWith("tok-usado");
   });
 
   it("senha curta mostra erro sem chamar a action", async () => {

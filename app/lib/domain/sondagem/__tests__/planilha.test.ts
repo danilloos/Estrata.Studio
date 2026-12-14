@@ -183,6 +183,18 @@ describe("lerPlanilhaSondagens", () => {
     expect(lerPlanilhaSondagens(linhas.slice(0, 5)).problemas).toEqual([]);
   });
 
+  // P-15: data de execução fora de 1990..hoje+1 ano só avisa (não bloqueia o furo).
+  it.each(["01/01/1900", "31/12/2100"])("data de execução %s → aviso data_improvavel, furo entra", (d) => {
+    const r = lerPlanilhaSondagens([loca(2, { data_inicio: d })], { hoje: new Date("2026-12-14T12:00:00Z") });
+    expect(r.furos).toHaveLength(1);
+    expect(r.problemas).toEqual([expect.objectContaining({ nivel: "aviso", codigo: "data_improvavel" })]);
+  });
+
+  it("data de execução plausível não gera aviso", () => {
+    const r = lerPlanilhaSondagens([loca(2, { data_inicio: "03/02/2026" })], { hoje: new Date("2026-12-14T12:00:00Z") });
+    expect(r.problemas).toEqual([]);
+  });
+
   it("km genérico lista só os 10 primeiros códigos e conta o resto; km diferente não agrupa", () => {
     const linhas = Array.from({ length: 13 }, (_, i) => loca(i + 2, { codigo: `F${i}` }));
     const m = lerPlanilhaSondagens(linhas).problemas[0].mensagem;

@@ -43,6 +43,7 @@ export type CodigoImport =
   | "numero_ilegivel"
   | "km_ilegivel"
   | "data_ilegivel"
+  | "data_improvavel"
   | "utm_fora_da_faixa"
   | "fuso_ausente"
   | "furo_inexistente"
@@ -105,6 +106,8 @@ export interface OpcoesLeitura {
   unidades?: Iterable<string>;
   /** `chaveKm` dos pares rodovia+km (furos por km) que a concessão não tem na malha; vira erro por furo. */
   kmsSemMalha?: ReadonlySet<string>;
+  /** "Hoje" para o aviso de data improvável (teste fixa; padrão = agora). */
+  hoje?: Date;
 }
 
 // Faixas plausíveis — as MESMAS da função SQL de localização (mig 0097).
@@ -780,6 +783,18 @@ export function lerPlanilhaSondagens(linhas: LinhaBruta[], opcoes: OpcoesLeitura
       add({
         aba: "LOCA", linha: e.linha, furo: e.codigo, nivel: "erro", codigo: "km_sem_malha",
         mensagem: `${MENSAGEM_KM_SEM_MALHA} (${p.rodovia}, km ${formatDecimal(p.km, 3)}): cadastre a malha da concessão antes de importar este furo.`,
+      });
+    }
+  }
+
+  // --- Data de execução improvável (fora de 1990..hoje+1 ano): só avisa, o furo entra ---
+  const limiteMax = new Date((opcoes.hoje ?? new Date()).getTime() + 366 * 86_400_000).toISOString().slice(0, 10);
+  for (const e of entradas.values()) {
+    for (const [campo, d] of [["data_inicio", e.form?.data_inicio], ["data_fim", e.form?.data_fim]] as const) {
+      if (!d || (d >= "1990-01-01" && d <= limiteMax)) continue;
+      add({
+        aba: "LOCA", linha: e.linha, furo: e.codigo, nivel: "aviso", codigo: "data_improvavel",
+        mensagem: `${campo === "data_inicio" ? "Data de início" : "Data de fim"} ${d.split("-").reverse().join("/")} parece improvável (esperado entre 1990 e daqui a um ano): confira a planilha.`,
       });
     }
   }

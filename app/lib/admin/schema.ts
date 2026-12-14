@@ -290,7 +290,11 @@ export const etapaObraFormSchema = z.object({
 export type EtapaObraFormValues = z.infer<typeof etapaObraFormSchema>;
 
 export const projetoFormSchema = z.object({
-  nome: z.string().trim().min(2, "Nome obrigatório (mín. 2 caracteres)"),
+  nome: z
+    .string()
+    .trim()
+    .min(2, "Nome obrigatório (mín. 2 caracteres)")
+    .max(120, "Nome deve ter no máximo 120 caracteres."),
   codigo: z
     .string()
     .trim()

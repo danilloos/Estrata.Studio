@@ -536,6 +536,19 @@ describe("TRECHO_CADASTRO_SCHEMA", () => {
     expect(r.success).toBe(true);
   });
 
+  // P-14: a coluna é numeric(10,3); km absurdo caía no erro genérico do banco.
+  it.each(["km_inicial", "km_final"] as const)("rejeita %s acima do teto com frase própria", (campo) => {
+    const r = TRECHO_CADASTRO_SCHEMA.safeParse({ ...linearBase, [campo]: 1e308 });
+    expect(r.success).toBe(false);
+    if (!r.success) {
+      expect(r.error.issues.find((i) => i.path[0] === campo)?.message).toMatch(/no máximo 99\.999,999/);
+    }
+  });
+
+  it("P-14: trecho linear de 0 m segue aceito (o CHECK do banco é km_final >= km_inicial)", () => {
+    expect(TRECHO_CADASTRO_SCHEMA.safeParse({ ...linearBase, km_final: 42 }).success).toBe(true);
+  });
+
   it("rejeita linear sem km_final", () => {
     const { km_final: _km_final, ...rest } = linearBase;
     const r = TRECHO_CADASTRO_SCHEMA.safeParse(rest);
