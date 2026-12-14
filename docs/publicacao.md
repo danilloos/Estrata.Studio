@@ -73,7 +73,7 @@ Objetivo: provar que a imagem de produção sobe, atende o endereço configurado
 
 ## Primeira empresa e primeiro administrador
 
-Numa instalação nova o banco começa sem nenhuma empresa. O comando `npm run instalacao:criar` cria, numa só transação, a empresa, a primeira concessão, o login do administrador (sem senha), o usuário do aplicativo como administrador da empresa, o vínculo de administrador com a concessão e o registro de administrador da plataforma (o papel que cria as outras empresas depois, em `/admin/clientes`). Ele **não envia e-mail**: imprime um link de uso único, válido por 24 horas, para o administrador definir a senha em `/convite`.
+Numa instalação nova o banco começa sem nenhuma empresa. O comando `npm run instalacao:criar` cria, numa só transação, a empresa, a primeira concessão, o login do administrador (sem senha), o usuário do aplicativo como administrador da empresa, o vínculo de administrador com a concessão e, **só se a instalação ainda não tem nenhum administrador da plataforma ativo**, o registro de administrador da plataforma (o papel que cria as outras empresas depois, em `/admin/clientes`). Se já existe um, o administrador criado administra só a empresa e o comando diz isso na saída. Administrador da plataforma ativo é o que tem conta não cancelada e login não bloqueado. Ele **não envia e-mail**: imprime um link de uso único, válido por 24 horas, para o administrador definir a senha em `/convite`.
 
 Como rodá-lo está em [`instalacao.md`](instalacao.md) (caminho A, passo 7; caminho B, passo 8). Pré-condições:
 
@@ -87,13 +87,15 @@ Opções:
 | Opção | Efeito |
 |---|---|
 | `--dry-run` | Confere as pré-condições e mostra o que seria criado. Roda em transação somente leitura: não grava nada. |
-| `--forcar` | Permite criar outra empresa quando a instalação já tem administrador da plataforma. Sem ela, o comando recusa e manda usar `/admin/clientes`. |
+| `--forcar` | Permite criar outra empresa quando a instalação já tem administrador da plataforma. Sem ela, o comando recusa e manda usar `/admin/clientes`. Com ela, o administrador criado **não** ganha poder de plataforma; não existe opção que force essa concessão. |
 | `--novo-link` | Emite outro link para um administrador que ainda não definiu a senha (o link anterior deixa de valer). |
 
 Regras:
 
 - **Idempotente.** Repetir com os mesmos argumentos não altera nada, diz "Nada a fazer" e não imprime link novo (o link só aparece na criação do login). Uma rodada interrompida é completada: o que faltou é criado; um usuário que existe sem ser administrador vira administrador.
 - A empresa é identificada pelo `--slug`. Slug de outra empresa (nome diferente) é recusado, mesmo com `--forcar`. E-mail que já pertence a outra empresa é recusado.
+- Um segundo administrador da plataforma não se cria por este comando: quem já é administrador da plataforma concede o papel a outra pessoa da própria empresa, em `/admin/master-admins` (só para usuários da empresa de origem de quem concede).
+- Pela tela, `/admin/clientes` → "+ Nova concessão" pede também o nome e o e-mail de quem administra a empresa nova; essa pessoa recebe o convite e administra só a empresa. Se o e-mail já tem conta, o cliente não é criado.
 - Conta que já definiu a senha nunca recebe link por este comando; use "Esqueci a senha" na tela de login.
 - As linhas de auditoria dessas escritas ficam sem autor, como toda escrita pela conexão do dono.
 - As regras de validação (slug em minúsculas, números e hífen; e-mail; nomes com 2 caracteres ou mais) são as do cadastro pela tela.

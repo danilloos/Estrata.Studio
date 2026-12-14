@@ -53,6 +53,11 @@ export interface ConviteActionState extends AdminActionState {
   conviteLink?: string;
 }
 
+/** Falha de envio vira aviso + link para o admin copiar; sucesso não expõe o link. */
+export function resultadoConvite(enviado: boolean, actionLink: string): ConviteActionState {
+  return enviado ? { ok: true } : { ok: true, emailEnviado: false, conviteLink: actionLink };
+}
+
 export const NEGADO: AdminActionState = {
   ok: false,
   error: "Sem permissão para esta operação.",

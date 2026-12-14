@@ -92,6 +92,7 @@ export type Estado = {
   authUser: { id: string; senhaDefinida: boolean } | null;
   appUser: { tenantId: string; isTenantAdmin: boolean } | null;
   membership: { role: string } | null;
+  /** Administradores da plataforma ATIVOS: conta não cancelada e com login não bloqueado. */
   plataformaAdmins: number;
   ehPlataformaAdmin: boolean;
 };
@@ -103,7 +104,8 @@ export type Plano = {
   login: "criar" | "existe";
   appUser: "criar" | "existe" | "promover";
   membership: "criar" | "existe" | "corrigir";
-  plataforma: "criar" | "existe";
+  /** `nenhuma` = a instalação já tem administrador da plataforma: este usuário administra só a empresa. */
+  plataforma: "criar" | "existe" | "nenhuma";
   link: "emitir" | "ja-ativo" | "pendente-sem-link";
   /** Nenhuma linha nova nem alterada (o link emitido por `--novo-link` não conta). */
   semMudanca: boolean;
@@ -121,7 +123,7 @@ export function planejar(dados: DadosInstalacao, e: Estado, o: Opcoes): Plano {
   }
   if (!e.tenant && e.plataformaAdmins > 0 && !o.forcar) {
     recusas.push(
-      "Esta instalação já tem administrador da plataforma. Crie novas empresas por /admin/clientes; para criar outra por este comando, repita com --forcar.",
+      "Esta instalação já tem administrador da plataforma. Crie novas empresas por /admin/clientes; para criar outra por este comando, repita com --forcar (o administrador criado administra só a empresa, sem poder de plataforma).",
     );
   }
   if (e.authUser && !e.appUser) {
@@ -136,7 +138,8 @@ export function planejar(dados: DadosInstalacao, e: Estado, o: Opcoes): Plano {
   const login = e.authUser ? "existe" : "criar";
   const appUser: Plano["appUser"] = !e.authUser ? "criar" : e.appUser?.isTenantAdmin ? "existe" : "promover";
   const membership: Plano["membership"] = !e.membership ? "criar" : e.membership.role === "admin" ? "existe" : "corrigir";
-  const plataforma: Plano["plataforma"] = e.ehPlataformaAdmin ? "existe" : "criar";
+  // Poder de plataforma só na primeira instalação (nenhum administrador ativo). `--forcar` não muda isso.
+  const plataforma: Plano["plataforma"] = e.ehPlataformaAdmin ? "existe" : e.plataformaAdmins > 0 ? "nenhuma" : "criar";
 
   let link: Plano["link"];
   if (login === "criar") link = "emitir";
@@ -160,7 +163,7 @@ export function planejar(dados: DadosInstalacao, e: Estado, o: Opcoes): Plano {
     login === "existe" &&
     appUser === "existe" &&
     membership === "existe" &&
-    plataforma === "existe";
+    plataforma !== "criar";
   return plano;
 }
 
@@ -219,7 +222,11 @@ async function lerEstado(tx: Sql, dados: DadosInstalacao): Promise<Estado> {
       ? ((await tx`select role::text as role from public.projeto_membership
                     where user_id = ${auth.id} and projeto_id = ${projeto.id}`) as Linhas)
       : [];
-  const [{ n }] = (await tx`select count(*)::int as n from public.platform_admin`) as Linhas;
+  const [{ n }] = (await tx`select count(*)::int as n
+                              from public.platform_admin pa
+                              join public.app_user u on u.id = pa.id
+                              join neon_auth."user" a on a.id = pa.id
+                             where u.cancelada_em is null and a.banned is not true`) as Linhas;
   const [pa] = auth ? ((await tx`select 1 as x from public.platform_admin where id = ${auth.id}`) as Linhas) : [];
   return {
     tenant: tenant ? { id: tenant.id, nome: tenant.nome } : null,

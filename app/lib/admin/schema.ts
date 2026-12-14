@@ -161,6 +161,11 @@ export const criarTenantSchema = z.object({
   politica_qualidade_nome: optionalTrimmed(200),
   politica_qualidade_codigo: optionalTrimmed(60),
 });
+/** Cliente novo pela tela: os dados da empresa mais quem administra só ela (recebe o convite). */
+export const criarClienteSchema = criarTenantSchema.extend({
+  admin_nome: z.string().trim().min(2, "Nome obrigatório (mín. 2 caracteres)"),
+  admin_email: z.string().trim().email("E-mail inválido"),
+});
 export type CriarTenantValues = z.infer<typeof criarTenantSchema>;
 export type TenantFormValues = z.infer<typeof tenantFormSchema>;
 

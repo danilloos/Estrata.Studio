@@ -13,7 +13,7 @@ Palavras que o guia usa:
 
 - **Operador**: a empresa que opera a instalação e responde pelos dados perante a LGPD. Seus dados (razão social, CNPJ, contato) aparecem nos Termos de Serviço.
 - **Empresa** (ou cliente): uma empresa que usa o sistema. Uma instalação pode servir várias.
-- **Primeiro administrador**: a pessoa que administra a primeira empresa e a plataforma inteira.
+- **Primeiro administrador**: a pessoa que administra a primeira empresa e a plataforma inteira. As empresas seguintes têm cada uma o seu administrador, que administra só a própria empresa.
 
 ## Navegadores dos usuários
 
@@ -86,7 +86,7 @@ Todos os comandos rodam em `deploy/servidor-proprio/`, salvo onde dito o contrá
 
    Troque os valores pelos da sua empresa e do seu administrador. O `--slug` é o identificador da empresa: minúsculas, números e hífen. Na primeira vez este passo constrói a imagem de ferramentas, que leva alguns minutos.
 
-   Anote o link impresso e entregue-o ao administrador por canal seguro. Ele é uma credencial: não o grave em registro de execução. O comando é idempotente: repetir com os mesmos argumentos não altera nada e não imprime link novo. Para conferir antes sem gravar, acrescente `--dry-run`. Todas as opções e regras: [`publicacao.md`](publicacao.md#primeira-empresa-e-primeiro-administrador). Outras empresas se criam depois em `/admin/clientes`, pela tela.
+   Anote o link impresso e entregue-o ao administrador por canal seguro. Ele é uma credencial: não o grave em registro de execução. O comando é idempotente: repetir com os mesmos argumentos não altera nada e não imprime link novo. Para conferir antes sem gravar, acrescente `--dry-run`. Todas as opções e regras: [`publicacao.md`](publicacao.md#primeira-empresa-e-primeiro-administrador). Outras empresas se criam depois em `/admin/clientes`, pela tela: o formulário pede o nome e o e-mail de quem administra a empresa nova, e essa pessoa recebe o convite.
 
 8. Abra o link impresso no navegador. Na primeira vez em `https://localhost` o navegador avisa que o certificado não é confiável: é o certificado da autoridade local do proxy. Aceite o aviso. Defina a senha, aceite os termos e entre. Você chega à tela de escolha de obra.
 

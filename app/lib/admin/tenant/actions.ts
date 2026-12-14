@@ -1,13 +1,17 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createAdminClient } from "@/lib/supabase-admin";
+import { adminSql, createAdminClient } from "@/lib/supabase-admin";
+import { classificarErroBanco } from "@/lib/db/erro";
+import { CONVITE_TTL_HORAS, inserirTokenSenha } from "@/lib/neon/usuarios";
+import { notificarConvite } from "@/lib/notifications/templates";
+import { criarContaConvidada, montarLinkConvite, recusaPorContaCancelada } from "../usuario/convite";
 import { validarArquivoLogo } from "../logo";
 import { logger } from "@/lib/logger";
 import { validateAccent } from "@/lib/theme/accent";
 import { erroDeCampo } from "@/lib/form/field-errors";
-import { criarTenantSchema, tenantFormSchema } from "../schema";
-import { NEGADO, type AdminActionState } from "../_shared";
+import { criarClienteSchema, tenantFormSchema } from "../schema";
+import { NEGADO, resultadoConvite, type AdminActionState, type ConviteActionState } from "../_shared";
 import { autorizar, podeAdministrar } from "@/lib/auth";
 import { linhaNovoTenant } from "./linha";
 
@@ -153,33 +157,71 @@ export async function uploadLogoAction(
   return { ok: true };
 }
 
+/** Recusa que desfaz a transação de `criarTenantAction` (e vira a resposta da tela). */
+class RecusaCliente extends Error {
+  constructor(readonly estado: ConviteActionState) {
+    super("recusa");
+  }
+}
+
 /**
- * Cria uma nova concessão (tenant) — Task usuário 2026-08-22 #5, "criar
- * novos clientes (admin master)". Só platform_admin. Não cria o 1º usuário
- * admin junto — isso continua sendo o fluxo de convite já existente
- * (`convidarUsuarioAction`), que exige um projeto dentro do tenant primeiro.
- * Escopo deliberadamente mínimo (nome/slug/cnpj) — cor_acento/status/demais
- * campos ficam no default e são editáveis depois em `/admin/clientes/[id]`.
+ * Cria um cliente (tenant) e convida quem o administra — "criar novos clientes
+ * (admin master)". Só platform_admin. O administrador da empresa nasce como conta
+ * convidada com `is_tenant_admin` (nunca platform_admin) e SEM projeto: o papel de
+ * administrador do cliente não depende de `projeto_membership` (ele cria as
+ * concessões depois, em `/admin`).
+ *
+ * Empresa, conta e token de convite saem numa só transação (conexão do dono): e-mail
+ * que já tem conta, slug repetido ou falha no link desfazem tudo — nunca fica cliente
+ * sem administrador. O e-mail só sai depois do commit; sem motor de e-mail, o link
+ * volta para quem criou (`resultadoConvite`). A auditoria sai sem autor, como em toda
+ * escrita pela conexão do dono. cor_acento/status/demais campos ficam no default e
+ * são editáveis depois em `/admin/clientes/[id]`.
  */
-export async function criarTenantAction(input: unknown): Promise<AdminActionState> {
+export async function criarTenantAction(input: unknown): Promise<ConviteActionState> {
   const ctx = await autorizar();
   if (!ctx?.isPlatformAdmin) return NEGADO;
 
-  const parsed = criarTenantSchema.safeParse(input);
+  const parsed = criarClienteSchema.safeParse(input);
   if (!parsed.success) return erroDeCampo<AdminActionState>(parsed.error);
+  const { admin_nome, admin_email, ...empresa } = parsed.data;
 
-  const admin = createAdminClient();
-  const { error } = await admin.from("tenant").insert(linhaNovoTenant(parsed.data));
+  const recusa = await recusaPorContaCancelada(admin_email, "admin.criarTenantAction");
+  if (recusa) return { ok: false, error: recusa, fieldErrors: { admin_email: recusa } };
 
-  if (error) {
-    logger.error({ err: error }, "[admin.criarTenantAction]");
-    if ((error as { code?: string }).code === "23505") {
+  let link = "";
+  try {
+    await adminSql().begin(async (tx) => {
+      const [t] = await tx`insert into public.tenant ${tx(linhaNovoTenant(empresa))} returning id::text as id`;
+      const conta = await criarContaConvidada({
+        email: admin_email,
+        nome: admin_nome,
+        tenantId: t.id as string,
+        isTenantAdmin: true,
+        db: tx,
+      });
+      if (!conta.ok) {
+        throw new RecusaCliente({ ok: false, error: conta.error, fieldErrors: { admin_email: conta.error } });
+      }
+      link = montarLinkConvite(await inserirTokenSenha(tx, conta.userId, CONVITE_TTL_HORAS));
+    });
+  } catch (err) {
+    if (err instanceof RecusaCliente) return err.estado;
+    logger.error({ err }, "[admin.criarTenantAction]");
+    if (classificarErroBanco(err as { code?: string; message?: string }) === "duplicado") {
       return { ok: false, error: "Já existe uma concessão com este slug.", fieldErrors: { slug: "Slug já em uso." } };
     }
-    return { ok: false, error: "Falha ao criar a concessão. Tente novamente; se persistir, contate o suporte." };
+    return { ok: false, error: "Falha ao criar o cliente. Tente novamente; se persistir, contate o suporte." };
   }
 
+  const enviado = await notificarConvite({
+    email: admin_email,
+    tenantNome: empresa.nome,
+    actionLink: link,
+    nome: admin_nome,
+  });
+
   revalidatePath("/admin/clientes");
-  return { ok: true };
+  return resultadoConvite(enviado, link);
 }
 
