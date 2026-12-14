@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { NovaSenhaForm } from "../NovaSenhaForm";
+import { MSG_ACEITE_OBRIGATORIO } from "@/lib/lgpd/termos";
 
 // §Migracao-Neon §3: o link traz `?token=` de uso único emitido pelo app; o
 // submit troca token + senha numa Server Action que já abre a sessão.
@@ -144,6 +145,57 @@ describe("NovaSenhaForm", () => {
   it("T-259: recuperação de senha não mostra as caixas de aceite", async () => {
     abrirCom("/recuperar-senha/nova?token=tok-1");
     await screen.findByLabelText("Nova senha");
+    expect(screen.queryByLabelText(/declaro ter 18 anos/i)).not.toBeInTheDocument();
+  });
+
+  it("recuperação de conta que nunca definiu senha: o servidor exige o aceite e a tela passa a oferecer as caixas", async () => {
+    // Servidor decide: sem senha anterior e sem aceite, recusa com MSG_ACEITE_OBRIGATORIO sem gastar o token.
+    definirSenha.mockImplementation(async (_t: string, _s: string, aceite?: { politica: boolean; maior18: boolean }) =>
+      aceite?.politica && aceite?.maior18 ? { ok: true } : { ok: false, error: MSG_ACEITE_OBRIGATORIO }
+    );
+    abrirCom("/recuperar-senha/nova?token=tok-1");
+    await screen.findByLabelText("Nova senha");
+    fireEvent.change(screen.getByLabelText("Nova senha"), { target: { value: "senhagrande1" } });
+    fireEvent.change(screen.getByLabelText("Confirmar senha"), { target: { value: "senhagrande1" } });
+    fireEvent.click(screen.getByRole("button", { name: /salvar nova senha/i }));
+
+    // Sem a saída, o usuário ficaria com a mensagem e nenhuma caixa para marcar.
+    const politica = await screen.findByLabelText(/li e aceito a política de privacidade de acme rodovias/i);
+    expect(screen.getByRole("alert")).toHaveTextContent(MSG_ACEITE_OBRIGATORIO);
+
+    fireEvent.click(politica);
+    fireEvent.click(screen.getByLabelText(/declaro ter 18 anos ou mais/i));
+    fireEvent.click(screen.getByRole("button", { name: /salvar nova senha/i }));
+
+    await waitFor(() =>
+      expect(definirSenha).toHaveBeenLastCalledWith("tok-1", "senhagrande1", { politica: true, maior18: true })
+    );
+    expect(await screen.findByText(/senha alterada/i)).toBeInTheDocument();
+  });
+
+  it("recuperação oferecendo as caixas sem marcá-las não chama de novo a action", async () => {
+    definirSenha.mockResolvedValue({ ok: false, error: MSG_ACEITE_OBRIGATORIO });
+    abrirCom("/recuperar-senha/nova?token=tok-1");
+    await screen.findByLabelText("Nova senha");
+    fireEvent.change(screen.getByLabelText("Nova senha"), { target: { value: "senhagrande1" } });
+    fireEvent.change(screen.getByLabelText("Confirmar senha"), { target: { value: "senhagrande1" } });
+    fireEvent.click(screen.getByRole("button", { name: /salvar nova senha/i }));
+    await screen.findByLabelText(/declaro ter 18 anos ou mais/i);
+    expect(definirSenha).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: /salvar nova senha/i }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(MSG_ACEITE_OBRIGATORIO);
+    expect(definirSenha).toHaveBeenCalledTimes(1);
+  });
+
+  it("outro erro da action na recuperação não faz aparecer as caixas", async () => {
+    definirSenha.mockResolvedValue({ ok: false, error: "Este link expirou ou já foi usado. Peça um novo." });
+    abrirCom("/recuperar-senha/nova?token=tok-1");
+    await screen.findByLabelText("Nova senha");
+    fireEvent.change(screen.getByLabelText("Nova senha"), { target: { value: "senhagrande1" } });
+    fireEvent.change(screen.getByLabelText("Confirmar senha"), { target: { value: "senhagrande1" } });
+    fireEvent.click(screen.getByRole("button", { name: /salvar nova senha/i }));
+    await screen.findByRole("alert");
     expect(screen.queryByLabelText(/declaro ter 18 anos/i)).not.toBeInTheDocument();
   });
 

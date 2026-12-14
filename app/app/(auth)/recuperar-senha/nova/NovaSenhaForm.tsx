@@ -42,6 +42,10 @@ export function NovaSenhaForm({
   // T-259/T-269: no convite, o aceite da política do cliente e a declaração de 18+ são obrigatórios.
   const [aceite, setAceite] = useState<AceiteEstado>({ politica: false, maior18: false });
   const [clienteConvite, setClienteConvite] = useState<ClienteAceite | null>(null);
+  // Recuperação de conta que nunca definiu senha: só o servidor sabe (token → conta sem senha). Quando ele recusa
+  // por falta de aceite, a tela passa a oferecer as caixas; sem isso o usuário ficaria sem saída.
+  const [aceiteExigido, setAceiteExigido] = useState(false);
+  const pedeAceite = modo === "convite" || aceiteExigido;
   const [pending, setPending] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [sucesso, setSucesso] = useState(false);
@@ -77,7 +81,7 @@ export function NovaSenhaForm({
       return;
     }
 
-    if (modo === "convite" && !(aceite.politica && aceite.maior18)) {
+    if (pedeAceite && !(aceite.politica && aceite.maior18)) {
       setErro(MSG_ACEITE_OBRIGATORIO);
       return;
     }
@@ -86,8 +90,12 @@ export function NovaSenhaForm({
     try {
       const r = restauracao
         ? await restaurarContaComTokenAction(token ?? "", senha, nome.trim(), email.trim())
-        : await definirSenhaComTokenAction(token ?? "", senha, modo === "convite" ? aceite : undefined);
+        : await definirSenhaComTokenAction(token ?? "", senha, pedeAceite ? aceite : undefined);
       if (!r.ok) {
+        if (modo === "recuperacao" && !aceiteExigido && r.error === MSG_ACEITE_OBRIGATORIO && token) {
+          setAceiteExigido(true);
+          void clienteDoConviteAction(token).then(setClienteConvite).catch(() => setClienteConvite(null));
+        }
         setErro(r.error);
         return;
       }
@@ -233,7 +241,7 @@ export function NovaSenhaForm({
           placeholder="••••••••"
         />
 
-        {modo === "convite" && <AceiteTermos valor={aceite} onChange={setAceite} cliente={clienteConvite} disabled={pending} />}
+        {pedeAceite && <AceiteTermos valor={aceite} onChange={setAceite} cliente={clienteConvite} disabled={pending} />}
 
         {erro && (
           <p role="alert" data-error className="text-[12.5px] text-status-block-dot mb-3 -mt-3">
