@@ -28,7 +28,7 @@ export default async function ObrasLayout({ children }: { children: React.ReactN
     // O layout é o dono da altura da tela: a faixa do Master e o conteúdo
     // dividem os mesmos 100dvh. Os painéis usam `h-full`/`min-h-full`, nunca
     // `100dvh` — senão a faixa soma à altura e a página passa da tela.
-    <div className="flex flex-col h-[100dvh]">
+    <div className="flex flex-col h-dvh">
       <InactivityWatchdog />
       {pc?.isPlatformAdmin && (
         <div className="flex shrink-0 items-center gap-2.5 bg-support-buttercream text-forest-ink px-5 py-2.5">

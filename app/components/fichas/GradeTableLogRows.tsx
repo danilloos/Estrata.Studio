@@ -219,7 +219,7 @@ Nenhum registro ainda.
 {displayRows.map((row, rowIdx) => (
 <tr
 key={rowIdx}
-className="border-b border-subtle/40 hover:bg-parchment/20"
+className="border-b hover:bg-parchment/20"
 data-testid={`grade-table-log-rows-row-${campo.name}-${rowIdx}`}
 >
 {colunas.map((coluna) => {
@@ -254,7 +254,7 @@ parseCellInput(e.target.value, coluna.tipo)
 data-testid={`grade-table-log-rows-input-${campo.name}-${rowIdx}-${coluna.name}`}
 className={clsx(
 "w-full min-w-[90px] px-2 py-1 rounded font-sans text-[13px] text-forest-ink",
-"border bg-paper focus:outline-none focus:ring-2 focus:ring-accent-500/30",
+"border bg-paper focus:outline-hidden focus:ring-2 focus:ring-accent-500/30",
 severidade === "erro"
 ? "border-status-block-dot/60"
 : severidade === "alerta"

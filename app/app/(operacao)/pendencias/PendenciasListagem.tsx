@@ -93,7 +93,7 @@ export function PendenciasListagem({ rows, counts }: PendenciasListagemProps) {
               });
               router.push(`/minhas-tarefas?${params.toString()}`);
             }}
-            className="px-3 py-1.5 rounded-[7px] border border-subtle text-caption font-semibold text-forest-ink hover:bg-parchment transition-colors whitespace-nowrap"
+            className="px-3 py-1.5 rounded-sm border border-subtle text-caption font-semibold text-forest-ink hover:bg-parchment transition-colors whitespace-nowrap"
           >
             Delegar
           </button>

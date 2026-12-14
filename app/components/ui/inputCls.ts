@@ -23,7 +23,7 @@ import clsx from "clsx";
 export function inputCls(hasError: boolean): string {
   return clsx(
     "w-full px-3 py-2 border rounded-md text-app-body text-forest-ink",
-    "focus:outline-none focus:ring-1 focus:ring-accent-500 focus:border-accent-500 transition-colors",
+    "focus:outline-hidden focus:ring-1 focus:ring-accent-500 focus:border-accent-500 transition-colors",
     hasError ? "border-status-block-dot" : "border-subtle"
   );
 }
@@ -38,7 +38,7 @@ export function inputClsPaper(hasError: boolean): string {
     "bg-paper border rounded-md",
     "px-3 py-2 text-app-body text-forest-ink",
     "placeholder:text-lichen",
-    "focus:outline-none focus:ring-1 focus:ring-accent-500 focus:border-accent-500",
+    "focus:outline-hidden focus:ring-1 focus:ring-accent-500 focus:border-accent-500",
     "disabled:opacity-60",
     hasError ? "border-status-block-dot" : "border-input"
   );
@@ -51,7 +51,7 @@ export function inputClsPaper(hasError: boolean): string {
  * string diferente (`LimitesAceitePanel`, `NovaFichaWizard`, `TarefaFormPanel`)
  * ficam locais.
  */
-export const inputClsData = "mt-1 w-full px-3 py-2 rounded-input border border-data text-app-body focus:outline-none";
+export const inputClsData = "mt-1 w-full px-3 py-2 rounded-input border border-data text-app-body focus:outline-hidden";
 
 /** Mesma string de `inputClsData` + anel de foco (2 cópias: sondagens admin). */
-export const inputClsDataRing = "mt-1 w-full px-3 py-2 rounded-input border border-data text-app-body focus:outline-none focus:ring-1 focus:ring-accent-500";
+export const inputClsDataRing = "mt-1 w-full px-3 py-2 rounded-input border border-data text-app-body focus:outline-hidden focus:ring-1 focus:ring-accent-500";

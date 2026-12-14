@@ -261,7 +261,7 @@ export function AplicacaoCampoWizard({
               type="button"
               onClick={onUsarGpsAtual}
               disabled={gpsStatus === "buscando"}
-              className="w-full min-h-[56px] rounded-[7px] border border-forest-ink text-forest-ink font-bold text-[14px] disabled:opacity-60"
+              className="w-full min-h-[56px] rounded-sm border border-forest-ink text-forest-ink font-bold text-[14px] disabled:opacity-60"
               data-testid="wizard-gps-button"
             >
               {gpsStatus === "buscando" ? "Obtendo localização…" : "Usar GPS atual"}
@@ -406,7 +406,7 @@ export function AplicacaoCampoWizard({
         {/* Passo 4: Revisar */}
         {step === 3 && (
           <div className="space-y-4" data-testid="wizard-step-revisar">
-            <div className="rounded-[7px] border border-subtle p-3 space-y-1.5 text-[13px] text-forest-ink">
+            <div className="rounded-sm border border-subtle p-3 space-y-1.5 text-[13px] text-forest-ink">
               <RevisarLinha label="Trecho" valor={`${values.rodovia || "—"} km ${values.km_inicial ?? "—"}–${values.km_final ?? "—"}`} />
               <RevisarLinha label="GPS" valor={values.latitude && values.longitude ? `${values.latitude}, ${values.longitude}` : "não capturado"} />
               <RevisarLinha label="Data" valor={values.data_aplicacao || "—"} />
@@ -439,7 +439,7 @@ export function AplicacaoCampoWizard({
             <button
               type="button"
               onClick={onVoltar}
-              className="flex-1 min-h-[56px] rounded-[7px] border border-subtle text-forest-ink font-bold text-[14px]"
+              className="flex-1 min-h-[56px] rounded-sm border border-subtle text-forest-ink font-bold text-[14px]"
               data-testid="wizard-voltar"
             >
               Voltar
@@ -450,7 +450,7 @@ export function AplicacaoCampoWizard({
               key="avancar"
               type="button"
               onClick={onAvancar}
-              className="flex-1 min-h-[56px] rounded-[7px] bg-forest-ink text-parchment font-bold text-[14px]"
+              className="flex-1 min-h-[56px] rounded-sm bg-forest-ink text-parchment font-bold text-[14px]"
               data-testid="wizard-avancar"
             >
               Avançar
@@ -460,7 +460,7 @@ export function AplicacaoCampoWizard({
               key="salvar"
               type="submit"
               disabled={pending}
-              className="flex-1 min-h-[56px] rounded-[7px] bg-forest-ink text-parchment font-bold text-[14px] disabled:opacity-60"
+              className="flex-1 min-h-[56px] rounded-sm bg-forest-ink text-parchment font-bold text-[14px] disabled:opacity-60"
               data-testid="wizard-enviar"
             >
               {pending ? "Salvando…" : "Salvar aplicação"}
@@ -514,10 +514,10 @@ function RevisarLinha({ label, valor }: { label: string; valor: string }) {
 function wizardInputCls(hasError: boolean): string {
   return clsx(
     "block w-full min-h-[56px]",
-    "bg-white border rounded-[7px]",
+    "bg-white border rounded-sm",
     "px-3 py-2 text-[16px] text-forest-ink",
     "placeholder:text-lichen",
-    "focus:outline-none focus:ring-2 focus:ring-accent-500/30 focus:border-accent-500",
+    "focus:outline-hidden focus:ring-2 focus:ring-accent-500/30 focus:border-accent-500",
     "disabled:opacity-60",
     hasError ? "border-status-block-dot" : "border-subtle"
   );

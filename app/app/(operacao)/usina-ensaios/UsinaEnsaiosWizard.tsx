@@ -54,12 +54,12 @@ export interface FeOption {
 const STEPS = ["Usina", "NF-e e ensaio", "Revisar"] as const;
 
 const selectCls =
-  "w-full min-h-[48px] px-3 rounded-[7px] border border-input bg-paper text-[16px] text-forest-ink focus:outline-none focus:ring-2 focus:ring-accent-500/40 focus:border-accent-500";
+  "w-full min-h-[48px] px-3 rounded-sm border border-input bg-paper text-[16px] text-forest-ink focus:outline-hidden focus:ring-2 focus:ring-accent-500/40 focus:border-accent-500";
 const labelCls = "block text-app-label font-medium text-lichen mb-1";
 const btnVoltar =
-  "flex-1 min-h-[48px] rounded-[7px] border border-subtle text-[15px] font-bold text-forest-ink hover:bg-parchment transition-colors";
+  "flex-1 min-h-[48px] rounded-sm border border-subtle text-[15px] font-bold text-forest-ink hover:bg-parchment transition-colors";
 const btnAvancar =
-  "flex-1 min-h-[48px] rounded-[7px] bg-forest-ink text-parchment text-[15px] font-bold disabled:opacity-60 hover:bg-forest-ink-hover transition-colors";
+  "flex-1 min-h-[48px] rounded-sm bg-forest-ink text-parchment text-[15px] font-bold disabled:opacity-60 hover:bg-forest-ink-hover transition-colors";
 
 export function UsinaEnsaiosWizard({
   obraId,

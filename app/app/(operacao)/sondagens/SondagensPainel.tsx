@@ -17,7 +17,7 @@ import type { LinhasDaMalha } from "./malha";
 // maplibre só no browser (WebGL + worker).
 const SondagensMapa = dynamic(() => import("./SondagensMapa").then((m) => m.SondagensMapa), {
   ssr: false,
-  loading: () => <div className="h-[520px] rounded-card bg-forest-ink/[0.04]" aria-hidden />,
+  loading: () => <div className="h-[520px] rounded-card bg-forest-ink/4" aria-hidden />,
 });
 
 const MIN_FUROS_PERFIL = 2;

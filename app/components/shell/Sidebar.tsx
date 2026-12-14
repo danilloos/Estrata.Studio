@@ -300,7 +300,7 @@ export function Sidebar({
                             className={`relative flex items-center w-full min-h-11 lg:min-h-0 px-3 py-2.5 rounded-pill cursor-pointer transition-colors ${
                               isActive
                                 ? "text-forest-ink"
-                                : "text-parchment/85 hover:bg-white/[0.08] hover:text-parchment"
+                                : "text-parchment/85 hover:bg-white/8 hover:text-parchment"
                             }`}
                           >
                             {isActive && (

@@ -54,7 +54,7 @@ export function InfoPopover({ titulo, descricao, norma, url, className }: InfoPo
             role="tooltip"
             data-info-popover-card
             className={clsx(
-              "absolute left-0 top-[calc(100%+8px)] z-80",
+              "absolute left-0 top-[calc(100%+8px)]",
               "min-w-[240px] max-w-[320px]",
               "bg-paper border border-data rounded-card p-3.5 elev-lattice",
               "text-app-body text-forest-ink"

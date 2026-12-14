@@ -164,7 +164,7 @@ export function ContextSwitcher({
                   )}
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="block break-words">{o.nome}</span>
+                    <span className="block wrap-break-word">{o.nome}</span>
                     {o.acessoAvulso && <span className="block text-app-label font-normal text-lichen">Acesso</span>}
                     {o.km && (
                       <span
@@ -228,7 +228,7 @@ export function ContextSwitcher({
         ) : (
           <span
             aria-hidden
-            className="flex h-6 w-6 items-center justify-center rounded bg-forest-ink/8 text-[10px] font-bold text-forest-ink shrink-0"
+            className="flex h-6 w-6 items-center justify-center rounded text-[10px] font-bold text-forest-ink shrink-0"
           >
             {(tenantNome || "P").slice(0, 2).toUpperCase()}
           </span>
@@ -330,7 +330,7 @@ export function ContextSwitcher({
                           )}
                         >
                           <span className="min-w-0 flex-1">
-                            <span className="block break-words">{o.nome}</span>
+                            <span className="block wrap-break-word">{o.nome}</span>
                             {o.km && (
                               <span
                                 data-switcher-obra-km
@@ -366,7 +366,7 @@ export function ContextSwitcher({
                                   )}
                                 >
                                   <span className="min-w-0 flex-1">
-                                    <span className="block break-words">{a.nome}</span>
+                                    <span className="block wrap-break-word">{a.nome}</span>
                                     <span className="block truncate text-app-label font-normal text-lichen">
                                       {linhaAcessoPacote(a)}
                                     </span>
@@ -411,7 +411,7 @@ export function ContextSwitcher({
                             )}
                           >
                             <span className="min-w-0 flex-1">
-                              <span className="block break-words">{a.nome}</span>
+                              <span className="block wrap-break-word">{a.nome}</span>
                               <span className="block truncate text-app-label font-normal text-lichen">
                                 {linhaAcessoPacote(a)}
                               </span>

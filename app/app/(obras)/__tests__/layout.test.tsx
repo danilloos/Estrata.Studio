@@ -71,7 +71,7 @@ describe("layout (obras) — seletor de cliente do Master (T-209b)", () => {
     render(await ObrasLayout({ children: <p>conteúdo</p> }));
     const area = screen.getByTestId("obras-conteudo");
     const tela = area.parentElement as HTMLElement;
-    expect(tela).toHaveClass("flex", "flex-col", "h-[100dvh]");
+    expect(tela).toHaveClass("flex", "flex-col", "h-dvh");
     expect(tela).toContainElement(screen.getByTestId("seletor"));
     expect(area).toHaveClass("flex-1", "min-h-0", "overflow-y-auto");
     expect(area).toContainElement(screen.getByText("conteúdo"));

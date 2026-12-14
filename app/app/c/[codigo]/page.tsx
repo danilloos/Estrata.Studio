@@ -36,7 +36,7 @@ export default async function TicketPublicoPage({ params }: { params: Promise<{ 
           Consultar outro código
         </Link>
       </p>
-      <LinksLegais className="!text-forest-ink" politicaHref={r.ok ? `/c/${r.ticket.codigo}/privacidade` : undefined} />
+      <LinksLegais className="text-forest-ink!" politicaHref={r.ok ? `/c/${r.ticket.codigo}/privacidade` : undefined} />
     </main>
   );
 }

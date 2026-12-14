@@ -117,7 +117,7 @@ describe("TicketTelaCheia", () => {
     expect(container.contains(tela)).toBe(false);
     expect(tela.parentElement).toBe(document.body);
     // Acima da faixa "Sem conexão" (ConnectivityPortal, z-[60]) — passe visual 5, D1.
-    expect(tela.className).toContain("z-[70]");
+    expect(tela.className).toContain("z-70");
   });
 
   it("retida ou cancelada: sem Compartilhar nem Enviar ao motorista (carga não liberada)", () => {

@@ -131,7 +131,7 @@ export function AplicacaoToolbar({
                 usinaId: e.target.value === "" ? null : e.target.value,
               })
             }
-            className="bg-paper border border-input rounded-md px-2.5 py-1.5 text-app-body text-forest-ink focus:outline-none focus:ring-1 focus:ring-accent-500"
+            className="bg-paper border border-input rounded-md px-2.5 py-1.5 text-app-body text-forest-ink focus:outline-hidden focus:ring-1 focus:ring-accent-500"
           >
             <option value="">Todas</option>
             {usinas.map((u) => (

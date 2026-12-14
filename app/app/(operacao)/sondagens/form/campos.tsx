@@ -21,7 +21,7 @@ export function campoCls(erro: boolean, numerico = false): string {
 export function celulaCls(erro: boolean, numerico = false): string {
   return clsx(
     "w-full px-2 py-1.5 border rounded-md text-app-cell text-forest-ink bg-paper",
-    "focus:outline-none focus:ring-1 focus:ring-accent-500 focus:border-accent-500",
+    "focus:outline-hidden focus:ring-1 focus:ring-accent-500 focus:border-accent-500",
     ALVO_TOQUE,
     numerico && "font-mono tnum text-right",
     erro ? "border-status-block-dot" : "border-subtle"

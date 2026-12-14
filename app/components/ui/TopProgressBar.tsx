@@ -34,7 +34,7 @@ export function TopProgressBar() {
       aria-hidden
       data-testid="top-progress-bar"
       data-active={loading ? "true" : "false"}
-      className="fixed top-0 left-0 h-[3px] bg-accent-500 z-[200] ease-out"
+      className="fixed top-0 left-0 h-[3px] bg-accent-500 z-200 ease-out"
       style={{
         width: `${pct}%`,
         opacity: visible ? 1 : 0,

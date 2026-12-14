@@ -156,7 +156,7 @@ export function QrScanner({
             type="button"
             onClick={parar}
             data-testid="qr-btn-parar"
-            className="px-4 py-2 rounded-[7px] border border-subtle text-[14px] font-bold text-forest-ink hover:bg-parchment transition-colors"
+            className="px-4 py-2 rounded-sm border border-subtle text-[14px] font-bold text-forest-ink hover:bg-parchment transition-colors"
           >
             Parar câmera
           </button>
@@ -165,7 +165,7 @@ export function QrScanner({
             type="button"
             onClick={iniciar}
             data-testid="qr-btn-iniciar"
-            className="px-5 py-3 rounded-[7px] bg-forest-ink text-parchment text-[15px] font-bold hover:bg-forest-ink-hover transition-colors"
+            className="px-5 py-3 rounded-sm bg-forest-ink text-parchment text-[15px] font-bold hover:bg-forest-ink-hover transition-colors"
           >
             📷 Escanear QR do ticket
           </button>

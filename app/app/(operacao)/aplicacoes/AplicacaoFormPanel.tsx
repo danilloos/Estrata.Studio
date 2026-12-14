@@ -150,7 +150,7 @@ ctaLabel="+ Nova aplicação"
             ref={erroRef}
             tabIndex={-1}
             role="alert"
-            className="bg-status-block-bg text-status-block-text text-app-body rounded-md px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-status-block-dot"
+            className="bg-status-block-bg text-status-block-text text-app-body rounded-md px-3 py-2 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-status-block-dot"
             data-testid="aplicacao-form-server-error"
           >
             {serverError}

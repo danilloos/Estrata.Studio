@@ -480,7 +480,7 @@ export function PontosColetaPanel({
 
           <CamadasSection jazidaId={jazidaId} ponto={selected} />
 
-          <div className="space-y-2">
+          <div className="flex flex-col gap-2">
             <h4 className="font-display text-app-body text-forest-ink">
               Fotos de campo
             </h4>

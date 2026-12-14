@@ -64,7 +64,7 @@ export function AcessosDaObra({ acessos, titulo = "Acessos desta obra" }: Acesso
         {acessos.map((a) => (
           <li key={a.id} className="flex items-center justify-between gap-3 py-2">
             <span className="min-w-0">
-              <span className="block break-words text-app-body text-forest-ink">{a.nome}</span>
+              <span className="block wrap-break-word text-app-body text-forest-ink">{a.nome}</span>
               {a.km && <span className="block truncate font-mono text-app-label text-lichen">{a.km}</span>}
               {a.provisoria && (
                 <span className="mt-0.5 inline-block rounded-badge bg-status-draft-bg px-2 py-0.5 text-app-label font-medium text-status-draft-text">

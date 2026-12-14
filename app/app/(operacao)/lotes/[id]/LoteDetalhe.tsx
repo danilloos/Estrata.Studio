@@ -123,7 +123,7 @@ export function LoteDetalhe({
           label={lote.ticket}
           size={120}
           ariaLabel={`QR Code do lote ${lote.ticket}`}
-          className="shadow-sm"
+          className="shadow-xs"
         />
       </header>
 

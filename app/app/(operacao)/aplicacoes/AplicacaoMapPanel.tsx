@@ -43,7 +43,7 @@ export function AplicacaoMapPanel({ geojson }: AplicacaoMapPanelProps) {
             className="absolute inset-0 flex items-center justify-center pointer-events-none z-20"
             data-testid="aplicacao-map-empty"
           >
-            <div className="bg-paper/95 backdrop-blur border border-subtle rounded-md px-4 py-3 text-center elev-lattice max-w-sm">
+            <div className="bg-paper/95 backdrop-blur-sm border border-subtle rounded-md px-4 py-3 text-center elev-lattice max-w-sm">
               <p className="text-app-body font-semibold text-forest-ink mb-1">
                 Sem aplicações no filtro atual
               </p>

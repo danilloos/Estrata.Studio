@@ -35,7 +35,7 @@ export function DetailField({
       <dd
         className={clsx(
           "font-sans font-semibold text-forest-ink text-app-body",
-          multiline && "whitespace-pre-wrap break-words"
+          multiline && "whitespace-pre-wrap wrap-break-word"
         )}
         title={title}
       >

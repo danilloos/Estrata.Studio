@@ -51,7 +51,7 @@ function textoNa(na: ResumoFuro["na"]): string {
 function Dado({ rotulo, children }: { rotulo: string; children: ReactNode }) {
   return (
     <div className="flex gap-2">
-      <dt className="w-[7.5rem] shrink-0 text-app-label text-lichen">{rotulo}</dt>
+      <dt className="w-30 shrink-0 text-app-label text-lichen">{rotulo}</dt>
       <dd className="min-w-0 text-app-label text-forest-ink">{children}</dd>
     </div>
   );

@@ -41,7 +41,7 @@ export function AceiteForm({ cliente }: { cliente: ClienteAceite | null }) {
         <button
           type="submit"
           disabled={pending}
-          className="w-full py-3 rounded-[7px] bg-forest-ink text-white text-[14px] font-bold disabled:opacity-70"
+          className="w-full py-3 rounded-sm bg-forest-ink text-white text-[14px] font-bold disabled:opacity-70"
         >
           {pending ? "Salvando…" : "Continuar"}
         </button>

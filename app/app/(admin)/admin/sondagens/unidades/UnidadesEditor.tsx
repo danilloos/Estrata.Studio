@@ -172,7 +172,7 @@ export function UnidadesEditor({ projetoId, unidades }: Props) {
       ) : (
         <DndContext sensors={sensores} collisionDetection={closestCenter} onDragEnd={aoSoltar}>
           <SortableContext items={lista.map((u) => u.id)} strategy={verticalListSortingStrategy}>
-            <ol className="mt-2 divide-y divide-[color:var(--border-data,#d7dedb)]" data-testid="unidades-lista">
+            <ol className="mt-2 divide-y divide-(--border-data,#d7dedb)" data-testid="unidades-lista">
               {lista.map((u, i) => (
                 <Linha
                   key={u.id}

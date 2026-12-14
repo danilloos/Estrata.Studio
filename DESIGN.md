@@ -1,6 +1,6 @@
 # DESIGN.md — Guia visual do Estrata.Studio
 
-> Fonte dos valores: `app/app/globals.css` e `app/tailwind.config.ts`. Escopo: só tema claro, celular nas telas de campo, movimento sóbrio. Este arquivo é o resumo operacional para conferência de telas.
+> Fonte dos valores: `app/app/globals.css` (variáveis e bloco `@theme`). Escopo: só tema claro, celular nas telas de campo, movimento sóbrio. Este arquivo é o resumo operacional para conferência de telas.
 
 ## Princípios
 
@@ -12,7 +12,7 @@
 
 ## Cores
 
-Tokens em `app/app/globals.css` (canais RGB) e `app/tailwind.config.ts`. Nenhuma cor fora desta lista.
+Tokens em `app/app/globals.css` (canais RGB e bloco `@theme`). Nenhuma cor fora desta lista.
 
 | Token | HEX | Uso |
 |---|---|---|

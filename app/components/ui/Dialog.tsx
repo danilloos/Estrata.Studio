@@ -103,9 +103,9 @@ export function ConfirmDialog({
             silencioso desde a criação. Entrada agora em CSS puro (globals
             @keyframes), curva lattice: overlay fade 150ms, painel assenta
             220ms (propriedade `scale` compõe com os translate de centro). */}
-        <RadixDialog.Overlay className="fixed inset-0 bg-forest-ink/40 z-[90] animate-overlay-enter" />
+        <RadixDialog.Overlay className="fixed inset-0 bg-forest-ink/40 z-90 animate-overlay-enter" />
         <RadixDialog.Content
-          className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[91] w-[420px] max-w-[92vw] rounded-card bg-paper p-6 elev-lattice animate-panel-enter"
+          className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-91 w-[420px] max-w-[92vw] rounded-card bg-paper p-6 elev-lattice animate-panel-enter"
           data-confirm-dialog
         >
           <div className="flex items-start gap-2.5 mb-2">

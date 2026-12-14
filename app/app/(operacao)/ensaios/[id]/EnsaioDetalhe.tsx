@@ -250,7 +250,7 @@ function Referencia({ ensaio, refLink }: ReferenciaProps) {
               Memória de cálculo
             </h3>
             <pre
-              className="text-app-label text-forest-ink font-mono whitespace-pre-wrap break-words bg-parchment rounded p-3"
+              className="text-app-label text-forest-ink font-mono whitespace-pre-wrap wrap-break-word bg-parchment rounded p-3"
               data-testid="ensaio-detalhe-resultado-metadata"
             >
               {JSON.stringify(ensaio.resultado_metadata, null, 2)}
