@@ -30,15 +30,18 @@ Todas as variáveis de ambiente estão em [`docs/configuracao.md`](docs/configur
 
 | Camada | Tecnologia |
 |---|---|
-| Aplicativo | Next.js 15 (App Router), React 18, TypeScript 5, Tailwind 3 |
-| Validação e formulários | zod, react-hook-form |
+| Aplicativo | Next.js 16 (App Router), React 19, TypeScript 7, Tailwind 4 (tokens visuais em `app/app/globals.css`) |
+| Validação e formulários | zod 4, react-hook-form |
+| Gráficos | recharts 3 |
+| Planilhas | SheetJS 0.20.3, empacotado em `app/vendor/` (o pacote do npm parou na 0.18.5) e exceljs |
+| Navegadores | Chrome ou Edge 111, Safari 16.4, Firefox 128 ou mais novos (exigência do Tailwind 4); em navegador mais antigo o sistema mostra um aviso na tela |
 | Banco | Postgres 17 com PostGIS; isolamento entre clientes por RLS |
 | Acesso a dados | API compatível com PostgREST, com o token do usuário |
 | Login | Better Auth (cookie httpOnly, token verificado com `jose`) |
 | Arquivos | Armazenamento compatível com S3 |
 | E-mail | SMTP ou Resend |
-| Erros e logs | `pino`; Sentry opcional |
-| Testes | Vitest e a suíte SQL de acesso (`db/tests/`) |
+| Erros e logs | `pino`; Sentry 11 opcional |
+| Testes | Vitest 5 e a suíte SQL de acesso (`db/tests/`) |
 
 ## Como verificar uma mudança
 
@@ -61,7 +64,7 @@ O GitHub roda essas verificações em cada pull request (`.github/workflows/veri
 |---|---|
 | `app/` | Aplicativo Next.js: `app/` (rotas), `components/`, `lib/` (domínio, auth, banco, arquivos), `scripts/` |
 | `auth/` | Serviço de login do servidor próprio (Better Auth) |
-| `db/migrations/` | Migrations SQL; hoje só `0001_base.sql`; a próxima é `0176` |
+| `db/migrations/` | Migrations SQL; hoje `0001_base.sql` e `0176_ver_relatorios.sql`; a próxima é `0177` |
 | `db/bootstrap/` | Chão de plataforma: papéis, esquemas `auth` e `storage`, extensões |
 | `db/tools/` | `migrate.sh`, que aplica o chão e as migrations pendentes |
 | `db/tests/` | Suíte SQL de acesso entre clientes e teste do `migrate.sh` |

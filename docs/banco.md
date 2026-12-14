@@ -8,6 +8,7 @@ Postgres 17 com PostGIS. Em instalação: o do serviço contratado ou o contêin
 |---|---|---|
 | `db/bootstrap/00_plataforma_shim.sql` | Chão de plataforma: papéis `anon`, `authenticated`, `service_role`, `authenticator`; esquemas `auth`, `storage`, `extensions`; funções `auth.uid()`, `auth.jwt()`, `auth.role()`; tabelas mínimas `auth.users`, `storage.buckets`, `storage.objects`; extensões `pgcrypto`, `uuid-ossp` e `postgis` | Sempre antes das migrations; é idempotente |
 | `db/migrations/0001_base.sql` | O banco do aplicativo: extensões `btree_gist` e `pg_trgm`, o esquema `public` completo (tabelas, tipos, funções, gatilhos, políticas de acesso, permissões), as políticas de `storage.objects`, as linhas de referência e os privilégios padrão | Uma vez, em banco novo |
+| `db/migrations/0176_ver_relatorios.sql` | "Ver relatórios" da matriz de permissões no banco: políticas restritivas de leitura sobre fichas de ensaio, indicadores de qualidade e o quadro de não conformidades, e as funções `pode_ver_relatorios` e `pode_ver_relatorios_obra_ids` | Uma vez, depois da base |
 
 O chão fica separado porque, num provedor gerenciado, os papéis, o login e o armazenamento vêm da plataforma dele. O shim só os imita onde o provedor não os dá (servidor próprio, banco local, banco de teste).
 
@@ -31,7 +32,8 @@ O script precisa de `psql` no `PATH` (versão 17 de preferência; a 16 funciona 
 
 ### Numeração e registro
 
-- A base é `0001_base.sql`. As migrations seguintes começam em `0176` e seguem sem lacuna: `0176`, `0177`, `0178`...
+- A base é `0001_base.sql`. A primeira migration depois dela tem de ser a `0176` (já existe: `0176_ver_relatorios.sql`) e as seguintes seguem sem lacuna: `0177`, `0178`... A próxima a criar é a `0177`.
+- Regra de aplicação: o script lê a pasta em ordem e aplica só as versões que o registro do banco ainda não tem. Em banco novo aplica a `0001` e a `0176`. Em banco que já tem a `0001`, aplica só a `0176` e as seguintes.
 - Versões `0002` a `0175` são uma faixa reservada. Um arquivo nessa faixa faz o script abortar sempre ("faixa reservada").
 - Versão repetida na pasta ou lacuna na sequência: o script aborta.
 - Versão registrada no banco com nome diferente do arquivo: o script aborta e mostra os dois nomes. Nenhuma migration é aplicada.
@@ -62,15 +64,15 @@ migrate: dry-run: nada será aplicado nem gravado.
 migrate: dry-run: 0 migration(s) seriam aplicada(s).
 ```
 
-Com uma migration `0176_x.sql` na pasta, aparece também `→ 0176_x (dry-run: seria aplicada)` e a última linha diz `1 migration(s)`. Num banco montado pela numeração anterior, aparece ainda a linha `base considerada aplicada`. Qualquer aborto é motivo para parar e não aplicar.
+Com uma migration pendente (por exemplo `0177_x.sql`), aparece também `→ 0177_x (dry-run: seria aplicada)` e a última linha diz `1 migration(s)`. Num banco montado pela numeração anterior, aparece ainda a linha `base considerada aplicada`. Qualquer aborto é motivo para parar e não aplicar.
 
-## Como criar a migration 0176 e as seguintes
+## Como criar a próxima migration (`0177` e as seguintes)
 
-1. Crie `db/migrations/0176_<assunto>.sql` (a seguinte é `0177`, e assim por diante). Número sequencial, sem pular, sem editar migration já aplicada, nunca na faixa `0002`–`0175`.
+1. Crie `db/migrations/0177_<assunto>.sql` (a seguinte é `0178`, e assim por diante). Número sequencial, sem pular, sem editar migration já aplicada, nunca na faixa `0002`–`0175`.
 2. Escreva SQL idempotente quando for razoável (`if not exists`). Sem comentário de histórico: diga só o que o objeto faz.
 3. Toda função nova que uma política ou o aplicativo chama precisa de `grant execute ... to authenticated` na própria migration. Objeto novo nasce sem `SELECT` para `anon` e sem `EXECUTE` para `PUBLIC` (privilégios padrão da base).
 4. Tabela nova de cliente: `tenant_id`, `enable row level security`, política de leitura e de escrita, e casos novos na suíte de acesso (próxima seção).
-5. Lista de valores que também existe no código (CHECK, enum): crie ou atualize o teste de paridade (veja `docs/desenvolvimento.md`). Os testes leem `db/migrations/0001_base.sql` pelo helper `app/lib/__tests__/base_sql.ts`; se uma migration 0176+ redefinir a lista, aponte o teste para ela.
+5. Lista de valores que também existe no código (CHECK, enum): crie ou atualize o teste de paridade (veja `docs/desenvolvimento.md`). Os testes leem `db/migrations/0001_base.sql` pelo helper `app/lib/__tests__/base_sql.ts`; se uma migration `0176` ou posterior redefinir a lista, aponte o teste para ela (modelo: `app/lib/__tests__/ver_relatorios_paridade_sql.test.ts`, que lê a `0176`).
 6. Rode o banco local do zero e a suíte de acesso (`CONTRIBUTING.md`).
 
 ## Suíte de acesso (RLS)
