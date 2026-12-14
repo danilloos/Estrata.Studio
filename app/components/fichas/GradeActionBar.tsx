@@ -11,8 +11,8 @@
  * 2. Validar — form `novoStatus=validado` (justificativa ≥20 chars, 2026-08-29).
  * 3. Repetir — form `novoStatus=repetido` (justificativa ≥20 chars).
  * 4. Descartar — form `novoStatus=descartado` (justificativa ≥20 chars).
- * 5. Exportar Excel — `<Link>` para `/api/fichas/[id]/export?format=xlsx`.
- * 6. Exportar PDF — `<Link>` para `/api/fichas/[id]/export?format=pdf`.
+ * 5. Exportar Excel — `<a>` comum (não `<Link>`: o prefetch executaria a rota) para `/api/fichas/[id]/export?format=xlsx`.
+ * 6. Exportar PDF — `<a>` comum para `/api/fichas/[id]/export?format=pdf`.
  * 7. Ver histórico  — toggle `<GradeHistoricoModal>`.
  *
  * **Visibilidade condicional (spec §6.5.5):**
@@ -38,7 +38,6 @@
  */
 
 import { useCallback, useState, type FormEvent } from "react";
-import Link from "next/link";
 import clsx from "clsx";
 import {
 FICHA_ACAO_LABEL,
@@ -245,7 +244,7 @@ className="flex flex-wrap items-center gap-2 max-w-full"
 data-testid="grade-action-bar-export-group"
 >
 {excelDisponivel && (
-<Link
+<a
 href={`/api/fichas/${fichaId}/export?format=xlsx`}
 className={clsx(
 "px-3 py-2.5 min-h-11 rounded-md text-app-body font-semibold",
@@ -256,9 +255,9 @@ data-testid="grade-action-export-xlsx"
 download
 >
 Exportar Excel
-</Link>
+</a>
 )}
-<Link
+<a
 href={`/api/fichas/${fichaId}/export?format=pdf`}
 className={clsx(
 "px-3 py-2.5 min-h-11 rounded-md text-app-body font-semibold",
@@ -269,7 +268,7 @@ data-testid="grade-action-export-pdf"
 download
 >
 Exportar PDF
-</Link>
+</a>
 <button
 type="button"
 onClick={() => setHistoricoOpen(true)}
