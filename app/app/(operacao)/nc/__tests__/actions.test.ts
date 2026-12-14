@@ -5,6 +5,7 @@ import type { NcCard } from "@/lib/tarefa/nc/queries";
 const podeEscrever = vi.fn();
 const podeMoverNc = vi.fn();
 const podeGerirNc = vi.fn();
+const podeVerRelatorios = vi.fn();
 const getNc = vi.fn();
 const salvarCamposNc = vi.fn();
 const moverEtapaNc = vi.fn();
@@ -19,6 +20,7 @@ vi.mock("@/lib/auth", () => ({
   podeEscrever: (o: unknown) => podeEscrever(o),
   podeMoverNc: (id: unknown) => podeMoverNc(id),
   podeGerirNc: (o: unknown) => podeGerirNc(o),
+  podeVerRelatorios: (o: unknown) => podeVerRelatorios(o),
 }));
 vi.mock("@/lib/tarefa/nc/queries", () => ({
   getNc: (id: unknown) => getNc(id),
@@ -43,7 +45,7 @@ function nc(over: Partial<NcCard> = {}): NcCard {
 }
 
 beforeEach(() => {
-  for (const f of [podeEscrever, podeMoverNc, podeGerirNc]) f.mockReset().mockResolvedValue(true);
+  for (const f of [podeEscrever, podeMoverNc, podeGerirNc, podeVerRelatorios]) f.mockReset().mockResolvedValue(true);
   getNc.mockReset().mockResolvedValue(nc());
   salvarCamposNc.mockReset().mockResolvedValue({ ok: true, id: ID });
   moverEtapaNc.mockReset().mockResolvedValue({ ok: true, id: ID });
@@ -67,6 +69,14 @@ describe("ocorrenciasNcAction (DECISÃO-82)", () => {
   it("4b-c: erro na leitura chega como erro (não lista vazia)", async () => {
     listOcorrenciasNc.mockResolvedValue({ ok: false });
     expect(await ocorrenciasNcAction(ID)).toEqual({ ok: false });
+  });
+
+  it("P-04: quem não vê relatórios na obra da NC (fiscal, apontador) recebe lista vazia, sem ler ocorrências", async () => {
+    podeVerRelatorios.mockResolvedValue(false);
+    listOcorrenciasNc.mockClear();
+    expect(await ocorrenciasNcAction(ID)).toEqual({ ok: true, itens: [] });
+    expect(podeVerRelatorios).toHaveBeenCalledWith(OBRA);
+    expect(listOcorrenciasNc).not.toHaveBeenCalled();
   });
 });
 

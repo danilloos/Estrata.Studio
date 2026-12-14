@@ -48,7 +48,7 @@
  * ("administra" = admin do cliente ou Master, mesma regra do `requireAdmin`;
  * "plataforma" = só Master), passado a `menuDoPapel`.
  */
-import { USER_ROLES, type UserRole } from "@/lib/admin/schema";
+import { USER_ROLES, papelVeRelatorios, type UserRole } from "@/lib/admin/schema";
 
 export type NavGroupKey =
   | "plataforma"
@@ -79,6 +79,11 @@ export interface NavItem {
   acesso?: keyof NavAcesso;
   /** Só a rota exata marca o item ativo (`/admin` não pode marcar `/admin/...`). */
   exato?: boolean;
+  /**
+   * P-04: tela de relatório ("Ver relatórios" da matriz). Só aparece para papel que vê relatórios
+   * (`papelVeRelatorios`, a mesma regra de `podeVerRelatorios` na página e do banco).
+   */
+  relatorio?: true;
 }
 
 export const NAV_GROUP_ORDER: NavGroupKey[] = [
@@ -115,12 +120,12 @@ const GESTAO = ["owner", "admin", "gestor"] as const;
 export const NAV_ITEMS: NavItem[] = [
   // Acompanhar — visão consolidada e indicadores.
   { href: "/home", label: "Visão geral", group: "acompanhar", papeis: [...GESTAO, "leitor"] },
-  { href: "/qualidade", label: "Indicadores", group: "acompanhar", papeis: [...GESTAO, "leitor"] },
+  { href: "/qualidade", label: "Indicadores", group: "acompanhar", papeis: [...GESTAO, "leitor"], relatorio: true },
   { href: "/mapas", label: "Mapas", group: "acompanhar", papeis: [...GESTAO, "leitor"] },
   // Fazer agora — filas de trabalho. "Pendências" vira aba de Tarefas (passo
   // seguinte do T-275); a rota /pendencias segue valendo por endereço.
   { href: "/minhas-tarefas", label: "Tarefas", group: "fazer_agora", papeis: [...GESTAO, "operador"] },
-  { href: "/nc", label: "Não conformidades", group: "fazer_agora", papeis: [...GESTAO, "operador"] },
+  { href: "/nc", label: "Não conformidades", group: "fazer_agora", papeis: [...GESTAO, "operador"], relatorio: true },
   // Usina.
   { href: "/nfe", label: "Notas fiscais", group: "usina", papeis: [...GESTAO, "operador"] },
   { href: "/lotes", label: "Usinagem", group: "usina", papeis: [...GESTAO, "operador", "fiscal_usina"] },
@@ -135,7 +140,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/producao", label: "Produção", group: "pista", papeis: [...GESTAO, "operador"] },
   // Laboratório. "Controle Tecnológico" (/fichas/nova) sai do menu: vira o
   // botão "Nova ficha" em passo seguinte.
-  { href: "/fichas", label: "Fichas de ensaio", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor"] },
+  { href: "/fichas", label: "Fichas de ensaio", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor"], relatorio: true },
   { href: "/ensaios", label: "Ensaios", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor"] },
   { href: "/estudos", label: "Estudos e dosagem", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor"] },
   { href: "/dimensionamento", label: "Dimensionamento", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor"] },
@@ -196,7 +201,8 @@ export function menuDoPapel(
     items: NAV_ITEMS.filter(
       (item) =>
         item.group === key &&
-        (item.acesso ? acesso[item.acesso] : item.papeis.includes(efetivo))
+        (item.acesso ? acesso[item.acesso] : item.papeis.includes(efetivo)) &&
+        (!item.relatorio || papelVeRelatorios(efetivo))
     ),
   })).filter((group) => group.items.length > 0);
 }

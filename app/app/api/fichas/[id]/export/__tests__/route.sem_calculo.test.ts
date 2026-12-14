@@ -14,6 +14,8 @@ vi.mock("@/lib/supabase-server", () => ({
   createServerClient: async () => ({
     auth: { getUser: async () => ({ data: { user: { id: "u1" } } }) },
     from: () => ({ select: () => ({ maybeSingle: async () => ({ data: { nome: "T", logo_url: null } }) }) }),
+    // P-04: a rota pergunta pode_ver_relatorios antes de ler a ficha; aqui o papel vê relatórios.
+    rpc: async () => ({ data: true, error: null }),
   }),
 }));
 vi.mock("@/lib/ficha/queries", () => ({ getFichaById: async () => h.ficha }));

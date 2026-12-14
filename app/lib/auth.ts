@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { createServerClient } from "./supabase-server";
 import type { UserContext } from "./ficha/status";
 import { ehLocalizacaoAcesso, type LocalizacaoAcesso } from "./domain/obra/localizacao";
+import { papelVeRelatorios } from "./admin/schema";
+import { classificarErroBanco } from "./db/erro";
 
 /**
  * Helpers de autenticação server-side + contexto de obra ativa.
@@ -389,6 +391,55 @@ export async function podeEscrever(obraId?: string | null): Promise<boolean> {
     return false;
   }
   return Boolean(data);
+}
+
+/** Frase da exportação recusada (HTTP 403) a quem não vê relatórios (P-04). */
+export const SEM_ACESSO_RELATORIOS =
+  "Seu papel nesta obra não dá acesso a relatórios (fichas de ensaio, indicadores e não conformidades).";
+
+/**
+ * P-04 (decisão do dono, 2026-12-14): "Ver relatórios" — fichas de ensaio, indicadores de qualidade e
+ * quadro de NC. Admin do cliente, ou papel de `PAPEIS_VER_RELATORIOS` na obra (fiscal da usina e
+ * apontador não). Espelha `pode_ver_relatorios` (migration 0176), que as políticas de leitura usam.
+ * Página, exportação, action e menu usam esta regra (SEC-5 item 4). Sem obra ou com erro na RPC, nega.
+ * Banco ainda sem a 0176 (o app sobe antes da migration): a mesma regra pelo papel cadastrado.
+ */
+export async function podeVerRelatorios(obraId?: string | null): Promise<boolean> {
+  const obra = obraId ?? (await getActiveObraId());
+  if (!obra) return false;
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("pode_ver_relatorios", { p_obra: obra });
+  if (!error) return Boolean(data);
+  if (classificarErroBanco(error) !== "funcao_inexistente") {
+    logger.warn({ err: error }, "[auth.podeVerRelatorios]");
+    return false;
+  }
+  const { data: admin } = await supabase.rpc("is_tenant_admin");
+  if (admin) return true;
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const { data: o } = await supabase.from("obra").select("projeto_id").eq("id", obra).maybeSingle();
+  const projetoId = (o as { projeto_id?: string } | null)?.projeto_id;
+  if (!user || !projetoId) return false;
+  const { data: m } = await supabase
+    .from("projeto_membership")
+    .select("role")
+    .eq("projeto_id", projetoId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  return papelVeRelatorios((m as { role?: string } | null)?.role);
+}
+
+/**
+ * Topo das páginas de relatório. Sem obra ativa válida, vai para `/obras` (`requireActiveObra`); quem não
+ * vê relatórios nela volta para `/home`, o mesmo destino do `requireAdmin` nas telas da administração.
+ * Devolve a obra ativa.
+ */
+export async function exigirVerRelatorios(): Promise<string> {
+  const obra = await requireActiveObra();
+  if (!(await podeVerRelatorios(obra))) redirect("/home");
+  return obra;
 }
 
 /**
