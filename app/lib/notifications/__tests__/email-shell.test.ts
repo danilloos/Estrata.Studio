@@ -1,5 +1,11 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { renderEmailShell } from "../email-shell";
+import { renderEmailShell as renderizar } from "../email-shell";
+
+// A moldura passou a devolver { html, text } e a exigir pré-cabeçalho e motivo (identidade dos e-mails).
+// Estes testes antigos seguem valendo; só mudou a forma da chamada (`.html` e os dois campos novos).
+const OBRIGATORIOS = { preheader: "Resumo.", motivo: "Motivo do aviso." };
+const renderEmailShell = (p: Omit<Parameters<typeof renderizar>[0], "preheader" | "motivo">) =>
+  renderizar({ ...OBRIGATORIOS, ...p }).html;
 
 describe("renderEmailShell", () => {
   it("inclui título, parágrafos e o endosso padrão", () => {
@@ -28,14 +34,12 @@ describe("renderEmailShell", () => {
     expect(html).toContain("Acessar");
   });
 
-  it("rodapé customizado substitui o default", () => {
-    const html = renderEmailShell({
-      titulo: "X",
-      paragrafos: ["Y"],
-      rodape: "Rodapé customizado",
-    });
+  // Mudança de propósito: o rodapé não é mais substituível. A assinatura do produto é fixa, e o que muda por
+  // e-mail é o motivo (por que a pessoa recebeu) e o cliente.
+  it("o motivo entra no rodapé e a assinatura do produto fica sempre", () => {
+    const html = renderizar({ ...OBRIGATORIOS, titulo: "X", paragrafos: ["Y"], motivo: "Rodapé customizado" }).html;
     expect(html).toContain("Rodapé customizado");
-    expect(html).not.toContain("Estrata.Studio by vdc.studio");
+    expect(html).toContain("Estrata.Studio by vdc.studio");
   });
 
   it("não usa CSS var — só hex literal (clientes de e-mail não suportam var())", () => {
@@ -49,8 +53,8 @@ describe("renderEmailShell", () => {
     // O endereço vem de NEXT_PUBLIC_APP_URL no import; em dev/teste o padrão é http://localhost:3000.
     vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://app.exemplo.com.br");
     vi.resetModules();
-    const { renderEmailShell } = await import("../email-shell");
-    const html = renderEmailShell({ titulo: "X", paragrafos: ["Y"] });
+    const { renderEmailShell: renderNovo } = await import("../email-shell");
+    const { html } = renderNovo({ ...OBRIGATORIOS, titulo: "X", paragrafos: ["Y"] });
     const img = html.match(/<img [^>]*>/)?.[0] ?? "";
     expect(img).toMatch(/src="https:\/\/[^"]+\/brand\/pavicycle-studio-lockup\.png"/);
     expect(img).toContain('alt="Estrata.Studio"');

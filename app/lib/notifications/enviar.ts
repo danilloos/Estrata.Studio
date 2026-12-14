@@ -55,6 +55,8 @@ export interface SystemEmailInput {
   to: string;
   subject: string;
   html: string;
+  /** Alternativa em texto puro (vem de `renderEmailShell`). Vai nos dois motores quando existe. */
+  text?: string;
 }
 
 export type MotorEmail = "resend" | "smtp";
@@ -121,6 +123,7 @@ export async function sendSystemEmail(input: SystemEmailInput): Promise<boolean>
         to: input.to,
         subject: input.subject,
         html: input.html,
+        ...(input.text ? { text: input.text } : {}),
         ...(replyTo ? { reply_to: replyTo } : {}),
       }),
       signal: AbortSignal.timeout(RESEND_TIMEOUT_MS),

@@ -1,0 +1,519 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`e-mail acesso-bloqueado > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Seu acesso foi bloqueado</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f7f6f2;color:#001f1f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#f7f6f2;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">Um administrador bloqueou o seu acesso.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f7f6f2" style="width:100%;background-color:#f7f6f2">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #e0dcd3;border-radius:14px">
+<tr><td bgcolor="#f7f6f2" style="padding:20px 28px;background-color:#f7f6f2;border-bottom:2px solid #001f1f;border-radius:14px 14px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Estrata.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#001f1f">
+</td></tr>
+<tr><td style="padding:28px 28px 12px">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px"><tr><td style="padding:4px 12px;border:1px solid #B3352E;border-radius:22px;background-color:#ffffff;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;font-weight:600;line-height:1.3;color:#8E2A24"><span aria-hidden="true">✕</span> Acesso bloqueado</td></tr></table><h1 style="margin:0 0 16px;font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:500;color:#001f1f">Seu acesso foi bloqueado</h1>
+<p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">Um administrador bloqueou o seu acesso ao Estrata.Studio. Você não consegue entrar até o acesso voltar.</p><p style="margin:0 0 10px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#5c7070">Se você acha que foi um engano, fale com o administrador do seu cliente.</p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #e0dcd3">
+<p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Você recebeu este aviso porque um administrador mudou o acesso da sua conta.</p>
+<p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Estrata.Studio by vdc.studio</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail acesso-restaurado > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Seu acesso foi restaurado</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f7f6f2;color:#001f1f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#f7f6f2;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">Um administrador restaurou o seu acesso.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f7f6f2" style="width:100%;background-color:#f7f6f2">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #e0dcd3;border-radius:14px">
+<tr><td bgcolor="#f7f6f2" style="padding:20px 28px;background-color:#f7f6f2;border-bottom:2px solid #001f1f;border-radius:14px 14px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Estrata.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#001f1f">
+</td></tr>
+<tr><td style="padding:28px 28px 12px">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px"><tr><td style="padding:4px 12px;border:1px solid #19B9B4;border-radius:22px;background-color:#ffffff;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;font-weight:600;line-height:1.3;color:#003d3d"><span aria-hidden="true">✓</span> Acesso restaurado</td></tr></table><h1 style="margin:0 0 16px;font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:500;color:#001f1f">Seu acesso foi restaurado</h1>
+<p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">Um administrador restaurou o seu acesso ao Estrata.Studio. Você já pode entrar.</p><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 14px"><tr><td align="center" bgcolor="#001f1f" style="border-radius:29px;background-color:#001f1f"><a href="http://localhost:3000/login" style="display:inline-block;padding:14px 28px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#f7f6f2;text-decoration:none;border-radius:29px">Entrar</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Se o botão não abrir, copie este endereço no navegador:<br/><span style="font-family:'IBM Plex Mono',Menlo,Consolas,'Courier New',monospace;word-break:break-all">http://localhost:3000/login</span></p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #e0dcd3">
+<p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Você recebeu este aviso porque um administrador mudou o acesso da sua conta.</p>
+<p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Estrata.Studio by vdc.studio</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail atribuicao-tarefa > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Você recebeu uma tarefa</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f7f6f2;color:#001f1f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#f7f6f2;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">Bruno Lima designou você como responsável da tarefa Revisar ficha de compactação.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f7f6f2" style="width:100%;background-color:#f7f6f2">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #e0dcd3;border-radius:14px">
+<tr><td bgcolor="#f7f6f2" style="padding:20px 28px;background-color:#f7f6f2;border-bottom:2px solid #001f1f;border-radius:14px 14px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Estrata.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#001f1f">
+</td></tr>
+<tr><td style="padding:28px 28px 12px">
+<h1 style="margin:0 0 16px;font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:500;color:#001f1f">Você recebeu uma tarefa</h1>
+<p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f"><strong>Bruno Lima</strong> designou você como <strong>responsável</strong> da tarefa <strong>Revisar ficha de compactação</strong>.</p><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 14px"><tr><td align="center" bgcolor="#001f1f" style="border-radius:29px;background-color:#001f1f"><a href="http://localhost:3000/minhas-tarefas?tarefa=t-1" style="display:inline-block;padding:14px 28px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#f7f6f2;text-decoration:none;border-radius:29px">Abrir tarefa</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Se o botão não abrir, copie este endereço no navegador:<br/><span style="font-family:'IBM Plex Mono',Menlo,Consolas,'Courier New',monospace;word-break:break-all">http://localhost:3000/minhas-tarefas?tarefa=t-1</span></p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #e0dcd3">
+<p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Você recebeu este aviso porque foi designado a uma tarefa.</p>
+<p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Estrata.Studio by vdc.studio</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail convite > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Você recebeu um convite</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f7f6f2;color:#001f1f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#f7f6f2;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">Cliente Teste convidou você. Defina sua senha em até 24 horas.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f7f6f2" style="width:100%;background-color:#f7f6f2">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #e0dcd3;border-radius:14px">
+<tr><td bgcolor="#f7f6f2" style="padding:20px 28px;background-color:#f7f6f2;border-bottom:2px solid #001f1f;border-radius:14px 14px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Estrata.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#001f1f">
+</td></tr>
+<tr><td style="padding:28px 28px 12px">
+<h1 style="margin:0 0 16px;font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:500;color:#001f1f">Você recebeu um convite</h1>
+<p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f"><strong>Cliente Teste</strong> convidou você para usar o Estrata.Studio.</p><p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">Você terá acesso ao projeto <strong>Obra Norte</strong> como <strong>Gestor</strong>.</p><p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">O Estrata.Studio reúne o controle tecnológico das obras: ensaios, lotes de material, aplicações em campo e não conformidades.</p><p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">No primeiro acesso, você define sua senha, aceita a Política de Privacidade do seu cliente e declara ter 18 anos ou mais.</p><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 14px"><tr><td align="center" bgcolor="#001f1f" style="border-radius:29px;background-color:#001f1f"><a href="https://app.exemplo.test/x?token=abc123" style="display:inline-block;padding:14px 28px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#f7f6f2;text-decoration:none;border-radius:29px">Definir senha</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Se o botão não abrir, copie este endereço no navegador:<br/><span style="font-family:'IBM Plex Mono',Menlo,Consolas,'Courier New',monospace;word-break:break-all">https://app.exemplo.test/x?token=abc123</span></p><p style="margin:0 0 10px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#5c7070">O link vale por 24 horas e só funciona uma vez.</p><p style="margin:0 0 10px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#5c7070">Se você não esperava este convite, ignore este e-mail.</p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #e0dcd3">
+<p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Você recebeu este e-mail porque um administrador criou um convite para este endereço.</p>
+<p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Cliente: Cliente Teste</p>
+<p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Estrata.Studio by vdc.studio</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail convite-sem-projeto > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Você recebeu um convite</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f7f6f2;color:#001f1f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#f7f6f2;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">Cliente Teste convidou você. Defina sua senha em até 24 horas.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f7f6f2" style="width:100%;background-color:#f7f6f2">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #e0dcd3;border-radius:14px">
+<tr><td bgcolor="#f7f6f2" style="padding:20px 28px;background-color:#f7f6f2;border-bottom:2px solid #001f1f;border-radius:14px 14px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Estrata.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#001f1f">
+</td></tr>
+<tr><td style="padding:28px 28px 12px">
+<h1 style="margin:0 0 16px;font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:500;color:#001f1f">Você recebeu um convite</h1>
+<p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f"><strong>Cliente Teste</strong> convidou você para usar o Estrata.Studio.</p><p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">O Estrata.Studio reúne o controle tecnológico das obras: ensaios, lotes de material, aplicações em campo e não conformidades.</p><p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">No primeiro acesso, você define sua senha, aceita a Política de Privacidade do seu cliente e declara ter 18 anos ou mais.</p><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 14px"><tr><td align="center" bgcolor="#001f1f" style="border-radius:29px;background-color:#001f1f"><a href="https://app.exemplo.test/x?token=abc123" style="display:inline-block;padding:14px 28px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#f7f6f2;text-decoration:none;border-radius:29px">Definir senha</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Se o botão não abrir, copie este endereço no navegador:<br/><span style="font-family:'IBM Plex Mono',Menlo,Consolas,'Courier New',monospace;word-break:break-all">https://app.exemplo.test/x?token=abc123</span></p><p style="margin:0 0 10px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#5c7070">O link vale por 24 horas e só funciona uma vez.</p><p style="margin:0 0 10px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#5c7070">Se você não esperava este convite, ignore este e-mail.</p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #e0dcd3">
+<p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Você recebeu este e-mail porque um administrador criou um convite para este endereço.</p>
+<p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Cliente: Cliente Teste</p>
+<p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Estrata.Studio by vdc.studio</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail mencao-tarefa > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Você foi mencionado em uma tarefa</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f7f6f2;color:#001f1f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#f7f6f2;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">Bruno Lima mencionou você na tarefa Revisar ficha de compactação.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f7f6f2" style="width:100%;background-color:#f7f6f2">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #e0dcd3;border-radius:14px">
+<tr><td bgcolor="#f7f6f2" style="padding:20px 28px;background-color:#f7f6f2;border-bottom:2px solid #001f1f;border-radius:14px 14px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Estrata.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#001f1f">
+</td></tr>
+<tr><td style="padding:28px 28px 12px">
+<h1 style="margin:0 0 16px;font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:500;color:#001f1f">Você foi mencionado em uma tarefa</h1>
+<p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f"><strong>Bruno Lima</strong> mencionou você na tarefa <strong>Revisar ficha de compactação</strong>:</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:0 0 16px"><tr><td bgcolor="#f7f6f2" style="padding:10px 14px;border-left:3px solid #001f1f;background-color:#f7f6f2;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#001f1f">Ana, confira o valor da densidade.</td></tr></table><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 14px"><tr><td align="center" bgcolor="#001f1f" style="border-radius:29px;background-color:#001f1f"><a href="http://localhost:3000/minhas-tarefas?tarefa=t-1" style="display:inline-block;padding:14px 28px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#f7f6f2;text-decoration:none;border-radius:29px">Abrir tarefa</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Se o botão não abrir, copie este endereço no navegador:<br/><span style="font-family:'IBM Plex Mono',Menlo,Consolas,'Courier New',monospace;word-break:break-all">http://localhost:3000/minhas-tarefas?tarefa=t-1</span></p><p style="margin:0 0 10px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#5c7070">Responda direto na tarefa.</p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #e0dcd3">
+<p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Você recebeu este aviso porque foi mencionado em um comentário.</p>
+<p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Estrata.Studio by vdc.studio</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail nc-aberta > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>NC-2026-0007 — Ficha reprovada</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f7f6f2;color:#001f1f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#f7f6f2;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">NC-2026-0007: Ficha reprovada. Cadastre o tratamento na tarefa.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f7f6f2" style="width:100%;background-color:#f7f6f2">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #e0dcd3;border-radius:14px">
+<tr><td bgcolor="#f7f6f2" style="padding:20px 28px;background-color:#f7f6f2;border-bottom:2px solid #001f1f;border-radius:14px 14px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Estrata.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#001f1f">
+</td></tr>
+<tr><td style="padding:28px 28px 12px">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px"><tr><td style="padding:4px 12px;border:1px solid #B3352E;border-radius:22px;background-color:#ffffff;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;font-weight:600;line-height:1.3;color:#8E2A24"><span aria-hidden="true">✕</span> Não conformidade aberta</td></tr></table><h1 style="margin:0 0 16px;font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:500;color:#001f1f">NC-2026-0007 — Ficha reprovada</h1>
+<p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">Uma não conformidade foi aberta automaticamente e precisa da sua atenção como gestor da obra.</p><p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">Teor de ligante fora da faixa.</p><p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">Cadastre as datas de tratamento, os responsáveis e o plano de ação na tarefa.</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:6px 0 16px;border-top:1px solid #e0dcd3"><tr><td valign="top" style="padding:8px 12px 8px 0;border-bottom:1px solid #e0dcd3;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#5c7070">Número</td><td valign="top" style="padding:8px 0;border-bottom:1px solid #e0dcd3;font-family:'IBM Plex Mono',Menlo,Consolas,'Courier New',monospace;font-size:13px;line-height:1.5;color:#001f1f">NC-2026-0007</td></tr></table><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 14px"><tr><td align="center" bgcolor="#001f1f" style="border-radius:29px;background-color:#001f1f"><a href="http://localhost:3000/minhas-tarefas?tarefa=t-9" style="display:inline-block;padding:14px 28px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#f7f6f2;text-decoration:none;border-radius:29px">Abrir não conformidade</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Se o botão não abrir, copie este endereço no navegador:<br/><span style="font-family:'IBM Plex Mono',Menlo,Consolas,'Courier New',monospace;word-break:break-all">http://localhost:3000/minhas-tarefas?tarefa=t-9</span></p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #e0dcd3">
+<p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Você recebeu este aviso porque acompanha as não conformidades desta obra como gestor ou administrador.</p>
+<p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Estrata.Studio by vdc.studio</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail obra-atribuida > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Novo acesso concedido</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f7f6f2;color:#001f1f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#f7f6f2;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">Novo acesso: Obra Norte, como Gestor.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f7f6f2" style="width:100%;background-color:#f7f6f2">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #e0dcd3;border-radius:14px">
+<tr><td bgcolor="#f7f6f2" style="padding:20px 28px;background-color:#f7f6f2;border-bottom:2px solid #001f1f;border-radius:14px 14px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Estrata.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#001f1f">
+</td></tr>
+<tr><td style="padding:28px 28px 12px">
+<h1 style="margin:0 0 16px;font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:500;color:#001f1f">Novo acesso concedido</h1>
+<p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">Um administrador deu a você acesso ao projeto <strong>Obra Norte</strong> como <strong>Gestor</strong>.</p><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 14px"><tr><td align="center" bgcolor="#001f1f" style="border-radius:29px;background-color:#001f1f"><a href="http://localhost:3000/login" style="display:inline-block;padding:14px 28px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#f7f6f2;text-decoration:none;border-radius:29px">Entrar</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Se o botão não abrir, copie este endereço no navegador:<br/><span style="font-family:'IBM Plex Mono',Menlo,Consolas,'Courier New',monospace;word-break:break-all">http://localhost:3000/login</span></p><p style="margin:0 0 10px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#5c7070">Se você não esperava este acesso, fale com o administrador do seu cliente.</p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #e0dcd3">
+<p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Você recebeu este aviso porque um administrador mudou os seus acessos.</p>
+<p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Estrata.Studio by vdc.studio</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail perfil-alterado > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Os dados da sua conta mudaram</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f7f6f2;color:#001f1f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#f7f6f2;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">Um administrador alterou dados da sua conta.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f7f6f2" style="width:100%;background-color:#f7f6f2">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #e0dcd3;border-radius:14px">
+<tr><td bgcolor="#f7f6f2" style="padding:20px 28px;background-color:#f7f6f2;border-bottom:2px solid #001f1f;border-radius:14px 14px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Estrata.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#001f1f">
+</td></tr>
+<tr><td style="padding:28px 28px 12px">
+<h1 style="margin:0 0 16px;font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:500;color:#001f1f">Os dados da sua conta mudaram</h1>
+<p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">Um administrador alterou estes dados da sua conta:</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:6px 0 16px;border-top:1px solid #e0dcd3"><tr><td valign="top" style="padding:8px 12px 8px 0;border-bottom:1px solid #e0dcd3;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#5c7070">Nome</td><td valign="top" style="padding:8px 0;border-bottom:1px solid #e0dcd3;font-family:'IBM Plex Mono',Menlo,Consolas,'Courier New',monospace;font-size:13px;line-height:1.5;color:#001f1f">Ana S. → Ana Souza</td></tr></table><p style="margin:0 0 10px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#5c7070">Se você não reconhece esta mudança, fale com o administrador do seu cliente.</p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #e0dcd3">
+<p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Você recebeu este aviso porque os dados da sua conta mudaram.</p>
+<p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Estrata.Studio by vdc.studio</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail recalculo-concluido > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Recálculo concluído</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f7f6f2;color:#001f1f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#f7f6f2;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">Recálculo concluído: Obra Norte.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f7f6f2" style="width:100%;background-color:#f7f6f2">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #e0dcd3;border-radius:14px">
+<tr><td bgcolor="#f7f6f2" style="padding:20px 28px;background-color:#f7f6f2;border-bottom:2px solid #001f1f;border-radius:14px 14px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Estrata.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#001f1f">
+</td></tr>
+<tr><td style="padding:28px 28px 12px">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px"><tr><td style="padding:4px 12px;border:1px solid #19B9B4;border-radius:22px;background-color:#ffffff;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;font-weight:600;line-height:1.3;color:#003d3d"><span aria-hidden="true">✓</span> Recálculo concluído</td></tr></table><h1 style="margin:0 0 16px;font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:500;color:#001f1f">Recálculo concluído</h1>
+<p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">5 fichas recalculadas, 2 com falha.</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:6px 0 16px;border-top:1px solid #e0dcd3"><tr><td valign="top" style="padding:8px 12px 8px 0;border-bottom:1px solid #e0dcd3;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#5c7070">Escopo</td><td valign="top" style="padding:8px 0;border-bottom:1px solid #e0dcd3;font-family:'IBM Plex Mono',Menlo,Consolas,'Courier New',monospace;font-size:13px;line-height:1.5;color:#001f1f">Obra Norte</td></tr><tr><td valign="top" style="padding:8px 12px 8px 0;border-bottom:1px solid #e0dcd3;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#5c7070">Limite</td><td valign="top" style="padding:8px 0;border-bottom:1px solid #e0dcd3;font-family:'IBM Plex Mono',Menlo,Consolas,'Courier New',monospace;font-size:13px;line-height:1.5;color:#001f1f">Meta de GC (grau de compactação)</td></tr></table><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 14px"><tr><td align="center" bgcolor="#001f1f" style="border-radius:29px;background-color:#001f1f"><a href="http://localhost:3000/admin/plano-controle" style="display:inline-block;padding:14px 28px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#f7f6f2;text-decoration:none;border-radius:29px">Abrir calibração</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Se o botão não abrir, copie este endereço no navegador:<br/><span style="font-family:'IBM Plex Mono',Menlo,Consolas,'Courier New',monospace;word-break:break-all">http://localhost:3000/admin/plano-controle</span></p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #e0dcd3">
+<p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Você recebeu este aviso porque pediu este recálculo.</p>
+<p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Estrata.Studio by vdc.studio</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail recalculo-falhou > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Recálculo falhou</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f7f6f2;color:#001f1f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#f7f6f2;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">O recálculo parou antes do fim: Obra Norte.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f7f6f2" style="width:100%;background-color:#f7f6f2">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #e0dcd3;border-radius:14px">
+<tr><td bgcolor="#f7f6f2" style="padding:20px 28px;background-color:#f7f6f2;border-bottom:2px solid #001f1f;border-radius:14px 14px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Estrata.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#001f1f">
+</td></tr>
+<tr><td style="padding:28px 28px 12px">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px"><tr><td style="padding:4px 12px;border:1px solid #B3352E;border-radius:22px;background-color:#ffffff;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;font-weight:600;line-height:1.3;color:#8E2A24"><span aria-hidden="true">✕</span> Recálculo falhou</td></tr></table><h1 style="margin:0 0 16px;font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:500;color:#001f1f">Recálculo falhou</h1>
+<p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">O recálculo parou antes do fim: tempo esgotado.</p><p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">Peça o recálculo de novo na tela de calibração.</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:6px 0 16px;border-top:1px solid #e0dcd3"><tr><td valign="top" style="padding:8px 12px 8px 0;border-bottom:1px solid #e0dcd3;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#5c7070">Escopo</td><td valign="top" style="padding:8px 0;border-bottom:1px solid #e0dcd3;font-family:'IBM Plex Mono',Menlo,Consolas,'Courier New',monospace;font-size:13px;line-height:1.5;color:#001f1f">Obra Norte</td></tr><tr><td valign="top" style="padding:8px 12px 8px 0;border-bottom:1px solid #e0dcd3;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#5c7070">Limite</td><td valign="top" style="padding:8px 0;border-bottom:1px solid #e0dcd3;font-family:'IBM Plex Mono',Menlo,Consolas,'Courier New',monospace;font-size:13px;line-height:1.5;color:#001f1f">Meta de GC (grau de compactação)</td></tr></table><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 14px"><tr><td align="center" bgcolor="#001f1f" style="border-radius:29px;background-color:#001f1f"><a href="http://localhost:3000/admin/plano-controle" style="display:inline-block;padding:14px 28px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#f7f6f2;text-decoration:none;border-radius:29px">Abrir calibração</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Se o botão não abrir, copie este endereço no navegador:<br/><span style="font-family:'IBM Plex Mono',Menlo,Consolas,'Courier New',monospace;word-break:break-all">http://localhost:3000/admin/plano-controle</span></p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #e0dcd3">
+<p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Você recebeu este aviso porque pediu este recálculo.</p>
+<p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Estrata.Studio by vdc.studio</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail recuperacao-senha > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Criar nova senha</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f7f6f2;color:#001f1f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#f7f6f2;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">Use o link em até 1 hora para criar uma nova senha.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f7f6f2" style="width:100%;background-color:#f7f6f2">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #e0dcd3;border-radius:14px">
+<tr><td bgcolor="#f7f6f2" style="padding:20px 28px;background-color:#f7f6f2;border-bottom:2px solid #001f1f;border-radius:14px 14px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Estrata.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#001f1f">
+</td></tr>
+<tr><td style="padding:28px 28px 12px">
+<h1 style="margin:0 0 16px;font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:500;color:#001f1f">Criar nova senha</h1>
+<p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">Recebemos um pedido para trocar a senha da sua conta.</p><p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">Para escolher uma nova senha, use o botão abaixo.</p><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 14px"><tr><td align="center" bgcolor="#001f1f" style="border-radius:29px;background-color:#001f1f"><a href="https://app.exemplo.test/x?token=abc123" style="display:inline-block;padding:14px 28px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#f7f6f2;text-decoration:none;border-radius:29px">Criar nova senha</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Se o botão não abrir, copie este endereço no navegador:<br/><span style="font-family:'IBM Plex Mono',Menlo,Consolas,'Courier New',monospace;word-break:break-all">https://app.exemplo.test/x?token=abc123</span></p><p style="margin:0 0 10px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#5c7070">O link vale por 1 hora e só funciona uma vez.</p><p style="margin:0 0 10px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#5c7070">Se você não pediu esta troca, ignore este e-mail. Sua senha atual continua valendo.</p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #e0dcd3">
+<p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Você recebeu este e-mail porque alguém pediu a recuperação de senha para este endereço.</p>
+<p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Estrata.Studio by vdc.studio</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail restauracao-conta > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Restaurar sua conta</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f7f6f2;color:#001f1f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#f7f6f2;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">Use o link em até 1 hora para restaurar sua conta.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f7f6f2" style="width:100%;background-color:#f7f6f2">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #e0dcd3;border-radius:14px">
+<tr><td bgcolor="#f7f6f2" style="padding:20px 28px;background-color:#f7f6f2;border-bottom:2px solid #001f1f;border-radius:14px 14px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Estrata.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#001f1f">
+</td></tr>
+<tr><td style="padding:28px 28px 12px">
+<h1 style="margin:0 0 16px;font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:500;color:#001f1f">Restaurar sua conta</h1>
+<p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">Recebemos um pedido para restaurar a sua conta cancelada.</p><p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">Pelo botão abaixo, você cria uma senha nova.</p><p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">Os acessos às obras voltam quando o administrador do seu cliente os conceder de novo.</p><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 14px"><tr><td align="center" bgcolor="#001f1f" style="border-radius:29px;background-color:#001f1f"><a href="https://app.exemplo.test/x?token=abc123" style="display:inline-block;padding:14px 28px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#f7f6f2;text-decoration:none;border-radius:29px">Restaurar conta</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Se o botão não abrir, copie este endereço no navegador:<br/><span style="font-family:'IBM Plex Mono',Menlo,Consolas,'Courier New',monospace;word-break:break-all">https://app.exemplo.test/x?token=abc123</span></p><p style="margin:0 0 10px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#5c7070">O link vale por 1 hora e só funciona uma vez.</p><p style="margin:0 0 10px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#5c7070">Se você não pediu a restauração, ignore este e-mail. Sua conta continua cancelada.</p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #e0dcd3">
+<p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Você recebeu este e-mail porque alguém pediu a restauração de conta para este endereço.</p>
+<p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Estrata.Studio by vdc.studio</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail senha-alterada > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Sua senha foi alterada</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f7f6f2;color:#001f1f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#f7f6f2;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">A senha da sua conta foi alterada. Se não foi você, aja agora.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f7f6f2" style="width:100%;background-color:#f7f6f2">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #e0dcd3;border-radius:14px">
+<tr><td bgcolor="#f7f6f2" style="padding:20px 28px;background-color:#f7f6f2;border-bottom:2px solid #001f1f;border-radius:14px 14px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Estrata.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#001f1f">
+</td></tr>
+<tr><td style="padding:28px 28px 12px">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px"><tr><td style="padding:4px 12px;border:1px solid #D7A84A;border-radius:22px;background-color:#ffffff;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;font-weight:600;line-height:1.3;color:#8d5c11"><span aria-hidden="true">▲</span> Aviso de segurança</td></tr></table><h1 style="margin:0 0 16px;font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:500;color:#001f1f">Sua senha foi alterada</h1>
+<p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">A senha da sua conta no Estrata.Studio foi alterada.</p><p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">Se foi você, não precisa fazer nada.</p><p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">Se você não fez esta troca, crie uma nova senha agora e avise o administrador do seu cliente.</p><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 14px"><tr><td align="center" bgcolor="#001f1f" style="border-radius:29px;background-color:#001f1f"><a href="http://localhost:3000/recuperar-senha" style="display:inline-block;padding:14px 28px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#f7f6f2;text-decoration:none;border-radius:29px">Criar nova senha</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Se o botão não abrir, copie este endereço no navegador:<br/><span style="font-family:'IBM Plex Mono',Menlo,Consolas,'Courier New',monospace;word-break:break-all">http://localhost:3000/recuperar-senha</span></p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #e0dcd3">
+<p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Você recebeu este aviso porque a senha desta conta mudou.</p>
+<p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Estrata.Studio by vdc.studio</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;

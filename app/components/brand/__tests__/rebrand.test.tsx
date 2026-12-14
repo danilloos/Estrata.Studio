@@ -50,7 +50,7 @@ describe("rebrand por lib/brand.ts", () => {
   });
 
   it("rodapé do e-mail leva o endosso da marca", () => {
-    const html = renderEmailShell({ titulo: "X", paragrafos: ["Y"] });
+    const { html } = renderEmailShell({ preheader: "R", titulo: "X", paragrafos: ["Y"], motivo: "M" });
     expect(html).toContain("Zeta.Labs by acme.works");
     expect(html).not.toContain("vdc.studio");
   });
