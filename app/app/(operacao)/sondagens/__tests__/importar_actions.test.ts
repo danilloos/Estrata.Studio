@@ -12,6 +12,7 @@ const h = vi.hoisted(() => ({
   existentes: vi.fn(),
   unidades: vi.fn(),
   garantir: vi.fn(),
+  kmTemMalha: vi.fn(),
 }));
 
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
@@ -29,6 +30,7 @@ vi.mock("@/lib/sondagem/queries", () => ({
   salvarManobras: (...a: unknown[]) => h.manobras(...a),
   listUnidades: (...a: unknown[]) => h.unidades(...a),
   garantirUnidadesPadrao: (...a: unknown[]) => h.garantir(...a),
+  kmTemMalha: (...a: unknown[]) => h.kmTemMalha(...a),
 }));
 
 vi.mock("@/lib/supabase-server", () => ({
@@ -84,6 +86,7 @@ beforeEach(() => {
     error: null,
   }));
   h.unidades.mockResolvedValue([{ id: "u-aterro", codigo: "aterro", nome: "Aterro" }]);
+  h.kmTemMalha.mockResolvedValue(true);
   h.create.mockImplementation(async () => ({ id: "novo", avisos: [] }));
   h.update.mockResolvedValue({ ok: true, avisos: [] });
   for (const f of [h.camadas, h.spt, h.na, h.manobras]) f.mockResolvedValue({ ok: true });
@@ -99,6 +102,19 @@ describe("analisarImportacaoAction", () => {
     expect(r.hash).toMatch(/^[0-9a-f]{64}$/);
     expect(h.create).not.toHaveBeenCalled();
     expect(h.update).not.toHaveBeenCalled();
+  });
+
+  it("concessão sem malha no km do furo: a análise já aponta o erro por furo, antes de gravar", async () => {
+    h.kmTemMalha.mockResolvedValue(false);
+    const r = await analisarImportacaoAction(form(await xlsx(ARQUIVO)));
+    if (!r.ok) throw new Error(r.error);
+    expect(r.resumo).toMatchObject({ furosNoArquivo: 3, aCriar: 0, aAtualizar: 0, excluidos: 3, erros: 3 });
+    expect(r.problemas.filter((p) => p.codigo === "km_sem_malha").map((p) => [p.linha, p.furo])).toEqual([
+      [2, "SP-01"],
+      [3, "SP-02"],
+    ]);
+    expect(r.problemas.find((p) => p.codigo === "km_sem_malha")!.mensagem).toContain("Não há malha cadastrada neste intervalo");
+    expect(h.kmTemMalha).toHaveBeenCalledTimes(1); // mesmo rodovia+km: uma consulta só
   });
 
   it("falha com erro claro (sem planejar tudo como criar) se a leitura dos furos existentes falhar", async () => {

@@ -10,6 +10,7 @@ import { distanciaMetros } from "@/lib/domain/malha/marcos";
 import { escaparLike, formatDecimal } from "@/lib/domain/format";
 import { UNIDADES_PADRAO } from "@/lib/domain/sondagem/unidades";
 import { podeConferir, verificarCamadas } from "@/lib/domain/sondagem/camadas";
+import { MENSAGEM_KM_SEM_MALHA } from "@/lib/domain/sondagem/planilha";
 import type {
   CamadaForm,
   FiltroSondagem,
@@ -34,7 +35,7 @@ import { filhasQueSomem, mensagemTrocaDeTipo, type FilhaDoTipo } from "./troca_t
 
 type Posicao = SondagemForm["posicao"];
 
-const KM_SEM_MALHA = "Não há malha cadastrada neste intervalo";
+const KM_SEM_MALHA = MENSAGEM_KM_SEM_MALHA;
 const UTM_FORA_DA_FAIXA = "Coordenada fora da faixa da zona UTM — confira vírgula decimal e fuso.";
 const AVISO_LONGE_DA_MALHA = "Furo a mais de 1 km da malha: fica fora do perfil longitudinal.";
 const DIVERGENCIA_MAX_M = 200;
@@ -214,6 +215,12 @@ async function pontoPorKm(
   });
   if (error) logger.warn({ err: error }, "[sondagem.pontoPorKm]");
   return data ?? null;
+}
+
+/** Há malha neste rodovia+km? A MESMA consulta que o salvar (`resolverPosicao`, modo km) usa para recusar o furo. */
+export async function kmTemMalha(projetoId: string, rodovia: string, km: number): Promise<boolean> {
+  const supabase = await createServerClient();
+  return ewktDeGeoJson(await pontoPorKm(supabase, projetoId, rodovia, km, null, null)) !== null;
 }
 
 function distanciaEntre(a: unknown, b: unknown): number | null {

@@ -3,7 +3,7 @@ import type ExcelJS from "exceljs";
 import { logger } from "@/lib/logger";
 import { lerXlsx, type AbaXlsx, type ValorXlsx } from "@/lib/planilha/ler_xlsx";
 import { detectarMimeArquivo, MIME_XLSX } from "@/lib/anexo/tipo";
-import { MENSAGEM_FORA_DOS_LIMITES, verificarLimitesXlsx } from "@/lib/planilha/limites_xlsx";
+import { MENSAGEM_FORA_DOS_LIMITES, MENSAGEM_NAO_E_XLSX, verificarLimitesXlsx } from "@/lib/planilha/limites_xlsx";
 import { verificarZip, type LimitesArquivo } from "@/lib/planilha/zip";
 import type { LinhaBruta } from "@/lib/domain/sondagem/planilha";
 import {
@@ -40,7 +40,7 @@ export async function lerArquivoSondagens(
     throw new ErroPlanilhaSondagens("O arquivo passa de 10 MB. Divida a planilha em mais de um arquivo.");
   }
   if (detectarMimeArquivo(new Uint8Array(bytes.subarray(0, 16)), nomeArquivo) !== MIME_XLSX) {
-    throw new ErroPlanilhaSondagens("O arquivo não é uma planilha .xlsx (o conteúdo não bate com o formato).");
+    throw new ErroPlanilhaSondagens(MENSAGEM_NAO_E_XLSX);
   }
 
   // Antes de a biblioteca ver o arquivo: um xlsx pequeno pode descompactar para gigabytes.

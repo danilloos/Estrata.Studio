@@ -48,6 +48,9 @@ export const LIMITES_XLSX = {
 /** Mensagem ao usuário quando `verificarLimitesXlsx` recusa; os leitores a usam no erro de "arquivo inválido". */
 export const MENSAGEM_FORA_DOS_LIMITES = "Planilha fora dos limites aceitos. Use o modelo baixado do sistema.";
 
+/** Mensagem ao usuário quando o arquivo nem é um xlsx (não começa na assinatura de zip); vale para os dois leitores. */
+export const MENSAGEM_NAO_E_XLSX = "O arquivo não é uma planilha .xlsx (o conteúdo não bate com o formato).";
+
 const LINHAS_EXCEL = 1_048_576;
 const MAX_ENTRADAS_INSPECIONADAS = 500;
 

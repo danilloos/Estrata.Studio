@@ -12,6 +12,9 @@ export const IMPORTACAO_MAX_DESCOMPACTADO_BYTES = 15 * 1024 * 1024;
 export const IMPORTACAO_MAX_ENTRADA_BYTES = 10 * 1024 * 1024;
 const MAX_ENTRADAS_ZIP = 200;
 
+/** Motivo devolvido por `verificarZip` quando o arquivo nem é um zip (permite ao leitor trocar a mensagem). */
+export const MOTIVO_NAO_ZIP = "não começa em PK 03 04";
+
 export interface LimitesArquivo {
   maxDescompactadoBytes?: number;
   maxEntradaBytes?: number;
@@ -48,7 +51,7 @@ export function verificarZip(bytes: Uint8Array, limites: LimitesArquivo = {}): s
   const maxEntradas = limites.maxEntradas ?? MAX_ENTRADAS_ZIP;
   const n = bytes.byteLength;
   const dv = new DataView(bytes.buffer, bytes.byteOffset, n);
-  if (n < 22 || dv.getUint32(0, true) !== 0x04034b50) return "não começa em PK 03 04";
+  if (n < 22 || dv.getUint32(0, true) !== 0x04034b50) return MOTIVO_NAO_ZIP;
   let eocd = -1;
   for (let i = n - 22; i >= Math.max(0, n - 22 - 0xffff); i--) {
     if (dv.getUint32(i, true) === 0x06054b50) {

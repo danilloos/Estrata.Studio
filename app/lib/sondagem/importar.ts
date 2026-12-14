@@ -3,11 +3,12 @@ import { createHash } from "node:crypto";
 import { logger } from "@/lib/logger";
 import { lerPaginado } from "@/lib/db/paginar";
 import { createServerClient } from "@/lib/supabase-server";
-import { lerPlanilhaSondagens, type FuroImport, type ProblemaImport } from "@/lib/domain/sondagem/planilha";
+import { chaveKm, lerPlanilhaSondagens, type FuroImport, type ProblemaImport } from "@/lib/domain/sondagem/planilha";
 import { UNIDADES_PADRAO } from "@/lib/domain/sondagem/unidades";
 import {
   createSondagem,
   garantirUnidadesPadrao,
+  kmTemMalha,
   listUnidades,
   salvarCamadas,
   salvarDcp,
@@ -124,7 +125,10 @@ export async function analisarArquivo(projetoId: string, bytes: Buffer, nome: st
   const unidades = await listUnidades(projetoId);
   // Concessão ainda sem catálogo: ele nasce no primeiro cadastro com o padrão.
   const codigosUnidade = (unidades.length ? unidades : UNIDADES_PADRAO).map((u) => u.codigo);
-  const leitura = lerPlanilhaSondagens(linhas, { unidades: codigosUnidade });
+  let leitura = lerPlanilhaSondagens(linhas, { unidades: codigosUnidade });
+  // Furo por km sem malha no km: o salvar o recusaria (resolverPosicao). A leitura é pura, então o dado entra por parâmetro.
+  const kmsSemMalha = await kmsSemMalhaDe(projetoId, leitura.furos);
+  if (kmsSemMalha.size) leitura = lerPlanilhaSondagens(linhas, { unidades: codigosUnidade, kmsSemMalha });
   const porCodigo = new Map(existentes.map((s) => [s.codigo, s]));
 
   const plano: ItemPlano[] = leitura.furos.map((furo) => {
@@ -151,6 +155,24 @@ export async function analisarArquivo(projetoId: string, bytes: Buffer, nome: st
     hash: hashDoPlano(plano),
     plano,
   };
+}
+
+/** Pares rodovia+km (uma consulta por par distinto, `CONCORRENCIA` ao mesmo tempo) dos furos por km que não têm malha. */
+async function kmsSemMalhaDe(projetoId: string, furos: FuroImport[]): Promise<Set<string>> {
+  const pares = new Map<string, { rodovia: string; km: number }>();
+  for (const { loca } of furos) {
+    const p = loca.posicao;
+    if (p.modo === "km") pares.set(chaveKm(p.rodovia, p.km), { rodovia: p.rodovia, km: p.km });
+  }
+  const fila = [...pares];
+  const semMalha = new Set<string>();
+  const operario = async () => {
+    for (let item = fila.shift(); item; item = fila.shift()) {
+      if (!(await kmTemMalha(projetoId, item[1].rodovia, item[1].km))) semMalha.add(item[0]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(CONCORRENCIA, fila.length) }, operario));
+  return semMalha;
 }
 
 function hashDoPlano(plano: ItemPlano[]): string {
