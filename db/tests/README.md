@@ -20,7 +20,7 @@ npm run db:local:migrate   # shim + migrations
 npm run test:rls:local     # suíte
 ```
 
-Código de saída 0 = passou. Resultado esperado: `Todos os 664 casos PASSaram.`
+Código de saída 0 = passou. Resultado esperado: `Todos os 680 casos PASSaram.`
 
 ## Como funciona
 

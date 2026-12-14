@@ -16469,6 +16469,212 @@ exception when others then perform pg_temp.t281b_res(caso, false, 'erro: ' || sq
 end $$;
 reset role;
 
+-- ============================================================================
+-- "Ver relatórios" (0176) — fichas, indicadores e NC só para quem a matriz manda:
+-- owner, admin, gestor, operador e leitor da obra, e o admin do cliente. Fiscal da
+-- usina e apontador leem 0 linhas; o cliente B continua sem ver nada. C668–C683.
+-- Obra A1 (a100, projeto A10). Papéis novos no projeto A10: owner f01 · admin f02 ·
+-- gestor f03 · operador f04 · leitor f05 · fiscal_usina f06 · apontador f07.
+-- Admin do cliente A: a0100. Cliente B: admin b0200.
+-- NC: N1 af201 (aberta pelo gestor, sem responsável) · N2 af202 (aberta pelo fiscal,
+-- como a NC automática da saída) · N3 af203 (aberta pelo gestor, responsável = apontador).
+-- ============================================================================
+set local role postgres;
+insert into public.app_user (id, tenant_id, nome, email, is_tenant_admin)
+select ('00000000-0000-0000-0000-0000000a0f0' || n)::uuid, '00000000-0000-0000-0000-0000000000a1'::uuid,
+       'Relatorio ' || n, 'relat' || n || '@pavicycle.test', false
+  from generate_series(1, 7) n
+on conflict (id) do nothing;
+insert into public.projeto_membership (user_id, projeto_id, role)
+values
+  ('00000000-0000-0000-0000-0000000a0f01'::uuid, '00000000-0000-0000-0000-000000000a10'::uuid, 'owner'),
+  ('00000000-0000-0000-0000-0000000a0f02'::uuid, '00000000-0000-0000-0000-000000000a10'::uuid, 'admin'),
+  ('00000000-0000-0000-0000-0000000a0f03'::uuid, '00000000-0000-0000-0000-000000000a10'::uuid, 'gestor'),
+  ('00000000-0000-0000-0000-0000000a0f04'::uuid, '00000000-0000-0000-0000-000000000a10'::uuid, 'operador'),
+  ('00000000-0000-0000-0000-0000000a0f05'::uuid, '00000000-0000-0000-0000-000000000a10'::uuid, 'leitor'),
+  ('00000000-0000-0000-0000-0000000a0f06'::uuid, '00000000-0000-0000-0000-000000000a10'::uuid, 'fiscal_usina'),
+  ('00000000-0000-0000-0000-0000000a0f07'::uuid, '00000000-0000-0000-0000-000000000a10'::uuid, 'apontador')
+on conflict (user_id, projeto_id) do update set role = excluded.role;
+insert into public.ficha_en_saio (id, tenant_id, obra_id, fe_code, familia, unidade, obra, estaca_km, contrato, data_coleta, data_ensaio, status, parecer, validado_em)
+values
+  ('00000000-0000-0000-0000-0000000af101'::uuid, '00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000a100'::uuid,
+   'FE17', 'ligantes', 'MPa', 'Obra A1', '668+000', 'CTR-668', '2031-01-10', '2031-01-15', 'rascunho', null, null),
+  ('00000000-0000-0000-0000-0000000af102'::uuid, '00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000a100'::uuid,
+   'FE17', 'ligantes', 'MPa', 'Obra A1', '668+100', 'CTR-668', '2031-01-10', '2031-01-15', 'validado', 'reprovado', '2031-01-16')
+on conflict (id) do nothing;
+insert into public.ficha_en_saio_versao (id, tenant_id, ficha_id, versao, atributos, resultado_bruto)
+values ('00000000-0000-0000-0000-0000000af111'::uuid, '00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-0000000af101'::uuid, 90, '{}', '{}');
+insert into public.plano_qualidade_meta (tenant_id, obra_id, fe_code, mes, meta_mensal)
+values ('00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000a100'::uuid, 'FE17', '2031-01-01', 5);
+insert into public.tarefa (id, tenant_id, obra_id, titulo, prioridade, origem_tipo, criado_por)
+values
+  ('00000000-0000-0000-0000-0000000af201'::uuid, '00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000a100'::uuid,
+   'NC relatorio N1', 'media', 'nc', '00000000-0000-0000-0000-0000000a0f03'::uuid),
+  ('00000000-0000-0000-0000-0000000af202'::uuid, '00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000a100'::uuid,
+   'NC relatorio N2 (da saida)', 'alta', 'nc', '00000000-0000-0000-0000-0000000a0f06'::uuid),
+  ('00000000-0000-0000-0000-0000000af203'::uuid, '00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000a100'::uuid,
+   'NC relatorio N3 (responsavel apontador)', 'media', 'nc', '00000000-0000-0000-0000-0000000a0f03'::uuid);
+insert into public.tarefa_atribuicao (tarefa_id, user_id, tenant_id, papel, atribuido_por)
+values ('00000000-0000-0000-0000-0000000af203'::uuid, '00000000-0000-0000-0000-0000000a0f07'::uuid, '00000000-0000-0000-0000-0000000000a1'::uuid,
+        'responsavel', '00000000-0000-0000-0000-0000000a0f03'::uuid);
+insert into public.tarefa_ficha (tenant_id, tarefa_id, ficha_id)
+values ('00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-0000000af201'::uuid, '00000000-0000-0000-0000-0000000af101'::uuid);
+
+-- Lê `p_sql` (devolve um inteiro) como o usuário dado, com a RLS ligada.
+create function pg_temp.relat_conta(p_user uuid, p_tenant uuid, p_sql text) returns int language plpgsql as $$
+declare n int;
+begin
+  perform set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'aud', 'authenticated', 'sub', p_user,
+    'app_metadata', json_build_object('tenant_id', p_tenant))::text, true);
+  execute p_sql into n;
+  return n;
+end $$;
+-- "papel=n ..." para os 9 usuários, na ordem da matriz.
+create function pg_temp.relat_perfil(p_sql text) returns text language plpgsql as $$
+declare a constant uuid := '00000000-0000-0000-0000-0000000000a1'; r text := ''; u record;
+begin
+  for u in select * from (values
+      (1, 'owner', '00000000-0000-0000-0000-0000000a0f01'::uuid, a), (2, 'admin', '00000000-0000-0000-0000-0000000a0f02'::uuid, a),
+      (3, 'gestor', '00000000-0000-0000-0000-0000000a0f03'::uuid, a), (4, 'operador', '00000000-0000-0000-0000-0000000a0f04'::uuid, a),
+      (5, 'leitor', '00000000-0000-0000-0000-0000000a0f05'::uuid, a), (6, 'admin_cliente', '00000000-0000-0000-0000-0000000a0100'::uuid, a),
+      (7, 'fiscal', '00000000-0000-0000-0000-0000000a0f06'::uuid, a), (8, 'apontador', '00000000-0000-0000-0000-0000000a0f07'::uuid, a),
+      (9, 'cliente_b', '00000000-0000-0000-0000-0000000b0200'::uuid, '00000000-0000-0000-0000-0000000000b2'::uuid)) v(ordem, nome, id, tenant)
+    order by ordem
+  loop
+    r := r || case when r = '' then '' else ' ' end || u.nome || '=' || pg_temp.relat_conta(u.id, u.tenant, p_sql);
+  end loop;
+  return r;
+end $$;
+-- Mesmo resultado esperado em toda tabela/visão de relatório: os 6 que veem leem n; fiscal, apontador e cliente B, 0.
+create function pg_temp.relat_esperado(n int) returns text language sql as $$
+  select format('owner=%1$s admin=%1$s gestor=%1$s operador=%1$s leitor=%1$s admin_cliente=%1$s fiscal=0 apontador=0 cliente_b=0', n) $$;
+create function pg_temp.relat_caso(p_caso text, p_sql text, p_n int) returns void language plpgsql as $$
+declare v text;
+begin
+  v := pg_temp.relat_perfil(p_sql);
+  insert into _test_results values (p_caso, case when v = pg_temp.relat_esperado(p_n) then 'PASS' else 'FAIL' end,
+    format('%s (esperado %s)', v, pg_temp.relat_esperado(p_n)))
+    on conflict (caso) do update set status = excluded.status, detalhe = excluded.detalhe;
+exception when others then
+  insert into _test_results values (p_caso, 'FAIL', 'erro: ' || sqlerrm)
+    on conflict (caso) do update set status = excluded.status, detalhe = excluded.detalhe;
+end $$;
+grant execute on function pg_temp.relat_conta(uuid, uuid, text), pg_temp.relat_perfil(text), pg_temp.relat_esperado(int),
+  pg_temp.relat_caso(text, text, int) to authenticated;
+
+set local role authenticated;
+
+-- C668 — a regra mora numa função do banco: pode_ver_relatorios(obra) dá t aos 6 papéis da matriz e f ao fiscal,
+-- ao apontador e ao cliente B; só `authenticated` executa (anon não).
+do $$
+declare caso constant text := 'C668_relat_funcao_pode_ver_relatorios_por_papel'; v text; v_anon boolean; v_auth boolean;
+begin
+  v := pg_temp.relat_perfil($q$select public.pode_ver_relatorios('00000000-0000-0000-0000-00000000a100')::int$q$);
+  v_anon := has_function_privilege('anon', 'public.pode_ver_relatorios(uuid)', 'execute')
+         or has_function_privilege('anon', 'public.pode_ver_relatorios_obra_ids()', 'execute');
+  v_auth := has_function_privilege('authenticated', 'public.pode_ver_relatorios(uuid)', 'execute')
+        and has_function_privilege('authenticated', 'public.pode_ver_relatorios_obra_ids()', 'execute');
+  insert into _test_results values (caso,
+    case when v = pg_temp.relat_esperado(1) and v_auth and not v_anon then 'PASS' else 'FAIL' end,
+    format('%s anon_executa=%s authenticated_executa=%s (esperado %s, false, true)', v, v_anon, v_auth, pg_temp.relat_esperado(1)));
+exception when others then
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C669–C679 — cada tabela/visão de relatório, lida pelos 9 usuários.
+select pg_temp.relat_caso('C669_relat_ficha_en_saio',
+  $q$select count(*)::int from public.ficha_en_saio where id in ('00000000-0000-0000-0000-0000000af101', '00000000-0000-0000-0000-0000000af102')$q$, 2);
+select pg_temp.relat_caso('C670_relat_ficha_en_saio_versao',
+  $q$select count(*)::int from public.ficha_en_saio_versao where id = '00000000-0000-0000-0000-0000000af111'$q$, 1);
+select pg_temp.relat_caso('C671_relat_vw_kpi_cumprimento',
+  $q$select least(count(*), 1)::int from public.vw_kpi_cumprimento where obra_id = '00000000-0000-0000-0000-00000000a100' and mes = '2031-01-01'$q$, 1);
+select pg_temp.relat_caso('C672_relat_vw_kpi_repeticoes',
+  $q$select least(count(*), 1)::int from public.vw_kpi_repeticoes where obra_id = '00000000-0000-0000-0000-00000000a100' and mes = '2031-01-01'$q$, 1);
+select pg_temp.relat_caso('C673_relat_vw_kpi_taxa_nc',
+  $q$select least(count(*), 1)::int from public.vw_kpi_taxa_nc where obra_id = '00000000-0000-0000-0000-00000000a100' and mes = '2031-01-01'$q$, 1);
+select pg_temp.relat_caso('C674_relat_vw_kpi_tempo_medio',
+  $q$select least(count(*), 1)::int from public.vw_kpi_tempo_medio where obra_id = '00000000-0000-0000-0000-00000000a100' and mes = '2031-01-01'$q$, 1);
+select pg_temp.relat_caso('C675_relat_plano_qualidade_meta',
+  $q$select count(*)::int from public.plano_qualidade_meta where obra_id = '00000000-0000-0000-0000-00000000a100' and mes = '2031-01-01'$q$, 1);
+select pg_temp.relat_caso('C676_relat_tarefa_nc_da_obra',
+  $q$select count(*)::int from public.tarefa where id = '00000000-0000-0000-0000-0000000af201'$q$, 1);
+select pg_temp.relat_caso('C677_relat_vw_tarefas_obra_nc_da_obra',
+  $q$select count(*)::int from public.vw_tarefas_obra where id = '00000000-0000-0000-0000-0000000af201'$q$, 1);
+select pg_temp.relat_caso('C678_relat_tarefa_nc_dados_da_nc',
+  $q$select count(*)::int from public.tarefa_nc where tarefa_id = '00000000-0000-0000-0000-0000000af201'$q$, 1);
+select pg_temp.relat_caso('C679_relat_tarefa_ficha',
+  $q$select count(*)::int from public.tarefa_ficha where tarefa_id = '00000000-0000-0000-0000-0000000af201'$q$, 1);
+
+-- C680 — fluxo da usina: o fiscal continua vendo a NC que a própria saída abriu (N2: tarefa e dados da NC);
+-- o apontador não a vê.
+do $$
+declare caso constant text := 'C680_relat_fiscal_ve_a_nc_que_a_propria_saida_abriu';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1';
+  q constant text := $q$select (select count(*) from public.tarefa where id = '00000000-0000-0000-0000-0000000af202')::int
+                       + (select count(*) from public.tarefa_nc where tarefa_id = '00000000-0000-0000-0000-0000000af202')::int$q$;
+  v_f int; v_a int;
+begin
+  v_f := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f06', a, q);
+  v_a := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f07', a, q);
+  insert into _test_results values (caso, case when v_f = 2 and v_a = 0 then 'PASS' else 'FAIL' end,
+    format('fiscal=%s apontador=%s (esperado 2 e 0)', v_f, v_a));
+exception when others then
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C681 — NC em que o apontador é responsável (N3): ele a vê na tarefa, nos dados da NC e em "minhas tarefas";
+-- o fiscal não a vê.
+do $$
+declare caso constant text := 'C681_relat_apontador_ve_a_nc_de_que_e_responsavel';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1';
+  q constant text := $q$select (select count(*) from public.tarefa where id = '00000000-0000-0000-0000-0000000af203')::int
+                       + (select count(*) from public.tarefa_nc where tarefa_id = '00000000-0000-0000-0000-0000000af203')::int
+                       + (select count(*) from public.vw_minhas_tarefas where id = '00000000-0000-0000-0000-0000000af203')::int$q$;
+  v_f int; v_a int;
+begin
+  v_a := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f07', a, q);
+  v_f := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f06', a, q);
+  insert into _test_results values (caso, case when v_a = 3 and v_f = 0 then 'PASS' else 'FAIL' end,
+    format('apontador=%s fiscal=%s (esperado 3 e 0)', v_a, v_f));
+exception when others then
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C682 — fluxo da usina: o fiscal continua lendo o que o trabalho dele usa na obra A1 (lote de usinagem, usina
+-- ligada, saídas de carga, caminhões do cliente).
+do $$
+declare caso constant text := 'C682_relat_fiscal_le_lote_usina_saida_e_caminhao';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; u constant uuid := '00000000-0000-0000-0000-0000000a0f06';
+  v_lote int; v_usina int; v_saida int; v_cam int;
+begin
+  v_lote := pg_temp.relat_conta(u, a, $q$select count(*)::int from public.lote_usinagem where obra_id = '00000000-0000-0000-0000-00000000a100'$q$);
+  v_usina := pg_temp.relat_conta(u, a, $q$select count(*)::int from public.usina where id = '00000000-0000-0000-0000-0000000a5001'$q$);
+  v_saida := pg_temp.relat_conta(u, a, $q$select count(*)::int from public.saida_carga where obra_id = '00000000-0000-0000-0000-00000000a100'$q$);
+  v_cam := pg_temp.relat_conta(u, a, $q$select count(*)::int from public.caminhao$q$);
+  insert into _test_results values (caso,
+    case when v_lote > 0 and v_usina = 1 and v_saida > 0 and v_cam > 0 then 'PASS' else 'FAIL' end,
+    format('lote_usinagem=%s usina=%s saida_carga=%s caminhao=%s (esperado >0, 1, >0, >0)', v_lote, v_usina, v_saida, v_cam));
+exception when others then
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C683 — fluxo da pista: o apontador continua lendo as saídas destinadas à obra A1, as descargas e as aplicações.
+do $$
+declare caso constant text := 'C683_relat_apontador_le_saida_descarga_e_aplicacao';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; u constant uuid := '00000000-0000-0000-0000-0000000a0f07';
+  v_saida int; v_desc int; v_apl int;
+begin
+  v_saida := pg_temp.relat_conta(u, a, $q$select count(*)::int from public.saida_carga where obra_id = '00000000-0000-0000-0000-00000000a100'$q$);
+  v_desc := pg_temp.relat_conta(u, a, $q$select count(*)::int from public.descarga_carga where obra_id = '00000000-0000-0000-0000-00000000a100'$q$);
+  v_apl := pg_temp.relat_conta(u, a, $q$select count(*)::int from public.aplicacao_cbuq where obra_id = '00000000-0000-0000-0000-00000000a100'$q$);
+  insert into _test_results values (caso,
+    case when v_saida > 0 and v_desc > 0 and v_apl > 0 then 'PASS' else 'FAIL' end,
+    format('saida_carga=%s descarga_carga=%s aplicacao_cbuq=%s (esperado >0 nos três)', v_saida, v_desc, v_apl));
+exception when others then
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
 -- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------

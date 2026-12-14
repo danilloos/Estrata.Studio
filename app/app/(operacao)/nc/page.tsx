@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getActiveObraContext, podeGerirNc, podeMoverNc, requireUser } from "@/lib/auth";
+import { exigirVerRelatorios, getActiveObraContext, podeGerirNc, podeMoverNc, requireUser } from "@/lib/auth";
 import { listNcs } from "@/lib/tarefa/nc/queries";
 import { NcBoard } from "./NcBoard";
 import { NcFormPanel } from "./NcFormPanel";
@@ -17,6 +17,8 @@ import { abrirNcAction, moverNcAction, ocorrenciasNcAction, salvarNcAction } fro
 export default async function NcPage(props: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
+  // P-04: o quadro de NC é "Ver relatórios" — fiscal da usina e apontador voltam para /home.
+  await exigirVerRelatorios();
   const sp = await props.searchParams;
   const todasObras = sp?.obra === "todas";
   const canceladas = sp?.canceladas === "1";

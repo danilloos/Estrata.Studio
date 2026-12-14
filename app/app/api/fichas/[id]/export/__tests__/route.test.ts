@@ -6,7 +6,11 @@ vi.mock("@/lib/logger", () => ({ logger: { error: h.logError, warn: vi.fn(), inf
 vi.mock("@/lib/rate-limit", () => ({ estourouLimite: () => false, respostaRateLimit: vi.fn() }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => ({ value: "obra-1" }) }) }));
 vi.mock("@/lib/supabase-server", () => ({
-  createServerClient: async () => ({ auth: { getUser: async () => ({ data: { user: { id: "u1" } } }) } }),
+  // P-04: a rota pergunta pode_ver_relatorios antes de ler a ficha; aqui o papel vê relatórios.
+  createServerClient: async () => ({
+    auth: { getUser: async () => ({ data: { user: { id: "u1" } } }) },
+    rpc: async () => ({ data: true, error: null }),
+  }),
 }));
 vi.mock("@/lib/ficha/queries", () => ({
   getFichaById: async () => ({ id: "f1", fe_code: "FE17", codigo_exibicao: "F-1" }),

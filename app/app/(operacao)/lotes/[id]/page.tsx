@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { podeEscrever, podeGerirNc, requireActiveObra } from "@/lib/auth";
+import { podeEscrever, podeGerirNc, podeVerRelatorios, requireActiveObra } from "@/lib/auth";
 import {
   getLoteById,
   listAplicacoesByLote,
@@ -119,15 +119,22 @@ export default async function LoteDetalhePage(
 
   // T-227 S4 (DECISÃO-64): média do lote — desvio de cada ficha FE20 (teor) e
   // FE22 (espessura) contra a tolerância da média do limite efetivo.
-  const [{ medias, leituraFalhou: mediaLeituraFalhou }, podeAbrirNc, podeCriarFicha] = await Promise.all([
-    calcularMediasLote(obraId, lote.id),
+  // P-04: as fichas são "Ver relatórios"; sem esse acesso (fiscal da usina) o banco não as entrega,
+  // então a média nem é calculada nem mostrada (seria uma média "sem fichas" enganosa).
+  const [verRelatorios, podeAbrirNc, podeCriarFicha] = await Promise.all([
+    podeVerRelatorios(obraId),
     podeGerirNc(obraId),
     podeEscrever(),
   ]);
-  const mediasLote: MediaLoteBloco[] = [
-    { chave: "teor", titulo: "Teor de ligante (FE20)", resultado: medias.teor },
-    { chave: "espessura", titulo: "Espessura (FE22)", resultado: medias.espessura },
-  ];
+  const { medias, leituraFalhou: mediaLeituraFalhou } = verRelatorios
+    ? await calcularMediasLote(obraId, lote.id)
+    : { medias: null, leituraFalhou: false };
+  const mediasLote: MediaLoteBloco[] = medias
+    ? [
+        { chave: "teor", titulo: "Teor de ligante (FE20)", resultado: medias.teor },
+        { chave: "espessura", titulo: "Espessura (FE22)", resultado: medias.espessura },
+      ]
+    : [];
 
   // T-16.y — parse do deep-link addEnsaio. Server-side validation autoritativa
   // via isEnsaioFamilia/isEnsaioEtapa (defense in depth); a Server Action

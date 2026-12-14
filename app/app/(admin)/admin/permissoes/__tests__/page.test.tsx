@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { baseSql, corpoDaFuncao } from "@/lib/__tests__/base_sql";
-import { ROLE_LABEL } from "@/lib/admin/schema";
+import { ROLE_LABEL, USER_ROLES, PAPEIS_VER_RELATORIOS } from "@/lib/admin/schema";
 import { render, screen, within } from "@testing-library/react";
 import AdminPermissoesPage from "../page";
 
@@ -197,6 +197,17 @@ describe("/admin/permissoes — T-282", () => {
     const m = within(linha).getAllByRole("cell").slice(1).map((c) => c.textContent ?? "");
     for (const p of [ROLE_LABEL.owner, "Administrador"]) expect(m[cab.indexOf(p)]).toBe("✓");
     for (const p of ["Gestor", "Operador", "Visualizador", "Apontador", "Fiscal da usina"]) expect(m[cab.indexOf(p)]).toBe("—");
+  });
+
+  it("P-04: 'Ver relatórios' diz o que cobre e marca exatamente PAPEIS_VER_RELATORIOS (a mesma regra das telas e do banco)", () => {
+    render(<AdminPermissoesPage />);
+    const cab = screen.getAllByRole("columnheader").map((c) => c.textContent).slice(1);
+    const linha = screen.getByRole("row", { name: /ver relatórios \(fichas de ensaio, indicadores e não conformidades\)/i });
+    const m = within(linha).getAllByRole("cell").slice(1).map((c) => c.textContent ?? "");
+    const marcados = USER_ROLES.filter((r) => m[cab.indexOf(ROLE_LABEL[r])] === "✓");
+    expect([...marcados].sort()).toEqual([...PAPEIS_VER_RELATORIOS].sort());
+    expect(m[cab.indexOf("Fiscal da usina")]).toBe("—");
+    expect(m[cab.indexOf("Apontador")]).toBe("—");
   });
 
   it("em tela estreita avisa que a tabela rola para o lado, e a primeira coluna fica fixa", () => {

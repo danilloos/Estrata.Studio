@@ -1,4 +1,4 @@
-import { requireActiveObra } from "@/lib/auth";
+import { exigirVerRelatorios } from "@/lib/auth";
 import { getKpiDashboard } from "@/lib/qualidade/queries";
 import { QualidadeDashboard } from "./QualidadeDashboard";
 import { CepSection } from "./CepSection";
@@ -31,8 +31,9 @@ export default async function QualidadePage(
     searchParams?: Promise<{ cep?: string }>;
   }
 ) {
+  // P-04: indicadores são "Ver relatórios" — fiscal da usina e apontador voltam para /home.
+  const obraId = await exigirVerRelatorios();
   const searchParams = await props.searchParams;
-  const obraId = await requireActiveObra();
   const data = await getKpiDashboard(obraId);
 
   // Resolve parâmetro CEP inicial via query param (validado contra catálogo).
