@@ -14,6 +14,8 @@ import type {
 import { LoteStatusActions } from "./LoteStatusActions";
 import { InlineEnsaioForm } from "./InlineEnsaioForm";
 import { MediaLote, type MediaLoteBloco } from "./MediaLote";
+import { SituacaoLaboratorio } from "./SituacaoLaboratorio";
+import type { SituacaoLaboratorio as SituacaoLaboratorioLote } from "@/lib/domain/usinagem/media_lote";
 import { NovaFichaDoLote } from "./NovaFichaDoLote";
 import { APP_URL } from "@/lib/app-url";
 import { LOTE_CICLO_LABEL } from "@/lib/lote/status";
@@ -66,6 +68,10 @@ export interface LoteDetalheProps {
   podeCriarFicha?: boolean;
   /** T-227 S4.6: a leitura das fichas da média falhou. */
   mediaLeituraFalhou?: boolean;
+  /** Quem não vê relatórios (fiscal da usina): só a situação do laboratório, no lugar da média. */
+  situacaoLaboratorio?: SituacaoLaboratorioLote;
+  /** Quem não vê relatórios: o cartão de fator de pagamento (que vem de ensaios) não é renderizado. */
+  ocultarFp?: boolean;
   /**
    * T-16.y — quando definido (deep-link `?action=addEnsaio&familia&etapa&tipo`
    * validado server-side), renderiza o `<InlineEnsaioForm>` entre o bloco de
@@ -83,6 +89,8 @@ export function LoteDetalhe({
   podeAbrirNc = false,
   podeCriarFicha = false,
   mediaLeituraFalhou = false,
+  situacaoLaboratorio,
+  ocultarFp = false,
   ensaioInitialValues,
 }: LoteDetalheProps) {
   return (
@@ -145,9 +153,10 @@ export function LoteDetalhe({
 
       {/* T-227 S4 — Média do lote (teor e espessura) */}
       {mediasLote.length > 0 && <MediaLote blocos={mediasLote} loteId={lote.id} podeAbrirNc={podeAbrirNc} leituraFalhou={mediaLeituraFalhou} />}
+      {situacaoLaboratorio && <SituacaoLaboratorio situacao={situacaoLaboratorio} />}
 
       {/* T-32 — Fator de Pagamento (FP) calculado */}
-      <CardFatorPagamento lote={lote} />
+      {!ocultarFp && <CardFatorPagamento lote={lote} />}
 
       {/* T-16.y — Form inline de ensaio (deep-link addEnsaio das pendências) */}
       {ensaioInitialValues && (

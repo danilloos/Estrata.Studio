@@ -49,6 +49,22 @@ describe("criarNcAutomatica — número da NC", () => {
     expect(m.notificar).toHaveBeenCalledWith(expect.objectContaining({ numero: "NC-2026-0008" }));
   });
 
+  it("campo: a NC automática nasce sem responsável e o aviso não vai a fiscal nem a apontador", async () => {
+    m.rpc.mockResolvedValue({ data: "NC-2026-0009", error: null });
+    m.listMembrosObra.mockResolvedValue([
+      { role: "gestor", email: "g@exemplo.com.br", nome: "G" },
+      { role: "fiscal_usina", email: "f@exemplo.com.br", nome: "F" },
+      { role: "apontador", email: "a@exemplo.com.br", nome: "A" },
+    ]);
+
+    await criarNcAutomatica(args);
+
+    expect(m.createTarefa).toHaveBeenCalledWith(
+      expect.objectContaining({ values: expect.objectContaining({ responsaveis: [], apoios: [] }) })
+    );
+    expect(m.notificar.mock.calls.map((c) => c[0].email)).toEqual(["g@exemplo.com.br"]);
+  });
+
   it("banco não numerou: o e-mail não inventa número", async () => {
     m.rpc.mockResolvedValue({ data: null, error: { message: "boom" } });
 

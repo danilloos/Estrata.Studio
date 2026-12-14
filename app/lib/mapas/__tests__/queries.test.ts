@@ -101,6 +101,29 @@ describe("getObraNc", () => {
     const nc = await getObraNc(OBRA_ID);
     expect(nc?.taxaNcPct).toBeNull();
   });
+
+  it("campo: sem acesso a relatórios, a taxa nem é consultada; o marcador (nome e posição) continua", async () => {
+    eqChamados.length = 0;
+    supabaseMock = buildSupabase({
+      obra: { data: { id: OBRA_ID, nome: "Obra X", latitude: -23.5, longitude: -46.6 }, error: null },
+      vw_kpi_taxa_nc: { data: [{ nc_count: 3, avaliados: 10 }], error: null },
+    });
+    const nc = await getObraNc(OBRA_ID, false);
+    expect(eqChamados.some((c) => c.startsWith("vw_kpi_taxa_nc"))).toBe(false);
+    expect(nc).toMatchObject({ nome: "Obra X", latitude: -23.5, longitude: -46.6, taxaNcPct: null, semTaxa: true });
+  });
+
+  it("quem vê relatórios: consulta a taxa e não leva a marca semTaxa", async () => {
+    eqChamados.length = 0;
+    supabaseMock = buildSupabase({
+      obra: { data: { id: OBRA_ID, nome: "Obra X", latitude: null, longitude: null }, error: null },
+      vw_kpi_taxa_nc: { data: [{ nc_count: 1, avaliados: 10 }], error: null },
+    });
+    const nc = await getObraNc(OBRA_ID, true);
+    expect(eqChamados.some((c) => c.startsWith("vw_kpi_taxa_nc"))).toBe(true);
+    expect(nc?.semTaxa).toBeUndefined();
+    expect(nc?.taxaNcPct).toBe(10);
+  });
 });
 
 describe("listUsinasProducao", () => {

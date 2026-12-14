@@ -522,4 +522,28 @@ describe("LoteDetalhe", () => {
       expect(card?.textContent).toContain("Só usinagem");
     });
   });
+
+  // Campo: o fiscal da usina vê só a situação do laboratório, no lugar da média.
+  describe("situação do laboratório (sem relatórios)", () => {
+    it("com situação: mostra a etiqueta e não mostra o bloco da média", () => {
+      render(<LoteDetalhe lote={buildLote()} aplicacoes={[]} sugestaoMotor={null} situacaoLaboratorio="aguardando" />);
+      expect(screen.getByTestId("lote-situacao-laboratorio")).toHaveTextContent("Aguardando laboratório");
+      expect(screen.queryByTestId("lote-media")).toBeNull();
+    });
+
+    it("sem situação (quem vê relatórios): a etiqueta não aparece", () => {
+      render(<LoteDetalhe lote={buildLote()} aplicacoes={[]} sugestaoMotor={null} />);
+      expect(screen.queryByTestId("lote-situacao-laboratorio")).toBeNull();
+    });
+
+    it("ocultarFp: o cartão de fator de pagamento não é renderizado", () => {
+      render(<LoteDetalhe lote={buildLote()} aplicacoes={[]} sugestaoMotor={null} ocultarFp />);
+      expect(screen.queryByTestId("lote-detalhe-fp")).toBeNull();
+    });
+
+    it("sem ocultarFp: o cartão continua aparecendo", () => {
+      render(<LoteDetalhe lote={buildLote()} aplicacoes={[]} sugestaoMotor={null} />);
+      expect(screen.getByTestId("lote-detalhe-fp")).toBeInTheDocument();
+    });
+  });
 });

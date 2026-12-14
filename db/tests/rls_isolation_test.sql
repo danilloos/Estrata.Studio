@@ -16704,6 +16704,69 @@ exception when others then
   insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
 end $$;
 
+-- ============================================================================
+-- Pontas do campo (0178) — a carta de controle (tabela `ensaio`) fecha para fiscal e apontador, no mesmo
+-- molde da 0176; a etiqueta de situação do laboratório (fiscal) depende de o lote da obra continuar legível
+-- e de as fichas continuarem fechadas. C685–C689. Fixture: ensaio e05a1 e lote T170-A1 (obra A1);
+-- lote T170-A2 (outra obra do cliente A) e T170-B1 (cliente B). Ficha FE20 af301 ligada ao lote T170-A1.
+-- ============================================================================
+set local role postgres;
+insert into public.ficha_en_saio (id, tenant_id, obra_id, fe_code, familia, unidade, obra, estaca_km, contrato, data_coleta, data_ensaio, status, lote_usinagem_id, resultado_calc)
+values ('00000000-0000-0000-0000-0000000af301'::uuid, '00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000a100'::uuid,
+        'FE20', 'misturas_asfalticas', '%', 'Obra A1', '700+000', 'CTR-685', '2031-02-10', '2031-02-11', 'validado',
+        '00000000-0000-0000-0000-0000001702a1'::uuid, '{"tl_delta_projeto": 0.12}'::jsonb)
+on conflict (id) do nothing;
+set local role authenticated;
+
+-- C685 — ensaio (resultados da carta de controle): os 6 que veem relatórios leem; fiscal, apontador e cliente B, 0.
+select pg_temp.relat_caso('C685_campo_ensaio_carta_de_controle',
+  $q$select count(*)::int from public.ensaio where id = '00000000-0000-0000-0000-0000000e05a1'$q$, 1);
+-- C686 — a visão da carta (vw_kpi_cep, security_invoker) segue a tabela.
+select pg_temp.relat_caso('C686_campo_vw_kpi_cep',
+  $q$select least(count(*), 1)::int from public.vw_kpi_cep where obra_id = '00000000-0000-0000-0000-00000000a100'$q$, 1);
+
+-- C687 — quem escreve ensaio não perde nada: gestor e operador gravam um ensaio novo e leem de volta.
+do $$
+declare caso constant text := 'C687_campo_ensaio_gestor_e_operador_gravam_e_leem';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1';
+  v_g int; v_o int; v_gl int; v_ol int;
+  ins constant text := $q$with i as (insert into public.ensaio (id, tenant_id, obra_id, familia, etapa, ref_tipo, tipo, resultado, data)
+    values ('00000000-0000-0000-0000-0000000e0687', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100',
+            'misturas_asfalticas', 'usinagem', 'lote', 'teor_de_ligante', '{"valor": "5.0"}'::jsonb, now()) returning id)
+    select count(*)::int from i$q$;
+begin
+  v_g := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f03', a, ins);
+  v_gl := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f03', a, $q$select count(*)::int from public.ensaio where id = '00000000-0000-0000-0000-0000000e0687'$q$);
+  v_ol := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f04', a, $q$select count(*)::int from public.ensaio where id = '00000000-0000-0000-0000-0000000e0687'$q$);
+  v_o := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f04', a, replace(ins, '0e0687', '0e0688'));
+  insert into _test_results values (caso,
+    case when v_g = 1 and v_gl = 1 and v_ol = 1 and v_o = 1 then 'PASS' else 'FAIL' end,
+    format('gestor_grava=%s gestor_le=%s operador_le_do_gestor=%s operador_grava=%s (esperado 1, 1, 1, 1)', v_g, v_gl, v_ol, v_o));
+exception when others then
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C688 — fiscal da usina: lê o lote da própria obra, não o de outra obra do cliente nem o de outro cliente.
+-- (A etiqueta de situação do laboratório só é montada depois de o lote passar por esta leitura.)
+do $$
+declare caso constant text := 'C688_campo_fiscal_le_lote_da_propria_obra_e_so_dela';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; u constant uuid := '00000000-0000-0000-0000-0000000a0f06';
+  v_a1 int; v_a2 int; v_b1 int;
+begin
+  v_a1 := pg_temp.relat_conta(u, a, $q$select count(*)::int from public.lote_usinagem where id = '00000000-0000-0000-0000-0000001702a1'$q$);
+  v_a2 := pg_temp.relat_conta(u, a, $q$select count(*)::int from public.lote_usinagem where id = '00000000-0000-0000-0000-0000001702a2'$q$);
+  v_b1 := pg_temp.relat_conta(u, a, $q$select count(*)::int from public.lote_usinagem where id = '00000000-0000-0000-0000-0000001702b1'$q$);
+  insert into _test_results values (caso, case when v_a1 = 1 and v_a2 = 0 and v_b1 = 0 then 'PASS' else 'FAIL' end,
+    format('lote_obra_A1=%s lote_outra_obra=%s lote_outro_cliente=%s (esperado 1, 0, 0)', v_a1, v_a2, v_b1));
+exception when others then
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C689 — fiscal e apontador continuam sem ler a ficha do lote (a 0176 não foi afrouxada); o gestor lê.
+select pg_temp.relat_caso('C689_campo_ficha_do_lote_segue_fechada_ao_fiscal',
+  $q$select count(*)::int from public.ficha_en_saio where lote_usinagem_id = '00000000-0000-0000-0000-0000001702a1'$q$, 1);
+reset role;
+
 -- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------

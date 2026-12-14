@@ -167,6 +167,8 @@ export interface MembroObraOption {
   nome: string;
   email: string;
   role: string;
+  /** false = não vê relatórios na obra (fiscal da usina, apontador): não pode receber NC. Ausente = sem restrição. */
+  ve_relatorios?: boolean;
 }
 
 /** Filtros do kanban (searchParams). */
