@@ -7,6 +7,8 @@ WORKDIR /app
 
 # Instala apenas deps (node_modules fica em volume anônimo p/ persistir entre rebuilds)
 COPY package.json package-lock.json* ./
+# vendor/ antes do npm ci: o xlsx é instalado do arquivo guardado no repositório (file:vendor/...).
+COPY vendor ./vendor
 RUN npm ci --include=dev
 
 # Código é montado via docker-compose (bind mount ./app:/app)

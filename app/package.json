@@ -56,6 +56,7 @@
     "react-katex": "^3.1.0",
     "recharts": "^2.15.4",
     "server-only": "^0.0.1",
+    "xlsx": "file:vendor/xlsx-0.20.3.tgz",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -87,6 +88,9 @@
     },
     "exceljs": {
       "uuid": "^11.1.1"
+    },
+    "archiver-utils": {
+      "glob": "^14.0.9"
     },
     "react-katex": {
       "katex": "$katex"

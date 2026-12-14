@@ -7,6 +7,8 @@ FROM node:24-alpine
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY package.json package-lock.json ./
+# vendor/ antes do npm ci: o xlsx é instalado do arquivo guardado no repositório (file:vendor/...).
+COPY vendor ./vendor
 RUN npm ci --no-audit --no-fund
 COPY . .
 USER node

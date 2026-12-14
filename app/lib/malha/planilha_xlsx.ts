@@ -3,6 +3,7 @@ import ExcelJS from "exceljs";
 import { NOME_PRODUTO } from "@/lib/brand";
 import { logger } from "@/lib/logger";
 import { MENSAGEM_FORA_DOS_LIMITES, verificarLimitesXlsx } from "@/lib/planilha/limites_xlsx";
+import { lerXlsx, type AbaXlsx, type ValorXlsx } from "@/lib/planilha/ler_xlsx";
 import { verificarZip } from "@/lib/planilha/zip";
 import {
   montarPlanilha,
@@ -12,7 +13,8 @@ import {
 } from "@/lib/domain/malha/planilha";
 
 /**
- * Arquivo xlsx da malha (T-169 f4) — a parte com exceljs, só no servidor.
+ * Arquivo xlsx da malha (T-169 f4), só no servidor: a GERAÇÃO usa o exceljs; a LEITURA de arquivo
+ * enviado usa o SheetJS (lib/planilha/ler_xlsx.ts).
  * Colunas e regras vêm de lib/domain/malha/planilha.ts (spec §T-169-Malha §7).
  */
 
@@ -67,52 +69,47 @@ export async function lerPlanilhaMalha(
     throw new ErroPlanilha(MENSAGEM_FORA_DOS_LIMITES);
   }
 
-  // Antes de o exceljs ver o arquivo: uma faixa gigante (ex.: mesclagem A1:XFD1048576) esgota a memória.
+  // Antes de a biblioteca ver o arquivo: uma faixa gigante (ex.: mesclagem A1:XFD1048576) esgota a memória.
   const motivoLimites = await verificarLimitesXlsx(bytes);
   if (motivoLimites) {
     logger.warn({ motivo: motivoLimites }, "[malha.planilha_xlsx] planilha fora dos limites");
     throw new ErroPlanilha(MENSAGEM_FORA_DOS_LIMITES);
   }
 
-  const wb = new ExcelJS.Workbook();
+  let abas: AbaXlsx[];
   try {
-    // O cast cobre a divergência dos tipos de Buffer entre @types/node e exceljs.
-    await wb.xlsx.load(bytes as unknown as ArrayBuffer);
+    abas = lerXlsx(bytes);
   } catch {
     throw new ErroPlanilha("O arquivo não é uma planilha .xlsx válida.");
   }
 
-  const ws = wb.getWorksheet(ABA) ?? wb.worksheets[0];
+  const ws = abas.find((a) => a.nome === ABA) ?? abas[0];
   if (!ws) throw new ErroPlanilha("A planilha está vazia.");
 
+  // Cabeçalho = linha 1; colunas sem valor no meio viram "".
+  const celulas1 = ws.porNumero.get(1)?.celulas;
   const cabecalho: string[] = [];
-  ws.getRow(1).eachCell({ includeEmpty: true }, (celula, coluna) => {
-    cabecalho[coluna - 1] = String(valorDaCelula(celula.value) ?? "").trim();
-  });
+  for (let coluna = 1; coluna <= Math.max(0, ...(celulas1?.keys() ?? [])); coluna++) {
+    cabecalho[coluna - 1] = String(valorDaCelula(celulas1?.get(coluna) ?? null) ?? "").trim();
+  }
 
   const linhas: LinhaPlanilha[] = [];
-  ws.eachRow((row, numero) => {
-    if (numero === 1) return;
+  for (const { numero, celulas } of ws.linhas) {
+    if (numero === 1) continue;
     const valores: Record<string, ValorCelula> = {};
     cabecalho.forEach((h, i) => {
-      if (h) valores[h] = valorDaCelula(row.getCell(i + 1).value);
+      if (h) valores[h] = valorDaCelula(celulas.get(i + 1) ?? null);
     });
     linhas.push({ linha: numero, valores });
-  });
+  }
 
-  return { cabecalho: cabecalho.map((h) => h ?? ""), linhas };
+  return { cabecalho, linhas };
 }
 
-/** Célula do exceljs → valor simples (fórmula pelo resultado, rich text pelo texto). */
-function valorDaCelula(v: ExcelJS.CellValue): ValorCelula {
+/** Célula lida → valor simples (data em ISO, erro de célula vira null). */
+function valorDaCelula(v: ValorXlsx): ValorCelula {
   if (v === null || v === undefined) return null;
   if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") return v;
   if (v instanceof Date) return v.toISOString().slice(0, 10);
-  if (typeof v === "object") {
-    if ("result" in v) return valorDaCelula(v.result as ExcelJS.CellValue);
-    if ("richText" in v) return v.richText.map((t) => t.text).join("");
-    if ("text" in v) return String(v.text);
-    if ("error" in v) return null;
-  }
   return null;
 }
