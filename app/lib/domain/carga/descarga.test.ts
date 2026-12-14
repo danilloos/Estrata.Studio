@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { areaDaAplicacao, codigoDaLeitura, dataHoraDaDescarga, linhasEstampaDescarga, situacaoTemperatura } from "./descarga";
+import { areaDaAplicacao, codigoDaLeitura, dataHoraDaDescarga, horaDescargaNoFuturo, linhasEstampaDescarga, situacaoTemperatura } from "./descarga";
 
 describe("codigoDaLeitura (QR do ticket ou digitado, L6/L11)", () => {
   it("lê o código do link do QR com o km no texto", () => {
@@ -78,6 +78,26 @@ describe("dataHoraDaDescarga (6c: data e hora do mesmo instante)", () => {
   });
   it("hora inválida = nulo", () => {
     expect(dataHoraDaDescarga("25:99", AGORA)).toBeNull();
+  });
+});
+
+describe("horaDescargaNoFuturo (pede confirmação; tolerância de 5 min no relógio)", () => {
+  // 13:00 de 02/12 em Brasília.
+  const AGORA = new Date("2026-12-02T16:00:00Z");
+  it("hora digitada à frente do relógio devolve o instante digitado (hoje)", () => {
+    expect(horaDescargaNoFuturo("14:30", AGORA)).toBe("2026-12-02T14:30:00-03:00");
+  });
+  it("até 5 min à frente não pede confirmação; passou disso, pede", () => {
+    expect(horaDescargaNoFuturo("13:05", AGORA)).toBeNull();
+    expect(horaDescargaNoFuturo("13:06", AGORA)).toBe("2026-12-02T13:06:00-03:00");
+  });
+  it("hora passada, hora não editada e hora inválida não pedem confirmação", () => {
+    expect(horaDescargaNoFuturo("12:00", AGORA)).toBeNull();
+    expect(horaDescargaNoFuturo(null, AGORA)).toBeNull();
+    expect(horaDescargaNoFuturo("25:99", AGORA)).toBeNull();
+  });
+  it("23:58 digitado às 00:02 é de ontem (virada da meia-noite): não pede confirmação", () => {
+    expect(horaDescargaNoFuturo("23:58", new Date("2026-12-02T03:02:00Z"))).toBeNull();
   });
 });
 

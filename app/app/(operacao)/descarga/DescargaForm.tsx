@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { inputCls } from "@/components/ui/inputCls";
+import { Modal } from "@/components/ui/Modal";
 import { CameraCaminhao, type FotoCapturada, type TextosCamera } from "@/components/carga/CameraCaminhao";
 import { estamparFoto } from "@/components/carga/estamparFoto";
 import { consultarCargaAction, registrarDescargaAction } from "@/lib/descarga/actions";
@@ -12,9 +13,9 @@ import { useAvisoGps } from "@/components/legal/AvisoGpsFiscal";
 import { leituraRecente, lerLocalizacao, MSG_GPS, type LeituraGps } from "@/lib/carga/gps";
 import type { TermometroOpcao } from "@/lib/carga/queries";
 import type { LogoEstampa } from "@/lib/domain/carga/estampa";
-import { dataHoraDaDescarga, linhasEstampaDescarga, situacaoTemperatura } from "@/lib/domain/carga/descarga";
+import { dataHoraDaDescarga, horaDescargaNoFuturo, linhasEstampaDescarga, situacaoTemperatura } from "@/lib/domain/carga/descarga";
 import { kmDentroDoTrecho } from "@/lib/domain/carga/destino";
-import { formatDecimal, hojeLocal } from "@/lib/domain/format";
+import { formatDate, formatDecimal, hojeLocal } from "@/lib/domain/format";
 import { periodosCandidatos, rotuloPeriodo, type PeriodoOpcao } from "@/lib/trecho/aplicacao/schema";
 import { parseNumeroPtBr } from "@/lib/form/parse-form-value";
 import { reduzirFoto } from "@/lib/caminhao/reduzirFoto";
@@ -113,6 +114,7 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
   const [locais, setLocais] = useState<{ id: string; nova: NonNullable<RegistrarDescargaDados["aplicacao_nova"]>; rotulo: string }[]>([]);
   const [justObra, setJustObra] = useState("");
   const [justKm, setJustKm] = useState("");
+  const [confirmaHora, setConfirmaHora] = useState<{ futura: string; semLocalizacao: boolean } | null>(null);
 
   // T-259: aviso de localização uma vez por aparelho, antes da 1ª leitura.
   const { avisoGps, antesDoGps } = useAvisoGps("descarga");
@@ -170,11 +172,14 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
     return null;
   }
 
-  async function salvar(semLocalizacao = false) {
+  async function salvar(semLocalizacao = false, horaConfirmada = false) {
     setErro(null);
     setErros({});
     const falta = validarAntes();
     if (falta) return setErro(falta);
+    // Hora à frente do relógio (folga de 5 min): confirma no aparelho, antes de gravar ou enfileirar.
+    const futura = horaConfirmada || !horaEditada ? null : horaDescargaNoFuturo(hora, new Date());
+    if (futura) return setConfirmaHora({ futura, semLocalizacao });
     setPending(true);
     try {
       const g = semLocalizacao ? null : (leituraRecente(gps, Date.now()) ?? (await lerGps().then((x) => (setGps(x), x))));
@@ -301,6 +306,21 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
   return (
     <div className="space-y-4" data-testid="descarga-form">
       {avisoGps}
+      <Modal open={confirmaHora !== null} onOpenChange={(o) => !o && setConfirmaHora(null)} titulo="Hora no futuro" maxW="lg">
+        {confirmaHora && (
+          <div className="p-5 space-y-3">
+            <p className="text-app-body text-forest-ink">
+              A hora da descarga está no futuro ({formatDate(confirmaHora.futura.slice(0, 10))} {confirmaHora.futura.slice(11, 16)}). Confirmar mesmo assim?
+            </p>
+            <p className="text-app-label text-lichen">O banco não aceita hora no futuro: se confirmar, a descarga é gravada na véspera, no mesmo horário.</p>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setConfirmaHora(null)} className={`${BOTAO} flex-1 border border-subtle`}>Corrigir hora</button>
+              <button type="button" onClick={() => { const c = confirmaHora; setConfirmaHora(null); void salvar(c.semLocalizacao, true); }}
+                className={`${BOTAO} flex-1 bg-forest-ink text-paper`}>Registrar descarga</button>
+            </div>
+          </div>
+        )}
+      </Modal>
       <LerCodigoCarga onCodigo={(c) => void onCodigo(c)} desabilitado={pending} />
       {erro && <p role="alert" className="text-app-body text-status-block-text">{erro}</p>}
 

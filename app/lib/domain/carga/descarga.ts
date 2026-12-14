@@ -83,6 +83,19 @@ export function dataHoraDaDescarga(horaDigitada: string | null, agora: Date): st
   return `${hojeLocal(new Date(agora.getTime() - DIA_MS))}T${horaDigitada}:00${OFFSET_BRASILIA}`;
 }
 
+/**
+ * Hora digitada à frente do relógio (mais que a folga de 5 min): devolve o instante digitado de HOJE para o
+ * aparelho pedir confirmação. `dataHoraDaDescarga` grava essa hora como ontem; a virada da meia-noite
+ * (23:58 digitado às 00:02, ontem a menos de 2 h) é legítima e não pede confirmação. Nulo = sem pergunta.
+ */
+export function horaDescargaNoFuturo(horaDigitada: string | null, agora: Date): string | null {
+  if (horaDigitada === null || !HORA_REGEX.test(horaDigitada)) return null;
+  const hoje = `${hojeLocal(agora)}T${horaDigitada}:00${OFFSET_BRASILIA}`;
+  if (Date.parse(hoje) <= agora.getTime() + FOLGA_FUTURO_MS) return null;
+  const ontem = Date.parse(`${hojeLocal(new Date(agora.getTime() - DIA_MS))}T${horaDigitada}:00${OFFSET_BRASILIA}`);
+  return agora.getTime() - ontem <= 2 * 60 * 60_000 ? null : hoje;
+}
+
 export type SituacaoTemperatura = "dentro" | "abaixo" | "acima" | "desconhecida";
 
 /** Faixa da chegada (mínima de compactação até o teto da saída); fora = carga recusada na pista. */

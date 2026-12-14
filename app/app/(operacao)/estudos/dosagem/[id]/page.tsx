@@ -66,7 +66,6 @@ export default async function DosagemDetalhePage({
             materiaisPetreos={materiaisPetreos}
             origens={origens}
             dosagem={dosagem}
-            defaultOpen
           />
         </div>
       )}

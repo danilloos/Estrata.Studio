@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { AVISO_GPS_CHAVE } from "@/lib/lgpd/termos";
 
 // T-259: o aparelho já viu o aviso de localização (senão a janela espera o "Entendi" antes do GPS).
@@ -279,6 +279,65 @@ describe("DescargaForm", () => {
       });
       await waitFor(() => expect(h.registrar).toHaveBeenCalledTimes(2));
       expect(JSON.parse(String((h.registrar.mock.calls[1][1] as FormData).get("dados"))).data_hora).toBe("2026-12-01T23:58:00-03:00");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("hora à frente do relógio: pede confirmação antes de gravar; 'Corrigir hora' não grava; confirmar grava", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-02T16:00:00Z")); // 13:00 em Brasília
+    try {
+      h.registrar.mockResolvedValue({ ok: true, id: "d", codigo: "K7M2-Q9T6", status: "registrada", localizacao: "conforme", conferencia: [] });
+      render(<DescargaForm {...PROPS} />);
+      await conferir();
+      fireEvent.change(screen.getByLabelText(/Hora da descarga/), { target: { value: "14:30" } });
+      await preencherEFotografar();
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Registrar descarga" }));
+      });
+      const dialogo = await screen.findByRole("dialog");
+      expect(dialogo.textContent).toContain("A hora da descarga está no futuro (02/12/2026 14:30). Confirmar mesmo assim?");
+      expect(h.registrar).not.toHaveBeenCalled();
+      await act(async () => {
+        fireEvent.click(within(dialogo).getByRole("button", { name: "Corrigir hora" }));
+      });
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(h.registrar).not.toHaveBeenCalled();
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Registrar descarga" }));
+      });
+      await act(async () => {
+        fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Registrar descarga" }));
+      });
+      await waitFor(() => expect(h.registrar).toHaveBeenCalledTimes(1));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("sem internet, a confirmação da hora no futuro acontece no aparelho, antes de enfileirar", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-02T16:00:00Z"));
+    h.online = false;
+    h.offline = true;
+    h.enqueue.mockResolvedValue(true);
+    try {
+      render(<DescargaForm {...PROPS} />);
+      await conferir();
+      fireEvent.change(screen.getByLabelText(/^Rodovia/), { target: { value: "BR-116" } });
+      fireEvent.change(screen.getByLabelText(/^Km/), { target: { value: "410,05" } });
+      fireEvent.change(screen.getByLabelText(/Hora da descarga/), { target: { value: "14:30" } });
+      await preencherEFotografar();
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Registrar descarga" }));
+      });
+      const dialogo = await screen.findByRole("dialog");
+      expect(h.enqueue).not.toHaveBeenCalled();
+      await act(async () => {
+        fireEvent.click(within(dialogo).getByRole("button", { name: "Registrar descarga" }));
+      });
+      await waitFor(() => expect(h.enqueue).toHaveBeenCalledTimes(1));
     } finally {
       vi.useRealTimers();
     }
