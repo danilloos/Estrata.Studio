@@ -24,6 +24,10 @@ import type { BiMensalRow } from "@/lib/bi/schema";
 
 const TON_FORMATTER = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
 
+/** Texto do tooltip. No recharts 3 o valor pode chegar `undefined`: mostra "—" em vez de "NaN t". */
+export const formatarToneladasTooltip = (v?: unknown) =>
+  typeof v === "number" || typeof v === "string" ? `${TON_FORMATTER.format(Number(v))} t` : "—";
+
 export interface ProducaoAplicacaoChartProps {
   /** Série mensal (ordem cronológica) — típico: 12 rows de getProducaoAplicacaoMensal. */
   rows: BiMensalRow[];
@@ -66,7 +70,7 @@ function ChartBody({ rows }: { rows: BiMensalRow[] }) {
             tickFormatter={(v: number) => TON_FORMATTER.format(v)}
           />
           <Tooltip
-            formatter={(v: number | string) => `${TON_FORMATTER.format(Number(v))} t`}
+            formatter={formatarToneladasTooltip}
             labelFormatter={(l) => `${l}`}
           />
           <Legend />

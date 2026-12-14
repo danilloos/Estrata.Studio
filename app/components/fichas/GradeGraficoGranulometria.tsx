@@ -38,7 +38,8 @@ export function GradeGraficoGranulometria({ pontos, titulo }: GradeGraficoGranul
           )}
           <div className="h-72 w-full" aria-hidden="true">
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={[...pontos]} margin={{ top: 8, right: 16, bottom: 8, left: 0 }}>
+              {/* recharts 3 liga `accessibilityLayer` por padrão (svg com tabIndex 0): aqui o gráfico está em aria-hidden e a tabela abaixo é o canal acessível. */}
+              <ComposedChart accessibilityLayer={false} data={[...pontos]} margin={{ top: 8, right: 16, bottom: 8, left: 0 }}>
                 <CartesianGrid stroke={CHART_COLORS.dataBorder} />
                 <XAxis
                   dataKey="mm"
