@@ -1,3 +1,7 @@
+// @vitest-environment node
+// Node, não jsdom: o `pdfkit` 0.21 (do react-pdf 4.9) testa `src instanceof Uint8Array`; no jsdom o
+// `Uint8Array` global é de outro "realm" e o `Buffer` da logo não passa (cai em `readFileSync(buffer)`).
+// Este arquivo não usa DOM, e o servidor real roda em Node.
 /**
  * Testes do PDF renderer (T-40.C).
  *

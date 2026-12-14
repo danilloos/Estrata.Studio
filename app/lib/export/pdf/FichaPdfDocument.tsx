@@ -517,8 +517,7 @@ export function FichaPdfDocument({
 }
 
 /**
- * Página em paisagem com a tabela de um campo de log (T-247). Função, não componente: o laudo roda em
- * `paraElementoDoReactPdf`, que resolve componentes de função sem hooks; aqui devolve o `<Page>` direto.
+ * Página em paisagem com a tabela de um campo de log (T-247). Função, não componente: devolve o `<Page>` direto.
  * O cabeçalho da tabela é `fixed`: repete em toda página quando as linhas passam de uma folha.
  */
 function paginaTabelaLog(campo: Campo, tabela: TabelaLogPdf, ficha: FichaDetalheRow) {

@@ -25,7 +25,7 @@ function Amostra({ estilo }: { estilo: EstiloTraco }) {
     <line key={`${y}-${tracejada}`} x1="1" x2="27" y1={y} y2={y} strokeWidth={largura} strokeLinecap={tracejada ? "butt" : "round"}
       strokeDasharray={tracejada ? "4 3" : undefined} stroke="currentColor" />
   );
-  const linhas: Record<EstiloTraco, JSX.Element[]> = {
+  const linhas: Record<EstiloTraco, React.JSX.Element[]> = {
     duplicacao: [linha(4, 3), linha(10, 3, true)],
     duplicacao_sem_lado: [linha(5.5, 3), linha(8.5, 3, true)],
     faixa_adicional: [linha(5, 4)],
