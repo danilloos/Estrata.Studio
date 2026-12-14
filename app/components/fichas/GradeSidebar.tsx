@@ -32,6 +32,7 @@ Inconsistencia,
 Severidade,
 } from "@/lib/domain/ficha_catalogo/_types";
 import { ehStatusBinario, palavraDaSaida, rotuloDaSaida } from "@/lib/domain/ficha_catalogo/_rotulos";
+import { formatDecimalAte } from "@/lib/domain/format";
 import type { FichaStatus } from "@/lib/ficha/status";
 import {
 updateFichaStatusAction,
@@ -359,8 +360,8 @@ function formatValue(value: unknown): string {
 if (value === null || value === undefined || value === "") return "—";
 if (typeof value === "number") {
 if (!Number.isFinite(value)) return "—";
-// Preserva até 4 casas decimais, sem trailing zeros.
-return String(Number(value.toFixed(4)));
+// Até 4 casas decimais, sem zeros à direita, em pt-BR (vírgula).
+return formatDecimalAte(value);
 }
 if (typeof value === "string") return value;
 if (typeof value === "boolean") return value ? "Sim" : "Não";

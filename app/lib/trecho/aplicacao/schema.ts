@@ -76,15 +76,15 @@ export const APLICACAO_FORM_SCHEMA = TRECHO_BASE_FIELDS.extend({
     .min(1, "Motivo da aplicação é obrigatório")
     .refine(isMotivoAplicacao, "Motivo inválido"),
   espessura_mm: z
-    .number({ error: msgTipo("Espessura deve ser numérica") })
+    .number({ error: msgTipo("Espessura deve ser numérica", "Espessura é obrigatória") })
     .positive("Espessura deve ser > 0")
     .max(1000, "Espessura máxima: 1000 mm"),
   area_m2: z
-    .number({ error: msgTipo("Área deve ser numérica") })
+    .number({ error: msgTipo("Área deve ser numérica", "Área é obrigatória") })
     .positive("Área deve ser > 0")
     .max(1_000_000, "Área máxima: 1.000.000 m²"),
   quantidade_t: z
-    .number({ error: msgTipo("Quantidade deve ser numérica") })
+    .number({ error: msgTipo("Quantidade deve ser numérica", "Quantidade é obrigatória") })
     .positive("Quantidade deve ser > 0")
     .max(100_000, "Quantidade máxima: 100.000 t"),
   temperatura_c: z

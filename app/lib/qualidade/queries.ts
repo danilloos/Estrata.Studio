@@ -1,6 +1,7 @@
 import { logger } from "@/lib/logger";
 import "server-only";
 import { createServerClient } from "@/lib/supabase-server";
+import { inicioMesSeguinte } from "@/lib/domain/mes";
 import { getCepKpi, type CepKpiParametro } from "@/lib/cep/series";
 
 /**
@@ -86,7 +87,7 @@ export async function getKpiDashboard(
   // Filtra por ano-mês usando gte/lte em data_ensaio (mesma semântica de
   // date_trunc('month', ...) sem depender de function index).
   const inicioMes = `${anoMesStr}-01`;
-  const fimMes = `${anoMesStr}-31`; // segura até 31; meses menores rejeitam dias inexistentes
+  const fimMes = inicioMesSeguinte(anoMesStr); // limite exclusivo (.lt): 1º dia do mês seguinte
 
   // ----------------------------------------------------------------------------
   // 1 + 2 — Ensaios validados e reprovados no mês (mesmo filtro de data).
@@ -100,7 +101,7 @@ export async function getKpiDashboard(
         .eq("status", "validado")
         .is("excluido_em", null)
         .gte("data_ensaio", inicioMes)
-        .lte("data_ensaio", fimMes),
+        .lt("data_ensaio", fimMes),
       supabase
         .from("ficha_en_saio")
         .select("id", { count: "exact", head: true })
@@ -108,7 +109,7 @@ export async function getKpiDashboard(
         .eq("status", "reprovado")
         .is("excluido_em", null)
         .gte("data_ensaio", inicioMes)
-        .lte("data_ensaio", fimMes),
+        .lt("data_ensaio", fimMes),
       supabase
         .from("ficha_en_saio")
         .select("status")

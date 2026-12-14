@@ -120,11 +120,13 @@ describe("msgTipo / msgTipoEnum (invalid_type_error e required_error do zod 3)",
 
 describe("buildFieldSchema (construtor dinâmico das fichas): `message` do zod 3 só valia para erro de tipo", () => {
   const campo = (extra: object) => ({ name: "x", label: "X", tipo: "number", min: 5, ...extra }) as Parameters<typeof buildFieldSchema>[0];
-  it("número: tipo errado e ausente usam o texto do campo; limite mínimo mantém o padrão", () => {
+  // D-03b (2026-12): o limite mínimo/máximo do campo agora tem mensagem própria em português
+  // (antes mantinha o padrão em inglês de propósito); o escopo de `msgTipo` segue o mesmo.
+  it("número: tipo errado e ausente usam o texto do campo; limite mínimo em português", () => {
     const s = buildFieldSchema(campo({}));
     expect(msgs(s, "abc")).toEqual(["Deve ser um número"]);
     expect(msgs(s, undefined)).toEqual(["Deve ser um número"]);
-    expect(msgs(s, 4)).toEqual(["Number must be greater than or equal to 5"]);
+    expect(msgs(s, 4)).toEqual(["Deve ser maior ou igual a 5"]);
     expect(msgs(s, "7")).toBe("OK");
   });
   it("texto: tipo errado e ausente usam o texto do campo; padrão (pattern) mantém a própria mensagem", () => {
