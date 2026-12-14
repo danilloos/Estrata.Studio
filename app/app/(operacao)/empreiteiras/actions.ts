@@ -1,12 +1,15 @@
 "use server";
 
-import { podeEscrever, SO_CONSULTA } from "@/lib/auth";
+import { autorizar, podeAdministrar, podeEscrever, SO_CONSULTA } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { EMPREITEIRA_FORM_SCHEMA } from "@/lib/empreiteira/schema";
 import { createEmpreiteira, updateEmpreiteira } from "@/lib/empreiteira/queries";
 
 import { fieldErrorsOf } from "@/lib/form/field-errors";
 import { lerDadosBrasilapi } from "@/lib/form/dados-brasilapi";
+// A policy `empreiteira_write` exige o admin do cliente (`is_tenant_admin`).
+const SO_ADMIN_CADASTRA = "Só o administrador do cliente cadastra empreiteira.";
+
 export type EmpreiteiraActionState =
   | { ok: true; id: string }
   | { ok: false; error?: string; fieldErrors?: Record<string, string> }
@@ -36,6 +39,7 @@ export async function createEmpreiteiraAction(
   formData: FormData
 ): Promise<EmpreiteiraActionState> {
   if (!(await podeEscrever())) return { ok: false, error: SO_CONSULTA };
+  if (!podeAdministrar(await autorizar())) return { ok: false, error: SO_ADMIN_CADASTRA };
   const parsed = EMPREITEIRA_FORM_SCHEMA.safeParse(parseRaw(formData));
   if (!parsed.success) {
     return { ok: false, error: "Verifique os campos.", fieldErrors: fieldErrorsOf(parsed.error) };

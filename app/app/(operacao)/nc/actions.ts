@@ -46,7 +46,7 @@ const texto = (max: number) => z.string().trim().max(max);
 
 const ABRIR_SCHEMA = z.object({
   titulo: z.string().trim().min(3, "Título deve ter ao menos 3 caracteres.").max(200, "Título deve ter no máximo 200 caracteres."),
-  descricao: texto(2000),
+  descricao: z.string().trim().max(2000, "Descrição deve ter no máximo 2000 caracteres."),
   prioridade: z.enum(["baixa", "media", "alta", "urgente"]),
   prazo: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida (use AAAA-MM-DD).").or(z.literal("")),
   origem_nc: z.enum(ORIGENS_NC_MANUAIS as unknown as [string, ...string[]]),

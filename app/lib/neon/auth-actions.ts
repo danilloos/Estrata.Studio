@@ -153,6 +153,19 @@ async function enviarRecuperacao(email: string): Promise<void> {
 }
 
 /**
+ * P-11: o link de convite/recuperação ainda vale? Só lê (select); não consome o token,
+ * então a tela já avisa de link usado/vencido ao abrir, sem esperar o envio da senha.
+ */
+export async function linkSenhaValidoAction(token: string): Promise<boolean> {
+  if (!token) return false;
+  const rows = await adminSql()`
+    select 1 as ok from neon_auth.verification v
+     where v.identifier = ${`reset-password:${token}`} and v."expiresAt" > now()
+     limit 1`;
+  return rows.length > 0;
+}
+
+/**
  * Troca o token de uso único (convite ou recuperação) por uma senha e já
  * abre a sessão. O e-mail sai do próprio token antes de consumi-lo. Se a
  * conta já tinha senha (recuperação), avisa "senha alterada"; no convite a

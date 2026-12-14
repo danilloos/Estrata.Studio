@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { restaurarContaComTokenAction } from "@/lib/conta/actions";
-import { definirSenhaComTokenAction } from "@/lib/neon/auth-actions";
+import { definirSenhaComTokenAction, linkSenhaValidoAction } from "@/lib/neon/auth-actions";
 import { NOME_PRODUTO } from "@/lib/brand";
 import { clienteDoConviteAction } from "@/lib/lgpd/actions";
 import { MSG_ACEITE_OBRIGATORIO } from "@/lib/lgpd/termos";
@@ -56,7 +56,15 @@ export function NovaSenhaForm({
     const t = new URLSearchParams(window.location.search).get("token");
     if (t) window.history.replaceState(null, "", window.location.pathname);
     setToken(t);
-    setSessaoValida(Boolean(t));
+    if (!t) {
+      setSessaoValida(false);
+    } else if (modo === "restauracao") {
+      setSessaoValida(true);
+    } else {
+      // P-11: confere o token (sem consumi-lo) antes de mostrar o formulário. Falha de rede: mostra o form
+      // e deixa o envio dizer o que houve.
+      void linkSenhaValidoAction(t).then(setSessaoValida).catch(() => setSessaoValida(true));
+    }
     if (t && modo === "convite") void clienteDoConviteAction(t).then(setClienteConvite).catch(() => setClienteConvite(null));
   }, [modo]);
 

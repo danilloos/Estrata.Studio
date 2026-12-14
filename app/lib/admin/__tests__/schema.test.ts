@@ -1,5 +1,19 @@
 import { describe, it, expect } from "vitest";
-import { calcularDiff, convidarUsuarioSchema } from "../schema";
+import { calcularDiff, convidarUsuarioSchema, projetoFormSchema } from "../schema";
+
+describe("projetoFormSchema — nome (P-10)", () => {
+  const base = { nome: "Concessão Modelo", codigo: "", status: "ativo" };
+
+  it("aceita 120 caracteres", () => {
+    expect(projetoFormSchema.safeParse({ ...base, nome: "a".repeat(120) }).success).toBe(true);
+  });
+
+  it("recusa mais de 120 com frase própria", () => {
+    const r = projetoFormSchema.safeParse({ ...base, nome: "a".repeat(121) });
+    expect(r.success).toBe(false);
+    if (!r.success) expect(r.error.issues[0].message).toBe("Nome deve ter no máximo 120 caracteres.");
+  });
+});
 
 describe("convidarUsuarioSchema", () => {
   const base = {

@@ -9,6 +9,22 @@ import {
 
 const base = { codigo: "SP-001", tipo: "spt", prof_final_m: "10,45" };
 describe("SONDAGEM_FORM_SCHEMA", () => {
+  // P-15: 0 é recusado, então o texto não pode dizer "entre 0 e …".
+  it("profundidade 0 recusada com texto que não contradiz a regra", () => {
+    const r = SONDAGEM_FORM_SCHEMA.safeParse({
+      ...base,
+      prof_final_m: "0",
+      prof_programada_m: "0",
+      posicao: { modo: "km", rodovia: "BR-116/BA", km: "1" },
+    });
+    expect(r.success).toBe(false);
+    if (!r.success) {
+      const msgs = r.error.issues.map((i) => i.message);
+      expect(msgs).toContain("Profundidade final deve ser maior que 0 e até 1000 m");
+      expect(msgs).toContain("Valor deve ser maior que 0 e até 1000");
+      expect(msgs.some((m) => /entre 0 e/.test(m))).toBe(false);
+    }
+  });
   it("aceita posição por km com vírgula decimal", () => {
     const r = SONDAGEM_FORM_SCHEMA.safeParse({ ...base, posicao: { modo: "km", rodovia: "BR-116/BA", km: "56+300" } });
     expect(r.success && r.data.posicao).toEqual({ modo: "km", rodovia: "BR-116/BA", km: 56.3 });

@@ -16,14 +16,20 @@ import {
   type SaidaStatus,
 } from "./status";
 
-const numero = (rotulo: string, min: number, max: number, minExclusivo = false) =>
-  z.preprocess(
+const numero = (rotulo: string, min: number, max: number, minExclusivo = false) => {
+  // `rotulo` traz o artigo ("o peso", "a temperatura"): a frase de erro vira "Peso inválido." / "Temperatura inválida."
+  const [artigo, ...resto] = rotulo.split(" ");
+  const nome = resto.join(" ");
+  const campo = nome.charAt(0).toUpperCase() + nome.slice(1);
+  const invalido = artigo === "a" ? "inválida" : "inválido";
+  return z.preprocess(
     (v) => (typeof v === "string" ? parseNumeroPtBr(v) : v),
     z
       .number({ error: msgTipo(`Informe ${rotulo}`, `Informe ${rotulo}`) })
-      .refine((n) => (minExclusivo ? n > min : n >= min), `${rotulo} inválido`)
-      .refine((n) => n <= max, `${rotulo} acima do limite`)
+      .refine((n) => (minExclusivo ? n > min : n >= min), `${campo} ${invalido}.`)
+      .refine((n) => n <= max, `${campo} acima do limite.`)
   );
+};
 
 const uuid = (msg: string) => z.string().trim().guid(msg);
 
