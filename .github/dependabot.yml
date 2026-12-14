@@ -4,26 +4,53 @@ updates:
     directory: /app
     schedule:
       interval: monthly
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 10
     groups:
-      dependencias:
+      react:
+        patterns:
+          - "react"
+          - "react-dom"
+          - "@types/react"
+          - "@types/react-dom"
+        update-types:
+          - "major"
+      ferramentas-de-teste:
+        patterns:
+          - "vitest"
+          - "vite"
+          - "vite-node"
+          - "@vitejs/plugin-react"
+          - "jsdom"
+          - "@testing-library/jest-dom"
+        update-types:
+          - "major"
+      menores:
         patterns:
           - "*"
+        update-types:
+          - "minor"
+          - "patch"
   - package-ecosystem: npm
     directory: /auth
     schedule:
       interval: monthly
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 5
     groups:
-      dependencias:
+      menores:
         patterns:
           - "*"
+        update-types:
+          - "minor"
+          - "patch"
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 5
     groups:
-      acoes:
+      acoes-menores:
         patterns:
           - "*"
+        update-types:
+          - "minor"
+          - "patch"
