@@ -52,6 +52,7 @@ updateFichaStatusAction,
 type UpdateFichaStatusState,
 } from "@/app/(operacao)/fichas/actions";
 import type { FichaVersaoRow } from "@/lib/ficha/schema";
+import { usePodeEscrever } from "@/lib/hooks/usePodeEscrever";
 import { GradeHistoricoModal } from "./GradeHistoricoModal";
 
 export interface GradeActionBarProps {
@@ -87,6 +88,8 @@ excelDisponivel = true,
 className,
 }: GradeActionBarProps) {
 const isTerminal = isFichaStatusTerminal(status);
+// P-05: papel de consulta não vê botão de escrita (as células usam o mesmo hook).
+const podeEscrever = usePodeEscrever();
 const [historicoOpen, setHistoricoOpen] = useState(false);
 const [saving, setSaving] = useState(false);
 
@@ -95,6 +98,7 @@ const permitted = FICHA_TRANSICOES[status];
 // Validar visível quando: status permite transição para "validado" E
 // role gate ok E não terminal.
 const podeValidarVisible =
+podeEscrever &&
 !isTerminal &&
 permitted.includes("validado") &&
 podeValidar;
@@ -105,27 +109,29 @@ podeValidar;
 // automática ficava inalcançável pra quase todo o catálogo). Reusa
 // `podeValidar` como o mesmo gate de papel do Validar — `exigeValidador`
 // exige o mesmo papel (admin/gestor) pros dois destinos.
+// P-02: validado/reprovado são "terminais" só para edição; a reabertura
+// (validado → reprovado/repetido, reprovado → repetido) vem da máquina de
+// estados, então Reprovar/Repetir/Descartar seguem `permitted`, não `isTerminal`.
 const podeReprovarVisible =
-!isTerminal &&
+podeEscrever &&
 permitted.includes("reprovado") &&
 podeValidar;
 
 // Repetir visível quando: status permite transição para "repetido" E
-// role gate ok E não terminal — `exigeValidador` cobre "repetido" também,
+// role gate ok — `exigeValidador` cobre "repetido" também,
 // então sem o gate o operador via o botão e a action recusava.
 const podeRepetirVisible =
-!isTerminal && permitted.includes("repetido") && podeValidar;
+podeEscrever && permitted.includes("repetido") && podeValidar;
 
-// Descartar visível quando: status permite transição para "descartado" E
-// não terminal.
+// Descartar visível quando: status permite transição para "descartado".
 const podeDescartarVisible =
-!isTerminal && permitted.includes("descartado");
+podeEscrever && permitted.includes("descartado");
 
 // Salvar visível quando: onSaveManual fornecido E não terminal E auto-save
 // está em estado idle/saved/error (não saving ativo do auto-save; mas
 // permitimos override para que user possa forçar flush mesmo com auto-save
 // em saving desde que our local saving flag esteja false).
-const podeSalvarVisible = !isTerminal && !!onSaveManual;
+const podeSalvarVisible = podeEscrever && !isTerminal && !!onSaveManual;
 
 // A6: avanço de status (rascunho → coleta/ensaio, coleta/repetido → ensaio).
 // Sem justificativa; gate de papel só ao reabrir ficha finalizada
@@ -135,7 +141,7 @@ const podeSalvarVisible = !isTerminal && !!onSaveManual;
 // já esconde o botão em validado/reprovado/descartado.
 // T-272 F4: a ficha finalizada (`repetido`) só reabre com validador (gestor/admin).
 const destinosAvanco = (["em_coleta", "em_ensaio"] as const).filter(
-(d) => permitted.includes(d) && (!isTerminal || podeValidar)
+(d) => podeEscrever && permitted.includes(d) && (!isTerminal || podeValidar)
 );
 
 const handleSave = useCallback(async () => {

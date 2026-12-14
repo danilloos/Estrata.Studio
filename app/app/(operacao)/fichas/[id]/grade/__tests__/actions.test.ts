@@ -320,13 +320,18 @@ describe("updateFichaBodyAction — rascunho parcial salva (T-204)", () => {
 
   it("valor preenchido fora da faixa continua recusado", async () => {
     const state = await updateFichaBodyAction(null, buildFormData({ massa_a: -1 }));
-    expect(expectFailure(state)).toContain("massa_a");
+    // P-16: a mensagem traz o rótulo do campo, não o código interno.
+    const erro = expectFailure(state);
+    expect(erro).toContain("Massa A");
+    expect(erro).not.toContain("massa_a");
     expect(updateFichaBodyMock).not.toHaveBeenCalled();
   });
 
   it("texto em campo numérico continua recusado", async () => {
     const state = await updateFichaBodyAction(null, buildFormData({ massa_a: "abc" }));
-    expect(expectFailure(state)).toContain("massa_a");
+    const erro = expectFailure(state);
+    expect(erro).toContain("Massa A");
+    expect(erro).not.toContain("massa_a");
   });
 });
 

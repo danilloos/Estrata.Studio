@@ -1,6 +1,7 @@
 "use client";
 
 import { usePodeEscrever } from "@/lib/hooks/usePodeEscrever";
+import { URL_LOGIN_INATIVIDADE } from "@/lib/session-timeout";
 import { useMemo, useState, useCallback, useRef, useEffect } from "react";
 import Link from "next/link";
 import clsx from "clsx";
@@ -371,6 +372,7 @@ isTerminal
 status={autoSave.status}
 lastSavedAt={autoSave.lastSavedAt}
 lastError={autoSave.lastError}
+sessaoExpirada={autoSave.sessaoExpirada}
 versao={autoSave.versao}
 isReadOnly={isTerminal}
 />
@@ -488,6 +490,7 @@ interface AutoSaveIndicatorProps {
 readonly status: "idle" | "saving" | "saved" | "error" | "conflict";
 readonly lastSavedAt: Date | null;
 readonly lastError: string | null;
+readonly sessaoExpirada: boolean;
 readonly versao: number | null;
 readonly isReadOnly: boolean;
 }
@@ -496,6 +499,7 @@ function AutoSaveIndicator({
 status,
 lastSavedAt,
 lastError,
+sessaoExpirada,
 versao,
 isReadOnly,
 }: AutoSaveIndicatorProps) {
@@ -532,7 +536,7 @@ color = "text-status-ok-text";
 label = lastError ?? "Ficha alterada por outra pessoa. Recarregue a página.";
 color = "text-status-block-text";
 } else if (status === "error") {
-label = `Erro ao salvar: ${lastError ?? "desconhecido"}`;
+label = sessaoExpirada ? (lastError ?? "") : `Erro ao salvar: ${lastError ?? "desconhecido"}`;
 color = "text-status-block-text";
 } else {
 label = "Pendente";
@@ -545,6 +549,11 @@ data-testid="grade-ficha-autosave-status"
 data-status={status}
 >
 {label}
+{sessaoExpirada && status === "error" && (
+<a href={URL_LOGIN_INATIVIDADE} className="ml-2 underline text-forest-ink">
+Entrar
+</a>
+)}
 {versao !== null && status === "saved" && (
 <span className="ml-2 text-lichen">· v{versao}</span>
 )}
