@@ -186,6 +186,10 @@ export async function middleware(req: NextRequest) {
     dest.pathname = "/login";
     dest.search = "";
     dest.searchParams.set("motivo", MOTIVO_INATIVIDADE);
+    // Guarda a tela de origem para voltar a ela depois do login (a página de login
+    // sanea o `next` com `proximoCaminhoSeguro`).
+    const next = pathname === "/login" ? req.nextUrl.searchParams.get("next") : pathname;
+    if (next) dest.searchParams.set("next", next);
     const out = NextResponse.redirect(dest);
     limparCookiesDeSessao(req, out);
     return out;

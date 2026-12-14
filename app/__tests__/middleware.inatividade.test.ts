@@ -104,6 +104,33 @@ describe("middleware — timeout de inatividade", () => {
     }
   });
 
+  it("carimbo vencido numa tela guarda o endereço para voltar depois do login (next)", async () => {
+    const res = await middleware(req("/lotes/abc", { pavicycle_obra_id: "o1", [LAST_SEEN_COOKIE]: VENCIDO }));
+    const destino = new URL(res.headers.get("location") ?? "", "http://localhost:3000");
+    expect(destino.pathname).toBe("/login");
+    expect(destino.searchParams.get("motivo")).toBe("inatividade");
+    expect(destino.searchParams.get("next")).toBe("/lotes/abc");
+  });
+
+  it("clicar em 'Entrar de novo' (/login?next=…) com carimbo vencido não perde o next", async () => {
+    const res = await middleware(
+      req("/login?motivo=inatividade&next=%2Flotes%2Fabc", { pavicycle_obra_id: "o1", [LAST_SEEN_COOKIE]: VENCIDO }),
+    );
+    const destino = new URL(res.headers.get("location") ?? "", "http://localhost:3000");
+    expect(destino.searchParams.get("next")).toBe("/lotes/abc");
+  });
+
+  it("server action sem sessão: o middleware responde com redirect ao login, que o Next converte no erro 'unexpected response' que o aviso reconhece", async () => {
+    usuarioAtual = null;
+    const r = new NextRequest("http://localhost:3000/lotes/abc", { method: "POST", headers: { "next-action": "abc123" } });
+    const res = await middleware(r);
+    expect(res.status).toBe(307);
+    expect(new URL(res.headers.get("location") ?? "").pathname).toBe("/login");
+    // O texto que o cliente do Next lança nesse caso é o que `ehErroSessaoExpirada` reconhece.
+    const { ehErroSessaoExpirada } = await import("@/lib/session-timeout");
+    expect(ehErroSessaoExpirada(new Error("An unexpected response was received from the server."))).toBe(true);
+  });
+
   it("não carimba nem derruba request anônimo", async () => {
     usuarioAtual = null;
     const res = await middleware(req("/home"));

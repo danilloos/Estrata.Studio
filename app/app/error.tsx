@@ -3,6 +3,8 @@
 import { useEffect } from "react";
 import * as Sentry from "@sentry/nextjs";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { AvisoSessaoExpirada } from "@/components/shell/AvisoSessaoExpirada";
+import { ehErroSessaoExpirada } from "@/lib/session-timeout";
 
 /**
  * Root error boundary (App Router) — DS §6.3 "Erro" via `ErrorState` (T-87b).
@@ -18,9 +20,15 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  // Server action sem sessão lança o erro "unexpected response" dentro de uma transição:
+  // ele chega aqui, não no `unhandledrejection` do InactivityWatchdog.
+  const sessaoExpirada = ehErroSessaoExpirada(error);
+
   useEffect(() => {
-    Sentry.captureException(error);
-  }, [error]);
+    if (!sessaoExpirada) Sentry.captureException(error);
+  }, [error, sessaoExpirada]);
+
+  if (sessaoExpirada) return <AvisoSessaoExpirada />;
 
   return (
     <div className="flex min-h-[60vh] items-center justify-center px-6">
