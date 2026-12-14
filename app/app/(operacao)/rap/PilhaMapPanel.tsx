@@ -132,7 +132,7 @@ export function PilhaMapPanel({
       el.dataset.pilhaId = p.id;
       el.dataset.pilhaStatus = p.status;
 
-      const marker = new maplibregl.Marker(el)
+      const marker = new maplibregl.Marker({ element: el })
         .setLngLat([p.longitude as number, p.latitude as number])
         .addTo(map);
 

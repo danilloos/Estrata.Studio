@@ -4,6 +4,18 @@ import { calcularDiff, convidarUsuarioSchema, projetoFormSchema } from "../schem
 describe("projetoFormSchema — nome (P-10)", () => {
   const base = { nome: "Concessão Modelo", codigo: "", status: "ativo" };
 
+  // Q-08 (r2): espaços internos seguidos viram um só, para criar e renomear (o índice do banco só faz btrim).
+  it("junta espaços internos seguidos em um", () => {
+    const r = projetoFormSchema.parse({ ...base, nome: "  Projeto   Alfa \t Beta  " });
+    expect(r.nome).toBe("Projeto Alfa Beta");
+  });
+
+  it("'Projeto   Alfa' e 'Projeto Alfa' viram o mesmo nome (também no renomear)", () => {
+    const criar = projetoFormSchema.parse({ ...base, nome: "Projeto   Alfa" }).nome;
+    const renomear = projetoFormSchema.pick({ nome: true }).parse({ nome: "Projeto Alfa" }).nome;
+    expect(criar).toBe(renomear);
+  });
+
   it("aceita 120 caracteres", () => {
     expect(projetoFormSchema.safeParse({ ...base, nome: "a".repeat(120) }).success).toBe(true);
   });

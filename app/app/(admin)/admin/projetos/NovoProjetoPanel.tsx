@@ -88,7 +88,7 @@ export function NovoProjetoPanel() {
         </select>
       </label>
 
-      {state && !state.ok && (
+      {state && !state.ok && state.error !== fieldError("nome") && (
         <p className="text-app-label text-status-block-text">{state.error}</p>
       )}
 

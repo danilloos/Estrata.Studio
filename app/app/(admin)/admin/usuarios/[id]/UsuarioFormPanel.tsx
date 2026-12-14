@@ -251,7 +251,7 @@ export function UsuarioFormPanel({
 
       <div className="rounded-card bg-paper p-5 elev-lattice">
         <div className="flex items-center gap-2.5 mb-4">
-          <span className="pill-category">Membership</span>
+          <span className="pill-category">Vínculo</span>
           <span className="font-display text-app-card text-forest-ink">
             Acesso por projeto
           </span>

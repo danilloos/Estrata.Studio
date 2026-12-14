@@ -17,10 +17,7 @@ export default async function AdminUsuariosPage() {
           Usuários do cliente
         </h1>
         <p className="mt-1 text-app-body text-lichen max-w-2xl">
-          Promover a admin ou bloquear acesso passa por{" "}
-          <code className="font-mono text-app-label text-saffron">service_role</code>{" "}
-          — o grant column-level do T-74 impede fazer isso via update direto,
-          mesmo logado como admin.
+          Só o administrador do cliente promove ou bloqueia acesso.
         </p>
         </div>
         <ConvidarUsuarioPanel projetos={projetos.map((p) => ({ id: p.id, nome: p.nome }))} />

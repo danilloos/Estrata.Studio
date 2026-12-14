@@ -3,6 +3,7 @@ import { AcessosDaObra, AvisoAcesso, AvisoPacote } from "@/components/home/Acess
 import { getActiveObraId, podeVerRelatorios } from "@/lib/auth";
 import { createServerClient } from "@/lib/supabase-server";
 import { getHomeAcessos, getHomeAlertas, getHomeCadeia, getHomeKpis, getHomeTrechos } from "@/lib/home/queries";
+import { atalhosDaHome, AVISO_SEM_RELATORIOS, TEXTO_AVISO_SEM_RELATORIOS } from "@/lib/home/schema";
 import { getObraNc } from "@/lib/mapas/queries";
 import { countTarefasAtivasUsuario } from "@/lib/tarefa/queries";
 
@@ -13,7 +14,11 @@ import { countTarefasAtivasUsuario } from "@/lib/tarefa/queries";
  * de `lib/home-data.ts`) — layout map-first delegado a `HomeMapFirst`
  * (client, carrega `HomeMap`/maplibre-gl via `next/dynamic({ssr:false})`).
  */
-export default async function HomePage() {
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+} = {}) {
   const activeObraId = await getActiveObraId();
 
   if (!activeObraId) {
@@ -41,11 +46,18 @@ export default async function HomePage() {
   ]);
   const { pacote } = acessos;
   const temAcessos = acessos.acessos.length > 0 || acessos.principal !== null || !!pacote;
+  // Q-04: `exigirVerRelatorios` manda para cá com `?aviso=sem-relatorios`; só quem de fato não vê relatórios lê o aviso.
+  const avisoSemRelatorios = !verRelatorios && (await searchParams)?.aviso === AVISO_SEM_RELATORIOS;
 
   return (
     <>
-      {temAcessos && (
-        <div className="px-4 pt-5 lg:px-8 lg:pt-7 max-w-[1600px] mx-auto">
+      {(temAcessos || avisoSemRelatorios) && (
+        <div className="flex flex-col gap-3 px-4 pt-5 lg:px-8 lg:pt-7 max-w-[1600px] mx-auto">
+          {avisoSemRelatorios && (
+            <aside role="status" data-aviso-sem-relatorios className="rounded-card bg-section-overview px-4 py-3 text-forest-ink">
+              <p className="text-app-body">{TEXTO_AVISO_SEM_RELATORIOS}</p>
+            </aside>
+          )}
           {/* T-282: acesso do pacote do TH, acesso com principal, ou obra principal com seus acessos. */}
           {pacote ? (
             <div className="flex flex-col gap-3">
@@ -67,6 +79,7 @@ export default async function HomePage() {
         alertas={alertas}
         trechos={trechos}
         obraNc={obraNc}
+        atalhos={atalhosDaHome(verRelatorios)}
       />
     </>
   );

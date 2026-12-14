@@ -88,7 +88,7 @@ export function UsinaMapPanel({ usinas, height = 420 }: UsinaMapPanelProps) {
 
       markersRef.current.set(
         u.usinaId,
-        new maplibregl.Marker(el).setLngLat([u.longitude, u.latitude]).addTo(map)
+        new maplibregl.Marker({ element: el }).setLngLat([u.longitude, u.latitude]).addTo(map)
       );
     });
   }, [usinas]);
