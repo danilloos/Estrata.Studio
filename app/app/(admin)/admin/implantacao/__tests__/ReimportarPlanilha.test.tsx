@@ -45,6 +45,35 @@ describe("T-169 f4 ReimportarPlanilha", () => {
     expect(corpo.get("confirmar")).toBeNull();
   });
 
+  it("a prévia mostra data em dd/mm/aaaa e decimal com vírgula, sem alterar texto comum", async () => {
+    const formatos = {
+      ...previa,
+      alteracoes: [
+        {
+          linha: 3,
+          rodovia: "BR-116/BA",
+          km: 422.6,
+          mudancas: [
+            { campo: "Data da vistoria", antes: "2026-03-15", depois: "2026-04-01" },
+            { campo: "Largura", antes: 12.5, depois: 0.075 },
+            { campo: "Precisão alta", antes: 1.23456, depois: 3 },
+            { campo: "Zona", antes: null, depois: "Rural" },
+          ],
+        },
+      ],
+    };
+    fetchMock.mockResolvedValueOnce(json(formatos));
+    render(<ReimportarPlanilha projetoId={PROJETO_ID} />);
+    escolherPlanilha();
+
+    const tabela = await screen.findByTestId("reimport-mudancas");
+    expect(tabela).toHaveTextContent("Data da vistoria15/03/202601/04/2026");
+    expect(tabela).toHaveTextContent("Largura12,50,075");
+    expect(tabela).toHaveTextContent("Precisão alta1,234563");
+    expect(tabela).toHaveTextContent("Zona(vazio)Rural");
+    expect(tabela).not.toHaveTextContent("2026-03-15");
+  });
+
   it("T-208: depois de aplicar, informa as obras renomeadas pela malha", async () => {
     fetchMock
       .mockResolvedValueOnce(json(previa))

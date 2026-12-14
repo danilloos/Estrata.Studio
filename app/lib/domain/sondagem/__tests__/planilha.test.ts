@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { COLUNAS, cabecalhoDaColuna, codigosParecidos, lerPlanilhaSondagens, type AbaPlanilha, type LinhaBruta } from "../planilha";
+import { COLUNAS, cabecalhoDaColuna, chaveKm, codigosParecidos, lerPlanilhaSondagens, type AbaPlanilha, type LinhaBruta } from "../planilha";
 
 /** Linha com TODAS as colunas da aba (como o adaptador do xlsx faz), vazias salvo as informadas. */
 function bruta(aba: AbaPlanilha, linha: number, parcial: Record<string, string>): LinhaBruta {
@@ -152,6 +152,24 @@ describe("lerPlanilhaSondagens", () => {
     const r = lerPlanilhaSondagens([loca(2), geol(2, "0", "10,45", { unidade: "Rocha Alterada" })], { unidades: ["rocha_alterada"] });
     expect(r.problemas).toEqual([]);
     expect(r.furos[0].unidadeCodigos).toEqual(["rocha_alterada"]);
+  });
+
+  it("km sem malha cadastrada (dado recebido por parâmetro) → erro km_sem_malha na linha do furo; furo excluído", () => {
+    const linhas = [loca(2), loca(3, { codigo: "SP-02", km: "80+000" })];
+    const r = lerPlanilhaSondagens(linhas, { kmsSemMalha: new Set([chaveKm("BR-116/BA", 56.3)]) });
+    expect(r.furos.map((f) => f.codigo)).toEqual(["SP-02"]);
+    expect(r.problemas).toEqual([
+      expect.objectContaining({ aba: "LOCA", linha: 2, furo: "SP-01", nivel: "erro", codigo: "km_sem_malha" }),
+    ]);
+    expect(r.problemas[0].mensagem).toContain("Não há malha cadastrada neste intervalo");
+    expect(lerPlanilhaSondagens(linhas).problemas).toEqual([]);
+  });
+
+  it("km sem malha não vale para furo posicionado por UTM (o salvar só avisa)", () => {
+    const utm = loca(2, { utm_e: "485284,0024", utm_n: "8291327,5", utm_fuso: "23S", datum: "SIRGAS 2000" });
+    const r = lerPlanilhaSondagens([utm], { kmsSemMalha: new Set([chaveKm("BR-116/BA", 56.3)]) });
+    expect(r.problemas).toEqual([]);
+    expect(r.furos).toHaveLength(1);
   });
 
   it("mais de 5 furos com o mesmo km, coordenadas diferentes → um aviso km_generico com os códigos (não bloqueia)", () => {

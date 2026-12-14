@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import JSZip from "jszip";
 import { warn } from "./_logger_mock";
 import { ErroPlanilha, gerarPlanilhaMalha, lerPlanilhaMalha } from "@/lib/malha/planilha_xlsx";
-import { MENSAGEM_FORA_DOS_LIMITES } from "@/lib/planilha/limites_xlsx";
+import { MENSAGEM_FORA_DOS_LIMITES, MENSAGEM_NAO_E_XLSX } from "@/lib/planilha/limites_xlsx";
 import type { MarcoPlanilha } from "@/lib/domain/malha/planilha";
 
 /**
@@ -43,6 +43,14 @@ describe("lerPlanilhaMalha: conferência do zip", () => {
   it("(a) recusa arquivo que não é zip, pela conferência do zip", async () => {
     await expect(lerPlanilhaMalha(Buffer.from("isto não é um xlsx, é texto puro"))).rejects.toThrow(ErroPlanilha);
     expect(eventosDeZip()).toHaveLength(1);
+  });
+
+  it("(a2) arquivo que não é zip recebe a mesma mensagem do leitor de sondagens, não a de limites", async () => {
+    const erro = await lerPlanilhaMalha(Buffer.from("isto não é um xlsx, é texto puro")).catch((e) => e);
+    expect(erro).toBeInstanceOf(ErroPlanilha);
+    expect((erro as Error).message).toBe(MENSAGEM_NAO_E_XLSX);
+    expect((erro as Error).message).toMatch(/não é uma planilha/);
+    expect((erro as Error).message).not.toBe(MENSAGEM_FORA_DOS_LIMITES);
   });
 
   it("(b) recusa entrada com tamanho inflado acima do teto, mesmo comprimindo para poucos KB", async () => {

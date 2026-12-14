@@ -2,9 +2,9 @@ import "server-only";
 import ExcelJS from "exceljs";
 import { NOME_PRODUTO } from "@/lib/brand";
 import { logger } from "@/lib/logger";
-import { MENSAGEM_FORA_DOS_LIMITES, verificarLimitesXlsx } from "@/lib/planilha/limites_xlsx";
+import { MENSAGEM_FORA_DOS_LIMITES, MENSAGEM_NAO_E_XLSX, verificarLimitesXlsx } from "@/lib/planilha/limites_xlsx";
 import { lerXlsx, type AbaXlsx, type ValorXlsx } from "@/lib/planilha/ler_xlsx";
-import { verificarZip } from "@/lib/planilha/zip";
+import { MOTIVO_NAO_ZIP, verificarZip } from "@/lib/planilha/zip";
 import {
   montarPlanilha,
   type LinhaPlanilha,
@@ -66,7 +66,7 @@ export async function lerPlanilhaMalha(
   const motivoZip = verificarZip(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength));
   if (motivoZip) {
     logger.warn({ motivo: motivoZip }, "[malha.planilha_xlsx] zip recusado");
-    throw new ErroPlanilha(MENSAGEM_FORA_DOS_LIMITES);
+    throw new ErroPlanilha(motivoZip === MOTIVO_NAO_ZIP ? MENSAGEM_NAO_E_XLSX : MENSAGEM_FORA_DOS_LIMITES);
   }
 
   // Antes de a biblioteca ver o arquivo: uma faixa gigante (ex.: mesclagem A1:XFD1048576) esgota a memória.

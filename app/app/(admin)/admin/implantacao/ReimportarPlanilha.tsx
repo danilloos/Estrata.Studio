@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { formatKm } from "@/lib/trecho/format";
-import { formatObrasRenomeadas } from "@/lib/domain/format";
+import { formatDate, formatDecimalVariavel, formatObrasRenomeadas, isIsoDate } from "@/lib/domain/format";
 import type { AlteracaoPrevia } from "@/lib/malha/reimport";
 
 /**
@@ -202,5 +202,9 @@ function PreviaDiff({
 function exibir(v: string | number | boolean | null): string {
   if (v === null) return "(vazio)";
   if (typeof v === "boolean") return v ? "Sim" : "Não";
-  return String(v);
+  // Só na tela: o valor guardado, comparado e exportado segue em ISO / ponto decimal.
+  if (typeof v === "number") {
+    return Number(v.toFixed(3)) === v ? formatDecimalVariavel(v) : String(v).replace(".", ",");
+  }
+  return isIsoDate(v) ? (formatDate(v) ?? v) : v;
 }

@@ -57,7 +57,14 @@ export type CodigoImport =
   | "km_generico"
   | "codigo_parecido"
   | "spt_incremento_incompleto"
-  | "amostra_inexistente";
+  | "amostra_inexistente"
+  | "km_sem_malha";
+
+/** Recusa de furo posicionado por km onde não há malha (a mesma frase do salvar: `resolverPosicao`). */
+export const MENSAGEM_KM_SEM_MALHA = "Não há malha cadastrada neste intervalo";
+
+/** Chave rodovia+km dos furos por km, para o conjunto `kmsSemMalha` de `OpcoesLeitura`. */
+export const chaveKm = (rodovia: string, km: number): string => `${rodovia}|${km}`;
 
 export interface ProblemaImport {
   aba: AbaPlanilha;
@@ -96,6 +103,8 @@ export interface ResultadoLeitura {
 export interface OpcoesLeitura {
   /** Códigos do catálogo de unidades da concessão. Ausente = não valida (nem resolve) unidades. */
   unidades?: Iterable<string>;
+  /** `chaveKm` dos pares rodovia+km (furos por km) que a concessão não tem na malha; vira erro por furo. */
+  kmsSemMalha?: ReadonlySet<string>;
 }
 
 // Faixas plausíveis — as MESMAS da função SQL de localização (mig 0097).
@@ -761,6 +770,18 @@ export function lerPlanilhaSondagens(linhas: LinhaBruta[], opcoes: OpcoesLeitura
       aba: "LOCA", linha: g[0].linha, furo: g[0].codigo, nivel: "aviso", codigo: "km_generico",
       mensagem: `${g.length} furos com o mesmo km (${formatDecimal(g[0].form!.posicao.km as number, 3)}): km genérico? Confira com o boletim. Furos: ${lista}.`,
     });
+  }
+
+  // --- Km sem malha: o salvar recusaria o furo posicionado por km (por UTM/lat-lng só avisa) ---
+  if (opcoes.kmsSemMalha?.size) {
+    for (const e of entradas.values()) {
+      const p = e.form?.posicao;
+      if (p?.modo !== "km" || !opcoes.kmsSemMalha.has(chaveKm(p.rodovia, p.km))) continue;
+      add({
+        aba: "LOCA", linha: e.linha, furo: e.codigo, nivel: "erro", codigo: "km_sem_malha",
+        mensagem: `${MENSAGEM_KM_SEM_MALHA} (${p.rodovia}, km ${formatDecimal(p.km, 3)}): cadastre a malha da concessão antes de importar este furo.`,
+      });
+    }
   }
 
   // --- Resultado: furo com qualquer erro (pai ou filha) sai inteiro ---
