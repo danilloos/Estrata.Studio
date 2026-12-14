@@ -2,7 +2,7 @@
 
 import { ComposedChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import type { PontoGranulometria } from "@/lib/domain/ficha_catalogo/FE09_granulometria_agregados";
-import { CHART_COLORS } from "@/lib/theme/chart-colors";
+import { CHART_COLORS, ordemDeclarada } from "@/lib/theme/chart-colors";
 
 /**
  * Gráfico "Distribuição granulométrica" da FE09 (T-232, RF017): % passando × abertura da peneira (mm, escala
@@ -59,8 +59,8 @@ export function GradeGraficoGranulometria({ pontos, titulo }: GradeGraficoGranul
                   label={{ value: "% passando", angle: -90, position: "insideLeft", fill: CHART_COLORS.mist }}
                   stroke={CHART_COLORS.mist}
                 />
-                <Tooltip formatter={(v: unknown) => (typeof v === "number" ? `${fmt(v)} %` : "—")} labelFormatter={(mm: unknown) => `${fmt(Number(mm))} mm`} />
-                <Legend />
+                <Tooltip itemSorter={ordemDeclarada} formatter={(v: unknown) => (typeof v === "number" ? `${fmt(v)} %` : "—")} labelFormatter={(mm: unknown) => `${fmt(Number(mm))} mm`} />
+                <Legend itemSorter={null} />
                 <Line type="monotone" dataKey="passante" name="Amostra" stroke={CHART_COLORS.chartTeal} strokeWidth={2} dot isAnimationActive={false} />
                 {temFaixa && (
                   <Line type="monotone" dataKey="min" name="Faixa de trabalho (mín.)" stroke={CHART_COLORS.saffron} strokeDasharray="6 4" dot={false} connectNulls isAnimationActive={false} />

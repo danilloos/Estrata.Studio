@@ -10,7 +10,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { CHART_COLORS } from "@/lib/theme/chart-colors";
+import { CHART_COLORS, ordemDeclarada } from "@/lib/theme/chart-colors";
 import type { BiMensalRow } from "@/lib/bi/schema";
 
 /**
@@ -70,10 +70,11 @@ function ChartBody({ rows }: { rows: BiMensalRow[] }) {
             tickFormatter={(v: number) => TON_FORMATTER.format(v)}
           />
           <Tooltip
+            itemSorter={ordemDeclarada}
             formatter={formatarToneladasTooltip}
             labelFormatter={(l) => `${l}`}
           />
-          <Legend />
+          <Legend itemSorter={null} />
 
           <Bar
             dataKey="produzidaT"
