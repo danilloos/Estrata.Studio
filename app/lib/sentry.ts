@@ -28,6 +28,27 @@ declare global {
   }
 }
 
+/**
+ * Coleta mínima (Sentry 11, LGPD). Na 11 o `dataCollection` omitido coleta cookies, cabeçalhos,
+ * corpos HTTP, usuário/IP e dados de banco; aqui tudo vai explícito e desligado. `satisfies
+ * ExhaustiveDataCollection` quebra o `tsc` se uma versão nova do SDK criar uma categoria nova:
+ * ela precisa de decisão antes de ser coletada. `frameContextLines` é código-fonte, não dado pessoal.
+ */
+const COLETA_MINIMA = {
+  userInfo: false,
+  cookies: false,
+  httpHeaders: { request: false, response: false },
+  httpBodies: [],
+  urlQueryParams: false,
+  graphQL: { document: false, variables: false },
+  genAI: { inputs: false, outputs: false },
+  mcp: { inputs: false, outputs: false },
+  databaseQueryData: false,
+  queues: false,
+  stackFrameVariables: false,
+  frameContextLines: 5,
+} satisfies Sentry.ExhaustiveDataCollection;
+
 export function initSentry(): void {
   // Browser: só o DSN injetado em runtime pelo layout (que já o omite fora do
   // deploy de produção) — nunca o `NEXT_PUBLIC_*` inlinado no bundle de um
@@ -42,6 +63,7 @@ export function initSentry(): void {
   Sentry.init({
     dsn,
     tracesSampleRate: 0,
+    dataCollection: COLETA_MINIMA,
     environment: process.env.NODE_ENV,
     beforeSend: (event) => redactEventoSentry(event),
   });
