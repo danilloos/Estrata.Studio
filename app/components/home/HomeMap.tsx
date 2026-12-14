@@ -282,7 +282,8 @@ interface CamadaItem {
   buildPopup: () => HTMLElement;
 }
 
-function syncCamada(params: {
+/** Exportada só para o teste do clique no marcador. */
+export function syncCamada(params: {
   map: maplibregl.Map;
   popup: maplibregl.Popup;
   grupo: Map<string, maplibregl.Marker>;
@@ -312,7 +313,9 @@ function syncCamada(params: {
     el.style.boxShadow = "0 1px 4px rgba(0,0,0,0.4)";
     el.style.cursor = "pointer";
     el.dataset.markerId = item.id;
-    el.addEventListener("click", () => {
+    el.addEventListener("click", (e) => {
+      // O clique não pode subir até o mapa: o balão tem `closeOnClick` e fecharia no mesmo instante.
+      e.stopPropagation();
       popup.setLngLat([item.longitude, item.latitude]).setDOMContent(item.buildPopup()).addTo(map);
     });
 
