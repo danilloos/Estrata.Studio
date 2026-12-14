@@ -52,3 +52,10 @@ Material de terceiros distribuído neste repositório
      https://github.com/axllent/mailpit
    - node 24-alpine (licença MIT do Node.js; Alpine Linux com licenças variadas), base das imagens do
      login e das ferramentas.
+
+5. Leitura de planilhas enviadas (app/package.json)
+   - xlsx 0.20.3, SheetJS Community Edition (licença Apache-2.0), https://sheetjs.com/
+     Copyright (C) 2012-present SheetJS LLC. Baixado do endereço oficial do fabricante
+     (https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz) e guardado sem alteração em
+     app/vendor/xlsx-0.20.3.tgz (a instalação não depende do site do fabricante): o pacote "xlsx" do registro npm parou na
+     versão 0.18.5, que tem vulnerabilidades conhecidas. Usado só no servidor, para ler o .xlsx enviado.

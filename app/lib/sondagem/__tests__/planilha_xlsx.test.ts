@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import ExcelJS from "exceljs";
+import * as XLSX from "xlsx";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { COLUNAS, cabecalhoDaColuna, lerPlanilhaSondagens } from "@/lib/domain/sondagem/planilha";
@@ -9,6 +10,12 @@ import {
   IMPORTACAO_MAX_ENTRADA_BYTES,
   verificarZip,
 } from "@/lib/planilha/zip";
+
+// O espião deixa a chamada passar para o SheetJS real; os testes de limite provam que ela não acontece.
+vi.mock("xlsx", async (importOriginal) => {
+  const real = await importOriginal<typeof import("xlsx")>();
+  return { ...real, read: vi.fn(real.read) };
+});
 
 async function montar(montador: (wb: ExcelJS.Workbook) => void): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
@@ -93,19 +100,15 @@ describe("limite de descompactação (antes do load)", () => {
     });
   }
 
-  it("recusa pelo diretório central, com erro específico e sem chamar o load do exceljs", async () => {
+  it("recusa pelo diretório central, com erro específico e sem chamar o SheetJS", async () => {
     const bytes = await inchada();
     expect(bytes.length).toBeLessThan(200 * 1024);
-    const proto = Object.getPrototypeOf(new ExcelJS.Workbook().xlsx) as { load: (...a: unknown[]) => unknown };
-    const spy = vi.spyOn(proto, "load");
-    try {
-      await expect(lerArquivoSondagens(bytes, "x.xlsx", { maxDescompactadoBytes: 100 * 1024 })).rejects.toThrow(
-        /grande demais.*descompactado/
-      );
-      expect(spy).not.toHaveBeenCalled();
-    } finally {
-      spy.mockRestore();
-    }
+    const spy = vi.mocked(XLSX.read);
+    spy.mockClear();
+    await expect(lerArquivoSondagens(bytes, "x.xlsx", { maxDescompactadoBytes: 100 * 1024 })).rejects.toThrow(
+      /grande demais.*descompactado/
+    );
+    expect(spy).not.toHaveBeenCalled();
   });
 
   it("recusa quando uma única entrada passa do teto", async () => {
@@ -142,14 +145,10 @@ describe("verificarZip (tamanho REAL inflado)", () => {
     throw new Error("sem entrada deflate");
   }
   const naoCarrega = async (bytes: Buffer, limites = {}) => {
-    const proto = Object.getPrototypeOf(new ExcelJS.Workbook().xlsx) as { load: (...a: unknown[]) => unknown };
-    const spy = vi.spyOn(proto, "load");
-    try {
-      await expect(lerArquivoSondagens(bytes, "x.xlsx", limites)).rejects.toThrow(/grande demais/);
-      expect(spy).not.toHaveBeenCalled();
-    } finally {
-      spy.mockRestore();
-    }
+    const spy = vi.mocked(XLSX.read);
+    spy.mockClear();
+    await expect(lerArquivoSondagens(bytes, "x.xlsx", limites)).rejects.toThrow(/grande demais/);
+    expect(spy).not.toHaveBeenCalled();
   };
 
   it("arquivo normal e o modelo commitado passam", async () => {

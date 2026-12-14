@@ -1,6 +1,7 @@
 import "server-only";
-import ExcelJS from "exceljs";
+import type ExcelJS from "exceljs";
 import { logger } from "@/lib/logger";
+import { lerXlsx, type AbaXlsx, type ValorXlsx } from "@/lib/planilha/ler_xlsx";
 import { detectarMimeArquivo, MIME_XLSX } from "@/lib/anexo/tipo";
 import { MENSAGEM_FORA_DOS_LIMITES, verificarLimitesXlsx } from "@/lib/planilha/limites_xlsx";
 import { verificarZip, type LimitesArquivo } from "@/lib/planilha/zip";
@@ -13,7 +14,7 @@ import {
 } from "@/lib/domain/sondagem/planilha_colunas";
 
 /**
- * Leitura do xlsx de sondagens (T-193 Task 9) — só a parte com exceljs, no servidor.
+ * Leitura do xlsx de sondagens (T-193 Task 9) — a leitura do arquivo (SheetJS) fica em lib/planilha/ler_xlsx.ts.
  * Colunas e regras vivem em lib/domain/sondagem/planilha(_colunas).ts. Aqui: assinatura
  * do arquivo, limites, e a normalização das células (número, data, rich text, fórmula)
  * para texto. Quem valida é o parser puro.
@@ -42,7 +43,7 @@ export async function lerArquivoSondagens(
     throw new ErroPlanilhaSondagens("O arquivo não é uma planilha .xlsx (o conteúdo não bate com o formato).");
   }
 
-  // Antes de o exceljs ver o arquivo: um xlsx pequeno pode descompactar para gigabytes.
+  // Antes de a biblioteca ver o arquivo: um xlsx pequeno pode descompactar para gigabytes.
   const motivo = verificarZip(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength), limites);
   if (motivo) {
     logger.warn({ motivo }, "[sondagem.planilha_xlsx] zip recusado");
@@ -51,31 +52,30 @@ export async function lerArquivoSondagens(
     );
   }
 
-  // Um xlsx pequeno também pode pedir ao exceljs faixas de milhões de células (mesclagem, validação...).
+  // Um xlsx pequeno também pode pedir à biblioteca faixas de milhões de células (mesclagem, validação...).
   const motivoLimites = await verificarLimitesXlsx(bytes);
   if (motivoLimites) {
     logger.warn({ motivo: motivoLimites }, "[sondagem.planilha_xlsx] planilha fora dos limites");
     throw new ErroPlanilhaSondagens(MENSAGEM_FORA_DOS_LIMITES);
   }
 
-  const wb = new ExcelJS.Workbook();
+  let planilhas: AbaXlsx[];
   try {
-    // O cast cobre a divergência dos tipos de Buffer entre @types/node e exceljs.
-    await wb.xlsx.load(bytes as unknown as ArrayBuffer);
+    planilhas = lerXlsx(bytes);
   } catch {
     throw new ErroPlanilhaSondagens("Não foi possível abrir a planilha: o arquivo está corrompido ou protegido.");
   }
 
-  const abas = new Map<AbaPlanilha, ExcelJS.Worksheet>();
-  for (const ws of wb.worksheets) {
-    const nome = ws.name.trim().toUpperCase() as AbaPlanilha;
+  const abas = new Map<AbaPlanilha, AbaXlsx>();
+  for (const ws of planilhas) {
+    const nome = ws.nome.trim().toUpperCase() as AbaPlanilha;
     if ((ABAS_PLANILHA as readonly string[]).includes(nome) && !abas.has(nome)) abas.set(nome, ws);
   }
   const loca = abas.get("LOCA");
   if (!loca) throw new ErroPlanilhaSondagens("A planilha não tem a aba LOCA (use o modelo).");
 
   // Limites antes de montar qualquer linha.
-  const linhasDe = (ws: ExcelJS.Worksheet) => Math.max(0, ws.actualRowCount - 1);
+  const linhasDe = (ws: AbaXlsx) => Math.max(0, ws.linhas.length - 1);
   if (linhasDe(loca) > MAX_FUROS_IMPORTACAO) {
     throw new ErroPlanilhaSondagens(`A aba LOCA tem mais de ${MAX_FUROS_IMPORTACAO} furos. Divida em mais de um arquivo.`);
   }
@@ -89,32 +89,28 @@ export async function lerArquivoSondagens(
   for (const [aba, ws] of abas) {
     // Cabeçalho = a primeira linha (até a 5ª) com mais células no formato "Rótulo (CÓDIGO)".
     let melhor = { linha: 1, achados: -1 };
-    for (let r = 1; r <= Math.min(5, ws.rowCount); r++) {
+    for (let r = 1; r <= 5; r++) {
       let n = 0;
-      ws.getRow(r).eachCell((c) => {
-        if (AGS4.test(textoDaCelula(c.value))) n++;
-      });
+      for (const v of ws.porNumero.get(r)?.celulas.values() ?? []) if (AGS4.test(textoDaCelula(v))) n++;
       if (n > melhor.achados) melhor = { linha: r, achados: n };
     }
     const cabecalho: string[] = [];
-    ws.getRow(melhor.linha).eachCell({ includeEmpty: false }, (c, i) => {
-      cabecalho[i - 1] = textoDaCelula(c.value);
-    });
+    for (const [i, v] of ws.porNumero.get(melhor.linha)?.celulas ?? []) cabecalho[i - 1] = textoDaCelula(v);
 
-    ws.eachRow((row, numero) => {
-      if (numero <= melhor.linha) return;
+    for (const { numero, celulas } of ws.linhas) {
+      if (numero <= melhor.linha) continue;
       const valores: Record<string, string> = {};
       cabecalho.forEach((h, i) => {
-        if (h) valores[h] = textoDaCelula(row.getCell(i + 1).value);
+        if (h) valores[h] = textoDaCelula(celulas.get(i + 1) ?? null);
       });
       out.push({ aba, linha: numero, valores });
-    });
+    }
   }
   return out;
 }
 
-/** Célula do exceljs → texto (fórmula pelo resultado, rich text pelo texto, data em ISO). */
-export function textoDaCelula(v: ExcelJS.CellValue): string {
+/** Valor de célula → texto (data em ISO, hora pura em HH:MM). Aceita também os formatos de fórmula e rich text do exceljs. */
+export function textoDaCelula(v: ExcelJS.CellValue | ValorXlsx): string {
   if (v === null || v === undefined) return "";
   if (typeof v === "string") return v.trim();
   if (typeof v === "number") return Number.isFinite(v) ? String(v) : "";

@@ -18,6 +18,8 @@
 FROM node:24-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
+# vendor/ antes do npm ci: o xlsx é instalado do arquivo guardado no repositório (file:vendor/...).
+COPY vendor ./vendor
 RUN npm ci
 
 # ---------------------------------------------------------------------------
