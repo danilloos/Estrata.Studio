@@ -65,7 +65,7 @@ export default async function RootLayout({
   // quebrava só em prod — sintoma clássico dessa classe de bug.
   const maptilerKey = process.env.NEXT_PUBLIC_MAPTILER_KEY ?? "";
   return (
-    <html lang="pt-BR">
+    <html lang="pt-BR" data-scroll-behavior="smooth">
       <head>
         {/* T-84: as duas famílias que aparecem no primeiro paint (corpo e
             marca/H1). IBM Plex Mono não entra — só é usada em dado, abaixo da
