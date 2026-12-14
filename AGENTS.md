@@ -4,7 +4,7 @@ Este repositório é o Estrata.Studio (forma curta "E.S"; endosso "Estrata.Studi
 
 ## Onde está cada coisa
 
-- Aplicativo em `app/` (Next.js 15, TypeScript). Login do servidor próprio em `auth/`. Banco em `db/` (Postgres, RLS por cliente). Pilha de servidor próprio em `deploy/servidor-proprio/`. O mapa completo está no [`README.md`](README.md).
+- Aplicativo em `app/` (Next.js 16, React 19, TypeScript 7, Tailwind 4). Login do servidor próprio em `auth/`. Banco em `db/` (Postgres, RLS por cliente). Pilha de servidor próprio em `deploy/servidor-proprio/`. O mapa completo está no [`README.md`](README.md).
 - Estrutura e regra de módulos: [`docs/arquitetura.md`](docs/arquitetura.md). Banco e migrations: [`docs/banco.md`](docs/banco.md). Decisões vigentes: [`docs/decisoes.md`](docs/decisoes.md). Visual e marca: [`DESIGN.md`](DESIGN.md).
 - Instalar, configurar, atualizar e fazer backup: [`docs/instalacao.md`](docs/instalacao.md), [`docs/configuracao.md`](docs/configuracao.md), [`docs/atualizacao.md`](docs/atualizacao.md), [`docs/backup.md`](docs/backup.md).
 - Nome do produto em texto: constantes de `app/lib/brand.ts` (`NOME_PRODUTO`, `NOME_CURTO`, `ENDOSSO_FABRICANTE`). Nunca escreva o nome como literal em tela, e-mail ou relatório.
@@ -14,7 +14,7 @@ Este repositório é o Estrata.Studio (forma curta "E.S"; endosso "Estrata.Studi
 
 - Teste primeiro: bug vira teste que falha, depois correção. Não apague teste para ficar verde.
 - Toda tabela de cliente tem `tenant_id` e RLS. Mudou acesso? Atualize `app/lib/auth.ts`, a matriz de `/admin/permissoes` e a suíte `db/tests/rls_isolation_test.sql` no mesmo PR.
-- Migration nova começa em `0176` e segue sem lacuna. Nunca crie arquivo de `0002` a `0175` nem edite migration já aplicada ([`docs/banco.md`](docs/banco.md)).
+- Existem `0001` (base) e `0176`. A migration nova é a `0177` e segue sem lacuna. Nunca crie arquivo de `0002` a `0175` nem edite migration já aplicada ([`docs/banco.md`](docs/banco.md)).
 - Erro do banco: `classificarErroBanco` (por SQLSTATE), nunca regex no texto.
 - Permissão: função compartilhada de `app/lib/auth.ts`, nunca comparação de papel por texto.
 - Lista de valores que existe também no banco: constante exportada + teste de paridade.

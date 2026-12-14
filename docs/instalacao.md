@@ -15,6 +15,10 @@ Palavras que o guia usa:
 - **Empresa** (ou cliente): uma empresa que usa o sistema. Uma instalação pode servir várias.
 - **Primeiro administrador**: a pessoa que administra a primeira empresa e a plataforma inteira.
 
+## Navegadores dos usuários
+
+O visual usa Tailwind 4. Os usuários precisam de **Chrome ou Edge 111, Safari 16.4 ou Firefox 128**, ou versões mais novas. Em navegador mais antigo o sistema mostra, no alto de toda página (a tela de login inclusive), o aviso "Atualize o navegador para usar o sistema".
+
 ---
 
 ## Caminho A: servidor próprio
@@ -172,7 +176,7 @@ O mesmo aplicativo, com cada peça num serviço contratado. O aplicativo foi esc
    db/tools/migrate.sh "postgresql://dono:SENHA@host/banco"
    ```
 
-   Saída esperada ao fim: `migrate: 1 migration(s) aplicada(s); última registrada: 0001`. O script aplica um chão mínimo de plataforma (papéis, funções `auth.uid()` e `auth.jwt()`, esquema de arquivos), depois a base. Detalhes e regras de numeração: [`banco.md`](banco.md) e [`atualizacao.md`](atualizacao.md).
+   Saída esperada ao fim: `migrate: 2 migration(s) aplicada(s); última registrada: 0176` (a base `0001` e a `0176_ver_relatorios`; o número cresce a cada migration nova). O script aplica um chão mínimo de plataforma (papéis, funções `auth.uid()` e `auth.jwt()`, esquema de arquivos), depois a base. Detalhes e regras de numeração: [`banco.md`](banco.md) e [`atualizacao.md`](atualizacao.md).
 
 6. **Construa a imagem do aplicativo**, na raiz do repositório:
 

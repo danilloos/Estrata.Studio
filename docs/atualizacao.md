@@ -27,7 +27,7 @@ Os comandos rodam em `deploy/servidor-proprio/`.
      'cd /repo && db/tools/migrate.sh --dry-run "postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}"'
    ```
 
-   Saída com nada pendente: `migrate: dry-run: 0 migration(s) seriam aplicada(s).` Com migration nova aparece também uma linha `→ 0176_assunto (dry-run: seria aplicada)`. Se o comando abortar, **pare**: leia a mensagem (seção 4) e não siga.
+   Saída com nada pendente: `migrate: dry-run: 0 migration(s) seriam aplicada(s).` Com migration nova aparece também uma linha `→ 0177_assunto (dry-run: seria aplicada)`. Se o comando abortar, **pare**: leia a mensagem (seção 4) e não siga.
 
 3. Reconstrua e suba. O `up` reconstrói as imagens, aplica as migrations pendentes do produto (serviço `migrar`) e as do login (serviço `migrar_login`) antes de subir o login, a API de dados e o aplicativo. Os dois serviços são idempotentes.
 

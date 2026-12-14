@@ -17,7 +17,7 @@ O código segue estas decisões. Mudar uma delas é decisão do dono do produto.
 - **Isolamento por RLS**, não por filtro escrito em cada consulta.
 - **Sem Realtime, sem funções de borda e sem funções do provedor de banco.** Mudar isso exige decisão explícita.
 - **Operação privilegiada por conexão direta do dono do banco**, nunca por papel de serviço via HTTP.
-- **Um arquivo-base de banco** (`0001_base.sql`) mais migrations numeradas a partir da `0176` (`docs/banco.md`).
+- **Um arquivo-base de banco** (`0001_base.sql`) mais migrations numeradas a partir da `0176`, que já existe (`docs/banco.md`).
 - **Migrations em produção são aplicadas à mão**, uma pessoa de cada vez, com a conexão do dono do banco (`docs/atualizacao.md`). O `migrate.sh` confere a numeração antes de aplicar.
 
 ## Fichas de ensaio
