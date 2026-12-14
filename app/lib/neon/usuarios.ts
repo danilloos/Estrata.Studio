@@ -53,19 +53,24 @@ export async function inserirIdentidade(
            values (${params.id}, ${params.tenantId}, ${params.nome}, ${params.email}, ${params.isTenantAdmin ?? false})`;
 }
 
-/** Cria a identidade (sem senha) e a linha de `app_user` na mesma transação. */
+/**
+ * Cria a identidade (sem senha) e a linha de `app_user` na mesma transação.
+ * `db`: transação do chamador (ex.: cliente novo + administrador); sem ela abre a sua.
+ * `isTenantAdmin` só marca administrador DA EMPRESA; poder de plataforma nunca passa por aqui.
+ */
 export async function criarUsuario(params: {
   email: string;
   nome: string;
   tenantId: string;
   id?: string;
+  isTenantAdmin?: boolean;
+  db?: Conexao;
 }): Promise<{ ok: true; userId: string } | { ok: false; jaExiste: boolean }> {
-  const sql = adminSql();
   if (await emailJaCadastrado(params.email)) return { ok: false, jaExiste: true };
   const id = params.id ?? randomUUID();
-  await sql.begin(async (tx) => {
-    await inserirIdentidade(tx, { id, email: params.email, nome: params.nome, tenantId: params.tenantId });
-  });
+  const dados = { id, email: params.email, nome: params.nome, tenantId: params.tenantId, isTenantAdmin: params.isTenantAdmin };
+  if (params.db) await inserirIdentidade(params.db, dados);
+  else await adminSql().begin(async (tx) => inserirIdentidade(tx, dados));
   return { ok: true, userId: id };
 }
 

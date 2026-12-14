@@ -91,7 +91,7 @@ Em Linux, os comandos equivalentes estão em `CONTRIBUTING.md`. Sem Docker, num 
 
 ## Primeira empresa de uma instalação nova
 
-Depois do `migrate.sh` e com as tabelas do login (`neon_auth`) criadas pelo serviço de login, o banco ainda não tem empresa nem administrador. O comando `npm run instalacao:criar` (`app/scripts/criar-instalacao.ts`, lógica em `app/lib/instalacao/primeira.ts`) cria a primeira empresa, a concessão, o administrador e o administrador da plataforma pela conexão do dono. Uso, opções e regras: `docs/publicacao.md`, seção "Primeira empresa e primeiro administrador". Ele não cria as tabelas do login nem altera o esquema.
+Depois do `migrate.sh` e com as tabelas do login (`neon_auth`) criadas pelo serviço de login, o banco ainda não tem empresa nem administrador. O comando `npm run instalacao:criar` (`app/scripts/criar-instalacao.ts`, lógica em `app/lib/instalacao/primeira.ts`) cria a primeira empresa, a concessão, o administrador e, se a instalação ainda não tem administrador da plataforma ativo, o administrador da plataforma, pela conexão do dono. Uso, opções e regras: `docs/publicacao.md`, seção "Primeira empresa e primeiro administrador". Ele não cria as tabelas do login nem altera o esquema.
 
 Teste de integração, num servidor com Docker e os contêineres do ambiente de desenvolvimento (cria e apaga só bancos `est_o5_*`):
 

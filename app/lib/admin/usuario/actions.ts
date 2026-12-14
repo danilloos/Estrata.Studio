@@ -20,12 +20,10 @@ import {
   ROLE_LABEL,
   type UserRole,
 } from "../schema";
-import { NEGADO, type AdminActionState, type ConviteActionState } from "../_shared";
+import { NEGADO, resultadoConvite, type AdminActionState, type ConviteActionState } from "../_shared";
 import { autorizar, podeAdministrar } from "@/lib/auth";
-import { criarContaConvidada, gerarLinkConvite } from "./convite";
+import { criarContaConvidada, gerarLinkConvite, recusaPorContaCancelada } from "./convite";
 import { definirBloqueio, estadosDeAuth, removerUsuario } from "@/lib/neon/usuarios";
-import { emailHmac } from "@/lib/conta/email_hmac";
-import { contaCanceladaPorHmac } from "@/lib/conta/identidade";
 
 /**
  * Actions de Usuário, membership e convite (T-79) — T-88 (T-76). Extraído de
@@ -279,11 +277,6 @@ export async function removerMembershipAction(
 // `tenant_id` em `app_metadata`, que só um convite consegue prover).
 // ---------------------------------------------------------------------------
 
-/** Falha de envio vira aviso + link para o admin copiar; sucesso não expõe o link. */
-function resultadoConvite(enviado: boolean, actionLink: string): ConviteActionState {
-  return enviado ? { ok: true } : { ok: true, emailEnviado: false, conviteLink: actionLink };
-}
-
 /**
  * Convida um novo usuário: cria a conta pendente (sem senha), gera o link de
  * ativação e envia por e-mail. Passos de Auth em `./convite.ts` (T-168).
@@ -321,26 +314,8 @@ export async function convidarUsuarioAction(
   // §Conta-Cancelamento §6: e-mail de conta cancelada não ganha segunda
   // identidade — a pessoa restaura a própria. Sem pepper o convite segue
   // (segredo ausente não trava o admin); o aviso não leva o e-mail.
-  const hmac = emailHmac(parsed.data.email);
-  if (!hmac) {
-    logger.warn({ env: "CONTA_EMAIL_PEPPER" }, "[admin.convidarUsuarioAction] segredo ausente — checagem de conta cancelada pulada");
-  } else {
-    const cancelada = await contaCanceladaPorHmac(hmac).catch((err: { code?: string }) => {
-      // Só o código: o `detail` do Postgres pode repetir o HMAC.
-      logger.error({ code: err?.code }, "[admin.convidarUsuarioAction] conta_cancelada");
-      return undefined;
-    });
-    if (cancelada === undefined) {
-      return { ok: false, error: "Falha ao criar o convite. Tente novamente; se persistir, contate o suporte." };
-    }
-    if (cancelada) {
-      return {
-        ok: false,
-        error:
-          "Este e-mail pertence a uma conta cancelada. A pessoa pode restaurá-la em 'Restaurar conta' na tela de login.",
-      };
-    }
-  }
+  const recusa = await recusaPorContaCancelada(parsed.data.email, "admin.convidarUsuarioAction");
+  if (recusa) return { ok: false, error: recusa };
 
   const admin = createAdminClient();
 

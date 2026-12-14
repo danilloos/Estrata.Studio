@@ -72,34 +72,9 @@ describe("criarTenantAction", () => {
     expect(insertMock).not.toHaveBeenCalled();
   });
 
-  it("cria a concessão quando autor é platform_admin", async () => {
-    rpcMock.mockResolvedValue({ data: true, error: null });
-    const result = await criarTenantAction({ nome: "Nova Concessão", slug: "nova-concessao", cnpj: "12345678000190" });
-    expect(result.ok).toBe(true);
-    expect(insertMock).toHaveBeenCalledWith({
-      nome: "Nova Concessão",
-      slug: "nova-concessao",
-      cnpj: "12345678000190",
-      status: "ativo",
-      politica_qualidade_nome: null,
-      politica_qualidade_codigo: null,
-    });
-  });
-
-  it("T-227 S2.1: grava a política de qualidade (trim; vazio vira null)", async () => {
-    rpcMock.mockResolvedValue({ data: true, error: null });
-    await criarTenantAction({
-      nome: "Nova Concessão",
-      slug: "nova-concessao",
-      cnpj: "",
-      politica_qualidade_nome: "  Política de Controle Tecnológico de Obras ",
-      politica_qualidade_codigo: "  ",
-    });
-    expect(insertMock.mock.calls[0][0]).toMatchObject({
-      politica_qualidade_nome: "Política de Controle Tecnológico de Obras",
-      politica_qualidade_codigo: null,
-    });
-  });
+  // "cria a concessão", "grava a política (trim; vazio vira null)" e "unicidade de slug" mudaram de
+  // arquivo e de forma: criar cliente agora cria também o administrador, numa transação.
+  // Ver `tenant_criar_cliente.test.ts`.
 
   it("T-227 S2.1: recusa nome > 200 e código > 60", async () => {
     rpcMock.mockResolvedValue({ data: true, error: null });
@@ -107,19 +82,14 @@ describe("criarTenantAction", () => {
       nome: "Nova Concessão",
       slug: "nova-concessao",
       cnpj: "",
+      admin_nome: "Ana Exemplo",
+      admin_email: "ana@exemplo.com.br",
       politica_qualidade_nome: "a".repeat(201),
       politica_qualidade_codigo: "b".repeat(61),
     });
     expect(r.ok).toBe(false);
+    expect(r.fieldErrors).toHaveProperty("politica_qualidade_nome");
     expect(insertMock).not.toHaveBeenCalled();
-  });
-
-  it("traduz violação de unicidade de slug em erro de campo", async () => {
-    rpcMock.mockResolvedValue({ data: true, error: null });
-    insertMock.mockResolvedValue({ error: { code: "23505" } });
-    const result = await criarTenantAction({ nome: "Nova Concessão", slug: "nova-concessao", cnpj: "" });
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.fieldErrors?.slug).toMatch(/já em uso/);
   });
 });
 
