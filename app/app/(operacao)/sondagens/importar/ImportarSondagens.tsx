@@ -204,7 +204,7 @@ function Relatorio({
               { value: "aviso", label: `Avisos (${int(resumo.avisos)})` },
             ]}
           />
-          <div className="max-h-[28rem] overflow-auto rounded-card border border-[rgba(0,31,31,0.08)]">
+          <div className="max-h-112 overflow-auto rounded-card border border-[rgba(0,31,31,0.08)]">
             <table className="w-full border-collapse" data-testid="sondagens-import-relatorio">
               <thead className="sticky top-0">
                 <tr className="bg-forest-ink text-left text-parchment">

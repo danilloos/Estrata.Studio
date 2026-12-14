@@ -38,7 +38,7 @@ export default async function BuscaCargaPage({ searchParams }: { searchParams: P
           Consultar
         </button>
       </form>
-      <LinksLegais className="mt-4 !text-forest-ink" />
+      <LinksLegais className="mt-4 text-forest-ink!" />
     </main>
   );
 }

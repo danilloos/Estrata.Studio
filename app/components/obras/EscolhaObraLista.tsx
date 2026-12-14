@@ -74,12 +74,12 @@ export function EscolhaObraLista({
               className={`relative flex items-center gap-3 overflow-hidden px-3.5 py-3 border border-data rounded-lg transition-colors duration-state ease-lattice motion-reduce:transition-none data-[destacada=true]:border-forest-ink data-[destacada=true]:bg-accent-50 ${BARRA_DESTAQUE}`}
             >
               <div className="flex flex-col gap-[3px] min-w-0 flex-1">
-                <span className="text-[13.5px] font-semibold text-forest-ink break-words">{o.nome}</span>
+                <span className="text-[13.5px] font-semibold text-forest-ink wrap-break-word">{o.nome}</span>
                 <span className="text-[11.5px] text-lichen truncate">
                   {SITUACAO_LABEL[o.situacao]}
                   {o.codigo ? ` · ${o.codigo}` : ""} · {o.projeto_nome}
                 </span>
-                <span className="text-[11.5px] text-lichen break-words">{subtituloObra(o)}</span>
+                <span className="text-[11.5px] text-lichen wrap-break-word">{subtituloObra(o)}</span>
                 <span className="text-[11.5px] text-lichen">{ROLE_LABEL[o.role] ?? o.role}</span>
                 {o.localizacao === "provisoria" && (
                   <span className="text-[11.5px] font-medium text-saffron">{ROTULO_PROVISORIA}</span>
@@ -112,8 +112,8 @@ export function EscolhaObraLista({
           {pacote && (
             <li data-pacote-item className="flex items-center gap-3 px-3.5 py-3 border border-data rounded-lg">
               <div className="flex flex-col gap-[3px] min-w-0 flex-1">
-                <span className="text-[13.5px] font-semibold text-forest-ink break-words">{pacote.titulo}</span>
-                <span className="text-[11.5px] text-lichen break-words">{pacote.resumo}</span>
+                <span className="text-[13.5px] font-semibold text-forest-ink wrap-break-word">{pacote.titulo}</span>
+                <span className="text-[11.5px] text-lichen wrap-break-word">{pacote.resumo}</span>
               </div>
               <button type="button" onClick={pacote.onVer}
                 className="btn btn-outline btn-sm group/entrar inline-flex min-h-[44px] shrink-0 items-center gap-1.5">

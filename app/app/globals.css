@@ -24,306 +24,362 @@
  * de status, nem o CTA primário — o CTA é SEMPRE Forest Ink.
  * ========================================================================== */
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
 
-/* ----------------------------------------------------------------------------
- * @font-face — três famílias (§Tipografia da DS), subset latin, self-hosted
- * em /public/fonts. Latin (U+0000-00FF) cobre pt-BR inteiro; sem subset extra.
- *   Space Grotesk 500 — marca, display, H1–H2, KPI
- *   Inter 400/500/600 — UI, corpo, grade (arquivo variável único)
- *   IBM Plex Mono 400/500 — todo dado técnico, IDs, fórmulas
- * -------------------------------------------------------------------------- */
+/* `inline` nas cores: elas apontam para variáveis que o provider de tema troca
+   em runtime (--accent-*, T-85) em um elemento abaixo da raiz. Sem `inline`, o
+   v4 resolveria `--color-accent-500` uma vez na :root e o acento do tenant
+   deixaria de pintar `bg-accent-500`, `text-accent-700` etc. */
+@theme inline {
+  /* Paleta padrão do Tailwind 3 (hex) para as cores em uso: o v4 trocou por
+     oklch com tons ligeiramente diferentes. */
+  --color-gray-100: #f3f4f6;
+  --color-gray-700: #374151;
+  --color-green-50: #f0fdf4;
+  --color-green-100: #dcfce7;
+  --color-green-900: #14532d;
+  --color-red-50: #fef2f2;
+  --color-red-100: #fee2e2;
+  --color-red-700: #b91c1c;
+  --color-red-900: #7f1d1d;
+  --color-yellow-50: #fefce8;
 
-@font-face {
-  font-family: "Space Grotesk";
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url("/fonts/SpaceGrotesk-500.woff2") format("woff2");
+  --color-parchment: rgb(var(--parchment));
+  --color-paper: rgb(var(--paper));
+
+  --color-forest-ink: rgb(var(--forest-ink));
+  --color-forest-hover: rgb(var(--forest-ink-hover));
+
+  --color-lichen: rgb(var(--lichen));
+  --color-stone: rgb(var(--stone));
+  --color-mist: rgb(var(--mist));
+  --color-slate: rgb(var(--slate));
+
+  --color-accent-50: rgb(var(--accent-50));
+  --color-accent-300: rgb(var(--accent-300));
+  --color-accent-500: rgb(var(--accent-500));
+  --color-accent-700: rgb(var(--accent-700));
+  --color-accent-900: rgb(var(--accent-900));
+
+  --color-meadow: rgb(var(--meadow));
+  --color-amber: rgb(var(--amber));
+  --color-saffron: rgb(var(--saffron));
+
+  --color-status-ok-text: rgb(var(--status-ok-text));
+  --color-status-ok-dot: rgb(var(--status-ok-dot));
+  --color-status-ok-bg: rgb(var(--status-ok-bg));
+  --color-status-warn-text: rgb(var(--status-warn-text));
+  --color-status-warn-dot: rgb(var(--status-warn-dot));
+  --color-status-warn-bg: rgb(var(--status-warn-bg));
+  --color-status-block-text: rgb(var(--status-block-text));
+  --color-status-block-dot: rgb(var(--status-block-dot));
+  --color-status-block-bg: rgb(var(--status-block-bg));
+  --color-status-draft-text: rgb(var(--status-draft-text));
+  --color-status-draft-dot: rgb(var(--status-draft-dot));
+  --color-status-draft-bg: rgb(var(--status-draft-bg));
+
+  --color-section-overview: rgb(var(--section-overview));
+  --color-section-chain: rgb(var(--section-chain));
+  --color-section-lab: rgb(var(--section-lab));
+  --color-section-registry: rgb(var(--section-registry));
+
+  --color-support-buttercream: rgb(var(--support-buttercream));
+  --color-support-sage: rgb(var(--support-sage));
+  --color-support-petal: rgb(var(--support-petal));
+
+  --color-chart-forest: rgb(var(--chart-forest));
+  --color-chart-teal: rgb(var(--chart-teal));
+  --color-chart-olive: rgb(var(--chart-olive));
+  --color-chart-plum: rgb(var(--chart-plum));
+  --color-chart-saffron: rgb(var(--chart-saffron));
+  --color-chart-iris: rgb(var(--chart-iris));
+  --color-chart-cyan: rgb(var(--chart-cyan));
+  --color-chart-lichen: rgb(var(--chart-lichen));
+
+  --color-hover-row: rgb(var(--hover-row));
+  --color-hover-card-alt: rgb(var(--hover-card-alt));
+
+  --border-color-subtle: var(--border-subtle);
+  --border-color-input: var(--border-input);
+  --border-color-data: var(--data-border);
 }
 
-@font-face {
-  font-family: "Inter";
-  font-style: normal;
-  font-weight: 400 600;
-  font-display: swap;
-  src: url("/fonts/Inter-var.woff2") format("woff2");
+@theme {
+  --font-display: 'Space Grotesk', system-ui, sans-serif;
+  --font-sans: Inter, system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', SFMono-Regular, Consolas, monospace;
+
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  --text-mkt-display: 72px;
+  --text-mkt-display--line-height: 0.9;
+  --text-mkt-display--letter-spacing: -1.73px;
+  --text-mkt-heading: 47px;
+  --text-mkt-heading--line-height: 1;
+  --text-mkt-heading--letter-spacing: -1.13px;
+  --text-mkt-sub: 19px;
+  --text-mkt-sub--line-height: 1.2;
+  --text-mkt-body: 16px;
+  --text-mkt-body--line-height: 1.3;
+  --text-mkt-caption: 11px;
+  --text-mkt-caption--line-height: 1.3;
+  --text-mkt-caption--letter-spacing: 0.88px;
+  --text-app-h1: 26px;
+  --text-app-h1--line-height: 1.1;
+  --text-app-h1--letter-spacing: -0.5px;
+  --text-app-h2: 20px;
+  --text-app-h2--line-height: 1.2;
+  --text-app-h2--letter-spacing: -0.3px;
+  --text-app-card: 16px;
+  --text-app-card--line-height: 1.25;
+  --text-app-body: 14px;
+  --text-app-body--line-height: 1.4;
+  --text-app-label: 12px;
+  --text-app-label--line-height: 1.3;
+  --text-app-eyebrow: 11px;
+  --text-app-eyebrow--line-height: 1.3;
+  --text-app-eyebrow--letter-spacing: 0.88px;
+  --text-app-cell: 13px;
+  --text-app-cell--line-height: 1.2;
+  --text-label-xs: 10.5px;
+  --text-label-xs--line-height: 14px;
+  --text-label-xs--letter-spacing: 0.06em;
+  --text-label-sm: 11px;
+  --text-label-sm--line-height: 14px;
+  --text-label-sm--letter-spacing: 0.06em;
+  --text-caption: 11.5px;
+  --text-caption--line-height: 15px;
+  --text-body-xs: 12.5px;
+  --text-body-xs--line-height: 16px;
+  --text-body-sm: 13.5px;
+  --text-body-sm--line-height: 18px;
+
+  --radius-sm: 7px;
+  --radius: 7px;
+  --radius-md: 12px;
+  --radius-input: 12px;
+  --radius-lg: 14px;
+  --radius-card: 14px;
+  --radius-badge: 22px;
+  --radius-xl: 22px;
+  --radius-pill: 29px;
+  --radius-full: 9999px;
+
+  --shadow-lattice:
+    0 12px 12px -6px rgba(0, 31, 31, 0.04),
+    0 6px 6px -3px rgba(0, 31, 31, 0.04),
+    0 3px 3px -1.5px rgba(0, 31, 31, 0.04),
+    0 1px 1px -0.5px rgba(0, 31, 31, 0.08), 0 0 0 1px rgba(0, 31, 31, 0.04);
+  --shadow-modal: 0 30px 60px -20px rgba(0, 31, 31, 0.35);
+
+  --ease-lattice: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --transition-duration-state: 150ms;
+  --transition-duration-panel: 220ms;
+
+  --background-image-halo: var(--halo);
 }
 
-@font-face {
-  font-family: "IBM Plex Mono";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("/fonts/IBMPlexMono-400.woff2") format("woff2");
-}
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
 
-@font-face {
-  font-family: "IBM Plex Mono";
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url("/fonts/IBMPlexMono-500.woff2") format("woff2");
-}
-
-/* ----------------------------------------------------------------------------
- * :root — camada 1: tokens Studio
- * -------------------------------------------------------------------------- */
-
-:root {
-  /* ---- Canvas & estrutura (Lattice) ---- */
-  --parchment: 247 246 242; /* #f7f6f2 — canvas; NUNCA branco puro no corpo */
-  --paper: 255 255 255; /* #ffffff — superfície elevada (card) */
-  --forest-ink: 0 31 31; /* #001f1f — texto/estrutura/drawer/CTA; nunca preto */
-  --forest-ink-hover: 30 57 56; /* rgba(0,31,31,.88) achatado sobre parchment */
-  --lichen: 92 112 112; /* #5c7070 — texto secundário */
-  --stone: 102 116 116; /* #667474 — texto silencioso (AA 4,50:1 sobre parchment; #6a7878 dava 4,25:1) */
-  --mist: 136 148 148; /* #889494 — metadado / texto mínimo */
-  --slate: 69 82 82; /* #455252 — borda escura */
-
-  /* ---- Marca & destaque ---- */
-  --meadow: 205 250 206; /* #cdface — EXCLUSIVO do Category Pill Badge (D21) */
-  --amber: 215 168 74; /* #D7A84A — valor sobre Forest Ink; dot/borda.
-                          NÃO usar para texto sobre parchment (2,3:1) */
-  --saffron: 141 92 17; /* #8d5c11 — valor/texto técnico sobre parchment (5,29:1).
-                          #a36a14 media 4,20:1 sobre parchment (falha AA); segue em --chart-saffron */
-
-  /* ---- Acento por tenant — DEFAULT = Ciano Técnico VDC (§3) ----
-     Sobrescritas em runtime pelo provider de tema (T-85). */
-  --accent-50: 230 247 247; /* #e6f7f7 */
-  --accent-300: 34 184 181; /* #22B8B5 — nav ativa sobre Forest Ink (≥4,5:1) */
-  --accent-500: 34 184 181; /* #22B8B5 — borda / anel de foco (≥3:1) */
-  --accent-700: 11 111 108; /* #0b6f6c — links / ação sobre parchment (≥4,5:1) */
-  --accent-900: 8 63 61; /* #083f3d */
-
-  /* ---- Status — FIXO, nunca sobrescrito por tenant ----
-     Os `*-bg` da DS são rgba sobre parchment; aqui vão ACHATADOS em canais
-     porque são sempre pintados sobre o canvas (chip contido). */
-  --status-ok-text: 0 61 61; /* #003d3d */
-  --status-ok-dot: 25 185 180; /* #19B9B4 */
-  --status-ok-bg: 222 228 224; /* rgba(0,61,61,.10) sobre parchment */
-  --status-warn-text: 141 92 17; /* #8d5c11 — 4,57:1 sobre o chip (#a36a14 dava 3,86:1) */
-  --status-warn-dot: 215 168 74; /* #D7A84A */
-  --status-warn-bg: 237 229 215; /* rgba(163,106,20,.12) sobre parchment */
-  --status-block-text: 142 42 36; /* #8E2A24 */
-  --status-block-dot: 179 53 46; /* #B3352E */
-  --status-block-bg: 240 227 222; /* rgba(179,53,46,.10) sobre parchment */
-  --status-draft-text: 69 82 82; /* #455252 — 6,9:1 sobre o chip (#6a7878 dava 3,9:1) */
-  --status-draft-dot: 136 148 148; /* #889494 */
-  --status-draft-bg: 236 234 228; /* #eceae4 */
-
-  /* ---- Pastéis de seção (D22) — taxonomia; só em card contido ---- */
-  --section-overview: 228 247 249; /* #e4f7f9 mint — Visão geral */
-  --section-chain: 248 251 231; /* #f8fbe7 lime — Cadeia produtiva */
-  --section-lab: 225 225 250; /* #e1e1fa lavender — Controle tecnológico */
-  --section-registry: 252 242 254; /* #fcf2fe blush — Cadastros */
-  --support-buttercream: 255 243 194; /* #fff3c2 — faixa de contexto admin */
-  --support-sage: 239 245 206; /* #eff5ce */
-  --support-petal: 253 229 255; /* #fde5ff */
-
-  /* ---- Camada de dado — multicor categórico (D26) ----
-     Todo gráfico tem equivalente tabular. */
-  --chart-forest: 42 78 28; /* #2a4e1c */
-  --chart-teal: 0 61 61; /* #003d3d */
-  --chart-olive: 81 92 11; /* #515c0b */
-  --chart-plum: 122 34 81; /* #7a2251 */
-  --chart-saffron: 163 106 20; /* #a36a14 */
-  --chart-iris: 101 46 163; /* #652ea3 */
-  --chart-cyan: 34 184 181; /* #22B8B5 */
-  --chart-lichen: 92 112 112; /* #5c7070 */
-
-  /* ---- Alpha EMBUTIDA (rgba) — usadas sem slash, var() direto ---- */
-  --data-border: rgba(0, 31, 31, 0.12); /* borda REAL de tabela/grade/carta */
-  --state-hover: rgba(0, 31, 31, 0.04); /* state layer hover 4% */
-  --state-press: rgba(0, 31, 31, 0.08); /* state layer press 8% */
-
-  /* ---- Gradiente halo (D23) — SÓ login e loader de marca ---- */
-  --halo: radial-gradient(
-    circle,
-    rgb(191, 241, 245) 32%,
-    rgb(169, 235, 169) 64%,
-    rgb(103, 226, 235)
-  );
-
-  /* --------------------------------------------------------------------------
-   * :root — utilitários Studio sem <alpha-value> (ver cabeçalho — camada
-   * COMPAT removida em T-89, 2026-08-24)
-   * ------------------------------------------------------------------------ */
-
-  /* Bordas sutis — alpha embutida, var() direto (sem slash) */
-  --border-subtle: var(--data-border);
-  --border-input: rgba(0, 31, 31, 0.15);
-
-  /* Hover de linha/card — cor própria, nunca foi alias de token Studio */
-  --hover-row: 237 237 234; /* state-hover achatado sobre parchment */
-  --hover-card-alt: 236 234 228; /* #eceae4 */
-
-  /* CSS-only (hex, sem canal) */
-  --bg-operacional: #f7f6f2; /* parchment */
-  --admin-sidebar: #001f1f; /* forest ink */
-  --tooltip-bg: #001f1f; /* TipBasic — balão escuro */
-}
-
-/* ----------------------------------------------------------------------------
- * DARK (D10) — pares declarados, não desenhados nem validados. A flag que
- * liga `data-theme="dark"` não existe ainda; o bloco existe para que um token
- * novo nasça sempre em par, como a DS exige.
- * -------------------------------------------------------------------------- */
-
-:root[data-theme="dark"] {
-  --parchment: 10 22 22; /* #0a1616 */
-  --paper: 15 31 31; /* #0f1f1f */
-  --forest-ink: 238 242 240; /* #eef2f0 */
-  --forest-ink-hover: 210 216 214;
-  --lichen: 159 176 174; /* #9fb0ae */
-  --stone: 138 153 151; /* #8a9997 */
-  --mist: 111 125 123; /* #6f7d7b */
-  --slate: 43 58 58; /* #2b3a3a */
-  --meadow: 159 224 122; /* #9fe07a */
-  --saffron: 215 168 74; /* #d7a84a */
-  --accent-300: 47 210 206; /* #2fd2ce */
-  --accent-500: 34 184 181; /* #22B8B5 */
-  --accent-700: 86 214 210; /* #56d6d2 — claro para AA sobre canvas escuro */
-  --status-ok-text: 95 214 209; /* #5fd6d1 */
-  --status-warn-text: 226 186 99; /* #e2ba63 */
-  --status-block-text: 232 134 127; /* #e8867f */
-  --section-overview: 15 45 48; /* #0f2d30 */
-  --section-chain: 36 42 16; /* #242a10 */
-  --section-lab: 34 34 58; /* #22223a */
-  --section-registry: 44 24 50; /* #2c1832 */
-  --data-border: rgba(238, 242, 240, 0.14);
-  --state-hover: rgba(255, 255, 255, 0.05);
-  --state-press: rgba(255, 255, 255, 0.1);
-}
-
-/* ----------------------------------------------------------------------------
- * Defaults globais
- * -------------------------------------------------------------------------- */
-
-html {
-  font-family: "Inter", system-ui, -apple-system, sans-serif;
-  color: rgb(var(--forest-ink));
-  background-color: var(--bg-operacional);
-  scroll-behavior: smooth;
-}
-
-body {
-  margin: 0;
-  -webkit-font-smoothing: antialiased;
-}
-
-/* ----------------------------------------------------------------------------
- * @layer components — primitivas da Lattice
- * -------------------------------------------------------------------------- */
-
-@layer components {
-  /* Numerais tabulares obrigatórios em qualquer dado (§9.6). */
-  .tnum,
-  table td,
-  .kpi-value,
-  .grid-cell {
-    font-variant-numeric: tabular-nums;
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  /* Cor de borda padrão do Tailwind 3 (gray-200 em hex, não o oklch do v4). */
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: #e5e7eb;
   }
 
+  /* Cor padrão do `ring-N` sem cor: no Tailwind 3 era azul 50%
+     (GradeSidebar, GradeActionBar, GradeHistoricoModal); no v4 vira currentColor. */
+  *,
+  ::after,
+  ::before,
+  ::backdrop {
+    --tw-ring-color: rgb(59 130 246 / 0.5);
+  }
+
+  /* Cor de placeholder padrão do Tailwind 3 (gray-400); o v4 usa currentColor a 50%. */
+  input::placeholder,
+  textarea::placeholder {
+    color: #9ca3af;
+  }
+
+  /* O Preflight do Tailwind 3 só zerava o fundo de botão: campo de texto,
+     textarea e select ficavam com o fundo padrão do navegador (o inputCls
+     "sem fundo próprio" depende disso). O v4 zera o de todos. */
+  input:where(
+      :not(
+        [type='button'],
+        [type='reset'],
+        [type='submit'],
+        [type='checkbox'],
+        [type='radio'],
+        [type='range'],
+        [type='color'],
+        [type='file'],
+        [type='image'],
+        [type='hidden']
+      )
+    ),
+  textarea {
+    background-color: field;
+  }
+  /* O select era cinza no Tailwind 3 (rgb 239); `buttonface` computa 252 no
+     Chromium atual, por isso o valor fixo. */
+  select {
+    background-color: #efefef;
+  }
+  /* O v4 põe `opacity: 1` nos controles e anulava o esmaecido do select
+     desabilitado (0.7 no navegador). */
+  select:disabled {
+    opacity: 0.7;
+  }
+  ::file-selector-button {
+    background-color: buttonface;
+  }
+
+  /* O v4 zera o padding de toda célula; o v3 deixava o 1px do navegador. */
+  td,
+  th {
+    padding: 1px;
+  }
+
+  /* `font: inherit` do v4 faz o controle herdar `tabular-nums` do td; no v3 era normal. */
+  input,
+  select,
+  textarea {
+    font-variant-numeric: normal;
+  }
+
+  /* O v4 volta o campo de busca para `appearance: auto`; o v3 usava textfield. */
+  [type='search'] {
+    appearance: textfield;
+  }
+
+  /* O Preflight do Tailwind 3 deixava botão com cursor de mão; o v4 não. */
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/* `elev-lattice` fica como @utility porque `hover:elev-lattice` é usado
+   (AtalhosGrid). As demais primitivas ficam em @layer components, como no
+   Tailwind 3: camada abaixo das utilities, ordem de fonte preservada
+   (`.btn-sm` depois de `.btn`). */
+@utility elev-lattice {
   /* Elevação Lattice (D25): pilha de 4% em 5 camadas + anel de 1px que
      SUBSTITUI a borda. Card usa isto; dado NÃO (ver .data-border). */
-  .elev-lattice {
-    box-shadow:
-      0 12px 12px -6px rgba(0, 31, 31, 0.04),
-      0 6px 6px -3px rgba(0, 31, 31, 0.04),
-      0 3px 3px -1.5px rgba(0, 31, 31, 0.04),
-      0 1px 1px -0.5px rgba(0, 31, 31, 0.08),
-      0 0 0 1px rgba(0, 31, 31, 0.04);
-  }
+  box-shadow:
+    0 12px 12px -6px rgba(0, 31, 31, 0.04),
+    0 6px 6px -3px rgba(0, 31, 31, 0.04),
+    0 3px 3px -1.5px rgba(0, 31, 31, 0.04),
+    0 1px 1px -0.5px rgba(0, 31, 31, 0.08),
+    0 0 0 1px rgba(0, 31, 31, 0.04);
+}
 
+@layer components {
+/* Numerais tabulares obrigatórios em qualquer dado (§9.6). */
+.tnum,
+table td,
+.kpi-value,
+.grid-cell {
+  font-variant-numeric: tabular-nums;
+}
+
+.data-border {
   /* Exceção declarada: em tabela/grade/carta a LINHA É INFORMAÇÃO — borda
      real de 1px, zero sombra. */
-  .data-border {
-    border: 1px solid var(--data-border);
-    box-shadow: none;
-  }
+  border: 1px solid var(--data-border);
+  box-shadow: none;
+}
 
+.btn {
   /* Botão pílula (D20) — par preenchido + contornado. O preenchido é SEMPRE
      Forest Ink, nunca o acento do tenant. */
-  .btn {
-    border-radius: 29px;
-    font-weight: 500;
-    padding: 13px 18px;
-    /* T-159 fatia 2: tato físico no toque — o botão "afunda" 2% no
+  border-radius: 29px;
+  font-weight: 500;
+  padding: 13px 18px;
+  /* T-159 fatia 2: tato físico no toque — o botão "afunda" 2% no
        :active. Propriedade `scale` (Transforms L2) compõe com qualquer
        transform utilitário; reduced-motion desliga via guard global. */
-    transition:
-      background 150ms cubic-bezier(0.2, 0.8, 0.2, 1),
-      scale 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-  .btn:active {
-    scale: 0.98;
-  }
-  .btn-fill {
-    background: rgb(var(--forest-ink));
-    color: rgb(var(--parchment));
-  }
-  .btn-fill:hover {
-    background: rgb(var(--forest-ink-hover));
-  }
-  .btn-outline {
-    background: transparent;
-    color: rgb(var(--forest-ink));
-    border: 1.5px solid rgb(var(--forest-ink));
-  }
-  .btn-sm {
-    padding: 8px 14px;
-  }
+  transition:
+    background 150ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    scale 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.btn:active {
+  scale: 0.98;
+}
 
+.btn-fill {
+  background: rgb(var(--forest-ink));
+  color: rgb(var(--parchment));
+}
+.btn-fill:hover {
+  background: rgb(var(--forest-ink-hover));
+}
+
+.btn-outline {
+  background: transparent;
+  color: rgb(var(--forest-ink));
+  border: 1.5px solid rgb(var(--forest-ink));
+}
+
+.btn-sm {
+  padding: 8px 14px;
+}
+
+.pill-category {
   /* Category Pill Badge (D21) — Meadow é EXCLUSIVO deste componente. */
-  .pill-category {
-    background: rgb(var(--meadow));
-    color: rgb(var(--forest-ink));
-    border-radius: 22px;
-    padding: 4px 12px;
-    font-family: "IBM Plex Mono", monospace;
-    font-size: 11px;
-    letter-spacing: 0.88px;
-    text-transform: uppercase;
-    box-shadow: 0 0 0 1px rgba(0, 31, 31, 0.12);
-  }
+  background: rgb(var(--meadow));
+  color: rgb(var(--forest-ink));
+  border-radius: 22px;
+  padding: 4px 12px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.88px;
+  text-transform: uppercase;
+  box-shadow: 0 0 0 1px rgba(0, 31, 31, 0.12);
+}
 
+.grade-cell-travado {
   /* T-80: estado "travada (hachura sutil)" da grade de ficha — distinto do
    * cinza plano de somente-leitura (ficha terminal). Listras diagonais em
    * tinta forest a 6% sobre parchment, DS §Grade linha 493/622-624. */
-  .grade-cell-travado {
-    background-color: rgb(var(--parchment));
-    background-image: repeating-linear-gradient(
-      45deg,
-      rgb(var(--forest-ink) / 0.06) 0px,
-      rgb(var(--forest-ink) / 0.06) 1px,
-      transparent 1px,
-      transparent 6px
-    );
-  }
+  background-color: rgb(var(--parchment));
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgb(var(--forest-ink) / 0.06) 0px,
+    rgb(var(--forest-ink) / 0.06) 1px,
+    transparent 1px,
+    transparent 6px
+  );
+}
 
+.brand-loader-ring {
   /* Loader de marca (§6.3 do DS Brief — "anéis do testemunho sobre o halo",
      só em carga de tela cheia). Pulso viaja anel a anel via animation-delay
      escalonado (ver BrandIcon `animated`) — não é giro genérico de spinner,
      é a metáfora dos estratos "acordando" de fora pra dentro. Mesma curva
      `ease-out cubic-bezier(.2,.8,.2,1)` do resto do motion (§4.3, D-motion);
      `prefers-reduced-motion` já desliga toda animação globalmente (acima). */
-  @keyframes brand-loader-ring {
-    0%,
-    100% {
-      opacity: 0.3;
-    }
-    50% {
-      opacity: 1;
-    }
-  }
-  .brand-loader-ring {
-    animation: brand-loader-ring 1.6s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
-    transform-origin: 22px 22px;
-  }
+  animation: brand-loader-ring 1.6s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+  transform-origin: 22px 22px;
+}
 
+.animate-page-enter {
   /* ---- T-159 (2026-09-22): entradas de página/painel/overlay (§4.3 D-motion).
      Mesma curva lattice do resto do motion, sem mola. Durações embutidas na
      animation — os tokens `duration-state/panel` do tailwind.config são para
@@ -334,6 +390,240 @@ body {
      utilitários `-translate-x-1/2 -translate-y-1/2` de centralização dos
      dialogs Radix em vez de sobrescrevê-los. `prefers-reduced-motion`
      desliga tudo via guard global (acima). */
+  animation: page-enter 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.animate-overlay-enter {
+  animation: overlay-enter 150ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.animate-panel-enter {
+  animation: panel-enter 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.animate-snackbar-enter {
+  /* T-159 fatia 2 — snackbar sobe de baixo (translate Y via propriedade
+     `translate`, Transforms L2: compõe com o `-translate-x-1/2` de
+     centralização do elemento em vez de sobrescrevê-lo). Entrada-only v1:
+     a fila FIFO desmonta o item ao expirar; exit fade exigiria estado
+     "saindo" no provider — só se o passe visual pedir. */
+  animation: snackbar-enter 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.animate-regua-enter {
+  /* T-159 fatia 4 — a régua de tendência "desenha" da esquerda para a direita
+     DEPOIS que o valor do KPI assenta: o atraso de 400ms espelha
+     `KPI_COUNT_UP_MS` (KpiValorAnimado). Só entra em card com `valorAnimado`;
+     sem a prop a tendência aparece direto, como sempre apareceu. */
+  animation: regua-enter 220ms cubic-bezier(0.2, 0.8, 0.2, 1) 400ms both;
+}
+
+}
+
+/* ----------------------------------------------------------------------------
+ * @font-face — três famílias (§Tipografia da DS), subset latin, self-hosted
+ * em /public/fonts. Latin (U+0000-00FF) cobre pt-BR inteiro; sem subset extra.
+ *   Space Grotesk 500 — marca, display, H1–H2, KPI
+ *   Inter 400/500/600 — UI, corpo, grade (arquivo variável único)
+ *   IBM Plex Mono 400/500 — todo dado técnico, IDs, fórmulas
+ * -------------------------------------------------------------------------- */
+
+  @font-face {
+    font-family: 'Space Grotesk';
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: url('/fonts/SpaceGrotesk-500.woff2') format('woff2');
+  }
+
+  @font-face {
+    font-family: 'Inter';
+    font-style: normal;
+    font-weight: 400 600;
+    font-display: swap;
+    src: url('/fonts/Inter-var.woff2') format('woff2');
+  }
+
+  @font-face {
+    font-family: 'IBM Plex Mono';
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url('/fonts/IBMPlexMono-400.woff2') format('woff2');
+  }
+
+  @font-face {
+    font-family: 'IBM Plex Mono';
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: url('/fonts/IBMPlexMono-500.woff2') format('woff2');
+  }
+
+  /* ----------------------------------------------------------------------------
+ * :root — camada 1: tokens Studio
+ * -------------------------------------------------------------------------- */
+
+  :root {
+    /* ---- Canvas & estrutura (Lattice) ---- */
+    --parchment: 247 246 242; /* #f7f6f2 — canvas; NUNCA branco puro no corpo */
+    --paper: 255 255 255; /* #ffffff — superfície elevada (card) */
+    --forest-ink: 0 31 31; /* #001f1f — texto/estrutura/drawer/CTA; nunca preto */
+    --forest-ink-hover: 30 57 56; /* rgba(0,31,31,.88) achatado sobre parchment */
+    --lichen: 92 112 112; /* #5c7070 — texto secundário */
+    --stone: 102 116 116; /* #667474 — texto silencioso (AA 4,50:1 sobre parchment; #6a7878 dava 4,25:1) */
+    --mist: 136 148 148; /* #889494 — metadado / texto mínimo */
+    --slate: 69 82 82; /* #455252 — borda escura */
+
+    /* ---- Marca & destaque ---- */
+    --meadow: 205 250 206; /* #cdface — EXCLUSIVO do Category Pill Badge (D21) */
+    --amber: 215 168 74; /* #D7A84A — valor sobre Forest Ink; dot/borda.
+                          NÃO usar para texto sobre parchment (2,3:1) */
+    --saffron: 141 92 17; /* #8d5c11 — valor/texto técnico sobre parchment (5,29:1).
+                          #a36a14 media 4,20:1 sobre parchment (falha AA); segue em --chart-saffron */
+
+    /* ---- Acento por tenant — DEFAULT = Ciano Técnico VDC (§3) ----
+     Sobrescritas em runtime pelo provider de tema (T-85). */
+    --accent-50: 230 247 247; /* #e6f7f7 */
+    --accent-300: 34 184 181; /* #22B8B5 — nav ativa sobre Forest Ink (≥4,5:1) */
+    --accent-500: 34 184 181; /* #22B8B5 — borda / anel de foco (≥3:1) */
+    --accent-700: 11 111 108; /* #0b6f6c — links / ação sobre parchment (≥4,5:1) */
+    --accent-900: 8 63 61; /* #083f3d */
+
+    /* ---- Status — FIXO, nunca sobrescrito por tenant ----
+     Os `*-bg` da DS são rgba sobre parchment; aqui vão ACHATADOS em canais
+     porque são sempre pintados sobre o canvas (chip contido). */
+    --status-ok-text: 0 61 61; /* #003d3d */
+    --status-ok-dot: 25 185 180; /* #19B9B4 */
+    --status-ok-bg: 222 228 224; /* rgba(0,61,61,.10) sobre parchment */
+    --status-warn-text: 141 92 17; /* #8d5c11 — 4,57:1 sobre o chip (#a36a14 dava 3,86:1) */
+    --status-warn-dot: 215 168 74; /* #D7A84A */
+    --status-warn-bg: 237 229 215; /* rgba(163,106,20,.12) sobre parchment */
+    --status-block-text: 142 42 36; /* #8E2A24 */
+    --status-block-dot: 179 53 46; /* #B3352E */
+    --status-block-bg: 240 227 222; /* rgba(179,53,46,.10) sobre parchment */
+    --status-draft-text: 69 82 82; /* #455252 — 6,9:1 sobre o chip (#6a7878 dava 3,9:1) */
+    --status-draft-dot: 136 148 148; /* #889494 */
+    --status-draft-bg: 236 234 228; /* #eceae4 */
+
+    /* ---- Pastéis de seção (D22) — taxonomia; só em card contido ---- */
+    --section-overview: 228 247 249; /* #e4f7f9 mint — Visão geral */
+    --section-chain: 248 251 231; /* #f8fbe7 lime — Cadeia produtiva */
+    --section-lab: 225 225 250; /* #e1e1fa lavender — Controle tecnológico */
+    --section-registry: 252 242 254; /* #fcf2fe blush — Cadastros */
+    --support-buttercream: 255 243 194; /* #fff3c2 — faixa de contexto admin */
+    --support-sage: 239 245 206; /* #eff5ce */
+    --support-petal: 253 229 255; /* #fde5ff */
+
+    /* ---- Camada de dado — multicor categórico (D26) ----
+     Todo gráfico tem equivalente tabular. */
+    --chart-forest: 42 78 28; /* #2a4e1c */
+    --chart-teal: 0 61 61; /* #003d3d */
+    --chart-olive: 81 92 11; /* #515c0b */
+    --chart-plum: 122 34 81; /* #7a2251 */
+    --chart-saffron: 163 106 20; /* #a36a14 */
+    --chart-iris: 101 46 163; /* #652ea3 */
+    --chart-cyan: 34 184 181; /* #22B8B5 */
+    --chart-lichen: 92 112 112; /* #5c7070 */
+
+    /* ---- Alpha EMBUTIDA (rgba) — usadas sem slash, var() direto ---- */
+    --data-border: rgba(0, 31, 31, 0.12); /* borda REAL de tabela/grade/carta */
+    --state-hover: rgba(0, 31, 31, 0.04); /* state layer hover 4% */
+    --state-press: rgba(0, 31, 31, 0.08); /* state layer press 8% */
+
+    /* ---- Gradiente halo (D23) — SÓ login e loader de marca ---- */
+    --halo: radial-gradient(
+      circle,
+      rgb(191, 241, 245) 32%,
+      rgb(169, 235, 169) 64%,
+      rgb(103, 226, 235)
+    );
+
+    /* --------------------------------------------------------------------------
+   * :root — utilitários Studio sem <alpha-value> (ver cabeçalho — camada
+   * COMPAT removida em T-89, 2026-08-24)
+   * ------------------------------------------------------------------------ */
+
+    /* Bordas sutis — alpha embutida, var() direto (sem slash) */
+    --border-subtle: var(--data-border);
+    --border-input: rgba(0, 31, 31, 0.15);
+
+    /* Hover de linha/card — cor própria, nunca foi alias de token Studio */
+    --hover-row: 237 237 234; /* state-hover achatado sobre parchment */
+    --hover-card-alt: 236 234 228; /* #eceae4 */
+
+    /* CSS-only (hex, sem canal) */
+    --bg-operacional: #f7f6f2; /* parchment */
+    --admin-sidebar: #001f1f; /* forest ink */
+    --tooltip-bg: #001f1f; /* TipBasic — balão escuro */
+  }
+
+  /* ----------------------------------------------------------------------------
+ * DARK (D10) — pares declarados, não desenhados nem validados. A flag que
+ * liga `data-theme="dark"` não existe ainda; o bloco existe para que um token
+ * novo nasça sempre em par, como a DS exige.
+ * -------------------------------------------------------------------------- */
+
+  :root[data-theme='dark'] {
+    --parchment: 10 22 22; /* #0a1616 */
+    --paper: 15 31 31; /* #0f1f1f */
+    --forest-ink: 238 242 240; /* #eef2f0 */
+    --forest-ink-hover: 210 216 214;
+    --lichen: 159 176 174; /* #9fb0ae */
+    --stone: 138 153 151; /* #8a9997 */
+    --mist: 111 125 123; /* #6f7d7b */
+    --slate: 43 58 58; /* #2b3a3a */
+    --meadow: 159 224 122; /* #9fe07a */
+    --saffron: 215 168 74; /* #d7a84a */
+    --accent-300: 47 210 206; /* #2fd2ce */
+    --accent-500: 34 184 181; /* #22B8B5 */
+    --accent-700: 86 214 210; /* #56d6d2 — claro para AA sobre canvas escuro */
+    --status-ok-text: 95 214 209; /* #5fd6d1 */
+    --status-warn-text: 226 186 99; /* #e2ba63 */
+    --status-block-text: 232 134 127; /* #e8867f */
+    --section-overview: 15 45 48; /* #0f2d30 */
+    --section-chain: 36 42 16; /* #242a10 */
+    --section-lab: 34 34 58; /* #22223a */
+    --section-registry: 44 24 50; /* #2c1832 */
+    --data-border: rgba(238, 242, 240, 0.14);
+    --state-hover: rgba(255, 255, 255, 0.05);
+    --state-press: rgba(255, 255, 255, 0.1);
+  }
+
+  /* ----------------------------------------------------------------------------
+ * Defaults globais
+ * -------------------------------------------------------------------------- */
+
+  html {
+    font-family:
+      'Inter',
+      system-ui,
+      -apple-system,
+      sans-serif;
+    color: rgb(var(--forest-ink));
+    background-color: var(--bg-operacional);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    -webkit-font-smoothing: antialiased;
+  }
+
+/* ----------------------------------------------------------------------------
+ * @layer components — primitivas da Lattice (keyframes)
+ * -------------------------------------------------------------------------- */
+
+@layer components {
+  @keyframes brand-loader-ring {
+    0%,
+    100% {
+      opacity: 0.3;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
   @keyframes page-enter {
     from {
       opacity: 0;
@@ -344,9 +634,6 @@ body {
       transform: translateY(0);
     }
   }
-  .animate-page-enter {
-    animation: page-enter 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  }
 
   @keyframes overlay-enter {
     from {
@@ -355,9 +642,6 @@ body {
     to {
       opacity: 1;
     }
-  }
-  .animate-overlay-enter {
-    animation: overlay-enter 150ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
 
   @keyframes panel-enter {
@@ -370,15 +654,6 @@ body {
       scale: 1;
     }
   }
-  .animate-panel-enter {
-    animation: panel-enter 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  }
-
-  /* T-159 fatia 2 — snackbar sobe de baixo (translate Y via propriedade
-     `translate`, Transforms L2: compõe com o `-translate-x-1/2` de
-     centralização do elemento em vez de sobrescrevê-lo). Entrada-only v1:
-     a fila FIFO desmonta o item ao expirar; exit fade exigiria estado
-     "saindo" no provider — só se o passe visual pedir. */
   @keyframes snackbar-enter {
     from {
       opacity: 0;
@@ -389,14 +664,6 @@ body {
       translate: 0 0;
     }
   }
-  .animate-snackbar-enter {
-    animation: snackbar-enter 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  }
-
-  /* T-159 fatia 4 — a régua de tendência "desenha" da esquerda para a direita
-     DEPOIS que o valor do KPI assenta: o atraso de 400ms espelha
-     `KPI_COUNT_UP_MS` (KpiValorAnimado). Só entra em card com `valorAnimado`;
-     sem a prop a tendência aparece direto, como sempre apareceu. */
   @keyframes regua-enter {
     from {
       opacity: 0;
@@ -407,9 +674,6 @@ body {
       clip-path: inset(0 0 0 0);
     }
   }
-  .animate-regua-enter {
-    animation: regua-enter 220ms cubic-bezier(0.2, 0.8, 0.2, 1) 400ms both;
-  }
 }
 
 /* ----------------------------------------------------------------------------
@@ -419,6 +683,17 @@ body {
 
 :focus-visible {
   outline: 2px solid rgb(var(--accent-500));
+  outline-offset: 2px;
+}
+
+/* No Tailwind 3 as utilities eram sem camada e `focus:outline-none` vencia o
+   anel acima por especificidade. No v4 as utilities ficam em @layer e esta
+   regra sem camada ganha de qualquer uma; por isso `focus:outline-hidden` e
+   `focus-visible:outline-hidden` são repetidos aqui, também sem camada e com
+   especificidade maior (mesma declaração da utility `outline-hidden`). */
+.focus\:outline-hidden:focus,
+.focus-visible\:outline-hidden:focus-visible {
+  outline: 2px solid transparent;
   outline-offset: 2px;
 }
 

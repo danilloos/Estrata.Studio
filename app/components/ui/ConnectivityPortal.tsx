@@ -72,7 +72,7 @@ return (
 <>
 {/* Portal canto inferior direito */}
 {(pendingCount > 0 || errorCount > 0 || !online) && (
-<div className="fixed bottom-4 right-4 z-[60] flex flex-col items-end gap-2 max-w-[380px]">
+<div className="fixed bottom-4 right-4 z-60 flex flex-col items-end gap-2 max-w-[380px]">
 {/* Lista expansível */}
 {open && (items?.length ?? 0) > 0 && (
 <div
@@ -162,7 +162,7 @@ onClick={() => setOpen((v) => !v)}
 className={`rounded-lg px-3 py-2 text-[12px] font-semibold border transition-colors ${
 errorCount > 0
 ? "bg-status-block-dot/10 text-status-block-text border-status-block-dot hover:bg-status-block-dot/20"
-: "bg-white text-black/70 border-black/15 hover:bg-black/[0.04]"
+: "bg-white text-black/70 border-black/15 hover:bg-black/4"
 }`}
 >
 {draining && <span className="inline-block animate-pulse mr-1.5">⇅</span>}

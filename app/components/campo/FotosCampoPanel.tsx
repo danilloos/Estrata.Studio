@@ -83,7 +83,7 @@ export function FotosCampoPanel({
 
   return (
     <section
-      className="rounded-lg border border-subtle bg-paper p-4 elev-lattice space-y-3"
+      className="rounded-lg border border-subtle bg-paper p-4 elev-lattice flex flex-col gap-3"
       aria-label="Fotos de campo"
       data-testid="fotos-campo-panel"
     >

@@ -53,7 +53,7 @@ export function TicketOffline({ opId, payload, url, onFechar }: TicketOfflinePro
 
   if (!montado) return null;
   return createPortal(
-    <div className="fixed inset-0 z-[70] overflow-y-auto bg-paper px-4 py-5 space-y-4" data-testid="ticket-offline">
+    <div className="fixed inset-0 z-70 overflow-y-auto bg-paper px-4 py-5 space-y-4" data-testid="ticket-offline">
       <p role="status" className="max-w-sm mx-auto rounded-md bg-status-warn-bg text-status-warn-text p-3 text-app-body font-semibold">
         Saída gravada no celular, sem internet. Ela sobe ao servidor quando houver sinal. O motorista pode ler o QR agora.
       </p>

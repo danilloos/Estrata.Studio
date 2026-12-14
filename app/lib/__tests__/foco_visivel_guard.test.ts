@@ -2,10 +2,10 @@
  * T-254 (D-195 do Faundr) — nenhum controle apaga o anel de foco sem pôr outro.
  *
  * O anel do DS (`:focus-visible` no `globals.css`, acento 2px, offset 2px) perde
- * para `focus:outline-none`: no Tailwind 3 o `@layer` não é camada nativa e
+ * para `focus:outline-hidden`: no Tailwind 3 o `@layer` não é camada nativa e
  * `.focus\:outline-none:focus` tem especificidade maior. Quem usa teclado fica
  * sem saber onde está. Esta guarda varre os `.tsx` e reprova cada classe com
- * `focus:outline-none` sem substituto visível (ring, borda, sombra, outline
+ * `focus:outline-hidden` sem substituto visível (ring, borda, sombra, outline
  * ou fundo no foco). Exceções = contêineres que recebem foco por programa.
  */
 import { describe, expect, it } from "vitest";
@@ -23,7 +23,7 @@ const EXCECOES: Record<string, string> = {
     "campo sempre focado dentro da caixa da paleta, que já marca o foco",
 };
 
-const SUBSTITUTO = /focus(?:-visible|-within)?:(?:ring|border|shadow|outline-(?!none)|bg)/;
+const SUBSTITUTO = /focus(?:-visible|-within)?:(?:ring|border|shadow|outline-(?!none|hidden)|bg)/;
 
 function tsxDe(dir: string, acc: string[] = []): string[] {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -41,7 +41,7 @@ function violacoes(): string[] {
     for (const abs of tsxDe(path.join(APP_ROOT, pasta))) {
       const rel = path.relative(APP_ROOT, abs).split(path.sep).join("/");
       const texto = fs.readFileSync(abs, "utf8");
-      for (const m of texto.matchAll(/["`][^"`]*\bfocus:outline-none\b[^"`]*["`]/g)) {
+      for (const m of texto.matchAll(/["`][^"`]*\bfocus:outline-hidden\b[^"`]*["`]/g)) {
         const classe = m[0];
         if (SUBSTITUTO.test(classe)) continue;
         const excecao = Object.keys(EXCECOES).some((k) => {
@@ -58,7 +58,7 @@ function violacoes(): string[] {
 }
 
 describe("foco visível (T-254)", () => {
-  it("nenhum focus:outline-none sem substituto fora das exceções", () => {
+  it("nenhum focus:outline-hidden sem substituto fora das exceções", () => {
     expect(violacoes()).toEqual([]);
   });
 

@@ -99,13 +99,13 @@ export function CampoConsulta() {
           placeholder="Nº do ticket (digitação manual)"
           aria-label="Número do ticket"
           data-testid="campo-input-ticket"
-          className="flex-1 min-w-0 min-h-[56px] px-3 rounded border border-input bg-paper text-[16px] text-forest-ink focus:outline-none focus:ring-2 focus:ring-accent-500/40 focus:border-accent-500"
+          className="flex-1 min-w-0 min-h-[56px] px-3 rounded border border-input bg-paper text-[16px] text-forest-ink focus:outline-hidden focus:ring-2 focus:ring-accent-500/40 focus:border-accent-500"
         />
         <button
           type="submit"
           disabled={buscando}
           data-testid="campo-btn-consultar"
-          className="min-h-[56px] px-5 flex items-center justify-center rounded-[7px] bg-forest-ink text-parchment text-[15px] font-bold disabled:opacity-60 hover:brightness-95 transition-colors whitespace-nowrap"
+          className="min-h-[56px] px-5 flex items-center justify-center rounded-sm bg-forest-ink text-parchment text-[15px] font-bold disabled:opacity-60 hover:brightness-95 transition-colors whitespace-nowrap"
         >
           {buscando ? "Consultando…" : "Consultar"}
         </button>
@@ -179,14 +179,14 @@ export function CampoConsulta() {
               onClick={() =>
                 router.push(`/campo/aplicar?loteId=${encodeURIComponent(lote.id)}`)
               }
-              className="flex-1 min-h-[56px] flex items-center justify-center rounded-[7px] bg-forest-ink text-parchment text-[15px] font-bold hover:bg-forest-ink-hover transition-colors"
+              className="flex-1 min-h-[56px] flex items-center justify-center rounded-sm bg-forest-ink text-parchment text-[15px] font-bold hover:bg-forest-ink-hover transition-colors"
             >
               Registrar aplicação deste lote
             </button>
             </SoEscrita>
             <Link
               href={`/lotes/${lote.id}`}
-              className="flex-1 min-h-[56px] flex items-center justify-center rounded-[7px] border border-subtle text-center text-[14px] font-bold text-forest-ink hover:bg-parchment transition-colors"
+              className="flex-1 min-h-[56px] flex items-center justify-center rounded-sm border border-subtle text-center text-[14px] font-bold text-forest-ink hover:bg-parchment transition-colors"
             >
               Ver lote
             </Link>

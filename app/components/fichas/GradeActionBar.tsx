@@ -392,7 +392,7 @@ minLength={20}
 maxLength={2000}
 rows={2}
 placeholder="Ex.: Resultado fora da faixa de aceitação — reensaio necessário."
-className="w-full px-2 py-1 border border-parchment rounded text-app-body text-forest-ink resize-y focus:outline-none  focus:ring-1 "
+className="w-full px-2 py-1 border border-parchment rounded text-app-body text-forest-ink resize-y focus:outline-hidden  focus:ring-1 "
 data-testid={`grade-action-justificativa-${target}`}
 />
 </label>

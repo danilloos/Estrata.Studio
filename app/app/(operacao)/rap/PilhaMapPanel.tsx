@@ -201,7 +201,7 @@ export function PilhaMapPanel({
       />
 
       {/* Legenda sobreposta */}
-      <div className="absolute top-2 left-2 bg-paper/95 backdrop-blur rounded-md border border-subtle elev-lattice px-2.5 py-2 z-10">
+      <div className="absolute top-2 left-2 bg-paper/95 backdrop-blur-sm rounded-md border border-subtle elev-lattice px-2.5 py-2 z-10">
         <div className="text-label-sm uppercase tracking-[0.06em] font-semibold text-lichen mb-1.5">
           Legenda
         </div>
@@ -218,7 +218,7 @@ function LegendItem({ color, label }: { color: string; label: string }) {
   return (
     <div className="flex items-center gap-1.5">
       <span
-        className="inline-block w-2.5 h-2.5 rounded-full border border-white shadow-sm"
+        className="inline-block w-2.5 h-2.5 rounded-full border border-white shadow-xs"
         style={{ backgroundColor: color }}
         aria-hidden="true"
       />

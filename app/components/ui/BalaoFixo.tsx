@@ -20,7 +20,7 @@ export interface BalaoFixoProps {
 }
 
 const CASCA =
-  "absolute z-30 inset-x-2 bottom-2 sm:inset-x-auto sm:bottom-auto sm:top-3 sm:left-3 sm:w-72 max-h-[60%] sm:max-h-[calc(100%-1rem)] overflow-y-auto rounded-card border border-data bg-paper/95 p-3 shadow-sm animate-page-enter motion-reduce:animate-none";
+  "absolute z-30 inset-x-2 bottom-2 sm:inset-x-auto sm:bottom-auto sm:top-3 sm:left-3 sm:w-72 max-h-[60%] sm:max-h-[calc(100%-1rem)] overflow-y-auto rounded-card border border-data bg-paper/95 p-3 shadow-xs animate-page-enter motion-reduce:animate-none";
 
 export function BalaoFixo({ rotulo, onFechar, children, className }: BalaoFixoProps) {
   const origemRef = useRef<Element | null>(null);

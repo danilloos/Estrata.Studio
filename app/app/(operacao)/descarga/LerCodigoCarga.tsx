@@ -128,7 +128,7 @@ export function LerCodigoCarga({ onCodigo, desabilitado = false }: { onCodigo: (
       {erro && <p role="alert" className="text-app-body text-status-block-text">{erro}</p>}
 
       {aberta && createPortal(
-        <div role="dialog" aria-modal="true" aria-label="Ler QR do ticket" className="fixed inset-0 z-[70] bg-black flex flex-col">
+        <div role="dialog" aria-modal="true" aria-label="Ler QR do ticket" className="fixed inset-0 z-70 bg-black flex flex-col">
           <video ref={videoRef} playsInline muted autoPlay className="flex-1 w-full object-contain" />
           <div className="p-4 space-y-3 bg-black">
             <p className="text-app-body text-white">Aponte para o QR do ticket da carga.</p>

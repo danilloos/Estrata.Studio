@@ -149,7 +149,7 @@ className={clsx(
 // DS §Listagem densa: zebra sutil rgba(0,31,31,.02).
 i % 2 === 1 && "bg-[rgba(0,31,31,0.02)]",
 clickable &&
-"hover:bg-hover-row cursor-pointer focus:outline-none focus:bg-hover-row"
+"hover:bg-hover-row cursor-pointer focus:outline-hidden focus:bg-hover-row"
 )}
 data-row-key={rowKey(row)}
 >

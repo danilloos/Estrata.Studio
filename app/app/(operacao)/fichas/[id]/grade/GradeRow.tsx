@@ -101,7 +101,7 @@ export function GradeRow({
       <tr
         onClick={onFocusCell}
         className={clsx(
-          "border-b border-subtle/60 transition-colors",
+          "border-b transition-colors",
           isCurrent ? "bg-section-overview/20" : "hover:bg-parchment/30",
         )}
         data-testid={`grade-ficha-row-${campo.name}`}
@@ -127,7 +127,7 @@ export function GradeRow({
       <tr
         onClick={onFocusCell}
         className={clsx(
-          "border-b border-subtle/60 transition-colors",
+          "border-b transition-colors",
           isCurrent ? "bg-section-overview/20" : "hover:bg-parchment/30",
         )}
         data-testid={`grade-ficha-row-${campo.name}`}
@@ -185,7 +185,7 @@ export function GradeRow({
       <tr
         onClick={onFocusCell}
         className={clsx(
-          "border-b border-subtle/60 transition-colors",
+          "border-b transition-colors",
           isCurrent ? "bg-section-overview/20" : "hover:bg-parchment/30",
         )}
         data-testid={`grade-ficha-row-${campo.name}`}
@@ -245,7 +245,7 @@ export function GradeRow({
       <tr
         onClick={onFocusCell}
         className={clsx(
-          "border-b border-subtle/60 transition-colors",
+          "border-b transition-colors",
           isCurrent ? "bg-section-overview/20" : "hover:bg-parchment/30",
         )}
         data-testid={`grade-ficha-row-${campo.name}`}
@@ -268,7 +268,7 @@ export function GradeRow({
     <tr
       onClick={onFocusCell}
       className={clsx(
-        "border-b border-subtle/60 transition-colors",
+        "border-b transition-colors",
         isCurrent ? "bg-section-overview/20" : "hover:bg-parchment/30",
       )}
       data-testid={`grade-ficha-row-${campo.name}`}

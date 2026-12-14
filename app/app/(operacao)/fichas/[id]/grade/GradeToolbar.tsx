@@ -89,7 +89,7 @@ export function Toolbar({
 */}
       {activeFormula?.norma && (
         <span
-          className="flex-shrink-0 px-2 py-0.5 rounded-full bg-section-overview/30 text-[11px] font-sans text-forest-ink whitespace-nowrap max-w-[40%] truncate"
+          className="shrink-0 px-2 py-0.5 rounded-full bg-section-overview/30 text-[11px] font-sans text-forest-ink whitespace-nowrap max-w-[40%] truncate"
           title={
             activeFormula.nota
               ? `${activeFormula.norma}\n\n${activeFormula.nota}`

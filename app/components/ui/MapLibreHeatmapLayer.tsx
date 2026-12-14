@@ -253,7 +253,7 @@ className="rounded-md border border-subtle overflow-hidden"
 style={{ position: "absolute", inset: 0 }}
 data-testid="heatmap-map"
 />
-<div className="absolute top-2 left-2 bg-white/95 backdrop-blur rounded-md border border-subtle elev-lattice px-2.5 py-2 z-10">
+<div className="absolute top-2 left-2 bg-white/95 backdrop-blur-sm rounded-md border border-subtle elev-lattice px-2.5 py-2 z-10">
 <div className="text-label-sm uppercase tracking-[0.06em] font-semibold text-lichen mb-1.5">
 Espessura
 </div>
@@ -265,7 +265,7 @@ className="flex items-center gap-1.5"
 data-testid="heatmap-legend-item"
 >
 <span
-className="inline-block w-2.5 h-2.5 rounded-full border border-white shadow-sm"
+className="inline-block w-2.5 h-2.5 rounded-full border border-white shadow-xs"
 style={{ backgroundColor: item.color }}
 aria-hidden
 />

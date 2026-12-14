@@ -258,7 +258,7 @@ export function CamadaEditor({
           align="start"
           sideOffset={8}
           collisionPadding={12}
-          className="z-80 w-[min(640px,calc(100vw-24px))] rounded-card bg-paper p-4 elev-lattice focus-visible:outline-none"
+          className="w-[min(640px,calc(100vw-24px))] rounded-card bg-paper p-4 elev-lattice focus-visible:outline-hidden"
         >
           <div className="mb-2 flex items-start justify-between gap-3">
             <div>

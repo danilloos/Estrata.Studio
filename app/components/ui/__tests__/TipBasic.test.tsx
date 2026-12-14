@@ -30,6 +30,14 @@ render(
 });
 });
 
+describe("movimento (Tailwind 4)", () => {
+it("anima a propriedade `translate`, que o translate-y-* do v4 usa", () => {
+render(<TipBasic label="GC" text="texto" />);
+const tip = screen.getByRole("tooltip", { hidden: true });
+expect(tip.className).toMatch(/transition-\[[^\]]*\btranslate\b[^\]]*\]/);
+});
+});
+
 describe("estado de abertura (hover/focus)", () => {
 it("inicia fechado (data-open=false)", () => {
 const { container } = render(<TipBasic label="GC" text="texto" />);

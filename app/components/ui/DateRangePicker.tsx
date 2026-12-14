@@ -122,7 +122,7 @@ onChange={(e) => onChange(e.target.value === "" ? null : e.target.value)}
 className={clsx(
 "bg-paper border border-input rounded-md",
 "px-2.5 py-1.5 text-app-body text-forest-ink",
-"focus:outline-none focus:ring-1 focus:ring-accent-500 focus:border-accent-500"
+"focus:outline-hidden focus:ring-1 focus:ring-accent-500 focus:border-accent-500"
 )}
 data-testid={`date-range-${id.split("-").pop()}`}
 />

@@ -40,8 +40,8 @@ export function ListaNiveis({ titulo, itens, onEscolher, vazio, onLimpar }: List
               <button type="button" disabled={i.desabilitado} onClick={() => onEscolher(i.chave)} className={ITEM}>
                 {i.cor && <span aria-hidden="true" className="inline-block h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: i.cor }} />}
                 <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
-                  <span className="break-words text-[13.5px] font-semibold text-forest-ink">{i.titulo}</span>
-                  {i.descricao && <span className="break-words text-[11.5px] text-lichen">{i.descricao}</span>}
+                  <span className="wrap-break-word text-[13.5px] font-semibold text-forest-ink">{i.titulo}</span>
+                  {i.descricao && <span className="wrap-break-word text-[11.5px] text-lichen">{i.descricao}</span>}
                   <span className="text-[11.5px] text-lichen">{i.resumo}</span>
                 </span>
                 {!i.desabilitado && <IconeUi nome="seta" className="shrink-0 text-accent-300" />}
