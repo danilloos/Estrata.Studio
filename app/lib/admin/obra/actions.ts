@@ -518,6 +518,51 @@ export async function criarSegmentoAction(
 // Projeto
 // ---------------------------------------------------------------------------
 
+const MSG_NOME_PROJETO_REPETIDO = "Já existe um projeto com este nome neste cliente. Escolha outro nome.";
+
+/**
+ * Corrige o nome de um projeto (concessão) do cliente do autor. A troca fica na auditoria pelo gatilho
+ * `trg_audit_projeto` (antes/depois). Mesmo schema de nome da criação; nome igual ao atual não grava.
+ */
+export async function renomearProjetoAction(projetoId: string, input: unknown): Promise<AdminActionState> {
+  const ctx = await autorizar();
+  if (!podeAdministrar(ctx)) return NEGADO;
+  if (!ctx!.tenantId) return NEGADO;
+
+  const parsed = projetoFormSchema.pick({ nome: true }).safeParse(input);
+  if (!parsed.success) return erroDeCampo<AdminActionState>(parsed.error);
+
+  // O projeto alvo tem que ser do cliente efetivo (RLS esconde o de outro cliente e o excluído).
+  const supabase = await createServerClient();
+  const { data: atual } = await supabase.from("projeto").select("id, nome").eq("id", projetoId).maybeSingle();
+  if (!atual) return NEGADO;
+  if ((atual as { nome: string }).nome === parsed.data.nome) return { ok: true };
+
+  // Grava pelo client do USUÁRIO (não pelo dono): a política `projeto_update` admite o administrador do cliente
+  // e o da plataforma no cliente assumido, e o gatilho de auditoria grava o autor (`auth.uid()`).
+  const { data: mudadas, error } = await supabase
+    .from("projeto")
+    .update({ nome: parsed.data.nome })
+    .eq("id", projetoId)
+    .eq("tenant_id", ctx!.tenantId)
+    .select("id");
+
+  if (error) {
+    logger.error({ err: error }, "[admin.renomearProjetoAction]");
+    // Só o nome muda: a única unicidade que pode estourar é a do nome (migration 0177).
+    if (classificarErroBanco(error) === "duplicado") {
+      return { ok: false, error: MSG_NOME_PROJETO_REPETIDO, fieldErrors: { nome: MSG_NOME_PROJETO_REPETIDO } };
+    }
+    return { ok: false, error: "Falha ao renomear o projeto. Tente novamente; se persistir, contate o suporte." };
+  }
+  // Zero linhas sem erro: a RLS não deixou gravar (e não houve autor para auditar).
+  if (!mudadas || mudadas.length === 0) return NEGADO;
+
+  revalidatePath("/admin/projetos");
+  revalidatePath("/obras");
+  return { ok: true };
+}
+
 /** Cria um projeto (concessão) no tenant efetivo do autor. */
 export async function criarProjetoAction(
   input: unknown
@@ -547,8 +592,7 @@ export async function criarProjetoAction(
         (p) => normalizar(p.nome) === normalizar(parsed.data.nome)
       );
       if (nomeRepetido) {
-        const msg = "Já existe um projeto com este nome neste cliente. Escolha outro nome.";
-        return { ok: false, error: msg, fieldErrors: { nome: msg } };
+        return { ok: false, error: MSG_NOME_PROJETO_REPETIDO, fieldErrors: { nome: MSG_NOME_PROJETO_REPETIDO } };
       }
       return {
         ok: false,

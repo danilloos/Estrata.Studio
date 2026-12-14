@@ -1,6 +1,8 @@
 import { listProjetos } from "@/lib/admin/queries";
+import { autorizar, podeAdministrar } from "@/lib/auth";
 import { formatDate } from "@/lib/domain/format";
 import { NovoProjetoPanel } from "./NovoProjetoPanel";
+import { RenomearProjetoPanel } from "./RenomearProjetoPanel";
 import { LogoUploadPanel } from "../clientes/[id]/LogoUploadPanel";
 
 const STATUS_LABEL: Record<string, string> = { ativo: "Ativo", encerrado: "Encerrado" };
@@ -10,7 +12,8 @@ const STATUS_LABEL: Record<string, string> = { ativo: "Ativo", encerrado: "Encer
  * escopa; sem seletor de tenant aqui (isso é `/admin/clientes`).
  */
 export default async function AdminProjetosPage() {
-  const projetos = await listProjetos();
+  const [projetos, ctx] = await Promise.all([listProjetos(), autorizar()]);
+  const pode = podeAdministrar(ctx);
 
   return (
     <div>
@@ -53,12 +56,15 @@ export default async function AdminProjetosPage() {
               <th className="text-left px-4 py-2.5 text-app-eyebrow font-mono uppercase tracking-[0.06em]">
                 Criado
               </th>
+              <th className="px-4 py-2.5 w-px">
+                <span className="sr-only">Ações</span>
+              </th>
             </tr>
           </thead>
           <tbody>
             {projetos.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-app-body text-lichen">
+                <td colSpan={8}className="px-4 py-8 text-center text-app-body text-lichen">
                   Nenhum projeto cadastrado.
                 </td>
               </tr>
@@ -92,6 +98,9 @@ export default async function AdminProjetosPage() {
                   </td>
                   <td className="px-4 py-2.5 text-app-cell font-mono text-mist">
                     {formatDate(p.criado_em)}
+                  </td>
+                  <td className="px-4 py-2.5 text-right">
+                    <RenomearProjetoPanel projetoId={p.id} nomeAtual={p.nome} pode={pode} />
                   </td>
                 </tr>
               ))

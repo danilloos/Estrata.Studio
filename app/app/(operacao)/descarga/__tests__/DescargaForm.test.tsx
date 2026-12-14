@@ -284,7 +284,7 @@ describe("DescargaForm", () => {
     }
   });
 
-  it("hora à frente do relógio: pede confirmação antes de gravar; 'Corrigir hora' não grava; confirmar grava", async () => {
+  it("hora à frente do relógio: recusa, mostra a mensagem no campo, foca a hora e não grava", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-02T16:00:00Z")); // 13:00 em Brasília
     try {
@@ -296,27 +296,23 @@ describe("DescargaForm", () => {
       await act(async () => {
         fireEvent.click(screen.getByRole("button", { name: "Registrar descarga" }));
       });
-      const dialogo = await screen.findByRole("dialog");
-      expect(dialogo.textContent).toContain("A hora da descarga está no futuro (02/12/2026 14:30). Confirmar mesmo assim?");
-      expect(h.registrar).not.toHaveBeenCalled();
-      await act(async () => {
-        fireEvent.click(within(dialogo).getByRole("button", { name: "Corrigir hora" }));
-      });
       expect(screen.queryByRole("dialog")).toBeNull();
+      expect(screen.getByText("A hora da descarga está no futuro. Corrija a hora.")).toBeTruthy();
+      expect(document.activeElement).toBe(screen.getByLabelText(/Hora da descarga/));
       expect(h.registrar).not.toHaveBeenCalled();
+      // hora corrigida: a mensagem some e grava
+      fireEvent.change(screen.getByLabelText(/Hora da descarga/), { target: { value: "12:30" } });
       await act(async () => {
         fireEvent.click(screen.getByRole("button", { name: "Registrar descarga" }));
       });
-      await act(async () => {
-        fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Registrar descarga" }));
-      });
+      expect(screen.queryByText("A hora da descarga está no futuro. Corrija a hora.")).toBeNull();
       await waitFor(() => expect(h.registrar).toHaveBeenCalledTimes(1));
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("sem internet, a confirmação da hora no futuro acontece no aparelho, antes de enfileirar", async () => {
+  it("sem internet, hora no futuro também é recusada no aparelho e nada entra na fila", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-02T16:00:00Z"));
     h.online = false;
@@ -332,12 +328,9 @@ describe("DescargaForm", () => {
       await act(async () => {
         fireEvent.click(screen.getByRole("button", { name: "Registrar descarga" }));
       });
-      const dialogo = await screen.findByRole("dialog");
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(screen.getByText("A hora da descarga está no futuro. Corrija a hora.")).toBeTruthy();
       expect(h.enqueue).not.toHaveBeenCalled();
-      await act(async () => {
-        fireEvent.click(within(dialogo).getByRole("button", { name: "Registrar descarga" }));
-      });
-      await waitFor(() => expect(h.enqueue).toHaveBeenCalledTimes(1));
     } finally {
       vi.useRealTimers();
     }

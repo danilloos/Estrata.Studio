@@ -16765,6 +16765,27 @@ end $$;
 -- C689 — fiscal e apontador continuam sem ler a ficha do lote (a 0176 não foi afrouxada); o gestor lê.
 select pg_temp.relat_caso('C689_campo_ficha_do_lote_segue_fechada_ao_fiscal',
   $q$select count(*)::int from public.ficha_en_saio where lote_usinagem_id = '00000000-0000-0000-0000-0000001702a1'$q$, 1);
+
+-- C690 — renomear projeto: só o administrador do próprio cliente troca o nome (gestor e administrador de outro
+-- cliente: 0 linhas) e a troca entra na auditoria pelo gatilho existente, com nome antes, nome depois e autor.
+do $$
+declare caso constant text := 'C690_projeto_renomear_so_admin_do_cliente_e_audita';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; b constant uuid := '00000000-0000-0000-0000-0000000000b2';
+  p constant text := '00000000-0000-0000-0000-000000000a10';
+  v_gestor int; v_outro int; v_admin int; v_aud int;
+  upd constant text := $q$with u as (update public.projeto set nome = 'Projeto A1 corrigido' where id = '00000000-0000-0000-0000-000000000a10' returning 1) select count(*)::int from u$q$;
+begin
+  v_gestor := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f03', a, upd);
+  v_outro := pg_temp.relat_conta('00000000-0000-0000-0000-0000000b0200', b, upd);
+  v_admin := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0100', a, upd);
+  v_aud := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0100', a,
+    format($q$select count(*)::int from public.auditoria where entidade_tipo = 'projeto' and acao = 'UPDATE' and entidade_id = %L
+      and antes->>'nome' = 'Projeto A1' and depois->>'nome' = 'Projeto A1 corrigido' and user_id = '00000000-0000-0000-0000-0000000a0100'$q$, p));
+  insert into _test_results values (caso, case when v_gestor = 0 and v_outro = 0 and v_admin = 1 and v_aud = 1 then 'PASS' else 'FAIL' end,
+    format('gestor=%s admin_outro_cliente=%s admin_do_cliente=%s linha_de_auditoria=%s (esperado 0, 0, 1, 1)', v_gestor, v_outro, v_admin, v_aud));
+exception when others then
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
 reset role;
 
 -- ----------------------------------------------------------------------------
