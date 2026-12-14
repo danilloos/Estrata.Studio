@@ -16,7 +16,7 @@ Legend,
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import type { CepSeriesData } from "@/lib/cep/series";
 import type { ParametroFPChave } from "@/lib/domain/ciclo_vida_pavimento/parametros_fp";
-import { CHART_COLORS } from "@/lib/theme/chart-colors";
+import { CHART_COLORS, ordemDeclarada } from "@/lib/theme/chart-colors";
 
 /**
  * CepChart (T-41) — carta de controle Shewhart (individuals chart).
@@ -36,6 +36,10 @@ import { CHART_COLORS } from "@/lib/theme/chart-colors";
  *
  * Referência: Manual AIAG SPC.
  */
+
+/** Texto do tooltip. No recharts 3 o valor pode chegar `undefined` (ou não numérico): não quebra o gráfico. */
+export const formatarValorTooltip = (v?: unknown) =>
+typeof v === "number" ? v.toFixed(3).replace(".", ",") : "";
 
 export interface CepChartProps {
 /** Dados da série do parâmetro ativo (null quando <2 pontos). */
@@ -118,10 +122,11 @@ tick={{ fontSize: 11 }}
 />
 <YAxis tick={{ fontSize: 11 }} domain={["auto", "auto"]} />
 <Tooltip
-formatter={(v: number) => v.toFixed(3).replace(".", ",")}
+itemSorter={ordemDeclarada}
+formatter={formatarValorTooltip}
 labelFormatter={(l) => `Amostra ${l}`}
 />
-<Legend />
+<Legend itemSorter={null} />
 
 {/* Zona de especificação (LSE→LIE) */}
 {data.spec.lse !== null && data.spec.lie !== null && (

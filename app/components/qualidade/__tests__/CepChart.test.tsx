@@ -8,9 +8,20 @@
 
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { CepChart } from "../CepChart";
+import { CepChart, formatarValorTooltip } from "../CepChart";
 import type { CepSeriesData } from "@/lib/cep/series";
 import type { ParametroFPChave } from "@/lib/domain/ciclo_vida_pavimento/parametros_fp";
+
+describe("formatarValorTooltip", () => {
+  it("3 casas com vírgula decimal", () => {
+    expect(formatarValorTooltip(98.5)).toBe("98,500");
+    expect(formatarValorTooltip(0)).toBe("0,000");
+  });
+  it("sem valor numérico (recharts 3 pode mandar undefined) não lança e devolve vazio", () => {
+    expect(formatarValorTooltip(undefined)).toBe("");
+    expect(formatarValorTooltip("x")).toBe("");
+  });
+});
 
 const PARAMETROS: { chave: ParametroFPChave; label: string }[] = [
   { chave: "grau_compactacao", label: "Grau de compactação" },
