@@ -48,7 +48,7 @@
     "next": "^15.5.29",
     "nodemailer": "^10.6.6",
     "pino": "^10.4.0",
-    "postgres": "^3.4.9",
+    "postgres": "^4.3.0",
     "qrcode.react": "^4.2.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
