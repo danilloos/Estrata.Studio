@@ -156,8 +156,102 @@ Para um teste completo, restaure o pacote num servidor de ensaio e abra uma foto
 
 ## 5. O que este guia não cobre
 
-- Backup automático e agendado (use `cron` ou o agendador do servidor, chamando os comandos da seção 2), cópia para fora do servidor, criptografia e rotação dos backups: ficam com quem opera.
+- Backup automático e agendado da pilha de servidor próprio (use `cron` ou o agendador do servidor, chamando os comandos da seção 2), cópia para fora do servidor, criptografia e rotação dos backups: ficam com quem opera. Para o banco em serviço gerenciado, veja a seção 6.
 - Restauração a um ponto no tempo (PITR) e replicação do banco ou dos arquivos.
 - Os dados do servidor de e-mail de teste e os certificados do proxy.
 - Backup do próprio servidor (sistema operacional, Docker, DNS).
 - Os comandos de restauração foram executados num banco e num volume descartáveis, mas não no seu servidor. Teste-os antes de depender deles.
+
+## 6. Cópia diária automática (GitHub Actions)
+
+Esta seção vale para quem hospeda o banco num serviço gerenciado (por exemplo, o Neon) e quer uma cópia diária sem manter um servidor. O fluxo `.github/workflows/copia-diaria.yml` copia o banco, cifra o arquivo, guarda num armazenamento privado e prova que a cópia restaura. Ele **vem desligado**: nada roda até você cadastrar os segredos abaixo.
+
+### O que o fluxo faz, todo dia às 01:23 (horário de Brasília)
+
+1. Confere se todos os segredos obrigatórios existem. Se faltar algum, a execução agendada termina sem erro, com um aviso "Cópia desligada". Uma execução manual, nesse caso, falha e lista os nomes que faltam.
+2. Faz a cópia do banco **só lendo**. O fluxo não escreve nada no banco.
+3. Cifra o arquivo com a sua chave pública (age).
+4. Envia o arquivo cifrado ao seu armazenamento privado e confere o tamanho lá.
+5. Restaura a cópia num banco descartável e confere: o registro de migrations tem pelo menos as versões que o banco de produção tinha, e as tabelas `tenant`, `app_user` e `auditoria` têm linhas.
+6. Apaga do armazenamento as cópias com mais de 15 dias. Sempre ficam as 3 mais recentes.
+
+O arquivo **nunca** fica no GitHub. Este repositório é público, e qualquer pessoa com conta no GitHub consegue baixar o artefato de uma execução. Por isso o fluxo não usa artefato. O registro da execução também é público, então ele não mostra segredo, endereço nem número de linhas.
+
+### Segredos que você precisa cadastrar
+
+Cadastre em **Settings, Secrets and variables, Actions, New repository secret**. Os nomes têm que ser exatamente estes.
+
+| Nome | Obrigatório | De onde vem o valor |
+|---|---|---|
+| `COPIA_BANCO_URL` | Sim | O endereço de conexão **direta** do banco de produção (sem `-pooler` no nome do servidor), no painel do provedor do banco. O ideal é criar um usuário só de leitura para a cópia (papel com `pg_read_all_data`) e usar o endereço dele. |
+| `COPIA_AGE_RECIPIENT` | Sim | A chave **pública** do age (começa com `age1`). Você a cria no seu computador com `age-keygen -o chave-privada.txt`; a chave pública aparece na tela. |
+| `COPIA_S3_ENDPOINT` | Sim | O endereço do armazenamento de objetos, no painel do provedor (no Cloudflare R2: `https://<conta>.r2.cloudflarestorage.com`). |
+| `COPIA_S3_BUCKET` | Sim | O nome do "bucket" (pasta raiz) privado que você criou para as cópias. |
+| `COPIA_S3_ACCESS_KEY_ID` | Sim | O identificador da chave de acesso ao bucket, criada no painel do provedor. |
+| `COPIA_S3_SECRET_ACCESS_KEY` | Sim | A senha dessa chave de acesso. O provedor só a mostra uma vez. |
+| `COPIA_AGE_IDENTITY` | Não | A chave **privada** do age (o conteúdo de `chave-privada.txt`). Só cadastre se aceitar guardá-la no GitHub. Com ela, o fluxo também reabre o arquivo cifrado e confere que é igual ao original. Sem ela, o teste de restauração usa o arquivo antes de cifrar. |
+
+Guarde a chave privada do age (`chave-privada.txt`) **fora** do GitHub e em mais de um lugar. Sem ela, nenhuma cópia abre. Quem tem o bucket e a chave privada tem o banco inteiro.
+
+A chave de acesso do bucket precisa poder gravar, ler e listar. Para a retenção automática ela também precisa poder apagar. Se você prefere uma chave sem permissão de apagar, crie no bucket uma regra de expiração de 15 dias para o prefixo `copias-diarias/` (no Cloudflare: bucket, Settings, Object lifecycle rules). O fluxo avisa quando não consegue apagar, e não falha por isso.
+
+### Como ligar
+
+1. Cadastre os segredos obrigatórios.
+2. Abra **Actions, Cópia diária do banco, Run workflow** e rode uma vez à mão.
+3. Confira que o resultado ficou verde e que o arquivo `estrata-copia-AAAAMMDD-HHMMSS.dump.age` apareceu no bucket, na pasta `copias-diarias/`.
+4. A partir daí a execução agendada roda sozinha todo dia.
+
+Para desligar de novo, apague o segredo `COPIA_BANCO_URL`. As execuções agendadas voltam a terminar com o aviso "Cópia desligada".
+
+Atenção: o GitHub desativa as execuções agendadas de um repositório público depois de 60 dias sem nenhuma atividade (commit, por exemplo). Se isso acontecer, o fluxo para em silêncio. Reative em **Actions, Cópia diária do banco, Enable workflow**. Confira de vez em quando se existe uma cópia de hoje ou de ontem no bucket.
+
+### Como rodar à mão
+
+**Actions, Cópia diária do banco, Run workflow**. O campo "Motivo" é opcional.
+
+### Como restaurar uma cópia do bucket
+
+Você precisa do arquivo `.dump.age` e da chave privada do age (`chave-privada.txt`). Precisa também do `age` e do cliente do Postgres 17 (`pg_restore`, `psql`) no seu computador.
+
+1. Baixe o arquivo do bucket (pelo painel do provedor ou com `aws s3 cp`).
+2. Abra o arquivo cifrado:
+
+   ```bash
+   age -d -i chave-privada.txt -o copia.dump estrata-copia-20261215-042300.dump.age
+   ```
+
+3. Crie um banco **novo e vazio**, com PostGIS, no servidor de destino:
+
+   ```bash
+   psql "postgresql://usuario:senha@servidor:5432/postgres" -c "create database estrata"
+   psql "postgresql://usuario:senha@servidor:5432/estrata" -c "create extension if not exists postgis"
+   ```
+
+4. Se o servidor de destino não tiver os papéis que a cópia cita (o Postgres avisa `role "..." does not exist`), crie-os sem login e restaure de novo num banco vazio:
+
+   ```bash
+   psql "postgresql://usuario:senha@servidor:5432/postgres" -c 'create role "nome_do_papel" nologin'
+   ```
+
+5. Restaure:
+
+   ```bash
+   pg_restore --no-owner -d "postgresql://usuario:senha@servidor:5432/estrata" copia.dump
+   ```
+
+6. Para o fluxo conferir sozinho (restaura num banco temporário, confere e apaga), use o mesmo script do fluxo contra um servidor **descartável**, nunca o de produção:
+
+   ```bash
+   bash db/tools/copia-conferir.sh copia.dump postgresql://postgres:senha@servidor-de-teste:5432
+   ```
+
+7. Ligue o aplicativo ao banco restaurado e confira `/api/health`. Os arquivos enviados pelos usuários precisam ser restaurados à parte (veja abaixo).
+
+### O que a cópia automática não cobre
+
+- **Arquivos enviados pelos usuários** (fotos, anexos, relatórios). Eles ficam no armazenamento de objetos do aplicativo, fora do banco. A cópia guarda só o caminho deles. Faça a cópia desse armazenamento pelos recursos do provedor (versionamento ou replicação do bucket).
+- **Segredos do aplicativo**: `CONTA_EMAIL_PEPPER` e `BETTER_AUTH_SECRET` não estão no banco. Guarde-os à parte (seção 1).
+- Restauração a um ponto no tempo (PITR). A cópia é uma foto por dia: o que mudou depois dela se perde.
+- O banco de teste de restauração prova que a cópia abre e tem dados nas tabelas-chave. Ele não roda a suíte de acesso entre clientes nem abre o aplicativo.
+- Papéis (usuários) do banco de produção: a cópia leva as permissões, mas o servidor de destino precisa ter os papéis (passo 4 acima).

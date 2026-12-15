@@ -182,6 +182,20 @@ No compose, o aplicativo recebe `AUTH_BASE_URL`, `DATA_API_URL`, `AUTH_ORIGIN`, 
 | `BASE`, `TELAS_EMAIL`, `SENHA_ARQUIVO`, `TELAS_OBRA`, `TELAS_FICHA` | `app/scripts/medir-largura-celular.mjs` | Endereço do aplicativo no ar, usuário de teste, arquivo com a senha dele, obra e ficha usadas na medição. |
 | `LARGURAS`, `ALTURA_REF`, `SO`, `ROTAS_JSON`, `SAIDA`, `JSON_SAIDA` | `app/scripts/medir-largura-celular.mjs` | Larguras e altura da janela, filtro de telas, lista extra de rotas, pasta das capturas e arquivo do resultado. |
 
+## 12. Segredos do GitHub da cópia diária
+
+Não são variáveis do aplicativo: ficam em **Settings, Secrets and variables, Actions** do repositório e só o fluxo `.github/workflows/copia-diaria.yml` os lê. Sem os obrigatórios, o fluxo agendado termina com o aviso "Cópia desligada" e o manual falha com a lista do que falta. Passo a passo e origem de cada valor: [`backup.md`](backup.md), seção 6.
+
+| Segredo | Obrigatório | Lido em | Efeito se faltar | Exemplo |
+|---|---|---|---|---|
+| `COPIA_BANCO_URL` | Sim | Fluxo da cópia | Sem ele a cópia não roda. Endereço de conexão direta (sem `-pooler`) de um usuário só de leitura. | `postgresql://leitor:senha@servidor:5432/estrata` |
+| `COPIA_AGE_RECIPIENT` | Sim | Fluxo da cópia | Sem ele a cópia não roda: o arquivo nunca sobe sem cifra. Chave pública do age. | `age1...` |
+| `COPIA_S3_ENDPOINT` | Sim | Fluxo da cópia | Sem ele a cópia não roda. Endereço do armazenamento privado. | `https://conta.r2.cloudflarestorage.com` |
+| `COPIA_S3_BUCKET` | Sim | Fluxo da cópia | Sem ele a cópia não roda. Nome do bucket privado. | `copias-estrata` |
+| `COPIA_S3_ACCESS_KEY_ID` | Sim | Fluxo da cópia | Sem ele a cópia não roda. | `identificador-da-chave` |
+| `COPIA_S3_SECRET_ACCESS_KEY` | Sim | Fluxo da cópia | Sem ele a cópia não roda. | `senha-da-chave` |
+| `COPIA_AGE_IDENTITY` | Não | Fluxo da cópia | Sem ele o fluxo não reabre o arquivo cifrado no teste (a restauração é testada antes de cifrar). Chave privada do age; só cadastre se aceitar guardá-la no GitHub. | `AGE-SECRET-KEY-...` |
+
 ## Divergências conhecidas entre os modelos
 
 - `app/.env.example` traz a lista do caminho com serviços gerenciados; `deploy/servidor-proprio/.env.exemplo` traz a do servidor próprio. Os dois são complementares, não cópias.
