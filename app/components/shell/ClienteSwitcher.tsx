@@ -46,7 +46,7 @@ export function ClienteSwitcher({ origem, ativo, assumindo, clientes }: ClienteS
   }
 
   return (
-    <div ref={raiz} className="relative flex items-center gap-3">
+    <div ref={raiz} className="relative flex min-w-[3.5rem] items-center gap-3">
       <button
         ref={botaoRef}
         type="button"
@@ -54,7 +54,8 @@ export function ClienteSwitcher({ origem, ativo, assumindo, clientes }: ClienteS
         aria-expanded={aberto}
         disabled={pending}
         onClick={() => setAberto((v) => !v)}
-        className="font-mono text-[11px] uppercase tracking-[0.06em] text-forest-ink border border-data rounded-sm px-2.5 py-1 hover:bg-parchment"
+        title={`Cliente: ${ativo.nome}`}
+        className="min-h-11 min-w-0 max-w-full truncate font-mono text-[11px] uppercase tracking-[0.06em] text-forest-ink border border-data rounded-sm px-2.5 py-1 hover:bg-parchment sm:min-h-0"
       >
         Cliente: {ativo.nome} ▾
       </button>
@@ -63,7 +64,7 @@ export function ClienteSwitcher({ origem, ativo, assumindo, clientes }: ClienteS
         <ul
           ref={menuRef}
           role="menu"
-          className="absolute left-0 top-full z-50 mt-1 min-w-[220px] list-none rounded-sm border border-data bg-paper p-1 shadow-md"
+          className="fixed inset-x-2 top-14 z-50 sm:absolute sm:inset-x-auto sm:left-0 sm:top-full sm:min-w-[220px] mt-1 list-none rounded-sm border border-data bg-paper p-1 shadow-md"
         >
           {clientes.map((c) => (
             <li key={c.id}>

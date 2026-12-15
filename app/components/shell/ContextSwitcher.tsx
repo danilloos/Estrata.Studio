@@ -196,7 +196,7 @@ export function ContextSwitcher({
   });
 
   return (
-    <div className="relative" data-context-switcher>
+    <div className="relative shrink min-w-[5.5rem]" data-context-switcher>
       <button
         ref={botaoRef}
         type="button"
@@ -205,7 +205,7 @@ export function ContextSwitcher({
         aria-haspopup="menu"
         data-context-switcher-button
         className={clsx(
-          "flex items-center gap-2 rounded-input border border-data bg-paper px-2.5 py-1.5",
+          "flex min-h-11 items-center gap-2 rounded-input border border-data bg-paper px-2.5 py-1.5 sm:min-h-0",
           "text-forest-ink hover:bg-parchment transition-colors min-w-0 max-w-full",
           podeAbrir ? "" : "cursor-default"
         )}
@@ -222,27 +222,29 @@ export function ContextSwitcher({
           <img
             src={logoUrl}
             alt=""
-            className="h-6 w-6 rounded object-contain shrink-0"
+            className="hidden h-6 w-6 rounded object-contain shrink-0 sm:block"
             data-context-logo
           />
         ) : (
           <span
             aria-hidden
-            className="flex h-6 w-6 items-center justify-center rounded text-[10px] font-bold text-forest-ink shrink-0"
+            className="hidden h-6 w-6 items-center justify-center rounded text-[10px] font-bold text-forest-ink shrink-0 sm:flex"
           >
             {(tenantNome || "P").slice(0, 2).toUpperCase()}
           </span>
         )}
         <span className="flex min-w-0 flex-col items-start leading-tight">
           <span
-            className="max-w-[160px] truncate text-app-label text-lichen"
+            className="max-w-[min(160px,100%)] truncate text-app-label text-lichen"
             data-switcher-concessao
+            title={concessaoAtiva?.projetoNome ?? tenantNome}
           >
             {concessaoAtiva?.projetoNome ?? tenantNome}
           </span>
           <span
-            className="max-w-[160px] truncate text-app-label font-semibold text-forest-ink"
+            className="max-w-[min(160px,100%)] truncate text-app-label font-semibold text-forest-ink"
             data-switcher-obra
+            title={obraAtiva?.nome ?? "Nenhuma obra escolhida"}
           >
             {obraAtiva?.nome ?? "Nenhuma obra escolhida"}
           </span>

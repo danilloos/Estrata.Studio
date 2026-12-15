@@ -4,6 +4,7 @@ import {
   getAplicacaoById,
   listAplicacaoFotos,
 } from "@/lib/trecho/aplicacao/queries";
+import { podeVerLotes } from "@/lib/auth";
 import { formatDate } from "@/lib/domain/format";
 import { AREA_EM_ABERTO } from "@/lib/trecho/format";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -30,6 +31,7 @@ export default async function AplicacaoDetalhePage(
   if (!aplicacao) notFound();
 
   const fotos = await listAplicacaoFotos(aplicacao.id);
+  const verLote = await podeVerLotes();
 
   const km =
     aplicacao.trecho != null
@@ -85,7 +87,9 @@ export default async function AplicacaoDetalhePage(
               Lote (ticket)
             </dt>
             <dd className="text-forest-ink font-semibold">
-              {aplicacao.lote ? (
+              {aplicacao.lote && !verLote ? (
+                <span data-testid="aplicacao-lote-sem-link">{aplicacao.lote.ticket}</span>
+              ) : aplicacao.lote ? (
                 <Link
                   href={`/lotes/${aplicacao.lote.id}`}
                   className="text-accent-700 underline"

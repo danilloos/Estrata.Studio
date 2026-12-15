@@ -16,6 +16,7 @@ import {
   TAREFA_STATUS_TO_BADGE,
   type TarefaStatus,
 } from "@/lib/domain/tarefa";
+import { montarLinhaDoTempo } from "@/lib/tarefa/timeline";
 import { TarefaFormPanel } from "./TarefaFormPanel";
 import { TarefaAnexos } from "./TarefaAnexos";
 import type { OrigemPendenciaPrefill } from "./TarefaFormPanel";
@@ -86,6 +87,7 @@ export function TarefaModal({
   const [chatPending, setChatPending] = useState(false);
 
   const tarefa = detalhe?.tarefa ?? null;
+  const linhaDoTempo = montarLinhaDoTempo(detalhe?.timeline ?? []);
   const ehCriacao = !tarefa;
 
   function aoSalvar(id: string) {
@@ -344,6 +346,30 @@ export function TarefaModal({
                   {subPending ? "…" : "Adicionar"}
                 </button>
               </div>
+              )}
+            </section>
+          )}
+
+          {tarefa && (
+            <section
+              aria-label="Linha do tempo"
+              data-testid="tarefa-timeline"
+              className="rounded-input border border-data bg-parchment p-4"
+            >
+              <h3 className="font-display text-app-body text-forest-ink mb-3">Linha do tempo</h3>
+              {linhaDoTempo.length === 0 ? (
+                <p className="text-app-label text-lichen">
+                  Sem histórico disponível para o seu perfil.
+                </p>
+              ) : (
+                <ol className="space-y-2">
+                  {linhaDoTempo.map((l, i) => (
+                    <li key={i} data-testid="tarefa-timeline-item" className="text-app-body text-forest-ink">
+                      <span className="font-mono text-app-label tnum text-lichen">{l.quando}</span>{" "}
+                      <span className="font-semibold">{l.autor}</span>: {l.texto}
+                    </li>
+                  ))}
+                </ol>
               )}
             </section>
           )}

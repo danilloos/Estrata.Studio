@@ -534,4 +534,12 @@ export async function listEntidadesAuditadas(): Promise<string[]> {
   return [...new Set(data.map((l) => l.entidade_tipo as string))].sort();
 }
 
+/** Usuários do cliente para o filtro "usuário" da trilha (RLS limita ao tenant). */
+export async function listAutoresAuditoria(): Promise<{ id: string; nome: string }[]> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.from("app_user").select("id, nome, email").order("nome").limit(1000);
+  if (error || !data) return [];
+  return data.map((u) => ({ id: u.id as string, nome: ((u.nome as string) || (u.email as string)) ?? "(sem nome)" }));
+}
+
 export { AUDITORIA_POR_PAGINA };
