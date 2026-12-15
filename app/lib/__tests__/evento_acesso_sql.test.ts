@@ -1,48 +1,47 @@
 /**
- * Evento de acesso na trilha (0181): `registrar_evento_acesso` é a autorização no banco e o registro. O teste lê a
- * migration e o código do app para a lista de eventos, os rótulos e a tela não se separarem sem alguém notar.
- * O comportamento (quem pode, quem é recusado, o que se grava, quem lê) é provado em banco na suíte de acesso
- * (casos C725 a C734 de db/tests/rls_isolation_test.sql).
+ * Evento de acesso na trilha (0181, fechado pela 0193): `registrar_evento_acesso_app` grava o evento e SÓ o aplicativo a
+ * executa. O teste lê a migration e o código do app para a lista de eventos, os rótulos e a tela não se separarem sem alguém
+ * notar. O comportamento (quem pode, quem é recusado, o que se grava, quem lê, chamada direta recusada) é provado em banco
+ * na suíte de acesso (casos C725 a C734, C762 a C765 e C850 a C852 de db/tests/rls_isolation_test.sql).
  *
  * Os eventos de vínculo de projeto e de administrador do cliente NÃO passam por esta função: nascem DENTRO das funções
- * atômicas `definir_vinculo_projeto` (0190) e `definir_administrador_cliente` (0191), na mesma transação da mudança. O
+ * atômicas `definir_vinculo_projeto` (0190) e `definir_administrador_cliente` (0191, 0194), na mesma transação da mudança. O
  * segundo bloco confere, no texto das migrations, que a lista deles é a do app e que a função genérica não os conhece.
  */
 import { describe, it, expect } from "vitest";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { MIGRATIONS_DIR } from "./base_sql";
 import { EVENTOS_ACESSO, EVENTOS_ATOMICOS, EVENTO_ACESSO_LABEL, descreverEvento } from "@/lib/admin/schema";
 
-// A função é redefinida a cada tipo novo de evento (0181, depois 0186...): vale a ÚLTIMA migration que a define.
-const arquivos = readdirSync(MIGRATIONS_DIR)
-  .filter((f) => f.endsWith(".sql") && /create or replace function public\.registrar_evento_acesso/i.test(readFileSync(join(MIGRATIONS_DIR, f), "utf8")))
-  .sort();
-const sql = readFileSync(join(MIGRATIONS_DIR, arquivos[arquivos.length - 1]), "utf8");
-// Os privilégios (revoke/grant) ficam na 0181 e sobrevivem ao `create or replace`.
-const sql0181 = readFileSync(join(MIGRATIONS_DIR, "0181_evento_acesso.sql"), "utf8");
-const corpo = /create or replace function public\.registrar_evento_acesso[\s\S]*?\$\$;/i.exec(sql)?.[0] ?? "";
+const sql = readFileSync(join(MIGRATIONS_DIR, "0193_evento_acesso_so_aplicativo.sql"), "utf8");
+const corpo = /create function public\.registrar_evento_acesso_app[\s\S]*?\$\$;/i.exec(sql)?.[0] ?? "";
 
-describe("registrar_evento_acesso (0181)", () => {
-  it("é security definer com search_path fixo, só para authenticated", () => {
+describe("registrar_evento_acesso_app (0193)", () => {
+  it("é security definer com search_path fixo e NINGUÉM de fora a executa (só o dono do banco, isto é, o aplicativo)", () => {
     expect(corpo).toMatch(/security definer/i);
     expect(corpo).toMatch(/set search_path to 'public'/i);
-    expect(sql0181).toMatch(/revoke all on function public\.registrar_evento_acesso\(uuid, text, text\) from public, anon/i);
-    expect(sql0181).toMatch(/grant execute on function public\.registrar_evento_acesso\(uuid, text, text\) to authenticated/i);
+    expect(sql).toMatch(/revoke all on function public\.registrar_evento_acesso_app\(uuid, uuid, uuid, text, text\) from public, anon, authenticated/i);
+    expect(sql).not.toMatch(/grant execute/i);
   });
 
-  it("não recebe autor nem cliente: os dois saem da sessão e do alvo", () => {
-    expect(corpo).toMatch(/\(p_alvo uuid, p_evento text, p_justificativa text default null\)/);
-    expect(corpo).toContain("v_uid uuid := auth.uid()");
-    expect(corpo).toMatch(/insert into public\.auditoria \(tenant_id, user_id, acao, entidade_tipo, entidade_id, depois\)\s*values \(v_tenant, v_uid, 'EVENTO', 'app_user', p_alvo,/);
-    expect(corpo).toContain("v_tenant := public.current_tenant_id()");
+  it("a função antiga, executável por authenticated, é apagada", () => {
+    expect(sql).toMatch(/drop function if exists public\.registrar_evento_acesso\(uuid, text, text\)/i);
   });
 
-  it("confere por dentro: administrador, cliente do alvo, conta cancelada e escalada para a plataforma", () => {
-    expect(corpo).toContain("public.is_tenant_admin()");
-    expect(corpo).toMatch(/v_alvo\.tenant_id is distinct from v_tenant/);
+  it("recebe autor e cliente (a action os tira da sessão conferida) e grava o autor na linha", () => {
+    expect(corpo).toMatch(/\(p_autor uuid, p_cliente uuid, p_alvo uuid, p_evento text, p_justificativa text default null\)/);
+    expect(corpo).not.toContain("auth.uid()");
+    expect(corpo).toMatch(/insert into public\.auditoria \(tenant_id, user_id, acao, entidade_tipo, entidade_id, depois\)\s*values \(p_cliente, p_autor, 'EVENTO', 'app_user', p_alvo,/);
+  });
+
+  it("confere por dentro: autor administrador do cliente (ou da plataforma com assunção), cliente do alvo, conta cancelada e escalada", () => {
+    expect(corpo).toMatch(/v_autor\.cancelada_em is not null/);
+    expect(corpo).toMatch(/v_autor\.is_tenant_admin or v_plataforma/);
+    expect(corpo).toMatch(/platform_assuncao/);
+    expect(corpo).toMatch(/v_alvo\.tenant_id is distinct from p_cliente/);
     expect(corpo).toMatch(/v_alvo\.cancelada_em is not null/);
-    expect(corpo).toMatch(/not public\.is_platform_admin\(\)\s+and exists \(select 1 from public\.platform_admin pa where pa\.id = p_alvo\)/);
+    expect(corpo).toMatch(/not v_plataforma and exists \(select 1 from public\.platform_admin pa where pa\.id = p_alvo\)/);
   });
 
   it("a lista de tipos de evento da função é a do app (EVENTOS_ACESSO), e todo tipo tem rótulo", () => {
@@ -102,11 +101,9 @@ describe("funções atômicas de vínculo e de administrador (0190 e 0191)", () 
     }
   });
 
-  it("papéis do vínculo conferidos contra o enum, projeto do cliente de quem chama, último administrador ativo protegido", () => {
+  it("papéis do vínculo conferidos contra o enum, projeto do cliente de quem chama", () => {
     expect(f0190).toContain("enum_range(null::public.user_role)");
     expect(f0190).toMatch(/p\.tenant_id = v_tenant/);
-    expect(f0191).toContain("o cliente ficaria sem administrador ativo");
-    expect(f0191).toMatch(/o\.is_tenant_admin and o\.cancelada_em is null and o\.id <> p_alvo/);
   });
 
   it("a porta lateral fica fechada: sem escrita direta de authenticated em projeto_membership e sem inserir ou apagar app_user", () => {
@@ -119,6 +116,34 @@ describe("funções atômicas de vínculo e de administrador (0190 e 0191)", () 
   });
 });
 
+describe("último administrador que consegue entrar (0194)", () => {
+  const sql0194 = readFileSync(join(MIGRATIONS_DIR, "0194_ultimo_administrador_ativo.sql"), "utf8");
+  const f = /create or replace function public\.definir_administrador_cliente[\s\S]*?\$\$;/i.exec(sql0194)?.[0] ?? "";
+  const aux = /create function public\.administrador_pode_entrar[\s\S]*?\$\$;/i.exec(sql0194)?.[0] ?? "";
+
+  it("a função segue com 2 argumentos (nenhuma lista de ids vinda de fora) e com a mesma trava por cliente", () => {
+    expect(f).toMatch(/definir_administrador_cliente\(p_alvo uuid, p_administrador boolean\)/);
+    expect(f).not.toMatch(/p_aptos|uuid\[\]/);
+    expect(f).toMatch(/pg_advisory_xact_lock\(hashtextextended\('administrador:' \|\| v_tenant::text, 0\)\)/);
+    expect(f).toContain("for update");
+    expect(sql0194).not.toMatch(/grant execute/i);
+  });
+
+  it("só conta outro administrador que entra, e sem o serviço de login recusa (55000) em vez de deixar passar", () => {
+    expect(f).toMatch(/o\.is_tenant_admin and o\.cancelada_em is null and o\.id <> p_alvo\s+and public\.administrador_pode_entrar\(o\.id\)/);
+    expect(f).toContain("errcode = '55000'");
+    expect(f).toContain("o cliente ficaria sem administrador ativo");
+  });
+
+  it("o auxiliar lê neon_auth (não bloqueada, com senha ou sessão) e ninguém de fora o executa", () => {
+    expect(aux).toMatch(/neon_auth\."user"/);
+    expect(aux).toMatch(/banned, false\) = false/);
+    expect(aux).toMatch(/a\.password is not null/);
+    expect(aux).toMatch(/neon_auth\.session/);
+    expect(sql0194).toMatch(/revoke all on function public\.administrador_pode_entrar\(uuid\) from public, anon, authenticated/i);
+  });
+});
+
 describe("descreverEvento (tela /admin/auditoria)", () => {
   it("evento conhecido: rótulo legível, nome do alvo e justificativa", () => {
     expect(descreverEvento({ evento: "link_senha_gerado", alvo_nome: "Maria", justificativa: "sem e-mail" })).toEqual({
@@ -126,6 +151,10 @@ describe("descreverEvento (tela /admin/auditoria)", () => {
       alvo: "Maria",
       justificativa: "sem e-mail",
     });
+  });
+
+  it("evento 'não concluído' tem rótulo próprio", () => {
+    expect(descreverEvento({ evento: "bloqueio_nao_concluido", alvo_nome: "Maria" }).titulo).toBe("Bloqueio do usuário pedido, mas não concluído");
   });
 
   it("sem justificativa e sem nome: campos nulos", () => {

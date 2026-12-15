@@ -115,6 +115,13 @@ describe("salvarUsuarioAction — administrador do cliente em ato único", () =>
     expect(h.updateNome).not.toHaveBeenCalled();
   });
 
+  it("serviço de login indisponível (55000, 0194): rebaixar é recusado com aviso claro em português; nada muda e o nome NÃO é gravado", async () => {
+    h.rpc.mockResolvedValue({ data: null, error: { code: "55000", message: "não foi possível conferir o serviço de login" } });
+    const r = await salvarUsuarioAction(ALVO_ID, { nome: "Ana Maria", is_tenant_admin: false });
+    expect(r).toMatchObject({ ok: false, error: expect.stringMatching(/serviço de login.*não foi alterado/i) });
+    expect(h.updateNome).not.toHaveBeenCalled();
+  });
+
   it("sem permissão (42501): negado; falha qualquer: erro sem detalhe técnico", async () => {
     h.rpc.mockResolvedValue({ data: null, error: { code: "42501", message: "x" } });
     expect(await salvarUsuarioAction(ALVO_ID, { nome: "Ana", is_tenant_admin: true })).toEqual({ ok: false, error: "Sem permissão para esta operação." });

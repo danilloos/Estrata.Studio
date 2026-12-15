@@ -17197,14 +17197,17 @@ insert into public.platform_admin (id) values ('00000000-0000-0000-0000-0000000a
 insert into public.platform_assuncao (master_id, master_nome, tenant_id, motivo_tipo, motivo_texto)
 values ('00000000-0000-0000-0000-0000000a0100', 'fixture', '00000000-0000-0000-0000-0000000000c3', 'implantacao', 'fixture 0181');
 
--- Chama a função como `p_user` (cliente do JWT `p_tenant`; `p_hdr` = cliente assumido). Devolve 'ok' ou o SQLSTATE.
+-- Desde a 0193 só o APLICATIVO (conexão do dono do banco) grava estes eventos: `registrar_evento_acesso_app(autor, cliente,
+-- alvo, evento, justificativa)`. Esta ajuda faz o papel da action: volta ao dono do banco, chama com o autor da sessão
+-- (`p_user`) e o cliente efetivo (`p_hdr` = cliente assumido, se houver; senão `p_tenant`), e devolve o papel de antes.
+-- Devolve 'ok' ou o SQLSTATE.
 create function pg_temp.evt_chamar(p_user uuid, p_tenant uuid, p_alvo uuid, p_evento text, p_just text default null,
                                    p_hdr uuid default null) returns text language plpgsql as $$
+declare v_papel text := current_user;
 begin
-  perform set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'aud', 'authenticated', 'sub', p_user,
-    'app_metadata', json_build_object('tenant_id', p_tenant))::text, true);
-  perform set_config('request.headers', json_build_object('x-cliente-assumido', p_hdr)::text, true);
-  perform * from public.registrar_evento_acesso(p_alvo, p_evento, p_just);
+  reset role;
+  perform * from public.registrar_evento_acesso_app(p_user, coalesce(p_hdr, p_tenant), p_alvo, p_evento, p_just);
+  execute format('set local role %I', v_papel);
   return 'ok';
 exception when others then
   return sqlstate;
@@ -17346,12 +17349,8 @@ declare caso constant text := 'C731_evento_acesso_sem_sessao_recusado';
   r1 text; r2 text; n int;
 begin
   set local role authenticated;
-  perform set_config('request.jwt.claims', '{"role":"authenticated"}', true);
-  begin
-    perform * from public.registrar_evento_acesso('00000000-0000-0000-0000-0000000a0f11', 'link_senha_gerado', null);
-    r1 := 'ok';
-  exception when others then r1 := sqlstate;
-  end;
+  -- 0193: sem autor (sessão ausente) a função recusa; antes a recusa vinha de auth.uid() nulo.
+  r1 := pg_temp.evt_chamar(null, '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000a0f11', 'link_senha_gerado');
   r2 := pg_temp.evt_chamar('00000000-0000-0000-0000-00000000fff1', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000a0f11', 'link_senha_gerado');
   reset role;
   select count(*) into n from public.auditoria where acao = 'EVENTO';
@@ -17385,21 +17384,22 @@ exception when others then
 end $$;
 delete from public.auditoria where acao = 'EVENTO';
 
--- C733 — a função não aceita autor por parâmetro (3 argumentos), é security definer com search_path fixo; só
--- `authenticated` executa (anon e public não).
+-- C733 — desde a 0193 a função recebe o autor (5 argumentos), mas NINGUÉM de fora executa: é security definer com
+-- search_path fixo e `authenticated`, `anon` e public não a executam (só o dono do banco, isto é, o aplicativo).
 do $$
 declare caso constant text := 'C733_evento_acesso_assinatura_e_privilegios';
   v_args int; v_def boolean; v_cfg text[]; v_anon boolean; v_pub boolean; v_auth boolean;
+  f regprocedure;
 begin
-  select p.pronargs, p.prosecdef, p.proconfig into v_args, v_def, v_cfg
-    from pg_proc p where p.oid = 'public.registrar_evento_acesso(uuid, text, text)'::regprocedure;
-  v_anon := has_function_privilege('anon', 'public.registrar_evento_acesso(uuid, text, text)', 'execute');
-  v_auth := has_function_privilege('authenticated', 'public.registrar_evento_acesso(uuid, text, text)', 'execute');
+  f := 'public.registrar_evento_acesso_app(uuid, uuid, uuid, text, text)'::regprocedure;
+  select p.pronargs, p.prosecdef, p.proconfig into v_args, v_def, v_cfg from pg_proc p where p.oid = f;
+  v_anon := has_function_privilege('anon', f, 'execute');
+  v_auth := has_function_privilege('authenticated', f, 'execute');
   select exists (select 1 from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
-                  where p.oid = 'public.registrar_evento_acesso(uuid, text, text)'::regprocedure and a.grantee = 0) into v_pub;
+                  where p.oid = f and a.grantee = 0) into v_pub;
   insert into _test_results values (caso,
-    case when v_args = 3 and v_def and v_cfg @> array['search_path=public'] and v_auth and not v_anon and not v_pub then 'PASS' else 'FAIL' end,
-    format('argumentos=%s security_definer=%s config=%s authenticated=%s anon=%s public=%s (esperado 3, true, search_path=public, true, false, false)',
+    case when v_args = 5 and v_def and v_cfg @> array['search_path=public'] and not v_auth and not v_anon and not v_pub then 'PASS' else 'FAIL' end,
+    format('argumentos=%s security_definer=%s config=%s authenticated=%s anon=%s public=%s (esperado 5, true, search_path=public, false, false, false)',
            v_args, v_def, v_cfg, v_auth, v_anon, v_pub));
 exception when others then
   insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
@@ -19220,6 +19220,18 @@ exception when others then
 end $$;
 grant execute on function pg_temp.at_admin(uuid, uuid, uuid, boolean) to authenticated;
 
+-- 0194: rebaixar passa a conferir o serviço de login (esquema `neon_auth`, no mesmo banco). Neste banco de teste ele não
+-- existe: cria-se um substituto mínimo (só nesta transação; o ROLLBACK final o apaga) com os administradores do cliente A
+-- como contas ativas (com senha). Contas sem linha aqui NÃO contam como ativas.
+create schema neon_auth;
+create table neon_auth."user" (id uuid primary key, banned boolean);
+create table neon_auth.account ("userId" uuid, password text);
+create table neon_auth.session ("userId" uuid);
+insert into neon_auth."user" (id, banned) values
+  ('00000000-0000-0000-0000-0000000a0f10', false), ('00000000-0000-0000-0000-0000000a0f12', false);
+insert into neon_auth.account ("userId", password) values
+  ('00000000-0000-0000-0000-0000000a0f10', 'hash-falso'), ('00000000-0000-0000-0000-0000000a0f12', 'hash-falso');
+
 -- C830 — promover: a marca muda, o evento nasce na mesma transação (mesmo instante e autor da linha técnica do gatilho), com
 -- as chaves exatas (evento e alvo_nome; sem justificativa); repetir é "sem mudança" e não grava nada.
 do $$
@@ -19288,6 +19300,8 @@ begin
   select count(*) into eventos_sozinho from public.auditoria where tenant_id = d and acao = 'EVENTO';
   insert into public.app_user (id, tenant_id, nome, email, is_tenant_admin) values
     ('00000000-0000-0000-0000-0000000d4004', d, 'Admin W', 'w.admin@exemplo.test', true);
+  insert into neon_auth."user" (id, banned) values ('00000000-0000-0000-0000-0000000d4004', false);
+  insert into neon_auth.account ("userId", password) values ('00000000-0000-0000-0000-0000000d4004', 'hash-falso');
   set local role authenticated;
   com_outro := pg_temp.at_admin(x, d, x, false);
   reset role;
@@ -19334,20 +19348,21 @@ insert into _test_results values ('C834_administrador_evento_so_o_admin_do_clien
   case when :v_adm = 2 and :v_gestor = 0 and :v_b = 0 then 'PASS' else 'FAIL' end,
   format('admin_cliente=%s gestor=%s cliente_b=%s (esperado 2, 0, 0)', :v_adm, :v_gestor, :v_b));
 
--- C835 — `registrar_evento_acesso` volta a ter UMA assinatura de 3 argumentos e só os 4 tipos de acesso do login; as duas
+-- C835 — desde a 0193 a função antiga `registrar_evento_acesso` NÃO existe mais (só `registrar_evento_acesso_app`, de 5
+-- argumentos, que ninguém de fora executa: C733); as duas
 -- funções atômicas existem, são `security definer`, com search_path fixo, e só `authenticated` as executa.
 do $$
 declare caso constant text := 'C835_funcoes_de_evento_e_atomicas_assinatura_e_privilegios';
   n int; v_args int; r record; ok boolean := true; det text := '';
 begin
   select count(*), max(pronargs) into n, v_args from pg_proc where proname = 'registrar_evento_acesso' and pronamespace = 'public'::regnamespace;
-  det := format('registrar_evento_acesso: %s assinatura(s) de %s argumentos', n, v_args);
+  det := format('registrar_evento_acesso (antiga): %s assinatura(s)', n);
   for r in select p.proname, p.prosecdef, p.proconfig, has_function_privilege('anon', p.oid, 'execute') anon, has_function_privilege('authenticated', p.oid, 'execute') auth
              from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('definir_vinculo_projeto', 'definir_administrador_cliente') loop
     det := det || format('; %s secdef=%s cfg=%s anon=%s auth=%s', r.proname, r.prosecdef, r.proconfig, r.anon, r.auth);
     if not (r.prosecdef and r.proconfig @> array['search_path=public'] and not r.anon and r.auth) then ok := false; end if;
   end loop;
-  insert into _test_results values (caso, case when n = 1 and v_args = 3 and ok and (select count(*) from pg_proc where proname in ('definir_vinculo_projeto', 'definir_administrador_cliente')) = 2 then 'PASS' else 'FAIL' end, det);
+  insert into _test_results values (caso, case when n = 0 and ok and (select count(*) from pg_proc where proname in ('definir_vinculo_projeto', 'definir_administrador_cliente')) = 2 then 'PASS' else 'FAIL' end, det);
 exception when others then
   insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
 end $$;
@@ -19481,6 +19496,236 @@ exception when others then
   insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
 end $$;
 reset role;
+
+-- ----------------------------------------------------------------------------
+-- 0193 — os quatro eventos antigos (link de senha, bloquear, liberar, revogar convite) só o APLICATIVO grava (C850–C852).
+-- `registrar_evento_acesso_app(autor, cliente, alvo, evento, justificativa)`: ninguém de fora (authenticated, anon, public)
+-- a executa; o aplicativo a chama com a conexão do dono do banco, com o autor vindo da sessão conferida. Por dentro ela
+-- ainda confere autor, cliente e alvo (defesa em profundidade). Fixtures de C725: f10 administrador de A, f11 alvo comum,
+-- f13 administrador da plataforma, f14 conta cancelada, f15 alvo do cliente C; f03 gestor, f06 fiscal; b0200 administrador de B.
+-- ----------------------------------------------------------------------------
+reset role;
+delete from public.auditoria where acao = 'EVENTO';
+grant usage on schema public to anon;
+
+-- Chamada DIRETA, no papel atual (sem voltar ao dono do banco), como faria alguém pela API de dados.
+create function pg_temp.evt_direto(p_user uuid, p_tenant uuid, p_alvo uuid, p_evento text) returns text language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'aud', 'authenticated', 'sub', p_user,
+    'app_metadata', json_build_object('tenant_id', p_tenant))::text, true);
+  perform * from public.registrar_evento_acesso_app(p_user, p_tenant, p_alvo, p_evento, null);
+  return 'ok';
+exception when others then
+  return sqlstate;
+end $$;
+grant execute on function pg_temp.evt_direto(uuid, uuid, uuid, text) to authenticated, anon;
+
+-- C850 — chamada direta pela API de dados, em todos os oito tipos, é recusada (42501 = sem permissão de executar) para o
+-- administrador do cliente, o gestor, o fiscal, o administrador de OUTRO cliente e o anônimo; nada é gravado. A função
+-- antiga (executável por authenticated) não existe mais.
+do $$
+declare caso constant text := 'C850_evento_acesso_chamada_direta_pela_api_recusada';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; alvo constant uuid := '00000000-0000-0000-0000-0000000a0f11';
+  tipos constant text[] := array['link_senha_gerado', 'usuario_bloqueado', 'usuario_desbloqueado', 'convite_revogado',
+                                  'link_senha_nao_gerado', 'bloqueio_nao_concluido', 'liberacao_nao_concluida', 'convite_nao_revogado'];
+  t text; u uuid; r text := ''; n int; antiga int; ok int := 0; total int := 0;
+begin
+  foreach u in array array['00000000-0000-0000-0000-0000000a0f10', '00000000-0000-0000-0000-0000000a0f03',
+                           '00000000-0000-0000-0000-0000000a0f06', '00000000-0000-0000-0000-0000000b0200']::uuid[] loop
+    foreach t in array tipos loop
+      set local role authenticated;
+      r := pg_temp.evt_direto(u, a, alvo, t);
+      reset role;
+      total := total + 1;
+      if r = '42501' then ok := ok + 1; end if;
+    end loop;
+  end loop;
+  foreach t in array tipos loop
+    set local role anon;
+    r := pg_temp.evt_direto(null, a, alvo, t);
+    reset role;
+    total := total + 1;
+    if r = '42501' then ok := ok + 1; end if;
+  end loop;
+  select count(*) into n from public.auditoria where acao = 'EVENTO';
+  select count(*) into antiga from pg_proc where proname = 'registrar_evento_acesso' and pronamespace = 'public'::regnamespace;
+  insert into _test_results values (caso, case when ok = total and total = 40 and n = 0 and antiga = 0 then 'PASS' else 'FAIL' end,
+    format('recusadas_com_42501=%s de %s linhas_gravadas=%s funcao_antiga=%s (esperado 40 de 40, 0, 0)', ok, total, n, antiga));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
+-- C851 — por dentro a função ainda confere: autor gestor ou fiscal, administrador de outro cliente, administrador do
+-- cliente A pedindo em nome do cliente C (sem assunção), conta cancelada como autor, alvo cancelado, alvo de outro cliente,
+-- administrador da plataforma como alvo de quem não é da plataforma, autor sem app_user e autor nulo: nada é gravado.
+do $$
+declare caso constant text := 'C851_evento_acesso_app_confere_autor_cliente_e_alvo';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; c constant uuid := '00000000-0000-0000-0000-0000000000c3';
+  f10 constant uuid := '00000000-0000-0000-0000-0000000a0f10'; f11 constant uuid := '00000000-0000-0000-0000-0000000a0f11';
+  r text := ''; n int;
+begin
+  r := r || pg_temp.evt_chamar('00000000-0000-0000-0000-0000000a0f03', a, f11, 'usuario_bloqueado') || ' '
+         || pg_temp.evt_chamar('00000000-0000-0000-0000-0000000a0f06', a, f11, 'usuario_bloqueado') || ' '
+         || pg_temp.evt_chamar('00000000-0000-0000-0000-0000000b0200', a, f11, 'usuario_bloqueado') || ' '
+         || pg_temp.evt_chamar(f10, a, '00000000-0000-0000-0000-0000000a0f15', 'usuario_bloqueado', null, c) || ' '
+         || pg_temp.evt_chamar('00000000-0000-0000-0000-0000000a0f14', a, f11, 'usuario_bloqueado') || ' '
+         || pg_temp.evt_chamar(f10, a, '00000000-0000-0000-0000-0000000a0f14', 'usuario_bloqueado') || ' '
+         || pg_temp.evt_chamar(f10, a, '00000000-0000-0000-0000-0000000a0f13', 'usuario_bloqueado') || ' '
+         || pg_temp.evt_chamar('00000000-0000-0000-0000-00000000fff1', a, f11, 'usuario_bloqueado') || ' '
+         || pg_temp.evt_chamar(null, a, f11, 'usuario_bloqueado') || ' ';
+  select count(*) into n from public.auditoria where acao = 'EVENTO';
+  insert into _test_results values (caso, case when r = '42501 42501 42501 42501 42501 42501 42501 42501 42501 ' and n = 0 then 'PASS' else 'FAIL' end,
+    format('retornos=%s linhas=%s (esperado 42501 x9 e 0)', r, n));
+exception when others then
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C852 — os quatro tipos "não concluído" gravam UMA linha cada, com autor, cliente do alvo e só as chaves de sempre
+-- (nada de e-mail nem token); o administrador do cliente lê as quatro; o gestor, nenhuma.
+do $$
+declare caso constant text := 'C852_evento_acesso_nao_concluido_grava_e_so_o_admin_le';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; r text := ''; t text; l record; ok int := 0; chaves text; v_adm int; v_gestor int;
+begin
+  foreach t in array array['link_senha_nao_gerado', 'bloqueio_nao_concluido', 'liberacao_nao_concluida', 'convite_nao_revogado'] loop
+    r := r || pg_temp.evt_chamar('00000000-0000-0000-0000-0000000a0f10', a, '00000000-0000-0000-0000-0000000a0f11', t) || ' ';
+    select * into l from public.auditoria where acao = 'EVENTO' and depois->>'evento' = t;
+    select string_agg(k, ',' order by k) into chaves from jsonb_object_keys(l.depois) k;
+    if l.tenant_id = a and l.user_id = '00000000-0000-0000-0000-0000000a0f10' and l.entidade_id = '00000000-0000-0000-0000-0000000a0f11'
+       and chaves = 'alvo_nome,evento,justificativa' then ok := ok + 1; end if;
+  end loop;
+  set local role authenticated;
+  v_adm := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f10', a, $q$select count(*)::int from public.auditoria where acao = 'EVENTO'$q$);
+  v_gestor := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f03', a, $q$select count(*)::int from public.auditoria where acao = 'EVENTO'$q$);
+  reset role;
+  insert into _test_results values (caso, case when r = 'ok ok ok ok ' and ok = 4 and v_adm = 4 and v_gestor = 0 then 'PASS' else 'FAIL' end,
+    format('retornos=%s linhas_corretas=%s admin_le=%s gestor_le=%s (esperado ok x4, 4, 4, 0)', r, ok, v_adm, v_gestor));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+delete from public.auditoria where acao = 'EVENTO';
+
+-- ----------------------------------------------------------------------------
+-- 0194 — último administrador: conta bloqueada ou com convite pendente NÃO conta como administrador ativo (C853–C855).
+-- O banco lê o esquema do serviço de login (`neon_auth`) dentro da própria função, sob a trava do cliente; a função não
+-- recebe lista nenhuma de fora. Sem o esquema (serviço de login indisponível), rebaixar é recusado (55000).
+-- Aqui `neon_auth` é um substituto mínimo (usuário, credencial, sessão), criado só nesta transação.
+-- ----------------------------------------------------------------------------
+reset role;
+create function pg_temp.at_admin_e(p_user uuid, p_tenant uuid, p_alvo uuid, p_marca boolean) returns text language plpgsql as $$
+declare r record;
+begin
+  perform set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'aud', 'authenticated', 'sub', p_user,
+    'app_metadata', json_build_object('tenant_id', p_tenant))::text, true);
+  perform set_config('request.headers', '{}', true);
+  select * into r from public.definir_administrador_cliente(p_alvo, p_marca);
+  return 'ok:' || r.mudou || ':' || coalesce(r.tipo, '-');
+exception when others then
+  return sqlstate;
+end $$;
+grant execute on function pg_temp.at_admin_e(uuid, uuid, uuid, boolean) to authenticated;
+
+-- C853 — cliente E: e1 ativo (com senha), e2 convite pendente (sem senha nem sessão), e3 bloqueado (com senha), e4 conta
+-- cancelada. e1 se rebaixar: recusado (22023), marca fica, nada gravado. Com e2 passando a ter sessão (entrou), passa.
+-- Rebaixar um administrador PENDENTE quando e1 está ativo passa (o que conta é quem sobra).
+do $$
+declare caso constant text := 'C853_administrador_bloqueado_ou_pendente_nao_conta_como_ativo';
+  e constant uuid := '00000000-0000-0000-0000-00000000ae01';
+  e1 constant uuid := '00000000-0000-0000-0000-0000000e4001'; e2 constant uuid := '00000000-0000-0000-0000-0000000e4002';
+  e3 constant uuid := '00000000-0000-0000-0000-0000000e4003'; e4 constant uuid := '00000000-0000-0000-0000-0000000e4004';
+  r1 text; marca1 boolean; ev1 int; r2 text; r3 text; r4 text; marca2 boolean;
+begin
+  insert into public.tenant (id, nome, slug, status) values (e, 'Cliente E Admin', 'cliente-e-admin', 'ativo');
+  insert into public.app_user (id, tenant_id, nome, email, is_tenant_admin, cancelada_em) values
+    (e1, e, 'Admin E1', 'e1.admin@exemplo.test', true, null),
+    (e2, e, 'Admin E2 Pendente', 'e2.admin@exemplo.test', true, null),
+    (e3, e, 'Admin E3 Bloqueado', 'e3.admin@exemplo.test', true, null),
+    (e4, e, 'Admin E4 Cancelado', 'e4.admin@exemplo.test', true, now());
+  insert into neon_auth."user" (id, banned) values (e1, false), (e2, false), (e3, true), (e4, false);
+  insert into neon_auth.account ("userId", password) values (e1, 'hash-falso'), (e3, 'hash-falso'), (e4, 'hash-falso');
+  set local role authenticated;
+  r1 := pg_temp.at_admin_e(e1, e, e1, false);
+  reset role;
+  select is_tenant_admin into marca1 from public.app_user where id = e1;
+  select count(*) into ev1 from public.auditoria where tenant_id = e and acao = 'EVENTO';
+  r3 := '';
+  set local role authenticated;
+  r3 := pg_temp.at_admin_e(e1, e, e2, false);       -- e1 ativo segue: rebaixar o pendente e2 passa
+  reset role;
+  update public.app_user set is_tenant_admin = true where id = e2;
+  insert into neon_auth.session ("userId") values (e2);   -- e2 entrou: agora conta como ativo
+  set local role authenticated;
+  r2 := pg_temp.at_admin_e(e1, e, e1, false);       -- e1 se rebaixa com e2 ativo: passa
+  reset role;
+  select is_tenant_admin into marca2 from public.app_user where id = e1;
+  insert into _test_results values (caso,
+    case when r1 = '22023' and marca1 and ev1 = 0 and r3 = 'ok:true:administrador_rebaixado' and r2 = 'ok:true:administrador_rebaixado' and not marca2 then 'PASS' else 'FAIL' end,
+    format('so_pendente_bloqueado_cancelado=%s marca_fica=%s eventos=%s rebaixar_pendente=%s com_e2_ativo=%s (esperado 22023, true, 0, ok:true rebaixado, ok:true rebaixado)', r1, marca1, ev1, r3, r2));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C854 — serviço de login indisponível (esquema ausente): rebaixar é recusado com 55000 e nada muda; promover não precisa
+-- do serviço e continua passando. Com o esquema de volta, volta a passar.
+do $$
+declare caso constant text := 'C854_administrador_rebaixar_recusado_sem_o_servico_de_login';
+  e constant uuid := '00000000-0000-0000-0000-00000000ae01';
+  e1 constant uuid := '00000000-0000-0000-0000-0000000e4001'; e2 constant uuid := '00000000-0000-0000-0000-0000000e4002';
+  e3 constant uuid := '00000000-0000-0000-0000-0000000e4003';
+  fora text; fora_promover text; marca boolean; volta text;
+begin
+  update public.app_user set is_tenant_admin = true where id = e1;
+  alter schema neon_auth rename to neon_auth_fora;
+  set local role authenticated;
+  fora := pg_temp.at_admin_e(e1, e, e2, false);
+  fora_promover := pg_temp.at_admin_e(e1, e, e3, true);   -- e3 já é administrador: sem mudança, sem consultar o login
+  reset role;
+  select is_tenant_admin into marca from public.app_user where id = e2;
+  alter schema neon_auth_fora rename to neon_auth;
+  set local role authenticated;
+  volta := pg_temp.at_admin_e(e1, e, e2, false);
+  reset role;
+  insert into _test_results values (caso,
+    case when fora = '55000' and marca and fora_promover = 'ok:false:-' and volta = 'ok:true:administrador_rebaixado' then 'PASS' else 'FAIL' end,
+    format('sem_servico=%s marca_fica=%s promover_ja_admin=%s esquema_de_volta=%s (esperado 55000, true, ok:false:-, ok:true rebaixado)', fora, marca, fora_promover, volta));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C855 — a função continua com 2 argumentos (nenhuma lista vinda de fora), executável por authenticated; o auxiliar que lê o
+-- serviço de login NÃO é executável por authenticated, anon nem public; chamado direto é recusado (42501).
+do $$
+declare caso constant text := 'C855_administrador_sem_lista_de_fora_e_auxiliar_fechado';
+  v_args int; v_aux_auth boolean; v_aux_anon boolean; v_aux_pub boolean; v_fn_auth boolean; direto text; aux regprocedure;
+begin
+  select pronargs into v_args from pg_proc where proname = 'definir_administrador_cliente' and pronamespace = 'public'::regnamespace;
+  aux := 'public.administrador_pode_entrar(uuid)'::regprocedure;
+  v_aux_auth := has_function_privilege('authenticated', aux, 'execute');
+  v_aux_anon := has_function_privilege('anon', aux, 'execute');
+  select exists (select 1 from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where p.oid = aux and a.grantee = 0) into v_aux_pub;
+  v_fn_auth := has_function_privilege('authenticated', 'public.definir_administrador_cliente(uuid, boolean)', 'execute');
+  set local role authenticated;
+  begin
+    perform public.administrador_pode_entrar('00000000-0000-0000-0000-0000000e4001');
+    direto := 'ok';
+  exception when others then direto := sqlstate;
+  end;
+  reset role;
+  insert into _test_results values (caso,
+    case when v_args = 2 and v_fn_auth and not v_aux_auth and not v_aux_anon and not v_aux_pub and direto = '42501' then 'PASS' else 'FAIL' end,
+    format('argumentos=%s funcao_authenticated=%s auxiliar(auth=%s anon=%s public=%s) chamada_direta=%s (esperado 2, true, false, false, false, 42501)',
+           v_args, v_fn_auth, v_aux_auth, v_aux_anon, v_aux_pub, direto));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+delete from public.auditoria where acao = 'EVENTO';
 
 -- FIM-LEVA
 

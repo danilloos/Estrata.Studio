@@ -101,22 +101,31 @@ async function buscarUsuarioParaNotificacao(
  * o último admin do tenant — sem isso, um clique deixa o cliente sem nenhum
  * administrador e só um superadmin (ou SQL direto) desfaz.
  */
+type CtxAdmin = { userId: string; tenantId: string | null };
+
 /**
- * Registra na trilha um evento de acesso sobre o alvo (0181/0186) ANTES do efeito. A função do banco é também a
- * autorização (administrador do cliente do alvo). Devolve `null` quando registrou; senão o estado para a action
+ * Registra na trilha um evento de acesso sobre o alvo (0193) ANTES do efeito. SÓ o aplicativo grava: a função
+ * `registrar_evento_acesso_app` não é executável pela sessão do usuário, então a chamada vai pela conexão do dono do banco,
+ * com o autor e o cliente que vêm da sessão já conferida (`autorizar` + `podeAdministrar`), nunca de parâmetro do navegador.
+ * Por dentro a função ainda confere autor, cliente e alvo. Devolve `null` quando registrou; senão o estado para a action
  * devolver, sem ter feito o efeito. Nada de e-mail nem token vai no pedido.
  */
 async function registrarEventoAntes(
+  ctx: CtxAdmin,
   userId: string,
   evento:
+    | "link_senha_gerado"
     | "usuario_bloqueado"
     | "usuario_desbloqueado"
     | "convite_revogado",
   justificativa: string | null,
-  rotulo: string
+  rotulo: string,
+  fraseFalha = "Não foi possível registrar a ação na trilha. Nada foi alterado; tente de novo."
 ): Promise<AdminActionState | null> {
-  const supabase = await createServerClient();
-  const { error } = await supabase.rpc("registrar_evento_acesso", {
+  if (!ctx.tenantId) return NEGADO;
+  const { error } = await createAdminClient().rpc("registrar_evento_acesso_app", {
+    p_autor: ctx.userId,
+    p_cliente: ctx.tenantId,
     p_alvo: userId,
     p_evento: evento,
     p_justificativa: justificativa,
@@ -124,8 +133,36 @@ async function registrarEventoAntes(
   if (!error) return null;
   if (classificarErroBanco(error) === "rls") return NEGADO;
   logger.error({ code: error.code }, `[admin.${rotulo}] registro`);
-  return { ok: false, error: "Não foi possível registrar a ação na trilha. Nada foi alterado; tente de novo." };
+  return { ok: false, error: fraseFalha };
 }
+
+/**
+ * O efeito falhou DEPOIS do registro (`registrarEventoAntes`): grava o segundo evento "não concluído", para a trilha não
+ * dizer só "pedido" quando o pedido não foi cumprido. Melhor esforço: se este registro também falhar, só vai para o log
+ * (o resultado da action continua sendo o do efeito).
+ */
+async function registrarNaoConcluido(
+  ctx: CtxAdmin,
+  userId: string,
+  evento: "link_senha_nao_gerado" | "bloqueio_nao_concluido" | "liberacao_nao_concluida" | "convite_nao_revogado",
+  rotulo: string
+): Promise<void> {
+  try {
+    const { error } = await createAdminClient().rpc("registrar_evento_acesso_app", {
+      p_autor: ctx.userId,
+      p_cliente: ctx.tenantId,
+      p_alvo: userId,
+      p_evento: evento,
+      p_justificativa: null,
+    });
+    if (error) logger.error({ code: error.code }, `[admin.${rotulo}] registro de não concluído`);
+  } catch (err) {
+    logger.error({ code: (err as { code?: string })?.code }, `[admin.${rotulo}] registro de não concluído`);
+  }
+}
+
+const FRASE_LOGIN_INDISPONIVEL =
+  "Não foi possível conferir o serviço de login agora. Por segurança, o papel de administrador não foi alterado. Tente de novo em instantes.";
 
 type ResultadoAtomico<T> = { ok: true; linha: T } | { ok: false; estado: AdminActionState };
 
@@ -145,6 +182,11 @@ async function chamarAtomica<T>(
   const { data, error } = await supabase.rpc(rpc, args);
   if (error) {
     if (classificarErroBanco(error) === "rls") return { ok: false, estado: NEGADO };
+    if (error.code === "55000") {
+      // 0194: o banco não conseguiu conferir o serviço de login para saber se sobra administrador que entra.
+      logger.warn({ code: error.code }, `[admin.${rotulo}] serviço de login indisponível`);
+      return { ok: false, estado: { ok: false, error: FRASE_LOGIN_INDISPONIVEL } };
+    }
     if (error.code === "22023") {
       logger.warn({ code: error.code }, `[admin.${rotulo}] estado não permite`);
       return { ok: false, estado: { ok: false, error: mensagem22023 } };
@@ -216,7 +258,7 @@ export async function salvarUsuarioAction(
     "definir_administrador_cliente",
     { p_alvo: userId, p_administrador: parsed.data.is_tenant_admin },
     "salvarUsuarioAction",
-    "O cliente ficaria sem administrador ativo, ou a marca de administrador já mudou. Atualize a página e tente de novo. Nada foi alterado."
+    "O cliente ficaria sem administrador que consiga entrar (conta bloqueada ou convite ainda não aceito não conta), ou a marca de administrador já mudou. Atualize a página e tente de novo. Nada foi alterado."
   );
   if (!marca.ok) return marca.estado;
 
@@ -268,6 +310,7 @@ export async function definirBloqueioUsuarioAction(
   const alvo = await buscarUsuarioParaNotificacao(userId);
 
   const recusa = await registrarEventoAntes(
+    ctx!,
     userId,
     bloquear ? "usuario_bloqueado" : "usuario_desbloqueado",
     null,
@@ -281,6 +324,14 @@ export async function definirBloqueioUsuarioAction(
   );
 
   if (error) {
+    // O pedido já está na trilha; grava também que não foi cumprido.
+    await registrarNaoConcluido(ctx!, userId, bloquear ? "bloqueio_nao_concluido" : "liberacao_nao_concluida", "definirBloqueioUsuarioAction");
+    if ((error as { codigo?: string })?.codigo === "ultimo_admin_que_entra") {
+      return {
+        ok: false,
+        error: "Este é o último administrador que consegue entrar neste cliente. Torne outra pessoa administradora antes de bloquear. Nada foi alterado.",
+      };
+    }
     logger.error({ err: error }, "[admin.definirBloqueioUsuarioAction]");
     return { ok: false, error: "Falha ao alterar o acesso do usuário. Tente novamente; se persistir, contate o suporte." };
   }
@@ -527,7 +578,7 @@ export async function revogarConviteAction(
   if (justificativa && justificativa.length > 500) {
     return { ok: false, error: "O motivo passa de 500 caracteres. Encurte o texto." };
   }
-  const recusa = await registrarEventoAntes(userId, "convite_revogado", justificativa, "revogarConviteAction");
+  const recusa = await registrarEventoAntes(ctx!, userId, "convite_revogado", justificativa, "revogarConviteAction");
   if (recusa) return recusa;
 
   const error = await removerUsuario(userId).then(
@@ -535,6 +586,7 @@ export async function revogarConviteAction(
     (err: unknown) => err
   );
   if (error) {
+    await registrarNaoConcluido(ctx!, userId, "convite_nao_revogado", "revogarConviteAction");
     logger.error({ err: error }, "[admin.revogarConviteAction]");
     return {
       ok: false,
@@ -595,22 +647,21 @@ export async function gerarLinkSenhaUsuarioAction(
     return { ok: false, error: "Não foi possível gerar o link. Nada foi gerado; contate o suporte." };
   }
 
-  const supabase = await createServerClient();
-  const { error: registroErro } = await supabase.rpc("registrar_evento_acesso", {
-    p_alvo: userId,
-    p_evento: "link_senha_gerado",
-    p_justificativa: motivo.data,
-  });
-  if (registroErro) {
-    if (classificarErroBanco(registroErro) === "rls") return NEGADO;
-    logger.error({ ...ids, code: registroErro.code }, "[admin.gerarLinkSenhaUsuarioAction] registro");
-    return { ok: false, error: "Não foi possível registrar o pedido. Nada foi gerado; tente de novo." };
-  }
+  const recusaRegistro = await registrarEventoAntes(
+    ctx!,
+    userId,
+    "link_senha_gerado",
+    motivo.data,
+    "gerarLinkSenhaUsuarioAction",
+    "Não foi possível registrar o pedido. Nada foi gerado; tente de novo."
+  );
+  if (recusaRegistro) return recusaRegistro;
 
   let token: string;
   try {
     token = await emitirTokenSenha(userId, RECUPERACAO_TTL_HORAS);
   } catch (err) {
+    await registrarNaoConcluido(ctx!, userId, "link_senha_nao_gerado", "gerarLinkSenhaUsuarioAction");
     // Só o código: a mensagem do driver pode carregar o texto da consulta.
     logger.error({ ...ids, code: (err as { code?: string })?.code }, "[admin.gerarLinkSenhaUsuarioAction] emitir token");
     return { ok: false, error: "O pedido foi registrado, mas não foi possível gerar o link. Tente de novo." };
