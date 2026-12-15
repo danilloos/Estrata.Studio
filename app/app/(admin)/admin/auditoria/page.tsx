@@ -2,11 +2,13 @@ import Link from "next/link";
 import {
   AUDITORIA_POR_PAGINA,
   listAuditoria,
+  listAutoresAuditoria,
   listEntidadesAuditadas,
 } from "@/lib/admin/queries";
-import { calcularDiff, descreverEvento, type AuditoriaAcao } from "@/lib/admin/schema";
+import { calcularDiff, descreverEvento } from "@/lib/admin/schema";
 import { formatTimestamp } from "@/lib/domain/format";
 import { getAdminContext } from "@/lib/admin/queries";
+import { filtroDeAuditoria, queryDeAuditoria, type AuditoriaParams } from "@/lib/admin/auditoria_filtro";
 import { listAssuncoes } from "@/lib/platform/queries";
 import { TrilhaAssuncoes } from "@/components/platform/TrilhaAssuncoes";
 
@@ -24,11 +26,7 @@ const ACAO_PASTEL: Record<string, string> = {
   EVENTO: "bg-section-overview text-forest-ink",
 };
 
-interface SearchParams {
-  entidade?: string;
-  acao?: string;
-  pagina?: string;
-}
+type SearchParams = AuditoriaParams;
 
 /**
  * `/admin/auditoria` — trilha imutável (T-77), com diff antes/depois.
@@ -44,17 +42,17 @@ export default async function AdminAuditoriaPage(
 ) {
   const searchParams = await props.searchParams;
   const pagina = Math.max(1, Number(searchParams.pagina ?? "1") || 1);
-  const acao = searchParams.acao as AuditoriaAcao | undefined;
+  const filtro = filtroDeAuditoria(searchParams);
 
   const ctx = await getAdminContext();
-  const [{ linhas, total }, entidades, assuncoes] = await Promise.all([
+  const [{ linhas, total }, entidades, autores, assuncoes] = await Promise.all([
     listAuditoria({
-      entidade: searchParams.entidade || undefined,
-      acao,
+      ...filtro,
       pagina,
       porPagina: AUDITORIA_POR_PAGINA,
     }),
     listEntidadesAuditadas(),
+    listAutoresAuditoria(),
     // T-262: acessos da VDC (Master Admin) a este cliente; a RLS só entrega ao admin do cliente e aos Masters.
     ctx?.tenantId ? listAssuncoes({ tenantId: ctx.tenantId }) : Promise.resolve([]),
   ]);
@@ -62,13 +60,7 @@ export default async function AdminAuditoriaPage(
   const totalPaginas = Math.max(1, Math.ceil(total / AUDITORIA_POR_PAGINA));
 
   function hrefComFiltro(patch: Partial<SearchParams>): string {
-    const params = new URLSearchParams();
-    const next = { ...searchParams, ...patch };
-    if (next.entidade) params.set("entidade", next.entidade);
-    if (next.acao) params.set("acao", next.acao);
-    if (next.pagina && next.pagina !== "1") params.set("pagina", next.pagina);
-    const qs = params.toString();
-    return qs ? `/admin/auditoria?${qs}` : "/admin/auditoria";
+    return queryDeAuditoria({ ...searchParams, ...patch });
   }
 
   return (
@@ -111,6 +103,39 @@ export default async function AdminAuditoriaPage(
             <option value="DELETE">Remoção</option>
             <option value="EVENTO">Evento de acesso</option>
           </select>
+        </label>
+        <label>
+          <span className="block text-app-label text-lichen mb-1">Usuário</span>
+          <select
+            name="usuario"
+            defaultValue={filtro.userId ?? ""}
+            className="px-3 py-2 rounded-input border border-data text-app-body max-w-[16rem]"
+          >
+            <option value="">Todos</option>
+            {autores.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.nome}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <span className="block text-app-label text-lichen mb-1">De (horário de Brasília)</span>
+          <input
+            type="date"
+            name="de"
+            defaultValue={filtro.desde ? searchParams.de : ""}
+            className="px-3 py-2 rounded-input border border-data text-app-body"
+          />
+        </label>
+        <label>
+          <span className="block text-app-label text-lichen mb-1">Até (horário de Brasília)</span>
+          <input
+            type="date"
+            name="ate"
+            defaultValue={filtro.ate ? searchParams.ate : ""}
+            className="px-3 py-2 rounded-input border border-data text-app-body"
+          />
         </label>
         <button type="submit" className="btn btn-outline btn-sm">
           Filtrar

@@ -98,4 +98,16 @@ describe("ClienteSwitcher (T-209)", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Tenant inexistente ou inativo.");
     expect(pushMock).not.toHaveBeenCalled();
   });
+
+  it("nome longo: botão trunca com reticências, title com o nome inteiro, raiz pode encolher (390 px)", () => {
+    const longo = "Concessionária de Rodovias do Planalto Central e Sertões Reunidos S.A.";
+    const { container } = render(
+      <ClienteSwitcher {...base} ativo={{ id: "c", nome: longo }} assumindo={false} />
+    );
+    const botao = screen.getByRole("button", { name: new RegExp(`Cliente: ${longo}`) });
+    expect(botao.getAttribute("title")).toBe(`Cliente: ${longo}`);
+    expect(botao.className).toContain("truncate");
+    expect(botao.className).toContain("max-w-full");
+    expect((container.firstChild as HTMLElement).className).toContain("min-w-0");
+  });
 });

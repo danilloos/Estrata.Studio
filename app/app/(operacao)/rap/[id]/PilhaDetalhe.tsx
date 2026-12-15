@@ -1,3 +1,4 @@
+import type { ElementType } from "react";
 import Link from "next/link";
 import clsx from "clsx";
 import { BackLink } from "@/components/ui/BackLink";
@@ -70,6 +71,8 @@ export interface PilhaDetalheProps {
     prev: AnexoUploadState,
     formData: FormData
   ) => Promise<AnexoUploadState>;
+  /** `podeVerLotes()`: sem ele (apontador) o ticket aparece sem link para `/lotes`. */
+  podeVerLote?: boolean;
 }
 
 export function PilhaDetalhe({
@@ -80,6 +83,7 @@ export function PilhaDetalhe({
   anexarFotoAction,
   criarLevantamentoAction,
   anexarLevantamentoFotoAction,
+  podeVerLote = true,
 }: PilhaDetalheProps) {
   return (
     <div
@@ -124,7 +128,7 @@ export function PilhaDetalhe({
           levantamentos={levantamentos}
           criadoEm={pilha.criado_em}
         />
-        <LotesReutilizaram lotes={lotes} />
+        <LotesReutilizaram lotes={lotes} podeVerLote={podeVerLote} />
       </div>
 
       {/* Fotos de campo (T-110) — anexo polimórfico, padrão FotosCampoPanel (T-66) */}
@@ -416,9 +420,11 @@ function HistoricoLevantamentos({
 
 interface LotesReutilizaramProps {
   lotes: LoteReutilizouRap[];
+  podeVerLote: boolean;
 }
 
-function LotesReutilizaram({ lotes }: LotesReutilizaramProps) {
+function LotesReutilizaram({ lotes, podeVerLote }: LotesReutilizaramProps) {
+  const Linha: ElementType = podeVerLote ? Link : "div";
   return (
     <section
       className="bg-paper border border-subtle rounded-lg p-5"
@@ -448,15 +454,14 @@ function LotesReutilizaram({ lotes }: LotesReutilizaramProps) {
         >
           {lotes.map((lote) => (
             <li key={lote.id}>
-              <Link
-                href={`/lotes/${lote.id}`}
+              <Linha
+                {...(podeVerLote ? { href: `/lotes/${lote.id}` } : {})}
                 className={clsx(
                   "flex items-center justify-between gap-3 px-3.5 py-3",
                   "border border-subtle rounded-lg",
-                  "hover:border-accent-500 hover:bg-status-ok-bg",
-                  "transition-colors"
+                  podeVerLote && "hover:border-accent-500 hover:bg-status-ok-bg transition-colors"
                 )}
-                data-testid={`pilha-lote-link-${lote.id}`}
+                data-testid={podeVerLote ? `pilha-lote-link-${lote.id}` : `pilha-lote-${lote.id}`}
                 data-lote-id={lote.id}
                 data-lote-status={lote.status}
               >
@@ -477,9 +482,9 @@ function LotesReutilizaram({ lotes }: LotesReutilizaramProps) {
                     </span>
                   )}
                   <StatusBadge status={lote.status} />
-                  <span className="text-lichen font-bold">›</span>
+                  {podeVerLote && <span className="text-lichen font-bold">›</span>}
                 </span>
-              </Link>
+              </Linha>
             </li>
           ))}
         </ul>

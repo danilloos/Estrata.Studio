@@ -111,6 +111,8 @@ export interface TarefaAtribuicaoRow {
 export interface TarefaTimelineEvent {
   ts: string;
   user_id: string | null;
+  /** Nome do autor (join com app_user, só se a RLS deixar ler). */
+  autor_nome?: string | null;
   acao: string;
   antes: Record<string, unknown> | null;
   depois: Record<string, unknown> | null;

@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { requireActiveObra } from "@/lib/auth";
+import { podeVerLotes, requireActiveObra } from "@/lib/auth";
 import {
   getPilha,
   listLevantamentosByPilha,
@@ -42,11 +42,12 @@ export default async function PilhaDetalhePage(
   const obraId = await requireActiveObra();
   const { id } = params;
 
-  const [pilha, levantamentos, lotes, fotos] = await Promise.all([
+  const [pilha, levantamentos, lotes, fotos, verLote] = await Promise.all([
     getPilha(id, obraId),
     listLevantamentosByPilha(id, obraId),
     listLotesByPilha(id, obraId),
     listPilhaFotos(id),
+    podeVerLotes(obraId),
   ]);
 
   // 404 real — RLS já filtrou; null significa "não existe OU não acessível".
@@ -60,6 +61,7 @@ export default async function PilhaDetalhePage(
       levantamentos={levantamentos}
       lotes={lotes}
       fotos={fotos}
+      podeVerLote={verLote}
       anexarFotoAction={anexarPilhaFotoAction}
       criarLevantamentoAction={criarLevantamentoAction}
       anexarLevantamentoFotoAction={anexarLevantamentoFotoAction}

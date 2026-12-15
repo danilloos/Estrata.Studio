@@ -26,7 +26,9 @@ services:
     volumes:
       - dbdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d ${POSTGRES_DB:-estrata}"]
+      # `-h 127.0.0.1` (TCP) de propósito: sem ele o teste usa o socket Unix e passa durante a fase de
+      # inicialização da imagem (servidor temporário sem TCP), antes de o banco aceitar conexão de outro contêiner.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d ${POSTGRES_DB:-estrata}"]
       interval: 5s
       timeout: 5s
       retries: 20
