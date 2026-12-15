@@ -191,3 +191,46 @@ expect(screen.getByText("Tipo de ligante")).toBeInTheDocument();
 });
 });
 });
+
+describe("TipBasic — posição dentro do corpo rolável do painel", () => {
+  const caixa = (top: number, left: number, w: number, h: number) =>
+    ({ top, left, width: w, height: h, right: left + w, bottom: top + h, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
+
+  function montar(triggerTop: number, triggerLeft = 20, comPainel = true) {
+    const original = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      if (this.hasAttribute("data-tipbasic")) return caixa(triggerTop, triggerLeft, 60, 20);
+      if (this.getAttribute("role") === "tooltip") return caixa(0, 0, 240, 60);
+      if (this.hasAttribute("data-form-panel-corpo")) return caixa(100, 0, 600, 300);
+      return caixa(0, 0, 0, 0);
+    };
+    const tipo = <TipBasic label="Rodovia" text="ajuda da rodovia" />;
+    const { container } = render(comPainel ? <div data-form-panel-corpo>{tipo}</div> : tipo);
+    fireEvent.mouseEnter(container.querySelector("[data-tipbasic]")!);
+    Element.prototype.getBoundingClientRect = original;
+    return container.querySelector('[role="tooltip"]') as HTMLElement;
+  }
+
+  it("primeira linha (sem espaço acima do corpo): abre para baixo", () => {
+    const tip = montar(110);
+    expect(tip.className).toContain("top-[calc(100%+8px)]");
+    expect(tip.className).not.toContain("bottom-[calc(100%+8px)]");
+  });
+
+  it("linha mais abaixo (cabe acima): continua abrindo para cima", () => {
+    const tip = montar(250);
+    expect(tip.className).toContain("bottom-[calc(100%+8px)]");
+  });
+
+  it("encostado na borda direita do corpo: alinha pela direita", () => {
+    const tip = montar(250, 500);
+    expect(tip.className).toContain("right-0");
+    expect(tip.className).not.toContain("left-0");
+  });
+
+  it("sem painel, usa a janela (nada muda em tela alta)", () => {
+    const tip = montar(250, 20, false);
+    expect(tip.className).toContain("bottom-[calc(100%+8px)]");
+    expect(tip.className).toContain("left-0");
+  });
+});

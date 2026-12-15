@@ -6,7 +6,7 @@ import {
   listEntidadesAuditadas,
 } from "@/lib/admin/queries";
 import { calcularDiff, descreverEvento } from "@/lib/admin/schema";
-import { formatTimestamp } from "@/lib/domain/format";
+import { FUSO_PADRAO, formatTimestamp } from "@/lib/domain/format";
 import { getAdminContext } from "@/lib/admin/queries";
 import { filtroDeAuditoria, queryDeAuditoria, type AuditoriaParams } from "@/lib/admin/auditoria_filtro";
 import { listAssuncoes } from "@/lib/platform/queries";
@@ -153,7 +153,7 @@ export default async function AdminAuditoriaPage(
             <div key={l.id} className="rounded-sm bg-paper data-border px-4 py-3">
               <div className="flex flex-wrap items-center gap-3">
                 <span className="font-mono text-app-eyebrow text-lichen">
-                  {formatTimestamp(l.ts)}
+                  {formatTimestamp(l.ts, FUSO_PADRAO)}
                 </span>
                 <span className="text-app-label font-medium text-forest-ink">
                   {l.autor_nome ?? "sistema"}
