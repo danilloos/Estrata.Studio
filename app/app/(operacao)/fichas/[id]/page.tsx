@@ -6,6 +6,7 @@ import {
   getFichaById,
   listVersoesByFichaId,
   listEquipamentosDaFicha,
+  listDecisoesByFichaId,
 } from "@/lib/ficha/queries";
 import { ehValidadorFicha, feLigaLote } from "@/lib/ficha/status";
 import { listLotesParaFicha } from "@/lib/lote/detalhe/queries";
@@ -14,6 +15,7 @@ import { getSpec } from "@/lib/domain/ficha_catalogo/_helpers";
 import { getLimitesFichaFlatValues } from "@/lib/limite_aceite/ficha_gates";
 import { FichaDetalhe } from "./FichaDetalhe";
 import { GradeFichaPanel } from "./grade/GradeFichaPanel";
+import { HistoricoDecisoes } from "./HistoricoDecisoes";
 
 /**
  * Tela — Detalhe da Ficha de Ensaio (T-40.0 + T-40.B Phase 2c migração).
@@ -48,11 +50,13 @@ export default async function FichaDetalhePage(
   const user = await requireUser();
   const { id } = params;
 
-  const [ficha, versoes, equipamentos] = await Promise.all([
+  const [ficha, versoes, equipamentos, historico] = await Promise.all([
     getFichaById(id, obraId),
     listVersoesByFichaId(id),
     listEquipamentosDaFicha(id),
+    listDecisoesByFichaId(id),
   ]);
+  const secaoDecisoes = <HistoricoDecisoes decisoes={historico.decisoes} desde={historico.desde} />;
 
   // 404 real — RLS já filtrou; null significa "não existe OU não acessível".
   if (!ficha) {
@@ -90,6 +94,7 @@ export default async function FichaDetalhePage(
     const lotesOpcoes = feLigaLote(ficha.fe_code) ? await listLotesParaFicha(obraId, ficha.lote_usinagem_id) : undefined;
 
     return (
+      <>
       <GradeFichaPanel
         lotesOpcoes={lotesOpcoes}
         ficha={ficha}
@@ -103,9 +108,16 @@ export default async function FichaDetalhePage(
         fe02Opcoes={fe02Opcoes}
         fe02RefInvalida={fe02RefInvalida}
       />
+      {secaoDecisoes}
+      </>
     );
   }
 
   // Wave 2+ fallback — FichaDetalhe server-only (read-only legado).
-  return <FichaDetalhe ficha={ficha} versoes={versoes} equipamentos={equipamentos} podeValidar={podeValidar} />;
+  return (
+    <>
+      <FichaDetalhe ficha={ficha} versoes={versoes} equipamentos={equipamentos} podeValidar={podeValidar} />
+      {secaoDecisoes}
+    </>
+  );
 }
