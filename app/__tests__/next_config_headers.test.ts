@@ -57,4 +57,31 @@ describe("T-224 F4 cabeçalhos de produção", () => {
     expect(efetivo(regras, "/home")).toBe("same-origin");
     expect(efetivo(regras, "/api/fichas/abc/export")).toBe("same-origin");
   });
+
+  // Páginas que recebem um token de uso único no endereço (convite, nova senha, restaurar conta): o navegador
+  // não pode mandar o endereço completo (com o token) como Referer nem para a própria origem (vai para o log do proxy).
+  // O `source` do Next casa só o caminho; a query string não entra.
+  const politicaDeReferrer = (regras: Regra[], caminho: string) => {
+    const casa = (src: string) => new RegExp(`^${src.replace(/:path\*/g, ".*").replace(/\(\.\*\)/g, ".*")}$`).test(caminho);
+    return regras
+      .filter((r) => casa(r.source))
+      .flatMap((r) => r.headers)
+      .filter((h) => h.key === "Referrer-Policy")
+      .at(-1)?.value;
+  };
+
+  it.each(["/convite", "/recuperar-senha/nova", "/restaurar-conta/nova"])(
+    "%s não manda Referer nenhum (o endereço carrega um token)",
+    async (caminho) => {
+      const { regras } = await carregar();
+      expect(politicaDeReferrer(regras, caminho)).toBe("no-referrer");
+    },
+  );
+
+  it("o resto do app mantém a política geral, inclusive as telas de pedido de link", async () => {
+    const { regras } = await carregar();
+    for (const caminho of ["/home", "/login", "/recuperar-senha", "/restaurar-conta", "/api/fichas/abc/export"]) {
+      expect(politicaDeReferrer(regras, caminho), caminho).toBe("strict-origin-when-cross-origin");
+    }
+  });
 });

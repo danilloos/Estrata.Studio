@@ -143,6 +143,7 @@ Estas variáveis são do serviço de login do servidor próprio. Quem usa login 
 | `AUTH_JWKS_ESPERA_MS` | Não | Execução | Espera, em milissegundos, entre criar a chave nova e emitir o primeiro token com ela. Padrão `500` (0 a 5000). | `500` |
 | `AUTH_JWKS_ROTACAO_DIAS` | Não | Execução | Idade, em dias, em que a chave de assinatura rotaciona. Padrão `90`; `0` nunca rotaciona. | `90` |
 | `AUTH_JWKS_GRACA_DIAS` | Não | Execução | Dias em que a chave antiga continua valendo depois da rotação. Padrão `2`. | `2` |
+| `AUTH_JWT_VALIDADE_S` | Não | Execução | Segundos de vida do token de acesso. Padrão `300` (120 a 900). Depois de "Sair" ou de trocar a senha, o token que o navegador já tinha vale até vencer; o aplicativo o renova sozinho 60 s antes do fim. Abaixo de 120 a renovação ficaria quase contínua. | `300` |
 | `AUTH_MIGRACAO_URL` | Não | Execução | Usada só pelo comando `npm run migrar` do serviço: conexão do **dono** do banco. Sem ela vale `DATABASE_URL`. | `postgresql://postgres:SENHA@db:5432/estrata` |
 | `AUTH_DB_PAPEL` | Não | Execução | Papel que o `npm run migrar` autoriza no esquema `neon_auth`. Padrão `auth_servico`. | `auth_servico` |
 
