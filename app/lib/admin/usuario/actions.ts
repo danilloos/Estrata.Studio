@@ -19,7 +19,6 @@ import {
   membershipSchema,
   usuarioFormSchema,
   ROLE_LABEL,
-  type UserRole,
 } from "../schema";
 import {
   NEGADO,
@@ -112,50 +111,72 @@ async function registrarEventoAntes(
   evento:
     | "usuario_bloqueado"
     | "usuario_desbloqueado"
-    | "convite_revogado"
-    | "vinculo_projeto_incluido"
-    | "vinculo_projeto_papel_alterado"
-    | "vinculo_projeto_removido"
-    | "administrador_promovido"
-    | "administrador_rebaixado",
+    | "convite_revogado",
   justificativa: string | null,
-  rotulo: string,
-  vinculo?: { projeto: string; papel?: string; papelAntes?: string }
+  rotulo: string
 ): Promise<AdminActionState | null> {
   const supabase = await createServerClient();
   const { error } = await supabase.rpc("registrar_evento_acesso", {
     p_alvo: userId,
     p_evento: evento,
     p_justificativa: justificativa,
-    ...(vinculo
-      ? {
-          p_projeto: vinculo.projeto,
-          ...(vinculo.papel ? { p_papel: vinculo.papel } : {}),
-          ...(vinculo.papelAntes ? { p_papel_antes: vinculo.papelAntes } : {}),
-        }
-      : {}),
   });
   if (!error) return null;
   if (classificarErroBanco(error) === "rls") return NEGADO;
-  if (error.code === "22023") {
-    // O banco conferiu o estado e ele não sustenta o evento (outra pessoa mudou antes, ou o cliente ficaria sem
-    // administrador ativo): nada foi alterado.
-    logger.warn({ code: error.code }, `[admin.${rotulo}] estado não confere`);
-    return { ok: false, error: "O estado do usuário mudou ou não permite esta alteração. Atualize a página e tente de novo. Nada foi alterado." };
-  }
   logger.error({ code: error.code }, `[admin.${rotulo}] registro`);
   return { ok: false, error: "Não foi possível registrar a ação na trilha. Nada foi alterado; tente de novo." };
 }
 
-/** Papel atual do usuário num projeto (lido pelo dono do banco), ou null se não há vínculo. */
-async function papelNoProjeto(userId: string, projetoId: string): Promise<string | null> {
-  const { data } = await createAdminClient()
-    .from("projeto_membership")
-    .select("role")
-    .eq("user_id", userId)
-    .eq("projeto_id", projetoId)
-    .maybeSingle();
-  return (data?.role as string | undefined) ?? null;
+type ResultadoAtomico<T> = { ok: true; linha: T } | { ok: false; estado: AdminActionState };
+
+/**
+ * Chama uma função atômica do banco (`definir_vinculo_projeto`, `definir_administrador_cliente`) com a sessão de quem
+ * administra. A função confere quem chama, trava, decide o tipo do evento pelo estado, aplica a mudança E grava o evento
+ * na mesma transação: aqui só se traduz o erro. 42501 = sem permissão; 22023 = o estado não permite (outra pessoa mudou
+ * antes, ou o cliente ficaria sem administrador ativo); nos dois casos nada foi alterado.
+ */
+async function chamarAtomica<T>(
+  rpc: "definir_vinculo_projeto" | "definir_administrador_cliente",
+  args: Record<string, unknown>,
+  rotulo: string,
+  mensagem22023: string
+): Promise<ResultadoAtomico<T>> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc(rpc, args);
+  if (error) {
+    if (classificarErroBanco(error) === "rls") return { ok: false, estado: NEGADO };
+    if (error.code === "22023") {
+      logger.warn({ code: error.code }, `[admin.${rotulo}] estado não permite`);
+      return { ok: false, estado: { ok: false, error: mensagem22023 } };
+    }
+    logger.error({ code: error.code }, `[admin.${rotulo}]`);
+    return { ok: false, estado: { ok: false, error: "Falha ao salvar. Nada foi alterado; tente novamente e, se persistir, contate o suporte." } };
+  }
+  const linha = (Array.isArray(data) ? data[0] : data) as T | undefined;
+  if (!linha) {
+    logger.error(`[admin.${rotulo}] a função não devolveu resultado`);
+    return { ok: false, estado: { ok: false, error: "Falha ao salvar. Tente novamente; se persistir, contate o suporte." } };
+  }
+  return { ok: true, linha };
+}
+
+interface LinhaVinculo {
+  mudou: boolean;
+  tipo: string | null;
+  papel_antes: string | null;
+  papel_novo: string | null;
+  projeto_nome: string | null;
+}
+const FRASE_VINCULO_NAO_PERMITE = "O vínculo mudou ou não permite esta alteração. Atualize a página e tente de novo. Nada foi alterado.";
+
+/** Inclui, muda o papel ou retira (papel nulo) o vínculo, num ato só com o evento (0190). */
+function definirVinculo(userId: string, projetoId: string, papel: string | null, rotulo: string) {
+  return chamarAtomica<LinhaVinculo>(
+    "definir_vinculo_projeto",
+    { p_alvo: userId, p_projeto: projetoId, p_papel: papel },
+    rotulo,
+    FRASE_VINCULO_NAO_PERMITE
+  );
 }
 
 export async function salvarUsuarioAction(
@@ -188,31 +209,28 @@ export async function salvarUsuarioAction(
   // Lido ANTES do update — é o "de" do diff que vai no e-mail de notificação.
   const antes = await buscarUsuarioParaNotificacao(userId);
 
-  const admin = createAdminClient();
-  // 0191: promover ou rebaixar administrador do cliente deixa o AUTOR na trilha, ANTES de a marca mudar. Só a mudança da
-  // marca gera evento (salvar o mesmo estado ou mudar só o nome não).
-  const { data: atual } = await admin.from("app_user").select("is_tenant_admin").eq("id", userId).maybeSingle();
-  const eraAdministrador = Boolean(atual?.is_tenant_admin);
-  if (eraAdministrador !== parsed.data.is_tenant_admin) {
-    const recusaAdmin = await registrarEventoAntes(
-      userId,
-      parsed.data.is_tenant_admin ? "administrador_promovido" : "administrador_rebaixado",
-      null,
-      "salvarUsuarioAction"
-    );
-    if (recusaAdmin) return recusaAdmin;
-  }
-  const { error } = await admin
-    .from("app_user")
-    .update({
-      nome: parsed.data.nome,
-      is_tenant_admin: parsed.data.is_tenant_admin,
-    })
-    .eq("id", userId);
+  // 0191: a marca de administrador muda por UMA função do banco, que confere quem chama, trava o cliente, decide promover ou
+  // rebaixar pelo estado real, nunca deixa o cliente sem administrador ativo e grava o evento com o autor na mesma
+  // transação. Marca igual à de hoje = "sem mudança" (nada é gravado). O nome não gera evento.
+  const marca = await chamarAtomica<{ mudou: boolean; tipo: string | null }>(
+    "definir_administrador_cliente",
+    { p_alvo: userId, p_administrador: parsed.data.is_tenant_admin },
+    "salvarUsuarioAction",
+    "O cliente ficaria sem administrador ativo, ou a marca de administrador já mudou. Atualize a página e tente de novo. Nada foi alterado."
+  );
+  if (!marca.ok) return marca.estado;
 
-  if (error) {
-    logger.error({ err: error }, "[admin.salvarUsuarioAction]");
-    return { ok: false, error: "Falha ao salvar o usuário. Tente novamente; se persistir, contate o suporte." };
+  if (antes?.nome !== parsed.data.nome) {
+    const { error } = await createAdminClient().from("app_user").update({ nome: parsed.data.nome }).eq("id", userId);
+    if (error) {
+      logger.error({ err: error }, "[admin.salvarUsuarioAction]");
+      return {
+        ok: false,
+        error: marca.linha.mudou
+          ? "A marca de administrador foi atualizada, mas o nome não foi salvo. Tente salvar de novo; se persistir, contate o suporte."
+          : "Falha ao salvar o usuário. Tente novamente; se persistir, contate o suporte.",
+      };
+    }
   }
 
   if (antes && antes.nome !== parsed.data.nome) {
@@ -303,34 +321,12 @@ export async function salvarMembershipAction(
 
   const alvo = await buscarUsuarioParaNotificacao(userId);
 
-  const admin = createAdminClient();
-  // 0190: o evento com o autor vai ANTES do efeito; o tipo depende do vínculo que existe agora. Mesmo papel = nada muda.
-  const papelAtual = await papelNoProjeto(userId, parsed.data.projeto_id);
-  if (papelAtual !== parsed.data.role) {
-    const recusa = await registrarEventoAntes(
-      userId,
-      papelAtual ? "vinculo_projeto_papel_alterado" : "vinculo_projeto_incluido",
-      null,
-      "salvarMembershipAction",
-      { projeto: parsed.data.projeto_id, papel: parsed.data.role, ...(papelAtual ? { papelAntes: papelAtual } : {}) }
-    );
-    if (recusa) return recusa;
-  }
-  const { error } = await admin.from("projeto_membership").upsert(
-    {
-      user_id: userId,
-      projeto_id: parsed.data.projeto_id,
-      role: parsed.data.role as UserRole,
-    },
-    { onConflict: "user_id,projeto_id" }
-  );
+  // 0190: incluir ou mudar o papel é UM ATO SÓ no banco (confere, trava, decide o tipo pelo estado, aplica e grava o evento com
+  // o autor). Mesmo papel que já tem = "sem mudança": nada é gravado e ninguém é avisado.
+  const resultado = await definirVinculo(userId, parsed.data.projeto_id, parsed.data.role, "salvarMembershipAction");
+  if (!resultado.ok) return resultado.estado;
 
-  if (error) {
-    logger.error({ err: error }, "[admin.salvarMembershipAction]");
-    return { ok: false, error: "Falha ao salvar o acesso ao projeto. Tente novamente; se persistir, contate o suporte." };
-  }
-
-  if (alvo) {
+  if (alvo && resultado.linha.mudou) {
     void notificarObraAtribuida({
       email: alvo.email,
       nome: alvo.nome,
@@ -360,26 +356,9 @@ export async function removerMembershipAction(
     .maybeSingle();
   if (!projeto) return NEGADO;
 
-  const admin = createAdminClient();
-  // 0190: evento com o autor ANTES de apagar, com o papel que o usuário tinha (sem vínculo, não há o que registrar).
-  const papelAtual = await papelNoProjeto(userId, projetoId);
-  if (papelAtual) {
-    const recusa = await registrarEventoAntes(userId, "vinculo_projeto_removido", null, "removerMembershipAction", {
-      projeto: projetoId,
-      papelAntes: papelAtual,
-    });
-    if (recusa) return recusa;
-  }
-  const { error } = await admin
-    .from("projeto_membership")
-    .delete()
-    .eq("user_id", userId)
-    .eq("projeto_id", projetoId);
-
-  if (error) {
-    logger.error({ err: error }, "[admin.removerMembershipAction]");
-    return { ok: false, error: "Falha ao remover o acesso. Tente novamente; se persistir, contate o suporte." };
-  }
+  // 0190: retirar (papel nulo) é UM ATO SÓ no banco, com o evento e o autor. Quem já não tem vínculo = "sem mudança".
+  const resultado = await definirVinculo(userId, projetoId, null, "removerMembershipAction");
+  if (!resultado.ok) return resultado.estado;
 
   revalidatePath("/admin/usuarios");
   return { ok: true };
@@ -431,8 +410,6 @@ export async function convidarUsuarioAction(
   const recusa = await recusaPorContaCancelada(parsed.data.email, "admin.convidarUsuarioAction");
   if (recusa) return { ok: false, error: recusa };
 
-  const admin = createAdminClient();
-
   const conta = await criarContaConvidada({
     email: parsed.data.email,
     nome: parsed.data.nome,
@@ -445,27 +422,10 @@ export async function convidarUsuarioAction(
     return { ok: false, error: "Usuário criado, mas falhou ao gerar o link de convite." };
   }
 
-  // 0190: o primeiro vínculo do convite também deixa o autor na trilha, ANTES de gravar.
-  const recusaVinculo = await registrarEventoAntes(conta.userId, "vinculo_projeto_incluido", null, "convidarUsuarioAction", {
-    projeto: parsed.data.projeto_id,
-    papel: parsed.data.role,
-  });
-  if (recusaVinculo) {
-    return { ok: false, error: "Usuário criado, mas não foi possível registrar nem gravar o vínculo com o projeto. Vincule pelo cadastro do usuário." };
-  }
-
-  const { error: membershipError } = await admin.from("projeto_membership").upsert(
-    {
-      user_id: conta.userId,
-      projeto_id: parsed.data.projeto_id,
-      role: parsed.data.role as UserRole,
-    },
-    { onConflict: "user_id,projeto_id" }
-  );
-
-  if (membershipError) {
-    logger.error({ err: membershipError }, "[admin.convidarUsuarioAction] membership");
-    return { ok: false, error: "Usuário criado, mas falhou ao vincular o projeto." };
+  // 0190: o primeiro vínculo do convite também é o ato único do banco (vínculo + evento com o autor na mesma transação).
+  const vinculo = await definirVinculo(conta.userId, parsed.data.projeto_id, parsed.data.role, "convidarUsuarioAction");
+  if (!vinculo.ok) {
+    return { ok: false, error: "Usuário criado, mas falhou ao vincular o projeto. Vincule pelo cadastro do usuário." };
   }
 
   const enviado = await notificarConvite({

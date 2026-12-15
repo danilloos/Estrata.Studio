@@ -50,9 +50,14 @@ export function UsuarioFormPanel({
   // Link de senha: conta ativa (já tem senha) de OUTRA pessoa; convite pendente usa "Reenviar convite".
   const podeGerarLinkSenha = podeAdministrar && !ehVoceMesmo && !usuario.convite_pendente;
 
-  const [novoProjeto, setNovoProjeto] = useState(projetos[0]?.id ?? "");
+  // O seletor de projeto começa VAZIO (exige escolha): antes começava no primeiro projeto do cliente, que podia ser um onde a
+  // pessoa já está e que nem aparecia na lista, e "Adicionar" agia sobre ele sem a tela mostrar.
+  const [novoProjeto, setNovoProjeto] = useState("");
   const [novoRole, setNovoRole] = useState<UserRole>("operador");
   const [salvandoMembership, setSalvandoMembership] = useState(false);
+  // Papel em edição de cada vínculo existente (só entra aqui quando a pessoa mexe no seletor da linha).
+  const [papelEmEdicao, setPapelEmEdicao] = useState<Record<string, UserRole>>({});
+  const [salvandoPapel, setSalvandoPapel] = useState<string | null>(null);
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -112,18 +117,43 @@ export function UsuarioFormPanel({
   }
 
   function onAdicionarMembership() {
-    if (!novoProjeto) return;
+    // Só age sobre o projeto que a lista mostra (`projetoEscolhido` vale só se ainda é um projeto disponível).
+    if (!projetoEscolhido) return;
     setSalvandoMembership(true);
     void (async () => {
       try {
         const result = await salvarMembershipAction(usuario.id, {
-          projeto_id: novoProjeto,
+          projeto_id: projetoEscolhido,
           role: novoRole,
         });
         setState(result);
-        if (result.ok) router.refresh();
+        if (result.ok) {
+          setNovoProjeto("");
+          router.refresh();
+        }
       } finally {
         setSalvandoMembership(false);
+      }
+    })();
+  }
+
+  function onSalvarPapel(projetoId: string) {
+    const role = papelEmEdicao[projetoId];
+    if (!role) return;
+    setSalvandoPapel(projetoId);
+    void (async () => {
+      try {
+        const result = await salvarMembershipAction(usuario.id, { projeto_id: projetoId, role });
+        setState(result);
+        if (result.ok) {
+          setPapelEmEdicao((atual) => {
+            const { [projetoId]: _descartado, ...resto } = atual;
+            return resto;
+          });
+          router.refresh();
+        }
+      } finally {
+        setSalvandoPapel(null);
       }
     })();
   }
@@ -139,6 +169,7 @@ export function UsuarioFormPanel({
   const projetosDisponiveis = projetos.filter(
     (p) => !usuario.memberships.some((m) => m.projeto_id === p.id)
   );
+  const projetoEscolhido = projetosDisponiveis.some((p) => p.id === novoProjeto) ? novoProjeto : "";
 
   return (
     <div className="grid gap-5 md:grid-cols-2 items-start">
@@ -309,26 +340,57 @@ export function UsuarioFormPanel({
           {usuario.memberships.length === 0 && (
             <p className="text-app-body text-lichen">Sem projetos vinculados.</p>
           )}
-          {usuario.memberships.map((m) => (
-            <div
-              key={m.projeto_id}
-              className="flex items-center gap-3 rounded-sm data-border px-3 py-2"
-            >
-              <span className="flex-1 text-app-body text-forest-ink">
-                {m.projeto_nome}
-              </span>
-              <span className="font-mono text-app-eyebrow uppercase text-lichen">
-                {ROLE_LABEL[m.role]}
-              </span>
-              <button
-                type="button"
-                onClick={() => onRemoverMembership(m.projeto_id)}
-                className="text-app-label text-status-block-text"
+          {usuario.memberships.map((m) => {
+            const papel = papelEmEdicao[m.projeto_id] ?? m.role;
+            return (
+              <div
+                key={m.projeto_id}
+                data-vinculo
+                className="flex flex-wrap items-center gap-3 rounded-sm data-border px-3 py-2"
               >
-                Remover
-              </button>
-            </div>
-          ))}
+                <span className="min-w-0 flex-1 text-app-body text-forest-ink">
+                  {m.projeto_nome}
+                </span>
+                {/* Mudar o papel de um vínculo que já existe: controle próprio, na linha do vínculo. */}
+                <select
+                  aria-label={`Papel em ${m.projeto_nome}`}
+                  value={papel}
+                  onChange={(e) => {
+                    const novo = e.target.value as UserRole;
+                    setPapelEmEdicao((atual) => {
+                      const { [m.projeto_id]: _descartado, ...resto } = atual;
+                      return novo === m.role ? resto : { ...resto, [m.projeto_id]: novo };
+                    });
+                  }}
+                  className="min-h-11 rounded-input border border-data px-2.5 py-1.5 text-app-cell sm:min-h-0"
+                >
+                  {USER_ROLES.map((r) => (
+                    <option key={r} value={r}>
+                      {ROLE_LABEL[r]}
+                    </option>
+                  ))}
+                </select>
+                {papelEmEdicao[m.projeto_id] && (
+                  <button
+                    type="button"
+                    aria-label={`Salvar papel em ${m.projeto_nome}`}
+                    onClick={() => onSalvarPapel(m.projeto_id)}
+                    disabled={salvandoPapel === m.projeto_id}
+                    className="btn btn-outline btn-sm"
+                  >
+                    {salvandoPapel === m.projeto_id ? "…" : "Salvar papel"}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onRemoverMembership(m.projeto_id)}
+                  className="text-app-label text-status-block-text"
+                >
+                  Remover
+                </button>
+              </div>
+            );
+          })}
         </div>
 
         {projetosDisponiveis.length > 0 && (
@@ -336,10 +398,11 @@ export function UsuarioFormPanel({
             <label className="flex-1">
               <span className="text-app-label text-lichen">Projeto</span>
               <select
-                value={novoProjeto}
+                value={projetoEscolhido}
                 onChange={(e) => setNovoProjeto(e.target.value)}
                 className="mt-1 w-full px-2.5 py-1.5 rounded-input border border-data text-app-cell"
               >
+                <option value="">Escolha um projeto…</option>
                 {projetosDisponiveis.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.nome}
@@ -364,7 +427,7 @@ export function UsuarioFormPanel({
             <button
               type="button"
               onClick={onAdicionarMembership}
-              disabled={salvandoMembership}
+              disabled={salvandoMembership || !projetoEscolhido}
               className="btn btn-outline btn-sm"
             >
               {salvandoMembership ? "…" : "Adicionar"}

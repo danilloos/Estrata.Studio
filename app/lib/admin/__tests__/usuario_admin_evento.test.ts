@@ -1,20 +1,19 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 /**
- * Promover ou rebaixar um administrador do cliente deixa um registro COM O AUTOR (0191), pela função
- * `registrar_evento_acesso`, ANTES de a marca mudar: se o registro falhar, a marca não muda. Só a mudança da marca gera
- * evento (salvar o mesmo estado ou mudar só o nome não). O banco é simulado; a conferência do estado, o "último
- * administrador ativo" e a leitura da trilha estão em banco (casos C830 a C835 da suíte de acesso). Valores falsos.
+ * Promover ou rebaixar um administrador do cliente (0191): a action chama SÓ a função atômica do banco
+ * (`definir_administrador_cliente`), com a sessão de quem administra; a marca e o evento com o autor nascem na mesma
+ * transação, lá dentro (a regra do último administrador ativo e a corrida entre duas chamadas também). Aqui o banco é
+ * simulado: a action nunca grava a marca por fora (conexão do dono do banco), só o NOME, e só quando mudou. A regra em si
+ * está em banco: casos C830 a C835 e `db/tests/vinculo_concorrencia_test.sh`. Valores falsos de propósito.
  */
 const TENANT = "11111111-1111-1111-1111-111111111111";
 const ADMIN_ID = "22222222-2222-2222-2222-222222222222";
 const ALVO_ID = "33333333-3333-3333-3333-333333333333";
 
 const h = vi.hoisted(() => ({
-  ordem: [] as string[],
-  ehAdminHoje: false,
-  update: vi.fn(),
   rpc: vi.fn(),
+  updateNome: vi.fn(),
   ctx: null as null | { userId: string; tenantId: string | null; isTenantAdmin: boolean; isPlatformAdmin: boolean },
 }));
 
@@ -43,11 +42,9 @@ vi.mock("@/lib/supabase-admin", () => ({
     from: (tabela: string) => {
       if (tabela !== "app_user") throw new Error(`tabela inesperada ${tabela}`);
       return {
-        select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { is_tenant_admin: h.ehAdminHoje }, error: null }) }) }),
         update: (v: unknown) => ({
           eq: async () => {
-            h.ordem.push("efeito:update");
-            h.update(v);
+            h.updateNome(v);
             return { error: null };
           },
         }),
@@ -78,58 +75,52 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 import { salvarUsuarioAction } from "../usuario/actions";
 
 beforeEach(() => {
-  h.ordem.length = 0;
-  h.ehAdminHoje = false;
-  h.update.mockReset();
-  h.rpc.mockReset().mockImplementation(async (nome: string, args: Record<string, unknown>) => {
-    h.ordem.push(`rpc:${nome}:${String(args.p_evento)}`);
-    return { data: [{ alvo_nome: "Ana", alvo_email: "ana@cliente.test" }], error: null };
-  });
+  h.updateNome.mockReset();
+  h.rpc.mockReset().mockResolvedValue({ data: [{ mudou: true, tipo: "administrador_promovido", alvo_nome: "Ana" }], error: null });
   h.ctx = { userId: ADMIN_ID, tenantId: TENANT, isTenantAdmin: true, isPlatformAdmin: false };
 });
 
-describe("salvarUsuarioAction — administrador do cliente com autor", () => {
-  it("promover: registra administrador_promovido ANTES de mudar a marca, sem projeto, papel nem e-mail", async () => {
-    h.ehAdminHoje = false;
+describe("salvarUsuarioAction — administrador do cliente em ato único", () => {
+  it("chama só a função atômica com a marca pedida, sem projeto, papel, justificativa nem e-mail", async () => {
     expect(await salvarUsuarioAction(ALVO_ID, { nome: "Ana", is_tenant_admin: true })).toEqual({ ok: true });
-    expect(h.ordem).toEqual(["rpc:registrar_evento_acesso:administrador_promovido", "efeito:update"]);
-    const args = h.rpc.mock.calls[0][1] as Record<string, unknown>;
-    expect(args).toMatchObject({ p_alvo: ALVO_ID, p_evento: "administrador_promovido" });
-    for (const k of ["p_projeto", "p_papel", "p_papel_antes"]) expect(args).not.toHaveProperty(k);
-    expect(JSON.stringify(args)).not.toMatch(/@|token/i);
-    expect(h.update).toHaveBeenCalledWith({ nome: "Ana", is_tenant_admin: true });
+    expect(h.rpc).toHaveBeenCalledTimes(1);
+    expect(h.rpc).toHaveBeenCalledWith("definir_administrador_cliente", { p_alvo: ALVO_ID, p_administrador: true });
+    expect(JSON.stringify(h.rpc.mock.calls)).not.toMatch(/@|token|justificativa/i);
   });
 
-  it("rebaixar: registra administrador_rebaixado ANTES de mudar a marca", async () => {
-    h.ehAdminHoje = true;
+  it("rebaixar: a mesma função com marca falsa", async () => {
+    h.rpc.mockResolvedValue({ data: [{ mudou: true, tipo: "administrador_rebaixado", alvo_nome: "Ana" }], error: null });
     expect(await salvarUsuarioAction(ALVO_ID, { nome: "Ana", is_tenant_admin: false })).toEqual({ ok: true });
-    expect(h.ordem).toEqual(["rpc:registrar_evento_acesso:administrador_rebaixado", "efeito:update"]);
+    expect(h.rpc).toHaveBeenCalledWith("definir_administrador_cliente", { p_alvo: ALVO_ID, p_administrador: false });
   });
 
-  it("salvar sem mudar a marca (administrador continua, ou comum continua): sem evento, mas o nome é gravado", async () => {
-    h.ehAdminHoje = true;
+  it("a marca NUNCA é gravada por fora: o que a conexão do dono do banco grava é só o nome, e só quando mudou", async () => {
+    await salvarUsuarioAction(ALVO_ID, { nome: "Ana", is_tenant_admin: true });
+    expect(h.updateNome).not.toHaveBeenCalled(); // mesmo nome de antes ("Ana")
+    await salvarUsuarioAction(ALVO_ID, { nome: "Ana Maria", is_tenant_admin: true });
+    expect(h.updateNome).toHaveBeenCalledTimes(1);
+    expect(h.updateNome).toHaveBeenCalledWith({ nome: "Ana Maria" });
+  });
+
+  it("mudar só o nome: a função recebe a marca atual e responde 'sem mudança'; o nome é gravado", async () => {
+    h.rpc.mockResolvedValue({ data: [{ mudou: false, tipo: null, alvo_nome: "Ana" }], error: null });
     expect(await salvarUsuarioAction(ALVO_ID, { nome: "Ana Maria", is_tenant_admin: true })).toEqual({ ok: true });
-    h.ehAdminHoje = false;
-    expect(await salvarUsuarioAction(ALVO_ID, { nome: "Ana Maria", is_tenant_admin: false })).toEqual({ ok: true });
-    expect(h.rpc).not.toHaveBeenCalled();
-    expect(h.update).toHaveBeenCalledTimes(2);
+    expect(h.updateNome).toHaveBeenCalledWith({ nome: "Ana Maria" });
   });
 
-  it("registro recusado pelo banco: a marca NÃO muda", async () => {
-    h.ehAdminHoje = false;
+  it("banco recusa por estado (22023, ex.: o cliente ficaria sem administrador ativo): nada muda e o nome NÃO é gravado", async () => {
+    h.rpc.mockResolvedValue({ data: null, error: { code: "22023", message: "x" } });
+    const r = await salvarUsuarioAction(ALVO_ID, { nome: "Ana Maria", is_tenant_admin: false });
+    expect(r).toMatchObject({ ok: false, error: expect.stringContaining("Nada foi alterado") });
+    expect(h.updateNome).not.toHaveBeenCalled();
+  });
+
+  it("sem permissão (42501): negado; falha qualquer: erro sem detalhe técnico", async () => {
     h.rpc.mockResolvedValue({ data: null, error: { code: "42501", message: "x" } });
+    expect(await salvarUsuarioAction(ALVO_ID, { nome: "Ana", is_tenant_admin: true })).toEqual({ ok: false, error: "Sem permissão para esta operação." });
+    h.rpc.mockResolvedValue({ data: null, error: { code: "XX000", message: "boom interno" } });
     const r = await salvarUsuarioAction(ALVO_ID, { nome: "Ana", is_tenant_admin: true });
     expect(r.ok).toBe(false);
-    expect(h.update).not.toHaveBeenCalled();
-  });
-
-  it("estado que não confere (22023) ou falha do registro: a marca NÃO muda e a frase diz que nada foi alterado", async () => {
-    for (const code of ["22023", "XX000"]) {
-      h.ehAdminHoje = true;
-      h.rpc.mockResolvedValue({ data: null, error: { code, message: "x" } });
-      const r = await salvarUsuarioAction(ALVO_ID, { nome: "Ana", is_tenant_admin: false });
-      expect(r).toMatchObject({ ok: false, error: expect.stringContaining("Nada foi alterado") });
-    }
-    expect(h.update).not.toHaveBeenCalled();
+    expect(JSON.stringify(r)).not.toContain("boom");
   });
 });

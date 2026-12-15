@@ -39,7 +39,13 @@ vi.mock("@/lib/supabase-server", () => ({
   createServerClient: () =>
     Promise.resolve({
       auth: { getUser: () => Promise.resolve({ data: { user: { id: ADMIN_ID } } }) },
-      rpc: () => Promise.resolve({ data: false, error: null }),
+      // 0190: o vínculo do convite vai pela função atômica do banco; as demais funções de permissão seguem respondendo "não".
+      rpc: (nome: string) =>
+        Promise.resolve(
+          nome === "definir_vinculo_projeto"
+            ? { data: [{ mudou: true, tipo: "vinculo_projeto_incluido", papel_antes: null, papel_novo: "operador", alvo_nome: "Pessoa", projeto_nome: "Projeto" }], error: null }
+            : { data: false, error: null }
+        ),
       from: (table: string) => ({
         select: () => {
           if (table === "app_user") return chain(() => ({ is_tenant_admin: true }));

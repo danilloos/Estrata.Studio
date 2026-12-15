@@ -594,21 +594,28 @@ export type ConvidarUsuarioValues = z.infer<typeof convidarUsuarioSchema>;
 export type AuditoriaAcao = "INSERT" | "UPDATE" | "DELETE" | "EVENTO";
 
 /**
- * Tipos de evento de acesso da trilha — a MESMA lista de `registrar_evento_acesso` (0181; teste de paridade em
- * `lib/__tests__/evento_acesso_sql.test.ts`). Evento novo: tipo na função SQL, aqui e o rótulo abaixo.
+ * Tipos de evento de acesso gravados por `registrar_evento_acesso` (0181/0186) — a MESMA lista da função (teste de
+ * paridade em `lib/__tests__/evento_acesso_sql.test.ts`): eventos cujo efeito mora no serviço de login, registrados ANTES
+ * do efeito. Evento novo: tipo na função SQL, aqui e o rótulo abaixo.
  */
-export const EVENTOS_ACESSO = [
-  "link_senha_gerado",
-  "usuario_bloqueado",
-  "usuario_desbloqueado",
-  "convite_revogado",
+export const EVENTOS_ACESSO = ["link_senha_gerado", "usuario_bloqueado", "usuario_desbloqueado", "convite_revogado"] as const;
+export type EventoAcessoRegistrado = (typeof EVENTOS_ACESSO)[number];
+
+/**
+ * Tipos de evento gravados DENTRO das funções atômicas do banco (0190 `definir_vinculo_projeto`, 0191
+ * `definir_administrador_cliente`), na mesma transação da mudança. NÃO passam por `registrar_evento_acesso` (chamá-la com
+ * eles dá 22023). Paridade com o texto das migrations em `lib/__tests__/evento_acesso_sql.test.ts`.
+ */
+export const EVENTOS_ATOMICOS = [
   "vinculo_projeto_incluido",
   "vinculo_projeto_papel_alterado",
   "vinculo_projeto_removido",
   "administrador_promovido",
   "administrador_rebaixado",
 ] as const;
-export type EventoAcesso = (typeof EVENTOS_ACESSO)[number];
+export type EventoAtomico = (typeof EVENTOS_ATOMICOS)[number];
+
+export type EventoAcesso = EventoAcessoRegistrado | EventoAtomico;
 export const EVENTO_ACESSO_LABEL: Record<EventoAcesso, string> = {
   link_senha_gerado: "Link de nova senha gerado",
   usuario_bloqueado: "Acesso do usuário bloqueado",

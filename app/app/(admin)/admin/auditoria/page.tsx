@@ -6,6 +6,7 @@ import {
   listEntidadesAuditadas,
 } from "@/lib/admin/queries";
 import { calcularDiff, descreverAdministrador, descreverEvento, descreverVinculo } from "@/lib/admin/schema";
+import { agruparGemeas } from "@/lib/admin/auditoria_gemeas";
 import { FUSO_PADRAO, formatTimestamp } from "@/lib/domain/format";
 import { getAdminContext } from "@/lib/admin/queries";
 import { filtroDeAuditoria, queryDeAuditoria, type AuditoriaParams } from "@/lib/admin/auditoria_filtro";
@@ -146,7 +147,7 @@ export default async function AdminAuditoriaPage(
         {linhas.length === 0 && (
           <p className="text-app-body text-lichen">Nenhum registro para este filtro.</p>
         )}
-        {linhas.map((l) => {
+        {agruparGemeas(linhas).map(({ linha: l, tecnicas }) => {
           const evento = l.acao === "EVENTO" ? descreverEvento(l.depois) : null;
           const vinculo = evento ? (descreverVinculo(l.autor_nome, l.depois) ?? descreverAdministrador(l.autor_nome, l.depois)) : null;
           const diffs = evento ? [] : calcularDiff(l.antes, l.depois);
@@ -175,6 +176,27 @@ export default async function AdminAuditoriaPage(
                   {vinculo && <p className="text-app-cell text-forest-ink" data-evento-vinculo>{vinculo}</p>}
                   {evento.justificativa && (
                     <p className="text-app-cell text-lichen">Justificativa: {evento.justificativa}</p>
+                  )}
+                  {/* A linha técnica do gatilho nasceu na mesma transação: fica como detalhe do evento, nunca apagada. */}
+                  {tecnicas.length > 0 && (
+                    <details className="mt-1" data-registro-tecnico>
+                      <summary className="cursor-pointer text-app-label text-lichen">Ver registro técnico</summary>
+                      {tecnicas.map((t) => (
+                        <div key={t.id} className="mt-1 font-mono text-app-eyebrow text-lichen">
+                          <span className="uppercase">
+                            {t.entidade_tipo} · {ACAO_LABEL[t.acao]}
+                          </span>
+                          {calcularDiff(t.antes, t.depois).map((d) => (
+                            <div key={d.campo} className="text-app-cell">
+                              <span>{d.campo}: </span>
+                              {d.antes !== null && <span className="line-through">{d.antes}</span>}
+                              {d.antes !== null && d.depois !== null && <span> → </span>}
+                              {d.depois !== null && <span>{d.depois}</span>}
+                            </div>
+                          ))}
+                        </div>
+                      ))}
+                    </details>
                   )}
                 </div>
               )}

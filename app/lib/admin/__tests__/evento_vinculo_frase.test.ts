@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { EVENTOS_ACESSO, EVENTO_ACESSO_LABEL, descreverVinculo } from "@/lib/admin/schema";
+import { EVENTOS_ATOMICOS, EVENTO_ACESSO_LABEL, descreverVinculo } from "@/lib/admin/schema";
 
 /** A tela /admin/auditoria mostra os eventos de vínculo como uma frase legível, com o autor (0190). */
 describe("descreverVinculo", () => {
@@ -35,7 +35,7 @@ describe("descreverVinculo", () => {
 
   it("os três tipos novos estão na lista e têm rótulo", () => {
     for (const t of ["vinculo_projeto_incluido", "vinculo_projeto_papel_alterado", "vinculo_projeto_removido"] as const) {
-      expect(EVENTOS_ACESSO).toContain(t);
+      expect(EVENTOS_ATOMICOS).toContain(t);
       expect(EVENTO_ACESSO_LABEL[t]).toBeTruthy();
     }
   });
