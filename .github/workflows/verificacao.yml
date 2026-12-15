@@ -100,6 +100,11 @@ jobs:
         run: psql "$SERVIDOR/estrata_ci" -v ON_ERROR_STOP=1 -f db/tests/rls_isolation_test.sql
       - name: Teste do registro e das travas do migrate.sh
         run: bash db/tests/migrate_registro_test.sh "$SERVIDOR"
+      - name: Guarda estática da cópia diária
+        run: bash db/tests/copia_fluxo_test.sh
+      - name: Teste da restauração e da retenção da cópia diária
+        # Roda na imagem postgis 17 (já baixada para o serviço): o executor só tem o cliente 16 e o teste faz pg_dump 17.
+        run: docker run --rm --network host -v "$PWD":/repo:ro -w /repo postgis/postgis:17-3.5 bash db/tests/copia_conferir_test.sh "$SERVIDOR"
 
   login:
     name: Serviço de login
