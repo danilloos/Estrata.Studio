@@ -80,13 +80,13 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
     permitido: Object.fromEntries(PAPEIS_VER_RELATORIOS.map((r) => [r, true])),
   },
   // Campo (0179): o fator de pagamento mora em `lote_usinagem_fp`, fechada pela mesma regra de "Ver relatórios"
-  // (política so_quem_ve_relatorios). O detalhe do lote: quem vê relatórios ou o fiscal da usina; o apontador volta à tela inicial.
+  // (política so_quem_ve_relatorios). A lista e o detalhe do lote (guarda no layout de /lotes): quem vê relatórios ou o fiscal da usina; o apontador volta à tela inicial.
   {
     acao: "Ver o fator de pagamento do lote",
     permitido: Object.fromEntries(PAPEIS_VER_RELATORIOS.map((r) => [r, true])),
   },
   {
-    acao: "Abrir o detalhe do lote",
+    acao: "Abrir a lista e o detalhe do lote",
     permitido: { ...Object.fromEntries(PAPEIS_VER_RELATORIOS.map((r) => [r, true])), fiscal_usina: true },
   },
   // Campo (0178): a tabela de resultados da carta de controle (`ensaio`) segue a mesma regra de "Ver relatórios".

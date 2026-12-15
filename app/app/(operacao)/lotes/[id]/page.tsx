@@ -1,6 +1,5 @@
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { podeEscrever, podeFiscalizarUsina, podeGerirNc, podeVerRelatorios, requireActiveObra } from "@/lib/auth";
-import { AVISO_SEM_ACESSO_TELA } from "@/lib/home/schema";
 import {
   getFpDoLote,
   getLoteById,
@@ -66,12 +65,10 @@ export default async function LoteDetalhePage(
   const obraId = await requireActiveObra();
   const { id } = params;
 
-  // Campo: o detalhe do lote é de quem vê relatórios (gestor, operador, leitor, administrador) ou do fiscal da usina.
-  // O apontador (nenhum dos dois) volta à tela inicial com um aviso; nem o lote é lido. As duas funções são as de
-  // sempre (SEC-5 item 4): nenhuma lista de papéis aqui. Quem vê relatórios não precisa perguntar se é fiscal.
+  // Quem abre o detalhe (relatórios ou fiscal da usina) é decidido uma vez só, no layout de `/lotes`: o apontador
+  // nem chega aqui. Aqui só se separa quem vê relatórios (fator e média) do fiscal (só a situação do laboratório).
   const verRelatorios = await podeVerRelatorios(obraId);
   const fiscalDaUsina = !verRelatorios && (await podeFiscalizarUsina(obraId));
-  if (!verRelatorios && !fiscalDaUsina) redirect(`/home?aviso=${AVISO_SEM_ACESSO_TELA}`);
 
   // 0179: o fator de pagamento mora em tabela própria, fechada a quem não vê relatórios; só quem vê é consultado.
   const [lote, aplicacoes, fp] = await Promise.all([

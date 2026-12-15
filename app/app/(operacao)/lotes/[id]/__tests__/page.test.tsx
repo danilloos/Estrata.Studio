@@ -97,15 +97,19 @@ describe("/lotes/[id]: média do lote só para quem vê relatórios", () => {
     expect(h.props?.mediasLote).toEqual([]);
   });
 
-  it("apontador (sem relatórios e sem ser fiscal da usina): volta para a tela inicial com o aviso, sem ler o lote", async () => {
+  // Segunda rodada: o redirecionamento do apontador saiu da página e foi para o layout de `/lotes`
+  // (`lotes/__tests__/layout.test.tsx`), uma guarda só para a lista e o detalhe. Aqui fica a defesa: mesmo que a
+  // página rode para quem não é fiscal nem vê relatórios (o layout e a página renderizam em paralelo), nada de
+  // fator, média ou situação do laboratório é lido ou entregue.
+  it("sem relatórios e sem ser fiscal da usina: nenhuma leitura de relatório (fator, média, situação)", async () => {
     h.podeVerRelatorios.mockResolvedValue(false);
     h.podeFiscalizarUsina.mockResolvedValue(false);
-    await expect(abrir()).rejects.toThrow("REDIRECT:/home?aviso=sem-acesso-tela");
-    expect(h.podeFiscalizarUsina).toHaveBeenCalledWith("obra-1");
-    expect(h.getLoteById).not.toHaveBeenCalled();
+    await abrir();
     expect(h.getFpDoLote).not.toHaveBeenCalled();
     expect(h.situacaoLaboratorioLote).not.toHaveBeenCalled();
     expect(h.calcularMediasLote).not.toHaveBeenCalled();
+    expect(h.props?.situacaoLaboratorio).toBeUndefined();
+    expect(h.props?.mediasLote).toEqual([]);
   });
 
   it("quem vê relatórios abre o detalhe sem perguntar se é fiscal (gestor, operador, leitor, administrador)", async () => {
