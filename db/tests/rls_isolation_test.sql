@@ -17385,21 +17385,22 @@ exception when others then
 end $$;
 delete from public.auditoria where acao = 'EVENTO';
 
--- C733 — a função não aceita autor por parâmetro (3 argumentos), é security definer com search_path fixo; só
+-- C733 — a função não aceita autor por parâmetro (6 argumentos desde a 0190: alvo, tipo, justificativa, projeto, papel,
+-- papel anterior; a assinatura de 3 argumentos foi substituída), é security definer com search_path fixo; só
 -- `authenticated` executa (anon e public não).
 do $$
 declare caso constant text := 'C733_evento_acesso_assinatura_e_privilegios';
   v_args int; v_def boolean; v_cfg text[]; v_anon boolean; v_pub boolean; v_auth boolean;
 begin
   select p.pronargs, p.prosecdef, p.proconfig into v_args, v_def, v_cfg
-    from pg_proc p where p.oid = 'public.registrar_evento_acesso(uuid, text, text)'::regprocedure;
-  v_anon := has_function_privilege('anon', 'public.registrar_evento_acesso(uuid, text, text)', 'execute');
-  v_auth := has_function_privilege('authenticated', 'public.registrar_evento_acesso(uuid, text, text)', 'execute');
+    from pg_proc p where p.oid = 'public.registrar_evento_acesso(uuid, text, text, uuid, text, text)'::regprocedure;
+  v_anon := has_function_privilege('anon', 'public.registrar_evento_acesso(uuid, text, text, uuid, text, text)', 'execute');
+  v_auth := has_function_privilege('authenticated', 'public.registrar_evento_acesso(uuid, text, text, uuid, text, text)', 'execute');
   select exists (select 1 from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
-                  where p.oid = 'public.registrar_evento_acesso(uuid, text, text)'::regprocedure and a.grantee = 0) into v_pub;
+                  where p.oid = 'public.registrar_evento_acesso(uuid, text, text, uuid, text, text)'::regprocedure and a.grantee = 0) into v_pub;
   insert into _test_results values (caso,
-    case when v_args = 3 and v_def and v_cfg @> array['search_path=public'] and v_auth and not v_anon and not v_pub then 'PASS' else 'FAIL' end,
-    format('argumentos=%s security_definer=%s config=%s authenticated=%s anon=%s public=%s (esperado 3, true, search_path=public, true, false, false)',
+    case when v_args = 6 and v_def and v_cfg @> array['search_path=public'] and v_auth and not v_anon and not v_pub then 'PASS' else 'FAIL' end,
+    format('argumentos=%s security_definer=%s config=%s authenticated=%s anon=%s public=%s (esperado 6, true, search_path=public, true, false, false)',
            v_args, v_def, v_cfg, v_auth, v_anon, v_pub));
 exception when others then
   insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
@@ -18966,6 +18967,187 @@ exception when others then
 end $$;
 reset request.jwt.claims;
 reset role;
+
+-- ----------------------------------------------------------------------------
+-- 0190 — eventos de vínculo usuário × projeto, com o autor (C820–C828). Mesma função `registrar_evento_acesso`, três
+-- parâmetros novos tipados (projeto, papel, papel anterior): nada de texto livre. Administrador do cliente f10; alvo f11.
+-- Projeto do cliente A: a10 ("Projeto A1"); projeto do cliente B: b20.
+-- ----------------------------------------------------------------------------
+reset role;
+delete from public.auditoria where acao = 'EVENTO';
+delete from public.projeto_membership where user_id = '00000000-0000-0000-0000-0000000a0f11';
+
+create function pg_temp.vinc_chamar(p_user uuid, p_tenant uuid, p_alvo uuid, p_evento text, p_projeto uuid, p_papel text default null,
+                                    p_antes text default null, p_just text default null) returns text language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'aud', 'authenticated', 'sub', p_user,
+    'app_metadata', json_build_object('tenant_id', p_tenant))::text, true);
+  perform set_config('request.headers', '{}', true);
+  perform * from public.registrar_evento_acesso(p_alvo, p_evento, p_just, p_projeto, p_papel, p_antes);
+  return 'ok';
+exception when others then
+  return sqlstate;
+end $$;
+grant execute on function pg_temp.vinc_chamar(uuid, uuid, uuid, text, uuid, text, text, text) to authenticated;
+
+-- C820 — incluir: o evento grava autor, cliente, alvo, projeto (nome vindo do banco) e o papel; sem papel anterior; as
+-- chaves de `depois` são exatamente as da lista.
+do $$
+declare caso constant text := 'C820_vinculo_incluido_grava_autor_projeto_e_papel';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; r text; l record; chaves text;
+begin
+  set local role authenticated;
+  r := pg_temp.vinc_chamar('00000000-0000-0000-0000-0000000a0f10', a, '00000000-0000-0000-0000-0000000a0f11', 'vinculo_projeto_incluido',
+                           '00000000-0000-0000-0000-000000000a10', 'gestor');
+  reset role;
+  select * into l from public.auditoria where acao = 'EVENTO' and depois->>'evento' = 'vinculo_projeto_incluido';
+  select string_agg(k, ',' order by k) into chaves from jsonb_object_keys(l.depois) k;
+  insert into _test_results values (caso,
+    case when r = 'ok' and l.tenant_id = a and l.user_id = '00000000-0000-0000-0000-0000000a0f10' and l.entidade_tipo = 'app_user'
+          and l.entidade_id = '00000000-0000-0000-0000-0000000a0f11' and l.depois->>'projeto_id' = '00000000-0000-0000-0000-000000000a10'
+          and l.depois->>'projeto_nome' = (select nome from public.projeto where id = '00000000-0000-0000-0000-000000000a10') and l.depois->>'papel' = 'gestor' and l.depois->>'alvo_nome' = 'Alvo Comum Evento'
+          and chaves = 'alvo_nome,evento,justificativa,papel,projeto_id,projeto_nome' then 'PASS' else 'FAIL' end,
+    format('retorno=%s autor=%s depois=%s chaves=%s', r, l.user_id, l.depois, chaves));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C821 — alterar papel: o banco confere o vínculo ATUAL (papel anterior = o que existe); papel anterior errado, vínculo
+-- inexistente ou papel igual são recusados (22023); com o certo, grava papel anterior e novo.
+do $$
+declare caso constant text := 'C821_vinculo_papel_alterado_confere_o_vinculo_atual';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; f10 constant uuid := '00000000-0000-0000-0000-0000000a0f10';
+  al constant uuid := '00000000-0000-0000-0000-0000000a0f11'; p constant uuid := '00000000-0000-0000-0000-000000000a10';
+  sem text; errado text; igual text; certo text; l record;
+begin
+  set local role authenticated;
+  sem := pg_temp.vinc_chamar(f10, a, al, 'vinculo_projeto_papel_alterado', p, 'gestor', 'leitor');
+  reset role;
+  insert into public.projeto_membership (user_id, projeto_id, role) values (al, p, 'leitor');
+  set local role authenticated;
+  errado := pg_temp.vinc_chamar(f10, a, al, 'vinculo_projeto_papel_alterado', p, 'gestor', 'operador');
+  igual := pg_temp.vinc_chamar(f10, a, al, 'vinculo_projeto_papel_alterado', p, 'leitor', 'leitor');
+  certo := pg_temp.vinc_chamar(f10, a, al, 'vinculo_projeto_papel_alterado', p, 'gestor', 'leitor');
+  reset role;
+  select * into l from public.auditoria where acao = 'EVENTO' and depois->>'evento' = 'vinculo_projeto_papel_alterado';
+  insert into _test_results values (caso,
+    case when sem = '22023' and errado = '22023' and igual = '22023' and certo = 'ok' and l.depois->>'papel_antes' = 'leitor' and l.depois->>'papel' = 'gestor' then 'PASS' else 'FAIL' end,
+    format('sem_vinculo=%s antes_errado=%s papel_igual=%s certo=%s depois=%s (esperado 22023 x3, ok, leitor>gestor)', sem, errado, igual, certo, l.depois));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C822 — retirar: precisa existir o vínculo com o papel anterior informado; grava o papel que tinha, sem papel novo.
+do $$
+declare caso constant text := 'C822_vinculo_removido_confere_o_vinculo_atual';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; f10 constant uuid := '00000000-0000-0000-0000-0000000a0f10';
+  al constant uuid := '00000000-0000-0000-0000-0000000a0f11'; p constant uuid := '00000000-0000-0000-0000-000000000a10';
+  errado text; com_papel_novo text; certo text; l record;
+begin
+  -- Neste ponto o vínculo do alvo é 'leitor' (a linha de C821 não mexeu no vínculo, só registrou o evento).
+  set local role authenticated;
+  errado := pg_temp.vinc_chamar(f10, a, al, 'vinculo_projeto_removido', p, null, 'gestor');
+  com_papel_novo := pg_temp.vinc_chamar(f10, a, al, 'vinculo_projeto_removido', p, 'gestor', 'leitor');
+  certo := pg_temp.vinc_chamar(f10, a, al, 'vinculo_projeto_removido', p, null, 'leitor');
+  reset role;
+  select * into l from public.auditoria where acao = 'EVENTO' and depois->>'evento' = 'vinculo_projeto_removido';
+  insert into _test_results values (caso,
+    case when errado = '22023' and com_papel_novo = '22023' and certo = 'ok' and l.depois->>'papel_antes' = 'leitor' and not (l.depois ? 'papel') then 'PASS' else 'FAIL' end,
+    format('antes_errado=%s com_papel_novo=%s certo=%s depois=%s (esperado 22023, 22023, ok, só papel_antes)', errado, com_papel_novo, certo, l.depois));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C823 — recusas: projeto de outro cliente e projeto inexistente (42501); papel fora da lista, projeto ou papel ausentes,
+-- "incluir" quando o vínculo já existe, e parâmetros de vínculo em evento que não os aceita (22023).
+do $$
+declare caso constant text := 'C823_vinculo_recusas_de_projeto_papel_e_parametros';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; f10 constant uuid := '00000000-0000-0000-0000-0000000a0f10';
+  al constant uuid := '00000000-0000-0000-0000-0000000a0f11'; p constant uuid := '00000000-0000-0000-0000-000000000a10'; r text; antes int; depois int;
+begin
+  select count(*) into antes from public.auditoria where acao = 'EVENTO';
+  set local role authenticated;
+  r := 'projeto_de_B=' || pg_temp.vinc_chamar(f10, a, al, 'vinculo_projeto_incluido', '00000000-0000-0000-0000-000000000b20', 'gestor')
+    || ' projeto_inexistente=' || pg_temp.vinc_chamar(f10, a, al, 'vinculo_projeto_incluido', gen_random_uuid(), 'gestor')
+    || ' papel_invalido=' || pg_temp.vinc_chamar(f10, a, al, 'vinculo_projeto_incluido', p, 'chefe')
+    || ' sem_projeto=' || pg_temp.vinc_chamar(f10, a, al, 'vinculo_projeto_incluido', null, 'gestor')
+    || ' sem_papel=' || pg_temp.vinc_chamar(f10, a, al, 'vinculo_projeto_incluido', p, null)
+    || ' papel_antes_no_incluido=' || pg_temp.vinc_chamar(f10, a, al, 'vinculo_projeto_incluido', p, 'gestor', 'leitor')
+    || ' bloqueio_com_projeto=' || pg_temp.vinc_chamar(f10, a, al, 'usuario_bloqueado', p, 'gestor')
+    || ' bloqueio_com_papel_antes=' || pg_temp.vinc_chamar(f10, a, al, 'usuario_bloqueado', null, null, 'gestor');
+  reset role;
+  -- vínculo já existente: o alvo (ainda 'leitor' porque o teste não executa o efeito)
+  set local role authenticated;
+  r := r || ' incluir_com_vinculo_existente=' || pg_temp.vinc_chamar(f10, a, al, 'vinculo_projeto_incluido', p, 'gestor');
+  reset role;
+  select count(*) into depois from public.auditoria where acao = 'EVENTO';
+  insert into _test_results values (caso,
+    case when r = 'projeto_de_B=42501 projeto_inexistente=42501 papel_invalido=22023 sem_projeto=22023 sem_papel=22023 papel_antes_no_incluido=22023 bloqueio_com_projeto=22023 bloqueio_com_papel_antes=22023 incluir_com_vinculo_existente=22023'
+         and antes = depois then 'PASS' else 'FAIL' end,
+    format('%s linhas=%s>%s (esperado as recusas indicadas, nenhuma linha nova)', r, antes, depois));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C824 — quem chama: só o administrador do cliente (gestor f03, fiscal f06, leitor f05 recusados, 42501); alvo de outro
+-- cliente (f15) recusado (42501); nada é gravado.
+do $$
+declare caso constant text := 'C824_vinculo_so_o_admin_do_cliente_registra';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; al constant uuid := '00000000-0000-0000-0000-0000000a0f11';
+  p constant uuid := '00000000-0000-0000-0000-000000000a10'; r text; antes int; depois int;
+begin
+  select count(*) into antes from public.auditoria where acao = 'EVENTO';
+  set local role authenticated;
+  r := 'gestor=' || pg_temp.vinc_chamar('00000000-0000-0000-0000-0000000a0f03', a, al, 'vinculo_projeto_removido', p, null, 'leitor')
+    || ' fiscal=' || pg_temp.vinc_chamar('00000000-0000-0000-0000-0000000a0f06', a, al, 'vinculo_projeto_removido', p, null, 'leitor')
+    || ' leitor=' || pg_temp.vinc_chamar('00000000-0000-0000-0000-0000000a0f05', a, al, 'vinculo_projeto_removido', p, null, 'leitor')
+    || ' alvo_de_outro_cliente=' || pg_temp.vinc_chamar('00000000-0000-0000-0000-0000000a0f10', a, '00000000-0000-0000-0000-0000000a0f15', 'vinculo_projeto_incluido', p, 'gestor');
+  reset role;
+  select count(*) into depois from public.auditoria where acao = 'EVENTO';
+  insert into _test_results values (caso, case when r = 'gestor=42501 fiscal=42501 leitor=42501 alvo_de_outro_cliente=42501' and antes = depois then 'PASS' else 'FAIL' end,
+    format('%s linhas=%s>%s (esperado 42501 x4, sem linha nova)', r, antes, depois));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C825 — leitura da trilha: o administrador do cliente lê os 3 eventos de vínculo; gestor e administrador do outro cliente, 0.
+set local role authenticated;
+select pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f10', '00000000-0000-0000-0000-0000000000a1', $q$select count(*)::int from public.auditoria where acao = 'EVENTO' and depois->>'evento' like 'vinculo_projeto_%'$q$) as v_adm \gset
+select pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f03', '00000000-0000-0000-0000-0000000000a1', $q$select count(*)::int from public.auditoria where acao = 'EVENTO' and depois->>'evento' like 'vinculo_projeto_%'$q$) as v_gestor \gset
+select pg_temp.relat_conta('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2', $q$select count(*)::int from public.auditoria where acao = 'EVENTO' and depois->>'evento' like 'vinculo_projeto_%'$q$) as v_b \gset
+reset role;
+insert into _test_results values ('C825_vinculo_evento_so_o_admin_do_cliente_le',
+  case when :v_adm = 3 and :v_gestor = 0 and :v_b = 0 then 'PASS' else 'FAIL' end,
+  format('admin_cliente=%s gestor=%s cliente_b=%s (esperado 3, 0, 0)', :v_adm, :v_gestor, :v_b));
+
+-- C826 — a função continua UMA só (sem sobrecarga ambígua), só `authenticated` executa, e a chamada antiga de 3 argumentos
+-- segue valendo (link de senha, bloqueio).
+do $$
+declare caso constant text := 'C826_registrar_evento_acesso_uma_assinatura_e_chamada_antiga_vale';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; n int; v_anon boolean; v_auth boolean; r text;
+begin
+  select count(*) into n from pg_proc where proname = 'registrar_evento_acesso' and pronamespace = 'public'::regnamespace;
+  select has_function_privilege('anon', p.oid, 'execute'), has_function_privilege('authenticated', p.oid, 'execute') into v_anon, v_auth
+    from pg_proc p where p.proname = 'registrar_evento_acesso' and p.pronamespace = 'public'::regnamespace;
+  set local role authenticated;
+  r := pg_temp.evt_chamar('00000000-0000-0000-0000-0000000a0f10', a, '00000000-0000-0000-0000-0000000a0f11', 'link_senha_gerado', 'sem e-mail')
+    || ' ' || pg_temp.evt_chamar('00000000-0000-0000-0000-0000000a0f10', a, '00000000-0000-0000-0000-0000000a0f11', 'usuario_bloqueado');
+  reset role;
+  insert into _test_results values (caso, case when n = 1 and not v_anon and v_auth and r = 'ok ok' then 'PASS' else 'FAIL' end,
+    format('assinaturas=%s anon=%s authenticated=%s chamadas_antigas=%s (esperado 1, false, true, ok ok)', n, v_anon, v_auth, r));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset request.jwt.claims;
+reset role;
+delete from public.auditoria where acao = 'EVENTO';
+select set_config('request.headers', '{}', true);
 
 -- FIM-LEVA
 

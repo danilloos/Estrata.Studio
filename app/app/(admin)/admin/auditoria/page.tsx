@@ -5,7 +5,7 @@ import {
   listAutoresAuditoria,
   listEntidadesAuditadas,
 } from "@/lib/admin/queries";
-import { calcularDiff, descreverEvento } from "@/lib/admin/schema";
+import { calcularDiff, descreverEvento, descreverVinculo } from "@/lib/admin/schema";
 import { FUSO_PADRAO, formatTimestamp } from "@/lib/domain/format";
 import { getAdminContext } from "@/lib/admin/queries";
 import { filtroDeAuditoria, queryDeAuditoria, type AuditoriaParams } from "@/lib/admin/auditoria_filtro";
@@ -148,6 +148,7 @@ export default async function AdminAuditoriaPage(
         )}
         {linhas.map((l) => {
           const evento = l.acao === "EVENTO" ? descreverEvento(l.depois) : null;
+          const vinculo = evento ? descreverVinculo(l.autor_nome, l.depois) : null;
           const diffs = evento ? [] : calcularDiff(l.antes, l.depois);
           return (
             <div key={l.id} className="rounded-sm bg-paper data-border px-4 py-3">
@@ -170,7 +171,8 @@ export default async function AdminAuditoriaPage(
               {evento && (
                 <div className="mt-2 pl-1 text-app-body text-forest-ink" data-evento-acesso>
                   <span className="font-medium">{evento.titulo}</span>
-                  {evento.alvo && <span> para {evento.alvo}</span>}
+                  {evento.alvo && !vinculo && <span> para {evento.alvo}</span>}
+                  {vinculo && <p className="text-app-cell text-forest-ink" data-evento-vinculo>{vinculo}</p>}
                   {evento.justificativa && (
                     <p className="text-app-cell text-lichen">Justificativa: {evento.justificativa}</p>
                   )}

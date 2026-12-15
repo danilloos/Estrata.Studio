@@ -109,20 +109,45 @@ async function buscarUsuarioParaNotificacao(
  */
 async function registrarEventoAntes(
   userId: string,
-  evento: "usuario_bloqueado" | "usuario_desbloqueado" | "convite_revogado",
+  evento:
+    | "usuario_bloqueado"
+    | "usuario_desbloqueado"
+    | "convite_revogado"
+    | "vinculo_projeto_incluido"
+    | "vinculo_projeto_papel_alterado"
+    | "vinculo_projeto_removido",
   justificativa: string | null,
-  rotulo: string
+  rotulo: string,
+  vinculo?: { projeto: string; papel?: string; papelAntes?: string }
 ): Promise<AdminActionState | null> {
   const supabase = await createServerClient();
   const { error } = await supabase.rpc("registrar_evento_acesso", {
     p_alvo: userId,
     p_evento: evento,
     p_justificativa: justificativa,
+    ...(vinculo
+      ? {
+          p_projeto: vinculo.projeto,
+          ...(vinculo.papel ? { p_papel: vinculo.papel } : {}),
+          ...(vinculo.papelAntes ? { p_papel_antes: vinculo.papelAntes } : {}),
+        }
+      : {}),
   });
   if (!error) return null;
   if (classificarErroBanco(error) === "rls") return NEGADO;
   logger.error({ code: error.code }, `[admin.${rotulo}] registro`);
   return { ok: false, error: "Não foi possível registrar a ação na trilha. Nada foi alterado; tente de novo." };
+}
+
+/** Papel atual do usuário num projeto (lido pelo dono do banco), ou null se não há vínculo. */
+async function papelNoProjeto(userId: string, projetoId: string): Promise<string | null> {
+  const { data } = await createAdminClient()
+    .from("projeto_membership")
+    .select("role")
+    .eq("user_id", userId)
+    .eq("projeto_id", projetoId)
+    .maybeSingle();
+  return (data?.role as string | undefined) ?? null;
 }
 
 export async function salvarUsuarioAction(
@@ -258,6 +283,18 @@ export async function salvarMembershipAction(
   const alvo = await buscarUsuarioParaNotificacao(userId);
 
   const admin = createAdminClient();
+  // 0190: o evento com o autor vai ANTES do efeito; o tipo depende do vínculo que existe agora. Mesmo papel = nada muda.
+  const papelAtual = await papelNoProjeto(userId, parsed.data.projeto_id);
+  if (papelAtual !== parsed.data.role) {
+    const recusa = await registrarEventoAntes(
+      userId,
+      papelAtual ? "vinculo_projeto_papel_alterado" : "vinculo_projeto_incluido",
+      null,
+      "salvarMembershipAction",
+      { projeto: parsed.data.projeto_id, papel: parsed.data.role, ...(papelAtual ? { papelAntes: papelAtual } : {}) }
+    );
+    if (recusa) return recusa;
+  }
   const { error } = await admin.from("projeto_membership").upsert(
     {
       user_id: userId,
@@ -303,6 +340,15 @@ export async function removerMembershipAction(
   if (!projeto) return NEGADO;
 
   const admin = createAdminClient();
+  // 0190: evento com o autor ANTES de apagar, com o papel que o usuário tinha (sem vínculo, não há o que registrar).
+  const papelAtual = await papelNoProjeto(userId, projetoId);
+  if (papelAtual) {
+    const recusa = await registrarEventoAntes(userId, "vinculo_projeto_removido", null, "removerMembershipAction", {
+      projeto: projetoId,
+      papelAntes: papelAtual,
+    });
+    if (recusa) return recusa;
+  }
   const { error } = await admin
     .from("projeto_membership")
     .delete()
@@ -376,6 +422,15 @@ export async function convidarUsuarioAction(
   const link = await gerarLinkConvite(conta.userId);
   if (!link.ok) {
     return { ok: false, error: "Usuário criado, mas falhou ao gerar o link de convite." };
+  }
+
+  // 0190: o primeiro vínculo do convite também deixa o autor na trilha, ANTES de gravar.
+  const recusaVinculo = await registrarEventoAntes(conta.userId, "vinculo_projeto_incluido", null, "convidarUsuarioAction", {
+    projeto: parsed.data.projeto_id,
+    papel: parsed.data.role,
+  });
+  if (recusaVinculo) {
+    return { ok: false, error: "Usuário criado, mas não foi possível registrar nem gravar o vínculo com o projeto. Vincule pelo cadastro do usuário." };
   }
 
   const { error: membershipError } = await admin.from("projeto_membership").upsert(

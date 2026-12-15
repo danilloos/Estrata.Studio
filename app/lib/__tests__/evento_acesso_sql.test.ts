@@ -28,7 +28,9 @@ describe("registrar_evento_acesso (0181)", () => {
   });
 
   it("não recebe autor nem cliente: os dois saem da sessão e do alvo", () => {
-    expect(corpo).toMatch(/\(p_alvo uuid, p_evento text, p_justificativa text default null\)/);
+    // 0190: três parâmetros TIPADOS de vínculo (projeto, papel, papel anterior); nenhum autor, nenhum cliente, nenhum texto livre novo.
+    expect(corpo).toMatch(/\(\s*p_alvo uuid,\s*p_evento text,\s*p_justificativa text default null,\s*p_projeto uuid default null,\s*p_papel text default null,\s*p_papel_antes text default null\)/);
+    expect(corpo).not.toMatch(/\bp_(autor|user|tenant)\b/i);
     expect(corpo).toContain("v_uid uuid := auth.uid()");
     expect(corpo).toMatch(/insert into public\.auditoria \(tenant_id, user_id, acao, entidade_tipo, entidade_id, depois\)\s*values \(v_tenant, v_uid, 'EVENTO', 'app_user', p_alvo,/);
     expect(corpo).toContain("v_tenant := public.current_tenant_id()");
@@ -46,6 +48,15 @@ describe("registrar_evento_acesso (0181)", () => {
     const tipos = [...lista.matchAll(/'([^']+)'/g)].map((m) => m[1]);
     expect(tipos).toEqual([...EVENTOS_ACESSO]);
     for (const t of EVENTOS_ACESSO) expect(EVENTO_ACESSO_LABEL[t]).toBeTruthy();
+  });
+
+  it("dados de vínculo: papéis conferidos contra o enum, projeto do cliente de quem chama, vínculo atual conferido", () => {
+    expect(corpo).toContain("enum_range(null::public.user_role)");
+    expect(corpo).toMatch(/p\.tenant_id = v_tenant/);
+    expect(corpo).toMatch(/from public\.projeto_membership pm where pm\.user_id = p_alvo and pm\.projeto_id = p_projeto/);
+    expect(corpo).toContain("este tipo de evento não aceita dados de vínculo");
+    expect(sql).toMatch(/drop function if exists public\.registrar_evento_acesso\(uuid, text, text\)/);
+    expect(sql).toMatch(/revoke all on function public\.registrar_evento_acesso\(uuid, text, text, uuid, text, text\) from public, anon/);
   });
 
   it("grava só evento, alvo_nome e justificativa (nada de token, link ou e-mail) e não mexe em outras linhas da trilha", () => {

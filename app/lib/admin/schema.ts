@@ -597,13 +597,24 @@ export type AuditoriaAcao = "INSERT" | "UPDATE" | "DELETE" | "EVENTO";
  * Tipos de evento de acesso da trilha — a MESMA lista de `registrar_evento_acesso` (0181; teste de paridade em
  * `lib/__tests__/evento_acesso_sql.test.ts`). Evento novo: tipo na função SQL, aqui e o rótulo abaixo.
  */
-export const EVENTOS_ACESSO = ["link_senha_gerado", "usuario_bloqueado", "usuario_desbloqueado", "convite_revogado"] as const;
+export const EVENTOS_ACESSO = [
+  "link_senha_gerado",
+  "usuario_bloqueado",
+  "usuario_desbloqueado",
+  "convite_revogado",
+  "vinculo_projeto_incluido",
+  "vinculo_projeto_papel_alterado",
+  "vinculo_projeto_removido",
+] as const;
 export type EventoAcesso = (typeof EVENTOS_ACESSO)[number];
 export const EVENTO_ACESSO_LABEL: Record<EventoAcesso, string> = {
   link_senha_gerado: "Link de nova senha gerado",
   usuario_bloqueado: "Acesso do usuário bloqueado",
   usuario_desbloqueado: "Acesso do usuário liberado",
   convite_revogado: "Convite revogado",
+  vinculo_projeto_incluido: "Usuário incluído em um projeto",
+  vinculo_projeto_papel_alterado: "Papel do usuário em um projeto alterado",
+  vinculo_projeto_removido: "Usuário retirado de um projeto",
 };
 
 /** O que a tela mostra de uma linha `EVENTO`: título legível, nome do alvo e justificativa (se houver). */
@@ -619,6 +630,31 @@ export function descreverEvento(depois: Record<string, unknown> | null): {
     alvo: texto(depois?.alvo_nome),
     justificativa: texto(depois?.justificativa),
   };
+}
+
+/**
+ * Frase legível dos eventos de vínculo usuário × projeto (0190), com o autor da linha. `null` para os demais eventos ou
+ * quando faltam os dados. Os papéis aparecem pelo rótulo de `ROLE_LABEL`.
+ */
+export function descreverVinculo(autor: string | null, depois: Record<string, unknown> | null): string | null {
+  const texto = (v: unknown) => (typeof v === "string" && v ? v : null);
+  const papel = (v: unknown) => {
+    const t = texto(v);
+    return t ? (ROLE_LABEL[t as UserRole] ?? t) : null;
+  };
+  const evento = texto(depois?.evento);
+  const alvo = texto(depois?.alvo_nome);
+  const projeto = texto(depois?.projeto_nome);
+  if (!evento || !alvo || !projeto) return null;
+  const quem = autor ?? "Alguém";
+  const novo = papel(depois?.papel);
+  const antigo = papel(depois?.papel_antes);
+  if (evento === "vinculo_projeto_incluido" && novo) return `${quem} incluiu ${alvo} no projeto ${projeto} como ${novo}`;
+  if (evento === "vinculo_projeto_papel_alterado" && novo && antigo)
+    return `${quem} mudou o papel de ${alvo} no projeto ${projeto} de ${antigo} para ${novo}`;
+  if (evento === "vinculo_projeto_removido" && antigo)
+    return `${quem} retirou ${alvo} do projeto ${projeto} (tinha o papel ${antigo})`;
+  return null;
 }
 
 export interface AuditoriaRow {
