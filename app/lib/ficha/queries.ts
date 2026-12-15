@@ -30,6 +30,7 @@ import type {
   FichaVersaoRow,
 } from "./schema";
 import { fichaToBadgeStatus, FICHA_STATUS_TERMINAIS } from "./status";
+import type { FichaDecisaoRow } from "./decisao";
 import type { FichaFamilia } from "./schema";
 import { FICHA_CATALOG } from "@/lib/domain/ficha_catalogo";
 import { camposObrigatoriosVazios, getSpec } from "@/lib/domain/ficha_catalogo/_helpers";
@@ -298,6 +299,60 @@ export async function listVersoesByFichaId(
     alterado_em: r.alterado_em as string,
     motivo: (r.motivo as string | null) ?? null,
   }));
+}
+
+// ----------------------------------------------------------------------------
+// DECISÕES — listDecisoesByFichaId (0182_ficha_decisao)
+// ----------------------------------------------------------------------------
+
+/**
+ * Histórico de decisões da ficha (cada mudança de status, com autor, instante e justificativa), do mais antigo
+ * para o mais novo, e o instante em que o registro começou (`ficha_decisao_desde()`).
+ *
+ * A RLS de `ficha_decisao` (política da ficha + `so_quem_ve_relatorios`) decide quem lê; fiscal da usina e apontador
+ * recebem lista vazia. O nome do autor só vem se `app_user` deixar quem lê ver aquele usuário; senão fica nulo e
+ * a tela mostra rótulo neutro (nenhum e-mail sai daqui). Falha de leitura → lista vazia, sem lançar.
+ */
+export async function listDecisoesByFichaId(
+  fichaId: string
+): Promise<{ decisoes: FichaDecisaoRow[]; desde: string | null }> {
+  const supabase = await createServerClient();
+
+  const { data, error } = await supabase
+    .from("ficha_decisao")
+    .select("id, de_status, para_status, justificativa, feito_por, origem, feito_em")
+    .eq("ficha_id", fichaId)
+    .order("feito_em", { ascending: true });
+
+  if (error) {
+    logger.warn({ err: error }, "[ficha.listDecisoesByFichaId]");
+    return { decisoes: [], desde: null };
+  }
+
+  const ids = [...new Set((data ?? []).map((r) => r.feito_por as string | null).filter((x): x is string => !!x))];
+  const nomes = new Map<string, string>();
+  if (ids.length > 0) {
+    const { data: usuarios, error: erroNomes } = await supabase.from("app_user").select("id, nome").in("id", ids);
+    if (erroNomes) logger.warn({ err: erroNomes }, "[ficha.listDecisoesByFichaId.nomes]");
+    for (const u of usuarios ?? []) if (u.nome) nomes.set(u.id as string, u.nome as string);
+  }
+
+  const { data: desde, error: erroDesde } = await supabase.rpc("ficha_decisao_desde");
+  if (erroDesde) logger.warn({ err: erroDesde }, "[ficha.listDecisoesByFichaId.desde]");
+
+  return {
+    decisoes: (data ?? []).map((r) => ({
+      id: r.id as string,
+      de_status: r.de_status as string,
+      para_status: r.para_status as string,
+      justificativa: (r.justificativa as string | null) ?? null,
+      feito_por: (r.feito_por as string | null) ?? null,
+      feito_por_nome: nomes.get(r.feito_por as string) ?? null,
+      origem: r.origem as FichaDecisaoRow["origem"],
+      feito_em: r.feito_em as string,
+    })),
+    desde: typeof desde === "string" ? desde : null,
+  };
 }
 
 // ----------------------------------------------------------------------------
