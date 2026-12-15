@@ -63,7 +63,7 @@ describe("aviso junto de um FormPanel aberto", () => {
     await act(async () => {
       await new Promise((r) => setTimeout(r, 30));
     });
-    expect(screen.getByTestId("aviso-sessao-expirada")).toHaveFocus();
+    expect(screen.getByRole("link", { name: "Entrar de novo" })).toHaveFocus();
   });
 
   it("clicar no botão do aviso não fecha o painel (o digitado fica) e o botão tem pointer-events ativo", async () => {

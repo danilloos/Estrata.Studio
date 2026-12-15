@@ -18,11 +18,17 @@ export function urlLoginDeVolta(caminho: string, busca: string): string {
 /**
  * Aviso persistente de sessão expirada, para qualquer tela autenticada.
  * Não fecha sozinho e não mexe na tela de baixo: o que a pessoa digitou fica
- * onde está (não foi salvo). Anunciado por leitor de tela (`role="alert"`),
- * recebe o foco ao aparecer; o botão é um link comum, alcançável com Tab.
+ * onde está (não foi salvo). Anunciado por leitor de tela (`role="alert"`: o
+ * aviso entra na página e é lido; fica `alert` e não `alertdialog` porque não
+ * é um diálogo que o app abre e fecha, e assim mantém o que já foi testado).
+ * O foco vai para o botão "Entrar de novo" (link) e fica preso nele enquanto o
+ * aviso existe. Consequência: só com o teclado não dá para entrar nos campos do
+ * painel de trás (para copiar o que digitou); com o mouse o texto segue visível
+ * e selecionável, e o painel rola.
  */
 export function AvisoSessaoExpirada() {
   const ref = useRef<HTMLDivElement>(null);
+  const botaoRef = useRef<HTMLAnchorElement>(null);
   const [pronto, setPronto] = useState(false);
 
   // O aviso vai para o `body` (portal), fora de qualquer painel, e usa a camada
@@ -40,10 +46,39 @@ export function AvisoSessaoExpirada() {
     const parar = (e: Event) => e.stopPropagation();
     const eventos = ["pointerdown", "mousedown", "touchstart", "focusin"] as const;
     for (const ev of eventos) el.addEventListener(ev, parar);
-    (document.activeElement as HTMLElement | null)?.blur?.();
-    el.focus();
+
+    const botao = botaoRef.current;
+    const irParaBotao = () => {
+      if (!botao || document.activeElement === botao) return;
+      // `blur()` antes: o `focusout` com destino fora do painel é o que a armadilha de foco desfaz.
+      (document.activeElement as HTMLElement | null)?.blur?.();
+      botao.focus();
+    };
+    irParaBotao();
+
+    // Teclado: o aviso tem um só elemento acionável e prende o foco nele. Tab e Shift+Tab (de
+    // qualquer ponto da tela, inclusive de dentro do painel) voltam ao botão; Enter e Esc fora do
+    // aviso não chegam ao painel de trás (Enter reenviaria o formulário; Esc fecharia o painel e
+    // perderia o digitado). Registrado na fase de captura da `window`, antes do Radix, que ouve
+    // o `document`. Espaço no botão ativa o link (um <a> só reage a Enter).
+    const aoTeclar = (e: KeyboardEvent) => {
+      const dentro = e.target instanceof Node && el.contains(e.target);
+      if (e.key === "Tab") {
+        e.preventDefault();
+        e.stopPropagation();
+        irParaBotao();
+      } else if (!dentro && (e.key === "Enter" || e.key === "Escape")) {
+        e.preventDefault();
+        e.stopPropagation();
+      } else if (dentro && e.key === " " && e.target === botao) {
+        e.preventDefault();
+        botao.click();
+      }
+    };
+    window.addEventListener("keydown", aoTeclar, true);
     return () => {
       for (const ev of eventos) el.removeEventListener(ev, parar);
+      window.removeEventListener("keydown", aoTeclar, true);
     };
   }, [pronto]);
 
@@ -68,6 +103,7 @@ export function AvisoSessaoExpirada() {
         </p>
       </div>
       <a
+        ref={botaoRef}
         href={typeof window === "undefined" ? urlLoginDeVolta("/home", "") : urlLoginDeVolta(window.location.pathname, window.location.search)}
         className="btn btn-fill btn-sm"
       >

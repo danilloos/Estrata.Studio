@@ -24,9 +24,9 @@ describe("AvisoSessaoExpirada", () => {
     expect(aviso).toHaveTextContent("O que você digitou nesta tela não foi salvo.");
   });
 
-  it("recebe o foco ao aparecer", () => {
+  it("o foco vai para o botão 'Entrar de novo' ao aparecer (mudança de propósito: antes ia para a caixa)", () => {
     render(<AvisoSessaoExpirada />);
-    expect(screen.getByRole("alert")).toHaveFocus();
+    expect(screen.getByRole("link", { name: "Entrar de novo" })).toHaveFocus();
   });
 
   it("tem o botão 'Entrar de novo', alcançável por teclado, que leva ao login e volta para esta tela", () => {
