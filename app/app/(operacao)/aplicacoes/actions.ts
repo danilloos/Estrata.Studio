@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireUser, requireActiveObra, podeEscrever, SO_CONSULTA } from "@/lib/auth";
+import { requireUser, requireActiveObra, podeEscrever, podeRegistrarAplicacao, SO_CONSULTA } from "@/lib/auth";
 import {
   APLICACAO_FORM_SCHEMA,
   buildAplicacaoInsert,
@@ -48,7 +48,7 @@ export async function createAplicacaoAction(
   // 1. Contexto server-side
   await requireUser();
   const obraId = await requireActiveObra();
-  if (!(await podeEscrever())) return { ok: false, error: SO_CONSULTA };
+  if (!(await podeRegistrarAplicacao())) return { ok: false, error: SO_CONSULTA };
 
   // 2. Extrai valores do FormData (parse compartilhado com /api/sync — T-60)
   const raw = parseAplicacaoRaw(formData);

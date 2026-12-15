@@ -1,4 +1,4 @@
-import { getActiveObraContext, podeEscrever, SO_CONSULTA } from "@/lib/auth";
+import { getActiveObraContext, podeRegistrarAplicacao, SO_CONSULTA } from "@/lib/auth";
 import { listUsinas } from "@/lib/usina/queries";
 import { listLotesForAplicacaoSelect, listPeriodosParaAplicacao } from "@/lib/trecho/aplicacao/queries";
 import { AplicacaoCampoWizard } from "../AplicacaoCampoWizard";
@@ -21,7 +21,7 @@ export default async function CampoAplicarPage(
       ? searchParams.loteId
       : undefined;
 
-  if (!(await podeEscrever(obraId))) {
+  if (!(await podeRegistrarAplicacao(obraId))) {
     return (
       <div className="p-4 max-w-[560px] mx-auto">
         <p className="rounded-lg border border-subtle bg-paper p-4 text-app-body text-lichen" data-testid="so-consulta">
