@@ -357,6 +357,17 @@ describe("dataLocalExibicao", () => {
   });
 });
 
+describe("descreverCarta — aviso de poucos resultados", () => {
+  const base = { rotuloParametro: "X", unidade: "%", valores: [1, 2], foraControle: 0, foraEspecificacao: 0, distantes: 0, casas: 2 };
+  it("repete o aviso na descrição para leitor de tela", () => {
+    const t = descreverCarta({ ...base, aviso: "Poucos resultados (2 de 20): limites de controle provisórios." });
+    expect(t).toContain("Poucos resultados (2 de 20): limites de controle provisórios.");
+  });
+  it("sem aviso, nada é acrescentado", () => {
+    expect(descreverCarta(base)).not.toContain("Poucos resultados");
+  });
+});
+
 describe("descreverCarta", () => {
   it("resume quantidade, faixa e pontos fora, para leitor de tela", () => {
     const t = descreverCarta({

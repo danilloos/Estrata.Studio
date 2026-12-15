@@ -5,7 +5,15 @@ import {
   detectarPontosFora,
   classificarCpk,
   MIN_AMOSTRAS_CEP,
+  MIN_AMOSTRAS_LIMITES_FIRMES,
 } from "../stats";
+
+describe("cep/stats — MIN_AMOSTRAS_LIMITES_FIRMES", () => {
+  it("abaixo de 20 resultados os limites de controle são provisórios (decisão do dono)", () => {
+    expect(MIN_AMOSTRAS_LIMITES_FIRMES).toBe(20);
+    expect(MIN_AMOSTRAS_LIMITES_FIRMES).toBeGreaterThan(MIN_AMOSTRAS_CEP);
+  });
+});
 
 describe("cep/stats — MIN_AMOSTRAS_CEP", () => {
   it("o desvio amostral (n−1) exige ao menos 2 resultados", () => {

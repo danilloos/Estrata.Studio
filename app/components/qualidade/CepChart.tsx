@@ -16,7 +16,7 @@ import {
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import type { CepSeriesData } from "@/lib/cep/series";
-import { MIN_AMOSTRAS_CEP } from "@/lib/cep/stats";
+import { MIN_AMOSTRAS_CEP, MIN_AMOSTRAS_LIMITES_FIRMES } from "@/lib/cep/stats";
 import {
   fundirLinhas,
   comUnidade,
@@ -244,6 +244,12 @@ function ChartBody({ data }: { data: CepSeriesData }) {
   const aoRedimensionar = useCallback((w: number) => setLargura(w), []);
   const estreito = largura < LARGURA_ESTREITA;
 
+  // Decisão do dono: a regra dos 3σ não muda; com poucos resultados a tela avisa que os limites são provisórios.
+  const aviso =
+    data.n < MIN_AMOSTRAS_LIMITES_FIRMES
+      ? `Poucos resultados (${data.n} de ${MIN_AMOSTRAS_LIMITES_FIRMES}): limites de controle provisórios.`
+      : null;
+
   const { pontos, linhas, eixo, resumo, distantes, temSpec } = useMemo(() => {
     const idxDistantes = new Set(valoresDistantes(data.pontos.map((p) => p.valor)));
     const pts: PontoDesenho[] = data.pontos.map((p, i) => ({
@@ -274,9 +280,10 @@ function ChartBody({ data }: { data: CepSeriesData }) {
         foraEspecificacao: pts.filter((p) => p.situacao === "fora_especificacao" || p.situacao === "fora_ambos").length,
         distantes: idxDistantes.size,
         casas: ex.casas,
+        aviso: aviso ?? undefined,
       }),
     };
-  }, [data]);
+  }, [data, aviso]);
 
   const fmt = (v: number) => comUnidade(v, eixo.casas, data.unidade);
 
@@ -306,6 +313,8 @@ function ChartBody({ data }: { data: CepSeriesData }) {
         <Stat label="UCL (μ+3σ)" value={formatarValorTooltip(data.ucl)} />
         <Stat label="LCL (μ−3σ)" value={formatarValorTooltip(data.lcl)} />
       </div>
+
+      {aviso && <AvisoPoucos texto={aviso} testId="cep-aviso-poucos" />}
 
       <div className="h-72 w-full" data-testid="cep-chart-canvas" role="img" aria-label={resumo}>
         <ResponsiveContainer width="100%" height="100%" onResize={aoRedimensionar}>
@@ -396,13 +405,13 @@ function ChartBody({ data }: { data: CepSeriesData }) {
         </ResponsiveContainer>
       </div>
 
-      <Legenda linhas={linhas} fmt={fmt} temSpec={temSpec} distantes={distantes} />
+      <Legenda linhas={linhas} fmt={fmt} temSpec={temSpec} distantes={distantes} provisorio={aviso !== null} />
 
       <p className="text-app-label text-lichen mt-2">
         {data.n} amostra(s) · Especificação: {textoEspecificacao(data, eixo.casas)}
       </p>
 
-      <TabelaEquivalente pontos={pontos} casas={eixo.casas} unidade={data.unidade} />
+      <TabelaEquivalente pontos={pontos} casas={eixo.casas} unidade={data.unidade} aviso={aviso} />
     </div>
   );
 }
@@ -422,11 +431,13 @@ function Legenda({
   fmt,
   temSpec,
   distantes,
+  provisorio,
 }: {
   linhas: LinhaReferencia[];
   fmt: (v: number) => string;
   temSpec: boolean;
   distantes: number;
+  provisorio: boolean;
 }) {
   const tiposPonto: SituacaoPonto[] = temSpec
     ? ["dentro", "fora_controle", "fora_especificacao"]
@@ -448,7 +459,8 @@ function Legenda({
               />
             </svg>
             <span>
-              {l.descricao}: <span className="font-mono tabular-nums font-semibold">{fmt(l.valor)}</span>
+              {l.descricao}
+              {provisorio && (l.chave === "ucl" || l.chave === "lcl") ? " — provisório" : ""}: <span className="font-mono tabular-nums font-semibold">{fmt(l.valor)}</span>
             </span>
           </li>
         ))}
@@ -475,20 +487,39 @@ function Legenda({
   );
 }
 
+/** Aviso de poucos resultados: ícone + texto, nos tokens de atenção já usados pelo StatusBadge. */
+function AvisoPoucos({ texto, testId }: { texto: string; testId: string }) {
+  return (
+    <p
+      className="flex items-start gap-2 rounded-md px-3 py-2 mb-3 bg-status-warn-bg text-status-warn-text text-app-body"
+      data-testid={testId}
+    >
+      <svg width={16} height={16} viewBox="0 0 16 16" aria-hidden="true" className="shrink-0 mt-0.5">
+        <path d="M8 1.5 15 14H1L8 1.5Z" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinejoin="round" />
+        <path d="M8 6v3.5M8 11.5v.5" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" />
+      </svg>
+      <span>{texto}</span>
+    </p>
+  );
+}
+
 function TabelaEquivalente({
   pontos,
   casas,
   unidade,
+  aviso,
 }: {
   pontos: PontoDesenho[];
   casas: number;
   unidade: string;
+  aviso: string | null;
 }) {
   return (
     <details className="mt-3" data-testid="cep-tabela">
       <summary className="cursor-pointer text-app-body font-semibold text-forest-ink min-h-11 flex items-center">
         Ver dados em tabela
       </summary>
+      {aviso && <AvisoPoucos texto={aviso} testId="cep-aviso-poucos-tabela" />}
       <div className="overflow-x-auto">
         <table className="w-full text-app-label">
           <caption className="sr-only">Resultados da carta de controle, do mais antigo ao mais recente</caption>

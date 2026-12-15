@@ -465,3 +465,53 @@ describe("CepChart — rótulos das linhas sem sobreposição (r10)", () => {
     expect(screen.getByRole("img").getAttribute("aria-label")).toContain("1 fora dos limites de controle");
   });
 });
+
+describe("CepChart — aviso de poucos resultados (decisão do dono: limites provisórios abaixo de 20)", () => {
+  beforeEach(() => {
+    larguraMock = 600;
+  });
+  const serie = (n: number) => {
+    const ps = Array.from({ length: n }, (_, indice) => ({
+      data: `2026-08-${String((indice % 28) + 1).padStart(2, "0")}T12:00:00Z`,
+      valor: 99 + (indice % 3) * 0.2,
+      foraControle: false,
+      indice,
+      fichaId: null,
+      fichaCodigo: null,
+    }));
+    return seriesFixture({ pontos: ps, n });
+  };
+  const montar = (n: number) =>
+    render(<CepChart data={serie(n)} parametroAtivo="grau_compactacao" parametros={PARAMETROS} onParametroChange={vi.fn()} />);
+
+  for (const n of [2, 8, 19]) {
+    it(`n = ${n}: aviso com texto e ícone, o número certo, na descrição para leitor de tela e acima da tabela`, () => {
+      montar(n);
+      const aviso = screen.getByTestId("cep-aviso-poucos");
+      expect(aviso.textContent).toContain(`Poucos resultados (${n} de 20): limites de controle provisórios.`);
+      expect(aviso.querySelector("svg")).not.toBeNull(); // ícone: não é só cor
+      expect(screen.getByRole("img").getAttribute("aria-label")).toContain(`Poucos resultados (${n} de 20)`);
+      const tabela = screen.getByTestId("cep-tabela");
+      expect(within(tabela).getByTestId("cep-aviso-poucos-tabela").textContent).toContain(`Poucos resultados (${n} de 20)`);
+      // Legenda das linhas de controle marca "provisório".
+      expect(screen.getByTestId("cep-legenda").textContent).toContain("Limite superior de controle (UCL = média + 3σ) — provisório");
+    });
+  }
+
+  for (const n of [20, 30]) {
+    it(`n = ${n}: nenhum aviso, em lugar nenhum`, () => {
+      montar(n);
+      expect(screen.queryByTestId("cep-aviso-poucos")).toBeNull();
+      expect(screen.queryByTestId("cep-aviso-poucos-tabela")).toBeNull();
+      expect(screen.getByRole("img").getAttribute("aria-label")).not.toContain("Poucos resultados");
+      expect(screen.getByTestId("cep-legenda").textContent).not.toContain("provisório");
+    });
+  }
+
+  it("a marca de fora da especificação não muda com o aviso", () => {
+    const s = serie(8);
+    s.pontos[3] = { ...s.pontos[3], valor: 103 };
+    render(<CepChart data={s} parametroAtivo="grau_compactacao" parametros={PARAMETROS} onParametroChange={vi.fn()} />);
+    expect(screen.getByTestId("cep-tabela").textContent).toContain("Fora da especificação");
+  });
+});

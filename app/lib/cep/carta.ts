@@ -288,6 +288,8 @@ export function descreverCarta(a: {
   foraEspecificacao: number;
   distantes: number;
   casas: number;
+  /** Aviso de poucos resultados (limites provisórios), repetido para leitor de tela. */
+  aviso?: string;
 }): string {
   const n = a.valores.length;
   const partes = [`Carta de controle de ${a.rotuloParametro}: ${n} ${n === 1 ? "resultado" : "resultados"}`];
@@ -306,5 +308,6 @@ export function descreverCarta(a: {
     partes.push(
       `Atenção: ${a.distantes} ${a.distantes === 1 ? "valor muito distante dos demais" : "valores muito distantes dos demais"}, mantido${a.distantes === 1 ? "" : "s"} no gráfico.`
     );
+  if (a.aviso) partes.push(a.aviso);
   return partes.join(" ");
 }
