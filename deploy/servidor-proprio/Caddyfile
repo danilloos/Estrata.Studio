@@ -4,6 +4,8 @@
 # local e emite o certificado sozinho; o navegador avisa que não confia (esperado, aceite o aviso uma vez).
 # Domínio real: aponte o DNS dos dois nomes para este servidor, deixe as portas 80 e 443 abertas e ponha os nomes no
 # .env. O Caddy obtém e renova o certificado (Let's Encrypt) sozinho. Veja docs/instalacao.md.
+# Rede local sem domínio: nomes .internal (ou .local) também recebem certificado interno do Caddy; cada computador
+# precisa confiar na autoridade (root.crt). Veja "Rede local sem domínio" em docs/instalacao.md.
 {
 	https_port {$PROXY_PORTA:443}
 	# Sem painel de administração fora do contêiner (o healthcheck lê só de dentro).

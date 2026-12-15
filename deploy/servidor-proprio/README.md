@@ -60,11 +60,15 @@ Todos os comandos rodam nesta pasta (`deploy/servidor-proprio/`).
 
 Para parar: `docker compose down` (os dados ficam nos volumes). Para apagar tudo, inclusive os dados: `docker compose down -v`.
 
+## Rede local sem domínio
+
+Servidor na rede da empresa, acessado de outros computadores, sem nome de DNS público: use nomes `.internal`, por exemplo `./scripts/gerar-env.sh --dominio app.exemplo.internal --arquivos arquivos.exemplo.internal --bind 192.0.2.10`. O gerador preenche `CA_EXTRA`. Cada computador precisa de uma linha no `hosts` e do certificado raiz do proxy instalado, e o firewall do servidor precisa liberar as portas 443 e 80. Passo a passo: [`docs/instalacao.md`](../../docs/instalacao.md), seção "Rede local sem domínio".
+
 ## Domínio real
 
 1. Aponte o DNS de dois nomes para o servidor, por exemplo `app.empresa.com.br` e `arquivos.empresa.com.br`.
 2. Deixe as portas 80 e 443 abertas para a internet (o Let's Encrypt precisa delas).
-3. Gere o `.env` com os nomes: `./scripts/gerar-env.sh --dominio app.empresa.com.br --arquivos arquivos.empresa.com.br` (ou ajuste `APP_HOST`, `ARQUIVOS_HOST`, `APP_URL`, `ARQUIVOS_URL` e deixe `CA_EXTRA` vazio).
+3. Gere o `.env` com os nomes: `./scripts/gerar-env.sh --dominio app.empresa.com.br --arquivos arquivos.empresa.com.br` (ou ajuste `APP_HOST`, `ARQUIVOS_HOST`, `APP_URL`, `ARQUIVOS_URL` e deixe `CA_EXTRA` vazio; vale só para domínio público).
 4. `docker compose up -d --build`. O Caddy obtém e renova os certificados sozinho.
 
 `APP_URL` é gravado no aplicativo na hora da construção: se mudar o endereço, reconstrua (`docker compose up -d --build app`).
@@ -76,6 +80,7 @@ Para parar: `docker compose down` (os dados ficam nos volumes). Para apagar tudo
 | `docker-compose.yml` | a pilha |
 | `.env.exemplo` | modelo do `.env` (só nomes e valores de exemplo) |
 | `scripts/gerar-env.sh` | gera o `.env` com segredos aleatórios |
+| `scripts/backup.sh` | cópia diária cifrada com `age` (banco e arquivos, sem o `.env`); veja [`docs/backup.md`](../../docs/backup.md), seção 5 |
 | `scripts/migrar.sh`, `scripts/papeis.sql` | migrations do produto e papéis do banco (rodam no serviço `migrar`) |
 | `scripts/criar-bucket.sh` | cria o bucket de arquivos (serviço `arquivos_init`) |
 | `Caddyfile` | proxy com TLS |
