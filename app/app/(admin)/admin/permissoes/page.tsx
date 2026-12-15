@@ -59,6 +59,12 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
     acao: "Registrar aplicação (só criar; editar e apagar seguem de quem escreve na obra)",
     permitido: Object.fromEntries(PAPEIS_REGISTRAR_APLICACAO.map((r) => [r, true])),
   },
+  // 0189: foto de campo da aplicação (pode_anexar_foto_aplicacao). Quem escreve na obra anexa em qualquer aplicação;
+  // apontador e fiscal da usina só nas que registraram. Apagar foto segue de quem escreve na obra.
+  {
+    acao: "Anexar foto à aplicação (apontador e fiscal da usina só nas que registraram)",
+    permitido: Object.fromEntries(PAPEIS_REGISTRAR_APLICACAO.map((r) => [r, true])),
+  },
   { acao: "Registrar descarga", permitido: { owner: true, admin: true, gestor: true, apontador: true } },
   // T-250 fatia 6 (DECISÃO-90): pode_apontar (0127) registra, envia sem internet e informa o retorno da
   // carga recusada na pista; pode_conferir_descarga (0143) = gestor da obra ou admin.

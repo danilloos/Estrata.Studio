@@ -13,6 +13,7 @@ import {
   type MotivoAplicacao,
 } from "@/lib/trecho/status";
 import {
+  AJUDA_SEM_LOTE,
   APLICACAO_FORM_SCHEMA,
   periodosCandidatos,
   type AplicacaoFormValues,
@@ -264,12 +265,12 @@ ctaLabel="+ Nova aplicação"
                   {l.ticket}
                 </option>
               ))}
-              {lotes.length === 0 && (
-                <option value="" disabled>
-                  Nenhum lote disponível
-                </option>
-              )}
             </select>
+            {lotes.length === 0 && (
+              <p data-testid="aplicacao-lote-ajuda" className="mt-1 text-app-label text-lichen">
+                {AJUDA_SEM_LOTE}
+              </p>
+            )}
           </FieldGroup>
         </div>
 

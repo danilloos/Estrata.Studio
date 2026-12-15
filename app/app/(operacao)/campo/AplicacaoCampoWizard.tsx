@@ -12,6 +12,7 @@ import {
   type MotivoAplicacao,
 } from "@/lib/trecho/status";
 import {
+  AJUDA_SEM_LOTE,
   APLICACAO_FORM_SCHEMA,
   periodosCandidatos,
   type AplicacaoFormValues,
@@ -322,6 +323,11 @@ export function AplicacaoCampoWizard({
                   </option>
                 ))}
               </select>
+              {lotes.length === 0 && (
+                <p data-testid="wizard-lote-ajuda" className="mt-1 text-app-label text-lichen">
+                  {AJUDA_SEM_LOTE}
+                </p>
+              )}
             </WizardField>
 
             <WizardField label="Usina de origem" error={fieldError("usina_id")} htmlFor="w-usina_id">

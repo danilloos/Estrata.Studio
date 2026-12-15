@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { HistoricoVersoes } from "@/components/auditoria/HistoricoVersoes";
 import { useGeoCaptura } from "@/lib/hooks/useGeoCaptura";
-import { formatDate, formatTimestamp } from "@/lib/domain/format";
+import { FUSO_PADRAO, formatDate, formatTimestamp } from "@/lib/domain/format";
 import { TRECHO_SENTIDO_LABEL, TRECHO_PISTA_LABEL, TRECHO_FAIXA_LABEL } from "@/lib/trecho/status";
 import type { FresagemDetail } from "@/lib/fresagem/schema";
 import type { AuditoriaRow } from "@/lib/admin/schema";
@@ -180,9 +180,9 @@ export function FresagemDetalhe({ fresagem, versoes, podeRestaurar }: FresagemDe
       />
 
       <footer className="text-app-label text-lichen">
-        Cadastrado em {formatTimestamp(fresagem.criado_em)}
+        Cadastrado em {formatTimestamp(fresagem.criado_em, FUSO_PADRAO)}
         {fresagem.criado_por_nome ? ` por ${fresagem.criado_por_nome}` : ""} · atualizado em{" "}
-        {formatTimestamp(fresagem.atualizado_em)}
+        {formatTimestamp(fresagem.atualizado_em, FUSO_PADRAO)}
       </footer>
     </div>
   );

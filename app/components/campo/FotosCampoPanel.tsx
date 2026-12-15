@@ -40,6 +40,13 @@ export interface FotosCampoPanelProps {
     prev: AnexoUploadState,
     formData: FormData
   ) => Promise<AnexoUploadState>;
+  /**
+   * Quem pode anexar a ESTA entidade (ex.: `podeAnexarFotoAplicacao`). Sem a prop vale o contexto `podeEscrever`
+   * (pilha de RAP e demais, como sempre).
+   */
+  podeAnexar?: boolean;
+  /** Frase mostrada a quem não pode anexar (só com `podeAnexar` definido). */
+  semPermissao?: string;
 }
 
 export function FotosCampoPanel({
@@ -47,9 +54,12 @@ export function FotosCampoPanel({
   fieldName,
   fotos,
   action,
+  podeAnexar,
+  semPermissao,
 }: FotosCampoPanelProps) {
   const router = useRouter();
-  const podeEscrever = usePodeEscrever();
+  const podeEscreverContexto = usePodeEscrever();
+  const podeEscrever = podeAnexar ?? podeEscreverContexto;
   const { online } = useOfflineQueue();
   const [pending, setPending] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -99,6 +109,12 @@ export function FotosCampoPanel({
         >
           ⚠️ Sem conexão — o upload de fotos é só-online. Registre a aplicação
           (fila offline) e anexe as fotos quando recuperar o sinal.
+        </p>
+      )}
+
+      {podeAnexar === false && semPermissao && (
+        <p data-testid="fotos-sem-permissao" className="text-app-body text-lichen">
+          {semPermissao}
         </p>
       )}
 

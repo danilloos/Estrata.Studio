@@ -4,7 +4,7 @@ import {
   getAplicacaoById,
   listAplicacaoFotos,
 } from "@/lib/trecho/aplicacao/queries";
-import { podeVerLotes } from "@/lib/auth";
+import { podeAnexarFotoAplicacao, podeVerLotes, SO_QUEM_REGISTROU_FOTOS } from "@/lib/auth";
 import { formatDate } from "@/lib/domain/format";
 import { AREA_EM_ABERTO } from "@/lib/trecho/format";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -32,6 +32,7 @@ export default async function AplicacaoDetalhePage(
 
   const fotos = await listAplicacaoFotos(aplicacao.id);
   const verLote = await podeVerLotes();
+  const podeAnexar = await podeAnexarFotoAplicacao(aplicacao.id);
 
   const km =
     aplicacao.trecho != null
@@ -170,6 +171,8 @@ export default async function AplicacaoDetalhePage(
           nome_arquivo: f.nome_arquivo,
         }))}
         action={anexarFotoAction}
+        podeAnexar={podeAnexar}
+        semPermissao={SO_QUEM_REGISTROU_FOTOS}
       />
     </div>
   );

@@ -46,7 +46,7 @@ export function ClienteSwitcher({ origem, ativo, assumindo, clientes }: ClienteS
   }
 
   return (
-    <div ref={raiz} className="relative flex min-w-[3.5rem] items-center gap-3">
+    <div ref={raiz} className="relative flex min-w-11 items-center gap-2 sm:min-w-[3.5rem] sm:gap-3">
       <button
         ref={botaoRef}
         type="button"
@@ -55,9 +55,16 @@ export function ClienteSwitcher({ origem, ativo, assumindo, clientes }: ClienteS
         disabled={pending}
         onClick={() => setAberto((v) => !v)}
         title={`Cliente: ${ativo.nome}`}
-        className="min-h-11 min-w-0 max-w-full truncate font-mono text-[11px] uppercase tracking-[0.06em] text-forest-ink border border-data rounded-sm px-2.5 py-1 hover:bg-parchment sm:min-h-0"
+        aria-label={`Cliente: ${ativo.nome}`}
+        className={`min-h-11 min-w-11 max-w-full truncate font-mono text-[11px] uppercase tracking-[0.06em] text-forest-ink border rounded-sm px-2.5 py-1 hover:bg-parchment sm:min-h-0 sm:min-w-0 ${
+          assumindo ? "border-saffron sm:border-data" : "border-data"
+        }`}
       >
-        Cliente: {ativo.nome} ▾
+        {/* Abaixo de sm cabe só a sigla (o nome inteiro está no title, no nome acessível e no menu); de sm para cima, como sempre. */}
+        <span className="hidden sm:inline">Cliente: {ativo.nome} ▾</span>
+        <span data-cliente-curto aria-hidden className="sm:hidden">
+          {ativo.nome.trim().slice(0, 2).toUpperCase()} ▾
+        </span>
       </button>
 
       {aberto && (
@@ -66,6 +73,22 @@ export function ClienteSwitcher({ origem, ativo, assumindo, clientes }: ClienteS
           role="menu"
           className="fixed inset-x-2 top-14 z-50 sm:absolute sm:inset-x-auto sm:left-0 sm:top-full sm:min-w-[220px] mt-1 list-none rounded-sm border border-data bg-paper p-1 shadow-md"
         >
+          {assumindo && (
+            <li data-voltar-celular className="px-3 py-2 sm:hidden">
+              <p className="text-app-label font-medium text-forest-ink">Você está operando no cliente {ativo.nome}</p>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => {
+                  setAberto(false);
+                  trocar(origem.id, origem.nome);
+                }}
+                className="mt-1 flex min-h-11 items-center font-mono text-[11px] uppercase tracking-[0.06em] text-saffron underline"
+              >
+                Voltar para {origem.nome}
+              </button>
+            </li>
+          )}
           {clientes.map((c) => (
             <li key={c.id}>
               <button
@@ -89,7 +112,7 @@ export function ClienteSwitcher({ origem, ativo, assumindo, clientes }: ClienteS
       )}
 
       {assumindo && (
-        <>
+        <div className="hidden items-center gap-3 sm:flex">
           <span className="text-app-label font-medium text-forest-ink">
             Você está operando no cliente {ativo.nome}
           </span>
@@ -101,7 +124,7 @@ export function ClienteSwitcher({ origem, ativo, assumindo, clientes }: ClienteS
           >
             Voltar para {origem.nome}
           </button>
-        </>
+        </div>
       )}
 
       {alvo && (

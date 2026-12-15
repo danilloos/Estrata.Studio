@@ -21,7 +21,7 @@ import { useRouter } from "next/navigation";
 import { calcularDiff, type AuditoriaRow, type EntidadeRestauravel } from "@/lib/admin/schema";
 import { restaurarVersaoAction } from "@/lib/auditoria/actions";
 import { useGeoCaptura } from "@/lib/hooks/useGeoCaptura";
-import { formatTimestamp } from "@/lib/domain/format";
+import { FUSO_PADRAO, formatTimestamp } from "@/lib/domain/format";
 
 export interface HistoricoVersoesProps {
 entidadeTipo: EntidadeRestauravel;
@@ -101,7 +101,7 @@ return (
 </span>
 <span className="text-app-label text-lichen">·</span>
 <span className="text-app-label text-lichen" data-historico-data>
-{formatTimestamp(v.ts)}
+{formatTimestamp(v.ts, FUSO_PADRAO)}
 </span>
 {(v.capturado_lat != null && v.capturado_lng != null) && (
 <>
