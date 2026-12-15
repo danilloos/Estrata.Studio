@@ -217,6 +217,33 @@ describe("getHomeCadeia", () => {
     expect(cadeia[4]).toMatchObject({ label: "Ensaios", sub: "98.0% conforme" });
   });
 
+  it("campo (sem relatórios): sem a etapa Ensaios e sem consultar a taxa de NC", async () => {
+    queue = {
+      nota_fiscal: [{ count: 8 }],
+      lote_usinagem: [{ data: [{ id: "l1", dosagem_id: "d1" }] }],
+      aplicacao_cbuq: [{ count: 3 }],
+      vw_kpi_taxa_nc: [{ data: [{ nc_count: 2, avaliados: 100 }] }],
+    };
+    const cadeia = await getHomeCadeia(OBRA_ID, false);
+    expect(counters.vw_kpi_taxa_nc ?? 0).toBe(0);
+    expect(cadeia.map((e) => e.label)).toEqual(["NF-e Ligante", "Dosagem", "Usinagem", "Aplicação"]);
+    expect(JSON.stringify(cadeia)).not.toMatch(/Ensaios|conforme|fichas/);
+    // A última etapa não leva seta para uma etapa que não existe.
+    expect(cadeia[cadeia.length - 1].hasArrow).toBe(false);
+  });
+
+  it("com relatórios: segue com as 5 etapas e consulta a taxa de NC (uma vez)", async () => {
+    queue = {
+      nota_fiscal: [{ count: 0 }],
+      lote_usinagem: [{ data: [] }],
+      aplicacao_cbuq: [{ count: 0 }],
+      vw_kpi_taxa_nc: [{ data: [] }],
+    };
+    const cadeia = await getHomeCadeia(OBRA_ID, true);
+    expect(cadeia).toHaveLength(5);
+    expect(counters.vw_kpi_taxa_nc).toBe(1);
+  });
+
   it("mostra 'sem fichas avaliadas' quando não há dado de NC", async () => {
     queue = {
       nota_fiscal: [{ count: 0 }],

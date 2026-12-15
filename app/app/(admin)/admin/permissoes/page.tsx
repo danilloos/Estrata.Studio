@@ -79,6 +79,16 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
     acao: "Ver relatórios (fichas de ensaio, indicadores e não conformidades)",
     permitido: Object.fromEntries(PAPEIS_VER_RELATORIOS.map((r) => [r, true])),
   },
+  // Campo (0180): o fator de pagamento mora em `lote_usinagem_fp`, fechada pela mesma regra de "Ver relatórios"
+  // (política so_quem_ve_relatorios). A lista e o detalhe do lote (guarda no layout de /lotes): quem vê relatórios ou o fiscal da usina; o apontador volta à tela inicial.
+  {
+    acao: "Ver o fator de pagamento do lote",
+    permitido: Object.fromEntries(PAPEIS_VER_RELATORIOS.map((r) => [r, true])),
+  },
+  {
+    acao: "Abrir a lista e o detalhe do lote",
+    permitido: { ...Object.fromEntries(PAPEIS_VER_RELATORIOS.map((r) => [r, true])), fiscal_usina: true },
+  },
   // Campo (0178): a tabela de resultados da carta de controle (`ensaio`) segue a mesma regra de "Ver relatórios".
   // O fiscal da usina vê, em cada lote, só a situação do laboratório (Aprovado, Reprovado ou Aguardando), sem números.
   { acao: "Ver só a situação do laboratório de cada lote (sem números nem fichas)", permitido: { fiscal_usina: true } },

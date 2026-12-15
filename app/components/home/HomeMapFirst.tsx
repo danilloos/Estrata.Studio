@@ -32,6 +32,8 @@ export interface HomeMapFirstProps {
   obraNc: MapaObraNc | null;
   /** Atalhos do rodapé já filtrados pela permissão (`atalhosDaHome`). */
   atalhos: HomeShortcut[];
+  /** Campo (sem relatórios): a legenda do mapa troca "Não conformidade" por "Obra". */
+  verRelatorios?: boolean;
 }
 
 export function HomeMapFirst({
@@ -43,6 +45,7 @@ export function HomeMapFirst({
   trechos,
   obraNc,
   atalhos,
+  verRelatorios = true,
 }: HomeMapFirstProps) {
   const [focusTarget, setFocusTarget] = useState<HomeMapFocusTarget | null>(null);
 
@@ -79,7 +82,7 @@ export function HomeMapFirst({
           style={{ height: 560 }}
           data-testid="home-map-first-map-area"
         >
-          <HomeMap obraNc={obraNc} trechos={trechos} alertas={alertas} focusTarget={focusTarget} height={560} />
+          <HomeMap obraNc={obraNc} trechos={trechos} alertas={alertas} focusTarget={focusTarget} height={560} verRelatorios={verRelatorios} />
         </div>
 
         <BarraInferior

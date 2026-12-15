@@ -3,7 +3,13 @@ import { AcessosDaObra, AvisoAcesso, AvisoPacote } from "@/components/home/Acess
 import { getActiveObraId, podeVerRelatorios } from "@/lib/auth";
 import { createServerClient } from "@/lib/supabase-server";
 import { getHomeAcessos, getHomeAlertas, getHomeCadeia, getHomeKpis, getHomeTrechos } from "@/lib/home/queries";
-import { atalhosDaHome, AVISO_SEM_RELATORIOS, TEXTO_AVISO_SEM_RELATORIOS } from "@/lib/home/schema";
+import {
+  atalhosDaHome,
+  AVISO_SEM_ACESSO_TELA,
+  AVISO_SEM_RELATORIOS,
+  TEXTO_AVISO_SEM_ACESSO_TELA,
+  TEXTO_AVISO_SEM_RELATORIOS,
+} from "@/lib/home/schema";
 import { getObraNc } from "@/lib/mapas/queries";
 import { countTarefasAtivasUsuario } from "@/lib/tarefa/queries";
 
@@ -37,7 +43,8 @@ export default async function HomePage({
     supabase.from("obra").select("nome").eq("id", activeObraId).maybeSingle(),
     countTarefasAtivasUsuario(),
     getHomeKpis(activeObraId, verRelatorios),
-    getHomeCadeia(activeObraId),
+    // Campo: o cartão "Ensaios" da cadeia (e a consulta dele) só para quem vê relatórios.
+    getHomeCadeia(activeObraId, verRelatorios),
     getHomeAlertas(activeObraId),
     getHomeTrechos(activeObraId),
     getObraNc(activeObraId, verRelatorios),
@@ -47,15 +54,23 @@ export default async function HomePage({
   const { pacote } = acessos;
   const temAcessos = acessos.acessos.length > 0 || acessos.principal !== null || !!pacote;
   // Q-04: `exigirVerRelatorios` manda para cá com `?aviso=sem-relatorios`; só quem de fato não vê relatórios lê o aviso.
-  const avisoSemRelatorios = !verRelatorios && (await searchParams)?.aviso === AVISO_SEM_RELATORIOS;
+  const aviso = (await searchParams)?.aviso;
+  const avisoSemRelatorios = !verRelatorios && aviso === AVISO_SEM_RELATORIOS;
+  // Campo: o detalhe do lote leva o apontador para cá com este aviso (qualquer perfil lê só o texto).
+  const avisoSemAcessoTela = aviso === AVISO_SEM_ACESSO_TELA;
 
   return (
     <>
-      {(temAcessos || avisoSemRelatorios) && (
+      {(temAcessos || avisoSemRelatorios || avisoSemAcessoTela) && (
         <div className="flex flex-col gap-3 px-4 pt-5 lg:px-8 lg:pt-7 max-w-[1600px] mx-auto">
           {avisoSemRelatorios && (
             <aside role="status" data-aviso-sem-relatorios className="rounded-card bg-section-overview px-4 py-3 text-forest-ink">
               <p className="text-app-body">{TEXTO_AVISO_SEM_RELATORIOS}</p>
+            </aside>
+          )}
+          {avisoSemAcessoTela && (
+            <aside role="status" data-aviso-sem-acesso-tela className="rounded-card bg-section-overview px-4 py-3 text-forest-ink">
+              <p className="text-app-body">{TEXTO_AVISO_SEM_ACESSO_TELA}</p>
             </aside>
           )}
           {/* T-282: acesso do pacote do TH, acesso com principal, ou obra principal com seus acessos. */}
@@ -80,6 +95,7 @@ export default async function HomePage({
         trechos={trechos}
         obraNc={obraNc}
         atalhos={atalhosDaHome(verRelatorios)}
+        verRelatorios={verRelatorios}
       />
     </>
   );

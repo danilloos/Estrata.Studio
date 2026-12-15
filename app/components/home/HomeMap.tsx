@@ -39,6 +39,11 @@ const CAMADA_LABEL: Record<CamadaId, string> = {
   alertas: "Alertas",
 };
 
+/** Campo (sem relatórios): a camada que marca a obra não fala em "não conformidade". */
+export function rotuloCamada(camada: CamadaId, verRelatorios: boolean): string {
+  return camada === "nc" && !verRelatorios ? "Obra" : CAMADA_LABEL[camada];
+}
+
 export function corAlerta(tone: HomeAlerta["tone"]): string {
   return tone === "danger" ? CHART_COLORS.blockDot : CHART_COLORS.warnDot;
 }
@@ -62,9 +67,11 @@ export interface HomeMapProps {
    */
   focusTarget?: HomeMapFocusTarget | null;
   height?: number;
+  /** Quem não vê relatórios (fiscal da usina, apontador) lê "Obra" na legenda; padrão: vê. */
+  verRelatorios?: boolean;
 }
 
-export function HomeMap({ obraNc, trechos, alertas, focusTarget, height = 520 }: HomeMapProps) {
+export function HomeMap({ obraNc, trechos, alertas, focusTarget, height = 520, verRelatorios = true }: HomeMapProps) {
   // T-149: resolvido na chamada (não em escopo de módulo) — window.__MAPTILER_KEY__
   // (prod, injetado por app/layout.tsx) ou process.env (dev/test/SSR).
   const containerRef = useRef<HTMLDivElement>(null);
@@ -245,7 +252,7 @@ export function HomeMap({ obraNc, trechos, alertas, focusTarget, height = 520 }:
             testId={`home-map-toggle-${camada}`}
             sobreMapa
           >
-            {CAMADA_LABEL[camada]} ({contagem[camada]})
+            {rotuloCamada(camada, verRelatorios)} ({contagem[camada]})
           </ChipCamada>
         ))}
       </div>

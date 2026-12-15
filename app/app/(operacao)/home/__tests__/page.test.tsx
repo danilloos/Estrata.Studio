@@ -9,6 +9,8 @@ const h = vi.hoisted(() => ({
   atalhos: [] as { href: string }[],
   getHomeKpis: vi.fn<(obra: string, ver?: boolean) => Promise<object>>(),
   getObraNc: vi.fn<(obra: string, ver?: boolean) => Promise<object | null>>(),
+  getHomeCadeia: vi.fn<(obra: string, ver?: boolean) => Promise<object[]>>(),
+  verRelatoriosDoMapa: undefined as boolean | undefined,
   acessos: { acessos: [], principal: null } as {
     acessos: { id: string; nome: string; km: string | null; provisoria?: boolean }[];
     principal: { id: string; nome: string } | null;
@@ -28,7 +30,7 @@ vi.mock("@/lib/supabase-server", () => ({
 }));
 vi.mock("@/lib/home/queries", () => ({
   getHomeKpis: (obra: string, ver?: boolean) => h.getHomeKpis(obra, ver),
-  getHomeCadeia: async () => [],
+  getHomeCadeia: (obra: string, ver?: boolean) => h.getHomeCadeia(obra, ver),
   getHomeAlertas: async () => [],
   getHomeTrechos: async () => [],
   getHomeAcessos: async () => h.acessos,
@@ -36,8 +38,9 @@ vi.mock("@/lib/home/queries", () => ({
 vi.mock("@/lib/mapas/queries", () => ({ getObraNc: (obra: string, ver?: boolean) => h.getObraNc(obra, ver) }));
 vi.mock("@/lib/tarefa/queries", () => ({ countTarefasAtivasUsuario: async () => 0 }));
 vi.mock("@/components/home/HomeMapFirst", () => ({
-  HomeMapFirst: (p: { atalhos: { href: string }[] }) => {
+  HomeMapFirst: (p: { atalhos: { href: string }[]; verRelatorios?: boolean }) => {
     h.atalhos = p.atalhos;
+    h.verRelatoriosDoMapa = p.verRelatorios;
     return <div data-testid="home-map-first" />;
   },
 }));
@@ -57,6 +60,8 @@ beforeEach(() => {
   h.podeVerRelatorios.mockReset().mockImplementation(async () => h.verRelatorios);
   h.getHomeKpis.mockReset().mockResolvedValue({});
   h.getObraNc.mockReset().mockResolvedValue(null);
+  h.getHomeCadeia.mockReset().mockResolvedValue([]);
+  h.verRelatoriosDoMapa = undefined;
   h.acessos = { acessos: [], principal: null };
 });
 
@@ -137,6 +142,34 @@ describe("/home — acessos (T-281 G)", () => {
     h.verRelatorios = false;
     await renderizar("sem-relatorios");
     expect(screen.getByRole("status")).toHaveTextContent(TEXTO_AVISO);
+  });
+
+  // 2a (campo): o apontador que abre o detalhe do lote pelo endereço volta para cá com ?aviso=sem-acesso-tela.
+  it("vindo de tela de campo bloqueada: mostra o aviso 'Seu perfil não tem acesso a esta tela.'", async () => {
+    h.verRelatorios = false;
+    await renderizar("sem-acesso-tela");
+    expect(screen.getByRole("status")).toHaveTextContent("Seu perfil não tem acesso a esta tela.");
+    expect(screen.queryByText(TEXTO_AVISO)).toBeNull();
+  });
+
+  it("sem o parâmetro: o aviso de tela não aparece", async () => {
+    h.verRelatorios = false;
+    await renderizar();
+    expect(screen.queryByText("Seu perfil não tem acesso a esta tela.")).toBeNull();
+  });
+
+  // 2c (campo): o cartão Ensaios (e a consulta que o alimenta) e a legenda "Não conformidade" são de quem vê relatórios.
+  it("campo: a cadeia é pedida sem a taxa de NC e o mapa recebe 'não vê relatórios'", async () => {
+    h.verRelatorios = false;
+    await renderizar();
+    expect(h.getHomeCadeia).toHaveBeenCalledWith("o1", false);
+    expect(h.verRelatoriosDoMapa).toBe(false);
+  });
+
+  it("quem vê relatórios: a cadeia vem completa e o mapa segue como era", async () => {
+    await renderizar();
+    expect(h.getHomeCadeia).toHaveBeenCalledWith("o1", true);
+    expect(h.verRelatoriosDoMapa).toBe(true);
   });
 
   it("sem o parâmetro: nenhum aviso", async () => {
