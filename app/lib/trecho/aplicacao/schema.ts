@@ -16,6 +16,13 @@ import { formatArea } from "../format";
 import { TRECHO_BASE_FIELDS, trechoKmRefine } from "../schema";
 
 /**
+ * Ajuda da lista de lotes vazia (formulário de aplicação e assistente do celular). Descreve a regra da lista, que não
+ * mudou: só lote DESTA obra, já usinado (fora de rascunho); o lote aberto na usina, ainda sem obra, não entra.
+ */
+export const AJUDA_SEM_LOTE =
+  "Nenhum lote disponível: só aparecem lotes desta obra já usinados (fora de rascunho). Lote aberto na usina e ainda sem obra não entra aqui; registre sem vínculo ou peça ao gestor para ligar o lote.";
+
+/**
  * Schema de Aplicação CBUQ (T-28 + T-32 + T-66) — fatia 4 do T-53.
  *
  * Fecha a vertical slice do sub-domínio ao lado de `aplicacao/queries.ts`
