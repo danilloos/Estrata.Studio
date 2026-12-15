@@ -2,7 +2,13 @@
 
 Este guia vale para a pilha de servidor próprio (`deploy/servidor-proprio/`). Quem usa serviços gerenciados faz o backup do banco e do bucket pelos recursos do provedor e guarda por conta própria o que está na seção 1, itens 3 e 4.
 
-Os comandos abaixo rodam em `deploy/servidor-proprio/`. Eles usam o nome de projeto padrão `estrata` (variável `PROJETO`) e o banco `estrata` (variável `POSTGRES_DB`). Se você mudou esses valores, troque os nomes nos comandos.
+Os comandos abaixo rodam em `deploy/servidor-proprio/`. Eles usam o nome de projeto padrão `estrata` (variável `PROJETO`) e o banco `estrata` (variável `POSTGRES_DB`).
+
+Se você mudou o `PROJETO` ou o `POSTGRES_DB` no `.env`, troque os nomes nos comandos. **Confira com atenção:** com o nome do volume errado, o `docker run -v` não dá erro. Ele cria um volume vazio, e a cópia sai vazia sem aviso. Para ver os nomes certos, rode `docker volume ls` e procure `<projeto>_arquivos`. Os comandos abaixo usam a variável de shell `PROJETO`. Defina-a antes, no mesmo terminal:
+
+```bash
+export PROJETO=estrata
+```
 
 ## 1. O que precisa de backup
 
@@ -23,12 +29,20 @@ O que **não** precisa de backup: o volume `estrata_jwks` (o login o regrava a p
 
 Guarde o `.env` e o dump do banco em lugares diferentes: quem tem os dois tem tudo. Proteja a cópia com senha (por exemplo, `gpg --symmetric`) e confira as permissões (`chmod 600`).
 
+**Avisos sobre a cópia manual (seção 2):**
+
+- Ela **não é cifrada**. O dump, o pacote de arquivos e a cópia do `.env` ficam em claro. Quem lê a pasta `backup/` lê tudo, inclusive os segredos.
+- A pasta `backup/` fica dentro do clone do repositório. O `.gitignore` a ignora, mas prefira uma pasta fora do clone.
+- O `tar` roda dentro do contêiner, como `root`. Sem ajuste, o `.tgz` nasce do `root`, com modo `0644`: outros usuários o leem e você não o apaga sem `sudo`. Os comandos abaixo corrigem o dono e o modo.
+- Para cópia cifrada e agendada, use o script da seção 5. Ele não leva o `.env`.
+
 ## 2. Como fazer o backup
 
 Faça com o aplicativo parado por alguns minutos, para o banco e os arquivos ficarem coerentes entre si.
 
 ```bash
 cd deploy/servidor-proprio
+umask 077
 mkdir -p backup
 carimbo=$(date +%Y%m%d-%H%M)
 
@@ -39,12 +53,13 @@ docker compose exec -T db sh -c 'pg_dump -U postgres -Fc -d "$POSTGRES_DB"' > "b
 
 # 2. Arquivos: cópia do volume, com o armazenamento parado.
 docker compose stop arquivos
-docker run --rm -v estrata_arquivos:/data:ro -v "$PWD/backup":/backup \
-  alpine tar czf "/backup/arquivos-$carimbo.tgz" -C /data .
+docker run --rm -v "${PROJETO}_arquivos":/data:ro -v "$PWD/backup":/backup alpine \
+  sh -c "tar czf /backup/arquivos-$carimbo.tgz -C /data . && chown $(id -u):$(id -g) /backup/arquivos-$carimbo.tgz && chmod 600 /backup/arquivos-$carimbo.tgz"
 docker compose start arquivos
 
 # 3. Segredos: cópia do .env (leve para fora do servidor).
 cp -p .env "backup/env-$carimbo"
+chmod 600 "backup/env-$carimbo"
 
 docker compose start app
 ```
@@ -89,7 +104,7 @@ Leve a pasta `backup/` para fora do servidor. Um backup que mora no mesmo disco 
 
    ```bash
    docker compose up --no-start arquivos
-   docker run --rm -v estrata_arquivos:/data -v "$PWD/backup":/backup:ro \
+   docker run --rm -v "${PROJETO}_arquivos":/data -v "$PWD/backup":/backup:ro \
      alpine tar xzf /backup/arquivos-20261201-0300.tgz -C /data
    ```
 
@@ -122,9 +137,9 @@ Os papéis do banco já existem neste caso (eles pertencem ao servidor, não ao 
 ```bash
 docker compose stop app arquivos
 docker compose rm -f arquivos
-docker volume rm estrata_arquivos
+docker volume rm "${PROJETO}_arquivos"
 docker compose up --no-start arquivos
-docker run --rm -v estrata_arquivos:/data -v "$PWD/backup":/backup:ro \
+docker run --rm -v "${PROJETO}_arquivos":/data -v "$PWD/backup":/backup:ro \
   alpine tar xzf /backup/arquivos-20261201-0300.tgz -C /data
 docker compose up -d
 ```
@@ -152,13 +167,114 @@ Compare a contagem de tabelas e a última versão de migration com as do banco e
 tar tzf backup/arquivos-20261201-0300.tgz | head
 ```
 
-Para um teste completo, restaure o pacote num servidor de ensaio e abra uma foto antiga pela tela.
+Listar o pacote não prova que a foto abre. Para provar mais, extraia o pacote num volume descartável e conte os arquivos:
 
-## 5. O que este guia não cobre
+```bash
+docker volume create teste_arquivos
+docker run --rm -v teste_arquivos:/data -v "$PWD/backup":/backup:ro \
+  alpine tar xzf /backup/arquivos-20261201-0300.tgz -C /data
+docker run --rm -v teste_arquivos:/data:ro alpine sh -c 'find /data -type f | wc -l'
+tar tzf backup/arquivos-20261201-0300.tgz | grep -vc '/$'
+docker volume rm teste_arquivos
+```
 
-- Backup automático e agendado da pilha de servidor próprio (use `cron` ou o agendador do servidor, chamando os comandos da seção 2), cópia para fora do servidor, criptografia e rotação dos backups: ficam com quem opera. Para o banco em serviço gerenciado, veja a seção 6.
+Os dois números devem ser iguais. Para o teste completo, restaure o pacote num servidor de ensaio e abra uma foto antiga pela tela. Esse teste completo (foto aberta depois da restauração) não foi exercitado de ponta a ponta na escrita deste guia.
+
+## 5. Cópia diária cifrada (servidor próprio)
+
+O script `deploy/servidor-proprio/scripts/backup.sh` faz a cópia do banco e dos arquivos, cifra cada uma com `age` (o mesmo programa da seção 6) e apaga as cópias antigas. Ele:
+
+- **cifra na saída**: o dump e o pacote de arquivos vão direto para o `age`, sem arquivo em claro no disco;
+- **não leva o `.env`**: guarde-o à parte (seção 1);
+- grava os arquivos com **modo 600** e com o dono de quem rodou o script;
+- **para o aplicativo e o armazenamento** durante a cópia (de dezenas de segundos a poucos minutos) e os **religa no fim**, mesmo se a cópia falhar;
+- apaga as cópias com mais de `BACKUP_DIAS` dias (padrão 7), só entre os nomes que ele mesmo cria.
+
+### Preparar
+
+1. Instale o `age` no servidor (Debian e Ubuntu):
+
+   ```bash
+   sudo apt-get install -y age
+   ```
+
+2. Gere o par de chaves **num computador seguro** (não precisa ser o servidor):
+
+   ```bash
+   age-keygen -o chave-copia.txt
+   ```
+
+   A linha `Public key: age1...` é a chave **pública**. Só ela vai para o servidor. O arquivo `chave-copia.txt` é a chave **privada**: guarde-a em dois lugares, fora do servidor. Sem ela nenhuma cópia abre.
+
+3. Crie a pasta das cópias, fora do clone do repositório, só para o usuário que roda a cópia:
+
+   ```bash
+   mkdir -p /srv/copias-estrata && chmod 700 /srv/copias-estrata
+   ```
+
+   Rode o script com o **mesmo usuário** que usa o `docker` (quem está no grupo `docker`). Não use `sudo`: a pasta e os arquivos ficam desse usuário.
+
+4. Rode uma vez, à mão, para ver funcionar:
+
+   ```bash
+   BACKUP_AGE_RECIPIENT=age1... BACKUP_DESTINO=/srv/copias-estrata deploy/servidor-proprio/scripts/backup.sh
+   ```
+
+   Saída esperada: `backup: ok AAAAMMDD-HHMM em /srv/copias-estrata`. Em `/srv/copias-estrata` aparecem `banco-AAAAMMDD-HHMM.dump.age` e `arquivos-AAAAMMDD-HHMM.tgz.age`.
+
+   Se o `PROJETO` do `.env` não é `estrata`, o script lê o nome do `.env`. Você também pode passá-lo: `PROJETO=meu-projeto`.
+
+### Agendar
+
+Abra o agendador do usuário (`crontab -e`) e acrescente uma linha. Exemplo: todo dia às 02:30, com registro em arquivo:
+
+```cron
+30 2 * * * BACKUP_AGE_RECIPIENT=age1... BACKUP_DESTINO=/srv/copias-estrata /caminho/do/clone/deploy/servidor-proprio/scripts/backup.sh >> /srv/copias-estrata/backup.log 2>&1
+```
+
+Troque `age1...` pela sua chave pública e `/caminho/do/clone` pelo caminho real. O `cron` tem pouco `PATH`: se o `docker` ou o `age` não forem achados, ponha `PATH=/usr/local/bin:/usr/bin:/bin` na linha antes de `BACKUP_AGE_RECIPIENT`. Depois do primeiro dia, confira o arquivo `backup.log` e a data dos arquivos da pasta.
+
+### Cifrar o `.env`
+
+O `.env` não entra no script. Para guardá-lo cifrado com a mesma chave pública:
+
+```bash
+age -r age1... -o env-$(date +%Y%m%d).age deploy/servidor-proprio/.env
+chmod 600 env-*.age
+```
+
+### Conferir a restauração
+
+Faça este teste depois da primeira cópia e depois de cada mudança grande. Ele precisa da chave privada. Rode no computador onde ela está, com a cópia trazida do servidor.
+
+1. Abra o dump cifrado:
+
+   ```bash
+   age -d -i chave-copia.txt -o banco.dump banco-20261201-0230.dump.age
+   ```
+
+2. Siga a seção 4 (teste de banco, num banco temporário) trocando `backup/banco-20261201-0300.dump` por `banco.dump`.
+
+3. Abra o pacote de arquivos e siga a seção 4 (teste de arquivos):
+
+   ```bash
+   age -d -i chave-copia.txt -o arquivos.tgz arquivos-20261201-0230.tgz.age
+   ```
+
+4. Apague os arquivos abertos (`banco.dump`, `arquivos.tgz`) do computador quando acabar. Eles estão em claro.
+
+### Avisos
+
+- A cópia fica no **mesmo servidor** até alguém levá-la para fora. Copie a pasta `/srv/copias-estrata` para outra máquina ou outro disco todo dia (por exemplo, com `rsync` ou `rclone`). Como os arquivos já estão cifrados, o destino pode ser menos protegido. Esse envio não vem pronto.
+- Não confunda com a seção 6: a seção 6 serve a quem usa banco gerenciado.
+- Este script não cobre: o `.env` (veja acima), os certificados do proxy e as mensagens do servidor de e-mail de teste.
+
+## 5.1. O que este guia não cobre
+
+- Cópia para fora do servidor e rotação das chaves do `age`: ficam com quem opera. Para o banco em serviço gerenciado, veja a seção 6.
 - Restauração a um ponto no tempo (PITR) e replicação do banco ou dos arquivos.
-- Os dados do servidor de e-mail de teste e os certificados do proxy.
+- **As mensagens do servidor de e-mail de teste (perfil `correio`).** Ele não tem volume: toda vez que a pilha reinicia (inclusive no reinício da máquina), as mensagens somem, e com elas os links de convite que ainda não foram usados. Em produção, use um servidor SMTP de verdade. Depois de um reinício, gere de novo os convites que ainda não foram usados.
+- Os certificados do proxy.
 - Backup do próprio servidor (sistema operacional, Docker, DNS).
 - Os comandos de restauração foram executados num banco e num volume descartáveis, mas não no seu servidor. Teste-os antes de depender deles.
 

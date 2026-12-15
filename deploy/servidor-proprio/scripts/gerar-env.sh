@@ -5,6 +5,7 @@
 #   scripts/gerar-env.sh                                  # primeira execução: https://localhost
 #   scripts/gerar-env.sh --porta 8443                     # https://localhost:8443 (443 ocupada)
 #   scripts/gerar-env.sh --dominio app.empresa.com.br --arquivos arquivos.empresa.com.br
+#   scripts/gerar-env.sh --dominio app.exemplo.internal --arquivos arquivos.exemplo.internal --bind 192.0.2.10   (rede local, sem domínio)
 #   scripts/gerar-env.sh --projeto o4 --bind 127.0.0.1 --porta 3843 --http-porta 3880 --correio-porta 3821   (ensaio)
 set -euo pipefail
 
@@ -49,7 +50,8 @@ sufixo=""
 [ "$porta" = "443" ] || sufixo=":$porta"
 ca_extra=""
 case "$dominio" in
-  localhost | *.localhost) ca_extra="/proxy-ca/root.crt" ;;
+  # Nomes para os quais o Caddy emite certificado interno: o aplicativo precisa confiar nele para falar com os arquivos.
+  localhost | *.localhost | *.internal | *.local) ca_extra="/proxy-ca/root.crt" ;;
 esac
 
 umask 077

@@ -13,6 +13,9 @@ next-env.d.ts
 .env.local
 .env.*.local
 
+# Cópias de segurança feitas à mão (docs/backup.md): dump, arquivos e .env
+deploy/servidor-proprio/backup/
+
 # Testes
 coverage/
 .playwright-mcp/
