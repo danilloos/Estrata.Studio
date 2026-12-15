@@ -18967,6 +18967,521 @@ end $$;
 reset request.jwt.claims;
 reset role;
 
+-- ----------------------------------------------------------------------------
+-- 0190 — vínculo usuário × projeto em UM ATO SÓ, feito pelo banco (C820–C827).
+-- `definir_vinculo_projeto(alvo, projeto, papel)`: incluir, mudar o papel ou retirar (papel nulo). Na MESMA transação a
+-- função confere quem chama, trava alvo+projeto, lê o estado real, decide o tipo do evento por ele, aplica a mudança e
+-- grava o evento legível; chamada que não muda nada não grava nada. O evento nunca existe sem a mudança. Administrador do
+-- cliente f10; alvo f11; projeto do cliente A: a10; projeto do cliente B: b20.
+-- ----------------------------------------------------------------------------
+reset role;
+delete from public.auditoria where acao = 'EVENTO';
+delete from public.projeto_membership where user_id = '00000000-0000-0000-0000-0000000a0f11';
+
+-- Chama como `p_user` (cliente do JWT `p_tenant`). Devolve 'ok:<mudou>:<tipo>:<papel_antes>:<papel_novo>' ou o SQLSTATE.
+create function pg_temp.at_vinculo(p_user uuid, p_tenant uuid, p_alvo uuid, p_projeto uuid, p_papel text default null) returns text language plpgsql as $$
+declare r record;
+begin
+  perform set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'aud', 'authenticated', 'sub', p_user,
+    'app_metadata', json_build_object('tenant_id', p_tenant))::text, true);
+  perform set_config('request.headers', '{}', true);
+  select * into r from public.definir_vinculo_projeto(p_alvo, p_projeto, p_papel);
+  return 'ok:' || r.mudou || ':' || coalesce(r.tipo, '-') || ':' || coalesce(r.papel_antes, '-') || ':' || coalesce(r.papel_novo, '-');
+exception when others then
+  return sqlstate;
+end $$;
+grant execute on function pg_temp.at_vinculo(uuid, uuid, uuid, uuid, text) to authenticated;
+
+-- C820 — incluir: o estado decide o tipo; o evento nasce na MESMA transação da mudança (mesmo instante, mesmo autor) ao lado
+-- da linha técnica do gatilho; chaves do evento exatas e SEM justificativa.
+do $$
+declare caso constant text := 'C820_vinculo_incluir_ato_unico_com_evento_e_linha_tecnica';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; al constant uuid := '00000000-0000-0000-0000-0000000a0f11';
+  p constant uuid := '00000000-0000-0000-0000-000000000a10'; r text; l record; t record; papel text; chaves text;
+begin
+  set local role authenticated;
+  r := pg_temp.at_vinculo('00000000-0000-0000-0000-0000000a0f10', a, al, p, 'gestor');
+  reset role;
+  select role::text into papel from public.projeto_membership where user_id = al and projeto_id = p;
+  select * into l from public.auditoria where acao = 'EVENTO' and depois->>'evento' = 'vinculo_projeto_incluido';
+  select * into t from public.auditoria where entidade_tipo = 'projeto_membership' and acao = 'INSERT' and (depois->>'user_id')::uuid = al;
+  select string_agg(k, ',' order by k) into chaves from jsonb_object_keys(l.depois) k;
+  insert into _test_results values (caso,
+    case when r = 'ok:true:vinculo_projeto_incluido:-:gestor' and papel = 'gestor' and l.user_id = '00000000-0000-0000-0000-0000000a0f10'
+          and l.tenant_id = a and l.entidade_tipo = 'app_user' and l.entidade_id = al
+          and l.depois->>'projeto_nome' = (select nome from public.projeto where id = p) and l.depois->>'papel' = 'gestor'
+          and chaves = 'alvo_nome,evento,papel,projeto_id,projeto_nome'
+          and t.ts = l.ts and t.user_id = l.user_id and t.tenant_id = l.tenant_id then 'PASS' else 'FAIL' end,
+    format('retorno=%s vinculo=%s autor=%s chaves=%s linha_tecnica_no_mesmo_instante=%s', r, papel, l.user_id, chaves, t.ts = l.ts));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C821 — mudar o papel: o tipo vem do estado (existia 'gestor'), não de quem chama; evento com papel anterior e novo.
+do $$
+declare caso constant text := 'C821_vinculo_papel_alterado_o_estado_decide_o_tipo';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; al constant uuid := '00000000-0000-0000-0000-0000000a0f11';
+  p constant uuid := '00000000-0000-0000-0000-000000000a10'; r text; l record; papel text;
+begin
+  set local role authenticated;
+  r := pg_temp.at_vinculo('00000000-0000-0000-0000-0000000a0f10', a, al, p, 'leitor');
+  reset role;
+  select role::text into papel from public.projeto_membership where user_id = al and projeto_id = p;
+  select * into l from public.auditoria where acao = 'EVENTO' and depois->>'evento' = 'vinculo_projeto_papel_alterado';
+  insert into _test_results values (caso,
+    case when r = 'ok:true:vinculo_projeto_papel_alterado:gestor:leitor' and papel = 'leitor'
+          and l.depois->>'papel_antes' = 'gestor' and l.depois->>'papel' = 'leitor' then 'PASS' else 'FAIL' end,
+    format('retorno=%s vinculo=%s evento=%s', r, papel, l.depois));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C822 — o que não muda nada não grava nada: mesmo papel; retirar quem não tem vínculo (outro projeto, sem vínculo). Nenhuma
+-- linha nova, nem evento nem do gatilho, e o vínculo fica como estava.
+do $$
+declare caso constant text := 'C822_vinculo_sem_mudanca_nao_grava_nada';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; al constant uuid := '00000000-0000-0000-0000-0000000a0f11';
+  p constant uuid := '00000000-0000-0000-0000-000000000a10'; f10 constant uuid := '00000000-0000-0000-0000-0000000a0f10';
+  mesmo text; sem_vinculo text; antes int; depois int; papel text;
+begin
+  select count(*) into antes from public.auditoria;
+  set local role authenticated;
+  mesmo := pg_temp.at_vinculo(f10, a, al, p, 'leitor');
+  sem_vinculo := pg_temp.at_vinculo(f10, a, '00000000-0000-0000-0000-0000000a0f12', p, null);
+  reset role;
+  select count(*) into depois from public.auditoria;
+  select role::text into papel from public.projeto_membership where user_id = al and projeto_id = p;
+  insert into _test_results values (caso,
+    case when mesmo = 'ok:false:-:-:-' and sem_vinculo = 'ok:false:-:-:-' and antes = depois and papel = 'leitor' then 'PASS' else 'FAIL' end,
+    format('mesmo_papel=%s retirar_sem_vinculo=%s linhas=%s>%s (esperado ok:false x2, igual, vinculo leitor)', mesmo, sem_vinculo, antes, depois));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C823 — retirar (papel nulo): tipo removido com o papel que tinha; o vínculo some; a segunda chamada (já retirado) é "sem mudança".
+do $$
+declare caso constant text := 'C823_vinculo_retirar_e_repetir_sem_mudanca';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; al constant uuid := '00000000-0000-0000-0000-0000000a0f11';
+  p constant uuid := '00000000-0000-0000-0000-000000000a10'; f10 constant uuid := '00000000-0000-0000-0000-0000000a0f10';
+  r1 text; r2 text; n int; l record; t int;
+begin
+  set local role authenticated;
+  r1 := pg_temp.at_vinculo(f10, a, al, p, null);
+  r2 := pg_temp.at_vinculo(f10, a, al, p, null);
+  reset role;
+  select count(*) into n from public.projeto_membership where user_id = al and projeto_id = p;
+  select * into l from public.auditoria where acao = 'EVENTO' and depois->>'evento' = 'vinculo_projeto_removido';
+  select count(*) into t from public.auditoria where acao = 'EVENTO' and depois->>'evento' = 'vinculo_projeto_removido';
+  insert into _test_results values (caso,
+    case when r1 = 'ok:true:vinculo_projeto_removido:leitor:-' and r2 = 'ok:false:-:-:-' and n = 0 and t = 1
+          and l.depois->>'papel_antes' = 'leitor' and not (l.depois ? 'papel') then 'PASS' else 'FAIL' end,
+    format('retirar=%s repetir=%s vinculos=%s eventos_removido=%s evento=%s', r1, r2, n, t, l.depois));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C824 — recusas de quem chama e dos dados: gestor, fiscal e leitor (42501); alvo de outro cliente, conta cancelada e
+-- administrador da plataforma sem ser da plataforma (42501); projeto de outro cliente e inexistente (42501); papel fora do
+-- enum (22023). Nenhuma linha nova de auditoria e nenhum vínculo criado.
+do $$
+declare caso constant text := 'C824_vinculo_recusas_de_quem_chama_e_dos_dados';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; al constant uuid := '00000000-0000-0000-0000-0000000a0f11';
+  p constant uuid := '00000000-0000-0000-0000-000000000a10'; f10 constant uuid := '00000000-0000-0000-0000-0000000a0f10';
+  r text; antes int; depois int; n int;
+begin
+  select count(*) into antes from public.auditoria;
+  set local role authenticated;
+  r := 'gestor=' || pg_temp.at_vinculo('00000000-0000-0000-0000-0000000a0f03', a, al, p, 'gestor')
+    || ' fiscal=' || pg_temp.at_vinculo('00000000-0000-0000-0000-0000000a0f06', a, al, p, 'gestor')
+    || ' leitor=' || pg_temp.at_vinculo('00000000-0000-0000-0000-0000000a0f05', a, al, p, 'gestor')
+    || ' outro_cliente=' || pg_temp.at_vinculo(f10, a, '00000000-0000-0000-0000-0000000a0f15', p, 'gestor')
+    || ' cancelada=' || pg_temp.at_vinculo(f10, a, '00000000-0000-0000-0000-0000000a0f14', p, 'gestor')
+    || ' plataforma=' || pg_temp.at_vinculo(f10, a, '00000000-0000-0000-0000-0000000a0f13', p, 'gestor')
+    || ' projeto_de_B=' || pg_temp.at_vinculo(f10, a, al, '00000000-0000-0000-0000-000000000b20', 'gestor')
+    || ' projeto_inexistente=' || pg_temp.at_vinculo(f10, a, al, gen_random_uuid(), 'gestor')
+    || ' papel_invalido=' || pg_temp.at_vinculo(f10, a, al, p, 'chefe')
+    || ' b_no_alvo_de_A=' || pg_temp.at_vinculo('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2', al, p, 'gestor');
+  reset role;
+  select count(*) into depois from public.auditoria;
+  select count(*) into n from public.projeto_membership where user_id = al;
+  insert into _test_results values (caso,
+    case when r = 'gestor=42501 fiscal=42501 leitor=42501 outro_cliente=42501 cancelada=42501 plataforma=42501 projeto_de_B=42501 projeto_inexistente=42501 papel_invalido=22023 b_no_alvo_de_A=42501'
+          and antes = depois and n = 0 then 'PASS' else 'FAIL' end,
+    format('%s linhas=%s>%s vinculos_do_alvo=%s (esperado as recusas indicadas, nada gravado)', r, antes, depois, n));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C825 — leitura da trilha: o administrador do cliente vê os eventos de vínculo (3); gestor e administrador de outro cliente, 0.
+set local role authenticated;
+select pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f10', '00000000-0000-0000-0000-0000000000a1', $q$select count(*)::int from public.auditoria where acao = 'EVENTO' and depois->>'evento' like 'vinculo_projeto_%'$q$) as v_adm \gset
+select pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f03', '00000000-0000-0000-0000-0000000000a1', $q$select count(*)::int from public.auditoria where acao = 'EVENTO' and depois->>'evento' like 'vinculo_projeto_%'$q$) as v_gestor \gset
+select pg_temp.relat_conta('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2', $q$select count(*)::int from public.auditoria where acao = 'EVENTO' and depois->>'evento' like 'vinculo_projeto_%'$q$) as v_b \gset
+reset role;
+insert into _test_results values ('C825_vinculo_evento_so_o_admin_do_cliente_le',
+  case when :v_adm = 3 and :v_gestor = 0 and :v_b = 0 then 'PASS' else 'FAIL' end,
+  format('admin_cliente=%s gestor=%s cliente_b=%s (esperado 3, 0, 0)', :v_adm, :v_gestor, :v_b));
+
+-- C826 — a porta lateral está fechada: os cinco tipos de evento de vínculo e de administrador NÃO se gravam mais pela função
+-- genérica (22023, com ou sem justificativa); a função de vínculo não tem justificativa (chamada com ela não existe: 42883);
+-- e o administrador do cliente não escreve direto em `projeto_membership` (inserir, alterar, apagar) nem insere ou apaga em
+-- `app_user` (42501). O dono do banco segue livre (usado pela instalação e pelo convite).
+do $$
+declare caso constant text := 'C826_vinculo_e_administrador_porta_lateral_fechada';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; al constant uuid := '00000000-0000-0000-0000-0000000a0f11';
+  p constant uuid := '00000000-0000-0000-0000-000000000a10'; f10 constant uuid := '00000000-0000-0000-0000-0000000a0f10';
+  r text := ''; t text; e text; antes int; depois int;
+begin
+  select count(*) into antes from public.auditoria;
+  set local role authenticated;
+  foreach t in array array['vinculo_projeto_incluido', 'vinculo_projeto_papel_alterado', 'vinculo_projeto_removido', 'administrador_promovido', 'administrador_rebaixado'] loop
+    r := r || t || '=' || pg_temp.evt_chamar(f10, a, al, t, 'texto livre') || ' ';
+  end loop;
+  perform set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'aud', 'authenticated', 'sub', f10,
+    'app_metadata', json_build_object('tenant_id', a))::text, true);
+  begin execute format('select * from public.definir_vinculo_projeto(%L, %L, %L, %L)', al, p, 'gestor', 'texto livre'); e := 'ok'; exception when others then e := sqlstate; end;
+  r := r || 'com_justificativa=' || e || ' ';
+  begin insert into public.projeto_membership (user_id, projeto_id, role) values (al, p, 'gestor'); e := 'ok'; exception when others then e := sqlstate; end;
+  r := r || 'inserir=' || e || ' ';
+  begin update public.projeto_membership set role = 'gestor' where projeto_id = p; e := 'ok'; exception when others then e := sqlstate; end;
+  r := r || 'alterar=' || e || ' ';
+  begin delete from public.projeto_membership where projeto_id = p; e := 'ok'; exception when others then e := sqlstate; end;
+  r := r || 'apagar=' || e || ' ';
+  begin insert into public.app_user (id, tenant_id, nome, email, is_tenant_admin) values (gen_random_uuid(), a, 'Fantasma', 'fantasma@exemplo.test', true); e := 'ok'; exception when others then e := sqlstate; end;
+  r := r || 'inserir_app_user=' || e || ' ';
+  begin delete from public.app_user where id = al; e := 'ok'; exception when others then e := sqlstate; end;
+  r := r || 'apagar_app_user=' || e || ' ';
+  begin update public.app_user set is_tenant_admin = true where id = al; e := 'ok'; exception when others then e := sqlstate; end;
+  r := r || 'marca_admin=' || e;
+  reset role;
+  select count(*) into depois from public.auditoria;
+  insert into _test_results values (caso,
+    case when r = 'vinculo_projeto_incluido=22023 vinculo_projeto_papel_alterado=22023 vinculo_projeto_removido=22023 administrador_promovido=22023 administrador_rebaixado=22023 com_justificativa=42883 inserir=42501 alterar=42501 apagar=42501 inserir_app_user=42501 apagar_app_user=42501 marca_admin=42501'
+          and antes = depois then 'PASS' else 'FAIL' end,
+    format('%s linhas=%s>%s (esperado tudo recusado, nada gravado)', r, antes, depois));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C827 — a trava: a função toma uma trava consultiva da transação para alvo+projeto (duas chamadas simultâneas na mesma linha
+-- se enfileiram e a segunda vê o estado deixado pela primeira). Aqui, numa só sessão, prova-se que a trava é tomada e fica
+-- presa até o fim da transação (pg_locks); a prova com DUAS conexões reais está em db/tests/vinculo_concorrencia_test.sh.
+do $$
+declare caso constant text := 'C827_vinculo_toma_trava_consultiva_por_alvo_e_projeto';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; al constant uuid := '00000000-0000-0000-0000-0000000a0f04';
+  p constant uuid := '00000000-0000-0000-0000-000000000a10'; r text; k bigint; antes int; depois int; atual text;
+begin
+  -- Alvo f04 (operador da obra, ainda não tocado nesta transação): a mesma chamada com o papel que ele já tem não muda nada, mas
+  -- a trava vem ANTES de ler o estado.
+  select role::text into atual from public.projeto_membership where user_id = al and projeto_id = p;
+  k := hashtextextended(al::text || ':' || p::text, 0);
+  select count(*) into antes from pg_locks where locktype = 'advisory' and pid = pg_backend_pid()
+     and (classid::bigint << 32 | objid::bigint) = k;
+  set local role authenticated;
+  r := pg_temp.at_vinculo('00000000-0000-0000-0000-0000000a0f10', a, al, p, atual);
+  reset role;
+  select count(*) into depois from pg_locks where locktype = 'advisory' and pid = pg_backend_pid()
+     and (classid::bigint << 32 | objid::bigint) = k;
+  insert into _test_results values (caso, case when atual is not null and antes = 0 and depois = 1 and r = 'ok:false:-:-:-' then 'PASS' else 'FAIL' end,
+    format('papel_atual=%s trava_antes=%s trava_depois=%s retorno=%s (esperado papel, 0, 1, ok:false)', atual, antes, depois, r));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset request.jwt.claims;
+reset role;
+delete from public.projeto_membership where user_id = '00000000-0000-0000-0000-0000000a0f11';
+
+-- ----------------------------------------------------------------------------
+-- 0191 — marca de administrador do cliente em UM ATO SÓ (C830–C835). `definir_administrador_cliente(alvo, administrador)`:
+-- confere quem chama, trava o cliente, lê o estado, aplica, grava o evento. Sem mudança (já era / já não era) não grava
+-- nada; rebaixar nunca deixa o cliente sem administrador ATIVO (conta não cancelada). Administrador do cliente f10; alvo
+-- comum f11; outro administrador f12.
+-- ----------------------------------------------------------------------------
+reset role;
+delete from public.auditoria where acao = 'EVENTO';
+
+create function pg_temp.at_admin(p_user uuid, p_tenant uuid, p_alvo uuid, p_marca boolean) returns text language plpgsql as $$
+declare r record;
+begin
+  perform set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'aud', 'authenticated', 'sub', p_user,
+    'app_metadata', json_build_object('tenant_id', p_tenant))::text, true);
+  perform set_config('request.headers', '{}', true);
+  select * into r from public.definir_administrador_cliente(p_alvo, p_marca);
+  return 'ok:' || r.mudou || ':' || coalesce(r.tipo, '-');
+exception when others then
+  return sqlstate;
+end $$;
+grant execute on function pg_temp.at_admin(uuid, uuid, uuid, boolean) to authenticated;
+
+-- C830 — promover: a marca muda, o evento nasce na mesma transação (mesmo instante e autor da linha técnica do gatilho), com
+-- as chaves exatas (evento e alvo_nome; sem justificativa); repetir é "sem mudança" e não grava nada.
+do $$
+declare caso constant text := 'C830_administrador_promover_ato_unico_e_repetir_sem_mudanca';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; al constant uuid := '00000000-0000-0000-0000-0000000a0f11';
+  f10 constant uuid := '00000000-0000-0000-0000-0000000a0f10'; r1 text; r2 text; marca boolean; l record; t record; chaves text; n_antes int; n_depois int;
+begin
+  set local role authenticated;
+  r1 := pg_temp.at_admin(f10, a, al, true);
+  reset role;
+  select count(*) into n_antes from public.auditoria;
+  set local role authenticated;
+  r2 := pg_temp.at_admin(f10, a, al, true);
+  reset role;
+  select count(*) into n_depois from public.auditoria;
+  select is_tenant_admin into marca from public.app_user where id = al;
+  select * into l from public.auditoria where acao = 'EVENTO' and depois->>'evento' = 'administrador_promovido';
+  select * into t from public.auditoria where entidade_tipo = 'app_user' and acao = 'UPDATE' and entidade_id = al and (depois->>'is_tenant_admin')::boolean;
+  select string_agg(k, ',' order by k) into chaves from jsonb_object_keys(l.depois) k;
+  insert into _test_results values (caso,
+    case when r1 = 'ok:true:administrador_promovido' and r2 = 'ok:false:-' and marca and n_antes = n_depois and l.user_id = f10 and l.entidade_id = al
+          and chaves = 'alvo_nome,evento' and t.ts = l.ts and t.user_id = l.user_id then 'PASS' else 'FAIL' end,
+    format('promover=%s repetir=%s marca=%s linhas=%s>%s chaves=%s linha_tecnica_no_mesmo_instante=%s', r1, r2, marca, n_antes, n_depois, chaves, t.ts = l.ts));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C831 — o estado decide: rebaixar quem é (f12) passa e grava "rebaixado"; rebaixar quem já não é (f11 já é; f12 agora não) é
+-- "sem mudança"; rebaixar quem nunca foi (f12 de novo) idem.
+do $$
+declare caso constant text := 'C831_administrador_rebaixar_o_estado_decide_o_tipo';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; f10 constant uuid := '00000000-0000-0000-0000-0000000a0f10';
+  f12 constant uuid := '00000000-0000-0000-0000-0000000a0f12'; r1 text; r2 text; marca boolean; n int;
+begin
+  set local role authenticated;
+  r1 := pg_temp.at_admin(f10, a, f12, false);
+  r2 := pg_temp.at_admin(f10, a, f12, false);
+  reset role;
+  select is_tenant_admin into marca from public.app_user where id = f12;
+  select count(*) into n from public.auditoria where acao = 'EVENTO' and depois->>'evento' = 'administrador_rebaixado';
+  insert into _test_results values (caso, case when r1 = 'ok:true:administrador_rebaixado' and r2 = 'ok:false:-' and not marca and n = 1 then 'PASS' else 'FAIL' end,
+    format('rebaixar=%s repetir=%s marca=%s eventos=%s (esperado ok:true rebaixado, ok:false, false, 1)', r1, r2, marca, n));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C832 — nunca deixa o cliente sem administrador ATIVO: cliente fictício com um administrador ativo (x), um administrador de
+-- conta cancelada (y) e uma conta comum (z). x se rebaixar: recusado (22023) e x continua administrador, sem evento. Com um
+-- segundo administrador ativo (w), x se rebaixar passa (rebaixar a si mesmo é permitido quando resta outro).
+do $$
+declare caso constant text := 'C832_administrador_nao_deixa_o_cliente_sem_administrador_ativo';
+  d constant uuid := '00000000-0000-0000-0000-00000000ad01'; x constant uuid := '00000000-0000-0000-0000-0000000d4001';
+  sozinho text; marca_depois_sozinho boolean; eventos_sozinho int; com_outro text;
+begin
+  insert into public.tenant (id, nome, slug, status) values (d, 'Cliente D Admin', 'cliente-d-admin', 'ativo');
+  insert into public.app_user (id, tenant_id, nome, email, is_tenant_admin, cancelada_em) values
+    (x, d, 'Admin X', 'x.admin@exemplo.test', true, null),
+    ('00000000-0000-0000-0000-0000000d4002', d, 'Admin Y Cancelado', 'y.admin@exemplo.test', true, now()),
+    ('00000000-0000-0000-0000-0000000d4003', d, 'Comum Z', 'z.comum@exemplo.test', false, null);
+  set local role authenticated;
+  sozinho := pg_temp.at_admin(x, d, x, false);
+  reset role;
+  select is_tenant_admin into marca_depois_sozinho from public.app_user where id = x;
+  select count(*) into eventos_sozinho from public.auditoria where tenant_id = d and acao = 'EVENTO';
+  insert into public.app_user (id, tenant_id, nome, email, is_tenant_admin) values
+    ('00000000-0000-0000-0000-0000000d4004', d, 'Admin W', 'w.admin@exemplo.test', true);
+  set local role authenticated;
+  com_outro := pg_temp.at_admin(x, d, x, false);
+  reset role;
+  insert into _test_results values (caso, case when sozinho = '22023' and marca_depois_sozinho and eventos_sozinho = 0 and com_outro = 'ok:true:administrador_rebaixado' then 'PASS' else 'FAIL' end,
+    format('so_resta_conta_cancelada=%s marca_continua=%s eventos=%s com_outro_ativo=%s (esperado 22023, true, 0, ok:true rebaixado)', sozinho, marca_depois_sozinho, eventos_sozinho, com_outro));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C833 — recusas: gestor, fiscal (42501); alvo de outro cliente (f15), conta cancelada (f14), administrador da plataforma (f13)
+-- sem quem chama ser da plataforma (42501). Nada é gravado.
+do $$
+declare caso constant text := 'C833_administrador_recusas_de_quem_chama_e_do_alvo';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; al constant uuid := '00000000-0000-0000-0000-0000000a0f11';
+  f10 constant uuid := '00000000-0000-0000-0000-0000000a0f10'; r text; antes int; depois int;
+begin
+  select count(*) into antes from public.auditoria;
+  set local role authenticated;
+  r := 'gestor=' || pg_temp.at_admin('00000000-0000-0000-0000-0000000a0f03', a, al, false)
+    || ' fiscal=' || pg_temp.at_admin('00000000-0000-0000-0000-0000000a0f06', a, al, false)
+    || ' outro_cliente=' || pg_temp.at_admin(f10, a, '00000000-0000-0000-0000-0000000a0f15', true)
+    || ' cancelada=' || pg_temp.at_admin(f10, a, '00000000-0000-0000-0000-0000000a0f14', true)
+    || ' plataforma=' || pg_temp.at_admin(f10, a, '00000000-0000-0000-0000-0000000a0f13', false)
+    || ' b_no_alvo_de_A=' || pg_temp.at_admin('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2', al, false);
+  reset role;
+  select count(*) into depois from public.auditoria;
+  insert into _test_results values (caso,
+    case when r = 'gestor=42501 fiscal=42501 outro_cliente=42501 cancelada=42501 plataforma=42501 b_no_alvo_de_A=42501' and antes = depois then 'PASS' else 'FAIL' end,
+    format('%s linhas=%s>%s (esperado 42501 x6, nada gravado)', r, antes, depois));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C834 — leitura: o administrador do cliente vê os 2 eventos de administrador (promovido f11, rebaixado f12; o do cliente D é
+-- de outro cliente e não conta); gestor e administrador de outro cliente, 0.
+set local role authenticated;
+select pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f10', '00000000-0000-0000-0000-0000000000a1', $q$select count(*)::int from public.auditoria where acao = 'EVENTO' and depois->>'evento' like 'administrador_%'$q$) as v_adm \gset
+select pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f03', '00000000-0000-0000-0000-0000000000a1', $q$select count(*)::int from public.auditoria where acao = 'EVENTO' and depois->>'evento' like 'administrador_%'$q$) as v_gestor \gset
+select pg_temp.relat_conta('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2', $q$select count(*)::int from public.auditoria where acao = 'EVENTO' and depois->>'evento' like 'administrador_%'$q$) as v_b \gset
+reset role;
+insert into _test_results values ('C834_administrador_evento_so_o_admin_do_cliente_le',
+  case when :v_adm = 2 and :v_gestor = 0 and :v_b = 0 then 'PASS' else 'FAIL' end,
+  format('admin_cliente=%s gestor=%s cliente_b=%s (esperado 2, 0, 0)', :v_adm, :v_gestor, :v_b));
+
+-- C835 — `registrar_evento_acesso` volta a ter UMA assinatura de 3 argumentos e só os 4 tipos de acesso do login; as duas
+-- funções atômicas existem, são `security definer`, com search_path fixo, e só `authenticated` as executa.
+do $$
+declare caso constant text := 'C835_funcoes_de_evento_e_atomicas_assinatura_e_privilegios';
+  n int; v_args int; r record; ok boolean := true; det text := '';
+begin
+  select count(*), max(pronargs) into n, v_args from pg_proc where proname = 'registrar_evento_acesso' and pronamespace = 'public'::regnamespace;
+  det := format('registrar_evento_acesso: %s assinatura(s) de %s argumentos', n, v_args);
+  for r in select p.proname, p.prosecdef, p.proconfig, has_function_privilege('anon', p.oid, 'execute') anon, has_function_privilege('authenticated', p.oid, 'execute') auth
+             from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('definir_vinculo_projeto', 'definir_administrador_cliente') loop
+    det := det || format('; %s secdef=%s cfg=%s anon=%s auth=%s', r.proname, r.prosecdef, r.proconfig, r.anon, r.auth);
+    if not (r.prosecdef and r.proconfig @> array['search_path=public'] and not r.anon and r.auth) then ok := false; end if;
+  end loop;
+  insert into _test_results values (caso, case when n = 1 and v_args = 3 and ok and (select count(*) from pg_proc where proname in ('definir_vinculo_projeto', 'definir_administrador_cliente')) = 2 then 'PASS' else 'FAIL' end, det);
+exception when others then
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset request.jwt.claims;
+reset role;
+delete from public.auditoria where acao = 'EVENTO';
+select set_config('request.headers', '{}', true);
+
+-- ----------------------------------------------------------------------------
+-- 0192 — limpeza diária dos registros vencidos da proteção de acesso (C840–C844).
+-- `limpar_protecao_acesso()` apaga TUDO o que venceu nas cinco tabelas (`limite_tentativa` e as quatro `espera_login*`),
+-- em lotes, no máximo uma vez a cada 23 horas no total (linha de controle em `limpeza_controle`; duas instâncias ao
+-- mesmo tempo: só uma limpa). Devolve só contagens (jsonb) ou null quando não era a hora. Só o dono executa.
+-- ----------------------------------------------------------------------------
+reset role;
+
+-- C840 — vencido some e vigente fica, nas cinco tabelas, inclusive com mais linhas que um lote (12.000 vencidas).
+do $$
+declare caso constant text := 'C840_limpeza_diaria_apaga_vencido_e_mantem_vigente_nas_cinco_tabelas';
+  r jsonb; vivas text; vencidas int;
+begin
+  delete from public.limite_tentativa; delete from public.espera_login; delete from public.espera_login_conta;
+  delete from public.espera_login_lugar; delete from public.espera_login_balde; delete from public.limpeza_controle;
+  -- vencidas
+  insert into public.limite_tentativa (chave, contagem, janela_ate)
+    select 'venc-' || g, 1, now() - interval '5 minutes' from generate_series(1, 12000) g;
+  insert into public.espera_login (conta, lugar, falhas, ultima_falha, liberar_em) values ('c-velha', 'l', 2, now() - interval '25 hours', now() - interval '25 hours');
+  insert into public.espera_login_conta (conta, falhas, desde, cauteloso_ate) values ('c-velha', 5, now() - interval '25 hours', null), ('c-velha2', 60, now() - interval '3 days', now() - interval '1 hour');
+  insert into public.espera_login_lugar (conta, lugar, ultimo_sucesso) values ('c-velha', 'l', now() - interval '31 days');
+  insert into public.espera_login_balde (conta, em) values ('c-velha', now() - interval '61 minutes');
+  -- vigentes
+  insert into public.limite_tentativa (chave, contagem, janela_ate) values ('viva', 1, now() + interval '30 seconds');
+  insert into public.espera_login (conta, lugar, falhas, ultima_falha, liberar_em) values ('c-viva', 'l', 2, now() - interval '23 hours', now());
+  insert into public.espera_login_conta (conta, falhas, desde, cauteloso_ate) values ('c-viva', 5, now() - interval '23 hours', null), ('c-cautelosa', 60, now() - interval '3 days', now() + interval '1 hour');
+  insert into public.espera_login_lugar (conta, lugar, ultimo_sucesso) values ('c-viva', 'l', now() - interval '29 days');
+  insert into public.espera_login_balde (conta, em) values ('c-viva', now() - interval '59 minutes');
+  r := public.limpar_protecao_acesso();
+  select (select count(*) from public.limite_tentativa)::text || ',' || (select count(*) from public.espera_login) || ','
+      || (select count(*) from public.espera_login_conta) || ',' || (select count(*) from public.espera_login_lugar) || ','
+      || (select count(*) from public.espera_login_balde) into vivas;
+  select count(*) into vencidas from public.limite_tentativa where chave like 'venc-%';
+  insert into _test_results values (caso,
+    case when vivas = '1,1,2,1,1' and vencidas = 0 and (r->>'limite_tentativa')::int = 12000 and (r->>'espera_login')::int = 1
+              and (r->>'espera_login_conta')::int = 2 and (r->>'espera_login_lugar')::int = 1 and (r->>'espera_login_balde')::int = 1
+         then 'PASS' else 'FAIL' end,
+    format('vigentes por tabela=%s vencidas que sobraram=%s contagens=%s (esperado 1,1,2,1,1; 0; 12000/1/2/1/1)', vivas, vencidas, r));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C841 — segunda execução no mesmo dia não faz nada: devolve null e uma linha vencida nova sobrevive; com a última
+-- limpeza há 22 h ainda não é a hora; com 24 h é, e a linha some. Só a primeira de duas chamadas seguidas limpa.
+do $$
+declare caso constant text := 'C841_limpeza_diaria_no_maximo_uma_vez_por_dia';
+  r1 jsonb; r2 jsonb; r3 jsonb; r4 jsonb; sobrou_depois_da_2a int; sobrou_no_fim int;
+begin
+  delete from public.limite_tentativa; delete from public.limpeza_controle;
+  r1 := public.limpar_protecao_acesso(); -- primeira vez: roda (linha de controle nasce em 1970)
+  insert into public.limite_tentativa (chave, contagem, janela_ate) values ('venc-nova', 1, now() - interval '5 minutes');
+  r2 := public.limpar_protecao_acesso();
+  select count(*) into sobrou_depois_da_2a from public.limite_tentativa where chave = 'venc-nova';
+  update public.limpeza_controle set ultima_em = now() - interval '22 hours';
+  r3 := public.limpar_protecao_acesso();
+  update public.limpeza_controle set ultima_em = now() - interval '24 hours';
+  r4 := public.limpar_protecao_acesso();
+  select count(*) into sobrou_no_fim from public.limite_tentativa where chave = 'venc-nova';
+  insert into _test_results values (caso,
+    case when r1 is not null and r2 is null and sobrou_depois_da_2a = 1 and r3 is null and r4 is not null and (r4->>'limite_tentativa')::int = 1 and sobrou_no_fim = 0
+         then 'PASS' else 'FAIL' end,
+    format('1ª=%s 2ª=%s (linha nova ainda lá=%s) | 22 h=%s | 24 h=%s (linha no fim=%s) (esperado contagens, null, 1 | null | contagens, 0)',
+      r1, r2, sobrou_depois_da_2a, r3, r4, sobrou_no_fim));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C842 — conta em modo cauteloso ainda vigente não é apagada mesmo com a janela de 24 h velha; vencido o modo, sai.
+do $$
+declare caso constant text := 'C842_limpeza_diaria_respeita_modo_cauteloso_vigente';
+  antes int; depois int;
+begin
+  delete from public.espera_login_conta; delete from public.limpeza_controle;
+  insert into public.espera_login_conta (conta, falhas, desde, cauteloso_ate)
+    values ('c-ativa', 60, now() - interval '3 days', now() + interval '2 hours'), ('c-acabou', 60, now() - interval '3 days', now() - interval '1 minute');
+  perform public.limpar_protecao_acesso();
+  select count(*) into depois from public.espera_login_conta where conta = 'c-ativa';
+  select count(*) into antes from public.espera_login_conta where conta = 'c-acabou';
+  insert into _test_results values (caso, case when depois = 1 and antes = 0 then 'PASS' else 'FAIL' end,
+    format('modo vigente=%s modo vencido=%s (esperado 1, 0)', depois, antes));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C843 — o papel da API (authenticated) e o anônimo não executam a limpeza nem leem a linha de controle.
+do $$
+declare caso constant text := 'C843_limpeza_diaria_fechada_a_api';
+  neg int := 0;
+begin
+  set local role authenticated;
+  begin perform public.limpar_protecao_acesso(); exception when insufficient_privilege then neg := neg + 1; end;
+  begin perform count(*) from public.limpeza_controle; exception when insufficient_privilege then neg := neg + 1; end;
+  reset role;
+  set local role anon;
+  begin perform public.limpar_protecao_acesso(); exception when insufficient_privilege then neg := neg + 1; end;
+  reset role;
+  insert into _test_results values (caso, case when neg = 3 then 'PASS' else 'FAIL' end,
+    format('negadas=%s (esperado 3)', neg));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C844 — a limpeza não mexe em outra coisa: `limite_tentativa` vigente, lugares conhecidos vigentes e a própria linha de
+-- controle ficam; a linha de controle guarda só contagens (nenhum identificador).
+do $$
+declare caso constant text := 'C844_limpeza_diaria_guarda_so_contagens_no_controle';
+  c jsonb; linhas int; chaves text;
+begin
+  delete from public.limpeza_controle; delete from public.limite_tentativa;
+  insert into public.limite_tentativa (chave, contagem, janela_ate) values ('login:fulano', 1, now() - interval '1 minute');
+  perform public.limpar_protecao_acesso();
+  select contagens, (select count(*) from public.limpeza_controle) into c, linhas from public.limpeza_controle where nome = 'protecao_acesso';
+  select string_agg(k, ',' order by k) into chaves from jsonb_object_keys(c) k;
+  insert into _test_results values (caso,
+    case when linhas = 1 and chaves = 'espera_login,espera_login_balde,espera_login_conta,espera_login_lugar,limite_tentativa' and c::text not like '%fulano%' then 'PASS' else 'FAIL' end,
+    format('linhas=%s chaves=%s contagens=%s', linhas, chaves, c));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
 -- FIM-LEVA
 
 -- ----------------------------------------------------------------------------

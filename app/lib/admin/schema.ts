@@ -594,16 +594,38 @@ export type ConvidarUsuarioValues = z.infer<typeof convidarUsuarioSchema>;
 export type AuditoriaAcao = "INSERT" | "UPDATE" | "DELETE" | "EVENTO";
 
 /**
- * Tipos de evento de acesso da trilha — a MESMA lista de `registrar_evento_acesso` (0181; teste de paridade em
- * `lib/__tests__/evento_acesso_sql.test.ts`). Evento novo: tipo na função SQL, aqui e o rótulo abaixo.
+ * Tipos de evento de acesso gravados por `registrar_evento_acesso` (0181/0186) — a MESMA lista da função (teste de
+ * paridade em `lib/__tests__/evento_acesso_sql.test.ts`): eventos cujo efeito mora no serviço de login, registrados ANTES
+ * do efeito. Evento novo: tipo na função SQL, aqui e o rótulo abaixo.
  */
 export const EVENTOS_ACESSO = ["link_senha_gerado", "usuario_bloqueado", "usuario_desbloqueado", "convite_revogado"] as const;
-export type EventoAcesso = (typeof EVENTOS_ACESSO)[number];
+export type EventoAcessoRegistrado = (typeof EVENTOS_ACESSO)[number];
+
+/**
+ * Tipos de evento gravados DENTRO das funções atômicas do banco (0190 `definir_vinculo_projeto`, 0191
+ * `definir_administrador_cliente`), na mesma transação da mudança. NÃO passam por `registrar_evento_acesso` (chamá-la com
+ * eles dá 22023). Paridade com o texto das migrations em `lib/__tests__/evento_acesso_sql.test.ts`.
+ */
+export const EVENTOS_ATOMICOS = [
+  "vinculo_projeto_incluido",
+  "vinculo_projeto_papel_alterado",
+  "vinculo_projeto_removido",
+  "administrador_promovido",
+  "administrador_rebaixado",
+] as const;
+export type EventoAtomico = (typeof EVENTOS_ATOMICOS)[number];
+
+export type EventoAcesso = EventoAcessoRegistrado | EventoAtomico;
 export const EVENTO_ACESSO_LABEL: Record<EventoAcesso, string> = {
   link_senha_gerado: "Link de nova senha gerado",
   usuario_bloqueado: "Acesso do usuário bloqueado",
   usuario_desbloqueado: "Acesso do usuário liberado",
   convite_revogado: "Convite revogado",
+  vinculo_projeto_incluido: "Usuário incluído em um projeto",
+  vinculo_projeto_papel_alterado: "Papel do usuário em um projeto alterado",
+  vinculo_projeto_removido: "Usuário retirado de um projeto",
+  administrador_promovido: "Usuário tornado administrador do cliente",
+  administrador_rebaixado: "Papel de administrador do cliente retirado",
 };
 
 /** O que a tela mostra de uma linha `EVENTO`: título legível, nome do alvo e justificativa (se houver). */
@@ -619,6 +641,46 @@ export function descreverEvento(depois: Record<string, unknown> | null): {
     alvo: texto(depois?.alvo_nome),
     justificativa: texto(depois?.justificativa),
   };
+}
+
+/**
+ * Frase legível dos eventos de vínculo usuário × projeto (0190), com o autor da linha. `null` para os demais eventos ou
+ * quando faltam os dados. Os papéis aparecem pelo rótulo de `ROLE_LABEL`.
+ */
+export function descreverVinculo(autor: string | null, depois: Record<string, unknown> | null): string | null {
+  const texto = (v: unknown) => (typeof v === "string" && v ? v : null);
+  const papel = (v: unknown) => {
+    const t = texto(v);
+    return t ? (ROLE_LABEL[t as UserRole] ?? t) : null;
+  };
+  const evento = texto(depois?.evento);
+  const alvo = texto(depois?.alvo_nome);
+  const projeto = texto(depois?.projeto_nome);
+  if (!evento || !alvo || !projeto) return null;
+  const quem = autor ?? "Alguém";
+  const novo = papel(depois?.papel);
+  const antigo = papel(depois?.papel_antes);
+  if (evento === "vinculo_projeto_incluido" && novo) return `${quem} incluiu ${alvo} no projeto ${projeto} como ${novo}`;
+  if (evento === "vinculo_projeto_papel_alterado" && novo && antigo)
+    return `${quem} mudou o papel de ${alvo} no projeto ${projeto} de ${antigo} para ${novo}`;
+  if (evento === "vinculo_projeto_removido" && antigo)
+    return `${quem} retirou ${alvo} do projeto ${projeto} (tinha o papel ${antigo})`;
+  return null;
+}
+
+/**
+ * Frase legível dos eventos de administrador do cliente (0191), com o autor da linha. `null` para os demais eventos ou
+ * quando falta o nome do alvo.
+ */
+export function descreverAdministrador(autor: string | null, depois: Record<string, unknown> | null): string | null {
+  const texto = (v: unknown) => (typeof v === "string" && v ? v : null);
+  const evento = texto(depois?.evento);
+  const alvo = texto(depois?.alvo_nome);
+  if (!evento || !alvo) return null;
+  const quem = autor ?? "Alguém";
+  if (evento === "administrador_promovido") return `${quem} tornou ${alvo} administrador do cliente`;
+  if (evento === "administrador_rebaixado") return `${quem} retirou de ${alvo} o papel de administrador do cliente`;
+  return null;
 }
 
 export interface AuditoriaRow {
