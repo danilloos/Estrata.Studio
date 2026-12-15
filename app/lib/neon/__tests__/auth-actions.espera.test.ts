@@ -99,6 +99,17 @@ describe("entrarAction — espera crescente", () => {
     expect(JSON.stringify(r)).not.toMatch(/tentativas? restantes?|de \d+ tentativas/i);
   });
 
+  it("limite comum dos lugares desconhecidos cheio (espera de até 1 hora): recusa sem conferir a senha, com a mesma mensagem", async () => {
+    m.restante.mockResolvedValue(3000);
+
+    const r = await entrarAction("ana@exemplo.com.br", "senha-certa");
+
+    expect(r).toEqual({ ok: false, error: "Muitas tentativas. Tente de novo em 50 minutos.", esperaS: 3000 });
+    expect(m.signInEmail).not.toHaveBeenCalled();
+    expect(m.falha).not.toHaveBeenCalled(); // a recusa pela espera não gasta o limite
+    expect(JSON.stringify(r)).not.toMatch(/caut|limite|lugar|origem|hora/i);
+  });
+
   it("senha errada: soma uma falha para o e-mail (em minúsculas) e mantém a frase de sempre quando ainda não há espera", async () => {
     m.signInEmail.mockResolvedValue(SENHA_ERRADA);
     m.falha.mockResolvedValue(0);

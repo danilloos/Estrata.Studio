@@ -12,6 +12,12 @@
 -- dura 24 h a contar da última falha. Nele, um lugar SEM sucesso nessa conta nos últimos 30 dias espera 900 s depois de
 -- cada falha; lugar que já entrou com sucesso há menos de 30 dias segue a curva normal.
 --
+-- Limite comum dos lugares desconhecidos: no modo cauteloso, TODOS os lugares desconhecidos juntos têm 10 tentativas
+-- por hora por conta, em janela deslizante (cada tentativa conta por 1 hora a partir do próprio instante; não há
+-- "virada da hora" para aproveitar). Só conta a falha de senha que chegou a ser conferida (`espera_login_falha`);
+-- tentativa recusada pela espera nunca chega à função de falha, então não gasta o limite. Cheio, `espera_login_restante`
+-- devolve o tempo até a próxima tentativa caber e a senha nem é conferida. Lugar conhecido fica fora do limite.
+--
 -- Quem chama é o aplicativo (conexão do dono; nenhum papel da API chama). As chaves são hashes opacos calculados pelo
 -- aplicativo (HMAC com o segredo que já protege o e-mail das contas canceladas): nenhuma tabela guarda e-mail nem IP
 -- em claro, e nenhuma função consulta usuário, então conta cadastrada e inexistente têm exatamente a mesma história.
@@ -22,7 +28,7 @@
 --                                          (os lugares conhecidos ficam).
 -- Cada chamada que escreve apaga, em lote pequeno (até 20 linhas por tabela), o que já venceu: as tabelas não crescem
 -- sem fim e nenhuma chamada paga uma limpeza grande.
--- Teste: C790 a C802 de db/tests/rls_isolation_test.sql.
+-- Teste: C790 a C799 e C810 a C818 de db/tests/rls_isolation_test.sql.
 
 create table public.espera_login (
   conta        text not null,
@@ -50,10 +56,21 @@ create table public.espera_login_lugar (
 );
 create index espera_login_lugar_sucesso_idx on public.espera_login_lugar (ultimo_sucesso);
 
+-- Uma linha por falha de senha de lugar desconhecido em modo cauteloso (o "limite comum"); some em 1 hora.
+create table public.espera_login_balde (
+  conta text not null,
+  em    timestamptz not null
+);
+create index espera_login_balde_conta_em_idx on public.espera_login_balde (conta, em desc);
+
 alter table public.espera_login enable row level security;
 alter table public.espera_login_conta enable row level security;
 alter table public.espera_login_lugar enable row level security;
-revoke all on table public.espera_login, public.espera_login_conta, public.espera_login_lugar from public, anon, authenticated;
+alter table public.espera_login_balde enable row level security;
+revoke all on table public.espera_login, public.espera_login_conta, public.espera_login_lugar, public.espera_login_balde
+  from public, anon, authenticated;
+comment on table public.espera_login_balde is
+  'Falhas de lugares desconhecidos por conta em modo cauteloso, para o limite comum de 10 por hora (0188). Chave é hash.';
 
 comment on table public.espera_login is
   'Espera crescente por par (conta, lugar) nas tentativas de senha (0188). Chaves são hashes. Só o aplicativo (dono) acessa.';
@@ -79,16 +96,31 @@ create function public.espera_login_curva(p_falhas integer) returns integer
   end
 $$;
 
+-- Espera do par e, no modo cauteloso, em lugar desconhecido, o limite comum de 10 por hora (janela deslizante): se já há
+-- 10 falhas contadas na última hora, a próxima só cabe quando a 10ª mais recente completar 1 hora.
 create function public.espera_login_restante(p_conta text, p_lugar text) returns integer
-    language sql stable security definer
+    language plpgsql stable security definer
     set search_path to 'public'
     as $$
-  select coalesce(
-    (select greatest(0, ceil(extract(epoch from (e.liberar_em - now())))::integer)
-       from public.espera_login e
-      where e.conta = p_conta and e.lugar = p_lugar
-        and e.ultima_falha > now() - interval '24 hours'),
-    0)
+declare
+  v_par integer;
+  v_balde integer;
+begin
+  select max(greatest(0, ceil(extract(epoch from (e.liberar_em - now())))::integer)) into v_par
+    from public.espera_login e
+   where e.conta = p_conta and e.lugar = p_lugar and e.ultima_falha > now() - interval '24 hours';
+
+  if exists (select 1 from public.espera_login_conta c where c.conta = p_conta and c.cauteloso_ate > now())
+     and not exists (select 1 from public.espera_login_lugar l
+                      where l.conta = p_conta and l.lugar = p_lugar and l.ultimo_sucesso > now() - interval '30 days') then
+    select ceil(extract(epoch from (b.em + interval '1 hour' - now())))::integer into v_balde
+      from (select em from public.espera_login_balde
+             where conta = p_conta and em > now() - interval '1 hour'
+             order by em desc offset 9 limit 1) b;
+  end if;
+
+  return greatest(coalesce(v_par, 0), coalesce(v_balde, 0));
+end
 $$;
 
 -- Apaga o que venceu, em lote pequeno. Chamada só por dentro das funções que escrevem.
@@ -104,6 +136,8 @@ begin
      where desde < now() - interval '24 hours' and (cauteloso_ate is null or cauteloso_ate < now()) limit 20);
   delete from public.espera_login_lugar where ctid in (
     select ctid from public.espera_login_lugar where ultimo_sucesso < now() - interval '30 days' limit 20);
+  delete from public.espera_login_balde where ctid in (
+    select ctid from public.espera_login_balde where em < now() - interval '1 hour' limit 20);
 end
 $$;
 
@@ -148,6 +182,11 @@ begin
 
   v_espera := case when v_cauteloso and not v_conhecido then 900 else public.espera_login_curva(v_falhas_par) end;
 
+  -- Limite comum: só a falha de lugar desconhecido em modo cauteloso gasta uma das 10 tentativas por hora da conta.
+  if v_cauteloso and not v_conhecido then
+    insert into public.espera_login_balde (conta, em) values (p_conta, now());
+  end if;
+
   update public.espera_login
      set liberar_em = now() + make_interval(secs => v_espera)
    where conta = p_conta and lugar = p_lugar;
@@ -174,7 +213,8 @@ create function public.espera_login_zerar_conta(p_conta text) returns void
     language sql volatile security definer
     set search_path to 'public'
     as $$
-  with pares as (delete from public.espera_login where conta = p_conta)
+  with pares as (delete from public.espera_login where conta = p_conta),
+       balde as (delete from public.espera_login_balde where conta = p_conta)
   delete from public.espera_login_conta where conta = p_conta
 $$;
 
@@ -186,7 +226,7 @@ create or replace function public.leitor_sem_escrita_excecoes() returns text[]
     'app_user', 'auditoria', 'ficha_en_saio_versao', 'conta_cancelada',
     'platform_admin', 'obra_nome_backup_t210', 'obra_nome_backup_t211', 'obra_nome_backup_t282',
     'spatial_ref_sys',
-    'limite_tentativa', 'espera_login', 'espera_login_conta', 'espera_login_lugar'
+    'limite_tentativa', 'espera_login', 'espera_login_conta', 'espera_login_lugar', 'espera_login_balde'
   ]::text[]
 $$;
 
