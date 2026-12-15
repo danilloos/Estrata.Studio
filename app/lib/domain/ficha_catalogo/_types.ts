@@ -438,7 +438,10 @@ export interface FichaSpec {
    * todas as colunas de entrada preenchidas. Os demais grupos continuam opcionais.
    */
   readonly gruposCompletos?: {
+    /** Nome do que falta, na lista de campos faltantes. */
     readonly rotulo: string;
+    /** Frase completa quando é a única coisa que falta ("Para validar, preencha ..."). */
+    readonly mensagem: string;
     readonly grupos: readonly (readonly string[])[];
   };
 }

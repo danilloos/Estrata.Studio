@@ -515,7 +515,11 @@ const SPEC_COM_PROJETO: FichaSpec = {
   norma_principal: "TEST",
   descricao_brief: "",
   regras_r: [],
-  atributos: [{ name: "temp_proj", label: "Temp. projeto", tipo: "number", required: false }],
+  atributos: [
+    { name: "temp_proj", label: "Temp. projeto", tipo: "number", required: false },
+    // Atributo de sistema que a grade devolve (ligação com a FE02): precisa estar declarado na spec.
+    { name: "fe02_ref_id", label: "FE02 de referência", tipo: "text", required: false, oculto: true },
+  ],
   resultado_bruto: [{ name: "temp", label: "Temp.", tipo: "number", required: false }],
   formulas: [
     {
@@ -607,7 +611,12 @@ const SPEC_FUROS: FichaSpec = {
   norma_principal: "teste",
   descricao_brief: "teste",
   regras_r: [],
-  atributos: [],
+  // Atributos que os testes abaixo enviam: o servidor só aceita chave declarada para a parte.
+  atributos: [
+    { name: "fe02_ref_id", label: "FE02 de referência", tipo: "text", required: false, oculto: true },
+    { name: "dens_seca_max_ref", label: "Densidade seca máxima", tipo: "number", required: false },
+    { name: "umidade_otima_ref", label: "Umidade ótima", tipo: "number", required: false },
+  ],
   resultado_bruto: [
     {
       name: "furos",
@@ -720,6 +729,20 @@ describe("updateFichaBodyAction — faixas de plausibilidade (bloqueio × aviso)
     const state = await updateFichaBodyAction(null, corpo("FE19", {}, { altura_cp_1: 72 }));
     expect(state?.ok).toBe(true);
     expect(updateFichaBodyMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("campo de resultado enviado dentro de atributos é recusado (chamada forjada) e nada é gravado", async () => {
+    getSpecMock.mockReturnValue(spec("FE19"));
+    const state = await updateFichaBodyAction(null, corpo("FE19", { diametro_cp: 1100 }, {}));
+    expect(expectFailure(state)).toContain("Diâmetro dos corpos de prova");
+    expect(updateFichaBodyMock).not.toHaveBeenCalled();
+  });
+
+  it("chave inventada no resultado é recusada em vez de descartada em silêncio", async () => {
+    getSpecMock.mockReturnValue(spec("FE19"));
+    const state = await updateFichaBodyAction(null, corpo("FE19", {}, { inventado: 1 }));
+    expect(expectFailure(state)).toContain("inventado");
+    expect(updateFichaBodyMock).not.toHaveBeenCalled();
   });
 
   it("edição de ficha antiga: valor ruim que não mudou não impede salvar outro campo", async () => {

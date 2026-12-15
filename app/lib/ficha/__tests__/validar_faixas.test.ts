@@ -5,7 +5,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { getSpec } from "@/lib/domain/ficha_catalogo/_helpers";
-import { validarFaixasFicha } from "../validar_faixas";
+import { validarChavesFicha, validarFaixasFicha } from "../validar_faixas";
 
 const spec = (fe: string) => getSpec(fe)!;
 const corpo = (
@@ -213,5 +213,61 @@ describe("terceira rodada — teto próprio do corpo de prova cilíndrico", () =
     const r = validarFaixasFicha(spec("FE19"), novo, antigo);
     expect(r.erros).toEqual([]);
     expect(r.herdados).toHaveLength(1);
+  });
+});
+
+describe("quarta rodada — chaves que a spec não declara para a parte da ficha", () => {
+  const chaves = (fe: string, atributos: Record<string, unknown>, bruto: Record<string, unknown>, ant?: [Record<string, unknown>, Record<string, unknown>]) =>
+    validarChavesFicha(spec(fe), corpo(atributos, bruto), ant ? corpo(ant[0], ant[1]) : null);
+
+  it("campo de RESULTADO dentro de atributos é recusado (diametro_cp 1100 não passa de contrabando)", () => {
+    const r = chaves("FE19", { diametro_cp: 1100 }, {});
+    expect(r.erros).toHaveLength(1);
+    expect(r.erros[0].mensagem).toContain("resultado");
+  });
+
+  it("campo de ATRIBUTO dentro do resultado é recusado", () => {
+    const r = chaves("FE19", {}, { temperatura_condicionamento: 25 });
+    expect(r.erros).toHaveLength(1);
+    expect(r.erros[0].mensagem).toContain("atributos");
+  });
+
+  it("chave inventada é recusada nas duas partes", () => {
+    expect(chaves("FE19", { inventado: 1 }, {}).erros).toHaveLength(1);
+    expect(chaves("FE19", {}, { inventado: 1 }).erros).toHaveLength(1);
+  });
+
+  it("coluna inexistente numa linha de registro é recusada, com a linha", () => {
+    const r = chaves("FE04", {}, { furos: [{ frasco_antes_g: 10 }, { frasco_antes_g: 11, coluna_x: 1 }] });
+    expect(r.erros).toHaveLength(1);
+    expect(r.erros[0].rotulo).toContain("linha 2");
+  });
+
+  it("célula inexistente (linha ou coluna) numa tabela é recusada", () => {
+    const rice = (v: unknown) => ({ determinacoes: { values: v } });
+    expect(chaves("FE34", {}, rice({ det1: { Z: 5 } })).erros).toHaveLength(1);
+    expect(chaves("FE34", {}, rice({ det9: { A: 5 } })).erros).toHaveLength(1);
+    expect(chaves("FE20", {}, { gr_tabela: { retida_acumulada: { peneira_x: 5 } } }).erros).toHaveLength(1);
+  });
+
+  it("chave sobrando que já estava salva e não mudou é herdada: não impede salvar", () => {
+    const salvo = [{ velho: 7 }, { determinacoes: { values: { det1: { Z: 5 } } } }] as const;
+    const r = chaves("FE34", { velho: 7 }, { determinacoes: { values: { det1: { Z: 5 } } } }, [salvo[0], salvo[1]]);
+    expect(r.erros).toEqual([]);
+    expect(r.herdados).toHaveLength(2);
+    const mudou = chaves("FE34", { velho: 8 }, {}, [salvo[0], salvo[1]]);
+    expect(mudou.erros).toHaveLength(1);
+  });
+
+  it("corpo normal (todas as chaves declaradas) e lim_* de limite passam", () => {
+    const r = chaves("FE04", { massa_areia_funil_g: 1500, lim_x: 1 }, { furos: [{ frasco_antes_g: 6000, umidade_pct: 8 }] });
+    expect(r).toEqual({ erros: [], herdados: [] });
+  });
+
+  it("valor ruim em registro diz a linha e o campo (item 5)", () => {
+    const bruto = { registros: [{ temp_mistura_1: 150 }, { temp_mistura_1: 150 }, { temp_mistura_1: -300 }] };
+    const r = validarFaixasFicha(spec("FE18"), corpo({}, bruto));
+    expect(r.erros).toHaveLength(1);
+    expect(r.erros[0].rotulo).toMatch(/linha 3, .*Temp/i);
   });
 });

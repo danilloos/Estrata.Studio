@@ -143,6 +143,8 @@ export interface ValorEmPosicao {
   /** Única na ficha: `A:nome`, `R:nome`, `L:registros[2].coluna`, `C9:tabela.linha`, `CR:tabela.col.linha`. */
   readonly posicao: string;
   readonly valor: unknown;
+  /** Rótulo que diz ONDE (ex.: "Registros — linha 3, Temperatura"); sem ele vale o do campo. */
+  readonly rotulo?: string;
 }
 
 export interface DeclNumerico {
@@ -227,7 +229,15 @@ export function declaracoesNumericas(spec: FichaSpec): DeclNumerico[] {
               if (!Array.isArray(linhas)) return [];
               return linhas.flatMap((l, i) => {
                 const r = registro(l);
-                return r ? [{ posicao: `L:${campo.name}[${i}].${col.name}`, valor: r[col.name] }] : [];
+                return r
+                  ? [
+                      {
+                        posicao: `L:${campo.name}[${i}].${col.name}`,
+                        valor: r[col.name],
+                        rotulo: `${campo.label} — linha ${i + 1}, ${col.label}`,
+                      },
+                    ]
+                  : [];
               });
             },
           });

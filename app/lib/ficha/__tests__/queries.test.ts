@@ -701,7 +701,9 @@ describe("updateFichaStatus", () => {
     const result = await updateFichaStatus(FICHA_ID, OBRA_ID, "validado", {
       justificativa: "Todos os parâmetros dentro da faixa de aceitação.",
     });
-    expect(result.error).toMatch(/^Faltam 1 campos obrigatórios para validar: Registros de temperatura/);
+    expect(result.error).toBe(
+      "Para validar, lance ao menos uma linha em Registros de temperatura (1 linha por caminhão)."
+    );
     expect(result.status).toBeUndefined();
   });
 
@@ -714,7 +716,7 @@ describe("updateFichaStatus", () => {
     const justificativa = "Todos os parâmetros dentro da faixa de aceitação.";
     supabaseMock = ficha({});
     const vazia = await updateFichaStatus(FICHA_ID, OBRA_ID, "validado", { justificativa });
-    expect(vazia.error).toContain("Ao menos uma fração completa (% retido e medidas dos grãos)");
+    expect(vazia.error).toBe("Para validar, preencha ao menos uma fração: % retido e as medidas dos grãos.");
     expect(vazia.status).toBeUndefined();
     supabaseMock = ficha({ ret_pct_75: 40, graos_75: [{ c_mm: 20, e_mm: 10 }] });
     const ok = await updateFichaStatus(FICHA_ID, OBRA_ID, "validado", { justificativa });

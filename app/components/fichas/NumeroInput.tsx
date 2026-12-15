@@ -80,7 +80,12 @@ export const NumeroInput = forwardRef<HTMLInputElement, Props>(function NumeroIn
         ? value.toFixed(casas).replace(".", ",")
         : formatNumeroPtBr(value));
 
-  const faixa = limites ? avaliarNumero(value, limites) : ({ estado: "ok" } as const);
+  // Texto que não é número (ex.: "1e+23"): o valor não chega ao pai, mas a pessoa lê por quê.
+  const faixa: AvaliacaoFaixa = invalido
+    ? { estado: "bloqueio", mensagem: "Número inválido. Use só dígitos e vírgula." }
+    : limites
+      ? avaliarNumero(value, limites)
+      : { estado: "ok" };
   const bloqueado = faixa.estado === "bloqueio";
   const describedby =
     faixa.estado === "ok"

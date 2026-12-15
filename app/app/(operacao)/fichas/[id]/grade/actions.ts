@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser, requireActiveObra, podeEscrever, SO_CONSULTA } from "@/lib/auth";
 import { z } from "@/lib/zod";
 import { getFichaById, updateFichaBody, updateFichaLote } from "@/lib/ficha/queries";
-import { validarFaixasFicha } from "@/lib/ficha/validar_faixas";
+import { validarChavesFicha, validarFaixasFicha } from "@/lib/ficha/validar_faixas";
 import { brutoDeProjetoDaFicha, valoresDeProjetoDaFicha } from "@/lib/ficha/valores_projeto";
 import { calcularFicha } from "@/lib/ficha/calculo";
 import {
@@ -149,6 +149,20 @@ export async function updateFichaBodyAction(
     // cada célula — aqui só se valida tipo/faixa do que veio preenchido.
     // Obrigatoriedade é cobrada na transição para `validado`
     // (`updateFichaStatus`).
+    // 4b'. Só entra o que a spec declara PARA AQUELA PARTE: resultado dentro de `atributos`, chave
+    // inventada, coluna ou célula inexistente são recusados (antes o esquema descartava em silêncio
+    // e o servidor não conferia a faixa de campo contrabandeado). Chave antiga intocada é herdada.
+    const salva = await getFichaById(fichaId, obraId);
+    const chaves = validarChavesFicha(
+      spec,
+      { atributos: atributosEnviados, resultadoBruto },
+      salva ? { atributos: salva.atributos, resultadoBruto: salva.resultado_bruto } : null
+    );
+    if (chaves.erros.length > 0) {
+      const e = chaves.erros[0];
+      return { ok: false, error: `Campo inválido: ${e.rotulo} — ${e.mensagem}` };
+    }
+
     // A faixa (bloqueio) é conferida logo depois por `validarFaixasFicha`, que tolera valor
     // antigo ruim que o usuário não alterou; por isso o esquema vai sem faixa.
     const dynamicCheck = buildZodSchema(spec, { semFaixa: true })
@@ -171,7 +185,6 @@ export async function updateFichaBodyAction(
     // 4c. Bloqueio de faixa em todo campo numérico digitável (atributo, bruto, registro, célula).
     // Valor impossível recusa; fora do usual grava (a tela avisa); valor antigo ruim que não
     // mudou em relação ao salvo não impede gravar o resto.
-    const salva = await getFichaById(fichaId, obraId);
     const faixas = validarFaixasFicha(
       spec,
       { atributos: atributosEnviados, resultadoBruto },

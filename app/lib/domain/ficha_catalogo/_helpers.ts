@@ -819,3 +819,22 @@ function buildBaseSchemaForTipo(
     }
   }
 }
+
+/**
+ * Mensagem de "falta preencher" ao validar, a partir de `camposObrigatoriosVazios`:
+ *   - só uma tabela de registros: "Para validar, lance ao menos uma linha em <tabela>.";
+ *   - só o grupo completo da spec (FE12): a frase própria da spec;
+ *   - senão, lista com concordância ("Falta 1 campo obrigatório" / "Faltam N campos obrigatórios").
+ */
+export function mensagemCompletude(spec: FichaSpec, vazios: readonly Campo[], maxNomes = 5): string {
+  if (vazios.length === 1) {
+    const [c] = vazios;
+    if (c.name === "_grupo_completo" && spec.gruposCompletos) return spec.gruposCompletos.mensagem;
+    if (c.tipo === "table_log_rows") return `Para validar, lance ao menos uma linha em ${c.label}.`;
+  }
+  const resto = vazios.length - maxNomes;
+  const nomes = vazios.slice(0, maxNomes).map((c) => c.label).join(", ") + (resto > 0 ? ` e mais ${resto}` : "");
+  return vazios.length === 1
+    ? `Falta 1 campo obrigatório para validar: ${nomes}.`
+    : `Faltam ${vazios.length} campos obrigatórios para validar: ${nomes}.`;
+}

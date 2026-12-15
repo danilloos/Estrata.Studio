@@ -4,7 +4,7 @@
  * e texto — nunca só cor.
  */
 import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import { NumeroInput } from "../NumeroInput";
 import type { LimitesNumero } from "@/lib/domain/ficha_catalogo/_faixas";
 
@@ -76,5 +76,23 @@ describe("NumeroInput — bloqueio × aviso", () => {
     const ids = (input.getAttribute("aria-describedby") ?? "").split(" ");
     expect(ids).toContain("dica");
     expect(ids).toContain(screen.getByRole("alert").id);
+  });
+});
+
+describe("NumeroInput — texto que não é número", () => {
+  it("1e+23 digitado: o campo fica inválido E mostra por quê", () => {
+    const input = montar(null);
+    fireEvent.change(input, { target: { value: "1e+23" } });
+    const alerta = screen.getByRole("alert");
+    expect(alerta.textContent).toContain("Número inválido. Use só dígitos e vírgula.");
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(input.getAttribute("aria-describedby")).toBe(alerta.id);
+  });
+
+  it("a mensagem some quando o texto volta a ser número", () => {
+    const input = montar(null);
+    fireEvent.change(input, { target: { value: "1e+23" } });
+    fireEvent.change(input, { target: { value: "12,5" } });
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

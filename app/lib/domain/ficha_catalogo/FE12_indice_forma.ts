@@ -153,6 +153,7 @@ export const FE12_INDICE_FORMA: FichaSpec = comFaixas({
   // Para validar: ao menos uma fração com % retido E grãos medidos (a mesma fração). As demais são opcionais.
   gruposCompletos: {
     rotulo: "Ao menos uma fração completa (% retido e medidas dos grãos)",
+    mensagem: "Para validar, preencha ao menos uma fração: % retido e as medidas dos grãos.",
     grupos: FE12_FRACOES.map(({ row }) => [`ret_pct_${row}`, `graos_${row}`]),
   },
 });
