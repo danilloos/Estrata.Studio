@@ -1,6 +1,6 @@
 import { HomeMapFirst } from "@/components/home/HomeMapFirst";
 import { AcessosDaObra, AvisoAcesso, AvisoPacote } from "@/components/home/AcessosDaObra";
-import { getActiveObraId, podeVerRelatorios } from "@/lib/auth";
+import { getActiveObraId, podeVerLotes, podeVerRelatorios } from "@/lib/auth";
 import { createServerClient } from "@/lib/supabase-server";
 import { getHomeAcessos, getHomeAlertas, getHomeCadeia, getHomeKpis, getHomeTrechos } from "@/lib/home/queries";
 import {
@@ -39,6 +39,8 @@ export default async function HomePage({
   const supabase = await createServerClient();
   // Campo: a taxa de NC é indicador de relatório; fiscal da usina e apontador não a recebem (nem a consulta roda).
   const verRelatorios = await podeVerRelatorios(activeObraId);
+  // O atalho "Novo lote" leva a /lotes: some para quem a guarda dessa rota barra.
+  const verLotes = await podeVerLotes(activeObraId);
   const [{ data: obra }, tarefasAtivas, kpis, cadeia, alertas, trechos, obraNc, acessos] = await Promise.all([
     supabase.from("obra").select("nome").eq("id", activeObraId).maybeSingle(),
     countTarefasAtivasUsuario(),
@@ -94,7 +96,7 @@ export default async function HomePage({
         alertas={alertas}
         trechos={trechos}
         obraNc={obraNc}
-        atalhos={atalhosDaHome(verRelatorios)}
+        atalhos={atalhosDaHome(verRelatorios, verLotes)}
         verRelatorios={verRelatorios}
       />
     </>

@@ -33,7 +33,8 @@ interface LoteResumo {
   dosagem: { numero: string; tipo_ligante: string } | null;
 }
 
-export function CampoConsulta() {
+/** `podeVerLote`: a guarda de `/lotes` (`podeVerLotes`) deixa o usuário abrir o lote; sem isso o botão some. */
+export function CampoConsulta({ podeVerLote = true }: { podeVerLote?: boolean }) {
   const router = useRouter();
   const [ticket, setTicket] = useState("");
   const [buscando, setBuscando] = useState(false);
@@ -184,12 +185,14 @@ export function CampoConsulta() {
               Registrar aplicação deste lote
             </button>
             </SoEscrita>
-            <Link
-              href={`/lotes/${lote.id}`}
-              className="flex-1 min-h-[56px] flex items-center justify-center rounded-sm border border-subtle text-center text-[14px] font-bold text-forest-ink hover:bg-parchment transition-colors"
-            >
-              Ver lote
-            </Link>
+            {podeVerLote && (
+              <Link
+                href={`/lotes/${lote.id}`}
+                className="flex-1 min-h-[56px] flex items-center justify-center rounded-sm border border-subtle text-center text-[14px] font-bold text-forest-ink hover:bg-parchment transition-colors"
+              >
+                Ver lote
+              </Link>
+            )}
           </div>
         </div>
       )}

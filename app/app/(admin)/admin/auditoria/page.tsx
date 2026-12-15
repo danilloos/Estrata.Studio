@@ -4,7 +4,7 @@ import {
   listAuditoria,
   listEntidadesAuditadas,
 } from "@/lib/admin/queries";
-import { calcularDiff } from "@/lib/admin/schema";
+import { calcularDiff, descreverEvento, type AuditoriaAcao } from "@/lib/admin/schema";
 import { formatTimestamp } from "@/lib/domain/format";
 import { getAdminContext } from "@/lib/admin/queries";
 import { listAssuncoes } from "@/lib/platform/queries";
@@ -14,12 +14,14 @@ const ACAO_LABEL: Record<string, string> = {
   INSERT: "criação",
   UPDATE: "alteração",
   DELETE: "remoção",
+  EVENTO: "evento",
 };
 
 const ACAO_PASTEL: Record<string, string> = {
   INSERT: "bg-section-chain text-chart-olive",
   UPDATE: "bg-section-lab text-chart-iris",
   DELETE: "bg-status-block-bg text-status-block-text",
+  EVENTO: "bg-section-overview text-forest-ink",
 };
 
 interface SearchParams {
@@ -42,7 +44,7 @@ export default async function AdminAuditoriaPage(
 ) {
   const searchParams = await props.searchParams;
   const pagina = Math.max(1, Number(searchParams.pagina ?? "1") || 1);
-  const acao = searchParams.acao as "INSERT" | "UPDATE" | "DELETE" | undefined;
+  const acao = searchParams.acao as AuditoriaAcao | undefined;
 
   const ctx = await getAdminContext();
   const [{ linhas, total }, entidades, assuncoes] = await Promise.all([
@@ -107,6 +109,7 @@ export default async function AdminAuditoriaPage(
             <option value="INSERT">Criação</option>
             <option value="UPDATE">Alteração</option>
             <option value="DELETE">Remoção</option>
+            <option value="EVENTO">Evento de acesso</option>
           </select>
         </label>
         <button type="submit" className="btn btn-outline btn-sm">
@@ -119,7 +122,8 @@ export default async function AdminAuditoriaPage(
           <p className="text-app-body text-lichen">Nenhum registro para este filtro.</p>
         )}
         {linhas.map((l) => {
-          const diffs = calcularDiff(l.antes, l.depois);
+          const evento = l.acao === "EVENTO" ? descreverEvento(l.depois) : null;
+          const diffs = evento ? [] : calcularDiff(l.antes, l.depois);
           return (
             <div key={l.id} className="rounded-sm bg-paper data-border px-4 py-3">
               <div className="flex flex-wrap items-center gap-3">
@@ -138,6 +142,15 @@ export default async function AdminAuditoriaPage(
                   {l.entidade_id?.slice(0, 8) ?? "—"}
                 </span>
               </div>
+              {evento && (
+                <div className="mt-2 pl-1 text-app-body text-forest-ink" data-evento-acesso>
+                  <span className="font-medium">{evento.titulo}</span>
+                  {evento.alvo && <span> para {evento.alvo}</span>}
+                  {evento.justificativa && (
+                    <p className="text-app-cell text-lichen">Justificativa: {evento.justificativa}</p>
+                  )}
+                </div>
+              )}
               {diffs.length > 0 && (
                 <div className="mt-2 flex flex-col gap-1 pl-1">
                   {diffs.map((d) => (
