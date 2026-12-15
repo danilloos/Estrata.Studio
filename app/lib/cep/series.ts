@@ -112,8 +112,9 @@ function resolverSpec(
   if (!spec) return { lse: null, lie: null, target: null };
 
   if (parametro === "teor_betume") {
-    const t = teorAlvo ?? 0;
-    return { lse: t + 0.3, lie: t - 0.3, target: t };
+    // Sem teor alvo não há especificação: nada de limites em torno de zero.
+    if (teorAlvo == null || !Number.isFinite(teorAlvo)) return { lse: null, lie: null, target: null };
+    return { lse: teorAlvo + 0.3, lie: teorAlvo - 0.3, target: teorAlvo };
   }
 
   // GC: target = ponto médio da faixa (se ambos limites existem).
@@ -285,7 +286,9 @@ export async function getCepSeries(
     .select("id, data, resultado, ficha:ficha_en_saio(id, codigo_exibicao, unique_id)")
     .eq("obra_id", obraId)
     .in("tipo", tipos)
-    .order("data", { ascending: true })
+    // Os 100 MAIS RECENTES (desc + limit); o id desempata datas iguais. Abaixo volta a ordem crescente.
+    .order("data", { ascending: false })
+    .order("id", { ascending: false })
     .limit(100);
 
   if (error) {
@@ -293,11 +296,17 @@ export async function getCepSeries(
     return null;
   }
 
+  // Ordem cronológica crescente, estável: data, depois id.
+  const quando = (v: unknown) => (v instanceof Date ? v.getTime() : new Date(String(v)).getTime());
+  const linhas = [...(data ?? [])].sort(
+    (a, b) => quando(a.data) - quando(b.data) || String(a.id ?? "").localeCompare(String(b.id ?? ""))
+  );
+
   // Extrai valores numéricos de resultado.valor (JSONB).
   const valores: number[] = [];
   const datas: string[] = [];
   const fichas: { id: string | null; codigo: string | null }[] = [];
-  for (const row of data ?? []) {
+  for (const row of linhas) {
     const raw = row.resultado?.valor;
     if (raw == null) continue;
     const num = typeof raw === "number" ? raw : Number(raw);
