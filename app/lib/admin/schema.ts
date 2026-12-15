@@ -605,6 +605,8 @@ export const EVENTOS_ACESSO = [
   "vinculo_projeto_incluido",
   "vinculo_projeto_papel_alterado",
   "vinculo_projeto_removido",
+  "administrador_promovido",
+  "administrador_rebaixado",
 ] as const;
 export type EventoAcesso = (typeof EVENTOS_ACESSO)[number];
 export const EVENTO_ACESSO_LABEL: Record<EventoAcesso, string> = {
@@ -615,6 +617,8 @@ export const EVENTO_ACESSO_LABEL: Record<EventoAcesso, string> = {
   vinculo_projeto_incluido: "Usuário incluído em um projeto",
   vinculo_projeto_papel_alterado: "Papel do usuário em um projeto alterado",
   vinculo_projeto_removido: "Usuário retirado de um projeto",
+  administrador_promovido: "Usuário tornado administrador do cliente",
+  administrador_rebaixado: "Papel de administrador do cliente retirado",
 };
 
 /** O que a tela mostra de uma linha `EVENTO`: título legível, nome do alvo e justificativa (se houver). */
@@ -654,6 +658,21 @@ export function descreverVinculo(autor: string | null, depois: Record<string, un
     return `${quem} mudou o papel de ${alvo} no projeto ${projeto} de ${antigo} para ${novo}`;
   if (evento === "vinculo_projeto_removido" && antigo)
     return `${quem} retirou ${alvo} do projeto ${projeto} (tinha o papel ${antigo})`;
+  return null;
+}
+
+/**
+ * Frase legível dos eventos de administrador do cliente (0191), com o autor da linha. `null` para os demais eventos ou
+ * quando falta o nome do alvo.
+ */
+export function descreverAdministrador(autor: string | null, depois: Record<string, unknown> | null): string | null {
+  const texto = (v: unknown) => (typeof v === "string" && v ? v : null);
+  const evento = texto(depois?.evento);
+  const alvo = texto(depois?.alvo_nome);
+  if (!evento || !alvo) return null;
+  const quem = autor ?? "Alguém";
+  if (evento === "administrador_promovido") return `${quem} tornou ${alvo} administrador do cliente`;
+  if (evento === "administrador_rebaixado") return `${quem} retirou de ${alvo} o papel de administrador do cliente`;
   return null;
 }
 

@@ -5,7 +5,7 @@ import {
   listAutoresAuditoria,
   listEntidadesAuditadas,
 } from "@/lib/admin/queries";
-import { calcularDiff, descreverEvento, descreverVinculo } from "@/lib/admin/schema";
+import { calcularDiff, descreverAdministrador, descreverEvento, descreverVinculo } from "@/lib/admin/schema";
 import { FUSO_PADRAO, formatTimestamp } from "@/lib/domain/format";
 import { getAdminContext } from "@/lib/admin/queries";
 import { filtroDeAuditoria, queryDeAuditoria, type AuditoriaParams } from "@/lib/admin/auditoria_filtro";
@@ -148,7 +148,7 @@ export default async function AdminAuditoriaPage(
         )}
         {linhas.map((l) => {
           const evento = l.acao === "EVENTO" ? descreverEvento(l.depois) : null;
-          const vinculo = evento ? descreverVinculo(l.autor_nome, l.depois) : null;
+          const vinculo = evento ? (descreverVinculo(l.autor_nome, l.depois) ?? descreverAdministrador(l.autor_nome, l.depois)) : null;
           const diffs = evento ? [] : calcularDiff(l.antes, l.depois);
           return (
             <div key={l.id} className="rounded-sm bg-paper data-border px-4 py-3">

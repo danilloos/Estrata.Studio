@@ -19149,6 +19149,139 @@ reset role;
 delete from public.auditoria where acao = 'EVENTO';
 select set_config('request.headers', '{}', true);
 
+-- ----------------------------------------------------------------------------
+-- 0191 — eventos de administrador do cliente: promovido e rebaixado, com o autor (C830–C835). Mesma função e mesma
+-- assinatura de 6 parâmetros da 0190; nenhum parâmetro novo (alvo, tipo e justificativa bastam). O banco confere o estado:
+-- "promovido" exige que o alvo ainda NÃO seja administrador; "rebaixado" exige que seja E que reste outro administrador
+-- ATIVO (conta não cancelada) no cliente. Administrador do cliente f10; alvo comum f11; outro administrador f12.
+-- ----------------------------------------------------------------------------
+reset role;
+delete from public.auditoria where acao = 'EVENTO';
+
+-- C830 — promover: grava autor, cliente, alvo, tipo e justificativa; só as três chaves de sempre (sem projeto, sem e-mail).
+do $$
+declare caso constant text := 'C830_administrador_promovido_grava_autor';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; r text; l record; chaves text;
+begin
+  set local role authenticated;
+  r := pg_temp.evt_chamar('00000000-0000-0000-0000-0000000a0f10', a, '00000000-0000-0000-0000-0000000a0f11', 'administrador_promovido', 'novo responsável');
+  reset role;
+  select * into l from public.auditoria where acao = 'EVENTO' and depois->>'evento' = 'administrador_promovido';
+  select string_agg(k, ',' order by k) into chaves from jsonb_object_keys(l.depois) k;
+  insert into _test_results values (caso,
+    case when r = 'ok' and l.tenant_id = a and l.user_id = '00000000-0000-0000-0000-0000000a0f10' and l.entidade_tipo = 'app_user'
+          and l.entidade_id = '00000000-0000-0000-0000-0000000a0f11' and l.depois->>'alvo_nome' = 'Alvo Comum Evento'
+          and l.depois->>'justificativa' = 'novo responsável' and chaves = 'alvo_nome,evento,justificativa' then 'PASS' else 'FAIL' end,
+    format('retorno=%s autor=%s depois=%s', r, l.user_id, l.depois));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C831 — o banco confere o estado: promover quem já é administrador (f12) e rebaixar quem não é (f11) são recusados (22023);
+-- rebaixar quem é (f12) passa e grava.
+do $$
+declare caso constant text := 'C831_administrador_evento_confere_o_estado_atual';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; f10 constant uuid := '00000000-0000-0000-0000-0000000a0f10';
+  promover_admin text; rebaixar_comum text; rebaixar_admin text; n int;
+begin
+  set local role authenticated;
+  promover_admin := pg_temp.evt_chamar(f10, a, '00000000-0000-0000-0000-0000000a0f12', 'administrador_promovido');
+  rebaixar_comum := pg_temp.evt_chamar(f10, a, '00000000-0000-0000-0000-0000000a0f11', 'administrador_rebaixado');
+  rebaixar_admin := pg_temp.evt_chamar(f10, a, '00000000-0000-0000-0000-0000000a0f12', 'administrador_rebaixado');
+  reset role;
+  select count(*) into n from public.auditoria where acao = 'EVENTO' and depois->>'evento' = 'administrador_rebaixado';
+  insert into _test_results values (caso, case when promover_admin = '22023' and rebaixar_comum = '22023' and rebaixar_admin = 'ok' and n = 1 then 'PASS' else 'FAIL' end,
+    format('promover_quem_ja_e=%s rebaixar_quem_nao_e=%s rebaixar_quem_e=%s linhas=%s (esperado 22023, 22023, ok, 1)', promover_admin, rebaixar_comum, rebaixar_admin, n));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C832 — nunca registra o rebaixamento que deixaria o cliente sem administrador ATIVO: cliente D com um administrador ativo
+-- (x), um administrador de conta cancelada (y) e uma conta comum (z). x rebaixar a si mesmo: recusado (22023: só resta y,
+-- cancelado). Com um segundo administrador ativo (w), x rebaixar a si mesmo passa (rebaixar a si mesmo é permitido).
+do $$
+declare caso constant text := 'C832_administrador_rebaixar_nao_deixa_o_cliente_sem_administrador_ativo';
+  d constant uuid := '00000000-0000-0000-0000-00000000ad01'; x constant uuid := '00000000-0000-0000-0000-0000000d4001';
+  sozinho text; com_outro text;
+begin
+  insert into public.tenant (id, nome, slug, status) values (d, 'Cliente D Admin', 'cliente-d-admin', 'ativo');
+  insert into public.app_user (id, tenant_id, nome, email, is_tenant_admin, cancelada_em) values
+    (x, d, 'Admin X', 'x.admin@exemplo.test', true, null),
+    ('00000000-0000-0000-0000-0000000d4002', d, 'Admin Y Cancelado', 'y.admin@exemplo.test', true, now()),
+    ('00000000-0000-0000-0000-0000000d4003', d, 'Comum Z', 'z.comum@exemplo.test', false, null);
+  set local role authenticated;
+  sozinho := pg_temp.evt_chamar(x, d, x, 'administrador_rebaixado');
+  reset role;
+  insert into public.app_user (id, tenant_id, nome, email, is_tenant_admin) values
+    ('00000000-0000-0000-0000-0000000d4004', d, 'Admin W', 'w.admin@exemplo.test', true);
+  set local role authenticated;
+  com_outro := pg_temp.evt_chamar(x, d, x, 'administrador_rebaixado');
+  reset role;
+  insert into _test_results values (caso, case when sozinho = '22023' and com_outro = 'ok' then 'PASS' else 'FAIL' end,
+    format('so_resta_conta_cancelada=%s com_outro_ativo=%s (esperado 22023, ok)', sozinho, com_outro));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C833 — as recusas de sempre valem: gestor e fiscal (42501), alvo de outro cliente (f15), conta cancelada (f14) e
+-- administrador da plataforma (f13) quando quem chama não é da plataforma (42501); dados de vínculo no tipo novo (22023).
+do $$
+declare caso constant text := 'C833_administrador_evento_recusas_de_sempre';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; r text; antes int; depois int;
+begin
+  select count(*) into antes from public.auditoria where acao = 'EVENTO';
+  set local role authenticated;
+  r := 'gestor=' || pg_temp.evt_chamar('00000000-0000-0000-0000-0000000a0f03', a, '00000000-0000-0000-0000-0000000a0f11', 'administrador_promovido')
+    || ' fiscal=' || pg_temp.evt_chamar('00000000-0000-0000-0000-0000000a0f06', a, '00000000-0000-0000-0000-0000000a0f11', 'administrador_promovido')
+    || ' outro_cliente=' || pg_temp.evt_chamar('00000000-0000-0000-0000-0000000a0f10', a, '00000000-0000-0000-0000-0000000a0f15', 'administrador_promovido')
+    || ' cancelada=' || pg_temp.evt_chamar('00000000-0000-0000-0000-0000000a0f10', a, '00000000-0000-0000-0000-0000000a0f14', 'administrador_promovido')
+    || ' plataforma=' || pg_temp.evt_chamar('00000000-0000-0000-0000-0000000a0f10', a, '00000000-0000-0000-0000-0000000a0f13', 'administrador_promovido')
+    || ' com_projeto=' || pg_temp.vinc_chamar('00000000-0000-0000-0000-0000000a0f10', a, '00000000-0000-0000-0000-0000000a0f11', 'administrador_promovido', '00000000-0000-0000-0000-000000000a10');
+  reset role;
+  select count(*) into depois from public.auditoria where acao = 'EVENTO';
+  insert into _test_results values (caso,
+    case when r = 'gestor=42501 fiscal=42501 outro_cliente=42501 cancelada=42501 plataforma=42501 com_projeto=22023' and antes = depois then 'PASS' else 'FAIL' end,
+    format('%s linhas=%s>%s (esperado as recusas indicadas, sem linha nova)', r, antes, depois));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C834 — leitura: o administrador do cliente vê os dois eventos; gestor e administrador de outro cliente veem 0.
+set local role authenticated;
+select pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f10', '00000000-0000-0000-0000-0000000000a1', $q$select count(*)::int from public.auditoria where acao = 'EVENTO' and depois->>'evento' like 'administrador_%'$q$) as v_adm \gset
+select pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f03', '00000000-0000-0000-0000-0000000000a1', $q$select count(*)::int from public.auditoria where acao = 'EVENTO' and depois->>'evento' like 'administrador_%'$q$) as v_gestor \gset
+select pg_temp.relat_conta('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2', $q$select count(*)::int from public.auditoria where acao = 'EVENTO' and depois->>'evento' like 'administrador_%'$q$) as v_b \gset
+reset role;
+insert into _test_results values ('C834_administrador_evento_so_o_admin_do_cliente_le',
+  case when :v_adm = 2 and :v_gestor = 0 and :v_b = 0 then 'PASS' else 'FAIL' end,
+  format('admin_cliente=%s gestor=%s cliente_b=%s (esperado 2, 0, 0)', :v_adm, :v_gestor, :v_b));
+
+-- C835 — os tipos antigos e os de vínculo seguem valendo na mesma função (uma só assinatura de 6 argumentos).
+do $$
+declare caso constant text := 'C835_registrar_evento_acesso_segue_com_uma_assinatura_e_tipos_antigos';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; n int; r text;
+begin
+  select count(*) into n from pg_proc where proname = 'registrar_evento_acesso' and pronamespace = 'public'::regnamespace and pronargs = 6;
+  delete from public.projeto_membership where user_id = '00000000-0000-0000-0000-0000000a0f11';
+  set local role authenticated;
+  r := pg_temp.evt_chamar('00000000-0000-0000-0000-0000000a0f10', a, '00000000-0000-0000-0000-0000000a0f11', 'usuario_bloqueado')
+    || ' ' || pg_temp.vinc_chamar('00000000-0000-0000-0000-0000000a0f10', a, '00000000-0000-0000-0000-0000000a0f11', 'vinculo_projeto_incluido', '00000000-0000-0000-0000-000000000a10', 'gestor');
+  reset role;
+  insert into _test_results values (caso, case when n = 1 and r = 'ok ok' then 'PASS' else 'FAIL' end,
+    format('assinaturas_de_6=%s chamadas=%s (esperado 1, ok ok)', n, r));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset request.jwt.claims;
+reset role;
+delete from public.auditoria where acao = 'EVENTO';
+select set_config('request.headers', '{}', true);
+
 -- FIM-LEVA
 
 -- ----------------------------------------------------------------------------

@@ -17,6 +17,7 @@ const arquivos = readdirSync(MIGRATIONS_DIR)
 const sql = readFileSync(join(MIGRATIONS_DIR, arquivos[arquivos.length - 1]), "utf8");
 // Os privilégios (revoke/grant) ficam na 0181 e sobrevivem ao `create or replace`.
 const sql0181 = readFileSync(join(MIGRATIONS_DIR, "0181_evento_acesso.sql"), "utf8");
+const sql0190 = readFileSync(join(MIGRATIONS_DIR, "0190_evento_acesso_vinculo_projeto.sql"), "utf8");
 const corpo = /create or replace function public\.registrar_evento_acesso[\s\S]*?\$\$;/i.exec(sql)?.[0] ?? "";
 
 describe("registrar_evento_acesso (0181)", () => {
@@ -55,8 +56,18 @@ describe("registrar_evento_acesso (0181)", () => {
     expect(corpo).toMatch(/p\.tenant_id = v_tenant/);
     expect(corpo).toMatch(/from public\.projeto_membership pm where pm\.user_id = p_alvo and pm\.projeto_id = p_projeto/);
     expect(corpo).toContain("este tipo de evento não aceita dados de vínculo");
-    expect(sql).toMatch(/drop function if exists public\.registrar_evento_acesso\(uuid, text, text\)/);
-    expect(sql).toMatch(/revoke all on function public\.registrar_evento_acesso\(uuid, text, text, uuid, text, text\) from public, anon/);
+    // A troca de assinatura (3 → 6 argumentos) e os privilégios novos estão na 0190; a 0191 só redefine o corpo.
+    expect(sql0190).toMatch(/drop function if exists public\.registrar_evento_acesso\(uuid, text, text\)/);
+    expect(sql0190).toMatch(/revoke all on function public\.registrar_evento_acesso\(uuid, text, text, uuid, text, text\) from public, anon/);
+  });
+
+  it("administrador do cliente (0191): o banco confere o estado e não deixa o cliente sem administrador ativo", () => {
+    expect(corpo).toContain("'administrador_promovido'");
+    expect(corpo).toContain("'administrador_rebaixado'");
+    expect(corpo).toContain("o usuário já é administrador do cliente");
+    expect(corpo).toContain("o usuário não é administrador do cliente");
+    expect(corpo).toContain("o cliente ficaria sem administrador ativo");
+    expect(corpo).toMatch(/o\.is_tenant_admin and o\.cancelada_em is null and o\.id <> p_alvo/);
   });
 
   it("grava só evento, alvo_nome e justificativa (nada de token, link ou e-mail) e não mexe em outras linhas da trilha", () => {

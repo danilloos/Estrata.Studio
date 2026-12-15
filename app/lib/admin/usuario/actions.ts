@@ -115,7 +115,9 @@ async function registrarEventoAntes(
     | "convite_revogado"
     | "vinculo_projeto_incluido"
     | "vinculo_projeto_papel_alterado"
-    | "vinculo_projeto_removido",
+    | "vinculo_projeto_removido"
+    | "administrador_promovido"
+    | "administrador_rebaixado",
   justificativa: string | null,
   rotulo: string,
   vinculo?: { projeto: string; papel?: string; papelAntes?: string }
@@ -135,6 +137,12 @@ async function registrarEventoAntes(
   });
   if (!error) return null;
   if (classificarErroBanco(error) === "rls") return NEGADO;
+  if (error.code === "22023") {
+    // O banco conferiu o estado e ele não sustenta o evento (outra pessoa mudou antes, ou o cliente ficaria sem
+    // administrador ativo): nada foi alterado.
+    logger.warn({ code: error.code }, `[admin.${rotulo}] estado não confere`);
+    return { ok: false, error: "O estado do usuário mudou ou não permite esta alteração. Atualize a página e tente de novo. Nada foi alterado." };
+  }
   logger.error({ code: error.code }, `[admin.${rotulo}] registro`);
   return { ok: false, error: "Não foi possível registrar a ação na trilha. Nada foi alterado; tente de novo." };
 }
@@ -181,6 +189,19 @@ export async function salvarUsuarioAction(
   const antes = await buscarUsuarioParaNotificacao(userId);
 
   const admin = createAdminClient();
+  // 0191: promover ou rebaixar administrador do cliente deixa o AUTOR na trilha, ANTES de a marca mudar. Só a mudança da
+  // marca gera evento (salvar o mesmo estado ou mudar só o nome não).
+  const { data: atual } = await admin.from("app_user").select("is_tenant_admin").eq("id", userId).maybeSingle();
+  const eraAdministrador = Boolean(atual?.is_tenant_admin);
+  if (eraAdministrador !== parsed.data.is_tenant_admin) {
+    const recusaAdmin = await registrarEventoAntes(
+      userId,
+      parsed.data.is_tenant_admin ? "administrador_promovido" : "administrador_rebaixado",
+      null,
+      "salvarUsuarioAction"
+    );
+    if (recusaAdmin) return recusaAdmin;
+  }
   const { error } = await admin
     .from("app_user")
     .update({
