@@ -1,5 +1,5 @@
 /**
- * Fator de pagamento do lote (0179): as colunas saem de `lote_usinagem` e vão para `lote_usinagem_fp`, cuja
+ * Fator de pagamento do lote (0180): as colunas saem de `lote_usinagem` e vão para `lote_usinagem_fp`, cuja
  * leitura segue a regra de "Ver relatórios" (a MESMA função da 0176, uma lista de papéis só no banco).
  * A migration copia, confere a cópia e só então remove as colunas antigas, tudo na mesma transação
  * (o `migrate.sh` aplica cada arquivo com `psql -1`; por isso o arquivo não abre transação própria).

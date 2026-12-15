@@ -81,7 +81,7 @@ export async function getLoteById(
   return normalizeDetalheRow(data);
 }
 
-/** Fator de pagamento do lote (0179: tabela própria `lote_usinagem_fp`, fechada a quem não vê relatórios). */
+/** Fator de pagamento do lote (0180: tabela própria `lote_usinagem_fp`, fechada a quem não vê relatórios). */
 export type FatoresDoLote = Pick<
   LoteDetalhe,
   "fp_calculado" | "fp_status" | "fp_parametro_limitante" | "fp_calculado_em"
@@ -268,7 +268,7 @@ export async function updateLoteFP(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const supabase = await createServerClient();
 
-  // 0179: o fator vive em `lote_usinagem_fp`. Antes de gravar, confirma que o lote é desta obra
+  // 0180: o fator vive em `lote_usinagem_fp`. Antes de gravar, confirma que o lote é desta obra
   // (o `update` antigo carregava esse filtro no WHERE). Cliente e obra da linha o banco herda do lote.
   const { data: lote, error: loteErr } = await supabase
     .from("lote_usinagem")
@@ -498,7 +498,7 @@ function normalizeDetalheRow(row: unknown): LoteDetalhe {
     placa_caminhao: (r.placa_caminhao as string | null) ?? null,
     rodovia: (r.rodovia as string | null) ?? null,
     km: (r.km as string | null) ?? null,
-    // 0179: o fator vem de `getFpDoLote` (tabela própria); aqui fica vazio.
+    // 0180: o fator vem de `getFpDoLote` (tabela própria); aqui fica vazio.
     ...FP_VAZIO,
     // T-32: cenário contratual
     cenario_contratual:

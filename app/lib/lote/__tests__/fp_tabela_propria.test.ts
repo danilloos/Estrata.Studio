@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 /**
- * 0179: o fator de pagamento mora em `lote_usinagem_fp` (fechada a quem não vê relatórios).
+ * 0180: o fator de pagamento mora em `lote_usinagem_fp` (fechada a quem não vê relatórios).
  * - `getLoteById` não pede mais as colunas fp_* do lote (elas não existem mais);
  * - `getFpDoLote` lê a tabela nova, normalizando os tipos dos dois caminhos do banco (API de dados e driver direto);
  * - `updateLoteFP` grava na tabela nova (upsert por lote), sem mandar cliente nem obra (o banco herda do lote).

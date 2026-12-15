@@ -1,4 +1,4 @@
--- 0179_lote_fp_tabela_propria: o fator de pagamento (FP) do lote sai de `lote_usinagem` e vai para
+-- 0180_lote_fp_tabela_propria: o fator de pagamento (FP) do lote sai de `lote_usinagem` e vai para
 -- `lote_usinagem_fp`, uma linha por lote, com a leitura fechada a quem não vê relatórios.
 --
 -- Por quê: a política de leitura do lote entrega a linha inteira a qualquer membro da obra; fiscal da usina e
@@ -24,9 +24,12 @@
 --   create or replace view public.vw_kpi_fp_medio ... (definição da 0001, lendo as colunas de lote_usinagem);
 --   drop table public.lote_usinagem_fp;   -- e a função fn_lote_fp_herda_lote()
 --
--- Sem gatilho de auditoria na tabela nova de propósito: `auditoria` é legível por todo membro do cliente e
--- guardaria o fator de novo ao alcance de quem não deve vê-lo. O histórico já gravado em `auditoria` (antes e
--- depois do lote, com o fator) NÃO é tocado por esta migration.
+-- Sem gatilho de auditoria na tabela nova (decisão da terceira rodada, depois da 0179_auditoria_leitura, que
+-- fechou a leitura da trilha ao administrador do cliente): o `fn_auditoria` grava `entidade_id` a partir da coluna
+-- `id`, e a chave desta tabela é `lote_id`; o gatilho gravaria a trilha com `entidade_id` nulo. Ligar exige
+-- trocar a chave ou mexer na função comum a ~70 tabelas: fatia própria. O fator é recalculável dos ensaios.
+-- O histórico já gravado em `auditoria` (antes e depois do lote, com o fator) NÃO é tocado por esta migration;
+-- depois da 0179_auditoria_leitura só o administrador do cliente o lê (caso C724 da suíte de acesso).
 --
 -- Regra de leitura: política RESTRITIVA `so_quem_ve_relatorios`, pela mesma função da 0176
 -- (`pode_ver_relatorios_obra_ids()`, uma lista de papéis só no banco). Lote novo da usina (sem obra) vale pelas

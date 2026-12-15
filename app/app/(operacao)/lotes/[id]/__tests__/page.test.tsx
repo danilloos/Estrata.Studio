@@ -54,7 +54,7 @@ async function abrir() {
 describe("/lotes/[id]: média do lote só para quem vê relatórios", () => {
   beforeEach(() => {
     h.props = null;
-    // 0179: o lote vem sem o fator; o fator vem de getFpDoLote (tabela própria, só para quem vê relatórios).
+    // 0180: o lote vem sem o fator; o fator vem de getFpDoLote (tabela própria, só para quem vê relatórios).
     h.getLoteById.mockReset().mockResolvedValue({
       id: "lote-1",
       ticket: "T-1",

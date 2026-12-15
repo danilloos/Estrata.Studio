@@ -70,7 +70,7 @@ export default async function LoteDetalhePage(
   const verRelatorios = await podeVerRelatorios(obraId);
   const fiscalDaUsina = !verRelatorios && (await podeFiscalizarUsina(obraId));
 
-  // 0179: o fator de pagamento mora em tabela própria, fechada a quem não vê relatórios; só quem vê é consultado.
+  // 0180: o fator de pagamento mora em tabela própria, fechada a quem não vê relatórios; só quem vê é consultado.
   const [lote, aplicacoes, fp] = await Promise.all([
     getLoteById(id, obraId),
     listAplicacoesByLote(id),

@@ -221,7 +221,7 @@ describe("/admin/permissoes — T-282", () => {
     expect(marcadosDa(/ver só a situação do laboratório de cada lote/i)).toEqual(["fiscal_usina"]);
   });
 
-  it("0179: o fator de pagamento do lote é de quem vê relatórios; a lista e o detalhe do lote só o apontador não abre", () => {
+  it("0180: o fator de pagamento do lote é de quem vê relatórios; a lista e o detalhe do lote só o apontador não abre", () => {
     render(<AdminPermissoesPage />);
     const cab = screen.getAllByRole("columnheader").map((c) => c.textContent).slice(1);
     const marcadosDa = (nome: RegExp) => {
@@ -230,6 +230,17 @@ describe("/admin/permissoes — T-282", () => {
     };
     expect(marcadosDa(/ver o fator de pagamento do lote/i)).toEqual([...PAPEIS_VER_RELATORIOS].sort());
     expect(marcadosDa(/abrir a lista e o detalhe do lote/i)).toEqual([...PAPEIS_VER_RELATORIOS, "fiscal_usina"].sort());
+  });
+
+  it("auditoria (0179): a trilha inteira é só do admin do cliente; o histórico de tarefa e de limite vale para todos os papéis que enxergam o registro", () => {
+    render(<AdminPermissoesPage />);
+    const cab = screen.getAllByRole("columnheader").map((c) => c.textContent).slice(1);
+    const marcadosDa = (nome: RegExp) => {
+      const m = within(screen.getByRole("row", { name: nome })).getAllByRole("cell").slice(1).map((c) => c.textContent ?? "");
+      return USER_ROLES.filter((r) => m[cab.indexOf(ROLE_LABEL[r])] === "✓").sort();
+    };
+    expect(marcadosDa(/ler a trilha de auditoria inteira/i)).toEqual(["admin", "owner"]);
+    expect(marcadosDa(/ver o histórico de uma tarefa, de um limite de aceitação ou de uma fresagem que já enxerga/i)).toEqual([...USER_ROLES].sort());
   });
 
   it("em tela estreita avisa que a tabela rola para o lado, e a primeira coluna fica fixa", () => {
