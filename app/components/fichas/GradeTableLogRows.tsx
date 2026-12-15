@@ -33,6 +33,8 @@ import { clsx } from "clsx";
 import { useMemo } from "react";
 import type { Campo, LogRowColuna } from "@/lib/domain/ficha_catalogo/_types";
 import { calcularLinhasLog } from "@/lib/domain/ficha_catalogo/_helpers";
+import { avaliarNumero, limitesDaColuna } from "@/lib/domain/ficha_catalogo/_faixas";
+import { MensagemFaixa } from "./NumeroInput";
 
 // ----------------------------------------------------------------------------
 // Props
@@ -238,10 +240,17 @@ data-testid={`grade-table-log-rows-cell-${campo.name}-${rowIdx}-${coluna.name}`}
 </td>
 );
 }
+const faixa =
+coluna.tipo === "number"
+? avaliarNumero(rawRows[rowIdx]?.[coluna.name], limitesDaColuna(coluna))
+: ({ estado: "ok" } as const);
+const faixaId = `faixa-${campo.name}-${rowIdx}-${coluna.name}`;
 return (
 <td key={coluna.name} className="px-1 py-1">
 <input
 type={inputTypeFor(coluna.tipo)}
+aria-invalid={faixa.estado === "bloqueio" || undefined}
+aria-describedby={faixa.estado === "ok" ? undefined : faixaId}
 disabled={isReadOnly}
 value={formatCellValue(rawRows[rowIdx]?.[coluna.name], coluna.tipo)}
 onChange={(e) =>
@@ -263,6 +272,7 @@ severidade === "erro"
 isReadOnly && "bg-parchment/40 text-lichen cursor-not-allowed"
 )}
 />
+{faixa.estado !== "ok" && <MensagemFaixa id={faixaId} avaliacao={faixa} />}
 </td>
 );
 })}

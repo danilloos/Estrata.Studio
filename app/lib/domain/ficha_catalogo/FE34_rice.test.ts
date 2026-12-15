@@ -93,7 +93,7 @@ describe("FE34 — estrutura da spec", () => {
     const campo = FE34_RICE.resultado_bruto.find((c) => c.name === "determinacoes");
     expect(campo?.tipo).toBe("table_replicates");
     expect(campo?.required).toBe(true);
-    expect(campo?.tableConfig).toEqual({
+    expect(campo?.tableConfig).toMatchObject({
       cols: ["det1", "det2", "det3"],
       rows: ["A", "B", "C", "A_sss"],
       aliasPrefix: "rice",

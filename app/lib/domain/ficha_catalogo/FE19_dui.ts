@@ -48,12 +48,13 @@
  */
 
 import type { FichaSpec } from "./_types";
+import { comFaixas } from "./_faixas_campos";
 
 // ----------------------------------------------------------------------------
 // Catálogo FE19 — const única exportada
 // ----------------------------------------------------------------------------
 
-export const FE19_DUI: FichaSpec = {
+export const FE19_DUI: FichaSpec = comFaixas({
   fe_code: "FE19",
   familia: "misturas_asfalticas",
   titulo: "Danos por Umidade Induzida (DUI)",
@@ -1587,4 +1588,4 @@ export const FE19_DUI: FichaSpec = {
     "grau_saturacao_cond_3_pct",
     "rt_desvio_status",
   ],
-};
+});

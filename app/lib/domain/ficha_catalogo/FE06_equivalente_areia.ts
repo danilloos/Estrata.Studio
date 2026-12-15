@@ -9,10 +9,11 @@
  * CONFERIR: se a norma pede arredondar a média ao inteiro antes de comparar; aqui compara sem arredondar.
  */
 import type { FichaSpec } from "./_types";
+import { comFaixas } from "./_faixas_campos";
 
 const PROVETAS = [1, 2, 3] as const;
 
-export const FE06_EQUIVALENTE_AREIA: FichaSpec = {
+export const FE06_EQUIVALENTE_AREIA: FichaSpec = comFaixas({
   fe_code: "FE06",
   familia: "solos_agregados",
   titulo: "Equivalente de Areia",
@@ -86,4 +87,4 @@ export const FE06_EQUIVALENTE_AREIA: FichaSpec = {
     },
   ],
   formulas: [],
-};
+});

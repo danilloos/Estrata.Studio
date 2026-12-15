@@ -14,6 +14,7 @@ import { revalidatePath } from "next/cache";
 import { updateFichaBodyAction, type UpdateFichaBodyState } from "../actions";
 import type { FichaSpec } from "@/lib/domain/ficha_catalogo/_types";
 import { FE19_DUI } from "@/lib/domain/ficha_catalogo/FE19_dui";
+import { FICHA_CATALOG } from "@/lib/domain/ficha_catalogo";
 
 const requireUserMock = vi.fn();
 const requireActiveObraMock = vi.fn();
@@ -23,8 +24,11 @@ vi.mock("@/lib/auth", () => ({ podeEscrever: vi.fn().mockResolvedValue(true), SO
 }));
 
 const updateFichaBodyMock = vi.fn();
+// Ficha já salva (corpo anterior), lida para distinguir valor alterado de valor intocado.
+const getFichaByIdMock = vi.fn().mockResolvedValue(null);
 vi.mock("@/lib/ficha/queries", () => ({
   updateFichaBody: (...args: unknown[]) => updateFichaBodyMock(...args),
+  getFichaById: (...args: unknown[]) => getFichaByIdMock(...args),
 }));
 
 const getSpecMock = vi.fn();
@@ -667,5 +671,74 @@ describe("updateFichaBodyAction — FE04 (DECISÃO-58)", () => {
     const linhas = Array.from({ length: 10 }, (_, i) => ({ estaca: `${i}` }));
     const state = await updateFichaBodyAction(null, fd({}, { furos: linhas }));
     expect(state?.ok).toBe(true);
+  });
+});
+
+describe("updateFichaBodyAction — faixas de plausibilidade (bloqueio × aviso)", () => {
+  const spec = (fe: string) => FICHA_CATALOG[fe];
+  const corpo = (fe: string, atributos: Record<string, unknown>, bruto: Record<string, unknown>) => {
+    const f = new FormData();
+    f.set("fichaId", FICHA_ID);
+    f.set("feCode", fe);
+    f.set("status", "rascunho");
+    f.set("atributos", JSON.stringify(atributos));
+    f.set("resultado_bruto", JSON.stringify(bruto));
+    return f;
+  };
+
+  beforeEach(() => {
+    requireUserMock.mockReset().mockResolvedValue({ id: "user-1" });
+    requireActiveObraMock.mockReset().mockResolvedValue("obra-1");
+    updateFichaBodyMock.mockReset().mockResolvedValue({ id: FICHA_ID, versao: 2 });
+    getFichaByIdMock.mockReset().mockResolvedValue(null);
+    getLimitesFichaFlatValuesMock.mockReset().mockResolvedValue({});
+    valoresDeProjetoDaFichaMock.mockReset().mockResolvedValue({});
+    brutoDeProjetoDaFichaMock.mockReset().mockResolvedValue({});
+    valoresDaFe02RefMock.mockReset().mockResolvedValue({ valores: {}, invalida: false });
+  });
+
+  it("atributo com massa -5 ou 1e+23 é recusado e nada é gravado", async () => {
+    getSpecMock.mockReturnValue(spec("FE04"));
+    for (const v of [-5, 1e23]) {
+      const state = await updateFichaBodyAction(null, corpo("FE04", { massa_areia_funil_g: v }, {}));
+      expect(expectFailure(state)).toContain("Valor impossível para massa");
+    }
+    expect(updateFichaBodyMock).not.toHaveBeenCalled();
+  });
+
+  it("coluna de registro com massa absurda é recusada", async () => {
+    getSpecMock.mockReturnValue(spec("FE04"));
+    const state = await updateFichaBodyAction(
+      null,
+      corpo("FE04", {}, { furos: [{ frasco_antes_g: 1e23 }] })
+    );
+    expect(expectFailure(state)).toContain("Valor impossível para massa");
+  });
+
+  it("CP de 72 mm de altura GRAVA (só avisa na tela)", async () => {
+    getSpecMock.mockReturnValue(spec("FE19"));
+    const state = await updateFichaBodyAction(null, corpo("FE19", {}, { altura_cp_1: 72 }));
+    expect(state?.ok).toBe(true);
+    expect(updateFichaBodyMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("edição de ficha antiga: valor ruim que não mudou não impede salvar outro campo", async () => {
+    getSpecMock.mockReturnValue(spec("FE04"));
+    getFichaByIdMock.mockResolvedValue({
+      atributos: { massa_areia_funil_g: 1e23 },
+      resultado_bruto: {},
+    });
+    const ok = await updateFichaBodyAction(
+      null,
+      corpo("FE04", { massa_areia_funil_g: 1e23, umidade_otima_ref: 12 }, {})
+    );
+    expect(ok?.ok).toBe(true);
+    updateFichaBodyMock.mockClear();
+    const ruim = await updateFichaBodyAction(
+      null,
+      corpo("FE04", { massa_areia_funil_g: 2e23 }, {})
+    );
+    expect(expectFailure(ruim)).toContain("Valor impossível para massa");
+    expect(updateFichaBodyMock).not.toHaveBeenCalled();
   });
 });

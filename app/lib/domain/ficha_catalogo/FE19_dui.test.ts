@@ -16,6 +16,7 @@ import { FE19_DUI } from "./FE19_dui";
 import { calcular, validar, getSpec, buildFieldSchema } from "./_helpers";
 import { FICHA_CATALOG } from "./index";
 import type { FichaSpec } from "./_types";
+import { avaliarNumero, limitesDe } from "./_faixas";
 
 // ----------------------------------------------------------------------------
 // Estrutura
@@ -301,10 +302,21 @@ describe("FE19 — geometria do CP (DNIT 180/2018-ME §4 a)", () => {
     return buildFieldSchema(c);
   };
 
-  it("diametro_cp aceita 98–102 mm (100 mm ± 2 mm, DNIT 180/2018-ME §4 a): 101,6 válido; 150 e 97 inválidos", () => {
-    expect(campo("diametro_cp").safeParse(101.6).success).toBe(true);
-    expect(campo("diametro_cp").safeParse(150).success).toBe(false);
-    expect(campo("diametro_cp").safeParse(97).success).toBe(false);
+  // Faixas: a tolerância da norma (98–102 mm, 50–70 mm) deixou de BLOQUEAR e passou a AVISAR
+  // (faixas de plausibilidade); só valor impossível (negativo, absurdo) é recusado.
+  const estado = (name: string, v: number) => {
+    const c = FE19_DUI.resultado_bruto.find((x) => x.name === name)!;
+    return avaliarNumero(v, limitesDe(c)).estado;
+  };
+
+  it("diametro_cp: 101,6 usual; 150 e 97 só avisam e gravam; negativo é impossível", () => {
+    expect(estado("diametro_cp", 101.6)).toBe("ok");
+    for (const v of [150, 97]) {
+      expect(estado("diametro_cp", v)).toBe("aviso");
+      expect(campo("diametro_cp").safeParse(v).success).toBe(true);
+    }
+    expect(estado("diametro_cp", -1)).toBe("bloqueio");
+    expect(campo("diametro_cp").safeParse(-1).success).toBe(false);
   });
 
   it("diametro_cp mantém default 101,6 mm (Marshall, dentro da tolerância da DNIT 180/2018-ME §4 a)", () => {
@@ -313,11 +325,14 @@ describe("FE19 — geometria do CP (DNIT 180/2018-ME §4 a)", () => {
   });
 
   it.each(["altura_cp_1", "altura_cp_2", "altura_cp_3"])(
-    "%s aceita 50–70 mm (DNIT 180/2018-ME §4 a): 63,5 válido; 45 e 75 inválidos",
+    "%s: 63,5 mm usual; 45 e 75 mm só avisam e gravam; negativo é impossível",
     (name) => {
-      expect(campo(name).safeParse(63.5).success).toBe(true);
-      expect(campo(name).safeParse(45).success).toBe(false);
-      expect(campo(name).safeParse(75).success).toBe(false);
+      expect(estado(name, 63.5)).toBe("ok");
+      for (const v of [45, 75]) {
+        expect(estado(name, v)).toBe("aviso");
+        expect(campo(name).safeParse(v).success).toBe(true);
+      }
+      expect(campo(name).safeParse(-1).success).toBe(false);
     },
   );
 });

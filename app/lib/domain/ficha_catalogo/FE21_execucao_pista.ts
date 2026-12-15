@@ -21,12 +21,13 @@
  */
 
 import type { FichaSpec } from "./_types";
+import { comFaixas } from "./_faixas_campos";
 
 // ----------------------------------------------------------------------------
 // Catálogo FE21 — const única exportada
 // ----------------------------------------------------------------------------
 
-export const FE21_EXECUCAO_PISTA: FichaSpec = {
+export const FE21_EXECUCAO_PISTA: FichaSpec = comFaixas({
   fe_code: "FE21",
   familia: "misturas_asfalticas",
   titulo: "Controle de Execução de Mistura Asfáltica — Pista",
@@ -258,4 +259,4 @@ export const FE21_EXECUCAO_PISTA: FichaSpec = {
   // Ficha de log repetitivo sem fórmulas — nem por linha, nem agregado.
   // A tabela não tem nenhuma coluna calculada de origem.
   formulas: [],
-};
+});

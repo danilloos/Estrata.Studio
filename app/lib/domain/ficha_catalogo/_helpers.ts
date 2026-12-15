@@ -17,6 +17,7 @@
 import { z, msgTipo } from "@/lib/zod";
 import { formatDecimal } from "../format";
 import { tryEvaluate } from "./_safe_eval";
+import { avaliarNumero, limitesDe } from "./_faixas";
 import { FICHA_CATALOG } from "./index";
 import type {
   Campo,
@@ -572,14 +573,14 @@ function mergeFormulas(
  * @param spec Spec da ficha.
  * @returns ZodObject com chave por `campo.name`.
  */
-export function buildZodSchema(spec: FichaSpec): z.ZodObject<
-  Record<string, z.ZodTypeAny>,
-  z.core.$strip
-> {
+export function buildZodSchema(
+  spec: FichaSpec,
+  opcoes: OpcoesSchema = {}
+): z.ZodObject<Record<string, z.ZodTypeAny>, z.core.$strip> {
   const shape: Record<string, z.ZodTypeAny> = {};
 
   for (const campo of spec.resultado_bruto) {
-    shape[campo.name] = buildFieldSchema(campo);
+    shape[campo.name] = buildFieldSchema(campo, opcoes);
   }
 
   return z.object(shape);
@@ -617,6 +618,14 @@ export function camposObrigatoriosVazios(
   );
 }
 
+/**
+ * `semFaixa`: o esquema confere só tipo e casas decimais. A faixa (bloqueio) fica com
+ * `validarFaixasFicha`, que tolera valor antigo que o usuário não alterou (ficha já salva).
+ */
+export interface OpcoesSchema {
+  readonly semFaixa?: boolean;
+}
+
 /** Limite em pt-BR com as casas que ele tem (100 → "100", 1000.5 → "1.000,5"). */
 function limitePtBr(v: number): string {
   return formatDecimal(v, String(v).split(".")[1]?.length ?? 0);
@@ -628,14 +637,31 @@ const msgMaximo = (v: number) => `Deve ser menor ou igual a ${limitePtBr(v)}`;
  * Constrói o schema zod para um único campo.
  * Exportado apenas para testes isolados.
  */
-export function buildFieldSchema(campo: Campo): z.ZodTypeAny {
-  let schema = buildBaseSchemaForTipo(campo.tipo, campo.options);
+export function buildFieldSchema(campo: Campo, opcoes: OpcoesSchema = {}): z.ZodTypeAny {
+  let schema = buildBaseSchemaForTipo(campo.tipo, campo.options, opcoes.semFaixa);
 
   // Aplica restrições numéricas
   if (campo.tipo === "number") {
     let numSchema = schema as z.ZodNumber;
-    if (campo.min !== undefined) numSchema = numSchema.min(campo.min, msgMinimo(campo.min));
-    if (campo.max !== undefined) numSchema = numSchema.max(campo.max, msgMaximo(campo.max));
+    if (!opcoes.semFaixa) {
+      // Bloqueio (valor impossível). O aviso (fora do usual) não entra aqui: grava.
+      // Sem grupo de grandeza o campo ainda recusa NaN, Infinity e módulo >= 1e9.
+      if (campo.grandeza || campo.bloqueio) {
+        const limites = limitesDe(campo);
+        numSchema = numSchema.superRefine((v, ctx) => {
+          const a = avaliarNumero(v, limites);
+          if (a.estado === "bloqueio") ctx.addIssue({ code: "custom", message: a.mensagem });
+        }) as unknown as z.ZodNumber;
+      } else {
+        // Campo avulso (sem grupo): `min`/`max` próprios valem como antes, e o teto absoluto sempre.
+        if (campo.min !== undefined) numSchema = numSchema.min(campo.min, msgMinimo(campo.min));
+        if (campo.max !== undefined) numSchema = numSchema.max(campo.max, msgMaximo(campo.max));
+        numSchema = numSchema.superRefine((v, ctx) => {
+          const a = avaliarNumero(v, null);
+          if (a.estado === "bloqueio") ctx.addIssue({ code: "custom", message: a.mensagem });
+        }) as unknown as z.ZodNumber;
+      }
+    }
     if (campo.decimals !== undefined && campo.decimals >= 0) {
       // Para decimals, usamos refine porque step múltiplo é raramente
       // necessário (decimals define o arredondamento na UI).
@@ -668,7 +694,8 @@ export function buildFieldSchema(campo: Campo): z.ZodTypeAny {
 
 function buildBaseSchemaForTipo(
   tipo: TipoCampo,
-  options?: readonly { readonly value: string }[]
+  options?: readonly { readonly value: string }[],
+  semFaixa = false
 ): z.ZodTypeAny {
   switch (tipo) {
     case "number":
@@ -717,7 +744,11 @@ function buildBaseSchemaForTipo(
       // LSE/LIE/Pas são derivados (só-leitura) — não validados aqui.
       return z
         .object({
-          retida_acumulada: z.record(z.string(), z.number().min(0, msgMinimo(0)).max(100, msgMaximo(100))),
+          // A faixa das células (0–100 %) é do bloqueio por grandeza (`validarFaixasFicha`).
+          retida_acumulada: z.record(
+            z.string(),
+            semFaixa ? z.number() : z.number().min(0, msgMinimo(0)).max(100, msgMaximo(100))
+          ),
         })
         .optional();
     case "table_replicates":

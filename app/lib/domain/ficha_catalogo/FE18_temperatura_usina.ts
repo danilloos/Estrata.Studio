@@ -33,6 +33,7 @@
  */
 
 import type { FichaSpec } from "./_types";
+import { comFaixas } from "./_faixas_campos";
 
 /** Tipos de agregado da ficha (S5.1, DECISÃO-72). Fonte única; o atributo `tipo_agregado` deriva daqui. */
 export const FE18_TIPOS_AGREGADO = ["basaltico", "outro"] as const;
@@ -45,7 +46,7 @@ const TIPO_AGREGADO_ROTULO: Record<(typeof FE18_TIPOS_AGREGADO)[number], string>
 // Catálogo FE18 — const única exportada
 // ----------------------------------------------------------------------------
 
-export const FE18_TEMPERATURA_USINA: FichaSpec = {
+export const FE18_TEMPERATURA_USINA: FichaSpec = comFaixas({
   fe_code: "FE18",
   familia: "misturas_asfalticas",
   titulo: "Controle de Temperatura de Insumos e da Mistura — Usina",
@@ -250,4 +251,4 @@ export const FE18_TEMPERATURA_USINA: FichaSpec = {
   // versão (Wave 2). `calcularLinhasLog()` opera direto sobre
   // `resultado_bruto.registros`, fora de `calcular()`/`spec.formulas`.
   formulas: [],
-};
+});

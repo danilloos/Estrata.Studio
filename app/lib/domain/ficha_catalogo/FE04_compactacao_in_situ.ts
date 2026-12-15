@@ -16,6 +16,7 @@
  */
 
 import type { FichaSpec, Formula } from "./_types";
+import { comFaixas } from "./_faixas_campos";
 
 const MAX_FUROS = 10;
 
@@ -77,7 +78,7 @@ const FORMULAS: readonly Formula[] = [
   },
 ];
 
-export const FE04_COMPACTACAO_IN_SITU: FichaSpec = {
+export const FE04_COMPACTACAO_IN_SITU: FichaSpec = comFaixas({
   fe_code: "FE04",
   familia: "solos_agregados",
   titulo: "Controle de compactação — frasco de areia",
@@ -245,4 +246,4 @@ export const FE04_COMPACTACAO_IN_SITU: FichaSpec = {
   ],
   formulas: FORMULAS,
   outputs_principais: ["fe04_furos_total", "fe04_furos_aprovados", "fe04_status"],
-};
+});

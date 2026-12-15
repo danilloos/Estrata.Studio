@@ -14,12 +14,13 @@
  * contra as NBR 16504 e NBR 16780; as edições não foram confirmadas no repositório.
  */
 import type { FichaSpec } from "./_types";
+import { comFaixas } from "./_faixas_campos";
 
 const LEITURAS_PENDULO = [1, 2, 3, 4, 5] as const;
 const DIAMETROS = [1, 2, 3, 4] as const;
 const PI = 3.141592653589793;
 
-export const FE38_TEXTURA: FichaSpec = {
+export const FE38_TEXTURA: FichaSpec = comFaixas({
   fe_code: "FE38",
   familia: "misturas_asfalticas",
   titulo: "Textura do Pavimento — Mancha de Areia e Pêndulo",
@@ -136,4 +137,4 @@ export const FE38_TEXTURA: FichaSpec = {
     },
   ],
   formulas: [],
-};
+});

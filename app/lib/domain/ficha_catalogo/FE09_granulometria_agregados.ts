@@ -17,6 +17,7 @@
  * fora (Ruling do dono, 2026-12-02). CONFERIR: tolerância por peneira e origem da faixa por material.
  */
 import type { Campo, FichaSpec, Formula } from "./_types";
+import { comFaixas } from "./_faixas_campos";
 
 /** Série fixa de peneiras (3" a nº 200), abertura em mm. `row` segue o código das demais tabelas de peneira. */
 export const FE09_PENEIRAS = [
@@ -216,7 +217,7 @@ const resultado_bruto: readonly Campo[] = [
   { name: "observacoes", label: "Observações", tipo: "text", required: false },
 ];
 
-export const FE09_GRANULOMETRIA_AGREGADOS: FichaSpec = {
+export const FE09_GRANULOMETRIA_AGREGADOS: FichaSpec = comFaixas({
   fe_code: "FE09",
   familia: "solos_agregados",
   titulo: "Análise Granulométrica de Agregados",
@@ -240,7 +241,7 @@ export const FE09_GRANULOMETRIA_AGREGADOS: FichaSpec = {
     "res_passando_200_pct",
     "faixa_status",
   ],
-};
+});
 
 export interface PontoGranulometria {
   /** Abertura da peneira (mm), eixo X em escala logarítmica. */

@@ -24,12 +24,13 @@
  */
 
 import type { FichaSpec } from "./_types";
+import { comFaixas } from "./_faixas_campos";
 
 // ----------------------------------------------------------------------------
 // Catálogo FE24 — const única exportada
 // ----------------------------------------------------------------------------
 
-export const FE24_MERLIN_IRI: FichaSpec = {
+export const FE24_MERLIN_IRI: FichaSpec = comFaixas({
   fe_code: "FE24",
   familia: "misturas_asfalticas",
   titulo: "Medição da Irregularidade Longitudinal — Equipamento Merlin",
@@ -244,4 +245,4 @@ export const FE24_MERLIN_IRI: FichaSpec = {
   // Ficha de log repetitivo — cálculo é por linha via calcularLinhasLog,
   // fora de calcular()/spec.formulas.
   formulas: [],
-};
+});
