@@ -11,8 +11,8 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
   { acao: "Validar ficha", permitido: { owner: true, admin: true, gestor: true } },
   // T-272 F4 (DECISÃO-108/109, 0162): ficha validada/reprovada/repetida/descartada só muda com validador.
   { acao: "Reabrir ou mudar status de ficha finalizada", permitido: { owner: true, admin: true, gestor: true } },
-  // 0183: ficha já decidida (qualquer status fora de rascunho, ou com decisão registrada) só o administrador do cliente
-  // apaga; rascunho nunca decidido segue apagável por quem edita a ficha.
+  // 0183: ficha já decidida (status final, ou que já teve decisão final registrada) só o administrador do cliente apaga;
+  // rascunho, em coleta e em ensaio sem decisão final seguem apagáveis por quem edita a ficha.
   { acao: "Apagar ficha já decidida (só o admin do cliente)", permitido: { owner: true, admin: true } },
   // T-272 F10 (DECISÃO-115, 0165): vínculo ficha-equipamento trava igual à ficha finalizada.
   { acao: "Vincular ou desvincular equipamento em ficha finalizada", permitido: { owner: true, admin: true, gestor: true } },

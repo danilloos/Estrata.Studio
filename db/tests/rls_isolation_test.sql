@@ -13659,7 +13659,7 @@ on conflict (user_id, projeto_id) do nothing;
 insert into public.ficha_en_saio (id, tenant_id, obra_id, fe_code, familia, unidade, obra, estaca_km, contrato, data_coleta, data_ensaio, status)
 select ('00000000-0000-0000-0000-000000' || id)::uuid, '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100',
        'FE17', 'ligantes', 'MPa', 'Obra A1', '547+000', 'CTR-547', '2026-12-02', '2026-12-02', st
-  from (values ('547f01', 'validado'), ('547f02', 'validado'), ('547f03', 'em_ensaio'), ('549e01', 'rascunho')) v(id, st);  -- 549e01: rascunho desde a 0183 (ficha em_ensaio já conta como decidida e o operador não a apaga mais)
+  from (values ('547f01', 'validado'), ('547f02', 'validado'), ('547f03', 'em_ensaio'), ('549e01', 'em_ensaio')) v(id, st);
 insert into public.ficha_equipamento (id, tenant_id, ficha_id, equipamento_id)
 values ('00000000-0000-0000-0000-000000547a01', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000547f02', '00000000-0000-0000-0000-0000000a1300'),
        ('00000000-0000-0000-0000-000000549a01', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000549e01', '00000000-0000-0000-0000-0000000a1300');
@@ -17662,8 +17662,7 @@ begin
   reset role;
   select count(*) into antes from public.ficha_decisao where ficha_id = d4;
   set local role authenticated;
-  -- 0183: a ficha já mudou de status (tem evento), então só o administrador do cliente a apaga (antes era o gestor).
-  r2 := pg_temp.hd_exec('00000000-0000-0000-0000-0000000a0100', a, format($q$delete from public.ficha_en_saio where id = %L$q$, d4));
+  r2 := pg_temp.hd_exec('00000000-0000-0000-0000-0000000a0f03', a, format($q$delete from public.ficha_en_saio where id = %L$q$, d4));
   reset role;
   select count(*) into depois from public.ficha_decisao where ficha_id = d4;
   select count(*) into ficha_resta from public.ficha_en_saio where id = d4;
@@ -17802,7 +17801,8 @@ reset role;
 
 -- ----------------------------------------------------------------------------
 -- 0183 — ficha DECIDIDA só o administrador do cliente apaga (C752–C759).
--- Decidida = status diferente de rascunho, OU rascunho que já tem evento em ficha_decisao.
+-- Decidida = status final (validado, reprovado, repetido, descartado), OU ficha que já teve decisão final registrada
+-- (evento em ficha_decisao com para_status final, ex.: reprovada e reaberta para rascunho).
 -- Atores: gestor f03, operador f04, administrador do cliente a0100, administrador do outro cliente b0200.
 -- ----------------------------------------------------------------------------
 reset role;
@@ -17812,26 +17812,30 @@ select ('00000000-0000-0000-0000-0000000d3d' || id)::uuid, '00000000-0000-0000-0
   from (values
     ('01', 'validado'), ('02', 'reprovado'), ('03', 'repetido'), ('04', 'em_ensaio'), ('05', 'rascunho'), ('06', 'rascunho'),
     ('07', 'validado'), ('08', 'validado'), ('09', 'validado'), ('0a', 'validado'), ('0b', 'validado'), ('0c', 'rascunho'),
-    ('0d', 'validado'), ('0e', 'rascunho')
+    ('0d', 'validado'), ('0e', 'rascunho'), ('0f', 'em_coleta'), ('10', 'em_ensaio'), ('11', 'em_coleta'), ('12', 'em_ensaio'),
+    ('13', 'rascunho'), ('14', 'descartado')
   ) v(id, st);
--- d3d06: rascunho que JÁ foi mexido (dois eventos: rascunho > em_coleta > rascunho, como o dono do banco).
-update public.ficha_en_saio set status = 'em_coleta' where id = '00000000-0000-0000-0000-0000000d3d06';
+-- d3d06: rascunho que JÁ foi reprovado e reaberto (dois eventos: rascunho > reprovado > rascunho, como o dono do banco).
+update public.ficha_en_saio set status = 'reprovado' where id = '00000000-0000-0000-0000-0000000d3d06';
 update public.ficha_en_saio set status = 'rascunho' where id = '00000000-0000-0000-0000-0000000d3d06';
+-- d3d13: rascunho mexido só em status NÃO final (rascunho > em_coleta > rascunho): sem decisão final, não é decidida.
+update public.ficha_en_saio set status = 'em_coleta' where id = '00000000-0000-0000-0000-0000000d3d13';
+update public.ficha_en_saio set status = 'rascunho' where id = '00000000-0000-0000-0000-0000000d3d13';
 
--- C752 — gestor é recusado (42501) ao apagar ficha validada, reprovada, repetida e em ensaio; as quatro ficam.
+-- C752 — gestor é recusado (42501) ao apagar ficha validada, reprovada e repetida; as três ficam.
 do $$
 declare caso constant text := 'C752_ficha_decidida_gestor_nao_apaga';
   a constant uuid := '00000000-0000-0000-0000-0000000000a1'; r text := ''; n int; i text;
 begin
   set local role authenticated;
-  foreach i in array array['01', '02', '03', '04'] loop
+  foreach i in array array['01', '02', '03'] loop
     r := r || pg_temp.hd_exec('00000000-0000-0000-0000-0000000a0f03', a, format($q$delete from public.ficha_en_saio where id = '00000000-0000-0000-0000-0000000d3d%s'$q$, i)) || ' ';
   end loop;
   reset role;
   select count(*) into n from public.ficha_en_saio where id in
-    ('00000000-0000-0000-0000-0000000d3d01', '00000000-0000-0000-0000-0000000d3d02', '00000000-0000-0000-0000-0000000d3d03', '00000000-0000-0000-0000-0000000d3d04');
-  insert into _test_results values (caso, case when r = '42501 42501 42501 42501 ' and n = 4 then 'PASS' else 'FAIL' end,
-    format('retornos=%s fichas_restantes=%s (esperado 42501 x4, 4)', r, n));
+    ('00000000-0000-0000-0000-0000000d3d01', '00000000-0000-0000-0000-0000000d3d02', '00000000-0000-0000-0000-0000000d3d03');
+  insert into _test_results values (caso, case when r = '42501 42501 42501 ' and n = 3 then 'PASS' else 'FAIL' end,
+    format('retornos=%s fichas_restantes=%s (esperado 42501 x3, 3)', r, n));
 exception when others then
   reset role;
   insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
@@ -17854,7 +17858,7 @@ exception when others then
   insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
 end $$;
 
--- C754 — rascunho que JÁ tem evento de decisão conta como decidido: gestor recusado, administrador do cliente apaga.
+-- C754 — rascunho que JÁ foi reprovado e reaberto (evento com para_status final) conta como decidido: gestor recusado, administrador do cliente apaga.
 do $$
 declare caso constant text := 'C754_rascunho_com_evento_conta_como_decidido';
   a constant uuid := '00000000-0000-0000-0000-0000000000a1'; ev int; r1 text; r2 text; n int;
@@ -17949,6 +17953,60 @@ begin
     ('00000000-0000-0000-0000-0000000d3d0a', '00000000-0000-0000-0000-0000000d3d0e', '00000000-0000-0000-0000-0000000d3d0b');
   insert into _test_results values (caso, case when r1 = '42501' and r2 = '42501' and r3 = '42501' and m = 0 then 'PASS' else 'FAIL' end,
     format('gestor_decidida=%s gestor_rascunho=%s admin_decidida=%s fichas_marcadas=%s (esperado 42501 x3, 0)', r1, r2, r3, m));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C773 — ficha em coleta ou em ensaio SEM decisão final não é decidida: gestor (d3d0f em coleta, d3d04 em ensaio) e operador
+-- (d3d11 em coleta, d3d12 em ensaio) apagam, como hoje.
+do $$
+declare caso constant text := 'C773_em_coleta_e_em_ensaio_sem_decisao_seguem_apagaveis';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; r text := ''; n int;
+begin
+  set local role authenticated;
+  r := 'gestor_coleta=' || pg_temp.hd_exec('00000000-0000-0000-0000-0000000a0f03', a, $q$delete from public.ficha_en_saio where id = '00000000-0000-0000-0000-0000000d3d0f'$q$)
+    || ' gestor_ensaio=' || pg_temp.hd_exec('00000000-0000-0000-0000-0000000a0f03', a, $q$delete from public.ficha_en_saio where id = '00000000-0000-0000-0000-0000000d3d04'$q$)
+    || ' operador_coleta=' || pg_temp.hd_exec('00000000-0000-0000-0000-0000000a0f04', a, $q$delete from public.ficha_en_saio where id = '00000000-0000-0000-0000-0000000d3d11'$q$)
+    || ' operador_ensaio=' || pg_temp.hd_exec('00000000-0000-0000-0000-0000000a0f04', a, $q$delete from public.ficha_en_saio where id = '00000000-0000-0000-0000-0000000d3d12'$q$);
+  reset role;
+  select count(*) into n from public.ficha_en_saio where id in ('00000000-0000-0000-0000-0000000d3d0f', '00000000-0000-0000-0000-0000000d3d04',
+    '00000000-0000-0000-0000-0000000d3d11', '00000000-0000-0000-0000-0000000d3d12');
+  insert into _test_results values (caso, case when r = 'gestor_coleta=ok gestor_ensaio=ok operador_coleta=ok operador_ensaio=ok' and n = 0 then 'PASS' else 'FAIL' end,
+    format('%s restantes=%s (esperado todos ok, 0)', r, n));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C774 — rascunho mexido só em status não final (d3d13: 2 eventos, nenhum final) segue apagável pelo gestor.
+do $$
+declare caso constant text := 'C774_rascunho_com_eventos_nao_finais_segue_apagavel';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; ev int; r text; n int;
+begin
+  select count(*) into ev from public.ficha_decisao where ficha_id = '00000000-0000-0000-0000-0000000d3d13';
+  set local role authenticated;
+  r := pg_temp.hd_exec('00000000-0000-0000-0000-0000000a0f03', a, $q$delete from public.ficha_en_saio where id = '00000000-0000-0000-0000-0000000d3d13'$q$);
+  reset role;
+  select count(*) into n from public.ficha_en_saio where id = '00000000-0000-0000-0000-0000000d3d13';
+  insert into _test_results values (caso, case when ev = 2 and r = 'ok' and n = 0 then 'PASS' else 'FAIL' end,
+    format('eventos=%s gestor=%s restantes=%s (esperado 2, ok, 0)', ev, r, n));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C775 — ficha descartada (status final, d3d14): gestor recusado, administrador do cliente apaga.
+do $$
+declare caso constant text := 'C775_ficha_descartada_so_admin_apaga';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; r1 text; r2 text;
+begin
+  set local role authenticated;
+  r1 := pg_temp.hd_exec('00000000-0000-0000-0000-0000000a0f03', a, $q$delete from public.ficha_en_saio where id = '00000000-0000-0000-0000-0000000d3d14'$q$);
+  r2 := pg_temp.hd_exec('00000000-0000-0000-0000-0000000a0100', a, $q$delete from public.ficha_en_saio where id = '00000000-0000-0000-0000-0000000d3d14'$q$);
+  reset role;
+  insert into _test_results values (caso, case when r1 = '42501' and r2 = 'ok' and not exists (select 1 from public.ficha_en_saio where id = '00000000-0000-0000-0000-0000000d3d14') then 'PASS' else 'FAIL' end,
+    format('gestor=%s admin_cliente=%s (esperado 42501, ok)', r1, r2));
 exception when others then
   reset role;
   insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
