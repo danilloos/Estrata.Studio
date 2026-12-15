@@ -12,7 +12,7 @@
 export const RASCUNHO_VERSAO = 1;
 export const VALIDADE_RASCUNHO_MS = 24 * 60 * 60 * 1000;
 
-const PREFIXO = "pavicycle.rascunho.";
+const PREFIXO = "estrata.rascunho.";
 
 export type FormularioRascunho = "dosagem" | "nc" | "descarga";
 

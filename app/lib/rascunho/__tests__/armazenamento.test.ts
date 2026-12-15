@@ -75,12 +75,12 @@ describe("armazenamento do rascunho", () => {
   });
 
   it("a varredura apaga rascunho de formato antigo ou corrompido e não toca outras chaves", () => {
-    window.localStorage.setItem("pavicycle.rascunho.antigo", JSON.stringify({ v: RASCUNHO_VERSAO + 1, salvoEm: T0, valores: {} }));
-    window.localStorage.setItem("pavicycle.rascunho.lixo", "{não é json");
+    window.localStorage.setItem("estrata.rascunho.antigo", JSON.stringify({ v: RASCUNHO_VERSAO + 1, salvoEm: T0, valores: {} }));
+    window.localStorage.setItem("estrata.rascunho.lixo", "{não é json");
     window.localStorage.setItem("pavicycle.clock.offset", "10|20");
     varrerRascunhosVencidos(T0);
-    expect(window.localStorage.getItem("pavicycle.rascunho.antigo")).toBeNull();
-    expect(window.localStorage.getItem("pavicycle.rascunho.lixo")).toBeNull();
+    expect(window.localStorage.getItem("estrata.rascunho.antigo")).toBeNull();
+    expect(window.localStorage.getItem("estrata.rascunho.lixo")).toBeNull();
     expect(window.localStorage.getItem("pavicycle.clock.offset")).toBe("10|20");
   });
 

@@ -242,6 +242,6 @@ describe("DescargaForm — rascunho automático", () => {
     digitarTemp("152");
     await new Promise((r) => setTimeout(r, 900));
     expect(screen.queryByTestId("rascunho-indicador")).not.toBeInTheDocument();
-    expect(Object.keys(window.localStorage).filter((k) => k.startsWith("pavicycle.rascunho."))).toEqual([]);
+    expect(Object.keys(window.localStorage).filter((k) => k.startsWith("estrata.rascunho."))).toEqual([]);
   });
 });
