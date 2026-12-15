@@ -114,7 +114,9 @@ export async function getJwt(sessionToken: string): Promise<string | null> {
 
 export type RenovacaoJwt = { estado: "ok"; jwt: string } | { estado: "recusado" } | { estado: "indisponivel" };
 
-const RENOVACAO_TIMEOUT_MS = 5000;
+// A renovação é de servidor para servidor (rede privada): 3 s sobram. Com o serviço de login fora e a conexão pendurada,
+// é o tempo máximo que UMA página espera por ela (depois disso `jwtDaSessao` pausa as tentativas por alguns segundos).
+const RENOVACAO_TIMEOUT_MS = 3000;
 
 /**
  * Renova o JWT separando recusa de indisponibilidade. Só 401/403 (ou 200 sem token) dizem que a sessão acabou.

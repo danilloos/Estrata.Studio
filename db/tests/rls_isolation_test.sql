@@ -18331,6 +18331,139 @@ insert into _test_results values ('C772_aplicacao_fiscal_e_apontador_seguem_sem_
   format('fator: %s | fichas: %s (esperado fiscal=0 apontador=0 nos dois)', :'v_fp', :'v_ficha'));
 reset role;
 
+-- ----------------------------------------------------------------------------
+-- 0188 — espera crescente nas tentativas de senha por e-mail (C790–C795).
+-- Três funções chamadas só pelo aplicativo (conexão do dono): `espera_login_restante` (só lê),
+-- `espera_login_falha` (registra uma senha errada) e `espera_login_zerar`. Curva em segundos depois de cada falha
+-- seguida: 0, 0, 0, 5, 15, 30, 60, 120, 300 e 900 (teto, nunca bloqueio). Esquece depois de 24 h sem falha.
+-- ----------------------------------------------------------------------------
+reset role;
+delete from public.espera_login;
+
+-- C773 — a curva: 11 falhas seguidas devolvem 0,0,0,5,15,30,60,120,300,900,900.
+do $$
+declare caso constant text := 'C790_espera_login_curva_de_falhas';
+  r text := ''; i int; s int;
+begin
+  delete from public.espera_login;
+  for i in 1..11 loop
+    s := public.espera_login_falha('curva@exemplo.com.br');
+    r := r || s::text || case when i < 11 then ',' else '' end;
+  end loop;
+  insert into _test_results values (caso, case when r = '0,0,0,5,15,30,60,120,300,900,900' then 'PASS' else 'FAIL' end,
+    format('esperas=%s', r));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C774 — o teto é fixo: 60 falhas seguidas continuam em 900 s e o restante nunca passa de 900 (não vira bloqueio).
+do $$
+declare caso constant text := 'C791_espera_login_teto_fixo_de_15_min';
+  i int; s int; r int; maximo int := 0;
+begin
+  delete from public.espera_login;
+  for i in 1..60 loop
+    s := public.espera_login_falha('teto@exemplo.com.br');
+    maximo := greatest(maximo, s);
+  end loop;
+  r := public.espera_login_restante('teto@exemplo.com.br');
+  insert into _test_results values (caso, case when s = 900 and maximo = 900 and r between 1 and 900 then 'PASS' else 'FAIL' end,
+    format('ultima=%s maximo=%s restante=%s (esperado 900, 900, 1..900)', s, maximo, r));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C775 — senha certa ou troca de senha zera: depois de 6 falhas há espera; `espera_login_zerar` leva a 0 e a falha
+-- seguinte volta a ser a primeira (0 s).
+do $$
+declare caso constant text := 'C792_espera_login_zerar_volta_ao_inicio';
+  i int; antes int; depois int; proxima int;
+begin
+  delete from public.espera_login;
+  for i in 1..6 loop perform public.espera_login_falha('zera@exemplo.com.br'); end loop;
+  antes := public.espera_login_restante('zera@exemplo.com.br');
+  perform public.espera_login_zerar('zera@exemplo.com.br');
+  depois := public.espera_login_restante('zera@exemplo.com.br');
+  proxima := public.espera_login_falha('zera@exemplo.com.br');
+  insert into _test_results values (caso, case when antes > 0 and depois = 0 and proxima = 0 then 'PASS' else 'FAIL' end,
+    format('antes=%s depois=%s proxima=%s (esperado >0, 0, 0)', antes, depois, proxima));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C776 — esquece sozinha: com a última falha há mais de 24 h não há espera e a falha seguinte conta como a primeira.
+do $$
+declare caso constant text := 'C793_espera_login_esquece_depois_de_24h';
+  i int; antes int; depois int; proxima int; vivas int;
+begin
+  delete from public.espera_login;
+  for i in 1..8 loop perform public.espera_login_falha('esquece@exemplo.com.br'); end loop;
+  antes := public.espera_login_restante('esquece@exemplo.com.br');
+  update public.espera_login
+     set ultima_falha = ultima_falha - interval '25 hours', liberar_em = liberar_em - interval '25 hours';
+  depois := public.espera_login_restante('esquece@exemplo.com.br');
+  proxima := public.espera_login_falha('esquece@exemplo.com.br');
+  select falhas into vivas from public.espera_login;
+  insert into _test_results values (caso, case when antes = 120 and depois = 0 and proxima = 0 and vivas = 1 then 'PASS' else 'FAIL' end,
+    format('antes=%s depois=%s proxima=%s falhas_gravadas=%s (esperado 120, 0, 0, 1)', antes, depois, proxima, vivas));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C777 — e-mail inexistente = e-mail cadastrado: mesma sequência de esperas; maiúscula e espaço contam como o mesmo
+-- e-mail; o e-mail não fica em claro na tabela.
+do $$
+declare caso constant text := 'C794_espera_login_igual_para_email_existente_e_inexistente';
+  existente text; r1 text := ''; r2 text := ''; i int; linhas int; claro int;
+begin
+  select email into existente from public.app_user where email is not null limit 1;
+  existente := coalesce(existente, 'cadastrado@exemplo.com.br');
+  delete from public.espera_login;
+  for i in 1..8 loop
+    r1 := r1 || public.espera_login_falha(existente)::text || ',';
+    r2 := r2 || public.espera_login_falha('naoexiste-zzz@exemplo.com.br')::text || ',';
+  end loop;
+  delete from public.espera_login;
+  perform public.espera_login_falha('Ana@Exemplo.com.br');
+  perform public.espera_login_falha('  ana@exemplo.com.br ');
+  select count(*) into linhas from public.espera_login;
+  select count(*) into claro from public.espera_login where chave like '%@%' or chave ilike '%exemplo%';
+  insert into _test_results values (caso, case when r1 = r2 and r1 = '0,0,0,5,15,30,60,120,' and linhas = 1 and claro = 0 then 'PASS' else 'FAIL' end,
+    format('existente=%s inexistente=%s linhas_mesma_conta=%s chaves_com_email_em_claro=%s', r1, r2, linhas, claro));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C778 — `espera_login_restante` só lê (consultar na espera não aumenta nada) e o papel da API (authenticated) não
+-- chama as funções nem lê a tabela.
+do $$
+declare caso constant text := 'C795_espera_login_leitura_nao_altera_e_api_fechada';
+  i int; a1 record; a2 record; neg1 boolean := false; neg2 boolean := false; neg3 boolean := false; neg4 boolean := false;
+begin
+  delete from public.espera_login;
+  for i in 1..7 loop perform public.espera_login_falha('le@exemplo.com.br'); end loop;
+  select falhas, ultima_falha, liberar_em into a1 from public.espera_login;
+  for i in 1..5 loop perform public.espera_login_restante('le@exemplo.com.br'); end loop;
+  select falhas, ultima_falha, liberar_em into a2 from public.espera_login;
+  set local role authenticated;
+  begin perform public.espera_login_restante('le@exemplo.com.br'); exception when insufficient_privilege then neg1 := true; end;
+  begin perform public.espera_login_falha('le@exemplo.com.br'); exception when insufficient_privilege then neg2 := true; end;
+  begin perform public.espera_login_zerar('le@exemplo.com.br'); exception when insufficient_privilege then neg3 := true; end;
+  begin perform count(*) from public.espera_login; exception when insufficient_privilege then neg4 := true; end;
+  reset role;
+  insert into _test_results values (caso, case when a1 is not distinct from a2 and neg1 and neg2 and neg3 and neg4 then 'PASS' else 'FAIL' end,
+    format('igual=%s negadas=%s/%s/%s/%s', a1 is not distinct from a2, neg1, neg2, neg3, neg4));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
 -- FIM-LEVA
 
 -- ----------------------------------------------------------------------------

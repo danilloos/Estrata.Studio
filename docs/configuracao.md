@@ -147,6 +147,8 @@ Estas variáveis são do serviço de login do servidor próprio. Quem usa login 
 | `AUTH_MIGRACAO_URL` | Não | Execução | Usada só pelo comando `npm run migrar` do serviço: conexão do **dono** do banco. Sem ela vale `DATABASE_URL`. | `postgresql://postgres:SENHA@db:5432/estrata` |
 | `AUTH_DB_PAPEL` | Não | Execução | Papel que o `npm run migrar` autoriza no esquema `neon_auth`. Padrão `auth_servico`. | `auth_servico` |
 
+Sem variável de ambiente: a espera crescente nas tentativas de senha (0, 0, 0, 5, 15, 30, 60, 120, 300 e 900 segundos, esquecida depois de 24 horas) e a pausa de 10 segundos depois de uma renovação de token que falhou por indisponibilidade são fixas (banco, migration `0188`, e código do aplicativo). Não há parâmetro para ajustá-las.
+
 ## 10. Variáveis só da pilha de servidor próprio
 
 Estas variáveis são lidas pelo `docker compose` e pelos scripts de `deploy/servidor-proprio/`, não pelo aplicativo diretamente. O `scripts/gerar-env.sh` preenche as que são endereço ou segredo.
