@@ -100,6 +100,24 @@ describe("useRascunho", () => {
     expect(h.result.current.salvoEm).toBeNull();
   });
 
+  it("gravar, continuar, descartar e apagar não usam a rede (texto legal: nada vai ao servidor)", async () => {
+    const fetchSpy = vi.fn();
+    const beacon = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    Object.defineProperty(navigator, "sendBeacon", { value: beacon, configurable: true });
+    try {
+      const h = monta({ valores: { titulo: "" } });
+      await digitar(h, { titulo: "a" });
+      await digitar(h, { titulo: "ab" });
+      act(() => void h.result.current.apagar());
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(beacon).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+      Reflect.deleteProperty(navigator, "sendBeacon");
+    }
+  });
+
   it("desmontar (sessão perdida, navegação) NÃO apaga o rascunho", async () => {
     const h = monta({ valores: { titulo: "" } });
     await digitar(h, { titulo: "a" });

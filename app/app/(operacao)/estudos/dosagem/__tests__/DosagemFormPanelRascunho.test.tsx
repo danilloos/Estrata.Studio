@@ -92,6 +92,24 @@ describe("DosagemFormPanel — rascunho automático", () => {
     expect(lerRascunho(CTX, "dosagem", null)).not.toBeNull();
   });
 
+  it("clique fora do painel fecha e NÃO apaga o rascunho (controle: faltava para a dosagem)", async () => {
+    await abrir();
+    await digitar("dosagem-input-numero", "DOS-7");
+    await act(async () => void (await new Promise((r) => setImmediate(r)))); // o Radix liga o ouvinte de clique fora num setTimeout(0) real
+    await avancar(20);
+    const overlay = document.querySelector("[data-form-panel-overlay]")!;
+    await act(async () => {
+      fireEvent.pointerDown(overlay, { button: 0, pointerType: "mouse" });
+      fireEvent.mouseDown(overlay, { button: 0 });
+      fireEvent.pointerUp(overlay, { button: 0 });
+      fireEvent.mouseUp(overlay, { button: 0 });
+      fireEvent.click(overlay, { button: 0 });
+    });
+    await avancar(20);
+    expect(painelAberto()).toBe(false);
+    expect(lerRascunho(CTX, "dosagem", null)).not.toBeNull();
+  });
+
   it("com rascunho válido avisa antes de preencher (nada preenche sozinho)", async () => {
     gravarRascunho(CTX, "dosagem", null, GUARDADO, Date.now() - 3600_000);
     await abrir();

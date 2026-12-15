@@ -3,12 +3,15 @@ import { z } from "@/lib/zod";
 /**
  * Versão vigente dos Termos e do Aviso de Privacidade (T-259, DECISÃO-89/94). Fonte única: as páginas
  * `/termos` e `/privacidade`, o aceite do convite, a tela `/aceite` e a gravação em `aceite_termos` leem daqui.
- * Mudou o texto de forma relevante? Suba a versão: todo usuário aceita de novo na próxima entrada.
- * Os dados do operador vêm da configuração da instalação e não sobem a versão sozinhos: quem trocar a ENTIDADE
- * operadora, ou os fornecedores de forma relevante, sobe a versão à mão para o aceite se repetir.
+ * Mudou o texto de forma relevante? Suba a versão para REGISTRAR a mudança: ela aparece na linha de versão das
+ * páginas `/termos` e `/privacidade` e é gravada em `aceite_termos.versao` no aceite. Subir a versão NÃO obriga
+ * ninguém a aceitar de novo: a trava (`usuario_aceitou_politica_vigente`, SQL) compara só `aceite_termos.politica_versao`
+ * com a última versão da política cadastrada pelo CLIENTE (0 = modelo padrão); não lê esta constante
+ * (prova em `termos.test.ts` e `aceite.test.ts`). Novo aceite só nasce de nova versão de política do cliente.
+ * Os dados do operador vêm da configuração da instalação e não sobem a versão sozinhos.
  * Formato N.N (CHECK `aceite_termos_versao_ck`, migration 0146; teste de paridade em `termos.test.ts`).
  */
-export const TERMOS_VERSAO = "2.1";
+export const TERMOS_VERSAO = "2.2";
 /** Data (ISO) de início da vigência desta versão. */
 export const TERMOS_VIGENTE_DESDE = "2026-12-03";
 export const TERMOS_VIGENTE_DESDE_TEXTO = "03/12/2026";
