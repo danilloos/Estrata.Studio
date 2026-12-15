@@ -184,7 +184,7 @@ No compose, o aplicativo recebe `AUTH_BASE_URL`, `DATA_API_URL`, `AUTH_ORIGIN`, 
 
 ## 12. Segredos do GitHub da cópia diária
 
-Não são variáveis do aplicativo: ficam em **Settings, Secrets and variables, Actions** do repositório e só o fluxo `.github/workflows/copia-diaria.yml` os lê. Sem os obrigatórios, o fluxo agendado termina com o aviso "Cópia desligada" e o manual falha com a lista do que falta. Passo a passo e origem de cada valor: [`backup.md`](backup.md), seção 6.
+Não são variáveis do aplicativo: ficam em **Settings, Secrets and variables, Actions** do repositório e só o fluxo `.github/workflows/copia-diaria.yml` os lê. Sem os obrigatórios, o fluxo agendado termina com o aviso "Cópia desligada" e o manual falha com a lista do que falta. Os valores de armazenamento são os mesmos da cópia antiga (`BACKUP_S3_*`), cadastrados com estes nomes novos; a cópia nova grava só na pasta `estrata/db-backups/` do bucket. Passo a passo e origem de cada valor: [`backup.md`](backup.md), seção 6.
 
 | Segredo | Obrigatório | Lido em | Efeito se faltar | Exemplo |
 |---|---|---|---|---|

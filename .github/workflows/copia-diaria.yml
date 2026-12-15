@@ -10,7 +10,8 @@
 #   - nada de artefato de execução (qualquer pessoa com conta no GitHub pode baixá-lo);
 #   - o registro da execução é público: nenhum passo mostra segredo, endereço, nome de tabela com
 #     conteúdo ou contagem de linhas;
-#   - o arquivo cifrado vai só para o armazenamento de objetos privado do dono (segredos COPIA_S3_*);
+#   - o arquivo cifrado vai só para o armazenamento de objetos privado do dono (segredos COPIA_S3_*),
+#     na pasta própria `estrata/db-backups/` (a cópia antiga fica em `db-backups/` e não é tocada);
 #   - o teste de restauração roda no MESMO job, num banco descartável do executor: o arquivo não
 #     passa de um job a outro nem fica em lugar nenhum além do disco temporário do executor.
 # O banco de produção só é LIDO: conexão com `default_transaction_read_only=on`, `pg_dump` e `select`.
@@ -166,11 +167,13 @@ jobs:
           COPIA_S3_BUCKET: ${{ secrets.COPIA_S3_BUCKET }}
         run: |
           set -euo pipefail
-          DEST="s3://${COPIA_S3_BUCKET}/copias-diarias/$(date -u +%Y/%m)/$ARQ.age"
+          # Prefixo próprio e fixo (estrata/db-backups/): a cópia antiga fica em db-backups/ e nunca é tocada.
+          CHAVE="estrata/db-backups/$(date -u +%Y/%m)/$ARQ.age"
+          DEST="s3://${COPIA_S3_BUCKET}/${CHAVE}"
           aws s3 cp "$ARQ.age" "$DEST" --endpoint-url "$COPIA_S3_ENDPOINT" --only-show-errors
           # Prova que o objeto existe do outro lado e tem o mesmo tamanho.
           LOCAL=$(stat -c %s "$ARQ.age")
-          REMOTO=$(aws s3api head-object --bucket "$COPIA_S3_BUCKET" --key "copias-diarias/$(date -u +%Y/%m)/$ARQ.age" --endpoint-url "$COPIA_S3_ENDPOINT" --query ContentLength --output text)
+          REMOTO=$(aws s3api head-object --bucket "$COPIA_S3_BUCKET" --key "$CHAVE" --endpoint-url "$COPIA_S3_ENDPOINT" --query ContentLength --output text)
           if [ "$LOCAL" != "$REMOTO" ]; then
             echo "::error::O arquivo guardado tem tamanho diferente do enviado."
             exit 1
@@ -226,3 +229,51 @@ jobs:
               echo "Motivo informado: $MOTIVO"
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # Aviso público e mínimo: UMA ocorrência (issue) com título fixo. O texto é público: só data, nomes
+  # fixos dos passos e o link da execução. Nunca registro, endereço, host ou dado do banco.
+  # Execução agendada "pulada" por falta de segredos não passa por aqui (nenhum job falhou).
+  avisar:
+    name: Avisar por ocorrência
+    needs: [verificar, copia]
+    if: ${{ always() && (contains(needs.*.result, 'failure') || needs.copia.result == 'success') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITULO: "Cópia de segurança diária falhou"
+      RESULTADO_COPIA: ${{ needs.copia.result }}
+      LINK: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      RUN_ID: ${{ github.run_id }}
+    steps:
+      - name: Abrir, atualizar ou fechar a ocorrência
+        run: |
+          set -euo pipefail
+          HOJE=$(date -u +%Y-%m-%d)
+          ABERTA=$(gh issue list --state open --limit 100 --json number,title --jq "[.[] | select(.title == env.TITULO)] | first | .number // empty")
+          if [ "$RESULTADO_COPIA" = "success" ]; then
+            if [ -n "$ABERTA" ]; then
+              gh issue comment "$ABERTA" --body "Em $HOJE (UTC) a cópia diária voltou ao normal. Execução: $LINK"
+              gh issue close "$ABERTA"
+            fi
+            exit 0
+          fi
+          # Nomes dos passos que falharam: textos fixos deste fluxo, sem registro de execução.
+          PASSOS=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs" \
+            --jq '[.jobs[] | select(.conclusion == "failure") | .name + (if ([.steps[]? | select(.conclusion == "failure") | .name] | length) > 0 then " / " + ([.steps[] | select(.conclusion == "failure") | .name] | join(", ")) else "" end)] | join("; ")' || true)
+          [ -n "$PASSOS" ] || PASSOS="não identificado (veja a execução)"
+          CORPO="Data (UTC): $HOJE
+          Passo que falhou: $PASSOS
+          Execução: $LINK
+
+          Esta ocorrência não traz dados do banco nem trecho do registro. Veja o registro da execução e docs/backup.md. Quando a cópia voltar a dar certo, esta ocorrência é fechada sozinha."
+          CORPO=$(printf '%s\n' "$CORPO" | sed 's/^          //')
+          if [ -n "$ABERTA" ]; then
+            gh issue comment "$ABERTA" --body "$CORPO"
+          else
+            gh issue create --title "$TITULO" --body "$CORPO"
+          fi

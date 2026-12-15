@@ -122,25 +122,39 @@ espera_rc "arquivo ausente reprova" "$RC" '!0'
 SAIDA=$(bash "$CONFERIR" 2>&1); RC=$?
 espera_rc "sem argumentos: uso e código 2" "$RC" '!0'
 
-echo "(8) retenção: lista o que vence e nunca zera o conjunto"
+echo "(8) retenção: lista o que vence, só no prefixo próprio, e nunca zera o conjunto"
 HOJE=20261215
-NOMES=$(printf '%s\n' \
-  estrata-copia-20261120-042300.dump.age \
-  estrata-copia-20261129-042300.dump.age \
-  estrata-copia-20261130-042300.dump.age \
-  estrata-copia-20261201-042300.dump.age \
-  estrata-copia-20261213-042300.dump.age \
-  estrata-copia-20261214-042300.dump.age \
-  estrata-copia-20261215-042300.dump.age \
-  outro-arquivo.txt)
-VENCIDOS=$(printf '%s\n' "$NOMES" | bash "$RETENCAO" --vencidos 15 "$HOJE" 2>&1); RC=$?
+P=estrata/db-backups
+CHAVES=$(printf '%s\n' \
+  "$P/2026/11/estrata-copia-20261120-042300.dump.age" \
+  "$P/2026/11/estrata-copia-20261129-042300.dump.age" \
+  "$P/2026/11/estrata-copia-20261130-042300.dump.age" \
+  "$P/2026/12/estrata-copia-20261201-042300.dump.age" \
+  "$P/2026/12/estrata-copia-20261213-042300.dump.age" \
+  "$P/2026/12/estrata-copia-20261214-042300.dump.age" \
+  "$P/2026/12/estrata-copia-20261215-042300.dump.age" \
+  "$P/2026/12/outro-arquivo.txt" \
+  "db-backups/2026/10/estrata-copia-20261001-042300.dump.age" \
+  "db-backups/2026/11/pavicycle-backup-20261101-031700.dump.age" \
+  "db-backups/2026/11/estrata-copia-20261101-042300.dump.age" \
+  "outro/$P/2026/10/estrata-copia-20261001-042300.dump.age" \
+  "estrata/db-backups-velho/2026/10/estrata-copia-20261001-042300.dump.age" \
+  "estrata/outra-pasta/estrata-copia-20261001-042300.dump.age")
+VENCIDOS=$(printf '%s\n' "$CHAVES" | bash "$RETENCAO" --vencidos 15 "$HOJE" 2>&1); RC=$?
 espera_rc "retenção roda" "$RC" 0
-contem "20261120 vence" "$VENCIDOS" "estrata-copia-20261120-042300.dump.age"
-contem "20261129 vence (16 dias)" "$VENCIDOS" "estrata-copia-20261129-042300.dump.age"
+contem "20261120 vence" "$VENCIDOS" "$P/2026/11/estrata-copia-20261120-042300.dump.age"
+contem "20261129 vence (16 dias)" "$VENCIDOS" "$P/2026/11/estrata-copia-20261129-042300.dump.age"
 if printf '%s' "$VENCIDOS" | grep -qE '20261130|20261201|20261213|20261214|20261215'; then falha "não pode vencer cópia com até 15 dias"; else ok "cópias com até 15 dias ficam (inclusive a de 15 dias exatos)"; fi
 if printf '%s' "$VENCIDOS" | grep -q 'outro-arquivo'; then falha "só apaga nomes do padrão estrata-copia-*.dump.age"; else ok "ignora nomes fora do padrão"; fi
-TODAS_VELHAS=$(printf '%s\n' estrata-copia-20261001-042300.dump.age estrata-copia-20261002-042300.dump.age estrata-copia-20261003-042300.dump.age | bash "$RETENCAO" --vencidos 15 "$HOJE" 2>&1); RC=$?
+FORA=$(printf '%s\n' "$VENCIDOS" | grep -vE "^$P/" | grep . || true)
+if [ -z "$FORA" ]; then ok "objeto fora do prefixo próprio é ignorado mesmo se listado (db-backups/, outro/..., prefixo parecido, outra pasta)"; else falha "apagaria fora do prefixo: $FORA"; fi
+if printf '%s' "$VENCIDOS" | grep -q 'pavicycle-backup'; then falha "tocou na cópia antiga"; else ok "não toca na cópia antiga (db-backups/ sem estrata/)"; fi
+SO_FORA=$(printf '%s\n' "db-backups/2026/10/estrata-copia-20261001-042300.dump.age" "db-backups/2026/10/estrata-copia-20261002-042300.dump.age" "db-backups/2026/10/estrata-copia-20261003-042300.dump.age" "db-backups/2026/10/estrata-copia-20261004-042300.dump.age" "db-backups/2026/10/estrata-copia-20261005-042300.dump.age" | bash "$RETENCAO" --vencidos 15 "$HOJE" 2>&1); RC=$?
+if [ -z "$SO_FORA" ] && [ "$RC" -eq 0 ]; then ok "lista só com objetos fora do prefixo: nada a apagar"; else falha "apagaria objeto do prefixo antigo: [$SO_FORA]"; fi
+TODAS_VELHAS=$(printf '%s\n' "$P/2026/10/estrata-copia-20261001-042300.dump.age" "$P/2026/10/estrata-copia-20261002-042300.dump.age" "$P/2026/10/estrata-copia-20261003-042300.dump.age" | bash "$RETENCAO" --vencidos 15 "$HOJE" 2>&1); RC=$?
 if [ -z "$TODAS_VELHAS" ] && [ "$RC" -eq 0 ]; then ok "mantém as 3 mais recentes mesmo vencidas (nunca zera o armazenamento)"; else falha "deveria manter as 3 mais recentes: [$TODAS_VELHAS] rc=$RC"; fi
+OBJ_FORA_NAO_CONTA=$(printf '%s\n' "$P/2026/10/estrata-copia-20261001-042300.dump.age" "db-backups/2026/12/estrata-copia-20261214-042300.dump.age" "db-backups/2026/12/estrata-copia-20261215-042300.dump.age" "db-backups/2026/12/estrata-copia-20261213-042300.dump.age" | bash "$RETENCAO" --vencidos 15 "$HOJE" 2>&1)
+if [ -z "$OBJ_FORA_NAO_CONTA" ]; then ok "objetos fora do prefixo não contam entre as 3 mais recentes"; else falha "contou objeto de fora: [$OBJ_FORA_NAO_CONTA]"; fi
 
 echo
 if [ "$FALHAS" -eq 0 ]; then echo "copia_conferir_test: todos os cenários passaram."; else echo "copia_conferir_test: $FALHAS verificação(ões) falharam."; fi

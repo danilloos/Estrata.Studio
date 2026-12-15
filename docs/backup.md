@@ -166,45 +166,71 @@ Para um teste completo, restaure o pacote num servidor de ensaio e abra uma foto
 
 Esta seção vale para quem hospeda o banco num serviço gerenciado (por exemplo, o Neon) e quer uma cópia diária sem manter um servidor. O fluxo `.github/workflows/copia-diaria.yml` copia o banco, cifra o arquivo, guarda num armazenamento privado e prova que a cópia restaura. Ele **vem desligado**: nada roda até você cadastrar os segredos abaixo.
 
-### O que o fluxo faz, todo dia às 01:23 (horário de Brasília)
+### O que o fluxo faz, todo dia por volta de 01:23 (horário de Brasília)
 
-1. Confere se todos os segredos obrigatórios existem. Se faltar algum, a execução agendada termina sem erro, com um aviso "Cópia desligada". Uma execução manual, nesse caso, falha e lista os nomes que faltam.
+O GitHub pode atrasar o disparo agendado em algumas horas.
+
+1. Confere se todos os segredos obrigatórios existem. Se faltar algum, a execução agendada termina sem erro, com o aviso "Cópia desligada". Uma execução manual, nesse caso, falha e lista os nomes que faltam.
 2. Faz a cópia do banco **só lendo**. O fluxo não escreve nada no banco.
 3. Cifra o arquivo com a sua chave pública (age).
-4. Envia o arquivo cifrado ao seu armazenamento privado e confere o tamanho lá.
+4. Envia o arquivo cifrado ao seu armazenamento privado, na pasta própria `estrata/db-backups/`, e confere o tamanho lá. A pasta da cópia antiga (`db-backups/`) **nunca é lida nem apagada** por este fluxo.
 5. Restaura a cópia num banco descartável e confere: o registro de migrations tem pelo menos as versões que o banco de produção tinha, e as tabelas `tenant`, `app_user` e `auditoria` têm linhas.
-6. Apaga do armazenamento as cópias com mais de 15 dias. Sempre ficam as 3 mais recentes.
+6. Apaga da pasta `estrata/db-backups/` as cópias com mais de 15 dias. Sempre ficam as 3 mais recentes.
+7. **Avisa por ocorrência (issue)** neste repositório. Se qualquer parte falhar (inclusive o teste de restauração), abre uma ocorrência chamada "Cópia de segurança diária falhou" (ou comenta nela, se já estiver aberta). Quando a cópia volta a dar certo, comenta "voltou ao normal" e fecha. Execução agendada "pulada" por falta de segredos não abre ocorrência. Uma execução manual que falhe por falta de segredos abre. A ocorrência é pública: traz só a data, o nome do passo que falhou e o link da execução, nunca dado do banco nem trecho do registro. Ative as notificações do repositório (Watch, Custom, Issues) para receber o e-mail do GitHub quando ela abrir.
 
 O arquivo **nunca** fica no GitHub. Este repositório é público, e qualquer pessoa com conta no GitHub consegue baixar o artefato de uma execução. Por isso o fluxo não usa artefato. O registro da execução também é público, então ele não mostra segredo, endereço nem número de linhas.
 
 ### Segredos que você precisa cadastrar
 
-Cadastre em **Settings, Secrets and variables, Actions, New repository secret**. Os nomes têm que ser exatamente estes.
+Cadastre em **Settings, Secrets and variables, Actions, New repository secret**. Os nomes têm que ser exatamente estes. O armazenamento é o **mesmo** (Cloudflare R2, mesma conta) da cópia atual; só os **nomes** dos segredos mudam.
 
-| Nome | Obrigatório | De onde vem o valor |
-|---|---|---|
-| `COPIA_BANCO_URL` | Sim | O endereço de conexão **direta** do banco de produção (sem `-pooler` no nome do servidor), no painel do provedor do banco. O ideal é criar um usuário só de leitura para a cópia (papel com `pg_read_all_data`) e usar o endereço dele. |
-| `COPIA_AGE_RECIPIENT` | Sim | A chave **pública** do age (começa com `age1`). Você a cria no seu computador com `age-keygen -o chave-privada.txt`; a chave pública aparece na tela. |
-| `COPIA_S3_ENDPOINT` | Sim | O endereço do armazenamento de objetos, no painel do provedor (no Cloudflare R2: `https://<conta>.r2.cloudflarestorage.com`). |
-| `COPIA_S3_BUCKET` | Sim | O nome do "bucket" (pasta raiz) privado que você criou para as cópias. |
-| `COPIA_S3_ACCESS_KEY_ID` | Sim | O identificador da chave de acesso ao bucket, criada no painel do provedor. |
-| `COPIA_S3_SECRET_ACCESS_KEY` | Sim | A senha dessa chave de acesso. O provedor só a mostra uma vez. |
-| `COPIA_AGE_IDENTITY` | Não | A chave **privada** do age (o conteúdo de `chave-privada.txt`). Só cadastre se aceitar guardá-la no GitHub. Com ela, o fluxo também reabre o arquivo cifrado e confere que é igual ao original. Sem ela, o teste de restauração usa o arquivo antes de cifrar. |
+| Nome novo | Obrigatório | Valor | De onde copiar |
+|---|---|---|---|
+| `COPIA_S3_ENDPOINT` | Sim | O mesmo endereço do armazenamento atual | No repositório antigo ele se chama `BACKUP_S3_ENDPOINT`. O GitHub não deixa ler o valor de um segredo: copie do painel do Cloudflare (R2, Overview, "S3 API", o endereço que termina em `r2.cloudflarestorage.com`) ou do seu cofre de senhas. |
+| `COPIA_S3_BUCKET` | Sim | O mesmo bucket atual | Antigo: `BACKUP_S3_BUCKET`. Painel do Cloudflare, R2, lista de buckets. |
+| `COPIA_S3_ACCESS_KEY_ID` | Sim | O mesmo identificador de chave atual | Antigo: `BACKUP_S3_ACCESS_KEY_ID`. Cofre de senhas, ou crie outra chave no Cloudflare (R2, Manage API Tokens). |
+| `COPIA_S3_SECRET_ACCESS_KEY` | Sim | A mesma senha de chave atual | Antigo: `BACKUP_S3_SECRET_ACCESS_KEY`. O Cloudflare só a mostra uma vez, na criação. Se você não a guardou, crie outra chave (e use o par novo nos dois nomes). |
+| `COPIA_BANCO_URL` | Sim | O endereço de conexão **direta** de um usuário **só de leitura** do banco de produção | Painel do provedor do banco (veja o passo 2 abaixo). |
+| `COPIA_AGE_RECIPIENT` | Sim | A chave **pública** do age (começa com `age1`) | Veja "Chave de cifra" abaixo. |
+| `COPIA_AGE_IDENTITY` | Não | A chave **privada** do age | Só se aceitar guardá-la no GitHub. Veja abaixo. |
 
-Guarde a chave privada do age (`chave-privada.txt`) **fora** do GitHub e em mais de um lugar. Sem ela, nenhuma cópia abre. Quem tem o bucket e a chave privada tem o banco inteiro.
+### Chave de cifra: duas opções
 
-A chave de acesso do bucket precisa poder gravar, ler e listar. Para a retenção automática ela também precisa poder apagar. Se você prefere uma chave sem permissão de apagar, crie no bucket uma regra de expiração de 15 dias para o prefixo `copias-diarias/` (no Cloudflare: bucket, Settings, Object lifecycle rules). O fluxo avisa quando não consegue apagar, e não falha por isso.
+- **Opção 1: reaproveitar o par atual** (o da cópia antiga, que você já guarda). A chave pública é a mesma já cadastrada em `BACKUP_AGE_RECIPIENT`; cole-a em `COPIA_AGE_RECIPIENT`. Vantagem: uma chave só para tudo e nenhuma guarda nova. Risco: se essa chave privada vazar, vazam as cópias antigas **e** as novas; e se for perdida, perdem-se as duas.
+- **Opção 2: gerar um par novo** só para o Estrata (`age-keygen -o chave-estrata.txt`; a linha `Public key: age1...` é a pública). Vantagem: uma chave comprometida não expõe a outra cópia. Risco: é mais uma chave privada para guardar em dois lugares; se você a perder, nenhuma cópia nova abre.
 
-### Como ligar
+Nas duas opções: guarde a chave privada **fora** do GitHub e em mais de um lugar. Sem ela, nenhuma cópia abre. Quem tem o bucket e a chave privada tem o banco inteiro.
 
-1. Cadastre os segredos obrigatórios.
-2. Abra **Actions, Cópia diária do banco, Run workflow** e rode uma vez à mão.
-3. Confira que o resultado ficou verde e que o arquivo `estrata-copia-AAAAMMDD-HHMMSS.dump.age` apareceu no bucket, na pasta `copias-diarias/`.
-4. A partir daí a execução agendada roda sozinha todo dia.
+### Passo a passo para ligar
+
+1. **Armazenamento**: abra o painel do Cloudflare, R2, e anote o endereço (`COPIA_S3_ENDPOINT`), o nome do bucket (`COPIA_S3_BUCKET`) e o par de chaves de acesso (`COPIA_S3_ACCESS_KEY_ID` e `COPIA_S3_SECRET_ACCESS_KEY`) que a cópia atual já usa. Não crie bucket novo: o fluxo grava dentro do mesmo bucket, na pasta `estrata/db-backups/`, que se cria sozinha.
+2. **Banco**: no painel do provedor do banco, crie um usuário só de leitura (no Neon: Roles, New role; depois, no editor de SQL, `grant pg_read_all_data to nome_do_usuario;`). Pegue o endereço de conexão **direta** desse usuário (sem `-pooler` no nome do servidor). Ele é o valor de `COPIA_BANCO_URL`.
+3. **Chave de cifra**: escolha a opção 1 ou 2 acima e pegue a chave pública.
+4. **Cadastre** os segredos obrigatórios no repositório novo (Settings, Secrets and variables, Actions).
+5. Abra **Actions, Cópia diária do banco, Run workflow** e rode uma vez à mão (veja "O ensaio" abaixo).
+6. Confira que o resultado ficou verde e que o arquivo `estrata-copia-AAAAMMDD-HHMMSS.dump.age` apareceu no bucket, em `estrata/db-backups/AAAA/MM/`. O arquivo da cópia antiga, em `db-backups/`, não deve ter mudado.
+7. A partir daí a execução agendada roda sozinha todo dia.
+
+A chave de acesso do bucket precisa poder gravar, ler e listar. Para a retenção automática ela também precisa poder apagar. Se você prefere uma chave sem permissão de apagar, crie no bucket uma regra de expiração de 15 dias para o prefixo `estrata/db-backups/` (no Cloudflare: bucket, Settings, Object lifecycle rules). O fluxo avisa quando não consegue apagar, e não falha por isso. A regra de expiração da cópia antiga (prefixo `db-backups/`) é um assunto à parte: este fluxo não mexe nela.
 
 Para desligar de novo, apague o segredo `COPIA_BANCO_URL`. As execuções agendadas voltam a terminar com o aviso "Cópia desligada".
 
-Atenção: o GitHub desativa as execuções agendadas de um repositório público depois de 60 dias sem nenhuma atividade (commit, por exemplo). Se isso acontecer, o fluxo para em silêncio. Reative em **Actions, Cópia diária do banco, Enable workflow**. Confira de vez em quando se existe uma cópia de hoje ou de ontem no bucket.
+Atenção: o GitHub desativa as execuções agendadas de um repositório público depois de 60 dias sem nenhuma atividade (commit, por exemplo). Se isso acontecer, o fluxo para em silêncio e nenhuma ocorrência é aberta. Reative em **Actions, Cópia diária do banco, Enable workflow**. Confira de vez em quando se existe uma cópia de hoje ou de ontem no bucket.
+
+### O ensaio (primeira execução manual) e o que cada falha significa
+
+A primeira execução manual é um ensaio. Veja o que acontece e o que fazer:
+
+1. **Verde**, e o arquivo no bucket: tudo certo. A ocorrência de falha, se existir, é fechada sozinha.
+2. **Falha no primeiro passo, "Faltam segredos para a cópia: ..."**: algum segredo obrigatório não foi cadastrado ou o nome está escrito diferente. Compare os nomes da lista com a tabela acima.
+3. **Falha em "Conferir o endereço do banco"**: o valor de `COPIA_BANCO_URL` não começa com `postgresql://` ou é o endereço de pooler. Cole o endereço completo e direto.
+4. **Falha em "Dump do banco (somente leitura)"** com mensagem de conexão recusada, tempo esgotado ou senha: o banco não aceitou a conexão. Confira usuário, senha e se o provedor permite conexões de fora (o GitHub usa endereços variáveis; a lista de IPs permitidos, se houver, precisa estar aberta).
+5. **Falha em "Dump do banco" por permissão negada**: o usuário só de leitura não lê todas as tabelas. Dê a ele `pg_read_all_data` (passo 2).
+6. **Falha em "Enviar o arquivo cifrado"**: endereço, bucket ou chave do armazenamento errados, ou a chave não tem permissão de gravar.
+7. **Falha em "Testar a restauração num banco descartável"** com erros de extensão ou de papel do provedor: a restauração no banco de teste reprova por algo que só existe no provedor (por exemplo uma extensão exclusiva dele). O erro aparece no registro da execução; **leia-o antes de qualquer ajuste**. Se for um erro esperado e inofensivo, a pessoa que mantém o fluxo acrescenta a variável `COPIA_ERROS_ACEITOS` (uma expressão com o texto do erro) no passo do teste, só para aquele erro. Nunca ligue essa variável às cegas: ela esconde erro. Enquanto ela não existir, qualquer erro reprova, de propósito. Um erro de restauração de dados (linhas, tabelas) nunca deve ser aceito.
+8. **Falha em "Retenção"**: vira só um aviso amarelo (a chave não apaga). Crie a regra de expiração no bucket.
+
+Se o ensaio falhar, uma ocorrência "Cópia de segurança diária falhou" abre neste repositório, com o passo que falhou.
 
 ### Como rodar à mão
 
@@ -212,9 +238,9 @@ Atenção: o GitHub desativa as execuções agendadas de um repositório públic
 
 ### Como restaurar uma cópia do bucket
 
-Você precisa do arquivo `.dump.age` e da chave privada do age (`chave-privada.txt`). Precisa também do `age` e do cliente do Postgres 17 (`pg_restore`, `psql`) no seu computador.
+Você precisa do arquivo `.dump.age` e da chave privada do age. Precisa também do `age` e do cliente do Postgres 17 (`pg_restore`, `psql`) no seu computador.
 
-1. Baixe o arquivo do bucket (pelo painel do provedor ou com `aws s3 cp`).
+1. Baixe o arquivo do bucket (pelo painel do provedor ou com `aws s3 cp`), da pasta `estrata/db-backups/`.
 2. Abra o arquivo cifrado:
 
    ```bash
