@@ -10,7 +10,22 @@ vi.mock("maplibre-gl", () => ({
   },
 }));
 
-import { HomeMap, corAlerta } from "../HomeMap";
+import { HomeMap, corAlerta, rotuloCamada } from "../HomeMap";
+
+describe("rotuloCamada (legenda do mapa)", () => {
+  it("quem vê relatórios: 'Não conformidade'", () => {
+    expect(rotuloCamada("nc", true)).toBe("Não conformidade");
+  });
+
+  it("campo (fiscal da usina, apontador): a camada que marca a obra se chama 'Obra'", () => {
+    expect(rotuloCamada("nc", false)).toBe("Obra");
+  });
+
+  it("as outras camadas não mudam para ninguém", () => {
+    expect(rotuloCamada("trechos", false)).toBe("Trechos");
+    expect(rotuloCamada("alertas", false)).toBe("Alertas");
+  });
+});
 
 describe("corAlerta", () => {
   it("danger → blockDot", () => {

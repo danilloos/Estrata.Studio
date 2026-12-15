@@ -1,5 +1,6 @@
-import { getActiveObraContext } from "@/lib/auth";
+import { getActiveObraContext, podeFiscalizarUsina, podeVerRelatorios } from "@/lib/auth";
 import { listLotes } from "@/lib/lote/queries";
+import { situacoesLaboratorioDosLotes } from "@/lib/lote/detalhe/media";
 import { isLoteFilterValue } from "@/lib/lote/schema";
 import { parsePageParam } from "@/lib/domain/pagination";
 import { LoteListagem } from "./LoteListagem";
@@ -44,6 +45,19 @@ export default async function LotesPage(
 
   const { rows: lotes, total } = await listLotes(obraId, { page, status });
 
+  // Campo: o fiscal da usina (sem relatórios) vê a situação do laboratório de cada lote da página, em UMA leitura
+  // para todos (só a palavra chega ao navegador). Quem vê relatórios não muda; o apontador não recebe nada.
+  const verRelatorios = await podeVerRelatorios(obraId);
+  const situacoes =
+    !verRelatorios && (await podeFiscalizarUsina(obraId))
+      ? Object.fromEntries(
+          await situacoesLaboratorioDosLotes(
+            obraId,
+            lotes.map((l) => l.id)
+          )
+        )
+      : undefined;
+
   return (
     <div className="space-y-4 p-4 lg:p-6 max-w-[1400px] mx-auto">
       <header>
@@ -55,7 +69,7 @@ export default async function LotesPage(
         </p>
       </header>
 
-      <LoteListagem rows={lotes} page={page} total={total} filtro={filtro} />
+      <LoteListagem rows={lotes} page={page} total={total} filtro={filtro} situacoesLaboratorio={situacoes} />
     </div>
   );
 }

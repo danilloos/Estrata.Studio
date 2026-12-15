@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { podeEscrever, podeFiscalizarUsina, podeGerirNc, podeVerRelatorios, requireActiveObra } from "@/lib/auth";
 import {
+  getFpDoLote,
   getLoteById,
   listAplicacoesByLote,
 } from "@/lib/lote/detalhe/queries";
@@ -64,9 +65,16 @@ export default async function LoteDetalhePage(
   const obraId = await requireActiveObra();
   const { id } = params;
 
-  const [lote, aplicacoes] = await Promise.all([
+  // Quem abre o detalhe (relatórios ou fiscal da usina) é decidido uma vez só, no layout de `/lotes`: o apontador
+  // nem chega aqui. Aqui só se separa quem vê relatórios (fator e média) do fiscal (só a situação do laboratório).
+  const verRelatorios = await podeVerRelatorios(obraId);
+  const fiscalDaUsina = !verRelatorios && (await podeFiscalizarUsina(obraId));
+
+  // 0180: o fator de pagamento mora em tabela própria, fechada a quem não vê relatórios; só quem vê é consultado.
+  const [lote, aplicacoes, fp] = await Promise.all([
     getLoteById(id, obraId),
     listAplicacoesByLote(id),
+    verRelatorios ? getFpDoLote(id) : null,
   ]);
 
   // 404 real — RLS já filtrou; null significa "não existe OU não acessível".
@@ -121,8 +129,7 @@ export default async function LoteDetalhePage(
   // FE22 (espessura) contra a tolerância da média do limite efetivo.
   // P-04: as fichas são "Ver relatórios"; sem esse acesso (fiscal da usina) o banco não as entrega,
   // então a média nem é calculada nem mostrada (seria uma média "sem fichas" enganosa).
-  const [verRelatorios, podeAbrirNc, podeCriarFicha] = await Promise.all([
-    podeVerRelatorios(obraId),
+  const [podeAbrirNc, podeCriarFicha] = await Promise.all([
     podeGerirNc(obraId),
     podeEscrever(),
   ]);
@@ -131,14 +138,11 @@ export default async function LoteDetalhePage(
     : { medias: null, leituraFalhou: false };
   // Campo: o fiscal da usina não vê a média, mas vê a situação do laboratório (só a palavra). O lote já passou
   // pela RLS (`getLoteById` acima); a leitura das fichas, travada nesse lote e obra, é feita pelo servidor.
-  // Só o fiscal da usina recebe a etiqueta (decisão do dono, e a matriz diz "só fiscal"); o apontador também
-  // chega a esta tela por URL, mas não recebe nada do laboratório.
-  const situacaoLaboratorio =
-    !verRelatorios && (await podeFiscalizarUsina(obraId)) ? await situacaoLaboratorioLote(obraId, lote.id) : undefined;
-  // Sem relatórios o fator de pagamento (que vem de ensaios) não chega ao componente: nem o cartão, nem os campos.
-  const loteParaTela = verRelatorios
-    ? lote
-    : { ...lote, fp_calculado: null, fp_status: null, fp_parametro_limitante: null, fp_calculado_em: null };
+  // Só o fiscal da usina recebe a etiqueta (decisão do dono, e a matriz diz "só fiscal"); o apontador já foi
+  // levado à tela inicial acima.
+  const situacaoLaboratorio = fiscalDaUsina ? await situacaoLaboratorioLote(obraId, lote.id) : undefined;
+  // Sem relatórios o fator de pagamento (que vem de ensaios) não é consultado nem chega ao componente.
+  const loteParaTela = fp ? { ...lote, ...fp } : lote;
   const mediasLote: MediaLoteBloco[] = medias
     ? [
         { chave: "teor", titulo: "Teor de ligante (FE20)", resultado: medias.teor },
