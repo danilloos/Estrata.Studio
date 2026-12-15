@@ -1,4 +1,4 @@
-import { PAPEIS_VER_RELATORIOS, ROLE_LABEL, USER_ROLES } from "@/lib/admin/schema";
+import { PAPEIS_REGISTRAR_APLICACAO, PAPEIS_VER_RELATORIOS, ROLE_LABEL, USER_ROLES } from "@/lib/admin/schema";
 
 /**
  * `/admin/permissoes` — matriz por papel, READ-ONLY (T-88).
@@ -10,7 +10,10 @@ import { PAPEIS_VER_RELATORIOS, ROLE_LABEL, USER_ROLES } from "@/lib/admin/schem
 const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[number], boolean>> }[] = [
   { acao: "Validar ficha", permitido: { owner: true, admin: true, gestor: true } },
   // T-272 F4 (DECISÃO-108/109, 0162): ficha validada/reprovada/repetida/descartada só muda com validador.
-  { acao: "Reabrir, mudar status ou apagar ficha finalizada", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Reabrir ou mudar status de ficha finalizada", permitido: { owner: true, admin: true, gestor: true } },
+  // 0183: ficha já decidida (status final, ou que já teve decisão final registrada) só o administrador do cliente apaga;
+  // rascunho, em coleta e em ensaio sem decisão final seguem apagáveis por quem edita a ficha.
+  { acao: "Apagar ficha já decidida (só o admin do cliente)", permitido: { owner: true, admin: true } },
   // T-272 F10 (DECISÃO-115, 0165): vínculo ficha-equipamento trava igual à ficha finalizada.
   { acao: "Vincular ou desvincular equipamento em ficha finalizada", permitido: { owner: true, admin: true, gestor: true } },
   {
@@ -50,6 +53,12 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
   { acao: "Habilitar empreiteira na obra (vínculo com vigência)", permitido: { owner: true, admin: true, gestor: true } },
   // P-01: cadastrar a empreiteira em si é só do admin do cliente (policy empreiteira_write, is_tenant_admin).
   { acao: "Cadastrar empreiteira (só o admin do cliente)", permitido: { owner: true, admin: true } },
+  // 0187: registrar aplicação (trecho + aplicação) = pode_registrar_aplicacao; só criar. Editar e apagar seguem de quem
+  // escreve na obra; o fechamento do dia segue a linha própria abaixo.
+  {
+    acao: "Registrar aplicação (só criar; editar e apagar seguem de quem escreve na obra)",
+    permitido: Object.fromEntries(PAPEIS_REGISTRAR_APLICACAO.map((r) => [r, true])),
+  },
   { acao: "Registrar descarga", permitido: { owner: true, admin: true, gestor: true, apontador: true } },
   // T-250 fatia 6 (DECISÃO-90): pode_apontar (0127) registra, envia sem internet e informa o retorno da
   // carga recusada na pista; pode_conferir_descarga (0143) = gestor da obra ou admin.

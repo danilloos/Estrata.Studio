@@ -36,6 +36,24 @@ const LEITURA: Record<string, Record<string, string>> = {
   },
 };
 
+/**
+ * Action → função de permissão EQUIVALENTE, decidida pelo dono, que vale no lugar de `podeEscrever()` (que barraria
+ * quem o dono quis liberar). Lista fechada, uma entrada por action, sempre com o motivo. A guarda confere que a action
+ * existe, que a função existe em `lib/auth.ts` e que a action a chama; nada de regex frouxo.
+ * Prova da equivalência (leitor recusado, papéis liberados): `aplicacoes/__tests__/actions_registrar.test.ts`
+ * (action), `lib/__tests__/registrar_aplicacao_paridade_sql.test.ts` e `auth_pode_registrar_aplicacao.test.ts`
+ * (função) e os casos C766 a C772 da suíte de acesso do banco.
+ */
+const EQUIVALENTE: Record<string, Record<string, { funcao: string; motivo: string }>> = {
+  "aplicacoes/actions.ts": {
+    createAplicacaoAction: {
+      funcao: "podeRegistrarAplicacao",
+      motivo:
+        "decisão do dono (0187): apontador e fiscal da usina também registram aplicação; leitor não. `podeEscrever` os barraria",
+    },
+  },
+};
+
 function listarActions(dir: string): string[] {
   const achados: string[] = [];
   for (const nome of readdirSync(dir)) {
@@ -84,6 +102,22 @@ describe("server actions de escrita checam podeEscrever()", () => {
     }
   });
 
+  it("a lista de equivalentes só cita action e função que existem, e a action chama a função", () => {
+    const auth = readFileSync(path.resolve(RAIZ, "../../lib/auth.ts"), "utf8");
+    for (const [rel, fns] of Object.entries(EQUIVALENTE)) {
+      const arq = arquivos.find((a) => a.rel === rel);
+      expect(arq, `${rel} não existe`).toBeDefined();
+      const funcoes = funcoesDe(arq!.fonte);
+      for (const [nome, { funcao, motivo }] of Object.entries(fns)) {
+        expect(motivo.length, `${rel}: ${nome} sem motivo`).toBeGreaterThan(10);
+        const f = funcoes.find((x) => x.exportada && x.nome === nome);
+        expect(f, `${rel}: ${nome} não é action exportada`).toBeDefined();
+        expect(auth, `lib/auth.ts não exporta ${funcao}`).toMatch(new RegExp(`export async function ${funcao}\\(`));
+        expect(f!.corpo, `${rel}: ${nome} não chama ${funcao}`).toContain(`${funcao}(`);
+      }
+    }
+  });
+
   for (const { rel, fonte } of arquivos) {
     const funcoes = funcoesDe(fonte);
     const helpersGuardados = funcoes
@@ -91,14 +125,16 @@ describe("server actions de escrita checam podeEscrever()", () => {
       .map((f) => f.nome);
     for (const f of funcoes.filter((x) => x.exportada)) {
       if (LEITURA[rel]?.[f.nome]) continue;
-      it(`${rel} › ${f.nome} checa podeEscrever`, () => {
+      const equivalente = EQUIVALENTE[rel]?.[f.nome];
+      it(`${rel} › ${f.nome} checa podeEscrever${equivalente ? ` (ou a equivalente ${equivalente.funcao})` : ""}`, () => {
         // T-250: a usina exige mais que `podeEscrever` (admin do cliente ou gestor da obra):
         // `podeGerirUsina` é a função compartilhada mais estrita, vale no lugar dela.
         // T-281 J2: as actions de furo julgam pela concessão do furo (`podeEscreverSondagem`), não pela obra ativa.
         const direto =
           f.corpo.includes("podeEscrever(") || f.corpo.includes("podeGerirUsina(") || f.corpo.includes("podeEscreverSondagem(");
         const viaHelper = helpersGuardados.some((h) => new RegExp(`\\b${h}\\(`).test(f.corpo));
-        expect(direto || viaHelper).toBe(true);
+        const viaEquivalente = Boolean(equivalente && f.corpo.includes(`${equivalente.funcao}(`));
+        expect(direto || viaHelper || viaEquivalente).toBe(true);
       });
     }
   }
