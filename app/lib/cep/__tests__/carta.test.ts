@@ -8,10 +8,118 @@ import {
   dataLocalExibicao,
   descreverCarta,
   dominioEixoY,
+  fundirLinhas,
   linhasReferencia,
+  posicionarRotulos,
   situacaoPonto,
   valoresDistantes,
 } from "../carta";
+
+describe("posicionarRotulos — casos reprovados no navegador (r10, 1366 px)", () => {
+  const H = 14; // altura medida do texto SVG
+  const FAIXA = { min: 12, max: 232 }; // área do gráfico em coordenadas do SVG (altura medida: 220)
+  // Posições y das linhas, medidas (getBoundingClientRect) menos o topo da área (716,6 ou 730,6), mais 12.
+  // O rótulo é desejado 9 px acima da linha (metade da altura + 2 de folga).
+  const CASOS: Record<string, number[]> = {
+    "obra 01 (UCL, Lim.sup., Média, Alvo, Lim.inf., LCL)": [37.8, 48.6, 114.3, 122.0, 195.3, 190.9],
+    "obra 04 (valor absurdo 150: 4 linhas em 8 px)": [64.2, 120.9, 117.4, 123.1, 125.3, 170.6],
+    "obra 05 (UCL = Média = LCL)": [122.0, 48.6, 122.0, 195.3, 122.0],
+    "obra 06 (2 pontos)": [37.8, 48.6, 114.3, 195.3, 190.9],
+    "obra 10 (3 linhas)": [42.3, 119.8, 197.2],
+    "obra 11 (teor com alvo 5,0)": [41.8, 89.0, 114.8, 122.0, 155.0, 187.8],
+  };
+  const desejadas = (ys: number[]) => ys.map((y) => y - 9);
+  const interseccoes = (pos: (number | null)[]) => {
+    const v = pos
+      .map((p, i) => ({ p, i }))
+      .filter((x): x is { p: number; i: number } => x.p !== null)
+      .sort((a, b) => a.p - b.p);
+    const erros: string[] = [];
+    for (let k = 1; k < v.length; k++)
+      if (v[k].p - v[k - 1].p < H)
+        erros.push(`interseção: rótulo ${v[k - 1].i} × rótulo ${v[k].i} (a ${(v[k].p - v[k - 1].p).toFixed(1)} px, mínimo ${H})`);
+    return erros;
+  };
+
+  for (const [nome, ys] of Object.entries(CASOS)) {
+    it(`${nome}: sem interseção, na ordem, dentro da faixa`, () => {
+      const d = desejadas(ys);
+      const pos = posicionarRotulos(d, H, FAIXA);
+      expect(interseccoes(pos)).toEqual([]);
+      const ordemEntrada = d.map((_, i) => i).sort((a, b) => d[a] - d[b] || a - b);
+      const ordemSaida = pos.map((_, i) => i).sort((a, b) => pos[a]! - pos[b]! || a - b);
+      expect(ordemSaida).toEqual(ordemEntrada);
+      for (const p of pos) {
+        expect(p).not.toBeNull();
+        expect(p!).toBeGreaterThanOrEqual(FAIXA.min + H / 2);
+        expect(p!).toBeLessThanOrEqual(FAIXA.max - H / 2);
+      }
+    });
+  }
+
+  it("empilha para CIMA: havendo espaço acima, nenhum rótulo desce abaixo do desejado (ficaria sobre a própria linha)", () => {
+    for (const ys of Object.values(CASOS)) {
+      const d = desejadas(ys);
+      const pos = posicionarRotulos(d, H, FAIXA);
+      pos.forEach((p, i) => expect(p!, `rótulo ${i}`).toBeLessThanOrEqual(d[i] + 1e-9));
+    }
+  });
+
+  it("rótulos que já cabem não se mexem", () => {
+    const d = desejadas(CASOS["obra 10 (3 linhas)"]);
+    expect(posicionarRotulos(d, H, FAIXA)).toEqual(d);
+  });
+
+  it("propriedade: até 6 rótulos quaisquer (inclusive fora da faixa) saem sem interseção, em ordem e dentro da faixa", () => {
+    let s = 12345;
+    const rnd = () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296);
+    for (let rodada = 0; rodada < 300; rodada++) {
+      const n = 1 + Math.floor(rnd() * 6);
+      const d = Array.from({ length: n }, () => (rnd() < 0.2 ? Math.round(rnd() * 5) * 40 : -20 + rnd() * 280));
+      const pos = posicionarRotulos(d, H, FAIXA);
+      expect(interseccoes(pos), JSON.stringify(d)).toEqual([]);
+      const ordemEntrada = d.map((_, i) => i).sort((a, b) => d[a] - d[b] || a - b);
+      const ordemSaida = pos.map((_, i) => i).sort((a, b) => pos[a]! - pos[b]! || a - b);
+      expect(ordemSaida, JSON.stringify(d)).toEqual(ordemEntrada);
+      for (const p of pos) {
+        expect(p!).toBeGreaterThanOrEqual(FAIXA.min + H / 2 - 1e-9);
+        expect(p!).toBeLessThanOrEqual(FAIXA.max - H / 2 + 1e-9);
+      }
+    }
+  });
+
+  it("quando não cabem todos, cede o de menor prioridade (some do gráfico, fica na legenda): nunca sobrepõe", () => {
+    const d = Array.from({ length: 20 }, (_, i) => 100 + i); // 20 rótulos em 220 px: cabem 13
+    const prioridades = d.map((_, i) => (i === 7 ? 99 : 20 - i));
+    const pos = posicionarRotulos(d, H, FAIXA, 2, prioridades);
+    expect(interseccoes(pos)).toEqual([]);
+    const mostrados = pos.filter((p) => p !== null).length;
+    expect(mostrados).toBe(Math.floor((220 + 2) / 16));
+    expect(pos[7]).not.toBeNull(); // prioridade máxima nunca cede
+    expect(pos[19]).toBeNull(); // a menor cede
+  });
+});
+
+describe("fundirLinhas — linhas de mesmo valor viram um rótulo só", () => {
+  const L = (chave: "lse" | "media" | "alvo" | "ucl" | "lcl" | "lie", valor: number, rotulo: string, curto: string) =>
+    ({ chave, valor, rotulo, curto, descricao: rotulo, estilo: "continua" as const });
+  it("Média e Alvo no mesmo valor: 'Média e Alvo'", () => {
+    const g = fundirLinhas([L("lse", 5.3, "Limite superior", "Lim. sup."), L("media", 5, "Média", "Média"), L("alvo", 5, "Alvo", "Alvo")]);
+    expect(g).toHaveLength(2);
+    expect(g[1].rotulo).toBe("Média e Alvo");
+    expect(g[1].curto).toBe("Média e Alvo");
+    expect(g[1].linhas.map((l) => l.chave)).toEqual(["media", "alvo"]);
+  });
+  it("UCL = Média = LCL (σ = 0): um rótulo com os três nomes curtos", () => {
+    const g = fundirLinhas([L("ucl", 99, "Controle superior (UCL)", "UCL"), L("media", 99, "Média", "Média"), L("lcl", 99, "Controle inferior (LCL)", "LCL")]);
+    expect(g).toHaveLength(1);
+    expect(g[0].rotulo).toBe("UCL, Média e LCL");
+    expect(g[0].valor).toBe(99);
+  });
+  it("valores diferentes não se fundem", () => {
+    expect(fundirLinhas([L("ucl", 1, "a", "a"), L("lcl", 0, "b", "b")])).toHaveLength(2);
+  });
+});
 
 const REFS_GC = { lse: 101, lie: 97, ucl: 101.5, lcl: 96.5, media: 99.25, alvo: 99 };
 

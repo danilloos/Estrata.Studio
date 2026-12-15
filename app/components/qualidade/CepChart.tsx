@@ -18,7 +18,10 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import type { CepSeriesData } from "@/lib/cep/series";
 import { MIN_AMOSTRAS_CEP } from "@/lib/cep/stats";
 import {
-  afastarRotulos,
+  ALTURA_ROTULO,
+  FOLGA_ROTULO,
+  fundirLinhas,
+  posicionarRotulos,
   comUnidade,
   dataLocalExibicao,
   descreverCarta,
@@ -113,8 +116,10 @@ const MARGEM = { top: 12, right: 12, bottom: 8, left: 4 };
 const ALTURA_EIXO_X = 48;
 /** Largura do gráfico abaixo da qual o rótulo escrito no gráfico encurta (o resto fica na legenda). */
 const LARGURA_ESTREITA = 480;
-/** Distância mínima, em pixels, entre dois rótulos de linha. */
-const GAP_ROTULO = 13;
+/** Centro do rótulo fica 9 px acima da linha: metade da altura do texto (7) + 2 de folga. */
+const DISTANCIA_ROTULO = ALTURA_ROTULO / 2 + FOLGA_ROTULO;
+/** Quem cede quando não cabem todos os rótulos: média e alvo primeiro, depois controle; a especificação fica. */
+const PRIORIDADE: Record<LinhaReferencia["chave"], number> = { lse: 3, lie: 3, ucl: 2, lcl: 2, media: 1, alvo: 1 };
 
 const TRACO: Record<LinhaReferencia["estilo"], string | undefined> = {
   continua: undefined,
@@ -166,34 +171,47 @@ function Marcador({ situacao, x = 0, y = 0 }: { situacao: SituacaoPonto; x?: num
   return <polygon points={`${x},${y - 7} ${x + 7},${y + 6} ${x - 7},${y + 6}`} {...props} />;
 }
 
+/**
+ * Rótulo de uma linha. `y` é o centro do texto em coordenadas do SVG, já calculado por
+ * `posicionarRotulos` (sem interseção com os outros). Padrão: 9 px acima da linha (metade da altura
+ * do texto + 2 de folga), então a linha nunca atravessa o texto; o contorno na cor do fundo cobre o
+ * resto. Se o rótulo saiu do lugar padrão, um traço-guia fino, na cor da linha, liga o rótulo a ela.
+ */
 function RotuloLinha({
   viewBox,
   texto,
   cor,
-  dy,
+  y,
+  yLinha,
 }: {
-  viewBox?: { x?: number; y?: number; width?: number };
+  viewBox?: { x?: number; width?: number };
   texto: string;
   cor: string;
-  dy: number;
+  y: number;
+  yLinha: number;
 }) {
   const x = (viewBox?.x ?? 0) + (viewBox?.width ?? 0) - 4;
-  const y = (viewBox?.y ?? 0) + dy;
+  const deslocado = Math.abs(yLinha - DISTANCIA_ROTULO - y) > 1;
   return (
-    <text
-      x={x}
-      y={y}
-      textAnchor="end"
-      dominantBaseline="central"
-      fontSize={11}
-      fontWeight={600}
-      fill={cor}
-      stroke={CHART_COLORS.parchment}
-      strokeWidth={3}
-      paintOrder="stroke"
-    >
-      {texto}
-    </text>
+    <g>
+      {deslocado && (
+        <line data-guia="" x1={x + 2} x2={x + 2} y1={y} y2={yLinha} stroke={cor} strokeWidth={1} />
+      )}
+      <text
+        x={x}
+        y={y}
+        textAnchor="end"
+        dominantBaseline="central"
+        fontSize={11}
+        fontWeight={600}
+        fill={cor}
+        stroke={CHART_COLORS.parchment}
+        strokeWidth={3}
+        paintOrder="stroke"
+      >
+        {texto}
+      </text>
+    </g>
   );
 }
 
@@ -270,14 +288,18 @@ function ChartBody({ data }: { data: CepSeriesData }) {
     };
   }, [data]);
 
-  // Posição vertical aproximada de cada linha, para afastar os rótulos que se sobreporiam.
+  // Rótulos por cálculo (sem medir o DOM): a área do gráfico tem altura fixa (ALTURA − margens − eixo X),
+  // então a posição de cada linha é conhecida. Linhas de mesmo valor dividem um rótulo; os rótulos são
+  // afastados até não haver interseção; se não couberem todos, cedem os de menor prioridade (ficam na legenda).
   const alturaUtil = ALTURA - MARGEM.top - MARGEM.bottom - ALTURA_EIXO_X;
-  const pxLinha = linhas.map((l) => MARGEM.top + ((eixo.max - l.valor) / (eixo.max - eixo.min)) * alturaUtil);
-  const pxRotulo = afastarRotulos(
-    pxLinha.map((y) => y - 8),
-    GAP_ROTULO,
-    MARGEM.top + 6,
-    MARGEM.top + alturaUtil - 2
+  const grupos = fundirLinhas(linhas);
+  const pxGrupo = grupos.map((g) => MARGEM.top + ((eixo.max - g.valor) / (eixo.max - eixo.min)) * alturaUtil);
+  const pxRotulo = posicionarRotulos(
+    pxGrupo.map((y) => y - DISTANCIA_ROTULO),
+    ALTURA_ROTULO,
+    { min: MARGEM.top, max: MARGEM.top + alturaUtil },
+    FOLGA_ROTULO,
+    grupos.map((g) => Math.max(...g.linhas.map((l) => PRIORIDADE[l.chave])))
   );
 
   const fmt = (v: number) => comUnidade(v, eixo.casas, data.unidade);
@@ -336,26 +358,34 @@ function ChartBody({ data }: { data: CepSeriesData }) {
               />
             )}
 
-            {linhas.map((l, i) => {
-              const est = ESTILO_LINHA[l.chave];
-              const texto = `${estreito ? l.curto : l.rotulo} ${estreito ? "" : fmt(l.valor)}`.trim();
-              const dy = pxRotulo[i] - pxLinha[i];
-              return (
-                <ReferenceLine
-                  key={l.chave}
-                  y={l.valor}
-                  stroke={est.cor}
-                  strokeWidth={est.largura}
-                  strokeDasharray={TRACO[l.estilo]}
-                  ifOverflow="visible"
-                  label={{
-                    content: (p: { viewBox?: unknown }) => (
-                      <RotuloLinha viewBox={p.viewBox as { x?: number; y?: number; width?: number }} texto={texto} cor={est.cor} dy={dy} />
-                    ),
-                  }}
-                />
-              );
-            })}
+            {grupos.flatMap((g, gi) =>
+              g.linhas.map((l, li) => {
+                const est = ESTILO_LINHA[l.chave];
+                // Só a primeira linha do grupo leva o rótulo; sem posição (cedeu), a linha fica só na legenda.
+                const y = li === 0 ? pxRotulo[gi] : null;
+                const texto = `${estreito ? g.curto : g.rotulo} ${estreito ? "" : fmt(g.valor)}`.trim();
+                const cor = ESTILO_LINHA[g.linhas[0].chave].cor;
+                return (
+                  <ReferenceLine
+                    key={l.chave}
+                    y={l.valor}
+                    stroke={est.cor}
+                    strokeWidth={est.largura}
+                    strokeDasharray={TRACO[l.estilo]}
+                    ifOverflow="visible"
+                    label={
+                      y === null
+                        ? undefined
+                        : {
+                            content: (p: { viewBox?: unknown }) => (
+                              <RotuloLinha viewBox={p.viewBox as { x?: number; width?: number }} texto={texto} cor={cor} y={y} yLinha={pxGrupo[gi]} />
+                            ),
+                          }
+                    }
+                  />
+                );
+              })
+            )}
 
             <Line
               type="linear"

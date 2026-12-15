@@ -162,18 +162,89 @@ export function afastarRotulos(
 ): number[] {
   const ordem = posicoes.map((p, i) => i).sort((a, b) => posicoes[a] - posicoes[b] || a - b);
   const saida = [...posicoes];
-  let anterior = min - gap;
-  for (const i of ordem) {
-    saida[i] = Math.max(posicoes[i], anterior + gap);
-    anterior = saida[i];
-  }
+  // 1ª passada, de baixo para cima: o conflito empurra o rótulo de CIMA para cima (um rótulo posto acima
+  // da sua linha continua acima dela); 2ª, de cima para baixo: só corrige o que passou do topo.
   let proximo = max + gap;
   for (let k = ordem.length - 1; k >= 0; k--) {
     const i = ordem[k];
-    saida[i] = Math.min(saida[i], proximo - gap);
+    saida[i] = Math.min(posicoes[i], proximo - gap);
     proximo = saida[i];
   }
+  let anterior = min - gap;
+  for (const i of ordem) {
+    saida[i] = Math.max(saida[i], anterior + gap);
+    anterior = saida[i];
+  }
   return saida;
+}
+
+/** Altura medida, em pixels, do texto SVG de 11 px (getBoundingClientRect no Chromium). */
+export const ALTURA_ROTULO = 14;
+/** Espaço livre entre duas caixas de rótulo. */
+export const FOLGA_ROTULO = 2;
+
+/**
+ * Centro vertical de cada rótulo, sem interseção de caixa. Regra: cada caixa (`altura`) fica dentro da
+ * `faixa` útil e a pelo menos `folga` da vizinha, mantendo a ordem das posições desejadas (empate: ordem
+ * de entrada); o mais perto possível do desejado. Se não cabem todos na faixa, cedem os de MENOR
+ * prioridade (a posição vira `null`: o rótulo some do gráfico e fica só na legenda), nunca sobrepõem.
+ */
+export function posicionarRotulos(
+  desejadas: readonly number[],
+  altura: number,
+  faixa: { min: number; max: number },
+  folga: number = FOLGA_ROTULO,
+  prioridades?: readonly number[]
+): (number | null)[] {
+  const passo = altura + folga;
+  const capacidade = Math.max(0, Math.floor((faixa.max - faixa.min + folga) / passo));
+  const manter = new Set(
+    desejadas
+      .map((_, i) => i)
+      .sort((a, b) => (prioridades?.[b] ?? 0) - (prioridades?.[a] ?? 0) || a - b)
+      .slice(0, capacidade)
+  );
+  const idx = desejadas.map((_, i) => i).filter((i) => manter.has(i));
+  const afastadas = afastarRotulos(
+    idx.map((i) => desejadas[i]),
+    passo,
+    faixa.min + altura / 2,
+    faixa.max - altura / 2
+  );
+  const saida: (number | null)[] = desejadas.map(() => null);
+  idx.forEach((i, k) => (saida[i] = afastadas[k]));
+  return saida;
+}
+
+export interface GrupoLinha {
+  /** Linhas de mesmo valor, na ordem nominal. */
+  linhas: LinhaReferencia[];
+  valor: number;
+  rotulo: string;
+  curto: string;
+}
+
+const nomes = (partes: string[]) =>
+  partes.length < 2 ? partes.join("") : `${partes.slice(0, -1).join(", ")} e ${partes[partes.length - 1]}`;
+
+/**
+ * Linhas de MESMO valor viram um rótulo só ("Média e Alvo"; "UCL, Média e LCL" quando σ = 0).
+ * Com 3 ou mais, usa os nomes curtos para o rótulo não ficar enorme.
+ */
+export function fundirLinhas(linhas: readonly LinhaReferencia[]): GrupoLinha[] {
+  const grupos: GrupoLinha[] = [];
+  for (const l of linhas) {
+    const g = grupos.find((x) => Math.abs(x.valor - l.valor) < 1e-9);
+    if (g) g.linhas.push(l);
+    else grupos.push({ linhas: [l], valor: l.valor, rotulo: l.rotulo, curto: l.curto });
+  }
+  for (const g of grupos) {
+    if (g.linhas.length > 1) {
+      g.curto = nomes(g.linhas.map((l) => l.curto));
+      g.rotulo = g.linhas.length === 2 ? nomes(g.linhas.map((l) => l.rotulo)) : g.curto;
+    }
+  }
+  return grupos;
 }
 
 // ----------------------------------------------------------------------------

@@ -345,3 +345,81 @@ describe("CepChart — carta legível", () => {
     expect(v.textContent).toContain("limites de controle");
   });
 });
+
+describe("CepChart — rótulos das linhas sem sobreposição (r10)", () => {
+  beforeEach(() => {
+    larguraMock = 600;
+  });
+  const pts = (valores: number[]) =>
+    valores.map((valor, indice) => ({
+      data: `2026-08-${String(indice + 1).padStart(2, "0")}T12:00:00Z`, valor, foraControle: false, indice, fichaId: null, fichaCodigo: null,
+    }));
+  const montar = (data: CepSeriesData) =>
+    render(<CepChart data={data} parametroAtivo="grau_compactacao" parametros={PARAMETROS} onParametroChange={vi.fn()} />);
+  /** Centro vertical de cada rótulo de linha, como o recharts desenhou (jsdom usa a mesma geometria: área de 220 px). */
+  const ys = (c: HTMLElement) =>
+    Array.from(c.querySelectorAll(".recharts-reference-line text")).map((t) => Number(t.getAttribute("y")));
+
+  const CASOS: [string, Partial<CepSeriesData>][] = [
+    ["normal (obra 01)", {}],
+    [
+      "valor absurdo 150",
+      { pontos: pts([99, 99.2, 98.8, 99.1, 98.9, 99.3, 99, 98.7, 99.1, 150]), media: 104.14, desvio: 16.9, ucl: 152.48, lcl: 55.8, n: 10 },
+    ],
+    ["pontos iguais (UCL = Média = LCL)", { pontos: pts([99, 99, 99, 99, 99]), media: 99, desvio: 0, ucl: 99, lcl: 99, n: 5, spec: { lse: 101, lie: 97, target: 99 } }],
+    ["teor com alvo", { media: 5.06, ucl: 5.73, lcl: 4.4, spec: { lse: 5.3, lie: 4.7, target: 5.0 }, pontos: pts([5.0, 5.1, 5.05, 5.2]) }],
+  ];
+
+  for (const largura of [360, 768, 1366]) {
+    for (const [nome, extra] of CASOS) {
+      it(`${nome} a ${largura} px: nenhum par de rótulos a menos de 14 px`, () => {
+        larguraMock = largura;
+        const { container } = montar(seriesFixture(extra));
+        const y = ys(container).sort((a, b) => a - b);
+        expect(y.length).toBeGreaterThanOrEqual(3);
+        const apertados = y.slice(1).map((v, i) => v - y[i]).filter((d) => d < 14);
+        expect(apertados).toEqual([]);
+      });
+    }
+  }
+
+  it("linhas de mesmo valor viram um rótulo só", () => {
+    const { container } = montar(seriesFixture({ pontos: pts([99, 99, 99, 99, 99]), media: 99, desvio: 0, ucl: 99, lcl: 99, n: 5 }));
+    const t = Array.from(container.querySelectorAll(".recharts-reference-line text")).map((x) => x.textContent);
+    expect(t).toContain("UCL, Média e LCL 99,00%");
+    expect(t.filter((x) => /^(UCL|Média|Controle)/.test(x ?? "")).length).toBe(1);
+  });
+
+  it("rótulo acima da linha, com folga (não riscado por ela); afastado da linha, um traço-guia liga os dois", () => {
+    const { container } = montar(seriesFixture());
+    const linhas = Array.from(container.querySelectorAll(".recharts-reference-line")).map((g) => ({
+      linha: Number(g.querySelector("line")!.getAttribute("y1")),
+      rotulo: Number(g.querySelector("text")!.getAttribute("y")),
+      guia: g.querySelector("[data-guia]") !== null,
+    }));
+    for (const l of linhas) {
+      // O rótulo nunca fica no mesmo nível da linha (a linha atravessaria o texto)...
+      expect(Math.abs(l.rotulo - l.linha), JSON.stringify(l)).toBeGreaterThanOrEqual(8);
+      // ...e quando saiu do lugar padrão (9 px acima) há guia.
+      if (Math.abs(l.linha - 9 - l.rotulo) > 1) expect(l.guia, JSON.stringify(l)).toBe(true);
+    }
+    expect(linhas.some((l) => l.guia)).toBe(true);
+  });
+
+  it("losango 'fora do controle': série longa com um ponto além de 3σ e dentro da especificação", () => {
+    const valores = [...Array.from({ length: 29 }, (_, i) => (i % 2 ? 99.05 : 98.95)), 100.0];
+    const media = valores.reduce((a, b) => a + b, 0) / valores.length;
+    const desvio = Math.sqrt(valores.reduce((a, v) => a + (v - media) ** 2, 0) / (valores.length - 1));
+    const ucl = media + 3 * desvio;
+    expect(100.0).toBeGreaterThan(ucl); // a premissa do caso
+    const ps = pts(valores).map((p) => ({ ...p, foraControle: p.valor > ucl }));
+    const { container } = montar(seriesFixture({ pontos: ps, media, desvio, ucl, lcl: media - 3 * desvio, n: 30 }));
+    const canvas = container.querySelector("[data-testid='cep-chart-canvas']")!;
+    const losangos = Array.from(canvas.querySelectorAll("polygon")).filter((p) => (p.getAttribute("points") ?? "").trim().split(/\s+/).length === 4);
+    const triangulos = Array.from(canvas.querySelectorAll("polygon")).filter((p) => (p.getAttribute("points") ?? "").trim().split(/\s+/).length === 3);
+    expect(losangos).toHaveLength(1);
+    expect(triangulos).toHaveLength(0);
+    expect(screen.getByTestId("cep-tabela").textContent).toContain("Fora do controle");
+    expect(screen.getByRole("img").getAttribute("aria-label")).toContain("1 fora dos limites de controle");
+  });
+});
