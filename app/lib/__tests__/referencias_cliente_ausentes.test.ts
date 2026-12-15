@@ -86,5 +86,7 @@ describe("referências a cliente e à operação privada ausentes do repositóri
       });
     }
     expect(achados).toEqual([]);
-  });
+    // Varre a árvore inteira (mais de mil arquivos) e resume cada palavra: sozinha leva ~1 s, mas com a suíte
+    // completa em paralelo passa dos 5 s padrão. O limite maior não afrouxa nada: a asserção é a mesma.
+  }, 60_000);
 });
