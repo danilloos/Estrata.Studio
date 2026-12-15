@@ -34,7 +34,7 @@ export default async function OperacaoLayout({
     <Shell accentVars={ctx.accentVars} sidebar={ctx.sidebar} topbar={ctx.topbar}>
       <PodeEscreverProvider podeEscrever={ctx.escreve}>{children}</PodeEscreverProvider>
       {/* T-60: overlay de conectividade + fila offline (SW, pendências, conflitos) */}
-      <ConnectivityPortal origem={{ obraId: activeObraId, userId: user.id }} />
+      <ConnectivityPortal origem={{ obraId: activeObraId, userId: user.id }} clienteId={ctx.clienteId} />
     </Shell>
   );
 }

@@ -60,6 +60,18 @@ describe("InactivityWatchdog — aviso de sessão expirada", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("a saída por inatividade NÃO apaga o rascunho do aparelho (a pessoa o encontra ao entrar de novo)", async () => {
+    const chave = "pavicycle.rascunho.u-ana.c-1.o-1.nc.novo";
+    window.localStorage.setItem(chave, JSON.stringify({ v: 1, salvoEm: Date.now(), valores: { titulo: "a" } }));
+    render(<InactivityWatchdog />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(INACTIVITY_TIMEOUT_MS + 1000);
+    });
+    expect(logoutAction).toHaveBeenCalledTimes(1);
+    expect(window.localStorage.getItem(chave)).not.toBeNull();
+    window.localStorage.clear();
+  });
+
   it("antes de completar 1 h não chama logoutAction", async () => {
     render(<InactivityWatchdog />);
     await act(async () => {
