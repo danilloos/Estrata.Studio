@@ -16786,6 +16786,265 @@ begin
 exception when others then
   insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
 end $$;
+
+-- ============================================================================
+-- Leitura da auditoria (0179) — C691–C716. A trilha guarda a linha inteira (antes/depois) de cada mudança;
+-- só o administrador do cliente e o da plataforma a leem inteira. Os demais papéis leem só o histórico de
+-- uma tarefa que enxergam e o de um limite de aceitação que enxergam (as duas telas que usam a trilha).
+-- Personas: as dos casos C668–C690 (owner f01 · admin f02 · gestor f03 · operador f04 · leitor f05 ·
+-- admin do cliente a0100 · fiscal f06 · apontador f07 · admin do cliente B b0200) + Master a0209.
+-- Obra A1 (a100, projeto A10, onde todos são membros) e obra A2 (170a2, projeto a11, sem esses membros).
+-- NC af201 (aberta pelo gestor) · af202 (aberta pelo fiscal) · af203 (responsável = apontador).
+-- Tarefas comuns: K1 (criada pelo gestor, responsável = fiscal) · K2 (responsável = apontador) ·
+-- K3 (criada pelo operador) · K4 (obra A2) · K5 (excluída). Limites: L1 do cliente · L2 da obra A1 · L3 da obra A2.
+-- ============================================================================
+reset role;
+set local role postgres;
+
+insert into public.tarefa (id, tenant_id, obra_id, titulo, prioridade, origem_tipo, criado_por)
+values
+  ('00000000-0000-0000-0000-0000a0d17001'::uuid, '00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000a100'::uuid, 'Aud K1 (fiscal)', 'media', 'manual', '00000000-0000-0000-0000-0000000a0f03'::uuid),
+  ('00000000-0000-0000-0000-0000a0d17002'::uuid, '00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000a100'::uuid, 'Aud K2 (apontador)', 'media', 'manual', '00000000-0000-0000-0000-0000000a0f03'::uuid),
+  ('00000000-0000-0000-0000-0000a0d17003'::uuid, '00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000a100'::uuid, 'Aud K3 (operador)', 'media', 'manual', '00000000-0000-0000-0000-0000000a0f04'::uuid),
+  ('00000000-0000-0000-0000-0000a0d17004'::uuid, '00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-0000000170a2'::uuid, 'Aud K4 (outra obra)', 'media', 'manual', '00000000-0000-0000-0000-0000000a0100'::uuid),
+  ('00000000-0000-0000-0000-0000a0d17005'::uuid, '00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000a100'::uuid, 'Aud K5 (excluida)', 'media', 'manual', '00000000-0000-0000-0000-0000000a0f03'::uuid);
+insert into public.tarefa_atribuicao (tarefa_id, user_id, tenant_id, papel, atribuido_por)
+values
+  ('00000000-0000-0000-0000-0000a0d17001'::uuid, '00000000-0000-0000-0000-0000000a0f06'::uuid, '00000000-0000-0000-0000-0000000000a1'::uuid, 'responsavel', '00000000-0000-0000-0000-0000000a0f03'::uuid),
+  ('00000000-0000-0000-0000-0000a0d17002'::uuid, '00000000-0000-0000-0000-0000000a0f07'::uuid, '00000000-0000-0000-0000-0000000000a1'::uuid, 'responsavel', '00000000-0000-0000-0000-0000000a0f03'::uuid);
+-- Uma alteração em cada tarefa (NC incluídas) para a trilha ter mais de uma linha por registro.
+update public.tarefa set titulo = titulo || ' (ajustada)'
+ where id in ('00000000-0000-0000-0000-0000a0d17001', '00000000-0000-0000-0000-0000a0d17002', '00000000-0000-0000-0000-0000a0d17003',
+              '00000000-0000-0000-0000-0000a0d17004', '00000000-0000-0000-0000-0000a0d17005',
+              '00000000-0000-0000-0000-0000000af201', '00000000-0000-0000-0000-0000000af202', '00000000-0000-0000-0000-0000000af203');
+update public.tarefa set excluido_em = now() where id = '00000000-0000-0000-0000-0000a0d17005';
+insert into public.limite_aceite (id, tenant_id, obra_id, tipo, valores, justificativa)
+values
+  ('00000000-0000-0000-0000-0000a0d17101'::uuid, '00000000-0000-0000-0000-0000000000a1'::uuid, null, 'textura_pista', '{"minimo": 0.5}'::jsonb, 'Aud L1'),
+  ('00000000-0000-0000-0000-0000a0d17102'::uuid, '00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000a100'::uuid, 'textura_pista', '{"minimo": 0.6}'::jsonb, 'Aud L2'),
+  ('00000000-0000-0000-0000-0000a0d17103'::uuid, '00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-0000000170a2'::uuid, 'textura_pista', '{"minimo": 0.7}'::jsonb, 'Aud L3');
+update public.limite_aceite set valores = '{"minimo": 0.9}'::jsonb, justificativa = 'Aud ajuste'
+ where id in ('00000000-0000-0000-0000-0000a0d17101', '00000000-0000-0000-0000-0000a0d17102', '00000000-0000-0000-0000-0000a0d17103');
+-- Linha de plataforma (sem cliente): só o Master lê.
+insert into public.auditoria (id, tenant_id, acao, entidade_tipo)
+values ('00000000-0000-0000-0000-0000a0d17201'::uuid, null, 'update', 'audit_plataforma');
+-- Fresagens (copiam os vínculos da fresagem C69): F1 obra A1 · F2 obra A2 · F3 cliente B · F4 obra A1, excluída.
+-- Duas alterações em cada uma (volume 222, depois 333) = as duas versões restauráveis.
+insert into public.fresagem_registro (id, tenant_id, obra_id, trecho_id, empreiteira_id, equipamento_id, patio_id, data, volume_m3, largura_m, placa_caminhao)
+select v.id, v.tenant_id, v.obra_id, f.trecho_id, f.empreiteira_id, f.equipamento_id, f.patio_id, '2031-02-01', 111, 3.5, v.placa
+  from (select * from public.fresagem_registro where placa_caminhao = 'RLS1C69' order by criado_em limit 1) f,
+       (values ('00000000-0000-0000-0000-0000a0d17301'::uuid, '00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000a100'::uuid, 'AUD0001'),
+               ('00000000-0000-0000-0000-0000a0d17302'::uuid, '00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-0000000170a2'::uuid, 'AUD0002'),
+               ('00000000-0000-0000-0000-0000a0d17303'::uuid, '00000000-0000-0000-0000-0000000000b2'::uuid, '00000000-0000-0000-0000-00000000b200'::uuid, 'AUD0003'),
+               ('00000000-0000-0000-0000-0000a0d17304'::uuid, '00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000a100'::uuid, 'AUD0004')) v(id, tenant_id, obra_id, placa);
+update public.fresagem_registro set volume_m3 = 222 where placa_caminhao in ('AUD0001', 'AUD0002', 'AUD0003', 'AUD0004');
+update public.fresagem_registro set volume_m3 = 333 where placa_caminhao in ('AUD0001', 'AUD0002', 'AUD0003', 'AUD0004');
+update public.fresagem_registro set excluido_em = now() where placa_caminhao = 'AUD0004';
+-- O Master a0209 já existe (C-T209); garante o papel.
+insert into public.platform_admin (id) values ('00000000-0000-0000-0000-0000000a0209'::uuid) on conflict (id) do nothing;
+
+-- Um caso por linha: o que se conta (predicado, sempre dentro do cliente A) e o esperado por persona na ordem
+-- owner, admin, gestor, operador, leitor, admin_cliente, fiscal, apontador, cliente_b.
+-- T = todas as linhas que o dono do banco conta; 0 = nenhuma; * = não se confere.
+create temporary table _aud_caso (caso text primary key, pred text not null, padrao text not null, total int);
+grant select on _aud_caso to authenticated;
+insert into _aud_caso (caso, pred, padrao) values
+  ('C691_aud_ficha_en_saio_so_admin_do_cliente', $q$entidade_tipo = 'ficha_en_saio'$q$, '0,0,0,0,0,T,0,0,0'),
+  ('C692_aud_ensaio_so_admin_do_cliente', $q$entidade_tipo = 'ensaio'$q$, '0,0,0,0,0,T,0,0,0'),
+  ('C693_aud_app_user_so_admin_do_cliente', $q$entidade_tipo = 'app_user'$q$, '0,0,0,0,0,T,0,0,0'),
+  ('C694_aud_projeto_so_admin_do_cliente', $q$entidade_tipo = 'projeto'$q$, '0,0,0,0,0,T,0,0,0'),
+  ('C695_aud_registro_de_outra_obra_so_admin_do_cliente',
+   $q$obra_id = '00000000-0000-0000-0000-0000000170a2' and entidade_tipo not in ('tarefa', 'limite_aceite')$q$, '0,0,0,0,0,T,0,0,0'),
+  ('C696_aud_nc_sem_vinculo_fecha_ao_fiscal_e_apontador',
+   $q$entidade_tipo = 'tarefa' and entidade_id = '00000000-0000-0000-0000-0000000af201'$q$, 'T,T,T,T,T,T,0,0,0'),
+  ('C697_aud_nc_aberta_pelo_fiscal_so_ele_entre_os_de_campo',
+   $q$entidade_tipo = 'tarefa' and entidade_id = '00000000-0000-0000-0000-0000000af202'$q$, 'T,T,T,T,T,T,T,0,0'),
+  ('C698_aud_nc_com_apontador_responsavel_so_ele_entre_os_de_campo',
+   $q$entidade_tipo = 'tarefa' and entidade_id = '00000000-0000-0000-0000-0000000af203'$q$, 'T,T,T,T,T,T,0,T,0'),
+  ('C699_aud_tarefa_comum_do_fiscal',
+   $q$entidade_tipo = 'tarefa' and entidade_id = '00000000-0000-0000-0000-0000a0d17001'$q$, 'T,T,T,0,0,T,T,0,0'),
+  ('C700_aud_tarefa_comum_do_apontador',
+   $q$entidade_tipo = 'tarefa' and entidade_id = '00000000-0000-0000-0000-0000a0d17002'$q$, 'T,T,T,0,0,T,0,T,0'),
+  ('C701_aud_tarefa_comum_criada_pelo_operador',
+   $q$entidade_tipo = 'tarefa' and entidade_id = '00000000-0000-0000-0000-0000a0d17003'$q$, 'T,T,T,T,0,T,0,0,0'),
+  ('C702_aud_tarefa_de_outra_obra_so_admin_do_cliente',
+   $q$entidade_tipo = 'tarefa' and entidade_id = '00000000-0000-0000-0000-0000a0d17004'$q$, '0,0,0,0,0,T,0,0,0'),
+  ('C703_aud_tarefa_excluida_so_admin_do_cliente',
+   $q$entidade_tipo = 'tarefa' and entidade_id = '00000000-0000-0000-0000-0000a0d17005'$q$, '0,0,0,0,0,T,0,0,0'),
+  ('C704_aud_limite_do_cliente_todos_do_cliente',
+   $q$entidade_tipo = 'limite_aceite' and entidade_id = '00000000-0000-0000-0000-0000a0d17101'$q$, 'T,T,T,T,T,T,T,T,0'),
+  ('C705_aud_limite_da_obra_quem_ve_a_obra',
+   $q$entidade_tipo = 'limite_aceite' and entidade_id = '00000000-0000-0000-0000-0000a0d17102'$q$, 'T,T,T,T,T,T,T,T,0'),
+  ('C706_aud_limite_de_outra_obra_so_admin_do_cliente',
+   $q$entidade_tipo = 'limite_aceite' and entidade_id = '00000000-0000-0000-0000-0000a0d17103'$q$, '0,0,0,0,0,T,0,0,0'),
+  ('C707_aud_admin_do_cliente_le_tudo_do_proprio_cliente', $q$true$q$, '*,*,*,*,*,T,*,*,0'),
+  -- Fresagem (painel Histórico de versões em /fresagem/[id]): todo membro da obra enxerga a fresagem (fresagem_select).
+  ('C712_aud_fresagem_da_propria_obra_quem_ve_o_registro',
+   $q$entidade_tipo = 'fresagem_registro' and entidade_id = '00000000-0000-0000-0000-0000a0d17301'$q$, 'T,T,T,T,T,T,T,T,0'),
+  ('C713_aud_fresagem_de_outra_obra_so_admin_do_cliente',
+   $q$entidade_tipo = 'fresagem_registro' and entidade_id = '00000000-0000-0000-0000-0000a0d17302'$q$, '0,0,0,0,0,T,0,0,0'),
+  ('C714_aud_fresagem_excluida_so_admin_do_cliente',
+   $q$entidade_tipo = 'fresagem_registro' and entidade_id = '00000000-0000-0000-0000-0000a0d17304'$q$, '0,0,0,0,0,T,0,0,0');
+do $$
+declare c record; v_n int;
+begin
+  for c in select caso, pred from _aud_caso loop
+    execute format($q$select count(*)::int from public.auditoria where tenant_id = '00000000-0000-0000-0000-0000000000a1' and %s$q$, c.pred) into v_n;
+    update _aud_caso set total = v_n where caso = c.caso;
+  end loop;
+end $$;
+
+set local role authenticated;
+
+do $$
+declare
+  c record; v text; v_pares text[]; v_toks text[]; v_nomes constant text[] :=
+    array['owner', 'admin', 'gestor', 'operador', 'leitor', 'admin_cliente', 'fiscal', 'apontador', 'cliente_b'];
+  v_esp text; v_val text; i int;
+begin
+  for c in select * from _aud_caso order by caso loop
+    begin
+      v := pg_temp.relat_perfil(format($q$select count(*)::int from public.auditoria where tenant_id = '00000000-0000-0000-0000-0000000000a1' and %s$q$, c.pred));
+      v_pares := string_to_array(v, ' ');
+      v_toks := string_to_array(c.padrao, ',');
+      v_esp := '';
+      for i in 1..9 loop
+        v_val := case v_toks[i] when 'T' then c.total::text when '*' then split_part(v_pares[i], '=', 2) else v_toks[i] end;
+        v_esp := v_esp || case when i = 1 then '' else ' ' end || v_nomes[i] || '=' || v_val;
+      end loop;
+      insert into _test_results values (c.caso,
+        case when c.total > 0 and v = v_esp then 'PASS' else 'FAIL' end,
+        format('%s (esperado %s; linhas do registro na trilha: %s)', v, v_esp, c.total))
+        on conflict (caso) do update set status = excluded.status, detalhe = excluded.detalhe;
+    exception when others then
+      insert into _test_results values (c.caso, 'FAIL', 'erro: ' || sqlerrm)
+        on conflict (caso) do update set status = excluded.status, detalhe = excluded.detalhe;
+    end;
+  end loop;
+end $$;
+
+-- C708 — o administrador da plataforma lê a linha sem cliente; fiscal, gestor e o administrador de outro cliente, não.
+do $$
+declare caso constant text := 'C708_aud_linha_sem_cliente_so_o_master';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; b constant uuid := '00000000-0000-0000-0000-0000000000b2';
+  q constant text := $q$select count(*)::int from public.auditoria where id = '00000000-0000-0000-0000-0000a0d17201'$q$;
+  v_master int; v_fiscal int; v_gestor int; v_admin_b int; v_admin_a int; v_vinc_master int; v_vinc_fiscal int;
+  qv constant text := $q$select count(*)::int from public.auditoria where entidade_tipo = 'projeto_membership'$q$;
+begin
+  v_master := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0209', a, q);
+  v_fiscal := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f06', a, q);
+  v_gestor := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f03', a, q);
+  v_admin_b := pg_temp.relat_conta('00000000-0000-0000-0000-0000000b0200', b, q);
+  v_admin_a := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f02', a, q);
+  -- Vínculo de projeto (projeto_membership) não tem coluna de cliente: a trilha dele fica sem cliente (só o Master lê).
+  v_vinc_master := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0209', a, qv);
+  v_vinc_fiscal := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f06', a, qv);
+  insert into _test_results values (caso, case when v_master = 1 and v_fiscal = 0 and v_gestor = 0 and v_admin_b = 0 and v_admin_a = 0
+      and v_vinc_master > 0 and v_vinc_fiscal = 0 then 'PASS' else 'FAIL' end,
+    format('master=%s fiscal=%s gestor=%s admin_do_cliente_B=%s admin_de_obra=%s vinculos_master=%s vinculos_fiscal=%s (esperado 1, 0, 0, 0, 0, >0, 0)',
+           v_master, v_fiscal, v_gestor, v_admin_b, v_admin_a, v_vinc_master, v_vinc_fiscal));
+exception when others then
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C709 — o administrador do cliente B lê a própria trilha e nada da do cliente A.
+do $$
+declare caso constant text := 'C709_aud_admin_de_outro_cliente_le_so_a_propria';
+  b constant uuid := '00000000-0000-0000-0000-0000000000b2';
+  v_b int; v_a int;
+begin
+  v_b := pg_temp.relat_conta('00000000-0000-0000-0000-0000000b0200', b, $q$select count(*)::int from public.auditoria where tenant_id = '00000000-0000-0000-0000-0000000000b2'$q$);
+  v_a := pg_temp.relat_conta('00000000-0000-0000-0000-0000000b0200', b, $q$select count(*)::int from public.auditoria where tenant_id = '00000000-0000-0000-0000-0000000000a1'$q$);
+  insert into _test_results values (caso, case when v_b > 0 and v_a = 0 then 'PASS' else 'FAIL' end,
+    format('linhas_do_B=%s linhas_do_A=%s (esperado > 0 e 0)', v_b, v_a));
+exception when others then
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C710 — o gatilho segue gravando: o operador cria uma tarefa, o administrador do cliente acha a linha e o leitor (que não vê a tarefa) não lê nada.
+do $$
+declare caso constant text := 'C710_aud_gatilho_grava_mesmo_para_quem_nao_le';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; v_ins int; v_leitor_le int; v_admin_le int;
+begin
+  v_ins := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f04', a,
+    $q$with i as (insert into public.tarefa (id, tenant_id, obra_id, titulo, prioridade, origem_tipo, criado_por)
+        values ('00000000-0000-0000-0000-0000a0d17006', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100',
+                'Aud K6 (operador cria)', 'media', 'manual', '00000000-0000-0000-0000-0000000a0f04') returning 1) select count(*)::int from i$q$);
+  v_leitor_le := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f05', a,
+    $q$select count(*)::int from public.auditoria where entidade_tipo = 'tarefa' and entidade_id = '00000000-0000-0000-0000-0000a0d17006'$q$);
+  v_admin_le := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0100', a,
+    $q$select count(*)::int from public.auditoria where entidade_tipo = 'tarefa' and entidade_id = '00000000-0000-0000-0000-0000a0d17006' and acao = 'INSERT'$q$);
+  insert into _test_results values (caso, case when v_ins = 1 and v_admin_le = 1 and v_leitor_le = 0 then 'PASS' else 'FAIL' end,
+    format('inseriu=%s linha_na_trilha_vista_pelo_admin=%s leitor_le_a_trilha_dela=%s (esperado 1, 1, 0)', v_ins, v_admin_le, v_leitor_le));
+exception when others then
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C711 — a regra é uma política RESTRITIVA só de leitura, para authenticated; a política de plataforma e a de
+-- cliente seguem como estavam; ninguém ganha INSERT/UPDATE/DELETE na trilha.
+do $$
+declare caso constant text := 'C711_aud_politica_restritiva_so_de_leitura';
+  v_restr int; v_perm int; v_grants text;
+begin
+  select count(*) into v_restr from pg_policies where schemaname = 'public' and tablename = 'auditoria'
+     and policyname = 'so_admin_ou_historico_visivel' and permissive = 'RESTRICTIVE' and cmd = 'SELECT' and roles = '{authenticated}';
+  select count(*) into v_perm from pg_policies where schemaname = 'public' and tablename = 'auditoria'
+     and policyname in ('auditoria_select', 'auditoria_select_platform') and permissive = 'PERMISSIVE' and cmd = 'SELECT';
+  select string_agg(privilege_type, ',' order by privilege_type) into v_grants from information_schema.role_table_grants
+   where table_schema = 'public' and table_name = 'auditoria' and grantee = 'authenticated';
+  insert into _test_results values (caso, case when v_restr = 1 and v_perm = 2 and v_grants = 'SELECT' then 'PASS' else 'FAIL' end,
+    format('restritiva=%s permissivas=%s grants_authenticated=%s (esperado 1, 2, SELECT)', v_restr, v_perm, v_grants));
+exception when others then
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C715 — fresagem de outro cliente: o administrador do cliente B lê o histórico dela; o do cliente A e o fiscal do A, não.
+do $$
+declare caso constant text := 'C715_aud_fresagem_de_outro_cliente';
+  q constant text := $q$select count(*)::int from public.auditoria where entidade_tipo = 'fresagem_registro' and entidade_id = '00000000-0000-0000-0000-0000a0d17303'$q$;
+  v_b int; v_a int; v_fiscal int;
+begin
+  v_b := pg_temp.relat_conta('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2', q);
+  v_a := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1', q);
+  v_fiscal := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f06', '00000000-0000-0000-0000-0000000000a1', q);
+  insert into _test_results values (caso, case when v_b = 3 and v_a = 0 and v_fiscal = 0 then 'PASS' else 'FAIL' end,
+    format('admin_do_cliente_B=%s admin_do_cliente_A=%s fiscal_do_cliente_A=%s (esperado 3, 0, 0)', v_b, v_a, v_fiscal));
+exception when others then
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C716 — restaurar versão (restaurar_versao, SECURITY DEFINER) segue como era: o gestor da obra lê as 2 versões e
+-- restaura a fresagem da própria obra; operador e fiscal são recusados; o gestor não restaura a de outra obra.
+do $$
+declare caso constant text := 'C716_aud_fresagem_restaurar_versao_por_papel';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1';
+  v_f1 constant uuid := '00000000-0000-0000-0000-0000a0d17301'; v_f2 constant uuid := '00000000-0000-0000-0000-0000a0d17302';
+  v_a1 uuid; v_a2 uuid; v_lista int; v_op text; v_fis text; v_outra text; v_gestor text; v_vol numeric;
+  v_claims constant text := '{"role":"authenticated","aud":"authenticated","sub":"%s","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+begin
+  perform set_config('request.jwt.claims', format(v_claims, '00000000-0000-0000-0000-0000000a0100'), true);
+  select id into v_a1 from public.auditoria where entidade_tipo = 'fresagem_registro' and entidade_id = v_f1 and acao = 'UPDATE' and (depois->>'volume_m3')::numeric = 222;
+  select id into v_a2 from public.auditoria where entidade_tipo = 'fresagem_registro' and entidade_id = v_f2 and acao = 'UPDATE' and (depois->>'volume_m3')::numeric = 222;
+  v_lista := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f03', a,
+    format($q$select count(*)::int from public.auditoria where entidade_tipo = 'fresagem_registro' and entidade_id = %L and acao = 'UPDATE'$q$, v_f1));
+
+  perform set_config('request.jwt.claims', format(v_claims, '00000000-0000-0000-0000-0000000a0f04'), true);
+  begin perform public.restaurar_versao('fresagem_registro', v_f1, v_a1); v_op := 'ok'; exception when others then v_op := 'recusado'; end;
+  perform set_config('request.jwt.claims', format(v_claims, '00000000-0000-0000-0000-0000000a0f06'), true);
+  begin perform public.restaurar_versao('fresagem_registro', v_f1, v_a1); v_fis := 'ok'; exception when others then v_fis := 'recusado'; end;
+  perform set_config('request.jwt.claims', format(v_claims, '00000000-0000-0000-0000-0000000a0f03'), true);
+  begin perform public.restaurar_versao('fresagem_registro', v_f2, v_a2); v_outra := 'ok'; exception when others then v_outra := 'recusado'; end;
+  begin perform public.restaurar_versao('fresagem_registro', v_f1, v_a1); v_gestor := 'ok'; exception when others then v_gestor := 'recusado: ' || sqlerrm; end;
+  perform set_config('request.jwt.claims', format(v_claims, '00000000-0000-0000-0000-0000000a0100'), true);
+  select volume_m3 into v_vol from public.fresagem_registro where id = v_f1;
+  insert into _test_results values (caso,
+    case when v_a1 is not null and v_a2 is not null and v_lista = 2 and v_op = 'recusado' and v_fis = 'recusado' and v_outra = 'recusado'
+              and v_gestor = 'ok' and v_vol = 222 then 'PASS' else 'FAIL' end,
+    format('gestor_lista_versoes=%s operador=%s fiscal=%s gestor_em_outra_obra=%s gestor_na_propria=%s volume_depois=%s (esperado 2, recusado, recusado, recusado, ok, 222)',
+           v_lista, v_op, v_fis, v_outra, v_gestor, v_vol));
+exception when others then
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
 reset role;
 
 -- ----------------------------------------------------------------------------

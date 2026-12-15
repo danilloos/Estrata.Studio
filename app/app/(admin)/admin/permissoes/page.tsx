@@ -82,6 +82,14 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
   // Campo (0178): a tabela de resultados da carta de controle (`ensaio`) segue a mesma regra de "Ver relatórios".
   // O fiscal da usina vê, em cada lote, só a situação do laboratório (Aprovado, Reprovado ou Aguardando), sem números.
   { acao: "Ver só a situação do laboratório de cada lote (sem números nem fichas)", permitido: { fiscal_usina: true } },
+  // 0179: a trilha `auditoria` guarda a linha inteira de cada mudança. Policy so_admin_ou_historico_visivel:
+  // a trilha inteira (/admin/auditoria) é do admin do cliente e do da plataforma; os demais papéis leem só o
+  // histórico de uma tarefa, de um limite de aceitação e de uma fresagem que a RLS da própria tabela já deixa ver.
+  { acao: "Ler a trilha de auditoria inteira (só o admin do cliente)", permitido: { owner: true, admin: true } },
+  {
+    acao: "Ver o histórico de uma tarefa, de um limite de aceitação ou de uma fresagem que já enxerga",
+    permitido: Object.fromEntries(USER_ROLES.map((r) => [r, true])),
+  },
   // Campo: NC só vai para quem vê relatórios (lista de pessoas e action recusam fiscal da usina e apontador).
   {
     acao: "Receber uma NC como responsável ou apoio",
