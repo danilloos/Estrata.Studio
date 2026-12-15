@@ -154,6 +154,8 @@ function corpoDeConfiguracao(): string {
     ...arquivosDe(join(RAIZ, "deploy/servidor-proprio/scripts"), () => true),
     ...arquivosDe(join(RAIZ, "db/tools"), () => true),
     ...arquivosDe(join(RAIZ, "db/tests"), (n) => n.endsWith(".sh")),
+    // Fluxos do GitHub Actions: os segredos da cópia diária (COPIA_*) existem de verdade só lá e em db/tools.
+    ...(existsSync(join(RAIZ, ".github/workflows")) ? arquivosDe(join(RAIZ, ".github/workflows"), (n) => n.endsWith(".yml")) : []),
   ].map((p) => relative(RAIZ, p));
   const codigo = [...arquivosDe(join(RAIZ, "app"), EH_CODIGO), ...arquivosDe(join(RAIZ, "auth/src"), EH_CODIGO)].map((p) =>
     relative(RAIZ, p),
