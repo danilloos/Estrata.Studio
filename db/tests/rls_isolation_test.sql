@@ -85,10 +85,14 @@ values
   ('00000000-0000-0000-0000-0000000d05a1'::uuid, '00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-000000000a10'::uuid, 'DOS-RLS-TEST', 'CAP 50/70', 5.2)
 on conflict (id) do nothing;
 
-insert into public.lote_usinagem (id, tenant_id, obra_id, dosagem_id, ticket, quantidade_usinada_t, data_usinagem, status, fp_calculado, cenario_contratual)
+insert into public.lote_usinagem (id, tenant_id, obra_id, dosagem_id, ticket, quantidade_usinada_t, data_usinagem, status, cenario_contratual)
 values
-  ('00000000-0000-0000-0000-0000000c0e71'::uuid, '00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000a100'::uuid, '00000000-0000-0000-0000-0000000d05a1'::uuid, 'RLS-TEST-C13', 100, '2026-08-01', 'liberado', 1.02, 'usinagem_aplicacao')
+  ('00000000-0000-0000-0000-0000000c0e71'::uuid, '00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000a100'::uuid, '00000000-0000-0000-0000-0000000d05a1'::uuid, 'RLS-TEST-C13', 100, '2026-08-01', 'liberado', 'usinagem_aplicacao')
 on conflict (id) do nothing;
+-- 0179: o fator de pagamento do lote mora em `lote_usinagem_fp` (tabela própria, fechada a quem não vê relatórios).
+insert into public.lote_usinagem_fp (lote_id, fp_calculado, fp_status, fp_parametro_limitante, fp_calculado_em)
+values ('00000000-0000-0000-0000-0000000c0e71'::uuid, 1.02, 'aprovado_com_restricao', 'teor_betume', '2026-08-02 10:00:00+00')
+on conflict (lote_id) do nothing;
 
 insert into public.ensaio (id, tenant_id, obra_id, familia, etapa, ref_tipo, ref_id, tipo, resultado, data)
 values
@@ -16783,6 +16787,105 @@ begin
       and antes->>'nome' = 'Projeto A1' and depois->>'nome' = 'Projeto A1 corrigido' and user_id = '00000000-0000-0000-0000-0000000a0100'$q$, p));
   insert into _test_results values (caso, case when v_gestor = 0 and v_outro = 0 and v_admin = 1 and v_aud = 1 then 'PASS' else 'FAIL' end,
     format('gestor=%s admin_outro_cliente=%s admin_do_cliente=%s linha_de_auditoria=%s (esperado 0, 0, 1, 1)', v_gestor, v_outro, v_admin, v_aud));
+exception when others then
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
+-- ============================================================================
+-- Fator de pagamento fechado no banco (0179): `lote_usinagem_fp` (uma linha por lote) só é lida por quem vê
+-- relatórios; fiscal da usina e apontador leem 0 linhas, embora leiam o lote. C691–C698.
+-- Fixture: lote da obra A1 0c0e71 (fp 1.02) e lote novo da usina (sem obra) fb001 (fp 0.955), usina 0a5001 ligada à A1.
+-- ============================================================================
+set local role postgres;
+insert into public.lote_usinagem (id, tenant_id, obra_id, usina_id, dosagem_id, ticket, codigo, aberto_em, quantidade_usinada_t, data_usinagem, status)
+values ('00000000-0000-0000-0000-0000000fb001'::uuid, '00000000-0000-0000-0000-0000000000a1'::uuid, null, '00000000-0000-0000-0000-0000000a5001'::uuid,
+        '00000000-0000-0000-0000-0000000d05a1'::uuid, 'FP-U1', 'FPU-20310301-001', now(), 0, '2031-03-01', 'rascunho');
+insert into public.lote_usinagem_fp (lote_id, fp_calculado, fp_status, fp_parametro_limitante, fp_calculado_em)
+values ('00000000-0000-0000-0000-0000000fb001'::uuid, 0.955, 'reprovado', 'granulometria', now());
+set local role authenticated;
+
+-- C691 — fator do lote da obra: os 6 que veem relatórios leem; fiscal, apontador e cliente B, 0.
+select pg_temp.relat_caso('C691_fp_lote_da_obra_por_papel',
+  $q$select count(*)::int from public.lote_usinagem_fp where lote_id = '00000000-0000-0000-0000-0000000c0e71'$q$, 1);
+-- C692 — fator do lote novo da usina (sem obra): vale a obra que a usina atende.
+select pg_temp.relat_caso('C692_fp_lote_novo_da_usina_por_papel',
+  $q$select count(*)::int from public.lote_usinagem_fp where lote_id = '00000000-0000-0000-0000-0000000fb001'$q$, 1);
+-- C693 — a visão de agregação (security_invoker) segue a tabela: fiscal e apontador não veem a média.
+select pg_temp.relat_caso('C693_fp_vw_kpi_fp_medio_por_papel',
+  $q$select least(count(*), 1)::int from public.vw_kpi_fp_medio where obra_id = '00000000-0000-0000-0000-00000000a100'$q$, 1);
+
+-- C694 — quem escreve o fator continua escrevendo (gestor, operador, admin do cliente; lote da obra e lote da usina);
+-- fiscal, apontador e leitor não gravam; o valor lido de volta é o último gravado.
+do $$
+declare caso constant text := 'C694_fp_quem_escreve_continua_escrevendo';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1';
+  v_g int; v_o int; v_adm int; v_u int; v_lido int; v_f text; v_p text; v_l text;
+  up constant text := $q$with i as (insert into public.lote_usinagem_fp (lote_id, fp_calculado, fp_status) values (%L, %s, 'aprovado')
+    on conflict (lote_id) do update set fp_calculado = excluded.fp_calculado, fp_status = excluded.fp_status returning lote_id) select count(*)::int from i$q$;
+  l1 constant text := '00000000-0000-0000-0000-0000000c0e71'; l2 constant text := '00000000-0000-0000-0000-0000000fb001';
+begin
+  v_g := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f03', a, format(up, l1, '0.991'));
+  v_o := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f04', a, format(up, l1, '0.992'));
+  v_adm := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0100', a, format(up, l1, '0.993'));
+  v_u := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f03', a, format(up, l2, '0.994'));
+  v_lido := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0100', a,
+    format($q$select (fp_calculado * 1000)::int from public.lote_usinagem_fp where lote_id = %L$q$, l1));
+  begin v_f := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f06', a, format(up, l1, '0.5'))::text; exception when others then v_f := sqlstate; end;
+  begin v_p := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f07', a, format(up, l1, '0.5'))::text; exception when others then v_p := sqlstate; end;
+  begin v_l := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f05', a, format(up, l1, '0.5'))::text; exception when others then v_l := sqlstate; end;
+  insert into _test_results values (caso,
+    case when v_g = 1 and v_o = 1 and v_adm = 1 and v_u = 1 and v_lido = 993
+           and v_f in ('0', '42501') and v_p in ('0', '42501') and v_l in ('0', '42501') then 'PASS' else 'FAIL' end,
+    format('gestor=%s operador=%s admin_cliente=%s gestor_lote_usina=%s lido=%s fiscal=%s apontador=%s leitor=%s (esperado 1, 1, 1, 1, 993, 0 ou 42501 nos três)',
+           v_g, v_o, v_adm, v_u, v_lido, v_f, v_p, v_l));
+exception when others then
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C695 — tenant e obra da linha vêm do lote (gatilho), nunca do que o cliente manda.
+do $$
+declare caso constant text := 'C695_fp_tenant_e_obra_vem_do_lote';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; v int;
+begin
+  v := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f03', a,
+    $q$with i as (insert into public.lote_usinagem_fp (lote_id, tenant_id, obra_id, fp_calculado, fp_status)
+        values ('00000000-0000-0000-0000-0000001702a1', '00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-00000000b200', 1.0, 'aprovado')
+        returning tenant_id, obra_id)
+      select (tenant_id = '00000000-0000-0000-0000-0000000000a1' and obra_id = '00000000-0000-0000-0000-00000000a100')::int from i$q$);
+  insert into _test_results values (caso, case when v = 1 then 'PASS' else 'FAIL' end, format('linha herdou tenant e obra do lote=%s (esperado 1)', v));
+exception when others then
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C696 — outro cliente não grava fator em lote alheio nem lê o de lá.
+do $$
+declare caso constant text := 'C696_fp_outro_cliente_nao_grava_nem_le';
+  b constant uuid := '00000000-0000-0000-0000-0000000000b2'; v_w text; v_r int;
+begin
+  begin
+    v_w := pg_temp.relat_conta('00000000-0000-0000-0000-0000000b0200', b,
+      $q$with i as (insert into public.lote_usinagem_fp (lote_id, fp_calculado) values ('00000000-0000-0000-0000-0000001702a1', 0.1) on conflict (lote_id) do update set fp_calculado = 0.1 returning 1) select count(*)::int from i$q$)::text;
+  exception when others then v_w := sqlstate; end;
+  v_r := pg_temp.relat_conta('00000000-0000-0000-0000-0000000b0200', b, $q$select count(*)::int from public.lote_usinagem_fp$q$);
+  insert into _test_results values (caso, case when v_w in ('0', '42501', '23503') and v_r = 0 then 'PASS' else 'FAIL' end,
+    format('grava_em_lote_alheio=%s le=%s (esperado 0, 42501 ou 23503; 0)', v_w, v_r));
+exception when others then
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C697 — as colunas saíram do lote (a leitura do lote não devolve mais o fator a ninguém) e a política restritiva existe.
+do $$
+declare caso constant text := 'C697_fp_colunas_saem_do_lote_e_politica_restritiva';
+  v_cols int; v_pol int;
+begin
+  select count(*) into v_cols from information_schema.columns
+   where table_schema = 'public' and table_name = 'lote_usinagem' and column_name like 'fp\_%';
+  select count(*) into v_pol from pg_policies
+   where schemaname = 'public' and tablename = 'lote_usinagem_fp' and policyname = 'so_quem_ve_relatorios'
+     and permissive = 'RESTRICTIVE' and cmd = 'SELECT';
+  insert into _test_results values (caso, case when v_cols = 0 and v_pol = 1 then 'PASS' else 'FAIL' end,
+    format('colunas fp_* no lote=%s politica restritiva=%s (esperado 0 e 1)', v_cols, v_pol));
 exception when others then
   insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
 end $$;

@@ -159,7 +159,7 @@ export async function getHomeKpis(obraId: string, verRelatorios = true): Promise
  * extensão de trecho por aplicação — fora do escopo da Fase 8.1; a etapa
  * Aplicação mostra contagem de lançamentos no mês em vez de km).
  */
-export async function getHomeCadeia(obraId: string): Promise<HomeCadeiaEtapa[]> {
+export async function getHomeCadeia(obraId: string, verRelatorios = true): Promise<HomeCadeiaEtapa[]> {
   const supabase = await createServerClient();
   const inicioMes = inicioDoMesCorrente();
 
@@ -185,7 +185,8 @@ export async function getHomeCadeia(obraId: string): Promise<HomeCadeiaEtapa[]> 
       .eq("obra_id", obraId)
       .is("excluido_em", null)
       .gte("data_aplicacao", inicioMes),
-    supabase.from("vw_kpi_taxa_nc").select("nc_count, avaliados").eq("obra_id", obraId),
+    // Campo: o cartão "Ensaios" é indicador de relatório; sem acesso a relatórios nem a consulta roda.
+    verRelatorios ? supabase.from("vw_kpi_taxa_nc").select("nc_count, avaliados").eq("obra_id", obraId) : SEM_LINHAS,
   ]);
 
   if (nfeErr) logger.warn({ err: nfeErr }, "[home.getHomeCadeia.nfe]");
@@ -204,14 +205,19 @@ export async function getHomeCadeia(obraId: string): Promise<HomeCadeiaEtapa[]> 
     { icon: "NF", label: "NF-e Ligante", sub: `${nfesAtivas ?? 0} ativas`, bg: "var(--chart-forest)", hasArrow: true },
     { icon: "PD", label: "Dosagem", sub: `${dosagensDistintas} projeto(s)`, bg: "var(--chart-teal)", hasArrow: true },
     { icon: "US", label: "Usinagem", sub: `${lotes.length} lote(s)/mês`, bg: "var(--chart-olive)", hasArrow: true },
-    { icon: "AP", label: "Aplicação", sub: `${aplicacoesMes ?? 0} lançamento(s)/mês`, bg: "var(--chart-iris)", hasArrow: true },
-    {
-      icon: "EN",
-      label: "Ensaios",
-      sub: pctConforme === null ? "sem fichas avaliadas" : `${pctConforme.toFixed(1)}% conforme`,
-      bg: "var(--chart-cyan)",
-      hasArrow: false,
-    },
+    // Sem a etapa Ensaios, a Aplicação é a última da cadeia: sem seta para uma etapa que não aparece.
+    { icon: "AP", label: "Aplicação", sub: `${aplicacoesMes ?? 0} lançamento(s)/mês`, bg: "var(--chart-iris)", hasArrow: verRelatorios },
+    ...(verRelatorios
+      ? [
+          {
+            icon: "EN",
+            label: "Ensaios",
+            sub: pctConforme === null ? "sem fichas avaliadas" : `${pctConforme.toFixed(1)}% conforme`,
+            bg: "var(--chart-cyan)",
+            hasArrow: false,
+          },
+        ]
+      : []),
   ];
 }
 

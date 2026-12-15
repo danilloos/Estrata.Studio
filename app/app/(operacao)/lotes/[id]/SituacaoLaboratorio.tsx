@@ -12,6 +12,11 @@ const BADGE: Record<Situacao, StatusBadgeStatus> = {
   aguardando: "pendente",
 };
 
+/** A palavra e o ícone da situação, sem o cartão: usado no cartão do detalhe e na coluna da lista de lotes. */
+export function SituacaoLaboratorioBadge({ situacao }: { situacao: Situacao }) {
+  return <StatusBadge status={BADGE[situacao]} label={SITUACAO_LABORATORIO_LABEL[situacao]} />;
+}
+
 export function SituacaoLaboratorio({ situacao }: { situacao: Situacao }) {
   return (
     <section
@@ -21,7 +26,7 @@ export function SituacaoLaboratorio({ situacao }: { situacao: Situacao }) {
       aria-label="Situação do laboratório"
     >
       <h2 className="font-sans font-bold text-forest-ink text-sm">Laboratório</h2>
-      <StatusBadge status={BADGE[situacao]} label={SITUACAO_LABORATORIO_LABEL[situacao]} />
+      <SituacaoLaboratorioBadge situacao={situacao} />
     </section>
   );
 }

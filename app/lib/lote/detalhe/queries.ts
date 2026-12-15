@@ -63,7 +63,6 @@ export async function getLoteById(
       dosagem:projeto_dosagem(numero, tipo_ligante, teor_ligante_alvo),
       nfe_id, nf:nota_fiscal(id, numero),
       pilha_id, pilha:estoque_pilha(id, nome),
-      fp_calculado, fp_status, fp_parametro_limitante, fp_calculado_em,
       cenario_contratual,
       observacao, criado_em, atualizado_em, criado_por,
       codigo, fechado_em
@@ -80,6 +79,43 @@ export async function getLoteById(
 
   if (!data) return null;
   return normalizeDetalheRow(data);
+}
+
+/** Fator de pagamento do lote (0179: tabela própria `lote_usinagem_fp`, fechada a quem não vê relatórios). */
+export type FatoresDoLote = Pick<
+  LoteDetalhe,
+  "fp_calculado" | "fp_status" | "fp_parametro_limitante" | "fp_calculado_em"
+>;
+
+const FP_VAZIO: FatoresDoLote = { fp_calculado: null, fp_status: null, fp_parametro_limitante: null, fp_calculado_em: null };
+
+/**
+ * Lê o fator de pagamento do lote. SÓ o chamador que já provou `podeVerRelatorios` deve chamar: quem não vê
+ * relatórios recebe 0 linhas do banco de qualquer forma (política `so_quem_ve_relatorios`), e a página nem pergunta.
+ * Tipos normalizados na fronteira: numeric chega como texto pelo driver direto e como número pela API de dados;
+ * timestamp chega como `Date` pelo driver direto e como texto pela API de dados.
+ * Erro de leitura devolve vazio (a tela mostra "sem cálculo"), nunca derruba a página.
+ */
+export async function getFpDoLote(loteId: string): Promise<FatoresDoLote> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase
+    .from("lote_usinagem_fp")
+    .select("fp_calculado, fp_status, fp_parametro_limitante, fp_calculado_em")
+    .eq("lote_id", loteId)
+    .maybeSingle();
+  if (error) {
+    logger.warn({ err: error }, "[lote.getFpDoLote]");
+    return FP_VAZIO;
+  }
+  if (!data) return FP_VAZIO;
+  const r = data as Record<string, unknown>;
+  return {
+    fp_calculado: r.fp_calculado !== null && r.fp_calculado !== undefined ? Number(r.fp_calculado) : null,
+    fp_status: (r.fp_status as FatoresDoLote["fp_status"]) ?? null,
+    fp_parametro_limitante: (r.fp_parametro_limitante as string | null) ?? null,
+    fp_calculado_em:
+      r.fp_calculado_em instanceof Date ? r.fp_calculado_em.toISOString() : ((r.fp_calculado_em as string | null) ?? null),
+  };
 }
 
 /** Teto de lotes no seletor da ficha (os mais recentes). */
@@ -232,17 +268,35 @@ export async function updateLoteFP(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const supabase = await createServerClient();
 
-  const { data, error } = await supabase
+  // 0179: o fator vive em `lote_usinagem_fp`. Antes de gravar, confirma que o lote é desta obra
+  // (o `update` antigo carregava esse filtro no WHERE). Cliente e obra da linha o banco herda do lote.
+  const { data: lote, error: loteErr } = await supabase
     .from("lote_usinagem")
-    .update({
-      fp_calculado: resultado.fp,
-      fp_status: resultado.status,
-      fp_parametro_limitante: resultado.parametroLimitante,
-      fp_calculado_em: resultado.fp !== null ? new Date().toISOString() : null,
-    })
+    .select("id")
     .eq("id", id)
     .or(await filtroLotesDaObra(supabase, obraId))
-    .select("id")
+    .maybeSingle();
+  if (loteErr) {
+    logger.warn({ err: loteErr }, "[lote.updateLoteFP] lote");
+    return { ok: false, error: translatePgError(loteErr) };
+  }
+  if (!lote) {
+    return { ok: false, error: "Lote não encontrado nesta obra." };
+  }
+
+  const { data, error } = await supabase
+    .from("lote_usinagem_fp")
+    .upsert(
+      {
+        lote_id: id,
+        fp_calculado: resultado.fp,
+        fp_status: resultado.status,
+        fp_parametro_limitante: resultado.parametroLimitante,
+        fp_calculado_em: resultado.fp !== null ? new Date().toISOString() : null,
+      },
+      { onConflict: "lote_id" }
+    )
+    .select("lote_id")
     .maybeSingle();
 
   if (error) {
@@ -250,6 +304,7 @@ export async function updateLoteFP(
     return { ok: false, error: translatePgError(error) };
   }
 
+  // Nenhuma linha devolvida: o banco recusou em silêncio (quem grava precisa também ver relatórios).
   if (!data) {
     return { ok: false, error: "Lote não encontrado nesta obra." };
   }
@@ -352,9 +407,16 @@ export async function listFichasMediaDoLote(
     return { teor: [], espessura: [], leituraFalhou: true };
   }
 
+  return { ...separarFichasMedia(data ?? []), leituraFalhou: false };
+}
+
+type FichasMediaDoLote = { teor: FichaMediaLote[]; espessura: FichaMediaLote[] };
+
+/** Linhas de `ficha_en_saio` (FE20/FE22) → fichas da média, separadas em teor e espessura. Ordem preservada. */
+function separarFichasMedia(linhas: readonly Record<string, unknown>[]): FichasMediaDoLote {
   const teor: FichaMediaLote[] = [];
   const espessura: FichaMediaLote[] = [];
-  for (const r of data ?? []) {
+  for (const r of linhas) {
     const fe = r.fe_code as keyof typeof DESVIO_POR_FE;
     const calc = (r.resultado_calc as Record<string, unknown> | null) ?? null;
     const bruto = calc?.[DESVIO_POR_FE[fe]];
@@ -367,7 +429,44 @@ export async function listFichasMediaDoLote(
       desvio,
     });
   }
-  return { teor, espessura, leituraFalhou: false };
+  return { teor, espessura };
+}
+
+/**
+ * Fichas da média de VÁRIOS lotes numa leitura só (lista de lotes do fiscal da usina, que não vê relatórios).
+ * Mesma seleção e mesma ordem de `listFichasMediaDoLote`, pela conexão do dono: a trava é a lista de lotes que o
+ * chamador acabou de ler pela RLS e a obra. Só a palavra da situação sai da camada do servidor. Lote sem ficha
+ * não aparece no mapa (o chamador trata como "aguardando"). Falha de banco marca `leituraFalhou`.
+ */
+export async function listFichasMediaDosLotes(
+  loteIds: readonly string[],
+  obraId: string
+): Promise<{ porLote: Map<string, FichasMediaDoLote>; leituraFalhou: boolean }> {
+  const supabase = createAdminClient() as unknown as Awaited<ReturnType<typeof createServerClient>>;
+  const { data, error } = await supabase
+    .from("ficha_en_saio")
+    .select("id, lote_usinagem_id, codigo_exibicao, fe_code, status, data_coleta, resultado_calc")
+    .in("lote_usinagem_id", [...loteIds])
+    .eq("obra_id", obraId)
+    .in("fe_code", Object.keys(DESVIO_POR_FE))
+    .in("status", [...MEDIA_LOTE_STATUS_ELEGIVEIS])
+    .is("excluido_em", null)
+    .order("data_coleta", { ascending: false })
+    .order("id", { ascending: true });
+  if (error) {
+    logger.warn({ err: error }, "[lote.listFichasMediaDosLotes]");
+    return { porLote: new Map(), leituraFalhou: true };
+  }
+  const linhasPorLote = new Map<string, Record<string, unknown>[]>();
+  for (const r of (data ?? []) as Record<string, unknown>[]) {
+    const id = String(r.lote_usinagem_id);
+    const l = linhasPorLote.get(id);
+    if (l) l.push(r);
+    else linhasPorLote.set(id, [r]);
+  }
+  const porLote = new Map<string, FichasMediaDoLote>();
+  for (const [id, linhas] of linhasPorLote) porLote.set(id, separarFichasMedia(linhas));
+  return { porLote, leituraFalhou: false };
 }
 
 /**
@@ -399,19 +498,9 @@ function normalizeDetalheRow(row: unknown): LoteDetalhe {
     placa_caminhao: (r.placa_caminhao as string | null) ?? null,
     rodovia: (r.rodovia as string | null) ?? null,
     km: (r.km as string | null) ?? null,
-    // T-32: FP + cenário contratual
-    fp_calculado:
-      r.fp_calculado !== null && r.fp_calculado !== undefined
-        ? Number(r.fp_calculado)
-        : null,
-    fp_status:
-      (r.fp_status as
-        | "aprovado"
-        | "aprovado_com_restricao"
-        | "reprovado"
-        | null) ?? null,
-    fp_parametro_limitante: (r.fp_parametro_limitante as string | null) ?? null,
-    fp_calculado_em: (r.fp_calculado_em as string | null) ?? null,
+    // 0179: o fator vem de `getFpDoLote` (tabela própria); aqui fica vazio.
+    ...FP_VAZIO,
+    // T-32: cenário contratual
     cenario_contratual:
       (r.cenario_contratual as
         | "usinagem_aplicacao"

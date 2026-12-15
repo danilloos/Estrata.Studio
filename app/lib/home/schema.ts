@@ -274,3 +274,7 @@ export function atalhosDaHome(verRelatorios: boolean): HomeShortcut[] {
 /** Q-04: `/home?aviso=…` depois que `exigirVerRelatorios` barra a rota; a tela inicial explica o porquê. */
 export const AVISO_SEM_RELATORIOS = "sem-relatorios";
 export const TEXTO_AVISO_SEM_RELATORIOS = "Seu perfil não tem acesso a fichas, indicadores e não conformidades.";
+
+/** Aviso irmão: tela de campo que o perfil não abre (ex.: detalhe do lote para o apontador). */
+export const AVISO_SEM_ACESSO_TELA = "sem-acesso-tela";
+export const TEXTO_AVISO_SEM_ACESSO_TELA = "Seu perfil não tem acesso a esta tela.";

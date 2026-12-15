@@ -221,6 +221,17 @@ describe("/admin/permissoes — T-282", () => {
     expect(marcadosDa(/ver só a situação do laboratório de cada lote/i)).toEqual(["fiscal_usina"]);
   });
 
+  it("0179: o fator de pagamento do lote é de quem vê relatórios; o detalhe do lote só o apontador não abre", () => {
+    render(<AdminPermissoesPage />);
+    const cab = screen.getAllByRole("columnheader").map((c) => c.textContent).slice(1);
+    const marcadosDa = (nome: RegExp) => {
+      const m = within(screen.getByRole("row", { name: nome })).getAllByRole("cell").slice(1).map((c) => c.textContent ?? "");
+      return USER_ROLES.filter((r) => m[cab.indexOf(ROLE_LABEL[r])] === "✓").sort();
+    };
+    expect(marcadosDa(/ver o fator de pagamento do lote/i)).toEqual([...PAPEIS_VER_RELATORIOS].sort());
+    expect(marcadosDa(/abrir o detalhe do lote/i)).toEqual([...PAPEIS_VER_RELATORIOS, "fiscal_usina"].sort());
+  });
+
   it("em tela estreita avisa que a tabela rola para o lado, e a primeira coluna fica fixa", () => {
     render(<AdminPermissoesPage />);
     const dica = screen.getByText("Role a tabela para o lado para ver todos os papéis.");

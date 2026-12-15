@@ -10,10 +10,15 @@ const h = vi.hoisted(() => ({
   calcularMediasLote: vi.fn(),
   situacaoLaboratorioLote: vi.fn(),
   podeFiscalizarUsina: vi.fn<(obra?: string | null) => Promise<boolean>>(),
+  getFpDoLote: vi.fn(),
+  getLoteById: vi.fn(),
   props: null as Record<string, unknown> | null,
 }));
 
-vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NOT_FOUND"); } }));
+vi.mock("next/navigation", () => ({
+  notFound: () => { throw new Error("NOT_FOUND"); },
+  redirect: (url: string) => { throw new Error(`REDIRECT:${url}`); },
+}));
 vi.mock("@/lib/auth", () => ({
   requireActiveObra: async () => "obra-1",
   podeEscrever: async () => false,
@@ -22,16 +27,8 @@ vi.mock("@/lib/auth", () => ({
   podeFiscalizarUsina: h.podeFiscalizarUsina,
 }));
 vi.mock("@/lib/lote/detalhe/queries", () => ({
-  getLoteById: async () => ({
-    id: "lote-1",
-    ticket: "T-1",
-    teor_ligante_aferido: null,
-    temperatura_mistura: null,
-    fp_calculado: 0.944,
-    fp_status: "aprovado",
-    fp_parametro_limitante: "grau_compactacao",
-    fp_calculado_em: "2026-12-01T10:00:00Z",
-  }),
+  getLoteById: (...a: unknown[]) => h.getLoteById(...a),
+  getFpDoLote: (...a: unknown[]) => h.getFpDoLote(...a),
   listAplicacoesByLote: async () => [],
 }));
 vi.mock("@/lib/lote/detalhe/media", () => ({
@@ -57,6 +54,23 @@ async function abrir() {
 describe("/lotes/[id]: média do lote só para quem vê relatórios", () => {
   beforeEach(() => {
     h.props = null;
+    // 0179: o lote vem sem o fator; o fator vem de getFpDoLote (tabela própria, só para quem vê relatórios).
+    h.getLoteById.mockReset().mockResolvedValue({
+      id: "lote-1",
+      ticket: "T-1",
+      teor_ligante_aferido: null,
+      temperatura_mistura: null,
+      fp_calculado: null,
+      fp_status: null,
+      fp_parametro_limitante: null,
+      fp_calculado_em: null,
+    });
+    h.getFpDoLote.mockReset().mockResolvedValue({
+      fp_calculado: 0.944,
+      fp_status: "aprovado",
+      fp_parametro_limitante: "grau_compactacao",
+      fp_calculado_em: "2026-12-01T10:00:00Z",
+    });
     h.podeVerRelatorios.mockReset();
     h.podeFiscalizarUsina.mockReset().mockResolvedValue(true);
     h.situacaoLaboratorioLote.mockReset().mockResolvedValue("aguardando");
@@ -83,20 +97,29 @@ describe("/lotes/[id]: média do lote só para quem vê relatórios", () => {
     expect(h.props?.mediasLote).toEqual([]);
   });
 
-  it("apontador (sem relatórios e sem ser fiscal da usina): nem a média nem a situação do laboratório", async () => {
+  it("apontador (sem relatórios e sem ser fiscal da usina): volta para a tela inicial com o aviso, sem ler o lote", async () => {
     h.podeVerRelatorios.mockResolvedValue(false);
     h.podeFiscalizarUsina.mockResolvedValue(false);
-    await abrir();
+    await expect(abrir()).rejects.toThrow("REDIRECT:/home?aviso=sem-acesso-tela");
     expect(h.podeFiscalizarUsina).toHaveBeenCalledWith("obra-1");
+    expect(h.getLoteById).not.toHaveBeenCalled();
+    expect(h.getFpDoLote).not.toHaveBeenCalled();
     expect(h.situacaoLaboratorioLote).not.toHaveBeenCalled();
     expect(h.calcularMediasLote).not.toHaveBeenCalled();
-    expect(h.props?.situacaoLaboratorio).toBeUndefined();
-    expect(h.props?.mediasLote).toEqual([]);
   });
 
-  it("sem relatórios: o fator de pagamento não chega ao componente (nem os campos fp_* no lote)", async () => {
+  it("quem vê relatórios abre o detalhe sem perguntar se é fiscal (gestor, operador, leitor, administrador)", async () => {
+    h.podeVerRelatorios.mockResolvedValue(true);
+    h.podeFiscalizarUsina.mockResolvedValue(false);
+    await abrir();
+    expect(h.podeFiscalizarUsina).not.toHaveBeenCalled();
+    expect(h.getLoteById).toHaveBeenCalled();
+  });
+
+  it("sem relatórios: o fator de pagamento não é nem consultado nem entregue ao componente (campos fp_* vazios)", async () => {
     h.podeVerRelatorios.mockResolvedValue(false);
     await abrir();
+    expect(h.getFpDoLote).not.toHaveBeenCalled();
     expect(h.props?.ocultarFp).toBe(true);
     const lote = h.props?.lote as Record<string, unknown>;
     expect(lote.fp_calculado).toBeNull();
@@ -109,6 +132,7 @@ describe("/lotes/[id]: média do lote só para quem vê relatórios", () => {
   it("quem vê relatórios: o fator de pagamento segue como era", async () => {
     h.podeVerRelatorios.mockResolvedValue(true);
     await abrir();
+    expect(h.getFpDoLote).toHaveBeenCalledWith("lote-1");
     expect(h.props?.ocultarFp).toBeFalsy();
     expect((h.props?.lote as Record<string, unknown>).fp_calculado).toBe(0.944);
   });
