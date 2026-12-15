@@ -196,7 +196,7 @@ export function ContextSwitcher({
   });
 
   return (
-    <div className="relative shrink min-w-[5.5rem]" data-context-switcher>
+    <div className="relative shrink min-w-16 sm:min-w-[5.5rem]" data-context-switcher>
       <button
         ref={botaoRef}
         type="button"
@@ -278,7 +278,7 @@ export function ContextSwitcher({
           <div
             ref={menuRef}
             data-switcher-menu
-            className="absolute left-0 top-full z-30 mt-1 w-[260px] rounded-card bg-paper elev-lattice px-3 py-2.5"
+            className="fixed inset-x-2 top-14 z-30 mt-1 rounded-card bg-paper elev-lattice px-3 py-2.5 sm:absolute sm:inset-x-auto sm:left-0 sm:top-full sm:w-[260px]"
           >
             <Link
               href="/obras"
@@ -304,7 +304,7 @@ export function ContextSwitcher({
             role="menu"
             aria-label="Trocar concessão ou obra"
             data-switcher-menu
-            className="absolute left-0 top-full z-30 mt-1 max-h-[70vh] w-[300px] overflow-y-auto rounded-card bg-paper elev-lattice py-1.5"
+            className="fixed inset-x-2 top-14 z-30 mt-1 max-h-[70vh] overflow-y-auto rounded-card bg-paper elev-lattice py-1.5 sm:absolute sm:inset-x-auto sm:left-0 sm:top-full sm:w-[300px]"
           >
             {trecho && (
               <>

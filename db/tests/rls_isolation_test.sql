@@ -18464,6 +18464,191 @@ exception when others then
 end $$;
 reset role;
 
+-- ----------------------------------------------------------------------------
+-- 0189 — fotos de campo da aplicação: apontador e fiscal da usina anexam SÓ nas aplicações que eles mesmos registraram
+-- (C800–C806). Papéis (de C668): owner f01, admin f02, gestor f03, operador f04, leitor f05, fiscal f06, apontador f07,
+-- administrador do cliente a0100, administrador do cliente B b0200. Obra: a100; obra alheia a102 (C766).
+-- ----------------------------------------------------------------------------
+reset role;
+create temporary table fo_ids (quem text primary key, id uuid);
+grant all on fo_ids to authenticated;
+do $$
+declare a constant uuid := '00000000-0000-0000-0000-0000000000a1'; o constant uuid := '00000000-0000-0000-0000-00000000a100'; q record; r text;
+begin
+  for q in select * from (values ('apontador', '0f07'), ('fiscal', '0f06'), ('gestor', '0f03')) v(quem, u) loop
+    set local role authenticated;
+    r := pg_temp.ap_criar(('00000000-0000-0000-0000-0000000a' || q.u)::uuid, a, o);
+    reset role;
+    insert into fo_ids select q.quem, id from ap_ultima limit 1;
+    delete from ap_ultima;
+  end loop;
+end $$;
+
+-- Como `attachFoto`: insere em `anexo` com o autor da sessão. Devolve 'ok' ou o SQLSTATE.
+create function pg_temp.fo_anexar(p_user uuid, p_tenant uuid, p_obra uuid, p_aplic uuid, p_tipo text default 'aplicacao',
+                                  p_autor uuid default null) returns text language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'aud', 'authenticated', 'sub', p_user,
+    'app_metadata', json_build_object('tenant_id', p_tenant))::text, true);
+  insert into public.anexo (tenant_id, obra_id, entidade_tipo, entidade_id, storage_key, nome_arquivo, mime, tamanho_bytes, criado_por)
+  values (p_tenant, p_obra, p_tipo, p_aplic, p_tenant || '/' || p_obra || '/' || p_aplic || '/' || gen_random_uuid() || '.jpg', 'foto.jpg', 'image/jpeg', 1000,
+          coalesce(p_autor, p_user));
+  return 'ok';
+exception when others then
+  return sqlstate;
+end $$;
+grant execute on function pg_temp.fo_anexar(uuid, uuid, uuid, uuid, text, uuid) to authenticated;
+
+-- C800 — anexa no PRÓPRIO registro: apontador e fiscal; e quem escreve na obra (gestor, operador, owner, admin, admin do
+-- cliente) anexa no de qualquer um (aqui, o do apontador).
+do $$
+declare caso constant text := 'C800_foto_aplicacao_anexa_no_proprio_e_quem_escreve_em_qualquer';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; o constant uuid := '00000000-0000-0000-0000-00000000a100'; r text;
+  ap uuid; fi uuid;
+begin
+  select id into ap from fo_ids where quem = 'apontador'; select id into fi from fo_ids where quem = 'fiscal';
+  set local role authenticated;
+  r := 'apontador=' || pg_temp.fo_anexar('00000000-0000-0000-0000-0000000a0f07', a, o, ap)
+    || ' fiscal=' || pg_temp.fo_anexar('00000000-0000-0000-0000-0000000a0f06', a, o, fi)
+    || ' gestor=' || pg_temp.fo_anexar('00000000-0000-0000-0000-0000000a0f03', a, o, ap)
+    || ' operador=' || pg_temp.fo_anexar('00000000-0000-0000-0000-0000000a0f04', a, o, ap)
+    || ' owner=' || pg_temp.fo_anexar('00000000-0000-0000-0000-0000000a0f01', a, o, ap)
+    || ' admin=' || pg_temp.fo_anexar('00000000-0000-0000-0000-0000000a0f02', a, o, ap)
+    || ' admin_cliente=' || pg_temp.fo_anexar('00000000-0000-0000-0000-0000000a0100', a, o, ap);
+  reset role;
+  insert into _test_results values (caso, case when r = 'apontador=ok fiscal=ok gestor=ok operador=ok owner=ok admin=ok admin_cliente=ok' then 'PASS' else 'FAIL' end,
+    format('%s (esperado todos ok)', r));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C801 — NÃO anexa no registro de OUTRO: apontador no do fiscal e no do gestor; fiscal no do apontador (42501).
+do $$
+declare caso constant text := 'C801_foto_aplicacao_nao_anexa_no_de_outro';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; o constant uuid := '00000000-0000-0000-0000-00000000a100'; r text;
+  ap uuid; fi uuid; ge uuid;
+begin
+  select id into ap from fo_ids where quem = 'apontador'; select id into fi from fo_ids where quem = 'fiscal'; select id into ge from fo_ids where quem = 'gestor';
+  set local role authenticated;
+  r := 'apontador_no_do_fiscal=' || pg_temp.fo_anexar('00000000-0000-0000-0000-0000000a0f07', a, o, fi)
+    || ' apontador_no_do_gestor=' || pg_temp.fo_anexar('00000000-0000-0000-0000-0000000a0f07', a, o, ge)
+    || ' fiscal_no_do_apontador=' || pg_temp.fo_anexar('00000000-0000-0000-0000-0000000a0f06', a, o, ap);
+  reset role;
+  insert into _test_results values (caso, case when r = 'apontador_no_do_fiscal=42501 apontador_no_do_gestor=42501 fiscal_no_do_apontador=42501' then 'PASS' else 'FAIL' end,
+    format('%s (esperado 42501 nos três)', r));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C802 — apontador e fiscal NÃO apagam foto (nem a que anexaram) e não a alteram.
+do $$
+declare caso constant text := 'C802_foto_aplicacao_apontador_e_fiscal_nao_apagam_nem_alteram';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; u text; r text := ''; v_n int; e1 text; e2 text; n_antes int; n_depois int;
+begin
+  select count(*) into n_antes from public.anexo where entidade_tipo = 'aplicacao';
+  foreach u in array array['0f07', '0f06'] loop
+    set local role authenticated;
+    perform set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'aud', 'authenticated', 'sub', ('00000000-0000-0000-0000-0000000a' || u),
+      'app_metadata', json_build_object('tenant_id', a))::text, true);
+    e1 := 'ok'; e2 := 'ok';
+    begin delete from public.anexo where criado_por = ('00000000-0000-0000-0000-0000000a' || u)::uuid; get diagnostics v_n = row_count; if v_n = 0 then e1 := '0linhas'; end if;
+    exception when others then e1 := sqlstate; end;
+    begin update public.anexo set nome_arquivo = 'x.jpg' where criado_por = ('00000000-0000-0000-0000-0000000a' || u)::uuid; get diagnostics v_n = row_count; if v_n = 0 then e2 := '0linhas'; end if;
+    exception when others then e2 := sqlstate; end;
+    reset role;
+    r := r || u || ':' || e1 || '/' || e2 || ' ';
+  end loop;
+  select count(*) into n_depois from public.anexo where entidade_tipo = 'aplicacao';
+  insert into _test_results values (caso, case when r !~ ':ok' and r !~ '/ok' and n_antes = n_depois and n_antes >= 3
+        and not exists (select 1 from public.anexo where nome_arquivo = 'x.jpg') then 'PASS' else 'FAIL' end,
+    format('%s fotos=%s>%s (esperado recusa sem "ok", fotos iguais)', r, n_antes, n_depois));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C803 — leitor e outro cliente não anexam (42501), mesmo no registro que existe.
+do $$
+declare caso constant text := 'C803_foto_aplicacao_leitor_e_outro_cliente_nao_anexam';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; b constant uuid := '00000000-0000-0000-0000-0000000000b2';
+  o constant uuid := '00000000-0000-0000-0000-00000000a100'; r text; ap uuid;
+begin
+  select id into ap from fo_ids where quem = 'apontador';
+  set local role authenticated;
+  r := 'leitor=' || pg_temp.fo_anexar('00000000-0000-0000-0000-0000000a0f05', a, o, ap)
+    || ' cliente_b=' || pg_temp.fo_anexar('00000000-0000-0000-0000-0000000b0200', b, o, ap)
+    || ' cliente_b_com_tenant_a=' || pg_temp.fo_anexar('00000000-0000-0000-0000-0000000b0200', a, o, ap);
+  reset role;
+  insert into _test_results values (caso, case when r = 'leitor=42501 cliente_b=42501 cliente_b_com_tenant_a=42501' then 'PASS' else 'FAIL' end,
+    format('%s (esperado 42501 nos três)', r));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C804 — a brecha não vale para outra coisa: apontador não anexa a outro tipo de entidade (ficha, tarefa) usando o id do seu
+-- registro, não forja o autor (criado_por de outra pessoa) e não anexa com a obra trocada (a102).
+do $$
+declare caso constant text := 'C804_foto_aplicacao_apontador_nao_usa_a_brecha_para_outra_coisa';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; o constant uuid := '00000000-0000-0000-0000-00000000a100';
+  o2 constant uuid := '00000000-0000-0000-0000-00000000a102'; ap uuid; r text;
+begin
+  select id into ap from fo_ids where quem = 'apontador';
+  set local role authenticated;
+  r := 'tipo_ficha=' || pg_temp.fo_anexar('00000000-0000-0000-0000-0000000a0f07', a, o, ap, 'ficha')
+    || ' tipo_tarefa=' || pg_temp.fo_anexar('00000000-0000-0000-0000-0000000a0f07', a, o, ap, 'tarefa')
+    || ' autor_forjado=' || pg_temp.fo_anexar('00000000-0000-0000-0000-0000000a0f07', a, o, ap, 'aplicacao', '00000000-0000-0000-0000-0000000a0f03')
+    || ' obra_trocada=' || pg_temp.fo_anexar('00000000-0000-0000-0000-0000000a0f07', a, o2, ap)
+    || ' id_inexistente=' || pg_temp.fo_anexar('00000000-0000-0000-0000-0000000a0f07', a, o, gen_random_uuid());
+  reset role;
+  insert into _test_results values (caso, case when r = 'tipo_ficha=42501 tipo_tarefa=42501 autor_forjado=42501 obra_trocada=42501 id_inexistente=42501' then 'PASS' else 'FAIL' end,
+    format('%s (esperado 42501 nos cinco)', r));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C805 — apontador e fiscal VÊEM as fotos do próprio registro (1 ou mais) e seguem sem ler fator, ficha e ensaio.
+do $$
+declare caso constant text := 'C805_foto_aplicacao_ve_as_proprias_e_segue_sem_relatorio';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; ap uuid; fi uuid; v_ap int; v_fi int; v text;
+begin
+  select id into ap from fo_ids where quem = 'apontador'; select id into fi from fo_ids where quem = 'fiscal';
+  set local role authenticated;
+  v_ap := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f07', a, format($q$select count(*)::int from public.anexo where entidade_tipo = 'aplicacao' and entidade_id = %L and criado_por = '00000000-0000-0000-0000-0000000a0f07'$q$, ap));
+  v_fi := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f06', a, format($q$select count(*)::int from public.anexo where entidade_tipo = 'aplicacao' and entidade_id = %L and criado_por = '00000000-0000-0000-0000-0000000a0f06'$q$, fi));
+  v := pg_temp.relat_perfil($q$select (select count(*) from public.lote_usinagem_fp) + (select count(*) from public.ficha_en_saio) + (select count(*) from public.ensaio)$q$);
+  reset role;
+  insert into _test_results values (caso, case when v_ap = 1 and v_fi = 1 and v ~ 'fiscal=0 apontador=0' then 'PASS' else 'FAIL' end,
+    format('apontador_ve=%s fiscal_ve=%s | fator+ficha+ensaio: %s (esperado 1, 1, fiscal=0 apontador=0)', v_ap, v_fi, v));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C806 — a função do banco que o painel e a action usam: `pode_anexar_foto_aplicacao(registro)`, para o registro do apontador.
+do $$
+declare caso constant text := 'C806_pode_anexar_foto_aplicacao_por_papel';
+  ap uuid; v text; v_anon boolean; v_auth boolean;
+begin
+  select id into ap from fo_ids where quem = 'apontador';
+  set local role authenticated;
+  v := pg_temp.relat_perfil(format($q$select public.pode_anexar_foto_aplicacao(%L)::int$q$, ap));
+  reset role;
+  v_anon := has_function_privilege('anon', 'public.pode_anexar_foto_aplicacao(uuid)', 'execute');
+  v_auth := has_function_privilege('authenticated', 'public.pode_anexar_foto_aplicacao(uuid)', 'execute');
+  insert into _test_results values (caso,
+    case when v = 'owner=1 admin=1 gestor=1 operador=1 leitor=0 admin_cliente=1 fiscal=0 apontador=1 cliente_b=0' and not v_anon and v_auth then 'PASS' else 'FAIL' end,
+    format('%s anon=%s authenticated=%s (esperado owner=1 admin=1 gestor=1 operador=1 leitor=0 admin_cliente=1 fiscal=0 apontador=1 cliente_b=0, false, true)', v, v_anon, v_auth));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset request.jwt.claims;
+reset role;
+
 -- FIM-LEVA
 
 -- ----------------------------------------------------------------------------

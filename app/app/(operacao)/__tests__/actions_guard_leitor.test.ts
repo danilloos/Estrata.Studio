@@ -51,6 +51,11 @@ const EQUIVALENTE: Record<string, Record<string, { funcao: string; motivo: strin
       motivo:
         "decisão do dono (0187): apontador e fiscal da usina também registram aplicação; leitor não. `podeEscrever` os barraria",
     },
+    anexarFotoAction: {
+      funcao: "podeAnexarFotoAplicacao",
+      motivo:
+        "decisão do dono (0189): apontador e fiscal da usina anexam foto só nas aplicações que registraram; a função inclui quem escreve na obra e nega o leitor",
+    },
   },
 };
 

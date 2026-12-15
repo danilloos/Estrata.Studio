@@ -1,7 +1,15 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireUser, requireActiveObra, podeEscrever, podeRegistrarAplicacao, SO_CONSULTA } from "@/lib/auth";
+import {
+  requireUser,
+  requireActiveObra,
+  podeEscrever,
+  podeRegistrarAplicacao,
+  podeAnexarFotoAplicacao,
+  SO_CONSULTA,
+  SO_QUEM_REGISTROU_FOTOS,
+} from "@/lib/auth";
 import {
   APLICACAO_FORM_SCHEMA,
   buildAplicacaoInsert,
@@ -137,11 +145,12 @@ export async function anexarFotoAction(
 ): Promise<AnexarFotoState> {
   await requireUser();
   const obraId = await requireActiveObra();
-  if (!(await podeEscrever())) return { ok: false, error: SO_CONSULTA };
 
   const aplicacaoId = String(formData.get("aplicacao_id") ?? "");
   const file = formData.get("foto");
   if (!aplicacaoId) return { ok: false, error: "Aplicação não identificada." };
+  // 0189: quem escreve na obra, ou o apontador/fiscal AUTOR do registro (mesma função do painel de fotos).
+  if (!(await podeAnexarFotoAplicacao(aplicacaoId))) return { ok: false, error: SO_QUEM_REGISTROU_FOTOS };
   if (!(file instanceof File) || file.size === 0) {
     return { ok: false, error: "Selecione uma foto." };
   }

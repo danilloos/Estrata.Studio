@@ -172,6 +172,15 @@ describe("/admin/permissoes — papéis da usina (T-250, SEC-5 regra 6)", () => 
     for (const p of ["Gestor", "Operador", "Visualizador", "Apontador", "Fiscal da usina"]) expect(m[cab.indexOf(p)]).toBe("—");
   });
 
+  it("0189: anexar foto à aplicação = quem escreve na obra em qualquer uma; apontador e fiscal só nas que registraram (dito na linha); visualizador não", () => {
+    render(<AdminPermissoesPage />);
+    const cab = colunas().slice(1);
+    const m = marcas(/anexar foto à aplicação/i);
+    for (const p of [ROLE_LABEL.owner, "Administrador", "Gestor", "Operador", "Apontador", "Fiscal da usina"]) expect(m[cab.indexOf(p)]).toBe("✓");
+    expect(m[cab.indexOf("Visualizador")]).toBe("—");
+    expect(screen.getByRole("row", { name: /anexar foto à aplicação/i })).toHaveTextContent(/só nas que registraram/i);
+  });
+
   it("0187: registrar aplicação = dono, administrador, gestor, operador, apontador e fiscal da usina; visualizador não", () => {
     render(<AdminPermissoesPage />);
     const cab = colunas().slice(1);
