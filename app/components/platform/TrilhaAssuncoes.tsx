@@ -1,4 +1,4 @@
-import { formatTimestamp } from "@/lib/domain/format";
+import { FUSO_PADRAO, formatTimestamp } from "@/lib/domain/format";
 import {
   FIM_EXIBIDO_LABEL,
   fimExibido,
@@ -37,7 +37,7 @@ export function TrilhaAssuncoes({ linhas, agoraMs, mostrarCliente, titulo, descr
                 <span className="text-app-label font-medium text-forest-ink">{l.masterNome}</span>
                 {mostrarCliente && <span className="text-app-label text-lichen">{l.tenantNome ?? "—"}</span>}
                 <span className="font-mono text-app-eyebrow text-lichen">
-                  {formatTimestamp(l.inicio)} → {f.fim ? formatTimestamp(f.fim) : "…"}
+                  {formatTimestamp(l.inicio, FUSO_PADRAO)} → {f.fim ? formatTimestamp(f.fim, FUSO_PADRAO) : "…"}
                 </span>
                 <span className="ml-auto font-mono text-app-eyebrow uppercase text-mist">{FIM_EXIBIDO_LABEL[f.tipo]}</span>
               </div>

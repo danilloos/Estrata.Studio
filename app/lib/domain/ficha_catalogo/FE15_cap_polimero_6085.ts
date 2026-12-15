@@ -40,6 +40,7 @@
  */
 
 import type { FichaSpec } from "./_types";
+import { comFaixas } from "./_faixas_campos";
 
 /** Status parciais que compõem `fe15_status` (T-227 S3d.2). */
 const FE15_STATUS = [
@@ -61,7 +62,7 @@ const FE15_STATUS = [
 // Catálogo FE15 — const única exportada
 // ----------------------------------------------------------------------------
 
-export const FE15_CAP_POLIMERO_6085: FichaSpec = {
+export const FE15_CAP_POLIMERO_6085: FichaSpec = comFaixas({
   fe_code: "FE15",
   familia: "ligantes",
   titulo: "Caracterização de Ligante Betuminoso — CAP Polímero 60/85",
@@ -851,4 +852,4 @@ export const FE15_CAP_POLIMERO_6085: FichaSpec = {
     "fe15_status",
     "fe15_avaliados",
   ],
-};
+});

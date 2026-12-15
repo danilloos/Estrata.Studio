@@ -49,6 +49,8 @@ export interface EscolhaObraPainelProps {
   nextPath: string;
   podeConfigurar: boolean;
   userEmail: string | null;
+  /** Usuário da sessão (o servidor entrega): o "Sair" apaga só os rascunhos dele. */
+  userId?: string | null;
   /** Obra ativa (cookie) com a concessão dela; null = nenhuma (T-212). */
   obraAtiva: { id: string; projeto_id: string } | null;
   /** Pontos já lidos no servidor (link com `vista=materiais`); undefined = não lidos, null = falha. */
@@ -68,7 +70,7 @@ function semTrechoHomogeneo(n: number): string {
 }
 
 export function EscolhaObraPainel({
-  obras, niveis, nextPath, podeConfigurar, userEmail, obraAtiva, pontosIniciais, marca = MARCA_NEUTRA, podeVerPainel = false,
+  obras, niveis, nextPath, podeConfigurar, userEmail, userId, obraAtiva, pontosIniciais, marca = MARCA_NEUTRA, podeVerPainel = false,
 }: EscolhaObraPainelProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -271,7 +273,7 @@ export function EscolhaObraPainel({
 
   return (
     <div className="flex flex-col h-full bg-parchment">
-      <CabecalhoObras titulo="Escolha a obra" marca={marca} concessaoId={efetivo.concessao} userEmail={userEmail}>
+      <CabecalhoObras titulo="Escolha a obra" marca={marca} concessaoId={efetivo.concessao} userEmail={userEmail} userId={userId}>
         {podeVerPainel && <Link href="/painel" className="inline-flex items-center gap-1.5 min-h-[44px] px-3 border border-data rounded-lg text-[13px] font-medium text-forest-ink transition-colors duration-state ease-lattice motion-reduce:transition-none hover:bg-accent-50 active:scale-[0.97]"><IconeUi nome="painel" />Dashboard geral</Link>}
         {obraAtiva && <Link href="/home" className="inline-flex min-h-11 items-center text-[13px] text-forest-ink underline">Voltar para a obra atual</Link>}
       </CabecalhoObras>

@@ -323,7 +323,7 @@ describe("FE33 — DNIT 428/2022-ME (T-182) e T-187", () => {
     const c = FE33_DENSIMETRO_NN.resultado_bruto.find((x) => x.name === "leituras_tabela");
     expect(c?.tipo).toBe("table_replicates");
     expect(c?.required).toBe(true);
-    expect(c?.tableConfig).toEqual({
+    expect(c?.tableConfig).toMatchObject({
       cols: ["ponto"],
       rows: ["l1", "l2", "l3", "l4", "l5"],
       aliasPrefix: "ld",

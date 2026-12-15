@@ -43,6 +43,7 @@ export default async function ObrasPage({
       nextPath={proximoCaminhoSeguro(next)}
       podeConfigurar={podeConfigurar}
       userEmail={user?.email ?? null}
+      userId={user?.id ?? null}
       obraAtiva={ativa ? { id: ativa.id, projeto_id: ativa.projeto_id } : null}
       pontosIniciais={pontosIniciais}
       marca={marca}

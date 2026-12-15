@@ -17,6 +17,7 @@
 import { z, msgTipo } from "@/lib/zod";
 import { formatDecimal } from "../format";
 import { tryEvaluate } from "./_safe_eval";
+import { avaliarNumero, limitesDe } from "./_faixas";
 import { FICHA_CATALOG } from "./index";
 import type {
   Campo,
@@ -572,14 +573,14 @@ function mergeFormulas(
  * @param spec Spec da ficha.
  * @returns ZodObject com chave por `campo.name`.
  */
-export function buildZodSchema(spec: FichaSpec): z.ZodObject<
-  Record<string, z.ZodTypeAny>,
-  z.core.$strip
-> {
+export function buildZodSchema(
+  spec: FichaSpec,
+  opcoes: OpcoesSchema = {}
+): z.ZodObject<Record<string, z.ZodTypeAny>, z.core.$strip> {
   const shape: Record<string, z.ZodTypeAny> = {};
 
   for (const campo of spec.resultado_bruto) {
-    shape[campo.name] = buildFieldSchema(campo);
+    shape[campo.name] = buildFieldSchema(campo, opcoes);
   }
 
   return z.object(shape);
@@ -609,12 +610,50 @@ export function camposObrigatoriosVazios(
   spec: FichaSpec,
   resultadoBruto: Readonly<Record<string, unknown>>
 ): Campo[] {
-  return spec.resultado_bruto.filter(
-    (c) =>
-      c.required !== false &&
-      c.tipo !== "formula_output" &&
-      semValor(resultadoBruto[c.name])
-  );
+  const vazios = spec.resultado_bruto.filter((c) => {
+    if (c.required === false || c.tipo === "formula_output") return false;
+    const v = resultadoBruto[c.name];
+    // Tabela de registros: "preenchida" = ao menos 1 linha com algum dado de entrada.
+    if (c.tipo === "table_log_rows" && c.logRowsConfig) {
+      const colunas = c.logRowsConfig.colunas;
+      return !Array.isArray(v) || v.every((l) => linhaLogVazia(colunas, l));
+    }
+    return semValor(v);
+  });
+  // "Ao menos uma fração/grupo completo" (FE12): avisa por um campo sintético, no mesmo formato.
+  const g = spec.gruposCompletos;
+  if (g && !g.grupos.some((nomes) => grupoCompleto(spec, nomes, resultadoBruto))) {
+    vazios.push({ name: "_grupo_completo", label: g.rotulo, tipo: "number" });
+  }
+  return vazios;
+}
+
+/**
+ * `semFaixa`: o esquema confere só tipo e casas decimais. A faixa (bloqueio) fica com
+ * `validarFaixasFicha`, que tolera valor antigo que o usuário não alterou (ficha já salva).
+ */
+export interface OpcoesSchema {
+  readonly semFaixa?: boolean;
+}
+
+/** Todos os campos do grupo preenchidos (registros: ao menos 1 linha com as colunas de entrada cheias). */
+function grupoCompleto(
+  spec: FichaSpec,
+  nomes: readonly string[],
+  bruto: Readonly<Record<string, unknown>>
+): boolean {
+  return nomes.every((nome) => {
+    const campo = spec.resultado_bruto.find((c) => c.name === nome);
+    const v = bruto[nome];
+    if (campo?.tipo === "table_log_rows" && campo.logRowsConfig) {
+      const entradas = campo.logRowsConfig.colunas.filter((c) => !c.formula_expr);
+      return (
+        Array.isArray(v) &&
+        v.some((l) => typeof l === "object" && l !== null && entradas.every((c) => !semValor((l as Record<string, unknown>)[c.name])))
+      );
+    }
+    return !semValor(v);
+  });
 }
 
 /** Limite em pt-BR com as casas que ele tem (100 → "100", 1000.5 → "1.000,5"). */
@@ -628,14 +667,31 @@ const msgMaximo = (v: number) => `Deve ser menor ou igual a ${limitePtBr(v)}`;
  * Constrói o schema zod para um único campo.
  * Exportado apenas para testes isolados.
  */
-export function buildFieldSchema(campo: Campo): z.ZodTypeAny {
-  let schema = buildBaseSchemaForTipo(campo.tipo, campo.options);
+export function buildFieldSchema(campo: Campo, opcoes: OpcoesSchema = {}): z.ZodTypeAny {
+  let schema = buildBaseSchemaForTipo(campo.tipo, campo.options, opcoes.semFaixa);
 
   // Aplica restrições numéricas
   if (campo.tipo === "number") {
     let numSchema = schema as z.ZodNumber;
-    if (campo.min !== undefined) numSchema = numSchema.min(campo.min, msgMinimo(campo.min));
-    if (campo.max !== undefined) numSchema = numSchema.max(campo.max, msgMaximo(campo.max));
+    if (!opcoes.semFaixa) {
+      // Bloqueio (valor impossível). O aviso (fora do usual) não entra aqui: grava.
+      // Sem grupo de grandeza o campo ainda recusa NaN, Infinity e módulo >= 1e9.
+      if (campo.grandeza || campo.bloqueio) {
+        const limites = limitesDe(campo);
+        numSchema = numSchema.superRefine((v, ctx) => {
+          const a = avaliarNumero(v, limites);
+          if (a.estado === "bloqueio") ctx.addIssue({ code: "custom", message: a.mensagem });
+        }) as unknown as z.ZodNumber;
+      } else {
+        // Campo avulso (sem grupo): `min`/`max` próprios valem como antes, e o teto absoluto sempre.
+        if (campo.min !== undefined) numSchema = numSchema.min(campo.min, msgMinimo(campo.min));
+        if (campo.max !== undefined) numSchema = numSchema.max(campo.max, msgMaximo(campo.max));
+        numSchema = numSchema.superRefine((v, ctx) => {
+          const a = avaliarNumero(v, null);
+          if (a.estado === "bloqueio") ctx.addIssue({ code: "custom", message: a.mensagem });
+        }) as unknown as z.ZodNumber;
+      }
+    }
     if (campo.decimals !== undefined && campo.decimals >= 0) {
       // Para decimals, usamos refine porque step múltiplo é raramente
       // necessário (decimals define o arredondamento na UI).
@@ -668,7 +724,8 @@ export function buildFieldSchema(campo: Campo): z.ZodTypeAny {
 
 function buildBaseSchemaForTipo(
   tipo: TipoCampo,
-  options?: readonly { readonly value: string }[]
+  options?: readonly { readonly value: string }[],
+  semFaixa = false
 ): z.ZodTypeAny {
   switch (tipo) {
     case "number":
@@ -717,7 +774,11 @@ function buildBaseSchemaForTipo(
       // LSE/LIE/Pas são derivados (só-leitura) — não validados aqui.
       return z
         .object({
-          retida_acumulada: z.record(z.string(), z.number().min(0, msgMinimo(0)).max(100, msgMaximo(100))),
+          // A faixa das células (0–100 %) é do bloqueio por grandeza (`validarFaixasFicha`).
+          retida_acumulada: z.record(
+            z.string(),
+            semFaixa ? z.number() : z.number().min(0, msgMinimo(0)).max(100, msgMaximo(100))
+          ),
         })
         .optional();
     case "table_replicates":
@@ -757,4 +818,23 @@ function buildBaseSchemaForTipo(
       return z.unknown();
     }
   }
+}
+
+/**
+ * Mensagem de "falta preencher" ao validar, a partir de `camposObrigatoriosVazios`:
+ *   - só uma tabela de registros: "Para validar, lance ao menos uma linha em <tabela>.";
+ *   - só o grupo completo da spec (FE12): a frase própria da spec;
+ *   - senão, lista com concordância ("Falta 1 campo obrigatório" / "Faltam N campos obrigatórios").
+ */
+export function mensagemCompletude(spec: FichaSpec, vazios: readonly Campo[], maxNomes = 5): string {
+  if (vazios.length === 1) {
+    const [c] = vazios;
+    if (c.name === "_grupo_completo" && spec.gruposCompletos) return spec.gruposCompletos.mensagem;
+    if (c.tipo === "table_log_rows") return `Para validar, lance ao menos uma linha em ${c.label}.`;
+  }
+  const resto = vazios.length - maxNomes;
+  const nomes = vazios.slice(0, maxNomes).map((c) => c.label).join(", ") + (resto > 0 ? ` e mais ${resto}` : "");
+  return vazios.length === 1
+    ? `Falta 1 campo obrigatório para validar: ${nomes}.`
+    : `Faltam ${vazios.length} campos obrigatórios para validar: ${nomes}.`;
 }

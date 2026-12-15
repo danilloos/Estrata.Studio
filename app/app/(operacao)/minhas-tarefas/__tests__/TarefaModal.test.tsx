@@ -103,3 +103,32 @@ describe("TarefaModal — papel leitor (T-214 D2)", () => {
     expect(screen.queryByTestId("chat-btn-enviar")).toBeNull();
   });
 });
+
+describe("TarefaModal — linha do tempo", () => {
+  it("mostra a trilha em ordem cronológica, com autor e hora de Brasília, só leitura", () => {
+    const detalhe: TarefaDetalhe = {
+      ...DETALHE,
+      timeline: [
+        { ts: "2026-12-15T15:30:00Z", user_id: "u", autor_nome: "Gabriela Gestora", acao: "UPDATE", antes: { status: "aberta" }, depois: { status: "em_andamento" } },
+        { ts: "2026-12-15T02:10:00Z", user_id: "u", autor_nome: "Gabriela Gestora", acao: "INSERT", antes: null, depois: { status: "aberta" } },
+      ],
+    };
+    render(
+      <PodeEscreverProvider podeEscrever={false}>
+        <TarefaModal open onOpenChange={vi.fn()} membros={[]} detalhe={detalhe} />
+      </PodeEscreverProvider>,
+    );
+    const itens = screen.getAllByTestId("tarefa-timeline-item");
+    expect(itens).toHaveLength(2);
+    expect(itens[0].textContent).toContain("14/12/2026 23:10");
+    expect(itens[0].textContent).toContain("Tarefa criada");
+    expect(itens[1].textContent).toContain("Gabriela Gestora");
+    expect(itens[1].textContent).toContain("Status: Aberta → Em andamento");
+    expect(screen.getByTestId("tarefa-timeline").querySelector("button, input")).toBeNull();
+  });
+
+  it("sem eventos visíveis: aviso, não some em silêncio", () => {
+    montar(false);
+    expect(screen.getByTestId("tarefa-timeline").textContent).toMatch(/Sem histórico/);
+  });
+});

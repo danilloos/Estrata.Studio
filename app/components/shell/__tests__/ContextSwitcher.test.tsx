@@ -44,3 +44,23 @@ describe("ContextSwitcher sem obra escolhida (T-281 J2)", () => {
     expect(screen.getByRole("link", { name: "Ver obras no mapa" })).toBeInTheDocument();
   });
 });
+
+describe("ContextSwitcher — obra de nome longo a 390 px", () => {
+  const LONGA = "Obra de recuperacao estrutural do pavimento da rodovia longa trecho norte lote tres";
+  const ativa: ConcessaoGrupo[] = [
+    { ...SEM_OBRA[0], ativa: true, obras: [{ id: "o-9", nome: LONGA, codigo: "O9", ativa: true }] },
+  ];
+
+  it("encolhe com reticências, guarda largura mínima útil e alvo de 44 px", () => {
+    const { container } = render(<ContextSwitcher concessoes={ativa} logoUrl={null} tenantNome="Cliente" />);
+    const raiz = container.querySelector("[data-context-switcher]") as HTMLElement;
+    expect(raiz.className).toContain("min-w-[5.5rem]");
+    expect(raiz.className).toContain("shrink");
+    const botao = container.querySelector("[data-context-switcher-button]") as HTMLElement;
+    expect(botao.className).toContain("min-h-11");
+    const obra = container.querySelector("[data-switcher-obra]") as HTMLElement;
+    expect(obra.className).toContain("truncate");
+    expect(obra.className).toContain("max-w-[min(160px,100%)]");
+    expect(obra.getAttribute("title")).toBe(LONGA);
+  });
+});

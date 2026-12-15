@@ -8,7 +8,6 @@ import { toBadgeStatus as loteToBadge } from "@/lib/lote/schema";
 import { formatDate } from "@/lib/domain/format";
 import { QrScanner } from "@/components/ui/QrScanner";
 import { parseEquipamentoIdentifier } from "@/lib/equipamento/identifier";
-import { SoEscrita } from "@/lib/hooks/usePodeEscrever";
 import { consultarTicketAction } from "./actions";
 
 /**
@@ -33,8 +32,12 @@ interface LoteResumo {
   dosagem: { numero: string; tipo_ligante: string } | null;
 }
 
-/** `podeVerLote`: a guarda de `/lotes` (`podeVerLotes`) deixa o usuário abrir o lote; sem isso o botão some. */
-export function CampoConsulta({ podeVerLote = true }: { podeVerLote?: boolean }) {
+/**
+ * `podeVerLote`: a guarda de `/lotes` (`podeVerLotes`) deixa o usuário abrir o lote; sem isso o botão some.
+ * `podeRegistrar`: `podeRegistrarAplicacao` (0187; apontador e fiscal da usina também); sem isso o botão "Registrar
+ * aplicação deste lote" some.
+ */
+export function CampoConsulta({ podeVerLote = true, podeRegistrar = true }: { podeVerLote?: boolean; podeRegistrar?: boolean }) {
   const router = useRouter();
   const [ticket, setTicket] = useState("");
   const [buscando, setBuscando] = useState(false);
@@ -173,7 +176,7 @@ export function CampoConsulta({ podeVerLote = true }: { podeVerLote?: boolean })
             </div>
           </dl>
           <div className="flex flex-col sm:flex-row gap-2 pt-1">
-            <SoEscrita>
+            {podeRegistrar && (
             <button
               type="button"
               data-testid="campo-btn-registrar"
@@ -184,7 +187,7 @@ export function CampoConsulta({ podeVerLote = true }: { podeVerLote?: boolean })
             >
               Registrar aplicação deste lote
             </button>
-            </SoEscrita>
+            )}
             {podeVerLote && (
               <Link
                 href={`/lotes/${lote.id}`}

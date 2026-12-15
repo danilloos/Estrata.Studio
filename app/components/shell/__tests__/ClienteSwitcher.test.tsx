@@ -98,4 +98,29 @@ describe("ClienteSwitcher (T-209)", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Tenant inexistente ou inativo.");
     expect(pushMock).not.toHaveBeenCalled();
   });
+
+  it("nome longo: botão trunca com reticências, title com o nome inteiro, raiz pode encolher (390 px)", () => {
+    const longo = "Concessionária de Rodovias do Planalto Central e Chapadas Reunidas S.A.";
+    const { container } = render(
+      <ClienteSwitcher {...base} ativo={{ id: "c", nome: longo }} assumindo={false} />
+    );
+    const botao = screen.getByRole("button", { name: new RegExp(`Cliente: ${longo}`) });
+    expect(botao.getAttribute("title")).toBe(`Cliente: ${longo}`);
+    expect(botao.className).toContain("truncate");
+    expect(botao.className).toContain("max-w-full");
+    // 2ª rodada: a raiz passou de `min-w-0` para largura mínima útil (`min-w-[3.5rem]`).
+    expect((container.firstChild as HTMLElement).className).toContain("min-w-[3.5rem]");
+  });
+
+  it("390 px: largura mínima útil, alvo de 44 px e menu que não passa da borda direita", () => {
+    const { container } = render(<ClienteSwitcher {...base} assumindo={false} />);
+    expect((container.firstChild as HTMLElement).className).toContain("min-w-[3.5rem]");
+    const botao = screen.getByRole("button", { name: /Cliente:/ });
+    expect(botao.className).toContain("min-h-11");
+    fireEvent.click(botao);
+    const menu = screen.getByRole("menu");
+    expect(menu.className).toContain("fixed");
+    expect(menu.className).toContain("inset-x-2");
+    expect(menu.className).toContain("sm:absolute");
+  });
 });

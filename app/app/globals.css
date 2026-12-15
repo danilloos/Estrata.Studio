@@ -401,7 +401,20 @@ table td,
      utilitários `-translate-x-1/2 -translate-y-1/2` de centralização dos
      dialogs Radix em vez de sobrescrevê-los. `prefers-reduced-motion`
      desliga tudo via guard global (acima). */
-  animation: page-enter 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  /* `backwards`, não `both`: o quadro final (transform) não pode ficar gravado,
+     senão o wrapper vira bloco de contenção de todo `position: fixed` interno
+     (painéis flutuantes centrariam na página, não na janela). */
+  animation: page-enter 220ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+/* Botões de ação do cadastro flutuante: o último filho direto do <form> que
+   contém o submit gruda no rodapé da área rolável do painel. */
+[data-form-panel-corpo] form > :last-child:is(button[type="submit"], :has(button[type="submit"])) {
+  position: sticky;
+  bottom: 0;
+  background: var(--color-paper);
+  padding-top: 0.5rem;
+  z-index: 1;
 }
 
 .animate-overlay-enter {

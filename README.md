@@ -64,7 +64,7 @@ O GitHub roda essas verificações em cada pull request (`.github/workflows/veri
 |---|---|
 | `app/` | Aplicativo Next.js: `app/` (rotas), `components/`, `lib/` (domínio, auth, banco, arquivos), `scripts/` |
 | `auth/` | Serviço de login do servidor próprio (Better Auth) |
-| `db/migrations/` | Migrations SQL; hoje `0001_base.sql`, `0176_ver_relatorios.sql`, `0177_projeto_nome_unico.sql`, `0178_ensaio_ver_relatorios.sql`, `0179_auditoria_leitura.sql`, `0180_lote_fp_tabela_propria.sql` e `0181_evento_acesso.sql`; a próxima é `0182` |
+| `db/migrations/` | Migrations SQL; hoje `0001_base.sql`, `0176_ver_relatorios.sql`, `0177_projeto_nome_unico.sql`, `0178_ensaio_ver_relatorios.sql`, `0179_auditoria_leitura.sql`, `0180_lote_fp_tabela_propria.sql`, `0181_evento_acesso.sql`, `0182_ficha_decisao.sql`, `0183_ficha_exclusao_so_admin.sql`, `0184_restaurar_versao_localizacao.sql`, `0185_auditoria_vinculo_com_cliente.sql`, `0186_evento_acesso_bloqueio_convite.sql` e `0187_registrar_aplicacao_apontador_fiscal.sql`; a próxima é `0188` |
 | `db/bootstrap/` | Chão de plataforma: papéis, esquemas `auth` e `storage`, extensões |
 | `db/tools/` | `migrate.sh`, que aplica o chão e as migrations pendentes |
 | `db/tests/` | Suíte SQL de acesso entre clientes e teste do `migrate.sh` |

@@ -67,6 +67,8 @@ describe("montarContextoShell", () => {
     expect(ctx.obraAcessivel).toBe(true);
     expect(ctx.topbar.concessoes[0]).toMatchObject({ ativa: true, obras: [{ id: "o1", ativa: true }] });
     expect(ctx.topbar.userRole).toBe("gestor");
+    // o "Sair" apaga só os rascunhos do usuário da sessão: o servidor entrega o id
+    expect(ctx.topbar.userId).toBe("u1");
   });
 
   it("cookie de obra que não está entre as acessíveis: obraAcessivel = false", async () => {

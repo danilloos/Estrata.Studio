@@ -148,14 +148,14 @@ export function FormPanel({
               ref={painelRef}
               className={clsx(
                 "fixed left-1/2 top-1/2 z-91",
-                "w-[880px] max-w-[98vw] max-h-[94vh] overflow-auto",
+                "flex flex-col w-[880px] max-w-[98vw] max-h-[calc(100dvh-1rem)] overflow-hidden",
                 // T-165: `resize` nativo do CSS — o navegador desenha a alça no
                 // canto inferior direito e faz o trabalho. Depende de `overflow`
                 // diferente de `visible` (acima) e dos mínimos abaixo, senão o
                 // painel colapsa e some.
                 "resize min-w-[320px] min-h-[220px]",
                 "bg-paper rounded-card elev-lattice",
-                "px-5 py-4 animate-panel-enter"
+                "animate-panel-enter"
               )}
               style={{
                 // Tailwind 4: `-translate-x-1/2` gera a propriedade `translate`, a
@@ -174,7 +174,7 @@ export function FormPanel({
                 // que arrastar vire seleção de texto; `touch-none` impede o
                 // navegador de tratar o gesto como scroll e cancelar o
                 // pointermove no meio do caminho.
-                className="flex items-start justify-between gap-3 mb-3 pb-3 border-b border-subtle cursor-move select-none touch-none"
+                className="shrink-0 flex items-start justify-between gap-3 mx-5 mt-4 mb-3 pb-3 border-b border-subtle cursor-move select-none touch-none"
                 data-form-panel-alca
                 {...alcaProps}
               >
@@ -213,7 +213,13 @@ export function FormPanel({
                 </RadixDialog.Close>
                 </div>
               </div>
-              {children}
+              {/* Só o corpo rola: título e alça ficam sempre à vista. */}
+              <div
+                className="flex-1 min-h-0 overflow-y-auto px-5 pb-4"
+                data-form-panel-corpo
+              >
+                {children}
+              </div>
             </RadixDialog.Content>
           </>
         )}

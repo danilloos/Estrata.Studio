@@ -19,11 +19,14 @@ import { useOfflineQueue } from "@/lib/offline/useOfflineQueue";
 import { definirOrigemOffline } from "@/lib/offline/origem";
 import type { OrigemOffline } from "@/lib/offline/protocol";
 import { OFFLINE_KIND_LABEL } from "@/lib/offline/protocol";
+import { definirContextoRascunho } from "@/lib/rascunho/contexto";
 
-export function ConnectivityPortal({ origem }: { origem?: OrigemOffline }) {
+export function ConnectivityPortal({ origem, clienteId }: { origem?: OrigemOffline; clienteId?: string | null }) {
 // T-214 B-01: informa obra + usuário à fila (o cookie da obra é httpOnly).
 // Na renderização, antes dos efeitos que drenam a fila.
 definirOrigemOffline(origem ?? null);
+// Rascunho automático: usuário + cliente + obra. Sem um deles, o rascunho fica desligado.
+definirContextoRascunho(origem && clienteId ? { userId: origem.userId, obraId: origem.obraId, clienteId } : null);
 const { online, draining, pendingCount, errorCount, outraObraCount, items, dismiss, retry } =
 useOfflineQueue();
 const [open, setOpen] = useState(false);

@@ -156,12 +156,28 @@ describe("/admin/permissoes — papéis da usina (T-250, SEC-5 regra 6)", () => 
     for (const p of ["Gestor", "Operador", "Visualizador", "Apontador", "Fiscal da usina"]) expect(m[cab.indexOf(p)]).toBe("—");
   });
 
-  it("T-272 F4 (0162, DECISÃO-108/109): reabrir, mudar status ou apagar ficha finalizada = dono, admin e gestor; operador só lê", () => {
+  it("T-272 F4 (0162, DECISÃO-108/109): reabrir ou mudar status de ficha finalizada = dono, admin e gestor; operador só lê", () => {
     render(<AdminPermissoesPage />);
     const cab = colunas().slice(1);
-    const m = marcas(/reabrir, mudar status ou apagar ficha finalizada/i);
+    const m = marcas(/reabrir ou mudar status de ficha finalizada/i);
     for (const p of [ROLE_LABEL.owner, "Gestor", "Administrador"]) expect(m[cab.indexOf(p)]).toBe("✓");
     for (const p of ["Operador", "Visualizador", "Apontador", "Fiscal da usina"]) expect(m[cab.indexOf(p)]).toBe("—");
+  });
+
+  it("0183: apagar ficha já decidida = só o administrador do cliente (dono e administrador); gestor e operador não", () => {
+    render(<AdminPermissoesPage />);
+    const cab = colunas().slice(1);
+    const m = marcas(/apagar ficha já decidida/i);
+    for (const p of [ROLE_LABEL.owner, "Administrador"]) expect(m[cab.indexOf(p)]).toBe("✓");
+    for (const p of ["Gestor", "Operador", "Visualizador", "Apontador", "Fiscal da usina"]) expect(m[cab.indexOf(p)]).toBe("—");
+  });
+
+  it("0187: registrar aplicação = dono, administrador, gestor, operador, apontador e fiscal da usina; visualizador não", () => {
+    render(<AdminPermissoesPage />);
+    const cab = colunas().slice(1);
+    const m = marcas(/registrar aplicação/i);
+    for (const p of [ROLE_LABEL.owner, "Administrador", "Gestor", "Operador", "Apontador", "Fiscal da usina"]) expect(m[cab.indexOf(p)]).toBe("✓");
+    expect(m[cab.indexOf("Visualizador")]).toBe("—");
   });
 
   it("T-272 F10 (0165, DECISÃO-115): vincular ou desvincular equipamento em ficha finalizada = dono, admin e gestor; operador não", () => {

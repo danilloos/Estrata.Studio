@@ -23,6 +23,9 @@ import { MOTIVOS_APLICACAO, MOTIVO_APLICACAO_LABEL, TRECHO_FAIXAS, TRECHO_FAIXA_
 import { buildDescargaOp, uuid } from "@/lib/offline/queue";
 import { enqueueOfflineOp, isNetworkError, isOffline } from "@/lib/offline/submit";
 import { useOnline } from "@/lib/offline/useOnline";
+import { AvisoRascunho, ConfirmarDescarte, IndicadorRascunho } from "@/components/rascunho/RascunhoUi";
+import { CAMPOS_DESCARGA, sanearDescarga } from "@/lib/rascunho/formularios";
+import { useRascunho } from "@/lib/rascunho/useRascunho";
 import { LerCodigoCarga } from "./LerCodigoCarga";
 
 /**
@@ -152,6 +155,49 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
   const candidatosPeriodo = useMemo(() => periodosCandidatos(periodos, hojeLocal()), [periodos]);
   const precisaPeriodo = aplicacao === NOVA && candidatosPeriodo.length >= 2;
 
+  // Rascunho automático (só no aparelho; ≠ fila offline): o alvo é a carga lida. Só entram texto, número, hora e
+  // escolhas; fotos e localização ficam de fora. Liga quando os campos aparecem (já com o sugerido do ticket).
+  const formularioVisivel = !!codigo && !motivoBloqueio && (!!carga || !online || !!aguardandoCarga);
+  const [confirmando, setConfirmando] = useState(false);
+  const rascunho = useRascunho({
+    form: "descarga",
+    alvo: codigo,
+    ativo: true,
+    habilitado: formularioVisivel,
+    valores: {
+      ...(horaEditada ? { hora } : {}),
+      rodovia, km, faixa, temperatura_c: temp, termometro_id: termometro, aplicacao_id: aplicacao, nova,
+      periodo_medicao_id: periodoNova, justificativa_obra: justObra, justificativa_km: justKm,
+    },
+    campos: CAMPOS_DESCARGA,
+  });
+
+  function continuarRascunho() {
+    const g = rascunho.continuar();
+    if (!g) return;
+    const s = sanearDescarga(g, {
+      rodovias,
+      termometros: termometros.map((t) => t.id),
+      aplicacoes: aplicacoes.map((a) => a.id),
+      trechos: trechos.map((t) => t.id),
+      periodos: candidatosPeriodo.map((p) => p.id),
+    }) as Record<string, string | undefined> & { nova?: Partial<typeof nova> };
+    if (s.hora) {
+      setHora(s.hora);
+      setHoraEditada(true);
+    }
+    if (s.rodovia !== undefined) setRodovia(s.rodovia);
+    if (s.km !== undefined) setKm(s.km);
+    if (s.faixa !== undefined) setFaixa(s.faixa);
+    if (s.temperatura_c !== undefined) setTemp(s.temperatura_c);
+    if (s.termometro_id !== undefined) setTermometro(s.termometro_id);
+    if (s.aplicacao_id !== undefined) setAplicacao(s.aplicacao_id);
+    if (s.nova) setNova((n) => ({ ...n, ...s.nova }));
+    if (s.periodo_medicao_id !== undefined) setPeriodoNova(s.periodo_medicao_id);
+    if (s.justificativa_obra !== undefined) setJustObra(s.justificativa_obra);
+    if (s.justificativa_km !== undefined) setJustKm(s.justificativa_km);
+  }
+
   function aplicacaoEscolhida(): { id: string; nova: RegistrarDescargaDados["aplicacao_nova"] } | null {
     if (aplicacao === NOVA) return { id: uuid(), nova: precisaPeriodo && periodoNova ? { ...nova, periodo_medicao_id: periodoNova } : nova };
     // A que já veio do servidor vale como existente; a criada só neste celular leva os dados de criação.
@@ -243,6 +289,7 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
         return setErro(r?.error ?? "Falha ao registrar a descarga.");
       }
       lembrarNova();
+      rascunho.apagar();
       setResultado({ ok: r.status === "registrada", texto: textoResultado(r) });
       router.refresh();
     } finally {
@@ -263,6 +310,8 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
       setErro("Sem internet e sem espaço no celular para guardar a descarga. Nada foi gravado.");
       return false;
     }
+    // Enfileirada: a fila guarda a descarga; o rascunho (ainda não enviado nem enfileirado) sai.
+    rascunho.apagar();
     setResultado({
       ok: true,
       texto: aguardandoCarga
@@ -336,6 +385,7 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
 
       {codigo && !motivoBloqueio && (carga || !online || aguardandoCarga) && (
         <div className="space-y-3">
+          {rascunho.aviso && <AvisoRascunho salvoEm={rascunho.aviso.salvoEm} aoContinuar={continuarRascunho} aoDescartar={rascunho.descartarAviso} />}
           {carga?.outraObra && (
             <div>
               <label htmlFor="descarga-just-obra" className={ROTULO}>Justificativa (carga de outra obra) *</label>
@@ -456,9 +506,21 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
               <button type="button" disabled={pending} onClick={() => void salvar(true)} className={`${BOTAO} flex-1 border border-subtle`}>Registrar sem localização</button>
             </div>
           )}
+          <IndicadorRascunho salvoEm={rascunho.salvoEm} />
           <button type="button" disabled={pending} onClick={() => void salvar()} className={`${BOTAO} w-full bg-forest-ink text-paper disabled:opacity-50`}>
             Registrar descarga
           </button>
+          <button type="button" disabled={pending} onClick={() => (rascunho.temAlgo() ? setConfirmando(true) : novaDescarga())} className={`${BOTAO} w-full border border-subtle text-forest-ink`}>
+            Cancelar
+          </button>
+          <ConfirmarDescarte
+            open={confirmando}
+            onOpenChange={setConfirmando}
+            aoDescartar={() => {
+              rascunho.apagar();
+              novaDescarga();
+            }}
+          />
         </div>
       )}
     </div>
