@@ -144,6 +144,27 @@ describe("CampoConsulta — papel leitor (T-214 D2)", () => {
   });
 });
 
+describe("CampoConsulta — botão 'Ver lote' (guarda de /lotes)", () => {
+  async function consultarLote(ui: React.ReactElement) {
+    consultarMock.mockResolvedValue({ ok: true, lote: LOTE });
+    render(ui);
+    fireEvent.change(screen.getByTestId("campo-input-ticket"), { target: { value: "1024" } });
+    fireEvent.click(screen.getByTestId("campo-btn-consultar"));
+    await screen.findByTestId("campo-lote-resumo");
+  }
+
+  it("quem abre /lotes vê o botão 'Ver lote', com o endereço do lote", async () => {
+    await consultarLote(<CampoConsulta podeVerLote />);
+    expect(screen.getByRole("link", { name: "Ver lote" })).toHaveAttribute("href", "/lotes/lote-1");
+  });
+
+  it("quem /lotes barra (apontador): sem 'Ver lote'; registrar aplicação continua", async () => {
+    await consultarLote(<CampoConsulta podeVerLote={false} />);
+    expect(screen.queryByRole("link", { name: "Ver lote" })).toBeNull();
+    expect(screen.getByTestId("campo-btn-registrar")).toBeInTheDocument();
+  });
+});
+
 describe("CampoConsulta — celular", () => {
   // 390 px: sem min-w-0 o campo não encolhe abaixo da largura própria e
   // empurra o botão para fora da janela (rolagem horizontal da página).

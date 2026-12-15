@@ -36,7 +36,7 @@ npx vitest run --pool=forks      # 2. testes unitários e de paridade
 npm run build                    # 3. next build
 ```
 
-A verificação 4 é a **suíte de acesso entre clientes**, que roda num Postgres com PostGIS e prova o isolamento por RLS (resultado esperado: `Todos os 721 casos PASSaram.`). Na raiz do repositório, em Linux:
+A verificação 4 é a **suíte de acesso entre clientes**, que roda num Postgres com PostGIS e prova o isolamento por RLS (resultado esperado: `Todos os 731 casos PASSaram.`). Na raiz do repositório, em Linux:
 
 ```bash
 docker run -d --name estrata_ci_pg -p 127.0.0.1:54399:5432 -e POSTGRES_PASSWORD=testpw postgis/postgis:17-3.5
@@ -62,7 +62,7 @@ Quando a mudança aparece na tela, abra-a no navegador, no celular e no computad
 
 ## Migrations
 
-- A base do banco é `db/migrations/0001_base.sql`. Existem também a `0176_ver_relatorios.sql`, a `0177_projeto_nome_unico.sql`, a `0178_ensaio_ver_relatorios.sql`, a `0179_auditoria_leitura.sql` e a `0180_lote_fp_tabela_propria.sql`. A migration nova é a `0181` e segue **sem lacuna**: `0181`, `0182`, `0183`. O `migrate.sh` exige que a primeira depois da base seja a `0176`.
+- A base do banco é `db/migrations/0001_base.sql`. Existem também a `0176_ver_relatorios.sql`, a `0177_projeto_nome_unico.sql`, a `0178_ensaio_ver_relatorios.sql`, a `0179_auditoria_leitura.sql`, a `0180_lote_fp_tabela_propria.sql` e a `0181_evento_acesso.sql`. A migration nova é a `0182` e segue **sem lacuna**: `0182`, `0183`, `0184`. O `migrate.sh` exige que a primeira depois da base seja a `0176`.
 - **Nunca** crie arquivo de `0002` a `0175` (faixa reservada) e **nunca** edite uma migration já aplicada: crie outra.
 - Tabela nova de cliente: `tenant_id`, RLS ligada, política de leitura e de escrita e casos novos em `db/tests/rls_isolation_test.sql`, no mesmo pull request.
 - Mudou papel ou regra de acesso no SQL? No mesmo PR: a função compartilhada em `app/lib/auth.ts`, a matriz da página `/admin/permissoes` e o teste de acesso.

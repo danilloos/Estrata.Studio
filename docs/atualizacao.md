@@ -87,7 +87,7 @@ A ordem importa: **a migration vai antes do código que depende dela.** Uma migr
 O `db/tools/migrate.sh` confere a pasta e o registro **antes** de aplicar qualquer coisa. Ele aborta, sem tocar no banco, nestes casos:
 
 - a primeira migration não é a `0001` (a base);
-- a numeração depois da `0001` não começa em `0176` ou tem lacuna (`0176`, `0177`, `0178`, `0179`, `0180`, sem pular);
+- a numeração depois da `0001` não começa em `0176` ou tem lacuna (`0176`, `0177`, `0178`, `0179`, `0180`, `0181`, sem pular);
 - existe arquivo `0002` a `0175`: essa faixa é reservada e nunca se usa;
 - há duas migrations com a mesma versão;
 - uma versão já registrada no banco tem **nome diferente** do arquivo (sinal de que a migration foi editada depois de aplicada, ou de que o banco é de outra linha de código). A mensagem mostra os dois nomes e nada é aplicado.

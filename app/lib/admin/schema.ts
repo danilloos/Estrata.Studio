@@ -583,10 +583,38 @@ export type ConvidarUsuarioValues = z.infer<typeof convidarUsuarioSchema>;
 // Auditoria
 // ---------------------------------------------------------------------------
 
+/** `EVENTO` = evento de acesso gravado por `registrar_evento_acesso` (0181), sem diff antes/depois. */
+export type AuditoriaAcao = "INSERT" | "UPDATE" | "DELETE" | "EVENTO";
+
+/**
+ * Tipos de evento de acesso da trilha — a MESMA lista de `registrar_evento_acesso` (0181; teste de paridade em
+ * `lib/__tests__/evento_acesso_sql.test.ts`). Evento novo: tipo na função SQL, aqui e o rótulo abaixo.
+ */
+export const EVENTOS_ACESSO = ["link_senha_gerado"] as const;
+export type EventoAcesso = (typeof EVENTOS_ACESSO)[number];
+export const EVENTO_ACESSO_LABEL: Record<EventoAcesso, string> = {
+  link_senha_gerado: "Link de nova senha gerado",
+};
+
+/** O que a tela mostra de uma linha `EVENTO`: título legível, nome do alvo e justificativa (se houver). */
+export function descreverEvento(depois: Record<string, unknown> | null): {
+  titulo: string;
+  alvo: string | null;
+  justificativa: string | null;
+} {
+  const evento = typeof depois?.evento === "string" ? depois.evento : null;
+  const texto = (v: unknown) => (typeof v === "string" && v ? v : null);
+  return {
+    titulo: evento ? (EVENTO_ACESSO_LABEL[evento as EventoAcesso] ?? evento) : "Evento",
+    alvo: texto(depois?.alvo_nome),
+    justificativa: texto(depois?.justificativa),
+  };
+}
+
 export interface AuditoriaRow {
   id: string;
   ts: string;
-  acao: "INSERT" | "UPDATE" | "DELETE";
+  acao: AuditoriaAcao;
   entidade_tipo: string;
   entidade_id: string | null;
   user_id: string | null;
@@ -625,7 +653,7 @@ export interface AuditoriaDiff {
 
 export interface AuditoriaFiltro {
   entidade?: string;
-  acao?: "INSERT" | "UPDATE" | "DELETE";
+  acao?: AuditoriaAcao;
   userId?: string;
   desde?: string;
   ate?: string;
