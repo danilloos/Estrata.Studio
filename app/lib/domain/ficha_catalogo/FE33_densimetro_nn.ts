@@ -38,12 +38,13 @@
  */
 
 import type { FichaSpec } from "./_types";
+import { comFaixas } from "./_faixas_campos";
 
 // ----------------------------------------------------------------------------
 // Catálogo FE33 — const única exportada
 // ----------------------------------------------------------------------------
 
-export const FE33_DENSIMETRO_NN: FichaSpec = {
+export const FE33_DENSIMETRO_NN: FichaSpec = comFaixas({
   fe_code: "FE33",
   familia: "misturas_asfalticas",
   titulo: "Compactação por Densímetro Não-Nuclear",
@@ -537,4 +538,4 @@ export const FE33_DENSIMETRO_NN: FichaSpec = {
         "(calibracao_status).",
     },
   ],
-};
+});

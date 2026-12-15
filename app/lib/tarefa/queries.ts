@@ -180,9 +180,16 @@ export async function getTarefaById(
   if (tlError) {
     logger.warn({ err: tlError }, "[tarefa.getTarefaById.timeline]");
   }
+  const tlIds = [...new Set((tl ?? []).map((e) => e.user_id as string | null).filter((x): x is string => !!x))];
+  const tlNomes = new Map<string, string>();
+  if (tlIds.length > 0) {
+    const { data: tlUsers } = await supabase.from("app_user").select("id, nome").in("id", tlIds);
+    for (const u of tlUsers ?? []) tlNomes.set(u.id as string, (u.nome as string) ?? "");
+  }
   const timeline: TarefaTimelineEvent[] = (tl ?? []).map((e) => ({
     ts: e.ts as string,
     user_id: (e.user_id as string | null) ?? null,
+    autor_nome: tlNomes.get(e.user_id as string) || null,
     acao: e.acao as string,
     antes: (e.antes as Record<string, unknown> | null) ?? null,
     depois: (e.depois as Record<string, unknown> | null) ?? null,

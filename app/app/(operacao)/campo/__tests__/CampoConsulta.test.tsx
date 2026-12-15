@@ -134,13 +134,28 @@ describe("CampoConsulta — papel leitor (T-214 D2)", () => {
     consultarMock.mockResolvedValue({ ok: true, lote: LOTE });
     render(
       <PodeEscreverProvider podeEscrever={false}>
-        <CampoConsulta />
+        <CampoConsulta podeRegistrar={false} />
       </PodeEscreverProvider>,
     );
     fireEvent.change(screen.getByTestId("campo-input-ticket"), { target: { value: "1024" } });
     fireEvent.click(screen.getByTestId("campo-btn-consultar"));
     expect(await screen.findByTestId("campo-lote-resumo")).toBeInTheDocument();
     expect(screen.queryByTestId("campo-btn-registrar")).toBeNull();
+  });
+});
+
+describe("CampoConsulta — apontador e fiscal da usina (0187)", () => {
+  it("quem registra aplicação (podeRegistrar) vê o botão mesmo sem poder escrever em geral", async () => {
+    consultarMock.mockResolvedValue({ ok: true, lote: LOTE });
+    render(
+      <PodeEscreverProvider podeEscrever={false}>
+        <CampoConsulta podeRegistrar />
+      </PodeEscreverProvider>,
+    );
+    fireEvent.change(screen.getByTestId("campo-input-ticket"), { target: { value: "1024" } });
+    fireEvent.click(screen.getByTestId("campo-btn-consultar"));
+    expect(await screen.findByTestId("campo-lote-resumo")).toBeInTheDocument();
+    expect(screen.getByTestId("campo-btn-registrar")).toBeInTheDocument();
   });
 });
 

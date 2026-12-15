@@ -102,6 +102,29 @@ async function buscarUsuarioParaNotificacao(
  * o último admin do tenant — sem isso, um clique deixa o cliente sem nenhum
  * administrador e só um superadmin (ou SQL direto) desfaz.
  */
+/**
+ * Registra na trilha um evento de acesso sobre o alvo (0181/0186) ANTES do efeito. A função do banco é também a
+ * autorização (administrador do cliente do alvo). Devolve `null` quando registrou; senão o estado para a action
+ * devolver, sem ter feito o efeito. Nada de e-mail nem token vai no pedido.
+ */
+async function registrarEventoAntes(
+  userId: string,
+  evento: "usuario_bloqueado" | "usuario_desbloqueado" | "convite_revogado",
+  justificativa: string | null,
+  rotulo: string
+): Promise<AdminActionState | null> {
+  const supabase = await createServerClient();
+  const { error } = await supabase.rpc("registrar_evento_acesso", {
+    p_alvo: userId,
+    p_evento: evento,
+    p_justificativa: justificativa,
+  });
+  if (!error) return null;
+  if (classificarErroBanco(error) === "rls") return NEGADO;
+  logger.error({ code: error.code }, `[admin.${rotulo}] registro`);
+  return { ok: false, error: "Não foi possível registrar a ação na trilha. Nada foi alterado; tente de novo." };
+}
+
 export async function salvarUsuarioAction(
   userId: string,
   input: unknown
@@ -179,6 +202,14 @@ export async function definirBloqueioUsuarioAction(
   }
 
   const alvo = await buscarUsuarioParaNotificacao(userId);
+
+  const recusa = await registrarEventoAntes(
+    userId,
+    bloquear ? "usuario_bloqueado" : "usuario_desbloqueado",
+    null,
+    "definirBloqueioUsuarioAction"
+  );
+  if (recusa) return recusa;
 
   const error = await definirBloqueio(userId, bloquear).then(
     () => null,
@@ -441,8 +472,9 @@ export async function reenviarConviteAction(userId: string): Promise<ConviteActi
 /**
  * Revoga convite apagando a conta nunca ativada — identidade, `app_user` e
  * `projeto_membership` (cascade) saem juntos. Conta ativa usa Bloquear, nunca isto.
- * `motivo` é a justificativa do ConfirmDialog (DS §10.3); sem tabela de
- * auditoria para conta que deixa de existir, fica registrada no log.
+ * `motivo` é a justificativa do ConfirmDialog (DS §10.3). O registro na trilha
+ * (`convite_revogado`, com o nome do alvo e o motivo) é gravado ANTES de apagar a
+ * conta (0186); o log leva só os ids.
  */
 export async function revogarConviteAction(
   userId: string,
@@ -454,6 +486,13 @@ export async function revogarConviteAction(
 
   const alvo = await conviteDoTenant(userId, ctx!.tenantId);
   if (!alvo.ok) return alvo.state;
+
+  const justificativa = motivo?.trim() || null;
+  if (justificativa && justificativa.length > 500) {
+    return { ok: false, error: "O motivo passa de 500 caracteres. Encurte o texto." };
+  }
+  const recusa = await registrarEventoAntes(userId, "convite_revogado", justificativa, "revogarConviteAction");
+  if (recusa) return recusa;
 
   const error = await removerUsuario(userId).then(
     () => null,

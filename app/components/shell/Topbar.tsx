@@ -18,6 +18,8 @@ export interface TopbarContext {
   userInitials: string;
   userNome: string;
   userRole: string;
+  /** Usuário da sessão (o servidor entrega): o "Sair" apaga só os rascunhos dele. */
+  userId?: string;
   /** T-209: só para Master Admin — seletor de cliente + aviso de cliente assumido. */
   cliente?: ClienteSwitcherProps;
   /** T-281: obras do mesmo trecho homogêneo da obra ativa (troca rápida). */
@@ -71,7 +73,7 @@ export function Topbar({
   // T-60 (ADR-002 D5): limpa fila IndexedDB + caches do SW ANTES do
   // signOut — páginas cacheadas contêm dado da obra. T-262: registro não
   // enviado BLOQUEIA o logout; só erro permanente descarta (digitando DESCARTAR).
-  const handleLogout = () => sairManual();
+  const handleLogout = () => sairManual(context.userId);
 
   return (
     <header

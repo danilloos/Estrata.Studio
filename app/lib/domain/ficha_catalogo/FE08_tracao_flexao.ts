@@ -57,8 +57,9 @@
  */
 
 import type { FichaSpec } from "./_types";
+import { comFaixas } from "./_faixas_campos";
 
-export const FE08_TRACAO_FLEXAO: FichaSpec = {
+export const FE08_TRACAO_FLEXAO: FichaSpec = comFaixas({
   fe_code: "FE08",
   familia: "concreto_portland",
   titulo: "Resistência à Tração na Flexão de CPs Prismáticos",
@@ -320,4 +321,4 @@ export const FE08_TRACAO_FLEXAO: FichaSpec = {
     "fctm_atendido",
     "abatimento_conforme",
   ],
-};
+});

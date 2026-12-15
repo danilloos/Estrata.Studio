@@ -22,6 +22,7 @@ import { describe, it, expect } from "vitest";
 import { FE20_TEOR_GRANUL_MARSHALL } from "./FE20_teor_granul_marshall";
 import { buildFieldSchema, calcular, getSpec, validar } from "./_helpers";
 import { tryEvaluate } from "./_safe_eval";
+import { avaliarNumero, limitesDe } from "./_faixas";
 import { FICHA_CATALOG, isCatalogedDeep, listFeCodes } from "./index";
 import { LIMITE_NORMATIVO_DEFAULTS } from "@/lib/limite_aceite/schema";
 
@@ -1969,7 +1970,10 @@ describe("FE20 — vereditos T-182 (fórmulas corrigidas)", () => {
     expect(campo?.decimals).toBe(2);
     const schema = buildFieldSchema(campo!);
     expect(schema.safeParse(0.25).success).toBe(true);
-    expect(schema.safeParse(10).success).toBe(false); // antes aceito (max 1000)
+    // ±5 p.p. virou aviso (faixa usual); só correção absurda (>500 p.p.) é impossível.
+    expect(schema.safeParse(10).success).toBe(true);
+    expect(avaliarNumero(10, limitesDe(campo!)).estado).toBe("aviso");
+    expect(schema.safeParse(1000).success).toBe(false);
     expect(
       tryEvaluate(
         FE20_TEOR_GRANUL_MARSHALL.formulas.find((f) => f.id === "FE20_tl_teor_corrigido")!

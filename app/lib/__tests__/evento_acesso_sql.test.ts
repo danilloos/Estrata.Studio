@@ -5,20 +5,26 @@
  * (casos C725 a C734 de db/tests/rls_isolation_test.sql).
  */
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { MIGRATIONS_DIR } from "./base_sql";
 import { EVENTOS_ACESSO, EVENTO_ACESSO_LABEL, descreverEvento } from "@/lib/admin/schema";
 
-const sql = readFileSync(join(MIGRATIONS_DIR, "0181_evento_acesso.sql"), "utf8");
+// A função é redefinida a cada tipo novo de evento (0181, depois 0186...): vale a ÚLTIMA migration que a define.
+const arquivos = readdirSync(MIGRATIONS_DIR)
+  .filter((f) => f.endsWith(".sql") && /create or replace function public\.registrar_evento_acesso/i.test(readFileSync(join(MIGRATIONS_DIR, f), "utf8")))
+  .sort();
+const sql = readFileSync(join(MIGRATIONS_DIR, arquivos[arquivos.length - 1]), "utf8");
+// Os privilégios (revoke/grant) ficam na 0181 e sobrevivem ao `create or replace`.
+const sql0181 = readFileSync(join(MIGRATIONS_DIR, "0181_evento_acesso.sql"), "utf8");
 const corpo = /create or replace function public\.registrar_evento_acesso[\s\S]*?\$\$;/i.exec(sql)?.[0] ?? "";
 
 describe("registrar_evento_acesso (0181)", () => {
   it("é security definer com search_path fixo, só para authenticated", () => {
     expect(corpo).toMatch(/security definer/i);
     expect(corpo).toMatch(/set search_path to 'public'/i);
-    expect(sql).toMatch(/revoke all on function public\.registrar_evento_acesso\(uuid, text, text\) from public, anon/i);
-    expect(sql).toMatch(/grant execute on function public\.registrar_evento_acesso\(uuid, text, text\) to authenticated/i);
+    expect(sql0181).toMatch(/revoke all on function public\.registrar_evento_acesso\(uuid, text, text\) from public, anon/i);
+    expect(sql0181).toMatch(/grant execute on function public\.registrar_evento_acesso\(uuid, text, text\) to authenticated/i);
   });
 
   it("não recebe autor nem cliente: os dois saem da sessão e do alvo", () => {

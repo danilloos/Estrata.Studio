@@ -272,3 +272,36 @@ describe("FormPanel — leitor (T-214 D2)", () => {
     expect(screen.getByText("Trocar")).toBeInTheDocument();
   });
 });
+
+describe("FormPanel — altura limitada à janela (1366x900)", () => {
+  function corpo() {
+    const { container } = render(
+      <FormPanel title="Novo equipamento" defaultOpen>
+        <form>
+          <input aria-label="campo" />
+        </form>
+      </FormPanel>
+    );
+    return container.querySelector("[data-form-panel-body]") as HTMLElement;
+  }
+
+  it("o painel nunca passa da janela e não rola por inteiro", () => {
+    const cls = corpo().className;
+    expect(cls).toMatch(/max-h-\[calc\(100dvh-/);
+    expect(cls).toContain("flex-col");
+    expect(cls).toContain("overflow-hidden");
+    expect(cls).not.toContain("overflow-auto");
+  });
+
+  it("título fora da área rolável; filhos dentro dela", () => {
+    const c = corpo();
+    const rolagem = c.querySelector("[data-form-panel-corpo]") as HTMLElement;
+    expect(rolagem).not.toBeNull();
+    expect(rolagem.className).toContain("overflow-y-auto");
+    expect(rolagem.className).toContain("min-h-0");
+    expect(rolagem.querySelector("input")).not.toBeNull();
+    const alca = c.querySelector("[data-form-panel-alca]") as HTMLElement;
+    expect(rolagem.contains(alca)).toBe(false);
+    expect(alca.className).toContain("shrink-0");
+  });
+});

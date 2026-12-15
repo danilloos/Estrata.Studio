@@ -49,6 +49,13 @@ export const ROLE_LABEL: Record<UserRole, string> = {
  */
 export const PAPEIS_VER_RELATORIOS = ["owner", "admin", "gestor", "operador", "leitor"] as const satisfies readonly UserRole[];
 
+/**
+ * "Registrar aplicação" (botão em /campo e action): papéis que registram na obra, além do admin do cliente.
+ * Paridade com `pode_registrar_aplicacao_obra_ids()` (migration 0187) em `lib/__tests__/registrar_aplicacao_paridade_sql.test.ts`.
+ * A decisão por obra é `podeRegistrarAplicacao` (lib/auth.ts). Só INSERT: editar e apagar seguem de quem escreve na obra.
+ */
+export const PAPEIS_REGISTRAR_APLICACAO = ["owner", "admin", "gestor", "operador", "apontador", "fiscal_usina"] as const satisfies readonly UserRole[];
+
 export function papelVeRelatorios(papel: string | null | undefined): boolean {
   return PAPEIS_VER_RELATORIOS.some((p) => p === papel);
 }
@@ -590,10 +597,13 @@ export type AuditoriaAcao = "INSERT" | "UPDATE" | "DELETE" | "EVENTO";
  * Tipos de evento de acesso da trilha — a MESMA lista de `registrar_evento_acesso` (0181; teste de paridade em
  * `lib/__tests__/evento_acesso_sql.test.ts`). Evento novo: tipo na função SQL, aqui e o rótulo abaixo.
  */
-export const EVENTOS_ACESSO = ["link_senha_gerado"] as const;
+export const EVENTOS_ACESSO = ["link_senha_gerado", "usuario_bloqueado", "usuario_desbloqueado", "convite_revogado"] as const;
 export type EventoAcesso = (typeof EVENTOS_ACESSO)[number];
 export const EVENTO_ACESSO_LABEL: Record<EventoAcesso, string> = {
   link_senha_gerado: "Link de nova senha gerado",
+  usuario_bloqueado: "Acesso do usuário bloqueado",
+  usuario_desbloqueado: "Acesso do usuário liberado",
+  convite_revogado: "Convite revogado",
 };
 
 /** O que a tela mostra de uma linha `EVENTO`: título legível, nome do alvo e justificativa (se houver). */

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
 
 /**
@@ -30,9 +30,35 @@ className?: string;
 
 export function TipBasic({ label, text, children, className }: TipBasicProps) {
 const [open, setOpen] = useState(false);
+// Posição do balão: padrão ACIMA e alinhado à esquerda. Dentro do corpo rolável de um
+// painel (`[data-form-panel-corpo]`) o que passa da borda de cima ou da direita é recortado,
+// então ao abrir ele mede o espaço e vira para baixo / para a direita quando não cabe.
+const raizRef = useRef<HTMLSpanElement>(null);
+const balaoRef = useRef<HTMLSpanElement>(null);
+const [abaixo, setAbaixo] = useState(false);
+const [pelaDireita, setPelaDireita] = useState(false);
+
+useLayoutEffect(() => {
+if (!open) return;
+const raiz = raizRef.current;
+if (!raiz) return;
+const limite = raiz.closest("[data-form-panel-corpo]");
+const lim = limite
+? limite.getBoundingClientRect()
+: ({ top: 0, bottom: window.innerHeight, right: window.innerWidth } as DOMRect);
+const t = raiz.getBoundingClientRect();
+const b = balaoRef.current?.getBoundingClientRect();
+const altura = (b?.height || 80) + 8;
+const largura = b?.width || 260;
+const acima = t.top - lim.top;
+const embaixo = lim.bottom - t.bottom;
+setAbaixo(acima < altura && embaixo > acima);
+setPelaDireita(t.left + largura > lim.right && t.right - largura >= 0);
+}, [open]);
 
 return (
 <span
+ref={raizRef}
 className={clsx(
 "relative inline-flex items-center gap-1 cursor-help",
 "border-b border-dotted border-lichen",
@@ -59,9 +85,12 @@ className={clsx(
 ?
 </span>
 <span
+ref={balaoRef}
 role="tooltip"
 className={clsx(
-"absolute left-0 bottom-[calc(100%+8px)]",
+"absolute",
+pelaDireita ? "right-0" : "left-0",
+abaixo ? "top-[calc(100%+8px)]" : "bottom-[calc(100%+8px)]",
 "min-w-[210px] max-w-[260px]",
 "bg-forest-ink text-parchment",
 "text-xs leading-normal font-normal",

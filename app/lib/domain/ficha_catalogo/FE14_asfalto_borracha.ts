@@ -51,6 +51,7 @@
  */
 
 import type { FichaSpec } from "./_types";
+import { comFaixas } from "./_faixas_campos";
 
 /** Status parciais que compõem `fe14_status` (T-227 S3d.2). */
 const FE14_STATUS = [
@@ -70,7 +71,7 @@ const FE14_STATUS = [
 // Catálogo FE14 — const única exportada
 // ----------------------------------------------------------------------------
 
-export const FE14_ASFALTO_BORRACHA: FichaSpec = {
+export const FE14_ASFALTO_BORRACHA: FichaSpec = comFaixas({
   fe_code: "FE14",
   familia: "ligantes",
   titulo: "Caracterização de Ligante Betuminoso — Asfalto-Borracha",
@@ -812,4 +813,4 @@ export const FE14_ASFALTO_BORRACHA: FichaSpec = {
     "fe14_status",
     "fe14_avaliados",
   ],
-};
+});

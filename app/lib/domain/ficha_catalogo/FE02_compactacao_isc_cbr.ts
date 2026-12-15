@@ -43,12 +43,13 @@
  */
 
 import type { FichaSpec } from "./_types";
+import { comFaixas } from "./_faixas_campos";
 
 // ----------------------------------------------------------------------------
 // Catálogo FE02 — const única exportada
 // ----------------------------------------------------------------------------
 
-export const FE02_COMPACTACAO_ISC_CBR: FichaSpec = {
+export const FE02_COMPACTACAO_ISC_CBR: FichaSpec = comFaixas({
   fe_code: "FE02",
   familia: "solos_agregados",
   titulo: "Compactação ISC/CBR e Expansão",
@@ -2740,4 +2741,4 @@ export const FE02_COMPACTACAO_ISC_CBR: FichaSpec = {
     "isc_cbr_status_contrato", // ISC ≥ limite da camada.
     "isc_expansao_status", // Expansão ≤ limite da camada.
   ],
-};
+});

@@ -667,6 +667,16 @@ export async function podeApontar(obraId?: string | null): Promise<boolean> {
 }
 
 /**
+ * 0187 (decisão do dono): "Registrar aplicação" (trecho + aplicação CBUQ) — administrador do cliente, ou
+ * owner/admin/gestor/operador/apontador/fiscal_usina da obra. Espelha `pode_registrar_aplicacao` (migration 0187);
+ * botão (/campo, /campo/aplicar) e action usam esta função. Só criar: editar e apagar seguem `podeEscrever`.
+ * Erro na RPC nega.
+ */
+export async function podeRegistrarAplicacao(obraId?: string | null): Promise<boolean> {
+  return podePorRpc("pode_registrar_aplicacao", obraId);
+}
+
+/**
  * T-250 fatia 6 (DECISÃO-90): conferir a descarga — encerrar a recusa na pista, resolver a pendência de
  * conferência (offline) e cancelar descarga — gestor da obra ou admin. Espelha `pode_conferir_descarga`
  * (migration 0143); botão e action usam esta função.
