@@ -33,7 +33,7 @@ import { fichaToBadgeStatus, FICHA_STATUS_TERMINAIS } from "./status";
 import type { FichaDecisaoRow } from "./decisao";
 import type { FichaFamilia } from "./schema";
 import { FICHA_CATALOG } from "@/lib/domain/ficha_catalogo";
-import { camposObrigatoriosVazios, getSpec } from "@/lib/domain/ficha_catalogo/_helpers";
+import { camposObrigatoriosVazios, getSpec, mensagemCompletude } from "@/lib/domain/ficha_catalogo/_helpers";
 
 /** Quantos rótulos de campo vazio cabem na mensagem de recusa da validação. */
 const MAX_CAMPOS_NA_MENSAGEM = 5;
@@ -642,11 +642,7 @@ export async function updateFichaStatus(
         )
       : [];
     if (vazios.length > 0) {
-      const nomes = vazios.slice(0, MAX_CAMPOS_NA_MENSAGEM).map((c) => c.label).join(", ");
-      const resto = vazios.length - MAX_CAMPOS_NA_MENSAGEM;
-      return {
-        error: `Faltam ${vazios.length} campos obrigatórios para validar: ${nomes}${resto > 0 ? ` e mais ${resto}` : ""}.`,
-      };
+      return { error: mensagemCompletude(spec!, vazios, MAX_CAMPOS_NA_MENSAGEM) };
     }
   }
 

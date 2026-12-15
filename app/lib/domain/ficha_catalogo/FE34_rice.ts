@@ -45,12 +45,13 @@
  */
 
 import type { FichaSpec, Formula } from "./_types";
+import { comFaixas } from "./_faixas_campos";
 
 // ----------------------------------------------------------------------------
 // Catálogo FE34 — const única exportada
 // ----------------------------------------------------------------------------
 
-export const FE34_RICE: FichaSpec = {
+export const FE34_RICE: FichaSpec = comFaixas({
   fe_code: "FE34",
   familia: "misturas_asfalticas",
   titulo: "Rice Test — Densidade Máxima Teórica",
@@ -353,7 +354,7 @@ export const FE34_RICE: FichaSpec = {
         "Corrigido em 2026-10 (T-182) — antes: gmm * 0.9971 / densidade_agua_T.",
     },
   ],
-};
+});
 
 // ----------------------------------------------------------------------------
 // Fábrica das 3 fórmulas gmm_det{k} (idênticas salvo o índice da determinação)

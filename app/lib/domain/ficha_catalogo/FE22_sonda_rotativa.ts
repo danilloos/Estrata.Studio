@@ -43,12 +43,13 @@
  */
 
 import type { FichaSpec } from "./_types";
+import { comFaixas } from "./_faixas_campos";
 
 // ----------------------------------------------------------------------------
 // Catálogo FE22 — const única exportada
 // ----------------------------------------------------------------------------
 
-export const FE22_SONDA_ROTATIVA: FichaSpec = {
+export const FE22_SONDA_ROTATIVA: FichaSpec = comFaixas({
   fe_code: "FE22",
   familia: "misturas_asfalticas",
   titulo: "Compactação por Sonda Rotativa",
@@ -539,4 +540,4 @@ export const FE22_SONDA_ROTATIVA: FichaSpec = {
         "gate de aceitação. Novo na T-187.",
     },
   ],
-};
+});

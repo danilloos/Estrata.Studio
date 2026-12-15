@@ -20,6 +20,7 @@
  */
 
 import type { EnsaioEtapa, EnsaioFamilia } from "@/lib/ensaio/status";
+import type { Faixa } from "./_grandezas";
 
 // ----------------------------------------------------------------------------
 // Familia e etapa (reusadas de ensaio/status.ts)
@@ -130,6 +131,16 @@ export interface Campo {
   readonly max?: number;
   readonly step?: number;
   readonly decimals?: number;
+  /**
+   * Grupo de grandeza (`_grandezas.ts`): traz o limite de BLOQUEIO (valor impossível, o
+   * servidor recusa) e a faixa de AVISO (fora do usual, grava e a tela pede conferência).
+   * Com `grandeza`, `min`/`max` não valem mais como bloqueio.
+   */
+  readonly grandeza?: string;
+  /** Sobrescreve o bloqueio do grupo (exceção justificada). */
+  readonly bloqueio?: Faixa;
+  /** Sobrescreve a faixa de aviso do grupo (ex.: limite de especificação antigo). */
+  readonly aviso?: Faixa;
   /** Regex (text): */
   readonly pattern?: string;
   /** Ajuda curta (hover, ≤120 chars). */
@@ -210,6 +221,10 @@ export interface LogRowColuna {
   readonly tipo: "text" | "number" | "time" | "date";
   readonly unidade?: string;
   readonly decimals?: number;
+  /** Grupo de grandeza dos limites (coluna `number` digitada). Ver `Campo.grandeza`. */
+  readonly grandeza?: string;
+  readonly bloqueio?: Faixa;
+  readonly aviso?: Faixa;
   /** Expressão `_safe_eval` calculada a partir da própria linha + atributos. */
   readonly formula_expr?: string;
   readonly formula_tex?: string;
@@ -278,6 +293,10 @@ export interface TableConfig {
    * - `table_replicates`: `values`
    */
   readonly sourceField?: string;
+  /** Grupo de grandeza padrão das células digitáveis da tabela. */
+  readonly grandeza?: string;
+  /** Grupo por célula: chave `"<col>.<row>"` (`table_replicates`); vence `grandeza`. */
+  readonly grandezas?: Readonly<Record<string, string>>;
 }
 
 // ----------------------------------------------------------------------------
@@ -413,6 +432,18 @@ export interface FichaSpec {
    * **T-40.B Phase 2b (2026-08-04).**
    */
   readonly outputs_principais?: readonly string[];
+  /**
+   * Ao VALIDAR (rascunho segue livre), exige ao menos um grupo completo. Cada grupo é uma lista de
+   * campos de `resultado_bruto`: número = preenchido; tabela de registros = ao menos uma linha com
+   * todas as colunas de entrada preenchidas. Os demais grupos continuam opcionais.
+   */
+  readonly gruposCompletos?: {
+    /** Nome do que falta, na lista de campos faltantes. */
+    readonly rotulo: string;
+    /** Frase completa quando é a única coisa que falta ("Para validar, preencha ..."). */
+    readonly mensagem: string;
+    readonly grupos: readonly (readonly string[])[];
+  };
 }
 
 // ----------------------------------------------------------------------------

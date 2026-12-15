@@ -4,6 +4,7 @@ import { useRef, type KeyboardEvent } from "react";
 import clsx from "clsx";
 import type { Campo } from "@/lib/domain/ficha_catalogo/_types";
 import { NumeroInput } from "@/components/fichas/NumeroInput";
+import { limitesDe } from "@/lib/domain/ficha_catalogo/_faixas";
 import {
   inputCls,
   tipoToInputType,
@@ -150,7 +151,7 @@ export function GradeCell({
 
   // T-197: número é texto pt-BR com rascunho (`NumeroInput`), não
   // `type="number"` — o navegador em pt-BR gravava "1.234,5" como 1,2345.
-  // Faixa (min/max) e casas decimais seguem validadas no servidor.
+  // O bloqueio e o aviso de faixa aparecem no campo (`limites`); o servidor recusa só o bloqueio.
   if (campo.tipo === "number") {
     return (
       <NumeroInput
@@ -161,6 +162,7 @@ export function GradeCell({
         tabIndex={tabIndex}
         disabled={isLocked}
         placeholder={campo.placeholder}
+        limites={limitesDe(campo)}
         value={typeof value === "number" ? value : null}
         casas={isLocked ? campo.decimals : undefined}
         readOnly={isCurrent && !isEditing}

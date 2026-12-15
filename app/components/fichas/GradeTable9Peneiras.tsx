@@ -35,6 +35,7 @@ import { clsx } from "clsx";
 import { useCallback } from "react";
 import type { Campo, TableConfig } from "@/lib/domain/ficha_catalogo/_types";
 import { NumeroInput } from "./NumeroInput";
+import { limitesDaCelula } from "@/lib/domain/ficha_catalogo/_faixas";
 import {
 useFillHandle,
 cellsInRange,
@@ -232,9 +233,10 @@ className="sticky left-0 z-10 bg-paper px-3 py-1.5 text-left font-medium text-fo
 </th>
 {/* % Retida input + fill handle */}
 <td className="px-2 py-1 text-right relative">
-<div className="flex items-center justify-end gap-0.5">
+<div className="flex flex-wrap items-center justify-end gap-0.5">
 <NumeroInput
 disabled={isReadOnly}
+limites={limitesDaCelula(campo, null, rowCode)}
 value={retida ?? null}
 onValor={(n) => onChange(rowCode, n)}
 data-testid={`grade-table-9peneiras-input-${rowCode}`}

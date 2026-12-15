@@ -27,6 +27,7 @@
  */
 
 import type { FichaSpec } from "./_types";
+import { comFaixas } from "./_faixas_campos";
 
 // T-187 Task 13 — SPECS §Qualidade-Formulas-R3 §7 (Ruling R3-6).
 // Validações leem `all_values` (entradas + aliases `fc_cpN_*` da tabela;
@@ -79,7 +80,7 @@ function idadeDentroDaTolerancia(
   return Math.abs(horas - idade * HORAS_POR_DIA) <= tolH;
 }
 
-export const FE07_COMPRESSAO_AXIAL: FichaSpec = {
+export const FE07_COMPRESSAO_AXIAL: FichaSpec = comFaixas({
   fe_code: "FE07",
   familia: "concreto_portland",
   titulo: "Resistência à Compressão Axial de CPs Cilíndricos",
@@ -414,4 +415,4 @@ export const FE07_COMPRESSAO_AXIAL: FichaSpec = {
     "fc_tensao_adotada_mpa",
     "fck_atendido",
   ],
-};
+});

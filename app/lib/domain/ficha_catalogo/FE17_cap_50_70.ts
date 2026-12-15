@@ -41,6 +41,7 @@
  */
 
 import type { FichaSpec } from "./_types";
+import { comFaixas } from "./_faixas_campos";
 
 /** Status parciais que compõem `fe17_status` (T-227 S3d.2). */
 const FE17_STATUS = [
@@ -854,7 +855,7 @@ const FORMULAS_CAP_30_45 = FE17_BASE.formulas
     nota: f.nota === undefined ? undefined : trocarTexto(f.nota),
   }));
 
-export const FE17_CAP_50_70: FichaSpec = {
+export const FE17_CAP_50_70: FichaSpec = comFaixas({
   ...FE17_BASE,
   variantes: [{ code: "cap_30_45", label: "CAP 30/45", overrides: { formulas: FORMULAS_CAP_30_45 } }],
-};
+});
