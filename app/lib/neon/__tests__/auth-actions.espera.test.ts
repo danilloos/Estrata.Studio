@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * Espera crescente por e-mail (migration 0188) e login com o serviço de login fora do ar, vistos pela action.
- * Regras: durante a espera a senha NÃO é conferida (o serviço de login nem é chamado); senha errada soma uma falha;
- * entrada, troca e redefinição de senha zeram; "esqueci a senha" e a redefinição nunca são barradas pela espera;
+ * Espera crescente por conta e lugar (migration 0188) e login com o serviço de login fora do ar, vistos pela action.
+ * Regras: a espera vale para o par (e-mail, IP de quem chama); durante a espera a senha NÃO é conferida (o serviço de
+ * login nem é chamado); senha errada soma uma falha daquele par; entrar registra o lugar e zera o par; troca e
+ * redefinição de senha zeram a conta toda; "esqueci a senha" e a redefinição nunca são barradas pela espera;
  * serviço de login fora do ar não conta como senha errada.
  */
 
@@ -16,6 +17,7 @@ const m = vi.hoisted(() => ({
   bloqueada: vi.fn().mockResolvedValue(false),
   restante: vi.fn().mockResolvedValue(0),
   falha: vi.fn().mockResolvedValue(0),
+  sucesso: vi.fn().mockResolvedValue(undefined),
   zerar: vi.fn().mockResolvedValue(undefined),
   buscarUsuario: vi.fn(),
   emitirToken: vi.fn(),
@@ -31,7 +33,8 @@ vi.mock("../espera-login", async () => {
     ...real,
     esperaLoginRestanteS: m.restante,
     registrarFalhaDeSenha: m.falha,
-    zerarEsperaLogin: m.zerar,
+    registrarSucessoDeLogin: m.sucesso,
+    zerarEsperaDaConta: m.zerar,
   };
 });
 vi.mock("../usuarios", () => ({
@@ -85,7 +88,8 @@ describe("entrarAction — espera crescente", () => {
     expect(r).toEqual({ ok: false, error: "Muitas tentativas. Tente de novo em 5 segundos.", esperaS: 5 });
     expect(m.signInEmail).not.toHaveBeenCalled();
     expect(m.falha).not.toHaveBeenCalled();
-    expect(m.restante).toHaveBeenCalledWith("ana@exemplo.com.br");
+    // a espera é do par (e-mail, lugar): o IP de quem chama vai junto
+    expect(m.restante).toHaveBeenCalledWith("ana@exemplo.com.br", "200.1.1.1");
   });
 
   it("espera em minutos, arredondada para cima, sem número de tentativas na frase", async () => {
@@ -102,7 +106,7 @@ describe("entrarAction — espera crescente", () => {
     const r = await entrarAction("Ana@Exemplo.com.br", "errada");
 
     expect(r).toEqual({ ok: false, error: "E-mail ou senha incorretos." });
-    expect(m.falha).toHaveBeenCalledWith("ana@exemplo.com.br");
+    expect(m.falha).toHaveBeenCalledWith("ana@exemplo.com.br", "200.1.1.1");
   });
 
   it("senha errada que dispara a espera: mesma frase de sempre mais o tempo, e o tempo vai à tela", async () => {
@@ -124,14 +128,25 @@ describe("entrarAction — espera crescente", () => {
     expect(a).toEqual(b);
   });
 
-  it("entrou: zera a espera do e-mail e não soma falha", async () => {
+  it("entrou: registra o lugar como conhecido e zera o par (e-mail, lugar); não soma falha nem zera a conta toda", async () => {
     m.signInEmail.mockResolvedValue({ ok: true, sessionToken: "t", user: { id: "u1", email: "ana@exemplo.com.br" } });
 
     const r = await entrarAction("Ana@Exemplo.com.br", "certa");
 
     expect(r).toMatchObject({ ok: true });
-    expect(m.zerar).toHaveBeenCalledWith("ana@exemplo.com.br");
+    expect(m.sucesso).toHaveBeenCalledWith("ana@exemplo.com.br", "200.1.1.1");
     expect(m.falha).not.toHaveBeenCalled();
+    expect(m.zerar).not.toHaveBeenCalled();
+  });
+
+  it("modo cauteloso é invisível: a resposta é a mesma frase e o mesmo formato, o que muda é só o tempo", async () => {
+    m.signInEmail.mockResolvedValue(SENHA_ERRADA);
+    m.falha.mockResolvedValue(900);
+
+    const r = await entrarAction("ana@exemplo.com.br", "errada");
+
+    expect(r).toEqual({ ok: false, error: "E-mail ou senha incorretos. Tente de novo em 15 minutos.", esperaS: 900 });
+    expect(JSON.stringify(r)).not.toMatch(/caut|conta|lugar|origem|suspeit/i);
   });
 
   it("acesso bloqueado pelo administrador (403) não é senha errada: não soma falha", async () => {
@@ -164,6 +179,7 @@ describe("entrarAction — serviço de login fora do ar (não é senha errada)",
 
     expect(r).toEqual({ ok: false, error: MSG });
     expect(m.falha).not.toHaveBeenCalled();
+    expect(m.sucesso).not.toHaveBeenCalled();
     expect(m.zerar).not.toHaveBeenCalled();
   });
 
@@ -189,7 +205,7 @@ describe("recuperar e redefinir senha — nunca barrados pela espera, e concluir
     await vi.waitFor(() => expect(m.buscarUsuario).toHaveBeenCalledWith("ana@exemplo.com.br"));
   });
 
-  it("redefinir com o link: com a espera no teto a redefinição acontece e a espera do e-mail é zerada", async () => {
+  it("redefinir com o link: com a espera no teto a redefinição acontece e a conta toda (todos os lugares e o modo cauteloso) é zerada", async () => {
     m.restante.mockResolvedValue(900);
     m.sqlRows = [{ id: "u1", email: "Ana@exemplo.com.br", tinha_senha: true }];
     m.resetPassword.mockResolvedValue({ ok: true });
@@ -199,8 +215,9 @@ describe("recuperar e redefinir senha — nunca barrados pela espera, e concluir
 
     expect(r).toEqual({ ok: true });
     expect(m.restante).not.toHaveBeenCalled();
-    // `zerarEsperaLogin` normaliza (minúsculas, sem espaços) por dentro; aqui só importa o e-mail certo.
+    // `zerarEsperaDaConta` normaliza (minúsculas, sem espaços) por dentro; aqui só importa o e-mail certo.
     expect(m.zerar).toHaveBeenCalledWith("Ana@exemplo.com.br");
+    expect(m.sucesso).not.toHaveBeenCalled();
   });
 
   it("redefinição que o serviço de login recusa NÃO zera a espera", async () => {

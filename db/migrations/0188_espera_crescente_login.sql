@@ -1,32 +1,66 @@
--- 0188_espera_crescente_login: espera que cresce a cada senha errada seguida, por e-mail. Sem bloqueio de conta.
+-- 0188_espera_crescente_login: espera que cresce a cada senha errada seguida, por conta E POR LUGAR de origem, com teto
+-- diário por conta. Sem bloqueio de conta: toda espera tem fim (no máximo 15 minutos).
 --
 -- Hoje o limite é de 10 tentativas por minuto por e-mail (e 30 por IP): quem testa senha de uma conta ainda faz
--- cerca de 14 mil tentativas por dia. Esta migration acrescenta uma espera por e-mail que cresce a cada senha
--- errada seguida e nunca passa de 15 minutos (nada de bloqueio permanente).
+-- cerca de 14 mil tentativas por dia. Esta migration conta os erros por PAR (conta, lugar): quem erra de propósito é
+-- barrado no lugar dele e o dono da conta, de outro lugar, entra normalmente.
 --
--- Curva (segundos de espera depois da N-ésima falha seguida): 1 a 3 = 0; 4 = 5; 5 = 15; 6 = 30; 7 = 60;
--- 8 = 120; 9 = 300; 10 em diante = 900. Esquece sozinha: sem falha há mais de 24 h, a contagem recomeça.
+-- Curva por par (segundos de espera depois da N-ésima falha seguida): 1 a 3 = 0; 4 = 5; 5 = 15; 6 = 30; 7 = 60;
+-- 8 = 120; 9 = 300; 10 em diante = 900. Esquece sozinha: par sem falha há mais de 24 h recomeça do zero.
 --
--- Regras de uso (quem chama é o aplicativo, com a conexão do dono; nenhum papel da API chama):
---   espera_login_restante(email) — só lê. Segundos que faltam para a próxima tentativa valer (0 = livre).
---   espera_login_falha(email)    — a senha estava errada: soma uma falha e devolve a nova espera em segundos.
---   espera_login_zerar(email)    — entrou com sucesso ou concluiu troca/redefinição de senha: apaga a espera.
--- A chave é o hash do e-mail em minúsculas e sem espaços nas pontas: a tabela não guarda o e-mail em claro e
--- não consulta usuário nenhum, então e-mail cadastrado e e-mail inexistente têm exatamente a mesma espera.
--- Teste: C790 a C795 de db/tests/rls_isolation_test.sql.
+-- Teto diário por conta: 50 falhas na janela de 24 h, somando todos os lugares, ligam o "modo cauteloso" da conta, que
+-- dura 24 h a contar da última falha. Nele, um lugar SEM sucesso nessa conta nos últimos 30 dias espera 900 s depois de
+-- cada falha; lugar que já entrou com sucesso há menos de 30 dias segue a curva normal.
+--
+-- Quem chama é o aplicativo (conexão do dono; nenhum papel da API chama). As chaves são hashes opacos calculados pelo
+-- aplicativo (HMAC com o segredo que já protege o e-mail das contas canceladas): nenhuma tabela guarda e-mail nem IP
+-- em claro, e nenhuma função consulta usuário, então conta cadastrada e inexistente têm exatamente a mesma história.
+--   espera_login_restante(conta, lugar)  — só lê. Segundos que faltam para a próxima tentativa daquele par valer.
+--   espera_login_falha(conta, lugar)     — a senha estava errada: soma a falha e devolve a nova espera do par.
+--   espera_login_sucesso(conta, lugar)   — entrou: zera o par e guarda o lugar como conhecido (30 dias).
+--   espera_login_zerar_conta(conta)      — troca/redefinição de senha concluída: zera todos os pares e o modo cauteloso
+--                                          (os lugares conhecidos ficam).
+-- Cada chamada que escreve apaga, em lote pequeno (até 20 linhas por tabela), o que já venceu: as tabelas não crescem
+-- sem fim e nenhuma chamada paga uma limpeza grande.
+-- Teste: C790 a C802 de db/tests/rls_isolation_test.sql.
 
 create table public.espera_login (
-  chave        text primary key,
+  conta        text not null,
+  lugar        text not null,
   falhas       integer not null check (falhas >= 1),
   ultima_falha timestamptz not null,
-  liberar_em   timestamptz not null
+  liberar_em   timestamptz not null,
+  primary key (conta, lugar)
 );
+create index espera_login_ultima_falha_idx on public.espera_login (ultima_falha);
+
+create table public.espera_login_conta (
+  conta         text primary key,
+  falhas        integer not null check (falhas >= 1),
+  desde         timestamptz not null,
+  cauteloso_ate timestamptz
+);
+create index espera_login_conta_desde_idx on public.espera_login_conta (desde);
+
+create table public.espera_login_lugar (
+  conta          text not null,
+  lugar          text not null,
+  ultimo_sucesso timestamptz not null,
+  primary key (conta, lugar)
+);
+create index espera_login_lugar_sucesso_idx on public.espera_login_lugar (ultimo_sucesso);
 
 alter table public.espera_login enable row level security;
-revoke all on table public.espera_login from public, anon, authenticated;
+alter table public.espera_login_conta enable row level security;
+alter table public.espera_login_lugar enable row level security;
+revoke all on table public.espera_login, public.espera_login_conta, public.espera_login_lugar from public, anon, authenticated;
 
 comment on table public.espera_login is
-  'Espera crescente por e-mail nas tentativas de senha (0188). Chave = hash do e-mail. Só o aplicativo (dono) acessa.';
+  'Espera crescente por par (conta, lugar) nas tentativas de senha (0188). Chaves são hashes. Só o aplicativo (dono) acessa.';
+comment on table public.espera_login_conta is
+  'Falhas de senha por conta em janela de 24 h e fim do modo cauteloso (0188). Chave é hash.';
+comment on table public.espera_login_lugar is
+  'Lugares onde a conta entrou com sucesso nos últimos 30 dias (0188). Só hash do lugar e a data; nunca IP em claro.';
 
 -- Espera em segundos depois da N-ésima falha seguida. Função pura (a curva fica num só lugar).
 create function public.espera_login_curva(p_falhas integer) returns integer
@@ -45,57 +79,106 @@ create function public.espera_login_curva(p_falhas integer) returns integer
   end
 $$;
 
-create function public.espera_login_chave(p_email text) returns text
-    language sql immutable
-    set search_path to 'public'
-    as $$
-  select encode(sha256(convert_to(lower(btrim(coalesce(p_email, ''))), 'UTF8')), 'hex')
-$$;
-
-create function public.espera_login_restante(p_email text) returns integer
+create function public.espera_login_restante(p_conta text, p_lugar text) returns integer
     language sql stable security definer
     set search_path to 'public'
     as $$
   select coalesce(
     (select greatest(0, ceil(extract(epoch from (e.liberar_em - now())))::integer)
        from public.espera_login e
-      where e.chave = public.espera_login_chave(p_email)
+      where e.conta = p_conta and e.lugar = p_lugar
         and e.ultima_falha > now() - interval '24 hours'),
     0)
 $$;
 
-create function public.espera_login_falha(p_email text) returns integer
+-- Apaga o que venceu, em lote pequeno. Chamada só por dentro das funções que escrevem.
+create function public.espera_login_limpar() returns void
+    language plpgsql volatile security definer
+    set search_path to 'public'
+    as $$
+begin
+  delete from public.espera_login where ctid in (
+    select ctid from public.espera_login where ultima_falha < now() - interval '24 hours' limit 20);
+  delete from public.espera_login_conta where ctid in (
+    select ctid from public.espera_login_conta
+     where desde < now() - interval '24 hours' and (cauteloso_ate is null or cauteloso_ate < now()) limit 20);
+  delete from public.espera_login_lugar where ctid in (
+    select ctid from public.espera_login_lugar where ultimo_sucesso < now() - interval '30 days' limit 20);
+end
+$$;
+
+create function public.espera_login_falha(p_conta text, p_lugar text) returns integer
     language plpgsql volatile security definer
     set search_path to 'public'
     as $$
 declare
+  c_teto_diario constant integer := 50;
+  v_falhas_conta integer;
+  v_cauteloso boolean;
+  v_conhecido boolean;
+  v_falhas_par integer;
   v_espera integer;
 begin
-  insert into public.espera_login as e (chave, falhas, ultima_falha, liberar_em)
-  values (public.espera_login_chave(p_email), 1, now(), now() + make_interval(secs => public.espera_login_curva(1)))
-  on conflict (chave) do update
+  -- Teto diário da conta, somando todos os lugares (janela de 24 h desde a primeira falha da janela).
+  insert into public.espera_login_conta as c (conta, falhas, desde)
+  values (p_conta, 1, now())
+  on conflict (conta) do update
+     set falhas = case when c.desde <= now() - interval '24 hours' then 1 else least(c.falhas + 1, 100000) end,
+         desde  = case when c.desde <= now() - interval '24 hours' then now() else c.desde end
+  returning c.falhas into v_falhas_conta;
+
+  update public.espera_login_conta
+     set cauteloso_ate = now() + interval '24 hours'
+   where conta = p_conta and (v_falhas_conta >= c_teto_diario or cauteloso_ate > now());
+
+  select coalesce(cauteloso_ate > now(), false) into v_cauteloso from public.espera_login_conta where conta = p_conta;
+
+  select exists (
+    select 1 from public.espera_login_lugar l
+     where l.conta = p_conta and l.lugar = p_lugar and l.ultimo_sucesso > now() - interval '30 days'
+  ) into v_conhecido;
+
+  -- Par (conta, lugar).
+  insert into public.espera_login as e (conta, lugar, falhas, ultima_falha, liberar_em)
+  values (p_conta, p_lugar, 1, now(), now())
+  on conflict (conta, lugar) do update
      set falhas = case when e.ultima_falha <= now() - interval '24 hours' then 1 else least(e.falhas + 1, 1000) end,
-         ultima_falha = now(),
-         liberar_em = now() + make_interval(secs => public.espera_login_curva(
-           case when e.ultima_falha <= now() - interval '24 hours' then 1 else least(e.falhas + 1, 1000) end))
-  returning public.espera_login_curva(e.falhas) into v_espera;
+         ultima_falha = now()
+  returning e.falhas into v_falhas_par;
 
-  if random() < 0.01 then
-    delete from public.espera_login where ultima_falha < now() - interval '24 hours';
-  end if;
+  v_espera := case when v_cauteloso and not v_conhecido then 900 else public.espera_login_curva(v_falhas_par) end;
 
+  update public.espera_login
+     set liberar_em = now() + make_interval(secs => v_espera)
+   where conta = p_conta and lugar = p_lugar;
+
+  perform public.espera_login_limpar();
   return v_espera;
 end
 $$;
 
-create function public.espera_login_zerar(p_email text) returns void
+create function public.espera_login_sucesso(p_conta text, p_lugar text) returns void
+    language plpgsql volatile security definer
+    set search_path to 'public'
+    as $$
+begin
+  delete from public.espera_login where conta = p_conta and lugar = p_lugar;
+  insert into public.espera_login_lugar as l (conta, lugar, ultimo_sucesso)
+  values (p_conta, p_lugar, now())
+  on conflict (conta, lugar) do update set ultimo_sucesso = now();
+  perform public.espera_login_limpar();
+end
+$$;
+
+create function public.espera_login_zerar_conta(p_conta text) returns void
     language sql volatile security definer
     set search_path to 'public'
     as $$
-  delete from public.espera_login where chave = public.espera_login_chave(p_email)
+  with pares as (delete from public.espera_login where conta = p_conta)
+  delete from public.espera_login_conta where conta = p_conta
 $$;
 
--- Tabela interna do aplicativo, sem tenant_id (como `limite_tentativa`): entra na lista de exceções da trava de leitor.
+-- Tabelas internas do aplicativo, sem tenant_id (como `limite_tentativa`): entram na lista de exceções da trava de leitor.
 create or replace function public.leitor_sem_escrita_excecoes() returns text[]
     language sql immutable
     as $$
@@ -103,12 +186,13 @@ create or replace function public.leitor_sem_escrita_excecoes() returns text[]
     'app_user', 'auditoria', 'ficha_en_saio_versao', 'conta_cancelada',
     'platform_admin', 'obra_nome_backup_t210', 'obra_nome_backup_t211', 'obra_nome_backup_t282',
     'spatial_ref_sys',
-    'limite_tentativa', 'espera_login'
+    'limite_tentativa', 'espera_login', 'espera_login_conta', 'espera_login_lugar'
   ]::text[]
 $$;
 
 revoke all on function public.espera_login_curva(integer) from public, anon, authenticated;
-revoke all on function public.espera_login_chave(text) from public, anon, authenticated;
-revoke all on function public.espera_login_restante(text) from public, anon, authenticated;
-revoke all on function public.espera_login_falha(text) from public, anon, authenticated;
-revoke all on function public.espera_login_zerar(text) from public, anon, authenticated;
+revoke all on function public.espera_login_restante(text, text) from public, anon, authenticated;
+revoke all on function public.espera_login_limpar() from public, anon, authenticated;
+revoke all on function public.espera_login_falha(text, text) from public, anon, authenticated;
+revoke all on function public.espera_login_sucesso(text, text) from public, anon, authenticated;
+revoke all on function public.espera_login_zerar_conta(text) from public, anon, authenticated;

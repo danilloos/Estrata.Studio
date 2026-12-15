@@ -18,7 +18,13 @@ import {
   signInEmail,
 } from "./auth-client";
 import { gravarSessao } from "./gravar-sessao";
-import { esperaLoginRestanteS, fraseDeEspera, registrarFalhaDeSenha, zerarEsperaLogin } from "./espera-login";
+import {
+  esperaLoginRestanteS,
+  fraseDeEspera,
+  registrarFalhaDeSenha,
+  registrarSucessoDeLogin,
+  zerarEsperaDaConta,
+} from "./espera-login";
 import { ipDoCliente, tentativaBloqueada, type RegraTentativa } from "./tentativas";
 import { APP_SESSION_COOKIE } from "./session";
 import {
@@ -93,9 +99,11 @@ export async function entrarAction(email: string, password: string): Promise<Ent
     return { ok: false, error: "Muitas tentativas. Aguarde um minuto e tente de novo." };
   }
 
-  // Espera crescente por e-mail (0188). Durante a espera a senha NÃO é conferida: o serviço de login nem é
-  // chamado e a espera não cresce. Mesma resposta para e-mail cadastrado e inexistente (o contador não consulta usuário).
-  const espera = await esperaLoginRestanteS(emailChave);
+  // Espera crescente por conta e lugar (0188): o lugar é o IP de quem chama. Durante a espera a senha NÃO é conferida:
+  // o serviço de login nem é chamado e a espera não cresce. Mesma resposta para e-mail cadastrado e inexistente (o
+  // contador não consulta usuário) e para qualquer estado interno da conta: a frase é sempre a mesma.
+  const ip = await ipDoCliente();
+  const espera = await esperaLoginRestanteS(emailChave, ip);
   if (espera > 0) {
     return { ok: false, error: `Muitas tentativas. ${fraseDeEspera(espera)}`, esperaS: espera };
   }
@@ -111,7 +119,7 @@ export async function entrarAction(email: string, password: string): Promise<Ent
   if (!r.ok) {
     if (r.status === 403) return { ok: false, error: "Seu acesso está bloqueado. Fale com o administrador." };
     if (r.status === 401 || r.status === 400) {
-      const proxima = await registrarFalhaDeSenha(emailChave);
+      const proxima = await registrarFalhaDeSenha(emailChave, ip);
       return proxima > 0
         ? { ok: false, error: `E-mail ou senha incorretos. ${fraseDeEspera(proxima)}`, esperaS: proxima }
         : { ok: false, error: "E-mail ou senha incorretos." };
@@ -124,7 +132,7 @@ export async function entrarAction(email: string, password: string): Promise<Ent
     return { ok: false, error: "Não foi possível entrar agora. Tente novamente." };
   }
   await gravarSessao(r.sessionToken);
-  await zerarEsperaLogin(emailChave);
+  await registrarSucessoDeLogin(emailChave, ip);
 
   // T-209 (D2, §12): todo login do Master Admin começa pela escolha de cliente.
   // O cliente assumido vive num cookie POR NAVEGADOR (`pavicycle_cliente_assumido`),
@@ -254,8 +262,8 @@ export async function definirSenhaComTokenAction(
   }
 
   if (alvo.tinha_senha) void notificarSenhaAlterada({ email: alvo.email as string });
-  // Redefinir concluída zera a espera do e-mail (a redefinição em si nunca é barrada pela espera).
-  await zerarEsperaLogin(alvo.email as string);
+  // Redefinir concluída zera a conta toda: todos os lugares e o modo cauteloso (a redefinição em si nunca é barrada).
+  await zerarEsperaDaConta(alvo.email as string);
 
   const login = await signInEmail(alvo.email as string, novaSenha);
   if (login.ok) await gravarSessao(login.sessionToken);
@@ -290,7 +298,7 @@ export async function trocarSenhaAction(senhaAtual: string, novaSenha: string): 
   const usuario = await getSessionUser(r.novaSessao ?? sessionToken).catch(() => null);
   if (usuario?.email) {
     void notificarSenhaAlterada({ email: usuario.email });
-    await zerarEsperaLogin(usuario.email);
+    await zerarEsperaDaConta(usuario.email);
   } else logger.warn("[auth] trocarSenhaAction: sem e-mail na sessão — aviso de senha alterada não enviado");
   return { ok: true };
 }

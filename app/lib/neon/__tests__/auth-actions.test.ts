@@ -30,7 +30,8 @@ vi.mock("../tentativas", () => ({
 vi.mock("../espera-login", () => ({
   esperaLoginRestanteS: async () => 0,
   registrarFalhaDeSenha: async () => 0,
-  zerarEsperaLogin: async () => undefined,
+  registrarSucessoDeLogin: async () => undefined,
+  zerarEsperaDaConta: async () => undefined,
   fraseDeEspera: () => "",
 }));
 vi.mock("../usuarios", () => ({
