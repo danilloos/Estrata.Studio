@@ -112,6 +112,31 @@ export async function getJwt(sessionToken: string): Promise<string | null> {
   return body.token ?? null;
 }
 
+export type RenovacaoJwt = { estado: "ok"; jwt: string } | { estado: "recusado" } | { estado: "indisponivel" };
+
+const RENOVACAO_TIMEOUT_MS = 5000;
+
+/**
+ * Renova o JWT separando recusa de indisponibilidade. Só 401/403 (ou 200 sem token) dizem que a sessão acabou.
+ * 5xx, 429, outro status, exceção de rede, tempo esgotado ou corpo ilegível NÃO dizem nada sobre a sessão: o
+ * chamador não pode apagar cookie nem tratar o usuário como deslogado.
+ */
+export async function renovarJwt(sessionToken: string): Promise<RenovacaoJwt> {
+  try {
+    const res = await fetch(`${baseUrl()}/token`, {
+      headers: headers(sessionToken),
+      cache: "no-store",
+      signal: AbortSignal.timeout(RENOVACAO_TIMEOUT_MS),
+    });
+    if (res.status === 401 || res.status === 403) return { estado: "recusado" };
+    if (!res.ok) return { estado: "indisponivel" };
+    const body = (await res.json()) as { token?: string };
+    return body.token ? { estado: "ok", jwt: body.token } : { estado: "recusado" };
+  } catch {
+    return { estado: "indisponivel" };
+  }
+}
+
 export async function signOut(sessionToken: string): Promise<void> {
   await post("/sign-out", {}, sessionToken).catch(() => undefined);
 }

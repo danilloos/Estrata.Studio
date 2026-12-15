@@ -44,6 +44,19 @@ export interface PontoSerie {
   foraControle: boolean;
 }
 
+/**
+ * Menor número de resultados para a carta de controle: o desvio amostral divide por (n − 1),
+ * então com 1 resultado não há σ e os limites de controle não existem.
+ */
+export const MIN_AMOSTRAS_CEP = 2;
+
+/**
+ * Abaixo deste número de resultados os limites de controle são só provisórios: o σ sai da própria série,
+ * então com poucos resultados um ponto estranho infla a média e o desvio e a regra dos 3σ quase não dispara
+ * (com n ≤ 10 é impossível). A regra dos 3σ fica como está (decisão do dono); a tela avisa.
+ */
+export const MIN_AMOSTRAS_LIMITES_FIRMES = 20;
+
 // ----------------------------------------------------------------------------
 // Índices de capacidade (Cp, Cpk)
 // ----------------------------------------------------------------------------

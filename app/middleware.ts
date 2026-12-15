@@ -156,9 +156,12 @@ export async function middleware(req: NextRequest) {
   const sessao = sessionToken
     ? await jwtDaSessao(sessionToken, req.cookies.get(APP_JWT_COOKIE)?.value)
     : null;
-  const user = sessao ? await verificarJwt(sessao.jwt) : null;
-  const jwtRenovado = user && sessao?.renovado ? sessao.jwt : null;
-  const sessaoMorta = Boolean(sessionToken) && !user;
+  // Serviço de login fora do ar na hora de renovar (5xx, tempo esgotado, exceção) e sem token que ainda valha:
+  // nem sessão nem "deslogado". Não apaga cookie e nada protegido é servido (503 abaixo).
+  const loginIndisponivel = Boolean(sessao && "indisponivel" in sessao);
+  const user = sessao && "jwt" in sessao ? await verificarJwt(sessao.jwt) : null;
+  const jwtRenovado = user && sessao && "jwt" in sessao && sessao.renovado ? sessao.jwt : null;
+  const sessaoMorta = Boolean(sessionToken) && !user && !loginIndisponivel;
 
   // Server Components deste request leem o JWT novo pelo header de cookie.
   if (jwtRenovado) {
@@ -177,6 +180,16 @@ export async function middleware(req: NextRequest) {
       }));
   }
   if (sessaoMorta) limparCookiesDeSessao(req, res);
+
+  const isPublic = PUBLIC_PATHS.has(pathname) || ehTicketPublicoDeCarga(pathname) || ehPoliticaPublicaDeCliente(pathname);
+
+  if (loginIndisponivel && !isPublic) {
+    return new NextResponse(
+      "<!doctype html><html lang=\"pt-BR\"><meta charset=\"utf-8\"><title>Indisponível por instantes</title>" +
+        "<p>O serviço de login está indisponível por instantes. Aguarde alguns segundos e atualize a página. Sua sessão foi mantida.</p></html>",
+      { status: 503, headers: { "Content-Type": "text/html; charset=utf-8", "Retry-After": "5", "Cache-Control": "no-store" } }
+    );
+  }
 
   // Timeout por inatividade (1h) — antes de qualquer decisão de rota, para
   // que uma sessão vencida não seja tratada como logada em nenhum ramo.
@@ -234,8 +247,6 @@ export async function middleware(req: NextRequest) {
     }
     return carimbarAtividade(NextResponse.redirect(dest));
   }
-
-  const isPublic = PUBLIC_PATHS.has(pathname) || ehTicketPublicoDeCarga(pathname) || ehPoliticaPublicaDeCliente(pathname);
 
   // (a) Rota protegida (não-pública) sem sessão → /login
   if (!isPublic && !user) {

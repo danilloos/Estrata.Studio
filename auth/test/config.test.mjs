@@ -31,8 +31,18 @@ test("configuração mínima válida: padrões", () => {
     jwksEsperaMs: 500,
     rotacaoDias: 90,
     gracaDias: 2,
+    jwtValidadeS: 300,
     nivelLog: "info",
   });
+});
+
+test("validade do token de acesso: padrão 300 s, aceita de 120 a 900, recusa o resto", () => {
+  assert.equal(lerConfig({ ...BASE, AUTH_JWT_VALIDADE_S: "120" }).config.jwtValidadeS, 120);
+  assert.equal(lerConfig({ ...BASE, AUTH_JWT_VALIDADE_S: "900" }).config.jwtValidadeS, 900);
+  assert.equal(lerConfig({ ...BASE, AUTH_JWT_VALIDADE_S: "600" }).config.jwtValidadeS, 600);
+  for (const ruim of ["119", "901", "0", "-5", "5m", "abc", "300.5"]) {
+    assert.match(erros({ ...BASE, AUTH_JWT_VALIDADE_S: ruim }), /AUTH_JWT_VALIDADE_S/, ruim);
+  }
 });
 
 test("sem segredo: recusa e diz o nome da variável", () => {

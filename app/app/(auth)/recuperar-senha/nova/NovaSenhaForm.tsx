@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { restaurarContaComTokenAction } from "@/lib/conta/actions";
 import { definirSenhaComTokenAction, linkSenhaValidoAction } from "@/lib/neon/auth-actions";
@@ -51,6 +51,10 @@ export function NovaSenhaForm({
   const [sucesso, setSucesso] = useState(false);
 
   const [token, setToken] = useState<string | null>(null);
+
+  // Redirecionamento depois do sucesso: cancelado se a tela sair antes (senão arrasta o usuário para `/`).
+  const redirecionar = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(redirecionar.current), []);
 
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get("token");
@@ -108,7 +112,7 @@ export function NovaSenhaForm({
         return;
       }
       setSucesso(true);
-      setTimeout(() => router.push("/"), 1500);
+      redirecionar.current = setTimeout(() => router.push("/"), 1500);
     } finally {
       setPending(false);
     }

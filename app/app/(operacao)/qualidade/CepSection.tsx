@@ -76,16 +76,19 @@ export async function CepSection({
 // ----------------------------------------------------------------------------
 
 function CpkChip({ kpi }: { kpi: CepKpiParametro }) {
-  const status = classificarCpk(kpi.cpk);
+  // Cpk ausente (sem limites de especificação ou sem dispersão) não é "incapaz": é "sem cálculo", neutro.
+  const status = kpi.cpk === null ? "sem_calculo" : classificarCpk(kpi.cpk);
   const colorClass =
     status === "capaz"
       ? "bg-green-50 border-green-success text-green-success"
       : status === "marginal"
       ? "bg-yellow-50 border-attention text-attention"
+      : status === "sem_calculo"
+      ? "bg-parchment border-subtle text-lichen"
       : "bg-red-50 border-danger text-danger";
 
   const cpkLabel =
-    kpi.cpk !== null ? kpi.cpk.toFixed(2).replace(".", ",") : "—";
+    kpi.cpk !== null ? kpi.cpk.toFixed(2).replace(".", ",") : "sem cálculo";
 
   return (
     <div

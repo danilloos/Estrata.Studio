@@ -20,7 +20,13 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 // --- Mock do supabase server client ---
 
 /** Builder de query chain que registra o path e resolve para fixture. */
-type QueryResolver = (path: { table: string; filters: Record<string, unknown> }) => {
+type QueryResolver = (path: {
+  table: string;
+  filters: Record<string, unknown>;
+  /** Ordens pedidas, na sequência (para simular o banco). */
+  orders: { col: string; asc: boolean }[];
+  limit?: number;
+}) => {
   data: unknown | null;
   error: { message: string } | null;
 };
@@ -33,7 +39,8 @@ function buildMockClient(resolver: QueryResolver) {
       orderCol?: string;
       orderAsc?: boolean;
       limitN?: number;
-    } = {};
+      orders: { col: string; asc: boolean }[];
+    } = { orders: [] };
 
     const api = {
       select(fields: string) {
@@ -58,6 +65,7 @@ function buildMockClient(resolver: QueryResolver) {
       order(col: string, opts?: { ascending?: boolean }) {
         state.orderCol = col;
         state.orderAsc = opts?.ascending;
+        state.orders.push({ col, asc: opts?.ascending !== false });
         return api;
       },
       limit(n: number) {
@@ -65,7 +73,7 @@ function buildMockClient(resolver: QueryResolver) {
         return api;
       },
       async then(resolve: (v: unknown) => void) {
-        const res = resolver({ table, filters });
+        const res = resolver({ table, filters, orders: state.orders, limit: state.limitN });
         resolve(res);
       },
     };
@@ -315,6 +323,126 @@ describe("cep/series — getCepSeries", () => {
     expect(series!.spec.lse).toBeCloseTo(5.3, 5);
     expect(series!.spec.lie).toBeCloseTo(4.7, 5);
     expect(series!.spec.target).toBeCloseTo(5.0, 5);
+  });
+});
+
+describe("cep/series — getCepSeries: unidade, ficha de origem e data (carta legível)", () => {
+  const ensaios = (rows: unknown[]) =>
+    createServerClientMock.mockImplementation(() =>
+      buildMockClient(({ table }) =>
+        table === "ensaio" ? { data: rows, error: null } : { data: [], error: null }
+      )
+    );
+
+  it("devolve a unidade do parâmetro para os eixos", async () => {
+    ensaios([
+      { id: "e1", data: isoData(1), resultado: { valor: 99 }, ficha: [] },
+      { id: "e2", data: isoData(2), resultado: { valor: 98 }, ficha: [] },
+    ]);
+    const s = await getCepSeries(OBRA_ID, "grau_compactacao");
+    expect(s!.unidade).toBe("%");
+  });
+
+  it("liga cada ponto à ficha de origem (código exibível; id interno como reserva; nada quando não há)", async () => {
+    ensaios([
+      { id: "e1", data: isoData(1), resultado: { valor: 99 }, ficha: [{ id: "f1", codigo_exibicao: "FE-0007", unique_id: "FE20-2026-000001" }] },
+      { id: "e2", data: isoData(2), resultado: { valor: 98 }, ficha: { id: "f2", codigo_exibicao: null, unique_id: "FE20-2026-000002" } },
+      { id: "e3", data: isoData(3), resultado: { valor: 97.5 }, ficha: [] },
+      { id: "e4", data: isoData(4), resultado: { valor: 99.2 } },
+    ]);
+    const s = await getCepSeries(OBRA_ID, "grau_compactacao");
+    expect(s!.pontos.map((p) => p.fichaCodigo)).toEqual(["FE-0007", "FE20-2026-000002", null, null]);
+    expect(s!.pontos.map((p) => p.fichaId)).toEqual(["f1", "f2", null, null]);
+  });
+
+  it("data vinda como Date (conexão do dono) e como texto (API de dados) dá o mesmo ponto; valor numeric como texto", async () => {
+    ensaios([
+      { id: "e1", data: new Date("2026-08-01T12:00:00.000Z"), resultado: { valor: "99.5" }, ficha: [] },
+      { id: "e2", data: "2026-08-02T12:00:00+00:00", resultado: { valor: 98 }, ficha: [] },
+    ]);
+    const s = await getCepSeries(OBRA_ID, "grau_compactacao");
+    expect(s!.pontos.map((p) => typeof p.data)).toEqual(["string", "string"]);
+    expect(s!.pontos[0].data).toBe("2026-08-01T12:00:00.000Z");
+    expect(s!.pontos[0].valor).toBe(99.5);
+  });
+});
+
+describe("cep/series — getCepSeries: janela dos 100 mais recentes", () => {
+  /** Simula o banco: aplica order (várias colunas) e limit nas linhas. */
+  const bancoSimulado = (rows: { id: string; data: string; resultado: { valor: number } }[]) =>
+    createServerClientMock.mockImplementation(() =>
+      buildMockClient(({ table, orders, limit }) => {
+        if (table !== "ensaio") return { data: [], error: null };
+        const v = [...rows].sort((a, b) => {
+          for (const o of orders) {
+            const x = (a as Record<string, unknown>)[o.col] as string;
+            const y = (b as Record<string, unknown>)[o.col] as string;
+            if (x !== y) return (x < y ? -1 : 1) * (o.asc ? 1 : -1);
+          }
+          return 0;
+        });
+        return { data: limit ? v.slice(0, limit) : v, error: null };
+      })
+    );
+  const linha = (i: number) => ({
+    id: `e${String(i).padStart(4, "0")}`,
+    data: new Date(Date.UTC(2026, 0, 1) + i * 3600_000).toISOString(),
+    resultado: { valor: 99 + (i % 3) * 0.1 },
+  });
+
+  it("com mais de 100 resultados, lê os 100 mais recentes e entrega em ordem cronológica crescente", async () => {
+    bancoSimulado(Array.from({ length: 150 }, (_, i) => linha(i)));
+    const s = await getCepSeries(OBRA_ID, "grau_compactacao");
+    expect(s!.pontos).toHaveLength(100);
+    const datas = s!.pontos.map((p) => p.data);
+    expect(datas[99]).toBe(linha(149).data); // o mais recente está
+    expect(datas[0]).toBe(linha(50).data); // o mais antigo da janela
+    expect(datas).not.toContain(linha(0).data); // o mais antigo da obra ficou de fora
+    expect([...datas].sort()).toEqual(datas); // crescente
+    expect(s!.pontos.map((p) => p.indice)).toEqual(Array.from({ length: 100 }, (_, i) => i));
+  });
+
+  it("datas iguais: desempate estável pelo id, sempre na mesma ordem", async () => {
+    const mesma = "2026-08-01T12:00:00.000Z";
+    const rows = ["e3", "e1", "e2"].map((id, i) => ({ id, data: mesma, resultado: { valor: 99 + i } }));
+    bancoSimulado(rows);
+    const s = await getCepSeries(OBRA_ID, "grau_compactacao");
+    // e3 (valor 99), e1 (valor 100), e2 (valor 101): crescente por id => e1, e2, e3.
+    expect(s!.pontos.map((p) => p.valor)).toEqual([100, 101, 99]);
+  });
+});
+
+describe("cep/series — teor_betume sem teor alvo: sem limites inventados", () => {
+  const semAlvo = () =>
+    createServerClientMock.mockImplementation(() =>
+      buildMockClient(({ table }) => {
+        if (table === "ensaio") {
+          return {
+            data: [
+              { id: "e1", data: isoData(1), resultado: { valor: 5.0 }, ficha: [] },
+              { id: "e2", data: isoData(2), resultado: { valor: 5.2 }, ficha: [] },
+            ],
+            error: null,
+          };
+        }
+        if (table === "vw_kpi_cep") {
+          return { data: [{ parametro: "teor_betume", media: 5.1, desvio: 0.1, n_amostras: 2 }], error: null };
+        }
+        return { data: [], error: null }; // nenhum lote com dosagem: sem teor alvo
+      })
+    );
+
+  it("carta: limites e alvo ausentes (nulos), não números em torno de zero", async () => {
+    semAlvo();
+    const s = await getCepSeries(OBRA_ID, "teor_betume");
+    expect(s!.spec).toEqual({ lse: null, lie: null, target: null });
+  });
+
+  it("chip de Cpk: sem limites o Cpk é null (nunca número, NaN ou Infinity)", async () => {
+    semAlvo();
+    const k = await getCepKpi(OBRA_ID, { ano: 2026, mes: 8 });
+    expect(k[0].parametro).toBe("teor_betume");
+    expect(k[0].cpk).toBeNull();
   });
 });
 
