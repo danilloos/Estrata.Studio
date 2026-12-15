@@ -31,6 +31,10 @@ import {
 } from "./actions";
 import { FieldGroup } from "@/components/ui/FieldGroup";
 import { mensagemDeCampo } from "@/lib/form/field-errors";
+import { dosagemSoLeitura } from "@/lib/projeto_dosagem/status";
+import { AvisoRascunho, ConfirmarDescarte, IndicadorRascunho } from "@/components/rascunho/RascunhoUi";
+import { CAMPOS_DOSAGEM, sanearDosagem } from "@/lib/rascunho/formularios";
+import { useRascunho } from "@/lib/rascunho/useRascunho";
 
 /**
  * DosagemFormPanel (T-98 item 5)
@@ -103,6 +107,11 @@ function defaultsFromDetalhe(d: DosagemDetalhe): DosagemFormValues {
   };
 }
 
+/** Curva de projeto como texto dos campos (vírgula decimal). */
+function curvaParaTexto(curva: DosagemFormValues["curva"]): Record<string, string> {
+  return Object.fromEntries(Object.entries(curva ?? {}).map(([k, v]) => [k, String(v).replace(".", ",")]));
+}
+
 const numOrUndefined = (v: unknown) =>
   v === "" || v == null ? undefined : Number(v);
 
@@ -132,6 +141,7 @@ export function DosagemFormPanel({
     register,
     handleSubmit,
     watch,
+    reset,
     control,
     formState: { errors },
   } = useForm<DosagemFormValues>({
@@ -145,9 +155,44 @@ export function DosagemFormPanel({
   });
 
   // Curva de projeto (T-245): fora do RHF — chaves como "200" viram índice de array no caminho do campo.
-  const [curvaTxt, setCurvaTxt] = useState<Record<string, string>>(() =>
-    Object.fromEntries(Object.entries(defaults.curva ?? {}).map(([k, v]) => [k, String(v).replace(".", ",")]))
-  );
+  const [curvaTxt, setCurvaTxt] = useState<Record<string, string>>(() => curvaParaTexto(defaults.curva));
+
+  // Rascunho automático (só no aparelho). O painel é controlado aqui para o "Cancelar" poder fechá-lo; Esc,
+  // clique fora e "X" só fecham (o rascunho fica). Dosagem aprovada/obsoleta é só leitura: sem rascunho.
+  const [abertoInterno, setAbertoInterno] = useState(defaultOpen);
+  const aberto = open ?? abertoInterno;
+  const mudarAberto = (v: boolean) => {
+    setAbertoInterno(v);
+    onOpenChange?.(v);
+  };
+  const [confirmando, setConfirmando] = useState(false);
+  const rascunho = useRascunho({
+    form: "dosagem",
+    alvo: dosagem?.id ?? null,
+    ativo: aberto,
+    habilitado: !dosagem || !dosagemSoLeitura(dosagem.status),
+    valores: { ...watch(), curva: curvaTxt },
+    campos: CAMPOS_DOSAGEM,
+  });
+
+  function continuarRascunho() {
+    const guardado = rascunho.continuar();
+    if (!guardado) return;
+    const { curva, ...resto } = sanearDosagem(guardado, {
+      ligantes: ligantes.map((l) => l.id),
+      materiais: materiaisPetreos.map((m) => m.id),
+      origens: origens.map((o) => o.id),
+    });
+    reset({ ...defaults, ...(resto as Partial<DosagemFormValues>) });
+    if (curva) setCurvaTxt(curva as Record<string, string>);
+  }
+
+  function descartarTudo() {
+    rascunho.apagar();
+    reset(defaults);
+    setCurvaTxt(curvaParaTexto(defaults.curva));
+    mudarAberto(false);
+  }
 
   const comps = watch("componentes") ?? [];
   const teores = teoresCalculados(
@@ -197,6 +242,7 @@ export function DosagemFormPanel({
           : await criarDosagemAction(null, fd);
         setState(result);
         if (result?.ok) {
+          rascunho.apagar();
           router.push(`/estudos/dosagem/${result.id}`);
           router.refresh();
         }
@@ -218,11 +264,16 @@ export function DosagemFormPanel({
 ctaLabel={isEdit ? "Editar dosagem" : "+ Nova dosagem"}
       title={isEdit ? `Editar dosagem ${dosagem.numero}` : "Cadastrar dosagem CBUQ"}
       subtitle="Campos com * são obrigatórios. Teores de ligante/RAP são recalculados pelo banco a partir dos componentes."
-      defaultOpen={defaultOpen}
-      open={open}
-      onOpenChange={onOpenChange}
+      open={aberto}
+      onOpenChange={mudarAberto}
       data-testid="dosagem-form-panel"
     >
+      {rascunho.aviso && (
+        <div className="pt-3">
+          <AvisoRascunho salvoEm={rascunho.aviso.salvoEm} aoContinuar={continuarRascunho} aoDescartar={rascunho.descartarAviso} />
+        </div>
+      )}
+      <ConfirmarDescarte open={confirmando} onOpenChange={setConfirmando} aoDescartar={descartarTudo} />
       <form onSubmit={onSubmit} noValidate className="space-y-4 pt-3">
         {serverError && (
           <div
@@ -440,7 +491,17 @@ ctaLabel={isEdit ? "Editar dosagem" : "+ Nova dosagem"}
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end gap-3 pt-2 border-t border-ui-border">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-ui-border">
+          <IndicadorRascunho salvoEm={rascunho.salvoEm} />
+          <div className="ml-auto flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => (rascunho.temAlgo() ? setConfirmando(true) : mudarAberto(false))}
+            className="btn btn-outline btn-sm"
+            data-testid="dosagem-btn-cancelar"
+          >
+            Cancelar
+          </button>
           <button
             type="submit"
             disabled={pending}
@@ -449,6 +510,7 @@ ctaLabel={isEdit ? "Editar dosagem" : "+ Nova dosagem"}
           >
             {pending ? "Salvando…" : isEdit ? "Salvar alterações" : "Salvar dosagem"}
           </button>
+          </div>
         </div>
       </form>
     </FormPanel>

@@ -89,7 +89,7 @@ Lei brasileira.
 
 ### B5. Celular sem internet
 
-A Plataforma guarda no celular as saídas e fotos ainda não enviadas. Ao sair (logout), o aparelho é limpo. Se houver item não enviado, a Plataforma avisa e só libera a saída depois de sincronizar.
+A Plataforma guarda no aparelho as saídas e fotos ainda não enviadas. Guarda também, só no aparelho, o rascunho de um formulário que você começou e não concluiu (projeto de dosagem, não conformidade e descarga), por até 24 horas, para você não perder o que digitou. O rascunho não é enviado ao servidor, não inclui fotos, arquivos nem localização, e o aplicativo só o mostra a você. Ao sair (logout), o aparelho é limpo, inclusive os seus rascunhos. A saída automática por inatividade mantém o rascunho até o prazo de 24 horas, contado do último salvamento. Se houver item não enviado, a Plataforma avisa e só libera a saída depois de sincronizar. Em aparelho compartilhado, saia ao terminar.
 
 ### B6. Privacidade
 

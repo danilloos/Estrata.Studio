@@ -30,6 +30,8 @@ export interface ContextoShell {
   escreve: boolean;
   /** A obra pedida está entre as obras acessíveis do usuário (cookie velho de obra perdida = false). */
   obraAcessivel: boolean;
+  /** Cliente (tenant) efetivo: entra na chave do rascunho do aparelho. */
+  clienteId: string | null;
   accentVars: Record<string, string>;
   sidebar: SidebarContext;
   /** `trecho` (T-281 G): o `Topbar` precisa repassá-lo ao `ContextSwitcher` (`trecho={context.trecho}`). */
@@ -53,7 +55,7 @@ export async function montarContextoShell(user: UsuarioShell, obraId: string | n
     // Obras acessíveis agrupadas por concessão (projeto) — fonte única é a
     // mesma do login (listAccessibleObras, RLS resolve).
     listAccessibleObras(),
-    supabase.from("tenant").select("nome, logo_url").maybeSingle(),
+    supabase.from("tenant").select("id, nome, logo_url").maybeSingle(),
     supabase.from("app_user").select("nome, is_tenant_admin").eq("id", user.id).maybeSingle(),
     // T-209: a linha app_user do Master Admin some enquanto ele assume outro cliente.
     getPlatformContexto(),
@@ -143,6 +145,7 @@ export async function montarContextoShell(user: UsuarioShell, obraId: string | n
     precisaAceitar,
     escreve,
     obraAcessivel: obraAtiva !== undefined,
+    clienteId: (tenantRow.data?.id as string | undefined) ?? null,
     accentVars,
     sidebar: { tarefasCount, papel: papelMenu, ...acessoAdmin },
     topbar: {
@@ -154,6 +157,7 @@ export async function montarContextoShell(user: UsuarioShell, obraId: string | n
       userInitials: initialsOf(userNome),
       userNome,
       userRole,
+      userId: user.id,
       cliente: pc?.isPlatformAdmin
         ? { origem: pc.origem, ativo: pc.ativo, assumindo: pc.assumindo, clientes }
         : undefined,

@@ -5,7 +5,7 @@ const m = vi.hoisted(() => ({
   rows: [] as unknown[],
   throws: null as Error | null,
   calls: [] as { texto: string; values: unknown[] }[],
-  rpc: { data: false as unknown, error: null as unknown, nomes: [] as string[] },
+  rpc: { data: false as unknown, error: null as unknown, nomes: [] as string[], args: [] as unknown[][] },
   requireUser: vi.fn(),
 }));
 
@@ -18,7 +18,7 @@ vi.mock("@/lib/supabase-admin", () => ({
 }));
 vi.mock("@/lib/supabase-server", () => ({
   createServerClient: async () => ({
-    rpc: async (nome: string) => (m.rpc.nomes.push(nome), { data: m.rpc.data, error: m.rpc.error }),
+    rpc: async (nome: string, ...args: unknown[]) => (m.rpc.nomes.push(nome), m.rpc.args.push(args), { data: m.rpc.data, error: m.rpc.error }),
   }),
 }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
@@ -40,7 +40,7 @@ beforeEach(() => {
   m.rows = [{ id: "a1" }];
   m.throws = null;
   m.calls.length = 0;
-  m.rpc = { data: false, error: null, nomes: [] };
+  m.rpc = { data: false, error: null, nomes: [], args: [] };
   m.requireUser.mockReset().mockResolvedValue({ id: "u1" });
 });
 
@@ -68,6 +68,12 @@ describe("usuarioAceitouVigente", () => {
     m.rpc.data = true;
     expect(await usuarioAceitouVigente("u1")).toBe(true);
     expect(m.rpc.nomes).toEqual(["usuario_aceitou_politica_vigente"]);
+  });
+
+  it("a pergunta não leva TERMOS_VERSAO: subir a versão dos textos não reabre o aceite de ninguém", async () => {
+    await usuarioAceitouVigente("u1");
+    expect(m.rpc.args).toEqual([[]]);
+    expect(JSON.stringify(m.rpc.args)).not.toContain(TERMOS_VERSAO);
   });
 
   it("sem aceite da versão: false; falha de leitura não tranca o app", async () => {
