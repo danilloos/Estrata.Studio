@@ -5,7 +5,7 @@ import { definirContextoRascunho } from "../contexto";
 import { chaveRascunho, gravarRascunho, lerRascunho, type ContextoRascunho } from "../armazenamento";
 
 const CTX: ContextoRascunho = { userId: "u-ana", clienteId: "c-1", obraId: "o-1" };
-const CAMPOS = ["titulo", "foto_termometro", "senha"] as const;
+const CAMPOS = ["titulo", "foto_termometro", "senha", "n", "componentes"] as const;
 
 type P = { valores: Record<string, unknown>; ativo?: boolean; alvo?: string | null; habilitado?: boolean };
 const monta = (inicial: P) =>
@@ -73,6 +73,35 @@ describe("useRascunho", () => {
     act(() => h.result.current.descartarAviso());
     expect(h.result.current.aviso).toBeNull();
     expect(lerRascunho(CTX, "nc", null)).toBeNull();
+  });
+
+  it("REGRA GERAL: formulário igual ao estado inicial (campo ausente que vira \"\" depois de a tela montar) NUNCA gera rascunho", async () => {
+    const h = monta({ valores: { titulo: undefined as unknown as string } });
+    await digitar(h, { titulo: "" });
+    await digitar(h, { titulo: "", extra: undefined as unknown as string });
+    expect(window.localStorage.length).toBe(0);
+    expect(h.result.current.salvoEm).toBeNull();
+    expect(h.result.current.temAlgo()).toBe(false);
+  });
+
+  it("REGRA GERAL: descartar o aviso e não digitar nada deixa o armazenamento sem chave (A1 do navegador r13)", async () => {
+    gravarRascunho(CTX, "nc", null, { titulo: "guardado" }, Date.now() - 3600_000);
+    const h = monta({ valores: { titulo: undefined as unknown as string, componentes: [{ classe: "A", material: undefined }] } });
+    act(() => h.result.current.descartarAviso());
+    // a tela re-renderiza depois de montar os campos: ausente vira "" (era o caso do select da dosagem)
+    await digitar(h, { titulo: "", componentes: [{ classe: "A", material: "" }] });
+    expect(window.localStorage.length).toBe(0);
+  });
+
+  it("REGRA GERAL: rascunho antigo vazio (igual ao inicial) não gera aviso", () => {
+    gravarRascunho(CTX, "nc", null, { titulo: "" });
+    expect(monta({ valores: { titulo: undefined as unknown as string } }).result.current.aviso).toBeNull();
+  });
+
+  it("REGRA GERAL: digitar de verdade continua gravando; 0 e false contam como digitados", async () => {
+    const h = monta({ valores: { titulo: "", n: undefined as unknown as number } });
+    await digitar(h, { titulo: "", n: 0 });
+    expect(lerRascunho(CTX, "nc", null)?.valores).toEqual({ titulo: "" , n: 0 });
   });
 
   it("sem rascunho, rascunho vencido ou de outro alvo/usuário: nenhum aviso", () => {

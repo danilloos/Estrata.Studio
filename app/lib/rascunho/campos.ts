@@ -30,3 +30,32 @@ export function soCamposPermitidos(valores: Record<string, unknown>, permitidos:
   }
   return saida;
 }
+
+function semVazios(v: unknown): unknown {
+  if (Array.isArray(v)) {
+    const a = v.map(semVazios).filter((x) => x !== undefined);
+    return a.length > 0 ? a : undefined;
+  }
+  if (v && typeof v === "object") {
+    const o: Record<string, unknown> = {};
+    for (const [k, x] of Object.entries(v)) {
+      const l = semVazios(x);
+      if (l !== undefined) o[k] = l;
+    }
+    return Object.keys(o).length > 0 ? o : undefined;
+  }
+  return v === "" || v === null ? undefined : v;
+}
+
+/**
+ * Forma de COMPARAR dois estados de formulário: campo ausente, `null` e "" são a mesma coisa ("nada digitado"),
+ * assim como lista e objeto vazios. 0 e `false` contam como digitados. Uma tela que monta os campos depois da
+ * abertura (select que passa de ausente a "") não pode virar "a pessoa digitou" (A1 do navegador r13).
+ */
+export function formaParaComparar(json: string): string {
+  try {
+    return JSON.stringify(semVazios(JSON.parse(json)) ?? {});
+  } catch {
+    return json;
+  }
+}

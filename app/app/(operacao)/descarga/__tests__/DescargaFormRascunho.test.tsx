@@ -143,6 +143,16 @@ describe("DescargaForm — rascunho automático", () => {
     expect(h.registrar).not.toHaveBeenCalled();
   });
 
+  it("'Descartar rascunho' e esperar o atraso do salvamento: nenhuma chave de rascunho nasce (controle da regra geral)", async () => {
+    gravarRascunho(CTX, "descarga", COD, { temperatura_c: "151" });
+    render(<DescargaForm {...PROPS} />);
+    await conferir();
+    fireEvent.click(await screen.findByRole("button", { name: "Descartar rascunho" }));
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(rascunho()).toBeNull();
+    expect(Object.keys(window.localStorage).filter((k) => k.startsWith("estrata.rascunho."))).toEqual([]);
+  });
+
   it("'Descartar rascunho' apaga", async () => {
     gravarRascunho(CTX, "descarga", COD, { temperatura_c: "151" });
     render(<DescargaForm {...PROPS} />);

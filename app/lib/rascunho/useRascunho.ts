@@ -15,7 +15,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useDebounce } from "@/lib/hooks/useDebounce";
 import { apagarRascunho, gravarRascunho, lerRascunho, type FormularioRascunho, type Rascunho } from "./armazenamento";
-import { soCamposPermitidos } from "./campos";
+import { formaParaComparar, soCamposPermitidos } from "./campos";
 import { contextoRascunho } from "./contexto";
 
 /** Atraso entre a última tecla e o salvamento. */
@@ -58,7 +58,7 @@ export function useRascunho({ form, alvo, ativo, habilitado = true, valores, cam
     if (!ctx) return;
     if (baseRef.current === null) baseRef.current = jsonRef.current;
     const r = lerRascunho(ctx, form, alvo);
-    if (r && JSON.stringify(r.valores) !== jsonRef.current) setAviso(r);
+    if (r && formaParaComparar(JSON.stringify(r.valores)) !== formaParaComparar(jsonRef.current)) setAviso(r);
   }, [ligado, form, alvo]);
 
   // Guarda com atraso.
@@ -73,7 +73,8 @@ export function useRascunho({ form, alvo, ativo, habilitado = true, valores, cam
       baseRef.current = jsonAtrasado;
       return;
     }
-    if (jsonAtrasado === baseRef.current) return;
+    // Igual ao estado inicial (nada digitado pela pessoa; ausente e "" contam igual): nunca vira rascunho.
+    if (formaParaComparar(jsonAtrasado) === formaParaComparar(baseRef.current)) return;
     const agora = Date.now();
     if (gravarRascunho(ctx, form, alvo, JSON.parse(jsonAtrasado) as Record<string, unknown>, agora)) setSalvoEm(agora);
   }, [jsonAtrasado, ligado, aviso, form, alvo]);
@@ -102,7 +103,7 @@ export function useRascunho({ form, alvo, ativo, habilitado = true, valores, cam
   }, [apagarGuardado]);
 
   /** Há algo digitado (ou um rascunho esperando resposta) que se perderia ao cancelar? */
-  const temAlgo = useCallback(() => aviso !== null || (baseRef.current !== null && jsonRef.current !== baseRef.current), [aviso]);
+  const temAlgo = useCallback(() => aviso !== null || (baseRef.current !== null && formaParaComparar(jsonRef.current) !== formaParaComparar(baseRef.current)), [aviso]);
 
   return { aviso, salvoEm, continuar, descartarAviso, apagar, temAlgo };
 }

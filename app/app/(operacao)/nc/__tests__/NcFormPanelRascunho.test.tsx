@@ -120,6 +120,14 @@ describe("NcFormPanel — rascunho automático", () => {
     expect((document.getElementById("nc-prioridade") as HTMLSelectElement).value).toBe("alta");
   });
 
+  it("'Descartar rascunho' e esperar o atraso do salvamento: nenhuma chave nasce (controle da regra geral)", async () => {
+    gravarRascunho(CTX, "nc", null, { titulo: "Guardada" });
+    await abrir();
+    fireEvent.click(screen.getByRole("button", { name: "Descartar rascunho" }));
+    await avancar(3000);
+    expect(window.localStorage.length).toBe(0);
+  });
+
   it("'Descartar rascunho' apaga e deixa o formulário vazio", async () => {
     gravarRascunho(CTX, "nc", null, { titulo: "Guardada" });
     await abrir();

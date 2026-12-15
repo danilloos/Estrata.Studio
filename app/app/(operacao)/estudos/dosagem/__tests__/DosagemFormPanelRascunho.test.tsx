@@ -157,6 +157,46 @@ describe("DosagemFormPanel — rascunho automático", () => {
     expect((screen.getByTestId("dosagem-input-numero") as HTMLInputElement).value).toBe("");
   });
 
+  it("A1 (navegador r13): 'Descartar rascunho' e esperar o atraso do salvamento NÃO regrava um rascunho vazio", async () => {
+    gravarRascunho(CTX, "dosagem", null, { numero: "DOS-7", tipo_ligante: "", faixa: "", mistura_tipo: "" });
+    await abrir();
+    fireEvent.click(screen.getByRole("button", { name: "Descartar rascunho" }));
+    await avancar(3000);
+    expect(lerRascunho(CTX, "dosagem", null)).toBeNull();
+    expect(Object.keys(window.localStorage).filter((k) => k.startsWith("estrata.rascunho."))).toEqual([]);
+    expect(screen.queryByTestId("rascunho-indicador")).not.toBeInTheDocument();
+  });
+
+  it("A1: passos do navegador (digitar, Esc, 'recarregar', reabrir, descartar, esperar): nenhuma chave sobra", async () => {
+    const { unmount } = render(<DosagemFormPanel ligantes={LIGANTES} materiaisPetreos={MATERIAIS} origens={ORIGENS} />);
+    fireEvent.click(screen.getByRole("button", { name: "+ Nova dosagem" }));
+    await avancar(20);
+    await digitar("dosagem-input-numero", "DOS-7");
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    await avancar(20);
+    expect(lerRascunho(CTX, "dosagem", null)).not.toBeNull();
+    unmount(); // recarregar a página
+    await abrir();
+    expect(screen.getByTestId("rascunho-aviso")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Descartar rascunho" }));
+    await avancar(3000);
+    expect(lerRascunho(CTX, "dosagem", null)).toBeNull();
+    expect(Object.keys(window.localStorage).filter((k) => k.startsWith("estrata.rascunho."))).toEqual([]);
+  });
+
+  it("A1: abrir e não digitar nada nunca grava; salvar e 'Cancelar' confirmado não deixam rascunho vazio", async () => {
+    await abrir();
+    await avancar(3000);
+    expect(window.localStorage.length).toBe(0);
+    await digitar("dosagem-input-numero", "DOS-7");
+    expect(lerRascunho(CTX, "dosagem", null)).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    await avancar(20);
+    fireEvent.click(screen.getByRole("button", { name: "Descartar" }));
+    await avancar(3000);
+    expect(window.localStorage.length).toBe(0);
+  });
+
   it("continuar não pula a validação: rascunho incompleto continua barrado ao salvar", async () => {
     gravarRascunho(CTX, "dosagem", null, { numero: "", tipo_ligante: "CAP" });
     await abrir();
