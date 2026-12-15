@@ -150,4 +150,9 @@ export const FE12_INDICE_FORMA: FichaSpec = comFaixas({
   ],
   formulas: FORMULAS.map((fx) => (ROTULOS_SAIDAS[fx.output] ? { ...fx, label: ROTULOS_SAIDAS[fx.output] } : fx)),
   outputs_principais: ["indice_forma", "indice_forma_status", "c_medio_mm", "e_medio_mm", "graos_total_n", "contagem_ok"],
+  // Para validar: ao menos uma fração com % retido E grãos medidos (a mesma fração). As demais são opcionais.
+  gruposCompletos: {
+    rotulo: "Ao menos uma fração completa (% retido e medidas dos grãos)",
+    grupos: FE12_FRACOES.map(({ row }) => [`ret_pct_${row}`, `graos_${row}`]),
+  },
 });

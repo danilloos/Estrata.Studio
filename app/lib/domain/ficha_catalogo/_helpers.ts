@@ -610,7 +610,7 @@ export function camposObrigatoriosVazios(
   spec: FichaSpec,
   resultadoBruto: Readonly<Record<string, unknown>>
 ): Campo[] {
-  return spec.resultado_bruto.filter((c) => {
+  const vazios = spec.resultado_bruto.filter((c) => {
     if (c.required === false || c.tipo === "formula_output") return false;
     const v = resultadoBruto[c.name];
     // Tabela de registros: "preenchida" = ao menos 1 linha com algum dado de entrada.
@@ -620,6 +620,12 @@ export function camposObrigatoriosVazios(
     }
     return semValor(v);
   });
+  // "Ao menos uma fração/grupo completo" (FE12): avisa por um campo sintético, no mesmo formato.
+  const g = spec.gruposCompletos;
+  if (g && !g.grupos.some((nomes) => grupoCompleto(spec, nomes, resultadoBruto))) {
+    vazios.push({ name: "_grupo_completo", label: g.rotulo, tipo: "number" });
+  }
+  return vazios;
 }
 
 /**
@@ -628,6 +634,26 @@ export function camposObrigatoriosVazios(
  */
 export interface OpcoesSchema {
   readonly semFaixa?: boolean;
+}
+
+/** Todos os campos do grupo preenchidos (registros: ao menos 1 linha com as colunas de entrada cheias). */
+function grupoCompleto(
+  spec: FichaSpec,
+  nomes: readonly string[],
+  bruto: Readonly<Record<string, unknown>>
+): boolean {
+  return nomes.every((nome) => {
+    const campo = spec.resultado_bruto.find((c) => c.name === nome);
+    const v = bruto[nome];
+    if (campo?.tipo === "table_log_rows" && campo.logRowsConfig) {
+      const entradas = campo.logRowsConfig.colunas.filter((c) => !c.formula_expr);
+      return (
+        Array.isArray(v) &&
+        v.some((l) => typeof l === "object" && l !== null && entradas.every((c) => !semValor((l as Record<string, unknown>)[c.name])))
+      );
+    }
+    return !semValor(v);
+  });
 }
 
 /** Limite em pt-BR com as casas que ele tem (100 → "100", 1000.5 → "1.000,5"). */

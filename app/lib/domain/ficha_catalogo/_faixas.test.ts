@@ -10,6 +10,9 @@ import { GRANDEZAS, LIMITE_ABSOLUTO } from "./_grandezas";
 import { avaliarNumero, declaracoesNumericas, limitesDe } from "./_faixas";
 import { buildFieldSchema, buildZodSchema, getSpec } from "./_helpers";
 
+/** Exceções conscientes à regra de ouro (decisão do dono). Ver o teste "exceções decididas pelo dono". */
+const EXCECOES_REGRA_DE_OURO: Record<string, string> = {};
+
 const FOTO = fotografia as Record<string, { min: number | null; max: number | null }>;
 
 const todas = Object.entries(FICHA_CATALOG).flatMap(([fe, spec]) =>
@@ -54,7 +57,7 @@ describe("guarda do catálogo — campos numéricos digitáveis", () => {
 
   it("(c) nenhum bloqueio é mais estreito que a faixa de eba0c4c para o mesmo campo", () => {
     const estreitos = todas
-      .filter((d) => FOTO[d.chave])
+      .filter((d) => FOTO[d.chave] && !(d.chave in EXCECOES_REGRA_DE_OURO))
       .filter((d) => {
         const antigo = FOTO[d.chave];
         const b = d.limites!.bloqueio;
@@ -64,6 +67,23 @@ describe("guarda do catálogo — campos numéricos digitáveis", () => {
       })
       .map((d) => d.chave);
     expect(estreitos).toEqual([]);
+  });
+
+  it("(c) exceções decididas pelo dono são explícitas e cada uma é necessária", () => {
+    // Lista de campos em que o bloqueio novo é MAIS estreito que o de eba0c4c por decisão do dono
+    // (chave do campo → motivo). Hoje vazia: o teto de 300 mm (diâmetro) e 400 mm (altura) do corpo
+    // de prova cilíndrico fica acima de tudo o que o código antigo aceitava nesses campos.
+    // Só entra campo aqui com ok do dono, comentando o motivo; a guarda (c) acima não é afrouxada.
+    expect(Object.keys(EXCECOES_REGRA_DE_OURO)).toEqual([]);
+    for (const chave of Object.keys(EXCECOES_REGRA_DE_OURO)) {
+      const d = todas.find((x) => x.chave === chave)!;
+      const antigo = FOTO[chave];
+      const b = d.limites!.bloqueio;
+      expect(
+        (antigo.min !== null && b.min > antigo.min) || (antigo.max !== null && b.max < antigo.max),
+        `${chave} está na lista mas não é mais estreito`
+      ).toBe(true);
+    }
   });
 
   it("(c) a fotografia cobre os 303 campos que tinham faixa em eba0c4c", () => {
@@ -130,7 +150,7 @@ describe("grupos de grandeza — regras de bloqueio da coordenação", () => {
   });
 
   it("grandeza sem valor negativo bloqueia abaixo de zero e o teto é no mínimo 10× o usual", () => {
-    for (const id of ["G-MASSA-SOLO", "G-MASSA-CP", "G-VOL", "G-DIM-CP-MM", "G-FORCA-KN", "G-PEN", "G-VISC", "G-IDADE"]) {
+    for (const id of ["G-MASSA-SOLO", "G-MASSA-CP", "G-VOL", "G-DIM-VIGA-MM", "G-FORCA-KN", "G-PEN", "G-VISC", "G-IDADE"]) {
       const g = GRANDEZAS[id];
       expect(g.bloqueio.min, id).toBe(0);
       expect(g.bloqueio.max, id).toBeGreaterThanOrEqual(10 * g.aviso!.max);
@@ -224,7 +244,7 @@ describe("avaliarNumero", () => {
   });
 
   it("campo pode sobrescrever o aviso do grupo", () => {
-    const l = limitesDe({ grandeza: "G-DIM-CP-MM", aviso: { min: 50, max: 70 } });
+    const l = limitesDe({ grandeza: "G-ALT-CP-MM", aviso: { min: 50, max: 70 } });
     expect(avaliarNumero(72, l).estado).toBe("aviso");
     expect(avaliarNumero(60, l).estado).toBe("ok");
     expect(avaliarNumero(72, l).estado).not.toBe("bloqueio");
@@ -250,5 +270,38 @@ describe("faixas que deixaram de bloquear e passaram a avisar", () => {
     expect(r2.success).toBe(false);
     const ok = buildZodSchema(spec).partial().safeParse({ cp_massa_ar: 4500, umidade_material_pct: 45 });
     expect(ok.success).toBe(true);
+  });
+});
+
+describe("corpo de prova cilíndrico: teto próprio (diâmetro 300 mm, altura 400 mm)", () => {
+  const bloqueio = (chave: string) => todas.find((d) => d.chave === chave)!.limites!.bloqueio;
+  const DIAMETRO = ["FE19:R:diametro_cp"];
+  const ALTURA = [
+    "FE19:R:altura_cp_1", "FE19:R:altura_cp_2", "FE19:R:altura_cp_3",
+    "FE19:R:altura_cond_1", "FE19:R:altura_cond_2", "FE19:R:altura_cond_3",
+    "FE02:R:exp_altura_cp",
+    "FE20:CR:ms_cp_tabela.cp1.espessura_mm", "FE20:CR:ms_cp_tabela.cp2.espessura_mm", "FE20:CR:ms_cp_tabela.cp3.espessura_mm",
+  ];
+
+  it("diâmetro bloqueia acima de 300 mm e altura acima de 400 mm nos campos de corpo de prova", () => {
+    for (const k of DIAMETRO) expect(bloqueio(k), k).toEqual({ min: 0, max: 300 });
+    for (const k of ALTURA) expect(bloqueio(k), k).toEqual({ min: 0, max: 400 });
+  });
+
+  it("concreto cilíndrico (cm): diâmetro 30 cm e altura 40 cm", () => {
+    for (const cp of ["cp1", "cp2"]) {
+      expect(bloqueio(`FE07:CR:fc_tabela.${cp}.diametro_cm`)).toEqual({ min: 0, max: 30 });
+      expect(bloqueio(`FE07:CR:fc_tabela.${cp}.altura_cm`)).toEqual({ min: 0, max: 40 });
+    }
+  });
+
+  it("viga, testemunho, camada e mancha ficam na regra de 10×", () => {
+    for (const k of [
+      "FE08:CR:tf_tabela.cp1.largura_mm", "FE08:CR:tf_tabela.cp1.altura_mm",
+      "FE22:R:espessura_cp_cm", "FE22:R:altura_camada", "FE21:A:espessura_camada_cm",
+    ]) {
+      const l = todas.find((d) => d.chave === k)!.limites!;
+      expect(GRANDEZAS[l.grandeza!].tetoDigitacao, k).toBe(true);
+    }
   });
 });

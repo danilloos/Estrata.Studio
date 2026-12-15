@@ -29,7 +29,7 @@ export const REGRAS_FAIXA: readonly Regra[] = [
   [/^FE02:R:cbr_massa_umida_p/, "G-MASSA-CP"],
   [/^FE02:R:exp_leitura_/, "G-EXPANSAO"],
   [/^FE02:R:cbr_volume_cp$/, "G-VOL"],
-  [/^FE02:R:exp_altura_cp$/, "G-DIM-CP-MM"],
+  [/^FE02:R:exp_altura_cp$/, "G-ALT-CP-MM"],
   // FE04 — compactação in situ
   [/^FE04:A:dens_/, "G-DENS-SOLO"],
   [/^FE04:A:umidade_otima_ref$/, "G-UMIDADE"],
@@ -46,7 +46,8 @@ export const REGRAS_FAIXA: readonly Regra[] = [
   [/^FE07:R:idade_dias$/, "G-IDADE"],
   [/^FE07:R:abatimento_medido_mm$/, "G-ABATIMENTO"],
   [/^FE07:CR:fc_tabela\.[^.]+\.carga_kgf$/, "G-FORCA-KGF"],
-  [/^FE07:CR:fc_tabela\.[^.]+\.(diametro_cm|altura_cm)$/, "G-DIM-CP-CM"],
+  [/^FE07:CR:fc_tabela\.[^.]+\.diametro_cm$/, "G-DIAM-CP-CM"],
+  [/^FE07:CR:fc_tabela\.[^.]+\.altura_cm$/, "G-ALT-CP-CM"],
   // FE08 — tração na flexão (concreto)
   [/^FE08:A:consumo_cimento_kgm3$/, "G-CIMENTO"],
   [/^FE08:A:abatimento_(min|max)_mm$/, "G-ABATIMENTO", f(0, 250)],
@@ -55,7 +56,7 @@ export const REGRAS_FAIXA: readonly Regra[] = [
   [/^FE08:R:abatimento_medido_mm$/, "G-ABATIMENTO"],
   [/^FE08:R:vao_livre_mm$/, "G-VAO-LIVRE"],
   [/^FE08:CR:tf_tabela\.[^.]+\.carga_kgf$/, "G-FORCA-KGF"],
-  [/^FE08:CR:tf_tabela\.[^.]+\.(largura_mm|altura_mm)$/, "G-DIM-CP-MM"],
+  [/^FE08:CR:tf_tabela\.[^.]+\.(largura_mm|altura_mm)$/, "G-DIM-VIGA-MM"],
   // FE09 — granulometria de agregados
   [/^FE09:R:massa_amostra_g$/, "G-MASSA-AGREG"],
   [/^FE09:R:(cap_g|cap_umido_g|cap_seco_g)$/, "G-MASSA-SOLO"],
@@ -90,8 +91,8 @@ export const REGRAS_FAIXA: readonly Regra[] = [
   [/^FE19:A:congelamento_temp_c$/, "G-T-CONGEL"],
   [/^FE19:A:banho_25_h$/, "G-TEMPO-H", f(0, 24)],
   [/^FE19:A:(periodo_condicionamento_h|congelamento_h|banho_60_h)$/, "G-TEMPO-H"],
-  [/^FE19:R:diametro_cp$/, "G-DIM-CP-MM", f(98, 102)],
-  [/^FE19:R:(altura_cp_\d|altura_cond_\d)$/, "G-DIM-CP-MM", f(50, 70)],
+  [/^FE19:R:diametro_cp$/, "G-DIAM-CP-MM", f(98, 102)],
+  [/^FE19:R:(altura_cp_\d|altura_cond_\d)$/, "G-ALT-CP-MM", f(50, 70)],
   [/^FE19:R:massa_/, "G-MASSA-CP"],
   [/^FE19:R:(estabilidade_seca_\d|estabilidade_condicionada_\d)$/, "G-RT"],
   [/^FE19:R:gmm_referencia$/, "G-DENS-MIST"],
@@ -112,7 +113,7 @@ export const REGRAS_FAIXA: readonly Regra[] = [
   [/^FE20:CR:ms_cp_tabela\.[^.]+\.estabilidade$/, "G-FORCA-KN"],
   [/^FE20:CR:ms_cp_tabela\.[^.]+\.fluxo$/, "G-FLUXO"],
   [/^FE20:CR:ms_cp_tabela\.[^.]+\.(massa_ar|massa_submersa|massa_ssd)$/, "G-MASSA-CP"],
-  [/^FE20:CR:ms_cp_tabela\.[^.]+\.espessura_mm$/, "G-DIM-CP-MM"],
+  [/^FE20:CR:ms_cp_tabela\.[^.]+\.espessura_mm$/, "G-ALT-CP-MM"], // altura do CP Marshall (CONFERIR)
   [/^FE20:CR:ms_cp_tabela\.[^.]+\.fator_f$/, "G-FATOR-F"],
   [/^FE20:CR:rt_tabela\.[^.]+\.rt_mpa$/, "G-RT"],
   // FE21 — execução de pista

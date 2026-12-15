@@ -705,6 +705,23 @@ describe("updateFichaStatus", () => {
     expect(result.status).toBeUndefined();
   });
 
+  it("FE12 vazia não valida; uma fração completa valida", async () => {
+    const ficha = (bruto: Record<string, unknown>) =>
+      buildSupabase(
+        { ficha_en_saio: { data: { id: FICHA_ID, status: "em_ensaio", fe_code: "FE12", variante: null, resultado_bruto: bruto }, error: null } },
+        { is_tenant_admin: true, user_is_gestor_for_obra: false }
+      );
+    const justificativa = "Todos os parâmetros dentro da faixa de aceitação.";
+    supabaseMock = ficha({});
+    const vazia = await updateFichaStatus(FICHA_ID, OBRA_ID, "validado", { justificativa });
+    expect(vazia.error).toContain("Ao menos uma fração completa (% retido e medidas dos grãos)");
+    expect(vazia.status).toBeUndefined();
+    supabaseMock = ficha({ ret_pct_75: 40, graos_75: [{ c_mm: 20, e_mm: 10 }] });
+    const ok = await updateFichaStatus(FICHA_ID, OBRA_ID, "validado", { justificativa });
+    expect(ok.error).toBeUndefined();
+    expect(ok.status).toBe("validado");
+  });
+
   it("FE18 com 1 registro valida", async () => {
     supabaseMock = buildSupabase(
       {

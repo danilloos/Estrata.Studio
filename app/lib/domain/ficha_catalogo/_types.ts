@@ -432,6 +432,15 @@ export interface FichaSpec {
    * **T-40.B Phase 2b (2026-08-04).**
    */
   readonly outputs_principais?: readonly string[];
+  /**
+   * Ao VALIDAR (rascunho segue livre), exige ao menos um grupo completo. Cada grupo é uma lista de
+   * campos de `resultado_bruto`: número = preenchido; tabela de registros = ao menos uma linha com
+   * todas as colunas de entrada preenchidas. Os demais grupos continuam opcionais.
+   */
+  readonly gruposCompletos?: {
+    readonly rotulo: string;
+    readonly grupos: readonly (readonly string[])[];
+  };
 }
 
 // ----------------------------------------------------------------------------

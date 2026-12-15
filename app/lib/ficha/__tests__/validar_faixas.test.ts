@@ -146,21 +146,72 @@ describe("decisões do dono — segunda rodada", () => {
     expect(neg.erros).toHaveLength(1);
   });
 
-  it("teto de digitação 10x: diâmetro de CP com um zero a mais (1100 mm) é recusado", () => {
-    const r = validarFaixasFicha(spec("FE19"), corpo({}, { diametro_cp: 1100 }));
-    expect(r.erros).toHaveLength(1);
-    expect(r.erros[0].mensagem).toBe("Valor impossível para dimensão: aceito de 0 a 1.020 mm");
+  it("teto de digitação 10x continua valendo fora do corpo de prova: largura de viga (FE08)", () => {
+    const viga = (v: number) => ({ tf_tabela: { values: { cp1: { largura_mm: v } } } });
+    const r = validarFaixasFicha(spec("FE08"), corpo({}, viga(1000)));
+    expect(r.erros).toEqual([]);
+    expect(r.avisos).toHaveLength(1);
+    expect(validarFaixasFicha(spec("FE08"), corpo({}, viga(4001))).erros).toHaveLength(1);
   });
 
-  it("limite do teto: 10x o usual (102 mm) = 1020 mm; 1000 mm ainda grava com aviso", () => {
-    const r = validarFaixasFicha(spec("FE19"), corpo({}, { diametro_cp: 1000 }));
+  it("valor bem acima do usual, mas abaixo do teto do corpo de prova (diâmetro 250 mm), grava com aviso", () => {
+    const r = validarFaixasFicha(spec("FE19"), corpo({}, { diametro_cp: 250 }));
+    expect(r.erros).toEqual([]);
+    expect(r.avisos).toHaveLength(1);
+  });
+});
+
+describe("terceira rodada — teto próprio do corpo de prova cilíndrico", () => {
+  const dia = (v: number) => validarFaixasFicha(spec("FE19"), corpo({}, { diametro_cp: v }));
+  const alt = (v: number) => validarFaixasFicha(spec("FE19"), corpo({}, { altura_cp_1: v }));
+
+  it("diâmetro: 1000 mm e 301 mm recusados; 300 mm grava", () => {
+    for (const v of [1000, 301]) {
+      const r = dia(v);
+      expect(r.erros, String(v)).toHaveLength(1);
+      expect(r.erros[0].mensagem).toBe("Valor impossível para diâmetro de corpo de prova: aceito de 0 a 300 mm");
+    }
+    expect(dia(300).erros).toEqual([]);
+  });
+
+  it("altura: 401 mm recusado; 400 mm grava", () => {
+    expect(alt(401).erros).toHaveLength(1);
+    expect(alt(401).erros[0].mensagem).toBe("Valor impossível para altura de corpo de prova: aceito de 0 a 400 mm");
+    expect(alt(400).erros).toEqual([]);
+  });
+
+  it("diâmetro de 105 mm grava com aviso (usual 98 a 102 mm)", () => {
+    const r = dia(105);
     expect(r.erros).toEqual([]);
     expect(r.avisos).toHaveLength(1);
   });
 
-  it("valor a 5x o usual (diâmetro 500 mm) grava com aviso", () => {
-    const r = validarFaixasFicha(spec("FE19"), corpo({}, { diametro_cp: 500 }));
+  it("os outros campos de diâmetro e altura de corpo de prova cilíndrico têm o mesmo teto", () => {
+    const e = (fe: string, bruto: Record<string, unknown>) => validarFaixasFicha(spec(fe), corpo({}, bruto)).erros.length;
+    expect(e("FE02", { exp_altura_cp: 401 })).toBe(1);
+    expect(e("FE02", { exp_altura_cp: 400 })).toBe(0);
+    const marshall = (v: number) => ({ ms_cp_tabela: { values: { cp1: { espessura_mm: v } } } });
+    expect(e("FE20", marshall(401))).toBe(1);
+    expect(e("FE20", marshall(400))).toBe(0);
+    const conc = (campo: string, v: number) => ({ fc_tabela: { values: { cp1: { [campo]: v } } } });
+    expect(e("FE07", conc("diametro_cm", 30.1))).toBe(1);
+    expect(e("FE07", conc("diametro_cm", 30))).toBe(0);
+    expect(e("FE07", conc("altura_cm", 40.1))).toBe(1);
+    expect(e("FE07", conc("altura_cm", 40))).toBe(0);
+  });
+
+  it("viga, testemunho e camada não são afetados (seguem 10x)", () => {
+    const e = (fe: string, bruto: Record<string, unknown>) => validarFaixasFicha(spec(fe), corpo({}, bruto)).erros.length;
+    expect(e("FE08", { tf_tabela: { values: { cp1: { altura_mm: 1000 } } } })).toBe(0);
+    expect(e("FE22", { espessura_cp_cm: 450 })).toBe(0);
+    expect(e("FE22", { altura_camada: 450 })).toBe(0);
+  });
+
+  it("ficha antiga com diâmetro acima do teto, intocado, continua salvando outros campos", () => {
+    const antigo = corpo({}, { diametro_cp: 400, altura_cp_1: 60 });
+    const novo = corpo({}, { diametro_cp: 400, altura_cp_1: 62 });
+    const r = validarFaixasFicha(spec("FE19"), novo, antigo);
     expect(r.erros).toEqual([]);
-    expect(r.avisos).toHaveLength(1);
+    expect(r.herdados).toHaveLength(1);
   });
 });

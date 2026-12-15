@@ -64,6 +64,11 @@ function naoNegativa(b: Base, codigoMax = 0): Grandeza {
   return { ...b, tetoDigitacao: true, bloqueio: { min: 0, max: teto } };
 }
 
+/** Sem valor negativo, com teto PRÓPRIO decidido pelo dono (não é 10x o usual). */
+function comTetoProprio(b: Base, teto: number): Grandeza {
+  return { ...b, tetoDigitacao: false, bloqueio: { min: 0, max: teto } };
+}
+
 /** Fração de um todo: 0–100. */
 function fracao(b: Base): Grandeza {
   return { ...b, tetoDigitacao: false, bloqueio: { min: 0, max: 100 } };
@@ -113,12 +118,28 @@ export const GRANDEZAS: Readonly<Record<string, Grandeza>> = Object.freeze({
     { nome: "volume", descricao: "Volume de molde, cilindro e CP", unidade: "cm³", aviso: f(0, 10000), origem: COD },
     10000
   ),
-  "G-DIM-CP-MM": naoNegativa(
-    { nome: "dimensão", descricao: "Diâmetro, altura, largura e espessura de CP", unidade: "mm", aviso: f(10, 400), origem: PRA },
-    200
+  // Corpo de prova CILÍNDRICO (Marshall, DUI, CBR, concreto): teto próprio decidido pelo dono,
+  // diâmetro 300 mm e altura 400 mm. O aviso é a faixa usual (prática, CONFERIR); o campo pode sobrescrevê-lo.
+  "G-DIAM-CP-MM": comTetoProprio(
+    { nome: "diâmetro de corpo de prova", descricao: "Diâmetro de corpo de prova cilíndrico", unidade: "mm", aviso: f(50, 200), origem: PRA },
+    300
   ),
-  "G-DIM-CP-CM": naoNegativa(
-    { nome: "dimensão", descricao: "Diâmetro e altura de CP de concreto", unidade: "cm", aviso: f(1, 60), origem: PRA }
+  "G-ALT-CP-MM": comTetoProprio(
+    { nome: "altura de corpo de prova", descricao: "Altura (espessura) de corpo de prova cilíndrico", unidade: "mm", aviso: f(20, 200), origem: PRA },
+    400
+  ),
+  "G-DIAM-CP-CM": comTetoProprio(
+    { nome: "diâmetro de corpo de prova", descricao: "Diâmetro de corpo de prova cilíndrico de concreto", unidade: "cm", aviso: f(5, 25), origem: PRA },
+    30
+  ),
+  "G-ALT-CP-CM": comTetoProprio(
+    { nome: "altura de corpo de prova", descricao: "Altura de corpo de prova cilíndrico de concreto", unidade: "cm", aviso: f(10, 35), origem: PRA },
+    40
+  ),
+  // Viga (corpo de prova prismático): fora do teto do cilindro, segue a regra de 10x.
+  "G-DIM-VIGA-MM": naoNegativa(
+    { nome: "dimensão", descricao: "Largura e altura de viga (corpo de prova prismático)", unidade: "mm", aviso: f(10, 400), origem: PRA },
+    200
   ),
   "G-ESP-CAMADA": naoNegativa(
     { nome: "espessura", descricao: "Espessura e altura de camada e de testemunho", unidade: "cm", aviso: f(0, 50), origem: COD },
