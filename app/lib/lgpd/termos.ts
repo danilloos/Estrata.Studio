@@ -13,8 +13,8 @@ import { z } from "@/lib/zod";
  */
 export const TERMOS_VERSAO = "2.2";
 /** Data (ISO) de início da vigência desta versão. */
-export const TERMOS_VIGENTE_DESDE = "2026-12-03";
-export const TERMOS_VIGENTE_DESDE_TEXTO = "03/12/2026";
+export const TERMOS_VIGENTE_DESDE = "2026-12-15";
+export const TERMOS_VIGENTE_DESDE_TEXTO = "15/12/2026";
 
 /** Nota do operador da instalação (identidade em `lib/instalacao/config.ts`; Encarregado e canal do titular são do cliente). A política que vale é a de cada cliente: `rotaPoliticaCliente(slug)`. */
 export const ROTA_PRIVACIDADE = "/privacidade";

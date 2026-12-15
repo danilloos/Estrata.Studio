@@ -8,6 +8,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { VALIDADE_RASCUNHO_MS, gravarRascunho, lerRascunho, type ContextoRascunho } from "../armazenamento";
+import { createMemoryStore, limparAoExpirarSessao } from "@/lib/offline/db";
 import { CAMPOS_DESCARGA, CAMPOS_DOSAGEM, CAMPOS_NC } from "../formularios";
 
 const RAIZ = join(__dirname, "../../..");
@@ -58,6 +59,29 @@ describe("texto legal: 'por até 24 horas'", () => {
     expect(lerRascunho(ctx, "nc", null, T0 + VALIDADE_RASCUNHO_MS)).not.toBeNull();
     expect(lerRascunho(ctx, "nc", null, T0 + VALIDADE_RASCUNHO_MS + 1)).toBeNull();
     expect(window.localStorage.length).toBe(0);
+  });
+});
+
+describe("texto legal: 'A saída automática por inatividade mantém o rascunho até o prazo de 24 horas, contado do último salvamento.'", () => {
+  const ctx: ContextoRascunho = { userId: "u", clienteId: "c", obraId: "o" };
+  const T0 = Date.UTC(2026, 11, 1, 12);
+  const H = 3600_000;
+
+  it("a saída por inatividade (limparAoExpirarSessao) não apaga o rascunho", async () => {
+    window.localStorage.clear();
+    gravarRascunho(ctx, "dosagem", null, { numero: "DOS-1" }, T0);
+    await limparAoExpirarSessao(createMemoryStore());
+    expect(lerRascunho(ctx, "dosagem", null, T0 + H)?.valores).toEqual({ numero: "DOS-1" });
+  });
+
+  it("o prazo conta do ÚLTIMO salvamento: regravar às 20 h estende até 44 h; sem regravar, vence às 24 h", () => {
+    window.localStorage.clear();
+    gravarRascunho(ctx, "nc", null, { titulo: "a" }, T0);
+    gravarRascunho(ctx, "descarga", "COD1", { km: "1" }, T0);
+    gravarRascunho(ctx, "nc", null, { titulo: "ab" }, T0 + 20 * H);
+    expect(lerRascunho(ctx, "descarga", "COD1", T0 + 25 * H)).toBeNull();
+    expect(lerRascunho(ctx, "nc", null, T0 + 43 * H)?.valores).toEqual({ titulo: "ab" });
+    expect(lerRascunho(ctx, "nc", null, T0 + 44 * H + 1)).toBeNull();
   });
 });
 

@@ -3,7 +3,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { corpoDaFuncao, linhaDaRestricao } from "@/lib/__tests__/base_sql";
-import { AceiteSchema, ANCORA_MOTORISTA, TERMOS_VERSAO, TERMOS_VIGENTE_DESDE, rotaPoliticaCliente } from "../termos";
+import { AceiteSchema, ANCORA_MOTORISTA, TERMOS_VERSAO, TERMOS_VIGENTE_DESDE, TERMOS_VIGENTE_DESDE_TEXTO, rotaPoliticaCliente } from "../termos";
 import { modeloPoliticaPrivacidade, notaPrivacidadeOperador, nomeSeguroNoTexto } from "../textos/privacidade";
 import { termosServico } from "../textos/termos";
 import { instalacaoFixture } from "@/lib/instalacao/__tests__/fixture";
@@ -81,9 +81,9 @@ describe("termos — versão e aceite", () => {
  */
 describe("texto legal do rascunho automático", () => {
   const PARAGRAFO_TERMOS =
-    "A Plataforma guarda no aparelho as saídas e fotos ainda não enviadas. Guarda também, só no aparelho, o rascunho de um formulário que você começou e não concluiu (projeto de dosagem, não conformidade e descarga), por até 24 horas, para você não perder o que digitou. O rascunho não é enviado ao servidor, não inclui fotos, arquivos nem localização, e o aplicativo só o mostra a você. Ao sair (logout), o aparelho é limpo, inclusive os seus rascunhos. Se houver item não enviado, a Plataforma avisa e só libera a saída depois de sincronizar. Em aparelho compartilhado, saia ao terminar.";
+    "A Plataforma guarda no aparelho as saídas e fotos ainda não enviadas. Guarda também, só no aparelho, o rascunho de um formulário que você começou e não concluiu (projeto de dosagem, não conformidade e descarga), por até 24 horas, para você não perder o que digitou. O rascunho não é enviado ao servidor, não inclui fotos, arquivos nem localização, e o aplicativo só o mostra a você. Ao sair (logout), o aparelho é limpo, inclusive os seus rascunhos. A saída automática por inatividade mantém o rascunho até o prazo de 24 horas, contado do último salvamento. Se houver item não enviado, a Plataforma avisa e só libera a saída depois de sincronizar. Em aparelho compartilhado, saia ao terminar.";
   const CELULA_POLITICA =
-    "Guardar no celular, sem internet, as saídas e fotos até sincronizar, e lembrar que você já viu o aviso de localização. Guardar também, só no aparelho, o rascunho de um formulário que você começou e não concluiu (projeto de dosagem, não conformidade e descarga), por até 24 horas, para você não perder o que digitou. O rascunho não é enviado ao servidor, não inclui fotos, arquivos nem localização, e o aplicativo só o mostra a você. Ao sair (logout), limpamos o aparelho, inclusive os seus rascunhos; se houver item não enviado, avisamos e só liberamos depois de sincronizar.";
+    "Guardar no celular, sem internet, as saídas e fotos até sincronizar, e lembrar que você já viu o aviso de localização. Guardar também, só no aparelho, o rascunho de um formulário que você começou e não concluiu (projeto de dosagem, não conformidade e descarga), por até 24 horas, para você não perder o que digitou. O rascunho não é enviado ao servidor, não inclui fotos, arquivos nem localização, e o aplicativo só o mostra a você. Ao sair (logout), limpamos o aparelho, inclusive os seus rascunhos. A saída automática por inatividade mantém o rascunho até o prazo de 24 horas, contado do último salvamento. Se houver item não enviado, avisamos e só liberamos depois de sincronizar.";
 
   it("Termos, seção B5: parágrafo aprovado, e a frase antiga sumiu", () => {
     expect(TERMOS_SERVICO).toContain(PARAGRAFO_TERMOS);
@@ -105,11 +105,14 @@ describe("texto legal do rascunho automático", () => {
       expect(t).toContain("não inclui fotos, arquivos nem localização");
       expect(t).toContain("só o mostra a você");
       expect(t).toMatch(/inclusive os seus rascunhos/);
+      expect(t).toContain("A saída automática por inatividade mantém o rascunho até o prazo de 24 horas, contado do último salvamento.");
     }
   });
 
-  it("subir a versão registra que o texto mudou", () => {
+  it("subir a versão registra que o texto mudou; a vigência provisória é 15/12/2026 (a coordenação confirma no dia da publicação)", () => {
     expect(TERMOS_VERSAO).toBe("2.2");
+    expect(TERMOS_VIGENTE_DESDE).toBe("2026-12-15");
+    expect(TERMOS_VIGENTE_DESDE_TEXTO).toBe("15/12/2026");
   });
 
   it("subir TERMOS_VERSAO NÃO obriga ninguém a aceitar de novo: a trava do banco só compara a versão da política do CLIENTE", () => {
