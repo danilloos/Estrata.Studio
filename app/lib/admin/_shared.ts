@@ -58,6 +58,14 @@ export function resultadoConvite(enviado: boolean, actionLink: string): ConviteA
   return enviado ? { ok: true } : { ok: true, emailEnviado: false, conviteLink: actionLink };
 }
 
+/**
+ * Resultado de gerar o link de nova senha (0181). Com `ok`, `link` é a credencial: só a tela que o gerou a mostra,
+ * uma vez; nunca vai para log, auditoria, endereço ou texto de erro.
+ */
+export interface LinkSenhaActionState extends AdminActionState {
+  link?: string;
+}
+
 export const NEGADO: AdminActionState = {
   ok: false,
   error: "Sem permissão para esta operação.",

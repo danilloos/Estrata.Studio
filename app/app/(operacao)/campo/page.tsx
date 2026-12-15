@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { podeVerLotes } from "@/lib/auth";
 import { SoEscrita } from "@/lib/hooks/usePodeEscrever";
 import { CampoConsulta } from "./CampoConsulta";
 
@@ -11,6 +12,8 @@ import { CampoConsulta } from "./CampoConsulta";
  * o vínculo ticket→lote sem redigitação.
  */
 export default async function CampoPage() {
+  // Mesma decisão da guarda de /lotes: o apontador não recebe o botão "Ver lote".
+  const podeVerLote = await podeVerLotes();
   return (
     <div className="space-y-5 p-4 lg:p-6 max-w-[560px] mx-auto" data-testid="campo-page">
       <header>
@@ -21,7 +24,7 @@ export default async function CampoPage() {
         </p>
       </header>
 
-      <CampoConsulta />
+      <CampoConsulta podeVerLote={podeVerLote} />
 
       <div className="flex flex-col gap-2" data-testid="campo-atalhos">
         <SoEscrita>

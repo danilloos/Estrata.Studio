@@ -6,8 +6,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
  * inicial com o aviso. As funções são as de sempre; nenhuma lista de papéis aqui.
  */
 const h = vi.hoisted(() => ({
-  podeVerRelatorios: vi.fn<(obra?: string | null) => Promise<boolean>>(),
-  podeFiscalizarUsina: vi.fn<(obra?: string | null) => Promise<boolean>>(),
+  podeVerLotes: vi.fn<(obra?: string | null) => Promise<boolean>>(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -17,33 +16,24 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/auth", () => ({
   requireActiveObra: async () => "obra-1",
-  podeVerRelatorios: h.podeVerRelatorios,
-  podeFiscalizarUsina: h.podeFiscalizarUsina,
+  podeVerLotes: h.podeVerLotes,
 }));
 
 import LotesLayout from "../layout";
 
 beforeEach(() => {
-  h.podeVerRelatorios.mockReset().mockResolvedValue(false);
-  h.podeFiscalizarUsina.mockReset().mockResolvedValue(false);
+  h.podeVerLotes.mockReset().mockResolvedValue(false);
 });
 
+// A composição "relatórios ou fiscal da usina" é testada em lib/__tests__/auth_pode_ver_lotes.test.ts.
 describe("/lotes (layout): quem abre a lista e o detalhe", () => {
-  it("apontador (nem relatórios nem fiscal da usina): volta para a tela inicial com o aviso", async () => {
+  it("quem a regra compartilhada barra (ex.: apontador): volta para a tela inicial com o aviso", async () => {
     await expect(LotesLayout({ children: "filho" })).rejects.toThrow("REDIRECT:/home?aviso=sem-acesso-tela");
-    expect(h.podeVerRelatorios).toHaveBeenCalledWith("obra-1");
-    expect(h.podeFiscalizarUsina).toHaveBeenCalledWith("obra-1");
+    expect(h.podeVerLotes).toHaveBeenCalledWith("obra-1");
   });
 
-  it("quem vê relatórios passa, sem perguntar se é fiscal", async () => {
-    h.podeVerRelatorios.mockResolvedValue(true);
-    const el = await LotesLayout({ children: "filho" });
-    expect(el).toBeTruthy();
-    expect(h.podeFiscalizarUsina).not.toHaveBeenCalled();
-  });
-
-  it("fiscal da usina (sem relatórios) passa", async () => {
-    h.podeFiscalizarUsina.mockResolvedValue(true);
+  it("quem a regra compartilhada libera passa", async () => {
+    h.podeVerLotes.mockResolvedValue(true);
     const el = await LotesLayout({ children: "filho" });
     expect(el).toBeTruthy();
   });

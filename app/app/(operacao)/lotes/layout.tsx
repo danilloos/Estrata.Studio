@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { podeFiscalizarUsina, podeVerRelatorios, requireActiveObra } from "@/lib/auth";
+import { podeVerLotes, requireActiveObra } from "@/lib/auth";
 import { AVISO_SEM_ACESSO_TELA } from "@/lib/home/schema";
 
 /**
@@ -10,7 +10,6 @@ import { AVISO_SEM_ACESSO_TELA } from "@/lib/home/schema";
  */
 export default async function LotesLayout({ children }: { children: React.ReactNode }) {
   const obraId = await requireActiveObra();
-  const veRelatorios = await podeVerRelatorios(obraId);
-  if (!veRelatorios && !(await podeFiscalizarUsina(obraId))) redirect(`/home?aviso=${AVISO_SEM_ACESSO_TELA}`);
+  if (!(await podeVerLotes(obraId))) redirect(`/home?aviso=${AVISO_SEM_ACESSO_TELA}`);
   return children;
 }
