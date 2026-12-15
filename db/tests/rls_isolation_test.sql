@@ -19356,6 +19356,132 @@ reset role;
 delete from public.auditoria where acao = 'EVENTO';
 select set_config('request.headers', '{}', true);
 
+-- ----------------------------------------------------------------------------
+-- 0192 — limpeza diária dos registros vencidos da proteção de acesso (C840–C844).
+-- `limpar_protecao_acesso()` apaga TUDO o que venceu nas cinco tabelas (`limite_tentativa` e as quatro `espera_login*`),
+-- em lotes, no máximo uma vez a cada 23 horas no total (linha de controle em `limpeza_controle`; duas instâncias ao
+-- mesmo tempo: só uma limpa). Devolve só contagens (jsonb) ou null quando não era a hora. Só o dono executa.
+-- ----------------------------------------------------------------------------
+reset role;
+
+-- C840 — vencido some e vigente fica, nas cinco tabelas, inclusive com mais linhas que um lote (12.000 vencidas).
+do $$
+declare caso constant text := 'C840_limpeza_diaria_apaga_vencido_e_mantem_vigente_nas_cinco_tabelas';
+  r jsonb; vivas text; vencidas int;
+begin
+  delete from public.limite_tentativa; delete from public.espera_login; delete from public.espera_login_conta;
+  delete from public.espera_login_lugar; delete from public.espera_login_balde; delete from public.limpeza_controle;
+  -- vencidas
+  insert into public.limite_tentativa (chave, contagem, janela_ate)
+    select 'venc-' || g, 1, now() - interval '5 minutes' from generate_series(1, 12000) g;
+  insert into public.espera_login (conta, lugar, falhas, ultima_falha, liberar_em) values ('c-velha', 'l', 2, now() - interval '25 hours', now() - interval '25 hours');
+  insert into public.espera_login_conta (conta, falhas, desde, cauteloso_ate) values ('c-velha', 5, now() - interval '25 hours', null), ('c-velha2', 60, now() - interval '3 days', now() - interval '1 hour');
+  insert into public.espera_login_lugar (conta, lugar, ultimo_sucesso) values ('c-velha', 'l', now() - interval '31 days');
+  insert into public.espera_login_balde (conta, em) values ('c-velha', now() - interval '61 minutes');
+  -- vigentes
+  insert into public.limite_tentativa (chave, contagem, janela_ate) values ('viva', 1, now() + interval '30 seconds');
+  insert into public.espera_login (conta, lugar, falhas, ultima_falha, liberar_em) values ('c-viva', 'l', 2, now() - interval '23 hours', now());
+  insert into public.espera_login_conta (conta, falhas, desde, cauteloso_ate) values ('c-viva', 5, now() - interval '23 hours', null), ('c-cautelosa', 60, now() - interval '3 days', now() + interval '1 hour');
+  insert into public.espera_login_lugar (conta, lugar, ultimo_sucesso) values ('c-viva', 'l', now() - interval '29 days');
+  insert into public.espera_login_balde (conta, em) values ('c-viva', now() - interval '59 minutes');
+  r := public.limpar_protecao_acesso();
+  select (select count(*) from public.limite_tentativa)::text || ',' || (select count(*) from public.espera_login) || ','
+      || (select count(*) from public.espera_login_conta) || ',' || (select count(*) from public.espera_login_lugar) || ','
+      || (select count(*) from public.espera_login_balde) into vivas;
+  select count(*) into vencidas from public.limite_tentativa where chave like 'venc-%';
+  insert into _test_results values (caso,
+    case when vivas = '1,1,2,1,1' and vencidas = 0 and (r->>'limite_tentativa')::int = 12000 and (r->>'espera_login')::int = 1
+              and (r->>'espera_login_conta')::int = 2 and (r->>'espera_login_lugar')::int = 1 and (r->>'espera_login_balde')::int = 1
+         then 'PASS' else 'FAIL' end,
+    format('vigentes por tabela=%s vencidas que sobraram=%s contagens=%s (esperado 1,1,2,1,1; 0; 12000/1/2/1/1)', vivas, vencidas, r));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C841 — segunda execução no mesmo dia não faz nada: devolve null e uma linha vencida nova sobrevive; com a última
+-- limpeza há 22 h ainda não é a hora; com 24 h é, e a linha some. Só a primeira de duas chamadas seguidas limpa.
+do $$
+declare caso constant text := 'C841_limpeza_diaria_no_maximo_uma_vez_por_dia';
+  r1 jsonb; r2 jsonb; r3 jsonb; r4 jsonb; sobrou_depois_da_2a int; sobrou_no_fim int;
+begin
+  delete from public.limite_tentativa; delete from public.limpeza_controle;
+  r1 := public.limpar_protecao_acesso(); -- primeira vez: roda (linha de controle nasce em 1970)
+  insert into public.limite_tentativa (chave, contagem, janela_ate) values ('venc-nova', 1, now() - interval '5 minutes');
+  r2 := public.limpar_protecao_acesso();
+  select count(*) into sobrou_depois_da_2a from public.limite_tentativa where chave = 'venc-nova';
+  update public.limpeza_controle set ultima_em = now() - interval '22 hours';
+  r3 := public.limpar_protecao_acesso();
+  update public.limpeza_controle set ultima_em = now() - interval '24 hours';
+  r4 := public.limpar_protecao_acesso();
+  select count(*) into sobrou_no_fim from public.limite_tentativa where chave = 'venc-nova';
+  insert into _test_results values (caso,
+    case when r1 is not null and r2 is null and sobrou_depois_da_2a = 1 and r3 is null and r4 is not null and (r4->>'limite_tentativa')::int = 1 and sobrou_no_fim = 0
+         then 'PASS' else 'FAIL' end,
+    format('1ª=%s 2ª=%s (linha nova ainda lá=%s) | 22 h=%s | 24 h=%s (linha no fim=%s) (esperado contagens, null, 1 | null | contagens, 0)',
+      r1, r2, sobrou_depois_da_2a, r3, r4, sobrou_no_fim));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C842 — conta em modo cauteloso ainda vigente não é apagada mesmo com a janela de 24 h velha; vencido o modo, sai.
+do $$
+declare caso constant text := 'C842_limpeza_diaria_respeita_modo_cauteloso_vigente';
+  antes int; depois int;
+begin
+  delete from public.espera_login_conta; delete from public.limpeza_controle;
+  insert into public.espera_login_conta (conta, falhas, desde, cauteloso_ate)
+    values ('c-ativa', 60, now() - interval '3 days', now() + interval '2 hours'), ('c-acabou', 60, now() - interval '3 days', now() - interval '1 minute');
+  perform public.limpar_protecao_acesso();
+  select count(*) into depois from public.espera_login_conta where conta = 'c-ativa';
+  select count(*) into antes from public.espera_login_conta where conta = 'c-acabou';
+  insert into _test_results values (caso, case when depois = 1 and antes = 0 then 'PASS' else 'FAIL' end,
+    format('modo vigente=%s modo vencido=%s (esperado 1, 0)', depois, antes));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C843 — o papel da API (authenticated) e o anônimo não executam a limpeza nem leem a linha de controle.
+do $$
+declare caso constant text := 'C843_limpeza_diaria_fechada_a_api';
+  neg int := 0;
+begin
+  set local role authenticated;
+  begin perform public.limpar_protecao_acesso(); exception when insufficient_privilege then neg := neg + 1; end;
+  begin perform count(*) from public.limpeza_controle; exception when insufficient_privilege then neg := neg + 1; end;
+  reset role;
+  set local role anon;
+  begin perform public.limpar_protecao_acesso(); exception when insufficient_privilege then neg := neg + 1; end;
+  reset role;
+  insert into _test_results values (caso, case when neg = 3 then 'PASS' else 'FAIL' end,
+    format('negadas=%s (esperado 3)', neg));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C844 — a limpeza não mexe em outra coisa: `limite_tentativa` vigente, lugares conhecidos vigentes e a própria linha de
+-- controle ficam; a linha de controle guarda só contagens (nenhum identificador).
+do $$
+declare caso constant text := 'C844_limpeza_diaria_guarda_so_contagens_no_controle';
+  c jsonb; linhas int; chaves text;
+begin
+  delete from public.limpeza_controle; delete from public.limite_tentativa;
+  insert into public.limite_tentativa (chave, contagem, janela_ate) values ('login:fulano', 1, now() - interval '1 minute');
+  perform public.limpar_protecao_acesso();
+  select contagens, (select count(*) from public.limpeza_controle) into c, linhas from public.limpeza_controle where nome = 'protecao_acesso';
+  select string_agg(k, ',' order by k) into chaves from jsonb_object_keys(c) k;
+  insert into _test_results values (caso,
+    case when linhas = 1 and chaves = 'espera_login,espera_login_balde,espera_login_conta,espera_login_lugar,limite_tentativa' and c::text not like '%fulano%' then 'PASS' else 'FAIL' end,
+    format('linhas=%s chaves=%s contagens=%s', linhas, chaves, c));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
 -- FIM-LEVA
 
 -- ----------------------------------------------------------------------------
