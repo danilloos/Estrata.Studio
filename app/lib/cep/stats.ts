@@ -44,6 +44,12 @@ export interface PontoSerie {
   foraControle: boolean;
 }
 
+/**
+ * Menor número de resultados para a carta de controle: o desvio amostral divide por (n − 1),
+ * então com 1 resultado não há σ e os limites de controle não existem.
+ */
+export const MIN_AMOSTRAS_CEP = 2;
+
 // ----------------------------------------------------------------------------
 // Índices de capacidade (Cp, Cpk)
 // ----------------------------------------------------------------------------

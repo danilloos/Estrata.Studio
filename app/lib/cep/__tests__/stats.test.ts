@@ -4,7 +4,14 @@ import {
   limitesControle,
   detectarPontosFora,
   classificarCpk,
+  MIN_AMOSTRAS_CEP,
 } from "../stats";
+
+describe("cep/stats — MIN_AMOSTRAS_CEP", () => {
+  it("o desvio amostral (n−1) exige ao menos 2 resultados", () => {
+    expect(MIN_AMOSTRAS_CEP).toBe(2);
+  });
+});
 
 describe("cep/stats — calcularCpk", () => {
   it("calcula Cpk bilateral simétrico (processo centrado)", () => {

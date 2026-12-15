@@ -318,6 +318,47 @@ describe("cep/series — getCepSeries", () => {
   });
 });
 
+describe("cep/series — getCepSeries: unidade, ficha de origem e data (carta legível)", () => {
+  const ensaios = (rows: unknown[]) =>
+    createServerClientMock.mockImplementation(() =>
+      buildMockClient(({ table }) =>
+        table === "ensaio" ? { data: rows, error: null } : { data: [], error: null }
+      )
+    );
+
+  it("devolve a unidade do parâmetro para os eixos", async () => {
+    ensaios([
+      { id: "e1", data: isoData(1), resultado: { valor: 99 }, ficha: [] },
+      { id: "e2", data: isoData(2), resultado: { valor: 98 }, ficha: [] },
+    ]);
+    const s = await getCepSeries(OBRA_ID, "grau_compactacao");
+    expect(s!.unidade).toBe("%");
+  });
+
+  it("liga cada ponto à ficha de origem (código exibível; id interno como reserva; nada quando não há)", async () => {
+    ensaios([
+      { id: "e1", data: isoData(1), resultado: { valor: 99 }, ficha: [{ id: "f1", codigo_exibicao: "FE-0007", unique_id: "FE20-2026-000001" }] },
+      { id: "e2", data: isoData(2), resultado: { valor: 98 }, ficha: { id: "f2", codigo_exibicao: null, unique_id: "FE20-2026-000002" } },
+      { id: "e3", data: isoData(3), resultado: { valor: 97.5 }, ficha: [] },
+      { id: "e4", data: isoData(4), resultado: { valor: 99.2 } },
+    ]);
+    const s = await getCepSeries(OBRA_ID, "grau_compactacao");
+    expect(s!.pontos.map((p) => p.fichaCodigo)).toEqual(["FE-0007", "FE20-2026-000002", null, null]);
+    expect(s!.pontos.map((p) => p.fichaId)).toEqual(["f1", "f2", null, null]);
+  });
+
+  it("data vinda como Date (conexão do dono) e como texto (API de dados) dá o mesmo ponto; valor numeric como texto", async () => {
+    ensaios([
+      { id: "e1", data: new Date("2026-08-01T12:00:00.000Z"), resultado: { valor: "99.5" }, ficha: [] },
+      { id: "e2", data: "2026-08-02T12:00:00+00:00", resultado: { valor: 98 }, ficha: [] },
+    ]);
+    const s = await getCepSeries(OBRA_ID, "grau_compactacao");
+    expect(s!.pontos.map((p) => typeof p.data)).toEqual(["string", "string"]);
+    expect(s!.pontos[0].data).toBe("2026-08-01T12:00:00.000Z");
+    expect(s!.pontos[0].valor).toBe(99.5);
+  });
+});
+
 describe("cep/series — parametrosCepAtivos", () => {
   it("lista os parâmetros Wave 1 (ativo_wave1)", () => {
     const params = parametrosCepAtivos();
