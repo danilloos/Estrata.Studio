@@ -56,6 +56,18 @@ describe("HistoricoDecisoes", () => {
     expect(item.textContent).not.toContain("Justificativa");
   });
 
+  it("texto livre sem espaço quebra a palavra (justificativa e nome do autor), sem rolagem horizontal", () => {
+    const longo = "x".repeat(500);
+    const longoNome = "n".repeat(300);
+    render(<HistoricoDecisoes decisoes={[decisao({ justificativa: longo, feito_por_nome: longoNome })]} desde={null} />);
+    const item = screen.getByTestId("ficha-decisao-1");
+    const just = within(item).getByText(new RegExp(longo));
+    expect(just.className).toContain("break-words");
+    const autor = within(item).getByText(new RegExp(`· ${longoNome}`));
+    expect(autor.className).toContain("break-words");
+    expect(item.className).toContain("min-w-0");
+  });
+
   it("estado vazio diz desde quando o registro existe", () => {
     render(<HistoricoDecisoes decisoes={[]} desde="2031-08-02T01:30:00Z" />);
     expect(screen.getByText("Nenhuma decisão registrada desde 01/08/2031.")).toBeTruthy();

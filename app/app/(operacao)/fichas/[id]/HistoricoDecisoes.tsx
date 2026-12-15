@@ -35,10 +35,10 @@ export function HistoricoDecisoes({
         ) : (
           <ol className="space-y-3">
             {decisoes.map((d) => (
-              <li key={d.id} className="border-l-2 border-subtle pl-3" data-testid={`ficha-decisao-${d.id}`}>
-                <div className="flex items-center gap-2 flex-wrap mb-1">
+              <li key={d.id} className="border-l-2 border-subtle pl-3 min-w-0" data-testid={`ficha-decisao-${d.id}`}>
+                <div className="flex items-center gap-2 flex-wrap mb-1 min-w-0">
                   <span className="text-app-label text-lichen">{dataHoraDaDecisao(d.feito_em)}</span>
-                  <span className="text-app-label text-lichen">· {autorDaDecisao(d)}</span>
+                  <span className="text-app-label text-lichen break-words min-w-0">· {autorDaDecisao(d)}</span>
                 </div>
                 <p className="text-app-body text-forest-ink">
                   <span className="font-semibold">{rotuloDaSituacao(d.de_status)}</span>
@@ -46,7 +46,7 @@ export function HistoricoDecisoes({
                   <span className="font-semibold">{rotuloDaSituacao(d.para_status)}</span>
                 </p>
                 {d.justificativa && (
-                  <p className="text-app-label text-lichen mt-1">Justificativa: {d.justificativa}</p>
+                  <p className="text-app-label text-lichen mt-1 break-words">Justificativa: {d.justificativa}</p>
                 )}
               </li>
             ))}

@@ -37,6 +37,14 @@ describe("ficha_decisao — texto da migration", () => {
     expect(sql).toContain("grant select on table public.ficha_decisao to authenticated;");
     expect(sql).not.toMatch(/grant [^;]*(insert|update|delete)[^;]* on table public\.ficha_decisao to authenticated/i);
   });
+  it("a trilha não depende da ficha: sem chave estrangeira para ela e com código e tipo de ensaio copiados", () => {
+    expect(sql).not.toMatch(/references public\.ficha_en_saio/);
+    expect(sql).toContain("ficha_codigo text not null");
+    expect(sql).toContain("ficha_fe_code text not null");
+  });
+  it("o administrador do cliente lê o evento cuja ficha foi apagada", () => {
+    expect(sql).toMatch(/public\.is_tenant_admin\(\)[\s\S]*ficha_id in \(select id from public\.ficha_en_saio\)/);
+  });
   it("a leitura usa a função de relatórios da 0176, sem lista de papéis nova", () => {
     expect(sql).toContain("pode_ver_relatorios_obra_ids()");
     expect(sql).not.toMatch(/'(owner|gestor|operador|leitor)'/);

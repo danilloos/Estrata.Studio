@@ -17639,6 +17639,98 @@ begin
 exception when others then
   insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
 end $$;
+-- ----------------------------------------------------------------------------
+-- Segunda rodada da 0182 — a trilha NÃO se apaga com a ficha (C745–C749).
+-- Ficha D4 (rascunho, obra a100): o gestor muda o status (1 evento) e depois apaga a ficha. O evento fica, órfão, com o
+-- código e o tipo de ensaio copiados da ficha; só o administrador do cliente (por cliente) o lê.
+-- ----------------------------------------------------------------------------
+reset role;
+insert into public.ficha_en_saio (id, tenant_id, obra_id, fe_code, familia, unidade, obra, estaca_km, contrato, data_coleta, data_ensaio, status)
+values ('00000000-0000-0000-0000-0000000d3c04'::uuid, '00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000a100'::uuid,
+        'FE17', 'ligantes', 'MPa', 'Obra A1', '745+000', 'CTR-745', '2031-02-10', '2031-02-15', 'rascunho');
+create temporary table _d4_codigo as select codigo_exibicao from public.ficha_en_saio where id = '00000000-0000-0000-0000-0000000d3c04';
+grant all on _d4_codigo to authenticated;
+
+-- C745 — apagar a ficha (pelo gestor, pela API) não apaga os eventos: a contagem fica igual e a exclusão não é bloqueada.
+do $$
+declare caso constant text := 'C745_decisao_apagar_ficha_mantem_eventos';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; d4 constant uuid := '00000000-0000-0000-0000-0000000d3c04';
+  r1 text; r2 text; antes int; depois int; ficha_resta int;
+begin
+  set local role authenticated;
+  r1 := pg_temp.hd_exec('00000000-0000-0000-0000-0000000a0f03', a, format($q$update public.ficha_en_saio set status = 'em_coleta' where id = %L$q$, d4));
+  reset role;
+  select count(*) into antes from public.ficha_decisao where ficha_id = d4;
+  set local role authenticated;
+  r2 := pg_temp.hd_exec('00000000-0000-0000-0000-0000000a0f03', a, format($q$delete from public.ficha_en_saio where id = %L$q$, d4));
+  reset role;
+  select count(*) into depois from public.ficha_decisao where ficha_id = d4;
+  select count(*) into ficha_resta from public.ficha_en_saio where id = d4;
+  insert into _test_results values (caso, case when r1 = 'ok' and r2 = 'ok' and antes = 1 and depois = 1 and ficha_resta = 0 then 'PASS' else 'FAIL' end,
+    format('mudar=%s apagar=%s eventos_antes=%s eventos_depois=%s ficha_resta=%s (esperado ok, ok, 1, 1, 0)', r1, r2, antes, depois, ficha_resta));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C746 — o evento órfão guarda o código exibível e o tipo de ensaio da ficha apagada (copiados na inserção).
+do $$
+declare caso constant text := 'C746_decisao_orfa_guarda_codigo_e_tipo_de_ensaio';
+  l record; cod text;
+begin
+  select codigo_exibicao into cod from _d4_codigo;
+  select ficha_codigo, ficha_fe_code into l from public.ficha_decisao where ficha_id = '00000000-0000-0000-0000-0000000d3c04';
+  insert into _test_results values (caso, case when cod is not null and l.ficha_codigo = cod and l.ficha_fe_code = 'FE17' then 'PASS' else 'FAIL' end,
+    format('codigo=%s (ficha tinha %s) fe=%s (esperado igual ao da ficha, FE17)', l.ficha_codigo, cod, l.ficha_fe_code));
+exception when others then
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C747 — quem lê o órfão: só o administrador do cliente (1). Owner, admin, gestor, operador, leitor da obra, fiscal,
+-- apontador e o administrador do outro cliente leem 0.
+set local role authenticated;
+select pg_temp.relat_perfil($q$select count(*)::int from public.ficha_decisao where ficha_id = '00000000-0000-0000-0000-0000000d3c04'$q$) as v \gset
+reset role;
+insert into _test_results values ('C747_decisao_orfa_so_admin_do_cliente_le',
+  case when :'v' = 'owner=0 admin=0 gestor=0 operador=0 leitor=0 admin_cliente=1 fiscal=0 apontador=0 cliente_b=0' then 'PASS' else 'FAIL' end,
+  format('%s (esperado owner=0 admin=0 gestor=0 operador=0 leitor=0 admin_cliente=1 fiscal=0 apontador=0 cliente_b=0)', :'v'));
+
+-- C748 — ninguém altera nem apaga o órfão (administrador do cliente e gestor: 42501; linha intacta).
+do $$
+declare caso constant text := 'C748_decisao_orfa_ninguem_altera_nem_apaga';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; r text; n int; j int;
+begin
+  set local role authenticated;
+  r := pg_temp.hd_exec('00000000-0000-0000-0000-0000000a0100', a, $q$update public.ficha_decisao set justificativa = 'forjada' where ficha_id = '00000000-0000-0000-0000-0000000d3c04'$q$) || ' '
+    || pg_temp.hd_exec('00000000-0000-0000-0000-0000000a0100', a, $q$delete from public.ficha_decisao where ficha_id = '00000000-0000-0000-0000-0000000d3c04'$q$) || ' '
+    || pg_temp.hd_exec('00000000-0000-0000-0000-0000000a0f03', a, $q$delete from public.ficha_decisao where ficha_id = '00000000-0000-0000-0000-0000000d3c04'$q$);
+  reset role;
+  select count(*), count(*) filter (where justificativa = 'forjada') into n, j from public.ficha_decisao where ficha_id = '00000000-0000-0000-0000-0000000d3c04';
+  insert into _test_results values (caso, case when r = '42501 42501 42501' and n = 1 and j = 0 then 'PASS' else 'FAIL' end,
+    format('retornos=%s eventos=%s forjadas=%s (esperado 42501 x3, 1, 0)', r, n, j));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C749 — a cascata por CLIENTE (tenant) e por obra fica (apagar o cliente limpa a trilha junto); não há mais chave
+-- estrangeira da trilha para a ficha. (Apagar um cliente de verdade falha antes, por gatilhos de auditoria de outras
+-- tabelas; por isso a conferência é no catálogo, não por DELETE.)
+do $$
+declare caso constant text := 'C749_decisao_cascata_por_cliente_fica_e_nao_por_ficha';
+  v_tenant "char"; v_obra "char"; v_ficha int;
+begin
+  select confdeltype into v_tenant from pg_constraint
+   where conrelid = 'public.ficha_decisao'::regclass and contype = 'f' and confrelid = 'public.tenant'::regclass;
+  select confdeltype into v_obra from pg_constraint
+   where conrelid = 'public.ficha_decisao'::regclass and contype = 'f' and confrelid = 'public.obra'::regclass;
+  select count(*) into v_ficha from pg_constraint
+   where conrelid = 'public.ficha_decisao'::regclass and contype = 'f' and confrelid = 'public.ficha_en_saio'::regclass;
+  insert into _test_results values (caso, case when v_tenant = 'c' and v_obra = 'c' and v_ficha = 0 then 'PASS' else 'FAIL' end,
+    format('cascata_tenant=%s cascata_obra=%s chaves_para_a_ficha=%s (esperado c, c, 0)', v_tenant, v_obra, v_ficha));
+exception when others then
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
 reset role;
 select set_config('request.jwt.claims', '', true);
 

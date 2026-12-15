@@ -18,11 +18,20 @@
 -- e o evento sai sem justificativa.
 --
 -- Cliente e obra do evento vêm da FICHA (gatilho BEFORE INSERT), nunca do chamador. Só acréscimo: `authenticated` só
--- tem SELECT (sem INSERT, UPDATE nem DELETE); `anon` nada. A ficha apagada leva os seus eventos (ON DELETE CASCADE; a
--- ficha em status final nem apaga, ver fn_ficha_trava_final).
+-- tem SELECT (sem INSERT, UPDATE nem DELETE); `anon` nada.
+--
+-- A trilha NÃO se apaga com a ficha: não há chave estrangeira para `ficha_en_saio` (como já é com o autor). Quem pode
+-- apagar a ficha não muda (gestor e administrador apagam ficha decidida; só o operador é barrado em status final, por
+-- fn_ficha_trava_final) e a exclusão não é bloqueada: os eventos ficam, órfãos. Para a linha continuar inteligível sem a
+-- ficha, o gatilho BEFORE INSERT copia dela o código exibível (`ficha_codigo`: código de exibição, ou o identificador
+-- único se faltar) e o tipo de ensaio (`ficha_fe_code`). A cascata por cliente e por obra continua: apagar o cliente
+-- (ou a obra) limpa a trilha junto.
 --
 -- Leitura: política de sempre (cliente efetivo e ficha visível) mais a RESTRITIVA `so_quem_ve_relatorios`, pela mesma
 -- função da 0176 (`pode_ver_relatorios_obra_ids()`; nenhuma lista de papéis nova). Fiscal da usina e apontador leem 0.
+-- Evento ÓRFÃO (ficha apagada): a política que herda a visibilidade da ficha não a acha mais; por isso o administrador do
+-- cliente (`is_tenant_admin()`, que já resolve o cliente assumido do administrador da plataforma) lê todo evento do seu
+-- cliente (`tenant_id`). Gestor, laboratório, leitor, fiscal, apontador e outro cliente leem 0 do órfão.
 --
 -- `feito_por` não tem chave estrangeira: segue `ficha_en_saio_versao.alterado_por` (conta removida não pode travar a
 -- ficha, nem apagar a trilha). A tela resolve o nome por `app_user`.
@@ -31,7 +40,9 @@
 
 create table public.ficha_decisao (
     id uuid primary key default gen_random_uuid(),
-    ficha_id uuid not null references public.ficha_en_saio(id) on delete cascade,
+    ficha_id uuid not null,
+    ficha_codigo text not null,
+    ficha_fe_code text not null,
     tenant_id uuid not null references public.tenant(id) on delete cascade,
     obra_id uuid not null references public.obra(id) on delete cascade,
     de_status text not null,
@@ -54,13 +65,14 @@ create index ix_ficha_decisao_tenant on public.ficha_decisao (tenant_id);
 comment on table public.ficha_decisao is
   'Histórico das mudanças de status da ficha de ensaio, só acréscimo, gravado por gatilho (autor = auth.uid(); nulo = origem sistema). Só a partir da 0182. Leitura de quem vê relatórios.';
 
--- Cliente e obra do evento vêm SEMPRE da ficha (nunca do que o chamador manda).
+-- Cliente, obra, código exibível e tipo de ensaio do evento vêm SEMPRE da ficha (nunca do que o chamador manda).
 create function public.fn_ficha_decisao_herda_ficha() returns trigger
     language plpgsql security definer
     set search_path to 'public'
     as $$
 begin
-  select f.tenant_id, f.obra_id into new.tenant_id, new.obra_id
+  select f.tenant_id, f.obra_id, coalesce(f.codigo_exibicao, f.unique_id, f.id::text), f.fe_code
+    into new.tenant_id, new.obra_id, new.ficha_codigo, new.ficha_fe_code
     from public.ficha_en_saio f where f.id = new.ficha_id;
   if not found then
     raise exception 'Ficha % não existe.', new.ficha_id using errcode = '23503';
@@ -80,8 +92,8 @@ create function public.fn_ficha_decisao_grava() returns trigger
 declare
   v_autor uuid := auth.uid();
 begin
-  insert into public.ficha_decisao (ficha_id, tenant_id, obra_id, de_status, para_status, justificativa, feito_por, origem)
-  values (new.id, new.tenant_id, new.obra_id, old.status, new.status,
+  insert into public.ficha_decisao (ficha_id, ficha_codigo, ficha_fe_code, tenant_id, obra_id, de_status, para_status, justificativa, feito_por, origem)
+  values (new.id, '', '', new.tenant_id, new.obra_id, old.status, new.status,
           case when new.motivo_reprovacao is distinct from old.motivo_reprovacao then nullif(btrim(new.motivo_reprovacao), '') end,
           v_autor,
           case when v_autor is null then 'sistema' else 'usuario' end);
@@ -98,7 +110,10 @@ alter table public.ficha_decisao enable row level security;
 create policy ficha_decisao_select on public.ficha_decisao for select
   using (
     tenant_id = (select public.current_tenant_id())
-    and ficha_id in (select id from public.ficha_en_saio)
+    and (
+      (select public.is_tenant_admin())
+      or ficha_id in (select id from public.ficha_en_saio)
+    )
   );
 
 create policy so_quem_ve_relatorios on public.ficha_decisao as restrictive for select to authenticated
