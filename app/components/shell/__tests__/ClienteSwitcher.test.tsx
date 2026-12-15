@@ -100,7 +100,7 @@ describe("ClienteSwitcher (T-209)", () => {
   });
 
   it("nome longo: botão trunca com reticências, title com o nome inteiro, raiz pode encolher (390 px)", () => {
-    const longo = "Concessionária de Rodovias do Planalto Central e Sertões Reunidos S.A.";
+    const longo = "Concessionária de Rodovias do Planalto Central e Chapadas Reunidas S.A.";
     const { container } = render(
       <ClienteSwitcher {...base} ativo={{ id: "c", nome: longo }} assumindo={false} />
     );
