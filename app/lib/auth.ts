@@ -676,6 +676,27 @@ export async function podeRegistrarAplicacao(obraId?: string | null): Promise<bo
   return podePorRpc("pode_registrar_aplicacao", obraId);
 }
 
+/** Frase do painel de fotos (e da action) quando a pessoa não pode anexar à aplicação (0189). */
+export const SO_QUEM_REGISTROU_FOTOS =
+  "As fotos desta aplicação são anexadas por quem a registrou, pelo gestor ou pelo operador.";
+
+/**
+ * 0189 (decisão do dono): anexar foto de campo a UMA aplicação — quem escreve na obra (administrador do cliente, owner,
+ * admin, gestor, operador) em qualquer aplicação; apontador e fiscal da usina só nas que eles mesmos registraram.
+ * Espelha `pode_anexar_foto_aplicacao(aplicação)`; o painel de fotos e `anexarFotoAction` usam esta função. Só anexar:
+ * apagar e alterar foto seguem de quem escreve na obra. Sem id ou com erro na RPC, nega.
+ */
+export async function podeAnexarFotoAplicacao(aplicacaoId?: string | null): Promise<boolean> {
+  if (!aplicacaoId) return false;
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("pode_anexar_foto_aplicacao", { p_aplicacao: aplicacaoId });
+  if (error) {
+    logger.warn({ err: error }, "[auth.podeAnexarFotoAplicacao]");
+    return false;
+  }
+  return Boolean(data);
+}
+
 /**
  * T-250 fatia 6 (DECISÃO-90): conferir a descarga — encerrar a recusa na pista, resolver a pendência de
  * conferência (offline) e cancelar descarga — gestor da obra ou admin. Espelha `pode_conferir_descarga`

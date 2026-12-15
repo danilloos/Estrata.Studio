@@ -89,6 +89,19 @@ describe("AvisoSessaoExpirada — teclado", () => {
     expect(screen.getByLabelText("Nome")).toHaveValue("digitado");
   });
 
+  it("Esc com o foco no próprio botão do aviso também não fecha o painel de trás; Enter segue valendo no botão", async () => {
+    montar();
+    render(<AvisoSessaoExpirada />);
+    await esperar();
+    const botao = screen.getByRole("link", { name: "Entrar de novo" });
+    expect(botao).toHaveFocus();
+    expect(fireEvent.keyDown(botao, { key: "Escape" })).toBe(false);
+    await esperar();
+    expect(document.querySelector("[data-form-panel-body]")).not.toBeNull();
+    expect(screen.getByLabelText("Nome")).toHaveValue("digitado");
+    expect(fireEvent.keyDown(botao, { key: "Enter" })).toBe(true);
+  });
+
   it("Espaço no botão ativa o link (um <a> não reage a Espaço sozinho)", async () => {
     render(<AvisoSessaoExpirada />);
     await esperar();

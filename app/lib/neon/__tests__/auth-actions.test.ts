@@ -25,6 +25,15 @@ vi.mock("../tentativas", () => ({
   tentativaBloqueada: m.bloqueada,
   ipDoCliente: async () => "200.1.1.1",
 }));
+// A espera crescente por e-mail (0188) tem teste próprio (auth-actions.espera.test.ts); aqui fica fora para não
+// somar chamadas ao banco simulado que estes testes contam.
+vi.mock("../espera-login", () => ({
+  esperaLoginRestanteS: async () => 0,
+  registrarFalhaDeSenha: async () => 0,
+  registrarSucessoDeLogin: async () => undefined,
+  zerarEsperaDaConta: async () => undefined,
+  fraseDeEspera: () => "",
+}));
 vi.mock("../usuarios", () => ({
   RECUPERACAO_TTL_HORAS: 1,
   buscarUsuarioPorEmail: m.buscarUsuario,

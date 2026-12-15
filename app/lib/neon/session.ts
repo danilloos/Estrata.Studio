@@ -1,6 +1,6 @@
-import { createRemoteJWKSet, jwtVerify, decodeJwt } from "jose";
+import { createRemoteJWKSet, jwtVerify, decodeJwt, errors, type JWTVerifyGetKey } from "jose";
 import { enderecoAuth } from "@/lib/instalacao/servicos";
-import { renovarJwt } from "./auth-client";
+import { renovarJwt, type RenovacaoJwt } from "./auth-client";
 
 /**
  * Sessão do app sobre o Neon Auth — SPECS §Migracao-Neon §3, fase M3.
@@ -28,6 +28,19 @@ export const SESSION_COOKIE_OPTS = {
 };
 
 export const JWT_RENOVAR_ANTES_S = 60;
+
+/**
+ * Depois de uma renovação que falhou por indisponibilidade (serviço de login fora), o processo não tenta de novo por
+ * este tempo. Memória DESTE processo: com várias instâncias do app, cada uma faz a sua tentativa (no máximo uma por
+ * instância a cada janela). Recusa (401/403) e sucesso não pausam nada.
+ */
+export const PAUSA_RENOVACAO_MS = 10_000;
+let renovacaoPausadaAte = 0;
+
+/** Para testes: esquece a pausa da renovação. */
+export function reiniciarMemoriaDoLogin(): void {
+  renovacaoPausadaAte = 0;
+}
 
 export type AppUser = {
   id: string;
@@ -58,21 +71,60 @@ function opcoesVerificacao() {
   return { algorithms: ["EdDSA", "ES256", "RS256"], ...(issuer && { issuer }), ...(audience && { audience }) };
 }
 
-/** Verifica o JWT do Neon Auth. Null se inválido/expirado. */
-export async function verificarJwt(token: string | undefined | null): Promise<AppUser | null> {
-  if (!token) return null;
+/**
+ * Resultado da verificação do JWT, com a falha de BUSCA DAS CHAVES separada de token inválido:
+ *  - `ok`: assinatura, validade, emissor e algoritmo conferidos.
+ *  - `invalido`: o token é que está errado (assinatura, vencido, emissor/audiência, algoritmo, malformado).
+ *  - `indisponivel`: não foi possível buscar as chaves do serviço de login (cache frio ou vencido com o serviço fora).
+ *    NÃO diz nada sobre a sessão: o chamador não apaga cookie, mas também não serve nada protegido.
+ */
+export type VerificacaoJwt = { estado: "ok"; user: AppUser } | { estado: "invalido" } | { estado: "indisponivel" };
+
+// Só estes erros da biblioteca dizem "a busca das chaves não funcionou" (tempo esgotado, resposta que não é 200 ou
+// que não é JSON, conjunto de chaves ilegível). Chave que não existe (`JWKSNoMatchingKey`) é token com kid estranho.
+const FALHA_DE_BUSCA_DE_CHAVES = new Set(["ERR_JWKS_TIMEOUT", "ERR_JOSE_GENERIC", "ERR_JWKS_INVALID"]);
+
+function erroDeBuscaDeChaves(err: unknown): boolean {
+  // Erro que não é da biblioteca (TypeError de rede, AbortError, configuração ausente) só pode vir da busca/montagem do
+  // conjunto de chaves: a verificação em si só lança erros da biblioteca para token ruim.
+  if (err instanceof errors.JOSEError) return FALHA_DE_BUSCA_DE_CHAVES.has(err.code);
+  return true;
+}
+
+export async function verificarJwtDetalhado(token: string | undefined | null): Promise<VerificacaoJwt> {
+  if (!token) return { estado: "invalido" };
+  // Marca só quando a falha nasce dentro da BUSCA das chaves: um token malformado que quebra a verificação por outro
+  // motivo (tipo de chave, algoritmo) continua sendo token inválido e nunca vira "serviço fora".
+  let buscaFalhou = false;
   try {
-    const { payload } = await jwtVerify(token, getJwks(), opcoesVerificacao());
-    if (typeof payload.sub !== "string") return null;
+    const chaves: JWTVerifyGetKey = async (cabecalho, entrada) => {
+      try {
+        return await getJwks()(cabecalho, entrada);
+      } catch (err) {
+        if (erroDeBuscaDeChaves(err)) buscaFalhou = true;
+        throw err;
+      }
+    };
+    const { payload } = await jwtVerify(token, chaves, opcoesVerificacao());
+    if (typeof payload.sub !== "string") return { estado: "invalido" };
     return {
-      id: payload.sub,
-      email: typeof payload.email === "string" ? payload.email : null,
-      name: typeof payload.name === "string" ? payload.name : null,
-      emailVerified: payload.emailVerified === true,
+      estado: "ok",
+      user: {
+        id: payload.sub,
+        email: typeof payload.email === "string" ? payload.email : null,
+        name: typeof payload.name === "string" ? payload.name : null,
+        emailVerified: payload.emailVerified === true,
+      },
     };
   } catch {
-    return null;
+    return { estado: buscaFalhou ? "indisponivel" : "invalido" };
   }
+}
+
+/** Verifica o JWT do Neon Auth. Null se inválido, vencido ou se não deu para conferir (nunca dá acesso sem conferir). */
+export async function verificarJwt(token: string | undefined | null): Promise<AppUser | null> {
+  const r = await verificarJwtDetalhado(token);
+  return r.estado === "ok" ? r.user : null;
 }
 
 /** Segundos até o JWT expirar (sem verificar assinatura — só para decidir renovar). */
@@ -108,7 +160,10 @@ export async function jwtDaSessao(
   if (jwtAtual && segundosParaExpirar(jwtAtual) > JWT_RENOVAR_ANTES_S) {
     return { jwt: jwtAtual, renovado: false };
   }
-  const r = await renovarJwt(sessionToken);
+  // Pausa depois de falha por indisponibilidade: sem isto cada chamada do mesmo pedido (middleware, cliente do
+  // servidor, páginas) esperava o tempo limite de novo (~25 s por página nos últimos 60 s do token).
+  const r: RenovacaoJwt = Date.now() < renovacaoPausadaAte ? { estado: "indisponivel" } : await renovarJwt(sessionToken);
+  if (r.estado === "indisponivel" && Date.now() >= renovacaoPausadaAte) renovacaoPausadaAte = Date.now() + PAUSA_RENOVACAO_MS;
   if (r.estado === "ok") return { jwt: r.jwt, renovado: true };
   if (r.estado === "recusado") return null;
   if (jwtAtual && segundosParaExpirar(jwtAtual) > 0) return { jwt: jwtAtual, renovado: false };

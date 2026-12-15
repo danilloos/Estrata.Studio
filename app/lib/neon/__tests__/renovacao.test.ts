@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const renovarJwt = vi.fn();
 vi.mock("../auth-client", () => ({ getJwt: vi.fn(), renovarJwt: (...a: unknown[]) => renovarJwt(...a) }));
 
-import { jwtDaSessao } from "../session";
+import { jwtDaSessao, reiniciarMemoriaDoLogin } from "../session";
 
 // Só o `exp` importa aqui (`segundosParaExpirar` lê sem verificar assinatura); quem verifica é `verificarJwt`.
 async function tokenCom(segundos: number): Promise<string> {
@@ -15,7 +15,11 @@ async function tokenCom(segundos: number): Promise<string> {
 }
 
 describe("jwtDaSessao — falha ao renovar", () => {
-  beforeEach(() => renovarJwt.mockReset());
+  // A pausa depois de falha por indisponibilidade (renovacao.pausa.test.ts) é memória do processo: cada caso começa limpo.
+  beforeEach(() => {
+    renovarJwt.mockReset();
+    reiniciarMemoriaDoLogin();
+  });
 
   it("serviço de login recusa (sessão revogada): null, o chamador apaga os cookies", async () => {
     renovarJwt.mockResolvedValue({ estado: "recusado" });

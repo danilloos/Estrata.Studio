@@ -459,4 +459,24 @@ describe("TarefasKanban — leitor (T-214 D2)", () => {
     );
     expect(screen.getByTestId("btn-nova-tarefa")).toBeInTheDocument();
   });
+
+  it("acessibilidade: o cartão clicável do leitor não se declara desabilitado (o arrasto é que fica desligado)", () => {
+    render(
+      <PodeEscreverProvider podeEscrever={false}>
+        <TarefasKanban {...props} />
+      </PodeEscreverProvider>
+    );
+    const cartao = screen.getByTestId("kanban-card-t-1");
+    expect(cartao).toHaveAttribute("role", "button");
+    expect(cartao.getAttribute("aria-disabled")).not.toBe("true");
+  });
+
+  it("acessibilidade: o cartão de quem escreve também não leva aria-disabled='true'", () => {
+    render(
+      <PodeEscreverProvider podeEscrever={true}>
+        <TarefasKanban {...props} />
+      </PodeEscreverProvider>
+    );
+    expect(screen.getByTestId("kanban-card-t-1").getAttribute("aria-disabled")).not.toBe("true");
+  });
 });

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { jwtDaSessao, verificarJwt, APP_JWT_COOKIE, APP_SESSION_COOKIE } from "@/lib/neon/session";
+import { jwtDaSessao, verificarJwtDetalhado, APP_JWT_COOKIE, APP_SESSION_COOKIE } from "@/lib/neon/session";
+import { respostaIndisponivel } from "@/lib/neon/pagina-indisponivel";
 import { signOut as neonSignOut } from "@/lib/neon/auth-client";
 import { ACTIVE_OBRA_COOKIE, CLIENTE_ASSUMIDO_COOKIE } from "@/lib/auth-cookie";
 import {
@@ -158,8 +159,12 @@ export async function middleware(req: NextRequest) {
     : null;
   // Serviço de login fora do ar na hora de renovar (5xx, tempo esgotado, exceção) e sem token que ainda valha:
   // nem sessão nem "deslogado". Não apaga cookie e nada protegido é servido (503 abaixo).
-  const loginIndisponivel = Boolean(sessao && "indisponivel" in sessao);
-  const user = sessao && "jwt" in sessao ? await verificarJwt(sessao.jwt) : null;
+  const renovacaoIndisponivel = Boolean(sessao && "indisponivel" in sessao);
+  // Falha na BUSCA das chaves (cache frio ou vencido com o login fora) também é indisponibilidade, não token inválido:
+  // não apaga cookie e, sem conseguir conferir o token, nada protegido é servido (503 abaixo).
+  const verificacao = sessao && "jwt" in sessao ? await verificarJwtDetalhado(sessao.jwt) : null;
+  const loginIndisponivel = renovacaoIndisponivel || verificacao?.estado === "indisponivel";
+  const user = verificacao?.estado === "ok" ? verificacao.user : null;
   const jwtRenovado = user && sessao && "jwt" in sessao && sessao.renovado ? sessao.jwt : null;
   const sessaoMorta = Boolean(sessionToken) && !user && !loginIndisponivel;
 
@@ -184,11 +189,7 @@ export async function middleware(req: NextRequest) {
   const isPublic = PUBLIC_PATHS.has(pathname) || ehTicketPublicoDeCarga(pathname) || ehPoliticaPublicaDeCliente(pathname);
 
   if (loginIndisponivel && !isPublic) {
-    return new NextResponse(
-      "<!doctype html><html lang=\"pt-BR\"><meta charset=\"utf-8\"><title>Indisponível por instantes</title>" +
-        "<p>O serviço de login está indisponível por instantes. Aguarde alguns segundos e atualize a página. Sua sessão foi mantida.</p></html>",
-      { status: 503, headers: { "Content-Type": "text/html; charset=utf-8", "Retry-After": "5", "Cache-Control": "no-store" } }
-    );
+    return respostaIndisponivel();
   }
 
   // Timeout por inatividade (1h) — antes de qualquer decisão de rota, para

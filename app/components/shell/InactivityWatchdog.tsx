@@ -37,13 +37,52 @@ import { AvisoSessaoExpirada } from "./AvisoSessaoExpirada";
  */
 const EVENTOS = ["pointerdown", "keydown", "scroll", "touchstart"] as const;
 
+/**
+ * Várias abas: cada aba mede a inatividade em memória, e uma aba esquecida completaria 1 h e encerraria a sessão de
+ * todas, mesmo com outra aba em uso. Por isso a última atividade também vai ao `localStorage` (só um carimbo de tempo,
+ * no máximo a cada 10 s) e a saída usa o MAIOR instante entre o desta aba e o do armazenamento. Armazenamento
+ * indisponível (modo privado, bloqueado): tudo em try/catch e vale o comportamento de antes, por aba.
+ * Nome com o do produto, como os rascunhos (`lib/rascunho/armazenamento.ts`).
+ *
+ * Convivência com o servidor: o middleware continua sendo quem decide. Ele carimba `pavicycle_last_seen` a cada pedido
+ * e derruba a sessão se o carimbo passar de 1 h. Quando TODAS as abas ficam 1 h paradas, nenhuma faz pedido nem grava
+ * atividade: este relógio e o do servidor vencem juntos e a saída é a de sempre. Aba em uso que não faz pedido ao
+ * servidor por 1 h (só digita ou rola) continua sujeita ao servidor no próximo pedido, como antes desta mudança.
+ */
+const CHAVE_ATIVIDADE = "estrata.atividade";
+const INTERVALO_GRAVACAO_MS = 10_000;
+
+function lerAtividadeDoArmazenamento(agora: number): number {
+  try {
+    const t = Number(window.localStorage.getItem(CHAVE_ATIVIDADE));
+    // Carimbo ilegível, velho demais para importar ou no futuro (relógio adiantado de outra aba) não vale.
+    return Number.isFinite(t) && t > 0 && t <= agora ? t : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function gravarAtividadeNoArmazenamento(agora: number): void {
+  try {
+    window.localStorage.setItem(CHAVE_ATIVIDADE, String(agora));
+  } catch {
+    // sem armazenamento: cada aba mede sozinha, como antes
+  }
+}
+
 export function InactivityWatchdog() {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ultimaAtividadeRef = useRef(Date.now());
   const derrubandoRef = useRef(false);
+  const ultimaGravacaoRef = useRef(0);
   const [expirada, setExpirada] = useState(false);
 
   useEffect(() => {
+    /** Última atividade de qualquer aba: o maior entre o instante desta aba e o do armazenamento. */
+    function ultimaAtividade(): number {
+      return Math.max(ultimaAtividadeRef.current, lerAtividadeDoArmazenamento(Date.now()));
+    }
+
     async function derrubar() {
       // Guarda de reentrância: `visibilitychange` e o timer podem disparar
       // juntos; duas chamadas de logoutAction() dariam erro de navegação.
@@ -70,7 +109,7 @@ export function InactivityWatchdog() {
      *  plano é throttled e a máquina pode ter dormido no meio. O relógio é a
      *  fonte, o `setTimeout` é só o agendador. */
     function verificar() {
-      if (Date.now() - ultimaAtividadeRef.current >= INACTIVITY_TIMEOUT_MS) {
+      if (Date.now() - ultimaAtividade() >= INACTIVITY_TIMEOUT_MS) {
         void derrubar();
       } else {
         agendar();
@@ -79,15 +118,24 @@ export function InactivityWatchdog() {
 
     function agendar() {
       if (timerRef.current) clearTimeout(timerRef.current);
-      const restante =
-        INACTIVITY_TIMEOUT_MS - (Date.now() - ultimaAtividadeRef.current);
+      const restante = INACTIVITY_TIMEOUT_MS - (Date.now() - ultimaAtividade());
       timerRef.current = setTimeout(verificar, Math.max(0, restante));
     }
 
     function resetar() {
       if (derrubandoRef.current) return;
-      ultimaAtividadeRef.current = Date.now();
+      const agora = Date.now();
+      ultimaAtividadeRef.current = agora;
+      if (agora - ultimaGravacaoRef.current >= INTERVALO_GRAVACAO_MS) {
+        ultimaGravacaoRef.current = agora;
+        gravarAtividadeNoArmazenamento(agora);
+      }
       agendar();
+    }
+
+    /** Outra aba gravou atividade: rearma o relógio com o instante novo. */
+    function aoMudarArmazenamento(ev: StorageEvent) {
+      if (ev.key === CHAVE_ATIVIDADE && !derrubandoRef.current) agendar();
     }
 
     /** Voltar para a aba depois de dormir: checa o relógio antes de rearmar —
@@ -102,6 +150,7 @@ export function InactivityWatchdog() {
     }
     document.addEventListener("visibilitychange", aoTrocarVisibilidade);
     window.addEventListener("unhandledrejection", aoRejeitar);
+    window.addEventListener("storage", aoMudarArmazenamento);
     // F8: formulário que tratou o erro de sessão repassa por `avisarSeSessaoExpirada`.
     const aoAvisar = () => setExpirada(true);
     window.addEventListener(EVENTO_SESSAO_EXPIRADA, aoAvisar);
@@ -114,8 +163,9 @@ export function InactivityWatchdog() {
       }
       document.removeEventListener("visibilitychange", aoTrocarVisibilidade);
       window.removeEventListener("unhandledrejection", aoRejeitar);
+      window.removeEventListener("storage", aoMudarArmazenamento);
     };
   }, []);
 
-  return expirada ? <AvisoSessaoExpirada /> : null;
+  return expirada ? <AvisoSessaoExpirada aoFechar={() => setExpirada(false)} /> : null;
 }

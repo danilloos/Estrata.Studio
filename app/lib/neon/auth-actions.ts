@@ -18,6 +18,13 @@ import {
   signInEmail,
 } from "./auth-client";
 import { gravarSessao } from "./gravar-sessao";
+import {
+  esperaLoginRestanteS,
+  fraseDeEspera,
+  registrarFalhaDeSenha,
+  registrarSucessoDeLogin,
+  zerarEsperaDaConta,
+} from "./espera-login";
 import { ipDoCliente, tentativaBloqueada, type RegraTentativa } from "./tentativas";
 import { APP_SESSION_COOKIE } from "./session";
 import {
@@ -36,7 +43,12 @@ import {
 export type AuthActionState = { ok: true } | { ok: false; error: string };
 
 /** T-209: `escolherCliente` = o usuário é Master Admin e deve passar por /clientes. */
-export type EntrarState = { ok: true; escolherCliente: boolean } | { ok: false; error: string };
+export type EntrarState =
+  | { ok: true; escolherCliente: boolean }
+  /** `esperaS`: segundos até a próxima tentativa valer (espera crescente por e-mail); a tela segura o botão. */
+  | { ok: false; error: string; esperaS?: number };
+
+const MSG_LOGIN_INDISPONIVEL = "O serviço de login está indisponível por instantes. Tente de novo em alguns segundos.";
 
 const SENHA_MIN = 8;
 /** Limite do Neon Auth (Better Auth: 128 por padrão). O provedor recusa acima disso com `PASSWORD_TOO_LONG`. */
@@ -82,18 +94,45 @@ export async function entrarAction(email: string, password: string): Promise<Ent
 
   // Por e-mail (força bruta contra uma conta), por IP (varredura de senha entre
   // contas) e global. O IP vem do Cloudflare (lib/neon/tentativas).
-  if (await tentativaBloqueada(await regrasLogin(parsed.data.email.toLowerCase()))) {
+  const emailChave = parsed.data.email.toLowerCase();
+  if (await tentativaBloqueada(await regrasLogin(emailChave))) {
     return { ok: false, error: "Muitas tentativas. Aguarde um minuto e tente de novo." };
   }
 
-  const r = await signInEmail(parsed.data.email, parsed.data.password);
+  // Espera crescente por conta e lugar (0188): o lugar é o IP de quem chama. Durante a espera a senha NÃO é conferida:
+  // o serviço de login nem é chamado e a espera não cresce. Mesma resposta para e-mail cadastrado e inexistente (o
+  // contador não consulta usuário) e para qualquer estado interno da conta: a frase é sempre a mesma.
+  const ip = await ipDoCliente();
+  const espera = await esperaLoginRestanteS(emailChave, ip);
+  if (espera > 0) {
+    return { ok: false, error: `Muitas tentativas. ${fraseDeEspera(espera)}`, esperaS: espera };
+  }
+
+  // Serviço de login fora do ar (exceção de rede ou 5xx) não é senha errada: não soma falha à espera.
+  let r: Awaited<ReturnType<typeof signInEmail>>;
+  try {
+    r = await signInEmail(parsed.data.email, parsed.data.password);
+  } catch (err) {
+    logger.warn({ err }, "[auth] entrarAction: serviço de login indisponível");
+    return { ok: false, error: MSG_LOGIN_INDISPONIVEL };
+  }
   if (!r.ok) {
     if (r.status === 403) return { ok: false, error: "Seu acesso está bloqueado. Fale com o administrador." };
-    if (r.status === 401 || r.status === 400) return { ok: false, error: "E-mail ou senha incorretos." };
+    if (r.status === 401 || r.status === 400) {
+      const proxima = await registrarFalhaDeSenha(emailChave, ip);
+      return proxima > 0
+        ? { ok: false, error: `E-mail ou senha incorretos. ${fraseDeEspera(proxima)}`, esperaS: proxima }
+        : { ok: false, error: "E-mail ou senha incorretos." };
+    }
+    if (r.status >= 500) {
+      logger.warn({ code: r.code, status: r.status }, "[auth] entrarAction: serviço de login indisponível");
+      return { ok: false, error: MSG_LOGIN_INDISPONIVEL };
+    }
     logger.error({ code: r.code, status: r.status }, "[auth] entrarAction");
     return { ok: false, error: "Não foi possível entrar agora. Tente novamente." };
   }
   await gravarSessao(r.sessionToken);
+  await registrarSucessoDeLogin(emailChave, ip);
 
   // T-209 (D2, §12): todo login do Master Admin começa pela escolha de cliente.
   // O cliente assumido vive num cookie POR NAVEGADOR (`pavicycle_cliente_assumido`),
@@ -223,6 +262,8 @@ export async function definirSenhaComTokenAction(
   }
 
   if (alvo.tinha_senha) void notificarSenhaAlterada({ email: alvo.email as string });
+  // Redefinir concluída zera a conta toda: todos os lugares e o modo cauteloso (a redefinição em si nunca é barrada).
+  await zerarEsperaDaConta(alvo.email as string);
 
   const login = await signInEmail(alvo.email as string, novaSenha);
   if (login.ok) await gravarSessao(login.sessionToken);
@@ -255,7 +296,9 @@ export async function trocarSenhaAction(senhaAtual: string, novaSenha: string): 
   // O e-mail vem da sessão (a nova, se o Auth revogou a antiga); sem ele o
   // aviso cai, mas a troca já valeu — notificação é best-effort.
   const usuario = await getSessionUser(r.novaSessao ?? sessionToken).catch(() => null);
-  if (usuario?.email) void notificarSenhaAlterada({ email: usuario.email });
-  else logger.warn("[auth] trocarSenhaAction: sem e-mail na sessão — aviso de senha alterada não enviado");
+  if (usuario?.email) {
+    void notificarSenhaAlterada({ email: usuario.email });
+    await zerarEsperaDaConta(usuario.email);
+  } else logger.warn("[auth] trocarSenhaAction: sem e-mail na sessão — aviso de senha alterada não enviado");
   return { ok: true };
 }

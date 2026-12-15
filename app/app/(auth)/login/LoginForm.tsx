@@ -12,6 +12,9 @@ interface LoginFormProps {
   onLoggedIn: (escolherCliente: boolean) => void;
 }
 
+/** Folga somada à espera do servidor, para o primeiro clique depois dela não cair no limite por arredondamento. */
+const MARGEM_ESPERA_MS = 300;
+
 /**
  * Form de credenciais — Neon Auth via Server Action (§Migracao-Neon §3): a
  * sessão vira cookie HTTP-only gravado pelo servidor.
@@ -35,6 +38,16 @@ export function LoginForm({ nextPath, onLoggedIn }: LoginFormProps) {
   // navegador ignora o Enter — e habilita quando o React assume o form.
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => setHydrated(true), []);
+  // Espera crescente por e-mail: o botão fica parado até o instante liberado e volta sozinho, sem recarregar.
+  const [esperaAte, setEsperaAte] = useState<number | null>(null);
+  useEffect(() => {
+    if (esperaAte === null) return;
+    const t = setTimeout(() => {
+      setEsperaAte(null);
+      setError(null);
+    }, Math.max(0, esperaAte - Date.now()));
+    return () => clearTimeout(t);
+  }, [esperaAte]);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -45,9 +58,17 @@ export function LoginForm({ nextPath, onLoggedIn }: LoginFormProps) {
       return;
     }
 
-    const r = await entrarAction(email, password);
+    let r: Awaited<ReturnType<typeof entrarAction>>;
+    try {
+      r = await entrarAction(email, password);
+    } catch {
+      // Queda do servidor no meio do envio: sem isto o botão ficava sem resposta nenhuma.
+      setError("Não foi possível entrar agora. Tente de novo em alguns segundos.");
+      return;
+    }
     if (!r.ok) {
       setError(r.error);
+      if (r.esperaS) setEsperaAte(Date.now() + r.esperaS * 1000 + MARGEM_ESPERA_MS);
       return;
     }
 
@@ -119,7 +140,7 @@ export function LoginForm({ nextPath, onLoggedIn }: LoginFormProps) {
 
         <button
           type="submit"
-          disabled={pending || !hydrated}
+          disabled={pending || !hydrated || esperaAte !== null}
           data-submit-button
           className="w-full py-3 rounded-sm bg-forest-ink text-white text-[14px] font-bold disabled:opacity-70 hover:bg-forest-ink transition-colors"
         >

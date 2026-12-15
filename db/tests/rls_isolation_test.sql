@@ -18331,6 +18331,642 @@ insert into _test_results values ('C772_aplicacao_fiscal_e_apontador_seguem_sem_
   format('fator: %s | fichas: %s (esperado fiscal=0 apontador=0 nos dois)', :'v_fp', :'v_ficha'));
 reset role;
 
+-- ----------------------------------------------------------------------------
+-- 0188 — espera crescente nas tentativas de senha, por conta E POR LUGAR de origem (C790–C799 e C810–C819).
+-- Chamadas só pelo aplicativo (conexão do dono), sempre com a chave da conta e a do lugar (hashes opacos; aqui, textos
+-- quaisquer): `espera_login_restante` (só lê), `espera_login_falha`, `espera_login_sucesso` (zera o par e guarda o
+-- lugar como conhecido) e `espera_login_zerar_conta` (troca/redefinição de senha). Curva por par (conta, lugar),
+-- em segundos depois de cada falha seguida: 0, 0, 0, 5, 15, 30, 60, 120, 300 e 900 (teto, nunca bloqueio).
+-- Teto diário por conta: 50 falhas em 24 h somando todos os lugares ligam o modo cauteloso (24 h a contar da última
+-- falha): lugar sem sucesso nos últimos 30 dias nessa conta passa a esperar 900 s a cada falha e, juntos, todos os
+-- lugares desconhecidos dividem um limite de 10 tentativas por hora (janela deslizante); lugar conhecido fica fora dele.
+-- ----------------------------------------------------------------------------
+reset role;
+delete from public.espera_login;
+delete from public.espera_login_conta;
+delete from public.espera_login_lugar;
+
+-- C790 — a curva: 11 falhas seguidas do mesmo par devolvem 0,0,0,5,15,30,60,120,300,900,900.
+do $$
+declare caso constant text := 'C790_espera_login_curva_de_falhas';
+  r text := ''; i int; s int;
+begin
+  delete from public.espera_login; delete from public.espera_login_conta; delete from public.espera_login_lugar;
+  for i in 1..11 loop
+    s := public.espera_login_falha('conta-curva', 'lugar-1');
+    r := r || s::text || case when i < 11 then ',' else '' end;
+  end loop;
+  insert into _test_results values (caso, case when r = '0,0,0,5,15,30,60,120,300,900,900' then 'PASS' else 'FAIL' end,
+    format('esperas=%s', r));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C791 — o teto é fixo: 40 falhas seguidas continuam em 900 s e o restante nunca passa de 900 (não vira bloqueio).
+do $$
+declare caso constant text := 'C791_espera_login_teto_fixo_de_15_min';
+  i int; s int; r int; maximo int := 0;
+begin
+  delete from public.espera_login; delete from public.espera_login_conta; delete from public.espera_login_lugar;
+  for i in 1..40 loop -- abaixo de 50 falhas: a conta não entra no modo cauteloso (o limite comum tem teste próprio)
+    s := public.espera_login_falha('conta-teto', 'lugar-1');
+    maximo := greatest(maximo, s);
+  end loop;
+  r := public.espera_login_restante('conta-teto', 'lugar-1');
+  insert into _test_results values (caso, case when s = 900 and maximo = 900 and r between 1 and 900 then 'PASS' else 'FAIL' end,
+    format('ultima=%s maximo=%s restante=%s (esperado 900, 900, 1..900)', s, maximo, r));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C792 — senha certa zera o PAR: depois de 6 falhas há espera; `espera_login_sucesso` leva a 0, a falha seguinte volta
+-- a ser a primeira (0 s) e o lugar fica registrado como conhecido (uma linha, sem mexer em outro lugar).
+do $$
+declare caso constant text := 'C792_espera_login_sucesso_zera_o_par_e_guarda_o_lugar';
+  i int; antes int; depois int; proxima int; outro_antes int; outro_depois int; conhecidos int;
+begin
+  delete from public.espera_login; delete from public.espera_login_conta; delete from public.espera_login_lugar;
+  for i in 1..6 loop perform public.espera_login_falha('conta-zera', 'lugar-1'); end loop;
+  for i in 1..5 loop perform public.espera_login_falha('conta-zera', 'lugar-2'); end loop;
+  antes := public.espera_login_restante('conta-zera', 'lugar-1');
+  outro_antes := public.espera_login_restante('conta-zera', 'lugar-2');
+  perform public.espera_login_sucesso('conta-zera', 'lugar-1');
+  depois := public.espera_login_restante('conta-zera', 'lugar-1');
+  outro_depois := public.espera_login_restante('conta-zera', 'lugar-2');
+  proxima := public.espera_login_falha('conta-zera', 'lugar-1');
+  select count(*) into conhecidos from public.espera_login_lugar where conta = 'conta-zera' and lugar = 'lugar-1';
+  insert into _test_results values (caso,
+    case when antes > 0 and depois = 0 and proxima = 0 and outro_antes = outro_depois and outro_depois > 0 and conhecidos = 1 then 'PASS' else 'FAIL' end,
+    format('antes=%s depois=%s proxima=%s outro=%s/%s conhecido=%s (esperado >0, 0, 0, igual e >0, 1)', antes, depois, proxima, outro_antes, outro_depois, conhecidos));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C793 — esquece sozinha: com a última falha do par há mais de 24 h não há espera e a falha seguinte conta como a primeira.
+do $$
+declare caso constant text := 'C793_espera_login_esquece_depois_de_24h';
+  i int; antes int; depois int; proxima int; vivas int;
+begin
+  delete from public.espera_login; delete from public.espera_login_conta; delete from public.espera_login_lugar;
+  for i in 1..8 loop perform public.espera_login_falha('conta-esquece', 'lugar-1'); end loop;
+  antes := public.espera_login_restante('conta-esquece', 'lugar-1');
+  update public.espera_login
+     set ultima_falha = ultima_falha - interval '25 hours', liberar_em = liberar_em - interval '25 hours';
+  depois := public.espera_login_restante('conta-esquece', 'lugar-1');
+  proxima := public.espera_login_falha('conta-esquece', 'lugar-1');
+  select falhas into vivas from public.espera_login where conta = 'conta-esquece' and lugar = 'lugar-1';
+  insert into _test_results values (caso, case when antes = 120 and depois = 0 and proxima = 0 and vivas = 1 then 'PASS' else 'FAIL' end,
+    format('antes=%s depois=%s proxima=%s falhas_gravadas=%s (esperado 120, 0, 0, 1)', antes, depois, proxima, vivas));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C794 — conta cadastrada e conta inexistente são indistinguíveis: a função nunca consulta usuário, então a mesma
+-- história (falhas em vários lugares, modo cauteloso, lugar conhecido) devolve exatamente as mesmas esperas.
+do $$
+declare caso constant text := 'C794_espera_login_igual_para_conta_existente_e_inexistente';
+  existente text; r1 text := ''; r2 text := ''; i int; conta text; r text;
+begin
+  select id::text into existente from public.app_user limit 1;
+  existente := coalesce(existente, 'conta-cadastrada');
+  delete from public.espera_login; delete from public.espera_login_conta; delete from public.espera_login_lugar;
+  foreach conta in array array[existente, 'conta-inexistente-zzz'] loop
+    r := '';
+    for i in 1..8 loop r := r || public.espera_login_falha(conta, 'lugar-1')::text || ','; end loop;
+    for i in 1..50 loop perform public.espera_login_falha(conta, 'lugar-d' || i); end loop;
+    r := r || '|' || public.espera_login_falha(conta, 'lugar-novo')::text;
+    r := r || ',' || public.espera_login_restante(conta, 'lugar-novo')::text; -- instrução própria: enxerga a gravação acima
+    r := r || '|' || public.espera_login_restante(conta, 'lugar-1')::text;
+    r := r || ',' || public.espera_login_falha(conta, 'lugar-1')::text;
+    if conta = existente then r1 := r; else r2 := r; end if;
+  end loop;
+  insert into _test_results values (caso, case when r1 = r2 and r1 like '0,0,0,5,15,30,60,120,|900,3600|3600,900' then 'PASS' else 'FAIL' end,
+    format('existente=%s inexistente=%s', r1, r2));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C795 — `espera_login_restante` só lê (consultar na espera não aumenta nada) e o papel da API (authenticated) não
+-- chama nenhuma das funções nem lê nenhuma das três tabelas.
+do $$
+declare caso constant text := 'C795_espera_login_leitura_nao_altera_e_api_fechada';
+  i int; a1 record; a2 record; neg int := 0; f text;
+begin
+  delete from public.espera_login; delete from public.espera_login_conta; delete from public.espera_login_lugar;
+  for i in 1..7 loop perform public.espera_login_falha('conta-le', 'lugar-1'); end loop;
+  select falhas, ultima_falha, liberar_em into a1 from public.espera_login;
+  for i in 1..5 loop perform public.espera_login_restante('conta-le', 'lugar-1'); end loop;
+  select falhas, ultima_falha, liberar_em into a2 from public.espera_login;
+  set local role authenticated;
+  begin perform public.espera_login_restante('conta-le', 'lugar-1'); exception when insufficient_privilege then neg := neg + 1; end;
+  begin perform public.espera_login_falha('conta-le', 'lugar-1'); exception when insufficient_privilege then neg := neg + 1; end;
+  begin perform public.espera_login_sucesso('conta-le', 'lugar-1'); exception when insufficient_privilege then neg := neg + 1; end;
+  begin perform public.espera_login_zerar_conta('conta-le'); exception when insufficient_privilege then neg := neg + 1; end;
+  begin perform count(*) from public.espera_login; exception when insufficient_privilege then neg := neg + 1; end;
+  begin perform count(*) from public.espera_login_conta; exception when insufficient_privilege then neg := neg + 1; end;
+  begin perform count(*) from public.espera_login_lugar; exception when insufficient_privilege then neg := neg + 1; end;
+  begin perform count(*) from public.espera_login_balde; exception when insufficient_privilege then neg := neg + 1; end;
+  reset role;
+  insert into _test_results values (caso, case when a1 is not distinct from a2 and neg = 8 then 'PASS' else 'FAIL' end,
+    format('igual=%s negadas=%s (esperado true, 8)', a1 is not distinct from a2, neg));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C796 — dois lugares são independentes: 6 falhas no lugar A dão espera ao A e nenhuma ao B; a primeira falha do B
+-- volta a ser grátis (0 s) e a do A segue a curva.
+do $$
+declare caso constant text := 'C796_espera_login_lugares_independentes';
+  i int; ra int; rb int; fb int; fa int;
+begin
+  delete from public.espera_login; delete from public.espera_login_conta; delete from public.espera_login_lugar;
+  for i in 1..6 loop perform public.espera_login_falha('conta-dois', 'lugar-A'); end loop;
+  ra := public.espera_login_restante('conta-dois', 'lugar-A');
+  rb := public.espera_login_restante('conta-dois', 'lugar-B');
+  fb := public.espera_login_falha('conta-dois', 'lugar-B');
+  fa := public.espera_login_falha('conta-dois', 'lugar-A');
+  insert into _test_results values (caso, case when ra = 30 and rb = 0 and fb = 0 and fa = 60 then 'PASS' else 'FAIL' end,
+    format('restante A=%s B=%s | falha B=%s A=%s (esperado 30, 0 | 0, 60)', ra, rb, fb, fa));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C797 — teto diário por conta: 49 lugares com 1 falha cada seguem grátis (0 s); a 50ª falha da conta, de qualquer
+-- lugar, liga o modo cauteloso e um lugar novo passa a esperar 900 s a cada falha. Outra conta não é afetada.
+do $$
+declare caso constant text := 'C797_espera_login_teto_diario_por_conta_liga_modo_cauteloso';
+  i int; s int; antes text := ''; a50 int; novo1 int; novo2 int; outra int;
+begin
+  delete from public.espera_login; delete from public.espera_login_conta; delete from public.espera_login_lugar;
+  for i in 1..49 loop
+    s := public.espera_login_falha('conta-teto-dia', 'lugar-' || i);
+    if s <> 0 then antes := antes || i || ':' || s || ' '; end if;
+  end loop;
+  a50 := public.espera_login_falha('conta-teto-dia', 'lugar-50');
+  novo1 := public.espera_login_falha('conta-teto-dia', 'lugar-novo');
+  novo2 := public.espera_login_falha('conta-teto-dia', 'lugar-novo');
+  outra := public.espera_login_falha('conta-outra', 'lugar-novo');
+  insert into _test_results values (caso, case when antes = '' and a50 = 900 and novo1 = 900 and novo2 = 900 and outra = 0 then 'PASS' else 'FAIL' end,
+    format('esperas fora de 0 antes da 50ª=[%s] 50ª=%s novo=%s/%s outra conta=%s (esperado [], 900, 900/900, 0)', antes, a50, novo1, novo2, outra));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C798 — lugar conhecido passa no modo cauteloso: quem já entrou nessa conta há menos de 30 dias segue a curva normal
+-- (0 s na primeira falha); lugar desconhecido espera 900 s; lugar conhecido há mais de 30 dias volta a ser desconhecido.
+do $$
+declare caso constant text := 'C798_espera_login_lugar_conhecido_segue_a_curva_no_modo_cauteloso';
+  i int; conhecido int; desconhecido int; velho int;
+begin
+  delete from public.espera_login; delete from public.espera_login_conta; delete from public.espera_login_lugar;
+  perform public.espera_login_sucesso('conta-conhecido', 'lugar-casa');
+  perform public.espera_login_sucesso('conta-conhecido', 'lugar-velho');
+  update public.espera_login_lugar set ultimo_sucesso = ultimo_sucesso - interval '31 days' where lugar = 'lugar-velho';
+  for i in 1..50 loop perform public.espera_login_falha('conta-conhecido', 'lugar-ataque-' || i); end loop;
+  conhecido := public.espera_login_falha('conta-conhecido', 'lugar-casa');
+  desconhecido := public.espera_login_falha('conta-conhecido', 'lugar-qualquer');
+  velho := public.espera_login_falha('conta-conhecido', 'lugar-velho');
+  insert into _test_results values (caso, case when conhecido = 0 and desconhecido = 900 and velho = 900 then 'PASS' else 'FAIL' end,
+    format('conhecido=%s desconhecido=%s velho=%s (esperado 0, 900, 900)', conhecido, desconhecido, velho));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C799 — troca/redefinição de senha (`espera_login_zerar_conta`) zera TODOS os pares da conta e o modo cauteloso; os
+-- lugares conhecidos ficam; outra conta não é tocada.
+do $$
+declare caso constant text := 'C799_espera_login_zerar_conta_limpa_pares_e_modo_cauteloso';
+  i int; pares int; cautelosa boolean; novo int; conhecidos int; outros int; r1 int;
+begin
+  delete from public.espera_login; delete from public.espera_login_conta; delete from public.espera_login_lugar;
+  perform public.espera_login_sucesso('conta-reset', 'lugar-casa');
+  perform public.espera_login_falha('conta-outra', 'lugar-1');
+  for i in 1..55 loop perform public.espera_login_falha('conta-reset', 'lugar-' || i); end loop;
+  perform public.espera_login_zerar_conta('conta-reset');
+  select count(*) into pares from public.espera_login where conta = 'conta-reset';
+  select exists (select 1 from public.espera_login_conta where conta = 'conta-reset') into cautelosa;
+  r1 := public.espera_login_restante('conta-reset', 'lugar-1');
+  novo := public.espera_login_falha('conta-reset', 'lugar-novo');
+  select count(*) into conhecidos from public.espera_login_lugar where conta = 'conta-reset';
+  select count(*) into outros from public.espera_login where conta = 'conta-outra';
+  insert into _test_results values (caso, case when pares = 0 and not cautelosa and r1 = 0 and novo = 0 and conhecidos = 1 and outros = 1 then 'PASS' else 'FAIL' end,
+    format('pares=%s linha_da_conta=%s restante=%s falha_nova=%s conhecidos=%s outra_conta=%s (esperado 0, false, 0, 0, 1, 1)', pares, cautelosa, r1, novo, conhecidos, outros));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C810 — senha certa num lugar zera só o par dele: o modo cauteloso da conta continua e os outros pares ficam.
+do $$
+declare caso constant text := 'C810_espera_login_sucesso_nao_desliga_modo_cauteloso';
+  i int; novo int; pares int;
+begin
+  delete from public.espera_login; delete from public.espera_login_conta; delete from public.espera_login_lugar;
+  for i in 1..55 loop perform public.espera_login_falha('conta-sucesso', 'lugar-' || i); end loop;
+  perform public.espera_login_sucesso('conta-sucesso', 'lugar-1');
+  novo := public.espera_login_falha('conta-sucesso', 'lugar-novo');
+  select count(*) into pares from public.espera_login where conta = 'conta-sucesso';
+  insert into _test_results values (caso, case when novo = 900 and pares = 55 then 'PASS' else 'FAIL' end,
+    format('lugar novo=%s pares da conta=%s (esperado 900, 55: os 54 outros mais o novo)', novo, pares));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C811 — esquece sozinho: 25 h depois da última falha o modo cauteloso acaba (lugar novo volta a 0 s) e a contagem
+-- diária recomeça; lugar conhecido há 31 dias é apagado na limpeza.
+do $$
+declare caso constant text := 'C811_espera_login_esquece_modo_cauteloso_e_lugar_depois_do_prazo';
+  i int; antes int; depois int; recomeco int; linha_velha int;
+begin
+  delete from public.espera_login; delete from public.espera_login_conta; delete from public.espera_login_lugar;
+  for i in 1..55 loop perform public.espera_login_falha('conta-prazo', 'lugar-' || i); end loop;
+  antes := public.espera_login_falha('conta-prazo', 'lugar-novo');
+  update public.espera_login_conta set desde = desde - interval '25 hours', cauteloso_ate = cauteloso_ate - interval '25 hours';
+  update public.espera_login set ultima_falha = ultima_falha - interval '25 hours', liberar_em = liberar_em - interval '25 hours';
+  depois := public.espera_login_falha('conta-prazo', 'lugar-depois');
+  select falhas into recomeco from public.espera_login_conta where conta = 'conta-prazo';
+  perform public.espera_login_sucesso('conta-prazo', 'lugar-velho');
+  update public.espera_login_lugar set ultimo_sucesso = now() - interval '31 days' where lugar = 'lugar-velho';
+  for i in 1..30 loop perform public.espera_login_falha('conta-limpeza', 'lugar-' || i); end loop;
+  select count(*) into linha_velha from public.espera_login_lugar where lugar = 'lugar-velho';
+  insert into _test_results values (caso, case when antes = 900 and depois = 0 and recomeco = 1 and linha_velha = 0 then 'PASS' else 'FAIL' end,
+    format('cauteloso=%s depois de 25 h=%s contagem recomeçou=%s lugar velho restante=%s (esperado 900, 0, 1, 0)', antes, depois, recomeco, linha_velha));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C812 — limpeza em lote pequeno: 100 linhas vencidas em cada tabela; uma falha apaga só um punhado (no máximo 20 por
+-- tabela por chamada, nunca tudo de uma vez) e nunca apaga linha ainda válida.
+do $$
+declare caso constant text := 'C812_espera_login_limpeza_em_lote_pequeno';
+  i int; pares_antes int; pares_depois int; contas_depois int; lugares_depois int; vivos int; balde_depois int;
+begin
+  delete from public.espera_login; delete from public.espera_login_conta; delete from public.espera_login_lugar;
+  delete from public.espera_login_balde;
+  insert into public.espera_login_balde (conta, em)
+    select 'velha-' || g, now() - interval '3 hours' from generate_series(1, 100) g;
+  insert into public.espera_login (conta, lugar, falhas, ultima_falha, liberar_em)
+    select 'velha-' || g, 'lugar', 3, now() - interval '3 days', now() - interval '3 days' from generate_series(1, 100) g;
+  insert into public.espera_login_conta (conta, falhas, desde, cauteloso_ate)
+    select 'velha-' || g, 5, now() - interval '3 days', null from generate_series(1, 100) g;
+  insert into public.espera_login_lugar (conta, lugar, ultimo_sucesso)
+    select 'velha-' || g, 'lugar', now() - interval '40 days' from generate_series(1, 100) g;
+  perform public.espera_login_falha('conta-viva', 'lugar-1');
+  perform public.espera_login_sucesso('conta-viva', 'lugar-1');
+  select count(*) into pares_depois from public.espera_login where conta like 'velha-%';
+  select count(*) into contas_depois from public.espera_login_conta where conta like 'velha-%';
+  select count(*) into lugares_depois from public.espera_login_lugar where conta like 'velha-%';
+  select count(*) into vivos from public.espera_login_lugar where conta = 'conta-viva';
+  select count(*) into balde_depois from public.espera_login_balde where conta like 'velha-%';
+  insert into _test_results values (caso,
+    case when pares_depois between 60 and 99 and contas_depois between 60 and 99 and lugares_depois between 60 and 99
+              and balde_depois between 60 and 99 and vivos = 1 then 'PASS' else 'FAIL' end,
+    format('vencidas que sobraram: pares=%s contas=%s lugares=%s balde=%s; lugar vivo=%s (esperado de 60 a 99 em cada; 1)', pares_depois, contas_depois, lugares_depois, balde_depois, vivos));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C813 — limite comum dos lugares desconhecidos: com a conta em modo cauteloso, as 10 primeiras falhas de lugares
+-- desconhecidos (contando a 50ª da conta, que liga o modo) enchem o limite de 10 por hora; um 11º lugar desconhecido
+-- passa a ter espera de 3600 s SEM ter errado nada; lugar conhecido e outra conta ficam fora; antes de o modo ligar,
+-- as 49 primeiras falhas não gastam o limite.
+do $$
+declare caso constant text := 'C813_espera_login_limite_comum_de_lugares_desconhecidos';
+  i int; antes_do_modo int; no_nono int; no_decimo int; novo int; conhecido int; outra int; contadas int;
+begin
+  delete from public.espera_login; delete from public.espera_login_conta; delete from public.espera_login_lugar;
+  delete from public.espera_login_balde;
+  perform public.espera_login_sucesso('conta-balde', 'lugar-casa');
+  for i in 1..49 loop perform public.espera_login_falha('conta-balde', 'lugar-' || i); end loop;
+  select count(*) into antes_do_modo from public.espera_login_balde where conta = 'conta-balde';
+  perform public.espera_login_falha('conta-balde', 'lugar-50'); -- 50ª: liga o modo e é a 1ª do limite
+  for i in 51..58 loop perform public.espera_login_falha('conta-balde', 'lugar-' || i); end loop;
+  no_nono := public.espera_login_restante('conta-balde', 'lugar-novo');
+  perform public.espera_login_falha('conta-balde', 'lugar-59');
+  no_decimo := public.espera_login_restante('conta-balde', 'lugar-novo');
+  novo := public.espera_login_restante('conta-balde', 'lugar-outro-novo');
+  conhecido := public.espera_login_restante('conta-balde', 'lugar-casa');
+  outra := public.espera_login_restante('conta-outra', 'lugar-novo');
+  select count(*) into contadas from public.espera_login_balde where conta = 'conta-balde';
+  insert into _test_results values (caso,
+    case when antes_do_modo = 0 and no_nono = 0 and no_decimo = 3600 and novo = 3600 and conhecido = 0 and outra = 0 and contadas = 10 then 'PASS' else 'FAIL' end,
+    format('antes do modo=%s | com 9=%s com 10=%s outro novo=%s conhecido=%s outra conta=%s contadas=%s (esperado 0 | 0, 3600, 3600, 0, 0, 10)',
+      antes_do_modo, no_nono, no_decimo, novo, conhecido, outra, contadas));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C814 — janela deslizante, sem rajada na virada da hora: com 10 contadas há 50 min a espera é de 600 s (o tempo até
+-- a primeira sair da janela); quando só UMA sai da janela, só UMA tentativa nova cabe (a seguinte volta a esperar).
+do $$
+declare caso constant text := 'C814_espera_login_limite_comum_e_janela_deslizante';
+  i int; a50 int; aberta int; fechou_de_novo int; cheia int;
+begin
+  delete from public.espera_login; delete from public.espera_login_conta; delete from public.espera_login_lugar;
+  delete from public.espera_login_balde;
+  for i in 1..59 loop perform public.espera_login_falha('conta-janela', 'lugar-' || i); end loop; -- 10 contadas (50 a 59)
+  delete from public.espera_login_balde where ctid in (select ctid from public.espera_login_balde where conta = 'conta-janela' limit 1); -- fica 9
+  update public.espera_login_balde set em = now() - interval '50 minutes' where conta = 'conta-janela';
+  cheia := public.espera_login_restante('conta-janela', 'lugar-novo'); -- 9 contadas: ainda cabe 1
+  perform public.espera_login_falha('conta-janela', 'lugar-61'); -- a 10ª contada
+  a50 := public.espera_login_restante('conta-janela', 'lugar-novo'); -- 10 contadas, a mais antiga há 50 min
+  update public.espera_login_balde set em = now() - interval '61 minutes' where ctid in (
+    select ctid from public.espera_login_balde where conta = 'conta-janela' order by em limit 1);
+  aberta := public.espera_login_restante('conta-janela', 'lugar-novo'); -- uma saiu: cabe 1
+  perform public.espera_login_falha('conta-janela', 'lugar-62');
+  fechou_de_novo := public.espera_login_restante('conta-janela', 'lugar-novo'); -- voltou a 10 na janela
+  insert into _test_results values (caso,
+    case when cheia = 0 and a50 = 600 and aberta = 0 and fechou_de_novo > 0 then 'PASS' else 'FAIL' end,
+    format('com 9=%s | 10 há 50 min=%s | uma saiu=%s | de novo cheia=%s (esperado 0 | 600 | 0 | >0)', cheia, a50, aberta, fechou_de_novo));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C815 — lugar conhecido fica FORA do limite: com o limite cheio, falha de lugar conhecido segue a escada normal (0 s na
+-- primeira) e não entra na contagem; conta fora do modo cauteloso não usa o limite (nada é contado).
+do $$
+declare caso constant text := 'C815_espera_login_conhecido_fora_do_limite_e_sem_modo_nada_muda';
+  i int; antes int; k int; depois int; fora_do_modo int;
+begin
+  delete from public.espera_login; delete from public.espera_login_conta; delete from public.espera_login_lugar;
+  delete from public.espera_login_balde;
+  perform public.espera_login_sucesso('conta-fora', 'lugar-casa');
+  for i in 1..60 loop perform public.espera_login_falha('conta-fora', 'lugar-' || i); end loop;
+  select count(*) into antes from public.espera_login_balde where conta = 'conta-fora';
+  k := public.espera_login_falha('conta-fora', 'lugar-casa');
+  select count(*) into depois from public.espera_login_balde where conta = 'conta-fora';
+  for i in 1..20 loop perform public.espera_login_falha('conta-sem-modo', 'lugar-' || i); end loop;
+  select count(*) into fora_do_modo from public.espera_login_balde where conta = 'conta-sem-modo';
+  insert into _test_results values (caso, case when antes >= 10 and k = 0 and depois = antes and fora_do_modo = 0 then 'PASS' else 'FAIL' end,
+    format('contadas=%s falha de lugar conhecido=%s s, contadas depois=%s; conta sem modo contou %s (esperado >=10, 0, igual, 0)', antes, k, depois, fora_do_modo));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C816 — tentativa recusada pela espera NÃO gasta o limite: consultar `espera_login_restante` (o que o aplicativo faz
+-- antes de conferir a senha) não escreve nada; só a falha de senha que chegou a ser conferida conta.
+do $$
+declare caso constant text := 'C816_espera_login_consulta_nao_gasta_o_limite';
+  i int; antes int; depois int;
+begin
+  delete from public.espera_login; delete from public.espera_login_conta; delete from public.espera_login_lugar;
+  delete from public.espera_login_balde;
+  for i in 1..55 loop perform public.espera_login_falha('conta-porta', 'lugar-' || i); end loop;
+  select count(*) into antes from public.espera_login_balde where conta = 'conta-porta';
+  for i in 1..200 loop perform public.espera_login_restante('conta-porta', 'lugar-novo-' || i); end loop;
+  select count(*) into depois from public.espera_login_balde where conta = 'conta-porta';
+  insert into _test_results values (caso, case when antes = 6 and depois = antes then 'PASS' else 'FAIL' end,
+    format('contadas antes=%s depois de 200 consultas=%s (esperado 6, 6)', antes, depois));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C817 — conta cadastrada e inexistente continuam indistinguíveis com o limite comum (mesmas esperas, também as do limite).
+do $$
+declare caso constant text := 'C817_espera_login_limite_comum_igual_para_conta_existente_e_inexistente';
+  existente text; r1 text := ''; r2 text := ''; i int; conta text; r text;
+begin
+  select id::text into existente from public.app_user limit 1;
+  existente := coalesce(existente, 'conta-cadastrada');
+  delete from public.espera_login; delete from public.espera_login_conta; delete from public.espera_login_lugar;
+  delete from public.espera_login_balde;
+  foreach conta in array array[existente, 'conta-inexistente-zzz'] loop
+    r := '';
+    for i in 1..60 loop perform public.espera_login_falha(conta, 'lugar-' || i); end loop;
+    r := r || public.espera_login_restante(conta, 'lugar-novo')::text || ',' || public.espera_login_restante(conta, 'lugar-51')::text;
+    if conta = existente then r1 := r; else r2 := r; end if;
+  end loop;
+  insert into _test_results values (caso, case when r1 = r2 and r1 = '3600,3600' then 'PASS' else 'FAIL' end,
+    format('existente=%s inexistente=%s (esperado 3600,3600 nos dois)', r1, r2));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C818 — troca/redefinição de senha (`espera_login_zerar_conta`) também esvazia o limite comum; o limite esquece sozinho
+-- (linha com mais de 1 hora não conta).
+do $$
+declare caso constant text := 'C818_espera_login_zerar_conta_esvazia_o_limite_comum';
+  i int; cheio int; vazio int; esquecido int;
+begin
+  delete from public.espera_login; delete from public.espera_login_conta; delete from public.espera_login_lugar;
+  delete from public.espera_login_balde;
+  for i in 1..60 loop perform public.espera_login_falha('conta-limpa', 'lugar-' || i); end loop;
+  cheio := public.espera_login_restante('conta-limpa', 'lugar-novo');
+  perform public.espera_login_zerar_conta('conta-limpa');
+  vazio := public.espera_login_restante('conta-limpa', 'lugar-novo');
+  for i in 1..60 loop perform public.espera_login_falha('conta-velho', 'lugar-' || i); end loop;
+  update public.espera_login_balde set em = now() - interval '61 minutes' where conta = 'conta-velho';
+  esquecido := public.espera_login_restante('conta-velho', 'lugar-novo');
+  insert into _test_results values (caso, case when cheio = 3600 and vazio = 0 and esquecido = 0 then 'PASS' else 'FAIL' end,
+    format('cheio=%s depois de zerar=%s com linhas de 61 min=%s (esperado 3600, 0, 0)', cheio, vazio, esquecido));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
+-- ----------------------------------------------------------------------------
+-- 0189 — fotos de campo da aplicação: apontador e fiscal da usina anexam SÓ nas aplicações que eles mesmos registraram
+-- (C800–C806). Papéis (de C668): owner f01, admin f02, gestor f03, operador f04, leitor f05, fiscal f06, apontador f07,
+-- administrador do cliente a0100, administrador do cliente B b0200. Obra: a100; obra alheia a102 (C766).
+-- ----------------------------------------------------------------------------
+reset role;
+create temporary table fo_ids (quem text primary key, id uuid);
+grant all on fo_ids to authenticated;
+do $$
+declare a constant uuid := '00000000-0000-0000-0000-0000000000a1'; o constant uuid := '00000000-0000-0000-0000-00000000a100'; q record; r text;
+begin
+  for q in select * from (values ('apontador', '0f07'), ('fiscal', '0f06'), ('gestor', '0f03')) v(quem, u) loop
+    set local role authenticated;
+    r := pg_temp.ap_criar(('00000000-0000-0000-0000-0000000a' || q.u)::uuid, a, o);
+    reset role;
+    insert into fo_ids select q.quem, id from ap_ultima limit 1;
+    delete from ap_ultima;
+  end loop;
+end $$;
+
+-- Como `attachFoto`: insere em `anexo` com o autor da sessão. Devolve 'ok' ou o SQLSTATE.
+create function pg_temp.fo_anexar(p_user uuid, p_tenant uuid, p_obra uuid, p_aplic uuid, p_tipo text default 'aplicacao',
+                                  p_autor uuid default null) returns text language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'aud', 'authenticated', 'sub', p_user,
+    'app_metadata', json_build_object('tenant_id', p_tenant))::text, true);
+  insert into public.anexo (tenant_id, obra_id, entidade_tipo, entidade_id, storage_key, nome_arquivo, mime, tamanho_bytes, criado_por)
+  values (p_tenant, p_obra, p_tipo, p_aplic, p_tenant || '/' || p_obra || '/' || p_aplic || '/' || gen_random_uuid() || '.jpg', 'foto.jpg', 'image/jpeg', 1000,
+          coalesce(p_autor, p_user));
+  return 'ok';
+exception when others then
+  return sqlstate;
+end $$;
+grant execute on function pg_temp.fo_anexar(uuid, uuid, uuid, uuid, text, uuid) to authenticated;
+
+-- C800 — anexa no PRÓPRIO registro: apontador e fiscal; e quem escreve na obra (gestor, operador, owner, admin, admin do
+-- cliente) anexa no de qualquer um (aqui, o do apontador).
+do $$
+declare caso constant text := 'C800_foto_aplicacao_anexa_no_proprio_e_quem_escreve_em_qualquer';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; o constant uuid := '00000000-0000-0000-0000-00000000a100'; r text;
+  ap uuid; fi uuid;
+begin
+  select id into ap from fo_ids where quem = 'apontador'; select id into fi from fo_ids where quem = 'fiscal';
+  set local role authenticated;
+  r := 'apontador=' || pg_temp.fo_anexar('00000000-0000-0000-0000-0000000a0f07', a, o, ap)
+    || ' fiscal=' || pg_temp.fo_anexar('00000000-0000-0000-0000-0000000a0f06', a, o, fi)
+    || ' gestor=' || pg_temp.fo_anexar('00000000-0000-0000-0000-0000000a0f03', a, o, ap)
+    || ' operador=' || pg_temp.fo_anexar('00000000-0000-0000-0000-0000000a0f04', a, o, ap)
+    || ' owner=' || pg_temp.fo_anexar('00000000-0000-0000-0000-0000000a0f01', a, o, ap)
+    || ' admin=' || pg_temp.fo_anexar('00000000-0000-0000-0000-0000000a0f02', a, o, ap)
+    || ' admin_cliente=' || pg_temp.fo_anexar('00000000-0000-0000-0000-0000000a0100', a, o, ap);
+  reset role;
+  insert into _test_results values (caso, case when r = 'apontador=ok fiscal=ok gestor=ok operador=ok owner=ok admin=ok admin_cliente=ok' then 'PASS' else 'FAIL' end,
+    format('%s (esperado todos ok)', r));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C801 — NÃO anexa no registro de OUTRO: apontador no do fiscal e no do gestor; fiscal no do apontador (42501).
+do $$
+declare caso constant text := 'C801_foto_aplicacao_nao_anexa_no_de_outro';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; o constant uuid := '00000000-0000-0000-0000-00000000a100'; r text;
+  ap uuid; fi uuid; ge uuid;
+begin
+  select id into ap from fo_ids where quem = 'apontador'; select id into fi from fo_ids where quem = 'fiscal'; select id into ge from fo_ids where quem = 'gestor';
+  set local role authenticated;
+  r := 'apontador_no_do_fiscal=' || pg_temp.fo_anexar('00000000-0000-0000-0000-0000000a0f07', a, o, fi)
+    || ' apontador_no_do_gestor=' || pg_temp.fo_anexar('00000000-0000-0000-0000-0000000a0f07', a, o, ge)
+    || ' fiscal_no_do_apontador=' || pg_temp.fo_anexar('00000000-0000-0000-0000-0000000a0f06', a, o, ap);
+  reset role;
+  insert into _test_results values (caso, case when r = 'apontador_no_do_fiscal=42501 apontador_no_do_gestor=42501 fiscal_no_do_apontador=42501' then 'PASS' else 'FAIL' end,
+    format('%s (esperado 42501 nos três)', r));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C802 — apontador e fiscal NÃO apagam foto (nem a que anexaram) e não a alteram.
+do $$
+declare caso constant text := 'C802_foto_aplicacao_apontador_e_fiscal_nao_apagam_nem_alteram';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; u text; r text := ''; v_n int; e1 text; e2 text; n_antes int; n_depois int;
+begin
+  select count(*) into n_antes from public.anexo where entidade_tipo = 'aplicacao';
+  foreach u in array array['0f07', '0f06'] loop
+    set local role authenticated;
+    perform set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'aud', 'authenticated', 'sub', ('00000000-0000-0000-0000-0000000a' || u),
+      'app_metadata', json_build_object('tenant_id', a))::text, true);
+    e1 := 'ok'; e2 := 'ok';
+    begin delete from public.anexo where criado_por = ('00000000-0000-0000-0000-0000000a' || u)::uuid; get diagnostics v_n = row_count; if v_n = 0 then e1 := '0linhas'; end if;
+    exception when others then e1 := sqlstate; end;
+    begin update public.anexo set nome_arquivo = 'x.jpg' where criado_por = ('00000000-0000-0000-0000-0000000a' || u)::uuid; get diagnostics v_n = row_count; if v_n = 0 then e2 := '0linhas'; end if;
+    exception when others then e2 := sqlstate; end;
+    reset role;
+    r := r || u || ':' || e1 || '/' || e2 || ' ';
+  end loop;
+  select count(*) into n_depois from public.anexo where entidade_tipo = 'aplicacao';
+  insert into _test_results values (caso, case when r !~ ':ok' and r !~ '/ok' and n_antes = n_depois and n_antes >= 3
+        and not exists (select 1 from public.anexo where nome_arquivo = 'x.jpg') then 'PASS' else 'FAIL' end,
+    format('%s fotos=%s>%s (esperado recusa sem "ok", fotos iguais)', r, n_antes, n_depois));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C803 — leitor e outro cliente não anexam (42501), mesmo no registro que existe.
+do $$
+declare caso constant text := 'C803_foto_aplicacao_leitor_e_outro_cliente_nao_anexam';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; b constant uuid := '00000000-0000-0000-0000-0000000000b2';
+  o constant uuid := '00000000-0000-0000-0000-00000000a100'; r text; ap uuid;
+begin
+  select id into ap from fo_ids where quem = 'apontador';
+  set local role authenticated;
+  r := 'leitor=' || pg_temp.fo_anexar('00000000-0000-0000-0000-0000000a0f05', a, o, ap)
+    || ' cliente_b=' || pg_temp.fo_anexar('00000000-0000-0000-0000-0000000b0200', b, o, ap)
+    || ' cliente_b_com_tenant_a=' || pg_temp.fo_anexar('00000000-0000-0000-0000-0000000b0200', a, o, ap);
+  reset role;
+  insert into _test_results values (caso, case when r = 'leitor=42501 cliente_b=42501 cliente_b_com_tenant_a=42501' then 'PASS' else 'FAIL' end,
+    format('%s (esperado 42501 nos três)', r));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C804 — a brecha não vale para outra coisa: apontador não anexa a outro tipo de entidade (ficha, tarefa) usando o id do seu
+-- registro, não forja o autor (criado_por de outra pessoa) e não anexa com a obra trocada (a102).
+do $$
+declare caso constant text := 'C804_foto_aplicacao_apontador_nao_usa_a_brecha_para_outra_coisa';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; o constant uuid := '00000000-0000-0000-0000-00000000a100';
+  o2 constant uuid := '00000000-0000-0000-0000-00000000a102'; ap uuid; r text;
+begin
+  select id into ap from fo_ids where quem = 'apontador';
+  set local role authenticated;
+  r := 'tipo_ficha=' || pg_temp.fo_anexar('00000000-0000-0000-0000-0000000a0f07', a, o, ap, 'ficha')
+    || ' tipo_tarefa=' || pg_temp.fo_anexar('00000000-0000-0000-0000-0000000a0f07', a, o, ap, 'tarefa')
+    || ' autor_forjado=' || pg_temp.fo_anexar('00000000-0000-0000-0000-0000000a0f07', a, o, ap, 'aplicacao', '00000000-0000-0000-0000-0000000a0f03')
+    || ' obra_trocada=' || pg_temp.fo_anexar('00000000-0000-0000-0000-0000000a0f07', a, o2, ap)
+    || ' id_inexistente=' || pg_temp.fo_anexar('00000000-0000-0000-0000-0000000a0f07', a, o, gen_random_uuid());
+  reset role;
+  insert into _test_results values (caso, case when r = 'tipo_ficha=42501 tipo_tarefa=42501 autor_forjado=42501 obra_trocada=42501 id_inexistente=42501' then 'PASS' else 'FAIL' end,
+    format('%s (esperado 42501 nos cinco)', r));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C805 — apontador e fiscal VÊEM as fotos do próprio registro (1 ou mais) e seguem sem ler fator, ficha e ensaio.
+do $$
+declare caso constant text := 'C805_foto_aplicacao_ve_as_proprias_e_segue_sem_relatorio';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; ap uuid; fi uuid; v_ap int; v_fi int; v text;
+begin
+  select id into ap from fo_ids where quem = 'apontador'; select id into fi from fo_ids where quem = 'fiscal';
+  set local role authenticated;
+  v_ap := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f07', a, format($q$select count(*)::int from public.anexo where entidade_tipo = 'aplicacao' and entidade_id = %L and criado_por = '00000000-0000-0000-0000-0000000a0f07'$q$, ap));
+  v_fi := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f06', a, format($q$select count(*)::int from public.anexo where entidade_tipo = 'aplicacao' and entidade_id = %L and criado_por = '00000000-0000-0000-0000-0000000a0f06'$q$, fi));
+  v := pg_temp.relat_perfil($q$select (select count(*) from public.lote_usinagem_fp) + (select count(*) from public.ficha_en_saio) + (select count(*) from public.ensaio)$q$);
+  reset role;
+  insert into _test_results values (caso, case when v_ap = 1 and v_fi = 1 and v ~ 'fiscal=0 apontador=0' then 'PASS' else 'FAIL' end,
+    format('apontador_ve=%s fiscal_ve=%s | fator+ficha+ensaio: %s (esperado 1, 1, fiscal=0 apontador=0)', v_ap, v_fi, v));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C806 — a função do banco que o painel e a action usam: `pode_anexar_foto_aplicacao(registro)`, para o registro do apontador.
+do $$
+declare caso constant text := 'C806_pode_anexar_foto_aplicacao_por_papel';
+  ap uuid; v text; v_anon boolean; v_auth boolean;
+begin
+  select id into ap from fo_ids where quem = 'apontador';
+  set local role authenticated;
+  v := pg_temp.relat_perfil(format($q$select public.pode_anexar_foto_aplicacao(%L)::int$q$, ap));
+  reset role;
+  v_anon := has_function_privilege('anon', 'public.pode_anexar_foto_aplicacao(uuid)', 'execute');
+  v_auth := has_function_privilege('authenticated', 'public.pode_anexar_foto_aplicacao(uuid)', 'execute');
+  insert into _test_results values (caso,
+    case when v = 'owner=1 admin=1 gestor=1 operador=1 leitor=0 admin_cliente=1 fiscal=0 apontador=1 cliente_b=0' and not v_anon and v_auth then 'PASS' else 'FAIL' end,
+    format('%s anon=%s authenticated=%s (esperado owner=1 admin=1 gestor=1 operador=1 leitor=0 admin_cliente=1 fiscal=0 apontador=1 cliente_b=0, false, true)', v, v_anon, v_auth));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset request.jwt.claims;
+reset role;
+
 -- FIM-LEVA
 
 -- ----------------------------------------------------------------------------

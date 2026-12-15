@@ -98,6 +98,9 @@ function KanbanCard({ tarefa, arrastando, onAbrir }: KanbanCardProps) {
       style={style}
       {...listeners}
       {...attributes}
+      // O dnd-kit marca `aria-disabled="true"` quando o ARRASTO está desligado (leitor, fiscal, tarefa de NC), mas o
+      // cartão segue clicável e abre a tarefa: leitor de tela e ferramentas não podem tratá-lo como desabilitado.
+      aria-disabled={undefined}
       onClick={() => abrir(tarefa.id)}
       role="button"
       tabIndex={0}
