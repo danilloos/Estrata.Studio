@@ -23,7 +23,9 @@ export function opcoesDoAuth(config, deps = {}) {
   };
   const plugin = {
     jwks,
-    jwt: { definePayload: definirPayload },
+    // Texto "<n>s", nunca número: número em `expirationTime` é o instante absoluto do vencimento. Sem esta opção
+    // a biblioteca usa 15 minutos.
+    jwt: { definePayload: definirPayload, expirationTime: `${config.jwtValidadeS}s` },
     ...(deps.aoCriarChave
       ? {
           adapter: {
