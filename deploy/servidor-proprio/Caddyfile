@@ -12,7 +12,12 @@
 
 {$APP_HOST} {
 	encode zstd gzip
-	reverse_proxy app:3000
+	# O app lê CF-Connecting-IP para o limite de tentativas (vem do Cloudflare na produção hospedada). Aqui não há
+	# Cloudflare: o cabeçalho viria do cliente e deixaria um atacante escolher o IP contado. O IP do cliente chega ao
+	# app pelo X-Forwarded-For, que o Caddy reescreve com o endereço real da conexão.
+	reverse_proxy app:3000 {
+		header_up -CF-Connecting-IP
+	}
 }
 
 # Arquivos: o navegador busca as imagens e anexos por links assinados neste nome. O cabeçalho Host chega ao

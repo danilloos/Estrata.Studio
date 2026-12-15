@@ -1,6 +1,6 @@
 import { createRemoteJWKSet, jwtVerify, decodeJwt } from "jose";
 import { enderecoAuth } from "@/lib/instalacao/servicos";
-import { getJwt } from "./auth-client";
+import { renovarJwt } from "./auth-client";
 
 /**
  * Sessão do app sobre o Neon Auth — SPECS §Migracao-Neon §3, fase M3.
@@ -90,15 +90,27 @@ export function segundosParaExpirar(token: string | undefined | null, agoraMs = 
  * Garante um JWT válido para a sessão: reaproveita o do cookie se ainda tem
  * folga; senão pede um novo ao Neon Auth. `renovado` diz ao chamador se deve
  * regravar o cookie `pc_jwt`.
+ *
+ * Três resultados além do sucesso:
+ *  - `null`: sem sessão ou o serviço de login RECUSOU (401/403). O chamador pode apagar os cookies.
+ *  - `{ indisponivel: true }`: o serviço de login falhou (5xx, tempo esgotado, exceção) e não há token que ainda
+ *    valha. NÃO é sessão e NÃO é "deslogado": o chamador não apaga cookie e não serve nada protegido.
+ *  - falha na renovação mas o token do cookie ainda não venceu: segue com ele (a assinatura e o `exp` continuam
+ *    sendo conferidos por `verificarJwt`).
  */
+export type SessaoJwt = { jwt: string; renovado: boolean } | { indisponivel: true } | null;
+
 export async function jwtDaSessao(
   sessionToken: string | undefined | null,
   jwtAtual: string | undefined | null
-): Promise<{ jwt: string; renovado: boolean } | null> {
+): Promise<SessaoJwt> {
   if (!sessionToken) return null;
   if (jwtAtual && segundosParaExpirar(jwtAtual) > JWT_RENOVAR_ANTES_S) {
     return { jwt: jwtAtual, renovado: false };
   }
-  const novo = await getJwt(sessionToken);
-  return novo ? { jwt: novo, renovado: true } : null;
+  const r = await renovarJwt(sessionToken);
+  if (r.estado === "ok") return { jwt: r.jwt, renovado: true };
+  if (r.estado === "recusado") return null;
+  if (jwtAtual && segundosParaExpirar(jwtAtual) > 0) return { jwt: jwtAtual, renovado: false };
+  return { indisponivel: true };
 }

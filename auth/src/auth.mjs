@@ -46,8 +46,9 @@ export function opcoesDoAuth(config, deps = {}) {
     trustedOrigins: config.trustedOrigins,
     emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: 8, autoSignIn: false },
     // Sem limitador interno: o único cliente é o aplicativo, na rede privada, e todos os pedidos chegam do mesmo
-    // endereço (o limite por IP viraria um limite global e travaria os usuários). Proteção contra tentativa em massa:
-    // no proxy da frente (docs/instalacao.md).
+    // endereço (o limite por IP viraria um limite global e travaria os usuários). Quem limita tentativas é o aplicativo
+    // (app/lib/neon/auth-actions.ts: login 10/min por e-mail e 30/min por IP, contador no banco). O proxy não limita e
+    // não há bloqueio de conta (docs/decisoes.md).
     rateLimit: { enabled: false },
     logger: { level: "warn" },
     advanced: {
