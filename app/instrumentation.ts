@@ -12,6 +12,14 @@ export async function register(): Promise<void> {
     // (migration 0144). Em segundo plano, sem segurar o arranque; fora do build e só com banco e R2 configurados.
     const { deveRodarPurga, purgarFotosOriginaisNoArranque } = await import("./lib/lgpd/purga_fotos");
     if (deveRodarPurga(process.env)) void purgarFotosOriginaisNoArranque();
+    // Limpeza diária dos registros vencidos da proteção de acesso (migration 0192): dispara agora e a cada hora; o banco
+    // garante no máximo uma limpeza a cada 23 h no total. Nunca derruba o arranque.
+    try {
+      const { deveRodarLimpeza, iniciarLimpezaDiaria } = await import("./lib/neon/limpeza-protecao");
+      if (deveRodarLimpeza(process.env)) iniciarLimpezaDiaria();
+    } catch {
+      // sem a limpeza o servidor sobe do mesmo jeito; a próxima subida tenta de novo
+    }
   }
   if (process.env.NEXT_RUNTIME === "edge") {
     await import("./sentry.edge.config");
