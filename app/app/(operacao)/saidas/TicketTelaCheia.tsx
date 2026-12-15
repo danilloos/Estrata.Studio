@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { avisarSeSessaoExpirada } from "@/lib/session-timeout";
 import { TicketCarga } from "@/components/carga/TicketCarga";
 import { inputCls } from "@/components/ui/inputCls";
 import {
@@ -236,8 +237,8 @@ function AcaoComTexto(props: {
       }
       setAberto(false);
       props.onOk();
-    } catch {
-      setErro("Falha de rede. Confira a conexão e tente de novo.");
+    } catch (err) {
+      if (!avisarSeSessaoExpirada(err)) setErro("Falha de rede. Confira a conexão e tente de novo.");
     } finally {
       setPending(false);
     }

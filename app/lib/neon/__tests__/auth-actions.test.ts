@@ -188,6 +188,26 @@ describe("definirSenhaComTokenAction — aviso de senha alterada", () => {
     expect(m.resetPassword).not.toHaveBeenCalled();
   });
 
+  it("F7: senha longa demais diz o limite (e não 'link expirou'), sem gastar o token", async () => {
+    m.sqlRows = [{ id: "u1", email: "ana@x.com", tinha_senha: true }];
+    const r = await definirSenhaComTokenAction("tok", "a".repeat(5000));
+    expect(r).toEqual({ ok: false, error: "Use no máximo 128 caracteres." });
+    expect(m.resetPassword).not.toHaveBeenCalled();
+  });
+
+  it("F7: se o provedor recusar por tamanho (PASSWORD_TOO_LONG), a mensagem também é a do limite", async () => {
+    m.sqlRows = [{ id: "u1", email: "ana@x.com", tinha_senha: true }];
+    m.resetPassword.mockResolvedValueOnce({ ok: false, code: "PASSWORD_TOO_LONG", status: 400 });
+    const r = await definirSenhaComTokenAction("tok", "a".repeat(100));
+    expect(r).toEqual({ ok: false, error: "Use no máximo 128 caracteres." });
+  });
+
+  it("F7: trocar senha com senha longa demais diz o limite", async () => {
+    const r = await trocarSenhaAction("atual-123", "a".repeat(5000));
+    expect(r).toEqual({ ok: false, error: "Use no máximo 128 caracteres." });
+    expect(m.changePassword).not.toHaveBeenCalled();
+  });
+
   it("T-259: recuperação (já tinha senha) não pede nem grava aceite", async () => {
     m.sqlRows = [{ id: "u1", email: "ana@x.com", tinha_senha: true }];
 

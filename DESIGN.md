@@ -104,6 +104,10 @@ Botões: par preenchido (Forest Ink, texto parchment) + contornado (borda 1.5px 
 - Cartão do furo de sondagem (`app/components/sondagem/CartaoFuro.tsx` sobre `BalaoFixo`): código e tipo, dados em lista de definição, perfil compacto de 240px com rolagem a 260px, e um botão "Abrir sondagem" de 44px; "Fechar" só quando fixado. Esqueleto de carregamento sem animação em movimento reduzido.
 - Telas de campo (`/campo`, `/saidas`, `/caminhoes`) feitas para celular: alvo de toque ≥ 44px (campo ≥ 56px), câmera ao vivo.
 
+## Camadas
+
+Ordem de baixo para cima: cabeçalhos fixos (z 10–50), cadastro flutuante `FormPanel` (90–91), `Modal` e popover (95), barra de progresso (200), aviso de sessão expirada (`--z-aviso-sessao`, 300, em `globals.css`). Camada nova fica abaixo do aviso; um teste falha se algum `z-NN` o alcançar.
+
 ## Movimento
 
 - Curva `ease-lattice` = `cubic-bezier(.2,.8,.2,1)` e as duas durações abaixo valem para tudo que não é gesto.

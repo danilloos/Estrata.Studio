@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { logoutAction } from "@/lib/logout";
 import { limparAoExpirarSessao } from "@/lib/offline/db";
-import { INACTIVITY_TIMEOUT_MS } from "@/lib/session-timeout";
+import { EVENTO_SESSAO_EXPIRADA, INACTIVITY_TIMEOUT_MS, ehErroSessaoExpirada } from "@/lib/session-timeout";
+import { AvisoSessaoExpirada } from "./AvisoSessaoExpirada";
 
 /**
  * Watchdog de inatividade — camada de UX do timeout de 1h.
@@ -20,6 +21,13 @@ import { INACTIVITY_TIMEOUT_MS } from "@/lib/session-timeout";
  *
  * O timer é rearmado por `resetar()` em vez de contar num intervalo — um
  * `setTimeout` único é mais barato que polling e não acorda a aba à toa.
+ *
+ * Aviso de sessão expirada (todas as telas autenticadas), SÓ no caminho em
+ * que a pessoa está na tela e uma server action falha porque a sessão já
+ * caiu (`unhandledrejection` com o erro "unexpected response" do Next, ver
+ * `ehErroSessaoExpirada`): aparece `AvisoSessaoExpirada`, sem apagar o digitado.
+ * O timer de 1h NÃO usa o aviso: continua encerrando a sessão e saindo da tela.
+ * A ficha trata o próprio erro e segue com o aviso dela.
  */
 /**
  * `focus` NÃO entra: voltar para a aba não é atividade — se entrasse, uma
@@ -33,6 +41,7 @@ export function InactivityWatchdog() {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ultimaAtividadeRef = useRef(Date.now());
   const derrubandoRef = useRef(false);
+  const [expirada, setExpirada] = useState(false);
 
   useEffect(() => {
     async function derrubar() {
@@ -48,7 +57,13 @@ export function InactivityWatchdog() {
       } catch {
         // segue o logout mesmo sem conseguir limpar
       }
-      await logoutAction();
+      // Único acréscimo ao caminho do `main`: leva a tela de origem para o login voltar a ela.
+      await logoutAction(`${window.location.pathname}${window.location.search}`);
+    }
+
+    /** Ação sem sessão (a pessoa está na tela e clicou): o Next lança o erro genérico e ninguém o tratou. */
+    function aoRejeitar(ev: PromiseRejectionEvent) {
+      if (ehErroSessaoExpirada(ev.reason)) setExpirada(true);
     }
 
     /** Só derruba se a janela realmente passou — timer de aba em segundo
@@ -86,15 +101,21 @@ export function InactivityWatchdog() {
       window.addEventListener(evento, resetar, { passive: true });
     }
     document.addEventListener("visibilitychange", aoTrocarVisibilidade);
+    window.addEventListener("unhandledrejection", aoRejeitar);
+    // F8: formulário que tratou o erro de sessão repassa por `avisarSeSessaoExpirada`.
+    const aoAvisar = () => setExpirada(true);
+    window.addEventListener(EVENTO_SESSAO_EXPIRADA, aoAvisar);
 
     return () => {
+      window.removeEventListener(EVENTO_SESSAO_EXPIRADA, aoAvisar);
       if (timerRef.current) clearTimeout(timerRef.current);
       for (const evento of EVENTOS) {
         window.removeEventListener(evento, resetar);
       }
       document.removeEventListener("visibilitychange", aoTrocarVisibilidade);
+      window.removeEventListener("unhandledrejection", aoRejeitar);
     };
   }, []);
 
-  return null;
+  return expirada ? <AvisoSessaoExpirada /> : null;
 }

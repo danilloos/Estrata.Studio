@@ -182,6 +182,16 @@ describe("LoginScene — escolha de cliente do Master Admin (T-209)", () => {
     await vi.waitFor(() => expect(push).toHaveBeenCalledWith("/clientes"));
   });
 
+  it("F2: Master Admin com tela de origem vai para /clientes levando o next (a escolha do cliente continua obrigatória)", async () => {
+    push.mockClear();
+    entrar.mockResolvedValueOnce({ ok: true, escolherCliente: true });
+    render(<LoginScene nextPath="/fichas/f1?aba=1" />);
+    fireEvent.change(screen.getByLabelText("E-mail"), { target: { value: "m@vdc.test" } });
+    fireEvent.change(screen.getByLabelText("Senha"), { target: { value: "senha123" } });
+    fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
+    await vi.waitFor(() => expect(push).toHaveBeenCalledWith("/clientes?next=%2Ffichas%2Ff1%3Faba%3D1"));
+  });
+
   it("usuário comum só atualiza a rota (page.tsx redireciona)", async () => {
     push.mockClear();
     refresh.mockClear();

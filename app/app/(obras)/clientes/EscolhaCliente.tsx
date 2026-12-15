@@ -9,6 +9,8 @@ interface EscolhaClienteProps {
   origemId: string;
   ultimoId: string | null;
   clientes: ClienteComMarca[];
+  /** Tela de origem do login (já saneada), levada até a escolha de obra. */
+  proximo?: string;
 }
 
 /**
@@ -16,8 +18,8 @@ interface EscolhaClienteProps {
  * cada login. A origem vem primeiro; o último cliente usado ganha destaque.
  * Nada é assumido sem um clique.
  */
-export function EscolhaCliente({ origemId, ultimoId, clientes }: EscolhaClienteProps) {
-  const { trocar, pending, erro, alvo, confirmarMotivo, cancelarMotivo } = useTrocarCliente(origemId);
+export function EscolhaCliente({ origemId, ultimoId, clientes, proximo }: EscolhaClienteProps) {
+  const { trocar, pending, erro, alvo, confirmarMotivo, cancelarMotivo } = useTrocarCliente(origemId, proximo);
 
   const ordenados = [...clientes].sort((a, b) => {
     if (a.id === origemId) return -1;

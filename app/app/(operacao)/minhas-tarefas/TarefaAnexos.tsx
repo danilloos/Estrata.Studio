@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { formatBytes, formatDate } from "@/lib/domain/format";
 import { usePodeEscrever } from "@/lib/hooks/usePodeEscrever";
+import { avisarSeSessaoExpirada } from "@/lib/session-timeout";
 import type { TarefaAnexoRow } from "@/lib/tarefa/schema";
 import { anexarArquivoTarefaAction, excluirAnexoTarefaAction } from "./actions";
 
@@ -40,8 +41,8 @@ export function TarefaAnexos({ tarefaId, anexos, onMudou }: TarefaAnexosProps) {
       setArquivo(null);
       if (inputRef.current) inputRef.current.value = "";
       await onMudou();
-    } catch {
-      setErro("Falha de rede ao anexar o arquivo.");
+    } catch (err) {
+      if (!avisarSeSessaoExpirada(err)) setErro("Falha de rede ao anexar o arquivo.");
     } finally {
       setEnviando(false);
     }

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { avisarSeSessaoExpirada } from "@/lib/session-timeout";
 import {
   DndContext,
   MouseSensor,
@@ -188,8 +189,8 @@ export function NcBoard({ ncs, mostrarCanceladas, obrasGestor, idsMovivel, ncIni
         motivo_cancelamento: nc.motivo_cancelamento,
       });
       if (!r?.ok) setErro(r?.error ?? "Não foi possível mover a NC.");
-    } catch {
-      setErro("Falha de rede ao mover a NC.");
+    } catch (err) {
+      if (!avisarSeSessaoExpirada(err)) setErro("Falha de rede ao mover a NC.");
     }
     router.refresh();
   }

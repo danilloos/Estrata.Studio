@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { avisarSeSessaoExpirada } from "@/lib/session-timeout";
 import { FormPanel } from "@/components/ui/FormPanel";
 import { inputClsData } from "@/components/ui/inputCls";
 import { ORIGEM_NC_LABEL, ORIGENS_NC_MANUAIS } from "@/lib/tarefa/nc/status";
@@ -40,8 +41,9 @@ export function NcFormPanel({
         setOpen(false);
         router.refresh();
       }
-    } catch {
-      setState({ ok: false, error: "Falha de rede. Tente de novo." });
+    } catch (err) {
+      // Sessão caída: o aviso de sessão expirada cuida; senão, falha de rede.
+      if (!avisarSeSessaoExpirada(err)) setState({ ok: false, error: "Falha de rede. Tente de novo." });
     } finally {
       setPending(false);
     }

@@ -5,6 +5,7 @@ import { trocarMotoristaAction } from "@/lib/caminhao/actions";
 import { formatarTelefone, normalizarWhatsapp } from "@/lib/domain/telefone";
 import type { MotoristaAtual } from "@/lib/caminhao/schema";
 import { inputCls } from "@/components/ui/inputCls";
+import { avisarSeSessaoExpirada } from "@/lib/session-timeout";
 
 /**
  * Motorista do caminhão (T-250, DECISÃO-79): "Motorista: Fulano ((71) 99999-8888)" + "Trocar".
@@ -45,8 +46,8 @@ export function MotoristaCampo({ caminhaoId, motorista, podeTrocar, onTrocado }:
         // Mesmo formato gravado no banco (E.164), para o link do WhatsApp sair certo.
         whatsapp: normalizarWhatsapp(digitado) ?? digitado,
       });
-    } catch {
-      setErro("Falha de rede. Confira a conexão e tente de novo.");
+    } catch (err) {
+      if (!avisarSeSessaoExpirada(err)) setErro("Falha de rede. Confira a conexão e tente de novo.");
     } finally {
       setPending(false);
     }

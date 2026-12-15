@@ -44,7 +44,8 @@ export function LoginScene({
   function handleLoggedIn(escolherCliente: boolean) {
     // T-209: Master Admin escolhe o cliente antes de qualquer outra tela.
     if (escolherCliente) {
-      router.push("/clientes");
+      // A escolha do cliente é obrigatória; a tela de origem (se houver) segue junto até a escolha de obra.
+      router.push(nextPath !== "/home" ? `/clientes?next=${encodeURIComponent(nextPath)}` : "/clientes");
       router.refresh();
       return;
     }
