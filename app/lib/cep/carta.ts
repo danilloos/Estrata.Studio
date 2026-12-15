@@ -142,7 +142,8 @@ export function linhasReferencia(d: {
   if (d.spec.lse !== null)
     linhas.push({ chave: "lse", rotulo: "Limite superior", curto: "Lim. sup.", descricao: "Limite superior de especificação", valor: d.spec.lse, estilo: "continua" });
   linhas.push({ chave: "media", rotulo: "Média", curto: "Média", descricao: "Média dos resultados (μ)", valor: d.media, estilo: "pontilhada" });
-  if (d.spec.target !== null && Math.abs(d.spec.target - d.media) > 1e-9)
+  // O alvo sempre existe quando há alvo (a legenda precisa dele); se for igual à média, `fundirLinhas` junta os rótulos.
+  if (d.spec.target !== null)
     linhas.push({ chave: "alvo", rotulo: "Alvo", curto: "Alvo", descricao: "Valor alvo", valor: d.spec.target, estilo: "traco_ponto" });
   if (d.spec.lie !== null)
     linhas.push({ chave: "lie", rotulo: "Limite inferior", curto: "Lim. inf.", descricao: "Limite inferior de especificação", valor: d.spec.lie, estilo: "continua" });
@@ -161,20 +162,28 @@ export function afastarRotulos(
   max: number
 ): number[] {
   const ordem = posicoes.map((p, i) => i).sort((a, b) => posicoes[a] - posicoes[b] || a - b);
-  const saida = [...posicoes];
-  // 1ª passada, de baixo para cima: o conflito empurra o rótulo de CIMA para cima (um rótulo posto acima
-  // da sua linha continua acima dela); 2ª, de cima para baixo: só corrige o que passou do topo.
-  let proximo = max + gap;
-  for (let k = ordem.length - 1; k >= 0; k--) {
-    const i = ordem[k];
-    saida[i] = Math.min(posicoes[i], proximo - gap);
-    proximo = saida[i];
-  }
-  let anterior = min - gap;
+  // Blocos de rótulos encostados: dentro do bloco as posições são início + k·gap; o início é a média dos
+  // desejados deslocados (mínimo de deslocamento quadrático), preso a [min, max − (m−1)·gap]. Se o bloco
+  // alcança o anterior, os dois viram um só.
+  const blocos: { itens: number[]; inicio: number }[] = [];
+  const iniciar = (itens: number[]) => {
+    const m = itens.length;
+    const media = itens.reduce((s, i, k) => s + posicoes[i] - k * gap, 0) / m;
+    return Math.min(Math.max(media, min), Math.max(min, max - (m - 1) * gap));
+  };
   for (const i of ordem) {
-    saida[i] = Math.max(saida[i], anterior + gap);
-    anterior = saida[i];
+    let atual = { itens: [i], inicio: iniciar([i]) };
+    let anterior = blocos[blocos.length - 1];
+    while (anterior && anterior.inicio + (anterior.itens.length - 1) * gap + gap > atual.inicio) {
+      blocos.pop();
+      const itens = [...anterior.itens, ...atual.itens];
+      atual = { itens, inicio: iniciar(itens) };
+      anterior = blocos[blocos.length - 1];
+    }
+    blocos.push(atual);
   }
+  const saida = [...posicoes];
+  for (const b of blocos) b.itens.forEach((i, k) => (saida[i] = b.inicio + k * gap));
   return saida;
 }
 

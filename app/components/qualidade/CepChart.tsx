@@ -18,10 +18,7 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import type { CepSeriesData } from "@/lib/cep/series";
 import { MIN_AMOSTRAS_CEP } from "@/lib/cep/stats";
 import {
-  ALTURA_ROTULO,
-  FOLGA_ROTULO,
   fundirLinhas,
-  posicionarRotulos,
   comUnidade,
   dataLocalExibicao,
   descreverCarta,
@@ -32,6 +29,7 @@ import {
   type LinhaReferencia,
   type SituacaoPonto,
 } from "@/lib/cep/carta";
+import { calcularLayout, LARGURA_ESTREITA, type RotuloLayout } from "@/lib/cep/layout";
 import type { StatusBadgeStatus } from "@/lib/domain/types";
 import type { ParametroFPChave } from "@/lib/domain/ciclo_vida_pavimento/parametros_fp";
 import { CHART_COLORS, ordemDeclarada } from "@/lib/theme/chart-colors";
@@ -114,12 +112,7 @@ export function CepChart({
 const ALTURA = 288;
 const MARGEM = { top: 12, right: 12, bottom: 8, left: 4 };
 const ALTURA_EIXO_X = 48;
-/** Largura do gráfico abaixo da qual o rótulo escrito no gráfico encurta (o resto fica na legenda). */
-const LARGURA_ESTREITA = 480;
-/** Centro do rótulo fica 9 px acima da linha: metade da altura do texto (7) + 2 de folga. */
-const DISTANCIA_ROTULO = ALTURA_ROTULO / 2 + FOLGA_ROTULO;
-/** Quem cede quando não cabem todos os rótulos: média e alvo primeiro, depois controle; a especificação fica. */
-const PRIORIDADE: Record<LinhaReferencia["chave"], number> = { lse: 3, lie: 3, ucl: 2, lcl: 2, media: 1, alvo: 1 };
+const LARGURA_EIXO_Y = 56;
 
 const TRACO: Record<LinhaReferencia["estilo"], string | undefined> = {
   continua: undefined,
@@ -172,44 +165,41 @@ function Marcador({ situacao, x = 0, y = 0 }: { situacao: SituacaoPonto; x?: num
 }
 
 /**
- * Rótulo de uma linha. `y` é o centro do texto em coordenadas do SVG, já calculado por
- * `posicionarRotulos` (sem interseção com os outros). Padrão: 9 px acima da linha (metade da altura
- * do texto + 2 de folga), então a linha nunca atravessa o texto; o contorno na cor do fundo cobre o
- * resto. Se o rótulo saiu do lugar padrão, um traço-guia fino, na cor da linha, liga o rótulo a ela.
+ * Rótulo de uma linha, na calha à direita da área de desenho (posição calculada em lib/cep/layout.ts):
+ * nenhuma linha nem a série chega ali, então nada passa pelo texto. Um traço fino, na cor da linha, liga
+ * o fim da linha ao rótulo; fica inclinado (`data-guia`) quando o rótulo teve de sair da altura da linha.
  */
 function RotuloLinha({
-  viewBox,
-  texto,
+  rotulo,
+  plotX1,
   cor,
-  y,
-  yLinha,
 }: {
-  viewBox?: { x?: number; width?: number };
-  texto: string;
+  rotulo: RotuloLayout;
+  plotX1: number;
   cor: string;
-  y: number;
-  yLinha: number;
 }) {
-  const x = (viewBox?.x ?? 0) + (viewBox?.width ?? 0) - 4;
-  const deslocado = Math.abs(yLinha - DISTANCIA_ROTULO - y) > 1;
   return (
     <g>
-      {deslocado && (
-        <line data-guia="" x1={x + 2} x2={x + 2} y1={y} y2={yLinha} stroke={cor} strokeWidth={1} />
-      )}
+      <line
+        data-conector=""
+        {...(rotulo.deslocado ? { "data-guia": "" } : {})}
+        x1={plotX1}
+        x2={rotulo.caixa.x - 2}
+        y1={rotulo.yLinha}
+        y2={rotulo.yCentro}
+        stroke={cor}
+        strokeWidth={1}
+      />
       <text
-        x={x}
-        y={y}
-        textAnchor="end"
+        x={rotulo.caixa.x}
+        y={rotulo.yCentro}
+        textAnchor="start"
         dominantBaseline="central"
         fontSize={11}
         fontWeight={600}
         fill={cor}
-        stroke={CHART_COLORS.parchment}
-        strokeWidth={3}
-        paintOrder="stroke"
       >
-        {texto}
+        {rotulo.texto}
       </text>
     </g>
   );
@@ -288,21 +278,22 @@ function ChartBody({ data }: { data: CepSeriesData }) {
     };
   }, [data]);
 
-  // Rótulos por cálculo (sem medir o DOM): a área do gráfico tem altura fixa (ALTURA − margens − eixo X),
-  // então a posição de cada linha é conhecida. Linhas de mesmo valor dividem um rótulo; os rótulos são
-  // afastados até não haver interseção; se não couberem todos, cedem os de menor prioridade (ficam na legenda).
-  const alturaUtil = ALTURA - MARGEM.top - MARGEM.bottom - ALTURA_EIXO_X;
-  const grupos = fundirLinhas(linhas);
-  const pxGrupo = grupos.map((g) => MARGEM.top + ((eixo.max - g.valor) / (eixo.max - eixo.min)) * alturaUtil);
-  const pxRotulo = posicionarRotulos(
-    pxGrupo.map((y) => y - DISTANCIA_ROTULO),
-    ALTURA_ROTULO,
-    { min: MARGEM.top, max: MARGEM.top + alturaUtil },
-    FOLGA_ROTULO,
-    grupos.map((g) => Math.max(...g.linhas.map((l) => PRIORIDADE[l.chave])))
-  );
-
   const fmt = (v: number) => comUnidade(v, eixo.casas, data.unidade);
+
+  // Rótulos por cálculo (sem medir o DOM), numa calha à direita da área de desenho: nenhuma linha nem a
+  // série chega lá. Ver lib/cep/layout.ts (regra de largura e de quem cede).
+  const grupos = useMemo(() => fundirLinhas(linhas), [linhas]);
+  const layout = calcularLayout({
+    largura,
+    altura: ALTURA,
+    margem: MARGEM,
+    larguraEixoY: LARGURA_EIXO_Y,
+    alturaEixoX: ALTURA_EIXO_X,
+    eixo,
+    grupos,
+    valores: pontos.map((p) => p.valor),
+    formatar: fmt,
+  });
   const tituloY = data.unidade ? `${data.label} (${data.unidade})` : data.label;
   const tituloX = estreito ? "Nº da amostra" : "Número da amostra (em ordem de data do ensaio)";
 
@@ -320,7 +311,7 @@ function ChartBody({ data }: { data: CepSeriesData }) {
         <ResponsiveContainer width="100%" height="100%" onResize={aoRedimensionar}>
           <ComposedChart
             data={pontos}
-            margin={MARGEM}
+            margin={{ ...MARGEM, right: MARGEM.right + layout.calha }}
             accessibilityLayer={false}
           >
             <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.dataBorder} />
@@ -339,7 +330,7 @@ function ChartBody({ data }: { data: CepSeriesData }) {
               allowDataOverflow
               tickFormatter={(v: number) => new Intl.NumberFormat("pt-BR", { minimumFractionDigits: eixo.casas, maximumFractionDigits: eixo.casas }).format(v)}
               tick={{ fontSize: 11 }}
-              width={56}
+              width={LARGURA_EIXO_Y}
               label={{ value: tituloY, angle: -90, position: "insideLeft", offset: 8, fontSize: 11, fill: CHART_COLORS.lichen, style: { textAnchor: "middle" } }}
             />
             <Tooltip
@@ -361,10 +352,8 @@ function ChartBody({ data }: { data: CepSeriesData }) {
             {grupos.flatMap((g, gi) =>
               g.linhas.map((l, li) => {
                 const est = ESTILO_LINHA[l.chave];
-                // Só a primeira linha do grupo leva o rótulo; sem posição (cedeu), a linha fica só na legenda.
-                const y = li === 0 ? pxRotulo[gi] : null;
-                const texto = `${estreito ? g.curto : g.rotulo} ${estreito ? "" : fmt(g.valor)}`.trim();
-                const cor = ESTILO_LINHA[g.linhas[0].chave].cor;
+                // Só a primeira linha do grupo leva o rótulo; sem rótulo (modo "nenhum" ou cedeu), a linha fica só na legenda.
+                const rotulo = li === 0 ? layout.rotulos[gi] : null;
                 return (
                   <ReferenceLine
                     key={l.chave}
@@ -374,13 +363,9 @@ function ChartBody({ data }: { data: CepSeriesData }) {
                     strokeDasharray={TRACO[l.estilo]}
                     ifOverflow="visible"
                     label={
-                      y === null
-                        ? undefined
-                        : {
-                            content: (p: { viewBox?: unknown }) => (
-                              <RotuloLinha viewBox={p.viewBox as { x?: number; width?: number }} texto={texto} cor={cor} y={y} yLinha={pxGrupo[gi]} />
-                            ),
-                          }
+                      rotulo
+                        ? { content: () => <RotuloLinha rotulo={rotulo} plotX1={layout.plot.x1} cor={est.cor} /> }
+                        : undefined
                     }
                   />
                 );

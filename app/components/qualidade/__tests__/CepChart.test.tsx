@@ -376,7 +376,11 @@ describe("CepChart — rótulos das linhas sem sobreposição (r10)", () => {
         larguraMock = largura;
         const { container } = montar(seriesFixture(extra));
         const y = ys(container).sort((a, b) => a - b);
-        expect(y.length).toBeGreaterThanOrEqual(3);
+        // 4ª rodada: com UCL = Média = Alvo = LCL o rótulo curto fundido é longo ("UCL, Média, Alvo e LCL");
+        // a 360 px ele esmagaria a área de desenho, então a regra manda os rótulos só para a legenda.
+        const semRotulosPorRegra = nome.includes("iguais") && largura === 360;
+        if (semRotulosPorRegra) expect(y).toHaveLength(0);
+        else expect(y.length).toBeGreaterThanOrEqual(3);
         const apertados = y.slice(1).map((v, i) => v - y[i]).filter((d) => d < 14);
         expect(apertados).toEqual([]);
       });
@@ -386,24 +390,62 @@ describe("CepChart — rótulos das linhas sem sobreposição (r10)", () => {
   it("linhas de mesmo valor viram um rótulo só", () => {
     const { container } = montar(seriesFixture({ pontos: pts([99, 99, 99, 99, 99]), media: 99, desvio: 0, ucl: 99, lcl: 99, n: 5 }));
     const t = Array.from(container.querySelectorAll(".recharts-reference-line text")).map((x) => x.textContent);
-    expect(t).toContain("UCL, Média e LCL 99,00%");
+    // 4ª rodada: o alvo agora existe mesmo igual à média (a fixture tem alvo 99), então o grupo tem 4 linhas.
+    expect(t).toContain("UCL, Média, Alvo e LCL 99,00%");
     expect(t.filter((x) => /^(UCL|Média|Controle)/.test(x ?? "")).length).toBe(1);
   });
 
-  it("rótulo acima da linha, com folga (não riscado por ela); afastado da linha, um traço-guia liga os dois", () => {
+  it("Média = Alvo: rótulo 'Média e Alvo' no gráfico e 'Valor alvo' na legenda (o alvo não some)", () => {
+    const { container } = montar(seriesFixture({ media: 99, spec: { lse: 101, lie: 97, target: 99 } }));
+    const t = Array.from(container.querySelectorAll(".recharts-reference-line text")).map((x) => x.textContent);
+    expect(t).toContain("Média e Alvo 99,00%");
+    expect(screen.getByTestId("cep-legenda").textContent).toContain("Valor alvo");
+    expect(screen.getByTestId("cep-legenda").textContent).toContain("Média dos resultados (μ)");
+  });
+
+  // 4ª rodada: calha à direita. Estes testes olham a geometria que o recharts desenhou no jsdom
+  // (coordenadas do SVG); só o navegador confirma a largura real do texto.
+  it("rótulos ficam na calha: à direita do fim de TODAS as linhas e da série", () => {
     const { container } = montar(seriesFixture());
-    const linhas = Array.from(container.querySelectorAll(".recharts-reference-line")).map((g) => ({
-      linha: Number(g.querySelector("line")!.getAttribute("y1")),
-      rotulo: Number(g.querySelector("text")!.getAttribute("y")),
-      guia: g.querySelector("[data-guia]") !== null,
-    }));
-    for (const l of linhas) {
-      // O rótulo nunca fica no mesmo nível da linha (a linha atravessaria o texto)...
-      expect(Math.abs(l.rotulo - l.linha), JSON.stringify(l)).toBeGreaterThanOrEqual(8);
-      // ...e quando saiu do lugar padrão (9 px acima) há guia.
-      if (Math.abs(l.linha - 9 - l.rotulo) > 1) expect(l.guia, JSON.stringify(l)).toBe(true);
+    const fimDasLinhas = Math.max(...Array.from(container.querySelectorAll(".recharts-reference-line > line")).map((l) => Number(l.getAttribute("x2"))));
+    const textos = Array.from(container.querySelectorAll(".recharts-reference-line text"));
+    expect(textos.length).toBeGreaterThanOrEqual(5);
+    for (const t of textos) {
+      expect(Number(t.getAttribute("x")), t.textContent ?? "").toBeGreaterThanOrEqual(fimDasLinhas + 8);
+      expect(t.getAttribute("text-anchor")).toBe("start");
     }
-    expect(linhas.some((l) => l.guia)).toBe(true);
+    const xsSerie = Array.from(container.querySelectorAll(".recharts-line-dots circle, .recharts-line-dots polygon")).flatMap((e) =>
+      e.tagName === "circle" ? [Number(e.getAttribute("cx"))] : (e.getAttribute("points") ?? "").split(/\s+/).map((p) => Number(p.split(",")[0]))
+    );
+    expect(Math.max(...xsSerie) + 7).toBeLessThan(Math.min(...textos.map((t) => Number(t.getAttribute("x")))));
+  });
+
+  it("cada rótulo tem um traço ligando o fim da linha a ele, na cor da linha; rótulo fora da altura da linha leva data-guia", () => {
+    const { container } = montar(seriesFixture());
+    const grupos = Array.from(container.querySelectorAll(".recharts-reference-line"));
+    let comGuia = 0;
+    for (const g of grupos) {
+      const linha = g.querySelector(":scope > line")!;
+      const texto = g.querySelector("text");
+      if (!texto) continue;
+      const conector = g.querySelector("[data-conector]")!;
+      expect(conector, texto.textContent ?? "").not.toBeNull();
+      expect(conector.getAttribute("stroke")).toBe(linha.getAttribute("stroke"));
+      expect(Number(conector.getAttribute("x1"))).toBeCloseTo(Number(linha.getAttribute("x2")), 0);
+      const desloc = Math.abs(Number(conector.getAttribute("y2")) - Number(conector.getAttribute("y1"))) > 1;
+      expect(conector.hasAttribute("data-guia")).toBe(desloc);
+      if (desloc) comGuia++;
+    }
+    expect(comGuia).toBeGreaterThan(0); // UCL e limite superior (101,14 e 101) estão colados
+  });
+
+  it("gráfico muito estreito: sem rótulo no gráfico e sem calha; as linhas continuam e a legenda traz tudo", () => {
+    larguraMock = 260;
+    const { container } = montar(seriesFixture());
+    expect(container.querySelectorAll(".recharts-reference-line text")).toHaveLength(0);
+    expect(container.querySelectorAll(".recharts-reference-line > line").length).toBeGreaterThanOrEqual(5);
+    const leg = screen.getByTestId("cep-legenda").textContent ?? "";
+    for (const nome of ["Limite superior de especificação", "Valor alvo", "Média dos resultados", "UCL", "LCL"]) expect(leg).toContain(nome);
   });
 
   it("losango 'fora do controle': série longa com um ponto além de 3σ e dentro da especificação", () => {

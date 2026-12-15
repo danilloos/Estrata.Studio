@@ -57,12 +57,18 @@ describe("posicionarRotulos — casos reprovados no navegador (r10, 1366 px)", (
     });
   }
 
-  it("empilha para CIMA: havendo espaço acima, nenhum rótulo desce abaixo do desejado (ficaria sobre a própria linha)", () => {
-    for (const ys of Object.values(CASOS)) {
-      const d = desejadas(ys);
-      const pos = posicionarRotulos(d, H, FAIXA);
-      pos.forEach((p, i) => expect(p!, `rótulo ${i}`).toBeLessThanOrEqual(d[i] + 1e-9));
-    }
+  // 4ª rodada: os rótulos saíram da área de desenho (calha à direita), então nenhuma linha passa por eles
+  // e a regra "só empilha para cima" (3ª rodada) deixou de ter razão: o agrupamento se abre para os dois
+  // lados, deslocando o mínimo. Teste da 3ª rodada substituído de propósito.
+  it("desloca o mínimo: rótulos colados se abrem para os dois lados em torno do desejado", () => {
+    expect(posicionarRotulos([100, 100], H, FAIXA)).toEqual([92, 108]);
+    expect(posicionarRotulos([100, 100, 100], H, FAIXA)).toEqual([84, 100, 116]);
+    // Dois grupos distantes não se influenciam.
+    expect(posicionarRotulos([50, 50, 150], H, FAIXA)).toEqual([42, 58, 150]);
+  });
+  it("encostado na borda, o agrupamento se desloca inteiro e continua sem interseção", () => {
+    expect(posicionarRotulos([12, 12], H, FAIXA)).toEqual([19, 35]);
+    expect(posicionarRotulos([232, 232], H, FAIXA)).toEqual([209, 225]);
   });
 
   it("rótulos que já cabem não se mexem", () => {
@@ -276,9 +282,18 @@ describe("linhasReferencia", () => {
     const l = linhasReferencia({ spec: { lse: 5.3, lie: null, target: null }, media: 5, ucl: 5.4, lcl: 4.6 });
     expect(l.map((x) => x.chave)).toEqual(["ucl", "lse", "media", "lcl"]);
   });
-  it("alvo igual à média não repete a linha", () => {
+  // 4ª rodada (defeito de lógica): antes o alvo SUMIA quando igual à média (nem rótulo, nem legenda).
+  // Agora a linha do alvo existe sempre que há alvo; quem junta os rótulos é `fundirLinhas`.
+  it("alvo igual à média continua existindo (a legenda precisa dele) e vira 'Média e Alvo' no rótulo", () => {
     const l = linhasReferencia({ spec: { lse: null, lie: null, target: 5 }, media: 5, ucl: 6, lcl: 4 });
-    expect(l.map((x) => x.chave)).not.toContain("alvo");
+    expect(l.map((x) => x.chave)).toContain("alvo");
+    const g = fundirLinhas(l);
+    expect(g.map((x) => x.rotulo)).toContain("Média e Alvo");
+    expect(g.find((x) => x.rotulo === "Média e Alvo")!.valor).toBe(5);
+  });
+  it("alvo praticamente igual à média (resíduo de ponto flutuante) também funde", () => {
+    const g = fundirLinhas(linhasReferencia({ spec: { lse: null, lie: null, target: 99 }, media: 99 + 1e-13, ucl: 100, lcl: 98 }));
+    expect(g.map((x) => x.rotulo)).toContain("Média e Alvo");
   });
   it("todo rótulo tem descrição por extenso para a legenda", () => {
     for (const x of linhasReferencia({ spec: { lse: 101, lie: 97, target: 99 }, media: 99.25, ucl: 101.5, lcl: 96.5 })) {
