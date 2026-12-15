@@ -567,6 +567,14 @@ export async function podeFiscalizarUsina(obraId?: string | null): Promise<boole
   return podePorRpc("pode_fiscalizar_usina", obraId);
 }
 
+/**
+ * Quem abre `/lotes` (lista e detalhe): quem vê relatórios ou o fiscal da usina. O apontador fica de fora.
+ * A guarda da rota, o atalho "Novo lote" da tela inicial e o botão "Ver lote" de `/campo` usam esta função.
+ */
+export async function podeVerLotes(obraId?: string | null): Promise<boolean> {
+  return (await podeVerRelatorios(obraId)) || (await podeFiscalizarUsina(obraId));
+}
+
 async function podePorUsina(rpc: string, usinaId: string): Promise<boolean> {
   if (!usinaId) return false;
   const supabase = await createServerClient();

@@ -1,0 +1,74 @@
+/**
+ * Evento de acesso na trilha (0181): `registrar_evento_acesso` é a autorização no banco e o registro. O teste lê a
+ * migration e o código do app para a lista de eventos, os rótulos e a tela não se separarem sem alguém notar.
+ * O comportamento (quem pode, quem é recusado, o que se grava, quem lê) é provado em banco na suíte de acesso
+ * (casos C725 a C734 de db/tests/rls_isolation_test.sql).
+ */
+import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { MIGRATIONS_DIR } from "./base_sql";
+import { EVENTOS_ACESSO, EVENTO_ACESSO_LABEL, descreverEvento } from "@/lib/admin/schema";
+
+const sql = readFileSync(join(MIGRATIONS_DIR, "0181_evento_acesso.sql"), "utf8");
+const corpo = /create or replace function public\.registrar_evento_acesso[\s\S]*?\$\$;/i.exec(sql)?.[0] ?? "";
+
+describe("registrar_evento_acesso (0181)", () => {
+  it("é security definer com search_path fixo, só para authenticated", () => {
+    expect(corpo).toMatch(/security definer/i);
+    expect(corpo).toMatch(/set search_path to 'public'/i);
+    expect(sql).toMatch(/revoke all on function public\.registrar_evento_acesso\(uuid, text, text\) from public, anon/i);
+    expect(sql).toMatch(/grant execute on function public\.registrar_evento_acesso\(uuid, text, text\) to authenticated/i);
+  });
+
+  it("não recebe autor nem cliente: os dois saem da sessão e do alvo", () => {
+    expect(corpo).toMatch(/\(p_alvo uuid, p_evento text, p_justificativa text default null\)/);
+    expect(corpo).toContain("v_uid uuid := auth.uid()");
+    expect(corpo).toMatch(/insert into public\.auditoria \(tenant_id, user_id, acao, entidade_tipo, entidade_id, depois\)\s*values \(v_tenant, v_uid, 'EVENTO', 'app_user', p_alvo,/);
+    expect(corpo).toContain("v_tenant := public.current_tenant_id()");
+  });
+
+  it("confere por dentro: administrador, cliente do alvo, conta cancelada e escalada para a plataforma", () => {
+    expect(corpo).toContain("public.is_tenant_admin()");
+    expect(corpo).toMatch(/v_alvo\.tenant_id is distinct from v_tenant/);
+    expect(corpo).toMatch(/v_alvo\.cancelada_em is not null/);
+    expect(corpo).toMatch(/not public\.is_platform_admin\(\)\s+and exists \(select 1 from public\.platform_admin pa where pa\.id = p_alvo\)/);
+  });
+
+  it("a lista de tipos de evento da função é a do app (EVENTOS_ACESSO), e todo tipo tem rótulo", () => {
+    const lista = /v_eventos constant text\[\] := array\[([^\]]*)\]/.exec(corpo)?.[1] ?? "";
+    const tipos = [...lista.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    expect(tipos).toEqual([...EVENTOS_ACESSO]);
+    for (const t of EVENTOS_ACESSO) expect(EVENTO_ACESSO_LABEL[t]).toBeTruthy();
+  });
+
+  it("grava só evento, alvo_nome e justificativa (nada de token, link ou e-mail) e não mexe em outras linhas da trilha", () => {
+    expect(corpo).toMatch(/jsonb_build_object\('evento', p_evento, 'alvo_nome', v_alvo\.nome, 'justificativa', v_just\)/);
+    expect(corpo).not.toMatch(/\btoken\b|\bverification\b/i);
+    expect(sql).not.toMatch(/\b(delete\s+from|update|truncate)\s+public\.auditoria\b/i);
+    expect(sql).not.toMatch(/create\s+policy/i);
+  });
+});
+
+describe("descreverEvento (tela /admin/auditoria)", () => {
+  it("evento conhecido: rótulo legível, nome do alvo e justificativa", () => {
+    expect(descreverEvento({ evento: "link_senha_gerado", alvo_nome: "Maria", justificativa: "sem e-mail" })).toEqual({
+      titulo: "Link de nova senha gerado",
+      alvo: "Maria",
+      justificativa: "sem e-mail",
+    });
+  });
+
+  it("sem justificativa e sem nome: campos nulos", () => {
+    expect(descreverEvento({ evento: "link_senha_gerado", alvo_nome: null, justificativa: null })).toEqual({
+      titulo: "Link de nova senha gerado",
+      alvo: null,
+      justificativa: null,
+    });
+  });
+
+  it("evento que o app não conhece (futuro) não quebra: mostra o código", () => {
+    expect(descreverEvento({ evento: "outro_evento" }).titulo).toBe("outro_evento");
+    expect(descreverEvento(null).titulo).toBe("Evento");
+  });
+});

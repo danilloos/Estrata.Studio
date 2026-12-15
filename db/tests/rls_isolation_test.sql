@@ -17177,6 +17177,259 @@ exception when others then
 end $$;
 reset role;
 
+-- ============================================================================
+-- 0181 — registrar_evento_acesso: evento de acesso na trilha `auditoria` (C725–C733).
+-- A função é a autorização no banco E o registro: o autor sai de auth.uid(), o cliente é o do alvo. Se for frouxa,
+-- vira meio de forjar trilha; por isso os casos de RECUSA gravam e contam linhas.
+-- Fixtures (cliente A, salvo dito): a0f10 admin do cliente, a0f11 alvo comum, a0f12 outro admin do cliente,
+-- a0f13 admin da PLATAFORMA, a0f14 conta cancelada, a0f15 alvo do cliente C. Master = a0100 (platform_admin, app_user em A).
+-- ============================================================================
+reset role;
+insert into public.app_user (id, tenant_id, nome, email, is_tenant_admin, cancelada_em)
+values
+  ('00000000-0000-0000-0000-0000000a0f10', '00000000-0000-0000-0000-0000000000a1', 'Admin Cliente Evento', 'adm.evento@pavicycle.test', true, null),
+  ('00000000-0000-0000-0000-0000000a0f11', '00000000-0000-0000-0000-0000000000a1', 'Alvo Comum Evento', 'alvo.evento@pavicycle.test', false, null),
+  ('00000000-0000-0000-0000-0000000a0f12', '00000000-0000-0000-0000-0000000000a1', 'Outro Admin Evento', 'outro.evento@pavicycle.test', true, null),
+  ('00000000-0000-0000-0000-0000000a0f13', '00000000-0000-0000-0000-0000000000a1', 'Master Alvo Evento', 'master.evento@pavicycle.test', false, null),
+  ('00000000-0000-0000-0000-0000000a0f14', '00000000-0000-0000-0000-0000000000a1', 'Conta Cancelada Evento', 'canc.evento@pavicycle.test', false, now()),
+  ('00000000-0000-0000-0000-0000000a0f15', '00000000-0000-0000-0000-0000000000c3', 'Alvo C Evento', 'c.evento@pavicycle.test', false, null);
+insert into public.platform_admin (id) values ('00000000-0000-0000-0000-0000000a0f13') on conflict (id) do nothing;
+insert into public.platform_assuncao (master_id, master_nome, tenant_id, motivo_tipo, motivo_texto)
+values ('00000000-0000-0000-0000-0000000a0100', 'fixture', '00000000-0000-0000-0000-0000000000c3', 'implantacao', 'fixture 0181');
+
+-- Chama a função como `p_user` (cliente do JWT `p_tenant`; `p_hdr` = cliente assumido). Devolve 'ok' ou o SQLSTATE.
+create function pg_temp.evt_chamar(p_user uuid, p_tenant uuid, p_alvo uuid, p_evento text, p_just text default null,
+                                   p_hdr uuid default null) returns text language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'aud', 'authenticated', 'sub', p_user,
+    'app_metadata', json_build_object('tenant_id', p_tenant))::text, true);
+  perform set_config('request.headers', json_build_object('x-cliente-assumido', p_hdr)::text, true);
+  perform * from public.registrar_evento_acesso(p_alvo, p_evento, p_just);
+  return 'ok';
+exception when others then
+  return sqlstate;
+end $$;
+grant execute on function pg_temp.evt_chamar(uuid, uuid, uuid, text, text, uuid) to authenticated;
+
+-- C725 — administrador do cliente registra para usuário do PRÓPRIO cliente: uma linha, com o autor (quem chamou), o
+-- cliente do alvo (nunca nulo), a entidade apontando para o alvo, o evento e a justificativa; sem dado sensível.
+do $$
+declare caso constant text := 'C725_evento_acesso_admin_do_cliente_registra_com_autor_e_cliente';
+  r text; l record; n int;
+begin
+  set local role authenticated;
+  r := pg_temp.evt_chamar('00000000-0000-0000-0000-0000000a0f10', '00000000-0000-0000-0000-0000000000a1',
+        '00000000-0000-0000-0000-0000000a0f11', 'link_senha_gerado', 'celular do operador sem e-mail');
+  reset role;
+  select count(*) into n from public.auditoria where acao = 'EVENTO';
+  select * into l from public.auditoria where acao = 'EVENTO' limit 1;
+  insert into _test_results values (caso,
+    case when r = 'ok' and n = 1 and l.tenant_id = '00000000-0000-0000-0000-0000000000a1'
+          and l.user_id = '00000000-0000-0000-0000-0000000a0f10' and l.entidade_tipo = 'app_user'
+          and l.entidade_id = '00000000-0000-0000-0000-0000000a0f11' and l.antes is null
+          and l.depois->>'evento' = 'link_senha_gerado' and l.depois->>'justificativa' = 'celular do operador sem e-mail'
+          and l.depois->>'alvo_nome' = 'Alvo Comum Evento'
+          and (select array_agg(k order by k) from jsonb_object_keys(l.depois) k) = array['alvo_nome', 'evento', 'justificativa']
+         then 'PASS' else 'FAIL' end,
+    format('retorno=%s linhas=%s tenant=%s autor=%s entidade=%s/%s depois=%s', r, n, l.tenant_id, l.user_id, l.entidade_tipo, l.entidade_id, l.depois));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+delete from public.auditoria where acao = 'EVENTO';
+
+-- C726 — quem NÃO é administrador (owner, admin e gestor de projeto, operador, leitor, fiscal, apontador) e o próprio
+-- alvo comum: recusado com 42501 e NENHUMA linha gravada (a forja de autoria, se a função fosse frouxa).
+do $$
+declare caso constant text := 'C726_evento_acesso_nao_admin_recusado_sem_gravar';
+  r text := ''; n int; u uuid;
+begin
+  foreach u in array array['00000000-0000-0000-0000-0000000a0f01', '00000000-0000-0000-0000-0000000a0f02', '00000000-0000-0000-0000-0000000a0f03',
+                           '00000000-0000-0000-0000-0000000a0f04', '00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-0000000a0f06',
+                           '00000000-0000-0000-0000-0000000a0f07', '00000000-0000-0000-0000-0000000a0f11']::uuid[]
+  loop
+    set local role authenticated;
+    r := r || pg_temp.evt_chamar(u, '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000a0f11', 'link_senha_gerado') || ' ';
+    reset role;
+  end loop;
+  select count(*) into n from public.auditoria where acao = 'EVENTO';
+  insert into _test_results values (caso, case when r = repeat('42501 ', 8) and n = 0 then 'PASS' else 'FAIL' end,
+    format('retornos=%s linhas=%s (esperado 8x 42501 e 0)', btrim(r), n));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+delete from public.auditoria where acao = 'EVENTO';
+
+-- C727 — outro cliente: administrador de A com alvo de B e de C, e administrador de B com alvo de A: recusado, 0 linhas.
+do $$
+declare caso constant text := 'C727_evento_acesso_alvo_de_outro_cliente_recusado';
+  r1 text; r2 text; r3 text; n int;
+begin
+  set local role authenticated;
+  r1 := pg_temp.evt_chamar('00000000-0000-0000-0000-0000000a0f10', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000b0200', 'link_senha_gerado');
+  r2 := pg_temp.evt_chamar('00000000-0000-0000-0000-0000000a0f10', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000a0f15', 'link_senha_gerado');
+  r3 := pg_temp.evt_chamar('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-0000000a0f11', 'link_senha_gerado');
+  reset role;
+  select count(*) into n from public.auditoria where acao = 'EVENTO';
+  insert into _test_results values (caso, case when r1 = '42501' and r2 = '42501' and r3 = '42501' and n = 0 then 'PASS' else 'FAIL' end,
+    format('A->B=%s A->C=%s B->A=%s linhas=%s (esperado 42501 x3 e 0)', r1, r2, r3, n));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+delete from public.auditoria where acao = 'EVENTO';
+
+-- C728 — alvo inexistente, alvo nulo e conta cancelada: recusado (mesmo SQLSTATE, não revela se existe), 0 linhas.
+do $$
+declare caso constant text := 'C728_evento_acesso_alvo_inexistente_nulo_ou_cancelado_recusado';
+  r1 text; r2 text; r3 text; n int;
+begin
+  set local role authenticated;
+  r1 := pg_temp.evt_chamar('00000000-0000-0000-0000-0000000a0f10', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000dead', 'link_senha_gerado');
+  r2 := pg_temp.evt_chamar('00000000-0000-0000-0000-0000000a0f10', '00000000-0000-0000-0000-0000000000a1', null, 'link_senha_gerado');
+  r3 := pg_temp.evt_chamar('00000000-0000-0000-0000-0000000a0f10', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000a0f14', 'link_senha_gerado');
+  reset role;
+  select count(*) into n from public.auditoria where acao = 'EVENTO';
+  insert into _test_results values (caso, case when r1 = '42501' and r2 = '42501' and r3 = '42501' and n = 0 then 'PASS' else 'FAIL' end,
+    format('inexistente=%s nulo=%s cancelada=%s linhas=%s (esperado 42501 x3 e 0)', r1, r2, r3, n));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+delete from public.auditoria where acao = 'EVENTO';
+
+-- C729 — escalada: administrador do cliente com alvo administrador da PLATAFORMA é recusado (0 linhas); o próprio
+-- administrador da plataforma pode; outro administrador do MESMO cliente é permitido (decisão do dono).
+do $$
+declare caso constant text := 'C729_evento_acesso_alvo_admin_da_plataforma_so_para_plataforma';
+  r1 text; r2 text; r3 text; n int;
+begin
+  set local role authenticated;
+  r1 := pg_temp.evt_chamar('00000000-0000-0000-0000-0000000a0f10', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000a0f13', 'link_senha_gerado');
+  r2 := pg_temp.evt_chamar('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000a0f13', 'link_senha_gerado');
+  r3 := pg_temp.evt_chamar('00000000-0000-0000-0000-0000000a0f10', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000a0f12', 'link_senha_gerado');
+  reset role;
+  select count(*) into n from public.auditoria where acao = 'EVENTO';
+  insert into _test_results values (caso, case when r1 = '42501' and r2 = 'ok' and r3 = 'ok' and n = 2 then 'PASS' else 'FAIL' end,
+    format('admin_cliente->plataforma=%s plataforma->plataforma=%s admin->outro_admin=%s linhas=%s (esperado 42501, ok, ok e 2)', r1, r2, r3, n));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+delete from public.auditoria where acao = 'EVENTO';
+
+-- C730 — tipo de evento fora da lista fixa (texto livre, vazio, nulo, parecido) e justificativa longa demais: recusado, 0 linhas.
+do $$
+declare caso constant text := 'C730_evento_acesso_tipo_fora_da_lista_recusado';
+  r1 text; r2 text; r3 text; r4 text; r5 text; n int;
+begin
+  set local role authenticated;
+  r1 := pg_temp.evt_chamar('00000000-0000-0000-0000-0000000a0f10', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000a0f11', 'qualquer coisa');
+  r2 := pg_temp.evt_chamar('00000000-0000-0000-0000-0000000a0f10', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000a0f11', '');
+  r3 := pg_temp.evt_chamar('00000000-0000-0000-0000-0000000a0f10', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000a0f11', null);
+  r4 := pg_temp.evt_chamar('00000000-0000-0000-0000-0000000a0f10', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000a0f11', 'LINK_SENHA_GERADO');
+  r5 := pg_temp.evt_chamar('00000000-0000-0000-0000-0000000a0f10', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000a0f11', 'link_senha_gerado', repeat('x', 501));
+  reset role;
+  select count(*) into n from public.auditoria where acao = 'EVENTO';
+  insert into _test_results values (caso, case when r1 = '22023' and r2 = '22023' and r3 = '22023' and r4 = '22023' and r5 = '22001' and n = 0 then 'PASS' else 'FAIL' end,
+    format('livre=%s vazio=%s nulo=%s caixa=%s justificativa_501=%s linhas=%s (esperado 22023 x4, 22001 e 0)', r1, r2, r3, r4, r5, n));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+delete from public.auditoria where acao = 'EVENTO';
+
+-- C731 — sem sessão (sem `sub`): recusado, 0 linhas. Com `sub` de quem não tem app_user: recusado.
+do $$
+declare caso constant text := 'C731_evento_acesso_sem_sessao_recusado';
+  r1 text; r2 text; n int;
+begin
+  set local role authenticated;
+  perform set_config('request.jwt.claims', '{"role":"authenticated"}', true);
+  begin
+    perform * from public.registrar_evento_acesso('00000000-0000-0000-0000-0000000a0f11', 'link_senha_gerado', null);
+    r1 := 'ok';
+  exception when others then r1 := sqlstate;
+  end;
+  r2 := pg_temp.evt_chamar('00000000-0000-0000-0000-00000000fff1', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000a0f11', 'link_senha_gerado');
+  reset role;
+  select count(*) into n from public.auditoria where acao = 'EVENTO';
+  insert into _test_results values (caso, case when r1 = '42501' and r2 = '42501' and n = 0 then 'PASS' else 'FAIL' end,
+    format('sem_sub=%s sub_sem_app_user=%s linhas=%s (esperado 42501, 42501 e 0)', r1, r2, n));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+delete from public.auditoria where acao = 'EVENTO';
+
+-- C732 — administrador da plataforma com cliente ASSUMIDO (cabeçalho + assunção aberta): registra para alvo de C, com
+-- o cliente C na linha e o master como autor; sem assumir C, o mesmo alvo é recusado.
+do $$
+declare caso constant text := 'C732_evento_acesso_master_com_cliente_assumido';
+  r1 text; r2 text; l record; n int;
+begin
+  set local role authenticated;
+  r1 := pg_temp.evt_chamar('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000a0f15', 'link_senha_gerado', null,
+        '00000000-0000-0000-0000-0000000000c3');
+  r2 := pg_temp.evt_chamar('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000a0f15', 'link_senha_gerado');
+  reset role;
+  select count(*) into n from public.auditoria where acao = 'EVENTO';
+  select * into l from public.auditoria where acao = 'EVENTO' limit 1;
+  insert into _test_results values (caso, case when r1 = 'ok' and r2 = '42501' and n = 1
+      and l.tenant_id = '00000000-0000-0000-0000-0000000000c3' and l.user_id = '00000000-0000-0000-0000-0000000a0100' then 'PASS' else 'FAIL' end,
+    format('assumindo_C=%s sem_assumir=%s linhas=%s tenant=%s autor=%s (esperado ok, 42501, 1, C e master)', r1, r2, n, l.tenant_id, l.user_id));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+delete from public.auditoria where acao = 'EVENTO';
+
+-- C733 — a função não aceita autor por parâmetro (3 argumentos), é security definer com search_path fixo; só
+-- `authenticated` executa (anon e public não).
+do $$
+declare caso constant text := 'C733_evento_acesso_assinatura_e_privilegios';
+  v_args int; v_def boolean; v_cfg text[]; v_anon boolean; v_pub boolean; v_auth boolean;
+begin
+  select p.pronargs, p.prosecdef, p.proconfig into v_args, v_def, v_cfg
+    from pg_proc p where p.oid = 'public.registrar_evento_acesso(uuid, text, text)'::regprocedure;
+  v_anon := has_function_privilege('anon', 'public.registrar_evento_acesso(uuid, text, text)', 'execute');
+  v_auth := has_function_privilege('authenticated', 'public.registrar_evento_acesso(uuid, text, text)', 'execute');
+  select exists (select 1 from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+                  where p.oid = 'public.registrar_evento_acesso(uuid, text, text)'::regprocedure and a.grantee = 0) into v_pub;
+  insert into _test_results values (caso,
+    case when v_args = 3 and v_def and v_cfg @> array['search_path=public'] and v_auth and not v_anon and not v_pub then 'PASS' else 'FAIL' end,
+    format('argumentos=%s security_definer=%s config=%s authenticated=%s anon=%s public=%s (esperado 3, true, search_path=public, true, false, false)',
+           v_args, v_def, v_cfg, v_auth, v_anon, v_pub));
+exception when others then
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C734 — quem LÊ o evento (política da 0179): o administrador do cliente (e o master) leem; owner, admin, gestor,
+-- operador, leitor, fiscal, apontador, o próprio alvo, o administrador do cliente B e outro cliente não leem.
+do $$
+declare caso constant text := 'C734_evento_acesso_leitura_so_admin_do_cliente';
+  v text; v_alvo int; v_admin int; v_outro_admin int; n int; r text;
+  esperado constant text := 'owner=0 admin=0 gestor=0 operador=0 leitor=0 admin_cliente=1 fiscal=0 apontador=0 cliente_b=0';
+begin
+  set local role authenticated;
+  r := pg_temp.evt_chamar('00000000-0000-0000-0000-0000000a0f10', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000a0f11', 'link_senha_gerado', 'teste de leitura');
+  v := pg_temp.relat_perfil($q$select count(*)::int from public.auditoria where acao = 'EVENTO'$q$);
+  v_alvo := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f11', '00000000-0000-0000-0000-0000000000a1', $q$select count(*)::int from public.auditoria where acao = 'EVENTO'$q$);
+  v_admin := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f10', '00000000-0000-0000-0000-0000000000a1', $q$select count(*)::int from public.auditoria where acao = 'EVENTO'$q$);
+  v_outro_admin := pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f12', '00000000-0000-0000-0000-0000000000a1', $q$select count(*)::int from public.auditoria where acao = 'EVENTO'$q$);
+  reset role;
+  select count(*) into n from public.auditoria where acao = 'EVENTO';
+  insert into _test_results values (caso,
+    case when r = 'ok' and n = 1 and v = esperado and v_alvo = 0 and v_admin = 1 and v_outro_admin = 1 then 'PASS' else 'FAIL' end,
+    format('registro=%s linhas=%s %s alvo=%s admin_do_registro=%s outro_admin_do_cliente=%s (esperado %s, alvo=0, 1, 1)', r, n, v, v_alvo, v_admin, v_outro_admin, esperado));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+delete from public.auditoria where acao = 'EVENTO';
+select set_config('request.headers', '{}', true);
+
 -- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------

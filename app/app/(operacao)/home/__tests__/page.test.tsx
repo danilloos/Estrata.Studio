@@ -5,7 +5,9 @@ import { render, screen } from "@testing-library/react";
 const h = vi.hoisted(() => ({
   obraAtiva: "o1" as string | null,
   verRelatorios: true,
+  verLotes: true,
   podeVerRelatorios: vi.fn<(obra?: string | null) => Promise<boolean>>(),
+  podeVerLotes: vi.fn<(obra?: string | null) => Promise<boolean>>(),
   atalhos: [] as { href: string }[],
   getHomeKpis: vi.fn<(obra: string, ver?: boolean) => Promise<object>>(),
   getObraNc: vi.fn<(obra: string, ver?: boolean) => Promise<object | null>>(),
@@ -22,6 +24,7 @@ const h = vi.hoisted(() => ({
 vi.mock("@/lib/auth", () => ({
   getActiveObraId: async () => h.obraAtiva,
   podeVerRelatorios: (obra?: string | null) => h.podeVerRelatorios(obra),
+  podeVerLotes: (obra?: string | null) => h.podeVerLotes(obra),
 }));
 vi.mock("@/lib/supabase-server", () => ({
   createServerClient: async () => ({
@@ -57,7 +60,9 @@ const TEXTO_AVISO = "Seu perfil não tem acesso a fichas, indicadores e não con
 beforeEach(() => {
   h.obraAtiva = "o1";
   h.verRelatorios = true;
+  h.verLotes = true;
   h.podeVerRelatorios.mockReset().mockImplementation(async () => h.verRelatorios);
+  h.podeVerLotes.mockReset().mockImplementation(async () => h.verLotes);
   h.getHomeKpis.mockReset().mockResolvedValue({});
   h.getObraNc.mockReset().mockResolvedValue(null);
   h.getHomeCadeia.mockReset().mockResolvedValue([]);
@@ -195,6 +200,24 @@ describe("/home — acessos (T-281 G)", () => {
   it("com relatórios: o atalho 'Ver indicadores' aparece", async () => {
     await renderizar();
     expect(h.atalhos.map((a) => a.href)).toContain("/qualidade");
+  });
+
+  // Campo, segunda rodada: `/lotes` barra o apontador; o atalho "Novo lote" leva para lá, então some para ele.
+  it("quem a guarda de /lotes barra (apontador): o atalho 'Novo lote' some; os outros ficam", async () => {
+    h.verRelatorios = false;
+    h.verLotes = false;
+    await renderizar();
+    expect(h.podeVerLotes).toHaveBeenCalledWith("o1");
+    const hrefs = h.atalhos.map((a) => a.href);
+    expect(hrefs).not.toContain("/lotes");
+    expect(hrefs).toEqual(expect.arrayContaining(["/nfe", "/rap"]));
+  });
+
+  it("fiscal da usina (sem relatórios, mas abre /lotes): o atalho 'Novo lote' fica", async () => {
+    h.verRelatorios = false;
+    h.verLotes = true;
+    await renderizar();
+    expect(h.atalhos.map((a) => a.href)).toContain("/lotes");
   });
 
   it("campo: o marcador do mapa é pedido sem a taxa de NC", async () => {
