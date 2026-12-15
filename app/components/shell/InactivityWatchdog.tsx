@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { logoutAction } from "@/lib/logout";
 import { limparAoExpirarSessao } from "@/lib/offline/db";
-import { INACTIVITY_TIMEOUT_MS, ehErroSessaoExpirada } from "@/lib/session-timeout";
+import { EVENTO_SESSAO_EXPIRADA, INACTIVITY_TIMEOUT_MS, ehErroSessaoExpirada } from "@/lib/session-timeout";
 import { AvisoSessaoExpirada } from "./AvisoSessaoExpirada";
 
 /**
@@ -102,8 +102,12 @@ export function InactivityWatchdog() {
     }
     document.addEventListener("visibilitychange", aoTrocarVisibilidade);
     window.addEventListener("unhandledrejection", aoRejeitar);
+    // F8: formulário que tratou o erro de sessão repassa por `avisarSeSessaoExpirada`.
+    const aoAvisar = () => setExpirada(true);
+    window.addEventListener(EVENTO_SESSAO_EXPIRADA, aoAvisar);
 
     return () => {
+      window.removeEventListener(EVENTO_SESSAO_EXPIRADA, aoAvisar);
       if (timerRef.current) clearTimeout(timerRef.current);
       for (const evento of EVENTOS) {
         window.removeEventListener(evento, resetar);

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
+import { avisarSeSessaoExpirada } from "@/lib/session-timeout";
 import { inputClsData } from "@/components/ui/inputCls";
 import { formatDate, formatTimestamp } from "@/lib/domain/format";
 import type { NcCard } from "@/lib/tarefa/nc/queries";
@@ -155,8 +156,8 @@ export function NcPanel({
         const primeiro = Object.keys(fe)[0];
         if (primeiro) refs.current[primeiro]?.focus();
       }
-    } catch {
-      setErro("Falha de rede. Tente de novo.");
+    } catch (err) {
+      if (!avisarSeSessaoExpirada(err)) setErro("Falha de rede. Tente de novo.");
     } finally {
       setPendente(false);
     }

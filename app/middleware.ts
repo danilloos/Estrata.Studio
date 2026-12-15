@@ -9,6 +9,7 @@ import {
   sessaoExpiradaPorInatividade,
 } from "@/lib/session-timeout";
 import { buildCsp } from "@/lib/csp";
+import { proximoCaminhoSeguro } from "@/lib/domain/obra/escolha";
 import { maptilerStyleUrl } from "@/lib/maptiler";
 
 /**
@@ -188,8 +189,8 @@ export async function middleware(req: NextRequest) {
     dest.searchParams.set("motivo", MOTIVO_INATIVIDADE);
     // Guarda a tela de origem para voltar a ela depois do login (a página de login
     // sanea o `next` com `proximoCaminhoSeguro`).
-    const next = pathname === "/login" ? req.nextUrl.searchParams.get("next") : pathname;
-    if (next) dest.searchParams.set("next", next);
+    const next = pathname === "/login" ? req.nextUrl.searchParams.get("next") : `${pathname}${req.nextUrl.search}`;
+    if (next) dest.searchParams.set("next", proximoCaminhoSeguro(next));
     const out = NextResponse.redirect(dest);
     limparCookiesDeSessao(req, out);
     return out;

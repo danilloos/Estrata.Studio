@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
+import { avisarSeSessaoExpirada } from "@/lib/session-timeout";
 import {
   habilitarEmpreiteiraAction,
   atualizarHabilitacaoAction,
@@ -73,8 +74,8 @@ export function ObrasHabilitadas({ empreiteiraId, habilitacoes, obrasHabilitavei
       }
       const msg = r && !r.ok ? (r.error ?? "Falha ao salvar a habilitação.") : "Falha ao salvar a habilitação.";
       falha(msg, r && !r.ok ? (r.fieldErrors ?? {}) : {});
-    } catch {
-      falha("Falha de rede. Confira a conexão e tente de novo.");
+    } catch (err) {
+      if (!avisarSeSessaoExpirada(err)) falha("Falha de rede. Confira a conexão e tente de novo.");
     } finally {
       setPending(false);
     }

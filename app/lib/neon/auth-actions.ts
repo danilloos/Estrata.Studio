@@ -39,6 +39,9 @@ export type AuthActionState = { ok: true } | { ok: false; error: string };
 export type EntrarState = { ok: true; escolherCliente: boolean } | { ok: false; error: string };
 
 const SENHA_MIN = 8;
+/** Limite do Neon Auth (Better Auth: 128 por padrão). O provedor recusa acima disso com `PASSWORD_TOO_LONG`. */
+const SENHA_MAX = 128;
+const MSG_SENHA_LONGA = `Use no máximo ${SENHA_MAX} caracteres.`;
 
 // T-214 C-01/C-03 (DECISÃO-30): limites por e-mail, por IP e global, no banco.
 // T-273 (DECISÃO-107): o global só alarma (`soAlarme`); bloqueiam e-mail e IP.
@@ -184,6 +187,7 @@ export async function definirSenhaComTokenAction(
   if (!novaSenha || novaSenha.length < SENHA_MIN) {
     return { ok: false, error: `A senha precisa ter ao menos ${SENHA_MIN} caracteres.` };
   }
+  if (novaSenha.length > SENHA_MAX) return { ok: false, error: MSG_SENHA_LONGA };
 
   const sql = adminSql();
   const [alvo] = await sql`
@@ -206,6 +210,7 @@ export async function definirSenhaComTokenAction(
   const r = await resetPassword(token, novaSenha);
   if (!r.ok) {
     logger.warn({ code: r.code, status: r.status }, "[auth] definirSenhaComTokenAction");
+    if (r.code === "PASSWORD_TOO_LONG") return { ok: false, error: MSG_SENHA_LONGA };
     return { ok: false, error: "Este link expirou ou já foi usado. Peça um novo." };
   }
 
@@ -228,6 +233,7 @@ export async function trocarSenhaAction(senhaAtual: string, novaSenha: string): 
   if (!novaSenha || novaSenha.length < SENHA_MIN) {
     return { ok: false, error: `A senha precisa ter ao menos ${SENHA_MIN} caracteres.` };
   }
+  if (novaSenha.length > SENHA_MAX) return { ok: false, error: MSG_SENHA_LONGA };
   const jar = await cookies();
   const sessionToken = jar.get(APP_SESSION_COOKIE)?.value;
   if (!sessionToken) return { ok: false, error: "Sessão expirada. Entre novamente." };

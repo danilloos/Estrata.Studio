@@ -82,9 +82,14 @@ describe("GradeFichaPanel — P-03 sessão expirada ao salvar", () => {
       lastError: "Sua sessão expirou. Entre de novo para continuar.",
       sessaoExpirada: true,
     };
+    window.history.pushState({}, "", "/fichas/f1?aba=1");
     const { getByTestId, getByRole } = render(<GradeFichaPanel ficha={fichaFE20({})} />);
     expect(getByTestId("grade-ficha-autosave-status")).toHaveTextContent(/sessão expirou/i);
-    expect(getByRole("link", { name: "Entrar" })).toHaveAttribute("href", "/login?motivo=inatividade");
+    // F5: o link volta à ficha (mesmo endereço de retorno saneado do aviso geral).
+    expect(getByRole("link", { name: "Entrar" })).toHaveAttribute(
+      "href",
+      "/login?motivo=inatividade&next=%2Ffichas%2Ff1%3Faba%3D1",
+    );
   });
 
   it("erro comum não mostra o link", () => {

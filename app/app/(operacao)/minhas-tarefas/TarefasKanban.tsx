@@ -3,6 +3,7 @@
 import { usePodeEscrever } from "@/lib/hooks/usePodeEscrever";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { avisarSeSessaoExpirada } from "@/lib/session-timeout";
 import { ETAPA_NC_LABEL, isEtapaNc } from "@/lib/tarefa/nc/status";
 import {
   DndContext,
@@ -353,9 +354,9 @@ export function TarefasKanban({
             : "Não foi possível mover a tarefa."
         );
       }
-    } catch {
+    } catch (err) {
       setOtimista(anterior);
-      setErro("Falha de rede ao mover a tarefa.");
+      if (!avisarSeSessaoExpirada(err)) setErro("Falha de rede ao mover a tarefa.");
     }
   }
 

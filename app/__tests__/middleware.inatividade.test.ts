@@ -112,6 +112,20 @@ describe("middleware — timeout de inatividade", () => {
     expect(destino.searchParams.get("next")).toBe("/lotes/abc");
   });
 
+  it("F3: o next guarda também os parâmetros do endereço (?aba=1&x=2)", async () => {
+    const res = await middleware(req("/fichas/f1?aba=1&x=2", { pavicycle_obra_id: "o1", [LAST_SEEN_COOKIE]: VENCIDO }));
+    const destino = new URL(res.headers.get("location") ?? "", "http://localhost:3000");
+    expect(destino.searchParams.get("next")).toBe("/fichas/f1?aba=1&x=2");
+  });
+
+  it("F3: o next que veio no /login passa por proximoCaminhoSeguro (externo vira /home)", async () => {
+    const res = await middleware(
+      req("/login?next=%2F%2Fevil.example", { pavicycle_obra_id: "o1", [LAST_SEEN_COOKIE]: VENCIDO }),
+    );
+    const destino = new URL(res.headers.get("location") ?? "", "http://localhost:3000");
+    expect(destino.searchParams.get("next")).toBe("/home");
+  });
+
   it("clicar em 'Entrar de novo' (/login?next=…) com carimbo vencido não perde o next", async () => {
     const res = await middleware(
       req("/login?motivo=inatividade&next=%2Flotes%2Fabc", { pavicycle_obra_id: "o1", [LAST_SEEN_COOKIE]: VENCIDO }),

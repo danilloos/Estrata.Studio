@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { avisarSeSessaoExpirada } from "@/lib/session-timeout";
 import clsx from "clsx";
 import { useAvisoGps } from "@/components/legal/AvisoGpsFiscal";
 import { Dropzone } from "@/components/ui/Dropzone";
@@ -161,8 +162,8 @@ export function PontosColetaPanel({
         }
       }
       router.refresh();
-    } catch {
-      setFotoErro("Falha de rede no upload.");
+    } catch (err) {
+      if (!avisarSeSessaoExpirada(err)) setFotoErro("Falha de rede no upload.");
     } finally {
       setFotoPendente(false);
     }

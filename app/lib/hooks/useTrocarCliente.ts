@@ -13,7 +13,7 @@ import type { MotivoAssuncaoInput } from "@/lib/platform/schema";
  * T-262 (DECISÃO-98): assumir outro cliente pede o motivo antes. `trocar` só abre o
  * pedido (`alvo`); `confirmarMotivo` faz a troca. Voltar à origem troca direto.
  */
-export function useTrocarCliente(origemId?: string) {
+export function useTrocarCliente(origemId?: string, proximo?: string) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [erro, setErro] = useState<string | null>(null);
@@ -29,7 +29,8 @@ export function useTrocarCliente(origemId?: string) {
       }
       setAlvo(null);
       aoTrocar?.();
-      router.push("/obras");
+      // `proximo` (tela de origem do login, já saneada) segue para a escolha de obra, que a aplica.
+      router.push(proximo ? `/obras?next=${encodeURIComponent(proximo)}` : "/obras");
       router.refresh();
     });
   }

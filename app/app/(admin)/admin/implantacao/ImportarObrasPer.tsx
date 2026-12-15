@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { avisarSeSessaoExpirada } from "@/lib/session-timeout";
 import { MalhaPreviewMapa } from "./MalhaPreviewMapa";
 import { COR_UNICA, paletaDosLotes } from "./cores";
 import {
@@ -188,7 +189,8 @@ export function ImportarObrasPer({
         aviso: corpo.aviso,
       });
       router.refresh();
-    } catch {
+    } catch (err) {
+      if (avisarSeSessaoExpirada(err)) return;
       setEstado({ fase: "erro", mensagem: "Falha de rede ao importar." });
     }
   }

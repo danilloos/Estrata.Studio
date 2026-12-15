@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
-import { INACTIVITY_TIMEOUT_MS } from "@/lib/session-timeout";
+import { EVENTO_SESSAO_EXPIRADA, INACTIVITY_TIMEOUT_MS } from "@/lib/session-timeout";
 
 const logoutAction = vi.fn();
 vi.mock("@/lib/logout", () => ({ logoutAction: (...a: unknown[]) => logoutAction(...a) }));
@@ -32,6 +32,14 @@ describe("InactivityWatchdog — aviso de sessão expirada", () => {
   it("ação que falha por falta de sessão (erro não tratado do Next) mostra o aviso", () => {
     render(<InactivityWatchdog />);
     act(() => rejeicaoNaoTratada(ERRO_DO_NEXT));
+    expect(screen.getByRole("alert")).toHaveTextContent("Sua sessão expirou");
+  });
+
+  it("F8: formulário que tratou o erro de sessão repassa ao aviso pelo evento comum", () => {
+    render(<InactivityWatchdog />);
+    act(() => {
+      window.dispatchEvent(new Event(EVENTO_SESSAO_EXPIRADA));
+    });
     expect(screen.getByRole("alert")).toHaveTextContent("Sua sessão expirou");
   });
 

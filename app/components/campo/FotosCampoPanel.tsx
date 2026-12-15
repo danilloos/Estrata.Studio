@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Dropzone } from "@/components/ui/Dropzone";
 import { useOfflineQueue } from "@/lib/offline/useOfflineQueue";
 import { usePodeEscrever } from "@/lib/hooks/usePodeEscrever";
+import { avisarSeSessaoExpirada } from "@/lib/session-timeout";
 
 /**
  * FotosCampoPanel (T-66, generalizado no T-110) — upload de fotos de campo
@@ -74,8 +75,8 @@ export function FotosCampoPanel({
         setOkMsg("Foto(s) anexada(s).");
         router.refresh();
       }
-    } catch {
-      setErro("Falha de rede no upload.");
+    } catch (err) {
+      if (!avisarSeSessaoExpirada(err)) setErro("Falha de rede no upload.");
     } finally {
       setPending(false);
     }

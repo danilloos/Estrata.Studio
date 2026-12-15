@@ -275,6 +275,17 @@
   }
 }
 
+/* Escala de camadas (z-index) do app, de baixo para cima: cabeçalhos fixos 10–50,
+   cadastro flutuante 90–91 (FormPanel), modal e popover 95, barra de progresso 200,
+   AVISO DE SESSÃO EXPIRADA no topo de tudo. Quem criar camada nova fica abaixo do
+   aviso: o teste `AvisoSessaoExpirada.camadas.test.tsx` falha se algum `z-NN` o alcançar. */
+:root {
+  --z-aviso-sessao: 300;
+}
+.camada-aviso-sessao {
+  z-index: var(--z-aviso-sessao);
+}
+
 /* `elev-lattice` fica como @utility porque `hover:elev-lattice` é usado
    (AtalhosGrid). As demais primitivas ficam em @layer components, como no
    Tailwind 3: camada abaixo das utilities, ordem de fonte preservada

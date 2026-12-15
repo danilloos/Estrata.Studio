@@ -1,7 +1,7 @@
 "use client";
 
 import { usePodeEscrever } from "@/lib/hooks/usePodeEscrever";
-import { URL_LOGIN_INATIVIDADE } from "@/lib/session-timeout";
+import { urlLoginDeVolta } from "@/components/shell/AvisoSessaoExpirada";
 import { useMemo, useState, useCallback, useRef, useEffect } from "react";
 import Link from "next/link";
 import clsx from "clsx";
@@ -550,7 +550,7 @@ data-status={status}
 >
 {label}
 {sessaoExpirada && status === "error" && (
-<a href={URL_LOGIN_INATIVIDADE} className="ml-2 underline text-forest-ink">
+<a href={urlLoginDeVolta(window.location.pathname, window.location.search)} className="ml-2 underline text-forest-ink">
 Entrar
 </a>
 )}
