@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { getAdminContext, getUsuarioById, listProjetos } from "@/lib/admin/queries";
+import { podeAdministrar } from "@/lib/auth";
 import { UsuarioFormPanel } from "./UsuarioFormPanel";
 
 export default async function AdminUsuarioDetalhePage(
@@ -27,6 +28,7 @@ export default async function AdminUsuarioDetalhePage(
           usuario={usuario}
           projetos={projetos.map((p) => ({ id: p.id, nome: p.nome }))}
           ehVoceMesmo={usuario.id === ctx?.userId}
+          podeAdministrar={podeAdministrar(ctx)}
         />
       </div>
     </div>

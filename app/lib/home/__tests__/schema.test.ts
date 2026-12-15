@@ -1,6 +1,20 @@
 import { describe, it, expect } from "vitest";
-import { badgeStatusToAlertTone, buildHomeKpiCards, calcularTendencia, HOME_KPIS_ZERO, textoPopupNc } from "../schema";
+import { atalhosDaHome, badgeStatusToAlertTone, buildHomeKpiCards, calcularTendencia, HOME_KPIS_ZERO, textoPopupNc } from "../schema";
 import type { StatusBadgeStatus } from "@/components/ui/StatusBadge";
+
+describe("atalhosDaHome", () => {
+  const hrefs = (r: boolean, l: boolean) => atalhosDaHome(r, l).map((s) => s.href);
+
+  it("quem vê relatórios e abre /lotes recebe os quatro", () => {
+    expect(hrefs(true, true)).toEqual(["/nfe", "/lotes", "/rap", "/qualidade"]);
+  });
+  it("sem relatórios: sem 'Ver indicadores' (/qualidade)", () => {
+    expect(hrefs(false, true)).toEqual(["/nfe", "/lotes", "/rap"]);
+  });
+  it("sem acesso a /lotes: sem 'Novo lote'", () => {
+    expect(hrefs(false, false)).toEqual(["/nfe", "/rap"]);
+  });
+});
 
 describe("badgeStatusToAlertTone", () => {
   it.each<[StatusBadgeStatus, "danger" | "warning"]>([

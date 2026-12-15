@@ -15,6 +15,7 @@ import { CONVITE_TTL_HORAS, RECUPERACAO_TTL_HORAS } from "@/lib/neon/usuarios";
  *   | convite (boas-vindas)   | `notificarConvite`           | `lib/admin/usuario/actions.ts`                 |
  *   | recuperação de senha    | `notificarRecuperacaoSenha`  | `lib/neon/auth-actions.ts`                     |
  *   | senha alterada          | `notificarSenhaAlterada`     | `lib/neon/auth-actions.ts` (/perfil e link)    |
+ *   | link de senha gerado    | `notificarLinkSenhaGerado`   | `lib/admin/usuario/actions.ts`                 |
  *   | restaurar conta         | `notificarRestauracaoConta`  | `lib/conta/actions.ts`                         |
  *   | perfil alterado         | `notificarPerfilAlterado`    | `lib/admin/usuario/actions.ts`                 |
  *   | novo acesso a projeto   | `notificarObraAtribuida`     | `lib/admin/usuario/actions.ts`                 |
@@ -301,6 +302,27 @@ export async function notificarSenhaAlterada(input: { email: string }): Promise<
       ],
       cta: { label: "Criar nova senha", href: `${APP_URL}/recuperar-senha` },
       motivo: "Você recebeu este aviso porque a senha desta conta mudou.",
+    }),
+  });
+}
+
+/**
+ * Aviso ao dono da conta: um administrador gerou um link para ele criar uma nova senha (0181). O e-mail NUNCA leva
+ * o link (quem o recebe do administrador é a própria pessoa, por outro canal) nem botão. `true` só se o motor aceitou.
+ */
+export async function notificarLinkSenhaGerado(input: { email: string }): Promise<boolean> {
+  return sendSystemEmail({
+    to: input.email,
+    subject: assuntoEmail(`Um administrador gerou um link para você — ${NOME_PRODUTO}`),
+    ...renderEmailShell({
+      preheader: "Um administrador gerou um link para você criar uma nova senha.",
+      titulo: "Link de nova senha gerado",
+      status: { tom: "atencao", texto: "Aviso de segurança" },
+      paragrafos: [
+        "Um administrador gerou um link para você criar uma nova senha.",
+        `Se você não pediu, ${FALE_COM_ADMIN}.`,
+      ],
+      motivo: "Você recebeu este aviso porque um administrador gerou um link de senha para esta conta.",
     }),
   });
 }

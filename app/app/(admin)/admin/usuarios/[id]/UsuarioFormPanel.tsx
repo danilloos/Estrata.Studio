@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   definirBloqueioUsuarioAction,
+  gerarLinkSenhaUsuarioAction,
   reenviarConviteAction,
   removerMembershipAction,
   revogarConviteAction,
@@ -26,10 +27,13 @@ export function UsuarioFormPanel({
   usuario,
   projetos,
   ehVoceMesmo,
+  podeAdministrar = false,
 }: {
   usuario: UsuarioRow;
   projetos: ProjetoOpcao[];
   ehVoceMesmo: boolean;
+  /** Mesma decisão da action (`podeAdministrar` de lib/auth); sem ela o botão de link de senha não aparece. */
+  podeAdministrar?: boolean;
 }) {
   const router = useRouter();
   const [nome, setNome] = useState(usuario.nome ?? "");
@@ -40,6 +44,11 @@ export function UsuarioFormPanel({
   const [conviteState, setConviteState] = useState<ConviteActionState | null>(null);
   const [reenviando, setReenviando] = useState(false);
   const [revogarAberto, setRevogarAberto] = useState(false);
+  const [linkSenhaAberto, setLinkSenhaAberto] = useState(false);
+  // O link é credencial: vive só neste estado (some ao fechar a tela); nunca em storage, endereço ou log.
+  const [linkSenha, setLinkSenha] = useState<string | null>(null);
+  // Link de senha: conta ativa (já tem senha) de OUTRA pessoa; convite pendente usa "Reenviar convite".
+  const podeGerarLinkSenha = podeAdministrar && !ehVoceMesmo && !usuario.convite_pendente;
 
   const [novoProjeto, setNovoProjeto] = useState(projetos[0]?.id ?? "");
   const [novoRole, setNovoRole] = useState<UserRole>("operador");
@@ -92,6 +101,14 @@ export function UsuarioFormPanel({
     const result = await revogarConviteAction(usuario.id, motivo);
     if (result.ok) router.push("/admin/usuarios");
     else setConviteState(result);
+  }
+
+  async function onGerarLinkSenha(justificativa: string) {
+    setLinkSenha(null);
+    const result = await gerarLinkSenhaUsuarioAction(usuario.id, justificativa);
+    if (!result.ok || !result.link) return result.error ?? "Não foi possível gerar o link.";
+    setLinkSenha(result.link);
+    return null;
   }
 
   function onAdicionarMembership() {
@@ -221,6 +238,26 @@ export function UsuarioFormPanel({
               </button>
             </div>
           )}
+          {podeGerarLinkSenha && (
+            <div className="mt-3">
+              <button
+                type="button"
+                onClick={() => setLinkSenhaAberto(true)}
+                className="btn btn-outline btn-sm"
+              >
+                Gerar link de nova senha
+              </button>
+            </div>
+          )}
+          {linkSenha && (
+            <div className="mt-1.5">
+              <AvisoConviteSemEmail
+                link={linkSenha}
+                rotulo="Link de nova senha"
+                texto="Link gerado. Envie só para essa pessoa. Ele vale por 1 hora e só pode ser usado uma vez. Esta tela mostra o link uma única vez: ao sair daqui, ele some."
+              />
+            </div>
+          )}
           {conviteState?.ok && conviteState.emailEnviado === false && conviteState.conviteLink && (
             <div className="mt-1.5">
               <AvisoConviteSemEmail link={conviteState.conviteLink} />
@@ -238,6 +275,17 @@ export function UsuarioFormPanel({
           )}
         </div>
       </form>
+
+      <ConfirmDialog
+        open={linkSenhaAberto}
+        onOpenChange={setLinkSenhaAberto}
+        titulo="Gerar link de nova senha?"
+        descricao={`Gerar um link para ${usuario.nome ?? usuario.email ?? "esta pessoa"} criar uma nova senha? O link vale 1 hora e funciona uma vez. Envie o link só para essa pessoa.`}
+        justificativaLabel="Motivo (fica registrado na auditoria)"
+        confirmarLabel="Gerar link"
+        cancelarLabel="Cancelar"
+        onConfirmar={onGerarLinkSenha}
+      />
 
       <ConfirmDialog
         open={revogarAberto}

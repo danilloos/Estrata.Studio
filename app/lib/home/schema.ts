@@ -266,9 +266,14 @@ export const HOME_SHORTCUTS: HomeShortcut[] = [
   { icon: "BI", label: "Ver indicadores", desc: "Abrir dashboard de BI", href: "/qualidade" },
 ];
 
-/** Quem não vê relatórios não recebe o atalho dos indicadores (`/qualidade` é relatório). */
-export function atalhosDaHome(verRelatorios: boolean): HomeShortcut[] {
-  return verRelatorios ? HOME_SHORTCUTS : HOME_SHORTCUTS.filter((s) => s.href !== "/qualidade");
+/**
+ * Quem não vê relatórios não recebe o atalho dos indicadores (`/qualidade` é relatório); quem a guarda de
+ * `/lotes` barra (apontador) não recebe "Novo lote".
+ */
+export function atalhosDaHome(verRelatorios: boolean, verLotes: boolean): HomeShortcut[] {
+  return HOME_SHORTCUTS.filter(
+    (s) => (verRelatorios || s.href !== "/qualidade") && (verLotes || s.href !== "/lotes"),
+  );
 }
 
 /** Q-04: `/home?aviso=…` depois que `exigirVerRelatorios` barra a rota; a tela inicial explica o porquê. */

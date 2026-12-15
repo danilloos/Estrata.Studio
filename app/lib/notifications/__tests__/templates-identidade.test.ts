@@ -9,6 +9,7 @@ import {
   notificarAcessoCancelado,
   notificarAtribuicaoTarefa,
   notificarConvite,
+  notificarLinkSenhaGerado,
   notificarMencaoTarefa,
   notificarNcAberta,
   notificarObraAtribuida,
@@ -186,6 +187,14 @@ const CASOS: Caso[] = [
       }),
     botao: "Abrir calibração",
     href: `${APP_URL}/admin/plano-controle`,
+    prazo: null,
+  },
+  // No fim: outros testes deste arquivo acham o caso por posição.
+  {
+    nome: "link-senha-gerado",
+    chamar: () => notificarLinkSenhaGerado({ email: "ana@exemplo.test" }),
+    botao: null,
+    href: null,
     prazo: null,
   },
 ];

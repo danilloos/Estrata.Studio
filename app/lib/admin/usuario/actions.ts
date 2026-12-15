@@ -9,6 +9,7 @@ import { NOME_PRODUTO } from "@/lib/brand";
 import {
   notificarAcessoCancelado,
   notificarConvite,
+  notificarLinkSenhaGerado,
   notificarObraAtribuida,
   notificarPerfilAlterado,
 } from "@/lib/notifications/templates";
@@ -20,10 +21,25 @@ import {
   ROLE_LABEL,
   type UserRole,
 } from "../schema";
-import { NEGADO, resultadoConvite, type AdminActionState, type ConviteActionState } from "../_shared";
+import {
+  NEGADO,
+  resultadoConvite,
+  type AdminActionState,
+  type ConviteActionState,
+  type LinkSenhaActionState,
+} from "../_shared";
 import { autorizar, podeAdministrar } from "@/lib/auth";
+import { urlDaAplicacao } from "@/lib/app-url";
+import { classificarErroBanco } from "@/lib/db/erro";
 import { criarContaConvidada, gerarLinkConvite, recusaPorContaCancelada } from "./convite";
-import { definirBloqueio, estadosDeAuth, removerUsuario } from "@/lib/neon/usuarios";
+import {
+  RECUPERACAO_TTL_HORAS,
+  definirBloqueio,
+  emitirTokenSenha,
+  estadosDeAuth,
+  removerUsuario,
+  type EstadoAuth,
+} from "@/lib/neon/usuarios";
 
 /**
  * Actions de Usuário, membership e convite (T-79) — T-88 (T-76). Extraído de
@@ -368,10 +384,7 @@ const userIdSchema = z.string().guid();
  * Neon Auth (`estadosDeAuth`). Alvo inexistente vira NEGADO para não revelar
  * existência de conta alheia.
  */
-async function conviteDoTenant(
-  userId: string,
-  tenantId: string
-): Promise<{ ok: true; email: string } | { ok: false; state: AdminActionState }> {
+async function contaDoTenant(userId: string, tenantId: string): Promise<(EstadoAuth & { email: string }) | null> {
   const admin = createAdminClient();
   const { data: appUser } = await admin
     .from("app_user")
@@ -380,9 +393,16 @@ async function conviteDoTenant(
     .maybeSingle();
   const estado = (await estadosDeAuth([userId])).get(userId);
   // Conta cancelada = não encontrada (§Conta-Cancelamento): revogar apagaria o app_user.
-  if (!appUser || appUser.cancelada_em || appUser.tenant_id !== tenantId || !estado?.email) {
-    return { ok: false, state: NEGADO };
-  }
+  if (!appUser || appUser.cancelada_em || appUser.tenant_id !== tenantId || !estado?.email) return null;
+  return { ...estado, email: estado.email };
+}
+
+async function conviteDoTenant(
+  userId: string,
+  tenantId: string
+): Promise<{ ok: true; email: string } | { ok: false; state: AdminActionState }> {
+  const estado = await contaDoTenant(userId, tenantId);
+  if (!estado) return { ok: false, state: NEGADO };
   if (!estado.convitePendente) {
     return { ok: false, state: { ok: false, error: "Este usuário já ativou a conta." } };
   }
@@ -450,4 +470,80 @@ export async function revogarConviteAction(
   logger.info({ autor: ctx!.userId, alvo: userId, motivo }, "[admin.revogarConviteAction]");
   revalidatePath("/admin/usuarios");
   return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// Link de nova senha gerado pelo administrador (0181)
+// ---------------------------------------------------------------------------
+
+const justificativaLinkSchema = z.string().trim().min(1).max(500);
+
+/**
+ * O administrador gera um link para OUTRA pessoa criar uma nova senha (o "esqueci a senha" sem depender do e-mail).
+ * É vetor de tomada de conta, então:
+ *  - ordem: PRIMEIRO `registrar_evento_acesso` (que também é a autorização no banco: só administrador do cliente do
+ *    alvo; recusa outro cliente, conta cancelada e administrador da plataforma), DEPOIS o token. Se o token falhar,
+ *    o registro fica: é verdade que o administrador tentou. A trilha nunca fica sem o autor;
+ *  - o link é do MESMO tipo do "esqueci a senha" (1 hora, uso único) e invalida os anteriores (`emitirTokenSenha`);
+ *    as sessões abertas da pessoa seguem; a senha só muda quando ela usar o link;
+ *  - o link só existe na resposta desta chamada. Nunca vai para log, auditoria nem erro; o log leva só os ids;
+ *  - a própria conta e a conta com convite pendente (nunca definiu senha) ficam de fora: para elas há o
+ *    "esqueci a senha" / "reenviar convite".
+ * Outro administrador do mesmo cliente é alvo permitido (decisão do dono). Alvo administrador da PLATAFORMA, não.
+ * O aviso por e-mail ao alvo não leva o link e, se falhar, não impede a geração.
+ */
+export async function gerarLinkSenhaUsuarioAction(
+  userId: string,
+  justificativa: string
+): Promise<LinkSenhaActionState> {
+  const ctx = await autorizar();
+  if (!podeAdministrar(ctx) || !ctx!.tenantId) return NEGADO;
+  if (!userIdSchema.safeParse(userId).success) return { ok: false, error: "Usuário inválido." };
+  const motivo = justificativaLinkSchema.safeParse(justificativa);
+  if (!motivo.success) return { ok: false, error: "Escreva a justificativa (até 500 caracteres)." };
+  if (userId === ctx!.userId) {
+    return { ok: false, error: "Para a sua conta, use “Esqueci a senha” ou troque a senha no perfil." };
+  }
+
+  const alvo = await contaDoTenant(userId, ctx!.tenantId);
+  if (!alvo) return NEGADO;
+  if (alvo.convitePendente) {
+    return { ok: false, error: "Esta pessoa ainda não criou a senha. Reenvie o convite." };
+  }
+
+  const ids = { autor: ctx!.userId, alvo: userId };
+  let origem: string;
+  try {
+    origem = urlDaAplicacao();
+  } catch {
+    logger.error(ids, "[admin.gerarLinkSenhaUsuarioAction] endereço da instalação não configurado");
+    return { ok: false, error: "Não foi possível gerar o link. Nada foi gerado; contate o suporte." };
+  }
+
+  const supabase = await createServerClient();
+  const { error: registroErro } = await supabase.rpc("registrar_evento_acesso", {
+    p_alvo: userId,
+    p_evento: "link_senha_gerado",
+    p_justificativa: motivo.data,
+  });
+  if (registroErro) {
+    if (classificarErroBanco(registroErro) === "rls") return NEGADO;
+    logger.error({ ...ids, code: registroErro.code }, "[admin.gerarLinkSenhaUsuarioAction] registro");
+    return { ok: false, error: "Não foi possível registrar o pedido. Nada foi gerado; tente de novo." };
+  }
+
+  let token: string;
+  try {
+    token = await emitirTokenSenha(userId, RECUPERACAO_TTL_HORAS);
+  } catch (err) {
+    // Só o código: a mensagem do driver pode carregar o texto da consulta.
+    logger.error({ ...ids, code: (err as { code?: string })?.code }, "[admin.gerarLinkSenhaUsuarioAction] emitir token");
+    return { ok: false, error: "O pedido foi registrado, mas não foi possível gerar o link. Tente de novo." };
+  }
+
+  const avisado = await notificarLinkSenhaGerado({ email: alvo.email });
+  if (!avisado) logger.warn(ids, "[admin.gerarLinkSenhaUsuarioAction] aviso por e-mail ao usuário não enviado");
+  logger.info(ids, "[admin.gerarLinkSenhaUsuarioAction]");
+
+  return { ok: true, link: `${origem}/recuperar-senha/nova?token=${encodeURIComponent(token)}` };
 }
