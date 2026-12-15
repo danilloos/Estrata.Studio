@@ -54,7 +54,7 @@ export const FE38_TEXTURA: FichaSpec = comFaixas({
       name: "pontos",
       label: "Pontos de medição (mancha de areia e pêndulo)",
       tipo: "table_log_rows",
-      required: false,
+      required: true, // validar exige ao menos 1 registro preenchido (rascunho segue livre)
       tooltip:
         "1 linha por ponto. A política do cliente pede a mancha de areia a cada 100 m por faixa e o pêndulo a cada 300 m " +
         "por faixa (asfalto 20). Preencha só a parte medida: o outro bloco fica sem status.",

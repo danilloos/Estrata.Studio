@@ -112,7 +112,7 @@ export const FE18_TEMPERATURA_USINA: FichaSpec = comFaixas({
       name: "registros",
       label: "Registros de temperatura (1 linha por caminhão)",
       tipo: "table_log_rows",
-      required: false,
+      required: true, // validar exige ao menos 1 registro preenchido (rascunho segue livre)
       tooltip:
         "Adicione uma linha por caminhão/registro. Até ~28 registros/turno " +
         "na prática de campo — sem limite rígido na ficha digital.",

@@ -610,12 +610,16 @@ export function camposObrigatoriosVazios(
   spec: FichaSpec,
   resultadoBruto: Readonly<Record<string, unknown>>
 ): Campo[] {
-  return spec.resultado_bruto.filter(
-    (c) =>
-      c.required !== false &&
-      c.tipo !== "formula_output" &&
-      semValor(resultadoBruto[c.name])
-  );
+  return spec.resultado_bruto.filter((c) => {
+    if (c.required === false || c.tipo === "formula_output") return false;
+    const v = resultadoBruto[c.name];
+    // Tabela de registros: "preenchida" = ao menos 1 linha com algum dado de entrada.
+    if (c.tipo === "table_log_rows" && c.logRowsConfig) {
+      const colunas = c.logRowsConfig.colunas;
+      return !Array.isArray(v) || v.every((l) => linhaLogVazia(colunas, l));
+    }
+    return semValor(v);
+  });
 }
 
 /**

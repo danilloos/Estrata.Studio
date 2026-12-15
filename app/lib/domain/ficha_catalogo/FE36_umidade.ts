@@ -52,7 +52,7 @@ export const FE36_UMIDADE: FichaSpec = comFaixas({
       name: "determinacoes",
       label: "Determinações de umidade (1 linha por cápsula)",
       tipo: "table_log_rows",
-      required: false,
+      required: true, // validar exige ao menos 1 registro preenchido (rascunho segue livre)
       logRowsConfig: {
         maxLinhas: 40,
         colunas: [

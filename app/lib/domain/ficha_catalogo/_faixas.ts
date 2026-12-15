@@ -11,7 +11,7 @@
  */
 
 import { formatDecimalAte } from "../format";
-import { GRANDEZAS, LIMITE_ABSOLUTO, type Faixa, type Origem } from "./_grandezas";
+import { FATOR_TETO, GRANDEZAS, LIMITE_ABSOLUTO, type Faixa, type Origem } from "./_grandezas";
 import type { Campo, FichaSpec, LogRowColuna, TableConfig } from "./_types";
 
 export interface LimitesNumero {
@@ -53,9 +53,15 @@ export function limitesDe(fonte: FonteLimites): LimitesNumero | null {
     fonte.min !== undefined || fonte.max !== undefined
       ? { min: fonte.min ?? -LIMITE_ABSOLUTO, max: fonte.max ?? LIMITE_ABSOLUTO }
       : null;
-  const bloqueio = fonte.bloqueio ?? g?.bloqueio ?? legado;
-  if (!bloqueio) return null;
   const aviso = fonte.aviso ?? g?.aviso ?? null;
+  let bloqueio = fonte.bloqueio ?? g?.bloqueio ?? legado;
+  if (!bloqueio) return null;
+  if (!fonte.bloqueio && g?.tetoDigitacao && aviso) {
+    // Teto de digitação do campo: o maior entre 10x o usual DELE e o máximo que o código antigo
+    // aceitava para ELE (`max` legado). Nunca mais estreito que o bloqueio antigo.
+    const teto = Math.round(Math.max(FATOR_TETO * aviso.max, fonte.max ?? 0) * 1e6) / 1e6;
+    bloqueio = { min: g.bloqueio.min, max: teto };
+  }
   return {
     grandeza: fonte.grandeza ?? null,
     nome: g?.nome ?? fonte.label ?? "valor",

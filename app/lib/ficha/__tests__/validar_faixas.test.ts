@@ -20,7 +20,7 @@ describe("validarFaixasFicha — bloqueio em todo campo digitável", () => {
     for (const v of [1e23, -5]) {
       const r = validarFaixasFicha(spec("FE04"), corpo({ massa_areia_funil_g: v }));
       expect(r.erros, String(v)).toHaveLength(1);
-      expect(r.erros[0].mensagem).toBe("Valor impossível para massa: aceito de 0 a 1.000.000 g");
+      expect(r.erros[0].mensagem).toBe("Valor impossível para massa: aceito de 0 a 100.000 g");
       expect(r.erros[0].rotulo).toContain("Massa de areia no funil");
     }
   });
@@ -126,5 +126,41 @@ describe("validarFaixasFicha — ficha já salva", () => {
   it("valor novo na mesma posição onde antes não havia nada é conferido", () => {
     const r = validarFaixasFicha(spec("FE04"), corpo({}, furo({ frasco_antes_g: -5 })), corpo({}, furo({})));
     expect(r.erros).toHaveLength(1);
+  });
+});
+
+describe("decisões do dono — segunda rodada", () => {
+  it("decisão do dono: teor de cimento nunca passa de 100 % (bloqueia acima)", () => {
+    const ok = validarFaixasFicha(spec("FE07"), corpo({ teor_cimento_estabilizado_pct: 100 }));
+    expect(ok.erros).toEqual([]);
+    const ruim = validarFaixasFicha(spec("FE07"), corpo({ teor_cimento_estabilizado_pct: 100.5 }));
+    expect(ruim.erros).toHaveLength(1);
+    expect(ruim.erros[0].mensagem).toBe("Valor impossível para porcentagem: aceito de 0 a 100 %");
+  });
+
+  it("decisão do dono: umidade bloqueia só negativo; 130 % grava com aviso", () => {
+    const alta = validarFaixasFicha(spec("FE04"), corpo({ umidade_otima_ref: 130 }));
+    expect(alta.erros).toEqual([]);
+    expect(alta.avisos).toHaveLength(1);
+    const neg = validarFaixasFicha(spec("FE04"), corpo({ umidade_otima_ref: -1 }));
+    expect(neg.erros).toHaveLength(1);
+  });
+
+  it("teto de digitação 10x: diâmetro de CP com um zero a mais (1100 mm) é recusado", () => {
+    const r = validarFaixasFicha(spec("FE19"), corpo({}, { diametro_cp: 1100 }));
+    expect(r.erros).toHaveLength(1);
+    expect(r.erros[0].mensagem).toBe("Valor impossível para dimensão: aceito de 0 a 1.020 mm");
+  });
+
+  it("limite do teto: 10x o usual (102 mm) = 1020 mm; 1000 mm ainda grava com aviso", () => {
+    const r = validarFaixasFicha(spec("FE19"), corpo({}, { diametro_cp: 1000 }));
+    expect(r.erros).toEqual([]);
+    expect(r.avisos).toHaveLength(1);
+  });
+
+  it("valor a 5x o usual (diâmetro 500 mm) grava com aviso", () => {
+    const r = validarFaixasFicha(spec("FE19"), corpo({}, { diametro_cp: 500 }));
+    expect(r.erros).toEqual([]);
+    expect(r.avisos).toHaveLength(1);
   });
 });

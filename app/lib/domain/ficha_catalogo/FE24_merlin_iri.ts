@@ -104,7 +104,7 @@ export const FE24_MERLIN_IRI: FichaSpec = comFaixas({
       name: "leituras",
       label: "Leituras Merlin (1 linha por leitura)",
       tipo: "table_log_rows",
-      required: false,
+      required: true, // validar exige ao menos 1 registro preenchido (rascunho segue livre)
       tooltip:
         "Adicione uma linha por leitura do histograma de frequências.",
       logRowsConfig: {

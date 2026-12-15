@@ -13,8 +13,9 @@
  *   - fração de um todo (teor, passante, retido): bloqueia fora de 0–100;
  *   - porcentagem que pode passar de 100 (umidade de solo): bloqueia só < 0;
  *   - temperatura: bloqueia abaixo de -273,15 e acima de 1000 °C;
- *   - teto de digitação: o MAIOR entre 100x o máximo usual do grupo e o máximo que o código já
- *     aceitava (`codigoMax`).
+ *   - teto de digitação: o MAIOR entre 10x o máximo usual e o máximo que o código já aceitava
+ *     (`codigoMax`). O teto de cada campo é calculado em `limitesDe` com o aviso do próprio campo
+ *     e o seu máximo antigo; o `bloqueio` do grupo é o maior teto dentre os campos do grupo.
  *
  * Origem do aviso: `código` (o número já estava no repositório), `física` ou
  * `prática — CONFERIR` (estimativa sem fonte; o dono revisa).
@@ -34,6 +35,8 @@ export interface Grandeza {
   readonly descricao: string;
   readonly unidade: string;
   readonly bloqueio: Faixa;
+  /** `true`: o teto do bloqueio é o de digitação (10x o usual) e `limitesDe` o refina por campo. */
+  readonly tetoDigitacao: boolean;
   /** Faixa usual. `null` = sem proposta (só bloqueio). */
   readonly aviso: Faixa | null;
   readonly origem: Origem;
@@ -52,28 +55,31 @@ type Base = {
   origem: Origem;
 };
 
-/** Sem valor negativo: bloqueia < 0; teto = maior entre 100x o usual e o que o código já aceitava. */
+/** Fator do teto de digitação sobre o máximo usual. */
+export const FATOR_TETO = 10;
+
+/** Sem valor negativo: bloqueia < 0; teto = maior entre 10x o usual e o que o código já aceitava. */
 function naoNegativa(b: Base, codigoMax = 0): Grandeza {
-  const teto = arred(Math.max(100 * (b.aviso?.max ?? 0), codigoMax));
-  return { ...b, bloqueio: { min: 0, max: teto } };
+  const teto = arred(Math.max(FATOR_TETO * (b.aviso?.max ?? 0), codigoMax));
+  return { ...b, tetoDigitacao: true, bloqueio: { min: 0, max: teto } };
 }
 
 /** Fração de um todo: 0–100. */
 function fracao(b: Base): Grandeza {
-  return { ...b, bloqueio: { min: 0, max: 100 } };
+  return { ...b, tetoDigitacao: false, bloqueio: { min: 0, max: 100 } };
 }
 
 /** Temperatura: -273,15 a 1000 °C (negativo permitido). */
 function temperatura(b: Omit<Base, "unidade">): Grandeza {
-  return { ...b, unidade: "°C", bloqueio: { min: -273.15, max: 1000 } };
+  return { ...b, unidade: "°C", tetoDigitacao: false, bloqueio: { min: -273.15, max: 1000 } };
 }
 
-/** Pode ser negativa (correção, offset): simétrica, 100x o maior módulo usual. */
+/** Pode ser negativa (correção, offset): simétrica, 10x o maior módulo usual. */
 function assinada(b: Base, codigoAbs = 0): Grandeza {
   const m = arred(
-    Math.max(100 * Math.max(Math.abs(b.aviso?.min ?? 0), Math.abs(b.aviso?.max ?? 0)), codigoAbs)
+    Math.max(FATOR_TETO * Math.max(Math.abs(b.aviso?.min ?? 0), Math.abs(b.aviso?.max ?? 0)), codigoAbs)
   );
-  return { ...b, bloqueio: { min: -m, max: m } };
+  return { ...b, tetoDigitacao: false, bloqueio: { min: -m, max: m } };
 }
 
 const f = (min: number, max: number): Faixa => ({ min, max });
@@ -235,7 +241,7 @@ export const GRANDEZAS: Readonly<Record<string, Grandeza>> = Object.freeze({
   // ---- Casos especiais (um campo ou poucos) ----
   "G-CONT-MERLIN-H": naoNegativa(
     { nome: "contagem", descricao: "Colunas consideradas no centro do histograma Merlin (H); sem faixa usual proposta", unidade: "un", aviso: null, origem: PRA },
-    20000
+    2000
   ),
   "G-PROF-COLETA-M": naoNegativa(
     { nome: "profundidade", descricao: "Profundidade da coleta", unidade: "m", aviso: f(0, 50), origem: COD },

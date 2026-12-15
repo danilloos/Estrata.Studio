@@ -35,7 +35,7 @@ export const FE06_EQUIVALENTE_AREIA: FichaSpec = comFaixas({
       name: "amostras",
       label: "Amostras (3 provetas cada)",
       tipo: "table_log_rows",
-      required: false,
+      required: true, // validar exige ao menos 1 registro preenchido (rascunho segue livre)
       logRowsConfig: {
         maxLinhas: 12,
         colunas: [

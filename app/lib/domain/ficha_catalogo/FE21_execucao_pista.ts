@@ -108,7 +108,7 @@ export const FE21_EXECUCAO_PISTA: FichaSpec = comFaixas({
       name: "registros",
       label: "Registros de execução (1 linha por caminhão)",
       tipo: "table_log_rows",
-      required: false,
+      required: true, // validar exige ao menos 1 registro preenchido (rascunho segue livre)
       tooltip:
         "Adicione uma linha por caminhão de mistura descarregado na pista.",
       logRowsConfig: {

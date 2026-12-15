@@ -164,7 +164,7 @@ export const FE04_COMPACTACAO_IN_SITU: FichaSpec = comFaixas({
       name: "furos",
       label: "Furos (1 linha por furo)",
       tipo: "table_log_rows",
-      required: false,
+      required: true, // validar exige ao menos 1 registro preenchido (rascunho segue livre)
       tooltip: `Até ${MAX_FUROS} furos por ficha. A ficha só é aprovada se todos os furos forem aprovados.`,
       logRowsConfig: {
         maxLinhas: MAX_FUROS,

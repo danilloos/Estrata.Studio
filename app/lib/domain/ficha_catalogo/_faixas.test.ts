@@ -129,11 +129,11 @@ describe("grupos de grandeza — regras de bloqueio da coordenação", () => {
     expect(b.max).toBeGreaterThan(100);
   });
 
-  it("grandeza sem valor negativo bloqueia abaixo de zero e o teto é 100× o usual ou o do código", () => {
+  it("grandeza sem valor negativo bloqueia abaixo de zero e o teto é no mínimo 10× o usual", () => {
     for (const id of ["G-MASSA-SOLO", "G-MASSA-CP", "G-VOL", "G-DIM-CP-MM", "G-FORCA-KN", "G-PEN", "G-VISC", "G-IDADE"]) {
       const g = GRANDEZAS[id];
       expect(g.bloqueio.min, id).toBe(0);
-      expect(g.bloqueio.max, id).toBeGreaterThanOrEqual(100 * g.aviso!.max);
+      expect(g.bloqueio.max, id).toBeGreaterThanOrEqual(10 * g.aviso!.max);
     }
   });
 
@@ -142,6 +142,42 @@ describe("grupos de grandeza — regras de bloqueio da coordenação", () => {
     expect(avaliarNumero(-5, massa).estado).toBe("bloqueio");
     expect(avaliarNumero(1e23, massa).estado).toBe("bloqueio");
     expect(avaliarNumero(250, massa).estado).toBe("ok");
+  });
+});
+
+describe("teto contra erro de digitação: 10× o usual (ou o máximo antigo, o maior)", () => {
+  const comTeto = todas.filter((d) => {
+    const g = d.limites?.grandeza ? GRANDEZAS[d.limites.grandeza] : null;
+    return g?.tetoDigitacao && d.limites!.aviso;
+  });
+
+  it("há campos com teto de digitação", () => {
+    expect(comTeto.length).toBeGreaterThan(300);
+  });
+
+  it("bloqueio máximo de cada campo = maior entre 10× o aviso do campo e o máximo antigo do código", () => {
+    for (const d of comTeto) {
+      const antigo = FOTO[d.chave]?.max ?? 0;
+      const esperado = Math.max(10 * d.limites!.aviso!.max, antigo);
+      expect(d.limites!.bloqueio.max, d.chave).toBeCloseTo(esperado, 6);
+    }
+  });
+
+  it("valor a 5× o usual grava com aviso (nunca bloqueia)", () => {
+    for (const d of comTeto) {
+      const v = 5 * d.limites!.aviso!.max;
+      if (v <= d.limites!.aviso!.max) continue;
+      expect(avaliarNumero(v, d.limites).estado, `${d.chave} = ${v}`).toBe("aviso");
+    }
+  });
+
+  it("valor a 11× o usual bloqueia, salvo se o código antigo já aceitava", () => {
+    for (const d of comTeto) {
+      const usual = d.limites!.aviso!.max;
+      const v = 11 * usual;
+      if (v <= 0 || v <= (FOTO[d.chave]?.max ?? 0)) continue;
+      expect(avaliarNumero(v, d.limites).estado, `${d.chave} = ${v}`).toBe("bloqueio");
+    }
   });
 });
 
@@ -164,7 +200,7 @@ describe("avaliarNumero", () => {
   it("mensagem de bloqueio cita a grandeza, a faixa em pt-BR e a unidade", () => {
     const a = avaliarNumero(-5, massa());
     expect(a.estado).toBe("bloqueio");
-    expect("mensagem" in a && a.mensagem).toBe("Valor impossível para massa: aceito de 0 a 1.000.000 g");
+    expect("mensagem" in a && a.mensagem).toBe("Valor impossível para massa: aceito de 0 a 100.000 g");
   });
 
   it("mensagem de aviso cita a faixa usual com vírgula decimal e a unidade", () => {
