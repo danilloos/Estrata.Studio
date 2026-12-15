@@ -32,7 +32,7 @@ O script precisa de `psql` no `PATH` (versão 17 de preferência; a 16 funciona 
 
 ### Numeração e registro
 
-- A base é `0001_base.sql`. A primeira migration depois dela tem de ser a `0176` (já existe: `0176_ver_relatorios.sql`) e as seguintes seguem sem lacuna: `0177`, `0178`, `0179`, `0180`, `0181`, `0182`, `0183`, `0184`, `0185`, `0186`, `0187`, `0188`, `0189`, `0190` e `0191` (já existem: `0177_projeto_nome_unico.sql`, `0178_ensaio_ver_relatorios.sql`, `0179_auditoria_leitura.sql`, `0180_lote_fp_tabela_propria.sql`, `0181_evento_acesso.sql`, `0182_ficha_decisao.sql`, `0183_ficha_exclusao_so_admin.sql`, `0184_restaurar_versao_localizacao.sql`, `0185_auditoria_vinculo_com_cliente.sql`, `0186_evento_acesso_bloqueio_convite.sql`, `0187_registrar_aplicacao_apontador_fiscal.sql`, `0188_espera_crescente_login.sql`, `0189_foto_aplicacao_autor.sql`, `0190_vinculo_projeto_atomico.sql`, `0191_administrador_atomico.sql`). A próxima a criar é a `0192`.
+- A base é `0001_base.sql`. A primeira migration depois dela tem de ser a `0176` (já existe: `0176_ver_relatorios.sql`) e as seguintes seguem sem lacuna: `0177`, `0178`, `0179`, `0180`, `0181`, `0182`, `0183`, `0184`, `0185`, `0186`, `0187`, `0188`, `0189`, `0190`, `0191` e `0192` (já existem: `0177_projeto_nome_unico.sql`, `0178_ensaio_ver_relatorios.sql`, `0179_auditoria_leitura.sql`, `0180_lote_fp_tabela_propria.sql`, `0181_evento_acesso.sql`, `0182_ficha_decisao.sql`, `0183_ficha_exclusao_so_admin.sql`, `0184_restaurar_versao_localizacao.sql`, `0185_auditoria_vinculo_com_cliente.sql`, `0186_evento_acesso_bloqueio_convite.sql`, `0187_registrar_aplicacao_apontador_fiscal.sql`, `0188_espera_crescente_login.sql`, `0189_foto_aplicacao_autor.sql`, `0190_vinculo_projeto_atomico.sql`, `0191_administrador_atomico.sql`, `0192_limpeza_diaria_protecao_acesso.sql`). A próxima a criar é a `0193`.
 - Regra de aplicação: o script lê a pasta em ordem e aplica só as versões que o registro do banco ainda não tem. Em banco novo aplica a `0001` e a `0176`. Em banco que já tem a `0001`, aplica só a `0176` e as seguintes.
 - Versões `0002` a `0175` são uma faixa reservada. Um arquivo nessa faixa faz o script abortar sempre ("faixa reservada").
 - Versão repetida na pasta ou lacuna na sequência: o script aborta.
@@ -68,7 +68,7 @@ Com uma migration pendente (por exemplo `0177_x.sql`), aparece também `→ 0177
 
 ## Como criar a próxima migration (`0177` e as seguintes)
 
-1. Crie `db/migrations/0192_<assunto>.sql` (a seguinte é `0193`, e assim por diante). Número sequencial, sem pular, sem editar migration já aplicada, nunca na faixa `0002`–`0175`.
+1. Crie `db/migrations/0193_<assunto>.sql` (a seguinte é `0194`, e assim por diante). Número sequencial, sem pular, sem editar migration já aplicada, nunca na faixa `0002`–`0175`.
 2. Escreva SQL idempotente quando for razoável (`if not exists`). Sem comentário de histórico: diga só o que o objeto faz.
 3. Toda função nova que uma política ou o aplicativo chama precisa de `grant execute ... to authenticated` na própria migration. Objeto novo nasce sem `SELECT` para `anon` e sem `EXECUTE` para `PUBLIC` (privilégios padrão da base).
 4. Tabela nova de cliente: `tenant_id`, `enable row level security`, política de leitura e de escrita, e casos novos na suíte de acesso (próxima seção).
