@@ -79,6 +79,16 @@ Os scripts `db:local:*` assumem Docker Desktop (Windows e macOS). Em Linux, os c
 
 Quando a mudança aparece na tela, faça também o passe visual no navegador (celular e computador) em um banco de desenvolvimento. Não aponte o ambiente local para o banco de produção.
 
+## Espelho de imagens da verificação
+
+O Docker Hub limita downloads feitos pelas máquinas do GitHub e já derrubou a verificação. Por isso o GitHub guarda uma cópia pública das imagens em `ghcr.io/<dono>/estrata-espelho/<nome>:<versão>`.
+
+- A lista das imagens fica em `.github/imagens-espelho.txt`. Uma imagem por linha, com versão.
+- A verificação baixa pelo script `.github/scripts/imagem-espelho.sh`: primeiro o espelho, depois o Docker Hub. Nunca faz login.
+- Para renovar, abra Actions, escolha "Espelhar imagens" e clique em "Run workflow". O fluxo também roda sozinho no dia 1 de cada mês.
+- Trocou a versão de uma imagem no compose? Troque a mesma linha na lista e rode o fluxo. `db/tests/imagem_espelho_test.sh` reprova se a lista e o compose divergem.
+- `node:24-alpine` não tem versão fixa: o espelho guarda a imagem do dia da última cópia.
+
 ## Largura no celular
 
 Nenhuma tela pode ser mais larga que a janela (rolagem horizontal da página). Tabela ou grade larga rola dentro do próprio quadro, que não passa da janela. Não use `overflow-x: hidden` na página para esconder o problema.

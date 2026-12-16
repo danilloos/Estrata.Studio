@@ -1,0 +1,11 @@
+# Imagens que as verificações do GitHub baixam do Docker Hub. Uma por linha: <nome>:<versão>.
+# Lida por .github/workflows/espelhar-imagens.yml (copia para o espelho no registro do GitHub), por
+# .github/scripts/imagem-espelho.sh (baixa do espelho, senão do original) e por db/tests/imagem_espelho_test.sh.
+# Trocou a versão em deploy/servidor-proprio/docker-compose.yml ou no workflow? Troque aqui e rode o fluxo "Espelhar imagens".
+postgis/postgis:17-3.5
+postgrest/postgrest:v16.8
+chrislusf/seaweedfs:4.57
+caddy:2.11.9-alpine
+axllent/mailpit:v1.35.0
+# Sem versão fixa (base dos Dockerfiles do app, do login e das ferramentas): o espelho guarda a que existia no dia da cópia.
+node:24-alpine
