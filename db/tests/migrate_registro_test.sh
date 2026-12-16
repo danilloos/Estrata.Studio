@@ -187,6 +187,31 @@ confere "banco vazio: saída 0" $([ "$RC" -eq 0 ]; echo $?)
 confere "banco vazio: lista 0001_base" "$(contem '0001_base')"
 confere "banco vazio: nem o shim foi aplicado" $([ "$(sql "$B" "select count(*) from pg_namespace where nspname in ('auth','supabase_migrations')")" = "0" ]; echo $?)
 
+echo "== (f2) aviso ao serviço de dados: 'notify pgrst, reload schema' só quando aplicou migration"
+ouvir() { # $1 = banco, $2 = segundos de escuta, $3 = arquivo de saída; escuta o canal pgrst numa 2ª conexão
+  psql "$SERVIDOR/$1" -X -q -c "listen pgrst" -c "select pg_sleep($2)" -c "select 'fim_da_escuta'" >"$3" 2>&1 &
+  OUVINTE=$!
+}
+B=$(banco_antigo f3)
+ouvir "$B" 12 "$TMP/ouve_aplicou.txt"
+sleep 1
+migrar "$B" "$REPO/db/migrations"
+wait "$OUVINTE"
+confere "migrate aplicou (saída 0)" $([ "$RC" -eq 0 ]; echo $?)
+confere "com migration aplicada: avisou 'reload schema'" $(grep -qF 'reload schema' "$TMP/ouve_aplicou.txt"; echo $?)
+ouvir "$B" 4 "$TMP/ouve_nada.txt"
+sleep 1
+migrar "$B" "$REPO/db/migrations"
+wait "$OUVINTE"
+confere "segunda rodada (0 aplicadas): não avisou" $(! grep -qF 'reload schema' "$TMP/ouve_nada.txt"; echo $?)
+B=$(banco_antigo f4)
+ouvir "$B" 4 "$TMP/ouve_dry.txt"
+sleep 1
+migrar "$B" "$REPO/db/migrations" --dry-run
+wait "$OUVINTE"
+confere "--dry-run: não avisou" $(! grep -qF 'reload schema' "$TMP/ouve_dry.txt"; echo $?)
+confere "escuta de controle terminou" $(grep -qF 'fim_da_escuta' "$TMP/ouve_dry.txt"; echo $?)
+
 echo "== (g) 0001 com nome antigo mas registro incompleto: aborta"
 B=$(banco_antigo g)
 sql "$B" "delete from supabase_migrations.schema_migrations where version = '0175'" >/dev/null

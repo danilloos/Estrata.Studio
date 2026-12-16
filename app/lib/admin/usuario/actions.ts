@@ -164,6 +164,9 @@ async function registrarNaoConcluido(
 const FRASE_LOGIN_INDISPONIVEL =
   "Não foi possível conferir o serviço de login agora. Por segurança, o papel de administrador não foi alterado. Tente de novo em instantes.";
 
+const FRASE_ESQUEMA_NAO_RECARREGOU =
+  "O sistema foi atualizado e o serviço de dados ainda não recarregou. Tente de novo em instantes ou avise o suporte.";
+
 type ResultadoAtomico<T> = { ok: true; linha: T } | { ok: false; estado: AdminActionState };
 
 /**
@@ -186,6 +189,11 @@ async function chamarAtomica<T>(
       // 0194: o banco não conseguiu conferir o serviço de login para saber se sobra administrador que entra.
       logger.warn({ code: error.code }, `[admin.${rotulo}] serviço de login indisponível`);
       return { ok: false, estado: { ok: false, error: FRASE_LOGIN_INDISPONIVEL } };
+    }
+    if (classificarErroBanco(error) === "funcao_inexistente") {
+      // Migration aplicada, mas o serviço de dados (PostgREST) ainda não recarregou o esquema (PGRST202).
+      logger.error({ code: error.code }, `[admin.${rotulo}] função do banco não encontrada pelo serviço de dados`);
+      return { ok: false, estado: { ok: false, error: FRASE_ESQUEMA_NAO_RECARREGOU } };
     }
     if (error.code === "22023") {
       logger.warn({ code: error.code }, `[admin.${rotulo}] estado não permite`);

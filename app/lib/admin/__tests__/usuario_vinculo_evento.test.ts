@@ -123,6 +123,18 @@ describe("salvarMembershipAction — ato único no banco", () => {
     expect(h.avisar).not.toHaveBeenCalled();
   });
 
+  it("função não encontrada (PGRST202 ou 42883): frase de 'serviço de dados ainda não recarregou', sem aviso a ninguém", async () => {
+    for (const code of ["PGRST202", "42883"]) {
+      h.rpc.mockResolvedValue({ data: null, error: { code, message: "Could not find the function public.definir_vinculo_projeto" } });
+      const r = await salvarMembershipAction(ALVO_ID, { projeto_id: PROJETO, role: "gestor" });
+      expect(r).toEqual({
+        ok: false,
+        error: "O sistema foi atualizado e o serviço de dados ainda não recarregou. Tente de novo em instantes ou avise o suporte.",
+      });
+    }
+    expect(h.avisar).not.toHaveBeenCalled();
+  });
+
   it("falha qualquer do banco: erro sem detalhe técnico e ninguém é avisado", async () => {
     h.rpc.mockResolvedValue({ data: null, error: { code: "XX000", message: "boom com dados internos" } });
     const r = await salvarMembershipAction(ALVO_ID, { projeto_id: PROJETO, role: "gestor" });
