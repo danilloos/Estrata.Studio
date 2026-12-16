@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { setActiveObraIdAction } from "@/lib/obra/actions";
+import { entrarNaObraDoForm } from "@/lib/obra/entrar_form";
 import { ROTULO_PROVISORIA } from "@/lib/domain/obra/localizacao";
 
 /**
@@ -39,6 +40,30 @@ function useTrocarObra() {
   return { pendente, erro, trocar };
 }
 
+/**
+ * Botão de trocar de obra como formulário nativo: o toque antes de a parte interativa carregar troca a obra mesmo
+ * assim (o navegador envia sozinho, para `entrarNaObraDoForm`). Depois de carregar, o `onSubmit` cancela o envio e
+ * segue o caminho da tela (mensagem de erro, botões em espera).
+ */
+function FormTrocar({ obraId, onTrocar, className, desabilitado, ariaLabel, children }: {
+  obraId: string;
+  onTrocar: (id: string) => void;
+  className: string;
+  desabilitado: boolean;
+  ariaLabel?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <form action={entrarNaObraDoForm} onSubmit={(e) => { e.preventDefault(); onTrocar(obraId); }} className="shrink-0">
+      <input type="hidden" name="obraId" value={obraId} />
+      <input type="hidden" name="destino" value="/home" />
+      <button type="submit" className={className} disabled={desabilitado} aria-label={ariaLabel}>
+        {children}
+      </button>
+    </form>
+  );
+}
+
 /** T-282 (DECISÃO-134): texto da segunda linha dos avisos de acesso com localização provisória. */
 const TEXTO_PROVISORIA = `${ROTULO_PROVISORIA}: pode mudar depois do estudo de tráfego.`;
 
@@ -72,15 +97,9 @@ export function AcessosDaObra({ acessos, titulo = "Acessos desta obra" }: Acesso
                 </span>
               )}
             </span>
-            <button
-              type="button"
-              className={BOTAO}
-              disabled={pendente !== null}
-              aria-label={`Abrir ${a.nome}`}
-              onClick={() => void trocar(a.id)}
-            >
+            <FormTrocar obraId={a.id} onTrocar={(id) => void trocar(id)} className={BOTAO} desabilitado={pendente !== null} ariaLabel={`Abrir ${a.nome}`}>
               Abrir
-            </button>
+            </FormTrocar>
           </li>
         ))}
       </ul>
@@ -123,9 +142,9 @@ export function AvisoAcesso({ principal, provisoria }: AvisoAcessoProps) {
         <p className="text-app-body">Este acesso faz parte da obra {principal.nome}.</p>
         {provisoria && <p className="mt-1 text-app-label text-lichen">{TEXTO_PROVISORIA}</p>}
       </div>
-      <button type="button" className={BOTAO} disabled={pendente !== null} onClick={() => void trocar(principal.id)}>
+      <FormTrocar obraId={principal.id} onTrocar={(id) => void trocar(id)} className={BOTAO} desabilitado={pendente !== null}>
         Voltar para a obra principal
-      </button>
+      </FormTrocar>
       {erro && (
         <p role="alert" className="w-full text-app-label text-status-block-text">
           {erro}

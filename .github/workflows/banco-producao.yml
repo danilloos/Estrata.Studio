@@ -1,0 +1,175 @@
+# Mudança de banco na PRODUÇÃO, acionada à mão (DECISÃO-226).
+#
+# O que faz: confere as migrations pendentes e, no modo `aplicar`, cria um ponto de restauração no Neon,
+# aplica as migrations, recarrega o cache da Data API do Neon e confere o resultado. Passo a passo e
+# cadastro dos segredos: docs/mudanca-banco-producao.md.
+#
+# Segurança (este repositório é PÚBLICO):
+#   - só `workflow_dispatch`: nada dispara sozinho, e pull request nem fork roda este fluxo;
+#   - os segredos ficam no AMBIENTE `producao` do GitHub (não no repositório). O dono pode exigir a
+#     aprovação dele nesse ambiente sem mudar este arquivo;
+#   - roda só a partir do ramo `main`;
+#   - nenhum passo mostra segredo, endereço de banco ou dado de tabela; só versões e números;
+#   - nenhum artefato de execução (qualquer pessoa com conta no GitHub poderia baixá-lo).
+# Nunca restaura sozinho: se algo falhar depois do ponto de restauração, quem decide é o dono.
+name: Mudança de banco na produção
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmacao:
+        description: "Versão FINAL esperada, 4 dígitos (ex.: 0199). Tem de ser a última migration pendente."
+        required: true
+        type: string
+      modo:
+        description: "conferir = só mostra o que seria aplicado (não muda nada); aplicar = muda o banco"
+        required: true
+        default: conferir
+        type: choice
+        options:
+          - conferir
+          - aplicar
+
+permissions:
+  contents: read
+
+concurrency:
+  group: banco-producao
+  cancel-in-progress: false
+
+jobs:
+  banco:
+    name: Conferir e aplicar no banco de produção
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: producao
+    env:
+      CONFIRMACAO: ${{ inputs.confirmacao }}
+      MODO: ${{ inputs.modo }}
+    steps:
+      - name: Recusar qualquer ramo que não seja main
+        env:
+          RAMO: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          if [ "$RAMO" != "refs/heads/main" ]; then
+            echo "::error::Este fluxo só roda a partir do ramo main. Ramo recebido: $RAMO. Escolha 'main' em 'Use workflow from'."
+            exit 1
+          fi
+
+      - name: Conferir a versão digitada e o modo
+        run: |
+          set -euo pipefail
+          if ! [[ "$CONFIRMACAO" =~ ^[0-9]{4}$ ]]; then
+            echo "::error::Versão digitada inválida. Digite 4 dígitos, por exemplo 0199."
+            exit 1
+          fi
+          case "$MODO" in
+            conferir | aplicar) ;;
+            *) echo "::error::Modo inválido. Use conferir ou aplicar."; exit 1 ;;
+          esac
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Cliente psql
+        run: |
+          command -v psql >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
+          psql --version
+
+      - name: Esconder as partes do endereço do banco no registro
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCAO_BANCO_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::Falta o segredo PRODUCAO_BANCO_URL no ambiente 'producao'. Veja docs/mudanca-banco-producao.md."
+            exit 1
+          fi
+          bash db/tools/producao-mascarar.sh
+
+      - name: Conferir as migrations pendentes (só leitura)
+        id: conferir
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCAO_BANCO_URL }}
+        run: bash db/tools/producao-conferir.sh pendentes "$CONFIRMACAO"
+
+      - name: Contar a trilha de auditoria antes (só leitura)
+        id: antes
+        if: ${{ inputs.modo == 'aplicar' && steps.conferir.outputs.pendentes == 'sim' }}
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCAO_BANCO_URL }}
+        run: bash db/tools/producao-conferir.sh antes
+
+      - name: Criar o ponto de restauração no Neon
+        id: ponto
+        if: ${{ inputs.modo == 'aplicar' && steps.conferir.outputs.pendentes == 'sim' }}
+        env:
+          NEON_API_KEY: ${{ secrets.PRODUCAO_NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ secrets.PRODUCAO_NEON_PROJECT_ID }}
+          NEON_BRANCH_ID: ${{ secrets.PRODUCAO_NEON_BRANCH_ID }}
+          PRIMEIRA: ${{ steps.conferir.outputs.primeira }}
+        run: bash db/tools/producao-ponto-restauracao.sh "$PRIMEIRA"
+
+      - name: Aplicar as migrations no banco de produção
+        id: aplicar
+        if: ${{ inputs.modo == 'aplicar' && steps.conferir.outputs.pendentes == 'sim' }}
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCAO_BANCO_URL }}
+        run: bash db/tools/migrate.sh
+
+      - name: Recarregar o cache da Data API do Neon
+        id: recarregar
+        if: ${{ inputs.modo == 'aplicar' && steps.conferir.outputs.pendentes == 'sim' }}
+        env:
+          NEON_API_KEY: ${{ secrets.PRODUCAO_NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ secrets.PRODUCAO_NEON_PROJECT_ID }}
+          NEON_BRANCH_ID: ${{ secrets.PRODUCAO_NEON_BRANCH_ID }}
+          NEON_DATABASE: ${{ secrets.PRODUCAO_NEON_DATABASE }}
+        run: bash db/tools/producao-recarregar-dados.sh
+
+      - name: Conferência final (só leitura)
+        id: final
+        if: ${{ inputs.modo == 'aplicar' && steps.conferir.outputs.pendentes == 'sim' }}
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCAO_BANCO_URL }}
+        run: bash db/tools/producao-conferir.sh depois "$CONFIRMACAO"
+
+      - name: Resumo
+        if: ${{ always() }}
+        env:
+          PENDENTES: ${{ steps.conferir.outputs.pendentes }}
+          PRIMEIRA: ${{ steps.conferir.outputs.primeira }}
+          ULTIMA: ${{ steps.conferir.outputs.ultima }}
+          PONTO: ${{ steps.ponto.outputs.ponto }}
+          R_CONFERIR: ${{ steps.conferir.outcome }}
+          R_PONTO: ${{ steps.ponto.outcome }}
+          R_APLICAR: ${{ steps.aplicar.outcome }}
+          R_RECARGAR: ${{ steps.recarregar.outcome }}
+          R_FINAL: ${{ steps.final.outcome }}
+        run: |
+          {
+            echo "## Mudança de banco na produção"
+            echo "Modo: $MODO. Versão digitada: $CONFIRMACAO."
+            if [ "$R_CONFERIR" != "success" ]; then
+              echo "A conferência não passou. **Nada foi aplicado.** Veja o registro do passo e docs/mudanca-banco-producao.md."
+            elif [ "$PENDENTES" != "sim" ]; then
+              echo "Não há migration pendente. Nada foi feito e nenhum ponto de restauração foi criado."
+            elif [ "$MODO" = "conferir" ]; then
+              echo "Conferência concluída. Seriam aplicadas as migrations de $PRIMEIRA a $ULTIMA. **Nada foi mudado.** Para aplicar, rode de novo com o modo 'aplicar'."
+            elif [ "$R_PONTO" != "success" ]; then
+              echo "O ponto de restauração não foi criado. **O banco não foi mudado.** Veja o registro do passo."
+            elif [ "$R_APLICAR" != "success" ]; then
+              echo "A aplicação falhou. O ponto de restauração **$PONTO** existe. **Este fluxo NÃO restaura sozinho:** restaurar é decisão do dono. Cada migration roda numa transação, então a que falhou não deixou rastro; as anteriores desta execução podem ter sido aplicadas. Veja o registro do passo e docs/mudanca-banco-producao.md."
+            elif [ "$R_RECARGAR" != "success" ]; then
+              echo "As migrations de $PRIMEIRA a $ULTIMA foram aplicadas, mas o cache da Data API **não** foi recarregado. Recarregue pelo Console do Neon (Postgres database, Data API, Refresh schema cache). Ponto de restauração: **$PONTO**."
+            elif [ "$R_FINAL" != "success" ]; then
+              echo "As migrations de $PRIMEIRA a $ULTIMA foram aplicadas e o cache foi recarregado, mas a conferência final falhou. Veja o registro do passo. Ponto de restauração: **$PONTO**. Restaurar é decisão do dono."
+            else
+              echo "Aplicadas as migrations de $PRIMEIRA a $ULTIMA. Cache da Data API recarregado. Conferência final: versão registrada igual à digitada e trilha de auditoria sem mudança."
+              echo "Ponto de restauração: **$PONTO** (ramo sem computação no Neon)."
+              echo ""
+              echo "Aguarde a implantação e rode a conferência da produção."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

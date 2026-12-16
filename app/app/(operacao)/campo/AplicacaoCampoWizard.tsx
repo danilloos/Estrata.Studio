@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import clsx from "clsx";
+import { CLASSE_ESPERA, esperaProps, useHidratado } from "@/lib/hooks/useHidratado";
 import { TrechoFields, parseDecimalNumber } from "@/components/trecho/TrechoFields";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import {
@@ -69,6 +70,7 @@ export function AplicacaoCampoWizard({
   loteIdInicial,
 }: AplicacaoCampoWizardProps) {
   const router = useRouter();
+  const pronto = useHidratado();
   const [step, setStep] = useState(0);
   const [gpsStatus, setGpsStatus] = useState<"idle" | "buscando" | "erro">("idle");
   const { pending, state, queuedOffline, submit } = useAplicacaoSubmit();
@@ -262,7 +264,8 @@ export function AplicacaoCampoWizard({
               type="button"
               onClick={onUsarGpsAtual}
               disabled={gpsStatus === "buscando"}
-              className="w-full min-h-[56px] rounded-sm border border-forest-ink text-forest-ink font-bold text-[14px] disabled:opacity-60"
+              {...esperaProps(pronto)}
+              className={`w-full min-h-[56px] rounded-sm border border-forest-ink text-forest-ink font-bold text-[14px] disabled:opacity-60 ${CLASSE_ESPERA}`}
               data-testid="wizard-gps-button"
             >
               {gpsStatus === "buscando" ? "Obtendo localização…" : "Usar GPS atual"}
@@ -456,7 +459,8 @@ export function AplicacaoCampoWizard({
               key="avancar"
               type="button"
               onClick={onAvancar}
-              className="flex-1 min-h-[56px] rounded-sm bg-forest-ink text-parchment font-bold text-[14px]"
+              {...esperaProps(pronto)}
+              className={`flex-1 min-h-[56px] rounded-sm bg-forest-ink text-parchment font-bold text-[14px] ${CLASSE_ESPERA}`}
               data-testid="wizard-avancar"
             >
               Avançar

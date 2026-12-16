@@ -98,7 +98,7 @@ A ordem importa: **a migration vai antes do código que depende dela.** Uma migr
    db/tools/migrate.sh --dry-run "postgresql://dono:SENHA@host/banco"
    ```
 
-3. Aplique, **uma pessoa, à mão, com a conexão do dono do banco**, e confira a saída:
+3. Aplique, **uma pessoa, à mão, com a conexão do dono do banco**, e confira a saída. No Neon, também dá para aplicar por um fluxo do GitHub, com ponto de restauração e recarga da Data API automáticos: veja [`mudanca-banco-producao.md`](mudanca-banco-producao.md). Aplicação à mão:
 
    ```bash
    db/tools/migrate.sh "postgresql://dono:SENHA@host/banco"

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Dublê de db/tools/migrate.sh: registra os argumentos e devolve o texto pronto de $DUBLE_DIR/migrate.out.
+set -u
+D="${DUBLE_DIR:?}"
+printf '%s\n' "$*" >>"$D/migrate.args"
+cat "$D/migrate.out"
+exit "$(cat "$D/migrate.rc" 2>/dev/null || echo 0)"

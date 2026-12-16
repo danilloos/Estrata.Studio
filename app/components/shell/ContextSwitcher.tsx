@@ -7,6 +7,7 @@ import clsx from "clsx";
 
 import { setActiveObraIdAction } from "@/lib/obra/actions";
 import { useMenuTeclado } from "@/lib/hooks/useMenuTeclado";
+import { CLASSE_ESPERA, esperaProps, useHidratado } from "@/lib/hooks/useHidratado";
 
 /**
  * ContextSwitcher (rework shell 2026-08-23) — seletor cascata
@@ -92,6 +93,7 @@ export function ContextSwitcher({
 }: ContextSwitcherProps) {
   const pathname = usePathname();
   const ids = useId();
+  const pronto = useHidratado();
   const [aberto, setAberto] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const botaoRef = useRef<HTMLButtonElement>(null);
@@ -204,7 +206,9 @@ export function ContextSwitcher({
         aria-expanded={aberto}
         aria-haspopup="menu"
         data-context-switcher-button
+        {...esperaProps(pronto)}
         className={clsx(
+          CLASSE_ESPERA,
           "flex min-h-11 items-center gap-2 rounded-input border border-data bg-paper px-2.5 py-1.5 sm:min-h-0",
           "text-forest-ink hover:bg-parchment transition-colors min-w-0 max-w-full",
           podeAbrir ? "" : "cursor-default"

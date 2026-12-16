@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { solicitarRecuperacaoAction } from "@/lib/neon/auth-actions";
 import { NOME_PRODUTO } from "@/lib/brand";
+import { useHidratado } from "@/lib/hooks/useHidratado";
 
 /**
  * Form "esqueci minha senha" — dispara `resetPasswordForEmail`.
@@ -14,6 +15,8 @@ import { NOME_PRODUTO } from "@/lib/brand";
  * Supabase já deposita a sessão de recuperação a partir do token na URL.
  */
 export function RecuperarSenhaForm() {
+  // Antes de carregar, o envio nativo recarregaria a página com o e-mail no endereço (mesmo cuidado do LoginForm).
+  const pronto = useHidratado();
   const [email, setEmail] = useState("");
   const [pending, setPending] = useState(false);
   const [enviado, setEnviado] = useState(false);
@@ -95,7 +98,7 @@ export function RecuperarSenhaForm() {
 
         <button
           type="submit"
-          disabled={pending}
+          disabled={pending || !pronto}
           data-submit-button
           className="w-full py-3 rounded-sm bg-forest-ink text-white text-[14px] font-bold disabled:opacity-70 hover:bg-forest-ink transition-colors"
         >

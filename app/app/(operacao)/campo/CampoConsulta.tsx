@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useHidratado } from "@/lib/hooks/useHidratado";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -39,6 +40,8 @@ interface LoteResumo {
  */
 export function CampoConsulta({ podeVerLote = true, podeRegistrar = true }: { podeVerLote?: boolean; podeRegistrar?: boolean }) {
   const router = useRouter();
+  // Antes de carregar, o envio nativo do formulário recarregaria a página e apagaria o número digitado.
+  const pronto = useHidratado();
   const [ticket, setTicket] = useState("");
   const [buscando, setBuscando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -107,7 +110,7 @@ export function CampoConsulta({ podeVerLote = true, podeRegistrar = true }: { po
         />
         <button
           type="submit"
-          disabled={buscando}
+          disabled={buscando || !pronto}
           data-testid="campo-btn-consultar"
           className="min-h-[56px] px-5 flex items-center justify-center rounded-sm bg-forest-ink text-parchment text-[15px] font-bold disabled:opacity-60 hover:brightness-95 transition-colors whitespace-nowrap"
         >

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { solicitarRestauracaoAction } from "@/lib/conta/actions";
+import { useHidratado } from "@/lib/hooks/useHidratado";
 
 /**
  * Pede o link para restaurar uma conta cancelada — SPECS-Pavicycle.studio.md
@@ -12,6 +13,7 @@ import { solicitarRestauracaoAction } from "@/lib/conta/actions";
  * o e-mail, então a tela mostra SEMPRE a mesma mensagem.
  */
 export function RestaurarContaForm() {
+  const pronto = useHidratado();
   const [email, setEmail] = useState("");
   const [pending, setPending] = useState(false);
   const [enviado, setEnviado] = useState(false);
@@ -77,7 +79,7 @@ export function RestaurarContaForm() {
 
           <button
             type="submit"
-            disabled={pending}
+            disabled={pending || !pronto}
             data-submit-button
             className="w-full py-3 rounded-sm bg-forest-ink text-white text-[14px] font-bold disabled:opacity-70 hover:bg-forest-ink transition-colors"
           >

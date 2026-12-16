@@ -2,6 +2,7 @@
 
 import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import clsx from "clsx";
+import { CLASSE_ESPERA, esperaProps, useHidratado } from "@/lib/hooks/useHidratado";
 
 /**
  * Dropzone (T-06)
@@ -45,6 +46,7 @@ hint,
 className,
 onFiles,
 }: DropzoneProps) {
+const pronto = useHidratado();
 const inputRef = useRef<HTMLInputElement>(null);
 const [isDragging, setIsDragging] = useState(false);
 const [selected, setSelected] = useState<File[]>([]);
@@ -100,6 +102,7 @@ onDragOver={handleDragOver}
 onDragLeave={handleDragLeave}
 className={clsx(
 "block cursor-pointer",
+CLASSE_ESPERA,
 "rounded-md border-2 border-dashed",
 "p-6 text-center",
 "transition-colors duration-150",
@@ -108,6 +111,7 @@ isDragging
 : "border-lichen bg-paper hover:bg-hover-row"
 )}
 data-dragging={isDragging ? "true" : "false"}
+{...esperaProps(pronto)}
 >
 <input
 id="dropzone-input"
@@ -116,6 +120,8 @@ type="file"
 accept={accept}
 multiple={multiple}
 onChange={handleInput}
+// Antes de a tela carregar ninguém recebe o `onChange`: o arquivo escolhido se perderia em silêncio.
+disabled={!pronto}
 className="sr-only"
 />
 {selected.length > 0 ? (

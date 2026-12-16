@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { inputCls } from "@/components/ui/inputCls";
 import { CameraCaminhao, type FotoCapturada, type TextosCamera } from "@/components/carga/CameraCaminhao";
@@ -105,6 +105,7 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
   const [erro, setErro] = useState<string | null>(null);
   const [erros, setErros] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
+  const gravando = useRef(false);
   const [resultado, setResultado] = useState<Resultado | null>(null);
   const [gps, setGps] = useState<LeituraGps | null>(null);
   const [hora, setHora] = useState(horaAgora);
@@ -256,6 +257,9 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
       document.getElementById("descarga-hora")?.focus();
       return;
     }
+    // Trava de toque duplo que não espera o próximo desenho da tela (o `pending` só vale depois dele).
+    if (gravando.current) return;
+    gravando.current = true;
     setPending(true);
     try {
       const g = semLocalizacao ? null : (leituraRecente(gps, Date.now()) ?? (await lerGps().then((x) => (setGps(x), x))));
@@ -323,6 +327,7 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
       setResultado({ ok: r.status === "registrada", texto: textoResultado(r) });
       router.refresh();
     } finally {
+      gravando.current = false;
       setPending(false);
     }
   }
