@@ -267,7 +267,7 @@ describe("getHomeAlertas", () => {
         { id: "p1", origem_tipo: "pilha", titulo: "Pilha 03", motivo: "contaminação", badge_status: "atencao", href: "/pendencias", criado_em: "2026-08-26" },
         { id: "l1", origem_tipo: "lote", titulo: "Lote X", motivo: "bloqueado", badge_status: "bloqueado", href: "/lotes", criado_em: "2026-08-26" },
       ],
-      counts: { nfe: 0, lote: 1, pilha: 1, ensaio: 0, amarracao: 0, amostragem: 0, total: 2 },
+      counts: { nfe: 0, lote: 1, pilha: 1, ensaio: 0, amarracao: 0, amostragem: 0, aplicacao: 0, total: 2 },
     });
     listPilhasMock.mockResolvedValue([
       { id: "p1", nome: "Pilha 03", status: "atencao", rodovia: null, km: null, municipio: null, volume_m3: null, massa_t: null, contaminacao: null, latitude: -23.5, longitude: -46.6, atualizado_em: "2026-08-26" },
@@ -289,7 +289,7 @@ describe("getHomeAlertas", () => {
       href: "/nfe",
       criado_em: "2026-08-26",
     }));
-    listPendenciasMock.mockResolvedValue({ rows, counts: { nfe: 12, lote: 0, pilha: 0, ensaio: 0, amarracao: 0, amostragem: 0, total: 12 } });
+    listPendenciasMock.mockResolvedValue({ rows, counts: { nfe: 12, lote: 0, pilha: 0, ensaio: 0, amarracao: 0, amostragem: 0, aplicacao: 0, total: 12 } });
     listPilhasMock.mockResolvedValue([]);
 
     const alertas = await getHomeAlertas(OBRA_ID);
@@ -300,7 +300,7 @@ describe("getHomeAlertas", () => {
   it("chama listPendencias com { page: 0 } (bounded fetch)", async () => {
     listPendenciasMock.mockResolvedValue({
       rows: [],
-      counts: { nfe: 0, lote: 0, pilha: 0, ensaio: 0, amarracao: 0, amostragem: 0, total: 0 },
+      counts: { nfe: 0, lote: 0, pilha: 0, ensaio: 0, amarracao: 0, amostragem: 0, aplicacao: 0, total: 0 },
     });
     listPilhasMock.mockResolvedValue([]);
 

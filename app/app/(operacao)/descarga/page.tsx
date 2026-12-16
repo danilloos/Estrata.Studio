@@ -16,6 +16,7 @@ import {
   ultimoUsoDoApontador,
 } from "@/lib/descarga/queries";
 import { listPeriodosParaAplicacao } from "@/lib/trecho/aplicacao/queries";
+import { separarAbertas } from "@/lib/domain/carga/aplicacao_aberta";
 import { hojeLocal, OFFSET_BRASILIA } from "@/lib/domain/format";
 import { DescargaForm } from "./DescargaForm";
 import { DescargasLista } from "./DescargasLista";
@@ -47,6 +48,11 @@ export default async function DescargaPage() {
     ultimoUsoDoApontador(obraId, usuario.id),
   ]);
 
+  // Fatia 4 (DECISÃO-223): a descarga soma na aberta de hoje ou de outro dia do MESMO mês (= período de medição) aberta por
+  // quem registra; as demais (outro mês, ou de outro apontador em outro dia) só se fecham. "Agora" é o do servidor.
+  const { somaveis, outras } = separarAbertas([...anteriores, ...aplicacoes], { hoje, usuarioId: usuario.id });
+  const agora = new Date().toISOString();
+
   return (
     <div className="p-4 lg:p-6 max-w-[720px] mx-auto space-y-5" data-testid="descarga-page">
       <header>
@@ -57,7 +63,7 @@ export default async function DescargaPage() {
         <DescargaForm
           obraId={obraId}
           trechos={trechos}
-          aplicacoes={aplicacoes}
+          aplicacoes={somaveis}
           termometros={termometros}
           marca={marca}
           periodos={periodos}
@@ -65,7 +71,7 @@ export default async function DescargaPage() {
           ultimoUso={ultimoUso}
         />
       )}
-      {apontador && <AplicacoesDoDia aplicacoes={aplicacoes} anteriores={anteriores} />}
+      {apontador && <AplicacoesDoDia aplicacoes={somaveis} anteriores={outras} agora={agora} />}
       <DescargasLista doDia={doDia} pendencias={pendencias} podeApontar={apontador} podeConferir={conferente} />
     </div>
   );

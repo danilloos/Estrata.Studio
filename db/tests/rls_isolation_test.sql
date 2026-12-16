@@ -20274,6 +20274,303 @@ exception when others then
 end $$;
 reset role;
 
+-- C900–C907 — 0200 (DECISÃO-223, "a aplicação nasce da descarga", fatia 4): acaba a regra "mesmo dia". A descarga entra numa
+-- aplicação por descarga ABERTA de OUTRO dia desde que (a) seja do mesmo mês, isto é, do mesmo período de medição (o período
+-- é mensal: `mes_referencia`), (b) o período dela esteja aberto e (c) quem registra seja quem abriu a aplicação. A aplicação
+-- do MESMO dia segue como era (qualquer um que apontar na obra). Outro mês ou período não aberto = recusa com mensagem clara
+-- (online) ou pendência `aplicacao_invalida` / `periodo_fechado` (offline). `data_aplicacao` NÃO muda (continua o dia da
+-- abertura). `tarefa.origem_tipo` passa a aceitar 'aplicacao' (aplicação esquecida na lista de pendências do gestor).
+-- Arranjo (obra A1, apontador 0502, gestor 0401): "outro dia" = dia 1 do mês (ou dia 2 se hoje for dia 1; a regra vale nos dois
+-- sentidos, então o caso não depende da data da execução). Períodos do mês atual (P) e do anterior de A1 saem do caminho.
+reset role;
+set local role postgres;
+insert into public.empreiteira (id, tenant_id, nome)
+values ('00000000-0000-0000-0000-0000006ab4e1', '00000000-0000-0000-0000-0000000000a1', 'Empreiteira F4 mes atual');
+update public.periodo_medicao set excluido_em = now()
+ where obra_id = '00000000-0000-0000-0000-00000000a100' and excluido_em is null
+   and date_trunc('month', mes_referencia::timestamp) in (
+     date_trunc('month', now() at time zone 'America/Sao_Paulo'),
+     date_trunc('month', (now() at time zone 'America/Sao_Paulo') - interval '1 month'));
+insert into public.periodo_medicao (id, tenant_id, obra_id, empreiteira_id, numero, mes_referencia, status)
+values ('00000000-0000-0000-0000-0000006ab4b1', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100',
+        '00000000-0000-0000-0000-0000006ab4e1', 7201, date_trunc('month', now() at time zone 'America/Sao_Paulo')::date, 'aberto');
+insert into public.aplicacao_cbuq (id, tenant_id, obra_id, trecho_id, lote_id, data_aplicacao, motivo_aplicacao, espessura_mm,
+                                   area_m2, quantidade_t, camada_pavimento, status, por_descarga, criado_por)
+values
+  -- A1: aberta por 0502 em OUTRO dia do mês atual (período P aberto)
+  ('00000000-0000-0000-0000-0000006ab4a1', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100',
+   '00000000-0000-0000-0000-0000006a0001', (select valor::uuid from _saida_ctx where chave = 'lote_o'),
+   case when (now() at time zone 'America/Sao_Paulo')::date > date_trunc('month', now() at time zone 'America/Sao_Paulo')::date
+        then date_trunc('month', now() at time zone 'America/Sao_Paulo')::date
+        else date_trunc('month', now() at time zone 'America/Sao_Paulo')::date + 1 end,
+   'manutencao_corretiva', 50, null, 0, 'capa', 'em_execucao', true, '00000000-0000-0000-0000-0000000a0502'),
+  -- A2: aberta por 0502 HOJE
+  ('00000000-0000-0000-0000-0000006ab4a2', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100',
+   '00000000-0000-0000-0000-0000006a0001', (select valor::uuid from _saida_ctx where chave = 'lote_o'),
+   (now() at time zone 'America/Sao_Paulo')::date,
+   'manutencao_corretiva', 50, null, 0, 'capa', 'em_execucao', true, '00000000-0000-0000-0000-0000000a0502'),
+  -- A3: aberta por 0502 no MÊS ANTERIOR (sem período: os do mês anterior de A1 foram tirados do caminho)
+  ('00000000-0000-0000-0000-0000006ab4a3', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100',
+   '00000000-0000-0000-0000-0000006a0001', (select valor::uuid from _saida_ctx where chave = 'lote_o'),
+   (date_trunc('month', now() at time zone 'America/Sao_Paulo') - interval '1 month')::date + 14,
+   'manutencao_corretiva', 50, null, 0, 'capa', 'em_execucao', true, '00000000-0000-0000-0000-0000000a0502');
+set local role authenticated;
+do $$
+declare
+  c constant text := '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a%s","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+  v_o uuid := (select valor::uuid from _saida_ctx where chave = 'lote_o');
+  v_k text; i int;
+begin
+  perform set_config('request.jwt.claims', format(c, '0501'), true);
+  for i in 1..8 loop
+    v_k := pg_temp.cod('APF4AA' || substr('23456789', i, 1));
+    perform pg_temp.sync_off(gen_random_uuid(), v_o, 'APL4F-' || i, v_k, p_peso => 10);
+    insert into _desc_ctx values ('f4k' || i, v_k);
+  end loop;
+end $$;
+reset request.jwt.claims;
+reset role;
+
+-- C900 — a descarga de hoje entra na aberta de OUTRO dia do mesmo mês: soma na aplicação, a data da aplicação e o período não mudam.
+do $$
+declare caso constant text := 'C900_0200_descarga_entra_na_aberta_de_outro_dia_do_mesmo_periodo';
+  c constant text := '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a%s","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+  v_ap constant uuid := '00000000-0000-0000-0000-0000006ab4a1';
+  v_apl uuid; v_q0 numeric; v_q1 numeric; v_d0 date; v_d1 date; v_p0 uuid; v_p1 uuid;
+begin
+  set local role postgres;
+  select quantidade_t, data_aplicacao, periodo_medicao_id into v_q0, v_d0, v_p0 from public.aplicacao_cbuq where id = v_ap;
+  reset role;
+  set local role authenticated;
+  perform set_config('request.jwt.claims', format(c, '0502'), true);
+  select descarga_aplicacao into v_apl from pg_temp.desc_on('00000000-0000-0000-0000-0000006d4a01', (select valor from _desc_ctx where chave = 'f4k1'), p_aplic => v_ap);
+  reset role;
+  set local role postgres;
+  select quantidade_t, data_aplicacao, periodo_medicao_id into v_q1, v_d1, v_p1 from public.aplicacao_cbuq where id = v_ap;
+  reset role;
+  insert into _test_results values (caso,
+    case when v_apl = v_ap and v_q0 = 0 and v_q1 = 10 and v_d0 = v_d1 and v_p0 is not null and v_p0 = v_p1
+              and v_d0 <> (now() at time zone 'America/Sao_Paulo')::date then 'PASS' else 'FAIL' end,
+    format('ligada=%s soma=%s->%s data_igual=%s periodo_igual=%s data_diferente_de_hoje=%s (esperado true, 0->10, true, true, true)',
+           v_apl = v_ap, v_q0, v_q1, v_d0 = v_d1, v_p0 = v_p1, v_d0 <> (now() at time zone 'America/Sao_Paulo')::date));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
+-- C901 — período da aplicação NÃO aberto: online = PM001 com mensagem; offline = pendência `periodo_fechado`, sem aplicação, sem soma.
+do $$
+declare caso constant text := 'C901_0200_periodo_fechado_recusa_a_descarga_de_outro_dia';
+  c constant text := '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a%s","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+  v_ap constant uuid := '00000000-0000-0000-0000-0000006ab4a1';
+  v_on text := 'ok'; v_msg text; off record; v_q0 numeric; v_q1 numeric;
+begin
+  set local role postgres;
+  select quantidade_t into v_q0 from public.aplicacao_cbuq where id = v_ap;
+  update public.periodo_medicao set status = 'fechado' where id = '00000000-0000-0000-0000-0000006ab4b1';
+  reset role;
+  set local role authenticated;
+  perform set_config('request.jwt.claims', format(c, '0502'), true);
+  begin perform pg_temp.desc_on(gen_random_uuid(), (select valor from _desc_ctx where chave = 'f4k2'), p_aplic => v_ap);
+  exception when others then v_on := sqlstate; v_msg := sqlerrm; end;
+  select * into off from pg_temp.desc_off(gen_random_uuid(), (select valor from _desc_ctx where chave = 'f4k2'), v_ap);
+  reset role;
+  set local role postgres;
+  select quantidade_t into v_q1 from public.aplicacao_cbuq where id = v_ap;
+  update public.periodo_medicao set status = 'aberto', justificativa_reabertura = 'Reabertura de teste da fatia 4 (C901)'
+   where id = '00000000-0000-0000-0000-0000006ab4b1';
+  reset role;
+  insert into _test_results values (caso,
+    case when v_on = 'PM001' and v_msg like '%período%' and 'periodo_fechado' = any (off.descarga_conferencia)
+              and off.descarga_aplicacao is null and v_q0 = v_q1 then 'PASS' else 'FAIL' end,
+    format('online=%s msg=%s offline=%s/%s soma=%s->%s (esperado PM001, mensagem com "período", periodo_fechado/nulo, soma igual)',
+           v_on, v_msg, off.descarga_conferencia, off.descarga_aplicacao, v_q0, v_q1));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
+-- C902 — aplicação de OUTRO mês (outro período): online = 23514 com mensagem que cita o período; offline = pendência
+-- `aplicacao_invalida`, sem aplicação e sem soma. O apontador abre outra aplicação.
+do $$
+declare caso constant text := 'C902_0200_aplicacao_de_outro_mes_nao_recebe_descarga';
+  c constant text := '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a%s","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+  v_ap constant uuid := '00000000-0000-0000-0000-0000006ab4a3';
+  v_on text := 'ok'; v_msg text; off record; v_q1 numeric;
+begin
+  set local role authenticated;
+  perform set_config('request.jwt.claims', format(c, '0502'), true);
+  begin perform pg_temp.desc_on(gen_random_uuid(), (select valor from _desc_ctx where chave = 'f4k3'), p_aplic => v_ap);
+  exception when others then v_on := sqlstate; v_msg := sqlerrm; end;
+  select * into off from pg_temp.desc_off(gen_random_uuid(), (select valor from _desc_ctx where chave = 'f4k3'), v_ap);
+  reset role;
+  set local role postgres;
+  select quantidade_t into v_q1 from public.aplicacao_cbuq where id = v_ap;
+  reset role;
+  insert into _test_results values (caso,
+    case when v_on = '23514' and v_msg like '%período%' and off.descarga_conferencia = '{aplicacao_invalida}'
+              and off.descarga_aplicacao is null and v_q1 = 0 then 'PASS' else 'FAIL' end,
+    format('online=%s msg=%s offline=%s/%s soma=%s (esperado 23514, mensagem com "período", aplicacao_invalida/nulo, 0)',
+           v_on, v_msg, off.descarga_conferencia, off.descarga_aplicacao, v_q1));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
+-- C903 — aplicação de OUTRO apontador: a de outro dia NÃO recebe (online 23514 citando o outro apontador; offline = pendência
+-- `aplicacao_invalida`); a do MESMO dia segue aceitando (comportamento de antes, sem mudança).
+do $$
+declare caso constant text := 'C903_0200_aplicacao_de_outro_dia_so_do_proprio_apontador';
+  c constant text := '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a%s","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+  v_a1 constant uuid := '00000000-0000-0000-0000-0000006ab4a1';
+  v_a2 constant uuid := '00000000-0000-0000-0000-0000006ab4a2';
+  v_on text := 'ok'; v_msg text; off record; v_mesmo_dia uuid; v_q1 numeric; v_q2 numeric;
+begin
+  set local role authenticated;
+  perform set_config('request.jwt.claims', format(c, '0401'), true);
+  begin perform pg_temp.desc_on(gen_random_uuid(), (select valor from _desc_ctx where chave = 'f4k4'), p_aplic => v_a1);
+  exception when others then v_on := sqlstate; v_msg := sqlerrm; end;
+  select * into off from pg_temp.desc_off(gen_random_uuid(), (select valor from _desc_ctx where chave = 'f4k5'), v_a1);
+  select descarga_aplicacao into v_mesmo_dia from pg_temp.desc_on(gen_random_uuid(), (select valor from _desc_ctx where chave = 'f4k4'), p_aplic => v_a2);
+  reset role;
+  set local role postgres;
+  select quantidade_t into v_q1 from public.aplicacao_cbuq where id = v_a1;
+  select quantidade_t into v_q2 from public.aplicacao_cbuq where id = v_a2;
+  reset role;
+  insert into _test_results values (caso,
+    case when v_on = '23514' and v_msg like '%outro apontador%' and off.descarga_conferencia = '{aplicacao_invalida}'
+              and off.descarga_aplicacao is null and v_q1 = 10 and v_mesmo_dia = v_a2 and v_q2 = 10 then 'PASS' else 'FAIL' end,
+    format('outro_dia online=%s msg=%s offline=%s/%s soma_A1=%s; mesmo_dia ligada=%s soma_A2=%s (esperado 23514, mensagem com "outro apontador", aplicacao_invalida/nulo, 10; true, 10)',
+           v_on, v_msg, off.descarga_conferencia, off.descarga_aplicacao, v_q1, v_mesmo_dia = v_a2, v_q2));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
+-- C904 — isolamento: com a sessão do dono (0502), `fn_descarga_aplicacao` devolve a aplicação de outro dia só para o MESMO cliente e
+-- a MESMA obra; outro cliente ou outra obra = nulo. Quem não é da obra (gestor de A2, 0504) não registra descarga nela (42501).
+do $$
+declare caso constant text := 'C904_0200_isolamento_cliente_e_obra_na_aplicacao_de_outro_dia';
+  c constant text := '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a%s","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+  v_ap constant uuid := '00000000-0000-0000-0000-0000006ab4a1';
+  v_hoje date := (now() at time zone 'America/Sao_Paulo')::date;
+  v_ok uuid; v_outro_cliente uuid; v_outra_obra uuid; v_alheio text := 'ok';
+begin
+  perform set_config('request.jwt.claims', format(c, '0502'), true);
+  set local role postgres;
+  v_ok := public.fn_descarga_aplicacao('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', v_hoje, v_ap, null, null, null, null, null, null);
+  v_outro_cliente := public.fn_descarga_aplicacao('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-00000000a100', v_hoje, v_ap, null, null, null, null, null, null);
+  v_outra_obra := public.fn_descarga_aplicacao('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a200', v_hoje, v_ap, null, null, null, null, null, null);
+  reset role;
+  set local role authenticated;
+  perform set_config('request.jwt.claims', format(c, '0504'), true);
+  begin perform pg_temp.desc_on(gen_random_uuid(), (select valor from _desc_ctx where chave = 'f4k4'), p_aplic => v_ap);
+  exception when others then v_alheio := sqlstate; end;
+  reset role;
+  insert into _test_results values (caso,
+    case when v_ok = v_ap and v_outro_cliente is null and v_outra_obra is null and v_alheio = '42501' then 'PASS' else 'FAIL' end,
+    format('mesmo=%s outro_cliente=%s outra_obra=%s gestor_de_outra_obra=%s (esperado a aplicação, nulo, nulo, 42501)',
+           v_ok = v_ap, v_outro_cliente, v_outra_obra, v_alheio));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
+-- C905 — SEM INTERNET: a descarga da fila (offline, enviada horas depois) entra na aplicação de outro dia do dono; o reenvio da
+-- mesma fila (mesmo id) devolve o que já foi gravado e não soma duas vezes.
+do $$
+declare caso constant text := 'C905_0200_fila_offline_soma_na_aplicacao_de_outro_dia_sem_duplicar';
+  c constant text := '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a%s","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+  v_ap constant uuid := '00000000-0000-0000-0000-0000006ab4a1';
+  v_id constant uuid := '00000000-0000-0000-0000-0000006d4a05';
+  v_temp numeric := ((select valor::numeric from _saida_ctx where chave = 'min') + (select valor::numeric from _saida_ctx where chave = 'max')) / 2;
+  a record; b record; v_q0 numeric; v_q1 numeric; v_q2 numeric;
+begin
+  set local role postgres;
+  select quantidade_t into v_q0 from public.aplicacao_cbuq where id = v_ap;
+  reset role;
+  set local role authenticated;
+  perform set_config('request.jwt.claims', format(c, '0502'), true);
+  select * into a from public.fn_sync_descarga(v_id, '00000000-0000-0000-0000-00000000a100', (select valor from _desc_ctx where chave = 'f4k6'),
+    'BR-116', 410.05, 'faixa_a', v_temp, '00000000-0000-0000-0000-00000020e001', now(), -12.00045, -38.0, 5, now(),
+    p_aplicacao => v_ap, p_enfileirada_em => now() - interval '2 hours');
+  reset role;
+  set local role postgres;
+  select quantidade_t into v_q1 from public.aplicacao_cbuq where id = v_ap;
+  reset role;
+  set local role authenticated;
+  perform set_config('request.jwt.claims', format(c, '0502'), true);
+  select * into b from public.fn_sync_descarga(v_id, '00000000-0000-0000-0000-00000000a100', (select valor from _desc_ctx where chave = 'f4k6'),
+    'BR-116', 410.05, 'faixa_a', v_temp, '00000000-0000-0000-0000-00000020e001', now(), -12.00045, -38.0, 5, now(),
+    p_aplicacao => v_ap, p_enfileirada_em => now() - interval '2 hours');
+  reset role;
+  set local role postgres;
+  select quantidade_t into v_q2 from public.aplicacao_cbuq where id = v_ap;
+  reset role;
+  insert into _test_results values (caso,
+    case when a.descarga_aplicacao = v_ap and coalesce(cardinality(a.descarga_conferencia), 0) = 0 and v_q1 = v_q0 + 10
+              and b.descarga_replay and v_q2 = v_q1 then 'PASS' else 'FAIL' end,
+    format('ligada=%s conferencia=%s soma=%s->%s; reenvio replay=%s soma=%s (esperado true, sem pendência, +10; true, igual)',
+           a.descarga_aplicacao = v_ap, a.descarga_conferencia, v_q0, v_q1, b.descarga_replay, v_q2));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
+-- C906 — aplicação ESQUECIDA (aberta há dias) segue aceitando o fechamento com a área, e fechada não recebe mais descarga.
+do $$
+declare caso constant text := 'C906_0200_esquecida_fecha_com_area_e_fechada_nao_recebe';
+  c constant text := '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a%s","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+  v_ap constant uuid := '00000000-0000-0000-0000-0000006ab4a1';
+  v_fecha text := 'ok'; v_depois text := 'ok'; ap record;
+begin
+  set local role postgres;
+  update public.aplicacao_cbuq set criado_em = now() - interval '3 days' where id = v_ap;
+  reset role;
+  set local role authenticated;
+  perform set_config('request.jwt.claims', format(c, '0502'), true);
+  begin perform public.fechar_aplicacao_descarga(v_ap, 150); exception when others then v_fecha := sqlstate; end;
+  begin perform pg_temp.desc_on(gen_random_uuid(), (select valor from _desc_ctx where chave = 'f4k7'), p_aplic => v_ap);
+  exception when others then v_depois := sqlstate; end;
+  reset role;
+  set local role postgres;
+  select area_m2, fechada_em, quantidade_t into ap from public.aplicacao_cbuq where id = v_ap;
+  reset role;
+  insert into _test_results values (caso,
+    case when v_fecha = 'ok' and ap.area_m2 = 150 and ap.fechada_em is not null and v_depois = '23514' and ap.quantidade_t = 20 then 'PASS' else 'FAIL' end,
+    format('fechar=%s area=%s fechada=%s descarga_depois=%s soma=%s (esperado ok, 150, true, 23514, 20)',
+           v_fecha, ap.area_m2, ap.fechada_em is not null, v_depois, ap.quantidade_t));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
+-- C907 — a lista de pendências do gestor entrega a aplicação esquecida como tarefa ("Delegar"): o CHECK de `tarefa.origem_tipo` aceita 'aplicacao'.
+do $$
+declare caso constant text := 'C907_0200_tarefa_origem_aplicacao_aceita';
+  v_id uuid;
+begin
+  set local role authenticated;
+  perform set_config('request.jwt.claims', '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0100","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}', true);
+  insert into public.tarefa (tenant_id, obra_id, titulo, origem_tipo, origem_id, criado_por)
+  values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'Aplicação esquecida C907', 'aplicacao',
+          '00000000-0000-0000-0000-0000006ab4a1', '00000000-0000-0000-0000-0000000a0100')
+  returning id into v_id;
+  reset role;
+  insert into _test_results values (caso, case when v_id is not null then 'PASS' else 'FAIL' end, format('tarefa=%s', v_id));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'CHECK bloqueou: ' || sqlerrm);
+end $$;
+reset role;
+
 -- FIM-LEVA
 
 -- ----------------------------------------------------------------------------

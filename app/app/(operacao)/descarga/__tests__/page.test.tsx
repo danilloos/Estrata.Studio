@@ -1,7 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 
-const h = vi.hoisted(() => ({ apontar: vi.fn(), conferir: vi.fn(), desde: vi.fn(), anteriores: vi.fn(), periodos: vi.fn() }));
+const h = vi.hoisted(() => ({ apontar: vi.fn(), conferir: vi.fn(), desde: vi.fn(), anteriores: vi.fn(), periodos: vi.fn(), abertas: vi.fn() }));
 vi.mock("@/lib/auth", () => ({
   requireUser: async () => ({ id: "u" }),
   requireActiveObra: async () => "o-1",
@@ -11,7 +11,7 @@ vi.mock("@/lib/auth", () => ({
 vi.mock("@/lib/carga/queries", () => ({ listTermometrosVigentes: async () => [] }));
 vi.mock("@/lib/descarga/queries", () => ({
   listTrechosDaObra: async () => [],
-  listAplicacoesAbertas: async () => [],
+  listAplicacoesAbertas: h.abertas,
   listAplicacoesParaFechar: h.anteriores,
   listDescargasDesde: h.desde,
   listPendenciasDescarga: async () => [],
@@ -19,10 +19,17 @@ vi.mock("@/lib/descarga/queries", () => ({
   marcaDaObra: async () => ({ logo: { tipo: "texto", texto: "C" }, concessao: "C" }),
 }));
 vi.mock("@/lib/trecho/aplicacao/queries", () => ({ listPeriodosParaAplicacao: h.periodos }));
-vi.mock("../DescargaForm", () => ({ DescargaForm: ({ periodos }: { periodos?: unknown[] }) => <div data-testid="form-stub" data-periodos={periodos?.length ?? 0} /> }));
+vi.mock("../DescargaForm", () => ({
+  DescargaForm: ({ periodos, aplicacoes }: { periodos?: unknown[]; aplicacoes?: { id: string }[] }) => (
+    <div data-testid="form-stub" data-periodos={periodos?.length ?? 0} data-aplicacoes={(aplicacoes ?? []).map((a) => a.id).join(",")} />
+  ),
+}));
 vi.mock("../DescargasLista", () => ({ DescargasLista: () => <div data-testid="lista-stub" /> }));
 vi.mock("../AplicacoesDoDia", () => ({
-  AplicacoesDoDia: ({ anteriores }: { anteriores?: unknown[] }) => <div data-testid="aplicacoes-stub" data-anteriores={anteriores?.length ?? 0} />,
+  AplicacoesDoDia: ({ aplicacoes, anteriores, agora }: { aplicacoes?: { id: string }[]; anteriores?: { id: string }[]; agora?: string }) => (
+    <div data-testid="aplicacoes-stub" data-anteriores={anteriores?.length ?? 0} data-anteriores-ids={(anteriores ?? []).map((a) => a.id).join(",")}
+      data-aplicacoes={(aplicacoes ?? []).map((a) => a.id).join(",")} data-agora={agora ?? ""} />
+  ),
 }));
 
 import DescargaPage from "../page";
@@ -31,6 +38,7 @@ beforeEach(() => {
   for (const f of Object.values(h)) f.mockReset();
   h.desde.mockResolvedValue([]);
   h.anteriores.mockResolvedValue([]);
+  h.abertas.mockResolvedValue([]);
   h.periodos.mockResolvedValue([]);
 });
 
@@ -69,12 +77,47 @@ describe("/descarga", () => {
     expect(screen.getByTestId("form-stub")).toHaveAttribute("data-periodos", "2");
   });
 
-  it("6c: passa as abertas de dias anteriores (antes de hoje) para o destaque", async () => {
+  // Adaptado na fatia 4: a abertas de outro mês (não somam; só fecham) seguem em `anteriores`; o item de teste agora
+  // traz a data (antes bastava `{ id }`, o que a regra nova trata como "de hoje").
+  it("6c: passa as abertas de outro mês (antes de hoje, fora do período) para a lista de só fechar", async () => {
     h.apontar.mockResolvedValue(true);
     h.conferir.mockResolvedValue(true);
-    h.anteriores.mockResolvedValue([{ id: "a-0" }]);
+    h.anteriores.mockResolvedValue([{ id: "a-0", data: "2020-01-15", criadoPor: "u" }]);
     render(await DescargaPage());
     expect(h.anteriores).toHaveBeenCalledWith("o-1", expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));
     expect(screen.getByTestId("aplicacoes-stub")).toHaveAttribute("data-anteriores", "1");
+  });
+
+  describe("fatia 4 (DECISÃO-223): descarga entra em aplicação aberta de outro dia do mesmo período", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-12-16T15:00:00-03:00"));
+    });
+    afterEach(() => vi.useRealTimers());
+
+    const ap = (id: string, data: string, criadoPor: string) => ({ id, data, criadoPor, abertaEm: `${data}T10:00:00-03:00` });
+
+    it("o formulário recebe as de hoje e as de dias anteriores do mesmo mês SÓ do próprio apontador; o resto só fecha", async () => {
+      h.apontar.mockResolvedValue(true);
+      h.conferir.mockResolvedValue(false);
+      h.abertas.mockResolvedValue([ap("hoje-outro", "2026-12-16", "x"), ap("hoje-meu", "2026-12-16", "u")]);
+      h.anteriores.mockResolvedValue([
+        ap("mes-passado-meu", "2026-11-30", "u"),
+        ap("ontem-outro", "2026-12-15", "x"),
+        ap("ontem-meu", "2026-12-15", "u"),
+      ]);
+      render(await DescargaPage());
+      expect(screen.getByTestId("form-stub")).toHaveAttribute("data-aplicacoes", "ontem-meu,hoje-outro,hoje-meu");
+      const lista = screen.getByTestId("aplicacoes-stub");
+      expect(lista).toHaveAttribute("data-aplicacoes", "ontem-meu,hoje-outro,hoje-meu");
+      expect(lista).toHaveAttribute("data-anteriores-ids", "mes-passado-meu,ontem-outro");
+    });
+
+    it("passa o 'agora' do servidor (texto ISO) para a regra de 12 horas, sem depender do relógio do aparelho", async () => {
+      h.apontar.mockResolvedValue(true);
+      h.conferir.mockResolvedValue(false);
+      render(await DescargaPage());
+      expect(new Date(screen.getByTestId("aplicacoes-stub").getAttribute("data-agora")!).toISOString()).toBe("2026-12-16T18:00:00.000Z");
+    });
   });
 });
