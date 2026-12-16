@@ -57,11 +57,9 @@ test("Em 360 px, a tela de usuários e o diálogo de bloqueio não rolam na hori
   await expect(dialogo.getByRole("button", { name: "Cancelar" })).toBeInViewport();
 });
 
-// Defeito conhecido, achado ao montar este roteiro: com um e-mail longo, o título da ficha do usuário não quebra a linha e
-// a página passa de 360 px. `test.fail` faz o caso PASSAR enquanto o defeito existir e FALHAR quando ele for corrigido
-// (aí, remova a marca e deixe o caso valendo como regressão).
-test("Em 360 px, a ficha do usuário com e-mail longo não rola na horizontal (defeito conhecido)", async ({ browser }) => {
-  test.fail(true, "O título da ficha do usuário (form.rounded-card) não quebra um e-mail longo e alarga a página em 360 px.");
+// Regressão: com um e-mail longo, o título da ficha do usuário já alargou a página além de 360 px. O texto agora quebra a
+// linha; este caso garante que continue assim.
+test("Em 360 px, a ficha do usuário com e-mail longo não rola na horizontal", async ({ browser }) => {
   const { cel, email } = await celularNaFichaDoAlvo(browser, true);
   await abrirUsuario(cel.page, email);
   await cel.page.getByRole("button", { name: "Bloquear acesso" }).click();
