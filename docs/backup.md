@@ -38,7 +38,7 @@ Guarde o `.env` e o dump do banco em lugares diferentes: quem tem os dois tem tu
 
 ## 2. Como fazer o backup
 
-Faça com o aplicativo parado por alguns minutos, para o banco e os arquivos ficarem coerentes entre si.
+Faça com o aplicativo e o armazenamento de arquivos parados por alguns minutos, para o banco e os arquivos ficarem coerentes entre si. No ensaio, a cópia manual levou de 29 s a 52 s numa instalação pequena.
 
 ```bash
 cd deploy/servidor-proprio
@@ -178,7 +178,9 @@ tar tzf backup/arquivos-20261201-0300.tgz | grep -vc '/$'
 docker volume rm teste_arquivos
 ```
 
-Os dois números devem ser iguais. Para o teste completo, restaure o pacote num servidor de ensaio e abra uma foto antiga pela tela. Esse teste completo (foto aberta depois da restauração) não foi exercitado de ponta a ponta na escrita deste guia.
+Os dois números devem ser iguais. Para o teste completo, restaure o pacote num servidor de ensaio e abra uma foto antiga pela tela.
+
+No ensaio do projeto, o teste completo foi feito assim, com uma cópia cifrada: o pacote foi aberto num volume novo; um armazenamento de arquivos temporário (a mesma imagem do serviço `arquivos`, sem rede e sem porta publicada) foi iniciado sobre esse volume; uma foto antiga foi baixada pela interface S3 com assinatura; e o SHA-256 da foto baixada ficou igual ao da foto na pilha viva. Esses comandos dependem das chaves e do nome do bucket da sua instalação e **não estão escritos passo a passo neste guia**. Peça a quem opera a pilha para repetir o teste na primeira vez.
 
 ## 5. Cópia diária cifrada (servidor próprio)
 
@@ -192,11 +194,23 @@ O script `deploy/servidor-proprio/scripts/backup.sh` faz a cópia do banco e dos
 
 ### Preparar
 
-1. Instale o `age` no servidor (Debian e Ubuntu):
+1. Instale o `age` no servidor. Escolha uma das duas formas.
+
+   **Forma 1: pacote da distribuição** (Debian e Ubuntu; precisa de administrador). É a forma preferida: a distribuição assina o pacote. No Ubuntu 24.04 o pacote `age` existe (versão 1.1.1 na época da escrita).
 
    ```bash
    sudo apt-get install -y age
    ```
+
+   **Forma 2: binário oficial** (servidor sem administrador, ou sistema sem o pacote). O projeto `age` publica o binário pronto em `https://github.com/FiloSottile/age/releases`. O pacote `age-vX.Y.Z-linux-amd64.tar.gz` (troque `amd64` por `arm64` se for o caso) contém a pasta `age/` com os programas `age` e `age-keygen`. Em 2026-12-16, a versão 1.4.0 trazia esse conteúdo.
+
+   ```bash
+   mkdir -p "$HOME/bin/age" && tar xzf age-v1.4.0-linux-amd64.tar.gz -C "$HOME/bin" && "$HOME/bin/age/age" --version
+   ```
+
+   Depois ponha `$HOME/bin/age` no `PATH` do usuário que roda a cópia, **e na linha do `cron`** (veja "Agendar"). O `cron` não lê o `PATH` do seu terminal.
+
+   Verificação do binário: baixe só da página oficial acima, pelo navegador ou pelo `curl` com `https`. A página de cada versão traz, ao lado do pacote, um arquivo `.proof` (prova de transparência Sigsum). Este guia **não verificou** esse arquivo. Peça à TI que siga as instruções do projeto `age` para ele, ou que compare o `sha256sum` do pacote com o de um segundo download, feito de outro computador. Se a política da empresa exige pacote assinado, use a forma 1.
 
 2. Gere o par de chaves **num computador seguro** (não precisa ser o servidor):
 
@@ -229,10 +243,20 @@ O script `deploy/servidor-proprio/scripts/backup.sh` faz a cópia do banco e dos
 Abra o agendador do usuário (`crontab -e`) e acrescente uma linha. Exemplo: todo dia às 02:30, com registro em arquivo:
 
 ```cron
-30 2 * * * BACKUP_AGE_RECIPIENT=age1... BACKUP_DESTINO=/srv/copias-estrata /caminho/do/clone/deploy/servidor-proprio/scripts/backup.sh >> /srv/copias-estrata/backup.log 2>&1
+30 2 * * * PATH=/usr/local/bin:/usr/bin:/bin:/home/usuario/bin/age BACKUP_AGE_RECIPIENT=age1... BACKUP_DESTINO=/srv/copias-estrata /caminho/do/clone/deploy/servidor-proprio/scripts/backup.sh >> /srv/copias-estrata/backup.log 2>&1
 ```
 
-Troque `age1...` pela sua chave pública e `/caminho/do/clone` pelo caminho real. O `cron` tem pouco `PATH`: se o `docker` ou o `age` não forem achados, ponha `PATH=/usr/local/bin:/usr/bin:/bin` na linha antes de `BACKUP_AGE_RECIPIENT`. Depois do primeiro dia, confira o arquivo `backup.log` e a data dos arquivos da pasta.
+A linha tem cinco partes:
+
+- `PATH=...`: o `cron` tem um `PATH` curto. A linha precisa incluir a pasta do `docker` e a pasta do `age`. Se instalou o `age` pelo pacote, `/usr/bin` já basta e você pode tirar o último trecho. Troque `/home/usuario/bin/age` pela pasta real do binário (forma 2 do passo 1).
+- `BACKUP_AGE_RECIPIENT=age1...`: troque pela sua chave **pública**.
+- `BACKUP_DESTINO=...`: a pasta das cópias.
+- `/caminho/do/clone/...`: troque pelo caminho real do script.
+- `>> .../backup.log 2>&1`: **o script não grava log por conta própria.** Ele escreve só na tela. Sem este redirecionamento, a mensagem de erro se perde. É também a única forma de ver o aviso "age não encontrado".
+
+Depois do primeiro dia, confira duas coisas. A última linha de `backup.log` deve ser `backup: ok AAAAMMDD-HHMM em /srv/copias-estrata`. Os arquivos da pasta devem ter a data de hoje. O ensaio rodou o script à mão, não pelo `cron`: a primeira execução pelo `cron` é o teste do `PATH`.
+
+Tempo de parada: no ensaio, com uma instalação pequena (banco de 1,6 MB e arquivos de 192 KB), o script levou de 26 s a 52 s, e o aplicativo e o armazenamento ficaram parados todo esse tempo. Numa instalação com muitas fotos o tempo cresce. Meça o seu e escolha uma hora sem uso.
 
 ### Cifrar o `.env`
 

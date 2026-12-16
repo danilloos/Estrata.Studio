@@ -27,6 +27,7 @@ Uma pilha de contêineres com banco (Postgres 17 com PostGIS), login, API de dad
 
 ### Requisitos
 
+- A lista do que a TI providencia antes, em forma de tabela, está em [`requisitos-servidor.md`](requisitos-servidor.md).
 - Linux com Docker e o plugin Compose (`docker compose version` responde).
 - `git` e `openssl` (o gerador de segredos usa `openssl`).
 - 4 GB de memória livre e 15 GB de disco. As imagens somam cerca de 2,6 GB, mais 1,7 GB da imagem de ferramentas (passo 7). Em repouso a pilha usa cerca de 0,7 GB de memória.
