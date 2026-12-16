@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 
 const h = vi.hoisted(() => ({ fechar: vi.fn() }));
 vi.mock("@/lib/descarga/actions", () => ({ fecharAplicacaoAction: h.fechar }));
@@ -36,11 +36,51 @@ describe("AplicacoesDoDia (6b: fechar a aplicação do dia)", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("6c (DECISÃO-92): aberta de dia anterior aparece em destaque, com a data, para fechar", () => {
-    render(<AplicacoesDoDia aplicacoes={[]} anteriores={[{ ...AP, id: "a-0", data: "2026-12-01" }]} />);
-    const destaque = screen.getByRole("region", { name: /de dias anteriores/i });
+  // Fatia 4 (DECISÃO-223): o destaque deixa de ser "dia anterior" e passa a ser "aberta há mais de 12 horas".
+  it("fatia 4: aberta há mais de 12 horas aparece em destaque, com a data e o texto 'Aberta há N horas. Feche informando a área.'", () => {
+    render(<AplicacoesDoDia aplicacoes={[]} anteriores={[{ ...AP, id: "a-0", data: "2026-12-01", abertaEm: "2026-12-01T10:00:00-03:00" }]}
+      agora="2026-12-03T10:00:00-03:00" />);
+    const destaque = screen.getByRole("region", { name: /mais de 12 horas/i });
     expect(destaque).toHaveTextContent("01/12/2026");
     expect(destaque).toHaveTextContent(/área em aberto/i);
+    expect(destaque).toHaveTextContent("Aberta há 48 horas. Feche informando a área.");
     expect(screen.getByRole("button", { name: "Fechar aplicação" })).toBeInTheDocument();
+  });
+
+  it("fatia 4: a de ontem à noite, com menos de 12 horas, NÃO é destacada (fica na lista normal, sem o aviso)", () => {
+    render(<AplicacoesDoDia aplicacoes={[{ ...AP, data: "2026-12-15", abertaEm: "2026-12-15T22:00:00-03:00" }]} agora="2026-12-16T09:59:00-03:00" />);
+    expect(screen.queryByRole("region", { name: /mais de 12 horas/i })).toBeNull();
+    expect(screen.queryByText(/Aberta há/)).toBeNull();
+    expect(screen.getByRole("region", { name: /Aplicações abertas/i })).toHaveTextContent("15/12/2026");
+  });
+
+  it("fatia 4: exatamente 12 horas ainda não destaca; 12 h e 1 min destaca", () => {
+    const ap = { ...AP, data: "2026-12-15", abertaEm: "2026-12-15T20:00:00-03:00" };
+    const { rerender } = render(<AplicacoesDoDia aplicacoes={[ap]} agora="2026-12-16T08:00:00-03:00" />);
+    expect(screen.queryByRole("region", { name: /mais de 12 horas/i })).toBeNull();
+    rerender(<AplicacoesDoDia aplicacoes={[ap]} agora="2026-12-16T08:01:00-03:00" />);
+    expect(screen.getByRole("region", { name: /mais de 12 horas/i })).toHaveTextContent("Aberta há 12 horas. Feche informando a área.");
+  });
+
+  it("fatia 4: esquecida e recente convivem; só a esquecida vai para o destaque; a esquecida fecha com a área", async () => {
+    const velha = { ...AP, id: "a-velha", data: "2026-12-14", abertaEm: "2026-12-14T08:00:00-03:00" };
+    const nova = { ...AP, id: "a-nova", data: "2026-12-16", abertaEm: "2026-12-16T07:00:00-03:00" };
+    render(<AplicacoesDoDia aplicacoes={[velha, nova]} agora="2026-12-16T09:00:00-03:00" />);
+    const destaque = screen.getByRole("region", { name: /mais de 12 horas/i });
+    expect(destaque).toHaveTextContent("Aberta há 49 horas");
+    expect(screen.getByRole("region", { name: /Aplicações abertas/i })).not.toHaveTextContent("Aberta há");
+    fireEvent.click(within(destaque).getByRole("button", { name: "Fechar aplicação" }));
+    fireEvent.change(within(destaque).getByLabelText(/^Área/), { target: { value: "120" } });
+    await act(async () => {
+      fireEvent.click(within(destaque).getByRole("button", { name: "Confirmar fechamento" }));
+    });
+    expect((h.fechar.mock.calls[0][1] as FormData).get("aplicacao_id")).toBe("a-velha");
+    expect((h.fechar.mock.calls[0][1] as FormData).get("area_m2")).toBe("120");
+  });
+
+  it("fatia 4: sem 'agora' (ou sem o momento da abertura) nada é destacado — nunca inventa o aviso", () => {
+    render(<AplicacoesDoDia aplicacoes={[{ ...AP, data: "2026-12-01" }]} />);
+    expect(screen.queryByRole("region", { name: /mais de 12 horas/i })).toBeNull();
+    expect(screen.queryByText(/Aberta há/)).toBeNull();
   });
 });

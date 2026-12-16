@@ -76,3 +76,31 @@ describe("anexarFotoAction — quem anexa (0189)", () => {
     expect(h.anexar).not.toHaveBeenCalled();
   });
 });
+
+describe("anexarFotoAction — envio único (0199)", () => {
+  const ENVIO = "9b1f6c1e-3c2a-4d57-8a77-2f0c6f5a1e11";
+
+  it("leva o identificador do envio até a gravação, e o segundo envio devolve o mesmo anexo (sem erro)", async () => {
+    h.anexar.mockResolvedValue({ id: ENVIO });
+    const fd = () => {
+      const f = form(foto(1000));
+      f.set("envio_id", ENVIO);
+      return f;
+    };
+    const a = await anexarFotoAction(null, fd());
+    const b = await anexarFotoAction(null, fd());
+    expect(a).toEqual({ ok: true, anexoId: ENVIO });
+    expect(b).toEqual(a);
+    expect(h.anexar).toHaveBeenNthCalledWith(1, expect.objectContaining({ envioId: ENVIO }));
+    expect(h.anexar).toHaveBeenNthCalledWith(2, expect.objectContaining({ envioId: ENVIO }));
+  });
+
+  it("identificador que não é UUID (ou ausente, tela antiga): vira sem identificador, o envio segue como sempre", async () => {
+    const f = form(foto(1000));
+    f.set("envio_id", "isto-nao-e-uuid");
+    await anexarFotoAction(null, f);
+    await anexarFotoAction(null, form(foto(1000)));
+    expect(h.anexar).toHaveBeenNthCalledWith(1, expect.objectContaining({ envioId: undefined }));
+    expect(h.anexar).toHaveBeenNthCalledWith(2, expect.objectContaining({ envioId: undefined }));
+  });
+});

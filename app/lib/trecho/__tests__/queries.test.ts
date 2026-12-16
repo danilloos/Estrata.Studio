@@ -55,6 +55,9 @@ function makeChain(result: QueryResult): Chain {
  */
 function buildSupabase(fromResults: Record<string, QueryResult>) {
   return {
+    // 0199: createAplicacao grava pela função do banco; o resultado dela vem de `fromResults.__rpc_aplicacao`.
+    // (só existe quando o teste informa o resultado: os outros testes do arquivo não tinham `rpc`)
+    ...(fromResults.__rpc_aplicacao ? { rpc: () => Promise.resolve(fromResults.__rpc_aplicacao) } : {}),
     from: (table: string) => {
       const result = fromResults[table] ?? { data: null, error: null };
       const chain = makeChain(result);
@@ -621,57 +624,31 @@ describe("listEmpreiteirasForProducaoSelect", () => {
 // createAplicacao — 2 inserts sequenciais
 // ============================================================================
 
+// 0199 (DECISÃO-231): `createAplicacao` grava pela função do banco `fn_sync_aplicacao_cbuq` (trecho + aplicação numa só
+// transação, idempotente). Os testes de 2 inserts soltos e de "tenant não resolvível" mudaram de propósito: não há mais
+// insert solto nem busca de tenant no TS (o banco usa o JWT). O resto do contrato segue: devolve id ou frase em português.
 describe("createAplicacao", () => {
-  it("retorna error quando tenant não resolvível", async () => {
+  it("grava com sucesso e devolve o id da aplicação", async () => {
     supabaseMock = buildSupabase({
-      app_user: { data: null, error: { message: "any" } },
+      __rpc_aplicacao: { data: { inserted: true }, error: null },
     });
-    const result = await createAplicacao(OBRA_ID, trechoPayload, aplicacaoPayload);
-    expect(result.error).toBeTruthy();
-    expect(result.id).toBeUndefined();
-  });
-
-  it("faz 2 inserts sequenciais (trecho → aplicacao) com sucesso", async () => {
-    supabaseMock = buildSupabase({
-      app_user: { data: { tenant_id: TENANT_ID }, error: null },
-      trecho: { data: { id: TRECHO_ID }, error: null },
-      aplicacao_cbuq: { data: { id: APLICACAO_ID }, error: null },
-    });
-    const result = await createAplicacao(OBRA_ID, trechoPayload, aplicacaoPayload);
+    const result = await createAplicacao(OBRA_ID, trechoPayload, aplicacaoPayload, APLICACAO_ID);
     expect(result.id).toBe(APLICACAO_ID);
     expect(result.error).toBeUndefined();
   });
 
-  it("retorna error quando 1º insert (trecho) falha", async () => {
+  it("retorna error quando a gravação falha (a transação desfaz o trecho junto: sem trecho órfão)", async () => {
     supabaseMock = buildSupabase({
-      app_user: { data: { tenant_id: TENANT_ID }, error: null },
-      trecho: { data: null, error: { message: "RLS denied" } },
+      __rpc_aplicacao: { data: null, error: { message: "violates check constraint" } },
     });
     const result = await createAplicacao(OBRA_ID, trechoPayload, aplicacaoPayload);
     expect(result.error).toBeTruthy();
     expect(result.id).toBeUndefined();
   });
 
-  it("retorna error quando 2º insert (aplicacao) falha (trecho órfão fica)", async () => {
-    supabaseMock = buildSupabase({
-      app_user: { data: { tenant_id: TENANT_ID }, error: null },
-      trecho: { data: { id: TRECHO_ID }, error: null },
-      aplicacao_cbuq: {
-        data: null,
-        error: { message: "violates check constraint" },
-      },
-    });
-    const result = await createAplicacao(OBRA_ID, trechoPayload, aplicacaoPayload);
-    expect(result.error).toBeTruthy();
-  });
-
   it("traduz RLS violation para mensagem amigável pt-BR", async () => {
     supabaseMock = buildSupabase({
-      app_user: { data: { tenant_id: TENANT_ID }, error: null },
-      trecho: {
-        data: null,
-        error: { message: "violates row-level security policy" },
-      },
+      __rpc_aplicacao: { data: null, error: { message: "violates row-level security policy" } },
     });
     const result = await createAplicacao(OBRA_ID, trechoPayload, aplicacaoPayload);
     expect(result.error).toContain("Acesso negado");

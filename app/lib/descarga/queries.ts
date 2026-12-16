@@ -369,25 +369,24 @@ const primeiro = <T>(v: Um<T> | undefined): T | null => (Array.isArray(v) ? (v[0
  * Aplicações por descarga ainda abertas na obra: do dia (`modo = "dia"`, recebem descarga) ou de dias
  * anteriores (`"anteriores"`, 6c/DECISÃO-92: não fecham sozinhas e aparecem em destaque para fechar).
  */
-async function listAbertasPorDescarga(obraId: string, dia: string, modo: "dia" | "anteriores"): Promise<AplicacaoAberta[]> {
+async function listAbertasPorDescarga(obraId: string, dia: string, modo: "dia" | "anteriores" | "todas"): Promise<AplicacaoAberta[]> {
   const supabase = await createServerClient();
   const base = supabase
     .from("aplicacao_cbuq")
-    .select("id, data_aplicacao, trecho_id, motivo_aplicacao, espessura_mm, quantidade_t, camada_pavimento, criado_por, trecho:trecho(rodovia, km_inicial, km_final)")
+    .select("id, data_aplicacao, criado_em, trecho_id, motivo_aplicacao, espessura_mm, quantidade_t, camada_pavimento, criado_por, trecho:trecho(rodovia, km_inicial, km_final)")
     .eq("obra_id", obraId)
     .eq("por_descarga", true)
     .is("fechada_em", null)
     .is("excluido_em", null)
     .in("status", ["rascunho", "em_execucao"]);
-  const { data, error } = await (modo === "dia" ? base.eq("data_aplicacao", dia) : base.lt("data_aplicacao", dia))
-    .order("data_aplicacao")
-    .order("criado_em");
+  const filtrada = modo === "todas" ? base : modo === "dia" ? base.eq("data_aplicacao", dia) : base.lt("data_aplicacao", dia);
+  const { data, error } = await filtrada.order("data_aplicacao").order("criado_em");
   if (error) {
     logger.warn({ err: error }, `[descarga.listAbertasPorDescarga:${modo}]`);
     return [];
   }
   type Bruta = {
-    id: string; data_aplicacao: string; trecho_id: string; motivo_aplicacao: string; espessura_mm: number | string;
+    id: string; data_aplicacao: string; criado_em: string; trecho_id: string; motivo_aplicacao: string; espessura_mm: number | string;
     quantidade_t: number | string; camada_pavimento: string | null; criado_por: string | null; trecho: Um<{ rodovia: string; km_inicial: number | string; km_final: number | string | null }>;
   };
   return ((data ?? []) as Bruta[]).map((a) => {
@@ -401,7 +400,8 @@ async function listAbertasPorDescarga(obraId: string, dia: string, modo: "dia" |
       quantidadeT: Number(a.quantidade_t),
       camada: a.camada_pavimento,
       criadoPor: a.criado_por,
-      ...(modo === "anteriores" ? { data: a.data_aplicacao } : {}),
+      data: a.data_aplicacao,
+      abertaEm: a.criado_em,
     };
   });
 }
@@ -409,6 +409,11 @@ async function listAbertasPorDescarga(obraId: string, dia: string, modo: "dia" |
 /** Aplicações abertas HOJE (dia de Brasília, passado pelo chamador) na obra, abertas pela descarga. */
 export async function listAplicacoesAbertas(obraId: string, dia: string): Promise<AplicacaoAberta[]> {
   return listAbertasPorDescarga(obraId, dia, "dia");
+}
+
+/** Fatia 4 (DECISÃO-223): TODAS as abertas pela descarga na obra, de qualquer dia (aviso de aplicação esquecida do gestor). */
+export async function listAplicacoesAbertasDaObra(obraId: string): Promise<AplicacaoAberta[]> {
+  return listAbertasPorDescarga(obraId, "", "todas");
 }
 
 /** Fatia 2: trecho, motivo e espessura da última aplicação que este apontador abriu pela descarga (aberta ou não). */

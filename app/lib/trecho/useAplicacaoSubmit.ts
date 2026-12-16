@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   createAplicacaoAction,
   type CreateAplicacaoState,
 } from "@/app/(operacao)/aplicacoes/actions";
-import { buildAplicacaoOp } from "@/lib/offline/queue";
+import { buildAplicacaoOp, uuid } from "@/lib/offline/queue";
 import { enqueueOfflineOp, isNetworkError, isOffline } from "@/lib/offline/submit";
 import type { AplicacaoFormValues } from "./aplicacao/schema";
 
@@ -61,9 +61,31 @@ export function useAplicacaoSubmit(): UseAplicacaoSubmitResult {
   const [pending, setPending] = useState(false);
   const [state, setState] = useState<CreateAplicacaoState>(null);
   const [queuedOffline, setQueuedOffline] = useState(false);
+  // 0199 (DECISÃO-231): identificador do envio, gerado no aparelho. Vale para este cadastro até gravar (servidor ou fila):
+  // tentar de novo depois de falha reaproveita o identificador, e o banco devolve a mesma aplicação se a primeira gravou.
+  const envioIdRef = useRef<string | null>(null);
+  // Trava contra toque duplo no mesmo ciclo (`pending` só vale no desenho seguinte): o segundo toque recebe o resultado do primeiro.
+  const emAndamento = useRef<Promise<AplicacaoSubmitOutcome> | null>(null);
 
-  async function submit(values: AplicacaoFormValues): Promise<AplicacaoSubmitOutcome> {
+  function submit(values: AplicacaoFormValues): Promise<AplicacaoSubmitOutcome> {
+    if (emAndamento.current) return emAndamento.current;
+    const p = enviar(values)
+      .then((o) => {
+        // Gravou (servidor ou fila): o próximo cadastro é outro envio. Falhou: o identificador fica para a nova tentativa.
+        if (o.outcome !== "failed") envioIdRef.current = null;
+        return o;
+      })
+      .finally(() => {
+        emAndamento.current = null;
+      });
+    emAndamento.current = p;
+    return p;
+  }
+
+  async function enviar(values: AplicacaoFormValues): Promise<AplicacaoSubmitOutcome> {
     const fd = buildAplicacaoFormData(values);
+    envioIdRef.current ??= uuid();
+    fd.append("envio_id", envioIdRef.current);
     setPending(true);
     try {
       if (isOffline()) {
@@ -101,6 +123,7 @@ export function useAplicacaoSubmit(): UseAplicacaoSubmitResult {
   }
 
   function resetState() {
+    envioIdRef.current = null; // "Limpar": é outro cadastro
     setState(null);
     setQueuedOffline(false);
   }

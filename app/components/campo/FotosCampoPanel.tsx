@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { uuid } from "@/lib/offline/queue";
 import { useRouter } from "next/navigation";
 import { Dropzone } from "@/components/ui/Dropzone";
 import { useOfflineQueue } from "@/lib/offline/useOfflineQueue";
@@ -65,29 +66,46 @@ export function FotosCampoPanel({
   const [erro, setErro] = useState<string | null>(null);
   const [okMsg, setOkMsg] = useState<string | null>(null);
 
+  // 0199 (DECISÃO-231): identificador de envio por arquivo escolhido (não pelo conteúdo: duas fotos iguais escolhidas de
+  // propósito são dois envios). Reenviar o MESMO arquivo depois de falha reaproveita o identificador.
+  const enviosRef = useRef(new WeakMap<File, string>());
+  // Trava contra toque duplo no mesmo ciclo (`pending` só vale no desenho seguinte).
+  const enviandoRef = useRef(false);
+
   async function enviar(files: File[]) {
-    if (files.length === 0) return;
+    if (files.length === 0 || enviandoRef.current) return;
+    enviandoRef.current = true;
     setPending(true);
     setErro(null);
     setOkMsg(null);
     try {
+      let falhou = false;
       for (const file of files) {
         const fd = new FormData();
         fd.set(fieldName, entidadeId);
         fd.set("foto", file);
+        let envio = enviosRef.current.get(file);
+        if (!envio) {
+          envio = uuid();
+          enviosRef.current.set(file, envio);
+        }
+        fd.set("envio_id", envio);
         const result = await action(null, fd);
         if (!result?.ok) {
           setErro(result && !result.ok && result.error ? result.error : "Falha no upload.");
+          falhou = true;
           break;
         }
+        enviosRef.current.delete(file);
       }
-      if (!erro) {
+      if (!falhou) {
         setOkMsg("Foto(s) anexada(s).");
         router.refresh();
       }
     } catch (err) {
       if (!avisarSeSessaoExpirada(err)) setErro("Falha de rede no upload.");
     } finally {
+      enviandoRef.current = false;
       setPending(false);
     }
   }

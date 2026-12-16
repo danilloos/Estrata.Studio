@@ -20,7 +20,7 @@ vi.mock("@/lib/supabase-server", () => ({ createServerClient: async () => ({ fro
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("server-only", () => ({}));
 
-import { listAplicacoesAbertas, ultimoUsoDoApontador } from "../queries";
+import { listAplicacoesAbertas, listAplicacoesAbertasDaObra, listAplicacoesParaFechar, ultimoUsoDoApontador } from "../queries";
 
 beforeEach(() => {
   h.chamadas.length = 0;
@@ -41,6 +41,39 @@ describe("listAplicacoesAbertas", () => {
     expect(select).toMatch(/camada_pavimento/);
     expect(select).toMatch(/criado_por/);
     expect(r[0]).toMatchObject({ id: "a1", camada: "Binder", criadoPor: "u1", espessuraMm: 45, quantidadeT: 18 });
+  });
+
+  it("fatia 4: pede o momento da abertura (criado_em) e a data, nas abertas de hoje e nas de dias anteriores", async () => {
+    h.resposta = {
+      data: [{
+        id: "a1", data_aplicacao: "2026-12-15", criado_em: "2026-12-15T23:10:00+00:00", trecho_id: "t1", motivo_aplicacao: "reforco",
+        espessura_mm: 45, quantidade_t: 18, camada_pavimento: null, criado_por: "u1", trecho: null,
+      }],
+      error: null,
+    };
+    const hoje = await listAplicacoesAbertas("obra-1", "2026-12-16");
+    expect(h.chamadas.find(([n]) => n === "select")![1][0] as string).toMatch(/criado_em/);
+    expect(hoje[0]).toMatchObject({ data: "2026-12-15", abertaEm: "2026-12-15T23:10:00+00:00" });
+    h.chamadas.length = 0;
+    const antes = await listAplicacoesParaFechar("obra-1", "2026-12-16");
+    expect(antes[0]).toMatchObject({ data: "2026-12-15", abertaEm: "2026-12-15T23:10:00+00:00" });
+  });
+
+  it("fatia 4: todas as abertas da obra (sem filtro de dia) para o aviso do gestor", async () => {
+    h.resposta = {
+      data: [{
+        id: "a1", data_aplicacao: "2026-12-10", criado_em: "2026-12-10T10:00:00+00:00", trecho_id: "t1", motivo_aplicacao: "reforco",
+        espessura_mm: 45, quantidade_t: 3, camada_pavimento: null, criado_por: "u1", trecho: { rodovia: "BR-116", km_inicial: 410, km_final: 420 },
+      }],
+      error: null,
+    };
+    const r = await listAplicacoesAbertasDaObra("obra-1");
+    const eqs = h.chamadas.filter(([n]) => n === "eq").map(([, a]) => a);
+    expect(eqs).toContainEqual(["obra_id", "obra-1"]);
+    expect(eqs).toContainEqual(["por_descarga", true]);
+    expect(h.chamadas.some(([n]) => n === "lt" || n === "gte" || n === "lte")).toBe(false);
+    expect(eqs.some(([c]) => c === "data_aplicacao")).toBe(false);
+    expect(r[0]).toMatchObject({ id: "a1", data: "2026-12-10", abertaEm: "2026-12-10T10:00:00+00:00", trecho: "BR-116 km 410+000" });
   });
 
   it("camada vazia vira nulo", async () => {
