@@ -17,6 +17,7 @@
 import { z, msgTipo } from "@/lib/zod";
 import { formatDecimal } from "../format";
 import { tryEvaluate } from "./_safe_eval";
+import { limiteMaxPctConfigurado } from "../limite_status";
 import { avaliarNumero, limitesDe } from "./_faixas";
 import { FICHA_CATALOG } from "./index";
 import type {
@@ -304,6 +305,12 @@ export function calcularLinhasLog(
       const valor = tryEvaluate(coluna.formula_expr, ctx);
       resultado[coluna.name] = valor;
       ctx[coluna.name] = valor;
+      if (coluna.limite_expr) {
+        const lim = tryEvaluate(coluna.limite_expr, ctx);
+        if (typeof lim !== "string" && !limiteMaxPctConfigurado(lim)) {
+          resultado[`${coluna.name}__sem_limite`] = true;
+        }
+      }
     }
     return resultado;
   });

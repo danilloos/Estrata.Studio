@@ -201,7 +201,8 @@ export async function abrirFichaAction(input: {
     contrato: "A definir",
     data_coleta: hoje,
     data_ensaio: hoje,
-    atributos: {},
+    // A grade lê o campo "Obra" de atributos (não da coluna `obra`): sem isto ele abria vazio.
+    atributos: spec.atributos.some((c) => c.name === "obra") ? { obra: obra.nome } : {},
     resultado_bruto: {},
     etapa_obra_id: etapaObraId,
     comentario_etapa: comentarioEtapa,
