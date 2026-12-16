@@ -1,0 +1,157 @@
+import { expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { ARQUIVO_ANA, SENHA, unico } from "./ambiente";
+import { linkDoConvite } from "./correio";
+import { ativarConta, entrar, novoContexto, type Sessao } from "./sessao";
+
+export type Cliente = { nome: string; slug: string; adminNome: string; adminEmail: string };
+
+/** Contexto já logado como a administradora da plataforma (sessão guardada no preparo). */
+export async function comoAna(browser: Browser): Promise<Sessao> {
+  const ctx = await novoContexto(browser, { storageState: ARQUIVO_ANA });
+  return { ctx, page: await ctx.newPage() };
+}
+
+/** Cria um cliente novo (concessão) pela tela da plataforma, com um administrador que já entra. Devolve o login dele. */
+export async function criarClienteComAdmin(browser: Browser, ana: Page, rotulo: string): Promise<Cliente & Sessao & { projeto: string }> {
+  const id = unico(rotulo);
+  const cliente: Cliente = {
+    nome: `Cliente ${id}`,
+    slug: `c-${id}`.toLowerCase(),
+    adminNome: `Admin ${id}`,
+    adminEmail: `admin.${id}@exemplo.com.br`.toLowerCase(),
+  };
+  await ana.goto("/admin/clientes");
+  await ana.getByRole("button", { name: "+ Nova concessão" }).click();
+  const painel = ana.getByRole("dialog");
+  await painel.getByLabel("Nome", { exact: true }).fill(cliente.nome);
+  await painel.getByLabel("Slug", { exact: true }).fill(cliente.slug);
+  await painel.getByLabel("Nome do administrador da empresa").fill(cliente.adminNome);
+  await painel.getByLabel("E-mail do administrador da empresa").fill(cliente.adminEmail);
+  await painel.getByRole("button", { name: "Criar cliente e enviar convite" }).click();
+  await expect(ana.getByText(cliente.nome).first(), `Esperava o cliente ${cliente.nome} na lista depois de criar.`).toBeVisible();
+  await ativarConta(browser, await linkDoConvite(cliente.adminEmail));
+  const sessao = await entrar(browser, cliente.adminEmail);
+  const projeto = `Projeto ${id}`;
+  await criarProjeto(sessao.page, projeto);
+  return { ...cliente, ...sessao, projeto };
+}
+
+/** Cria um projeto (concessão rodoviária) do cliente. */
+export async function criarProjeto(admin: Page, nome: string): Promise<void> {
+  await admin.goto("/admin/projetos");
+  await admin.getByRole("button", { name: "+ Novo projeto" }).click();
+  const painel = admin.getByRole("dialog");
+  await painel.getByLabel("Nome", { exact: true }).fill(nome);
+  await painel.getByRole("button", { name: /^Criar/ }).click();
+  await expect(admin.getByRole("cell", { name: nome }), `Esperava o projeto ${nome} na lista depois de criar.`).toBeVisible();
+}
+
+/** Cria uma obra e entra nela (várias telas só abrem com uma obra ativa). */
+export async function criarObraEEntrar(admin: Page, nome: string, codigo: string): Promise<void> {
+  await admin.goto("/admin/obras");
+  await admin.getByRole("button", { name: "+ Nova obra" }).click();
+  const painel = admin.getByRole("dialog");
+  await painel.getByLabel("Nome", { exact: true }).fill(nome);
+  await painel.getByLabel("Código", { exact: true }).fill(codigo);
+  await painel.getByRole("button", { name: "Criar obra" }).click();
+  await expect(admin.getByRole("cell", { name: nome }), `Esperava a obra ${nome} na lista depois de criar.`).toBeVisible();
+  await entrarNaObra(admin, nome);
+}
+
+export async function entrarNaObra(page: Page, nome: string): Promise<void> {
+  await page.goto("/obras");
+  await page.getByRole("button", { name: `Entrar na obra ${nome}` }).click();
+  await expect(page, `Esperava entrar na obra ${nome} e chegar na visão geral.`).toHaveURL(/\/home/);
+}
+
+/** Administrador do cliente convida alguém pela tela, a pessoa ativa a conta pelo link do correio e entra. */
+export async function convidarEAtivar(
+  browser: Browser,
+  admin: Page,
+  opcoes: { rotulo: string; papel?: string; entrar?: boolean },
+): Promise<{ nome: string; email: string; sessao?: Sessao }> {
+  const id = unico(opcoes.rotulo);
+  const nome = `Pessoa ${id}`;
+  const email = `${opcoes.rotulo}.${id}@exemplo.com.br`.toLowerCase();
+  await convidar(admin, nome, email, opcoes.papel);
+  await ativarConta(browser, await linkDoConvite(email));
+  const sessao = opcoes.entrar ? await entrar(browser, email) : undefined;
+  return { nome, email, sessao };
+}
+
+/** Só convida (deixa o convite pendente). */
+export async function convidar(admin: Page, nome: string, email: string, papel?: string): Promise<void> {
+  await admin.goto("/admin/usuarios");
+  await admin.getByRole("button", { name: "+ Convidar usuário" }).click();
+  const painel = admin.getByRole("dialog");
+  await painel.getByLabel("Nome", { exact: true }).fill(nome);
+  await painel.getByLabel("E-mail", { exact: true }).fill(email);
+  if (papel) await painel.locator("select").nth(1).selectOption({ label: papel });
+  await painel.getByRole("button", { name: "Enviar convite" }).click();
+  await expect(admin.getByRole("cell", { name: email }), `Esperava ${email} na lista de usuários depois do convite.`).toBeVisible();
+}
+
+/** Abre a ficha do usuário (lista de usuários, linha do e-mail). */
+export async function abrirUsuario(admin: Page, email: string): Promise<void> {
+  await admin.goto("/admin/usuarios");
+  await admin.locator("tr", { hasText: email }).click();
+  await expect(admin, `Esperava abrir a ficha de ${email}.`).toHaveURL(/\/admin\/usuarios\/[0-9a-f-]{36}/);
+}
+
+/** Marca ou desmarca "Administrador deste cliente" e salva. Devolve a mensagem que a tela mostrou ("Salvo." ou a recusa). */
+export async function definirAdministrador(admin: Page, ligado: boolean): Promise<string> {
+  const caixa = admin.getByLabel("Administrador deste cliente");
+  if (ligado) await caixa.check();
+  else await caixa.uncheck();
+  await admin.getByRole("button", { name: "Salvar", exact: true }).click();
+  const resultado = admin.getByText("Salvo.").or(admin.locator("form p.text-status-block-text").first());
+  await expect(resultado.first()).toBeVisible();
+  return (await resultado.first().innerText()).trim();
+}
+
+/** Faz uma pessoa já ativa virar administradora do cliente (quem age já é administrador, ou é a plataforma assumindo). */
+export async function promover(admin: Page, email: string): Promise<void> {
+  await abrirUsuario(admin, email);
+  const msg = await definirAdministrador(admin, true);
+  expect(msg, `Esperava promover ${email} a administrador ("Salvo."), e a tela disse: ${msg}`).toBe("Salvo.");
+}
+
+/** A frase única de recusa do último administrador que entra; `final` é o ato ("bloquear o acesso", etc.). */
+export function fraseUltimoAdmin(final: string): RegExp {
+  return new RegExp(
+    `Este é o último administrador que consegue entrar neste cliente\\. Promova outra pessoa a administrador, ou libere/reenvie o convite de quem já é, antes de ${final}\\. Nada foi alterado\\.`,
+  );
+}
+
+/** Abre o diálogo de bloqueio na ficha do usuário (já aberta), digita o motivo e confirma. Não espera o resultado. */
+export async function bloquearComMotivo(admin: Page, motivo: string): Promise<void> {
+  await admin.getByRole("button", { name: "Bloquear acesso" }).click();
+  const dialogo = admin.getByRole("dialog");
+  await dialogo.locator("textarea").fill(motivo);
+  await dialogo.getByRole("button", { name: "Bloquear acesso" }).click();
+}
+
+/** Cancela a própria conta pelo perfil (entra na obra antes, porque o perfil só abre com obra ativa). Não espera o resultado. */
+export async function cancelarMinhaConta(page: Page, obra: string): Promise<void> {
+  await entrarNaObra(page, obra);
+  await page.goto("/perfil");
+  await page.getByLabel("Senha atual").last().fill(SENHA);
+  await page.getByRole("button", { name: "Cancelar conta", exact: true }).click();
+  const dialogo = page.getByRole("dialog");
+  await dialogo.locator("textarea").fill("CANCELAR");
+  await dialogo.getByRole("button", { name: "Cancelar minha conta" }).click();
+}
+
+/** A plataforma assume o cliente (pede motivo) e passa a operar nele. */
+export async function assumirCliente(ana: Page, nomeCliente: string): Promise<void> {
+  await ana.goto("/admin/usuarios");
+  await ana.getByRole("button", { name: /^Cliente: / }).click();
+  await ana.getByRole("menuitem", { name: nomeCliente }).click();
+  const dialogo = ana.getByRole("dialog");
+  await dialogo.getByLabel("Detalhe", { exact: false }).fill("roteiro automático de tela");
+  await dialogo.getByRole("button", { name: "Assumir cliente" }).click();
+  await expect(ana.getByText(`Você está operando no cliente ${nomeCliente}`).first(), `Esperava operar como ${nomeCliente}.`).toBeVisible();
+}
+
+export { SENHA };
+export type { BrowserContext };

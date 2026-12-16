@@ -146,3 +146,47 @@ jobs:
         run: |
           set +o pipefail
           npm audit --omit=dev --json | node scripts/audit-gate.ts
+
+  roteiro-tela:
+    name: Roteiro de tela
+    # Sobe a pilha de servidor próprio (compose), cria a instalação e roda o roteiro de e2e/ num Chromium, como uma pessoa
+    # usaria a tela. Substitui o teste de tela feito à mão. Meta: até 15 minutos. Ainda NÃO é verificação obrigatória
+    # (isso é configuração do repositório). Só guarda artefato (relatório e capturas) quando falha.
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: e2e
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - name: Instalar o Playwright
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Subir a pilha e criar a instalação
+        run: bash scripts/pilha.sh subir
+      - name: Rodar o roteiro
+        run: |
+          E2E_LINK_ADMIN="$(cat .estado/link-admin.txt)" npx playwright test
+        env:
+          CI: "1"
+      - name: Guardar relatório e capturas (só em falha)
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: roteiro-tela-falha
+          path: |
+            e2e/playwright-report
+            e2e/resultado
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Registros da pilha (só em falha)
+        if: ${{ failure() }}
+        working-directory: deploy/servidor-proprio
+        run: docker compose ps && docker compose logs --tail 80 app auth rest

@@ -1,0 +1,17 @@
+{
+  "name": "estrata-e2e",
+  "private": true,
+  "description": "Roteiro automático de tela do Estrata.Studio (Playwright). Independente de app/.",
+  "type": "module",
+  "scripts": {
+    "preparar": "tsx preparar.ts",
+    "test": "playwright test",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "@playwright/test": "1.61.1",
+    "@types/node": "24.0.0",
+    "tsx": "4.20.3",
+    "typescript": "5.9.2"
+  }
+}
