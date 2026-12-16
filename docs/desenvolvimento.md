@@ -94,4 +94,4 @@ Causas comuns: filho de `flex` sem `min-w-0` (campo ao lado de botão), `select`
 3. PR com a descrição do que mudou e de como foi verificado (o modelo do GitHub traz a lista).
 4. O merge em `main` é feito pela mantenedora, depois da verificação automática verde.
 
-O GitHub roda as verificações em cada PR (`.github/workflows/verificacao.yml`): tipos, testes, build, suíte de acesso, testes do login e auditoria de dependências. Rode-as antes de enviar. Passo a passo para contribuir: `CONTRIBUTING.md`.
+O GitHub roda as verificações em cada PR (`.github/workflows/verificacao.yml`): tipos, testes, build, suíte de acesso, testes do login, auditoria de dependências e o roteiro automático de tela (`e2e/`, ainda não obrigatório). Rode-as antes de enviar. Passo a passo para contribuir: `CONTRIBUTING.md`.

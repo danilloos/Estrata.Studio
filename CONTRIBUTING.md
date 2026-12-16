@@ -52,7 +52,7 @@ Em Windows e macOS (Docker Desktop) os scripts de `app/package.json` fazem o mes
 
 Se você mexeu em `db/tools/migrate.sh`, rode também `db/tests/migrate_registro_test.sh` (instruções no cabeçalho do arquivo). Se mexeu no comando da primeira empresa, rode `db/tests/instalacao_primeira_test.sh` (cabeçalho do arquivo).
 
-Quando a mudança aparece na tela, abra-a no navegador, no celular e no computador, contra um banco de desenvolvimento. Não aponte o ambiente local para um banco de produção.
+Quando a mudança aparece na tela, abra-a no navegador, no celular e no computador, contra um banco de desenvolvimento. Não aponte o ambiente local para um banco de produção. O GitHub também roda o **roteiro automático de tela** (job "Roteiro de tela", Playwright, pasta [`e2e/`](e2e/README.md)); para rodá-lo na sua máquina, siga o `e2e/README.md`.
 
 ## Teste primeiro
 
