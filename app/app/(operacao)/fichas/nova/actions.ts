@@ -202,7 +202,11 @@ export async function abrirFichaAction(input: {
     data_coleta: hoje,
     data_ensaio: hoje,
     // A grade lê o campo "Obra" de atributos (não da coluna `obra`): sem isto ele abria vazio.
-    atributos: spec.atributos.some((c) => c.name === "obra") ? { obra: obra.nome } : {},
+    // Data de coleta: mesmo caminho, com "hoje" no fuso da operação (hojeLocal).
+    atributos: {
+      ...(spec.atributos.some((c) => c.name === "obra") ? { obra: obra.nome } : {}),
+      ...(spec.atributos.some((c) => c.name === "data_coleta") ? { data_coleta: hoje } : {}),
+    },
     resultado_bruto: {},
     etapa_obra_id: etapaObraId,
     comentario_etapa: comentarioEtapa,

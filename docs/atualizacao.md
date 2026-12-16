@@ -6,8 +6,8 @@ O banco muda por **migrations numeradas** (`db/migrations/`). O aplicativo e o s
 
 ## 1. Antes de começar
 
-1. Leia o [`CHANGELOG.md`](../CHANGELOG.md): procure variáveis novas, mudanças que exigem ação e migrations novas.
-2. Faça o backup do banco, dos arquivos e do `.env` ([`backup.md`](backup.md), seção 2). Não pule este passo quando há migration nova.
+1. Leia o [`CHANGELOG.md`](../CHANGELOG.md): procure variáveis novas, mudanças que exigem ação (marcadas com "AÇÃO DO INSTALADOR") e migrations novas.
+2. Faça o backup do banco e dos arquivos. Use o script cifrado ([`backup.md`](backup.md), seção 5), que não leva o `.env`; guarde o `.env` à parte. A cópia manual da seção 2 do mesmo guia também serve, mas não é cifrada. Não pule este passo quando há migration nova.
 3. Confira se há variável nova em [`configuracao.md`](configuracao.md) que a sua instalação ainda não define.
 
 ## 2. Servidor próprio (`deploy/servidor-proprio/`)
@@ -20,7 +20,7 @@ Os comandos rodam em `deploy/servidor-proprio/`.
    git pull
    ```
 
-2. Veja o que o banco aplicaria, sem aplicar. O comando usa o serviço `migrar` da própria pilha, que já tem a rede, o código das migrations e as senhas:
+2. Veja o que o banco aplicaria, sem aplicar. O serviço `migrar` lê as migrations da **pasta do clone**, não de uma imagem. Por isso este passo vem **depois** do `git pull`: antes dele o comando só veria o código velho. O comando usa o serviço `migrar` da própria pilha, que já tem a rede, o código das migrations e as senhas:
 
    ```bash
    docker compose run --rm --no-deps --entrypoint bash migrar -c \
@@ -37,6 +37,8 @@ Os comandos rodam em `deploy/servidor-proprio/`.
 
    Se você usa o servidor de e-mail de teste, acrescente `--profile correio`.
 
+   **Tempo de parada.** No ensaio, numa instalação pequena, o `up -d --build` levou de 1 min 12 s a 1 min 20 s. O aplicativo ficou saudável cerca de 20 a 30 s depois do fim do comando. Conte então com **cerca de 2 minutos** de indisponibilidade. A primeira construção de uma versão com muitas mudanças, ou numa máquina sem cache, leva mais. Avise os usuários e escolha uma hora sem uso. Se a cópia de segurança do passo 2 da seção 1 também parar o sistema, some o tempo dela ([`backup.md`](backup.md), seção 5: de 26 s a 52 s no ensaio).
+
 4. Confira.
 
    ```bash
@@ -45,6 +47,14 @@ Os comandos rodam em `deploy/servidor-proprio/`.
    ```
 
    Esperado: serviços `healthy` e `{"ok":true,"db":"up",...}`.
+
+   Confira também a versão do banco. A última versão registrada deve ser a da última migration da pasta `db/migrations/`:
+
+   ```bash
+   docker compose exec -T db psql -U postgres -d "${POSTGRES_DB:-estrata}" -tA -c "select max(version) from supabase_migrations.schema_migrations"
+   ```
+
+   Este comando ainda não prova que as telas funcionam. Confira o passo 5 e abra uma tela que a versão nova mudou ([`CHANGELOG.md`](../CHANGELOG.md) diz quais).
 
 5. Confira se o serviço de dados (PostgREST) enxergou o esquema novo. O `/api/health` **não** pega isto: ele só testa o banco.
 
@@ -124,6 +134,15 @@ Detalhes do funcionamento do script e do teste que o cobre: [`banco.md`](banco.m
 1. Não rode a migration de novo às cegas. Leia a mensagem do script.
 2. Se a migration falhou, ela não deixou rastro no banco (transação única). Corrija a causa e repita.
 3. Se o aplicativo novo não sobe, não há como desfazer a migration. Restaure o backup ([`backup.md`](backup.md), seção 3) e volte ao código anterior (`git checkout` da versão anterior e `docker compose up -d --build`).
+
+Se a versão nova não trouxe nenhuma migration (o `--dry-run` do passo 2 disse "0 migration(s)") e só o código deu problema, **não precisa restaurar o banco**. Volte o código e reconstrua:
+
+```bash
+git checkout <versão anterior>
+docker compose up -d --build
+```
+
+Este caminho não foi exercitado no ensaio. Se você reconstruir `app` com outro `APP_URL` no `.env`, o endereço antigo continua gravado na imagem até o `--build`.
 
 ## 6. O que este guia não cobre
 

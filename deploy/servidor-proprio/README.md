@@ -16,7 +16,7 @@ Tudo num servidor da empresa, sem conta em fornecedor: banco, login, API de dado
 | `migrar`, `migrar_login`, `arquivos_init` | rodam uma vez e terminam | nenhuma |
 | `ferramentas` | linha de comando (primeira empresa), perfil opcional | nenhuma |
 
-Requisitos: Docker com o plugin Compose, 4 GB de memória livre, 10 GB de disco, e o repositório clonado.
+Requisitos: Docker com o plugin Compose, 4 GB de memória livre, 15 GB de disco, e o repositório clonado. A lista completa do que a TI providencia: [`docs/requisitos-servidor.md`](../../docs/requisitos-servidor.md).
 
 ## Primeira execução, passo a passo
 
