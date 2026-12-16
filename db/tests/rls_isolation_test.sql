@@ -20143,6 +20143,137 @@ exception when others then
 end $$;
 delete from public.auditoria where entidade_tipo = 'obra';
 
+-- ===== 0199: envio único (aplicação cadastrada e foto anexada não gravam em dobro) ==========
+-- Identificador gerado no aparelho: aplicação = `aplicacao_cbuq.id`; foto = `anexo.id` (ambos chave primária).
+-- Atores: a0300 (operador da obra A1), a0504 (gestor da obra A2, mesmo cliente), b0200 (admin de OUTRO cliente).
+create function pg_temp.u199_payload(p_trecho uuid, p_app uuid, p_obra uuid default '00000000-0000-0000-0000-00000000a100') returns jsonb language sql as $$
+  select jsonb_build_object(
+    'obra_id', p_obra,
+    'trecho', jsonb_build_object('id', p_trecho, 'rodovia', 'SP-199', 'km_inicial', 5, 'km_final', 6, 'sentido', 'crescente',
+                                 'pista', 'principal', 'faixa', 'faixa_a', 'latitude', -22.5, 'longitude', -46.6),
+    'aplicacao', jsonb_build_object('id', p_app, 'lote_id', '', 'usina_id', '', 'data_aplicacao', '2031-06-10',
+                                    'motivo_aplicacao', 'manutencao_corretiva', 'espessura_mm', 50, 'area_m2', 1000,
+                                    'quantidade_t', 120, 'temperatura_c', 145.5, 'observacao', '')) $$;
+grant execute on function pg_temp.u199_payload(uuid, uuid, uuid) to public;
+
+-- C890 — o mesmo identificador duas vezes = uma aplicação e um trecho; o segundo envio devolve a MESMA aplicação, sem erro.
+do $$
+declare caso constant text := 'C890_0199_mesmo_identificador_duas_vezes_grava_uma_vez';
+  v_p jsonb := pg_temp.u199_payload('00000000-0000-0000-0000-00000199aa01', '00000000-0000-0000-0000-00000199bb01');
+  v_r1 jsonb; v_r2 jsonb; v_r3 jsonb; v_n int; v_t int;
+begin
+  set local role authenticated;
+  perform set_config('request.jwt.claims', '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0300","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}', true);
+  v_r1 := public.fn_sync_aplicacao_cbuq(v_p);
+  -- reenvio com outro identificador de trecho (o servidor gera um a cada tentativa online): nenhum trecho novo
+  v_r2 := public.fn_sync_aplicacao_cbuq(pg_temp.u199_payload('00000000-0000-0000-0000-00000199aa09', '00000000-0000-0000-0000-00000199bb01'));
+  v_r3 := public.fn_sync_aplicacao_cbuq(v_p);
+  select count(*) into v_n from public.aplicacao_cbuq where id = '00000000-0000-0000-0000-00000199bb01';
+  select count(*) into v_t from public.trecho where id in ('00000000-0000-0000-0000-00000199aa01', '00000000-0000-0000-0000-00000199aa09');
+  reset role;
+  insert into _test_results values (caso,
+    case when v_r1->>'aplicacaoId' = '00000000-0000-0000-0000-00000199bb01' and v_r2->>'aplicacaoId' = v_r1->>'aplicacaoId'
+      and v_r3->>'aplicacaoId' = v_r1->>'aplicacaoId' and (v_r1->>'inserted')::boolean and not (v_r2->>'inserted')::boolean
+      and not (v_r3->>'inserted')::boolean and v_n = 1 and v_t = 1 then 'PASS' else 'FAIL' end,
+    format('aplicações=%s trechos=%s mesma_aplicação=%s inserted=%s/%s/%s (esperado 1, 1, true, true/false/false)',
+      v_n, v_t, v_r2->>'aplicacaoId' = v_r1->>'aplicacaoId', v_r1->>'inserted', v_r2->>'inserted', v_r3->>'inserted'));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
+-- C891 — identificadores diferentes = duas aplicações (cadastro legítimo de dois trechos iguais não é absorvido).
+do $$
+declare caso constant text := 'C891_0199_identificadores_diferentes_gravam_duas';
+  v_n int;
+begin
+  set local role authenticated;
+  perform set_config('request.jwt.claims', '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0300","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}', true);
+  perform public.fn_sync_aplicacao_cbuq(pg_temp.u199_payload('00000000-0000-0000-0000-00000199aa11', '00000000-0000-0000-0000-00000199bb11'));
+  perform public.fn_sync_aplicacao_cbuq(pg_temp.u199_payload('00000000-0000-0000-0000-00000199aa12', '00000000-0000-0000-0000-00000199bb12'));
+  select count(*) into v_n from public.aplicacao_cbuq where id in ('00000000-0000-0000-0000-00000199bb11', '00000000-0000-0000-0000-00000199bb12');
+  reset role;
+  insert into _test_results values (caso, case when v_n = 2 then 'PASS' else 'FAIL' end, format('aplicações=%s (esperado 2)', v_n));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
+-- C892 — outro cliente e outra obra: não enxergam a aplicação, e o mesmo identificador NÃO é aceito como reenvio deles
+-- (recusa; a aplicação do A1 segue única e sem mudar de obra).
+do $$
+declare caso constant text := 'C892_0199_outro_cliente_e_outra_obra_nao_colidem_nem_enxergam';
+  v_ve_b int; v_ve_a2 int; v_b text; v_a2 text; v_n int; v_obra uuid;
+begin
+  set local role authenticated;
+  perform set_config('request.jwt.claims', '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000b0200","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000b2"}}', true);
+  select count(*) into v_ve_b from public.aplicacao_cbuq where id = '00000000-0000-0000-0000-00000199bb01';
+  v_b := pg_temp.f8_try(format('select public.fn_sync_aplicacao_cbuq(%L::jsonb)',
+    pg_temp.u199_payload('00000000-0000-0000-0000-00000199aa21', '00000000-0000-0000-0000-00000199bb01', '00000000-0000-0000-0000-00000000b200')));
+  perform set_config('request.jwt.claims', '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0504","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}', true);
+  select count(*) into v_ve_a2 from public.aplicacao_cbuq where id = '00000000-0000-0000-0000-00000199bb01';
+  v_a2 := pg_temp.f8_try(format('select public.fn_sync_aplicacao_cbuq(%L::jsonb)',
+    pg_temp.u199_payload('00000000-0000-0000-0000-00000199aa22', '00000000-0000-0000-0000-00000199bb01', '00000000-0000-0000-0000-00000000a200')));
+  reset role;
+  select count(*), min(obra_id::text)::uuid into v_n, v_obra from public.aplicacao_cbuq where id = '00000000-0000-0000-0000-00000199bb01';
+  insert into _test_results values (caso,
+    case when v_ve_b = 0 and v_ve_a2 = 0 and v_b <> 'ok' and v_a2 <> 'ok' and v_n = 1 and v_obra = '00000000-0000-0000-0000-00000000a100' then 'PASS' else 'FAIL' end,
+    format('b_ve=%s a2_ve=%s b_envia=%s a2_envia=%s linhas=%s obra=%s (esperado 0, 0, recusa, recusa, 1, a100)', v_ve_b, v_ve_a2, v_b, v_a2, v_n, v_obra));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
+-- C893 — quem enxerga as duas obras (aqui: dono do banco, sem RLS, com as claims do operador) e reenvia o identificador da A1
+-- com obra_id da A2: recusa 23505, não vira "reenvio".
+do $$
+declare caso constant text := 'C893_0199_identificador_de_outra_obra_nao_e_reenvio';
+  v_r text;
+begin
+  perform set_config('request.jwt.claims', '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0300","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}', true);
+  v_r := pg_temp.f8_try(format('select public.fn_sync_aplicacao_cbuq(%L::jsonb)',
+    pg_temp.u199_payload('00000000-0000-0000-0000-00000199aa31', '00000000-0000-0000-0000-00000199bb01', '00000000-0000-0000-0000-00000000a200')));
+  insert into _test_results values (caso, case when v_r = '23505' then 'PASS' else 'FAIL' end, format('sqlstate=%s (esperado 23505)', v_r));
+exception when others then
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset request.jwt.claims;
+
+-- C894 — foto: o mesmo identificador duas vezes = uma linha (a chave primária recusa a segunda, 23505); dois diferentes = duas;
+-- outro cliente não enxerga a foto.
+do $$
+declare caso constant text := 'C894_0199_foto_mesmo_identificador_uma_linha';
+  c_ap constant uuid := '00000000-0000-0000-0000-00000199bb01';
+  v_seg text; v_n1 int; v_n2 int; v_ve_b int;
+begin
+  set local role authenticated;
+  perform set_config('request.jwt.claims', '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0300","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}', true);
+  insert into public.anexo (id, tenant_id, obra_id, entidade_tipo, entidade_id, storage_key, nome_arquivo, mime, tamanho_bytes, criado_por)
+    values ('00000000-0000-0000-0000-00000199cc01', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'aplicacao', c_ap,
+            'k/199/cc01-a.jpg', 'a.jpg', 'image/jpeg', 10, '00000000-0000-0000-0000-0000000a0300');
+  v_seg := pg_temp.f8_try(format($f$insert into public.anexo (id, tenant_id, obra_id, entidade_tipo, entidade_id, storage_key, nome_arquivo, mime, tamanho_bytes, criado_por)
+    values ('00000000-0000-0000-0000-00000199cc01', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'aplicacao', %L,
+            'k/199/cc01-a.jpg', 'a.jpg', 'image/jpeg', 10, '00000000-0000-0000-0000-0000000a0300')$f$, c_ap));
+  select count(*) into v_n1 from public.anexo where id = '00000000-0000-0000-0000-00000199cc01';
+  insert into public.anexo (id, tenant_id, obra_id, entidade_tipo, entidade_id, storage_key, nome_arquivo, mime, tamanho_bytes, criado_por)
+    values ('00000000-0000-0000-0000-00000199cc02', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'aplicacao', c_ap,
+            'k/199/cc02-a.jpg', 'a.jpg', 'image/jpeg', 10, '00000000-0000-0000-0000-0000000a0300');
+  select count(*) into v_n2 from public.anexo where entidade_id = c_ap and entidade_tipo = 'aplicacao';
+  perform set_config('request.jwt.claims', '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000b0200","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000b2"}}', true);
+  select count(*) into v_ve_b from public.anexo where entidade_id = c_ap;
+  reset role;
+  insert into _test_results values (caso,
+    case when v_seg = '23505' and v_n1 = 1 and v_n2 = 2 and v_ve_b = 0 then 'PASS' else 'FAIL' end,
+    format('segundo_envio=%s mesma_chave=%s fotos_da_aplicacao=%s outro_cliente_ve=%s (esperado 23505, 1, 2, 0)', v_seg, v_n1, v_n2, v_ve_b));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
 -- FIM-LEVA
 
 -- ----------------------------------------------------------------------------

@@ -28,8 +28,15 @@ function chain(table: string): Record<string, unknown> {
   return c;
 }
 
+// 0199: a gravação passa pela função do banco (`rpc`); o pacote enviado entra em `inserts` como { table: "rpc" }.
 vi.mock("@/lib/supabase-server", () => ({
-  createServerClient: async () => ({ from: (t: string) => chain(t) }),
+  createServerClient: async () => ({
+    from: (t: string) => chain(t),
+    rpc: (_fn: string, { p_payload }: { p_payload: Record<string, unknown> }) => {
+      h.inserts.push({ table: "rpc", payload: p_payload });
+      return Promise.resolve({ data: { inserted: true }, error: h.results.aplicacao_cbuq?.error ?? null });
+    },
+  }),
 }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ id: "u1" }) }));
 
@@ -70,6 +77,9 @@ function aplicacao(extra: Record<string, unknown> = {}) {
   };
 }
 
+// Aplicação do pacote enviado à função do banco ("" = sem período: o banco liga ao único aberto do mês).
+const aplicacaoGravada = () => (h.inserts[0].payload as { aplicacao: Record<string, unknown> }).aplicacao;
+
 function periodoRow(id: string, status: string, numero = 1) {
   return { id, mes_referencia: "2026-11-01", numero, status };
 }
@@ -87,9 +97,9 @@ describe("createAplicacao — período de medição", () => {
   it("único período aberto: grava com período nulo (o banco liga) e cria o trecho", async () => {
     h.results.periodo_medicao = { data: [periodoRow(P1, "aberto")], error: null };
     const r = await createAplicacao(OBRA, trecho, aplicacao());
-    expect(r.id).toBe("ap1");
-    expect(h.inserts.map((i) => i.table)).toEqual(["trecho", "aplicacao_cbuq"]);
-    expect(h.inserts[1].payload.periodo_medicao_id).toBeNull();
+    expect(r.id).toBeTruthy();
+    expect(h.inserts.map((i) => i.table)).toEqual(["rpc"]);
+    expect(aplicacaoGravada().periodo_medicao_id).toBe("");
   });
 
   it("recusa ANTES de criar o trecho quando o único período não está aberto", async () => {
@@ -116,15 +126,15 @@ describe("createAplicacao — período de medição", () => {
       error: null,
     };
     const r = await createAplicacao(OBRA, trecho, aplicacao({ periodo_medicao_id: P2 }));
-    expect(r.id).toBe("ap1");
-    expect(h.inserts[1].payload.periodo_medicao_id).toBe(P2);
+    expect(r.id).toBeTruthy();
+    expect(aplicacaoGravada().periodo_medicao_id).toBe(P2);
   });
 
   it("sem período no mês: segue e grava nulo", async () => {
     h.results.periodo_medicao = { data: [], error: null };
     const r = await createAplicacao(OBRA, trecho, aplicacao());
-    expect(r.id).toBe("ap1");
-    expect(h.inserts[1].payload.periodo_medicao_id).toBeNull();
+    expect(r.id).toBeTruthy();
+    expect(aplicacaoGravada().periodo_medicao_id).toBe("");
   });
 
   it.each([

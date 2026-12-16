@@ -26,6 +26,7 @@ import { parseAplicacaoRaw } from "@/lib/trecho/parse";
 import { fotoComMimeReal } from "@/lib/anexo/tipo";
 import type { AnexoUploadState } from "@/components/campo/FotosCampoPanel";
 import { fieldErrorsFirstOf } from "@/lib/form/field-errors";
+import { envioIdOuNada } from "@/lib/envio";
 
 /**
  * Server Action — criar Aplicação CBUQ (T-28).
@@ -116,7 +117,8 @@ export async function createAplicacaoAction(
   );
 
   // 5. Inserts
-  const result = await createAplicacao(obraId, trechoPayload, aplicacaoPayload);
+  // 0199: identificador do envio gerado no aparelho; o segundo envio igual devolve a mesma aplicação (sem erro).
+  const result = await createAplicacao(obraId, trechoPayload, aplicacaoPayload, envioIdOuNada(formData.get("envio_id")));
   if (result.error || !result.id) {
     return {
       ok: false,
@@ -163,7 +165,13 @@ export async function anexarFotoAction(
   const { attachAplicacaoFoto } = await import(
     "@/lib/trecho/aplicacao/queries"
   );
-  const result = await attachAplicacaoFoto({ aplicacaoId, obraId, file: foto.file });
+  // 0199: identificador do envio da foto (gerado no aparelho); o segundo envio igual devolve o mesmo anexo (sem erro).
+  const result = await attachAplicacaoFoto({
+    aplicacaoId,
+    obraId,
+    file: foto.file,
+    envioId: envioIdOuNada(formData.get("envio_id")),
+  });
   if (result.error || !result.id) {
     return { ok: false, error: result.error ?? "Falha no upload." };
   }

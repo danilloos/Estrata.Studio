@@ -92,6 +92,12 @@ export async function attachFoto(params: {
   bucket?: string;
   /** Mime já validado pelo conteúdo; sem ele vale o declarado pelo browser. */
   mime?: string;
+  /**
+   * 0199 (DECISÃO-231): identificador do envio, gerado no aparelho. Vira o `id` do anexo (chave primária) e entra no
+   * caminho do arquivo. O segundo envio do mesmo identificador devolve o mesmo anexo, sem subir arquivo nem inserir.
+   * Sem ele: comportamento de sempre (pilha de RAP e telas antigas).
+   */
+  envioId?: string;
 }): Promise<{ id?: string; error?: string }> {
   const supabase = await createServerClient();
   const user = await requireUser();
@@ -104,7 +110,24 @@ export async function attachFoto(params: {
     };
   }
 
-  const nome = `${Date.now()}-${params.file.name.replace(/[^\w.\-]/g, "_")}`;
+  const { envioId } = params;
+  const jaGravado = async (): Promise<string | null> => {
+    const { data: ja } = await supabase
+      .from("anexo")
+      .select("id")
+      .eq("id", envioId)
+      .eq("entidade_tipo", params.entidadeTipo)
+      .eq("entidade_id", params.entidadeId)
+      .maybeSingle();
+    return (ja?.id as string | undefined) ?? null;
+  };
+  if (envioId) {
+    const ja = await jaGravado();
+    if (ja) return { id: ja };
+  }
+
+  const nomeSeguro = params.file.name.replace(/[^\w.\-]/g, "_");
+  const nome = `${envioId ?? Date.now()}-${nomeSeguro}`;
   const path = `${tenantId}/${params.obraId}/${params.entidadeId}/${nome}`;
   const bucket = params.bucket ?? "campo-fotos";
   const mime = params.mime ?? (params.file.type || "image/jpeg");
@@ -114,7 +137,11 @@ export async function attachFoto(params: {
     upsert: false,
     contentType: mime,
   });
-  if (upErr) {
+  // Com identificador, "o arquivo já existe" = um envio anterior do mesmo identificador subiu e morreu antes de gravar o
+  // anexo. O caminho é o mesmo: segue e grava, sem arquivo sobrando.
+  const arquivoJaEstava =
+    !!envioId && !!upErr && (/already exists|duplicate/i.test(upErr.message) || String((upErr as { statusCode?: unknown }).statusCode) === "409");
+  if (upErr && !arquivoJaEstava) {
     logger.warn({ err: upErr }, `[anexo.attachFoto:${params.entidadeTipo}] upload`);
     const translate = params.translateUploadError ?? translateUploadErrorDefault;
     return { error: translate(upErr.message) };
@@ -123,6 +150,7 @@ export async function attachFoto(params: {
   const { data, error: dbErr } = await supabase
     .from("anexo")
     .insert({
+      ...(envioId ? { id: envioId } : {}),
       tenant_id: tenantId,
       obra_id: params.obraId,
       entidade_tipo: params.entidadeTipo,
@@ -135,6 +163,15 @@ export async function attachFoto(params: {
     })
     .select("id")
     .single();
+  if (dbErr && envioId && (dbErr as { code?: string }).code === "23505") {
+    // Dois envios do mesmo identificador ao mesmo tempo: o outro gravou primeiro. O arquivo é o mesmo (caminho fixo), fica.
+    const ja = await jaGravado();
+    if (ja) return { id: ja };
+    // Identificador já usado por outro registro: o arquivo que subiu não tem anexo; apaga para não sobrar.
+    const { error: rmErr } = await supabase.storage.from(bucket).remove([path]);
+    if (rmErr) logger.warn({ err: rmErr }, `[anexo.attachFoto:${params.entidadeTipo}] storage (objeto órfão)`);
+    return { error: "Não deu para confirmar este envio. Selecione a foto e tente enviar de novo." };
+  }
   if (dbErr) {
     logger.warn({ err: dbErr }, `[anexo.attachFoto:${params.entidadeTipo}] anexo`);
     return { error: "Foto enviada, mas falhou ao registrar o anexo." };
