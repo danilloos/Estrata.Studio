@@ -350,6 +350,7 @@ export function EscolhaObraPainel({
                 destacada={destacada}
                 onDestacar={setDestacada}
                 onEntrar={(id) => void entrar(id)}
+                destino={nextPath}
                 entrando={entrando}
                 erro={erro}
                 onLimpar={limpar}

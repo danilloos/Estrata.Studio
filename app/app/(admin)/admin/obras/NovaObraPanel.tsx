@@ -20,6 +20,7 @@ export function NovaObraPanel({ projetos, lotes }: NovaObraPanelProps) {
   const [aberto, setAberto] = useState(false);
   const [nome, setNome] = useState("");
   const [codigo, setCodigo] = useState("");
+  const [contrato, setContrato] = useState("");
   const [projetoId, setProjetoId] = useState(projetos[0]?.id ?? "");
   const [status, setStatus] = useState<ObraStatus>("ativo");
   const [loteId, setLoteId] = useState("");
@@ -40,11 +41,13 @@ export function NovaObraPanel({ projetos, lotes }: NovaObraPanelProps) {
           projeto_id: projetoId,
           status,
           lote_concessao_id: loteId,
+          ...(contrato.trim() ? { contrato } : {}),
         });
         setState(result);
         if (result.ok) {
           setNome("");
           setCodigo("");
+          setContrato("");
           setStatus("ativo");
           setLoteId("");
           setAberto(false);
@@ -91,6 +94,18 @@ export function NovaObraPanel({ projetos, lotes }: NovaObraPanelProps) {
           className="mt-1 w-full px-3 py-2 rounded-input border border-data font-mono text-app-cell"
         />
         {fieldError("codigo") && <p className="text-app-label text-status-block-text mt-1">{fieldError("codigo")}</p>}
+      </label>
+
+      <label className="block">
+        <span className="text-app-label font-medium text-lichen">Contrato (opcional)</span>
+        <input
+          value={contrato}
+          onChange={(e) => setContrato(e.target.value)}
+          maxLength={120}
+          placeholder="número ou referência do contrato da obra"
+          className="mt-1 w-full px-3 py-2 rounded-input border border-data text-app-body"
+        />
+        {fieldError("contrato") && <p className="text-app-label text-status-block-text mt-1">{fieldError("contrato")}</p>}
       </label>
 
       <label className="block">

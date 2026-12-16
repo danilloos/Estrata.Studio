@@ -312,7 +312,10 @@ export interface LoteAplicacaoVinculada {
   ticket: string;
   status: import("@/lib/domain/types").StatusBadgeStatus;
   data_aplicacao: string;
+  /** Toneladas deste lote na aplicação (0197); a aplicação pode ter cargas de outros lotes. */
   quantidade_aplicada_t: number;
+  /** Quantos OUTROS lotes a aplicação tem (0 = só este). */
+  outros_lotes: number;
 }
 
 /**

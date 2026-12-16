@@ -16,7 +16,7 @@ import {
   type DescargaLocalizacao,
   type DescargaStatus,
 } from "./status";
-import type { AplicacaoAberta, CargaParaDescarga, DescargaRow, RegistrarDescargaValues, TrechoOpcao } from "./schema";
+import type { AplicacaoAberta, CargaParaDescarga, DescargaRow, RegistrarDescargaValues, TrechoOpcao, UltimoUsoAplicacao } from "./schema";
 
 /**
  * Descarga pela carga (T-250 fatia 6, DECISÃO-90). Toda escrita pelas funções da migration 0143, que
@@ -373,7 +373,7 @@ async function listAbertasPorDescarga(obraId: string, dia: string, modo: "dia" |
   const supabase = await createServerClient();
   const base = supabase
     .from("aplicacao_cbuq")
-    .select("id, data_aplicacao, trecho_id, motivo_aplicacao, espessura_mm, quantidade_t, trecho:trecho(rodovia, km_inicial, km_final)")
+    .select("id, data_aplicacao, trecho_id, motivo_aplicacao, espessura_mm, quantidade_t, camada_pavimento, criado_por, trecho:trecho(rodovia, km_inicial, km_final)")
     .eq("obra_id", obraId)
     .eq("por_descarga", true)
     .is("fechada_em", null)
@@ -388,7 +388,7 @@ async function listAbertasPorDescarga(obraId: string, dia: string, modo: "dia" |
   }
   type Bruta = {
     id: string; data_aplicacao: string; trecho_id: string; motivo_aplicacao: string; espessura_mm: number | string;
-    quantidade_t: number | string; trecho: Um<{ rodovia: string; km_inicial: number | string; km_final: number | string | null }>;
+    quantidade_t: number | string; camada_pavimento: string | null; criado_por: string | null; trecho: Um<{ rodovia: string; km_inicial: number | string; km_final: number | string | null }>;
   };
   return ((data ?? []) as Bruta[]).map((a) => {
     const t = primeiro(a.trecho);
@@ -399,6 +399,8 @@ async function listAbertasPorDescarga(obraId: string, dia: string, modo: "dia" |
       motivo: a.motivo_aplicacao,
       espessuraMm: Number(a.espessura_mm),
       quantidadeT: Number(a.quantidade_t),
+      camada: a.camada_pavimento,
+      criadoPor: a.criado_por,
       ...(modo === "anteriores" ? { data: a.data_aplicacao } : {}),
     };
   });
@@ -407,6 +409,26 @@ async function listAbertasPorDescarga(obraId: string, dia: string, modo: "dia" |
 /** Aplicações abertas HOJE (dia de Brasília, passado pelo chamador) na obra, abertas pela descarga. */
 export async function listAplicacoesAbertas(obraId: string, dia: string): Promise<AplicacaoAberta[]> {
   return listAbertasPorDescarga(obraId, dia, "dia");
+}
+
+/** Fatia 2: trecho, motivo e espessura da última aplicação que este apontador abriu pela descarga (aberta ou não). */
+export async function ultimoUsoDoApontador(obraId: string, usuarioId: string): Promise<UltimoUsoAplicacao | null> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase
+    .from("aplicacao_cbuq")
+    .select("trecho_id, motivo_aplicacao, espessura_mm")
+    .eq("obra_id", obraId)
+    .eq("por_descarga", true)
+    .eq("criado_por", usuarioId)
+    .is("excluido_em", null)
+    .order("criado_em", { ascending: false })
+    .limit(1);
+  if (error) {
+    logger.warn({ err: error }, "[descarga.ultimoUsoDoApontador]");
+    return null;
+  }
+  const u = (data ?? [])[0] as { trecho_id: string; motivo_aplicacao: string; espessura_mm: number | string } | undefined;
+  return u ? { trechoId: u.trecho_id, motivo: u.motivo_aplicacao, espessuraMm: Number(u.espessura_mm) } : null;
 }
 
 /** 6c (DECISÃO-92): abertas pela descarga em dias ANTERIORES a `dia` e ainda não fechadas. */

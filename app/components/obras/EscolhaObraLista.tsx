@@ -4,6 +4,7 @@ import { SITUACAO_LABEL, type ObraEscolha } from "@/lib/domain/obra/escolha";
 import { subtituloObra } from "@/lib/domain/obra/rotulo";
 import { ROTULO_PROVISORIA } from "@/lib/domain/obra/localizacao";
 import { IconeUi } from "./IconeUi";
+import { entrarNaObraDoForm } from "@/lib/obra/entrar_form";
 import { ROLE_LABEL as ROLE_LABEL_PAPEL } from "@/lib/admin/schema";
 
 export interface EscolhaObraListaProps {
@@ -25,6 +26,8 @@ export interface EscolhaObraListaProps {
   substantivo?: readonly [string, string];
   /** T-282: linha do pacote de acessos do trecho depois das obras; "Ver acessos" abre o nível do pacote. */
   pacote?: { titulo: string; resumo: string; onVer: () => void };
+  /** Para onde "Entrar" leva quando o envio é do formulário nativo (antes de a tela carregar). */
+  destino?: string;
 }
 
 // Rótulos de papel vêm de lib/admin/schema (fonte única); `visualizador` é a chave antiga de `leitor`.
@@ -43,7 +46,7 @@ const SETA_ENTRAR =
 
 export function EscolhaObraLista({
   obras, total, destacada, onDestacar, onEntrar, entrando, erro, onLimpar, acessos, contexto,
-  vazio = "Nenhuma obra com esses filtros", substantivo = ["obra", "obras"], pacote,
+  vazio = "Nenhuma obra com esses filtros", substantivo = ["obra", "obras"], pacote, destino = "/home",
 }: EscolhaObraListaProps) {
   return (
     <section aria-label="Obras">
@@ -90,23 +93,32 @@ export function EscolhaObraLista({
                   </span>
                 )}
               </div>
-              <button
-                type="button"
-                aria-label={`Entrar na obra ${o.nome}`}
-                disabled={entrando !== null}
-                onClick={() => onEntrar(o.id)}
-                onFocus={() => onDestacar(o.id)}
-                onBlur={() => onDestacar(null)}
-                aria-busy={entrando === o.id}
-                className="btn btn-fill btn-sm group/entrar inline-flex min-h-[44px] shrink-0 items-center gap-1.5 disabled:opacity-60"
+              {/* Formulário nativo: o toque antes de a parte interativa carregar entra na obra mesmo assim
+                  (o navegador envia sozinho). Depois de carregar, o onSubmit cancela o envio e usa o caminho da tela. */}
+              <form
+                action={entrarNaObraDoForm}
+                onSubmit={(e) => { e.preventDefault(); onEntrar(o.id); }}
+                className="shrink-0"
               >
-                Entrar
-                {entrando === o.id ? (
-                  <IconeUi nome="carregando" className="animate-spin text-accent-300 motion-reduce:animate-none" />
-                ) : (
-                  <IconeUi nome="seta" className={SETA_ENTRAR} />
-                )}
-              </button>
+                <input type="hidden" name="obraId" value={o.id} />
+                <input type="hidden" name="destino" value={destino} />
+                <button
+                  type="submit"
+                  aria-label={`Entrar na obra ${o.nome}`}
+                  disabled={entrando !== null}
+                  onFocus={() => onDestacar(o.id)}
+                  onBlur={() => onDestacar(null)}
+                  aria-busy={entrando === o.id}
+                  className="btn btn-fill btn-sm group/entrar inline-flex min-h-[44px] items-center gap-1.5 disabled:opacity-60"
+                >
+                  Entrar
+                  {entrando === o.id ? (
+                    <IconeUi nome="carregando" className="animate-spin text-accent-300 motion-reduce:animate-none" />
+                  ) : (
+                    <IconeUi nome="seta" className={SETA_ENTRAR} />
+                  )}
+                </button>
+              </form>
             </li>
           ))}
           {pacote && (

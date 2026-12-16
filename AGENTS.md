@@ -14,7 +14,7 @@ Este repositório é o Estrata.Studio (forma curta "E.S"; endosso "Estrata.Studi
 
 - Teste primeiro: bug vira teste que falha, depois correção. Não apague teste para ficar verde.
 - Toda tabela de cliente tem `tenant_id` e RLS. Mudou acesso? Atualize `app/lib/auth.ts`, a matriz de `/admin/permissoes` e a suíte `db/tests/rls_isolation_test.sql` no mesmo PR.
-- Existem `0001` (base) e `0176` a `0196`, sem lacuna. A migration nova é a `0197` e segue sem lacuna. Nunca crie arquivo de `0002` a `0175` nem edite migration já aplicada ([`docs/banco.md`](docs/banco.md)).
+- Existem `0001` (base) e `0176` a `0198`, sem lacuna. A migration nova é a `0199` e segue sem lacuna. Nunca crie arquivo de `0002` a `0175` nem edite migration já aplicada ([`docs/banco.md`](docs/banco.md)).
 - Erro do banco: `classificarErroBanco` (por SQLSTATE), nunca regex no texto.
 - Permissão: função compartilhada de `app/lib/auth.ts`, nunca comparação de papel por texto.
 - Lista de valores que existe também no banco: constante exportada + teste de paridade.

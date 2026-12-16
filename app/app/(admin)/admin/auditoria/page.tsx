@@ -157,7 +157,7 @@ export default async function AdminAuditoriaPage(
                 <span className="font-mono text-app-eyebrow text-lichen">
                   {formatTimestamp(l.ts, FUSO_PADRAO)}
                 </span>
-                <span className="text-app-label font-medium text-forest-ink">
+                <span className="min-w-0 wrap-anywhere text-app-label font-medium text-forest-ink">
                   {l.autor_nome ?? "sistema"}
                 </span>
                 <span
@@ -170,7 +170,7 @@ export default async function AdminAuditoriaPage(
                 </span>
               </div>
               {evento && (
-                <div className="mt-2 pl-1 text-app-body text-forest-ink" data-evento-acesso>
+                <div className="mt-2 pl-1 wrap-anywhere text-app-body text-forest-ink" data-evento-acesso>
                   <span className="font-medium">{evento.titulo}</span>
                   {evento.alvo && !vinculo && <span> para {evento.alvo}</span>}
                   {vinculo && <p className="text-app-cell text-forest-ink" data-evento-vinculo>{vinculo}</p>}

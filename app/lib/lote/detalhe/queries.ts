@@ -331,10 +331,34 @@ export async function listAplicacoesByLote(
   loteId: string
 ): Promise<LoteAplicacaoVinculada[]> {
   const supabase = await createServerClient();
+
+  // 0197 (DECISÃO-223): uma aplicação pode ter cargas de mais de um lote. O vínculo vem da visão `vw_aplicacao_lote`
+  // (uma linha por aplicação e lote, com as toneladas DAQUELE lote), não de `aplicacao_cbuq.lote_id` (lote principal).
+  const { data: doLote, error: erroVisao } = await supabase
+    .from("vw_aplicacao_lote")
+    .select("aplicacao_id, quantidade_t")
+    .eq("lote_id", loteId);
+  if (erroVisao) {
+    logger.warn({ err: erroVisao }, "[lote.listAplicacoesByLote.visao]");
+    return [];
+  }
+  const ids = (doLote ?? []).map((r) => r.aplicacao_id as string);
+  if (ids.length === 0) return [];
+  const toneladasDoLote = new Map((doLote ?? []).map((r) => [r.aplicacao_id as string, Number(r.quantidade_t ?? 0)]));
+
+  // Quantos lotes cada aplicação tem (para avisar "+N outros lotes").
+  const { data: todosLotes, error: erroLotes } = await supabase
+    .from("vw_aplicacao_lote")
+    .select("aplicacao_id, lote_id")
+    .in("aplicacao_id", ids);
+  if (erroLotes) logger.warn({ err: erroLotes }, "[lote.listAplicacoesByLote.lotes]");
+  const nLotes = new Map<string, number>();
+  for (const r of todosLotes ?? []) nLotes.set(r.aplicacao_id as string, (nLotes.get(r.aplicacao_id as string) ?? 0) + 1);
+
   const { data, error } = await supabase
     .from("aplicacao_cbuq")
-    .select("id, data_aplicacao, quantidade_t, motivo_aplicacao")
-    .eq("lote_id", loteId)
+    .select("id, data_aplicacao, motivo_aplicacao")
+    .in("id", ids)
     .is("excluido_em", null)
     .order("data_aplicacao", { ascending: false })
     .order("criado_em", { ascending: false });
@@ -355,7 +379,9 @@ export async function listAplicacoesByLote(
       ticket: `AP-${data_aplicacao}-${shortId}`,
       status: motivoAplicacaoToBadgeStatusSafe(motivo),
       data_aplicacao,
-      quantidade_aplicada_t: Number(a.quantidade_t ?? 0),
+      // Toneladas DESTE lote (não o total da aplicação) e quantos outros lotes a aplicação tem.
+      quantidade_aplicada_t: toneladasDoLote.get(id) ?? 0,
+      outros_lotes: Math.max((nLotes.get(id) ?? 1) - 1, 0),
     };
   });
 }

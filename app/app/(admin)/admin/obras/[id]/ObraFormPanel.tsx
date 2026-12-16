@@ -33,6 +33,7 @@ export function ObraFormPanel({ obra, projetos, lotes, localizacao }: ObraFormPa
   // T-210: o campo edita a parte digitada; o prefixo Zona · TH vem da malha.
   const [nome, setNome] = useState(obra.nome_base ?? obra.nome);
   const [codigo, setCodigo] = useState(obra.codigo ?? "");
+  const [contrato, setContrato] = useState(obra.contrato ?? "");
   const [projetoId, setProjetoId] = useState(obra.projeto_id);
   const [status, setStatus] = useState<ObraStatus>(obra.status);
   const [loteId, setLoteId] = useState(obra.lote_concessao_id ?? "");
@@ -57,6 +58,7 @@ export function ObraFormPanel({ obra, projetos, lotes, localizacao }: ObraFormPa
         const result = await salvarObraAction(obra.id, {
           nome,
           codigo,
+          contrato,
           projeto_id: projetoId,
           status,
           latitude: latitude === "" ? null : Number(latitude),
@@ -129,6 +131,19 @@ export function ObraFormPanel({ obra, projetos, lotes, localizacao }: ObraFormPa
           className="mt-1 w-full px-3 py-2 rounded-input border border-data font-mono text-app-cell"
         />
         {fieldError("codigo") && <p className="text-app-label text-status-block-text mt-1">{fieldError("codigo")}</p>}
+      </label>
+
+      <label className="block">
+        <span className="text-app-label font-medium text-lichen">Contrato (opcional)</span>
+        <input
+          value={contrato}
+          onChange={(e) => setContrato(e.target.value)}
+          maxLength={120}
+          placeholder="número ou referência do contrato da obra"
+          className="mt-1 w-full px-3 py-2 rounded-input border border-data text-app-body"
+        />
+        <p className="text-app-label text-mist mt-1">A ficha de ensaio aberta pelo assistente já nasce com este contrato.</p>
+        {fieldError("contrato") && <p className="text-app-label text-status-block-text mt-1">{fieldError("contrato")}</p>}
       </label>
 
       <label className="block">

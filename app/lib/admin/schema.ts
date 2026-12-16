@@ -228,6 +228,8 @@ export interface ObraRow {
   tipo_catalogo?: string | null;
   /** T-281 (DECISÃO-129) — lado da pista nova de uma duplicação; nulo = não informado. */
   lado_pista_nova?: LadoPistaNova | null;
+  /** Mig 0198 — contrato da obra (texto curto); nulo = não cadastrado. */
+  contrato?: string | null;
   /** T-208 — só preenchido por `getObraById` (embed das faixas); o formulário decide o botão com isso. */
   tem_faixa?: boolean;
 }
@@ -260,9 +262,22 @@ const obraGeoSchema = z
     path: ["latitude"],
   });
 
+/**
+ * Contrato da obra (mig 0198): texto curto e opcional, até 120 caracteres (mesmo limite do CHECK do banco).
+ * Ausente = não mexe no que está gravado; "" ou null = sem contrato (grava nulo).
+ */
+const contratoObraSchema = z
+  .string()
+  .trim()
+  .max(120, "Contrato com no máximo 120 caracteres")
+  .transform((v) => (v === "" ? null : v))
+  .nullable()
+  .optional();
+
 export const obraFormSchema = z
   .object({
     nome: z.string().trim().min(2, "Nome obrigatório (mín. 2 caracteres)"),
+    contrato: contratoObraSchema,
     codigo: z
       .string()
       .trim()
@@ -432,6 +447,7 @@ const CHAVE_TIPO_OBRA = /^[a-z0-9_]{2,40}$/; // mesmo padrão de tipos_obra.ts /
 export const obraWizardFormSchema = z
   .object({
     nome: z.string().trim().min(2, "Nome obrigatório (mín. 2 caracteres)").max(200),
+    contrato: contratoObraSchema,
     codigo: z
       .string()
       .trim()

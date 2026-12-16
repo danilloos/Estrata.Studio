@@ -172,7 +172,7 @@ export function UsuarioFormPanel({
       <form onSubmit={onSubmit} className="rounded-card bg-paper p-5 elev-lattice space-y-4">
         <div className="flex items-center gap-2.5">
           <span className="pill-category">Usuários</span>
-          <span className="font-display text-app-card text-forest-ink">
+          <span className="min-w-0 wrap-anywhere font-display text-app-card text-forest-ink">
             {usuario.email ?? usuario.id}
           </span>
         </div>

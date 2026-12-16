@@ -1,6 +1,7 @@
 import { isConformidade, type ConformidadeFicha } from "@/lib/ficha/conformidade";
 import { z } from "@/lib/zod";
-import { isIsoDate } from "@/lib/domain/format";
+import { hojeLocal, isIsoDate } from "@/lib/domain/format";
+import { avaliarDataColeta } from "@/lib/domain/ficha_catalogo/_data_coleta";
 import type { StatusBadgeStatus } from "@/lib/domain/types";
 import {
   FICHA_STATUSES,
@@ -188,7 +189,9 @@ export const FICHA_INSERT_SCHEMA = z.object({
     .string()
     .trim()
     .min(1, "Data de coleta é obrigatória")
-    .refine(isIsoDate, "Use o formato AAAA-MM-DD"),
+    .refine(isIsoDate, "Use o formato AAAA-MM-DD")
+    // Depois de hoje (fuso da operação) é impossível; o alerta de data antiga fica na tela.
+    .refine((v) => avaliarDataColeta(v, hojeLocal()).estado !== "bloqueio", "A data da coleta não pode ser depois de hoje."),
 
   data_ensaio: z
     .string()

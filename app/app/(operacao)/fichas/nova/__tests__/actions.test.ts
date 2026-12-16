@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 // Mocks das deps de IO — zod/catálogo/builders puros rodam de verdade.
 vi.mock("@/lib/auth", () => ({ podeEscrever: vi.fn().mockResolvedValue(true), SO_CONSULTA: "so consulta",
@@ -206,6 +206,101 @@ describe("abrirFichaAction", () => {
     });
     const [, payload] = createFicha.mock.calls[0];
     expect(payload.atributos).toEqual({});
+  });
+
+  describe("data da coleta nasce com hoje no fuso da operação", () => {
+    const abrir = (feCode: string) =>
+      abrirFichaAction({
+        obraId: UUIDS.obra,
+        trechoId: UUIDS.trecho,
+        etapaObraId: UUIDS.etapa,
+        feCode,
+      });
+    const agoraEm = (iso: string) => vi.useFakeTimers({ toFake: ["Date"], now: new Date(iso) });
+    afterEach(() => vi.useRealTimers());
+
+    it("ficha com atributo 'data_coleta' (FE36) recebe a data de hoje", async () => {
+      agoraEm("2026-12-16T15:00:00Z");
+      createFicha.mockResolvedValue({ id: "f", unique_id: null });
+      await abrir("FE36");
+      const [, payload] = createFicha.mock.calls[0];
+      expect(payload.atributos.data_coleta).toBe("2026-12-16");
+      expect(payload.data_coleta).toBe("2026-12-16");
+    });
+
+    it("às 23:59 em Brasília (02:59 UTC do dia seguinte) ainda é o dia local", async () => {
+      agoraEm("2026-12-17T02:59:00Z");
+      createFicha.mockResolvedValue({ id: "f", unique_id: null });
+      await abrir("FE36");
+      const [, payload] = createFicha.mock.calls[0];
+      expect(payload.atributos.data_coleta).toBe("2026-12-16");
+    });
+
+    it("à 00:00 em Brasília (03:00 UTC) vira o dia seguinte", async () => {
+      agoraEm("2026-12-17T03:00:00Z");
+      createFicha.mockResolvedValue({ id: "f", unique_id: null });
+      await abrir("FE36");
+      const [, payload] = createFicha.mock.calls[0];
+      expect(payload.atributos.data_coleta).toBe("2026-12-17");
+    });
+
+    it("ficha sem atributo 'data_coleta' (FE02) não ganha a chave", async () => {
+      agoraEm("2026-12-16T15:00:00Z");
+      createFicha.mockResolvedValue({ id: "f", unique_id: null });
+      await abrir("FE02");
+      const [, payload] = createFicha.mock.calls[0];
+      expect(payload.atributos).toEqual({});
+    });
+  });
+
+  it("contrato: a obra não tem contrato cadastrado, então segue 'A definir' e o atributo não é inventado", async () => {
+    createFicha.mockResolvedValue({ id: "f", unique_id: null });
+    await abrirFichaAction({
+      obraId: UUIDS.obra,
+      trechoId: UUIDS.trecho,
+      etapaObraId: UUIDS.etapa,
+      feCode: "FE36",
+    });
+    const [, payload] = createFicha.mock.calls[0];
+    expect(payload.contrato).toBe("A definir");
+    expect(payload.atributos).not.toHaveProperty("contrato");
+  });
+
+  describe("contrato da obra (mig 0198)", () => {
+    const abrir = (feCode: string) =>
+      abrirFichaAction({ obraId: UUIDS.obra, trechoId: UUIDS.trecho, etapaObraId: UUIDS.etapa, feCode });
+    const obraComContrato = (contrato: string | null | undefined) => ({
+      id: UUIDS.obra, nome: "Obra Alfa", codigo: "OA", role: "operador", projeto_id: "p1", projeto_nome: "Concessão Alfa", contrato,
+    });
+    const obrasDevolve = async (contrato: string | null | undefined) => {
+      const { listAccessibleObras } = await import("@/lib/auth");
+      (listAccessibleObras as ReturnType<typeof vi.fn>).mockResolvedValueOnce([obraComContrato(contrato)]);
+    };
+
+    it("obra com contrato vazio ou só espaços conta como sem contrato", async () => {
+      await obrasDevolve("   ");
+      createFicha.mockResolvedValue({ id: "f", unique_id: null });
+      await abrir("FE36");
+      expect(createFicha.mock.calls[0][1].contrato).toBe("A definir");
+    });
+
+    it("obra COM contrato: a ficha nasce com ele na coluna e no atributo 'contrato' da spec", async () => {
+      await obrasDevolve("  CT-123/2026 ");
+      createFicha.mockResolvedValue({ id: "f", unique_id: null });
+      await abrir("FE36");
+      const [, payload] = createFicha.mock.calls[0];
+      expect(payload.contrato).toBe("CT-123/2026");
+      expect(payload.atributos.contrato).toBe("CT-123/2026");
+    });
+
+    it("ficha sem o atributo 'contrato' na spec leva o contrato só na coluna", async () => {
+      await obrasDevolve("CT-123/2026");
+      createFicha.mockResolvedValue({ id: "f", unique_id: null });
+      await abrir("FE02");
+      const [, payload] = createFicha.mock.calls[0];
+      expect(payload.contrato).toBe("CT-123/2026");
+      expect(payload.atributos).not.toHaveProperty("contrato");
+    });
   });
 
   it("cria rascunho e vincula o equipamento quando identificado", async () => {

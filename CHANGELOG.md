@@ -35,6 +35,34 @@ Quem atualiza uma instalação deve ler esta página antes ([`docs/atualizacao.m
 - **Correções vindas do teste com personas** (percurso de cada papel no navegador): quatro defeitos na tela da ficha de ensaio, oito em formulários e importadores, três do ensaio com React 19, e as caixas de aceite dos Termos na página de nova senha, que agora aparecem quando o servidor as exige. Os botões de exportação da ficha passaram a ser links comuns, não links do framework.
 - **Comando da primeira empresa**: `npm run instalacao:criar` voltou a rodar (`vite-node` declarado como dependência de desenvolvimento).
 
+### Migrations `0177` a `0198`
+
+Uma linha por migration, em ordem. O texto sai do cabeçalho de cada arquivo em `db/migrations/` e de [`docs/decisoes.md`](docs/decisoes.md). **AÇÃO DO INSTALADOR** marca o que exige um passo seu. No servidor próprio, o `up` aplica todas elas ([`docs/atualizacao.md`](docs/atualizacao.md)).
+
+- `0177_projeto_nome_unico`: o nome do projeto é único por cliente (sem diferença de maiúsculas nem de espaços nas pontas; projeto excluído não conta). **AÇÃO DO INSTALADOR:** se já existirem nomes repetidos entre projetos ativos do mesmo cliente, a migration para e lista os repetidos. Corrija os nomes e aplique de novo.
+- `0178_ensaio_ver_relatorios`: os resultados de ensaio e a carta de controle (`vw_kpi_cep`) fecham para fiscal da usina e apontador, como a `0176` fez com as fichas.
+- `0179_auditoria_leitura`: a trilha de auditoria só é lida pelo administrador do cliente e da plataforma. Os demais papéis veem só o histórico de um registro que já enxergam e que alguma tela usa.
+- `0180_lote_fp_tabela_propria`: o fator de pagamento (FP) do lote sai de `lote_usinagem` e vai para uma tabela própria, com leitura fechada a quem não vê relatórios. **AÇÃO DO INSTALADOR:** a migration apaga quatro colunas da tabela do lote depois de copiar e conferir os valores. Faça a cópia de segurança antes.
+- `0181_evento_acesso`: o link de nova senha gerado pelo administrador do cliente deixa registro na trilha de auditoria.
+- `0182_ficha_decisao`: a ficha de ensaio passa a ter histórico de decisões (autor, data e justificativa). O passado não é carregado: o histórico começa na data em que esta migration foi aplicada.
+- `0183_ficha_exclusao_so_admin`: ficha de ensaio já decidida só é apagada pelo administrador do cliente. O gestor deixa de poder apagá-la.
+- `0184_restaurar_versao_localizacao`: corrige a restauração de uma versão anterior quando o navegador enviava a localização.
+- `0185_auditoria_vinculo_com_cliente`: a mudança de vínculo de usuário com projeto passa a sair na trilha com a marca do cliente. O administrador do cliente passa a vê-la. Linhas antigas não mudam.
+- `0186_evento_acesso_bloqueio_convite`: bloquear usuário, liberar acesso e revogar convite passam a deixar registro em `/admin/auditoria`.
+- `0187_registrar_aplicacao_apontador_fiscal`: apontador e fiscal da usina passam a poder registrar aplicação.
+- `0188_espera_crescente_login`: espera crescente a cada senha errada seguida, por conta e por lugar de origem, sem bloquear a conta (no máximo 15 minutos). **AÇÃO DO INSTALADOR:** confira que `CONTA_EMAIL_PEPPER` está no `.env`. Sem ele a proteção usa um cálculo mais fraco e registra um aviso no log.
+- `0189_foto_aplicacao_autor`: apontador e fiscal da usina anexam fotos só nas aplicações que eles mesmos registraram.
+- `0190_vinculo_projeto_atomico`: incluir, mudar o papel ou retirar alguém de um projeto vira um ato só, no banco, com o registro de quem fez. Cria função nova que o aplicativo usa. **AÇÃO DO INSTALADOR:** o serviço de dados precisa recarregar o esquema. No servidor próprio o `migrate.sh` avisa sozinho; confira com o passo 5 de [`docs/atualizacao.md`](docs/atualizacao.md). Em banco gerenciado, recarregue o cache do esquema da API de dados à mão.
+- `0191_administrador_atomico`: marcar ou desmarcar o administrador do cliente vira um ato só, no banco, e mantém a trava do último administrador. Cria função nova. **AÇÃO DO INSTALADOR:** o mesmo da `0190`.
+- `0192_limpeza_diaria_protecao_acesso`: os registros vencidos da proteção de acesso são apagados uma vez por dia, pelo aplicativo, sem serviço novo. Cria função nova. **AÇÃO DO INSTALADOR:** o mesmo da `0190`.
+- `0193_evento_acesso_so_aplicativo`: só o aplicativo grava os eventos de link de senha, bloqueio, liberação e convite revogado. A função antiga é apagada e a nova não é executável pela API de dados. **AÇÃO DO INSTALADOR:** aplique a migration e publique o aplicativo novo juntos, porque o aplicativo anterior chama a função apagada. O `up` do servidor próprio faz os dois no mesmo comando. Recarregue também o serviço de dados, como na `0190`.
+- `0194_ultimo_administrador_ativo`: "administrador ativo" passa a ser quem consegue entrar (não bloqueado, com senha definida ou sessão aberta). Rebaixar o último administrador que entra é recusado.
+- `0195_ultimo_administrador_regra_unica`: rebaixar, bloquear e cancelar a conta seguem a mesma regra do último administrador, conferida no banco.
+- `0196_bloqueio_exige_motivo`: bloquear um usuário exige o motivo também no banco (a tela já exigia).
+- `0198_obra_contrato`: a obra ganha o campo opcional "contrato" (até 120 caracteres), editado pelo administrador do cliente e registrado na trilha. A ficha de ensaio aberta pelo assistente nasce com ele. Obra dividida por trecho homogêneo herda o contrato da origem.
+
+Na instalação em servidor próprio, o período trouxe também: `deploy/servidor-proprio/scripts/backup.sh` (cópia diária cifrada com `age`, sem o `.env`; [`docs/backup.md`](docs/backup.md), seção 5), `CA_EXTRA` preenchido pelo gerador para nomes `.internal` e `.local`, a seção "Rede local sem domínio" e o aviso do `db/tools/migrate.sh` ao serviço de dados depois de aplicar migration.
+
 ### Especificado, ainda não construído
 
 - Módulo **Planejamento**.
