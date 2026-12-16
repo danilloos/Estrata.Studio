@@ -108,8 +108,24 @@ const APLICACOES: LoteAplicacaoVinculada[] = [
     status: "concluida",
     data_aplicacao: "2026-07-16",
     quantidade_aplicada_t: 12.3,
+    outros_lotes: 0,
   },
 ];
+
+describe("LoteDetalhe - toneladas por lote (0197)", () => {
+  it("mostra as toneladas deste lote e avisa quando a aplicação tem outros lotes", () => {
+    const duasAplicacoes: LoteAplicacaoVinculada[] = [
+      { ...APLICACOES[0], id: "ap-2", quantidade_aplicada_t: 5, outros_lotes: 1 },
+      APLICACOES[0],
+    ];
+    render(<LoteDetalhe lote={buildLote()} aplicacoes={duasAplicacoes} sugestaoMotor={null} />);
+    const linhas = screen.getAllByTestId("lote-detalhe-aplicacao-toneladas").map((e) => e.textContent ?? "");
+    expect(linhas[0]).toMatch(/5 t neste lote/);
+    expect(linhas[0]).toMatch(/mais 1 lote/);
+    expect(linhas[1]).toMatch(/12,3 t neste lote/);
+    expect(linhas[1]).not.toMatch(/mais/);
+  });
+});
 
 describe("LoteDetalhe", () => {
   beforeEach(() => {

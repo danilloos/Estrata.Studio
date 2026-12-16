@@ -19891,6 +19891,139 @@ end $$;
 reset role;
 delete from public.auditoria where acao = 'EVENTO';
 
+-- C870–C873 — 0197 (DECISÃO-223, "a aplicação nasce da descarga", fatia 1): `vw_aplicacao_lote` dá uma linha por aplicação
+-- e lote. Aplicação por descarga: toneladas de cada lote vêm só das descargas VÁLIDAS (registrada e não pendente nem
+-- cancelada na conferência); a soma por lote fecha com a quantidade da aplicação. Aplicação antiga (sem descarga): uma linha,
+-- do `lote_id`, com a quantidade dela. Isolamento: outro cliente e quem não tem a obra não veem; gestor e apontador da obra veem
+-- (mesmo sem acesso direto à saída, que é por usina). Arranjo: lote X novo (traço d006); cargas LO1 10 t e LO2 8 t (lote O),
+-- LX1 5 t, LX2 3 t (cancelada depois) e LX3 2 t (conferência pendente) no lote X; tudo na aplicação 6ab870 (principal = lote O).
+reset role;
+set local role postgres;
+insert into public.projeto_dosagem (id, tenant_id, project_id, numero, tipo_ligante, teor_ligante_alvo, temperatura_alvo)
+values ('00000000-0000-0000-0000-00000020d006', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', 'DOS-OFF-6', 'CAP 50/70', 5.0, 160);
+set local role authenticated;
+do $$
+declare
+  c constant text := '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a%s","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+  v_o uuid := (select valor::uuid from _saida_ctx where chave = 'lote_o');
+  v_x uuid; v_k text; v record; i int; v_pesos numeric[] := array[10, 8, 5, 3, 2];
+  v_lotes uuid[]; v_ap constant uuid := '00000000-0000-0000-0000-0000006ab870';
+begin
+  perform set_config('request.jwt.claims', format(c, '0501'), true);
+  select lote_id into v_x from public.abrir_lote('00000000-0000-0000-0000-00000020a002', '00000000-0000-0000-0000-00000020d006');
+  insert into _desc_ctx values ('lote_x', v_x::text);
+  v_lotes := array[v_o, v_o, v_x, v_x, v_x];
+  for i in 1..5 loop
+    v_k := pg_temp.cod('APFCAA' || substr('23456789', i, 1));
+    select * into v from pg_temp.sync_off(gen_random_uuid(), v_lotes[i], 'APL1-' || i, v_k, p_peso => v_pesos[i]);
+    insert into _desc_ctx values ('apl1k' || i, v_k);
+  end loop;
+  perform set_config('request.jwt.claims', format(c, '0502'), true);
+  for i in 1..5 loop
+    perform pg_temp.desc_on(('00000000-0000-0000-0000-0000006d870' || i)::uuid, (select valor from _desc_ctx where chave = 'apl1k' || i), p_aplic => v_ap);
+  end loop;
+  perform set_config('request.jwt.claims', format(c, '0401'), true);
+  perform public.cancelar_descarga('00000000-0000-0000-0000-0000006d8704', 'Lançada por engano (teste 0197)');
+end $$;
+reset role;
+set local role postgres;
+update public.descarga_carga set conferencia_motivos = array['hora_futura'], conferencia_status = 'pendente'
+ where id = '00000000-0000-0000-0000-0000006d8705';
+update public.aplicacao_cbuq set atualizado_em = now() where id = '00000000-0000-0000-0000-0000006ab870';
+-- aplicação antiga (sem descarga) no lote O, com quantidade própria
+insert into public.aplicacao_cbuq (id, tenant_id, obra_id, trecho_id, lote_id, data_aplicacao, motivo_aplicacao, espessura_mm, area_m2, quantidade_t, camada_pavimento, status)
+values ('00000000-0000-0000-0000-0000006ab871', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100',
+        '00000000-0000-0000-0000-0000006a0001', (select valor::uuid from _saida_ctx where chave = 'lote_o'),
+        '2026-09-25', 'manutencao_corretiva', 50, 100, 4, 'capa', 'rascunho');
+reset role;
+
+-- C870 — dois lotes na mesma aplicação: uma linha por lote, com as toneladas de cada um; a soma fecha com a aplicação;
+-- cancelada (LX2) e pendente de conferência (LX3) não contam; o lote principal da aplicação não muda.
+do $$
+declare caso constant text := 'C870_vw_aplicacao_lote_dois_lotes_so_descarga_valida';
+  v_ap constant uuid := '00000000-0000-0000-0000-0000006ab870';
+  v_o uuid := (select valor::uuid from _saida_ctx where chave = 'lote_o');
+  v_x uuid := (select valor::uuid from _desc_ctx where chave = 'lote_x');
+  n int; t_o numeric; t_x numeric; soma numeric; q numeric; principal uuid;
+begin
+  set local role postgres;
+  select quantidade_t, lote_id into q, principal from public.aplicacao_cbuq where id = v_ap;
+  reset role;
+  set local role authenticated;
+  perform set_config('request.jwt.claims', '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0401","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}', true);
+  select count(*), sum(quantidade_t) filter (where lote_id = v_o), sum(quantidade_t) filter (where lote_id = v_x), sum(quantidade_t)
+    into n, t_o, t_x, soma from public.vw_aplicacao_lote where aplicacao_id = v_ap;
+  reset role;
+  insert into _test_results values (caso,
+    case when n = 2 and t_o = 18 and t_x = 5 and soma = q and q = 23 and principal = v_o then 'PASS' else 'FAIL' end,
+    format('linhas=%s lote_O=%s lote_X=%s soma=%s quantidade_da_aplicacao=%s lote_principal_e_O=%s (esperado 2, 18, 5, 23, 23, true)',
+           n, t_o, t_x, soma, q, principal = v_o));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
+-- C871 — aplicação antiga (sem descarga, por_descarga = false): uma linha, do lote_id, com a quantidade da aplicação.
+do $$
+declare caso constant text := 'C871_vw_aplicacao_lote_antiga_pelo_lote_id';
+  v_o uuid := (select valor::uuid from _saida_ctx where chave = 'lote_o');
+  n int; l uuid; q numeric;
+begin
+  set local role authenticated;
+  perform set_config('request.jwt.claims', '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0401","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}', true);
+  select count(*), min(lote_id::text)::uuid, sum(quantidade_t) into n, l, q
+    from public.vw_aplicacao_lote where aplicacao_id = '00000000-0000-0000-0000-0000006ab871';
+  reset role;
+  insert into _test_results values (caso,
+    case when n = 1 and l = v_o and q = 4 then 'PASS' else 'FAIL' end,
+    format('linhas=%s lote_e_O=%s toneladas=%s (esperado 1, true, 4)', n, l = v_o, q));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
+-- C872 — isolamento: admin de OUTRO cliente (b0200) não vê linha alguma; gestor de outra obra do mesmo cliente (a0504, obra
+-- A2) não vê as da obra A1; gestor (0401) e apontador (0502) da obra veem as duas da aplicação 6ab870.
+do $$
+declare caso constant text := 'C872_vw_aplicacao_lote_isolamento_por_cliente_e_obra';
+  c constant text := '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a%s","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+  v_b int; v_a2 int; v_gestor int; v_apont int;
+begin
+  set local role authenticated;
+  perform set_config('request.jwt.claims', '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000b0200","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000b2"}}', true);
+  select count(*) into v_b from public.vw_aplicacao_lote;
+  perform set_config('request.jwt.claims', format(c, '0504'), true);
+  select count(*) into v_a2 from public.vw_aplicacao_lote where aplicacao_id in ('00000000-0000-0000-0000-0000006ab870', '00000000-0000-0000-0000-0000006ab871');
+  perform set_config('request.jwt.claims', format(c, '0401'), true);
+  select count(*) into v_gestor from public.vw_aplicacao_lote where aplicacao_id = '00000000-0000-0000-0000-0000006ab870';
+  perform set_config('request.jwt.claims', format(c, '0502'), true);
+  select count(*) into v_apont from public.vw_aplicacao_lote where aplicacao_id = '00000000-0000-0000-0000-0000006ab870';
+  reset role;
+  insert into _test_results values (caso,
+    case when v_b = 0 and v_a2 = 0 and v_gestor = 2 and v_apont = 2 then 'PASS' else 'FAIL' end,
+    format('admin_B=%s gestor_outra_obra=%s gestor_A1=%s apontador=%s (esperado 0, 0, 2, 2)', v_b, v_a2, v_gestor, v_apont));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
+-- C873 — a visão é `security_invoker` (sem isso vaza entre clientes) e anon não a lê.
+do $$
+declare caso constant text := 'C873_vw_aplicacao_lote_security_invoker_e_sem_anon';
+  v_opt text[]; v_anon boolean;
+begin
+  select reloptions into v_opt from pg_class where oid = 'public.vw_aplicacao_lote'::regclass;
+  v_anon := has_table_privilege('anon', 'public.vw_aplicacao_lote', 'select');
+  insert into _test_results values (caso,
+    case when 'security_invoker=true' = any (v_opt) and not v_anon then 'PASS' else 'FAIL' end,
+    format('opcoes=%s anon_le=%s (esperado security_invoker=true, false)', v_opt, v_anon));
+exception when others then
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
 -- FIM-LEVA
 
 -- ----------------------------------------------------------------------------

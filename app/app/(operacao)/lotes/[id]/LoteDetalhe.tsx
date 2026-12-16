@@ -428,6 +428,15 @@ function Rastreabilidade({ lote, aplicacoes }: RastreabilidadeProps) {
                 >
                   <span className="font-sans font-semibold text-forest-ink text-app-body">
                     {a.ticket}
+                    <span
+                      className="block font-normal text-app-label text-lichen"
+                      data-testid="lote-detalhe-aplicacao-toneladas"
+                    >
+                      {a.quantidade_aplicada_t.toLocaleString("pt-BR", { maximumFractionDigits: 3 })} t neste lote
+                      {a.outros_lotes > 0
+                        ? ` · a aplicação tem mais ${a.outros_lotes} ${a.outros_lotes === 1 ? "lote" : "lotes"}`
+                        : ""}
+                    </span>
                   </span>
                   <StatusBadge status={a.status} />
                 </span>
