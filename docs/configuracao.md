@@ -112,7 +112,7 @@ O mapa mostra um aviso ("Mapa indisponível") quando não há estilo configurado
 
 | Variável | Obrigatória | Lida em | Padrão e efeito se faltar | Exemplo |
 |---|---|---|---|---|
-| `MAPA_ESTILO_URL` | Não | Execução | Endereço do estilo (`style.json`) de um servidor de mapas. Vence a chave do MapTiler quando as duas existem. O servidor entrega o valor ao navegador a cada página; o host entra na CSP. Só `http` e `https`. | `https://mapas.exemplo.com.br/estilo.json` |
+| `MAPA_ESTILO_URL` | Não | Execução | Endereço do estilo (`style.json`) de um servidor de mapas. Vence a chave do MapTiler quando as duas existem. O servidor entrega o valor ao navegador a cada página; o host entra na CSP. Só `http` e `https`. O **navegador de cada usuário** busca o estilo (e as peças do mapa que ele indica) direto desse servidor: o computador do usuário precisa de acesso a ele, mesmo numa rede local. | `https://mapas.exemplo.com.br/estilo.json` |
 | `MAPA_ESTILO_HIBRIDO_URL` | Não | Execução | Estilo de satélite. Sem ele, o mapa híbrido usa o estilo base. | `https://mapas.exemplo.com.br/satelite.json` |
 | `NEXT_PUBLIC_MAPTILER_KEY` | Não | Construção | Chave do MapTiler (plano gratuito serve para começar). Sem ela e sem `MAPA_ESTILO_URL`, o mapa mostra o aviso. | `sua-chave` |
 | `NEXT_PUBLIC_MAPA_ESTILO_URL` | Não | Construção | Alternativa de construção a `MAPA_ESTILO_URL`. A imagem `app/Dockerfile.prod` **não declara** este argumento, então passá-lo ao `docker build` não tem efeito: use `MAPA_ESTILO_URL`. | `https://mapas.exemplo.com.br/estilo.json` |
@@ -160,15 +160,15 @@ Estas variáveis são lidas pelo `docker compose` e pelos scripts de `deploy/ser
 | `ARQUIVOS_HOST` | Sim | Nome do armazenamento no proxy (segundo nome). | `arquivos.exemplo.com.br` |
 | `PROXY_PORTA` | Não | Porta HTTPS do proxy. Padrão `443`. | `443` |
 | `PROXY_HTTP_PORTA` | Não | Porta HTTP do proxy (usada para obter certificado). Padrão `80`. | `80` |
-| `PROXY_BIND` | Não | Interface em que o proxy escuta. Padrão `0.0.0.0`; use `127.0.0.1` para ensaiar só na própria máquina. | `0.0.0.0` |
+| `PROXY_BIND` | Não | Interface em que o proxy escuta. Padrão `0.0.0.0` (toda a rede); use o IP do servidor na rede local para escutar só nele, ou `127.0.0.1` para ensaiar só na própria máquina. O firewall do sistema continua valendo: abra as portas ([`instalacao.md`](instalacao.md), "Rede local sem domínio"). | `192.0.2.10` |
 | `APP_URL` | Sim | Endereço público do aplicativo; vira `NEXT_PUBLIC_APP_URL` na construção e `AUTH_ORIGIN`. | `https://app.exemplo.com.br` |
 | `ARQUIVOS_URL` | Sim | Endereço público do armazenamento; vira `STORAGE_S3_ENDPOINT`. | `https://arquivos.exemplo.com.br` |
-| `CA_EXTRA` | Não | Certificado raiz local do proxy. Só na primeira execução em `https://localhost`; em domínio real fica vazio. | `/proxy-ca/root.crt` |
+| `CA_EXTRA` | Não | Certificado raiz da autoridade interna do proxy. **Obrigatório** quando os nomes têm certificado interno do Caddy: `localhost`, `*.localhost`, `*.internal` e `*.local` (o `gerar-env.sh` já o preenche). Sem ele o aplicativo não fala com o armazenamento de arquivos (erro UNABLE_TO_GET_ISSUER_CERT_LOCALLY no registro) e fotos e anexos falham. Em domínio público fica vazio. Não faz os navegadores confiarem: cada computador instala o `root.crt` ([`instalacao.md`](instalacao.md), "Rede local sem domínio"). | `/proxy-ca/root.crt` |
 | `POSTGRES_DB` | Não | Nome do banco. Padrão `estrata`. | `estrata` |
 | `POSTGRES_PASSWORD` | Sim | Senha do superusuário `postgres` do banco. | `48-caracteres-hexadecimais` |
 | `REST_SENHA` | Sim | Senha do papel `authenticator` da API de dados. | `48-caracteres-hexadecimais` |
 | `AUTH_DB_SENHA` | Sim | Senha do papel `auth_servico` do login. | `48-caracteres-hexadecimais` |
-| `CORREIO_PORTA` | Não | Porta (só em `127.0.0.1`) da tela do servidor de e-mail de teste. Padrão `8025`. | `8025` |
+| `CORREIO_PORTA` | Não | Porta (só em `127.0.0.1`) da tela do servidor de e-mail de teste. Padrão `8025`. Esse servidor perde as mensagens quando a pilha reinicia. | `8025` |
 
 Também vêm do `.env` e já constam nas seções anteriores: `BETTER_AUTH_SECRET`, `CONTA_EMAIL_PEPPER`, `STORAGE_S3_*`, `EMAIL_REMETENTE`, `SMTP_*`, `MAPA_ESTILO_URL`, `NEXT_PUBLIC_MAPTILER_KEY`, `INSTALACAO_*`, `AUTH_JWKS_*` e `LOG_LEVEL`.
 

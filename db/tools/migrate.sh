@@ -26,6 +26,8 @@
 #   5. Aplica as pendentes em ordem; cada uma aplica E registra na MESMA transação
 #      (`psql -1`). Falhou → nada daquela migration fica no banco e o script para (exit ≠ 0).
 #
+#   6. Se aplicou pelo menos uma migration: `notify pgrst, 'reload schema'` (o serviço de dados recarrega o esquema).
+#
 # --dry-run: não aplica o shim, não cria o registro, não aplica migration; só lê
 # o banco e imprime o que seria feito.
 # MIGRACOES_DIR (opcional): outra pasta de migrations (usado pelos testes).
@@ -149,5 +151,11 @@ done
 if [ "$DRY" -eq 1 ]; then
   echo "migrate: dry-run: $n migration(s) seriam aplicada(s)."
 else
+  # O serviço de dados (PostgREST) guarda o esquema em memória; função ou tabela nova some dele até recarregar.
+  # Quem escuta o canal `pgrst` recarrega ao receber isto; sem ouvinte (Neon, banco de teste) é inofensivo.
+  if [ "$n" -gt 0 ]; then
+    psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -c "notify pgrst, 'reload schema'"
+    echo "migrate: avisou o serviço de dados para recarregar o esquema (notify pgrst)."
+  fi
   echo "migrate: $n migration(s) aplicada(s); última registrada: $(psql "$DB_URL" -X -tA -c "select max(version) from supabase_migrations.schema_migrations")"
 fi

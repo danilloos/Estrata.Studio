@@ -594,11 +594,21 @@ export type ConvidarUsuarioValues = z.infer<typeof convidarUsuarioSchema>;
 export type AuditoriaAcao = "INSERT" | "UPDATE" | "DELETE" | "EVENTO";
 
 /**
- * Tipos de evento de acesso gravados por `registrar_evento_acesso` (0181/0186) — a MESMA lista da função (teste de
- * paridade em `lib/__tests__/evento_acesso_sql.test.ts`): eventos cujo efeito mora no serviço de login, registrados ANTES
- * do efeito. Evento novo: tipo na função SQL, aqui e o rótulo abaixo.
+ * Tipos de evento de acesso gravados por `registrar_evento_acesso_app` (0193; antes `registrar_evento_acesso`, 0181/0186) —
+ * a MESMA lista da função (teste de paridade em `lib/__tests__/evento_acesso_sql.test.ts`). Só o aplicativo grava. Os quatro
+ * primeiros têm o efeito no serviço de login e são registrados ANTES do efeito; os quatro "não concluído" são gravados quando
+ * o efeito falha DEPOIS do registro. Evento novo: tipo na função SQL, aqui e o rótulo abaixo.
  */
-export const EVENTOS_ACESSO = ["link_senha_gerado", "usuario_bloqueado", "usuario_desbloqueado", "convite_revogado"] as const;
+export const EVENTOS_ACESSO = [
+  "link_senha_gerado",
+  "usuario_bloqueado",
+  "usuario_desbloqueado",
+  "convite_revogado",
+  "link_senha_nao_gerado",
+  "bloqueio_nao_concluido",
+  "liberacao_nao_concluida",
+  "convite_nao_revogado",
+] as const;
 export type EventoAcessoRegistrado = (typeof EVENTOS_ACESSO)[number];
 
 /**
@@ -621,6 +631,10 @@ export const EVENTO_ACESSO_LABEL: Record<EventoAcesso, string> = {
   usuario_bloqueado: "Acesso do usuário bloqueado",
   usuario_desbloqueado: "Acesso do usuário liberado",
   convite_revogado: "Convite revogado",
+  link_senha_nao_gerado: "Link de nova senha pedido, mas não gerado",
+  bloqueio_nao_concluido: "Bloqueio do usuário pedido, mas não concluído",
+  liberacao_nao_concluida: "Liberação do usuário pedida, mas não concluída",
+  convite_nao_revogado: "Revogação do convite pedida, mas não concluída",
   vinculo_projeto_incluido: "Usuário incluído em um projeto",
   vinculo_projeto_papel_alterado: "Papel do usuário em um projeto alterado",
   vinculo_projeto_removido: "Usuário retirado de um projeto",

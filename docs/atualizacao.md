@@ -46,6 +46,22 @@ Os comandos rodam em `deploy/servidor-proprio/`.
 
    Esperado: serviços `healthy` e `{"ok":true,"db":"up",...}`.
 
+5. Confira se o serviço de dados (PostgREST) enxergou o esquema novo. O `/api/health` **não** pega isto: ele só testa o banco.
+
+   O `db/tools/migrate.sh` avisa o serviço de dados (`notify pgrst, 'reload schema'`) ao aplicar pelo menos uma migration, e o serviço `rest` já escuta esse canal. Se o aviso não chegar (por exemplo, o `rest` estava reiniciando), o serviço continua com o esquema antigo: função nova responde `PGRST202` e telas que a usam mostram "O sistema foi atualizado e o serviço de dados ainda não recarregou". Para conferir, procure o erro no log:
+
+   ```bash
+   docker compose logs --since 10m rest | grep -c PGRST202
+   ```
+
+   Esperado: `0`. Se der mais que zero, force a recarga:
+
+   ```bash
+   docker compose exec -T db psql -U postgres -d "${POSTGRES_DB:-estrata}" -c "notify pgrst, 'reload schema'"
+   ```
+
+   Se ainda falhar, reinicie o serviço: `docker compose restart rest`.
+
 ### O login tem migrations próprias
 
 As tabelas do login (esquema `neon_auth`) não são migrations numeradas do produto. Elas ficam em `auth/migracoes/` e o serviço `migrar_login` as aplica sozinho a cada `up`, com registro em `neon_auth._migracoes`. Para rodar à mão, com a conexão do dono do banco: `AUTH_MIGRACAO_URL=postgresql://... npm run migrar`, dentro de `auth/`.
@@ -80,6 +96,8 @@ A ordem importa: **a migration vai antes do código que depende dela.** Uma migr
 
    O script aplica o chão de plataforma (idempotente), depois cada migration pendente; cada uma roda e se registra na mesma transação. Se uma falhar, nada dela fica no banco e o script para.
 4. Construa a imagem nova e publique-a ([`instalacao.md`](instalacao.md), caminho B, passos 6 e 7). Confira `GET /api/health`.
+
+   No Neon com Data API, atualize também o cache do esquema da Data API. A documentação do Neon (página de solução de problemas da Data API) manda usar, no Console, **Postgres database > Data API > Refresh schema cache**, e lista tabelas e colunas novas como motivo; a página de referência da CLI traz o comando `neon data-api refresh-schema` (`--project-id`, `--branch`, `--database`). Essa documentação não cita função nova nem diz que o `notify pgrst` do `migrate.sh` chega à Data API gerenciada; por isso, depois de uma migration que cria função, use o botão ou o comando e teste a tela que usa a função. Em outro serviço gerenciado com PostgREST, siga a documentação do provedor para recarregar o esquema.
 5. Se o serviço de login gerenciado exigir mudança, siga a documentação do provedor. O aplicativo não depende de versão específica do login além do contrato descrito em [`instalacao.md`](instalacao.md).
 
 ## 4. A regra de numeração que protege o banco
@@ -87,7 +105,7 @@ A ordem importa: **a migration vai antes do código que depende dela.** Uma migr
 O `db/tools/migrate.sh` confere a pasta e o registro **antes** de aplicar qualquer coisa. Ele aborta, sem tocar no banco, nestes casos:
 
 - a primeira migration não é a `0001` (a base);
-- a numeração depois da `0001` não começa em `0176` ou tem lacuna (`0176`, `0177`, `0178`, `0179`, `0180`, `0181`, sem pular);
+- a numeração depois da `0001` não começa em `0176` ou tem lacuna (`0176`, `0177`, `0178`, `0179` e assim por diante, sem pular);
 - existe arquivo `0002` a `0175`: essa faixa é reservada e nunca se usa;
 - há duas migrations com a mesma versão;
 - uma versão já registrada no banco tem **nome diferente** do arquivo (sinal de que a migration foi editada depois de aplicada, ou de que o banco é de outra linha de código). A mensagem mostra os dois nomes e nada é aplicado.

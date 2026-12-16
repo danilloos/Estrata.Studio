@@ -112,14 +112,14 @@ describe("texto legal do rascunho automático", () => {
   it("Política, seção 3: linha da proteção contra tentativas repetidas com o texto aprovado (uma só linha de tabela, 4 colunas)", () => {
     const linha = MODELO.split("\n").find((l) => l.startsWith("| Proteger o acesso contra tentativas repetidas |"));
     expect(linha).toBe(
-      "| Proteger o acesso contra tentativas repetidas | E-mail digitado e origem da conexão (endereço IP). Para o limite por minuto, ficam como digitados; para a espera crescente e para reconhecer de onde a conta costuma entrar, ficam só como código irreversível | Legítimo interesse (Art. 7º, IX) | Tentativas com erro: cerca de 1 dia após a última. Origens de onde a conta já entrou com sucesso: 30 dias. Ao trocar ou redefinir a senha, as esperas são apagadas. |"
+      "| Proteger o acesso contra tentativas repetidas | E-mail digitado e origem da conexão (endereço IP). Para o limite por minuto, ficam como digitados; para a espera crescente e para reconhecer de onde a conta costuma entrar, ficam só como código irreversível | Legítimo interesse (Art. 7º, IX) | Tentativas de acesso: deixam de valer em até 1 dia e são apagadas em até 2 dias após a última. Origens de onde a conta já entrou com sucesso: valem por 30 dias e são apagadas em até 31. A limpeza é diária, enquanto o serviço está em funcionamento. Ao trocar ou redefinir a senha, as esperas são apagadas. |"
     );
     expect(linha?.match(/\|/g)).toHaveLength(5);
     expect(MODELO).not.toContain("janela de bloqueio");
   });
 
-  it("subir a versão registra que o texto mudou (2.3: proteção de senha); a vigência é 15/12/2026", () => {
-    expect(TERMOS_VERSAO).toBe("2.3");
+  it("subir a versão registra que o texto mudou (2.4: prazos da proteção de acesso); a vigência é 15/12/2026", () => {
+    expect(TERMOS_VERSAO).toBe("2.4");
     expect(TERMOS_VIGENTE_DESDE).toBe("2026-12-15");
     expect(TERMOS_VIGENTE_DESDE_TEXTO).toBe("15/12/2026");
   });

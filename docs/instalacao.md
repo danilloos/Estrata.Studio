@@ -29,9 +29,11 @@ Uma pilha de contêineres com banco (Postgres 17 com PostGIS), login, API de dad
 
 - Linux com Docker e o plugin Compose (`docker compose version` responde).
 - `git` e `openssl` (o gerador de segredos usa `openssl`).
-- 4 GB de memória livre e 10 GB de disco. As imagens somam cerca de 2,5 GB.
+- 4 GB de memória livre e 15 GB de disco. As imagens somam cerca de 2,6 GB, mais 1,7 GB da imagem de ferramentas (passo 7). Em repouso a pilha usa cerca de 0,7 GB de memória.
 - Para domínio real: dois nomes de DNS apontando para o servidor e as portas 80 e 443 abertas para a internet.
+- Para rede local sem domínio, acessada de outro computador: veja "Rede local sem domínio" abaixo.
 - Para a primeira execução na própria máquina: as portas 443 e 80 livres (ou veja "Problemas comuns").
+- **Firewall do sistema.** Se o servidor tem firewall ativo (por exemplo `ufw` ou `firewalld`), outro computador só conecta depois de alguém com permissão de administrador abrir as portas 443 e 80. Veja "Firewall" na seção "Rede local sem domínio".
 
 ### Procedimento
 
@@ -62,13 +64,13 @@ Todos os comandos rodam em `deploy/servidor-proprio/`, salvo onde dito o contrá
 
    **Por que o operador importa.** Os Termos de Serviço e a política de privacidade citam o operador dos dados. Sem esses seis valores (ou com algum inválido), as páginas `/termos` e `/privacidade` mostram "Operador não configurado nesta instalação" e o sistema **recusa o aceite dos Termos**. Como todo usuário aceita os Termos ao definir a senha, o primeiro administrador não consegue entrar. Detalhes de cada variável: [`configuracao.md`](configuracao.md), seção 5.
 
-5. Suba tudo. O primeiro `up` constrói as imagens do aplicativo e do login e leva alguns minutos.
+5. Suba tudo. O primeiro `up` constrói as imagens do aplicativo e do login. Num servidor com o cache de camadas já pronto levou cerca de 2 min 30 s. Numa máquina limpa leva mais, de acordo com a internet.
 
    ```bash
    docker compose --profile correio up -d --build
    ```
 
-   O perfil `correio` sobe um servidor de e-mail de teste (Mailpit). As mensagens do sistema aparecem em `http://127.0.0.1:8025` (porta de `CORREIO_PORTA`). Em produção, deixe o perfil de fora e aponte `SMTP_HOST` para o servidor de e-mail da empresa. O servidor de teste só atende a própria máquina; de outra máquina, use um túnel: `ssh -L 8025:127.0.0.1:8025 usuario@servidor`.
+   O perfil `correio` sobe um servidor de e-mail de teste (Mailpit). As mensagens do sistema aparecem em `http://127.0.0.1:8025` (porta de `CORREIO_PORTA`). Em produção, deixe o perfil de fora e aponte `SMTP_HOST` para o servidor de e-mail da empresa. O servidor de teste só atende a própria máquina; de outra máquina, use um túnel: `ssh -L 8025:127.0.0.1:8025 usuario@servidor`. **Ele guarda as mensagens só na memória:** ao reiniciar a pilha (ou a máquina), as mensagens e os links de convite que ainda não foram usados somem. A porta dele não é publicada na rede por opção do `.env`; para ver as mensagens de outro computador, o túnel acima é o caminho que este guia descreve.
 
 6. Espere os serviços ficarem saudáveis. O `app` é o último. Os serviços `migrar`, `migrar_login` e `arquivos_init` rodam uma vez e terminam (`Exited (0)` é o esperado).
 
@@ -86,13 +88,15 @@ Todos os comandos rodam em `deploy/servidor-proprio/`, salvo onde dito o contrá
 
    Troque os valores pelos da sua empresa e do seu administrador. O `--slug` é o identificador da empresa: minúsculas, números e hífen. Na primeira vez este passo constrói a imagem de ferramentas, que leva alguns minutos.
 
+   O link impresso usa o endereço `APP_URL` do `.env` (por exemplo `https://app.exemplo.internal/convite?...`). Em rede local ele só abre num computador que já resolve esse nome (veja "Rede local sem domínio").
+
    Anote o link impresso e entregue-o ao administrador por canal seguro. Ele é uma credencial: não o grave em registro de execução. O comando é idempotente: repetir com os mesmos argumentos não altera nada e não imprime link novo. Para conferir antes sem gravar, acrescente `--dry-run`. Todas as opções e regras: [`publicacao.md`](publicacao.md#primeira-empresa-e-primeiro-administrador). Outras empresas se criam depois em `/admin/clientes`, pela tela: o formulário pede o nome e o e-mail de quem administra a empresa nova, e essa pessoa recebe o convite.
 
-8. Abra o link impresso no navegador. Na primeira vez em `https://localhost` o navegador avisa que o certificado não é confiável: é o certificado da autoridade local do proxy. Aceite o aviso. Defina a senha, aceite os termos e entre. Você chega à tela de escolha de obra.
+8. Abra o link impresso no navegador. Na primeira vez em `https://localhost` o navegador avisa que o certificado não é confiável: é o certificado da autoridade local do proxy. Aceite o aviso. Defina a senha, aceite os termos e entre. Você chega à tela de escolha de obra. Isso vale só para abrir o sistema na própria máquina do servidor. Para outro computador, aceitar o aviso não basta: veja "Rede local sem domínio".
 
 ### HTTPS em domínio real
 
-A primeira execução usa um certificado local. Para uso de verdade (e para acessar de outras máquinas), use um domínio.
+A primeira execução usa um certificado local. Para uso de verdade, use um domínio (seção abaixo) ou, numa rede local sem domínio, a seção "Rede local sem domínio".
 
 1. Aponte o DNS de dois nomes para o servidor, por exemplo `app.empresa.com.br` e `arquivos.empresa.com.br`. O segundo existe porque o navegador busca imagens e anexos por links assinados direto no armazenamento de arquivos.
 2. Deixe as portas 80 e 443 abertas para a internet. O Let's Encrypt precisa delas.
@@ -102,7 +106,7 @@ A primeira execução usa um certificado local. Para uso de verdade (e para aces
    ./scripts/gerar-env.sh --dominio app.empresa.com.br --arquivos arquivos.empresa.com.br
    ```
 
-   Se o `.env` já existe (você começou por `https://localhost`), edite `APP_HOST`, `ARQUIVOS_HOST`, `APP_URL` e `ARQUIVOS_URL`, e deixe `CA_EXTRA` vazio. Não use `--forcar`: ele apaga os segredos gerados.
+   Se o `.env` já existe (você começou por `https://localhost`), edite `APP_HOST`, `ARQUIVOS_HOST`, `APP_URL` e `ARQUIVOS_URL`, e deixe `CA_EXTRA` vazio (só em domínio público: com nome `.internal` ou `.local` o valor `/proxy-ca/root.crt` é obrigatório). Não use `--forcar`: ele apaga os segredos gerados.
 4. Suba (ou reconstrua) a pilha. O endereço público é gravado no aplicativo na hora da construção, por isso o `--build`.
 
    ```bash
@@ -111,6 +115,98 @@ A primeira execução usa um certificado local. Para uso de verdade (e para aces
 
    O proxy (Caddy) obtém e renova os certificados sozinho. O cookie do aplicativo é `Secure`: sem HTTPS o login não funciona.
 5. Se você já criou o primeiro administrador com o endereço antigo, o link dele aponta para o endereço antigo. Emita outro com `--novo-link` (passo 7) depois de trocar o endereço.
+
+### Rede local sem domínio
+
+Use esta seção quando o servidor fica na rede da empresa, não tem nome de DNS público e outros computadores precisam abrir o sistema. Exemplo: servidor em `192.0.2.10`, usuários em computadores e celulares da mesma rede.
+
+Três fatos mudam o roteiro:
+
+- `https://localhost` só serve à própria máquina do servidor.
+- O endereço IP sozinho não serve. O sistema precisa de **dois nomes diferentes**: um para o aplicativo e outro para os arquivos. O navegador busca fotos e anexos pelo segundo nome.
+- Nomes que terminam em `.internal` ou `.local` não têm certificado público. O proxy (Caddy) cria um certificado **interno**, assinado por uma autoridade que só ele conhece. Cada computador precisa **confiar nessa autoridade**.
+
+Os exemplos usam `app.exemplo.internal`, `arquivos.exemplo.internal` e o IP `192.0.2.10`. Troque pelos seus.
+
+#### No servidor
+
+1. Gere o `.env` com os dois nomes e com o IP do servidor na rede:
+
+   ```bash
+   ./scripts/gerar-env.sh --dominio app.exemplo.internal --arquivos arquivos.exemplo.internal --bind 192.0.2.10
+   ```
+
+   Para nomes `.internal` e `.local`, o gerador preenche `CA_EXTRA=/proxy-ca/root.crt`. **Não apague esse valor.** Ele faz o aplicativo confiar no certificado interno ao falar com o armazenamento de arquivos. Sem ele, fotos e anexos falham: o registro do aplicativo mostra `UNABLE_TO_GET_ISSUER_CERT_LOCALLY`. Se o `.env` já existia, edite `APP_HOST`, `ARQUIVOS_HOST`, `APP_URL`, `ARQUIVOS_URL` e ponha `CA_EXTRA=/proxy-ca/root.crt` à mão. Não use `--forcar`: ele apaga os segredos.
+
+2. Com `--bind` o proxy escuta só nesse IP. Sem `--bind` ele escuta em toda a rede (`0.0.0.0`).
+
+3. Suba a pilha. O endereço é gravado no aplicativo na construção, por isso o `--build`.
+
+   ```bash
+   docker compose --profile correio up -d --build
+   ```
+
+4. Copie o certificado raiz do proxy. Troque `estrata` pelo `PROJETO` do `.env`, se for outro:
+
+   ```bash
+   docker cp estrata_proxy:/data/caddy/pki/authorities/local/root.crt ./root.crt
+   ```
+
+   O arquivo `root.crt` é público. Ele não contém chave privada. Entregue-o aos usuários por qualquer canal.
+
+5. Crie a primeira empresa (passo 7 do procedimento). O link impresso usa o nome `app.exemplo.internal`.
+
+#### Firewall
+
+Se o servidor tem firewall, abra as portas do proxy só para a rede da empresa. Exemplo com `ufw`, para a rede `192.0.2.0/24` (precisa de administrador):
+
+```bash
+sudo ufw allow from 192.0.2.0/24 to any port 443,80 proto tcp
+```
+
+Com `firewalld`, use a regra equivalente da sua distribuição. Se mudou a porta (`--porta`), abra a porta nova. A tela do servidor de e-mail de teste (porta 8025) só atende a própria máquina e não precisa de regra.
+
+#### Em cada computador que vai usar o sistema
+
+Quem faz estes passos precisa de permissão de administrador no computador.
+
+1. Faça o nome resolver para o IP do servidor. Acrescente esta linha ao arquivo `hosts`:
+
+   ```
+   192.0.2.10  app.exemplo.internal  arquivos.exemplo.internal
+   ```
+
+   O arquivo fica em `C:\Windows\System32\drivers\etc\hosts` (Windows) e em `/etc/hosts` (Linux e macOS). **Os dois nomes entram na mesma linha.** Melhor: se a rede tem servidor de DNS, peça à TI para cadastrar os dois nomes lá. Assim ninguém edita `hosts`. Celulares não têm um jeito simples de editar `hosts`: use o DNS da rede.
+
+2. Instale o `root.crt` como autoridade raiz confiável. **Aceitar o aviso do navegador não basta.** Sem a autoridade instalada:
+   - o navegador avisa a cada abertura e as imagens (que vêm do segundo nome) podem falhar;
+   - o **service worker** (o modo offline do campo) **não registra**. O console do navegador mostra `An SSL certificate error occurred when fetching the script`. Sem ele, o modo offline do campo não funciona.
+
+   Windows (terminal como administrador):
+
+   ```bash
+   certutil -addstore -f ROOT root.crt
+   ```
+
+   macOS:
+
+   ```bash
+   sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain root.crt
+   ```
+
+   Linux (Debian e Ubuntu):
+
+   ```bash
+   sudo cp root.crt /usr/local/share/ca-certificates/estrata-root.crt && sudo update-ca-certificates
+   ```
+
+   Celular: abra o `root.crt` e instale-o como certificado de autoridade, pelas configurações de segurança do aparelho. No iPhone, ative também a confiança em Ajustes, Geral, Sobre, Ajustes de Confiança do Certificado.
+
+3. Feche e abra o navegador. Abra `https://app.exemplo.internal/login`. A tela de entrada abre **sem aviso de certificado**.
+
+Se a tela abre mas o modo offline não registra, a autoridade não foi instalada nesse navegador. O Firefox pode guardar suas próprias autoridades: importe o `root.crt` nele também.
+
+Alternativa sem instalar nada em cada computador: use um domínio real (seção anterior) com um nome público de DNS que aponte para o IP da rede. O Let's Encrypt, porém, precisa alcançar as portas 80 e 443 a partir da internet, ou usar validação por DNS (fora deste guia).
 
 ### Como saber que deu certo
 
@@ -135,7 +231,10 @@ A primeira execução usa um certificado local. Para uso de verdade (e para aces
 | O e-mail do convite não chega e a tela `/admin/usuarios` mostra "O convite foi criado, mas o e-mail não foi enviado" com um link | Nenhum motor de e-mail configurado, ou `EMAIL_REMETENTE` ausente | Copie o link e envie ao usuário. Para corrigir, configure `SMTP_*` e `EMAIL_REMETENTE`. Com o perfil `correio`, veja as mensagens em `http://127.0.0.1:8025`. |
 | O mapa mostra "Mapa indisponível" | Sem `MAPA_ESTILO_URL` e sem `NEXT_PUBLIC_MAPTILER_KEY` | Aviso esperado. Configure uma das duas ([`configuracao.md`](configuracao.md), seção 7). |
 | `docker compose up` falha por porta 443 ocupada | Outro serviço usa a porta | Gere o `.env` com `--porta 8443` (o endereço vira `https://localhost:8443`). |
-| O navegador avisa certificado não confiável | Esperado em `https://localhost` | Aceite o aviso uma vez. Em domínio real o aviso não deve aparecer. |
+| O navegador avisa certificado não confiável | Esperado em `https://localhost`. Em rede local (`.internal`), a autoridade do proxy não está instalada no computador | Em `localhost`, aceite o aviso uma vez. Em rede local, instale o `root.crt` (seção "Rede local sem domínio"). Em domínio real o aviso não deve aparecer. |
+| Fotos e anexos falham; o registro do aplicativo mostra `UNABLE_TO_GET_ISSUER_CERT_LOCALLY` | Certificado interno e `CA_EXTRA` vazio no `.env` | Ponha `CA_EXTRA=/proxy-ca/root.crt` no `.env` e rode `docker compose up -d`. |
+| O modo offline não registra; o console mostra `An SSL certificate error occurred when fetching the script` | O computador ou o celular não confia na autoridade do proxy | Instale o `root.crt` nesse aparelho (seção "Rede local sem domínio"). |
+| De outro computador a página não abre (tempo esgotado) | Firewall do servidor fechado, ou nome sem linha no `hosts` | Abra as portas (seção "Rede local sem domínio") e confira o `hosts` ou o DNS. |
 | As imagens e anexos não carregam em `https://localhost` | O navegador não resolveu `arquivos.localhost` | Acrescente `127.0.0.1 arquivos.localhost` ao arquivo `hosts` da máquina (CONFERIR em navegadores além de Chrome e Firefox). |
 | `migrar` ou `auth` termina com erro e a pilha não sobe | `.env` ainda com valor de exemplo, ou segredo curto demais (`BETTER_AUTH_SECRET` exige 32 caracteres ou mais) | `docker compose logs migrar auth`. O serviço de login lista as variáveis erradas, sem mostrar valores. |
 | O comando do passo 7 imprime "endereço de desenvolvimento" | Esperado em `https://localhost` | Ignore na primeira execução. |

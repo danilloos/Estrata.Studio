@@ -8,8 +8,8 @@ import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vites
  * Fora disso é pulado: a suíte normal não usa banco. Rodar:
  *   TESTE_BANCO_CLIENTE=1 DATABASE_URL_ADMIN=postgresql://… npx vitest run --pool=forks <este arquivo>
  * Simulados: quem chama (`autorizar`), o envio de e-mail, o endereço da instalação e o log (capturado).
- * REAIS: `registrar_evento_acesso` (chamada pela sessão do administrador, papel `authenticated`, com a RLS e a
- * checagem de dentro do banco), `emitirTokenSenha`, `estadosDeAuth`, a leitura de `app_user` pelo dono.
+ * REAIS: `registrar_evento_acesso_app` (chamada pela conexão do dono do banco, com o autor da sessão; a checagem de
+ * autor, cliente e alvo roda por dentro dela), `emitirTokenSenha`, `estadosDeAuth`, a leitura de `app_user` pelo dono.
  * Valores falsos: nenhum e-mail, token ou link real.
  */
 
@@ -27,28 +27,7 @@ vi.mock("@/lib/auth", () => ({
   podeAdministrar: (c: { isTenantAdmin: boolean; isPlatformAdmin: boolean } | null) =>
     Boolean(c && (c.isTenantAdmin || c.isPlatformAdmin)),
 }));
-// O registro vai ao banco de verdade, como `authenticated` com o JWT de quem chama (o mesmo que a Data API faria).
-vi.mock("@/lib/supabase-server", async () => {
-  const { adminSql } = await import("@/lib/supabase-admin");
-  return {
-    createServerClient: async () => ({
-      rpc: async (nome: string, a: { p_alvo: string; p_evento: string; p_justificativa: string | null }) => {
-        if (nome !== "registrar_evento_acesso") throw new Error(`rpc inesperada: ${nome}`);
-        try {
-          const rows = await adminSql().begin(async (tx) => {
-            await tx`select set_config('request.jwt.claims', ${JSON.stringify({ role: "authenticated", sub: h.ator })}, true)`;
-            await tx`set local role authenticated`;
-            return tx`select * from public.registrar_evento_acesso(${a.p_alvo}::uuid, ${a.p_evento}, ${a.p_justificativa})`;
-          });
-          return { data: [...rows], error: null };
-        } catch (e) {
-          const err = e as { code?: string; message?: string };
-          return { data: null, error: { code: err.code, message: err.message } };
-        }
-      },
-    }),
-  };
-});
+// O registro (0193) é feito pela conexão do dono do banco (`createAdminClient().rpc`), SEM mock: vai ao banco de verdade.
 vi.mock("@/lib/notifications/templates", () => ({
   notificarConvite: vi.fn(),
   notificarAcessoCancelado: vi.fn(),

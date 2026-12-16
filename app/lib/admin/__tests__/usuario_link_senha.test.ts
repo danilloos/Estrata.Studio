@@ -29,11 +29,17 @@ vi.mock("@/lib/auth", () => ({
   podeAdministrar: (c: { isTenantAdmin: boolean; isPlatformAdmin: boolean } | null) =>
     Boolean(c && (c.isTenantAdmin || c.isPlatformAdmin)),
 }));
+// 0193: o registro NÃO sai pela sessão do usuário; se a action tentar, o teste quebra.
 vi.mock("@/lib/supabase-server", () => ({
-  createServerClient: async () => ({ rpc: (...a: unknown[]) => h.rpc(...a) }),
+  createServerClient: async () => ({
+    rpc: () => {
+      throw new Error("registro pela sessão do usuário");
+    },
+  }),
 }));
 vi.mock("@/lib/supabase-admin", () => ({
   createAdminClient: () => ({
+    rpc: (...a: unknown[]) => h.rpc(...a),
     from: () => ({
       select: () => {
         const c = { eq: () => c, maybeSingle: async () => ({ data: h.appUser, error: null }) };
@@ -160,7 +166,9 @@ describe("gerarLinkSenhaUsuarioAction — o banco recusa (autorização por dent
 describe("gerarLinkSenhaUsuarioAction — sucesso", () => {
   it("registra PRIMEIRO (alvo, tipo fixo, justificativa) e só depois emite o token de 1 hora", async () => {
     const r = await gerarLinkSenhaUsuarioAction(ALVO_ID, `  ${PEDIDO}  `);
-    expect(h.rpc).toHaveBeenCalledWith("registrar_evento_acesso", {
+    expect(h.rpc).toHaveBeenCalledWith("registrar_evento_acesso_app", {
+      p_autor: ADMIN_ID,
+      p_cliente: TENANT,
       p_alvo: ALVO_ID,
       p_evento: "link_senha_gerado",
       p_justificativa: PEDIDO,
@@ -205,10 +213,23 @@ describe("gerarLinkSenhaUsuarioAction — sucesso", () => {
 });
 
 describe("gerarLinkSenhaUsuarioAction — falha ao emitir o token depois do registro", () => {
+  it("o registro fica e a action grava o segundo evento link_senha_nao_gerado (sem justificativa)", async () => {
+    h.emitir.mockRejectedValue(new Error("x"));
+    await gerarLinkSenhaUsuarioAction(ALVO_ID, PEDIDO);
+    expect(h.rpc).toHaveBeenCalledTimes(2);
+    expect(h.rpc.mock.calls[1][1]).toEqual({
+      p_autor: ADMIN_ID,
+      p_cliente: TENANT,
+      p_alvo: ALVO_ID,
+      p_evento: "link_senha_nao_gerado",
+      p_justificativa: null,
+    });
+  });
+
   it("o registro fica (é verdade que tentou); o erro é claro e não vaza token, link nem a mensagem do banco", async () => {
     h.emitir.mockRejectedValue(Object.assign(new Error(`falha no insert do ${TOKEN}`), { code: "XX000", query: TOKEN }));
     const r = await gerarLinkSenhaUsuarioAction(ALVO_ID, PEDIDO);
-    expect(h.rpc).toHaveBeenCalledTimes(1);
+    expect(h.rpc).toHaveBeenCalledTimes(2);
     expect(r.ok).toBe(false);
     expect(r.error).toMatch(/registrado/i);
     expect(r.link).toBeUndefined();
