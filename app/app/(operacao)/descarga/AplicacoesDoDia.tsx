@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { CLASSE_ESPERA, esperaProps, useHidratado } from "@/lib/hooks/useHidratado";
 import { inputCls } from "@/components/ui/inputCls";
 import { fecharAplicacaoAction } from "@/lib/descarga/actions";
 import type { AplicacaoAberta } from "@/lib/descarga/schema";
@@ -26,9 +27,14 @@ function Item({ a }: { a: AplicacaoAberta }) {
   const [larg, setLarg] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const fechando = useRef(false);
+  const pronto = useHidratado();
   const calculada = areaDaAplicacao({ area: parseNumeroPtBr(area), comprimento: parseNumeroPtBr(comp), largura: parseNumeroPtBr(larg) });
 
   async function fechar() {
+    // Trava de toque duplo que não espera o próximo desenho da tela (o `pending` só vale depois dele).
+    if (fechando.current) return;
+    fechando.current = true;
     setErro(null);
     setPending(true);
     try {
@@ -42,6 +48,7 @@ function Item({ a }: { a: AplicacaoAberta }) {
       setAberto(false);
       router.refresh();
     } finally {
+      fechando.current = false;
       setPending(false);
     }
   }
@@ -50,7 +57,7 @@ function Item({ a }: { a: AplicacaoAberta }) {
     <li className="rounded-md border border-subtle bg-paper p-3 space-y-2 text-app-body">
       <p>{a.data ? `${formatDate(a.data)} · ` : ""}{a.trecho} · {formatDecimal(a.quantidadeT, 3)} t · área {AREA_EM_ABERTO}</p>
       {!aberto ? (
-        <button type="button" onClick={() => setAberto(true)} className={`${BOTAO} w-full border border-subtle`}>Fechar aplicação</button>
+        <button type="button" onClick={() => setAberto(true)} {...esperaProps(pronto)} className={`${BOTAO} w-full border border-subtle ${CLASSE_ESPERA}`}>Fechar aplicação</button>
       ) : (
         <div className="space-y-2">
           <div>

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { CLASSE_ESPERA, esperaProps, useHidratado } from "@/lib/hooks/useHidratado";
 import { codigoDaLeitura } from "@/lib/domain/carga/descarga";
 import { NOME_PRODUTO } from "@/lib/brand";
 
@@ -25,6 +26,7 @@ function detectorDoNavegador(): DetectorCtor | null {
 }
 
 export function LerCodigoCarga({ onCodigo, desabilitado = false }: { onCodigo: (codigo: string) => void; desabilitado?: boolean }) {
+  const pronto = useHidratado();
   const [texto, setTexto] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [temLeitor, setTemLeitor] = useState(false);
@@ -114,7 +116,7 @@ export function LerCodigoCarga({ onCodigo, desabilitado = false }: { onCodigo: (
           onChange={(e) => setTexto(e.target.value)}
           className="flex-1 min-w-0 min-h-[56px] px-3 rounded-md border border-subtle bg-paper font-mono text-xl uppercase tracking-wider"
         />
-        <button type="button" disabled={desabilitado} onClick={() => conferir(texto)} className={`${BOTAO} bg-forest-ink text-paper disabled:opacity-50`}>
+        <button type="button" disabled={desabilitado} onClick={() => conferir(texto)} {...esperaProps(pronto)} className={`${BOTAO} bg-forest-ink text-paper disabled:opacity-50 ${CLASSE_ESPERA}`}>
           Conferir carga
         </button>
       </div>
