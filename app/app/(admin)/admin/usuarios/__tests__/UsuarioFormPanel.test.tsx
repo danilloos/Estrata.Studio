@@ -6,9 +6,10 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: pushMock, refresh:
 const reenviarMock = vi.fn();
 const revogarMock = vi.fn();
 const gerarLinkMock = vi.fn();
+const bloqueioMock = vi.fn();
 vi.mock("@/lib/admin/usuario/actions", () => ({
   gerarLinkSenhaUsuarioAction: (...a: unknown[]) => gerarLinkMock(...a),
-  definirBloqueioUsuarioAction: vi.fn(),
+  definirBloqueioUsuarioAction: (...a: unknown[]) => bloqueioMock(...a),
   removerMembershipAction: vi.fn(),
   salvarMembershipAction: vi.fn(),
   salvarUsuarioAction: vi.fn(),
@@ -231,5 +232,72 @@ describe("UsuarioFormPanel — gerar link de nova senha (0181)", () => {
     await waitFor(() => expect(gerarLinkMock).toHaveBeenCalled());
     expect(await screen.findByText("Sem permissão para esta operação.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Copiar link" })).toBeNull();
+  });
+});
+
+describe("UsuarioFormPanel — bloquear exige motivo, liberar não (DECISÃO-222)", () => {
+  const texto = () => document.querySelector("[data-confirm-dialog-justificativa]") as HTMLTextAreaElement;
+  const confirmar = () => document.querySelector("[data-confirm-dialog-confirmar]") as HTMLButtonElement;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    bloqueioMock.mockResolvedValue({ ok: true });
+  });
+
+  it("Bloquear acesso só abre o diálogo; nada é chamado antes de confirmar", () => {
+    render(<UsuarioFormPanel usuario={usuario({})} projetos={[]} ehVoceMesmo={false} />);
+    fireEvent.click(screen.getByRole("button", { name: "Bloquear acesso" }));
+    expect(bloqueioMock).not.toHaveBeenCalled();
+    expect(document.querySelector("[data-confirm-dialog]")).not.toBeNull();
+  });
+
+  it("o botão de confirmar fica desativado com o motivo vazio ou só com espaços; o campo tem limite de 500", () => {
+    render(<UsuarioFormPanel usuario={usuario({})} projetos={[]} ehVoceMesmo={false} />);
+    fireEvent.click(screen.getByRole("button", { name: "Bloquear acesso" }));
+    expect(confirmar().disabled).toBe(true);
+    fireEvent.change(texto(), { target: { value: "    " } });
+    expect(confirmar().disabled).toBe(true);
+    expect(texto().maxLength).toBe(500);
+    expect(screen.getByText("4/500")).toBeTruthy();
+    expect(document.querySelector("[data-confirm-dialog]")!.textContent).toMatch(/obrigat/i);
+  });
+
+  it("com motivo, chama a action com (id, true, motivo)", async () => {
+    render(<UsuarioFormPanel usuario={usuario({})} projetos={[]} ehVoceMesmo={false} />);
+    fireEvent.click(screen.getByRole("button", { name: "Bloquear acesso" }));
+    fireEvent.change(texto(), { target: { value: "Pessoa saiu da empresa" } });
+    fireEvent.click(confirmar());
+    await waitFor(() => expect(bloqueioMock).toHaveBeenCalledWith("u", true, "Pessoa saiu da empresa"));
+  });
+
+  it("recusa da action aparece no diálogo, que continua aberto", async () => {
+    bloqueioMock.mockResolvedValue({ ok: false, error: "Escreva o motivo do bloqueio." });
+    render(<UsuarioFormPanel usuario={usuario({})} projetos={[]} ehVoceMesmo={false} />);
+    fireEvent.click(screen.getByRole("button", { name: "Bloquear acesso" }));
+    fireEvent.change(texto(), { target: { value: "x" } });
+    fireEvent.click(confirmar());
+    expect(await screen.findByText("Escreva o motivo do bloqueio.")).toBeTruthy();
+    expect(document.querySelector("[data-confirm-dialog]")).not.toBeNull();
+  });
+
+  it("Liberar acesso: mesmo diálogo, confirmar vale com o motivo vazio, que vai como texto vazio", async () => {
+    render(<UsuarioFormPanel usuario={usuario({ bloqueado: true })} projetos={[]} ehVoceMesmo={false} />);
+    fireEvent.click(screen.getByRole("button", { name: "Liberar acesso" }));
+    expect(bloqueioMock).not.toHaveBeenCalled();
+    expect(confirmar().disabled).toBe(false);
+    fireEvent.click(confirmar());
+    await waitFor(() => expect(bloqueioMock).toHaveBeenCalledWith("u", false, ""));
+  });
+
+  it("os diálogos de revogar convite e de link de senha também mostram o limite de 500", () => {
+    render(
+      <UsuarioFormPanel
+        usuario={usuario({ convite_pendente: true, convite_enviado_em: "2026-10-01T12:00:00Z" })}
+        projetos={[]}
+        ehVoceMesmo={false}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Revogar convite" }));
+    expect(texto().maxLength).toBe(500);
   });
 });

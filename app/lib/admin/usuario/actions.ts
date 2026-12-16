@@ -294,6 +294,9 @@ export async function salvarUsuarioAction(
   return { ok: true };
 }
 
+const motivoBloqueioSchema = z.string().trim().min(1).max(500);
+const motivoLiberacaoSchema = z.string().trim().max(500).optional().transform((v) => v ?? "");
+
 /**
  * Bloqueia ou libera o acesso de um usuário.
  *
@@ -304,7 +307,8 @@ export async function salvarUsuarioAction(
  */
 export async function definirBloqueioUsuarioAction(
   userId: string,
-  bloquear: boolean
+  bloquear: boolean,
+  motivo?: string
 ): Promise<AdminActionState> {
   const ctx = await autorizar();
   if (!podeAdministrar(ctx)) return NEGADO;
@@ -314,13 +318,25 @@ export async function definirBloqueioUsuarioAction(
     return { ok: false, error: "Você não pode bloquear a si mesmo." };
   }
 
+  // DECISÃO-222: bloquear exige o motivo (até 500); liberar aceita vazio. Vale no servidor mesmo se a tela for burlada.
+  const motivoParsed = (bloquear ? motivoBloqueioSchema : motivoLiberacaoSchema).safeParse(motivo);
+  if (!motivoParsed.success) {
+    return {
+      ok: false,
+      error: bloquear
+        ? "Escreva o motivo do bloqueio (até 500 caracteres)."
+        : "O motivo da liberação passa de 500 caracteres.",
+    };
+  }
+  const justificativa = motivoParsed.data || null;
+
   const alvo = await buscarUsuarioParaNotificacao(userId);
 
   const recusa = await registrarEventoAntes(
     ctx!,
     userId,
     bloquear ? "usuario_bloqueado" : "usuario_desbloqueado",
-    null,
+    justificativa,
     "definirBloqueioUsuarioAction"
   );
   if (recusa) return recusa;

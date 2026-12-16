@@ -118,7 +118,7 @@ describe("admin x conta cancelada (§Conta-Cancelamento)", () => {
 
   it("conta ativa (cancelada_em nulo): segue como antes", async () => {
     canceladaEm = null;
-    expect(await definirBloqueioUsuarioAction(ALVO_ID, true)).toEqual({ ok: true });
+    expect(await definirBloqueioUsuarioAction(ALVO_ID, true, "Motivo de teste")).toEqual({ ok: true });
     expect(m.definirBloqueio).toHaveBeenCalledWith(ALVO_ID, true);
   });
 });

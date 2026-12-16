@@ -78,6 +78,7 @@ import { definirBloqueioUsuarioAction, revogarConviteAction } from "../usuario/a
 import { FRASE_LOGIN_INDISPONIVEL, fraseUltimoAdministrador } from "@/lib/acesso/ultimo_administrador";
 
 const REGISTRO = "registrar_evento_acesso_app";
+const MOTIVO = "Pessoa saiu da empresa";
 
 beforeEach(() => {
   h.ordem.length = 0;
@@ -94,45 +95,87 @@ beforeEach(() => {
 
 describe("definirBloqueioUsuarioAction — trilha", () => {
   it("bloquear: registra usuario_bloqueado ANTES de bloquear, com o autor e o cliente da SESSÃO", async () => {
-    expect(await definirBloqueioUsuarioAction(ALVO_ID, true)).toEqual({ ok: true });
+    expect(await definirBloqueioUsuarioAction(ALVO_ID, true, MOTIVO)).toEqual({ ok: true });
     expect(h.ordem).toEqual([`rpc:${REGISTRO}:usuario_bloqueado`, "efeito:bloqueio"]);
     expect(h.rpc).toHaveBeenCalledWith(REGISTRO, {
       p_autor: ADMIN_ID,
       p_cliente: TENANT,
       p_alvo: ALVO_ID,
       p_evento: "usuario_bloqueado",
-      p_justificativa: null,
+      p_justificativa: MOTIVO,
     });
     expect(JSON.stringify(h.rpc.mock.calls[0][1])).not.toMatch(/ana@cliente|token/i);
   });
 
   it("o registro NUNCA sai pela sessão do usuário (a função não é executável por authenticated)", async () => {
-    await definirBloqueioUsuarioAction(ALVO_ID, true);
+    await definirBloqueioUsuarioAction(ALVO_ID, true, MOTIVO);
     expect(h.rpcDaSessao).not.toHaveBeenCalled();
   });
 
   it("liberar: registra usuario_desbloqueado ANTES de liberar", async () => {
     expect(await definirBloqueioUsuarioAction(ALVO_ID, false)).toEqual({ ok: true });
     expect(h.ordem).toEqual([`rpc:${REGISTRO}:usuario_desbloqueado`, "efeito:bloqueio"]);
+    expect((h.rpc.mock.calls[0][1] as Record<string, unknown>).p_justificativa).toBeNull();
+  });
+
+  it("liberar com motivo (opcional): o motivo vai para a trilha, sem espaços nas pontas", async () => {
+    expect(await definirBloqueioUsuarioAction(ALVO_ID, false, "  Voltou das férias  ")).toEqual({ ok: true });
+    expect((h.rpc.mock.calls[0][1] as Record<string, unknown>).p_justificativa).toBe("Voltou das férias");
+  });
+
+  it("liberar com motivo só de espaços ou longo demais passa como vazio, nunca como erro", async () => {
+    expect(await definirBloqueioUsuarioAction(ALVO_ID, false, "   ")).toEqual({ ok: true });
+    expect((h.rpc.mock.calls[0][1] as Record<string, unknown>).p_justificativa).toBeNull();
+  });
+
+  describe("bloquear sem motivo é recusado no servidor (DECISÃO-222), mesmo com a tela burlada", () => {
+    it.each([undefined, "", "   \n\t "])("motivo %j: frase clara, nada registrado, nada bloqueado", async (motivo) => {
+      const r = await definirBloqueioUsuarioAction(ALVO_ID, true, motivo as string | undefined);
+      expect(r).toEqual({ ok: false, error: "Escreva o motivo do bloqueio (até 500 caracteres)." });
+      expect(h.rpc).not.toHaveBeenCalled();
+      expect(h.bloqueio).not.toHaveBeenCalled();
+    });
+
+    it("motivo com mais de 500 caracteres: recusado com a mesma frase", async () => {
+      const r = await definirBloqueioUsuarioAction(ALVO_ID, true, "a".repeat(501));
+      expect(r).toEqual({ ok: false, error: "Escreva o motivo do bloqueio (até 500 caracteres)." });
+      expect(h.rpc).not.toHaveBeenCalled();
+    });
+
+    it("500 caracteres exatos passam", async () => {
+      expect(await definirBloqueioUsuarioAction(ALVO_ID, true, "a".repeat(500))).toEqual({ ok: true });
+    });
+
+    it("motivo que não é texto (tela burlada): recusado", async () => {
+      const r = await definirBloqueioUsuarioAction(ALVO_ID, true, 42 as unknown as string);
+      expect(r.ok).toBe(false);
+      expect(h.rpc).not.toHaveBeenCalled();
+    });
+  });
+
+  it("liberar com motivo longo demais: recusado antes de gravar (o banco aceita só 500)", async () => {
+    const r = await definirBloqueioUsuarioAction(ALVO_ID, false, "a".repeat(501));
+    expect(r.ok).toBe(false);
+    expect(h.rpc).not.toHaveBeenCalled();
   });
 
   it("registro recusado pelo banco: o acesso NÃO muda", async () => {
     h.rpc.mockResolvedValue({ data: null, error: { code: "42501", message: "x" } });
-    const r = await definirBloqueioUsuarioAction(ALVO_ID, true);
+    const r = await definirBloqueioUsuarioAction(ALVO_ID, true, MOTIVO);
     expect(r.ok).toBe(false);
     expect(h.bloqueio).not.toHaveBeenCalled();
   });
 
   it("sem cliente na sessão: negado, nada é registrado nem alterado", async () => {
     h.ctx = { userId: ADMIN_ID, tenantId: null, isTenantAdmin: true, isPlatformAdmin: false };
-    expect((await definirBloqueioUsuarioAction(ALVO_ID, true)).ok).toBe(false);
+    expect((await definirBloqueioUsuarioAction(ALVO_ID, true, MOTIVO)).ok).toBe(false);
     expect(h.rpc).not.toHaveBeenCalled();
     expect(h.bloqueio).not.toHaveBeenCalled();
   });
 
   it("o efeito falha DEPOIS do registro: grava o segundo evento bloqueio_nao_concluido e avisa que nada mudou", async () => {
     h.bloqueio.mockRejectedValue(new Error("serviço de login fora"));
-    const r = await definirBloqueioUsuarioAction(ALVO_ID, true);
+    const r = await definirBloqueioUsuarioAction(ALVO_ID, true, MOTIVO);
     expect(r.ok).toBe(false);
     expect(h.ordem).toEqual([`rpc:${REGISTRO}:usuario_bloqueado`, `rpc:${REGISTRO}:bloqueio_nao_concluido`]);
     expect((h.rpc.mock.calls[1][1] as Record<string, unknown>).p_justificativa).toBeNull();
@@ -146,7 +189,7 @@ describe("definirBloqueioUsuarioAction — trilha", () => {
 
   it("bloquear o último administrador que entra: frase clara, nada bloqueado, evento 'não concluído'", async () => {
     h.bloqueio.mockRejectedValue(Object.assign(new Error("x"), { codigo: "ultimo_admin_que_entra" }));
-    const r = await definirBloqueioUsuarioAction(ALVO_ID, true);
+    const r = await definirBloqueioUsuarioAction(ALVO_ID, true, MOTIVO);
     expect(r.ok).toBe(false);
     expect(r.error).toBe(fraseUltimoAdministrador("bloquear"));
     expect(r.error).toContain("Promova outra pessoa a administrador, ou libere/reenvie o convite de quem já é, antes de bloquear");
@@ -155,7 +198,7 @@ describe("definirBloqueioUsuarioAction — trilha", () => {
 
   it("bloquear sem conseguir ler os dados do login (55000): frase do login, nada bloqueado, evento 'não concluído'", async () => {
     h.bloqueio.mockRejectedValue(Object.assign(new Error("x"), { codigo: "login_indisponivel" }));
-    const r = await definirBloqueioUsuarioAction(ALVO_ID, true);
+    const r = await definirBloqueioUsuarioAction(ALVO_ID, true, MOTIVO);
     expect(r).toEqual({ ok: false, error: FRASE_LOGIN_INDISPONIVEL });
     expect(h.ordem[1]).toBe(`rpc:${REGISTRO}:bloqueio_nao_concluido`);
   });
@@ -163,7 +206,7 @@ describe("definirBloqueioUsuarioAction — trilha", () => {
   it("se o segundo registro também falha, a resposta continua sendo a do efeito (sem exceção)", async () => {
     h.bloqueio.mockRejectedValue(new Error("x"));
     h.rpc.mockResolvedValueOnce({ data: [{}], error: null }).mockResolvedValueOnce({ data: null, error: { code: "XX000", message: "y" } });
-    const r = await definirBloqueioUsuarioAction(ALVO_ID, true);
+    const r = await definirBloqueioUsuarioAction(ALVO_ID, true, MOTIVO);
     expect(r.ok).toBe(false);
     expect(r.error).toMatch(/falha ao alterar o acesso/i);
   });

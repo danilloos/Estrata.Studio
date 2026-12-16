@@ -209,3 +209,28 @@ describe("descreverEvento (tela /admin/auditoria)", () => {
     expect(descreverEvento(null).titulo).toBe("Evento");
   });
 });
+
+describe("bloquear exige motivo também no banco (0196, DECISÃO-222)", () => {
+  const sql0196 = readFileSync(join(MIGRATIONS_DIR, "0196_bloqueio_exige_motivo.sql"), "utf8");
+  const corpo0196 = /create or replace function public\.registrar_evento_acesso_app[\s\S]*?\$\$;/i.exec(sql0196)?.[0] ?? "";
+
+  it("recria a MESMA função (mesma assinatura, mesma lista de tipos do app, só o aplicativo executa)", () => {
+    expect(corpo0196).toMatch(/\(p_autor uuid, p_cliente uuid, p_alvo uuid, p_evento text, p_justificativa text default null\)/);
+    expect(corpo0196).toMatch(/security definer/i);
+    const lista = /v_eventos constant text\[\] := array\[([^\]]*)\]/.exec(corpo0196)?.[1] ?? "";
+    expect([...lista.matchAll(/'([^']+)'/g)].map((m) => m[1])).toEqual([...EVENTOS_ACESSO]);
+    expect(sql0196).toMatch(/revoke all on function public\.registrar_evento_acesso_app\(uuid, uuid, uuid, text, text\) from public, anon, authenticated/i);
+    expect(sql0196).not.toMatch(/grant execute/i);
+  });
+
+  it("recusa usuario_bloqueado sem motivo com 22023, DEPOIS das conferências de quem pode (42501 continua primeiro)", () => {
+    expect(corpo0196).toMatch(/p_evento = 'usuario_bloqueado' and v_just is null/);
+    expect(corpo0196).toMatch(/errcode = '22023'/);
+    expect(corpo0196.indexOf("v_just is null")).toBeGreaterThan(corpo0196.indexOf("v_alvo.cancelada_em is not null"));
+  });
+
+  it("só o bloqueio exige: liberar e os eventos 'não concluído' seguem sem motivo", () => {
+    expect(corpo0196).not.toMatch(/usuario_desbloqueado' and v_just/);
+    expect(corpo0196).not.toMatch(/nao_concluid[oa]' and v_just/);
+  });
+});

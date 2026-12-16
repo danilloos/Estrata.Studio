@@ -18089,7 +18089,7 @@ declare caso constant text := 'C762_evento_acesso_bloqueio_liberacao_convite_gra
 begin
   foreach t in array array['usuario_bloqueado', 'usuario_desbloqueado', 'convite_revogado'] loop
     set local role authenticated;
-    r := r || pg_temp.evt_chamar('00000000-0000-0000-0000-0000000a0f10', a, '00000000-0000-0000-0000-0000000a0f11', t, case when t = 'convite_revogado' then 'convite errado' end) || ' ';
+    r := r || pg_temp.evt_chamar('00000000-0000-0000-0000-0000000a0f10', a, '00000000-0000-0000-0000-0000000a0f11', t, case when t in ('convite_revogado', 'usuario_bloqueado') then 'motivo de teste' end) || ' ';
     reset role;
     select * into l from public.auditoria where acao = 'EVENTO' and depois->>'evento' = t;
     select string_agg(k, ',' order by k) into chaves from jsonb_object_keys(l.depois) k;
@@ -19849,6 +19849,41 @@ begin
           and corpo like '%exigir_outro_administrador_que_entra%' and corpo not like '%administrador_pode_entrar%' then 'PASS' else 'FAIL' end,
     format('f1_ultimo=%s f2_pendente=%s delega_na_funcao_compartilhada=%s (esperado 22023, ok:true rebaixado, true)',
            r_f1, r_f2, corpo like '%exigir_outro_administrador_que_entra%' and corpo not like '%administrador_pode_entrar%'));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+delete from public.auditoria where acao = 'EVENTO';
+
+-- C864 — 0196 (DECISÃO-222): bloquear exige o motivo também no banco. Sem motivo ou só com espaços: 22023 e nada gravado; com
+-- motivo: grava a justificativa. Liberar e os eventos "não concluído" seguem sem motivo. Quem não pode (gestor f03) continua
+-- vendo 42501, mesmo sem motivo (a conferência de quem pode vem antes). Autor f10 (admin do cliente), alvo f11.
+do $$
+declare caso constant text := 'C864_bloqueio_exige_motivo_no_banco';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; adm constant uuid := '00000000-0000-0000-0000-0000000a0f10';
+  alvo constant uuid := '00000000-0000-0000-0000-0000000a0f11';
+  r_nulo text; r_espacos text; r_gestor text; r_libera text; r_nao_concluido text; r_ok text; antes int; depois_recusas int; just text;
+begin
+  select count(*) into antes from public.auditoria where acao = 'EVENTO';
+  set local role authenticated;
+  r_nulo := pg_temp.evt_chamar(adm, a, alvo, 'usuario_bloqueado');
+  r_espacos := pg_temp.evt_chamar(adm, a, alvo, 'usuario_bloqueado', E'  \n ');
+  r_gestor := pg_temp.evt_chamar('00000000-0000-0000-0000-0000000a0f03', a, alvo, 'usuario_bloqueado');
+  reset role;
+  select count(*) into depois_recusas from public.auditoria where acao = 'EVENTO';
+  set local role authenticated;
+  r_libera := pg_temp.evt_chamar(adm, a, alvo, 'usuario_desbloqueado');
+  r_nao_concluido := pg_temp.evt_chamar(adm, a, alvo, 'bloqueio_nao_concluido');
+  r_ok := pg_temp.evt_chamar(adm, a, alvo, 'usuario_bloqueado', '  Saiu da empresa  ');
+  reset role;
+  select depois->>'justificativa' into just from public.auditoria
+   where acao = 'EVENTO' and depois->>'evento' = 'usuario_bloqueado';
+  insert into _test_results values (caso,
+    case when r_nulo = '22023' and r_espacos = '22023' and r_gestor = '42501' and antes = depois_recusas
+          and r_libera = 'ok' and r_nao_concluido = 'ok' and r_ok = 'ok' and just = 'Saiu da empresa' then 'PASS' else 'FAIL' end,
+    format('sem_motivo=%s so_espacos=%s gestor=%s linhas_gravadas_nas_recusas=%s liberar=%s nao_concluido=%s com_motivo=%s justificativa=%s (esperado 22023, 22023, 42501, 0, ok, ok, ok, Saiu da empresa)',
+           r_nulo, r_espacos, r_gestor, depois_recusas - antes, r_libera, r_nao_concluido, r_ok, just));
 exception when others then
   reset role;
   insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
