@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 // Mocks das deps de IO — zod/catálogo/builders puros rodam de verdade.
 vi.mock("@/lib/auth", () => ({ podeEscrever: vi.fn().mockResolvedValue(true), SO_CONSULTA: "so consulta",
@@ -206,6 +206,64 @@ describe("abrirFichaAction", () => {
     });
     const [, payload] = createFicha.mock.calls[0];
     expect(payload.atributos).toEqual({});
+  });
+
+  describe("data da coleta nasce com hoje no fuso da operação", () => {
+    const abrir = (feCode: string) =>
+      abrirFichaAction({
+        obraId: UUIDS.obra,
+        trechoId: UUIDS.trecho,
+        etapaObraId: UUIDS.etapa,
+        feCode,
+      });
+    const agoraEm = (iso: string) => vi.useFakeTimers({ toFake: ["Date"], now: new Date(iso) });
+    afterEach(() => vi.useRealTimers());
+
+    it("ficha com atributo 'data_coleta' (FE36) recebe a data de hoje", async () => {
+      agoraEm("2026-12-16T15:00:00Z");
+      createFicha.mockResolvedValue({ id: "f", unique_id: null });
+      await abrir("FE36");
+      const [, payload] = createFicha.mock.calls[0];
+      expect(payload.atributos.data_coleta).toBe("2026-12-16");
+      expect(payload.data_coleta).toBe("2026-12-16");
+    });
+
+    it("às 23:59 em Brasília (02:59 UTC do dia seguinte) ainda é o dia local", async () => {
+      agoraEm("2026-12-17T02:59:00Z");
+      createFicha.mockResolvedValue({ id: "f", unique_id: null });
+      await abrir("FE36");
+      const [, payload] = createFicha.mock.calls[0];
+      expect(payload.atributos.data_coleta).toBe("2026-12-16");
+    });
+
+    it("à 00:00 em Brasília (03:00 UTC) vira o dia seguinte", async () => {
+      agoraEm("2026-12-17T03:00:00Z");
+      createFicha.mockResolvedValue({ id: "f", unique_id: null });
+      await abrir("FE36");
+      const [, payload] = createFicha.mock.calls[0];
+      expect(payload.atributos.data_coleta).toBe("2026-12-17");
+    });
+
+    it("ficha sem atributo 'data_coleta' (FE02) não ganha a chave", async () => {
+      agoraEm("2026-12-16T15:00:00Z");
+      createFicha.mockResolvedValue({ id: "f", unique_id: null });
+      await abrir("FE02");
+      const [, payload] = createFicha.mock.calls[0];
+      expect(payload.atributos).toEqual({});
+    });
+  });
+
+  it("contrato: a obra não tem contrato cadastrado, então segue 'A definir' e o atributo não é inventado", async () => {
+    createFicha.mockResolvedValue({ id: "f", unique_id: null });
+    await abrirFichaAction({
+      obraId: UUIDS.obra,
+      trechoId: UUIDS.trecho,
+      etapaObraId: UUIDS.etapa,
+      feCode: "FE36",
+    });
+    const [, payload] = createFicha.mock.calls[0];
+    expect(payload.contrato).toBe("A definir");
+    expect(payload.atributos).not.toHaveProperty("contrato");
   });
 
   it("cria rascunho e vincula o equipamento quando identificado", async () => {
