@@ -8,6 +8,7 @@ import { fecharAplicacaoAction } from "@/lib/descarga/actions";
 import type { AplicacaoAberta } from "@/lib/descarga/schema";
 import { AREA_EM_ABERTO } from "@/lib/trecho/format";
 import { areaDaAplicacao } from "@/lib/domain/carga/descarga";
+import { APLICACAO_ESQUECIDA_HORAS, aplicacaoEsquecida, horasAbertas } from "@/lib/domain/carga/aplicacao_aberta";
 import { formatDate, formatDecimal } from "@/lib/domain/format";
 import { parseNumeroPtBr } from "@/lib/form/parse-form-value";
 
@@ -19,7 +20,7 @@ import { parseNumeroPtBr } from "@/lib/form/parse-form-value";
 
 const BOTAO = "min-h-[48px] px-3 rounded-md font-semibold text-app-body";
 
-function Item({ a }: { a: AplicacaoAberta }) {
+function Item({ a, agora }: { a: AplicacaoAberta; agora?: string }) {
   const router = useRouter();
   const [aberto, setAberto] = useState(false);
   const [area, setArea] = useState("");
@@ -56,6 +57,9 @@ function Item({ a }: { a: AplicacaoAberta }) {
   return (
     <li className="rounded-md border border-subtle bg-paper p-3 space-y-2 text-app-body">
       <p>{a.data ? `${formatDate(a.data)} · ` : ""}{a.trecho} · {formatDecimal(a.quantidadeT, 3)} t · área {AREA_EM_ABERTO}</p>
+      {esquecida(a, agora) && (
+        <p className="font-semibold text-status-warn-text">Aberta há {horasAbertas(a.abertaEm!, agora!)} horas. Feche informando a área.</p>
+      )}
       {!aberto ? (
         <button type="button" onClick={() => setAberto(true)} {...esperaProps(pronto)} className={`${BOTAO} w-full border border-subtle ${CLASSE_ESPERA}`}>Fechar aplicação</button>
       ) : (
@@ -89,24 +93,34 @@ function Item({ a }: { a: AplicacaoAberta }) {
   );
 }
 
-/** 6c (DECISÃO-92): `anteriores` = abertas de dias anteriores (não fecham sozinhas), em destaque. */
-export function AplicacoesDoDia({ aplicacoes, anteriores = [] }: { aplicacoes: AplicacaoAberta[]; anteriores?: AplicacaoAberta[] }) {
-  if (aplicacoes.length === 0 && anteriores.length === 0) return null;
+const esquecida = (a: AplicacaoAberta, agora?: string) => !!agora && !!a.abertaEm && aplicacaoEsquecida(a.abertaEm, agora);
+
+/**
+ * Fatia 4 (DECISÃO-223): aberta há MAIS de 12 horas fica em destaque ("Aberta há N horas. Feche informando a área.").
+ * Só aviso: nada fecha sozinho e a esquecida continua aceitando o fechamento com a área. `aplicacoes` = as que a
+ * descarga soma (hoje, ou de outro dia do mesmo mês e do próprio apontador); `anteriores` = as que só se fecham (outro
+ * mês, ou de outro apontador em outro dia). `agora` vem do servidor (ISO); sem ele nada é destacado.
+ */
+export function AplicacoesDoDia({ aplicacoes, anteriores = [], agora }: { aplicacoes: AplicacaoAberta[]; anteriores?: AplicacaoAberta[]; agora?: string }) {
+  const todas = [...anteriores, ...aplicacoes];
+  if (todas.length === 0) return null;
+  const velhas = todas.filter((a) => esquecida(a, agora));
+  const demais = todas.filter((a) => !esquecida(a, agora));
   return (
     <div className="space-y-4">
-      {anteriores.length > 0 && (
-        <section aria-label="Abertas de dias anteriores" className="space-y-2 rounded-md border-2 border-status-warn-text bg-status-warn-bg p-3">
-          <h2 className="font-sans font-bold text-status-warn-text text-lg">Abertas de dias anteriores — feche ({anteriores.length})</h2>
+      {velhas.length > 0 && (
+        <section aria-label={`Abertas há mais de ${APLICACAO_ESQUECIDA_HORAS} horas`} className="space-y-2 rounded-md border-2 border-status-warn-text bg-status-warn-bg p-3">
+          <h2 className="font-sans font-bold text-status-warn-text text-lg">Abertas há mais de {APLICACAO_ESQUECIDA_HORAS} horas — feche ({velhas.length})</h2>
           <ul className="space-y-2">
-            {anteriores.map((a) => <Item key={a.id} a={a} />)}
+            {velhas.map((a) => <Item key={a.id} a={a} agora={agora} />)}
           </ul>
         </section>
       )}
-      {aplicacoes.length > 0 && (
-        <section aria-label="Aplicações abertas hoje" className="space-y-2">
-          <h2 className="font-sans font-bold text-forest-ink text-lg">Aplicações abertas hoje ({aplicacoes.length})</h2>
+      {demais.length > 0 && (
+        <section aria-label="Aplicações abertas" className="space-y-2">
+          <h2 className="font-sans font-bold text-forest-ink text-lg">Aplicações abertas ({demais.length})</h2>
           <ul className="space-y-2">
-            {aplicacoes.map((a) => <Item key={a.id} a={a} />)}
+            {demais.map((a) => <Item key={a.id} a={a} agora={agora} />)}
           </ul>
         </section>
       )}

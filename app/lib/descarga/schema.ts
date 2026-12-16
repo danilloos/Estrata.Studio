@@ -133,7 +133,7 @@ export interface DescargaRow {
   recusaEncerrada: boolean;
 }
 
-/** Aplicação aberta hoje na obra (por descarga). */
+/** Aplicação por descarga ainda aberta na obra (de hoje ou de outro dia). */
 export interface AplicacaoAberta {
   id: string;
   trechoId: string;
@@ -141,8 +141,10 @@ export interface AplicacaoAberta {
   motivo: string;
   espessuraMm: number;
   quantidadeT: number;
-  /** 6c: data da aplicação (só nas abertas de dias anteriores). */
+  /** Data da aplicação (`data_aplicacao`: o dia da abertura; não muda quando outra descarga soma depois). Fatia 4: sempre vem do servidor. */
   data?: string;
+  /** Fatia 4: momento exato da abertura (`criado_em`, ISO) — base da regra de 12 horas (`lib/domain/carga/aplicacao_aberta`). */
+  abertaEm?: string;
   /** Fatia 2: camada do pavimento, quando informada (nulo = não informada). */
   camada?: string | null;
   /** Fatia 2: quem abriu a aplicação (`criado_por`); a "aberta dele" é a que ele mesmo abriu. */

@@ -14,7 +14,7 @@ import type { TermometroOpcao } from "@/lib/carga/queries";
 import type { LogoEstampa } from "@/lib/domain/carga/estampa";
 import { dataHoraDaDescarga, horaDescargaNoFuturo, linhasEstampaDescarga, situacaoTemperatura } from "@/lib/domain/carga/descarga";
 import { kmDentroDoTrecho } from "@/lib/domain/carga/destino";
-import { formatDecimal, hojeLocal } from "@/lib/domain/format";
+import { formatDate, formatDecimal, hojeLocal } from "@/lib/domain/format";
 import { periodosCandidatos, rotuloPeriodo, type PeriodoOpcao } from "@/lib/trecho/aplicacao/schema";
 import { parseNumeroPtBr } from "@/lib/form/parse-form-value";
 import { reduzirFoto } from "@/lib/caminhao/reduzirFoto";
@@ -44,8 +44,10 @@ const FOCO = "focus-visible:outline focus-visible:outline-2 focus-visible:outlin
 const NOVA = "nova";
 
 /** Aplicação que o botão "Somar" oferece: a que o apontador abriu (do servidor ou deste celular). */
-type Candidata = { id: string; trecho: string; camada: string | null };
+type Candidata = { id: string; trecho: string; camada: string | null; data?: string };
 const textoSomar = (c: Candidata) => `Somar à aplicação aberta (trecho ${c.trecho}${c.camada ? `, camada ${c.camada}` : ""})`;
+/** Fatia 4: a aplicação aberta em outro dia mostra a data da abertura (a de hoje não repete). */
+const dataDaAbertura = (data: string | undefined, hoje: string) => (data && data !== hoje ? formatDate(data) : null);
 
 const TEXTOS_CAMERA: TextosCamera = {
   rotulo: "Foto da descarga *",
@@ -178,7 +180,7 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
   // se a aplicação já fechou, o servidor devolve a descarga como pendência (`aplicacao_invalida`), como sempre.
   const candidatas: Candidata[] = [
     ...[...locais].reverse().filter((l) => !aplicacoes.some((a) => a.id === l.id)).map((l) => ({ id: l.id, trecho: l.trecho, camada: null })),
-    ...(usuarioId ? aplicacoes.filter((a) => a.criadoPor === usuarioId) : []).reverse().map((a) => ({ id: a.id, trecho: a.trecho, camada: a.camada ?? null })),
+    ...(usuarioId ? aplicacoes.filter((a) => a.criadoPor === usuarioId) : []).reverse().map((a) => ({ id: a.id, trecho: a.trecho, camada: a.camada ?? null, data: a.data })),
   ];
 
   // Rascunho automático (só no aparelho; ≠ fila offline): o alvo é a carga lida. Só entram texto, número, hora e
@@ -384,7 +386,7 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
 
   // 6c: a criada neste celular some da lista local quando o servidor já a devolve (sem opção repetida).
   const opcoesAplicacao = [
-    ...aplicacoes.map((a) => ({ id: a.id, rotulo: `${a.trecho} · ${formatDecimal(a.quantidadeT, 3)} t` })),
+    ...aplicacoes.map((a) => ({ id: a.id, rotulo: `${a.trecho} · ${formatDecimal(a.quantidadeT, 3)} t${dataDaAbertura(a.data, hojeLocal()) ? ` · aberta em ${dataDaAbertura(a.data, hojeLocal())}` : ""}` })),
     ...locais.filter((l) => !aplicacoes.some((a) => a.id === l.id)).map((l) => ({ id: l.id, rotulo: l.rotulo })),
   ];
 
@@ -431,6 +433,7 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
                 <button type="button" aria-pressed={aplicacao === candidatas[0].id} onClick={() => setAplicacao(candidatas[0].id)}
                   className={`min-h-[64px] w-full px-4 py-2 rounded-md font-semibold text-app-body text-left border-2 border-forest-ink ${FOCO} ${aplicacao === candidatas[0].id ? "bg-forest-ink text-paper" : "bg-paper text-forest-ink"}`}>
                   <span className="block">{textoSomar(candidatas[0])}</span>
+                  {dataDaAbertura(candidatas[0].data, hojeLocal()) && <span className="block text-app-label">Aberta em {dataDaAbertura(candidatas[0].data, hojeLocal())}</span>}
                   {aplicacao === candidatas[0].id && <span className="block text-app-label">Somando a esta aplicação</span>}
                 </button>
                 {candidatas.length > 1 && (
@@ -440,6 +443,7 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
                         <button type="button" aria-pressed={aplicacao === c.id} onClick={() => setAplicacao(c.id)}
                           className={`${BOTAO} w-full text-left border-2 border-forest-ink ${FOCO} ${aplicacao === c.id ? "bg-forest-ink text-paper" : "bg-paper text-forest-ink"}`}>
                           <span className="block">{textoSomar(c)}</span>
+                          {dataDaAbertura(c.data, hojeLocal()) && <span className="block text-app-label">Aberta em {dataDaAbertura(c.data, hojeLocal())}</span>}
                           {aplicacao === c.id && <span className="block text-app-label">Somando a esta aplicação</span>}
                         </button>
                       </li>

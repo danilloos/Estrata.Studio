@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { AVISO_GPS_CHAVE } from "@/lib/lgpd/termos";
+import { formatDate, hojeLocal } from "@/lib/domain/format";
 
 // Fatia 2 de "a aplicação nasce da descarga": somar a descarga à aplicação aberta com UM toque.
 beforeEach(() => window.localStorage.setItem(AVISO_GPS_CHAVE, "1"));
@@ -171,11 +172,60 @@ describe("DescargaForm: somar à aplicação aberta", () => {
     expect(somar(/aplicação aberta/)).toHaveAttribute("aria-pressed", "true");
   });
 
+  // Fatia 4 (DECISÃO-223): a aplicação aberta de ontem (mesmo mês) também aparece como botão e recebe a descarga de hoje.
+  describe("aplicação aberta em outro dia", () => {
+    const ontem = hojeLocal(new Date(Date.now() - 24 * 3600 * 1000));
+    const deOntem = (id: string, criadoPor: string, trecho: string) => ({ ...aberta(id, criadoPor, trecho), data: ontem, abertaEm: `${ontem}T22:00:00-03:00` });
+
+    it("a de ontem dele vira botão com a data da abertura; um toque soma nela (a data da aplicação não muda)", async () => {
+      render(<DescargaForm {...PROPS} aplicacoes={[deOntem(AP1, EU, "BR-116 km 410+000")]} />);
+      await conferir();
+      const botao = somar(/Somar à aplicação aberta \(trecho BR-116 km 410\+000\)/);
+      expect(botao).toHaveTextContent(`Aberta em ${formatDate(ontem)}`);
+      fireEvent.click(botao);
+      await camposDaDescarga();
+      await registrar();
+      await waitFor(() => expect(h.registrar).toHaveBeenCalledTimes(1));
+      expect(dadosEnviados()).toMatchObject({ aplicacao_id: AP1, aplicacao_nova: null });
+    });
+
+    it("a de hoje não repete a data no botão", async () => {
+      render(<DescargaForm {...PROPS} aplicacoes={[{ ...aberta(AP1, EU, "BR-116 km 410+000"), data: hojeLocal() }]} />);
+      await conferir();
+      expect(somar(/Somar à aplicação aberta/)).not.toHaveTextContent(/Aberta em/);
+    });
+
+    it("a de ontem aparece na lista de escolha com a data (o apontador sabe de que dia é)", async () => {
+      render(<DescargaForm {...PROPS} aplicacoes={[deOntem(AP_OUTRO, OUTRO, "BR-116 km 430+000")]} />);
+      await conferir();
+      const opcao = [...(screen.getByLabelText(/^Aplicação do dia/) as HTMLSelectElement).options].find((o) => o.value === AP_OUTRO);
+      expect(opcao?.textContent).toContain(formatDate(ontem));
+    });
+  });
+
   describe("sem internet", () => {
     beforeEach(() => {
       h.online = false;
       h.offline = true;
       h.enqueue.mockResolvedValue(true);
+    });
+
+    it("fatia 4, sem internet: somar na aplicação de ontem que o aparelho já conhece enfileira só o id; o servidor decide o dia pela hora da descarga", async () => {
+      const ontem = hojeLocal(new Date(Date.now() - 24 * 3600 * 1000));
+      render(<DescargaForm {...PROPS} aplicacoes={[{ ...aberta(AP1, EU, "BR-116 km 410+000"), data: ontem, abertaEm: `${ontem}T22:00:00-03:00` }]} />);
+      fireEvent.change(screen.getByLabelText(/Código da carga/), { target: { value: "K7M2-Q9T6" } });
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Conferir carga" }));
+      });
+      fireEvent.change(screen.getByLabelText(/^Km/), { target: { value: "410,05" } });
+      fireEvent.click(somar(/Somar à aplicação aberta/));
+      await camposDaDescarga();
+      await registrar();
+      await waitFor(() => expect(h.enqueue).toHaveBeenCalledTimes(1));
+      const dados = h.enqueue.mock.calls[0][0].payload.dados;
+      expect(dados).toMatchObject({ aplicacao_id: AP1, aplicacao_nova: null });
+      expect(Number.isNaN(Date.parse(dados.data_hora))).toBe(false);
+      expect(h.registrar).not.toHaveBeenCalled();
     });
     const lerSemRede = async () => {
       fireEvent.change(screen.getByLabelText(/Código da carga/), { target: { value: "K7M2-Q9T6" } });

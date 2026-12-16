@@ -35,7 +35,7 @@ Quem atualiza uma instalação deve ler esta página antes ([`docs/atualizacao.m
 - **Correções vindas do teste com personas** (percurso de cada papel no navegador): quatro defeitos na tela da ficha de ensaio, oito em formulários e importadores, três do ensaio com React 19, e as caixas de aceite dos Termos na página de nova senha, que agora aparecem quando o servidor as exige. Os botões de exportação da ficha passaram a ser links comuns, não links do framework.
 - **Comando da primeira empresa**: `npm run instalacao:criar` voltou a rodar (`vite-node` declarado como dependência de desenvolvimento).
 
-### Migrations `0177` a `0198`
+### Migrations `0177` a `0200`
 
 Uma linha por migration, em ordem. O texto sai do cabeçalho de cada arquivo em `db/migrations/` e de [`docs/decisoes.md`](docs/decisoes.md). **AÇÃO DO INSTALADOR** marca o que exige um passo seu. No servidor próprio, o `up` aplica todas elas ([`docs/atualizacao.md`](docs/atualizacao.md)).
 
@@ -60,6 +60,7 @@ Uma linha por migration, em ordem. O texto sai do cabeçalho de cada arquivo em 
 - `0195_ultimo_administrador_regra_unica`: rebaixar, bloquear e cancelar a conta seguem a mesma regra do último administrador, conferida no banco.
 - `0196_bloqueio_exige_motivo`: bloquear um usuário exige o motivo também no banco (a tela já exigia).
 - `0198_obra_contrato`: a obra ganha o campo opcional "contrato" (até 120 caracteres), editado pelo administrador do cliente e registrado na trilha. A ficha de ensaio aberta pelo assistente nasce com ele. Obra dividida por trecho homogêneo herda o contrato da origem.
+- `0200_aplicacao_aberta_de_outro_dia`: a descarga entra numa aplicação aberta de outro dia, desde que seja do mesmo mês (mesmo período de medição, que está aberto) e de quem registra; antes só entrava no mesmo dia. Outro mês ou aplicação de outro apontador recusa com mensagem clara (offline vira pendência). A data da aplicação continua sendo a da abertura. A aplicação aberta há mais de 12 horas é só aviso (ao apontador e, no dia seguinte, na lista de pendências do gestor); nunca fecha sozinha. A lista de pendências aceita a origem "aplicação esquecida" também como tarefa.
 
 Na instalação em servidor próprio, o período trouxe também: `deploy/servidor-proprio/scripts/backup.sh` (cópia diária cifrada com `age`, sem o `.env`; [`docs/backup.md`](docs/backup.md), seção 5), `CA_EXTRA` preenchido pelo gerador para nomes `.internal` e `.local`, a seção "Rede local sem domínio" e o aviso do `db/tools/migrate.sh` ao serviço de dados depois de aplicar migration.
 
