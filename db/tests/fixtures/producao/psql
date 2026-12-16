@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Dublê de `psql` para db/tests/producao_scripts_test.sh. Nunca toca em banco.
+# Registra cada -c em $DUBLE_DIR/sql.log e responde por arquivos: versao (max da versão registrada)
+# e auditoria_atual (contagem da trilha).
+set -u
+D="${DUBLE_DIR:?}"
+sql=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -c) sql=$2; shift ;;
+  esac
+  shift
+done
+printf '%s\n' "$sql" >>"$D/sql.log"
+case "$sql" in
+  *"max(version)"*) cat "$D/versao" ;;
+  *"count(*) from public.auditoria"*) cat "$D/auditoria_atual" ;;
+  *) echo "psql dublê: consulta não prevista: $sql" >&2; exit 1 ;;
+esac
