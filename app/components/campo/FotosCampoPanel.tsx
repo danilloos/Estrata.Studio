@@ -127,7 +127,7 @@ export function FotosCampoPanel({
         />
       )}
       <p className="sr-only" aria-live="polite">
-        {pending ? "Enviando foto…" : okMsg ?? erro ?? ""}
+        {pending ? "Enviando foto…" : ""}
       </p>
       {erro && (
         <p
@@ -139,7 +139,7 @@ export function FotosCampoPanel({
         </p>
       )}
       {okMsg && !erro && (
-        <p data-testid="fotos-ok" className="text-app-label text-status-ok-text">
+        <p data-testid="fotos-ok" role="status" className="text-app-label text-status-ok-text">
           {okMsg}
         </p>
       )}

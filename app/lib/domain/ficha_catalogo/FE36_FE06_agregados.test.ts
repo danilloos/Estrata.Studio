@@ -49,6 +49,31 @@ describe("FE36 — umidade (T-252, asfalto 04)", () => {
     expect(st("agregado_miudo", 4.5)).toBe(0);
   });
 
+  it("limite não configurado (ausente, nulo ou o 'sem limite' de 100 %): status nulo, nunca 'dentro do limite'", () => {
+    const agua = { massa_capsula_g: 100, massa_umida_g: 300, massa_seca_g: 250 }; // umidade 33,3 %
+    const st = (tipo: string, l: Record<string, number | null>) =>
+      calcularLinhasLog(colunas, { tipo_material: tipo }, [agua], l)[0].umidade_status;
+    const SEM_LIMITE = { lim_umid_agr_graudo_max_pct: 100, lim_umid_agr_miudo_max_pct: 100 };
+    expect(st("agregado_graudo", SEM_LIMITE)).toBeNull();
+    expect(st("agregado_miudo", SEM_LIMITE)).toBeNull();
+    expect(st("agregado_graudo", {})).toBeNull();
+    expect(st("agregado_graudo", { lim_umid_agr_graudo_max_pct: null })).toBeNull();
+    // limite configurado de um tipo não "empresta" para o outro
+    expect(st("agregado_miudo", { lim_umid_agr_graudo_max_pct: 3, lim_umid_agr_miudo_max_pct: 100 })).toBeNull();
+  });
+
+  it("marca a linha como 'sem limite' só quando o agregado tem tipo e o limite não está configurado", () => {
+    const col = colunas.find((c) => c.name === "umidade_status")!;
+    const flag = (tipo: string | undefined, l: Record<string, number | null>) =>
+      calcularLinhasLog(colunas, tipo ? { tipo_material: tipo } : {}, [linha], l)[0][`${col.name}__sem_limite`];
+    const SEM_LIMITE = { lim_umid_agr_graudo_max_pct: 100, lim_umid_agr_miudo_max_pct: 100 };
+    expect(flag("agregado_graudo", SEM_LIMITE)).toBe(true);
+    expect(flag("agregado_miudo", {})).toBe(true);
+    expect(flag("agregado_graudo", lims)).toBeUndefined();
+    expect(flag("solo", SEM_LIMITE)).toBeUndefined();
+    expect(flag(undefined, SEM_LIMITE)).toBeUndefined();
+  });
+
   it("solo ou material sem tipo: sem status (nulo), nunca reprovado", () => {
     expect(calcularLinhasLog(colunas, { tipo_material: "solo" }, [linha], lims)[0].umidade_status).toBeNull();
     expect(calcularLinhasLog(colunas, {}, [linha], lims)[0].umidade_status).toBeNull();

@@ -91,9 +91,14 @@ export const FE36_UMIDADE: FichaSpec = comFaixas({
             label: "Umidade — status (limite configurado)",
             tipo: "number",
             decimals: 0,
+            // Limite ausente, nulo ou o "sem limite" de 100 % → status nulo (a tela mostra "Limite não configurado").
             formula_expr:
-              'tipo_material == "agregado_graudo" ? (umidade_pct <= lim_umid_agr_graudo_max_pct ? 1 : 0) : ' +
-              '(tipo_material == "agregado_miudo" ? (umidade_pct <= lim_umid_agr_miudo_max_pct ? 1 : 0) : 0 / 0)',
+              'tipo_material == "agregado_graudo" ? (lim_umid_agr_graudo_max_pct < 100 ? (umidade_pct <= lim_umid_agr_graudo_max_pct ? 1 : 0) : 0 / 0) : ' +
+              '(tipo_material == "agregado_miudo" ? (lim_umid_agr_miudo_max_pct < 100 ? (umidade_pct <= lim_umid_agr_miudo_max_pct ? 1 : 0) : 0 / 0) : 0 / 0)',
+            limite_expr:
+              // `|| 0`: material sem tipo vira "na" (a comparação com variável ausente daria null).
+              '((tipo_material == "agregado_graudo") || 0) ? lim_umid_agr_graudo_max_pct : ' +
+              '(((tipo_material == "agregado_miudo") || 0) ? lim_umid_agr_miudo_max_pct : "na")',
             norma: "política do cliente, asfalto 04 (graúdo ≤ 3 %, miúdo ≤ 4 %); DNIT 456/2025-ME",
             tooltip:
               "1 = umidade dentro do limite configurado do agregado (graúdo ou miúdo); 0 = acima. Solo não tem status.",
