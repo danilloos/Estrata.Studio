@@ -42,4 +42,15 @@ Testa o Estrata.Studio pela tela, num navegador de verdade (Playwright + Chromiu
 - `lib/`: ajudantes (login por papel, convite e ativação pelo link do correio de teste, cliente novo por caso, chamada direta à API de dados, leitura da auditoria).
 - `casos/`: um arquivo por assunto. Cada caso cria o próprio cliente e as próprias pessoas (nomes únicos), então os casos não dependem uns dos outros e rodam em paralelo.
 
+## Semente de campo e ficha
+
+Os casos 07 a 09 (descarga, lotes, foto e ficha de umidade) precisam de obra com contrato, trecho, etapa, usina, caminhão e saídas de carga. Montar isso pela tela pede o assistente de implantação inteiro, então o roteiro usa `lib/semente.ts` (`semearCampo`) e `semente/campo.sql`:
+
+- Pela tela: cliente novo, administrador, obra (com o campo "Contrato") e as pessoas por papel (apontador, segundo apontador, gestor, operador), cada uma ativando a conta pelo link do correio de teste.
+- Pelo banco da pilha, como dono do banco (`docker exec estrata_e2e_db psql -U postgres`, sem tocar em nenhum outro banco): cadastro de apoio por `INSERT` (trecho, marcos da malha, etapa, usina, dois traços, termômetro, empreiteira, caminhão com 3 fotos e motorista) e, nas funções do próprio banco, `abrir_lote` (2 lotes), `registrar_saida` (como o administrador do cliente) e `registrar_descarga` (como o apontador 1, que abre a aplicação). Nada de linha crua em tabela de movimento.
+- Cada execução cria cliente, obra, código de usina e códigos de carga novos (o código da usina é único no banco inteiro, por isso é sorteado). Parâmetros: `cargas` (saídas, lotes alternados A, B, A...) e `previas` (quantas já descarregadas, todas na mesma aplicação).
+- No celular de teste (`entrarNoCelular`): GPS fixo em cima do trecho, aviso de localização já visto, sem `getUserMedia` (a foto entra por arquivo, de forma estável). A foto fictícia é desenhada no próprio navegador.
+
+Só roda contra a pilha de ensaio (`estrata_e2e`); não use contra outra pilha.
+
 Regras ao escrever caso novo: sem esperas fixas (espere por estado); nome em português dizendo a regra; mensagem de falha dizendo o que esperava; só dados fictícios.

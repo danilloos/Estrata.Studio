@@ -47,12 +47,13 @@ export async function criarProjeto(admin: Page, nome: string): Promise<void> {
 }
 
 /** Cria uma obra e entra nela (várias telas só abrem com uma obra ativa). */
-export async function criarObraEEntrar(admin: Page, nome: string, codigo: string): Promise<void> {
+export async function criarObraEEntrar(admin: Page, nome: string, codigo: string, contrato?: string): Promise<void> {
   await admin.goto("/admin/obras");
   await admin.getByRole("button", { name: "+ Nova obra" }).click();
   const painel = admin.getByRole("dialog");
   await painel.getByLabel("Nome", { exact: true }).fill(nome);
   await painel.getByLabel("Código", { exact: true }).fill(codigo);
+  if (contrato) await painel.getByLabel("Contrato (opcional)").fill(contrato);
   await painel.getByRole("button", { name: "Criar obra" }).click();
   await expect(admin.getByRole("cell", { name: nome }), `Esperava a obra ${nome} na lista depois de criar.`).toBeVisible();
   await entrarNaObra(admin, nome);
