@@ -179,6 +179,8 @@ export async function abrirFichaAction(input: {
   }
 
   const hoje = hojeLocal();
+  // Contrato da obra (mig 0198): nasce na ficha quando existe; vazio ou só espaços conta como ausente.
+  const contratoObra = obra.contrato?.trim() || null;
   const kmLabel =
     trecho.tipo === "pontual"
       ? `km ${trecho.km_inicial} (pontual)`
@@ -198,7 +200,7 @@ export async function abrirFichaAction(input: {
     pista: trecho.pista ?? "",
     faixa: trecho.faixa ?? "",
     estaca_km: kmLabel,
-    contrato: "A definir",
+    contrato: contratoObra ?? "A definir",
     data_coleta: hoje,
     data_ensaio: hoje,
     // A grade lê o campo "Obra" de atributos (não da coluna `obra`): sem isto ele abria vazio.
@@ -206,6 +208,8 @@ export async function abrirFichaAction(input: {
     atributos: {
       ...(spec.atributos.some((c) => c.name === "obra") ? { obra: obra.nome } : {}),
       ...(spec.atributos.some((c) => c.name === "data_coleta") ? { data_coleta: hoje } : {}),
+      // Contrato: só com contrato cadastrado na obra (sem ele o campo fica vazio, nunca "A definir").
+      ...(contratoObra && spec.atributos.some((c) => c.name === "contrato") ? { contrato: contratoObra } : {}),
     },
     resultado_bruto: {},
     etapa_obra_id: etapaObraId,

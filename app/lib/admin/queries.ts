@@ -182,7 +182,7 @@ export async function getTenantById(id: string): Promise<TenantRow | null> {
  * a listagem de obras em produção com os testes mocados passando verdes.
  */
 const OBRA_SELECT =
-  "id, nome, codigo, status, criado_em, projeto_id, latitude, longitude, lote_concessao_id, nome_automatico, nome_base, tipo_catalogo, lado_pista_nova, projeto:projeto_id(nome), lote:lote_concessao(codigo)";
+  "id, nome, codigo, status, criado_em, projeto_id, latitude, longitude, lote_concessao_id, nome_automatico, nome_base, tipo_catalogo, lado_pista_nova, contrato, projeto:projeto_id(nome), lote:lote_concessao(codigo)";
 
 function mapObraRow(o: unknown): ObraRow {
   const row = o as ObraRow & {
@@ -206,6 +206,7 @@ function mapObraRow(o: unknown): ObraRow {
     nome_base: row.nome_base ?? null,
     tipo_catalogo: row.tipo_catalogo ?? null,
     lado_pista_nova: row.lado_pista_nova ?? null,
+    contrato: row.contrato ?? null,
     ...(row.obra_faixa ? { tem_faixa: row.obra_faixa.length > 0 } : {}),
   };
 }

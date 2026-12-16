@@ -112,6 +112,56 @@ describe("criarObraAction", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.fieldErrors?.codigo).toMatch(/já em uso/);
   });
+
+  it("contrato informado entra na criação (aparado); sem contrato a chave não vai", async () => {
+    await criarObraAction({ nome: "Obra X", codigo: "", projeto_id: PROJETO_ID, status: "ativo", contrato: "  CT-9/2026 " });
+    expect(insertMock.mock.calls[0][0].contrato).toBe("CT-9/2026");
+    insertMock.mockClear();
+    await criarObraAction({ nome: "Obra X", codigo: "", projeto_id: PROJETO_ID, status: "ativo", contrato: "" });
+    expect(insertMock.mock.calls[0][0]).not.toHaveProperty("contrato");
+  });
+
+  it("contrato com mais de 120 caracteres é recusado com erro de campo", async () => {
+    const result = await criarObraAction({ nome: "Obra X", codigo: "", projeto_id: PROJETO_ID, status: "ativo", contrato: "x".repeat(121) });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.fieldErrors?.contrato).toBeDefined();
+    expect(insertMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("salvarObraAction — contrato da obra", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getUserMock.mockResolvedValue({ data: { user: { id: USER_ID } } });
+    rpcMock.mockResolvedValue({ data: false, error: null });
+    projetoSelectMock.mockResolvedValue({ data: { id: PROJETO_ID } });
+    // Nome igual ao enviado: a action não renomeia nem chama a malha, e o teste olha só o contrato.
+    obraSelectMock.mockResolvedValue({ data: { id: OBRA_ID, nome: "Obra Y", nome_base: "Obra Y" } });
+    updateEqMock.mockResolvedValue({ error: null });
+    adminRpcMock.mockResolvedValue({ data: null, error: null });
+  });
+  const base ={ nome: "Obra Y", codigo: "", projeto_id: PROJETO_ID, status: "ativo" };
+
+  it("grava o contrato aparado", async () => {
+    await salvarObraAction(OBRA_ID, { ...base, contrato: " CT-9/2026 " });
+    expect(updateMock.mock.calls[0][0].contrato).toBe("CT-9/2026");
+  });
+
+  it("contrato vazio limpa (grava nulo)", async () => {
+    await salvarObraAction(OBRA_ID, { ...base, contrato: "" });
+    expect(updateMock.mock.calls[0][0]).toHaveProperty("contrato", null);
+  });
+
+  it("contrato ausente no envio não toca na coluna", async () => {
+    await salvarObraAction(OBRA_ID, base);
+    expect(updateMock.mock.calls[0][0]).not.toHaveProperty("contrato");
+  });
+
+  it("contrato longo demais é recusado e nada é gravado", async () => {
+    const r = await salvarObraAction(OBRA_ID, { ...base, contrato: "x".repeat(121) });
+    expect(r.ok).toBe(false);
+    expect(updateMock).not.toHaveBeenCalled();
+  });
 });
 
 describe("salvarObraAction", () => {

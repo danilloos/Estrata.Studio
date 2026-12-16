@@ -20023,6 +20023,125 @@ begin
 exception when others then
   insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
 end $$;
+reset role;
+
+-- C874–C878 — 0198 (decisão do dono, 2026-12-16): a obra ganha o campo `contrato` (texto curto, opcional, 1 a 120 caracteres).
+-- Quem edita obra (administrador do cliente) edita o contrato e a mudança entra na trilha de auditoria; gestor e leitor não
+-- editam; administrador de OUTRO cliente não vê nem edita; o CHECK recusa vazio e texto longo; obra dividida por TH herda.
+delete from public.auditoria where entidade_tipo = 'obra';
+
+-- C874 — administrador do cliente A grava o contrato da obra A1 e a trilha guarda antes e depois.
+do $$
+declare caso constant text := 'C874_0198_admin_edita_contrato_da_obra_e_vai_para_a_trilha';
+  v_upd int; v_contrato text; v_trilha int; v_antes text; v_depois text;
+begin
+  set local role authenticated;
+  perform set_config('request.jwt.claims', '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0100","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}', true);
+  update public.obra set contrato = 'CT-001/2026' where id = '00000000-0000-0000-0000-00000000a100';
+  get diagnostics v_upd = row_count;
+  update public.obra set contrato = 'CT-002/2026' where id = '00000000-0000-0000-0000-00000000a100';
+  select contrato into v_contrato from public.obra where id = '00000000-0000-0000-0000-00000000a100';
+  reset role;
+  select count(*), min(antes->>'contrato') filter (where depois->>'contrato' = 'CT-002/2026'), max(depois->>'contrato')
+    into v_trilha, v_antes, v_depois
+    from public.auditoria where entidade_tipo = 'obra' and entidade_id = '00000000-0000-0000-0000-00000000a100' and acao = 'UPDATE';
+  insert into _test_results values (caso,
+    case when v_upd = 1 and v_contrato = 'CT-002/2026' and v_trilha = 2 and v_antes = 'CT-001/2026' then 'PASS' else 'FAIL' end,
+    format('atualizadas=%s contrato=%s linhas_na_trilha=%s antes_da_2a=%s depois=%s (esperado 1, CT-002/2026, 2, CT-001/2026)', v_upd, v_contrato, v_trilha, v_antes, v_depois));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
+-- C875 — leitor (a0234) e gestor (a0401) da obra A1 leem o contrato, mas não o alteram (0 linhas; valor igual).
+do $$
+declare caso constant text := 'C875_0198_leitor_e_gestor_nao_editam_contrato';
+  c constant text := '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a%s","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+  v_le text; v_upd_leitor int; v_upd_gestor int; v_depois text;
+begin
+  set local role authenticated;
+  perform set_config('request.jwt.claims', format(c, '0234'), true);
+  select contrato into v_le from public.obra where id = '00000000-0000-0000-0000-00000000a100';
+  update public.obra set contrato = 'LEITOR-MEXEU' where id = '00000000-0000-0000-0000-00000000a100';
+  get diagnostics v_upd_leitor = row_count;
+  perform set_config('request.jwt.claims', format(c, '0401'), true);
+  update public.obra set contrato = 'GESTOR-MEXEU' where id = '00000000-0000-0000-0000-00000000a100';
+  get diagnostics v_upd_gestor = row_count;
+  reset role;
+  select contrato into v_depois from public.obra where id = '00000000-0000-0000-0000-00000000a100';
+  insert into _test_results values (caso,
+    case when v_le = 'CT-002/2026' and v_upd_leitor = 0 and v_upd_gestor = 0 and v_depois = 'CT-002/2026' then 'PASS' else 'FAIL' end,
+    format('leitor_le=%s leitor_altera=%s gestor_altera=%s contrato_final=%s (esperado CT-002/2026, 0, 0, CT-002/2026)', v_le, v_upd_leitor, v_upd_gestor, v_depois));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
+-- C876 — administrador de OUTRO cliente (b0200) não vê o contrato da obra A1 nem o altera.
+do $$
+declare caso constant text := 'C876_0198_outro_cliente_nao_ve_nem_edita_contrato';
+  v_ve int; v_upd int; v_depois text;
+begin
+  set local role authenticated;
+  perform set_config('request.jwt.claims', '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000b0200","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000b2"}}', true);
+  select count(*) into v_ve from public.obra where id = '00000000-0000-0000-0000-00000000a100';
+  update public.obra set contrato = 'OUTRO-CLIENTE' where id = '00000000-0000-0000-0000-00000000a100';
+  get diagnostics v_upd = row_count;
+  reset role;
+  select contrato into v_depois from public.obra where id = '00000000-0000-0000-0000-00000000a100';
+  insert into _test_results values (caso,
+    case when v_ve = 0 and v_upd = 0 and v_depois = 'CT-002/2026' then 'PASS' else 'FAIL' end,
+    format('ve=%s altera=%s contrato_final=%s (esperado 0, 0, CT-002/2026)', v_ve, v_upd, v_depois));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
+-- C877 — o banco recusa contrato vazio, só espaços e com mais de 120 caracteres (23514); aceita nulo e 120.
+do $$
+declare caso constant text := 'C877_0198_check_do_contrato';
+  v_vazio text := 'ok'; v_espacos text := 'ok'; v_longo text := 'ok'; v_nulo text := 'ok'; v_120 text := 'ok';
+begin
+  begin update public.obra set contrato = '' where id = '00000000-0000-0000-0000-00000000a100'; exception when check_violation then v_vazio := '23514'; end;
+  begin update public.obra set contrato = '   ' where id = '00000000-0000-0000-0000-00000000a100'; exception when check_violation then v_espacos := '23514'; end;
+  begin update public.obra set contrato = repeat('x', 121) where id = '00000000-0000-0000-0000-00000000a100'; exception when check_violation then v_longo := '23514'; end;
+  begin update public.obra set contrato = repeat('x', 120) where id = '00000000-0000-0000-0000-00000000a100'; exception when check_violation then v_120 := '23514'; end;
+  begin update public.obra set contrato = null where id = '00000000-0000-0000-0000-00000000a100'; exception when check_violation then v_nulo := '23514'; end;
+  insert into _test_results values (caso,
+    case when v_vazio = '23514' and v_espacos = '23514' and v_longo = '23514' and v_nulo = 'ok' and v_120 = 'ok' then 'PASS' else 'FAIL' end,
+    format('vazio=%s espacos=%s 121=%s 120=%s nulo=%s (esperado 23514, 23514, 23514, ok, ok)', v_vazio, v_espacos, v_longo, v_120, v_nulo));
+exception when others then
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C878 — obra criada a partir de outra (obra_origem_id, como na divisão por TH) sem contrato próprio herda o da origem;
+-- com contrato próprio fica com o dela; sem origem fica sem.
+do $$
+declare caso constant text := 'C878_0198_obra_dividida_herda_contrato_da_origem';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; p constant uuid := '00000000-0000-0000-0000-000000000a10';
+  origem constant uuid := '00000000-0000-0000-0000-00000000a100';
+  v_herda text; v_proprio text; v_sem text;
+begin
+  update public.obra set contrato = 'CT-ORIGEM' where id = origem;
+  insert into public.obra (id, tenant_id, projeto_id, nome, codigo, status, obra_origem_id)
+    values ('00000000-0000-0000-0000-00000000a1c1', a, p, 'Obra A1 · TH1', 'A1-C1', 'ativo', origem);
+  insert into public.obra (id, tenant_id, projeto_id, nome, codigo, status, obra_origem_id, contrato)
+    values ('00000000-0000-0000-0000-00000000a1c2', a, p, 'Obra A1 · TH2', 'A1-C2', 'ativo', origem, 'CT-PROPRIO');
+  insert into public.obra (id, tenant_id, projeto_id, nome, codigo, status)
+    values ('00000000-0000-0000-0000-00000000a1c3', a, p, 'Obra A3', 'A1-C3', 'ativo');
+  select contrato into v_herda from public.obra where id = '00000000-0000-0000-0000-00000000a1c1';
+  select contrato into v_proprio from public.obra where id = '00000000-0000-0000-0000-00000000a1c2';
+  select contrato into v_sem from public.obra where id = '00000000-0000-0000-0000-00000000a1c3';
+  insert into _test_results values (caso,
+    case when v_herda = 'CT-ORIGEM' and v_proprio = 'CT-PROPRIO' and v_sem is null then 'PASS' else 'FAIL' end,
+    format('herda=%s proprio=%s sem_origem=%s (esperado CT-ORIGEM, CT-PROPRIO, nulo)', v_herda, v_proprio, v_sem));
+exception when others then
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+delete from public.auditoria where entidade_tipo = 'obra';
 
 -- FIM-LEVA
 

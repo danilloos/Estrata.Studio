@@ -14,6 +14,8 @@ import {
   semCamposVazios,
   validarMaxLinhasLog,
 } from "@/lib/domain/ficha_catalogo/_helpers";
+import { avaliarDataColeta } from "@/lib/domain/ficha_catalogo/_data_coleta";
+import { hojeLocal } from "@/lib/domain/format";
 import { isFichaStatusTerminal } from "@/lib/ficha/status";
 import { parseFormJsonField } from "@/lib/form/parse-form-value";
 
@@ -193,6 +195,17 @@ export async function updateFichaBodyAction(
     if (faixas.erros.length > 0) {
       const e = faixas.erros[0];
       return { ok: false, error: `Campo inválido: ${e.rotulo} — ${e.mensagem}` };
+    }
+
+    // 4d. Data da coleta: depois de hoje (fuso da operação) é recusada; data antiga só gera alerta
+    // na tela e grava. Data futura que já estava salva e não mudou é tolerada (ficha antiga abre e salva).
+    const campoData = spec.atributos.find((c) => c.name === "data_coleta" && c.tipo === "date");
+    if (campoData) {
+      const enviada = atributosEnviados.data_coleta;
+      const av = avaliarDataColeta(enviada, hojeLocal());
+      if (av.estado === "bloqueio" && salva?.atributos?.data_coleta !== enviada) {
+        return { ok: false, error: `Campo inválido: ${campoData.label} — ${av.mensagem}` };
+      }
     }
   }
 

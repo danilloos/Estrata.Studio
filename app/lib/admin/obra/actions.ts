@@ -111,6 +111,7 @@ export async function criarObraAction(input: unknown): Promise<AdminActionState>
     codigo: parsed.data.codigo,
     status: parsed.data.status,
     lote_concessao_id: parsed.data.lote_concessao_id,
+    ...(parsed.data.contrato ? { contrato: parsed.data.contrato } : {}),
   });
 
   if (error) {
@@ -203,6 +204,7 @@ export async function criarObraComFaixaAction(input: unknown): Promise<AdminActi
       codigo: dados.codigo,
       status: dados.status,
       lote_concessao_id: dados.lote_concessao_id,
+      ...(dados.contrato ? { contrato: dados.contrato } : {}),
       ...(dados.tipo_catalogo !== null ? { tipo_catalogo: dados.tipo_catalogo } : {}),
       ...(dados.tipo_cliente_id !== null ? { tipo_cliente_id: dados.tipo_cliente_id } : {}),
       ano_concessao: dados.ano_concessao,
@@ -279,6 +281,8 @@ export async function salvarObraAction(obraId: string, input: unknown): Promise<
       latitude: parsed.data.latitude,
       longitude: parsed.data.longitude,
       lote_concessao_id: parsed.data.lote_concessao_id,
+      // 0198: ausente = não toca; "" = limpa (nulo).
+      ...(parsed.data.contrato !== undefined ? { contrato: parsed.data.contrato } : {}),
       // T-281: só toca no lado da pista nova quando o formulário o envia (duplicação).
       ...(parsed.data.lado_pista_nova !== undefined ? { lado_pista_nova: parsed.data.lado_pista_nova } : {}),
       atualizado_em: new Date().toISOString(),

@@ -58,6 +58,8 @@ export interface ObraSummary {
   tipo_catalogo?: string | null;
   /** T-282: estado da localização do acesso (nulo fora de acesso). Ausente até a migration 0171 rodar. */
   localizacao_estado?: LocalizacaoAcesso | null;
+  /** Migration 0198: contrato da obra (texto curto); nulo = não cadastrado. Ausente até a migration rodar. */
+  contrato?: string | null;
 }
 
 /**
@@ -102,6 +104,8 @@ const COLUNAS_OBRA_TH =
   "id, nome, codigo, projeto_id, trecho_homogeneo_id, obra_principal_id, tipo_catalogo, projeto(nome, codigo), trecho_homogeneo(codigo, lote_concessao_id)";
 /** T-282: a mesma leitura mais o estado da localização (migration 0171). */
 const COLUNAS_OBRA_TH_T282 = COLUNAS_OBRA_TH.replace("tipo_catalogo,", "tipo_catalogo, localizacao_estado,");
+/** Migration 0198: a mesma leitura mais o contrato da obra (a ficha do assistente nasce com ele). */
+const COLUNAS_OBRA_CONTRATO = COLUNAS_OBRA_TH_T282.replace("localizacao_estado,", "localizacao_estado, contrato,");
 
 type ThJoin = { codigo: string; lote_concessao_id: string | null };
 interface ObraRow {
@@ -114,6 +118,7 @@ interface ObraRow {
   obra_principal_id?: string | null;
   tipo_catalogo?: string | null;
   localizacao_estado?: string | null;
+  contrato?: string | null;
   trecho_homogeneo?: ThJoin | ThJoin[] | null;
 }
 
@@ -173,7 +178,9 @@ export async function listAccessibleObras(): Promise<ObraSummary[] | null> {
   // Passo 2: obras dos projetos (RLS valida via user_has_project no pai).
   const lerObras = (colunas: string) =>
     supabase.from("obra").select(colunas).in("projeto_id", projetoIds).is("excluido_em", null);
-  let { data: obrasRaw, error: oErr } = await lerObras(COLUNAS_OBRA_TH_T282);
+  let { data: obrasRaw, error: oErr } = await lerObras(COLUNAS_OBRA_CONTRATO);
+  // 0198: o app pode subir antes da migration do contrato: erro que cita a coluna -> relê sem ela.
+  if (oErr && /contrato/.test(oErr.message ?? "")) ({ data: obrasRaw, error: oErr } = await lerObras(COLUNAS_OBRA_TH_T282));
   // T-282: o app pode subir antes da migration 0171: erro que cita a coluna nova -> relê sem ela.
   if (oErr && /localizacao_estado/.test(oErr.message ?? "")) ({ data: obrasRaw, error: oErr } = await lerObras(COLUNAS_OBRA_TH));
   // T-281: o app pode subir antes da migration 0166 (coluna/tabela ausente): relê com as colunas antigas.
@@ -203,6 +210,7 @@ export async function listAccessibleObras(): Promise<ObraSummary[] | null> {
       projeto_nome: projeto?.nome ?? "—",
       projeto_codigo: projeto?.codigo ?? null,
       ...camposHierarquia(o),
+      ...("contrato" in o ? { contrato: o.contrato ?? null } : {}),
     };
   });
 }
