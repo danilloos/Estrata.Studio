@@ -75,6 +75,7 @@ vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 import { definirBloqueioUsuarioAction, revogarConviteAction } from "../usuario/actions";
+import { FRASE_LOGIN_INDISPONIVEL, fraseUltimoAdministrador } from "@/lib/acesso/ultimo_administrador";
 
 const REGISTRO = "registrar_evento_acesso_app";
 
@@ -147,7 +148,15 @@ describe("definirBloqueioUsuarioAction — trilha", () => {
     h.bloqueio.mockRejectedValue(Object.assign(new Error("x"), { codigo: "ultimo_admin_que_entra" }));
     const r = await definirBloqueioUsuarioAction(ALVO_ID, true);
     expect(r.ok).toBe(false);
-    expect(r.error).toMatch(/último administrador/i);
+    expect(r.error).toBe(fraseUltimoAdministrador("bloquear"));
+    expect(r.error).toContain("Promova outra pessoa a administrador, ou libere/reenvie o convite de quem já é, antes de bloquear");
+    expect(h.ordem[1]).toBe(`rpc:${REGISTRO}:bloqueio_nao_concluido`);
+  });
+
+  it("bloquear sem conseguir ler os dados do login (55000): frase do login, nada bloqueado, evento 'não concluído'", async () => {
+    h.bloqueio.mockRejectedValue(Object.assign(new Error("x"), { codigo: "login_indisponivel" }));
+    const r = await definirBloqueioUsuarioAction(ALVO_ID, true);
+    expect(r).toEqual({ ok: false, error: FRASE_LOGIN_INDISPONIVEL });
     expect(h.ordem[1]).toBe(`rpc:${REGISTRO}:bloqueio_nao_concluido`);
   });
 

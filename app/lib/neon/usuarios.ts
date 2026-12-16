@@ -3,6 +3,7 @@ import "server-only";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Sql, TransactionSql } from "postgres";
 import { adminSql } from "@/lib/supabase-admin";
+import { exigirOutroAdministradorQueEntra } from "@/lib/acesso/ultimo_administrador";
 
 /**
  * Gestão de usuários do Neon Managed Better Auth por SQL — SPECS
@@ -99,32 +100,14 @@ export async function inserirTokenSenha(db: Conexao, userId: string, ttlHoras: n
 }
 
 /**
- * Marca do erro "bloquear deixaria o cliente sem administrador que consegue entrar". A action lê `codigo` (valor literal
- * `ultimo_admin_que_entra`); não é classe para que os mocks dos testes deste módulo não quebrem.
- */
-async function garantirOutroAdministradorQueEntra(tx: TransactionSql, userId: string): Promise<void> {
-  const [t] = await tx`select tenant_id::text as tenant from public.app_user where id = ${userId}`;
-  if (!t) return;
-  // MESMA trava por cliente de `definir_administrador_cliente` (0194): bloquear e rebaixar ao mesmo tempo se enfileiram, e a
-  // segunda confere o estado que a primeira deixou.
-  await tx`select pg_advisory_xact_lock(hashtextextended(${"administrador:" + t.tenant}, 0))`;
-  const [a] = await tx`select is_tenant_admin from public.app_user where id = ${userId}`;
-  if (!a?.is_tenant_admin) return;
-  const [r] = await tx`
-    select exists (
-      select 1 from public.app_user o
-       where o.tenant_id = ${t.tenant}::uuid and o.is_tenant_admin and o.cancelada_em is null and o.id <> ${userId}
-         and public.administrador_pode_entrar(o.id)) as resta`;
-  if (!r?.resta) throw Object.assign(new Error("último administrador que entra"), { codigo: "ultimo_admin_que_entra" });
-}
-
-/**
- * Bloquear um administrador do cliente exige que sobre OUTRO que consegue entrar (0194). Liberar não confere nada.
+ * Bloquear um administrador do cliente exige que sobre OUTRO que consegue entrar. A regra e a trava por cliente moram no
+ * banco (`exigir_outro_administrador_que_entra`, 0195), a mesma de rebaixar e de cancelar a conta. A recusa sobe com
+ * `codigo` `ultimo_admin_que_entra` (22023) ou `login_indisponivel` (55000). Liberar não confere nada.
  */
 export async function definirBloqueio(userId: string, bloquear: boolean): Promise<void> {
   const sql = adminSql();
   await sql.begin(async (tx) => {
-    if (bloquear) await garantirOutroAdministradorQueEntra(tx, userId);
+    if (bloquear) await exigirOutroAdministradorQueEntra(tx, userId);
     await tx`update neon_auth."user" set banned = ${bloquear}, "banReason" = ${bloquear ? "bloqueado no /admin" : null}, "updatedAt" = now() where id = ${userId}`;
     if (bloquear) await tx`delete from neon_auth.session where "userId" = ${userId}`;
   });
