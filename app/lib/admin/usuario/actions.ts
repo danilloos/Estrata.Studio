@@ -30,6 +30,12 @@ import {
 import { autorizar, podeAdministrar } from "@/lib/auth";
 import { urlDaAplicacao } from "@/lib/app-url";
 import { classificarErroBanco } from "@/lib/db/erro";
+import {
+  CODIGO_LOGIN_INDISPONIVEL,
+  CODIGO_ULTIMO_ADMIN,
+  FRASE_LOGIN_INDISPONIVEL,
+  fraseUltimoAdministrador,
+} from "@/lib/acesso/ultimo_administrador";
 import { criarContaConvidada, gerarLinkConvite, recusaPorContaCancelada } from "./convite";
 import {
   RECUPERACAO_TTL_HORAS,
@@ -161,9 +167,6 @@ async function registrarNaoConcluido(
   }
 }
 
-const FRASE_LOGIN_INDISPONIVEL =
-  "Não foi possível conferir o serviço de login agora. Por segurança, o papel de administrador não foi alterado. Tente de novo em instantes.";
-
 const FRASE_ESQUEMA_NAO_RECARREGOU =
   "O sistema foi atualizado e o serviço de dados ainda não recarregou. Tente de novo em instantes ou avise o suporte.";
 
@@ -248,11 +251,7 @@ export async function salvarUsuarioAction(
       .eq("is_tenant_admin", true);
     const restantes = (admins ?? []).filter((a) => a.id !== userId);
     if (restantes.length === 0) {
-      return {
-        ok: false,
-        error:
-          "Este é o último administrador do cliente — promova outro antes de remover o acesso.",
-      };
+      return { ok: false, error: fraseUltimoAdministrador("rebaixar") };
     }
   }
 
@@ -266,7 +265,7 @@ export async function salvarUsuarioAction(
     "definir_administrador_cliente",
     { p_alvo: userId, p_administrador: parsed.data.is_tenant_admin },
     "salvarUsuarioAction",
-    "O cliente ficaria sem administrador que consiga entrar (conta bloqueada ou convite ainda não aceito não conta), ou a marca de administrador já mudou. Atualize a página e tente de novo. Nada foi alterado."
+    fraseUltimoAdministrador("rebaixar")
   );
   if (!marca.ok) return marca.estado;
 
@@ -295,6 +294,9 @@ export async function salvarUsuarioAction(
   return { ok: true };
 }
 
+const motivoBloqueioSchema = z.string().trim().min(1).max(500);
+const motivoLiberacaoSchema = z.string().trim().max(500).optional().transform((v) => v ?? "");
+
 /**
  * Bloqueia ou libera o acesso de um usuário.
  *
@@ -305,7 +307,8 @@ export async function salvarUsuarioAction(
  */
 export async function definirBloqueioUsuarioAction(
   userId: string,
-  bloquear: boolean
+  bloquear: boolean,
+  motivo?: string
 ): Promise<AdminActionState> {
   const ctx = await autorizar();
   if (!podeAdministrar(ctx)) return NEGADO;
@@ -315,13 +318,25 @@ export async function definirBloqueioUsuarioAction(
     return { ok: false, error: "Você não pode bloquear a si mesmo." };
   }
 
+  // DECISÃO-222: bloquear exige o motivo (até 500); liberar aceita vazio. Vale no servidor mesmo se a tela for burlada.
+  const motivoParsed = (bloquear ? motivoBloqueioSchema : motivoLiberacaoSchema).safeParse(motivo);
+  if (!motivoParsed.success) {
+    return {
+      ok: false,
+      error: bloquear
+        ? "Escreva o motivo do bloqueio (até 500 caracteres)."
+        : "O motivo da liberação passa de 500 caracteres.",
+    };
+  }
+  const justificativa = motivoParsed.data || null;
+
   const alvo = await buscarUsuarioParaNotificacao(userId);
 
   const recusa = await registrarEventoAntes(
     ctx!,
     userId,
     bloquear ? "usuario_bloqueado" : "usuario_desbloqueado",
-    null,
+    justificativa,
     "definirBloqueioUsuarioAction"
   );
   if (recusa) return recusa;
@@ -334,12 +349,9 @@ export async function definirBloqueioUsuarioAction(
   if (error) {
     // O pedido já está na trilha; grava também que não foi cumprido.
     await registrarNaoConcluido(ctx!, userId, bloquear ? "bloqueio_nao_concluido" : "liberacao_nao_concluida", "definirBloqueioUsuarioAction");
-    if ((error as { codigo?: string })?.codigo === "ultimo_admin_que_entra") {
-      return {
-        ok: false,
-        error: "Este é o último administrador que consegue entrar neste cliente. Torne outra pessoa administradora antes de bloquear. Nada foi alterado.",
-      };
-    }
+    const codigo = (error as { codigo?: string })?.codigo;
+    if (codigo === CODIGO_ULTIMO_ADMIN) return { ok: false, error: fraseUltimoAdministrador("bloquear") };
+    if (codigo === CODIGO_LOGIN_INDISPONIVEL) return { ok: false, error: FRASE_LOGIN_INDISPONIVEL };
     logger.error({ err: error }, "[admin.definirBloqueioUsuarioAction]");
     return { ok: false, error: "Falha ao alterar o acesso do usuário. Tente novamente; se persistir, contate o suporte." };
   }

@@ -85,13 +85,14 @@ describe("CancelarContaPanel", () => {
   it("erro da action (senha errada, último admin) aparece como alerta e não navega", async () => {
     cancelar.mockResolvedValue({
       ok: false,
-      error: "Você é o único administrador. Promova outro usuário a administrador antes de cancelar.",
+      error:
+        "Este é o último administrador que consegue entrar neste cliente. Promova outra pessoa a administrador, ou libere/reenvie o convite de quem já é, antes de cancelar a conta. Nada foi alterado.",
     });
     render(<CancelarContaPanel />);
     abrirDialogo();
     confirmar();
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(/único administrador/i);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/último administrador que consegue entrar/i);
     expect(assign).not.toHaveBeenCalled();
   });
 });

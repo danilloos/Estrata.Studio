@@ -105,6 +105,18 @@ describe("FotosCampoPanel", () => {
     expect(refreshMock).toHaveBeenCalled();
   });
 
+  it("depois do envio, 'Foto(s) anexada(s).' aparece uma única vez na tela", async () => {
+    actionMock.mockResolvedValue({ ok: true, anexoId: "anx-1" });
+    render(
+      <FotosCampoPanel entidadeId="a1" fieldName="aplicacao_id" fotos={[]} action={actionMock} />
+    );
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+    Object.defineProperty(input!, "files", { value: [new File(["x"], "f.jpg", { type: "image/jpeg" })] });
+    fireEvent.change(input!);
+    await screen.findByTestId("fotos-ok");
+    expect(screen.getAllByText("Foto(s) anexada(s).")).toHaveLength(1);
+  });
+
   it("erro da action aparece com role=alert", async () => {
     actionMock.mockResolvedValue({
       ok: false,

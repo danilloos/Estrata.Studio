@@ -18089,7 +18089,7 @@ declare caso constant text := 'C762_evento_acesso_bloqueio_liberacao_convite_gra
 begin
   foreach t in array array['usuario_bloqueado', 'usuario_desbloqueado', 'convite_revogado'] loop
     set local role authenticated;
-    r := r || pg_temp.evt_chamar('00000000-0000-0000-0000-0000000a0f10', a, '00000000-0000-0000-0000-0000000a0f11', t, case when t = 'convite_revogado' then 'convite errado' end) || ' ';
+    r := r || pg_temp.evt_chamar('00000000-0000-0000-0000-0000000a0f10', a, '00000000-0000-0000-0000-0000000a0f11', t, case when t in ('convite_revogado', 'usuario_bloqueado') then 'motivo de teste' end) || ' ';
     reset role;
     select * into l from public.auditoria where acao = 'EVENTO' and depois->>'evento' = t;
     select string_agg(k, ',' order by k) into chaves from jsonb_object_keys(l.depois) k;
@@ -19720,6 +19720,170 @@ begin
     case when v_args = 2 and v_fn_auth and not v_aux_auth and not v_aux_anon and not v_aux_pub and direto = '42501' then 'PASS' else 'FAIL' end,
     format('argumentos=%s funcao_authenticated=%s auxiliar(auth=%s anon=%s public=%s) chamada_direta=%s (esperado 2, true, false, false, false, 42501)',
            v_args, v_fn_auth, v_aux_auth, v_aux_anon, v_aux_pub, direto));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+delete from public.auditoria where acao = 'EVENTO';
+
+-- ----------------------------------------------------------------------------
+-- 0195 — uma regra só para rebaixar, bloquear e cancelar a conta: "resta outro administrador que consegue entrar" (C860–C863).
+-- `exigir_outro_administrador_que_entra(alvo)` toma a trava por cliente e recusa (22023) se o alvo é administrador e não sobra
+-- outro que entre; sem ler o login (55000) recusa só quando o alvo é administrador. Quem chama é a conexão do dono do banco
+-- (bloquear e cancelar) ou `definir_administrador_cliente` (rebaixar). Aqui `neon_auth` é o substituto da transação.
+-- ----------------------------------------------------------------------------
+reset role;
+
+-- C860 — as duas funções são internas: nem authenticated, nem anon, nem public executam; chamada direta é recusada (42501).
+do $$
+declare caso constant text := 'C860_ultimo_administrador_funcoes_fechadas';
+  f1 regprocedure; f2 regprocedure;
+  a1 boolean; a2 boolean; n1 boolean; n2 boolean; p1 boolean; p2 boolean; d1 text; d2 text;
+begin
+  f1 := 'public.resta_administrador_que_entra(uuid, uuid)'::regprocedure;
+  f2 := 'public.exigir_outro_administrador_que_entra(uuid)'::regprocedure;
+  a1 := has_function_privilege('authenticated', f1, 'execute'); a2 := has_function_privilege('authenticated', f2, 'execute');
+  n1 := has_function_privilege('anon', f1, 'execute'); n2 := has_function_privilege('anon', f2, 'execute');
+  select exists (select 1 from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where p.oid = f1 and a.grantee = 0) into p1;
+  select exists (select 1 from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where p.oid = f2 and a.grantee = 0) into p2;
+  set local role authenticated;
+  begin perform public.resta_administrador_que_entra('00000000-0000-0000-0000-00000000fa01', '00000000-0000-0000-0000-0000000f4001'); d1 := 'ok';
+  exception when others then d1 := sqlstate; end;
+  begin perform public.exigir_outro_administrador_que_entra('00000000-0000-0000-0000-0000000f4001'); d2 := 'ok';
+  exception when others then d2 := sqlstate; end;
+  reset role;
+  insert into _test_results values (caso,
+    case when not (a1 or a2 or n1 or n2 or p1 or p2) and d1 = '42501' and d2 = '42501' then 'PASS' else 'FAIL' end,
+    format('authenticated=%s/%s anon=%s/%s public=%s/%s chamada_direta=%s/%s (esperado tudo false e 42501/42501)', a1, a2, n1, n2, p1, p2, d1, d2));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C861 — cliente F: f1 ativo (senha), f2 convite pendente, f3 bloqueado, f4 cancelado, f5 não administrador. O último que
+-- entra (f1) é recusado (22023); com f2 entrando passa; quem não é administrador (f5) passa sempre; alvo que não existe
+-- passa; a trava por cliente fica tomada na transação.
+do $$
+declare caso constant text := 'C861_ultimo_administrador_que_entra_recusa_e_passa';
+  f constant uuid := '00000000-0000-0000-0000-00000000fa01';
+  f1 constant uuid := '00000000-0000-0000-0000-0000000f4001'; f2 constant uuid := '00000000-0000-0000-0000-0000000f4002';
+  f3 constant uuid := '00000000-0000-0000-0000-0000000f4003'; f4 constant uuid := '00000000-0000-0000-0000-0000000f4004';
+  f5 constant uuid := '00000000-0000-0000-0000-0000000f4005';
+  r_ultimo text; r_com_f2 text; r_naoadmin text; r_inexistente text; resta1 boolean; resta2 boolean; trava boolean;
+begin
+  insert into public.tenant (id, nome, slug, status) values (f, 'Cliente F Admin', 'cliente-f-admin', 'ativo');
+  insert into public.app_user (id, tenant_id, nome, email, is_tenant_admin, cancelada_em) values
+    (f1, f, 'Admin F1', 'f1.admin@exemplo.test', true, null),
+    (f2, f, 'Admin F2 Pendente', 'f2.admin@exemplo.test', true, null),
+    (f3, f, 'Admin F3 Bloqueado', 'f3.admin@exemplo.test', true, null),
+    (f4, f, 'Admin F4 Cancelado', 'f4.admin@exemplo.test', true, now()),
+    (f5, f, 'Comum F5', 'f5.comum@exemplo.test', false, null);
+  insert into neon_auth."user" (id, banned) values (f1, false), (f2, false), (f3, true), (f4, false), (f5, false);
+  insert into neon_auth.account ("userId", password) values (f1, 'hash-falso'), (f3, 'hash-falso'), (f4, 'hash-falso'), (f5, 'hash-falso');
+  resta1 := public.resta_administrador_que_entra(f, f1);
+  begin perform public.exigir_outro_administrador_que_entra(f1); r_ultimo := 'ok';
+  exception when others then r_ultimo := sqlstate; end;
+  begin perform public.exigir_outro_administrador_que_entra(f5); r_naoadmin := 'ok';
+  exception when others then r_naoadmin := sqlstate; end;
+  -- Conferida após uma chamada que passou (a trava de uma chamada recusada sai junto com o desfazer dela).
+  select exists (select 1 from pg_locks l
+                  where l.locktype = 'advisory' and l.pid = pg_backend_pid() and l.granted and l.objsubid = 1
+                    and l.classid = ((hashtextextended('administrador:' || f::text, 0) >> 32) & 4294967295)::oid
+                    and l.objid = (hashtextextended('administrador:' || f::text, 0) & 4294967295)::oid) into trava;
+  begin perform public.exigir_outro_administrador_que_entra('00000000-0000-0000-0000-0000000f4999'); r_inexistente := 'ok';
+  exception when others then r_inexistente := sqlstate; end;
+  insert into neon_auth.session ("userId") values (f2);
+  resta2 := public.resta_administrador_que_entra(f, f1);
+  begin perform public.exigir_outro_administrador_que_entra(f1); r_com_f2 := 'ok';
+  exception when others then r_com_f2 := sqlstate; end;
+  insert into _test_results values (caso,
+    case when not resta1 and r_ultimo = '22023' and trava and r_naoadmin = 'ok' and r_inexistente = 'ok' and resta2 and r_com_f2 = 'ok' then 'PASS' else 'FAIL' end,
+    format('resta_so_pendente_bloqueado_cancelado=%s ultimo=%s trava=%s nao_admin=%s inexistente=%s f2_entrou(resta=%s, resultado=%s) (esperado false, 22023, true, ok, ok, true, ok)',
+           resta1, r_ultimo, trava, r_naoadmin, r_inexistente, resta2, r_com_f2));
+exception when others then
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C862 — dados do login ilegíveis (esquema ausente): quem é administrador é recusado (55000); quem NÃO é administrador
+-- (cancelar uma conta comum) não depende do login e passa. Com o esquema de volta, volta a funcionar.
+do $$
+declare caso constant text := 'C862_ultimo_administrador_sem_login_so_recusa_administrador';
+  f constant uuid := '00000000-0000-0000-0000-00000000fa01';
+  f1 constant uuid := '00000000-0000-0000-0000-0000000f4001'; f5 constant uuid := '00000000-0000-0000-0000-0000000f4005';
+  r_admin text; r_comum text; r_resta text; r_volta text;
+begin
+  alter schema neon_auth rename to neon_auth_fora;
+  begin perform public.exigir_outro_administrador_que_entra(f1); r_admin := 'ok';
+  exception when others then r_admin := sqlstate; end;
+  begin perform public.exigir_outro_administrador_que_entra(f5); r_comum := 'ok';
+  exception when others then r_comum := sqlstate; end;
+  begin perform public.resta_administrador_que_entra(f, f1); r_resta := 'ok';
+  exception when others then r_resta := sqlstate; end;
+  alter schema neon_auth_fora rename to neon_auth;
+  begin perform public.exigir_outro_administrador_que_entra(f1); r_volta := 'ok';
+  exception when others then r_volta := sqlstate; end;
+  insert into _test_results values (caso,
+    case when r_admin = '55000' and r_comum = 'ok' and r_resta = '55000' and r_volta = 'ok' then 'PASS' else 'FAIL' end,
+    format('sem_login: administrador=%s comum=%s resta=%s; esquema_de_volta=%s (esperado 55000, ok, 55000, ok)', r_admin, r_comum, r_resta, r_volta));
+exception when others then
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+
+-- C863 — o rebaixamento usa a MESMA regra: com o cliente F outra vez só com f1 que entra, f1 se rebaixar é recusado (22023),
+-- e f2 (convite pendente de volta) rebaixado por f1 passa; nada de regra repetida a divergir.
+do $$
+declare caso constant text := 'C863_rebaixar_usa_a_mesma_regra_compartilhada';
+  f constant uuid := '00000000-0000-0000-0000-00000000fa01';
+  f1 constant uuid := '00000000-0000-0000-0000-0000000f4001'; f2 constant uuid := '00000000-0000-0000-0000-0000000f4002';
+  r_f1 text; r_f2 text; corpo text;
+begin
+  delete from neon_auth.session where "userId" = f2;
+  set local role authenticated;
+  r_f1 := pg_temp.at_admin_e(f1, f, f1, false);
+  r_f2 := pg_temp.at_admin_e(f1, f, f2, false);
+  reset role;
+  select pg_get_functiondef('public.definir_administrador_cliente(uuid, boolean)'::regprocedure) into corpo;
+  insert into _test_results values (caso,
+    case when r_f1 = '22023' and r_f2 = 'ok:true:administrador_rebaixado'
+          and corpo like '%exigir_outro_administrador_que_entra%' and corpo not like '%administrador_pode_entrar%' then 'PASS' else 'FAIL' end,
+    format('f1_ultimo=%s f2_pendente=%s delega_na_funcao_compartilhada=%s (esperado 22023, ok:true rebaixado, true)',
+           r_f1, r_f2, corpo like '%exigir_outro_administrador_que_entra%' and corpo not like '%administrador_pode_entrar%'));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+delete from public.auditoria where acao = 'EVENTO';
+
+-- C864 — 0196 (DECISÃO-222): bloquear exige o motivo também no banco. Sem motivo ou só com espaços: 22023 e nada gravado; com
+-- motivo: grava a justificativa. Liberar e os eventos "não concluído" seguem sem motivo. Quem não pode (gestor f03) continua
+-- vendo 42501, mesmo sem motivo (a conferência de quem pode vem antes). Autor f10 (admin do cliente), alvo f11.
+do $$
+declare caso constant text := 'C864_bloqueio_exige_motivo_no_banco';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; adm constant uuid := '00000000-0000-0000-0000-0000000a0f10';
+  alvo constant uuid := '00000000-0000-0000-0000-0000000a0f11';
+  r_nulo text; r_espacos text; r_gestor text; r_libera text; r_nao_concluido text; r_ok text; antes int; depois_recusas int; just text;
+begin
+  select count(*) into antes from public.auditoria where acao = 'EVENTO';
+  set local role authenticated;
+  r_nulo := pg_temp.evt_chamar(adm, a, alvo, 'usuario_bloqueado');
+  r_espacos := pg_temp.evt_chamar(adm, a, alvo, 'usuario_bloqueado', E'  \n ');
+  r_gestor := pg_temp.evt_chamar('00000000-0000-0000-0000-0000000a0f03', a, alvo, 'usuario_bloqueado');
+  reset role;
+  select count(*) into depois_recusas from public.auditoria where acao = 'EVENTO';
+  set local role authenticated;
+  r_libera := pg_temp.evt_chamar(adm, a, alvo, 'usuario_desbloqueado');
+  r_nao_concluido := pg_temp.evt_chamar(adm, a, alvo, 'bloqueio_nao_concluido');
+  r_ok := pg_temp.evt_chamar(adm, a, alvo, 'usuario_bloqueado', '  Saiu da empresa  ');
+  reset role;
+  select depois->>'justificativa' into just from public.auditoria
+   where acao = 'EVENTO' and depois->>'evento' = 'usuario_bloqueado';
+  insert into _test_results values (caso,
+    case when r_nulo = '22023' and r_espacos = '22023' and r_gestor = '42501' and antes = depois_recusas
+          and r_libera = 'ok' and r_nao_concluido = 'ok' and r_ok = 'ok' and just = 'Saiu da empresa' then 'PASS' else 'FAIL' end,
+    format('sem_motivo=%s so_espacos=%s gestor=%s linhas_gravadas_nas_recusas=%s liberar=%s nao_concluido=%s com_motivo=%s justificativa=%s (esperado 22023, 22023, 42501, 0, ok, ok, ok, Saiu da empresa)',
+           r_nulo, r_espacos, r_gestor, depois_recusas - antes, r_libera, r_nao_concluido, r_ok, just));
 exception when others then
   reset role;
   insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);

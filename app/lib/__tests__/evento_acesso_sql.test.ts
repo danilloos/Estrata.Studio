@@ -144,6 +144,45 @@ describe("último administrador que consegue entrar (0194)", () => {
   });
 });
 
+describe("regra única do último administrador (0195)", () => {
+  const sql0195 = readFileSync(join(MIGRATIONS_DIR, "0195_ultimo_administrador_regra_unica.sql"), "utf8");
+  const exigir = /create function public\.exigir_outro_administrador_que_entra[\s\S]*?\$\$;/i.exec(sql0195)?.[0] ?? "";
+  const resta = /create function public\.resta_administrador_que_entra[\s\S]*?\$\$;/i.exec(sql0195)?.[0] ?? "";
+  const definir = /create or replace function public\.definir_administrador_cliente[\s\S]*?\$\$;/i.exec(sql0195)?.[0] ?? "";
+
+  it("a consulta 'sobra outro administrador que entra' existe UMA vez só, em resta_administrador_que_entra", () => {
+    expect(resta).toMatch(/o\.is_tenant_admin and o\.cancelada_em is null and o\.id <> p_excluir\s+and public\.administrador_pode_entrar\(o\.id\)/);
+    expect(resta).toContain("errcode = '55000'");
+    expect(exigir).not.toMatch(/administrador_pode_entrar/);
+    expect(definir).not.toMatch(/administrador_pode_entrar/);
+  });
+
+  it("a regra e a trava moram juntas: trava por cliente ANTES de ler a marca do alvo, mesma chave de 0191/0194", () => {
+    expect(exigir).toMatch(/pg_advisory_xact_lock\(hashtextextended\('administrador:' \|\| v_tenant::text, 0\)\)/);
+    expect(exigir.indexOf("pg_advisory_xact_lock")).toBeLessThan(exigir.indexOf("is_tenant_admin and u.cancelada_em is null"));
+    expect(exigir).toContain("errcode = '22023'");
+    expect(exigir).toContain("o cliente ficaria sem administrador ativo");
+  });
+
+  it("quem não é administrador passa SEM ler o login (cancelar conta comum não depende do serviço de login)", () => {
+    expect(exigir.indexOf("if not coalesce(v_admin, false)")).toBeGreaterThan(-1);
+    expect(exigir.indexOf("if not coalesce(v_admin, false)")).toBeLessThan(exigir.indexOf("resta_administrador_que_entra(v_tenant"));
+  });
+
+  it("rebaixar chama a regra compartilhada, com a mesma assinatura de 2 argumentos e a mesma trava", () => {
+    expect(definir).toMatch(/definir_administrador_cliente\(p_alvo uuid, p_administrador boolean\)/);
+    expect(definir).toContain("perform public.exigir_outro_administrador_que_entra(p_alvo)");
+    expect(definir).toMatch(/pg_advisory_xact_lock\(hashtextextended\('administrador:' \|\| v_tenant::text, 0\)\)/);
+    expect(definir).not.toMatch(/p_aptos|uuid\[\]/);
+  });
+
+  it("as duas funções novas são internas: ninguém de fora as executa", () => {
+    expect(sql0195).toMatch(/revoke all on function public\.resta_administrador_que_entra\(uuid, uuid\) from public, anon, authenticated/i);
+    expect(sql0195).toMatch(/revoke all on function public\.exigir_outro_administrador_que_entra\(uuid\) from public, anon, authenticated/i);
+    expect(sql0195).not.toMatch(/grant execute/i);
+  });
+});
+
 describe("descreverEvento (tela /admin/auditoria)", () => {
   it("evento conhecido: rótulo legível, nome do alvo e justificativa", () => {
     expect(descreverEvento({ evento: "link_senha_gerado", alvo_nome: "Maria", justificativa: "sem e-mail" })).toEqual({
@@ -168,5 +207,30 @@ describe("descreverEvento (tela /admin/auditoria)", () => {
   it("evento que o app não conhece (futuro) não quebra: mostra o código", () => {
     expect(descreverEvento({ evento: "outro_evento" }).titulo).toBe("outro_evento");
     expect(descreverEvento(null).titulo).toBe("Evento");
+  });
+});
+
+describe("bloquear exige motivo também no banco (0196, DECISÃO-222)", () => {
+  const sql0196 = readFileSync(join(MIGRATIONS_DIR, "0196_bloqueio_exige_motivo.sql"), "utf8");
+  const corpo0196 = /create or replace function public\.registrar_evento_acesso_app[\s\S]*?\$\$;/i.exec(sql0196)?.[0] ?? "";
+
+  it("recria a MESMA função (mesma assinatura, mesma lista de tipos do app, só o aplicativo executa)", () => {
+    expect(corpo0196).toMatch(/\(p_autor uuid, p_cliente uuid, p_alvo uuid, p_evento text, p_justificativa text default null\)/);
+    expect(corpo0196).toMatch(/security definer/i);
+    const lista = /v_eventos constant text\[\] := array\[([^\]]*)\]/.exec(corpo0196)?.[1] ?? "";
+    expect([...lista.matchAll(/'([^']+)'/g)].map((m) => m[1])).toEqual([...EVENTOS_ACESSO]);
+    expect(sql0196).toMatch(/revoke all on function public\.registrar_evento_acesso_app\(uuid, uuid, uuid, text, text\) from public, anon, authenticated/i);
+    expect(sql0196).not.toMatch(/grant execute/i);
+  });
+
+  it("recusa usuario_bloqueado sem motivo com 22023, DEPOIS das conferências de quem pode (42501 continua primeiro)", () => {
+    expect(corpo0196).toMatch(/p_evento = 'usuario_bloqueado' and v_just is null/);
+    expect(corpo0196).toMatch(/errcode = '22023'/);
+    expect(corpo0196.indexOf("v_just is null")).toBeGreaterThan(corpo0196.indexOf("v_alvo.cancelada_em is not null"));
+  });
+
+  it("só o bloqueio exige: liberar e os eventos 'não concluído' seguem sem motivo", () => {
+    expect(corpo0196).not.toMatch(/usuario_desbloqueado' and v_just/);
+    expect(corpo0196).not.toMatch(/nao_concluid[oa]' and v_just/);
   });
 });

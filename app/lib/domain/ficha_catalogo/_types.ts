@@ -228,6 +228,11 @@ export interface LogRowColuna {
   /** Expressão `_safe_eval` calculada a partir da própria linha + atributos. */
   readonly formula_expr?: string;
   readonly formula_tex?: string;
+  /**
+   * Coluna de status contra limite: expressão que devolve o limite máximo (%) aplicável à linha, ou o texto "na"
+   * quando a linha não tem limite aplicável (ex.: solo). Limite ausente/100 % → `<coluna>__sem_limite = true`.
+   */
+  readonly limite_expr?: string;
   readonly norma?: string;
   readonly nota?: string;
   /** Ajuda curta no cabeçalho da coluna (title). */

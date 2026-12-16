@@ -40,7 +40,7 @@ export function UsuarioFormPanel({
   const [isAdmin, setIsAdmin] = useState(usuario.is_tenant_admin);
   const [state, setState] = useState<AdminActionState | null>(null);
   const [pending, setPending] = useState(false);
-  const [bloqueando, setBloqueando] = useState(false);
+  const [bloqueioAberto, setBloqueioAberto] = useState(false);
   const [conviteState, setConviteState] = useState<ConviteActionState | null>(null);
   const [reenviando, setReenviando] = useState(false);
   const [revogarAberto, setRevogarAberto] = useState(false);
@@ -76,17 +76,13 @@ export function UsuarioFormPanel({
     })();
   }
 
-  function onBloquear(bloquear: boolean) {
-    setBloqueando(true);
-    void (async () => {
-      try {
-        const result = await definirBloqueioUsuarioAction(usuario.id, bloquear);
-        setState(result);
-        if (result.ok) router.refresh();
-      } finally {
-        setBloqueando(false);
-      }
-    })();
+  // Bloquear exige o motivo (DECISÃO-222); liberar aceita vazio. Recusa do servidor volta como frase dentro do diálogo.
+  async function onConfirmarBloqueio(motivo: string) {
+    const result = await definirBloqueioUsuarioAction(usuario.id, !usuario.bloqueado, motivo);
+    if (!result.ok) return result.error ?? "Não foi possível alterar o acesso.";
+    setState(result);
+    router.refresh();
+    return null;
   }
 
   function onReenviarConvite() {
@@ -232,17 +228,13 @@ export function UsuarioFormPanel({
           </div>
           <button
             type="button"
-            onClick={() => onBloquear(!usuario.bloqueado)}
-            disabled={bloqueando || ehVoceMesmo}
+            onClick={() => setBloqueioAberto(true)}
+            disabled={ehVoceMesmo}
             className={`btn btn-sm ${
               usuario.bloqueado ? "btn-fill" : "btn-outline"
             }`}
           >
-            {bloqueando
-              ? "Aplicando…"
-              : usuario.bloqueado
-              ? "Liberar acesso"
-              : "Bloquear acesso"}
+            {usuario.bloqueado ? "Liberar acesso" : "Bloquear acesso"}
           </button>
           {ehVoceMesmo && (
             <p className="mt-1.5 text-app-label text-mist">
@@ -308,11 +300,32 @@ export function UsuarioFormPanel({
       </form>
 
       <ConfirmDialog
+        open={bloqueioAberto}
+        onOpenChange={setBloqueioAberto}
+        titulo={usuario.bloqueado ? "Liberar o acesso?" : "Bloquear o acesso?"}
+        descricao={
+          usuario.bloqueado
+            ? `${usuario.nome ?? usuario.email ?? "Esta pessoa"} volta a poder entrar no sistema.`
+            : `${usuario.nome ?? usuario.email ?? "Esta pessoa"} deixa de poder entrar no sistema. As sessões abertas são encerradas. Você pode liberar o acesso depois.`
+        }
+        justificativaLabel={
+          usuario.bloqueado
+            ? "Motivo (opcional, fica registrado na auditoria)"
+            : "Motivo do bloqueio (obrigatório, fica registrado na auditoria)"
+        }
+        justificativaMax={500}
+        justificativaOpcional={usuario.bloqueado}
+        confirmarLabel={usuario.bloqueado ? "Liberar acesso" : "Bloquear acesso"}
+        onConfirmar={onConfirmarBloqueio}
+      />
+
+      <ConfirmDialog
         open={linkSenhaAberto}
         onOpenChange={setLinkSenhaAberto}
         titulo="Gerar link de nova senha?"
         descricao={`Gerar um link para ${usuario.nome ?? usuario.email ?? "esta pessoa"} criar uma nova senha? O link vale 1 hora e funciona uma vez. Envie o link só para essa pessoa.`}
         justificativaLabel="Motivo (fica registrado na auditoria)"
+        justificativaMax={500}
         confirmarLabel="Gerar link"
         cancelarLabel="Cancelar"
         onConfirmar={onGerarLinkSenha}
@@ -324,6 +337,7 @@ export function UsuarioFormPanel({
         titulo="Revogar convite?"
         descricao="A conta pendente é apagada e o link enviado deixa de funcionar. Para dar acesso de novo, será preciso convidar outra vez."
         justificativaLabel="Motivo da revogação"
+        justificativaMax={500}
         confirmarLabel="Revogar convite"
         onConfirmar={onRevogarConvite}
       />

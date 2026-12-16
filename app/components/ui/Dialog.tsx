@@ -38,6 +38,10 @@ export interface ConfirmDialogProps {
   /** `data-testid` da dica do mínimo e da frase de erro (só aparecem com `justificativaMin` / recusa). */
   testIdDica?: string;
   testIdErro?: string;
+  /** Limite de caracteres do campo; com ele a tela mostra o contador "n/max". */
+  justificativaMax?: number;
+  /** Motivo opcional: confirmar vale com o campo vazio (entrega texto vazio). Padrão: obrigatório. */
+  justificativaOpcional?: boolean;
   /** Campos extras (ex.: select de parecer técnico) entre a descrição e a justificativa. */
   extraFields?: React.ReactNode;
 }
@@ -55,12 +59,14 @@ export function ConfirmDialog({
   justificativaMin,
   testIdDica,
   testIdErro,
+  justificativaMax,
+  justificativaOpcional = false,
 }: ConfirmDialogProps) {
   const [justificativa, setJustificativa] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
-  const podeConfirmar = justificativa.trim().length > 0 && !pending;
+  const podeConfirmar = (justificativaOpcional || justificativa.trim().length > 0) && !pending;
 
   function handleConfirmar() {
     if (!podeConfirmar) return;
@@ -133,6 +139,7 @@ export function ConfirmDialog({
                 setErro(null);
               }}
               rows={3}
+              maxLength={justificativaMax}
               aria-invalid={erro ? true : undefined}
               className="mt-1.5 w-full px-3 py-2 rounded-input border border-data text-app-body resize-none"
               data-confirm-dialog-justificativa
@@ -140,6 +147,11 @@ export function ConfirmDialog({
             {justificativaMin !== undefined && (
               <span className="block mt-1 text-app-label text-lichen" data-testid={testIdDica}>
                 Obrigatória, com mínimo de {justificativaMin} caracteres.
+              </span>
+            )}
+            {justificativaMax !== undefined && (
+              <span className="block mt-1 text-app-label text-lichen text-right">
+                {justificativa.length}/{justificativaMax}
               </span>
             )}
             {erro && (

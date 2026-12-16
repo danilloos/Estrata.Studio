@@ -182,6 +182,32 @@ describe("abrirFichaAction", () => {
     expect(linkEquipamentosToFicha).not.toHaveBeenCalled();
   });
 
+  it("ficha com atributo 'obra' (FE36) abre com o nome da obra corrente preenchido", async () => {
+    createFicha.mockResolvedValue({ id: "ficha-36", unique_id: "FE36-2026-000001" });
+    const r = await abrirFichaAction({
+      obraId: UUIDS.obra,
+      trechoId: UUIDS.trecho,
+      etapaObraId: UUIDS.etapa,
+      feCode: "FE36",
+    });
+    expect(r.ok).toBe(true);
+    const [, payload] = createFicha.mock.calls[0];
+    expect(payload.obra).toBe("Obra Alfa");
+    expect(payload.atributos.obra).toBe("Obra Alfa");
+  });
+
+  it("ficha sem atributo 'obra' (FE02) não ganha chave obra em atributos", async () => {
+    createFicha.mockResolvedValue({ id: "ficha-2b", unique_id: "FE02-2026-000003" });
+    await abrirFichaAction({
+      obraId: UUIDS.obra,
+      trechoId: UUIDS.trecho,
+      etapaObraId: UUIDS.etapa,
+      feCode: "FE02",
+    });
+    const [, payload] = createFicha.mock.calls[0];
+    expect(payload.atributos).toEqual({});
+  });
+
   it("cria rascunho e vincula o equipamento quando identificado", async () => {
     getEquipamentoById.mockResolvedValue(EQ_ATIVO);
     createFicha.mockResolvedValue({ id: "ficha-1", unique_id: "FE02-2026-000001" });

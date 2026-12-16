@@ -34,6 +34,8 @@ import { useMemo } from "react";
 import type { Campo, LogRowColuna } from "@/lib/domain/ficha_catalogo/_types";
 import { calcularLinhasLog } from "@/lib/domain/ficha_catalogo/_helpers";
 import { avaliarNumero, limitesDaColuna } from "@/lib/domain/ficha_catalogo/_faixas";
+import { LIMITE_NAO_CONFIGURADO_ROTULO } from "@/lib/domain/limite_status";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 import { MensagemFaixa } from "./NumeroInput";
 
 // ----------------------------------------------------------------------------
@@ -247,9 +249,13 @@ key={coluna.name}
 className="px-2 py-1 font-mono text-lichen bg-parchment/10 whitespace-nowrap"
 data-testid={`grade-table-log-rows-cell-${campo.name}-${rowIdx}-${coluna.name}`}
 >
-{rawValue === null || rawValue === undefined
-? "—"
-: formatCellValue(rawValue, coluna.tipo)}
+{row[`${coluna.name}__sem_limite`] === true ? (
+<StatusBadge status="nao_iniciada" label={LIMITE_NAO_CONFIGURADO_ROTULO} />
+) : rawValue === null || rawValue === undefined ? (
+"—"
+) : (
+formatCellValue(rawValue, coluna.tipo)
+)}
 </td>
 );
 }

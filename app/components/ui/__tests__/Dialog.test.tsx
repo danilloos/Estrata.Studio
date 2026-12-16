@@ -158,6 +158,32 @@ describe("ConfirmDialog", () => {
       expect(screen.queryByTestId("d-erro")).toBeNull();
     });
 
+    it("justificativaMax: limita o campo e mostra o contador 'n/max'", () => {
+      render(
+        <ConfirmDialog open onOpenChange={() => {}} titulo="X" descricao="Y" justificativaMax={500} onConfirmar={() => {}} />
+      );
+      expect(texto().maxLength).toBe(500);
+      expect(screen.getByText("0/500")).toBeInTheDocument();
+      fireEvent.change(texto(), { target: { value: "abc" } });
+      expect(screen.getByText("3/500")).toBeInTheDocument();
+    });
+
+    it("justificativaOpcional: confirmar já vale com o campo vazio e entrega texto vazio", async () => {
+      const onConfirmar = vi.fn();
+      render(
+        <ConfirmDialog open onOpenChange={() => {}} titulo="X" descricao="Y" justificativaOpcional onConfirmar={onConfirmar} />
+      );
+      expect(confirmar().disabled).toBe(false);
+      fireEvent.click(confirmar());
+      await waitFor(() => expect(onConfirmar).toHaveBeenCalledWith(""));
+    });
+
+    it("sem justificativaOpcional (padrão): só espaços continua desabilitado", () => {
+      render(<ConfirmDialog open onOpenChange={() => {}} titulo="X" descricao="Y" onConfirmar={() => {}} />);
+      fireEvent.change(texto(), { target: { value: "   " } });
+      expect(confirmar().disabled).toBe(true);
+    });
+
     it("onConfirmar devolve null ou nada: fecha como antes", async () => {
       const onOpenChange = vi.fn();
       render(

@@ -67,6 +67,11 @@ import {
   solicitarRestauracaoAction,
 } from "../actions";
 import { emailHmac } from "../email_hmac";
+import {
+  FRASE_LOGIN_INDISPONIVEL,
+  fraseUltimoAdministrador,
+  LoginIndisponivelError,
+} from "@/lib/acesso/ultimo_administrador";
 import { APP_JWT_COOKIE, APP_SESSION_COOKIE } from "@/lib/neon/session";
 import { ACTIVE_OBRA_COOKIE } from "@/lib/auth-cookie";
 import { LAST_SEEN_COOKIE } from "@/lib/session-timeout";
@@ -145,16 +150,41 @@ describe("cancelarContaAction", () => {
     expect(m.cancelarIdentidade).not.toHaveBeenCalled();
   });
 
-  it("único admin do tenant: recusa", async () => {
+  it("único administrador que consegue entrar: recusa com a frase única (a mesma de rebaixar e bloquear, só o ato muda)", async () => {
     m.lerConta.mockResolvedValue({ email: EMAIL, tenantId: "t1", isTenantAdmin: true });
     m.outroAdminAtivo.mockResolvedValue(false);
 
-    expect(await cancelarContaAction("senha-certa")).toEqual({
-      ok: false,
-      error: "Você é o único administrador. Promova outro usuário a administrador antes de cancelar.",
-    });
+    expect(await cancelarContaAction("senha-certa")).toEqual({ ok: false, error: fraseUltimoAdministrador("cancelar") });
+    expect(fraseUltimoAdministrador("cancelar")).toContain("Promova outra pessoa a administrador");
     expect(m.outroAdminAtivo).toHaveBeenCalledWith("t1", ID);
     expect(m.cancelarIdentidade).not.toHaveBeenCalled();
+    expect(m.signInEmail).not.toHaveBeenCalled();
+  });
+
+  it("dados do login ilegíveis e quem cancela é administrador: recusa com a frase do login, nada é cancelado", async () => {
+    m.lerConta.mockResolvedValue({ email: EMAIL, tenantId: "t1", isTenantAdmin: true });
+    m.outroAdminAtivo.mockRejectedValue(new LoginIndisponivelError());
+
+    expect(await cancelarContaAction("senha-certa")).toEqual({ ok: false, error: FRASE_LOGIN_INDISPONIVEL });
+    expect(m.cancelarIdentidade).not.toHaveBeenCalled();
+    expect(m.cookieSet).not.toHaveBeenCalled();
+  });
+
+  it("quem NÃO é administrador cancela sem depender do login: a guarda nem é consultada", async () => {
+    m.lerConta.mockResolvedValue({ email: EMAIL, tenantId: "t1", isTenantAdmin: false });
+    m.outroAdminAtivo.mockRejectedValue(new LoginIndisponivelError());
+
+    expect(await cancelarContaAction("senha-certa")).toEqual({ ok: true });
+    expect(m.outroAdminAtivo).not.toHaveBeenCalled();
+    expect(m.cancelarIdentidade).toHaveBeenCalled();
+  });
+
+  it("dados do login ilegíveis só na transação (guarda do banco): mesma frase do login, cookies intactos", async () => {
+    m.lerConta.mockResolvedValue({ email: EMAIL, tenantId: "t1", isTenantAdmin: true });
+    m.cancelarIdentidade.mockRejectedValue(new LoginIndisponivelError());
+
+    expect(await cancelarContaAction("senha-certa")).toEqual({ ok: false, error: FRASE_LOGIN_INDISPONIVEL });
+    expect(m.cookieSet).not.toHaveBeenCalled();
   });
 
   it("admin com outro admin ativo: cancela", async () => {
@@ -191,10 +221,7 @@ describe("cancelarContaAction", () => {
     m.lerConta.mockResolvedValue({ email: EMAIL, tenantId: "t1", isTenantAdmin: true });
     m.cancelarIdentidade.mockRejectedValue(new m.UltimoAdminError());
 
-    expect(await cancelarContaAction("senha-certa")).toEqual({
-      ok: false,
-      error: "Você é o único administrador. Promova outro usuário a administrador antes de cancelar.",
-    });
+    expect(await cancelarContaAction("senha-certa")).toEqual({ ok: false, error: fraseUltimoAdministrador("cancelar") });
     expect(m.cookieSet).not.toHaveBeenCalled();
     expect(m.logger.error).not.toHaveBeenCalled();
   });

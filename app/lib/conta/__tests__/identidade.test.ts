@@ -10,14 +10,15 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 type Query = { text: string; values: unknown[]; tx: boolean };
 const m = vi.hoisted(() => ({
   queries: [] as { text: string; values: unknown[]; tx: boolean }[],
-  respostas: [] as unknown[][],
+  respostas: [] as (unknown[] | Error)[],
   begins: 0,
 }));
 
 function fakeSql(tx: boolean) {
   const fn = (strings: TemplateStringsArray, ...values: unknown[]) => {
     m.queries.push({ text: strings.join("$").replace(/\s+/g, " ").trim(), values, tx });
-    return Promise.resolve(m.respostas.shift() ?? []);
+    const r = m.respostas.shift() ?? [];
+    return r instanceof Error ? Promise.reject(r) : Promise.resolve(r);
   };
   return fn;
 }
@@ -44,6 +45,7 @@ import {
   reativarIdentidade,
   UltimoAdminError,
 } from "../identidade";
+import { LoginIndisponivelError } from "@/lib/acesso/ultimo_administrador";
 
 const ID = "11111111-1111-1111-1111-111111111111";
 const achar = (re: RegExp) => m.queries.find((q: Query) => re.test(q.text));
@@ -57,34 +59,39 @@ beforeEach(() => {
 const OUTRO = "22222222-2222-2222-2222-222222222222";
 
 describe("cancelarIdentidade — anonimização em uma transação", () => {
-  it("trava os admins ativos do tenant antes de tudo (guarda do último admin sem corrida)", async () => {
-    m.respostas = [[{ id: ID }, { id: OUTRO }]];
+  // 0195: a regra e a trava por cliente moram no banco (`exigir_outro_administrador_que_entra`), chamada DENTRO da mesma
+  // transação que anonimiza; o aplicativo não repete a consulta.
+  it("a primeira coisa da transação é a regra do banco (trava por cliente + último administrador que entra)", async () => {
     await cancelarIdentidade(ID, "hmac-abc");
 
     const trava = m.queries[0];
     expect(trava.tx).toBe(true);
-    expect(trava.text).toContain("for update");
-    expect(trava.text).toContain("is_tenant_admin");
-    expect(trava.text).toContain("cancelada_em is null");
-    expect(trava.text).toContain("banned is not true");
+    expect(trava.text).toContain("public.exigir_outro_administrador_que_entra(");
     expect(trava.values).toEqual([ID]);
+    // Antes de gravar qualquer coisa.
+    expect(m.queries.indexOf(achar(/insert into public\.conta_cancelada/)!)).toBeGreaterThan(0);
   });
 
-  it("último admin ativo: aborta com UltimoAdminError, nada é gravado", async () => {
-    m.respostas = [[{ id: ID }]];
+  it("último administrador que entra: aborta com UltimoAdminError, nada é gravado", async () => {
+    m.respostas = [Object.assign(new Error("pg"), { code: "22023" })];
 
     await expect(cancelarIdentidade(ID, "hmac-abc")).rejects.toBeInstanceOf(UltimoAdminError);
     expect(m.queries).toHaveLength(1);
   });
 
-  it("usuário que não é admin cancela mesmo com o tenant sem admin", async () => {
-    m.respostas = [[]];
+  it("dados do login ilegíveis (55000): recusa com LoginIndisponivelError, nada é gravado", async () => {
+    m.respostas = [Object.assign(new Error("pg"), { code: "55000" })];
+
+    await expect(cancelarIdentidade(ID, "hmac-abc")).rejects.toBeInstanceOf(LoginIndisponivelError);
+    expect(m.queries).toHaveLength(1);
+  });
+
+  it("usuário que não é admin cancela mesmo com o tenant sem admin (a função do banco não recusa quem não é administrador)", async () => {
     await cancelarIdentidade(ID, "hmac-abc");
     expect(achar(/insert into public\.conta_cancelada/)).toBeDefined();
   });
 
   it("grava o HMAC e apaga os dados pessoais de app_user e da identidade", async () => {
-    m.respostas = [[{ id: ID }, { id: OUTRO }]];
     await cancelarIdentidade(ID, "hmac-abc");
 
     expect(m.begins).toBe(1);
@@ -207,15 +214,19 @@ describe("guardas", () => {
     expect(await lerConta(ID)).toBeNull();
   });
 
-  it("outroAdminAtivo ignora o próprio usuário, contas canceladas e identidades banidas", async () => {
-    m.respostas = [[{ existe: true }]];
+  it("outroAdminAtivo usa a regra compartilhada do banco (fora o próprio usuário; bloqueado e convite pendente não contam)", async () => {
+    m.respostas = [[{ resta: true }]];
     expect(await outroAdminAtivo("t1", ID)).toBe(true);
     const q = m.queries[0];
-    expect(q.text).toContain("is_tenant_admin");
-    expect(q.text).toContain("cancelada_em is null");
-    expect(q.text).toContain("banned is not true");
-    expect(q.text).toContain("id <> $");
+    expect(q.text).toContain("public.resta_administrador_que_entra(");
     expect(q.values).toEqual(["t1", ID]);
+    m.respostas = [[{ resta: false }]];
+    expect(await outroAdminAtivo("t1", ID)).toBe(false);
+  });
+
+  it("outroAdminAtivo: dados do login ilegíveis (55000) viram LoginIndisponivelError", async () => {
+    m.respostas = [Object.assign(new Error("pg"), { code: "55000" })];
+    await expect(outroAdminAtivo("t1", ID)).rejects.toBeInstanceOf(LoginIndisponivelError);
   });
 
   it("ehPlatformAdmin consulta platform_admin", async () => {
