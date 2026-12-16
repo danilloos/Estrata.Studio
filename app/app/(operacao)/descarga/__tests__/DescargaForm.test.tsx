@@ -137,7 +137,9 @@ describe("DescargaForm", () => {
     const OUTRO = { id: "66666666-6666-4666-8666-666666666663", mes_referencia: "2000-01-01", numero: 1, status: "aberto" };
 
     it("mês com 2+ candidatos: seletor obrigatório só quando a aplicação é nova", async () => {
-      render(<DescargaForm {...PROPS} periodos={[P1, P2, OUTRO]} />);
+      // Fatia 2: sem aplicação aberta dele o formulário já nasce em "nova"; para provar "só quando nova", ele tem uma aberta.
+      const aberta = { id: "44444444-4444-4444-8444-444444444444", trechoId: PROPS.trechos[0].id, trecho: "BR-116 km 410+000", motivo: "manutencao_corretiva", espessuraMm: 50, quantidadeT: 18, criadoPor: "u-1" };
+      render(<DescargaForm {...PROPS} aplicacoes={[aberta]} usuarioId="u-1" periodos={[P1, P2, OUTRO]} />);
       await conferir();
       expect(screen.queryByLabelText(/^Período/)).toBeNull();
       fireEvent.change(screen.getByLabelText(/^Aplicação do dia/), { target: { value: "nova" } });

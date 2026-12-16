@@ -143,6 +143,17 @@ export interface AplicacaoAberta {
   quantidadeT: number;
   /** 6c: data da aplicação (só nas abertas de dias anteriores). */
   data?: string;
+  /** Fatia 2: camada do pavimento, quando informada (nulo = não informada). */
+  camada?: string | null;
+  /** Fatia 2: quem abriu a aplicação (`criado_por`); a "aberta dele" é a que ele mesmo abriu. */
+  criadoPor?: string | null;
+}
+
+/** Fatia 2: o que o apontador usou na última aplicação que abriu pela descarga (sugestão ao abrir outra). */
+export interface UltimoUsoAplicacao {
+  trechoId: string;
+  motivo: string;
+  espessuraMm: number;
 }
 
 export interface TrechoOpcao {

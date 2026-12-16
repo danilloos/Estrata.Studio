@@ -13,6 +13,7 @@ import {
   listPendenciasDescarga,
   listTrechosDaObra,
   marcaDaObra,
+  ultimoUsoDoApontador,
 } from "@/lib/descarga/queries";
 import { listPeriodosParaAplicacao } from "@/lib/trecho/aplicacao/queries";
 import { hojeLocal, OFFSET_BRASILIA } from "@/lib/domain/format";
@@ -21,7 +22,7 @@ import { DescargasLista } from "./DescargasLista";
 import { AplicacoesDoDia } from "./AplicacoesDoDia";
 
 export default async function DescargaPage() {
-  await requireUser();
+  const usuario = await requireUser();
   const obraId = await requireActiveObra();
   const [apontador, conferente] = await Promise.all([podeApontar(obraId), podeConferirDescarga(obraId)]);
   if (!apontador && !conferente) {
@@ -32,7 +33,7 @@ export default async function DescargaPage() {
     );
   }
   const hoje = hojeLocal();
-  const [trechos, aplicacoes, anteriores, termometros, marca, doDia, pendencias, periodos] = await Promise.all([
+  const [trechos, aplicacoes, anteriores, termometros, marca, doDia, pendencias, periodos, ultimoUso] = await Promise.all([
     listTrechosDaObra(obraId),
     listAplicacoesAbertas(obraId, hoje),
     listAplicacoesParaFechar(obraId, hoje),
@@ -42,6 +43,8 @@ export default async function DescargaPage() {
     listPendenciasDescarga(obraId),
     // T-272 F8: períodos de medição para escolher quando o mês tem 2 ou mais.
     listPeriodosParaAplicacao(obraId),
+    // Fatia 2: motivo, espessura e trecho da última aplicação que ele abriu (sugestão ao abrir outra).
+    ultimoUsoDoApontador(obraId, usuario.id),
   ]);
 
   return (
@@ -58,6 +61,8 @@ export default async function DescargaPage() {
           termometros={termometros}
           marca={marca}
           periodos={periodos}
+          usuarioId={usuario.id}
+          ultimoUso={ultimoUso}
         />
       )}
       {apontador && <AplicacoesDoDia aplicacoes={aplicacoes} anteriores={anteriores} />}

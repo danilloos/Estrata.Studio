@@ -6,7 +6,7 @@ import { inputCls } from "@/components/ui/inputCls";
 import { CameraCaminhao, type FotoCapturada, type TextosCamera } from "@/components/carga/CameraCaminhao";
 import { estamparFoto } from "@/components/carga/estamparFoto";
 import { consultarCargaAction, registrarDescargaAction } from "@/lib/descarga/actions";
-import { DESCARGA_OFFLINE_SCHEMA, type AplicacaoAberta, type CargaParaDescarga, type RegistrarDescargaDados, type TrechoOpcao } from "@/lib/descarga/schema";
+import { DESCARGA_OFFLINE_SCHEMA, type AplicacaoAberta, type CargaParaDescarga, type RegistrarDescargaDados, type TrechoOpcao, type UltimoUsoAplicacao } from "@/lib/descarga/schema";
 import { DESCARGA_LOCALIZACAO_LABEL, DESCARGA_STATUS_LABEL, DESCARGA_CONFERENCIA_MOTIVO_LABEL, isDescargaConferenciaMotivo } from "@/lib/descarga/status";
 import { useAvisoGps } from "@/components/legal/AvisoGpsFiscal";
 import { leituraRecente, lerLocalizacao, MSG_GPS, type LeituraGps } from "@/lib/carga/gps";
@@ -40,7 +40,12 @@ import { LerCodigoCarga } from "./LerCodigoCarga";
 const ROTULO = "block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5";
 const CAMPO = "min-h-[48px]";
 const BOTAO = "min-h-[56px] px-4 rounded-md font-semibold text-app-body";
+const FOCO = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-ink";
 const NOVA = "nova";
+
+/** Aplicação que o botão "Somar" oferece: a que o apontador abriu (do servidor ou deste celular). */
+type Candidata = { id: string; trecho: string; camada: string | null };
+const textoSomar = (c: Candidata) => `Somar à aplicação aberta (trecho ${c.trecho}${c.camada ? `, camada ${c.camada}` : ""})`;
 
 const TEXTOS_CAMERA: TextosCamera = {
   rotulo: "Foto da descarga *",
@@ -58,6 +63,10 @@ export interface DescargaFormProps {
   marca: { logo: LogoEstampa; concessao: string };
   /** T-272 F8: períodos de medição da obra (para escolher quando o mês tem 2 ou mais). */
   periodos?: PeriodoOpcao[];
+  /** Fatia 2: quem registra; "aplicação aberta dele" = a que ele mesmo abriu (`criado_por`). */
+  usuarioId?: string;
+  /** Fatia 2: trecho, motivo e espessura da última aplicação que ele abriu (sugestão ao abrir outra). */
+  ultimoUso?: UltimoUsoAplicacao | null;
 }
 
 type Resultado = { texto: string; ok: boolean };
@@ -88,7 +97,7 @@ function textoResultado(r: { status: keyof typeof DESCARGA_STATUS_LABEL; localiz
   return partes.join(" ");
 }
 
-export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, periodos = [] }: DescargaFormProps) {
+export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, periodos = [], usuarioId, ultimoUso = null }: DescargaFormProps) {
   const router = useRouter();
   const online = useOnline();
   const [codigo, setCodigo] = useState<string | null>(null);
@@ -110,10 +119,18 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
   const [termometro, setTermometro] = useState("");
   const [fotoTermometro, setFotoTermometro] = useState<File | null>(null);
   const [fotoDescarga, setFotoDescarga] = useState<FotoCapturada | null>(null);
-  const [aplicacao, setAplicacao] = useState(aplicacoes.length === 1 ? aplicacoes[0].id : "");
-  const [nova, setNova] = useState({ trecho_id: trechos.length === 1 ? trechos[0].id : "", motivo: "", espessura_mm: "" });
+  // Fatia 2: com aplicação aberta dele, o apontador toca em "Somar" (nada vem marcado em silêncio); sem nenhuma, já abre uma nova.
+  const [aplicacao, setAplicacao] = useState(() => (usuarioId && aplicacoes.some((a) => a.criadoPor === usuarioId) ? "" : NOVA));
+  const [nova, setNova] = useState(() => {
+    const trechoUso = ultimoUso && trechos.some((t) => t.id === ultimoUso.trechoId) ? ultimoUso.trechoId : "";
+    return {
+      trecho_id: trechoUso || (trechos.length === 1 ? trechos[0].id : ""),
+      motivo: ultimoUso?.motivo ?? "",
+      espessura_mm: ultimoUso ? String(ultimoUso.espessuraMm).replace(".", ",") : "",
+    };
+  });
   const [periodoNova, setPeriodoNova] = useState("");
-  const [locais, setLocais] = useState<{ id: string; nova: NonNullable<RegistrarDescargaDados["aplicacao_nova"]>; rotulo: string }[]>([]);
+  const [locais, setLocais] = useState<{ id: string; nova: NonNullable<RegistrarDescargaDados["aplicacao_nova"]>; rotulo: string; trecho: string }[]>([]);
   const [justObra, setJustObra] = useState("");
   const [justKm, setJustKm] = useState("");
 
@@ -154,6 +171,14 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
   // T-272 F8: mês com 2+ períodos não cancelados = o apontador escolhe; com 0 ou 1 o banco decide sozinho.
   const candidatosPeriodo = useMemo(() => periodosCandidatos(periodos, hojeLocal()), [periodos]);
   const precisaPeriodo = aplicacao === NOVA && candidatosPeriodo.length >= 2;
+
+  // Fatia 2: as abertas dele, a mais recente primeiro. A aberta neste celular sem internet (`locais`) vale igual:
+  // a descarga leva os dados de criação, a 1ª que chegar ao servidor cria. A lista do servidor pode estar velha;
+  // se a aplicação já fechou, o servidor devolve a descarga como pendência (`aplicacao_invalida`), como sempre.
+  const candidatas: Candidata[] = [
+    ...[...locais].reverse().filter((l) => !aplicacoes.some((a) => a.id === l.id)).map((l) => ({ id: l.id, trecho: l.trecho, camada: null })),
+    ...(usuarioId ? aplicacoes.filter((a) => a.criadoPor === usuarioId) : []).reverse().map((a) => ({ id: a.id, trecho: a.trecho, camada: a.camada ?? null })),
+  ];
 
   // Rascunho automático (só no aparelho; ≠ fila offline): o alvo é a carga lida. Só entram texto, número, hora e
   // escolhas; fotos e localização ficam de fora. Liga quando os campos aparecem (já com o sugerido do ticket).
@@ -211,7 +236,11 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
     if (!codigo) return "Leia ou digite o código da carga.";
     if (!fotoTermometro) return "Tire a foto da leitura do termômetro.";
     if (!fotoDescarga) return "Tire a foto da descarga (câmera do app).";
-    if (!aplicacaoEscolhida()) return "Escolha a aplicação do dia ou crie uma.";
+    if (!aplicacaoEscolhida()) {
+      return candidatas.length > 0
+        ? "Toque em \"Somar à aplicação aberta\" ou em \"Outra aplicação\"."
+        : "Escolha a aplicação do dia ou crie uma.";
+    }
     if (precisaPeriodo && !periodoNova) return "Escolha o período de medição da nova aplicação.";
     return null;
   }
@@ -258,7 +287,8 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
       const lembrarNova = () => {
         if (ap.nova) {
           const novaAp = ap.nova;
-          setLocais((l) => (l.some((x) => x.id === ap.id) ? l : [...l, { id: ap.id, nova: novaAp, rotulo: `Nova de hoje (${trechos.find((t) => t.id === novaAp.trecho_id)?.rotulo ?? "trecho"})` }]));
+          const trechoRotulo = trechos.find((t) => t.id === novaAp.trecho_id)?.rotulo ?? "trecho";
+          setLocais((l) => (l.some((x) => x.id === ap.id) ? l : [...l, { id: ap.id, nova: novaAp, rotulo: `Nova de hoje (${trechoRotulo})`, trecho: trechoRotulo }]));
         }
         setAplicacao(ap.id);
       };
@@ -386,6 +416,38 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
       {codigo && !motivoBloqueio && (carga || !online || aguardandoCarga) && (
         <div className="space-y-3">
           {rascunho.aviso && <AvisoRascunho salvoEm={rascunho.aviso.salvoEm} aoContinuar={continuarRascunho} aoDescartar={rascunho.descartarAviso} />}
+          <section aria-label="Aplicação desta descarga" className="space-y-2" data-testid="descarga-somar">
+            {candidatas.length === 0 ? (
+              <p className="rounded-md bg-status-warn-bg text-status-warn-text p-3 text-app-body font-semibold">
+                Nenhuma aplicação aberta. Abra uma aplicação para esta descarga: confira o trecho abaixo.
+              </p>
+            ) : (
+              <>
+                <button type="button" aria-pressed={aplicacao === candidatas[0].id} onClick={() => setAplicacao(candidatas[0].id)}
+                  className={`min-h-[64px] w-full px-4 py-2 rounded-md font-semibold text-app-body text-left border-2 border-forest-ink ${FOCO} ${aplicacao === candidatas[0].id ? "bg-forest-ink text-paper" : "bg-paper text-forest-ink"}`}>
+                  <span className="block">{textoSomar(candidatas[0])}</span>
+                  {aplicacao === candidatas[0].id && <span className="block text-app-label">Somando a esta aplicação</span>}
+                </button>
+                {candidatas.length > 1 && (
+                  <ul aria-label="Outras aplicações abertas" className="space-y-2">
+                    {candidatas.slice(1).map((c) => (
+                      <li key={c.id}>
+                        <button type="button" aria-pressed={aplicacao === c.id} onClick={() => setAplicacao(c.id)}
+                          className={`${BOTAO} w-full text-left border-2 border-forest-ink ${FOCO} ${aplicacao === c.id ? "bg-forest-ink text-paper" : "bg-paper text-forest-ink"}`}>
+                          <span className="block">{textoSomar(c)}</span>
+                          {aplicacao === c.id && <span className="block text-app-label">Somando a esta aplicação</span>}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <button type="button" aria-pressed={aplicacao === NOVA} onClick={() => setAplicacao(NOVA)}
+                  className={`${BOTAO} w-full text-forest-ink ${FOCO} ${aplicacao === NOVA ? "border-2 border-forest-ink font-bold" : "border border-subtle"}`}>
+                  Outra aplicação
+                </button>
+              </>
+            )}
+          </section>
           {carga?.outraObra && (
             <div>
               <label htmlFor="descarga-just-obra" className={ROTULO}>Justificativa (carga de outra obra) *</label>

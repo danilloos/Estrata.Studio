@@ -15,6 +15,7 @@ vi.mock("@/lib/descarga/queries", () => ({
   listAplicacoesParaFechar: h.anteriores,
   listDescargasDesde: h.desde,
   listPendenciasDescarga: async () => [],
+  ultimoUsoDoApontador: async () => null,
   marcaDaObra: async () => ({ logo: { tipo: "texto", texto: "C" }, concessao: "C" }),
 }));
 vi.mock("@/lib/trecho/aplicacao/queries", () => ({ listPeriodosParaAplicacao: h.periodos }));
