@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { promisify } from "node:util";
 import type { Browser, Page } from "@playwright/test";
 import { PROJETO_DOCKER, unico } from "./ambiente";
-import { entrarNaPagina, novoContexto, type Sessao } from "./sessao";
+import { entrarNaPagina, irPara, novoContexto, paginaInterativa, type Sessao } from "./sessao";
 import { comoAna, convidarEAtivar, criarClienteComAdmin, criarObraEEntrar, entrarNaObra, type Cliente } from "./usuarios";
 
 const execFileP = promisify(execFile);
@@ -121,7 +121,8 @@ export async function entrarNoCelular(
   const page = await ctx.newPage();
   await entrarNaPagina(page, pessoa.email);
   await entrarNaObra(page, campo.obra);
-  await page.goto(caminho);
+  await irPara(page, caminho);
+  await paginaInterativa(page);
   return { ctx, page };
 }
 

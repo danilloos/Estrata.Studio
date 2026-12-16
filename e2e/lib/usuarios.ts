@@ -1,7 +1,17 @@
 import { expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { ARQUIVO_ANA, SENHA, unico } from "./ambiente";
 import { linkDoConvite } from "./correio";
-import { ativarConta, entrar, novoContexto, type Sessao } from "./sessao";
+import { ativarConta, clicarAte, entrar, irPara, novoContexto, paginaInterativa, type Sessao } from "./sessao";
+
+/** Vai à página, espera ela ficar interativa e abre o painel pelo botão (repete o clique se ele se perder). */
+async function abrirPainel(page: Page, caminho: string, botao: string): Promise<void> {
+  await irPara(page, caminho);
+  await paginaInterativa(page);
+  await clicarAte(
+    () => page.getByRole("button", { name: botao }).click(),
+    () => expect(page.getByRole("dialog"), `Esperava o painel abrir pelo botão "${botao}".`).toBeVisible({ timeout: 12_000 }),
+  );
+}
 
 export type Cliente = { nome: string; slug: string; adminNome: string; adminEmail: string };
 
@@ -20,8 +30,7 @@ export async function criarClienteComAdmin(browser: Browser, ana: Page, rotulo: 
     adminNome: `Admin ${id}`,
     adminEmail: `admin.${id}@exemplo.com.br`.toLowerCase(),
   };
-  await ana.goto("/admin/clientes");
-  await ana.getByRole("button", { name: "+ Nova concessão" }).click();
+  await abrirPainel(ana, "/admin/clientes", "+ Nova concessão");
   const painel = ana.getByRole("dialog");
   await painel.getByLabel("Nome", { exact: true }).fill(cliente.nome);
   await painel.getByLabel("Slug", { exact: true }).fill(cliente.slug);
@@ -38,8 +47,7 @@ export async function criarClienteComAdmin(browser: Browser, ana: Page, rotulo: 
 
 /** Cria um projeto (concessão rodoviária) do cliente. */
 export async function criarProjeto(admin: Page, nome: string): Promise<void> {
-  await admin.goto("/admin/projetos");
-  await admin.getByRole("button", { name: "+ Novo projeto" }).click();
+  await abrirPainel(admin, "/admin/projetos", "+ Novo projeto");
   const painel = admin.getByRole("dialog");
   await painel.getByLabel("Nome", { exact: true }).fill(nome);
   await painel.getByRole("button", { name: /^Criar/ }).click();
@@ -48,8 +56,7 @@ export async function criarProjeto(admin: Page, nome: string): Promise<void> {
 
 /** Cria uma obra e entra nela (várias telas só abrem com uma obra ativa). */
 export async function criarObraEEntrar(admin: Page, nome: string, codigo: string, contrato?: string): Promise<void> {
-  await admin.goto("/admin/obras");
-  await admin.getByRole("button", { name: "+ Nova obra" }).click();
+  await abrirPainel(admin, "/admin/obras", "+ Nova obra");
   const painel = admin.getByRole("dialog");
   await painel.getByLabel("Nome", { exact: true }).fill(nome);
   await painel.getByLabel("Código", { exact: true }).fill(codigo);
@@ -60,9 +67,15 @@ export async function criarObraEEntrar(admin: Page, nome: string, codigo: string
 }
 
 export async function entrarNaObra(page: Page, nome: string): Promise<void> {
-  await page.goto("/obras");
-  await page.getByRole("button", { name: `Entrar na obra ${nome}` }).click();
-  await expect(page, `Esperava entrar na obra ${nome} e chegar na visão geral.`).toHaveURL(/\/home/);
+  await irPara(page, "/obras");
+  await paginaInterativa(page);
+  await clicarAte(
+    () => page.getByRole("button", { name: `Entrar na obra ${nome}` }).click(),
+    () => expect(page, `Esperava entrar na obra ${nome} e chegar na visão geral.`).toHaveURL(/\/home/, { timeout: 30_000 }),
+    // Clique que dispara uma ação no servidor: clicar de novo cedo demais cancela a navegação em andamento. Só repete se
+    // nada acontecer em 30 s (clique perdido de verdade).
+    100_000,
+  );
 }
 
 /** Administrador do cliente convida alguém pela tela, a pessoa ativa a conta pelo link do correio e entra. */
@@ -82,8 +95,7 @@ export async function convidarEAtivar(
 
 /** Só convida (deixa o convite pendente). */
 export async function convidar(admin: Page, nome: string, email: string, papel?: string): Promise<void> {
-  await admin.goto("/admin/usuarios");
-  await admin.getByRole("button", { name: "+ Convidar usuário" }).click();
+  await abrirPainel(admin, "/admin/usuarios", "+ Convidar usuário");
   const painel = admin.getByRole("dialog");
   await painel.getByLabel("Nome", { exact: true }).fill(nome);
   await painel.getByLabel("E-mail", { exact: true }).fill(email);
@@ -94,9 +106,14 @@ export async function convidar(admin: Page, nome: string, email: string, papel?:
 
 /** Abre a ficha do usuário (lista de usuários, linha do e-mail). */
 export async function abrirUsuario(admin: Page, email: string): Promise<void> {
-  await admin.goto("/admin/usuarios");
-  await admin.locator("tr", { hasText: email }).click();
-  await expect(admin, `Esperava abrir a ficha de ${email}.`).toHaveURL(/\/admin\/usuarios\/[0-9a-f-]{36}/);
+  await irPara(admin, "/admin/usuarios");
+  await paginaInterativa(admin);
+  await clicarAte(
+    () => admin.locator("tr", { hasText: email }).click(),
+    () => expect(admin, `Esperava abrir a ficha de ${email}.`).toHaveURL(/\/admin\/usuarios\/[0-9a-f-]{36}/, { timeout: 30_000 }),
+    100_000,
+  );
+  await paginaInterativa(admin);
 }
 
 /** Marca ou desmarca "Administrador deste cliente" e salva. Devolve a mensagem que a tela mostrou ("Salvo." ou a recusa). */
@@ -126,8 +143,11 @@ export function fraseUltimoAdmin(final: string): RegExp {
 
 /** Abre o diálogo de bloqueio na ficha do usuário (já aberta), digita o motivo e confirma. Não espera o resultado. */
 export async function bloquearComMotivo(admin: Page, motivo: string): Promise<void> {
-  await admin.getByRole("button", { name: "Bloquear acesso" }).click();
   const dialogo = admin.getByRole("dialog");
+  await clicarAte(
+    () => admin.getByRole("button", { name: "Bloquear acesso" }).click(),
+    () => expect(dialogo, 'Esperava o diálogo "Bloquear o acesso?".').toBeVisible({ timeout: 12_000 }),
+  );
   await dialogo.locator("textarea").fill(motivo);
   await dialogo.getByRole("button", { name: "Bloquear acesso" }).click();
 }
@@ -135,18 +155,26 @@ export async function bloquearComMotivo(admin: Page, motivo: string): Promise<vo
 /** Cancela a própria conta pelo perfil (entra na obra antes, porque o perfil só abre com obra ativa). Não espera o resultado. */
 export async function cancelarMinhaConta(page: Page, obra: string): Promise<void> {
   await entrarNaObra(page, obra);
-  await page.goto("/perfil");
+  await irPara(page, "/perfil");
+  await paginaInterativa(page);
   await page.getByLabel("Senha atual").last().fill(SENHA);
-  await page.getByRole("button", { name: "Cancelar conta", exact: true }).click();
   const dialogo = page.getByRole("dialog");
+  await clicarAte(
+    () => page.getByRole("button", { name: "Cancelar conta", exact: true }).click(),
+    () => expect(dialogo, "Esperava o diálogo de cancelar a conta.").toBeVisible({ timeout: 12_000 }),
+  );
   await dialogo.locator("textarea").fill("CANCELAR");
   await dialogo.getByRole("button", { name: "Cancelar minha conta" }).click();
 }
 
 /** A plataforma assume o cliente (pede motivo) e passa a operar nele. */
 export async function assumirCliente(ana: Page, nomeCliente: string): Promise<void> {
-  await ana.goto("/admin/usuarios");
-  await ana.getByRole("button", { name: /^Cliente: / }).click();
+  await irPara(ana, "/admin/usuarios");
+  await paginaInterativa(ana);
+  await clicarAte(
+    () => ana.getByRole("button", { name: /^Cliente: / }).click(),
+    () => expect(ana.getByRole("menuitem", { name: nomeCliente }), "Esperava o menu de clientes abrir.").toBeVisible({ timeout: 12_000 }),
+  );
   await ana.getByRole("menuitem", { name: nomeCliente }).click();
   const dialogo = ana.getByRole("dialog");
   await dialogo.getByLabel("Detalhe", { exact: false }).fill("roteiro automático de tela");

@@ -13,7 +13,7 @@ test("Com duas descargas de lotes diferentes na mesma aplicação, o detalhe de 
   ]) {
     await gestor.page.goto(`/lotes/${lote}`);
     const linha = gestor.page.getByTestId("lote-detalhe-aplicacao-toneladas");
-    await expect(linha, `Esperava a aplicação no detalhe do lote ${lote}.`).toBeVisible();
+    await expect(linha, `Esperava a aplicação no detalhe do lote ${lote}.`).toBeVisible({ timeout: 60_000 });
     const texto = (await linha.innerText()).replace(/\s+/g, " ");
     const mostrado = Number(/([\d.,]+) t neste lote/.exec(texto)?.[1]?.replace(/\./g, "").replace(",", "."));
     expect(mostrado, `Esperava ${peso} t neste lote, e a tela disse: "${texto}"`).toBe(Number(peso));

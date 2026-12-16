@@ -50,11 +50,11 @@ begin
   if v_obra is null then raise exception 'semente: obra % não encontrada', (select obra_nome from _p); end if;
 
   insert into public.trecho (tenant_id, obra_id, rodovia, km_inicial, km_final, sentido, pista, faixa, latitude, longitude, geom)
-  values (v_tenant, v_obra, 'BR-116', 400, 420, 'norte', 'principal', 'faixa_a', -12.0, -38.0, st_setsrid(st_makepoint(-38.0, -12.0), 4326))
+  values (v_tenant, v_obra, 'BR-999', 400, 420, 'norte', 'principal', 'faixa_a', -12.0, -38.0, st_setsrid(st_makepoint(-38.0, -12.0), 4326))
   returning id into v_trecho;
   insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom)
-  values (v_tenant, v_projeto, 'BR-116/BA', 'BA', 410.0, st_setsrid(st_makepoint(-38.0, -12.0), 4326)),
-         (v_tenant, v_projeto, 'BR-116/BA', 'BA', 410.1, st_setsrid(st_makepoint(-38.0, -12.0009), 4326));
+  values (v_tenant, v_projeto, 'BR-999/BA', 'BA', 410.0, st_setsrid(st_makepoint(-38.0, -12.0), 4326)),
+         (v_tenant, v_projeto, 'BR-999/BA', 'BA', 410.1, st_setsrid(st_makepoint(-38.0, -12.0009), 4326));
   insert into public.etapa_obra (tenant_id, obra_id, nome, ordem) values (v_tenant, v_obra, 'Base', 1);
 
   insert into public.usina (tenant_id, nome, codigo, latitude, longitude, geom)
@@ -107,7 +107,7 @@ begin
     v_lote := case when i % 2 = 1 then v_lote_a else v_lote_b end;
     v_cod := pg_temp.cod_novo();
     select * into sr from public.registrar_saida(v_lote, (select v::uuid from _r where k = 'caminhao'), (select v::uuid from _r where k = 'obra'),
-      'BR-116', 410.05, 'norte', 'faixa_a', v_pesos[i], (v_min + v_max) / 2, (select v::uuid from _r where k = 'termometro'),
+      'BR-999', 410.05, 'norte', 'faixa_a', v_pesos[i], (v_min + v_max) / 2, (select v::uuid from _r where k = 'termometro'),
       v_tenant || '/saida/x/termometro.jpg', 'image/jpeg', 'TK-' || replace(v_cod, '-', '') , array[v_cod],
       p_gps_lat => -12.96, p_gps_lng => -38.49, p_gps_precisao_m => 8, p_gps_lido_em => now(),
       p_foto_caminhao_key => v_tenant || '/saida/x/cam.jpg', p_foto_caminhao_original_key => v_tenant || '/saida/x/cam-orig.jpg',
@@ -132,7 +132,7 @@ begin
   perform set_config('request.jwt.claims', format(c, v_ap1::text, v_tenant), true);
   for i in 1..(select previas from _p) loop
     select * into dr from public.registrar_descarga(gen_random_uuid(), (select v::uuid from _r where k = 'obra'),
-      (select v from _r where k = 'codigo_' || i), 'BR-116', 410.05, 'faixa_a', v_t, (select v::uuid from _r where k = 'termometro'),
+      (select v from _r where k = 'codigo_' || i), 'BR-999', 410.05, 'faixa_a', v_t, (select v::uuid from _r where k = 'termometro'),
       v_tenant || '/descarga/x/termometro.jpg', 'image/jpeg', v_tenant || '/descarga/x/descarga.jpg', 'image/jpeg',
       now(), -12.00045, -38.0, 5, now(),
       v_aplic, (select v::uuid from _r where k = 'trecho'), 'manutencao_corretiva', 50, 'capa', null, null);

@@ -19,8 +19,10 @@ test("O assistente abre a ficha de umidade com Obra, contrato e data de coleta (
 
 test("Data de coleta de amanhã é recusada ao salvar e a ficha continua com a data de hoje", async ({ browser }) => {
   const { page } = await comFichaAberta(browser);
-  await page.locator("#grade-cell-data_coleta").fill(dataEmBrasilia(1));
-  await expect(page.getByText("A data da coleta não pode ser depois de hoje.").first(), "Esperava o aviso ao lado do campo.").toBeVisible();
+  await expect(async () => {
+    await page.locator("#grade-cell-data_coleta").fill(dataEmBrasilia(1));
+    await expect(page.getByText("A data da coleta não pode ser depois de hoje.").first(), "Esperava o aviso ao lado do campo.").toBeVisible({ timeout: 10_000 });
+  }).toPass({ timeout: 45_000 });
   await salvarRascunho(page);
   await expect(
     page.getByText("Erro ao salvar: Campo inválido: Data da coleta — A data da coleta não pode ser depois de hoje."),
@@ -31,14 +33,20 @@ test("Data de coleta de amanhã é recusada ao salvar e a ficha continua com a d
 });
 
 test("Data de coleta de mais de 60 dias avisa e grava", async ({ browser }) => {
-  const { page } = await comFichaAberta(browser);
+  const { page, fichaId } = await comFichaAberta(browser);
   const antiga = dataEmBrasilia(-90);
   await expect(async () => {
     await page.locator("#grade-cell-data_coleta").fill(antiga);
-    await expect(page.getByText("Coleta com mais de 60 dias. Confira a data antes de salvar.").first(), "Esperava o aviso de coleta antiga.").toBeVisible({ timeout: 3000 });
-  }).toPass({ timeout: 20_000 });
+    await expect(page.getByText("Coleta com mais de 60 dias. Confira a data antes de salvar.").first(), "Esperava o aviso de coleta antiga.").toBeVisible({ timeout: 10_000 });
+  }).toPass({ timeout: 45_000 });
   await salvarRascunho(page);
-  await expect(page.getByText(/^Salvo às /), "Esperava a ficha salva mesmo com o aviso.").toBeVisible();
+  // "Salvo às" pode ser de um salvamento automático anterior: a prova de que gravou é a data no banco.
+  await expect
+    .poll(async () => (await consultarBanco(`select atributos->>'data_coleta' from ficha_en_saio where id = '${fichaId}'`))[0], {
+      message: "Esperava a data de coleta antiga gravada na ficha (o aviso não impede salvar).",
+      timeout: 45_000,
+    })
+    .toBe(antiga);
   await page.reload();
   await expect(page.locator("#grade-cell-data_coleta"), "Esperava a data antiga gravada.").toHaveValue(antiga);
 });

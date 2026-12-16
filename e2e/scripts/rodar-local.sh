@@ -10,9 +10,12 @@ VERSAO="$(node -p "require('./package.json').devDependencies['@playwright/test']
 # Sem E2E_LINK_ADMIN, usa o link gravado por pilha.sh (se existir). Conta já ativa não precisa dele.
 if [ -z "${E2E_LINK_ADMIN:-}" ] && [ -s .estado/link-admin.txt ]; then E2E_LINK_ADMIN="$(cat .estado/link-admin.txt)"; fi
 
-exec docker run --rm --network host --ipc=host \
+# E2E_CPUS="0,1" prende o navegador a esses núcleos (com `docker update --cpuset-cpus` nos contêineres da pilha, imita o
+# runner de 2 núcleos do GitHub).
+exec docker run --rm --network host --ipc=host ${E2E_CPUS:+--cpuset-cpus "$E2E_CPUS"} \
   -u "$(id -u):$(id -g)" -e HOME=/tmp \
   -e CI=1 \
+  -e DEBUG="${DEBUG:-}" \
   -e E2E_LINK_ADMIN="${E2E_LINK_ADMIN:-}" \
   -e E2E_URL="${E2E_URL:-https://localhost:4501}" \
   -e E2E_CORREIO="${E2E_CORREIO:-http://127.0.0.1:4503}" \

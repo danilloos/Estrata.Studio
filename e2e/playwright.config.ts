@@ -6,15 +6,22 @@ import { BASE } from "./lib/ambiente";
 export default defineConfig({
   testDir: "./casos",
   globalSetup: "./preparar.ts",
-  timeout: 120_000,
-  expect: { timeout: 15_000 },
+  timeout: 180_000,
+  expect: { timeout: 30_000 },
   fullyParallel: true,
-  workers: process.env.CI ? 3 : 4,
-  retries: 0,
+  // No GitHub (2 núcleos) mais de 2 workers só atrasa: a pilha inteira e os navegadores disputam a mesma CPU.
+  workers: process.env.CI ? 2 : 4,
+  // Uma repetição só no CI (2 núcleos, servidor lento): cada caso cria cliente e dados novos, então repetir é seguro.
+  // Quem passou só na repetição aparece como "flaky" no resumo; é para olhar, não para ignorar.
+  retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : [["list"]],
   outputDir: "resultado/capturas",
   use: {
     baseURL: BASE,
+    // Sem prazo por ação, um clique que nunca fica possível (botão desabilitado depois de um envio lento) trava até o fim do caso
+    // e os repetidores (`clicarAte`, `toPass`) nem chegam a tentar de novo.
+    actionTimeout: 15_000,
+    navigationTimeout: 45_000,
     ignoreHTTPSErrors: true,
     locale: "pt-BR",
     timezoneId: "America/Sao_Paulo",
@@ -22,5 +29,7 @@ export default defineConfig({
     trace: "retain-on-failure",
     video: "off",
   },
-  projects: [{ name: "chromium", use: { browserName: "chromium" } }],
+  // `--disable-dev-shm-usage`: em contêiner o /dev/shm costuma ser pequeno (64 MB no padrão do Docker); usa /tmp no lugar.
+  // Precaução comum, não foi o que derrubou o navegador nas medições (ali foi prender o próprio navegador a 2 núcleos).
+  projects: [{ name: "chromium", use: { browserName: "chromium", launchOptions: { args: ["--disable-dev-shm-usage"] } } }],
 });

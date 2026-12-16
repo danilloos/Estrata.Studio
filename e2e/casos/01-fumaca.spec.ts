@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { unico } from "../lib/ambiente";
-import { comoAna, criarClienteComAdmin, criarObraEEntrar } from "../lib/usuarios";
-import { entrarNaPagina } from "../lib/sessao";
+import { comoAna, criarClienteComAdmin, criarObraEEntrar, entrarNaObra } from "../lib/usuarios";
+import { clicarAte, entrarNaPagina, paginaInterativa } from "../lib/sessao";
 
 test("Fumaça: entrar, ver a lista de obras, abrir uma obra, usar o menu e chegar nas fichas", async ({ browser }) => {
   const ana = await comoAna(browser);
@@ -20,11 +20,17 @@ test("Fumaça: entrar, ver a lista de obras, abrir uma obra, usar o menu e chega
   await expect(admin.page.getByRole("button", { name: `Entrar na obra ${obra}` }), "Esperava a obra criada na lista de obras.").toBeVisible();
 
   // menu: abre o grupo Laboratório e vai para as fichas
-  await admin.page.getByRole("button", { name: `Entrar na obra ${obra}` }).click();
-  await expect(admin.page).toHaveURL(/\/home/);
-  await admin.page.getByRole("button", { name: "Laboratório" }).click();
-  await admin.page.getByRole("link", { name: "Fichas de ensaio" }).click();
-  await expect(admin.page, "Esperava abrir a lista de fichas pelo menu.").toHaveURL(/\/fichas$/);
+  await entrarNaObra(admin.page, obra);
+  await paginaInterativa(admin.page);
+  await clicarAte(
+    () => admin.page.getByRole("button", { name: "Laboratório" }).click(),
+    () => expect(admin.page.getByRole("link", { name: "Fichas de ensaio" }), "Esperava o grupo Laboratório abrir no menu.").toBeVisible({ timeout: 12_000 }),
+  );
+  await clicarAte(
+    () => admin.page.getByRole("link", { name: "Fichas de ensaio" }).click(),
+    () => expect(admin.page, "Esperava abrir a lista de fichas pelo menu.").toHaveURL(/\/fichas$/, { timeout: 30_000 }),
+    100_000,
+  );
 
   // o assistente de nova ficha abre
   await admin.page.goto("/fichas/nova");

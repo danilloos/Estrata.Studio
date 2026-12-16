@@ -26,7 +26,9 @@ async function celularNaFichaDoAlvo(browser: Browser, emailLongo: boolean) {
   const admin = await criarClienteComAdmin(browser, ana.page, "cel");
   let email: string;
   if (emailLongo) {
-    email = (await convidarEAtivar(browser, admin.page, { rotulo: "alvo.com.nome.longo" })).email;
+    // E-mail de ~60 caracteres SEM ponto de quebra no início (o limite do campo local é 64): a largura passa de 360 px em
+    // qualquer fonte do sistema (no GitHub, com outra fonte, o e-mail com pontos de 48 caracteres cabia na tela).
+    email = (await convidarEAtivar(browser, admin.page, { rotulo: `alvo${"m".repeat(44)}` })).email;
   } else {
     email = `${Math.random().toString(36).slice(2, 7)}@exemplo.com.br`;
     await convidar(admin.page, "Alvo Curto", email);
@@ -64,5 +66,6 @@ test("Em 360 px, a ficha do usuário com e-mail longo não rola na horizontal (d
   await abrirUsuario(cel.page, email);
   await cel.page.getByRole("button", { name: "Bloquear acesso" }).click();
   await expect(cel.page.getByRole("dialog")).toBeVisible();
+  await cel.page.evaluate(() => document.fonts.ready); // mede com as fontes já carregadas
   await semRolagemHorizontal(cel.page, "a ficha do usuário com e-mail longo, com o diálogo de bloqueio aberto");
 });
