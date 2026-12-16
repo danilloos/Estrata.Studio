@@ -72,22 +72,25 @@ jobs:
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    services:
-      postgres:
-        image: postgis/postgis:17-3.5
-        env:
-          POSTGRES_PASSWORD: testpw
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
     env:
       SERVIDOR: postgresql://postgres:testpw@127.0.0.1:5432
     steps:
       - uses: actions/checkout@v7
+      - name: Subir o banco de teste
+        # Não usa `services:` porque o contêiner de serviço não deixa tentar o espelho no GitHub e voltar ao Docker Hub.
+        # Mesma imagem, mesma senha de teste, mesma porta e mesma espera (20 tentativas de 5 s) do serviço anterior.
+        run: |
+          bash .github/scripts/imagem-espelho.sh postgis/postgis:17-3.5
+          docker run -d --name postgres -e POSTGRES_PASSWORD=testpw -p 5432:5432 \
+            --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20 \
+            postgis/postgis:17-3.5
+          for _ in $(seq 1 24); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' postgres)" = "healthy" ] && exit 0
+            sleep 5
+          done
+          docker logs postgres | tail -n 30
+          echo "::error::o banco de teste não ficou saudável"
+          exit 1
       - name: Cliente psql
         run: |
           command -v psql >/dev/null || { sudo apt-get update && sudo apt-get install -y postgresql-client; }
@@ -103,12 +106,14 @@ jobs:
       - name: Guarda estática da cópia diária
         run: bash db/tests/copia_fluxo_test.sh
       - name: Teste da restauração e da retenção da cópia diária
-        # Roda na imagem postgis 17 (já baixada para o serviço): o executor só tem o cliente 16 e o teste faz pg_dump 17.
+        # Roda na imagem postgis 17 (já baixada pelo passo do banco de teste, sem novo download): o executor só tem o cliente 16 e o teste faz pg_dump 17.
         run: docker run --rm --network host -v "$PWD":/repo:ro -w /repo postgis/postgis:17-3.5 bash db/tests/copia_conferir_test.sh "$SERVIDOR"
       - name: Guarda estática do fluxo de mudança de banco na produção
         run: bash db/tests/banco_producao_fluxo_test.sh
       - name: Teste dos scripts da mudança de banco na produção (com dublês)
         run: bash db/tests/producao_scripts_test.sh
+      - name: Teste do espelho de imagens (com dublê)
+        run: bash db/tests/imagem_espelho_test.sh
 
   login:
     name: Serviço de login
@@ -173,6 +178,9 @@ jobs:
         run: |
           npm ci
           npx playwright install --with-deps chromium
+      - name: Baixar as imagens da pilha (espelho no GitHub, senão Docker Hub)
+        # Marca cada imagem com o nome original; o compose então não vai ao Docker Hub. Se o espelho faltar, o script baixa do original.
+        run: bash ../.github/scripts/imagem-espelho.sh --lista ../.github/imagens-espelho.txt
       - name: Subir a pilha e criar a instalação
         run: bash scripts/pilha.sh subir
       - name: Rodar o roteiro
