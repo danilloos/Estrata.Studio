@@ -19,7 +19,7 @@ export default async function AdminUsuarioDetalhePage(
   return (
     <div>
       <div className="pill-category inline-block">Usuários</div>
-      <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">
+      <h1 className="mt-2.5 wrap-anywhere font-display text-app-h1 text-forest-ink">
         {usuario.nome ?? usuario.email ?? "Usuário"}
       </h1>
 

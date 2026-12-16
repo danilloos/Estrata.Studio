@@ -246,8 +246,12 @@ export function Sidebar({
                   data-nav-group-toggle={group.key}
                   data-open={isOpen ? "true" : "false"}
                   aria-expanded={isOpen}
+                  // Antes de a parte interativa carregar o toque não faz nada: o botão avisa (cursor de espera,
+                  // mais fraco, aria-disabled) em vez de aceitar em silêncio.
+                  data-pronto={montado ? "true" : "false"}
+                  aria-disabled={montado ? undefined : true}
                   onClick={() => toggleGroup(group.key)}
-                  className="flex items-center justify-between w-full min-h-11 lg:min-h-0 px-3 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-parchment/50 hover:text-parchment/75 transition-colors"
+                  className="flex items-center justify-between w-full min-h-11 lg:min-h-0 px-3 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-parchment/50 hover:text-parchment/75 transition-colors data-[pronto=false]:cursor-progress data-[pronto=false]:opacity-60"
                 >
                   <span>{group.label}</span>
                   <span
