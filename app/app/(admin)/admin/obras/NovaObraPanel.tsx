@@ -7,6 +7,9 @@ import { criarObraAction } from "@/lib/admin/obra/actions";
 import type { AdminActionState } from "@/lib/admin/_shared";
 import { OBRA_STATUS, OBRA_STATUS_LABEL, type LoteOpcao, type ObraStatus } from "@/lib/admin/schema";
 import { LoteSelect } from "./LoteSelect";
+import { AvisoRascunho } from "@/components/rascunho/RascunhoUi";
+import { CAMPOS_OBRA, sanearObra } from "@/lib/rascunho/formularios";
+import { useRascunho } from "@/lib/rascunho/useRascunho";
 
 export interface NovaObraPanelProps {
   projetos: { id: string; nome: string }[];
@@ -27,6 +30,22 @@ export function NovaObraPanel({ projetos, lotes }: NovaObraPanelProps) {
   const [state, setState] = useState<AdminActionState | null>(null);
   const [pending, setPending] = useState(false);
 
+  // Rascunho automático (só no aparelho): chave por usuário + cliente; envio com sucesso apaga.
+  const rascunho = useRascunho({
+    form: "obra", alvo: null, ativo: aberto, valores: { nome, codigo, contrato, projeto_id: projetoId, status, lote_concessao_id: loteId }, campos: CAMPOS_OBRA,
+  });
+  function continuarRascunho() {
+    const g = rascunho.continuar();
+    if (!g) return;
+    const v = sanearObra(g, { projetos: projetos.map((p) => p.id), lotes: lotes.map((l) => l.id) });
+    if (typeof v.nome === "string") setNome(v.nome);
+    if (typeof v.codigo === "string") setCodigo(v.codigo);
+    if (typeof v.contrato === "string") setContrato(v.contrato);
+    if (typeof v.projeto_id === "string") setProjetoId(v.projeto_id);
+    if (typeof v.status === "string") setStatus(v.status as ObraStatus);
+    if (typeof v.lote_concessao_id === "string") setLoteId(v.lote_concessao_id);
+  }
+
   const fieldError = (field: string) =>
     state && !state.ok ? state.fieldErrors?.[field] : undefined;
 
@@ -45,6 +64,7 @@ export function NovaObraPanel({ projetos, lotes }: NovaObraPanelProps) {
         });
         setState(result);
         if (result.ok) {
+          rascunho.apagar();
           setNome("");
           setCodigo("");
           setContrato("");
@@ -74,6 +94,7 @@ export function NovaObraPanel({ projetos, lotes }: NovaObraPanelProps) {
       </p>
     ) : (
     <form onSubmit={onSubmit} className="space-y-4">
+      {rascunho.aviso && <AvisoRascunho salvoEm={rascunho.aviso.salvoEm} aoContinuar={continuarRascunho} aoDescartar={rascunho.descartarAviso} />}
       <label className="block">
         <span className="text-app-label font-medium text-lichen">Nome</span>
         <input

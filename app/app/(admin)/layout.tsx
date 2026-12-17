@@ -5,6 +5,7 @@ import { exigirAceiteVigente } from "@/lib/lgpd/aceite";
 import { listVersoesPolitica } from "@/lib/lgpd/politica_queries";
 import Link from "next/link";
 import { InactivityWatchdog } from "@/components/shell/InactivityWatchdog";
+import { ContextoRascunhoAdmin } from "@/components/rascunho/ContextoRascunhoAdmin";
 import { ClienteSwitcher } from "@/components/shell/ClienteSwitcher";
 import { getPlatformContexto, listClientesAtivos, tocarAssuncaoAtual } from "@/lib/platform/queries";
 
@@ -50,6 +51,8 @@ export default async function AdminLayout({
       {/* Timeout de inatividade (1h) — o shell operacional monta o mesmo
           watchdog; aqui não passa pelo `Shell`, então é montado direto. */}
       <InactivityWatchdog />
+      {/* Rascunho dos formulários de admin: usuário + cliente efetivo (sem obra). */}
+      <ContextoRascunhoAdmin userId={ctx.userId} clienteId={ctx.tenantId} />
       {/* Faixa de contexto — Buttercream, nunca confundir com o operacional. */}
       <div className="flex items-center gap-2.5 bg-support-buttercream text-forest-ink px-5 py-2.5">
         <span aria-hidden>⚙</span>

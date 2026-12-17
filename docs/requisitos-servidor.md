@@ -73,8 +73,12 @@ Cada foto de campo ocupa espaço no volume `arquivos`. O projeto não mediu o ta
 
 ### Mapa
 
-- A chave de mapa é opcional. Sem chave e sem `MAPA_ESTILO_URL`, o mapa mostra "Mapa indisponível". O resto do sistema funciona.
-- Com `MAPA_ESTILO_URL`, o **navegador de cada usuário** busca o estilo e as peças do mapa direto desse servidor. O computador ou celular do usuário precisa de internet até esse endereço. No ensaio, o estilo aberto `https://tiles.openfreemap.org/styles/liberty` abriu o mapa.
+- No servidor próprio, o fundo do mapa vem pronto: o estilo aberto "liberty" do OpenFreeMap (`https://tiles.openfreemap.org/styles/liberty`), sem chave. O modelo `.env.exemplo` já traz esse valor em `MAPA_ESTILO_URL`.
+- O **navegador de cada usuário** busca o estilo e as peças do mapa direto em `tiles.openfreemap.org`. O computador ou celular do usuário precisa de internet até esse endereço. O servidor não precisa de saída para ele.
+- Não há mapa de satélite: o botão do híbrido mostra o mesmo estilo.
+- O OpenFreeMap é um serviço de terceiro, **sem contrato e sem garantia de disponibilidade**. Se ele sair do ar, o mapa fica em branco; o resto do sistema funciona. A atribuição OpenStreetMap/OpenMapTiles aparece no canto do mapa e deve ser mantida.
+- Para trocar pela chave do MapTiler: deixe `MAPA_ESTILO_URL=` vazio no `.env`, preencha `NEXT_PUBLIC_MAPTILER_KEY` e reconstrua a imagem (`docker compose build app`).
+- Sem estilo e sem chave (variável vazia e sem chave), o mapa mostra "Mapa indisponível".
 - Variáveis: [`configuracao.md`](configuracao.md), seção 7.
 
 ### Consulta de CNPJ

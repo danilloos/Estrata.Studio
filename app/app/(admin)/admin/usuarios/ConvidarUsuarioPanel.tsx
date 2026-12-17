@@ -7,6 +7,9 @@ import { convidarUsuarioAction } from "@/lib/admin/usuario/actions";
 import type { ConviteActionState } from "@/lib/admin/_shared";
 import { ROLE_LABEL, USER_ROLES, type UserRole } from "@/lib/admin/schema";
 import { AvisoConviteSemEmail } from "./AvisoConviteSemEmail";
+import { AvisoRascunho } from "@/components/rascunho/RascunhoUi";
+import { CAMPOS_USUARIO, sanearUsuario } from "@/lib/rascunho/formularios";
+import { useRascunho } from "@/lib/rascunho/useRascunho";
 
 interface ProjetoOpcao {
   id: string;
@@ -24,6 +27,20 @@ export function ConvidarUsuarioPanel({ projetos }: { projetos: ProjetoOpcao[] })
   const [state, setState] = useState<ConviteActionState | null>(null);
   const [pending, setPending] = useState(false);
 
+  // Rascunho automático (só no aparelho): nome, e-mail, projeto e papel. Convite enviado apaga.
+  const rascunho = useRascunho({
+    form: "usuario", alvo: null, ativo: aberto, valores: { nome, email, projeto_id: projetoId, role }, campos: CAMPOS_USUARIO,
+  });
+  function continuarRascunho() {
+    const g = rascunho.continuar();
+    if (!g) return;
+    const v = sanearUsuario(g, { projetos: projetos.map((p) => p.id) });
+    if (typeof v.nome === "string") setNome(v.nome);
+    if (typeof v.email === "string") setEmail(v.email);
+    if (typeof v.projeto_id === "string") setProjetoId(v.projeto_id);
+    if (typeof v.role === "string") setRole(v.role as UserRole);
+  }
+
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setPending(true);
@@ -37,6 +54,7 @@ export function ConvidarUsuarioPanel({ projetos }: { projetos: ProjetoOpcao[] })
         });
         setState(result);
         if (result.ok) {
+          rascunho.apagar();
           setEmail("");
           setNome("");
           // Falha de envio: mantém o painel aberto para o admin ver o aviso e copiar o link.
@@ -60,6 +78,7 @@ export function ConvidarUsuarioPanel({ projetos }: { projetos: ProjetoOpcao[] })
       onSubmit={onSubmit}
       className="space-y-4"
     >
+      {rascunho.aviso && <AvisoRascunho salvoEm={rascunho.aviso.salvoEm} aoContinuar={continuarRascunho} aoDescartar={rascunho.descartarAviso} />}
       <label className="block">
         <span className="text-app-label font-medium text-lichen">Nome</span>
         <input

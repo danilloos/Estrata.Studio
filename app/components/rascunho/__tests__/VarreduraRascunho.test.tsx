@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "@testing-library/react";
 import { VarreduraRascunho } from "../VarreduraRascunho";
-import { VALIDADE_RASCUNHO_MS, chaveRascunho, gravarRascunho, type ContextoRascunho } from "@/lib/rascunho/armazenamento";
+import { chaveRascunho, gravarRascunho, type ContextoRascunho } from "@/lib/rascunho/armazenamento";
+import { fimDaValidade } from "@/lib/rascunho/validade";
 
 const ANA: ContextoRascunho = { userId: "u-ana", clienteId: "c-1", obraId: "o-1" };
 const BETO: ContextoRascunho = { userId: "u-beto", clienteId: "c-1", obraId: "o-1" };
@@ -12,7 +13,7 @@ const existe = (c: ContextoRascunho, form: "nc" | "dosagem") => window.localStor
 beforeEach(() => {
   window.localStorage.clear();
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(T0 + VALIDADE_RASCUNHO_MS + 60_000); // um minuto depois do vencimento do mais antigo
+  vi.setSystemTime(fimDaValidade(T0) + 60_000); // um minuto depois do vencimento do mais antigo
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -22,7 +23,7 @@ afterEach(() => {
 describe("VarreduraRascunho — roda em toda página, sem usuário e sem sessão", () => {
   it("ao abrir o app apaga o vencido de QUALQUER usuário e mantém o válido", () => {
     gravarRascunho(ANA, "nc", null, { titulo: "vencido da Ana" }, T0);
-    gravarRascunho(BETO, "dosagem", null, { numero: "válido do Beto" }, T0 + 3600_000);
+    gravarRascunho(BETO, "dosagem", null, { numero: "válido do Beto" }, fimDaValidade(T0) - 3600_000);
     expect(existe(ANA, "nc")).toBe(true);
     render(<VarreduraRascunho />);
     expect(existe(ANA, "nc")).toBe(false);

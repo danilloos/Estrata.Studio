@@ -2,19 +2,20 @@
  * Rascunho automático no aparelho (só `localStorage`; nunca vai ao servidor).
  *
  * - Chave = usuário + cliente + obra + formulário + alvo: quem entrar depois no mesmo aparelho não lê.
- * - Validade de 24 h a partir do ÚLTIMO salvamento; vencido é apagado na leitura e na varredura
- *   (`varrerRascunhosVencidos`, chamada quando o app abre, por qualquer usuário).
+ * - Validade até o fim do dia seguinte ao do ÚLTIMO salvamento (`validade.ts`); vencido é apagado na leitura e na
+ *   varredura (`varrerRascunhosVencidos`, chamada quando o app abre, por qualquer usuário).
  * - `RASCUNHO_VERSAO`: formato do corpo. Rascunho de outro formato é descartado.
  * - Todo acesso em try/catch: armazenamento indisponível (modo privado, cota cheia) = sem rascunho, sem erro.
  * - Nenhum conteúdo do rascunho vai a log.
  */
 
+import { rascunhoVencido } from "./validade";
+
 export const RASCUNHO_VERSAO = 1;
-export const VALIDADE_RASCUNHO_MS = 24 * 60 * 60 * 1000;
 
 const PREFIXO = "estrata.rascunho.";
 
-export type FormularioRascunho = "dosagem" | "nc" | "descarga";
+export type FormularioRascunho = "dosagem" | "nc" | "descarga" | "aplicacao" | "saida" | "ensaio_campo" | "obra" | "usuario";
 
 export interface ContextoRascunho {
   userId: string;
@@ -60,7 +61,7 @@ function lerCorpo(bruto: string | null): Rascunho | null {
   }
 }
 
-const vencido = (r: Rascunho, agora: number) => agora - r.salvoEm > VALIDADE_RASCUNHO_MS;
+const vencido = (r: Rascunho, agora: number) => rascunhoVencido(r.salvoEm, agora);
 
 function remover(s: Storage, chave: string): void {
   try {
