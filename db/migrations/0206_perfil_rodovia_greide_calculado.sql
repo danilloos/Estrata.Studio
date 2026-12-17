@@ -15,6 +15,8 @@
 --      (gatilho `for each statement`, uma vez por comando e não por linha), o perfil dos eixos principais das rodovias
 --      afetadas, só deles e só no projeto afetado. Erro na recarga desfaz a gravação inteira. Os gatilhos de marcação de
 --      "desatualizado" da 0205 saem (a marca nunca sobreviveria à recarga); a coluna `desatualizado` fica.
+--      Dois marcos no mesmo ponto (mesmo trecho e km SNV, comum na ponta do trecho): a carga aceita; vale a cota do marco de menor
+--      km e o outro fica fora do perfil (nenhum marco é alterado). `cadastro_perfil_marcos_fora(eixo)` lista os deixados de fora.
 --   5. `cadastro_greide_celulas`: célula pedida em km da concessão, dividida em uma por trecho SNV quando cruza a emenda.
 --   6. Leitura por trecho para a tela: nada novo além da 5; ver docs/cadastro-rodoviario.md.
 -- Teste: C1012 em diante (e os casos C974 a C989 adaptados) de db/tests/rls_isolation_test.sql.
@@ -355,8 +357,50 @@ $$;
 -- 4. Recarga automática do perfil
 -- ---------------------------------------------------------------------------
 
+-- Pontos que a carga tira dos marcos da rodovia e UF do eixo: um por marco com cota (a topografia de projeto vale mais que as
+-- outras fontes no MESMO marco), com trecho e km SNV de `cadastro_km_snv`. Dois marcos podem cair no mesmo ponto (mesmo trecho
+-- SNV e mesmo km SNV; acontece na ponta do trecho, onde marcos depois do fim são encostados no fim): `ordem` 1 é o marco de
+-- menor km (desempate pelo id), o que vale; `ordem` maior é o que fica de fora. `km_usado` é o km do marco que vale no ponto.
+-- `security invoker`: a RLS decide o que cada um vê; a carga a chama como dono do banco e a tela, por `cadastro_perfil_marcos_fora`.
+create or replace function public.fn_perfil_pontos_marco(p_eixo uuid)
+returns table (trecho_snv text, km_snv numeric, marco_km numeric, cota_m numeric, fonte text, ordem integer, km_usado numeric)
+language sql stable security invoker
+set search_path to 'public'
+as $$
+  with e as (select x.projeto_id, x.rodovia, x.uf from public.eixo x where x.id = p_eixo),
+  base as (
+    select distinct on (m.id) m.id as marco_id, m.km, c.cota_m, c.fonte
+      from e
+      join public.malha_marco m on m.projeto_id = e.projeto_id and m.rodovia = e.rodovia and m.uf = e.uf
+      join public.malha_cota c on c.malha_marco_id = m.id
+     order by m.id, (c.fonte = 'topografia_projeto') desc, c.fonte),
+  pts as (
+    select s.trecho_snv, s.km_snv, b.marco_id, b.km, b.cota_m, b.fonte
+      from base b
+     cross join lateral public.cadastro_km_snv((select projeto_id from e), (select rodovia from e), b.km) s)
+  select p.trecho_snv, p.km_snv, p.km, p.cota_m, p.fonte,
+         (row_number() over w)::integer, first_value(p.km) over w
+    from pts p
+  window w as (partition by p.trecho_snv, p.km_snv order by p.km, p.marco_id)
+$$;
+
+-- Marcos que ficaram fora do perfil de um eixo porque outro marco de menor km ocupa o mesmo ponto (trecho SNV e km SNV).
+-- Calculada na hora a partir dos marcos e das cotas, sem tabela. Uma linha por marco deixado de fora; sem linhas = nenhum.
+-- Nenhum marco é alterado. `security invoker`: eixo de outro cliente ou concessão sem vínculo devolve lista vazia.
+create or replace function public.cadastro_perfil_marcos_fora(p_eixo uuid)
+returns table (trecho_snv text, km_snv numeric, km_marco_usado numeric, km_marco_fora numeric, cota_m_fora numeric)
+language sql stable security invoker
+set search_path to 'public'
+as $$
+  select x.trecho_snv, x.km_snv, x.km_usado, x.marco_km, x.cota_m
+    from public.fn_perfil_pontos_marco(p_eixo) x
+   where x.ordem > 1
+   order by x.trecho_snv, x.km_snv, x.marco_km
+$$;
+
 -- Carga de um eixo principal (a regra da 0205, sem a conferência de quem chama: só a usam a função pública e os gatilhos).
--- O bloqueio por eixo evita que duas recargas ao mesmo tempo gravem o mesmo ponto duas vezes.
+-- O bloqueio por eixo evita que duas recargas ao mesmo tempo gravem o mesmo ponto duas vezes. Dois marcos no mesmo ponto
+-- (trecho e km SNV): entra só o de menor km (`fn_perfil_pontos_marco`), a carga não falha.
 create or replace function public.fn_perfil_carregar_eixo(p_eixo uuid)
 returns integer
 language plpgsql security definer
@@ -375,13 +419,9 @@ begin
   delete from public.eixo_perfil where eixo_id = v_eixo.id and fonte = 'malha_cota';
 
   insert into public.eixo_perfil (tenant_id, projeto_id, eixo_id, trecho_snv, km, cota_m, fonte, fonte_ref)
-  select v_eixo.tenant_id, v_eixo.projeto_id, v_eixo.id, s.trecho_snv, s.km_snv, x.cota_m, 'malha_cota', x.fonte
-    from (select distinct on (m.id) m.km, c.cota_m, c.fonte
-            from public.malha_marco m
-            join public.malha_cota c on c.malha_marco_id = m.id
-           where m.projeto_id = v_eixo.projeto_id and m.rodovia = v_eixo.rodovia and m.uf = v_eixo.uf
-           order by m.id, (c.fonte = 'topografia_projeto') desc) x
-   cross join lateral public.cadastro_km_snv(v_eixo.projeto_id, v_eixo.rodovia, x.km) s;
+  select v_eixo.tenant_id, v_eixo.projeto_id, v_eixo.id, x.trecho_snv, x.km_snv, x.cota_m, 'malha_cota', x.fonte
+    from public.fn_perfil_pontos_marco(v_eixo.id) x
+   where x.ordem = 1;
   get diagnostics v_n = row_count;
   return v_n;
 end;
@@ -568,3 +608,9 @@ revoke all on function public.cadastro_greide_celulas(uuid, numeric, numeric, nu
 grant execute on function public.cadastro_greide_gravar(uuid, text, text, jsonb, text) to authenticated;
 grant execute on function public.cadastro_greide_remover_ponto(uuid, text, text, numeric, text) to authenticated;
 grant execute on function public.cadastro_greide_celulas(uuid, numeric, numeric, numeric, text) to authenticated;
+-- A leitura é `security invoker` e chama o cálculo dos pontos como quem a chama: as duas precisam de execute para `authenticated`
+-- (a RLS de `eixo`, `malha_marco` e `malha_cota` decide o que cada um vê).
+revoke all on function public.fn_perfil_pontos_marco(uuid) from public, anon;
+revoke all on function public.cadastro_perfil_marcos_fora(uuid) from public, anon;
+grant execute on function public.fn_perfil_pontos_marco(uuid) to authenticated;
+grant execute on function public.cadastro_perfil_marcos_fora(uuid) to authenticated;

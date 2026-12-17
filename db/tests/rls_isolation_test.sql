@@ -22211,12 +22211,18 @@ select 'C1024_perfil_recarga_uma_vez_por_comando',
 drop trigger g_conta_del on public.eixo_perfil;
 drop function public.g_conta_delete();
 
--- C1025 — falha na recarga desfaz a gravação inteira: um marco novo (km 1,5) repete o km SNV 20,4 do marco 1,4 no trecho S1;
--- o comando que grava a cota dele junto com a do marco 2,2 (sem cota até aqui) é recusado (23505, o ponto do perfil
--- repetido) e NENHUMA das duas cotas fica gravada; o perfil continua como estava.
+-- C1025 — falha na recarga desfaz a gravação inteira. Adaptado na 0206 (marcos no mesmo ponto): o marco novo (km 1,5) repete o
+-- km SNV 20,4 do marco 1,4 no trecho S1, e isso agora é ACEITO (vale o marco de menor km; ver C1033 a C1037), então já não
+-- provoca a falha. A falha vem de um gatilho de teste que recusa (23505) o ponto de cota 120 no perfil; o comando que grava a
+-- cota do marco 1,5 junto com a do marco 2,2 (sem cota até aqui) é recusado e NENHUMA das duas cotas fica gravada; o perfil
+-- continua como estava.
 insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom, atributos)
 values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c972', 'BR-997', 'BA', 1.5,
         ST_SetSRID(ST_MakePoint(-44.985, -10), 4326), '{"km_snv": 20.4, "trecho_snv": "S1"}');
+create function public.g_falha_carga() returns trigger language plpgsql as $$
+begin raise exception 'falha de teste na carga' using errcode = '23505'; end $$;
+create trigger g_falha_carga_ins before insert on public.eixo_perfil
+  for each row when (new.cota_m = 120) execute function public.g_falha_carga();
 create temp table _g_c1025 (erro text, cotas integer, perfil text);
 do $$
 declare v_erro text := 'SEM_ERRO';
@@ -22239,6 +22245,8 @@ select 'C1025_perfil_falha_da_recarga_desfaz_a_gravacao',
              and perfil = '20.000=100.000,20.100=101.000,20.200=103.000,20.300=102.000,20.400=100.000/0|5.000=50.000,5.100=51.000/0' then 'PASS' else 'FAIL' end,
        format('erro=%s cotas_gravadas=%s perfil=%s', erro, cotas, perfil)
   from _g_c1025;
+drop trigger g_falha_carga_ins on public.eixo_perfil;
+drop function public.g_falha_carga();
 delete from public.malha_marco where projeto_id = '00000000-0000-0000-0000-00000000c972' and rodovia = 'BR-997' and km = 1.5;
 
 set local role authenticated;
@@ -22348,6 +22356,113 @@ select 'C1032_perfil_concessoes_das_funcoes_e_tabela',
         'public.fn_perfil_carregar_eixo(uuid)', 'public.fn_perfil_recarregar(uuid,text[])']) f
         where has_function_privilege('authenticated', to_regprocedure(f), 'execute') or has_function_privilege('anon', to_regprocedure(f), 'execute')) as n_int,
     (select count(*) from unnest(array['insert', 'update', 'delete']) priv where has_table_privilege('authenticated', 'public.eixo_greide_piv', priv)) as n_dml) x;
+
+-- ============================================================================
+-- Perfil da rodovia, marcos no mesmo ponto (0206) — C1033–C1037.
+-- Concessão A3 (c973, cliente A), rodovia BR-999/BA. Trecho 999BBA0010: marcos em 1,0 (km SNV 10,0; cota 100), 1,1 (10,1; 101),
+-- 1,2 (10,2; 102) e 1,25 (10,2; 150): os dois últimos caem no MESMO ponto (trecho e km SNV), como marcos "encostados" no fim do
+-- trecho. Trecho 999BBA0020: marcos 2,0 (0,0; cota 50) e 2,1 (0,1; cota 51). Vale a cota do marco de menor km (km 1,2: 102);
+-- o marco do km 1,25 (cota 150) fica fora do perfil e a leitura o lista. Leitor f05 com vínculo na concessão; b0200 é de outro cliente.
+-- ============================================================================
+reset role;
+insert into public.projeto (id, tenant_id, nome, codigo) values
+  ('00000000-0000-0000-0000-00000000c973', '00000000-0000-0000-0000-0000000000a1', 'Concessão perfil ponto repetido', 'PRFB');
+insert into public.projeto_membership (user_id, projeto_id, role) values
+  ('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-00000000c973', 'leitor');
+insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom, atributos)
+select '00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000c973'::uuid, 'BR-999', 'BA', v.km,
+       ST_SetSRID(ST_MakePoint(-45 + v.km * 0.01, -9), 4326), jsonb_build_object('km_snv', v.snv, 'trecho_snv', v.trecho)
+  from (values (1.0, 10.0, '999BBA0010'), (1.1, 10.1, '999BBA0010'), (1.2, 10.2, '999BBA0010'), (1.25, 10.2, '999BBA0010'),
+               (2.0, 0.0, '999BBA0020'), (2.1, 0.1, '999BBA0020')) v(km, snv, trecho);
+insert into public.malha_cota (tenant_id, projeto_id, malha_marco_id, cota_m, fonte)
+select m.tenant_id, m.projeto_id, m.id, v.cota, 'mdt_anadem'
+  from public.malha_marco m
+  join (values (1.0, 100), (1.1, 101), (1.2, 102), (1.25, 150), (2.0, 50), (2.1, 51)) v(km, cota) on v.km = m.km
+ where m.projeto_id = '00000000-0000-0000-0000-00000000c973';
+-- Altera uma cota como o dono do banco (quem grava `malha_cota` por fora das telas); devolve 'OK' ou o código do erro.
+create function pg_temp.m_dono(p_km numeric, p_cota numeric) returns text language plpgsql as $$
+begin
+  update public.malha_cota c set cota_m = p_cota from public.malha_marco k
+   where c.malha_marco_id = k.id and k.projeto_id = '00000000-0000-0000-0000-00000000c973' and k.km = p_km;
+  return 'OK';
+exception when others then
+  return 'ERRO:' || sqlstate;
+end $$;
+create function pg_temp.m_perfil() returns text language sql as $$
+  select coalesce(string_agg(p.trecho_snv || ':' || p.km::text || '=' || p.cota_m::text, ',' order by p.trecho_snv, p.km), 'VAZIO')
+    from public.eixo_perfil p join public.eixo e on e.id = p.eixo_id
+   where e.projeto_id = '00000000-0000-0000-0000-00000000c973' and e.codigo = 'BR999BA-PS'
+$$;
+-- Lista dos marcos deixados de fora, como o usuário a vê: `trecho|km SNV|km usado|km fora|cota fora;...` ou 'VAZIO'.
+create function pg_temp.m_fora(p_user uuid, p_eixo text) returns text language sql as $$
+  select pg_temp.g_run(p_user, format($q$select coalesce(string_agg(f.trecho_snv || '|' || f.km_snv::text || '|' || f.km_marco_usado::text || '|'
+        || f.km_marco_fora::text || '|' || f.cota_m_fora::text, ';' order by f.trecho_snv, f.km_snv, f.km_marco_fora), 'VAZIO')
+      from public.cadastro_perfil_marcos_fora((select e.id from public.eixo e where e.codigo = %L and e.projeto_id in
+        ('00000000-0000-0000-0000-00000000c973', '00000000-0000-0000-0000-00000000c972'))) f$q$, p_eixo))
+$$;
+grant execute on function pg_temp.m_perfil(), pg_temp.m_fora(uuid, text) to authenticated;
+set local role authenticated;
+do $$
+begin
+  perform pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+    $q$select criados::text from public.cadastro_gerar_eixos_principais('00000000-0000-0000-0000-00000000c973')$q$);
+end $$;
+
+-- C1033 — a carga ACEITA os dois marcos no mesmo ponto: devolve 5 pontos (e não erro 23505) e o ponto repetido (km SNV 10,2)
+-- guarda a cota do marco de menor km (102, não 150); o outro trecho segue normal.
+create temp table _m_c1033 as
+  select pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$select public.cadastro_carregar_perfil((select id from public.eixo
+      where projeto_id = '00000000-0000-0000-0000-00000000c973' and codigo = 'BR999BA-PS'))::text$q$) as carga;
+insert into _test_results
+select 'C1033_perfil_marcos_no_mesmo_ponto_carga_aceita_o_menor_km',
+       case when carga = 'OK:5' and perfil = '999BBA0010:10.000=100.000,999BBA0010:10.100=101.000,999BBA0010:10.200=102.000,999BBA0020:0.000=50.000,999BBA0020:0.100=51.000'
+            then 'PASS' else 'FAIL' end,
+       format('carga=%s perfil=%s', left(carga, 120), perfil)
+  from (select carga, pg_temp.m_perfil() as perfil from _m_c1033) x;
+
+-- C1034 — a leitura lista o marco deixado de fora: trecho 999BBA0010, km SNV 10,2, usado o km 1,2, fora o km 1,25 (cota 150).
+insert into _test_results
+select 'C1034_perfil_marcos_fora_lista_o_marco_deixado_de_fora',
+       case when r = 'OK:999BBA0010|10.200|1.200|1.250|150.000' then 'PASS' else 'FAIL' end, 'obtido ' || r
+  from (select pg_temp.m_fora('00000000-0000-0000-0000-0000000a0f05', 'BR999BA-PS') as r) x;
+
+-- C1035 — a gravação de cota da rodovia não é mais bloqueada: alterar a cota do marco do km 1,0 (100 -> 105) e a do marco
+-- deixado de fora (150 -> 160) passa (o dono do banco grava; a recarga roda no mesmo comando). O perfil acompanha o km 1,0 e
+-- não muda com o marco de fora. Depois as cotas voltam ao que eram.
+reset role;
+create temp table _m_c1035 as
+  select pg_temp.m_dono(1.0, 105) as g1, pg_temp.m_dono(1.25, 160) as g2, pg_temp.m_perfil() as perfil;
+insert into _test_results
+select 'C1035_perfil_marcos_no_mesmo_ponto_gravar_cota_nao_bloqueia',
+       case when g1 = 'OK' and g2 = 'OK' and perfil like '999BBA0010:10.000=105.000,999BBA0010:10.100=101.000,999BBA0010:10.200=102.000,%'
+            then 'PASS' else 'FAIL' end,
+       format('gravar_km_1,0=%s gravar_marco_de_fora=%s perfil=%s', g1, g2, perfil)
+  from _m_c1035;
+select pg_temp.m_dono(1.0, 100), pg_temp.m_dono(1.25, 150);
+set local role authenticated;
+
+-- C1036 — quem vê: o leitor da concessão lê a lista (1 linha); o administrador de outro cliente não vê nada (RLS: a lista vem
+-- vazia, sem erro).
+insert into _test_results
+select 'C1036_perfil_marcos_fora_outro_cliente_nao_ve',
+       case when leitor = 'OK:999BBA0010|10.200|1.200|1.250|150.000' and outro = 'OK:VAZIO' then 'PASS' else 'FAIL' end,
+       format('leitor=%s outro_cliente=%s', leitor, outro)
+  from (select pg_temp.m_fora('00000000-0000-0000-0000-0000000a0f05', 'BR999BA-PS') as leitor,
+               pg_temp.m_fora('00000000-0000-0000-0000-0000000b0200', 'BR999BA-PS') as outro) x;
+
+-- C1037 — caso normal, sem ponto repetido (eixo BR997BA-PS da concessão c972): lista vazia; e a função só tem execute para
+-- `authenticated` (anon e public não).
+insert into _test_results
+select 'C1037_perfil_marcos_fora_caso_normal_vazio_e_concessoes',
+       case when normal = 'OK:VAZIO' and n_auth = 1 and n_anon = 0 and n_public = 0 then 'PASS' else 'FAIL' end,
+       format('normal=%s authenticated=%s anon=%s public=%s', normal, n_auth, n_anon, n_public)
+  from (select pg_temp.m_fora('00000000-0000-0000-0000-0000000a0100', 'BR997BA-PS') as normal,
+    (select count(*) from unnest(array['public.cadastro_perfil_marcos_fora(uuid)']) f
+      where to_regprocedure(f) is not null and has_function_privilege('authenticated', to_regprocedure(f), 'execute')) as n_auth,
+    (select count(*) from unnest(array['public.cadastro_perfil_marcos_fora(uuid)']) f
+      where to_regprocedure(f) is not null and has_function_privilege('anon', to_regprocedure(f), 'execute')) as n_anon,
+    (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'cadastro_perfil_marcos_fora'
+        and exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where a.grantee = 0 and a.privilege_type = 'EXECUTE')) as n_public) x;
 
 -- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
