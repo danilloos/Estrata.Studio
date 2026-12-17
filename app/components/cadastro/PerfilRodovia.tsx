@@ -189,7 +189,9 @@ export function PerfilRodovia({ eixoId, eixoCodigo, trechos, indiceInicial, inic
           {semCota && (
             <p className="mt-2 text-app-body text-lichen">Este trecho ainda não tem terreno nem ponto de projeto.</p>
           )}
-          <div className="mt-2">
+          {/* No celular o desenho mantém largura mínima e rola de lado: encolhido, os números dos eixos ficam ilegíveis. */}
+          <div className="mt-2 overflow-x-auto">
+            <div className="min-w-[640px] lg:min-w-0">
             <PerfilGrafico
               trecho={atual.trecho_snv}
               escala={escala}
@@ -200,6 +202,7 @@ export function PerfilRodovia({ eixoId, eixoCodigo, trechos, indiceInicial, inic
               onAtivar={setAtivo}
               semCota={semCota}
             />
+            </div>
           </div>
           <p className="mt-1 min-h-5 text-app-label text-forest-ink" data-testid="ponto-ativo" aria-live="polite">
             {ativo && pontoAtivo
