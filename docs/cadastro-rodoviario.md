@@ -189,7 +189,7 @@ Restrição: partes do mesmo eixo não se sobrepõem em km SNV dentro do mesmo t
 
 | Coluna | Tipo | Significado |
 |---|---|---|
-| `eixo_id`, `km_piv` | | Chave com `cenario` e vigência |
+| `eixo_id`, `trecho_snv`, `km_piv` | | Chave com `cenario` e vigência; `km_piv` é km SNV do trecho |
 | `cota_piv` | numeric(8,3) | m |
 | `rampa_entrada_pct`, `rampa_saida_pct` | numeric | %, com sinal no sentido crescente da medida |
 | `comp_curva_m`, `km_pcv`, `km_ptv` | | Curva vertical parabólica; zero se não houver |
@@ -200,7 +200,7 @@ Restrição: partes do mesmo eixo não se sobrepõem em km SNV dentro do mesmo t
 
 | Coluna | Tipo | Significado |
 |---|---|---|
-| `eixo_id`, `km` | | Cota a cada 10 m, mais pontos notáveis (encontro de OAE, nariz) |
+| `eixo_id`, `trecho_snv`, `km` | | Cota a cada 10 m, mais pontos notáveis (encontro de OAE, nariz); `km` é km SNV do trecho |
 | `cota_m` | numeric(8,3) | Altitude ortométrica do eixo |
 | `fonte` | text | `malha_cota` (primeira fonte), `lidar`, `gnss`, `topografia`, `bim` |
 | `precisao_m`, `dt_levantamento` | | |
@@ -211,13 +211,14 @@ Derivados por célula, nunca digitados: cota inicial e final, rampa média `(cot
 
 **Já existe (migration `0205`):** `eixo_greide_piv`, `eixo_perfil`, as funções `cadastro_carregar_perfil` e `cadastro_greide_celula`, o gatilho que deriva os campos do PIV, o gatilho que marca o perfil como desatualizado e o módulo puro `lib/domain/cadastro/greide.ts`. Ainda não há tela. Particularidades do que foi construído:
 
-- A medida de `km_piv` e de `eixo_perfil.km` é o **km da concessão** do eixo, que é único e crescente. O km SNV recomeça entre trechos e não serve de chave; a conversão usa `cadastro_km_conc` e `cadastro_km_snv`.
+- A medida de `km_piv` e de `eixo_perfil.km` é o **km SNV** (cadastro federal), decisão do dono. Como o km SNV recomeça a cada trecho, as duas tabelas têm a coluna `trecho_snv` e a chave é eixo, trecho SNV e km SNV (no perfil, também a fonte). A conversão com o km da concessão usa `cadastro_km_snv` e `cadastro_km_conc` (migration `0203`); a `0205` não repete essa regra. O PIV só aceita um trecho SNV que o eixo tem em `eixo_snv`; o km do PIV pode cair fora dos marcos existentes (projeto).
 - Os campos derivados do PIV (`km_pcv`, `km_ptv`, `tipo_curva`, `valor_k`) são sempre refeitos pelo banco, mesmo que alguém os envie. K = comprimento / valor absoluto da diferença de rampas, sempre positivo; saída menor que entrada é curva convexa, maior é côncava. Sem curva (comprimento zero, rampa faltando ou rampas iguais), os quatro ficam vazios. Primeiro PIV sem rampa de entrada e último sem rampa de saída são aceitos; curva exige as duas.
 - A regra de cálculo mora no banco (gatilho do PIV e função da célula). O módulo TypeScript é o espelho para a tela e roda os mesmos casos de referência; o teste de paridade confere que a suíte de acesso espera o mesmo texto (`lib/__tests__/cadastro_paridade_sql.test.ts`).
 - `eixo_greide_piv`: leitura por cliente e concessão; escrita só do administrador do cliente. `eixo_perfil` é derivada: só a função grava.
-- `cadastro_carregar_perfil(eixo)` só vale para eixo `PS`, `PC` ou `PD`. Grava um ponto por marco da rodovia e UF do eixo, com a cota da topografia de projeto quando o marco tem mais de uma fonte (`fonte_ref` guarda a de origem). Marco sem cota fica fora. Repetir troca os pontos da fonte `malha_cota` e limpa a marca de desatualizado.
-- Quando uma cota da malha é criada, alterada ou apagada, todos os pontos de perfil vindos da malha naquela concessão ficam marcados como desatualizados, até alguém carregar o perfil de novo.
-- `cadastro_greide_celula(eixo, km_ini, km_fim, comp_real_m, fonte)` devolve cota inicial e final, rampa média, rampa máxima e curva, a partir do perfil (interpolação em linha reta entre pontos vizinhos) e dos PIVs vigentes do cenário do eixo. A rampa máxima é a de maior valor absoluto entre os trechos do perfil que a célula toca, com o sinal dela. Célula que sai do alcance do perfil fica sem rampa. A curva da célula é a de maior sobreposição; sem curva, `nao`.
+- `cadastro_carregar_perfil(eixo)` só vale para eixo `PS`, `PC` ou `PD`. Grava um ponto por marco da rodovia e UF do eixo, com a cota da topografia de projeto quando o marco tem mais de uma fonte (`fonte_ref` guarda a de origem). O trecho e o km SNV de cada ponto vêm de `cadastro_km_snv`; marco sem cota, ou sem km SNV e trecho SNV, fica fora. Repetir troca os pontos da fonte `malha_cota` e limpa a marca de desatualizado.
+- Quando uma cota da malha é criada, alterada ou apagada, ficam marcados como desatualizados só os pontos de perfil vindos da malha da **rodovia e UF** do marco alterado (decisão do dono), até alguém carregar o perfil de novo. Se o marco já não existe (exclusão em cascata), a concessão toda é marcada. Mudança do km SNV ou do trecho SNV de um marco (em `atributos`) ainda não marca.
+- `cadastro_greide_celula(eixo, trecho_snv, km_snv_ini, km_snv_fim, comp_real_m, fonte)` devolve cota inicial e final, rampa média, rampa máxima e curva, a partir do perfil do trecho (interpolação em linha reta entre pontos vizinhos) e dos PIVs do mesmo trecho vigentes no cenário do eixo. A rampa máxima é a de maior valor absoluto entre os trechos do perfil que a célula toca, com o sinal dela. Célula que sai do alcance do perfil fica sem rampa. A curva da célula é a de maior sobreposição; sem curva, `nao`.
+- **Limite de 200 m (decisão do dono, a mesma regra das cotas da malha):** dois pontos vizinhos do perfil a mais de 0,2 km um do outro não são ligados. Entre eles não há cota interpolada (num ponto do perfil a cota existe) e a célula que toca o intervalo fica sem rampa média e sem rampa máxima. Uma célula que cruza dois trechos SNV não é tratada pela função: quem chama divide a célula por trecho.
 
 ### 4.3 Seção transversal paramétrica
 
@@ -419,4 +420,4 @@ Cada ponto é uma pergunta a fazer ao dono.
 11. **Conserva fora de obra.** A conserva rotineira usa uma obra que represente o contrato de conserva, para reaproveitar a medição por obra e empreiteira?
 12. **Tolerâncias** das regras 4, 6, 10 e 12 e o erro aceitável da conversão de km para célula de 20 m: calibrar com o primeiro lote real.
 13. **Lista de tipos de conserva** (remendo, tapa-buraco, selagem de trincas e outros).
-14. **Perfil do greide: dois pontos de desenho do cálculo.** Distância máxima entre dois pontos do perfil para ainda interpolar a rampa (a cota da malha usa 0,2 km, o perfil da fatia 2 não limita), e se K negativo deve existir (a fatia 2 guarda K sempre positivo e põe o sinal no tipo da curva).
+14. **Perfil do greide: célula que cruza dois trechos SNV.** A função da célula trabalha dentro de um trecho SNV; uma célula da grade que cai na fronteira entre dois trechos precisa ser dividida por quem chama. Falta decidir como a grade trata essa célula.

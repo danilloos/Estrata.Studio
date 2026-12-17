@@ -1,9 +1,12 @@
 /**
  * Greide do eixo (cálculo puro): curva vertical parabólica, valor K, cota no km, rampa média e máxima por célula.
  *
- * Medida: todo km aqui é o km da concessão do eixo (crescente e único ao longo do eixo; o km SNV recomeça entre
- * trechos). Rampa em %, com sinal no sentido crescente do km: positiva sobe, negativa desce. Cota e distâncias em
- * metros, km em quilômetros. Não importa banco, ações nem componentes: os dados chegam por parâmetro.
+ * Medida: todo km aqui é o km SNV (cadastro federal), que recomeça a cada trecho SNV; por isso o ponto do perfil e o PIV
+ * levam o código do trecho junto, e cada conta olha só os pontos do trecho pedido. A conversão entre o km da
+ * concessão e o km SNV é de `km.ts` / `cadastro_km_snv` (0203), não daqui. Rampa em %, com sinal no sentido crescente
+ * do km: positiva sobe, negativa desce. Cota e distâncias em metros, km em quilômetros. Dois pontos do perfil a mais
+ * de 200 m um do outro não são ligados: sem cota interpolada nem rampa média ou máxima. Não importa banco, ações nem
+ * componentes: os dados chegam por parâmetro.
  *
  * Fonte da regra: o banco. Os derivados do PIV saem do gatilho `fn_eixo_greide_piv_derivar` e a célula, da função
  * `cadastro_greide_celula` (migration 0205). Este arquivo é o espelho para a tela e para o teste; os mesmos casos
@@ -15,8 +18,14 @@ export type TipoCurvaVertical = "concava" | "convexa";
 /** Fonte de cota que vale mais, quando um marco tem mais de uma (a mesma preferência de `malha_cota_no_km`). */
 const FONTE_TOPOGRAFIA_PROJETO = "topografia_projeto";
 
+/** Distância máxima, em km, entre dois pontos vizinhos do perfil para ligá-los (a mesma regra das cotas da malha). */
+export const DIST_MAX_PERFIL_KM = 0.2;
+
 /** Ponto de inflexão vertical: onde duas rampas se encontram, com curva parabólica opcional. */
 export interface Piv {
+  /** Trecho SNV do `kmPiv`. */
+  trecho: string;
+  /** Km SNV. */
   kmPiv: number;
   cotaPiv: number;
   /** Nulo no primeiro PIV (não há rampa antes dele). */
@@ -36,13 +45,16 @@ export interface CurvaVertical {
 }
 
 export interface PontoPerfil {
+  trecho: string;
+  /** Km SNV. */
   km: number;
   cotaM: number;
 }
 
-/** Marco da malha com as cotas que ele tem (uma por fonte). */
+/** Marco da malha com o trecho e o km SNV dele (nulos se o marco não os tem) e as cotas que ele tem (uma por fonte). */
 export interface MarcoComCotas {
-  km: number;
+  trechoSnv: string | null;
+  kmSnv: number | null;
   cotas: { fonte: string; cotaM: number }[];
 }
 
@@ -93,8 +105,11 @@ export function curvaDoPiv(piv: Piv): CurvaVertical | null {
 }
 
 /** Cota do greide de projeto no km: tangente reta entre curvas e parábola dentro delas. Nulo fora do primeiro e do último PIV. */
-export function cotaNoGreide(pivs: readonly Piv[], km: number): number | null {
-  const lista = naOrdem(pivs, (p) => p.kmPiv);
+export function cotaNoGreide(pivs: readonly Piv[], trecho: string, km: number): number | null {
+  const lista = naOrdem(
+    pivs.filter((p) => p.trecho === trecho),
+    (p) => p.kmPiv
+  );
   if (lista.length === 0 || km < lista[0].kmPiv || km > lista[lista.length - 1].kmPiv) return null;
 
   for (const p of lista) {
@@ -116,56 +131,83 @@ export function cotaNoGreide(pivs: readonly Piv[], km: number): number | null {
 
 /**
  * Perfil levantado a partir das cotas dos marcos da malha (primeira fonte): uma cota por marco, a da topografia de
- * projeto quando existe, senão a única que houver. Marco sem cota fica fora. Na ordem do km.
+ * projeto quando existe, senão a única que houver. Marco sem cota, ou sem trecho e km SNV, fica fora. Por trecho
+ * e, dentro dele, na ordem do km SNV.
  */
 export function perfilDeMarcos(marcos: readonly MarcoComCotas[]): PontoPerfil[] {
   const pontos: PontoPerfil[] = [];
-  for (const m of naOrdem(marcos, (x) => x.km)) {
+  for (const m of marcos) {
+    if (m.trechoSnv === null || m.kmSnv === null) continue;
     const escolhida = m.cotas.find((c) => c.fonte === FONTE_TOPOGRAFIA_PROJETO) ?? m.cotas[0];
-    if (escolhida) pontos.push({ km: m.km, cotaM: escolhida.cotaM });
+    if (escolhida) pontos.push({ trecho: m.trechoSnv, km: m.kmSnv, cotaM: escolhida.cotaM });
   }
-  return pontos;
+  return pontos.sort((a, b) => (a.trecho === b.trecho ? a.km - b.km : a.trecho < b.trecho ? -1 : 1));
 }
 
-/** Cota no km por interpolação linear entre dois pontos vizinhos do perfil; nulo fora do alcance. */
-export function cotaNoPerfil(perfil: readonly PontoPerfil[], km: number): number | null {
-  const lista = naOrdem(perfil, (p) => p.km);
-  for (let i = 0; i < lista.length; i++) {
-    const a = lista[i];
-    if (a.km === km) return mm(a.cotaM);
-    const b = lista[i + 1];
-    if (!b || km < a.km || km > b.km) continue;
-    if (b.km === km) return mm(b.cotaM);
-    return mm(a.cotaM + ((b.cotaM - a.cotaM) * (km - a.km)) / (b.km - a.km));
+/** Os dois pontos do trecho que cercam o km (iguais se o km cai num ponto); nulo se o km sai do alcance. */
+function vizinhos(perfil: readonly PontoPerfil[], trecho: string, km: number): [PontoPerfil, PontoPerfil] | null {
+  const lista = naOrdem(
+    perfil.filter((p) => p.trecho === trecho),
+    (p) => p.km
+  );
+  const exato = lista.find((p) => p.km === km);
+  if (exato) return [exato, exato];
+  for (let i = 0; i + 1 < lista.length; i++) {
+    if (lista[i].km < km && km < lista[i + 1].km) return [lista[i], lista[i + 1]];
   }
   return null;
 }
 
+/** Os dois pontos estão ligados se ficam a no máximo 200 m um do outro (medido em metros inteiros, sem erro de ponto flutuante). */
+const ligados = (a: PontoPerfil, b: PontoPerfil): boolean => mm(b.km - a.km) <= DIST_MAX_PERFIL_KM;
+
+/**
+ * Cota no km SNV do trecho por interpolação linear entre dois pontos vizinhos do perfil. Nulo fora do alcance e
+ * quando os vizinhos estão a mais de 200 m um do outro; num ponto do perfil a cota é a dele.
+ */
+export function cotaNoPerfil(perfil: readonly PontoPerfil[], trecho: string, km: number): number | null {
+  const v = vizinhos(perfil, trecho, km);
+  if (!v) return null;
+  const [a, b] = v;
+  if (a === b) return mm(a.cotaM);
+  if (!ligados(a, b)) return null;
+  return mm(a.cotaM + ((b.cotaM - a.cotaM) * (km - a.km)) / (b.km - a.km));
+}
+
 /**
  * Derivados de uma célula do eixo: cota inicial e final, rampa média `(cota_fim − cota_ini) / comp_real_m × 100`,
- * rampa máxima e curva vertical. `compRealM` é o comprimento medido no eixo; sem ele vale a diferença dos km.
- * A célula que sai do alcance do perfil fica sem rampa (as cotas que existirem aparecem).
+ * rampa máxima e curva vertical, no trecho SNV e entre os km SNV pedidos. `compRealM` é o comprimento medido no eixo;
+ * sem ele vale a diferença dos km. A célula que sai do alcance do perfil fica sem rampa (as cotas que existirem
+ * aparecem). A célula que toca dois pontos do perfil a mais de 200 m um do outro também fica sem rampa média e sem
+ * rampa máxima.
  */
 export function greideDaCelula(
   perfil: readonly PontoPerfil[],
   pivs: readonly Piv[],
+  trecho: string,
   kmIni: number,
   kmFim: number,
   compRealM?: number
 ): CelulaGreide {
-  const cotaIni = cotaNoPerfil(perfil, kmIni);
-  const cotaFim = cotaNoPerfil(perfil, kmFim);
+  const cotaIni = cotaNoPerfil(perfil, trecho, kmIni);
+  const cotaFim = cotaNoPerfil(perfil, trecho, kmFim);
   const comp = compRealM ?? (kmFim - kmIni) * 1000;
+
+  const lista = naOrdem(
+    perfil.filter((p) => p.trecho === trecho),
+    (p) => p.km
+  );
+  const tocados: [PontoPerfil, PontoPerfil][] = [];
+  for (let i = 0; i + 1 < lista.length; i++) {
+    if (lista[i].km < kmFim && lista[i + 1].km > kmIni) tocados.push([lista[i], lista[i + 1]]);
+  }
+  const comLacuna = tocados.some(([a, b]) => !ligados(a, b));
 
   let rampaMediaPct: number | null = null;
   let rampaMaxPct: number | null = null;
-  if (cotaIni !== null && cotaFim !== null) {
+  if (cotaIni !== null && cotaFim !== null && !comLacuna) {
     if (comp > 0) rampaMediaPct = mm(((cotaFim - cotaIni) / comp) * 100);
-    const lista = naOrdem(perfil, (p) => p.km);
-    for (let i = 0; i + 1 < lista.length; i++) {
-      const a = lista[i];
-      const b = lista[i + 1];
-      if (!(a.km < kmFim && b.km > kmIni) || b.km === a.km) continue;
+    for (const [a, b] of tocados) {
       const r = mm(((b.cotaM - a.cotaM) / ((b.km - a.km) * 1000)) * 100);
       if (rampaMaxPct === null || Math.abs(r) > Math.abs(rampaMaxPct)) rampaMaxPct = r;
     }
@@ -173,7 +215,10 @@ export function greideDaCelula(
 
   let curva: CurvaDaCelula = "nao";
   let maiorSobreposicao = 0;
-  for (const p of naOrdem(pivs, (x) => x.kmPiv)) {
+  for (const p of naOrdem(
+    pivs.filter((x) => x.trecho === trecho),
+    (x) => x.kmPiv
+  )) {
     const c = curvaDoPiv(p);
     if (!c || !(c.kmPcv < kmFim && c.kmPtv > kmIni)) continue;
     const sobre = Math.min(c.kmPtv, kmFim) - Math.max(c.kmPcv, kmIni);

@@ -15,7 +15,7 @@ import {
   TIPOS_EIXO,
   VERSAO_SNV,
 } from "@/lib/cadastro/status";
-import { curvaDoPiv, greideDaCelula, perfilDeMarcos } from "@/lib/domain/cadastro/greide";
+import { DIST_MAX_PERFIL_KM, curvaDoPiv, greideDaCelula, perfilDeMarcos } from "@/lib/domain/cadastro/greide";
 import {
   CASOS_CELULA,
   CASOS_PIV,
@@ -23,6 +23,7 @@ import {
   PERFIL_DE_MARCOS,
   linhaCelula,
   linhaPiv,
+  textoPerfil,
 } from "@/lib/domain/cadastro/__tests__/greide_casos";
 import { MIGRATIONS_DIR, literais } from "./base_sql";
 
@@ -109,13 +110,17 @@ describe("cadastro, greide: os casos de referência do TypeScript são os da su�
     expect(bloco).toContain(`'${linhaPiv(esperado)}'`);
   });
 
-  it.each(CASOS_CELULA)("célula: $nome", ({ kmIni, kmFim, compRealM, esperado }) => {
-    expect(greideDaCelula(PERFIL_DE_MARCOS, [CASOS_PIV[4].piv], kmIni, kmFim, compRealM)).toEqual(esperado);
+  it.each(CASOS_CELULA)("célula: $nome", ({ trecho, kmIni, kmFim, compRealM, esperado }) => {
+    expect(greideDaCelula(PERFIL_DE_MARCOS, [CASOS_PIV[4].piv], trecho, kmIni, kmFim, compRealM)).toEqual(esperado);
     expect(bloco).toContain(`'${linhaCelula(esperado)}'`);
   });
 
-  it("o perfil carregado dos marcos é o mesmo nos dois", () => {
+  it("o perfil carregado dos marcos (trecho SNV e km SNV) é o mesmo nos dois", () => {
     expect(perfilDeMarcos(MARCOS)).toEqual(PERFIL_DE_MARCOS);
-    expect(bloco).toContain(`'${PERFIL_DE_MARCOS.map((p) => `${p.km.toFixed(3)}=${p.cotaM.toFixed(3)}`).join(",")}'`);
+    expect(bloco).toContain(`'${textoPerfil(PERFIL_DE_MARCOS)}'`);
+  });
+
+  it("a distância máxima entre dois pontos do perfil (200 m) é a mesma nos dois", () => {
+    expect(sqlGreide()).toContain(`<= ${DIST_MAX_PERFIL_KM}`);
   });
 });

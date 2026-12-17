@@ -9,6 +9,8 @@ export type ResultadoCarregarPerfil = { ok: true; pontos: number } | { ok: false
 /** Um PIV do greide, como o banco o devolve (derivados já calculados pelo gatilho). */
 export interface PivLinha {
   id: string;
+  /** Trecho SNV; o `km_piv` e os km da curva são km SNV desse trecho. */
+  trecho_snv: string;
   km_piv: number;
   cota_piv: number;
   rampa_entrada_pct: number | null;
