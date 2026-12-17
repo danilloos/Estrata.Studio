@@ -488,6 +488,26 @@ describe("anexarLevantamentoFotoAction", () => {
     expect(attachLevantamentoFoto).not.toHaveBeenCalled();
   });
 
+  it("envio único: o mesmo identificador duas vezes chega às duas gravações e devolve o mesmo anexo", async () => {
+    const ENVIO = "9b1f6c1e-3c2a-4d57-8a77-2f0c6f5a1e11";
+    attachLevantamentoFoto.mockResolvedValue({ id: ENVIO });
+    const a = await anexarLevantamentoFotoAction(null, (() => { const fd = buildFoto(); fd.set("envio_id", ENVIO); return fd; })());
+    const b = await anexarLevantamentoFotoAction(null, (() => { const fd = buildFoto(); fd.set("envio_id", ENVIO); return fd; })());
+    expect(b).toEqual(a);
+    expect(attachLevantamentoFoto).toHaveBeenNthCalledWith(1, expect.objectContaining({ envioId: ENVIO }));
+    expect(attachLevantamentoFoto).toHaveBeenNthCalledWith(2, expect.objectContaining({ envioId: ENVIO }));
+  });
+
+  it("envio único: sem identificador ou fora do formato (tela antiga) segue sem identificador", async () => {
+    attachLevantamentoFoto.mockResolvedValue({ id: "anexo-1" });
+    const ruim = buildFoto();
+    ruim.set("envio_id", "nao-e-uuid");
+    await anexarLevantamentoFotoAction(null, ruim);
+    await anexarLevantamentoFotoAction(null, buildFoto());
+    expect(attachLevantamentoFoto).toHaveBeenNthCalledWith(1, expect.objectContaining({ envioId: undefined }));
+    expect(attachLevantamentoFoto).toHaveBeenNthCalledWith(2, expect.objectContaining({ envioId: undefined }));
+  });
+
   it("propaga erro de attachLevantamentoFoto", async () => {
     attachLevantamentoFoto.mockResolvedValueOnce({ error: "Falha no upload da foto." });
     const result = await anexarLevantamentoFotoAction(null, buildFoto());

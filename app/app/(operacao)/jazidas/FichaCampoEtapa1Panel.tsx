@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Dropzone } from "@/components/ui/Dropzone";
 import { useGeoCaptura } from "@/lib/hooks/useGeoCaptura";
 import { enqueueOfflineOp, isNetworkError, isOffline } from "@/lib/offline/submit";
-import { buildPontoColetaOp } from "@/lib/offline/queue";
+import { buildPontoColetaOp, uuid } from "@/lib/offline/queue";
 import { anexarPontoFotoAction } from "./actions";
 import { criarFichaCampoAction } from "./ficha_campo_actions";
 import { useAvisoGps } from "@/components/legal/AvisoGpsFiscal";
@@ -44,6 +44,8 @@ export function FichaCampoEtapa1Panel({ jazidaId }: FichaCampoEtapa1PanelProps) 
   const capturarGeo = useGeoCaptura();
   const { avisoGps, antesDoGps } = useAvisoGps("jazida");
 
+  // Um identificador de envio por arquivo escolhido: toque duplo ou reenvio do mesmo arquivo grava uma foto só.
+  const enviosRef = useRef(new WeakMap<File, string>());
   const [codigo, setCodigo] = useState("");
   const [dataColeta, setDataColeta] = useState("");
   const [campanha, setCampanha] = useState("");
@@ -179,6 +181,12 @@ export function FichaCampoEtapa1Panel({ jazidaId }: FichaCampoEtapa1PanelProps) 
     fd.set("ponto_coleta_id", pontoCriadoId);
     fd.set("jazida_id", jazidaId);
     fd.set("foto", files[0]);
+    let envio = enviosRef.current.get(files[0]);
+    if (!envio) {
+      envio = uuid();
+      enviosRef.current.set(files[0], envio);
+    }
+    fd.set("envio_id", envio);
     await anexarPontoFotoAction(null, fd);
   }
 

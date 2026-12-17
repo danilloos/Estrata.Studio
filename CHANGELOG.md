@@ -6,6 +6,10 @@ Quem atualiza uma instalação deve ler esta página antes ([`docs/atualizacao.m
 
 ## [Não lançado]
 
+### Corrigido
+
+- **Foto de campo gravada uma vez só** no levantamento da pilha de RAP e na foto do ponto de coleta (sondagem, ficha de campo etapa 1): cada arquivo escolhido leva um número de envio e o servidor devolve o resultado do primeiro envio, sem erro, sem segunda linha e sem segundo arquivo. A aplicação e a foto da pilha já tinham essa proteção. Sem migration. Telas abertas antes da atualização seguem como antes até recarregar.
+
 ### Adicionado
 
 - **Cadastro rodoviário, eixos** (migration `0203`): tabelas `eixo`, `eixo_snv` (partes do eixo por trecho SNV) e `dispositivo`; funções `cadastro_km_snv` e `cadastro_km_conc` (conversão entre o km da concessão e o km SNV por interpolação entre marcos) e `cadastro_gerar_eixos_principais` (gera o eixo principal de cada rodovia e UF a partir dos marcos, só para o administrador do cliente, sem duplicar ao repetir). Tela `/cadastro` com a lista de eixos e o botão "Gerar eixos principais", item "Cadastro rodoviário" no grupo Acervo do menu e casos C950 a C962 na suíte de acesso. Ação ao atualizar: aplicar a migration; nada muda para quem não usa o cadastro.
