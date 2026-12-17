@@ -102,3 +102,9 @@ export type DescargaConferenciaDecisao = (typeof CONFERENCIA_DECISOES)[number];
 /** 0204: o gestor decide o cadastro manual enviado por quem não pode cadastrar direto (`resolver_aplicacao_pendente`). */
 export const PENDENTE_DECISOES = ["aceitar", "descartar"] as const;
 export type AplicacaoPendenteDecisao = (typeof PENDENTE_DECISOES)[number];
+
+/** Selo do menu lateral: 0 = sem selo; acima de 99 mostra "99+". `nome` é o que o leitor de tela lê (número exato). */
+export function seloPendentes(n: number): { texto: string; nome: string } | null {
+  if (!(n > 0)) return null;
+  return { texto: n > 99 ? "99+" : String(n), nome: `${n} ${n === 1 ? "aplicação pendente" : "aplicações pendentes"} de decisão` };
+}

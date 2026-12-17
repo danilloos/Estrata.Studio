@@ -2,6 +2,7 @@ import "server-only";
 import { listAccessibleObras, podeEscrever, type ObraSummary } from "@/lib/auth";
 import { createServerClient } from "@/lib/supabase-server";
 import { countTarefasAtivasUsuario } from "@/lib/tarefa/queries";
+import { contarPendentesDoMenu } from "@/lib/descarga/pendentes_menu";
 import { getTenantAccentVars } from "@/lib/theme/queries";
 import { getPlatformContexto, listClientesAtivos, tocarAssuncaoAtual } from "@/lib/platform/queries";
 import { usuarioAceitouVigente } from "@/lib/lgpd/aceite";
@@ -48,7 +49,7 @@ export async function montarContextoShell(user: UsuarioShell, obraId: string | n
 
   // T-219 #17: 1ª onda — leituras que não dependem uma da outra saem juntas (eram 7 idas ao
   // banco em série em toda tela interna).
-  const [escreve, obrasAcessiveis, tenantRow, appUserRow, pc, tarefasCount, accentVars, aceitou] = await Promise.all([
+  const [escreve, obrasAcessiveis, tenantRow, appUserRow, pc, tarefasCount, accentVars, aceitou, aplicacoesPendentes] = await Promise.all([
     // T-214 D2: o leitor so le; o contexto esconde os controles de escrita.
     // Sem obra não chama o banco (`podeEscrever(null)` cairia no cookie, que aqui pode estar velho).
     obraId ? podeEscrever(obraId) : Promise.resolve(false),
@@ -66,6 +67,8 @@ export async function montarContextoShell(user: UsuarioShell, obraId: string | n
     getTenantAccentVars(),
     // T-259: sem aceite da versão vigente dos Termos, a tela /aceite vem antes (Master da VDC não aceita).
     usuarioAceitouVigente(user.id),
+    // 0204: selo "Aplicação" = cadastros manuais pendentes da obra aberta, só para quem decide; falha = 0 (sem selo).
+    contarPendentesDoMenu(obraId),
   ]);
   const precisaAceitar = !aceitou && !pc?.isPlatformAdmin;
 
@@ -147,7 +150,7 @@ export async function montarContextoShell(user: UsuarioShell, obraId: string | n
     obraAcessivel: obraAtiva !== undefined,
     clienteId: (tenantRow.data?.id as string | undefined) ?? null,
     accentVars,
-    sidebar: { tarefasCount, papel: papelMenu, ...acessoAdmin },
+    sidebar: { tarefasCount, aplicacoesPendentes, papel: papelMenu, ...acessoAdmin },
     topbar: {
       concessoes,
       ...(trecho ? { trecho } : {}),

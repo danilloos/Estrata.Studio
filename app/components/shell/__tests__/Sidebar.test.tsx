@@ -100,6 +100,33 @@ describe("Sidebar", () => {
       const badge = screen.getByTestId("nav-badge-tarefas");
       expect(badge).toHaveTextContent("7");
     });
+
+    it("0204: sem pendentes (ou sem a prop) não há selo em Aplicação", () => {
+      mockPathname.mockReturnValue("/home");
+      const { container } = render(<Sidebar context={CTX} />);
+      openGroup(container, "pista");
+      expect(screen.queryByTestId("nav-badge-aplicacoes")).toBeNull();
+      render(<Sidebar context={{ ...CTX, aplicacoesPendentes: 0 }} />);
+      expect(screen.queryByTestId("nav-badge-aplicacoes")).toBeNull();
+    });
+
+    it("0204: com pendentes o selo fica no item Aplicação, com número e nome para o leitor de tela", () => {
+      mockPathname.mockReturnValue("/home");
+      const { container } = render(<Sidebar context={{ ...CTX, aplicacoesPendentes: 3 }} />);
+      openGroup(container, "pista");
+      const selo = screen.getByTestId("nav-badge-aplicacoes");
+      expect(selo).toHaveTextContent("3");
+      // (o painel animado fica `visibility: hidden` no jsdom, então confere o nome pelo atributo e pelo papel)
+      expect(selo.getAttribute("role")).toBe("img");
+      expect(selo.getAttribute("aria-label")).toBe("3 aplicações pendentes de decisão");
+      expect(selo.closest("a")?.getAttribute("data-nav-item")).toBe("/aplicacoes");
+    });
+
+    it("0204: acima de 99 mostra 99+", () => {
+      mockPathname.mockReturnValue("/home");
+      render(<Sidebar context={{ ...CTX, aplicacoesPendentes: 120 }} />);
+      expect(screen.getByTestId("nav-badge-aplicacoes")).toHaveTextContent("99+");
+    });
   });
 
   describe("item ativo", () => {
