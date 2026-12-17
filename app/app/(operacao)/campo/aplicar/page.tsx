@@ -1,4 +1,4 @@
-import { getActiveObraContext, podeRegistrarAplicacao, SO_CONSULTA } from "@/lib/auth";
+import { getActiveObraContext, podeGerirAplicacao } from "@/lib/auth";
 import { listUsinas } from "@/lib/usina/queries";
 import { listLotesForAplicacaoSelect, listPeriodosParaAplicacao } from "@/lib/trecho/aplicacao/queries";
 import { AplicacaoCampoWizard } from "../AplicacaoCampoWizard";
@@ -21,11 +21,12 @@ export default async function CampoAplicarPage(
       ? searchParams.loteId
       : undefined;
 
-  if (!(await podeRegistrarAplicacao(obraId))) {
+  // 0204 (fatia 6): cadastro manual é só do gestor e do administrador; no campo a aplicação nasce da descarga.
+  if (!(await podeGerirAplicacao(obraId))) {
     return (
       <div className="p-4 max-w-[560px] mx-auto">
         <p className="rounded-lg border border-subtle bg-paper p-4 text-app-body text-lichen" data-testid="so-consulta">
-          {SO_CONSULTA}
+          Só o gestor da obra ou o administrador cadastra a aplicação à mão. No campo, a aplicação nasce da descarga.
         </p>
       </div>
     );

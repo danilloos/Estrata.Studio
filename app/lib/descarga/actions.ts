@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { podeApontar, podeConferirDescarga, requireUser } from "@/lib/auth";
+import { podeApontar, podeConferirDescarga, podeFecharAplicacao, podeGerirAplicacao, requireUser } from "@/lib/auth";
 import { fieldErrorsOf } from "@/lib/form/field-errors";
 import { lerFotoSaida } from "@/lib/carga/foto";
 import { agendarAvisosNc } from "@/lib/carga/avisos";
@@ -15,8 +15,10 @@ import {
   ENCERRAR_RECUSA_SCHEMA,
   FECHAR_APLICACAO_SCHEMA,
   LIGAR_CARGA_SCHEMA,
+  REABRIR_APLICACAO_SCHEMA,
   REGISTRAR_DESCARGA_SCHEMA,
   RESOLVER_DESCARGA_SCHEMA,
+  RESOLVER_PENDENTE_SCHEMA,
 } from "./schema";
 import type { DescargaLocalizacao, DescargaStatus } from "./status";
 import {
@@ -27,8 +29,11 @@ import {
   indicarDestinoRecusada,
   ligarDescargaCarga,
   obraDaAplicacao,
+  obraDaAplicacaoPendente,
   obraDaDescarga,
+  reabrirAplicacao,
   registrarDescarga,
+  resolverAplicacaoPendente,
   resolverConferenciaDescarga,
   type ConsultaCarga,
 } from "./queries";
@@ -146,7 +151,13 @@ export async function encerrarRecusaAction(_prev: SimplesState, fd: FormData): P
   return { ok: true };
 }
 
-/** 6b (DECISÃO-91): fechar a aplicação do dia — quem registra descarga na obra da aplicação (`podeApontar`). */
+const SEM_PERMISSAO_FECHAR = "Só quem abriu a aplicação, o gestor da obra ou o administrador fecha a aplicação.";
+const SEM_PERMISSAO_GERIR = "Só o gestor da obra ou o administrador faz isto.";
+
+/**
+ * 6b (DECISÃO-91) + 0204 (P6): fechar a aplicação — quem a abriu (apontador ou fiscal), o gestor e o administrador
+ * (`podeFecharAplicacao`, a mesma função do botão; o banco repete a regra).
+ */
 export async function fecharAplicacaoAction(_prev: SimplesState, fd: FormData): Promise<SimplesState> {
   await requireUser();
   const area = areaDaAplicacao({
@@ -156,11 +167,42 @@ export async function fecharAplicacaoAction(_prev: SimplesState, fd: FormData): 
   });
   const parsed = FECHAR_APLICACAO_SCHEMA.safeParse({ aplicacao_id: texto(fd, "aplicacao_id"), area_m2: area ?? undefined });
   if (!parsed.success) return { ok: false, error: "Informe a área ou o comprimento e a largura.", fieldErrors: fieldErrorsOf(parsed.error) };
-  const obra = await obraDaAplicacao(parsed.data.aplicacao_id);
-  if (!obra || !(await podeApontar(obra))) return { ok: false, error: SEM_PERMISSAO };
+  if (!(await podeFecharAplicacao(parsed.data.aplicacao_id))) return { ok: false, error: SEM_PERMISSAO_FECHAR };
   const r = await fecharAplicacao(parsed.data.aplicacao_id, parsed.data.area_m2);
   if (!r.ok) return { ok: false, error: r.error };
   revalidatePath("/descarga");
+  revalidatePath("/aplicacoes");
+  return { ok: true };
+}
+
+/** 0204 (P5): reabrir a aplicação fechada, com justificativa obrigatória — gestor e administrador (`podeGerirAplicacao`). */
+export async function reabrirAplicacaoAction(_prev: SimplesState, fd: FormData): Promise<SimplesState> {
+  await requireUser();
+  const parsed = REABRIR_APLICACAO_SCHEMA.safeParse({ aplicacao_id: texto(fd, "aplicacao_id"), justificativa: texto(fd, "justificativa") });
+  if (!parsed.success) return { ok: false, error: "Informe a justificativa da reabertura.", fieldErrors: fieldErrorsOf(parsed.error) };
+  const obra = await obraDaAplicacao(parsed.data.aplicacao_id);
+  if (!obra || !(await podeGerirAplicacao(obra))) return { ok: false, error: SEM_PERMISSAO_GERIR };
+  const r = await reabrirAplicacao(parsed.data.aplicacao_id, parsed.data.justificativa);
+  if (!r.ok) return { ok: false, error: r.error };
+  revalidatePath("/descarga");
+  revalidatePath("/aplicacoes");
+  return { ok: true };
+}
+
+/** 0204 (fatia 6): aceitar ou descartar o cadastro manual que veio do campo — gestor e administrador. */
+export async function resolverAplicacaoPendenteAction(_prev: SimplesState, fd: FormData): Promise<SimplesState> {
+  await requireUser();
+  const parsed = RESOLVER_PENDENTE_SCHEMA.safeParse({
+    pendente_id: texto(fd, "pendente_id"),
+    decisao: texto(fd, "decisao"),
+    justificativa: texto(fd, "justificativa"),
+  });
+  if (!parsed.success) return { ok: false, error: "Informe a decisão e a justificativa.", fieldErrors: fieldErrorsOf(parsed.error) };
+  const obra = await obraDaAplicacaoPendente(parsed.data.pendente_id);
+  if (!obra || !(await podeGerirAplicacao(obra))) return { ok: false, error: SEM_PERMISSAO_GERIR };
+  const r = await resolverAplicacaoPendente(parsed.data.pendente_id, parsed.data.decisao, parsed.data.justificativa);
+  if (!r.ok) return { ok: false, error: r.error };
+  revalidatePath("/aplicacoes");
   return { ok: true };
 }
 

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getActiveObraContext } from "@/lib/auth";
+import { getActiveObraContext, podeGerirAplicacao } from "@/lib/auth";
 import {
   listAplicacoes,
   listAplicacoesGeoJson,
@@ -13,7 +13,8 @@ import { AplicacaoMapPanel } from "./AplicacaoMapPanel";
 import { AplicacaoListagem } from "./AplicacaoListagem";
 import { AplicacaoFormPanel } from "./AplicacaoFormPanel";
 import { AplicacoesParaFecharAviso } from "./AplicacoesParaFecharAviso";
-import { listAplicacoesParaFechar } from "@/lib/descarga/queries";
+import { listAplicacoesParaFechar, listAplicacoesPendentes } from "@/lib/descarga/queries";
+import { PendentesDoGestor } from "./PendentesDoGestor";
 import { hojeLocal } from "@/lib/domain/format";
 
 /**
@@ -44,7 +45,9 @@ export default async function AplicacoesPage(
       ? searchParams.loteId
       : undefined;
 
-  const [{ rows, kpis }, geojson, usinas, lotes, paraFechar, periodos] = await Promise.all([
+  // 0204 (fatia 6): quem gere a aplicação cadastra à mão e decide os cadastros enviados pelo campo; os demais só consultam.
+  const gere = await podeGerirAplicacao(obraId);
+  const [{ rows, kpis }, geojson, usinas, lotes, paraFechar, periodos, pendentes] = await Promise.all([
     listAplicacoes(obraId, filters),
     listAplicacoesGeoJson(obraId, filters),
     listUsinas(obraId),
@@ -53,6 +56,7 @@ export default async function AplicacoesPage(
     listAplicacoesParaFechar(obraId, hojeLocal()),
     // T-272 F8: períodos de medição para o campo "Período" do cadastro.
     listPeriodosParaAplicacao(obraId),
+    gere ? listAplicacoesPendentes(obraId, true) : Promise.resolve([]),
   ]);
 
   return (
@@ -78,13 +82,15 @@ export default async function AplicacoesPage(
           Abrir modo campo
         </Link>
         {/* T-165 f2: gatilho do cadastro no canto superior direito. */}
-        <AplicacaoFormPanel
-          lotes={lotes}
-          usinas={usinas}
-          periodos={periodos}
-          loteIdInicial={loteIdInicial}
-          defaultOpen={Boolean(loteIdInicial)}
-        />
+        {gere && (
+          <AplicacaoFormPanel
+            lotes={lotes}
+            usinas={usinas}
+            periodos={periodos}
+            loteIdInicial={loteIdInicial}
+            defaultOpen={Boolean(loteIdInicial)}
+          />
+        )}
       </header>
 
       <AplicacaoToolbar
@@ -93,6 +99,8 @@ export default async function AplicacoesPage(
         total={rows.length}
         kpis={kpis}
       />
+
+      <PendentesDoGestor pendentes={pendentes} />
 
       <AplicacoesParaFecharAviso quantidade={paraFechar.length} />
 

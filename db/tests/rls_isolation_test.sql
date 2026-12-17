@@ -15682,7 +15682,8 @@ do $$
 declare
   c constant text := '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a%s","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
 begin
-  perform set_config('request.jwt.claims', format(c, '0300'), true);
+  -- ADAPTADO pela 0204 (fatia 6): o ator era o operador (0300), que deixa de cadastrar aplicação direto; passa a ser o gestor (0401).
+  perform set_config('request.jwt.claims', format(c, '0401'), true);
   -- C640: janeiro/31 tem um só período não cancelado (a01): sem escolha liga sozinho; com escolha também.
   insert into _f8_obs values ('c640_a', pg_temp.f8_try(pg_temp.f8_ins('2031-01-15', null, pg_temp.f8_p('a11'))));
   insert into _f8_obs values ('c640_b', pg_temp.f8_try(pg_temp.f8_ins('2031-01-16', pg_temp.f8_p('a01'), pg_temp.f8_p('a12'))));
@@ -15710,7 +15711,7 @@ set local role authenticated;
 do $$
 declare
   c constant text := '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a%s","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
-  subs constant text[] := array['0300', '0401', '0100'];
+  subs constant text[] := array['0401', '0401', '0100'];  -- ADAPTADO pela 0204: 0300 (operador) -> 0401 (gestor)
   i int;
 begin
   for i in 1 .. 3 loop
@@ -15731,7 +15732,7 @@ reset role;
 -- C645 (controle negativo): com o gatilho B desligado o mesmo insert em período fechado é ACEITO; religado, volta PM001.
 do $$
 declare
-  c constant text := '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0300","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+  c constant text := '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0401","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
 begin
   insert into _f8_obs values ('c645_ctrl_off', pg_temp.f8_try('alter table public.aplicacao_cbuq disable trigger trg_aplicacao_b_periodo_aberto'));
   execute 'set local role authenticated';
@@ -15800,7 +15801,8 @@ end $$;
 set local role anonymous;
 do $$
 declare
-  c constant text := '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0300","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+  -- ADAPTADO pela 0204: o usuário era o operador (0300); passa a ser o gestor (0401), que ainda cadastra direto.
+  c constant text := '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0401","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
 begin
   perform set_config('request.jwt.claims', c, true);
   insert into _f8_obs values ('c650_fechado', pg_temp.f8_try(pg_temp.f8_ins('2031-04-25')));
@@ -15883,7 +15885,7 @@ reset role;
 set local role authenticated;
 do $$
 declare
-  c constant text := '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0300","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+  c constant text := '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0401","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
 begin
   perform set_config('request.jwt.claims', c, true);
   insert into _f8_obs values ('c656_com_chave', pg_temp.f8_try(format('select public.fn_sync_aplicacao_cbuq(%L::jsonb)',
@@ -18193,8 +18195,9 @@ exception when others then
 end $$;
 grant execute on function pg_temp.ap_criar(uuid, uuid, uuid) to authenticated;
 
--- C766 — cria o registro (trecho + aplicação) na obra da qual é membro: administrador do cliente, owner, admin, gestor,
--- operador, E agora apontador e fiscal da usina.
+-- C766 — cria o registro (trecho + aplicação) na obra da qual é membro: administrador do cliente, owner, admin e gestor.
+-- ADAPTADO pela 0204 (fatia 6, decisão do dono): operador, fiscal e apontador deixam de cadastrar direto (42501);
+-- o cadastro manual dos três vira pendência para o gestor (C1003).
 do $$
 declare caso constant text := 'C766_aplicacao_cria_quem_pode_registrar';
   a constant uuid := '00000000-0000-0000-0000-0000000000a1'; o constant uuid := '00000000-0000-0000-0000-00000000a100'; r text;
@@ -18208,8 +18211,8 @@ begin
     || ' fiscal=' || pg_temp.ap_criar('00000000-0000-0000-0000-0000000a0f06', a, o)
     || ' apontador=' || pg_temp.ap_criar('00000000-0000-0000-0000-0000000a0f07', a, o);
   reset role;
-  insert into _test_results values (caso, case when r = 'admin_cliente=ok owner=ok admin=ok gestor=ok operador=ok fiscal=ok apontador=ok' then 'PASS' else 'FAIL' end,
-    format('%s (esperado todos ok)', r));
+  insert into _test_results values (caso, case when r = 'admin_cliente=ok owner=ok admin=ok gestor=ok operador=42501 fiscal=42501 apontador=42501' then 'PASS' else 'FAIL' end,
+    format('%s (esperado ok para quem gere, 42501 para operador, fiscal e apontador)', r));
 exception when others then
   reset role;
   insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
@@ -18258,7 +18261,8 @@ declare caso constant text := 'C769_aplicacao_fiscal_e_apontador_nao_editam_nem_
 begin
   foreach u in array array['0f06', '0f07'] loop
     set local role authenticated;
-    r := r || 'cria=' || pg_temp.ap_criar(('00000000-0000-0000-0000-0000000a' || u)::uuid, a, o);
+    -- ADAPTADO pela 0204: fiscal e apontador não criam direto; quem cria o registro de teste é o gestor (0f03).
+    r := r || 'cria=' || pg_temp.ap_criar('00000000-0000-0000-0000-0000000a0f03'::uuid, a, o);
     reset role;
     select id into v_id from ap_ultima limit 1;
     select trecho_id into v_trecho from public.aplicacao_cbuq where id = v_id;
@@ -18802,9 +18806,13 @@ do $$
 declare a constant uuid := '00000000-0000-0000-0000-0000000000a1'; o constant uuid := '00000000-0000-0000-0000-00000000a100'; q record; r text;
 begin
   for q in select * from (values ('apontador', '0f07'), ('fiscal', '0f06'), ('gestor', '0f03')) v(quem, u) loop
+    -- ADAPTADO pela 0204: apontador e fiscal não cadastram direto; o gestor cria e o dono do banco passa a autoria
+    -- (na prática a aplicação do apontador nasce da descarga, com `criado_por` dele).
     set local role authenticated;
-    r := pg_temp.ap_criar(('00000000-0000-0000-0000-0000000a' || q.u)::uuid, a, o);
+    r := pg_temp.ap_criar('00000000-0000-0000-0000-0000000a0f03'::uuid, a, o);
     reset role;
+    update public.aplicacao_cbuq set criado_por = ('00000000-0000-0000-0000-0000000a' || q.u)::uuid
+     where id = (select id from ap_ultima limit 1);
     insert into fo_ids select q.quem, id from ap_ultima limit 1;
     delete from ap_ultima;
   end loop;
@@ -20171,7 +20179,8 @@ declare caso constant text := 'C890_0199_mesmo_identificador_duas_vezes_grava_um
   v_r1 jsonb; v_r2 jsonb; v_r3 jsonb; v_n int; v_t int;
 begin
   set local role authenticated;
-  perform set_config('request.jwt.claims', '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0300","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}', true);
+  -- ADAPTADO pela 0204 (fatia 6): o ator era o operador (0300); cadastro manual agora é do gestor (0f03).
+  perform set_config('request.jwt.claims', '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0f03","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}', true);
   v_r1 := public.fn_sync_aplicacao_cbuq(v_p);
   -- reenvio com outro identificador de trecho (o servidor gera um a cada tentativa online): nenhum trecho novo
   v_r2 := public.fn_sync_aplicacao_cbuq(pg_temp.u199_payload('00000000-0000-0000-0000-00000199aa09', '00000000-0000-0000-0000-00000199bb01'));
@@ -20197,7 +20206,7 @@ declare caso constant text := 'C891_0199_identificadores_diferentes_gravam_duas'
   v_n int;
 begin
   set local role authenticated;
-  perform set_config('request.jwt.claims', '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0300","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}', true);
+  perform set_config('request.jwt.claims', '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0f03","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}', true);
   perform public.fn_sync_aplicacao_cbuq(pg_temp.u199_payload('00000000-0000-0000-0000-00000199aa11', '00000000-0000-0000-0000-00000199bb11'));
   perform public.fn_sync_aplicacao_cbuq(pg_temp.u199_payload('00000000-0000-0000-0000-00000199aa12', '00000000-0000-0000-0000-00000199bb12'));
   select count(*) into v_n from public.aplicacao_cbuq where id in ('00000000-0000-0000-0000-00000199bb11', '00000000-0000-0000-0000-00000199bb12');
@@ -20765,6 +20774,435 @@ begin
     format('online=%s msg=%s soma=%s (esperado 23514, "outro apontador", 0)', v_on, v_msg, v_q));
 exception when others then
   reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
+-- ----------------------------------------------------------------------------
+-- C1001–C1011 — 0204 (fatias 5 e 6 da aplicação que nasce da descarga): reabrir com justificativa (P5), quem fecha (P6),
+-- descarga que chega depois do fechamento (P8) e cadastro manual só do gestor e do administrador, com pendência para o gestor.
+-- Papéis (de C668): owner f01, admin f02, gestor f03, operador f04, leitor f05, fiscal f06, apontador f07 (dono), f08 (outro
+-- apontador, criado aqui), gestor da outra obra 0504, administrador do cliente a0100, administrador do cliente B b0200.
+-- ----------------------------------------------------------------------------
+reset role;
+set local role postgres;
+insert into public.app_user (id, tenant_id, nome, email, is_tenant_admin)
+values ('00000000-0000-0000-0000-0000000a0f08', '00000000-0000-0000-0000-0000000000a1', 'Apontador Outro', 'f56apontador2@pavicycle.test', false)
+on conflict (id) do nothing;
+insert into public.projeto_membership (user_id, projeto_id, role)
+values ('00000000-0000-0000-0000-0000000a0f08', '00000000-0000-0000-0000-000000000a10', 'apontador')
+on conflict (user_id, projeto_id) do update set role = excluded.role;
+
+-- Executa um comando como o usuário e devolve o texto (ou 'ok') ou o SQLSTATE. Chamar com `set local role authenticated`.
+create function pg_temp.f56_run(p_user uuid, p_tenant uuid, p_sql text) returns text language plpgsql as $$
+declare r text;
+begin
+  perform set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'aud', 'authenticated', 'sub', p_user,
+    'app_metadata', json_build_object('tenant_id', p_tenant))::text, true);
+  execute p_sql into r;
+  return coalesce(nullif(r, ''), 'ok');
+exception when others then
+  return sqlstate;
+end $$;
+-- Mesmo comando para uma lista de papéis; devolve 'papel=resultado ...'.
+create function pg_temp.f56_quem(p_sql text, p_quem text[]) returns text language plpgsql as $$
+declare q text; r text := ''; u uuid; t uuid;
+begin
+  foreach q in array p_quem loop
+    t := '00000000-0000-0000-0000-0000000000a1';
+    u := case q
+      when 'owner' then '00000000-0000-0000-0000-0000000a0f01' when 'admin' then '00000000-0000-0000-0000-0000000a0f02'
+      when 'gestor' then '00000000-0000-0000-0000-0000000a0f03' when 'operador' then '00000000-0000-0000-0000-0000000a0f04'
+      when 'leitor' then '00000000-0000-0000-0000-0000000a0f05' when 'fiscal' then '00000000-0000-0000-0000-0000000a0f06'
+      when 'apontador' then '00000000-0000-0000-0000-0000000a0f07' when 'apontador_outro' then '00000000-0000-0000-0000-0000000a0f08'
+      when 'gestor_outra_obra' then '00000000-0000-0000-0000-0000000a0504' when 'admin_cliente' then '00000000-0000-0000-0000-0000000a0100'
+      when 'cliente_b' then '00000000-0000-0000-0000-0000000b0200' end::uuid;
+    if q = 'cliente_b' then t := '00000000-0000-0000-0000-0000000000b2'; end if;
+    r := r || case when r = '' then '' else ' ' end || q || '=' || pg_temp.f56_run(u, t, p_sql);
+  end loop;
+  return r;
+end $$;
+-- Pacote do cadastro manual (o mesmo da fila offline e do cadastro online).
+create function pg_temp.f56_pacote(p_ap uuid, p_tr uuid) returns text language sql as $$
+  select json_build_object('obra_id', '00000000-0000-0000-0000-00000000a100',
+    'trecho', json_build_object('id', p_tr, 'rodovia', 'BR-999', 'km_inicial', 1, 'km_final', 1.2, 'sentido', 'crescente',
+      'pista', 'principal', 'faixa', 'faixa_1', 'latitude', -23.5, 'longitude', -46.6),
+    'aplicacao', json_build_object('id', p_ap, 'lote_id', '', 'usina_id', '', 'periodo_medicao_id', '', 'data_aplicacao', '2026-12-10',
+      'motivo_aplicacao', 'manutencao_corretiva', 'espessura_mm', 50, 'area_m2', 100, 'quantidade_t', 12, 'temperatura_c', '',
+      'observacao', ''))::text $$;
+-- Aplicação por descarga já fechada (como dono do banco: a marca de transação deixa o gatilho aceitar o fechamento).
+create function pg_temp.f56_fechada(p_id uuid, p_criador uuid, p_dia date default '2026-12-02', p_periodo uuid default null, p_faixa text default 'faixa_2') returns void language plpgsql as $$
+begin
+  perform set_config('pavicycle.fechar_aplicacao', 'on', true);
+  insert into public.aplicacao_cbuq (id, tenant_id, obra_id, trecho_id, data_aplicacao, motivo_aplicacao, espessura_mm, area_m2, quantidade_t,
+                                     camada_pavimento, status, por_descarga, criado_por, faixas, fechada_em, fechada_por, periodo_medicao_id)
+  values (p_id, '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-0000006a0001',
+          p_dia, 'manutencao_corretiva', 50, 100, 0, 'base', 'em_execucao', true, p_criador, array[p_faixa], now(), p_criador, p_periodo);
+  perform set_config('pavicycle.fechar_aplicacao', '', true);
+end $$;
+grant execute on function pg_temp.f56_run(uuid, uuid, text), pg_temp.f56_quem(text, text[]), pg_temp.f56_pacote(uuid, uuid) to authenticated;
+
+-- Fixtures: abertas O1 (apontador f07) e O2 (fiscal f06); fechadas R1..R4 e Q1 (dono 0502); período fechado com R5.
+insert into public.empreiteira (id, tenant_id, nome)
+values ('00000000-0000-0000-0000-000000f56e01', '00000000-0000-0000-0000-0000000000a1', 'Empreiteira F56')
+on conflict (id) do nothing;
+insert into public.periodo_medicao (id, tenant_id, obra_id, empreiteira_id, numero, mes_referencia, status)
+values ('00000000-0000-0000-0000-000000f56b01', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100',
+        '00000000-0000-0000-0000-000000f56e01', 7501, '2026-02-01', 'aberto');
+insert into public.aplicacao_cbuq (id, tenant_id, obra_id, trecho_id, data_aplicacao, motivo_aplicacao, espessura_mm, area_m2, quantidade_t,
+                                   camada_pavimento, status, por_descarga, criado_por, faixas)
+values
+  ('00000000-0000-0000-0000-000000f56a01', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100',
+   '00000000-0000-0000-0000-0000006a0001', '2026-12-03', 'manutencao_corretiva', 50, null, 0, 'base', 'em_execucao', true,
+   '00000000-0000-0000-0000-0000000a0f07', '{acostamento}'),
+  ('00000000-0000-0000-0000-000000f56a02', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100',
+   '00000000-0000-0000-0000-0000006a0001', '2026-12-03', 'manutencao_corretiva', 50, null, 0, 'base', 'em_execucao', true,
+   '00000000-0000-0000-0000-0000000a0f06', '{central}');
+-- faixas diferentes: reabrir duas de uma vez não pode cruzar faixa aberta do mesmo apontador (23P01, 0202)
+select pg_temp.f56_fechada(('00000000-0000-0000-0000-000000f56c0' || n)::uuid, '00000000-0000-0000-0000-0000000a0f07',
+                           '2026-12-02', null, (array['faixa_1', 'faixa_2', 'faixa_3', 'central'])[n]) from generate_series(1, 4) n;
+select pg_temp.f56_fechada('00000000-0000-0000-0000-000000f56c05', '00000000-0000-0000-0000-0000000a0f07', '2026-02-10', '00000000-0000-0000-0000-000000f56b01');
+update public.periodo_medicao set status = 'fechado' where id = '00000000-0000-0000-0000-000000f56b01';
+-- Q1: do apontador 0502, de hoje, fechada, camada e faixa próprias.
+do $$
+begin
+  perform set_config('pavicycle.fechar_aplicacao', 'on', true);
+  insert into public.aplicacao_cbuq (id, tenant_id, obra_id, trecho_id, data_aplicacao, motivo_aplicacao, espessura_mm, area_m2, quantidade_t,
+                                     camada_pavimento, status, por_descarga, criado_por, faixas, fechada_em, fechada_por)
+  values ('00000000-0000-0000-0000-000000f56d01', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100',
+          '00000000-0000-0000-0000-0000006a0001', (now() at time zone 'America/Sao_Paulo')::date, 'manutencao_corretiva', 50, 100, 0,
+          'subleito', 'em_execucao', true, '00000000-0000-0000-0000-0000000a0502', '{acostamento}', now(), '00000000-0000-0000-0000-0000000a0502');
+  perform set_config('pavicycle.fechar_aplicacao', '', true);
+end $$;
+-- Aplicação antiga (cadastro manual, não por descarga) para o caso de reabrir recusado.
+insert into public.aplicacao_cbuq (id, tenant_id, obra_id, trecho_id, data_aplicacao, motivo_aplicacao, espessura_mm, area_m2, quantidade_t, status, por_descarga, criado_por)
+values ('00000000-0000-0000-0000-000000f56e11', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100',
+        '00000000-0000-0000-0000-0000006a0001', '2026-12-04', 'manutencao_corretiva', 50, 100, 5, 'em_execucao', false, '00000000-0000-0000-0000-0000000a0f03');
+reset role;
+
+-- C1001 — `pode_gerir_aplicacao`: gestor, owner, admin e administrador do cliente sim; operador, leitor, fiscal, apontador e cliente B não.
+do $$
+declare caso constant text := 'C1001_0204_pode_gerir_aplicacao_por_papel';
+  v text; v_anon boolean; v_auth boolean;
+begin
+  v := pg_temp.f56_quem($q$select public.pode_gerir_aplicacao('00000000-0000-0000-0000-00000000a100')::int::text$q$,
+    array['owner', 'admin', 'gestor', 'operador', 'leitor', 'admin_cliente', 'fiscal', 'apontador', 'cliente_b']);
+  v_anon := has_function_privilege('anon', 'public.pode_gerir_aplicacao(uuid)', 'execute');
+  v_auth := has_function_privilege('authenticated', 'public.pode_gerir_aplicacao(uuid)', 'execute');
+  insert into _test_results values (caso,
+    case when v = 'owner=1 admin=1 gestor=1 operador=0 leitor=0 admin_cliente=1 fiscal=0 apontador=0 cliente_b=0' and not v_anon and v_auth then 'PASS' else 'FAIL' end,
+    format('%s anon=%s authenticated=%s', v, v_anon, v_auth));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
+-- C1002 — cadastro manual direto (trecho + aplicação): só administrador do cliente, owner, admin e gestor. Operador, fiscal,
+-- apontador, leitor e cliente B são recusados (42501). Muda de propósito o que C766/C767 (0187) deixavam apontador e fiscal fazer.
+do $$
+declare caso constant text := 'C1002_0204_cadastro_manual_so_gestor_e_administrador';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; b constant uuid := '00000000-0000-0000-0000-0000000000b2';
+  o constant uuid := '00000000-0000-0000-0000-00000000a100'; r text;
+begin
+  set local role authenticated;
+  r := 'admin_cliente=' || pg_temp.ap_criar('00000000-0000-0000-0000-0000000a0100', a, o)
+    || ' owner=' || pg_temp.ap_criar('00000000-0000-0000-0000-0000000a0f01', a, o)
+    || ' admin=' || pg_temp.ap_criar('00000000-0000-0000-0000-0000000a0f02', a, o)
+    || ' gestor=' || pg_temp.ap_criar('00000000-0000-0000-0000-0000000a0f03', a, o)
+    || ' operador=' || pg_temp.ap_criar('00000000-0000-0000-0000-0000000a0f04', a, o)
+    || ' fiscal=' || pg_temp.ap_criar('00000000-0000-0000-0000-0000000a0f06', a, o)
+    || ' apontador=' || pg_temp.ap_criar('00000000-0000-0000-0000-0000000a0f07', a, o)
+    || ' leitor=' || pg_temp.ap_criar('00000000-0000-0000-0000-0000000a0f05', a, o)
+    || ' cliente_b=' || pg_temp.ap_criar('00000000-0000-0000-0000-0000000b0200', b, o);
+  reset role;
+  insert into _test_results values (caso,
+    case when r = 'admin_cliente=ok owner=ok admin=ok gestor=ok operador=42501 fiscal=42501 apontador=42501 leitor=42501 cliente_b=42501' then 'PASS' else 'FAIL' end,
+    r);
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
+-- C1003 — cadastro manual enviado por quem NÃO é gestor (fila sem internet de antes da trava): não é recusado nem aceito direto,
+-- vira pendência. Apontador, fiscal e operador: pendência, nada em `aplicacao_cbuq` nem em `trecho`; reenvio do mesmo envio não
+-- duplica. Leitor e cliente B: 42501. Gestor: grava direto (sem pendência).
+do $$
+declare caso constant text := 'C1003_0204_cadastro_manual_de_nao_gestor_vira_pendencia';
+  r text; v_ap int; v_tr int; v_pend int; v_g_pend int; v_g_ap int;
+  p1 constant uuid := '00000000-0000-0000-0000-000000f56f01'; p2 constant uuid := '00000000-0000-0000-0000-000000f56f02';
+  p3 constant uuid := '00000000-0000-0000-0000-000000f56f03'; p4 constant uuid := '00000000-0000-0000-0000-000000f56f04';
+  g1 constant uuid := '00000000-0000-0000-0000-000000f56f05';
+  u constant text := $q$select (public.fn_sync_aplicacao_cbuq(%L::jsonb))->>'inserted' || '/' || coalesce((public.fn_sync_aplicacao_cbuq(%L::jsonb))->>'pendente', '-')$q$;
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1';
+begin
+  set local role authenticated;
+  r := 'apontador=' || pg_temp.f56_run('00000000-0000-0000-0000-0000000a0f07', a, format(u, pg_temp.f56_pacote(p1, '00000000-0000-0000-0000-000000f56f11'), pg_temp.f56_pacote(p1, '00000000-0000-0000-0000-000000f56f11')))
+    || ' fiscal=' || pg_temp.f56_run('00000000-0000-0000-0000-0000000a0f06', a, format(u, pg_temp.f56_pacote(p2, '00000000-0000-0000-0000-000000f56f12'), pg_temp.f56_pacote(p2, '00000000-0000-0000-0000-000000f56f12')))
+    || ' operador=' || pg_temp.f56_run('00000000-0000-0000-0000-0000000a0f04', a, format(u, pg_temp.f56_pacote(p3, '00000000-0000-0000-0000-000000f56f13'), pg_temp.f56_pacote(p3, '00000000-0000-0000-0000-000000f56f13')))
+    || ' leitor=' || pg_temp.f56_run('00000000-0000-0000-0000-0000000a0f05', a, format(u, pg_temp.f56_pacote(p4, '00000000-0000-0000-0000-000000f56f14'), pg_temp.f56_pacote(p4, '00000000-0000-0000-0000-000000f56f14')))
+    || ' cliente_b=' || pg_temp.f56_run('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2', format(u, pg_temp.f56_pacote(p4, '00000000-0000-0000-0000-000000f56f14'), pg_temp.f56_pacote(p4, '00000000-0000-0000-0000-000000f56f14')))
+    || ' gestor=' || pg_temp.f56_run('00000000-0000-0000-0000-0000000a0f03', a, format(u, pg_temp.f56_pacote(g1, '00000000-0000-0000-0000-000000f56f15'), pg_temp.f56_pacote(g1, '00000000-0000-0000-0000-000000f56f15')));
+  reset role;
+  select count(*) into v_ap from public.aplicacao_cbuq where id in (p1, p2, p3, p4);
+  select count(*) into v_tr from public.trecho where id in ('00000000-0000-0000-0000-000000f56f11', '00000000-0000-0000-0000-000000f56f12', '00000000-0000-0000-0000-000000f56f13');
+  select count(*) into v_pend from public.aplicacao_pendente where id in (p1, p2, p3, p4) and status = 'pendente';
+  select count(*) into v_g_pend from public.aplicacao_pendente where id = g1;
+  select count(*) into v_g_ap from public.aplicacao_cbuq where id = g1;
+  insert into _test_results values (caso,
+    case when r = 'apontador=false/true fiscal=false/true operador=false/true leitor=42501 cliente_b=42501 gestor=true/-'
+              and v_ap = 0 and v_tr = 0 and v_pend = 3 and v_g_pend = 0 and v_g_ap = 1 then 'PASS' else 'FAIL' end,
+    format('%s | aplicacoes=%s trechos=%s pendentes=%s gestor_pendente=%s gestor_aplicacao=%s (esperado ... 0, 0, 3, 0, 1)', r, v_ap, v_tr, v_pend, v_g_pend, v_g_ap));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
+-- C1004 — quem lê a pendência: o apontador que enviou, o gestor da obra, o administrador do cliente. Outro apontador, leitor,
+-- gestor de outra obra e cliente B leem 0. Ninguém altera direto (só as funções do gestor).
+do $$
+declare caso constant text := 'C1004_0204_pendencia_leitura_e_isolamento';
+  r text; w text;
+  q constant text := $q$select count(*)::text from public.aplicacao_pendente where id = '00000000-0000-0000-0000-000000f56f01'$q$;
+begin
+  set local role authenticated;
+  r := pg_temp.f56_quem(q, array['apontador', 'apontador_outro', 'fiscal', 'operador', 'leitor', 'gestor', 'admin_cliente', 'gestor_outra_obra', 'cliente_b']);
+  w := pg_temp.f56_quem($q$update public.aplicacao_pendente set status = 'aceita' where id = '00000000-0000-0000-0000-000000f56f01' returning 'x'$q$,
+                        array['apontador', 'gestor', 'admin_cliente']);
+  reset role;
+  insert into _test_results values (caso,
+    case when r = 'apontador=1 apontador_outro=0 fiscal=0 operador=0 leitor=0 gestor=1 admin_cliente=1 gestor_outra_obra=0 cliente_b=0'
+              and w !~ '=x' and (select status from public.aplicacao_pendente where id = '00000000-0000-0000-0000-000000f56f01') = 'pendente' then 'PASS' else 'FAIL' end,
+    format('leitura: %s | escrita direta: %s', r, w));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
+-- C1005 — decidir a pendência: só gestor e administrador (aceitar ou descartar), com justificativa. Aceitar cria trecho e
+-- aplicação; descartar não cria nada; decidir de novo é recusado. Os demais papéis, a outra obra e o outro cliente: 42501.
+do $$
+declare caso constant text := 'C1005_0204_resolver_pendencia_de_cadastro_manual';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1';
+  p1 constant uuid := '00000000-0000-0000-0000-000000f56f01'; p2 constant uuid := '00000000-0000-0000-0000-000000f56f02';
+  p3 constant uuid := '00000000-0000-0000-0000-000000f56f03';
+  fmt constant text := $q$select (public.resolver_aplicacao_pendente(%L, %L, %L))::text$q$;
+  nega text; sem_just text; decisao_ruim text; aceita text; de_novo text; descarta text; admin_aceita text;
+  v_ap1 int; v_tr1 int; v_ap2 int; v_st1 text; v_st2 text; v_por uuid; v_just text; v_ap3 int;
+begin
+  set local role authenticated;
+  nega := pg_temp.f56_quem(format(fmt, p1, 'aceitar', 'Confere com o campo.'),
+    array['apontador', 'apontador_outro', 'fiscal', 'operador', 'leitor', 'gestor_outra_obra', 'cliente_b']);
+  sem_just := pg_temp.f56_run('00000000-0000-0000-0000-0000000a0f03', a, format(fmt, p1, 'aceitar', '   '));
+  decisao_ruim := pg_temp.f56_run('00000000-0000-0000-0000-0000000a0f03', a, format(fmt, p1, 'talvez', 'x'));
+  aceita := pg_temp.f56_run('00000000-0000-0000-0000-0000000a0f03', a, format(fmt, p1, 'aceitar', 'Confere com o campo.'));
+  de_novo := pg_temp.f56_run('00000000-0000-0000-0000-0000000a0f03', a, format(fmt, p1, 'descartar', 'Mudei de ideia.'));
+  descarta := pg_temp.f56_run('00000000-0000-0000-0000-0000000a0f03', a, format(fmt, p2, 'descartar', 'Duplicada de outro cadastro.'));
+  admin_aceita := pg_temp.f56_run('00000000-0000-0000-0000-0000000a0100', a, format(fmt, p3, 'aceitar', 'Conferido pela administração.'));
+  reset role;
+  select count(*) into v_ap1 from public.aplicacao_cbuq where id = p1;
+  select count(*) into v_tr1 from public.trecho where id = '00000000-0000-0000-0000-000000f56f11';
+  select count(*) into v_ap2 from public.aplicacao_cbuq where id = p2;
+  select count(*) into v_ap3 from public.aplicacao_cbuq where id = p3;
+  select status, resolvida_por, justificativa into v_st1, v_por, v_just from public.aplicacao_pendente where id = p1;
+  select status into v_st2 from public.aplicacao_pendente where id = p2;
+  insert into _test_results values (caso,
+    case when nega = 'apontador=42501 apontador_outro=42501 fiscal=42501 operador=42501 leitor=42501 gestor_outra_obra=42501 cliente_b=42501'
+              and sem_just = '23514' and decisao_ruim = '23514' and aceita = 'ok' and de_novo = '23514' and descarta = 'ok' and admin_aceita = 'ok'
+              and v_ap1 = 1 and v_tr1 = 1 and v_ap2 = 0 and v_ap3 = 1 and v_st1 = 'aceita' and v_st2 = 'descartada'
+              and v_por = '00000000-0000-0000-0000-0000000a0f03' and v_just = 'Confere com o campo.' then 'PASS' else 'FAIL' end,
+    format('nega=%s sem_just=%s decisao=%s aceita=%s de_novo=%s descarta=%s admin=%s | aplic p1=%s trecho=%s p2=%s p3=%s status=%s/%s',
+           nega, sem_just, decisao_ruim, aceita, de_novo, descarta, admin_aceita, v_ap1, v_tr1, v_ap2, v_ap3, v_st1, v_st2));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
+-- C1006 — reabrir aplicação fechada: só gestor e administrador. Apontador dono, outro apontador, fiscal, operador, leitor, gestor
+-- de outra obra e outro cliente: 42501 e a aplicação segue fechada. A reabertura grava quem, quando e a justificativa, mantém
+-- a área e deixa linha na trilha de auditoria com a justificativa.
+do $$
+declare caso constant text := 'C1006_0204_reabrir_aplicacao_so_gestor_e_administrador';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1';
+  fmt constant text := $q$select (public.reabrir_aplicacao(%L, 'Área medida errada na conferência.'))::text$q$;
+  nega text; gestor text; admin_c text; v record; v_aud int; v_aud_just text; v_c3 timestamptz;
+begin
+  set local role authenticated;
+  nega := pg_temp.f56_quem(format(fmt, '00000000-0000-0000-0000-000000f56c03'),
+    array['apontador', 'apontador_outro', 'fiscal', 'operador', 'leitor', 'gestor_outra_obra', 'cliente_b']);
+  gestor := pg_temp.f56_run('00000000-0000-0000-0000-0000000a0f03', a, format(fmt, '00000000-0000-0000-0000-000000f56c01'));
+  admin_c := pg_temp.f56_run('00000000-0000-0000-0000-0000000a0100', a, format(fmt, '00000000-0000-0000-0000-000000f56c02'));
+  reset role;
+  select fechada_em, fechada_por, reaberta_em, reaberta_por, justificativa_reabertura, area_m2 into v
+    from public.aplicacao_cbuq where id = '00000000-0000-0000-0000-000000f56c01';
+  select fechada_em into v_c3 from public.aplicacao_cbuq where id = '00000000-0000-0000-0000-000000f56c03';
+  select count(*), max(depois->>'justificativa_reabertura') into v_aud, v_aud_just from public.auditoria
+   where entidade_tipo = 'aplicacao_cbuq' and entidade_id = '00000000-0000-0000-0000-000000f56c01' and acao = 'UPDATE'
+     and (antes->>'fechada_em') is not null and (depois->>'fechada_em') is null;
+  insert into _test_results values (caso,
+    case when nega = 'apontador=42501 apontador_outro=42501 fiscal=42501 operador=42501 leitor=42501 gestor_outra_obra=42501 cliente_b=42501'
+              and gestor = 'ok' and admin_c = 'ok' and v_c3 is not null
+              and v.fechada_em is null and v.fechada_por is null and v.reaberta_em is not null
+              and v.reaberta_por = '00000000-0000-0000-0000-0000000a0f03' and v.justificativa_reabertura = 'Área medida errada na conferência.'
+              and v.area_m2 = 100 and v_aud = 1 and v_aud_just = 'Área medida errada na conferência.' then 'PASS' else 'FAIL' end,
+    format('nega=%s gestor=%s admin=%s | fechada_em=%s reaberta_por=%s area=%s auditoria=%s/%s c3_segue_fechada=%s',
+           nega, gestor, admin_c, v.fechada_em, v.reaberta_por, v.area_m2, v_aud, v_aud_just, v_c3 is not null));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
+-- C1007 — regras da reabertura: justificativa vazia = 23514; já aberta = 23514; aplicação de período de medição não aberto não
+-- reabre (PM001); aplicação antiga (não por descarga) = 23514; aplicação inexistente = 42501; o CHECK também exige justificativa.
+do $$
+declare caso constant text := 'C1007_0204_reabrir_aplicacao_regras';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; g constant uuid := '00000000-0000-0000-0000-0000000a0f03';
+  sem text; ja_aberta text; periodo text; antiga text; inexistente text; v_ck text := 'ok'; v_per timestamptz;
+begin
+  set local role authenticated;
+  sem := pg_temp.f56_run(g, a, $q$select (public.reabrir_aplicacao('00000000-0000-0000-0000-000000f56c04', '   '))::text$q$);
+  ja_aberta := pg_temp.f56_run(g, a, $q$select (public.reabrir_aplicacao('00000000-0000-0000-0000-000000f56c01', 'De novo.'))::text$q$);
+  periodo := pg_temp.f56_run(g, a, $q$select (public.reabrir_aplicacao('00000000-0000-0000-0000-000000f56c05', 'Tentativa em período fechado.'))::text$q$);
+  antiga := pg_temp.f56_run(g, a, $q$select (public.reabrir_aplicacao('00000000-0000-0000-0000-000000f56e11', 'Não é por descarga.'))::text$q$);
+  inexistente := pg_temp.f56_run(g, a, $q$select (public.reabrir_aplicacao(gen_random_uuid(), 'Não existe.'))::text$q$);
+  reset role;
+  set local role postgres;
+  perform set_config('pavicycle.fechar_aplicacao', 'on', true);
+  begin
+    update public.aplicacao_cbuq set reaberta_em = now(), justificativa_reabertura = null where id = '00000000-0000-0000-0000-000000f56c04';
+  exception when others then v_ck := sqlstate; end;
+  perform set_config('pavicycle.fechar_aplicacao', '', true);
+  select fechada_em into v_per from public.aplicacao_cbuq where id = '00000000-0000-0000-0000-000000f56c05';
+  reset role;
+  insert into _test_results values (caso,
+    case when sem = '23514' and ja_aberta = '23514' and periodo = 'PM001' and antiga = '23514' and inexistente = '42501'
+              and v_ck = '23514' and v_per is not null then 'PASS' else 'FAIL' end,
+    format('sem=%s ja_aberta=%s periodo=%s antiga=%s inexistente=%s check=%s (esperado 23514, 23514, PM001, 23514, 42501, 23514)',
+           sem, ja_aberta, periodo, antiga, inexistente, v_ck));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
+-- C1008 — quem fecha (P6): quem abriu (apontador ou fiscal), o gestor e o administrador. Outro apontador, leitor e outro cliente
+-- não. `pode_fechar_aplicacao` é a regra do botão; a função de fechar repete (42501 antes de qualquer outra checagem; quem pode
+-- passa e esbarra em "ainda sem descarga válida", 23514).
+do $$
+declare caso constant text := 'C1008_0204_quem_fecha_a_aplicacao';
+  o1 constant text := '00000000-0000-0000-0000-000000f56a01'; o2 constant text := '00000000-0000-0000-0000-000000f56a02';
+  pode1 text; pode2 text; fecha1 text; fecha2 text;
+  quem constant text[] := array['apontador', 'apontador_outro', 'fiscal', 'gestor', 'admin_cliente', 'owner', 'operador', 'leitor', 'gestor_outra_obra', 'cliente_b'];
+begin
+  set local role authenticated;
+  pode1 := pg_temp.f56_quem(format($q$select public.pode_fechar_aplicacao(%L)::int::text$q$, o1), quem);
+  pode2 := pg_temp.f56_quem(format($q$select public.pode_fechar_aplicacao(%L)::int::text$q$, o2), array['fiscal', 'apontador', 'gestor']);
+  fecha1 := pg_temp.f56_quem(format($q$select (public.fechar_aplicacao_descarga(%L, 100))::text$q$, o1), array['apontador', 'apontador_outro', 'fiscal', 'gestor', 'leitor', 'cliente_b']);
+  fecha2 := pg_temp.f56_quem(format($q$select (public.fechar_aplicacao_descarga(%L, 100))::text$q$, o2), array['fiscal', 'apontador']);
+  reset role;
+  insert into _test_results values (caso,
+    case when pode1 = 'apontador=1 apontador_outro=0 fiscal=0 gestor=1 admin_cliente=1 owner=1 operador=0 leitor=0 gestor_outra_obra=0 cliente_b=0'
+              and pode2 = 'fiscal=1 apontador=0 gestor=1'
+              and fecha1 = 'apontador=23514 apontador_outro=42501 fiscal=42501 gestor=23514 leitor=42501 cliente_b=42501'
+              and fecha2 = 'fiscal=23514 apontador=42501' then 'PASS' else 'FAIL' end,
+    format('aberta do apontador: %s | aberta do fiscal: %s | fechar: %s | %s', pode1, pode2, fecha1, fecha2));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
+-- C1009 — descarga sem internet que chega DEPOIS do fechamento (P8) vira pendência de conferência (`aplicacao_invalida`, sem
+-- somar). O gestor reabre; a próxima descarga entra (soma 10 t) e o apontador dono fecha de novo com a área.
+do $$
+declare caso constant text := 'C1009_0204_descarga_apos_fechamento_reabrir_e_fechar_de_novo';
+  c constant text := '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a%s","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+  v_q constant uuid := '00000000-0000-0000-0000-000000f56d01';
+  v_o uuid := (select valor::uuid from _saida_ctx where chave = 'lote_o');
+  v_k1 text; v_k2 text; off1 record; off2 record; v_q0 numeric; v_q1 numeric; v_fecha text := 'ok'; v_fechada timestamptz; v_reab text;
+begin
+  perform set_config('request.jwt.claims', format(c, '0501'), true);
+  set local role authenticated;
+  v_k1 := pg_temp.cod('F56AAA2');
+  v_k2 := pg_temp.cod('F56AAA3');
+  perform pg_temp.sync_off(gen_random_uuid(), v_o, 'F56-1', v_k1);
+  perform pg_temp.sync_off(gen_random_uuid(), v_o, 'F56-2', v_k2);
+  perform set_config('request.jwt.claims', format(c, '0502'), true);
+  select * into off1 from pg_temp.desc_off(gen_random_uuid(), v_k1, v_q);
+  reset role;
+  select quantidade_t into v_q0 from public.aplicacao_cbuq where id = v_q;
+  set local role authenticated;
+  v_reab := pg_temp.f56_run('00000000-0000-0000-0000-0000000a0f03', '00000000-0000-0000-0000-0000000000a1',
+    format($q$select (public.reabrir_aplicacao(%L, 'Faltou lançar uma descarga.'))::text$q$, v_q));
+  perform set_config('request.jwt.claims', format(c, '0502'), true);
+  select * into off2 from pg_temp.desc_off(gen_random_uuid(), v_k2, v_q);
+  begin perform public.fechar_aplicacao_descarga(v_q, 100); exception when others then v_fecha := sqlstate; end;
+  reset role;
+  select quantidade_t, fechada_em into v_q1, v_fechada from public.aplicacao_cbuq where id = v_q;
+  insert into _test_results values (caso,
+    case when off1.descarga_conferencia = '{aplicacao_invalida}' and off1.descarga_aplicacao is null and v_q0 = 0
+              and v_reab = 'ok' and off2.descarga_aplicacao = v_q and cardinality(coalesce(off2.descarga_conferencia, '{}')) = 0
+              and v_q1 = 10 and v_fecha = 'ok' and v_fechada is not null then 'PASS' else 'FAIL' end,
+    format('antes: %s/%s soma=%s | reabrir=%s | depois: %s/%s soma=%s | fechou=%s fechada=%s',
+           off1.descarga_conferencia, off1.descarga_aplicacao, v_q0, v_reab, off2.descarga_aplicacao, off2.descarga_conferencia, v_q1, v_fecha, v_fechada is not null));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
+-- C1010 — corrigir depois de fechada só reabrindo (P5): o gestor não muda a área da aplicação fechada por escrita direta
+-- (23514); escrita direta também não reabre; aplicação aberta segue editável; mudar o status da fechada segue permitido.
+do $$
+declare caso constant text := 'C1010_0204_fechada_nao_se_corrige_direto';
+  a constant uuid := '00000000-0000-0000-0000-0000000000a1'; g constant uuid := '00000000-0000-0000-0000-0000000a0f03';
+  area text; abre text; aberta text; status_ text; v_area numeric; v_fechada timestamptz;
+begin
+  set local role authenticated;
+  area := pg_temp.f56_run(g, a, $q$update public.aplicacao_cbuq set area_m2 = 999 where id = '00000000-0000-0000-0000-000000f56c03' returning 'x'$q$);
+  abre := pg_temp.f56_run(g, a, $q$update public.aplicacao_cbuq set fechada_em = null where id = '00000000-0000-0000-0000-000000f56c03' returning 'x'$q$);
+  aberta := pg_temp.f56_run(g, a, $q$update public.aplicacao_cbuq set espessura_mm = 60 where id = '00000000-0000-0000-0000-000000f56a01' returning 'x'$q$);
+  status_ := pg_temp.f56_run(g, a, $q$update public.aplicacao_cbuq set status = 'liberada' where id = '00000000-0000-0000-0000-000000f56c03' returning 'x'$q$);
+  reset role;
+  select area_m2, fechada_em into v_area, v_fechada from public.aplicacao_cbuq where id = '00000000-0000-0000-0000-000000f56c03';
+  insert into _test_results values (caso,
+    case when area = '23514' and abre = 'x' and aberta = 'x' and status_ = 'x' and v_area = 100 and v_fechada is not null then 'PASS' else 'FAIL' end,
+    format('area=%s abrir_direto=%s aberta=%s status=%s | area=%s fechada=%s (esperado 23514, x, x, x, 100, fechada)', area, abre, aberta, status_, v_area, v_fechada is not null));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
+-- C1011 — privilégios das funções novas: visitante (anon) não executa; só `authenticated`. Todas fixam `search_path`. A tabela
+-- de pendências: visitante sem acesso; autenticado só lê e insere (sem atualizar nem apagar); RLS ligada.
+do $$
+declare caso constant text := 'C1011_0204_privilegios_e_search_path_das_funcoes_novas';
+  v_fn text[] := array['public.pode_gerir_aplicacao(uuid)', 'public.pode_fechar_aplicacao(uuid)', 'public.reabrir_aplicacao(uuid,text)',
+                       'public.resolver_aplicacao_pendente(uuid,text,text)', 'public.fechar_aplicacao_descarga(uuid,numeric)'];
+  f text; v_anon text := ''; v_sem_path text := ''; v_auth text := '';
+begin
+  foreach f in array v_fn loop
+    if has_function_privilege('anon', f, 'execute') then v_anon := v_anon || f || ' '; end if;
+    if not has_function_privilege('authenticated', f, 'execute') then v_auth := v_auth || f || ' '; end if;
+    if not exists (select 1 from pg_proc p where p.oid = f::regprocedure and p.prosecdef
+            and exists (select 1 from unnest(p.proconfig) c where c like 'search_path=%')) then v_sem_path := v_sem_path || f || ' '; end if;
+  end loop;
+  insert into _test_results values (caso,
+    case when v_anon = '' and v_auth = '' and v_sem_path = ''
+              and not has_table_privilege('anon', 'public.aplicacao_pendente', 'select')
+              and has_table_privilege('authenticated', 'public.aplicacao_pendente', 'select')
+              and has_table_privilege('authenticated', 'public.aplicacao_pendente', 'insert')
+              and not has_table_privilege('authenticated', 'public.aplicacao_pendente', 'update')
+              and not has_table_privilege('authenticated', 'public.aplicacao_pendente', 'delete')
+              and (select relrowsecurity from pg_class where oid = 'public.aplicacao_pendente'::regclass) then 'PASS' else 'FAIL' end,
+    format('anon executa: [%s] authenticated sem execute: [%s] sem search_path: [%s]', v_anon, v_auth, v_sem_path));
+exception when others then
   insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
 end $$;
 reset role;

@@ -5,9 +5,8 @@ import {
   requireUser,
   requireActiveObra,
   podeEscrever,
-  podeRegistrarAplicacao,
+  podeGerirAplicacao,
   podeAnexarFotoAplicacao,
-  SO_CONSULTA,
   SO_QUEM_REGISTROU_FOTOS,
 } from "@/lib/auth";
 import {
@@ -45,6 +44,8 @@ import { envioIdOuNada } from "@/lib/envio";
  *
  * `null` inicial corresponde ao estado "nunca submetido".
  */
+const SO_GESTOR_CADASTRA = "Só o gestor da obra ou o administrador cadastra a aplicação à mão. Pelo campo, a aplicação nasce da descarga.";
+
 export type CreateAplicacaoState =
   | { ok: true; aplicacaoId: string }
   | { ok: false; error?: string; fieldErrors?: Record<string, string> }
@@ -57,7 +58,8 @@ export async function createAplicacaoAction(
   // 1. Contexto server-side
   await requireUser();
   const obraId = await requireActiveObra();
-  if (!(await podeRegistrarAplicacao())) return { ok: false, error: SO_CONSULTA };
+  // 0204 (fatia 6): cadastro manual é só do gestor e do administrador (o banco trava o INSERT do mesmo jeito).
+  if (!(await podeGerirAplicacao())) return { ok: false, error: SO_GESTOR_CADASTRA };
 
   // 2. Extrai valores do FormData (parse compartilhado com /api/sync — T-60)
   const raw = parseAplicacaoRaw(formData);

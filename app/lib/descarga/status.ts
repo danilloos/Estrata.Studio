@@ -99,3 +99,6 @@ export function precisaLigarCarga(motivos: readonly string[]): boolean {
 }
 export const CONFERENCIA_DECISOES = ["aceitar", "cancelar"] as const;
 export type DescargaConferenciaDecisao = (typeof CONFERENCIA_DECISOES)[number];
+/** 0204: o gestor decide o cadastro manual enviado por quem não pode cadastrar direto (`resolver_aplicacao_pendente`). */
+export const PENDENTE_DECISOES = ["aceitar", "descartar"] as const;
+export type AplicacaoPendenteDecisao = (typeof PENDENTE_DECISOES)[number];

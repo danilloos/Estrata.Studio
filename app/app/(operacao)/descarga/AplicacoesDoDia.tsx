@@ -15,7 +15,8 @@ import { parseNumeroPtBr } from "@/lib/form/parse-form-value";
 /**
  * Aplicações do dia abertas pela descarga (T-250 6b, DECISÃO-91): soma das descargas e área "em aberto";
  * "Fechar aplicação" pede a área ou comprimento × largura e fecha (fechada não recebe mais descarga). A
- * página só mostra para quem registra descarga (mesma função da action, `podeApontar`). Sem `<form>`.
+ * página só mostra para quem registra descarga; o botão segue `podeFechar` (0204, P6: quem abriu, gestor e administrador;
+ * a mesma função `podeFecharAplicacao` da action). Sem `<form>`.
  */
 
 const BOTAO = "min-h-[48px] px-3 rounded-md font-semibold text-app-body";
@@ -60,7 +61,9 @@ function Item({ a, agora }: { a: AplicacaoAberta; agora?: string }) {
       {esquecida(a, agora) && (
         <p className="font-semibold text-status-warn-text">Aberta há {horasAbertas(a.abertaEm!, agora!)} horas. Feche informando a área.</p>
       )}
-      {!aberto ? (
+      {a.podeFechar === false ? (
+        <p className="text-app-label text-lichen" data-testid="so-quem-abriu">Só quem abriu a aplicação, o gestor ou o administrador a fecha.</p>
+      ) : !aberto ? (
         <button type="button" onClick={() => setAberto(true)} {...esperaProps(pronto)} className={`${BOTAO} w-full border border-subtle ${CLASSE_ESPERA}`}>Fechar aplicação</button>
       ) : (
         <div className="space-y-2">
