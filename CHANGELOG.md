@@ -23,6 +23,9 @@ Quem atualiza uma instalação deve ler esta página antes ([`docs/atualizacao.m
 - Documentação pública: instalação, configuração, atualização, backup e restauração, contribuição, segurança e código de conduta.
 - Verificação automática no GitHub (tipos, testes, build, suíte de acesso, login e auditoria de dependências).
 - Licença Apache-2.0, `NOTICE` com a titular e os créditos de terceiros, `MARCA.md` sobre o que a licença não cobre.
+- **Rascunho automático** também no cadastro manual de aplicação, na saída de carga, no ensaio de campo e nos cadastros de obra e de usuário (admin). Vale até o fim do dia seguinte ao da última edição (fuso do aparelho); o aviso de continuar ou descartar aparece ao abrir. Nunca guarda foto, senha, localização nem chave de envio. O envio com sucesso e a saída da conta apagam o rascunho. A regra de validade (`app/lib/rascunho/validade.ts`) substitui as 24 horas contadas em milissegundos.
+- **Foto da pilha de fresado** não grava em dobro: toque duplo ou reenvio pela fila repete o mesmo envio e devolve a mesma foto (mesmo padrão da foto de aplicação, sem migration nova).
+- **Servidor próprio: fundo de mapa pronto.** O padrão passa a ser o estilo aberto "liberty" do OpenFreeMap, sem chave (`MAPA_ESTILO_URL` no `.env.exemplo` e no compose). O navegador do usuário precisa de internet até `tiles.openfreemap.org`; não há satélite; é serviço de terceiro, sem contrato. Para usar o MapTiler: `MAPA_ESTILO_URL=` vazio, `NEXT_PUBLIC_MAPTILER_KEY` preenchida e imagem reconstruída. Quem já tem `MAPA_ESTILO_URL` no `.env` não muda.
 
 ### Alterado
 

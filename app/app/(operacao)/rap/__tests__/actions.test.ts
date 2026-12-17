@@ -313,6 +313,33 @@ describe("anexarPilhaFotoAction", () => {
     expect(revalidatePath).toHaveBeenCalledWith("/rap/pilha-9");
   });
 
+  describe("envio único (0203)", () => {
+    const ENVIO = "9b1f6c1e-3c2a-4d57-8a77-2f0c6f5a1e11";
+    const comEnvio = (envio: string | null) => {
+      const fd = buildFotoFormData({ pilha_id: "pilha-9" });
+      if (envio !== null) fd.set("envio_id", envio);
+      return fd;
+    };
+
+    it("leva o identificador do envio até a gravação; o segundo envio devolve o mesmo anexo", async () => {
+      attachPilhaFoto.mockResolvedValue({ id: ENVIO });
+      const a = await anexarPilhaFotoAction(null, comEnvio(ENVIO));
+      const b = await anexarPilhaFotoAction(null, comEnvio(ENVIO));
+      expect(a).toEqual({ ok: true, anexoId: ENVIO });
+      expect(b).toEqual(a);
+      expect(attachPilhaFoto).toHaveBeenNthCalledWith(1, expect.objectContaining({ envioId: ENVIO }));
+      expect(attachPilhaFoto).toHaveBeenNthCalledWith(2, expect.objectContaining({ envioId: ENVIO }));
+    });
+
+    it("identificador que não é UUID, ou ausente (tela antiga): segue sem identificador", async () => {
+      attachPilhaFoto.mockResolvedValue({ id: "anexo-1" });
+      await anexarPilhaFotoAction(null, comEnvio("isto-nao-e-uuid"));
+      await anexarPilhaFotoAction(null, comEnvio(null));
+      expect(attachPilhaFoto).toHaveBeenNthCalledWith(1, expect.objectContaining({ envioId: undefined }));
+      expect(attachPilhaFoto).toHaveBeenNthCalledWith(2, expect.objectContaining({ envioId: undefined }));
+    });
+  });
+
   it("rejeita sem pilha_id", async () => {
     const result = await anexarPilhaFotoAction(null, buildFotoFormData({ pilha_id: "" }));
     expect(result).toEqual({ ok: false, error: "Pilha não identificada." });

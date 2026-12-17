@@ -109,7 +109,7 @@ describe("useRascunho", () => {
     gravarRascunho({ ...CTX, userId: "u-beto" }, "nc", null, { titulo: "do Beto" });
     expect(monta({ valores: { titulo: "" } }).result.current.aviso).toBeNull();
     window.localStorage.clear();
-    gravarRascunho(CTX, "nc", null, { titulo: "velho" }, Date.now() - 25 * 3600_000);
+    gravarRascunho(CTX, "nc", null, { titulo: "velho" }, Date.now() - 72 * 3600_000); // validade nova: fim do dia seguinte (72 h atrás vence em qualquer hora do dia)
     expect(monta({ valores: { titulo: "" } }).result.current.aviso).toBeNull();
   });
 

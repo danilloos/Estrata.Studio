@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   RASCUNHO_VERSAO,
-  VALIDADE_RASCUNHO_MS,
   apagarRascunho,
   apagarRascunhosDoUsuario,
   chaveRascunho,
@@ -11,6 +10,7 @@ import {
   type ContextoRascunho,
 } from "../armazenamento";
 import { createMemoryStore, limparAoExpirarSessao } from "@/lib/offline/db";
+import { fimDaValidade } from "../validade";
 
 const ANA: ContextoRascunho = { userId: "u-ana", clienteId: "c-1", obraId: "o-1" };
 const BETO: ContextoRascunho = { userId: "u-beto", clienteId: "c-1", obraId: "o-1" };
@@ -52,26 +52,28 @@ describe("armazenamento do rascunho", () => {
     expect(lerRascunho(ANA, "dosagem", null, T0)).toBeNull();
   });
 
-  it("vence 24 h depois do último salvamento e a leitura apaga o vencido", () => {
+  // Regra nova (decisão do dono): vale até o fim do dia seguinte ao do último salvamento (validade.test.ts).
+  it("vence no fim do dia seguinte ao último salvamento e a leitura apaga o vencido", () => {
     gravarRascunho(ANA, "nc", null, { titulo: "a" }, T0);
-    expect(lerRascunho(ANA, "nc", null, T0 + VALIDADE_RASCUNHO_MS - 1)).not.toBeNull();
-    expect(lerRascunho(ANA, "nc", null, T0 + VALIDADE_RASCUNHO_MS + 1)).toBeNull();
+    expect(lerRascunho(ANA, "nc", null, fimDaValidade(T0) - 1)).not.toBeNull();
+    expect(lerRascunho(ANA, "nc", null, fimDaValidade(T0))).toBeNull();
     expect(window.localStorage.length).toBe(0);
   });
 
   it("salvar de novo renova a validade (conta do último salvamento)", () => {
     gravarRascunho(ANA, "nc", null, { titulo: "a" }, T0);
     gravarRascunho(ANA, "nc", null, { titulo: "ab" }, T0 + 20 * 3600_000);
-    expect(lerRascunho(ANA, "nc", null, T0 + 30 * 3600_000)?.valores).toEqual({ titulo: "ab" });
+    expect(lerRascunho(ANA, "nc", null, fimDaValidade(T0) + 3600_000)?.valores).toEqual({ titulo: "ab" });
   });
 
   it("a varredura apaga os vencidos de QUALQUER usuário e mantém os válidos", () => {
     gravarRascunho(ANA, "nc", null, { titulo: "velho" }, T0);
     gravarRascunho(BETO, "nc", null, { titulo: "novo" }, T0 + 20 * 3600_000);
-    const apagados = varrerRascunhosVencidos(T0 + VALIDADE_RASCUNHO_MS + 1000);
+    const depois = fimDaValidade(T0) + 1000;
+    const apagados = varrerRascunhosVencidos(depois);
     expect(apagados).toBe(1);
-    expect(lerRascunho(ANA, "nc", null, T0 + VALIDADE_RASCUNHO_MS + 1000)).toBeNull();
-    expect(lerRascunho(BETO, "nc", null, T0 + VALIDADE_RASCUNHO_MS + 1000)?.valores).toEqual({ titulo: "novo" });
+    expect(lerRascunho(ANA, "nc", null, depois)).toBeNull();
+    expect(lerRascunho(BETO, "nc", null, depois)?.valores).toEqual({ titulo: "novo" });
   });
 
   it("a varredura apaga rascunho de formato antigo ou corrompido e não toca outras chaves", () => {
