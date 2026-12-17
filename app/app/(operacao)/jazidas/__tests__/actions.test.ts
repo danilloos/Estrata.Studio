@@ -178,4 +178,24 @@ describe("anexarPontoFotoAction", () => {
     expect(result.ok).toBe(true);
     expect(attachPontoFotoMock).toHaveBeenCalledTimes(1);
   });
+
+  it("envio único: leva o identificador até a gravação; sem ele ou fora do formato segue sem", async () => {
+    const ENVIO = "9b1f6c1e-3c2a-4d57-8a77-2f0c6f5a1e11";
+    attachPontoFotoMock.mockResolvedValue({ id: ENVIO });
+    const jpeg = () =>
+      new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0])], "foto.jpg", { type: "image/jpeg" });
+    const comEnvio = (v: string | null) => {
+      const fd = fdWith(jpeg());
+      if (v !== null) fd.set("envio_id", v);
+      return fd;
+    };
+    await anexarPontoFotoAction(null, comEnvio(ENVIO));
+    await anexarPontoFotoAction(null, comEnvio(ENVIO));
+    await anexarPontoFotoAction(null, comEnvio("nao-e-uuid"));
+    await anexarPontoFotoAction(null, comEnvio(null));
+    expect(attachPontoFotoMock).toHaveBeenNthCalledWith(1, expect.objectContaining({ envioId: ENVIO }));
+    expect(attachPontoFotoMock).toHaveBeenNthCalledWith(2, expect.objectContaining({ envioId: ENVIO }));
+    expect(attachPontoFotoMock).toHaveBeenNthCalledWith(3, expect.objectContaining({ envioId: undefined }));
+    expect(attachPontoFotoMock).toHaveBeenNthCalledWith(4, expect.objectContaining({ envioId: undefined }));
+  });
 });

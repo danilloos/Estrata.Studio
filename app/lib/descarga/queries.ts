@@ -14,6 +14,7 @@ import {
   isDescargaLocalizacao,
   isDescargaStatus,
   type DescargaConferenciaDecisao,
+  type AplicacaoPendenteDecisao,
   type DescargaLocalizacao,
   type DescargaStatus,
 } from "./status";
@@ -265,9 +266,27 @@ async function rpcSimples(nome: string, args: Record<string, unknown>, msgs: Men
 const MSG_FECHAR: MensagensErroBanco = {
   periodo_nao_aberto: MSG_PERIODO_NAO_ABERTO,
   checagem: "Não dá para fechar: a aplicação já está fechada, não tem descarga válida ou a área não foi informada.",
-  rls: "Você não tem permissão para fechar esta aplicação (apontador, gestor ou administrador).",
+  rls: "Você não tem permissão para fechar esta aplicação (quem a abriu, o gestor ou o administrador).",
   sessao: MSG_SESSAO,
   padrao: "Falha ao fechar a aplicação.",
+};
+/** 0204 (P5): reabrir com justificativa. 23P01 = o criador já tem outra aplicação aberta no mesmo trecho, camada e faixas. */
+const MSG_REABRIR: MensagensErroBanco = {
+  periodo_nao_aberto: MSG_PERIODO_NAO_ABERTO,
+  checagem: "Não dá para reabrir: a aplicação não está fechada, não veio da descarga ou falta a justificativa.",
+  exclusao:
+    "Não dá para reabrir: quem abriu esta aplicação já tem outra aberta no mesmo trecho e camada com as mesmas faixas. Feche a outra antes.",
+  rls: "Só o gestor ou o administrador reabre a aplicação fechada.",
+  sessao: MSG_SESSAO,
+  padrao: "Falha ao reabrir a aplicação.",
+};
+const MSG_PENDENTE: MensagensErroBanco = {
+  periodo_nao_aberto: MSG_PERIODO_NAO_ABERTO,
+  checagem: "Não dá para decidir: este cadastro já foi decidido ou falta a justificativa.",
+  duplicado: "Esta aplicação já existe. Descarte o cadastro enviado.",
+  rls: "Só o gestor ou o administrador decide o cadastro manual enviado pelo campo.",
+  sessao: MSG_SESSAO,
+  padrao: "Falha ao decidir o cadastro.",
 };
 const MSG_LIGAR: MensagensErroBanco = {
   checagem: "Não dá para ligar: a carga não é desta obra, está retida/cancelada, já foi descarregada, ou a descarga não está esperando carga.",
@@ -280,6 +299,23 @@ const MSG_LIGAR: MensagensErroBanco = {
 /** 6b (DECISÃO-91): fecha a aplicação do dia com a área; fechada não recebe descarga. */
 export async function fecharAplicacao(aplicacaoId: string, areaM2: number): Promise<Resultado> {
   return rpcSimples("fechar_aplicacao_descarga", { p_aplicacao: aplicacaoId, p_area_m2: areaM2 }, MSG_FECHAR);
+}
+
+/** 0204 (P5): o gestor ou o administrador reabre a aplicação fechada; a justificativa vai para a trilha de auditoria. */
+export async function reabrirAplicacao(aplicacaoId: string, justificativa: string): Promise<Resultado> {
+  return rpcSimples("reabrir_aplicacao", { p_aplicacao: aplicacaoId, p_justificativa: justificativa }, MSG_REABRIR);
+}
+
+/** 0204 (fatia 6): o gestor aceita ou descarta o cadastro manual enviado por quem não cadastra direto. */
+export async function resolverAplicacaoPendente(id: string, decisao: AplicacaoPendenteDecisao, justificativa: string): Promise<Resultado> {
+  return rpcSimples("resolver_aplicacao_pendente", { p_id: id, p_decisao: decisao, p_justificativa: justificativa }, MSG_PENDENTE);
+}
+
+/** Obra do cadastro pendente (para a permissão da action); nulo = não visível. */
+export async function obraDaAplicacaoPendente(id: string): Promise<string | null> {
+  const supabase = await createServerClient();
+  const { data } = await supabase.from("aplicacao_pendente").select("obra_id").eq("id", id).maybeSingle();
+  return (data as { obra_id?: string } | null)?.obra_id ?? null;
 }
 
 /** 6b: liga a descarga "carga não encontrada" à carga certa; devolve o status resultante (pode virar recusada). */
@@ -575,4 +611,121 @@ export async function getDescarga(id: string): Promise<DescargaDetalhe | null> {
     ncLocalizacaoId: r.nc_localizacao_id,
     fotos: { termometro, descarga, retorno },
   };
+}
+
+// ---------------------------------------------------------------------------- 0204: cargas recusadas e cadastros pendentes
+
+/**
+ * P7 (dono): carga recusada na pista aparece na tela da aplicação SÓ para leitura, com o motivo e SEM somar tonelada.
+ * A linha da recusada não tem `aplicacao_id`, então a leitura é derivada: mesma obra, mesma rodovia, km dentro do trecho,
+ * faixa entre as da aplicação (se ela tem faixas) e chegada no dia da aplicação (dia de Brasília).
+ */
+export interface CargaRecusadaDaAplicacao {
+  id: string;
+  codigo: string;
+  dataHora: string;
+  km: number;
+  faixa: string;
+  temperaturaC: number;
+  faixaChegada: { min: number; max: number } | null;
+  observacao: string | null;
+}
+
+export async function listCargasRecusadasDaAplicacao(a: {
+  obraId: string;
+  rodovia: string;
+  kmInicial: number;
+  kmFinal: number;
+  faixas: readonly string[];
+  dia: string;
+}): Promise<CargaRecusadaDaAplicacao[]> {
+  const inicio = new Date(`${a.dia}T00:00:00-03:00`);
+  if (Number.isNaN(inicio.getTime())) return [];
+  const fim = new Date(inicio.getTime() + 24 * 3600 * 1000);
+  const supabase = await createServerClient();
+  let q = supabase
+    .from("descarga_carga")
+    .select("id, codigo, data_hora, km, faixa, temperatura_c, temperatura_min_c, temperatura_max_c, recusa_observacao")
+    .eq("obra_id", a.obraId)
+    .eq("status", "recusada_pista")
+    .eq("rodovia", a.rodovia)
+    .gte("km", a.kmInicial)
+    .lte("km", a.kmFinal)
+    .gte("data_hora", inicio.toISOString())
+    .lt("data_hora", fim.toISOString());
+  if (a.faixas.length > 0) q = q.in("faixa", [...a.faixas]);
+  const { data, error } = await q.order("data_hora");
+  if (error) {
+    logger.warn({ err: error }, "[descarga.listCargasRecusadasDaAplicacao]");
+    return [];
+  }
+  type Bruta = {
+    id: string; codigo: string; data_hora: string; km: number | string; faixa: string; temperatura_c: number | string;
+    temperatura_min_c: number | string | null; temperatura_max_c: number | string | null; recusa_observacao: string | null;
+  };
+  return ((data ?? []) as Bruta[]).map((r) => {
+    const min = numOuNulo(r.temperatura_min_c);
+    const max = numOuNulo(r.temperatura_max_c);
+    return {
+      id: r.id,
+      codigo: r.codigo,
+      dataHora: r.data_hora,
+      km: Number(r.km),
+      faixa: r.faixa,
+      temperaturaC: Number(r.temperatura_c),
+      faixaChegada: min === null || max === null ? null : { min, max },
+      observacao: r.recusa_observacao,
+    };
+  });
+}
+
+/** Fatia 6: cadastro manual enviado por quem não cadastra direto, esperando a decisão do gestor (RLS: o gestor vê todos da obra; o autor, os seus). */
+export interface AplicacaoPendente {
+  id: string;
+  criadoPor: string;
+  criadoEm: string;
+  status: "pendente" | "aceita" | "descartada";
+  justificativa: string | null;
+  rodovia: string | null;
+  kmInicial: number | null;
+  kmFinal: number | null;
+  dataAplicacao: string | null;
+  motivo: string | null;
+  espessuraMm: number | null;
+  areaM2: number | null;
+  quantidadeT: number | null;
+}
+
+type PendenteBruto = {
+  id: string; criado_por: string; criado_em: string; status: AplicacaoPendente["status"]; justificativa: string | null;
+  payload: { trecho?: Record<string, unknown>; aplicacao?: Record<string, unknown> } | null;
+};
+
+const numOuNuloAny = (v: unknown): number | null => (v === null || v === undefined || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
+const textoOuNulo = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
+
+export async function listAplicacoesPendentes(obraId: string, soAbertas: boolean): Promise<AplicacaoPendente[]> {
+  const supabase = await createServerClient();
+  let q = supabase.from("aplicacao_pendente").select("id, criado_por, criado_em, status, justificativa, payload").eq("obra_id", obraId);
+  if (soAbertas) q = q.eq("status", "pendente");
+  const { data, error } = await q.order("criado_em", { ascending: false }).limit(100);
+  if (error) {
+    logger.warn({ err: error }, "[descarga.listAplicacoesPendentes]");
+    return [];
+  }
+  return ((data ?? []) as PendenteBruto[]).map((r) => ({
+    id: r.id,
+    criadoPor: r.criado_por,
+    criadoEm: r.criado_em,
+    status: r.status,
+    justificativa: r.justificativa,
+    rodovia: textoOuNulo(r.payload?.trecho?.rodovia),
+    kmInicial: numOuNuloAny(r.payload?.trecho?.km_inicial),
+    kmFinal: numOuNuloAny(r.payload?.trecho?.km_final),
+    dataAplicacao: textoOuNulo(r.payload?.aplicacao?.data_aplicacao),
+    motivo: textoOuNulo(r.payload?.aplicacao?.motivo_aplicacao),
+    espessuraMm: numOuNuloAny(r.payload?.aplicacao?.espessura_mm),
+    areaM2: numOuNuloAny(r.payload?.aplicacao?.area_m2),
+    quantidadeT: numOuNuloAny(r.payload?.aplicacao?.quantidade_t),
+  }));
 }

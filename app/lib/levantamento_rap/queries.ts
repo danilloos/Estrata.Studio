@@ -63,11 +63,14 @@ export async function attachLevantamentoFoto(params: {
   levantamentoId: string;
   obraId: string;
   file: File;
+  /** Identificador do envio (gerado no aparelho). O segundo envio igual devolve o mesmo anexo. */
+  envioId?: string;
 }): Promise<{ id?: string; error?: string }> {
   return attachFoto({
     entidadeTipo: "levantamento_rap",
     entidadeId: params.levantamentoId,
     obraId: params.obraId,
     file: params.file,
+    envioId: params.envioId,
   });
 }

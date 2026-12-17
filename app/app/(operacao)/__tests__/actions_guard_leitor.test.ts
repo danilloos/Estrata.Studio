@@ -41,15 +41,14 @@ const LEITURA: Record<string, Record<string, string>> = {
  * quem o dono quis liberar). Lista fechada, uma entrada por action, sempre com o motivo. A guarda confere que a action
  * existe, que a função existe em `lib/auth.ts` e que a action a chama; nada de regex frouxo.
  * Prova da equivalência (leitor recusado, papéis liberados): `aplicacoes/__tests__/actions_registrar.test.ts`
- * (action), `lib/__tests__/registrar_aplicacao_paridade_sql.test.ts` e `auth_pode_registrar_aplicacao.test.ts`
- * (função) e os casos C766 a C772 da suíte de acesso do banco.
+ * (action) e `lib/__tests__/auth_pode_gerir_aplicacao.test.ts` (função) e os casos C1001 a C1003 da suíte de acesso do banco.
  */
 const EQUIVALENTE: Record<string, Record<string, { funcao: string; motivo: string }>> = {
   "aplicacoes/actions.ts": {
     createAplicacaoAction: {
-      funcao: "podeRegistrarAplicacao",
+      funcao: "podeGerirAplicacao",
       motivo:
-        "decisão do dono (0187): apontador e fiscal da usina também registram aplicação; leitor não. `podeEscrever` os barraria",
+        "decisão do dono (0204): cadastro manual só do gestor e do administrador; apontador, fiscal, operador e leitor não. `podeEscrever` deixaria o operador passar",
     },
     anexarFotoAction: {
       funcao: "podeAnexarFotoAplicacao",

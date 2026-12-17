@@ -11,9 +11,18 @@ const { q, auth, avisos } = vi.hoisted(() => ({
     obraDaDescarga: vi.fn(),
     obraDaAplicacao: vi.fn(),
     fecharAplicacao: vi.fn(),
+    reabrirAplicacao: vi.fn(),
+    resolverAplicacaoPendente: vi.fn(),
+    obraDaAplicacaoPendente: vi.fn(),
     ligarDescargaCarga: vi.fn(),
   },
-  auth: { podeApontar: vi.fn(), podeConferirDescarga: vi.fn(), requireUser: vi.fn() },
+  auth: {
+    podeApontar: vi.fn(),
+    podeConferirDescarga: vi.fn(),
+    podeFecharAplicacao: vi.fn(),
+    podeGerirAplicacao: vi.fn(),
+    requireUser: vi.fn(),
+  },
   avisos: { agendarAvisosNc: vi.fn() },
 }));
 vi.mock("../queries", () => q);
@@ -30,7 +39,9 @@ import {
   encerrarRecusaAction,
   fecharAplicacaoAction,
   ligarCargaAction,
+  reabrirAplicacaoAction,
   registrarDescargaAction,
+  resolverAplicacaoPendenteAction,
   resolverDescargaAction,
 } from "../actions";
 
@@ -62,6 +73,8 @@ beforeEach(() => {
   auth.requireUser.mockResolvedValue({ id: "u" });
   auth.podeApontar.mockResolvedValue(true);
   auth.podeConferirDescarga.mockResolvedValue(true);
+  auth.podeFecharAplicacao.mockResolvedValue(true);
+  auth.podeGerirAplicacao.mockResolvedValue(true);
 });
 
 describe("registrarDescargaAction", () => {
@@ -113,27 +126,59 @@ describe("consultarCargaAction", () => {
 });
 
 describe("6b: fechar aplicação e ligar à carga", () => {
-  it("fechar: permissão pela obra DA APLICAÇÃO com podeApontar; área por comprimento × largura", async () => {
-    q.obraDaAplicacao.mockResolvedValue(OBRA);
+  it("fechar (0204, P6): permissão por podeFecharAplicacao(aplicação); área por comprimento × largura", async () => {
     q.fecharAplicacao.mockResolvedValue({ ok: true });
     const fd = new FormData();
     fd.set("aplicacao_id", DADOS.aplicacao_id);
     fd.set("comprimento_m", "100");
     fd.set("largura_m", "3,5");
     expect(await fecharAplicacaoAction(null, fd)).toEqual({ ok: true });
-    expect(auth.podeApontar).toHaveBeenCalledWith(OBRA);
+    expect(auth.podeFecharAplicacao).toHaveBeenCalledWith(DADOS.aplicacao_id);
+    expect(auth.podeApontar).not.toHaveBeenCalled();
     expect(q.fecharAplicacao).toHaveBeenCalledWith(DADOS.aplicacao_id, 350);
   });
 
   it("fechar sem área nem medidas = erro de campo; sem permissão não chama", async () => {
-    q.obraDaAplicacao.mockResolvedValue(OBRA);
     const fd = new FormData();
     fd.set("aplicacao_id", DADOS.aplicacao_id);
     expect(await fecharAplicacaoAction(null, fd)).toMatchObject({ ok: false, fieldErrors: { area_m2: expect.any(String) } });
-    auth.podeApontar.mockResolvedValue(false);
+    auth.podeFecharAplicacao.mockResolvedValue(false);
     fd.set("area_m2", "100");
-    expect(await fecharAplicacaoAction(null, fd)).toMatchObject({ ok: false });
+    expect(await fecharAplicacaoAction(null, fd)).toMatchObject({ ok: false, error: expect.stringMatching(/abriu/i) });
     expect(q.fecharAplicacao).not.toHaveBeenCalled();
+  });
+
+  it("reabrir (0204, P5): só quem gere a aplicação, com justificativa obrigatória", async () => {
+    q.obraDaAplicacao.mockResolvedValue(OBRA);
+    q.reabrirAplicacao.mockResolvedValue({ ok: true });
+    const fd = new FormData();
+    fd.set("aplicacao_id", DADOS.aplicacao_id);
+    expect(await reabrirAplicacaoAction(null, fd)).toMatchObject({ ok: false, fieldErrors: { justificativa: expect.any(String) } });
+    fd.set("justificativa", "  Área medida errada  ");
+    expect(await reabrirAplicacaoAction(null, fd)).toEqual({ ok: true });
+    expect(auth.podeGerirAplicacao).toHaveBeenCalledWith(OBRA);
+    expect(q.reabrirAplicacao).toHaveBeenCalledWith(DADOS.aplicacao_id, "Área medida errada");
+    q.reabrirAplicacao.mockClear();
+    auth.podeGerirAplicacao.mockResolvedValue(false);
+    expect(await reabrirAplicacaoAction(null, fd)).toMatchObject({ ok: false, error: expect.stringMatching(/gestor/i) });
+    expect(q.reabrirAplicacao).not.toHaveBeenCalled();
+  });
+
+  it("decidir cadastro manual pendente (0204): só podeGerirAplicacao da obra; decisão e justificativa obrigatórias", async () => {
+    q.resolverAplicacaoPendente.mockResolvedValue({ ok: true });
+    q.obraDaAplicacaoPendente.mockResolvedValue(OBRA);
+    const fd = new FormData();
+    fd.set("pendente_id", DADOS.aplicacao_id);
+    fd.set("decisao", "aceitar");
+    expect(await resolverAplicacaoPendenteAction(null, fd)).toMatchObject({ ok: false, fieldErrors: { justificativa: expect.any(String) } });
+    fd.set("justificativa", "Conferi com a obra");
+    expect(await resolverAplicacaoPendenteAction(null, fd)).toEqual({ ok: true });
+    expect(auth.podeGerirAplicacao).toHaveBeenCalledWith(OBRA);
+    expect(q.resolverAplicacaoPendente).toHaveBeenCalledWith(DADOS.aplicacao_id, "aceitar", "Conferi com a obra");
+    q.resolverAplicacaoPendente.mockClear();
+    auth.podeGerirAplicacao.mockResolvedValue(false);
+    expect(await resolverAplicacaoPendenteAction(null, fd)).toMatchObject({ ok: false });
+    expect(q.resolverAplicacaoPendente).not.toHaveBeenCalled();
   });
 
   it("ligar: só com podeConferirDescarga da obra da descarga", async () => {

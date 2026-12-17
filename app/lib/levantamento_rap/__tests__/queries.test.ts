@@ -136,4 +136,37 @@ describe("fotos (wrappers sobre lib/anexo/queries)", () => {
     });
     expect(result.id).toBe("anexo-1");
   });
+
+  it("envio único: o mesmo identificador duas vezes grava uma linha e um arquivo só", async () => {
+    const ENVIO = "9b1f6c1e-3c2a-4d57-8a77-2f0c6f5a1e11";
+    const gravados = new Map<string, Record<string, unknown>>();
+    const upload = vi.fn().mockResolvedValue({ error: null });
+    const insert = vi.fn((row: Record<string, unknown>) => {
+      const id = String(row.id ?? `auto-${gravados.size}`);
+      gravados.set(id, row);
+      return { select: () => ({ single: () => Promise.resolve({ data: { id }, error: null }) }) };
+    });
+    const select = () => {
+      const filtros: Record<string, unknown> = {};
+      const cadeia = {
+        eq: (c: string, v: unknown) => ((filtros[c] = v), cadeia),
+        maybeSingle: () =>
+          Promise.resolve({ data: gravados.has(String(filtros.id)) ? { id: filtros.id } : null, error: null }),
+      };
+      return cadeia;
+    };
+    const base = buildSupabase({ app_user: { data: { tenant_id: TENANT_ID }, error: null } });
+    supabaseMock = {
+      ...base,
+      storage: { from: () => ({ upload }) },
+      from: (table: string) => (table === "anexo" ? { insert, select } : base.from(table)),
+    } as unknown as ReturnType<typeof buildSupabase>;
+    const file = new File(["fake"], "foto.jpg", { type: "image/jpeg" });
+    const a = await attachLevantamentoFoto({ levantamentoId: "levant-1", obraId: OBRA_ID, file, envioId: ENVIO });
+    const b = await attachLevantamentoFoto({ levantamentoId: "levant-1", obraId: OBRA_ID, file, envioId: ENVIO });
+    expect(a).toEqual({ id: ENVIO });
+    expect(b).toEqual({ id: ENVIO });
+    expect(gravados.size).toBe(1);
+    expect(upload).toHaveBeenCalledTimes(1);
+  });
 });

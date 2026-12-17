@@ -4,8 +4,11 @@ import {
   getAplicacaoById,
   listAplicacaoFotos,
 } from "@/lib/trecho/aplicacao/queries";
-import { podeAnexarFotoAplicacao, podeVerLotes, SO_QUEM_REGISTROU_FOTOS } from "@/lib/auth";
-import { formatDate } from "@/lib/domain/format";
+import { podeAnexarFotoAplicacao, podeGerirAplicacao, podeVerLotes, SO_QUEM_REGISTROU_FOTOS } from "@/lib/auth";
+import { listCargasRecusadasDaAplicacao } from "@/lib/descarga/queries";
+import { formatDate, formatTimestamp, FUSO_PADRAO } from "@/lib/domain/format";
+import { ReabrirAplicacao } from "./ReabrirAplicacao";
+import { CargasRecusadasDaAplicacao } from "./CargasRecusadasDaAplicacao";
 import { AREA_EM_ABERTO } from "@/lib/trecho/format";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import {
@@ -33,6 +36,20 @@ export default async function AplicacaoDetalhePage(
   const fotos = await listAplicacaoFotos(aplicacao.id);
   const verLote = await podeVerLotes();
   const podeAnexar = await podeAnexarFotoAplicacao(aplicacao.id);
+  // 0204 (P5): reabrir é do gestor e do administrador (mesma função da action); só vale para a fechada que veio da descarga.
+  const podeReabrir = aplicacao.por_descarga && aplicacao.fechada_em !== null && (await podeGerirAplicacao(aplicacao.obra_id));
+  // 0204 (P7): cargas recusadas na pista, só leitura (derivadas por trecho, faixa e dia: a linha da recusada não tem aplicação).
+  const recusadas =
+    aplicacao.por_descarga && aplicacao.trecho
+      ? await listCargasRecusadasDaAplicacao({
+          obraId: aplicacao.obra_id,
+          rodovia: aplicacao.trecho.rodovia,
+          kmInicial: aplicacao.trecho.km_inicial,
+          kmFinal: aplicacao.trecho.km_final,
+          faixas: aplicacao.faixas,
+          dia: aplicacao.data_aplicacao,
+        })
+      : [];
 
   const km =
     aplicacao.trecho != null
@@ -161,6 +178,17 @@ export default async function AplicacaoDetalhePage(
           )}
         </dl>
       </section>
+
+      {aplicacao.reaberta_em && (
+        <p className="rounded-lg border border-subtle bg-paper p-3 text-app-body" data-testid="aplicacao-reaberta">
+          Reaberta em {formatTimestamp(aplicacao.reaberta_em, FUSO_PADRAO)}
+          {aplicacao.justificativa_reabertura ? `. Justificativa: ${aplicacao.justificativa_reabertura}` : "."}
+          {aplicacao.fechada_em === null ? " Aguarda o apontador corrigir e fechar de novo." : ""}
+        </p>
+      )}
+      {podeReabrir && <ReabrirAplicacao aplicacaoId={aplicacao.id} />}
+
+      <CargasRecusadasDaAplicacao cargas={recusadas} />
 
       <FotosCampoPanel
         entidadeId={aplicacao.id}

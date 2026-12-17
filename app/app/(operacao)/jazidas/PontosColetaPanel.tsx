@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { uuid } from "@/lib/offline/queue";
 import { useRouter } from "next/navigation";
 import { avisarSeSessaoExpirada } from "@/lib/session-timeout";
 import clsx from "clsx";
@@ -144,6 +145,8 @@ export function PontosColetaPanel({
   // --- fotos do ponto selecionado ---
   const [fotoPendente, setFotoPendente] = useState(false);
   const [fotoErro, setFotoErro] = useState<string | null>(null);
+  // Um identificador de envio por arquivo escolhido: toque duplo ou reenvio do mesmo arquivo grava uma foto só.
+  const enviosRef = useRef(new WeakMap<File, string>());
 
   async function enviarFotos(files: File[]) {
     if (!selected || files.length === 0) return;
@@ -155,6 +158,12 @@ export function PontosColetaPanel({
         fd.set("ponto_coleta_id", selected.id);
         fd.set("jazida_id", jazidaId);
         fd.set("foto", file);
+        let envio = enviosRef.current.get(file);
+        if (!envio) {
+          envio = uuid();
+          enviosRef.current.set(file, envio);
+        }
+        fd.set("envio_id", envio);
         const result: AnexarPontoFotoState = await anexarPontoFotoAction(null, fd);
         if (!result?.ok) {
           setFotoErro(result?.error ?? "Falha no upload.");
