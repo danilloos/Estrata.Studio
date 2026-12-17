@@ -20,7 +20,7 @@ const valores = {
   km_final: 2,
   sentido: "crescente",
   pista: "principal",
-  faixa: "faixa_a",
+  faixa: "faixa_1",
   latitude: -23,
   longitude: -46,
   data_aplicacao: "2026-11-10",

@@ -42,6 +42,9 @@ import {
 } from "./actions";
 import { FieldGroup } from "@/components/ui/FieldGroup";
 import { mensagemDeCampo } from "@/lib/form/field-errors";
+import { AvisoRascunho } from "@/components/rascunho/RascunhoUi";
+import { CAMPOS_ENSAIO_CAMPO, sanearEnsaioCampo } from "@/lib/rascunho/formularios";
+import { useRascunho } from "@/lib/rascunho/useRascunho";
 
 /**
  * EnsaioCampoFormPanel (T-30)
@@ -73,7 +76,7 @@ const BASE_DEFAULTS: EnsaioCampoFormValues = {
   km_final: 0,
   sentido: "crescente",
   pista: "principal",
-  faixa: "faixa_a",
+  faixa: "faixa_1",
   latitude: 0,
   longitude: 0,
   tipo_ensaio: "densidade_in_situ",
@@ -110,6 +113,7 @@ export function EnsaioCampoFormPanel({
     handleSubmit,
     reset,
     watch,
+    getValues,
     setValue,
     control,
     formState: { errors },
@@ -128,6 +132,13 @@ export function EnsaioCampoFormPanel({
   const pista = watch("pista");
   const faixa = watch("faixa");
   const tipoEnsaio = watch("tipo_ensaio");
+
+  // Rascunho automático (só no aparelho; sem localização). Envio com sucesso (ou na fila) apaga.
+  const rascunho = useRascunho({ form: "ensaio_campo", alvo: null, ativo: true, valores: watch(), campos: CAMPOS_ENSAIO_CAMPO });
+  function continuarRascunho() {
+    const g = rascunho.continuar();
+    if (g) reset({ ...getValues(), ...sanearEnsaioCampo(g, { aplicacoes: aplicacoes.map((a) => a.id) }) } as unknown as EnsaioCampoFormValues);
+  }
 
   const onSubmit = handleSubmit((values) => {
     const fd = new FormData();
@@ -180,6 +191,7 @@ export function EnsaioCampoFormPanel({
           if (queued) {
             setState(null);
             setQueuedOffline(true);
+            rascunho.apagar();
             reset(BASE_DEFAULTS);
             return;
           }
@@ -191,6 +203,7 @@ export function EnsaioCampoFormPanel({
           setState(result);
           setQueuedOffline(false);
           if (result?.ok) {
+            rascunho.apagar();
             reset(BASE_DEFAULTS);
           }
         } catch (err) {
@@ -200,6 +213,7 @@ export function EnsaioCampoFormPanel({
             if (queued) {
               setState(null);
               setQueuedOffline(true);
+              rascunho.apagar();
               reset(BASE_DEFAULTS);
               return;
             }
@@ -241,6 +255,7 @@ ctaLabel="+ Novo ensaio de campo"
       data-testid="ensaio-campo-form-panel"
     >
       <form onSubmit={onSubmit} noValidate className="space-y-4 pt-3">
+        {rascunho.aviso && <AvisoRascunho salvoEm={rascunho.aviso.salvoEm} aoContinuar={continuarRascunho} aoDescartar={rascunho.descartarAviso} />}
         {serverError && (
           <div
             role="alert"

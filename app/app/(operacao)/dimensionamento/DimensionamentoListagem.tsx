@@ -4,7 +4,7 @@
 
 import Link from "next/link";
 import type { PavimentoDimensionamentoListRow } from "@/lib/pavimento/schema";
-import { TRECHO_PISTA_LABEL, TRECHO_FAIXA_LABEL } from "@/lib/trecho/status";
+import { TRECHO_PISTA_LABEL, rotuloFaixa } from "@/lib/trecho/status";
 import { formatDate } from "@/lib/domain/format";
 
 export interface DimensionamentoListagemProps {
@@ -48,7 +48,7 @@ export function DimensionamentoListagem({ rows }: DimensionamentoListagemProps) 
                 {!r.ativo && <span className="ml-2 text-app-label text-lichen">(inativo)</span>}
               </td>
               <td className="px-4 py-3 text-forest-ink">
-                {TRECHO_PISTA_LABEL[r.pista]} · {TRECHO_FAIXA_LABEL[r.faixa]}
+                {TRECHO_PISTA_LABEL[r.pista]} · {rotuloFaixa(r.faixa)}
               </td>
               <td className="px-4 py-3 text-forest-ink font-mono">{r.numero_n.toLocaleString("pt-BR")}</td>
               <td className="px-4 py-3 text-forest-ink">{r.numero_referencia}</td>

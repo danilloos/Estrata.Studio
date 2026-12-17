@@ -119,37 +119,67 @@ export function isTrechoPista(value: string): value is TrechoPista {
 // ----------------------------------------------------------------------------
 
 export type TrechoFaixa =
-  | "faixa_a"
-  | "faixa_b"
-  | "faixa_c"
+  | "faixa_1"
+  | "faixa_2"
+  | "faixa_3"
   | "acostamento"
   | "central";
 
 /**
- * Lista canônica — 5 valores.
- *
- * Especificação T-28 verbal menciona "Faixa A, Faixa B, acostamento";
- * adicionamos faixa_c (rodovias de 3 faixas) e central (canteiro central).
+ * Lista canônica — 5 valores. As restrições `trecho_faixa_check`, `saida_carga_faixa_check` e
+ * `descarga_carga_faixa_check` do banco têm a mesma lista (teste de paridade).
  */
 export const TRECHO_FAIXAS: readonly TrechoFaixa[] = [
-  "faixa_a",
-  "faixa_b",
-  "faixa_c",
+  "faixa_1",
+  "faixa_2",
+  "faixa_3",
   "acostamento",
   "central",
 ] as const;
 
 export const TRECHO_FAIXA_LABEL: Readonly<Record<TrechoFaixa, string>> =
   Object.freeze({
-    faixa_a: "Faixa A",
-    faixa_b: "Faixa B",
-    faixa_c: "Faixa C",
+    faixa_1: "Faixa 1",
+    faixa_2: "Faixa 2",
+    faixa_3: "Faixa 3",
     acostamento: "Acostamento",
     central: "Canteiro central",
   });
 
 export function isTrechoFaixa(value: string): value is TrechoFaixa {
   return isOneOf(TRECHO_FAIXAS, value);
+}
+
+/**
+ * Códigos que a lista usava antes de a faixa ser numerada. O banco já não os aceita; a fila offline e a
+ * página antiga em cache ainda podem mandá-los, e o ticket guardado no celular ainda os traz.
+ */
+const FAIXA_CODIGO_ANTIGO: Readonly<Record<string, TrechoFaixa>> = Object.freeze({
+  faixa_a: "faixa_1",
+  faixa_b: "faixa_2",
+  faixa_c: "faixa_3",
+});
+
+/**
+ * Converte o código antigo (`faixa_a/b/c`) no novo (`faixa_1/2/3`) na entrada dos schemas (`z.preprocess`).
+ * O resto segue como veio: o valor desconhecido é recusado pela validação, não aqui.
+ */
+export function normalizarFaixa(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  return FAIXA_CODIGO_ANTIGO[value.trim()] ?? value;
+}
+
+/** A faixa válida (já convertida do código antigo), ou `null` quando não há faixa (trecho pontual) ou o valor é estranho. */
+export function faixaOuNula(value: unknown): TrechoFaixa | null {
+  const v = normalizarFaixa(value);
+  return typeof v === "string" && isTrechoFaixa(v) ? v : null;
+}
+
+/** Rótulo para a tela, o ticket e a estampa; aceita o código antigo. Vazio vira "—"; desconhecido aparece como veio. */
+export function rotuloFaixa(value: string | null | undefined): string {
+  if (!value) return "—";
+  const f = faixaOuNula(value);
+  return f ? TRECHO_FAIXA_LABEL[f] : value;
 }
 
 // ----------------------------------------------------------------------------

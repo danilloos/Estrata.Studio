@@ -79,7 +79,7 @@ Especificação: `docs/cadastro-rodoviario.md`.
 - **D3. Grade cortada em km SNV.** A chave da célula leva o trecho SNV e o km SNV; o km da concessão é calculado por célula.
 - **D4. SNV 202607A congelado.** É a versão dos marcos da malha atual. Versões futuras entram por tabela de equivalência.
 - **D5. Faixa 1 é a mais interna**, e a numeração cresce ao se afastar do eixo. A troca vale em todo o sistema, não só no cadastro.
-- **D6. Migração direta das faixas gravadas:** `faixa_a` → 1, `faixa_b` → 2, `faixa_c` → 3, sem revisão por obra.
+- **D6. Migração direta das faixas gravadas:** `faixa_a` → 1, `faixa_b` → 2, `faixa_c` → 3, sem revisão por obra. Aplicada na migration `0201_faixas_numeradas` com os códigos `faixa_1`, `faixa_2`, `faixa_3`, `acostamento` e `central` (rótulos "Faixa 1", "Faixa 2", "Faixa 3", "Acostamento", "Canteiro central"). O aplicativo ainda converte o código antigo (`faixa_a/b/c`) que um aparelho ou ticket guardado traga. Na `0202`, a aplicação por descarga guarda a lista de faixas (`faixas`), sem dividir a área por faixa: duas faixas em paralelo são duas aplicações, uma passada larga é uma.
 - **D7. Pixel só com atributos:** chave, largura, comprimento e área. Sem polígono gravado, para não inflar o banco (centenas de milhares de pixels por cenário).
 - **D8. Desenho em three.js dentro do MapLibre**, por textura de dados ou malha instanciada.
 - **D9. Polígono sob demanda.** QGIS e exportação geográfica usam polígono calculado por função PostGIS, só do trecho pedido.

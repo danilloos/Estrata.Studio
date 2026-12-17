@@ -1056,6 +1056,55 @@ describe("attachPilhaFoto", () => {
     );
   });
 
+  describe("envio único (0203)", () => {
+    const ENVIO = "9b1f6c1e-3c2a-4d57-8a77-2f0c6f5a1e11";
+    // Banco fictício: guarda o que foi inserido e responde à conferência do envio repetido como o banco responderia.
+    function banco() {
+      const gravados = new Map<string, Record<string, unknown>>();
+      const upload = vi.fn().mockResolvedValue({ error: null });
+      const insert = vi.fn((row: Record<string, unknown>) => {
+        const id = String(row.id ?? `auto-${gravados.size}`);
+        gravados.set(id, row);
+        return { select: () => ({ single: () => Promise.resolve({ data: { id }, error: null }) }) };
+      });
+      const select = () => {
+        const filtros: Record<string, unknown> = {};
+        const cadeia = {
+          eq: (c: string, v: unknown) => ((filtros[c] = v), cadeia),
+          maybeSingle: () => Promise.resolve({ data: gravados.has(String(filtros.id)) ? { id: filtros.id } : null, error: null }),
+        };
+        return cadeia;
+      };
+      supabaseMock = {
+        ...buildSupabase({}),
+        storage: { from: () => ({ upload }) },
+        from: (table: string) => {
+          if (table === "anexo") return { insert, select };
+          if (table === "app_user") return { select: () => makeChain({ data: { tenant_id: "tenant-1" }, error: null }) };
+          return buildSupabase({}).from(table);
+        },
+      } as unknown as ReturnType<typeof buildSupabase>;
+      return { gravados, upload };
+    }
+
+    it("mesmo envio duas vezes: uma linha só, mesmo anexo, um arquivo só", async () => {
+      const { gravados, upload } = banco();
+      const a = await attachPilhaFoto({ pilhaId: "pilha-1", obraId: OBRA_ID, file: FILE, envioId: ENVIO });
+      const b = await attachPilhaFoto({ pilhaId: "pilha-1", obraId: OBRA_ID, file: FILE, envioId: ENVIO });
+      expect(a).toEqual({ id: ENVIO });
+      expect(b).toEqual({ id: ENVIO });
+      expect(gravados.size).toBe(1);
+      expect(upload).toHaveBeenCalledTimes(1);
+    });
+
+    it("envios diferentes: duas linhas", async () => {
+      const { gravados } = banco();
+      await attachPilhaFoto({ pilhaId: "pilha-1", obraId: OBRA_ID, file: FILE, envioId: ENVIO });
+      await attachPilhaFoto({ pilhaId: "pilha-1", obraId: OBRA_ID, file: FILE, envioId: "1c9d3a52-7b6e-4f10-9a21-5d8e0b7c4f33" });
+      expect(gravados.size).toBe(2);
+    });
+  });
+
   it("insert falha → retorna error amigável (foto já subiu)", async () => {
     const upload = vi.fn().mockResolvedValue({ error: null });
     const insert = vi.fn().mockReturnValue({

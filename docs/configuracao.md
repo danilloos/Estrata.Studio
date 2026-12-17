@@ -110,6 +110,8 @@ Observações:
 
 O mapa mostra um aviso ("Mapa indisponível") quando não há estilo configurado nem chave do MapTiler.
 
+**Servidor próprio:** o padrão é o estilo aberto "liberty" do OpenFreeMap (`https://tiles.openfreemap.org/styles/liberty`), sem chave. O `.env.exemplo` traz esse valor; o compose também o usa quando `MAPA_ESTILO_URL` nem existe no `.env`. O navegador de cada usuário precisa de internet até `tiles.openfreemap.org` (a CSP libera esse endereço a partir da variável). Não há satélite. É serviço de terceiro, sem contrato e sem garantia de disponibilidade. A atribuição OpenStreetMap/OpenMapTiles aparece no mapa. Para usar a chave do MapTiler: deixe `MAPA_ESTILO_URL=` vazio, preencha `NEXT_PUBLIC_MAPTILER_KEY` e reconstrua a imagem. A instalação hospedada (chave do MapTiler) não muda.
+
 | Variável | Obrigatória | Lida em | Padrão e efeito se faltar | Exemplo |
 |---|---|---|---|---|
 | `MAPA_ESTILO_URL` | Não | Execução | Endereço do estilo (`style.json`) de um servidor de mapas. Vence a chave do MapTiler quando as duas existem. O servidor entrega o valor ao navegador a cada página; o host entra na CSP. Só `http` e `https`. O **navegador de cada usuário** busca o estilo (e as peças do mapa que ele indica) direto desse servidor: o computador do usuário precisa de acesso a ele, mesmo numa rede local. | `https://mapas.exemplo.com.br/estilo.json` |

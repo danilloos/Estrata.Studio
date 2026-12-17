@@ -22,6 +22,7 @@ const ETIQUETAS: Array<[string, string]> = [
   ["../(concessao)/sondagens/[id]/page.tsx", "/sondagens"],
   ["sondagens/importar/page.tsx", "/sondagens"],
   ["sondagens/perfil/page.tsx", "/sondagens"],
+  ["../(concessao)/cadastro/page.tsx", "/cadastro"],
   ["jazidas/page.tsx", "/jazidas"],
   ["jazidas/[id]/page.tsx", "/jazidas"],
   ["nc/page.tsx", "/nc"],

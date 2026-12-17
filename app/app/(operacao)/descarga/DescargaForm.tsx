@@ -14,12 +14,14 @@ import type { TermometroOpcao } from "@/lib/carga/queries";
 import type { LogoEstampa } from "@/lib/domain/carga/estampa";
 import { dataHoraDaDescarga, horaDescargaNoFuturo, linhasEstampaDescarga, situacaoTemperatura } from "@/lib/domain/carga/descarga";
 import { kmDentroDoTrecho } from "@/lib/domain/carga/destino";
+import { avisosSobreposicao, candidatasPorFaixa, faixasEmComum, unirFaixas } from "@/lib/domain/carga/faixas_aplicacao";
+import { CLASSE_ESPERA, esperaProps, useHidratado } from "@/lib/hooks/useHidratado";
 import { formatDate, formatDecimal, hojeLocal } from "@/lib/domain/format";
 import { periodosCandidatos, rotuloPeriodo, type PeriodoOpcao } from "@/lib/trecho/aplicacao/schema";
 import { parseNumeroPtBr } from "@/lib/form/parse-form-value";
 import { reduzirFoto } from "@/lib/caminhao/reduzirFoto";
 import { FOTO_MAX_BYTES } from "@/lib/caminhao/status";
-import { MOTIVOS_APLICACAO, MOTIVO_APLICACAO_LABEL, TRECHO_FAIXAS, TRECHO_FAIXA_LABEL } from "@/lib/trecho/status";
+import { MOTIVOS_APLICACAO, MOTIVO_APLICACAO_LABEL, TRECHO_FAIXAS, TRECHO_FAIXA_LABEL, rotuloFaixa } from "@/lib/trecho/status";
 import { buildDescargaOp, uuid } from "@/lib/offline/queue";
 import { enqueueOfflineOp, isNetworkError, isOffline } from "@/lib/offline/submit";
 import { useOnline } from "@/lib/offline/useOnline";
@@ -44,7 +46,9 @@ const FOCO = "focus-visible:outline focus-visible:outline-2 focus-visible:outlin
 const NOVA = "nova";
 
 /** Aplicação que o botão "Somar" oferece: a que o apontador abriu (do servidor ou deste celular). */
-type Candidata = { id: string; trecho: string; camada: string | null; data?: string };
+type Candidata = { id: string; trecho: string; trechoId: string; camada: string | null; faixas: string[]; data?: string };
+/** Fatia 3: "Faixa 1 e Faixa 2" (lista vazia = aplicação antiga, nada a mostrar). */
+const textoFaixas = (faixas: readonly string[]) => faixas.map((f) => rotuloFaixa(f)).join(" e ");
 const textoSomar = (c: Candidata) => `Somar à aplicação aberta (trecho ${c.trecho}${c.camada ? `, camada ${c.camada}` : ""})`;
 /** Fatia 4: a aplicação aberta em outro dia mostra a data da abertura (a de hoje não repete). */
 const dataDaAbertura = (data: string | undefined, hoje: string) => (data && data !== hoje ? formatDate(data) : null);
@@ -132,6 +136,9 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
       espessura_mm: ultimoUso ? String(ultimoUso.espessuraMm).replace(".", ",") : "",
     };
   });
+  // Fatia 3: faixas marcadas na aplicação nova, além da faixa desta descarga (que sempre entra).
+  const [faixasNova, setFaixasNova] = useState<string[]>([]);
+  const pronto = useHidratado();
   const [periodoNova, setPeriodoNova] = useState("");
   const [locais, setLocais] = useState<{ id: string; nova: NonNullable<RegistrarDescargaDados["aplicacao_nova"]>; rotulo: string; trecho: string }[]>([]);
   const [justObra, setJustObra] = useState("");
@@ -173,15 +180,34 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
 
   // T-272 F8: mês com 2+ períodos não cancelados = o apontador escolhe; com 0 ou 1 o banco decide sozinho.
   const candidatosPeriodo = useMemo(() => periodosCandidatos(periodos, hojeLocal()), [periodos]);
-  const precisaPeriodo = aplicacao === NOVA && candidatosPeriodo.length >= 2;
 
   // Fatia 2: as abertas dele, a mais recente primeiro. A aberta neste celular sem internet (`locais`) vale igual:
   // a descarga leva os dados de criação, a 1ª que chegar ao servidor cria. A lista do servidor pode estar velha;
   // se a aplicação já fechou, o servidor devolve a descarga como pendência (`aplicacao_invalida`), como sempre.
-  const candidatas: Candidata[] = [
-    ...[...locais].reverse().filter((l) => !aplicacoes.some((a) => a.id === l.id)).map((l) => ({ id: l.id, trecho: l.trecho, camada: null })),
-    ...(usuarioId ? aplicacoes.filter((a) => a.criadoPor === usuarioId) : []).reverse().map((a) => ({ id: a.id, trecho: a.trecho, camada: a.camada ?? null, data: a.data })),
+  // Fatia 3: só entra como candidata a aberta cuja lista de faixas contém a faixa da descarga (antiga, sem lista, vale sempre).
+  const abertasDele: Candidata[] = [
+    ...[...locais].reverse().filter((l) => !aplicacoes.some((a) => a.id === l.id)).map((l) => ({
+      id: l.id, trecho: l.trecho, trechoId: l.nova.trecho_id, camada: null, faixas: l.nova.faixas ?? [],
+    })),
+    ...(usuarioId ? aplicacoes.filter((a) => a.criadoPor === usuarioId) : []).reverse().map((a) => ({
+      id: a.id, trecho: a.trecho, trechoId: a.trechoId, camada: a.camada ?? null, faixas: a.faixas ?? [], data: a.data,
+    })),
   ];
+  const candidatas = candidatasPorFaixa(abertasDele, faixa);
+  // Sem candidata na faixa: o toque em "Somar" não existe, então a aplicação nova é o único caminho (já aberta na tela).
+  const modo = aplicacao === "" && candidatas.length === 0 ? NOVA : aplicacao;
+  const precisaPeriodo = modo === NOVA && candidatosPeriodo.length >= 2;
+  const faixasDaNova = unirFaixas(faixasNova, faixa);
+  // Fatia 3: aviso (só aviso) quando OUTRO apontador tem aberta no mesmo trecho com faixa em comum com esta aplicação.
+  const escolhidaSomar = abertasDele.find((c) => c.id === modo);
+  const refSobreposicao = modo === NOVA ? { trechoId: nova.trecho_id, faixas: faixasDaNova } : escolhidaSomar ? { trechoId: escolhidaSomar.trechoId, faixas: escolhidaSomar.faixas.length > 0 ? escolhidaSomar.faixas : [faixa] } : null;
+  const sobrepostas = refSobreposicao && refSobreposicao.trechoId ? avisosSobreposicao(aplicacoes, { usuarioId, ...refSobreposicao }) : [];
+
+  /** Trocou a faixa da descarga: a aplicação "Somar" escolhida que deixou de conter a faixa sai da escolha (nada fica marcado em silêncio). */
+  function trocarFaixa(novaFaixa: string) {
+    setFaixa(novaFaixa);
+    setAplicacao((atual) => (atual && atual !== NOVA && abertasDele.some((c) => c.id === atual) && !candidatasPorFaixa(abertasDele, novaFaixa).some((c) => c.id === atual) ? "" : atual));
+  }
 
   // Rascunho automático (só no aparelho; ≠ fila offline): o alvo é a carga lida. Só entram texto, número, hora e
   // escolhas; fotos e localização ficam de fora. Liga quando os campos aparecem (já com o sugerido do ticket).
@@ -227,7 +253,10 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
   }
 
   function aplicacaoEscolhida(): { id: string; nova: RegistrarDescargaDados["aplicacao_nova"] } | null {
-    if (aplicacao === NOVA) return { id: uuid(), nova: precisaPeriodo && periodoNova ? { ...nova, periodo_medicao_id: periodoNova } : nova };
+    if (modo === NOVA) {
+      const dadosNova = { ...nova, faixas: faixasDaNova };
+      return { id: uuid(), nova: precisaPeriodo && periodoNova ? { ...dadosNova, periodo_medicao_id: periodoNova } : dadosNova };
+    }
     // A que já veio do servidor vale como existente; a criada só neste celular leva os dados de criação.
     if (aplicacoes.some((a) => a.id === aplicacao)) return { id: aplicacao, nova: null };
     const local = locais.find((l) => l.id === aplicacao);
@@ -280,7 +309,7 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
         linhasEstampaDescarga({
           capturadaEm: fotoDescarga!.capturadaEm, placa: carga?.placa ?? "", codigo: codigo!, usina: carga?.usina ?? "—",
           traco: carga?.traco ?? "—", pesoT: carga?.pesoT ?? null,
-          descarga: { rodovia, km: kmNum, faixa: TRECHO_FAIXA_LABEL[faixa as keyof typeof TRECHO_FAIXA_LABEL] ?? faixa },
+          descarga: { rodovia, km: kmNum, faixa: rotuloFaixa(faixa) },
           temperaturaC: tempNum, localizacao: local ? { lat: local.lat, lng: local.lng } : null,
         }),
         marca.logo,
@@ -426,13 +455,16 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
           <section aria-label="Aplicação desta descarga" className="space-y-2" data-testid="descarga-somar">
             {candidatas.length === 0 ? (
               <p className="rounded-md bg-status-warn-bg text-status-warn-text p-3 text-app-body font-semibold">
-                Nenhuma aplicação aberta. Abra uma aplicação para esta descarga: confira o trecho abaixo.
+                {abertasDele.length > 0
+                  ? `Nenhuma aplicação sua aberta na ${rotuloFaixa(faixa)}. Abra uma aplicação para esta descarga: confira o trecho e as faixas abaixo.`
+                  : "Nenhuma aplicação aberta. Abra uma aplicação para esta descarga: confira o trecho abaixo."}
               </p>
             ) : (
               <>
                 <button type="button" aria-pressed={aplicacao === candidatas[0].id} onClick={() => setAplicacao(candidatas[0].id)}
                   className={`min-h-[64px] w-full px-4 py-2 rounded-md font-semibold text-app-body text-left border-2 border-forest-ink ${FOCO} ${aplicacao === candidatas[0].id ? "bg-forest-ink text-paper" : "bg-paper text-forest-ink"}`}>
                   <span className="block">{textoSomar(candidatas[0])}</span>
+                  {candidatas[0].faixas.length > 0 && <span className="block text-app-label">Faixas: {textoFaixas(candidatas[0].faixas)}</span>}
                   {dataDaAbertura(candidatas[0].data, hojeLocal()) && <span className="block text-app-label">Aberta em {dataDaAbertura(candidatas[0].data, hojeLocal())}</span>}
                   {aplicacao === candidatas[0].id && <span className="block text-app-label">Somando a esta aplicação</span>}
                 </button>
@@ -443,6 +475,7 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
                         <button type="button" aria-pressed={aplicacao === c.id} onClick={() => setAplicacao(c.id)}
                           className={`${BOTAO} w-full text-left border-2 border-forest-ink ${FOCO} ${aplicacao === c.id ? "bg-forest-ink text-paper" : "bg-paper text-forest-ink"}`}>
                           <span className="block">{textoSomar(c)}</span>
+                          {c.faixas.length > 0 && <span className="block text-app-label">Faixas: {textoFaixas(c.faixas)}</span>}
                           {dataDaAbertura(c.data, hojeLocal()) && <span className="block text-app-label">Aberta em {dataDaAbertura(c.data, hojeLocal())}</span>}
                           {aplicacao === c.id && <span className="block text-app-label">Somando a esta aplicação</span>}
                         </button>
@@ -450,8 +483,8 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
                     ))}
                   </ul>
                 )}
-                <button type="button" aria-pressed={aplicacao === NOVA} onClick={() => setAplicacao(NOVA)}
-                  className={`${BOTAO} w-full text-forest-ink ${FOCO} ${aplicacao === NOVA ? "border-2 border-forest-ink font-bold" : "border border-subtle"}`}>
+                <button type="button" aria-pressed={modo === NOVA} onClick={() => setAplicacao(NOVA)}
+                  className={`${BOTAO} w-full text-forest-ink ${FOCO} ${modo === NOVA ? "border-2 border-forest-ink font-bold" : "border border-subtle"}`}>
                   Outra aplicação
                 </button>
               </>
@@ -483,7 +516,7 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
             </div>
             <div>
               <label htmlFor="descarga-faixa" className={ROTULO}>Faixa *</label>
-              <select id="descarga-faixa" value={faixa} onChange={(e) => setFaixa(e.target.value)} className={`${inputCls(!!erros.faixa)} ${CAMPO}`}>
+              <select id="descarga-faixa" value={faixa} onChange={(e) => trocarFaixa(e.target.value)} className={`${inputCls(!!erros.faixa)} ${CAMPO}`}>
                 {TRECHO_FAIXAS.map((f) => <option key={f} value={f}>{TRECHO_FAIXA_LABEL[f]}</option>)}
               </select>
             </div>
@@ -528,13 +561,18 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
 
           <div>
             <label htmlFor="descarga-aplicacao" className={ROTULO}>Aplicação do dia *</label>
-            <select id="descarga-aplicacao" value={aplicacao} onChange={(e) => setAplicacao(e.target.value)} className={`${inputCls(!!erros.aplicacao_id)} ${CAMPO}`}>
+            <select id="descarga-aplicacao" value={modo} onChange={(e) => setAplicacao(e.target.value)} className={`${inputCls(!!erros.aplicacao_id)} ${CAMPO}`}>
               <option value="">—</option>
               {opcoesAplicacao.map((a) => <option key={a.id} value={a.id}>{a.rotulo}</option>)}
               <option value={NOVA}>Nova aplicação</option>
             </select>
           </div>
-          {aplicacao === NOVA && (
+          {sobrepostas.length > 0 && (
+            <p role="status" data-testid="descarga-aviso-sobreposicao" className="rounded-md bg-status-warn-bg text-status-warn-text p-3 text-app-body font-semibold">
+              Atenção: outro apontador tem aplicação aberta neste trecho na mesma faixa ({textoFaixas(faixasEmComum(sobrepostas, refSobreposicao?.faixas ?? []))}). Confira com ele para não aplicar duas vezes no mesmo lugar. Pode continuar.
+            </p>
+          )}
+          {modo === NOVA && (
             <div className="grid grid-cols-2 gap-3 rounded-md border border-subtle p-3">
               <div className="col-span-2">
                 <label htmlFor="descarga-ap-trecho" className={ROTULO}>Trecho da aplicação *</label>
@@ -564,6 +602,23 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
                   <p className="text-app-label text-lichen mt-1">Este mês tem mais de um período de medição. Escolha em qual esta aplicação será medida.</p>
                 </div>
               )}
+              <fieldset className="col-span-2" data-testid="descarga-ap-faixas">
+                <legend className={ROTULO}>Faixas desta aplicação *</legend>
+                <div className="flex flex-wrap gap-2">
+                  {TRECHO_FAIXAS.map((f) => {
+                    const daDescarga = f === faixa;
+                    return (
+                      <label key={f} {...esperaProps(pronto)}
+                        className={`inline-flex min-h-[44px] min-w-[44px] items-center gap-2 rounded-md border border-subtle px-3 text-app-body ${CLASSE_ESPERA}`}>
+                        <input type="checkbox" className="h-5 w-5" checked={daDescarga || faixasNova.includes(f)} disabled={daDescarga || !pronto}
+                          onChange={(e) => setFaixasNova((l) => (e.target.checked ? [...l, f] : l.filter((x) => x !== f)))} />
+                        {TRECHO_FAIXA_LABEL[f]}
+                      </label>
+                    );
+                  })}
+                </div>
+                <p className="mt-1 text-app-label text-lichen">Marque todas as faixas por onde a máquina passa nesta aplicação (passada larga = uma aplicação). A faixa desta descarga já vem marcada.</p>
+              </fieldset>
               <p className="col-span-2 text-app-label text-lichen">A quantidade é a soma das descargas; a área é informada ao fechar a aplicação.</p>
             </div>
           )}

@@ -170,6 +170,14 @@ Restrição: partes do mesmo eixo não se sobrepõem em km SNV dentro do mesmo t
 
 **`dispositivo`**: interseção, trevo, retorno. Colunas: `codigo`, `tipo`, eixo e km de referência. Os ramos e rotatórias apontam para ele por `eixo.dispositivo_id`.
 
+**Já existe (migration `0203`):** `eixo`, `eixo_snv` e `dispositivo`, as funções `cadastro_km_snv`, `cadastro_km_conc` e `cadastro_gerar_eixos_principais`, a lista de eixos em `/cadastro` e o módulo puro `lib/domain/cadastro/km.ts`. Particularidades do que foi construído:
+
+- `eixo.geom` é a linha por todos os marcos da rodovia e UF, com M = km da concessão; `eixo_snv.geom` é a linha de cada parte, com M = km SNV. Uma parte é uma sequência de marcos vizinhos do mesmo trecho SNV; marco sem km SNV ou sem trecho SNV encerra a parte e fica fora; parte com um marco só não gera linha.
+- `eixo_snv.km_snv_ini` e `km_snv_fim` seguem a ordem do percurso (km da concessão crescente), então num trecho com SNV em sentido oposto `km_snv_ini` é maior que `km_snv_fim`. A restrição de sobreposição compara o intervalo `[min, max)`.
+- A geração cria o eixo principal como `PS`, cenário `EXISTENTE`, vigente desde o dia da geração, com código `<rodovia sem símbolos><UF>-PS`. Transformá-lo em `PC` e `PD` é decisão das fatias seguintes.
+- `dispositivo` guarda `codigo`, `tipo` (`intersecao`, `trevo`, `retorno`), `eixo_ref_id` e `km_ref`.
+- A última célula de cada trecho SNV tem comprimento livre, e desvios do passo do SNV são aceitos: a conversão de km interpola sem cortar nem corrigir, e nenhum marco é alterado.
+
 **`snv_equivalencia`**: tabela de equivalência entre a versão congelada e uma versão posterior do SNV, e entre o km SNV e outras referências (km de placa, estaca de projeto). Colunas: versão de origem e de destino, trecho, km de origem, km de destino. Nasce quando chegar a primeira versão nova.
 
 ### 4.2 Greide
@@ -382,7 +390,7 @@ Rodam na regeneração e na importação. Devolvem a lista de células reprovada
 
 Cada ponto é uma pergunta a fazer ao dono.
 
-1. **Códigos da lista de faixas nas telas de obra.** Depois da troca, a lista de `trecho`, saída e descarga de carga fica com "Faixa 1, Faixa 2, Faixa 3, Acostamento, Canteiro central", ou passa a usar já os códigos do cadastro (`F1` a `F6`, acostamento interno e externo, faixa adicional)?
+1. **Códigos da lista de faixas nas telas de obra.** Depois da troca, a lista de `trecho`, saída e descarga de carga fica com "Faixa 1, Faixa 2, Faixa 3, Acostamento, Canteiro central", ou passa a usar já os códigos do cadastro (`F1` a `F6`, acostamento interno e externo, faixa adicional)? (Nas telas de obra a lista nova já está em uso: `faixa_1`, `faixa_2`, `faixa_3`, `acostamento`, `central`, migration `0201`. A decisão sobre os códigos do cadastro continua aberta.)
 2. **Acostamento e canteiro já gravados.** Os registros com "acostamento" não dizem se é interno ou externo. Eles ficam como "acostamento" sem lado, ou viram acostamento externo por padrão?
 3. **Faixa de segurança externa e faixa central de conversão** não têm código de posição na lista. Usam o código de acostamento com um tipo próprio, ou ganham código novo?
 4. **Cobertura do LiDAR.** O levantamento inclui marginais, acessos e alças? Qual a data, a precisão altimétrica e o datum? Em que formato chega (planilha, nuvem, linhas)?

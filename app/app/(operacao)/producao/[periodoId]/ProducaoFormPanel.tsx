@@ -77,7 +77,7 @@ export function ProducaoFormPanel({
       km_final: undefined,
       sentido: "crescente",
       pista: "principal",
-      faixa: "faixa_a",
+      faixa: "faixa_1",
       latitude: undefined,
       longitude: undefined,
       periodo_medicao_id: periodo.id,

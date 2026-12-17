@@ -4,6 +4,7 @@ import { createServerClient } from "@/lib/supabase-server";
 import { resolveTenantId } from "@/lib/tenant";
 import { requireUser } from "@/lib/auth";
 import { logger } from "@/lib/logger";
+import { faixaOuNula } from "@/lib/trecho/status";
 import type {
   PavimentoCamadaTipoRow,
   PavimentoCamadaTipoFormValues,
@@ -178,7 +179,7 @@ export async function listDimensionamentos(
     km_final: r.trecho ? Number(r.trecho.km_final) : 0,
     sentido: (r.trecho?.sentido ?? "crescente") as PavimentoDimensionamentoListRow["sentido"],
     pista: (r.trecho?.pista ?? "principal") as PavimentoDimensionamentoListRow["pista"],
-    faixa: (r.trecho?.faixa ?? "faixa_a") as PavimentoDimensionamentoListRow["faixa"],
+    faixa: faixaOuNula(r.trecho?.faixa),
     camadas_count: counts.get(r.id) ?? 0,
   }));
 }
@@ -253,7 +254,7 @@ export async function getDimensionamentoById(
     km_final: row.trecho ? Number(row.trecho.km_final) : 0,
     sentido: (row.trecho?.sentido ?? "crescente") as PavimentoDimensionamentoDetalheRow["sentido"],
     pista: (row.trecho?.pista ?? "principal") as PavimentoDimensionamentoDetalheRow["pista"],
-    faixa: (row.trecho?.faixa ?? "faixa_a") as PavimentoDimensionamentoDetalheRow["faixa"],
+    faixa: faixaOuNula(row.trecho?.faixa),
     latitude: row.trecho ? Number(row.trecho.latitude) : 0,
     longitude: row.trecho ? Number(row.trecho.longitude) : 0,
     camadas,

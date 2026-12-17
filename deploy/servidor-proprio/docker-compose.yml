@@ -192,7 +192,9 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_SECURE: ${SMTP_SECURE:-}
-      MAPA_ESTILO_URL: ${MAPA_ESTILO_URL:-}
+      # Sem a variável no .env vale o estilo aberto liberty (OpenFreeMap). `-` (e não `:-`): variável definida e vazia fica
+      # vazia, e então vale a chave do MapTiler (NEXT_PUBLIC_MAPTILER_KEY).
+      MAPA_ESTILO_URL: ${MAPA_ESTILO_URL-https://tiles.openfreemap.org/styles/liberty}
       INSTALACAO_OPERADOR_NOME: ${INSTALACAO_OPERADOR_NOME:-}
       INSTALACAO_OPERADOR_NOME_CURTO: ${INSTALACAO_OPERADOR_NOME_CURTO:-}
       INSTALACAO_OPERADOR_CNPJ: ${INSTALACAO_OPERADOR_CNPJ:-}

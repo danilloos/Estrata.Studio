@@ -16,6 +16,7 @@ import {
 } from "@/lib/levantamento_rap/queries";
 import { fotoComMimeReal } from "@/lib/anexo/tipo";
 import { fieldErrorsFirstOf } from "@/lib/form/field-errors";
+import { envioIdOuNada } from "@/lib/envio";
 
 /**
  * Server Action — criar Pilha de RAP (T-19).
@@ -142,7 +143,8 @@ export async function anexarPilhaFotoAction(
   const foto = await fotoComMimeReal(file);
   if (!foto.ok) return { ok: false, error: foto.error };
 
-  const result = await attachPilhaFoto({ pilhaId, obraId, file: foto.file });
+  // 0203: identificador do envio gerado no aparelho; o segundo envio igual devolve o mesmo anexo (sem erro).
+  const result = await attachPilhaFoto({ pilhaId, obraId, file: foto.file, envioId: envioIdOuNada(formData.get("envio_id")) });
   if (result.error || !result.id) {
     return { ok: false, error: result.error ?? "Falha no upload." };
   }

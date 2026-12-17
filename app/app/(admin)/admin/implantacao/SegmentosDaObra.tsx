@@ -138,7 +138,7 @@ function NovoSegmentoPanel({
   const [kmFinal, setKmFinal] = useState("");
   const [sentido, setSentido] = useState<string>("crescente");
   const [pista, setPista] = useState<string>("principal");
-  const [faixa, setFaixa] = useState<string>("faixa_a");
+  const [faixa, setFaixa] = useState<string>("faixa_1");
   const [state, setState] = useState<AdminActionState | null>(null);
   const [pending, setPending] = useState(false);
 

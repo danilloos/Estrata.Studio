@@ -26,7 +26,7 @@ const TODOS = [
     "Laboratório",
     ["Fichas de ensaio", "Ensaios", "Estudos e dosagem", "Dimensionamento"],
   ],
-  ["Acervo", ["Jazidas e pedreiras", "Sondagens"]],
+  ["Acervo", ["Jazidas e pedreiras", "Sondagens", "Cadastro rodoviário"]],
   [
     "Cadastros",
     ["Usinas", "Empreiteiras", "Caminhões", "Fornecedores", "Laboratórios", "Equipamentos"],
@@ -50,8 +50,9 @@ describe("nav — grupos e itens", () => {
     ]);
   });
 
-  it("25 itens da operação, com as rotas de hoje e sem Pendências nem Controle Tecnológico", () => {
-    expect(NAV_ITEMS.filter((i) => !i.href.startsWith("/admin"))).toHaveLength(25);
+  it("26 itens da operação, com as rotas de hoje e sem Pendências nem Controle Tecnológico", () => {
+    expect(NAV_ITEMS.filter((i) => !i.href.startsWith("/admin"))).toHaveLength(26);
+    expect(NAV_ITEMS.map((i) => i.href)).toContain("/cadastro");
     const hrefs = NAV_ITEMS.map((i) => i.href);
     expect(hrefs).not.toContain("/pendencias");
     expect(hrefs).not.toContain("/fichas/nova");
@@ -67,7 +68,7 @@ describe("nav — grupos e itens", () => {
 });
 
 describe("nav — menuDoPapel", () => {
-  it("gestor, admin e owner veem os 25 itens", () => {
+  it("gestor, admin e owner veem os 26 itens", () => {
     for (const papel of ["gestor", "admin", "owner"]) {
       expect(rotulos(papel)).toEqual(TODOS);
     }
@@ -84,7 +85,7 @@ describe("nav — menuDoPapel", () => {
     ]);
   });
 
-  it("operador: Fazer agora, Usina, Pista, Laboratório e Acervo (16 itens)", () => {
+  it("operador: Fazer agora, Usina, Pista, Laboratório e Acervo (17 itens)", () => {
     const menu = rotulos("operador");
     expect(menu.map(([g]) => g)).toEqual([
       "Fazer agora",
@@ -94,14 +95,14 @@ describe("nav — menuDoPapel", () => {
       "Acervo",
     ]);
     expect(menu).toEqual(TODOS.filter(([g]) => menu.some(([m]) => m === g)));
-    expect(menuDoPapel("operador").flatMap((g) => g.items)).toHaveLength(16);
+    expect(menuDoPapel("operador").flatMap((g) => g.items)).toHaveLength(17);
   });
 
-  it("leitor: Acompanhar, Laboratório e Acervo (9 itens)", () => {
+  it("leitor: Acompanhar, Laboratório e Acervo (10 itens)", () => {
     const menu = rotulos("leitor");
     expect(menu.map(([g]) => g)).toEqual(["Acompanhar", "Laboratório", "Acervo"]);
     expect(menu).toEqual(TODOS.filter(([g]) => menu.some(([m]) => m === g)));
-    expect(menuDoPapel("leitor").flatMap((g) => g.items)).toHaveLength(9);
+    expect(menuDoPapel("leitor").flatMap((g) => g.items)).toHaveLength(10);
   });
 
   it("não devolve grupo vazio em nenhum papel", () => {
