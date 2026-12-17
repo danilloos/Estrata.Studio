@@ -52,7 +52,7 @@ export const PAPEIS_VER_RELATORIOS = ["owner", "admin", "gestor", "operador", "l
 /**
  * "Registrar aplicação" (botão em /campo e action): papéis que registram na obra, além do admin do cliente.
  * Paridade com `pode_registrar_aplicacao_obra_ids()` (migration 0187) em `lib/__tests__/registrar_aplicacao_paridade_sql.test.ts`.
- * A decisão por obra é `podeRegistrarAplicacao` (lib/auth.ts). Só INSERT: editar e apagar seguem de quem escreve na obra.
+ * Desde a 0204 esses papéis enviam o cadastro para o gestor decidir; cadastrar direto é de `podeGerirAplicacao` (lib/auth.ts). Só INSERT: editar e apagar seguem de quem escreve na obra.
  */
 export const PAPEIS_REGISTRAR_APLICACAO = ["owner", "admin", "gestor", "operador", "apontador", "fiscal_usina"] as const satisfies readonly UserRole[];
 
