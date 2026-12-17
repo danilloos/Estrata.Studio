@@ -19,6 +19,34 @@ export const ESTILO_CENARIO: Readonly<Record<Cenario, { cor: string; traco: stri
     EXECUTADO: { cor: "text-chart-saffron", traco: "2 4", forma: "losango" },
   });
 
+/**
+ * As duas linhas de terreno. A topografia tem ~50 pontos por km, por isso é só uma linha (sem marcador nem foco por ponto).
+ * Distinção sem depender de cor: marcos em traço liso, topografia em traço-ponto, e cores diferentes.
+ */
+export const ESTILO_TERRENO = Object.freeze({
+  marcos: { cor: "text-lichen", traco: undefined as string | undefined, largura: 1.5 },
+  topografia: { cor: "text-chart-teal", traco: "10 3 2 3", largura: 2 },
+});
+
+/** Amostra de legenda de uma linha de terreno: o mesmo traço e cor que o desenho usa. */
+export function AmostraTerreno({ fonte }: { fonte: keyof typeof ESTILO_TERRENO }) {
+  const e = ESTILO_TERRENO[fonte];
+  return (
+    <svg width="34" height="12" viewBox="0 0 34 12" aria-hidden className={e.cor}>
+      <line
+        data-testid={`legenda-traco-terreno-${fonte}`}
+        x1="1"
+        y1="6"
+        x2="33"
+        y2="6"
+        stroke="currentColor"
+        strokeWidth={e.largura}
+        strokeDasharray={e.traco}
+      />
+    </svg>
+  );
+}
+
 export interface PontoAtivo {
   cenario: Cenario;
   km: number;
@@ -34,6 +62,11 @@ export interface PerfilGraficoProps {
   onAtivar: (p: PontoAtivo | null) => void;
   /** O trecho não tem nenhuma cota para desenhar: some a régua de cota (os números seriam inventados). */
   semCota?: boolean;
+  /** Terreno da topografia; ausente ou vazio = nada a desenhar. */
+  topografia?: PontoTerreno[];
+  /** Liga e desliga cada linha de terreno. Padrão: ligadas. */
+  mostrarMarcos?: boolean;
+  mostrarTopografia?: boolean;
 }
 
 const R = 4.5;
@@ -82,7 +115,35 @@ function segmentosDoTerreno(terreno: PontoTerreno[]): PontoTerreno[][] {
   return out;
 }
 
-export function PerfilGrafico({ trecho, escala, terreno, greide, visiveis, ativo, onAtivar, semCota = false }: PerfilGraficoProps) {
+function LinhaTerreno({ id, fonte, pontos, pt }: {
+  id: string;
+  fonte: keyof typeof ESTILO_TERRENO;
+  pontos: PontoTerreno[];
+  pt: (km: number, cota: number) => { x: number; y: number };
+}) {
+  const e = ESTILO_TERRENO[fonte];
+  return (
+    <g data-testid={id} className={e.cor} fill="none" stroke="currentColor" strokeWidth={e.largura} strokeDasharray={e.traco}>
+      {segmentosDoTerreno(pontos).map((seg, i) => (
+        <polyline key={i} points={seg.map((p) => `${pt(p.km, p.cota).x},${pt(p.km, p.cota).y}`).join(" ")} />
+      ))}
+    </g>
+  );
+}
+
+export function PerfilGrafico({
+  trecho,
+  escala,
+  terreno,
+  greide,
+  visiveis,
+  ativo,
+  onAtivar,
+  semCota = false,
+  topografia = [],
+  mostrarMarcos = true,
+  mostrarTopografia = true,
+}: PerfilGraficoProps) {
   const { margem, plotLargura, plotAltura } = escala;
   const xs = passosDoEixo(escala.kmIni, escala.kmFim, 8);
   const ys = semCota ? [] : passosDoEixo(escala.cotaIni, escala.cotaFim, 5);
@@ -134,12 +195,9 @@ export function PerfilGrafico({ trecho, escala, terreno, greide, visiveis, ativo
         </text>
       </g>
 
-      {terreno.length > 0 && (
-        <g data-testid="serie-terreno" className="text-lichen" fill="none" stroke="currentColor" strokeWidth="1.5">
-          {segmentosDoTerreno(terreno).map((seg, i) => (
-            <polyline key={i} points={seg.map((p) => `${pt(p.km, p.cota).x},${pt(p.km, p.cota).y}`).join(" ")} />
-          ))}
-        </g>
+      {mostrarMarcos && terreno.length > 0 && <LinhaTerreno id="serie-terreno" fonte="marcos" pontos={terreno} pt={pt} />}
+      {mostrarTopografia && topografia.length > 0 && (
+        <LinhaTerreno id="serie-topografia" fonte="topografia" pontos={topografia} pt={pt} />
       )}
 
       {CENARIOS.map((c) => {

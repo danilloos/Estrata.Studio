@@ -17,7 +17,7 @@ import {
 import { formatDecimal, formatDecimalAte } from "@/lib/domain/format";
 import { ConfirmDialog } from "@/components/ui/Dialog";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { AmostraLegenda, PerfilGrafico, LARGURA_SVG, type PontoAtivo } from "./PerfilGrafico";
+import { AmostraLegenda, AmostraTerreno, PerfilGrafico, LARGURA_SVG, type PontoAtivo } from "./PerfilGrafico";
 import { PerfilEdicao, POR_QUE } from "./PerfilEdicao";
 
 /**
@@ -52,6 +52,8 @@ export function PerfilRodovia({ eixoId, eixoCodigo, trechos, indiceInicial, inic
   const pedidos = useRef(new Set<string>());
   const vivo = useRef(true);
   const [visiveis, setVisiveis] = useState<Record<Cenario, boolean>>({ EXISTENTE: true, PLANEJADO: true, EXECUTADO: true });
+  const [terrenoMarcos, setTerrenoMarcos] = useState(true);
+  const [terrenoTopografia, setTerrenoTopografia] = useState(true);
   const [exagero10, setExagero10] = useState(false);
   const [cenarioTabela, setCenarioTabela] = useState<Cenario>(
     () => CENARIOS.find((c) => (inicial?.greide[c].length ?? 0) > 0) ?? "PLANEJADO"
@@ -147,7 +149,10 @@ export function PerfilRodovia({ eixoId, eixoCodigo, trechos, indiceInicial, inic
       </p>
     );
   } else {
-    const dom = dominioDosPontos([dados.terreno, ...CENARIOS.map((c) => dados.greide[c])]);
+    const topografia = dados.topografia ?? [];
+    const temTopografia = topografia.length > 0;
+    const desatualizados = dados.topografiaDesatualizados ?? 0;
+    const dom = dominioDosPontos([dados.terreno, topografia, ...CENARIOS.map((c) => dados.greide[c])]);
     const semCota = dom === null;
     const kmMin = Math.min(atual.km_snv_ini, atual.km_snv_fim);
     const kmMax = Math.max(atual.km_snv_ini, atual.km_snv_fim);
@@ -172,12 +177,27 @@ export function PerfilRodovia({ eixoId, eixoCodigo, trechos, indiceInicial, inic
                 <span>{CENARIO_ROTULO[c]}</span>
               </label>
             ))}
-            <span className="inline-flex items-center gap-2 text-app-body text-lichen">
-              <svg width="34" height="12" viewBox="0 0 34 12" aria-hidden className="text-lichen">
-                <line x1="1" y1="6" x2="33" y2="6" stroke="currentColor" strokeWidth="1.5" />
-              </svg>
-              Terreno levantado
-            </span>
+            {temTopografia ? (
+              <>
+                <label className="inline-flex min-h-[44px] items-center gap-2 text-app-body text-forest-ink">
+                  <input type="checkbox" checked={terrenoMarcos} onChange={() => setTerrenoMarcos((v) => !v)} />
+                  <AmostraTerreno fonte="marcos" />
+                  <span>Terreno (marcos)</span>
+                </label>
+                <label className="inline-flex min-h-[44px] items-center gap-2 text-app-body text-forest-ink">
+                  <input type="checkbox" checked={terrenoTopografia} onChange={() => setTerrenoTopografia((v) => !v)} />
+                  <AmostraTerreno fonte="topografia" />
+                  <span>Terreno (topografia)</span>
+                </label>
+              </>
+            ) : (
+              <span className="inline-flex items-center gap-2 text-app-body text-lichen">
+                <svg width="34" height="12" viewBox="0 0 34 12" aria-hidden className="text-lichen">
+                  <line x1="1" y1="6" x2="33" y2="6" stroke="currentColor" strokeWidth="1.5" />
+                </svg>
+                Terreno levantado
+              </span>
+            )}
             <label className="ml-auto inline-flex items-center gap-2 text-app-body text-forest-ink">
               <input type="checkbox" checked={exagero10} onChange={() => setExagero10((v) => !v)} />
               <span>Exagero 10x</span>
@@ -201,6 +221,9 @@ export function PerfilRodovia({ eixoId, eixoCodigo, trechos, indiceInicial, inic
               ativo={ativo}
               onAtivar={setAtivo}
               semCota={semCota}
+              topografia={topografia}
+              mostrarMarcos={terrenoMarcos}
+              mostrarTopografia={terrenoTopografia}
             />
             </div>
           </div>
@@ -214,6 +237,13 @@ export function PerfilRodovia({ eixoId, eixoCodigo, trechos, indiceInicial, inic
               : "Passe o mouse ou foque num ponto para ver km, cota, rampas e curva."}
           </p>
         </div>
+
+        {desatualizados > 0 && (
+          <p role="note" data-testid="aviso-topografia-desatualizada" className="mt-3 rounded-card border border-data bg-parchment p-3 text-app-body text-forest-ink">
+            <span aria-hidden>ⓘ </span>
+            {desatualizados === 1 ? "1 ponto de topografia aguarda recálculo" : `${desatualizados} pontos de topografia aguardam recálculo`}
+          </p>
+        )}
 
         {(dados.marcosFora?.length ?? 0) > 0 && (
           <div
