@@ -148,6 +148,8 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/jazidas", label: "Jazidas e pedreiras", group: "acervo", papeis: [...GESTAO, "operador", "leitor"] },
   { href: "/sondagens", label: "Sondagens", group: "acervo", papeis: [...GESTAO, "operador", "leitor"] },
   { href: "/cadastro", label: "Cadastro rodoviário", group: "acervo", papeis: [...GESTAO, "operador", "leitor"] },
+  // Mesma tela da aba "Perfil da rodovia" do Cadastro Rodoviário: todos veem, só o administrador edita (na tela e no banco).
+  { href: "/cadastro/perfil", label: "Perfil da rodovia", group: "acervo", papeis: [...GESTAO, "operador", "leitor"] },
   // Cadastros.
   { href: "/usinas", label: "Usinas", group: "cadastros", papeis: GESTAO },
   { href: "/empreiteiras", label: "Empreiteiras", group: "cadastros", papeis: GESTAO },

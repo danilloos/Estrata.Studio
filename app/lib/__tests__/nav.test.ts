@@ -26,7 +26,7 @@ const TODOS = [
     "Laboratório",
     ["Fichas de ensaio", "Ensaios", "Estudos e dosagem", "Dimensionamento"],
   ],
-  ["Acervo", ["Jazidas e pedreiras", "Sondagens", "Cadastro rodoviário"]],
+  ["Acervo", ["Jazidas e pedreiras", "Sondagens", "Cadastro rodoviário", "Perfil da rodovia"]],
   [
     "Cadastros",
     ["Usinas", "Empreiteiras", "Caminhões", "Fornecedores", "Laboratórios", "Equipamentos"],
@@ -50,9 +50,10 @@ describe("nav — grupos e itens", () => {
     ]);
   });
 
-  it("26 itens da operação, com as rotas de hoje e sem Pendências nem Controle Tecnológico", () => {
-    expect(NAV_ITEMS.filter((i) => !i.href.startsWith("/admin"))).toHaveLength(26);
+  it("27 itens da operação, com as rotas de hoje e sem Pendências nem Controle Tecnológico", () => {
+    expect(NAV_ITEMS.filter((i) => !i.href.startsWith("/admin"))).toHaveLength(27);
     expect(NAV_ITEMS.map((i) => i.href)).toContain("/cadastro");
+    expect(NAV_ITEMS.map((i) => i.href)).toContain("/cadastro/perfil");
     const hrefs = NAV_ITEMS.map((i) => i.href);
     expect(hrefs).not.toContain("/pendencias");
     expect(hrefs).not.toContain("/fichas/nova");
@@ -68,7 +69,21 @@ describe("nav — grupos e itens", () => {
 });
 
 describe("nav — menuDoPapel", () => {
-  it("gestor, admin e owner veem os 26 itens", () => {
+  it("Perfil da rodovia fica no grupo do Cadastro rodoviário e quem vê um vê o outro", () => {
+    const cad = NAV_ITEMS.find((i) => i.href === "/cadastro")!;
+    const perfil = NAV_ITEMS.find((i) => i.href === "/cadastro/perfil")!;
+    expect(perfil.label).toBe("Perfil da rodovia");
+    expect(perfil.group).toBe(cad.group);
+    expect([...perfil.papeis].sort()).toEqual([...cad.papeis].sort());
+    expect(perfil.papeis).toContain("leitor");
+  });
+
+  it("a rota do perfil marca o item do perfil, não o do cadastro", () => {
+    expect(getActiveNavItem("/cadastro/perfil")?.label).toBe("Perfil da rodovia");
+    expect(getActiveNavItem("/cadastro")?.label).toBe("Cadastro rodoviário");
+  });
+
+  it("gestor, admin e owner veem os 27 itens", () => {
     for (const papel of ["gestor", "admin", "owner"]) {
       expect(rotulos(papel)).toEqual(TODOS);
     }
@@ -85,7 +100,7 @@ describe("nav — menuDoPapel", () => {
     ]);
   });
 
-  it("operador: Fazer agora, Usina, Pista, Laboratório e Acervo (17 itens)", () => {
+  it("operador: Fazer agora, Usina, Pista, Laboratório e Acervo (18 itens)", () => {
     const menu = rotulos("operador");
     expect(menu.map(([g]) => g)).toEqual([
       "Fazer agora",
@@ -95,14 +110,14 @@ describe("nav — menuDoPapel", () => {
       "Acervo",
     ]);
     expect(menu).toEqual(TODOS.filter(([g]) => menu.some(([m]) => m === g)));
-    expect(menuDoPapel("operador").flatMap((g) => g.items)).toHaveLength(17);
+    expect(menuDoPapel("operador").flatMap((g) => g.items)).toHaveLength(18);
   });
 
-  it("leitor: Acompanhar, Laboratório e Acervo (10 itens)", () => {
+  it("leitor: Acompanhar, Laboratório e Acervo (11 itens)", () => {
     const menu = rotulos("leitor");
     expect(menu.map(([g]) => g)).toEqual(["Acompanhar", "Laboratório", "Acervo"]);
     expect(menu).toEqual(TODOS.filter(([g]) => menu.some(([m]) => m === g)));
-    expect(menuDoPapel("leitor").flatMap((g) => g.items)).toHaveLength(10);
+    expect(menuDoPapel("leitor").flatMap((g) => g.items)).toHaveLength(11);
   });
 
   it("não devolve grupo vazio em nenhum papel", () => {

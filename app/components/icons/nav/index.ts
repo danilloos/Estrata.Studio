@@ -110,6 +110,7 @@ export const NAV_ICON_BY_HREF: Record<string, ComponentType<SVGProps<SVGSVGEleme
   "/jazidas": JazidasIcon,
   "/sondagens": SondagensIcon,
   "/cadastro": CadastroRodoviarioIcon,
+  "/cadastro/perfil": IndicadoresIcon,
   "/usinas": UsinasIcon,
   "/empreiteiras": EmpreiteirasIcon,
   "/caminhoes": CaminhoesIcon,

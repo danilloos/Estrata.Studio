@@ -124,3 +124,23 @@ describe("cadastro, greide: os casos de referência do TypeScript são os da su�
     expect(sqlGreide()).toContain(`<= ${DIST_MAX_PERFIL_KM}`);
   });
 });
+
+/**
+ * Desde a 0206 a rampa do PIV sai das cotas dos pontos vizinhos (`fn_greide_recalcular`); `rampasDosPontos` é o espelho.
+ * Aqui conferimos a conta no texto da migration (km em metros, × 100, 4 casas) e que o app não manda rampa ao banco.
+ */
+describe("cadastro, greide: a rampa calculada pelo banco (0206)", () => {
+  const arquivo0206 = readdirSync(MIGRATIONS_DIR).find((f) => /^0206_perfil_rodovia_greide_calculado\.sql$/.test(f));
+  const sql0206 = (): string => readFileSync(join(MIGRATIONS_DIR, arquivo0206 as string), "utf8");
+
+  it("a migration 0206 existe e arredonda a rampa a 4 casas, em metros e em %", () => {
+    expect(arquivo0206).toBeDefined();
+    expect(sql0206()).toContain("* 1000) * 100, 4)");
+  });
+
+  it("a ação de gravar manda ao banco só km, cota e comprimento da curva, nunca rampa", () => {
+    const acoes = readFileSync(join(__dirname, "../cadastro/greide/actions.ts"), "utf8");
+    expect(acoes).toContain("cadastro_greide_gravar");
+    expect(acoes).not.toMatch(/rampa_(entrada|saida)_pct\s*:/);
+  });
+});

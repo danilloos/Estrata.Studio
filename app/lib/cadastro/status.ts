@@ -9,6 +9,9 @@ import type { TipoCurvaVertical } from "@/lib/domain/cadastro/greide";
 export const TIPOS_EIXO = ["PS", "PC", "PD", "MD", "ME", "RA", "RT", "AC"] as const;
 export type TipoEixo = (typeof TIPOS_EIXO)[number];
 
+/** Eixos principais: os que têm perfil (pista simples, ou pista dupla crescente ou decrescente), como em `cadastro_carregar_perfil`. */
+export const TIPOS_EIXO_PRINCIPAL: readonly TipoEixo[] = ["PS", "PC", "PD"];
+
 export const TIPO_EIXO_ROTULO: Readonly<Record<TipoEixo, string>> = Object.freeze({
   PS: "Pista simples",
   PC: "Pista dupla, sentido crescente",
