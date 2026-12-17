@@ -13,6 +13,7 @@ import {
 import { NAV_ICON_BY_HREF } from "@/components/icons/nav";
 import { BrandLockup } from "@/components/brand/BrandMark";
 import { getBuildNumber } from "@/lib/build-info";
+import { seloPendentes } from "@/lib/descarga/status";
 import { routeProgressStart, useRouteProgress } from "@/lib/hooks/useRouteProgress";
 import { useTelaLarga } from "@/components/obras/useTelaLarga";
 import { useMovimento } from "./movimento";
@@ -54,6 +55,21 @@ export interface SidebarContext {
   administra?: boolean;
   /** T-275 M3: mostra o grupo Plataforma (só Master). Padrão: não. */
   plataforma?: boolean;
+  /** 0204: cadastros manuais de aplicação esperando decisão na obra aberta (0 ou ausente = sem selo). */
+  aplicacoesPendentes?: number;
+}
+
+/** Selo (número + nome para o leitor de tela) de um item do menu; nulo = sem selo. */
+function seloDoItem(href: string, context: SidebarContext): { testId: string; texto: string; nome: string } | null {
+  if (href === "/minhas-tarefas" && context.tarefasCount > 0) {
+    return {
+      testId: "nav-badge-tarefas",
+      texto: context.tarefasCount > 99 ? "99+" : String(context.tarefasCount),
+      nome: `${context.tarefasCount} tarefas ativas`,
+    };
+  }
+  const pendentes = href === "/aplicacoes" ? seloPendentes(context.aplicacoesPendentes ?? 0) : null;
+  return pendentes && { testId: "nav-badge-aplicacoes", ...pendentes };
 }
 
 /**
@@ -284,6 +300,7 @@ export function Sidebar({
                     {group.items.map((item) => {
                       const isActive = active?.href === item.href;
                       const Icon = NAV_ICON_BY_HREF[item.href];
+                      const selo = seloDoItem(item.href, context);
                       return (
                         // Resposta ao toque já no pointer-down (whileTap). tabIndex -1: o
                         // framer põe tabindex=0 em quem tem whileTap, o que criava uma 2ª
@@ -322,22 +339,20 @@ export function Sidebar({
                             <span className="text-[12px] font-semibold">
                               {item.label}
                             </span>
-                            {item.href === "/minhas-tarefas" &&
-                              context.tarefasCount > 0 && (
-                                <span
-                                  data-testid="nav-badge-tarefas"
-                                  aria-label={`${context.tarefasCount} tarefas ativas`}
-                                  className={`ml-auto min-w-[20px] h-[20px] px-1.5 rounded-full text-[11px] font-bold flex items-center justify-center ${
-                                    isActive
-                                      ? "bg-forest-ink text-parchment"
-                                      : "bg-accent-300 text-forest-ink"
-                                  }`}
-                                >
-                                  {context.tarefasCount > 99
-                                    ? "99+"
-                                    : context.tarefasCount}
-                                </span>
-                              )}
+                            {selo && (
+                              <span
+                                data-testid={selo.testId}
+                                role="img"
+                                aria-label={selo.nome}
+                                className={`ml-auto min-w-[20px] h-[20px] px-1.5 rounded-full text-[11px] font-bold flex items-center justify-center ${
+                                  isActive
+                                    ? "bg-forest-ink text-parchment"
+                                    : "bg-accent-300 text-forest-ink"
+                                }`}
+                              >
+                                {selo.texto}
+                              </span>
+                            )}
                             </span>
                           </Link>
                         </motion.li>
