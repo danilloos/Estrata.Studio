@@ -21477,6 +21477,15 @@ select m.tenant_id, m.projeto_id, m.id, v.cota, v.fonte
 insert into public.malha_cota (tenant_id, projeto_id, malha_marco_id, cota_m, fonte)
 select m.tenant_id, m.projeto_id, m.id, 500 + m.km, 'mdt_anadem'
   from public.malha_marco m where m.projeto_id = '00000000-0000-0000-0000-00000000c971';
+-- A mesma rodovia BR-999 em outra UF (SE), mesma concessão A: 2 marcos (trecho T5) com cota, para provar que a marcação de
+-- desatualizado vale para a rodovia inteira, em qualquer UF (C983 a C989).
+insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom, atributos)
+select '00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000c970'::uuid, 'BR-999', 'SE', v.km,
+       ST_SetSRID(ST_MakePoint(-44 + v.km * 0.01, -13), 4326), jsonb_build_object('km_snv', v.snv, 'trecho_snv', 'T5')
+  from (values (0.0, 5.0), (0.4, 5.4)) v(km, snv);
+insert into public.malha_cota (tenant_id, projeto_id, malha_marco_id, cota_m, fonte)
+select m.tenant_id, m.projeto_id, m.id, 400 + m.km * 5, 'mdt_anadem'
+  from public.malha_marco m where m.projeto_id = '00000000-0000-0000-0000-00000000c970' and m.uf = 'SE';
 
 -- Altera e apaga cotas da malha durante o teste de marcação; roda tudo como o administrador A.
 create function pg_temp.cad_desatualizado() returns text language plpgsql as $$
@@ -21529,6 +21538,26 @@ create function pg_temp.cad_celula(p_trecho text, p_ini numeric, p_fim numeric, 
                                                    %L, %s, %s, %s)$q$, p_trecho, p_ini, p_fim, coalesce(p_comp::text, 'null')))
 $$;
 grant execute on function pg_temp.cad_celula(text, numeric, numeric, numeric) to authenticated;
+
+-- Marcação por rodovia (C983 a C989). `cad_marcados()` conta os pontos desatualizados de cada eixo da concessão A, como o
+-- leitor A os vê, no formato `BR-999/BA / BR-999/SE / BR-998/BA`; `cad_recarregar()` carrega o perfil dos três eixos como o
+-- administrador A (limpa todas as marcas e devolve quantos pontos cada eixo tem).
+create function pg_temp.cad_marcados() returns text language sql as $$
+  select pg_temp.cad_run('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-0000000000a1',
+    $q$select (select count(*) from public.eixo_perfil p join public.eixo e on e.id = p.eixo_id
+                where e.projeto_id = '00000000-0000-0000-0000-00000000c970' and e.codigo = 'BR999BA-PS' and p.desatualizado)
+           || '/' || (select count(*) from public.eixo_perfil p join public.eixo e on e.id = p.eixo_id
+                where e.projeto_id = '00000000-0000-0000-0000-00000000c970' and e.codigo = 'BR999SE-PS' and p.desatualizado)
+           || '/' || (select count(*) from public.eixo_perfil p join public.eixo e on e.id = p.eixo_id
+                where e.projeto_id = '00000000-0000-0000-0000-00000000c970' and e.codigo = 'BR998BA-PS' and p.desatualizado)$q$)
+$$;
+create function pg_temp.cad_recarregar() returns text language sql as $$
+  select string_agg(pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+    format($q$select public.cadastro_carregar_perfil((select id from public.eixo
+               where projeto_id = '00000000-0000-0000-0000-00000000c970' and codigo = %L))::text$q$, c)), '/' order by c)
+    from unnest(array['BR998BA-PS', 'BR999BA-PS', 'BR999SE-PS']) c
+$$;
+grant execute on function pg_temp.cad_marcados(), pg_temp.cad_recarregar() to authenticated;
 
 set local role authenticated;
 
@@ -21722,7 +21751,8 @@ select 'C978_cad_perfil_so_leitura',
     pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
       $q$with d as (delete from public.eixo_perfil returning 1) select count(*)::text from d$q$) as del) x;
 
--- C979 — marcação `desatualizado`, só da rodovia alterada. Rodovia BR-999 (6 pontos): carregado = 0; cota alterada = 6;
+-- C979 — marcação `desatualizado`, só da rodovia alterada (a rodovia inteira, em qualquer UF: ver C983; aqui só se prova
+-- que a outra rodovia, a BR-998, não é marcada). Rodovia BR-999 (6 pontos): carregado = 0; cota alterada = 6;
 -- recarregar limpa = 0; cota nova = 6; recarregar = 0; cota apagada = 7. Depois do `|`: a BR-998 (outra rodovia da mesma
 -- concessão) continua com 0 marcados quando se mexe na BR-999; mexer na cota da BR-998 marca os 2 pontos dela e nenhum da BR-999.
 insert into _test_results
@@ -21775,15 +21805,85 @@ select 'C982_cad_greide_anon_sem_acesso_execute',
        from unnest(array['public.eixo_greide_piv', 'public.eixo_perfil']) t) as tabelas_anon,
     (select bool_or(has_function_privilege('anon', f, 'execute')) from unnest(array[
        'public.cadastro_carregar_perfil(uuid)', 'public.cadastro_greide_celula(uuid,text,numeric,numeric,numeric,text)',
-       'public.fn_eixo_greide_piv_derivar()', 'public.fn_malha_cota_marca_perfil()']) f) as funcoes_anon,
+       'public.fn_eixo_greide_piv_derivar()', 'public.fn_malha_cota_marca_perfil()', 'public.fn_malha_marco_marca_perfil()']) f) as funcoes_anon,
     (select bool_or(exists (select 1 from pg_proc p, aclexplode(p.proacl) a
                              where p.oid = f::regprocedure and a.grantee = 0 and a.privilege_type = 'EXECUTE')) from unnest(array[
        'public.cadastro_carregar_perfil(uuid)', 'public.cadastro_greide_celula(uuid,text,numeric,numeric,numeric,text)',
-       'public.fn_eixo_greide_piv_derivar()', 'public.fn_malha_cota_marca_perfil()']) f) as funcoes_public,
+       'public.fn_eixo_greide_piv_derivar()', 'public.fn_malha_cota_marca_perfil()', 'public.fn_malha_marco_marca_perfil()']) f) as funcoes_public,
     (select bool_and(has_function_privilege('authenticated', f, 'execute')) from unnest(array[
        'public.cadastro_carregar_perfil(uuid)', 'public.cadastro_greide_celula(uuid,text,numeric,numeric,numeric,text)']) f) as funcoes_auth,
     (select bool_or(has_function_privilege('authenticated', f, 'execute')) from unnest(array[
-       'public.fn_eixo_greide_piv_derivar()', 'public.fn_malha_cota_marca_perfil()']) f) as gatilhos_auth) x;
+       'public.fn_eixo_greide_piv_derivar()', 'public.fn_malha_cota_marca_perfil()', 'public.fn_malha_marco_marca_perfil()']) f) as gatilhos_auth) x;
+
+-- C983 a C989 — marcação de `desatualizado` por rodovia inteira e por posição do marco. Concessão A: BR-999/BA (eixo com 6 pontos),
+-- BR-999/SE (2 pontos, mesma rodovia em outra UF) e BR-998/BA (2 pontos, outra rodovia). Cada resultado é
+-- `marcados_BR999BA/marcados_BR999SE/marcados_BR998BA`. As alterações rodam como dono do banco (a marcação é por gatilho
+-- `security definer`, igual para qualquer papel); a carga do perfil e a leitura passam pelas funções de acesso.
+reset role;
+do $$ begin perform pg_temp.cad_recarregar(); end $$;
+
+-- C983 — (a) cota alterada em marco da BR-999/BA marca também o perfil da BR-999/SE (outra UF da mesma rodovia); (b) a BR-998 não é marcada.
+update public.malha_cota c set cota_m = 103 from public.malha_marco k
+ where c.malha_marco_id = k.id and k.projeto_id = '00000000-0000-0000-0000-00000000c970' and k.rodovia = 'BR-999' and k.uf = 'BA' and k.km = 1.2;
+insert into _test_results
+select 'C983_cad_marca_rodovia_inteira_outra_uf', case when r = '6/2/0' then 'PASS' else 'FAIL' end,
+       'obtido ' || r || ' (esperado 6/2/0: BR-999/BA e BR-999/SE marcadas, BR-998 não)'
+  from (select pg_temp.cad_marcados() as r) x;
+update public.malha_cota c set cota_m = 102 from public.malha_marco k
+ where c.malha_marco_id = k.id and k.projeto_id = '00000000-0000-0000-0000-00000000c970' and k.rodovia = 'BR-999' and k.uf = 'BA' and k.km = 1.2;
+
+-- C984 — (e) recarregar o perfil limpa a marca: os três eixos voltam a 0 marcados, com 2/6/2 pontos (BR-998, BR-999/BA, BR-999/SE).
+insert into _test_results
+select 'C984_cad_recarregar_limpa_marca', case when carga = '2/6/2' and r = '0/0/0' then 'PASS' else 'FAIL' end,
+       format('pontos=%s marcados=%s (esperado 2/6/2 e 0/0/0)', carga, r)
+  from (select pg_temp.cad_recarregar() as carga, pg_temp.cad_marcados() as r) x;
+
+-- C985 — (c) alterar o km SNV de um marco (em `atributos`) marca a rodovia inteira, nas duas UFs; a BR-998 não.
+update public.malha_marco set atributos = jsonb_set(atributos, '{km_snv}', to_jsonb(10.85::numeric))
+ where projeto_id = '00000000-0000-0000-0000-00000000c970' and rodovia = 'BR-999' and uf = 'BA' and km = 1.8;
+insert into _test_results
+select 'C985_cad_marca_km_snv_do_marco', case when r = '6/2/0' then 'PASS' else 'FAIL' end, 'obtido ' || r || ' (esperado 6/2/0)'
+  from (select pg_temp.cad_marcados() as r) x;
+update public.malha_marco set atributos = jsonb_set(atributos, '{km_snv}', to_jsonb(10.8::numeric))
+ where projeto_id = '00000000-0000-0000-0000-00000000c970' and rodovia = 'BR-999' and uf = 'BA' and km = 1.8;
+do $$ begin perform pg_temp.cad_recarregar(); end $$;
+
+-- C986 — (c) alterar o trecho SNV de um marco marca a rodovia inteira.
+update public.malha_marco set atributos = jsonb_set(atributos, '{trecho_snv}', '"T1X"')
+ where projeto_id = '00000000-0000-0000-0000-00000000c970' and rodovia = 'BR-999' and uf = 'BA' and km = 1.8;
+insert into _test_results
+select 'C986_cad_marca_trecho_snv_do_marco', case when r = '6/2/0' then 'PASS' else 'FAIL' end, 'obtido ' || r || ' (esperado 6/2/0)'
+  from (select pg_temp.cad_marcados() as r) x;
+update public.malha_marco set atributos = jsonb_set(atributos, '{trecho_snv}', '"T1"')
+ where projeto_id = '00000000-0000-0000-0000-00000000c970' and rodovia = 'BR-999' and uf = 'BA' and km = 1.8;
+do $$ begin perform pg_temp.cad_recarregar(); end $$;
+
+-- C987 — (c) alterar o km da concessão de um marco marca a rodovia inteira.
+update public.malha_marco set km = 1.85
+ where projeto_id = '00000000-0000-0000-0000-00000000c970' and rodovia = 'BR-999' and uf = 'BA' and km = 1.8;
+insert into _test_results
+select 'C987_cad_marca_km_do_marco', case when r = '6/2/0' then 'PASS' else 'FAIL' end, 'obtido ' || r || ' (esperado 6/2/0)'
+  from (select pg_temp.cad_marcados() as r) x;
+update public.malha_marco set km = 1.8
+ where projeto_id = '00000000-0000-0000-0000-00000000c970' and rodovia = 'BR-999' and uf = 'BA' and km = 1.85;
+do $$ begin perform pg_temp.cad_recarregar(); end $$;
+
+-- C988 — (d) alterar outro campo do marco (uma chave a mais em `atributos`, a geometria) não marca ninguém.
+update public.malha_marco set atributos = atributos || '{"obs": "teste"}'::jsonb, geom = ST_SetSRID(ST_MakePoint(-45.5, -10), 4326)
+ where projeto_id = '00000000-0000-0000-0000-00000000c970' and rodovia = 'BR-999' and uf = 'BA' and km = 1.8;
+insert into _test_results
+select 'C988_cad_marca_outro_campo_do_marco_nao_marca', case when r = '0/0/0' then 'PASS' else 'FAIL' end, 'obtido ' || r || ' (esperado 0/0/0)'
+  from (select pg_temp.cad_marcados() as r) x;
+
+-- C989 — mudar a rodovia de um marco marca a rodovia antiga e a nova: o marco da BR-998 passa para a BR-999 e as três ficam marcadas.
+update public.malha_marco set rodovia = 'BR-999'
+ where projeto_id = '00000000-0000-0000-0000-00000000c970' and rodovia = 'BR-998' and uf = 'BA' and km = 0.2;
+insert into _test_results
+select 'C989_cad_marca_rodovia_antiga_e_nova', case when r = '6/2/2' then 'PASS' else 'FAIL' end, 'obtido ' || r || ' (esperado 6/2/2)'
+  from (select pg_temp.cad_marcados() as r) x;
+update public.malha_marco set rodovia = 'BR-998'
+ where projeto_id = '00000000-0000-0000-0000-00000000c970' and rodovia = 'BR-999' and uf = 'BA' and km = 0.2;
+do $$ begin perform pg_temp.cad_recarregar(); end $$;
 
 reset role;
 -- FIM-CAD-F2

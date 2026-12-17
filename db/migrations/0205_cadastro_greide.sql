@@ -123,8 +123,9 @@ create trigger trg_eixo_greide_piv_derivar before insert or update on public.eix
 
 -- ---------------------------------------------------------------------------
 -- Cota da malha mudou: o perfil carregado dela fica desatualizado (a tabela derivada só a função grava).
--- Marca só os pontos da fonte `malha_cota` dos eixos da rodovia e UF do marco alterado (nos dois marcos, se a cota mudou
--- de marco); recarregar o perfil limpa a marca. Se o marco já não existe (exclusão em cascata), marca a concessão toda.
+-- Marca só os pontos da fonte `malha_cota` dos eixos da MESMA RODOVIA do marco alterado na concessão, em qualquer UF (nos
+-- dois marcos, se a cota mudou de marco); outra rodovia não é marcada. Recarregar o perfil limpa a marca. Se o marco já não
+-- existe (exclusão em cascata), marca a concessão toda.
 -- ---------------------------------------------------------------------------
 
 create or replace function public.fn_malha_cota_marca_perfil()
@@ -146,7 +147,7 @@ begin
           or exists (select 1
                        from public.eixo e
                        join public.malha_marco m on m.id = any (v_marcos)
-                      where e.id = p.eixo_id and e.rodovia = m.rodovia and e.uf = m.uf));
+                      where e.id = p.eixo_id and e.rodovia = m.rodovia));
   return null;
 end;
 $$;
@@ -154,6 +155,40 @@ $$;
 drop trigger if exists trg_malha_cota_marca_perfil on public.malha_cota;
 create trigger trg_malha_cota_marca_perfil after insert or update or delete on public.malha_cota
   for each row execute function public.fn_malha_cota_marca_perfil();
+
+-- ---------------------------------------------------------------------------
+-- Posição do marco mudou: a correção de km, km SNV, trecho SNV ou rodovia também deixa o perfil desatualizado, porque o
+-- ponto do perfil nasce dessas medidas (`cadastro_km_snv` lê `malha_marco.km`, `atributos.km_snv` e `atributos.trecho_snv`).
+-- Marca a rodovia inteira do marco (a antiga e a nova, se a rodovia mudou), em qualquer UF. Só essas quatro medidas contam:
+-- o gatilho nem dispara para outro campo do marco nem para outra chave de `atributos`.
+-- ---------------------------------------------------------------------------
+
+create or replace function public.fn_malha_marco_marca_perfil()
+returns trigger
+language plpgsql security definer
+set search_path to 'public'
+as $$
+begin
+  update public.eixo_perfil p
+     set desatualizado = true
+    from public.eixo e
+   where e.id = p.eixo_id
+     and p.projeto_id = new.projeto_id
+     and p.fonte = 'malha_cota'
+     and not p.desatualizado
+     and e.rodovia in (old.rodovia, new.rodovia);
+  return null;
+end;
+$$;
+
+drop trigger if exists trg_malha_marco_marca_perfil on public.malha_marco;
+create trigger trg_malha_marco_marca_perfil after update on public.malha_marco
+  for each row
+  when (old.km is distinct from new.km
+        or old.rodovia is distinct from new.rodovia
+        or old.atributos -> 'km_snv' is distinct from new.atributos -> 'km_snv'
+        or old.atributos -> 'trecho_snv' is distinct from new.atributos -> 'trecho_snv')
+  execute function public.fn_malha_marco_marca_perfil();
 
 -- ---------------------------------------------------------------------------
 -- Acesso: leitura por cliente e concessão; os PIVs são escritos pelo administrador do cliente (padrão de `eixo`);
@@ -309,6 +344,7 @@ $$;
 
 revoke all on function public.fn_eixo_greide_piv_derivar() from public, anon, authenticated;
 revoke all on function public.fn_malha_cota_marca_perfil() from public, anon, authenticated;
+revoke all on function public.fn_malha_marco_marca_perfil() from public, anon, authenticated;
 revoke all on function public.cadastro_carregar_perfil(uuid) from public;
 revoke all on function public.cadastro_greide_celula(uuid, text, numeric, numeric, numeric, text) from public;
 grant execute on function public.cadastro_carregar_perfil(uuid) to authenticated;
