@@ -5,6 +5,7 @@ import { mensagemErroBanco, type MensagensErroBanco } from "@/lib/db/erro";
 import { createServerClient } from "@/lib/supabase-server";
 import { conferirCodigoCarga } from "@/lib/domain/carga/codigo";
 import { formatKm } from "@/lib/domain/format";
+import { unirFaixas } from "@/lib/domain/carga/faixas_aplicacao";
 import { escolherLogo, type LogoEstampa } from "@/lib/domain/carga/estampa";
 import { carregarMarca } from "@/lib/obra/marca_queries";
 import { apagarFoto, subirFoto, subirFotosEm, urlFoto, type FotoValidada } from "@/lib/carga/queries";
@@ -147,6 +148,8 @@ export function argsDescarga(v: RegistrarDescargaValues, gps: GpsSaida | null): 
     p_data_hora: v.data_hora ?? null,
     // T-272 F8 (0175): período escolhido quando o mês tem 2+; nulo = o banco decide.
     p_aplicacao_periodo: v.aplicacao_nova?.periodo_medicao_id ?? null,
+    // Fatia 3 (0202): faixas da aplicação nova = as marcadas + a da descarga; aplicação existente não manda faixas.
+    p_aplicacao_faixas: v.aplicacao_nova ? unirFaixas(v.aplicacao_nova.faixas ?? [], v.faixa) : null,
   };
 }
 
@@ -373,7 +376,7 @@ async function listAbertasPorDescarga(obraId: string, dia: string, modo: "dia" |
   const supabase = await createServerClient();
   const base = supabase
     .from("aplicacao_cbuq")
-    .select("id, data_aplicacao, criado_em, trecho_id, motivo_aplicacao, espessura_mm, quantidade_t, camada_pavimento, criado_por, trecho:trecho(rodovia, km_inicial, km_final)")
+    .select("id, data_aplicacao, criado_em, trecho_id, motivo_aplicacao, espessura_mm, quantidade_t, camada_pavimento, faixas, criado_por, trecho:trecho(rodovia, km_inicial, km_final)")
     .eq("obra_id", obraId)
     .eq("por_descarga", true)
     .is("fechada_em", null)
@@ -387,7 +390,7 @@ async function listAbertasPorDescarga(obraId: string, dia: string, modo: "dia" |
   }
   type Bruta = {
     id: string; data_aplicacao: string; criado_em: string; trecho_id: string; motivo_aplicacao: string; espessura_mm: number | string;
-    quantidade_t: number | string; camada_pavimento: string | null; criado_por: string | null; trecho: Um<{ rodovia: string; km_inicial: number | string; km_final: number | string | null }>;
+    quantidade_t: number | string; camada_pavimento: string | null; faixas: string[] | null; criado_por: string | null; trecho: Um<{ rodovia: string; km_inicial: number | string; km_final: number | string | null }>;
   };
   return ((data ?? []) as Bruta[]).map((a) => {
     const t = primeiro(a.trecho);
@@ -399,6 +402,7 @@ async function listAbertasPorDescarga(obraId: string, dia: string, modo: "dia" |
       espessuraMm: Number(a.espessura_mm),
       quantidadeT: Number(a.quantidade_t),
       camada: a.camada_pavimento,
+      faixas: a.faixas ?? [],
       criadoPor: a.criado_por,
       data: a.data_aplicacao,
       abertaEm: a.criado_em,

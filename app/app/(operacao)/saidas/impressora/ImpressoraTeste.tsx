@@ -24,7 +24,7 @@ const EXEMPLO: Omit<TicketImpressao, "url"> = {
   rodovia: "BR-116",
   km: 370.25,
   sentido: "Norte",
-  faixa: "Faixa A",
+  faixa: "Faixa 1",
 };
 
 type Suporte = { bluetooth: boolean; android: boolean } | null;

@@ -3,7 +3,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { RETENCAO_DESTINOS, SAIDA_STATUS } from "@/lib/carga/status";
-import { TRECHO_FAIXAS, TRECHO_SENTIDOS } from "@/lib/trecho/status";
+import { TRECHO_SENTIDOS } from "@/lib/trecho/status";
 import { WHATSAPP_E164_REGEX } from "@/lib/domain/telefone";
 import { TEMPERATURA_MISTURA_NORMATIVO } from "@/lib/limite_aceite/schema";
 import { baseSql, literaisDaRestricao } from "./base_sql";
@@ -17,9 +17,8 @@ describe("saída de carga TypeScript × banco", () => {
   it("destino da carga retida", () => {
     expect([...RETENCAO_DESTINOS].sort()).toEqual(literaisDaRestricao("saida_carga_retencao_destino_check").sort());
   });
-  it("sentido e faixa = listas do trecho", () => {
+  it("sentido = lista do trecho (a faixa tem teste próprio: faixa_paridade_sql.test.ts)", () => {
     expect([...TRECHO_SENTIDOS].sort()).toEqual(literaisDaRestricao("saida_carga_sentido_check").sort());
-    expect([...TRECHO_FAIXAS].sort()).toEqual(literaisDaRestricao("saida_carga_faixa_check").sort());
   });
   it("regex do WhatsApp", () => {
     expect(SQL).toContain(`whatsapp ~ '${WHATSAPP_E164_REGEX.source}'`);

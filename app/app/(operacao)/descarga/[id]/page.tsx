@@ -14,7 +14,7 @@ import {
   isDescargaConferenciaMotivo,
 } from "@/lib/descarga/status";
 import { formatDecimal, FUSO_PADRAO } from "@/lib/domain/format";
-import { TRECHO_FAIXA_LABEL, type TrechoFaixa } from "@/lib/trecho/status";
+import { rotuloFaixa } from "@/lib/trecho/status";
 
 function Linha({ rotulo, valor }: { rotulo: string; valor: string }) {
   return (
@@ -56,7 +56,7 @@ export default async function DescargaDetalhePage({ params }: { params: Promise<
       {d.conferenciaStatus === "pendente" && <p className="rounded-md bg-status-warn-bg text-status-warn-text p-2">Pendência de conferência: {motivos}</p>}
       <dl className="text-app-body">
         <Linha rotulo="Data e hora" valor={quando} />
-        <Linha rotulo="Local" valor={`${d.rodovia} km ${formatDecimal(d.km, 3)} · ${TRECHO_FAIXA_LABEL[d.faixa as TrechoFaixa] ?? d.faixa}`} />
+        <Linha rotulo="Local" valor={`${d.rodovia} km ${formatDecimal(d.km, 3)} · ${rotuloFaixa(d.faixa)}`} />
         <Linha rotulo="Temperatura na chegada" valor={`${formatDecimal(d.temperaturaC, 1)} °C`} />
         <Linha rotulo="Faixa da chegada" valor={d.faixaChegada ? `${formatDecimal(d.faixaChegada.min, 1)}–${formatDecimal(d.faixaChegada.max, 1)} °C` : "carga não ligada"} />
         <Linha rotulo="Localização" valor={d.localizacao ? DESCARGA_LOCALIZACAO_LABEL[d.localizacao] : "—"} />

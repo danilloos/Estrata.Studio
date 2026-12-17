@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { HistoricoVersoes } from "@/components/auditoria/HistoricoVersoes";
 import { useGeoCaptura } from "@/lib/hooks/useGeoCaptura";
 import { FUSO_PADRAO, formatDate, formatTimestamp } from "@/lib/domain/format";
-import { TRECHO_SENTIDO_LABEL, TRECHO_PISTA_LABEL, TRECHO_FAIXA_LABEL } from "@/lib/trecho/status";
+import { TRECHO_SENTIDO_LABEL, TRECHO_PISTA_LABEL, rotuloFaixa } from "@/lib/trecho/status";
 import type { FresagemDetail } from "@/lib/fresagem/schema";
 import type { AuditoriaRow } from "@/lib/admin/schema";
 import { atualizarFresagemAction, type FresagemActionState } from "../actions";
@@ -70,7 +70,7 @@ export function FresagemDetalhe({ fresagem, versoes, podeRestaurar }: FresagemDe
           <p className="text-app-body text-lichen mt-1">
             {TRECHO_SENTIDO_LABEL[fresagem.sentido as keyof typeof TRECHO_SENTIDO_LABEL] ?? fresagem.sentido} ·{" "}
             {TRECHO_PISTA_LABEL[fresagem.pista as keyof typeof TRECHO_PISTA_LABEL] ?? fresagem.pista} ·{" "}
-            {TRECHO_FAIXA_LABEL[fresagem.faixa as keyof typeof TRECHO_FAIXA_LABEL] ?? fresagem.faixa}
+            {rotuloFaixa(fresagem.faixa)}
           </p>
         </div>
         {!editando && podeEscrever && (

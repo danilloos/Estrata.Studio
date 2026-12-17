@@ -12,8 +12,8 @@ import {
   MOTIVO_APLICACAO_LABEL,
   TRECHO_SENTIDO_LABEL,
   TRECHO_PISTA_LABEL,
-  TRECHO_FAIXA_LABEL,
 } from "@/lib/trecho/schema";
+import { rotuloFaixa } from "@/lib/trecho/status";
 import {
   formatArea,
   formatEspessura,
@@ -65,7 +65,7 @@ export function AplicacaoListagem({ rows }: AplicacaoListagemProps) {
         header: "Local",
         accessor: (r) =>
           `${TRECHO_SENTIDO_LABEL[r.sentido]} · ${TRECHO_PISTA_LABEL[r.pista]} · ${
-            TRECHO_FAIXA_LABEL[r.faixa]
+            rotuloFaixa(r.faixa)
           }`,
       },
       {

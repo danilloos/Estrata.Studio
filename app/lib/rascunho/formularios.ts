@@ -7,7 +7,7 @@ import { COMPONENTE_CLASSES, MISTURA_TIPO_OPTIONS } from "@/lib/projeto_dosagem/
 import { SERIE_031 } from "@/lib/domain/ficha_catalogo/FE20_teor_granul_marshall";
 import { isTarefaPrioridade } from "@/lib/domain/tarefa";
 import { ORIGENS_NC_MANUAIS } from "@/lib/tarefa/nc/status";
-import { MOTIVOS_APLICACAO, TRECHO_FAIXAS } from "@/lib/trecho/status";
+import { MOTIVOS_APLICACAO, TRECHO_FAIXAS, normalizarFaixa } from "@/lib/trecho/status";
 
 type Obj = Record<string, unknown>;
 
@@ -112,7 +112,7 @@ export function sanearDescarga(v: Obj, o: OpcoesDescarga): Obj {
     hora: hora && HORA.test(hora) ? hora : undefined,
     rodovia: dentro(o.rodovias, v.rodovia),
     km: txt(v.km),
-    faixa: dentro(TRECHO_FAIXAS, v.faixa),
+    faixa: dentro(TRECHO_FAIXAS, normalizarFaixa(v.faixa)),
     temperatura_c: txt(v.temperatura_c),
     termometro_id: dentro(o.termometros, v.termometro_id),
     aplicacao_id: aplicacao === APLICACAO_NOVA || (aplicacao && o.aplicacoes.includes(aplicacao)) ? aplicacao : undefined,

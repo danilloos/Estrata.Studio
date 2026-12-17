@@ -382,7 +382,7 @@ Rodam na regeneração e na importação. Devolvem a lista de células reprovada
 
 Cada ponto é uma pergunta a fazer ao dono.
 
-1. **Códigos da lista de faixas nas telas de obra.** Depois da troca, a lista de `trecho`, saída e descarga de carga fica com "Faixa 1, Faixa 2, Faixa 3, Acostamento, Canteiro central", ou passa a usar já os códigos do cadastro (`F1` a `F6`, acostamento interno e externo, faixa adicional)?
+1. **Códigos da lista de faixas nas telas de obra.** Depois da troca, a lista de `trecho`, saída e descarga de carga fica com "Faixa 1, Faixa 2, Faixa 3, Acostamento, Canteiro central", ou passa a usar já os códigos do cadastro (`F1` a `F6`, acostamento interno e externo, faixa adicional)? (Nas telas de obra a lista nova já está em uso: `faixa_1`, `faixa_2`, `faixa_3`, `acostamento`, `central`, migration `0201`. A decisão sobre os códigos do cadastro continua aberta.)
 2. **Acostamento e canteiro já gravados.** Os registros com "acostamento" não dizem se é interno ou externo. Eles ficam como "acostamento" sem lado, ou viram acostamento externo por padrão?
 3. **Faixa de segurança externa e faixa central de conversão** não têm código de posição na lista. Usam o código de acostamento com um tipo próprio, ou ganham código novo?
 4. **Cobertura do LiDAR.** O levantamento inclui marginais, acessos e alças? Qual a data, a precisão altimétrica e o datum? Em que formato chega (planilha, nuvem, linhas)?

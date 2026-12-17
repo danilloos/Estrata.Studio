@@ -7,7 +7,7 @@ import { requireUser } from "@/lib/auth";
 import { listFotosPorEntidade, attachFoto } from "@/lib/anexo/queries";
 import {
   isMotivoAplicacao,
-  isTrechoFaixa,
+  faixaOuNula,
   isTrechoPista,
   isTrechoSentido,
 } from "../status";
@@ -426,7 +426,7 @@ function normalizeAplicacaoRow(
       ? trecho.sentido
       : "crescente",
     pista: isTrechoPista(trecho.pista) ? trecho.pista : "principal",
-    faixa: isTrechoFaixa(trecho.faixa) ? trecho.faixa : "faixa_a",
+    faixa: faixaOuNula(trecho.faixa),
     latitude: trecho.latitude ?? 0,
     longitude: trecho.longitude ?? 0,
     motivo_aplicacao: motivoRaw,

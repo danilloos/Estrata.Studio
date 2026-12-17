@@ -136,7 +136,8 @@ export interface PavimentoDimensionamentoListRow {
   km_final: number;
   sentido: TrechoSentido;
   pista: TrechoPista;
-  faixa: TrechoFaixa;
+  /** Nulo quando não há trecho ou ele não tem faixa: a consulta não inventa uma. */
+  faixa: TrechoFaixa | null;
   camadas_count: number;
 }
 
@@ -163,7 +164,8 @@ export interface PavimentoDimensionamentoDetalheRow {
   km_final: number;
   sentido: TrechoSentido;
   pista: TrechoPista;
-  faixa: TrechoFaixa;
+  /** Nulo quando não há trecho ou ele não tem faixa: a consulta não inventa uma. */
+  faixa: TrechoFaixa | null;
   latitude: number;
   longitude: number;
   camadas: PavimentoCamadaDetalheRow[];

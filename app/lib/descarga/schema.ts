@@ -4,7 +4,8 @@
  */
 import { z } from "@/lib/zod";
 import { optionalString } from "@/lib/form/optional-string";
-import { TRECHO_FAIXAS, MOTIVOS_APLICACAO } from "@/lib/trecho/status";
+import { MOTIVOS_APLICACAO, TRECHO_FAIXAS } from "@/lib/trecho/status";
+import { faixaDaLista } from "@/lib/trecho/faixa_schema";
 import {
   CODIGO_CARGA_REGEX,
   GPS_SCHEMA,
@@ -27,7 +28,7 @@ export const REGISTRAR_DESCARGA_SCHEMA = z
     codigo: z.string().trim().regex(CODIGO_CARGA_REGEX, "Código da carga inválido"),
     rodovia: z.string().trim().min(1, "Informe a rodovia").max(40).transform((v) => v.toUpperCase()),
     km: numero("o km", 0, KM_MAX),
-    faixa: z.enum(TRECHO_FAIXAS as [string, ...string[]], { error: "Escolha a faixa" }),
+    faixa: faixaDaLista("Escolha a faixa"),
     temperatura_c: numero("a temperatura na chegada", 0, TEMPERATURA_C_MAX, true),
     termometro_id: uuid("Escolha o termômetro"),
     aplicacao_id: uuid("Escolha ou crie a aplicação do dia"),
@@ -38,6 +39,8 @@ export const REGISTRAR_DESCARGA_SCHEMA = z
         espessura_mm: numero("a espessura (mm)", 0, ESPESSURA_MM_MAX, true),
         /** T-272 F8: só quando o mês tem 2+ períodos; nulo = o banco decide (0175). */
         periodo_medicao_id: uuid("Período de medição inválido").optional(),
+        /** Fatia 3: faixas que a aplicação cobre. Ausente (fila antiga) = só a faixa da descarga; o servidor sempre une as duas. */
+        faixas: z.array(faixaDaLista("Escolha as faixas da aplicação")).max(TRECHO_FAIXAS.length).optional(),
       })
       .nullable(),
     justificativa_obra: optionalString(500),
@@ -145,6 +148,8 @@ export interface AplicacaoAberta {
   data?: string;
   /** Fatia 4: momento exato da abertura (`criado_em`, ISO) — base da regra de 12 horas (`lib/domain/carga/aplicacao_aberta`). */
   abertaEm?: string;
+  /** Fatia 3: faixas que a aplicação cobre; vazio = aplicação antiga (anterior à regra), que aceita qualquer faixa. */
+  faixas?: string[];
   /** Fatia 2: camada do pavimento, quando informada (nulo = não informada). */
   camada?: string | null;
   /** Fatia 2: quem abriu a aplicação (`criado_por`); a "aberta dele" é a que ele mesmo abriu. */

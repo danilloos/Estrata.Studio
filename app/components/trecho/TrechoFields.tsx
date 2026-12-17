@@ -238,7 +238,7 @@ label={
 <span className="inline-flex items-center gap-1">
 <TipBasic
 label="Faixa *"
-text="Faixa de rolamento dentro da pista. Faixa A/B/C = faixas centrais (A = mais à esquerda); Acostamento = faixa de emergência; Central = canteiro divisório."
+text="Faixa de rolamento dentro da pista. Faixa 1/2/3 = faixas de rolamento (a 1 é a mais à esquerda); Acostamento = faixa de emergência; Canteiro central = canteiro divisório."
 />
 </span>
 }

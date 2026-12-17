@@ -22,7 +22,7 @@ import {
 import {
   TRECHO_SENTIDO_LABEL,
   TRECHO_PISTA_LABEL,
-  TRECHO_FAIXA_LABEL,
+  rotuloFaixa,
 } from "@/lib/trecho/status";
 
 /**
@@ -76,7 +76,7 @@ export function ProducaoListagem({ rows }: ProducaoListagemProps) {
         header: "Local",
         accessor: (r) =>
           `${TRECHO_SENTIDO_LABEL[r.sentido]} · ${TRECHO_PISTA_LABEL[r.pista]} · ${
-            TRECHO_FAIXA_LABEL[r.faixa]
+            rotuloFaixa(r.faixa)
           }`,
       },
       {
