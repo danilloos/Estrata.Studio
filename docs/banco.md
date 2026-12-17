@@ -83,6 +83,16 @@ Com uma migration pendente (por exemplo `0177_x.sql`), aparece também `→ 0177
 - `cadastro_gerar_eixos_principais(projeto)`: `security definer`, só administrador do cliente (`is_tenant_admin()`), `42501` para os demais; devolve `(criados, atualizados)`. Cria um eixo `PS` por rodovia e UF com pelo menos dois marcos, com código como `BR999BA-PS`, e refaz as partes por trecho SNV. Repetir atualiza a geometria e as partes, sem duplicar. Duas grafias de rodovia que geram o mesmo código param a função com `23505`.
 - `execute` das três funções só para `authenticated`.
 
+## Cadastro rodoviário: greide (`0205`)
+
+- Tabelas `eixo_greide_piv` e `eixo_perfil`, com `tenant_id`, `projeto_id` e RLS. Leitura: cliente e concessões do usuário. `eixo_greide_piv`: escrita do administrador do cliente, com a trava restritiva do leitor. `eixo_perfil` é derivada: só a função de carga grava (nenhum `insert`, `update` ou `delete` para `authenticated`).
+- A medida (`km_piv`, `km`) é o km da concessão do eixo.
+- Gatilho `fn_eixo_greide_piv_derivar()` (antes de inserir ou alterar o PIV, `security invoker`): confere que o eixo é do mesmo cliente e da mesma concessão do PIV (`23514` se não) e refaz `km_pcv`, `km_ptv`, `tipo_curva` e `valor_k`. K = comprimento / valor absoluto da diferença de rampas.
+- Gatilho `fn_malha_cota_marca_perfil()` (depois de inserir, alterar ou apagar em `malha_cota`, `security definer`, caminho de busca fixo): marca como `desatualizado` os pontos `malha_cota` da concessão. Sem `execute` para ninguém além do dono.
+- `cadastro_carregar_perfil(eixo)`: `security definer`, só administrador do cliente; confere cliente e concessão do eixo (`42501`) e que o eixo é `PS`, `PC` ou `PD` (`23514`); refaz os pontos da fonte `malha_cota` a partir das cotas dos marcos (a topografia de projeto vale mais que o modelo digital quando o marco tem as duas); devolve o número de pontos. Repetir não duplica.
+- `cadastro_greide_celula(eixo, km_ini, km_fim, comp_m, fonte)`: `stable`, `security invoker`; devolve cota inicial e final, rampa média, rampa máxima e curva da célula. Sem linha se o eixo não é do cliente de quem chama. As mesmas regras estão em `app/lib/domain/cadastro/greide.ts`, com os mesmos casos de referência (`app/lib/__tests__/cadastro_paridade_sql.test.ts`).
+- `execute` das duas funções públicas só para `authenticated`; as duas de gatilho sem `execute` para `anon` e `authenticated`.
+
 ## Suíte de acesso (RLS)
 
 `db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 856 casos PASSaram.`

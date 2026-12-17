@@ -20996,6 +20996,318 @@ select 'C962_cad_codigo_repetido_recusado',
 reset role;
 -- FIM-CAD-F1
 
+-- ============================================================================
+-- INICIO-CAD-F2
+-- Cadastro rodoviário, greide (0205) — C970–C982.
+-- Concessão A (c970, cliente A): 5 marcos de BR-999/BA (km 1,0 a 1,8) com cotas; o marco 1,0 tem duas fontes e o 1,8 nenhuma.
+-- Concessão B (c971, cliente B): 2 marcos com cota. Personas as mesmas do bloco anterior.
+-- Os textos entre aspas comparados abaixo são os mesmos de `lib/domain/cadastro/__tests__/greide_casos.ts`
+-- (conferidos por `lib/__tests__/cadastro_paridade_sql.test.ts`).
+-- ============================================================================
+reset role;
+insert into public.projeto (id, tenant_id, nome, codigo) values
+  ('00000000-0000-0000-0000-00000000c970', '00000000-0000-0000-0000-0000000000a1', 'Concessão greide A', 'GRDA'),
+  ('00000000-0000-0000-0000-00000000c971', '00000000-0000-0000-0000-0000000000b2', 'Concessão greide B', 'GRDB');
+insert into public.projeto_membership (user_id, projeto_id, role) values
+  ('00000000-0000-0000-0000-0000000a0f03', '00000000-0000-0000-0000-00000000c970', 'gestor'),
+  ('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-00000000c970', 'leitor');
+insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom, atributos)
+select '00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000c970'::uuid, 'BR-999', 'BA', v.km,
+       ST_SetSRID(ST_MakePoint(-45 + v.km * 0.01, -10), 4326), '{}'::jsonb
+  from (values (1.0), (1.2), (1.4), (1.6), (1.8)) v(km);
+insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom, atributos)
+select '00000000-0000-0000-0000-0000000000b2'::uuid, '00000000-0000-0000-0000-00000000c971'::uuid, 'BR-999', 'BA', v.km,
+       ST_SetSRID(ST_MakePoint(-46 + v.km * 0.01, -11), 4326), '{}'::jsonb
+  from (values (1.0), (1.1)) v(km);
+insert into public.malha_cota (tenant_id, projeto_id, malha_marco_id, cota_m, fonte)
+select m.tenant_id, m.projeto_id, m.id, v.cota, v.fonte
+  from public.malha_marco m
+  join (values (1.0, 99, 'mdt_anadem'), (1.0, 100, 'topografia_projeto'), (1.2, 102, 'mdt_anadem'),
+               (1.4, 101, 'mdt_anadem'), (1.6, 101, 'mdt_anadem')) v(km, cota, fonte) on v.km = m.km
+ where m.projeto_id = '00000000-0000-0000-0000-00000000c970';
+insert into public.malha_cota (tenant_id, projeto_id, malha_marco_id, cota_m, fonte)
+select m.tenant_id, m.projeto_id, m.id, 500 + m.km, 'mdt_anadem'
+  from public.malha_marco m where m.projeto_id = '00000000-0000-0000-0000-00000000c971';
+
+-- Altera e apaga cotas da malha durante o teste de marcação; roda tudo como o administrador A.
+create function pg_temp.cad_desatualizado() returns text language plpgsql as $$
+declare
+  e uuid; m uuid; n0 int; n1 int; n2 int; n3 int; n3b int; n4 int;
+begin
+  perform set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'aud', 'authenticated',
+    'sub', '00000000-0000-0000-0000-0000000a0100', 'app_metadata', json_build_object('tenant_id', '00000000-0000-0000-0000-0000000000a1'))::text, true);
+  select id into e from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c970' and codigo = 'BR999BA-PS';
+  perform public.cadastro_carregar_perfil(e);
+  select count(*) into n0 from public.eixo_perfil where eixo_id = e and desatualizado;
+  update public.malha_cota c set cota_m = 103 from public.malha_marco k
+   where c.malha_marco_id = k.id and k.projeto_id = '00000000-0000-0000-0000-00000000c970' and k.km = 1.2;
+  select count(*) into n1 from public.eixo_perfil where eixo_id = e and desatualizado;
+  perform public.cadastro_carregar_perfil(e);
+  select count(*) into n2 from public.eixo_perfil where eixo_id = e and desatualizado;
+  select id into m from public.malha_marco where projeto_id = '00000000-0000-0000-0000-00000000c970' and km = 1.8;
+  insert into public.malha_cota (tenant_id, projeto_id, malha_marco_id, cota_m, fonte)
+  values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c970', m, 100, 'mdt_anadem');
+  select count(*) into n3 from public.eixo_perfil where eixo_id = e and desatualizado;
+  perform public.cadastro_carregar_perfil(e);
+  select count(*) into n3b from public.eixo_perfil where eixo_id = e and desatualizado;
+  delete from public.malha_cota where malha_marco_id = m;
+  select count(*) into n4 from public.eixo_perfil where eixo_id = e and desatualizado;
+  -- restaura o estado do teste: cota original no marco 1,2 e perfil recarregado (4 pontos, nenhum marcado)
+  update public.malha_cota c set cota_m = 102 from public.malha_marco k
+   where c.malha_marco_id = k.id and k.projeto_id = '00000000-0000-0000-0000-00000000c970' and k.km = 1.2;
+  perform public.cadastro_carregar_perfil(e);
+  return n0 || '/' || n1 || '/' || n2 || '/' || n3 || '/' || n3b || '/' || n4;
+exception when others then
+  return 'ERRO:' || sqlstate;
+end $$;
+grant execute on function pg_temp.cad_desatualizado() to authenticated;
+
+set local role authenticated;
+
+-- Preparação: o administrador de cada cliente gera o eixo principal da própria concessão.
+do $$
+begin
+  perform pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+    $q$select criados::text from public.cadastro_gerar_eixos_principais('00000000-0000-0000-0000-00000000c970')$q$);
+  perform pg_temp.cad_run('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2',
+    $q$select criados::text from public.cadastro_gerar_eixos_principais('00000000-0000-0000-0000-00000000c971')$q$);
+end $$;
+
+-- C970 — o administrador carrega o perfil: 4 pontos (o marco sem cota fica fora; no marco 1,0 vale a topografia de projeto).
+insert into _test_results
+select 'C970_cad_perfil_carregado_dos_marcos',
+       case when n = '4' and perfil = '1.000=100.000,1.200=102.000,1.400=101.000,1.600=101.000' and ref = 'topografia_projeto' then 'PASS' else 'FAIL' end,
+       format('carregados=%s perfil=%s fonte_ref_do_marco_1_0=%s', n, perfil, ref)
+  from (select
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+      $q$select public.cadastro_carregar_perfil((select id from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c970' and codigo = 'BR999BA-PS'))::text$q$) as n,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-0000000000a1',
+      $q$select string_agg(km::text || '=' || cota_m::text, ',' order by km) from public.eixo_perfil
+          where eixo_id = (select id from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c970' and codigo = 'BR999BA-PS')$q$) as perfil,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-0000000000a1',
+      $q$select fonte_ref from public.eixo_perfil where km = 1.0
+          and eixo_id = (select id from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c970' and codigo = 'BR999BA-PS')$q$) as ref) x;
+
+-- C971 — repetir não duplica: de novo 4 pontos, 4 linhas na tabela, nenhum marcado como desatualizado.
+insert into _test_results
+select 'C971_cad_perfil_idempotente',
+       case when n = '4' and total = '4' and marcados = '0' then 'PASS' else 'FAIL' end,
+       format('carregados=%s linhas=%s desatualizados=%s (esperado 4/4/0)', n, total, marcados)
+  from (select
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+      $q$select public.cadastro_carregar_perfil((select id from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c970' and codigo = 'BR999BA-PS'))::text$q$) as n,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-0000000000a1',
+      $q$select count(*)::text from public.eixo_perfil where projeto_id = '00000000-0000-0000-0000-00000000c970'$q$) as total,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-0000000000a1',
+      $q$select count(*)::text from public.eixo_perfil where projeto_id = '00000000-0000-0000-0000-00000000c970' and desatualizado$q$) as marcados) x;
+
+-- C972 — `cadastro_carregar_perfil` só do administrador do cliente: gestor, leitor, administrador de outro cliente e eixo
+-- inexistente recebem 42501.
+insert into _test_results
+select 'C972_cad_carregar_perfil_so_administrador',
+       case when gestor = 'ERRO:42501' and leitor = 'ERRO:42501' and outro = 'ERRO:42501' and inexistente = 'ERRO:42501' then 'PASS' else 'FAIL' end,
+       format('gestor=%s leitor=%s admin_outro_cliente=%s eixo_inexistente=%s (esperado ERRO:42501 nos quatro)', gestor, leitor, outro, inexistente)
+  from (select
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0f03', '00000000-0000-0000-0000-0000000000a1',
+      $q$select public.cadastro_carregar_perfil((select id from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c970' and codigo = 'BR999BA-PS'))::text$q$) as gestor,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-0000000000a1',
+      $q$select public.cadastro_carregar_perfil((select id from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c970' and codigo = 'BR999BA-PS'))::text$q$) as leitor,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2',
+      $q$select public.cadastro_carregar_perfil((select id from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c970' and codigo = 'BR999BA-PS'))::text$q$) as outro,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+      $q$select public.cadastro_carregar_perfil('00000000-0000-0000-0000-000000000000')::text$q$) as inexistente) x;
+
+-- C973 — só o eixo principal tem perfil: um eixo marginal (MD) recusa com 23514.
+reset role;
+insert into public.eixo (tenant_id, projeto_id, codigo, rodovia, uf, tipo, eixo_pai_id)
+select tenant_id, projeto_id, 'C973-MD', rodovia, uf, 'MD', id
+  from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c970' and codigo = 'BR999BA-PS';
+set local role authenticated;
+insert into _test_results
+select 'C973_cad_perfil_so_do_eixo_principal',
+       case when r = 'ERRO:23514' then 'PASS' else 'FAIL' end, 'obtido ' || r || ' (esperado ERRO:23514)'
+  from (select pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+    $q$select public.cadastro_carregar_perfil((select id from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c970' and codigo = 'C973-MD'))::text$q$) as r) x;
+
+-- C974 — o administrador grava 5 PIVs, inclusive com valores derivados digitados à mão; o gatilho os refaz
+-- (km do início e do fim da curva, tipo e K). Os textos são os casos de `greide_casos.ts`.
+insert into _test_results
+select 'C974_cad_piv_derivados_pelo_banco',
+       case when n = '5'
+             and a = '9.900|10.100|convexa|40.000'
+             and b = '19.850|20.150|concava|60.000'
+             and c = 'NULO|NULO|NULO|NULO'
+             and d = 'NULO|NULO|NULO|NULO'
+             and e = '1.100|1.300|convexa|133.333' then 'PASS' else 'FAIL' end,
+       format('gravados=%s convexa=%s concava=%s sem_curva=%s rampas_iguais=%s k_decimal=%s', n, a, b, c, d, e)
+  from (select
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+      $q$with i as (insert into public.eixo_greide_piv (tenant_id, projeto_id, eixo_id, km_piv, cota_piv, rampa_entrada_pct, rampa_saida_pct,
+                                                        comp_curva_m, km_pcv, km_ptv, tipo_curva, valor_k)
+         select '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c970', ex.id, v.km, v.cota, v.ent, v.sai, v.comp, 0, 0, 'concava', 999
+           from public.eixo ex,
+                (values (10, 100, 2, -3, 200), (20, 50, -4, 1, 300), (30, 70, 2, -3, 0), (5, 10, 1, 1, 100), (1.2, 102, 1, -0.5, 200)) v(km, cota, ent, sai, comp)
+          where ex.projeto_id = '00000000-0000-0000-0000-00000000c970' and ex.codigo = 'BR999BA-PS' returning 1)
+         select count(*)::text from i$q$) as n,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-0000000000a1',
+      $q$select coalesce(km_pcv::text, 'NULO') || '|' || coalesce(km_ptv::text, 'NULO') || '|' || coalesce(tipo_curva, 'NULO') || '|' || coalesce(valor_k::text, 'NULO')
+           from public.eixo_greide_piv where km_piv = 10 and projeto_id = '00000000-0000-0000-0000-00000000c970'$q$) as a,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-0000000000a1',
+      $q$select coalesce(km_pcv::text, 'NULO') || '|' || coalesce(km_ptv::text, 'NULO') || '|' || coalesce(tipo_curva, 'NULO') || '|' || coalesce(valor_k::text, 'NULO')
+           from public.eixo_greide_piv where km_piv = 20 and projeto_id = '00000000-0000-0000-0000-00000000c970'$q$) as b,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-0000000000a1',
+      $q$select coalesce(km_pcv::text, 'NULO') || '|' || coalesce(km_ptv::text, 'NULO') || '|' || coalesce(tipo_curva, 'NULO') || '|' || coalesce(valor_k::text, 'NULO')
+           from public.eixo_greide_piv where km_piv = 30 and projeto_id = '00000000-0000-0000-0000-00000000c970'$q$) as c,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-0000000000a1',
+      $q$select coalesce(km_pcv::text, 'NULO') || '|' || coalesce(km_ptv::text, 'NULO') || '|' || coalesce(tipo_curva, 'NULO') || '|' || coalesce(valor_k::text, 'NULO')
+           from public.eixo_greide_piv where km_piv = 5 and projeto_id = '00000000-0000-0000-0000-00000000c970'$q$) as d,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-0000000000a1',
+      $q$select coalesce(km_pcv::text, 'NULO') || '|' || coalesce(km_ptv::text, 'NULO') || '|' || coalesce(tipo_curva, 'NULO') || '|' || coalesce(valor_k::text, 'NULO')
+           from public.eixo_greide_piv where km_piv = 1.2 and projeto_id = '00000000-0000-0000-0000-00000000c970'$q$) as e) x;
+
+-- C975 — escrita de PIV só do administrador do cliente: gestor e leitor recusados (42501).
+insert into _test_results
+select 'C975_cad_piv_escrita_so_administrador',
+       case when gestor = 'ERRO:42501' and leitor = 'ERRO:42501' then 'PASS' else 'FAIL' end,
+       format('gestor=%s leitor=%s (esperado ERRO:42501 nos dois)', gestor, leitor)
+  from (select
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0f03', '00000000-0000-0000-0000-0000000000a1',
+      $q$with i as (insert into public.eixo_greide_piv (tenant_id, projeto_id, eixo_id, km_piv, cota_piv)
+         select '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c970', id, 70, 1 from public.eixo
+          where projeto_id = '00000000-0000-0000-0000-00000000c970' and codigo = 'BR999BA-PS' returning 1) select 'ok' from i$q$) as gestor,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-0000000000a1',
+      $q$with i as (insert into public.eixo_greide_piv (tenant_id, projeto_id, eixo_id, km_piv, cota_piv)
+         select '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c970', id, 70, 1 from public.eixo
+          where projeto_id = '00000000-0000-0000-0000-00000000c970' and codigo = 'BR999BA-PS' returning 1) select 'ok' from i$q$) as leitor) x;
+
+-- C976 — as regras do PIV valem: eixo de outro cliente (23514), curva com rampa faltando (23514), comprimento negativo (23514),
+-- mesmo km no mesmo cenário e vigência (23505). O administrador de B não enxerga o eixo de A, então o id vem de uma tabela temporária.
+reset role;
+create temp table _cad_f2_eixo_a as
+  select id from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c970' and codigo = 'BR999BA-PS';
+grant select on _cad_f2_eixo_a to authenticated;
+set local role authenticated;
+insert into _test_results
+select 'C976_cad_piv_regras',
+       case when outro = 'ERRO:23514' and sem_rampa = 'ERRO:23514' and negativo = 'ERRO:23514' and repetido = 'ERRO:23505' then 'PASS' else 'FAIL' end,
+       format('eixo_de_outro_cliente=%s curva_sem_rampa=%s comprimento_negativo=%s km_repetido=%s', outro, sem_rampa, negativo, repetido)
+  from (select
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2',
+      $q$with i as (insert into public.eixo_greide_piv (tenant_id, projeto_id, eixo_id, km_piv, cota_piv)
+         select '00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-00000000c971', id, 71, 1 from pg_temp._cad_f2_eixo_a returning 1) select 'ok' from i$q$) as outro,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+      $q$with i as (insert into public.eixo_greide_piv (tenant_id, projeto_id, eixo_id, km_piv, cota_piv, rampa_saida_pct, comp_curva_m)
+         select '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c970', id, 72, 1, 2, 100 from public.eixo
+          where projeto_id = '00000000-0000-0000-0000-00000000c970' and codigo = 'BR999BA-PS' returning 1) select 'ok' from i$q$) as sem_rampa,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+      $q$with i as (insert into public.eixo_greide_piv (tenant_id, projeto_id, eixo_id, km_piv, cota_piv, comp_curva_m)
+         select '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c970', id, 73, 1, -5 from public.eixo
+          where projeto_id = '00000000-0000-0000-0000-00000000c970' and codigo = 'BR999BA-PS' returning 1) select 'ok' from i$q$) as negativo,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+      $q$with i as (insert into public.eixo_greide_piv (tenant_id, projeto_id, eixo_id, km_piv, cota_piv)
+         select '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c970', id, 10, 1 from public.eixo
+          where projeto_id = '00000000-0000-0000-0000-00000000c970' and codigo = 'BR999BA-PS' returning 1) select 'ok' from i$q$) as repetido) x;
+
+-- C977 — leitura por cliente: o leitor de A vê 5 PIVs e 4 pontos de perfil; o administrador de B não vê nada de A,
+-- carrega o perfil dos próprios 2 marcos (2 pontos) e o perfil de A continua com 4.
+insert into _test_results
+select 'C977_cad_leitura_por_cliente',
+       case when a_piv = '5' and a_perfil = '4' and b_ve_a = '0/0' and b_carrega = '2' and a_depois = '4' then 'PASS' else 'FAIL' end,
+       format('A_pivs=%s A_perfil=%s B_ve_de_A=%s B_carregados=%s A_perfil_depois=%s (esperado 5/4/0/0/2/4)', a_piv, a_perfil, b_ve_a, b_carrega, a_depois)
+  from (select
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-0000000000a1',
+      $q$select count(*)::text from public.eixo_greide_piv$q$) as a_piv,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-0000000000a1',
+      $q$select count(*)::text from public.eixo_perfil$q$) as a_perfil,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2',
+      $q$select (select count(*) from public.eixo_greide_piv) || '/' || (select count(*) from public.eixo_perfil)$q$) as b_ve_a,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2',
+      $q$select public.cadastro_carregar_perfil((select id from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c971'))::text$q$) as b_carrega,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-0000000000a1',
+      $q$select count(*)::text from public.eixo_perfil$q$) as a_depois) x;
+
+-- C978 — `eixo_perfil` é derivada: nem o administrador do cliente grava nela (insert, update e delete recusados).
+insert into _test_results
+select 'C978_cad_perfil_so_leitura',
+       case when ins = 'ERRO:42501' and upd = 'ERRO:42501' and del = 'ERRO:42501' then 'PASS' else 'FAIL' end,
+       format('insert=%s update=%s delete=%s (esperado ERRO:42501 nos três)', ins, upd, del)
+  from (select
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+      $q$with i as (insert into public.eixo_perfil (tenant_id, projeto_id, eixo_id, km, cota_m, fonte)
+         select tenant_id, projeto_id, eixo_id, 9, 9, 'lidar' from public.eixo_perfil limit 1 returning 1) select 'ok' from i$q$) as ins,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+      $q$with u as (update public.eixo_perfil set cota_m = 0 returning 1) select count(*)::text from u$q$) as upd,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+      $q$with d as (delete from public.eixo_perfil returning 1) select count(*)::text from d$q$) as del) x;
+
+-- C979 — marcação `desatualizado`: carregado = 0; cota alterada = 4; recarregar limpa = 0; cota nova = 4; recarregar = 0; cota apagada = 5.
+insert into _test_results
+select 'C979_cad_perfil_marca_desatualizado',
+       case when r = '0/4/0/4/0/5' then 'PASS' else 'FAIL' end, 'obtido ' || r || ' (esperado 0/4/0/4/0/5)'
+  from (select pg_temp.cad_desatualizado() as r) x;
+
+-- C980 — cota, rampa e curva por célula: cinco células, os mesmos textos de `greide_casos.ts`.
+insert into _test_results
+select 'C980_cad_celula_cota_rampa_curva',
+       case when c1 = '101.000|101.500|0.250|1.000|convexa'
+             and c2 = '100.000|100.200|1.000|1.000|nao'
+             and c3 = '101.500|101.000|-0.250|-0.500|nao'
+             and c4 = '101.000|NULO|NULO|NULO|nao'
+             and c5 = '101.000|101.500|0.244|1.000|convexa' then 'PASS' else 'FAIL' end,
+       format('sobre_curva=%s primeira_rampa=%s maxima_com_sinal=%s fora_do_perfil=%s comprimento_real=%s', c1, c2, c3, c4, c5)
+  from (select
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-0000000000a1',
+      $q$select coalesce(cota_ini::text, 'NULO') || '|' || coalesce(cota_fim::text, 'NULO') || '|' || coalesce(rampa_media_pct::text, 'NULO') || '|' || coalesce(rampa_max_pct::text, 'NULO') || '|' || curva
+           from public.cadastro_greide_celula((select id from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c970' and codigo = 'BR999BA-PS'), 1.1, 1.3)$q$) as c1,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-0000000000a1',
+      $q$select coalesce(cota_ini::text, 'NULO') || '|' || coalesce(cota_fim::text, 'NULO') || '|' || coalesce(rampa_media_pct::text, 'NULO') || '|' || coalesce(rampa_max_pct::text, 'NULO') || '|' || curva
+           from public.cadastro_greide_celula((select id from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c970' and codigo = 'BR999BA-PS'), 1.0, 1.02)$q$) as c2,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-0000000000a1',
+      $q$select coalesce(cota_ini::text, 'NULO') || '|' || coalesce(cota_fim::text, 'NULO') || '|' || coalesce(rampa_media_pct::text, 'NULO') || '|' || coalesce(rampa_max_pct::text, 'NULO') || '|' || curva
+           from public.cadastro_greide_celula((select id from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c970' and codigo = 'BR999BA-PS'), 1.3, 1.5)$q$) as c3,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-0000000000a1',
+      $q$select coalesce(cota_ini::text, 'NULO') || '|' || coalesce(cota_fim::text, 'NULO') || '|' || coalesce(rampa_media_pct::text, 'NULO') || '|' || coalesce(rampa_max_pct::text, 'NULO') || '|' || curva
+           from public.cadastro_greide_celula((select id from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c970' and codigo = 'BR999BA-PS'), 1.5, 1.7)$q$) as c4,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-0000000000a1',
+      $q$select coalesce(cota_ini::text, 'NULO') || '|' || coalesce(cota_fim::text, 'NULO') || '|' || coalesce(rampa_media_pct::text, 'NULO') || '|' || coalesce(rampa_max_pct::text, 'NULO') || '|' || curva
+           from public.cadastro_greide_celula((select id from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c970' and codigo = 'BR999BA-PS'), 1.1, 1.3, 205)$q$) as c5) x;
+
+-- C981 — a função da célula respeita o cliente: o administrador de B pede o eixo de A e não recebe linha.
+insert into _test_results
+select 'C981_cad_celula_outro_cliente_nada',
+       case when outro = '0' and dono = '1' then 'PASS' else 'FAIL' end,
+       format('administrador_de_B=%s leitor_de_A=%s (esperado 0 e 1)', outro, dono)
+  from (select
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2',
+      $q$select count(*)::text from public.cadastro_greide_celula((select id from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c970' and codigo = 'BR999BA-PS'), 1.1, 1.3)$q$) as outro,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-0000000000a1',
+      $q$select count(*)::text from public.cadastro_greide_celula((select id from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c970' and codigo = 'BR999BA-PS'), 1.1, 1.3)$q$) as dono) x;
+
+-- C982 — `anon` não tem acesso às duas tabelas nem às quatro funções; `execute` de `cadastro_carregar_perfil` e
+-- `cadastro_greide_celula` só para `authenticated`; as duas funções de gatilho não têm execute para ninguém além do dono.
+insert into _test_results
+select 'C982_cad_greide_anon_sem_acesso_execute',
+       case when not tabelas_anon and not funcoes_anon and not funcoes_public and funcoes_auth and not gatilhos_auth then 'PASS' else 'FAIL' end,
+       format('tabelas_anon=%s funcoes_anon=%s funcoes_public=%s publicas_authenticated=%s gatilhos_authenticated=%s',
+              tabelas_anon, funcoes_anon, funcoes_public, funcoes_auth, gatilhos_auth)
+  from (select
+    (select bool_or(has_table_privilege('anon', t, 'select') or has_table_privilege('anon', t, 'insert'))
+       from unnest(array['public.eixo_greide_piv', 'public.eixo_perfil']) t) as tabelas_anon,
+    (select bool_or(has_function_privilege('anon', f, 'execute')) from unnest(array[
+       'public.cadastro_carregar_perfil(uuid)', 'public.cadastro_greide_celula(uuid,numeric,numeric,numeric,text)',
+       'public.fn_eixo_greide_piv_derivar()', 'public.fn_malha_cota_marca_perfil()']) f) as funcoes_anon,
+    (select bool_or(exists (select 1 from pg_proc p, aclexplode(p.proacl) a
+                             where p.oid = f::regprocedure and a.grantee = 0 and a.privilege_type = 'EXECUTE')) from unnest(array[
+       'public.cadastro_carregar_perfil(uuid)', 'public.cadastro_greide_celula(uuid,numeric,numeric,numeric,text)',
+       'public.fn_eixo_greide_piv_derivar()', 'public.fn_malha_cota_marca_perfil()']) f) as funcoes_public,
+    (select bool_and(has_function_privilege('authenticated', f, 'execute')) from unnest(array[
+       'public.cadastro_carregar_perfil(uuid)', 'public.cadastro_greide_celula(uuid,numeric,numeric,numeric,text)']) f) as funcoes_auth,
+    (select bool_or(has_function_privilege('authenticated', f, 'execute')) from unnest(array[
+       'public.fn_eixo_greide_piv_derivar()', 'public.fn_malha_cota_marca_perfil()']) f) as gatilhos_auth) x;
+
+reset role;
+-- FIM-CAD-F2
+
 -- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------

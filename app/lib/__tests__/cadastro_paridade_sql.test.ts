@@ -7,12 +7,23 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   CENARIOS,
+  CURVAS_VERTICAIS,
+  FONTES_PERFIL,
   LADOS_EIXO,
   SENTIDOS_EIXO,
   TIPOS_DISPOSITIVO,
   TIPOS_EIXO,
   VERSAO_SNV,
 } from "@/lib/cadastro/status";
+import { curvaDoPiv, greideDaCelula, perfilDeMarcos } from "@/lib/domain/cadastro/greide";
+import {
+  CASOS_CELULA,
+  CASOS_PIV,
+  MARCOS,
+  PERFIL_DE_MARCOS,
+  linhaCelula,
+  linhaPiv,
+} from "@/lib/domain/cadastro/__tests__/greide_casos";
 import { MIGRATIONS_DIR, literais } from "./base_sql";
 
 const arquivo = readdirSync(MIGRATIONS_DIR).find((f) => /^0203_cadastro_eixo\.sql$/.test(f));
@@ -46,5 +57,65 @@ describe("cadastro: lista TypeScript × banco", () => {
 
   it("a migration 0203 existe", () => {
     expect(arquivo).toBeDefined();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Greide (migration 0205)
+// ---------------------------------------------------------------------------
+
+const arquivoGreide = readdirSync(MIGRATIONS_DIR).find((f) => /^0205_cadastro_greide\.sql$/.test(f));
+const sqlGreide = (): string => {
+  if (!arquivoGreide) throw new Error("0205_cadastro_greide.sql não existe");
+  return readFileSync(join(MIGRATIONS_DIR, arquivoGreide), "utf8");
+};
+const restricaoGreide = (nome: string): string[] => {
+  const linha = sqlGreide()
+    .split("\n")
+    .find((l) => l.includes(`constraint ${nome} check`));
+  if (!linha) throw new Error(`Restrição ${nome} não encontrada na 0205`);
+  return literais(linha);
+};
+
+describe("cadastro, greide: lista TypeScript × banco", () => {
+  it("eixo_greide_piv.tipo_curva", () => {
+    expect([...CURVAS_VERTICAIS].sort()).toEqual(restricaoGreide("eixo_greide_piv_tipo_curva_check").sort());
+  });
+
+  it("eixo_perfil.fonte", () => {
+    expect([...FONTES_PERFIL].sort()).toEqual(restricaoGreide("eixo_perfil_fonte_check").sort());
+  });
+
+  it("a migration 0205 existe", () => {
+    expect(arquivoGreide).toBeDefined();
+  });
+});
+
+/**
+ * A regra do greide existe em dois lugares: o banco (gatilho dos PIVs e função da célula, fonte da regra) e
+ * `lib/domain/cadastro/greide.ts` (espelho para a tela). Os mesmos casos rodam nos dois: o TypeScript é conferido
+ * em `greide.test.ts`; aqui conferimos que a suíte de acesso (que roda no banco) espera exatamente o mesmo texto.
+ */
+describe("cadastro, greide: os casos de referência do TypeScript são os da suíte do banco", () => {
+  const suite = readFileSync(join(__dirname, "../../../db/tests/rls_isolation_test.sql"), "utf8");
+  const bloco = suite.slice(suite.indexOf("-- INICIO-CAD-F2"), suite.indexOf("-- FIM-CAD-F2"));
+
+  it("o bloco do greide existe na suíte", () => {
+    expect(bloco.length).toBeGreaterThan(100);
+  });
+
+  it.each(CASOS_PIV)("PIV: $nome", ({ piv, esperado }) => {
+    expect(curvaDoPiv(piv)).toEqual(esperado);
+    expect(bloco).toContain(`'${linhaPiv(esperado)}'`);
+  });
+
+  it.each(CASOS_CELULA)("célula: $nome", ({ kmIni, kmFim, compRealM, esperado }) => {
+    expect(greideDaCelula(PERFIL_DE_MARCOS, [CASOS_PIV[4].piv], kmIni, kmFim, compRealM)).toEqual(esperado);
+    expect(bloco).toContain(`'${linhaCelula(esperado)}'`);
+  });
+
+  it("o perfil carregado dos marcos é o mesmo nos dois", () => {
+    expect(perfilDeMarcos(MARCOS)).toEqual(PERFIL_DE_MARCOS);
+    expect(bloco).toContain(`'${PERFIL_DE_MARCOS.map((p) => `${p.km.toFixed(3)}=${p.cotaM.toFixed(3)}`).join(",")}'`);
   });
 });

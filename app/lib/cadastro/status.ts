@@ -3,6 +3,8 @@
  * Teste de paridade: `lib/__tests__/cadastro_paridade_sql.test.ts`.
  */
 
+import type { TipoCurvaVertical } from "@/lib/domain/cadastro/greide";
+
 /** Tipo de eixo: pista simples, pista dupla crescente e decrescente, marginal direita e esquerda, alça, rotatória, acesso. */
 export const TIPOS_EIXO = ["PS", "PC", "PD", "MD", "ME", "RA", "RT", "AC"] as const;
 export type TipoEixo = (typeof TIPOS_EIXO)[number];
@@ -40,3 +42,16 @@ export type TipoDispositivo = (typeof TIPOS_DISPOSITIVO)[number];
 
 /** Versão do SNV dos marcos da malha atual, congelada. */
 export const VERSAO_SNV = "202607A";
+
+/** Curva vertical do greide (migration 0205); a célula sem curva leva "nao" só no resultado da função, não no banco. */
+export const CURVAS_VERTICAIS = ["concava", "convexa"] as const satisfies readonly TipoCurvaVertical[];
+
+export const CURVA_ROTULO: Readonly<Record<TipoCurvaVertical | "nao", string>> = Object.freeze({
+  nao: "Sem curva",
+  concava: "Côncava",
+  convexa: "Convexa",
+});
+
+/** De onde vem a cota do perfil do eixo. `malha_cota` é a primeira fonte; as outras chegam em fatias seguintes. */
+export const FONTES_PERFIL = ["malha_cota", "lidar", "gnss", "topografia", "bim"] as const;
+export type FontePerfil = (typeof FONTES_PERFIL)[number];
