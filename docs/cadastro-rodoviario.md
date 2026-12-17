@@ -170,6 +170,14 @@ Restrição: partes do mesmo eixo não se sobrepõem em km SNV dentro do mesmo t
 
 **`dispositivo`**: interseção, trevo, retorno. Colunas: `codigo`, `tipo`, eixo e km de referência. Os ramos e rotatórias apontam para ele por `eixo.dispositivo_id`.
 
+**Já existe (migration `0204`):** `eixo`, `eixo_snv` e `dispositivo`, as funções `cadastro_km_snv`, `cadastro_km_conc` e `cadastro_gerar_eixos_principais`, a lista de eixos em `/cadastro` e o módulo puro `lib/domain/cadastro/km.ts`. Particularidades do que foi construído:
+
+- `eixo.geom` é a linha por todos os marcos da rodovia e UF, com M = km da concessão; `eixo_snv.geom` é a linha de cada parte, com M = km SNV. Uma parte é uma sequência de marcos vizinhos do mesmo trecho SNV; marco sem km SNV ou sem trecho SNV encerra a parte e fica fora; parte com um marco só não gera linha.
+- `eixo_snv.km_snv_ini` e `km_snv_fim` seguem a ordem do percurso (km da concessão crescente), então num trecho com SNV em sentido oposto `km_snv_ini` é maior que `km_snv_fim`. A restrição de sobreposição compara o intervalo `[min, max)`.
+- A geração cria o eixo principal como `PS`, cenário `EXISTENTE`, vigente desde o dia da geração, com código `<rodovia sem símbolos><UF>-PS`. Transformá-lo em `PC` e `PD` é decisão das fatias seguintes.
+- `dispositivo` guarda `codigo`, `tipo` (`intersecao`, `trevo`, `retorno`), `eixo_ref_id` e `km_ref`.
+- A última célula de cada trecho SNV tem comprimento livre, e desvios do passo do SNV são aceitos: a conversão de km interpola sem cortar nem corrigir, e nenhum marco é alterado.
+
 **`snv_equivalencia`**: tabela de equivalência entre a versão congelada e uma versão posterior do SNV, e entre o km SNV e outras referências (km de placa, estaca de projeto). Colunas: versão de origem e de destino, trecho, km de origem, km de destino. Nasce quando chegar a primeira versão nova.
 
 ### 4.2 Greide
