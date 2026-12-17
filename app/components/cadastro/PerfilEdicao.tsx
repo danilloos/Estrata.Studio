@@ -132,7 +132,7 @@ function DigitarPonto({ eixoId, trecho, cenario, limites, onGravado }: PerfilEdi
         </p>
       )}
       <div className="mt-4 flex justify-end">
-        <button type="button" className="btn btn-primary btn-sm" onClick={gravar} disabled={pendente} aria-busy={pendente}>
+        <button type="button" className="btn btn-primary btn-sm min-h-11 lg:min-h-0" onClick={gravar} disabled={pendente} aria-busy={pendente}>
           {pendente ? "Gravando…" : "Gravar"}
         </button>
       </div>
@@ -265,7 +265,7 @@ function ColarDaPlanilha({ eixoId, trecho, cenario, limites, onGravado }: Perfil
       <div className="mt-4 flex justify-end">
         <button
           type="button"
-          className="btn btn-primary btn-sm"
+          className="btn btn-primary btn-sm min-h-11 lg:min-h-0"
           onClick={gravar}
           disabled={pendente || n === 0 || lido.erros > 0}
           aria-busy={pendente}
