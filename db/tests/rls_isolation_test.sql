@@ -260,7 +260,7 @@ begin
           '00000000-0000-0000-0000-0000000000a1'::uuid,
           '00000000-0000-0000-0000-00000000a100'::uuid,
           'BR-116', 100.000, 100.500,
-          'crescente', 'principal', 'faixa_a',
+          'crescente', 'principal', 'faixa_1',
           -23.5, -46.6,
           st_setsrid(st_makepoint(-46.6, -23.5), 4326))
   on conflict (id) do nothing;
@@ -302,7 +302,7 @@ begin
   values ('00000000-0000-0000-0000-0000000000b2'::uuid,  -- tenant B (cross-tenant!)
           '00000000-0000-0000-0000-00000000b200'::uuid,    -- obra B1
           'BR-101', 200.000, 200.500,
-          'decrescente', 'marginal', 'faixa_b',
+          'decrescente', 'marginal', 'faixa_2',
           -22.9, -43.2,
           st_setsrid(st_makepoint(-43.2, -22.9), 4326));
   -- Se chegou aqui, RLS permitiu insert cross-tenant (BUG crítico).
@@ -778,7 +778,7 @@ declare
     'trecho', jsonb_build_object(
       'id', '00000000-0000-0000-0000-0000000a4860'::uuid,
       'rodovia', 'BR-116', 'km_inicial', 30, 'km_final', 31,
-      'sentido', 'crescente', 'pista', 'principal', 'faixa', 'faixa_a',
+      'sentido', 'crescente', 'pista', 'principal', 'faixa', 'faixa_1',
       'latitude', -20.5, 'longitude', -45.6),
     'ensaio', jsonb_build_object(
       'id', '00000000-0000-0000-0000-0000000a4861'::uuid,
@@ -913,7 +913,7 @@ declare
     'trecho', jsonb_build_object(
       'id', '00000000-0000-0000-0000-00000a17aa01'::uuid,
       'rodovia', 'BR-116', 'km_inicial', 10, 'km_final', 11,
-      'sentido', 'crescente', 'pista', 'principal', 'faixa', 'faixa_a',
+      'sentido', 'crescente', 'pista', 'principal', 'faixa', 'faixa_1',
       'latitude', -20.5, 'longitude', -45.6),
     'ensaio', jsonb_build_object(
       'id', '00000000-0000-0000-0000-00000a17ee01'::uuid,
@@ -966,7 +966,7 @@ declare
     'trecho', jsonb_build_object(
       'id', '00000000-0000-0000-0000-00000a18aa01'::uuid,
       'rodovia', 'SP-150', 'km_inicial', 20, 'km_final', 21,
-      'sentido', 'crescente', 'pista', 'principal', 'faixa', 'faixa_a',
+      'sentido', 'crescente', 'pista', 'principal', 'faixa', 'faixa_1',
       'latitude', -22.5, 'longitude', -46.6),
     'aplicacao', jsonb_build_object(
       'id', '00000000-0000-0000-0000-00000a18bb01'::uuid,
@@ -1135,7 +1135,7 @@ declare
     'trecho', jsonb_build_object(
       'id', '00000000-0000-0000-0000-00000a20aa01'::uuid,
       'rodovia', 'BR-040', 'km_inicial', 1, 'km_final', 2,
-      'sentido', 'crescente', 'pista', 'principal', 'faixa', 'faixa_a',
+      'sentido', 'crescente', 'pista', 'principal', 'faixa', 'faixa_1',
       'latitude', -19.5, 'longitude', -43.6),
     'ensaio', jsonb_build_object(
       'id', '00000000-0000-0000-0000-00000a20ee01'::uuid,
@@ -1968,7 +1968,7 @@ begin
           '00000000-0000-0000-0000-0000000000a1'::uuid,
           '00000000-0000-0000-0000-00000000a100'::uuid,
           'BR-116', 50.000, 50.500,
-          'crescente', 'principal', 'faixa_a',
+          'crescente', 'principal', 'faixa_1',
           -23.5, -46.6,
           st_setsrid(st_makepoint(-46.6, -23.5), 4326))
   on conflict (id) do nothing;
@@ -2224,7 +2224,7 @@ begin
           '00000000-0000-0000-0000-0000000000a1'::uuid,
           '00000000-0000-0000-0000-00000000a100'::uuid,
           'BR-116', 60.000, 60.500,
-          'crescente', 'principal', 'faixa_a',
+          'crescente', 'principal', 'faixa_1',
           -23.5, -46.6,
           st_setsrid(st_makepoint(-46.6, -23.5), 4326))
   on conflict (id) do nothing;
@@ -2353,7 +2353,7 @@ begin
           '00000000-0000-0000-0000-0000000000a1'::uuid,
           '00000000-0000-0000-0000-00000000a100'::uuid,
           'BR-116', 70.000, 70.500,
-          'crescente', 'principal', 'faixa_a',
+          'crescente', 'principal', 'faixa_1',
           -23.5, -46.6,
           st_setsrid(st_makepoint(-46.6, -23.5), 4326))
   on conflict (id) do nothing;
@@ -4655,11 +4655,11 @@ values
 insert into public.trecho (id, tenant_id, obra_id, rodovia, km_inicial, km_final, sentido, pista, faixa, latitude, longitude, geom)
 values
   ('00000000-0000-0000-0000-0000001700a1'::uuid, '00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000a100'::uuid,
-   'BR-116', 170.000, 170.500, 'crescente', 'principal', 'faixa_a', -12.9, -38.5, st_setsrid(st_makepoint(-38.5, -12.9), 4326)),
+   'BR-116', 170.000, 170.500, 'crescente', 'principal', 'faixa_1', -12.9, -38.5, st_setsrid(st_makepoint(-38.5, -12.9), 4326)),
   ('00000000-0000-0000-0000-0000001700a2'::uuid, '00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-0000000170a2'::uuid,
-   'BR-116', 171.000, 171.500, 'crescente', 'principal', 'faixa_a', -12.9, -38.5, st_setsrid(st_makepoint(-38.5, -12.9), 4326)),
+   'BR-116', 171.000, 171.500, 'crescente', 'principal', 'faixa_1', -12.9, -38.5, st_setsrid(st_makepoint(-38.5, -12.9), 4326)),
   ('00000000-0000-0000-0000-0000001700b1'::uuid, '00000000-0000-0000-0000-0000000000b2'::uuid, '00000000-0000-0000-0000-00000000b200'::uuid,
-   'BR-101', 172.000, 172.500, 'crescente', 'principal', 'faixa_a', -22.9, -43.2, st_setsrid(st_makepoint(-43.2, -22.9), 4326));
+   'BR-101', 172.000, 172.500, 'crescente', 'principal', 'faixa_1', -22.9, -43.2, st_setsrid(st_makepoint(-43.2, -22.9), 4326));
 
 insert into public.ensaio (id, tenant_id, obra_id, familia, etapa, ref_tipo, tipo, resultado, data)
 select ('00000000-0000-0000-0000-0000001701' || o.sufixo)::uuid, o.tenant_id, o.obra_id,
@@ -4834,7 +4834,7 @@ insert into _t170_obra values
 
 insert into public.trecho (id, tenant_id, obra_id, rodovia, km_inicial, km_final, sentido, pista, faixa, latitude, longitude, geom, excluido_em)
 values ('00000000-0000-0000-0000-0000001700d1'::uuid, '00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000a100'::uuid,
-        'BR-116', 173.000, 173.500, 'crescente', 'principal', 'faixa_a', -12.9, -38.5, st_setsrid(st_makepoint(-38.5, -12.9), 4326), now());
+        'BR-116', 173.000, 173.500, 'crescente', 'principal', 'faixa_1', -12.9, -38.5, st_setsrid(st_makepoint(-38.5, -12.9), 4326), now());
 
 insert into public.aplicacao_cbuq (id, tenant_id, obra_id, trecho_id, data_aplicacao, motivo_aplicacao, espessura_mm, area_m2, quantidade_t, camada_pavimento, status, excluido_em)
 values ('00000000-0000-0000-0000-0000001703d1'::uuid, '00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000a100'::uuid,
@@ -7280,7 +7280,7 @@ insert into public.trecho (id, tenant_id, obra_id, rodovia, km_inicial, km_final
 values ('00000000-0000-0000-0000-00000a199199'::uuid,
         '00000000-0000-0000-0000-0000000000a1'::uuid,
         '00000000-0000-0000-0000-00000000a100'::uuid,
-        'BR-116', 199.000, 199.500, 'crescente', 'principal', 'faixa_a',
+        'BR-116', 199.000, 199.500, 'crescente', 'principal', 'faixa_1',
         -23.5, -46.6, st_setsrid(st_makepoint(-46.6, -23.5), 4326))
 on conflict (id) do nothing;
 
@@ -7300,7 +7300,7 @@ begin
     insert into public.trecho (tenant_id, obra_id, rodovia, km_inicial, km_final,
                                sentido, pista, faixa, latitude, longitude, geom)
     values ('00000000-0000-0000-0000-0000000000a1'::uuid, obra_a1, 'BR-116', 199.500, 200.000,
-            'crescente', 'principal', 'faixa_a', -23.5, -46.6,
+            'crescente', 'principal', 'faixa_1', -23.5, -46.6,
             st_setsrid(st_makepoint(-46.6, -23.5), 4326));
   exception when insufficient_privilege then v_ins_negado := true;
   end;
@@ -7350,7 +7350,7 @@ begin
   insert into public.trecho (tenant_id, obra_id, rodovia, km_inicial, km_final,
                              sentido, pista, faixa, latitude, longitude, geom)
   values ('00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000a100'::uuid,
-          'BR-116', 200.000, 200.500, 'crescente', 'principal', 'faixa_a', -23.5, -46.6,
+          'BR-116', 200.000, 200.500, 'crescente', 'principal', 'faixa_1', -23.5, -46.6,
           st_setsrid(st_makepoint(-46.6, -23.5), 4326));
   insert into _test_results values ('C258_t199_operador_continua_gravando',
     case when v_upd = 1 then 'PASS' else 'FAIL' end, format('update=%s insert=ok', v_upd))
@@ -10159,7 +10159,7 @@ values ('00000000-0000-0000-0000-00000020e001', '00000000-0000-0000-0000-0000000
        ('00000000-0000-0000-0000-00000020e003', '00000000-0000-0000-0000-0000000000a1', 'EQ-SAI-03', 'Balança vigente (sem tipo)',
         (now() at time zone 'America/Sao_Paulo')::date - 10, (now() at time zone 'America/Sao_Paulo')::date + 100, null);
 insert into public.trecho (tenant_id, obra_id, rodovia, km_inicial, km_final, sentido, pista, faixa, latitude, longitude, geom)
-values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'BR-116', 400, 420, 'norte', 'principal', 'faixa_a',
+values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'BR-116', 400, 420, 'norte', 'principal', 'faixa_1',
         -12.9, -38.5, st_setsrid(st_makepoint(-38.5, -12.9), 4326));
 insert into public.empreiteira (id, tenant_id, nome)
 values ('00000000-0000-0000-0000-00000020e5a1', '00000000-0000-0000-0000-0000000000a1', 'Empreiteira Saida Habilitada'),
@@ -10207,7 +10207,7 @@ declare
 begin
   perform set_config('request.jwt.claims', format(c, '0501'), true);
   select * into v from public.registrar_saida(v_lote, '00000000-0000-0000-0000-00000020ca01', '00000000-0000-0000-0000-00000000a100',
-    'br-116', 410.5, 'norte', 'faixa_a', 18, v_t, '00000000-0000-0000-0000-00000020e001',
+    'br-116', 410.5, 'norte', 'faixa_1', 18, v_t, '00000000-0000-0000-0000-00000020e001',
     '00000000-0000-0000-0000-0000000000a1/saida/x/termometro.jpg', 'image/jpeg', 'TK-001', array['2345-678X', 'ABCD-EFGZ'], p_foto_caminhao_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam.jpg', p_foto_caminhao_original_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam-orig.jpg', p_foto_caminhao_mime => 'image/jpeg');
   select placa into v_placa from public.saida_carga where id = v.saida_id;
   select quantidade_usinada_t into v_qtd from public.lote_usinagem where id = v_lote;
@@ -10217,7 +10217,7 @@ begin
     perform set_config('request.jwt.claims', format(c, v_user), true);
     begin
       perform public.registrar_saida(v_lote, '00000000-0000-0000-0000-00000020ca01', '00000000-0000-0000-0000-00000000a100',
-        'BR-116', 410, 'norte', 'faixa_a', 10, v_t, '00000000-0000-0000-0000-00000020e001',
+        'BR-116', 410, 'norte', 'faixa_1', 10, v_t, '00000000-0000-0000-0000-00000020e001',
         '00000000-0000-0000-0000-0000000000a1/saida/x/t.jpg', 'image/jpeg', 'TK-X' || v_user, array['ZZZZ-ZZZ9'], p_foto_caminhao_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam.jpg', p_foto_caminhao_original_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam-orig.jpg', p_foto_caminhao_mime => 'image/jpeg');
       v_falhas := v_falhas || ' ' || v_user;
     exception when insufficient_privilege then null; when others then v_falhas := v_falhas || ' ' || v_user || ':' || sqlstate; end;
@@ -10242,15 +10242,15 @@ begin
   select * into v2 from public.abrir_lote('00000000-0000-0000-0000-00000020a001', '00000000-0000-0000-0000-00000020d002');
   perform public.fechar_lote(v2.lote_id);
   begin perform public.registrar_saida(v2.lote_id, '00000000-0000-0000-0000-00000020ca01', '00000000-0000-0000-0000-00000000a100',
-    'BR-116', 410, 'norte', 'faixa_a', 10, v_t, '00000000-0000-0000-0000-00000020e001',
+    'BR-116', 410, 'norte', 'faixa_1', 10, v_t, '00000000-0000-0000-0000-00000020e001',
     '00000000-0000-0000-0000-0000000000a1/saida/x/t.jpg', 'image/jpeg', 'TK-F1', array['ZZZZ-ZZZ9'], p_foto_caminhao_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam.jpg', p_foto_caminhao_original_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam-orig.jpg', p_foto_caminhao_mime => 'image/jpeg');
   exception when others then v_fechado := sqlstate; end;
   begin perform public.registrar_saida(v_lote, '00000000-0000-0000-0000-00000020ca01', '00000000-0000-0000-0000-00000000a200',
-    'BR-116', 410, 'norte', 'faixa_a', 10, v_t, '00000000-0000-0000-0000-00000020e001',
+    'BR-116', 410, 'norte', 'faixa_1', 10, v_t, '00000000-0000-0000-0000-00000020e001',
     '00000000-0000-0000-0000-0000000000a1/saida/x/t.jpg', 'image/jpeg', 'TK-F2', array['ZZZZ-ZZZ9'], p_foto_caminhao_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam.jpg', p_foto_caminhao_original_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam-orig.jpg', p_foto_caminhao_mime => 'image/jpeg');
   exception when others then v_obra := sqlstate; end;
   begin perform public.registrar_saida(v_lote, '00000000-0000-0000-0000-00000020ca03', '00000000-0000-0000-0000-00000000a100',
-    'BR-116', 410, 'norte', 'faixa_a', 10, v_t, '00000000-0000-0000-0000-00000020e001',
+    'BR-116', 410, 'norte', 'faixa_1', 10, v_t, '00000000-0000-0000-0000-00000020e001',
     '00000000-0000-0000-0000-0000000000a1/saida/x/t.jpg', 'image/jpeg', 'TK-F3', array['ZZZZ-ZZZ9'], null, null, 'Fulano', '71999990003', p_foto_caminhao_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam.jpg', p_foto_caminhao_original_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam-orig.jpg', p_foto_caminhao_mime => 'image/jpeg');
   exception when others then v_fotos := sqlstate; end;
   insert into _test_results values ('C386_t250_lote_fechado_obra_nao_atendida_caminhao_incompleto',
@@ -10269,19 +10269,19 @@ declare
 begin
   perform set_config('request.jwt.claims', format(c, '0501'), true);
   begin perform public.registrar_saida(v_lote, '00000000-0000-0000-0000-00000020ca01', '00000000-0000-0000-0000-00000000a100',
-    'BR-116', 410, 'norte', 'faixa_a', 10, v_t, '00000000-0000-0000-0000-00000020e002',
+    'BR-116', 410, 'norte', 'faixa_1', 10, v_t, '00000000-0000-0000-0000-00000020e002',
     '00000000-0000-0000-0000-0000000000a1/saida/x/t.jpg', 'image/jpeg', 'TK-V1', array['ZZZZ-ZZZ9'], p_foto_caminhao_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam.jpg', p_foto_caminhao_original_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam-orig.jpg', p_foto_caminhao_mime => 'image/jpeg');
   exception when others then v_venc := sqlstate; end;
   begin perform public.registrar_saida(v_lote, '00000000-0000-0000-0000-00000020ca01', '00000000-0000-0000-0000-00000000a100',
-    'BR-116', 410, 'norte', 'faixa_a', 10, v_t, gen_random_uuid(),
+    'BR-116', 410, 'norte', 'faixa_1', 10, v_t, gen_random_uuid(),
     '00000000-0000-0000-0000-0000000000a1/saida/x/t.jpg', 'image/jpeg', 'TK-V2', array['ZZZZ-ZZZ9'], p_foto_caminhao_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam.jpg', p_foto_caminhao_original_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam-orig.jpg', p_foto_caminhao_mime => 'image/jpeg');
   exception when others then v_alheio := sqlstate; end;
   begin perform public.registrar_saida(v_lote, '00000000-0000-0000-0000-00000020ca01', '00000000-0000-0000-0000-00000000a100',
-    'BR-116', 410, 'norte', 'faixa_a', 10, v_t, '00000000-0000-0000-0000-00000020e001',
+    'BR-116', 410, 'norte', 'faixa_1', 10, v_t, '00000000-0000-0000-0000-00000020e001',
     '', 'image/jpeg', 'TK-V3', array['ZZZZ-ZZZ9'], p_foto_caminhao_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam.jpg', p_foto_caminhao_original_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam-orig.jpg', p_foto_caminhao_mime => 'image/jpeg');
   exception when others then v_sem_foto := sqlstate; end;
   begin perform public.registrar_saida(v_lote, '00000000-0000-0000-0000-00000020ca01', '00000000-0000-0000-0000-00000000a100',
-    'BR-116', 410, 'norte', 'faixa_a', 10, v_t, '00000000-0000-0000-0000-00000020e001',
+    'BR-116', 410, 'norte', 'faixa_1', 10, v_t, '00000000-0000-0000-0000-00000020e001',
     '00000000-0000-0000-0000-0000000000b2/saida/x/t.jpg', 'image/jpeg', 'TK-V4', array['ZZZZ-ZZZ9'], p_foto_caminhao_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam.jpg', p_foto_caminhao_original_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam-orig.jpg', p_foto_caminhao_mime => 'image/jpeg');
   exception when others then v_foto_alheia := sqlstate; end;
   insert into _test_results values ('C387_t250_termometro_vencido_e_foto_obrigatoria',
@@ -10302,19 +10302,19 @@ declare
 begin
   perform set_config('request.jwt.claims', format(c, '0501'), true);
   begin perform public.registrar_saida(v_lote, '00000000-0000-0000-0000-00000020ca01', '00000000-0000-0000-0000-00000000a100',
-    'BR-116', 410, 'norte', 'faixa_a', 10, v_t, '00000000-0000-0000-0000-00000020e001',
+    'BR-116', 410, 'norte', 'faixa_1', 10, v_t, '00000000-0000-0000-0000-00000020e001',
     '00000000-0000-0000-0000-0000000000a1/saida/x/t.jpg', 'image/jpeg', ' tk-001 ', array['ZZZZ-ZZZ9'], p_foto_caminhao_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam.jpg', p_foto_caminhao_original_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam-orig.jpg', p_foto_caminhao_mime => 'image/jpeg');
   exception when others then v_dup := sqlstate; end;
   select * into v from public.registrar_saida(v_lote, '00000000-0000-0000-0000-00000020ca01', '00000000-0000-0000-0000-00000000a100',
-    'BR-116', 410, 'norte', 'faixa_a', 10, v_t, '00000000-0000-0000-0000-00000020e001',
+    'BR-116', 410, 'norte', 'faixa_1', 10, v_t, '00000000-0000-0000-0000-00000020e001',
     '00000000-0000-0000-0000-0000000000a1/saida/x/t.jpg', 'image/jpeg', 'TK-002', array['2345-678X', 'k7m2 q9t6'], p_foto_caminhao_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam.jpg', p_foto_caminhao_original_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam-orig.jpg', p_foto_caminhao_mime => 'image/jpeg');
   insert into _saida_ctx values ('s2', v.saida_id::text);
   begin perform public.registrar_saida(v_lote, '00000000-0000-0000-0000-00000020ca01', '00000000-0000-0000-0000-00000000a100',
-    'BR-116', 410, 'norte', 'faixa_a', 10, v_t, '00000000-0000-0000-0000-00000020e001',
+    'BR-116', 410, 'norte', 'faixa_1', 10, v_t, '00000000-0000-0000-0000-00000020e001',
     '00000000-0000-0000-0000-0000000000a1/saida/x/t.jpg', 'image/jpeg', 'TK-003', array['ABCD-EFGY'], p_foto_caminhao_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam.jpg', p_foto_caminhao_original_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam-orig.jpg', p_foto_caminhao_mime => 'image/jpeg');
   exception when others then v_ruim := sqlstate; end;
   begin perform public.registrar_saida(v_lote, '00000000-0000-0000-0000-00000020ca01', '00000000-0000-0000-0000-00000000a100',
-    'BR-116', 410, 'norte', 'faixa_a', 10, v_t, '00000000-0000-0000-0000-00000020e001',
+    'BR-116', 410, 'norte', 'faixa_1', 10, v_t, '00000000-0000-0000-0000-00000020e001',
     '00000000-0000-0000-0000-0000000000a1/saida/x/t.jpg', 'image/jpeg', 'TK-004', array['2345-678X', 'K7M2-Q9T6'], p_foto_caminhao_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam.jpg', p_foto_caminhao_original_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam-orig.jpg', p_foto_caminhao_mime => 'image/jpeg');
   exception when others then v_ocupados := sqlstate; end;
   insert into _test_results values ('C388_t250_ticket_unico_na_usina_e_codigo_unico',
@@ -10337,7 +10337,7 @@ declare
 begin
   perform set_config('request.jwt.claims', format(c, '0501'), true);
   select * into v from public.registrar_saida(v_lote, '00000000-0000-0000-0000-00000020ca01', '00000000-0000-0000-0000-00000000a100',
-    'BR-116', 410, 'norte', 'faixa_a', 15, v_t, '00000000-0000-0000-0000-00000020e001',
+    'BR-116', 410, 'norte', 'faixa_1', 15, v_t, '00000000-0000-0000-0000-00000020e001',
     '00000000-0000-0000-0000-0000000000a1/saida/x/t.jpg', 'image/jpeg', 'TK-R1', array['ABCD-EFGZ'], p_foto_caminhao_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam.jpg', p_foto_caminhao_original_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam-orig.jpg', p_foto_caminhao_mime => 'image/jpeg');
   reset role; set local role postgres;
   select t.obra_id, t.origem_tipo, t.etapa_nc, t.numero, n.origem_nc, n.referencia into v_nc
@@ -10394,10 +10394,10 @@ begin
   select quantidade_usinada_t into v_qtd from public.lote_usinagem where id = v_lote;
   begin perform public.cancelar_saida(v_s2, 'de novo'); exception when others then v_de_novo := sqlstate; end;
   select * into v_reuso from public.registrar_saida(v_lote, '00000000-0000-0000-0000-00000020ca01', '00000000-0000-0000-0000-00000000a100',
-    'BR-116', 410, 'norte', 'faixa_a', 10, v_t, '00000000-0000-0000-0000-00000020e001',
+    'BR-116', 410, 'norte', 'faixa_1', 10, v_t, '00000000-0000-0000-0000-00000020e001',
     '00000000-0000-0000-0000-0000000000a1/saida/x/t.jpg', 'image/jpeg', 'TK-002', array['HJKM-NPQA'], p_foto_caminhao_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam.jpg', p_foto_caminhao_original_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam-orig.jpg', p_foto_caminhao_mime => 'image/jpeg');
   begin perform public.registrar_saida(v_lote, '00000000-0000-0000-0000-00000020ca01', '00000000-0000-0000-0000-00000000a100',
-    'BR-116', 410, 'norte', 'faixa_a', 10, v_t, '00000000-0000-0000-0000-00000020e001',
+    'BR-116', 410, 'norte', 'faixa_1', 10, v_t, '00000000-0000-0000-0000-00000020e001',
     '00000000-0000-0000-0000-0000000000a1/saida/x/t.jpg', 'image/jpeg', 'TK-005', array['K7M2-Q9T6'], p_foto_caminhao_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam.jpg', p_foto_caminhao_original_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam-orig.jpg', p_foto_caminhao_mime => 'image/jpeg');
   exception when others then v_codigo_volta := sqlstate; end;
   reset role; set local role postgres;
@@ -10457,7 +10457,7 @@ begin
   perform set_config('request.jwt.claims', '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000b0200","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000b2"}}', true);
   select count(*) into v_b from public.saida_carga;
   begin perform public.registrar_saida(v_lote, '00000000-0000-0000-0000-00000020ca01', '00000000-0000-0000-0000-00000000a100',
-    'BR-116', 410, 'norte', 'faixa_a', 10, 160, '00000000-0000-0000-0000-00000020e001',
+    'BR-116', 410, 'norte', 'faixa_1', 10, 160, '00000000-0000-0000-0000-00000020e001',
     '00000000-0000-0000-0000-0000000000b2/saida/x/t.jpg', 'image/jpeg', 'TK-B', array['9XY3-W2RF'], p_foto_caminhao_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam.jpg', p_foto_caminhao_original_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam-orig.jpg', p_foto_caminhao_mime => 'image/jpeg');
   exception when others then v_b_reg := sqlstate; end;
   perform set_config('request.jwt.claims', format(c, '0503'), true);
@@ -10518,11 +10518,11 @@ begin
   begin perform public.trocar_motorista_caminhao('00000000-0000-0000-0000-00000020ca01', 'Leitor', '71999990009'); exception when others then v_leitor := sqlstate; end;
   perform set_config('request.jwt.claims', format(c, '0501'), true);
   begin perform public.registrar_saida(v_lote, '00000000-0000-0000-0000-00000020ca02', '00000000-0000-0000-0000-00000000a100',
-    'BR-116', 410, 'norte', 'faixa_a', 10, v_t, '00000000-0000-0000-0000-00000020e001',
+    'BR-116', 410, 'norte', 'faixa_1', 10, v_t, '00000000-0000-0000-0000-00000020e001',
     '00000000-0000-0000-0000-0000000000a1/saida/x/t.jpg', 'image/jpeg', 'TK-M1', array['ZZZZ-ZZZ9'], null, 'empreiteira em habilitação', p_foto_caminhao_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam.jpg', p_foto_caminhao_original_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam-orig.jpg', p_foto_caminhao_mime => 'image/jpeg');
   exception when others then v_sem := sqlstate; end;
   select * into v from public.registrar_saida(v_lote, '00000000-0000-0000-0000-00000020ca02', '00000000-0000-0000-0000-00000000a100',
-    'BR-116', 410, 'norte', 'faixa_a', 10, v_t, '00000000-0000-0000-0000-00000020e001',
+    'BR-116', 410, 'norte', 'faixa_1', 10, v_t, '00000000-0000-0000-0000-00000020e001',
     '00000000-0000-0000-0000-0000000000a1/saida/x/t.jpg', 'image/jpeg', 'TK-M2', array['ZZZZ-ZZZ9'], null, 'empreiteira em habilitação',
     'Motorista Tres', '71 3333-4444', p_foto_caminhao_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam.jpg', p_foto_caminhao_original_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam-orig.jpg', p_foto_caminhao_mime => 'image/jpeg');
   select nome || ':' || whatsapp into v_cam2 from public.caminhao_motorista where caminhao_id = '00000000-0000-0000-0000-00000020ca02';
@@ -10550,7 +10550,7 @@ declare
 begin
   perform set_config('request.jwt.claims', format(c, '0501'), true);
   begin perform public.registrar_saida(v_lote, '00000000-0000-0000-0000-00000020ca01', '00000000-0000-0000-0000-00000000a100',
-    'BR-116', 410, 'norte', 'faixa_a', 25, v_t, '00000000-0000-0000-0000-00000020e001',
+    'BR-116', 410, 'norte', 'faixa_1', 25, v_t, '00000000-0000-0000-0000-00000020e001',
     '00000000-0000-0000-0000-0000000000a1/saida/x/t.jpg', 'image/jpeg', 'TK-P1', array['9XY3-W2RF'], p_foto_caminhao_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam.jpg', p_foto_caminhao_original_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam-orig.jpg', p_foto_caminhao_mime => 'image/jpeg');
   exception when others then v_peso := sqlstate; end;
   select * into v from public.registrar_saida(v_lote, '00000000-0000-0000-0000-00000020ca01', '00000000-0000-0000-0000-00000000a100',
@@ -10559,13 +10559,13 @@ begin
   select peso_acima_capacidade, justificativa_peso, km_fora_trecho, empreiteira_nao_habilitada into f
     from public.saida_carga where id = v.saida_id;
   begin perform public.registrar_saida(v_lote, '00000000-0000-0000-0000-00000020ca02', '00000000-0000-0000-0000-00000000a100',
-    'BR-116', 410, 'norte', 'faixa_a', 10, v_t, '00000000-0000-0000-0000-00000020e001',
+    'BR-116', 410, 'norte', 'faixa_1', 10, v_t, '00000000-0000-0000-0000-00000020e001',
     '00000000-0000-0000-0000-0000000000a1/saida/x/t.jpg', 'image/jpeg', 'TK-P3', array['22222222'], p_foto_caminhao_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam.jpg', p_foto_caminhao_original_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam-orig.jpg', p_foto_caminhao_mime => 'image/jpeg');
   exception when others then v_emp := sqlstate; end;
   select empreiteira_nao_habilitada, km_fora_trecho into v_nao from public.saida_carga
    where caminhao_id = '00000000-0000-0000-0000-00000020ca02' and ticket_balanca = 'TK-M2';
   begin perform public.registrar_saida(v_lote, '00000000-0000-0000-0000-00000020ca01', '00000000-0000-0000-0000-00000000a100',
-    'BA-999', 410, 'norte', 'faixa_a', 10, v_t, '00000000-0000-0000-0000-00000020e001',
+    'BA-999', 410, 'norte', 'faixa_1', 10, v_t, '00000000-0000-0000-0000-00000020e001',
     '00000000-0000-0000-0000-0000000000a1/saida/x/t.jpg', 'image/jpeg', 'TK-P4', array['22222222'], p_foto_caminhao_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam.jpg', p_foto_caminhao_original_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam-orig.jpg', p_foto_caminhao_mime => 'image/jpeg');
   exception when others then v_rod := sqlstate; end;
   insert into _test_results values ('C395_t250_peso_empreiteira_km_avisos_e_justificativas',
@@ -10625,7 +10625,7 @@ declare
 begin
   perform set_config('request.jwt.claims', format(c, '0501'), true);
   begin perform public.registrar_saida(v_lote, '00000000-0000-0000-0000-00000020ca01', '00000000-0000-0000-0000-00000000a100',
-    'BR-116', 410, 'norte', 'faixa_a', 10, v_t, '00000000-0000-0000-0000-00000020e003',
+    'BR-116', 410, 'norte', 'faixa_1', 10, v_t, '00000000-0000-0000-0000-00000020e003',
     '00000000-0000-0000-0000-0000000000a1/saida/x/t.jpg', 'image/jpeg', 'TK-EQ1', array['3333-333N'], p_foto_caminhao_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam.jpg', p_foto_caminhao_original_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam-orig.jpg', p_foto_caminhao_mime => 'image/jpeg');
   exception when others then v_sem_tipo := sqlstate; end;
   reset role; set local role postgres;
@@ -10681,7 +10681,7 @@ begin
   reset role; set local role authenticated;
   perform set_config('request.jwt.claims', format(c, '0501'), true);
   select * into v from public.registrar_saida(v_lote, '00000000-0000-0000-0000-00000020ca01', '00000000-0000-0000-0000-00000000a200',
-    'BR-999', 1, 'norte', 'faixa_a', 10, v_t, '00000000-0000-0000-0000-00000020e001',
+    'BR-999', 1, 'norte', 'faixa_1', 10, v_t, '00000000-0000-0000-0000-00000020e001',
     '00000000-0000-0000-0000-0000000000a1/saida/x/t.jpg', 'image/jpeg', 'TK-A2', array['4444-444A'], null, 'obra A2 sem habilitação', p_foto_caminhao_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam.jpg', p_foto_caminhao_original_key => '00000000-0000-0000-0000-0000000000a1/saida/x/cam-orig.jpg', p_foto_caminhao_mime => 'image/jpeg');
   select count(*) into v_fiscal from public.saida_carga_motorista where saida_id = v.saida_id;
   perform set_config('request.jwt.claims', format(c, '0504'), true);
@@ -10758,7 +10758,7 @@ returns table (saida_id uuid, saida_codigo text, saida_status text, saida_nc uui
                saida_localizacao text, saida_nc_localizacao uuid, saida_nc_localizacao_numero text, saida_nc_localizacao_nova boolean)
 language sql as $f$
   select * from public.registrar_saida(p_lote, '00000000-0000-0000-0000-00000020ca01', '00000000-0000-0000-0000-00000000a100',
-    'BR-116', 410, 'norte', 'faixa_a', 10,
+    'BR-116', 410, 'norte', 'faixa_1', 10,
     ((select valor::numeric from _saida_ctx where chave = 'min') + (select valor::numeric from _saida_ctx where chave = 'max')) / 2,
     '00000000-0000-0000-0000-00000020e001', '00000000-0000-0000-0000-0000000000a1/saida/g/t.jpg', 'image/jpeg', p_ticket, array[p_codigo],
     p_gps_lat => p_lat, p_gps_lng => p_lng, p_gps_precisao_m => p_prec,
@@ -10947,13 +10947,13 @@ begin
   select s.nc_localizacao_id into v_nc_a1 from public.saida_carga s
    where s.codigo = 'GPSA-AA9B';
   select * into y1 from public.registrar_saida(v_g, '00000000-0000-0000-0000-00000020ca01', '00000000-0000-0000-0000-00000000a200',
-    'BR-999', 1, 'norte', 'faixa_a', 10, v_t, '00000000-0000-0000-0000-00000020e001',
+    'BR-999', 1, 'norte', 'faixa_1', 10, v_t, '00000000-0000-0000-0000-00000020e001',
     '00000000-0000-0000-0000-0000000000a1/saida/g/t.jpg', 'image/jpeg', 'TK-Y2A', array['GPSA-AAC5'], null, 'obra A2 sem habilitação',
     p_gps_lat => null, p_gps_lng => null, p_gps_precisao_m => null,
     p_foto_caminhao_key => '00000000-0000-0000-0000-0000000000a1/saida/g/e.jpg',
     p_foto_caminhao_original_key => '00000000-0000-0000-0000-0000000000a1/saida/g/o.jpg', p_foto_caminhao_mime => 'image/jpeg');
   select * into y2 from public.registrar_saida(v_g, '00000000-0000-0000-0000-00000020ca01', '00000000-0000-0000-0000-00000000a200',
-    'BR-999', 1, 'norte', 'faixa_a', 10, v_t, '00000000-0000-0000-0000-00000020e001',
+    'BR-999', 1, 'norte', 'faixa_1', 10, v_t, '00000000-0000-0000-0000-00000020e001',
     '00000000-0000-0000-0000-0000000000a1/saida/g/t.jpg', 'image/jpeg', 'TK-Y2B', array['GPSA-AAD3'], null, 'obra A2 sem habilitação',
     p_gps_lat => -12.90, p_gps_lng => -38.5, p_gps_precisao_m => 10,
     p_foto_caminhao_key => '00000000-0000-0000-0000-0000000000a1/saida/g/e.jpg',
@@ -11092,7 +11092,7 @@ returns table (saida_id uuid, saida_codigo text, saida_status text, saida_nc uui
                saida_localizacao text, saida_nc_localizacao uuid, saida_nc_localizacao_numero text,
                saida_nc_localizacao_nova boolean, saida_conferencia text[], saida_replay boolean)
 language sql as $f$
-  select * from public.fn_sync_saida(p_id, p_lote, p_caminhao, p_obra, p_rodovia, 410, 'norte', 'faixa_a', p_peso,
+  select * from public.fn_sync_saida(p_id, p_lote, p_caminhao, p_obra, p_rodovia, 410, 'norte', 'faixa_1', p_peso,
     coalesce(p_temp, ((select valor::numeric from _saida_ctx where chave = 'min') + (select valor::numeric from _saida_ctx where chave = 'max')) / 2),
     p_termometro, p_ticket, p_codigo, p_data,
     p_motorista_nome => p_mot_nome, p_motorista_whatsapp => p_mot_whats,
@@ -11201,7 +11201,7 @@ begin
   select count(*) into v_mot_copia from public.saida_carga_motorista where saida_id = m.saida_id;
   begin
     perform public.registrar_saida(v_f, '00000000-0000-0000-0000-00000020ca01', '00000000-0000-0000-0000-00000000a100',
-      'BR-116', 410, 'norte', 'faixa_a', 10, 160, '00000000-0000-0000-0000-00000020e001',
+      'BR-116', 410, 'norte', 'faixa_1', 10, 160, '00000000-0000-0000-0000-00000020e001',
       '00000000-0000-0000-0000-0000000000a1/saida/o/t.jpg', 'image/jpeg', 'ON-F', array['FFNA-AADM'],
       p_foto_caminhao_key => '00000000-0000-0000-0000-0000000000a1/saida/o/c.jpg',
       p_foto_caminhao_original_key => '00000000-0000-0000-0000-0000000000a1/saida/o/o.jpg', p_foto_caminhao_mime => 'image/jpeg');
@@ -11335,7 +11335,7 @@ declare
 begin
   perform set_config('request.jwt.claims', format(c, '0501'), true);
   select * into v from public.registrar_saida(v_o, '00000000-0000-0000-0000-00000020ca01', '00000000-0000-0000-0000-00000000a100',
-    'BR-116', 410, 'norte', 'faixa_a', 10, 160, '00000000-0000-0000-0000-00000020e001',
+    'BR-116', 410, 'norte', 'faixa_1', 10, 160, '00000000-0000-0000-0000-00000020e001',
     '00000000-0000-0000-0000-0000000000a1/saida/on/t.jpg', 'image/jpeg', 'ON-GPS', array['FFNA-AAAT', 'FFNB-AA2B'],
     p_gps_lat => -12.97, p_gps_lng => -38.5, p_gps_precisao_m => 8, p_gps_lido_em => v_lido,
     p_foto_caminhao_key => '00000000-0000-0000-0000-0000000000a1/saida/on/c.jpg',
@@ -11368,7 +11368,7 @@ begin
   select quantidade_usinada_t into v_qtd0 from public.lote_usinagem where id = v_o;
   for i in 1..2 loop
     select * into b from public.registrar_saida(v_o, '00000000-0000-0000-0000-00000020ca01', '00000000-0000-0000-0000-00000000a100',
-      'BR-116', 410, 'norte', 'faixa_a', 10, 160, '00000000-0000-0000-0000-00000020e001',
+      'BR-116', 410, 'norte', 'faixa_1', 10, 160, '00000000-0000-0000-0000-00000020e001',
       '00000000-0000-0000-0000-0000000000a1/saida/id/t.jpg', 'image/jpeg', 'ON-IDEM', array['FFNB-AA39'],
       p_foto_caminhao_key => '00000000-0000-0000-0000-0000000000a1/saida/id/c.jpg',
       p_foto_caminhao_original_key => '00000000-0000-0000-0000-0000000000a1/saida/id/o.jpg', p_foto_caminhao_mime => 'image/jpeg',
@@ -11454,7 +11454,7 @@ begin
   perform set_config('request.jwt.claims', cb, true);
   select * into lb from public.abrir_lote('00000000-0000-0000-0000-00000020b001', '00000000-0000-0000-0000-00000020bd01');
   select * into b from public.fn_sync_saida(gen_random_uuid(), lb.lote_id, '00000000-0000-0000-0000-00000020bc01',
-    '00000000-0000-0000-0000-00000000b200', 'BR-999', 10, 'norte', 'faixa_a', 10, 160, '00000000-0000-0000-0000-00000020be01',
+    '00000000-0000-0000-0000-00000000b200', 'BR-999', 10, 'norte', 'faixa_1', 10, 160, '00000000-0000-0000-0000-00000020be01',
     'OFF-B-1', 'FFNB-AA55', now() - interval '1 hour', p_justificativa_empreiteira => 'sem habilitação no teste');
   select count(*) into v_b_ve_a from public.saida_carga where id = a.saida_id;
   select count(*) into v_b_ve_b from public.saida_carga where id = b.saida_id;
@@ -11625,9 +11625,9 @@ insert into public.projeto_membership (user_id, projeto_id, role)
 values ('00000000-0000-0000-0000-0000000a0602', '00000000-0000-0000-0000-000000000a20', 'apontador')
 on conflict (user_id, projeto_id) do update set role = excluded.role;
 insert into public.trecho (id, tenant_id, obra_id, rodovia, km_inicial, km_final, sentido, pista, faixa, latitude, longitude, geom)
-values ('00000000-0000-0000-0000-0000006a0001', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'BR-116', 400, 420, 'norte', 'principal', 'faixa_a',
+values ('00000000-0000-0000-0000-0000006a0001', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'BR-116', 400, 420, 'norte', 'principal', 'faixa_1',
         -12.0, -38.0, st_setsrid(st_makepoint(-38.0, -12.0), 4326)),
-       ('00000000-0000-0000-0000-0000006a0002', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a200', 'BR-116', 400, 420, 'norte', 'principal', 'faixa_a',
+       ('00000000-0000-0000-0000-0000006a0002', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a200', 'BR-116', 400, 420, 'norte', 'principal', 'faixa_1',
         -12.0, -38.0, st_setsrid(st_makepoint(-38.0, -12.0), 4326));
 insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom)
 values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', 'BR-116/BA', 'BA', 410.0, st_setsrid(st_makepoint(-38.0, -12.0), 4326)),
@@ -11650,18 +11650,19 @@ create function pg_temp.desc_on(p_id uuid, p_codigo text,
   p_termometro uuid default '00000000-0000-0000-0000-00000020e001',
   p_aplic uuid default null, p_trecho uuid default '00000000-0000-0000-0000-0000006a0001',
   p_lat numeric default -12.00045, p_lng numeric default -38.0, p_prec numeric default 5,
-  p_fotos boolean default true, p_just_obra text default null, p_just_km text default null)
+  p_fotos boolean default true, p_just_obra text default null, p_just_km text default null,
+  p_faixa text default 'faixa_1', p_aplic_faixas text[] default null, p_camada text default 'capa')
 returns table (descarga_id uuid, descarga_status text, descarga_codigo text, descarga_nc uuid, descarga_nc_numero text,
                descarga_localizacao text, descarga_nc_localizacao uuid, descarga_nc_localizacao_numero text,
                descarga_nc_localizacao_nova boolean, descarga_aplicacao uuid, descarga_conferencia text[], descarga_replay boolean)
 language sql as $f$
-  select * from public.registrar_descarga(p_id, p_obra, p_codigo, 'BR-116', p_km, 'faixa_a',
+  select * from public.registrar_descarga(p_id, p_obra, p_codigo, 'BR-116', p_km, p_faixa,
     coalesce(p_temp, ((select valor::numeric from _saida_ctx where chave = 'min') + (select valor::numeric from _saida_ctx where chave = 'max')) / 2),
     p_termometro,
     case when p_fotos then '00000000-0000-0000-0000-0000000000a1/descarga/x/termometro.jpg' end, 'image/jpeg',
     case when p_fotos then '00000000-0000-0000-0000-0000000000a1/descarga/x/descarga.jpg' end, 'image/jpeg',
     null, p_lat, case when p_lat is null then null else p_lng end, case when p_lat is null then null else p_prec end, now(),
-    p_aplic, p_trecho, 'manutencao_corretiva', 50, 'capa', p_just_obra, p_just_km)
+    p_aplic, p_trecho, 'manutencao_corretiva', 50, p_camada, p_just_obra, p_just_km, null, p_aplic_faixas)
 $f$;
 
 create function pg_temp.desc_off(p_id uuid, p_codigo text, p_aplic uuid default null,
@@ -11670,7 +11671,7 @@ returns table (descarga_id uuid, descarga_status text, descarga_codigo text, des
                descarga_localizacao text, descarga_nc_localizacao uuid, descarga_nc_localizacao_numero text,
                descarga_nc_localizacao_nova boolean, descarga_aplicacao uuid, descarga_conferencia text[], descarga_replay boolean)
 language sql as $f$
-  select * from public.fn_sync_descarga(p_id, '00000000-0000-0000-0000-00000000a100', p_codigo, 'BR-116', 410.05, 'faixa_a',
+  select * from public.fn_sync_descarga(p_id, '00000000-0000-0000-0000-00000000a100', p_codigo, 'BR-116', 410.05, 'faixa_1',
     coalesce(p_temp, ((select valor::numeric from _saida_ctx where chave = 'min') + (select valor::numeric from _saida_ctx where chave = 'max')) / 2),
     -- hora = now(): a aplicação é do dia de Brasília; "now() - x" cairia em ontem logo depois da meia-noite.
     p_termometro, now(), -12.00045, -38.0, 5, now(),
@@ -11796,7 +11797,7 @@ begin
   begin perform pg_temp.desc_on(gen_random_uuid(), pg_temp.cod('DESCZZ9'), p_aplic => v_ap); r := r || 'inexistente:ok ';
   exception when others then r := r || 'inexistente:' || sqlstate || ' '; end;
   select * into d from pg_temp.desc_on('00000000-0000-0000-0000-0000006d0004', v_k4, p_aplic => gen_random_uuid(), p_km => 500,
-    p_just_km => 'Remendo no acesso, fora do trecho');
+    p_just_km => 'Remendo no acesso, fora do trecho', p_faixa => 'faixa_2');
   select km_fora_trecho into v_fora from public.descarga_carga where id = d.descarga_id;
   v_t := 'ja:23514 retida:23514 cancelada:23514 termo:23503 fotos:23514 km:23514 aplic:23514 inexistente:23503 ';
   insert into _test_results values ('C424_t250_6_bloqueios_e_avisos_online',
@@ -11845,9 +11846,9 @@ declare
   f1 record; f2 record; sm record; v_dist numeric; v_origem text; v_coment int; v_dist_sm numeric; v_ncl_sm uuid;
 begin
   perform set_config('request.jwt.claims', format(c, '0502'), true);
-  select * into f1 from pg_temp.desc_on('00000000-0000-0000-0000-0000006d0006', (select valor from _desc_ctx where chave = 'k6'), p_aplic => v_ap, p_lat => -12.02);
-  select * into f2 from pg_temp.desc_on('00000000-0000-0000-0000-0000006d0007', (select valor from _desc_ctx where chave = 'k7'), p_aplic => v_ap, p_lat => null);
-  select * into sm from pg_temp.desc_on('00000000-0000-0000-0000-0000006d0008', (select valor from _desc_ctx where chave = 'k8'), p_aplic => v_ap, p_km => 415);
+  select * into f1 from pg_temp.desc_on('00000000-0000-0000-0000-0000006d0006', (select valor from _desc_ctx where chave = 'k6'), p_aplic => v_ap, p_lat => -12.02, p_faixa => 'faixa_3');
+  select * into f2 from pg_temp.desc_on('00000000-0000-0000-0000-0000006d0007', (select valor from _desc_ctx where chave = 'k7'), p_aplic => v_ap, p_lat => null, p_faixa => 'faixa_3');
+  select * into sm from pg_temp.desc_on('00000000-0000-0000-0000-0000006d0008', (select valor from _desc_ctx where chave = 'k8'), p_aplic => v_ap, p_km => 415, p_faixa => 'faixa_3');
   select gps_distancia_m into v_dist from public.descarga_carga where id = f1.descarga_id;
   select origem_nc into v_origem from public.tarefa_nc where tarefa_id = f1.descarga_nc_localizacao;
   select count(*) into v_coment from public.tarefa_comentario where tarefa_id = f1.descarga_nc_localizacao and conteudo like 'Ocorrência de localização:%';
@@ -11942,7 +11943,7 @@ begin
   begin
     insert into public.descarga_carga (id, tenant_id, saida_id, lote_id, usina_id, obra_id, codigo, data_hora, rodovia, km, faixa,
       temperatura_c, temperatura_min_c, temperatura_max_c, termometro_id, fotos_pendentes, localizacao)
-    select gen_random_uuid(), tenant_id, id, lote_id, usina_id, obra_id, codigo, now(), 'BR-116', 410, 'faixa_a', 150, 145, 165,
+    select gen_random_uuid(), tenant_id, id, lote_id, usina_id, obra_id, codigo, now(), 'BR-116', 410, 'faixa_1', 150, 145, 165,
            '00000000-0000-0000-0000-00000020e001', true, 'sem_gps'
       from public.saida_carga where id = (select valor::uuid from _desc_ctx where chave = 's2');
   exception when others then v_direto := sqlstate; end;
@@ -12030,7 +12031,7 @@ declare
   r text := ''; v_u text; v_zero text := 'ok'; v_de_novo text := 'ok'; v_online text := 'ok'; off record; ap record; v_reabre timestamptz;
 begin
   perform set_config('request.jwt.claims', format(c, '0502'), true);
-  perform pg_temp.desc_on(gen_random_uuid(), (select valor from _desc_ctx where chave = 'k11'), p_aplic => v_ap);
+  perform pg_temp.desc_on(gen_random_uuid(), (select valor from _desc_ctx where chave = 'k11'), p_aplic => v_ap, p_faixa => 'acostamento');
   foreach v_u in array array['0503','0501'] loop
     perform set_config('request.jwt.claims', format(c, v_u), true);
     begin perform public.fechar_aplicacao_descarga(v_ap, 100); r := r || v_u || ':ok ';
@@ -12074,12 +12075,12 @@ begin
   perform pg_temp.sync_off(gen_random_uuid(), v_o, 'DSC-KX', v_kx, p_obra => '00000000-0000-0000-0000-00000000a200');
   perform set_config('request.jwt.claims', format(c, '0502'), true);
   begin
-    perform public.fn_sync_descarga(gen_random_uuid(), '00000000-0000-0000-0000-00000000a100', v_cod, 'BR-116', 410.05, 'faixa_a', 160,
+    perform public.fn_sync_descarga(gen_random_uuid(), '00000000-0000-0000-0000-00000000a100', v_cod, 'BR-116', 410.05, 'faixa_1', 160,
       '00000000-0000-0000-0000-00000020e001', now(), p_aplicacao => v_ap, p_aplicacao_trecho => '00000000-0000-0000-0000-0000006a0001',
       p_aplicacao_motivo => 'manutencao_corretiva', p_aplicacao_espessura => 50, p_enfileirada_em => now() - interval '1 hour');
   exception when others then v_cedo := sqlstate; end;
   select * into d from public.fn_sync_descarga('00000000-0000-0000-0000-0000006d0033', '00000000-0000-0000-0000-00000000a100', v_cod,
-    'BR-116', 410.05, 'faixa_a', 160, '00000000-0000-0000-0000-00000020e001', now(), -12.00045, -38.0, 5, now(),
+    'BR-116', 410.05, 'faixa_1', 160, '00000000-0000-0000-0000-00000020e001', now(), -12.00045, -38.0, 5, now(),
     p_aplicacao => v_ap, p_aplicacao_trecho => '00000000-0000-0000-0000-0000006a0001',
     p_aplicacao_motivo => 'manutencao_corretiva', p_aplicacao_espessura => 50, p_enfileirada_em => now() - interval '25 hours');
   select saida_id, temperatura_min_c into s from public.descarga_carga where id = d.descarga_id;
@@ -12116,11 +12117,11 @@ declare
 begin
   perform set_config('request.jwt.claims', format(c, '0502'), true);
   -- k14 abre a aplicação (soma 10); k15 offline com termômetro vencido = pendência ligada a ela (não soma).
-  perform pg_temp.desc_on(gen_random_uuid(), (select valor from _desc_ctx where chave = 'k14'), p_aplic => v_ap);
+  perform pg_temp.desc_on(gen_random_uuid(), (select valor from _desc_ctx where chave = 'k14'), p_aplic => v_ap, p_faixa => 'acostamento');
   select * into p from pg_temp.desc_off('00000000-0000-0000-0000-0000006d0034', (select valor from _desc_ctx where chave = 'k15'), v_ap,
                                        p_termometro => '00000000-0000-0000-0000-00000020e002');
   select * into n from public.fn_sync_descarga('00000000-0000-0000-0000-0000006d0035', '00000000-0000-0000-0000-00000000a100', v_cod,
-    'BR-116', 410.05, 'faixa_a', 160, '00000000-0000-0000-0000-00000020e001', now(), -12.00045, -38.0, 5, now(),
+    'BR-116', 410.05, 'faixa_1', 160, '00000000-0000-0000-0000-00000020e001', now(), -12.00045, -38.0, 5, now(),
     p_aplicacao => v_ap, p_enfileirada_em => now() - interval '25 hours');
   perform public.fechar_aplicacao_descarga(v_ap, 90);
   select quantidade_t into q0 from public.aplicacao_cbuq where id = v_ap;
@@ -14488,8 +14489,8 @@ begin
   -- S07: 1 linha operacional (etapa_obra). S08: trecho com segmento dentro de um pedaço + configuração. S09: trecho que atravessa a fronteira.
   insert into public.etapa_obra (tenant_id, obra_id, nome) values (t, pg_temp.t281b_id(7), 'Etapa fixture');
   insert into public.trecho (id, tenant_id, obra_id, rodovia, km_inicial, km_final, sentido, pista, faixa, latitude, longitude, geom) values
-    ('00000000-0000-0000-0000-000000283801', t, pg_temp.t281b_id(8), 'BR-291/MG', 13, 14, 'sul', 'principal', 'faixa_a', -10.0, -39.87, st_setsrid(st_makepoint(-39.87, -10.0), 4326)),
-    ('00000000-0000-0000-0000-000000283802', t, pg_temp.t281b_id(9), 'BR-291/MG', 39, 41, 'sul', 'principal', 'faixa_a', -10.0, -39.6, st_setsrid(st_makepoint(-39.6, -10.0), 4326));
+    ('00000000-0000-0000-0000-000000283801', t, pg_temp.t281b_id(8), 'BR-291/MG', 13, 14, 'sul', 'principal', 'faixa_1', -10.0, -39.87, st_setsrid(st_makepoint(-39.87, -10.0), 4326)),
+    ('00000000-0000-0000-0000-000000283802', t, pg_temp.t281b_id(9), 'BR-291/MG', 39, 41, 'sul', 'principal', 'faixa_1', -10.0, -39.6, st_setsrid(st_makepoint(-39.6, -10.0), 4326));
   insert into public.segmento (tenant_id, obra_id, trecho_id, km_ref_inicial, km_ref_final, tipo_pista)
   values (t, pg_temp.t281b_id(8), '00000000-0000-0000-0000-000000283801', 'km 13+000', 'km 14+000', 'simples');
   insert into public.fe_habilitada (tenant_id, obra_id, fe_code, habilitada) values (t, pg_temp.t281b_id(8), 'FE01', true);
@@ -15601,7 +15602,7 @@ create function pg_temp.f8_payload(p_trecho uuid, p_app uuid, p_data date, p_per
   select jsonb_build_object(
     'obra_id', '00000000-0000-0000-0000-00000000a100'::uuid,
     'trecho', jsonb_build_object('id', p_trecho, 'rodovia', 'SP-150', 'km_inicial', 20, 'km_final', 21, 'sentido', 'crescente',
-                                 'pista', 'principal', 'faixa', 'faixa_a', 'latitude', -22.5, 'longitude', -46.6),
+                                 'pista', 'principal', 'faixa', 'faixa_1', 'latitude', -22.5, 'longitude', -46.6),
     'aplicacao', jsonb_build_object('id', p_app, 'lote_id', '', 'usina_id', '', 'data_aplicacao', p_data,
                                     'motivo_aplicacao', 'manutencao_corretiva', 'espessura_mm', 50, 'area_m2', 1000,
                                     'quantidade_t', 120, 'temperatura_c', 145.5, 'observacao', '')
@@ -15646,7 +15647,9 @@ select pg_temp.f8_p(v.sfx), '00000000-0000-0000-0000-0000000000a1', '00000000-00
   from (values ('b11', '2031-04-10'), ('b31', '2033-01-10'), ('e11', '2031-09-10')) v(sfx, dia);
 
 -- Aplicações por descarga com quantidade > 0 (gatilho de quantidade desligado só aqui).
+-- 0202: o gatilho das faixas obrigatórias também sai aqui (fixture no molde das aplicações antigas, sem faixas).
 alter table public.aplicacao_cbuq disable trigger trg_aplicacao_quantidade_descarga;
+alter table public.aplicacao_cbuq disable trigger trg_aplicacao_c_faixas_obrigatorias;
 insert into public.aplicacao_cbuq (id, tenant_id, obra_id, trecho_id, data_aplicacao, motivo_aplicacao, espessura_mm, area_m2, quantidade_t,
                                    status, por_descarga, fechada_em, excluido_em)
 select pg_temp.f8_p(v.sfx), '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100',
@@ -15666,6 +15669,7 @@ select pg_temp.f8_p(v.sfx), '00000000-0000-0000-0000-0000000000a1', '00000000-00
     ('d21', '2032-04-10', 5, 3, 'em_execucao', true, true, false)
   ) v(sfx, dia, area, qtd, st, pd, fechada, excl);
 alter table public.aplicacao_cbuq enable trigger trg_aplicacao_quantidade_descarga;
+alter table public.aplicacao_cbuq enable trigger trg_aplicacao_c_faixas_obrigatorias;
 
 -- Status finais dos períodos de arranjo (dono do banco: isento da trava C).
 update public.periodo_medicao set status = 'fechado' where id in (pg_temp.f8_p('b01'), pg_temp.f8_p('b03'));
@@ -16169,23 +16173,26 @@ create function pg_temp.f8d_mes() returns date language sql as $$
   select date_trunc('month', now() at time zone 'America/Sao_Paulo')::date $$;
 create function pg_temp.f8d_temp() returns numeric language sql as $$
   select ((select valor::numeric from _saida_ctx where chave = 'min') + (select valor::numeric from _saida_ctx where chave = 'max')) / 2 $$;
-create function pg_temp.f8d_on(p_id uuid, p_cod text, p_aplic uuid, p_per uuid default null) returns text language plpgsql as $$
+-- 0202: as aplicações novas deste bloco usam a camada 'base' e uma faixa por aplicação (a regra das faixas só deixa uma
+-- aberta por apontador, trecho, camada e faixa); a faixa vai no último parâmetro.
+create function pg_temp.f8d_on(p_id uuid, p_cod text, p_aplic uuid, p_per uuid default null, p_faixa text default 'faixa_1') returns text language plpgsql as $$
 begin
-  execute format($q$select * from public.registrar_descarga(%L, '00000000-0000-0000-0000-00000000a100', %L, 'BR-116', 410.05, 'faixa_a', %s,
+  execute format($q$select * from public.registrar_descarga(%L, '00000000-0000-0000-0000-00000000a100', %L, 'BR-116', 410.05, %L, %s,
       '00000000-0000-0000-0000-00000020e001', '00000000-0000-0000-0000-0000000000a1/descarga/x/termometro.jpg', 'image/jpeg',
       '00000000-0000-0000-0000-0000000000a1/descarga/x/descarga.jpg', 'image/jpeg', null, -12.00045, -38.0, 5, now(), %L,
-      '00000000-0000-0000-0000-0000006a0001', 'manutencao_corretiva', 50, 'capa', null, null%s)$q$,
-    p_id, p_cod, pg_temp.f8d_temp(), p_aplic, case when p_per is null then '' else format(', p_aplicacao_periodo => %L', p_per) end);
+      '00000000-0000-0000-0000-0000006a0001', 'manutencao_corretiva', 50, 'base', null, null%s)$q$,
+    p_id, p_cod, p_faixa, pg_temp.f8d_temp(), p_aplic, case when p_per is null then '' else format(', p_aplicacao_periodo => %L', p_per) end);
   return 'ok';
 exception when others then return sqlstate; end $$;
 create function pg_temp.f8d_off(p_id uuid, p_cod text, p_aplic uuid, p_per uuid default null,
-  p_termo uuid default '00000000-0000-0000-0000-00000020e001', p_enf timestamptz default null, p_temp numeric default null)
+  p_termo uuid default '00000000-0000-0000-0000-00000020e001', p_enf timestamptz default null, p_temp numeric default null,
+  p_faixa text default 'faixa_1')
 returns text language plpgsql as $$
 begin
-  execute format($q$select * from public.fn_sync_descarga(%L, '00000000-0000-0000-0000-00000000a100', %L, 'BR-116', 410.05, 'faixa_a', %s,
-      %L, now(), -12.00045, -38.0, 5, now(), %L, '00000000-0000-0000-0000-0000006a0001', 'manutencao_corretiva', 50, 'capa', null, null,
+  execute format($q$select * from public.fn_sync_descarga(%L, '00000000-0000-0000-0000-00000000a100', %L, 'BR-116', 410.05, %L, %s,
+      %L, now(), -12.00045, -38.0, 5, now(), %L, '00000000-0000-0000-0000-0000006a0001', 'manutencao_corretiva', 50, 'base', null, null,
       p_enfileirada_em => %L%s)$q$,
-    p_id, p_cod, coalesce(p_temp, pg_temp.f8d_temp()), p_termo, p_aplic, p_enf,
+    p_id, p_cod, p_faixa, coalesce(p_temp, pg_temp.f8d_temp()), p_termo, p_aplic, p_enf,
     case when p_per is null then '' else format(', p_aplicacao_periodo => %L', p_per) end);
   return 'ok';
 exception when others then return sqlstate; end $$;
@@ -16199,8 +16206,8 @@ begin
          justificativa_reabertura = case when p_status = 'aberto' then p_just else justificativa_reabertura end
    where id = p_per;
 end $$;
-grant execute on function pg_temp.f8d_mes(), pg_temp.f8d_temp(), pg_temp.f8d_on(uuid, text, uuid, uuid),
-  pg_temp.f8d_off(uuid, text, uuid, uuid, uuid, timestamptz, numeric), pg_temp.f8d_col(uuid, text), pg_temp.f8d_n(text, uuid),
+grant execute on function pg_temp.f8d_mes(), pg_temp.f8d_temp(), pg_temp.f8d_on(uuid, text, uuid, uuid, text),
+  pg_temp.f8d_off(uuid, text, uuid, uuid, uuid, timestamptz, numeric, text), pg_temp.f8d_col(uuid, text), pg_temp.f8d_n(text, uuid),
   pg_temp.f8d_st(uuid, text, text) to public;
 
 -- Período P do mês atual (os que já existiam nele saem do caminho) e P fechado.
@@ -16260,7 +16267,7 @@ begin
   insert into _f8_obs values ('c659_sem_n', pg_temp.f8d_n('descarga_carga', pg_temp.f8_p('da3')) || '/' || pg_temp.f8d_n('aplicacao_cbuq', pg_temp.f8_p('ab3')));
   insert into _f8_obs values ('c659_inv', pg_temp.f8d_on(pg_temp.f8_p('da4'), pg_temp.f8_get('f8c2'), pg_temp.f8_p('ab4'), pg_temp.f8_p('a04')));
   insert into _f8_obs values ('c659_inv_n', pg_temp.f8d_n('descarga_carga', pg_temp.f8_p('da4')) || '/' || pg_temp.f8d_n('aplicacao_cbuq', pg_temp.f8_p('ab4')));
-  insert into _f8_obs values ('c659_esc', pg_temp.f8d_on(pg_temp.f8_p('da5'), pg_temp.f8_get('f8c2'), pg_temp.f8_p('ab5'), pg_temp.f8_p('ca1')));
+  insert into _f8_obs values ('c659_esc', pg_temp.f8d_on(pg_temp.f8_p('da5'), pg_temp.f8_get('f8c2'), pg_temp.f8_p('ab5'), pg_temp.f8_p('ca1'), 'faixa_1'));
   insert into _f8_obs values ('c659_esc_per', pg_temp.f8_per(pg_temp.f8_p('ab5')));
   insert into _f8_obs values ('c659_esc_apl', pg_temp.f8d_col(pg_temp.f8_p('da5'), 'aplicacao_id'));
   insert into _f8_obs values ('c660b_off', pg_temp.f8d_off(pg_temp.f8_p('da6'), pg_temp.f8_get('f8c3'), pg_temp.f8_p('ab6')));
@@ -16279,12 +16286,12 @@ declare
   c constant text := '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0502","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
 begin
   perform set_config('request.jwt.claims', c, true);
-  insert into _f8_obs values ('c659_unico', pg_temp.f8d_on(pg_temp.f8_p('da7'), pg_temp.f8_get('f8c4'), pg_temp.f8_p('ab7')));
+  insert into _f8_obs values ('c659_unico', pg_temp.f8d_on(pg_temp.f8_p('da7'), pg_temp.f8_get('f8c4'), pg_temp.f8_p('ab7'), null, 'faixa_2'));
   insert into _f8_obs values ('c659_unico_per', pg_temp.f8_per(pg_temp.f8_p('ab7')));
   insert into _f8_obs values ('c663_prep', concat_ws(',',
     pg_temp.f8d_off(pg_temp.f8_p('da8'), pg_temp.f8_get('f8c5'), pg_temp.f8_p('ab5'), null, '00000000-0000-0000-0000-00000020e002'),
     pg_temp.f8d_off(pg_temp.f8_p('da9'), pg_temp.f8_get('f8c6'), pg_temp.f8_p('ab5'), null, '00000000-0000-0000-0000-00000020e002'),
-    pg_temp.f8d_off(pg_temp.f8_p('daa'), pg_temp.cod('T272F9X'), pg_temp.f8_p('ab8'), null, '00000000-0000-0000-0000-00000020e001', now() - interval '25 hours', 160)));
+    pg_temp.f8d_off(pg_temp.f8_p('daa'), pg_temp.cod('T272F9X'), pg_temp.f8_p('ab8'), null, '00000000-0000-0000-0000-00000020e001', now() - interval '25 hours', 160, 'faixa_3')));
   insert into _f8_obs values ('c663_pre_motivos', concat_ws(',', pg_temp.f8d_col(pg_temp.f8_p('da8'), 'conferencia_motivos'),
     pg_temp.f8d_col(pg_temp.f8_p('da9'), 'conferencia_motivos'), pg_temp.f8d_col(pg_temp.f8_p('daa'), 'conferencia_motivos')));
   insert into _f8_obs values ('c665_pre_apl', pg_temp.f8d_col(pg_temp.f8_p('daa'), 'aplicacao_id'));
@@ -16452,10 +16459,11 @@ begin
     'public.fn_descarga_gravar(boolean,uuid,uuid,text,timestamptz,text,numeric,text,numeric,uuid,text,text,text,text,numeric,numeric,numeric,timestamptz,uuid,uuid,text,numeric,text,text,text,timestamptz)',
     'public.fn_descarga_aplicacao(uuid,uuid,date,uuid,uuid,text,numeric,text,uuid,uuid)']) s where to_regprocedure(s) is not null;
   select count(*) into v_new from unnest(array[
-    'public.registrar_descarga(uuid,uuid,text,text,numeric,text,numeric,uuid,text,text,text,text,timestamptz,numeric,numeric,numeric,timestamptz,uuid,uuid,text,numeric,text,text,text,uuid)',
-    'public.fn_sync_descarga(uuid,uuid,text,text,numeric,text,numeric,uuid,timestamptz,numeric,numeric,numeric,timestamptz,uuid,uuid,text,numeric,text,text,text,timestamptz,uuid)',
-    'public.fn_descarga_gravar(boolean,uuid,uuid,text,timestamptz,text,numeric,text,numeric,uuid,text,text,text,text,numeric,numeric,numeric,timestamptz,uuid,uuid,text,numeric,text,text,text,timestamptz,uuid)',
-    'public.fn_descarga_aplicacao(uuid,uuid,date,uuid,uuid,text,numeric,text,uuid,uuid,uuid)']) s where to_regprocedure(s) is not null;
+    -- 0202: as quatro ganharam o parâmetro `text[]` (faixas da aplicação) no fim.
+    'public.registrar_descarga(uuid,uuid,text,text,numeric,text,numeric,uuid,text,text,text,text,timestamptz,numeric,numeric,numeric,timestamptz,uuid,uuid,text,numeric,text,text,text,uuid,text[])',
+    'public.fn_sync_descarga(uuid,uuid,text,text,numeric,text,numeric,uuid,timestamptz,numeric,numeric,numeric,timestamptz,uuid,uuid,text,numeric,text,text,text,timestamptz,uuid,text[])',
+    'public.fn_descarga_gravar(boolean,uuid,uuid,text,timestamptz,text,numeric,text,numeric,uuid,text,text,text,text,numeric,numeric,numeric,timestamptz,uuid,uuid,text,numeric,text,text,text,timestamptz,uuid,text[])',
+    'public.fn_descarga_aplicacao(uuid,uuid,date,uuid,uuid,text,numeric,text,uuid,uuid,uuid,text[])']) s where to_regprocedure(s) is not null;
   v_help := to_regprocedure('public.fn_periodo_assert_aberto(uuid)') is not null;
   v_cli := v_help and (has_function_privilege('anon', 'public.fn_periodo_assert_aberto(uuid)', 'execute')
                        or has_function_privilege('authenticated', 'public.fn_periodo_assert_aberto(uuid)', 'execute'));
@@ -18173,7 +18181,7 @@ begin
   perform set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'aud', 'authenticated', 'sub', p_user,
     'app_metadata', json_build_object('tenant_id', p_tenant))::text, true);
   insert into public.trecho (tenant_id, obra_id, rodovia, km_inicial, km_final, sentido, pista, faixa, latitude, longitude, geom, criado_por)
-  values (p_tenant, p_obra, 'BR-766', 10.000, 10.200, 'crescente', 'principal', 'faixa_a', -23.5, -46.6, st_setsrid(st_makepoint(-46.6, -23.5), 4326), p_user)
+  values (p_tenant, p_obra, 'BR-766', 10.000, 10.200, 'crescente', 'principal', 'faixa_1', -23.5, -46.6, st_setsrid(st_makepoint(-46.6, -23.5), 4326), p_user)
   returning id into v_trecho;
   insert into public.aplicacao_cbuq (tenant_id, obra_id, trecho_id, data_aplicacao, motivo_aplicacao, espessura_mm, area_m2, quantidade_t, criado_por)
   values (p_tenant, p_obra, v_trecho, '2026-12-10', 'manutencao_corretiva', 50, 100, 12, p_user)
@@ -19920,7 +19928,7 @@ begin
   end loop;
   perform set_config('request.jwt.claims', format(c, '0502'), true);
   for i in 1..5 loop
-    perform pg_temp.desc_on(('00000000-0000-0000-0000-0000006d870' || i)::uuid, (select valor from _desc_ctx where chave = 'apl1k' || i), p_aplic => v_ap);
+    perform pg_temp.desc_on(('00000000-0000-0000-0000-0000006d870' || i)::uuid, (select valor from _desc_ctx where chave = 'apl1k' || i), p_aplic => v_ap, p_faixa => 'central');
   end loop;
   perform set_config('request.jwt.claims', format(c, '0401'), true);
   perform public.cancelar_descarga('00000000-0000-0000-0000-0000006d8704', 'Lançada por engano (teste 0197)');
@@ -20150,7 +20158,7 @@ create function pg_temp.u199_payload(p_trecho uuid, p_app uuid, p_obra uuid defa
   select jsonb_build_object(
     'obra_id', p_obra,
     'trecho', jsonb_build_object('id', p_trecho, 'rodovia', 'SP-199', 'km_inicial', 5, 'km_final', 6, 'sentido', 'crescente',
-                                 'pista', 'principal', 'faixa', 'faixa_a', 'latitude', -22.5, 'longitude', -46.6),
+                                 'pista', 'principal', 'faixa', 'faixa_1', 'latitude', -22.5, 'longitude', -46.6),
     'aplicacao', jsonb_build_object('id', p_app, 'lote_id', '', 'usina_id', '', 'data_aplicacao', '2031-06-10',
                                     'motivo_aplicacao', 'manutencao_corretiva', 'espessura_mm', 50, 'area_m2', 1000,
                                     'quantidade_t', 120, 'temperatura_c', 145.5, 'observacao', '')) $$;
@@ -20295,25 +20303,26 @@ insert into public.periodo_medicao (id, tenant_id, obra_id, empreiteira_id, nume
 values ('00000000-0000-0000-0000-0000006ab4b1', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100',
         '00000000-0000-0000-0000-0000006ab4e1', 7201, date_trunc('month', now() at time zone 'America/Sao_Paulo')::date, 'aberto');
 insert into public.aplicacao_cbuq (id, tenant_id, obra_id, trecho_id, lote_id, data_aplicacao, motivo_aplicacao, espessura_mm,
-                                   area_m2, quantidade_t, camada_pavimento, status, por_descarga, criado_por)
+                                   area_m2, quantidade_t, camada_pavimento, status, por_descarga, criado_por, faixas)
 values
+  -- 0202: as três do mesmo apontador/trecho têm camadas diferentes (a regra das faixas só deixa uma aberta por camada e faixa).
   -- A1: aberta por 0502 em OUTRO dia do mês atual (período P aberto)
   ('00000000-0000-0000-0000-0000006ab4a1', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100',
    '00000000-0000-0000-0000-0000006a0001', (select valor::uuid from _saida_ctx where chave = 'lote_o'),
    case when (now() at time zone 'America/Sao_Paulo')::date > date_trunc('month', now() at time zone 'America/Sao_Paulo')::date
         then date_trunc('month', now() at time zone 'America/Sao_Paulo')::date
         else date_trunc('month', now() at time zone 'America/Sao_Paulo')::date + 1 end,
-   'manutencao_corretiva', 50, null, 0, 'capa', 'em_execucao', true, '00000000-0000-0000-0000-0000000a0502'),
+   'manutencao_corretiva', 50, null, 0, 'sub_base', 'em_execucao', true, '00000000-0000-0000-0000-0000000a0502', '{faixa_1}'),
   -- A2: aberta por 0502 HOJE
   ('00000000-0000-0000-0000-0000006ab4a2', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100',
    '00000000-0000-0000-0000-0000006a0001', (select valor::uuid from _saida_ctx where chave = 'lote_o'),
    (now() at time zone 'America/Sao_Paulo')::date,
-   'manutencao_corretiva', 50, null, 0, 'capa', 'em_execucao', true, '00000000-0000-0000-0000-0000000a0502'),
+   'manutencao_corretiva', 50, null, 0, 'subleito', 'em_execucao', true, '00000000-0000-0000-0000-0000000a0502', '{faixa_1}'),
   -- A3: aberta por 0502 no MÊS ANTERIOR (sem período: os do mês anterior de A1 foram tirados do caminho)
   ('00000000-0000-0000-0000-0000006ab4a3', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100',
    '00000000-0000-0000-0000-0000006a0001', (select valor::uuid from _saida_ctx where chave = 'lote_o'),
    (date_trunc('month', now() at time zone 'America/Sao_Paulo') - interval '1 month')::date + 14,
-   'manutencao_corretiva', 50, null, 0, 'capa', 'em_execucao', true, '00000000-0000-0000-0000-0000000a0502');
+   'manutencao_corretiva', 50, null, 0, 'sub_base', 'em_execucao', true, '00000000-0000-0000-0000-0000000a0502', '{faixa_2}');
 set local role authenticated;
 do $$
 declare
@@ -20497,7 +20506,7 @@ begin
   set local role authenticated;
   perform set_config('request.jwt.claims', format(c, '0502'), true);
   select * into a from public.fn_sync_descarga(v_id, '00000000-0000-0000-0000-00000000a100', (select valor from _desc_ctx where chave = 'f4k6'),
-    'BR-116', 410.05, 'faixa_a', v_temp, '00000000-0000-0000-0000-00000020e001', now(), -12.00045, -38.0, 5, now(),
+    'BR-116', 410.05, 'faixa_1', v_temp, '00000000-0000-0000-0000-00000020e001', now(), -12.00045, -38.0, 5, now(),
     p_aplicacao => v_ap, p_enfileirada_em => now() - interval '2 hours');
   reset role;
   set local role postgres;
@@ -20506,7 +20515,7 @@ begin
   set local role authenticated;
   perform set_config('request.jwt.claims', format(c, '0502'), true);
   select * into b from public.fn_sync_descarga(v_id, '00000000-0000-0000-0000-00000000a100', (select valor from _desc_ctx where chave = 'f4k6'),
-    'BR-116', 410.05, 'faixa_a', v_temp, '00000000-0000-0000-0000-00000020e001', now(), -12.00045, -38.0, 5, now(),
+    'BR-116', 410.05, 'faixa_1', v_temp, '00000000-0000-0000-0000-00000020e001', now(), -12.00045, -38.0, 5, now(),
     p_aplicacao => v_ap, p_enfileirada_em => now() - interval '2 hours');
   reset role;
   set local role postgres;
@@ -20568,6 +20577,195 @@ begin
 exception when others then
   reset role;
   insert into _test_results values (caso, 'FAIL', 'CHECK bloqueou: ' || sqlerrm);
+end $$;
+reset role;
+
+-- ----------------------------------------------------------------------------
+-- C910–C915 — 0201 (faixas numeradas) e 0202 (fatia 3: faixas na aplicação e várias abertas por apontador).
+-- Arranjo: apontador 0502 (obra A1, trecho 6a0001). As aplicações abertas dele nas camadas 'capa', 'base' e 'sub_base' já
+-- ocupam (camada, faixa) em casos anteriores; os casos abaixo usam combinações livres. Cargas FXAPAA2..8 emitidas pelo fiscal.
+-- ----------------------------------------------------------------------------
+reset role;
+set local role authenticated;
+do $$
+declare
+  c constant text := '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a%s","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+  v_o uuid := (select valor::uuid from _saida_ctx where chave = 'lote_o');
+  v_k text; i int;
+begin
+  perform set_config('request.jwt.claims', format(c, '0501'), true);
+  for i in 1..7 loop
+    v_k := pg_temp.cod('FXAPAA' || substr('23456789', i, 1));
+    perform pg_temp.sync_off(gen_random_uuid(), v_o, 'FX-' || i, v_k);
+    insert into _desc_ctx values ('fx' || i, v_k);
+  end loop;
+end $$;
+reset role;
+
+-- C910 — a faixa antiga (`faixa_a`) é recusada pelo CHECK do trecho; a numerada passa. A lista de faixas da aplicação só aceita
+-- valores da lista e sem repetição.
+do $$
+declare caso constant text := 'C910_0201_0202_faixa_antiga_recusada_e_lista_da_aplicacao_valida';
+  v_a text := 'ok'; v_n text := 'ok'; v_z text := 'ok'; v_rep text := 'ok';
+begin
+  set local role postgres;
+  begin update public.trecho set faixa = 'faixa_a' where id = '00000000-0000-0000-0000-0000006a0001'; exception when others then v_a := sqlstate; end;
+  begin update public.trecho set faixa = 'faixa_1' where id = '00000000-0000-0000-0000-0000006a0001'; exception when others then v_n := sqlstate; end;
+  begin update public.aplicacao_cbuq set faixas = '{faixa_z}' where id = '00000000-0000-0000-0000-0000006ab4a1'; exception when others then v_z := sqlstate; end;
+  begin update public.aplicacao_cbuq set faixas = '{faixa_1,faixa_1}' where id = '00000000-0000-0000-0000-0000006ab4a1'; exception when others then v_rep := sqlstate; end;
+  reset role;
+  insert into _test_results values (caso,
+    case when v_a = '23514' and v_n = 'ok' and v_z = '23514' and v_rep = '23514' then 'PASS' else 'FAIL' end,
+    format('faixa_a=%s faixa_1=%s lista fora da lista=%s repetida=%s (esperado 23514, ok, 23514, 23514)', v_a, v_n, v_z, v_rep));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
+-- C911 — aplicação por descarga NOVA sem nenhuma faixa é recusada (23514); a aplicação antiga (sem descarga) segue sem faixas.
+do $$
+declare caso constant text := 'C911_0202_faixas_vazias_recusadas_na_aplicacao_por_descarga_nova';
+  v_vazia text := 'ok'; v_msg text; v_antiga text := 'ok'; v_n int;
+begin
+  set local role postgres;
+  begin
+    insert into public.aplicacao_cbuq (id, tenant_id, obra_id, trecho_id, data_aplicacao, motivo_aplicacao, espessura_mm, area_m2, quantidade_t,
+                                       camada_pavimento, status, por_descarga, criado_por, faixas)
+    values ('00000000-0000-0000-0000-0000006ab911', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100',
+            '00000000-0000-0000-0000-0000006a0001', (now() at time zone 'America/Sao_Paulo')::date, 'manutencao_corretiva', 50, null, 0,
+            'subleito', 'em_execucao', true, '00000000-0000-0000-0000-0000000a0502', '{}');
+  exception when others then v_vazia := sqlstate; v_msg := sqlerrm; end;
+  begin
+    insert into public.aplicacao_cbuq (id, tenant_id, obra_id, trecho_id, data_aplicacao, motivo_aplicacao, espessura_mm, area_m2, quantidade_t)
+    values ('00000000-0000-0000-0000-0000006ab912', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100',
+            '00000000-0000-0000-0000-0000006a0001', (now() at time zone 'America/Sao_Paulo')::date, 'manutencao_corretiva', 50, 10, 1);
+  exception when others then v_antiga := sqlstate; end;
+  select count(*) into v_n from public.aplicacao_cbuq where id in ('00000000-0000-0000-0000-0000006ab911', '00000000-0000-0000-0000-0000006ab912')
+     and faixas = '{}';
+  reset role;
+  insert into _test_results values (caso,
+    case when v_vazia = '23514' and v_msg like '%ao menos uma faixa%' and v_antiga = 'ok' and v_n = 1 then 'PASS' else 'FAIL' end,
+    format('por_descarga vazia=%s msg=%s; antiga=%s; sem faixas gravadas=%s (esperado 23514, "ao menos uma faixa", ok, 1)', v_vazia, v_msg, v_antiga, v_n));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
+-- C912 — duas aplicações abertas do MESMO apontador, mesmo trecho e camada: faixas disjuntas são aceitas (X na faixa 2, Y na 3);
+-- uma terceira com faixa em comum é recusada (online 23P01; offline = pendência `aplicacao_invalida`, sem criar a aplicação).
+do $$
+declare caso constant text := 'C912_0202_duas_abertas_do_apontador_faixas_disjuntas_sim_em_comum_nao';
+  c constant text := '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a%s","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+  v_x constant uuid := '00000000-0000-0000-0000-0000006ab9a1';
+  v_y constant uuid := '00000000-0000-0000-0000-0000006ab9a2';
+  v_z constant uuid := '00000000-0000-0000-0000-0000006ab9a3';
+  v_rx text := 'ok'; v_ry text := 'ok'; v_rz text := 'ok'; off record; v_fx text[]; v_fy text[]; v_nz int;
+begin
+  set local role authenticated;
+  perform set_config('request.jwt.claims', format(c, '0502'), true);
+  begin perform pg_temp.desc_on(gen_random_uuid(), (select valor from _desc_ctx where chave = 'fx1'), p_aplic => v_x, p_faixa => 'faixa_2', p_camada => 'subleito'); exception when others then v_rx := sqlstate; end;
+  begin perform pg_temp.desc_on(gen_random_uuid(), (select valor from _desc_ctx where chave = 'fx2'), p_aplic => v_y, p_faixa => 'faixa_3', p_camada => 'subleito'); exception when others then v_ry := sqlstate; end;
+  begin perform pg_temp.desc_on(gen_random_uuid(), (select valor from _desc_ctx where chave = 'fx3'), p_aplic => v_z, p_faixa => 'faixa_2', p_aplic_faixas => '{faixa_3}'::text[], p_camada => 'subleito'); exception when others then v_rz := sqlstate; end;
+  select * into off from public.fn_sync_descarga(gen_random_uuid(), '00000000-0000-0000-0000-00000000a100', (select valor from _desc_ctx where chave = 'fx4'),
+    'BR-116', 410.05, 'faixa_2', ((select valor::numeric from _saida_ctx where chave = 'min') + (select valor::numeric from _saida_ctx where chave = 'max')) / 2,
+    '00000000-0000-0000-0000-00000020e001', now(), -12.00045, -38.0, 5, now(), v_z, '00000000-0000-0000-0000-0000006a0001',
+    'manutencao_corretiva', 50, 'subleito', null, null, now());
+  reset role;
+  select faixas into v_fx from public.aplicacao_cbuq where id = v_x;
+  select faixas into v_fy from public.aplicacao_cbuq where id = v_y;
+  select count(*) into v_nz from public.aplicacao_cbuq where id = v_z;
+  insert into _test_results values (caso,
+    case when v_rx = 'ok' and v_ry = 'ok' and v_rz = '23P01' and v_fx = '{faixa_2}' and v_fy = '{faixa_3}' and v_nz = 0
+              and off.descarga_conferencia = '{aplicacao_invalida}' and off.descarga_aplicacao is null then 'PASS' else 'FAIL' end,
+    format('X=%s/%s Y=%s/%s Z online=%s criada=%s offline=%s/%s (esperado ok {faixa_2}, ok {faixa_3}, 23P01, 0, aplicacao_invalida/nulo)',
+           v_rx, v_fx, v_ry, v_fy, v_rz, v_nz, off.descarga_conferencia, off.descarga_aplicacao));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
+-- C913 — passada larga (duas faixas) = UMA aplicação: a nova guarda as faixas marcadas + a da descarga; a 2ª descarga, na outra faixa,
+-- soma na mesma (20 t) e não cria outra aplicação.
+do $$
+declare caso constant text := 'C913_0202_passada_larga_duas_faixas_uma_aplicacao';
+  c constant text := '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a%s","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+  v_w constant uuid := '00000000-0000-0000-0000-0000006ab9b1';
+  d1 record; d2 record; ap record; v_n int;
+begin
+  set local role authenticated;
+  perform set_config('request.jwt.claims', format(c, '0502'), true);
+  select * into d1 from pg_temp.desc_on(gen_random_uuid(), (select valor from _desc_ctx where chave = 'fx5'), p_aplic => v_w, p_faixa => 'central',
+                                       p_aplic_faixas => '{acostamento}'::text[], p_camada => 'base');
+  select * into d2 from pg_temp.desc_on(gen_random_uuid(), (select valor from _desc_ctx where chave = 'fx6'), p_aplic => v_w, p_faixa => 'acostamento', p_camada => 'base');
+  reset role;
+  select faixas, quantidade_t into ap from public.aplicacao_cbuq where id = v_w;
+  select count(*) into v_n from public.aplicacao_cbuq where criado_por = '00000000-0000-0000-0000-0000000a0502'
+     and camada_pavimento = 'base' and faixas && array['acostamento', 'central'];
+  insert into _test_results values (caso,
+    case when d1.descarga_aplicacao = v_w and d2.descarga_aplicacao = v_w and ap.faixas = '{acostamento,central}' and ap.quantidade_t = 20 and v_n = 1 then 'PASS' else 'FAIL' end,
+    format('d1=%s d2=%s faixas=%s qtd=%s aplicacoes_nas_duas_faixas=%s (esperado a mesma W, {acostamento,central}, 20, 1)',
+           d1.descarga_aplicacao = v_w, d2.descarga_aplicacao = v_w, ap.faixas, ap.quantidade_t, v_n));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
+-- C914 — isolamento: outro cliente e o gestor de outra obra (A2) não veem a aplicação com faixas; o apontador da obra vê.
+do $$
+declare caso constant text := 'C914_0202_aplicacao_com_faixas_isolada_por_cliente_e_obra';
+  v_w constant uuid := '00000000-0000-0000-0000-0000006ab9b1';
+  v_b int; v_a2 int; v_dono int;
+begin
+  set local role authenticated;
+  perform set_config('request.jwt.claims', '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000b0200","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000b2"}}', true);
+  select count(*) into v_b from public.aplicacao_cbuq where id = v_w;
+  perform set_config('request.jwt.claims', '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0504","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}', true);
+  select count(*) into v_a2 from public.aplicacao_cbuq where id = v_w;
+  perform set_config('request.jwt.claims', '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0502","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}', true);
+  select count(*) into v_dono from public.aplicacao_cbuq where id = v_w;
+  reset role;
+  insert into _test_results values (caso,
+    case when v_b = 0 and v_a2 = 0 and v_dono = 1 then 'PASS' else 'FAIL' end,
+    format('outro cliente=%s gestor de outra obra=%s apontador da obra=%s (esperado 0, 0, 1)', v_b, v_a2, v_dono));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
+end $$;
+reset role;
+
+-- C915 — o apontador não soma em aplicação ABERTA POR OUTRO em outro dia (a regra da fatia 4 vale também para aplicação com faixas):
+-- online 23514 citando o outro apontador; a soma não muda.
+do $$
+declare caso constant text := 'C915_0202_apontador_nao_soma_em_aplicacao_de_outro_com_faixas';
+  c constant text := '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a%s","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+  v_v constant uuid := '00000000-0000-0000-0000-0000006ab9c1';
+  v_on text := 'ok'; v_msg text; v_q numeric;
+begin
+  set local role postgres;
+  insert into public.aplicacao_cbuq (id, tenant_id, obra_id, trecho_id, lote_id, data_aplicacao, motivo_aplicacao, espessura_mm,
+                                     area_m2, quantidade_t, camada_pavimento, status, por_descarga, criado_por, faixas)
+  values (v_v, '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100',
+          '00000000-0000-0000-0000-0000006a0001', (select valor::uuid from _saida_ctx where chave = 'lote_o'),
+          case when (now() at time zone 'America/Sao_Paulo')::date > date_trunc('month', now() at time zone 'America/Sao_Paulo')::date
+               then date_trunc('month', now() at time zone 'America/Sao_Paulo')::date
+               else date_trunc('month', now() at time zone 'America/Sao_Paulo')::date + 1 end,
+          'manutencao_corretiva', 50, null, 0, 'subleito', 'em_execucao', true, '00000000-0000-0000-0000-0000000a0502', '{central}');
+  set local role authenticated;
+  perform set_config('request.jwt.claims', format(c, '0401'), true);
+  begin perform pg_temp.desc_on(gen_random_uuid(), (select valor from _desc_ctx where chave = 'fx7'), p_aplic => v_v, p_faixa => 'central', p_camada => 'subleito');
+  exception when others then v_on := sqlstate; v_msg := sqlerrm; end;
+  reset role;
+  select quantidade_t into v_q from public.aplicacao_cbuq where id = v_v;
+  insert into _test_results values (caso,
+    case when v_on = '23514' and v_msg like '%outro apontador%' and v_q = 0 then 'PASS' else 'FAIL' end,
+    format('online=%s msg=%s soma=%s (esperado 23514, "outro apontador", 0)', v_on, v_msg, v_q));
+exception when others then
+  reset role;
+  insert into _test_results values (caso, 'FAIL', 'erro: ' || sqlerrm);
 end $$;
 reset role;
 

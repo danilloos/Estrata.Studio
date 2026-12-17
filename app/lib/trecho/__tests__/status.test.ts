@@ -19,6 +19,8 @@ import {
   isTrechoSentido,
   isTrechoPista,
   isTrechoFaixa,
+  normalizarFaixa,
+  rotuloFaixa,
   isMotivoAplicacao,
   isEtapaServico,
   isProducaoUnidade,
@@ -144,11 +146,63 @@ describe("trecho/status", () => {
 
   describe("isTrechoFaixa", () => {
     it("restringe o tipo (typeguard)", () => {
-      const input: string = "faixa_a";
+      const input: string = "faixa_1";
       if (isTrechoFaixa(input)) {
         const _typed: TrechoFaixa = input;
-        expect(_typed).toBe("faixa_a");
+        expect(_typed).toBe("faixa_1");
       }
+    });
+
+    it("recusa os códigos antigos (a conversão é de normalizarFaixa)", () => {
+      expect(isTrechoFaixa("faixa_a")).toBe(false);
+    });
+  });
+
+  describe("rótulos das faixas", () => {
+    it("Faixa 1, Faixa 2, Faixa 3, Acostamento e Canteiro central", () => {
+      expect(TRECHO_FAIXAS.map((f) => TRECHO_FAIXA_LABEL[f])).toEqual([
+        "Faixa 1",
+        "Faixa 2",
+        "Faixa 3",
+        "Acostamento",
+        "Canteiro central",
+      ]);
+    });
+  });
+
+  describe("normalizarFaixa", () => {
+    it("antigo → novo", () => {
+      expect(normalizarFaixa("faixa_a")).toBe("faixa_1");
+      expect(normalizarFaixa("faixa_b")).toBe("faixa_2");
+      expect(normalizarFaixa("faixa_c")).toBe("faixa_3");
+    });
+
+    it("novo → novo, e acostamento/central sem mudança", () => {
+      for (const v of TRECHO_FAIXAS) expect(normalizarFaixa(v)).toBe(v);
+    });
+
+    it("aceita espaço em volta do valor antigo", () => {
+      expect(normalizarFaixa(" faixa_b ")).toBe("faixa_2");
+    });
+
+    it("desconhecido segue como veio (o schema recusa) e não-texto também", () => {
+      expect(normalizarFaixa("faixa_z")).toBe("faixa_z");
+      expect(isTrechoFaixa(String(normalizarFaixa("faixa_z")))).toBe(false);
+      expect(normalizarFaixa(undefined)).toBeUndefined();
+      expect(normalizarFaixa(null)).toBeNull();
+    });
+  });
+
+  describe("rotuloFaixa", () => {
+    it("usa o rótulo novo também para o valor antigo (fila offline e ticket guardado)", () => {
+      expect(rotuloFaixa("faixa_a")).toBe("Faixa 1");
+      expect(rotuloFaixa("faixa_2")).toBe("Faixa 2");
+    });
+
+    it("valor desconhecido aparece como veio; vazio vira traço", () => {
+      expect(rotuloFaixa("outra")).toBe("outra");
+      expect(rotuloFaixa(null)).toBe("—");
+      expect(rotuloFaixa("")).toBe("—");
     });
   });
 

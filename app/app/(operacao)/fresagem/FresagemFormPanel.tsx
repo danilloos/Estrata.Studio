@@ -40,7 +40,7 @@ function buildDefaults(): FresagemFormValues {
     km_final: 0,
     sentido: "crescente",
     pista: "principal",
-    faixa: "faixa_a",
+    faixa: "faixa_1",
     latitude: 0,
     longitude: 0,
     empreiteira_id: "",

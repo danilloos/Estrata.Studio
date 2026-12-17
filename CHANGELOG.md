@@ -9,7 +9,7 @@ Quem atualiza uma instalação deve ler esta página antes ([`docs/atualizacao.m
 ### Adicionado
 
 - Módulo **Execução**: controle tecnológico e rastreabilidade dos materiais de obras rodoviárias (usina, pista, laboratório, fichas de ensaio, não conformidades, jazidas, sondagens, malha por quilômetro, aplicação e medição).
-- Isolamento entre clientes por RLS no banco, com suíte SQL de acesso de 680 casos (`db/tests/rls_isolation_test.sql`).
+- Isolamento entre clientes por RLS no banco, com suíte SQL de acesso de 856 casos (`db/tests/rls_isolation_test.sql`).
 - Banco: migration base `db/migrations/0001_base.sql`, chão de plataforma `db/bootstrap/00_plataforma_shim.sql` e `db/tools/migrate.sh`, que confere a numeração e o registro (a primeira depois da base é a `0176`; a próxima nova é a `0177`) e aceita `--dry-run`.
 - **Aviso de navegador antigo** (`app/components/ui/AvisoNavegador.tsx`): em navegador abaixo de Chrome ou Edge 111, Safari 16.4 ou Firefox 128 (mínimo do Tailwind 4), o sistema mostra, em toda página, o pedido para atualizar o navegador. Os mínimos estão em [`docs/instalacao.md`](docs/instalacao.md).
 - **E-mails do sistema com a marca**: todos os e-mails usam uma moldura HTML única (`app/lib/notifications/email-shell.ts`), com o logotipo e as cores do guia visual, e saem também em texto puro.
@@ -35,7 +35,7 @@ Quem atualiza uma instalação deve ler esta página antes ([`docs/atualizacao.m
 - **Correções vindas do teste com personas** (percurso de cada papel no navegador): quatro defeitos na tela da ficha de ensaio, oito em formulários e importadores, três do ensaio com React 19, e as caixas de aceite dos Termos na página de nova senha, que agora aparecem quando o servidor as exige. Os botões de exportação da ficha passaram a ser links comuns, não links do framework.
 - **Comando da primeira empresa**: `npm run instalacao:criar` voltou a rodar (`vite-node` declarado como dependência de desenvolvimento).
 
-### Migrations `0177` a `0200`
+### Migrations `0177` a `0202`
 
 Uma linha por migration, em ordem. O texto sai do cabeçalho de cada arquivo em `db/migrations/` e de [`docs/decisoes.md`](docs/decisoes.md). **AÇÃO DO INSTALADOR** marca o que exige um passo seu. No servidor próprio, o `up` aplica todas elas ([`docs/atualizacao.md`](docs/atualizacao.md)).
 
@@ -62,6 +62,8 @@ Uma linha por migration, em ordem. O texto sai do cabeçalho de cada arquivo em 
 - `0198_obra_contrato`: a obra ganha o campo opcional "contrato" (até 120 caracteres), editado pelo administrador do cliente e registrado na trilha. A ficha de ensaio aberta pelo assistente nasce com ele. Obra dividida por trecho homogêneo herda o contrato da origem.
 - `0199_envio_unico_aplicacao`: cadastrar aplicação e anexar foto não gravam em dobro por dois toques ou reenvio. Cada envio leva um identificador gerado no aparelho; o segundo envio igual devolve o mesmo resultado, sem erro. O cadastro online passou a usar a mesma função do cadastro sem internet (uma transação só, sem trecho solto), e identificador já usado em outra obra é recusado.
 - `0200_aplicacao_aberta_de_outro_dia`: a descarga entra numa aplicação aberta de outro dia, desde que seja do mesmo mês (mesmo período de medição, que está aberto) e de quem registra; antes só entrava no mesmo dia. Outro mês ou aplicação de outro apontador recusa com mensagem clara (offline vira pendência). A data da aplicação continua sendo a da abertura. A aplicação aberta há mais de 12 horas é só aviso (ao apontador e, no dia seguinte, na lista de pendências do gestor); nunca fecha sozinha. A lista de pendências aceita a origem "aplicação esquecida" também como tarefa.
+- `0201_faixas_numeradas`: a faixa passa a ser `faixa_1`, `faixa_2`, `faixa_3`, `acostamento` ou `central` ("Faixa 1", "Faixa 2", "Faixa 3", "Acostamento", "Canteiro central"). Os registros gravados migram direto: `faixa_a` vira `faixa_1`, `faixa_b` vira `faixa_2`, `faixa_c` vira `faixa_3`, em `trecho`, `saida_carga` e `descarga_carga`. O aplicativo ainda aceita o código antigo que um aparelho ou ticket guardado traga. **AÇÃO DO INSTALADOR:** aplique a migration e publique o aplicativo novo juntos.
+- `0202_aplicacao_faixas`: a aplicação guarda as faixas por onde passou (`faixas`, lista). É obrigatória só nas aplicações que nascem da descarga; as antigas ficam com a lista vazia. A área não é dividida por faixa. Um apontador pode ter várias aplicações abertas, mas o banco recusa duas abertas dele no mesmo trecho e camada com faixas que se cruzam. A tela de descarga sugere "Somar" só na aplicação aberta cuja lista contém a faixa da descarga e avisa (sem bloquear) quando outro apontador tem aplicação aberta no mesmo trecho e faixa. Duas faixas em paralelo são duas aplicações; uma passada larga é uma aplicação com as duas faixas. As funções de registro de descarga e a restauração de versão foram reescritas por inteiro, com os mesmos privilégios.
 
 Na instalação em servidor próprio, o período trouxe também: `deploy/servidor-proprio/scripts/backup.sh` (cópia diária cifrada com `age`, sem o `.env`; [`docs/backup.md`](docs/backup.md), seção 5), `CA_EXTRA` preenchido pelo gerador para nomes `.internal` e `.local`, a seção "Rede local sem domínio" e o aviso do `db/tools/migrate.sh` ao serviço de dados depois de aplicar migration.
 

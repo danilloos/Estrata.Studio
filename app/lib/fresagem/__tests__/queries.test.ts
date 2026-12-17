@@ -75,7 +75,7 @@ const trechoPayload = {
   km_final: 105,
   sentido: "crescente" as const,
   pista: "principal" as const,
-  faixa: "faixa_a" as const,
+  faixa: "faixa_1" as const,
   latitude: -23.5,
   longitude: -46.6,
   geom: { type: "Point" as const, coordinates: [-46.6, -23.5] as [number, number] },

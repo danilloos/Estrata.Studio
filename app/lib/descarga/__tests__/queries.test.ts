@@ -193,6 +193,17 @@ describe("T-272 F8: período de medição", () => {
     expect(rpcChamadas[2].args).toMatchObject({ p_aplicacao_periodo: null });
   });
 
+  it("fatia 3: p_aplicacao_faixas = faixas da aplicação nova unidas à faixa da descarga; aplicação existente vai nula", async () => {
+    rpcResposta = LINHA_OK;
+    const nova = VALORES.aplicacao_nova;
+    await registrarDescarga({ ...VALORES, faixa: "faixa_1", aplicacao_nova: { ...nova, faixas: ["faixa_2"] } }, { termometro: F, descarga: F }, null);
+    expect(rpcChamadas[0].args).toMatchObject({ p_aplicacao_faixas: ["faixa_1", "faixa_2"] });
+    await registrarDescarga({ ...VALORES, faixa: "central", aplicacao_nova: { ...nova } }, { termometro: F, descarga: F }, null);
+    expect(rpcChamadas[1].args).toMatchObject({ p_aplicacao_faixas: ["central"] });
+    await registrarDescarga({ ...VALORES, aplicacao_nova: null }, { termometro: F, descarga: F }, null);
+    expect(rpcChamadas[2].args).toMatchObject({ p_aplicacao_faixas: null });
+  });
+
   it("registrar: PM001 e PM003 viram frase própria (por SQLSTATE) e apagam as fotos", async () => {
     rpcResposta = { data: null, error: { code: "PM001", message: "qualquer texto" } };
     const a = await registrarDescarga(VALORES, { termometro: F, descarga: F }, null);

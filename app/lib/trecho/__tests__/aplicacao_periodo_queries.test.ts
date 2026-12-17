@@ -54,7 +54,7 @@ const trecho = {
   km_final: 2,
   sentido: "crescente" as const,
   pista: "principal" as const,
-  faixa: "faixa_a" as const,
+  faixa: "faixa_1" as const,
   latitude: -23,
   longitude: -46,
   geom: { type: "Point" as const, coordinates: [-46, -23] as [number, number] },

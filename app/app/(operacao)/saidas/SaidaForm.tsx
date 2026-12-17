@@ -19,7 +19,7 @@ import { formatarPlaca, normalizarPlaca, placaValida } from "@/lib/domain/placa"
 import { formatDate } from "@/lib/domain/format";
 import { parseNumeroPtBr } from "@/lib/form/parse-form-value";
 import { kmDentroDoTrecho, rodoviasDosTrechos } from "@/lib/domain/carga/destino";
-import { TRECHO_FAIXAS, TRECHO_FAIXA_LABEL, TRECHO_SENTIDOS, TRECHO_SENTIDO_LABEL } from "@/lib/trecho/status";
+import { TRECHO_FAIXAS, TRECHO_FAIXA_LABEL, TRECHO_SENTIDOS, TRECHO_SENTIDO_LABEL, rotuloFaixa } from "@/lib/trecho/status";
 import type { CaminhaoListRow, MotoristaAtual } from "@/lib/caminhao/schema";
 import type { FaixaTemperatura, ObraDestino, TermometroOpcao } from "@/lib/carga/queries";
 import { TicketOffline } from "@/components/carga/TicketOffline";
@@ -302,7 +302,7 @@ export function SaidaForm(props: SaidaFormProps) {
             rodovia,
             km: kmNum,
             sentido: rotuloDe(TRECHO_SENTIDO_LABEL, fd.get("sentido")),
-            faixa: rotuloDe(TRECHO_FAIXA_LABEL, fd.get("faixa")),
+            faixa: rotuloFaixa(String(fd.get("faixa") ?? "")),
           },
           localizacao: local ? { lat: local.lat, lng: local.lng } : null,
         }),

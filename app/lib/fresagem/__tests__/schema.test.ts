@@ -15,7 +15,7 @@ function baseValues(overrides: Partial<FresagemFormValues> = {}): FresagemFormVa
     km_final: 105,
     sentido: "crescente",
     pista: "principal",
-    faixa: "faixa_a",
+    faixa: "faixa_1",
     latitude: -23.5,
     longitude: -46.6,
     empreiteira_id: EMPREITEIRA_ID,

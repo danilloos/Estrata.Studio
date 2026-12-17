@@ -73,7 +73,7 @@ const BASE_DEFAULTS: EnsaioCampoFormValues = {
   km_final: 0,
   sentido: "crescente",
   pista: "principal",
-  faixa: "faixa_a",
+  faixa: "faixa_1",
   latitude: 0,
   longitude: 0,
   tipo_ensaio: "densidade_in_situ",

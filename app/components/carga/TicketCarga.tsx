@@ -2,7 +2,7 @@ import clsx from "clsx";
 import { QrCode } from "@/components/ui/QrCode";
 import { formatDecimal, formatKm, FUSO_PADRAO } from "@/lib/domain/format";
 import { formatarPlaca } from "@/lib/domain/placa";
-import { TRECHO_FAIXA_LABEL, TRECHO_SENTIDO_LABEL, type TrechoFaixa, type TrechoSentido } from "@/lib/trecho/status";
+import { rotuloFaixa, TRECHO_SENTIDO_LABEL, type TrechoSentido } from "@/lib/trecho/status";
 import { AVISO_RETIDA, RETENCAO_DESTINO_LABEL, SAIDA_STATUS_LABEL, type RetencaoDestino } from "@/lib/carga/status";
 import type { TicketCargaDados } from "@/lib/carga/schema";
 import { SelosLocalizacao } from "./SelosLocalizacao";
@@ -39,7 +39,7 @@ export function TicketCarga({ ticket: t, url }: TicketCargaProps) {
   const cancelada = t.status === "cancelada";
   const destino = `${t.rodovia} km ${formatKm(t.km)}`;
   const sentido = TRECHO_SENTIDO_LABEL[t.sentido as TrechoSentido] ?? t.sentido;
-  const faixa = TRECHO_FAIXA_LABEL[t.faixa as TrechoFaixa] ?? t.faixa;
+  const faixa = rotuloFaixa(t.faixa);
 
   return (
     <article className="max-w-sm mx-auto bg-paper border border-subtle rounded-lg p-5 space-y-4" data-testid="ticket-carga">
