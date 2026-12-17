@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { z } from "@/lib/zod";
 import { listProjetosOptions } from "@/lib/admin/queries";
 import { autorizar, podeAdministrar } from "@/lib/auth";
+import { escolherConcessao } from "@/lib/cadastro/concessao";
 import { listarEixos } from "@/lib/cadastro/eixo/queries";
 import { CENARIO_ROTULO, TIPO_EIXO_ROTULO } from "@/lib/cadastro/status";
 import { formatDate } from "@/lib/domain/format";
+import { CadastroAbas } from "@/components/cadastro/CadastroAbas";
 import { GerarEixosBotao } from "@/components/cadastro/GerarEixosBotao";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -19,10 +20,7 @@ export default async function CadastroPagina({ searchParams }: { searchParams: P
   const ctx = await autorizar();
   const administra = podeAdministrar(ctx);
   const concessoes = await listProjetosOptions();
-  const pedida = z.string().guid().safeParse(params.concessao).success
-    ? concessoes.find((c) => c.id === params.concessao)
-    : undefined;
-  const concessao = pedida ?? (concessoes.length === 1 ? concessoes[0] : null);
+  const concessao = escolherConcessao(concessoes, params.concessao);
   const lista = concessao ? await listarEixos(concessao.id) : null;
 
   return (
@@ -32,6 +30,7 @@ export default async function CadastroPagina({ searchParams }: { searchParams: P
         <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">Cadastro rodoviário</h1>
         {concessao && <p className="mt-1 text-app-body text-lichen">Concessão: {concessao.nome}</p>}
       </header>
+      <CadastroAbas ativa="eixos" concessaoId={concessao?.id} />
 
       {concessoes.length === 0 ? (
         <div className="mt-6 rounded-card bg-paper elev-lattice">

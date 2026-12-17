@@ -1,0 +1,399 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import {
+  carregarTrechoAction,
+  removerPontoGreideAction,
+} from "@/lib/cadastro/greide/actions";
+import type { DadosTrecho, PontoGreide, TrechoSnv } from "@/lib/cadastro/greide/schema";
+import { JUSTIFICATIVA_MAX, JUSTIFICATIVA_MIN } from "@/lib/cadastro/greide/schema";
+import { CENARIOS, CENARIO_ROTULO, type Cenario } from "@/lib/cadastro/status";
+import {
+  calcularEscala,
+  dominioDosPontos,
+  textoExagero,
+  trechosParaPrecarregar,
+} from "@/lib/domain/cadastro/perfil_desenho";
+import { formatDecimal, formatDecimalAte } from "@/lib/domain/format";
+import { ConfirmDialog } from "@/components/ui/Dialog";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { AmostraLegenda, PerfilGrafico, LARGURA_SVG, type PontoAtivo } from "./PerfilGrafico";
+import { PerfilEdicao, POR_QUE } from "./PerfilEdicao";
+
+/**
+ * "Perfil da rodovia": um trecho SNV por vez. O trecho aberto vem da página; o anterior e o seguinte são lidos em segundo
+ * plano e ficam em memória (por trecho). Nunca a rodovia inteira. A escrita só existe para quem `podeEditar` (a página
+ * decide com `podeAdministrar`; a action confere de novo).
+ */
+export interface PerfilRodoviaProps {
+  eixoId: string;
+  eixoCodigo: string;
+  trechos: TrechoSnv[];
+  indiceInicial: number;
+  inicial: DadosTrecho | null;
+  podeEditar: boolean;
+}
+
+const MARGEM = { esq: 56, dir: 16, topo: 12, base: 40 };
+const OPCOES = { largura: LARGURA_SVG, alturaPadrao: 300, alturaMin: 200, alturaMax: 700, margem: MARGEM };
+
+const th = "py-1.5 pr-3 text-app-eyebrow font-mono uppercase text-lichen";
+const td = "py-1.5 pr-3 text-app-cell font-mono tabular-nums";
+
+const km3 = (v: number) => formatDecimal(v, 3);
+const rampa = (v: number | null) => (v === null ? "—" : formatDecimalAte(v, 4));
+const porKm = (a: PontoGreide, b: PontoGreide) => a.km - b.km;
+
+export function PerfilRodovia({ eixoId, eixoCodigo, trechos, indiceInicial, inicial, podeEditar }: PerfilRodoviaProps) {
+  const [indice, setIndice] = useState(indiceInicial);
+  const [memoria, setMemoria] = useState<Record<string, DadosTrecho>>(() => (inicial ? { [inicial.trecho]: inicial } : {}));
+  const [falhas, setFalhas] = useState<Record<string, string>>({});
+  const [tentativa, setTentativa] = useState(0);
+  const pedidos = useRef(new Set<string>());
+  const vivo = useRef(true);
+  const [visiveis, setVisiveis] = useState<Record<Cenario, boolean>>({ EXISTENTE: true, PLANEJADO: true, EXECUTADO: true });
+  const [exagero10, setExagero10] = useState(false);
+  const [cenarioTabela, setCenarioTabela] = useState<Cenario>(
+    () => CENARIOS.find((c) => (inicial?.greide[c].length ?? 0) > 0) ?? "PLANEJADO"
+  );
+  const [ativo, setAtivo] = useState<PontoAtivo | null>(null);
+  const [mensagem, setMensagem] = useState<string | null>(null);
+  const [removendo, setRemovendo] = useState<PontoGreide | null>(null);
+
+  const atual = trechos[indice];
+  const dados = atual ? memoria[atual.trecho_snv] : undefined;
+
+  useEffect(() => {
+    vivo.current = true;
+    return () => {
+      vivo.current = false;
+    };
+  }, []);
+
+  // Carga: o trecho aberto primeiro, depois o anterior e o seguinte. Um pedido por trecho; o que falha sai da fila.
+  useEffect(() => {
+    const alvos = [indice, ...trechosParaPrecarregar(indice, trechos.length)];
+    for (const i of alvos) {
+      const nome = trechos[i]?.trecho_snv;
+      if (!nome || memoria[nome] || pedidos.current.has(nome) || falhas[nome]) continue;
+      pedidos.current.add(nome);
+      void carregarTrechoAction(eixoId, nome).then((r) => {
+        if (!vivo.current) return;
+        if (r.ok) {
+          setMemoria((m) => ({ ...m, [nome]: r.dados }));
+        } else {
+          pedidos.current.delete(nome);
+          // Falha do trecho vizinho é silenciosa: tenta de novo quando a pessoa chegar nele.
+          if (i === indice) setFalhas((f) => ({ ...f, [nome]: r.error }));
+        }
+      });
+    }
+  }, [indice, trechos, eixoId, memoria, falhas, tentativa]);
+
+  if (!atual) return null;
+
+  const irPara = (i: number) => {
+    setIndice(i);
+    setAtivo(null);
+    setMensagem(null);
+  };
+  const tentarDeNovo = () => {
+    pedidos.current.delete(atual.trecho_snv);
+    setFalhas((f) => {
+      const { [atual.trecho_snv]: _descartada, ...resto } = f;
+      return resto;
+    });
+    setTentativa((n) => n + 1);
+  };
+
+  function aoGravar(trecho: string, cenario: Cenario, pontos: PontoGreide[], texto: string) {
+    setMemoria((m) => {
+      const t = m[trecho];
+      return t ? { ...m, [trecho]: { ...t, greide: { ...t.greide, [cenario]: [...pontos].sort(porKm) } } } : m;
+    });
+    setAtivo(null);
+    setMensagem(texto);
+  }
+
+  async function remover(p: PontoGreide, justificativa: string): Promise<string | null> {
+    const r = await removerPontoGreideAction({
+      eixoId,
+      trecho: atual.trecho_snv,
+      cenario: cenarioTabela,
+      km: p.km,
+      justificativa,
+    });
+    if (!r.ok) return r.error;
+    aoGravar(atual.trecho_snv, cenarioTabela, r.pontos, r.mensagem);
+    return null;
+  }
+
+  const falha = falhas[atual.trecho_snv];
+  const limites = { kmIni: atual.km_snv_ini, kmFim: atual.km_snv_fim };
+
+  let corpo: React.ReactNode;
+  if (!dados) {
+    corpo = falha ? (
+      <div role="alert" className="rounded-card bg-paper elev-lattice p-5">
+        <p className="text-app-body text-status-block-text">{falha}</p>
+        <p className="mt-1 text-app-label text-lichen">Confira a conexão e tente de novo.</p>
+        <button type="button" className="btn btn-outline btn-sm mt-3" onClick={tentarDeNovo}>
+          Tentar de novo
+        </button>
+      </div>
+    ) : (
+      <p role="status" className="rounded-card bg-paper elev-lattice p-5 text-app-body text-lichen">
+        Carregando o trecho {atual.trecho_snv}…
+      </p>
+    );
+  } else {
+    const dom = dominioDosPontos([dados.terreno, ...CENARIOS.map((c) => dados.greide[c])]);
+    const semCota = dom === null;
+    const kmMin = Math.min(atual.km_snv_ini, atual.km_snv_fim);
+    const kmMax = Math.max(atual.km_snv_ini, atual.km_snv_fim);
+    const dominio = {
+      kmMin: dom ? Math.min(dom.kmMin, kmMin) : kmMin,
+      kmMax: dom ? Math.max(dom.kmMax, kmMax) : kmMax,
+      cotaMin: dom?.cotaMin ?? 0,
+      cotaMax: dom?.cotaMax ?? 10,
+    };
+    const escala = calcularEscala(dominio, { ...OPCOES, exagero10 });
+    const pontos = dados.greide[cenarioTabela];
+    const pontoAtivo = ativo ? dados.greide[ativo.cenario].find((p) => p.km === ativo.km) : undefined;
+
+    corpo = (
+      <>
+        <div className="rounded-card bg-paper elev-lattice p-4">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2" data-testid="legenda">
+            {CENARIOS.map((c) => (
+              <label key={c} className="inline-flex items-center gap-2 text-app-body text-forest-ink">
+                <input type="checkbox" checked={visiveis[c]} onChange={() => setVisiveis((v) => ({ ...v, [c]: !v[c] }))} />
+                <AmostraLegenda cenario={c} />
+                <span>{CENARIO_ROTULO[c]}</span>
+              </label>
+            ))}
+            <span className="inline-flex items-center gap-2 text-app-body text-lichen">
+              <svg width="34" height="12" viewBox="0 0 34 12" aria-hidden className="text-lichen">
+                <line x1="1" y1="6" x2="33" y2="6" stroke="currentColor" strokeWidth="1.5" />
+              </svg>
+              Terreno levantado
+            </span>
+            <label className="ml-auto inline-flex items-center gap-2 text-app-body text-forest-ink">
+              <input type="checkbox" checked={exagero10} onChange={() => setExagero10((v) => !v)} />
+              <span>Exagero 10x</span>
+            </label>
+          </div>
+          <p className="mt-2 text-app-label text-lichen" data-testid="exagero-vertical">
+            {textoExagero(escala, exagero10)}
+          </p>
+          {semCota && (
+            <p className="mt-2 text-app-body text-lichen">Este trecho ainda não tem terreno nem ponto de projeto.</p>
+          )}
+          {/* No celular o desenho mantém largura mínima e rola de lado: encolhido, os números dos eixos ficam ilegíveis. */}
+          <div className="mt-2 overflow-x-auto">
+            <div className="min-w-[640px] lg:min-w-0">
+            <PerfilGrafico
+              trecho={atual.trecho_snv}
+              escala={escala}
+              terreno={dados.terreno}
+              greide={dados.greide}
+              visiveis={visiveis}
+              ativo={ativo}
+              onAtivar={setAtivo}
+              semCota={semCota}
+            />
+            </div>
+          </div>
+          <p className="mt-1 min-h-5 text-app-label text-forest-ink" data-testid="ponto-ativo" aria-live="polite">
+            {ativo && pontoAtivo
+              ? `${CENARIO_ROTULO[ativo.cenario]}: km ${km3(pontoAtivo.km)}, cota ${km3(pontoAtivo.cota)} m, rampa de entrada ${
+                  pontoAtivo.rampa_entrada_pct === null ? "—" : `${rampa(pontoAtivo.rampa_entrada_pct)}%`
+                }, rampa de saída ${pontoAtivo.rampa_saida_pct === null ? "—" : `${rampa(pontoAtivo.rampa_saida_pct)}%`}, ${
+                  pontoAtivo.comp_curva_m > 0 ? `curva de ${formatDecimalAte(pontoAtivo.comp_curva_m, 3)} m` : "sem curva"
+                }.`
+              : "Passe o mouse ou foque num ponto para ver km, cota, rampas e curva."}
+          </p>
+        </div>
+
+        {(dados.marcosFora?.length ?? 0) > 0 && (
+          <div
+            role="note"
+            data-testid="aviso-marcos-fora"
+            className="mt-3 rounded-card border border-data bg-parchment p-3 text-app-body text-forest-ink"
+          >
+            <p className="font-medium">
+              <span aria-hidden>ⓘ </span>
+              Aviso: marcos no mesmo ponto
+            </p>
+            <p className="mt-1 text-app-label text-lichen">
+              Quando dois marcos caem no mesmo ponto do SNV, o perfil usa a cota do marco de menor km. Estes ficaram de fora:
+            </p>
+            <ul className="mt-1 list-disc pl-5 font-mono tabular-nums text-app-cell">
+              {dados.marcosFora!.map((m) => (
+                <li key={`${m.kmSnv}-${m.kmMarcoFora}`}>
+                  km SNV {km3(m.kmSnv)} · marco usado: km {km3(m.kmMarcoUsado)} · marco de fora: km {km3(m.kmMarcoFora)}, cota{" "}
+                  {km3(m.cotaFora)} m
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {mensagem && (
+          <p role="status" className="mt-3 text-app-body text-forest-ink">
+            {mensagem}
+          </p>
+        )}
+
+        <section className="mt-6" aria-label="Greide de projeto">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <SegmentedControl
+              ariaLabel="Cenário da tabela"
+              value={cenarioTabela}
+              onChange={(c) => {
+                setCenarioTabela(c);
+                setMensagem(null);
+              }}
+              options={CENARIOS.map((c) => ({ value: c, label: CENARIO_ROTULO[c] }))}
+            />
+            {podeEditar && (
+              <PerfilEdicao
+                eixoId={eixoId}
+                trecho={atual.trecho_snv}
+                cenario={cenarioTabela}
+                limites={limites}
+                onGravado={aoGravar}
+              />
+            )}
+          </div>
+          {pontos.length === 0 ? (
+            <p className="mt-3 text-app-body text-lichen">
+              Sem ponto de projeto no cenário {CENARIO_ROTULO[cenarioTabela].toLowerCase()} neste trecho.
+            </p>
+          ) : (
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full border-collapse text-right" aria-label={`Pontos do greide — ${CENARIO_ROTULO[cenarioTabela]}`}>
+                <thead>
+                  <tr>
+                    <th scope="col" className={`${th} text-right`}>Km</th>
+                    <th scope="col" className={`${th} text-right`}>Cota (m)</th>
+                    <th scope="col" className={`${th} text-right`}>Curva (m)</th>
+                    <th scope="col" className={`${th} text-right`}>Rampa de entrada (%)</th>
+                    <th scope="col" className={`${th} text-right`}>Rampa de saída (%)</th>
+                    {podeEditar && <th scope="col" className={`${th} text-right`}>Ação</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {pontos.map((p) => (
+                    <tr key={p.km} className="data-border">
+                      <td className={td}>{km3(p.km)}</td>
+                      <td className={td}>{km3(p.cota)}</td>
+                      <td className={td}>{formatDecimalAte(p.comp_curva_m, 3)}</td>
+                      <td className={td}>{rampa(p.rampa_entrada_pct)}</td>
+                      <td className={td}>{rampa(p.rampa_saida_pct)}</td>
+                      {podeEditar && (
+                        <td className="py-1.5 pr-3">
+                          <button
+                            type="button"
+                            className="btn btn-outline btn-sm"
+                            aria-label={`Remover ponto do km ${km3(p.km)}`}
+                            onClick={() => setRemovendo(p)}
+                          >
+                            Remover
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        <section className="mt-6" aria-label="Terreno levantado">
+          {dados.terreno.length === 0 ? (
+            <p className="text-app-body text-lichen">Sem terreno levantado neste trecho.</p>
+          ) : (
+            <div className="max-h-64 overflow-auto">
+              <table className="w-full border-collapse text-right" aria-label="Terreno levantado">
+                <thead>
+                  <tr>
+                    <th scope="col" className={`${th} text-right`}>Km</th>
+                    <th scope="col" className={`${th} text-right`}>Cota (m)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {dados.terreno.map((p) => (
+                    <tr key={p.km} className="data-border">
+                      <td className={td}>{km3(p.km)}</td>
+                      <td className={td}>{km3(p.cota)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </>
+    );
+  }
+
+  return (
+    <div data-testid="perfil-rodovia">
+      <div className="mb-4 flex flex-wrap items-end gap-3">
+        <label className="block">
+          <span className="block text-app-label font-medium text-lichen">Trecho SNV</span>
+          <select
+            value={atual.trecho_snv}
+            onChange={(e) => irPara(Math.max(0, trechos.findIndex((t) => t.trecho_snv === e.target.value)))}
+            className="mt-1 px-3 py-2 rounded-input border border-data text-app-body font-mono"
+          >
+            {trechos.map((t) => (
+              <option key={t.trecho_snv} value={t.trecho_snv}>
+                {t.trecho_snv} (km {km3(t.km_snv_ini)} a {km3(t.km_snv_fim)})
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="button" className="btn btn-outline btn-sm" aria-label="Trecho anterior" disabled={indice === 0} onClick={() => irPara(indice - 1)}>
+          ← Anterior
+        </button>
+        <button
+          type="button"
+          className="btn btn-outline btn-sm"
+          aria-label="Próximo trecho"
+          disabled={indice === trechos.length - 1}
+          onClick={() => irPara(indice + 1)}
+        >
+          Próximo →
+        </button>
+        <p className="text-app-label text-lichen">
+          Eixo <span className="font-mono">{eixoCodigo}</span> · trecho {indice + 1} de {trechos.length}
+        </p>
+      </div>
+
+      {corpo}
+
+      {podeEditar && (
+        <ConfirmDialog
+          open={removendo !== null}
+          onOpenChange={(o) => {
+            if (!o) setRemovendo(null);
+          }}
+          titulo="Remover ponto do greide"
+          descricao={
+            removendo
+              ? `Remove o ponto do km ${km3(removendo.km)} do cenário ${CENARIO_ROTULO[cenarioTabela].toLowerCase()}. O sistema recalcula as rampas dos vizinhos.`
+              : ""
+          }
+          justificativaLabel={POR_QUE}
+          confirmarLabel="Remover"
+          justificativaMin={JUSTIFICATIVA_MIN}
+          justificativaMax={JUSTIFICATIVA_MAX}
+          onConfirmar={(j) => (removendo ? remover(removendo, j) : null)}
+        />
+      )}
+    </div>
+  );
+}

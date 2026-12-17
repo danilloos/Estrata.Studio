@@ -7,6 +7,8 @@ import {
   curvaDoPiv,
   greideDaCelula,
   perfilDeMarcos,
+  pivsDosPontos,
+  rampasDosPontos,
   valorK,
   type Piv,
 } from "../greide";
@@ -158,5 +160,64 @@ describe("greideDaCelula", () => {
 
   it("a curva de PIV de outro trecho não conta", () => {
     expect(greideDaCelula(PERFIL_DE_MARCOS, pivs, "T2", 10.0, 10.4).curva).toBe("nao");
+  });
+});
+
+/**
+ * Desde a 0206 a rampa não é dado de entrada: o banco a calcula dos pontos vizinhos (`fn_greide_recalcular`). Os trios abaixo
+ * são os mesmos que a suíte do banco insere no C974 (km, cota e curva no ponto do meio), a 1 km de distância.
+ */
+describe("rampasDosPontos: a rampa sai das cotas dos vizinhos, como no banco", () => {
+  it("entrada = (cota − cota de trás) / distância em metros × 100; saída, com o vizinho da frente", () => {
+    const r = rampasDosPontos([
+      { km: 14, cota: 80 },
+      { km: 15, cota: 100 },
+      { km: 16, cota: 70 },
+    ]);
+    expect(r).toEqual([
+      { rampaEntradaPct: null, rampaSaidaPct: 2 },
+      { rampaEntradaPct: 2, rampaSaidaPct: -3 },
+      { rampaEntradaPct: -3, rampaSaidaPct: null },
+    ]);
+  });
+
+  it("um ponto só não tem rampa; a ordem de entrada não importa e o resultado volta na ordem do km", () => {
+    expect(rampasDosPontos([{ km: 1, cota: 5 }])).toEqual([{ rampaEntradaPct: null, rampaSaidaPct: null }]);
+    const r = rampasDosPontos([
+      { km: 16, cota: 70 },
+      { km: 14, cota: 80 },
+      { km: 15, cota: 100 },
+    ]);
+    expect(r[1]).toEqual({ rampaEntradaPct: 2, rampaSaidaPct: -3 });
+  });
+
+  it("arredonda a 4 casas e dois pontos no mesmo km não geram rampa entre si", () => {
+    expect(
+      rampasDosPontos([
+        { km: 0, cota: 0 },
+        { km: 0.3, cota: 1 },
+      ])[0].rampaSaidaPct
+    ).toBe(0.3333);
+    const r = rampasDosPontos([
+      { km: 5, cota: 1 },
+      { km: 5, cota: 2 },
+    ]);
+    expect(r).toEqual([
+      { rampaEntradaPct: null, rampaSaidaPct: null },
+      { rampaEntradaPct: null, rampaSaidaPct: null },
+    ]);
+  });
+
+  it("os trios de referência do banco dão as mesmas curvas dos casos de referência", () => {
+    const trio = (km: number, a: number, b: number, c: number, comp: number) => [
+      { km: km - 1, cota: a, compCurvaM: 0 },
+      { km, cota: b, compCurvaM: comp },
+      { km: km + 1, cota: c, compCurvaM: 0 },
+    ];
+    const meio = (pts: ReturnType<typeof trio>) => pivsDosPontos("T1", pts)[1];
+    expect(curvaDoPiv(meio(trio(15, 80, 100, 70, 200)))).toEqual(CASOS_PIV[0].esperado);
+    expect(curvaDoPiv(meio(trio(20, 90, 50, 60, 300)))).toEqual(CASOS_PIV[1].esperado);
+    expect(curvaDoPiv(meio(trio(30, 50, 70, 40, 0)))).toEqual(CASOS_PIV[2].esperado);
+    expect(curvaDoPiv(meio(trio(5, 0, 10, 20, 100)))).toEqual(CASOS_PIV[3].esperado);
   });
 });

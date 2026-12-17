@@ -11,6 +11,10 @@
  * Fonte da regra: o banco. Os derivados do PIV saem do gatilho `fn_eixo_greide_piv_derivar` e a célula, da função
  * `cadastro_greide_celula` (migration 0205). Este arquivo é o espelho para a tela e para o teste; os mesmos casos
  * rodam nos dois lados (`lib/__tests__/cadastro_paridade_sql.test.ts`).
+ *
+ * Desde a 0206 a rampa do PIV não é dado de entrada: o banco a calcula da cota e do km dos pontos vizinhos
+ * (`fn_greide_recalcular`) e a escrita só passa por `cadastro_greide_gravar`. `rampasDosPontos` e `pivsDosPontos` espelham
+ * essa conta; a tela e o app nunca enviam rampa.
  */
 
 export type TipoCurvaVertical = "concava" | "convexa";
@@ -78,6 +82,47 @@ export function arredondar(v: number, casas: number): number {
 const mm = (v: number): number => arredondar(v, 3);
 
 const naOrdem = <T>(lista: readonly T[], chave: (t: T) => number): T[] => [...lista].sort((a, b) => chave(a) - chave(b));
+
+export interface PontoDoGreide {
+  km: number;
+  cota: number;
+  /** Comprimento da curva vertical em metros; ausente vale zero. */
+  compCurvaM?: number;
+}
+
+export interface RampasDoPonto {
+  rampaEntradaPct: number | null;
+  rampaSaidaPct: number | null;
+}
+
+/**
+ * Rampas de cada ponto de um trecho e cenário, na ordem do km, como o banco as calcula: entrada com o vizinho de trás,
+ * saída com o da frente, `(cota − cota do vizinho) / distância em m × 100`, 4 casas. Primeiro ponto sem entrada, último
+ * sem saída; dois pontos no mesmo km não geram rampa entre si.
+ */
+export function rampasDosPontos(pontos: readonly Pick<PontoDoGreide, "km" | "cota">[]): RampasDoPonto[] {
+  const p = naOrdem(pontos, (x) => x.km);
+  const rampa = (de: { km: number; cota: number }, para: { km: number; cota: number }): number | null =>
+    para.km > de.km ? arredondar(((para.cota - de.cota) / ((para.km - de.km) * 1000)) * 100, 4) : null;
+  return p.map((x, i) => ({
+    rampaEntradaPct: i > 0 ? rampa(p[i - 1], x) : null,
+    rampaSaidaPct: i + 1 < p.length ? rampa(x, p[i + 1]) : null,
+  }));
+}
+
+/** Os pontos de um trecho como PIVs, com as rampas calculadas dos vizinhos. */
+export function pivsDosPontos(trecho: string, pontos: readonly PontoDoGreide[]): Piv[] {
+  const p = naOrdem(pontos, (x) => x.km);
+  const r = rampasDosPontos(p);
+  return p.map((x, i) => ({
+    trecho,
+    kmPiv: x.km,
+    cotaPiv: x.cota,
+    rampaEntradaPct: r[i].rampaEntradaPct,
+    rampaSaidaPct: r[i].rampaSaidaPct,
+    compCurvaM: x.compCurvaM ?? 0,
+  }));
+}
 
 /** Diferença algébrica entre as rampas: saída menos entrada, em pontos percentuais. */
 function diferencaRampas(entrada: number | null, saida: number | null): number | null {
