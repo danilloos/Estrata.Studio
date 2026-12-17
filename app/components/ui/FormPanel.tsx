@@ -196,7 +196,7 @@ export function FormPanel({
                     aria-label="Restaurar posição e tamanho"
                     title="Restaurar posição e tamanho"
                     data-form-panel-reset
-                    className="text-lichen hover:text-forest-ink text-sm leading-none px-1 cursor-pointer"
+                    className="inline-flex min-h-11 min-w-11 items-center justify-center lg:min-h-0 lg:min-w-0 text-lichen hover:text-forest-ink text-sm leading-none px-1 cursor-pointer"
                   >
                     ⤢
                   </button>
@@ -206,7 +206,7 @@ export function FormPanel({
                     type="button"
                     aria-label="Fechar"
                     data-form-panel-close
-                    className="text-lichen hover:text-forest-ink text-lg leading-none px-1"
+                    className="inline-flex min-h-11 min-w-11 items-center justify-center lg:min-h-0 lg:min-w-0 text-lichen hover:text-forest-ink text-lg leading-none px-1"
                   >
                     ×
                   </button>
