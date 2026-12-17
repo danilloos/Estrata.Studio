@@ -55,6 +55,9 @@ test("Passada larga: marcar a Faixa 1 e a Faixa 2 numa aplicação nova guarda a
 
   const faixas = cel.page.getByTestId("descarga-ap-faixas");
   await faixas.getByRole("checkbox", { name: "Faixa 2" }).check();
+  // Primeira aplicação da obra: não há aplicação anterior de onde copiar o motivo e a espessura.
+  await cel.page.getByLabel("Motivo da aplicação *").selectOption({ index: 1 });
+  await cel.page.getByLabel("Espessura (mm) *").fill("50");
   await registrarDescarga(cel.page);
 
   const linhas = await consultarBanco(`select array_to_string(faixas, ',') from aplicacao_cbuq where obra_id = '${campo.ids.obra}'`);
