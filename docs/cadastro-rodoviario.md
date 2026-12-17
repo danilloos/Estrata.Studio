@@ -63,7 +63,8 @@ Para que serve:
 
    Em pista simples, um sufixo indica o lado: `F1-C`, `F1-D`, `AE-C`, `AE-D` (crescente e decrescente).
 4. O número de faixas vai de 1 a 6 por eixo e sentido. Não há limite em `F3`.
-5. Nas tabelas que já existem (`trecho`, `saida_carga`, `descarga_carga`), a lista de faixas muda para a numeração nova. Os registros gravados migram diretamente: `faixa_a` → faixa 1, `faixa_b` → faixa 2, `faixa_c` → faixa 3, sem revisão por obra (D6). Os códigos exatos da lista nova e o destino de `acostamento` e `central` estão em "Pontos abertos".
+5. Nas tabelas que já existem (`trecho`, `saida_carga`, `descarga_carga`), a lista de faixas muda para a numeração nova. Os registros gravados migram diretamente: `faixa_a` → faixa 1, `faixa_b` → faixa 2, `faixa_c` → faixa 3, sem revisão por obra (D6). Os códigos exatos da lista nova e o destino de `central` estão em "Pontos abertos".
+6. **Acostamento antigo sem lado.** Os registros gravados como "acostamento" não dizem se é interno ou externo. Eles entram na malha com o lado "não informado" e com um aviso. O gestor corrige o lado. Até a correção, o acostamento sem lado não soma em nenhum dos dois lados.
 
 ### 3.3 Eixos
 
@@ -82,6 +83,7 @@ Para que serve:
 3. Toda alça pertence a um dispositivo. O dispositivo lista seus ramos, rotatórias e faixas auxiliares, e assim soma a área do trevo inteiro.
 4. **A fronteira entre pista e alça é o nariz físico.** Antes dele, o pavimento é faixa `FX` do eixo principal; depois, é pixel do eixo `RA`. Assim a área do nariz não conta duas vezes nem fica de fora.
 5. O eixo principal de cada rodovia e UF nasce dos marcos de `malha_marco`, sem digitação.
+6. **Só o administrador do cliente cria e altera eixos e dispositivos.** A regra vale na tela e no banco.
 
 ### 3.4 Fonte da verdade e grade derivada
 
@@ -90,6 +92,7 @@ Para que serve:
 3. Um atributo de evento vale para a célula quando cobre **mais da metade** do comprimento dela (regra de predominância). Larguras variáveis entram pela **média ponderada** na célula.
 4. **Existente, planejado e executado são cenários** do mesmo banco (`EXISTENTE`, `PLANEJADO`, `EXECUTADO`). Todo registro tem vigência (data de início e de fim). Fim vazio = vigente. **Nada é apagado:** obra nova encerra a vigência do registro anterior e cria outro.
 5. **Existência é separada da largura.** "Sem acostamento" é `existe = não`, não largura zero. Componente inexistente não gera pixel.
+6. **Regra enxuta.** A regra da grade (corte em células, predominância, média ponderada, áreas) existe uma vez, no banco. O TypeScript só espelha para a tela e para o teste, e um teste de paridade compara os dois. Regra duplicada sem teste que a compare não entra.
 
 ### 3.5 Pixel e desenho
 
@@ -186,7 +189,7 @@ Restrição: partes do mesmo eixo não se sobrepõem em km SNV dentro do mesmo t
 
 | Coluna | Tipo | Significado |
 |---|---|---|
-| `eixo_id`, `km_piv` | | Chave com `cenario` e vigência |
+| `eixo_id`, `trecho_snv`, `km_piv` | | Chave com `cenario` e vigência; `km_piv` é km SNV do trecho |
 | `cota_piv` | numeric(8,3) | m |
 | `rampa_entrada_pct`, `rampa_saida_pct` | numeric | %, com sinal no sentido crescente da medida |
 | `comp_curva_m`, `km_pcv`, `km_ptv` | | Curva vertical parabólica; zero se não houver |
@@ -197,7 +200,7 @@ Restrição: partes do mesmo eixo não se sobrepõem em km SNV dentro do mesmo t
 
 | Coluna | Tipo | Significado |
 |---|---|---|
-| `eixo_id`, `km` | | Cota a cada 10 m, mais pontos notáveis (encontro de OAE, nariz) |
+| `eixo_id`, `trecho_snv`, `km` | | Cota a cada 10 m, mais pontos notáveis (encontro de OAE, nariz); `km` é km SNV do trecho |
 | `cota_m` | numeric(8,3) | Altitude ortométrica do eixo |
 | `fonte` | text | `malha_cota` (primeira fonte), `lidar`, `gnss`, `topografia`, `bim` |
 | `precisao_m`, `dt_levantamento` | | |
@@ -205,6 +208,17 @@ Restrição: partes do mesmo eixo não se sobrepõem em km SNV dentro do mesmo t
 | `desatualizado` | boolean | Marcado por serviço validado com espessura líquida positiva |
 
 Derivados por célula, nunca digitados: cota inicial e final, rampa média `(cota_fim − cota_ini) / comp_real_m × 100`, rampa máxima, curva vertical (não, côncava, convexa).
+
+**Já existe (migration `0205`):** `eixo_greide_piv`, `eixo_perfil`, as funções `cadastro_carregar_perfil` e `cadastro_greide_celula`, o gatilho que deriva os campos do PIV, o gatilho que marca o perfil como desatualizado e o módulo puro `lib/domain/cadastro/greide.ts`. Ainda não há tela. Particularidades do que foi construído:
+
+- A medida de `km_piv` e de `eixo_perfil.km` é o **km SNV** (cadastro federal), decisão do dono. Como o km SNV recomeça a cada trecho, as duas tabelas têm a coluna `trecho_snv` e a chave é eixo, trecho SNV e km SNV (no perfil, também a fonte). A conversão com o km da concessão usa `cadastro_km_snv` e `cadastro_km_conc` (migration `0203`); a `0205` não repete essa regra. O PIV só aceita um trecho SNV que o eixo tem em `eixo_snv`; o km do PIV pode cair fora dos marcos existentes (projeto).
+- Os campos derivados do PIV (`km_pcv`, `km_ptv`, `tipo_curva`, `valor_k`) são sempre refeitos pelo banco, mesmo que alguém os envie. K = comprimento / valor absoluto da diferença de rampas, sempre positivo; saída menor que entrada é curva convexa, maior é côncava. Sem curva (comprimento zero, rampa faltando ou rampas iguais), os quatro ficam vazios. Primeiro PIV sem rampa de entrada e último sem rampa de saída são aceitos; curva exige as duas.
+- A regra de cálculo mora no banco (gatilho do PIV e função da célula). O módulo TypeScript é o espelho para a tela e roda os mesmos casos de referência; o teste de paridade confere que a suíte de acesso espera o mesmo texto (`lib/__tests__/cadastro_paridade_sql.test.ts`).
+- `eixo_greide_piv`: leitura por cliente e concessão; escrita só do administrador do cliente. `eixo_perfil` é derivada: só a função grava.
+- `cadastro_carregar_perfil(eixo)` só vale para eixo `PS`, `PC` ou `PD`. Grava um ponto por marco da rodovia e UF do eixo, com a cota da topografia de projeto quando o marco tem mais de uma fonte (`fonte_ref` guarda a de origem). O trecho e o km SNV de cada ponto vêm de `cadastro_km_snv`; marco sem cota, ou sem km SNV e trecho SNV, fica fora. Repetir troca os pontos da fonte `malha_cota` e limpa a marca de desatualizado.
+- Quando uma cota da malha é criada, alterada ou apagada, ficam marcados como desatualizados só os pontos de perfil vindos da malha da **rodovia e UF** do marco alterado (decisão do dono), até alguém carregar o perfil de novo. Se o marco já não existe (exclusão em cascata), a concessão toda é marcada. Mudança do km SNV ou do trecho SNV de um marco (em `atributos`) ainda não marca.
+- `cadastro_greide_celula(eixo, trecho_snv, km_snv_ini, km_snv_fim, comp_real_m, fonte)` devolve cota inicial e final, rampa média, rampa máxima e curva, a partir do perfil do trecho (interpolação em linha reta entre pontos vizinhos) e dos PIVs do mesmo trecho vigentes no cenário do eixo. A rampa máxima é a de maior valor absoluto entre os trechos do perfil que a célula toca, com o sinal dela. Célula que sai do alcance do perfil fica sem rampa. A curva da célula é a de maior sobreposição; sem curva, `nao`.
+- **Limite de 200 m (decisão do dono, a mesma regra das cotas da malha):** dois pontos vizinhos do perfil a mais de 0,2 km um do outro não são ligados. Entre eles não há cota interpolada (num ponto do perfil a cota existe) e a célula que toca o intervalo fica sem rampa média e sem rampa máxima. Uma célula que cruza dois trechos SNV não é tratada pela função: quem chama divide a célula por trecho.
 
 ### 4.3 Seção transversal paramétrica
 
@@ -361,6 +375,8 @@ Obra prevista **não ganha tabela nova**. É `obra` + `obra_faixa` + o catálogo
 
 Rodam na regeneração e na importação. Devolvem a lista de células reprovadas, com a regra e o valor. Os limites numéricos são **proposta, calibrar com o primeiro lote real**.
 
+**A validação começa pelas regras de geometria impossível**, as que não dependem de tolerância calibrada (por exemplo as regras 1, 2, 3, 5, 9 e 11). As regras com limite numérico entram depois, quando houver lote real para calibrar.
+
 | # | Regra | Condição |
 |---|---|---|
 | 1 | Canteiro obrigatório | Pista dupla exige largura de canteiro maior que zero e tipo de canteiro no eixo `PC` |
@@ -383,6 +399,7 @@ Rodam na regeneração e na importação. Devolvem a lista de células reprovada
 - Projeto as built como fonte primária de geometria.
 - Alinhamento horizontal (PI, raio, espiral, superelevação) em tabela própria.
 - Condição medida por campanha (IRI, deflexão, trilha de roda, trincamento, atrito) na chave do pixel.
+- Saída de dados para outro sistema de planejamento: retirada do escopo.
 - Trecho piloto: a carga é da concessão inteira.
 - Reclassificação das faixas gravadas obra a obra: a migração é direta.
 
@@ -391,16 +408,16 @@ Rodam na regeneração e na importação. Devolvem a lista de células reprovada
 Cada ponto é uma pergunta a fazer ao dono.
 
 1. **Códigos da lista de faixas nas telas de obra.** Depois da troca, a lista de `trecho`, saída e descarga de carga fica com "Faixa 1, Faixa 2, Faixa 3, Acostamento, Canteiro central", ou passa a usar já os códigos do cadastro (`F1` a `F6`, acostamento interno e externo, faixa adicional)? (Nas telas de obra a lista nova já está em uso: `faixa_1`, `faixa_2`, `faixa_3`, `acostamento`, `central`, migration `0201`. A decisão sobre os códigos do cadastro continua aberta.)
-2. **Acostamento e canteiro já gravados.** Os registros com "acostamento" não dizem se é interno ou externo. Eles ficam como "acostamento" sem lado, ou viram acostamento externo por padrão?
-3. **Faixa de segurança externa e faixa central de conversão** não têm código de posição na lista. Usam o código de acostamento com um tipo próprio, ou ganham código novo?
-4. **Cobertura do LiDAR.** O levantamento inclui marginais, acessos e alças? Qual a data, a precisão altimétrica e o datum? Em que formato chega (planilha, nuvem, linhas)?
-5. **Localização no formulário da contratada.** A contratada informa km da concessão, km SNV, placa ou coordenada do celular convertida pelo sistema?
-6. **Prazo e responsável pela validação** dos lançamentos da contratada. Lançamento não validado entra na medição do mês?
-7. **Acesso da contratada.** Hoje nenhum usuário é ligado a uma empreiteira. Quem lança a conserva: um usuário da contratada com papel próprio, ou a equipe da concessão em nome dela?
-8. **Espaçamento máximo entre sondagens** para estender a estrutura de um furo a um trecho.
-9. **Formato de troca** com o SGP contratado e com o modelo de relatório de monitoração da ANTT.
-10. **Formato de troca com Civil 3D e BIM.** O documento de referência cita LandXML e IFC 4.3: **CONFERIR** na documentação. Qual entra primeiro?
-11. **Leitura pelo QGIS.** O QGIS lê um arquivo baixado do aplicativo para o trecho pedido, ou um login de leitura direto no banco?
-12. **Conserva fora de obra.** A conserva rotineira usa uma obra que represente o contrato de conserva, para reaproveitar a medição por obra e empreiteira?
-13. **Tolerâncias** das regras 4, 6, 10 e 12 e o erro aceitável da conversão de km para célula de 20 m: calibrar com o primeiro lote real.
-14. **Lista de tipos de conserva** (remendo, tapa-buraco, selagem de trincas e outros).
+2. **Faixa de segurança externa e faixa central de conversão** não têm código de posição na lista. Usam o código de acostamento com um tipo próprio, ou ganham código novo?
+3. **Cobertura do LiDAR.** O levantamento inclui marginais, acessos e alças? Qual a data, a precisão altimétrica e o datum? Em que formato chega (planilha, nuvem, linhas)?
+4. **Localização no formulário da contratada.** A contratada informa km da concessão, km SNV, placa ou coordenada do celular convertida pelo sistema?
+5. **Prazo e responsável pela validação** dos lançamentos da contratada. Lançamento não validado entra na medição do mês?
+6. **Acesso da contratada.** Hoje nenhum usuário é ligado a uma empreiteira. Quem lança a conserva: um usuário da contratada com papel próprio, ou a equipe da concessão em nome dela?
+7. **Espaçamento máximo entre sondagens** para estender a estrutura de um furo a um trecho.
+8. **Formato de troca** com o SGP contratado e com o modelo de relatório de monitoração da ANTT.
+9. **Formato de troca com Civil 3D e BIM.** O documento de referência cita LandXML e IFC 4.3: **CONFERIR** na documentação. Qual entra primeiro?
+10. **Leitura pelo QGIS.** O QGIS lê um arquivo baixado do aplicativo para o trecho pedido, ou um login de leitura direto no banco?
+11. **Conserva fora de obra.** A conserva rotineira usa uma obra que represente o contrato de conserva, para reaproveitar a medição por obra e empreiteira?
+12. **Tolerâncias** das regras 4, 6, 10 e 12 e o erro aceitável da conversão de km para célula de 20 m: calibrar com o primeiro lote real.
+13. **Lista de tipos de conserva** (remendo, tapa-buraco, selagem de trincas e outros).
+14. **Perfil do greide: célula que cruza dois trechos SNV.** A função da célula trabalha dentro de um trecho SNV; uma célula da grade que cai na fronteira entre dois trechos precisa ser dividida por quem chama. Falta decidir como a grade trata essa célula.
