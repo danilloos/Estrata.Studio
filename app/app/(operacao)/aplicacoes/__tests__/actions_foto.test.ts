@@ -16,7 +16,7 @@ vi.mock("@/lib/auth", () => ({
   requireUser: async () => ({ id: "u-1" }),
   requireActiveObra: async () => "obra-1",
   podeEscrever: async () => false,
-  podeRegistrarAplicacao: async () => true,
+  podeGerirAplicacao: async () => true,
   podeAnexarFotoAplicacao: (id?: string | null) => h.pode(id),
   SO_CONSULTA: "Seu papel nesta obra é só de consulta.",
   SO_QUEM_REGISTROU_FOTOS: h.FRASE,

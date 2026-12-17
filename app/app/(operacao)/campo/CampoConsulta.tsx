@@ -35,7 +35,7 @@ interface LoteResumo {
 
 /**
  * `podeVerLote`: a guarda de `/lotes` (`podeVerLotes`) deixa o usuário abrir o lote; sem isso o botão some.
- * `podeRegistrar`: `podeRegistrarAplicacao` (0187; apontador e fiscal da usina também); sem isso o botão "Registrar
+ * `podeRegistrar`: `podeGerirAplicacao` (0204; só gestor e administrador cadastram à mão); sem isso o botão "Registrar
  * aplicação deste lote" some.
  */
 export function CampoConsulta({ podeVerLote = true, podeRegistrar = true }: { podeVerLote?: boolean; podeRegistrar?: boolean }) {

@@ -675,13 +675,29 @@ export async function podeApontar(obraId?: string | null): Promise<boolean> {
 }
 
 /**
- * 0187 (decisão do dono): "Registrar aplicação" (trecho + aplicação CBUQ) — administrador do cliente, ou
- * owner/admin/gestor/operador/apontador/fiscal_usina da obra. Espelha `pode_registrar_aplicacao` (migration 0187);
- * botão (/campo, /campo/aplicar) e action usam esta função. Só criar: editar e apagar seguem `podeEscrever`.
- * Erro na RPC nega.
+ * 0204 (decisão do dono, fatias 5 e 6): gerir a aplicação — cadastrar à mão (trecho + aplicação CBUQ), reabrir aplicação
+ * fechada e decidir cadastro pendente. Só o administrador do cliente e o owner/admin/gestor da obra. Espelha
+ * `pode_gerir_aplicacao` (migration 0204, = `pode_conferir_descarga`); botão, tela e action usam esta função.
+ * Apontador, fiscal e operador não cadastram direto: o que enviam vira pendência do gestor. Erro na RPC nega.
  */
-export async function podeRegistrarAplicacao(obraId?: string | null): Promise<boolean> {
-  return podePorRpc("pode_registrar_aplicacao", obraId);
+export async function podeGerirAplicacao(obraId?: string | null): Promise<boolean> {
+  return podePorRpc("pode_gerir_aplicacao", obraId);
+}
+
+/**
+ * 0204 (P6): fechar UMA aplicação — quem a abriu (apontador ou fiscal da usina), o gestor e o administrador do cliente.
+ * Espelha `pode_fechar_aplicacao(aplicação)`; o botão "Fechar" e `fecharAplicacaoAction` usam esta função. Sem id ou com
+ * erro na RPC, nega.
+ */
+export async function podeFecharAplicacao(aplicacaoId?: string | null): Promise<boolean> {
+  if (!aplicacaoId) return false;
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("pode_fechar_aplicacao", { p_aplicacao: aplicacaoId });
+  if (error) {
+    logger.warn({ err: error }, "[auth.podeFecharAplicacao]");
+    return false;
+  }
+  return Boolean(data);
 }
 
 /** Frase do painel de fotos (e da action) quando a pessoa não pode anexar à aplicação (0189). */

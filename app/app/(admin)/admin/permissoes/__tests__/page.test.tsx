@@ -126,12 +126,14 @@ describe("/admin/permissoes — papéis da usina (T-250, SEC-5 regra 6)", () => 
     }
   });
 
-  it("T-250.6b: fechar aplicação do dia = apontador/gestor/admin; ligar descarga à carga certa = gestor/admin", () => {
+  // ADAPTADO pela 0204 (P6): o fiscal da usina passa a fechar a aplicação que ele abriu (a linha diz "quem a abriu").
+  it("T-250.6b + 0204: fechar aplicação do dia = apontador/fiscal (a que abriram)/gestor/admin; ligar descarga à carga certa = gestor/admin", () => {
     render(<AdminPermissoesPage />);
     const cab = colunas().slice(1);
     const fechar = marcas(/fechar aplicação do dia/i);
-    for (const p of ["Apontador", "Gestor", "Administrador"]) expect(fechar[cab.indexOf(p)]).toBe("✓");
-    for (const p of ["Fiscal da usina", "Visualizador"]) expect(fechar[cab.indexOf(p)]).toBe("—");
+    for (const p of ["Apontador", "Fiscal da usina", "Gestor", "Administrador"]) expect(fechar[cab.indexOf(p)]).toBe("✓");
+    for (const p of ["Visualizador", "Operador"]) expect(fechar[cab.indexOf(p)]).toBe("—");
+    expect(screen.getByRole("row", { name: /fechar aplicação do dia/i })).toHaveTextContent(/quem a abriu/i);
     const ligar = marcas(/ligar descarga à carga certa/i);
     for (const p of ["Gestor", "Administrador"]) expect(ligar[cab.indexOf(p)]).toBe("✓");
     for (const p of ["Apontador", "Fiscal da usina", "Visualizador"]) expect(ligar[cab.indexOf(p)]).toBe("—");
@@ -181,12 +183,28 @@ describe("/admin/permissoes — papéis da usina (T-250, SEC-5 regra 6)", () => 
     expect(screen.getByRole("row", { name: /anexar foto à aplicação/i })).toHaveTextContent(/só nas que registraram/i);
   });
 
-  it("0187: registrar aplicação = dono, administrador, gestor, operador, apontador e fiscal da usina; visualizador não", () => {
+  // ADAPTADO pela 0204 (fatia 6): o cadastro manual direto deixa de ser de operador, apontador e fiscal; eles só ENVIAM
+  // (vira pendência). A linha de 0187 ("registrar aplicação") foi desdobrada em três.
+  it("0204: cadastrar à mão = dono, administrador e gestor; apontador, fiscal e operador só enviam para o gestor decidir", () => {
     render(<AdminPermissoesPage />);
     const cab = colunas().slice(1);
-    const m = marcas(/registrar aplicação/i);
-    for (const p of [ROLE_LABEL.owner, "Administrador", "Gestor", "Operador", "Apontador", "Fiscal da usina"]) expect(m[cab.indexOf(p)]).toBe("✓");
-    expect(m[cab.indexOf("Visualizador")]).toBe("—");
+    const direto = marcas(/cadastrar aplicação à mão/i);
+    for (const p of [ROLE_LABEL.owner, "Administrador", "Gestor"]) expect(direto[cab.indexOf(p)]).toBe("✓");
+    for (const p of ["Operador", "Apontador", "Fiscal da usina", "Visualizador"]) expect(direto[cab.indexOf(p)]).toBe("—");
+    const envia = marcas(/enviar cadastro manual de aplicação/i);
+    for (const p of [ROLE_LABEL.owner, "Administrador", "Gestor", "Operador", "Apontador", "Fiscal da usina"]) expect(envia[cab.indexOf(p)]).toBe("✓");
+    expect(envia[cab.indexOf("Visualizador")]).toBe("—");
+    const decide = marcas(/decidir cadastro manual pendente/i);
+    for (const p of [ROLE_LABEL.owner, "Administrador", "Gestor"]) expect(decide[cab.indexOf(p)]).toBe("✓");
+    for (const p of ["Operador", "Apontador", "Fiscal da usina", "Visualizador"]) expect(decide[cab.indexOf(p)]).toBe("—");
+  });
+
+  it("0204: reabrir aplicação fechada (com justificativa) = dono, administrador e gestor; apontador e fiscal não", () => {
+    render(<AdminPermissoesPage />);
+    const cab = colunas().slice(1);
+    const m = marcas(/reabrir aplicação fechada/i);
+    for (const p of [ROLE_LABEL.owner, "Administrador", "Gestor"]) expect(m[cab.indexOf(p)]).toBe("✓");
+    for (const p of ["Operador", "Apontador", "Fiscal da usina", "Visualizador"]) expect(m[cab.indexOf(p)]).toBe("—");
   });
 
   it("T-272 F10 (0165, DECISÃO-115): vincular ou desvincular equipamento em ficha finalizada = dono, admin e gestor; operador não", () => {

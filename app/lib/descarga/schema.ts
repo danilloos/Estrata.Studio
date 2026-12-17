@@ -14,7 +14,7 @@ import {
   campoNumero as numero,
   campoUuid as uuid,
 } from "@/lib/carga/schema";
-import { CONFERENCIA_DECISOES, type DescargaLocalizacao, type DescargaStatus } from "./status";
+import { CONFERENCIA_DECISOES, PENDENTE_DECISOES, type DescargaLocalizacao, type DescargaStatus } from "./status";
 export const ESPESSURA_MM_MAX = 500;
 
 /**
@@ -80,6 +80,19 @@ export const AREA_M2_MAX = 1_000_000;
 export const FECHAR_APLICACAO_SCHEMA = z.object({
   aplicacao_id: uuid("Aplicação não identificada"),
   area_m2: numero("a área (m²)", 0, AREA_M2_MAX, true),
+});
+
+/** 0204 (P5): reabrir a aplicação fechada — justificativa obrigatória (o banco repete a regra e grava na trilha). */
+export const REABRIR_APLICACAO_SCHEMA = z.object({
+  aplicacao_id: uuid("Aplicação não identificada"),
+  justificativa: z.string().trim().min(1, "Informe a justificativa da reabertura").max(500),
+});
+
+/** 0204 (fatia 6): o gestor aceita ou descarta o cadastro manual que veio de quem não pode cadastrar direto. */
+export const RESOLVER_PENDENTE_SCHEMA = z.object({
+  pendente_id: uuid("Cadastro pendente não identificado"),
+  decisao: z.enum(PENDENTE_DECISOES, { error: "Escolha aceitar ou descartar" }),
+  justificativa: z.string().trim().min(1, "Informe a justificativa").max(500),
 });
 
 export const LIGAR_CARGA_SCHEMA = z.object({
@@ -154,6 +167,8 @@ export interface AplicacaoAberta {
   camada?: string | null;
   /** Fatia 2: quem abriu a aplicação (`criado_por`); a "aberta dele" é a que ele mesmo abriu. */
   criadoPor?: string | null;
+  /** 0204 (P6): `podeFecharAplicacao` desta aplicação, decidido pela página (a mesma função da action). `false` esconde o botão; ausente = mostra. */
+  podeFechar?: boolean;
 }
 
 /** Fatia 2: o que o apontador usou na última aplicação que abriu pela descarga (sugestão ao abrir outra). */

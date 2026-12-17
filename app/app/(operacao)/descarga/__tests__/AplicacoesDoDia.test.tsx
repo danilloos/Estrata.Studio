@@ -31,6 +31,12 @@ describe("AplicacoesDoDia (6b: fechar a aplicação do dia)", () => {
     expect([fd.get("aplicacao_id"), fd.get("comprimento_m"), fd.get("largura_m")]).toEqual(["a-1", "100", "3,5"]);
   });
 
+  it("0204 (P6): sem permissão de fechar (podeFechar=false) não há botão, só a frase da regra", () => {
+    render(<AplicacoesDoDia aplicacoes={[{ ...AP, podeFechar: false }]} />);
+    expect(screen.queryByRole("button", { name: "Fechar aplicação" })).toBeNull();
+    expect(screen.getByTestId("so-quem-abriu")).toHaveTextContent(/quem abriu.*gestor.*administrador/i);
+  });
+
   it("sem aplicação aberta: nada a mostrar", () => {
     const { container } = render(<AplicacoesDoDia aplicacoes={[]} />);
     expect(container).toBeEmptyDOMElement();

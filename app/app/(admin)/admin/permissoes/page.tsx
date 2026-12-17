@@ -53,12 +53,18 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
   { acao: "Habilitar empreiteira na obra (vínculo com vigência)", permitido: { owner: true, admin: true, gestor: true } },
   // P-01: cadastrar a empreiteira em si é só do admin do cliente (policy empreiteira_write, is_tenant_admin).
   { acao: "Cadastrar empreiteira (só o admin do cliente)", permitido: { owner: true, admin: true } },
-  // 0187: registrar aplicação (trecho + aplicação) = pode_registrar_aplicacao; só criar. Editar e apagar seguem de quem
-  // escreve na obra; o fechamento do dia segue a linha própria abaixo.
+  // 0204 (fatia 6): o cadastro manual de aplicação (trecho + aplicação) é só do gestor e do administrador, travado no
+  // banco (`pode_gerir_aplicacao`, `podeGerirAplicacao`). O que apontador, fiscal e operador cadastram (inclusive sem
+  // internet) fica em pendência até o gestor aceitar ou descartar (`resolver_aplicacao_pendente`).
+  { acao: "Cadastrar aplicação à mão (só gestor e administrador)", permitido: { owner: true, admin: true, gestor: true } },
   {
-    acao: "Registrar aplicação (só criar; editar e apagar seguem de quem escreve na obra)",
+    acao: "Enviar cadastro manual de aplicação para o gestor decidir (apontador, fiscal e operador)",
     permitido: Object.fromEntries(PAPEIS_REGISTRAR_APLICACAO.map((r) => [r, true])),
   },
+  { acao: "Decidir cadastro manual pendente (aceitar ou descartar, com justificativa)", permitido: { owner: true, admin: true, gestor: true } },
+  // 0204 (fatia 5): depois de fechada, a aplicação só se corrige reabrindo; reabrir é do gestor e do administrador, com
+  // justificativa gravada na trilha; o apontador corrige e fecha de novo.
+  { acao: "Reabrir aplicação fechada (com justificativa)", permitido: { owner: true, admin: true, gestor: true } },
   // 0189: foto de campo da aplicação (pode_anexar_foto_aplicacao). Quem escreve na obra anexa em qualquer aplicação;
   // apontador e fiscal da usina só nas que registraram. Apagar foto segue de quem escreve na obra.
   {
@@ -72,8 +78,9 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
   { acao: "Informar retorno à usina da carga recusada na pista", permitido: { owner: true, admin: true, gestor: true, apontador: true } },
   { acao: "Encerrar recusa na pista", permitido: { owner: true, admin: true, gestor: true } },
   { acao: "Conferir descarga (pendência sem internet, cancelar descarga)", permitido: { owner: true, admin: true, gestor: true } },
-  // T-250 6b (DECISÃO-91): fechar_aplicacao_descarga = pode_apontar; ligar_descarga_carga = pode_conferir_descarga.
-  { acao: "Fechar aplicação do dia (área) na descarga", permitido: { owner: true, admin: true, gestor: true, apontador: true } },
+  // T-250 6b (DECISÃO-91): ligar_descarga_carga = pode_conferir_descarga. 0204 (P6): fechar_aplicacao_descarga =
+  // pode_fechar_aplicacao: quem abriu a aplicação (apontador ou fiscal da usina), o gestor e o administrador.
+  { acao: "Fechar aplicação do dia (área) na descarga (quem a abriu; gestor e administrador qualquer uma)", permitido: { owner: true, admin: true, gestor: true, apontador: true, fiscal_usina: true } },
   { acao: "Ligar descarga à carga certa (carga não encontrada)", permitido: { owner: true, admin: true, gestor: true } },
   // T-255 (migration 0142): dosagem aprovada ou obsoleta é só leitura para todos os papéis;
   // mudar exige nova revisão.

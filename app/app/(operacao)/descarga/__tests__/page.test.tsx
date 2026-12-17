@@ -1,12 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 
-const h = vi.hoisted(() => ({ apontar: vi.fn(), conferir: vi.fn(), desde: vi.fn(), anteriores: vi.fn(), periodos: vi.fn(), abertas: vi.fn() }));
+const h = vi.hoisted(() => ({ apontar: vi.fn(), conferir: vi.fn(), desde: vi.fn(), anteriores: vi.fn(), periodos: vi.fn(), abertas: vi.fn(), fechar: vi.fn() }));
 vi.mock("@/lib/auth", () => ({
   requireUser: async () => ({ id: "u" }),
   requireActiveObra: async () => "o-1",
   podeApontar: h.apontar,
   podeConferirDescarga: h.conferir,
+  podeFecharAplicacao: h.fechar,
 }));
 vi.mock("@/lib/carga/queries", () => ({ listTermometrosVigentes: async () => [] }));
 vi.mock("@/lib/descarga/queries", () => ({
@@ -26,8 +27,9 @@ vi.mock("../DescargaForm", () => ({
 }));
 vi.mock("../DescargasLista", () => ({ DescargasLista: () => <div data-testid="lista-stub" /> }));
 vi.mock("../AplicacoesDoDia", () => ({
-  AplicacoesDoDia: ({ aplicacoes, anteriores, agora }: { aplicacoes?: { id: string }[]; anteriores?: { id: string }[]; agora?: string }) => (
+  AplicacoesDoDia: ({ aplicacoes, anteriores, agora }: { aplicacoes?: { id: string; podeFechar?: boolean }[]; anteriores?: { id: string; podeFechar?: boolean }[]; agora?: string }) => (
     <div data-testid="aplicacoes-stub" data-anteriores={anteriores?.length ?? 0} data-anteriores-ids={(anteriores ?? []).map((a) => a.id).join(",")}
+      data-pode-fechar={[...(anteriores ?? []), ...(aplicacoes ?? [])].map((a) => `${a.id}:${a.podeFechar}`).join(",")}
       data-aplicacoes={(aplicacoes ?? []).map((a) => a.id).join(",")} data-agora={agora ?? ""} />
   ),
 }));
@@ -40,6 +42,7 @@ beforeEach(() => {
   h.anteriores.mockResolvedValue([]);
   h.abertas.mockResolvedValue([]);
   h.periodos.mockResolvedValue([]);
+  h.fechar.mockResolvedValue(true);
 });
 
 describe("/descarga", () => {
@@ -66,6 +69,16 @@ describe("/descarga", () => {
     render(await DescargaPage());
     expect(screen.getByTestId("form-stub")).toBeInTheDocument();
     expect(screen.getByTestId("aplicacoes-stub")).toBeInTheDocument();
+  });
+
+  it("0204 (P6): cada aplicação aberta leva podeFechar, decidido por podeFecharAplicacao (a mesma função da action)", async () => {
+    h.apontar.mockResolvedValue(true);
+    h.conferir.mockResolvedValue(false);
+    h.abertas.mockResolvedValue([{ id: "minha", criadoPor: "u" }, { id: "alheia", criadoPor: "x" }]);
+    h.fechar.mockImplementation(async (id: string) => id === "minha");
+    render(await DescargaPage());
+    expect(h.fechar).toHaveBeenCalledWith("alheia");
+    expect(screen.getByTestId("aplicacoes-stub")).toHaveAttribute("data-pode-fechar", "minha:true,alheia:false");
   });
 
   it("T-272 F8: carrega os períodos da obra e passa ao formulário", async () => {

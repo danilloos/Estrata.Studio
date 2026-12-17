@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 /**
- * Registrar aplicação (0187): a action decide por `podeRegistrarAplicacao` (a mesma função do botão), não por
- * `podeEscrever`. Apontador e fiscal da usina registram; leitor não. A regra por papel é provada em banco (C766–C772).
+ * Cadastro manual (0204, fatia 6): a action decide por `podeGerirAplicacao` (a mesma função do botão), não por
+ * `podeEscrever`. Só gestor e administrador cadastram à mão; apontador, fiscal, operador e leitor não. A regra por papel
+ * é provada em banco (C1001–C1003). Substitui a regra da 0187 (`podeRegistrarAplicacao`, removida).
  */
 const h = vi.hoisted(() => ({
   podeRegistrar: vi.fn<(obra?: string | null) => Promise<boolean>>(),
@@ -14,8 +15,7 @@ vi.mock("@/lib/auth", () => ({
   requireUser: async () => ({ id: "u-1" }),
   requireActiveObra: async () => "obra-1",
   podeEscrever: (o?: string | null) => h.podeEscrever(o),
-  podeRegistrarAplicacao: (o?: string | null) => h.podeRegistrar(o),
-  SO_CONSULTA: "Seu papel nesta obra é só de consulta.",
+  podeGerirAplicacao: (o?: string | null) => h.podeRegistrar(o),
 }));
 vi.mock("@/lib/trecho/aplicacao/queries", () => ({ createAplicacao: (...a: unknown[]) => h.criar(...a) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -30,16 +30,16 @@ beforeEach(() => {
 });
 
 describe("createAplicacaoAction — quem registra", () => {
-  it("apontador ou fiscal (podeRegistrarAplicacao sim, podeEscrever não): passa da guarda", async () => {
+  it("gestor ou administrador (podeGerirAplicacao sim): passa da guarda", async () => {
     const r = await createAplicacaoAction(null, new FormData());
     expect(h.podeRegistrar).toHaveBeenCalled();
-    expect(r).not.toEqual({ ok: false, error: "Seu papel nesta obra é só de consulta." });
+    expect(r).not.toMatchObject({ error: expect.stringMatching(/só o gestor/i) });
   });
 
-  it("leitor (podeRegistrarAplicacao não): só consulta, nada é gravado", async () => {
+  it("apontador, fiscal, operador ou leitor (podeGerirAplicacao não): nada é gravado, mesmo se podeEscrever", async () => {
     h.podeRegistrar.mockResolvedValue(false);
     h.podeEscrever.mockResolvedValue(true);
-    expect(await createAplicacaoAction(null, new FormData())).toEqual({ ok: false, error: "Seu papel nesta obra é só de consulta." });
+    expect(await createAplicacaoAction(null, new FormData())).toMatchObject({ ok: false, error: expect.stringMatching(/só o gestor/i) });
     expect(h.criar).not.toHaveBeenCalled();
   });
 });

@@ -507,6 +507,13 @@ export interface AplicacaoDetalheRow {
   lote: { id: string; ticket: string } | null;
   usina: { id: string; nome: string } | null;
   criado_em: string;
+  /** 0204: obra (para a permissão de reabrir), origem pela descarga, faixas, fechamento e a última reabertura. */
+  obra_id: string;
+  por_descarga: boolean;
+  faixas: string[];
+  fechada_em: string | null;
+  reaberta_em: string | null;
+  justificativa_reabertura: string | null;
 }
 
 /** Detalhe da aplicação (T-66) — 2-query client-side join (trecho/lote/usina). */
@@ -517,7 +524,7 @@ export async function getAplicacaoById(
   const { data, error } = await supabase
     .from("aplicacao_cbuq")
     .select(
-      "id, data_aplicacao, motivo_aplicacao, espessura_mm, area_m2, quantidade_t, temperatura_c, observacao, criado_em, trecho_id, lote_id, usina_id"
+      "id, data_aplicacao, motivo_aplicacao, espessura_mm, area_m2, quantidade_t, temperatura_c, observacao, criado_em, trecho_id, lote_id, usina_id, obra_id, por_descarga, faixas, fechada_em, reaberta_em, justificativa_reabertura"
     )
     .eq("id", aplicacaoId)
     .is("excluido_em", null)
@@ -571,6 +578,12 @@ export async function getAplicacaoById(
     trecho: (trechoRow.data as AplicacaoDetalheRow["trecho"]) ?? null,
     lote: (loteRow.data as AplicacaoDetalheRow["lote"]) ?? null,
     usina: (usinaRow.data as AplicacaoDetalheRow["usina"]) ?? null,
+    obra_id: data.obra_id as string,
+    por_descarga: Boolean(data.por_descarga),
+    faixas: (data.faixas as string[] | null) ?? [],
+    fechada_em: (data.fechada_em as string | null) ?? null,
+    reaberta_em: (data.reaberta_em as string | null) ?? null,
+    justificativa_reabertura: (data.justificativa_reabertura as string | null) ?? null,
   };
 }
 

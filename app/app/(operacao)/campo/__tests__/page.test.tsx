@@ -4,14 +4,15 @@ import type { ReactElement } from "react";
 /** /campo: a página decide, com a mesma regra da guarda de /lotes, se o botão "Ver lote" aparece. */
 const h = vi.hoisted(() => ({
   podeVerLotes: vi.fn<(obra?: string | null) => Promise<boolean>>(),
-  podeRegistrarAplicacao: vi.fn<(obra?: string | null) => Promise<boolean>>(),
+  podeGerirAplicacao: vi.fn<(obra?: string | null) => Promise<boolean>>(),
 }));
 
 vi.mock("@/lib/auth", () => ({
   podeVerLotes: (obra?: string | null) => h.podeVerLotes(obra),
-  podeRegistrarAplicacao: (obra?: string | null) => h.podeRegistrarAplicacao(obra),
+  podeGerirAplicacao: (obra?: string | null) => h.podeGerirAplicacao(obra),
 }));
 vi.mock("../CampoConsulta", () => ({ CampoConsulta: () => null }));
+vi.mock("../PendentesDoCampo", () => ({ PendentesDoCampo: () => null }));
 vi.mock("@/lib/hooks/usePodeEscrever", () => ({ SoEscrita: ({ children }: { children: unknown }) => children }));
 
 import CampoPage from "../page";
@@ -32,7 +33,7 @@ function propDaConsulta(el: ReactElement, prop: "podeVerLote" | "podeRegistrar" 
 
 beforeEach(() => {
   h.podeVerLotes.mockReset().mockResolvedValue(false);
-  h.podeRegistrarAplicacao.mockReset().mockResolvedValue(true);
+  h.podeGerirAplicacao.mockReset().mockResolvedValue(true);
 });
 
 describe("/campo — botão 'Ver lote'", () => {
@@ -47,14 +48,14 @@ describe("/campo — botão 'Ver lote'", () => {
   });
 });
 
-describe("/campo — registrar aplicação (0187)", () => {
-  it("apontador e fiscal da usina: a consulta recebe podeRegistrar=true (mesma função da action)", async () => {
+describe("/campo — cadastrar aplicação à mão (0204)", () => {
+  it("gestor e administrador: a consulta recebe podeRegistrar=true (mesma função da action)", async () => {
     expect(propDaConsulta(await CampoPage(), "podeRegistrar")).toBe(true);
-    expect(h.podeRegistrarAplicacao).toHaveBeenCalledTimes(1);
+    expect(h.podeGerirAplicacao).toHaveBeenCalledTimes(1);
   });
 
-  it("leitor: a consulta recebe podeRegistrar=false", async () => {
-    h.podeRegistrarAplicacao.mockResolvedValue(false);
+  it("apontador, fiscal, operador e leitor: a consulta recebe podeRegistrar=false", async () => {
+    h.podeGerirAplicacao.mockResolvedValue(false);
     expect(propDaConsulta(await CampoPage(), "podeRegistrar")).toBe(false);
   });
 });

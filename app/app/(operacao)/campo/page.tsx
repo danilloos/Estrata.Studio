@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { podeRegistrarAplicacao, podeVerLotes } from "@/lib/auth";
+import { podeGerirAplicacao, podeVerLotes } from "@/lib/auth";
 import { CampoConsulta } from "./CampoConsulta";
+import { PendentesDoCampo } from "./PendentesDoCampo";
 
 /**
  * /campo (T-66 — Módulo 4) — hub de campo mobile-first.
@@ -13,8 +14,8 @@ import { CampoConsulta } from "./CampoConsulta";
 export default async function CampoPage() {
   // Mesma decisão da guarda de /lotes: o apontador não recebe o botão "Ver lote".
   const podeVerLote = await podeVerLotes();
-  // Mesma função da action (0187): apontador e fiscal da usina registram aplicação; leitor não.
-  const podeRegistrar = await podeRegistrarAplicacao();
+  // Mesma função da action (0204): só gestor e administrador cadastram aplicação à mão; os demais usam a descarga.
+  const podeRegistrar = await podeGerirAplicacao();
   return (
     <div className="space-y-5 p-4 lg:p-6 max-w-[560px] mx-auto" data-testid="campo-page">
       <header>
@@ -24,6 +25,8 @@ export default async function CampoPage() {
           registrar a aplicação.
         </p>
       </header>
+
+      <PendentesDoCampo />
 
       <CampoConsulta podeVerLote={podeVerLote} podeRegistrar={podeRegistrar} />
 
