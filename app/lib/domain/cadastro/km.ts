@@ -8,7 +8,7 @@
  * corte nem correção; o comprimento real da célula é medido no eixo, não aqui.
  *
  * A lista de marcos chega por parâmetro (uma rodovia por vez), na ordem que vier.
- * A SQL `cadastro_km_snv` e `cadastro_km_conc` (migration 0204) segue as mesmas regras.
+ * A SQL `cadastro_km_snv` e `cadastro_km_conc` (migration 0203) segue as mesmas regras.
  */
 
 export interface MarcoSnv {

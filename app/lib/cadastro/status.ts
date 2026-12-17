@@ -1,5 +1,5 @@
 /**
- * Listas do Cadastro Rodoviário que também existem no banco (migration 0204).
+ * Listas do Cadastro Rodoviário que também existem no banco (migration 0203).
  * Teste de paridade: `lib/__tests__/cadastro_paridade_sql.test.ts`.
  */
 

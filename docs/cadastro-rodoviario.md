@@ -170,7 +170,7 @@ Restrição: partes do mesmo eixo não se sobrepõem em km SNV dentro do mesmo t
 
 **`dispositivo`**: interseção, trevo, retorno. Colunas: `codigo`, `tipo`, eixo e km de referência. Os ramos e rotatórias apontam para ele por `eixo.dispositivo_id`.
 
-**Já existe (migration `0204`):** `eixo`, `eixo_snv` e `dispositivo`, as funções `cadastro_km_snv`, `cadastro_km_conc` e `cadastro_gerar_eixos_principais`, a lista de eixos em `/cadastro` e o módulo puro `lib/domain/cadastro/km.ts`. Particularidades do que foi construído:
+**Já existe (migration `0203`):** `eixo`, `eixo_snv` e `dispositivo`, as funções `cadastro_km_snv`, `cadastro_km_conc` e `cadastro_gerar_eixos_principais`, a lista de eixos em `/cadastro` e o módulo puro `lib/domain/cadastro/km.ts`. Particularidades do que foi construído:
 
 - `eixo.geom` é a linha por todos os marcos da rodovia e UF, com M = km da concessão; `eixo_snv.geom` é a linha de cada parte, com M = km SNV. Uma parte é uma sequência de marcos vizinhos do mesmo trecho SNV; marco sem km SNV ou sem trecho SNV encerra a parte e fica fora; parte com um marco só não gera linha.
 - `eixo_snv.km_snv_ini` e `km_snv_fim` seguem a ordem do percurso (km da concessão crescente), então num trecho com SNV em sentido oposto `km_snv_ini` é maior que `km_snv_fim`. A restrição de sobreposição compara o intervalo `[min, max)`.

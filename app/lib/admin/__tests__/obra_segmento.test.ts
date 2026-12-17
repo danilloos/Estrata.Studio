@@ -89,7 +89,7 @@ describe("T-169 f7 segmentoWizardFormSchema", () => {
   it("aceita estaca e os 3 enums do trecho linear", () => {
     const r = segmentoWizardFormSchema.safeParse(valido);
     expect(r.success && [r.data.km_inicial, r.data.km_final, r.data.sentido, r.data.pista, r.data.faixa]).toEqual([
-      10, 20, "crescente", "principal", "faixa_a",
+      10, 20, "crescente", "principal", "faixa_1",
     ]);
   });
 
@@ -136,7 +136,7 @@ describe("T-169 f7 criarSegmentoWizardAction — geometria derivada da malha (§
       km_final: 20,
       sentido: "crescente",
       pista: "principal",
-      faixa: "faixa_a",
+      faixa: "faixa_1",
       latitude: -9,
       longitude: -39,
       // T-246: a conexão direta (postgres.js) manda objeto como '[object Object]';

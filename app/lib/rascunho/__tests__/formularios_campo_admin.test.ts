@@ -59,7 +59,7 @@ describe("sanearAplicacao", () => {
       { rodovia: "BR-999", km_inicial: 10, km_final: "12,5", sentido: "crescente", pista: "xx", faixa: "faixa_a", lote_id: "l-9", usina_id: "u-1", periodo_medicao_id: "p-1", data_aplicacao: "2026-12-10", motivo_aplicacao: "inexistente", espessura_mm: 50, observacao: 7 },
       o
     );
-    expect(r).toMatchObject({ rodovia: "BR-999", km_inicial: 10, km_final: "12,5", sentido: "crescente", faixa: "faixa_a", usina_id: "u-1", periodo_medicao_id: "p-1", data_aplicacao: "2026-12-10", espessura_mm: 50 });
+    expect(r).toMatchObject({ rodovia: "BR-999", km_inicial: 10, km_final: "12,5", sentido: "crescente", faixa: "faixa_1", usina_id: "u-1", periodo_medicao_id: "p-1", data_aplicacao: "2026-12-10", espessura_mm: 50 });
     expect(r).not.toHaveProperty("pista");
     expect(r).not.toHaveProperty("lote_id");
     expect(r).not.toHaveProperty("motivo_aplicacao");

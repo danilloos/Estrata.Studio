@@ -20772,7 +20772,7 @@ reset role;
 -- FIM-LEVA
 
 -- ============================================================================
--- Cadastro rodoviário, eixos (0204) — C950–C989.
+-- Cadastro rodoviário, eixos (0203) — C950–C989.
 -- Concessão A (c950, cliente A) com 5 marcos de BR-999/BA em dois trechos SNV; concessão B (c951) com 2.
 -- Personas (de C668): admin do cliente A a0100, gestor f03, leitor f05; admin do cliente B b0200.
 -- ============================================================================

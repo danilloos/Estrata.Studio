@@ -69,14 +69,14 @@ Com uma migration pendente (por exemplo `0177_x.sql`), aparece também `→ 0177
 
 ## Como criar a próxima migration (`0177` e as seguintes)
 
-1. Crie `db/migrations/0203_<assunto>.sql` (a seguinte é `0204`, e assim por diante). Número sequencial, sem pular, sem editar migration já aplicada, nunca na faixa `0002`–`0175`.
+1. Crie `db/migrations/0204_<assunto>.sql` (a seguinte é `0205`, e assim por diante). Número sequencial, sem pular, sem editar migration já aplicada, nunca na faixa `0002`–`0175`.
 2. Escreva SQL idempotente quando for razoável (`if not exists`). Sem comentário de histórico: diga só o que o objeto faz.
 3. Toda função nova que uma política ou o aplicativo chama precisa de `grant execute ... to authenticated` na própria migration. Objeto novo nasce sem `SELECT` para `anon` e sem `EXECUTE` para `PUBLIC` (privilégios padrão da base).
 4. Tabela nova de cliente: `tenant_id`, `enable row level security`, política de leitura e de escrita, e casos novos na suíte de acesso (próxima seção).
 5. Lista de valores que também existe no código (CHECK, enum): crie ou atualize o teste de paridade (veja `docs/desenvolvimento.md`). Os testes leem `db/migrations/0001_base.sql` pelo helper `app/lib/__tests__/base_sql.ts`; se uma migration `0176` ou posterior redefinir a lista, aponte o teste para ela (modelo: `app/lib/__tests__/ver_relatorios_paridade_sql.test.ts`, que lê a `0176`).
 6. Rode o banco local do zero e a suíte de acesso (`CONTRIBUTING.md`).
 
-## Cadastro rodoviário: eixos (`0204`)
+## Cadastro rodoviário: eixos (`0203`)
 
 - Tabelas `eixo`, `eixo_snv` e `dispositivo`, todas com `tenant_id`, `projeto_id` e RLS. Leitura: cliente e concessões do usuário. Escrita em `eixo` e `dispositivo`: administrador do cliente, com a trava restritiva do leitor (padrão de `malha_marco`). `eixo_snv` é derivada: só a função de geração grava.
 - `cadastro_km_snv(projeto, rodovia, km_conc)` e `cadastro_km_conc(projeto, trecho_snv, km_snv)`: `stable`, `security invoker`, leem `malha_marco` pela RLS do usuário. Interpolam entre dois marcos vizinhos do mesmo trecho SNV; fora do alcance, sem linha (a primeira) ou nulo (a segunda). As mesmas regras estão em `app/lib/domain/cadastro/km.ts`.

@@ -1,6 +1,6 @@
 /**
  * Paridade TypeScript × banco das listas do Cadastro Rodoviário (SEC-5 item 5).
- * As tabelas nascem na migration 0204; o teste lê o arquivo dela.
+ * As tabelas nascem na migration 0203; o teste lê o arquivo dela.
  */
 import { describe, it, expect } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
@@ -15,9 +15,9 @@ import {
 } from "@/lib/cadastro/status";
 import { MIGRATIONS_DIR, literais } from "./base_sql";
 
-const arquivo = readdirSync(MIGRATIONS_DIR).find((f) => /^0204_cadastro_eixo\.sql$/.test(f));
+const arquivo = readdirSync(MIGRATIONS_DIR).find((f) => /^0203_cadastro_eixo\.sql$/.test(f));
 const sql = (): string => {
-  if (!arquivo) throw new Error("0204_cadastro_eixo.sql não existe");
+  if (!arquivo) throw new Error("0203_cadastro_eixo.sql não existe");
   return readFileSync(join(MIGRATIONS_DIR, arquivo), "utf8");
 };
 
@@ -26,7 +26,7 @@ function restricao(nome: string): string[] {
   const linha = sql()
     .split("\n")
     .find((l) => l.includes(`constraint ${nome} check`));
-  if (!linha) throw new Error(`Restrição ${nome} não encontrada na 0204`);
+  if (!linha) throw new Error(`Restrição ${nome} não encontrada na 0203`);
   return literais(linha);
 }
 
@@ -44,7 +44,7 @@ describe("cadastro: lista TypeScript × banco", () => {
     expect([...ts].sort()).toEqual(doBanco().sort());
   });
 
-  it("a migration 0204 existe", () => {
+  it("a migration 0203 existe", () => {
     expect(arquivo).toBeDefined();
   });
 });
