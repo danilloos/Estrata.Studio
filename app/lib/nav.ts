@@ -147,6 +147,7 @@ export const NAV_ITEMS: NavItem[] = [
   // Acervo.
   { href: "/jazidas", label: "Jazidas e pedreiras", group: "acervo", papeis: [...GESTAO, "operador", "leitor"] },
   { href: "/sondagens", label: "Sondagens", group: "acervo", papeis: [...GESTAO, "operador", "leitor"] },
+  { href: "/cadastro", label: "Cadastro rodoviário", group: "acervo", papeis: [...GESTAO, "operador", "leitor"] },
   // Cadastros.
   { href: "/usinas", label: "Usinas", group: "cadastros", papeis: GESTAO },
   { href: "/empreiteiras", label: "Empreiteiras", group: "cadastros", papeis: GESTAO },

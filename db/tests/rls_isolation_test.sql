@@ -20771,6 +20771,231 @@ reset role;
 
 -- FIM-LEVA
 
+-- ============================================================================
+-- Cadastro rodoviário, eixos (0204) — C950–C989.
+-- Concessão A (c950, cliente A) com 5 marcos de BR-999/BA em dois trechos SNV; concessão B (c951) com 2.
+-- Personas (de C668): admin do cliente A a0100, gestor f03, leitor f05; admin do cliente B b0200.
+-- ============================================================================
+reset role;
+insert into public.projeto (id, tenant_id, nome, codigo) values
+  ('00000000-0000-0000-0000-00000000c950', '00000000-0000-0000-0000-0000000000a1', 'Concessão cadastro A', 'CADA'),
+  ('00000000-0000-0000-0000-00000000c951', '00000000-0000-0000-0000-0000000000b2', 'Concessão cadastro B', 'CADB');
+insert into public.projeto_membership (user_id, projeto_id, role) values
+  ('00000000-0000-0000-0000-0000000a0f03', '00000000-0000-0000-0000-00000000c950', 'gestor'),
+  ('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-00000000c950', 'leitor');
+insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom, atributos)
+select '00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000c950'::uuid, 'BR-999', 'BA', v.km,
+       ST_SetSRID(ST_MakePoint(-45 + v.km * 0.01, -10), 4326), jsonb_build_object('km_snv', v.snv, 'trecho_snv', v.trecho)
+  from (values (1.0, 5.0, 'T1'), (1.1, 5.1, 'T1'), (1.2, 5.2, 'T1'), (1.3, 0.0, 'T2'), (1.4, 0.1, 'T2')) v(km, snv, trecho);
+insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom, atributos)
+select '00000000-0000-0000-0000-0000000000b2'::uuid, '00000000-0000-0000-0000-00000000c951'::uuid, 'BR-999', 'BA', v.km,
+       ST_SetSRID(ST_MakePoint(-46 + v.km * 0.01, -11), 4326), jsonb_build_object('km_snv', v.snv, 'trecho_snv', 'X1')
+  from (values (1.0, 7.0), (1.1, 7.1)) v(km, snv);
+
+-- Roda `p_sql` (devolve um texto) como o usuário; erro vira 'ERRO:<sqlstate>'.
+create function pg_temp.cad_run(p_user uuid, p_tenant uuid, p_sql text) returns text language plpgsql as $$
+declare v text;
+begin
+  perform set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'aud', 'authenticated', 'sub', p_user,
+    'app_metadata', json_build_object('tenant_id', p_tenant))::text, true);
+  execute p_sql into v;
+  return coalesce(v, 'NULO');
+exception when others then
+  return 'ERRO:' || sqlstate;
+end $$;
+-- Marco repetido com outra grafia da rodovia: dois trechos da malha geram o mesmo código de eixo (23505).
+create function pg_temp.cad_colisao() returns text language plpgsql as $$
+declare v text;
+begin
+  perform set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'aud', 'authenticated',
+    'sub', '00000000-0000-0000-0000-0000000a0100', 'app_metadata', json_build_object('tenant_id', '00000000-0000-0000-0000-0000000000a1'))::text, true);
+  insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom, atributos)
+  values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c950', 'BR 999', 'BA', 1.0, ST_SetSRID(ST_MakePoint(-44, -10), 4326), '{}'),
+         ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c950', 'BR 999', 'BA', 1.1, ST_SetSRID(ST_MakePoint(-44, -10.1), 4326), '{}');
+  begin
+    perform * from public.cadastro_gerar_eixos_principais('00000000-0000-0000-0000-00000000c950');
+    v := 'SEM_ERRO';
+  exception when others then
+    v := sqlstate;
+  end;
+  delete from public.malha_marco where projeto_id = '00000000-0000-0000-0000-00000000c950' and rodovia = 'BR 999';
+  return v;
+end $$;
+grant execute on function pg_temp.cad_run(uuid, uuid, text), pg_temp.cad_colisao() to authenticated;
+
+set local role authenticated;
+
+-- C950 — o administrador do cliente gera um eixo por rodovia e UF (1 criado, 0 atualizado).
+insert into _test_results
+select 'C950_cad_gerar_um_eixo_por_rodovia_uf',
+       case when r = '1/0' then 'PASS' else 'FAIL' end, 'obtido ' || r || ' (esperado 1/0)'
+  from (select pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+        $q$select criados || '/' || atualizados from public.cadastro_gerar_eixos_principais('00000000-0000-0000-0000-00000000c950')$q$) as r) x;
+
+-- C951 — repetir não duplica: 0 criados, 1 atualizado, 1 eixo e 2 partes por trecho SNV.
+insert into _test_results
+select 'C951_cad_gerar_idempotente',
+       case when r = '0/1' and eixos = '1' and partes = '2' then 'PASS' else 'FAIL' end,
+       format('obtido %s, eixos=%s, partes=%s (esperado 0/1, 1, 2)', r, eixos, partes)
+  from (select pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+          $q$select criados || '/' || atualizados from public.cadastro_gerar_eixos_principais('00000000-0000-0000-0000-00000000c950')$q$) as r,
+        pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+          $q$select count(*)::text from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c950'$q$) as eixos,
+        pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+          $q$select count(*)::text from public.eixo_snv where projeto_id = '00000000-0000-0000-0000-00000000c950'$q$) as partes) x;
+
+-- C952 — quem não administra o cliente é recusado (42501): gestor, leitor, admin de outro cliente; concessão inexistente também.
+insert into _test_results
+select 'C952_cad_gerar_so_administrador',
+       case when gestor = 'ERRO:42501' and leitor = 'ERRO:42501' and outro = 'ERRO:42501' and inexistente = 'ERRO:42501' then 'PASS' else 'FAIL' end,
+       format('gestor=%s leitor=%s outro_cliente=%s inexistente=%s (esperado ERRO:42501 nos quatro)', gestor, leitor, outro, inexistente)
+  from (select
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0f03', '00000000-0000-0000-0000-0000000000a1',
+      $q$select criados::text from public.cadastro_gerar_eixos_principais('00000000-0000-0000-0000-00000000c950')$q$) as gestor,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-0000000000a1',
+      $q$select criados::text from public.cadastro_gerar_eixos_principais('00000000-0000-0000-0000-00000000c950')$q$) as leitor,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2',
+      $q$select criados::text from public.cadastro_gerar_eixos_principais('00000000-0000-0000-0000-00000000c950')$q$) as outro,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+      $q$select criados::text from public.cadastro_gerar_eixos_principais('00000000-0000-0000-0000-00000000dead')$q$) as inexistente) x;
+
+-- C953 — leitura cruzada entre clientes é nula; o leitor da concessão lê o eixo e as partes.
+insert into _test_results
+select 'C953_cad_leitura_cruzada_nula',
+       case when leitor = '1/2' and outro = '0/0' then 'PASS' else 'FAIL' end,
+       format('leitor_do_cliente=%s outro_cliente=%s (esperado 1/2 e 0/0)', leitor, outro)
+  from (select
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-0000000000a1',
+      $q$select (select count(*) from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c950') || '/' ||
+              (select count(*) from public.eixo_snv where projeto_id = '00000000-0000-0000-0000-00000000c950')$q$) as leitor,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2',
+      $q$select (select count(*) from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c950') || '/' ||
+              (select count(*) from public.eixo_snv where projeto_id = '00000000-0000-0000-0000-00000000c950')$q$) as outro) x;
+
+-- C954 — o cliente B gera o próprio eixo (1/0) e o cliente A não o enxerga.
+insert into _test_results
+select 'C954_cad_cliente_b_isolado',
+       case when b = '1/0' and a_ve_b = '0' and b_le = '1' then 'PASS' else 'FAIL' end,
+       format('gerar_b=%s a_ve_b=%s b_le_proprio=%s (esperado 1/0, 0, 1)', b, a_ve_b, b_le)
+  from (select
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2',
+      $q$select criados || '/' || atualizados from public.cadastro_gerar_eixos_principais('00000000-0000-0000-0000-00000000c951')$q$) as b,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+      $q$select count(*)::text from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c951'$q$) as a_ve_b,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2',
+      $q$select count(*)::text from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c951'$q$) as b_le) x;
+
+-- C955 — o leitor não escreve em eixo nem em dispositivo; o administrador do cliente escreve.
+insert into _test_results
+select 'C955_cad_leitor_nao_escreve',
+       case when leitor_eixo = 'ERRO:42501' and leitor_disp = 'ERRO:42501' and admin_eixo = 'ok' and admin_disp = 'ok' then 'PASS' else 'FAIL' end,
+       format('leitor_eixo=%s leitor_dispositivo=%s admin_eixo=%s admin_dispositivo=%s', leitor_eixo, leitor_disp, admin_eixo, admin_disp)
+  from (select
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-0000000000a1',
+      $q$with i as (insert into public.eixo (tenant_id, projeto_id, codigo, rodovia, uf, tipo) values
+         ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c950', 'C955-L', 'BR-999', 'BA', 'PS') returning 1) select 'ok' from i$q$) as leitor_eixo,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-0000000000a1',
+      $q$with i as (insert into public.dispositivo (tenant_id, projeto_id, codigo, tipo) values
+         ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c950', 'C955-L', 'trevo') returning 1) select 'ok' from i$q$) as leitor_disp,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+      $q$with i as (insert into public.eixo (tenant_id, projeto_id, codigo, rodovia, uf, tipo) values
+         ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c950', 'C955-A', 'BR-999', 'BA', 'PS') returning 1) select 'ok' from i$q$) as admin_eixo,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+      $q$with i as (insert into public.dispositivo (tenant_id, projeto_id, codigo, tipo) values
+         ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c950', 'C955-A', 'trevo') returning 1) select 'ok' from i$q$) as admin_disp) x;
+
+-- C956 — as regras de tipo valem: pista dupla exige sentido; alça exige eixo pai (23514).
+insert into _test_results
+select 'C956_cad_regras_de_tipo_do_eixo',
+       case when pc = 'ERRO:23514' and ra = 'ERRO:23514' then 'PASS' else 'FAIL' end,
+       format('PC_sem_sentido=%s RA_sem_pai=%s (esperado ERRO:23514 nos dois)', pc, ra)
+  from (select
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+      $q$with i as (insert into public.eixo (tenant_id, projeto_id, codigo, rodovia, uf, tipo) values
+         ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c950', 'C956-PC', 'BR-999', 'BA', 'PC') returning 1) select 'ok' from i$q$) as pc,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+      $q$with i as (insert into public.eixo (tenant_id, projeto_id, codigo, rodovia, uf, tipo) values
+         ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c950', 'C956-RA', 'BR-999', 'BA', 'RA') returning 1) select 'ok' from i$q$) as ra) x;
+
+-- C957 — `eixo_snv` é derivada: nem o administrador do cliente grava nela (insert, update e delete recusados).
+insert into _test_results
+select 'C957_cad_eixo_snv_so_leitura',
+       case when ins = 'ERRO:42501' and upd = 'ERRO:42501' and del = 'ERRO:42501' then 'PASS' else 'FAIL' end,
+       format('insert=%s update=%s delete=%s (esperado ERRO:42501 nos três)', ins, upd, del)
+  from (select
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+      $q$with i as (insert into public.eixo_snv (tenant_id, projeto_id, eixo_id, ordem, trecho_snv, km_snv_ini, km_snv_fim, km_conc_ini, km_conc_fim, geom)
+         select tenant_id, projeto_id, id, 99, 'T9', 1, 2, 1, 2, geom from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c950' limit 1 returning 1) select 'ok' from i$q$) as ins,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+      $q$with u as (update public.eixo_snv set trecho_snv = 'T9' returning 1) select count(*)::text from u$q$) as upd,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+      $q$with d as (delete from public.eixo_snv returning 1) select count(*)::text from d$q$) as del) x;
+
+-- C958 — `anon` não tem acesso às três tabelas nem às três funções; `execute` das funções só para `authenticated`.
+insert into _test_results
+select 'C958_cad_anon_sem_acesso_execute_so_authenticated',
+       case when not tabelas_anon and not funcoes_anon and not funcoes_public and funcoes_auth then 'PASS' else 'FAIL' end,
+       format('tabelas_anon=%s funcoes_anon=%s funcoes_public=%s funcoes_authenticated=%s', tabelas_anon, funcoes_anon, funcoes_public, funcoes_auth)
+  from (select
+    bool_or(has_table_privilege('anon', t, 'select') or has_table_privilege('anon', t, 'insert')) as tabelas_anon,
+    (select bool_or(has_function_privilege('anon', f, 'execute')) from unnest(array[
+       'public.cadastro_km_snv(uuid,text,numeric)', 'public.cadastro_km_conc(uuid,text,numeric)', 'public.cadastro_gerar_eixos_principais(uuid)']) f) as funcoes_anon,
+    (select bool_or(exists (select 1 from pg_proc p, aclexplode(p.proacl) a
+                             where p.oid = f::regprocedure and a.grantee = 0 and a.privilege_type = 'EXECUTE')) from unnest(array[
+       'public.cadastro_km_snv(uuid,text,numeric)', 'public.cadastro_km_conc(uuid,text,numeric)', 'public.cadastro_gerar_eixos_principais(uuid)']) f) as funcoes_public,
+    (select bool_and(has_function_privilege('authenticated', f, 'execute')) from unnest(array[
+       'public.cadastro_km_snv(uuid,text,numeric)', 'public.cadastro_km_conc(uuid,text,numeric)', 'public.cadastro_gerar_eixos_principais(uuid)']) f) as funcoes_auth
+  from unnest(array['public.eixo', 'public.dispositivo', 'public.eixo_snv']) t) x;
+
+-- C959 — conversão km da concessão → km SNV: no meio de um trecho, no marco, entre trechos (nenhum valor), fora do alcance,
+-- outro cliente (nenhum valor).
+insert into _test_results
+select 'C959_cad_km_snv',
+       case when meio = 'T1/5.150' and marco = 'T2/0.100' and entre = 'NULO' and fora = 'NULO' and outro = 'NULO' then 'PASS' else 'FAIL' end,
+       format('meio=%s marco=%s entre_trechos=%s fora=%s outro_cliente=%s', meio, marco, entre, fora, outro)
+  from (select
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-0000000000a1',
+      $q$select trecho_snv || '/' || km_snv from public.cadastro_km_snv('00000000-0000-0000-0000-00000000c950', 'BR-999', 1.15)$q$) as meio,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-0000000000a1',
+      $q$select trecho_snv || '/' || km_snv from public.cadastro_km_snv('00000000-0000-0000-0000-00000000c950', 'BR-999', 1.4)$q$) as marco,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-0000000000a1',
+      $q$select trecho_snv || '/' || km_snv from public.cadastro_km_snv('00000000-0000-0000-0000-00000000c950', 'BR-999', 1.25)$q$) as entre,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-0000000000a1',
+      $q$select trecho_snv || '/' || km_snv from public.cadastro_km_snv('00000000-0000-0000-0000-00000000c950', 'BR-999', 9)$q$) as fora,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2',
+      $q$select trecho_snv || '/' || km_snv from public.cadastro_km_snv('00000000-0000-0000-0000-00000000c950', 'BR-999', 1.15)$q$) as outro) x;
+
+-- C960 — conversão km SNV → km da concessão: no meio, trecho que recomeça (o trecho escolhe o lado), fora do alcance, outro cliente.
+insert into _test_results
+select 'C960_cad_km_conc',
+       case when meio = '1.150' and recomeca = '1.350' and fora = 'NULO' and outro = 'NULO' then 'PASS' else 'FAIL' end,
+       format('meio=%s trecho_que_recomeca=%s fora=%s outro_cliente=%s', meio, recomeca, fora, outro)
+  from (select
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-0000000000a1',
+      $q$select public.cadastro_km_conc('00000000-0000-0000-0000-00000000c950', 'T1', 5.15)::text$q$) as meio,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-0000000000a1',
+      $q$select public.cadastro_km_conc('00000000-0000-0000-0000-00000000c950', 'T2', 0.05)::text$q$) as recomeca,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-0000000000a1',
+      $q$select public.cadastro_km_conc('00000000-0000-0000-0000-00000000c950', 'T1', 9)::text$q$) as fora,
+    pg_temp.cad_run('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2',
+      $q$select public.cadastro_km_conc('00000000-0000-0000-0000-00000000c950', 'T1', 5.15)::text$q$) as outro) x;
+
+-- C961 — a linha do eixo tem os 5 marcos e a medida do último é o km da concessão (1,4).
+insert into _test_results
+select 'C961_cad_geometria_do_eixo',
+       case when r = '5/1.4' then 'PASS' else 'FAIL' end, 'obtido ' || r || ' (esperado 5/1.4)'
+  from (select pg_temp.cad_run('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-0000000000a1',
+    $q$select ST_NPoints(geom) || '/' || ST_M(ST_EndPoint(geom)) from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c950' and codigo = 'BR999BA-PS'$q$) as r) x;
+
+-- C962 — duas grafias da mesma rodovia geram o mesmo código: a função recusa com 23505 e nada fica gravado.
+insert into _test_results
+select 'C962_cad_codigo_repetido_recusado',
+       case when r = '23505' then 'PASS' else 'FAIL' end, 'obtido ' || r || ' (esperado 23505)'
+  from (select pg_temp.cad_colisao() as r) x;
+
+reset role;
+-- FIM-CAD-F1
+
 -- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------

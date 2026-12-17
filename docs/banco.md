@@ -76,6 +76,13 @@ Com uma migration pendente (por exemplo `0177_x.sql`), aparece também `→ 0177
 5. Lista de valores que também existe no código (CHECK, enum): crie ou atualize o teste de paridade (veja `docs/desenvolvimento.md`). Os testes leem `db/migrations/0001_base.sql` pelo helper `app/lib/__tests__/base_sql.ts`; se uma migration `0176` ou posterior redefinir a lista, aponte o teste para ela (modelo: `app/lib/__tests__/ver_relatorios_paridade_sql.test.ts`, que lê a `0176`).
 6. Rode o banco local do zero e a suíte de acesso (`CONTRIBUTING.md`).
 
+## Cadastro rodoviário: eixos (`0204`)
+
+- Tabelas `eixo`, `eixo_snv` e `dispositivo`, todas com `tenant_id`, `projeto_id` e RLS. Leitura: cliente e concessões do usuário. Escrita em `eixo` e `dispositivo`: administrador do cliente, com a trava restritiva do leitor (padrão de `malha_marco`). `eixo_snv` é derivada: só a função de geração grava.
+- `cadastro_km_snv(projeto, rodovia, km_conc)` e `cadastro_km_conc(projeto, trecho_snv, km_snv)`: `stable`, `security invoker`, leem `malha_marco` pela RLS do usuário. Interpolam entre dois marcos vizinhos do mesmo trecho SNV; fora do alcance, sem linha (a primeira) ou nulo (a segunda). As mesmas regras estão em `app/lib/domain/cadastro/km.ts`.
+- `cadastro_gerar_eixos_principais(projeto)`: `security definer`, só administrador do cliente (`is_tenant_admin()`), `42501` para os demais; devolve `(criados, atualizados)`. Cria um eixo `PS` por rodovia e UF com pelo menos dois marcos, com código como `BR999BA-PS`, e refaz as partes por trecho SNV. Repetir atualiza a geometria e as partes, sem duplicar. Duas grafias de rodovia que geram o mesmo código param a função com `23505`.
+- `execute` das três funções só para `authenticated`.
+
 ## Suíte de acesso (RLS)
 
 `db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 856 casos PASSaram.`
