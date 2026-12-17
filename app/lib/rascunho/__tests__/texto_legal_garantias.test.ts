@@ -1,12 +1,11 @@
 /**
  * Garantias que o texto legal do rascunho (Termos B5 e Política seção 4) promete e que valem para o código INTEIRO,
- * não só para um arquivo: "três formulários", "24 horas", "nada vai ao servidor". Cada teste varre o código-fonte;
- * se alguém usar o rascunho num novo formulário ou mandar o rascunho para a rede, falha aqui e o texto legal
- * precisa mudar junto.
+ * não só para um arquivo: "oito formulários", "até o fim do dia seguinte", "nada vai ao servidor". Cada teste varre
+ * o código-fonte; se alguém usar o rascunho num novo formulário ou mandar o rascunho para a rede, falha aqui e o
+ * texto legal precisa mudar junto.
  *
- * ADAPTADO (decisão do dono: rascunho nos formulários de campo e de admin): os formulários são oito e a validade é
- * "até o fim do dia seguinte" (`validade.ts`). O texto legal aprovado (Termos B5, Política seção 4) AINDA diz "três
- * formulários" e "24 horas": falta o dono aprovar o texto novo e subir `TERMOS_VERSAO` antes de publicar.
+ * Os formulários são oito e a validade é "até o fim do dia seguinte" (`validade.ts`); o texto legal (Termos B5,
+ * Política seção 4, versão 2.5) diz o mesmo.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";

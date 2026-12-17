@@ -75,15 +75,15 @@ describe("termos — versão e aceite", () => {
 });
 
 /**
- * Rascunho automático (texto aprovado pelo dono, 2026-12-15): o que os Termos e a Política dizem sobre o rascunho
+ * Rascunho automático (texto aprovado pelo dono, 2026-12-17): o que os Termos e a Política dizem sobre o rascunho
  * tem de estar escrito exatamente assim. O que o código faz fica provado em `lib/rascunho/__tests__/` e
  * `lib/offline/__tests__/logout_rascunho.test.ts` (quadro no relatório da fatia).
  */
 describe("texto legal do rascunho automático", () => {
   const PARAGRAFO_TERMOS =
-    "A Plataforma guarda no aparelho as saídas e fotos ainda não enviadas. Guarda também, só no aparelho, o rascunho de um formulário que você começou e não concluiu (projeto de dosagem, não conformidade e descarga), por até 24 horas, para você não perder o que digitou. O rascunho não é enviado ao servidor, não inclui fotos, arquivos nem localização, e o aplicativo só o mostra a você. Ao sair (logout), o aparelho é limpo, inclusive os seus rascunhos. A saída automática por inatividade mantém o rascunho até o prazo de 24 horas, contado do último salvamento. Se houver item não enviado, a Plataforma avisa e só libera a saída depois de sincronizar. Em aparelho compartilhado, saia ao terminar.";
+    "A Plataforma guarda no aparelho as saídas e fotos ainda não enviadas. Guarda também, só no aparelho, o rascunho de um formulário que você começou e não concluiu (projeto de dosagem, não conformidade, descarga, saída de carga, aplicação, ensaio de campo, cadastro de obra e convite de usuário), até o fim do dia seguinte, para você não perder o que digitou. O rascunho não é enviado ao servidor, não inclui fotos, arquivos nem localização, e o aplicativo só o mostra a você. Ao sair (logout), o aparelho é limpo, inclusive os seus rascunhos. A saída automática por inatividade mantém o rascunho até o fim do dia seguinte ao último salvamento. Se houver item não enviado, a Plataforma avisa e só libera a saída depois de sincronizar. Em aparelho compartilhado, saia ao terminar.";
   const CELULA_POLITICA =
-    "Guardar no celular, sem internet, as saídas e fotos até sincronizar, e lembrar que você já viu o aviso de localização. Guardar também, só no aparelho, o rascunho de um formulário que você começou e não concluiu (projeto de dosagem, não conformidade e descarga), por até 24 horas, para você não perder o que digitou. O rascunho não é enviado ao servidor, não inclui fotos, arquivos nem localização, e o aplicativo só o mostra a você. Ao sair (logout), limpamos o aparelho, inclusive os seus rascunhos. A saída automática por inatividade mantém o rascunho até o prazo de 24 horas, contado do último salvamento. Se houver item não enviado, avisamos e só liberamos depois de sincronizar.";
+    "Guardar no celular, sem internet, as saídas e fotos até sincronizar, e lembrar que você já viu o aviso de localização. Guardar também, só no aparelho, o rascunho de um formulário que você começou e não concluiu (projeto de dosagem, não conformidade, descarga, saída de carga, aplicação, ensaio de campo, cadastro de obra e convite de usuário), até o fim do dia seguinte, para você não perder o que digitou. O rascunho não é enviado ao servidor, não inclui fotos, arquivos nem localização, e o aplicativo só o mostra a você. Ao sair (logout), limpamos o aparelho, inclusive os seus rascunhos. A saída automática por inatividade mantém o rascunho até o fim do dia seguinte ao último salvamento. Se houver item não enviado, avisamos e só liberamos depois de sincronizar.";
 
   it("Termos, seção B5: parágrafo aprovado, e a frase antiga sumiu", () => {
     expect(TERMOS_SERVICO).toContain(PARAGRAFO_TERMOS);
@@ -96,16 +96,17 @@ describe("texto legal do rascunho automático", () => {
     expect(linha?.match(/\|/g)).toHaveLength(3);
   });
 
-  it("os dois textos dizem as mesmas coisas: três formulários, 24 horas, só no aparelho, sem foto/arquivo/localização, só você, sair limpa", () => {
+  it("os dois textos dizem as mesmas coisas: oito formulários, fim do dia seguinte, só no aparelho, sem foto/arquivo/localização, só você, sair limpa", () => {
     for (const t of [PARAGRAFO_TERMOS, CELULA_POLITICA]) {
-      expect(t).toContain("projeto de dosagem, não conformidade e descarga");
-      expect(t).toContain("por até 24 horas");
+      expect(t).toContain("projeto de dosagem, não conformidade, descarga, saída de carga, aplicação, ensaio de campo, cadastro de obra e convite de usuário");
+      expect(t).toContain("até o fim do dia seguinte, para");
+      expect(t).not.toContain("24 horas");
       expect(t).toContain("só no aparelho");
       expect(t).toContain("não é enviado ao servidor");
       expect(t).toContain("não inclui fotos, arquivos nem localização");
       expect(t).toContain("só o mostra a você");
       expect(t).toMatch(/inclusive os seus rascunhos/);
-      expect(t).toContain("A saída automática por inatividade mantém o rascunho até o prazo de 24 horas, contado do último salvamento.");
+      expect(t).toContain("A saída automática por inatividade mantém o rascunho até o fim do dia seguinte ao último salvamento.");
     }
   });
 
@@ -118,10 +119,10 @@ describe("texto legal do rascunho automático", () => {
     expect(MODELO).not.toContain("janela de bloqueio");
   });
 
-  it("subir a versão registra que o texto mudou (2.4: prazos da proteção de acesso); a vigência é 15/12/2026", () => {
-    expect(TERMOS_VERSAO).toBe("2.4");
-    expect(TERMOS_VIGENTE_DESDE).toBe("2026-12-15");
-    expect(TERMOS_VIGENTE_DESDE_TEXTO).toBe("15/12/2026");
+  it("subir a versão registra que o texto mudou (2.5: rascunho em oito formulários até o fim do dia seguinte); a vigência é 17/12/2026", () => {
+    expect(TERMOS_VERSAO).toBe("2.5");
+    expect(TERMOS_VIGENTE_DESDE).toBe("2026-12-17");
+    expect(TERMOS_VIGENTE_DESDE_TEXTO).toBe("17/12/2026");
   });
 
   it("subir TERMOS_VERSAO NÃO obriga ninguém a aceitar de novo: a trava do banco só compara a versão da política do CLIENTE", () => {
