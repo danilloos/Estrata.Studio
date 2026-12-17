@@ -30,6 +30,9 @@ test("O administrador cola 3 pontos, justifica e vê as rampas; lote com linha e
   await admin.setViewportSize({ width: 1280, height: 800 });
   await irPara(admin, "/home");
   await paginaInterativa(admin);
+  // O grupo "Acervo" do menu abre fechado quando a tela atual é de outro grupo: abre antes de procurar o item.
+  const acervo = admin.locator('[data-nav-group-toggle="acervo"]');
+  if ((await acervo.getAttribute("aria-expanded")) !== "true") await acervo.click();
   await admin.getByRole("link", { name: "Perfil da rodovia" }).first().click();
   await expect(admin.getByRole("heading", { name: "Perfil da rodovia" }), "Esperava abrir a tela pelo item do menu.").toBeVisible();
   await expect(admin).toHaveURL(/\/cadastro\/perfil/);
@@ -58,7 +61,7 @@ test("O administrador cola 3 pontos, justifica e vê as rampas; lote com linha e
   await expect(tabela.getByRole("row").nth(2)).toContainText("0,25");
 
   // Leitor: abre a mesma tela e não vê edição.
-  const leitor = await convidarEAtivar(browser, admin, { rotulo: "leit", papel: "Leitor" });
+  const leitor = await convidarEAtivar(browser, admin, { rotulo: "leit", papel: "Visualizador" });
   const ctx = await novoContexto(browser, { viewport: { width: 1280, height: 800 } });
   const page = await ctx.newPage();
   await entrarNaPagina(page, leitor.email);
