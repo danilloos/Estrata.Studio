@@ -229,7 +229,13 @@ export async function anexarLevantamentoFotoAction(
   const foto = await fotoComMimeReal(file);
   if (!foto.ok) return { ok: false, error: foto.error };
 
-  const result = await attachLevantamentoFoto({ levantamentoId, obraId, file: foto.file });
+  // Identificador do envio gerado no aparelho; o segundo envio igual devolve o mesmo anexo (sem erro).
+  const result = await attachLevantamentoFoto({
+    levantamentoId,
+    obraId,
+    file: foto.file,
+    envioId: envioIdOuNada(formData.get("envio_id")),
+  });
   if (result.error || !result.id) {
     return { ok: false, error: result.error ?? "Falha no upload." };
   }
