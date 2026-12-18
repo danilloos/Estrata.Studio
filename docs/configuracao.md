@@ -24,6 +24,7 @@ O aplicativo fala com três serviços: o banco (conexão direta do dono, só no 
 |---|---|---|---|---|
 | `DATABASE_URL_ADMIN` | Sim | Execução | Conexão Postgres do **dono** do banco. Usada em operações privilegiadas, no `/api/health` e no comando da primeira empresa. Sem ela o health responde 503 com `"db":"unreachable"` e essas operações falham. Nunca vai ao navegador. | `postgresql://dono:SENHA@db:5432/estrata` |
 | `NEON_DATABASE_URL` | Não | Execução | Nome antigo, aceito só como alternativa quando `DATABASE_URL_ADMIN` não existe. Em instalação nova use `DATABASE_URL_ADMIN`. | (igual ao acima) |
+| `TOPOGRAFIA_DATABASE_URL` | Não | Comando | Conexão do dono do banco usada só pelo comando `npm run topografia:landxml` (carga da topografia). O aplicativo não lê esta variável; defina-a apenas no terminal de quem roda a carga. | `postgresql://dono:SENHA@db:5432/estrata` |
 | `AUTH_BASE_URL` | Sim (esta ou `NEON_AUTH_BASE_URL`) | Execução | Endereço do serviço de login, com o caminho base (`/auth`). Sem ele ninguém consegue entrar (`[session] ... não configurada`). | `http://auth:3000/auth` |
 | `NEON_AUTH_BASE_URL` | Sim (esta ou `AUTH_BASE_URL`) | Execução | Mesmo papel de `AUTH_BASE_URL`, nome usado com login gerenciado. Se as duas existem, **vale `NEON_AUTH_BASE_URL`**. | `https://login.exemplo.com.br/auth` |
 | `DATA_API_URL` | Sim (esta ou `NEON_DATA_API_URL`) | Execução | Endereço da API de dados (raiz do PostgREST). Sem ele as telas não leem dados. | `http://rest:3000` |
