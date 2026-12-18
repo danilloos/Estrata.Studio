@@ -12,7 +12,9 @@
  * Em duas etapas (arquivos num servidor sem banco): `--extrair <pontos.json>` (sem banco) e depois `--pontos <pontos.json>` (com banco).
  * Se mais de --max-fora % (padrão 5) dos pontos forem recusados pelo banco, não grava (código 3). Ver o texto de uso do comando.
  *
- * Sem --dry-run, SUBSTITUI a topografia do eixo (a carga do eixo vai num lote só, todos os alinhamentos juntos).
+ * --eixo pode repetir (levantamento que cobre vários eixos): cada ponto vai para o eixo que o aceita mais perto e os eixos
+ * são gravados na mesma transação; sai também `topografia-resumo.json` na pasta --saida.
+ * Sem --dry-run, SUBSTITUI a topografia de cada eixo que recebeu pontos (o lote de cada eixo vai de uma vez).
  * A conexão é SÓ a de TOPOGRAFIA_DATABASE_URL (dono do banco); nada aponta para produção por padrão. A lógica está em
  * `topografia-comando.ts`; o modo de agir em nome do administrador, em `topografia-banco.ts`.
  */

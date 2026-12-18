@@ -58,10 +58,23 @@ function montar(
     falhaConferir?: unknown;
     /** Arquivos de texto extras que `lerArquivo` devolve (por exemplo o JSON de pontos). */
     arquivosEntrada?: Record<string, string>;
+    /** Resposta do conferir por eixo e por ponto (índice de 1 a N); sem ela vale `conferirRecusa` para todos os eixos. */
+    conferirFn?: (eixoId: string, indice: number) => { aceito: boolean; distanciaM: number | null; motivo?: string | null };
+    /** O `gravar` deste eixo falha (simula erro do banco no meio da transação). */
+    falhaGravarEixo?: string;
   } = {},
 ) {
   const conferir = vi.fn<Banco["conferir"]>(async (p) => {
     if (opcoes.falhaConferir) throw opcoes.falhaConferir;
+    if (opcoes.conferirFn) {
+      return p.pontos.map((_, i) => {
+        const r = opcoes.conferirFn!(p.eixoId, i + 1);
+        return {
+          indice: i + 1, kmConc: i, kmSnv: i, trechoSnv: "BR-999-X",
+          distanciaM: r.distanciaM, aceito: r.aceito, motivo: r.aceito ? null : (r.motivo ?? "a mais de 30 m do eixo"),
+        };
+      });
+    }
     return p.pontos.map((_, i) => ({
       indice: i + 1,
       kmConc: i,
@@ -72,11 +85,35 @@ function montar(
       motivo: (opcoes.conferirRecusa ?? []).includes(i + 1) ? "a mais de 30 m do eixo" : null,
     }));
   });
-  const gravar = vi.fn<Banco["gravar"]>(async () => ({
-    total: 12, aceitos: 12, gravados: 12, recusados: 0, mediados: 0, pontos_em_media: 0, substituidos: 3,
-    recusados_lista: [], recusados_lista_cortada: false,
-  }));
-  const abrirBanco = vi.fn(async () => ({ banco: { conferir, gravar } as Banco, fechar: vi.fn(async () => {}) }));
+  const gravar = vi.fn<Banco["gravar"]>(async (p) => {
+    if (opcoes.falhaGravarEixo === p.eixoId) throw Object.assign(new Error("falha simulada ao gravar"), { code: "23514" });
+    return {
+      total: p.pontos.length, aceitos: p.pontos.length, gravados: p.pontos.length, recusados: 0, mediados: 0, pontos_em_media: 0,
+      substituidos: 3, recusados_lista: [], recusados_lista_cortada: false,
+    };
+  });
+  // Simulador de transação: o que o `gravar` de dentro faz só vale (`efetivados`) se a função terminar sem erro.
+  const efetivados: ParametrosGravar[] = [];
+  const estado = { transacoes: 0, rollbacks: 0 };
+  const transacao: Banco["transacao"] = async (f) => {
+    estado.transacoes++;
+    const pendentes: ParametrosGravar[] = [];
+    try {
+      const r = await f({
+        gravar: async (p) => {
+          const ret = await gravar(p);
+          pendentes.push(p);
+          return ret;
+        },
+      });
+      efetivados.push(...pendentes);
+      return r;
+    } catch (e) {
+      estado.rollbacks++;
+      throw e;
+    }
+  };
+  const abrirBanco = vi.fn(async () => ({ banco: { conferir, gravar, transacao } as Banco, fechar: vi.fn(async () => {}) }));
   const saidas: string[] = [];
   const erros: string[] = [];
   const arquivos = new Map<string, string>();
@@ -100,7 +137,7 @@ function montar(
     saida: (m) => void saidas.push(m),
     erro: (m) => void erros.push(m),
   };
-  return { deps, conferir, gravar, abrirBanco, saidas, erros, arquivos };
+  return { deps, conferir, gravar, abrirBanco, saidas, erros, arquivos, efetivados, estado };
 }
 
 describe("lerArgumentos", () => {
@@ -589,5 +626,209 @@ describe("executar: trava de divergência (--max-fora)", () => {
     const passa = montar({ conferirRecusa: [1, 2], arquivosEntrada: { "pontos.json": texto } });
     expect(await executar([...args, "--max-fora", "20"], passa.deps)).toBe(0);
     expect(passa.gravar).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Vários eixos (--eixo repetido): cada ponto vai para o eixo que o aceita mais perto
+// ---------------------------------------------------------------------------
+
+const UUID_E1 = UUID_E;
+const UUID_E2 = "00000000-0000-0000-0000-0000000000e2";
+const UUID_E3 = "00000000-0000-0000-0000-0000000000e3";
+/** ARGS_GRAVAR com os eixos dados no lugar do `--eixo` único. */
+const comEixos = (eixos: string[], extra: string[] = []) => {
+  const base = ARGS_GRAVAR.flatMap((a, i, v) => (a === "--eixo" || v[i - 1] === "--eixo" ? [] : [a]));
+  return [...base, ...eixos.flatMap((e) => ["--eixo", e]), ...extra];
+};
+const lerResumo = (arquivos: Map<string, string>) => {
+  const t = arquivos.get("/tmp/saida-teste/topografia-resumo.json");
+  expect(t).toBeDefined();
+  return JSON.parse(t!);
+};
+/** 12 pontos: 1 a 6 no alinhamento A, 7 a 12 no B. E1 aceita os do A; E2, os do B. */
+const disjuntos = (eixo: string, i: number) => {
+  const doE1 = i <= 6;
+  const aceito = eixo === UUID_E1 ? doE1 : !doE1;
+  return { aceito, distanciaM: aceito ? 3 : 80 };
+};
+
+describe("lerArgumentos: vários eixos", () => {
+  it("--eixo pode repetir (ou levar vários valores) e guarda a ordem da linha de comando", () => {
+    for (const argv of [comEixos([UUID_E1, UUID_E2]), [...comEixos([]), "--eixo", UUID_E1, UUID_E2]]) {
+      const r = lerArgumentos(argv);
+      expect(r.ok).toBe(true);
+      if (r.ok) expect(r.args.eixos).toEqual([UUID_E1, UUID_E2]);
+    }
+  });
+
+  it("o mesmo uuid duas vezes é erro de uso; uuid inválido também", () => {
+    const r = lerArgumentos(comEixos([UUID_E1, UUID_E2, UUID_E1]));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.erros.join("\n")).toMatch(/--eixo.*(repet|duplic)/i);
+    expect(lerArgumentos(comEixos([UUID_E1, "nao-e-uuid"])).ok).toBe(false);
+  });
+});
+
+describe("executar: vários eixos", () => {
+  it("pontos disjuntos: confere todos os eixos com todos os pontos e grava cada eixo só com os seus", async () => {
+    const m = montar({ conferirFn: disjuntos });
+    expect(await executar(comEixos([UUID_E1, UUID_E2]), m.deps)).toBe(0);
+    expect(m.conferir).toHaveBeenCalledTimes(2);
+    expect(m.conferir.mock.calls.map((c) => c[0].eixoId)).toEqual([UUID_E1, UUID_E2]);
+    for (const c of m.conferir.mock.calls) expect(c[0].pontos).toHaveLength(12);
+    expect(m.gravar).toHaveBeenCalledTimes(2);
+    const [g1, g2] = m.gravar.mock.calls.map((c) => c[0]);
+    expect(g1.eixoId).toBe(UUID_E1);
+    expect(g2.eixoId).toBe(UUID_E2);
+    const todos = m.conferir.mock.calls[0][0].pontos;
+    expect(g1.pontos).toEqual(todos.slice(0, 6));
+    expect(g2.pontos).toEqual(todos.slice(6));
+    expect(g1).toMatchObject({ projetoId: UUID_P, justificativa: "Carga de teste da topografia", fonteRef: "tn.xml sha256:abc" });
+    const t = m.saidas.join("\n");
+    expect(t).toContain(UUID_E1);
+    expect(t).toContain(UUID_E2);
+    expect(t).toMatch(/substitu/i);
+  });
+
+  it("ponto aceito por dois eixos fica com o de menor distância; empate, com o primeiro da linha de comando", async () => {
+    const m = montar({
+      conferirFn: (eixo, i) => {
+        if (eixo === UUID_E1) return { aceito: true, distanciaM: 10 };
+        // E2 é mais perto nos pontos 1 a 3, empata no 12 e é mais longe nos demais
+        if (i <= 3) return { aceito: true, distanciaM: 4 };
+        if (i === 12) return { aceito: true, distanciaM: 10 };
+        return { aceito: true, distanciaM: 25 };
+      },
+    });
+    expect(await executar(comEixos([UUID_E1, UUID_E2]), m.deps)).toBe(0);
+    const todos = m.conferir.mock.calls[0][0].pontos;
+    const g = new Map(m.gravar.mock.calls.map((c) => [c[0].eixoId, c[0].pontos]));
+    expect(g.get(UUID_E2)).toEqual(todos.slice(0, 3));
+    expect(g.get(UUID_E1)).toEqual(todos.slice(3));
+    // com os eixos na ordem inversa, o empate do ponto 12 passa para E2
+    const m2 = montar({ conferirFn: (eixo, i) => (eixo === UUID_E1 ? { aceito: true, distanciaM: 10 } : { aceito: true, distanciaM: i === 12 ? 10 : 25 }) });
+    expect(await executar(comEixos([UUID_E2, UUID_E1]), m2.deps)).toBe(0);
+    const g2 = new Map(m2.gravar.mock.calls.map((c) => [c[0].eixoId, c[0].pontos]));
+    expect(g2.get(UUID_E2)).toHaveLength(1);
+    expect(g2.get(UUID_E1)).toHaveLength(11);
+  });
+
+  it("não atribui por ordem: o primeiro eixo não leva o ponto que o segundo aceita mais perto", async () => {
+    const m = montar({ conferirFn: (eixo) => ({ aceito: true, distanciaM: eixo === UUID_E1 ? 20 : 1 }) });
+    expect(await executar(comEixos([UUID_E1, UUID_E2]), m.deps)).toBe(0);
+    // E1 não recebe ponto nenhum: não é gravado
+    expect(m.gravar.mock.calls.map((c) => c[0].eixoId)).toEqual([UUID_E2]);
+    expect(m.gravar.mock.calls[0][0].pontos).toHaveLength(12);
+  });
+
+  it("ponto recusado por todos os eixos conta na trava e vai para o CSV sem eixo", async () => {
+    const m = montar({ conferirFn: (eixo, i) => (i === 12 ? { aceito: false, distanciaM: eixo === UUID_E1 ? 45 : 38, motivo: eixo === UUID_E1 ? "a 45 m" : "a 38 m" } : disjuntos(eixo, i)) });
+    const cod = await executar(comEixos([UUID_E1, UUID_E2]), m.deps); // 1 de 12 = 8,3%
+    expect(cod).toBe(3);
+    expect(m.gravar).not.toHaveBeenCalled();
+    expect(m.erros.join("\n")).toMatch(/8,3\s?%/);
+    const csv = m.arquivos.get("/tmp/saida-teste/topografia-conferencia.csv")!.split("\n");
+    expect(csv[0]).toBe("alinhamento;estaca_m;distancia_m;situacao;eixo");
+    expect(csv).toHaveLength(13);
+    expect(csv[12]).toMatch(/;recusado;$/);
+    expect(csv[1]).toMatch(new RegExp(`;aceito;${UUID_E1}$`));
+    expect(csv[7]).toMatch(new RegExp(`;aceito;${UUID_E2}$`));
+    // o recusado guarda o motivo do eixo em que ficou mais perto (E2, a 38 m)
+    const r = lerResumo(m.arquivos);
+    expect(r.recusadosLista).toHaveLength(1);
+    expect(r.recusadosLista[0]).toMatchObject({ indice: 12, motivo: "a 38 m", distanciaM: 38 });
+  });
+
+  it("a trava vale sobre o total: um eixo sozinho recusaria mais de 5%, o conjunto não", async () => {
+    const sozinho = montar({ conferirFn: disjuntos });
+    // só E1: 6 dos 12 pontos recusados (50%)
+    expect(await executar(comEixos([UUID_E1]), sozinho.deps)).toBe(3);
+    const junto = montar({ conferirFn: disjuntos });
+    expect(await executar(comEixos([UUID_E1, UUID_E2]), junto.deps)).toBe(0);
+    expect(junto.gravar).toHaveBeenCalledTimes(2);
+  });
+
+  it("grava os eixos na mesma transação: falha no segundo desfaz o primeiro", async () => {
+    const m = montar({ conferirFn: disjuntos, falhaGravarEixo: UUID_E2 });
+    const cod = await executar(comEixos([UUID_E1, UUID_E2]), m.deps);
+    expect(cod).toBe(1);
+    expect(m.estado.transacoes).toBe(1);
+    expect(m.estado.rollbacks).toBe(1);
+    expect(m.gravar).toHaveBeenCalledTimes(2); // E1 chegou a gravar dentro da transação
+    expect(m.efetivados).toHaveLength(0); // mas nada valeu
+    expect(m.erros.join("\n")).toMatch(/falha simulada/);
+    expect(lerResumo(m.arquivos).gravou).toBe(false);
+    // sem falha, os dois valem de uma vez
+    const ok = montar({ conferirFn: disjuntos });
+    expect(await executar(comEixos([UUID_E1, UUID_E2]), ok.deps)).toBe(0);
+    expect(ok.estado).toEqual({ transacoes: 1, rollbacks: 0 });
+    expect(ok.efetivados.map((p) => p.eixoId)).toEqual([UUID_E1, UUID_E2]);
+  });
+
+  it("eixo que não recebeu ponto não é gravado e é avisado", async () => {
+    const m = montar({ conferirFn: (eixo) => ({ aceito: eixo === UUID_E1, distanciaM: eixo === UUID_E1 ? 3 : 90 }) });
+    expect(await executar(comEixos([UUID_E1, UUID_E2, UUID_E3]), m.deps)).toBe(0);
+    expect(m.gravar.mock.calls.map((c) => c[0].eixoId)).toEqual([UUID_E1]);
+    const t = m.saidas.join("\n");
+    expect(t).toMatch(new RegExp(`${UUID_E2}[^\\n]*(nenhum ponto|sem ponto)`, "i"));
+    expect(t).toMatch(new RegExp(`${UUID_E3}[^\\n]*(nenhum ponto|sem ponto)`, "i"));
+    const r = lerResumo(m.arquivos);
+    expect(r.eixos.map((e: { eixo: string; pontos: number }) => [e.eixo, e.pontos])).toEqual([[UUID_E1, 12], [UUID_E2, 0], [UUID_E3, 0]]);
+    expect(r.eixos[1].gravacao).toBeUndefined();
+  });
+
+  it("--dry-run: não grava, mostra a divisão por eixo e escreve o resumo com gravou false", async () => {
+    const m = montar({ conferirFn: disjuntos });
+    expect(await executar([...comEixos([UUID_E1, UUID_E2]), "--dry-run"], m.deps)).toBe(0);
+    expect(m.gravar).not.toHaveBeenCalled();
+    expect(m.estado.transacoes).toBe(0);
+    const r = lerResumo(m.arquivos);
+    expect(r.gravou).toBe(false);
+    expect(r.eixos.map((e: { pontos: number }) => e.pontos)).toEqual([6, 6]);
+  });
+});
+
+describe("executar: topografia-resumo.json", () => {
+  it("tem total, recusados, percentual, corte, gravou e, por eixo, pontos, km, distâncias e a gravação", async () => {
+    const m = montar({
+      conferirFn: (eixo, i) => (i === 12 ? { aceito: false, distanciaM: 50, motivo: "a mais de 30 m do eixo" } : { ...disjuntos(eixo, i), distanciaM: disjuntos(eixo, i).aceito ? i : 80 }),
+    });
+    expect(await executar(comEixos([UUID_E1, UUID_E2], ["--max-fora", "10"]), m.deps)).toBe(0);
+    const r = lerResumo(m.arquivos);
+    expect(r).toMatchObject({ total: 12, recusados: 1, corte: 10, gravou: true });
+    expect(r.percentual).toBeCloseTo(8.33, 1);
+    expect(r.eixos).toHaveLength(2);
+    // km_conc devolvido pelo simulador é o índice do ponto menos 1 (0 a 11)
+    expect(r.eixos[0]).toMatchObject({ eixo: UUID_E1, pontos: 6, kmIni: 0, kmFim: 5, distanciaMaxM: 6 });
+    expect(r.eixos[0].distanciaMediaM).toBeCloseTo(3.5, 5);
+    expect(r.eixos[0].gravacao).toMatchObject({ aceitos: 6, gravados: 6, mediados: 0, substituidos: 3 });
+    expect(r.eixos[1]).toMatchObject({ eixo: UUID_E2, pontos: 5, kmIni: 6, kmFim: 10, distanciaMaxM: 11 });
+    expect(r.recusadosLista).toEqual([{ indice: 12, n: expect.any(Number), e: expect.any(Number), motivo: "a mais de 30 m do eixo", distanciaM: 50 }]);
+  });
+
+  it("sai mesmo quando a trava recusa; a lista de recusados vai até 200", async () => {
+    const m = montar({ tracado: TRACADO_20, conferirFn: () => ({ aceito: false, distanciaM: null, motivo: "sem trecho" }) });
+    expect(await executar(comEixos([UUID_E1, UUID_E2]), m.deps)).toBe(3);
+    const r = lerResumo(m.arquivos);
+    expect(r).toMatchObject({ total: 20, recusados: 20, gravou: false, corte: 5 });
+    expect(r.percentual).toBe(100);
+    expect(r.recusadosLista).toHaveLength(20);
+    expect(r.recusadosLista[0]).toMatchObject({ indice: 1, motivo: "sem trecho", distanciaM: null });
+  });
+
+  it("um eixo só: igual ao de hoje, com o eixo no CSV e no resumo", async () => {
+    const m = montar();
+    expect(await executar(ARGS_GRAVAR, m.deps)).toBe(0);
+    expect(m.conferir).toHaveBeenCalledTimes(1);
+    expect(m.gravar).toHaveBeenCalledTimes(1);
+    expect(m.estado.transacoes).toBe(0);
+    expect(m.gravar.mock.calls[0][0].pontos).toHaveLength(12);
+    const csv = m.arquivos.get("/tmp/saida-teste/topografia-conferencia.csv")!.split("\n");
+    expect(csv[1]).toMatch(new RegExp(`;aceito;${UUID_E}$`));
+    const r = lerResumo(m.arquivos);
+    expect(r).toMatchObject({ total: 12, recusados: 0, percentual: 0, gravou: true });
+    expect(r.eixos).toHaveLength(1);
+    expect(r.eixos[0]).toMatchObject({ eixo: UUID_E, pontos: 12 });
   });
 });
