@@ -22865,6 +22865,272 @@ select 'C1059_topografia_km_snv_igual_ao_cadastro_km_snv',
                       ('BR-998', 0.0), ('BR-998', 0.05), ('BR-998', 0.4), ('BR-998', 0.45), ('BR-997', 1.0)) k(rod, km)
                      cross join lateral public.cadastro_km_snv('00000000-0000-0000-0000-00000000c974', k.rod, k.km::numeric) c) as n_tot) x;
 
+-- ============================================================================
+-- Perfil da rodovia, marco incluído ou apagado (0208) — C1060–C1067.
+-- Concessão A5 (c975, cliente A) e concessão B1 (c976, cliente B), as duas com a mesma rodovia BR-995/BA e os mesmos marcos:
+-- km 1,0 a 1,4 a cada 100 m em linha reta para leste (leste 500000 a 500400, norte 8800000, UTM fuso 23 sul), km SNV 10,0 a 10,4,
+-- trecho T1, cotas 90 a 94. Topografia de 4 pontos em cima do eixo (norte 8800000): leste 500050 (cota 100,5), 500150 (101),
+-- 500250 (102) e 500350 (103), km SNV 10,05 / 10,15 / 10,25 / 10,35. Tudo roda como o dono do banco (quem importa marcos).
+-- ============================================================================
+reset role;
+insert into public.projeto (id, tenant_id, nome, codigo) values
+  ('00000000-0000-0000-0000-00000000c975', '00000000-0000-0000-0000-0000000000a1', 'Concessão marcos A', 'PRFM'),
+  ('00000000-0000-0000-0000-00000000c976', '00000000-0000-0000-0000-0000000000b2', 'Concessão marcos B', 'PRFN');
+insert into public.projeto_membership (user_id, projeto_id, role) values
+  ('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-00000000c976', 'admin');
+insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom, atributos)
+select v.t, v.p, 'BR-995', 'BA', k.km, ST_Transform(ST_SetSRID(ST_MakePoint(500000 + (k.km - 1.0) * 1000, 8800000), 31983), 4326),
+       jsonb_build_object('km_snv', 9 + k.km, 'trecho_snv', 'T1')
+  from (values ('00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000c975'::uuid),
+               ('00000000-0000-0000-0000-0000000000b2'::uuid, '00000000-0000-0000-0000-00000000c976'::uuid)) v(t, p)
+ cross join (values (1.0), (1.1), (1.2), (1.3), (1.4)) k(km);
+insert into public.malha_cota (tenant_id, projeto_id, malha_marco_id, cota_m, fonte)
+select m.tenant_id, m.projeto_id, m.id, 90 + (m.km - 1.0) * 10, 'mdt_anadem'
+  from public.malha_marco m
+ where m.projeto_id in ('00000000-0000-0000-0000-00000000c975', '00000000-0000-0000-0000-00000000c976');
+
+set local role authenticated;
+do $$
+begin
+  perform pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+    $q$select criados::text from public.cadastro_gerar_eixos_principais('00000000-0000-0000-0000-00000000c975')$q$);
+  perform pg_temp.cad_run('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2',
+    $q$select criados::text from public.cadastro_gerar_eixos_principais('00000000-0000-0000-0000-00000000c976')$q$);
+  perform pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+    $q$select public.cadastro_carregar_perfil((select id from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c975'))::text$q$);
+  perform pg_temp.cad_run('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2',
+    $q$select public.cadastro_carregar_perfil((select id from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c976'))::text$q$);
+end $$;
+reset role;
+
+create temp table _m_eixo as select projeto_id, id from public.eixo where projeto_id in ('00000000-0000-0000-0000-00000000c975', '00000000-0000-0000-0000-00000000c976');
+grant select on _m_eixo to authenticated;
+-- Linhas da topografia da concessão: `km SNV (3 casas)=cota`, com `!` se desatualizada.
+create function pg_temp.m_linhas(p_proj uuid) returns text language sql as $$
+  select coalesce(string_agg(round(p.km, 3)::text || '=' || p.cota_m::text || case when p.desatualizado then '!' else '' end, ',' order by p.km), 'VAZIO')
+    from public.eixo_perfil p where p.projeto_id = p_proj and p.fonte = 'topografia'
+$$;
+-- Resumo dos ids das linhas de uma fonte (a recarga do perfil dos marcos apaga e regrava as linhas: o id muda).
+create function pg_temp.m_ids(p_proj uuid, p_fonte text) returns text language sql as $$
+  select coalesce(md5(string_agg(p.id::text, ',' order by p.id)), 'VAZIO') from public.eixo_perfil p where p.projeto_id = p_proj and p.fonte = p_fonte
+$$;
+create function pg_temp.m_marcos(p_proj uuid, p_km numeric) returns integer language sql as $$
+  select count(*)::integer from public.malha_marco where projeto_id = p_proj and rodovia = 'BR-995' and km = p_km
+$$;
+
+-- Topografia dos dois clientes (mesmo lote), gravada como o administrador de cada um.
+set local role authenticated;
+insert into _tk values
+  ('m_grav_a', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$select public.cadastro_topografia_gravar('00000000-0000-0000-0000-00000000c975',
+      (select id from pg_temp._m_eixo where projeto_id = '00000000-0000-0000-0000-00000000c975'),
+      '[{"n":8800000,"e":500050,"cota":100.5},{"n":8800000,"e":500150,"cota":101},{"n":8800000,"e":500250,"cota":102},{"n":8800000,"e":500350,"cota":103}]'::jsonb,
+      23, 'S', 'carga de teste dos marcos', 'arquivo-teste.xml#m1', 'EGM2008', date '2026-01-15', 30)::text$q$)),
+  ('m_grav_b', pg_temp.g_run('00000000-0000-0000-0000-0000000b0200', $q$select public.cadastro_topografia_gravar('00000000-0000-0000-0000-00000000c976',
+      (select id from pg_temp._m_eixo where projeto_id = '00000000-0000-0000-0000-00000000c976'),
+      '[{"n":8800000,"e":500050,"cota":100.5},{"n":8800000,"e":500150,"cota":101},{"n":8800000,"e":500250,"cota":102},{"n":8800000,"e":500350,"cota":103}]'::jsonb,
+      23, 'S', 'carga de teste dos marcos', 'arquivo-teste.xml#m1', 'EGM2008', date '2026-01-15', 30)::text$q$));
+reset role;
+insert into _tk values
+  ('m_linhas0', pg_temp.m_linhas('00000000-0000-0000-0000-00000000c975')),
+  ('m_idsb0', pg_temp.m_ids('00000000-0000-0000-0000-00000000c976', 'malha_cota')),
+  ('m_idsa0', pg_temp.m_ids('00000000-0000-0000-0000-00000000c975', 'malha_cota'));
+
+-- Etapa 1: incluir um marco (km 1,06, em cima do eixo, no leste 500040) entre os de km 1,0 e 1,1. O ponto do leste 500050 passa a
+-- cair entre o marco novo e o de km 1,1: km = 1,06 + (10 / 60) x 0,04 = 1,06667 -> 1,067 e km SNV 10,06 + (1,067 - 1,06) = 10,067.
+insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom, atributos)
+values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c975', 'BR-995', 'BA', 1.06,
+        ST_Transform(ST_SetSRID(ST_MakePoint(500040, 8800000), 31983), 4326), '{"km_snv": 10.06, "trecho_snv": "T1"}');
+insert into _tk values ('m_ins', pg_temp.m_linhas('00000000-0000-0000-0000-00000000c975')),
+  ('m_idsa1', pg_temp.m_ids('00000000-0000-0000-0000-00000000c975', 'malha_cota'));
+-- Etapa 2: apagar o marco novo desfaz a mudança. Antes, a recarga é feita à mão: assim o apagamento é provado sozinho (sem a
+-- inclusão ter refeito o km, o ponto já estaria em 10,067 por esta chamada e só o apagamento o devolveria a 10,050).
+select public.fn_perfil_carregar_eixo(id) from _m_eixo where projeto_id = '00000000-0000-0000-0000-00000000c975';
+insert into _tk values ('m_ins_manual', pg_temp.m_linhas('00000000-0000-0000-0000-00000000c975'));
+delete from public.malha_marco where projeto_id = '00000000-0000-0000-0000-00000000c975' and rodovia = 'BR-995' and km = 1.06;
+insert into _tk values ('m_del', pg_temp.m_linhas('00000000-0000-0000-0000-00000000c975'));
+-- Etapa 3: incluir um marco de km 1,15 mil metros ao norte (o eixo passa a ir 1,1 -> 1,15 -> 1,2 por um desvio): o ponto do leste
+-- 500150 fica a ~50 m de qualquer trecho de eixo (limite 30 m). Apagar o marco devolve o eixo.
+insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom, atributos)
+values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c975', 'BR-995', 'BA', 1.15,
+        ST_Transform(ST_SetSRID(ST_MakePoint(500150, 8801000), 31983), 4326), '{"km_snv": 10.15, "trecho_snv": "T1"}');
+insert into _tk values ('m_desvio', pg_temp.m_linhas('00000000-0000-0000-0000-00000000c975'));
+delete from public.malha_marco where projeto_id = '00000000-0000-0000-0000-00000000c975' and rodovia = 'BR-995' and km = 1.15;
+insert into _tk values ('m_desvio_volta', pg_temp.m_linhas('00000000-0000-0000-0000-00000000c975'));
+-- Etapa 4: apagar de uma vez os marcos 1,2 e 1,3 abre um vão de 300 m (1,1 -> 1,4; o limite é 200 m): os três pontos que estavam no
+-- vão (leste 500150, 500250 e 500350) ficam sem trecho de eixo. Incluir os dois marcos de volta refaz os km. As cotas dos dois
+-- marcos saem antes (apagar uma cota já recarregava o perfil desde a 0206): o que se prova aqui é o marco sem cota.
+delete from public.malha_cota where malha_marco_id in (select id from public.malha_marco
+  where projeto_id = '00000000-0000-0000-0000-00000000c975' and rodovia = 'BR-995' and km in (1.2, 1.3));
+delete from public.malha_marco where projeto_id = '00000000-0000-0000-0000-00000000c975' and rodovia = 'BR-995' and km in (1.2, 1.3);
+insert into _tk values ('m_vao', pg_temp.m_linhas('00000000-0000-0000-0000-00000000c975'));
+insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom, atributos)
+select '00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000c975'::uuid, 'BR-995', 'BA', k.km,
+       ST_Transform(ST_SetSRID(ST_MakePoint(500000 + (k.km - 1.0) * 1000, 8800000), 31983), 4326),
+       jsonb_build_object('km_snv', 9 + k.km, 'trecho_snv', 'T1')
+  from (values (1.2), (1.3)) k(km);
+insert into _tk values ('m_vao_volta', pg_temp.m_linhas('00000000-0000-0000-0000-00000000c975'));
+
+-- Etapa 5: uma recarga por comando. Um gatilho de teste conta os comandos `delete` em `eixo_perfil` que apagam linhas de topografia
+-- (a recarga da topografia de um eixo faz um). 5 marcos num `insert` só = 1; 3 `insert` de um marco cada = 3; o `delete` dos 8
+-- marcos num comando só = 1; `insert` que não grava linha = 0.
+create temp table _m_conta (n integer not null);
+insert into _m_conta values (0);
+create function public.g_conta_topo() returns trigger language plpgsql as $$
+begin
+  if exists (select 1 from t_antigas where fonte = 'topografia') then update _m_conta set n = n + 1; end if;
+  return null;
+end $$;
+create trigger g_conta_topo_del after delete on public.eixo_perfil
+  referencing old table as t_antigas for each statement execute function public.g_conta_topo();
+create temp table _m_c1064 (lote integer, um_a_um integer, apagar integer, vazio integer);
+insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom, atributos)
+select '00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000c975'::uuid, 'BR-995', 'BA', k.km,
+       ST_Transform(ST_SetSRID(ST_MakePoint(500000 + (k.km - 1.0) * 1000, 8800000), 31983), 4326),
+       jsonb_build_object('km_snv', 29 + k.km, 'trecho_snv', 'T2')
+  from (values (3.0), (3.1), (3.2), (3.3), (3.4)) k(km);
+insert into _m_c1064 (lote) select n from _m_conta;
+update _m_conta set n = 0;
+insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom, atributos)
+values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c975', 'BR-995', 'BA', 4.0, ST_SetSRID(ST_MakePoint(-45, -10), 4326), '{"km_snv": 40, "trecho_snv": "T3"}');
+insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom, atributos)
+values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c975', 'BR-995', 'BA', 4.1, ST_SetSRID(ST_MakePoint(-44.999, -10), 4326), '{"km_snv": 40.1, "trecho_snv": "T3"}');
+insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom, atributos)
+values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c975', 'BR-995', 'BA', 4.2, ST_SetSRID(ST_MakePoint(-44.998, -10), 4326), '{"km_snv": 40.2, "trecho_snv": "T3"}');
+update _m_c1064 set um_a_um = (select n from _m_conta);
+update _m_conta set n = 0;
+delete from public.malha_marco where projeto_id = '00000000-0000-0000-0000-00000000c975' and rodovia = 'BR-995' and km >= 3.0;
+update _m_c1064 set apagar = (select n from _m_conta);
+update _m_conta set n = 0;
+insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom, atributos)
+select tenant_id, projeto_id, rodovia, uf, km + 10, geom, atributos from public.malha_marco where false;
+update _m_c1064 set vazio = (select n from _m_conta);
+drop trigger g_conta_topo_del on public.eixo_perfil;
+drop function public.g_conta_topo();
+insert into _tk values ('m_linhas5', pg_temp.m_linhas('00000000-0000-0000-0000-00000000c975')),
+  ('m_idsb5', pg_temp.m_ids('00000000-0000-0000-0000-00000000c976', 'malha_cota'));
+
+-- Etapa 6: outro cliente. Incluir um marco na concessão do cliente B (mesma rodovia) não refaz nada da concessão A.
+create temp table _m_c1065 as select pg_temp.m_ids('00000000-0000-0000-0000-00000000c975', 'malha_cota') as a_antes,
+  pg_temp.m_linhas('00000000-0000-0000-0000-00000000c975') as la_antes, pg_temp.m_linhas('00000000-0000-0000-0000-00000000c976') as lb_antes;
+insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom, atributos)
+values ('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-00000000c976', 'BR-995', 'BA', 1.06,
+        ST_Transform(ST_SetSRID(ST_MakePoint(500040, 8800000), 31983), 4326), '{"km_snv": 10.06, "trecho_snv": "T1"}');
+alter table _m_c1065 add column a_depois text, add column la_depois text, add column lb_depois text, add column b_depois text;
+update _m_c1065 set a_depois = pg_temp.m_ids('00000000-0000-0000-0000-00000000c975', 'malha_cota'),
+  la_depois = pg_temp.m_linhas('00000000-0000-0000-0000-00000000c975'), lb_depois = pg_temp.m_linhas('00000000-0000-0000-0000-00000000c976'),
+  b_depois = pg_temp.m_ids('00000000-0000-0000-0000-00000000c976', 'malha_cota');
+
+-- Etapa 7: falha na recarga desfaz a inclusão e o apagamento. Um gatilho de teste recusa (23505) toda linha de topografia gravada.
+-- O marco de km 1,07 (sem cota, em cima do eixo, no km certo: não muda nenhum ponto) é o que se tenta apagar.
+insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom, atributos)
+values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c975', 'BR-995', 'BA', 1.07,
+        ST_Transform(ST_SetSRID(ST_MakePoint(500070, 8800000), 31983), 4326), '{"km_snv": 10.07, "trecho_snv": "T1"}');
+create function public.g_falha_topo() returns trigger language plpgsql as $$
+begin raise exception 'falha de teste na recarga' using errcode = '23505'; end $$;
+create trigger g_falha_topo_ins before insert on public.eixo_perfil
+  for each row when (new.fonte = 'topografia') execute function public.g_falha_topo();
+create temp table _m_c1066 (erro_ins text, n_ins integer, erro_del text, n_del integer, linhas text);
+do $$
+declare v_ins text := 'SEM_ERRO'; v_del text := 'SEM_ERRO';
+begin
+  begin
+    insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom, atributos)
+    values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c975', 'BR-995', 'BA', 1.06,
+            ST_Transform(ST_SetSRID(ST_MakePoint(500040, 8800000), 31983), 4326), '{"km_snv": 10.06, "trecho_snv": "T1"}');
+  exception when unique_violation then v_ins := 'unique_violation'; end;
+  begin
+    delete from public.malha_marco where projeto_id = '00000000-0000-0000-0000-00000000c975' and rodovia = 'BR-995' and km = 1.07;
+  exception when unique_violation then v_del := 'unique_violation'; end;
+  insert into _m_c1066 values (v_ins, pg_temp.m_marcos('00000000-0000-0000-0000-00000000c975', 1.06), v_del,
+    pg_temp.m_marcos('00000000-0000-0000-0000-00000000c975', 1.07), pg_temp.m_linhas('00000000-0000-0000-0000-00000000c975'));
+end $$;
+drop trigger g_falha_topo_ins on public.eixo_perfil;
+drop function public.g_falha_topo();
+
+-- C1060 — incluir um marco (sem cota) entre dois existentes muda o km do ponto de topografia que está ao lado: o ponto do leste
+-- 500050 vai de 10,050 para 10,067; os outros três não mudam; e a recarga refez o perfil das cotas dos marcos (ids novos).
+insert into _test_results
+select 'C1060_marco_incluido_refaz_o_km_da_topografia',
+       case when (select valor from _tk where chave = 'm_linhas0') = '10.050=100.500,10.150=101.000,10.250=102.000,10.350=103.000'
+             and (select valor from _tk where chave = 'm_ins') = '10.067=100.500,10.150=101.000,10.250=102.000,10.350=103.000'
+             and (select valor from _tk where chave = 'm_idsa1') <> (select valor from _tk where chave = 'm_idsa0')
+             and (select valor from _tk where chave = 'm_grav_a') like 'OK:%' then 'PASS' else 'FAIL' end,
+       format('antes=%s depois=%s perfil_dos_marcos_refeito=%s', (select valor from _tk where chave = 'm_linhas0'), (select valor from _tk where chave = 'm_ins'),
+              (select valor from _tk where chave = 'm_idsa1') <> (select valor from _tk where chave = 'm_idsa0'));
+
+-- C1061 — apagar o marco (sem cota) refaz: com o ponto já em 10,067 (recarga à mão), apagar o marco o devolve ao km 10,050
+-- (nenhuma linha apagada, nenhuma marcada).
+insert into _test_results
+select 'C1061_marco_apagado_refaz_o_km_da_topografia',
+       case when (select valor from _tk where chave = 'm_ins_manual') = '10.067=100.500,10.150=101.000,10.250=102.000,10.350=103.000'
+             and (select valor from _tk where chave = 'm_del') = '10.050=100.500,10.150=101.000,10.250=102.000,10.350=103.000' then 'PASS' else 'FAIL' end,
+       format('antes_de_apagar=%s depois_de_apagar=%s', (select valor from _tk where chave = 'm_ins_manual'), (select valor from _tk where chave = 'm_del'));
+
+-- C1062 — incluir um marco que desvia o eixo (km 1,15 a 1 km ao norte) deixa o ponto do leste 500150 a ~50 m do eixo: ele fica
+-- `desatualizado` (!) com o km antigo, sem ser apagado (4 linhas); os outros três não mudam. Apagar o marco devolve o ponto.
+insert into _test_results
+select 'C1062_marco_incluido_que_abre_buraco_marca_desatualizado_sem_apagar',
+       case when (select valor from _tk where chave = 'm_desvio') = '10.050=100.500,10.150=101.000!,10.250=102.000,10.350=103.000'
+             and (select valor from _tk where chave = 'm_desvio_volta') = '10.050=100.500,10.150=101.000,10.250=102.000,10.350=103.000' then 'PASS' else 'FAIL' end,
+       format('com_o_desvio=%s sem_o_desvio=%s', (select valor from _tk where chave = 'm_desvio'), (select valor from _tk where chave = 'm_desvio_volta'));
+
+-- C1063 — apagar dois marcos de uma vez abre um vão de 300 m (acima do limite de 200 m): os três pontos do vão ficam
+-- `desatualizado` (!), com o km antigo, sem apagar nenhum (4 linhas); o ponto fora do vão (10,050) não muda. Incluir os dois marcos
+-- de volta tira a marca.
+insert into _test_results
+select 'C1063_marco_apagado_que_abre_vao_acima_de_200_m_marca_desatualizado',
+       case when (select valor from _tk where chave = 'm_vao') = '10.050=100.500,10.150=101.000!,10.250=102.000!,10.350=103.000!'
+             and (select valor from _tk where chave = 'm_vao_volta') = '10.050=100.500,10.150=101.000,10.250=102.000,10.350=103.000' then 'PASS' else 'FAIL' end,
+       format('com_o_vao=%s marcos_de_volta=%s', (select valor from _tk where chave = 'm_vao'), (select valor from _tk where chave = 'm_vao_volta'));
+
+-- C1064 — inclusão em lote refaz UMA vez: 5 marcos num `insert` = 1 recarga da topografia (3 `insert` de um marco = 3, prova de que o
+-- contador conta); apagar os 8 marcos num `delete` = 1; `insert` que não grava linha = 0.
+insert into _test_results
+select 'C1064_marco_em_lote_refaz_uma_vez_por_comando',
+       case when lote = 1 and um_a_um = 3 and apagar = 1 and vazio = 0
+             and (select valor from _tk where chave = 'm_linhas5') = '10.050=100.500,10.150=101.000,10.250=102.000,10.350=103.000' then 'PASS' else 'FAIL' end,
+       format('insert_de_5_marcos=%s insert_de_1_marco_x3=%s delete_dos_8_marcos=%s insert_sem_linha=%s (esperado 1, 3, 1 e 0)', lote, um_a_um, apagar, vazio)
+  from _m_c1064;
+
+-- C1065 — outro cliente não é afetado: com 8 comandos de marco na concessão A (e as linhas de B intactas), o perfil e a topografia de
+-- B não mudaram (mesmos ids e mesmas linhas); incluir um marco em B refaz o perfil de B (ids novos) e não toca no de A.
+insert into _test_results
+select 'C1065_marco_de_um_cliente_nao_refaz_o_perfil_de_outro',
+       case when (select valor from _tk where chave = 'm_idsb5') = (select valor from _tk where chave = 'm_idsb0')
+             and a_depois = a_antes and la_depois = la_antes
+             and b_depois <> (select valor from _tk where chave = 'm_idsb0')
+             and lb_antes = '10.050=100.500,10.150=101.000,10.250=102.000,10.350=103.000'
+             and lb_depois = '10.067=100.500,10.150=101.000,10.250=102.000,10.350=103.000' then 'PASS' else 'FAIL' end,
+       format('B_intacto_durante_A=%s A_intacto_com_marco_em_B=%s B_refeito=%s linhas_B=%s',
+              (select valor from _tk where chave = 'm_idsb5') = (select valor from _tk where chave = 'm_idsb0'),
+              a_depois = a_antes and la_depois = la_antes, b_depois <> (select valor from _tk where chave = 'm_idsb0'), lb_depois)
+  from _m_c1065;
+
+-- C1066 — falha na recarga desfaz a gravação: com a recarga da topografia recusada (23505), o marco incluído (km 1,06) não fica
+-- (0 marcos) e o marco apagado (km 1,07) continua lá (1 marco); a topografia segue como estava.
+insert into _test_results
+select 'C1066_marco_falha_da_recarga_desfaz_a_inclusao_e_o_apagamento',
+       case when erro_ins = 'unique_violation' and n_ins = 0 and erro_del = 'unique_violation' and n_del = 1
+             and linhas = '10.050=100.500,10.150=101.000,10.250=102.000,10.350=103.000' then 'PASS' else 'FAIL' end,
+       format('inclusao=%s marcos_novos=%s apagamento=%s marcos_de_km_1_07=%s linhas=%s', erro_ins, n_ins, erro_del, n_del, linhas)
+  from _m_c1066;
+
+-- C1067 — a função nova é interna (sem execute para public, anon nem authenticated), tem `search_path` fixo e os dois gatilhos
+-- (insert e delete de `malha_marco`, por comando) existem.
+insert into _test_results
+select 'C1067_marco_funcao_interna_sem_execute_search_path_fixo_e_gatilhos',
+       case when n_exec = 0 and n_public = 0 and n_cfg = 1 and n_trg = 2 then 'PASS' else 'FAIL' end,
+       format('execute_de_fora=%s public=%s search_path_fixo=%s gatilhos=%s', n_exec, n_public, n_cfg, n_trg)
+  from (select
+    (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'fn_malha_marco_recarregar_perfil_ins_del'
+        and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))) as n_exec,
+    (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'fn_malha_marco_recarregar_perfil_ins_del'
+        and exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where a.grantee = 0 and a.privilege_type = 'EXECUTE')) as n_public,
+    (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'fn_malha_marco_recarregar_perfil_ins_del'
+        and p.prosecdef and exists (select 1 from unnest(p.proconfig) c where c like 'search_path=%')) as n_cfg,
+    (select count(*) from pg_trigger t where t.tgrelid = 'public.malha_marco'::regclass and not t.tgisinternal and t.tgenabled = 'O'
+        and t.tgname in ('trg_malha_marco_recarregar_ins', 'trg_malha_marco_recarregar_del')) as n_trg) x;
+
 -- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------

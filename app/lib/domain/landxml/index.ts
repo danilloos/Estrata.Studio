@@ -1,7 +1,9 @@
 export { lerLandXml } from "./ler";
 export { posicaoNaEstaca, amostrarEixo, cotaNaEstaca } from "./geometria";
-export { pontosDeCota, corpoPontos, PASSO_PADRAO_M } from "./topografia";
-export type { PontoCota, OpcoesPontos, ResultadoPontos, ResumoAlinhamentoPontos, CorpoPonto } from "./topografia";
+export { pontosDeCota, pontosDeCotaPorSuperficie, corpoPontos, PASSO_PADRAO_M } from "./topografia";
+export type { PontoCota, OpcoesPontos, OrigemCota, ResultadoPontos, ResumoAlinhamentoPontos, CorpoPonto } from "./topografia";
+export { construirIndice, cotaNoPonto } from "./superficie";
+export type { IndiceSuperficie } from "./superficie";
 export { resumirComparacao, paraCsv } from "./comparar";
 export type { LinhaComparacao, TrechoAcima, ResumoComparacao, ResumoAlinhamento, ResultadoComparacao } from "./comparar";
 export type {

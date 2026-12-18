@@ -78,7 +78,8 @@ describe("PerfilRodovia: terreno de duas fontes", () => {
     montar({ ...BASE, topografia: TOPO, topografiaDesatualizados: 0 });
     const serie = screen.getByTestId("serie-topografia");
     expect(serie.querySelectorAll('[tabindex], [role="button"], button, a')).toHaveLength(0);
-    expect(screen.queryAllByRole("button", { name: /topografia/i })).toHaveLength(0);
+    // g3: o botão "Baixar topografia do trecho (CSV)" passou a existir de propósito; o que não pode existir é botão por ponto.
+    expect(screen.queryAllByRole("button", { name: /^(?!Baixar).*topografia/i })).toHaveLength(0);
   });
 
   it("pontos aguardando recálculo: aviso curto, mesmo sem nenhum ponto válido", () => {

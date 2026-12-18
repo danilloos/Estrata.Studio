@@ -161,7 +161,7 @@ export function PerfilGrafico({
     >
       <title id={idTitulo}>{`Perfil longitudinal do trecho ${trecho}`}</title>
       <desc id={idDesc}>
-        {`Gráfico de linhas. Eixo horizontal: quilômetro SNV, de ${formatDecimal(escala.kmIni, 3)} a ${formatDecimal(escala.kmFim, 3)}. Eixo vertical: cota em metros${semCota ? ", sem dados neste trecho" : `, de ${formatDecimal(escala.cotaIni, 1)} a ${formatDecimal(escala.cotaFim, 1)}`}. Terreno levantado e greide de cada cenário. Os mesmos números estão nas tabelas abaixo.`}
+        {`Gráfico de linhas. Eixo horizontal: quilômetro SNV, de ${formatDecimal(escala.kmIni, 3)} a ${formatDecimal(escala.kmFim, 3)}. Eixo vertical: cota em metros${semCota ? ", sem dados neste trecho" : `, de ${formatDecimal(escala.cotaIni, 1)} a ${formatDecimal(escala.cotaFim, 1)}`}. Terreno levantado e greide de cada cenário.${topografia.length > 0 ? ` Terreno da topografia: ${topografia.length} ${topografia.length === 1 ? "ponto" : "pontos"}.` : ""} Os mesmos números estão nas tabelas abaixo.`}
       </desc>
 
       <g className="text-lichen" fontSize="11" fill="currentColor" aria-hidden>
