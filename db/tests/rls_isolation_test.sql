@@ -23332,6 +23332,221 @@ select 'C1072_pontos_dos_marcos_segue_invoker_com_os_mesmos_grants',
           from pg_proc p
          where p.pronamespace = 'public'::regnamespace and p.proname = 'fn_perfil_pontos_marco' and p.pronargs = 1) x;
 
+-- ============================================================================
+-- Eixo e marcos propostos (0210) — C1073–C1080.
+-- Tabelas ao lado da malha em uso (`eixo_proposta`, `malha_marco_proposta`): nada em uso as lê, o administrador do cliente carrega e apaga
+-- (sem atualizar), os demais só leem. Concessão A7 (c979) e
+-- concessão A8 (c97b), as duas do cliente A, e concessão B3 (c97a) do cliente B. Rodovia BR-998/ZZ sobre a linha do Equador (0,0001 grau
+-- de longitude = cerca de 11,1 m). Marcos em uso: km 1,000 em 0,0000 e km 1,100 em 0,0100. Marcos propostos: km 1,000 em 0,0001,
+-- km 1,020 em 0,0020 e km 1,100 em 0,0099; mais dois que não podem contar, BR-997/ZZ e BR-998/YY, ambos em 0,0000. O usuário `U` é do
+-- cliente A, sem ser administrador, e só pertence à concessão A7.
+-- ============================================================================
+reset role;
+insert into public.projeto (id, tenant_id, nome, codigo) values
+  ('00000000-0000-0000-0000-00000000c979', '00000000-0000-0000-0000-0000000000a1', 'Concessão proposta A7', 'PRPA'),
+  ('00000000-0000-0000-0000-00000000c97b', '00000000-0000-0000-0000-0000000000a1', 'Concessão proposta A8', 'PRPB'),
+  ('00000000-0000-0000-0000-00000000c97a', '00000000-0000-0000-0000-0000000000b2', 'Concessão proposta B3', 'PRPC');
+insert into public.app_user (id, tenant_id, nome, email, is_tenant_admin) values
+  ('00000000-0000-0000-0000-0000000a0e10', '00000000-0000-0000-0000-0000000000a1', 'User U', 'u@pavicycle.test', false);
+insert into public.projeto_membership (user_id, projeto_id, role) values
+  ('00000000-0000-0000-0000-0000000a0e10', '00000000-0000-0000-0000-00000000c979', 'leitor'),
+  ('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-00000000c97a', 'admin');
+
+insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom)
+select v.t, v.p, 'BR-998', 'ZZ', k.km, ST_SetSRID(ST_MakePoint(k.lon, 0), 4326)
+  from (values ('00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000c979'::uuid),
+               ('00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000c97b'::uuid),
+               ('00000000-0000-0000-0000-0000000000b2'::uuid, '00000000-0000-0000-0000-00000000c97a'::uuid)) v(t, p)
+ cross join (values (1.000, 0.0000), (1.100, 0.0100)) k(km, lon);
+
+insert into public.eixo_proposta (id, tenant_id, projeto_id, codigo, rodovia, uf, km_ini, km_fim, geom, origem)
+select ('00000000-0000-0000-0000-00000000e' || right(v.p::text, 3))::uuid, v.t, v.p, 'BR998ZZ-PROP', 'BR-998', 'ZZ', 1.000, 1.100,
+       ST_GeomFromText('LINESTRINGM(0.0001 0 1.000, 0.0099 0 1.100)', 4326), 'arquivo-de-teste'
+  from (values ('00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000c979'::uuid),
+               ('00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000c97b'::uuid),
+               ('00000000-0000-0000-0000-0000000000b2'::uuid, '00000000-0000-0000-0000-00000000c97a'::uuid)) v(t, p);
+
+insert into public.malha_marco_proposta (tenant_id, projeto_id, eixo_proposta_id, rodovia, uf, km, geom)
+select e.tenant_id, e.projeto_id, e.id, k.rod, k.uf, k.km, ST_SetSRID(ST_MakePoint(k.lon, 0), 4326)
+  from public.eixo_proposta e
+ cross join (values ('BR-998', 'ZZ', 1.000, 0.0001), ('BR-998', 'ZZ', 1.020, 0.0020), ('BR-998', 'ZZ', 1.100, 0.0099),
+                    ('BR-997', 'ZZ', 5.000, 0.0000), ('BR-998', 'YY', 6.000, 0.0000)) k(rod, uf, km, lon)
+ where e.projeto_id in ('00000000-0000-0000-0000-00000000c979', '00000000-0000-0000-0000-00000000c97b', '00000000-0000-0000-0000-00000000c97a');
+
+-- Contagem de linhas das duas tabelas de proposta nas três concessões, como o usuário vê: `eixo/marcos` por concessão.
+create function pg_temp.q_conta(p_user uuid, p_proj uuid) returns text language sql as $$
+  select pg_temp.g_run(p_user, format($q$select (select count(*) from public.eixo_proposta where projeto_id = %L) || '/'
+      || (select count(*) from public.malha_marco_proposta where projeto_id = %L)$q$, p_proj, p_proj))
+$$;
+grant execute on function pg_temp.q_conta(uuid, uuid) to authenticated;
+-- Linhas da comparação como o usuário vê: `km_atual>km_novo@afastamento;...` ou VAZIO.
+create function pg_temp.q_comparar(p_user uuid, p_proj uuid) returns text language sql as $$
+  select pg_temp.g_run(p_user, format($q$select coalesce(string_agg(c.km_atual::text || '>' || c.km_novo::text || '@' || c.afastamento_m::text, ';'
+        order by c.km_atual), 'VAZIO') from public.eixo_proposta_comparar(%L::uuid) c$q$, p_proj))
+$$;
+grant execute on function pg_temp.q_comparar(uuid, uuid) to authenticated;
+create temp table _tq (chave text primary key, valor text);
+grant all on _tq to authenticated;
+
+set local role authenticated;
+insert into _tq values
+  ('a_em_a7', pg_temp.q_conta('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-00000000c979')),
+  ('a_em_a8', pg_temp.q_conta('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-00000000c97b')),
+  ('a_em_b3', pg_temp.q_conta('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-00000000c97a')),
+  ('b_em_b3', pg_temp.q_conta('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-00000000c97a')),
+  ('b_em_a7', pg_temp.q_conta('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-00000000c979')),
+  ('b_em_a8', pg_temp.q_conta('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-00000000c97b')),
+  ('u_em_a7', pg_temp.q_conta('00000000-0000-0000-0000-0000000a0e10', '00000000-0000-0000-0000-00000000c979')),
+  ('u_em_a8', pg_temp.q_conta('00000000-0000-0000-0000-0000000a0e10', '00000000-0000-0000-0000-00000000c97b')),
+  ('cmp_a_a7', pg_temp.q_comparar('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-00000000c979')),
+  ('cmp_b_b3', pg_temp.q_comparar('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-00000000c97a')),
+  ('cmp_b_a7', pg_temp.q_comparar('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-00000000c979')),
+  ('cmp_u_a7', pg_temp.q_comparar('00000000-0000-0000-0000-0000000a0e10', '00000000-0000-0000-0000-00000000c979')),
+  ('cmp_u_a8', pg_temp.q_comparar('00000000-0000-0000-0000-0000000a0e10', '00000000-0000-0000-0000-00000000c97b'));
+-- escrita (uma instrução por vez, na ordem): o administrador do cliente A carrega e apaga na A7 (eixo 'NOVO' e marco km 9, que somem no fim);
+-- U (não administrador, leitor da A7) e B (administrador de outro cliente) são barrados.
+insert into _tq values
+  ('w_a_ins_eixo', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$insert into public.eixo_proposta (tenant_id, projeto_id, codigo, geom, origem)
+      values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c979', 'NOVO', ST_GeomFromText('LINESTRINGM(0 0 0, 1 1 1)', 4326), 'x') returning 'x'$q$));
+insert into _tq values
+  ('w_a_ins_marco', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$insert into public.malha_marco_proposta (tenant_id, projeto_id, eixo_proposta_id, rodovia, uf, km, geom)
+      select tenant_id, projeto_id, id, 'BR-998', 'ZZ', 9, ST_SetSRID(ST_MakePoint(0, 0), 4326) from public.eixo_proposta
+       where projeto_id = '00000000-0000-0000-0000-00000000c979' and codigo = 'NOVO' returning 'x'$q$)),
+  ('w_a_cont_depois', pg_temp.q_conta('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-00000000c979')),
+  ('w_a_upd_eixo', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$update public.eixo_proposta set origem = 'y' returning 'x'$q$)),
+  ('w_a_upd_marco', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$update public.malha_marco_proposta set km = 9 returning 'x'$q$)),
+  ('w_u_ins_eixo', pg_temp.g_run('00000000-0000-0000-0000-0000000a0e10', $q$insert into public.eixo_proposta (tenant_id, projeto_id, codigo, geom, origem)
+      values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c979', 'U', ST_GeomFromText('LINESTRINGM(0 0 0, 1 1 1)', 4326), 'x') returning 'x'$q$)),
+  ('w_u_ins_marco', pg_temp.g_run('00000000-0000-0000-0000-0000000a0e10', $q$insert into public.malha_marco_proposta (tenant_id, projeto_id, eixo_proposta_id, rodovia, uf, km, geom)
+      values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c979', '00000000-0000-0000-0000-00000000e979', 'BR-998', 'ZZ', 8,
+              ST_SetSRID(ST_MakePoint(0, 0), 4326)) returning 'x'$q$)),
+  ('w_u_del_eixo', pg_temp.g_run('00000000-0000-0000-0000-0000000a0e10', $q$with d as (delete from public.eixo_proposta returning 1) select count(*)::text from d$q$)),
+  ('w_u_del_marco', pg_temp.g_run('00000000-0000-0000-0000-0000000a0e10', $q$with d as (delete from public.malha_marco_proposta returning 1) select count(*)::text from d$q$)),
+  ('w_b_ins_eixo', pg_temp.g_run('00000000-0000-0000-0000-0000000b0200', $q$insert into public.eixo_proposta (tenant_id, projeto_id, codigo, geom, origem)
+      values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c979', 'B', ST_GeomFromText('LINESTRINGM(0 0 0, 1 1 1)', 4326), 'x') returning 'x'$q$)),
+  ('w_b_ins_eixo_t', pg_temp.g_run('00000000-0000-0000-0000-0000000b0200', $q$insert into public.eixo_proposta (tenant_id, projeto_id, codigo, geom, origem)
+      values ('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-00000000c979', 'B', ST_GeomFromText('LINESTRINGM(0 0 0, 1 1 1)', 4326), 'x') returning 'x'$q$)),
+  ('w_b_ins_marco', pg_temp.g_run('00000000-0000-0000-0000-0000000b0200', $q$insert into public.malha_marco_proposta (tenant_id, projeto_id, eixo_proposta_id, rodovia, uf, km, geom)
+      values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c979', '00000000-0000-0000-0000-00000000e979', 'BR-998', 'ZZ', 7,
+              ST_SetSRID(ST_MakePoint(0, 0), 4326)) returning 'x'$q$)),
+  ('w_b_del_eixo', pg_temp.g_run('00000000-0000-0000-0000-0000000b0200', $q$with d as (delete from public.eixo_proposta where projeto_id = '00000000-0000-0000-0000-00000000c979'
+      returning 1) select count(*)::text from d$q$)),
+  ('w_a_del_marco', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$with d as (delete from public.malha_marco_proposta where km = 9 returning 1) select count(*)::text from d$q$)),
+  ('w_a_del_eixo', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$with d as (delete from public.eixo_proposta where codigo = 'NOVO' returning 1) select count(*)::text from d$q$)),
+  ('w_a_cont_fim', pg_temp.q_conta('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-00000000c979'));
+reset role;
+
+-- C1073 — outro cliente: B não vê nada de A (zero linhas nas duas tabelas, nas duas concessões de A) e vê as suas (1 eixo, 5 marcos);
+-- A, administrador do cliente A, não vê a de B.
+insert into _test_results
+select 'C1073_proposta_de_outro_cliente_nao_aparece',
+       case when b_em_a7 = 'OK:0/0' and b_em_a8 = 'OK:0/0' and b_em_b3 = 'OK:1/5' and a_em_b3 = 'OK:0/0' and a_em_a7 = 'OK:1/5' then 'PASS' else 'FAIL' end,
+       format('B_em_A7=%s B_em_A8=%s B_em_B3=%s A_em_B3=%s A_em_A7=%s', b_em_a7, b_em_a8, b_em_b3, a_em_b3, a_em_a7)
+  from (select (select valor from _tq where chave = 'b_em_a7') as b_em_a7, (select valor from _tq where chave = 'b_em_a8') as b_em_a8,
+               (select valor from _tq where chave = 'b_em_b3') as b_em_b3, (select valor from _tq where chave = 'a_em_b3') as a_em_b3,
+               (select valor from _tq where chave = 'a_em_a7') as a_em_a7) x;
+
+-- C1074 — mesmo cliente, sem a concessão: U (não administrador, só na A7) vê a A7 e não vê nada da A8; o administrador vê as duas.
+insert into _test_results
+select 'C1074_proposta_de_concessao_sem_acesso_nao_aparece',
+       case when u_em_a7 = 'OK:1/5' and u_em_a8 = 'OK:0/0' and a_em_a8 = 'OK:1/5' then 'PASS' else 'FAIL' end,
+       format('U_em_A7=%s U_em_A8=%s A_em_A8=%s', u_em_a7, u_em_a8, a_em_a8)
+  from (select (select valor from _tq where chave = 'u_em_a7') as u_em_a7, (select valor from _tq where chave = 'u_em_a8') as u_em_a8,
+               (select valor from _tq where chave = 'a_em_a8') as a_em_a8) x;
+
+-- C1075 — o administrador do cliente carrega e apaga na própria concessão: insere o eixo e o marco (a contagem da A7 vai de 1/5 a 2/6),
+-- apaga o marco e o eixo (1 linha cada) e a contagem volta a 1/5.
+insert into _test_results
+select 'C1075_proposta_admin_do_cliente_insere_e_apaga',
+       case when ins_e = 'OK:x' and ins_m = 'OK:x' and depois = 'OK:2/6' and del_m = 'OK:1' and del_e = 'OK:1' and fim = 'OK:1/5' then 'PASS' else 'FAIL' end,
+       format('ins_eixo=%s ins_marco=%s depois=%s del_marco=%s del_eixo=%s fim=%s', ins_e, ins_m, depois, del_m, del_e, fim)
+  from (select (select valor from _tq where chave = 'w_a_ins_eixo') as ins_e, (select valor from _tq where chave = 'w_a_ins_marco') as ins_m,
+               (select valor from _tq where chave = 'w_a_cont_depois') as depois, (select valor from _tq where chave = 'w_a_del_marco') as del_m,
+               (select valor from _tq where chave = 'w_a_del_eixo') as del_e, (select valor from _tq where chave = 'w_a_cont_fim') as fim) x;
+
+-- C1079 — quem não é o administrador da concessão não grava: nem o administrador atualiza (42501 nas duas tabelas); U (não administrador,
+-- leitor da A7) não insere (42501) e apaga zero linhas; B (administrador de outro cliente) não insere para a concessão do A (42501, com o
+-- tenant do A e com o próprio) e apaga zero linhas.
+insert into _test_results
+select 'C1079_proposta_so_o_administrador_da_concessao_grava',
+       case when upd_e like 'ERRO:42501%' and upd_m like 'ERRO:42501%' and u_ie like 'ERRO:42501%' and u_im like 'ERRO:42501%' and u_de = 'OK:0' and u_dm = 'OK:0'
+             and b_ie like 'ERRO:42501%' and b_iet like 'ERRO:42501%' and b_im like 'ERRO:42501%' and b_de = 'OK:0' then 'PASS' else 'FAIL' end,
+       format('upd_eixo=%s upd_marco=%s U_ins_eixo=%s U_ins_marco=%s U_del_eixo=%s U_del_marco=%s B_ins_eixo=%s B_ins_eixo_tenant_b=%s B_ins_marco=%s B_del_eixo=%s',
+              left(upd_e, 11), left(upd_m, 11), left(u_ie, 11), left(u_im, 11), u_de, u_dm, left(b_ie, 11), left(b_iet, 11), left(b_im, 11), b_de)
+  from (select (select valor from _tq where chave = 'w_a_upd_eixo') as upd_e, (select valor from _tq where chave = 'w_a_upd_marco') as upd_m,
+               (select valor from _tq where chave = 'w_u_ins_eixo') as u_ie, (select valor from _tq where chave = 'w_u_ins_marco') as u_im,
+               (select valor from _tq where chave = 'w_u_del_eixo') as u_de, (select valor from _tq where chave = 'w_u_del_marco') as u_dm,
+               (select valor from _tq where chave = 'w_b_ins_eixo') as b_ie, (select valor from _tq where chave = 'w_b_ins_eixo_t') as b_iet,
+               (select valor from _tq where chave = 'w_b_ins_marco') as b_im, (select valor from _tq where chave = 'w_b_del_eixo') as b_de) x;
+
+-- C1080 — as regras no catálogo: `anon` não tem nada; `authenticated` tem select, insert e delete e não tem update; cada tabela tem as
+-- policies permissivas `_insert` e `_delete` (e nenhuma de update) e a trava de leitor: insert e delete restritivas por
+-- `pode_escrever_projeto_ids()`, update restritiva com `false`.
+insert into _test_results
+select 'C1080_proposta_grants_e_policies_do_acesso_de_escrita',
+       case when not anon_tem and auth_ok and not auth_upd and permissivas = 4 and permissiva_upd = 0 and trava_ins_del = 4 and trava_upd = 2 then 'PASS' else 'FAIL' end,
+       format('anon_tem=%s auth_select_insert_delete=%s auth_update=%s permissivas_ins_del=%s permissivas_upd=%s trava_ins_del=%s trava_upd=%s',
+              anon_tem, auth_ok, auth_upd, permissivas, permissiva_upd, trava_ins_del, trava_upd)
+  from (select bool_or(has_table_privilege('anon', t, 'select') or has_table_privilege('anon', t, 'insert')
+                       or has_table_privilege('anon', t, 'update') or has_table_privilege('anon', t, 'delete')) as anon_tem,
+               bool_and(has_table_privilege('authenticated', t, 'select') and has_table_privilege('authenticated', t, 'insert')
+                        and has_table_privilege('authenticated', t, 'delete')) as auth_ok,
+               bool_or(has_table_privilege('authenticated', t, 'update')) as auth_upd,
+               (select count(*) from pg_policies p where p.schemaname = 'public' and p.tablename = any (array['eixo_proposta', 'malha_marco_proposta'])
+                   and p.permissive = 'PERMISSIVE' and p.cmd in ('INSERT', 'DELETE') and p.policyname in (p.tablename || '_insert', p.tablename || '_delete')) as permissivas,
+               (select count(*) from pg_policies p where p.schemaname = 'public' and p.tablename = any (array['eixo_proposta', 'malha_marco_proposta'])
+                   and p.permissive = 'PERMISSIVE' and p.cmd in ('UPDATE', 'ALL')) as permissiva_upd,
+               (select count(*) from pg_policies p where p.schemaname = 'public' and p.tablename = any (array['eixo_proposta', 'malha_marco_proposta'])
+                   and p.permissive = 'RESTRICTIVE' and p.policyname in ('leitor_sem_escrita_ins', 'leitor_sem_escrita_del')
+                   and coalesce(p.qual, p.with_check) like '%pode_escrever_projeto_ids%') as trava_ins_del,
+               (select count(*) from pg_policies p where p.schemaname = 'public' and p.tablename = any (array['eixo_proposta', 'malha_marco_proposta'])
+                   and p.permissive = 'RESTRICTIVE' and p.policyname = 'leitor_sem_escrita_upd' and p.qual = 'false' and p.with_check = 'false') as trava_upd
+          from unnest(array['public.eixo_proposta', 'public.malha_marco_proposta']) t) x;
+
+-- C1076 — a comparação: na A7 cada marco em uso acha o marco proposto mais próximo da mesma rodovia e UF (km 1,000 acha o 1,000 e o
+-- km 1,100 acha o 1,100, a cerca de 11,1 m; os de BR-997 e de BR-998/YY, que estariam a 0 m, não contam); o administrador e U veem as
+-- mesmas duas linhas; B na A7 não vê nada; B na sua B3 vê as suas; U na A8 (sem acesso) não vê nada.
+insert into _test_results
+select 'C1076_comparar_acha_o_marco_proposto_mais_proximo_so_da_propria_concessao',
+       case when a = 'OK:1.000>1.000@11.1;1.100>1.100@11.1' and u = a and b_a7 = 'OK:VAZIO' and b_b3 = a and u_a8 = 'OK:VAZIO' then 'PASS' else 'FAIL' end,
+       format('A_na_A7=%s U_na_A7=%s B_na_A7=%s B_na_B3=%s U_na_A8=%s', a, u, b_a7, b_b3, u_a8)
+  from (select (select valor from _tq where chave = 'cmp_a_a7') as a, (select valor from _tq where chave = 'cmp_u_a7') as u,
+               (select valor from _tq where chave = 'cmp_b_a7') as b_a7, (select valor from _tq where chave = 'cmp_b_b3') as b_b3,
+               (select valor from _tq where chave = 'cmp_u_a8') as u_a8) x;
+
+-- C1077 — a função é `security invoker` (a RLS decide), `stable`, com `search_path` fixo em public, execute só para authenticated
+-- (nada para public nem anon), uma função com esse nome e um parâmetro.
+insert into _test_results
+select 'C1077_comparar_e_invoker_com_execute_so_para_authenticated',
+       case when n = 1 and invoker = 1 and estavel = 1 and cfg = 1 and exec_auth = 1 and exec_anon = 0 and exec_public = 0 then 'PASS' else 'FAIL' end,
+       format('funcoes=%s invoker=%s estavel=%s search_path_fixo=%s authenticated=%s anon=%s public=%s', n, invoker, estavel, cfg, exec_auth, exec_anon, exec_public)
+  from (select count(*) as n,
+               count(*) filter (where not p.prosecdef) as invoker,
+               count(*) filter (where p.provolatile = 's') as estavel,
+               count(*) filter (where p.proconfig = array['search_path=public']) as cfg,
+               count(*) filter (where has_function_privilege('authenticated', p.oid, 'execute')) as exec_auth,
+               count(*) filter (where has_function_privilege('anon', p.oid, 'execute')) as exec_anon,
+               count(*) filter (where exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+                                              where a.grantee = 0 and a.privilege_type = 'EXECUTE')) as exec_public
+          from pg_proc p
+         where p.pronamespace = 'public'::regnamespace and p.proname = 'eixo_proposta_comparar' and p.pronargs = 1) x;
+
+-- C1078 — nada em uso lê a proposta: gravar eixo e marcos propostos (já feito acima, 3 eixos e 15 marcos) e mais um marco proposto, e
+-- apagá-lo, não muda o número de linhas de `eixo`, `eixo_perfil` e `malha_marco`, e nenhum marco da malha em uso ganha ou perde linha.
+create temp table _q_antes as
+select (select count(*) from public.eixo) as eixo, (select count(*) from public.eixo_perfil) as perfil, (select count(*) from public.malha_marco) as marco;
+insert into public.malha_marco_proposta (tenant_id, projeto_id, eixo_proposta_id, rodovia, uf, km, geom)
+select tenant_id, projeto_id, id, 'BR-998', 'ZZ', 1.040, ST_SetSRID(ST_MakePoint(0.0040, 0), 4326)
+  from public.eixo_proposta where projeto_id = '00000000-0000-0000-0000-00000000c979';
+delete from public.malha_marco_proposta where km = 1.040;
+insert into _test_results
+select 'C1078_gravar_proposta_nao_mexe_na_malha_em_uso',
+       case when a.eixo = d.eixo and a.perfil = d.perfil and a.marco = d.marco
+             and (select count(*) from public.malha_marco_proposta) = 15 and (select count(*) from public.eixo_proposta) = 3 then 'PASS' else 'FAIL' end,
+       format('eixo=%s>%s eixo_perfil=%s>%s malha_marco=%s>%s', a.eixo, d.eixo, a.perfil, d.perfil, a.marco, d.marco)
+  from _q_antes a,
+       (select (select count(*) from public.eixo) as eixo, (select count(*) from public.eixo_perfil) as perfil, (select count(*) from public.malha_marco) as marco) d;
+
 -- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------
