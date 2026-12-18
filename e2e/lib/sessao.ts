@@ -62,9 +62,18 @@ export async function entrar(browser: Browser, email: string, senha = SENHA): Pr
  * de rede no meio da carga, o que acontece em servidor compartilhado e não diz nada sobre o aplicativo).
  */
 export async function irPara(page: Page, caminho: string): Promise<void> {
-  await expect(async () => {
-    await page.goto(caminho);
-  }).toPass({ timeout: 60_000, intervals: [500, 1000, 2000] });
+  const fim = Date.now() + 60_000;
+  for (let pausa = 500; ; pausa = Math.min(pausa * 2, 2000)) {
+    // Página já fechada (navegador caiu ou contexto fechado): repetir não adianta, só gasta 60 s e esconde a causa.
+    if (page.isClosed()) throw new Error(`A página já estava fechada ao abrir ${caminho} (o navegador ou o contexto caiu antes).`);
+    try {
+      await page.goto(caminho);
+      return;
+    } catch (e) {
+      if (Date.now() + pausa >= fim) throw e;
+      await new Promise((r) => setTimeout(r, pausa));
+    }
+  }
 }
 
 /**
