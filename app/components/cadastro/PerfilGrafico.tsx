@@ -2,6 +2,7 @@
 
 import { DIST_MAX_PERFIL_KM } from "@/lib/domain/cadastro/greide";
 import { passosDoEixo, projetar, type Escala } from "@/lib/domain/cadastro/perfil_desenho";
+import { cortarTerrenoPorObras, type ObraDeArte } from "@/lib/domain/cadastro/perfil_obras";
 import { formatDecimal, formatDecimalAte } from "@/lib/domain/format";
 import type { PontoGreide, PontoTerreno } from "@/lib/cadastro/greide/schema";
 import { CENARIOS, CENARIO_ROTULO, type Cenario } from "@/lib/cadastro/status";
@@ -67,9 +68,14 @@ export interface PerfilGraficoProps {
   /** Liga e desliga cada linha de terreno. Padrão: ligadas. */
   mostrarMarcos?: boolean;
   mostrarTopografia?: boolean;
+  /** Obras de arte do trecho: no intervalo de cada uma a linha do terreno é interrompida e entra uma barra com o nome. Padrão: nenhuma. */
+  obras?: ObraDeArte[];
 }
 
 const R = 4.5;
+const ALTURA_BARRA = 18;
+/** Largura mínima da barra para caber o nome (12 px de fonte, ~7 px por letra); abaixo disso fica só a barra. */
+const LARGURA_POR_LETRA = 7;
 
 function Marcador({ forma, x, y }: { forma: "circulo" | "quadrado" | "losango"; x: number; y: number }) {
   if (forma === "circulo") return <circle cx={x} cy={y} r={R} />;
@@ -115,16 +121,17 @@ function segmentosDoTerreno(terreno: PontoTerreno[]): PontoTerreno[][] {
   return out;
 }
 
-function LinhaTerreno({ id, fonte, pontos, pt }: {
+function LinhaTerreno({ id, fonte, pontos, pt, obras }: {
   id: string;
   fonte: keyof typeof ESTILO_TERRENO;
   pontos: PontoTerreno[];
   pt: (km: number, cota: number) => { x: number; y: number };
+  obras: ObraDeArte[];
 }) {
   const e = ESTILO_TERRENO[fonte];
   return (
     <g data-testid={id} className={e.cor} fill="none" stroke="currentColor" strokeWidth={e.largura} strokeDasharray={e.traco}>
-      {segmentosDoTerreno(pontos).map((seg, i) => (
+      {cortarTerrenoPorObras(pontos, obras).segmentos.flatMap(segmentosDoTerreno).map((seg, i) => (
         <polyline key={i} points={seg.map((p) => `${pt(p.km, p.cota).x},${pt(p.km, p.cota).y}`).join(" ")} />
       ))}
     </g>
@@ -143,6 +150,7 @@ export function PerfilGrafico({
   topografia = [],
   mostrarMarcos = true,
   mostrarTopografia = true,
+  obras = [],
 }: PerfilGraficoProps) {
   const { margem, plotLargura, plotAltura } = escala;
   const xs = passosDoEixo(escala.kmIni, escala.kmFim, 8);
@@ -195,10 +203,47 @@ export function PerfilGrafico({
         </text>
       </g>
 
-      {mostrarMarcos && terreno.length > 0 && <LinhaTerreno id="serie-terreno" fonte="marcos" pontos={terreno} pt={pt} />}
-      {mostrarTopografia && topografia.length > 0 && (
-        <LinhaTerreno id="serie-topografia" fonte="topografia" pontos={topografia} pt={pt} />
+      {mostrarMarcos && terreno.length > 0 && (
+        <LinhaTerreno id="serie-terreno" fonte="marcos" pontos={terreno} pt={pt} obras={obras} />
       )}
+      {mostrarTopografia && topografia.length > 0 && (
+        <LinhaTerreno id="serie-topografia" fonte="topografia" pontos={topografia} pt={pt} obras={obras} />
+      )}
+
+      {obras.map((o, i) => {
+        const x1 = pt(o.kmInicial, escala.cotaIni).x;
+        const x2 = pt(o.kmFinal, escala.cotaIni).x;
+        const largura = Math.max(x2 - x1, 2);
+        const rotulo = `${o.tipo}: ${o.nome}, km ${formatDecimal(o.kmInicial, 3)} a ${formatDecimal(o.kmFinal, 3)}. Terreno interrompido.`;
+        const cabeNome = largura >= o.nome.length * LARGURA_POR_LETRA + 8;
+        return (
+          <g key={i} data-testid={`barra-obra-${i}`} className="text-forest-ink" role="img" aria-label={rotulo}>
+            <title>{rotulo}</title>
+            <rect
+              x={x1}
+              y={margem.topo}
+              width={largura}
+              height={ALTURA_BARRA}
+              fill="currentColor"
+              fillOpacity="0.15"
+              stroke="currentColor"
+              strokeWidth="1.5"
+            />
+            {cabeNome && (
+              <text
+                x={x1 + largura / 2}
+                y={margem.topo + ALTURA_BARRA / 2 + 4}
+                textAnchor="middle"
+                fontSize="12"
+                fill="currentColor"
+                aria-hidden
+              >
+                {o.nome}
+              </text>
+            )}
+          </g>
+        );
+      })}
 
       {CENARIOS.map((c) => {
         const pontos = greide[c];
