@@ -9,6 +9,9 @@
  *     --justificativa "Carga da topografia do projeto" --referencia "tracado.xml sha256:…" \
  *     --datum "SIRGAS 2000" --data-levantamento 2026-01-15 --saida ./saida [--dry-run]
  *
+ * Em duas etapas (arquivos num servidor sem banco): `--extrair <pontos.json>` (sem banco) e depois `--pontos <pontos.json>` (com banco).
+ * Se mais de --max-fora % (padrão 5) dos pontos forem recusados pelo banco, não grava (código 3). Ver o texto de uso do comando.
+ *
  * Sem --dry-run, SUBSTITUI a topografia do eixo (a carga do eixo vai num lote só, todos os alinhamentos juntos).
  * A conexão é SÓ a de TOPOGRAFIA_DATABASE_URL (dono do banco); nada aponta para produção por padrão. A lógica está em
  * `topografia-comando.ts`; o modo de agir em nome do administrador, em `topografia-banco.ts`.

@@ -35,7 +35,7 @@ describe("lerSuperficieEmFluxo", () => {
     expect(r.pontosLidos).toBe(5);
     expect(r.facesLidas).toBe(3);
     expect(r.triangulos).toHaveLength(27);
-    expect(r.triangulos.slice(0, 9)).toEqual([1000, 500, z(1000, 500), 1000, 520, z(1000, 520), 1020, 500, z(1020, 500)]);
+    expect(Array.from(r.triangulos.slice(0, 9))).toEqual([1000, 500, z(1000, 500), 1000, 520, z(1000, 520), 1020, 500, z(1020, 500)]);
   });
 
   it("dá o mesmo resultado com o XML partido em pedaços de qualquer tamanho (no meio de tag e de número)", async () => {
@@ -59,7 +59,7 @@ describe("lerSuperficieEmFluxo", () => {
       yield texto.slice(corte2);
     }
     const r = await lerSuperficieEmFluxo(g(), tudo);
-    expect(r.triangulos.slice(0, 3)).toEqual([1000.125, 500.5, z(1000.125, 500.5)]);
+    expect(Array.from(r.triangulos.slice(0, 3))).toEqual([1000.125, 500.5, z(1000.125, 500.5)]);
   });
 
   it("aceita Buffer com caractere multibyte partido entre pedaços", async () => {
@@ -121,7 +121,7 @@ describe("lerSuperficieEmFluxo", () => {
     const r = await lerSuperficieEmFluxo(pedacos("<LandXML><Alignments/></LandXML>", 5), tudo);
     expect(r.pontosLidos).toBe(0);
     expect(r.facesLidas).toBe(0);
-    expect(r.triangulos).toEqual([]);
+    expect(r.triangulos).toHaveLength(0);
   });
 
   it("recusa texto sem fim de tag que cresce sem limite", async () => {

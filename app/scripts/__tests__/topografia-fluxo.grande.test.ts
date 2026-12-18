@@ -7,11 +7,14 @@ import { describe, expect, it } from "vitest";
 import { construirIndice, cotaNoPonto } from "@/lib/domain/landxml";
 import { criarFiltroFaixa, lerSuperficieEmFluxo } from "../topografia-fluxo";
 
-// Medida de memória e tempo com superfície fictícia de ~200 MB. Pesado: só roda com TOPOGRAFIA_TESTE_GRANDE=1
-// (o arquivo é criado numa pasta temporária e apagado no fim; nunca vai para o repositório).
+// Medida de memória e tempo com VÁRIAS superfícies fictícias grandes, lidas uma por vez (como o comando faz): o pico de
+// memória não pode crescer com o número de arquivos. Pesado: só roda com TOPOGRAFIA_TESTE_GRANDE=1 (os arquivos são
+// criados numa pasta temporária e apagados no fim; nunca vão para o repositório).
+// TOPOGRAFIA_TESTE_GRANDE_LADO (pontos por lado, padrão 548 → ~300 mil pontos por arquivo) e TOPOGRAFIA_TESTE_GRANDE_ARQUIVOS (padrão 6).
 const rodar = process.env.TOPOGRAFIA_TESTE_GRANDE === "1";
 const MB = 1024 * 1024;
-const LADO = Number(process.env.TOPOGRAFIA_TESTE_GRANDE_LADO ?? 1310); // 1310 x 1310 pontos ≈ 200 MB
+const LADO = Number(process.env.TOPOGRAFIA_TESTE_GRANDE_LADO ?? 548);
+const ARQUIVOS = Number(process.env.TOPOGRAFIA_TESTE_GRANDE_ARQUIVOS ?? 6);
 const PASSO = 5; // m
 const N0 = 8_000_000;
 const E0 = 300_000;
@@ -55,60 +58,61 @@ async function gerar(caminho: string): Promise<void> {
 }
 
 describe.skipIf(!rodar)("superfície grande em fluxo", () => {
-  it("lê ~200 MB com memória limitada e guarda só a faixa do eixo", async () => {
+  it("lê várias superfícies grandes, uma por vez, e o pico de memória não cresce com o número de arquivos", async () => {
     const pasta = await mkdtemp(join(tmpdir(), "topografia-grande-"));
-    const arquivo = join(pasta, "superficie-ficticia.xml");
     try {
-      const t0 = Date.now();
-      await gerar(arquivo);
-      const tamanho = (await stat(arquivo)).size;
-      const tGerar = (Date.now() - t0) / 1000;
+      const arquivos: string[] = [];
+      let tamanhoTotal = 0;
+      for (let i = 0; i < ARQUIVOS; i++) {
+        const a = join(pasta, `superficie-ficticia-${i + 1}.xml`);
+        await gerar(a);
+        tamanhoTotal += (await stat(a)).size;
+        arquivos.push(a);
+      }
 
-      // Eixo: diagonal de ~5,5 km pelo meio da malha.
+      // Eixo: diagonal pelo meio da malha. Todos os arquivos cobrem o mesmo corredor (pior caso: nenhum é pulado).
       const lado = (LADO - 1) * PASSO;
-      const eixo = Array.from({ length: 551 }, (_, k) => ({ n: N0 + 400 + k * 10, e: E0 + 400 + k * 10 }));
+      const nPontosEixo = Math.floor((lado - 800) / 10);
+      const eixo = Array.from({ length: nPontosEixo }, (_, k) => ({ n: N0 + 400 + k * 10, e: E0 + 400 + k * 10 }));
       const dentro = criarFiltroFaixa([eixo], 60);
 
       global.gc?.();
       const base = process.memoryUsage();
-      let picoRss = base.rss;
-      let picoHeap = base.heapUsed;
+      let pico = base.rss;
       const timer = setInterval(() => {
-        const m = process.memoryUsage();
-        picoRss = Math.max(picoRss, m.rss);
-        picoHeap = Math.max(picoHeap, m.heapUsed);
+        pico = Math.max(pico, process.memoryUsage().rss);
       }, 25);
-      const t1 = Date.now();
-      const r = await lerSuperficieEmFluxo(createReadStream(arquivo, { highWaterMark: 1 << 20 }), dentro);
-      const tLer = (Date.now() - t1) / 1000;
+      const porArquivo: { arquivoMB: number; leituraS: number; triangulos: number; picoAcumuladoMB: number }[] = [];
+      const alvo = { n: eixo[10].n + 3.3, e: eixo[10].e + 1.7 };
+      const t0 = Date.now();
+      for (const a of arquivos) {
+        const t1 = Date.now();
+        const r = await lerSuperficieEmFluxo(createReadStream(a, { highWaterMark: 1 << 20 }), dentro);
+        const idx = construirIndice(r.triangulos);
+        expect(cotaNoPonto(idx, alvo.n, alvo.e)).toBeCloseTo(z(alvo.n, alvo.e), 4);
+        expect(r.pontosLidos).toBe(LADO * LADO);
+        porArquivo.push({
+          arquivoMB: +((await stat(a)).size / MB).toFixed(1),
+          leituraS: +((Date.now() - t1) / 1000).toFixed(1),
+          triangulos: r.facesGuardadas,
+          picoAcumuladoMB: +((pico - base.rss) / MB).toFixed(0),
+        });
+        // r e idx saem de escopo aqui, antes do próximo arquivo.
+      }
       clearInterval(timer);
 
-      const idx = construirIndice(r.triangulos);
-      const alvo = { n: eixo[100].n + 3.3, e: eixo[100].e + 1.7 };
-      expect(cotaNoPonto(idx, alvo.n, alvo.e)).toBeCloseTo(z(alvo.n, alvo.e), 4);
-
-      const linha = {
-        arquivoMB: +(tamanho / MB).toFixed(1),
-        ladoM: lado,
-        geracaoS: +tGerar.toFixed(1),
-        leituraS: +tLer.toFixed(1),
-        mbPorS: +(tamanho / MB / tLer).toFixed(1),
-        pontosLidos: r.pontosLidos,
-        pontosGuardados: r.pontosGuardados,
-        facesLidas: r.facesLidas,
-        triangulosGuardados: r.facesGuardadas,
-        rssBaseMB: +(base.rss / MB).toFixed(0),
-        rssPicoMB: +(picoRss / MB).toFixed(0),
-        rssAcrescimoMB: +((picoRss - base.rss) / MB).toFixed(0),
-        heapAcrescimoMB: +((picoHeap - base.heapUsed) / MB).toFixed(0),
-      };
-      console.log(`MEDIDA-FLUXO ${JSON.stringify(linha)}`);
-
-      expect(tamanho).toBeGreaterThan(150 * MB);
-      expect(r.pontosLidos).toBe(LADO * LADO);
-      expect(r.pontosGuardados).toBeLessThan(LADO * LADO * 0.1);
-      // Limite de memória: bem abaixo do tamanho do arquivo.
-      expect(picoRss - base.rss).toBeLessThan(tamanho / 2);
+      console.log(
+        `MEDIDA-FLUXO ${JSON.stringify({
+          arquivos: ARQUIVOS, totalMB: +(tamanhoTotal / MB).toFixed(0), totalS: +((Date.now() - t0) / 1000).toFixed(1),
+          rssBaseMB: +(base.rss / MB).toFixed(0), rssPicoMB: +(pico / MB).toFixed(0), acrescimoPicoMB: +((pico - base.rss) / MB).toFixed(0), porArquivo,
+        })}`,
+      );
+      // O pico depois do 1º arquivo já é o de um arquivo; ao fim dos N não pode ser bem maior (folga para coleta de lixo atrasada).
+      const depoisDoPrimeiro = porArquivo[0].picoAcumuladoMB;
+      const aoFim = porArquivo[porArquivo.length - 1].picoAcumuladoMB;
+      expect(aoFim).toBeLessThan(depoisDoPrimeiro * 1.5 + 100);
+      // E bem abaixo da soma dos tamanhos.
+      expect(pico - base.rss).toBeLessThan(tamanhoTotal / 2);
     } finally {
       await rm(pasta, { recursive: true, force: true });
     }

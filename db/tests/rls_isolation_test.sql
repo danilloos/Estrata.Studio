@@ -23131,6 +23131,207 @@ select 'C1067_marco_funcao_interna_sem_execute_search_path_fixo_e_gatilhos',
     (select count(*) from pg_trigger t where t.tgrelid = 'public.malha_marco'::regclass and not t.tgisinternal and t.tgenabled = 'O'
         and t.tgname in ('trg_malha_marco_recarregar_ins', 'trg_malha_marco_recarregar_del')) as n_trg) x;
 
+-- ============================================================================
+-- Perfil dos marcos com busca por índice (0209) — C1068–C1072.
+-- A 0209 troca, dentro de `fn_perfil_pontos_marco`, a chamada de `cadastro_km_snv` por uma busca por índice. O resultado tem de ser o
+-- mesmo, linha a linha: a função de referência abaixo é a da 0206 (a que chama `cadastro_km_snv`), copiada para o teste.
+-- Concessão A6 (c977, cliente A) e concessão B2 (c978, cliente B), com os mesmos marcos. Rodovia BR-994/BA, em linha reta para leste
+-- (leste 500000 + 1000 x (km - 1), norte 8800000): km 1,0 / 1,1 (com duas cotas: a de topografia de projeto vale) / 1,2 (SEM cota) /
+-- 1,3 / 1,35 em T1 (km SNV 10,0 a 10,35); um marco de BR-994/MG no km 1,25 (com cota, fora do eixo BA); km 1,4 e 1,5 em T2 com o
+-- MESMO km SNV 20,0 (o de 1,5 fica de fora); km 1,6 sem trecho SNV; km 1,7 com km SNV que não é número; km 1,8 em T2 (km SNV 20,4).
+-- Mais um marco de BR-993/BA com cota, sozinho: não gera eixo (rodovia sem eixo de perfil). Tudo roda como o dono do banco.
+-- ============================================================================
+reset role;
+insert into public.projeto (id, tenant_id, nome, codigo) values
+  ('00000000-0000-0000-0000-00000000c977', '00000000-0000-0000-0000-0000000000a1', 'Concessão pontos A', 'PRFP'),
+  ('00000000-0000-0000-0000-00000000c978', '00000000-0000-0000-0000-0000000000b2', 'Concessão pontos B', 'PRFQ');
+insert into public.projeto_membership (user_id, projeto_id, role) values
+  ('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-00000000c978', 'admin');
+insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom, atributos)
+select v.t, v.p, k.rod, k.uf, k.km, ST_Transform(ST_SetSRID(ST_MakePoint(500000 + (k.km - 1.0) * 1000, 8800000), 31983), 4326), k.atr::jsonb
+  from (values ('00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000c977'::uuid),
+               ('00000000-0000-0000-0000-0000000000b2'::uuid, '00000000-0000-0000-0000-00000000c978'::uuid)) v(t, p)
+ cross join (values
+   ('BR-994', 'BA', 1.0,  '{"km_snv": 10.0, "trecho_snv": "T1"}'),
+   ('BR-994', 'BA', 1.1,  '{"km_snv": 10.1, "trecho_snv": "T1"}'),
+   ('BR-994', 'BA', 1.2,  '{"km_snv": 10.2, "trecho_snv": "T1"}'),
+   ('BR-994', 'MG', 1.25, '{"km_snv": 10.25, "trecho_snv": "T1"}'),
+   ('BR-994', 'BA', 1.3,  '{"km_snv": 10.3, "trecho_snv": "T1"}'),
+   ('BR-994', 'BA', 1.35, '{"km_snv": 10.35, "trecho_snv": "T1"}'),
+   ('BR-994', 'BA', 1.4,  '{"km_snv": 20.0, "trecho_snv": "T2"}'),
+   ('BR-994', 'BA', 1.5,  '{"km_snv": 20.0, "trecho_snv": "T2"}'),
+   ('BR-994', 'BA', 1.6,  '{"km_snv": 20.2}'),
+   ('BR-994', 'BA', 1.7,  '{"km_snv": "abc", "trecho_snv": "T2"}'),
+   ('BR-994', 'BA', 1.8,  '{"km_snv": 20.4, "trecho_snv": "T2"}'),
+   ('BR-993', 'BA', 1.0,  '{"km_snv": 5.0, "trecho_snv": "T9"}')) k(rod, uf, km, atr);
+insert into public.malha_cota (tenant_id, projeto_id, malha_marco_id, cota_m, fonte)
+select m.tenant_id, m.projeto_id, m.id, c.cota, c.fonte
+  from public.malha_marco m
+  join (values ('BR-994', 1.0, 90, 'mdt_anadem'), ('BR-994', 1.1, 91, 'mdt_anadem'), ('BR-994', 1.1, 95, 'topografia_projeto'),
+               ('BR-994', 1.25, 92, 'mdt_anadem'), ('BR-994', 1.3, 93, 'mdt_anadem'), ('BR-994', 1.35, 93.5, 'mdt_anadem'),
+               ('BR-994', 1.4, 94, 'mdt_anadem'), ('BR-994', 1.5, 95, 'mdt_anadem'), ('BR-994', 1.6, 96, 'mdt_anadem'),
+               ('BR-994', 1.7, 97, 'mdt_anadem'), ('BR-994', 1.8, 98, 'mdt_anadem'), ('BR-993', 1.0, 50, 'mdt_anadem')) c(rod, km, cota, fonte)
+    on c.rod = m.rodovia and c.km = m.km
+ where m.projeto_id in ('00000000-0000-0000-0000-00000000c977', '00000000-0000-0000-0000-00000000c978');
+
+set local role authenticated;
+do $$
+begin
+  perform pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+    $q$select criados::text from public.cadastro_gerar_eixos_principais('00000000-0000-0000-0000-00000000c977')$q$);
+  perform pg_temp.cad_run('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2',
+    $q$select criados::text from public.cadastro_gerar_eixos_principais('00000000-0000-0000-0000-00000000c978')$q$);
+  perform pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+    $q$select public.cadastro_carregar_perfil((select id from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c977'))::text$q$);
+  perform pg_temp.cad_run('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2',
+    $q$select public.cadastro_carregar_perfil((select id from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c978'))::text$q$);
+end $$;
+reset role;
+
+create temp table _p_eixo as select projeto_id, id from public.eixo where projeto_id in ('00000000-0000-0000-0000-00000000c977', '00000000-0000-0000-0000-00000000c978');
+grant select on _p_eixo to authenticated;
+-- Referência: a função de pontos dos marcos como era na 0206 (chama `cadastro_km_snv` por marco).
+create function pg_temp.p_ref(p_eixo uuid)
+returns table (trecho_snv text, km_snv numeric, marco_km numeric, cota_m numeric, fonte text, ordem integer, km_usado numeric)
+language sql stable security invoker set search_path to 'public'
+as $$
+  with e as (select x.projeto_id, x.rodovia, x.uf from public.eixo x where x.id = p_eixo),
+  base as (
+    select distinct on (m.id) m.id as marco_id, m.km, c.cota_m, c.fonte
+      from e
+      join public.malha_marco m on m.projeto_id = e.projeto_id and m.rodovia = e.rodovia and m.uf = e.uf
+      join public.malha_cota c on c.malha_marco_id = m.id
+     order by m.id, (c.fonte = 'topografia_projeto') desc, c.fonte),
+  pts as (
+    select s.trecho_snv, s.km_snv, b.marco_id, b.km, b.cota_m, b.fonte
+      from base b
+     cross join lateral public.cadastro_km_snv((select projeto_id from e), (select rodovia from e), b.km) s)
+  select p.trecho_snv, p.km_snv, p.km, p.cota_m, p.fonte, (row_number() over w)::integer, first_value(p.km) over w
+    from pts p
+  window w as (partition by p.trecho_snv, p.km_snv order by p.km, p.marco_id)
+$$;
+-- Perfil gravado pela recarga (fonte malha_cota) da concessão: `trecho:km=cota;...`
+create function pg_temp.p_perfil(p_proj uuid) returns text language sql as $$
+  select coalesce(string_agg(p.trecho_snv || ':' || p.km::text || '=' || p.cota_m::text, ';' order by p.trecho_snv, p.km), 'VAZIO')
+    from public.eixo_perfil p where p.projeto_id = p_proj and p.fonte = 'malha_cota'
+$$;
+-- Marcos deixados de fora, como o usuário vê: `trecho|km SNV|km usado|km fora|cota fora;...` ou VAZIO.
+create function pg_temp.p_fora(p_user uuid, p_eixo uuid) returns text language sql as $$
+  select pg_temp.g_run(p_user, format($q$select coalesce(string_agg(f.trecho_snv || '|' || f.km_snv::text || '|' || f.km_marco_usado::text || '|'
+        || f.km_marco_fora::text || '|' || f.cota_m_fora::text, ';' order by f.trecho_snv, f.km_snv, f.km_marco_fora), 'VAZIO')
+      from public.cadastro_perfil_marcos_fora(%L::uuid) f$q$, p_eixo))
+$$;
+grant execute on function pg_temp.p_fora(uuid, uuid) to authenticated;
+
+-- Etapa 1: a função nova contra a referência, nos dois eixos (A e B), nos dois sentidos, e um eixo que não existe.
+create temp table _p_c1068 as
+select (select count(*) from _p_eixo e cross join lateral (select * from public.fn_perfil_pontos_marco(e.id) except all select * from pg_temp.p_ref(e.id)) x) as novo_menos_ref,
+       (select count(*) from _p_eixo e cross join lateral (select * from pg_temp.p_ref(e.id) except all select * from public.fn_perfil_pontos_marco(e.id)) x) as ref_menos_novo,
+       (select count(*) from _p_eixo e cross join lateral public.fn_perfil_pontos_marco(e.id)) as n_linhas,
+       (select count(*) from public.fn_perfil_pontos_marco('00000000-0000-0000-0000-00000000dead')) as n_eixo_inexistente;
+insert into _tk values ('p_perfil_a', pg_temp.p_perfil('00000000-0000-0000-0000-00000000c977')),
+  ('p_perfil_b', pg_temp.p_perfil('00000000-0000-0000-0000-00000000c978'));
+
+-- Etapa 2: marcos deixados de fora (a tela os lê como o usuário, com a RLS): o admin do cliente A vê o de A, o do cliente B não vê o de A.
+set local role authenticated;
+insert into _tk values
+  ('p_fora_a', pg_temp.p_fora('00000000-0000-0000-0000-0000000a0100', (select id from pg_temp._p_eixo where projeto_id = '00000000-0000-0000-0000-00000000c977'))),
+  ('p_fora_b_em_b', pg_temp.p_fora('00000000-0000-0000-0000-0000000b0200', (select id from pg_temp._p_eixo where projeto_id = '00000000-0000-0000-0000-00000000c978'))),
+  ('p_fora_b_em_a', pg_temp.p_fora('00000000-0000-0000-0000-0000000b0200', (select id from pg_temp._p_eixo where projeto_id = '00000000-0000-0000-0000-00000000c977')));
+reset role;
+
+-- Etapa 3: rodovia sem eixo de perfil. Recarregar BR-993 (sem eixo) e incluir e apagar um marco nela não mexem no perfil da BR-994.
+insert into _tk values ('p_ids_a_0', pg_temp.m_ids('00000000-0000-0000-0000-00000000c977', 'malha_cota'));
+select public.fn_perfil_recarregar('00000000-0000-0000-0000-00000000c977', array['BR-993']);
+insert into _tk values ('p_ids_a_1', pg_temp.m_ids('00000000-0000-0000-0000-00000000c977', 'malha_cota'));
+insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom, atributos)
+values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c977', 'BR-993', 'BA', 1.1,
+        ST_Transform(ST_SetSRID(ST_MakePoint(500100, 8800000), 31983), 4326), '{"km_snv": 5.1, "trecho_snv": "T9"}');
+delete from public.malha_marco where projeto_id = '00000000-0000-0000-0000-00000000c977' and rodovia = 'BR-993' and km = 1.1;
+insert into _tk values ('p_ids_a_2', pg_temp.m_ids('00000000-0000-0000-0000-00000000c977', 'malha_cota')),
+  ('p_perfil_a_2', pg_temp.p_perfil('00000000-0000-0000-0000-00000000c977')),
+  ('p_n_eixos_a', (select count(*)::text from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c977'));
+
+-- Etapa 4: outro cliente. Recarregar o eixo de A refaz o perfil de A e não toca no de B; recarregar o de B faz o inverso.
+insert into _tk values ('p_ids_a_3', pg_temp.m_ids('00000000-0000-0000-0000-00000000c977', 'malha_cota')),
+  ('p_ids_b_3', pg_temp.m_ids('00000000-0000-0000-0000-00000000c978', 'malha_cota'));
+select public.fn_perfil_carregar_eixo(id) from _p_eixo where projeto_id = '00000000-0000-0000-0000-00000000c977';
+insert into _tk values ('p_ids_a_4', pg_temp.m_ids('00000000-0000-0000-0000-00000000c977', 'malha_cota')),
+  ('p_ids_b_4', pg_temp.m_ids('00000000-0000-0000-0000-00000000c978', 'malha_cota'));
+select public.fn_perfil_carregar_eixo(id) from _p_eixo where projeto_id = '00000000-0000-0000-0000-00000000c978';
+insert into _tk values ('p_ids_a_5', pg_temp.m_ids('00000000-0000-0000-0000-00000000c977', 'malha_cota')),
+  ('p_ids_b_5', pg_temp.m_ids('00000000-0000-0000-0000-00000000c978', 'malha_cota')),
+  ('p_perfil_a_5', pg_temp.p_perfil('00000000-0000-0000-0000-00000000c977')),
+  ('p_perfil_b_5', pg_temp.p_perfil('00000000-0000-0000-0000-00000000c978'));
+
+-- C1068 — a função nova dá o mesmo resultado que a da 0206, linha a linha, nos dois eixos (nenhuma linha a mais nem a menos) e o
+-- perfil gravado é o esperado: a cota de topografia de projeto vale no km 1,1; o marco sem cota (1,2), o de outra UF (1,25), o sem
+-- trecho (1,6), o de km SNV que não é número (1,7) e o que repete o km SNV (1,5) ficam de fora. Eixo que não existe: nenhuma linha.
+insert into _test_results
+select 'C1068_pontos_dos_marcos_igual_a_funcao_da_0206_e_perfil_esperado',
+       case when novo_menos_ref = 0 and ref_menos_novo = 0 and n_linhas = 14 and n_eixo_inexistente = 0
+             and (select valor from _tk where chave = 'p_perfil_a') = 'T1:10.000=90.000;T1:10.100=95.000;T1:10.300=93.000;T1:10.350=93.500;T2:20.000=94.000;T2:20.400=98.000'
+             and (select valor from _tk where chave = 'p_perfil_b') = (select valor from _tk where chave = 'p_perfil_a') then 'PASS' else 'FAIL' end,
+       format('novo_menos_ref=%s ref_menos_novo=%s linhas=%s eixo_inexistente=%s perfil_A=%s', novo_menos_ref, ref_menos_novo, n_linhas, n_eixo_inexistente,
+              (select valor from _tk where chave = 'p_perfil_a'))
+  from _p_c1068;
+
+-- C1069 — a lista de marcos deixados de fora (função da tela, como o usuário, com a RLS): só o marco de km 1,5, que repete o ponto do
+-- 1,4 (T2, km SNV 20,0). O admin do cliente B vê a mesma lista no eixo dele e VAZIO no eixo do cliente A.
+insert into _test_results
+select 'C1069_marcos_fora_do_perfil_so_o_que_repete_o_ponto_e_a_rls_vale',
+       case when a = 'OK:T2|20.000|1.400|1.500|95.000' and b = 'OK:T2|20.000|1.400|1.500|95.000' and b_em_a = 'OK:VAZIO' then 'PASS' else 'FAIL' end,
+       format('A=%s B=%s B_no_eixo_de_A=%s', a, b, b_em_a)
+  from (select (select valor from _tk where chave = 'p_fora_a') as a, (select valor from _tk where chave = 'p_fora_b_em_b') as b,
+               (select valor from _tk where chave = 'p_fora_b_em_a') as b_em_a) x;
+
+-- C1070 — rodovia sem eixo de perfil: recarregar BR-993 (que não tem eixo) e incluir e apagar um marco nela não refazem nem alteram
+-- o perfil da BR-994 (mesmos ids e mesmas linhas), nem criam eixo (continua 1 eixo na concessão).
+insert into _test_results
+select 'C1070_rodovia_sem_eixo_de_perfil_nao_toca_no_perfil_das_outras',
+       case when (select valor from _tk where chave = 'p_ids_a_1') = (select valor from _tk where chave = 'p_ids_a_0')
+             and (select valor from _tk where chave = 'p_ids_a_2') = (select valor from _tk where chave = 'p_ids_a_0')
+             and (select valor from _tk where chave = 'p_perfil_a_2') = (select valor from _tk where chave = 'p_perfil_a')
+             and (select valor from _tk where chave = 'p_n_eixos_a') = '1' then 'PASS' else 'FAIL' end,
+       format('ids_iguais_apos_recarga=%s ids_iguais_apos_marco=%s linhas_iguais=%s eixos=%s',
+              (select valor from _tk where chave = 'p_ids_a_1') = (select valor from _tk where chave = 'p_ids_a_0'),
+              (select valor from _tk where chave = 'p_ids_a_2') = (select valor from _tk where chave = 'p_ids_a_0'),
+              (select valor from _tk where chave = 'p_perfil_a_2') = (select valor from _tk where chave = 'p_perfil_a'),
+              (select valor from _tk where chave = 'p_n_eixos_a'));
+
+-- C1071 — outro cliente não é tocado: recarregar o eixo de A refaz o perfil de A (ids novos) e deixa o de B igual; recarregar o de B
+-- refaz o de B e deixa o de A igual; e os dois perfis terminam iguais ao esperado.
+insert into _test_results
+select 'C1071_recarga_de_um_cliente_nao_toca_no_perfil_do_outro',
+       case when (select valor from _tk where chave = 'p_ids_b_4') = (select valor from _tk where chave = 'p_ids_b_3')
+             and (select valor from _tk where chave = 'p_ids_a_4') <> (select valor from _tk where chave = 'p_ids_a_3')
+             and (select valor from _tk where chave = 'p_ids_a_5') = (select valor from _tk where chave = 'p_ids_a_4')
+             and (select valor from _tk where chave = 'p_ids_b_5') <> (select valor from _tk where chave = 'p_ids_b_4')
+             and (select valor from _tk where chave = 'p_perfil_a_5') = (select valor from _tk where chave = 'p_perfil_a')
+             and (select valor from _tk where chave = 'p_perfil_b_5') = (select valor from _tk where chave = 'p_perfil_a') then 'PASS' else 'FAIL' end,
+       format('B_intacto_na_recarga_de_A=%s A_refeito=%s A_intacto_na_recarga_de_B=%s B_refeito=%s',
+              (select valor from _tk where chave = 'p_ids_b_4') = (select valor from _tk where chave = 'p_ids_b_3'),
+              (select valor from _tk where chave = 'p_ids_a_4') <> (select valor from _tk where chave = 'p_ids_a_3'),
+              (select valor from _tk where chave = 'p_ids_a_5') = (select valor from _tk where chave = 'p_ids_a_4'),
+              (select valor from _tk where chave = 'p_ids_b_5') <> (select valor from _tk where chave = 'p_ids_b_4'));
+
+-- C1072 — a função segue como era: `security invoker` (a RLS decide), `stable`, `search_path` fixo em public, execute só para
+-- authenticated (nada para public nem anon), uma função com esse nome e um parâmetro.
+insert into _test_results
+select 'C1072_pontos_dos_marcos_segue_invoker_com_os_mesmos_grants',
+       case when n = 1 and invoker = 1 and estavel = 1 and cfg = 1 and exec_auth = 1 and exec_anon = 0 and exec_public = 0 then 'PASS' else 'FAIL' end,
+       format('funcoes=%s invoker=%s estavel=%s search_path_fixo=%s authenticated=%s anon=%s public=%s', n, invoker, estavel, cfg, exec_auth, exec_anon, exec_public)
+  from (select count(*) as n,
+               count(*) filter (where not p.prosecdef) as invoker,
+               count(*) filter (where p.provolatile = 's') as estavel,
+               count(*) filter (where p.proconfig = array['search_path=public']) as cfg,
+               count(*) filter (where has_function_privilege('authenticated', p.oid, 'execute')) as exec_auth,
+               count(*) filter (where has_function_privilege('anon', p.oid, 'execute')) as exec_anon,
+               count(*) filter (where exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+                                              where a.grantee = 0 and a.privilege_type = 'EXECUTE')) as exec_public
+          from pg_proc p
+         where p.pronamespace = 'public'::regnamespace and p.proname = 'fn_perfil_pontos_marco' and p.pronargs = 1) x;
+
 -- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------

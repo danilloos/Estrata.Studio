@@ -11,8 +11,8 @@ export interface PontoPlano {
 }
 
 export interface SuperficieLida {
-  /** 9 números por triângulo guardado: n1 e1 z1 n2 e2 z2 n3 e3 z3. */
-  triangulos: number[];
+  /** 9 números por triângulo guardado: n1 e1 z1 n2 e2 z2 n3 e3 z3. Vetor tipado: 8 bytes por número, sem o estouro de `number[]` com dezenas de milhões. */
+  triangulos: Float64Array;
   superficies: number;
   pontosLidos: number;
   pontosGuardados: number;
@@ -136,8 +136,11 @@ export async function lerSuperficieEmFluxo(
   opcoes: OpcoesFluxo = {},
 ): Promise<SuperficieLida> {
   const limite = opcoes.limiteTagBytes ?? LIMITE_TAG_PADRAO;
+  // Triângulos num vetor tipado que cresce por blocos (×1,5); no fim é aparado ao tamanho usado.
+  let tri = new Float64Array(9 * 1024);
+  let usados = 0;
   const r: SuperficieLida = {
-    triangulos: [],
+    triangulos: tri,
     superficies: 0,
     pontosLidos: 0,
     pontosGuardados: 0,
@@ -191,7 +194,15 @@ export async function lerSuperficieEmFluxo(
       r.facesSemPonto++;
       return;
     }
-    r.triangulos.push(pn[a], pe[a], pz[a], pn[b], pe[b], pz[b], pn[c], pe[c], pz[c]);
+    if (usados + 9 > tri.length) {
+      const maior = new Float64Array(Math.ceil((tri.length * 1.5) / 9) * 9);
+      maior.set(tri);
+      tri = maior;
+    }
+    tri[usados] = pn[a]; tri[usados + 1] = pe[a]; tri[usados + 2] = pz[a];
+    tri[usados + 3] = pn[b]; tri[usados + 4] = pe[b]; tri[usados + 5] = pz[b];
+    tri[usados + 6] = pn[c]; tri[usados + 7] = pe[c]; tri[usados + 8] = pz[c];
+    usados += 9;
     r.facesGuardadas++;
   };
 
@@ -255,5 +266,7 @@ export async function lerSuperficieEmFluxo(
   }
   resto += decodificador.decode();
   processar(resto);
+  // `slice` copia só o usado; assim a sobra do último crescimento não fica retida pelo índice.
+  r.triangulos = usados === tri.length ? tri : tri.slice(0, usados);
   return r;
 }
