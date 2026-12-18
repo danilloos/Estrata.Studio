@@ -12,6 +12,7 @@ vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 const h = vi.hoisted(() => ({
   selects: [] as string[],
   respostas: [] as { data: unknown; error: unknown }[],
+  membershipErro: null as unknown,
 }));
 
 vi.mock("@/lib/supabase-server", () => ({
@@ -22,7 +23,11 @@ vi.mock("@/lib/supabase-server", () => ({
       select: (colunas: string) => {
         const b: Record<string, unknown> = {};
         const resultado = () => {
-          if (tabela === "projeto_membership") return { data: [{ projeto_id: "p1", role: "gestor" }], error: null };
+          if (tabela === "projeto_membership") {
+            return h.membershipErro
+              ? { data: null, error: h.membershipErro }
+              : { data: [{ projeto_id: "p1", role: "gestor" }], error: null };
+          }
           h.selects.push(colunas);
           return h.respostas.shift() ?? { data: [], error: null };
         };
@@ -53,6 +58,7 @@ const LINHA_NOVA = {
 beforeEach(() => {
   h.selects.length = 0;
   h.respostas.length = 0;
+  h.membershipErro = null;
 });
 
 describe("listAccessibleObras — campos da hierarquia (T-281 G)", () => {
@@ -100,10 +106,15 @@ describe("listAccessibleObras — campos da hierarquia (T-281 G)", () => {
     ]);
   });
 
-  it("erro também na releitura: lista vazia (comportamento de antes)", async () => {
+  it("erro também na releitura: lança (nunca devolve lista vazia, que a tela leria como 'sem obras')", async () => {
     h.respostas.push({ data: null, error: { code: "XX000", message: "boom" } });
     h.respostas.push({ data: null, error: { code: "XX000", message: "boom" } });
-    expect(await listAccessibleObras()).toEqual([]);
+    await expect(listAccessibleObras()).rejects.toThrow();
+  });
+
+  it("erro na leitura das memberships: lança em vez de lista vazia", async () => {
+    h.membershipErro = { code: "XX000", message: "boom" };
+    await expect(listAccessibleObras()).rejects.toThrow();
   });
 });
 

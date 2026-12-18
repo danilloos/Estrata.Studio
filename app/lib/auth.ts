@@ -122,6 +122,15 @@ interface ObraRow {
   trecho_homogeneo?: ThJoin | ThJoin[] | null;
 }
 
+/**
+ * Falha de leitura NÃO vira lista vazia: a tela leria "sem obras vinculadas". A exceção sobe
+ * para o `error.tsx` (ErrorState com "Tentar de novo"). `[]` = leitura ok e sem obras.
+ */
+function falhaLeituraObras(err: { message?: string }, etapa: string): Error {
+  logger.warn({ err, classe: classificarErroBanco(err) }, `[auth] listAccessibleObras (${etapa})`);
+  return new Error(`Falha ao ler as obras (${etapa})`);
+}
+
 export async function listAccessibleObras(): Promise<ObraSummary[] | null> {
   const supabase = await createServerClient();
   const {
@@ -137,8 +146,7 @@ export async function listAccessibleObras(): Promise<ObraSummary[] | null> {
     .eq("user_id", user.id);
 
   if (mErr) {
-    logger.warn({ err: mErr }, "[auth] listAccessibleObras (memberships)");
-    return [];
+    throw falhaLeituraObras(mErr, "memberships");
   }
 
   let projetoIds: string[];
@@ -163,8 +171,7 @@ export async function listAccessibleObras(): Promise<ObraSummary[] | null> {
       .select("id, nome, codigo");
 
     if (tErr) {
-      logger.warn({ err: tErr }, "[auth] listAccessibleObras (tenant)");
-      return [];
+      throw falhaLeituraObras(tErr, "tenant");
     }
 
     const fallbackRole = isTenantAdmin ? "admin" : "operador";
@@ -188,8 +195,7 @@ export async function listAccessibleObras(): Promise<ObraSummary[] | null> {
   const obras = obrasRaw as unknown as ObraRow[] | null;
 
   if (oErr) {
-    logger.warn({ err: oErr }, "[auth] listAccessibleObras (obras)");
-    return [];
+    throw falhaLeituraObras(oErr, "obras");
   }
 
   return (obras ?? []).map((o) => {
