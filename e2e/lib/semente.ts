@@ -119,6 +119,9 @@ export async function entrarNoCelular(
     Object.defineProperty(navigator.mediaDevices, "getUserMedia", { value: undefined, configurable: true });
   });
   const page = await ctx.newPage();
+  // Diagnóstico: se a página cair ou fechar no meio do caso, o registro do GitHub diz quando e em que endereço.
+  page.on("crash", () => console.log(`DIAG página caiu (crash) em ${page.url()}`));
+  page.on("close", () => console.log(`DIAG página fechada em ${page.url()}`));
   await entrarNaPagina(page, pessoa.email);
   await entrarNaObra(page, campo.obra);
   await irPara(page, caminho);

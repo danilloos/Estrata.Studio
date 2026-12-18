@@ -1,4 +1,4 @@
-import { expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { ARQUIVO_ANA, SENHA, unico } from "./ambiente";
 import { linkDoConvite } from "./correio";
 import { ativarConta, clicarAte, entrar, irPara, novoContexto, paginaInterativa, type Sessao } from "./sessao";
@@ -67,15 +67,33 @@ export async function criarObraEEntrar(admin: Page, nome: string, codigo: string
 }
 
 export async function entrarNaObra(page: Page, nome: string): Promise<void> {
-  await irPara(page, "/obras");
-  await paginaInterativa(page);
-  await clicarAte(
-    () => page.getByRole("button", { name: `Entrar na obra ${nome}` }).click(),
-    () => expect(page, `Esperava entrar na obra ${nome} e chegar na visão geral.`).toHaveURL(/\/home/, { timeout: 30_000 }),
+  const botao = page.getByRole("button", { name: `Entrar na obra ${nome}` });
+  let listasVazias = 0;
+  let primeira = true;
+  await expect(async () => {
+    // A entrada de uma tentativa anterior pode ter terminado depois do prazo dela: não clica de novo numa página que já entrou.
+    if (/\/home/.test(page.url())) return;
+    // Lista sem o cartão da obra (medido nas falhas do GitHub: a tela mostrava "Sua conta não tem obras vinculadas ainda"
+    // com a obra recém-criada): repetir o clique na mesma página nunca ajuda, então recarrega a lista antes de clicar.
+    if (primeira || (await botao.count()) === 0) {
+      if (!primeira) listasVazias++;
+      primeira = false;
+      await irPara(page, "/obras");
+      await paginaInterativa(page);
+    }
+    await botao.click();
     // Clique que dispara uma ação no servidor: clicar de novo cedo demais cancela a navegação em andamento. Só repete se
     // nada acontecer em 30 s (clique perdido de verdade).
-    100_000,
-  );
+    await expect(page, `Esperava entrar na obra ${nome} e chegar na visão geral.`).toHaveURL(/\/home/, { timeout: 30_000 });
+  }).toPass({ timeout: 100_000, intervals: [500, 1000, 2000] });
+  // Fica visível no relatório que a lista veio vazia e foi recarregada (não esconde um possível defeito do aplicativo).
+  if (listasVazias > 0) {
+    try {
+      test.info().annotations.push({ type: "lista-de-obras-recarregada", description: `${listasVazias}x sem o cartão da obra ${nome}` });
+    } catch {
+      /* fora de um caso */
+    }
+  }
 }
 
 /** Administrador do cliente convida alguém pela tela, a pessoa ativa a conta pelo link do correio e entra. */
