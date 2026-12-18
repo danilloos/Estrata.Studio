@@ -1,6 +1,6 @@
 -- Eixo e marcos propostos: guarda um eixo novo e os marcos novos (um a cada 20 m) AO LADO da malha em uso.
 -- Nada em uso lê estas tabelas (nem o perfil, nem a conversão de km, nem o mapa) e elas não têm gatilho: gravar
--- nelas não recarrega nada. Só o dono do banco grava; o usuário só lê, dentro da própria concessão.
+-- nelas não recarrega nada. O administrador do cliente carrega (insere e apaga, nunca atualiza) na própria concessão; os demais só leem.
 -- `eixo_proposta_comparar` mostra, para cada marco em uso, o marco proposto mais próximo.
 
 -- ---------------------------------------------------------------------------
@@ -47,7 +47,8 @@ create index if not exists ix_malha_marco_proposta_geom on public.malha_marco_pr
 create index if not exists ix_malha_marco_proposta_projeto on public.malha_marco_proposta (projeto_id);
 
 -- ---------------------------------------------------------------------------
--- Acesso: leitura por cliente e concessão (padrão de `eixo_select`); nenhuma escrita pelo aplicativo.
+-- Acesso: leitura por cliente e concessão (padrão de `eixo_select`); inserir e apagar só o administrador do cliente
+-- (padrão de `eixo_insert` e `eixo_delete`); ninguém atualiza (carga errada se apaga e se carrega de novo).
 -- ---------------------------------------------------------------------------
 
 alter table public.eixo_proposta enable row level security;
@@ -55,7 +56,7 @@ alter table public.malha_marco_proposta enable row level security;
 
 revoke all on public.eixo_proposta, public.malha_marco_proposta from anon;
 revoke all on public.eixo_proposta, public.malha_marco_proposta from authenticated;
-grant select on public.eixo_proposta, public.malha_marco_proposta to authenticated;
+grant select, insert, delete on public.eixo_proposta, public.malha_marco_proposta to authenticated;
 
 drop policy if exists eixo_proposta_select on public.eixo_proposta;
 create policy eixo_proposta_select on public.eixo_proposta for select
@@ -65,20 +66,39 @@ drop policy if exists malha_marco_proposta_select on public.malha_marco_proposta
 create policy malha_marco_proposta_select on public.malha_marco_proposta for select
   using (tenant_id = (select public.current_tenant_id()) and projeto_id in (select public.user_project_ids()));
 
--- Trava de leitor (guarda da suíte: toda tabela com RLS tem as três): ninguém escreve, como em `eixo_snv`.
+drop policy if exists eixo_proposta_insert on public.eixo_proposta;
+create policy eixo_proposta_insert on public.eixo_proposta for insert
+  with check (tenant_id = (select public.current_tenant_id()) and projeto_id in (select public.user_project_ids()) and (select public.is_tenant_admin()));
+drop policy if exists eixo_proposta_delete on public.eixo_proposta;
+create policy eixo_proposta_delete on public.eixo_proposta for delete
+  using (tenant_id = (select public.current_tenant_id()) and projeto_id in (select public.user_project_ids()) and (select public.is_tenant_admin()));
+
+drop policy if exists malha_marco_proposta_insert on public.malha_marco_proposta;
+create policy malha_marco_proposta_insert on public.malha_marco_proposta for insert
+  with check (tenant_id = (select public.current_tenant_id()) and projeto_id in (select public.user_project_ids()) and (select public.is_tenant_admin()));
+drop policy if exists malha_marco_proposta_delete on public.malha_marco_proposta;
+create policy malha_marco_proposta_delete on public.malha_marco_proposta for delete
+  using (tenant_id = (select public.current_tenant_id()) and projeto_id in (select public.user_project_ids()) and (select public.is_tenant_admin()));
+
+-- Trava de leitor (guarda da suíte: toda tabela com RLS tem as três): insert e delete só com permissão de escrita na concessão
+-- (padrão de `malha_marco`); update nunca, por isso a tabela nem tem policy permissiva de update.
 drop policy if exists leitor_sem_escrita_ins on public.eixo_proposta;
-create policy leitor_sem_escrita_ins on public.eixo_proposta as restrictive for insert to authenticated with check (false);
+create policy leitor_sem_escrita_ins on public.eixo_proposta as restrictive for insert to authenticated
+  with check (projeto_id in (select public.pode_escrever_projeto_ids()));
 drop policy if exists leitor_sem_escrita_upd on public.eixo_proposta;
 create policy leitor_sem_escrita_upd on public.eixo_proposta as restrictive for update to authenticated using (false) with check (false);
 drop policy if exists leitor_sem_escrita_del on public.eixo_proposta;
-create policy leitor_sem_escrita_del on public.eixo_proposta as restrictive for delete to authenticated using (false);
+create policy leitor_sem_escrita_del on public.eixo_proposta as restrictive for delete to authenticated
+  using (projeto_id in (select public.pode_escrever_projeto_ids()));
 
 drop policy if exists leitor_sem_escrita_ins on public.malha_marco_proposta;
-create policy leitor_sem_escrita_ins on public.malha_marco_proposta as restrictive for insert to authenticated with check (false);
+create policy leitor_sem_escrita_ins on public.malha_marco_proposta as restrictive for insert to authenticated
+  with check (projeto_id in (select public.pode_escrever_projeto_ids()));
 drop policy if exists leitor_sem_escrita_upd on public.malha_marco_proposta;
 create policy leitor_sem_escrita_upd on public.malha_marco_proposta as restrictive for update to authenticated using (false) with check (false);
 drop policy if exists leitor_sem_escrita_del on public.malha_marco_proposta;
-create policy leitor_sem_escrita_del on public.malha_marco_proposta as restrictive for delete to authenticated using (false);
+create policy leitor_sem_escrita_del on public.malha_marco_proposta as restrictive for delete to authenticated
+  using (projeto_id in (select public.pode_escrever_projeto_ids()));
 
 -- ---------------------------------------------------------------------------
 -- Comparação: para cada marco em uso da concessão, o marco proposto mais próximo da mesma rodovia e UF.

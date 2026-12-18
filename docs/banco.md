@@ -148,13 +148,13 @@ Com uma migration pendente (por exemplo `0177_x.sql`), aparece também `→ 0177
 ## Cadastro rodoviário: eixo e marcos propostos (`0210`)
 
 - Duas tabelas novas guardam um eixo novo e marcos novos (um a cada 20 m) ao lado da malha em uso: `eixo_proposta` (um eixo por `codigo` em cada concessão, geometria `LineStringM` com o km na medida, `origem` com o nome do arquivo) e `malha_marco_proposta` (único por eixo proposto e km, com `km_snv` e `trecho_snv` opcionais). Nada em uso as lê: o perfil, a conversão de km e o mapa continuam na `malha_marco` e no `eixo`. Elas não têm gatilho, então gravar nelas não recarrega nenhum perfil.
-- Acesso: `authenticated` só lê (mesma regra de `eixo`: mesmo cliente e concessão do usuário); `anon` não tem nada. Ninguém grava pelo aplicativo, nem o administrador do cliente: quem grava é o dono do banco. As três travas `leitor_sem_escrita_*` existem com `false`, como em `eixo_snv`.
+- Acesso: `authenticated` lê (mesma regra de `eixo`: mesmo cliente e concessão do usuário) e `anon` não tem nada. O administrador do cliente carrega: insere e apaga na própria concessão (policies `*_insert` e `*_delete`, mesma expressão de `eixo_insert` e `eixo_delete`); os demais só leem. Ninguém atualiza (`authenticated` não tem `update`; carga errada se apaga e se carrega de novo). As três travas `leitor_sem_escrita_*` existem: insert e delete restritivas por `pode_escrever_projeto_ids()` e update com `false`.
 - `eixo_proposta_comparar(p_projeto)` devolve, para cada marco em uso da concessão, o marco proposto mais próximo da mesma rodovia e UF: `km_atual`, `km_novo` e `afastamento_m` (metros sobre o elipsoide, com 1 casa). É `security invoker`, `stable`, e só `authenticated` executa. O vizinho mais próximo é escolhido pelo índice, em graus (`<->` sobre `geom`); a distância devolvida é calculada em metros. Com marcos a 20 m de passo os dois critérios dão o mesmo marco; só dois marcos propostos quase à mesma distância, em latitude alta, podem fazer a escolha diferir do critério em metros.
-- Casos C1073 a C1078 na suíte de acesso.
+- Casos C1073 a C1080 na suíte de acesso.
 
 ## Suíte de acesso (RLS)
 
-`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 967 casos PASSaram.`
+`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 969 casos PASSaram.`
 
 Em Windows e macOS (Docker Desktop):
 
