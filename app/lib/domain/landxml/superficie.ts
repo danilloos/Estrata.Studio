@@ -26,7 +26,9 @@ const CELULAS_MAX = 4096;
 
 export function construirIndice(triangulos: ArrayLike<number>, celulaM = 50): IndiceSuperficie {
   const total = Math.floor(triangulos.length / 9);
-  const bons: number[] = [];
+  // Marca os triângulos bons (1 byte cada) em vez de listar os índices: com milhões de triângulos a lista custava memória à toa.
+  const bom = new Uint8Array(total);
+  let nBons = 0;
   let degenerados = 0;
   let nMin = Infinity;
   let eMin = Infinity;
@@ -43,19 +45,29 @@ export function construirIndice(triangulos: ArrayLike<number>, celulaM = 50): In
       degenerados++;
       continue;
     }
-    bons.push(k);
+    bom[k] = 1;
+    nBons++;
     for (let v = 0; v < 3; v++) {
       nMin = Math.min(nMin, triangulos[b + v * 3]);
       eMin = Math.min(eMin, triangulos[b + v * 3 + 1]);
     }
   }
-  const tri = new Float64Array(bons.length * 9);
-  bons.forEach((k, i) => {
-    for (let j = 0; j < 9; j++) tri[i * 9 + j] = triangulos[k * 9 + j];
-  });
+  let tri: Float64Array;
+  if (nBons === total && triangulos instanceof Float64Array && triangulos.length === total * 9) {
+    // Nada a descartar: o índice usa o próprio vetor, sem cópia (quem chama não deve alterá-lo depois).
+    tri = triangulos;
+  } else {
+    tri = new Float64Array(nBons * 9);
+    let i = 0;
+    for (let k = 0; k < total; k++) {
+      if (!bom[k]) continue;
+      for (let j = 0; j < 9; j++) tri[i * 9 + j] = triangulos[k * 9 + j];
+      i++;
+    }
+  }
 
   const idx: IndiceSuperficie = {
-    quantidade: bons.length,
+    quantidade: nBons,
     degenerados,
     tri,
     celulaM,
@@ -67,12 +79,12 @@ export function construirIndice(triangulos: ArrayLike<number>, celulaM = 50): In
   };
   // Número de linhas da grade: maior índice de linha + 1.
   let maxLin = 0;
-  for (let i = 0; i < bons.length; i++) {
+  for (let i = 0; i < nBons; i++) {
     for (let v = 0; v < 3; v++) maxLin = Math.max(maxLin, Math.floor((tri[i * 9 + v * 3] - idx.n0) / celulaM));
   }
   idx.nLin = maxLin + 2;
 
-  for (let i = 0; i < bons.length; i++) {
+  for (let i = 0; i < nBons; i++) {
     const b = i * 9;
     const nA = Math.min(tri[b], tri[b + 3], tri[b + 6]);
     const nB = Math.max(tri[b], tri[b + 3], tri[b + 6]);

@@ -1,7 +1,15 @@
 // Comando de carga da topografia do perfil a partir de LandXML (traçado) + superfície (modelo do terreno).
 // Toda a lógica está aqui, com as dependências (arquivo, banco, terminal) injetadas, para teste sem banco.
 // `topografia-landxml.ts` só liga as dependências reais. Nada aponta para produção por padrão.
+//
+// Três modos, escolhidos pelas opções:
+//   - completo (padrão): lê traçado e superfícies, calcula os pontos e fala com o banco, tudo de uma vez;
+//   - extrair (`--extrair <arquivo.json>`): lê traçado e superfícies, calcula os pontos e grava um JSON; não usa banco;
+//   - carregar (`--pontos <arquivo.json>`): lê o JSON da etapa anterior e fala com o banco; não usa traçado nem superfície.
+// Os arquivos grandes ficam num servidor sem banco e a gravação roda onde não há os arquivos; por isso as duas etapas.
 
+import { createHash } from "node:crypto";
+import { z } from "@/lib/zod";
 import {
   construirIndice,
   corpoPontos,
@@ -81,8 +89,15 @@ export interface Dependencias {
 // ---------------------------------------------------------------------------
 
 export interface Argumentos {
+  /** Vazio no modo carregar (`--pontos`). */
   tracado: string;
   superficies: string[];
+  /** Caminho do JSON a gravar (modo extrair); null nos outros modos. */
+  extrair: string | null;
+  /** Caminho do JSON a ler (modo carregar); null nos outros modos. */
+  pontos: string | null;
+  /** Percentual máximo de pontos recusados pelo banco para ainda gravar (0 a 100). */
+  maxForaPct: number;
   projetoId: string;
   eixoId: string;
   adminId: string;
@@ -105,15 +120,29 @@ export const VARIAVEL_BANCO = "TOPOGRAFIA_DATABASE_URL";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const OPCOES = new Set([
   "tracado", "superficie", "projeto", "eixo", "admin", "justificativa", "referencia", "datum",
-  "data-levantamento", "passo", "limite", "faixa", "fuso", "hemisferio", "saida", "dry-run",
+  "data-levantamento", "passo", "limite", "faixa", "fuso", "hemisferio", "saida", "dry-run", "extrair", "pontos", "max-fora",
 ]);
+const MAX_FORA_PADRAO_PCT = 5;
 
 export const USO =
-  "Uso: npm run topografia:landxml -- --tracado <tracado.xml> --superficie <superficie.xml> [--superficie <outra.xml> …]\n" +
+  "Uso (tudo de uma vez):\n" +
+  "  npm run topografia:landxml -- --tracado <tracado.xml> --superficie <superficie.xml> [--superficie <outra.xml> …]\n" +
   "       --projeto <uuid da concessão> --eixo <uuid do eixo> --admin <uuid do administrador do cliente>\n" +
   '       --justificativa "<texto, 5 a 500 caracteres>" --referencia "<nome e hash do arquivo>"\n' +
   "       [--datum <texto>] [--data-levantamento AAAA-MM-DD] [--passo 20] [--limite 30] [--faixa 60]\n" +
-  "       [--fuso <n>] [--hemisferio S|N] [--saida <pasta>] [--dry-run]\n" +
+  "       [--fuso <n>] [--hemisferio S|N] [--max-fora 5] [--saida <pasta>] [--dry-run]\n" +
+  "Em duas etapas (os arquivos num servidor sem banco, a gravação em outro):\n" +
+  "  1. Extrair, sem banco, onde estão os arquivos:\n" +
+  "     npm run topografia:landxml -- --tracado <tracado.xml> --superficie <superficie.xml> [--superficie …]\n" +
+  "       --extrair <pontos.json> [--passo 20] [--faixa 60] [--fuso <n>] [--hemisferio S|N]\n" +
+  "     Grava o JSON de pontos (versão 1) com o sha256 de cada arquivo de origem. Não usa banco nem a variável de conexão.\n" +
+  "  2. Carregar, com banco, onde está a conexão:\n" +
+  "     npm run topografia:landxml -- --pontos <pontos.json> --projeto <uuid> --eixo <uuid> --admin <uuid>\n" +
+  '       --justificativa "<texto>" --referencia "<nome e hash>" [--datum …] [--data-levantamento …] [--limite 30]\n' +
+  "       [--max-fora 5] [--saida <pasta>] [--dry-run]\n" +
+  "     Fuso e hemisfério vêm do JSON (--fuso/--hemisferio que divergir dele é erro). Não combina com --tracado, --superficie nem --extrair.\n" +
+  "Trava: se mais de --max-fora % (padrão 5) dos pontos forem recusados pelo banco (fora do limite do eixo ou sem trecho),\n" +
+  "  o comando NÃO grava e sai com código 3; o relatório é escrito mesmo assim. Com --dry-run só avisa.\n" +
   `A conexão vem só da variável ${VARIAVEL_BANCO} (conexão do dono do banco). Sem --dry-run, grava e SUBSTITUI a topografia do eixo.`;
 
 function numero(texto: string | undefined): number {
@@ -154,14 +183,26 @@ export function lerArgumentos(argv: string[]): { ok: true; args: Argumentos } | 
     if (um(n) === undefined && !erros.some((e) => e.includes(`--${n} `))) erros.push(`Falta --${n} (${rotulo}).`);
   };
 
-  exige("tracado", "arquivo LandXML do traçado");
-  if (!v.get("superficie")?.length) erros.push("Falta --superficie (arquivo LandXML da superfície; pode repetir).");
-  exige("projeto", "uuid da concessão");
-  exige("eixo", "uuid do eixo");
-  exige("admin", "uuid do administrador do cliente que assina a carga");
-  if (!dryRun) {
-    exige("justificativa", "motivo da carga, 5 a 500 caracteres");
-    exige("referencia", "nome e hash do arquivo de origem, até 200 caracteres");
+  const extrair = um("extrair") ?? null;
+  const pontosArq = um("pontos") ?? null;
+  const soExtrair = extrair !== null && pontosArq === null;
+  if (pontosArq !== null) {
+    for (const n of ["tracado", "superficie", "extrair"]) {
+      if (v.has(n)) erros.push(`--pontos não se combina com --${n}: use --pontos sozinho (carregar) ou --tracado/--superficie (tudo de uma vez ou --extrair).`);
+    }
+  }
+  if (pontosArq === null) {
+    exige("tracado", "arquivo LandXML do traçado");
+    if (!v.get("superficie")?.length) erros.push("Falta --superficie (arquivo LandXML da superfície; pode repetir).");
+  }
+  if (!soExtrair) {
+    exige("projeto", "uuid da concessão");
+    exige("eixo", "uuid do eixo");
+    exige("admin", "uuid do administrador do cliente que assina a carga");
+    if (!dryRun) {
+      exige("justificativa", "motivo da carga, 5 a 500 caracteres");
+      exige("referencia", "nome e hash do arquivo de origem, até 200 caracteres");
+    }
   }
 
   for (const [n, rotulo] of [["projeto", "concessão"], ["eixo", "eixo"], ["admin", "administrador"]] as const) {
@@ -188,6 +229,9 @@ export function lerArgumentos(argv: string[]): { ok: true; args: Argumentos } | 
   const faixaM = um("faixa") === undefined ? 60 : numero(um("faixa"));
   if (!(faixaM > 0 && faixaM <= 1000)) erros.push(`--faixa: "${um("faixa")}" deve ser um número entre 0 e 1000 (metros).`);
 
+  const maxForaPct = um("max-fora") === undefined ? MAX_FORA_PADRAO_PCT : numero(um("max-fora"));
+  if (!(maxForaPct >= 0 && maxForaPct <= 100)) erros.push(`--max-fora: "${um("max-fora")}" deve ser um percentual de 0 a 100.`);
+
   let fuso: number | null = null;
   if (um("fuso") !== undefined) {
     fuso = numero(um("fuso"));
@@ -207,11 +251,14 @@ export function lerArgumentos(argv: string[]): { ok: true; args: Argumentos } | 
   return {
     ok: true,
     args: {
-      tracado: um("tracado")!,
-      superficies: v.get("superficie")!,
-      projetoId: um("projeto")!,
-      eixoId: um("eixo")!,
-      adminId: um("admin")!,
+      tracado: um("tracado") ?? "",
+      superficies: v.get("superficie") ?? [],
+      extrair,
+      pontos: pontosArq,
+      maxForaPct,
+      projetoId: um("projeto") ?? "",
+      eixoId: um("eixo") ?? "",
+      adminId: um("admin") ?? "",
       justificativa: just ?? null,
       referencia: ref ?? null,
       datumVertical: datum ?? null,
@@ -259,6 +306,73 @@ function juntar(a: string, b: string): string {
   return `${a.replace(/\/+$/, "")}/${b}`;
 }
 
+/** Arquivo de pontos da etapa "extrair" (versão 1). Os números têm de ser finitos (JSON não tem NaN; o zod recusa Infinity). */
+const ArquivoPontos = z
+  .object({
+    versao: z.literal(1, { error: "versão do arquivo não suportada (este comando lê a versão 1)" }),
+    fuso: z.number().int().min(18).max(25),
+    hemisferio: z.enum(["S", "N"], { error: "hemisfério deve ser S ou N" }),
+    passoM: z.number().positive(),
+    faixaM: z.number().positive(),
+    fontes: z.array(
+      z.object({
+        nome: z.string().min(1),
+        sha256: z.string().regex(/^[0-9a-f]{64}$/i, "sha256 deve ter 64 caracteres hexadecimais"),
+        bytes: z.number().int().nonnegative(),
+      }),
+    ),
+    alinhamentos: z.array(
+      z.object({
+        nome: z.string().min(1),
+        comprimentoM: z.number().nonnegative(),
+        pontos: z.number().int().nonnegative(),
+        semCota: z.number().int().nonnegative(),
+      }),
+    ),
+    pontos: z
+      .array(z.object({ n: z.number(), e: z.number(), cota: z.number() }))
+      .min(1, "o arquivo não tem nenhum ponto")
+      .max(LIMITE_PONTOS_LOTE, `o lote passa de ${LIMITE_PONTOS_LOTE} pontos, o máximo que o banco aceita por carga`),
+  })
+  .refine((a) => a.alinhamentos.reduce((s, x) => s + x.pontos, 0) === a.pontos.length, {
+    path: ["alinhamentos"],
+    error: "a soma de pontos dos alinhamentos não bate com o total de pontos do arquivo",
+  });
+
+/** O que sai do cálculo (ou do arquivo de pontos) e entra no banco. */
+interface Lote {
+  /** Com alinhamento e estaca para o relatório; no modo carregar a estaca é aproximada (ordem × passo). */
+  pontos: PontoCota[];
+  fuso: number;
+  hemisferio: "S" | "N";
+  resumo: { alinhamento: string; comprimentoM: number; gerados: number; pulados: number }[];
+  fontes: { nome: string; sha256: string; bytes: number }[];
+  passoM: number;
+  faixaM: number;
+}
+
+const nomeSemCaminho = (caminho: string) => caminho.split(/[\\/]/).pop() || caminho;
+
+/** Pedaço do fluxo como bytes (o fluxo pode entregar texto). */
+const bytesDe = (p: string | Uint8Array): Uint8Array => (typeof p === "string" ? Buffer.from(p, "utf8") : p);
+
+/** Repassa o fluxo sem alterar e, no caminho, soma o sha256 e o tamanho: o arquivo não é carregado inteiro. */
+async function* observar(fluxo: AsyncIterable<string | Uint8Array>, h: ReturnType<typeof createHash>, medida: { bytes: number }) {
+  for await (const p of fluxo) {
+    const b = bytesDe(p);
+    h.update(b);
+    medida.bytes += b.length;
+    yield p;
+  }
+}
+
+async function hashDoFluxo(fluxo: AsyncIterable<string | Uint8Array>): Promise<{ sha256: string; bytes: number }> {
+  const h = createHash("sha256");
+  const medida = { bytes: 0 };
+  for await (const _ of observar(fluxo, h, medida)) void _;
+  return { sha256: h.digest("hex"), bytes: medida.bytes };
+}
+
 export async function executar(argv: string[], deps: Dependencias): Promise<number> {
   const lido = lerArgumentos(argv);
   if (!lido.ok) {
@@ -268,6 +382,14 @@ export async function executar(argv: string[], deps: Dependencias): Promise<numb
     return 2;
   }
   const args = lido.args;
+
+  // Etapa "extrair": sem banco, sem variável de conexão.
+  if (args.extrair !== null) {
+    const r = await calcular(args, deps, true);
+    if (typeof r === "number") return r;
+    return gravarExtracao(args.extrair, r, deps);
+  }
+
   const url = deps.env[VARIAVEL_BANCO];
   if (!url) {
     deps.erro(
@@ -282,6 +404,91 @@ export async function executar(argv: string[], deps: Dependencias): Promise<numb
     return 2;
   }
 
+  const lote = args.pontos !== null ? await lerLote(args, args.pontos, deps) : await calcular(args, deps, false);
+  if (typeof lote === "number") return lote;
+  return carregar(args, deps, url, alvo, lote);
+}
+
+/** Lê e valida o JSON da etapa "extrair". Devolve o lote, ou o código de saída (mensagem já dada). */
+async function lerLote(args: Argumentos, caminho: string, deps: Dependencias): Promise<Lote | number> {
+  let texto: string;
+  try {
+    texto = await deps.lerArquivo(caminho);
+  } catch (e) {
+    deps.erro(`Não foi possível abrir o arquivo de pontos (${caminho}): ${msg(e)}`);
+    return 1;
+  }
+  let bruto: unknown;
+  try {
+    bruto = JSON.parse(texto);
+  } catch {
+    deps.erro(`O arquivo de pontos (${caminho}) não é um JSON válido.`);
+    return 1;
+  }
+  const r = ArquivoPontos.safeParse(bruto);
+  if (!r.success) {
+    const problemas = r.error.issues.slice(0, 5).map((i) => `${i.path.length ? i.path.join(".") : "(arquivo)"}: ${i.message}`);
+    const mais = r.error.issues.length > 5 ? ` (e mais ${r.error.issues.length - 5})` : "";
+    deps.erro(`O arquivo de pontos (${caminho}) não vale: ${problemas.join("; ")}${mais}. Gere de novo com --extrair.`);
+    return 1;
+  }
+  const a = r.data;
+  if (args.fuso !== null && args.fuso !== a.fuso) {
+    deps.erro(`--fuso ${args.fuso} diverge do fuso ${a.fuso} do arquivo de pontos (${caminho}); tire a opção ou gere o arquivo de novo.`);
+    return 2;
+  }
+  if (args.hemisferio !== null && args.hemisferio !== a.hemisferio) {
+    deps.erro(`--hemisferio ${args.hemisferio} diverge do hemisfério ${a.hemisferio} do arquivo de pontos (${caminho}); tire a opção ou gere o arquivo de novo.`);
+    return 2;
+  }
+  // O arquivo guarda só n, e e cota; alinhamento e estaca (para o relatório) saem da ordem dos pontos e do passo.
+  const pontos: PontoCota[] = [];
+  let i = 0;
+  for (const al of a.alinhamentos) {
+    for (let k = 0; k < al.pontos; k++) {
+      const p = a.pontos[i++];
+      pontos.push({ alinhamento: al.nome, estaca: Math.min(k * a.passoM, al.comprimentoM), n: p.n, e: p.e, cota: p.cota });
+    }
+  }
+  deps.saida(
+    `Pontos: ${pontos.length} em ${a.alinhamentos.length} alinhamento(s), lidos de ${caminho}; UTM fuso ${a.fuso}${a.hemisferio}; ` +
+      `fontes: ${a.fontes.map((f) => `${f.nome} (sha256 ${f.sha256.slice(0, 12)}…)`).join(", ") || "nenhuma"}.`,
+  );
+  return {
+    pontos, fuso: a.fuso, hemisferio: a.hemisferio, passoM: a.passoM, faixaM: a.faixaM, fontes: a.fontes,
+    resumo: a.alinhamentos.map((x) => ({ alinhamento: x.nome, comprimentoM: x.comprimentoM, gerados: x.pontos, pulados: x.semCota })),
+  };
+}
+
+async function gravarExtracao(caminho: string, lote: Lote, deps: Dependencias): Promise<number> {
+  const corpo = {
+    versao: 1,
+    fuso: lote.fuso,
+    hemisferio: lote.hemisferio,
+    passoM: lote.passoM,
+    faixaM: lote.faixaM,
+    fontes: lote.fontes,
+    alinhamentos: lote.resumo.map((r) => ({ nome: r.alinhamento, comprimentoM: r.comprimentoM, pontos: r.gerados, semCota: r.pulados })),
+    pontos: corpoPontos(lote.pontos),
+  };
+  try {
+    await deps.gravarArquivo(caminho, JSON.stringify(corpo));
+  } catch (e) {
+    deps.erro(`Não foi possível gravar o arquivo de pontos (${caminho}): ${msg(e)}`);
+    return 1;
+  }
+  const semCota = lote.resumo.reduce((s, r) => s + r.pulados, 0);
+  deps.saida("Extração:");
+  for (const r of lote.resumo) deps.saida(`  ${r.alinhamento}: ${r.gerados} ponto(s) com cota, ${r.pulados} sem cota`);
+  deps.saida(`  total: ${lote.pontos.length} ponto(s) com cota, ${semCota} sem cota.`);
+  for (const f of lote.fontes) deps.saida(`  fonte ${f.nome}: sha256 ${f.sha256}, ${f.bytes} bytes`);
+  deps.saida(`Arquivo de pontos: ${caminho}. Nada foi enviado ao banco; use --pontos na etapa de carga.`);
+  return 0;
+}
+
+/** Lê traçado e superfícies, e calcula os pontos. `comHash`: calcula o sha256 de cada arquivo (etapa "extrair"). */
+async function calcular(args: Argumentos, deps: Dependencias, comHash: boolean): Promise<Lote | number> {
+  const fontes: Lote["fontes"] = [];
   // 1. Traçado
   let dados: DadosLandXml;
   try {
@@ -292,6 +499,7 @@ export async function executar(argv: string[], deps: Dependencias): Promise<numb
       return 1;
     }
     dados = r.dados;
+    if (comHash) fontes.push({ nome: nomeSemCaminho(args.tracado), ...(await hashDoFluxo(deps.abrirFluxo(args.tracado))) });
   } catch (e) {
     deps.erro(`Não foi possível abrir o arquivo do traçado (${args.tracado}): ${msg(e)}`);
     return 1;
@@ -318,20 +526,46 @@ export async function executar(argv: string[], deps: Dependencias): Promise<numb
 
   // 2. Superfícies, em fluxo
   const dentro = criarFiltroFaixa(polilinhas, args.faixaM);
-  const triangulos: number[] = [];
+  // Uma superfície por vez: lê, monta o índice só dela, amostra a cota de todos os pontos do eixo e solta o índice antes
+  // de abrir a próxima. A memória de pico segue o maior arquivo, não a soma. A lista de pontos do eixo (sem cota) é a mesma
+  // para todas; cada superfície soma a cota onde cobre o ponto, e o ponto fica com a MÉDIA das superfícies que o cobrem.
+  const esqueleto = pontosDeCotaPorSuperficie(dados, () => 0, { passoM: args.passoM });
+  const somaCota = new Float64Array(esqueleto.pontos.length);
+  const nCotas = new Uint16Array(esqueleto.pontos.length);
   const total: Omit<SuperficieLida, "triangulos"> = {
     superficies: 0, pontosLidos: 0, pontosGuardados: 0, pontosInvalidos: 0,
     facesLidas: 0, facesGuardadas: 0, facesInvisiveis: 0, facesSemPonto: 0, facesInvalidas: 0,
   };
   for (const caminho of args.superficies) {
     let s: SuperficieLida;
+    const h = createHash("sha256");
+    const medida = { bytes: 0 };
     try {
-      s = await lerSuperficieEmFluxo(deps.abrirFluxo(caminho), dentro);
+      const fluxo = deps.abrirFluxo(caminho);
+      // O sha256 e o tamanho saem na mesma leitura que alimenta o leitor de superfície.
+      s = await lerSuperficieEmFluxo(comHash ? observar(fluxo, h, medida) : fluxo, dentro);
+      if (comHash) fontes.push({ nome: nomeSemCaminho(caminho), sha256: h.digest("hex"), bytes: medida.bytes });
     } catch (e) {
       deps.erro(`Não foi possível ler a superfície ${caminho}: ${msg(e)}`);
       return 1;
     }
-    for (let i = 0; i < s.triangulos.length; i++) triangulos.push(s.triangulos[i]);
+    if (s.triangulos.length > 0) {
+      // Superfície sem triângulo na faixa (não toca o eixo) nem chega a ter índice.
+      const indice = construirIndice(s.triangulos);
+      if (indice.degenerados > 0) deps.saida(`Aviso: ${caminho}: ${indice.degenerados} triângulo(s) degenerado(s) ignorado(s).`);
+      const cotas = pontosDeCotaPorSuperficie(dados, (n, e) => cotaNoPonto(indice, n, e), { passoM: args.passoM });
+      // Os pontos com cota são uma subsequência ordenada do esqueleto (mesma amostragem do eixo).
+      let j = 0;
+      for (const p of cotas.pontos) {
+        const q = esqueleto.pontos;
+        while (j < q.length && !(q[j].alinhamento === p.alinhamento && q[j].estaca === p.estaca && q[j].n === p.n && q[j].e === p.e)) j++;
+        if (j >= q.length) break;
+        somaCota[j] += p.cota;
+        nCotas[j]++;
+        j++;
+      }
+    }
+    s.triangulos = new Float64Array(0); // solta os triângulos (o índice já saiu de escopo)
     for (const k of Object.keys(total) as (keyof typeof total)[]) total[k] += s[k];
     deps.saida(
       `Superfície ${caminho}: ${s.pontosLidos} pontos lidos, ${s.pontosGuardados} na faixa de ${args.faixaM} m; ` +
@@ -342,16 +576,30 @@ export async function executar(argv: string[], deps: Dependencias): Promise<numb
       deps.saida(`Aviso: ${caminho} tem ${s.pontosInvalidos} ponto(s) e ${s.facesInvalidas} face(s) ilegíveis, ignorados.`);
     }
   }
-  const indice = construirIndice(triangulos);
-  if (indice.degenerados > 0) deps.saida(`Aviso: ${indice.degenerados} triângulo(s) degenerado(s) ignorado(s).`);
 
-  // 3. Pontos pelo eixo
-  const gerado = pontosDeCotaPorSuperficie(dados, (n, e) => cotaNoPonto(indice, n, e), { passoM: args.passoM });
-  for (const a of gerado.avisos) deps.saida(`Aviso: ${a}`);
-  for (const r of gerado.resumo) {
+  // 3. Pontos pelo eixo: média das cotas das superfícies que cobrem o ponto
+  const pontos: PontoCota[] = [];
+  const resumoAl: { alinhamento: string; gerados: number; pulados: number }[] = [];
+  let emMedia = 0;
+  let k0 = 0;
+  for (const r0 of esqueleto.resumo) {
+    let gerados = 0;
+    for (let k = k0; k < k0 + r0.gerados; k++) {
+      if (nCotas[k] === 0) continue;
+      if (nCotas[k] > 1) emMedia++;
+      gerados++;
+      pontos.push({ ...esqueleto.pontos[k], cota: Math.round((somaCota[k] / nCotas[k]) * 1000) / 1000 });
+    }
+    k0 += r0.gerados;
+    resumoAl.push({ alinhamento: r0.alinhamento, gerados, pulados: r0.pulados + (r0.gerados - gerados) });
+  }
+  for (const a of esqueleto.avisos) deps.saida(`Aviso: ${a}`);
+  for (const r of resumoAl) {
     deps.saida(`  ${r.alinhamento}: ${r.gerados} ponto(s) com cota` + (r.pulados ? `, ${r.pulados} sem cota na superfície (pulados)` : ""));
   }
-  const pontos: PontoCota[] = gerado.pontos;
+  if (args.superficies.length > 1) {
+    deps.saida(`${emMedia} ponto(s) em média das cotas de 2 ou mais superfícies (onde elas se sobrepõem).`);
+  }
   if (pontos.length === 0) {
     deps.erro("Nenhum ponto do eixo ficou sobre a superfície; nada a conferir. Veja se traçado e superfície estão no mesmo sistema de coordenadas e se --faixa cobre as arestas.");
     return 1;
@@ -363,10 +611,21 @@ export async function executar(argv: string[], deps: Dependencias): Promise<numb
     );
     return 1;
   }
+  return {
+    pontos, fuso, hemisferio, fontes, passoM: args.passoM, faixaM: args.faixaM,
+    resumo: resumoAl.map((r) => ({
+      ...r,
+      comprimentoM: validos.find((a) => a.nome === r.alinhamento)?.comprimento ?? 0,
+    })),
+  };
+}
+
+/** Banco: conferir, relatório, trava de divergência e gravar. */
+async function carregar(args: Argumentos, deps: Dependencias, url: string, alvo: string, lote: Lote): Promise<number> {
+  const { pontos, fuso, hemisferio } = lote;
   const corpo = corpoPontos(pontos);
   deps.saida(`Lote: ${pontos.length} pontos (${(JSON.stringify(corpo).length / 1024).toFixed(0)} KB de JSON), um lote só para o eixo.`);
 
-  // 4. Banco: conferir, relatório, gravar
   deps.saida(`Banco: ${alvo} (agindo como o administrador ${args.adminId}).`);
   let conexao: Awaited<ReturnType<Dependencias["abrirBanco"]>>;
   try {
@@ -405,9 +664,20 @@ export async function executar(argv: string[], deps: Dependencias): Promise<numb
     for (const [m, q] of motivos) deps.saida(`  recusados por "${m}": ${q}`);
     deps.saida(`Relatório: ${caminhoCsv}`);
 
+    // Trava de divergência: muito ponto recusado sugere traçado ou superfície no lugar errado, ou eixo errado.
+    // Conta em inteiros (recusados × 100 contra --max-fora × total) para o corte exato (5% de 20 = 1 ponto) não depender de ponto flutuante.
+    const recusadosN = linhas.filter((l) => !l.aceito).length;
+    const pct = (recusadosN * 100) / linhas.length;
+    const passouDoCorte = recusadosN * 100 > args.maxForaPct * linhas.length;
+    const fraseTrava = `${f1(pct)}% dos pontos (${recusadosN} de ${linhas.length}) foram recusados pelo banco (fora do limite do eixo ou sem trecho); o corte é ${String(args.maxForaPct).replace(".", ",")}% (--max-fora).`;
     if (args.dryRun) {
+      if (passouDoCorte) deps.saida(`Aviso: ${fraseTrava} Sem --dry-run, a gravação seria recusada.`);
       deps.saida("Simulação (--dry-run): nada foi gravado.");
       return 0;
+    }
+    if (passouDoCorte) {
+      deps.erro(`Nada foi gravado: ${fraseTrava} Confira o relatório ${caminhoCsv}, o eixo informado e o sistema de coordenadas; para aceitar assim mesmo, suba --max-fora.`);
+      return 3;
     }
     const r = await conexao.banco.gravar({
       ...base,
