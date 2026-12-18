@@ -67,9 +67,14 @@ export interface RetornoGravar {
   recusados_lista_cortada: boolean;
 }
 
-export interface Banco {
-  conferir(p: ParametrosConferir): Promise<LinhaConferencia[]>;
+export interface Gravador {
   gravar(p: ParametrosGravar): Promise<RetornoGravar>;
+}
+
+export interface Banco extends Gravador {
+  conferir(p: ParametrosConferir): Promise<LinhaConferencia[]>;
+  /** Roda `f` numa transação só: se `f` falhar, todas as gravações feitas por ela são desfeitas. */
+  transacao<T>(f: (g: Gravador) => Promise<T>): Promise<T>;
 }
 
 export interface Dependencias {
@@ -99,7 +104,8 @@ export interface Argumentos {
   /** Percentual máximo de pontos recusados pelo banco para ainda gravar (0 a 100). */
   maxForaPct: number;
   projetoId: string;
-  eixoId: string;
+  /** Um ou mais eixos (sem repetição), na ordem da linha de comando; a ordem desempata a escolha do eixo de cada ponto. */
+  eixos: string[];
   adminId: string;
   justificativa: string | null;
   referencia: string | null;
@@ -141,9 +147,13 @@ export const USO =
   '       --justificativa "<texto>" --referencia "<nome e hash>" [--datum …] [--data-levantamento …] [--limite 30]\n' +
   "       [--max-fora 5] [--saida <pasta>] [--dry-run]\n" +
   "     Fuso e hemisfério vêm do JSON (--fuso/--hemisferio que divergir dele é erro). Não combina com --tracado, --superficie nem --extrair.\n" +
-  "Trava: se mais de --max-fora % (padrão 5) dos pontos forem recusados pelo banco (fora do limite do eixo ou sem trecho),\n" +
-  "  o comando NÃO grava e sai com código 3; o relatório é escrito mesmo assim. Com --dry-run só avisa.\n" +
-  `A conexão vem só da variável ${VARIAVEL_BANCO} (conexão do dono do banco). Sem --dry-run, grava e SUBSTITUI a topografia do eixo.`;
+  "Vários eixos: repita --eixo <uuid> (ou liste vários uuids depois dele; sem repetir o mesmo). Cada ponto vai para o eixo que\n" +
+  "  o aceita MAIS PERTO (empate: o primeiro eixo da linha de comando). Ponto que nenhum eixo aceita é recusado.\n" +
+  "  Cada eixo é gravado só com os seus pontos, todos na mesma transação (ou todos gravam, ou nenhum). Eixo sem ponto não é gravado.\n" +
+  "Trava: se mais de --max-fora % (padrão 5) dos pontos (no total, por todos os eixos) forem recusados pelo banco\n" +
+  "  (fora do limite do eixo ou sem trecho), o comando NÃO grava e sai com código 3; o relatório é escrito mesmo assim. Com --dry-run só avisa.\n" +
+  "Saída em --saida: topografia-conferencia.csv (com o eixo de cada ponto) e topografia-resumo.json (para máquina ler).\n" +
+  `A conexão vem só da variável ${VARIAVEL_BANCO} (conexão do dono do banco). Sem --dry-run, grava e SUBSTITUI a topografia de cada eixo que recebeu pontos.`;
 
 function numero(texto: string | undefined): number {
   return texto === undefined || texto.trim() === "" ? NaN : Number(texto.trim().replace(",", "."));
@@ -170,7 +180,7 @@ export function lerArgumentos(argv: string[]): { ok: true; args: Argumentos } | 
     }
     const valores: string[] = [];
     while (argv[i + 1] !== undefined && !argv[i + 1].startsWith("--")) valores.push(argv[++i]);
-    if (valores.length === 0 || (nome !== "superficie" && valores.length > 1)) {
+    if (valores.length === 0 || (nome !== "superficie" && nome !== "eixo" && valores.length > 1)) {
       erros.push(
         valores.length === 0 ? `A opção --${nome} precisa de um valor.` : `A opção --${nome} aceita um valor só (use aspas se houver espaço).`,
       );
@@ -197,7 +207,7 @@ export function lerArgumentos(argv: string[]): { ok: true; args: Argumentos } | 
   }
   if (!soExtrair) {
     exige("projeto", "uuid da concessão");
-    exige("eixo", "uuid do eixo");
+    exige("eixo", "uuid do eixo; pode repetir");
     exige("admin", "uuid do administrador do cliente que assina a carga");
     if (!dryRun) {
       exige("justificativa", "motivo da carga, 5 a 500 caracteres");
@@ -205,10 +215,14 @@ export function lerArgumentos(argv: string[]): { ok: true; args: Argumentos } | 
     }
   }
 
-  for (const [n, rotulo] of [["projeto", "concessão"], ["eixo", "eixo"], ["admin", "administrador"]] as const) {
+  for (const [n, rotulo] of [["projeto", "concessão"], ["admin", "administrador"]] as const) {
     const x = um(n);
     if (x !== undefined && !UUID.test(x)) erros.push(`--${n}: "${x}" não é um uuid válido (${rotulo}).`);
   }
+  const eixos = v.get("eixo") ?? [];
+  for (const x of eixos) if (!UUID.test(x)) erros.push(`--eixo: "${x}" não é um uuid válido (eixo).`);
+  const repetidos = eixos.filter((x, i) => eixos.findIndex((y) => y.toLowerCase() === x.toLowerCase()) !== i);
+  if (repetidos.length > 0) erros.push(`--eixo repetido: ${[...new Set(repetidos)].join(", ")}. Cada eixo entra uma vez só.`);
   const just = um("justificativa")?.trim();
   if (just !== undefined && (just.length < 5 || just.length > 500)) erros.push("--justificativa: use de 5 a 500 caracteres.");
   const ref = um("referencia")?.trim();
@@ -257,7 +271,7 @@ export function lerArgumentos(argv: string[]): { ok: true; args: Argumentos } | 
       pontos: pontosArq,
       maxForaPct,
       projetoId: um("projeto") ?? "",
-      eixoId: um("eixo") ?? "",
+      eixos,
       adminId: um("admin") ?? "",
       justificativa: just ?? null,
       referencia: ref ?? null,
@@ -620,11 +634,115 @@ async function calcular(args: Argumentos, deps: Dependencias, comHash: boolean):
   };
 }
 
+/** Eixo escolhido de cada ponto (índice em `args.eixos`, ou null se nenhum aceita) e o que o relatório mostra dele. */
+interface Atribuicao {
+  eixo: number | null;
+  distanciaM: number | null;
+  kmConc: number | null;
+  motivo: string | null;
+}
+
+/**
+ * Cada ponto fica com o eixo que o aceita MAIS PERTO; empate, o primeiro eixo da linha de comando. Decide só depois de ter a
+ * conferência de todos os eixos (não por ordem). Ponto que nenhum eixo aceita fica sem eixo, com o motivo do eixo em que
+ * ficou mais perto (se algum deu distância) ou o primeiro motivo.
+ */
+function atribuirEixos(conferencias: LinhaConferencia[][], n: number): Atribuicao[] {
+  const porEixo = conferencias.map((c) => new Map(c.map((l) => [l.indice, l])));
+  const saida: Atribuicao[] = [];
+  for (let i = 1; i <= n; i++) {
+    let melhor: { k: number; c: LinhaConferencia } | null = null;
+    let maisPerto: LinhaConferencia | null = null;
+    let primeiroMotivo: string | null = null;
+    porEixo.forEach((mapa, k) => {
+      const c = mapa.get(i);
+      if (!c) return;
+      if (c.aceito) {
+        if (melhor === null || (c.distanciaM ?? Infinity) < (melhor.c.distanciaM ?? Infinity)) melhor = { k, c };
+      } else {
+        if (c.distanciaM !== null && (maisPerto === null || c.distanciaM < maisPerto.distanciaM!)) maisPerto = c;
+        primeiroMotivo ??= c.motivo;
+      }
+    });
+    const m = melhor as { k: number; c: LinhaConferencia } | null;
+    const p = maisPerto as LinhaConferencia | null;
+    if (m) saida.push({ eixo: m.k, distanciaM: m.c.distanciaM, kmConc: m.c.kmConc, motivo: null });
+    else saida.push({ eixo: null, distanciaM: p?.distanciaM ?? null, kmConc: null, motivo: p ? p.motivo : (primeiroMotivo ?? "sem retorno do banco") });
+  }
+  return saida;
+}
+
+/** CSV do `paraCsv` com a coluna final `eixo` (uuid; vazio se recusado). */
+function csvComEixo(linhas: LinhaComparacao[], atrib: Atribuicao[], eixos: string[]): string {
+  const cab = paraCsv([]); // só o cabeçalho
+  const corpo = linhas.map((l, i) => `${paraCsv([l]).slice(cab.length + 1)};${atrib[i].eixo === null ? "" : eixos[atrib[i].eixo!]}`);
+  return [`${cab};eixo`, ...corpo].join("\n");
+}
+
+interface EstatisticaEixo {
+  eixo: string;
+  pontos: number;
+  kmIni: number | null;
+  kmFim: number | null;
+  distanciaMediaM: number | null;
+  distanciaMaxM: number | null;
+}
+
+const arred3 = (x: number) => Math.round(x * 1000) / 1000;
+
+function estatisticasPorEixo(eixos: string[], atrib: Atribuicao[]): EstatisticaEixo[] {
+  return eixos.map((eixo, k) => {
+    const meus = atrib.filter((a) => a.eixo === k);
+    const kms = meus.map((a) => a.kmConc).filter((x): x is number => x !== null);
+    const ds = meus.map((a) => a.distanciaM).filter((x): x is number => x !== null);
+    return {
+      eixo,
+      pontos: meus.length,
+      kmIni: kms.length ? Math.min(...kms) : null,
+      kmFim: kms.length ? Math.max(...kms) : null,
+      distanciaMediaM: ds.length ? arred3(ds.reduce((s, x) => s + x, 0) / ds.length) : null,
+      distanciaMaxM: ds.length ? Math.max(...ds) : null,
+    };
+  });
+}
+
+const LIMITE_RECUSADOS_NO_RESUMO = 200;
+
+/** Conteúdo de `topografia-resumo.json`: o resultado em forma que uma máquina lê sem interpretar o terminal. */
+function montarResumoJson(
+  args: Argumentos, corpo: CorpoPonto[], atrib: Atribuicao[], porEixo: EstatisticaEixo[], recusados: number, pct: number,
+  gravacoes: Map<string, RetornoGravar>,
+) {
+  const recusadosLista: { indice: number; n: number; e: number; motivo: string | null; distanciaM: number | null }[] = [];
+  for (let i = 0; i < atrib.length && recusadosLista.length < LIMITE_RECUSADOS_NO_RESUMO; i++) {
+    if (atrib[i].eixo !== null) continue;
+    recusadosLista.push({ indice: i + 1, n: corpo[i].n, e: corpo[i].e, motivo: atrib[i].motivo, distanciaM: atrib[i].distanciaM });
+  }
+  return {
+    total: atrib.length,
+    recusados,
+    percentual: Math.round(pct * 100) / 100,
+    corte: args.maxForaPct,
+    gravou: gravacoes.size > 0,
+    eixos: porEixo.map((e) => {
+      const r = gravacoes.get(e.eixo);
+      return {
+        ...e,
+        ...(r
+          ? { gravacao: { total: r.total, aceitos: r.aceitos, gravados: r.gravados, recusados: r.recusados, mediados: r.mediados, pontosEmMedia: r.pontos_em_media, substituidos: r.substituidos } }
+          : {}),
+      };
+    }),
+    recusadosLista,
+  };
+}
+
 /** Banco: conferir, relatório, trava de divergência e gravar. */
 async function carregar(args: Argumentos, deps: Dependencias, url: string, alvo: string, lote: Lote): Promise<number> {
   const { pontos, fuso, hemisferio } = lote;
   const corpo = corpoPontos(pontos);
-  deps.saida(`Lote: ${pontos.length} pontos (${(JSON.stringify(corpo).length / 1024).toFixed(0)} KB de JSON), um lote só para o eixo.`);
+  // Cada chamada ao banco leva o lote inteiro (até LIMITE_PONTOS_LOTE pontos, o limite da migration 0207), um eixo por vez.
+  deps.saida(`Lote: ${pontos.length} pontos (${(JSON.stringify(corpo).length / 1024).toFixed(0)} KB de JSON), conferido em ${args.eixos.length} eixo(s).`);
 
   deps.saida(`Banco: ${alvo} (agindo como o administrador ${args.adminId}).`);
   let conexao: Awaited<ReturnType<Dependencias["abrirBanco"]>>;
@@ -635,18 +753,21 @@ async function carregar(args: Argumentos, deps: Dependencias, url: string, alvo:
     return 1;
   }
   try {
-    const base: ParametrosConferir = {
-      projetoId: args.projetoId, eixoId: args.eixoId, pontos: corpo, fuso, hemisferio, limiteM: args.limiteM,
-    };
-    const conferencia = await conexao.banco.conferir(base);
-    const porIndice = new Map(conferencia.map((c) => [c.indice, c]));
-    const linhas: LinhaComparacao[] = pontos.map((p, i) => {
-      const c = porIndice.get(i + 1);
-      return { alinhamento: p.alinhamento, estaca: p.estaca, distanciaM: c?.distanciaM ?? null, aceito: c?.aceito ?? false };
-    });
+    // Confere TODOS os eixos com todos os pontos antes de decidir: a escolha do eixo depende da distância em cada um.
+    const conferencias: LinhaConferencia[][] = [];
+    for (const eixoId of args.eixos) {
+      conferencias.push(
+        await conexao.banco.conferir({ projetoId: args.projetoId, eixoId, pontos: corpo, fuso, hemisferio, limiteM: args.limiteM }),
+      );
+    }
+    const atrib = atribuirEixos(conferencias, pontos.length);
+    const linhas: LinhaComparacao[] = pontos.map((p, i) => ({
+      alinhamento: p.alinhamento, estaca: p.estaca, distanciaM: atrib[i].distanciaM, aceito: atrib[i].eixo !== null,
+    }));
     const resumo = resumirComparacao(linhas, args.limiteM);
     const caminhoCsv = juntar(args.saida, "topografia-conferencia.csv");
-    await deps.gravarArquivo(caminhoCsv, paraCsv(linhas));
+    await deps.gravarArquivo(caminhoCsv, csvComEixo(linhas, atrib, args.eixos));
+    const caminhoResumo = juntar(args.saida, "topografia-resumo.json");
 
     const t = resumo.total;
     deps.saida("Conferência com o eixo do sistema:");
@@ -660,8 +781,17 @@ async function carregar(args: Argumentos, deps: Dependencias, url: string, alvo:
     }
     if (t.trechos.length > 10) deps.saida(`  … e mais ${t.trechos.length - 10} trecho(s) acima do limite (veja o CSV).`);
     const motivos = new Map<string, number>();
-    for (const c of conferencia) if (!c.aceito) motivos.set(c.motivo ?? "sem motivo", (motivos.get(c.motivo ?? "sem motivo") ?? 0) + 1);
+    for (const a of atrib) if (a.eixo === null) motivos.set(a.motivo ?? "sem motivo", (motivos.get(a.motivo ?? "sem motivo") ?? 0) + 1);
     for (const [m, q] of motivos) deps.saida(`  recusados por "${m}": ${q}`);
+    const porEixo = estatisticasPorEixo(args.eixos, atrib);
+    deps.saida("Pontos por eixo:");
+    for (const e of porEixo) {
+      deps.saida(
+        e.pontos === 0
+          ? `  eixo ${e.eixo}: nenhum ponto atribuído; este eixo NÃO será gravado (a topografia dele fica como está).`
+          : `  eixo ${e.eixo}: ${e.pontos} ponto(s), km ${f1(e.kmIni)} a ${f1(e.kmFim)}, distância média ${f1(e.distanciaMediaM)} m, máxima ${f1(e.distanciaMaxM)} m`,
+      );
+    }
     deps.saida(`Relatório: ${caminhoCsv}`);
 
     // Trava de divergência: muito ponto recusado sugere traçado ou superfície no lugar errado, ou eixo errado.
@@ -670,27 +800,64 @@ async function carregar(args: Argumentos, deps: Dependencias, url: string, alvo:
     const pct = (recusadosN * 100) / linhas.length;
     const passouDoCorte = recusadosN * 100 > args.maxForaPct * linhas.length;
     const fraseTrava = `${f1(pct)}% dos pontos (${recusadosN} de ${linhas.length}) foram recusados pelo banco (fora do limite do eixo ou sem trecho); o corte é ${String(args.maxForaPct).replace(".", ",")}% (--max-fora).`;
+    const escreverResumo = (gravacoes: Map<string, RetornoGravar>) =>
+      deps.gravarArquivo(
+        caminhoResumo,
+        JSON.stringify(montarResumoJson(args, corpo, atrib, porEixo, recusadosN, pct, gravacoes), null, 2),
+      );
     if (args.dryRun) {
       if (passouDoCorte) deps.saida(`Aviso: ${fraseTrava} Sem --dry-run, a gravação seria recusada.`);
+      await escreverResumo(new Map());
+      deps.saida(`Resumo: ${caminhoResumo}`);
       deps.saida("Simulação (--dry-run): nada foi gravado.");
       return 0;
     }
+    await escreverResumo(new Map()); // gravou: false; vale se a trava recusar ou se a gravação falhar
+    deps.saida(`Resumo: ${caminhoResumo}`);
     if (passouDoCorte) {
-      deps.erro(`Nada foi gravado: ${fraseTrava} Confira o relatório ${caminhoCsv}, o eixo informado e o sistema de coordenadas; para aceitar assim mesmo, suba --max-fora.`);
+      deps.erro(`Nada foi gravado: ${fraseTrava} Confira o relatório ${caminhoCsv}, os eixos informados e o sistema de coordenadas; para aceitar assim mesmo, suba --max-fora.`);
       return 3;
     }
-    const r = await conexao.banco.gravar({
-      ...base,
+    const comPontos = porEixo.filter((e) => e.pontos > 0);
+    if (comPontos.length === 0) {
+      deps.saida("Aviso: nenhum eixo recebeu ponto; nada foi gravado.");
+      return 0;
+    }
+    const paraGravar = comPontos.map((e): ParametrosGravar => ({
+      projetoId: args.projetoId, eixoId: e.eixo, fuso, hemisferio, limiteM: args.limiteM,
+      pontos: corpo.filter((_, i) => atrib[i].eixo === args.eixos.indexOf(e.eixo)),
       justificativa: args.justificativa!,
       fonteRef: args.referencia!,
       datumVertical: args.datumVertical,
       dtLevantamento: args.dtLevantamento,
-    });
+    }));
+    let retornos: RetornoGravar[];
+    if (paraGravar.length === 1) retornos = [await conexao.banco.gravar(paraGravar[0])];
+    else {
+      try {
+        // Uma transação só: ou todos os eixos gravam, ou nenhum.
+        retornos = await conexao.banco.transacao(async (g) => {
+          const feitos: RetornoGravar[] = [];
+          for (const p of paraGravar) feitos.push(await g.gravar(p));
+          return feitos;
+        });
+      } catch (e) {
+        deps.erro("A gravação de um dos eixos falhou: a transação foi desfeita e NENHUM eixo foi gravado.");
+        throw e;
+      }
+    }
+    const gravacoes = new Map(comPontos.map((e, i) => [e.eixo, retornos[i]] as const));
+    await escreverResumo(gravacoes);
     deps.saida("Carga gravada:");
-    deps.saida(`  pontos recebidos ${r.total}, aceitos ${r.aceitos}, gravados (linhas) ${r.gravados}, recusados ${r.recusados}`);
-    deps.saida(`  linhas com média de cotas: ${r.mediados} (${r.pontos_em_media} pontos); linhas antigas substituídas: ${r.substituidos}`);
-    for (const x of r.recusados_lista.slice(0, 20)) deps.saida(`  recusado: ponto ${x.indice} (${x.motivo})`);
-    if (r.recusados_lista.length > 20 || r.recusados_lista_cortada) deps.saida("  … lista de recusados cortada; veja o CSV.");
+    for (const e of comPontos) {
+      const r = gravacoes.get(e.eixo)!;
+      deps.saida(`  eixo ${e.eixo}:`);
+      deps.saida(`    pontos recebidos ${r.total}, aceitos ${r.aceitos}, gravados (linhas) ${r.gravados}, recusados ${r.recusados}`);
+      deps.saida(`    linhas com média de cotas: ${r.mediados} (${r.pontos_em_media} pontos); linhas antigas substituídas: ${r.substituidos}`);
+      for (const x of r.recusados_lista.slice(0, 20)) deps.saida(`    recusado: ponto ${x.indice} (${x.motivo})`);
+      if (r.recusados_lista.length > 20 || r.recusados_lista_cortada) deps.saida("    … lista de recusados cortada; veja o CSV.");
+    }
+    deps.saida(`Total: ${linhas.length} ponto(s), ${recusadosN} recusado(s) (${f1(pct)}%).`);
     return 0;
   } catch (e) {
     deps.erro(explicarErroBanco(e, args.adminId));
