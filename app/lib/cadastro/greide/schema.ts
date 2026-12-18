@@ -58,6 +58,10 @@ export interface PontoTerreno {
   cota: number;
 }
 
+/** Fontes de cota do terreno que a tela do perfil desenha, na ordem da legenda: marcos e topografia (0207). */
+export const FONTES_TERRENO = ["malha_cota", "topografia"] as const;
+export type FonteTerreno = (typeof FONTES_TERRENO)[number];
+
 /** Trecho SNV do eixo, na ordem. */
 export interface TrechoSnv {
   trecho_snv: string;
@@ -80,6 +84,10 @@ export interface DadosTrecho {
   greide: Record<Cenario, PontoGreide[]>;
   /** Vazio ou ausente = sem aviso. A falha dessa leitura também deixa vazio. */
   marcosFora?: MarcoFora[];
+  /** Terreno da topografia (só pontos em dia). Vazio ou ausente = o trecho não tem topografia. */
+  topografia?: PontoTerreno[];
+  /** Pontos de topografia marcados `desatualizado`: ficam fora da linha e aguardam recálculo. */
+  topografiaDesatualizados?: number;
 }
 
 export type ResultadoTrecho = { ok: true; dados: DadosTrecho } | { ok: false; error: string };

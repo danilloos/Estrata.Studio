@@ -2,7 +2,14 @@ import "server-only";
 import { createServerClient } from "@/lib/supabase-server";
 import { logger } from "@/lib/logger";
 import { CENARIOS } from "@/lib/cadastro/status";
-import type { DadosTrecho, MarcoFora, PivLinha, PontoGreide, PontoTerreno, TrechoSnv } from "./schema";
+import type { DadosTrecho, FonteTerreno, MarcoFora, PivLinha, PontoGreide, PontoTerreno, TrechoSnv } from "./schema";
+
+interface LinhaTerreno {
+  km: number;
+  cota_m: number;
+  desatualizado?: boolean | null;
+}
+const pontoDoTerreno = (p: LinhaTerreno): PontoTerreno => ({ km: p.km, cota: p.cota_m });
 
 export type ListaTrechos = { ok: true; trechos: TrechoSnv[] } | { ok: false };
 
@@ -24,19 +31,23 @@ export async function listarTrechosDoEixo(eixoId: string): Promise<ListaTrechos>
 export type LeituraTrecho = { ok: true; dados: DadosTrecho } | { ok: false };
 
 /**
- * Um trecho SNV do eixo: o terreno levantado (`eixo_perfil`, fonte `malha_cota`) e os pontos vigentes do greide
+ * Um trecho SNV do eixo: o terreno levantado (`eixo_perfil`, fontes `malha_cota` e `topografia`; da topografia ficam fora as
+ * linhas `desatualizado`, que só são contadas) e os pontos vigentes do greide
  * (`eixo_greide_piv`, sem `vig_fim`) de cada cenário. Nunca lê a rodovia inteira.
  */
 export async function carregarDadosTrecho(eixoId: string, trecho: string): Promise<LeituraTrecho> {
   const supabase = await createServerClient();
-  const [terreno, greide, fora] = await Promise.all([
+  const lerTerreno = (fonte: FonteTerreno) =>
     supabase
       .from("eixo_perfil")
-      .select("km, cota_m")
+      .select("km, cota_m, desatualizado")
       .eq("eixo_id", eixoId)
       .eq("trecho_snv", trecho)
-      .eq("fonte", "malha_cota")
-      .order("km"),
+      .eq("fonte", fonte)
+      .order("km");
+  const [terreno, topo, greide, fora] = await Promise.all([
+    lerTerreno("malha_cota"),
+    lerTerreno("topografia"),
     supabase
       .from("eixo_greide_piv")
       .select("cenario, km_piv, cota_piv, comp_curva_m, rampa_entrada_pct, rampa_saida_pct, km_pcv, km_ptv, tipo_curva, valor_k")
@@ -57,6 +68,9 @@ export async function carregarDadosTrecho(eixoId: string, trecho: string): Promi
     logger.warn({ err: terreno.error ?? greide.error }, "[cadastro.carregarDadosTrecho]");
     return { ok: false };
   }
+  // Só um aviso, como os marcos de fora: se a topografia não puder ser lida, o trecho abre só com os marcos.
+  if (topo.error) logger.warn({ err: topo.error }, "[cadastro.topografia]");
+  const linhasTopo = topo.error ? [] : ((topo.data ?? []) as unknown as LinhaTerreno[]);
   const porCenario = Object.fromEntries(CENARIOS.map((c) => [c, [] as PontoGreide[]])) as DadosTrecho["greide"];
   for (const l of greide.data as unknown as (Omit<PontoGreide, "km" | "cota"> & { cenario: keyof typeof porCenario; km_piv: number; cota_piv: number })[]) {
     const { cenario, km_piv, cota_piv, ...resto } = l;
@@ -66,11 +80,11 @@ export async function carregarDadosTrecho(eixoId: string, trecho: string): Promi
     ok: true,
     dados: {
       trecho,
-      terreno: (terreno.data as unknown as { km: number; cota_m: number }[]).map(
-        (p): PontoTerreno => ({ km: p.km, cota: p.cota_m })
-      ),
+      terreno: (terreno.data as unknown as LinhaTerreno[]).map(pontoDoTerreno),
       greide: porCenario,
       marcosFora,
+      topografia: linhasTopo.filter((p) => !p.desatualizado).map(pontoDoTerreno),
+      topografiaDesatualizados: linhasTopo.filter((p) => p.desatualizado).length,
     },
   };
 }

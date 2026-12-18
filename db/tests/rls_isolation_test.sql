@@ -22464,6 +22464,407 @@ select 'C1037_perfil_marcos_fora_caso_normal_vazio_e_concessoes',
     (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'cadastro_perfil_marcos_fora'
         and exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where a.grantee = 0 and a.privilege_type = 'EXECUTE')) as n_public) x;
 
+-- ============================================================================
+-- Perfil da rodovia, topografia (0207) — C1038–C1058.
+-- Concessão A4 (c974, cliente A). Coordenadas em UTM SIRGAS 2000, fuso 23 sul (a grade em metros facilita a conta à mão).
+-- BR-999/BA: marcos a cada 100 m em linha reta para leste, km 1,0 a 1,5 (leste 500000 a 500500, norte 8800000), trecho T1, km SNV
+-- 10,0 a 10,5, cotas de marco 90 a 95. BR-998/BA cruza a BR-999 no ponto (500250, 8800000), trecho X1.
+-- Pontos de teste (n, e, cota): 1 = (8800010, 500050, 100,5), km 1,05, a 10 m; 2 = (8800000, 500150, 101,25), km 1,15, no eixo;
+-- 3 = (8800020, 500250, 102), km 1,25, a 20 m, em cima da BR-998 (a rodovia certa é a BR-999); 4 = (8800100, 500350, 103), a 100 m
+-- (recusado pelo limite de 30 m); 5 = (8799990, 500450, 104), km 1,45, a 10 m.
+-- ============================================================================
+reset role;
+insert into public.projeto (id, tenant_id, nome, codigo) values
+  ('00000000-0000-0000-0000-00000000c974', '00000000-0000-0000-0000-0000000000a1', 'Concessão topografia', 'PRFT');
+insert into public.projeto_membership (user_id, projeto_id, role) values
+  ('00000000-0000-0000-0000-0000000a0f03', '00000000-0000-0000-0000-00000000c974', 'gestor'),
+  ('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-00000000c974', 'leitor');
+insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom, atributos)
+select '00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000c974'::uuid, v.rod, 'BA', v.km,
+       ST_Transform(ST_SetSRID(ST_MakePoint(v.e, v.n), 31983), 4326), jsonb_build_object('km_snv', v.snv, 'trecho_snv', v.trecho)
+  from (values ('BR-999', 1.0, 500000, 8800000, 10.0, 'T1'), ('BR-999', 1.1, 500100, 8800000, 10.1, 'T1'),
+               ('BR-999', 1.2, 500200, 8800000, 10.2, 'T1'), ('BR-999', 1.3, 500300, 8800000, 10.3, 'T1'),
+               ('BR-999', 1.4, 500400, 8800000, 10.4, 'T1'), ('BR-999', 1.5, 500500, 8800000, 10.5, 'T1'),
+               ('BR-998', 0.0, 500250, 8799800, 0.0, 'X1'), ('BR-998', 0.1, 500250, 8799900, 0.1, 'X1'),
+               ('BR-998', 0.2, 500250, 8800000, 0.2, 'X1'), ('BR-998', 0.3, 500250, 8800100, 0.3, 'X1'),
+               ('BR-998', 0.4, 500250, 8800200, 0.4, 'X1')) v(rod, km, e, n, snv, trecho);
+insert into public.malha_cota (tenant_id, projeto_id, malha_marco_id, cota_m, fonte)
+select m.tenant_id, m.projeto_id, m.id, 90 + (m.km - 1.0) * 10, 'mdt_anadem'
+  from public.malha_marco m
+ where m.projeto_id = '00000000-0000-0000-0000-00000000c974' and m.rodovia = 'BR-999';
+
+set local role authenticated;
+do $$
+begin
+  perform pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+    $q$select criados::text from public.cadastro_gerar_eixos_principais('00000000-0000-0000-0000-00000000c974')$q$);
+  perform pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+    $q$select public.cadastro_carregar_perfil((select id from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c974' and codigo = 'BR999BA-PS'))::text$q$);
+end $$;
+reset role;
+
+create temp table _t_eixo as select codigo, id from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c974';
+grant select on _t_eixo to authenticated;
+create temp table _tk (chave text primary key, valor text);
+grant all on _tk to authenticated;
+-- Lote de teste (os 5 pontos).
+create function pg_temp.t_lote() returns text language sql as $$
+  select '[{"n":8800010,"e":500050,"cota":100.5},{"n":8800000,"e":500150,"cota":101.25},{"n":8800020,"e":500250,"cota":102},{"n":8800100,"e":500350,"cota":103},{"n":8799990,"e":500450,"cota":104}]'
+$$;
+-- Conferir como o usuário: 'OK:<json das linhas>' ou 'ERRO:...'.
+create function pg_temp.t_conf(p_user uuid, p_cod text, p_pontos text, p_limite numeric default 30, p_projeto uuid default '00000000-0000-0000-0000-00000000c974')
+returns text language sql as $$
+  select pg_temp.g_run(p_user, format($q$select coalesce(jsonb_agg(to_jsonb(c) order by c.indice), '[]'::jsonb)::text
+      from public.cadastro_topografia_conferir(%L::uuid, (select id from pg_temp._t_eixo where codigo = %L), %L::jsonb, 23, 'S', %s) c$q$,
+    p_projeto, p_cod, p_pontos, p_limite))
+$$;
+-- Gravar como o usuário: 'OK:<json do retorno>' ou 'ERRO:...'.
+create function pg_temp.t_grav(p_user uuid, p_cod text, p_pontos text, p_just text, p_limite numeric default 30, p_ref text default 'arquivo-teste.xml#abc123')
+returns text language sql as $$
+  select pg_temp.g_run(p_user, format($q$select public.cadastro_topografia_gravar('00000000-0000-0000-0000-00000000c974',
+      (select id from pg_temp._t_eixo where codigo = %L), %L::jsonb, 23, 'S', %L, %L, 'EGM2008', date '2026-01-15', %s)::text$q$,
+    p_cod, p_pontos, p_just, p_ref, p_limite))
+$$;
+-- Linhas da topografia do eixo como o dono do banco as vê: `trecho:km SNV (2 casas)=cota`, com `!` se desatualizada.
+create function pg_temp.t_linhas(p_cod text) returns text language sql as $$
+  select coalesce(string_agg(p.trecho_snv || ':' || round(p.km, 2)::text || '=' || p.cota_m::text || case when p.desatualizado then '!' else '' end,
+                             ',' order by p.km), 'VAZIO')
+    from public.eixo_perfil p join public.eixo e on e.id = p.eixo_id
+   where e.projeto_id = '00000000-0000-0000-0000-00000000c974' and e.codigo = p_cod and p.fonte = 'topografia'
+$$;
+create function pg_temp.t_cotas_marco() returns text language sql as $$
+  select count(*)::text || ':' || coalesce(sum(p.cota_m), 0)::text
+    from public.eixo_perfil p join public.eixo e on e.id = p.eixo_id
+   where e.projeto_id = '00000000-0000-0000-0000-00000000c974' and e.codigo = 'BR999BA-PS' and p.fonte = 'malha_cota'
+$$;
+create function pg_temp.t_aud() returns integer language sql as $$
+  select count(*)::integer from public.auditoria where entidade_tipo = 'eixo_perfil' and project_id = '00000000-0000-0000-0000-00000000c974'
+$$;
+grant execute on function pg_temp.t_lote(), pg_temp.t_conf(uuid, text, text, numeric, uuid),
+  pg_temp.t_grav(uuid, text, text, text, numeric, text) to authenticated;
+
+insert into _tk values ('cotas_antes', pg_temp.t_cotas_marco()), ('aud_antes', pg_temp.t_aud()::text);
+
+-- Etapa A1: conferências (só leitura) e recusas, com a topografia ainda vazia.
+set local role authenticated;
+insert into _tk values
+  ('conf_ok', pg_temp.t_conf('00000000-0000-0000-0000-0000000a0100', 'BR999BA-PS', pg_temp.t_lote())),
+  ('conf_lim5', pg_temp.t_conf('00000000-0000-0000-0000-0000000a0100', 'BR999BA-PS', pg_temp.t_lote(), 5)),
+  ('conf_outro', pg_temp.t_conf('00000000-0000-0000-0000-0000000b0200', 'BR999BA-PS', pg_temp.t_lote())),
+  ('conf_gestor', pg_temp.t_conf('00000000-0000-0000-0000-0000000a0f03', 'BR999BA-PS', pg_temp.t_lote())),
+  ('conf_leitor', pg_temp.t_conf('00000000-0000-0000-0000-0000000a0f05', 'BR999BA-PS', pg_temp.t_lote())),
+  ('conf_projeto_trocado', pg_temp.t_conf('00000000-0000-0000-0000-0000000a0100', 'BR999BA-PS', pg_temp.t_lote(), 30, '00000000-0000-0000-0000-00000000c972')),
+  ('grav_outro', pg_temp.t_grav('00000000-0000-0000-0000-0000000b0200', 'BR999BA-PS', pg_temp.t_lote(), 'tentativa de outro cliente')),
+  ('grav_gestor', pg_temp.t_grav('00000000-0000-0000-0000-0000000a0f03', 'BR999BA-PS', pg_temp.t_lote(), 'tentativa de gestor')),
+  ('grav_leitor', pg_temp.t_grav('00000000-0000-0000-0000-0000000a0f05', 'BR999BA-PS', pg_temp.t_lote(), 'tentativa de leitor')),
+  ('grav_curta', pg_temp.t_grav('00000000-0000-0000-0000-0000000a0100', 'BR999BA-PS', pg_temp.t_lote(), 'ok')),
+  ('grav_longa', pg_temp.t_grav('00000000-0000-0000-0000-0000000a0100', 'BR999BA-PS', pg_temp.t_lote(), repeat('x', 501))),
+  ('grav_sem_ref', pg_temp.t_grav('00000000-0000-0000-0000-0000000a0100', 'BR999BA-PS', pg_temp.t_lote(), 'sem referência do arquivo', 30, '  ')),
+  ('grav_malformado', pg_temp.t_grav('00000000-0000-0000-0000-0000000a0100', 'BR999BA-PS',
+      '[{"n":8800010,"e":500050,"cota":100.5},{"n":8800000,"e":500150},{"n":"x","e":500250,"cota":1},{"n":8800000,"e":50,"cota":1},5]', 'lote malformado')),
+  ('grav_todos_recusados', pg_temp.t_grav('00000000-0000-0000-0000-0000000a0100', 'BR999BA-PS',
+      '[{"n":8800100,"e":500350,"cota":103}]', 'nenhum entra'));
+reset role;
+insert into _tk values ('linhas_apos_recusas', pg_temp.t_linhas('BR999BA-PS')), ('aud_apos_recusas', pg_temp.t_aud()::text);
+
+-- C1038 — conferir como administrador: uma linha por ponto; entram 1, 2, 3 e 5; o 4 (a 100 m) sai com o motivo e a distância.
+insert into _test_results
+select 'C1038_topografia_conferir_uma_linha_por_ponto_aceita_e_recusa',
+       case when v like 'OK:[%' and jsonb_array_length(j) = 5
+             and (select array_agg(x ->> 'indice' order by (x ->> 'indice')::int) from jsonb_array_elements(j) x where (x ->> 'aceito')::boolean) = array['1', '2', '3', '5']
+             and (j -> 3 ->> 'aceito') = 'false' and (j -> 3 ->> 'motivo') like 'a 100.% m do eixo (limite 30 m)'
+             and abs((j -> 0 ->> 'km_conc')::numeric - 1.05) < 0.002 and abs((j -> 0 ->> 'km_snv')::numeric - 10.05) < 0.002
+             and (j -> 0 ->> 'trecho_snv') = 'T1' and abs((j -> 0 ->> 'distancia_m')::numeric - 10) < 0.3
+             and abs((j -> 4 ->> 'km_conc')::numeric - 1.45) < 0.002 then 'PASS' else 'FAIL' end,
+       left(v, 300)
+  from (select valor as v, case when valor like 'OK:[%' then substr(valor, 4)::jsonb end as j from _tk where chave = 'conf_ok') x;
+
+-- C1039 — cruzamento: o ponto 3 está em cima da BR-998 (a 0 m) e a 20 m da BR-999; vale a rodovia do eixo informado: trecho T1,
+-- km 1,25 (e não o trecho X1 da BR-998).
+insert into _test_results
+select 'C1039_topografia_cruzamento_usa_a_rodovia_do_eixo',
+       case when v like 'OK:[%' and (j -> 2 ->> 'trecho_snv') = 'T1' and abs((j -> 2 ->> 'km_conc')::numeric - 1.25) < 0.002
+             and (j -> 2 ->> 'aceito')::boolean and abs((j -> 2 ->> 'distancia_m')::numeric - 20) < 0.3 then 'PASS' else 'FAIL' end,
+       left(v, 300)
+  from (select valor as v, case when valor like 'OK:[%' then substr(valor, 4)::jsonb end as j from _tk where chave = 'conf_ok') x;
+
+-- C1040 — o limite é parâmetro: com 5 m só o ponto 2 (no eixo) entra; os outros saem com o motivo e a distância.
+insert into _test_results
+select 'C1040_topografia_limite_por_parametro',
+       case when v like 'OK:[%' and (select array_agg(x ->> 'indice') from jsonb_array_elements(j) x where (x ->> 'aceito')::boolean) = array['2']
+             and (j -> 0 ->> 'motivo') like 'a 10.% m do eixo (limite 5 m)' then 'PASS' else 'FAIL' end,
+       left(v, 300)
+  from (select valor as v, case when valor like 'OK:[%' then substr(valor, 4)::jsonb end as j from _tk where chave = 'conf_lim5') x;
+
+-- C1041 — conferir não grava nem audita: nenhuma linha de topografia e nenhuma linha nova em `auditoria`.
+insert into _test_results
+select 'C1041_topografia_conferir_nao_grava_nem_audita',
+       case when (select valor from _tk where chave = 'linhas_apos_recusas') = 'VAZIO'
+             and (select valor from _tk where chave = 'aud_apos_recusas') = (select valor from _tk where chave = 'aud_antes') then 'PASS' else 'FAIL' end,
+       format('linhas=%s auditoria antes=%s depois=%s', (select valor from _tk where chave = 'linhas_apos_recusas'),
+              (select valor from _tk where chave = 'aud_antes'), (select valor from _tk where chave = 'aud_apos_recusas'));
+
+-- C1042 — outro cliente não lê (conferir) nem grava: o eixo do cliente A é recusado (42501) e nada fica gravado.
+insert into _test_results
+select 'C1042_topografia_outro_cliente_nao_le_nem_grava',
+       case when (select valor from _tk where chave = 'conf_outro') like 'ERRO:42501|%'
+             and (select valor from _tk where chave = 'grav_outro') like 'ERRO:42501|%'
+             and (select valor from _tk where chave = 'linhas_apos_recusas') = 'VAZIO' then 'PASS' else 'FAIL' end,
+       format('conferir=%s gravar=%s', left((select valor from _tk where chave = 'conf_outro'), 80), left((select valor from _tk where chave = 'grav_outro'), 80));
+
+-- C1043 — quem não é administrador do cliente (gestor, leitor) é recusado (42501) na conferência e na gravação; e eixo
+-- apontado com a concessão errada também (42501).
+insert into _test_results
+select 'C1043_topografia_so_administrador_do_cliente',
+       case when (select count(*) from _tk where chave in ('conf_gestor', 'conf_leitor', 'grav_gestor', 'grav_leitor', 'conf_projeto_trocado')
+                     and valor like 'ERRO:42501|%') = 5 then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 40), '; ') from _tk where chave in ('conf_gestor', 'conf_leitor', 'grav_gestor', 'grav_leitor', 'conf_projeto_trocado'));
+
+-- C1044 — justificativa curta (22023), longa demais (22001) e referência do arquivo vazia (22023) são recusadas.
+insert into _test_results
+select 'C1044_topografia_justificativa_e_referencia_obrigatorias',
+       case when (select valor from _tk where chave = 'grav_curta') like 'ERRO:22023|%'
+             and (select valor from _tk where chave = 'grav_longa') like 'ERRO:22001|%'
+             and (select valor from _tk where chave = 'grav_sem_ref') like 'ERRO:22023|%' then 'PASS' else 'FAIL' end,
+       format('curta=%s longa=%s sem_ref=%s', left((select valor from _tk where chave = 'grav_curta'), 40),
+              left((select valor from _tk where chave = 'grav_longa'), 40), left((select valor from _tk where chave = 'grav_sem_ref'), 40));
+
+-- C1045 — lote malformado derruba o lote inteiro (23514), cita cada ponto ruim no detalhe (JSON) e não grava nem o ponto bom.
+-- Pontos: 1 bom; 2 sem cota; 3 norte não numérico; 4 leste fora da faixa UTM; 5 não é objeto.
+insert into _test_results
+select 'C1045_topografia_lote_malformado_derruba_tudo',
+       case when v like 'ERRO:23514|%' and v like '%ponto 2: cota ausente%' and v like '%ponto 3: n (norte) ausente%'
+             and v like '%ponto 4: e (leste) fora da faixa UTM%' and v like '%ponto 5: item não é um objeto%'
+             and v like '%"indice": 2%' and v not like '%ponto 1:%'
+             and (select valor from _tk where chave = 'linhas_apos_recusas') = 'VAZIO' then 'PASS' else 'FAIL' end,
+       left(v, 400)
+  from (select valor as v from _tk where chave = 'grav_malformado') x;
+
+-- C1046 — lote em que nenhum ponto entra (o único ponto está a 100 m) também é recusado (23514), com a lista, e não deixa nada gravado.
+insert into _test_results
+select 'C1046_topografia_lote_sem_ponto_aceito_nao_grava',
+       case when v like 'ERRO:23514|Nenhum ponto foi aceito%' and v like '%"indice": 1%'
+             and (select valor from _tk where chave = 'linhas_apos_recusas') = 'VAZIO' then 'PASS' else 'FAIL' end,
+       left(v, 300)
+  from (select valor as v from _tk where chave = 'grav_todos_recusados') x;
+
+-- Etapa A2: gravação de verdade pelo administrador.
+set local role authenticated;
+insert into _tk values
+  ('grav_ok', pg_temp.t_grav('00000000-0000-0000-0000-0000000a0100', 'BR999BA-PS', pg_temp.t_lote(), 'carga de teste da topografia'));
+reset role;
+insert into _tk values ('linhas_ok', pg_temp.t_linhas('BR999BA-PS')), ('aud_ok', pg_temp.t_aud()::text), ('cotas_ok', pg_temp.t_cotas_marco());
+insert into _tk
+select 'ponto_ok', coalesce(string_agg(round(ST_X(ST_Transform(p.ponto, 31983))::numeric, 0)::text || ',' || round(ST_Y(ST_Transform(p.ponto, 31983))::numeric, 0)::text
+                                      || '/' || p.limite_m::text || '/' || p.fonte_ref || '/' || p.datum_vertical || '/' || p.dt_levantamento::text,
+                                      ';' order by p.km), 'VAZIO')
+  from public.eixo_perfil p join public.eixo e on e.id = p.eixo_id
+ where e.projeto_id = '00000000-0000-0000-0000-00000000c974' and e.codigo = 'BR999BA-PS' and p.fonte = 'topografia';
+insert into _tk
+select 'auditoria_ok', coalesce(string_agg(a.depois::text || '|' || a.antes::text || '|' || coalesce(a.user_id::text, 'sem_usuario'), ';'), 'VAZIO')
+  from public.auditoria a where a.entidade_tipo = 'eixo_perfil' and a.project_id = '00000000-0000-0000-0000-00000000c974';
+
+-- C1047 — gravar como administrador: 5 pontos, 4 aceitos, 4 linhas, 1 recusado (o ponto 4, listado com o índice e a distância),
+-- ninguém na média. As linhas têm trecho, km SNV, cota, a coordenada do ponto (UTM de volta), o limite, a referência, o datum
+-- vertical e a data.
+insert into _test_results
+select 'C1047_topografia_gravar_grava_e_lista_o_recusado',
+       case when pg_temp.g_j(g, 'total') = '5' and pg_temp.g_j(g, 'aceitos') = '4' and pg_temp.g_j(g, 'gravados') = '4'
+             and pg_temp.g_j(g, 'recusados') = '1' and pg_temp.g_j(g, 'mediados') = '0' and pg_temp.g_j(g, 'substituidos') = '0'
+             and (case when g like 'OK:{%' then substr(g, 4)::jsonb end) -> 'recusados_lista' -> 0 ->> 'indice' = '4'
+             and (case when g like 'OK:{%' then substr(g, 4)::jsonb end) -> 'recusados_lista' -> 0 ->> 'motivo' like 'a 100.% m do eixo%'
+             and l = 'T1:10.05=100.500,T1:10.15=101.250,T1:10.25=102.000,T1:10.45=104.000'
+             and p = '500050,8800010/30.0/arquivo-teste.xml#abc123/EGM2008/2026-01-15;500150,8800000/30.0/arquivo-teste.xml#abc123/EGM2008/2026-01-15;500250,8800020/30.0/arquivo-teste.xml#abc123/EGM2008/2026-01-15;500450,8799990/30.0/arquivo-teste.xml#abc123/EGM2008/2026-01-15'
+            then 'PASS' else 'FAIL' end,
+       format('retorno=%s linhas=%s pontos=%s', left(g, 200), l, left(p, 200))
+  from (select (select valor from _tk where chave = 'grav_ok') as g, (select valor from _tk where chave = 'linhas_ok') as l,
+               (select valor from _tk where chave = 'ponto_ok') as p) x;
+
+-- C1048 — auditoria: UMA linha nova, com resumo (total, aceitos, gravados, recusados, justificativa, referência, hash de 64
+-- caracteres), sem os pontos, com o usuário.
+insert into _test_results
+select 'C1048_topografia_auditoria_com_resumo_sem_os_pontos',
+       case when (select valor from _tk where chave = 'aud_ok')::int = (select valor from _tk where chave = 'aud_antes')::int + 1
+             and a like '%"evento": "topografia_gravada"%' and a like '%"total": 5%' and a like '%"gravados": 4%' and a like '%"recusados": 1%'
+             and a like '%"justificativa": "carga de teste da topografia"%' and a like '%"fonte_ref": "arquivo-teste.xml#abc123"%'
+             and a ~ '"hash_pontos": "[0-9a-f]{64}"'
+             and a not like '%"pontos"%' and a not like '%8800010%' and (select valor from _tk where chave = 'auditoria_ok') not like '%sem_usuario%' then 'PASS' else 'FAIL' end,
+       left(a, 400)
+  from (select split_part((select valor from _tk where chave = 'auditoria_ok'), '|', 1) as a) x;
+
+-- C1049 — a gravação não tocou as cotas dos marcos (`malha_cota` do eixo: mesmas linhas e mesma soma de antes).
+insert into _test_results
+select 'C1049_topografia_gravar_nao_toca_malha_cota',
+       case when (select valor from _tk where chave = 'cotas_ok') = (select valor from _tk where chave = 'cotas_antes')
+             and (select valor from _tk where chave = 'cotas_ok') like '6:%' then 'PASS' else 'FAIL' end,
+       format('antes=%s depois=%s', (select valor from _tk where chave = 'cotas_antes'), (select valor from _tk where chave = 'cotas_ok'));
+
+-- Etapa A3: lote malformado com dados já gravados; depois regravar com pontos que caem no mesmo km (média).
+set local role authenticated;
+insert into _tk values
+  ('grav_malformado2', pg_temp.t_grav('00000000-0000-0000-0000-0000000a0100', 'BR999BA-PS', '[{"n":8800010,"e":500050},{"n":8800000,"e":500150,"cota":1}]', 'lote malformado 2')),
+  ('conf_media', pg_temp.t_conf('00000000-0000-0000-0000-0000000a0100', 'BR999BA-PS',
+      '[{"n":8800010,"e":500200,"cota":100},{"n":8800004,"e":500200.2,"cota":102},{"n":8800000,"e":500300,"cota":105}]')),
+  ('grav_media', pg_temp.t_grav('00000000-0000-0000-0000-0000000a0100', 'BR999BA-PS',
+      '[{"n":8800010,"e":500200,"cota":100},{"n":8800004,"e":500200.2,"cota":102},{"n":8800000,"e":500300,"cota":105}]', 'carga com emenda sobreposta'));
+reset role;
+insert into _tk values ('linhas_media', pg_temp.t_linhas('BR999BA-PS')), ('cotas_media', pg_temp.t_cotas_marco());
+insert into _tk
+select 'ponto_media', coalesce(string_agg(round(ST_X(ST_Transform(p.ponto, 31983))::numeric, 1)::text || ',' || round(ST_Y(ST_Transform(p.ponto, 31983))::numeric, 1)::text, ';' order by p.km), 'VAZIO')
+  from public.eixo_perfil p join public.eixo e on e.id = p.eixo_id
+ where e.projeto_id = '00000000-0000-0000-0000-00000000c974' and e.codigo = 'BR999BA-PS' and p.fonte = 'topografia';
+
+-- C1050 — lote malformado com dados já gravados: recusa tudo (23514). Regravar troca só a topografia: ficam só as linhas do lote
+-- novo (as 4 antigas saem, `substituidos` = 4) e as cotas dos marcos seguem as mesmas.
+insert into _test_results
+select 'C1050_topografia_regravar_substitui_so_a_topografia',
+       case when (select valor from _tk where chave = 'grav_malformado2') like 'ERRO:23514|%'
+             and pg_temp.g_j((select valor from _tk where chave = 'grav_media'), 'substituidos') = '4'
+             and (select valor from _tk where chave = 'linhas_media') = 'T1:10.20=101.000,T1:10.30=105.000'
+             and (select valor from _tk where chave = 'cotas_media') = (select valor from _tk where chave = 'cotas_antes') then 'PASS' else 'FAIL' end,
+       format('malformado=%s linhas=%s cotas=%s', left((select valor from _tk where chave = 'grav_malformado2'), 50),
+              (select valor from _tk where chave = 'linhas_media'), (select valor from _tk where chave = 'cotas_media'));
+
+-- C1051 — média: dois pontos aceitos no mesmo trecho e km (cotas 100 e 102, a menos de 0,5 m um do outro) viram UMA linha com a
+-- média 101,000; o terceiro ponto (cota 105) é outra linha. O retorno diz: 3 pontos, 3 aceitos, 2 linhas, 1 mediada, 2 pontos na
+-- média. A coordenada guardada é a do ponto mais perto do eixo (o de cota 102, a 4 m; o outro está a 10 m).
+insert into _test_results
+select 'C1051_topografia_pontos_no_mesmo_km_viram_uma_linha_com_a_media',
+       case when pg_temp.g_j(g, 'total') = '3' and pg_temp.g_j(g, 'aceitos') = '3' and pg_temp.g_j(g, 'gravados') = '2'
+             and pg_temp.g_j(g, 'mediados') = '1' and pg_temp.g_j(g, 'pontos_em_media') = '2' and pg_temp.g_j(g, 'recusados') = '0'
+             and p = '500200.2,8800004.0;500300.0,8800000.0' then 'PASS' else 'FAIL' end,
+       format('retorno=%s pontos=%s', left(g, 250), p)
+  from (select (select valor from _tk where chave = 'grav_media') as g, (select valor from _tk where chave = 'ponto_media') as p) x;
+
+-- C1052 — conferir devolve uma linha por ponto de entrada mesmo quando dois caem no mesmo km: 3 linhas, as 3 aceitas.
+insert into _test_results
+select 'C1052_topografia_conferir_uma_linha_por_ponto_mesmo_com_media',
+       case when v like 'OK:[%' and jsonb_array_length(j) = 3 and (select bool_and((x ->> 'aceito')::boolean) from jsonb_array_elements(j) x)
+             and (j -> 0 ->> 'km_snv') = (j -> 1 ->> 'km_snv') then 'PASS' else 'FAIL' end,
+       left(v, 300)
+  from (select valor as v, case when valor like 'OK:[%' then substr(valor, 4)::jsonb end as j from _tk where chave = 'conf_media') x;
+
+-- Etapa A4: regrava os 5 pontos; recarrega o perfil dos marcos; lê o terreno pela célula da tela (fonte topografia e fonte padrão).
+set local role authenticated;
+insert into _tk values
+  ('grav_ok2', pg_temp.t_grav('00000000-0000-0000-0000-0000000a0100', 'BR999BA-PS', pg_temp.t_lote(), 'carga de teste da topografia, segunda')),
+  ('recarga', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100',
+      $q$select public.cadastro_carregar_perfil((select id from pg_temp._t_eixo where codigo = 'BR999BA-PS'))::text$q$)),
+  ('celula_topo', pg_temp.g_run('00000000-0000-0000-0000-0000000a0f05',
+      $q$select c.cota_ini::text || '/' || c.cota_fim::text from public.cadastro_greide_celulas((select id from pg_temp._t_eixo where codigo = 'BR999BA-PS'), 1.05, 1.15, null, 'topografia') c$q$)),
+  ('celula_marcos', pg_temp.g_run('00000000-0000-0000-0000-0000000a0f05',
+      $q$select c.cota_ini::text || '/' || c.cota_fim::text from public.cadastro_greide_celulas((select id from pg_temp._t_eixo where codigo = 'BR999BA-PS'), 1.05, 1.15) c$q$));
+reset role;
+insert into _tk values ('linhas_recarga', pg_temp.t_linhas('BR999BA-PS')), ('cotas_recarga', pg_temp.t_cotas_marco());
+
+-- C1053 — recarregar o perfil dos marcos (`cadastro_carregar_perfil`) não apaga a topografia (4 linhas, nenhuma desatualizada) e
+-- refaz a fonte `malha_cota` (6 linhas).
+insert into _test_results
+select 'C1053_topografia_recarga_da_malha_nao_apaga_a_topografia',
+       case when (select valor from _tk where chave = 'recarga') like 'OK:6'
+             and (select valor from _tk where chave = 'linhas_recarga') = 'T1:10.05=100.500,T1:10.15=101.250,T1:10.25=102.000,T1:10.45=104.000'
+             and (select valor from _tk where chave = 'cotas_recarga') like '6:%' then 'PASS' else 'FAIL' end,
+       format('recarga=%s linhas=%s', (select valor from _tk where chave = 'recarga'), (select valor from _tk where chave = 'linhas_recarga'));
+
+-- C1054 — a tela lê o terreno da topografia pedindo `p_fonte = 'topografia'` (cota 100,5 no km 1,05 e 101,25 no km 1,15, até 0,05
+-- de folga pelo arredondamento do km), e a fonte padrão segue lendo as cotas dos marcos (90,5 no km 1,05).
+insert into _test_results
+select 'C1054_topografia_celula_da_tela_pede_a_fonte_topografia',
+       case when case when t ~ '^OK:[-0-9.]+/[-0-9.]+$' and m ~ '^OK:[-0-9.]+/[-0-9.]+$'
+                      then abs(split_part(substr(t, 4), '/', 1)::numeric - 100.5) < 0.05 and abs(split_part(substr(t, 4), '/', 2)::numeric - 101.25) < 0.05
+                           and abs(split_part(substr(m, 4), '/', 1)::numeric - 90.5) < 0.05
+                      else false end then 'PASS' else 'FAIL' end,
+       format('topografia=%s marcos=%s', t, m)
+  from (select (select valor from _tk where chave = 'celula_topo') as t, (select valor from _tk where chave = 'celula_marcos') as m) x;
+
+-- Etapa B: os marcos mudam (como o dono do banco, que é quem reimporta a malha). 1) o km SNV de todos os marcos da BR-999 sobe 100.
+update public.malha_marco set atributos = jsonb_set(atributos, '{km_snv}', to_jsonb((atributos ->> 'km_snv')::numeric + 100))
+ where projeto_id = '00000000-0000-0000-0000-00000000c974' and rodovia = 'BR-999';
+insert into _tk values ('linhas_km100', pg_temp.t_linhas('BR999BA-PS'));
+-- 2) o marco do km 1,5 anda 100 m para o norte: o ponto 5 (km 1,45) passa a ficar a ~42 m do eixo (limite de 30 m).
+update public.malha_marco set geom = ST_Transform(ST_SetSRID(ST_MakePoint(500500, 8800100), 31983), 4326)
+ where projeto_id = '00000000-0000-0000-0000-00000000c974' and rodovia = 'BR-999' and km = 1.5;
+insert into _tk values ('linhas_fora', pg_temp.t_linhas('BR999BA-PS'));
+-- 3) o marco volta ao lugar: o ponto 5 volta a ser aceito.
+update public.malha_marco set geom = ST_Transform(ST_SetSRID(ST_MakePoint(500500, 8800000), 31983), 4326)
+ where projeto_id = '00000000-0000-0000-0000-00000000c974' and rodovia = 'BR-999' and km = 1.5;
+insert into _tk values ('linhas_volta', pg_temp.t_linhas('BR999BA-PS'));
+-- 4) todos os marcos passam a ter o mesmo km SNV (10): as 4 linhas caem no mesmo km e viram uma, com a média das cotas.
+update public.malha_marco set atributos = jsonb_set(atributos, '{km_snv}', to_jsonb(10))
+ where projeto_id = '00000000-0000-0000-0000-00000000c974' and rodovia = 'BR-999';
+insert into _tk values ('linhas_colisao', pg_temp.t_linhas('BR999BA-PS'));
+
+-- C1055 — o km SNV da topografia acompanha a mudança dos marcos: sobe 100 sozinho, sem nova carga.
+insert into _test_results
+select 'C1055_topografia_km_recalculado_quando_o_marco_muda',
+       case when v = 'T1:110.05=100.500,T1:110.15=101.250,T1:110.25=102.000,T1:110.45=104.000' then 'PASS' else 'FAIL' end, 'obtido ' || v
+  from (select valor as v from _tk where chave = 'linhas_km100') x;
+
+-- C1056 — ponto que passa do limite depois que o marco andou NÃO é apagado: fica com o km antigo e `desatualizado` (!); só ele.
+-- Quando o marco volta, o ponto volta a valer e a marca sai.
+insert into _test_results
+select 'C1056_topografia_ponto_fora_do_limite_vira_desatualizado',
+       case when f = 'T1:110.05=100.500,T1:110.15=101.250,T1:110.25=102.000,T1:110.45=104.000!'
+             and b = 'T1:110.05=100.500,T1:110.15=101.250,T1:110.25=102.000,T1:110.45=104.000' then 'PASS' else 'FAIL' end,
+       format('fora=%s volta=%s', f, b)
+  from (select (select valor from _tk where chave = 'linhas_fora') as f, (select valor from _tk where chave = 'linhas_volta') as b) x;
+
+-- C1057 — duas linhas que passam a cair no mesmo km SNV no recálculo seguem a regra da gravação: uma linha só, com a média das
+-- cotas (100,5 + 101,25 + 102 + 104) / 4 = 101,9375 -> 101,938.
+insert into _test_results
+select 'C1057_topografia_recalculo_com_colisao_faz_a_media',
+       case when v = 'T1:10.00=101.938' then 'PASS' else 'FAIL' end, 'obtido ' || v
+  from (select valor as v from _tk where chave = 'linhas_colisao') x;
+
+-- C1058 — concessões: as duas funções públicas têm execute só para `authenticated` (anon e public não); as internas não têm
+-- para ninguém de fora; `authenticated` continua sem escrever direto em `eixo_perfil`; as colunas novas existem.
+insert into _test_results
+select 'C1058_topografia_concessoes_das_funcoes_e_da_tabela',
+       case when n_auth = 2 and n_anon = 0 and n_public = 0 and n_int = 0 and n_dml = 0 and n_col = 2 then 'PASS' else 'FAIL' end,
+       format('authenticated=%s anon=%s public=%s internas=%s dml=%s colunas=%s', n_auth, n_anon, n_public, n_int, n_dml, n_col)
+  from (select
+    (select count(*) from unnest(array['public.cadastro_topografia_conferir(uuid,uuid,jsonb,integer,text,numeric)',
+        'public.cadastro_topografia_gravar(uuid,uuid,jsonb,integer,text,text,text,text,date,numeric)']) f
+      where to_regprocedure(f) is not null and has_function_privilege('authenticated', to_regprocedure(f), 'execute')) as n_auth,
+    (select count(*) from unnest(array['public.cadastro_topografia_conferir(uuid,uuid,jsonb,integer,text,numeric)',
+        'public.cadastro_topografia_gravar(uuid,uuid,jsonb,integer,text,text,text,text,date,numeric)']) f
+      where to_regprocedure(f) is not null and has_function_privilege('anon', to_regprocedure(f), 'execute')) as n_anon,
+    (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('cadastro_topografia_conferir', 'cadastro_topografia_gravar')
+        and exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where a.grantee = 0 and a.privilege_type = 'EXECUTE')) as n_public,
+    (select count(*) from unnest(array['public.fn_topografia_km_por_ponto(uuid,text,text,geometry)',
+        'public.fn_topografia_avaliar(uuid,text,text,jsonb,integer,text,numeric)', 'public.fn_topografia_contexto(uuid,uuid,boolean)',
+        'public.fn_topografia_recalcular(uuid)']) f
+      where to_regprocedure(f) is not null and (has_function_privilege('authenticated', to_regprocedure(f), 'execute')
+         or has_function_privilege('anon', to_regprocedure(f), 'execute'))) as n_int,
+    (select count(*) from unnest(array['insert', 'update', 'delete']) priv where has_table_privilege('authenticated', 'public.eixo_perfil', priv)) as n_dml,
+    (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'eixo_perfil' and column_name in ('ponto', 'limite_m')) as n_col) x;
+
+-- C1059 — `fn_topografia_km_snv` (busca por índice, usada no lote) dá o mesmo resultado que `cadastro_km_snv` (os dois marcos
+-- vizinhos do mesmo trecho): igual em km de marco, no meio, na ponta, fora do alcance (antes e depois), na outra rodovia e com o
+-- km SNV de todos os marcos igual (estado deixado pelo caso C1057).
+insert into _test_results
+select 'C1059_topografia_km_snv_igual_ao_cadastro_km_snv',
+       case when n_dif = 0 and n_tot >= 5 then 'PASS' else 'FAIL' end, format('linhas=%s diferencas=%s', n_tot, n_dif)
+  from (select (select count(*) from (
+                  (select k.rod, k.km, c.* from (values ('BR-999', 0.5), ('BR-999', 1.0), ('BR-999', 1.05), ('BR-999', 1.25), ('BR-999', 1.5), ('BR-999', 1.6),
+                      ('BR-998', 0.0), ('BR-998', 0.05), ('BR-998', 0.4), ('BR-998', 0.45), ('BR-997', 1.0)) k(rod, km)
+                     cross join lateral public.cadastro_km_snv('00000000-0000-0000-0000-00000000c974', k.rod, k.km::numeric) c
+                   except
+                   select k.rod, k.km, c.* from (values ('BR-999', 0.5), ('BR-999', 1.0), ('BR-999', 1.05), ('BR-999', 1.25), ('BR-999', 1.5), ('BR-999', 1.6),
+                      ('BR-998', 0.0), ('BR-998', 0.05), ('BR-998', 0.4), ('BR-998', 0.45), ('BR-997', 1.0)) k(rod, km)
+                     cross join lateral public.fn_topografia_km_snv('00000000-0000-0000-0000-00000000c974', k.rod, k.km::numeric) c)
+                  union all
+                  (select k.rod, k.km, c.* from (values ('BR-999', 0.5), ('BR-999', 1.0), ('BR-999', 1.05), ('BR-999', 1.25), ('BR-999', 1.5), ('BR-999', 1.6),
+                      ('BR-998', 0.0), ('BR-998', 0.05), ('BR-998', 0.4), ('BR-998', 0.45), ('BR-997', 1.0)) k(rod, km)
+                     cross join lateral public.fn_topografia_km_snv('00000000-0000-0000-0000-00000000c974', k.rod, k.km::numeric) c
+                   except
+                   select k.rod, k.km, c.* from (values ('BR-999', 0.5), ('BR-999', 1.0), ('BR-999', 1.05), ('BR-999', 1.25), ('BR-999', 1.5), ('BR-999', 1.6),
+                      ('BR-998', 0.0), ('BR-998', 0.05), ('BR-998', 0.4), ('BR-998', 0.45), ('BR-997', 1.0)) k(rod, km)
+                     cross join lateral public.cadastro_km_snv('00000000-0000-0000-0000-00000000c974', k.rod, k.km::numeric) c)) d) as n_dif,
+               (select count(*) from (values ('BR-999', 0.5), ('BR-999', 1.0), ('BR-999', 1.05), ('BR-999', 1.25), ('BR-999', 1.5), ('BR-999', 1.6),
+                      ('BR-998', 0.0), ('BR-998', 0.05), ('BR-998', 0.4), ('BR-998', 0.45), ('BR-997', 1.0)) k(rod, km)
+                     cross join lateral public.cadastro_km_snv('00000000-0000-0000-0000-00000000c974', k.rod, k.km::numeric) c) as n_tot) x;
+
 -- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------
