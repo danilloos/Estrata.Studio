@@ -19,6 +19,7 @@ import { ConfirmDialog } from "@/components/ui/Dialog";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { AmostraLegenda, AmostraTerreno, PerfilGrafico, LARGURA_SVG, type PontoAtivo } from "./PerfilGrafico";
 import { PerfilEdicao, POR_QUE } from "./PerfilEdicao";
+import { PerfilTopografiaTabela } from "./PerfilTopografiaTabela";
 
 /**
  * "Perfil da rodovia": um trecho SNV por vez. O trecho aberto vem da página; o anterior e o seguinte são lidos em segundo
@@ -365,6 +366,8 @@ export function PerfilRodovia({ eixoId, eixoCodigo, trechos, indiceInicial, inic
             </div>
           )}
         </section>
+
+        <PerfilTopografiaTabela trecho={atual.trecho_snv} kmIni={kmMin} kmFim={kmMax} topografia={topografia} />
       </>
     );
   }
