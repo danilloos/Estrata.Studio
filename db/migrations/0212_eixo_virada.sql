@@ -669,10 +669,17 @@ begin
      set km_inicial = t.km_inicial - 1000000, km_final = t.km_final - 1000000
    where t.projeto_id = p_projeto and t.km_inicial >= 1000000;
 
+  -- Lote: a mesma restrição de faixas sem sobreposição, o mesmo deslocamento.
+  update public.lote_faixa t
+     set km_inicial = t.km_inicial + 1000000, km_final = t.km_final + 1000000
+   where t.projeto_id = p_projeto;
   update public.lote_faixa t
      set rodovia = f.rod_nov, km_inicial = f.ki2, km_final = f.kf2, km_inicial_anterior = f.ki2_ant, km_final_anterior = f.kf2_ant
     from _vi_faixa f
    where f.tipo = 'lote_faixa' and f.registro_id = t.id and f.valido;
+  update public.lote_faixa t
+     set km_inicial = t.km_inicial - 1000000, km_final = t.km_final - 1000000
+   where t.projeto_id = p_projeto and t.km_inicial >= 1000000;
   update public.obra_faixa t
      set rodovia = f.rod_nov, km_inicial = f.ki2, km_final = f.kf2, km_inicial_anterior = f.ki2_ant, km_final_anterior = f.kf2_ant
     from _vi_faixa f
