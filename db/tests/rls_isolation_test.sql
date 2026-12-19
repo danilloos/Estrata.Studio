@@ -24353,6 +24353,57 @@ select 'C1105_virada_converte_ficha_ja_validada',
   from (select estaca_km as estaca, estaca_km_anterior as anterior, status
           from public.ficha_en_saio where obra_id = '00000000-0000-0000-0000-00000000e9d1') x;
 
+-- Virada do eixo (0212), terceira rodada — C1106.
+-- Concessão E (c9d2, cliente A): rodovia VV-400/AA, marcos em uso de 1 em 1 km (km 0 a 20, x = km). Eixo proposto com o mesmo traçado e o km
+-- deslocado para cima em 5 (km 5 a 25). Duas faixas de lote vizinhas: 0 a 10 e 10 a 20. A primeira, convertida (5 a 15), invade o intervalo
+-- antigo da segunda (10 a 20): a restrição `lote_faixa_sem_sobreposicao` barra a conversão linha a linha, a menos que as faixas saiam do caminho antes.
+-- ============================================================================
+reset role;
+insert into public.projeto (id, tenant_id, nome, codigo) values
+  ('00000000-0000-0000-0000-00000000c9d2', '00000000-0000-0000-0000-0000000000a1', 'Concessão virada E', 'VIRF');
+insert into public.lote_concessao (id, tenant_id, projeto_id, codigo, descricao) values
+  ('00000000-0000-0000-0000-00000000a9d1', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c9d2', 'VL01', 'Lote virada E1'),
+  ('00000000-0000-0000-0000-00000000a9d2', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c9d2', 'VL02', 'Lote virada E2');
+insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom, atributos, extras)
+select '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c9d2', 'VV-400/AA', 'AA', i::numeric(10,3),
+       ST_SetSRID(ST_MakePoint(i * 0.00898316, 0.4), 4326), jsonb_build_object('km_snv', 400 + i, 'trecho_snv', 'TV'), '{}'::jsonb
+  from generate_series(0, 20) i;
+insert into public.eixo_proposta (id, tenant_id, projeto_id, codigo, rodovia, uf, km_ini, km_fim, geom, origem) values
+  ('00000000-0000-0000-0000-00000000f975', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c9d2', 'VV400AA-PS', 'VV-400/AA', 'AA', 5.000, 25.000,
+   ST_SetSRID(ST_MakeLine(ST_MakePointM(0, 0.40003, 5.0), ST_MakePointM(20 * 0.00898316, 0.40003, 25.0)), 4326), 'arquivo-de-teste');
+insert into public.malha_marco_proposta (tenant_id, projeto_id, eixo_proposta_id, rodovia, uf, km, geom)
+select '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c9d2', '00000000-0000-0000-0000-00000000f975', 'VV-400/AA', 'AA',
+       (5 + i)::numeric(10,3), ST_SetSRID(ST_MakePoint(i * 0.00898316, 0.40003), 4326)
+  from generate_series(0, 20) i;
+insert into public.lote_faixa (tenant_id, projeto_id, lote_concessao_id, rodovia, km_inicial, km_final) values
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c9d2', '00000000-0000-0000-0000-00000000a9d1', 'VV-400/AA', 0, 10),
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c9d2', '00000000-0000-0000-0000-00000000a9d2', 'VV-400/AA', 10, 20);
+
+set local role authenticated;
+insert into _tv values
+  ('x_gravar', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$select public.eixo_virar('00000000-0000-0000-0000-00000000c9d2', true)::text$q$));
+reset role;
+
+-- C1106 — a virada gravada passa com faixas de lote vizinhas cujo km convertido invade o intervalo antigo da vizinha: as duas faixas ficam
+-- convertidas (5 a 15 e 15 a 25), guardam o km anterior e não se sobrepõem.
+insert into _test_results
+select 'C1106_virada_converte_faixas_de_lote_vizinhas_sem_sobreposicao',
+       case when (select valor from _tv where chave = 'x_gravar') like 'OK:%'
+             and abs(f1i - 5) <= 0.002 and abs(f1f - 15) <= 0.002 and f1ia = 0 and f1fa = 10
+             and abs(f2i - 15) <= 0.002 and abs(f2f - 25) <= 0.002 and f2ia = 10 and f2fa = 20
+             and f_n = 2 then 'PASS' else 'FAIL' end,
+       format('L1=%s-%s/%s-%s L2=%s-%s/%s-%s n=%s virar=%s', f1i, f1f, f1ia, f1fa, f2i, f2f, f2ia, f2fa, f_n, left(coalesce((select valor from _tv where chave = 'x_gravar'), 'NULO'), 200))
+  from (select max(km_inicial) filter (where lote_concessao_id = '00000000-0000-0000-0000-00000000a9d1') as f1i,
+               max(km_final) filter (where lote_concessao_id = '00000000-0000-0000-0000-00000000a9d1') as f1f,
+               max(km_inicial_anterior) filter (where lote_concessao_id = '00000000-0000-0000-0000-00000000a9d1') as f1ia,
+               max(km_final_anterior) filter (where lote_concessao_id = '00000000-0000-0000-0000-00000000a9d1') as f1fa,
+               max(km_inicial) filter (where lote_concessao_id = '00000000-0000-0000-0000-00000000a9d2') as f2i,
+               max(km_final) filter (where lote_concessao_id = '00000000-0000-0000-0000-00000000a9d2') as f2f,
+               max(km_inicial_anterior) filter (where lote_concessao_id = '00000000-0000-0000-0000-00000000a9d2') as f2ia,
+               max(km_final_anterior) filter (where lote_concessao_id = '00000000-0000-0000-0000-00000000a9d2') as f2fa,
+               count(*) as f_n
+          from public.lote_faixa where projeto_id = '00000000-0000-0000-0000-00000000c9d2') x;
+
 -- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------

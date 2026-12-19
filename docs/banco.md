@@ -174,11 +174,11 @@ Sem efeito visível: nenhuma tela chama as funções novas. Só o administrador 
 - **`cadastro_gerar_eixos_principais`** passa a achar o eixo aberto pela rodovia e UF (código `<rodovia><UF>-PS`), para não duplicar eixo depois da virada. Funções internas `eixo_virada_executar` e `cadastro_gerar_snv_eixo` sem acesso para nenhum papel.
 - **Só o eixo principal substituído é encerrado**: eixo em uso de tipo `PS` cuja rodovia e UF estão nos marcos em uso ou na proposta. Eixo de outro tipo continua aberto e fora do histórico. Fim de faixa além dos marcos em uso vai ao extremo do eixo novo mais perto do lugar (o sentido do km pode ter se invertido).
 - **`fn_perfil_recarregar` e `fn_malha_marco_recalcular_topografia`** (mesmo corpo da `0206` e da `0207`) passam a recarregar só eixos em uso (`vig_fim is null`): depois da virada o eixo encerrado fica com o perfil que tinha.
-- Casos C1090 a C1105 na suíte de acesso.
+- Casos C1090 a C1106 na suíte de acesso.
 
 ## Suíte de acesso (RLS)
 
-`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 994 casos PASSaram.`
+`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 995 casos PASSaram.`
 
 Em Windows e macOS (Docker Desktop):
 
