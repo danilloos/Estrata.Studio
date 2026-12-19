@@ -23547,6 +23547,321 @@ select 'C1078_gravar_proposta_nao_mexe_na_malha_em_uso',
   from _q_antes a,
        (select (select count(*) from public.eixo) as eixo, (select count(*) from public.eixo_perfil) as perfil, (select count(*) from public.malha_marco) as marco) d;
 
+-- ============================================================================
+-- Virada do eixo, preparo (0211) — C1081–C1089.
+-- Colunas de km anterior (sem valor e sem padrão), histórico do eixo e dos marcos (só leitura para `authenticated`), a busca de km por
+-- ponto da sondagem com pré-filtro em graus (mesmo resultado) e as duas funções novas: `eixo_proposta_km_por_ponto` (ponto → km no eixo
+-- proposto) e `eixo_converter_km` (km em uso → km proposto). Concessão A9 (c97c, cliente A) e B4 (c97d, cliente B), sobre a linha do Equador.
+-- Um quilômetro de longitude no Equador mede 0,00898316 grau. Marcos propostos de BR-999/ZZ: km 1,000 a 1,400, de 20 em 20 m, e um eixo
+-- proposto de BR-998/ZZ com um só marco (km 5,000, em 1 grau de longitude). Marcos em uso de BR-999/ZZ: km 0,700 a 1,100, de 100 em 100 m,
+-- deslocados de modo que o km em uso X cai no km proposto X + 0,300; BR-998/ZZ em uso tem só os marcos 1,000 e 1,500 (vão de 0,5 km).
+-- ============================================================================
+reset role;
+insert into public.projeto (id, tenant_id, nome, codigo) values
+  ('00000000-0000-0000-0000-00000000c97c', '00000000-0000-0000-0000-0000000000a1', 'Concessão virada A9', 'VIRA'),
+  ('00000000-0000-0000-0000-00000000c97d', '00000000-0000-0000-0000-0000000000b2', 'Concessão virada B4', 'VIRB');
+insert into public.projeto_membership (user_id, projeto_id, role) values
+  ('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-00000000c97d', 'admin');
+
+insert into public.eixo_historico (id, tenant_id, projeto_id, eixo_id, codigo, rodovia, uf, tipo, geom, vig_ini, vig_fim, motivo)
+select ('00000000-0000-0000-0000-00000000f' || right(v.p::text, 3))::uuid, v.t, v.p, gen_random_uuid(), 'BR999ZZ-ANTIGO', 'BR-999', 'ZZ', 'PS',
+       ST_GeomFromText('LINESTRINGM(0 0 0.7, 0.0036 0 1.1)', 4326), date '2020-01-01', date '2026-01-01', 'teste'
+  from (values ('00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000c97c'::uuid),
+               ('00000000-0000-0000-0000-0000000000b2'::uuid, '00000000-0000-0000-0000-00000000c97d'::uuid)) v(t, p);
+insert into public.malha_marco_historico (tenant_id, projeto_id, eixo_historico_id, marco_id, rodovia, uf, km, geom, atributos, extras)
+select h.tenant_id, h.projeto_id, h.id, gen_random_uuid(), 'BR-999', 'ZZ', 0.700, ST_SetSRID(ST_MakePoint(0, 0), 4326), '{}'::jsonb, '{}'::jsonb
+  from public.eixo_historico h where h.projeto_id in ('00000000-0000-0000-0000-00000000c97c', '00000000-0000-0000-0000-00000000c97d');
+
+insert into public.eixo_proposta (id, tenant_id, projeto_id, codigo, rodovia, uf, km_ini, km_fim, geom, origem) values
+  ('00000000-0000-0000-0000-00000000e97c', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c97c', 'BR999ZZ-PROP', 'BR-999', 'ZZ', 1.000, 1.400,
+   ST_GeomFromText('LINESTRINGM(0 0 1.000, 0.0035933 0 1.400)', 4326), 'arquivo-de-teste'),
+  ('00000000-0000-0000-0000-00000000e97d', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c97c', 'BR998ZZ-PROP', 'BR-998', 'ZZ', 5.000, 5.010,
+   ST_GeomFromText('LINESTRINGM(1 0 5.000, 1.0001 0 5.010)', 4326), 'arquivo-de-teste');
+insert into public.malha_marco_proposta (tenant_id, projeto_id, eixo_proposta_id, rodovia, uf, km, geom)
+select '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c97c', '00000000-0000-0000-0000-00000000e97c', 'BR-999', 'ZZ',
+       (1.000 + i * 0.020)::numeric(10,3), ST_SetSRID(ST_MakePoint(i * 0.020 * 0.00898316, 0), 4326)
+  from generate_series(0, 20) i;
+insert into public.malha_marco_proposta (tenant_id, projeto_id, eixo_proposta_id, rodovia, uf, km, geom) values
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c97c', '00000000-0000-0000-0000-00000000e97d', 'BR-998', 'ZZ', 5.000,
+   ST_SetSRID(ST_MakePoint(1, 0), 4326));
+
+insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom)
+select '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c97c', 'BR-999', 'ZZ',
+       (0.700 + i * 0.100)::numeric(10,3), ST_SetSRID(ST_MakePoint(i * 0.100 * 0.00898316, 0), 4326)
+  from generate_series(0, 4) i;
+insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom) values
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c97c', 'BR-998', 'ZZ', 1.000, ST_SetSRID(ST_MakePoint(2, 0), 4326)),
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c97c', 'BR-998', 'ZZ', 1.500, ST_SetSRID(ST_MakePoint(2.0044916, 0), 4326));
+
+-- Versão antiga de `sondagem_km_por_ponto` (corpo da base, só com o filtro em geografia): a referência de "mesmo resultado".
+create function pg_temp.sondagem_antiga(p_projeto uuid, p_ponto public.geometry)
+returns table (rodovia text, km numeric, distancia_eixo_m numeric, lado text)
+language sql stable set search_path to 'public', 'extensions'
+as $$
+  with marcos as (
+    select m.rodovia, m.km, m.geom,
+           lead(m.km)   over w as km_b,
+           lead(m.geom) over w as geom_b
+    from public.malha_marco m
+    where m.projeto_id = p_projeto
+      and ST_DWithin(m.geom::geography, p_ponto::geography, 1200)
+    window w as (partition by m.rodovia order by m.km)),
+  arestas as (
+    select m.rodovia, m.km as ka, m.km_b as kb, m.geom as a, m.geom_b as b,
+           ST_MakeLine(m.geom, m.geom_b) as l
+    from marcos m
+    where m.km_b is not null and m.km_b - m.km <= 0.2 and not ST_Equals(m.geom, m.geom_b)),
+  melhor as (
+    select x.*, ST_Distance(x.l::geography, p_ponto::geography) as d,
+           ST_LineLocatePoint(x.l, p_ponto) as t
+    from arestas x
+    order by ST_Distance(x.l::geography, p_ponto::geography), x.rodovia, x.ka
+    limit 1),
+  pelo_eixo as (
+    select e.rodovia,
+           round(e.ka + e.t::numeric * (e.kb - e.ka), 3) as km,
+           round(e.d::numeric, 1) as distancia_eixo_m,
+           case
+             when e.d < 1 then 'eixo'
+             when sin(ST_Azimuth(ST_LineInterpolatePoint(e.l, e.t), p_ponto) - ST_Azimuth(e.a, e.b)) > 0 then 'LD'
+             else 'LE'
+           end as lado
+    from melhor e
+    where e.d <= 1000),
+  marco_isolado as (
+    select m.rodovia, m.km,
+           round(ST_Distance(m.geom::geography, p_ponto::geography)::numeric, 1) as distancia_eixo_m,
+           null::text as lado
+    from marcos m
+    where not exists (select 1 from arestas)
+      and ST_Distance(m.geom::geography, p_ponto::geography) <= 1000
+    order by ST_Distance(m.geom::geography, p_ponto::geography), m.rodovia, m.km
+    limit 1)
+  select * from pelo_eixo
+  union all
+  select * from marco_isolado;
+$$;
+grant execute on function pg_temp.sondagem_antiga(uuid, public.geometry) to authenticated;
+
+-- Ajudantes: o que o usuário vê, em texto.
+create function pg_temp.q_hist(p_user uuid, p_proj uuid) returns text language sql as $$
+  select pg_temp.g_run(p_user, format($q$select (select count(*) from public.eixo_historico where projeto_id = %L) || '/'
+      || (select count(*) from public.malha_marco_historico where projeto_id = %L)$q$, p_proj, p_proj))
+$$;
+grant execute on function pg_temp.q_hist(uuid, uuid) to authenticated;
+create function pg_temp.q_nova(p_user uuid, p_proj uuid, p_lon numeric, p_lat numeric) returns text language sql as $$
+  select pg_temp.g_run(p_user, format($q$select coalesce(string_agg(r.rodovia || '|' || r.uf || '|' || r.km::text || '|' || r.afastamento_m::text, ';'), 'VAZIO')
+      from public.eixo_proposta_km_por_ponto(%L::uuid, ST_SetSRID(ST_MakePoint(%s, %s), 4326)) r$q$, p_proj, p_lon, p_lat))
+$$;
+grant execute on function pg_temp.q_nova(uuid, uuid, numeric, numeric) to authenticated;
+create function pg_temp.q_conv(p_user uuid, p_proj uuid, p_rod text, p_km numeric) returns text language sql as $$
+  select pg_temp.g_run(p_user, format($q$select coalesce(string_agg(r.rodovia || '|' || r.uf || '|' || r.km::text || '|' || r.afastamento_m::text, ';'), 'VAZIO')
+      from public.eixo_converter_km(%L::uuid, %L, %s) r$q$, p_proj, p_rod, p_km))
+$$;
+grant execute on function pg_temp.q_conv(uuid, uuid, text, numeric) to authenticated;
+create function pg_temp.q_sond(p_user uuid, p_proj uuid, p_lon numeric, p_lat numeric, p_antiga boolean) returns text language sql as $$
+  select pg_temp.g_run(p_user, format($q$select coalesce(string_agg(r.rodovia || '|' || r.km::text || '|' || r.distancia_eixo_m::text || '|' || coalesce(r.lado, '-'), ';'), 'VAZIO')
+      from %s(%L::uuid, ST_SetSRID(ST_MakePoint(%s, %s), 4326)) r$q$,
+    case when p_antiga then 'pg_temp.sondagem_antiga' else 'public.sondagem_km_por_ponto' end, p_proj, p_lon, p_lat))
+$$;
+grant execute on function pg_temp.q_sond(uuid, uuid, numeric, numeric, boolean) to authenticated;
+-- Parte `i` (3 km, 4 afastamento) de `OK:rodovia|uf|km|afastamento` como número; nulo se o texto não tem essa forma (ou tem mais de uma linha).
+create function pg_temp.q_parte(t text, i int) returns numeric language sql as $$
+  select case when t like 'OK:%|%|%|%' and t not like '%;%' then nullif(split_part(substr(t, 4), '|', i), '')::numeric end
+$$;
+
+create temp table _tv (chave text primary key, valor text);
+grant all on _tv to authenticated;
+
+set local role authenticated;
+insert into _tv values
+  ('h_a_a9', pg_temp.q_hist('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-00000000c97c')),
+  ('h_a_b4', pg_temp.q_hist('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-00000000c97d')),
+  ('h_b_b4', pg_temp.q_hist('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-00000000c97d')),
+  ('h_b_a9', pg_temp.q_hist('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-00000000c97c')),
+  ('hw_a_ins_eixo', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$insert into public.eixo_historico (tenant_id, projeto_id, eixo_id, codigo, rodovia, uf, tipo, vig_ini)
+      values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c97c', gen_random_uuid(), 'X', 'BR-999', 'ZZ', 'PS', current_date) returning 'x'$q$)),
+  ('hw_a_upd_eixo', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$update public.eixo_historico set motivo = 'y' returning 'x'$q$)),
+  ('hw_a_del_eixo', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$with d as (delete from public.eixo_historico returning 1) select count(*)::text from d$q$)),
+  ('hw_a_ins_marco', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$insert into public.malha_marco_historico (tenant_id, projeto_id, eixo_historico_id, marco_id, rodovia, uf, km, geom)
+      select tenant_id, projeto_id, id, gen_random_uuid(), 'BR-999', 'ZZ', 9, ST_SetSRID(ST_MakePoint(0, 0), 4326) from public.eixo_historico
+       where projeto_id = '00000000-0000-0000-0000-00000000c97c' returning 'x'$q$)),
+  ('hw_a_upd_marco', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$update public.malha_marco_historico set km = 9 returning 'x'$q$)),
+  ('hw_a_del_marco', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$with d as (delete from public.malha_marco_historico returning 1) select count(*)::text from d$q$)),
+  ('hw_b_ins_eixo', pg_temp.g_run('00000000-0000-0000-0000-0000000b0200', $q$insert into public.eixo_historico (tenant_id, projeto_id, eixo_id, codigo, rodovia, uf, tipo, vig_ini)
+      values ('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-00000000c97d', gen_random_uuid(), 'X', 'BR-999', 'ZZ', 'PS', current_date) returning 'x'$q$)),
+  ('hw_b_del_marco', pg_temp.g_run('00000000-0000-0000-0000-0000000b0200', $q$with d as (delete from public.malha_marco_historico returning 1) select count(*)::text from d$q$)),
+  ('hw_a_cont', pg_temp.q_hist('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-00000000c97c')),
+  -- sondagem: mesmos pontos na versão antiga e na nova (perto, ao sul, sobre o marco, a 2,2 km e a 1,1 km do fim do eixo)
+  ('s1_novo', pg_temp.q_sond('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-00000000c97c', 0.15 * 0.00898316, 0.0000452, false)),
+  ('s1_antigo', pg_temp.q_sond('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-00000000c97c', 0.15 * 0.00898316, 0.0000452, true)),
+  ('s2_novo', pg_temp.q_sond('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-00000000c97c', 0.0027, -0.000271, false)),
+  ('s2_antigo', pg_temp.q_sond('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-00000000c97c', 0.0027, -0.000271, true)),
+  ('s3_novo', pg_temp.q_sond('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-00000000c97c', 0, 0, false)),
+  ('s3_antigo', pg_temp.q_sond('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-00000000c97c', 0, 0, true)),
+  ('s4_novo', pg_temp.q_sond('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-00000000c97c', 0.02, 0, false)),
+  ('s4_antigo', pg_temp.q_sond('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-00000000c97c', 0.02, 0, true)),
+  ('s5_novo', pg_temp.q_sond('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-00000000c97c', 0.0135, 0, false)),
+  ('s5_antigo', pg_temp.q_sond('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-00000000c97c', 0.0135, 0, true)),
+  -- ponto → km proposto: a 5 m do eixo entre dois marcos; depois do último marco; eixo com um marco só
+  ('n_a_lado', pg_temp.q_nova('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-00000000c97c', (1.033 - 1.000) * 0.00898316, 0.0000452)),
+  ('n_a_fim', pg_temp.q_nova('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-00000000c97c', (1.410 - 1.000) * 0.00898316, 0)),
+  ('n_a_so', pg_temp.q_nova('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-00000000c97c', 1, 0.0000452)),
+  -- km em uso → km proposto
+  ('c_a_meio', pg_temp.q_conv('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-00000000c97c', 'BR-999', 0.850)),
+  ('c_a_marco', pg_temp.q_conv('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-00000000c97c', 'BR-999', 0.800)),
+  ('c_a_acima', pg_temp.q_conv('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-00000000c97c', 'BR-999', 5.000)),
+  ('c_a_abaixo', pg_temp.q_conv('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-00000000c97c', 'BR-999', 0.100)),
+  ('c_a_vao', pg_temp.q_conv('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-00000000c97c', 'BR-998', 1.200)),
+  -- outro cliente
+  ('n_b_a9', pg_temp.q_nova('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-00000000c97c', (1.033 - 1.000) * 0.00898316, 0.0000452)),
+  ('n_b_b4', pg_temp.q_nova('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-00000000c97d', (1.033 - 1.000) * 0.00898316, 0.0000452)),
+  ('n_a_b4', pg_temp.q_nova('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-00000000c97d', (1.033 - 1.000) * 0.00898316, 0.0000452)),
+  ('c_b_a9', pg_temp.q_conv('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-00000000c97c', 'BR-999', 0.850)),
+  ('c_b_b4', pg_temp.q_conv('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-00000000c97d', 'BR-999', 0.850)),
+  ('c_a_b4', pg_temp.q_conv('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-00000000c97d', 'BR-999', 0.850));
+reset role;
+
+-- C1081 — histórico de outro cliente não aparece: B não vê nada de A (0 eixos e 0 marcos na A9) e vê o seu (1 e 1); A não vê o de B.
+insert into _test_results
+select 'C1081_historico_de_outro_cliente_nao_aparece',
+       case when a_a9 = 'OK:1/1' and a_b4 = 'OK:0/0' and b_b4 = 'OK:1/1' and b_a9 = 'OK:0/0' then 'PASS' else 'FAIL' end,
+       format('A_na_A9=%s A_na_B4=%s B_na_B4=%s B_na_A9=%s', a_a9, a_b4, b_b4, b_a9)
+  from (select (select valor from _tv where chave = 'h_a_a9') as a_a9, (select valor from _tv where chave = 'h_a_b4') as a_b4,
+               (select valor from _tv where chave = 'h_b_b4') as b_b4, (select valor from _tv where chave = 'h_b_a9') as b_a9) x;
+
+-- C1082 — ninguém grava no histórico pela API: nem o administrador do cliente (inserir, atualizar e apagar dão 42501 nas duas tabelas),
+-- nem o administrador do outro cliente na própria concessão; a contagem da A9 não muda (1/1).
+insert into _test_results
+select 'C1082_historico_so_leitura_para_authenticated',
+       case when a_ie like 'ERRO:42501%' and a_ue like 'ERRO:42501%' and a_de like 'ERRO:42501%' and a_im like 'ERRO:42501%' and a_um like 'ERRO:42501%'
+             and a_dm like 'ERRO:42501%' and b_ie like 'ERRO:42501%' and b_dm like 'ERRO:42501%' and fim = 'OK:1/1' then 'PASS' else 'FAIL' end,
+       format('A_ins_eixo=%s A_upd_eixo=%s A_del_eixo=%s A_ins_marco=%s A_upd_marco=%s A_del_marco=%s B_ins_eixo=%s B_del_marco=%s fim=%s',
+              left(a_ie, 11), left(a_ue, 11), left(a_de, 11), left(a_im, 11), left(a_um, 11), left(a_dm, 11), left(b_ie, 11), left(b_dm, 11), fim)
+  from (select (select valor from _tv where chave = 'hw_a_ins_eixo') as a_ie, (select valor from _tv where chave = 'hw_a_upd_eixo') as a_ue,
+               (select valor from _tv where chave = 'hw_a_del_eixo') as a_de, (select valor from _tv where chave = 'hw_a_ins_marco') as a_im,
+               (select valor from _tv where chave = 'hw_a_upd_marco') as a_um, (select valor from _tv where chave = 'hw_a_del_marco') as a_dm,
+               (select valor from _tv where chave = 'hw_b_ins_eixo') as b_ie, (select valor from _tv where chave = 'hw_b_del_marco') as b_dm,
+               (select valor from _tv where chave = 'hw_a_cont') as fim) x;
+
+-- C1083 — as regras do histórico no catálogo: RLS ligada nas duas tabelas; `anon` não tem nada; `authenticated` tem só select; cada tabela tem
+-- a policy de leitura (cliente e concessão) e nenhuma outra permissiva; as três travas de leitor existem (insert e delete por
+-- `pode_escrever_projeto_ids()`, update com `false`).
+insert into _test_results
+select 'C1083_historico_rls_grants_e_policies',
+       case when rls = 2 and not anon_tem and sel and not escrita and leitura = 2 and outras = 0 and trava_ins_del = 4 and trava_upd = 2 then 'PASS' else 'FAIL' end,
+       format('rls=%s anon_tem=%s auth_select=%s auth_escrita=%s policy_leitura=%s outras_permissivas=%s trava_ins_del=%s trava_upd=%s',
+              rls, anon_tem, sel, escrita, leitura, outras, trava_ins_del, trava_upd)
+  from (select (select count(*) from pg_class c where c.relnamespace = 'public'::regnamespace and c.relname in ('eixo_historico', 'malha_marco_historico') and c.relrowsecurity) as rls,
+               bool_or(has_table_privilege('anon', t, 'select') or has_table_privilege('anon', t, 'insert')
+                       or has_table_privilege('anon', t, 'update') or has_table_privilege('anon', t, 'delete')) as anon_tem,
+               bool_and(has_table_privilege('authenticated', t, 'select')) as sel,
+               bool_or(has_table_privilege('authenticated', t, 'insert') or has_table_privilege('authenticated', t, 'update')
+                       or has_table_privilege('authenticated', t, 'delete')) as escrita,
+               (select count(*) from pg_policies p where p.schemaname = 'public' and p.tablename = any (array['eixo_historico', 'malha_marco_historico'])
+                   and p.permissive = 'PERMISSIVE' and p.cmd = 'SELECT' and p.policyname = p.tablename || '_select'
+                   and p.qual like '%current_tenant_id%' and p.qual like '%user_project_ids%') as leitura,
+               (select count(*) from pg_policies p where p.schemaname = 'public' and p.tablename = any (array['eixo_historico', 'malha_marco_historico'])
+                   and p.permissive = 'PERMISSIVE' and p.cmd <> 'SELECT') as outras,
+               (select count(*) from pg_policies p where p.schemaname = 'public' and p.tablename = any (array['eixo_historico', 'malha_marco_historico'])
+                   and p.permissive = 'RESTRICTIVE' and p.policyname in ('leitor_sem_escrita_ins', 'leitor_sem_escrita_del')
+                   and coalesce(p.qual, p.with_check) like '%pode_escrever_projeto_ids%') as trava_ins_del,
+               (select count(*) from pg_policies p where p.schemaname = 'public' and p.tablename = any (array['eixo_historico', 'malha_marco_historico'])
+                   and p.permissive = 'RESTRICTIVE' and p.policyname = 'leitor_sem_escrita_upd' and p.qual = 'false' and p.with_check = 'false') as trava_upd
+          from unnest(array['public.eixo_historico', 'public.malha_marco_historico']) t) x;
+
+-- C1084 — a busca de km da sondagem segue igual: nos cinco pontos (perto, ao sul, sobre o marco, a 2,2 km e a 1,1 km do fim do eixo) a
+-- versão nova devolve exatamente o que a antiga devolvia (três com resultado, duas sem), e o corpo ganhou o pré-filtro em graus.
+insert into _test_results
+select 'C1084_sondagem_km_por_ponto_mesmo_resultado_com_prefiltro_em_graus',
+       case when s1n = s1a and s2n = s2a and s3n = s3a and s4n = s4a and s5n = s5a
+             and s1n like 'OK:BR-999|%' and s2n like 'OK:BR-999|%' and s3n like 'OK:BR-999|%|eixo' and s4n = 'OK:VAZIO' and s5n = 'OK:VAZIO' and prefiltro then 'PASS' else 'FAIL' end,
+       format('p1=%s p2=%s p3=%s p4=%s p5=%s antigos_iguais=%s prefiltro=%s', s1n, s2n, s3n, s4n, s5n,
+              (s1n = s1a and s2n = s2a and s3n = s3a and s4n = s4a and s5n = s5a), prefiltro)
+  from (select (select valor from _tv where chave = 's1_novo') as s1n, (select valor from _tv where chave = 's1_antigo') as s1a,
+               (select valor from _tv where chave = 's2_novo') as s2n, (select valor from _tv where chave = 's2_antigo') as s2a,
+               (select valor from _tv where chave = 's3_novo') as s3n, (select valor from _tv where chave = 's3_antigo') as s3a,
+               (select valor from _tv where chave = 's4_novo') as s4n, (select valor from _tv where chave = 's4_antigo') as s4a,
+               (select valor from _tv where chave = 's5_novo') as s5n, (select valor from _tv where chave = 's5_antigo') as s5a,
+               coalesce((select bool_and(p.prosrc like '%ST_DWithin(m.geom, p_ponto, 1500.0 / 90000.0)%' and p.prosrc like '%ST_DWithin(m.geom::geography, p_ponto::geography, 1200)%')
+                  from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'sondagem_km_por_ponto'), false) as prefiltro) x;
+
+-- C1085 — ponto → km no eixo proposto: a 5 m do eixo entre os marcos 1,020 e 1,040, devolve km 1,033 (±0,001) e afastamento 5 m (±0,5)
+-- de BR-999/ZZ; 10 m depois do último marco, devolve o km do último marco (1,400) e 10 m; no eixo de um marco só (BR-998/ZZ), o km do
+-- próprio marco (5,000) e 5 m.
+insert into _test_results
+select 'C1085_eixo_proposta_km_por_ponto_interpola_entre_marcos',
+       case when lado like 'OK:BR-999|ZZ|%' and abs(pg_temp.q_parte(lado, 3) - 1.033) <= 0.001 and abs(pg_temp.q_parte(lado, 4) - 5) <= 0.5
+             and fim like 'OK:BR-999|ZZ|%' and abs(pg_temp.q_parte(fim, 3) - 1.400) <= 0.001 and abs(pg_temp.q_parte(fim, 4) - 10) <= 0.5
+             and so like 'OK:BR-998|ZZ|%' and abs(pg_temp.q_parte(so, 3) - 5.000) <= 0.001 and abs(pg_temp.q_parte(so, 4) - 5) <= 0.5 then 'PASS' else 'FAIL' end,
+       format('ao_lado=%s depois_do_fim=%s marco_so=%s', lado, fim, so)
+  from (select (select valor from _tv where chave = 'n_a_lado') as lado, (select valor from _tv where chave = 'n_a_fim') as fim,
+               (select valor from _tv where chave = 'n_a_so') as so) x;
+
+-- C1086 — km em uso → km proposto: o km em uso 0,850 (entre os marcos 0,800 e 0,900) cai no km proposto 1,150 (±0,001) a menos de 0,5 m;
+-- o km 0,800 (sobre um marco) cai no 1,100; km fora dos marcos (5,000 e 0,100) e km num vão de 0,5 km entre marcos não devolvem linha.
+insert into _test_results
+select 'C1086_eixo_converter_km_desloca_trezentos_metros_e_recusa_fora_dos_marcos',
+       case when meio like 'OK:BR-999|ZZ|%' and abs(pg_temp.q_parte(meio, 3) - 1.150) <= 0.001 and pg_temp.q_parte(meio, 4) <= 0.5
+             and marco like 'OK:BR-999|ZZ|%' and abs(pg_temp.q_parte(marco, 3) - 1.100) <= 0.001 and pg_temp.q_parte(marco, 4) <= 0.5
+             and acima = 'OK:VAZIO' and abaixo = 'OK:VAZIO' and vao = 'OK:VAZIO' then 'PASS' else 'FAIL' end,
+       format('km_0850=%s km_0800=%s km_5000=%s km_0100=%s vao=%s', meio, marco, acima, abaixo, vao)
+  from (select (select valor from _tv where chave = 'c_a_meio') as meio, (select valor from _tv where chave = 'c_a_marco') as marco,
+               (select valor from _tv where chave = 'c_a_acima') as acima, (select valor from _tv where chave = 'c_a_abaixo') as abaixo,
+               (select valor from _tv where chave = 'c_a_vao') as vao) x;
+
+-- C1087 — outro cliente não recebe nada das duas funções: B na A9 e B na própria B4 (sem marcos) e A na B4 recebem zero linhas.
+insert into _test_results
+select 'C1087_funcoes_novas_de_outro_cliente_devolvem_zero_linhas',
+       case when v1 = 'OK:VAZIO' and v2 = 'OK:VAZIO' and v3 = 'OK:VAZIO' and v4 = 'OK:VAZIO' and v5 = 'OK:VAZIO' and v6 = 'OK:VAZIO' then 'PASS' else 'FAIL' end,
+       format('nova_B_na_A9=%s nova_B_na_B4=%s nova_A_na_B4=%s conv_B_na_A9=%s conv_B_na_B4=%s conv_A_na_B4=%s', v1, v2, v3, v4, v5, v6)
+  from (select (select valor from _tv where chave = 'n_b_a9') as v1, (select valor from _tv where chave = 'n_b_b4') as v2,
+               (select valor from _tv where chave = 'n_a_b4') as v3, (select valor from _tv where chave = 'c_b_a9') as v4,
+               (select valor from _tv where chave = 'c_b_b4') as v5, (select valor from _tv where chave = 'c_a_b4') as v6) x;
+
+-- C1088 — colunas de km anterior: as 14 existem com o tipo e a precisão da coluna de km de cada tabela, aceitam nulo, não têm padrão e
+-- nenhuma linha já gravada ganhou valor (sem carga retroativa).
+create temp table _c1088 on commit drop as
+select v.*, (xpath('/row/n/text()', query_to_xml(format('select count(*) as n from public.%I where %I is not null', v.tabela, v.coluna), false, true, '')))[1]::text::int as preenchidas
+  from (values ('sondagem', 'km_anterior', 'numeric', 10, 3), ('sondagem', 'rodovia_anterior', 'text', null, null),
+               ('jazida', 'km_ref_anterior', 'numeric', 8, 2), ('jazida', 'rodovia_anterior', 'text', null, null),
+               ('obra_faixa', 'km_inicial_anterior', 'numeric', 10, 3), ('obra_faixa', 'km_final_anterior', 'numeric', 10, 3),
+               ('trecho_homogeneo_faixa', 'km_inicial_anterior', 'numeric', 10, 3), ('trecho_homogeneo_faixa', 'km_final_anterior', 'numeric', 10, 3),
+               ('lote_faixa', 'km_inicial_anterior', 'numeric', 10, 3), ('lote_faixa', 'km_final_anterior', 'numeric', 10, 3),
+               ('trecho', 'km_inicial_anterior', 'numeric', 10, 3), ('trecho', 'km_final_anterior', 'numeric', 10, 3),
+               ('estoque_pilha', 'km_anterior', 'text', null, null), ('ficha_en_saio', 'estaca_km_anterior', 'text', null, null)
+       ) v(tabela, coluna, tipo, prec, escala)
+ where exists (select 1 from information_schema.columns c where c.table_schema = 'public' and c.table_name = v.tabela and c.column_name = v.coluna);
+insert into _test_results
+select 'C1088_km_anterior_colunas_sem_valor_e_sem_padrao',
+       case when n = 14 and corretas = 14 and preenchidas = 0 then 'PASS' else 'FAIL' end,
+       format('colunas=%s tipo_nulo_padrao_corretos=%s linhas_preenchidas=%s', n, corretas, preenchidas)
+  from (select count(*) as n,
+               count(*) filter (where c.data_type = t.tipo and c.numeric_precision is not distinct from t.prec and c.numeric_scale is not distinct from t.escala
+                                 and c.is_nullable = 'YES' and c.column_default is null) as corretas,
+               coalesce(sum(t.preenchidas), 0) as preenchidas
+          from _c1088 t
+          join information_schema.columns c on c.table_schema = 'public' and c.table_name = t.tabela and c.column_name = t.coluna) x;
+
+-- C1089 — as três funções: `security invoker` (a RLS decide), `stable`, `search_path` fixo em public e extensions, execute só para
+-- authenticated (nada para public nem anon); cada uma existe uma vez, com o número de parâmetros esperado.
+insert into _test_results
+select 'C1089_funcoes_do_eixo_sao_invoker_com_execute_so_para_authenticated',
+       case when n = 3 and invoker = 3 and estavel = 3 and cfg = 3 and exec_auth = 3 and exec_anon = 0 and exec_public = 0 then 'PASS' else 'FAIL' end,
+       format('funcoes=%s invoker=%s estavel=%s search_path_fixo=%s authenticated=%s anon=%s public=%s', n, invoker, estavel, cfg, exec_auth, exec_anon, exec_public)
+  from (select count(*) as n,
+               count(*) filter (where not p.prosecdef) as invoker,
+               count(*) filter (where p.provolatile = 's') as estavel,
+               count(*) filter (where p.proconfig = array['search_path=public, extensions']) as cfg,
+               count(*) filter (where has_function_privilege('authenticated', p.oid, 'execute')) as exec_auth,
+               count(*) filter (where has_function_privilege('anon', p.oid, 'execute')) as exec_anon,
+               count(*) filter (where exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+                                              where a.grantee = 0 and a.privilege_type = 'EXECUTE')) as exec_public
+          from pg_proc p
+         where p.pronamespace = 'public'::regnamespace
+           and ((p.proname = 'sondagem_km_por_ponto' and p.pronargs = 2) or (p.proname = 'eixo_proposta_km_por_ponto' and p.pronargs = 2)
+                or (p.proname = 'eixo_converter_km' and p.pronargs = 3))) x;
+
 -- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------
