@@ -8,7 +8,7 @@ import {
 import type { DadosTrecho, PontoGreide, TrechoSnv } from "@/lib/cadastro/greide/schema";
 import { JUSTIFICATIVA_MAX, JUSTIFICATIVA_MIN } from "@/lib/cadastro/greide/schema";
 import { CENARIOS, CENARIO_ROTULO, TIPO_OBRA_ARTE_ROTULO, type Cenario, type TipoObraArte } from "@/lib/cadastro/status";
-import { tipoDeObraNoKm } from "@/lib/domain/cadastro/perfil_obras";
+import { TIPOS_OBRA_QUE_INTERROMPEM, tipoDeObraNoKm } from "@/lib/domain/cadastro/perfil_obras";
 import {
   calcularEscala,
   dominioDosPontos,
@@ -18,7 +18,7 @@ import {
 import { formatDecimal, formatDecimalAte } from "@/lib/domain/format";
 import { ConfirmDialog } from "@/components/ui/Dialog";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { AmostraLegenda, AmostraTerreno, PerfilGrafico, LARGURA_SVG, type PontoAtivo } from "./PerfilGrafico";
+import { AmostraLegenda, AmostraObra, AmostraTerreno, PerfilGrafico, LARGURA_SVG, type PontoAtivo } from "./PerfilGrafico";
 import { PerfilEdicao, POR_QUE } from "./PerfilEdicao";
 import { PerfilTopografiaTabela } from "./PerfilTopografiaTabela";
 
@@ -212,7 +212,8 @@ export function PerfilRodovia({ eixoId, eixoCodigo, trechos, indiceInicial, inic
             <p className="mt-2 text-app-body text-lichen">Este trecho ainda não tem terreno nem ponto de projeto.</p>
           )}
           {/* No celular o desenho mantém largura mínima e rola de lado: encolhido, os números dos eixos ficam ilegíveis. */}
-          <div className="mt-2 overflow-x-auto">
+          <div className="relative mt-2">
+          <div className="overflow-x-auto">
             <div className="min-w-[640px] lg:min-w-0">
             <PerfilGrafico
               trecho={atual.trecho_snv}
@@ -230,6 +231,29 @@ export function PerfilRodovia({ eixoId, eixoCodigo, trechos, indiceInicial, inic
             />
             </div>
           </div>
+          <div
+            aria-hidden
+            data-testid="sombra-rolagem"
+            className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-linear-to-r from-transparent to-paper lg:hidden"
+          />
+          </div>
+          <p className="mt-1 text-app-label text-lichen lg:hidden">Arraste para ver o trecho inteiro</p>
+          {dados.obras?.length ? (
+            <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1" data-testid="legenda-obras">
+              {dados.obras.some((o) => TIPOS_OBRA_QUE_INTERROMPEM.includes(o.tipo)) && (
+                <span className="inline-flex items-center gap-2 text-app-body text-forest-ink">
+                  <AmostraObra interrompe />
+                  Ponte ou viaduto
+                </span>
+              )}
+              {dados.obras.some((o) => !TIPOS_OBRA_QUE_INTERROMPEM.includes(o.tipo)) && (
+                <span className="inline-flex items-center gap-2 text-app-body text-forest-ink">
+                  <AmostraObra interrompe={false} />
+                  Passarela
+                </span>
+              )}
+            </div>
+          ) : null}
           <p className="mt-1 min-h-5 text-app-label text-forest-ink" data-testid="ponto-ativo" aria-live="polite">
             {ativo && pontoAtivo
               ? `${CENARIO_ROTULO[ativo.cenario]}: km ${km3(pontoAtivo.km)}, cota ${km3(pontoAtivo.cota)} m, rampa de entrada ${
@@ -354,7 +378,6 @@ export function PerfilRodovia({ eixoId, eixoCodigo, trechos, indiceInicial, inic
                   <tr>
                     <th scope="col" className={`${th} text-right`}>Km</th>
                     <th scope="col" className={`${th} text-right`}>Cota (m)</th>
-                    {dados.obras?.length ? <th scope="col" className={`${th} text-right`}>Obra</th> : null}
                   </tr>
                 </thead>
                 <tbody>
@@ -363,12 +386,10 @@ export function PerfilRodovia({ eixoId, eixoCodigo, trechos, indiceInicial, inic
                     return (
                       <tr key={p.km} className="data-border">
                         <td className={td}>{km3(p.km)}</td>
-                        <td className={td}>{km3(p.cota)}</td>
-                        {dados.obras?.length ? (
-                          <td className="py-1.5 pr-3">
-                            {obra && <span className="pill-category">{TIPO_OBRA_ARTE_ROTULO[obra as TipoObraArte]}</span>}
-                          </td>
-                        ) : null}
+                        <td className={td}>
+                          {obra && <span className="pill-category mr-2">{TIPO_OBRA_ARTE_ROTULO[obra as TipoObraArte]}</span>}
+                          {km3(p.cota)}
+                        </td>
                       </tr>
                     );
                   })}

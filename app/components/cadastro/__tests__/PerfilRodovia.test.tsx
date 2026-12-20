@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import type { DadosTrecho, PontoGreide, TrechoSnv } from "@/lib/cadastro/greide/schema";
 
 const h = vi.hoisted(() => ({
@@ -250,6 +250,44 @@ describe("PerfilRodovia: etiqueta de obra na tabela do terreno", () => {
     expect(within(l1).queryByText(/^(Ponte|Viaduto)$/)).toBeNull();
     expect(within(l2).getByText("Ponte")).toBeInTheDocument();
     expect(within(l3).getByText("Viaduto")).toBeInTheDocument();
+  });
+
+  it("a etiqueta fica na mesma célula da cota; não existe coluna Obra", () => {
+    montar({ inicial: { ...T1, obras: [obra("ponte", 20.15, 20.25)] } });
+    const tabela = screen.getByRole("table", { name: "Terreno levantado" });
+    expect(within(tabela).queryByRole("columnheader", { name: "Obra" })).toBeNull();
+    expect(within(tabela).getAllByRole("columnheader")).toHaveLength(2);
+    const [, l2] = linhas();
+    const celulas = within(l2).getAllByRole("cell");
+    expect(celulas).toHaveLength(2);
+    expect(within(celulas[1]).getByText("Ponte")).toBeInTheDocument();
+  });
+
+  it("legenda abaixo do gráfico: só os tipos que existem no trecho", () => {
+    montar({ inicial: { ...T1, obras: [obra("ponte", 20.15, 20.25)] } });
+    const leg = screen.getByTestId("legenda-obras");
+    expect(leg).toHaveTextContent("Ponte ou viaduto");
+    expect(leg).not.toHaveTextContent("Passarela");
+    const dados = { ...T1, obras: [obra("viaduto", 20.15, 20.25), obra("passarela", 20.3, 20.35)] };
+    cleanup();
+    montar({ inicial: dados });
+    const leg2 = screen.getByTestId("legenda-obras");
+    expect(leg2).toHaveTextContent("Ponte ou viaduto");
+    expect(leg2).toHaveTextContent("Passarela");
+    expect(leg2.querySelector('rect[stroke-dasharray]')).not.toBeNull();
+  });
+
+  it("sem obra no trecho: nenhuma legenda de obra", () => {
+    montar();
+    expect(screen.queryByTestId("legenda-obras")).toBeNull();
+  });
+
+  it("aviso de arrastar só abaixo de lg, com a sombra da borda", () => {
+    montar();
+    const aviso = screen.getByText("Arraste para ver o trecho inteiro");
+    expect(aviso.className).toContain("lg:hidden");
+    expect(screen.getByTestId("sombra-rolagem")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByTestId("sombra-rolagem").className).toContain("lg:hidden");
   });
 
   it("sem obras: nenhuma etiqueta e a tabela segue com as colunas de sempre", () => {

@@ -48,6 +48,25 @@ export function AmostraTerreno({ fonte }: { fonte: keyof typeof ESTILO_TERRENO }
   );
 }
 
+/** Amostra de legenda de uma barra de obra: o mesmo contorno, preenchimento e traço da barra real. */
+export function AmostraObra({ interrompe }: { interrompe: boolean }) {
+  return (
+    <svg width="34" height="14" viewBox="0 0 34 14" aria-hidden className="text-forest-ink">
+      <rect
+        x="1"
+        y="1"
+        width="32"
+        height="12"
+        fill="currentColor"
+        fillOpacity="0.15"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeDasharray={interrompe ? undefined : "5 3"}
+      />
+    </svg>
+  );
+}
+
 export interface PontoAtivo {
   cenario: Cenario;
   km: number;
