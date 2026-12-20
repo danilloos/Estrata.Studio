@@ -2,6 +2,7 @@ import "server-only";
 import { createServerClient } from "@/lib/supabase-server";
 import { logger } from "@/lib/logger";
 import { CENARIOS } from "@/lib/cadastro/status";
+import type { ObraDeArte } from "@/lib/domain/cadastro/perfil_obras";
 import type { DadosTrecho, FonteTerreno, MarcoFora, PivLinha, PontoGreide, PontoTerreno, TrechoSnv } from "./schema";
 
 interface LinhaTerreno {
@@ -45,7 +46,7 @@ export async function carregarDadosTrecho(eixoId: string, trecho: string): Promi
       .eq("trecho_snv", trecho)
       .eq("fonte", fonte)
       .order("km");
-  const [terreno, topo, greide, fora] = await Promise.all([
+  const [terreno, topo, greide, fora, obrasDb] = await Promise.all([
     lerTerreno("malha_cota"),
     lerTerreno("topografia"),
     supabase
@@ -56,7 +57,18 @@ export async function carregarDadosTrecho(eixoId: string, trecho: string): Promi
       .is("vig_fim", null)
       .order("km_piv"),
     supabase.rpc("cadastro_perfil_marcos_fora", { p_eixo: eixoId }),
+    supabase.rpc("cadastro_perfil_obras", { p_eixo: eixoId, p_trecho: trecho }),
   ]);
+  // Só um aviso, como os marcos de fora: se a leitura das obras falhar, o trecho abre sem barras.
+  if (obrasDb.error) logger.warn({ err: obrasDb.error }, "[cadastro.obras]");
+  const obras: ObraDeArte[] = obrasDb.error
+    ? []
+    : ((obrasDb.data ?? []) as unknown as { nome: string | null; tipo: string; km_snv_ini: number | string; km_snv_fim: number | string }[]).map((o) => ({
+        kmInicial: Number(o.km_snv_ini),
+        kmFinal: Number(o.km_snv_fim),
+        nome: o.nome ?? "",
+        tipo: o.tipo,
+      }));
   // Só um aviso: se essa leitura falhar, o trecho abre sem ele.
   if (fora.error) logger.warn({ err: fora.error }, "[cadastro.marcosFora]");
   const marcosFora: MarcoFora[] = fora.error
@@ -85,6 +97,7 @@ export async function carregarDadosTrecho(eixoId: string, trecho: string): Promi
       marcosFora,
       topografia: linhasTopo.filter((p) => !p.desatualizado).map(pontoDoTerreno),
       topografiaDesatualizados: linhasTopo.filter((p) => p.desatualizado).length,
+      obras,
     },
   };
 }

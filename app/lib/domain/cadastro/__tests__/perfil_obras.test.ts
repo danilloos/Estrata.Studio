@@ -72,3 +72,46 @@ describe("cortarTerrenoPorObras", () => {
     expect(r.segmentos[0][0].cota).toBe(100);
   });
 });
+
+describe("cortarTerrenoPorObras: folga de 10 m e tipo da obra", () => {
+  const comTipo = (tipo: string, kmInicial = 2, kmFinal = 3): ObraDeArte => ({ kmInicial, kmFinal, nome: "Obra de Teste", tipo });
+  // pontos de 5 em 5 m: 1,99 e 3,01 ficam a 10 m das pontas, 1,985 e 3,015 além da folga
+  const fino = pts(1.97, 1.985, 1.99, 2, 2.5, 3, 3.01, 3.015, 3.03);
+
+  it("ponte: some o ponto até 10 m antes e depois das pontas; a barra mostra o comprimento real", () => {
+    const r = cortarTerrenoPorObras(fino, [comTipo("ponte")]);
+    expect(kms(r.segmentos)).toEqual([[1.97, 1.985], [3.015, 3.03]]);
+    expect(r.barras).toEqual([{ kmInicial: 2, kmFinal: 3, nome: "Obra de Teste", tipo: "ponte" }]);
+  });
+
+  it("viaduto: corta como a ponte", () => {
+    const r = cortarTerrenoPorObras(fino, [comTipo("viaduto")]);
+    expect(kms(r.segmentos)).toEqual([[1.97, 1.985], [3.015, 3.03]]);
+  });
+
+  it("passarela: aparece como barra e a linha do terreno passa por baixo, sem corte", () => {
+    const r = cortarTerrenoPorObras(fino, [comTipo("passarela")]);
+    expect(kms(r.segmentos)).toEqual([[1.97, 1.985, 1.99, 2, 2.5, 3, 3.01, 3.015, 3.03]]);
+    expect(r.barras).toHaveLength(1);
+  });
+
+  it("tipo desconhecido não corta o terreno", () => {
+    expect(kms(cortarTerrenoPorObras(fino, [comTipo("tunel")]).segmentos)).toHaveLength(1);
+  });
+
+  it("a folga é o terceiro parâmetro: zero devolve o corte antigo", () => {
+    const r = cortarTerrenoPorObras(fino, [comTipo("ponte")], 0);
+    expect(kms(r.segmentos)).toEqual([[1.97, 1.985, 1.99], [3.01, 3.015, 3.03]]);
+  });
+
+  it("ponte e passarela juntas: só a ponte corta, as duas viram barra", () => {
+    const r = cortarTerrenoPorObras(fino, [comTipo("passarela", 2.4, 2.6), comTipo("ponte", 2, 3)]);
+    expect(kms(r.segmentos)).toEqual([[1.97, 1.985], [3.015, 3.03]]);
+    expect(r.barras.map((b) => b.tipo)).toEqual(["ponte", "passarela"]);
+  });
+
+  it("obra entre dois pontos vizinhos: a folga também fecha a linha", () => {
+    const r = cortarTerrenoPorObras(pts(1.9, 3.1), [comTipo("ponte")]);
+    expect(kms(r.segmentos)).toEqual([[1.9], [3.1]]);
+  });
+});

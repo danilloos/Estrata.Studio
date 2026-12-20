@@ -24624,12 +24624,12 @@ insert into _tv values
   ('z_marcos_3', pg_temp.z_marcos('00000000-0000-0000-0000-00000000c9d3')),
   ('z_partes_3', pg_temp.z_partes('00000000-0000-0000-0000-00000000c9d3'));
 
--- C1113 — o modo conferir (padrão) faz todo o trabalho e desfaz: devolve os números (7 estrangeiros, 6 em platô, 5 marcos com trecho novo, 7 com km SNV novo,
--- 4 para revisão, partes 6 antes e 5 depois, gravado falso), mas os marcos, as partes por trecho SNV, o perfil e a trilha ficam iguais.
+-- C1113 — o modo conferir (padrão) faz todo o trabalho e desfaz: devolve os números (7 estrangeiros, 6 em platô, 5 marcos com trecho novo, 9 com km SNV novo,
+-- 2 para revisão, partes 6 antes e 5 depois, gravado falso), mas os marcos, as partes por trecho SNV, o perfil e a trilha ficam iguais.
 insert into _test_results
 select 'C1113_corrigir_conferir_nao_altera_nada',
        case when (j ->> 'gravado') = 'false' and (j ->> 'estrangeiros') = '7' and (j ->> 'platos') = '6' and (j ->> 'mudaram_trecho') = '5'
-             and (j ->> 'mudaram_km_snv') = '7' and (j ->> 'revisao_n') = '4' and (j ->> 'partes_snv_antes') = '6' and (j ->> 'partes_snv_depois') = '5'
+             and (j ->> 'mudaram_km_snv') = '9' and (j ->> 'revisao_n') = '2' and (j ->> 'partes_snv_antes') = '6' and (j ->> 'partes_snv_depois') = '5'
              and m0 = m1 and p0 = p1 and pf0 = pf1 and a0 = a1 then 'PASS' else 'FAIL' end,
        format('resumo=%s marcos_iguais=%s partes_iguais=%s perfil_igual=%s auditoria=%s/%s', left(coalesce(j::text, 'NULO'), 300), (m0 = m1), (p0 = p1), (pf0 = pf1), a0, a1)
   from (select pg_temp.v_j((select valor from _tv where chave = 'z_conferir')) as j,
@@ -24643,7 +24643,7 @@ select 'C1113_corrigir_conferir_nao_altera_nada',
 -- de TC (partes 6 antes e 5 depois) e a trilha ganha uma linha.
 insert into _test_results
 select 'C1114_corrigir_gravar_arruma_ponta_platos_e_partes',
-       case when (j ->> 'gravado') = 'true' and (j ->> 'mudaram_trecho') = '5' and (j ->> 'mudaram_km_snv') = '7' and (j ->> 'revisao_n') = '4'
+       case when (j ->> 'gravado') = 'true' and (j ->> 'mudaram_trecho') = '5' and (j ->> 'mudaram_km_snv') = '9' and (j ->> 'revisao_n') = '2'
              and ponta = 'TA:100.000,TA:100.020,TA:100.040,TA:100.060' and platos = '50.000,50.020,50.040' and c600 = 'TD:0.000'
              and partes_aa = 'TA,TB' and a2::int = a0::int + 1 then 'PASS' else 'FAIL' end,
        format('resumo=%s ponta=%s platos=%s c600=%s partes_AA=%s auditoria=%s/%s', left(coalesce(j::text, 'NULO'), 200), ponta, platos, c600, partes_aa, a0, a2)
@@ -24670,7 +24670,7 @@ select 'C1115_corrigir_so_administrador_do_cliente_e_da_concessao',
 -- C1116 — repetir não muda nada: a segunda chamada do gravar não muda trecho nem km SNV de nenhum marco (os marcos e as partes ficam iguais aos da primeira).
 insert into _test_results
 select 'C1116_corrigir_repetir_nao_muda_nada',
-       case when (j ->> 'mudaram_trecho') = '0' and (j ->> 'mudaram_km_snv') = '0' and (j ->> 'revisao_n') = '4' and m2 = m3 and p2 = p3 then 'PASS' else 'FAIL' end,
+       case when (j ->> 'mudaram_trecho') = '0' and (j ->> 'mudaram_km_snv') = '0' and (j ->> 'revisao_n') = '2' and m2 = m3 and p2 = p3 then 'PASS' else 'FAIL' end,
        format('resumo=%s marcos_iguais=%s partes_iguais=%s', left(coalesce(j::text, 'NULO'), 200), (m2 = m3), (p2 = p3))
   from (select pg_temp.v_j((select valor from _tv where chave = 'z_gravar_2')) as j,
                (select valor from _tv where chave = 'z_marcos_2') as m2, (select valor from _tv where chave = 'z_marcos_3') as m3,
@@ -24688,16 +24688,15 @@ select 'C1117_corrigir_so_mexe_em_trecho_e_km_snv',
                (select count(*) from public.malha_marco where projeto_id = '00000000-0000-0000-0000-00000000c9d3') as total,
                (select m.atributos ->> 'marca' from public.malha_marco m where m.projeto_id = '00000000-0000-0000-0000-00000000c9d3' and m.rodovia = 'CC-500/AA' and m.km = 10.000) as marca) x;
 
--- C1118 — marco sem correção vai para revisão: os 2 marcos de CC-600 que cairiam abaixo de zero (km 0,000 e 0,020) e os 2 marcos do platô de TA que passariam do
--- maior km SNV do trecho (km 10,220 e 10,240) ficam como estavam e aparecem na lista, cada um com o motivo.
+-- C1118 — só a conta abaixo de zero vai para revisão (decisão do dono: o km do SNV continua além do fim do trecho): os 2 marcos de CC-600 que cairiam abaixo
+-- de zero (km 0,000 e 0,020) ficam como estavam e aparecem na lista com o motivo; os 2 marcos do platô de TA que passam do maior km SNV do trecho (km 10,220 e
+-- 10,240) são corrigidos e o km continua a crescer (100,22 e 100,24).
 insert into _test_results
-select 'C1118_corrigir_sem_ancora_ou_fora_da_faixa_vai_para_revisao',
-       case when jsonb_array_length(rev) = 4
+select 'C1118_corrigir_sem_ancora_ou_abaixo_de_zero_vai_para_revisao',
+       case when jsonb_array_length(rev) = 2
              and (select count(*) from jsonb_array_elements(rev) r where r ->> 'rodovia' = 'CC-600/AA' and (r ->> 'km')::numeric in (0.000, 0.020)
-                     and r ->> 'trecho_antes' = 'TC' and (r ->> 'motivo') like 'fora da faixa%') = 2
-             and (select count(*) from jsonb_array_elements(rev) r where r ->> 'rodovia' = 'CC-500/AA' and (r ->> 'km')::numeric in (10.220, 10.240)
-                     and r ->> 'trecho_antes' = 'TA' and (r ->> 'motivo') like 'fora da faixa%') = 2
-             and ainda_600 = 'TC:300.2,TC:300.2' and ainda_aa = '100.2,100.2' then 'PASS' else 'FAIL' end,
+                     and r ->> 'trecho_antes' = 'TC' and (r ->> 'motivo') = 'km do SNV calculado abaixo de zero') = 2
+             and ainda_600 = 'TC:300.2,TC:300.2' and ainda_aa = '100.22,100.24' then 'PASS' else 'FAIL' end,
        format('revisao=%s ainda_600=%s ainda_aa=%s', left(coalesce(rev::text, 'NULO'), 300), ainda_600, ainda_aa)
   from (select pg_temp.v_j((select valor from _tv where chave = 'z_gravar')) -> 'revisao' as rev,
                (select string_agg((m.atributos ->> 'trecho_snv') || ':' || (m.atributos ->> 'km_snv')::float8::text, ',' order by m.km) from public.malha_marco m
@@ -24981,6 +24980,191 @@ select 'C1130_retorno_cascata_ao_apagar_a_concessao',
        case when ins not like 'ERRO%' and depois = '0' and outra = '2' then 'PASS' else 'FAIL' end,
        format('inserido=%s depois=%s da_outra=%s', left(ins, 40), depois, outra)
   from (select (select valor from _tv where chave = 'i_c_ins') as ins, (select valor from _tv where chave = 'i_c_depois') as depois, (select valor from _tv where chave = 'i_c_outra') as outra) x;
+
+-- Obras de arte (0213) — C1131–C1138.
+-- Concessão K (c9d8, cliente A). OB-100/AA: marcos de 100 em 100 m, km 10,0 a 12,0; trecho OA nos km 10,0 a 11,0 (km SNV 50,0 a 51,0) e trecho OB nos km 11,1 a 12,0
+-- (km SNV 0,0 a 0,9): duas partes no eixo, com folga entre elas. OB-200/AA: km 0,0 a 0,2, trecho OC. OB-300/AA: só um eixo encerrado (sem marcos).
+-- Obras de teste: ponte OB-100 km 10,3 a 10,5; viaduto OB-100 km 11,4 a 11,6; passarela OB-100 km 10,85 a 11,3 (cruza as duas partes, sem nome); ponte OB-200 km 0,05 a 0,15.
+-- ============================================================================
+insert into public.projeto (id, tenant_id, nome, codigo) values
+  ('00000000-0000-0000-0000-00000000c9d8', '00000000-0000-0000-0000-0000000000a1', 'Concessão obras K', 'OBRK');
+insert into public.projeto_membership (user_id, projeto_id, role) values
+  ('00000000-0000-0000-0000-0000000a0f03', '00000000-0000-0000-0000-00000000c9d8', 'gestor'),
+  ('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-00000000c9d8', 'leitor');
+insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom, atributos)
+select '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c9d8', 'OB-100', 'AA', (10 + i * 0.1)::numeric(10,3),
+       ST_SetSRID(ST_MakePoint(i * 0.1 * 0.00898316, 0.5), 4326),
+       jsonb_build_object('km_snv', case when i <= 10 then round(50 + i * 0.1, 3) else round((i - 11) * 0.1, 3) end, 'trecho_snv', case when i <= 10 then 'OA' else 'OB' end)
+  from generate_series(0, 20) i;
+insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom, atributos)
+select '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c9d8', 'OB-200', 'AA', (i * 0.1)::numeric(10,3),
+       ST_SetSRID(ST_MakePoint(i * 0.1 * 0.00898316, 0.7), 4326), jsonb_build_object('km_snv', round(i * 0.1, 3), 'trecho_snv', 'OC')
+  from generate_series(0, 2) i;
+insert into public.eixo (tenant_id, projeto_id, codigo, rodovia, uf, tipo, vig_ini, vig_fim) values
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c9d8', 'OB100AA-PS', 'OB-100', 'AA', 'PS', current_date - 3, null),
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c9d8', 'OB200AA-PS', 'OB-200', 'AA', 'PS', current_date - 3, null),
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c9d8', 'OB300AA-PS', 'OB-300', 'AA', 'PS', current_date - 30, current_date - 3);
+select public.cadastro_gerar_snv_eixo(e.id) from public.eixo e where e.projeto_id = '00000000-0000-0000-0000-00000000c9d8';
+insert into public.malha_cota (tenant_id, projeto_id, malha_marco_id, cota_m, fonte)
+select m.tenant_id, m.projeto_id, m.id, 100 + m.km, 'mdt_anadem' from public.malha_marco m where m.projeto_id = '00000000-0000-0000-0000-00000000c9d8';
+select public.fn_perfil_carregar_eixo(e.id) from public.eixo e where e.projeto_id = '00000000-0000-0000-0000-00000000c9d8' and e.vig_fim is null;
+
+create function pg_temp.k_gravar(p_user uuid, p_lista text, p_just text, p_gravar boolean) returns text language sql as $$
+  select pg_temp.g_run(p_user, format($q$select public.cadastro_obras_arte_gravar('00000000-0000-0000-0000-00000000c9d8', %L::jsonb, %L, %L::boolean)::text$q$,
+    p_lista, p_just, p_gravar))
+$$;
+create function pg_temp.k_ler(p_user uuid, p_codigo text, p_trecho text) returns text language sql as $$
+  select pg_temp.g_run(p_user, format($q$select coalesce(string_agg(o.tipo || ':' || o.km_snv_ini || '-' || o.km_snv_fim || ':' || coalesce(o.nome, '-'), ',' order by o.km_snv_ini, o.tipo), 'VAZIO')
+      from public.cadastro_perfil_obras((select id from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c9d8' and codigo = %L), %L) o$q$, p_codigo, p_trecho))
+$$;
+create function pg_temp.k_sig() returns text language sql as $$
+  select (select count(*) from public.malha_cota where projeto_id = '00000000-0000-0000-0000-00000000c9d8') || '|'
+      || (select count(*) from public.eixo_perfil where projeto_id = '00000000-0000-0000-0000-00000000c9d8') || '|'
+      || coalesce((select md5(string_agg(to_jsonb(c)::text, ',' order by c.id)) from public.malha_cota c where c.projeto_id = '00000000-0000-0000-0000-00000000c9d8'), '-') || '|'
+      || coalesce((select md5(string_agg(to_jsonb(p)::text, ',' order by p.id)) from public.eixo_perfil p where p.projeto_id = '00000000-0000-0000-0000-00000000c9d8'), '-')
+$$;
+grant execute on function pg_temp.k_gravar(uuid, text, text, boolean), pg_temp.k_ler(uuid, text, text) to authenticated;
+
+insert into _tv values
+  ('k_n0', pg_temp.v_n($q$select count(*)::text from public.obra_arte where projeto_id = '00000000-0000-0000-0000-00000000c9d8'$q$)),
+  ('k_sig_0', pg_temp.k_sig());
+set local role authenticated;
+insert into _tv values
+  ('k_conf', pg_temp.k_gravar('00000000-0000-0000-0000-0000000a0100', '[{"rodovia":"OB-100","uf":"AA","km_inicial":10.3,"km_final":10.5,"tipo":"ponte"}]', 'conferir a lista de teste', false));
+reset role;
+insert into _tv values ('k_n1', pg_temp.v_n($q$select count(*)::text from public.obra_arte where projeto_id = '00000000-0000-0000-0000-00000000c9d8'$q$));
+set local role authenticated;
+insert into _tv values
+  ('k_g1', pg_temp.k_gravar('00000000-0000-0000-0000-0000000a0100', '[{"rodovia":"OB-100","uf":"AA","km_inicial":10.3,"km_final":10.5,"tipo":"ponte"}]', 'primeira lista de teste', true)),
+  ('k_gestor', pg_temp.k_gravar('00000000-0000-0000-0000-0000000a0f03', '[{"rodovia":"OB-100","uf":"AA","km_inicial":10.3,"km_final":10.5,"tipo":"ponte"}]', 'tentativa de gestor', true)),
+  ('k_leitor', pg_temp.k_gravar('00000000-0000-0000-0000-0000000a0f05', '[{"rodovia":"OB-100","uf":"AA","km_inicial":10.3,"km_final":10.5,"tipo":"ponte"}]', 'tentativa de leitor', true)),
+  ('k_outro', pg_temp.k_gravar('00000000-0000-0000-0000-0000000b0200', '[{"rodovia":"OB-100","uf":"AA","km_inicial":10.3,"km_final":10.5,"tipo":"ponte"}]', 'tentativa de outro cliente', true));
+reset role;
+insert into _tv values ('k_origem_padrao', pg_temp.v_n($q$select origem from public.obra_arte where projeto_id = '00000000-0000-0000-0000-00000000c9d8'$q$));
+set local role authenticated;
+insert into _tv values
+  ('k_g2', pg_temp.k_gravar('00000000-0000-0000-0000-0000000a0100',
+      '[{"rodovia":"OB-100","uf":"AA","km_inicial":10.3,"km_final":10.5,"tipo":"ponte","nome":"Ponte do Rio Teste"},
+        {"rodovia":"OB-100","uf":"AA","km_inicial":11.4,"km_final":11.6,"tipo":"viaduto","nome":"Viaduto Teste","origem":"inventario de teste"},
+        {"rodovia":"OB-100","uf":"AA","km_inicial":10.85,"km_final":11.3,"tipo":"passarela"},
+        {"rodovia":"OB-200","uf":"AA","km_inicial":0.05,"km_final":0.15,"tipo":"ponte","nome":"Ponte Outra"}]',
+      'lista final de teste', true)),
+  ('k_tipo', pg_temp.k_gravar('00000000-0000-0000-0000-0000000a0100', '[{"rodovia":"OB-100","uf":"AA","km_inicial":10.1,"km_final":10.2,"tipo":"tunel"}]', 'tipo fora da lista', true)),
+  ('k_km', pg_temp.k_gravar('00000000-0000-0000-0000-0000000a0100', '[{"rodovia":"OB-100","uf":"AA","km_inicial":10.2,"km_final":10.2,"tipo":"ponte"}]', 'km final igual ao inicial', true)),
+  ('k_rodovia', pg_temp.k_gravar('00000000-0000-0000-0000-0000000a0100', '[{"rodovia":"ZZ-999","uf":"AA","km_inicial":1.1,"km_final":1.2,"tipo":"ponte"}]', 'rodovia sem eixo', true)),
+  ('k_encerrado', pg_temp.k_gravar('00000000-0000-0000-0000-0000000a0100', '[{"rodovia":"OB-300","uf":"AA","km_inicial":1.1,"km_final":1.2,"tipo":"ponte"}]', 'rodovia só com eixo encerrado', true)),
+  ('k_nome_longo', pg_temp.k_gravar('00000000-0000-0000-0000-0000000a0100',
+      '[{"rodovia":"OB-100","uf":"AA","km_inicial":10.1,"km_final":10.2,"tipo":"ponte","nome":"' || repeat('a', 121) || '"}]', 'nome com mais de 120 caracteres', true)),
+  ('k_nome_numero', pg_temp.k_gravar('00000000-0000-0000-0000-0000000a0100', '[{"rodovia":"OB-100","uf":"AA","km_inicial":10.1,"km_final":10.2,"tipo":"ponte","nome":5}]', 'nome que não é texto', true)),
+  ('k_sem_uf', pg_temp.k_gravar('00000000-0000-0000-0000-0000000a0100', '[{"rodovia":"OB-100","km_inicial":10.1,"km_final":10.2,"tipo":"ponte"}]', 'item sem uf', true)),
+  ('k_dupla', pg_temp.k_gravar('00000000-0000-0000-0000-0000000a0100',
+      '[{"rodovia":"OB-100","uf":"AA","km_inicial":10.1,"km_final":10.2,"tipo":"ponte","nome":"A"},{"rodovia":"OB-100","uf":"AA","km_inicial":10.1,"km_final":10.2,"tipo":"ponte","nome":"A"}]',
+      'duas obras iguais', true)),
+  ('k_curta', pg_temp.k_gravar('00000000-0000-0000-0000-0000000a0100', '[{"rodovia":"OB-100","uf":"AA","km_inicial":10.1,"km_final":10.2,"tipo":"ponte"}]', 'ok', true)),
+  ('k_sel_admin', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$select count(*)::text from public.obra_arte where projeto_id = '00000000-0000-0000-0000-00000000c9d8'$q$)),
+  ('k_sel_leitor', pg_temp.g_run('00000000-0000-0000-0000-0000000a0f05', $q$select count(*)::text from public.obra_arte where projeto_id = '00000000-0000-0000-0000-00000000c9d8'$q$)),
+  ('k_sel_outro', pg_temp.g_run('00000000-0000-0000-0000-0000000b0200', $q$select count(*)::text from public.obra_arte where projeto_id = '00000000-0000-0000-0000-00000000c9d8'$q$)),
+  ('k_ins_admin', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$insert into public.obra_arte (tenant_id, projeto_id, rodovia, uf, tipo, km_inicial, km_final)
+      values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c9d8', 'OB-100', 'AA', 'ponte', 10.1, 10.2) returning id::text$q$)),
+  ('k_upd_admin', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$update public.obra_arte set tipo = 'viaduto' where projeto_id = '00000000-0000-0000-0000-00000000c9d8' returning id::text$q$)),
+  ('k_del_admin', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$delete from public.obra_arte where projeto_id = '00000000-0000-0000-0000-00000000c9d8' returning id::text$q$)),
+  ('k_oa', pg_temp.k_ler('00000000-0000-0000-0000-0000000a0100', 'OB100AA-PS', 'OA')),
+  ('k_ob', pg_temp.k_ler('00000000-0000-0000-0000-0000000a0100', 'OB100AA-PS', 'OB')),
+  ('k_oc', pg_temp.k_ler('00000000-0000-0000-0000-0000000a0100', 'OB200AA-PS', 'OC')),
+  ('k_sem_trecho', pg_temp.k_ler('00000000-0000-0000-0000-0000000a0100', 'OB100AA-PS', 'XX')),
+  ('k_ler_leitor', pg_temp.k_ler('00000000-0000-0000-0000-0000000a0f05', 'OB100AA-PS', 'OA')),
+  ('k_ler_outro', pg_temp.k_ler('00000000-0000-0000-0000-0000000b0200', 'OB100AA-PS', 'OA')),
+  ('k_ler_encerrado', pg_temp.k_ler('00000000-0000-0000-0000-0000000a0100', 'OB300AA-PS', 'OA'));
+reset role;
+insert into _tv values
+  ('k_n2', pg_temp.v_n($q$select count(*)::text from public.obra_arte where projeto_id = '00000000-0000-0000-0000-00000000c9d8'$q$)),
+  ('k_origens', pg_temp.v_n($q$select string_agg(tipo || ':' || origem, ',' order by km_inicial, rodovia) from public.obra_arte where projeto_id = '00000000-0000-0000-0000-00000000c9d8'$q$)),
+  ('k_sig_1', pg_temp.k_sig()),
+  ('k_aud', pg_temp.v_n($q$select count(*)::text || '|' || bool_and(not (depois::text like '%km_inicial%') and depois ? 'hash_lista' and depois ? 'total')::text
+      from public.auditoria where project_id = '00000000-0000-0000-0000-00000000c9d8' and entidade_tipo = 'obra_arte'$q$)),
+  ('k_priv', pg_temp.v_n($q$select has_table_privilege('anon', 'public.obra_arte', 'select') || '|' || has_table_privilege('authenticated', 'public.obra_arte', 'select')
+      || '|' || has_table_privilege('authenticated', 'public.obra_arte', 'insert') || '|' || has_table_privilege('authenticated', 'public.obra_arte', 'update')
+      || '|' || has_table_privilege('authenticated', 'public.obra_arte', 'delete') || '|' || (select relrowsecurity::text from pg_class where oid = 'public.obra_arte'::regclass)
+      || '|' || (select count(*)::text from pg_policies where schemaname = 'public' and tablename = 'obra_arte')$q$));
+delete from public.projeto where id = '00000000-0000-0000-0000-00000000c9d8';
+insert into _tv values ('k_n3', pg_temp.v_n($q$select count(*)::text from public.obra_arte where projeto_id = '00000000-0000-0000-0000-00000000c9d8'$q$));
+
+-- C1131 — só o administrador do cliente grava: gestor, leitor e outro cliente recebem 42501; o administrador e o leitor da concessão leem as 4 obras, outro cliente vê 0;
+-- ninguém escreve direto na tabela (inserir, atualizar e apagar dão 42501 até para o administrador); `anon` não tem nada; RLS ligada e as quatro políticas existem.
+insert into _test_results
+select 'C1131_obra_arte_so_administrador_leitor_e_outro_cliente',
+       case when g like 'ERRO:42501%' and l like 'ERRO:42501%' and o like 'ERRO:42501%' and sa = 'OK:4' and sl = 'OK:4' and so = 'OK:0'
+             and ia like 'ERRO:42501%' and ua like 'ERRO:42501%' and da like 'ERRO:42501%' and priv = 'false|true|false|false|false|true|4' then 'PASS' else 'FAIL' end,
+       format('gestor=%s leitor=%s outro=%s lê admin=%s leitor=%s outro=%s inserir=%s atualizar=%s apagar=%s grants=%s', left(g, 11), left(l, 11), left(o, 11), sa, sl, so,
+              left(ia, 11), left(ua, 11), left(da, 11), priv)
+  from (select (select valor from _tv where chave = 'k_gestor') as g, (select valor from _tv where chave = 'k_leitor') as l, (select valor from _tv where chave = 'k_outro') as o,
+               (select valor from _tv where chave = 'k_sel_admin') as sa, (select valor from _tv where chave = 'k_sel_leitor') as sl, (select valor from _tv where chave = 'k_sel_outro') as so,
+               (select valor from _tv where chave = 'k_ins_admin') as ia, (select valor from _tv where chave = 'k_upd_admin') as ua, (select valor from _tv where chave = 'k_del_admin') as da,
+               (select valor from _tv where chave = 'k_priv') as priv) x;
+
+-- C1132 — entrada inválida recusa tudo e nada é gravado: tipo fora da lista, km final igual ao inicial, rodovia sem eixo, rodovia só com eixo encerrado, nome com 121 caracteres,
+-- nome que não é texto, item sem uf e duas obras iguais (23514); justificativa curta (22023); as 4 obras da chamada anterior continuam.
+insert into _test_results
+select 'C1132_obra_arte_valida_entrada',
+       case when a like 'ERRO:23514%' and b like 'ERRO:23514%' and c like 'ERRO:23514%' and d like 'ERRO:23514%' and d like '%eixo principal em uso%' and e like 'ERRO:23514%'
+             and f like 'ERRO:23514%' and g like 'ERRO:23514%' and h like 'ERRO:23514%' and i like 'ERRO:22023%' and n2 = '4' then 'PASS' else 'FAIL' end,
+       format('tipo=%s km=%s rodovia=%s encerrado=%s nome_longo=%s nome_numero=%s sem_uf=%s dupla=%s curta=%s linhas=%s', left(a, 11), left(b, 11), left(c, 11), left(d, 80), left(e, 11), left(f, 11),
+              left(g, 11), left(h, 11), left(i, 11), n2)
+  from (select (select valor from _tv where chave = 'k_tipo') as a, (select valor from _tv where chave = 'k_km') as b, (select valor from _tv where chave = 'k_rodovia') as c,
+               (select valor from _tv where chave = 'k_encerrado') as d, (select valor from _tv where chave = 'k_nome_longo') as e, (select valor from _tv where chave = 'k_nome_numero') as f,
+               (select valor from _tv where chave = 'k_sem_uf') as g, (select valor from _tv where chave = 'k_dupla') as h, (select valor from _tv where chave = 'k_curta') as i,
+               (select valor from _tv where chave = 'k_n2') as n2) x;
+
+-- C1133 — conferir (p_gravar falso) não muda a tabela (0 linhas antes e depois) e conta a lista; gravar usa a origem padrão "carga" quando o item não traz `origem`,
+-- troca TODA a lista (a segunda chamada substitui 1 linha por 4) e escreve em `auditoria` só o resumo (2 gravações, com hash e total, sem o km das obras).
+insert into _test_results
+select 'C1133_obra_arte_conferir_nao_grava_e_gravar_troca_a_lista',
+       case when n0 = '0' and n1 = '0' and (cj ->> 'total') = '1' and (cj ->> 'gravados') = '0' and (g1 ->> 'gravados') = '1' and (g1 ->> 'substituidos') = '0'
+             and padrao = 'carga' and (g2 ->> 'gravados') = '4' and (g2 ->> 'substituidos') = '1' and aud = '2|true'
+             and origens = 'ponte:carga,ponte:carga,passarela:carga,viaduto:inventario de teste' then 'PASS' else 'FAIL' end,
+       format('antes=%s depois_conferir=%s conferir=%s grav1=%s padrao=%s grav2=%s auditoria=%s origens=%s', n0, n1, left(coalesce(cj::text, 'NULO'), 80), left(coalesce(g1::text, 'NULO'), 80),
+              padrao, left(coalesce(g2::text, 'NULO'), 80), aud, origens)
+  from (select (select valor from _tv where chave = 'k_n0') as n0, (select valor from _tv where chave = 'k_n1') as n1, pg_temp.v_j((select valor from _tv where chave = 'k_conf')) as cj,
+               pg_temp.v_j((select valor from _tv where chave = 'k_g1')) as g1, (select valor from _tv where chave = 'k_origem_padrao') as padrao,
+               pg_temp.v_j((select valor from _tv where chave = 'k_g2')) as g2, (select valor from _tv where chave = 'k_aud') as aud, (select valor from _tv where chave = 'k_origens') as origens) x;
+
+-- C1134 — a leitura converte o km da concessão em km SNV do trecho (3 casas) e devolve só as obras da rodovia e UF do eixo: no trecho OA, a ponte (10,3 a 10,5 vira 50,300 a 50,500)
+-- e a passarela cortada no limite do trecho (10,85 interpola para 50,850; o fim é o do trecho, 51,000); no trecho OC da outra rodovia, só a ponte dela; trecho que o eixo não tem, vazio.
+insert into _test_results
+select 'C1134_perfil_obras_converte_km_da_concessao_para_km_snv',
+       case when oa = 'OK:ponte:50.300-50.500:Ponte do Rio Teste,passarela:50.850-51.000:-' and oc = 'OK:ponte:0.050-0.150:Ponte Outra' and sem = 'OK:VAZIO' then 'PASS' else 'FAIL' end,
+       format('OA=%s OC=%s trecho_inexistente=%s', oa, oc, sem)
+  from (select (select valor from _tv where chave = 'k_oa') as oa, (select valor from _tv where chave = 'k_oc') as oc, (select valor from _tv where chave = 'k_sem_trecho') as sem) x;
+
+-- C1135 — obra que cruza a troca de trecho SNV vira uma linha em cada trecho, cortada nos limites do trecho: a passarela de 10,85 a 11,3 dá 50,850 a 51,000 no trecho OA e 0,000 a 0,200 no
+-- trecho OB (que também traz o viaduto de 11,4 a 11,6, 0,300 a 0,500), em ordem de km SNV.
+insert into _test_results
+select 'C1135_perfil_obras_obra_entre_dois_trechos',
+       case when ob = 'OK:passarela:0.000-0.200:-,viaduto:0.300-0.500:Viaduto Teste' and oa like '%passarela:50.850-51.000:-' then 'PASS' else 'FAIL' end,
+       format('OA=%s OB=%s', oa, ob)
+  from (select (select valor from _tv where chave = 'k_oa') as oa, (select valor from _tv where chave = 'k_ob') as ob) x;
+
+-- C1136 — eixo encerrado é recusado (23514, "Este eixo foi encerrado em ..."); o leitor da concessão lê as mesmas obras do administrador; outro cliente recebe 42501.
+insert into _test_results
+select 'C1136_perfil_obras_recusa_eixo_encerrado_e_eixo_de_outro_cliente',
+       case when enc like 'ERRO:23514%' and enc like '%foi encerrado em%' and leitor = oa and outro like 'ERRO:42501%' then 'PASS' else 'FAIL' end,
+       format('encerrado=%s leitor=%s outro=%s', left(enc, 90), leitor, left(outro, 11))
+  from (select (select valor from _tv where chave = 'k_ler_encerrado') as enc, (select valor from _tv where chave = 'k_ler_leitor') as leitor, (select valor from _tv where chave = 'k_oa') as oa,
+               (select valor from _tv where chave = 'k_ler_outro') as outro) x;
+
+-- C1137 — gravar e ler obras não mexe nas cotas: `malha_cota` e `eixo_perfil` da concessão ficam iguais (contagem e conteúdo) e não estão vazias.
+insert into _test_results
+select 'C1137_obras_nao_mexem_na_cota',
+       case when s0 = s1 and split_part(s0, '|', 1)::int > 0 and split_part(s0, '|', 2)::int > 0 then 'PASS' else 'FAIL' end,
+       format('antes=%s depois=%s', s0, s1)
+  from (select (select valor from _tv where chave = 'k_sig_0') as s0, (select valor from _tv where chave = 'k_sig_1') as s1) x;
+
+-- C1138 — apagar a concessão apaga as obras dela (FK em cascata): 4 antes, 0 depois.
+insert into _test_results
+select 'C1138_obra_arte_cascata_ao_apagar_a_concessao',
+       case when antes = '4' and depois = '0' then 'PASS' else 'FAIL' end,
+       format('antes=%s depois=%s', antes, depois)
+  from (select (select valor from _tv where chave = 'k_n2') as antes, (select valor from _tv where chave = 'k_n3') as depois) x;
 
 -- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa

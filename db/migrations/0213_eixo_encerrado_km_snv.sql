@@ -6,15 +6,17 @@
 -- 2. Km do SNV dos marcos novos: a virada (0212) herda o trecho do marco antigo mais perto sem olhar a UF (a ponta de um eixo pode ficar com o trecho do
 --    eixo vizinho de outra UF) e, junto à troca de trecho, repete o km do SNV em 2 a 4 marcos seguidos (platô). `eixo_snv_corrigir_executar` refaz só
 --    `trecho_snv` e `km_snv` desses marcos: o marco da ponta recebe o trecho do vizinho do MESMO eixo e o km do SNV extrapolado dele; o do platô refaz o km
---    do SNV pelo vizinho do mesmo trecho; a conta que cai fora da faixa do trecho (abaixo de zero ou acima do maior km do trecho) não corrige e vai para
+--    do SNV pelo vizinho do mesmo trecho; o km do SNV continua além do fim do trecho (decisão do dono); só a conta abaixo de zero ou sem vizinho não corrige e vai para
 --    revisão. `eixo_virar` passa a chamá-la depois da virada (viradas futuras saem certas). `eixo_snv_corrigir` é a entrada única para os marcos já gravados:
 --    o modo conferir (padrão) faz tudo e desfaz; o modo gravar é só do administrador do cliente, regenera `eixo_snv` e recarrega o perfil dos eixos tocados.
 --    A função aborta (P0001) se achar mais de 2 000 marcos para corrigir.
 -- 3. Busca do km por ponto (`fn_topografia_km_por_ponto`) pelos 4 marcos mais próximos, pelo índice, em vez da janela de 1250 m (mesmo resultado, cerca de 10 vezes mais rápida).
 -- 4. Retornos: tabela `eixo_retorno` (limite de 30 a 100 m por trecho de rodovia, padrão 45) e `cadastro_retornos_gravar`.
 -- 5. Topografia: `fn_topografia_avaliar` devolve `limite_aplicado_m` (o do retorno quando o ponto cai nele) e `cadastro_topografia_gravar` o guarda em `eixo_perfil.limite_m`.
--- A migration só cria e troca funções e cria uma tabela vazia; nenhum dado é gravado ao aplicá-la.
--- Desfazer: `drop function eixo_snv_corrigir, eixo_snv_corrigir_executar, cadastro_retornos_gravar; drop table eixo_retorno;` e recriar `fn_topografia_km_por_ponto`,
+-- 6. Obras de arte: tabela `obra_arte` (tipo ponte, viaduto ou passarela, km inicial e final no km da concessão), `cadastro_obras_arte_gravar` (carga por lote, só o administrador
+--    do cliente) e `cadastro_perfil_obras` (as obras do trecho em km SNV, para a barra do perfil; eixo encerrado é recusado como nas outras funções).
+-- A migration só cria e troca funções e cria tabelas vazias; nenhum dado é gravado ao aplicá-la.
+-- Desfazer: `drop function eixo_snv_corrigir, eixo_snv_corrigir_executar, cadastro_retornos_gravar, cadastro_obras_arte_gravar, cadastro_perfil_obras; drop table eixo_retorno, obra_arte;` e recriar `fn_topografia_km_por_ponto`,
 -- `fn_topografia_avaliar` (com `drop function` antes, por causa da coluna de saída a mais) e `cadastro_topografia_gravar` como na `0207`, `eixo_virar` como na `0212`, `fn_greide_conferir` e
 -- `cadastro_carregar_perfil` como na `0206` e `fn_topografia_contexto` como na `0207`.
 
@@ -194,8 +196,7 @@ begin
          a.trecho as trecho_novo, a.snv as ancora_snv, a.km as ancora_km, sl.inclinacao,
          case when t.tipo = 'empate' then null
               when a.id is null or sl.inclinacao is null or sl.inclinacao = 0 then null
-              else round(a.snv + sign(sl.inclinacao)::integer * (t.km - a.km), 3) end as calc,
-         mx.maximo
+              else round(a.snv + sign(sl.inclinacao)::integer * (t.km - a.km), 3) end as calc
     from _sc_k t
     left join lateral (select k.id, k.trecho, k.snv, k.km from _sc_k k
                         where t.tipo <> 'empate' and k.ek = t.ek and k.tipo is null and k.snv is not null and k.trecho is not null
@@ -203,15 +204,13 @@ begin
                         order by abs(k.km - t.km), k.km limit 1) a on true
     left join lateral (select regr_slope(k.snv::float8, k.km::float8) as inclinacao from _sc_k k
                         where k.ek = t.ek and k.trecho = a.trecho and k.tipo is null and k.snv is not null) sl on true
-    left join lateral (select max(k.snv) as maximo from _sc_k k
-                        where k.ek = t.ek and k.trecho = a.trecho and (k.tipo is null or k.tipo = 'plato') and k.snv is not null) mx on true
    where t.tipo is not null;
 
   alter table _sc_alvo add column motivo text, add column corrigir boolean, add column mudou_trecho boolean, add column mudou_km boolean;
   update _sc_alvo a
      set motivo = case when a.tipo = 'empate' then 'trecho com marcos em mais de um eixo, sem eixo dono'
                        when a.calc is null then 'sem âncora no trecho'
-                       when a.calc < 0 or a.calc > a.maximo then 'fora da faixa do trecho'
+                       when a.calc < 0 then 'km do SNV calculado abaixo de zero'
                   end;
   update _sc_alvo a
      set corrigir = a.motivo is null,
@@ -755,3 +754,233 @@ $$;
 
 revoke all on function public.cadastro_topografia_gravar(uuid, uuid, jsonb, integer, text, text, text, text, date, numeric) from public, anon;
 grant execute on function public.cadastro_topografia_gravar(uuid, uuid, jsonb, integer, text, text, text, text, date, numeric) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 6. Obras de arte (pontes, viadutos e passarelas) para a barra do perfil
+-- ---------------------------------------------------------------------------
+
+-- `obra_arte` guarda, por concessão, rodovia e UF, o trecho de cada obra no km do sistema (o de `malha_marco.km`): tipo, km inicial e final, nome (opcional) e a
+-- origem do dado. Só estrutura: a lista entra pela função `cadastro_obras_arte_gravar` (carga privada). A cota do terreno nunca é alterada; a marca "Ponte" no perfil
+-- é calculada na leitura. Padrão de acesso de `eixo_retorno`: leitura por RLS, nenhuma política permissiva de escrita.
+create table if not exists public.obra_arte (
+  id uuid primary key default gen_random_uuid(),
+  tenant_id uuid not null references public.tenant(id) on delete cascade,
+  projeto_id uuid not null references public.projeto(id) on delete cascade,
+  rodovia text not null,
+  uf text not null,
+  tipo text not null,
+  km_inicial numeric(10,3) not null,
+  km_final numeric(10,3) not null,
+  nome text,
+  origem text not null default 'carga',
+  criado_em timestamptz not null default now(),
+  criado_por uuid,
+  constraint obra_arte_tipo_check check (tipo in ('ponte', 'viaduto', 'passarela')),
+  constraint obra_arte_km_check check (km_final > km_inicial),
+  constraint obra_arte_nome_check check (nome is null or char_length(btrim(nome)) between 1 and 120),
+  constraint obra_arte_origem_check check (char_length(btrim(origem)) between 1 and 60)
+);
+create unique index if not exists obra_arte_uk on public.obra_arte (projeto_id, rodovia, uf, tipo, km_inicial, km_final, coalesce(nome, ''));
+create index if not exists ix_obra_arte_trecho on public.obra_arte (projeto_id, rodovia, uf, km_inicial);
+
+alter table public.obra_arte enable row level security;
+
+revoke all on public.obra_arte from anon;
+revoke all on public.obra_arte from authenticated;
+grant select on public.obra_arte to authenticated;
+
+drop policy if exists obra_arte_select on public.obra_arte;
+create policy obra_arte_select on public.obra_arte for select
+  using (tenant_id = (select public.current_tenant_id()) and projeto_id in (select public.user_project_ids()));
+
+drop policy if exists leitor_sem_escrita_ins on public.obra_arte;
+create policy leitor_sem_escrita_ins on public.obra_arte as restrictive for insert to authenticated
+  with check (projeto_id in (select public.pode_escrever_projeto_ids()));
+drop policy if exists leitor_sem_escrita_upd on public.obra_arte;
+create policy leitor_sem_escrita_upd on public.obra_arte as restrictive for update to authenticated using (false) with check (false);
+drop policy if exists leitor_sem_escrita_del on public.obra_arte;
+create policy leitor_sem_escrita_del on public.obra_arte as restrictive for delete to authenticated
+  using (projeto_id in (select public.pode_escrever_projeto_ids()));
+
+-- Troca TODAS as obras da concessão pela lista (lista vazia apaga todas). Cada item de `p_obras`: {"rodovia": "...", "uf": "..", "tipo": "ponte" | "viaduto" | "passarela",
+-- "km_inicial": n, "km_final": n, "nome": "..." (opcional, até 120 caracteres), "origem": "..." (opcional, até 60 caracteres, padrão "carga")}. Só o administrador do
+-- cliente, na concessão do cliente e com escrita (42501); justificativa de 5 a 500 caracteres (22023, 22001). Lote malformado recusa tudo (23514, itens no `detail`): item que
+-- não é objeto, campo ausente ou fora do tipo, tipo fora da lista, km final menor ou igual ao inicial, rodovia e UF sem eixo principal em uso na concessão, duas obras
+-- iguais (mesma rodovia, UF, tipo, km inicial, km final e nome). `p_gravar` falso (padrão) só confere e devolve as contagens. Gravar deixa em `auditoria` o resumo
+-- (total e hash da lista), nunca a lista.
+create or replace function public.cadastro_obras_arte_gravar(
+  p_projeto uuid, p_obras jsonb, p_justificativa text, p_gravar boolean default false)
+returns jsonb
+language plpgsql security definer
+set search_path to 'public', 'extensions'
+as $$
+#variable_conflict use_column
+declare
+  v_just text := nullif(btrim(coalesce(p_justificativa, ''), E' \t\r\n'), '');
+  v_tenant uuid;
+  v_erros jsonb;
+  v_n integer;
+  v_total integer;
+  v_antes integer;
+begin
+  if not (select public.is_tenant_admin()) then
+    raise exception 'Sem permissão para as obras de arte da concessão.' using errcode = '42501';
+  end if;
+  select p.tenant_id into v_tenant
+    from public.projeto p
+   where p.id = p_projeto and p.tenant_id = (select public.current_tenant_id())
+     and p.id in (select public.user_project_ids())
+     and p.id in (select public.pode_escrever_projeto_ids());
+  if v_tenant is null then
+    raise exception 'Concessão fora do seu cliente ou sem permissão de escrita.' using errcode = '42501';
+  end if;
+  if v_just is null or char_length(v_just) < 5 then
+    raise exception 'A justificativa é obrigatória (mínimo de 5 caracteres).' using errcode = '22023';
+  end if;
+  if char_length(v_just) > 500 then
+    raise exception 'A justificativa passa de 500 caracteres.' using errcode = '22001';
+  end if;
+  if p_obras is null or jsonb_typeof(p_obras) <> 'array' then
+    raise exception 'Informe a lista de obras de arte (vazia para apagar todas).' using errcode = '22023';
+  end if;
+  if jsonb_array_length(p_obras) > 2000 then
+    raise exception 'A lista passa de 2000 obras.' using errcode = '22023';
+  end if;
+
+  with l as (select o.ord::integer as indice, o.v from jsonb_array_elements(p_obras) with ordinality o(v, ord)),
+  p as (
+    select l.indice, jsonb_typeof(l.v) = 'object' as objeto,
+           case when jsonb_typeof(l.v -> 'rodovia') = 'string' then btrim(l.v ->> 'rodovia') end as rodovia,
+           case when jsonb_typeof(l.v -> 'uf') = 'string' then btrim(l.v ->> 'uf') end as uf,
+           case when jsonb_typeof(l.v -> 'tipo') = 'string' then l.v ->> 'tipo' end as tipo,
+           case when jsonb_typeof(l.v -> 'km_inicial') = 'number' then (l.v ->> 'km_inicial')::numeric end as ki,
+           case when jsonb_typeof(l.v -> 'km_final') = 'number' then (l.v ->> 'km_final')::numeric end as kf,
+           (l.v ? 'nome' and jsonb_typeof(l.v -> 'nome') <> 'null') as tem_nome,
+           l.v -> 'nome' as nome,
+           (l.v ? 'origem' and jsonb_typeof(l.v -> 'origem') <> 'null') as tem_origem,
+           l.v -> 'origem' as origem
+      from l),
+  x as (
+    select indice, 'item não é um objeto' as motivo from p where not objeto
+    union all select indice, 'rodovia ausente ou vazia' from p where objeto and coalesce(rodovia, '') = ''
+    union all select indice, 'uf ausente ou vazia' from p where objeto and coalesce(uf, '') = ''
+    union all select indice, 'rodovia e uf sem eixo principal em uso na concessão' from p
+     where rodovia <> '' and uf <> ''
+       and not exists (select 1 from public.eixo e where e.projeto_id = p_projeto and e.rodovia = p.rodovia and e.uf = p.uf and e.tipo in ('PS', 'PC', 'PD') and e.vig_fim is null)
+    union all select indice, 'tipo tem de ser ponte, viaduto ou passarela' from p where objeto and (tipo is null or tipo not in ('ponte', 'viaduto', 'passarela'))
+    union all select indice, 'km_inicial ausente, não numérico ou fora da faixa' from p where objeto and (ki is null or ki not between 0 and 9999999)
+    union all select indice, 'km_final ausente, não numérico ou fora da faixa' from p where objeto and (kf is null or kf not between 0 and 9999999)
+    union all select indice, 'km_final tem de ser maior que km_inicial' from p where ki is not null and kf is not null and kf <= ki
+    union all select indice, 'nome tem de ser texto de 1 a 120 caracteres' from p
+     where tem_nome and (jsonb_typeof(nome) <> 'string' or char_length(btrim(nome #>> '{}')) not between 1 and 120)
+    union all select indice, 'origem tem de ser texto de 1 a 60 caracteres' from p
+     where tem_origem and (jsonb_typeof(origem) <> 'string' or char_length(btrim(origem #>> '{}')) not between 1 and 60)
+    union all select indice, 'obra igual a outro item (rodovia, uf, tipo, km e nome)' from p
+     where rodovia <> '' and uf <> '' and tipo is not null and ki is not null and kf is not null
+       and exists (select 1 from p q where q.indice <> p.indice and q.rodovia = p.rodovia and q.uf = p.uf and q.tipo = p.tipo and q.ki = p.ki and q.kf = p.kf
+                     and coalesce(nullif(btrim(q.nome #>> '{}'), ''), '') = coalesce(nullif(btrim(p.nome #>> '{}'), ''), '')))
+  select coalesce(jsonb_agg(jsonb_build_object('indice', x.indice, 'motivo', x.motivo) order by x.indice, x.motivo), '[]'::jsonb)
+    into v_erros from x;
+
+  if jsonb_array_length(v_erros) > 0 then
+    v_n := jsonb_array_length(v_erros);
+    raise exception 'Obras de arte inválidas; nada foi gravado. %',
+      (select string_agg(format('item %s: %s', t.x ->> 'indice', t.x ->> 'motivo'), '; ')
+         from (select x from jsonb_array_elements(v_erros) x limit 10) t)
+      || case when v_n > 10 then format(' (e mais %s)', v_n - 10) else '' end
+      using errcode = '23514', detail = (select coalesce(jsonb_agg(t.x), '[]'::jsonb) from (select x from jsonb_array_elements(v_erros) x limit 200) t)::text;
+  end if;
+
+  v_total := jsonb_array_length(p_obras);
+  select count(*) into v_antes from public.obra_arte where projeto_id = p_projeto;
+  if not coalesce(p_gravar, false) then
+    return jsonb_build_object('total', v_total, 'gravados', 0, 'substituidos', v_antes);
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended('obra_arte:' || p_projeto::text, 0));
+  delete from public.obra_arte where projeto_id = p_projeto;
+  insert into public.obra_arte (tenant_id, projeto_id, rodovia, uf, tipo, km_inicial, km_final, nome, origem, criado_por)
+  select v_tenant, p_projeto, btrim(o.v ->> 'rodovia'), btrim(o.v ->> 'uf'), o.v ->> 'tipo', (o.v ->> 'km_inicial')::numeric, (o.v ->> 'km_final')::numeric,
+         nullif(btrim(o.v ->> 'nome'), ''), coalesce(nullif(btrim(o.v ->> 'origem'), ''), 'carga'), auth.uid()
+    from jsonb_array_elements(p_obras) o(v);
+
+  insert into public.auditoria (tenant_id, project_id, user_id, acao, entidade_tipo, entidade_id, antes, depois)
+  values (v_tenant, p_projeto, auth.uid(), 'EVENTO', 'obra_arte', p_projeto,
+          jsonb_build_object('obras_anteriores', v_antes),
+          jsonb_build_object('evento', 'obras_arte_gravadas', 'justificativa', v_just, 'total', v_total,
+                             'hash_lista', encode(sha256(convert_to(p_obras::text, 'UTF8')), 'hex')));
+
+  return jsonb_build_object('total', v_total, 'gravados', v_total, 'substituidos', v_antes);
+end;
+$$;
+
+revoke all on function public.cadastro_obras_arte_gravar(uuid, jsonb, text, boolean) from public, anon;
+grant execute on function public.cadastro_obras_arte_gravar(uuid, jsonb, text, boolean) to authenticated;
+
+-- Obras do eixo que cruzam o trecho SNV, com o intervalo em km SNV do trecho (3 casas; `km_snv_ini` <= `km_snv_fim`), para a barra do perfil. Só as obras da rodovia e UF do
+-- eixo. A obra é cortada nos limites do trecho: a que cruza a troca de trecho dá uma linha em cada trecho. A conversão é a de `fn_topografia_km_snv` (interpolação linear entre
+-- os dois marcos vizinhos do mesmo trecho, buscados pelo índice de `(projeto_id, rodovia, km)`), escrita aqui porque aquela função não tem `execute` para `authenticated`. Eixo
+-- encerrado: 23514, como nas outras funções desta migration; eixo de outro cliente: 42501. `security invoker`: a RLS decide o que cada um vê.
+create or replace function public.cadastro_perfil_obras(p_eixo uuid, p_trecho text)
+returns table (obra_id uuid, nome text, tipo text, km_snv_ini numeric, km_snv_fim numeric)
+language plpgsql stable security invoker
+set search_path to 'public'
+as $$
+#variable_conflict use_column
+declare
+  v record;
+begin
+  select e.projeto_id, e.rodovia, e.uf, e.vig_fim into v
+    from public.eixo e
+   where e.id = p_eixo
+     and e.tenant_id = (select public.current_tenant_id())
+     and e.projeto_id in (select public.user_project_ids());
+  if not found then
+    raise exception 'Eixo fora do seu cliente ou da sua concessão.' using errcode = '42501';
+  end if;
+  if v.vig_fim is not null then
+    raise exception 'Este eixo foi encerrado em %. Use o eixo em uso da rodovia.', to_char(v.vig_fim, 'DD/MM/YYYY') using errcode = '23514';
+  end if;
+
+  return query
+  with c as (
+    select o.id, o.nome, o.tipo,
+           greatest(o.km_inicial, s.km_conc_ini) as ki, least(o.km_final, s.km_conc_fim) as kf
+      from public.eixo_snv s
+      join public.obra_arte o on o.km_inicial < s.km_conc_fim and o.km_final > s.km_conc_ini
+     where s.eixo_id = p_eixo and s.trecho_snv = p_trecho
+       and o.projeto_id = v.projeto_id and o.rodovia = v.rodovia and o.uf = v.uf),
+  pt as (
+    select c.id, 1 as lado, c.ki as km from c
+    union all select c.id, 2, c.kf from c),
+  s as (
+    select pt.id, pt.lado,
+           case when a.km = pt.km then round(a.snv, 3)
+                else round(a.snv + (pt.km - a.km) / (b.km - a.km) * (b.snv - a.snv), 3) end as kms
+      from pt
+      cross join lateral (
+        select m.km,
+               case when jsonb_typeof(m.atributos -> 'km_snv') = 'number' then (m.atributos ->> 'km_snv')::numeric end as snv,
+               nullif(btrim(m.atributos ->> 'trecho_snv'), '') as trecho
+          from public.malha_marco m
+         where m.projeto_id = v.projeto_id and m.rodovia = v.rodovia and m.uf = v.uf and m.km <= pt.km
+         order by m.km desc limit 1) a
+      cross join lateral (
+        select m.km,
+               case when jsonb_typeof(m.atributos -> 'km_snv') = 'number' then (m.atributos ->> 'km_snv')::numeric end as snv,
+               nullif(btrim(m.atributos ->> 'trecho_snv'), '') as trecho
+          from public.malha_marco m
+         where m.projeto_id = v.projeto_id and m.rodovia = v.rodovia and m.uf = v.uf and m.km >= pt.km
+         order by m.km limit 1) b
+     where a.snv is not null and a.trecho = p_trecho
+       and (a.km = pt.km or (b.snv is not null and b.trecho = a.trecho)))
+  select c.id, c.nome, c.tipo, least(s1.kms, s2.kms), greatest(s1.kms, s2.kms)
+    from c
+    join s s1 on s1.id = c.id and s1.lado = 1
+    join s s2 on s2.id = c.id and s2.lado = 2
+   order by least(s1.kms, s2.kms), c.tipo, c.id;
+end;
+$$;
+
+revoke all on function public.cadastro_perfil_obras(uuid, text) from public, anon;
+grant execute on function public.cadastro_perfil_obras(uuid, text) to authenticated;

@@ -2,10 +2,10 @@
 
 import { DIST_MAX_PERFIL_KM } from "@/lib/domain/cadastro/greide";
 import { passosDoEixo, projetar, type Escala } from "@/lib/domain/cadastro/perfil_desenho";
-import { cortarTerrenoPorObras, type ObraDeArte } from "@/lib/domain/cadastro/perfil_obras";
+import { cortarTerrenoPorObras, TIPOS_OBRA_QUE_INTERROMPEM, type ObraDeArte } from "@/lib/domain/cadastro/perfil_obras";
 import { formatDecimal, formatDecimalAte } from "@/lib/domain/format";
 import type { PontoGreide, PontoTerreno } from "@/lib/cadastro/greide/schema";
-import { CENARIOS, CENARIO_ROTULO, type Cenario } from "@/lib/cadastro/status";
+import { CENARIOS, CENARIO_ROTULO, TIPO_OBRA_ARTE_ROTULO, type Cenario, type TipoObraArte } from "@/lib/cadastro/status";
 
 /**
  * Desenho SVG do perfil: eixo X = km SNV, eixo Y = cota (m). Terreno levantado e greide de cada cenário. Cada cenário tem
@@ -214,8 +214,13 @@ export function PerfilGrafico({
         const x1 = pt(o.kmInicial, escala.cotaIni).x;
         const x2 = pt(o.kmFinal, escala.cotaIni).x;
         const largura = Math.max(x2 - x1, 2);
-        const rotulo = `${o.tipo}: ${o.nome}, km ${formatDecimal(o.kmInicial, 3)} a ${formatDecimal(o.kmFinal, 3)}. Terreno interrompido.`;
-        const cabeNome = largura >= o.nome.length * LARGURA_POR_LETRA + 8;
+        const tipoRotulo = TIPO_OBRA_ARTE_ROTULO[o.tipo as TipoObraArte] ?? o.tipo;
+        const interrompe = TIPOS_OBRA_QUE_INTERROMPEM.includes(o.tipo);
+        const texto = o.nome || tipoRotulo;
+        const rotulo = `${tipoRotulo}${o.nome ? `: ${o.nome}` : ""}, km ${formatDecimal(o.kmInicial, 3)} a ${formatDecimal(o.kmFinal, 3)}. ${
+          interrompe ? "Terreno interrompido." : "Terreno não interrompido."
+        }`;
+        const cabeNome = largura >= texto.length * LARGURA_POR_LETRA + 8;
         return (
           <g key={i} data-testid={`barra-obra-${i}`} className="text-forest-ink" role="img" aria-label={rotulo}>
             <title>{rotulo}</title>
@@ -228,6 +233,7 @@ export function PerfilGrafico({
               fillOpacity="0.15"
               stroke="currentColor"
               strokeWidth="1.5"
+              strokeDasharray={interrompe ? undefined : "5 3"}
             />
             {cabeNome && (
               <text
@@ -238,7 +244,7 @@ export function PerfilGrafico({
                 fill="currentColor"
                 aria-hidden
               >
-                {o.nome}
+                {texto}
               </text>
             )}
           </g>

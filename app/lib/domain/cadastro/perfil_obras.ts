@@ -1,7 +1,7 @@
 /**
  * Perfil do terreno com obra de arte (cálculo puro). A cota gravada num vão de ponte ou viaduto é do fundo do vale, não do
- * tabuleiro: no intervalo da obra a linha do terreno é interrompida e o desenho mostra uma barra com o nome. A cota
- * continua gravada; este cálculo só decide o que desenhar.
+ * tabuleiro: no intervalo da obra (com folga de 10 m em cada ponta) a linha do terreno é interrompida e o desenho mostra
+ * uma barra com o nome. A passarela só ganha a barra. A cota continua gravada; este cálculo só decide o que desenhar.
  */
 
 import type { PontoXY } from "./perfil_desenho";
@@ -20,12 +20,22 @@ export interface TerrenoComObras {
   barras: ObraDeArte[];
 }
 
-/** Os pontos vêm em ordem de km. Ponto dentro de [kmInicial, kmFinal] (limites incluídos) sai da linha. */
-export function cortarTerrenoPorObras(terreno: readonly PontoXY[], obras: readonly ObraDeArte[]): TerrenoComObras {
+/** Folga de 10 m em cada ponta da obra, só para o corte da linha do terreno; a barra mostra o comprimento real. */
+export const FOLGA_OBRA_KM = 0.01;
+
+/** Só estes tipos interrompem a linha do terreno. A passarela aparece como barra e a linha passa por baixo. */
+export const TIPOS_OBRA_QUE_INTERROMPEM: readonly string[] = ["ponte", "viaduto"];
+
+/** Os pontos vêm em ordem de km. Ponto dentro do intervalo de uma ponte ou viaduto, mais a folga nas duas pontas (limites incluídos), sai da linha. */
+export function cortarTerrenoPorObras(terreno: readonly PontoXY[], obras: readonly ObraDeArte[], folgaKm = FOLGA_OBRA_KM): TerrenoComObras {
   const barras = [...obras].sort((a, b) => a.kmInicial - b.kmInicial);
-  const dentro = (km: number) => barras.some((o) => km >= o.kmInicial && km <= o.kmFinal);
+  const micro = (x: number) => Math.round(x * 1e6) / 1e6;
+  const cortes = barras
+    .filter((o) => TIPOS_OBRA_QUE_INTERROMPEM.includes(o.tipo))
+    .map((o) => ({ ini: micro(o.kmInicial - folgaKm), fim: micro(o.kmFinal + folgaKm) }));
+  const dentro = (km: number) => cortes.some((c) => km >= c.ini && km <= c.fim);
   // Obra entre dois pontos vizinhos (sem ponto dentro dela) também corta: a linha não passa por cima do vão.
-  const obraEntre = (a: number, b: number) => barras.some((o) => o.kmInicial < b && o.kmFinal > a);
+  const obraEntre = (a: number, b: number) => cortes.some((c) => c.ini < b && c.fim > a);
 
   const segmentos: PontoXY[][] = [];
   let atual: PontoXY[] = [];

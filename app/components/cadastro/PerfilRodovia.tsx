@@ -218,6 +218,7 @@ export function PerfilRodovia({ eixoId, eixoCodigo, trechos, indiceInicial, inic
               escala={escala}
               terreno={dados.terreno}
               greide={dados.greide}
+              obras={dados.obras}
               visiveis={visiveis}
               ativo={ativo}
               onAtivar={setAtivo}

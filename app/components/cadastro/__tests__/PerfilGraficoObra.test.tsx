@@ -50,4 +50,37 @@ describe("PerfilGrafico com obra de arte", () => {
     expect(container.querySelector('[data-testid="barra-obra-0"] text')).toBeNull();
     expect(container.querySelector('[data-testid="barra-obra-0"] title')!.textContent).toContain("Ponte do Rio Exemplo");
   });
+
+  it("passarela: barra tracejada com o tipo no texto acessível e a linha do terreno inteira", () => {
+    const obras = [{ kmInicial: 2.5, kmFinal: 3.5, nome: "Passarela do Bairro", tipo: "passarela" }];
+    const { container } = render(<PerfilGrafico {...base} obras={obras} />);
+    expect(container.querySelectorAll('[data-testid="serie-terreno"] polyline')).toHaveLength(1);
+    const barra = container.querySelector('[data-testid="barra-obra-0"]')!;
+    expect(barra.getAttribute("aria-label")).toBe("Passarela: Passarela do Bairro, km 2,500 a 3,500. Terreno não interrompido.");
+    expect(barra.querySelector("rect")!.getAttribute("stroke-dasharray")).toBeTruthy();
+  });
+
+  it("ponte: texto acessível diz o tipo e que o terreno é interrompido; contorno contínuo", () => {
+    const obras = [{ kmInicial: 2.5, kmFinal: 3.5, nome: "Ponte do Rio Exemplo", tipo: "ponte" }];
+    const { container } = render(<PerfilGrafico {...base} obras={obras} />);
+    const barra = container.querySelector('[data-testid="barra-obra-0"]')!;
+    expect(barra.getAttribute("aria-label")).toBe("Ponte: Ponte do Rio Exemplo, km 2,500 a 3,500. Terreno interrompido.");
+    expect(barra.querySelector("rect")!.getAttribute("stroke-dasharray")).toBeNull();
+  });
+
+  it("obra sem nome: a barra mostra o tipo", () => {
+    const obras = [{ kmInicial: 2.5, kmFinal: 3.5, nome: "", tipo: "viaduto" }];
+    const { container } = render(<PerfilGrafico {...base} obras={obras} />);
+    expect(screen.getByText("Viaduto")).toBeTruthy();
+    expect(container.querySelector('[data-testid="barra-obra-0"]')!.getAttribute("aria-label")).toBe("Viaduto, km 2,500 a 3,500. Terreno interrompido.");
+  });
+
+  it("folga de 10 m: o ponto a 8 m da ponta da ponte sai da linha", () => {
+    const comPontoPerto = [...terreno, { km: 2.492, cota: 102.492 }].sort((a, b) => a.km - b.km);
+    const obras = [{ kmInicial: 2.5, kmFinal: 3.5, nome: "Ponte", tipo: "ponte" }];
+    const { container } = render(<PerfilGrafico {...base} terreno={comPontoPerto} obras={obras} />);
+    // km 0 a 2,4 são 25 pontos; o de 2,492 ficaria como 26º sem a folga
+    const primeira = container.querySelectorAll('[data-testid="serie-terreno"] polyline')[0].getAttribute("points")!.trim().split(" ");
+    expect(primeira).toHaveLength(25);
+  });
 });
