@@ -236,6 +236,28 @@ describe("PerfilRodovia: um trecho por vez, com carga antecipada", () => {
   });
 });
 
+describe("PerfilRodovia: etiqueta de obra na tabela do terreno", () => {
+  const obra = (tipo: string, kmInicial: number, kmFinal: number) => ({ kmInicial, kmFinal, nome: "Obra Exemplo", tipo });
+  const linhas = () => within(screen.getByRole("table", { name: "Terreno levantado" })).getAllByRole("row").slice(1);
+
+  it("ponte e viaduto marcam a linha com texto; passarela e linha fora não", () => {
+    const dados: DadosTrecho = {
+      ...T1,
+      obras: [obra("ponte", 20.15, 20.25), obra("viaduto", 20.4, 20.4), obra("passarela", 20, 20)],
+    };
+    montar({ inicial: dados });
+    const [l1, l2, l3] = linhas();
+    expect(within(l1).queryByText(/^(Ponte|Viaduto)$/)).toBeNull();
+    expect(within(l2).getByText("Ponte")).toBeInTheDocument();
+    expect(within(l3).getByText("Viaduto")).toBeInTheDocument();
+  });
+
+  it("sem obras: nenhuma etiqueta e a tabela segue com as colunas de sempre", () => {
+    montar();
+    expect(within(screen.getByRole("table", { name: "Terreno levantado" })).queryByText(/^(Ponte|Viaduto)$/)).toBeNull();
+  });
+});
+
 describe("PerfilRodovia: permissão de edição", () => {
   it("leitor e contratada: nenhum controle de edição", () => {
     montar({ podeEditar: false });

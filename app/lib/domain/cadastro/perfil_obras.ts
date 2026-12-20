@@ -26,13 +26,23 @@ export const FOLGA_OBRA_KM = 0.01;
 /** Só estes tipos interrompem a linha do terreno. A passarela aparece como barra e a linha passa por baixo. */
 export const TIPOS_OBRA_QUE_INTERROMPEM: readonly string[] = ["ponte", "viaduto"];
 
+/** Intervalos de ponte e viaduto com a folga nas duas pontas, arredondados a micro-km. Regra única do corte e da etiqueta. */
+function intervalosQueInterrompem(obras: readonly ObraDeArte[], folgaKm: number) {
+  const micro = (x: number) => Math.round(x * 1e6) / 1e6;
+  return obras
+    .filter((o) => TIPOS_OBRA_QUE_INTERROMPEM.includes(o.tipo))
+    .map((o) => ({ ini: micro(o.kmInicial - folgaKm), fim: micro(o.kmFinal + folgaKm), tipo: o.tipo }));
+}
+
+/** Tipo ("ponte" ou "viaduto") da obra que cobre o km, com a mesma folga do corte da linha; sem obra, ou só passarela, `null`. */
+export function tipoDeObraNoKm(km: number, obras: readonly ObraDeArte[], folgaKm = FOLGA_OBRA_KM): string | null {
+  return intervalosQueInterrompem(obras, folgaKm).find((c) => km >= c.ini && km <= c.fim)?.tipo ?? null;
+}
+
 /** Os pontos vêm em ordem de km. Ponto dentro do intervalo de uma ponte ou viaduto, mais a folga nas duas pontas (limites incluídos), sai da linha. */
 export function cortarTerrenoPorObras(terreno: readonly PontoXY[], obras: readonly ObraDeArte[], folgaKm = FOLGA_OBRA_KM): TerrenoComObras {
   const barras = [...obras].sort((a, b) => a.kmInicial - b.kmInicial);
-  const micro = (x: number) => Math.round(x * 1e6) / 1e6;
-  const cortes = barras
-    .filter((o) => TIPOS_OBRA_QUE_INTERROMPEM.includes(o.tipo))
-    .map((o) => ({ ini: micro(o.kmInicial - folgaKm), fim: micro(o.kmFinal + folgaKm) }));
+  const cortes = intervalosQueInterrompem(barras, folgaKm);
   const dentro = (km: number) => cortes.some((c) => km >= c.ini && km <= c.fim);
   // Obra entre dois pontos vizinhos (sem ponto dentro dela) também corta: a linha não passa por cima do vão.
   const obraEntre = (a: number, b: number) => cortes.some((c) => c.ini < b && c.fim > a);

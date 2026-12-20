@@ -7,7 +7,8 @@ import {
 } from "@/lib/cadastro/greide/actions";
 import type { DadosTrecho, PontoGreide, TrechoSnv } from "@/lib/cadastro/greide/schema";
 import { JUSTIFICATIVA_MAX, JUSTIFICATIVA_MIN } from "@/lib/cadastro/greide/schema";
-import { CENARIOS, CENARIO_ROTULO, type Cenario } from "@/lib/cadastro/status";
+import { CENARIOS, CENARIO_ROTULO, TIPO_OBRA_ARTE_ROTULO, type Cenario, type TipoObraArte } from "@/lib/cadastro/status";
+import { tipoDeObraNoKm } from "@/lib/domain/cadastro/perfil_obras";
 import {
   calcularEscala,
   dominioDosPontos,
@@ -353,15 +354,24 @@ export function PerfilRodovia({ eixoId, eixoCodigo, trechos, indiceInicial, inic
                   <tr>
                     <th scope="col" className={`${th} text-right`}>Km</th>
                     <th scope="col" className={`${th} text-right`}>Cota (m)</th>
+                    {dados.obras?.length ? <th scope="col" className={`${th} text-right`}>Obra</th> : null}
                   </tr>
                 </thead>
                 <tbody>
-                  {dados.terreno.map((p) => (
-                    <tr key={p.km} className="data-border">
-                      <td className={td}>{km3(p.km)}</td>
-                      <td className={td}>{km3(p.cota)}</td>
-                    </tr>
-                  ))}
+                  {dados.terreno.map((p) => {
+                    const obra = tipoDeObraNoKm(p.km, dados.obras ?? []);
+                    return (
+                      <tr key={p.km} className="data-border">
+                        <td className={td}>{km3(p.km)}</td>
+                        <td className={td}>{km3(p.cota)}</td>
+                        {dados.obras?.length ? (
+                          <td className="py-1.5 pr-3">
+                            {obra && <span className="pill-category">{TIPO_OBRA_ARTE_ROTULO[obra as TipoObraArte]}</span>}
+                          </td>
+                        ) : null}
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

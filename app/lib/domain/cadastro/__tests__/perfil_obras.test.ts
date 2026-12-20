@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { cortarTerrenoPorObras, type ObraDeArte } from "../perfil_obras";
+import { cortarTerrenoPorObras, tipoDeObraNoKm, type ObraDeArte } from "../perfil_obras";
 
 const pts = (...kms: number[]) => kms.map((km) => ({ km, cota: 100 + km }));
 const obra = (kmInicial: number, kmFinal: number, nome = "Ponte do Rio Exemplo"): ObraDeArte => ({
@@ -113,5 +113,39 @@ describe("cortarTerrenoPorObras: folga de 10 m e tipo da obra", () => {
   it("obra entre dois pontos vizinhos: a folga também fecha a linha", () => {
     const r = cortarTerrenoPorObras(pts(1.9, 3.1), [comTipo("ponte")]);
     expect(kms(r.segmentos)).toEqual([[1.9], [3.1]]);
+  });
+});
+
+describe("tipoDeObraNoKm", () => {
+  const com = (tipo: string, ini = 2, fim = 3): ObraDeArte => ({ kmInicial: ini, kmFinal: fim, nome: "X", tipo });
+
+  it("sem obra: nada", () => {
+    expect(tipoDeObraNoKm(2.5, [])).toBeNull();
+  });
+
+  it("dentro de ponte ou viaduto: o tipo; fora: nada", () => {
+    expect(tipoDeObraNoKm(2.5, [com("ponte")])).toBe("ponte");
+    expect(tipoDeObraNoKm(2.5, [com("viaduto")])).toBe("viaduto");
+    expect(tipoDeObraNoKm(1.5, [com("ponte")])).toBeNull();
+  });
+
+  it("passarela não marca", () => {
+    expect(tipoDeObraNoKm(2.5, [com("passarela")])).toBeNull();
+  });
+
+  it("mesma folga de 10 m e limites incluídos, como no corte da linha", () => {
+    expect(tipoDeObraNoKm(1.99, [com("ponte")])).toBe("ponte");
+    expect(tipoDeObraNoKm(3.01, [com("ponte")])).toBe("ponte");
+    expect(tipoDeObraNoKm(1.989, [com("ponte")])).toBeNull();
+    expect(tipoDeObraNoKm(3.011, [com("ponte")])).toBeNull();
+  });
+
+  it("concorda com o corte: ponto cortado da linha é ponto marcado", () => {
+    const todos = Array.from({ length: 601 }, (_, i) => ({ km: i / 100, cota: 100 }));
+    const obras = [com("ponte", 2, 3), com("viaduto", 4.2, 4.4), com("passarela", 5, 5.2)];
+    const mantidos = new Set(cortarTerrenoPorObras(todos, obras).segmentos.flat().map((p) => p.km));
+    for (const p of todos) {
+      expect(tipoDeObraNoKm(p.km, obras) !== null).toBe(!mantidos.has(p.km));
+    }
   });
 });
