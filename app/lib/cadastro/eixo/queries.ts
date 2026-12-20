@@ -20,6 +20,8 @@ export async function listarEixos(projetoId: string): Promise<ListaEixos> {
   const eixos = (data as unknown as (Omit<EixoLinha, "partes"> & { eixo_snv: { count: number }[] | null })[]).map(
     ({ eixo_snv, ...resto }) => ({ ...resto, partes: eixo_snv?.[0]?.count ?? 0 })
   );
+  // Em uso primeiro, encerrados no fim; dentro de cada grupo segue a ordem do código (a ordenação é estável).
+  eixos.sort((a, b) => Number(a.vig_fim !== null) - Number(b.vig_fim !== null));
   return { ok: true, eixos };
 }
 

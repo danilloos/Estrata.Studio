@@ -72,6 +72,14 @@ describe("página /cadastro", () => {
     expect(screen.getByText("Existente")).toBeInTheDocument();
   });
 
+  it("eixo encerrado aparece marcado com a data; o eixo em uso não leva a marca", async () => {
+    h.eixos = { ok: true, eixos: [EIXO, { ...EIXO, id: "e2", codigo: "BR999BA-ANTIGO", vig_ini: "2020-01-01", vig_fim: "2026-12-15" }] };
+    await abrir();
+    expect(screen.getAllByText(/encerrado em/)).toHaveLength(1);
+    expect(screen.getByText(/encerrado em 15\/12\/2026/)).toBeInTheDocument();
+    expect(screen.getByText("16/12/2026")).toBeInTheDocument();
+  });
+
   it("sem eixo: estado vazio, com o botão para quem administra", async () => {
     await abrir();
     expect(screen.getByText("Nenhum eixo cadastrado")).toBeInTheDocument();
