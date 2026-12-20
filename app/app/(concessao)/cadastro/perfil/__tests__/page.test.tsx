@@ -11,6 +11,7 @@ const h = vi.hoisted(() => ({
   eixos: { ok: true, eixos: [] } as unknown,
   trechos: { ok: true, trechos: [] } as unknown,
   dados: vi.fn(),
+  virada: null as string | null,
 }));
 
 vi.mock("@/lib/auth", () => ({
@@ -18,7 +19,7 @@ vi.mock("@/lib/auth", () => ({
   podeAdministrar: () => h.admin,
 }));
 vi.mock("@/lib/admin/queries", () => ({ listProjetosOptions: async () => h.concessoes }));
-vi.mock("@/lib/cadastro/eixo/queries", () => ({ listarEixos: async () => h.eixos }));
+vi.mock("@/lib/cadastro/eixo/queries", () => ({ listarEixos: async () => h.eixos, viradaVigenteEm: async () => h.virada }));
 vi.mock("@/lib/cadastro/greide/queries", () => ({
   listarTrechosDoEixo: async () => h.trechos,
   carregarDadosTrecho: h.dados,
@@ -62,9 +63,29 @@ beforeEach(() => {
   h.eixos = { ok: true, eixos: [eixo(E1, "BR999BA-PS")] };
   h.trechos = { ok: true, trechos: TRECHOS };
   h.dados.mockReset().mockResolvedValue({ ok: true, dados: { trecho: "999BBA0010", terreno: [], greide: {} } });
+  h.virada = null;
 });
 
 describe("página /cadastro/perfil", () => {
+  it("virada nos últimos 30 dias: aviso curto com a data e sem km anterior", async () => {
+    h.virada = "2026-12-10T15:00:00+00:00";
+    await abrir();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "O eixo desta concessão foi atualizado em 10/12/2026. Os km mostrados já são os novos."
+    );
+  });
+
+  it("sem virada vigente: nenhum aviso", async () => {
+    await abrir();
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("o seletor só oferece eixo em uso: o encerrado (vig_fim preenchido) fica de fora", async () => {
+    h.eixos = { ok: true, eixos: [{ ...eixo(E1, "BR999BA-PS"), vig_fim: "2026-12-10" }, eixo(E2, "BR999BA-PS2")] };
+    await abrir();
+    expect(screen.getByTestId("perfil-rodovia")).toHaveAttribute("data-eixo", E2);
+  });
+
   it("tem o título Perfil da rodovia e as abas do Cadastro Rodoviário", async () => {
     await abrir();
     expect(screen.getByRole("heading", { level: 1, name: "Perfil da rodovia" })).toBeInTheDocument();

@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({
   admin: true,
   concessoes: [{ id: "11111111-1111-1111-1111-111111111111", nome: "Concessão Exemplo" }] as { id: string; nome: string }[],
   eixos: { ok: true, eixos: [] } as unknown,
+  virada: null as string | null,
 }));
 
 vi.mock("@/lib/auth", () => ({
@@ -16,7 +17,7 @@ vi.mock("@/lib/auth", () => ({
   podeAdministrar: () => h.admin,
 }));
 vi.mock("@/lib/admin/queries", () => ({ listProjetosOptions: async () => h.concessoes }));
-vi.mock("@/lib/cadastro/eixo/queries", () => ({ listarEixos: async () => h.eixos }));
+vi.mock("@/lib/cadastro/eixo/queries", () => ({ listarEixos: async () => h.eixos, viradaVigenteEm: async () => h.virada }));
 vi.mock("@/components/cadastro/GerarEixosBotao", () => ({
   GerarEixosBotao: () => <button type="button">Gerar eixos principais</button>,
 }));
@@ -45,9 +46,23 @@ beforeEach(() => {
   h.admin = true;
   h.concessoes = [{ id: "11111111-1111-1111-1111-111111111111", nome: "Concessão Exemplo" }];
   h.eixos = { ok: true, eixos: [] };
+  h.virada = null;
 });
 
 describe("página /cadastro", () => {
+  it("virada nos últimos 30 dias: aviso curto com a data e sem km anterior", async () => {
+    h.virada = "2026-12-10T15:00:00+00:00";
+    await abrir();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "O eixo desta concessão foi atualizado em 10/12/2026. Os km mostrados já são os novos."
+    );
+  });
+
+  it("sem virada vigente: nenhum aviso", async () => {
+    await abrir();
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
   it("lista os eixos da concessão com código, rodovia, tipo e cenário", async () => {
     h.eixos = { ok: true, eixos: [EIXO] };
     await abrir();

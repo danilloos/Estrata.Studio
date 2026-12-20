@@ -2,7 +2,7 @@ import Link from "next/link";
 import { listProjetosOptions } from "@/lib/admin/queries";
 import { autorizar, podeAdministrar } from "@/lib/auth";
 import { escolherConcessao } from "@/lib/cadastro/concessao";
-import { listarEixos } from "@/lib/cadastro/eixo/queries";
+import { listarEixos, viradaVigenteEm } from "@/lib/cadastro/eixo/queries";
 import { CENARIO_ROTULO, TIPO_EIXO_ROTULO } from "@/lib/cadastro/status";
 import { formatDate } from "@/lib/domain/format";
 import { CadastroAbas } from "@/components/cadastro/CadastroAbas";
@@ -22,6 +22,7 @@ export default async function CadastroPagina({ searchParams }: { searchParams: P
   const concessoes = await listProjetosOptions();
   const concessao = escolherConcessao(concessoes, params.concessao);
   const lista = concessao ? await listarEixos(concessao.id) : null;
+  const virada = concessao ? await viradaVigenteEm(concessao.id) : null;
 
   return (
     <div>
@@ -30,6 +31,11 @@ export default async function CadastroPagina({ searchParams }: { searchParams: P
         <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">Cadastro rodoviário</h1>
         {concessao && <p className="mt-1 text-app-body text-lichen">Concessão: {concessao.nome}</p>}
       </header>
+      {virada && (
+        <p role="status" className="mt-4 text-app-label text-status-warn-text">
+          O eixo desta concessão foi atualizado em {formatDate(virada)}. Os km mostrados já são os novos.
+        </p>
+      )}
       <CadastroAbas ativa="eixos" concessaoId={concessao?.id} />
 
       {concessoes.length === 0 ? (

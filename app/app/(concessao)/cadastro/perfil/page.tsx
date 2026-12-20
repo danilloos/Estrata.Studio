@@ -2,7 +2,8 @@ import Link from "next/link";
 import { listProjetosOptions } from "@/lib/admin/queries";
 import { autorizar, podeAdministrar } from "@/lib/auth";
 import { escolherConcessao } from "@/lib/cadastro/concessao";
-import { listarEixos } from "@/lib/cadastro/eixo/queries";
+import { listarEixos, viradaVigenteEm } from "@/lib/cadastro/eixo/queries";
+import { formatDate } from "@/lib/domain/format";
 import { carregarDadosTrecho, listarTrechosDoEixo } from "@/lib/cadastro/greide/queries";
 import { TIPO_EIXO_ROTULO, TIPOS_EIXO_PRINCIPAL } from "@/lib/cadastro/status";
 import { CadastroAbas } from "@/components/cadastro/CadastroAbas";
@@ -27,7 +28,8 @@ export default async function PerfilPagina({
   const concessoes = await listProjetosOptions();
   const concessao = escolherConcessao(concessoes, params.concessao);
   const lista = concessao ? await listarEixos(concessao.id) : null;
-  const principais = lista?.ok ? lista.eixos.filter((e) => TIPOS_EIXO_PRINCIPAL.includes(e.tipo)) : [];
+  const virada = concessao ? await viradaVigenteEm(concessao.id) : null;
+  const principais = lista?.ok ? lista.eixos.filter((e) => TIPOS_EIXO_PRINCIPAL.includes(e.tipo) && e.vig_fim === null) : [];
   const eixo = principais.length === 1 ? principais[0] : (principais.find((e) => e.id === params.eixo) ?? null);
 
   const trechos = eixo ? await listarTrechosDoEixo(eixo.id) : null;
@@ -43,6 +45,11 @@ export default async function PerfilPagina({
         <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">Perfil da rodovia</h1>
         {concessao && <p className="mt-1 text-app-body text-lichen">Concessão: {concessao.nome}</p>}
       </header>
+      {virada && (
+        <p role="status" className="mt-4 text-app-label text-status-warn-text">
+          O eixo desta concessão foi atualizado em {formatDate(virada)}. Os km mostrados já são os novos.
+        </p>
+      )}
       <CadastroAbas ativa="perfil" concessaoId={concessao?.id} />
 
       <div className="mt-6">

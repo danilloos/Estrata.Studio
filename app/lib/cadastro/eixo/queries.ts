@@ -22,3 +22,15 @@ export async function listarEixos(projetoId: string): Promise<ListaEixos> {
   );
   return { ok: true, eixos };
 }
+
+/** Data (ISO) da virada de eixo dos últimos 30 dias da concessão, ou null. Só alimenta um aviso: falha vira null. */
+export async function viradaVigenteEm(projetoId: string): Promise<string | null> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("eixo_virada_vigente", { p_projeto: projetoId });
+  if (error) {
+    logger.warn({ err: error }, "[cadastro.viradaVigenteEm]");
+    return null;
+  }
+  const linha = (data as { virada_em: string }[] | null)?.[0];
+  return linha?.virada_em ?? null;
+}

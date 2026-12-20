@@ -23862,6 +23862,548 @@ select 'C1089_funcoes_do_eixo_sao_invoker_com_execute_so_para_authenticated',
            and ((p.proname = 'sondagem_km_por_ponto' and p.pronargs = 2) or (p.proname = 'eixo_proposta_km_por_ponto' and p.pronargs = 2)
                 or (p.proname = 'eixo_converter_km' and p.pronargs = 3))) x;
 
+-- ============================================================================
+-- Virada do eixo (0212) — C1090–C1101.
+-- Concessão A (c97e, cliente A) e concessão B (c97f, cliente B, sem eixo proposto), sobre a linha do Equador (1 km de longitude = 0,00898316 grau).
+-- Marcos em uso de A, de 100 em 100 m: XX-100/AA km 10,0 a 10,9 (x = km - 10), XX-100/BB km 0,0 a 0,9 (começa em x = 1,0 km), YY-200/AA km 5,0 a 5,5
+-- (na latitude 0,1, x = km - 5) e ZZ-999/AA com um marco só (sem eixo). Eixo proposto, de 20 em 20 m e 3,3 m ao norte: XX-100/AA km 20,0 a 21,2
+-- (x = km - 20, a divisa com BB andou de x = 1,0 para x = 1,2 km), XX-100/BB km 0,0 a 0,7 (a partir de x = 1,2 km) e YY-200/AA km 20,0 a 20,5 em sentido
+-- contrário (x = 20,5 - km). Cada km em uso de XX-100/AA vai para o km + 10.
+-- ============================================================================
+reset role;
+insert into public.projeto (id, tenant_id, nome, codigo) values
+  ('00000000-0000-0000-0000-00000000c97e', '00000000-0000-0000-0000-0000000000a1', 'Concessão virada A', 'VIRC'),
+  ('00000000-0000-0000-0000-00000000c97f', '00000000-0000-0000-0000-0000000000b2', 'Concessão virada B', 'VIRD');
+insert into public.projeto_membership (user_id, projeto_id, role) values
+  ('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-00000000c97f', 'admin');
+insert into public.obra (id, tenant_id, projeto_id, nome, codigo, status) values
+  ('00000000-0000-0000-0000-00000000e97e', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c97e', 'Obra virada A', 'VA', 'ativo');
+
+insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom, atributos, extras)
+select '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c97e', 'XX-100/AA', 'AA', (10 + i * 0.1)::numeric(10,3),
+       ST_SetSRID(ST_MakePoint(i * 0.1 * 0.00898316, 0), 4326), jsonb_build_object('km_snv', 500 + i * 0.1, 'trecho_snv', 'T1'), '{"o": "R1"}'::jsonb
+  from generate_series(0, 9) i;
+insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom, atributos, extras)
+select '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c97e', 'XX-100/BB', 'BB', (i * 0.1)::numeric(10,3),
+       ST_SetSRID(ST_MakePoint((1.0 + i * 0.1) * 0.00898316, 0), 4326), jsonb_build_object('km_snv', 700 + i * 0.1, 'trecho_snv', 'T2'), '{"o": "R2"}'::jsonb
+  from generate_series(0, 9) i;
+insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom, atributos, extras)
+select '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c97e', 'YY-200/AA', 'AA', (5 + i * 0.1)::numeric(10,3),
+       ST_SetSRID(ST_MakePoint(i * 0.1 * 0.00898316, 0.1), 4326), '{}'::jsonb, '{"o": "R3"}'::jsonb
+  from generate_series(0, 5) i;
+insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom, atributos, extras) values
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c97e', 'ZZ-999/AA', 'AA', 1.000, ST_SetSRID(ST_MakePoint(0, 0.2), 4326), '{}', '{"o": "R4"}');
+insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom)
+select '00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-00000000c97f', 'XX-100/AA', 'AA', (10 + i * 0.1)::numeric(10,3),
+       ST_SetSRID(ST_MakePoint(i * 0.1 * 0.00898316, 0), 4326)
+  from generate_series(0, 4) i;
+
+insert into public.eixo_proposta (id, tenant_id, projeto_id, codigo, rodovia, uf, km_ini, km_fim, geom, origem) values
+  ('00000000-0000-0000-0000-00000000f971', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c97e', 'XX100AA-PS', 'XX-100/AA', 'AA', 20.000, 21.200,
+   ST_SetSRID(ST_MakeLine(ST_MakePointM(0, 0.00003, 20.0), ST_MakePointM(1.2 * 0.00898316, 0.00003, 21.2)), 4326), 'arquivo-de-teste'),
+  ('00000000-0000-0000-0000-00000000f972', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c97e', 'XX100BB-PS', 'XX-100/BB', 'BB', 0.000, 0.700,
+   ST_SetSRID(ST_MakeLine(ST_MakePointM(1.2 * 0.00898316, 0.00003, 0.0), ST_MakePointM(1.9 * 0.00898316, 0.00003, 0.7)), 4326), 'arquivo-de-teste'),
+  ('00000000-0000-0000-0000-00000000f973', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c97e', 'YY200AA-PS', 'YY-200/AA', 'AA', 20.000, 20.500,
+   ST_SetSRID(ST_MakeLine(ST_MakePointM(0.5 * 0.00898316, 0.10003, 20.0), ST_MakePointM(0, 0.10003, 20.5)), 4326), 'arquivo-de-teste');
+insert into public.malha_marco_proposta (tenant_id, projeto_id, eixo_proposta_id, rodovia, uf, km, geom)
+select '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c97e', '00000000-0000-0000-0000-00000000f971', 'XX-100/AA', 'AA',
+       (20 + i * 0.02)::numeric(10,3), ST_SetSRID(ST_MakePoint(i * 0.02 * 0.00898316, 0.00003), 4326)
+  from generate_series(0, 60) i;
+insert into public.malha_marco_proposta (tenant_id, projeto_id, eixo_proposta_id, rodovia, uf, km, geom)
+select '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c97e', '00000000-0000-0000-0000-00000000f972', 'XX-100/BB', 'BB',
+       (i * 0.02)::numeric(10,3), ST_SetSRID(ST_MakePoint((1.2 + i * 0.02) * 0.00898316, 0.00003), 4326)
+  from generate_series(0, 35) i;
+insert into public.malha_marco_proposta (tenant_id, projeto_id, eixo_proposta_id, rodovia, uf, km, geom)
+select '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c97e', '00000000-0000-0000-0000-00000000f973', 'YY-200/AA', 'AA',
+       (20 + i * 0.02)::numeric(10,3), ST_SetSRID(ST_MakePoint((0.5 - i * 0.02) * 0.00898316, 0.10003), 4326)
+  from generate_series(0, 25) i;
+update public.malha_marco_proposta set km_snv = 777.123, trecho_snv = 'TX'
+ where eixo_proposta_id = '00000000-0000-0000-0000-00000000f971' and km = 20.100;
+
+insert into public.sondagem (tenant_id, projeto_id, codigo, tipo, prof_final_m, rodovia, km, geom) values
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c97e', 'SV1', 'spt', 5, 'XX-100/AA', 10.350, ST_SetSRID(ST_MakePoint(0.35 * 0.00898316, 0.00009), 4326)),
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c97e', 'SV2', 'spt', 5, 'XX-100/BB', 0.050, ST_SetSRID(ST_MakePoint(1.05 * 0.00898316, 0), 4326)),
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c97e', 'SV3', 'spt', 5, 'XX-100/AA', 10.500, ST_SetSRID(ST_MakePoint(0.5 * 0.00898316, 0.00054), 4326)),
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c97e', 'SV4', 'spt', 5, null, null, ST_SetSRID(ST_MakePoint(0.5 * 0.00898316, 0), 4326)),
+  ('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-00000000c97f', 'SVB1', 'spt', 5, 'XX-100/AA', 10.350, ST_SetSRID(ST_MakePoint(0.35 * 0.00898316, 0.00009), 4326));
+insert into public.obra_faixa (tenant_id, projeto_id, obra_id, ordem, rodovia, km_inicial, km_final) values
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c97e', '00000000-0000-0000-0000-00000000e97e', 1, 'XX-100/AA', 10.200, 10.600),
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c97e', '00000000-0000-0000-0000-00000000e97e', 2, 'XX-100/AA', 10.500, 15.000),
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c97e', '00000000-0000-0000-0000-00000000e97e', 3, 'YY-200/AA', 5.100, 5.300),
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c97e', '00000000-0000-0000-0000-00000000e97e', 4, 'XX-100/BB', 0.100, 0.600);
+insert into public.trecho_homogeneo (id, tenant_id, projeto_id, codigo) values
+  ('00000000-0000-0000-0000-00000000f97a', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c97e', 'THV1');
+insert into public.trecho_homogeneo_faixa (tenant_id, projeto_id, trecho_homogeneo_id, rodovia, km_inicial, km_final) values
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c97e', '00000000-0000-0000-0000-00000000f97a', 'XX-100/AA', 10.000, 10.400),
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c97e', '00000000-0000-0000-0000-00000000f97a', 'XX-100/AA', 10.400, 10.800);
+insert into public.trecho (tenant_id, obra_id, rodovia, km_inicial, km_final, sentido, pista, faixa, latitude, longitude, geom) values
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000e97e', 'XX-100/AA', 10.100, 10.300, 'crescente', 'principal', 'faixa_1', 0, 0.001,
+   ST_SetSRID(ST_MakePoint(0.001, 0), 4326));
+insert into public.estoque_pilha (tenant_id, obra_id, nome, rodovia, km) values
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000e97e', 'VP1', 'XX-100/AA', '10,35'),
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000e97e', 'VP2', 'XX-100/AA', 'Km 12+300'),
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000e97e', 'VP3', null, '10.35');
+insert into public.ficha_en_saio (tenant_id, obra_id, fe_code, familia, unidade, obra, rodovia, estaca_km, contrato, data_coleta, data_ensaio) values
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000e97e', 'FE17', 'ligantes', 'MPa', 'Obra virada A', 'XX-100/AA', '10.35', 'CTR-VIR', '2026-08-01', '2026-08-01');
+
+-- Ajudantes do bloco: leitura que devolve o erro em vez de abortar (as tabelas novas podem não existir), JSON do retorno e um retrato da concessão.
+create function pg_temp.v_n(p_sql text) returns text language plpgsql as $$
+declare v text;
+begin
+  execute p_sql into v;
+  return coalesce(v, 'NULO');
+exception when others then
+  return 'ERRO:' || sqlstate;
+end $$;
+create function pg_temp.v_j(t text) returns jsonb language plpgsql as $$
+begin
+  return substr(t, 4)::jsonb;
+exception when others then
+  return null;
+end $$;
+create function pg_temp.v_snap(p uuid) returns text language sql as $$
+  select (select count(*) from public.malha_marco where projeto_id = p) || '|' || (select coalesce(sum(km), 0) from public.malha_marco where projeto_id = p) || '|'
+      || (select count(*) from public.eixo where projeto_id = p) || '|' || (select count(*) from public.eixo where projeto_id = p and vig_fim is null) || '|'
+      || coalesce((select string_agg(codigo || '=' || coalesce(rodovia, '-') || ':' || coalesce(km::text, '-') || ':' || coalesce(km_anterior::text, '-') || ':' || coalesce(rodovia_anterior, '-'), ';' order by codigo)
+                     from public.sondagem where projeto_id = p), '') || '|'
+      || coalesce((select string_agg(ordem || '=' || rodovia || ':' || km_inicial || '-' || km_final || ':' || coalesce(km_inicial_anterior::text, '-') || '-' || coalesce(km_final_anterior::text, '-'), ';' order by ordem)
+                     from public.obra_faixa where projeto_id = p), '') || '|'
+      || coalesce((select string_agg(pi.nome || '=' || coalesce(pi.km, '-') || ':' || coalesce(pi.rodovia, '-'), ';' order by pi.nome)
+                     from public.estoque_pilha pi join public.obra o on o.id = pi.obra_id where o.projeto_id = p), '')
+$$;
+
+-- Eixos em uso (o administrador gera pelos marcos) e retrato antes da virada.
+set local role authenticated;
+insert into _tv values
+  ('v_gerar_a', pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+    $q$select criados || '/' || atualizados from public.cadastro_gerar_eixos_principais('00000000-0000-0000-0000-00000000c97e')$q$)),
+  ('v_gerar_b', pg_temp.cad_run('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2',
+    $q$select criados || '/' || atualizados from public.cadastro_gerar_eixos_principais('00000000-0000-0000-0000-00000000c97f')$q$));
+reset role;
+insert into _tv values
+  ('v_antes_a', pg_temp.v_snap('00000000-0000-0000-0000-00000000c97e')),
+  ('v_antes_b', pg_temp.v_snap('00000000-0000-0000-0000-00000000c97f'));
+
+-- Recusas, ensaio (sem gravar) e retrato depois dele.
+set local role authenticated;
+insert into _tv values
+  ('v_recusa_comum', pg_temp.g_run('00000000-0000-0000-0000-0000000a0300', $q$select public.eixo_virar('00000000-0000-0000-0000-00000000c97e', false)::text$q$)),
+  ('v_recusa_b_em_a', pg_temp.g_run('00000000-0000-0000-0000-0000000b0200', $q$select public.eixo_virar('00000000-0000-0000-0000-00000000c97e', false)::text$q$)),
+  ('v_recusa_a_em_b', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$select public.eixo_virar('00000000-0000-0000-0000-00000000c97f', false)::text$q$)),
+  ('v_recusa_sem_proposta', pg_temp.g_run('00000000-0000-0000-0000-0000000b0200', $q$select public.eixo_virar('00000000-0000-0000-0000-00000000c97f', false)::text$q$)),
+  ('v_ensaio', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$select public.eixo_virar('00000000-0000-0000-0000-00000000c97e')::text$q$));
+reset role;
+insert into _tv values
+  ('v_depois_ensaio_a', pg_temp.v_snap('00000000-0000-0000-0000-00000000c97e')),
+  ('v_ensaio_viradas', pg_temp.v_n($q$select (select count(*) from public.eixo_virada) || '/' || (select count(*) from public.eixo_virada_revisao) || '/'
+      || (select count(*) from public.eixo_historico where projeto_id = '00000000-0000-0000-0000-00000000c97e') || '/'
+      || (select count(*) from public.malha_marco_historico where projeto_id = '00000000-0000-0000-0000-00000000c97e')$q$));
+
+-- Virada de verdade, segunda chamada, leitura da vigente (com a data recente e com 31 dias), gerar eixos de novo e as tabelas novas.
+set local role authenticated;
+insert into _tv values
+  ('v_gravar', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$select public.eixo_virar('00000000-0000-0000-0000-00000000c97e', true)::text$q$)),
+  ('v_segunda_nao', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$select public.eixo_virar('00000000-0000-0000-0000-00000000c97e', false)::text$q$)),
+  ('v_segunda_sim', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$select public.eixo_virar('00000000-0000-0000-0000-00000000c97e', true)::text$q$)),
+  ('v_vigente_a', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$select count(*)::text from public.eixo_virada_vigente('00000000-0000-0000-0000-00000000c97e')$q$)),
+  ('v_vigente_b_em_a', pg_temp.g_run('00000000-0000-0000-0000-0000000b0200', $q$select count(*)::text from public.eixo_virada_vigente('00000000-0000-0000-0000-00000000c97e')$q$)),
+  ('v_vigente_a_em_b', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$select count(*)::text from public.eixo_virada_vigente('00000000-0000-0000-0000-00000000c97f')$q$)),
+  ('v_gerar_depois', pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+    $q$select criados || '/' || atualizados from public.cadastro_gerar_eixos_principais('00000000-0000-0000-0000-00000000c97e')$q$)),
+  ('v_tab_a_virada', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$select count(*)::text from public.eixo_virada where projeto_id = '00000000-0000-0000-0000-00000000c97e'$q$)),
+  ('v_tab_a_revisao', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$select count(*)::text from public.eixo_virada_revisao where projeto_id = '00000000-0000-0000-0000-00000000c97e'$q$)),
+  ('v_tab_b_virada', pg_temp.g_run('00000000-0000-0000-0000-0000000b0200', $q$select count(*)::text from public.eixo_virada where projeto_id = '00000000-0000-0000-0000-00000000c97e'$q$)),
+  ('v_tab_b_revisao', pg_temp.g_run('00000000-0000-0000-0000-0000000b0200', $q$select count(*)::text from public.eixo_virada_revisao where projeto_id = '00000000-0000-0000-0000-00000000c97e'$q$)),
+  ('v_w_ins_virada', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$insert into public.eixo_virada (tenant_id, projeto_id, resumo)
+      values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c97e', '{}') returning 'x'$q$)),
+  ('v_w_upd_virada', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$update public.eixo_virada set resumo = '{}' returning 'x'$q$)),
+  ('v_w_del_virada', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$with d as (delete from public.eixo_virada returning 1) select count(*)::text from d$q$)),
+  ('v_w_ins_rev', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$insert into public.eixo_virada_revisao (tenant_id, projeto_id, eixo_virada_id, tipo, registro_id, motivo)
+      select tenant_id, projeto_id, id, 'sondagem', gen_random_uuid(), 'x' from public.eixo_virada returning 'x'$q$)),
+  ('v_w_upd_rev', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$update public.eixo_virada_revisao set motivo = 'y' returning 'x'$q$)),
+  ('v_w_del_rev', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$with d as (delete from public.eixo_virada_revisao returning 1) select count(*)::text from d$q$));
+reset role;
+select pg_temp.v_n($q$with u as (update public.eixo_virada set virada_em = now() - interval '31 days'
+  where projeto_id = '00000000-0000-0000-0000-00000000c97e' returning 1) select count(*)::text from u$q$);
+set local role authenticated;
+insert into _tv values
+  ('v_vigente_velha', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$select count(*)::text from public.eixo_virada_vigente('00000000-0000-0000-0000-00000000c97e')$q$));
+reset role;
+
+-- C1090 — quem não pode, não vira: usuário comum do cliente, administrador de outro cliente e administrador do cliente numa concessão de outro
+-- cliente dão 42501; o administrador do cliente B na própria concessão (sem eixo proposto) é recusado por falta de proposta (P0002).
+insert into _test_results
+select 'C1090_virada_recusa_comum_outro_cliente_e_sem_proposta',
+       case when r1 like 'ERRO:42501%' and r2 like 'ERRO:42501%' and r3 like 'ERRO:42501%' and r4 like 'ERRO:P0002%' then 'PASS' else 'FAIL' end,
+       format('comum=%s B_em_A=%s A_em_B=%s B_sem_proposta=%s', left(r1, 11), left(r2, 11), left(r3, 11), left(r4, 11))
+  from (select (select valor from _tv where chave = 'v_recusa_comum') as r1, (select valor from _tv where chave = 'v_recusa_b_em_a') as r2,
+               (select valor from _tv where chave = 'v_recusa_a_em_b') as r3, (select valor from _tv where chave = 'v_recusa_sem_proposta') as r4) x;
+
+-- C1091 — o ensaio (`p_gravar` omitido, falso) faz todo o trabalho e desfaz: devolve o resumo (27 marcos antes, 123 depois, 3 eixos encerrados e
+-- 3 criados, 3 sondagens, 4 faixas de obra, 2 de trecho homogêneo, 1 trecho, 1 pilha e 1 ficha convertidos, gravado falso), mas o retrato da concessão
+-- é igual ao de antes e nenhuma virada, revisão nem histórico ficou gravado.
+insert into _test_results
+select 'C1091_ensaio_nao_muda_nada_e_devolve_o_resumo',
+       case when j is not null and (j ->> 'gravado') = 'false' and (j ->> 'marcos_antes') = '27' and (j ->> 'marcos_depois') = '123'
+             and (j ->> 'eixos_encerrados') = '3' and (j ->> 'eixos_criados') = '3'
+             and (j -> 'convertidos' ->> 'sondagem') = '3' and (j -> 'convertidos' ->> 'obra_faixa') = '4' and (j -> 'convertidos' ->> 'trecho_homogeneo_faixa') = '2'
+             and (j -> 'convertidos' ->> 'trecho') = '1' and (j -> 'convertidos' ->> 'estoque_pilha') = '1' and (j -> 'convertidos' ->> 'ficha_en_saio') = '1'
+             and antes = depois and viradas = '0/0/0/0' then 'PASS' else 'FAIL' end,
+       format('resumo=%s retrato_igual=%s viradas_revisoes_historicos=%s', left(coalesce(j::text, 'NULO'), 300), (antes = depois), viradas)
+  from (select pg_temp.v_j((select valor from _tv where chave = 'v_ensaio')) as j, (select valor from _tv where chave = 'v_antes_a') as antes,
+               (select valor from _tv where chave = 'v_depois_ensaio_a') as depois, (select valor from _tv where chave = 'v_ensaio_viradas') as viradas) x;
+
+-- C1092 — sondagens: SV1 (a 10 m do eixo) vai do km 10,350 para 20,350 e guarda o km anterior e a rodovia anterior; SV2, que estava em XX-100/BB e
+-- agora cai no trecho de XX-100/AA, muda de UF (km 21,050) e guarda a rodovia anterior; SV3, a 60 m do eixo, é convertida do mesmo jeito; SV4, sem
+-- rodovia, fica como estava.
+insert into _test_results
+select 'C1092_virada_converte_sondagem_e_guarda_o_anterior',
+       case when abs(s1 - 20.350) <= 0.002 and s1a = 10.350 and s1ra = 'XX-100/AA' and s1r = 'XX-100/AA'
+             and abs(s2 - 21.050) <= 0.002 and s2r = 'XX-100/AA' and s2ra = 'XX-100/BB' and s2a = 0.050
+             and abs(s3 - 20.500) <= 0.002 and s3a = 10.500
+             and s4 is null and s4r is null and s4a is null and s4ra is null then 'PASS' else 'FAIL' end,
+       format('SV1=%s/%s/%s SV2=%s/%s/%s SV3=%s/%s SV4=%s/%s', s1, s1a, s1ra, s2, s2r, s2ra, s3, s3a, s4, s4r)
+  from (select max(km) filter (where codigo = 'SV1') as s1, max(km_anterior) filter (where codigo = 'SV1') as s1a,
+               max(rodovia_anterior) filter (where codigo = 'SV1') as s1ra, max(rodovia) filter (where codigo = 'SV1') as s1r,
+               max(km) filter (where codigo = 'SV2') as s2, max(rodovia) filter (where codigo = 'SV2') as s2r,
+               max(rodovia_anterior) filter (where codigo = 'SV2') as s2ra, max(km_anterior) filter (where codigo = 'SV2') as s2a,
+               max(km) filter (where codigo = 'SV3') as s3, max(km_anterior) filter (where codigo = 'SV3') as s3a,
+               max(km) filter (where codigo = 'SV4') as s4, max(rodovia) filter (where codigo = 'SV4') as s4r,
+               max(km_anterior) filter (where codigo = 'SV4') as s4a, max(rodovia_anterior) filter (where codigo = 'SV4') as s4ra
+          from public.sondagem where projeto_id = '00000000-0000-0000-0000-00000000c97e') x;
+
+-- C1093 — faixas: a comum (10,2 a 10,6) vira 20,2 a 20,6 e a linha da faixa é refeita pelos marcos novos (21 pontos); a que passa do último marco em uso
+-- (10,5 a 15,0) vai até o fim do eixo novo (21,2); a da rodovia de sentido contrário (5,1 a 5,3 → 20,4 a 20,2) tem os extremos trocados e o anterior troca junto
+-- (anterior inicial 5,3, final 5,1); a que cruza a divisa (XX-100/BB 0,1 a 0,6) é cortada no começo de BB (0,000 a 0,400). Trecho homogêneo (duas faixas
+-- coladas) e trecho também convertem.
+insert into _test_results
+select 'C1093_virada_converte_faixas_troca_extremos_corta_na_divisa',
+       case when f1r = 'XX-100/AA' and abs(f1i - 20.2) <= 0.002 and abs(f1f - 20.6) <= 0.002 and f1ia = 10.2 and f1fa = 10.6 and f1pts = 21
+             and f2r = 'XX-100/AA' and abs(f2i - 20.5) <= 0.002 and f2f = 21.2 and f2ia = 10.5 and f2fa = 15.0
+             and f3r = 'YY-200/AA' and abs(f3i - 20.2) <= 0.002 and abs(f3f - 20.4) <= 0.002 and f3ia = 5.3 and f3fa = 5.1
+             and f4r = 'XX-100/BB' and f4i = 0.000 and abs(f4f - 0.4) <= 0.002 and f4ia = 0.1 and f4fa = 0.6
+             and th1 = '20.000-20.400:10.000-10.400' and th2 = '20.400-20.800:10.400-10.800' and tr = '20.100-20.300:10.100-10.300' then 'PASS' else 'FAIL' end,
+       format('F1=%s/%s-%s/%s-%s pts=%s F2=%s-%s/%s-%s F3=%s-%s/%s-%s F4=%s/%s-%s/%s-%s th=%s,%s trecho=%s', f1r, f1i, f1f, f1ia, f1fa, f1pts, f2i, f2f, f2ia, f2fa, f3i, f3f, f3ia, f3fa, f4r, f4i, f4f, f4ia, f4fa, th1, th2, tr)
+  from (select max(rodovia) filter (where ordem = 1) as f1r, max(km_inicial) filter (where ordem = 1) as f1i, max(km_final) filter (where ordem = 1) as f1f,
+               max(km_inicial_anterior) filter (where ordem = 1) as f1ia, max(km_final_anterior) filter (where ordem = 1) as f1fa,
+               max(ST_NumPoints(geom_linha)) filter (where ordem = 1) as f1pts,
+               max(rodovia) filter (where ordem = 2) as f2r, max(km_inicial) filter (where ordem = 2) as f2i, max(km_final) filter (where ordem = 2) as f2f,
+               max(km_inicial_anterior) filter (where ordem = 2) as f2ia, max(km_final_anterior) filter (where ordem = 2) as f2fa,
+               max(rodovia) filter (where ordem = 3) as f3r, max(km_inicial) filter (where ordem = 3) as f3i, max(km_final) filter (where ordem = 3) as f3f,
+               max(km_inicial_anterior) filter (where ordem = 3) as f3ia, max(km_final_anterior) filter (where ordem = 3) as f3fa,
+               max(rodovia) filter (where ordem = 4) as f4r, max(km_inicial) filter (where ordem = 4) as f4i, max(km_final) filter (where ordem = 4) as f4f,
+               max(km_inicial_anterior) filter (where ordem = 4) as f4ia, max(km_final_anterior) filter (where ordem = 4) as f4fa,
+               (select string_agg(km_inicial || '-' || km_final || ':' || km_inicial_anterior || '-' || km_final_anterior, ',' order by km_inicial)
+                  from public.trecho_homogeneo_faixa where projeto_id = '00000000-0000-0000-0000-00000000c97e' and km_inicial < 20.2) as th1x,
+               (select string_agg(km_inicial || '-' || km_final || ':' || km_inicial_anterior || '-' || km_final_anterior, ',' order by km_inicial)
+                  from public.trecho_homogeneo_faixa where projeto_id = '00000000-0000-0000-0000-00000000c97e' and km_inicial >= 20.2) as th2x,
+               (select string_agg(km_inicial || '-' || km_final || ':' || km_inicial_anterior || '-' || km_final_anterior, ',')
+                  from public.trecho where obra_id = '00000000-0000-0000-0000-00000000e97e') as trx
+          from public.obra_faixa where projeto_id = '00000000-0000-0000-0000-00000000c97e') x
+  cross join lateral (select th1x as th1, th2x as th2, trx as tr) y;
+
+-- C1094 — km em texto: a pilha com número simples ("10,35") vira "20,350" (mesmo separador) e guarda o texto anterior; "Km 12+300" fica e a pilha sem
+-- rodovia fica; a ficha ("10.35") vira "20.350" e guarda a estaca anterior.
+insert into _test_results
+select 'C1094_virada_converte_km_em_texto_so_quando_e_numero',
+       case when p1 = '20,350' and p1a = '10,35' and p2 = 'Km 12+300' and p2a is null and p3 = '10.35' and p3a is null and f = '20.350' and fa = '10.35' then 'PASS' else 'FAIL' end,
+       format('VP1=%s/%s VP2=%s/%s VP3=%s/%s ficha=%s/%s', p1, p1a, p2, p2a, p3, p3a, f, fa)
+  from (select max(km) filter (where nome = 'VP1') as p1, max(km_anterior) filter (where nome = 'VP1') as p1a,
+               max(km) filter (where nome = 'VP2') as p2, max(km_anterior) filter (where nome = 'VP2') as p2a,
+               max(km) filter (where nome = 'VP3') as p3, max(km_anterior) filter (where nome = 'VP3') as p3a,
+               (select estaca_km from public.ficha_en_saio where obra_id = '00000000-0000-0000-0000-00000000e97e' limit 1) as f,
+               (select estaca_km_anterior from public.ficha_en_saio where obra_id = '00000000-0000-0000-0000-00000000e97e' limit 1) as fa
+          from public.estoque_pilha where obra_id = '00000000-0000-0000-0000-00000000e97e') x;
+
+-- C1095 — a lista de revisão guardada: um motivo por caso (mudou de UF 1, mais de 30 m 1, sem rodovia 2, fora dos marcos anteriores 1, cortada na
+-- divisa 1, texto não é km 1); a linha de SV2 traz rodovia e km antes e depois; a do corte traz a ponta.
+insert into _test_results
+select 'C1095_virada_guarda_a_lista_de_revisao',
+       case when motivos = 'cortada na divisa=1;fora dos marcos anteriores=1;mais de 30 m do traçado=1;mudou de UF=1;sem rodovia=2;texto não é km=1'
+             and sv2 like 'XX-100/BB|0.050|XX-100/AA|21.0%' and corte = 'inicio|XX-100/BB|0.100' then 'PASS' else 'FAIL' end,
+       format('motivos=%s sv2=%s corte=%s', motivos, sv2, corte)
+  from (select pg_temp.v_n($q$select string_agg(motivo || '=' || n, ';' order by motivo collate "C") from (select motivo, count(*) as n
+                 from public.eixo_virada_revisao where projeto_id = '00000000-0000-0000-0000-00000000c97e' group by motivo) y$q$) as motivos,
+               pg_temp.v_n($q$select r.rodovia_anterior || '|' || r.km_anterior || '|' || r.rodovia_nova || '|' || r.km_novo
+                 from public.eixo_virada_revisao r join public.sondagem s on s.id = r.registro_id
+                where r.projeto_id = '00000000-0000-0000-0000-00000000c97e' and s.codigo = 'SV2' and r.tipo = 'sondagem' and r.motivo = 'mudou de UF'$q$) as sv2,
+               pg_temp.v_n($q$select r.ponta || '|' || r.rodovia_anterior || '|' || r.km_anterior from public.eixo_virada_revisao r
+                where r.projeto_id = '00000000-0000-0000-0000-00000000c97e' and r.tipo = 'obra_faixa' and r.motivo = 'cortada na divisa'$q$) as corte) x;
+
+-- C1096 — marcos trocados: os 123 marcos propostos entram (mesma rodovia e km), nenhum marco antigo sobrou, o marco novo herda atributos e extras do marco antigo
+-- mais próximo da mesma rodovia (km 20,340: extras R1, trecho T1, km SNV 500,34 interpolado entre 500,3 e 500,4); o km SNV do marco proposto vale mais que a
+-- interpolação (km 20,100: 777,123 e trecho TX); no marco em XX-100/BB (km 0,300) herda de R2; na rodovia sem km SNV não aparece km SNV.
+insert into _test_results
+select 'C1096_virada_troca_os_marcos_e_herda_atributos',
+       case when total = 123 and iguais = 123 and antigos_sobrando = 0
+             and abs(snv1 - 500.34) <= 0.01 and o1 = 'R1' and t1 = 'T1' and snv2 = 777.123 and t2 = 'TX'
+             and abs(snv3 - 700.5) <= 0.01 and o3 = 'R2' and o4 = 'R3' and not tem_snv4 then 'PASS' else 'FAIL' end,
+       format('marcos=%s iguais_ao_proposto=%s antigos_sobrando=%s m20340=%s/%s/%s m20100=%s/%s mBB0300=%s/%s m_R3=%s/%s', total, iguais, antigos_sobrando, snv1, o1, t1, snv2, t2, snv3, o3, o4, tem_snv4)
+  from (select (select count(*) from public.malha_marco where projeto_id = '00000000-0000-0000-0000-00000000c97e') as total,
+               (select count(*) from public.malha_marco m join public.malha_marco_proposta p
+                  on p.projeto_id = m.projeto_id and p.rodovia = m.rodovia and p.km = m.km and p.uf = m.uf
+                 where m.projeto_id = '00000000-0000-0000-0000-00000000c97e') as iguais,
+               (select count(*) from public.malha_marco m join public.malha_marco_historico h on h.marco_id = m.id
+                 where m.projeto_id = '00000000-0000-0000-0000-00000000c97e') as antigos_sobrando,
+               (select (m.atributos ->> 'km_snv')::numeric from public.malha_marco m where m.projeto_id = '00000000-0000-0000-0000-00000000c97e' and m.rodovia = 'XX-100/AA' and m.km = 20.340) as snv1,
+               (select m.extras ->> 'o' from public.malha_marco m where m.projeto_id = '00000000-0000-0000-0000-00000000c97e' and m.rodovia = 'XX-100/AA' and m.km = 20.340) as o1,
+               (select m.atributos ->> 'trecho_snv' from public.malha_marco m where m.projeto_id = '00000000-0000-0000-0000-00000000c97e' and m.rodovia = 'XX-100/AA' and m.km = 20.340) as t1,
+               (select (m.atributos ->> 'km_snv')::numeric from public.malha_marco m where m.projeto_id = '00000000-0000-0000-0000-00000000c97e' and m.rodovia = 'XX-100/AA' and m.km = 20.100) as snv2,
+               (select m.atributos ->> 'trecho_snv' from public.malha_marco m where m.projeto_id = '00000000-0000-0000-0000-00000000c97e' and m.rodovia = 'XX-100/AA' and m.km = 20.100) as t2,
+               (select (m.atributos ->> 'km_snv')::numeric from public.malha_marco m where m.projeto_id = '00000000-0000-0000-0000-00000000c97e' and m.rodovia = 'XX-100/BB' and m.km = 0.300) as snv3,
+               (select m.extras ->> 'o' from public.malha_marco m where m.projeto_id = '00000000-0000-0000-0000-00000000c97e' and m.rodovia = 'XX-100/BB' and m.km = 0.300) as o3,
+               (select m.extras ->> 'o' from public.malha_marco m where m.projeto_id = '00000000-0000-0000-0000-00000000c97e' and m.rodovia = 'YY-200/AA' and m.km = 20.200) as o4,
+               (select m.atributos ? 'km_snv' from public.malha_marco m where m.projeto_id = '00000000-0000-0000-0000-00000000c97e' and m.rodovia = 'YY-200/AA' and m.km = 20.200) as tem_snv4) x;
+
+-- C1097 — eixos: os 3 eixos em uso foram encerrados na data de hoje e continuam (com as partes por trecho SNV); 3 eixos novos abertos com o código e a
+-- linha do eixo proposto e com partes por trecho SNV; o histórico guarda os 3 eixos mais 1 eixo de reserva do marco sem eixo (ZZ-999/AA) e os 27 marcos
+-- antigos; nenhum marco do histórico ficou sem eixo.
+insert into _test_results
+select 'C1097_virada_encerra_eixos_antigos_e_cria_os_novos',
+       case when total = 6 and abertos = 'XX100AA-PS,XX100BB-PS,YY200AA-PS' and encerrados = 3 and encerrados_hoje = 3 and snv_antigos >= 2 and snv_novos >= 2
+             and linhas_iguais = 3 and eixos_hist = 4 and marcos_hist = 27 and reserva = 'ZZ999AA-PS' then 'PASS' else 'FAIL' end,
+       format('eixos=%s abertos=%s encerrados=%s hoje=%s snv_antigos=%s snv_novos=%s linhas_iguais=%s hist_eixos=%s hist_marcos=%s reserva=%s', total, abertos, encerrados, encerrados_hoje, snv_antigos, snv_novos, linhas_iguais, eixos_hist, marcos_hist, reserva)
+  from (select (select count(*) from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c97e') as total,
+               (select string_agg(codigo, ',' order by codigo) from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c97e' and vig_fim is null) as abertos,
+               (select count(*) from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c97e' and vig_fim is not null) as encerrados,
+               (select count(*) from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c97e' and vig_fim = current_date) as encerrados_hoje,
+               (select count(*) from public.eixo_snv s join public.eixo e on e.id = s.eixo_id where e.projeto_id = '00000000-0000-0000-0000-00000000c97e' and e.vig_fim is not null) as snv_antigos,
+               (select count(*) from public.eixo_snv s join public.eixo e on e.id = s.eixo_id where e.projeto_id = '00000000-0000-0000-0000-00000000c97e' and e.vig_fim is null) as snv_novos,
+               (select count(*) from public.eixo e join public.eixo_proposta p on p.projeto_id = e.projeto_id and p.codigo = e.codigo
+                 where e.projeto_id = '00000000-0000-0000-0000-00000000c97e' and e.vig_fim is null and ST_Equals(e.geom, p.geom)) as linhas_iguais,
+               pg_temp.v_n($q$select count(*)::text from public.eixo_historico where projeto_id = '00000000-0000-0000-0000-00000000c97e'$q$)::int as eixos_hist,
+               pg_temp.v_n($q$select count(*)::text from public.malha_marco_historico h join public.eixo_historico e on e.id = h.eixo_historico_id
+                 where h.projeto_id = '00000000-0000-0000-0000-00000000c97e'$q$)::int as marcos_hist,
+               pg_temp.v_n($q$select e.codigo from public.malha_marco_historico h join public.eixo_historico e on e.id = h.eixo_historico_id
+                 where h.projeto_id = '00000000-0000-0000-0000-00000000c97e' and h.rodovia = 'ZZ-999/AA'$q$) as reserva) x;
+
+-- C1098 — a virada só vale uma vez: a segunda chamada (ensaio ou de verdade) dá 23505 e não grava outra virada; a vigente aparece para o administrador do
+-- cliente na concessão virada, não aparece para o outro cliente nem para a concessão sem virada, e some depois de 30 dias; gerar os eixos de novo depois da
+-- virada atualiza os 3 eixos novos (0 criados, 3 atualizados) sem abrir eixo repetido.
+insert into _test_results
+select 'C1098_virada_so_uma_vez_vigente_por_30_dias_e_gerar_eixos_sem_repetir',
+       case when n1 like 'ERRO:23505%' and n2 like 'ERRO:23505%' and viradas = '1' and va = 'OK:1' and vb = 'OK:0' and vab = 'OK:0' and velha = 'OK:0'
+             and gerar = '0/3' and eixos = '6' then 'PASS' else 'FAIL' end,
+       format('segunda_ensaio=%s segunda_gravar=%s viradas=%s vigente_A=%s vigente_B=%s vigente_A_em_B=%s vigente_31_dias=%s gerar_depois=%s eixos=%s', left(n1, 11), left(n2, 11), viradas, va, vb, vab, velha, gerar, eixos)
+  from (select (select valor from _tv where chave = 'v_segunda_nao') as n1, (select valor from _tv where chave = 'v_segunda_sim') as n2,
+               pg_temp.v_n('select count(*)::text from public.eixo_virada') as viradas, (select valor from _tv where chave = 'v_vigente_a') as va,
+               (select valor from _tv where chave = 'v_vigente_b_em_a') as vb, (select valor from _tv where chave = 'v_vigente_a_em_b') as vab,
+               (select valor from _tv where chave = 'v_vigente_velha') as velha, (select valor from _tv where chave = 'v_gerar_depois') as gerar,
+               (select count(*)::text from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c97e') as eixos) x;
+
+-- C1099 — as duas tabelas novas: o administrador do cliente A vê 1 virada e 7 revisões da sua concessão, o cliente B não vê nada (0 e 0); ninguém grava
+-- por elas (inserir, atualizar e apagar dão 42501 nas duas); a virada gravada ficou com o resumo e o autor.
+insert into _test_results
+select 'C1099_virada_e_revisao_isoladas_por_cliente_e_so_leitura',
+       case when a1 = 'OK:1' and a2 = 'OK:7' and b1 = 'OK:0' and b2 = 'OK:0' and wi like 'ERRO:42501%' and wu like 'ERRO:42501%' and wd like 'ERRO:42501%'
+             and ri like 'ERRO:42501%' and ru like 'ERRO:42501%' and rd like 'ERRO:42501%' and autor = 'a0100' and resumo_ok then 'PASS' else 'FAIL' end,
+       format('A_viradas=%s A_revisoes=%s B_viradas=%s B_revisoes=%s ins=%s upd=%s del=%s rev_ins=%s rev_upd=%s rev_del=%s autor=%s resumo_ok=%s', a1, a2, b1, b2, left(wi, 11), left(wu, 11), left(wd, 11), left(ri, 11), left(ru, 11), left(rd, 11), autor, resumo_ok)
+  from (select (select valor from _tv where chave = 'v_tab_a_virada') as a1, (select valor from _tv where chave = 'v_tab_a_revisao') as a2,
+               (select valor from _tv where chave = 'v_tab_b_virada') as b1, (select valor from _tv where chave = 'v_tab_b_revisao') as b2,
+               (select valor from _tv where chave = 'v_w_ins_virada') as wi, (select valor from _tv where chave = 'v_w_upd_virada') as wu,
+               (select valor from _tv where chave = 'v_w_del_virada') as wd, (select valor from _tv where chave = 'v_w_ins_rev') as ri,
+               (select valor from _tv where chave = 'v_w_upd_rev') as ru, (select valor from _tv where chave = 'v_w_del_rev') as rd,
+               pg_temp.v_n('select right(virada_por::text, 5) from public.eixo_virada') as autor,
+               coalesce(pg_temp.v_n($q$select (resumo ->> 'gravado') = 'true' and (resumo ->> 'marcos_depois') = '123' from public.eixo_virada$q$) = 'true', false) as resumo_ok) x;
+
+-- C1100 — a virada de A não toca a concessão do cliente B: o retrato de B (marcos, eixos, sondagem) é igual ao de antes e B não ganhou virada nem histórico.
+insert into _test_results
+select 'C1100_virada_nao_toca_outro_cliente',
+       case when antes = depois and b_viradas = '0/0/0' then 'PASS' else 'FAIL' end,
+       format('retrato_igual=%s viradas_revisoes_historicos_de_B=%s', (antes = depois), b_viradas)
+  from (select (select valor from _tv where chave = 'v_antes_b') as antes, pg_temp.v_snap('00000000-0000-0000-0000-00000000c97f') as depois,
+               pg_temp.v_n($q$select (select count(*) from public.eixo_virada where projeto_id = '00000000-0000-0000-0000-00000000c97f') || '/'
+                 || (select count(*) from public.eixo_virada_revisao where projeto_id = '00000000-0000-0000-0000-00000000c97f') || '/'
+                 || (select count(*) from public.eixo_historico where projeto_id = '00000000-0000-0000-0000-00000000c97f')$q$) as b_viradas) x;
+
+-- C1101 — as regras no catálogo: RLS ligada nas duas tabelas novas; `anon` não tem nada; `authenticated` tem só select; cada tabela tem a policy de leitura (cliente
+-- e concessão) e nenhuma outra permissiva e as três travas de leitor; `eixo_virar` é `security definer`, com search_path fixo, execute só para authenticated;
+-- `eixo_virada_vigente` é `security invoker` e `stable`.
+insert into _test_results
+select 'C1101_virada_rls_grants_policies_e_funcoes',
+       case when rls = 2 and not anon_tem and sel and not escrita and leitura = 2 and outras = 0 and trava_ins_del = 4 and trava_upd = 2
+             and virar_ok and vigente_ok then 'PASS' else 'FAIL' end,
+       format('rls=%s anon_tem=%s auth_select=%s auth_escrita=%s policy_leitura=%s outras_permissivas=%s trava_ins_del=%s trava_upd=%s virar_ok=%s vigente_ok=%s', rls, anon_tem, sel, escrita, leitura, outras, trava_ins_del, trava_upd, virar_ok, vigente_ok)
+  from (select (select count(*) from pg_class c where c.relnamespace = 'public'::regnamespace and c.relname in ('eixo_virada', 'eixo_virada_revisao') and c.relrowsecurity) as rls,
+               coalesce(bool_or(has_table_privilege('anon', t, 'select') or has_table_privilege('anon', t, 'insert')
+                       or has_table_privilege('anon', t, 'update') or has_table_privilege('anon', t, 'delete')), true) as anon_tem,
+               coalesce(bool_and(has_table_privilege('authenticated', t, 'select')), false) as sel,
+               coalesce(bool_or(has_table_privilege('authenticated', t, 'insert') or has_table_privilege('authenticated', t, 'update')
+                       or has_table_privilege('authenticated', t, 'delete')), true) as escrita,
+               (select count(*) from pg_policies p where p.schemaname = 'public' and p.tablename = any (array['eixo_virada', 'eixo_virada_revisao'])
+                   and p.permissive = 'PERMISSIVE' and p.cmd = 'SELECT' and p.policyname = p.tablename || '_select'
+                   and p.qual like '%current_tenant_id%' and p.qual like '%user_project_ids%') as leitura,
+               (select count(*) from pg_policies p where p.schemaname = 'public' and p.tablename = any (array['eixo_virada', 'eixo_virada_revisao'])
+                   and p.permissive = 'PERMISSIVE' and p.cmd <> 'SELECT') as outras,
+               (select count(*) from pg_policies p where p.schemaname = 'public' and p.tablename = any (array['eixo_virada', 'eixo_virada_revisao'])
+                   and p.permissive = 'RESTRICTIVE' and p.policyname in ('leitor_sem_escrita_ins', 'leitor_sem_escrita_del')
+                   and coalesce(p.qual, p.with_check) like '%pode_escrever_projeto_ids%') as trava_ins_del,
+               (select count(*) from pg_policies p where p.schemaname = 'public' and p.tablename = any (array['eixo_virada', 'eixo_virada_revisao'])
+                   and p.permissive = 'RESTRICTIVE' and p.policyname = 'leitor_sem_escrita_upd' and p.qual = 'false' and p.with_check = 'false') as trava_upd,
+               coalesce((select bool_and(p.prosecdef and p.proconfig = array['search_path=public, extensions'] and has_function_privilege('authenticated', p.oid, 'execute')
+                                         and not has_function_privilege('anon', p.oid, 'execute')
+                                         and not exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where a.grantee = 0 and a.privilege_type = 'EXECUTE'))
+                           from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'eixo_virar' and p.pronargs = 2), false) as virar_ok,
+               coalesce((select bool_and(not p.prosecdef and p.provolatile = 's' and has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute'))
+                           from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'eixo_virada_vigente' and p.pronargs = 1), false) as vigente_ok
+          from unnest(array['public.eixo_virada', 'public.eixo_virada_revisao']) t
+          where to_regclass(t) is not null) x;
+
+-- ============================================================================
+-- Virada do eixo (0212), segunda rodada — C1102–C1105.
+-- Concessão D (c9d1, cliente A): uma só rodovia, WW-300/AA, de sentido contrário no eixo novo. Marcos em uso de 100 em 100 m, km 5,0 a 5,5 (x = km - 5,
+-- latitude 0,3, km SNV 300 a 300,5 no trecho TW). Eixo proposto de 20 em 20 m, km 20,0 a 20,5 com x = 20,5 - km (o km 20,5 fica onde era o km 5,0).
+-- Além do eixo principal (gerado pelo administrador), a concessão tem um eixo em uso de outro tipo (RT). Faixas de obra: 4,9 a 5,2 (começa antes do
+-- primeiro marco) e 5,3 a 5,9 (termina depois do último). Uma ficha já validada fica na obra. As cotas dos marcos geram o perfil do eixo em uso.
+-- ============================================================================
+reset role;
+insert into public.projeto (id, tenant_id, nome, codigo) values
+  ('00000000-0000-0000-0000-00000000c9d1', '00000000-0000-0000-0000-0000000000a1', 'Concessão virada D', 'VIRE');
+insert into public.obra (id, tenant_id, projeto_id, nome, codigo, status) values
+  ('00000000-0000-0000-0000-00000000e9d1', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c9d1', 'Obra virada D', 'VE', 'ativo');
+insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom, atributos, extras)
+select '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c9d1', 'WW-300/AA', 'AA', (5 + i * 0.1)::numeric(10,3),
+       ST_SetSRID(ST_MakePoint(i * 0.1 * 0.00898316, 0.3), 4326), jsonb_build_object('km_snv', 300 + i * 0.1, 'trecho_snv', 'TW'), '{"o": "R5"}'::jsonb
+  from generate_series(0, 5) i;
+insert into public.eixo (tenant_id, projeto_id, codigo, rodovia, uf, tipo, vig_ini) values
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c9d1', 'WW300RT', 'WW-300/AA', 'AA', 'RT', current_date - 3);
+insert into public.eixo_proposta (id, tenant_id, projeto_id, codigo, rodovia, uf, km_ini, km_fim, geom, origem) values
+  ('00000000-0000-0000-0000-00000000f974', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c9d1', 'WW300AA-PS', 'WW-300/AA', 'AA', 20.000, 20.500,
+   ST_SetSRID(ST_MakeLine(ST_MakePointM(0.5 * 0.00898316, 0.30003, 20.0), ST_MakePointM(0, 0.30003, 20.5)), 4326), 'arquivo-de-teste');
+insert into public.malha_marco_proposta (tenant_id, projeto_id, eixo_proposta_id, rodovia, uf, km, geom)
+select '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c9d1', '00000000-0000-0000-0000-00000000f974', 'WW-300/AA', 'AA',
+       (20 + i * 0.02)::numeric(10,3), ST_SetSRID(ST_MakePoint((0.5 - i * 0.02) * 0.00898316, 0.30003), 4326)
+  from generate_series(0, 25) i;
+insert into public.obra_faixa (tenant_id, projeto_id, obra_id, ordem, rodovia, km_inicial, km_final) values
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c9d1', '00000000-0000-0000-0000-00000000e9d1', 1, 'WW-300/AA', 4.900, 5.200),
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c9d1', '00000000-0000-0000-0000-00000000e9d1', 2, 'WW-300/AA', 5.300, 5.900);
+insert into public.ficha_en_saio (tenant_id, obra_id, fe_code, familia, unidade, obra, rodovia, estaca_km, contrato, data_coleta, data_ensaio, status) values
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000e9d1', 'FE17', 'ligantes', 'MPa', 'Obra virada D', 'WW-300/AA', '5.2', 'CTR-VIR', '2026-08-01', '2026-08-01', 'validado');
+
+set local role authenticated;
+insert into _tv values
+  ('w_gerar', pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+    $q$select criados || '/' || atualizados from public.cadastro_gerar_eixos_principais('00000000-0000-0000-0000-00000000c9d1')$q$));
+reset role;
+insert into public.malha_cota (tenant_id, projeto_id, malha_marco_id, cota_m, fonte)
+select m.tenant_id, m.projeto_id, m.id, 100 + (m.km - 5) * 10, 'mdt_anadem'
+  from public.malha_marco m where m.projeto_id = '00000000-0000-0000-0000-00000000c9d1';
+insert into _tv values
+  ('w_ps_antigo', pg_temp.v_n($q$select id::text from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c9d1' and tipo = 'PS'$q$)),
+  ('w_perfil_antes', pg_temp.v_n($q$select count(*) || '|' || coalesce(sum(p.cota_m), 0) from public.eixo_perfil p join public.eixo e on e.id = p.eixo_id
+      where e.projeto_id = '00000000-0000-0000-0000-00000000c9d1' and e.tipo = 'PS'$q$));
+
+set local role authenticated;
+insert into _tv values
+  ('w_gravar', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$select public.eixo_virar('00000000-0000-0000-0000-00000000c9d1', true)::text$q$));
+reset role;
+
+-- Depois da virada entram cotas nos marcos novos: o gatilho recarrega o perfil dos eixos em uso da rodovia (a função `fn_perfil_recarregar`).
+insert into public.malha_cota (tenant_id, projeto_id, malha_marco_id, cota_m, fonte)
+select m.tenant_id, m.projeto_id, m.id, 900 + m.km, 'mdt_anadem'
+  from public.malha_marco m where m.projeto_id = '00000000-0000-0000-0000-00000000c9d1' and m.km in (20.000, 20.100, 20.200);
+insert into _tv values
+  ('w_perfil_depois_antigo', pg_temp.v_n($q$select count(*) || '|' || coalesce(sum(p.cota_m), 0) from public.eixo_perfil p join public.eixo e on e.id = p.eixo_id
+      where e.projeto_id = '00000000-0000-0000-0000-00000000c9d1' and e.tipo = 'PS' and e.vig_fim is not null$q$)),
+  ('w_perfil_depois_novo', pg_temp.v_n($q$select count(*)::text from public.eixo_perfil p join public.eixo e on e.id = p.eixo_id
+      where e.projeto_id = '00000000-0000-0000-0000-00000000c9d1' and e.tipo = 'PS' and e.vig_fim is null$q$));
+
+-- C1102 — o fim de faixa que cai além dos marcos em uso vai ao fim do eixo novo DO MESMO LADO, mesmo com o km invertido: a faixa 4,9 a 5,2 (começa antes
+-- do primeiro marco, que fica no km 20,5 do eixo novo) vira 20,3 a 20,5 e a 5,3 a 5,9 (termina depois do último marco, no km 20,0) vira 20,0 a 20,2; os
+-- extremos trocam de lugar e o km anterior vai junto. Cada faixa cobre o mesmo pedaço de pista de antes.
+insert into _test_results
+select 'C1102_virada_fim_alem_dos_marcos_vai_ao_extremo_do_mesmo_lado',
+       case when abs(f1i - 20.3) <= 0.002 and abs(f1f - 20.5) <= 0.002 and f1ia = 5.2 and f1fa = 4.9
+             and abs(f2i - 20.0) <= 0.002 and abs(f2f - 20.2) <= 0.002 and f2ia = 5.9 and f2fa = 5.3 then 'PASS' else 'FAIL' end,
+       format('F1=%s-%s/%s-%s F2=%s-%s/%s-%s resumo=%s', f1i, f1f, f1ia, f1fa, f2i, f2f, f2ia, f2fa, left(coalesce((select valor from _tv where chave = 'w_gravar'), 'NULO'), 120))
+  from (select max(km_inicial) filter (where ordem = 1) as f1i, max(km_final) filter (where ordem = 1) as f1f,
+               max(km_inicial_anterior) filter (where ordem = 1) as f1ia, max(km_final_anterior) filter (where ordem = 1) as f1fa,
+               max(km_inicial) filter (where ordem = 2) as f2i, max(km_final) filter (where ordem = 2) as f2f,
+               max(km_inicial_anterior) filter (where ordem = 2) as f2ia, max(km_final_anterior) filter (where ordem = 2) as f2fa
+          from public.obra_faixa where projeto_id = '00000000-0000-0000-0000-00000000c9d1') x;
+
+-- C1103 — só o eixo principal que a proposta substitui é encerrado e guardado: o eixo RT da concessão continua aberto (vig_fim nulo) e não vai ao
+-- histórico; o eixo principal antigo foi encerrado e guardado (1 linha no histórico, a do tipo PS); o novo está aberto com o código da proposta.
+insert into _test_results
+select 'C1103_virada_so_encerra_o_eixo_principal_substituido',
+       case when rt_aberto = 1 and hist_rt = 0 and hist_ps = 1 and hist_total = 1 and ps_encerrado = 1 and ps_aberto = 'WW300AA-PS' and total = 3 then 'PASS' else 'FAIL' end,
+       format('RT_aberto=%s hist_RT=%s hist_PS=%s hist_total=%s PS_encerrado=%s PS_aberto=%s eixos=%s', rt_aberto, hist_rt, hist_ps, hist_total, ps_encerrado, ps_aberto, total)
+  from (select (select count(*) from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c9d1' and tipo = 'RT' and vig_fim is null) as rt_aberto,
+               (select count(*) from public.eixo_historico where projeto_id = '00000000-0000-0000-0000-00000000c9d1' and tipo = 'RT') as hist_rt,
+               (select count(*) from public.eixo_historico where projeto_id = '00000000-0000-0000-0000-00000000c9d1' and tipo = 'PS') as hist_ps,
+               (select count(*) from public.eixo_historico where projeto_id = '00000000-0000-0000-0000-00000000c9d1') as hist_total,
+               (select count(*) from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c9d1' and tipo = 'PS' and vig_fim is not null) as ps_encerrado,
+               (select string_agg(codigo, ',') from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c9d1' and tipo = 'PS' and vig_fim is null) as ps_aberto,
+               (select count(*) from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c9d1') as total) x;
+
+-- C1104 — depois da virada, mexer nas cotas dos marcos recarrega o perfil só do eixo em uso: o perfil do eixo encerrado fica como estava (mesma
+-- contagem e mesma soma das cotas de antes da virada) e o eixo novo ganha o dele.
+insert into _test_results
+select 'C1104_perfil_recarrega_so_o_eixo_em_uso_depois_da_virada',
+       case when antes = depois_antigo and split_part(antes, '|', 1)::int > 0 and novo::int > 0 then 'PASS' else 'FAIL' end,
+       format('perfil_encerrado_antes=%s depois=%s perfil_novo=%s', antes, depois_antigo, novo)
+  from (select (select valor from _tv where chave = 'w_perfil_antes') as antes, (select valor from _tv where chave = 'w_perfil_depois_antigo') as depois_antigo,
+               (select valor from _tv where chave = 'w_perfil_depois_novo') as novo) x;
+
+-- C1105 — registro em status final também é convertido: a ficha já validada (estaca 5.2) vira 20.300, guarda a estaca anterior e continua validada.
+insert into _test_results
+select 'C1105_virada_converte_ficha_ja_validada',
+       case when estaca = '20.300' and anterior = '5.2' and status = 'validado' then 'PASS' else 'FAIL' end,
+       format('estaca=%s anterior=%s status=%s virar=%s', estaca, anterior, status, left(coalesce((select valor from _tv where chave = 'w_gravar'), 'NULO'), 60))
+  from (select estaca_km as estaca, estaca_km_anterior as anterior, status
+          from public.ficha_en_saio where obra_id = '00000000-0000-0000-0000-00000000e9d1') x;
+
+-- Virada do eixo (0212), terceira rodada — C1106.
+-- Concessão E (c9d2, cliente A): rodovia VV-400/AA, marcos em uso de 1 em 1 km (km 0 a 20, x = km). Eixo proposto com o mesmo traçado e o km
+-- deslocado para cima em 5 (km 5 a 25). Duas faixas de lote vizinhas: 0 a 10 e 10 a 20. A primeira, convertida (5 a 15), invade o intervalo
+-- antigo da segunda (10 a 20): a restrição `lote_faixa_sem_sobreposicao` barra a conversão linha a linha, a menos que as faixas saiam do caminho antes.
+-- ============================================================================
+reset role;
+insert into public.projeto (id, tenant_id, nome, codigo) values
+  ('00000000-0000-0000-0000-00000000c9d2', '00000000-0000-0000-0000-0000000000a1', 'Concessão virada E', 'VIRF');
+insert into public.lote_concessao (id, tenant_id, projeto_id, codigo, descricao) values
+  ('00000000-0000-0000-0000-00000000a9d1', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c9d2', 'VL01', 'Lote virada E1'),
+  ('00000000-0000-0000-0000-00000000a9d2', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c9d2', 'VL02', 'Lote virada E2');
+insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom, atributos, extras)
+select '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c9d2', 'VV-400/AA', 'AA', i::numeric(10,3),
+       ST_SetSRID(ST_MakePoint(i * 0.00898316, 0.4), 4326), jsonb_build_object('km_snv', 400 + i, 'trecho_snv', 'TV'), '{}'::jsonb
+  from generate_series(0, 20) i;
+insert into public.eixo_proposta (id, tenant_id, projeto_id, codigo, rodovia, uf, km_ini, km_fim, geom, origem) values
+  ('00000000-0000-0000-0000-00000000f975', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c9d2', 'VV400AA-PS', 'VV-400/AA', 'AA', 5.000, 25.000,
+   ST_SetSRID(ST_MakeLine(ST_MakePointM(0, 0.40003, 5.0), ST_MakePointM(20 * 0.00898316, 0.40003, 25.0)), 4326), 'arquivo-de-teste');
+insert into public.malha_marco_proposta (tenant_id, projeto_id, eixo_proposta_id, rodovia, uf, km, geom)
+select '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c9d2', '00000000-0000-0000-0000-00000000f975', 'VV-400/AA', 'AA',
+       (5 + i)::numeric(10,3), ST_SetSRID(ST_MakePoint(i * 0.00898316, 0.40003), 4326)
+  from generate_series(0, 20) i;
+insert into public.lote_faixa (tenant_id, projeto_id, lote_concessao_id, rodovia, km_inicial, km_final) values
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c9d2', '00000000-0000-0000-0000-00000000a9d1', 'VV-400/AA', 0, 10),
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c9d2', '00000000-0000-0000-0000-00000000a9d2', 'VV-400/AA', 10, 20);
+
+set local role authenticated;
+insert into _tv values
+  ('x_gravar', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$select public.eixo_virar('00000000-0000-0000-0000-00000000c9d2', true)::text$q$));
+reset role;
+
+-- C1106 — a virada gravada passa com faixas de lote vizinhas cujo km convertido invade o intervalo antigo da vizinha: as duas faixas ficam
+-- convertidas (5 a 15 e 15 a 25), guardam o km anterior e não se sobrepõem.
+insert into _test_results
+select 'C1106_virada_converte_faixas_de_lote_vizinhas_sem_sobreposicao',
+       case when (select valor from _tv where chave = 'x_gravar') like 'OK:%'
+             and abs(f1i - 5) <= 0.002 and abs(f1f - 15) <= 0.002 and f1ia = 0 and f1fa = 10
+             and abs(f2i - 15) <= 0.002 and abs(f2f - 25) <= 0.002 and f2ia = 10 and f2fa = 20
+             and f_n = 2 then 'PASS' else 'FAIL' end,
+       format('L1=%s-%s/%s-%s L2=%s-%s/%s-%s n=%s virar=%s', f1i, f1f, f1ia, f1fa, f2i, f2f, f2ia, f2fa, f_n, left(coalesce((select valor from _tv where chave = 'x_gravar'), 'NULO'), 200))
+  from (select max(km_inicial) filter (where lote_concessao_id = '00000000-0000-0000-0000-00000000a9d1') as f1i,
+               max(km_final) filter (where lote_concessao_id = '00000000-0000-0000-0000-00000000a9d1') as f1f,
+               max(km_inicial_anterior) filter (where lote_concessao_id = '00000000-0000-0000-0000-00000000a9d1') as f1ia,
+               max(km_final_anterior) filter (where lote_concessao_id = '00000000-0000-0000-0000-00000000a9d1') as f1fa,
+               max(km_inicial) filter (where lote_concessao_id = '00000000-0000-0000-0000-00000000a9d2') as f2i,
+               max(km_final) filter (where lote_concessao_id = '00000000-0000-0000-0000-00000000a9d2') as f2f,
+               max(km_inicial_anterior) filter (where lote_concessao_id = '00000000-0000-0000-0000-00000000a9d2') as f2ia,
+               max(km_final_anterior) filter (where lote_concessao_id = '00000000-0000-0000-0000-00000000a9d2') as f2fa,
+               count(*) as f_n
+          from public.lote_faixa where projeto_id = '00000000-0000-0000-0000-00000000c9d2') x;
+
 -- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------
