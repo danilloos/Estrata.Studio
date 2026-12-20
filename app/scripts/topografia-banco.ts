@@ -54,6 +54,7 @@ export function bancoEmNomeDoAdministrador(sql: Sql, adminId: string): Banco {
 
 export async function abrirBancoPostgres(url: string, adminId: string): Promise<{ banco: Banco; fechar(): Promise<void> }> {
   // `prepare: false`: compatível com pooler em modo transação. Uma conexão só; o lote vai num parâmetro jsonb.
-  const sql = postgres(url, { max: 1, prepare: false, onnotice: () => {} });
+  // `statement_timeout` próprio (15 min): conferir e gravar um eixo inteiro passa do limite curto que a URL ou o papel do banco possam trazer.
+  const sql = postgres(url, { max: 1, prepare: false, onnotice: () => {}, connection: { statement_timeout: 900_000 } });
   return { banco: bancoEmNomeDoAdministrador(sql, adminId), fechar: () => sql.end({ timeout: 5 }) };
 }

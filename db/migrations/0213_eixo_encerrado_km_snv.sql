@@ -10,9 +10,13 @@
 --    revisão. `eixo_virar` passa a chamá-la depois da virada (viradas futuras saem certas). `eixo_snv_corrigir` é a entrada única para os marcos já gravados:
 --    o modo conferir (padrão) faz tudo e desfaz; o modo gravar é só do administrador do cliente, regenera `eixo_snv` e recarrega o perfil dos eixos tocados.
 --    A função aborta (P0001) se achar mais de 2 000 marcos para corrigir.
--- A migration só cria e troca funções; nenhum dado é gravado ao aplicá-la.
--- Desfazer: `drop function eixo_snv_corrigir, eixo_snv_corrigir_executar;` e recriar `eixo_virar` como na 0212, `fn_greide_conferir` e
--- `cadastro_carregar_perfil` como na 0206 e `fn_topografia_contexto` como na 0207.
+-- 3. Busca do km por ponto (`fn_topografia_km_por_ponto`) pelos 4 marcos mais próximos, pelo índice, em vez da janela de 1250 m (mesmo resultado, cerca de 10 vezes mais rápida).
+-- 4. Retornos: tabela `eixo_retorno` (limite de 30 a 100 m por trecho de rodovia, padrão 45) e `cadastro_retornos_gravar`.
+-- 5. Topografia: `fn_topografia_avaliar` devolve `limite_aplicado_m` (o do retorno quando o ponto cai nele) e `cadastro_topografia_gravar` o guarda em `eixo_perfil.limite_m`.
+-- A migration só cria e troca funções e cria uma tabela vazia; nenhum dado é gravado ao aplicá-la.
+-- Desfazer: `drop function eixo_snv_corrigir, eixo_snv_corrigir_executar, cadastro_retornos_gravar; drop table eixo_retorno;` e recriar `fn_topografia_km_por_ponto`,
+-- `fn_topografia_avaliar` (com `drop function` antes, por causa da coluna de saída a mais) e `cadastro_topografia_gravar` como na `0207`, `eixo_virar` como na `0212`, `fn_greide_conferir` e
+-- `cadastro_carregar_perfil` como na `0206` e `fn_topografia_contexto` como na `0207`.
 
 -- ---------------------------------------------------------------------------
 -- 1. Eixo encerrado
@@ -354,3 +358,400 @@ $$;
 
 revoke all on function public.eixo_virar(uuid, boolean) from public, anon;
 grant execute on function public.eixo_virar(uuid, boolean) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 3. Km de um ponto pelas coordenadas: os 4 marcos mais perto, não a janela de 1250 m
+-- ---------------------------------------------------------------------------
+
+-- Mesma conta e mesmo resultado da 0207 (aresta de até 0,2 km mais perto, até 1000 m, desempate pelo menor km inicial). O que muda é só onde se
+-- procura: em vez de ler toda aresta cujo marco inicial está a até 1250 m (com 20 m entre marcos, cerca de 125 arestas e uma distância em esfera
+-- para cada uma, a cada ponto), pega os 4 marcos mais perto da rodovia e UF pelo índice de `malha_marco.geom` (ordem `<->`, como a 0212) e olha as
+-- arestas que começam neles e as que começam no marco anterior a cada um (a aresta que termina no marco). No máximo 8 arestas por ponto.
+-- Sem aresta por perto (mais de 1000 m): nenhuma linha. `security invoker`: a RLS decide.
+create or replace function public.fn_topografia_km_por_ponto(p_projeto uuid, p_rodovia text, p_uf text, p_pt geometry)
+returns table (km numeric, distancia_m double precision)
+language sql stable security invoker
+set search_path to 'public', 'extensions'
+as $$
+  with perto as (
+    select m.km
+      from public.malha_marco m
+     where m.projeto_id = p_projeto and m.rodovia = p_rodovia and m.uf = p_uf
+     order by m.geom <-> p_pt
+     limit 4),
+  inicio as (
+    select km from perto
+    union
+    select (select z.km from public.malha_marco z
+             where z.projeto_id = p_projeto and z.rodovia = p_rodovia and z.uf = p_uf and z.km < perto.km
+             order by z.km desc limit 1)
+      from perto)
+  select round(x.ka + x.t::numeric * (x.kb - x.ka), 3), x.d
+    from (
+      select e.ka, e.kb, ST_LineLocatePoint(e.l, p_pt) as t, ST_Distance(e.l::geography, p_pt::geography) as d
+        from (
+          select a.km as ka, b.km as kb, ST_MakeLine(a.geom, b.geom) as l
+            from public.malha_marco a
+            join inicio i on i.km = a.km
+           cross join lateral (
+             select n.km, n.geom from public.malha_marco n
+              where n.projeto_id = a.projeto_id and n.rodovia = a.rodovia and n.km > a.km
+              order by n.km limit 1) b
+           where a.projeto_id = p_projeto and a.rodovia = p_rodovia and a.uf = p_uf
+             and b.km - a.km <= 0.2 and not ST_Equals(a.geom, b.geom)) e
+       order by ST_Distance(e.l::geography, p_pt::geography), e.ka
+       limit 1) x
+   where x.d <= 1000
+$$;
+
+revoke all on function public.fn_topografia_km_por_ponto(uuid, text, text, geometry) from public, anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 4. Retornos: trechos da rodovia onde o limite de distância ao eixo é maior
+-- ---------------------------------------------------------------------------
+
+-- Dentro de um retorno ou alça o ponto levantado pode ficar mais longe do eixo que o limite padrão (30 m). `eixo_retorno` guarda, por concessão, o trecho
+-- (rodovia e km da concessão, o de `malha_marco.km`) e o limite que vale ali (30 a 100 m, padrão 45). Só estrutura: a lista entra pela função
+-- `cadastro_retornos_gravar`. Padrão de acesso de `eixo_virada` (0212): leitura por RLS, nenhuma política permissiva de escrita.
+create table if not exists public.eixo_retorno (
+  id uuid primary key default gen_random_uuid(),
+  tenant_id uuid not null references public.tenant(id) on delete cascade,
+  projeto_id uuid not null references public.projeto(id) on delete cascade,
+  rodovia text not null,
+  km_inicial numeric(10,3) not null,
+  km_final numeric(10,3) not null,
+  limite_m numeric(6,1) not null default 45,
+  observacao text,
+  criado_em timestamptz not null default now(),
+  criado_por uuid,
+  constraint eixo_retorno_km_check check (km_final > km_inicial),
+  constraint eixo_retorno_limite_check check (limite_m between 30 and 100),
+  constraint eixo_retorno_uk unique (projeto_id, rodovia, km_inicial)
+);
+
+alter table public.eixo_retorno enable row level security;
+
+revoke all on public.eixo_retorno from anon;
+revoke all on public.eixo_retorno from authenticated;
+grant select on public.eixo_retorno to authenticated;
+
+drop policy if exists eixo_retorno_select on public.eixo_retorno;
+create policy eixo_retorno_select on public.eixo_retorno for select
+  using (tenant_id = (select public.current_tenant_id()) and projeto_id in (select public.user_project_ids()));
+
+drop policy if exists leitor_sem_escrita_ins on public.eixo_retorno;
+create policy leitor_sem_escrita_ins on public.eixo_retorno as restrictive for insert to authenticated
+  with check (projeto_id in (select public.pode_escrever_projeto_ids()));
+drop policy if exists leitor_sem_escrita_upd on public.eixo_retorno;
+create policy leitor_sem_escrita_upd on public.eixo_retorno as restrictive for update to authenticated using (false) with check (false);
+drop policy if exists leitor_sem_escrita_del on public.eixo_retorno;
+create policy leitor_sem_escrita_del on public.eixo_retorno as restrictive for delete to authenticated
+  using (projeto_id in (select public.pode_escrever_projeto_ids()));
+
+-- Troca TODOS os retornos da concessão pela lista (lista vazia apaga todos). Cada item de `p_trechos`: {"rodovia": "...", "km_inicial": n, "km_final": n,
+-- "limite_m": n (opcional, de 30 a 100, padrão 45), "observacao": "..." (opcional, até 200 caracteres)}. Só o administrador do cliente, na concessão do
+-- cliente e com escrita (42501); justificativa de 5 a 500 caracteres (22023, 22001). Lote malformado recusa tudo (23514, itens no `detail`): item que não é
+-- objeto, campo ausente ou fora do tipo, km final menor ou igual ao inicial, limite fora de 30 a 100, rodovia que não existe nos marcos da concessão, dois itens
+-- com a mesma rodovia e km inicial. `p_gravar` falso (padrão) só confere e devolve as contagens. Gravar deixa em `auditoria` o resumo (total e hash da lista),
+-- nunca a lista.
+create or replace function public.cadastro_retornos_gravar(
+  p_projeto uuid, p_trechos jsonb, p_justificativa text, p_gravar boolean default false)
+returns jsonb
+language plpgsql security definer
+set search_path to 'public', 'extensions'
+as $$
+#variable_conflict use_column
+declare
+  v_just text := nullif(btrim(coalesce(p_justificativa, ''), E' \t\r\n'), '');
+  v_tenant uuid;
+  v_erros jsonb;
+  v_n integer;
+  v_total integer;
+  v_antes integer;
+begin
+  if not (select public.is_tenant_admin()) then
+    raise exception 'Sem permissão para os retornos da concessão.' using errcode = '42501';
+  end if;
+  select p.tenant_id into v_tenant
+    from public.projeto p
+   where p.id = p_projeto and p.tenant_id = (select public.current_tenant_id())
+     and p.id in (select public.user_project_ids())
+     and p.id in (select public.pode_escrever_projeto_ids());
+  if v_tenant is null then
+    raise exception 'Concessão fora do seu cliente ou sem permissão de escrita.' using errcode = '42501';
+  end if;
+  if v_just is null or char_length(v_just) < 5 then
+    raise exception 'A justificativa é obrigatória (mínimo de 5 caracteres).' using errcode = '22023';
+  end if;
+  if char_length(v_just) > 500 then
+    raise exception 'A justificativa passa de 500 caracteres.' using errcode = '22001';
+  end if;
+  if p_trechos is null or jsonb_typeof(p_trechos) <> 'array' then
+    raise exception 'Informe a lista de retornos (vazia para apagar todos).' using errcode = '22023';
+  end if;
+  if jsonb_array_length(p_trechos) > 2000 then
+    raise exception 'A lista passa de 2000 retornos.' using errcode = '22023';
+  end if;
+
+  with l as (select o.ord::integer as indice, o.v from jsonb_array_elements(p_trechos) with ordinality o(v, ord)),
+  p as (
+    select l.indice, jsonb_typeof(l.v) = 'object' as objeto,
+           case when jsonb_typeof(l.v -> 'rodovia') = 'string' then btrim(l.v ->> 'rodovia') end as rodovia,
+           case when jsonb_typeof(l.v -> 'km_inicial') = 'number' then (l.v ->> 'km_inicial')::numeric end as ki,
+           case when jsonb_typeof(l.v -> 'km_final') = 'number' then (l.v ->> 'km_final')::numeric end as kf,
+           (l.v ? 'limite_m') as tem_lim,
+           case when jsonb_typeof(l.v -> 'limite_m') = 'number' then (l.v ->> 'limite_m')::numeric end as lim,
+           (l.v ? 'observacao' and jsonb_typeof(l.v -> 'observacao') <> 'null') as tem_obs,
+           l.v -> 'observacao' as obs
+      from l),
+  x as (
+    select indice, 'item não é um objeto' as motivo from p where not objeto
+    union all select indice, 'rodovia ausente ou vazia' from p where objeto and coalesce(rodovia, '') = ''
+    union all select indice, 'rodovia não existe nos marcos da concessão' from p
+     where rodovia <> '' and not exists (select 1 from public.malha_marco m where m.projeto_id = p_projeto and m.rodovia = p.rodovia)
+    union all select indice, 'km_inicial ausente, não numérico ou fora da faixa' from p where objeto and (ki is null or ki not between 0 and 9999999)
+    union all select indice, 'km_final ausente, não numérico ou fora da faixa' from p where objeto and (kf is null or kf not between 0 and 9999999)
+    union all select indice, 'km_final tem de ser maior que km_inicial' from p where ki is not null and kf is not null and kf <= ki
+    union all select indice, 'limite_m tem de ser um número de 30 a 100' from p where tem_lim and (lim is null or lim not between 30 and 100)
+    union all select indice, 'observacao tem de ser texto de até 200 caracteres' from p
+     where tem_obs and (jsonb_typeof(obs) <> 'string' or char_length(obs #>> '{}') > 200)
+    union all select indice, 'mesma rodovia e km_inicial de outro item' from p
+     where rodovia <> '' and ki is not null and exists (select 1 from p q where q.rodovia = p.rodovia and q.ki = p.ki and q.indice <> p.indice))
+  select coalesce(jsonb_agg(jsonb_build_object('indice', x.indice, 'motivo', x.motivo) order by x.indice, x.motivo), '[]'::jsonb)
+    into v_erros from x;
+
+  if jsonb_array_length(v_erros) > 0 then
+    v_n := jsonb_array_length(v_erros);
+    raise exception 'Retornos inválidos; nada foi gravado. %',
+      (select string_agg(format('item %s: %s', t.x ->> 'indice', t.x ->> 'motivo'), '; ')
+         from (select x from jsonb_array_elements(v_erros) x limit 10) t)
+      || case when v_n > 10 then format(' (e mais %s)', v_n - 10) else '' end
+      using errcode = '23514', detail = (select coalesce(jsonb_agg(t.x), '[]'::jsonb) from (select x from jsonb_array_elements(v_erros) x limit 200) t)::text;
+  end if;
+
+  v_total := jsonb_array_length(p_trechos);
+  select count(*) into v_antes from public.eixo_retorno where projeto_id = p_projeto;
+  if not coalesce(p_gravar, false) then
+    return jsonb_build_object('total', v_total, 'gravados', 0, 'substituidos', v_antes);
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended('eixo_retorno:' || p_projeto::text, 0));
+  delete from public.eixo_retorno where projeto_id = p_projeto;
+  insert into public.eixo_retorno (tenant_id, projeto_id, rodovia, km_inicial, km_final, limite_m, observacao, criado_por)
+  select v_tenant, p_projeto, btrim(o.v ->> 'rodovia'), (o.v ->> 'km_inicial')::numeric, (o.v ->> 'km_final')::numeric,
+         coalesce((o.v ->> 'limite_m')::numeric, 45), nullif(btrim(o.v ->> 'observacao'), ''), auth.uid()
+    from jsonb_array_elements(p_trechos) o(v);
+
+  insert into public.auditoria (tenant_id, project_id, user_id, acao, entidade_tipo, entidade_id, antes, depois)
+  values (v_tenant, p_projeto, auth.uid(), 'EVENTO', 'eixo_retorno', p_projeto,
+          jsonb_build_object('retornos_anteriores', v_antes),
+          jsonb_build_object('evento', 'retornos_gravados', 'justificativa', v_just, 'total', v_total,
+                             'hash_lista', encode(sha256(convert_to(p_trechos::text, 'UTF8')), 'hex')));
+
+  return jsonb_build_object('total', v_total, 'gravados', v_total, 'substituidos', v_antes);
+end;
+$$;
+
+revoke all on function public.cadastro_retornos_gravar(uuid, jsonb, text, boolean) from public, anon;
+grant execute on function public.cadastro_retornos_gravar(uuid, jsonb, text, boolean) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 5. Topografia: limite maior dentro do retorno
+-- ---------------------------------------------------------------------------
+
+-- Igual à 0207, com uma coluna a mais na saída: `limite_aplicado_m`, o limite que valeu para o ponto. É o `p_limite_m` (padrão 30 m) ou, se o km da concessão do ponto
+-- cai dentro de um retorno da rodovia, o maior limite entre os dois. A frase de recusa cita o limite aplicado e, em retorno, diz "dentro de retorno".
+-- Mudou a lista de colunas de saída, então a função é apagada e criada de novo (só `conferir` e `gravar` a chamam, por nome de coluna).
+drop function if exists public.fn_topografia_avaliar(uuid, text, text, jsonb, integer, text, numeric);
+create function public.fn_topografia_avaliar(
+  p_projeto uuid, p_rodovia text, p_uf text, p_pontos jsonb, p_fuso integer, p_hemisferio text, p_limite_m numeric)
+returns table (indice integer, cota numeric, ponto geometry, km_conc numeric, trecho_snv text, km_snv numeric,
+               distancia_m numeric, aceito boolean, motivo text, limite_aplicado_m numeric)
+language plpgsql stable security invoker
+set search_path to 'public', 'extensions'
+as $$
+#variable_conflict use_column
+declare
+  v_hem text := upper(btrim(coalesce(p_hemisferio, '')));
+  v_srid integer;
+  v_erros jsonb;
+  v_n integer;
+begin
+  if v_hem not in ('S', 'N') then
+    raise exception 'Hemisfério inválido (use S ou N).' using errcode = '22023';
+  end if;
+  if p_fuso is null or (v_hem = 'S' and p_fuso not between 18 and 25) or (v_hem = 'N' and p_fuso not between 18 and 22) then
+    raise exception 'Fuso UTM inválido para o hemisfério %.', v_hem using errcode = '22023';
+  end if;
+  if p_limite_m is null or p_limite_m <= 0 or p_limite_m > 1000 then
+    raise exception 'O limite de distância ao eixo deve ficar entre 0 e 1000 m.' using errcode = '22023';
+  end if;
+  if p_pontos is null or jsonb_typeof(p_pontos) <> 'array' or jsonb_array_length(p_pontos) = 0 then
+    raise exception 'Informe ao menos um ponto.' using errcode = '22023';
+  end if;
+  if jsonb_array_length(p_pontos) > 100000 then
+    raise exception 'O lote passa de 100000 pontos.' using errcode = '22023';
+  end if;
+  v_srid := case v_hem when 'S' then 31960 + p_fuso else 31954 + p_fuso end;
+
+  with l as (select o.ord::integer as indice, o.v from jsonb_array_elements(p_pontos) with ordinality o(v, ord)),
+  p as (
+    select l.indice, jsonb_typeof(l.v) = 'object' as objeto,
+           case when jsonb_typeof(l.v -> 'n') = 'number' then (l.v ->> 'n')::numeric end as n,
+           case when jsonb_typeof(l.v -> 'e') = 'number' then (l.v ->> 'e')::numeric end as e,
+           case when jsonb_typeof(l.v -> 'cota') = 'number' then (l.v ->> 'cota')::numeric end as cota
+      from l),
+  x as (
+    select indice, 'item não é um objeto' as motivo from p where not objeto
+    union all
+    select indice, 'n (norte) ausente ou não numérico' from p where objeto and n is null
+    union all
+    select indice, 'e (leste) ausente ou não numérico' from p where objeto and e is null
+    union all
+    select indice, 'cota ausente ou não numérica' from p where objeto and cota is null
+    union all
+    select indice, 'n (norte) fora da faixa UTM' from p
+     where n is not null and not (case v_hem when 'S' then n between 6000000 and 10000000 else n between 0 and 1200000 end)
+    union all
+    select indice, 'e (leste) fora da faixa UTM' from p where e is not null and e not between 100000 and 900000
+    union all
+    select indice, 'cota fora do limite' from p where cota is not null and abs(cota) > 99999.999)
+  select coalesce(jsonb_agg(jsonb_build_object('indice', x.indice, 'motivo', x.motivo) order by x.indice, x.motivo), '[]'::jsonb)
+    into v_erros from x;
+
+  if jsonb_array_length(v_erros) > 0 then
+    v_n := jsonb_array_length(v_erros);
+    raise exception 'Pontos inválidos; nada foi gravado. %',
+      (select string_agg(format('ponto %s: %s', t.x ->> 'indice', t.x ->> 'motivo'), '; ')
+         from (select x from jsonb_array_elements(v_erros) x limit 10) t)
+      || case when v_n > 10 then format(' (e mais %s)', v_n - 10) else '' end
+      using errcode = '23514', detail = (select coalesce(jsonb_agg(t.x), '[]'::jsonb) from (select x from jsonb_array_elements(v_erros) x limit 200) t)::text;
+  end if;
+
+  return query
+  with l as (select o.ord::integer as indice, o.v from jsonb_array_elements(p_pontos) with ordinality o(v, ord)),
+  p as (
+    select l.indice, round((l.v ->> 'cota')::numeric, 3) as cota,
+           ST_Transform(ST_SetSRID(ST_MakePoint(((l.v ->> 'e')::numeric)::float8, ((l.v ->> 'n')::numeric)::float8), v_srid), 4326) as pt
+      from l),
+  r as (
+    select p.indice, p.cota, p.pt, k.km as km_conc, k.distancia_m as dist
+      from p left join lateral public.fn_topografia_km_por_ponto(p_projeto, p_rodovia, p_uf, p.pt) k on true),
+  s as (
+    select r.*, z.trecho_snv as trecho, z.km_snv as kms, rt.lim as lim_retorno
+      from r
+      left join lateral public.fn_topografia_km_snv(p_projeto, p_rodovia, r.km_conc) z on r.km_conc is not null
+      left join lateral (
+        select max(q.limite_m) as lim from public.eixo_retorno q
+         where q.projeto_id = p_projeto and q.rodovia = p_rodovia
+           and q.km_inicial <= r.km_conc and q.km_final >= r.km_conc) rt on r.km_conc is not null),
+  t as (
+    select s.*, greatest(p_limite_m, coalesce(s.lim_retorno, 0)) as lim,
+           case when s.km_conc is null then 'fora da malha: nenhum trecho de marcos da rodovia a menos de 1000 m'
+                when s.dist > greatest(p_limite_m, coalesce(s.lim_retorno, 0))
+                  then format('a %s m do eixo (limite %s m%s)', round(s.dist::numeric, 1), trim_scale(greatest(p_limite_m, coalesce(s.lim_retorno, 0))),
+                              case when s.lim_retorno > p_limite_m then ', dentro de retorno' else '' end)
+                when s.kms is null then 'sem km SNV neste ponto (marco sem trecho SNV)' end as m0
+      from s)
+  select t.indice, t.cota, t.pt, t.km_conc, t.trecho, t.kms, round(t.dist::numeric, 1), (t.m0 is null), t.m0, t.lim
+    from t
+   order by t.indice;
+end;
+$$;
+
+revoke all on function public.fn_topografia_avaliar(uuid, text, text, jsonb, integer, text, numeric) from public, anon, authenticated;
+
+-- Igual à 0207, com duas trocas: a linha do perfil guarda em `limite_m` o limite que valeu para o ponto escolhido (sem isso, um ponto aceito a 40 m dentro do
+-- retorno viraria `desatualizado` no primeiro recálculo, que compara com `limite_m`), e o resumo ganha `em_retorno` (aceitos com limite aplicado maior que
+-- `p_limite_m`), no retorno e em `auditoria`. Mesma assinatura e mesmos acessos.
+create or replace function public.cadastro_topografia_gravar(
+  p_projeto_id uuid, p_eixo_id uuid, p_pontos jsonb, p_fuso integer, p_hemisferio text, p_justificativa text,
+  p_fonte_ref text, p_datum_vertical text, p_dt_levantamento date, p_limite_m numeric default 30)
+returns jsonb
+language plpgsql security definer
+set search_path to 'public', 'extensions'
+as $$
+declare
+  v_c record;
+  v_just text := nullif(btrim(coalesce(p_justificativa, ''), E' \t\r\n'), '');
+  v_ref text := nullif(btrim(coalesce(p_fonte_ref, ''), E' \t\r\n'), '');
+  v_datum text := nullif(btrim(coalesce(p_datum_vertical, ''), E' \t\r\n'), '');
+  v_antes integer;
+  v_total integer;
+  v_aceitos integer;
+  v_grav integer;
+  v_mediados integer;
+  v_emmedia integer;
+  v_emretorno integer;
+  v_lista jsonb;
+  v_rec integer;
+begin
+  select * into v_c from public.fn_topografia_contexto(p_projeto_id, p_eixo_id, true);
+  if v_just is null or char_length(v_just) < 5 then
+    raise exception 'A justificativa é obrigatória (mínimo de 5 caracteres).' using errcode = '22023';
+  end if;
+  if char_length(v_just) > 500 then
+    raise exception 'A justificativa passa de 500 caracteres.' using errcode = '22001';
+  end if;
+  if v_ref is null or char_length(v_ref) > 200 then
+    raise exception 'Informe a referência do arquivo (nome e hash, até 200 caracteres).' using errcode = '22023';
+  end if;
+  if char_length(coalesce(v_datum, '')) > 60 then
+    raise exception 'O datum vertical passa de 60 caracteres.' using errcode = '22023';
+  end if;
+  if p_dt_levantamento is not null and p_dt_levantamento > current_date then
+    raise exception 'A data do levantamento está no futuro.' using errcode = '22023';
+  end if;
+
+  -- mesma trava da recarga do perfil: a gravação e o recálculo do km não correm juntos no mesmo eixo
+  perform pg_advisory_xact_lock(hashtextextended('perfil:' || p_eixo_id::text, 0));
+
+  select count(*) into v_antes from public.eixo_perfil where eixo_id = p_eixo_id and fonte = 'topografia';
+  delete from public.eixo_perfil where eixo_id = p_eixo_id and fonte = 'topografia';
+
+  with a as materialized (
+    select * from public.fn_topografia_avaliar(v_c.projeto_id, v_c.rodovia, v_c.uf, p_pontos, p_fuso, p_hemisferio, p_limite_m)),
+  ins as (
+    insert into public.eixo_perfil (tenant_id, projeto_id, eixo_id, trecho_snv, km, cota_m, fonte, fonte_ref, dt_levantamento,
+                                    datum_vertical, ponto, limite_m)
+    select v_c.tenant_id, v_c.projeto_id, p_eixo_id, a.trecho_snv, a.km_snv, round(avg(a.cota), 3), 'topografia', v_ref,
+           p_dt_levantamento, v_datum, (array_agg(a.ponto order by a.distancia_m, a.indice))[1],
+           (array_agg(a.limite_aplicado_m order by a.distancia_m, a.indice))[1]
+      from a where a.aceito
+     group by a.trecho_snv, a.km_snv
+    returning 1)
+  select (select count(*) from a), (select count(*) from a where a.aceito), (select count(*) from ins),
+         (select count(*) from (select 1 from a where a.aceito group by a.trecho_snv, a.km_snv having count(*) > 1) z),
+         (select coalesce(sum(c), 0) from (select count(*) as c from a where a.aceito group by a.trecho_snv, a.km_snv having count(*) > 1) z),
+         (select count(*) from a where a.aceito and a.limite_aplicado_m > p_limite_m),
+         (select coalesce(jsonb_agg(jsonb_build_object('indice', r.indice, 'motivo', r.motivo, 'distancia_m', r.distancia_m)
+                                    order by r.indice), '[]'::jsonb)
+            from (select a.indice, a.motivo, a.distancia_m from a where not a.aceito order by a.indice limit 1000) r)
+    into v_total, v_aceitos, v_grav, v_mediados, v_emmedia, v_emretorno, v_lista;
+  v_rec := v_total - v_aceitos;
+
+  if v_aceitos = 0 then
+    raise exception 'Nenhum ponto foi aceito; nada foi gravado. %',
+      (select string_agg(format('ponto %s: %s', t.x ->> 'indice', t.x ->> 'motivo'), '; ')
+         from (select x from jsonb_array_elements(v_lista) x limit 5) t)
+      using errcode = '23514', detail = (select coalesce(jsonb_agg(t.x), '[]'::jsonb) from (select x from jsonb_array_elements(v_lista) x limit 200) t)::text;
+  end if;
+
+  insert into public.auditoria (tenant_id, project_id, user_id, acao, entidade_tipo, entidade_id, antes, depois)
+  values (v_c.tenant_id, v_c.projeto_id, auth.uid(), 'EVENTO', 'eixo_perfil', p_eixo_id,
+          jsonb_build_object('pontos_topografia_anteriores', v_antes),
+          jsonb_build_object('evento', 'topografia_gravada', 'justificativa', v_just, 'fonte_ref', v_ref,
+                             'hash_pontos', encode(sha256(convert_to(p_pontos::text, 'UTF8')), 'hex'),
+                             'total', v_total, 'aceitos', v_aceitos, 'gravados', v_grav, 'recusados', v_rec,
+                             'mediados', v_mediados, 'pontos_em_media', v_emmedia, 'em_retorno', v_emretorno, 'limite_m', p_limite_m,
+                             'fuso', p_fuso, 'hemisferio', upper(btrim(p_hemisferio)), 'datum_vertical', v_datum,
+                             'dt_levantamento', p_dt_levantamento));
+
+  return jsonb_build_object('total', v_total, 'aceitos', v_aceitos, 'gravados', v_grav, 'recusados', v_rec,
+                            'mediados', v_mediados, 'pontos_em_media', v_emmedia, 'em_retorno', v_emretorno, 'substituidos', v_antes,
+                            'recusados_lista', v_lista, 'recusados_lista_cortada', v_rec > jsonb_array_length(v_lista));
+end;
+$$;
+
+revoke all on function public.cadastro_topografia_gravar(uuid, uuid, jsonb, integer, text, text, text, text, date, numeric) from public, anon;
+grant execute on function public.cadastro_topografia_gravar(uuid, uuid, jsonb, integer, text, text, text, text, date, numeric) to authenticated;
