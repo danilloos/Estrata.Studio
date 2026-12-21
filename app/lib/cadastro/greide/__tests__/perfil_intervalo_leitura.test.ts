@@ -90,9 +90,20 @@ describe("listarMarcosDoEixo", () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.marcos).toHaveLength(1500);
-    expect(r.marcos[0]).toEqual({ kmConc: 0, kmSnv: 0.5, trechoSnv: "T1" });
-    expect(r.marcos[1]).toEqual({ kmConc: 1, kmSnv: null, trechoSnv: null });
+    expect(r.marcos[0]).toMatchObject({ kmConc: 0, kmSnv: 0.5, trechoSnv: "T1" });
+    expect(r.marcos[1]).toMatchObject({ kmConc: 1, kmSnv: null, trechoSnv: null });
     expect(h.paginas.length).toBeGreaterThanOrEqual(2);
+  });
+  it("traz a zona e o trecho homogêneo de cada marco (vazio vira nulo)", async () => {
+    h.marcos = [
+      { km: "0", km_snv: 1, trecho_snv: "T1", zona: "Rural", th: " TH-01 " },
+      { km: "0.02", km_snv: 1.02, trecho_snv: "T1", zona: "", th: null },
+    ];
+    const r = await listarMarcosDoEixo(PROJETO, "BR-999", "BA");
+    expect(r.ok && r.marcos).toEqual([
+      { kmConc: 0, kmSnv: 1, trechoSnv: "T1", zona: "Rural", th: "TH-01" },
+      { kmConc: 0.02, kmSnv: 1.02, trechoSnv: "T1", zona: null, th: null },
+    ]);
   });
   it("falha de leitura: não ok", async () => {
     h.marcosErro = { message: "x" };

@@ -3,10 +3,19 @@ import { listProjetosOptions } from "@/lib/admin/queries";
 import { autorizar, podeAdministrar } from "@/lib/auth";
 import { escolherConcessao } from "@/lib/cadastro/concessao";
 import { listarEixos, viradaVigenteEm } from "@/lib/cadastro/eixo/queries";
-import { formatDate } from "@/lib/domain/format";
+import { formatDate, formatDecimalAte } from "@/lib/domain/format";
 import { carregarIntervaloPerfil, listarMarcosDoEixo, listarTrechosDoEixo } from "@/lib/cadastro/greide/queries";
 import { TIPO_EIXO_ROTULO, TIPOS_EIXO_PRINCIPAL } from "@/lib/cadastro/status";
-import { coberturaPorTrecho, limitesDaCobertura, validarIntervalo } from "@/lib/domain/cadastro/perfil_intervalo";
+import {
+  coberturaPorTrecho,
+  faixasZonaTh,
+  intervaloDoTh,
+  limitesDaCobertura,
+  opcoesTh,
+  validarIntervalo,
+  zonaThNoIntervalo,
+  zonasPresentes,
+} from "@/lib/domain/cadastro/perfil_intervalo";
 import { CadastroAbas } from "@/components/cadastro/CadastroAbas";
 import { PerfilFiltros } from "@/components/cadastro/PerfilFiltros";
 import { PerfilRodovia } from "@/components/cadastro/PerfilRodovia";
@@ -18,13 +27,14 @@ import { ErrorState } from "@/components/ui/ErrorState";
  * (km da concessão). É a tela da aba do Cadastro Rodoviário e do item do menu lateral (a mesma). Todos os usuários da
  * concessão veem; só quem administra o cliente edita (`podeAdministrar`, a mesma função da action).
  *
- * O filtro (`eixo`, `de`, `ate`) vai no URL. Sem filtro, abre nos primeiros 10 km; no máximo 30 km por consulta. Lê só os
- * trechos SNV que o intervalo toca.
+ * O filtro (`eixo`, `de`, `ate`, `zona`, `th`) vai no URL. Sem filtro, abre nos primeiros 10 km; no máximo 30 km por consulta.
+ * Zona e trecho homogêneo vêm dos atributos dos marcos; `th` sem km abre na faixa do trecho homogêneo, e valor que não existe
+ * é ignorado. Lê só os trechos SNV que o intervalo toca.
  */
 export default async function PerfilPagina({
   searchParams,
 }: {
-  searchParams: Promise<{ concessao?: string; eixo?: string; de?: string; ate?: string }>;
+  searchParams: Promise<{ concessao?: string; eixo?: string; de?: string; ate?: string; zona?: string; th?: string }>;
 }) {
   const params = await searchParams;
   const ctx = await autorizar();
@@ -39,7 +49,16 @@ export default async function PerfilPagina({
   const trechosOk = trechos?.ok && trechos.trechos.length > 0 ? trechos.trechos : null;
   const marcos = eixo && concessao && trechosOk ? await listarMarcosDoEixo(concessao.id, eixo.rodovia, eixo.uf) : null;
   const limites = marcos?.ok && trechosOk ? limitesDaCobertura(coberturaPorTrecho(marcos.marcos, trechosOk.map((t) => t.trecho_snv))) : null;
-  const filtro = limites ? validarIntervalo(params.de, params.ate, limites) : null;
+  const faixas = marcos?.ok ? faixasZonaTh(marcos.marcos) : [];
+  const zonas = zonasPresentes(faixas);
+  const ths = opcoesTh(faixas);
+  const zonaSel = params.zona && zonas.includes(params.zona) ? params.zona : "";
+  const thEscolhido = ths.find((t) => t.codigo === params.th && (zonaSel === "" || t.zona === zonaSel));
+  const semKm = (params.de ?? "").trim() === "" && (params.ate ?? "").trim() === "";
+  const doTh = thEscolhido && semKm ? intervaloDoTh(thEscolhido) : null;
+  const deTexto = doTh ? formatDecimalAte(doTh.de, 3) : params.de;
+  const ateTexto = doTh ? formatDecimalAte(doTh.ate, 3) : params.ate;
+  const filtro = limites ? validarIntervalo(deTexto, ateTexto, limites) : null;
   const leitura =
     eixo && trechosOk && marcos?.ok && filtro?.ok ? await carregarIntervaloPerfil(eixo.id, trechosOk, marcos.marcos, filtro.de, filtro.ate) : null;
 
@@ -123,13 +142,20 @@ export default async function PerfilPagina({
         ) : (
           <>
             <PerfilFiltros
+              key={`${eixo.id}-${deTexto}-${ateTexto}-${zonaSel}-${thEscolhido?.codigo ?? ""}`}
               concessaoId={concessao.id}
               eixos={principais}
               eixoId={eixo.id}
-              de={filtro.ok ? { valor: filtro.de, texto: filtro.padrao ? undefined : params.de } : { texto: params.de }}
-              ate={filtro.ok ? { valor: filtro.ate, texto: filtro.padrao ? undefined : params.ate } : { texto: params.ate }}
+              de={filtro.ok ? { valor: filtro.de, texto: filtro.padrao ? undefined : deTexto } : { texto: deTexto }}
+              ate={filtro.ok ? { valor: filtro.ate, texto: filtro.padrao ? undefined : ateTexto } : { texto: ateTexto }}
               erro={filtro.ok ? null : filtro.erro}
               trechosSnv={leitura?.ok ? leitura.dados.trechos.map((t) => t.trecho) : undefined}
+              zonas={zonas}
+              ths={ths}
+              zonaSel={zonaSel}
+              thSel={thEscolhido?.codigo ?? ""}
+              zonasNoIntervalo={filtro.ok ? zonaThNoIntervalo(faixas, filtro.de, filtro.ate).zonas : undefined}
+              thsNoIntervalo={filtro.ok ? zonaThNoIntervalo(faixas, filtro.de, filtro.ate).ths : undefined}
             />
             {!filtro.ok ? null : !leitura || !leitura.ok ? (
               <div className="rounded-card bg-paper elev-lattice">

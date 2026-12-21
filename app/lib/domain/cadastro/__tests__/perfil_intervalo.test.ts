@@ -6,6 +6,11 @@ import {
   conversorSnvParaMarco,
   coberturaPorTrecho,
   faixasCorteAterro,
+  faixasZonaTh,
+  intervaloDoTh,
+  opcoesTh,
+  zonaThNoIntervalo,
+  zonasPresentes,
   lerDiferenca,
   lerKm,
   limitesDaCobertura,
@@ -225,5 +230,60 @@ describe("posicionarRotulos", () => {
 describe("passosDoEixoMinimo", () => {
   it("garante o mínimo de marcas quando o passo redondo deixaria só uma", () => {
     expect(passosDoEixoMinimo(423.85, 429.35, 2, 3).length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("zona e trecho homogêneo (faixas contínuas de marcos)", () => {
+  const m = (kmConc: number, zona: string | null, th: string | null) => ({ kmConc, kmSnv: kmConc, trechoSnv: "T", zona, th });
+  // Marcos inventados: Rural/TH-01 de 0 a 0,04; Urbana/TH-02 de 0,06 a 0,08; Rural/TH-03 de 0,1 a 0,12; sem valor em 0,14.
+  const MARCOS = [
+    m(0.08, "Urbana", "TH-02"),
+    m(0, "Rural", "TH-01"),
+    m(0.02, "Rural", "TH-01"),
+    m(0.04, "Rural", "TH-01"),
+    m(0.06, "Urbana", "TH-02"),
+    m(0.1, "Rural", "TH-03"),
+    m(0.12, "Rural", "TH-03"),
+    m(0.14, null, ""),
+  ];
+
+  it("uma faixa nova começa quando a zona ou o TH muda; valor vazio forma a própria faixa", () => {
+    expect(faixasZonaTh(MARCOS)).toEqual([
+      { zona: "Rural", th: "TH-01", kmIni: 0, kmFim: 0.04 },
+      { zona: "Urbana", th: "TH-02", kmIni: 0.06, kmFim: 0.08 },
+      { zona: "Rural", th: "TH-03", kmIni: 0.1, kmFim: 0.12 },
+      { zona: null, th: null, kmIni: 0.14, kmFim: 0.14 },
+    ]);
+  });
+  it("marcos sem zona nem TH não geram opção", () => {
+    const sem = [m(0, null, null), m(0.02, null, null)];
+    expect(opcoesTh(faixasZonaTh(sem))).toEqual([]);
+    expect(zonasPresentes(faixasZonaTh(sem))).toEqual([]);
+  });
+  it("opções de TH: código, faixa de km e zona; a mesma zona repetida aparece uma vez", () => {
+    const f = faixasZonaTh(MARCOS);
+    expect(opcoesTh(f)).toEqual([
+      { codigo: "TH-01", zona: "Rural", kmIni: 0, kmFim: 0.04 },
+      { codigo: "TH-02", zona: "Urbana", kmIni: 0.06, kmFim: 0.08 },
+      { codigo: "TH-03", zona: "Rural", kmIni: 0.1, kmFim: 0.12 },
+    ]);
+    expect(zonasPresentes(f)).toEqual(["Rural", "Urbana"]);
+  });
+  it("o mesmo código em duas faixas vira uma opção só, do menor ao maior km", () => {
+    const f = faixasZonaTh([m(1, "Rural", "TH-09"), m(2, "Urbana", "TH-10"), m(3, "Rural", "TH-09")]);
+    expect(opcoesTh(f)).toEqual([
+      { codigo: "TH-09", zona: "Rural", kmIni: 1, kmFim: 3 },
+      { codigo: "TH-10", zona: "Urbana", kmIni: 2, kmFim: 2 },
+    ]);
+  });
+  it("intervaloDoTh: o TH inteiro; TH maior que o limite, só os primeiros 30 km", () => {
+    expect(intervaloDoTh({ codigo: "TH-01", zona: "Rural", kmIni: 5, kmFim: 12 })).toEqual({ de: 5, ate: 12, cortado: false });
+    expect(intervaloDoTh({ codigo: "TH-01", zona: "Rural", kmIni: 5, kmFim: 50 })).toEqual({ de: 5, ate: 35, cortado: true });
+  });
+  it("zonaThNoIntervalo: zonas e TH das faixas que o intervalo toca, na ordem do km, sem repetir", () => {
+    const f = faixasZonaTh(MARCOS);
+    expect(zonaThNoIntervalo(f, 0, 0.05)).toEqual({ zonas: ["Rural"], ths: ["TH-01"] });
+    expect(zonaThNoIntervalo(f, 0.03, 0.11)).toEqual({ zonas: ["Rural", "Urbana"], ths: ["TH-01", "TH-02", "TH-03"] });
+    expect(zonaThNoIntervalo(f, 0.13, 0.14)).toEqual({ zonas: [], ths: [] });
   });
 });

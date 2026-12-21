@@ -97,6 +97,75 @@ export function limitesDaCobertura(cobertura: readonly TrechoCobertura[]): Limit
 
 const mm = (v: number): number => Math.round(v * 1000) / 1000;
 
+// ---------------------------------------------------------------------------
+// Zona e trecho homogêneo (atributos dos marcos)
+// ---------------------------------------------------------------------------
+
+/** Marco com a zona (Rural, Urbana) e o trecho homogêneo (TH) gravados nos atributos; vazio = não informado. */
+export type MarcoPerfil = MarcoSnv & { zona?: string | null; th?: string | null };
+
+/** Faixa contínua de marcos com a mesma zona e o mesmo TH. Valor vazio fica `null` e forma a própria faixa. */
+export interface FaixaZonaTh {
+  zona: string | null;
+  th: string | null;
+  kmIni: number;
+  kmFim: number;
+}
+
+export interface OpcaoTh {
+  codigo: string;
+  zona: string | null;
+  kmIni: number;
+  kmFim: number;
+}
+
+const textoOuNulo = (v: string | null | undefined): string | null => (v && v.trim() !== "" ? v.trim() : null);
+
+/** Faixas de zona e TH ao longo da rodovia, em ordem de km: uma faixa nova começa quando a zona ou o TH muda. */
+export function faixasZonaTh(marcos: readonly MarcoPerfil[]): FaixaZonaTh[] {
+  const out: FaixaZonaTh[] = [];
+  for (const m of [...marcos].sort((a, b) => a.kmConc - b.kmConc)) {
+    const zona = textoOuNulo(m.zona);
+    const th = textoOuNulo(m.th);
+    const ult = out[out.length - 1];
+    if (ult && ult.zona === zona && ult.th === th) ult.kmFim = m.kmConc;
+    else out.push({ zona, th, kmIni: m.kmConc, kmFim: m.kmConc });
+  }
+  return out;
+}
+
+/** Um TH por código, do menor ao maior km das faixas dele; a zona é a da primeira faixa. Faixa sem TH não vira opção. */
+export function opcoesTh(faixas: readonly FaixaZonaTh[]): OpcaoTh[] {
+  const out: OpcaoTh[] = [];
+  for (const f of faixas) {
+    if (f.th === null) continue;
+    const o = out.find((x) => x.codigo === f.th);
+    if (o) {
+      o.kmIni = Math.min(o.kmIni, f.kmIni);
+      o.kmFim = Math.max(o.kmFim, f.kmFim);
+    } else out.push({ codigo: f.th, zona: f.zona, kmIni: f.kmIni, kmFim: f.kmFim });
+  }
+  return out;
+}
+
+/** Zonas que existem nas faixas, em ordem alfabética. */
+export function zonasPresentes(faixas: readonly FaixaZonaTh[]): string[] {
+  return [...new Set(faixas.map((f) => f.zona).filter((z): z is string => z !== null))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+}
+
+/** Intervalo que um TH preenche nos filtros; maior que o limite da consulta, só os primeiros km (`cortado`). */
+export function intervaloDoTh(o: OpcaoTh): { de: number; ate: number; cortado: boolean } {
+  const cortado = o.kmFim - o.kmIni > LIMITE_KM_CONSULTA + 1e-9;
+  return { de: o.kmIni, ate: cortado ? mm(o.kmIni + LIMITE_KM_CONSULTA) : o.kmFim, cortado };
+}
+
+/** Zonas e TH das faixas que o intervalo [de, ate] toca, na ordem do km e sem repetir. */
+export function zonaThNoIntervalo(faixas: readonly FaixaZonaTh[], de: number, ate: number): { zonas: string[]; ths: string[] } {
+  const tocadas = faixas.filter((f) => f.kmFim >= de - 1e-9 && f.kmIni <= ate + 1e-9);
+  const unicos = (v: (string | null)[]) => [...new Set(v.filter((x): x is string => x !== null))];
+  return { zonas: unicos(tocadas.map((f) => f.zona)), ths: unicos(tocadas.map((f) => f.th)) };
+}
+
 /**
  * Conversor km SNV -> km do marco de um trecho, pronto para muitos pontos (a lista de marcos é lida uma vez). Mesma regra de
  * `kmConcDeKmSnv`: interpolação entre marcos vizinhos do mesmo trecho; km SNV repetido (ponta de trecho) vale o menor km de

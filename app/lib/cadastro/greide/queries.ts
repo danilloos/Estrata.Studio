@@ -2,7 +2,13 @@ import "server-only";
 import { createServerClient } from "@/lib/supabase-server";
 import { logger } from "@/lib/logger";
 import { CENARIOS_GREIDE } from "@/lib/cadastro/status";
-import { coberturaPorTrecho, montarIntervalo, type DadosIntervalo, type EntradaTrecho } from "@/lib/domain/cadastro/perfil_intervalo";
+import {
+  coberturaPorTrecho,
+  montarIntervalo,
+  type DadosIntervalo,
+  type EntradaTrecho,
+  type MarcoPerfil,
+} from "@/lib/domain/cadastro/perfil_intervalo";
 import type { MarcoSnv } from "@/lib/domain/cadastro/km";
 import type { DadosTrecho, FonteTerreno, MarcoFora, ObraDoTrecho, PivLinha, PontoGreide, PontoTerreno, TrechoSnv } from "./schema";
 
@@ -130,19 +136,19 @@ export async function listarPivs(eixoId: string): Promise<ListaPivs> {
 
 const PAGINA_MARCOS = 1000;
 
-export type ListaMarcos = { ok: true; marcos: MarcoSnv[] } | { ok: false };
+export type ListaMarcos = { ok: true; marcos: MarcoPerfil[] } | { ok: false };
 
 /**
- * Marcos da rodovia e UF do eixo (km da concessão, km SNV e trecho SNV), em páginas de 1.000. Só essas três colunas: o resto
- * dos atributos não sai do banco. A RLS decide o que o usuário vê.
+ * Marcos da rodovia e UF do eixo (km da concessão, km SNV, trecho SNV, zona e trecho homogêneo), em páginas de 1.000. Só
+ * essas colunas: o resto dos atributos não sai do banco. A RLS decide o que o usuário vê.
  */
 export async function listarMarcosDoEixo(projetoId: string, rodovia: string, uf: string): Promise<ListaMarcos> {
   const supabase = await createServerClient();
-  const marcos: MarcoSnv[] = [];
+  const marcos: MarcoPerfil[] = [];
   for (let desde = 0; ; desde += PAGINA_MARCOS) {
     const { data, error } = await supabase
       .from("malha_marco")
-      .select("km, km_snv:atributos->km_snv, trecho_snv:atributos->>trecho_snv")
+      .select("km, km_snv:atributos->km_snv, trecho_snv:atributos->>trecho_snv, zona:atributos->>zona, th:atributos->>th")
       .eq("projeto_id", projetoId)
       .eq("rodovia", rodovia)
       .eq("uf", uf)
@@ -152,9 +158,10 @@ export async function listarMarcosDoEixo(projetoId: string, rodovia: string, uf:
       if (error) logger.warn({ err: error }, "[cadastro.listarMarcosDoEixo]");
       return { ok: false };
     }
-    for (const l of data as unknown as { km: number | string; km_snv: unknown; trecho_snv: string | null }[]) {
+    const texto = (v: string | null) => (v?.trim() ? v.trim() : null);
+    for (const l of data as unknown as { km: number | string; km_snv: unknown; trecho_snv: string | null; zona: string | null; th: string | null }[]) {
       const snv = typeof l.km_snv === "number" ? l.km_snv : null;
-      marcos.push({ kmConc: Number(l.km), kmSnv: snv, trechoSnv: l.trecho_snv?.trim() ? l.trecho_snv.trim() : null });
+      marcos.push({ kmConc: Number(l.km), kmSnv: snv, trechoSnv: texto(l.trecho_snv), zona: texto(l.zona), th: texto(l.th) });
     }
     if (data.length < PAGINA_MARCOS) return { ok: true, marcos };
   }

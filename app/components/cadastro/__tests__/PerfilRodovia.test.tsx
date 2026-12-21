@@ -340,9 +340,9 @@ describe("PerfilRodovia: tabelas", () => {
     const linhas = within(tabela).getAllByRole("row").slice(1);
     expect(linhas).toHaveLength(3);
     const celulas = (i: number) => within(linhas[i]).getAllByRole("cell").map((c) => c.textContent);
-    expect(celulas(0)).toEqual(["20,000", "101,000", "0", "—", "0,5", "10,000"]);
-    expect(celulas(1)).toEqual(["20,200", "101,000", "40", "0,5", "0,3", "10,200"]);
-    expect(celulas(2)).toEqual(["20,400", "101,500", "0", "0,3", "—", "10,400"]);
+    expect(celulas(0)).toEqual(["20,000", "101,00", "0", "—", "0,50", "10,000"]);
+    expect(celulas(1)).toEqual(["20,200", "101,00", "40", "0,50", "0,30", "10,200"]);
+    expect(celulas(2)).toEqual(["20,400", "101,50", "0", "0,30", "—", "10,400"]);
   });
 
   it("a tabela do terreno ganha Projeto, Diferença e leitura quando há projeto na tela", () => {

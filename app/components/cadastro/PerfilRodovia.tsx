@@ -43,6 +43,8 @@ const caixa = "inline-flex min-h-[44px] items-center gap-2 text-app-body text-fo
 
 const km3 = (v: number) => formatDecimal(v, 3);
 const rampa = (v: number | null) => (v === null ? "—" : formatDecimalAte(v, 4));
+/** Cota e rampas da tabela do projeto: sempre 2 casas, só na exibição (o valor gravado, o CSV e a edição não mudam). */
+const dec2 = (v: number | null) => (v === null ? "—" : formatDecimal(v, 2));
 /** O projeto a executar é o cenário PLANEJADO do greide; o EXECUTADO não aparece na tela. */
 const PROJETO: CenarioGreide = "PLANEJADO";
 
@@ -291,10 +293,10 @@ export function PerfilRodovia({ eixoId, intervalo, podeEditar }: PerfilRodoviaPr
                   {projeto.map((p) => (
                     <tr key={`${p.trecho}-${p.kmSnv}`} className="data-border">
                       <td className={td}>{km3(p.km)}</td>
-                      <td className={td}>{km3(p.cota)}</td>
+                      <td className={td}>{dec2(p.cota)}</td>
                       <td className={td}>{formatDecimalAte(p.comp_curva_m, 3)}</td>
-                      <td className={td}>{rampa(p.rampa_entrada_pct)}</td>
-                      <td className={td}>{rampa(p.rampa_saida_pct)}</td>
+                      <td className={td}>{dec2(p.rampa_entrada_pct)}</td>
+                      <td className={td}>{dec2(p.rampa_saida_pct)}</td>
                       <td className={td}>{km3(p.kmSnv)}</td>
                       {podeEditar && (
                         <td className="py-1.5 pr-3">

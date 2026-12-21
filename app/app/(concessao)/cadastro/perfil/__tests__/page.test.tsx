@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 
 /**
  * Página /cadastro/perfil: a tela "Perfil da rodovia". Todos os usuários da concessão veem; só o administrador edita
@@ -66,7 +66,7 @@ const DADOS = (de: number, ate: number) => ({
   dados: { de, ate, trechos: [{ trecho: "999BBA0010", kmSnvIni: 20, kmSnvFim: 20.4 }], terreno: [], projeto: [], obras: [], marcosFora: [], terrenoDesatualizados: 0, datums: [] },
 });
 
-type Params = { concessao?: string; eixo?: string; de?: string; ate?: string };
+type Params = { concessao?: string; eixo?: string; de?: string; ate?: string; zona?: string; th?: string };
 async function abrir(params: Params = {}) {
   const ui = await PerfilPagina({ searchParams: Promise.resolve(params) });
   return render(ui);
@@ -141,6 +141,64 @@ describe("página /cadastro/perfil", () => {
     expect(grade.className).toMatch(/grid/);
     expect(screen.queryByLabelText(/zona/i)).toBeNull();
     expect(screen.queryByLabelText(/homog/i)).toBeNull();
+  });
+
+  describe("filtros de zona e trecho homogêneo", () => {
+    // Marcos inventados com zona e TH: TH-01 (Rural) 10 a 35; TH-02 (Urbana) 35,02 a 60; TH-03 (Rural) 60,5 a 80.
+    const ZT = [
+      { kmConc: 10, kmSnv: 20, trechoSnv: "999BBA0010", zona: "Rural", th: "TH-01" },
+      { kmConc: 35, kmSnv: 20.2, trechoSnv: "999BBA0010", zona: "Rural", th: "TH-01" },
+      { kmConc: 35.02, kmSnv: 20.3, trechoSnv: "999BBA0010", zona: "Urbana", th: "TH-02" },
+      { kmConc: 60, kmSnv: 20.4, trechoSnv: "999BBA0010", zona: "Urbana", th: "TH-02" },
+      { kmConc: 60.5, kmSnv: 0, trechoSnv: "999BBA0020", zona: "Rural", th: "TH-03" },
+      { kmConc: 80, kmSnv: 0.6, trechoSnv: "999BBA0020", zona: "Rural", th: "TH-03" },
+    ];
+    beforeEach(() => {
+      h.marcos = { ok: true, marcos: ZT };
+    });
+
+    it("oferece só as zonas e os TH que existem nos marcos", async () => {
+      await abrir();
+      const zona = screen.getByLabelText("Zona");
+      expect(within(zona).getAllByRole("option").map((o) => o.textContent)).toEqual(["Todas", "Rural", "Urbana"]);
+      const th = screen.getByLabelText("Trecho homogêneo");
+      expect(within(th).getAllByRole("option").map((o) => o.textContent)).toEqual([
+        "Todos",
+        "TH-01 · km 10,000 a 35,000",
+        "TH-02 · km 35,020 a 60,000",
+        "TH-03 · km 60,500 a 80,000",
+      ]);
+    });
+    it("mostra a zona e o TH do intervalo aberto", async () => {
+      await abrir({ de: "30", ate: "40" });
+      expect(screen.getByTestId("perfil-zonas")).toHaveTextContent("Zona: Rural, Urbana");
+      expect(screen.getByTestId("perfil-ths")).toHaveTextContent("Trecho homogêneo: TH-01, TH-02");
+    });
+    it("?th= sem km escolhe o intervalo do TH e deixa o select marcado", async () => {
+      await abrir({ th: "TH-03" });
+      expect(h.intervalo).toHaveBeenCalledWith(E1, TRECHOS, ZT, 60.5, 80);
+      expect(screen.getByLabelText("Trecho homogêneo")).toHaveValue("TH-03");
+    });
+    it("TH maior que 30 km: abre nos primeiros 30 km", async () => {
+      h.marcos = { ok: true, marcos: [ZT[0], { ...ZT[1], kmConc: 45 }, { ...ZT[2], kmConc: 45.02 }, ...ZT.slice(3)] };
+      await abrir({ th: "TH-01" });
+      expect(h.intervalo).toHaveBeenCalledWith(E1, TRECHOS, expect.anything(), 10, 40);
+    });
+    it("km no URL vencem o TH", async () => {
+      await abrir({ th: "TH-03", de: "40", ate: "50" });
+      expect(h.intervalo).toHaveBeenCalledWith(E1, TRECHOS, ZT, 40, 50);
+    });
+    it("zona ou TH inválidos no URL são ignorados; TH de outra zona também", async () => {
+      await abrir({ zona: "Lunar", th: "TH-99" });
+      expect(screen.getByLabelText("Zona")).toHaveValue("");
+      expect(screen.getByLabelText("Trecho homogêneo")).toHaveValue("");
+      expect(h.intervalo).toHaveBeenCalledWith(E1, TRECHOS, ZT, 10, 20);
+    });
+    it("TH que não é da zona escolhida é ignorado", async () => {
+      await abrir({ zona: "Urbana", th: "TH-01" });
+      expect(screen.getByLabelText("Zona")).toHaveValue("Urbana");
+      expect(screen.getByLabelText("Trecho homogêneo")).toHaveValue("");
+    });
   });
 
   it("o código do trecho SNV fica só como texto de informação", async () => {
