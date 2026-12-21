@@ -41,5 +41,30 @@ const COLUNAS: DataTableColumn<ObraDeArteLinha>[] = [
  * km; diferença maior que 10 m ou 10 % vira aviso, em texto e com a cor do tom de atenção.
  */
 export function ObrasDeArteTabela({ obras }: { obras: ObraDeArteLinha[] }) {
-  return <DataTable columns={COLUNAS} rows={obras} rowKey={(o) => o.id} testId="lista-obras-de-arte" />;
+  return (
+    <>
+      {/* Abaixo de md cada obra é um cartão (sem rolagem lateral); de md para cima fica a tabela. */}
+      <div className="hidden md:block" data-testid="tabela-obras-de-arte">
+        <DataTable columns={COLUNAS} rows={obras} rowKey={(o) => o.id} testId="lista-obras-de-arte" />
+      </div>
+      <ul className="space-y-2 md:hidden" data-testid="cartoes-obras-de-arte">
+        {obras.map((o) => (
+          <li key={o.id} className="rounded-card bg-paper p-3 data-border text-app-body text-forest-ink">
+            <p className="font-mono text-app-label text-lichen">
+              {o.rodovia} · {o.uf}
+            </p>
+            <p className="text-app-card font-semibold">
+              {TIPO_OBRA_ARTE_ROTULO[o.tipo as TipoObraArte] ?? o.tipo} · {o.nome ?? "Sem nome"}
+            </p>
+            <p>
+              km {formatDecimal(o.kmInicial, 3)} a {formatDecimal(o.kmFinal, 3)} · {o.extensaoM == null ? "—" : metros(o.extensaoM)}
+            </p>
+            <p className="mt-1">
+              <Aviso obra={o} />
+            </p>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
 }

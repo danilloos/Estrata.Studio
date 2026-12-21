@@ -78,6 +78,22 @@ describe("carregarDadosTrecho: terreno de duas fontes", () => {
     expect(r.ok && r.dados.topografiaDesatualizados).toBe(0);
   });
 
+  it("devolve o datum vertical gravado nos pontos de topografia mostrados, sem repetir nem trazer vazio", async () => {
+    h.linhas.topografia = [
+      { km: 20.02, cota_m: 100.4, desatualizado: false, datum_vertical: "elipsoidal" },
+      { km: 20.04, cota_m: 100.9, desatualizado: false, datum_vertical: "elipsoidal" },
+      { km: 20.06, cota_m: 101.1, desatualizado: false, datum_vertical: null },
+      { km: 20.08, cota_m: 101.3, desatualizado: true, datum_vertical: "ortométrica" },
+    ];
+    const r = await carregarDadosTrecho(EIXO, "999BBA0010");
+    expect(r.ok && r.dados.datumsTopografia).toEqual(["elipsoidal"]);
+  });
+
+  it("sem topografia: nenhum datum", async () => {
+    const r = await carregarDadosTrecho(EIXO, "999BBA0010");
+    expect(r.ok && r.dados.datumsTopografia).toEqual([]);
+  });
+
   it("a leitura da topografia falha: o trecho abre só com os marcos", async () => {
     h.linhas.malha_cota = [{ km: 20, cota_m: 100, desatualizado: false }];
     h.erro.topografia = { code: "42501", message: "x" };
