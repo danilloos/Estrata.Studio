@@ -55,7 +55,8 @@ export function PerfilRodovia({ eixoId, eixoCodigo, trechos, indiceInicial, inic
   const pedidos = useRef(new Set<string>());
   const vivo = useRef(true);
   const [visiveis, setVisiveis] = useState<Record<CenarioGreide, boolean>>({ PLANEJADO: true, EXECUTADO: true });
-  const [terrenoMarcos, setTerrenoMarcos] = useState(true);
+  // Vale só onde há terreno primitivo: aí o relevo estimado começa desligado. Sem topografia, ele é a única linha e fica sempre ligado.
+  const [terrenoMarcos, setTerrenoMarcos] = useState(false);
   const [terrenoTopografia, setTerrenoTopografia] = useState(true);
   const [exagero10, setExagero10] = useState(false);
   const [cenarioTabela, setCenarioTabela] = useState<CenarioGreide>(
@@ -227,7 +228,7 @@ export function PerfilRodovia({ eixoId, eixoCodigo, trechos, indiceInicial, inic
               onAtivar={setAtivo}
               semCota={semCota}
               topografia={topografia}
-              mostrarMarcos={terrenoMarcos}
+              mostrarMarcos={!temTopografia || terrenoMarcos}
               mostrarTopografia={terrenoTopografia}
             />
             </div>

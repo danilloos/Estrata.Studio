@@ -38,16 +38,19 @@ const topo = () => screen.getByRole("checkbox", { name: "Terreno primitivo" });
 describe("PerfilRodovia: terreno de duas fontes", () => {
   beforeEach(() => {});
 
-  it("com topografia: as duas linhas aparecem e as duas caixas abrem ligadas", () => {
+  it("com topografia: abre só com o terreno primitivo; o relevo estimado começa desligado", () => {
     montar({ ...BASE, topografia: TOPO, topografiaDesatualizados: 0 });
-    expect(marcos()).toBeChecked();
+    expect(marcos()).not.toBeChecked();
     expect(topo()).toBeChecked();
-    expect(screen.getByTestId("serie-terreno")).toBeInTheDocument();
+    expect(screen.queryByTestId("serie-terreno")).toBeNull();
     expect(screen.getByTestId("serie-topografia")).toBeInTheDocument();
   });
 
-  it("desligar uma esconde só ela", () => {
+  it("ligar o relevo estimado mostra as duas; desligar uma esconde só ela", () => {
     montar({ ...BASE, topografia: TOPO, topografiaDesatualizados: 0 });
+    fireEvent.click(marcos());
+    expect(screen.getByTestId("serie-terreno")).toBeInTheDocument();
+    expect(screen.getByTestId("serie-topografia")).toBeInTheDocument();
     fireEvent.click(topo());
     expect(screen.queryByTestId("serie-topografia")).toBeNull();
     expect(screen.getByTestId("serie-terreno")).toBeInTheDocument();
@@ -70,6 +73,7 @@ describe("PerfilRodovia: terreno de duas fontes", () => {
     );
     expect(tracos[0]).toBeTruthy();
     expect(new Set(tracos).size).toBe(3);
+    fireEvent.click(marcos());
     expect(screen.getByTestId("serie-terreno").getAttribute("stroke-dasharray")).toBe(tracos[0]);
   });
 
