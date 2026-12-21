@@ -21,7 +21,7 @@ const BASE: DadosTrecho = {
     { km: 20, cota: 100 },
     { km: 20.4, cota: 101 },
   ],
-  greide: { EXISTENTE: [], PLANEJADO: [], EXECUTADO: [] },
+  greide: { PLANEJADO: [], EXECUTADO: [] },
 };
 
 function montar(dados: DadosTrecho) {
@@ -57,7 +57,7 @@ describe("PerfilRodovia: tabela da topografia", () => {
   it("a legenda diz por escrito que é resumo e quantos pontos existem", () => {
     montar({ ...BASE, topografia: TOPO });
     expect(screen.getByTestId("legenda-topografia").textContent).toBe(
-      "Resumo da topografia: um ponto a cada 100 m. O trecho tem 20 pontos no total; baixe a planilha para ver todos."
+      "Terreno primitivo, em resumo: um ponto a cada 100 m. O trecho tem 20 pontos no total; baixe a planilha para ver todos."
     );
   });
 

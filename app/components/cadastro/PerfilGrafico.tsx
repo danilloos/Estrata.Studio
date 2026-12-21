@@ -2,30 +2,30 @@
 
 import { DIST_MAX_PERFIL_KM } from "@/lib/domain/cadastro/greide";
 import { passosDoEixo, projetar, type Escala } from "@/lib/domain/cadastro/perfil_desenho";
-import { cortarTerrenoPorObras, TIPOS_OBRA_QUE_INTERROMPEM, type ObraDeArte } from "@/lib/domain/cadastro/perfil_obras";
-import { formatDecimal, formatDecimalAte } from "@/lib/domain/format";
-import type { PontoGreide, PontoTerreno } from "@/lib/cadastro/greide/schema";
-import { CENARIOS, CENARIO_ROTULO, TIPO_OBRA_ARTE_ROTULO, type Cenario, type TipoObraArte } from "@/lib/cadastro/status";
+import { cortarTerrenoPorObras, TIPOS_OBRA_QUE_INTERROMPEM, type ObraDeArte } from "@/lib/domain/cadastro/perfil_obras";import { formatDecimal, formatDecimalAte } from "@/lib/domain/format";
+import type { ObraDoTrecho, PontoGreide, PontoTerreno } from "@/lib/cadastro/greide/schema";
+import { CENARIOS_GREIDE, CENARIO_ROTULO, TIPO_OBRA_ARTE_ROTULO, type CenarioGreide, type TipoObraArte } from "@/lib/cadastro/status";
 
 /**
- * Desenho SVG do perfil: eixo X = km SNV, eixo Y = cota (m). Terreno levantado e greide de cada cenário. Cada cenário tem
- * cor, traço e forma de marcador próprios (a cor sozinha não distingue). Sem biblioteca de gráfico.
+ * Desenho SVG do perfil: eixo X = km SNV, eixo Y = cota (m). Terreno primitivo, relevo estimado e greide de cada cenário
+ * (planejado e executado). Cada cenário tem cor, traço e forma de marcador próprios (a cor sozinha não distingue). Sem
+ * biblioteca de gráfico.
  */
 export const LARGURA_SVG = 960;
 
-export const ESTILO_CENARIO: Readonly<Record<Cenario, { cor: string; traco: string | undefined; forma: "circulo" | "quadrado" | "losango" }>> =
+export const ESTILO_CENARIO: Readonly<Record<CenarioGreide, { cor: string; traco: string | undefined; forma: "circulo" | "quadrado" | "losango" }>> =
   Object.freeze({
-    EXISTENTE: { cor: "text-chart-olive", traco: undefined, forma: "circulo" },
     PLANEJADO: { cor: "text-chart-iris", traco: "8 5", forma: "quadrado" },
     EXECUTADO: { cor: "text-chart-saffron", traco: "2 4", forma: "losango" },
   });
 
 /**
- * As duas linhas de terreno. A topografia tem ~50 pontos por km, por isso é só uma linha (sem marcador nem foco por ponto).
- * Distinção sem depender de cor: marcos em traço liso, topografia em traço-ponto, e cores diferentes.
+ * As duas linhas de terreno. A topografia (terreno primitivo) tem ~50 pontos por km, por isso é só uma linha (sem marcador
+ * nem foco por ponto). Distinção sem depender de cor: o relevo estimado (marcos) em tracejado curto, o terreno primitivo
+ * em traço-ponto, e cores diferentes.
  */
 export const ESTILO_TERRENO = Object.freeze({
-  marcos: { cor: "text-lichen", traco: undefined as string | undefined, largura: 1.5 },
+  marcos: { cor: "text-lichen", traco: "4 3" as string | undefined, largura: 1.5 },
   topografia: { cor: "text-chart-teal", traco: "10 3 2 3", largura: 2 },
 });
 
@@ -68,7 +68,7 @@ export function AmostraObra({ interrompe }: { interrompe: boolean }) {
 }
 
 export interface PontoAtivo {
-  cenario: Cenario;
+  cenario: CenarioGreide;
   km: number;
 }
 
@@ -76,8 +76,8 @@ export interface PerfilGraficoProps {
   trecho: string;
   escala: Escala;
   terreno: PontoTerreno[];
-  greide: Record<Cenario, PontoGreide[]>;
-  visiveis: Record<Cenario, boolean>;
+  greide: Record<CenarioGreide, PontoGreide[]>;
+  visiveis: Record<CenarioGreide, boolean>;
   ativo: PontoAtivo | null;
   onAtivar: (p: PontoAtivo | null) => void;
   /** O trecho não tem nenhuma cota para desenhar: some a régua de cota (os números seriam inventados). */
@@ -88,12 +88,12 @@ export interface PerfilGraficoProps {
   mostrarMarcos?: boolean;
   mostrarTopografia?: boolean;
   /** Obras de arte do trecho: no intervalo de cada uma a linha do terreno é interrompida e entra uma barra com o nome. Padrão: nenhuma. */
-  obras?: ObraDeArte[];
+  obras?: ObraDoTrecho[];
 }
 
 const R = 4.5;
 const ALTURA_BARRA = 18;
-/** Largura mínima da barra para caber o nome (12 px de fonte, ~7 px por letra); abaixo disso fica só a barra. */
+/** Largura mínima da barra para caber o texto acima dela (12 px de fonte, ~7 px por letra); abaixo disso o texto encurta ou some. */
 const LARGURA_POR_LETRA = 7;
 
 function Marcador({ forma, x, y }: { forma: "circulo" | "quadrado" | "losango"; x: number; y: number }) {
@@ -103,7 +103,7 @@ function Marcador({ forma, x, y }: { forma: "circulo" | "quadrado" | "losango"; 
 }
 
 /** Amostra de legenda: o mesmo traço e marcador que o desenho usa. */
-export function AmostraLegenda({ cenario }: { cenario: Cenario }) {
+export function AmostraLegenda({ cenario }: { cenario: CenarioGreide }) {
   const e = ESTILO_CENARIO[cenario];
   return (
     <svg width="34" height="12" viewBox="0 0 34 12" aria-hidden className={e.cor}>
@@ -188,7 +188,7 @@ export function PerfilGrafico({
     >
       <title id={idTitulo}>{`Perfil longitudinal do trecho ${trecho}`}</title>
       <desc id={idDesc}>
-        {`Gráfico de linhas. Eixo horizontal: quilômetro SNV, de ${formatDecimal(escala.kmIni, 3)} a ${formatDecimal(escala.kmFim, 3)}. Eixo vertical: cota em metros${semCota ? ", sem dados neste trecho" : `, de ${formatDecimal(escala.cotaIni, 1)} a ${formatDecimal(escala.cotaFim, 1)}`}. Terreno levantado e greide de cada cenário.${topografia.length > 0 ? ` Terreno da topografia: ${topografia.length} ${topografia.length === 1 ? "ponto" : "pontos"}.` : ""} Os mesmos números estão nas tabelas abaixo.`}
+        {`Gráfico de linhas. Eixo horizontal: quilômetro SNV, de ${formatDecimal(escala.kmIni, 3)} a ${formatDecimal(escala.kmFim, 3)}. Eixo vertical: cota em metros${semCota ? ", sem dados neste trecho" : `, de ${formatDecimal(escala.cotaIni, 1)} a ${formatDecimal(escala.cotaFim, 1)}`}. Terreno primitivo e greide de cada cenário.${topografia.length > 0 ? ` Terreno da topografia: ${topografia.length} ${topografia.length === 1 ? "ponto" : "pontos"}.` : ""} Os mesmos números estão nas tabelas abaixo.`}
       </desc>
 
       <g className="text-lichen" fontSize="11" fill="currentColor" aria-hidden>
@@ -235,13 +235,25 @@ export function PerfilGrafico({
         const largura = Math.max(x2 - x1, 2);
         const tipoRotulo = TIPO_OBRA_ARTE_ROTULO[o.tipo as TipoObraArte] ?? o.tipo;
         const interrompe = TIPOS_OBRA_QUE_INTERROMPEM.includes(o.tipo);
-        const texto = o.nome || tipoRotulo;
-        const rotulo = `${tipoRotulo}${o.nome ? `: ${o.nome}` : ""}, km ${formatDecimal(o.kmInicial, 3)} a ${formatDecimal(o.kmFinal, 3)}. ${
+        const ext = o.extensaoM == null ? "" : ` · ${formatDecimal(Math.round(o.extensaoM), 0)} m`;
+        const textoCompleto = `${o.nome || tipoRotulo}${ext}`;
+        const textoCurto = `${tipoRotulo}${ext}`;
+        // O texto fica acima da barra e pode ser mais largo que ela: o espaço vai até a borda do desenho e até a metade
+        // do caminho para o centro da obra vizinha.
+        const centro = (o2: (typeof obras)[number]) => (pt(o2.kmInicial, escala.cotaIni).x + Math.max(pt(o2.kmFinal, escala.cotaIni).x, pt(o2.kmInicial, escala.cotaIni).x + 2)) / 2;
+        const c = x1 + largura / 2;
+        const vizinhas = obras.filter((_, j) => j !== i).map((o2) => Math.abs(centro(o2) - c) / 2 - 3);
+        const meioLivre = Math.min(c - margem.esq, margem.esq + plotLargura - c, ...vizinhas);
+        const cabe = (t: string) => (t.length * LARGURA_POR_LETRA) / 2 <= meioLivre;
+        // Nome e extensão se couberem; senão tipo e extensão; senão nada (o título acessível diz tudo).
+        const texto = cabe(textoCompleto) ? textoCompleto : cabe(textoCurto) ? textoCurto : null;
+        const rotulo = `${tipoRotulo}${o.nome ? `: ${o.nome}` : ""}${
+          o.extensaoM == null ? "" : `, extensão ${formatDecimal(Math.round(o.extensaoM), 0)} m`
+        }, km ${formatDecimal(o.kmInicial, 3)} a ${formatDecimal(o.kmFinal, 3)}. ${
           interrompe ? "Terreno interrompido." : "Terreno não interrompido."
         }`;
-        const cabeNome = largura >= texto.length * LARGURA_POR_LETRA + 8;
         return (
-          <g key={i} data-testid={`barra-obra-${i}`} className="text-forest-ink" role="img" aria-label={rotulo}>
+          <g key={i} data-testid={`barra-obra-${i}`} className="text-forest-ink outline-none focus-visible:[&>rect]:stroke-[3]" role="img" tabIndex={0} aria-label={rotulo}>
             <title>{rotulo}</title>
             <rect
               x={x1}
@@ -254,10 +266,10 @@ export function PerfilGrafico({
               strokeWidth="1.5"
               strokeDasharray={interrompe ? undefined : "5 3"}
             />
-            {cabeNome && (
+            {texto && (
               <text
                 x={x1 + largura / 2}
-                y={margem.topo + ALTURA_BARRA / 2 + 4}
+                y={margem.topo - 5}
                 textAnchor="middle"
                 fontSize="12"
                 fill="currentColor"
@@ -270,7 +282,7 @@ export function PerfilGrafico({
         );
       })}
 
-      {CENARIOS.map((c) => {
+      {CENARIOS_GREIDE.map((c) => {
         const pontos = greide[c];
         if (!visiveis[c] || pontos.length === 0) return null;
         const e = ESTILO_CENARIO[c];

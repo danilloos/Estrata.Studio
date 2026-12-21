@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { cortarTerrenoPorObras, tipoDeObraNoKm, type ObraDeArte } from "../perfil_obras";
+import { cortarTerrenoPorObras, obraNoKm, tipoDeObraNoKm, type ObraDeArte } from "../perfil_obras";
 
 const pts = (...kms: number[]) => kms.map((km) => ({ km, cota: 100 + km }));
 const obra = (kmInicial: number, kmFinal: number, nome = "Ponte do Rio Exemplo"): ObraDeArte => ({
@@ -147,5 +147,21 @@ describe("tipoDeObraNoKm", () => {
     for (const p of todos) {
       expect(tipoDeObraNoKm(p.km, obras) !== null).toBe(!mantidos.has(p.km));
     }
+  });
+});
+
+describe("obraNoKm", () => {
+  const com = (tipo: string, nome: string, ini = 2, fim = 3): ObraDeArte => ({ kmInicial: ini, kmFinal: fim, nome, tipo });
+
+  it("devolve a obra inteira (com o nome) que cobre o km, com a mesma folga do corte", () => {
+    const ponte = com("ponte", "Ponte do Rio Claro");
+    expect(obraNoKm(2.5, [ponte])).toBe(ponte);
+    expect(obraNoKm(1.99, [ponte])).toBe(ponte);
+    expect(obraNoKm(1.989, [ponte])).toBeNull();
+  });
+
+  it("passarela e lista vazia: nada", () => {
+    expect(obraNoKm(2.5, [com("passarela", "Passarela Teste")])).toBeNull();
+    expect(obraNoKm(2.5, [])).toBeNull();
   });
 });

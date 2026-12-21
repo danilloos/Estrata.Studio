@@ -1,5 +1,5 @@
 import { z } from "@/lib/zod";
-import { CENARIOS_GREIDE, type Cenario } from "@/lib/cadastro/status";
+import { CENARIOS_GREIDE, type CenarioGreide } from "@/lib/cadastro/status";
 import type { TipoCurvaVertical } from "@/lib/domain/cadastro/greide";
 import type { ObraDeArte } from "@/lib/domain/cadastro/perfil_obras";
 
@@ -82,7 +82,7 @@ export interface MarcoFora {
 export interface DadosTrecho {
   trecho: string;
   terreno: PontoTerreno[];
-  greide: Record<Cenario, PontoGreide[]>;
+  greide: Record<CenarioGreide, PontoGreide[]>;
   /** Vazio ou ausente = sem aviso. A falha dessa leitura também deixa vazio. */
   marcosFora?: MarcoFora[];
   /** Terreno da topografia (só pontos em dia). Vazio ou ausente = o trecho não tem topografia. */
@@ -124,7 +124,7 @@ export interface PivLinha {
   km_ptv: number | null;
   tipo_curva: TipoCurvaVertical | null;
   valor_k: number | null;
-  cenario: Cenario;
+  cenario: CenarioGreide;
   vig_ini: string;
   vig_fim: string | null;
 }

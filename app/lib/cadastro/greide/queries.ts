@@ -1,7 +1,7 @@
 import "server-only";
 import { createServerClient } from "@/lib/supabase-server";
 import { logger } from "@/lib/logger";
-import { CENARIOS } from "@/lib/cadastro/status";
+import { CENARIOS_GREIDE } from "@/lib/cadastro/status";
 import type { DadosTrecho, FonteTerreno, MarcoFora, ObraDoTrecho, PivLinha, PontoGreide, PontoTerreno, TrechoSnv } from "./schema";
 
 interface LinhaTerreno {
@@ -83,7 +83,7 @@ export async function carregarDadosTrecho(eixoId: string, trecho: string): Promi
   // Só um aviso, como os marcos de fora: se a topografia não puder ser lida, o trecho abre só com os marcos.
   if (topo.error) logger.warn({ err: topo.error }, "[cadastro.topografia]");
   const linhasTopo = topo.error ? [] : ((topo.data ?? []) as unknown as LinhaTerreno[]);
-  const porCenario = Object.fromEntries(CENARIOS.map((c) => [c, [] as PontoGreide[]])) as DadosTrecho["greide"];
+  const porCenario = Object.fromEntries(CENARIOS_GREIDE.map((c) => [c, [] as PontoGreide[]])) as DadosTrecho["greide"];
   for (const l of greide.data as unknown as (Omit<PontoGreide, "km" | "cota"> & { cenario: keyof typeof porCenario; km_piv: number; cota_piv: number })[]) {
     const { cenario, km_piv, cota_piv, ...resto } = l;
     porCenario[cenario]?.push({ km: km_piv, cota: cota_piv, ...resto });

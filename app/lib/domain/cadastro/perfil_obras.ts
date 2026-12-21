@@ -31,12 +31,17 @@ function intervalosQueInterrompem(obras: readonly ObraDeArte[], folgaKm: number)
   const micro = (x: number) => Math.round(x * 1e6) / 1e6;
   return obras
     .filter((o) => TIPOS_OBRA_QUE_INTERROMPEM.includes(o.tipo))
-    .map((o) => ({ ini: micro(o.kmInicial - folgaKm), fim: micro(o.kmFinal + folgaKm), tipo: o.tipo }));
+    .map((o) => ({ ini: micro(o.kmInicial - folgaKm), fim: micro(o.kmFinal + folgaKm), tipo: o.tipo, obra: o }));
+}
+
+/** A ponte ou viaduto que cobre o km, com a mesma folga do corte da linha; sem obra, ou só passarela, `null`. */
+export function obraNoKm<T extends ObraDeArte>(km: number, obras: readonly T[], folgaKm = FOLGA_OBRA_KM): T | null {
+  return (intervalosQueInterrompem(obras, folgaKm).find((c) => km >= c.ini && km <= c.fim)?.obra as T | undefined) ?? null;
 }
 
 /** Tipo ("ponte" ou "viaduto") da obra que cobre o km, com a mesma folga do corte da linha; sem obra, ou só passarela, `null`. */
 export function tipoDeObraNoKm(km: number, obras: readonly ObraDeArte[], folgaKm = FOLGA_OBRA_KM): string | null {
-  return intervalosQueInterrompem(obras, folgaKm).find((c) => km >= c.ini && km <= c.fim)?.tipo ?? null;
+  return obraNoKm(km, obras, folgaKm)?.tipo ?? null;
 }
 
 /** Os pontos vêm em ordem de km. Ponto dentro do intervalo de uma ponte ou viaduto, mais a folga nas duas pontas (limites incluídos), sai da linha. */

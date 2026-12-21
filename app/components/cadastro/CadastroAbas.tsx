@@ -2,15 +2,17 @@ import Link from "next/link";
 import clsx from "clsx";
 
 /**
- * Abas do Cadastro Rodoviário: "Eixos" (`/cadastro`) e "Perfil da rodovia" (`/cadastro/perfil`). São duas rotas, e a
- * segunda é a mesma tela que o item "Perfil da rodovia" do menu lateral abre. Links, não estado: cada aba tem endereço
- * próprio, e a concessão escolhida vai junto na URL. Mesma casca visual de `ui/Tabs` (sublinhado no acento do cliente).
+ * Abas do Cadastro Rodoviário: "Eixos" (`/cadastro`), "Perfil da rodovia" (`/cadastro/perfil`) e "Obras de arte"
+ * (`/cadastro/obras-de-arte`). São três rotas; a do perfil é a mesma tela que o item "Perfil da rodovia" do menu lateral
+ * abre. Links, não estado: cada aba tem endereço próprio, e a concessão escolhida vai junto na URL. Mesma casca visual de
+ * `ui/Tabs` (sublinhado no acento do cliente).
  */
-export function CadastroAbas({ ativa, concessaoId }: { ativa: "eixos" | "perfil"; concessaoId?: string }) {
+export function CadastroAbas({ ativa, concessaoId }: { ativa: "eixos" | "perfil" | "obras"; concessaoId?: string }) {
   const consulta = concessaoId ? `?concessao=${concessaoId}` : "";
   const abas = [
     { chave: "eixos", rotulo: "Eixos", href: `/cadastro${consulta}` },
     { chave: "perfil", rotulo: "Perfil da rodovia", href: `/cadastro/perfil${consulta}` },
+    { chave: "obras", rotulo: "Obras de arte", href: `/cadastro/obras-de-arte${consulta}` },
   ] as const;
 
   return (

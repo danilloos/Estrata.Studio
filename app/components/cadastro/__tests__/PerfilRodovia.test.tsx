@@ -41,7 +41,6 @@ const T1: DadosTrecho = {
     { km: 20.4, cota: 101 },
   ],
   greide: {
-    EXISTENTE: [],
     PLANEJADO: [ponto(20, 100, null, 0.5), ponto(20.2, 101, 0.5, 0.3, 40), ponto(20.4, 101.5, 0.3, null)],
     EXECUTADO: [],
   },
@@ -49,7 +48,7 @@ const T1: DadosTrecho = {
 const T2: DadosTrecho = {
   trecho: "999BBA0020",
   terreno: [],
-  greide: { EXISTENTE: [], PLANEJADO: [], EXECUTADO: [] },
+  greide: { PLANEJADO: [], EXECUTADO: [] },
 };
 
 function montar(opcoes: { podeEditar?: boolean; inicial?: DadosTrecho | null } = {}) {
@@ -91,6 +90,7 @@ describe("PerfilRodovia: desenho e leitura", () => {
     expect(svg).toHaveAccessibleDescription(/cota/i);
     expect(screen.getByTestId("serie-terreno")).toBeInTheDocument();
     expect(screen.getByTestId("serie-PLANEJADO")).toBeInTheDocument();
+    expect(screen.queryByTestId("serie-EXECUTADO")).toBeNull();
     expect(screen.queryByTestId("serie-EXISTENTE")).toBeNull();
   });
 
@@ -102,16 +102,34 @@ describe("PerfilRodovia: desenho e leitura", () => {
     expect(screen.queryByTestId("serie-PLANEJADO")).toBeNull();
     fireEvent.click(caixa);
     expect(screen.getByTestId("serie-PLANEJADO")).toBeInTheDocument();
-    for (const nome of ["Existente", "Planejado", "Executado"]) {
-      expect(screen.getByRole("checkbox", { name: nome })).toBeInTheDocument();
-    }
+  });
+
+  it("a legenda mostra Planejado e Executado só quando o trecho tem ponto do cenário; Existente não existe", () => {
+    montar();
+    expect(screen.getByRole("checkbox", { name: "Planejado" })).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "Executado" })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "Existente" })).toBeNull();
+    expect(screen.queryByTestId("legenda-traco-EXECUTADO")).toBeNull();
+    cleanup();
+    montar({ inicial: { ...T1, greide: { PLANEJADO: [], EXECUTADO: [ponto(20, 100, null, null)] } } });
+    expect(screen.queryByRole("checkbox", { name: "Planejado" })).toBeNull();
+    expect(screen.getByRole("checkbox", { name: "Executado" })).toBeInTheDocument();
+    cleanup();
+    montar({ inicial: { ...T1, greide: { PLANEJADO: T1.greide.PLANEJADO, EXECUTADO: [ponto(20, 100, null, null)] } } });
+    for (const nome of ["Planejado", "Executado"]) expect(screen.getByRole("checkbox", { name: nome })).toBeInTheDocument();
   });
 
   it("cada cenário tem traço próprio, não só cor", () => {
-    montar();
-    // a legenda existe sempre, mesmo para cenário sem ponto
+    montar({ inicial: { ...T1, greide: { PLANEJADO: T1.greide.PLANEJADO, EXECUTADO: [ponto(20, 100, null, null)] } } });
     const traco = (c: string) => screen.getByTestId(`legenda-traco-${c}`).getAttribute("stroke-dasharray") ?? "solido";
-    expect(new Set([traco("EXISTENTE"), traco("PLANEJADO"), traco("EXECUTADO")]).size).toBe(3);
+    expect(new Set([traco("PLANEJADO"), traco("EXECUTADO")]).size).toBe(2);
+  });
+
+  it("o seletor da tabela mantém os dois cenários e não tem Existente", () => {
+    montar();
+    expect(screen.getByRole("radio", { name: "Planejado" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Executado" })).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: "Existente" })).toBeNull();
   });
 
   it("a tabela mostra km, cota, curva e as rampas em pt-BR; o primeiro ponto não tem entrada e o último não tem saída", () => {
@@ -140,9 +158,9 @@ describe("PerfilRodovia: desenho e leitura", () => {
     expect(screen.getByTestId("ponto-ativo")).toHaveTextContent("km 20,000");
   });
 
-  it("trecho sem terreno levantado: diz isso, e a tabela do terreno some", () => {
+  it("trecho sem cota dos marcos: diz isso, e a tabela do relevo estimado some", () => {
     montar({ inicial: { ...T1, terreno: [] } });
-    expect(screen.getByText(/sem terreno levantado neste trecho/i)).toBeInTheDocument();
+    expect(screen.getByText(/sem cota dos marcos neste trecho/i)).toBeInTheDocument();
   });
 
   it("cenário da tabela sem ponto de projeto: diz isso", () => {
@@ -151,9 +169,10 @@ describe("PerfilRodovia: desenho e leitura", () => {
     expect(screen.getByText(/sem ponto de projeto no cenário executado/i)).toBeInTheDocument();
   });
 
-  it("alternativa acessível: o terreno levantado também vem em tabela", () => {
+  it("alternativa acessível: o relevo estimado pelos marcos também vem em tabela", () => {
     montar();
-    const tabela = screen.getByRole("table", { name: /terreno levantado/i });
+    expect(screen.getByTestId("legenda-marcos").textContent).toBe("Relevo estimado (marcos): cota estimada de cada marco.");
+    const tabela = screen.getByRole("table", { name: /relevo estimado \(marcos\)/i });
     expect(within(tabela).getAllByRole("row")).toHaveLength(4);
   });
 });
@@ -237,8 +256,8 @@ describe("PerfilRodovia: um trecho por vez, com carga antecipada", () => {
 });
 
 describe("PerfilRodovia: etiqueta de obra na tabela do terreno", () => {
-  const obra = (tipo: string, kmInicial: number, kmFinal: number) => ({ kmInicial, kmFinal, nome: "Obra Exemplo", tipo });
-  const linhas = () => within(screen.getByRole("table", { name: "Terreno levantado" })).getAllByRole("row").slice(1);
+  const obra = (tipo: string, kmInicial: number, kmFinal: number) => ({ kmInicial, kmFinal, nome: "Obra Exemplo", tipo, extensaoM: 100 });
+  const linhas = () => within(screen.getByRole("table", { name: "Relevo estimado (marcos)" })).getAllByRole("row").slice(1);
 
   it("ponte e viaduto marcam a linha com texto; passarela e linha fora não", () => {
     const dados: DadosTrecho = {
@@ -254,13 +273,26 @@ describe("PerfilRodovia: etiqueta de obra na tabela do terreno", () => {
 
   it("a etiqueta fica na mesma célula da cota; não existe coluna Obra", () => {
     montar({ inicial: { ...T1, obras: [obra("ponte", 20.15, 20.25)] } });
-    const tabela = screen.getByRole("table", { name: "Terreno levantado" });
+    const tabela = screen.getByRole("table", { name: "Relevo estimado (marcos)" });
     expect(within(tabela).queryByRole("columnheader", { name: "Obra" })).toBeNull();
     expect(within(tabela).getAllByRole("columnheader")).toHaveLength(2);
     const [, l2] = linhas();
     const celulas = within(l2).getAllByRole("cell");
     expect(celulas).toHaveLength(2);
     expect(within(celulas[1]).getByText("Ponte")).toBeInTheDocument();
+  });
+
+  it("a linha da ponte mostra o nome da obra em texto secundário truncado, ao lado da etiqueta", () => {
+    montar({ inicial: { ...T1, obras: [{ ...obra("ponte", 20.15, 20.25), nome: "Ponte do Rio Claro" }] } });
+    const [, l2] = linhas();
+    const nome = within(l2).getByText("Ponte do Rio Claro");
+    expect(nome.className).toContain("truncate");
+    expect(nome.className).toContain("text-lichen");
+    expect(within(l2).getByText("Ponte")).toBeInTheDocument();
+    // a passarela não marca a linha, então não há nome
+    cleanup();
+    montar({ inicial: { ...T1, obras: [{ ...obra("passarela", 20.15, 20.25), nome: "Passarela do Bairro" }] } });
+    expect(screen.queryByText("Passarela do Bairro")).toBeNull();
   });
 
   it("legenda abaixo do gráfico: só os tipos que existem no trecho", () => {
@@ -292,7 +324,7 @@ describe("PerfilRodovia: etiqueta de obra na tabela do terreno", () => {
 
   it("sem obras: nenhuma etiqueta e a tabela segue com as colunas de sempre", () => {
     montar();
-    expect(within(screen.getByRole("table", { name: "Terreno levantado" })).queryByText(/^(Ponte|Viaduto)$/)).toBeNull();
+    expect(within(screen.getByRole("table", { name: "Relevo estimado (marcos)" })).queryByText(/^(Ponte|Viaduto)$/)).toBeNull();
   });
 });
 

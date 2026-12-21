@@ -9,6 +9,14 @@ const C = "11111111-1111-1111-1111-111111111111";
 const RAIZ = resolve(__dirname, "../../..");
 
 describe("CadastroAbas", () => {
+  it("a aba Obras de arte leva a /cadastro/obras-de-arte, com a concessão na URL", () => {
+    render(<CadastroAbas ativa="obras" concessaoId={C} />);
+    const aba = screen.getByRole("link", { name: "Obras de arte" });
+    expect(aba).toHaveAttribute("href", `/cadastro/obras-de-arte?concessao=${C}`);
+    expect(aba).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Eixos" })).not.toHaveAttribute("aria-current");
+  });
+
   it("duas abas, Eixos e Perfil da rodovia, com a ativa marcada", () => {
     render(<CadastroAbas ativa="perfil" concessaoId={C} />);
     const nav = screen.getByRole("navigation", { name: "Cadastro rodoviário" });

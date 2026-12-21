@@ -20,8 +20,8 @@ const base = {
   trecho: "XX000",
   escala,
   terreno,
-  greide: { EXISTENTE: [], PLANEJADO: [], EXECUTADO: [] },
-  visiveis: { EXISTENTE: true, PLANEJADO: true, EXECUTADO: true },
+  greide: { PLANEJADO: [], EXECUTADO: [] },
+  visiveis: { PLANEJADO: true, EXECUTADO: true },
   ativo: null,
   onAtivar: () => {},
 };
@@ -33,22 +33,71 @@ describe("PerfilGrafico com obra de arte", () => {
     expect(container.querySelectorAll('[data-testid^="barra-obra-"]')).toHaveLength(0);
   });
 
-  it("com uma obra: linha em duas partes e barra com o nome", () => {
-    const obras = [{ kmInicial: 2.5, kmFinal: 3.5, nome: "Ponte do Rio Exemplo", tipo: "ponte" }];
+  it("com uma obra: linha em duas partes e, acima da barra, o nome e a extensão", () => {
+    const obras = [{ kmInicial: 2, kmFinal: 4, nome: "Ponte do Rio Claro", tipo: "ponte", extensaoM: 120 }];
     const { container } = render(<PerfilGrafico {...base} obras={obras} />);
     expect(container.querySelectorAll('[data-testid="serie-terreno"] polyline')).toHaveLength(2);
     const barra = container.querySelector('[data-testid="barra-obra-0"]');
     expect(barra).not.toBeNull();
-    expect(barra!.querySelector("title")!.textContent).toContain("Ponte do Rio Exemplo");
-    expect(screen.getByText("Ponte do Rio Exemplo")).toBeTruthy();
+    expect(barra!.querySelector("title")!.textContent).toContain("Ponte do Rio Claro");
+    expect(screen.getByText("Ponte do Rio Claro · 120 m")).toBeTruthy();
   });
 
-  it("obra estreita: só a barra, o nome fica no title", () => {
-    const obras = [{ kmInicial: 2.95, kmFinal: 3.0, nome: "Ponte do Rio Exemplo", tipo: "ponte" }];
+  it("o texto fica acima da barra, não dentro dela", () => {
+    const obras = [{ kmInicial: 2, kmFinal: 4, nome: "Ponte do Rio Claro", tipo: "ponte", extensaoM: 120 }];
     const { container } = render(<PerfilGrafico {...base} obras={obras} />);
-    expect(container.querySelector('[data-testid="barra-obra-0"]')).not.toBeNull();
+    const barra = container.querySelector('[data-testid="barra-obra-0"]')!;
+    const yBarra = Number(barra.querySelector("rect")!.getAttribute("y"));
+    const yTexto = Number(barra.querySelector("text")!.getAttribute("y"));
+    expect(yTexto).toBeLessThan(yBarra);
+  });
+
+  it("a extensão sai como inteiro arredondado em pt-BR", () => {
+    const obras = [{ kmInicial: 2, kmFinal: 4, nome: "Ponte", tipo: "ponte", extensaoM: 1234.56 }];
+    render(<PerfilGrafico {...base} obras={obras} />);
+    expect(screen.getByText("Ponte · 1.235 m")).toBeTruthy();
+  });
+
+  it("obra estreita e sozinha: o nome e a extensão aparecem acima, mesmo mais largos que a barra", () => {
+    const obras = [{ kmInicial: 2.95, kmFinal: 3.0, nome: "Ponte do Rio Exemplo", tipo: "ponte", extensaoM: 120 }];
+    render(<PerfilGrafico {...base} obras={obras} />);
+    expect(screen.getByText("Ponte do Rio Exemplo · 120 m")).toBeTruthy();
+  });
+
+  it("vizinha perto, sem espaço para o nome: o tipo e a extensão", () => {
+    const obras = [
+      { kmInicial: 1.95, kmFinal: 2.05, nome: "Ponte do Rio Exemplo", tipo: "ponte", extensaoM: 120 },
+      { kmInicial: 2.95, kmFinal: 3.05, nome: "Viaduto do Trevo Exemplo", tipo: "viaduto", extensaoM: 80 },
+    ];
+    render(<PerfilGrafico {...base} obras={obras} />);
+    expect(screen.getByText("Ponte · 120 m")).toBeTruthy();
+    expect(screen.getByText("Viaduto · 80 m")).toBeTruthy();
+    expect(screen.queryByText(/Exemplo · /)).toBeNull();
+  });
+
+  it("vizinhas coladas: nenhum texto, e o nome completo e a extensão ficam no título acessível", () => {
+    const obras = [
+      { kmInicial: 2.95, kmFinal: 3.0, nome: "Ponte do Rio Exemplo", tipo: "ponte", extensaoM: 120 },
+      { kmInicial: 3.15, kmFinal: 3.2, nome: "Viaduto Exemplo", tipo: "viaduto", extensaoM: 80 },
+    ];
+    const { container } = render(<PerfilGrafico {...base} obras={obras} />);
     expect(container.querySelector('[data-testid="barra-obra-0"] text')).toBeNull();
-    expect(container.querySelector('[data-testid="barra-obra-0"] title')!.textContent).toContain("Ponte do Rio Exemplo");
+    expect(container.querySelector('[data-testid="barra-obra-1"] text')).toBeNull();
+    const titulo = container.querySelector('[data-testid="barra-obra-0"] title')!.textContent;
+    expect(titulo).toContain("Ponte do Rio Exemplo");
+    expect(titulo).toContain("120 m");
+  });
+
+  it("a barra é focável, para o nome aparecer no foco (toque ou teclado)", () => {
+    const obras = [{ kmInicial: 2.95, kmFinal: 3.0, nome: "Ponte do Rio Exemplo", tipo: "ponte", extensaoM: 120 }];
+    const { container } = render(<PerfilGrafico {...base} obras={obras} />);
+    expect(container.querySelector('[data-testid="barra-obra-0"]')!.getAttribute("tabindex")).toBe("0");
+  });
+
+  it("passarela sem extensão no inventário: só o nome, sem ' · m'", () => {
+    const obras = [{ kmInicial: 2, kmFinal: 4, nome: "Passarela do Bairro", tipo: "passarela", extensaoM: null }];
+    render(<PerfilGrafico {...base} obras={obras} />);
+    expect(screen.getByText("Passarela do Bairro")).toBeTruthy();
   });
 
   it("passarela: barra tracejada com o tipo no texto acessível e a linha do terreno inteira", () => {
@@ -66,6 +115,14 @@ describe("PerfilGrafico com obra de arte", () => {
     const barra = container.querySelector('[data-testid="barra-obra-0"]')!;
     expect(barra.getAttribute("aria-label")).toBe("Ponte: Ponte do Rio Exemplo, km 2,500 a 3,500. Terreno interrompido.");
     expect(barra.querySelector("rect")!.getAttribute("stroke-dasharray")).toBeNull();
+  });
+
+  it("com extensão: o texto acessível diz a extensão do inventário", () => {
+    const obras = [{ kmInicial: 2.5, kmFinal: 3.5, nome: "Ponte do Rio Exemplo", tipo: "ponte", extensaoM: 120 }];
+    const { container } = render(<PerfilGrafico {...base} obras={obras} />);
+    expect(container.querySelector('[data-testid="barra-obra-0"]')!.getAttribute("aria-label")).toBe(
+      "Ponte: Ponte do Rio Exemplo, extensão 120 m, km 2,500 a 3,500. Terreno interrompido."
+    );
   });
 
   it("obra sem nome: a barra mostra o tipo", () => {
