@@ -2,7 +2,9 @@
 
 import { DIST_MAX_PERFIL_KM } from "@/lib/domain/cadastro/greide";
 import { passosDoEixo, projetar, type Escala } from "@/lib/domain/cadastro/perfil_desenho";
-import { cortarTerrenoPorObras, TIPOS_OBRA_QUE_INTERROMPEM, type ObraDeArte } from "@/lib/domain/cadastro/perfil_obras";import { formatDecimal, formatDecimalAte } from "@/lib/domain/format";
+import { useState } from "react";
+import { cortarTerrenoPorObras, obraNoKm, TIPOS_OBRA_QUE_INTERROMPEM, type ObraDeArte } from "@/lib/domain/cadastro/perfil_obras";
+import { formatDecimal, formatDecimalAte } from "@/lib/domain/format";
 import type { ObraDoTrecho, PontoGreide, PontoTerreno } from "@/lib/cadastro/greide/schema";
 import { CENARIOS_GREIDE, CENARIO_ROTULO, TIPO_OBRA_ARTE_ROTULO, type CenarioGreide, type TipoObraArte } from "@/lib/cadastro/status";
 
@@ -140,6 +142,23 @@ function segmentosDoTerreno(terreno: PontoTerreno[]): PontoTerreno[][] {
   return out;
 }
 
+/** Pontos sob ponte ou viaduto, em sequências, cada uma com o ponto vizinho de cada lado para a linha tracejada ligar à cheia. */
+function trechosSobObra(pontos: PontoTerreno[], obras: ObraDeArte[]): PontoTerreno[][] {
+  const out: PontoTerreno[][] = [];
+  let ini = -1;
+  const fecha = (fim: number) => {
+    if (ini >= 0) out.push(pontos.slice(Math.max(ini - 1, 0), Math.min(fim + 2, pontos.length)));
+    ini = -1;
+  };
+  pontos.forEach((p, i) => {
+    if (obraNoKm(p.km, obras)) {
+      if (ini < 0) ini = i;
+    } else fecha(i - 1);
+  });
+  fecha(pontos.length - 1);
+  return out;
+}
+
 function LinhaTerreno({ id, fonte, pontos, pt, obras }: {
   id: string;
   fonte: keyof typeof ESTILO_TERRENO;
@@ -148,10 +167,16 @@ function LinhaTerreno({ id, fonte, pontos, pt, obras }: {
   obras: ObraDeArte[];
 }) {
   const e = ESTILO_TERRENO[fonte];
+  const desenha = (seg: PontoTerreno[]) => seg.map((p) => `${pt(p.km, p.cota).x},${pt(p.km, p.cota).y}`).join(" ");
+  // Terreno primitivo: o levantamento passou sobre a obra, então o trecho sob ponte ou viaduto não some; vai tracejado.
+  const sob = fonte === "topografia" ? trechosSobObra(pontos, obras).flatMap(segmentosDoTerreno) : [];
   return (
     <g data-testid={id} className={e.cor} fill="none" stroke="currentColor" strokeWidth={e.largura} strokeDasharray={e.traco}>
       {cortarTerrenoPorObras(pontos, obras).segmentos.flatMap(segmentosDoTerreno).map((seg, i) => (
-        <polyline key={i} points={seg.map((p) => `${pt(p.km, p.cota).x},${pt(p.km, p.cota).y}`).join(" ")} />
+        <polyline key={i} points={desenha(seg)} />
+      ))}
+      {sob.map((seg, i) => (
+        <polyline key={`sob${i}`} data-sob-obra points={desenha(seg)} strokeDasharray="2 4" />
       ))}
     </g>
   );
@@ -177,6 +202,8 @@ export function PerfilGrafico({
   const pt = (km: number, cota: number) => projetar(escala, km, cota);
   const idTitulo = `perfil-titulo-${trecho}`;
   const idDesc = `perfil-desc-${trecho}`;
+  // Barra em foco, passada pelo mouse ou tocada: mostra o nome completo mesmo onde ele não cabia.
+  const [obraAtiva, setObraAtiva] = useState<number | null>(null);
 
   return (
     <svg
@@ -246,14 +273,25 @@ export function PerfilGrafico({
         const meioLivre = Math.min(c - margem.esq, margem.esq + plotLargura - c, ...vizinhas);
         const cabe = (t: string) => (t.length * LARGURA_POR_LETRA) / 2 <= meioLivre;
         // Nome e extensão se couberem; senão tipo e extensão; senão nada (o título acessível diz tudo).
-        const texto = cabe(textoCompleto) ? textoCompleto : cabe(textoCurto) ? textoCurto : null;
+        const ativa = obraAtiva === i;
+        const texto = ativa ? textoCompleto : cabe(textoCompleto) ? textoCompleto : cabe(textoCurto) ? textoCurto : null;
+        const meioTexto = ((texto?.length ?? 0) * LARGURA_POR_LETRA) / 2;
+        const xTexto = ativa ? Math.min(Math.max(c, margem.esq + meioTexto), margem.esq + plotLargura - meioTexto) : c;
         const rotulo = `${tipoRotulo}${o.nome ? `: ${o.nome}` : ""}${
           o.extensaoM == null ? "" : `, extensão ${formatDecimal(Math.round(o.extensaoM), 0)} m`
         }, km ${formatDecimal(o.kmInicial, 3)} a ${formatDecimal(o.kmFinal, 3)}. ${
           interrompe ? "Terreno interrompido." : "Terreno não interrompido."
         }`;
         return (
-          <g key={i} data-testid={`barra-obra-${i}`} className="text-forest-ink outline-none focus-visible:[&>rect]:stroke-[3]" role="img" tabIndex={0} aria-label={rotulo}>
+          <g key={i} data-testid={`barra-obra-${i}`} className="text-forest-ink outline-none focus-visible:[&>rect]:stroke-[3]" role="img"
+            tabIndex={0}
+            aria-label={rotulo}
+            onFocus={() => setObraAtiva(i)}
+            onBlur={() => setObraAtiva(null)}
+            onMouseEnter={() => setObraAtiva(i)}
+            onMouseLeave={() => setObraAtiva(null)}
+            onClick={() => setObraAtiva(i)}
+          >
             <title>{rotulo}</title>
             <rect
               x={x1}
@@ -268,7 +306,7 @@ export function PerfilGrafico({
             />
             {texto && (
               <text
-                x={x1 + largura / 2}
+                x={xTexto}
                 y={margem.topo - 5}
                 textAnchor="middle"
                 fontSize="12"

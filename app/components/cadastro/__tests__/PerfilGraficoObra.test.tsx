@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { PerfilGrafico, LARGURA_SVG } from "../PerfilGrafico";
 import { calcularEscala } from "@/lib/domain/cadastro/perfil_desenho";
 
@@ -139,5 +139,58 @@ describe("PerfilGrafico com obra de arte", () => {
     // km 0 a 2,4 são 25 pontos; o de 2,492 ficaria como 26º sem a folga
     const primeira = container.querySelectorAll('[data-testid="serie-terreno"] polyline')[0].getAttribute("points")!.trim().split(" ");
     expect(primeira).toHaveLength(25);
+  });
+});
+
+describe("PerfilGrafico: toda barra se identifica", () => {
+  const coladas = [
+    { kmInicial: 2.95, kmFinal: 3.0, nome: "Ponte do Rio Exemplo", tipo: "ponte", extensaoM: 120 },
+    { kmInicial: 3.15, kmFinal: 3.2, nome: "Viaduto Exemplo", tipo: "viaduto", extensaoM: 80 },
+  ];
+
+  it("sem espaço na barra: focar mostra o nome completo e a extensão acima dela", () => {
+    const { container } = render(<PerfilGrafico {...base} obras={coladas} />);
+    const barra = container.querySelector('[data-testid="barra-obra-0"]')!;
+    expect(barra.querySelector("text")).toBeNull();
+    fireEvent.focus(barra);
+    expect(screen.getByText("Ponte do Rio Exemplo · 120 m")).toBeTruthy();
+    fireEvent.blur(barra);
+    expect(screen.queryByText("Ponte do Rio Exemplo · 120 m")).toBeNull();
+  });
+
+  it("só tipo e extensão na barra: tocar mostra o nome completo", () => {
+    const obras = [
+      { kmInicial: 1.95, kmFinal: 2.05, nome: "Ponte do Rio Exemplo", tipo: "ponte", extensaoM: 120 },
+      { kmInicial: 2.95, kmFinal: 3.05, nome: "Viaduto do Trevo Exemplo", tipo: "viaduto", extensaoM: 80 },
+    ];
+    const { container } = render(<PerfilGrafico {...base} obras={obras} />);
+    fireEvent.click(container.querySelector('[data-testid="barra-obra-1"]')!);
+    expect(screen.getByText("Viaduto do Trevo Exemplo · 80 m")).toBeTruthy();
+  });
+});
+
+describe("PerfilGrafico: terreno primitivo sob a obra", () => {
+  const obras = [{ kmInicial: 2, kmFinal: 4, nome: "Ponte teste", tipo: "ponte", extensaoM: 200 }];
+
+  it("a topografia não é cortada: o trecho sob a ponte vai tracejado, o resto como antes", () => {
+    const { container } = render(<PerfilGrafico {...base} topografia={terreno} obras={obras} />);
+    const sob = container.querySelectorAll('[data-testid="serie-topografia"] polyline[data-sob-obra]');
+    expect(sob).toHaveLength(1);
+    expect(sob[0].getAttribute("stroke-dasharray")).toBeTruthy();
+    expect(sob[0].getAttribute("stroke-dasharray")).not.toBe("10 3 2 3");
+    expect(container.querySelectorAll('[data-testid="serie-topografia"] polyline:not([data-sob-obra])')).toHaveLength(2);
+  });
+
+  it("o relevo estimado (marcos) continua cortado sob a ponte", () => {
+    const { container } = render(<PerfilGrafico {...base} obras={obras} />);
+    expect(container.querySelectorAll('[data-testid="serie-terreno"] polyline')).toHaveLength(2);
+    expect(container.querySelectorAll("polyline[data-sob-obra]")).toHaveLength(0);
+  });
+
+  it("passarela: a topografia segue inteira, sem trecho tracejado", () => {
+    const o = [{ kmInicial: 2, kmFinal: 4, nome: "Passarela teste", tipo: "passarela", extensaoM: 200 }];
+    const { container } = render(<PerfilGrafico {...base} topografia={terreno} obras={o} />);
+    expect(container.querySelectorAll('[data-testid="serie-topografia"] polyline')).toHaveLength(1);
+    expect(container.querySelectorAll("polyline[data-sob-obra]")).toHaveLength(0);
   });
 });

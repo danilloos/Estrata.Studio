@@ -68,3 +68,30 @@ describe("ObrasDeArteTabela", () => {
     expect(celulas(1)[3]).toBe("Ponte B");
   });
 });
+
+describe("ObrasDeArteTabela: cartões no celular", () => {
+  it("a tabela só aparece de md para cima; os cartões só abaixo de md", () => {
+    render(<ObrasDeArteTabela obras={[obra()]} />);
+    expect(screen.getByRole("table").closest("[data-testid='tabela-obras-de-arte']")!.className).toMatch(/\bhidden\b.*\bmd:block\b/);
+    expect(screen.getByTestId("cartoes-obras-de-arte").className).toContain("md:hidden");
+  });
+
+  it("um cartão por obra: rodovia e UF, tipo, nome, km inicial a final e extensão", () => {
+    render(<ObrasDeArteTabela obras={[obra(), obra({ id: "o2", tipo: "passarela", nome: null, extensaoM: null, kmInicial: 12, kmFinal: 12.03 })]} />);
+    const cartoes = within(screen.getByTestId("cartoes-obras-de-arte")).getAllByRole("listitem");
+    expect(cartoes).toHaveLength(2);
+    expect(cartoes[0]).toHaveTextContent("RD-001 · BA");
+    expect(cartoes[0]).toHaveTextContent("Ponte");
+    expect(cartoes[0]).toHaveTextContent("Ponte do Rio Claro");
+    expect(cartoes[0]).toHaveTextContent("km 10,000 a 10,120");
+    expect(cartoes[0]).toHaveTextContent("120 m");
+    expect(cartoes[1]).toHaveTextContent("Passarela");
+    expect(cartoes[1]).toHaveTextContent("Sem nome");
+    expect(cartoes[1]).toHaveTextContent("Sem extensão no inventário");
+  });
+
+  it("o cartão não rola de lado: sem largura mínima", () => {
+    render(<ObrasDeArteTabela obras={[obra()]} />);
+    expect(screen.getByTestId("cartoes-obras-de-arte").innerHTML).not.toMatch(/min-w-\[/);
+  });
+});

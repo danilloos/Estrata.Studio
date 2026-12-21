@@ -256,6 +256,26 @@ export function PerfilRodovia({ eixoId, eixoCodigo, trechos, indiceInicial, inic
               )}
             </div>
           ) : null}
+          {temTopografia && terrenoTopografia && dados.obras?.some((o) => TIPOS_OBRA_QUE_INTERROMPEM.includes(o.tipo)) && (
+            <p className="mt-1 text-app-label text-lichen" data-testid="nota-terreno-sob-obra">
+              Sob ponte ou viaduto, o levantamento passou sobre a obra.
+            </p>
+          )}
+          {dados.obras?.length ? (
+            <ul className="mt-2 grid gap-1 text-app-body text-forest-ink sm:grid-cols-2" data-testid="lista-obras-trecho">
+              {dados.obras.map((o, i) => (
+                <li key={i} className="rounded-sm bg-parchment px-3 py-1.5">
+                  <span className="font-semibold">{TIPO_OBRA_ARTE_ROTULO[o.tipo as TipoObraArte] ?? o.tipo}</span>
+                  {" · "}
+                  {o.nome || "Sem nome"}
+                  <span className="block text-app-label text-lichen">
+                    km {formatDecimal(o.kmInicial, 3)} a {formatDecimal(o.kmFinal, 3)}
+                    {o.extensaoM == null ? "" : ` · ${formatDecimal(Math.round(o.extensaoM), 0)} m`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
           <p className="mt-1 min-h-5 text-app-label text-forest-ink" data-testid="ponto-ativo" aria-live="polite">
             {ativo && pontoAtivo
               ? `${CENARIO_ROTULO[ativo.cenario]}: km ${km3(pontoAtivo.km)}, cota ${km3(pontoAtivo.cota)} m, rampa de entrada ${

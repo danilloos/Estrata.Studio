@@ -309,6 +309,41 @@ describe("PerfilRodovia: etiqueta de obra na tabela do terreno", () => {
     expect(leg2.querySelector('rect[stroke-dasharray]')).not.toBeNull();
   });
 
+  it("lista das obras do trecho abaixo do gráfico: tipo, nome, km e extensão; passarela sem nome e sem extensão também", () => {
+    montar({
+      inicial: {
+        ...T1,
+        obras: [
+          { ...obra("ponte", 20.15, 20.25), nome: "Ponte teste", extensaoM: 100 },
+          { ...obra("passarela", 20.3, 20.32), nome: "", extensaoM: null },
+        ],
+      },
+    });
+    const itens = within(screen.getByTestId("lista-obras-trecho")).getAllByRole("listitem");
+    expect(itens).toHaveLength(2);
+    expect(itens[0]).toHaveTextContent("Ponte");
+    expect(itens[0]).toHaveTextContent("Ponte teste");
+    expect(itens[0]).toHaveTextContent("km 20,150 a 20,250");
+    expect(itens[0]).toHaveTextContent("100 m");
+    expect(itens[1]).toHaveTextContent("Passarela");
+    expect(itens[1]).toHaveTextContent("Sem nome");
+  });
+
+  it("sem obra: sem lista e sem nota do terreno tracejado", () => {
+    montar();
+    expect(screen.queryByTestId("lista-obras-trecho")).toBeNull();
+    expect(screen.queryByTestId("nota-terreno-sob-obra")).toBeNull();
+  });
+
+  it("nota do terreno tracejado só com topografia e ponte ou viaduto no trecho", () => {
+    const topografia = [{ km: 20, cota: 100 }, { km: 20.4, cota: 101 }];
+    montar({ inicial: { ...T1, topografia, obras: [obra("ponte", 20.15, 20.25)] } });
+    expect(screen.getByTestId("nota-terreno-sob-obra")).toHaveTextContent("Sob ponte ou viaduto, o levantamento passou sobre a obra.");
+    cleanup();
+    montar({ inicial: { ...T1, topografia, obras: [obra("passarela", 20.15, 20.25)] } });
+    expect(screen.queryByTestId("nota-terreno-sob-obra")).toBeNull();
+  });
+
   it("sem obra no trecho: nenhuma legenda de obra", () => {
     montar();
     expect(screen.queryByTestId("legenda-obras")).toBeNull();
