@@ -2,8 +2,7 @@ import "server-only";
 import { createServerClient } from "@/lib/supabase-server";
 import { logger } from "@/lib/logger";
 import { CENARIOS } from "@/lib/cadastro/status";
-import type { ObraDeArte } from "@/lib/domain/cadastro/perfil_obras";
-import type { DadosTrecho, FonteTerreno, MarcoFora, PivLinha, PontoGreide, PontoTerreno, TrechoSnv } from "./schema";
+import type { DadosTrecho, FonteTerreno, MarcoFora, ObraDoTrecho, PivLinha, PontoGreide, PontoTerreno, TrechoSnv } from "./schema";
 
 interface LinhaTerreno {
   km: number;
@@ -61,13 +60,14 @@ export async function carregarDadosTrecho(eixoId: string, trecho: string): Promi
   ]);
   // Só um aviso, como os marcos de fora: se a leitura das obras falhar, o trecho abre sem barras.
   if (obrasDb.error) logger.warn({ err: obrasDb.error }, "[cadastro.obras]");
-  const obras: ObraDeArte[] = obrasDb.error
+  const obras: ObraDoTrecho[] = obrasDb.error
     ? []
-    : ((obrasDb.data ?? []) as unknown as { nome: string | null; tipo: string; km_snv_ini: number | string; km_snv_fim: number | string }[]).map((o) => ({
+    : ((obrasDb.data ?? []) as unknown as { nome: string | null; tipo: string; km_snv_ini: number | string; km_snv_fim: number | string; extensao_m?: number | string | null }[]).map((o) => ({
         kmInicial: Number(o.km_snv_ini),
         kmFinal: Number(o.km_snv_fim),
         nome: o.nome ?? "",
         tipo: o.tipo,
+        extensaoM: o.extensao_m == null ? null : Number(o.extensao_m),
       }));
   // Só um aviso: se essa leitura falhar, o trecho abre sem ele.
   if (fora.error) logger.warn({ err: fora.error }, "[cadastro.marcosFora]");

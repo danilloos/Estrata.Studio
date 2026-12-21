@@ -37,16 +37,16 @@ describe("carregarDadosTrecho: obras de arte", () => {
   it("com linhas: chama a função do banco e devolve as obras com os nomes da tela", async () => {
     responder({
       data: [
-        { obra_id: "a", nome: "Ponte do Rio Teste", tipo: "ponte", km_snv_ini: "50.300", km_snv_fim: 50.5 },
-        { obra_id: "b", nome: null, tipo: "passarela", km_snv_ini: 50.85, km_snv_fim: 51 },
+        { obra_id: "a", nome: "Ponte do Rio Teste", tipo: "ponte", km_snv_ini: "50.300", km_snv_fim: 50.5, extensao_m: "200.00" },
+        { obra_id: "b", nome: null, tipo: "passarela", km_snv_ini: 50.85, km_snv_fim: 51, extensao_m: null },
       ],
       error: null,
     });
     const r = await carregarDadosTrecho(EIXO, "OA");
     expect(h.rpc).toHaveBeenCalledWith("cadastro_perfil_obras", { p_eixo: EIXO, p_trecho: "OA" });
     expect(r.ok && r.dados.obras).toEqual([
-      { kmInicial: 50.3, kmFinal: 50.5, nome: "Ponte do Rio Teste", tipo: "ponte" },
-      { kmInicial: 50.85, kmFinal: 51, nome: "", tipo: "passarela" },
+      { kmInicial: 50.3, kmFinal: 50.5, nome: "Ponte do Rio Teste", tipo: "ponte", extensaoM: 200 },
+      { kmInicial: 50.85, kmFinal: 51, nome: "", tipo: "passarela", extensaoM: null },
     ]);
   });
 

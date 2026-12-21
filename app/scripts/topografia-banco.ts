@@ -44,6 +44,7 @@ export function bancoEmNomeDoAdministrador(sql: Sql, adminId: string): Banco {
         distanciaM: n(l.distancia_m),
         aceito: Boolean(l.aceito),
         motivo: (l.motivo as string | null) ?? null,
+        jaExiste: Boolean(l.ja_existe),
       }));
     },
     gravar: (p: ParametrosGravar): Promise<RetornoGravar> => comoAdmin((tx) => gravarEm(tx, p)),

@@ -13,16 +13,40 @@
 -- 3. Busca do km por ponto (`fn_topografia_km_por_ponto`) pelos 4 marcos mais próximos, pelo índice, em vez da janela de 1250 m (mesmo resultado, cerca de 10 vezes mais rápida).
 -- 4. Retornos: tabela `eixo_retorno` (limite de 30 a 100 m por trecho de rodovia, padrão 45) e `cadastro_retornos_gravar`.
 -- 5. Topografia: `fn_topografia_avaliar` devolve `limite_aplicado_m` (o do retorno quando o ponto cai nele) e `cadastro_topografia_gravar` o guarda em `eixo_perfil.limite_m`.
--- 6. Obras de arte: tabela `obra_arte` (tipo ponte, viaduto ou passarela, km inicial e final no km da concessão), `cadastro_obras_arte_gravar` (carga por lote, só o administrador
---    do cliente) e `cadastro_perfil_obras` (as obras do trecho em km SNV, para a barra do perfil; eixo encerrado é recusado como nas outras funções).
--- A migration só cria e troca funções e cria tabelas vazias; nenhum dado é gravado ao aplicá-la.
--- Desfazer: `drop function eixo_snv_corrigir, eixo_snv_corrigir_executar, cadastro_retornos_gravar, cadastro_obras_arte_gravar, cadastro_perfil_obras; drop table eixo_retorno, obra_arte;` e recriar `fn_topografia_km_por_ponto`,
--- `fn_topografia_avaliar` (com `drop function` antes, por causa da coluna de saída a mais) e `cadastro_topografia_gravar` como na `0207`, `eixo_virar` como na `0212`, `fn_greide_conferir` e
--- `cadastro_carregar_perfil` como na `0206` e `fn_topografia_contexto` como na `0207`.
+-- 6. Obras de arte: tabela `obra_arte` (tipo ponte, viaduto ou passarela, km inicial e final no km da concessão, nome e extensão do inventário `extensao_m`; ponte e viaduto exigem os dois),
+--    `cadastro_obras_arte_gravar` (carga por lote, só o administrador do cliente) e `cadastro_perfil_obras` (as obras do trecho em km SNV, com nome e extensão, para a barra do
+--    perfil e o rótulo; eixo encerrado é recusado como nas outras funções).
+-- 7. Terreno primitivo: a carga da topografia (`cadastro_topografia_gravar`) deixa de apagar e de trocar. Só acrescenta a linha cujo km SNV ainda não existe no eixo; ponto que cai num km já
+--    gravado é descartado (as linhas antigas não mudam). O retorno ganha `acrescentados` e `ja_existentes` (`substituidos` fica, sempre 0); `cadastro_topografia_conferir` ganha a coluna
+--    `ja_existe` por ponto. TRAVA no banco (gatilho `trg_eixo_perfil_trava_topografia`): linha `fonte = 'topografia'` não é apagada (salvo na exclusão em cascata do eixo) e não muda de cota, posição,
+--    referência, datum, data, precisão, dono nem fonte; só `trecho_snv`, `km`, `desatualizado`, `limite_m` e `atualizado_em` mudam. `fn_topografia_recalcular` é reescrita sem apagar e sem fundir: a
+--    linha mais perto do eixo vence a colisão de km e as outras ficam no km antigo, `desatualizado`; se o km antigo de uma delas for o km novo de uma vencedora, o recálculo recusa (23514) e nada muda.
+-- 8. Greide sem "Existente": `eixo_greide_piv.cenario` passa a aceitar só PLANEJADO e EXECUTADO (padrão PLANEJADO) e `fn_greide_conferir` recusa EXISTENTE. O cenário do eixo (`eixo.cenario`)
+--    não muda. A restrição é validada: se já houver ponto de greide EXISTENTE no banco a migration falha inteira (nada é gravado) e o dono decide o destino desses pontos.
+-- A migration só cria e troca funções, cria tabelas vazias e troca a restrição do cenário do greide; nenhum dado é gravado ao aplicá-la.
+-- Desfazer: `drop trigger trg_eixo_perfil_trava_topografia on eixo_perfil; drop function fn_eixo_perfil_trava_topografia;` e recriar `fn_topografia_recalcular` como na `0207`; depois `drop function eixo_snv_corrigir, eixo_snv_corrigir_executar, cadastro_retornos_gravar, cadastro_obras_arte_gravar, cadastro_perfil_obras; drop table eixo_retorno, obra_arte;` e recriar `fn_topografia_km_por_ponto`,
+-- `fn_topografia_avaliar` (com `drop function` antes, por causa da coluna de saída a mais), `cadastro_topografia_conferir` (com `drop function` antes, por causa da coluna `ja_existe`) e
+-- `cadastro_topografia_gravar` como na `0207`, `eixo_virar` como na `0212`, `fn_greide_conferir` e `cadastro_carregar_perfil` como na `0206` e `fn_topografia_contexto` como na `0207`; e voltar o cenário do
+-- greide: `alter table eixo_greide_piv drop constraint eixo_greide_piv_cenario_check, alter column cenario set default 'EXISTENTE'` e `add constraint eixo_greide_piv_cenario_check check (cenario in ('EXISTENTE', 'PLANEJADO', 'EXECUTADO'))`.
 
 -- ---------------------------------------------------------------------------
 -- 1. Eixo encerrado
 -- ---------------------------------------------------------------------------
+
+-- Greide sem "Existente" (item 8 do cabeçalho): o cenário só pode ser PLANEJADO ou EXECUTADO. A mesma recusa vale na função abaixo (`fn_greide_conferir`, usada por gravar e remover ponto).
+do $$
+declare v_n bigint;
+begin
+  select count(*) into v_n from public.eixo_greide_piv where cenario = 'EXISTENTE';
+  if v_n > 0 then
+    raise exception 'Há % ponto(s) de greide no cenário EXISTENTE. O greide passa a aceitar só PLANEJADO e EXECUTADO: reclassifique ou remova esses pontos antes de aplicar esta migration. Nada foi alterado.', v_n
+      using errcode = '23514';
+  end if;
+end $$;
+
+alter table public.eixo_greide_piv alter column cenario set default 'PLANEJADO';
+alter table public.eixo_greide_piv drop constraint if exists eixo_greide_piv_cenario_check;
+alter table public.eixo_greide_piv add constraint eixo_greide_piv_cenario_check check (cenario in ('PLANEJADO', 'EXECUTADO'));
 
 create or replace function public.fn_greide_conferir(p_eixo uuid, p_trecho_snv text, p_cenario text, p_justificativa text)
 returns table (tenant_id uuid, projeto_id uuid, justificativa text, km_min numeric, km_max numeric)
@@ -58,8 +82,8 @@ begin
   if char_length(v_just) > 500 then
     raise exception 'A justificativa passa de 500 caracteres.' using errcode = '22001';
   end if;
-  if p_cenario is null or p_cenario not in ('EXISTENTE', 'PLANEJADO', 'EXECUTADO') then
-    raise exception 'Cenário inválido.' using errcode = '22023';
+  if p_cenario is null or p_cenario not in ('PLANEJADO', 'EXECUTADO') then
+    raise exception 'Cenário inválido: use PLANEJADO ou EXECUTADO.' using errcode = '22023';
   end if;
   select min(least(s.km_snv_ini, s.km_snv_fim)), max(greatest(s.km_snv_ini, s.km_snv_fim)) into v_min, v_max
     from public.eixo_snv s where s.eixo_id = p_eixo and s.trecho_snv = p_trecho_snv;
@@ -660,9 +684,38 @@ $$;
 
 revoke all on function public.fn_topografia_avaliar(uuid, text, text, jsonb, integer, text, numeric) from public, anon, authenticated;
 
--- Igual à 0207, com duas trocas: a linha do perfil guarda em `limite_m` o limite que valeu para o ponto escolhido (sem isso, um ponto aceito a 40 m dentro do
+-- Conferência da 0207 com uma coluna a mais na saída: `ja_existe` (o ponto é aceito e o trecho e km SNV dele já têm linha `topografia` no eixo; a gravação o descarta, por causa do terreno
+-- primitivo). Só leitura, mesmos erros da gravação (menos a justificativa). Mudou a lista de colunas de saída, então a função é apagada e criada de novo; mesmos acessos.
+drop function if exists public.cadastro_topografia_conferir(uuid, uuid, jsonb, integer, text, numeric);
+create function public.cadastro_topografia_conferir(
+  p_projeto_id uuid, p_eixo_id uuid, p_pontos jsonb, p_fuso integer, p_hemisferio text, p_limite_m numeric default 30)
+returns table (indice integer, km_conc numeric, km_snv numeric, trecho_snv text, distancia_m numeric, aceito boolean, motivo text, ja_existe boolean)
+language plpgsql stable security definer
+set search_path to 'public', 'extensions'
+as $$
+#variable_conflict use_column
+declare v_c record;
+begin
+  select * into v_c from public.fn_topografia_contexto(p_projeto_id, p_eixo_id, false);
+  return query
+  select a.indice, a.km_conc, a.km_snv, a.trecho_snv, a.distancia_m, a.aceito, a.motivo,
+         (a.aceito and exists (select 1 from public.eixo_perfil p
+                                where p.eixo_id = p_eixo_id and p.fonte = 'topografia' and p.trecho_snv = a.trecho_snv and p.km = a.km_snv))
+    from public.fn_topografia_avaliar(v_c.projeto_id, v_c.rodovia, v_c.uf, p_pontos, p_fuso, p_hemisferio, p_limite_m) a
+   order by a.indice;
+end;
+$$;
+
+revoke all on function public.cadastro_topografia_conferir(uuid, uuid, jsonb, integer, text, numeric) from public, anon;
+grant execute on function public.cadastro_topografia_conferir(uuid, uuid, jsonb, integer, text, numeric) to authenticated;
+
+-- Igual à 0207, com três trocas. (1) A linha do perfil guarda em `limite_m` o limite que valeu para o ponto escolhido (sem isso, um ponto aceito a 40 m dentro do
 -- retorno viraria `desatualizado` no primeiro recálculo, que compara com `limite_m`), e o resumo ganha `em_retorno` (aceitos com limite aplicado maior que
--- `p_limite_m`), no retorno e em `auditoria`. Mesma assinatura e mesmos acessos.
+-- `p_limite_m`), no retorno e em `auditoria`. (2) TERRENO PRIMITIVO: a carga não apaga mais as linhas `topografia` do eixo; só acrescenta a linha cujo trecho e km SNV ainda não
+-- existem no eixo. Ponto aceito que cai num km já gravado é descartado (a linha antiga não muda); pontos do mesmo lote no mesmo km ainda viram uma linha com a média das cotas, se
+-- esse km é novo. O retorno ganha `acrescentados` (linhas novas, igual a `gravados`) e `ja_existentes` (km já gravados que o lote repetiu, contados por linha, não por ponto);
+-- `substituidos` continua no retorno e é sempre 0. Lote com todos os km já gravados não é erro (acrescenta 0). (3) A auditoria ganha `acrescentados` e `ja_existentes`.
+-- Mesma assinatura e mesmos acessos.
 create or replace function public.cadastro_topografia_gravar(
   p_projeto_id uuid, p_eixo_id uuid, p_pontos jsonb, p_fuso integer, p_hemisferio text, p_justificativa text,
   p_fonte_ref text, p_datum_vertical text, p_dt_levantamento date, p_limite_m numeric default 30)
@@ -682,6 +735,7 @@ declare
   v_mediados integer;
   v_emmedia integer;
   v_emretorno integer;
+  v_jaexiste integer;
   v_lista jsonb;
   v_rec integer;
 begin
@@ -706,27 +760,29 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('perfil:' || p_eixo_id::text, 0));
 
   select count(*) into v_antes from public.eixo_perfil where eixo_id = p_eixo_id and fonte = 'topografia';
-  delete from public.eixo_perfil where eixo_id = p_eixo_id and fonte = 'topografia';
 
   with a as materialized (
-    select * from public.fn_topografia_avaliar(v_c.projeto_id, v_c.rodovia, v_c.uf, p_pontos, p_fuso, p_hemisferio, p_limite_m)),
+    select x.*, (x.aceito and exists (select 1 from public.eixo_perfil p
+                                       where p.eixo_id = p_eixo_id and p.fonte = 'topografia' and p.trecho_snv = x.trecho_snv and p.km = x.km_snv)) as ja
+      from public.fn_topografia_avaliar(v_c.projeto_id, v_c.rodovia, v_c.uf, p_pontos, p_fuso, p_hemisferio, p_limite_m) x),
   ins as (
     insert into public.eixo_perfil (tenant_id, projeto_id, eixo_id, trecho_snv, km, cota_m, fonte, fonte_ref, dt_levantamento,
                                     datum_vertical, ponto, limite_m)
     select v_c.tenant_id, v_c.projeto_id, p_eixo_id, a.trecho_snv, a.km_snv, round(avg(a.cota), 3), 'topografia', v_ref,
            p_dt_levantamento, v_datum, (array_agg(a.ponto order by a.distancia_m, a.indice))[1],
            (array_agg(a.limite_aplicado_m order by a.distancia_m, a.indice))[1]
-      from a where a.aceito
+      from a where a.aceito and not a.ja
      group by a.trecho_snv, a.km_snv
     returning 1)
   select (select count(*) from a), (select count(*) from a where a.aceito), (select count(*) from ins),
-         (select count(*) from (select 1 from a where a.aceito group by a.trecho_snv, a.km_snv having count(*) > 1) z),
-         (select coalesce(sum(c), 0) from (select count(*) as c from a where a.aceito group by a.trecho_snv, a.km_snv having count(*) > 1) z),
+         (select count(*) from (select 1 from a where a.aceito and not a.ja group by a.trecho_snv, a.km_snv having count(*) > 1) z),
+         (select coalesce(sum(c), 0) from (select count(*) as c from a where a.aceito and not a.ja group by a.trecho_snv, a.km_snv having count(*) > 1) z),
          (select count(*) from a where a.aceito and a.limite_aplicado_m > p_limite_m),
+         (select count(*) from (select 1 from a where a.ja group by a.trecho_snv, a.km_snv) z),
          (select coalesce(jsonb_agg(jsonb_build_object('indice', r.indice, 'motivo', r.motivo, 'distancia_m', r.distancia_m)
                                     order by r.indice), '[]'::jsonb)
             from (select a.indice, a.motivo, a.distancia_m from a where not a.aceito order by a.indice limit 1000) r)
-    into v_total, v_aceitos, v_grav, v_mediados, v_emmedia, v_emretorno, v_lista;
+    into v_total, v_aceitos, v_grav, v_mediados, v_emmedia, v_emretorno, v_jaexiste, v_lista;
   v_rec := v_total - v_aceitos;
 
   if v_aceitos = 0 then
@@ -741,13 +797,13 @@ begin
           jsonb_build_object('pontos_topografia_anteriores', v_antes),
           jsonb_build_object('evento', 'topografia_gravada', 'justificativa', v_just, 'fonte_ref', v_ref,
                              'hash_pontos', encode(sha256(convert_to(p_pontos::text, 'UTF8')), 'hex'),
-                             'total', v_total, 'aceitos', v_aceitos, 'gravados', v_grav, 'recusados', v_rec,
+                             'total', v_total, 'aceitos', v_aceitos, 'gravados', v_grav, 'acrescentados', v_grav, 'ja_existentes', v_jaexiste, 'recusados', v_rec,
                              'mediados', v_mediados, 'pontos_em_media', v_emmedia, 'em_retorno', v_emretorno, 'limite_m', p_limite_m,
                              'fuso', p_fuso, 'hemisferio', upper(btrim(p_hemisferio)), 'datum_vertical', v_datum,
                              'dt_levantamento', p_dt_levantamento));
 
-  return jsonb_build_object('total', v_total, 'aceitos', v_aceitos, 'gravados', v_grav, 'recusados', v_rec,
-                            'mediados', v_mediados, 'pontos_em_media', v_emmedia, 'em_retorno', v_emretorno, 'substituidos', v_antes,
+  return jsonb_build_object('total', v_total, 'aceitos', v_aceitos, 'gravados', v_grav, 'acrescentados', v_grav, 'ja_existentes', v_jaexiste, 'recusados', v_rec,
+                            'mediados', v_mediados, 'pontos_em_media', v_emmedia, 'em_retorno', v_emretorno, 'substituidos', 0,
                             'recusados_lista', v_lista, 'recusados_lista_cortada', v_rec > jsonb_array_length(v_lista));
 end;
 $$;
@@ -756,11 +812,110 @@ revoke all on function public.cadastro_topografia_gravar(uuid, uuid, jsonb, inte
 grant execute on function public.cadastro_topografia_gravar(uuid, uuid, jsonb, integer, text, text, text, text, date, numeric) to authenticated;
 
 -- ---------------------------------------------------------------------------
+-- 5b. Terreno primitivo travado: recálculo do km sem apagar nem fundir, e gatilho de trava
+-- ---------------------------------------------------------------------------
+
+-- Refaz o trecho e o km SNV de cada linha `topografia` do eixo pela coordenada guardada, com os marcos de agora. NÃO apaga, NÃO funde e NÃO mexe na cota.
+-- Linha "em dia" = tem km e a distância ao eixo cabe no limite com que foi aceita. Entre as em dia que passam a cair no mesmo (trecho, km), vence a mais perto do eixo
+-- (empate: menor id): ela recebe o trecho e o km novos e `desatualizado = false`. Todas as outras (fora do limite, sem km, ou perdedoras) ficam com o trecho e o km antigos
+-- e `desatualizado = true`. Se uma linha que mantém o km antigo cair no mesmo (trecho, km) de uma vencedora, a função recusa tudo (23514) e nada muda.
+-- A chave única (eixo, fonte, trecho, km) não é adiável: as linhas que mudam de km passam antes por uma faixa provisória (km + 5 000 000, fora do uso; a coluna é numeric(10,3)).
+-- Só as linhas que mudam de fato são atualizadas (então `atualizado_em` só muda nelas). Quem chama já tem a trava do eixo. Devolve quantas linhas ficaram `desatualizado`.
+create or replace function public.fn_topografia_recalcular(p_eixo uuid)
+returns integer
+language plpgsql security definer
+set search_path to 'public', 'extensions'
+as $$
+declare
+  v_eixo record;
+  v_plano jsonb;
+  v_dup record;
+  v_desat integer;
+begin
+  select e.projeto_id, e.rodovia, e.uf into v_eixo from public.eixo e where e.id = p_eixo;
+  if not found or not exists (select 1 from public.eixo_perfil where eixo_id = p_eixo and fonte = 'topografia') then
+    return 0;
+  end if;
+
+  select coalesce(jsonb_agg(to_jsonb(z)), '[]'::jsonb) into v_plano
+    from (
+      with o as (
+        select p.id, p.trecho_snv as t0, p.km as k0, p.desatualizado as d0, s.trecho_snv as t, s.km_snv as k, kk.distancia_m as d,
+               coalesce(s.trecho_snv is not null and s.km_snv is not null and kk.distancia_m::numeric <= p.limite_m, false) as ok
+          from public.eixo_perfil p
+          left join lateral public.fn_topografia_km_por_ponto(v_eixo.projeto_id, v_eixo.rodovia, v_eixo.uf, p.ponto) kk on true
+          left join lateral public.fn_topografia_km_snv(v_eixo.projeto_id, v_eixo.rodovia, kk.km) s on kk.km is not null
+         where p.eixo_id = p_eixo and p.fonte = 'topografia'),
+      g as (select o.id, row_number() over (partition by o.t, o.k order by o.d, o.id) as rn from o where o.ok)
+      select o.id, o.t0, o.k0, o.d0,
+             case when g.rn = 1 then o.t else o.t0 end as t1,
+             case when g.rn = 1 then o.k else o.k0 end as k1,
+             (g.rn is distinct from 1) as d1
+        from o left join g on g.id = o.id) z;
+
+  select x.t1, x.k1 into v_dup
+    from jsonb_to_recordset(v_plano) as x(id uuid, t1 text, k1 numeric)
+   group by x.t1, x.k1 having count(*) > 1
+   limit 1;
+  if found then
+    raise exception 'O recálculo deixaria dois pontos medidos do terreno primitivo no mesmo km (trecho %, km %). Nada foi alterado.', v_dup.t1, v_dup.k1
+      using errcode = '23514';
+  end if;
+
+  update public.eixo_perfil p set km = p.km + 5000000
+    from jsonb_to_recordset(v_plano) as x(id uuid, t0 text, k0 numeric, d0 boolean, t1 text, k1 numeric, d1 boolean)
+   where p.id = x.id and (x.t1 is distinct from x.t0 or x.k1 is distinct from x.k0);
+  update public.eixo_perfil p set trecho_snv = x.t1, km = x.k1, desatualizado = x.d1
+    from jsonb_to_recordset(v_plano) as x(id uuid, t0 text, k0 numeric, d0 boolean, t1 text, k1 numeric, d1 boolean)
+   where p.id = x.id and (x.t1 is distinct from x.t0 or x.k1 is distinct from x.k0 or x.d1 is distinct from x.d0);
+
+  select count(*) filter (where x.d1) into v_desat
+    from jsonb_to_recordset(v_plano) as x(id uuid, d1 boolean);
+  return v_desat;
+end;
+$$;
+
+-- Trava do terreno primitivo: linha `fonte = 'topografia'` de `eixo_perfil` não é apagada e não muda de cota, posição, referência, datum, data, precisão, dono nem fonte
+-- (nem entra na fonte `topografia` vinda de outra). Pode mudar: `trecho_snv`, `km`, `desatualizado`, `limite_m` e `atualizado_em` (o recálculo do km). Apagar só vale quando o eixo
+-- pai já não existe (exclusão em cascata do eixo ou do cliente). A `malha_cota` e as outras fontes não são travadas.
+create or replace function public.fn_eixo_perfil_trava_topografia()
+returns trigger
+language plpgsql security definer
+set search_path to 'public'
+as $$
+begin
+  if tg_op = 'DELETE' then
+    if old.fonte = 'topografia' and exists (select 1 from public.eixo where id = old.eixo_id) then
+      raise exception 'O terreno primitivo (fonte topografia) é travado: a linha do km % não pode ser apagada.', old.km using errcode = '23514';
+    end if;
+    return old;
+  end if;
+  if (old.fonte = 'topografia' or new.fonte = 'topografia')
+     and (old.cota_m is distinct from new.cota_m or old.ponto is distinct from new.ponto or old.fonte is distinct from new.fonte
+          or old.fonte_ref is distinct from new.fonte_ref or old.dt_levantamento is distinct from new.dt_levantamento
+          or old.datum_vertical is distinct from new.datum_vertical or old.precisao_m is distinct from new.precisao_m
+          or old.eixo_id is distinct from new.eixo_id or old.tenant_id is distinct from new.tenant_id or old.projeto_id is distinct from new.projeto_id
+          or old.id is distinct from new.id or old.criado_em is distinct from new.criado_em) then
+    raise exception 'O terreno primitivo (fonte topografia) é travado: a cota, a posição e a origem do ponto do km % não podem ser mudadas. Só o km, o trecho e a marca de desatualizado são recalculados.', old.km
+      using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_eixo_perfil_trava_topografia on public.eixo_perfil;
+create trigger trg_eixo_perfil_trava_topografia before update or delete on public.eixo_perfil
+  for each row execute function public.fn_eixo_perfil_trava_topografia();
+
+revoke all on function public.fn_topografia_recalcular(uuid) from public, anon, authenticated;
+revoke all on function public.fn_eixo_perfil_trava_topografia() from public, anon, authenticated;
+
+-- ---------------------------------------------------------------------------
 -- 6. Obras de arte (pontes, viadutos e passarelas) para a barra do perfil
 -- ---------------------------------------------------------------------------
 
--- `obra_arte` guarda, por concessão, rodovia e UF, o trecho de cada obra no km do sistema (o de `malha_marco.km`): tipo, km inicial e final, nome (opcional) e a
--- origem do dado. Só estrutura: a lista entra pela função `cadastro_obras_arte_gravar` (carga privada). A cota do terreno nunca é alterada; a marca "Ponte" no perfil
+-- `obra_arte` guarda, por concessão, rodovia e UF, o trecho de cada obra no km do sistema (o de `malha_marco.km`): tipo, km inicial e final, nome, extensão do inventário
+-- (`extensao_m`, em metros, até 2 casas) e a origem do dado. Ponte e viaduto exigem nome e extensão maior que zero; a passarela tem os dois opcionais. Só estrutura: a lista entra pela função `cadastro_obras_arte_gravar` (carga privada). A cota do terreno nunca é alterada; a marca "Ponte" no perfil
 -- é calculada na leitura. Padrão de acesso de `eixo_retorno`: leitura por RLS, nenhuma política permissiva de escrita.
 create table if not exists public.obra_arte (
   id uuid primary key default gen_random_uuid(),
@@ -772,12 +927,15 @@ create table if not exists public.obra_arte (
   km_inicial numeric(10,3) not null,
   km_final numeric(10,3) not null,
   nome text,
+  extensao_m numeric(8,2),
   origem text not null default 'carga',
   criado_em timestamptz not null default now(),
   criado_por uuid,
   constraint obra_arte_tipo_check check (tipo in ('ponte', 'viaduto', 'passarela')),
   constraint obra_arte_km_check check (km_final > km_inicial),
   constraint obra_arte_nome_check check (nome is null or char_length(btrim(nome)) between 1 and 120),
+  constraint obra_arte_extensao_check check (extensao_m is null or extensao_m > 0),
+  constraint obra_arte_ponte_viaduto_check check (tipo = 'passarela' or (nome is not null and extensao_m is not null)),
   constraint obra_arte_origem_check check (char_length(btrim(origem)) between 1 and 60)
 );
 create unique index if not exists obra_arte_uk on public.obra_arte (projeto_id, rodovia, uf, tipo, km_inicial, km_final, coalesce(nome, ''));
@@ -803,7 +961,8 @@ create policy leitor_sem_escrita_del on public.obra_arte as restrictive for dele
   using (projeto_id in (select public.pode_escrever_projeto_ids()));
 
 -- Troca TODAS as obras da concessão pela lista (lista vazia apaga todas). Cada item de `p_obras`: {"rodovia": "...", "uf": "..", "tipo": "ponte" | "viaduto" | "passarela",
--- "km_inicial": n, "km_final": n, "nome": "..." (opcional, até 120 caracteres), "origem": "..." (opcional, até 60 caracteres, padrão "carga")}. Só o administrador do
+-- "km_inicial": n, "km_final": n, "nome": "..." (até 120 caracteres; obrigatório em ponte e viaduto), "extensao_m": n (maior que zero e menor que 1 000 000, com até 2 casas; obrigatório
+-- em ponte e viaduto), "origem": "..." (opcional, até 60 caracteres, padrão "carga")}. Só o administrador do
 -- cliente, na concessão do cliente e com escrita (42501); justificativa de 5 a 500 caracteres (22023, 22001). Lote malformado recusa tudo (23514, itens no `detail`): item que
 -- não é objeto, campo ausente ou fora do tipo, tipo fora da lista, km final menor ou igual ao inicial, rodovia e UF sem eixo principal em uso na concessão, duas obras
 -- iguais (mesma rodovia, UF, tipo, km inicial, km final e nome). `p_gravar` falso (padrão) só confere e devolve as contagens. Gravar deixa em `auditoria` o resumo
@@ -857,6 +1016,8 @@ begin
            case when jsonb_typeof(l.v -> 'km_final') = 'number' then (l.v ->> 'km_final')::numeric end as kf,
            (l.v ? 'nome' and jsonb_typeof(l.v -> 'nome') <> 'null') as tem_nome,
            l.v -> 'nome' as nome,
+           (l.v ? 'extensao_m' and jsonb_typeof(l.v -> 'extensao_m') <> 'null') as tem_ext,
+           case when jsonb_typeof(l.v -> 'extensao_m') = 'number' then (l.v ->> 'extensao_m')::numeric end as ext,
            (l.v ? 'origem' and jsonb_typeof(l.v -> 'origem') <> 'null') as tem_origem,
            l.v -> 'origem' as origem
       from l),
@@ -873,6 +1034,9 @@ begin
     union all select indice, 'km_final tem de ser maior que km_inicial' from p where ki is not null and kf is not null and kf <= ki
     union all select indice, 'nome tem de ser texto de 1 a 120 caracteres' from p
      where tem_nome and (jsonb_typeof(nome) <> 'string' or char_length(btrim(nome #>> '{}')) not between 1 and 120)
+    union all select indice, 'nome é obrigatório em ponte e viaduto' from p where objeto and tipo in ('ponte', 'viaduto') and not tem_nome
+    union all select indice, 'extensao_m é obrigatória em ponte e viaduto' from p where objeto and tipo in ('ponte', 'viaduto') and not tem_ext
+    union all select indice, 'extensao_m tem de ser um número de 0,01 a 999999,99' from p where tem_ext and (ext is null or round(ext, 2) not between 0.01 and 999999.99)
     union all select indice, 'origem tem de ser texto de 1 a 60 caracteres' from p
      where tem_origem and (jsonb_typeof(origem) <> 'string' or char_length(btrim(origem #>> '{}')) not between 1 and 60)
     union all select indice, 'obra igual a outro item (rodovia, uf, tipo, km e nome)' from p
@@ -899,9 +1063,9 @@ begin
 
   perform pg_advisory_xact_lock(hashtextextended('obra_arte:' || p_projeto::text, 0));
   delete from public.obra_arte where projeto_id = p_projeto;
-  insert into public.obra_arte (tenant_id, projeto_id, rodovia, uf, tipo, km_inicial, km_final, nome, origem, criado_por)
+  insert into public.obra_arte (tenant_id, projeto_id, rodovia, uf, tipo, km_inicial, km_final, nome, extensao_m, origem, criado_por)
   select v_tenant, p_projeto, btrim(o.v ->> 'rodovia'), btrim(o.v ->> 'uf'), o.v ->> 'tipo', (o.v ->> 'km_inicial')::numeric, (o.v ->> 'km_final')::numeric,
-         nullif(btrim(o.v ->> 'nome'), ''), coalesce(nullif(btrim(o.v ->> 'origem'), ''), 'carga'), auth.uid()
+         nullif(btrim(o.v ->> 'nome'), ''), round((o.v ->> 'extensao_m')::numeric, 2), coalesce(nullif(btrim(o.v ->> 'origem'), ''), 'carga'), auth.uid()
     from jsonb_array_elements(p_obras) o(v);
 
   insert into public.auditoria (tenant_id, project_id, user_id, acao, entidade_tipo, entidade_id, antes, depois)
@@ -917,12 +1081,13 @@ $$;
 revoke all on function public.cadastro_obras_arte_gravar(uuid, jsonb, text, boolean) from public, anon;
 grant execute on function public.cadastro_obras_arte_gravar(uuid, jsonb, text, boolean) to authenticated;
 
--- Obras do eixo que cruzam o trecho SNV, com o intervalo em km SNV do trecho (3 casas; `km_snv_ini` <= `km_snv_fim`), para a barra do perfil. Só as obras da rodovia e UF do
+-- Obras do eixo que cruzam o trecho SNV, com o intervalo em km SNV do trecho (3 casas; `km_snv_ini` <= `km_snv_fim`), o nome e a extensão do inventário (`extensao_m`, a da obra inteira,
+-- sem corte pelo trecho; nula na passarela sem inventário), para a barra do perfil. Só as obras da rodovia e UF do
 -- eixo. A obra é cortada nos limites do trecho: a que cruza a troca de trecho dá uma linha em cada trecho. A conversão é a de `fn_topografia_km_snv` (interpolação linear entre
 -- os dois marcos vizinhos do mesmo trecho, buscados pelo índice de `(projeto_id, rodovia, km)`), escrita aqui porque aquela função não tem `execute` para `authenticated`. Eixo
 -- encerrado: 23514, como nas outras funções desta migration; eixo de outro cliente: 42501. `security invoker`: a RLS decide o que cada um vê.
 create or replace function public.cadastro_perfil_obras(p_eixo uuid, p_trecho text)
-returns table (obra_id uuid, nome text, tipo text, km_snv_ini numeric, km_snv_fim numeric)
+returns table (obra_id uuid, nome text, tipo text, km_snv_ini numeric, km_snv_fim numeric, extensao_m numeric)
 language plpgsql stable security invoker
 set search_path to 'public'
 as $$
@@ -944,7 +1109,7 @@ begin
 
   return query
   with c as (
-    select o.id, o.nome, o.tipo,
+    select o.id, o.nome, o.tipo, o.extensao_m,
            greatest(o.km_inicial, s.km_conc_ini) as ki, least(o.km_final, s.km_conc_fim) as kf
       from public.eixo_snv s
       join public.obra_arte o on o.km_inicial < s.km_conc_fim and o.km_final > s.km_conc_ini
@@ -974,7 +1139,7 @@ begin
          order by m.km limit 1) b
      where a.snv is not null and a.trecho = p_trecho
        and (a.km = pt.km or (b.snv is not null and b.trecho = a.trecho)))
-  select c.id, c.nome, c.tipo, least(s1.kms, s2.kms), greatest(s1.kms, s2.kms)
+  select c.id, c.nome, c.tipo, least(s1.kms, s2.kms), greatest(s1.kms, s2.kms), c.extensao_m
     from c
     join s s1 on s1.id = c.id and s1.lado = 1
     join s s2 on s2.id = c.id and s2.lado = 2

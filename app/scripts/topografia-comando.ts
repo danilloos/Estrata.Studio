@@ -53,6 +53,8 @@ export interface LinhaConferencia {
   distanciaM: number | null;
   aceito: boolean;
   motivo: string | null;
+  /** O eixo já tem ponto da topografia neste trecho e km: a carga descarta este ponto (terreno primitivo). */
+  jaExiste: boolean;
 }
 
 export interface RetornoGravar {
@@ -62,7 +64,10 @@ export interface RetornoGravar {
   recusados: number;
   mediados: number;
   pontos_em_media: number;
-  substituidos: number;
+  /** Linhas novas gravadas (a carga só acrescenta; `substituidos` é sempre 0 e não é mais mostrado). */
+  acrescentados: number;
+  /** Pontos aceitos em km já gravado, descartados. */
+  ja_existentes: number;
   recusados_lista: { indice: number; motivo: string; distancia_m: number | null }[];
   recusados_lista_cortada: boolean;
 }
@@ -621,7 +626,7 @@ async function calcular(args: Argumentos, deps: Dependencias, comHash: boolean):
   if (pontos.length > LIMITE_PONTOS_LOTE) {
     deps.erro(
       `O lote tem ${pontos.length} pontos e o banco aceita no máximo ${LIMITE_PONTOS_LOTE} por carga. ` +
-        "A carga substitui a topografia do eixo inteira, então o lote não pode ser fatiado: aumente --passo.",
+        "O comando envia um lote só por carga: aumente --passo.",
     );
     return 1;
   }
@@ -729,7 +734,7 @@ function montarResumoJson(
       return {
         ...e,
         ...(r
-          ? { gravacao: { total: r.total, aceitos: r.aceitos, gravados: r.gravados, recusados: r.recusados, mediados: r.mediados, pontosEmMedia: r.pontos_em_media, substituidos: r.substituidos } }
+          ? { gravacao: { total: r.total, aceitos: r.aceitos, gravados: r.gravados, recusados: r.recusados, mediados: r.mediados, pontosEmMedia: r.pontos_em_media, acrescentados: r.acrescentados, jaExistentes: r.ja_existentes } }
           : {}),
       };
     }),
@@ -853,7 +858,7 @@ async function carregar(args: Argumentos, deps: Dependencias, url: string, alvo:
       const r = gravacoes.get(e.eixo)!;
       deps.saida(`  eixo ${e.eixo}:`);
       deps.saida(`    pontos recebidos ${r.total}, aceitos ${r.aceitos}, gravados (linhas) ${r.gravados}, recusados ${r.recusados}`);
-      deps.saida(`    linhas com média de cotas: ${r.mediados} (${r.pontos_em_media} pontos); linhas antigas substituídas: ${r.substituidos}`);
+      deps.saida(`    linhas com média de cotas: ${r.mediados} (${r.pontos_em_media} pontos); linhas acrescentadas ${r.acrescentados}; pontos em km já gravado (descartados): ${r.ja_existentes}`);
       for (const x of r.recusados_lista.slice(0, 20)) deps.saida(`    recusado: ponto ${x.indice} (${x.motivo})`);
       if (r.recusados_lista.length > 20 || r.recusados_lista_cortada) deps.saida("    … lista de recusados cortada; veja o CSV.");
     }

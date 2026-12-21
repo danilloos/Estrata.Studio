@@ -7,6 +7,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   CENARIOS,
+  CENARIOS_GREIDE,
   CURVAS_VERTICAIS,
   FONTES_PERFIL,
   LADOS_EIXO,
@@ -89,6 +90,20 @@ describe("cadastro, greide: lista TypeScript × banco", () => {
 
   it("a migration 0205 existe", () => {
     expect(arquivoGreide).toBeDefined();
+  });
+
+  /** A 0213 troca a restrição do cenário do greide (sem "Existente"), escrita numa linha só. */
+  it("eixo_greide_piv.cenario (0213): só Planejado e Executado, como CENARIOS_GREIDE", () => {
+    const linha = readFileSync(join(MIGRATIONS_DIR, "0213_eixo_encerrado_km_snv.sql"), "utf8")
+      .split("\n")
+      .find((l) => !l.trimStart().startsWith("--") && l.includes("constraint eixo_greide_piv_cenario_check check"));
+    if (!linha) throw new Error("Restrição eixo_greide_piv_cenario_check não encontrada na 0213");
+    expect([...CENARIOS_GREIDE].sort()).toEqual(literais(linha).sort());
+    expect(CENARIOS_GREIDE).not.toContain("EXISTENTE");
+  });
+
+  it("o cenário do greide é um subconjunto do cenário do eixo, que não muda", () => {
+    for (const c of CENARIOS_GREIDE) expect(CENARIOS).toContain(c);
   });
 });
 

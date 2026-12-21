@@ -33,6 +33,10 @@ export const CENARIO_ROTULO: Readonly<Record<Cenario, string>> = Object.freeze({
   EXECUTADO: "Executado",
 });
 
+/** Cenários do greide (`eixo_greide_piv.cenario`, migration 0213): sem "Existente", o terreno primitivo mostra o existente. O cenário do eixo (`CENARIOS`) não muda. */
+export const CENARIOS_GREIDE = ["PLANEJADO", "EXECUTADO"] as const;
+export type CenarioGreide = (typeof CENARIOS_GREIDE)[number];
+
 export const SENTIDOS_EIXO = ["crescente", "decrescente"] as const;
 export type SentidoEixo = (typeof SENTIDOS_EIXO)[number];
 

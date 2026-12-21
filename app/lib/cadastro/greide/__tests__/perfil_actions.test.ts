@@ -106,6 +106,7 @@ describe("gravarGreideAction", () => {
 
   it.each([
     ["cenário que não existe", { cenario: "OUTRO" }],
+    ["cenário Existente, que saiu do greide", { cenario: "EXISTENTE" }],
     ["lote sem ponto", { pontos: [] }],
     ["eixo inválido", { eixoId: "nao-e-uuid" }],
     ["comprimento negativo", { pontos: [{ km: 20, cota: 100, comp_curva_m: -1 }] }],

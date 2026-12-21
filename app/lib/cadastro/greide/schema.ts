@@ -1,5 +1,5 @@
 import { z } from "@/lib/zod";
-import { CENARIOS, type Cenario } from "@/lib/cadastro/status";
+import { CENARIOS_GREIDE, type Cenario } from "@/lib/cadastro/status";
 import type { TipoCurvaVertical } from "@/lib/domain/cadastro/greide";
 import type { ObraDeArte } from "@/lib/domain/cadastro/perfil_obras";
 
@@ -23,7 +23,7 @@ const justificativa = z
 const base = {
   eixoId: z.string().guid(),
   trecho: z.string().trim().min(1).max(40),
-  cenario: z.enum(CENARIOS),
+  cenario: z.enum(CENARIOS_GREIDE),
   justificativa,
 };
 
@@ -90,8 +90,11 @@ export interface DadosTrecho {
   /** Pontos de topografia marcados `desatualizado`: ficam fora da linha e aguardam recálculo. */
   topografiaDesatualizados?: number;
   /** Obras de arte do trecho, em km SNV (`cadastro_perfil_obras`). Vazio ou ausente = sem barra. A falha dessa leitura também deixa vazio. */
-  obras?: ObraDeArte[];
+  obras?: ObraDoTrecho[];
 }
+
+/** Obra do trecho como a tela a recebe: a da barra mais a extensão do inventário (`extensao_m`, a da obra inteira; vazia na passarela sem inventário). */
+export type ObraDoTrecho = ObraDeArte & { extensaoM?: number | null };
 
 export type ResultadoTrecho = { ok: true; dados: DadosTrecho } | { ok: false; error: string };
 
