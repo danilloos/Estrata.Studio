@@ -365,7 +365,7 @@ A topografia deixa de ser só uma linha por km no eixo: a superfície inteira do
 - **Fuso.** A superfície guarda um único fuso UTM SIRGAS 2000 de destino. Arquivo de outro fuso não é recusado: a conversão fica registrada (`origem_srid` e `destino_srid`) e os blocos guardam sempre coordenadas no fuso da superfície. Datum vertical diferente é recusado.
 - **Medidas no mesmo lugar.** Nada é fundido. Cada arquivo guarda a data do levantamento; a leitura mostra a cota do levantamento mais recente e avisa.
 - **Visibilidade.** Quem lê só enxerga arquivo com carga completa e conferida. O administrador do cliente enxerga a lista de arquivos em carga para retomar, nunca os blocos deles.
-- **Carga.** Registrar o arquivo, gravar os blocos em lotes numerados (reenvio seguro), conferir que todos os pontos esperados chegaram, gravar os ladrilhos (fatia seguinte) e concluir. Cada passo grava um evento em `auditoria`. Detalhes de tabelas, travas e funções: `docs/banco.md`, seção "Superfície topográfica inteira, fatia 1".
+- **Carga.** Registrar o arquivo, gravar os blocos em lotes numerados (o lote reenviado só passa se cada bloco já estiver gravado com o mesmo conteúdo; lote que passaria dos pontos esperados é recusado), conferir que todos os pontos esperados chegaram, gravar os ladrilhos (fatia seguinte) e concluir. Cada passo grava um evento em `auditoria`. Detalhes de tabelas, travas e funções: `docs/banco.md`, seção "Superfície topográfica inteira, fatia 1".
 
 ## 5. O que já existe e o que o cadastro acrescenta
 

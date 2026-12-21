@@ -36,10 +36,11 @@ ok() { # nome, esperado, obtido
   if [ "$2" = "$3" ]; then echo "PASS $1"; else echo "FAIL $1 (esperado '$2', obtido '$3')"; FALHAS=$((FALHAS + 1)); fi
 }
 
-# Pasta de migrations sem a 0214 (a anterior é a 0213).
+# Pasta de migrations só até a 0213 (número abaixo de 0214): uma migration posterior (0215 em diante) abriria lacuna na numeração.
 mkdir "$TMP/mig"
 for f in db/migrations/*.sql; do
-  case "$(basename "$f")" in 0214_*) ;; *) cp "$f" "$TMP/mig/" ;; esac
+  n=$(basename "$f"); n=$((10#${n%%_*}))
+  [ "$n" -lt 214 ] && cp "$f" "$TMP/mig/"
 done
 
 psql "$SERVIDOR/postgres" -X -q -v ON_ERROR_STOP=1 -c "drop database if exists est_0214_a" -c "drop database if exists est_0214_b" \

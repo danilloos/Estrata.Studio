@@ -25664,7 +25664,7 @@ select 'C1160_km_snv_mesmo_trecho_interpola_e_marco_sem_km_snv',
               pg_temp.f_snv('RX-103', 1.2), pg_temp.f_snv('RX-104', 1.8), pg_temp.f_snv('RX-105', 1.5));
 
 -- ============================================================================
--- Superfície topográfica no banco, fatia 1 (0215) — C1161–C1181.
+-- Superfície topográfica no banco, fatia 1 (0215) — C1161–C1192 (C1182–C1192 vêm da revisão de segurança).
 -- Concessões do cliente A: SUP1 (5f01), SUP2 (5f02), SUP3 (5f03). Na SUP1 o leitor a0f05 e o operador a0f04 têm vínculo; na SUP2 e na SUP3 ninguém além do administrador.
 -- Blocos montados aqui, em SQL, com `int4send` (formato SBL1 versão 1, tudo big-endian). Pontos inventados: não vêm de levantamento algum.
 --   A (bloco 10,20): 3 pontos, um com cota negativa (vetor de ouro) · B (10,21): 2 pontos no mesmo lugar com cotas diferentes · C (11,20): 1 ponto
@@ -25966,6 +25966,166 @@ insert into _tv values
   ('sf_auditoria', pg_temp.v_n($q$select string_agg(ev || '=' || n, ',' order by ev) from (select depois ->> 'evento' as ev, count(*) as n from public.auditoria
       where entidade_tipo = 'superficie' and tenant_id = '00000000-0000-0000-0000-0000000000a1' group by 1) z$q$));
 
+-- Revisão de segurança da 0215 (C1182–C1192). Tudo daqui em diante vem DEPOIS dos retratos acima: o que este trecho grava não muda os casos C1161–C1181.
+-- Identidade das linhas de auditoria (quem, em qual concessão, sobre qual superfície), lida antes de este trecho gravar mais eventos. A SUP3 já foi apagada em cascata:
+-- as linhas dela ficam, com a concessão em nulo (a chave estrangeira zera) e a superfície como alvo.
+insert into _tv values
+  ('sf_aud_id', pg_temp.v_n(format($q$select concat_ws('/',
+      (select count(*) from public.auditoria a where a.entidade_tipo = 'superficie' and a.tenant_id = '00000000-0000-0000-0000-0000000000a1'
+          and a.user_id is distinct from '00000000-0000-0000-0000-0000000a0100'),
+      (select count(*) from public.auditoria a left join public.superficie s on s.id = a.entidade_id
+        where a.entidade_tipo = 'superficie' and a.tenant_id = '00000000-0000-0000-0000-0000000000a1'
+          and ((s.id is null and (a.project_id is not null or a.entidade_id is distinct from %L))
+               or (s.id is not null and s.projeto_id is distinct from a.project_id))),
+      (select count(*) from public.auditoria a where a.depois ->> 'evento' = 'superficie_publicada' and a.entidade_id = %L and a.project_id = '00000000-0000-0000-0000-0000005f0001'),
+      (select count(*) from public.auditoria a where a.depois ->> 'evento' = 'superficie_anulada'
+          and ((a.entidade_id = %L and a.project_id = '00000000-0000-0000-0000-0000005f0001') or (a.entidade_id = %L and a.project_id = '00000000-0000-0000-0000-0000005f0002'))),
+      (select string_agg(n::text, '-' order by project_id) from (select project_id, count(*) n from public.auditoria where depois ->> 'evento' = 'superficie_registrada'
+          and tenant_id = '00000000-0000-0000-0000-0000000000a1' group by 1) z))$q$,
+      pg_temp.sf_id('sf_s3'), pg_temp.sf_id('sf_proj'), pg_temp.sf_id('sf_proj'), pg_temp.sf_id('sf_s2'))));
+
+-- Catálogo: as três políticas restritivas de cada tabela existem de verdade (nome, comando e papel); `anon` não lê as tabelas nem executa as sete funções públicas;
+-- `authenticated` não executa as internas nem as de gatilho e executa as sete públicas.
+insert into _tv values
+  ('sf_pol', pg_temp.v_n($q$select string_agg(t || '=' || n, ',' order by t) from (
+      select p.tablename as t, count(*) as n from pg_policies p
+       where p.schemaname = 'public' and p.tablename in ('superficie', 'superficie_arquivo', 'superficie_bloco', 'superficie_ladrilho')
+         and p.permissive = 'RESTRICTIVE' and p.roles = '{authenticated}'
+         and ((p.policyname = 'leitor_sem_escrita_ins' and p.cmd = 'INSERT') or (p.policyname = 'leitor_sem_escrita_upd' and p.cmd = 'UPDATE')
+              or (p.policyname = 'leitor_sem_escrita_del' and p.cmd = 'DELETE'))
+       group by p.tablename) z$q$)),
+  ('sf_anon_tabelas', pg_temp.v_n($q$select count(*) filter (where has_any_column_privilege('anon', 'public.' || t, 'select')
+                                                       or has_table_privilege('anon', 'public.' || t, 'insert,update,delete,truncate'))::text
+      from unnest(array['superficie', 'superficie_arquivo', 'superficie_bloco', 'superficie_ladrilho']) t$q$)),
+  ('sf_anon_funcoes', pg_temp.v_n($q$select count(*) filter (where has_function_privilege('anon', f, 'execute'))::text
+      from unnest(array['public.superficie_registrar(uuid, text, text, integer, text, text, date, text)', 'public.superficie_publicar(uuid, text)', 'public.superficie_anular(uuid, text)',
+        'public.superficie_arquivo_registrar(uuid, text, text, bigint, text, bigint, text, bigint, integer, text, text, date, jsonb)', 'public.superficie_blocos_gravar(uuid, integer, jsonb)',
+        'public.superficie_arquivo_concluir(uuid, jsonb)', 'public.superficie_resumo(uuid)']) f$q$)),
+  ('sf_auth_publicas', pg_temp.v_n($q$select count(*) filter (where has_function_privilege('authenticated', f, 'execute'))::text
+      from unnest(array['public.superficie_registrar(uuid, text, text, integer, text, text, date, text)', 'public.superficie_publicar(uuid, text)', 'public.superficie_anular(uuid, text)',
+        'public.superficie_arquivo_registrar(uuid, text, text, bigint, text, bigint, text, bigint, integer, text, text, date, jsonb)', 'public.superficie_blocos_gravar(uuid, integer, jsonb)',
+        'public.superficie_arquivo_concluir(uuid, jsonb)', 'public.superficie_resumo(uuid)']) f$q$)),
+  ('sf_auth_internas', pg_temp.v_n($q$select count(*) filter (where has_function_privilege('authenticated', f, 'execute') or has_function_privilege('anon', f, 'execute'))::text
+      from unnest(array['public.fn_superficie_contexto(uuid, boolean)', 'public.fn_superficie_i4(bytea, integer)', 'public.fn_superficie_validar_bloco(bytea, integer, integer, integer, text)',
+        'public.fn_superficie_bloco_trava()', 'public.fn_superficie_trava()', 'public.fn_superficie_arquivo_trava()']) f$q$));
+
+-- Ajudantes: o validador chamado direto (devolve 1 se passou, ou o SQLSTATE) e a prova de que o TRUNCATE é recusado (a tentativa é sempre desfeita).
+create function pg_temp.sf_val(p_dados bytea) returns text language sql as $$
+  select pg_temp.v_n(format('select count(*)::text from public.fn_superficie_validar_bloco(%L::bytea, 1, 1, 0, %L)', p_dados, encode(sha256(p_dados), 'hex')))
+$$;
+create function pg_temp.sf_truncar(p_tab text) returns text language plpgsql as $$
+begin
+  begin
+    execute 'truncate ' || p_tab;
+    raise exception 'desfazer' using errcode = 'P0001';
+  exception
+    when sqlstate '23514' then return 'recusado';
+    when others then return 'liberado';
+  end;
+end $$;
+grant execute on function pg_temp.sf_val(bytea), pg_temp.sf_truncar(text) to authenticated;
+
+-- Validador: bloco bom passa; versão, n, índice das células, ponto fora da célula e bytes reservados (5 a 7 do cabeçalho) errados dão 22P03.
+-- Posições de `overlay` em base 1: versão = 5; reservados = 6 a 8; n = 9 a 12; início da célula k = 37 + 4 k (k = 20: 117; k = 55: 257; k = 100: 437).
+insert into _tv values
+  ('sf_val_ok', pg_temp.sf_val(pg_temp.sf_bloco(array[500000], array[500000], array[555]))),
+  ('sf_val_versao', pg_temp.sf_val(overlay(pg_temp.sf_bloco(array[500000], array[500000], array[555]) placing '\x02'::bytea from 5 for 1))),
+  ('sf_val_reservado_5', pg_temp.sf_val(overlay(pg_temp.sf_bloco(array[500000], array[500000], array[555]) placing '\x01'::bytea from 6 for 1))),
+  ('sf_val_reservado_6', pg_temp.sf_val(overlay(pg_temp.sf_bloco(array[500000], array[500000], array[555]) placing '\x01'::bytea from 7 for 1))),
+  ('sf_val_reservado_7', pg_temp.sf_val(overlay(pg_temp.sf_bloco(array[500000], array[500000], array[555]) placing '\x80'::bytea from 8 for 1))),
+  ('sf_val_n_zero', pg_temp.sf_val(overlay(pg_temp.sf_bloco(array[500000], array[500000], array[555]) placing '\x00000000'::bytea from 9 for 4))),
+  ('sf_val_n_alto', pg_temp.sf_val(overlay(pg_temp.sf_bloco(array[500000], array[500000], array[555]) placing '\x0003d091'::bytea from 9 for 4))),
+  ('sf_val_indice_inicio', pg_temp.sf_val(overlay(pg_temp.sf_bloco(array[500000], array[500000], array[555]) placing '\x00000001'::bytea from 37 for 4))),
+  ('sf_val_indice_nao_cresce', pg_temp.sf_val(overlay(pg_temp.sf_bloco(array[100000, 500000], array[100000, 500000], array[1, 2]) placing '\x00000002'::bytea from 117 for 4))),
+  ('sf_val_indice_fim_baixo', pg_temp.sf_val(overlay(pg_temp.sf_bloco(array[500000], array[500000], array[555]) placing '\x00000000'::bytea from 437 for 4))),
+  ('sf_val_indice_fim_alto', pg_temp.sf_val(overlay(pg_temp.sf_bloco(array[500000], array[500000], array[555]) placing '\x00000002'::bytea from 437 for 4))),
+  ('sf_val_fora_da_celula', pg_temp.sf_val(overlay(pg_temp.sf_bloco(array[500000], array[500000], array[555]) placing '\x00000001'::bytea from 257 for 4)));
+
+-- Lotes recusados no arquivo 2 (em carga, lote esperado 1, 1 de 3 pontos gravados). Nada disto grava linha.
+set local role authenticated;
+insert into _tv values
+  ('sf_n_semdados', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('sf_f2'), 1, jsonb_build_array(
+      pg_temp.sf_item(13, 20, 0, pg_temp.sf_bloco(array[7], array[7], array[7])) - 'dados'))),
+  ('sf_n_semdados_apos_valido', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('sf_f2'), 1, jsonb_build_array(
+      pg_temp.sf_item(13, 20, 0, pg_temp.sf_bloco(array[7], array[7], array[7])),
+      pg_temp.sf_item(13, 21, 0, pg_temp.sf_bloco(array[7], array[7], array[7])) - 'dados'))),
+  ('sf_n_sem_bn', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('sf_f2'), 1, jsonb_build_array(
+      pg_temp.sf_item(13, 20, 0, pg_temp.sf_bloco(array[7], array[7], array[7])) - 'bn'))),
+  ('sf_n_sem_be', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('sf_f2'), 1, jsonb_build_array(
+      pg_temp.sf_item(13, 20, 0, pg_temp.sf_bloco(array[7], array[7], array[7])) - 'be'))),
+  ('sf_n_sem_parte', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('sf_f2'), 1, jsonb_build_array(
+      pg_temp.sf_item(13, 20, 0, pg_temp.sf_bloco(array[7], array[7], array[7])) - 'parte'))),
+  ('sf_n_teto', pg_temp.g_run(:'sf_a', format($q$select public.superficie_blocos_gravar(%L, 1, (select jsonb_agg(jsonb_build_object('bn', 13 + g, 'be', 20, 'parte', 0,
+      'sha256', repeat('0', 64), 'dados', encode(convert_to(repeat('a', 3000000), 'UTF8'), 'base64'))) from generate_series(1, 3) g))::text$q$, pg_temp.sf_aid('sf_f2')))),
+  ('sf_n_teto_com_item_sem_dados', pg_temp.g_run(:'sf_a', format($q$select public.superficie_blocos_gravar(%L, 1, (select jsonb_agg(case when g = 3 then jsonb_build_object('bn', 13 + g, 'be', 20, 'parte', 0, 'sha256', repeat('0', 64))
+      else jsonb_build_object('bn', 13 + g, 'be', 20, 'parte', 0, 'sha256', repeat('0', 64), 'dados', encode(convert_to(repeat('a', 3000000), 'UTF8'), 'base64')) end) from generate_series(1, 3) g))::text$q$,
+      pg_temp.sf_aid('sf_f2')))),
+  ('sf_n_texto_longo', pg_temp.g_run(:'sf_a', format($q$select public.superficie_blocos_gravar(%L, 1, jsonb_build_array(jsonb_build_object('bn', 13, 'be', 20, 'parte', 0,
+      'sha256', repeat('0', 64), 'dados', repeat('A', 11200004))))::text$q$, pg_temp.sf_aid('sf_f2')))),
+  ('sf_n_base64', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('sf_f2'), 1, jsonb_build_array(
+      pg_temp.sf_item(13, 20, 0, '\x00'::bytea) || '{"dados": "%%% nao e base64 %%%"}'::jsonb))),
+  -- reenvio (lote 0 < 1) do arquivo 2: o mesmo conteúdo passa; conteúdo diferente na mesma chave, chave que não existe e parte que não existe dão 23505
+  ('sf_n_reenvio_igual', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('sf_f2'), 0, jsonb_build_array(
+      pg_temp.sf_item(12, 20, 0, pg_temp.sf_bloco(array[7], array[7], array[7]))))),
+  ('sf_n_reenvio_diferente', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('sf_f2'), 0, jsonb_build_array(
+      pg_temp.sf_item(12, 20, 0, pg_temp.sf_bloco(array[8], array[8], array[8]))))),
+  ('sf_n_reenvio_chave_nova', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('sf_f2'), 0, jsonb_build_array(
+      pg_temp.sf_item(14, 20, 0, pg_temp.sf_bloco(array[7], array[7], array[7]))))),
+  ('sf_n_reenvio_parte_nova', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('sf_f2'), 0, jsonb_build_array(
+      pg_temp.sf_item(12, 20, 0, pg_temp.sf_bloco(array[7], array[7], array[7])),
+      pg_temp.sf_item(12, 20, 1, pg_temp.sf_bloco(array[7], array[7], array[7]))))),
+  -- resumo acima de 16 kB (16384 bytes): registrar e concluir recusam com 22001
+  ('sf_n_resumo_registrar', pg_temp.g_run(:'sf_a', format($q$select public.superficie_arquivo_registrar(%L, 'levantamento-r.xml', repeat('d4', 32), 1000, repeat('9f', 32), 400, %L, 3, 23, 'S',
+      'Altitude elipsoidal de teste', null, jsonb_build_object('x', repeat('a', 17000)))::text$q$, pg_temp.sf_id('sf_prim'), pg_temp.sf_chave(pg_temp.sf_id('sf_prim'), repeat('d4', 32))))),
+  ('sf_n_resumo_concluir', pg_temp.g_run(:'sf_a', format($q$select public.superficie_arquivo_concluir(%L, jsonb_build_object('x', repeat('a', 17000)))::text$q$, pg_temp.sf_aid('sf_f2')))),
+  -- arquivo inexistente e arquivo de outro cliente: a mesma resposta, com o mesmo texto (administrador de outro cliente, administrador do cliente, operador)
+  ('sf_n_f4_b_real', pg_temp.sf_lote(:'sf_b', pg_temp.sf_aid('sf_f2'), 1, jsonb_build_array(pg_temp.sf_item(13, 20, 0, pg_temp.sf_bloco(array[7], array[7], array[7]))))),
+  ('sf_n_f4_b_nada', pg_temp.sf_lote(:'sf_b', '00000000-0000-0000-0000-00000000dead', 1, jsonb_build_array(pg_temp.sf_item(13, 20, 0, pg_temp.sf_bloco(array[7], array[7], array[7]))))),
+  ('sf_n_f4_a_nada', pg_temp.sf_lote(:'sf_a', '00000000-0000-0000-0000-00000000dead', 1, jsonb_build_array(pg_temp.sf_item(13, 20, 0, pg_temp.sf_bloco(array[7], array[7], array[7]))))),
+  ('sf_n_f4_c_b_real', pg_temp.sf_concluir(:'sf_b', pg_temp.sf_aid('sf_f2'), '{}')),
+  ('sf_n_f4_c_b_nada', pg_temp.sf_concluir(:'sf_b', '00000000-0000-0000-0000-00000000dead', '{}')),
+  ('sf_n_f4_c_a_nada', pg_temp.sf_concluir(:'sf_a', '00000000-0000-0000-0000-00000000dead', '{}')),
+  ('sf_n_f4_o_real', pg_temp.sf_lote(:'sf_oper', pg_temp.sf_aid('sf_f2'), 1, jsonb_build_array(pg_temp.sf_item(13, 20, 0, pg_temp.sf_bloco(array[7], array[7], array[7]))))),
+  ('sf_n_f4_o_nada', pg_temp.sf_lote(:'sf_oper', '00000000-0000-0000-0000-00000000dead', 1, jsonb_build_array(pg_temp.sf_item(13, 20, 0, pg_temp.sf_bloco(array[7], array[7], array[7]))))),
+  ('sf_n_f4_c_o_real', pg_temp.sf_concluir(:'sf_oper', pg_temp.sf_aid('sf_f2'), '{}')),
+  ('sf_n_f4_c_o_nada', pg_temp.sf_concluir(:'sf_oper', '00000000-0000-0000-0000-00000000dead', '{}'));
+
+-- Versão publicada não recebe `concluir`: uma superfície executada com 1 arquivo completo é publicada; o dono do banco devolve o arquivo à fase de ladrilhos (a trava permite
+-- completo para ladrilhos) e o administrador tenta concluir de novo.
+insert into _tv values
+  ('sf_ex', pg_temp.sf_reg(:'sf_a', :'sf_p1', 'executado', 'Executado de teste', 23, 'S', 'Altitude de teste', null));
+insert into _tv values
+  ('sf_ex_f', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('sf_ex'), 'executado-1.xml', 'a7', 1, 23, 'Altitude de teste', null));
+insert into _tv values
+  ('sf_ex_l0', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('sf_ex_f'), 0, jsonb_build_array(pg_temp.sf_item(50, 50, 0, pg_temp.sf_bloco(array[1], array[1], array[1]))))),
+  ('sf_ex_c1', pg_temp.sf_concluir(:'sf_a', pg_temp.sf_aid('sf_ex_f'), '{}')),
+  ('sf_ex_c2', pg_temp.sf_concluir(:'sf_a', pg_temp.sf_aid('sf_ex_f'), '{"ladrilhos_esperados": 0}')),
+  ('sf_ex_pub', pg_temp.sf_publicar(:'sf_a', pg_temp.sf_id('sf_ex')));
+reset role;
+insert into _tv values
+  ('sf_ex_volta', pg_temp.v_n(format($q$with u as (update public.superficie_arquivo set fase = 'ladrilhos' where id = %L returning 1) select count(*)::text from u$q$, pg_temp.sf_aid('sf_ex_f'))));
+set local role authenticated;
+insert into _tv values
+  ('sf_ex_concluir_publicada', pg_temp.sf_concluir(:'sf_a', pg_temp.sf_aid('sf_ex_f'), '{"ladrilhos_esperados": 0}'));
+reset role;
+
+-- TRUNCATE do bloco medido (recusado; a tentativa é desfeita de qualquer jeito).
+insert into _tv values
+  ('sf_trunc_bloco', pg_temp.sf_truncar('public.superficie_bloco')),
+  ('sf_trunc_conta', pg_temp.v_n($q$select count(*)::text from public.superficie_bloco$q$));
+
+-- Limite de pontos do arquivo 2 (3 esperados, 1 gravado): um bloco de 3 pontos passaria de 4 e é recusado (23514); um de 2 fecha em 3 e passa. Por último, porque o segundo grava.
+set local role authenticated;
+insert into _tv values
+  ('sf_n_excede', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('sf_f2'), 1, jsonb_build_array(
+      pg_temp.sf_item(15, 20, 0, pg_temp.sf_bloco(array[1, 2, 3], array[1, 2, 3], array[1, 2, 3]))))),
+  ('sf_n_exato', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('sf_f2'), 1, jsonb_build_array(
+      pg_temp.sf_item(15, 20, 0, pg_temp.sf_bloco(array[1, 2], array[1, 2], array[1, 2])))));
+reset role;
+insert into _tv values
+  ('sf_n_pontos_f2', pg_temp.v_n($q$select pontos_gravados || '/' || lotes_blocos_ok from public.superficie_arquivo where nome = 'levantamento-2.xml'$q$)),
+  ('sf_n_arq_total', pg_temp.v_n($q$select count(*)::text from public.superficie_arquivo where superficie_id = (select id from public.superficie where nome = 'Terreno de teste')$q$));
+
 -- C1161 — cliente B não vê nada do cliente A nas quatro tabelas; o administrador do cliente A vê 4 superfícies, 2 arquivos, 3 blocos (os do arquivo completo) e 1 ladrilho.
 insert into _test_results
 select 'C1161_superficie_outro_cliente_nao_ve_nada',
@@ -26158,6 +26318,99 @@ insert into _test_results
 select 'C1181_superficie_auditoria_dos_eventos',
        case when (select valor from _tv where chave = 'sf_auditoria') = 'superficie_anulada=2,superficie_arquivo_concluido=4,superficie_arquivo_registrado=4,superficie_publicada=1,superficie_registrada=5' then 'PASS' else 'FAIL' end,
        format('auditoria=%s', (select valor from _tv where chave = 'sf_auditoria'));
+
+-- C1182 — as três políticas restritivas `leitor_sem_escrita_*` (insert, update, delete; papel authenticated) existem nas quatro tabelas (o C1166 só prova o privilégio que falta).
+insert into _test_results
+select 'C1182_superficie_politicas_restritivas_presentes',
+       case when (select valor from _tv where chave = 'sf_pol') = 'superficie=3,superficie_arquivo=3,superficie_bloco=3,superficie_ladrilho=3' then 'PASS' else 'FAIL' end,
+       format('políticas restritivas por tabela=%s', (select valor from _tv where chave = 'sf_pol'));
+
+-- C1183 — `anon` não lê nem escreve nas quatro tabelas e não executa as sete funções públicas; `authenticated` executa as sete públicas e nenhuma das seis internas (contexto, i4, validador, três de gatilho).
+insert into _test_results
+select 'C1183_superficie_anon_sem_acesso_e_internas_fechadas',
+       case when (select valor from _tv where chave = 'sf_anon_tabelas') = '0' and (select valor from _tv where chave = 'sf_anon_funcoes') = '0'
+             and (select valor from _tv where chave = 'sf_auth_publicas') = '7' and (select valor from _tv where chave = 'sf_auth_internas') = '0' then 'PASS' else 'FAIL' end,
+       format('anon tabelas=%s anon funções=%s authenticated públicas=%s internas (authenticated ou anon)=%s', (select valor from _tv where chave = 'sf_anon_tabelas'), (select valor from _tv where chave = 'sf_anon_funcoes'),
+              (select valor from _tv where chave = 'sf_auth_publicas'), (select valor from _tv where chave = 'sf_auth_internas'));
+
+-- C1184 — lote com item sem `dados`, sem `bn`, sem `be` ou sem `parte` dá 22023 (a chave que falta não pula a conferência); item sem `dados` depois de um item bom e depois de itens que somam mais que o teto também;
+-- lote acima de 8 MiB e texto base64 acima de 11 200 000 caracteres dão 22023; texto que não é base64 dá 22P03.
+insert into _test_results
+select 'C1184_superficie_lote_sem_chave_e_acima_do_teto',
+       case when (select count(*) from _tv where chave in ('sf_n_semdados', 'sf_n_semdados_apos_valido', 'sf_n_sem_bn', 'sf_n_sem_be', 'sf_n_sem_parte', 'sf_n_teto', 'sf_n_teto_com_item_sem_dados', 'sf_n_texto_longo')
+                    and pg_temp.sf_sqlstate(valor) = '22023') = 8
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'sf_n_base64')) = '22P03' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || pg_temp.sf_sqlstate(valor), ' ' order by chave) from _tv where chave like 'sf\_n\_%' and chave in ('sf_n_semdados', 'sf_n_semdados_apos_valido', 'sf_n_sem_bn', 'sf_n_sem_be',
+              'sf_n_sem_parte', 'sf_n_teto', 'sf_n_teto_com_item_sem_dados', 'sf_n_texto_longo', 'sf_n_base64'));
+
+-- C1185 — validador: o bloco bom passa; versão errada, n zero, n acima de 250000, índice das células que não começa em 0, que não cresce ou que não termina em n (abaixo e acima),
+-- ponto fora da célula declarada e cada um dos três bytes reservados do cabeçalho (5 a 7) diferente de zero dão 22P03.
+insert into _test_results
+select 'C1185_superficie_validador_recusa_cabecalho_e_indice_errados',
+       case when (select valor from _tv where chave = 'sf_val_ok') = '1'
+             and (select count(*) from _tv where chave like 'sf\_val\_%' and chave <> 'sf_val_ok' and pg_temp.sf_sqlstate(valor) = '22P03') = 11 then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || pg_temp.sf_sqlstate(valor), ' ' order by chave) from _tv where chave like 'sf\_val\_%');
+
+-- C1186 — o lote que passaria dos pontos esperados do arquivo dá 23514 e não grava; o que fecha na conta exata passa (arquivo 2: 3 esperados, 1 gravado, +3 recusado, +2 aceito = 3 em 2 lotes).
+insert into _test_results
+select 'C1186_superficie_lote_acima_dos_pontos_esperados',
+       case when pg_temp.sf_sqlstate((select valor from _tv where chave = 'sf_n_excede')) = '23514'
+             and pg_temp.g_j((select valor from _tv where chave = 'sf_n_exato'), 'gravados') = '1' and pg_temp.g_j((select valor from _tv where chave = 'sf_n_exato'), 'pontos_gravados') = '2'
+             and (select valor from _tv where chave = 'sf_n_pontos_f2') = '3/2' then 'PASS' else 'FAIL' end,
+       format('excede=%s exato=%s pontos/lotes do arquivo 2=%s', left((select valor from _tv where chave = 'sf_n_excede'), 80), left((select valor from _tv where chave = 'sf_n_exato'), 120), (select valor from _tv where chave = 'sf_n_pontos_f2'));
+
+-- C1187 — reenviar um lote já gravado compara o conteúdo: o mesmo bloco volta `reenvio`; conteúdo diferente na mesma chave, chave que não existe e parte que não existe dão 23505.
+insert into _test_results
+select 'C1187_superficie_reenvio_compara_o_conteudo',
+       case when pg_temp.g_j((select valor from _tv where chave = 'sf_n_reenvio_igual'), 'reenvio') = 'true' and pg_temp.g_j((select valor from _tv where chave = 'sf_n_reenvio_igual'), 'gravados') = '0'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'sf_n_reenvio_diferente')) = '23505' and pg_temp.sf_sqlstate((select valor from _tv where chave = 'sf_n_reenvio_chave_nova')) = '23505'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'sf_n_reenvio_parte_nova')) = '23505' then 'PASS' else 'FAIL' end,
+       format('igual=%s diferente=%s chave nova=%s parte nova=%s', left((select valor from _tv where chave = 'sf_n_reenvio_igual'), 100), pg_temp.sf_sqlstate((select valor from _tv where chave = 'sf_n_reenvio_diferente')),
+              pg_temp.sf_sqlstate((select valor from _tv where chave = 'sf_n_reenvio_chave_nova')), pg_temp.sf_sqlstate((select valor from _tv where chave = 'sf_n_reenvio_parte_nova')));
+
+-- C1188 — `superficie_arquivo_concluir` numa versão já publicada dá 23514 (o arquivo, devolvido pelo dono do banco à fase de ladrilhos, não fecha de novo).
+insert into _test_results
+select 'C1188_superficie_concluir_em_versao_publicada_recusado',
+       case when pg_temp.g_j((select valor from _tv where chave = 'sf_ex_c1'), 'fase') = 'ladrilhos' and pg_temp.g_j((select valor from _tv where chave = 'sf_ex_c2'), 'fase') = 'completo'
+             and pg_temp.g_j((select valor from _tv where chave = 'sf_ex_pub'), 'estado') = 'publicada' and (select valor from _tv where chave = 'sf_ex_volta') = '1'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'sf_ex_concluir_publicada')) = '23514'
+             and (select valor from _tv where chave = 'sf_ex_concluir_publicada') like '%publicada%' then 'PASS' else 'FAIL' end,
+       format('conclusão após publicar=%s', left((select valor from _tv where chave = 'sf_ex_concluir_publicada'), 160));
+
+-- C1189 — TRUNCATE de `superficie_bloco` é recusado pela trava (23514) e os blocos continuam lá.
+insert into _test_results
+select 'C1189_superficie_truncate_do_bloco_recusado',
+       case when (select valor from _tv where chave = 'sf_trunc_bloco') = 'recusado' and (select valor from _tv where chave = 'sf_trunc_conta') ~ '^[1-9][0-9]*$' then 'PASS' else 'FAIL' end,
+       format('truncate=%s blocos depois=%s', (select valor from _tv where chave = 'sf_trunc_bloco'), (select valor from _tv where chave = 'sf_trunc_conta'));
+
+-- C1190 — resumo acima de 16 kB dá 22001 em `superficie_arquivo_registrar` e em `superficie_arquivo_concluir`, e nenhum arquivo novo nasce.
+insert into _test_results
+select 'C1190_superficie_resumo_acima_de_16_kb_recusado',
+       case when pg_temp.sf_sqlstate((select valor from _tv where chave = 'sf_n_resumo_registrar')) = '22001' and pg_temp.sf_sqlstate((select valor from _tv where chave = 'sf_n_resumo_concluir')) = '22001'
+             and (select valor from _tv where chave = 'sf_n_arq_total') = (select valor from _tv where chave = 'sf_arq_total') then 'PASS' else 'FAIL' end,
+       format('registrar=%s concluir=%s arquivos=%s (antes %s)', left((select valor from _tv where chave = 'sf_n_resumo_registrar'), 60), left((select valor from _tv where chave = 'sf_n_resumo_concluir'), 60),
+              (select valor from _tv where chave = 'sf_n_arq_total'), (select valor from _tv where chave = 'sf_arq_total'));
+
+-- C1191 — arquivo que não existe e arquivo de outro cliente dão a MESMA resposta (42501 e o mesmo texto) em `blocos_gravar` e `concluir`, para o administrador de outro cliente, o do cliente e o operador:
+-- quem chama não descobre se um id existe.
+insert into _test_results
+select 'C1191_superficie_arquivo_inexistente_e_alheio_respondem_igual',
+       case when (select valor from _tv where chave = 'sf_n_f4_b_real') like 'ERRO:42501|%'
+             and (select valor from _tv where chave = 'sf_n_f4_b_real') = (select valor from _tv where chave = 'sf_n_f4_b_nada')
+             and (select valor from _tv where chave = 'sf_n_f4_b_real') = (select valor from _tv where chave = 'sf_n_f4_a_nada')
+             and (select valor from _tv where chave = 'sf_n_f4_c_b_real') like 'ERRO:42501|%'
+             and (select valor from _tv where chave = 'sf_n_f4_c_b_real') = (select valor from _tv where chave = 'sf_n_f4_c_b_nada')
+             and (select valor from _tv where chave = 'sf_n_f4_c_b_real') = (select valor from _tv where chave = 'sf_n_f4_c_a_nada')
+             and (select valor from _tv where chave = 'sf_n_f4_o_real') like 'ERRO:42501|%' and (select valor from _tv where chave = 'sf_n_f4_o_real') = (select valor from _tv where chave = 'sf_n_f4_o_nada')
+             and (select valor from _tv where chave = 'sf_n_f4_c_o_real') like 'ERRO:42501|%' and (select valor from _tv where chave = 'sf_n_f4_c_o_real') = (select valor from _tv where chave = 'sf_n_f4_c_o_nada') then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 70), ' ' order by chave) from _tv where chave like 'sf\_n\_f4\_%');
+
+-- C1192 — a auditoria guarda a identidade certa: todas as linhas têm o administrador como autor; cada linha aponta para a concessão da superfície (as da SUP3, apagada em cascata, ficam com a concessão
+-- em nulo e a SUP3 como alvo); publicada e anuladas apontam para a superfície e a concessão certas; as 5 registradas se dividem 2 (SUP1), 2 (SUP2) e 1 (SUP3, já sem concessão).
+insert into _test_results
+select 'C1192_superficie_auditoria_com_autor_concessao_e_alvo',
+       case when (select valor from _tv where chave = 'sf_aud_id') = '0/0/1/2/2-2-1' then 'PASS' else 'FAIL' end,
+       format('autor errado / alvo ou concessão errados / publicada certa / anuladas certas / registradas por concessão = %s (esperado 0/0/1/2/2-2-1)', (select valor from _tv where chave = 'sf_aud_id'));
 
 -- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa

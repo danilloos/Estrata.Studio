@@ -1,6 +1,6 @@
 -- Superfície topográfica inteira no banco, fatia 1: tabelas, travas, acesso e as funções de registro e de gravação dos blocos medidos.
 --
--- O que entra. Quatro tabelas, três gatilhos de trava e dez funções:
+-- O que entra. Quatro tabelas, quatro gatilhos de trava (um deles recusa o TRUNCATE do bloco) e dez funções:
 --   `superficie`           uma linha por superfície (terreno primitivo, projeto ou executado); nasce com o fuso UTM de destino e o datum vertical, que não mudam depois.
 --   `superficie_arquivo`   um arquivo carregado: hash, objeto no armazenamento, andamento da carga (retomada) e a prova da conversão de fuso (origem e destino).
 --   `superficie_bloco`     os pontos medidos, em blocos de 100 m x 100 m (`bytea` SBL1, big-endian; 12 bytes por ponto). É o dado medido e fica travado.
@@ -168,12 +168,16 @@ create index if not exists ix_superficie_ladrilho_arquivo on public.superficie_l
 -- ---------------------------------------------------------------------------
 
 -- Bloco medido: nunca muda e nunca se apaga, salvo quando a superfície pai já não existe (cascata da concessão ou do cliente). Modelo: `fn_eixo_perfil_trava_topografia` (0213).
+-- O TRUNCATE (gatilho de comando, sem linha) é recusado sempre.
 create or replace function public.fn_superficie_bloco_trava()
 returns trigger
 language plpgsql security definer
 set search_path to 'public'
 as $$
 begin
+  if tg_op = 'TRUNCATE' then
+    raise exception 'A medida da superfície é travada: a tabela de blocos não pode ser esvaziada.' using errcode = '23514';
+  end if;
   if tg_op = 'DELETE' then
     if exists (select 1 from public.superficie where id = old.superficie_id) then
       raise exception 'A medida da superfície é travada: o bloco % x % não pode ser apagado.', old.bn, old.be using errcode = '23514';
@@ -259,6 +263,9 @@ $$;
 drop trigger if exists trg_superficie_bloco_trava on public.superficie_bloco;
 create trigger trg_superficie_bloco_trava before update or delete on public.superficie_bloco
   for each row execute function public.fn_superficie_bloco_trava();
+drop trigger if exists trg_superficie_bloco_trava_truncate on public.superficie_bloco;
+create trigger trg_superficie_bloco_trava_truncate before truncate on public.superficie_bloco
+  for each statement execute function public.fn_superficie_bloco_trava();
 drop trigger if exists trg_superficie_trava on public.superficie;
 create trigger trg_superficie_trava before update or delete on public.superficie
   for each row execute function public.fn_superficie_trava();
@@ -297,6 +304,8 @@ create policy superficie_bloco_select on public.superficie_bloco for select
   using (tenant_id = (select public.current_tenant_id()) and projeto_id in (select public.user_project_ids())
          and arquivo_id in (select a.id from public.superficie_arquivo a where a.fase = 'completo'));
 
+-- Atenção para as fatias seguintes: `arquivo_id` nulo deixa o ladrilho visível para quem lê (a condição abaixo só filtra quando há arquivo). Nunca grave ladrilho com `arquivo_id` nulo
+-- antes de o arquivo estar completo: o ladrilho de um arquivo ainda em carga vazaria para o leitor.
 drop policy if exists superficie_ladrilho_select on public.superficie_ladrilho;
 create policy superficie_ladrilho_select on public.superficie_ladrilho for select
   using (tenant_id = (select public.current_tenant_id()) and projeto_id in (select public.user_project_ids())
@@ -384,7 +393,7 @@ as $$
 $$;
 
 -- Confere um bloco SBL1 (versão 1) inteiro e devolve o que a linha da tabela guarda. Recusa com 22P03 (detalhe: bn, be e parte): menos de 440 bytes, assinatura ou versão erradas,
--- n fora de 1..250000, tamanho diferente de 440 + 12 n, hash que não bate, ponto fora de 0..999 999, caixa do cabeçalho diferente da dos pontos, início das células
+-- bytes reservados 5 a 7 do cabeçalho diferentes de zero, n fora de 1..250000, tamanho diferente de 440 + 12 n, hash que não bate, ponto fora de 0..999 999, caixa do cabeçalho diferente da dos pontos, início das células
 -- que não começa em 0, não cresce ou não termina em n, e ponto fora da célula de 10 m declarada.
 create or replace function public.fn_superficie_validar_bloco(p_dados bytea, p_bn integer, p_be integer, p_parte integer, p_sha256 text)
 returns table (n integer, n_min integer, n_max integer, e_min integer, e_max integer, z_min integer, z_max integer)
@@ -401,6 +410,10 @@ begin
   end if;
   if substr(p_dados, 1, 4) <> decode('53424c31', 'hex') or get_byte(p_dados, 4) <> 1 then
     raise exception 'Bloco malformado: assinatura ou versão do formato errada.' using errcode = '22P03', detail = v_det;
+  end if;
+  -- Cabeçalho: bytes 0 a 3 assinatura, 4 versão, 5 a 7 reservados (devem ser zero), 8 a 11 n. Em base 1 (substr), os reservados começam na posição 6 e têm 3 bytes.
+  if substr(p_dados, 6, 3) <> decode('000000', 'hex') then
+    raise exception 'Bloco malformado: os bytes reservados do cabeçalho (5 a 7) não são zero.' using errcode = '22P03', detail = v_det;
   end if;
   v_n := public.fn_superficie_i4(p_dados, 8);
   if v_n < 1 or v_n > 250000 then
@@ -551,6 +564,8 @@ declare
   v_em timestamptz := now();
 begin
   select * into v_c from public.fn_superficie_contexto(p_superficie, true);
+  perform pg_advisory_xact_lock(hashtextextended('superficie:' || p_superficie::text, 0));
+  select * into v_c from public.fn_superficie_contexto(p_superficie, true);
   if v_just is null or char_length(v_just) < 5 then
     raise exception 'A justificativa é obrigatória (mínimo de 5 caracteres).' using errcode = '22023';
   end if;
@@ -592,6 +607,8 @@ declare
   v_c record;
   v_mot text := nullif(btrim(coalesce(p_motivo, ''), E' \t\r\n'), '');
 begin
+  select * into v_c from public.fn_superficie_contexto(p_superficie, true);
+  perform pg_advisory_xact_lock(hashtextextended('superficie:' || p_superficie::text, 0));
   select * into v_c from public.fn_superficie_contexto(p_superficie, true);
   if v_mot is null or char_length(v_mot) < 5 or char_length(v_mot) > 500 then
     raise exception 'O motivo da anulação deve ter de 5 a 500 caracteres.' using errcode = '22023';
@@ -637,6 +654,8 @@ declare
   v_id uuid;
 begin
   select * into v_c from public.fn_superficie_contexto(p_superficie, true);
+  perform pg_advisory_xact_lock(hashtextextended('superficie:' || p_superficie::text, 0));
+  select * into v_c from public.fn_superficie_contexto(p_superficie, true);
   if v_c.anulada then
     raise exception 'A superfície está anulada.' using errcode = '23514';
   end if;
@@ -669,6 +688,9 @@ begin
   end if;
   if jsonb_typeof(v_resumo) <> 'object' then
     raise exception 'O resumo deve ser um objeto JSON.' using errcode = '22023';
+  end if;
+  if octet_length(v_resumo::text) > 16384 then
+    raise exception 'O resumo passa de 16 kB.' using errcode = '22001';
   end if;
   v_origem := case v_hem when 'S' then 31960 + p_fuso_origem else 31954 + p_fuso_origem end;
   v_chave := format('superficies/%s/%s/%s.xml.gz', v_c.tenant_id, p_superficie, v_so);
@@ -708,8 +730,10 @@ end;
 $$;
 
 -- Grava um lote de blocos (1 a 64 itens e até 8 MiB decodificados) do arquivo, na fase `blocos`. Cada item: `{"bn", "be", "parte", "sha256", "dados"(base64)}`. Só o administrador do cliente.
--- Ordem do lote: `p_lote` = `lotes_blocos_ok` grava; menor devolve `reenvio` sem gravar (reenvio depois de queda); maior dá 23514. Cada item passa por `fn_superficie_validar_bloco` (22P03);
--- `bn`/`be` de 0 a 200000 e `parte` de 0 a 99 (22023). Chave já gravada (superfície, bn, be, arquivo, parte): conteúdo igual conta como `ja_existente`; diferente dá 23505 e nada do lote fica.
+-- Item sem `dados`, `sha256`, `bn`, `be` ou `parte` (ou de tipo errado), `dados` acima de 11 200 000 caracteres e lote acima de 8 MiB dão 22023, antes de qualquer outra conferência.
+-- Ordem do lote: `p_lote` = `lotes_blocos_ok` grava; menor é reenvio (depois de queda): cada item já precisa estar gravado no arquivo com os mesmos bn, be, parte e bytes (senão 23505) e a resposta
+-- é `reenvio` sem gravar; maior dá 23514. Lote que levaria `pontos_gravados` acima de `pontos_esperados` dá 23514. Cada item passa por `fn_superficie_validar_bloco` (22P03);
+-- `bn`/`be` de 0 a 200000 e `parte` de 0 a 99 (22023). Arquivo que não existe e arquivo de outro cliente dão a mesma recusa 42501. Trava a superfície (`pg_advisory_xact_lock`) como as outras funções de escrita. Chave já gravada (superfície, bn, be, arquivo, parte): conteúdo igual conta como `ja_existente`; diferente dá 23505 e nada do lote fica.
 -- O contador de lotes e os totais sobem na mesma transação. Sem linha de auditoria por lote: o resumo sai em `superficie_arquivo_concluir`.
 create or replace function public.superficie_blocos_gravar(p_arquivo uuid, p_lote integer, p_blocos jsonb)
 returns jsonb
@@ -734,13 +758,22 @@ declare
   v_ja integer := 0;
   v_pontos bigint := 0;
   v_bytes bigint := 0;
+  v_sid uuid;
+  v_bns integer[] := '{}';
+  v_bes integer[] := '{}';
+  v_partes integer[] := '{}';
+  v_shas text[] := '{}';
   i integer;
 begin
+  -- Quem chama é autorizado pela superfície do arquivo, antes de qualquer trava de linha. Arquivo que não existe e arquivo de outro cliente caem na mesma recusa (mesmo texto).
+  select a.superficie_id into v_sid from public.superficie_arquivo a where a.id = p_arquivo;
+  select * into v_c from public.fn_superficie_contexto(v_sid, true);
+  perform pg_advisory_xact_lock(hashtextextended('superficie:' || v_sid::text, 0));
+  select * into v_c from public.fn_superficie_contexto(v_sid, true);
   select a.* into v_a from public.superficie_arquivo a where a.id = p_arquivo for update;
   if not found then
-    raise exception 'Arquivo fora do seu cliente ou da sua concessão.' using errcode = '42501';
+    raise exception 'Superfície fora do seu cliente ou da sua concessão.' using errcode = '42501';
   end if;
-  select * into v_c from public.fn_superficie_contexto(v_a.superficie_id, true);
   if v_c.anulada then
     raise exception 'A superfície está anulada.' using errcode = '23514';
   end if;
@@ -757,25 +790,55 @@ begin
     raise exception 'O lote deve ter de 1 a 64 blocos.' using errcode = '22023';
   end if;
 
-  -- decodifica todos os itens uma vez e confere o limite de bytes do lote
+  -- confere o formato de cada item (chave que falta é recusada aqui, antes de qualquer trabalho), decodifica uma vez e confere o limite de bytes do lote à medida que soma
   for i in 0 .. jsonb_array_length(p_blocos) - 1 loop
     v_it := p_blocos -> i;
-    if jsonb_typeof(v_it) <> 'object' or jsonb_typeof(v_it -> 'dados') <> 'string' then
-      raise exception 'O bloco % do lote não tem o formato esperado.', i + 1 using errcode = '22023';
+    if coalesce(jsonb_typeof(v_it), '') <> 'object'
+       or coalesce(jsonb_typeof(v_it -> 'dados'), '') <> 'string' or coalesce(jsonb_typeof(v_it -> 'sha256'), '') <> 'string'
+       or coalesce(jsonb_typeof(v_it -> 'bn'), '') <> 'number' or coalesce(jsonb_typeof(v_it -> 'be'), '') <> 'number' or coalesce(jsonb_typeof(v_it -> 'parte'), '') <> 'number' then
+      raise exception 'O bloco % do lote não tem o formato esperado (bn, be, parte, sha256 e dados).', i + 1 using errcode = '22023';
+    end if;
+    if length(v_it ->> 'dados') > 11200000 then
+      raise exception 'O bloco % do lote passa do tamanho máximo.', i + 1 using errcode = '22023';
+    end if;
+    if (v_it ->> 'bn') !~ '^-?[0-9]{1,9}$' or (v_it ->> 'be') !~ '^-?[0-9]{1,9}$' or (v_it ->> 'parte') !~ '^-?[0-9]{1,9}$' then
+      raise exception 'O bloco % do lote precisa de bn, be e parte inteiros.', i + 1 using errcode = '22023';
+    end if;
+    v_bn := (v_it ->> 'bn')::integer;
+    v_be := (v_it ->> 'be')::integer;
+    v_parte := (v_it ->> 'parte')::integer;
+    if v_bn not between 0 and 200000 or v_be not between 0 and 200000 or v_parte not between 0 and 99 then
+      raise exception 'O bloco % do lote tem bn ou be fora de 0 a 200000 ou parte fora de 0 a 99.', i + 1 using errcode = '22023';
+    end if;
+    v_sha := lower(v_it ->> 'sha256');
+    if v_sha !~ '^[0-9a-f]{64}$' then
+      raise exception 'O bloco % do lote precisa de um sha256 de 64 hexadecimais.', i + 1 using errcode = '22023';
     end if;
     begin
       v_dados := decode(v_it ->> 'dados', 'base64');
     exception when others then
       raise exception 'O bloco % do lote não é base64 válido.', i + 1 using errcode = '22P03';
     end;
-    v_decod := v_decod || v_dados;
     v_bytes_lote := v_bytes_lote + octet_length(v_dados);
+    if v_bytes_lote > 8388608 then
+      raise exception 'O lote passa de 8 MiB.' using errcode = '22023';
+    end if;
+    v_decod := v_decod || v_dados;
+    v_bns := v_bns || v_bn;
+    v_bes := v_bes || v_be;
+    v_partes := v_partes || v_parte;
+    v_shas := v_shas || v_sha;
   end loop;
-  if v_bytes_lote > 8388608 then
-    raise exception 'O lote passa de 8 MiB.' using errcode = '22023';
-  end if;
 
+  -- Reenvio (lote já contado): cada item precisa já estar gravado neste arquivo, com o mesmo bn, be, parte e os mesmos bytes (hash dos bytes recebidos, não o informado).
   if p_lote < v_a.lotes_blocos_ok then
+    for i in 1 .. array_length(v_bns, 1) loop
+      if not exists (select 1 from public.superficie_bloco b
+                      where b.superficie_id = v_a.superficie_id and b.arquivo_id = p_arquivo and b.bn = v_bns[i] and b.be = v_bes[i] and b.parte = v_partes[i]
+                        and b.sha256 = sha256(v_decod[i])) then
+        raise exception 'Reenvio com conteúdo diferente do gravado.' using errcode = '23505', detail = format('bn=%s, be=%s, parte=%s', v_bns[i], v_bes[i], v_partes[i]);
+      end if;
+    end loop;
     return jsonb_build_object('recebidos', jsonb_array_length(p_blocos), 'gravados', 0, 'ja_existentes', 0, 'pontos_gravados', 0, 'bytes_gravados', 0,
                               'lotes_blocos_ok', v_a.lotes_blocos_ok, 'reenvio', true);
   end if;
@@ -787,20 +850,10 @@ begin
     v_it := p_blocos -> i;
     v_dados := v_decod[i + 1];
     v_recebidos := v_recebidos + 1;
-    if jsonb_typeof(v_it -> 'bn') <> 'number' or jsonb_typeof(v_it -> 'be') <> 'number' or jsonb_typeof(v_it -> 'parte') <> 'number'
-       or (v_it ->> 'bn') !~ '^-?[0-9]{1,9}$' or (v_it ->> 'be') !~ '^-?[0-9]{1,9}$' or (v_it ->> 'parte') !~ '^-?[0-9]{1,9}$' then
-      raise exception 'O bloco % do lote precisa de bn, be e parte inteiros.', i + 1 using errcode = '22023';
-    end if;
-    v_bn := (v_it ->> 'bn')::integer;
-    v_be := (v_it ->> 'be')::integer;
-    v_parte := (v_it ->> 'parte')::integer;
-    if v_bn not between 0 and 200000 or v_be not between 0 and 200000 or v_parte not between 0 and 99 then
-      raise exception 'O bloco % do lote tem bn ou be fora de 0 a 200000 ou parte fora de 0 a 99.', i + 1 using errcode = '22023';
-    end if;
-    v_sha := lower(coalesce(v_it ->> 'sha256', ''));
-    if v_sha !~ '^[0-9a-f]{64}$' then
-      raise exception 'O bloco % do lote precisa de um sha256 de 64 hexadecimais.', i + 1 using errcode = '22023';
-    end if;
+    v_bn := v_bns[i + 1];
+    v_be := v_bes[i + 1];
+    v_parte := v_partes[i + 1];
+    v_sha := v_shas[i + 1];
 
     select * into v_v from public.fn_superficie_validar_bloco(v_dados, v_bn, v_be, v_parte, v_sha);
 
@@ -813,6 +866,9 @@ begin
       v_gravados := v_gravados + 1;
       v_pontos := v_pontos + v_v.n;
       v_bytes := v_bytes + octet_length(v_dados);
+      if v_a.pontos_gravados + v_pontos > v_a.pontos_esperados then
+        raise exception 'O lote passa dos pontos esperados do arquivo (gravados %, neste lote %, esperados %).', v_a.pontos_gravados, v_pontos, v_a.pontos_esperados using errcode = '23514';
+      end if;
     elsif exists (select 1 from public.superficie_bloco b
                    where b.superficie_id = v_a.superficie_id and b.bn = v_bn and b.be = v_be and b.arquivo_id = p_arquivo and b.parte = v_parte
                      and b.sha256 = decode(v_sha, 'hex')) then
@@ -846,17 +902,28 @@ declare
   v_esp bigint;
   v_resumo jsonb := coalesce(p_resumo, '{}'::jsonb);
   v_bytes bigint;
+  v_sid uuid;
 begin
+  -- Mesma ordem de `superficie_blocos_gravar`: autoriza pela superfície, trava a superfície, só então trava a linha do arquivo (recusa igual para arquivo inexistente e alheio).
+  select a.superficie_id into v_sid from public.superficie_arquivo a where a.id = p_arquivo;
+  select * into v_c from public.fn_superficie_contexto(v_sid, true);
+  perform pg_advisory_xact_lock(hashtextextended('superficie:' || v_sid::text, 0));
+  select * into v_c from public.fn_superficie_contexto(v_sid, true);
   select a.* into v_a from public.superficie_arquivo a where a.id = p_arquivo for update;
   if not found then
-    raise exception 'Arquivo fora do seu cliente ou da sua concessão.' using errcode = '42501';
+    raise exception 'Superfície fora do seu cliente ou da sua concessão.' using errcode = '42501';
   end if;
-  select * into v_c from public.fn_superficie_contexto(v_a.superficie_id, true);
   if jsonb_typeof(v_resumo) <> 'object' then
     raise exception 'O resumo deve ser um objeto JSON.' using errcode = '22023';
   end if;
+  if octet_length(v_resumo::text) > 16384 then
+    raise exception 'O resumo passa de 16 kB.' using errcode = '22001';
+  end if;
   if v_c.anulada then
     raise exception 'A superfície está anulada.' using errcode = '23514';
+  end if;
+  if v_c.tipo <> 'primitivo' and v_c.estado = 'publicada' then
+    raise exception 'A versão já está publicada e não recebe arquivo.' using errcode = '23514';
   end if;
 
   if v_a.fase = 'blocos' then
