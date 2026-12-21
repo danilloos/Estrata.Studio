@@ -23,7 +23,7 @@ const BASE: DadosTrecho = {
     { km: 20.2, cota: 102 },
     { km: 20.4, cota: 101 },
   ],
-  greide: { EXISTENTE: [], PLANEJADO: [], EXECUTADO: [] },
+  greide: { PLANEJADO: [], EXECUTADO: [] },
 };
 
 function montar(dados: DadosTrecho) {
@@ -32,22 +32,25 @@ function montar(dados: DadosTrecho) {
   );
 }
 
-const marcos = () => screen.getByRole("checkbox", { name: "Terreno (marcos)" });
-const topo = () => screen.getByRole("checkbox", { name: "Terreno (topografia)" });
+const marcos = () => screen.getByRole("checkbox", { name: "Relevo estimado (marcos)" });
+const topo = () => screen.getByRole("checkbox", { name: "Terreno primitivo" });
 
 describe("PerfilRodovia: terreno de duas fontes", () => {
   beforeEach(() => {});
 
-  it("com topografia: as duas linhas aparecem e as duas caixas abrem ligadas", () => {
+  it("com topografia: abre só com o terreno primitivo; o relevo estimado começa desligado", () => {
     montar({ ...BASE, topografia: TOPO, topografiaDesatualizados: 0 });
-    expect(marcos()).toBeChecked();
+    expect(marcos()).not.toBeChecked();
     expect(topo()).toBeChecked();
-    expect(screen.getByTestId("serie-terreno")).toBeInTheDocument();
+    expect(screen.queryByTestId("serie-terreno")).toBeNull();
     expect(screen.getByTestId("serie-topografia")).toBeInTheDocument();
   });
 
-  it("desligar uma esconde só ela", () => {
+  it("ligar o relevo estimado mostra as duas; desligar uma esconde só ela", () => {
     montar({ ...BASE, topografia: TOPO, topografiaDesatualizados: 0 });
+    fireEvent.click(marcos());
+    expect(screen.getByTestId("serie-terreno")).toBeInTheDocument();
+    expect(screen.getByTestId("serie-topografia")).toBeInTheDocument();
     fireEvent.click(topo());
     expect(screen.queryByTestId("serie-topografia")).toBeNull();
     expect(screen.getByTestId("serie-terreno")).toBeInTheDocument();
@@ -61,6 +64,17 @@ describe("PerfilRodovia: terreno de duas fontes", () => {
     montar({ ...BASE, topografia: TOPO, topografiaDesatualizados: 0 });
     const traco = (id: string) => screen.getByTestId(id).getAttribute("stroke-dasharray") ?? "solido";
     expect(traco("legenda-traco-terreno-marcos")).not.toBe(traco("legenda-traco-terreno-topografia"));
+  });
+
+  it("o relevo estimado tem traço próprio (tracejado), diferente do terreno primitivo e dos cenários do greide", () => {
+    montar({ ...BASE, topografia: TOPO, topografiaDesatualizados: 0, greide: { PLANEJADO: [{ km: 20, cota: 100, comp_curva_m: 0, rampa_entrada_pct: null, rampa_saida_pct: null, km_pcv: null, km_ptv: null, tipo_curva: null, valor_k: null }], EXECUTADO: [] } });
+    const tracos = ["legenda-traco-terreno-marcos", "legenda-traco-terreno-topografia", "legenda-traco-PLANEJADO"].map((id) =>
+      screen.getByTestId(id).getAttribute("stroke-dasharray")
+    );
+    expect(tracos[0]).toBeTruthy();
+    expect(new Set(tracos).size).toBe(3);
+    fireEvent.click(marcos());
+    expect(screen.getByTestId("serie-terreno").getAttribute("stroke-dasharray")).toBe(tracos[0]);
   });
 
   it("as caixas são controles nativos focáveis, com alvo de toque de 44 px", () => {
@@ -106,7 +120,8 @@ describe("PerfilRodovia: sem topografia a tela fica como era", () => {
       expect(screen.queryByTestId("serie-topografia")).toBeNull();
       expect(screen.queryByTestId("aviso-topografia-desatualizada")).toBeNull();
       expect(screen.getByTestId("serie-terreno")).toBeInTheDocument();
-      expect(screen.getByText("Terreno levantado")).toBeInTheDocument();
+      expect(screen.getByText("Relevo estimado (marcos)")).toBeInTheDocument();
+      expect(screen.queryByText("Terreno primitivo")).toBeNull();
       unmount();
     }
   });

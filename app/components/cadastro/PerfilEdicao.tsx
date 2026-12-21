@@ -8,7 +8,7 @@ import {
   type LinhaRecusada,
   type PontoGreide,
 } from "@/lib/cadastro/greide/schema";
-import type { Cenario } from "@/lib/cadastro/status";
+import type { CenarioGreide } from "@/lib/cadastro/status";
 import { lerColagem, type LimitesDoTrecho } from "@/lib/domain/cadastro/perfil_colagem";
 import { formatDecimal, formatDecimalAte } from "@/lib/domain/format";
 import { FormPanel } from "@/components/ui/FormPanel";
@@ -21,10 +21,10 @@ import { FormPanel } from "@/components/ui/FormPanel";
 export interface PerfilEdicaoProps {
   eixoId: string;
   trecho: string;
-  cenario: Cenario;
+  cenario: CenarioGreide;
   limites: LimitesDoTrecho;
   /** Chamado com o que o banco devolveu (os pontos do trecho e cenário, já com as rampas recalculadas). */
-  onGravado: (trecho: string, cenario: Cenario, pontos: PontoGreide[], mensagem: string) => void;
+  onGravado: (trecho: string, cenario: CenarioGreide, pontos: PontoGreide[], mensagem: string) => void;
 }
 
 export const POR_QUE = "Por que esta alteração? (ex.: revisão B do projeto)";

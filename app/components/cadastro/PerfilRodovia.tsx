@@ -7,7 +7,8 @@ import {
 } from "@/lib/cadastro/greide/actions";
 import type { DadosTrecho, PontoGreide, TrechoSnv } from "@/lib/cadastro/greide/schema";
 import { JUSTIFICATIVA_MAX, JUSTIFICATIVA_MIN } from "@/lib/cadastro/greide/schema";
-import { CENARIOS, CENARIO_ROTULO, type Cenario } from "@/lib/cadastro/status";
+import { CENARIOS_GREIDE, CENARIO_ROTULO, TIPO_OBRA_ARTE_ROTULO, type CenarioGreide, type TipoObraArte } from "@/lib/cadastro/status";
+import { TIPOS_OBRA_QUE_INTERROMPEM, obraNoKm } from "@/lib/domain/cadastro/perfil_obras";
 import {
   calcularEscala,
   dominioDosPontos,
@@ -17,7 +18,7 @@ import {
 import { formatDecimal, formatDecimalAte } from "@/lib/domain/format";
 import { ConfirmDialog } from "@/components/ui/Dialog";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { AmostraLegenda, AmostraTerreno, PerfilGrafico, LARGURA_SVG, type PontoAtivo } from "./PerfilGrafico";
+import { AmostraLegenda, AmostraObra, AmostraTerreno, PerfilGrafico, LARGURA_SVG, type PontoAtivo } from "./PerfilGrafico";
 import { PerfilEdicao, POR_QUE } from "./PerfilEdicao";
 import { PerfilTopografiaTabela } from "./PerfilTopografiaTabela";
 
@@ -35,7 +36,8 @@ export interface PerfilRodoviaProps {
   podeEditar: boolean;
 }
 
-const MARGEM = { esq: 56, dir: 16, topo: 12, base: 40 };
+// topo de 26 px: o texto "Nome · 120 m" da obra de arte fica acima da barra, que começa no topo do desenho.
+const MARGEM = { esq: 56, dir: 16, topo: 26, base: 40 };
 const OPCOES = { largura: LARGURA_SVG, alturaPadrao: 300, alturaMin: 200, alturaMax: 700, margem: MARGEM };
 
 const th = "py-1.5 pr-3 text-app-eyebrow font-mono uppercase text-lichen";
@@ -52,12 +54,13 @@ export function PerfilRodovia({ eixoId, eixoCodigo, trechos, indiceInicial, inic
   const [tentativa, setTentativa] = useState(0);
   const pedidos = useRef(new Set<string>());
   const vivo = useRef(true);
-  const [visiveis, setVisiveis] = useState<Record<Cenario, boolean>>({ EXISTENTE: true, PLANEJADO: true, EXECUTADO: true });
-  const [terrenoMarcos, setTerrenoMarcos] = useState(true);
+  const [visiveis, setVisiveis] = useState<Record<CenarioGreide, boolean>>({ PLANEJADO: true, EXECUTADO: true });
+  // Vale só onde há terreno primitivo: aí o relevo estimado começa desligado. Sem topografia, ele é a única linha e fica sempre ligado.
+  const [terrenoMarcos, setTerrenoMarcos] = useState(false);
   const [terrenoTopografia, setTerrenoTopografia] = useState(true);
   const [exagero10, setExagero10] = useState(false);
-  const [cenarioTabela, setCenarioTabela] = useState<Cenario>(
-    () => CENARIOS.find((c) => (inicial?.greide[c].length ?? 0) > 0) ?? "PLANEJADO"
+  const [cenarioTabela, setCenarioTabela] = useState<CenarioGreide>(
+    () => CENARIOS_GREIDE.find((c) => (inicial?.greide[c].length ?? 0) > 0) ?? "PLANEJADO"
   );
   const [ativo, setAtivo] = useState<PontoAtivo | null>(null);
   const [mensagem, setMensagem] = useState<string | null>(null);
@@ -109,7 +112,7 @@ export function PerfilRodovia({ eixoId, eixoCodigo, trechos, indiceInicial, inic
     setTentativa((n) => n + 1);
   };
 
-  function aoGravar(trecho: string, cenario: Cenario, pontos: PontoGreide[], texto: string) {
+  function aoGravar(trecho: string, cenario: CenarioGreide, pontos: PontoGreide[], texto: string) {
     setMemoria((m) => {
       const t = m[trecho];
       return t ? { ...m, [trecho]: { ...t, greide: { ...t.greide, [cenario]: [...pontos].sort(porKm) } } } : m;
@@ -153,7 +156,7 @@ export function PerfilRodovia({ eixoId, eixoCodigo, trechos, indiceInicial, inic
     const topografia = dados.topografia ?? [];
     const temTopografia = topografia.length > 0;
     const desatualizados = dados.topografiaDesatualizados ?? 0;
-    const dom = dominioDosPontos([dados.terreno, topografia, ...CENARIOS.map((c) => dados.greide[c])]);
+    const dom = dominioDosPontos([dados.terreno, topografia, ...CENARIOS_GREIDE.map((c) => dados.greide[c])]);
     const semCota = dom === null;
     const kmMin = Math.min(atual.km_snv_ini, atual.km_snv_fim);
     const kmMax = Math.max(atual.km_snv_ini, atual.km_snv_fim);
@@ -171,7 +174,7 @@ export function PerfilRodovia({ eixoId, eixoCodigo, trechos, indiceInicial, inic
       <>
         <div className="rounded-card bg-paper elev-lattice p-4">
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2" data-testid="legenda">
-            {CENARIOS.map((c) => (
+            {CENARIOS_GREIDE.filter((c) => dados.greide[c].length > 0).map((c) => (
               <label key={c} className="inline-flex items-center gap-2 text-app-body text-forest-ink">
                 <input type="checkbox" checked={visiveis[c]} onChange={() => setVisiveis((v) => ({ ...v, [c]: !v[c] }))} />
                 <AmostraLegenda cenario={c} />
@@ -183,12 +186,12 @@ export function PerfilRodovia({ eixoId, eixoCodigo, trechos, indiceInicial, inic
                 <label className="inline-flex min-h-[44px] items-center gap-2 text-app-body text-forest-ink">
                   <input type="checkbox" checked={terrenoMarcos} onChange={() => setTerrenoMarcos((v) => !v)} />
                   <AmostraTerreno fonte="marcos" />
-                  <span>Terreno (marcos)</span>
+                  <span>Relevo estimado (marcos)</span>
                 </label>
                 <label className="inline-flex min-h-[44px] items-center gap-2 text-app-body text-forest-ink">
                   <input type="checkbox" checked={terrenoTopografia} onChange={() => setTerrenoTopografia((v) => !v)} />
                   <AmostraTerreno fonte="topografia" />
-                  <span>Terreno (topografia)</span>
+                  <span>Terreno primitivo</span>
                 </label>
               </>
             ) : (
@@ -196,7 +199,7 @@ export function PerfilRodovia({ eixoId, eixoCodigo, trechos, indiceInicial, inic
                 <svg width="34" height="12" viewBox="0 0 34 12" aria-hidden className="text-lichen">
                   <line x1="1" y1="6" x2="33" y2="6" stroke="currentColor" strokeWidth="1.5" />
                 </svg>
-                Terreno levantado
+                Relevo estimado (marcos)
               </span>
             )}
             <label className="ml-auto inline-flex items-center gap-2 text-app-body text-forest-ink">
@@ -211,23 +214,48 @@ export function PerfilRodovia({ eixoId, eixoCodigo, trechos, indiceInicial, inic
             <p className="mt-2 text-app-body text-lichen">Este trecho ainda não tem terreno nem ponto de projeto.</p>
           )}
           {/* No celular o desenho mantém largura mínima e rola de lado: encolhido, os números dos eixos ficam ilegíveis. */}
-          <div className="mt-2 overflow-x-auto">
+          <div className="relative mt-2">
+          <div className="overflow-x-auto">
             <div className="min-w-[640px] lg:min-w-0">
             <PerfilGrafico
               trecho={atual.trecho_snv}
               escala={escala}
               terreno={dados.terreno}
               greide={dados.greide}
+              obras={dados.obras}
               visiveis={visiveis}
               ativo={ativo}
               onAtivar={setAtivo}
               semCota={semCota}
               topografia={topografia}
-              mostrarMarcos={terrenoMarcos}
+              mostrarMarcos={!temTopografia || terrenoMarcos}
               mostrarTopografia={terrenoTopografia}
             />
             </div>
           </div>
+          <div
+            aria-hidden
+            data-testid="sombra-rolagem"
+            className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-linear-to-r from-transparent to-paper lg:hidden"
+          />
+          </div>
+          <p className="mt-1 text-app-label text-lichen lg:hidden">Arraste para ver o trecho inteiro</p>
+          {dados.obras?.length ? (
+            <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1" data-testid="legenda-obras">
+              {dados.obras.some((o) => TIPOS_OBRA_QUE_INTERROMPEM.includes(o.tipo)) && (
+                <span className="inline-flex items-center gap-2 text-app-body text-forest-ink">
+                  <AmostraObra interrompe />
+                  Ponte ou viaduto
+                </span>
+              )}
+              {dados.obras.some((o) => !TIPOS_OBRA_QUE_INTERROMPEM.includes(o.tipo)) && (
+                <span className="inline-flex items-center gap-2 text-app-body text-forest-ink">
+                  <AmostraObra interrompe={false} />
+                  Passarela
+                </span>
+              )}
+            </div>
+          ) : null}
           <p className="mt-1 min-h-5 text-app-label text-forest-ink" data-testid="ponto-ativo" aria-live="polite">
             {ativo && pontoAtivo
               ? `${CENARIO_ROTULO[ativo.cenario]}: km ${km3(pontoAtivo.km)}, cota ${km3(pontoAtivo.cota)} m, rampa de entrada ${
@@ -285,7 +313,7 @@ export function PerfilRodovia({ eixoId, eixoCodigo, trechos, indiceInicial, inic
                 setCenarioTabela(c);
                 setMensagem(null);
               }}
-              options={CENARIOS.map((c) => ({ value: c, label: CENARIO_ROTULO[c] }))}
+              options={CENARIOS_GREIDE.map((c) => ({ value: c, label: CENARIO_ROTULO[c] }))}
             />
             {podeEditar && (
               <PerfilEdicao
@@ -342,12 +370,13 @@ export function PerfilRodovia({ eixoId, eixoCodigo, trechos, indiceInicial, inic
           )}
         </section>
 
-        <section className="mt-6" aria-label="Terreno levantado">
+        <section className="mt-6" aria-label="Relevo estimado (marcos)">
           {dados.terreno.length === 0 ? (
-            <p className="text-app-body text-lichen">Sem terreno levantado neste trecho.</p>
+            <p className="text-app-body text-lichen">Sem cota dos marcos neste trecho.</p>
           ) : (
             <div className="max-h-64 overflow-auto">
-              <table className="w-full border-collapse text-right" aria-label="Terreno levantado">
+              <p className="mb-2 text-left text-app-label text-lichen" data-testid="legenda-marcos">Relevo estimado (marcos): cota estimada de cada marco.</p>
+              <table className="w-full border-collapse text-right" aria-label="Relevo estimado (marcos)">
                 <thead>
                   <tr>
                     <th scope="col" className={`${th} text-right`}>Km</th>
@@ -355,12 +384,27 @@ export function PerfilRodovia({ eixoId, eixoCodigo, trechos, indiceInicial, inic
                   </tr>
                 </thead>
                 <tbody>
-                  {dados.terreno.map((p) => (
-                    <tr key={p.km} className="data-border">
-                      <td className={td}>{km3(p.km)}</td>
-                      <td className={td}>{km3(p.cota)}</td>
-                    </tr>
-                  ))}
+                  {dados.terreno.map((p) => {
+                    const obra = obraNoKm(p.km, dados.obras ?? []);
+                    return (
+                      <tr key={p.km} className="data-border">
+                        <td className={td}>{km3(p.km)}</td>
+                        <td className={td}>
+                          {obra && (
+                            <>
+                              <span className="pill-category mr-2">{TIPO_OBRA_ARTE_ROTULO[obra.tipo as TipoObraArte]}</span>
+                              {obra.nome && (
+                                <span className="mr-2 inline-block max-w-[16ch] truncate align-bottom font-sans text-app-label text-lichen" title={obra.nome}>
+                                  {obra.nome}
+                                </span>
+                              )}
+                            </>
+                          )}
+                          {km3(p.cota)}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

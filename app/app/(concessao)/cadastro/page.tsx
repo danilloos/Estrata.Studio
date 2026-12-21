@@ -90,14 +90,17 @@ export default async function CadastroPagina({ searchParams }: { searchParams: P
                 </thead>
                 <tbody>
                   {lista.eixos.map((e) => (
-                    <tr key={e.id} className="data-border align-top">
+                    <tr key={e.id} className={`data-border align-top${e.vig_fim ? " text-lichen" : ""}`}>
                       <td className="py-1.5 pr-3 text-app-cell font-mono">{e.codigo}</td>
                       <td className="py-1.5 pr-3 text-app-cell font-mono">{e.rodovia}</td>
                       <td className="py-1.5 pr-3 text-app-cell">{e.uf}</td>
                       <td className="py-1.5 pr-3 text-app-cell">{TIPO_EIXO_ROTULO[e.tipo] ?? e.tipo}</td>
                       <td className="py-1.5 pr-3 text-app-cell">{CENARIO_ROTULO[e.cenario] ?? e.cenario}</td>
                       <td className="py-1.5 pr-3 text-right text-app-cell tabular-nums">{e.partes}</td>
-                      <td className="py-1.5 text-app-cell">{formatDate(e.vig_ini)}</td>
+                      <td className="py-1.5 text-app-cell">
+                        {formatDate(e.vig_ini)}
+                        {e.vig_fim && <span> · encerrado em {formatDate(e.vig_fim)}</span>}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

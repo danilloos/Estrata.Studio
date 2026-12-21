@@ -1,8 +1,8 @@
 import "server-only";
 import { createServerClient } from "@/lib/supabase-server";
 import { logger } from "@/lib/logger";
-import { CENARIOS } from "@/lib/cadastro/status";
-import type { DadosTrecho, FonteTerreno, MarcoFora, PivLinha, PontoGreide, PontoTerreno, TrechoSnv } from "./schema";
+import { CENARIOS_GREIDE } from "@/lib/cadastro/status";
+import type { DadosTrecho, FonteTerreno, MarcoFora, ObraDoTrecho, PivLinha, PontoGreide, PontoTerreno, TrechoSnv } from "./schema";
 
 interface LinhaTerreno {
   km: number;
@@ -45,7 +45,7 @@ export async function carregarDadosTrecho(eixoId: string, trecho: string): Promi
       .eq("trecho_snv", trecho)
       .eq("fonte", fonte)
       .order("km");
-  const [terreno, topo, greide, fora] = await Promise.all([
+  const [terreno, topo, greide, fora, obrasDb] = await Promise.all([
     lerTerreno("malha_cota"),
     lerTerreno("topografia"),
     supabase
@@ -56,7 +56,19 @@ export async function carregarDadosTrecho(eixoId: string, trecho: string): Promi
       .is("vig_fim", null)
       .order("km_piv"),
     supabase.rpc("cadastro_perfil_marcos_fora", { p_eixo: eixoId }),
+    supabase.rpc("cadastro_perfil_obras", { p_eixo: eixoId, p_trecho: trecho }),
   ]);
+  // Só um aviso, como os marcos de fora: se a leitura das obras falhar, o trecho abre sem barras.
+  if (obrasDb.error) logger.warn({ err: obrasDb.error }, "[cadastro.obras]");
+  const obras: ObraDoTrecho[] = obrasDb.error
+    ? []
+    : ((obrasDb.data ?? []) as unknown as { nome: string | null; tipo: string; km_snv_ini: number | string; km_snv_fim: number | string; extensao_m?: number | string | null }[]).map((o) => ({
+        kmInicial: Number(o.km_snv_ini),
+        kmFinal: Number(o.km_snv_fim),
+        nome: o.nome ?? "",
+        tipo: o.tipo,
+        extensaoM: o.extensao_m == null ? null : Number(o.extensao_m),
+      }));
   // Só um aviso: se essa leitura falhar, o trecho abre sem ele.
   if (fora.error) logger.warn({ err: fora.error }, "[cadastro.marcosFora]");
   const marcosFora: MarcoFora[] = fora.error
@@ -71,7 +83,7 @@ export async function carregarDadosTrecho(eixoId: string, trecho: string): Promi
   // Só um aviso, como os marcos de fora: se a topografia não puder ser lida, o trecho abre só com os marcos.
   if (topo.error) logger.warn({ err: topo.error }, "[cadastro.topografia]");
   const linhasTopo = topo.error ? [] : ((topo.data ?? []) as unknown as LinhaTerreno[]);
-  const porCenario = Object.fromEntries(CENARIOS.map((c) => [c, [] as PontoGreide[]])) as DadosTrecho["greide"];
+  const porCenario = Object.fromEntries(CENARIOS_GREIDE.map((c) => [c, [] as PontoGreide[]])) as DadosTrecho["greide"];
   for (const l of greide.data as unknown as (Omit<PontoGreide, "km" | "cota"> & { cenario: keyof typeof porCenario; km_piv: number; cota_piv: number })[]) {
     const { cenario, km_piv, cota_piv, ...resto } = l;
     porCenario[cenario]?.push({ km: km_piv, cota: cota_piv, ...resto });
@@ -85,6 +97,7 @@ export async function carregarDadosTrecho(eixoId: string, trecho: string): Promi
       marcosFora,
       topografia: linhasTopo.filter((p) => !p.desatualizado).map(pontoDoTerreno),
       topografiaDesatualizados: linhasTopo.filter((p) => p.desatualizado).length,
+      obras,
     },
   };
 }

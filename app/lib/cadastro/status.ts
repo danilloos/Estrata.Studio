@@ -33,6 +33,10 @@ export const CENARIO_ROTULO: Readonly<Record<Cenario, string>> = Object.freeze({
   EXECUTADO: "Executado",
 });
 
+/** Cenários do greide (`eixo_greide_piv.cenario`, migration 0213): sem "Existente", o terreno primitivo mostra o existente. O cenário do eixo (`CENARIOS`) não muda. */
+export const CENARIOS_GREIDE = ["PLANEJADO", "EXECUTADO"] as const;
+export type CenarioGreide = (typeof CENARIOS_GREIDE)[number];
+
 export const SENTIDOS_EIXO = ["crescente", "decrescente"] as const;
 export type SentidoEixo = (typeof SENTIDOS_EIXO)[number];
 
@@ -58,3 +62,13 @@ export const CURVA_ROTULO: Readonly<Record<TipoCurvaVertical | "nao", string>> =
 /** De onde vem a cota do perfil do eixo. `malha_cota` é a primeira fonte; as outras chegam em fatias seguintes. */
 export const FONTES_PERFIL = ["malha_cota", "lidar", "gnss", "topografia", "bim"] as const;
 export type FontePerfil = (typeof FONTES_PERFIL)[number];
+
+/** Tipo de obra de arte (migration 0213, `obra_arte`). Paridade: `lib/__tests__/obra_arte_paridade_sql.test.ts`. */
+export const TIPOS_OBRA_ARTE = ["ponte", "viaduto", "passarela"] as const;
+export type TipoObraArte = (typeof TIPOS_OBRA_ARTE)[number];
+
+export const TIPO_OBRA_ARTE_ROTULO: Readonly<Record<TipoObraArte, string>> = Object.freeze({
+  ponte: "Ponte",
+  viaduto: "Viaduto",
+  passarela: "Passarela",
+});

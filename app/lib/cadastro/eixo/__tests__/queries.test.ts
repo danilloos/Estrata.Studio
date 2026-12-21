@@ -1,13 +1,27 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const m = vi.hoisted(() => ({ rpc: vi.fn() }));
-vi.mock("@/lib/supabase-server", () => ({ createServerClient: async () => ({ rpc: m.rpc }) }));
+const m = vi.hoisted(() => ({ rpc: vi.fn(), eixos: [] as unknown[] }));
+vi.mock("@/lib/supabase-server", () => ({
+  createServerClient: async () => ({
+    rpc: m.rpc,
+    from: () => ({ select: () => ({ eq: () => ({ order: async () => ({ data: m.eixos, error: null }) }) }) }),
+  }),
+}));
 
-import { viradaVigenteEm } from "../queries";
+import { listarEixos, viradaVigenteEm } from "../queries";
 
 const P = "33333333-3333-3333-3333-333333333333";
 
 beforeEach(() => m.rpc.mockReset());
+
+describe("listarEixos", () => {
+  it("eixos em uso primeiro e encerrados no fim, cada grupo na ordem do código", async () => {
+    const linha = (codigo: string, vig_fim: string | null) => ({ id: codigo, codigo, vig_fim, eixo_snv: [{ count: 1 }] });
+    m.eixos = [linha("A-ANTIGO", "2026-12-15"), linha("B", null), linha("C-ANTIGO", "2026-12-15"), linha("D", null)];
+    const r = await listarEixos(P);
+    expect(r.ok && r.eixos.map((e) => e.codigo)).toEqual(["B", "D", "A-ANTIGO", "C-ANTIGO"]);
+  });
+});
 
 describe("viradaVigenteEm", () => {
   it("devolve a data da virada dos últimos 30 dias", async () => {

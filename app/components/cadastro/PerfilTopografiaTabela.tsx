@@ -44,7 +44,7 @@ export function PerfilTopografiaTabela({
     <section className="mt-6" aria-label="Topografia do trecho">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-app-label text-lichen" data-testid="legenda-topografia">
-          {`Resumo da topografia: um ponto a cada 100 m. O trecho tem ${total} ${total === 1 ? "ponto" : "pontos"} no total; baixe a planilha para ver todos.`}
+          {`Terreno primitivo, em resumo: um ponto a cada 100 m. O trecho tem ${total} ${total === 1 ? "ponto" : "pontos"} no total; baixe a planilha para ver todos.`}
         </p>
         <button
           type="button"

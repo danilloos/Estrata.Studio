@@ -70,7 +70,7 @@ function montar(
       return p.pontos.map((_, i) => {
         const r = opcoes.conferirFn!(p.eixoId, i + 1);
         return {
-          indice: i + 1, kmConc: i, kmSnv: i, trechoSnv: "BR-999-X",
+          indice: i + 1, kmConc: i, kmSnv: i, trechoSnv: "BR-999-X", jaExiste: false,
           distanciaM: r.distanciaM, aceito: r.aceito, motivo: r.aceito ? null : (r.motivo ?? "a mais de 30 m do eixo"),
         };
       });
@@ -80,6 +80,7 @@ function montar(
       kmConc: i,
       kmSnv: i,
       trechoSnv: "BR-999-X",
+      jaExiste: false,
       distanciaM: (opcoes.conferirRecusa ?? []).includes(i + 1) ? 45 : 2.5,
       aceito: !(opcoes.conferirRecusa ?? []).includes(i + 1),
       motivo: (opcoes.conferirRecusa ?? []).includes(i + 1) ? "a mais de 30 m do eixo" : null,
@@ -89,7 +90,7 @@ function montar(
     if (opcoes.falhaGravarEixo === p.eixoId) throw Object.assign(new Error("falha simulada ao gravar"), { code: "23514" });
     return {
       total: p.pontos.length, aceitos: p.pontos.length, gravados: p.pontos.length, recusados: 0, mediados: 0, pontos_em_media: 0,
-      substituidos: 3, recusados_lista: [], recusados_lista_cortada: false,
+      acrescentados: p.pontos.length, ja_existentes: 2, recusados_lista: [], recusados_lista_cortada: false,
     };
   });
   // Simulador de transação: o que o `gravar` de dentro faz só vale (`efetivados`) se a função terminar sem erro.
@@ -234,7 +235,9 @@ describe("executar", () => {
     const t = m.saidas.join("\n");
     expect(t).toContain("12");
     expect(t).toMatch(/gravados/i);
-    expect(t).toMatch(/substitu/i);
+    expect(t).toMatch(/acrescentadas 12/i);
+    expect(t).toMatch(/já gravado.*2/i);
+    expect(t).not.toMatch(/substitu/i);
   });
 
   it("a senha da conexão nunca aparece na saída; o servidor e o banco aparecem", async () => {
@@ -688,7 +691,8 @@ describe("executar: vários eixos", () => {
     const t = m.saidas.join("\n");
     expect(t).toContain(UUID_E1);
     expect(t).toContain(UUID_E2);
-    expect(t).toMatch(/substitu/i);
+    expect(t).toMatch(/acrescentadas/i);
+    expect(t).not.toMatch(/substitu/i);
   });
 
   it("ponto aceito por dois eixos fica com o de menor distância; empate, com o primeiro da linha de comando", async () => {
@@ -802,7 +806,8 @@ describe("executar: topografia-resumo.json", () => {
     // km_conc devolvido pelo simulador é o índice do ponto menos 1 (0 a 11)
     expect(r.eixos[0]).toMatchObject({ eixo: UUID_E1, pontos: 6, kmIni: 0, kmFim: 5, distanciaMaxM: 6 });
     expect(r.eixos[0].distanciaMediaM).toBeCloseTo(3.5, 5);
-    expect(r.eixos[0].gravacao).toMatchObject({ aceitos: 6, gravados: 6, mediados: 0, substituidos: 3 });
+    expect(r.eixos[0].gravacao).toMatchObject({ aceitos: 6, gravados: 6, mediados: 0, acrescentados: 6, jaExistentes: 2 });
+    expect(r.eixos[0].gravacao).not.toHaveProperty("substituidos");
     expect(r.eixos[1]).toMatchObject({ eixo: UUID_E2, pontos: 5, kmIni: 6, kmFim: 10, distanciaMaxM: 11 });
     expect(r.recusadosLista).toEqual([{ indice: 12, n: expect.any(Number), e: expect.any(Number), motivo: "a mais de 30 m do eixo", distanciaM: 50 }]);
   });
