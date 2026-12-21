@@ -44,23 +44,8 @@ export const SUPERFICIE_ARQUIVO_NOME_MAX = 200;
 export const SUPERFICIE_JUSTIFICATIVA_MIN = 5;
 export const SUPERFICIE_JUSTIFICATIVA_MAX = 500;
 
-/** Bloco SBL1 versão 1, big-endian: cabeçalho de 440 bytes, 12 bytes por ponto (norte, leste, cota em int32, 0,1 mm). */
-export const BLOCO_FORMATO = {
-  assinaturaHex: "53424c31",
-  versao: 1,
-  cabecalhoBytes: 440,
-  bytesPorPonto: 12,
-  /** Células de 10 m dentro do bloco de 100 m (10 x 10). */
-  celulas: 100,
-} as const;
-
-export const BLOCO_LIMITES = {
-  pontosPorParte: 250000,
-  indiceMax: 200000,
-  parteMax: 99,
-  /** Coordenada dentro do bloco, em 0,1 mm (bloco de 100 m = 1 000 000). */
-  coordenadaMax: 999999,
-} as const;
+/** Formato e limites do bloco SBL1: moram em `lib/domain/superficie/constantes.ts` (o codec puro as usa); reexportados aqui. */
+export { BLOCO_FORMATO, BLOCO_LIMITES } from "../../domain/superficie/constantes";
 
 export const LOTE_LIMITES = {
   blocosMax: 64,
