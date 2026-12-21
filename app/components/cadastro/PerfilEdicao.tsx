@@ -98,7 +98,7 @@ function DigitarPonto({ eixoId, trecho, cenario, limites, onGravado }: PerfilEdi
   return (
     <FormPanel
       title="Incluir ou alterar ponto do greide"
-      subtitle={`Trecho ${trecho}, cenário ${cenario.toLowerCase()}. O km que já existe é alterado; km novo é incluído.`}
+      subtitle={`Trecho ${trecho}, projeto a executar. O km que já existe é alterado; km novo é incluído.`}
       ctaLabel="Incluir ou alterar ponto"
       ctaVariant="outline"
       somenteEscrita={false}
@@ -193,7 +193,7 @@ function ColarDaPlanilha({ eixoId, trecho, cenario, limites, onGravado }: Perfil
   return (
     <FormPanel
       title="Colar pontos da planilha"
-      subtitle={`Trecho ${trecho}, cenário ${cenario.toLowerCase()}. Uma linha errada recusa tudo.`}
+      subtitle={`Trecho ${trecho}, projeto a executar. Uma linha errada recusa tudo.`}
       ctaLabel="Colar da planilha"
       ctaVariant="outline"
       somenteEscrita={false}

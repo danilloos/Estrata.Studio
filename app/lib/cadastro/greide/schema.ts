@@ -87,6 +87,8 @@ export interface DadosTrecho {
   marcosFora?: MarcoFora[];
   /** Terreno da topografia (só pontos em dia). Vazio ou ausente = o trecho não tem topografia. */
   topografia?: PontoTerreno[];
+  /** Datum vertical gravado nos pontos de topografia mostrados (em dia), sem repetir nem vazio. */
+  datumsTopografia?: string[];
   /** Pontos de topografia marcados `desatualizado`: ficam fora da linha e aguardam recálculo. */
   topografiaDesatualizados?: number;
   /** Obras de arte do trecho, em km SNV (`cadastro_perfil_obras`). Vazio ou ausente = sem barra. A falha dessa leitura também deixa vazio. */

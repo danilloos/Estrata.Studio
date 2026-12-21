@@ -3,14 +3,16 @@ import { render, screen } from "@testing-library/react";
 
 /**
  * Página /cadastro/perfil: a tela "Perfil da rodovia". Todos os usuários da concessão veem; só o administrador edita
- * (`podeAdministrar`, a mesma função da action). A página lê só o primeiro trecho do eixo; os vizinhos a tela busca depois.
+ * (`podeAdministrar`, a mesma função da action). A tela filtra por rodovia e por intervalo de marcos (km da concessão),
+ * no URL; o código do trecho SNV é só informação. No máximo 30 km por consulta.
  */
 const h = vi.hoisted(() => ({
   admin: false,
   concessoes: [{ id: "11111111-1111-1111-1111-111111111111", nome: "Concessão Exemplo" }] as { id: string; nome: string }[],
   eixos: { ok: true, eixos: [] } as unknown,
   trechos: { ok: true, trechos: [] } as unknown,
-  dados: vi.fn(),
+  marcos: { ok: true, marcos: [] } as unknown,
+  intervalo: vi.fn(),
   virada: null as string | null,
 }));
 
@@ -22,11 +24,12 @@ vi.mock("@/lib/admin/queries", () => ({ listProjetosOptions: async () => h.conce
 vi.mock("@/lib/cadastro/eixo/queries", () => ({ listarEixos: async () => h.eixos, viradaVigenteEm: async () => h.virada }));
 vi.mock("@/lib/cadastro/greide/queries", () => ({
   listarTrechosDoEixo: async () => h.trechos,
-  carregarDadosTrecho: h.dados,
+  listarMarcosDoEixo: async () => h.marcos,
+  carregarIntervaloPerfil: h.intervalo,
 }));
 vi.mock("@/components/cadastro/PerfilRodovia", () => ({
-  PerfilRodovia: (p: { eixoId: string; podeEditar: boolean; indiceInicial: number; inicial: unknown; trechos: unknown[] }) => (
-    <div data-testid="perfil-rodovia" data-eixo={p.eixoId} data-pode-editar={String(p.podeEditar)} data-inicial={p.inicial ? "sim" : "nao"} data-trechos={p.trechos.length} />
+  PerfilRodovia: (p: { eixoId: string; podeEditar: boolean; intervalo: { de: number; ate: number } }) => (
+    <div data-testid="perfil-rodovia" data-eixo={p.eixoId} data-pode-editar={String(p.podeEditar)} data-de={p.intervalo.de} data-ate={p.intervalo.ate} />
   ),
 }));
 
@@ -35,10 +38,10 @@ import PerfilPagina from "../page";
 const C = "11111111-1111-1111-1111-111111111111";
 const E1 = "44444444-4444-4444-4444-444444444441";
 const E2 = "44444444-4444-4444-4444-444444444442";
-const eixo = (id: string, codigo: string, tipo = "PS") => ({
+const eixo = (id: string, codigo: string, tipo = "PS", rodovia = "BR-999") => ({
   id,
   codigo,
-  rodovia: "BR-999",
+  rodovia,
   uf: "BA",
   tipo,
   sentido: null,
@@ -51,8 +54,20 @@ const TRECHOS = [
   { trecho_snv: "999BBA0010", km_snv_ini: 20, km_snv_fim: 20.4 },
   { trecho_snv: "999BBA0020", km_snv_ini: 0, km_snv_fim: 0.6 },
 ];
+// Marcos inventados: o trecho 0010 cobre os marcos 10 a 60; o 0020, 60,5 a 80.
+const MARCOS = [
+  { kmConc: 10, kmSnv: 20, trechoSnv: "999BBA0010" },
+  { kmConc: 60, kmSnv: 20.4, trechoSnv: "999BBA0010" },
+  { kmConc: 60.5, kmSnv: 0, trechoSnv: "999BBA0020" },
+  { kmConc: 80, kmSnv: 0.6, trechoSnv: "999BBA0020" },
+];
+const DADOS = (de: number, ate: number) => ({
+  ok: true,
+  dados: { de, ate, trechos: [{ trecho: "999BBA0010", kmSnvIni: 20, kmSnvFim: 20.4 }], terreno: [], projeto: [], obras: [], marcosFora: [], terrenoDesatualizados: 0, datums: [] },
+});
 
-async function abrir(params: { concessao?: string; eixo?: string } = {}) {
+type Params = { concessao?: string; eixo?: string; de?: string; ate?: string };
+async function abrir(params: Params = {}) {
   const ui = await PerfilPagina({ searchParams: Promise.resolve(params) });
   return render(ui);
 }
@@ -62,7 +77,8 @@ beforeEach(() => {
   h.concessoes = [{ id: C, nome: "Concessão Exemplo" }];
   h.eixos = { ok: true, eixos: [eixo(E1, "BR999BA-PS")] };
   h.trechos = { ok: true, trechos: TRECHOS };
-  h.dados.mockReset().mockResolvedValue({ ok: true, dados: { trecho: "999BBA0010", terreno: [], greide: {} } });
+  h.marcos = { ok: true, marcos: MARCOS };
+  h.intervalo.mockReset().mockImplementation(async (_e, _t, _m, de: number, ate: number) => DADOS(de, ate));
   h.virada = null;
 });
 
@@ -92,14 +108,74 @@ describe("página /cadastro/perfil", () => {
     expect(screen.getByRole("link", { name: "Perfil da rodovia" })).toHaveAttribute("aria-current", "page");
   });
 
-  it("um eixo principal só: abre direto no primeiro trecho e lê só esse trecho", async () => {
+  it("um eixo principal só: sem filtro no URL abre nos primeiros 10 km dos marcos e lê por intervalo", async () => {
     await abrir();
     const tela = screen.getByTestId("perfil-rodovia");
     expect(tela).toHaveAttribute("data-eixo", E1);
-    expect(tela).toHaveAttribute("data-trechos", "2");
-    expect(tela).toHaveAttribute("data-inicial", "sim");
-    expect(h.dados).toHaveBeenCalledTimes(1);
-    expect(h.dados).toHaveBeenCalledWith(E1, "999BBA0010");
+    expect(tela).toHaveAttribute("data-de", "10");
+    expect(tela).toHaveAttribute("data-ate", "20");
+    expect(h.intervalo).toHaveBeenCalledTimes(1);
+    expect(h.intervalo).toHaveBeenCalledWith(E1, TRECHOS, MARCOS, 10, 20);
+  });
+
+  it("os filtros: Do marco km e Até o marco km com o intervalo em uso; sem seletor de trecho SNV", async () => {
+    await abrir();
+    expect(screen.getByLabelText("Do marco km")).toHaveValue("10");
+    expect(screen.getByLabelText("Até o marco km")).toHaveValue("20");
+    expect(screen.queryByLabelText(/trecho snv/i)).toBeNull();
+    expect(screen.queryByRole("combobox")).toBeNull();
+  });
+
+  it("o formulário é GET e leva a concessão: o link do filtro é compartilhável", async () => {
+    const { container } = await abrir();
+    const form = container.querySelector("form[data-testid='perfil-filtros']") as HTMLFormElement;
+    expect(form.method).toBe("get");
+    expect(form.querySelector("input[name='concessao']")).toHaveValue(C);
+    expect(form.querySelector("input[name='de']")).not.toBeNull();
+    expect(form.querySelector("input[name='ate']")).not.toBeNull();
+  });
+
+  it("os filtros ficam numa grade que aceita mais campos e não têm zona nem trecho homogêneo", async () => {
+    const { container } = await abrir();
+    const grade = container.querySelector("[data-testid='perfil-filtros-grade']") as HTMLElement;
+    expect(grade.className).toMatch(/grid/);
+    expect(screen.queryByLabelText(/zona/i)).toBeNull();
+    expect(screen.queryByLabelText(/homog/i)).toBeNull();
+  });
+
+  it("o código do trecho SNV fica só como texto de informação", async () => {
+    await abrir();
+    expect(screen.getByTestId("perfil-trechos-snv")).toHaveTextContent("Trecho SNV: 999BBA0010");
+  });
+
+  it("?de= e ?ate= (decimal pt-BR) escolhem o intervalo", async () => {
+    await abrir({ de: "12,5", ate: "30" });
+    expect(h.intervalo).toHaveBeenCalledWith(E1, TRECHOS, MARCOS, 12.5, 30);
+    expect(screen.getByLabelText("Do marco km")).toHaveValue("12,5");
+  });
+
+  it("mais de 30 km: não carrega e pede um intervalo menor", async () => {
+    await abrir({ de: "10", ate: "45" });
+    expect(screen.getByRole("alert")).toHaveTextContent("Escolha um intervalo de até 30 km.");
+    expect(h.intervalo).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("perfil-rodovia")).toBeNull();
+    expect(screen.getByLabelText("Do marco km")).toHaveValue("10");
+  });
+
+  it("de maior ou igual a até: mensagem e nada carregado", async () => {
+    await abrir({ de: "30", ate: "20" });
+    expect(screen.getByRole("alert")).toHaveTextContent("O km inicial precisa ser menor que o km final.");
+    expect(h.intervalo).not.toHaveBeenCalled();
+  });
+
+  it("km fora do que existe nos marcos: diz de onde a onde", async () => {
+    await abrir({ de: "1", ate: "5" });
+    expect(screen.getByRole("alert")).toHaveTextContent("Os marcos vão de 10,000 a 80,000.");
+  });
+
+  it("intervalo que cruza a troca de trecho SNV: lê pelo intervalo, sem escolher trecho", async () => {
+    await abrir({ de: "55", ate: "65" });
+    expect(h.intervalo).toHaveBeenCalledWith(E1, TRECHOS, MARCOS, 55, 65);
   });
 
   it("leitor e contratada veem a tela sem edição; administrador, com", async () => {
@@ -113,7 +189,7 @@ describe("página /cadastro/perfil", () => {
     expect(screen.getByTestId("perfil-rodovia")).toHaveAttribute("data-pode-editar", "true");
   });
 
-  it("vários eixos principais: pede para escolher e não lê trecho nenhum; marginal não entra", async () => {
+  it("vários eixos principais: pede para escolher e não lê nada; marginal não entra", async () => {
     h.eixos = { ok: true, eixos: [eixo(E1, "BR999BA-PC", "PC"), eixo(E2, "BR999BA-PD", "PD"), eixo("x", "BR999BA-MD", "MD")] };
     await abrir();
     expect(screen.queryByTestId("perfil-rodovia")).toBeNull();
@@ -121,14 +197,22 @@ describe("página /cadastro/perfil", () => {
     expect(screen.getByRole("link", { name: /BR999BA-PC/ })).toHaveAttribute("href", `/cadastro/perfil?concessao=${C}&eixo=${E1}`);
     expect(screen.getByRole("link", { name: /BR999BA-PD/ })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /BR999BA-MD/ })).toBeNull();
-    expect(h.dados).not.toHaveBeenCalled();
+    expect(h.intervalo).not.toHaveBeenCalled();
   });
 
-  it("?eixo= escolhe o eixo; eixo que não é principal ou não existe volta para a escolha", async () => {
-    h.eixos = { ok: true, eixos: [eixo(E1, "BR999BA-PC", "PC"), eixo(E2, "BR999BA-PD", "PD")] };
+  it("?eixo= escolhe o eixo e a rodovia vira um seletor nos filtros, porque há mais de uma", async () => {
+    h.eixos = { ok: true, eixos: [eixo(E1, "BR999BA-PC", "PC"), eixo(E2, "BR999BA-PD", "PD", "BR-888")] };
     await abrir({ eixo: E2 });
     expect(screen.getByTestId("perfil-rodovia")).toHaveAttribute("data-eixo", E2);
-    expect(h.dados).toHaveBeenCalledWith(E2, "999BBA0010");
+    expect(h.intervalo).toHaveBeenCalledWith(E2, TRECHOS, MARCOS, 10, 20);
+    const sel = screen.getByLabelText("Rodovia");
+    expect(sel).toHaveValue(E2);
+    expect(sel.querySelectorAll("option")).toHaveLength(2);
+  });
+
+  it("uma rodovia só: sem seletor de rodovia", async () => {
+    await abrir();
+    expect(screen.queryByLabelText("Rodovia")).toBeNull();
   });
 
   it("?eixo= desconhecido não abre nada", async () => {
@@ -137,10 +221,26 @@ describe("página /cadastro/perfil", () => {
     expect(screen.queryByTestId("perfil-rodovia")).toBeNull();
   });
 
-  it("falha ao ler o trecho de abertura: a tela abre sem dado e carrega sozinha, com tentar de novo", async () => {
-    h.dados.mockResolvedValue({ ok: false });
+  it("falha ao ler o intervalo: erro com o que fazer, filtros continuam", async () => {
+    h.intervalo.mockResolvedValue({ ok: false });
     await abrir();
-    expect(screen.getByTestId("perfil-rodovia")).toHaveAttribute("data-inicial", "nao");
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByTestId("perfil-rodovia")).toBeNull();
+    expect(screen.getByLabelText("Do marco km")).toBeInTheDocument();
+  });
+
+  it("falha ao ler os marcos: erro", async () => {
+    h.marcos = { ok: false };
+    await abrir();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(h.intervalo).not.toHaveBeenCalled();
+  });
+
+  it("marcos sem km SNV: estado vazio que diz o que fazer", async () => {
+    h.marcos = { ok: true, marcos: [{ kmConc: 1, kmSnv: null, trechoSnv: null }] };
+    await abrir();
+    expect(screen.getByText(/sem marco com km snv/i)).toBeInTheDocument();
+    expect(h.intervalo).not.toHaveBeenCalled();
   });
 
   it("eixo sem trecho SNV: estado vazio", async () => {
