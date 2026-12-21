@@ -103,6 +103,8 @@ jobs:
         run: psql "$SERVIDOR/estrata_ci" -v ON_ERROR_STOP=1 -f db/tests/rls_isolation_test.sql
       - name: Teste do registro e das travas do migrate.sh
         run: bash db/tests/migrate_registro_test.sh "$SERVIDOR"
+      - name: Teste da troca do rótulo de altitude (0214)
+        run: bash db/tests/datum_0214_test.sh "$SERVIDOR"
       - name: Guarda estática da cópia diária
         run: bash db/tests/copia_fluxo_test.sh
       - name: Teste da restauração e da retenção da cópia diária

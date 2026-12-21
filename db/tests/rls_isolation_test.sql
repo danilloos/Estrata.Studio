@@ -25555,6 +25555,114 @@ select 'C1154_primitivo_excluir_o_eixo_apaga_o_perfil_em_cascata',
        case when (select valor from _tv where chave = 'p_casc') = '1' and (select valor from _tv where chave = 'p_casc_resto') = '0' then 'PASS' else 'FAIL' end,
        format('eixos_apagados=%s linhas_que_sobraram=%s', (select valor from _tv where chave = 'p_casc'), (select valor from _tv where chave = 'p_casc_resto'));
 
+-- ============================================================================
+-- Ajuste depois da 0213 (migration 0214) — C1155–C1160.
+-- Concessão F1 (c9f1, cliente A), rodovia RX-001/BA, marcos como os de E3: carga mista (pontos novos, ponto em km já gravado e ponto longe do eixo) e a trava do datum.
+-- Concessão F2 (c9f2, cliente A), só marcos (sem eixo): o km SNV de `fn_topografia_km_snv` na troca de trecho SNV. O rótulo da altitude (item 1 da 0214) é testado em
+-- `db/tests/datum_0214_test.sh`, porque precisa do banco no estado da 0213.
+-- ============================================================================
+reset role;
+insert into public.projeto (id, tenant_id, nome, codigo) values
+  ('00000000-0000-0000-0000-00000000c9f1', '00000000-0000-0000-0000-0000000000a1', 'Concessão carga mista', 'CGMX'),
+  ('00000000-0000-0000-0000-00000000c9f2', '00000000-0000-0000-0000-0000000000a1', 'Concessão troca de trecho', 'TRSN');
+insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom, atributos)
+select '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c9f1', 'RX-001', 'BA', k.km,
+       ST_Transform(ST_SetSRID(ST_MakePoint(500000 + (k.km - 1.0) * 1000, 8800000), 31983), 4326),
+       jsonb_build_object('km_snv', 9 + k.km, 'trecho_snv', 'T1')
+  from (values (1.0), (1.1), (1.2), (1.3), (1.4)) k(km);
+insert into public.malha_cota (tenant_id, projeto_id, malha_marco_id, cota_m, fonte)
+select m.tenant_id, m.projeto_id, m.id, 90 + (m.km - 1.0) * 10, 'mdt_anadem'
+  from public.malha_marco m where m.projeto_id = '00000000-0000-0000-0000-00000000c9f1';
+-- Marcos de F2, dois por rodovia (km 1,0 e km 2,0): RX-101 trechos diferentes (T1 a 50,0 e T2 a 5,0); RX-102 o mesmo trecho (T1, 10,0 e 12,0);
+-- RX-103 só o primeiro com km SNV; RX-104 só o segundo; RX-105 nenhum dos dois.
+insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom, atributos)
+select '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c9f2', v.rod, 'BA', v.km,
+       ST_Transform(ST_SetSRID(ST_MakePoint(500000 + (v.km - 1.0) * 1000, 8800000), 31983), 4326), v.atr::jsonb
+  from (values
+    ('RX-101', 1.0, '{"km_snv": 50.0, "trecho_snv": "T1"}'), ('RX-101', 2.0, '{"km_snv": 5.0, "trecho_snv": "T2"}'),
+    ('RX-102', 1.0, '{"km_snv": 10.0, "trecho_snv": "T1"}'), ('RX-102', 2.0, '{"km_snv": 12.0, "trecho_snv": "T1"}'),
+    ('RX-103', 1.0, '{"km_snv": 50.0, "trecho_snv": "T1"}'), ('RX-103', 2.0, '{"trecho_snv": "T2"}'),
+    ('RX-104', 1.0, '{"trecho_snv": "T1"}'),                 ('RX-104', 2.0, '{"km_snv": 5.0, "trecho_snv": "T2"}'),
+    ('RX-105', 1.0, '{"trecho_snv": "T1"}'),                 ('RX-105', 2.0, '{"trecho_snv": "T2"}')) v(rod, km, atr);
+set local role authenticated;
+do $$
+begin
+  perform pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+    $q$select criados::text from public.cadastro_gerar_eixos_principais('00000000-0000-0000-0000-00000000c9f1')$q$);
+  perform pg_temp.cad_run('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1',
+    $q$select public.cadastro_carregar_perfil((select id from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c9f1'))::text$q$);
+end $$;
+reset role;
+create temp table _f_eixo as select id from public.eixo where projeto_id = '00000000-0000-0000-0000-00000000c9f1';
+grant select on _f_eixo to authenticated;
+-- Carga como o administrador do cliente A: 1) A, B, C e um ponto a 500 m do eixo; 2) A de novo (km já gravado, cota 1), D e outro ponto longe.
+set local role authenticated;
+insert into _tv values ('f_g1', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$select public.cadastro_topografia_gravar('00000000-0000-0000-0000-00000000c9f1',
+    (select id from pg_temp._f_eixo), '[{"n":8800015,"e":500050,"cota":100.5},{"n":8800005,"e":500150,"cota":101},{"n":8800010,"e":500250,"cota":102},{"n":8800500,"e":500050,"cota":99}]'::jsonb,
+    23, 'S', 'carga mista 1', 'arquivo-teste.xml#f1', 'EGM2008', date '2026-01-15', 30)::text$q$));
+insert into _tv values ('f_g2', pg_temp.g_run('00000000-0000-0000-0000-0000000a0100', $q$select public.cadastro_topografia_gravar('00000000-0000-0000-0000-00000000c9f1',
+    (select id from pg_temp._f_eixo), '[{"n":8800015,"e":500050,"cota":1},{"n":8800000,"e":500350,"cota":103},{"n":8800500,"e":500250,"cota":99}]'::jsonb,
+    23, 'S', 'carga mista 2', 'arquivo-teste.xml#f2', 'EGM2008', date '2026-01-15', 30)::text$q$));
+reset role;
+insert into _tv values ('f_l', pg_temp.m_linhas('00000000-0000-0000-0000-00000000c9f1'));
+-- Trava do datum: o dono do banco tenta mudar o datum das linhas da topografia (recusado) e conta quantas continuam com o datum da carga.
+insert into _tv values
+  ('f_datum', pg_temp.v_n($q$with u as (update public.eixo_perfil set datum_vertical = 'elipsoidal' where projeto_id = '00000000-0000-0000-0000-00000000c9f1' and fonte = 'topografia' returning 1) select count(*)::text from u$q$)),
+  ('f_datum_ok', pg_temp.v_n($q$select count(*)::text from public.eixo_perfil where projeto_id = '00000000-0000-0000-0000-00000000c9f1' and fonte = 'topografia' and datum_vertical = 'EGM2008'$q$));
+-- km SNV de um ponto da rodovia, como o dono do banco (a função não tem execute para ninguém de fora): `trecho:km` ou NULO.
+create function pg_temp.f_snv(p_rod text, p_km numeric) returns text language sql as $$
+  select pg_temp.v_n(format($q$select z.trecho_snv || ':' || z.km_snv::text from public.fn_topografia_km_snv('00000000-0000-0000-0000-00000000c9f2', %L, %s) z$q$, p_rod, p_km))
+$$;
+
+-- C1155 — carga mista, primeira: 4 pontos, 3 aceitos e 1 longe do eixo recusado; as 3 linhas são novas (`acrescentados` = 3, `ja_existentes` = 0, `substituidos` = 0, `gravados` = 3).
+insert into _test_results
+select 'C1155_primitivo_carga_mista_resumo_acrescenta_e_recusa',
+       case when pg_temp.g_j(g, 'total') = '4' and pg_temp.g_j(g, 'aceitos') = '3' and pg_temp.g_j(g, 'recusados') = '1' and pg_temp.g_j(g, 'gravados') = '3'
+             and pg_temp.g_j(g, 'acrescentados') = '3' and pg_temp.g_j(g, 'ja_existentes') = '0' and pg_temp.g_j(g, 'substituidos') = '0' then 'PASS' else 'FAIL' end,
+       format('retorno=%s', left(g, 300))
+  from (select (select valor from _tv where chave = 'f_g1') as g) x;
+
+-- C1156 — carga mista, segunda: 3 pontos, 2 aceitos (um em km já gravado, cota 1, e um novo) e 1 recusado; só o novo vira linha (`acrescentados` = 1, `ja_existentes` = 1) e o km antigo
+-- fica com a cota da primeira carga (4 linhas no fim, a de 100,5 intacta).
+insert into _test_results
+select 'C1156_primitivo_carga_mista_segunda_so_acrescenta_o_novo',
+       case when pg_temp.g_j(g, 'total') = '3' and pg_temp.g_j(g, 'aceitos') = '2' and pg_temp.g_j(g, 'recusados') = '1' and pg_temp.g_j(g, 'gravados') = '1'
+             and pg_temp.g_j(g, 'acrescentados') = '1' and pg_temp.g_j(g, 'ja_existentes') = '1' and pg_temp.g_j(g, 'substituidos') = '0'
+             and l = '10.050=100.500,10.150=101.000,10.250=102.000,10.350=103.000' then 'PASS' else 'FAIL' end,
+       format('retorno=%s linhas=%s', left(g, 300), l)
+  from (select (select valor from _tv where chave = 'f_g2') as g, (select valor from _tv where chave = 'f_l') as l) x;
+
+-- C1157 — a trava recusa mudar o datum da linha da topografia (23514, nenhuma linha muda): as 4 linhas seguem com o datum da carga.
+insert into _test_results
+select 'C1157_primitivo_trava_recusa_mudar_datum',
+       case when (select valor from _tv where chave = 'f_datum') = 'ERRO:23514' and (select valor from _tv where chave = 'f_datum_ok') = '4' then 'PASS' else 'FAIL' end,
+       format('mudar_datum=%s linhas_com_datum_da_carga=%s', (select valor from _tv where chave = 'f_datum'), (select valor from _tv where chave = 'f_datum_ok'));
+
+-- C1158 — troca de trecho SNV, ponto mais perto do marco de trás (RX-101: km 1,0 = T1 a 50,0; km 2,0 = T2 a 5,0): em 1,3 vale T1 a 50,3; em 1,5 (empate) fica o de trás: T1 a 50,5;
+-- em cima do marco de trás (1,0) e do da frente (2,0) vale o do próprio marco.
+insert into _test_results
+select 'C1158_km_snv_troca_de_trecho_pega_o_marco_mais_perto_e_empate_fica_atras',
+       case when pg_temp.f_snv('RX-101', 1.3) = 'T1:50.300' and pg_temp.f_snv('RX-101', 1.5) = 'T1:50.500'
+             and pg_temp.f_snv('RX-101', 1.0) = 'T1:50.000' and pg_temp.f_snv('RX-101', 2.0) = 'T2:5.000' then 'PASS' else 'FAIL' end,
+       format('1,3=%s 1,5=%s 1,0=%s 2,0=%s', pg_temp.f_snv('RX-101', 1.3), pg_temp.f_snv('RX-101', 1.5), pg_temp.f_snv('RX-101', 1.0), pg_temp.f_snv('RX-101', 2.0));
+
+-- C1159 — troca de trecho SNV, ponto mais perto do marco da frente: em 1,7 vale T2 a 5,0 menos 0,3 = 4,7; em 1,9, 4,9.
+insert into _test_results
+select 'C1159_km_snv_troca_de_trecho_pega_o_marco_da_frente_com_a_distancia_descontada',
+       case when pg_temp.f_snv('RX-101', 1.7) = 'T2:4.700' and pg_temp.f_snv('RX-101', 1.9) = 'T2:4.900' then 'PASS' else 'FAIL' end,
+       format('1,7=%s 1,9=%s', pg_temp.f_snv('RX-101', 1.7), pg_temp.f_snv('RX-101', 1.9));
+
+-- C1160 — mesmo trecho nos dois marcos: segue a interpolação (RX-102, 1,25 entre 10,0 e 12,0 dá T1 a 10,5, e não 10,25 do marco mais perto). Um marco sem km SNV: se o mais perto não tem
+-- km SNV, vale o outro (RX-103 em 1,8 dá T1 a 50,8; RX-104 em 1,2 dá T2 a 4,2); se o mais perto é o que tem, segue sem resposta como antes (RX-103 em 1,2 e RX-104 em 1,8);
+-- sem km SNV em nenhum dos dois (RX-105), sem resposta.
+insert into _test_results
+select 'C1160_km_snv_mesmo_trecho_interpola_e_marco_sem_km_snv',
+       case when pg_temp.f_snv('RX-102', 1.25) = 'T1:10.500'
+             and pg_temp.f_snv('RX-103', 1.8) = 'T1:50.800' and pg_temp.f_snv('RX-104', 1.2) = 'T2:4.200'
+             and pg_temp.f_snv('RX-103', 1.2) = 'NULO' and pg_temp.f_snv('RX-104', 1.8) = 'NULO' and pg_temp.f_snv('RX-105', 1.5) = 'NULO' then 'PASS' else 'FAIL' end,
+       format('igual=%s r103_1,8=%s r104_1,2=%s r103_1,2=%s r104_1,8=%s r105=%s', pg_temp.f_snv('RX-102', 1.25), pg_temp.f_snv('RX-103', 1.8), pg_temp.f_snv('RX-104', 1.2),
+              pg_temp.f_snv('RX-103', 1.2), pg_temp.f_snv('RX-104', 1.8), pg_temp.f_snv('RX-105', 1.5));
+
 -- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------
