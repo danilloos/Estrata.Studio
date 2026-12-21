@@ -6,7 +6,8 @@ import { convidarEAtivar, entrarNaObra } from "../lib/usuarios";
 // Tela "Perfil da rodovia": o administrador abre pelo menu lateral, cola pontos da planilha, justifica e grava; uma linha errada
 // recusa o lote inteiro com o motivo; o leitor abre a tela e não vê nenhum controle de edição. Dados fictícios: BR-999, trecho
 // SNV 999BBA0010 (km 20,000 a 20,400). O eixo e o trecho nascem direto no banco da pilha (a tela de geração de eixos precisa de
-// marcos da malha, que não são o assunto deste caso). A tela é larga (1280) para o menu lateral ficar fixo.
+// marcos da malha, que não são o assunto deste caso), junto com três marcos com km e trecho SNV. A tela é larga (1280) para o
+// menu lateral ficar fixo.
 
 const POR_QUE = /Por que esta alteração/;
 
@@ -25,6 +26,13 @@ test("O administrador cola 3 pontos, justifica e vê as rampas; lote com linha e
             ST_GeomFromText('LINESTRING M (-38 -12 20, -38 -11.9 20.4)', 4326)
        from eixo e where e.id = '${eixo}'`,
   );
+  // A tela filtra pelo km do marco: sem marco com km e trecho SNV ela não abre o perfil.
+  await consultarBanco(
+    `insert into malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom, atributos)
+     select e.tenant_id, e.projeto_id, e.rodovia, e.uf, m.km, ST_SetSRID(ST_MakePoint(-38, m.lat), 4326),
+            jsonb_build_object('km_snv', m.km, 'trecho_snv', '999BBA0010')
+       from eixo e, (values (20.0, -12.0), (20.2, -11.95), (20.4, -11.9)) as m(km, lat) where e.id = '${eixo}'`,
+  );
 
   const admin = campo.admin.page;
   await admin.setViewportSize({ width: 1280, height: 800 });
@@ -37,7 +45,7 @@ test("O administrador cola 3 pontos, justifica e vê as rampas; lote com linha e
   await expect(admin.getByRole("heading", { name: "Perfil da rodovia" }), "Esperava abrir a tela pelo item do menu.").toBeVisible();
   await expect(admin).toHaveURL(/\/cadastro\/perfil/);
   await paginaInterativa(admin);
-  await expect(admin.getByRole("combobox", { name: "Trecho SNV" })).toHaveValue("999BBA0010");
+  await expect(admin.getByText("999BBA0010").first(), "Esperava o trecho SNV do intervalo como informação.").toBeVisible();
 
   // Lote com uma linha errada: a conferência diz o motivo, pede para corrigir e o botão não grava.
   await admin.getByRole("button", { name: "Colar da planilha" }).click();
@@ -55,7 +63,7 @@ test("O administrador cola 3 pontos, justifica e vê as rampas; lote com linha e
   await painel.getByRole("button", { name: "Gravar" }).click();
   await expect(admin.getByText("Gravado: 3 incluídos, 0 alterados, 0 sem mudança."), "Esperava a confirmação da gravação.").toBeVisible();
 
-  const tabela = admin.getByRole("table", { name: /Pontos do greide/ });
+  const tabela = admin.getByRole("table", { name: /Pontos do projeto a executar/ });
   await expect(tabela.getByRole("row")).toHaveCount(4);
   await expect(tabela.getByRole("row").nth(2), "O ponto do meio devia ter as rampas calculadas pelo banco.").toContainText("0,5");
   await expect(tabela.getByRole("row").nth(2)).toContainText("0,25");
@@ -68,7 +76,7 @@ test("O administrador cola 3 pontos, justifica e vê as rampas; lote com linha e
   await entrarNaObra(page, campo.obra);
   await irPara(page, "/cadastro/perfil");
   await paginaInterativa(page);
-  await expect(page.getByRole("table", { name: /Pontos do greide/ }), "O leitor devia ver os pontos.").toBeVisible();
+  await expect(page.getByRole("table", { name: /Pontos do projeto a executar/ }), "O leitor devia ver os pontos.").toBeVisible();
   await expect(page.getByRole("button", { name: "Colar da planilha" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Incluir ou alterar ponto" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Remover ponto/ })).toHaveCount(0);
