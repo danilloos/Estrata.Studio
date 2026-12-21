@@ -8,6 +8,7 @@
  */
 
 import { DIST_MAX_PERFIL_KM } from "./greide";
+import { passosDoEixo } from "./perfil_desenho";
 import type { MarcoSnv } from "./km";
 import type { ObraDeArte } from "./perfil_obras";
 import { formatDecimal } from "../format";
@@ -406,4 +407,45 @@ export function rotuloEixoCota(datums: readonly string[]): string {
   if (vistos.length === 0) return "Cota (m)";
   if (vistos.length === 1 && vistos[0].toLowerCase() === "elipsoidal") return "Cota (m), altitude elipsoidal";
   return `Cota (m), ${vistos.join(" / ")}`;
+}
+
+/** Marcas do eixo com no mínimo `minimo` marcas: se o passo redondo deixar menos, pede mais marcas até chegar lá. */
+export function passosDoEixoMinimo(min: number, max: number, alvo: number, minimo: number): number[] {
+  let marcas = passosDoEixo(min, max, alvo);
+  for (let a = Math.max(alvo, 1) + 1; marcas.length < minimo && a <= alvo + 12; a++) marcas = passosDoEixo(min, max, a);
+  return marcas;
+}
+
+export interface RotuloParaPosicionar {
+  /** x do centro desejado, em px do desenho. */
+  centro: number;
+  largura: number;
+  ativo: boolean;
+}
+
+/**
+ * Posição final dos rótulos das obras: prende cada um dentro de [xMin, xMax] e esconde os que colidem. O ativo vence;
+ * entre os demais fica o primeiro. Rótulo mais largo que a área também some.
+ */
+export function posicionarRotulos(
+  rotulos: RotuloParaPosicionar[],
+  { xMin, xMax }: { xMin: number; xMax: number },
+  folga = 4,
+): { visivel: boolean; x: number }[] {
+  const out = rotulos.map((r) => ({
+    visivel: false,
+    x: r.largura <= xMax - xMin ? Math.min(Math.max(r.centro, xMin + r.largura / 2), xMax - r.largura / 2) : r.centro,
+  }));
+  const colocados: [number, number][] = [];
+  const ordem = rotulos.map((_, i) => i).sort((a, b) => Number(rotulos[b].ativo) - Number(rotulos[a].ativo) || a - b);
+  for (const i of ordem) {
+    const l = rotulos[i].largura;
+    if (l > xMax - xMin) continue;
+    const ini = out[i].x - l / 2 - folga / 2;
+    const fim = out[i].x + l / 2 + folga / 2;
+    if (colocados.some(([a, b]) => ini < b && fim > a)) continue;
+    colocados.push([ini, fim]);
+    out[i].visivel = true;
+  }
+  return out;
 }

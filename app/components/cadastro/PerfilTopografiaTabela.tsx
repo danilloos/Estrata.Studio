@@ -11,7 +11,7 @@ import { linhasDaTabela, type ObraIntervalo, type PontoProjetoIntervalo, type Po
 import { obraNoKm } from "@/lib/domain/cadastro/perfil_obras";
 import { formatDecimal } from "@/lib/domain/format";
 
-const th = "sticky top-0 bg-paper py-1.5 pr-4 text-app-eyebrow font-mono uppercase text-lichen text-right";
+const th = "sticky top-0 whitespace-nowrap bg-paper py-1.5 pr-4 text-app-eyebrow font-mono uppercase text-lichen text-right";
 const td = "py-1.5 pr-4 text-app-cell font-mono tabular-nums";
 const LEITURA = { corte: "Corte", aterro: "Aterro", "no greide": "No greide" } as const;
 

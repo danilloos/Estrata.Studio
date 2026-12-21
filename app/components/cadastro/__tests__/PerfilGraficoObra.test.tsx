@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { PerfilGrafico, LARGURA_SVG } from "../PerfilGrafico";
+import { PerfilGrafico, LARGURA_SVG, ESTILO_FAIXA } from "../PerfilGrafico";
 import { calcularEscala } from "@/lib/domain/cadastro/perfil_desenho";
 import type { PontoProjetoIntervalo } from "@/lib/domain/cadastro/perfil_intervalo";
 
@@ -320,5 +320,30 @@ describe("PerfilGrafico: eixos, texto e movimento", () => {
   it("o título acessível cita o intervalo", () => {
     render(<PerfilGrafico {...base} />);
     expect(screen.getByRole("group", { name: /perfil longitudinal.*km 0,000 a 6,000/i })).toBeTruthy();
+  });
+});
+
+describe("PerfilGrafico: área contínua e rótulos", () => {
+  it("a área do terreno é uma só sob ponte ou viaduto (sem vão branco); só a linha vai tracejada", () => {
+    const o = [{ kmInicial: 2, kmFinal: 4, nome: "Ponte", tipo: "ponte", extensaoM: 200 }];
+    const { container } = render(<PerfilGrafico {...base} obras={o} />);
+    expect(container.querySelectorAll('[data-testid="area-terreno"] path')).toHaveLength(1);
+    expect(container.querySelectorAll("polyline[data-sob-obra]")).toHaveLength(1);
+  });
+
+  it("rótulos de obras vizinhas não se sobrepõem: o ativo fica, o vizinho some", () => {
+    const o = [
+      { kmInicial: 2.0, kmFinal: 2.05, nome: "Viaduto Um", tipo: "viaduto", extensaoM: 17 },
+      { kmInicial: 2.2, kmFinal: 2.25, nome: "Passarela Dois", tipo: "passarela", extensaoM: 3 },
+    ];
+    const { container } = render(<PerfilGrafico {...base} obras={o} />);
+    fireEvent.mouseEnter(container.querySelector('[data-testid="barra-obra-0"]')!);
+    const textos = container.querySelectorAll('[data-testid^="barra-obra-"] text');
+    expect(textos).toHaveLength(1);
+    expect(textos[0].textContent).toContain("Viaduto Um");
+  });
+
+  it("aterro usa chart-forest (visível)", () => {
+    expect(ESTILO_FAIXA.aterro.cor).toBe("text-chart-forest");
   });
 });

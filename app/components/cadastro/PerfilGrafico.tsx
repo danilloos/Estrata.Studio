@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import { DIST_MAX_PERFIL_KM } from "@/lib/domain/cadastro/greide";
 import { passosDoEixo, projetar, type Escala } from "@/lib/domain/cadastro/perfil_desenho";
 import { cortarTerrenoPorObras, obraNoKm, TIPOS_OBRA_QUE_INTERROMPEM, type ObraDeArte } from "@/lib/domain/cadastro/perfil_obras";
-import type { FaixaCorteAterro, PontoProjetoIntervalo, PontoXY } from "@/lib/domain/cadastro/perfil_intervalo";
+import { passosDoEixoMinimo, posicionarRotulos, type FaixaCorteAterro, type PontoProjetoIntervalo, type PontoXY } from "@/lib/domain/cadastro/perfil_intervalo";
 import { formatDecimal, formatDecimalAte } from "@/lib/domain/format";
 import type { ObraDoTrecho } from "@/lib/cadastro/greide/schema";
 import { TIPO_OBRA_ARTE_ROTULO, type TipoObraArte } from "@/lib/cadastro/status";
@@ -27,7 +27,7 @@ export const ESTILO_TERRENO = Object.freeze({ cor: "text-chart-teal", largura: 2
 /** Faixas de corte e aterro: cor e padrão próprios. */
 export const ESTILO_FAIXA = Object.freeze({
   corte: { cor: "text-chart-olive", rotulo: "Corte" },
-  aterro: { cor: "text-chart-lichen", rotulo: "Aterro" },
+  aterro: { cor: "text-chart-forest", rotulo: "Aterro" },
 });
 
 const FONTE = 12;
@@ -80,11 +80,11 @@ export function AmostraObra({ interrompe }: { interrompe: boolean }) {
 function PadraoFaixa({ id, tipo }: { id: string; tipo: "corte" | "aterro" }) {
   return (
     <pattern id={id} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform={tipo === "corte" ? "rotate(45)" : undefined} className={ESTILO_FAIXA[tipo].cor}>
-      <rect width="6" height="6" fill="currentColor" fillOpacity="0.18" />
+      <rect width="6" height="6" fill="currentColor" fillOpacity={tipo === "corte" ? 0.18 : 0.3} />
       {tipo === "corte" ? (
         <line x1="0" y1="0" x2="0" y2="6" stroke="currentColor" strokeWidth="1.5" />
       ) : (
-        <circle cx="3" cy="3" r="1.2" fill="currentColor" />
+        <circle cx="3" cy="3" r="1.5" fill="currentColor" />
       )}
     </pattern>
   );
@@ -192,7 +192,7 @@ export function PerfilGrafico({
 }: PerfilGraficoProps) {
   const { margem, plotLargura, plotAltura } = escala;
   const largura = margem.esq + plotLargura + margem.dir;
-  const xs = passosDoEixo(escala.kmIni, escala.kmFim, Math.max(2, Math.floor(plotLargura / 90)));
+  const xs = passosDoEixoMinimo(escala.kmIni, escala.kmFim, Math.max(2, Math.floor(plotLargura / 90)), 3);
   const ys = semCota ? [] : passosDoEixo(escala.cotaIni, escala.cotaFim, 5);
   const pt = (km: number, cota: number) => projetar(escala, km, cota);
   const pts = (seg: PontoXY[]) => seg.map((p) => `${pt(p.km, p.cota).x},${pt(p.km, p.cota).y}`).join(" ");
@@ -204,12 +204,39 @@ export function PerfilGrafico({
   const [obraAtiva, setObraAtiva] = useState<number | null>(null);
 
   const solidos = cortarTerrenoPorObras(topografia, obras).segmentos.flatMap(segmentosDoTerreno).filter((s) => s.length > 0);
+  // A área é contínua sob ponte e viaduto; só a linha do terreno vai tracejada ali.
+  const areaTerreno = segmentosDoTerreno(topografia);
   const sob = trechosSobObra(topografia, obras).flatMap(segmentosDoTerreno);
   const caminhoFaixa = (f: FaixaCorteAterro) => {
     const cima = f.pontos.map((p) => pt(p.km, p.terreno));
     const baixo = [...f.pontos].reverse().map((p) => pt(p.km, p.projeto));
     return `M${[...cima, ...baixo].map((q) => `${q.x},${q.y}`).join(" L")} Z`;
   };
+
+  // Texto de cada obra e posição final: dentro da área do desenho e sem sobrepor (o ativo vence).
+  const textosObras = obras.map((o, i) => {
+    const x1 = pt(o.kmInicial, escala.cotaIni).x;
+    const x2 = pt(o.kmFinal, escala.cotaIni).x;
+    const c = x1 + Math.max(x2 - x1, 2) / 2;
+    const tipoRotulo = TIPO_OBRA_ARTE_ROTULO[o.tipo as TipoObraArte] ?? o.tipo;
+    const ext = o.extensaoM == null ? "" : ` · ${formatDecimal(Math.round(o.extensaoM), 0)} m`;
+    const textoCompleto = `${o.nome || tipoRotulo}${ext}`;
+    const textoCurto = `${tipoRotulo}${ext}`;
+    // O espaço vai até a borda do desenho e até a metade do caminho para o centro da obra vizinha.
+    const centro = (o2: (typeof obras)[number]) =>
+      (pt(o2.kmInicial, escala.cotaIni).x + Math.max(pt(o2.kmFinal, escala.cotaIni).x, pt(o2.kmInicial, escala.cotaIni).x + 2)) / 2;
+    const vizinhas = obras.filter((_, j) => j !== i).map((o2) => Math.abs(centro(o2) - c) / 2 - 3);
+    const meioLivre = Math.min(c - margem.esq, margem.esq + plotLargura - c, ...vizinhas);
+    const cabe = (t: string) => (t.length * LARGURA_POR_LETRA) / 2 <= meioLivre;
+    const ativa = obraAtiva === i;
+    // Nome e extensão se couberem; senão tipo e extensão; senão nada (o título acessível diz tudo).
+    const texto = ativa ? textoCompleto : cabe(textoCompleto) ? textoCompleto : cabe(textoCurto) ? textoCurto : null;
+    return { c, texto, ativa };
+  });
+  const posicoes = posicionarRotulos(
+    textosObras.map((t) => ({ centro: t.c, largura: (t.texto?.length ?? 0) * LARGURA_POR_LETRA, ativo: t.ativa })),
+    { xMin: margem.esq, xMax: margem.esq + plotLargura },
+  );
 
   return (
     <svg viewBox={`0 0 ${largura} ${escala.altura}`} className="block h-auto w-full" role="group" aria-labelledby={idTitulo} aria-describedby={idDesc}>
@@ -256,7 +283,7 @@ export function PerfilGrafico({
 
       {topografia.length > 0 && (
         <g data-testid="area-terreno" className="text-chart-cyan">
-          {solidos
+          {areaTerreno
             .filter((s) => s.length >= 2)
             .map((s, i) => {
               const a = pt(s[0].km, s[0].cota);
@@ -296,22 +323,8 @@ export function PerfilGrafico({
         const larguraBarra = Math.max(x2 - x1, 2);
         const tipoRotulo = TIPO_OBRA_ARTE_ROTULO[o.tipo as TipoObraArte] ?? o.tipo;
         const interrompe = TIPOS_OBRA_QUE_INTERROMPEM.includes(o.tipo);
-        const ext = o.extensaoM == null ? "" : ` · ${formatDecimal(Math.round(o.extensaoM), 0)} m`;
-        const textoCompleto = `${o.nome || tipoRotulo}${ext}`;
-        const textoCurto = `${tipoRotulo}${ext}`;
-        // O texto fica acima da barra e pode ser mais largo que ela: o espaço vai até a borda do desenho e até a metade
-        // do caminho para o centro da obra vizinha.
-        const centro = (o2: (typeof obras)[number]) =>
-          (pt(o2.kmInicial, escala.cotaIni).x + Math.max(pt(o2.kmFinal, escala.cotaIni).x, pt(o2.kmInicial, escala.cotaIni).x + 2)) / 2;
-        const c = x1 + larguraBarra / 2;
-        const vizinhas = obras.filter((_, j) => j !== i).map((o2) => Math.abs(centro(o2) - c) / 2 - 3);
-        const meioLivre = Math.min(c - margem.esq, margem.esq + plotLargura - c, ...vizinhas);
-        const cabe = (t: string) => (t.length * LARGURA_POR_LETRA) / 2 <= meioLivre;
-        // Nome e extensão se couberem; senão tipo e extensão; senão nada (o título acessível diz tudo).
-        const ativa = obraAtiva === i;
-        const texto = ativa ? textoCompleto : cabe(textoCompleto) ? textoCompleto : cabe(textoCurto) ? textoCurto : null;
-        const meioTexto = ((texto?.length ?? 0) * LARGURA_POR_LETRA) / 2;
-        const xTexto = ativa ? Math.min(Math.max(c, margem.esq + meioTexto), margem.esq + plotLargura - meioTexto) : c;
+        const { c, texto } = textosObras[i];
+        const { visivel, x: xTexto } = posicoes[i];
         const rotuloObra = `${tipoRotulo}${o.nome ? `: ${o.nome}` : ""}${
           o.extensaoM == null ? "" : `, extensão ${formatDecimal(Math.round(o.extensaoM), 0)} m`
         }, km ${formatDecimal(o.kmInicial, 3)} a ${formatDecimal(o.kmFinal, 3)}. ${
@@ -355,7 +368,7 @@ export function PerfilGrafico({
               fill="transparent"
               stroke="none"
             />
-            {texto && (
+            {texto && visivel && (
               <text x={xTexto} y={margem.topo - 5} textAnchor="middle" fontSize={FONTE} fill="currentColor" aria-hidden>
                 {texto}
               </text>

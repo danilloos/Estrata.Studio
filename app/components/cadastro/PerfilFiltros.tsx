@@ -65,7 +65,7 @@ export function PerfilFiltros({ concessaoId, eixos, eixoId, de, ate, erro, trech
           />
         </label>
         <div className="flex items-end">
-          <button type="submit" className="btn btn-primary btn-sm min-h-11 w-full sm:w-auto">
+          <button type="submit" className="btn btn-fill btn-sm min-h-11 w-full sm:w-auto">
             Mostrar perfil
           </button>
         </div>

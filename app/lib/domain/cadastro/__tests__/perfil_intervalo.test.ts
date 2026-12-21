@@ -9,6 +9,8 @@ import {
   lerDiferenca,
   lerKm,
   limitesDaCobertura,
+  passosDoEixoMinimo,
+  posicionarRotulos,
   linhasDaTabela,
   montarIntervalo,
   projetoNoKm,
@@ -197,5 +199,31 @@ describe("rótulo do eixo de cota", () => {
     expect(rotuloEixoCota(["elipsoidal", "ortométrica"])).toBe("Cota (m), elipsoidal / ortométrica");
     expect(rotuloEixoCota([])).toBe("Cota (m)");
     expect(rotuloEixoCota(["  "])).toBe("Cota (m)");
+  });
+});
+
+describe("posicionarRotulos", () => {
+  const lim = { xMin: 0, xMax: 300 };
+  it("o rótulo ativo vence o vizinho que colide; o outro some", () => {
+    const r = posicionarRotulos([{ centro: 100, largura: 80, ativo: false }, { centro: 140, largura: 100, ativo: true }], lim);
+    expect(r.map((x) => x.visivel)).toEqual([false, true]);
+  });
+  it("sem ativo, fica o primeiro e some o que colide; o que não colide fica", () => {
+    const r = posicionarRotulos(
+      [{ centro: 60, largura: 80, ativo: false }, { centro: 100, largura: 80, ativo: false }, { centro: 250, largura: 60, ativo: false }],
+      lim,
+    );
+    expect(r.map((x) => x.visivel)).toEqual([true, false, true]);
+  });
+  it("prende o rótulo dentro da área e esconde o que não cabe nela", () => {
+    const r = posicionarRotulos([{ centro: 290, largura: 80, ativo: false }, { centro: 10, largura: 500, ativo: false }], lim);
+    expect(r[0]).toEqual({ visivel: true, x: 260 });
+    expect(r[1].visivel).toBe(false);
+  });
+});
+
+describe("passosDoEixoMinimo", () => {
+  it("garante o mínimo de marcas quando o passo redondo deixaria só uma", () => {
+    expect(passosDoEixoMinimo(423.85, 429.35, 2, 3).length).toBeGreaterThanOrEqual(3);
   });
 });
