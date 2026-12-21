@@ -357,6 +357,16 @@ Obra prevista **não ganha tabela nova**. É `obra` + `obra_faixa` + o catálogo
 - **Marginal, acesso ou dispositivo:** cria eixos em `PLANEJADO`, amarrados ao eixo principal.
 - **Obra concluída:** o as built entra como `EXECUTADO`; a vigência do `EXISTENTE` anterior é encerrada na data de abertura ao tráfego.
 
+### 4.8 Superfície topográfica inteira (fatia 1, banco)
+
+A topografia deixa de ser só uma linha por km no eixo: a superfície inteira do levantamento fica no banco, em blocos de 100 m x 100 m (`superficie_bloco`), e a leitura posterior monta o terreno em qualquer corte. A superfície **não tem eixo nem km**: troca de eixo não toca nela. Esta fatia entrega só o registro e a gravação (migration `0215`); a leitura dos blocos, o ladrilho de 1 m e a tela vêm depois.
+
+- **Tipos.** `primitivo` (terreno original; um só vigente por concessão, nasce publicado e continua recebendo arquivos), `projeto` e `executado` (uma linha por versão; nascem em carga e só publicam depois que todos os arquivos estão completos).
+- **Fuso.** A superfície guarda um único fuso UTM SIRGAS 2000 de destino. Arquivo de outro fuso não é recusado: a conversão fica registrada (`origem_srid` e `destino_srid`) e os blocos guardam sempre coordenadas no fuso da superfície. Datum vertical diferente é recusado.
+- **Medidas no mesmo lugar.** Nada é fundido. Cada arquivo guarda a data do levantamento; a leitura mostra a cota do levantamento mais recente e avisa.
+- **Visibilidade.** Quem lê só enxerga arquivo com carga completa e conferida. O administrador do cliente enxerga a lista de arquivos em carga para retomar, nunca os blocos deles.
+- **Carga.** Registrar o arquivo, gravar os blocos em lotes numerados (reenvio seguro), conferir que todos os pontos esperados chegaram, gravar os ladrilhos (fatia seguinte) e concluir. Cada passo grava um evento em `auditoria`. Detalhes de tabelas, travas e funções: `docs/banco.md`, seção "Superfície topográfica inteira, fatia 1".
+
 ## 5. O que já existe e o que o cadastro acrescenta
 
 | Conceito | Já existe | O cadastro acrescenta |
