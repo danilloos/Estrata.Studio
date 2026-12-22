@@ -26424,6 +26424,269 @@ select 'C1193_superficie_vetor_de_ouro_do_codec_typescript',
        case when (select valor from _tv where chave = 'sf_ouro_ts') = '3/5/999999/7/999999/-123456/987654/t' then 'PASS' else 'FAIL' end,
        format('n/n_min/n_max/e_min/e_max/z_min/z_max/igual ao sf_bloco (t) = %s (esperado 3/5/999999/7/999999/-123456/987654/t)', (select valor from _tv where chave = 'sf_ouro_ts'));
 
+-- ============================================================================
+-- Teto de pontos por arquivo e por cliente + só quem abriu o arquivo envia lote (0216) — C1194–C1205.
+-- Quem define o teto é o administrador da PLATAFORMA (a0100, que também é administrador do cliente A); o administrador do cliente que NÃO é da plataforma é o a0f2a (criado aqui)
+-- e o b0200 (cliente B). Os tetos de teste são pequenos (10 por arquivo e, por cliente, o que o cliente A já guarda dos casos anteriores + 25) para o teste não precisar de milhões de pontos. "Pontos que contam" = soma de `pontos_esperados`
+-- dos arquivos (em qualquer fase) das superfícies NÃO anuladas do cliente. Todas as chaves de `_tv` deste bloco começam por `tt_`.
+-- ============================================================================
+reset role;
+\set sf_adm2 '00000000-0000-0000-0000-0000000a0f2a'
+\set tt_ta '00000000-0000-0000-0000-0000000000a1'
+\set tt_tb '00000000-0000-0000-0000-0000000000b2'
+\set tt_pb '00000000-0000-0000-0000-000000000b20'
+insert into public.app_user (id, tenant_id, nome, email, is_tenant_admin)
+values (:'sf_adm2', :'tt_ta', 'Administrador do cliente (teto)', 'teto.adm2@exemplo.test', true);
+
+-- Padrão de quem não tem linha (lido como dono do banco; a função interna não é executável por quem usa o app).
+-- Pontos que o cliente A já guarda dos casos anteriores (arquivos de superfícies não anuladas): o teto de teste do cliente é essa base + 25.
+insert into _tv values
+  ('tt_base', pg_temp.v_n(format($q$select coalesce(sum(a.pontos_esperados), 0)::text from public.superficie_arquivo a join public.superficie s on s.id = a.superficie_id
+      where a.tenant_id = %L and s.anulada_em is null$q$, :'tt_ta')));
+insert into _tv values
+  ('tt_padrao_b', pg_temp.v_n(format($q$select max_pontos_arquivo || '/' || max_pontos_cliente from public.fn_superficie_limite(%L)$q$, :'tt_tb')));
+
+create function pg_temp.tt_def(p_user uuid, p_tenant uuid, p_a bigint, p_c bigint) returns text language sql as $$
+  select pg_temp.g_run(p_user, format($q$select public.superficie_limite_definir(%L, %L, %L)::text$q$, p_tenant, p_a, p_c))
+$$;
+create function pg_temp.tt_dml(p_user uuid, p_sql text) returns text language sql as $$
+  select pg_temp.g_run(p_user, p_sql)
+$$;
+grant execute on function pg_temp.tt_def(uuid, uuid, bigint, bigint), pg_temp.tt_dml(uuid, text), pg_temp.v_n(text) to authenticated;
+
+set local role authenticated;
+
+-- Quem define: o administrador da plataforma define (10 por arquivo, 25 por cliente para o cliente A); administrador do cliente, o do cliente B e o leitor recebem 42501.
+insert into _tv values
+  ('tt_def_adm2', pg_temp.tt_def(:'sf_adm2', :'tt_ta', 10, 25)),
+  ('tt_def_b0200', pg_temp.tt_def(:'sf_b', :'tt_tb', 10, 25)),
+  ('tt_def_leitor', pg_temp.tt_def(:'sf_leitor', :'tt_ta', 10, 25)),
+  ('tt_def_nenhuma_linha', pg_temp.sf_n(:'sf_a', 'select count(*)::text from public.superficie_limite')),
+  ('tt_def_a', pg_temp.tt_def(:'sf_a', :'tt_ta', 10, (select valor::bigint + 25 from _tv where chave = 'tt_base')));
+
+-- Superfícies de teste (executado, sem anular): duas do cliente A na SUP1 e na SUP2, a quarta (envio de lote) na SUP1, e uma do cliente B.
+insert into _tv values
+  ('tt_s1', pg_temp.sf_reg(:'sf_a', :'sf_p1', 'executado', 'Teto 1', 23, 'S', 'Altitude de teste', null)),
+  ('tt_s2', pg_temp.sf_reg(:'sf_a', :'sf_p2', 'executado', 'Teto 2', 23, 'S', 'Altitude de teste', null)),
+  ('tt_s4', pg_temp.sf_reg(:'sf_a', :'sf_p1', 'executado', 'Teto 4', 23, 'S', 'Altitude de teste', null)),
+  ('tt_sb', pg_temp.sf_reg(:'sf_b', :'tt_pb', 'executado', 'Teto B', 23, 'S', 'Altitude de teste', null));
+
+-- Cliente B (sem linha de teto = padrão): um arquivo pequeno entra primeiro, para provar depois que não conta para o cliente A; 5 000 001 pontos passam do padrão por arquivo; 5 000 000 entram.
+insert into _tv values
+  ('tt_b_pequeno', pg_temp.sf_arq(:'sf_b', pg_temp.sf_id('tt_sb'), 'teto-b1.xml', 'b1', 10, 23, 'Altitude de teste', null,
+      format('superficies/%s/%s/%s.xml.gz', :'tt_tb', pg_temp.sf_id('tt_sb'), repeat('b1', 32)))),
+  ('tt_b_acima_padrao', pg_temp.sf_arq(:'sf_b', pg_temp.sf_id('tt_sb'), 'teto-b2.xml', 'b2', 5000001, 23, 'Altitude de teste', null,
+      format('superficies/%s/%s/%s.xml.gz', :'tt_tb', pg_temp.sf_id('tt_sb'), repeat('b2', 32)))),
+  ('tt_b_no_padrao', pg_temp.sf_arq(:'sf_b', pg_temp.sf_id('tt_sb'), 'teto-b3.xml', 'b3', 5000000, 23, 'Altitude de teste', null,
+      format('superficies/%s/%s/%s.xml.gz', :'tt_tb', pg_temp.sf_id('tt_sb'), repeat('b3', 32))));
+
+-- Cliente A (10 por arquivo, 25 por cliente). A soma que conta cresce assim: 10, 10 (reenvio), 20, recusa de 26, 25, recusa de 26.
+insert into _tv values
+  ('tt_a_acima_arquivo', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('tt_s1'), 'teto-a1.xml', 'a1', 11, 23, 'Altitude de teste', null)),
+  ('tt_a_no_teto_arquivo', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('tt_s1'), 'teto-a2.xml', 'a2', 10, 23, 'Altitude de teste', null)),
+  ('tt_a_reenvio', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('tt_s1'), 'teto-a2.xml', 'a2', 10, 23, 'Altitude de teste', null)),
+  ('tt_a_outra_superficie', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('tt_s2'), 'teto-a3.xml', 'a3', 10, 23, 'Altitude de teste', null)),
+  ('tt_a_soma_acima', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('tt_s1'), 'teto-a4.xml', 'a4', 6, 23, 'Altitude de teste', null)),
+  ('tt_a_soma_no_teto', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('tt_s1'), 'teto-a5.xml', 'a5', 5, 23, 'Altitude de teste', null)),
+  ('tt_a_cheio', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('tt_s1'), 'teto-a6.xml', 'a6', 1, 23, 'Altitude de teste', null)),
+  ('tt_a_reenvio_cheio', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('tt_s1'), 'teto-a2.xml', 'a2', 10, 23, 'Altitude de teste', null));
+
+-- Superfície anulada não conta: anula a superfície 2 (10 pontos) e um arquivo de 10 pontos volta a caber; depois o cliente está cheio de novo.
+insert into _tv values
+  ('tt_anular', pg_temp.sf_anular(:'sf_a', pg_temp.sf_id('tt_s2'), 'anulada para o teste do teto')),
+  ('tt_a_pos_anulada', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('tt_s1'), 'teto-a7.xml', 'a7', 10, 23, 'Altitude de teste', null)),
+  ('tt_a_pos_anulada_cheio', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('tt_s1'), 'teto-a8.xml', 'a8', 1, 23, 'Altitude de teste', null));
+
+-- Números inválidos (22023) e o teto que não mudou; depois o 30/30 (cliente igual ao arquivo é válido) e a troca por 100/200 (a linha existente é atualizada).
+insert into _tv values
+  ('tt_inv_zero_arquivo', pg_temp.tt_def(:'sf_a', :'tt_ta', 0, 25)),
+  ('tt_inv_zero_cliente', pg_temp.tt_def(:'sf_a', :'tt_ta', 10, 0)),
+  ('tt_inv_neg_arquivo', pg_temp.tt_def(:'sf_a', :'tt_ta', -1, 25)),
+  ('tt_inv_neg_cliente', pg_temp.tt_def(:'sf_a', :'tt_ta', 10, -25)),
+  ('tt_inv_cliente_menor', pg_temp.tt_def(:'sf_a', :'tt_ta', 10, 9)),
+  ('tt_inv_nulo_arquivo', pg_temp.tt_def(:'sf_a', :'tt_ta', null, 25)),
+  ('tt_inv_nulo_cliente', pg_temp.tt_def(:'sf_a', :'tt_ta', 10, null)),
+  ('tt_inv_cliente_inexistente', pg_temp.tt_def(:'sf_a', '00000000-0000-0000-0000-00000000dead', 10, 25)),
+  ('tt_inv_linha_intacta', pg_temp.sf_n(:'sf_a', format($q$select max_pontos_arquivo || '/' || max_pontos_cliente from public.superficie_limite where tenant_id = %L$q$, :'tt_ta'))),
+  ('tt_igual_ok', pg_temp.tt_def(:'sf_a', :'tt_ta', 30, 30)),
+  ('tt_atualiza_ok', pg_temp.tt_def(:'sf_a', :'tt_ta', 100, 200)),
+  ('tt_atualizada', pg_temp.sf_n(:'sf_a', format($q$select max_pontos_arquivo || '/' || max_pontos_cliente || '/' || count(*) over () || '/' || (atualizado_por = %L) from public.superficie_limite where tenant_id = %L$q$, :'sf_a', :'tt_ta')));
+
+-- Escrita direta é negada a quem usa o app (inclusive a quem é da plataforma): sem privilégio, 42501.
+insert into _tv values
+  ('tt_dml_ins', pg_temp.tt_dml(:'sf_a', format($q$with i as (insert into public.superficie_limite (tenant_id, max_pontos_arquivo, max_pontos_cliente, atualizado_por) values (%L, 1, 2, %L) returning 1) select count(*)::text from i$q$, :'tt_tb', :'sf_a'))),
+  ('tt_dml_upd', pg_temp.tt_dml(:'sf_a', format($q$with u as (update public.superficie_limite set max_pontos_arquivo = 1 where tenant_id = %L returning 1) select count(*)::text from u$q$, :'tt_ta'))),
+  ('tt_dml_del', pg_temp.tt_dml(:'sf_a', $q$with d as (delete from public.superficie_limite returning 1) select count(*)::text from d$q$)),
+  ('tt_dml_ins_adm2', pg_temp.tt_dml(:'sf_adm2', format($q$with i as (insert into public.superficie_limite (tenant_id, max_pontos_arquivo, max_pontos_cliente, atualizado_por) values (%L, 1, 2, %L) returning 1) select count(*)::text from i$q$, :'tt_tb', :'sf_adm2'))),
+  ('tt_dml_upd_adm2', pg_temp.tt_dml(:'sf_adm2', format($q$with u as (update public.superficie_limite set max_pontos_arquivo = 1 where tenant_id = %L returning 1) select count(*)::text from u$q$, :'tt_ta'))),
+  ('tt_dml_del_adm2', pg_temp.tt_dml(:'sf_adm2', $q$with d as (delete from public.superficie_limite returning 1) select count(*)::text from d$q$)),
+  ('tt_dml_depois', pg_temp.sf_n(:'sf_a', 'select count(*)::text from public.superficie_limite'));
+
+-- Leitura: o cliente B ganha a linha dele (1000/2000); cada cliente vê só a própria; o administrador da plataforma vê as duas.
+insert into _tv values
+  ('tt_def_b', pg_temp.tt_def(:'sf_a', :'tt_tb', 1000, 2000)),
+  ('tt_ve_b0200', pg_temp.sf_n(:'sf_b', 'select count(*) || ''/'' || count(*) filter (where tenant_id = ''00000000-0000-0000-0000-0000000000a1'') from public.superficie_limite')),
+  ('tt_ve_adm2', pg_temp.sf_n(:'sf_adm2', 'select count(*) || ''/'' || count(*) filter (where tenant_id = ''00000000-0000-0000-0000-0000000000b2'') from public.superficie_limite')),
+  ('tt_ve_leitor', pg_temp.sf_n(:'sf_leitor', 'select count(*) || ''/'' || count(*) filter (where tenant_id = ''00000000-0000-0000-0000-0000000000b2'') from public.superficie_limite')),
+  ('tt_ve_plataforma', pg_temp.sf_n(:'sf_a', 'select count(*)::text from public.superficie_limite'));
+
+-- Só quem abriu o arquivo envia lote. Dois arquivos na superfície 4: o do a0100 (3 pontos) e o do a0f2a (3 pontos); os dois são administradores do cliente A e escrevem na SUP1.
+insert into _tv values
+  ('tt_f_a0100', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('tt_s4'), 'teto-lote-1.xml', 'c1', 3, 23, 'Altitude de teste', null)),
+  ('tt_f_adm2', pg_temp.sf_arq(:'sf_adm2', pg_temp.sf_id('tt_s4'), 'teto-lote-2.xml', 'c2', 3, 23, 'Altitude de teste', null));
+insert into _tv values
+  ('tt_l_adm2_no_alheio', pg_temp.sf_lote(:'sf_adm2', pg_temp.sf_aid('tt_f_a0100'), 0, jsonb_build_array(
+      pg_temp.sf_item(10, 20, 0, pg_temp.sf_bloco(array[5, 150000, 999999], array[7, 250000, 999999], array[-123456, 987654, 0]))))),
+  ('tt_l_adm2_no_inexistente', pg_temp.sf_lote(:'sf_adm2', '00000000-0000-0000-0000-00000000dead', 0, jsonb_build_array(
+      pg_temp.sf_item(10, 20, 0, pg_temp.sf_bloco(array[5, 150000, 999999], array[7, 250000, 999999], array[-123456, 987654, 0]))))),
+  ('tt_l_dono', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('tt_f_a0100'), 0, jsonb_build_array(
+      pg_temp.sf_item(10, 20, 0, pg_temp.sf_bloco(array[5, 150000, 999999], array[7, 250000, 999999], array[-123456, 987654, 0]))))),
+  ('tt_l_dono_reenvio', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('tt_f_a0100'), 0, jsonb_build_array(
+      pg_temp.sf_item(10, 20, 0, pg_temp.sf_bloco(array[5, 150000, 999999], array[7, 250000, 999999], array[-123456, 987654, 0]))))),
+  ('tt_l_adm2_reenvio_alheio', pg_temp.sf_lote(:'sf_adm2', pg_temp.sf_aid('tt_f_a0100'), 0, jsonb_build_array(
+      pg_temp.sf_item(10, 20, 0, pg_temp.sf_bloco(array[5, 150000, 999999], array[7, 250000, 999999], array[-123456, 987654, 0]))))),
+  ('tt_l_adm2_proprio', pg_temp.sf_lote(:'sf_adm2', pg_temp.sf_aid('tt_f_adm2'), 0, jsonb_build_array(
+      pg_temp.sf_item(11, 20, 0, pg_temp.sf_bloco(array[5, 150000, 999999], array[7, 250000, 999999], array[-123456, 987654, 0]))))),
+  ('tt_l_a0100_no_do_adm2', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('tt_f_adm2'), 1, jsonb_build_array(
+      pg_temp.sf_item(12, 20, 0, pg_temp.sf_bloco(array[7], array[7], array[7]))))),
+  ('tt_l_gravados', pg_temp.sf_n(:'sf_a', format($q$select string_agg(a.nome || '=' || a.pontos_gravados || '/' || a.lotes_blocos_ok, ' ' order by a.nome) from public.superficie_arquivo a where a.superficie_id = %L$q$, pg_temp.sf_id('tt_s4'))));
+
+-- Catálogo: privilégios de `anon` e de `authenticated` e as políticas da tabela.
+insert into _tv values
+  ('tt_cat_privilegios', pg_temp.v_n($q$select concat_ws('/',
+      has_function_privilege('anon', 'public.superficie_limite_definir(uuid, bigint, bigint)', 'execute'),
+      has_function_privilege('authenticated', 'public.superficie_limite_definir(uuid, bigint, bigint)', 'execute'),
+      has_function_privilege('anon', 'public.fn_superficie_limite(uuid)', 'execute'),
+      has_function_privilege('authenticated', 'public.fn_superficie_limite(uuid)', 'execute'),
+      has_any_column_privilege('anon', 'public.superficie_limite', 'select') or has_table_privilege('anon', 'public.superficie_limite', 'insert,update,delete,truncate'),
+      has_table_privilege('authenticated', 'public.superficie_limite', 'insert,update,delete,truncate'),
+      has_table_privilege('authenticated', 'public.superficie_limite', 'select'))$q$)),
+  ('tt_cat_politicas', pg_temp.v_n($q$select string_agg(p.policyname || ':' || p.cmd || ':' || p.permissive, ',' order by p.policyname) from pg_policies p
+      where p.schemaname = 'public' and p.tablename = 'superficie_limite'$q$)),
+  ('tt_cat_rls', pg_temp.v_n($q$select c.relrowsecurity::text from pg_class c where c.oid = 'public.superficie_limite'::regclass$q$));
+
+-- C1194 — teto por arquivo: arquivo com 11 pontos (teto 10) é recusado (23514, com a palavra "limite" no texto); com 10 pontos é aceito.
+insert into _test_results
+select 'C1194_superficie_teto_por_arquivo',
+       case when (select valor from _tv where chave = 'tt_def_a') like 'OK:%'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_a_acima_arquivo')) = '23514' and (select valor from _tv where chave = 'tt_a_acima_arquivo') ilike '%limite%'
+             and pg_temp.g_j((select valor from _tv where chave = 'tt_a_no_teto_arquivo'), 'situacao') = 'novo' then 'PASS' else 'FAIL' end,
+       format('definir A=%s · 11 pontos=%s · 10 pontos=%s', left((select valor from _tv where chave = 'tt_def_a'), 40), left((select valor from _tv where chave = 'tt_a_acima_arquivo'), 90), left((select valor from _tv where chave = 'tt_a_no_teto_arquivo'), 60));
+
+-- C1195 — teto por cliente: a soma cruza superfícies do mesmo cliente (10 na SUP1 + 10 na SUP2 = 20); mais 6 daria 26 e é recusado (23514); mais 5 chega a 25 e é aceito; depois 1 é recusado.
+insert into _test_results
+select 'C1195_superficie_teto_por_cliente_soma_entre_superficies',
+       case when pg_temp.g_j((select valor from _tv where chave = 'tt_a_outra_superficie'), 'situacao') = 'novo'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_a_soma_acima')) = '23514' and (select valor from _tv where chave = 'tt_a_soma_acima') ilike '%limite%'
+             and pg_temp.g_j((select valor from _tv where chave = 'tt_a_soma_no_teto'), 'situacao') = 'novo'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_a_cheio')) = '23514' then 'PASS' else 'FAIL' end,
+       format('outra superfície=%s · soma acima=%s · soma no teto=%s · cheio=%s', left((select valor from _tv where chave = 'tt_a_outra_superficie'), 40), left((select valor from _tv where chave = 'tt_a_soma_acima'), 70),
+              left((select valor from _tv where chave = 'tt_a_soma_no_teto'), 40), left((select valor from _tv where chave = 'tt_a_cheio'), 50));
+
+-- C1196 — arquivo de outro cliente não conta: o cliente B já tinha um arquivo de 10 pontos (e outro de 5 000 000) e o cliente A ainda chegou exatamente a 25. B segue o padrão de 5 000 000 por arquivo
+-- (5 000 001 recusado com 23514, 5 000 000 aceito), e o padrão do cliente sem linha é 5000000/150000000.
+insert into _test_results
+select 'C1196_superficie_teto_outro_cliente_nao_conta_e_padrao',
+       case when pg_temp.g_j((select valor from _tv where chave = 'tt_b_pequeno'), 'situacao') = 'novo'
+             and pg_temp.g_j((select valor from _tv where chave = 'tt_a_soma_no_teto'), 'situacao') = 'novo'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_b_acima_padrao')) = '23514'
+             and pg_temp.g_j((select valor from _tv where chave = 'tt_b_no_padrao'), 'situacao') = 'novo'
+             and (select valor from _tv where chave = 'tt_padrao_b') = '5000000/150000000' then 'PASS' else 'FAIL' end,
+       format('B pequeno=%s · A no teto=%s · B 5000001=%s · B 5000000=%s · padrão B=%s', left((select valor from _tv where chave = 'tt_b_pequeno'), 30), left((select valor from _tv where chave = 'tt_a_soma_no_teto'), 30),
+              left((select valor from _tv where chave = 'tt_b_acima_padrao'), 40), left((select valor from _tv where chave = 'tt_b_no_padrao'), 30), (select valor from _tv where chave = 'tt_padrao_b'));
+
+-- C1197 — superfície anulada não conta (ela continua guardada, mas o cliente deixa de ser cobrado por ela): anulada a superfície 2 (10 pontos), um arquivo de 10 pontos cabe de novo; depois 1 ponto é recusado.
+insert into _test_results
+select 'C1197_superficie_teto_anulada_nao_conta',
+       case when (select valor from _tv where chave = 'tt_anular') like 'OK:%'
+             and pg_temp.g_j((select valor from _tv where chave = 'tt_a_pos_anulada'), 'situacao') = 'novo'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_a_pos_anulada_cheio')) = '23514' then 'PASS' else 'FAIL' end,
+       format('anular=%s · 10 pontos depois=%s · 1 ponto a mais=%s', left((select valor from _tv where chave = 'tt_anular'), 30), left((select valor from _tv where chave = 'tt_a_pos_anulada'), 50),
+              left((select valor from _tv where chave = 'tt_a_pos_anulada_cheio'), 50));
+
+-- C1198 — registrar de novo o mesmo arquivo não conta duas vezes: o arquivo de 10 pontos volta como `retomada` com o cliente em 10 e também com o cliente cheio (25); o teto não o alcança.
+insert into _test_results
+select 'C1198_superficie_teto_reenvio_do_mesmo_arquivo_nao_conta_duas_vezes',
+       case when pg_temp.g_j((select valor from _tv where chave = 'tt_a_reenvio'), 'situacao') = 'retomada'
+             and pg_temp.g_j((select valor from _tv where chave = 'tt_a_reenvio'), 'arquivo_id') = pg_temp.g_j((select valor from _tv where chave = 'tt_a_no_teto_arquivo'), 'arquivo_id')
+             and pg_temp.g_j((select valor from _tv where chave = 'tt_a_reenvio_cheio'), 'situacao') = 'retomada' then 'PASS' else 'FAIL' end,
+       format('reenvio=%s · reenvio com o cliente cheio=%s', left((select valor from _tv where chave = 'tt_a_reenvio'), 70), left((select valor from _tv where chave = 'tt_a_reenvio_cheio'), 70));
+
+-- C1199 — só o administrador da plataforma define o teto: administrador do cliente A (que não é da plataforma), administrador do cliente B e leitor recebem 42501; a plataforma define; e antes de definir não havia linha.
+insert into _test_results
+select 'C1199_superficie_limite_so_administrador_da_plataforma_define',
+       case when pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_def_adm2')) = '42501'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_def_b0200')) = '42501'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_def_leitor')) = '42501'
+             and (select valor from _tv where chave = 'tt_def_nenhuma_linha') = '0'
+             and (select valor from _tv where chave = 'tt_def_a') like 'OK:%' then 'PASS' else 'FAIL' end,
+       format('administrador do cliente=%s · cliente B=%s · leitor=%s · linhas antes=%s · plataforma=%s', pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_def_adm2')),
+              pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_def_b0200')), pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_def_leitor')),
+              (select valor from _tv where chave = 'tt_def_nenhuma_linha'), left((select valor from _tv where chave = 'tt_def_a'), 30));
+
+-- C1200 — números inválidos dão 22023 e não mexem na linha (10/25): zero, negativo, cliente menor que o arquivo, nulo e cliente que não existe. Igual (30/30) vale; trocar por 100/200 atualiza a mesma linha.
+insert into _test_results
+select 'C1200_superficie_limite_numeros_invalidos',
+       case when (select count(*) from _tv where chave like 'tt\_inv\_%' and chave <> 'tt_inv_linha_intacta' and pg_temp.sf_sqlstate(valor) = '22023') = 8
+             and (select valor from _tv where chave = 'tt_inv_linha_intacta') = '10/' || ((select valor::bigint from _tv where chave = 'tt_base') + 25)
+             and (select valor from _tv where chave = 'tt_igual_ok') like 'OK:%' and (select valor from _tv where chave = 'tt_atualiza_ok') like 'OK:%'
+             and (select valor from _tv where chave = 'tt_atualizada') = '100/200/1/true' then 'PASS' else 'FAIL' end,
+       format('22023 em %s de 8 · linha intacta=%s · 30/30=%s · atualizada=%s', (select count(*) from _tv where chave like 'tt\_inv\_%' and chave <> 'tt_inv_linha_intacta' and pg_temp.sf_sqlstate(valor) = '22023'),
+              (select valor from _tv where chave = 'tt_inv_linha_intacta'), left((select valor from _tv where chave = 'tt_igual_ok'), 20), (select valor from _tv where chave = 'tt_atualizada'));
+
+-- C1201 — ninguém do app escreve direto na tabela de teto (nem o administrador da plataforma): inserir, atualizar e apagar dão 42501, e a tabela não mudou (1 linha: a do cliente A).
+insert into _test_results
+select 'C1201_superficie_limite_sem_escrita_direta',
+       case when pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_dml_ins')) = '42501' and pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_dml_upd')) = '42501'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_dml_del')) = '42501'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_dml_ins_adm2')) = '42501' and pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_dml_upd_adm2')) = '42501'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_dml_del_adm2')) = '42501'
+             and (select valor from _tv where chave = 'tt_dml_depois') = '1' then 'PASS' else 'FAIL' end,
+       format('plataforma ins/upd/del=%s/%s/%s · administrador do cliente ins/upd/del=%s/%s/%s · linhas depois=%s',
+              pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_dml_ins')), pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_dml_upd')), pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_dml_del')),
+              pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_dml_ins_adm2')), pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_dml_upd_adm2')), pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_dml_del_adm2')),
+              (select valor from _tv where chave = 'tt_dml_depois'));
+
+-- C1202 — leitura da linha de teto: cada cliente vê só a própria (cliente B 1/0, administrador do cliente A 1/0, leitor do cliente A 1/0); o administrador da plataforma vê as duas.
+insert into _test_results
+select 'C1202_superficie_limite_cada_cliente_ve_so_o_proprio',
+       case when (select valor from _tv where chave = 'tt_def_b') like 'OK:%' and (select valor from _tv where chave = 'tt_ve_b0200') = '1/0'
+             and (select valor from _tv where chave = 'tt_ve_adm2') = '1/0' and (select valor from _tv where chave = 'tt_ve_leitor') = '1/0'
+             and (select valor from _tv where chave = 'tt_ve_plataforma') = '2' then 'PASS' else 'FAIL' end,
+       format('cliente B=%s · administrador A=%s · leitor A=%s · plataforma=%s (esperado 1/0, 1/0, 1/0 e 2)', (select valor from _tv where chave = 'tt_ve_b0200'), (select valor from _tv where chave = 'tt_ve_adm2'),
+              (select valor from _tv where chave = 'tt_ve_leitor'), (select valor from _tv where chave = 'tt_ve_plataforma'));
+
+-- C1203 — só quem abriu o arquivo envia lote: outro administrador do mesmo cliente recebe 42501 com o MESMO texto do arquivo que não existe (não revela que o arquivo existe), no primeiro envio e no reenvio;
+-- o administrador da plataforma também não envia no arquivo do outro; quem abriu envia, e o reenvio dele devolve `reenvio`. Cada arquivo fica só com o lote de quem o abriu (3 pontos e 1 lote cada).
+insert into _test_results
+select 'C1203_superficie_blocos_so_quem_abriu_o_arquivo_envia',
+       case when pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_l_adm2_no_alheio')) = '42501'
+             and (select valor from _tv where chave = 'tt_l_adm2_no_alheio') = (select valor from _tv where chave = 'tt_l_adm2_no_inexistente')
+             and (select valor from _tv where chave = 'tt_l_adm2_reenvio_alheio') = (select valor from _tv where chave = 'tt_l_adm2_no_inexistente')
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_l_a0100_no_do_adm2')) = '42501'
+             and (select valor from _tv where chave = 'tt_l_a0100_no_do_adm2') = (select valor from _tv where chave = 'tt_l_adm2_no_inexistente')
+             and pg_temp.g_j((select valor from _tv where chave = 'tt_l_dono'), 'reenvio') = 'false' and pg_temp.g_j((select valor from _tv where chave = 'tt_l_dono'), 'gravados') = '1'
+             and pg_temp.g_j((select valor from _tv where chave = 'tt_l_dono_reenvio'), 'reenvio') = 'true'
+             and pg_temp.g_j((select valor from _tv where chave = 'tt_l_adm2_proprio'), 'reenvio') = 'false'
+             and (select valor from _tv where chave = 'tt_l_gravados') = 'teto-lote-1.xml=3/1 teto-lote-2.xml=3/1' then 'PASS' else 'FAIL' end,
+       format('a0f2a no alheio=%s · no inexistente=%s · dono=%s · reenvio do dono=%s · a0f2a no próprio=%s · a0100 no do a0f2a=%s · gravados=%s',
+              left((select valor from _tv where chave = 'tt_l_adm2_no_alheio'), 70), left((select valor from _tv where chave = 'tt_l_adm2_no_inexistente'), 70), left((select valor from _tv where chave = 'tt_l_dono'), 30),
+              left((select valor from _tv where chave = 'tt_l_dono_reenvio'), 30), left((select valor from _tv where chave = 'tt_l_adm2_proprio'), 30), left((select valor from _tv where chave = 'tt_l_a0100_no_do_adm2'), 40),
+              (select valor from _tv where chave = 'tt_l_gravados'));
+
+-- C1204 — privilégios do teto: `anon` não executa `superficie_limite_definir`, nem a interna `fn_superficie_limite`, nem lê ou escreve a tabela; `authenticated` executa só a de definir, lê a tabela e não tem escrita.
+insert into _test_results
+select 'C1204_superficie_limite_privilegios',
+       case when (select valor from _tv where chave = 'tt_cat_privilegios') = 'f/t/f/f/f/f/t' then 'PASS' else 'FAIL' end,
+       format('anon definir / auth definir / anon interna / auth interna / anon tabela / auth escrita / auth leitura = %s (esperado f/t/f/f/f/f/t)', (select valor from _tv where chave = 'tt_cat_privilegios'));
+
+-- C1205 — a tabela tem RLS ligada, a política de leitura e as três restritivas de escrita (`leitor_sem_escrita_*`).
+insert into _test_results
+select 'C1205_superficie_limite_rls_e_politicas',
+       case when (select valor from _tv where chave = 'tt_cat_rls') = 'true'
+             and (select valor from _tv where chave = 'tt_cat_politicas') = 'leitor_sem_escrita_del:DELETE:RESTRICTIVE,leitor_sem_escrita_ins:INSERT:RESTRICTIVE,leitor_sem_escrita_upd:UPDATE:RESTRICTIVE,superficie_limite_select:SELECT:PERMISSIVE' then 'PASS' else 'FAIL' end,
+       format('rls=%s · políticas=%s', (select valor from _tv where chave = 'tt_cat_rls'), (select valor from _tv where chave = 'tt_cat_politicas'));
+
 -- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------
