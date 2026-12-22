@@ -27,6 +27,7 @@
     "db:server:migrate": "docker run --rm --network pavicycle_default -v \"$PWD/..:/repo\" -w /repo postgis/postgis:17-3.5 db/tools/migrate.sh postgresql://postgres:testpw@pg:5432/pavicycle_ci",
     "instalacao:criar": "vite-node -c vitest.config.ts scripts/criar-instalacao.ts --",
     "topografia:landxml": "vite-node -c vitest.config.ts scripts/topografia-landxml.ts --",
+    "superficie:carga": "vite-node -c vitest.config.ts scripts/superficie-carga.ts --",
     "test:rls:local": "docker exec -i pavicycle_ci_pg psql -U postgres -d pavicycle_ci -v ON_ERROR_STOP=1 -f /dev/stdin < ../db/tests/rls_isolation_test.sql"
   },
   "dependencies": {
