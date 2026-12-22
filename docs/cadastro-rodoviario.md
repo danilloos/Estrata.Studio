@@ -366,6 +366,7 @@ A topografia deixa de ser só uma linha por km no eixo: a superfície inteira do
 - **Medidas no mesmo lugar.** Nada é fundido. Cada arquivo guarda a data do levantamento; a leitura mostra a cota do levantamento mais recente e avisa.
 - **Visibilidade.** Quem lê só enxerga arquivo com carga completa e conferida. O administrador do cliente enxerga a lista de arquivos em carga para retomar, nunca os blocos deles.
 - **Carga.** Registrar o arquivo, gravar os blocos em lotes numerados (o lote reenviado só passa se cada bloco já estiver gravado com o mesmo conteúdo; lote que passaria dos pontos esperados é recusado), conferir que todos os pontos esperados chegaram, gravar os ladrilhos (fatia seguinte) e concluir. Cada passo grava um evento em `auditoria`. Detalhes de tabelas, travas e funções: `docs/banco.md`, seção "Superfície topográfica inteira, fatia 1".
+- **Codec do bloco (fatia 2, só código).** `app/lib/domain/superficie/` monta e lê os bytes do bloco (`quantizar`, `chaveDoBloco`, `agruparEmBlocos`, `montarBloco`, `lerBloco`) e espelha a regra do ponto mais próximo (`maisProximo`). Metros viram 0,1 mm com arredondamento da metade para longe do zero, antes de dividir em blocos: o ponto na borda de 100 m cai em um bloco só. A referência do formato é `fn_superficie_validar_bloco`; um bloco fixo em hexadecimal vale no teste TypeScript e no caso C1193 da suíte de acesso, com teste que compara os dois textos.
 
 ## 5. O que já existe e o que o cadastro acrescenta
 

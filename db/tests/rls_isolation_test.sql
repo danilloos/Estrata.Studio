@@ -26412,6 +26412,18 @@ select 'C1192_superficie_auditoria_com_autor_concessao_e_alvo',
        case when (select valor from _tv where chave = 'sf_aud_id') = '0/0/1/2/2-2-1' then 'PASS' else 'FAIL' end,
        format('autor errado / alvo ou concessão errados / publicada certa / anuladas certas / registradas por concessão = %s (esperado 0/0/1/2/2-2-1)', (select valor from _tv where chave = 'sf_aud_id'));
 
+-- C1193 — vetor de ouro do codec TypeScript (fatia 2, `app/lib/domain/superficie/`): o bloco fixo, em hexadecimal, é aceito por `fn_superficie_validar_bloco` (assinatura, caixa, índice das células,
+-- cota negativa) e é igual byte a byte ao que o `sf_bloco` deste arquivo monta. O mesmo hexadecimal está em `app/lib/domain/superficie/__tests__/ouro.ts` (teste de paridade textual).
+insert into _tv values
+  ('sf_ouro_ts', pg_temp.v_n($q$with g as (select decode('53424c31010000000000000300000005000f423f00000007000f423ffffe1dc0000f1206000000000000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000200000002000000020000000200000002000000020000000200000002000000020000000200000002000000020000000200000002000000020000000200000002000000020000000200000002000000020000000200000002000000020000000200000002000000020000000200000002000000020000000200000002000000020000000200000002000000020000000200000002000000020000000200000002000000020000000200000002000000020000000200000002000000020000000200000002000000020000000200000002000000020000000200000002000000020000000200000002000000020000000200000002000000020000000200000002000000020000000200000002000000020000000200000002000000020000000200000002000000020000000200000002000000020000000200000002000000020000000200000002000000020000000200000002000000020000000300000005000249f0000f423f000000070003d090000f423ffffe1dc0000f120600000000', 'hex') d)
+    select concat_ws('/', v.n, v.n_min, v.n_max, v.e_min, v.e_max, v.z_min, v.z_max,
+             g.d = pg_temp.sf_bloco(array[5, 150000, 999999], array[7, 250000, 999999], array[-123456, 987654, 0]))
+      from g, public.fn_superficie_validar_bloco(g.d, 10, 20, 0, encode(sha256(g.d), 'hex')) v$q$));
+insert into _test_results
+select 'C1193_superficie_vetor_de_ouro_do_codec_typescript',
+       case when (select valor from _tv where chave = 'sf_ouro_ts') = '3/5/999999/7/999999/-123456/987654/t' then 'PASS' else 'FAIL' end,
+       format('n/n_min/n_max/e_min/e_max/z_min/z_max/igual ao sf_bloco (t) = %s (esperado 3/5/999999/7/999999/-123456/987654/t)', (select valor from _tv where chave = 'sf_ouro_ts'));
+
 -- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------
