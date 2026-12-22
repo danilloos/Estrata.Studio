@@ -3,19 +3,19 @@
 -- O que entra. Uma tabela, duas funções novas e duas funções trocadas (`create or replace`, corpo inteiro da 0215 com o acréscimo pedido):
 --   `superficie_limite`          uma linha por cliente com o teto de pontos por arquivo e por cliente. Sem linha, vale o padrão (5 000 000 por arquivo, 150 000 000 por cliente).
 --   `fn_superficie_limite`       interna: devolve os dois números do cliente (a linha, ou o padrão). O padrão mora só aqui.
---   `superficie_limite_definir`  só o administrador da PLATAFORMA grava o teto de um cliente (administrador do cliente: 42501).
+--   `superficie_limite_definir`  só o administrador da PLATAFORMA grava o teto de um cliente (administrador do cliente: 42501); cada mudança grava uma linha de auditoria (valores antigos e novos).
 --   `superficie_arquivo_registrar`  (troca) recusa, com 23514, o arquivo acima do teto por arquivo e o que faria o cliente passar do teto por cliente.
 --   `superficie_blocos_gravar`     (troca) só quem abriu o arquivo (`criado_por`) envia lote dele; outro administrador do mesmo cliente recebe a mesma recusa 42501 do arquivo que não existe.
 --
 -- Decisões que moldam este arquivo.
---   1. "Pontos que contam" = soma de `pontos_esperados` dos arquivos, em qualquer fase (também os que ainda estão em carga), de todas as superfícies NÃO anuladas do cliente. Superfície anulada
---      continua guardada, mas o cliente deixa de ser cobrado por ela: anular libera o espaço.
+--   1. "Pontos que contam" = soma de `pontos_esperados` dos arquivos, em qualquer fase (também os que ainda estão em carga), de TODAS as superfícies do cliente, anuladas ou não. Superfície anulada
+--      continua guardada (os blocos dela ficam travados contra apagar), por isso continua contando: anular e registrar de novo não libera espaço.
 --   2. O arquivo já registrado volta como `retomada` ou `ja_completo` antes de qualquer conferência de teto: o mesmo arquivo nunca conta duas vezes, e baixar o teto depois não impede retomar a carga.
 --   3. A soma cruza as superfícies do cliente, por isso a função de registro toma uma trava do CLIENTE antes da trava da superfície, sempre nesta ordem (cliente, depois superfície).
 --      As outras funções de escrita só tomam a trava da superfície: não há ciclo.
 --   4. Quem abriu o arquivo é a única conferência nova do envio de lote; sem coluna nova e sem linha de auditoria por lote. `superficie_arquivo_concluir` não muda.
 --
--- Acesso. A tabela é lida por RLS (membros do cliente e administrador da plataforma). Ninguém do aplicativo escreve direto: as políticas restritivas negam e o privilégio de escrita nem existe.
+-- Acesso. A tabela é lida por RLS (membros do cliente e administrador da plataforma), sem a coluna `atualizado_por` (privilégio por coluna, como a 0215 faz nas colunas pesadas). Ninguém do aplicativo escreve direto: as políticas restritivas negam e o privilégio de escrita nem existe.
 -- Desfazer: apagar a tabela e as duas funções novas e recolocar o corpo das duas funções trocadas pelo da 0215. Nada aqui roda no Neon sem ordem do dono.
 
 -- ---------------------------------------------------------------------------
@@ -48,7 +48,10 @@ drop policy if exists leitor_sem_escrita_del on public.superficie_limite;
 create policy leitor_sem_escrita_del on public.superficie_limite as restrictive for delete to authenticated using (false);
 
 revoke all on public.superficie_limite from public, anon, authenticated;
-grant select on public.superficie_limite to authenticated;
+grant select (tenant_id, max_pontos_arquivo, max_pontos_cliente, atualizado_em) on public.superficie_limite to authenticated;
+
+-- Índice da soma de pontos do cliente: `superficie_arquivo_registrar` soma por `tenant_id` com a trava do cliente tomada; sem ele a soma varre a tabela inteira.
+create index if not exists superficie_arquivo_tenant_idx on public.superficie_arquivo (tenant_id);
 
 -- ---------------------------------------------------------------------------
 -- 2. Funções do teto
@@ -70,12 +73,15 @@ end;
 $$;
 
 -- Define (ou troca) o teto de um cliente. Só o administrador da plataforma (42501 para o administrador do cliente e para os demais). Números fora de regra dão 22023: nulo, zero ou negativo,
--- teto por cliente menor que o por arquivo, e cliente que não existe. Cria a linha ou atualiza a que existe; guarda quem e quando.
+-- teto por cliente menor que o por arquivo, e cliente que não existe. Cria a linha ou atualiza a que existe; guarda quem e quando
+-- e grava uma linha de auditoria (`superficie_limite_definido`) com os valores antigos (nulo quando não havia linha) e os novos.
 create or replace function public.superficie_limite_definir(p_tenant uuid, p_max_pontos_arquivo bigint, p_max_pontos_cliente bigint)
 returns void
 language plpgsql security definer
 set search_path to 'public'
 as $$
+declare
+  v_antes jsonb;
 begin
   if not (select public.is_platform_admin()) then
     raise exception 'Só o administrador da plataforma define o teto de pontos.' using errcode = '42501';
@@ -90,11 +96,18 @@ begin
     raise exception 'O teto por cliente não pode ser menor que o teto por arquivo.' using errcode = '22023';
   end if;
 
+  select jsonb_build_object('max_pontos_arquivo', l.max_pontos_arquivo, 'max_pontos_cliente', l.max_pontos_cliente) into v_antes
+    from public.superficie_limite l where l.tenant_id = p_tenant;
+
   insert into public.superficie_limite (tenant_id, max_pontos_arquivo, max_pontos_cliente, atualizado_por, atualizado_em)
   values (p_tenant, p_max_pontos_arquivo, p_max_pontos_cliente, auth.uid(), now())
   on conflict (tenant_id) do update
     set max_pontos_arquivo = excluded.max_pontos_arquivo, max_pontos_cliente = excluded.max_pontos_cliente,
         atualizado_por = excluded.atualizado_por, atualizado_em = excluded.atualizado_em;
+
+  insert into public.auditoria (tenant_id, project_id, user_id, acao, entidade_tipo, entidade_id, antes, depois)
+  values (p_tenant, null, auth.uid(), 'EVENTO', 'superficie_limite', p_tenant, v_antes,
+          jsonb_build_object('evento', 'superficie_limite_definido', 'max_pontos_arquivo', p_max_pontos_arquivo, 'max_pontos_cliente', p_max_pontos_cliente));
 end;
 $$;
 
@@ -110,7 +123,7 @@ grant execute on function public.superficie_limite_definir(uuid, bigint, bigint)
 -- (mesmo hash do original já na superfície; nada é alterado). Só o administrador do cliente. Confere nesta ordem: superfície anulada ou publicada de projeto/executado (23514); hashes de 64 hexadecimais,
 -- tamanhos e pontos esperados maiores que zero, nome sem caminho de até 200, data, hemisfério e fuso de origem (22023; 22001 no nome longo); a chave do objeto, que o banco calcula e compara (22023);
 -- o datum vertical igual ao da superfície, sem diferença de caixa nem de espaços (23514). Fuso de origem diferente do da superfície NÃO recusa: `origem_srid` e `destino_srid` guardam a conversão.
--- Novo na 0216: arquivo novo com mais pontos que o teto por arquivo, ou que levaria a soma do cliente acima do teto por cliente, dá 23514 (a soma e o que conta: ver o cabeçalho). O arquivo já registrado
+-- Novo na 0216: arquivo novo com mais pontos que o teto por arquivo, ou que levaria a soma do cliente acima do teto por cliente, dá 23514 (a soma conta todos os arquivos do cliente, de superfície anulada ou não: ver o cabeçalho; a mensagem não traz o total guardado). O arquivo já registrado
 -- volta antes dessa conferência e não conta duas vezes.
 create or replace function public.superficie_arquivo_registrar(
   p_superficie uuid, p_nome text, p_sha256_original text, p_tamanho_original bigint, p_sha256_comprimido text, p_tamanho_comprimido bigint,
@@ -136,6 +149,7 @@ declare
 begin
   select * into v_c from public.fn_superficie_contexto(p_superficie, true);
   -- Ordem das travas, sempre a mesma: primeiro a do CLIENTE (a soma de pontos cruza as superfícies dele), depois a da superfície.
+  -- As outras funções de escrita tomam só a trava da superfície: uma transação nunca deve tomar a trava de uma superfície e depois chamar esta função (a ordem se inverteria e poderia travar).
   perform pg_advisory_xact_lock(hashtextextended('superficie-teto:' || v_c.tenant_id::text, 0));
   perform pg_advisory_xact_lock(hashtextextended('superficie:' || p_superficie::text, 0));
   select * into v_c from public.fn_superficie_contexto(p_superficie, true);
@@ -201,10 +215,10 @@ begin
     raise exception 'O arquivo tem % pontos e passa do limite de % pontos por arquivo.', p_pontos_esperados, v_lim.max_pontos_arquivo using errcode = '23514';
   end if;
   select coalesce(sum(a.pontos_esperados), 0) into v_soma
-    from public.superficie_arquivo a join public.superficie s on s.id = a.superficie_id
-   where a.tenant_id = v_c.tenant_id and s.anulada_em is null;
+    from public.superficie_arquivo a where a.tenant_id = v_c.tenant_id;
   if v_soma + p_pontos_esperados > v_lim.max_pontos_cliente then
-    raise exception 'O cliente já guarda % pontos; com este arquivo (% pontos) passaria do limite de % pontos por cliente.', v_soma, p_pontos_esperados, v_lim.max_pontos_cliente using errcode = '23514';
+    -- Sem o total guardado: ele cobre projetos que quem chama talvez não administre.
+    raise exception 'Este arquivo (% pontos) passaria do limite de % pontos por cliente.', p_pontos_esperados, v_lim.max_pontos_cliente using errcode = '23514';
   end if;
 
   insert into public.superficie_arquivo (superficie_id, tenant_id, projeto_id, nome, sha256_original, sha256_comprimido, tamanho_original, tamanho_comprimido,

@@ -26425,10 +26425,10 @@ select 'C1193_superficie_vetor_de_ouro_do_codec_typescript',
        format('n/n_min/n_max/e_min/e_max/z_min/z_max/igual ao sf_bloco (t) = %s (esperado 3/5/999999/7/999999/-123456/987654/t)', (select valor from _tv where chave = 'sf_ouro_ts'));
 
 -- ============================================================================
--- Teto de pontos por arquivo e por cliente + só quem abriu o arquivo envia lote (0216) — C1194–C1205.
+-- Teto de pontos por arquivo e por cliente + só quem abriu o arquivo envia lote (0216) — C1194–C1209.
 -- Quem define o teto é o administrador da PLATAFORMA (a0100, que também é administrador do cliente A); o administrador do cliente que NÃO é da plataforma é o a0f2a (criado aqui)
 -- e o b0200 (cliente B). Os tetos de teste são pequenos (10 por arquivo e, por cliente, o que o cliente A já guarda dos casos anteriores + 25) para o teste não precisar de milhões de pontos. "Pontos que contam" = soma de `pontos_esperados`
--- dos arquivos (em qualquer fase) das superfícies NÃO anuladas do cliente. Todas as chaves de `_tv` deste bloco começam por `tt_`.
+-- de TODOS os arquivos do cliente (em qualquer fase), de superfície anulada ou não: os blocos da superfície anulada continuam guardados. Todas as chaves de `_tv` deste bloco começam por `tt_`.
 -- ============================================================================
 reset role;
 \set sf_adm2 '00000000-0000-0000-0000-0000000a0f2a'
@@ -26439,10 +26439,9 @@ insert into public.app_user (id, tenant_id, nome, email, is_tenant_admin)
 values (:'sf_adm2', :'tt_ta', 'Administrador do cliente (teto)', 'teto.adm2@exemplo.test', true);
 
 -- Padrão de quem não tem linha (lido como dono do banco; a função interna não é executável por quem usa o app).
--- Pontos que o cliente A já guarda dos casos anteriores (arquivos de superfícies não anuladas): o teto de teste do cliente é essa base + 25.
+-- Pontos que o cliente A já guarda dos casos anteriores (todos os arquivos, de superfície anulada ou não): o teto de teste do cliente é essa base + 25.
 insert into _tv values
-  ('tt_base', pg_temp.v_n(format($q$select coalesce(sum(a.pontos_esperados), 0)::text from public.superficie_arquivo a join public.superficie s on s.id = a.superficie_id
-      where a.tenant_id = %L and s.anulada_em is null$q$, :'tt_ta')));
+  ('tt_base', pg_temp.v_n(format($q$select coalesce(sum(a.pontos_esperados), 0)::text from public.superficie_arquivo a where a.tenant_id = %L$q$, :'tt_ta')));
 insert into _tv values
   ('tt_padrao_b', pg_temp.v_n(format($q$select max_pontos_arquivo || '/' || max_pontos_cliente from public.fn_superficie_limite(%L)$q$, :'tt_tb')));
 
@@ -26491,9 +26490,13 @@ insert into _tv values
   ('tt_a_cheio', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('tt_s1'), 'teto-a6.xml', 'a6', 1, 23, 'Altitude de teste', null)),
   ('tt_a_reenvio_cheio', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('tt_s1'), 'teto-a2.xml', 'a2', 10, 23, 'Altitude de teste', null));
 
--- Superfície anulada não conta: anula a superfície 2 (10 pontos) e um arquivo de 10 pontos volta a caber; depois o cliente está cheio de novo.
+-- Superfície anulada CONTA (os blocos dela continuam guardados): anula a superfície 2 (10 pontos) e o cliente cheio segue cheio, na mesma superfície e numa superfície nova (ciclo anular + registrar de novo).
 insert into _tv values
   ('tt_anular', pg_temp.sf_anular(:'sf_a', pg_temp.sf_id('tt_s2'), 'anulada para o teste do teto')),
+  ('tt_s5', pg_temp.sf_reg(:'sf_a', :'sf_p2', 'executado', 'Teto 5', 23, 'S', 'Altitude de teste', null));
+insert into _tv values
+  ('tt_a_ciclo', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('tt_s5'), 'teto-a9.xml', 'a9', 1, 23, 'Altitude de teste', null));
+insert into _tv values
   ('tt_a_pos_anulada', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('tt_s1'), 'teto-a7.xml', 'a7', 10, 23, 'Altitude de teste', null)),
   ('tt_a_pos_anulada_cheio', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('tt_s1'), 'teto-a8.xml', 'a8', 1, 23, 'Altitude de teste', null));
 
@@ -26510,7 +26513,7 @@ insert into _tv values
   ('tt_inv_linha_intacta', pg_temp.sf_n(:'sf_a', format($q$select max_pontos_arquivo || '/' || max_pontos_cliente from public.superficie_limite where tenant_id = %L$q$, :'tt_ta'))),
   ('tt_igual_ok', pg_temp.tt_def(:'sf_a', :'tt_ta', 30, 30)),
   ('tt_atualiza_ok', pg_temp.tt_def(:'sf_a', :'tt_ta', 100, 200)),
-  ('tt_atualizada', pg_temp.sf_n(:'sf_a', format($q$select max_pontos_arquivo || '/' || max_pontos_cliente || '/' || count(*) over () || '/' || (atualizado_por = %L) from public.superficie_limite where tenant_id = %L$q$, :'sf_a', :'tt_ta')));
+  ('tt_atualizada', pg_temp.sf_n(:'sf_a', format($q$select max_pontos_arquivo || '/' || max_pontos_cliente || '/' || count(*) over () from public.superficie_limite where tenant_id = %L$q$, :'tt_ta')));
 
 -- Escrita direta é negada a quem usa o app (inclusive a quem é da plataforma): sem privilégio, 42501.
 insert into _tv values
@@ -26521,6 +26524,15 @@ insert into _tv values
   ('tt_dml_upd_adm2', pg_temp.tt_dml(:'sf_adm2', format($q$with u as (update public.superficie_limite set max_pontos_arquivo = 1 where tenant_id = %L returning 1) select count(*)::text from u$q$, :'tt_ta'))),
   ('tt_dml_del_adm2', pg_temp.tt_dml(:'sf_adm2', $q$with d as (delete from public.superficie_limite returning 1) select count(*)::text from d$q$)),
   ('tt_dml_depois', pg_temp.sf_n(:'sf_a', 'select count(*)::text from public.superficie_limite'));
+
+-- Mensagem de recusa do teto por cliente: o cliente B guarda 5000010 pontos (10 + 5 000 000); com teto de 5000020 por cliente, um arquivo de 20 pontos é recusado e o texto
+-- não pode trazer o total guardado (5000010), que cobre projetos que quem chama talvez não administre. O arquivo (20) e o teto (5000020) aparecem.
+insert into _tv values
+  ('tt_msg_def_b', pg_temp.tt_def(:'sf_a', :'tt_tb', 5000000, 5000020)),
+  ('tt_msg_soma_b', pg_temp.sf_n(:'sf_b', format($q$select coalesce(sum(a.pontos_esperados), 0)::text from public.superficie_arquivo a where a.tenant_id = %L$q$, :'tt_tb')));
+insert into _tv values
+  ('tt_msg_recusa', pg_temp.sf_arq(:'sf_b', pg_temp.sf_id('tt_sb'), 'teto-b4.xml', 'b4', 20, 23, 'Altitude de teste', null,
+      format('superficies/%s/%s/%s.xml.gz', :'tt_tb', pg_temp.sf_id('tt_sb'), repeat('b4', 32))));
 
 -- Leitura: o cliente B ganha a linha dele (1000/2000); cada cliente vê só a própria; o administrador da plataforma vê as duas.
 insert into _tv values
@@ -26560,10 +26572,26 @@ insert into _tv values
       has_function_privilege('authenticated', 'public.fn_superficie_limite(uuid)', 'execute'),
       has_any_column_privilege('anon', 'public.superficie_limite', 'select') or has_table_privilege('anon', 'public.superficie_limite', 'insert,update,delete,truncate'),
       has_table_privilege('authenticated', 'public.superficie_limite', 'insert,update,delete,truncate'),
-      has_table_privilege('authenticated', 'public.superficie_limite', 'select'))$q$)),
+      has_column_privilege('authenticated', 'public.superficie_limite', 'max_pontos_arquivo', 'select'))$q$)),
   ('tt_cat_politicas', pg_temp.v_n($q$select string_agg(p.policyname || ':' || p.cmd || ':' || p.permissive, ',' order by p.policyname) from pg_policies p
       where p.schemaname = 'public' and p.tablename = 'superficie_limite'$q$)),
   ('tt_cat_rls', pg_temp.v_n($q$select c.relrowsecurity::text from pg_class c where c.oid = 'public.superficie_limite'::regclass$q$));
+
+-- Quem é do cliente não lê `atualizado_por` (privilégio por coluna); as outras colunas leem.
+insert into _tv values
+  ('tt_col_oculta', pg_temp.sf_n(:'sf_adm2', 'select atualizado_por::text from public.superficie_limite')),
+  ('tt_col_oculta_todas', pg_temp.sf_n(:'sf_adm2', 'select count(*)::text from (select * from public.superficie_limite) q')),
+  ('tt_col_oculta_leitor', pg_temp.sf_n(:'sf_leitor', 'select atualizado_por::text from public.superficie_limite')),
+  ('tt_col_ok', pg_temp.sf_n(:'sf_adm2', 'select count(tenant_id)::text || ''/'' || min(max_pontos_arquivo) || ''/'' || count(max_pontos_cliente) || ''/'' || count(atualizado_em) from public.superficie_limite'));
+
+-- Linhas de auditoria do teto e quem gravou (lidas como dono do banco).
+reset role;
+insert into _tv values
+  ('tt_aud', pg_temp.v_n(format($q$select string_agg(coalesce(u.antes ->> 'max_pontos_arquivo', 'nulo') || '/' || coalesce(u.antes ->> 'max_pontos_cliente', 'nulo') || '>'
+        || (u.depois ->> 'max_pontos_arquivo') || '/' || (u.depois ->> 'max_pontos_cliente') || '/' || (u.depois ->> 'evento'), ' ' order by (u.depois ->> 'max_pontos_arquivo')::bigint)
+      from public.auditoria u where u.tenant_id = %L and u.entidade_tipo = 'superficie_limite'$q$, :'tt_ta'))),
+  ('tt_aud_quem', pg_temp.v_n(format($q$select count(*)::text from public.auditoria u where u.tenant_id = %L and u.entidade_tipo = 'superficie_limite' and u.user_id = %L and u.entidade_id = %L$q$, :'tt_ta', :'sf_a', :'tt_ta'))),
+  ('tt_atualizada_por', pg_temp.v_n(format($q$select (atualizado_por = %L)::text from public.superficie_limite where tenant_id = %L$q$, :'sf_a', :'tt_ta')));
 
 -- C1194 — teto por arquivo: arquivo com 11 pontos (teto 10) é recusado (23514, com a palavra "limite" no texto); com 10 pontos é aceito.
 insert into _test_results
@@ -26595,11 +26623,11 @@ select 'C1196_superficie_teto_outro_cliente_nao_conta_e_padrao',
        format('B pequeno=%s · A no teto=%s · B 5000001=%s · B 5000000=%s · padrão B=%s', left((select valor from _tv where chave = 'tt_b_pequeno'), 30), left((select valor from _tv where chave = 'tt_a_soma_no_teto'), 30),
               left((select valor from _tv where chave = 'tt_b_acima_padrao'), 40), left((select valor from _tv where chave = 'tt_b_no_padrao'), 30), (select valor from _tv where chave = 'tt_padrao_b'));
 
--- C1197 — superfície anulada não conta (ela continua guardada, mas o cliente deixa de ser cobrado por ela): anulada a superfície 2 (10 pontos), um arquivo de 10 pontos cabe de novo; depois 1 ponto é recusado.
+-- C1197 — superfície anulada CONTA (os blocos dela continuam guardados): anulada a superfície 2 (10 pontos), o cliente cheio segue cheio; arquivo de 10 pontos e de 1 ponto são recusados (23514).
 insert into _test_results
-select 'C1197_superficie_teto_anulada_nao_conta',
+select 'C1197_superficie_teto_anulada_continua_contando',
        case when (select valor from _tv where chave = 'tt_anular') like 'OK:%'
-             and pg_temp.g_j((select valor from _tv where chave = 'tt_a_pos_anulada'), 'situacao') = 'novo'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_a_pos_anulada')) = '23514'
              and pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_a_pos_anulada_cheio')) = '23514' then 'PASS' else 'FAIL' end,
        format('anular=%s · 10 pontos depois=%s · 1 ponto a mais=%s', left((select valor from _tv where chave = 'tt_anular'), 30), left((select valor from _tv where chave = 'tt_a_pos_anulada'), 50),
               left((select valor from _tv where chave = 'tt_a_pos_anulada_cheio'), 50));
@@ -26630,7 +26658,7 @@ select 'C1200_superficie_limite_numeros_invalidos',
        case when (select count(*) from _tv where chave like 'tt\_inv\_%' and chave <> 'tt_inv_linha_intacta' and pg_temp.sf_sqlstate(valor) = '22023') = 8
              and (select valor from _tv where chave = 'tt_inv_linha_intacta') = '10/' || ((select valor::bigint from _tv where chave = 'tt_base') + 25)
              and (select valor from _tv where chave = 'tt_igual_ok') like 'OK:%' and (select valor from _tv where chave = 'tt_atualiza_ok') like 'OK:%'
-             and (select valor from _tv where chave = 'tt_atualizada') = '100/200/1/true' then 'PASS' else 'FAIL' end,
+             and (select valor from _tv where chave = 'tt_atualizada') = '100/200/1' and (select valor from _tv where chave = 'tt_atualizada_por') = 'true' then 'PASS' else 'FAIL' end,
        format('22023 em %s de 8 · linha intacta=%s · 30/30=%s · atualizada=%s', (select count(*) from _tv where chave like 'tt\_inv\_%' and chave <> 'tt_inv_linha_intacta' and pg_temp.sf_sqlstate(valor) = '22023'),
               (select valor from _tv where chave = 'tt_inv_linha_intacta'), left((select valor from _tv where chave = 'tt_igual_ok'), 20), (select valor from _tv where chave = 'tt_atualizada'));
 
@@ -26686,6 +26714,45 @@ select 'C1205_superficie_limite_rls_e_politicas',
        case when (select valor from _tv where chave = 'tt_cat_rls') = 'true'
              and (select valor from _tv where chave = 'tt_cat_politicas') = 'leitor_sem_escrita_del:DELETE:RESTRICTIVE,leitor_sem_escrita_ins:INSERT:RESTRICTIVE,leitor_sem_escrita_upd:UPDATE:RESTRICTIVE,superficie_limite_select:SELECT:PERMISSIVE' then 'PASS' else 'FAIL' end,
        format('rls=%s · políticas=%s', (select valor from _tv where chave = 'tt_cat_rls'), (select valor from _tv where chave = 'tt_cat_politicas'));
+
+-- C1206 — ciclo anular + registrar de novo: com o cliente cheio (soma = teto), anulada a superfície 2 e registrada uma superfície nova, o arquivo novo (1 ponto) segue recusado (23514).
+insert into _test_results
+select 'C1206_superficie_teto_ciclo_anular_e_registrar_nao_libera',
+       case when (select valor from _tv where chave = 'tt_anular') like 'OK:%'
+             and (select valor from _tv where chave = 'tt_s5') like 'OK:%'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_a_ciclo')) = '23514'
+             and (select valor from _tv where chave = 'tt_a_ciclo') ilike '%limite%' then 'PASS' else 'FAIL' end,
+       format('anular=%s · superfície nova=%s · 1 ponto=%s', left((select valor from _tv where chave = 'tt_anular'), 20), left((select valor from _tv where chave = 'tt_s5'), 20),
+              left((select valor from _tv where chave = 'tt_a_ciclo'), 60));
+
+-- C1207 — mudar o teto grava auditoria: uma linha por mudança válida (a recusada não grava), com os valores antigos (nulo na primeira vez) e os novos, e quem mudou.
+insert into _test_results
+select 'C1207_superficie_limite_definir_grava_auditoria',
+       case when (select valor from _tv where chave = 'tt_aud') =
+                 'nulo/nulo>10/' || ((select valor::bigint from _tv where chave = 'tt_base') + 25) || '/superficie_limite_definido '
+              || '10/' || ((select valor::bigint from _tv where chave = 'tt_base') + 25) || '>30/30/superficie_limite_definido '
+              || '30/30>100/200/superficie_limite_definido'
+             and (select valor from _tv where chave = 'tt_aud_quem') = '3' then 'PASS' else 'FAIL' end,
+       format('auditoria = %s · linhas do autor = %s', (select valor from _tv where chave = 'tt_aud'), (select valor from _tv where chave = 'tt_aud_quem'));
+
+-- C1208 — a recusa do teto por cliente não diz quanto o cliente já guarda (5000010): traz o arquivo (20) e o teto (5000020), e não traz o total guardado.
+insert into _test_results
+select 'C1208_superficie_teto_mensagem_sem_total_guardado',
+       case when (select valor from _tv where chave = 'tt_msg_def_b') like 'OK:%' and (select valor from _tv where chave = 'tt_msg_soma_b') = '5000010'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_msg_recusa')) = '23514'
+             and (select valor from _tv where chave = 'tt_msg_recusa') like '%5000020%' and (select valor from _tv where chave = 'tt_msg_recusa') like '%20 pontos%'
+             and (select valor from _tv where chave = 'tt_msg_recusa') not like '%5000010%' and (select valor from _tv where chave = 'tt_msg_recusa') not like '%5 000 010%' then 'PASS' else 'FAIL' end,
+       format('total guardado=%s · recusa=%s', (select valor from _tv where chave = 'tt_msg_soma_b'), left((select valor from _tv where chave = 'tt_msg_recusa'), 160));
+
+-- C1209 — `atualizado_por` não sai para quem é do cliente: administrador e leitor recebem 42501 ao ler a coluna (e ao ler `*`); as outras colunas leem.
+insert into _test_results
+select 'C1209_superficie_limite_atualizado_por_oculto',
+       case when pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_col_oculta')) = '42501'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_col_oculta_todas')) = '42501'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_col_oculta_leitor')) = '42501'
+             and (select valor from _tv where chave = 'tt_col_ok') = '1/100/1/1' then 'PASS' else 'FAIL' end,
+       format('coluna=%s · * =%s · leitor=%s · outras colunas=%s', pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_col_oculta')), pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_col_oculta_todas')),
+              pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_col_oculta_leitor')), (select valor from _tv where chave = 'tt_col_ok'));
 
 -- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
