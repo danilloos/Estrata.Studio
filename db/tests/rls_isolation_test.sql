@@ -26754,6 +26754,523 @@ select 'C1209_superficie_limite_atualizado_por_oculto',
        format('coluna=%s · * =%s · leitor=%s · outras colunas=%s', pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_col_oculta')), pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_col_oculta_todas')),
               pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_col_oculta_leitor')), (select valor from _tv where chave = 'tt_col_ok'));
 
+-- ============================================================================
+-- Superfície topográfica, fatia 5 (0218): leitura — cota no ponto e seção no km — C1220–C1239.
+-- Os blocos são inseridos aqui pelo dono do banco (o teto de pontos do cliente A já está cheio e a carga real passaria por ele); os bytes vêm do `sf_bloco` (vetor de ouro C1193)
+-- e C1234 prova que todos passam por `fn_superficie_validar_bloco`. Coordenadas em dmm = 0,1 mm; ponto inventado, nenhum vem de levantamento.
+-- Terreno de casos (c01): bloco (70000, 5000) = canto em norte 7 000 000 m, leste 500 000 m (fuso 23 sul). Arquivos: b01 (2026-01-10), b02 e b04 (2026-03-05; o b04 foi criado depois),
+-- b03 (sem data), b05 (carga em `blocos`), b06 (carga em `ladrilhos`). O eixo corre para o norte: km SNV 1,000 a 1,200 do trecho T5 = norte 7 000 000 a 7 000 200 m, leste 500 050 m;
+-- logo, para quem anda no sentido do km, a esquerda é o oeste e distancia_eixo_m = leste do ponto - 500 050.
+-- Paridade: C1235 compara 1 000 consultas com o `maisProximo` do TypeScript (`app/lib/domain/superficie/__tests__/leitura_paridade_sql.test.ts`, que lê o resumo de C1235 deste arquivo).
+-- Todas as chaves de `_tv` deste bloco começam por `lt_`.
+-- ============================================================================
+reset role;
+create function pg_temp.lt_u(p text) returns uuid language sql immutable as $$ select ('00000000-0000-0000-0000-0000005f5' || p)::uuid $$;
+insert into public.projeto (id, tenant_id, nome, codigo) values
+  (pg_temp.lt_u('001'), '00000000-0000-0000-0000-0000000000a1', 'Concessão superfície leitura 1', 'SUP5A'),
+  (pg_temp.lt_u('002'), '00000000-0000-0000-0000-0000000000a1', 'Concessão superfície leitura 2', 'SUP5B');
+insert into public.projeto_membership (user_id, projeto_id, role) values
+  (:'sf_leitor', pg_temp.lt_u('001'), 'leitor'),
+  (:'sf_oper', pg_temp.lt_u('001'), 'operador');
+
+create function pg_temp.lt_sup(p_sf text, p_proj text, p_tipo text, p_nome text, p_estado text, p_anulada boolean default false) returns void language sql as $$
+  insert into public.superficie (id, tenant_id, projeto_id, tipo, nome, versao, srid, datum_vertical, estado, criado_por, criado_em, publicada_em, anulada_em, anulada_por, anulada_motivo)
+  values (pg_temp.lt_u(p_sf), '00000000-0000-0000-0000-0000000000a1', pg_temp.lt_u(p_proj), p_tipo, p_nome, 1, 31983, 'Altitude de teste', p_estado, '00000000-0000-0000-0000-0000000a0100',
+          '2026-01-01 00:00+00', case when p_estado = 'publicada' then timestamptz '2026-01-02 00:00+00' end,
+          case when p_anulada then timestamptz '2026-02-01 00:00+00' end, case when p_anulada then '00000000-0000-0000-0000-0000000a0100'::uuid end, case when p_anulada then 'anulada no teste' end)
+$$;
+create function pg_temp.lt_arq(p_arq text, p_sf text, p_fase text, p_dt date, p_criado timestamptz, p_pontos bigint) returns void language sql as $$
+  insert into public.superficie_arquivo (id, superficie_id, tenant_id, projeto_id, nome, sha256_original, chave_s3, pontos_esperados, origem_srid, destino_srid, dt_levantamento, fase, criado_por, criado_em, concluido_em)
+  select pg_temp.lt_u(p_arq), s.id, s.tenant_id, s.projeto_id, 'leitura-' || p_arq || '.xml', sha256(convert_to(p_arq, 'UTF8')), 'leitura/' || p_arq || '.xml.gz', p_pontos, 31983, 31983, p_dt, p_fase,
+         '00000000-0000-0000-0000-0000000a0100', p_criado, case when p_fase = 'completo' then p_criado end
+    from public.superficie s where s.id = pg_temp.lt_u(p_sf)
+$$;
+create function pg_temp.lt_blk(p_arq text, p_bn int, p_be int, p_dn int[], p_de int[], p_dz int[]) returns void language sql as $$
+  insert into public.superficie_bloco (superficie_id, bn, be, arquivo_id, parte, tenant_id, projeto_id, n_pontos, n_min, n_max, e_min, e_max, z_min, z_max, sha256, dados, criado_em)
+  select a.superficie_id, p_bn, p_be, a.id, 0, a.tenant_id, a.projeto_id, cardinality(p_dn),
+         (select min(x) from unnest(p_dn) x), (select max(x) from unnest(p_dn) x), (select min(x) from unnest(p_de) x), (select max(x) from unnest(p_de) x),
+         (select min(x) from unnest(p_dz) x), (select max(x) from unnest(p_dz) x), sha256(d.b), d.b, a.criado_em
+    from public.superficie_arquivo a cross join lateral (select pg_temp.sf_bloco(p_dn, p_de, p_dz) as b) d
+   where a.id = pg_temp.lt_u(p_arq)
+$$;
+-- Gerador do conjunto de paridade (o mesmo, linha a linha, está no teste TypeScript): 4 arquivos de 600 pontos em 3 x 3 blocos; copias exatas (outro arquivo e o mesmo arquivo), cópia a 3 mm e
+-- 1 000 pontos de consulta (exatos, nas bordas de bloco, a 5,0000 e 5,0001 m do ponto, em grupos de coincidentes e ao acaso).
+create function pg_temp.f5_r(k bigint) returns bigint language sql immutable as $$
+  select ((((k * 1103515245 + 12345) % 2147483648) * 1664525 + 1013904223) % 4294967296) / 256
+$$;
+create function pg_temp.f5_pts() returns table (f int, p int, n bigint, e bigint, z bigint) language sql stable as $$
+  with g as (select f, p, f * 10000 + p as k from generate_series(1, 4) f, generate_series(0, 599) p),
+  b as (select g.f, g.p,
+               70000000000 + pg_temp.f5_r(g.k * 3 + 1) % 3000000 as n0,
+               5000000000 + pg_temp.f5_r(g.k * 3 + 2) % 3000000 as e0,
+               1000000 + pg_temp.f5_r(g.k * 3) % 500000 as z0,
+               case when g.f = 1 and g.p % 50 = 1 then 1 when g.f > 1 and g.p % 5 = 0 then 1 when g.f = 3 and g.p % 7 = 0 then 1 else g.f end as sf,
+               case when g.f = 1 and g.p % 50 = 1 then g.p - 1 else g.p end as sp,
+               case when g.f = 3 and g.p % 7 = 0 and g.p % 5 <> 0 then 30 else 0 end as dez
+          from g)
+  select b.f, b.p, s.n0, s.e0 + b.dez, b.z0 from b join b s on s.f = b.sf and s.p = b.sp
+$$;
+create function pg_temp.f5_qs() returns table (i int, n bigint, e bigint) language sql stable as $$
+  with pts as materialized (select * from pg_temp.f5_pts()),
+  q as (select i, i % 10 as t, i / 10 as j, 100000 + i as k from generate_series(0, 999) i),
+  b as (select q.*, 70000000000 - 100000 + pg_temp.f5_r(q.k * 3 + 1) % 3200000 as nb, 5000000000 - 100000 + pg_temp.f5_r(q.k * 3 + 2) % 3200000 as eb from q)
+  select b.i,
+         case b.t when 0 then p0.n when 3 then p3.n when 4 then p4.n when 5 then p5.n
+                  when 1 then 70000000000 + 1000000 * (1 + pg_temp.f5_r(b.k * 3) % 2) - 60000 + pg_temp.f5_r(b.k * 3 + 1) % 120000 else b.nb end,
+         case b.t when 0 then p0.e when 3 then p3.e + case when b.j % 2 = 0 then 50000 else 50001 end when 4 then p4.e when 5 then p5.e
+                  when 2 then 5000000000 + 1000000 * (1 + pg_temp.f5_r(b.k * 3) % 2) - 60000 + pg_temp.f5_r(b.k * 3 + 2) % 120000 else b.eb end
+    from b
+    left join pts p0 on p0.f = 1 and p0.p = (b.j * 6) % 600
+    left join pts p3 on p3.f = 1 and p3.p = (b.j * 6 + 1) % 600
+    left join pts p4 on p4.f = 1 and p4.p = 5 * (b.j % 100)
+    left join pts p5 on p5.f = 3 and p5.p = (b.j * 7) % 600
+$$;
+
+-- Superfícies: c01 terreno de casos (primitivo, concessão 1) · c02 anulada · c03 em carga · c04 teto da seção · c05 paridade · c06 concessão 2 (sem vínculo para o leitor).
+select pg_temp.lt_sup('c01', '001', 'primitivo', 'Terreno de leitura', 'publicada');
+select pg_temp.lt_sup('c02', '001', 'executado', 'Anulada', 'publicada', true);
+select pg_temp.lt_sup('c03', '001', 'executado', 'Em carga', 'em_carga');
+select pg_temp.lt_sup('c04', '001', 'executado', 'Teto da seção', 'publicada');
+select pg_temp.lt_sup('c05', '001', 'executado', 'Paridade', 'publicada');
+select pg_temp.lt_sup('c06', '002', 'executado', 'Outra concessão', 'publicada');
+select pg_temp.lt_arq('b01', 'c01', 'completo', date '2026-01-10', timestamptz '2026-02-01 10:00+00', 22);
+select pg_temp.lt_arq('b02', 'c01', 'completo', date '2026-03-05', timestamptz '2026-03-06 10:00+00', 3);
+select pg_temp.lt_arq('b03', 'c01', 'completo', null, timestamptz '2026-04-01 10:00+00', 2);
+select pg_temp.lt_arq('b04', 'c01', 'completo', date '2026-03-05', timestamptz '2026-03-07 10:00+00', 1);
+select pg_temp.lt_arq('b05', 'c01', 'blocos', date '2026-05-01', timestamptz '2026-05-02 10:00+00', 2);
+select pg_temp.lt_arq('b06', 'c01', 'ladrilhos', date '2026-05-01', timestamptz '2026-05-02 11:00+00', 1);
+select pg_temp.lt_arq('b11', 'c02', 'completo', null, timestamptz '2026-02-01 10:00+00', 1);
+select pg_temp.lt_arq('b12', 'c03', 'completo', null, timestamptz '2026-02-01 10:00+00', 1);
+select pg_temp.lt_arq('b21', 'c04', 'completo', null, timestamptz '2026-02-01 10:00+00', 50000);
+select pg_temp.lt_arq('b22', 'c04', 'ladrilhos', null, timestamptz '2026-02-02 10:00+00', 1);
+select pg_temp.lt_arq('b31', 'c06', 'completo', null, timestamptz '2026-02-01 10:00+00', 1);
+select pg_temp.lt_arq('a01', 'c05', 'completo', date '2026-01-10', timestamptz '2026-02-01 10:00+00', 600);
+select pg_temp.lt_arq('a02', 'c05', 'completo', date '2026-03-05', timestamptz '2026-03-06 10:00+00', 600);
+select pg_temp.lt_arq('a03', 'c05', 'completo', null, timestamptz '2026-04-01 10:00+00', 600);
+select pg_temp.lt_arq('a04', 'c05', 'completo', date '2026-03-05', timestamptz '2026-03-07 10:00+00', 600);
+-- Blocos do terreno de casos (dn, de, dz em dmm). P_a, P_neg, P_d, P_e, L1, L2, C0, R1, OUT e S1 no bloco (70000, 5000); P_b e S2 e P_g em (70001, 5000); P_c em (70001, 5001); R2 em (70000, 5001).
+select pg_temp.lt_blk('b01', 70000, 5000, array[250000, 440000, 600000, 700000, 400000, 405000, 400000, 392000, 415000, 995000],
+                      array[250000, 440000, 600000, 700000, 400000, 450000, 500000, 600000, 550000, 450000],
+                      array[1000000, -123456, 1010000, 1050000, 1100000, 1102000, 1103000, 1104000, 1106000, 1107000]);
+select pg_temp.lt_blk('b01', 70001, 5000, array[20000, 5000, 0], array[250000, 550000, 750000], array[1002345, 1108000, 1009000]);
+select pg_temp.lt_blk('b01', 70001, 5001, array[15000], array[15000], array[1003000]);
+select pg_temp.lt_blk('b01', 70000, 5001, array[400000], array[0], array[1105000]);
+select pg_temp.lt_blk('b02', 70000, 5000, array[600000, 600000, 400000], array[600000, 600030, 400000], array[1020000, 1070000, 1101000]);
+select pg_temp.lt_blk('b03', 70000, 5000, array[600000, 700000], array[600000, 700000], array[1030000, 1060000]);
+select pg_temp.lt_blk('b04', 70000, 5000, array[600000], array[600000], array[1040000]);
+select pg_temp.lt_blk('b05', 70000, 5000, array[800000], array[800000], array[999]);
+select pg_temp.lt_blk('b05', 70001, 5000, array[500000], array[450000], array[998]);
+select pg_temp.lt_blk('b06', 70000, 5000, array[810000], array[800000], array[997]);
+select pg_temp.lt_blk('b11', 70000, 5000, array[250000], array[250000], array[5555]);
+select pg_temp.lt_blk('b12', 70000, 5000, array[250000], array[250000], array[6666]);
+select pg_temp.lt_blk('b31', 70000, 5000, array[250000], array[250000], array[7777]);
+select pg_temp.lt_blk('b21', 70000, 5000, (select array_agg(400000) from generate_series(1, 50000)), (select array_agg(500000) from generate_series(1, 50000)), (select array_agg(1000000 + g % 100) from generate_series(1, 50000) g));
+select pg_temp.lt_blk('b22', 70000, 5000, array[400000], array[500000], array[1]);
+-- Paridade: os pontos de f5_pts() agrupados por arquivo e bloco.
+select pg_temp.lt_blk('a0' || g.f, g.bn, g.be, g.adn, g.ade, g.adz)
+  from (select p.f, (p.n / 1000000)::int as bn, (p.e / 1000000)::int as be, array_agg((p.n % 1000000)::int) as adn, array_agg((p.e % 1000000)::int) as ade, array_agg(p.z::int) as adz
+          from pg_temp.f5_pts() p group by p.f, p.n / 1000000, p.e / 1000000) g;
+-- Eixo: três marcos em linha reta para o norte (km 10,000 a 10,200; km SNV 1,000 a 1,200 do trecho T5), em UTM fuso 23 sul passado para 4326.
+insert into public.malha_marco (tenant_id, projeto_id, rodovia, uf, km, geom, atributos)
+select '00000000-0000-0000-0000-0000000000a1'::uuid, pg_temp.lt_u('001'), 'BR-555', 'BA', v.km,
+       ST_Transform(ST_SetSRID(ST_MakePoint(500050, 7000000 + (v.km - 10) * 1000), 31983), 4326),
+       jsonb_build_object('km_snv', v.snv, 'trecho_snv', 'T5')
+  from (values (10.0, 1.0), (10.1, 1.1), (10.2, 1.2)) v(km, snv);
+-- Rodada de correção: c07 = duas cargas de 200 001 pontos em duas células (a 2 m e a 5 m do centro ao longo do eixo), fora da faixa da seção de 1 m mas dentro das células candidatas, e com a caixa do bloco tocando a faixa: 400 002 pontos de trabalho.
+-- c08 = bloco da superfície c08 ligado ao arquivo b12, que é completo, mas de OUTRA superfície (c03); ponto sobre o eixo (norte 7 000 040 m, leste 500 050 m).
+select pg_temp.lt_sup('c07', '001', 'executado', 'Trabalho da seção', 'publicada');
+select pg_temp.lt_sup('c08', '001', 'executado', 'Arquivo de outra superfície', 'publicada');
+select pg_temp.lt_arq('b41', 'c07', 'completo', null, timestamptz '2026-02-01 10:00+00', 200001);
+select pg_temp.lt_arq('b42', 'c07', 'completo', null, timestamptz '2026-02-02 10:00+00', 200001);
+select pg_temp.lt_blk(v.a, 70000, 5000, (select array_agg(case when g = 1 then 380000 else 450000 end order by g) from generate_series(1, 200001) g), (select array_agg(500000) from generate_series(1, 200001)), (select array_agg(1000000) from generate_series(1, 200001)))
+  from (values ('b41'), ('b42')) v(a);
+insert into public.superficie_bloco (superficie_id, bn, be, arquivo_id, parte, tenant_id, projeto_id, n_pontos, n_min, n_max, e_min, e_max, z_min, z_max, sha256, dados, criado_em)
+select pg_temp.lt_u('c08'), 70000, 5000, a.id, 0, a.tenant_id, a.projeto_id, 1, 400000, 400000, 500000, 500000, 1234, 1234, sha256(d.b), d.b, a.criado_em
+  from public.superficie_arquivo a cross join lateral (select pg_temp.sf_bloco(array[400000], array[500000], array[1234]) as b) d where a.id = pg_temp.lt_u('b12');
+
+create function pg_temp.lt_cota(p_user uuid, p_sf uuid, p_n numeric, p_e numeric, p_raio numeric default 5) returns text language sql as $$
+  select pg_temp.sf_n(p_user, format($q$select case when achou then concat_ws('/', 1, (cota_m * 10000)::bigint, (norte_m * 10000)::bigint, (leste_m * 10000)::bigint, (distancia_m * 10000)::bigint,
+           n_no_lugar, (cota_min_m * 10000)::bigint, (cota_max_m * 10000)::bigint, right(arquivo_id::text, 2)) else '0' end
+      from public.superficie_cota_no_ponto(%L, %L::numeric, %L::numeric, %L::numeric)$q$, p_sf, p_n, p_e, p_raio))
+$$;
+create function pg_temp.lt_eixo() returns uuid language sql stable as $$ select valor::uuid from _tv where chave = 'lt_eixo' $$;
+-- Seção: `distância ao eixo : afastamento : cota : arquivo` (tudo em dmm menos o arquivo), na ordem devolvida, separados por vírgula; 'vazia' se não há ponto.
+create function pg_temp.lt_sec(p_user uuid, p_sf uuid, p_km numeric, p_esq numeric default null, p_dir numeric default null, p_faixa numeric default 1, p_eixo uuid default null, p_trecho text default 'T5') returns text language sql as $$
+  select pg_temp.sf_n(p_user, format($q$select coalesce(string_agg(concat_ws(':', (r.distancia_eixo_m * 10000)::bigint, (r.afastamento_m * 10000)::bigint, (r.cota_m * 10000)::bigint, right(r.arquivo_id::text, 2)), ',' order by r.o), 'vazia')
+      from public.superficie_secao_no_km(%L, %L, %L, %L::numeric, %L::numeric, %L::numeric, %L::numeric) with ordinality as r(distancia_eixo_m, afastamento_m, cota_m, norte_m, leste_m, arquivo_id, o)$q$,
+    p_sf, coalesce(p_eixo, pg_temp.lt_eixo()), p_trecho, p_km, p_esq, p_dir, p_faixa))
+$$;
+create function pg_temp.lt_conta(p_user uuid, p_sf uuid, p_km numeric) returns text language sql as $$
+  select pg_temp.sf_n(p_user, format($q$select count(*)::text from public.superficie_secao_no_km(%L, %L, 'T5', %L::numeric)$q$, p_sf, pg_temp.lt_eixo(), p_km))
+$$;
+grant execute on function pg_temp.lt_u(text), pg_temp.lt_cota(uuid, uuid, numeric, numeric, numeric), pg_temp.lt_eixo(), pg_temp.lt_sec(uuid, uuid, numeric, numeric, numeric, numeric, uuid, text),
+  pg_temp.lt_conta(uuid, uuid, numeric), pg_temp.f5_r(bigint), pg_temp.f5_pts(), pg_temp.f5_qs() to authenticated;
+
+set local role authenticated;
+-- O eixo nasce pela função de geração (administrador do cliente A); depois o dono lê o id.
+insert into _tv values ('lt_gerar', pg_temp.sf_n(:'sf_a', format($q$select criados::text from public.cadastro_gerar_eixos_principais(%L)$q$, pg_temp.lt_u('001'))));
+reset role;
+insert into _tv values ('lt_eixo', (select id::text from public.eixo where projeto_id = pg_temp.lt_u('001')));
+-- Eixo principal sem traçado (concessão 1) e eixo principal de OUTRO cliente (cliente B); só o dono do banco os cria.
+insert into public.eixo (tenant_id, projeto_id, codigo, rodovia, uf, tipo, geom) values
+  ('00000000-0000-0000-0000-0000000000a1', pg_temp.lt_u('001'), 'VAZIO-PS', 'BR-556', 'BA', 'PS', ST_GeomFromText('LINESTRING M EMPTY', 4326)),
+  ('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-000000000b20', 'OUTRO-PS', 'BR-557', 'BA', 'PS', ST_SetSRID(ST_GeomFromText('LINESTRING M (-45 -20 10, -45 -19.99 10.2)'), 4326));
+insert into _tv values
+  ('lt_eixo_vazio', (select id::text from public.eixo where codigo = 'VAZIO-PS' and projeto_id = pg_temp.lt_u('001'))),
+  ('lt_eixo_b', (select id::text from public.eixo where codigo = 'OUTRO-PS'));
+set local role authenticated;
+
+-- Cota no ponto: exato (cota negativa também), a 4,99 / 5,00 / 5,01 m, raio informado e padrão.
+insert into _tv values
+  ('lt_exato_leitor', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c01'), 7000025.0000, 500025.0000)),
+  ('lt_exato_admin', pg_temp.lt_cota(:'sf_a', pg_temp.lt_u('c01'), 7000025.0000, 500025.0000)),
+  ('lt_negativa', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c01'), 7000044.0000, 500044.0000)),
+  ('lt_meta', pg_temp.sf_n(:'sf_leitor', format($q$select concat_ws('/', versao, datum_vertical, dt_levantamento) from public.superficie_cota_no_ponto(%L, 7000025, 500025)$q$, pg_temp.lt_u('c01')))),
+  ('lt_d499', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c01'), 7000029.9900, 500025.0000)),
+  ('lt_d500', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c01'), 7000030.0000, 500025.0000)),
+  ('lt_d501', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c01'), 7000030.0100, 500025.0000)),
+  ('lt_raio_menor', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c01'), 7000029.9900, 500025.0000, 2)),
+  ('lt_raio_igual', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c01'), 7000029.9900, 500025.0000, 4.99)),
+  ('lt_raio_zero', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c01'), 7000025.0000, 500025.0000, 0)),
+  ('lt_raio_zero_longe', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c01'), 7000025.0001, 500025.0000, 0)),
+  ('lt_padrao', pg_temp.sf_n(:'sf_leitor', format($q$select (select achou from public.superficie_cota_no_ponto(%L, 7000029.9999, 500025))::text || '/' || (select achou from public.superficie_cota_no_ponto(%L, 7000030.0001, 500025))::text$q$,
+                                                    pg_temp.lt_u('c01'), pg_temp.lt_u('c01'))));
+
+-- Borda de bloco: o mais próximo está no bloco do lado (norte, diagonal, leste) ou exatamente no limite do bloco.
+insert into _tv values
+  ('lt_borda_norte', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c01'), 7000099.0000, 500025.0000)),
+  ('lt_borda_diagonal', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c01'), 7000099.0000, 500099.0000)),
+  ('lt_borda_leste', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c01'), 7000040.0000, 500098.5000)),
+  ('lt_borda_exata', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c01'), 7000100.0000, 500075.0000)),
+  ('lt_borda_um_dmm', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c01'), 7000099.9999, 500075.0000));
+
+-- Medidas coincidentes: vale a do levantamento mais recente (empate de data: o arquivo criado depois); sem data perde; a contagem e o intervalo mostram o resto; nada é calculado.
+insert into _tv values
+  ('lt_coinc_pd', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c01'), 7000060.0000, 500060.0000)),
+  ('lt_coinc_pe', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c01'), 7000070.0000, 500070.0000)),
+  ('lt_coinc_perto', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c01'), 7000060.0000, 500061.0000));
+
+-- Arquivo com a carga incompleta não aparece (b05 em `blocos`, b06 em `ladrilhos`); virando `completo`, aparece. O dono troca a fase e volta.
+insert into _tv values
+  ('lt_inc_b05', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c01'), 7000080.0000, 500080.0000)),
+  ('lt_inc_b06', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c01'), 7000081.0000, 500080.0000)),
+  ('lt_inc_admin', pg_temp.lt_cota(:'sf_a', pg_temp.lt_u('c01'), 7000081.0000, 500080.0000)),
+  ('lt_inc_sec', pg_temp.lt_sec(:'sf_leitor', pg_temp.lt_u('c01'), 1.150));
+reset role;
+update public.superficie_arquivo set fase = 'completo' where id = pg_temp.lt_u('b06');
+set local role authenticated;
+insert into _tv values
+  ('lt_comp_b06', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c01'), 7000081.0000, 500080.0000)),
+  ('lt_comp_b06_1m', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c01'), 7000080.0000, 500080.0000));
+reset role;
+update public.superficie_arquivo set fase = 'ladrilhos' where id = pg_temp.lt_u('b06');
+set local role authenticated;
+insert into _tv values ('lt_comp_b06_volta', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c01'), 7000081.0000, 500080.0000));
+
+-- Superfície anulada, em carga, de outra concessão, de outro cliente, que não existe: a mesma recusa (42501) nas duas funções; o administrador lê a em carga e a de outra concessão.
+insert into _tv values
+  ('lt_anu_leitor', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c02'), 7000025.0, 500025.0)),
+  ('lt_anu_admin', pg_temp.lt_cota(:'sf_a', pg_temp.lt_u('c02'), 7000025.0, 500025.0)),
+  ('lt_anu_sec', pg_temp.lt_sec(:'sf_a', pg_temp.lt_u('c02'), 1.040)),
+  ('lt_car_leitor', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c03'), 7000025.0, 500025.0)),
+  ('lt_car_admin', pg_temp.lt_cota(:'sf_a', pg_temp.lt_u('c03'), 7000025.0, 500025.0)),
+  ('lt_c2_leitor', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c06'), 7000025.0, 500025.0)),
+  ('lt_c2_oper', pg_temp.lt_cota(:'sf_oper', pg_temp.lt_u('c06'), 7000025.0, 500025.0)),
+  ('lt_c2_admin', pg_temp.lt_cota(:'sf_a', pg_temp.lt_u('c06'), 7000025.0, 500025.0)),
+  ('lt_c2_sec', pg_temp.lt_sec(:'sf_leitor', pg_temp.lt_u('c06'), 1.040)),
+  ('lt_b_cota', pg_temp.lt_cota(:'sf_b', pg_temp.lt_u('c01'), 7000025.0, 500025.0)),
+  ('lt_b_sec', pg_temp.lt_sec(:'sf_b', pg_temp.lt_u('c01'), 1.040)),
+  ('lt_nada_cota', pg_temp.lt_cota(:'sf_leitor', '00000000-0000-0000-0000-00000000dead', 7000025.0, 500025.0)),
+  ('lt_nada_sec', pg_temp.lt_sec(:'sf_leitor', '00000000-0000-0000-0000-00000000dead', 1.040)),
+  ('lt_eixo_outro', pg_temp.lt_sec(:'sf_a', pg_temp.lt_u('c06'), 1.040)),
+  ('lt_eixo_nada', pg_temp.lt_sec(:'sf_leitor', pg_temp.lt_u('c01'), 1.040, null, null, 1, '00000000-0000-0000-0000-00000000dead'));
+
+-- Rodada de correção: teto de trabalho da seção, arquivo de outra superfície, eixo sem ponto no km e eixo de outro cliente.
+insert into _tv values
+  ('lt_trabalho', pg_temp.lt_sec(:'sf_leitor', pg_temp.lt_u('c07'), 1.040)),
+  ('lt_outra_cota', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c08'), 7000040.0, 500050.0)),
+  ('lt_outra_sec', pg_temp.lt_sec(:'sf_leitor', pg_temp.lt_u('c08'), 1.040)),
+  ('lt_eixo_vazio_r', pg_temp.lt_sec(:'sf_leitor', pg_temp.lt_u('c01'), 1.040, null, null, 1, (select valor::uuid from _tv where chave = 'lt_eixo_vazio'))),
+  ('lt_eixo_b_r', pg_temp.lt_sec(:'sf_leitor', pg_temp.lt_u('c01'), 1.040, null, null, 1, (select valor::uuid from _tv where chave = 'lt_eixo_b'))),
+  ('lt_eixo_b_adm', pg_temp.lt_sec(:'sf_a', pg_temp.lt_u('c01'), 1.040, null, null, 1, (select valor::uuid from _tv where chave = 'lt_eixo_b')));
+
+-- Parâmetros inválidos da cota: raio fora de 0 a 5 ou nulo, coordenada nula ou fora da faixa UTM do fuso (sul: norte 6 000 000 a 10 000 000, leste 100 000 a 900 000); os limites valem.
+insert into _tv values
+  ('lt_p_raio_neg', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c01'), 7000025, 500025, -0.0001)),
+  ('lt_p_raio_alto', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c01'), 7000025, 500025, 5.0001)),
+  ('lt_p_raio_nulo', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c01'), 7000025, 500025, null)),
+  ('lt_p_norte_nulo', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c01'), null, 500025)),
+  ('lt_p_norte_baixo', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c01'), 5999999.9999, 500025)),
+  ('lt_p_norte_alto', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c01'), 10000000.0001, 500025)),
+  ('lt_p_leste_baixo', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c01'), 7000025, 99999.9999)),
+  ('lt_p_leste_alto', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c01'), 7000025, 900000.0001)),
+  ('lt_p_limite_ok', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c01'), 6000000, 100000));
+
+-- Seção: esquerda e direita (esquerda = oeste = distância negativa), ordem, faixa, limites; borda de bloco; vazia; parâmetros; teto de 50 000.
+insert into _tv values
+  ('lt_s_base', pg_temp.lt_sec(:'sf_leitor', pg_temp.lt_u('c01'), 1.040)),
+  ('lt_s_admin', pg_temp.lt_sec(:'sf_a', pg_temp.lt_u('c01'), 1.040)),
+  ('lt_s_faixa5', pg_temp.lt_sec(:'sf_leitor', pg_temp.lt_u('c01'), 1.040, null, null, 5)),
+  ('lt_s_esq6', pg_temp.lt_sec(:'sf_leitor', pg_temp.lt_u('c01'), 1.040, 6, null)),
+  ('lt_s_dir999', pg_temp.lt_sec(:'sf_leitor', pg_temp.lt_u('c01'), 1.040, null, 9.99)),
+  ('lt_s_zero', pg_temp.lt_sec(:'sf_leitor', pg_temp.lt_u('c01'), 1.040, 0, 0)),
+  ('lt_s_borda', pg_temp.lt_sec(:'sf_leitor', pg_temp.lt_u('c01'), 1.100)),
+  ('lt_s_vazia', pg_temp.lt_sec(:'sf_leitor', pg_temp.lt_u('c01'), 1.150)),
+  ('lt_s_km_fora', pg_temp.lt_sec(:'sf_leitor', pg_temp.lt_u('c01'), 0.5)),
+  ('lt_s_trecho_fora', pg_temp.lt_sec(:'sf_leitor', pg_temp.lt_u('c01'), 1.040, null, null, 1, null, 'T9')),
+  ('lt_s_km_nulo', pg_temp.lt_sec(:'sf_leitor', pg_temp.lt_u('c01'), null)),
+  ('lt_s_trecho_nulo', pg_temp.lt_sec(:'sf_leitor', pg_temp.lt_u('c01'), 1.040, null, null, 1, null, null)),
+  ('lt_s_faixa_baixa', pg_temp.lt_sec(:'sf_leitor', pg_temp.lt_u('c01'), 1.040, null, null, 0.0999)),
+  ('lt_s_faixa_alta', pg_temp.lt_sec(:'sf_leitor', pg_temp.lt_u('c01'), 1.040, null, null, 5.0001)),
+  ('lt_s_faixa_nula', pg_temp.lt_sec(:'sf_leitor', pg_temp.lt_u('c01'), 1.040, null, null, null)),
+  ('lt_s_esq_neg', pg_temp.lt_sec(:'sf_leitor', pg_temp.lt_u('c01'), 1.040, -0.0001, null)),
+  ('lt_s_esq_alta', pg_temp.lt_sec(:'sf_leitor', pg_temp.lt_u('c01'), 1.040, 500.0001, null)),
+  ('lt_s_dir_neg', pg_temp.lt_sec(:'sf_leitor', pg_temp.lt_u('c01'), 1.040, null, -0.0001)),
+  ('lt_s_dir_alta', pg_temp.lt_sec(:'sf_leitor', pg_temp.lt_u('c01'), 1.040, null, 500.0001)),
+  ('lt_s_limites_ok', pg_temp.lt_sec(:'sf_leitor', pg_temp.lt_u('c01'), 1.040, 500, 500, 0.1)),
+  ('lt_s_cap_ok', pg_temp.lt_conta(:'sf_leitor', pg_temp.lt_u('c04'), 1.040));
+reset role;
+update public.superficie_arquivo set fase = 'completo' where id = pg_temp.lt_u('b22');
+set local role authenticated;
+insert into _tv values ('lt_s_cap_estoura', pg_temp.lt_conta(:'sf_leitor', pg_temp.lt_u('c04'), 1.040));
+reset role;
+update public.superficie_arquivo set fase = 'ladrilhos' where id = pg_temp.lt_u('b22');
+set local role authenticated;
+insert into _tv values ('lt_s_cap_volta', pg_temp.lt_conta(:'sf_leitor', pg_temp.lt_u('c04'), 1.040));
+
+-- Paridade: 1 000 consultas sobre o conjunto de f5_pts(), uma linha por consulta (`i:achou:norte:leste:cota:n:mín:máx:arquivo`), resumida em md5 e no número de consultas com ponto.
+insert into _tv values
+  ('lt_paridade', pg_temp.sf_n(:'sf_leitor', format($q$with r as (
+      select q.i, x.* from pg_temp.f5_qs() q cross join lateral public.superficie_cota_no_ponto(%L, q.n::numeric / 10000, q.e::numeric / 10000) x),
+    l as (select i, achou, case when achou then concat_ws(':', i, 1, (norte_m * 10000)::bigint, (leste_m * 10000)::bigint, (cota_m * 10000)::bigint, n_no_lugar,
+                                                          (cota_min_m * 10000)::bigint, (cota_max_m * 10000)::bigint, right(arquivo_id::text, 1)) else i || ':0' end as linha from r)
+    select md5(string_agg(linha, ',' order by i)) || '/' || count(*) filter (where achou) from l$q$, pg_temp.lt_u('c05'))));
+reset role;
+-- Chamada real como `anon` (não só `has_function_privilege`): as duas funções recusam. O resultado sai por `set_config`, porque `anon` não escreve em `_tv`.
+set local role anon;
+do $$
+declare v text;
+begin
+  begin perform 1 from public.superficie_cota_no_ponto('00000000-0000-0000-0000-0000005f5c01'::uuid, 7000025, 500025); v := 'OK'; exception when others then v := sqlstate; end;
+  perform set_config('f5.anon_cota', v, true);
+  begin perform 1 from public.superficie_secao_no_km('00000000-0000-0000-0000-0000005f5c01'::uuid, '00000000-0000-0000-0000-0000005f5c01'::uuid, 'T5', 1.04); v := 'OK'; exception when others then v := sqlstate; end;
+  perform set_config('f5.anon_sec', v, true);
+end $$;
+reset role;
+insert into _tv values ('lt_anon_cota', current_setting('f5.anon_cota')), ('lt_anon_sec', current_setting('f5.anon_sec'));
+-- Administrador da plataforma que não é membro do cliente A (usuário do cliente B com linha em `platform_admin`): sem assumir o cliente, e com o cabeçalho de assunção mas sem trilha aberta.
+insert into public.platform_admin (id) values (:'sf_b') on conflict (id) do nothing;
+create function pg_temp.lt_plat(p_cab text) returns text language plpgsql as $$
+declare v text; m text;
+begin
+  perform set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'aud', 'authenticated', 'sub', '00000000-0000-0000-0000-0000000b0200',
+    'app_metadata', json_build_object('tenant_id', '00000000-0000-0000-0000-0000000000b2'))::text, true);
+  perform set_config('request.headers', p_cab, true);
+  select achou::text into v from public.superficie_cota_no_ponto(pg_temp.lt_u('c01'), 7000025, 500025);
+  return 'OK:' || v;
+exception when others then
+  get stacked diagnostics m = message_text;
+  return 'ERRO:' || sqlstate || '|' || m || '|';
+end $$;
+grant execute on function pg_temp.lt_plat(text) to authenticated;
+set local role authenticated;
+insert into _tv values ('lt_plat_sem', pg_temp.lt_plat('{}')), ('lt_plat_cab', pg_temp.lt_plat('{"x-cliente-assumido":"00000000-0000-0000-0000-0000000000a1"}'));
+reset role;
+select set_config('request.headers', '', true);
+delete from public.platform_admin where id = :'sf_b';
+insert into _tv values
+  ('lt_privilegios', (select string_agg(concat_ws('/', p.proname, p.prosecdef, has_function_privilege('anon', p.oid, 'execute'), has_function_privilege('authenticated', p.oid, 'execute'),
+                                                   (select count(*) from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%')), ' ' order by p.proname)
+                        from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('superficie_cota_no_ponto', 'superficie_secao_no_km'))),
+  ('lt_validos', pg_temp.v_n($q$select count(*) || '/' || (select count(*) from public.superficie_bloco where superficie_id <> pg_temp.lt_u('c04') and superficie_id in (select id from public.superficie where nome in
+       ('Terreno de leitura', 'Anulada', 'Em carga', 'Paridade', 'Outra concessão')))
+       from public.superficie_bloco b cross join lateral public.fn_superficie_validar_bloco(b.dados, b.bn, b.be, b.parte::int, encode(b.sha256, 'hex')) v
+      where b.superficie_id in (select id from public.superficie where nome in ('Terreno de leitura', 'Anulada', 'Em carga', 'Paridade', 'Outra concessão'))$q$));
+
+-- C1220 — cota exatamente no ponto medido: distância 0, uma medida no lugar, mesma resposta para o leitor da concessão e para o administrador; cota negativa volta com o sinal; norte, leste, datum, versão e data do arquivo de origem.
+insert into _test_results
+select 'C1220_superficie_cota_no_ponto_exato',
+       case when (select valor from _tv where chave = 'lt_exato_leitor') = '1/1000000/70000250000/5000250000/0/1/1000000/1000000/01'
+             and (select valor from _tv where chave = 'lt_exato_admin') = (select valor from _tv where chave = 'lt_exato_leitor')
+             and (select valor from _tv where chave = 'lt_negativa') = '1/-123456/70000440000/5000440000/0/1/-123456/-123456/01'
+             and (select valor from _tv where chave = 'lt_meta') = '1/Altitude de teste/2026-01-10' then 'PASS' else 'FAIL' end,
+       format('leitor=%s · admin=%s · negativa=%s · meta=%s', (select valor from _tv where chave = 'lt_exato_leitor'), (select valor from _tv where chave = 'lt_exato_admin'),
+              (select valor from _tv where chave = 'lt_negativa'), (select valor from _tv where chave = 'lt_meta'));
+
+-- C1221 — raio de 5 m, limite incluído: a 4,99 m e a 5,00 m acha; a 5,01 m dá "sem medida" (achou = 0); raio informado menor corta, igual acha (limite incluído), 0 só vale no ponto; sem o 4º argumento vale 5 m.
+insert into _test_results
+select 'C1221_superficie_cota_no_ponto_raio_de_5_m',
+       case when (select valor from _tv where chave = 'lt_d499') = '1/1000000/70000250000/5000250000/49900/1/1000000/1000000/01'
+             and (select valor from _tv where chave = 'lt_d500') = '1/1000000/70000250000/5000250000/50000/1/1000000/1000000/01'
+             and (select valor from _tv where chave = 'lt_d501') = '0'
+             and (select valor from _tv where chave = 'lt_raio_menor') = '0'
+             and (select valor from _tv where chave = 'lt_raio_igual') = '1/1000000/70000250000/5000250000/49900/1/1000000/1000000/01'
+             and (select valor from _tv where chave = 'lt_raio_zero') = '1/1000000/70000250000/5000250000/0/1/1000000/1000000/01'
+             and (select valor from _tv where chave = 'lt_raio_zero_longe') = '0'
+             and (select valor from _tv where chave = 'lt_padrao') = 'true/false' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || valor, ' · ' order by chave) from _tv where chave in ('lt_d499', 'lt_d500', 'lt_d501', 'lt_raio_menor', 'lt_raio_igual', 'lt_raio_zero', 'lt_raio_zero_longe', 'lt_padrao'));
+
+-- C1222 — borda de bloco: o mais próximo está no bloco do norte, na diagonal ou no leste do bloco da consulta, ou exatamente no limite do bloco (nem 1 dmm antes do limite perde o ponto).
+insert into _test_results
+select 'C1222_superficie_cota_no_ponto_borda_de_bloco',
+       case when (select valor from _tv where chave = 'lt_borda_norte') = '1/1002345/70001020000/5000250000/30000/1/1002345/1002345/01'
+             and (select valor from _tv where chave = 'lt_borda_diagonal') = '1/1003000/70001015000/5001015000/35355/1/1003000/1003000/01'
+             and (select valor from _tv where chave = 'lt_borda_leste') = '1/1105000/70000400000/5001000000/15000/1/1105000/1105000/01'
+             and (select valor from _tv where chave = 'lt_borda_exata') = '1/1009000/70001000000/5000750000/0/1/1009000/1009000/01'
+             and (select valor from _tv where chave = 'lt_borda_um_dmm') = '1/1009000/70001000000/5000750000/1/1/1009000/1009000/01' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || valor, ' · ' order by chave) from _tv where chave like 'lt\_borda\_%');
+
+-- C1223 — medidas coincidentes: nada é fundido nem tirado em média. No ponto com 4 arquivos vale o arquivo de data mais recente que foi criado por último (04), e a contagem (5, com uma medida a 3 mm),
+-- a menor e a maior cota mostram o resto; arquivo sem data perde para o com data (01 contra 03); a 1 m dali vale a medida mais próxima (a de 3 mm), não a mais recente.
+insert into _test_results
+select 'C1223_superficie_cota_no_ponto_medidas_coincidentes',
+       case when (select valor from _tv where chave = 'lt_coinc_pd') = '1/1040000/70000600000/5000600000/0/5/1010000/1070000/04'
+             and (select valor from _tv where chave = 'lt_coinc_pe') = '1/1050000/70000700000/5000700000/0/2/1050000/1060000/01'
+             and (select valor from _tv where chave = 'lt_coinc_perto') = '1/1070000/70000600000/5000600030/9970/5/1010000/1070000/02' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || valor, ' · ' order by chave) from _tv where chave like 'lt\_coinc\_%');
+
+-- C1224 — só arquivo com a carga completa e conferida é visível: pontos de arquivo em `blocos` ou `ladrilhos` não aparecem (cota e seção); o mesmo arquivo passando a `completo` aparece, e some ao voltar.
+insert into _test_results
+select 'C1224_superficie_leitura_so_arquivo_completo',
+       case when (select valor from _tv where chave = 'lt_inc_b05') = '0' and (select valor from _tv where chave = 'lt_inc_b06') = '0' and (select valor from _tv where chave = 'lt_inc_admin') = '0'
+             and (select valor from _tv where chave = 'lt_inc_sec') = 'vazia'
+             and (select valor from _tv where chave = 'lt_comp_b06') = '1/997/70000810000/5000800000/0/1/997/997/06'
+             and (select valor from _tv where chave = 'lt_comp_b06_1m') = '1/997/70000810000/5000800000/10000/1/997/997/06'
+             and (select valor from _tv where chave = 'lt_comp_b06_volta') = '0' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || valor, ' · ' order by chave) from _tv where chave like 'lt\_inc\_%' or chave like 'lt\_comp\_%');
+
+-- C1225 — superfície anulada: 42501 para o leitor e para o administrador, nas duas funções (a mesma recusa de superfície que não existe); em carga: o leitor recebe 42501 e o administrador lê.
+insert into _test_results
+select 'C1225_superficie_leitura_anulada_e_em_carga',
+       case when (select valor from _tv where chave = 'lt_anu_leitor') like 'ERRO:42501|%' and (select valor from _tv where chave = 'lt_anu_admin') like 'ERRO:42501|%'
+             and (select valor from _tv where chave = 'lt_anu_sec') like 'ERRO:42501|%'
+             and (select valor from _tv where chave = 'lt_car_leitor') like 'ERRO:42501|%'
+             and (select valor from _tv where chave = 'lt_car_admin') = '1/6666/70000250000/5000250000/0/1/6666/6666/12' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 60), ' · ' order by chave) from _tv where chave like 'lt\_anu\_%' or chave like 'lt\_car\_%');
+
+-- C1226 — outro cliente, concessão sem vínculo e superfície que não existe dão a MESMA recusa (42501 e o mesmo texto) na cota e na seção; o administrador do cliente lê a concessão sem vínculo;
+-- eixo que não existe, e eixo de outra concessão que a da superfície, dão 42501.
+insert into _test_results
+select 'C1226_superficie_leitura_fora_do_cliente_ou_da_concessao',
+       case when (select valor from _tv where chave = 'lt_nada_cota') like 'ERRO:42501|Superfície fora do seu cliente ou da sua concessão.|%'
+             and (select valor from _tv where chave = 'lt_b_cota') = (select valor from _tv where chave = 'lt_nada_cota')
+             and (select valor from _tv where chave = 'lt_c2_leitor') = (select valor from _tv where chave = 'lt_nada_cota')
+             and (select valor from _tv where chave = 'lt_c2_oper') = (select valor from _tv where chave = 'lt_nada_cota')
+             and (select valor from _tv where chave = 'lt_c2_admin') = '1/7777/70000250000/5000250000/0/1/7777/7777/31'
+             and (select valor from _tv where chave = 'lt_nada_sec') like 'ERRO:42501|Superfície fora do seu cliente ou da sua concessão.|%'
+             and (select valor from _tv where chave = 'lt_b_sec') = (select valor from _tv where chave = 'lt_nada_sec')
+             and (select valor from _tv where chave = 'lt_c2_sec') = (select valor from _tv where chave = 'lt_nada_sec')
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'lt_eixo_nada')) = '42501'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'lt_eixo_outro')) = '42501' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 90), ' · ' order by chave) from _tv where chave in ('lt_nada_cota', 'lt_b_cota', 'lt_c2_leitor', 'lt_c2_oper', 'lt_c2_admin', 'lt_nada_sec', 'lt_b_sec', 'lt_c2_sec', 'lt_eixo_nada', 'lt_eixo_outro'));
+
+-- C1227 — privilégios das duas funções: `security definer` com `search_path` fixo (a coluna `dados` não tem leitura direta), `anon` não executa, `authenticated` executa.
+insert into _test_results
+select 'C1227_superficie_leitura_privilegios',
+       case when (select valor from _tv where chave = 'lt_privilegios') = 'superficie_cota_no_ponto/t/f/t/1 superficie_secao_no_km/t/f/t/1' then 'PASS' else 'FAIL' end,
+       format('nome/definer/anon/authenticated/search_path = %s', (select valor from _tv where chave = 'lt_privilegios'));
+
+-- C1228 — parâmetros da cota: raio negativo, acima de 5 ou nulo, coordenada nula ou fora da faixa UTM do fuso dão 22023; os limites da faixa (6 000 000 m e 100 000 m) valem.
+insert into _test_results
+select 'C1228_superficie_cota_no_ponto_parametros_invalidos',
+       case when (select string_agg(pg_temp.sf_sqlstate(valor), '/' order by chave) from _tv where chave in ('lt_p_raio_neg', 'lt_p_raio_alto', 'lt_p_raio_nulo', 'lt_p_norte_nulo', 'lt_p_norte_baixo',
+                                                                                                          'lt_p_norte_alto', 'lt_p_leste_baixo', 'lt_p_leste_alto')) = '22023/22023/22023/22023/22023/22023/22023/22023'
+             and (select valor from _tv where chave = 'lt_p_limite_ok') = '0' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 40), ' · ' order by chave) from _tv where chave like 'lt\_p\_%');
+
+-- C1229 — seção, esquerda e direita: pontos medidos numa faixa de 1 m sobre a perpendicular ao eixo; esquerda (oeste) é distância negativa; ordem por distância, afastamento, cota; os dois arquivos que
+-- medem o mesmo lugar aparecem os dois (nada fundido); ponto a 1,5 m da linha fica fora; leitor e administrador veem o mesmo.
+insert into _test_results
+select 'C1229_superficie_secao_esquerda_e_direita',
+       case when (select valor from _tv where chave = 'lt_s_base') = '-100000:0:1100000:01,-100000:0:1101000:02,-50000:5000:1102000:01,0:0:1103000:01,100000:8000:1104000:01,500000:0:1105000:01'
+             and (select valor from _tv where chave = 'lt_s_admin') = (select valor from _tv where chave = 'lt_s_base') then 'PASS' else 'FAIL' end,
+       format('base=%s', (select valor from _tv where chave = 'lt_s_base'));
+
+-- C1230 — seção, faixa e limites: faixa de 5 m traz mais dois pontos (a 1,5 m e a 4 m da linha); `p_esquerda_m` 6 corta o que passa de 6 m à esquerda; `p_direita_m` 9,99 corta o que passa disso à direita;
+-- 0 e 0 deixa só o ponto sobre o eixo; os extremos (500, 500 e faixa 0,1) valem; faixa fora de 0,1 a 5 ou nula, esquerda ou direita negativa ou acima de 500 dão 22023.
+insert into _test_results
+select 'C1230_superficie_secao_faixa_e_limites',
+       case when (select valor from _tv where chave = 'lt_s_faixa5') = '-100000:0:1100000:01,-100000:0:1101000:02,-60000:40000:-123456:01,-50000:5000:1102000:01,0:0:1103000:01,50000:15000:1106000:01,100000:8000:1104000:01,500000:0:1105000:01'
+             and (select valor from _tv where chave = 'lt_s_esq6') = '-50000:5000:1102000:01,0:0:1103000:01,100000:8000:1104000:01,500000:0:1105000:01'
+             and (select valor from _tv where chave = 'lt_s_dir999') = '-100000:0:1100000:01,-100000:0:1101000:02,-50000:5000:1102000:01,0:0:1103000:01'
+             and (select valor from _tv where chave = 'lt_s_zero') = '0:0:1103000:01'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'lt_s_limites_ok')) = 'OK'
+             and (select string_agg(pg_temp.sf_sqlstate(valor), '/' order by chave) from _tv where chave in ('lt_s_faixa_baixa', 'lt_s_faixa_alta', 'lt_s_faixa_nula', 'lt_s_esq_neg', 'lt_s_esq_alta',
+                                                                                                         'lt_s_dir_neg', 'lt_s_dir_alta')) = '22023/22023/22023/22023/22023/22023/22023' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 120), ' · ' order by chave) from _tv where chave in ('lt_s_faixa5', 'lt_s_esq6', 'lt_s_dir999', 'lt_s_zero', 'lt_s_limites_ok'));
+
+-- C1231 — seção na borda de bloco: o centro fica no limite entre dois blocos do norte e a seção traz os pontos dos dois lados e o ponto exatamente no limite (o ponto a 1,5 m e o de 2 m ficam de fora).
+insert into _test_results
+select 'C1231_superficie_secao_borda_de_bloco',
+       case when (select valor from _tv where chave = 'lt_s_borda') = '-50000:5000:1107000:01,50000:5000:1108000:01,250000:0:1009000:01' then 'PASS' else 'FAIL' end,
+       format('borda=%s', (select valor from _tv where chave = 'lt_s_borda'));
+
+-- C1232 — seção vazia: sem ponto na faixa dá zero linhas, sem erro (o ponto de arquivo incompleto não conta); km fora da malha, trecho que não existe, km ou trecho nulos dão 22023.
+insert into _test_results
+select 'C1232_superficie_secao_vazia_e_km_invalido',
+       case when (select valor from _tv where chave = 'lt_s_vazia') = 'vazia'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'lt_s_km_fora')) = '22023'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'lt_s_trecho_fora')) = '22023'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'lt_s_km_nulo')) = '22023'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'lt_s_trecho_nulo')) = '22023' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 70), ' · ' order by chave) from _tv where chave in ('lt_s_vazia', 'lt_s_km_fora', 'lt_s_trecho_fora', 'lt_s_km_nulo', 'lt_s_trecho_nulo'));
+
+-- C1233 — teto da seção: 50 000 pontos na faixa voltam; com mais um (de um arquivo que passa a completo) a função recusa com 54000 e o texto pede para estreitar; ao voltar para 50 000 volta a dar certo.
+insert into _test_results
+select 'C1233_superficie_secao_teto_de_50000_pontos',
+       case when (select valor from _tv where chave = 'lt_s_cap_ok') = '50000'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'lt_s_cap_estoura')) = '54000'
+             and (select valor from _tv where chave = 'lt_s_cap_estoura') like '%Estreite a faixa.%'
+             and (select valor from _tv where chave = 'lt_s_cap_volta') = '50000' then 'PASS' else 'FAIL' end,
+       format('ok=%s · estoura=%s · volta=%s', (select valor from _tv where chave = 'lt_s_cap_ok'), left((select valor from _tv where chave = 'lt_s_cap_estoura'), 80), (select valor from _tv where chave = 'lt_s_cap_volta'));
+
+-- C1234 — os blocos montados neste bloco de casos (menos os 50 000 pontos do teto) passam todos por `fn_superficie_validar_bloco`: o teste não lê dado que a carga recusaria.
+insert into _test_results
+select 'C1234_superficie_leitura_blocos_de_teste_validos',
+       case when (select valor from _tv where chave = 'lt_validos') ~ '^(\d+)/\1$' and (select valor from _tv where chave = 'lt_validos') <> '0/0' then 'PASS' else 'FAIL' end,
+       format('validados/blocos = %s', (select valor from _tv where chave = 'lt_validos'));
+
+-- C1235 — paridade com o TypeScript: 1 000 consultas de `superficie_cota_no_ponto` sobre 4 arquivos (2 400 pontos, cópias exatas e a 3 mm, empates de arquivo e de data) dão, uma a uma, o mesmo resultado que
+-- `maisProximo` (`app/lib/domain/superficie/bloco.ts`). A linha de cada consulta é `i:achou:norte:leste:cota:n_no_lugar:cota_min:cota_max:arquivo` (dmm); o valor abaixo é o md5 das 1 000 linhas e o número de consultas
+-- com ponto. O teste TypeScript calcula o mesmo valor e confere com este literal. Mudou a regra de `maisProximo` ou da função? Regerar o literal pelo teste TypeScript e trocar só aqui.
+insert into _test_results
+select 'C1235_superficie_cota_no_ponto_paridade_com_typescript_1000',
+       case when (select valor from _tv where chave = 'lt_paridade') = 'd9a566ef0906bab7d3434e534c246a62/569' then 'PASS' else 'FAIL' end,
+       format('md5/consultas com ponto = %s (esperado d9a566ef0906bab7d3434e534c246a62/569)', (select valor from _tv where chave = 'lt_paridade'));
+
+-- C1236 — teto do TRABALHO da seção: o teto de 50 000 limita a saída; este limita o que se lê. Duas cargas de 200 001 pontos na célula do centro, a 5 m do centro ao longo do eixo (fora da faixa de 1 m,
+-- dentro das células candidatas), dariam zero linhas depois de decodificar 400 002 pontos; a função conta os candidatos pelo índice do bloco e recusa antes, com 54000 e o mesmo texto do teto da saída.
+insert into _test_results
+select 'C1236_superficie_secao_teto_de_trabalho',
+       case when pg_temp.sf_sqlstate((select valor from _tv where chave = 'lt_trabalho')) = '54000'
+             and (select valor from _tv where chave = 'lt_trabalho') like '%A seção passa de 50000 pontos. Estreite a faixa.%' then 'PASS' else 'FAIL' end,
+       format('trabalho=%s', left((select valor from _tv where chave = 'lt_trabalho'), 120));
+
+-- C1237 — bloco de uma superfície ligado a arquivo completo de OUTRA superfície não é lido (cota e seção): o arquivo precisa ser da mesma superfície do bloco.
+insert into _test_results
+select 'C1237_superficie_leitura_arquivo_de_outra_superficie',
+       case when (select valor from _tv where chave = 'lt_outra_cota') = '0' and (select valor from _tv where chave = 'lt_outra_sec') = 'vazia' then 'PASS' else 'FAIL' end,
+       format('cota=%s · secao=%s', (select valor from _tv where chave = 'lt_outra_cota'), (select valor from _tv where chave = 'lt_outra_sec'));
+
+-- C1238 — eixo sem traçado dá 22023 com texto claro (sem ponto no km); eixo principal de OUTRO cliente dá a mesma recusa (42501 e o mesmo texto) de eixo que não existe, para o leitor e para o administrador.
+insert into _test_results
+select 'C1238_superficie_secao_eixo_sem_ponto_e_eixo_de_outro_cliente',
+       case when pg_temp.sf_sqlstate((select valor from _tv where chave = 'lt_eixo_vazio_r')) = '22023'
+             and (select valor from _tv where chave = 'lt_eixo_vazio_r') like '%O eixo não tem ponto neste km.%'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'lt_eixo_b_r')) = '42501'
+             and (select valor from _tv where chave = 'lt_eixo_b_r') = (select valor from _tv where chave = 'lt_eixo_nada')
+             and (select valor from _tv where chave = 'lt_eixo_b_adm') = (select valor from _tv where chave = 'lt_eixo_nada') then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 90), ' · ' order by chave) from _tv where chave in ('lt_eixo_vazio_r', 'lt_eixo_b_r', 'lt_eixo_b_adm', 'lt_eixo_nada'));
+
+-- C1239 — chamada real como `anon`: as duas funções falham com 42501. Administrador da plataforma que não é membro do cliente (usuário do cliente B com linha em `platform_admin`): comportamento atual =
+-- a mesma recusa 42501 de qualquer outro cliente, sem assumir o cliente e com o cabeçalho de assunção sem trilha aberta (o cabeçalho só vale com trilha aberta; a leitura COM trilha aberta não foi testada aqui).
+insert into _test_results
+select 'C1239_superficie_leitura_anon_e_administrador_da_plataforma',
+       case when (select valor from _tv where chave = 'lt_anon_cota') = '42501' and (select valor from _tv where chave = 'lt_anon_sec') = '42501'
+             and (select valor from _tv where chave = 'lt_plat_sem') = (select valor from _tv where chave = 'lt_nada_cota')
+             and (select valor from _tv where chave = 'lt_plat_cab') = (select valor from _tv where chave = 'lt_nada_cota') then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 90), ' · ' order by chave) from _tv where chave in ('lt_anon_cota', 'lt_anon_sec', 'lt_plat_sem', 'lt_plat_cab'));
+
 -- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------
