@@ -82,4 +82,26 @@ describe("lerSuperficieCompleta", () => {
   it("recusa texto que não fecha a tag além do limite", async () => {
     await expect(lerSuperficieCompleta(pedacos("<LandXML " + "x".repeat(100), 10), () => {}, { limiteTagBytes: 50 })).rejects.toThrow(/tag sem fim/);
   });
+
+  // Aspa aberta e muitos ">" em seguida: a conferência antiga fatiava e contava aspas a cada ">" (custo quadrático).
+  it("tag com aspa aberta e 600 mil '>' termina em menos de 2 s com erro de arquivo ilegível", async () => {
+    const t0 = Date.now();
+    await expect(lerSuperficieCompleta(pedacos('<Surface name="' + ">".repeat(600_000), 1 << 20), () => {}, { limiteTagBytes: 300_000 })).rejects.toThrow(/tag sem fim/);
+    expect(Date.now() - t0).toBeLessThan(2000);
+  });
+
+  it("tag com aspa aberta e 2 milhões de '>' termina em menos de 2 s com erro de arquivo ilegível", async () => {
+    const t0 = Date.now();
+    await expect(lerSuperficieCompleta(pedacos('<Surface name="' + ">".repeat(2_000_000), 4 << 20), () => {}, { limiteTagBytes: 1_000_000 })).rejects.toThrow(/tag sem fim/);
+    expect(Date.now() - t0).toBeLessThan(2000);
+  });
+
+  it("maxPontos: aborta a leitura quando os pontos passam do teto", async () => {
+    const xml = '<LandXML><Surface name="S"><Pnts><P id="1">1 2 3</P><P id="2">4 5 6</P><P id="3">7 8 9</P></Pnts></Surface></LandXML>';
+    const lidas: number[] = [];
+    await expect(lerSuperficieCompleta(pedacos(xml, 1 << 20), (s) => lidas.push(s.pontos.length), { maxPontos: 2 })).rejects.toThrow(/mais de 2 pontos/);
+    expect(lidas).toEqual([]); // abortou antes de fechar a <Surface>
+    const ok = await lerSuperficieCompleta(pedacos(xml, 1 << 20), () => {}, { maxPontos: 3 });
+    expect(ok.pontosLidos).toBe(3);
+  });
 });

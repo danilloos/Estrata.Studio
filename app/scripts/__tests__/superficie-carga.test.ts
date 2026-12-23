@@ -1,10 +1,13 @@
 import { createHash } from "node:crypto";
-import { readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { describe, it, expect, vi } from "vitest";
 import { agruparEmBlocos, montarBloco, type Ponto } from "@/lib/domain/superficie/bloco";
 import {
   executar,
+  MAX_PONTOS_PADRAO,
   type Armazenamento,
   type BancoSuperficie,
   type Dependencias,
@@ -47,6 +50,9 @@ interface Arq {
   abertoPor: string;
   blocos: Map<string, string>;
   pontos: number;
+  /** Resumo e tamanho do gzip que o banco guardou ao registrar. */
+  shaGz?: string;
+  tamGz?: number;
 }
 interface Mundo {
   arq: Arq | null;
@@ -58,6 +64,14 @@ interface Mundo {
   lotesEnviados: ItemBloco[][];
   objetos: Map<string, Buffer>;
   tamanhoNoHead: number | null;
+  /** Armazenamento que não devolve o cabeçalho de resumo no HEAD. */
+  semResumo: boolean;
+  /** O PUT grava um byte diferente do enviado (mesmo tamanho). */
+  corromperNoPut: boolean;
+  puts: { chave: string; sha: string }[];
+  /** O que `arquivoGuardado` devolve no lugar do que o registro guardou. */
+  guardado: { sha256Comprimido: string | null; tamanhoComprimido: number | null } | null;
+  medirFalha: boolean;
   datum: string;
   srid: number;
 }
@@ -71,6 +85,11 @@ const novoMundo = (): Mundo => ({
   lotesEnviados: [],
   objetos: new Map(),
   tamanhoNoHead: null,
+  semResumo: false,
+  corromperNoPut: false,
+  puts: [],
+  guardado: null,
+  medirFalha: false,
   datum: "Imbituba",
   srid: 31984,
 });
@@ -91,8 +110,14 @@ function bancoFalso(w: Mundo, admin: string): BancoSuperficie {
       falha(w.antes, "registrar");
       w.registros.push(p);
       if (w.arq) return { arquivoId: w.arq.id, situacao: w.arq.fase === "completo" ? "ja_completo" : "retomada", fase: w.arq.fase, lotesBlocosOk: w.arq.lotesOk };
-      w.arq = { id: "55555555-5555-4555-8555-555555555555", fase: "blocos", lotesOk: 0, esperados: p.pontosEsperados, abertoPor: admin, blocos: new Map(), pontos: 0 };
+      w.arq = { id: "55555555-5555-4555-8555-555555555555", fase: "blocos", lotesOk: 0, esperados: p.pontosEsperados, abertoPor: admin, blocos: new Map(), pontos: 0, shaGz: p.sha256Comprimido, tamGz: p.tamanhoComprimido };
       return { arquivoId: w.arq.id, situacao: "novo", fase: "blocos", lotesBlocosOk: 0 };
+    },
+    async arquivoGuardado() {
+      w.chamadas.push("guardado");
+      if (w.guardado) return w.guardado;
+      const a = w.arq!;
+      return { sha256Comprimido: a.shaGz ?? null, tamanhoComprimido: a.tamGz ?? null };
     },
     async gravarLote(_id, lote, itens): Promise<RetornoLote> {
       w.chamadas.push(`lote:${lote}`);
@@ -127,6 +152,7 @@ function bancoFalso(w: Mundo, admin: string): BancoSuperficie {
     },
     async medirTamanho() {
       w.chamadas.push("medir");
+      if (w.medirFalha) throw new Error("conexão do dono caiu");
       return { totalBytes: w.totalBytes, ladrilhos: 0, bytesLadrilhos: 0 };
     },
     async fechar() {},
@@ -135,14 +161,23 @@ function bancoFalso(w: Mundo, admin: string): BancoSuperficie {
 
 function armazenamentoFalso(w: Mundo): Armazenamento {
   return {
-    async tamanho(chave) {
+    async cabecalho(chave) {
       w.chamadas.push("head");
-      if (w.tamanhoNoHead !== null && w.objetos.has(chave)) return w.tamanhoNoHead;
-      return w.objetos.get(chave)?.length ?? null;
+      const fila = w.antes.get("head");
+      if (fila && fila.length > 0) throw fila.shift();
+      const o = w.objetos.get(chave);
+      if (!o) return null;
+      return { tamanho: w.tamanhoNoHead ?? o.length, sha256Base64: w.semResumo ? null : createHash("sha256").update(o).digest("base64") };
     },
-    async enviar(chave, caminho) {
+    async enviar(chave, caminho, sha256Base64) {
       w.chamadas.push("put");
-      w.objetos.set(chave, readFileSync(caminho));
+      const fila = w.antes.get("put");
+      if (fila && fila.length > 0) throw fila.shift();
+      w.puts.push({ chave, sha: sha256Base64 });
+      if (w.objetos.has(chave)) return; // como o If-None-Match: * do armazenamento real, que não sobrescreve
+      const b = Buffer.from(readFileSync(caminho));
+      if (w.corromperNoPut) b[b.length - 1] ^= 1;
+      w.objetos.set(chave, b);
     },
   };
 }
@@ -306,11 +341,14 @@ describe("carga: retomada e reenvio", () => {
 
   it("arquivo já completo: avisa, sai com 0 e não envia nada", async () => {
     const w = novoMundo();
-    w.arq = { id: "55555555-5555-4555-8555-555555555555", fase: "completo", lotesOk: 4, esperados: 225, abertoPor: ADMIN, blocos: new Map(), pontos: 225 };
+    expect(await executar(ARGS, montar(xml, w).deps)).toBe(0); // carga de verdade: o objeto fica guardado
+    w.arq!.fase = "completo";
+    w.chamadas.length = 0;
     const m = montar(xml, w);
     expect(await executar(ARGS, m.deps)).toBe(0);
     expect(m.saida()).toContain("já carregado");
-    expect(w.chamadas).toEqual(["contexto", "registrar"]);
+    // confere o objeto no armazenamento antes de sair com 0; não envia nada nem grava lote
+    expect(w.chamadas).toEqual(["contexto", "registrar", "guardado", "head"]);
   });
 });
 
@@ -379,7 +417,7 @@ describe("carga: recusas do banco", () => {
   });
 });
 
-describe("carga: armazenamento e freio", () => {
+describe("carga: armazenamento e teto de 2 GiB", () => {
   const xml = xmlDe(pontosDaGrade(2, 2));
 
   it("HEAD com tamanho diferente do comprimido: sai com 5 e não grava lote", async () => {
@@ -460,7 +498,7 @@ describe("carga: aviso antes do teto de 2 GiB", () => {
     const m = montar(xml, w);
     expect(await executar(ARGS, m.deps)).toBe(0);
     const s = m.saida();
-    expect(s).toContain("Atenção");
+    expect(s).toContain("Alerta");
     expect(s).toContain("2 GiB");
     expect(w.arq!.fase).toBe("ladrilhos");
     // o aviso sai antes do envio ao armazenamento
@@ -471,7 +509,7 @@ describe("carga: aviso antes do teto de 2 GiB", () => {
     const w = novoMundo();
     const m = montar(xml, w);
     expect(await executar(ARGS, m.deps)).toBe(0);
-    expect(m.saida()).not.toContain("Atenção");
+    expect(m.saida()).not.toContain("Alerta");
     const w2 = novoMundo();
     w2.arq = { id: "55555555-5555-4555-8555-555555555555", fase: "completo", lotesOk: 1, esperados: 4, abertoPor: ADMIN, blocos: new Map(), pontos: 4 };
     await executar(ARGS, montar(xml, w2).deps);
@@ -551,16 +589,364 @@ describe("carga: recusas antes de gravar", () => {
     m.deps.abrirArmazenamento = () => {
       const a = ant();
       return {
-        tamanho: a.tamanho,
-        enviar: async (c, p) => {
+        cabecalho: a.cabecalho,
+        enviar: async (c, p, sha) => {
           caminho = p;
           expect(statSync(p).size).toBeGreaterThan(0);
-          await a.enviar(c, p);
+          await a.enviar(c, p, sha);
         },
       };
     };
     await executar(ARGS, m.deps);
     expect(caminho).not.toBe("");
     expect(() => statSync(caminho)).toThrow();
+  });
+});
+
+const httpErro = (status: number) => Object.assign(new Error(`falhou (${status})`), { code: `HTTP_${status}` });
+const sha64 = (b: Buffer) => createHash("sha256").update(b).digest("base64");
+const chaveDoMundo = (w: Mundo) => [...w.objetos.keys()][0];
+/** Volta o arquivo do banco para o começo da fase de blocos, como se o comando tivesse caído antes dos lotes. */
+function recomecar(w: Mundo) {
+  w.arq!.fase = "blocos";
+  w.arq!.lotesOk = 0;
+  w.arq!.blocos.clear();
+  w.arq!.pontos = 0;
+  w.chamadas.length = 0;
+  w.puts.length = 0;
+}
+
+describe("carga: integridade do original no armazenamento", () => {
+  const xml = xmlDe(pontosDaGrade(2, 2));
+
+  it("o PUT leva o resumo sha256 (base64) do gzip, o mesmo que o banco recebeu", async () => {
+    const w = novoMundo();
+    expect(await executar(ARGS, montar(xml, w).deps)).toBe(0);
+    expect(w.puts).toHaveLength(1);
+    expect(w.puts[0].sha).toBe(Buffer.from(w.registros[0].sha256Comprimido, "hex").toString("base64"));
+    expect(w.puts[0].sha).toBe(sha64(w.objetos.get(w.puts[0].chave)!));
+  });
+
+  it("objeto já existente com o mesmo tamanho e outro conteúdo (adulterado): saída 1, sem sobrescrever e sem gravar lote", async () => {
+    const w = novoMundo();
+    expect(await executar(ARGS, montar(xml, w).deps)).toBe(0);
+    const chave = chaveDoMundo(w);
+    const adulterado = Buffer.from(w.objetos.get(chave)!);
+    adulterado[adulterado.length - 1] ^= 1;
+    w.objetos.set(chave, adulterado);
+    recomecar(w);
+    const m = montar(xml, w);
+    expect(await executar(ARGS, m.deps)).toBe(1);
+    expect(m.erro()).toContain("resumo");
+    expect(w.chamadas).not.toContain("put");
+    expect(w.chamadas.some((c) => c.startsWith("lote:"))).toBe(false);
+    expect(w.objetos.get(chave)).toEqual(adulterado);
+  });
+
+  it("objeto já existente com tamanho diferente: saída 1 sem sobrescrever (antes sobrescrevia)", async () => {
+    const w = novoMundo();
+    expect(await executar(ARGS, montar(xml, w).deps)).toBe(0);
+    const chave = chaveDoMundo(w);
+    w.objetos.set(chave, Buffer.from("outro conteúdo, de outro tamanho"));
+    recomecar(w);
+    const m = montar(xml, w);
+    expect(await executar(ARGS, m.deps)).toBe(1);
+    expect(m.erro()).toContain("tamanho");
+    expect(w.chamadas).not.toContain("put");
+  });
+
+  it("objeto já existente sem resumo no HEAD: saída 1, mensagem clara, sem sobrescrever", async () => {
+    const w = novoMundo();
+    expect(await executar(ARGS, montar(xml, w).deps)).toBe(0);
+    recomecar(w);
+    w.semResumo = true;
+    const m = montar(xml, w);
+    expect(await executar(ARGS, m.deps)).toBe(1);
+    expect(m.erro()).toContain("x-amz-checksum-sha256");
+    expect(w.chamadas).not.toContain("put");
+  });
+
+  it("depois do PUT confere tamanho E resumo: mesmo tamanho com conteúdo trocado sai com 5 e não grava lote", async () => {
+    const w = novoMundo();
+    w.corromperNoPut = true;
+    const m = montar(xml, w);
+    expect(await executar(ARGS, m.deps)).toBe(5);
+    expect(m.erro()).toContain("resumo");
+    expect(w.chamadas.some((c) => c.startsWith("lote:") || c === "concluir")).toBe(false);
+  });
+
+  it("depois do PUT sem resumo no HEAD: saída 5", async () => {
+    const w = novoMundo();
+    w.semResumo = true;
+    const m = montar(xml, w);
+    expect(await executar(ARGS, m.deps)).toBe(5);
+    expect(m.erro()).toContain("x-amz-checksum-sha256");
+  });
+});
+
+describe("carga: retomada com gzip diferente do guardado", () => {
+  const xml = xmlDe(pontosDaGrade(2, 2));
+  const antigo = Buffer.from("gzip gerado por outra versão do zlib");
+
+  it("o objeto guardado confere com o banco: usa esse objeto, não envia nada e continua", async () => {
+    const w = novoMundo();
+    expect(await executar(ARGS, montar(xml, w).deps)).toBe(0);
+    const chave = chaveDoMundo(w);
+    w.objetos.set(chave, antigo);
+    w.arq!.shaGz = createHash("sha256").update(antigo).digest("hex");
+    w.arq!.tamGz = antigo.length;
+    recomecar(w);
+    const m = montar(xml, w);
+    expect(await executar(ARGS, m.deps)).toBe(0);
+    expect(w.chamadas).not.toContain("put");
+    expect(w.objetos.get(chave)).toEqual(antigo);
+    expect(w.arq!.fase).toBe("ladrilhos");
+    expect(m.saida()).toContain("difere");
+  });
+
+  it("o objeto não confere com o que o banco guarda: saída 1, sem sobrescrever", async () => {
+    const w = novoMundo();
+    expect(await executar(ARGS, montar(xml, w).deps)).toBe(0);
+    const chave = chaveDoMundo(w);
+    w.objetos.set(chave, antigo); // o banco continua com o resumo do gzip de agora
+    w.arq!.shaGz = "aa".repeat(32);
+    w.arq!.tamGz = 123;
+    recomecar(w);
+    const m = montar(xml, w);
+    expect(await executar(ARGS, m.deps)).toBe(1);
+    expect(w.chamadas).not.toContain("put");
+    expect(w.objetos.get(chave)).toEqual(antigo);
+  });
+
+  it("o objeto sumiu e o gzip de agora difere do guardado: saída 1, não grava um objeto que o banco não reconhece", async () => {
+    const w = novoMundo();
+    expect(await executar(ARGS, montar(xml, w).deps)).toBe(0);
+    w.objetos.delete(chaveDoMundo(w));
+    w.arq!.shaGz = "aa".repeat(32);
+    w.arq!.tamGz = 123;
+    recomecar(w);
+    const m = montar(xml, w);
+    expect(await executar(ARGS, m.deps)).toBe(1);
+    expect(w.chamadas).not.toContain("put");
+    expect(m.erro()).toContain("difere");
+  });
+});
+
+describe("carga: arquivo já completo confere o objeto", () => {
+  const xml = xmlDe(pontosDaGrade(2, 2));
+
+  async function completo() {
+    const w = novoMundo();
+    expect(await executar(ARGS, montar(xml, w).deps)).toBe(0);
+    w.arq!.fase = "completo";
+    w.chamadas.length = 0;
+    return w;
+  }
+
+  it("objeto ausente: saída 1", async () => {
+    const w = await completo();
+    w.objetos.clear();
+    const m = montar(xml, w);
+    expect(await executar(ARGS, m.deps)).toBe(1);
+    expect(m.erro()).toContain("não existe");
+  });
+
+  it("objeto adulterado: saída 1", async () => {
+    const w = await completo();
+    const chave = chaveDoMundo(w);
+    const b = Buffer.from(w.objetos.get(chave)!);
+    b[0] ^= 1;
+    w.objetos.set(chave, b);
+    expect(await executar(ARGS, montar(xml, w).deps)).toBe(1);
+  });
+
+  it("objeto certo: saída 0 e a última linha é o estado completo", async () => {
+    const w = await completo();
+    const m = montar(xml, w);
+    expect(await executar(ARGS, m.deps)).toBe(0);
+    expect(m.saida().split("\n").pop()).toBe("ESTADO: completo.");
+  });
+});
+
+describe("carga: última linha de estado", () => {
+  const xml = xmlDe(pontosDaGrade(2, 2));
+  const BLOCOS = "ESTADO: blocos gravados; arquivo ainda não visível (falta o relevo).";
+
+  it("blocos gravados e arquivo ainda não visível (código 0 e também depois do código 4)", async () => {
+    const m = montar(xml);
+    expect(await executar(ARGS, m.deps)).toBe(0);
+    expect(m.saida().split("\n").pop()).toBe(BLOCOS);
+    const w = novoMundo();
+    w.totalBytes = 2147483648 + 1;
+    const m4 = montar(xml, w);
+    expect(await executar(ARGS, m4.deps)).toBe(4);
+    expect(m4.saida().split("\n").pop()).toBe(BLOCOS);
+  });
+
+  it("segunda execução (fase ladrilhos): mesma frase; falha: nenhuma linha de estado", async () => {
+    const w = novoMundo();
+    await executar(ARGS, montar(xml, w).deps);
+    const m2 = montar(xml, w);
+    expect(await executar(ARGS, m2.deps)).toBe(0);
+    expect(m2.saida().split("\n").pop()).toBe(BLOCOS);
+    const w3 = novoMundo();
+    w3.antes.set("lote:0", [erroSql("XX000", "queda")]);
+    const m3 = montar(xml, w3);
+    expect(await executar(ARGS, m3.deps)).toBe(1);
+    expect(m3.saida()).not.toContain("ESTADO:");
+  });
+});
+
+describe("carga: teto de pontos na leitura", () => {
+  const xml = xmlDe(pontosDaGrade(2, 5)); // 10 pontos
+
+  it("a constante local é a do banco: 5 milhões de pontos por arquivo", () => {
+    expect(MAX_PONTOS_PADRAO).toBe(5_000_000);
+  });
+
+  it("--max-pontos abaixo do arquivo: saída 1 na leitura, antes de montar blocos ou abrir o banco", async () => {
+    const m = montar(xml);
+    expect(await executar([...ARGS, "--max-pontos", "5"], m.deps)).toBe(1);
+    expect(m.erro()).toContain("mais de 5 pontos");
+    expect(m.erro()).toContain("--max-pontos");
+    expect(m.abrirBanco).not.toHaveBeenCalled();
+  });
+
+  it("--max-pontos sobe a constante: o mesmo arquivo carrega", async () => {
+    const m = montar(xml);
+    expect(await executar([...ARGS, "--max-pontos", "10"], m.deps)).toBe(0);
+  });
+
+  it("--max-pontos tem de ser inteiro positivo", async () => {
+    for (const ruim of ["abc", "0", "-3", "1.5"]) {
+      const m = montar(xml);
+      expect(await executar([...ARGS, "--max-pontos", ruim], m.deps)).toBe(2);
+      expect(m.erro()).toContain("--max-pontos");
+    }
+  });
+});
+
+describe("carga: uuid em minúsculas", () => {
+  const xml = xmlDe(pontosDaGrade(2, 2));
+
+  it("--superficie e --admin em maiúsculas são normalizados depois de validar", async () => {
+    const w = novoMundo();
+    const maiusculas = ARGS.map((a) => (a === SUPERFICIE || a === ADMIN ? a.toUpperCase() : a));
+    const m = montar(xml, w);
+    expect(await executar(maiusculas, m.deps)).toBe(0);
+    expect(w.registros[0].superficieId).toBe(SUPERFICIE);
+    expect(w.registros[0].chaveS3).toContain(`/${SUPERFICIE}/`);
+    expect(m.abrirBanco).toHaveBeenCalledWith("postgresql://fictício", ADMIN);
+  });
+});
+
+describe("carga: texto do usuário no terminal", () => {
+  const xml = xmlDe(pontosDaGrade(2, 2));
+  const CONTROLE = /[\u0000-\u0008\u000b-\u001f\u007f]/;
+
+  it("nome do arquivo com ESC e outros caracteres de controle não chega ao terminal (carga, dry-run e erro)", async () => {
+    const sujo = "/tmp/a\u001b[31mred\u0007\u0000.xml";
+    const trocar = (args: string[]) => args.map((a) => (a === "/tmp/levantamento-ficticio.xml" ? sujo : a));
+    const carga = montar(xml);
+    await executar(trocar(ARGS), carga.deps);
+    const seco = montar(xml);
+    await executar([...trocar(ARGS), "--dry-run"], seco.deps);
+    const ilegivel = montar(xml, novoMundo(), {
+      abrirFluxo: () => {
+        throw new Error("sem acesso");
+      },
+    });
+    await executar(trocar(ARGS), ilegivel.deps);
+    for (const t of [carga.saida(), carga.erro(), seco.saida(), ilegivel.erro()]) expect(t).not.toMatch(CONTROLE);
+    expect(seco.saida()).toContain("a[31mred");
+  });
+
+  it("opção desconhecida e valor ruim com ESC não chegam ao terminal", async () => {
+    const m = montar(xml);
+    expect(await executar(["--arquivo", "a.xml", "--\u001b[2Jx", "solto\u001b[0m", "--fuso", "\u001b[1mzz", "--hemisferio", "S"], m.deps)).toBe(2);
+    expect(m.erro()).toContain("Opção desconhecida");
+    expect(m.erro()).not.toMatch(CONTROLE);
+  });
+});
+
+describe("carga: sinal", () => {
+  const xml = xmlDe(pontosDaGrade(2, 2));
+  const pastas = () => readdirSync(tmpdir()).filter((n) => n.startsWith("superficie-") && !n.startsWith("superficie-teste"));
+
+  it.each([
+    ["SIGINT", 130],
+    ["SIGTERM", 143],
+  ] as const)("%s: apaga a pasta temporária e sai com %i", async (sinal, codigo) => {
+    const antes = new Set(pastas());
+    let liberar!: () => void;
+    const trava = new Promise<void>((r) => (liberar = r));
+    const sair = vi.fn();
+    const m = montar(xml, novoMundo(), {
+      sair,
+      abrirFluxo: () =>
+        (async function* () {
+          await trava;
+          yield xml;
+        })(),
+    });
+    const p = executar(ARGS, m.deps);
+    await new Promise((r) => setTimeout(r, 100));
+    const novas = pastas().filter((n) => !antes.has(n));
+    expect(novas).toHaveLength(1);
+    process.emit(sinal);
+    expect(sair).toHaveBeenCalledWith(codigo);
+    expect(existsSync(join(tmpdir(), novas[0]))).toBe(false);
+    liberar();
+    await p;
+  });
+
+  it("depois que o comando termina o sinal não é mais tratado por ele", async () => {
+    const antes = process.listenerCount("SIGTERM");
+    await executar(ARGS, montar(xml).deps);
+    expect(process.listenerCount("SIGTERM")).toBe(antes);
+  });
+});
+
+describe("carga: erro HTTP do armazenamento entra na regra de 3 tentativas", () => {
+  const xml = xmlDe(pontosDaGrade(2, 2));
+
+  it("429 e 503 no HEAD: repete com espera de 1 s e 4 s e segue", async () => {
+    const w = novoMundo();
+    w.antes.set("head", [httpErro(429), httpErro(503)]);
+    const m = montar(xml, w);
+    expect(await executar(ARGS, m.deps)).toBe(0);
+    expect(m.esperas).toEqual([1000, 4000]);
+  });
+
+  it("503 no PUT: desiste depois de 3 repetições (4 chamadas) com saída 1", async () => {
+    const w = novoMundo();
+    w.antes.set("put", [1, 2, 3, 4, 5].map(() => httpErro(503)));
+    const m = montar(xml, w);
+    expect(await executar(ARGS, m.deps)).toBe(1);
+    expect(w.chamadas.filter((c) => c === "put")).toHaveLength(4);
+    expect(m.esperas).toEqual([1000, 4000, 16000]);
+  });
+
+  it("403 não é repetido", async () => {
+    const w = novoMundo();
+    w.antes.set("head", [httpErro(403)]);
+    const m = montar(xml, w);
+    expect(await executar(ARGS, m.deps)).toBe(1);
+    expect(m.esperas).toEqual([]);
+  });
+});
+
+describe("carga: falha na medida final", () => {
+  const xml = xmlDe(pontosDaGrade(2, 2));
+
+  it("medirTamanho falha depois de tudo gravado: avisa e sai com 0, sem 'Falha inesperada'", async () => {
+    const w = novoMundo();
+    w.medirFalha = true;
+    const m = montar(xml, w);
+    expect(await executar(ARGS, m.deps)).toBe(0);
+    expect(w.arq!.fase).toBe("ladrilhos");
+    expect(m.erro()).not.toContain("Falha inesperada");
+    expect(m.saida()).toContain("conexão do dono caiu");
+    expect(m.saida().split("\n").pop()).toBe("ESTADO: blocos gravados; arquivo ainda não visível (falta o relevo).");
   });
 });

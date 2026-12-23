@@ -9,7 +9,7 @@
 // O `--dry-run` só avisa, e os blocos são contados nas coordenadas do arquivo.
 
 import { createHash } from "node:crypto";
-import { createWriteStream } from "node:fs";
+import { createWriteStream, rmSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -20,7 +20,7 @@ import { formatDecimal } from "@/lib/domain/format";
 import { chaveDoBloco, quantizar, agruparEmBlocos, montarBloco, type Ponto } from "@/lib/domain/superficie/bloco";
 import { BLOCO_FORMATO, BLOCO_LIMITES } from "@/lib/domain/superficie/constantes";
 import { partirEmLotes } from "@/lib/domain/superficie/lotes";
-import { lerSuperficieCompleta, type SuperficieEmMemoria } from "./superficie-fluxo";
+import { ErroLimitePontos, lerSuperficieCompleta, type SuperficieEmMemoria } from "./superficie-fluxo";
 
 export interface ItemBloco {
   bn: number;
@@ -69,15 +69,22 @@ export interface BancoSuperficie {
   registrar(p: ParametrosRegistrar): Promise<RetornoRegistrar>;
   gravarLote(arquivoId: string, lote: number, itens: ItemBloco[]): Promise<RetornoLote>;
   concluir(arquivoId: string, resumo: Record<string, unknown>): Promise<RetornoConcluir>;
+  /** Resumo (sha256 em hex) e tamanho do gzip que o banco guardou ao registrar o arquivo; lidos na transação do administrador. */
+  arquivoGuardado(arquivoId: string): Promise<{ sha256Comprimido: string | null; tamanhoComprimido: number | null } | null>;
   /** Tamanho total (com TOAST e índices) das tabelas de bloco e ladrilho, medido com a conexão do dono. */
   medirTamanho(): Promise<{ totalBytes: number; ladrilhos: number; bytesLadrilhos: number }>;
   fechar(): Promise<void>;
 }
+/** O que o HEAD devolve de um objeto: tamanho e resumo sha256 em base64 (`null` se o armazenamento não devolveu o resumo). */
+export interface ObjetoArmazenado {
+  tamanho: number;
+  sha256Base64: string | null;
+}
 export interface Armazenamento {
-  /** Tamanho do objeto (HEAD); `null` se não existe. */
-  tamanho(chave: string): Promise<number | null>;
-  /** Envia o arquivo como objeto privado, na chave dada. */
-  enviar(chave: string, caminho: string): Promise<void>;
+  /** HEAD com o resumo pedido; `null` se o objeto não existe. */
+  cabecalho(chave: string): Promise<ObjetoArmazenado | null>;
+  /** Envia o arquivo como objeto privado, na chave dada, com o resumo sha256 (base64) do corpo e sem sobrescrever objeto existente. */
+  enviar(chave: string, caminho: string, sha256Base64: string): Promise<void>;
 }
 
 export interface Dependencias {
@@ -88,6 +95,8 @@ export interface Dependencias {
   abrirArmazenamento?: () => Armazenamento;
   /** Espera entre tentativas; o teste troca por uma função instantânea. */
   esperar?: (ms: number) => Promise<void>;
+  /** Encerra o processo (SIGINT 130, SIGTERM 143); o teste troca por uma função que só anota. Padrão: `process.exit`. */
+  sair?: (codigo: number) => void;
   saida(mensagem: string): void;
   erro(mensagem: string): void;
 }
@@ -101,17 +110,31 @@ export interface Argumentos {
   dtLevantamento: string | null;
   superficie: string | null;
   admin: string | null;
+  /** Teto de pontos da leitura da carga (`--max-pontos`); `null` = `MAX_PONTOS_PADRAO`. */
+  maxPontos: number | null;
 }
 
+/**
+ * Teto de pontos por arquivo que a carga aceita ler: 5.000.000, o padrão do banco (migration 0216). Quem manda é o BANCO: o
+ * administrador da plataforma pode ter subido o limite do cliente, e então `--max-pontos <n>` sobe esta constante. Ela só existe para
+ * a leitura abortar cedo, antes de montar os blocos, em vez de gastar memória num arquivo que o banco recusaria.
+ */
+export const MAX_PONTOS_PADRAO = 5_000_000;
+
+// Texto que vem do usuário ou do arquivo (nome, opção, valor, mensagem de erro) vai ao terminal sem caractere de controle (C0, DEL, C1, ESC).
+const limpo = (s: string) => s.replace(/[\u0000-\u001f\u007f-\u009f]/g, "");
+
 // `--projeto` e `--justificativa` são aceitas e ignoradas: as funções de arquivo e de lote não pedem projeto nem justificativa.
-const OPCOES = new Set(["projeto", "superficie", "admin", "justificativa", "arquivo", "datum", "fuso", "hemisferio", "fuso-destino", "hemisferio-destino", "dt-levantamento", "dry-run"]);
+const OPCOES = new Set(["projeto", "superficie", "admin", "justificativa", "arquivo", "datum", "fuso", "hemisferio", "fuso-destino", "hemisferio-destino", "dt-levantamento", "max-pontos", "dry-run"]);
 
 export const USO =
   "Uso:\n" +
   "  medir:   npm run superficie:carga -- --arquivo <levantamento.xml> --dry-run [--fuso <18 a 25> --hemisferio S|N] [--datum <texto>]\n" +
   "  carregar: npm run superficie:carga -- --arquivo <levantamento.xml> --superficie <uuid> --admin <uuid> --datum <texto> --fuso <n> --hemisferio S|N --dt-levantamento AAAA-MM-DD\n" +
-  "            (variável TOPOGRAFIA_DATABASE_URL e STORAGE_S3_*; o fuso do arquivo tem de ser o da superfície; um arquivo por vez)\n" +
-  "Sai com 0 (feito ou já carregado), 1 (arquivo ilegível ou erro do banco/armazenamento), 2 (uso), 3 (ponto inválido), 4 (passou de 2 GiB) ou 5 (tamanho do objeto enviado diferente).";
+  "            (variável TOPOGRAFIA_DATABASE_URL e STORAGE_S3_*; o fuso do arquivo tem de ser o da superfície; um arquivo por vez;\n" +
+  `            --max-pontos <n> sobe o teto de leitura de ${MAX_PONTOS_PADRAO} pontos, só se o banco aceita mais)\n` +
+  "Sai com 0 (feito ou já carregado), 1 (arquivo ilegível ou erro do banco/armazenamento), 2 (uso), 3 (ponto inválido), 4 (passou de 2 GiB) ou 5 (objeto enviado diferente: tamanho ou resumo sha256).\n" +
+  "Na carga, a última linha da saída é `ESTADO: ...` (blocos gravados, arquivo ainda não visível; ou completo).";
 
 export function lerArgumentos(argv: string[]): { ok: true; args: Argumentos } | { ok: false; erros: string[] } {
   const erros: string[] = [];
@@ -120,12 +143,12 @@ export function lerArgumentos(argv: string[]): { ok: true; args: Argumentos } | 
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (!a.startsWith("--")) {
-      erros.push(`Argumento solto "${a}": cada opção começa com "--".`);
+      erros.push(`Argumento solto "${limpo(a)}": cada opção começa com "--".`);
       continue;
     }
     const nome = a.slice(2);
     if (!OPCOES.has(nome)) {
-      erros.push(`Opção desconhecida: ${a}.`);
+      erros.push(`Opção desconhecida: ${limpo(a)}.`);
       continue;
     }
     if (nome === "dry-run") {
@@ -145,7 +168,7 @@ export function lerArgumentos(argv: string[]): { ok: true; args: Argumentos } | 
     if (f === undefined && h === undefined) return null;
     const fuso = Number(f);
     if (h !== "S" && h !== "N") erros.push(`--hemisferio${sufixo}: use S ou N (junto com --fuso${sufixo}).`);
-    else if (!Number.isInteger(fuso) || fuso < 18 || fuso > (h === "S" ? 25 : 22)) erros.push(`--fuso${sufixo}: "${f}" não é fuso UTM do Brasil no hemisfério ${h} (S: 18 a 25; N: 18 a 22).`);
+    else if (!Number.isInteger(fuso) || fuso < 18 || fuso > (h === "S" ? 25 : 22)) erros.push(`--fuso${sufixo}: "${limpo(String(f))}" não é fuso UTM do Brasil no hemisfério ${h} (S: 18 a 25; N: 18 a 22).`);
     else return { fuso, hemisferio: h as "S" | "N" };
     return null;
   };
@@ -158,14 +181,16 @@ export function lerArgumentos(argv: string[]): { ok: true; args: Argumentos } | 
   if (dt !== undefined) {
     const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dt);
     const data = d ? new Date(Date.UTC(+d[1], +d[2] - 1, +d[3])) : null;
-    if (!data || data.toISOString().slice(0, 10) !== dt) erros.push(`--dt-levantamento: "${dt}" não é uma data AAAA-MM-DD válida.`);
+    if (!data || data.toISOString().slice(0, 10) !== dt) erros.push(`--dt-levantamento: "${limpo(dt)}" não é uma data AAAA-MM-DD válida.`);
     else if (dt > new Date().toISOString().slice(0, 10)) erros.push(`--dt-levantamento: ${dt} está no futuro.`);
   }
+  const mp = v.get("max-pontos")?.trim();
+  if (mp !== undefined && !/^[1-9]\d{0,14}$/.test(mp)) erros.push(`--max-pontos: "${limpo(mp)}" não é um número inteiro maior que zero.`);
 
   if (erros.length > 0) return { ok: false, erros };
   return {
     ok: true,
-    args: { arquivo: v.get("arquivo")!, datumVertical: datum ?? null, origem, destino: destinoDado ?? origem, dryRun, dtLevantamento: dt ?? null, superficie: v.get("superficie") ?? null, admin: v.get("admin") ?? null },
+    args: { arquivo: v.get("arquivo")!, datumVertical: datum ?? null, origem, destino: destinoDado ?? origem, dryRun, dtLevantamento: dt ?? null, superficie: v.get("superficie") ?? null, admin: v.get("admin") ?? null, maxPontos: mp === undefined ? null : Number(mp) },
   };
 }
 
@@ -269,8 +294,8 @@ function medirSuperficie(s: SuperficieEmMemoria, med: Medida) {
 // ---------------------------------------------------------------------------
 
 const inteiro = (x: number) => formatDecimal(x, 0);
-const nomeSemCaminho = (caminho: string) => caminho.split(/[\\/]/).pop() || caminho;
-const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const nomeSemCaminho = (caminho: string) => limpo(caminho.split(/[\\/]/).pop() || caminho);
+const msg = (e: unknown) => limpo(e instanceof Error ? e.message : String(e));
 const MB = 1024 * 1024;
 
 function relatorio(args: Argumentos, tamanho: { bytes: number; sha256: string; segundos: number }, c: Awaited<ReturnType<typeof lerSuperficieCompleta>>, med: Medida): string[] {
@@ -335,7 +360,7 @@ export async function executar(argv: string[], deps: Dependencias): Promise<numb
   try {
     contagens = await lerSuperficieCompleta(observar(deps.abrirFluxo(args.arquivo)), (s) => medirSuperficie(s, med));
   } catch (e) {
-    deps.erro(`Não foi possível ler o arquivo (${args.arquivo}): ${msg(e)}`);
+    deps.erro(`Não foi possível ler o arquivo (${limpo(args.arquivo)}): ${msg(e)}`);
     return 1;
   }
   const linhas = relatorio(args, { bytes, sha256: h.digest("hex"), segundos: (Date.now() - t0) / 1000 }, contagens, med);
@@ -352,9 +377,13 @@ export async function executar(argv: string[], deps: Dependencias): Promise<numb
 // Carga (sem --dry-run)
 // ---------------------------------------------------------------------------
 
-const TETO_BYTES = 2147483648; // 2 GiB (desenho B.4); o freio é do script, o banco não impõe teto
+const TETO_BYTES = 2147483648; // 2 GiB (desenho B.4); o alerta antes do envio e o código 4 depois são do script, o banco não impõe teto
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ESPERAS_MS = [1000, 4000, 16000]; // até 3 repetições, espera crescente
+const ESTADO_BLOCOS = "ESTADO: blocos gravados; arquivo ainda não visível (falta o relevo).";
+const ESTADO_COMPLETO = "ESTADO: completo.";
+// Erro HTTP do armazenamento que manda repetir: 429 e 5xx (o adaptador S3 sobe com `code` "HTTP_<status>").
+const HTTP_REPETIR = /^HTTP_(429|5\d\d)$/;
 // Erro de rede (postgres.js e Node) e os dois SQLSTATE que mandam repetir: 40001 (serialização) e 57014 (cancelado por tempo).
 const REPETIR = new Set([
   "40001", "57014", "ECONNRESET", "ECONNREFUSED", "ETIMEDOUT", "EPIPE", "ENOTFOUND", "EAI_AGAIN", "UND_ERR_SOCKET", "UND_ERR_CONNECT_TIMEOUT",
@@ -368,7 +397,7 @@ const codigoDe = (e: unknown): string | undefined => {
   return typeof v === "string" ? v : undefined;
 };
 
-/** Repete a MESMA chamada (mesmos bytes) em erro de rede, 40001 ou 57014; qualquer outro erro sobe na hora. `tambem`: SQLSTATE a repetir só nesta chamada. */
+/** Repete a MESMA chamada (mesmos bytes) em erro de rede, 40001, 57014 ou HTTP 429/5xx do armazenamento; qualquer outro erro sobe na hora. `tambem`: SQLSTATE a repetir só nesta chamada. */
 async function comTentativas<T>(f: () => Promise<T>, deps: Dependencias, tambem: string[] = []): Promise<T> {
   const esperar = deps.esperar ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   for (let i = 0; ; i++) {
@@ -376,7 +405,7 @@ async function comTentativas<T>(f: () => Promise<T>, deps: Dependencias, tambem:
       return await f();
     } catch (e) {
       const c = codigoDe(e);
-      if (i >= ESPERAS_MS.length || !c || !(REPETIR.has(c) || tambem.includes(c))) throw e;
+      if (i >= ESPERAS_MS.length || !c || !(REPETIR.has(c) || HTTP_REPETIR.test(c) || tambem.includes(c))) throw e;
       await esperar(ESPERAS_MS[i]);
     }
   }
@@ -391,6 +420,15 @@ function falhaDoBanco(e: unknown, etapa: "registrar" | "lote" | "concluir"): str
   return t;
 }
 
+/** Compara o que o HEAD devolveu com o esperado (tamanho e resumo); devolve o problema em texto, ou null se confere. */
+function problemaDoObjeto(o: ObjetoArmazenado | null, esperado: { tamanho: number; sha256Base64: string }): string | null {
+  if (!o) return "o objeto não existe no armazenamento";
+  if (o.tamanho !== esperado.tamanho) return `o objeto tem tamanho ${o.tamanho} e o esperado é ${esperado.tamanho}`;
+  if (o.sha256Base64 === null) return "o armazenamento não devolveu o resumo do objeto (x-amz-checksum-sha256): não dá para conferir o conteúdo";
+  if (o.sha256Base64 !== esperado.sha256Base64) return "o resumo sha256 do objeto é diferente do esperado (conteúdo diferente)";
+  return null;
+}
+
 async function carregar(args: Argumentos, deps: Dependencias): Promise<number> {
   const faltam: string[] = [];
   if (!args.superficie) faltam.push("--superficie");
@@ -403,11 +441,14 @@ async function carregar(args: Argumentos, deps: Dependencias): Promise<number> {
     deps.erro(USO);
     return 2;
   }
-  const { superficie, admin, datumVertical, origem, dtLevantamento } = args as Argumentos & { superficie: string; admin: string; datumVertical: string; dtLevantamento: string; origem: NonNullable<Argumentos["origem"]> };
-  if (!UUID.test(superficie) || !UUID.test(admin)) {
+  const { superficie: superficieDada, admin: adminDado, datumVertical, origem, dtLevantamento } = args as Argumentos & { superficie: string; admin: string; datumVertical: string; dtLevantamento: string; origem: NonNullable<Argumentos["origem"]> };
+  if (!UUID.test(superficieDada) || !UUID.test(adminDado)) {
     deps.erro("--superficie e --admin precisam ser uuid.");
     return 2;
   }
+  // O uuid do banco é sempre minúsculo: a chave do objeto e a conferência de quem abriu o arquivo dependem disso.
+  const superficie = superficieDada.toLowerCase();
+  const admin = adminDado.toLowerCase();
   if (args.destino && (args.destino.fuso !== origem.fuso || args.destino.hemisferio !== origem.hemisferio)) {
     deps.erro("Esta versão não faz a conversão de coordenadas entre fusos UTM: o fuso do arquivo tem de ser o da superfície (retire --fuso-destino).");
     return 2;
@@ -427,6 +468,16 @@ async function carregar(args: Argumentos, deps: Dependencias): Promise<number> {
   const nome = nomeSemCaminho(args.arquivo);
   const pasta = await mkdtemp(join(tmpdir(), "superficie-"));
   let banco: BancoSuperficie | null = null;
+  // Ctrl+C (SIGINT, 130) e kill (SIGTERM, 143): apaga a pasta temporária e sai; o `finally` abaixo não roda quando o processo sai aqui.
+  const sair = deps.sair ?? ((c: number) => process.exit(c));
+  const aoSinal = (codigo: number) => () => {
+    rmSync(pasta, { recursive: true, force: true });
+    sair(codigo);
+  };
+  const aoSigint = aoSinal(130);
+  const aoSigterm = aoSinal(143);
+  process.once("SIGINT", aoSigint);
+  process.once("SIGTERM", aoSigterm);
   try {
     // 1. Hash do original e gzip para arquivo temporário, na mesma passada em que os pontos são lidos.
     const gzCaminho = join(pasta, "original.xml.gz");
@@ -480,13 +531,20 @@ async function carregar(args: Argumentos, deps: Dependencias): Promise<number> {
             xyz.set(s.pontos.subarray(i, i + 3), 3 * nPontos++);
           }
         }
-      });
+      }, { maxPontos: args.maxPontos ?? MAX_PONTOS_PADRAO });
       gz.end();
       await gzFim;
     } catch (e) {
       gz.destroy();
       arquivoGz.destroy();
-      deps.erro(`Não foi possível ler o arquivo (${args.arquivo}): ${msg(e)}`);
+      if (e instanceof ErroLimitePontos) {
+        deps.erro(
+          `O arquivo ${limpo(args.arquivo)} tem mais de ${inteiro(e.limite)} pontos: a leitura parou antes de montar os blocos e nada foi gravado. ` +
+            `${inteiro(MAX_PONTOS_PADRAO)} é o padrão do banco; se o administrador da plataforma subiu o limite deste cliente, use --max-pontos <n> (o banco é quem decide).`,
+        );
+        return 1;
+      }
+      deps.erro(`Não foi possível ler o arquivo (${limpo(args.arquivo)}): ${msg(e)}`);
       return 1;
     }
     const invalidos = contagens.pontosInvalidos + invalidosFaixa;
@@ -575,32 +633,90 @@ async function carregar(args: Argumentos, deps: Dependencias): Promise<number> {
       deps.erro(falhaDoBanco(e, "registrar"));
       return 1;
     }
+    // O objeto esperado no armazenamento: o gzip de agora e, na retomada, o que o banco guardou ao registrar. Se o gzip gerado agora
+    // difere do guardado (outra versão do zlib), vale o do banco: o objeto já enviado é usado e NUNCA regravado.
+    let esperado = { tamanho: bytesGz, sha256Base64: Buffer.from(sha256Comprimido, "hex").toString("base64") };
+    let gzipDifere = false;
+    if (reg.situacao !== "novo") {
+      try {
+        const g = await comTentativas(() => banco!.arquivoGuardado(reg.arquivoId), deps);
+        if (g?.sha256Comprimido && g.tamanhoComprimido && (g.sha256Comprimido.toLowerCase() !== sha256Comprimido || g.tamanhoComprimido !== bytesGz)) {
+          gzipDifere = true;
+          esperado = { tamanho: g.tamanhoComprimido, sha256Base64: Buffer.from(g.sha256Comprimido, "hex").toString("base64") };
+          deps.saida("O gzip gerado agora difere do que o banco guardou na primeira vez: o objeto já guardado será conferido e usado, sem regravar.");
+        }
+      } catch (e) {
+        deps.erro(falhaDoBanco(e, "registrar"));
+        return 1;
+      }
+    }
+    // Sem mexer no armazenamento além de HEAD (e PUT só quando o objeto não existe): objeto existente divergente é recusado, nunca sobrescrito.
+    const objetoExistente = async () => {
+      try {
+        const o = await comTentativas(() => armazenamento.cabecalho(chave), deps);
+        return { o, erro: null as string | null };
+      } catch (e) {
+        return { o: null, erro: `Falha no armazenamento: ${msg(e)}` };
+      }
+    };
+
     if (reg.situacao === "ja_completo") {
-      deps.saida(`Arquivo ${nome} já carregado (hash ${sha256Original}): nada enviado.`);
+      const { o, erro } = await objetoExistente();
+      const problema = erro ?? problemaDoObjeto(o, esperado);
+      if (problema) {
+        deps.erro(`O banco já tem o arquivo ${nome} completo, mas o original no armazenamento não confere (${chave}): ${problema}.`);
+        return 1;
+      }
+      deps.saida(`Arquivo ${nome} já carregado (hash ${sha256Original}): nada enviado; o original no armazenamento confere (tamanho e resumo).`);
+      deps.saida(ESTADO_COMPLETO);
       return 0;
     }
     deps.saida(`Arquivo ${nome}: ${reg.situacao === "novo" ? "registrado" : "retomada"}, ${inteiro(nPontos)} pontos, ${inteiro(blocos.length)} blocos em ${inteiro(lotes.length)} lotes.`);
-    // Aviso (não para a carga): o total já no banco mais os bytes de bloco deste arquivo passariam de 2 GiB.
+    // Alerta (não para a carga): o total já no banco mais os bytes de bloco deste arquivo passariam de 2 GiB.
     try {
       const antes = await comTentativas(() => banco!.medirTamanho(), deps);
       if (antes.totalBytes + bytesBlocos > TETO_BYTES) {
-        deps.saida(`Atenção: o banco já tem ${formatDecimal(antes.totalBytes / MB, 2)} MB e este arquivo soma ${formatDecimal(bytesBlocos / MB, 2)} MB de blocos: o total passa do teto de 2 GiB. A carga segue; o comando para no fim se o teto passar.`);
+        deps.saida(`Alerta: o banco já tem ${formatDecimal(antes.totalBytes / MB, 2)} MB e este arquivo soma ${formatDecimal(bytesBlocos / MB, 2)} MB de blocos: o total passa do teto de 2 GiB. A carga segue; o comando para no fim se o teto passar.`);
       }
     } catch (e) {
-      deps.saida(`Aviso do teto de 2 GiB não calculado: ${msg(e)}`);
+      deps.saida(`Alerta do teto de 2 GiB não calculado: ${msg(e)}`);
     }
 
-    // 4. Armazenamento: só envia se o objeto faltar ou tiver outro tamanho; depois HEAD e confere o tamanho.
-    try {
-      if ((await comTentativas(() => armazenamento.tamanho(chave), deps)) !== bytesGz) await comTentativas(() => armazenamento.enviar(chave, gzCaminho), deps);
-      const depois = await comTentativas(() => armazenamento.tamanho(chave), deps);
-      if (depois !== bytesGz) {
-        deps.erro(`O objeto ${chave} ficou com tamanho ${depois ?? "inexistente"} no armazenamento e o gzip tem ${bytesGz} bytes: parei antes de gravar blocos.`);
-        return 5;
+    // 4. Armazenamento: objeto existente é conferido (tamanho e resumo) e usado; ausente é enviado com o resumo e conferido de novo.
+    {
+      const { o, erro } = await objetoExistente();
+      if (erro) {
+        deps.erro(erro);
+        return 1;
       }
-    } catch (e) {
-      deps.erro(`Falha no armazenamento: ${msg(e)}`);
-      return 1;
+      if (o) {
+        const problema = problemaDoObjeto(o, esperado);
+        if (problema) {
+          deps.erro(`O objeto ${chave} já existe no armazenamento e não confere: ${problema}. Não foi sobrescrito e nenhum bloco foi gravado.`);
+          return 1;
+        }
+      } else {
+        if (gzipDifere) {
+          deps.erro(`O objeto ${chave} sumiu do armazenamento e o gzip gerado agora difere do que o banco guardou: não envio um objeto que o banco não reconheceria. Nada foi gravado.`);
+          return 1;
+        }
+        try {
+          await comTentativas(() => armazenamento.enviar(chave, gzCaminho, esperado.sha256Base64), deps);
+        } catch (e) {
+          deps.erro(`Falha no armazenamento: ${msg(e)}`);
+          return 1;
+        }
+        const { o: depois, erro: erroDepois } = await objetoExistente();
+        if (erroDepois) {
+          deps.erro(erroDepois);
+          return 1;
+        }
+        const problema = problemaDoObjeto(depois, esperado);
+        if (problema) {
+          deps.erro(`O objeto ${chave} ficou diferente do enviado: ${problema}. Parei antes de gravar blocos.`);
+          return 5;
+        }
+      }
     }
 
     // 5 e 6. Lotes a partir do contador do banco (retomada), cada um numa transação, e fim da fase de blocos.
@@ -631,14 +747,22 @@ async function carregar(args: Argumentos, deps: Dependencias): Promise<number> {
       deps.saida(`Nada a enviar: blocos já concluídos (fase ${reg.fase}).`);
     }
 
-    // 9. Medida e freio.
-    const medida = await comTentativas(() => banco!.medirTamanho(), deps);
-    deps.saida(
-      `arquivo ${nome}: ${inteiro(nPontos)} pontos, ${inteiro(blocos.length)} blocos, ${formatDecimal(bytesBlocos / MB, 2)} MB de blocos, ${inteiro(medida.ladrilhos)} ladrilhos, ` +
-        `${formatDecimal(medida.bytesLadrilhos / MB, 2)} MB de ladrilhos; total no banco ${formatDecimal(medida.totalBytes / MB, 2)} MB, ${formatDecimal((100 * medida.totalBytes) / TETO_BYTES, 1)}% do teto de 2 GiB`,
-    );
+    // 9. Medida e código 4. Tudo já está gravado: se a medida falhar, avisa e segue com o código que a carga merece (0).
+    let medida: Awaited<ReturnType<BancoSuperficie["medirTamanho"]>> | null = null;
+    try {
+      medida = await comTentativas(() => banco!.medirTamanho(), deps);
+    } catch (e) {
+      deps.saida(`Aviso: os blocos estão gravados, mas a medida do tamanho no banco falhou (${msg(e)}); o teto de 2 GiB não foi conferido.`);
+    }
+    if (medida) {
+      deps.saida(
+        `arquivo ${nome}: ${inteiro(nPontos)} pontos, ${inteiro(blocos.length)} blocos, ${formatDecimal(bytesBlocos / MB, 2)} MB de blocos, ${inteiro(medida.ladrilhos)} ladrilhos, ` +
+          `${formatDecimal(medida.bytesLadrilhos / MB, 2)} MB de ladrilhos; total no banco ${formatDecimal(medida.totalBytes / MB, 2)} MB, ${formatDecimal((100 * medida.totalBytes) / TETO_BYTES, 1)}% do teto de 2 GiB`,
+      );
+    }
     deps.saida("Blocos gravados. O arquivo fica na fase ladrilhos: o relevo de 1 m vem em fatia posterior, e até lá leitor nenhum enxerga este arquivo (só o administrador).");
-    if (medida.totalBytes > TETO_BYTES) {
+    deps.saida(ESTADO_BLOCOS); // última linha da saída (a mensagem do código 4 vai para o canal de erro)
+    if (medida && medida.totalBytes > TETO_BYTES) {
       deps.erro("Teto de 2 GiB passou. Confirme com o dono antes do próximo arquivo.");
       return 4;
     }
@@ -647,6 +771,8 @@ async function carregar(args: Argumentos, deps: Dependencias): Promise<number> {
     deps.erro(`Falha inesperada: ${msg(e)}`);
     return 1;
   } finally {
+    process.off("SIGINT", aoSigint);
+    process.off("SIGTERM", aoSigterm);
     await banco?.fechar().catch(() => {});
     await rm(pasta, { recursive: true, force: true });
   }
