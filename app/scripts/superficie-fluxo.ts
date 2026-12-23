@@ -32,6 +32,8 @@ export interface ContagensLeitura {
 export interface OpcoesFluxo {
   /** Teto (bytes) de texto pendente sem fechar a tag. Padrão 16 MB. */
   limiteTagBytes?: number;
+  /** Aborta (ErroLimitePontos) quando os pontos válidos lidos passam deste número, antes de fechar a <Surface>. Sem teto se faltar. */
+  maxPontos?: number;
 }
 
 type Pedaco = string | Uint8Array;
@@ -51,18 +53,36 @@ function atributo(tag: string, nome: string): string | null {
   return fim < 0 ? null : tag.slice(ini, fim);
 }
 
-/** Fim (posição do ">") da tag que abre em `lt`, ou -1 se ainda não chegou. Respeita ">" dentro de aspas. */
-function fimDaTag(buf: string, lt: number, simples: boolean): number {
+const erroTagSemFim = (limite: number) => new Error(`tag sem fim: mais de ${limite} bytes seguidos sem fechar um elemento (arquivo não parece LandXML)`);
+
+/**
+ * Fim (posição do ">") da tag que abre em `lt`, ou -1 se ainda não chegou. Respeita ">" dentro de aspas.
+ * As aspas são contadas de forma incremental (cada caractere é visto uma vez, sem fatiar o texto a cada ">"), e a tag
+ * que passa de `limite` bytes sem fechar derruba a leitura dentro do laço, sem esperar o fim do arquivo.
+ */
+function fimDaTag(buf: string, lt: number, simples: boolean, limite: number): number {
   let de = lt + 1;
+  let dq = 0;
+  let sq = 0;
   for (;;) {
     const gt = buf.indexOf(">", de);
     if (gt < 0) return -1;
     if (simples) return gt;
-    const trecho = buf.slice(lt, gt);
-    const dq = trecho.split('"').length - 1;
-    const sq = trecho.split("'").length - 1;
+    if (gt - lt > limite) throw erroTagSemFim(limite);
+    for (let i = de; i < gt; i++) {
+      const c = buf.charCodeAt(i);
+      if (c === 34) dq++;
+      else if (c === 39) sq++;
+    }
     if (dq % 2 === 0 && sq % 2 === 0) return gt;
     de = gt + 1;
+  }
+}
+
+/** A leitura passou do teto de pontos pedido por quem chama (`maxPontos`). */
+export class ErroLimitePontos extends Error {
+  constructor(readonly limite: number) {
+    super(`mais de ${limite} pontos no arquivo`);
   }
 }
 
@@ -130,6 +150,7 @@ export async function lerSuperficieCompleta(
     pts[3 * nPts + 2] = z;
     ids.set(chaveDeId(id.trim()), nPts++);
     r.pontosLidos++;
+    if (opcoes.maxPontos !== undefined && r.pontosLidos > opcoes.maxPontos) throw new ErroLimitePontos(opcoes.maxPontos);
   };
 
   const face = (tag: string, texto: string) => {
@@ -182,7 +203,7 @@ export async function lerSuperficieCompleta(
       const proxima = buf.charCodeAt(lt + 2);
       const ehP = c1 === 80 /* P */ && (Number.isNaN(proxima) || eEspaco(proxima) || proxima === 62 || proxima === 47);
       const ehF = c1 === 70 /* F */ && (Number.isNaN(proxima) || eEspaco(proxima) || proxima === 62 || proxima === 47);
-      const gt = fimDaTag(buf, lt, ehP || ehF || c1 === 47 /* fechamento */);
+      const gt = fimDaTag(buf, lt, ehP || ehF || c1 === 47 /* fechamento */, limite);
       if (gt < 0) return buf.slice(lt);
       if (ehP || ehF) {
         if (buf.charCodeAt(gt - 1) === 47 /* / */) {
@@ -217,9 +238,7 @@ export async function lerSuperficieCompleta(
   for await (const pedaco of fluxo) {
     resto += typeof pedaco === "string" ? pedaco : decodificador.decode(pedaco, { stream: true });
     resto = processar(resto);
-    if (resto.length > limite) {
-      throw new Error(`tag sem fim: mais de ${limite} bytes seguidos sem fechar um elemento (arquivo não parece LandXML)`);
-    }
+    if (resto.length > limite) throw erroTagSemFim(limite);
   }
   resto += decodificador.decode();
   processar(resto);

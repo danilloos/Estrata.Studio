@@ -1,17 +1,25 @@
 /**
- * Carga da superfície topográfica inteira (todo ponto e toda face de um LandXML). Nesta versão só mede:
+ * Carga da superfície topográfica inteira (todo ponto de um LandXML), um arquivo por vez.
  *
- *   npm run superficie:carga -- --arquivo levantamento.xml --dry-run [--fuso 24 --hemisferio S] [--datum "<texto>"]
+ *   medir:    npm run superficie:carga -- --arquivo levantamento.xml --dry-run [--fuso 24 --hemisferio S] [--datum "<texto>"]
+ *   carregar: npm run superficie:carga -- --arquivo levantamento.xml --superficie <uuid> --admin <uuid> --datum "<texto>" --fuso 24 --hemisferio S
  *
- * Lê o arquivo em fluxo (uma <Surface> por vez na memória) e escreve o relatório de tamanho: pontos, faces, blocos de 100 m,
- * bytes, repetição e ladrilhos. Não abre banco nem S3. Sem --dry-run recusa (a carga no banco é a fatia seguinte).
- * A lógica está em `superficie-comando.ts`; o leitor, em `superficie-fluxo.ts`.
+ * Com `--dry-run` lê o arquivo em fluxo e escreve o relatório de tamanho; não abre banco nem armazenamento. Sem ele, registra o arquivo,
+ * envia o original comprimido (.gz) ao armazenamento, grava os blocos de 100 m em lotes e conclui a fase de blocos (o relevo de 1 m vem
+ * em fatia posterior). Variáveis: `TOPOGRAFIA_DATABASE_URL` (conexão do dono do banco, a mesma da topografia) e `STORAGE_S3_*` (as
+ * mesmas das fotos e anexos). Rodar de novo o mesmo comando continua de onde parou.
+ * A lógica está em `superficie-comando.ts`; o leitor, em `superficie-fluxo.ts`; o banco, em `superficie-banco.ts`.
  */
 import { createReadStream } from "node:fs";
+import { abrirArmazenamentoS3 } from "./superficie-armazenamento";
+import { abrirBancoSuperficie } from "./superficie-banco";
 import { executar } from "./superficie-comando";
 
 executar(process.argv.slice(2), {
   abrirFluxo: (c) => createReadStream(c, { highWaterMark: 1 << 20 }),
+  urlBanco: process.env.TOPOGRAFIA_DATABASE_URL,
+  abrirBanco: abrirBancoSuperficie,
+  abrirArmazenamento: () => abrirArmazenamentoS3(),
   saida: (m) => console.log(m),
   erro: (m) => console.error(m),
 }).then(
