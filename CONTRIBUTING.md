@@ -36,7 +36,7 @@ npx vitest run --pool=forks      # 2. testes unitários e de paridade
 npm run build                    # 3. next build
 ```
 
-A verificação 4 é a **suíte de acesso entre clientes**, que roda num Postgres com PostGIS e prova o isolamento por RLS (resultado esperado: `Todos os 1099 casos PASSaram.`). Na raiz do repositório, em Linux:
+A verificação 4 é a **suíte de acesso entre clientes**, que roda num Postgres com PostGIS e prova o isolamento por RLS (resultado esperado: `Todos os 1124 casos PASSaram.`). Na raiz do repositório, em Linux:
 
 ```bash
 docker run -d --name estrata_ci_pg -p 127.0.0.1:54399:5432 -e POSTGRES_PASSWORD=testpw postgis/postgis:17-3.5
