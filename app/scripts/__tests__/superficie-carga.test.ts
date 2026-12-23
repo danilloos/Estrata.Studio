@@ -50,6 +50,8 @@ interface Arq {
   abertoPor: string;
   blocos: Map<string, string>;
   pontos: number;
+  /** Ladrilhos de relevo já gravados no arquivo (nenhum, nesta fatia). */
+  ladrilhos?: number;
   /** Resumo e tamanho do gzip que o banco guardou ao registrar. */
   shaGz?: string;
   tamGz?: number;
@@ -72,6 +74,7 @@ interface Mundo {
   /** O que `arquivoGuardado` devolve no lugar do que o registro guardou. */
   guardado: { sha256Comprimido: string | null; tamanhoComprimido: number | null } | null;
   medirFalha: boolean;
+  resumosConcluir: Record<string, unknown>[];
   datum: string;
   srid: number;
 }
@@ -90,6 +93,7 @@ const novoMundo = (): Mundo => ({
   puts: [],
   guardado: null,
   medirFalha: false,
+  resumosConcluir: [],
   datum: "Imbituba",
   srid: 31984,
 });
@@ -115,9 +119,9 @@ function bancoFalso(w: Mundo, admin: string): BancoSuperficie {
     },
     async arquivoGuardado() {
       w.chamadas.push("guardado");
-      if (w.guardado) return w.guardado;
       const a = w.arq!;
-      return { sha256Comprimido: a.shaGz ?? null, tamanhoComprimido: a.tamGz ?? null };
+      if (w.guardado) return { ...w.guardado, ladrilhosGravados: a.ladrilhos ?? 0 };
+      return { sha256Comprimido: a.shaGz ?? null, tamanhoComprimido: a.tamGz ?? null, ladrilhosGravados: a.ladrilhos ?? 0 };
     },
     async gravarLote(_id, lote, itens): Promise<RetornoLote> {
       w.chamadas.push(`lote:${lote}`);
@@ -142,13 +146,22 @@ function bancoFalso(w: Mundo, admin: string): BancoSuperficie {
       falha(w.depois, `lote:${lote}`);
       return r;
     },
-    async concluir(): Promise<RetornoConcluir> {
+    async concluir(_id, resumo): Promise<RetornoConcluir> {
       w.chamadas.push("concluir");
+      w.resumosConcluir.push(resumo);
       falha(w.antes, "concluir");
       const a = w.arq!;
-      if (a.pontos !== a.esperados) throw erroSql("23514", "Faltam pontos.");
-      a.fase = "ladrilhos";
-      return { fase: "ladrilhos", blocosGravados: a.blocos.size, pontosGravados: a.pontos, bytesBlocos: 0 };
+      // Mesmas regras de `superficie_arquivo_concluir` (migration 0215).
+      if (a.fase === "blocos") {
+        if (a.pontos !== a.esperados) throw erroSql("23514", "Faltam pontos.");
+        a.fase = "ladrilhos";
+      } else if (a.fase === "ladrilhos") {
+        const esp = resumo.ladrilhos_esperados;
+        if (typeof esp !== "number") throw erroSql("22023", "Informe ladrilhos_esperados (inteiro) no resumo.");
+        if (esp !== (a.ladrilhos ?? 0)) throw erroSql("23514", `Ladrilhos gravados (${a.ladrilhos ?? 0}) diferentes dos esperados (${esp}).`);
+        a.fase = "completo";
+      } else throw erroSql("23514", "O arquivo já está completo.");
+      return { fase: a.fase, blocosGravados: a.blocos.size, pontosGravados: a.pontos, bytesBlocos: 0 };
     },
     async medirTamanho() {
       w.chamadas.push("medir");
@@ -948,5 +961,110 @@ describe("carga: falha na medida final", () => {
     expect(m.erro()).not.toContain("Falha inesperada");
     expect(m.saida()).toContain("conexão do dono caiu");
     expect(m.saida().split("\n").pop()).toBe("ESTADO: blocos gravados; arquivo ainda não visível (falta o relevo).");
+  });
+});
+
+describe("carga: --concluir-sem-relevo", () => {
+  const xml = xmlDe(pontosDaGrade(2, 2));
+  const SEM = [...ARGS, "--concluir-sem-relevo"];
+  const SEM_RELEVO = "ESTADO: completo (sem relevo).";
+
+  it("conclui o arquivo com zero ladrilhos: fica completo, resumo explica e a última linha é o estado sem relevo", async () => {
+    const w = novoMundo();
+    const m = montar(xml, w);
+    expect(await executar(SEM, m.deps)).toBe(0);
+    expect(w.arq!.fase).toBe("completo");
+    expect(w.chamadas.filter((c) => c === "concluir")).toHaveLength(2); // blocos -> ladrilhos, ladrilhos -> completo
+    expect(w.resumosConcluir[1]).toMatchObject({ ladrilhos_esperados: 0 });
+    expect(m.saida()).toContain("sem relevo");
+    expect(m.saida()).toContain("passo próprio");
+    expect(m.saida()).not.toContain("leitor nenhum enxerga");
+    expect(m.saida().split("\n").pop()).toBe(SEM_RELEVO);
+  });
+
+  it("a conferência do original no armazenamento vem antes de concluir", async () => {
+    const w = novoMundo();
+    expect(await executar(SEM, montar(xml, w).deps)).toBe(0);
+    expect(w.chamadas.indexOf("head")).toBeGreaterThan(-1);
+    expect(w.chamadas.indexOf("head")).toBeLessThan(w.chamadas.indexOf("concluir"));
+  });
+
+  it("objeto adulterado + a opção: saída 1, o arquivo não é concluído", async () => {
+    const w = novoMundo();
+    expect(await executar(ARGS, montar(xml, w).deps)).toBe(0); // sem a opção: fica na fase ladrilhos
+    const chave = chaveDoMundo(w);
+    const b = Buffer.from(w.objetos.get(chave)!);
+    b[b.length - 1] ^= 1;
+    w.objetos.set(chave, b);
+    w.chamadas.length = 0;
+    const m = montar(xml, w);
+    expect(await executar(SEM, m.deps)).toBe(1);
+    expect(w.arq!.fase).toBe("ladrilhos");
+    expect(w.chamadas).not.toContain("concluir");
+  });
+
+  it("sem a opção nada muda: o arquivo para na fase ladrilhos e a última linha é a de blocos gravados", async () => {
+    const w = novoMundo();
+    const m = montar(xml, w);
+    expect(await executar(ARGS, m.deps)).toBe(0);
+    expect(w.arq!.fase).toBe("ladrilhos");
+    expect(w.chamadas.filter((c) => c === "concluir")).toHaveLength(1);
+    expect(m.saida().split("\n").pop()).toBe("ESTADO: blocos gravados; arquivo ainda não visível (falta o relevo).");
+  });
+
+  it("retomada: arquivo parado na fase ladrilhos com zero ladrilhos + a opção conclui, sem enviar nem gravar lote", async () => {
+    const w = novoMundo();
+    expect(await executar(ARGS, montar(xml, w).deps)).toBe(0);
+    w.chamadas.length = 0;
+    w.resumosConcluir.length = 0;
+    const m = montar(xml, w);
+    expect(await executar(SEM, m.deps)).toBe(0);
+    expect(w.arq!.fase).toBe("completo");
+    expect(w.chamadas.some((c) => c.startsWith("lote:") || c === "put")).toBe(false);
+    expect(w.chamadas.filter((c) => c === "concluir")).toHaveLength(1);
+    expect(w.chamadas.indexOf("head")).toBeLessThan(w.chamadas.indexOf("concluir"));
+    expect(m.saida().split("\n").pop()).toBe(SEM_RELEVO);
+  });
+
+  it("retomada com ladrilhos já gravados + a opção: recusa com saída 1, mensagem clara, não conclui nem apaga", async () => {
+    const w = novoMundo();
+    expect(await executar(ARGS, montar(xml, w).deps)).toBe(0);
+    w.arq!.ladrilhos = 7;
+    w.chamadas.length = 0;
+    const m = montar(xml, w);
+    expect(await executar(SEM, m.deps)).toBe(1);
+    expect(m.erro()).toContain("7 ladrilhos");
+    expect(m.erro()).toContain("--concluir-sem-relevo");
+    expect(w.arq!.fase).toBe("ladrilhos");
+    expect(w.chamadas).not.toContain("concluir");
+    expect(m.saida()).not.toContain("ESTADO:");
+  });
+
+  it("erro do banco ao concluir: saída 1 com o texto do banco, sem linha de estado", async () => {
+    const w = novoMundo();
+    expect(await executar(ARGS, montar(xml, w).deps)).toBe(0); // fase ladrilhos
+    w.antes.set("concluir", [erroSql("XX000", "falha ao concluir")]);
+    const m = montar(xml, w);
+    expect(await executar(SEM, m.deps)).toBe(1);
+    expect(m.erro()).toContain("falha ao concluir");
+    expect(w.arq!.fase).toBe("ladrilhos");
+    expect(m.saida()).not.toContain("ESTADO:");
+  });
+
+  it("segunda rodada depois de concluída sem relevo: já completo, nada muda", async () => {
+    const w = novoMundo();
+    expect(await executar(SEM, montar(xml, w).deps)).toBe(0);
+    w.chamadas.length = 0;
+    const m = montar(xml, w);
+    expect(await executar(SEM, m.deps)).toBe(0);
+    expect(w.chamadas.some((c) => c.startsWith("lote:") || c === "concluir" || c === "put")).toBe(false);
+    expect(m.saida().split("\n").pop()).toBe("ESTADO: completo.");
+  });
+
+  it("no --dry-run é erro de uso (saída 2) e não abre o banco", async () => {
+    const m = montar(xml);
+    expect(await executar([...SEM, "--dry-run"], m.deps)).toBe(2);
+    expect(m.erro()).toContain("--concluir-sem-relevo");
+    expect(m.abrirBanco).not.toHaveBeenCalled();
   });
 });
