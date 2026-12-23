@@ -8,6 +8,7 @@ Quem atualiza uma instalação deve ler esta página antes ([`docs/atualizacao.m
 
 ### Corrigido
 
+- **Funções do raster fechadas para quem não entrou** (migration `0217`; exige aplicar no banco; sem efeito visível). As funções da extensão `postgis_raster` eram executáveis por qualquer visitante pelo serviço de dados; agora só quem entrou (`authenticated`) executa. O núcleo do PostGIS, usado pelo mapa e pelo perfil, não muda. Vale para servidor próprio; em banco hospedado cujo fornecedor é dono das funções da extensão a migration só avisa (WARNING), não fecha e não para as migrations (ver `docs/banco.md`). Depois de atualizar a extensão (`alter extension postgis_raster update`), rode o arquivo da migration de novo (ver `docs/banco.md`). Suíte de acesso com 5 casos novos (C1210 a C1214, total 1104). Ação ao atualizar: aplicar a migration.
 - **Foto de campo gravada uma vez só** no levantamento da pilha de RAP e na foto do ponto de coleta (sondagem, ficha de campo etapa 1): cada arquivo escolhido leva um número de envio e o servidor devolve o resultado do primeiro envio, sem erro, sem segunda linha e sem segundo arquivo. A aplicação e a foto da pilha já tinham essa proteção. Sem migration. Telas abertas antes da atualização seguem como antes até recarregar.
 
 ### Adicionado

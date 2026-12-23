@@ -26755,6 +26755,97 @@ select 'C1209_superficie_limite_atualizado_por_oculto',
               pg_temp.sf_sqlstate((select valor from _tv where chave = 'tt_col_oculta_leitor')), (select valor from _tv where chave = 'tt_col_ok'));
 
 -- ----------------------------------------------------------------------------
+-- 0217: funções da extensão postgis_raster fechadas para quem não entrou (anon e PUBLIC); authenticated segue executando.
+-- Mapa e perfil não mudam: os valores esperados abaixo são o estado de ANTES da 0217, escritos à mão (anon/authenticated/service_role).
+-- ----------------------------------------------------------------------------
+reset role;
+create temporary table _t1210 (k text primary key, v text);
+grant all on _t1210 to anon, authenticated;
+
+insert into _t1210
+select 'anon_exec', count(*)::text
+  from pg_proc p join pg_depend d on d.objid = p.oid and d.classid = 'pg_proc'::regclass and d.deptype = 'e'
+  join pg_extension e on e.oid = d.refobjid and e.extname = 'postgis_raster'
+ where has_function_privilege('anon', p.oid, 'execute');
+insert into _t1210
+select 'public_exec', count(*)::text
+  from pg_proc p join pg_depend d on d.objid = p.oid and d.classid = 'pg_proc'::regclass and d.deptype = 'e'
+  join pg_extension e on e.oid = d.refobjid and e.extname = 'postgis_raster'
+ where p.proacl is null or exists (select 1 from aclexplode(p.proacl) a where a.grantee = 0 and a.privilege_type = 'EXECUTE');
+insert into _t1210
+select 'total', count(*)::text || '/' || count(*) filter (where has_function_privilege('authenticated', p.oid, 'execute'))::text
+  from pg_proc p join pg_depend d on d.objid = p.oid and d.classid = 'pg_proc'::regclass and d.deptype = 'e'
+  join pg_extension e on e.oid = d.refobjid and e.extname = 'postgis_raster';
+-- Núcleo do PostGIS (fora da extensão raster): quantas sobrecargas existem e quantas o anon executa.
+insert into _t1210
+select 'core', count(*)::text || '/' || count(*) filter (where has_function_privilege('anon', p.oid, 'execute'))::text
+  from pg_proc p join pg_depend d on d.objid = p.oid and d.classid = 'pg_proc'::regclass and d.deptype = 'e'
+  join pg_extension e on e.oid = d.refobjid and e.extname = 'postgis'
+ where p.proname in ('st_asmvt', 'st_transform', 'st_makeline', 'st_asmvtgeom', 'st_intersects');
+-- Mapa e perfil: quem executa hoje (anon/authenticated/service_role).
+insert into _t1210
+select 'mapa_perfil',
+       string_agg(split_part(split_part(s, '.', 2), '(', 1) || '=' || case when has_function_privilege('anon', s::regprocedure, 'execute') then 't' else 'f' end
+                  || case when has_function_privilege('authenticated', s::regprocedure, 'execute') then 't' else 'f' end
+                  || case when has_function_privilege('service_role', s::regprocedure, 'execute') then 't' else 'f' end, ' ' order by s)
+  from unnest(array[
+    'public.cadastro_perfil_obras(uuid,text)', 'public.cadastro_perfil_marcos_fora(uuid)', 'public.cadastro_km_snv(uuid,text,numeric)',
+    'public.cadastro_greide_celulas(uuid,numeric,numeric,numeric,text)', 'public.sondagem_utm_para_ponto(numeric,numeric,smallint,text)',
+    'public.st_asmvt(anyelement)', 'public.st_transform(geometry,integer)']) s;
+
+-- Chamada de verdade: monta um raster vazio de 10 x 10 e lê a largura.
+set local role authenticated;
+do $$ begin
+  begin
+    insert into _t1210 values ('auth_call', public.st_width(public.st_makeemptyraster(10, 10, 0, 0, 1))::text);
+  exception when others then insert into _t1210 values ('auth_call', 'erro:' || sqlstate);
+  end;
+end $$;
+reset role;
+set local role anon;
+do $$ begin
+  begin
+    insert into _t1210 values ('anon_call', public.st_width(public.st_makeemptyraster(10, 10, 0, 0, 1))::text);
+  exception when others then insert into _t1210 values ('anon_call', 'erro:' || sqlstate);
+  end;
+end $$;
+reset role;
+
+-- C1210 — nenhuma função da extensão postgis_raster executável por anon, nem por PUBLIC (proacl nulo ou com EXECUTE para PUBLIC).
+insert into _test_results
+select 'C1210_raster_anon_e_public_sem_execute',
+       case when (select v from _t1210 where k = 'anon_exec') = '0' and (select v from _t1210 where k = 'public_exec') = '0' then 'PASS' else 'FAIL' end,
+       format('anon executa=%s · PUBLIC executa=%s', (select v from _t1210 where k = 'anon_exec'), (select v from _t1210 where k = 'public_exec'));
+
+-- C1211 — chamada real: authenticated monta o raster vazio e lê a largura (10); anon recebe 42501 na mesma chamada.
+insert into _test_results
+select 'C1211_raster_chamada_real_authenticated_ok_anon_negado',
+       case when (select v from _t1210 where k = 'auth_call') = '10' and (select v from _t1210 where k = 'anon_call') = 'erro:42501' then 'PASS' else 'FAIL' end,
+       format('authenticated=%s · anon=%s', (select v from _t1210 where k = 'auth_call'), (select v from _t1210 where k = 'anon_call'));
+
+-- C1212 — trava de contagem: authenticated executa todas as funções da extensão raster (nenhuma ficou de fora) e a extensão não está vazia.
+insert into _test_results
+select 'C1212_raster_authenticated_executa_todas',
+       case when split_part((select v from _t1210 where k = 'total'), '/', 1)::int > 0
+             and split_part((select v from _t1210 where k = 'total'), '/', 1) = split_part((select v from _t1210 where k = 'total'), '/', 2) then 'PASS' else 'FAIL' end,
+       format('total/authenticated = %s', (select v from _t1210 where k = 'total'));
+
+-- C1213 — mapa e perfil intactos: privilégios de anon/authenticated/service_role iguais aos de antes da 0217 (t = executa, f = não).
+insert into _test_results
+select 'C1213_raster_mapa_perfil_privilegios_inalterados',
+       case when (select v from _t1210 where k = 'mapa_perfil') =
+            'cadastro_greide_celulas=ftf cadastro_km_snv=ftf cadastro_perfil_marcos_fora=ftf cadastro_perfil_obras=ftf '
+         || 'sondagem_utm_para_ponto=ftt st_asmvt=ttt st_transform=ttt' then 'PASS' else 'FAIL' end,
+       (select v from _t1210 where k = 'mapa_perfil');
+
+-- C1214 — núcleo do PostGIS intocado: todas as sobrecargas de st_asmvt, st_transform, st_makeline, st_asmvtgeom e st_intersects do PostGIS seguem executáveis por anon.
+insert into _test_results
+select 'C1214_raster_nucleo_postgis_inalterado',
+       case when split_part((select v from _t1210 where k = 'core'), '/', 1)::int > 0
+             and split_part((select v from _t1210 where k = 'core'), '/', 1) = split_part((select v from _t1210 where k = 'core'), '/', 2) then 'PASS' else 'FAIL' end,
+       format('núcleo total/anon = %s', (select v from _t1210 where k = 'core'));
+
+-- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------
 \echo 'Resultados do teste de isolamento RLS:'
