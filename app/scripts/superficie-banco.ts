@@ -19,8 +19,8 @@ export function bancoSuperficieEmNomeDoAdministrador(sql: Sql, adminId: string):
 
   return {
     async contexto(superficieId: string) {
-      const [l] = await comoAdmin((tx) => tx`select tenant_id, srid, datum_vertical from public.superficie where id = ${superficieId}::uuid`);
-      return l ? { tenantId: l.tenant_id as string, srid: Number(l.srid), datumVertical: l.datum_vertical as string } : null;
+      const [l] = await comoAdmin((tx) => tx`select tenant_id, srid, datum_vertical, tipo from public.superficie where id = ${superficieId}::uuid`);
+      return l ? { tenantId: l.tenant_id as string, srid: Number(l.srid), datumVertical: l.datum_vertical as string, tipo: l.tipo as string } : null;
     },
     async registrar(p: ParametrosRegistrar): Promise<RetornoRegistrar> {
       const [l] = await comoAdmin(
@@ -34,9 +34,9 @@ export function bancoSuperficieEmNomeDoAdministrador(sql: Sql, adminId: string):
     async arquivoGuardado(arquivoId: string) {
       // Na mesma transação do administrador (RLS): o resumo e o tamanho do gzip que o banco guardou ao registrar o arquivo.
       const [l] = await comoAdmin(
-        (tx) => tx`select encode(sha256_comprimido, 'hex') as sha, tamanho_comprimido as tamanho, ladrilhos_gravados as ladrilhos from public.superficie_arquivo where id = ${arquivoId}::uuid`,
+        (tx) => tx`select encode(sha256_comprimido, 'hex') as sha, tamanho_comprimido as tamanho, to_char(dt_levantamento, 'YYYY-MM-DD') as dt, ladrilhos_gravados as ladrilhos from public.superficie_arquivo where id = ${arquivoId}::uuid`,
       );
-      return l ? { sha256Comprimido: (l.sha as string | null) ?? null, tamanhoComprimido: l.tamanho === null ? null : Number(l.tamanho), ladrilhosGravados: Number(l.ladrilhos) } : null;
+      return l ? { sha256Comprimido: (l.sha as string | null) ?? null, tamanhoComprimido: l.tamanho === null ? null : Number(l.tamanho), dtLevantamento: (l.dt as string | null) ?? null, ladrilhosGravados: Number(l.ladrilhos) } : null;
     },
     async gravarLote(arquivoId: string, lote: number, itens: ItemBloco[]): Promise<RetornoLote> {
       const [l] = await comoAdmin((tx) => tx`select public.superficie_blocos_gravar(${arquivoId}::uuid, ${lote}::integer, ${tx.json(itens as never)}::jsonb) as r`);

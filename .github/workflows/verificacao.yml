@@ -105,6 +105,8 @@ jobs:
         run: bash db/tests/migrate_registro_test.sh "$SERVIDOR"
       - name: Teste da troca do rótulo de altitude (0214)
         run: bash db/tests/datum_0214_test.sh "$SERVIDOR"
+      - name: Teste das funções do raster fechadas para quem não entrou (0217)
+        run: bash db/tests/raster_0217_test.sh "$SERVIDOR"
       - name: Guarda estática da cópia diária
         run: bash db/tests/copia_fluxo_test.sh
       - name: Teste da restauração e da retenção da cópia diária
