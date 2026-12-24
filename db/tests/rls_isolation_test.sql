@@ -27350,6 +27350,14 @@ update public.superficie_arquivo set concluido_em = now() where id = pg_temp.sf_
 insert into public.superficie_ladrilho (superficie_id, tn, te, tenant_id, projeto_id, rast, celulas_com_dado, algoritmo, arquivo_id)
 select a.superficie_id, 0, 0, a.tenant_id, a.projeto_id, public.st_makeemptyraster(128, 128, 0, 0, 1), 1, 'teste', a.id
   from public.superficie_arquivo a where a.id = pg_temp.sf_aid('dc_f5');
+-- Freio de 15 minutos (0220): quem não abriu o arquivo só o descarta 15 minutos depois do último lote. Os arquivos acima foram abertos por a0100 e alguns são descartados por outro administrador
+-- (a0f2a). O dono do banco recua o carimbo deles em 1 hora: blocos e arquivo são travados contra UPDATE, então a trava sai só durante estas instruções e volta logo depois.
+alter table public.superficie_bloco disable trigger trg_superficie_bloco_trava;
+alter table public.superficie_arquivo disable trigger trg_superficie_arquivo_trava;
+update public.superficie_bloco set criado_em = criado_em - interval '1 hour' where arquivo_id in (select id from public.superficie_arquivo where nome like 'dc-f_.xml');
+update public.superficie_arquivo set criado_em = criado_em - interval '1 hour' where nome like 'dc-f_.xml';
+alter table public.superficie_bloco enable trigger trg_superficie_bloco_trava;
+alter table public.superficie_arquivo enable trigger trg_superficie_arquivo_trava;
 
 insert into _tv values
   ('dc_soma0', pg_temp.v_n(format($q$select coalesce(sum(pontos_esperados), 0)::text from public.superficie_arquivo where tenant_id = %L$q$, :'tt_ta'))),
@@ -27672,6 +27680,123 @@ insert into _test_results
 select 'C1258_superficie_descarte_auditoria_traz_hash_comprimido_abertura_e_gravados',
        case when (select valor from _tv where chave = 'dc_aud_campos') = concat_ws('|', repeat('9f', 32), :'sf_a'::text, 'true', '5', '2') then 'PASS' else 'FAIL' end,
        (select valor from _tv where chave = 'dc_aud_campos');
+
+-- ============================================================================
+-- Freio de 15 minutos no descarte e teto de trabalho da cota no ponto (0220) — C1259–C1263.
+-- Freio: quatro arquivos novos na superfície T1 do descarte, todos abertos por a0100 (`sf_a`); o descarte por OUTRO administrador (a0f2a) vale só 15 minutos depois do último lote.
+-- G1: lote agora. G2: arquivo aberto há 1 hora e lote há 20 minutos. G3: arquivo aberto agora, sem lote. G4: aberto há 1 hora, lote há 14 minutos e depois há 16. O dono do banco recua os
+-- carimbos (`now()` fica parado dentro da transação do teste). Cada chave de `_tv` começa por `fz_` (freio) ou `ct_` (teto da cota). Teto da cota: c07 (400 002 pontos nas células do ponto, as
+-- duas cargas do teto da seção) estoura; c09 (200 000 + 200 000 = 400 000, exatamente o teto) lê.
+-- ============================================================================
+reset role;
+create function pg_temp.fz_recuar(p_arq uuid, p_arquivo interval, p_blocos interval) returns void language plpgsql as $$
+begin
+  alter table public.superficie_bloco disable trigger trg_superficie_bloco_trava;
+  alter table public.superficie_arquivo disable trigger trg_superficie_arquivo_trava;
+  update public.superficie_bloco set criado_em = now() - p_blocos where arquivo_id = p_arq;
+  update public.superficie_arquivo set criado_em = now() - p_arquivo where id = p_arq;
+  alter table public.superficie_bloco enable trigger trg_superficie_bloco_trava;
+  alter table public.superficie_arquivo enable trigger trg_superficie_arquivo_trava;
+end $$;
+-- Quantos arquivos e blocos dos quatro seguem no banco e quantas linhas de descarte a auditoria tem para eles: `arquivos/blocos/auditoria`.
+create function pg_temp.fz_conta(p_arqs uuid[]) returns text language sql as $$
+  select (select count(*) from public.superficie_arquivo where id = any (p_arqs)) || '/' || (select count(*) from public.superficie_bloco where arquivo_id = any (p_arqs)) || '/'
+      || (select count(*) from public.auditoria where depois ->> 'evento' = 'superficie_arquivo_descartado' and (depois ->> 'arquivo_id')::uuid = any (p_arqs))
+$$;
+set local role authenticated;
+insert into _tv values
+  ('fz_g1', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('dc_s1'), 'dc-g1.xml', 'f1', 1, 23, 'Altitude de teste', null)),
+  ('fz_g2', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('dc_s1'), 'dc-g2.xml', 'f2', 1, 23, 'Altitude de teste', null)),
+  ('fz_g3', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('dc_s1'), 'dc-g3.xml', 'f3', 1, 23, 'Altitude de teste', null)),
+  ('fz_g4', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('dc_s1'), 'dc-g4.xml', 'f4', 1, 23, 'Altitude de teste', null));
+insert into _tv values
+  ('fz_l1', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('fz_g1'), 0, jsonb_build_array(pg_temp.dc_item(30, 20, 1)))),
+  ('fz_l2', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('fz_g2'), 0, jsonb_build_array(pg_temp.dc_item(31, 20, 1)))),
+  ('fz_l4', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('fz_g4'), 0, jsonb_build_array(pg_temp.dc_item(32, 20, 1))));
+reset role;
+select pg_temp.fz_recuar(pg_temp.sf_aid('fz_g2'), interval '1 hour', interval '20 minutes');
+select pg_temp.fz_recuar(pg_temp.sf_aid('fz_g4'), interval '1 hour', interval '14 minutes');
+insert into _tv values
+  ('fz_antes', pg_temp.fz_conta(array[pg_temp.sf_aid('fz_g1'), pg_temp.sf_aid('fz_g2'), pg_temp.sf_aid('fz_g3'), pg_temp.sf_aid('fz_g4')]));
+set local role authenticated;
+-- Recusas: outro administrador, G1 (lote agora), G3 (registrado agora, sem lote) e G4 (lote há 14 minutos, mesmo com o arquivo aberto há 1 hora).
+insert into _tv values
+  ('fz_g1_outro', pg_temp.dc_desc(:'sf_adm2', pg_temp.sf_aid('fz_g1'))),
+  ('fz_g3_outro', pg_temp.dc_desc(:'sf_adm2', pg_temp.sf_aid('fz_g3'))),
+  ('fz_g4_14', pg_temp.dc_desc(:'sf_adm2', pg_temp.sf_aid('fz_g4')));
+reset role;
+insert into _tv values
+  ('fz_apos_recusa', pg_temp.fz_conta(array[pg_temp.sf_aid('fz_g1'), pg_temp.sf_aid('fz_g3'), pg_temp.sf_aid('fz_g4')]));
+select pg_temp.fz_recuar(pg_temp.sf_aid('fz_g4'), interval '1 hour', interval '16 minutes');
+set local role authenticated;
+-- Passam: outro administrador em G2 (lote há 20 minutos) e em G4 (agora há 16); quem abriu (a0100) em G1 (lote agora) e em G3 (registrado agora).
+insert into _tv values
+  ('fz_g2_20', pg_temp.dc_desc(:'sf_adm2', pg_temp.sf_aid('fz_g2'))),
+  ('fz_g4_16', pg_temp.dc_desc(:'sf_adm2', pg_temp.sf_aid('fz_g4'))),
+  ('fz_g1_abriu', pg_temp.dc_desc(:'sf_a', pg_temp.sf_aid('fz_g1'))),
+  ('fz_g3_abriu', pg_temp.dc_desc(:'sf_a', pg_temp.sf_aid('fz_g3')));
+reset role;
+insert into _tv values
+  ('fz_depois', pg_temp.fz_conta(array[pg_temp.sf_aid('fz_g1'), pg_temp.sf_aid('fz_g2'), pg_temp.sf_aid('fz_g3'), pg_temp.sf_aid('fz_g4')])),
+  ('fz_aud_quem', pg_temp.v_n(format($q$select string_agg(depois ->> 'nome' || '=' || (user_id = %L)::text || '/' || (depois ->> 'aberto_por' = %L)::text, ' ' order by depois ->> 'nome') from public.auditoria
+                    where depois ->> 'evento' = 'superficie_arquivo_descartado' and depois ->> 'nome' in ('dc-g1.xml', 'dc-g2.xml', 'dc-g3.xml', 'dc-g4.xml')$q$, :'sf_adm2', :'sf_a')));
+
+-- Teto de trabalho da cota: c09 = duas cargas de 200 000 pontos todos na célula do ponto (norte 7 000 045 m, leste 500 050 m): 400 000 pontos de trabalho, o teto. c07 tem as duas cargas de
+-- 200 001 (400 002) do caso C1236.
+select pg_temp.lt_sup('c09', '001', 'executado', 'Trabalho da cota no limite', 'publicada');
+select pg_temp.lt_arq('b43', 'c09', 'completo', null, timestamptz '2026-02-01 10:00+00', 200000);
+select pg_temp.lt_arq('b44', 'c09', 'completo', null, timestamptz '2026-02-02 10:00+00', 200000);
+select pg_temp.lt_blk(v.a, 70000, 5000, (select array_agg(450000 order by g) from generate_series(1, 200000) g), (select array_agg(500000) from generate_series(1, 200000)), (select array_agg(1000000) from generate_series(1, 200000)))
+  from (values ('b43'), ('b44')) v(a);
+set local role authenticated;
+insert into _tv values
+  ('ct_estoura', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c07'), 7000045.0, 500050.0)),
+  ('ct_estoura_adm', pg_temp.lt_cota(:'sf_a', pg_temp.lt_u('c07'), 7000045.0, 500050.0)),
+  ('ct_limite', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c09'), 7000045.0, 500050.0)),
+  ('ct_longe', pg_temp.lt_cota(:'sf_leitor', pg_temp.lt_u('c07'), 7000030.0, 500050.0));
+reset role;
+
+-- C1259 — freio: outro administrador (a0f2a) é recusado (23514, "envio recente", 15 minutos e "a partir de") no arquivo com lote agora (G1), no que acabou de ser registrado e não tem lote (G3) e no que tem lote há
+-- 14 minutos mesmo aberto há 1 hora (G4: conta o último lote, não a abertura). Nada é apagado nem auditado: G1, G3 e G4 seguem (3 arquivos, 2 blocos, nenhuma linha de descarte).
+insert into _test_results
+select 'C1259_superficie_descarte_freio_outro_administrador_antes_de_15_minutos_recusado',
+       case when pg_temp.sf_sqlstate((select valor from _tv where chave = 'fz_g1_outro')) = '23514' and (select valor from _tv where chave = 'fz_g1_outro') like '%envio recente%'
+             and (select valor from _tv where chave = 'fz_g1_outro') like '%15 minutos%' and (select valor from _tv where chave = 'fz_g1_outro') like '%a partir de%'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'fz_g3_outro')) = '23514' and (select valor from _tv where chave = 'fz_g3_outro') like '%envio recente%'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'fz_g4_14')) = '23514' and (select valor from _tv where chave = 'fz_g4_14') like '%envio recente%'
+             and (select valor from _tv where chave = 'fz_antes') = '4/3/0' and (select valor from _tv where chave = 'fz_apos_recusa') = '3/2/0' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 200), ' · ' order by chave) from _tv where chave in ('fz_g1_outro', 'fz_g3_outro', 'fz_g4_14', 'fz_antes', 'fz_apos_recusa'));
+
+-- C1260 — freio: outro administrador (a0f2a) descarta depois de 15 minutos sem lote: G2 (lote há 20 minutos) e G4 (lote agora há 16 minutos, depois de ter sido recusado com 14). As 2 respostas
+-- trazem 1 bloco removido; os arquivos e os blocos somem.
+insert into _test_results
+select 'C1260_superficie_descarte_freio_outro_administrador_depois_de_15_minutos_passa',
+       case when (select valor from _tv where chave = 'fz_g2_20') like 'OK:%' and pg_temp.g_j((select valor from _tv where chave = 'fz_g2_20'), 'blocos_removidos') = '1'
+             and (select valor from _tv where chave = 'fz_g4_16') like 'OK:%' and pg_temp.g_j((select valor from _tv where chave = 'fz_g4_16'), 'blocos_removidos') = '1'
+             and (select valor from _tv where chave = 'fz_depois') = '0/0/4' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 120), ' · ' order by chave) from _tv where chave in ('fz_g2_20', 'fz_g4_16', 'fz_depois'));
+
+-- C1261 — freio: quem abriu o arquivo (a0100) descarta de imediato, com lote agora (G1) e recém-registrado (G3). Na auditoria, o descarte de G2 e G4 é de a0f2a e o de G1 e G3 de a0100; `aberto_por` é a0100 nos quatro.
+insert into _test_results
+select 'C1261_superficie_descarte_freio_quem_abriu_descarta_de_imediato',
+       case when (select valor from _tv where chave = 'fz_g1_abriu') like 'OK:%' and (select valor from _tv where chave = 'fz_g3_abriu') like 'OK:%'
+             and (select valor from _tv where chave = 'fz_aud_quem') = 'dc-g1.xml=false/true dc-g2.xml=true/true dc-g3.xml=false/true dc-g4.xml=true/true' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 160), ' · ' order by chave) from _tv where chave in ('fz_g1_abriu', 'fz_g3_abriu', 'fz_aud_quem'));
+
+-- C1262 — teto de trabalho da cota: no ponto do c07 (duas cargas de 200 001 pontos na célula do ponto, 400 002 de trabalho) a função recusa com 54000 e o texto pede para reduzir o raio, para o leitor
+-- e para o administrador, antes de decodificar ponto; longe do ponto (norte 7 000 030 m, só 2 pontos nas células vizinhas) a mesma superfície responde "sem medida" (0), sem erro.
+insert into _test_results
+select 'C1262_superficie_cota_no_ponto_teto_de_trabalho_estoura',
+       case when pg_temp.sf_sqlstate((select valor from _tv where chave = 'ct_estoura')) = '54000' and (select valor from _tv where chave = 'ct_estoura') like '%A cota no ponto passa de 400000 pontos de trabalho. Reduza o raio.%'
+             and (select valor from _tv where chave = 'ct_estoura_adm') = (select valor from _tv where chave = 'ct_estoura') and (select valor from _tv where chave = 'ct_longe') = '0' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 140), ' · ' order by chave) from _tv where chave in ('ct_estoura', 'ct_estoura_adm', 'ct_longe'));
+
+-- C1263 — teto de trabalho da cota: com exatamente 400 000 pontos de trabalho (c09: duas cargas de 200 000 na célula do ponto) a cota é lida: distância 0, 400 000 medidas no lugar, cota única e o arquivo criado
+-- depois (b44) no empate exato de distância e de data.
+insert into _test_results
+select 'C1263_superficie_cota_no_ponto_teto_de_trabalho_no_limite_le',
+       case when (select valor from _tv where chave = 'ct_limite') = '1/1000000/70000450000/5000500000/0/400000/1000000/1000000/44' then 'PASS' else 'FAIL' end,
+       (select valor from _tv where chave = 'ct_limite');
 
 -- ----------------------------------------------------------------------------
 -- 0217: funções da extensão postgis_raster fechadas para quem não entrou (anon e PUBLIC); authenticated segue executando.

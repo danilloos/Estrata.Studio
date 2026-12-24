@@ -227,6 +227,16 @@ Sem efeito visível. Uma função nova e duas travas trocadas (`create or replac
 - **Limite.** O objeto do arquivo no armazenamento não é apagado (o banco não o alcança); a chave fica na auditoria.
 - Desfazer: `drop function public.superficie_arquivo_descartar(uuid, text)` e recolocar o corpo das duas travas pelo da `0215`. Casos C1240 a C1258 na suíte de acesso.
 
+## Superfície topográfica: freio no descarte e teto de trabalho da cota (`0220`)
+
+Sem efeito visível. Duas funções trocadas (`create or replace`, mesma assinatura); nenhuma tabela, coluna ou índice novo; nenhum dado é gravado ao aplicar. Reaplicável. Exige aplicar no banco.
+
+- **`superficie_arquivo_descartar`: freio de 15 minutos.** Quem NÃO abriu o arquivo (`auth.uid()` diferente de `criado_por`) só o descarta 15 minutos depois do último lote enviado; quem abriu descarta quando quiser. Recusa com 23514 e a mensagem "O arquivo ... tem envio recente (último lote em ...): só quem o abriu o descarta antes de 15 minutos de parada. Outro administrador pode descartá-lo a partir de ...". A conferência vem depois das recusas de arquivo completo e de sinal de conclusão e antes de ligar a marca do descarte: recusa não apaga nem audita nada.
+- **Qual carimbo.** Sem coluna nova: o arquivo só tem `criado_em` e `concluido_em`, mas cada lote gravado cria blocos com `criado_em` (e bloco nunca muda). O último envio é `greatest(arquivo.criado_em, max(bloco.criado_em))`; arquivo sem bloco conta a partir do registro. Lote reenviado que só repete blocos já gravados não cria linha e não conta como envio novo.
+- **`superficie_cota_no_ponto`: teto de trabalho.** Soma, pelo índice do bloco (sem decodificar ponto), os pontos das células que tocam o raio mais 1 cm; acima de 400 000 recusa com 54000 "A cota no ponto passa de 400000 pontos de trabalho. Reduza o raio.", o mesmo teto e SQLSTATE da seção. Abaixo do teto, resultado e ordenação iguais aos da `0218` (o mais próximo; data só no empate exato). `set jit to off`, `security definer`, `search_path` fixo e grants repetidos.
+- **Não entra:** conferência do original no armazenamento ao concluir o arquivo. O banco não alcança o armazenamento e não guarda campo de "objeto conferido"; ver `docs/cadastro-rodoviario.md`, item "O que o banco confere ao concluir".
+- Desfazer: recolocar o corpo de `superficie_arquivo_descartar` pelo da `0219` e o de `superficie_cota_no_ponto` pelo da `0218`. Casos C1259 a C1263 na suíte de acesso (e o teste sem banco `app/scripts/__tests__/superficie-banco-ligacao.test.ts`, que confere o adaptador da carga contra as funções das migrations).
+
 ## Cadastro rodoviário: eixo encerrado e km do SNV dos marcos (`0213`)
 
 Sem efeito visível além da lista do Cadastro (eixo encerrado aparece marcado e no fim). A migration só cria e troca funções; nenhum dado é gravado ao aplicá-la.
@@ -244,7 +254,7 @@ Sem efeito visível além da lista do Cadastro (eixo encerrado aparece marcado e
 
 ## Suíte de acesso (RLS)
 
-`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1143 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
+`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1148 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
 
 Em Windows e macOS (Docker Desktop):
 
