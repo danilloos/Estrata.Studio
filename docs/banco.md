@@ -216,6 +216,17 @@ Sem efeito visível (nenhuma tela chama as funções ainda). Duas funções, sem
 - Só arquivo com `fase = 'completo'` e da mesma superfície do bloco é lido. Com o comando de carga desta versão, nenhum arquivo chega a `completo` (falta o relevo de 1 m): até lá as duas funções não devolvem dado de carga real (`achou = false`; zero linhas na seção).
 - Desfazer: `drop function public.superficie_cota_no_ponto(uuid, numeric, numeric, numeric); drop function public.superficie_secao_no_km(uuid, uuid, text, numeric, numeric, numeric, numeric);`. Casos C1220 a C1239 na suíte de acesso.
 
+## Superfície topográfica: descarte de arquivo com carga parada (`0219`)
+
+Sem efeito visível. Uma função nova e duas travas trocadas (`create or replace`); nenhum dado é gravado ao aplicar. Exige aplicar no banco.
+
+- **`superficie_arquivo_descartar(p_arquivo, p_justificativa)`** (`security definer`, `search_path` fixo, `anon` sem `execute`): o administrador do cliente dono da superfície descarta um arquivo cuja carga parou e nunca foi concluída. Apaga os blocos do arquivo e a linha do arquivo (assim os pontos saem do banco e do teto da `0216`, e o mesmo hash pode ser registrado de novo), grava `superficie_arquivo_descartado` em `auditoria` (com justificativa, `sha256_original`, `sha256_comprimido`, quem abriu o arquivo e quando, chave do objeto, pontos e blocos já gravados e o que foi removido) e devolve `{arquivo_id, superficie_id, fase, pontos_esperados, blocos_removidos, pontos_removidos}`. Recusas: 42501 (não é administrador do cliente, ou arquivo que não existe ou de outro cliente, com o texto "Superfície fora do seu cliente ou da sua concessão."), 22023 e 22001 (justificativa de 5 a 500), 23514 (arquivo `completo`; ou com `concluido_em`, `ladrilhos_gravados` maior que zero ou algum ladrilho). O esquema não guarda "já foi completo alguma vez" e a `0215` permite a volta de `completo` para `ladrilhos`; por isso, na dúvida, qualquer indício de conclusão recusa. Superfície anulada não impede.
+- **Travas.** `fn_superficie_bloco_trava` e `fn_superficie_arquivo_trava` ganham uma exceção no DELETE: vale só com a marca de transação `estrata.superficie_descarte` igual ao id do arquivo e o arquivo sem fase `completo` e sem `concluido_em`. A função liga a marca antes de apagar e a deixa vazia depois. Sem a marca (ou com a de outro arquivo), apagar bloco ou arquivo, alterar bloco e esvaziar a tabela seguem dando 23514; nada de `session_replication_role` nem `disable trigger`.
+- **Dono do banco.** O dono do banco, em sessão direta, pode apagar um arquivo não concluído ligando a marca à mão, sem linha de auditoria; arquivo `completo` continua travado mesmo assim. Usuário logado (`authenticated`) que ligue a marca não apaga nada (42501).
+- **Concorrência.** Toma primeiro a trava do cliente (`superficie-teto:`) e depois a da superfície, a mesma ordem do registro de arquivo.
+- **Limite.** O objeto do arquivo no armazenamento não é apagado (o banco não o alcança); a chave fica na auditoria.
+- Desfazer: `drop function public.superficie_arquivo_descartar(uuid, text)` e recolocar o corpo das duas travas pelo da `0215`. Casos C1240 a C1258 na suíte de acesso.
+
 ## Cadastro rodoviário: eixo encerrado e km do SNV dos marcos (`0213`)
 
 Sem efeito visível além da lista do Cadastro (eixo encerrado aparece marcado e no fim). A migration só cria e troca funções; nenhum dado é gravado ao aplicá-la.
@@ -233,7 +244,7 @@ Sem efeito visível além da lista do Cadastro (eixo encerrado aparece marcado e
 
 ## Suíte de acesso (RLS)
 
-`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1124 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
+`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1143 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
 
 Em Windows e macOS (Docker Desktop):
 
