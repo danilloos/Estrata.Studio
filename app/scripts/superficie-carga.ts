@@ -8,6 +8,7 @@
  * envia o original comprimido (.gz) ao armazenamento, grava os blocos de 100 m em lotes e conclui a fase de blocos (o relevo de 1 m vem
  * em fatia posterior). Variáveis: `TOPOGRAFIA_DATABASE_URL` (conexão do dono do banco, a mesma da topografia) e `STORAGE_S3_*` (as
  * mesmas das fotos e anexos). Rodar de novo o mesmo comando continua de onde parou.
+ * `--concluir-sem-relevo` (só na carga real) fecha o arquivo com zero ladrilhos: ele fica `completo` e legível, sem o relevo de 1 m.
  * A lógica está em `superficie-comando.ts`; o leitor, em `superficie-fluxo.ts`; o banco, em `superficie-banco.ts`.
  */
 import { createReadStream } from "node:fs";
