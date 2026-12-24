@@ -34,9 +34,9 @@ export function bancoSuperficieEmNomeDoAdministrador(sql: Sql, adminId: string):
     async arquivoGuardado(arquivoId: string) {
       // Na mesma transação do administrador (RLS): o resumo e o tamanho do gzip que o banco guardou ao registrar o arquivo.
       const [l] = await comoAdmin(
-        (tx) => tx`select encode(sha256_comprimido, 'hex') as sha, tamanho_comprimido as tamanho from public.superficie_arquivo where id = ${arquivoId}::uuid`,
+        (tx) => tx`select encode(sha256_comprimido, 'hex') as sha, tamanho_comprimido as tamanho, to_char(dt_levantamento, 'YYYY-MM-DD') as dt from public.superficie_arquivo where id = ${arquivoId}::uuid`,
       );
-      return l ? { sha256Comprimido: (l.sha as string | null) ?? null, tamanhoComprimido: l.tamanho === null ? null : Number(l.tamanho) } : null;
+      return l ? { sha256Comprimido: (l.sha as string | null) ?? null, tamanhoComprimido: l.tamanho === null ? null : Number(l.tamanho), dtLevantamento: (l.dt as string | null) ?? null } : null;
     },
     async gravarLote(arquivoId: string, lote: number, itens: ItemBloco[]): Promise<RetornoLote> {
       const [l] = await comoAdmin((tx) => tx`select public.superficie_blocos_gravar(${arquivoId}::uuid, ${lote}::integer, ${tx.json(itens as never)}::jsonb) as r`);

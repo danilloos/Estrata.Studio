@@ -115,6 +115,8 @@ export async function lerSuperficieCompleta(
   let fcs = new Uint32Array(3 * 1024);
   let nFcs = 0;
   let ids = new Map<string | number, number>();
+  // `</LandXML>` visto: sem ele o arquivo foi cortado (cópia interrompida) e não pode ser carregado como se estivesse inteiro.
+  let fechouDocumento = false;
 
   const abrir = () => {
     aberta = true;
@@ -228,6 +230,8 @@ export async function lerSuperficieCompleta(
         }
       } else if (buf.startsWith("/Surface", lt + 1)) {
         fechar();
+      } else if (buf.startsWith("/LandXML", lt + 1)) {
+        fechouDocumento = true;
       }
       pos = gt + 1;
     }
@@ -241,7 +245,9 @@ export async function lerSuperficieCompleta(
     if (resto.length > limite) throw erroTagSemFim(limite);
   }
   resto += decodificador.decode();
-  processar(resto);
-  fechar();
+  const sobra = processar(resto);
+  if (aberta || sobra.trim() !== "" || !fechouDocumento) {
+    throw new Error("arquivo incompleto ou cortado: o LandXML termina antes de fechar a <Surface> ou o documento (</LandXML>)");
+  }
   return r;
 }
