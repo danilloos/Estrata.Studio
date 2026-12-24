@@ -105,6 +105,8 @@ A ordem importa: **a migration vai antes do código que depende dela.** Uma migr
    ```
 
    O script aplica o chão de plataforma (idempotente), depois cada migration pendente; cada uma roda e se registra na mesma transação. Se uma falhar, nada dela fica no banco e o script para.
+
+   Procure na saída a linha `WARNING: 0217: NÃO foi possível fechar as N funções da extensão postgis_raster`. Em banco hospedado, em que o fornecedor é o dono dessas funções, ela é esperada: não é erro e não interrompe as migrations. Significa que as funções do raster seguem executáveis por quem não entrou, e só o fornecedor pode fechá-las. Peça isso a ele, ou aceite e registre o risco. Para conferir o estado, use o SQL da seção da `0217` em [`banco.md`](banco.md): o resultado deve ser 0 quando as funções estão fechadas. Em servidor próprio a migration fecha tudo, e uma falha de privilégio para o script com o erro 42501.
 4. Construa a imagem nova e publique-a ([`instalacao.md`](instalacao.md), caminho B, passos 6 e 7). Confira `GET /api/health`.
 
    No Neon com Data API, atualize também o cache do esquema da Data API. A documentação do Neon (página de solução de problemas da Data API) manda usar, no Console, **Postgres database > Data API > Refresh schema cache**, e lista tabelas e colunas novas como motivo; a página de referência da CLI traz o comando `neon data-api refresh-schema` (`--project-id`, `--branch`, `--database`). Essa documentação não cita função nova nem diz que o `notify pgrst` do `migrate.sh` chega à Data API gerenciada; por isso, depois de uma migration que cria função, use o botão ou o comando e teste a tela que usa a função. Em outro serviço gerenciado com PostgREST, siga a documentação do provedor para recarregar o esquema.

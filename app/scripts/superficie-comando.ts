@@ -70,7 +70,7 @@ export interface BancoSuperficie {
   gravarLote(arquivoId: string, lote: number, itens: ItemBloco[]): Promise<RetornoLote>;
   concluir(arquivoId: string, resumo: Record<string, unknown>): Promise<RetornoConcluir>;
   /** Resumo (sha256 em hex) e tamanho do gzip que o banco guardou ao registrar o arquivo; lidos na transação do administrador. */
-  arquivoGuardado(arquivoId: string): Promise<{ sha256Comprimido: string | null; tamanhoComprimido: number | null } | null>;
+  arquivoGuardado(arquivoId: string): Promise<{ sha256Comprimido: string | null; tamanhoComprimido: number | null; dtLevantamento?: string | null } | null>;
   /** Tamanho total (com TOAST e índices) das tabelas de bloco e ladrilho, medido com a conexão do dono. */
   medirTamanho(): Promise<{ totalBytes: number; ladrilhos: number; bytesLadrilhos: number }>;
   fechar(): Promise<void>;
@@ -112,6 +112,8 @@ export interface Argumentos {
   admin: string | null;
   /** Teto de pontos da leitura da carga (`--max-pontos`); `null` = `MAX_PONTOS_PADRAO`. */
   maxPontos: number | null;
+  /** Opções aceitas que o comando ignora (`--projeto`, `--justificativa`): o comando avisa. */
+  ignoradas: string[];
 }
 
 /**
@@ -133,7 +135,7 @@ export const USO =
   "  carregar: npm run superficie:carga -- --arquivo <levantamento.xml> --superficie <uuid> --admin <uuid> --datum <texto> --fuso <n> --hemisferio S|N --dt-levantamento AAAA-MM-DD\n" +
   "            (variável TOPOGRAFIA_DATABASE_URL e STORAGE_S3_*; o fuso do arquivo tem de ser o da superfície; um arquivo por vez;\n" +
   `            --max-pontos <n> sobe o teto de leitura de ${MAX_PONTOS_PADRAO} pontos, só se o banco aceita mais)\n` +
-  "Sai com 0 (feito ou já carregado), 1 (arquivo ilegível ou erro do banco/armazenamento), 2 (uso), 3 (ponto inválido), 4 (passou de 2 GiB) ou 5 (objeto enviado diferente: tamanho ou resumo sha256).\n" +
+  "Sai com 0 (feito ou já carregado), 1 (arquivo ilegível, incompleto ou cortado, ou erro do banco/armazenamento), 2 (uso, ou data do levantamento diferente da gravada), 3 (ponto inválido ou fora da faixa UTM do fuso), 4 (passou de 2 GiB) ou 5 (objeto enviado diferente: tamanho ou resumo sha256).\n" +
   "Na carga, a última linha da saída é `ESTADO: ...` (blocos gravados, arquivo ainda não visível; ou completo).";
 
 export function lerArgumentos(argv: string[]): { ok: true; args: Argumentos } | { ok: false; erros: string[] } {
@@ -190,7 +192,7 @@ export function lerArgumentos(argv: string[]): { ok: true; args: Argumentos } | 
   if (erros.length > 0) return { ok: false, erros };
   return {
     ok: true,
-    args: { arquivo: v.get("arquivo")!, datumVertical: datum ?? null, origem, destino: destinoDado ?? origem, dryRun, dtLevantamento: dt ?? null, superficie: v.get("superficie") ?? null, admin: v.get("admin") ?? null, maxPontos: mp === undefined ? null : Number(mp) },
+    args: { arquivo: v.get("arquivo")!, datumVertical: datum ?? null, origem, destino: destinoDado ?? origem, dryRun, dtLevantamento: dt ?? null, superficie: v.get("superficie") ?? null, admin: v.get("admin") ?? null, maxPontos: mp === undefined ? null : Number(mp), ignoradas: ["projeto", "justificativa"].filter((o) => v.has(o)).map((o) => `--${o}`) },
   };
 }
 
@@ -199,8 +201,26 @@ export function lerArgumentos(argv: string[]): { ok: true; args: Argumentos } | 
 // ---------------------------------------------------------------------------
 
 const LADRILHO_M = 128;
+/** Face cuja caixa passa disto em ladrilhos (12,8 km de lado) não é percorrida no `--dry-run`: é contada à parte. */
+const MAX_LADRILHOS_POR_FACE = 10_000;
 const INT32_MAX = 2147483647;
 const MAX_LOTE_ID = BLOCO_LIMITES.indiceMax + 1;
+
+/**
+ * Faixa de coordenada (metros) que a leitura do banco aceita (migration 0218, `superficie_cota_no_ponto`): leste de 100 000 a 900 000;
+ * norte de 6 000 000 a 10 000 000 no hemisfério sul (SIRGAS 2000, 31978 a 31985) e de 0 a 1 200 000 no norte. Ponto fora dela
+ * seria gravado e travado, e nunca lido: a carga recusa antes de gravar (saída 3). Fica aqui (e não em `lib/`) porque só o comando a usa.
+ */
+export const FAIXA_UTM = {
+  leste: { min: 100_000, max: 900_000 },
+  norte: { S: { min: 6_000_000, max: 10_000_000 }, N: { min: 0, max: 1_200_000 } },
+} as const;
+
+/** `n` e `e` em 0,1 mm (já quantizados). */
+const foraDaFaixaUtm = (n: number, e: number, hemisferio: "S" | "N") => {
+  const faixa = FAIXA_UTM.norte[hemisferio];
+  return e < FAIXA_UTM.leste.min * 10000 || e > FAIXA_UTM.leste.max * 10000 || n < faixa.min * 10000 || n > faixa.max * 10000;
+};
 
 /** Ponto que o bloco não guarda (fora de 0..200 000 blocos, ou cota fora de int32 em 0,1 mm): inválido (desenho C.15). */
 const foraDoBloco = (n: number, e: number, z: number, bn: number, be: number) =>
@@ -246,6 +266,8 @@ interface Medida {
   blocos: Map<number, number>;
   ladrilhos: Set<number>;
   pontosInvalidosFaixa: number;
+  /** Faces cuja caixa passa de `MAX_LADRILHOS_POR_FACE` ladrilhos: não entram na contagem de ladrilhos. */
+  facesForaDoLimite: number;
   exata: Repeticao;
   cm: Repeticao;
 }
@@ -253,7 +275,7 @@ interface Medida {
 const novaRepeticao = (): Repeticao => ({ grupos: 0, extras: 0, divergentes: 0, maiorIntervaloDmm: 0 });
 
 /** Soma uma <Surface> à medida e a solta: nada dela fica retido além dos contadores. */
-function medirSuperficie(s: SuperficieEmMemoria, med: Medida) {
+function medirSuperficie(s: SuperficieEmMemoria, med: Medida, hemisferio: "S" | "N" | null) {
   const total = s.pontos.length / 3;
   const qn = new Float64Array(total);
   const qe = new Float64Array(total);
@@ -264,7 +286,7 @@ function medirSuperficie(s: SuperficieEmMemoria, med: Medida) {
     const e = quantizar(s.pontos[3 * i + 1]);
     const z = quantizar(s.pontos[3 * i + 2]);
     const { bn, be } = chaveDoBloco(n, e);
-    if (foraDoBloco(n, e, z, bn, be)) {
+    if (foraDoBloco(n, e, z, bn, be) || (hemisferio !== null && foraDaFaixaUtm(n, e, hemisferio))) {
       med.pontosInvalidosFaixa++;
       continue;
     }
@@ -285,6 +307,11 @@ function medirSuperficie(s: SuperficieEmMemoria, med: Medida) {
     const a = 3 * s.faces[f], b = 3 * s.faces[f + 1], c = 3 * s.faces[f + 2];
     const t0 = lad(Math.min(p[a], p[b], p[c])), t1 = lad(Math.max(p[a], p[b], p[c]));
     const e0 = lad(Math.min(p[a + 1], p[b + 1], p[c + 1])), e1 = lad(Math.max(p[a + 1], p[b + 1], p[c + 1]));
+    // Vértice distante (ponto solto em 0,0 ligado a pontos de um fuso inteiro): a caixa teria centenas de milhões de ladrilhos.
+    if ((t1 - t0 + 1) * (e1 - e0 + 1) > MAX_LADRILHOS_POR_FACE) {
+      med.facesForaDoLimite++;
+      continue;
+    }
     for (let t = t0; t <= t1; t++) for (let e = e0; e <= e1; e++) med.ladrilhos.add(t * 4_000_000 + e);
   }
 }
@@ -329,6 +356,7 @@ function relatorio(args: Argumentos, tamanho: { bytes: number; sha256: string; s
     `  mesma posição de 0,1 mm: ${rep(med.exata)}`,
     `  mesma célula de 1 cm (aproximação): ${rep(med.cm)}`,
     `ladrilhos de ${LADRILHO_M} m tocados por faces (limite superior, por caixa da face): ${inteiro(med.ladrilhos.size)}`,
+    `faces fora do limite de ladrilhos (${inteiro(MAX_LADRILHOS_POR_FACE)} por face; não entram na contagem acima): ${inteiro(med.facesForaDoLimite)}`,
     `tempo de leitura e medida: ${formatDecimal(tamanho.segundos, 1)} s`,
   ];
 }
@@ -342,9 +370,10 @@ export async function executar(argv: string[], deps: Dependencias): Promise<numb
     return 2;
   }
   const args = lido.args;
+  if (args.ignoradas.length > 0) deps.erro(`Aviso: ${args.ignoradas.join(" e ")} ${args.ignoradas.length > 1 ? "foram ignoradas" : "foi ignorada"}: o comando não usa ${args.ignoradas.length > 1 ? "essas opções" : "essa opção"} (as funções do banco não pedem projeto nem justificativa).`);
   if (!args.dryRun) return carregar(args, deps);
 
-  const med: Medida = { blocos: new Map(), ladrilhos: new Set(), pontosInvalidosFaixa: 0, exata: novaRepeticao(), cm: novaRepeticao() };
+  const med: Medida = { blocos: new Map(), ladrilhos: new Set(), pontosInvalidosFaixa: 0, facesForaDoLimite: 0, exata: novaRepeticao(), cm: novaRepeticao() };
   const h = createHash("sha256");
   let bytes = 0;
   async function* observar(fluxo: AsyncIterable<string | Uint8Array>) {
@@ -358,7 +387,7 @@ export async function executar(argv: string[], deps: Dependencias): Promise<numb
   const t0 = Date.now();
   let contagens: Awaited<ReturnType<typeof lerSuperficieCompleta>>;
   try {
-    contagens = await lerSuperficieCompleta(observar(deps.abrirFluxo(args.arquivo)), (s) => medirSuperficie(s, med));
+    contagens = await lerSuperficieCompleta(observar(deps.abrirFluxo(args.arquivo)), (s) => medirSuperficie(s, med, args.origem?.hemisferio ?? null));
   } catch (e) {
     deps.erro(`Não foi possível ler o arquivo (${limpo(args.arquivo)}): ${msg(e)}`);
     return 1;
@@ -367,7 +396,7 @@ export async function executar(argv: string[], deps: Dependencias): Promise<numb
   deps.saida(linhas.join("\n"));
   const invalidos = contagens.pontosInvalidos + med.pontosInvalidosFaixa;
   if (invalidos > 0) {
-    deps.erro(`${inteiro(invalidos)} ponto(s) inválido(s) (não numérico, fora dos blocos 0 a ${inteiro(BLOCO_LIMITES.indiceMax)} ou cota fora de 214 km): a carga não gravaria nada.`);
+    deps.erro(`${inteiro(invalidos)} ponto(s) inválido(s) (não numérico, fora dos blocos 0 a ${inteiro(BLOCO_LIMITES.indiceMax)} ou cota fora de 214 km ou, com --fuso, fora da faixa de coordenadas do fuso): a carga não gravaria nada.`);
     return 3;
   }
   return 0;
@@ -497,6 +526,11 @@ async function carregar(args: Argumentos, deps: Dependencias): Promise<number> {
       arquivoGz.on("error", nao);
       gz.on("error", nao);
     });
+    // Erro de disco (tmpdir cheio ou sem acesso) ao gravar o gzip: guardado para a mensagem não dizer "arquivo ilegível".
+    let erroDeDisco: unknown = null;
+    arquivoGz.on("error", (e) => {
+      erroDeDisco = e;
+    });
     gzFim.catch(() => {});
     async function* observar(fluxo: AsyncIterable<string | Uint8Array>) {
       for await (const p of fluxo) {
@@ -521,7 +555,7 @@ async function carregar(args: Argumentos, deps: Dependencias): Promise<number> {
           const e = quantizar(s.pontos[i + 1]);
           const z = quantizar(s.pontos[i + 2]);
           const { bn, be } = chaveDoBloco(n, e);
-          if (foraDoBloco(n, e, z, bn, be)) invalidosFaixa++;
+          if (foraDoBloco(n, e, z, bn, be) || foraDaFaixaUtm(n, e, origem.hemisferio)) invalidosFaixa++;
           else {
             if (3 * nPontos + 3 > xyz.length) {
               const maior = new Float64Array(Math.ceil((xyz.length * 1.5) / 3) * 3);
@@ -544,12 +578,19 @@ async function carregar(args: Argumentos, deps: Dependencias): Promise<number> {
         );
         return 1;
       }
+      if (erroDeDisco) {
+        deps.erro(`Não foi possível gravar a cópia comprimida no disco temporário (${limpo(tmpdir())}): ${msg(erroDeDisco)}. Libere espaço ou aponte TMPDIR para outro disco. Nada foi gravado.`);
+        return 1;
+      }
       deps.erro(`Não foi possível ler o arquivo (${limpo(args.arquivo)}): ${msg(e)}`);
       return 1;
     }
     const invalidos = contagens.pontosInvalidos + invalidosFaixa;
     if (invalidos > 0) {
-      deps.erro(`${inteiro(invalidos)} ponto(s) inválido(s) (não numérico, fora dos blocos 0 a ${inteiro(BLOCO_LIMITES.indiceMax)} ou cota fora de 214 km): nada foi gravado.`);
+      deps.erro(
+        `${inteiro(invalidos)} ponto(s) inválido(s) (não numérico, fora dos blocos 0 a ${inteiro(BLOCO_LIMITES.indiceMax)}, cota fora de 214 km ou fora da faixa de coordenadas do fuso ${origem.fuso} ${origem.hemisferio}: ` +
+          `leste de ${inteiro(FAIXA_UTM.leste.min)} a ${inteiro(FAIXA_UTM.leste.max)}, norte de ${inteiro(FAIXA_UTM.norte[origem.hemisferio].min)} a ${inteiro(FAIXA_UTM.norte[origem.hemisferio].max)}): nada foi gravado.`,
+      );
       return 3;
     }
     if (nPontos === 0) {
@@ -640,6 +681,11 @@ async function carregar(args: Argumentos, deps: Dependencias): Promise<number> {
     if (reg.situacao !== "novo") {
       try {
         const g = await comTentativas(() => banco!.arquivoGuardado(reg.arquivoId), deps);
+        // A data do levantamento gravada na primeira vez não muda nunca e decide qual medida vale na leitura: data diferente é erro de digitação.
+        if (g?.dtLevantamento && g.dtLevantamento !== dtLevantamento) {
+          deps.erro(`O banco guarda este arquivo com a data de levantamento ${g.dtLevantamento} e o comando recebeu ${dtLevantamento} (--dt-levantamento). A data gravada não muda; nada foi alterado. Rode de novo com --dt-levantamento ${g.dtLevantamento}.`);
+          return 2;
+        }
         if (g?.sha256Comprimido && g.tamanhoComprimido && (g.sha256Comprimido.toLowerCase() !== sha256Comprimido || g.tamanhoComprimido !== bytesGz)) {
           gzipDifere = true;
           esperado = { tamanho: g.tamanhoComprimido, sha256Base64: Buffer.from(g.sha256Comprimido, "hex").toString("base64") };

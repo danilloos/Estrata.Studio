@@ -105,3 +105,34 @@ describe("lerSuperficieCompleta", () => {
     expect(ok.pontosLidos).toBe(3);
   });
 });
+
+describe("lerSuperficieCompleta: arquivo cortado", () => {
+  const cabeca = '<?xml version="1.0"?><LandXML version="1.2"><Surfaces><Surface name="S"><Definition surfType="TIN"><Pnts>';
+  const pontos = '<P id="1">1000 500 10</P><P id="2">1000 520 11</P><P id="3">1020 500 12</P>';
+  const meio = "</Pnts><Faces><F>1 2 3</F></Faces></Definition></Surface>";
+  const cauda = "</Surfaces></LandXML>";
+
+  it("cortado no meio de <Pnts> (no meio de um <P>): erro de arquivo incompleto", async () => {
+    for (const t of [1, 7, 1 << 20]) {
+      await expect(lerSuperficieCompleta(pedacos(cabeca + pontos + '<P id="4">1020 52', t), () => {})).rejects.toThrow(/incompleto ou cortado/);
+    }
+  });
+
+  it("cortado depois do último </P>, com a <Surface> ainda aberta: erro", async () => {
+    await expect(lerSuperficieCompleta(pedacos(cabeca + pontos, 1 << 20), () => {})).rejects.toThrow(/incompleto ou cortado/);
+  });
+
+  it("cortado depois de </Surface>, sem </LandXML>: erro", async () => {
+    await expect(lerSuperficieCompleta(pedacos(cabeca + pontos + meio, 1 << 20), () => {})).rejects.toThrow(/incompleto ou cortado/);
+    await expect(lerSuperficieCompleta(pedacos(cabeca + pontos + meio + "</Surfaces>", 1 << 20), () => {})).rejects.toThrow(/incompleto ou cortado/);
+  });
+
+  it("arquivo íntegro, em qualquer tamanho de pedaço, continua passando", async () => {
+    for (const t of [1, 5, 1 << 20]) {
+      const lidas: number[] = [];
+      const c = await lerSuperficieCompleta(pedacos(cabeca + pontos + meio + cauda + "\n", t), (s) => lidas.push(s.pontos.length));
+      expect(c.pontosLidos).toBe(3);
+      expect(lidas).toEqual([9]);
+    }
+  });
+});
