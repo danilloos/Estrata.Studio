@@ -53,6 +53,8 @@ interface Arq {
   /** Resumo e tamanho do gzip que o banco guardou ao registrar. */
   shaGz?: string;
   tamGz?: number;
+  /** Data do levantamento gravada ao registrar. */
+  dtLev?: string;
 }
 interface Mundo {
   arq: Arq | null;
@@ -110,14 +112,14 @@ function bancoFalso(w: Mundo, admin: string): BancoSuperficie {
       falha(w.antes, "registrar");
       w.registros.push(p);
       if (w.arq) return { arquivoId: w.arq.id, situacao: w.arq.fase === "completo" ? "ja_completo" : "retomada", fase: w.arq.fase, lotesBlocosOk: w.arq.lotesOk };
-      w.arq = { id: "55555555-5555-4555-8555-555555555555", fase: "blocos", lotesOk: 0, esperados: p.pontosEsperados, abertoPor: admin, blocos: new Map(), pontos: 0, shaGz: p.sha256Comprimido, tamGz: p.tamanhoComprimido };
+      w.arq = { id: "55555555-5555-4555-8555-555555555555", fase: "blocos", lotesOk: 0, esperados: p.pontosEsperados, abertoPor: admin, blocos: new Map(), pontos: 0, shaGz: p.sha256Comprimido, tamGz: p.tamanhoComprimido, dtLev: p.dtLevantamento };
       return { arquivoId: w.arq.id, situacao: "novo", fase: "blocos", lotesBlocosOk: 0 };
     },
     async arquivoGuardado() {
       w.chamadas.push("guardado");
       if (w.guardado) return w.guardado;
       const a = w.arq!;
-      return { sha256Comprimido: a.shaGz ?? null, tamanhoComprimido: a.tamGz ?? null };
+      return { sha256Comprimido: a.shaGz ?? null, tamanhoComprimido: a.tamGz ?? null, dtLevantamento: a.dtLev ?? null };
     },
     async gravarLote(_id, lote, itens): Promise<RetornoLote> {
       w.chamadas.push(`lote:${lote}`);
@@ -948,5 +950,159 @@ describe("carga: falha na medida final", () => {
     expect(m.erro()).not.toContain("Falha inesperada");
     expect(m.saida()).toContain("conexão do dono caiu");
     expect(m.saida().split("\n").pop()).toBe("ESTADO: blocos gravados; arquivo ainda não visível (falta o relevo).");
+  });
+});
+
+describe("carga: arquivo cortado", () => {
+  const completo = xmlDe(pontosDaGrade(3, 3));
+  const cortes: [string, string][] = [
+    ["no meio de <Pnts>", completo.slice(0, completo.indexOf("</Pnts>") - 20)],
+    ["depois de </Surface>, sem </LandXML>", completo.slice(0, completo.indexOf("</Surfaces>"))],
+  ];
+
+  it.each(cortes)("cortado %s: saída 1 com mensagem clara, sem abrir banco nem armazenamento", async (_nome, xml) => {
+    const w = novoMundo();
+    const m = montar(xml, w);
+    expect(await executar(ARGS, m.deps)).toBe(1);
+    expect(m.erro()).toContain("incompleto ou cortado");
+    expect(m.abrirBanco).not.toHaveBeenCalled();
+    expect(w.chamadas).toEqual([]);
+    expect(w.registros).toEqual([]);
+    expect(w.objetos.size).toBe(0);
+  });
+
+  it.each(cortes)("--dry-run também recusa o arquivo cortado %s", async (_nome, xml) => {
+    const m = montar(xml);
+    expect(await executar([...ARGS, "--dry-run"], m.deps)).toBe(1);
+    expect(m.erro()).toContain("incompleto ou cortado");
+    expect(m.saida()).not.toContain("relatório de tamanho");
+  });
+
+  it("o arquivo íntegro continua carregando", async () => {
+    expect(await executar(ARGS, montar(completo).deps)).toBe(0);
+  });
+});
+
+describe("carga: coordenada fora da faixa do fuso", () => {
+  const dentro = (n: number, e: number): Ponto[] => [{ norte: N0, leste: E0, cota: 100 }, { norte: n, leste: e, cota: 100 }];
+
+  it.each([
+    ["coordenada local (norte 5 000, leste 3 000)", dentro(5_000, 3_000)],
+    ["norte e leste trocados", dentro(E0, N0)],
+    ["leste abaixo de 100 000", dentro(N0, 99_999)],
+    ["leste acima de 900 000", dentro(N0, 900_001)],
+    ["norte abaixo de 6 000 000 (sul)", dentro(5_999_999, E0)],
+    ["norte acima de 10 000 000 (sul)", dentro(10_000_001, E0)],
+  ])("%s: saída 3 antes de abrir o banco, nada gravado", async (_nome, ps) => {
+    const w = novoMundo();
+    const m = montar(xmlDe(ps), w);
+    expect(await executar(ARGS, m.deps)).toBe(3);
+    expect(m.erro()).toContain("faixa");
+    expect(m.abrirBanco).not.toHaveBeenCalled();
+    expect(w.chamadas).toEqual([]);
+  });
+
+  it("as bordas da faixa passam (sul: leste 100 000 e 900 000, norte 6 000 000 e 10 000 000)", async () => {
+    const ps: Ponto[] = [
+      { norte: 6_000_000, leste: 100_000, cota: 1 },
+      { norte: 10_000_000, leste: 900_000, cota: 1 },
+    ];
+    expect(await executar(ARGS, montar(xmlDe(ps)).deps)).toBe(0);
+  });
+
+  it("hemisfério norte: norte vai de 0 a 1 200 000", async () => {
+    const args = ARGS.map((a) => (a === "S" ? "N" : a === "24" ? "22" : a));
+    const ok: Ponto[] = [{ norte: 1_200_000, leste: 500_000, cota: 1 }];
+    const ruim: Ponto[] = [{ norte: 1_200_001, leste: 500_000, cota: 1 }];
+    const novo = () => {
+      const w = novoMundo();
+      w.srid = 31976; // SIRGAS 2000, fuso 22 norte
+      return w;
+    };
+    expect(await executar(args, montar(xmlDe(ok), novo()).deps)).toBe(0);
+    expect(await executar(args, montar(xmlDe(ruim), novo()).deps)).toBe(3);
+  });
+
+  it("--dry-run com --fuso e --hemisferio também conta o ponto fora da faixa", async () => {
+    const m = montar(xmlDe(dentro(5_000, 3_000)));
+    expect(await executar([...ARGS, "--dry-run"], m.deps)).toBe(3);
+    expect(m.saida()).toContain("1 inválidos");
+  });
+});
+
+describe("carga: data do levantamento na retomada", () => {
+  const xml = xmlDe(pontosDaGrade(2, 2));
+  const com = (dt: string) => ARGS.map((a) => (a === "2026-03-10" ? dt : a));
+
+  it("data diferente da gravada: saída 2 com as duas datas, nada alterado", async () => {
+    const w = novoMundo();
+    w.antes.set("lote:0", [erroSql("XX000", "queda fictícia")]);
+    expect(await executar(ARGS, montar(xml, w).deps)).toBe(1); // primeira execução registra e cai
+    w.chamadas.length = 0;
+    const m = montar(xml, w);
+    expect(await executar(com("2026-04-01"), m.deps)).toBe(2);
+    expect(m.erro()).toContain("2026-03-10");
+    expect(m.erro()).toContain("2026-04-01");
+    expect(w.chamadas.some((c) => c.startsWith("lote:") || c === "concluir" || c === "put")).toBe(false);
+    expect(w.arq!.dtLev).toBe("2026-03-10");
+  });
+
+  it("data igual à gravada: a retomada segue", async () => {
+    const w = novoMundo();
+    w.antes.set("lote:0", [erroSql("XX000", "queda fictícia")]);
+    await executar(ARGS, montar(xml, w).deps);
+    expect(await executar(ARGS, montar(xml, w).deps)).toBe(0);
+  });
+
+  it("arquivo já completo e data diferente: também saída 2", async () => {
+    const w = novoMundo();
+    expect(await executar(ARGS, montar(xml, w).deps)).toBe(0);
+    w.arq!.fase = "completo";
+    const m = montar(xml, w);
+    expect(await executar(com("2026-04-01"), m.deps)).toBe(2);
+    expect(m.erro()).toContain("2026-03-10");
+  });
+});
+
+describe("carga: --dry-run com face de vértice distante", () => {
+  it("face de caixa enorme não gera ladrilhos: é contada como fora do limite e o relatório sai", async () => {
+    const ps: Ponto[] = [
+      { norte: 1_000, leste: 1_000, cota: 1 },
+      { norte: 30_000, leste: 30_000, cota: 1 }, // caixa de ~226 x 226 ladrilhos: acima de 10 000
+      { norte: 1_100, leste: 1_000, cota: 1 },
+      { norte: 1_010, leste: 1_010, cota: 1 },
+      { norte: 1_010, leste: 1_100, cota: 1 },
+    ];
+    const xml =
+      xmlDe(ps).replace("<Faces></Faces>", "<Faces><F>1 2 3</F><F>1 4 5</F></Faces>");
+    const m = montar(xml);
+    expect(await executar(["--arquivo", "a.xml", "--dry-run"], m.deps)).toBe(0);
+    expect(m.saida()).toMatch(/faces fora do limite de ladrilhos \(10\.000 por face[^)]*\): 1\n/);
+    // só a face pequena (1 ladrilho de 128 m na caixa 1 000..1 100 x 1 000..1 100: 1 a 2 por lado) entra na contagem
+    expect(m.saida()).toMatch(/tocados por faces \(limite superior, por caixa da face\): [1-4]\n/);
+  });
+
+  it("sem face grande a linha diz 0", async () => {
+    const m = montar(xmlDe(pontosDaGrade(2, 2)));
+    expect(await executar(["--arquivo", "a.xml", "--dry-run"], m.deps)).toBe(0);
+    expect(m.saida()).toMatch(/faces fora do limite de ladrilhos \(10\.000 por face[^)]*\): 0\n/);
+  });
+});
+
+describe("carga: opções aceitas e ignoradas", () => {
+  const xml = xmlDe(pontosDaGrade(2, 2));
+
+  it("--projeto e --justificativa avisam que foram ignoradas e a carga segue", async () => {
+    const m = montar(xml);
+    expect(await executar([...ARGS, "--projeto", "p", "--justificativa", "texto"], m.deps)).toBe(0);
+    expect(m.erro()).toContain("--projeto");
+    expect(m.erro()).toContain("--justificativa");
+    expect(m.erro()).toContain("ignorada");
+  });
+
+  it("sem as opções não há aviso", async () => {
+    const m = montar(xml);
+    expect(await executar(ARGS, m.deps)).toBe(0);
+    expect(m.erro()).not.toContain("ignorada");
   });
 });
