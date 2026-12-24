@@ -47,7 +47,9 @@ describe("superfície: listas TypeScript x 0215", () => {
   it("tipo aceito na função de registro", () =>
     expect(literais(/p_tipo not in \(([^)]*)\)/.exec(corpo("superficie_registrar"))![1])).toEqual([...SUPERFICIE_TIPOS]));
   it("eventos de auditoria", () => {
-    const achados = [...SQL.matchAll(/'evento', '([a-z_]+)'/g)].map((m) => m[1]);
+    // 0215 mais o evento do descarte de arquivo parado (0219).
+    const sql0219 = readFileSync(join(MIGRATIONS_DIR, "0219_superficie_arquivo_descartar.sql"), "utf8");
+    const achados = [...(SQL + sql0219).matchAll(/'evento', '([a-z_]+)'/g)].map((m) => m[1]);
     expect([...new Set(achados)].sort()).toEqual([...SUPERFICIE_EVENTOS].sort());
   });
 });

@@ -27271,6 +27271,408 @@ select 'C1239_superficie_leitura_anon_e_administrador_da_plataforma',
              and (select valor from _tv where chave = 'lt_plat_cab') = (select valor from _tv where chave = 'lt_nada_cota') then 'PASS' else 'FAIL' end,
        (select string_agg(chave || '=' || left(valor, 90), ' · ' order by chave) from _tv where chave in ('lt_anon_cota', 'lt_anon_sec', 'lt_plat_sem', 'lt_plat_cab'));
 
+-- ============================================================================
+-- Descarte de arquivo com carga parada (0219) — C1240–C1258.
+-- Superfícies novas na concessão SUP2 do cliente A. T1 (executado): F1 completo, F2 parado em `blocos` (5 de 7 pontos), F3 parado em `ladrilhos` (sem relevo), F4 em `ladrilhos` com `concluido_em`
+-- preenchido (indício de conclusão), F5 em `ladrilhos` com um ladrilho gravado. T2 (projeto): Fa completo e Fb parado. T3 (projeto): só Fc, parado e sem bloco. T4 (executado): arquivo parado, superfície depois anulada.
+-- O teto do cliente A é fixado na soma que ele já guarda: nenhum arquivo novo cabe até o descarte liberar pontos. Todas as chaves de `_tv` deste bloco começam por `dc_`.
+-- ============================================================================
+reset role;
+create function pg_temp.dc_bl(p_n int) returns bytea language sql as $$
+  select pg_temp.sf_bloco((select array_agg(1000 + g order by g) from generate_series(1, p_n) g),
+                          (select array_agg(2000 + g order by g) from generate_series(1, p_n) g),
+                          (select array_agg(10 * g order by g) from generate_series(1, p_n) g))
+$$;
+create function pg_temp.dc_item(p_bn int, p_be int, p_n int) returns jsonb language sql as $$
+  select pg_temp.sf_item(p_bn, p_be, 0, pg_temp.dc_bl(p_n))
+$$;
+create function pg_temp.dc_desc(p_user uuid, p_arq uuid, p_just text default 'Carga parada, arquivo trocado') returns text language sql as $$
+  select pg_temp.g_run(p_user, format($q$select public.superficie_arquivo_descartar(%L, %L)::text$q$, p_arq, p_just))
+$$;
+-- Roda `p_pre` (se houver) e `p_sql`; devolve o SQLSTATE do erro, ou 'OK'. Desfaz sempre o que a instrução fez (termina com uma falha própria, `P0D0K`).
+create function pg_temp.dc_try(p_pre text, p_sql text) returns text language plpgsql as $$
+begin
+  if p_pre is not null then execute p_pre; end if;
+  execute p_sql;
+  raise exception 'fim do teste' using errcode = 'P0D0K';
+exception when others then
+  return case when sqlstate = 'P0D0K' then 'OK' else sqlstate end;
+end $$;
+-- A marca que a função liga na transação para abrir a trava do arquivo (a de bloco e a de arquivo leem a mesma).
+create function pg_temp.dc_marca(p_arq uuid) returns text language sql as $$
+  select format($q$select set_config('estrata.superficie_descarte', %L, true)$q$, p_arq)
+$$;
+grant execute on function pg_temp.dc_bl(int), pg_temp.dc_item(int, int, int), pg_temp.dc_desc(uuid, uuid, text), pg_temp.dc_try(text, text), pg_temp.dc_marca(uuid) to authenticated;
+
+-- Folga para montar as superfícies (o teto de teste dos casos C1194 a C1209 pode estar quase cheio): 100 pontos por arquivo e o que o cliente guarda mais 1 000.
+insert into _tv values
+  ('dc_soma_ini', pg_temp.v_n(format($q$select coalesce(sum(pontos_esperados), 0)::text from public.superficie_arquivo where tenant_id = %L$q$, :'tt_ta')));
+set local role authenticated;
+insert into _tv values
+  ('dc_lim0', pg_temp.tt_def(:'sf_a', :'tt_ta', 100, (select valor::bigint + 1000 from _tv where chave = 'dc_soma_ini')));
+insert into _tv values
+  ('dc_s1', pg_temp.sf_reg(:'sf_a', :'sf_p2', 'executado', 'Descarte T1', 23, 'S', 'Altitude de teste', null)),
+  ('dc_s2', pg_temp.sf_reg(:'sf_a', :'sf_p2', 'projeto', 'Descarte T2', 23, 'S', 'Altitude de teste', null)),
+  ('dc_s3', pg_temp.sf_reg(:'sf_a', :'sf_p2', 'projeto', 'Descarte T3', 23, 'S', 'Altitude de teste', null)),
+  ('dc_s4', pg_temp.sf_reg(:'sf_a', :'sf_p2', 'executado', 'Descarte T4', 23, 'S', 'Altitude de teste', null));
+insert into _tv values
+  ('dc_f1', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('dc_s1'), 'dc-f1.xml', 'e1', 10, 23, 'Altitude de teste', null)),
+  ('dc_f2', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('dc_s1'), 'dc-f2.xml', 'e2', 7, 23, 'Altitude de teste', null)),
+  ('dc_f3', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('dc_s1'), 'dc-f3.xml', 'e3', 2, 23, 'Altitude de teste', null)),
+  ('dc_f4', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('dc_s1'), 'dc-f4.xml', 'e4', 2, 23, 'Altitude de teste', null)),
+  ('dc_f5', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('dc_s1'), 'dc-f5.xml', 'e5', 2, 23, 'Altitude de teste', null)),
+  ('dc_fa', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('dc_s2'), 'dc-fa.xml', 'e7', 2, 23, 'Altitude de teste', null)),
+  ('dc_fb', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('dc_s2'), 'dc-fb.xml', 'e8', 3, 23, 'Altitude de teste', null)),
+  ('dc_fc', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('dc_s3'), 'dc-fc.xml', 'e9', 2, 23, 'Altitude de teste', null)),
+  ('dc_fd', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('dc_s4'), 'dc-fd.xml', 'ea', 3, 23, 'Altitude de teste', null));
+insert into _tv values
+  ('dc_l1', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('dc_f1'), 0, jsonb_build_array(pg_temp.dc_item(10, 20, 4), pg_temp.dc_item(10, 21, 6)))),
+  ('dc_l2', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('dc_f2'), 0, jsonb_build_array(pg_temp.dc_item(11, 20, 3), pg_temp.dc_item(11, 21, 2)))),
+  ('dc_l3', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('dc_f3'), 0, jsonb_build_array(pg_temp.dc_item(12, 20, 2)))),
+  ('dc_l4', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('dc_f4'), 0, jsonb_build_array(pg_temp.dc_item(13, 20, 2)))),
+  ('dc_l5', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('dc_f5'), 0, jsonb_build_array(pg_temp.dc_item(14, 20, 2)))),
+  ('dc_la', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('dc_fa'), 0, jsonb_build_array(pg_temp.dc_item(20, 20, 2)))),
+  ('dc_lb', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('dc_fb'), 0, jsonb_build_array(pg_temp.dc_item(21, 20, 2)))),
+  ('dc_ld', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('dc_fd'), 0, jsonb_build_array(pg_temp.dc_item(23, 20, 1))));
+insert into _tv values
+  ('dc_c1a', pg_temp.sf_concluir(:'sf_a', pg_temp.sf_aid('dc_f1'), '{"ladrilhos_esperados": 0}')),
+  ('dc_c3', pg_temp.sf_concluir(:'sf_a', pg_temp.sf_aid('dc_f3'), '{"ladrilhos_esperados": 0}')),
+  ('dc_c4', pg_temp.sf_concluir(:'sf_a', pg_temp.sf_aid('dc_f4'), '{"ladrilhos_esperados": 0}')),
+  ('dc_c5', pg_temp.sf_concluir(:'sf_a', pg_temp.sf_aid('dc_f5'), '{"ladrilhos_esperados": 0}')),
+  ('dc_ca1', pg_temp.sf_concluir(:'sf_a', pg_temp.sf_aid('dc_fa'), '{"ladrilhos_esperados": 0}'));
+insert into _tv values
+  ('dc_c1b', pg_temp.sf_concluir(:'sf_a', pg_temp.sf_aid('dc_f1'), '{"ladrilhos_esperados": 0}')),
+  ('dc_ca2', pg_temp.sf_concluir(:'sf_a', pg_temp.sf_aid('dc_fa'), '{"ladrilhos_esperados": 0}')),
+  ('dc_anula4', pg_temp.sf_anular(:'sf_a', pg_temp.sf_id('dc_s4'), 'Superfície lançada por engano'));
+reset role;
+-- F4: indício de conclusão (`concluido_em` preenchido); F5: um ladrilho gravado para o arquivo. Só o dono do banco faz as duas coisas (nenhuma função da superfície as faz ainda).
+update public.superficie_arquivo set concluido_em = now() where id = pg_temp.sf_aid('dc_f4');
+insert into public.superficie_ladrilho (superficie_id, tn, te, tenant_id, projeto_id, rast, celulas_com_dado, algoritmo, arquivo_id)
+select a.superficie_id, 0, 0, a.tenant_id, a.projeto_id, public.st_makeemptyraster(128, 128, 0, 0, 1), 1, 'teste', a.id
+  from public.superficie_arquivo a where a.id = pg_temp.sf_aid('dc_f5');
+
+insert into _tv values
+  ('dc_soma0', pg_temp.v_n(format($q$select coalesce(sum(pontos_esperados), 0)::text from public.superficie_arquivo where tenant_id = %L$q$, :'tt_ta'))),
+  ('dc_blk_f2_antes', pg_temp.v_n(format($q$select count(*)::text from public.superficie_bloco where arquivo_id = %L$q$, pg_temp.sf_aid('dc_f2')))),
+  ('dc_f2_criado', pg_temp.v_n(format($q$select criado_em::text from public.superficie_arquivo where id = %L$q$, pg_temp.sf_aid('dc_f2')))),
+  ('dc_fases', pg_temp.v_n(format($q$select string_agg(a.nome || '=' || a.fase || '/' || a.pontos_gravados, ' ' order by a.nome) from public.superficie_arquivo a where a.superficie_id = %L$q$, pg_temp.sf_id('dc_s1'))));
+
+set local role authenticated;
+-- Teto do cliente A = o que ele já guarda: nenhum arquivo novo cabe (só a plataforma define; a0100 é administrador da plataforma).
+insert into _tv values
+  ('dc_lim', pg_temp.tt_def(:'sf_a', :'tt_ta', 100, (select valor::bigint from _tv where chave = 'dc_soma0')));
+reset role;
+-- A contagem de auditoria vale daqui em diante (a definição do teto acima grava a sua linha).
+insert into _tv values
+  ('dc_aud_antes', pg_temp.v_n(format($q$select count(*)::text from public.auditoria where tenant_id = %L$q$, :'tt_ta')));
+set local role authenticated;
+insert into _tv values
+  ('dc_pre_teto', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('dc_s1'), 'dc-f6.xml', 'e6', 1, 23, 'Altitude de teste', null)),
+  ('dc_neg_leitor', pg_temp.dc_desc(:'sf_leitor', pg_temp.sf_aid('dc_f2'))),
+  ('dc_neg_oper', pg_temp.dc_desc(:'sf_oper', pg_temp.sf_aid('dc_f2'))),
+  ('dc_neg_gestor', pg_temp.dc_desc(:'sf_gestor', pg_temp.sf_aid('dc_f2'))),
+  ('dc_neg_b_f2', pg_temp.dc_desc(:'sf_b', pg_temp.sf_aid('dc_f2'))),
+  ('dc_neg_b_rand', pg_temp.dc_desc(:'sf_b', '00000000-0000-0000-0000-0000000d0001')),
+  ('dc_neg_a_rand', pg_temp.dc_desc(:'sf_a', '00000000-0000-0000-0000-0000000d0001')),
+  ('dc_neg_a_nulo', pg_temp.dc_desc(:'sf_a', null)),
+  ('dc_j_nula', pg_temp.dc_desc(:'sf_a', pg_temp.sf_aid('dc_f2'), null)),
+  ('dc_j_vazia', pg_temp.dc_desc(:'sf_a', pg_temp.sf_aid('dc_f2'), '   ')),
+  ('dc_j_curta', pg_temp.dc_desc(:'sf_a', pg_temp.sf_aid('dc_f2'), 'abcd')),
+  ('dc_j_longa', pg_temp.dc_desc(:'sf_a', pg_temp.sf_aid('dc_f2'), repeat('x', 501))),
+  ('dc_neg_completo', pg_temp.dc_desc(:'sf_a', pg_temp.sf_aid('dc_f1'))),
+  ('dc_neg_concluido', pg_temp.dc_desc(:'sf_a', pg_temp.sf_aid('dc_f4'))),
+  ('dc_neg_ladrilho', pg_temp.dc_desc(:'sf_a', pg_temp.sf_aid('dc_f5')));
+reset role;
+-- `anon`: chamada real (não só `has_function_privilege`). O resultado sai por `set_config`, porque `anon` não escreve em `_tv`.
+set local role anon;
+do $$
+declare v text;
+begin
+  begin perform public.superficie_arquivo_descartar('00000000-0000-0000-0000-0000000d0001'::uuid, 'Justificativa de teste'); v := 'OK'; exception when others then v := sqlstate; end;
+  perform set_config('dc.anon', v, true);
+end $$;
+reset role;
+insert into _tv values
+  ('dc_anon', current_setting('dc.anon')),
+  ('dc_blk_f2_neg', pg_temp.v_n(format($q$select count(*)::text from public.superficie_bloco where arquivo_id = %L$q$, pg_temp.sf_aid('dc_f2')))),
+  ('dc_arq_neg', pg_temp.v_n(format($q$select count(*)::text from public.superficie_arquivo where id in (%L, %L, %L, %L)$q$, pg_temp.sf_aid('dc_f1'), pg_temp.sf_aid('dc_f2'), pg_temp.sf_aid('dc_f4'), pg_temp.sf_aid('dc_f5')))),
+  ('dc_blk_neg', pg_temp.v_n(format($q$select count(*)::text from public.superficie_bloco where arquivo_id in (%L, %L, %L, %L)$q$, pg_temp.sf_aid('dc_f1'), pg_temp.sf_aid('dc_f2'), pg_temp.sf_aid('dc_f4'), pg_temp.sf_aid('dc_f5')))),
+  ('dc_lad_neg', pg_temp.v_n(format($q$select count(*)::text from public.superficie_ladrilho where arquivo_id = %L$q$, pg_temp.sf_aid('dc_f5')))),
+  ('dc_aud_neg', pg_temp.v_n(format($q$select count(*)::text from public.auditoria where tenant_id = %L$q$, :'tt_ta')));
+
+-- O caminho das travas continua fechado para quem não passa pela função (como dono do banco): sem a marca, com a marca de outro arquivo, de arquivo completo e de arquivo com indício de conclusão.
+-- O controle (`dc_dir_bloco_f2_marca_f2`) mostra que a marca do próprio arquivo parado abre a trava; o teste desfaz o que apagou.
+insert into _tv values
+  ('dc_dir_bloco_f1', pg_temp.dc_try(null, format($q$delete from public.superficie_bloco where arquivo_id = %L$q$, pg_temp.sf_aid('dc_f1')))),
+  ('dc_dir_bloco_f2', pg_temp.dc_try(null, format($q$delete from public.superficie_bloco where arquivo_id = %L$q$, pg_temp.sf_aid('dc_f2')))),
+  ('dc_dir_bloco_f2_marca_f4', pg_temp.dc_try(pg_temp.dc_marca(pg_temp.sf_aid('dc_f4')), format($q$delete from public.superficie_bloco where arquivo_id = %L$q$, pg_temp.sf_aid('dc_f2')))),
+  ('dc_dir_bloco_f1_marca_f1', pg_temp.dc_try(pg_temp.dc_marca(pg_temp.sf_aid('dc_f1')), format($q$delete from public.superficie_bloco where arquivo_id = %L$q$, pg_temp.sf_aid('dc_f1')))),
+  ('dc_dir_bloco_f4_marca_f4', pg_temp.dc_try(pg_temp.dc_marca(pg_temp.sf_aid('dc_f4')), format($q$delete from public.superficie_bloco where arquivo_id = %L$q$, pg_temp.sf_aid('dc_f4')))),
+  ('dc_dir_arq_f2', pg_temp.dc_try(null, format($q$delete from public.superficie_arquivo where id = %L$q$, pg_temp.sf_aid('dc_f2')))),
+  ('dc_dir_arq_f2_marca_f4', pg_temp.dc_try(pg_temp.dc_marca(pg_temp.sf_aid('dc_f4')), format($q$delete from public.superficie_arquivo where id = %L$q$, pg_temp.sf_aid('dc_f2')))),
+  ('dc_dir_arq_f1_marca_f1', pg_temp.dc_try(pg_temp.dc_marca(pg_temp.sf_aid('dc_f1')), format($q$delete from public.superficie_arquivo where id = %L$q$, pg_temp.sf_aid('dc_f1')))),
+  ('dc_dir_arq_f4_marca_f4', pg_temp.dc_try(pg_temp.dc_marca(pg_temp.sf_aid('dc_f4')), format($q$delete from public.superficie_arquivo where id = %L$q$, pg_temp.sf_aid('dc_f4')))),
+  ('dc_dir_upd_bloco', pg_temp.dc_try(null, format($q$update public.superficie_bloco set n_pontos = n_pontos where arquivo_id = %L$q$, pg_temp.sf_aid('dc_f2')))),
+  ('dc_dir_upd_bloco_marca', pg_temp.dc_try(pg_temp.dc_marca(pg_temp.sf_aid('dc_f2')), format($q$update public.superficie_bloco set n_pontos = n_pontos where arquivo_id = %L$q$, pg_temp.sf_aid('dc_f2')))),
+  ('dc_dir_trunc', pg_temp.dc_try(pg_temp.dc_marca(pg_temp.sf_aid('dc_f2')), 'truncate public.superficie_bloco')),
+  ('dc_dir_bloco_f2_marca_f2', pg_temp.dc_try(pg_temp.dc_marca(pg_temp.sf_aid('dc_f2')), format($q$delete from public.superficie_bloco where arquivo_id = %L$q$, pg_temp.sf_aid('dc_f2')))),
+  ('dc_dir_blocos_depois', pg_temp.v_n(format($q$select count(*)::text from public.superficie_bloco where arquivo_id in (%L, %L, %L, %L)$q$,
+                           pg_temp.sf_aid('dc_f1'), pg_temp.sf_aid('dc_f2'), pg_temp.sf_aid('dc_f4'), pg_temp.sf_aid('dc_f5'))));
+
+-- O descarte de F2 por OUTRO administrador do mesmo cliente (a0f2a; F2 foi aberto por a0100).
+set local role authenticated;
+insert into _tv values
+  ('dc_ok_f2', pg_temp.dc_desc(:'sf_adm2', pg_temp.sf_aid('dc_f2'), 'Carga parada: arquivo trocado pelo levantador'));
+insert into _tv values
+  ('dc_resumo', pg_temp.sf_resumo(:'sf_a', pg_temp.sf_id('dc_s1')));
+reset role;
+insert into _tv values
+  ('dc_blk_f2_depois', pg_temp.v_n(format($q$select count(*)::text from public.superficie_bloco where arquivo_id = %L$q$, pg_temp.sf_aid('dc_f2')))),
+  ('dc_arq_f2_depois', pg_temp.v_n(format($q$select count(*)::text from public.superficie_arquivo where id = %L$q$, pg_temp.sf_aid('dc_f2')))),
+  ('dc_blk_f1_depois', pg_temp.v_n(format($q$select count(*)::text from public.superficie_bloco where arquivo_id = %L$q$, pg_temp.sf_aid('dc_f1')))),
+  ('dc_soma1', pg_temp.v_n(format($q$select coalesce(sum(pontos_esperados), 0)::text from public.superficie_arquivo where tenant_id = %L$q$, :'tt_ta'))),
+  ('dc_aud_depois', pg_temp.v_n(format($q$select count(*)::text from public.auditoria where tenant_id = %L$q$, :'tt_ta'))),
+  ('dc_aud_n', pg_temp.v_n(format($q$select count(*)::text from public.auditoria where entidade_tipo = 'superficie' and entidade_id = %L and depois ->> 'evento' = 'superficie_arquivo_descartado'$q$, pg_temp.sf_id('dc_s1')))),
+  ('dc_aud_quem', pg_temp.v_n(format($q$select (user_id = %L and acao = 'EVENTO' and tenant_id = %L and project_id = %L)::text from public.auditoria where depois ->> 'evento' = 'superficie_arquivo_descartado' and entidade_id = %L$q$,
+                    :'sf_adm2', :'tt_ta', :'sf_p2', pg_temp.sf_id('dc_s1')))),
+  ('dc_aud_texto', pg_temp.v_n(format($q$select concat_ws('|', depois ->> 'justificativa', depois ->> 'arquivo_id', depois ->> 'nome', depois ->> 'fase', depois ->> 'pontos_esperados', depois ->> 'blocos_removidos',
+                    depois ->> 'pontos_removidos', depois ->> 'sha256_original', depois ->> 'chave_s3', antes ->> 'fase') from public.auditoria where depois ->> 'evento' = 'superficie_arquivo_descartado' and entidade_id = %L$q$, pg_temp.sf_id('dc_s1')))),
+  ('dc_aud_campos', pg_temp.v_n(format($q$select concat_ws('|', depois ->> 'sha256_comprimido', depois ->> 'aberto_por', ((depois ->> 'aberto_em')::timestamptz = %L::timestamptz)::text,
+                    depois ->> 'pontos_gravados', depois ->> 'blocos_gravados') from public.auditoria where depois ->> 'evento' = 'superficie_arquivo_descartado' and entidade_id = %L$q$,
+                    (select valor from _tv where chave = 'dc_f2_criado'), pg_temp.sf_id('dc_s1')))),
+  ('dc_guc', coalesce(current_setting('estrata.superficie_descarte', true), 'NULO'));
+
+-- Depois do descarte: a soma do teto caiu 7; um arquivo de 8 pontos continua recusado; o MESMO arquivo (mesmo hash) é registrado de novo e recebe os blocos de novo.
+set local role authenticated;
+insert into _tv values
+  ('dc_pos_teto8', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('dc_s1'), 'dc-f6.xml', 'e6', 8, 23, 'Altitude de teste', null));
+insert into _tv values
+  ('dc_reg_f2', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('dc_s1'), 'dc-f2.xml', 'e2', 7, 23, 'Altitude de teste', null));
+insert into _tv values
+  ('dc_reg_lote', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('dc_reg_f2'), 0, jsonb_build_array(pg_temp.dc_item(11, 20, 3), pg_temp.dc_item(11, 21, 2))));
+reset role;
+insert into _tv values
+  ('dc_soma2', pg_temp.v_n(format($q$select coalesce(sum(pontos_esperados), 0)::text from public.superficie_arquivo where tenant_id = %L$q$, :'tt_ta')));
+set local role authenticated;
+-- Arquivo parado em `ladrilhos` sem relevo (F3), publicação de T2 antes e depois de descartar Fb, T3 sem nenhum arquivo depois de descartar Fc, e arquivo de superfície anulada (Fd).
+insert into _tv values
+  ('dc_ok_f3', pg_temp.dc_desc(:'sf_a', pg_temp.sf_aid('dc_f3'), 'Carga parada em ladrilhos, sem relevo'));
+insert into _tv values
+  ('dc_pub_antes', pg_temp.sf_publicar(:'sf_a', pg_temp.sf_id('dc_s2')));
+insert into _tv values
+  ('dc_ok_fb', pg_temp.dc_desc(:'sf_adm2', pg_temp.sf_aid('dc_fb'), 'Carga parada: arquivo errado'));
+insert into _tv values
+  ('dc_pub_depois', pg_temp.sf_publicar(:'sf_a', pg_temp.sf_id('dc_s2')));
+insert into _tv values
+  ('dc_ok_fc', pg_temp.dc_desc(:'sf_a', pg_temp.sf_aid('dc_fc'), 'Arquivo sem nenhum bloco gravado'));
+insert into _tv values
+  ('dc_pub_s3', pg_temp.sf_publicar(:'sf_a', pg_temp.sf_id('dc_s3')));
+insert into _tv values
+  ('dc_ok_fd', pg_temp.dc_desc(:'sf_a', pg_temp.sf_aid('dc_fd'), 'Superfície anulada, libera o teto'));
+reset role;
+insert into _tv values
+  ('dc_somas_f', pg_temp.v_n(format($q$select count(*)::text || '/' || count(distinct arquivo_id)::text from public.superficie_bloco where arquivo_id = %L$q$, pg_temp.sf_aid('dc_reg_f2')))),
+  ('dc_arq_depois', pg_temp.v_n(format($q$select count(*)::text from public.superficie_arquivo where id in (%L, %L, %L, %L)$q$,
+                    pg_temp.sf_aid('dc_f3'), pg_temp.sf_aid('dc_fb'), pg_temp.sf_aid('dc_fc'), pg_temp.sf_aid('dc_fd')))),
+  ('dc_blk_depois', pg_temp.v_n(format($q$select count(*)::text from public.superficie_bloco where arquivo_id in (%L, %L, %L, %L)$q$,
+                    pg_temp.sf_aid('dc_f3'), pg_temp.sf_aid('dc_fb'), pg_temp.sf_aid('dc_fc'), pg_temp.sf_aid('dc_fd')))),
+  ('dc_fases_depois', pg_temp.v_n(format($q$select string_agg(a.nome || '=' || a.fase || '/' || a.pontos_gravados, ' ' order by a.nome) from public.superficie_arquivo a where a.superficie_id = %L$q$, pg_temp.sf_id('dc_s1')))),
+  ('dc_estado_s2', pg_temp.v_n(format($q$select estado from public.superficie where id = %L$q$, pg_temp.sf_id('dc_s2')))),
+  ('dc_priv', coalesce((select string_agg(concat_ws('/', p.prosecdef, has_function_privilege('anon', p.oid, 'execute'), has_function_privilege('authenticated', p.oid, 'execute'),
+                                                      (select count(*) from unnest(coalesce(p.proconfig, '{}')) c where c = 'search_path=public, extensions'),
+                                                      exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) x where x.grantee = 0 and x.privilege_type = 'EXECUTE')), ' ')
+                         from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'superficie_arquivo_descartar'), 'NULO')),
+  ('dc_lock_ordem', coalesce((select (strpos(d, 'superficie-teto:') > 0 and strpos(d, 'superficie-teto:') < strpos(d, '''superficie:'' ||'))::text
+                               from (select pg_get_functiondef(to_regprocedure('public.superficie_arquivo_descartar(uuid, text)')) as d) q), 'NULO'));
+
+-- C1240 — o administrador do cliente que NÃO abriu o arquivo descarta o arquivo parado (F2: 5 de 7 pontos): os 2 blocos e a linha do arquivo somem, o arquivo completo F1 fica com os 2 blocos dele, a resposta traz 2 blocos e 5 pontos.
+insert into _test_results
+select 'C1240_superficie_descarte_administrador_remove_blocos_e_arquivo_parado',
+       case when (select valor from _tv where chave = 'dc_ok_f2') like 'OK:%'
+             and pg_temp.g_j((select valor from _tv where chave = 'dc_ok_f2'), 'blocos_removidos') = '2'
+             and pg_temp.g_j((select valor from _tv where chave = 'dc_ok_f2'), 'pontos_removidos') = '5'
+             and pg_temp.g_j((select valor from _tv where chave = 'dc_ok_f2'), 'arquivo_id') = pg_temp.sf_aid('dc_f2')::text
+             and (select valor from _tv where chave = 'dc_blk_f2_antes') = '2' and (select valor from _tv where chave = 'dc_blk_f2_depois') = '0'
+             and (select valor from _tv where chave = 'dc_arq_f2_depois') = '0' and (select valor from _tv where chave = 'dc_blk_f1_depois') = '2' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 120), ' · ' order by chave) from _tv where chave in ('dc_ok_f2', 'dc_blk_f2_antes', 'dc_blk_f2_depois', 'dc_arq_f2_depois', 'dc_blk_f1_depois'));
+
+-- C1241 — teto: com o cliente no limite, 1 ponto novo é recusado (23514); depois do descarte a soma cai 7 (dc_soma1), 8 pontos continuam recusados (23514) e, com o mesmo arquivo registrado de novo, a soma volta ao limite.
+insert into _test_results
+select 'C1241_superficie_descarte_tira_os_pontos_do_teto_do_cliente',
+       case when (select valor from _tv where chave = 'dc_lim') like 'OK:%'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'dc_pre_teto')) = '23514'
+             and (select valor from _tv where chave = 'dc_soma1')::bigint = (select valor from _tv where chave = 'dc_soma0')::bigint - 7
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'dc_pos_teto8')) = '23514'
+             and (select valor from _tv where chave = 'dc_soma2') = (select valor from _tv where chave = 'dc_soma0') then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 60), ' · ' order by chave) from _tv where chave in ('dc_lim', 'dc_pre_teto', 'dc_pos_teto8', 'dc_soma0', 'dc_soma1', 'dc_soma2'));
+
+-- C1242 — o mesmo arquivo original (mesmo hash) é registrado de novo na mesma superfície como arquivo novo (outro id, fase blocos, lotes zerados) e aceita os blocos de novo.
+insert into _test_results
+select 'C1242_superficie_descarte_mesmo_arquivo_pode_ser_registrado_de_novo',
+       case when (select valor from _tv where chave = 'dc_reg_f2') like 'OK:%'
+             and pg_temp.g_j((select valor from _tv where chave = 'dc_reg_f2'), 'situacao') = 'novo'
+             and pg_temp.g_j((select valor from _tv where chave = 'dc_reg_f2'), 'fase') = 'blocos'
+             and pg_temp.g_j((select valor from _tv where chave = 'dc_reg_f2'), 'lotes_blocos_ok') = '0'
+             and pg_temp.sf_aid('dc_reg_f2') <> pg_temp.sf_aid('dc_f2')
+             and pg_temp.g_j((select valor from _tv where chave = 'dc_reg_lote'), 'gravados') = '2'
+             and (select valor from _tv where chave = 'dc_somas_f') = '2/1' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 120), ' · ' order by chave) from _tv where chave in ('dc_reg_f2', 'dc_reg_lote', 'dc_somas_f'));
+
+-- C1243 — trilha de auditoria: exatamente 1 linha nova (`superficie_arquivo_descartado`) na superfície T1, de quem descartou (a0f2a, não de quem abriu o arquivo), com a justificativa, o arquivo, o hash e a chave do objeto no armazenamento,
+-- a fase e as contagens; as chamadas recusadas antes não gravaram nada (nenhuma linha de auditoria saiu nem entrou além dessa).
+insert into _test_results
+select 'C1243_superficie_descarte_grava_na_trilha_de_auditoria',
+       case when (select valor from _tv where chave = 'dc_aud_n') = '1' and (select valor from _tv where chave = 'dc_aud_quem') = 'true'
+             and (select valor from _tv where chave = 'dc_aud_neg') = (select valor from _tv where chave = 'dc_aud_antes')
+             and (select valor from _tv where chave = 'dc_aud_depois')::bigint = (select valor from _tv where chave = 'dc_aud_antes')::bigint + 1
+             and (select valor from _tv where chave = 'dc_aud_texto') = concat_ws('|', 'Carga parada: arquivo trocado pelo levantador', pg_temp.sf_aid('dc_f2')::text, 'dc-f2.xml', 'blocos', '7', '2', '5',
+                                                                                  repeat('e2', 32), pg_temp.sf_chave(pg_temp.sf_id('dc_s1'), repeat('e2', 32)), 'blocos') then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 160), ' · ' order by chave) from _tv where chave in ('dc_aud_n', 'dc_aud_quem', 'dc_aud_neg', 'dc_aud_antes', 'dc_aud_depois', 'dc_aud_texto'));
+
+-- C1244 — outro cliente: o administrador do cliente B recebe 42501 e a MESMA mensagem de arquivo que não existe (para ele e para o administrador do cliente A); nada foi apagado (F2 segue com os 2 blocos).
+insert into _test_results
+select 'C1244_superficie_descarte_outro_cliente_nao_descarta_nem_descobre',
+       case when pg_temp.sf_sqlstate((select valor from _tv where chave = 'dc_neg_b_f2')) = '42501'
+             and (select valor from _tv where chave = 'dc_neg_b_f2') = (select valor from _tv where chave = 'dc_neg_b_rand')
+             and (select valor from _tv where chave = 'dc_neg_b_f2') = (select valor from _tv where chave = 'dc_neg_a_rand')
+             and (select valor from _tv where chave = 'dc_neg_b_f2') like '%Superfície fora do seu cliente ou da sua concessão.%'
+             and (select valor from _tv where chave = 'dc_blk_f2_neg') = '2' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 90), ' · ' order by chave) from _tv where chave in ('dc_neg_b_f2', 'dc_neg_b_rand', 'dc_neg_a_rand', 'dc_blk_f2_neg'));
+
+-- C1245 — quem não é administrador do cliente (leitor, operador e gestor) recebe 42501 e nada muda: os 4 arquivos (F1, F2, F4, F5) e os 6 blocos seguem, e nenhuma linha de auditoria nasce.
+insert into _test_results
+select 'C1245_superficie_descarte_nao_administrador_nao_descarta',
+       case when pg_temp.sf_sqlstate((select valor from _tv where chave = 'dc_neg_leitor')) = '42501' and pg_temp.sf_sqlstate((select valor from _tv where chave = 'dc_neg_oper')) = '42501'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'dc_neg_gestor')) = '42501'
+             and (select valor from _tv where chave = 'dc_neg_leitor') like '%Sem permissão para a superfície.%'
+             and (select valor from _tv where chave = 'dc_arq_neg') = '4' and (select valor from _tv where chave = 'dc_blk_neg') = '6'
+             and (select valor from _tv where chave = 'dc_aud_neg') = (select valor from _tv where chave = 'dc_aud_antes') then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 70), ' · ' order by chave) from _tv where chave in ('dc_neg_leitor', 'dc_neg_oper', 'dc_neg_gestor', 'dc_arq_neg', 'dc_blk_neg', 'dc_aud_neg'));
+
+-- C1246 — `anon` não executa: privilégio negado e chamada real recusada com 42501.
+insert into _test_results
+select 'C1246_superficie_descarte_anon_nao_executa',
+       case when (select valor from _tv where chave = 'dc_anon') = '42501' and split_part((select valor from _tv where chave = 'dc_priv'), '/', 2) = 'f' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 60), ' · ' order by chave) from _tv where chave in ('dc_anon', 'dc_priv'));
+
+-- C1247 — arquivo que chegou ao fim da carga é recusado com 23514 e mensagem clara: o completo (F1), o que tem `concluido_em` (F4, indício de conclusão) e o que tem ladrilho gravado (F5). Nada some (4 arquivos, 6 blocos, o ladrilho).
+insert into _test_results
+select 'C1247_superficie_descarte_recusa_arquivo_completo_ou_com_indicio_de_conclusao',
+       case when pg_temp.sf_sqlstate((select valor from _tv where chave = 'dc_neg_completo')) = '23514' and (select valor from _tv where chave = 'dc_neg_completo') like '%está completo%'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'dc_neg_concluido')) = '23514' and (select valor from _tv where chave = 'dc_neg_concluido') like '%conclusão%'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'dc_neg_ladrilho')) = '23514' and (select valor from _tv where chave = 'dc_neg_ladrilho') like '%ladrilho%'
+             and (select valor from _tv where chave = 'dc_arq_neg') = '4' and (select valor from _tv where chave = 'dc_blk_neg') = '6' and (select valor from _tv where chave = 'dc_lad_neg') = '1' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 110), ' · ' order by chave) from _tv where chave in ('dc_neg_completo', 'dc_neg_concluido', 'dc_neg_ladrilho', 'dc_arq_neg', 'dc_blk_neg', 'dc_lad_neg'));
+
+-- C1248 — justificativa obrigatória: nula, vazia (só espaços) e menor que 5 caracteres dão 22023; maior que 500 dá 22001; F2 segue com os 2 blocos.
+insert into _test_results
+select 'C1248_superficie_descarte_justificativa_obrigatoria',
+       case when pg_temp.sf_sqlstate((select valor from _tv where chave = 'dc_j_nula')) = '22023' and pg_temp.sf_sqlstate((select valor from _tv where chave = 'dc_j_vazia')) = '22023'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'dc_j_curta')) = '22023' and pg_temp.sf_sqlstate((select valor from _tv where chave = 'dc_j_longa')) = '22001'
+             and (select valor from _tv where chave = 'dc_blk_f2_neg') = '2' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 60), ' · ' order by chave) from _tv where chave in ('dc_j_nula', 'dc_j_vazia', 'dc_j_curta', 'dc_j_longa', 'dc_blk_f2_neg'));
+
+-- C1249 — arquivo que não existe (uuid solto ou nulo): o administrador recebe 42501 com o texto de "fora do seu cliente" (o mesmo de C1244).
+insert into _test_results
+select 'C1249_superficie_descarte_arquivo_inexistente_ou_nulo',
+       case when pg_temp.sf_sqlstate((select valor from _tv where chave = 'dc_neg_a_rand')) = '42501' and (select valor from _tv where chave = 'dc_neg_a_nulo') = (select valor from _tv where chave = 'dc_neg_a_rand') then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 90), ' · ' order by chave) from _tv where chave in ('dc_neg_a_rand', 'dc_neg_a_nulo'));
+
+-- C1250 — o que o descarte aceita: arquivo parado em `ladrilhos` sem relevo (F3), arquivo parado sem nenhum bloco (Fc, 0 blocos removidos) e arquivo de superfície anulada (Fd). As linhas e os blocos somem; a lista de arquivos de T1 fica sem F2 e F3
+-- (F2 volta como novo arquivo, com os 5 pontos de novo) e o resumo do administrador, antes do novo registro, mostrava 4 arquivos, 3 deles em carga.
+insert into _test_results
+select 'C1250_superficie_descarte_aceita_ladrilhos_sem_relevo_sem_bloco_e_superficie_anulada',
+       case when (select valor from _tv where chave = 'dc_ok_f3') like 'OK:%' and (select valor from _tv where chave = 'dc_ok_fb') like 'OK:%'
+             and (select valor from _tv where chave = 'dc_ok_fc') like 'OK:%' and pg_temp.g_j((select valor from _tv where chave = 'dc_ok_fc'), 'blocos_removidos') = '0'
+             and (select valor from _tv where chave = 'dc_ok_fd') like 'OK:%' and pg_temp.g_j((select valor from _tv where chave = 'dc_ok_fd'), 'pontos_removidos') = '1'
+             and (select valor from _tv where chave = 'dc_arq_depois') = '0' and (select valor from _tv where chave = 'dc_blk_depois') = '0'
+             and (select valor from _tv where chave = 'dc_fases') = 'dc-f1.xml=completo/10 dc-f2.xml=blocos/5 dc-f3.xml=ladrilhos/2 dc-f4.xml=ladrilhos/2 dc-f5.xml=ladrilhos/2'
+             and (select valor from _tv where chave = 'dc_fases_depois') = 'dc-f1.xml=completo/10 dc-f2.xml=blocos/5 dc-f4.xml=ladrilhos/2 dc-f5.xml=ladrilhos/2'
+             and pg_temp.g_j((select valor from _tv where chave = 'dc_resumo'), 'arquivos') = '4' and pg_temp.g_j((select valor from _tv where chave = 'dc_resumo'), 'arquivos_em_carga') = '3' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 100), ' · ' order by chave) from _tv where chave in ('dc_ok_f3', 'dc_ok_fb', 'dc_ok_fc', 'dc_ok_fd', 'dc_arq_depois', 'dc_blk_depois', 'dc_fases_depois', 'dc_resumo'));
+
+-- C1251 — a regra de publicar da 0215 (superfície de projeto: ao menos 1 arquivo e nenhum em carga): T2 com Fb parado dá 23514 "carga incompleta"; descartado Fb, publica (1 arquivo, o completo);
+-- T3, onde o único arquivo parado foi descartado, dá 23514 "não tem arquivo carregado" (o descarte não publica nem deixa publicar superfície vazia).
+insert into _test_results
+select 'C1251_superficie_descarte_destrava_a_publicacao_so_se_sobrar_arquivo_completo',
+       case when pg_temp.sf_sqlstate((select valor from _tv where chave = 'dc_pub_antes')) = '23514' and (select valor from _tv where chave = 'dc_pub_antes') like '%carga incompleta%'
+             and (select valor from _tv where chave = 'dc_pub_depois') like 'OK:%' and pg_temp.g_j((select valor from _tv where chave = 'dc_pub_depois'), 'estado') = 'publicada'
+             and pg_temp.g_j((select valor from _tv where chave = 'dc_pub_depois'), 'arquivos') = '1' and (select valor from _tv where chave = 'dc_estado_s2') = 'publicada'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'dc_pub_s3')) = '23514' and (select valor from _tv where chave = 'dc_pub_s3') like '%não tem arquivo carregado%' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 100), ' · ' order by chave) from _tv where chave in ('dc_pub_antes', 'dc_pub_depois', 'dc_pub_s3', 'dc_estado_s2'));
+
+-- C1252 — as travas seguem fechadas para quem não passa pela função: apagar bloco ou arquivo direto, sem a marca, com a marca de outro arquivo, com a marca de arquivo completo (F1) e com a marca de arquivo com `concluido_em` (F4) dá 23514;
+-- alterar bloco (com ou sem marca) e esvaziar a tabela (com marca) também. Controle: a marca do próprio arquivo parado F2 abre a trava de bloco (o teste desfaz). Os 6 blocos de F1, F2, F4 e F5 seguem no banco.
+insert into _test_results
+select 'C1252_superficie_descarte_travas_de_bloco_e_arquivo_seguem_fechadas',
+       case when (select count(*) from _tv where chave in ('dc_dir_bloco_f1', 'dc_dir_bloco_f2', 'dc_dir_bloco_f2_marca_f4', 'dc_dir_bloco_f1_marca_f1', 'dc_dir_bloco_f4_marca_f4', 'dc_dir_arq_f2',
+                                                          'dc_dir_arq_f2_marca_f4', 'dc_dir_arq_f1_marca_f1', 'dc_dir_arq_f4_marca_f4', 'dc_dir_upd_bloco', 'dc_dir_upd_bloco_marca', 'dc_dir_trunc') and valor = '23514') = 12
+             and (select valor from _tv where chave = 'dc_dir_bloco_f2_marca_f2') = 'OK' and (select valor from _tv where chave = 'dc_dir_blocos_depois') = '6' then 'PASS' else 'FAIL' end,
+       (select string_agg(replace(chave, 'dc_dir_', '') || '=' || valor, ' · ' order by chave) from _tv where chave like 'dc\_dir\_%');
+
+-- C1253 — privilégios e desenho: `security definer`, `search_path` fixo, `anon` sem execute, `authenticated` com, PUBLIC sem; a trava do cliente é tomada antes da trava da superfície (a mesma ordem do registro de arquivo);
+-- a marca de transação volta vazia depois da chamada.
+insert into _test_results
+select 'C1253_superficie_descarte_privilegios_trava_do_cliente_e_marca_limpa',
+       case when (select valor from _tv where chave = 'dc_priv') = 't/f/t/1/f' and (select valor from _tv where chave = 'dc_lock_ordem') = 'true'
+             and (select valor from _tv where chave = 'dc_guc') in ('', 'NULO') then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 60), ' · ' order by chave) from _tv where chave in ('dc_priv', 'dc_lock_ordem', 'dc_guc'));
+
+-- Revisão de segurança do descarte — C1254–C1258. O alvo é o arquivo F2 registrado de novo (parado, 2 blocos, abre a trava se alguém ligar a marca dele).
+-- Administrador do cliente que é de outra superfície ou sem escrita na concessão não existe dentro do mesmo cliente: `pode_escrever_projeto_ids` devolve toda concessão do cliente ao administrador. Por isso o caso C1256
+-- usa o operador (escreve na concessão, mas não é administrador) e o administrador de outro cliente.
+reset role;
+insert into public.projeto_membership (user_id, projeto_id, role) values (:'sf_oper', :'sf_p2', 'operador');
+set local role authenticated;
+insert into _tv values
+  ('dc_x_a_bloco', pg_temp.dc_try(pg_temp.dc_marca(pg_temp.sf_aid('dc_reg_f2')), format($q$delete from public.superficie_bloco where arquivo_id = %L$q$, pg_temp.sf_aid('dc_reg_f2')))),
+  ('dc_x_a_arq', pg_temp.dc_try(pg_temp.dc_marca(pg_temp.sf_aid('dc_reg_f2')), format($q$delete from public.superficie_arquivo where id = %L$q$, pg_temp.sf_aid('dc_reg_f2')))),
+  ('dc_x_c_oper', pg_temp.dc_desc(:'sf_oper', pg_temp.sf_aid('dc_reg_f2'))),
+  ('dc_x_c_b', pg_temp.dc_desc(:'sf_b', pg_temp.sf_aid('dc_reg_f2'))),
+  ('dc_x_d_completo', pg_temp.dc_desc(:'sf_a', pg_temp.sf_aid('dc_f1'))),
+  ('dc_x_d_just', pg_temp.dc_desc(:'sf_a', pg_temp.sf_aid('dc_reg_f2'), 'abc'));
+reset role;
+insert into _tv values
+  ('dc_x_b', pg_temp.dc_try(pg_temp.dc_marca(pg_temp.sf_aid('dc_reg_f2')), format($q$delete from public.superficie_arquivo where id = %L$q$, pg_temp.sf_aid('dc_reg_f2')))),
+  ('dc_x_guc', coalesce(current_setting('estrata.superficie_descarte', true), 'NULO')),
+  ('dc_x_blk_f2', pg_temp.v_n(format($q$select count(*)::text from public.superficie_bloco where arquivo_id = %L$q$, pg_temp.sf_aid('dc_reg_f2')))),
+  ('dc_x_arq_f2', pg_temp.v_n(format($q$select count(*)::text from public.superficie_arquivo where id = %L$q$, pg_temp.sf_aid('dc_reg_f2')))),
+  ('dc_x_blk_f1', pg_temp.v_n(format($q$select count(*)::text from public.superficie_bloco where arquivo_id = %L$q$, pg_temp.sf_aid('dc_f1'))));
+
+-- C1254 — usuário com login (papel `authenticated`, administrador do cliente) que liga a marca à mão com o id de um arquivo parado: apagar bloco e apagar a linha do arquivo dão 42501 (o papel não tem privilégio de apagar); as linhas seguem lá.
+insert into _test_results
+select 'C1254_superficie_descarte_marca_a_mao_por_usuario_logado_nao_apaga',
+       case when (select valor from _tv where chave = 'dc_x_a_bloco') = '42501' and (select valor from _tv where chave = 'dc_x_a_arq') = '42501'
+             and (select valor from _tv where chave = 'dc_x_blk_f2') = '2' and (select valor from _tv where chave = 'dc_x_arq_f2') = '1' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || valor, ' · ' order by chave) from _tv where chave in ('dc_x_a_bloco', 'dc_x_a_arq', 'dc_x_blk_f2', 'dc_x_arq_f2'));
+
+-- C1255 — dono do banco com a marca ligada apagando a linha do arquivo enquanto os blocos ainda existem: a trava do arquivo deixa, mas a cascata para os blocos cai na trava de bloco (o arquivo já não existe para ela): 23514 e nada é apagado.
+insert into _test_results
+select 'C1255_superficie_descarte_marca_com_bloco_presente_no_arquivo_falha',
+       case when (select valor from _tv where chave = 'dc_x_b') = '23514' and (select valor from _tv where chave = 'dc_x_blk_f2') = '2' and (select valor from _tv where chave = 'dc_x_arq_f2') = '1' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || valor, ' · ' order by chave) from _tv where chave in ('dc_x_b', 'dc_x_blk_f2', 'dc_x_arq_f2'));
+
+-- C1256 — operador com escrita na concessão (não é administrador do cliente) recebe 42501 "Sem permissão"; administrador de outro cliente recebe o 42501 de arquivo que não existe (o mesmo texto de C1244); o arquivo e os blocos seguem.
+insert into _test_results
+select 'C1256_superficie_descarte_operador_da_concessao_e_outro_cliente_recusados',
+       case when pg_temp.sf_sqlstate((select valor from _tv where chave = 'dc_x_c_oper')) = '42501' and (select valor from _tv where chave = 'dc_x_c_oper') like '%Sem permissão para a superfície.%'
+             and (select valor from _tv where chave = 'dc_x_c_b') = (select valor from _tv where chave = 'dc_neg_b_rand')
+             and (select valor from _tv where chave = 'dc_x_blk_f2') = '2' and (select valor from _tv where chave = 'dc_x_arq_f2') = '1' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 90), ' · ' order by chave) from _tv where chave in ('dc_x_c_oper', 'dc_x_c_b', 'dc_x_blk_f2', 'dc_x_arq_f2'));
+
+-- C1257 — descarte recusado (arquivo completo; justificativa curta): a marca não fica ligada e os blocos de F1 (completo) e de F2 seguem.
+insert into _test_results
+select 'C1257_superficie_descarte_recusado_nao_deixa_marca_ligada',
+       case when pg_temp.sf_sqlstate((select valor from _tv where chave = 'dc_x_d_completo')) = '23514' and pg_temp.sf_sqlstate((select valor from _tv where chave = 'dc_x_d_just')) = '22023'
+             and (select valor from _tv where chave = 'dc_x_guc') in ('', 'NULO') and (select valor from _tv where chave = 'dc_x_blk_f1') = '2' and (select valor from _tv where chave = 'dc_x_blk_f2') = '2' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 60), ' · ' order by chave) from _tv where chave in ('dc_x_d_completo', 'dc_x_d_just', 'dc_x_guc', 'dc_x_blk_f1', 'dc_x_blk_f2'));
+
+-- C1258 — a auditoria do descarte de F2 traz também o hash do comprimido, quem abriu o arquivo (a0100, não quem descartou), quando foi aberto (igual ao `criado_em` que a linha tinha) e os pontos e blocos já gravados (5 e 2).
+insert into _test_results
+select 'C1258_superficie_descarte_auditoria_traz_hash_comprimido_abertura_e_gravados',
+       case when (select valor from _tv where chave = 'dc_aud_campos') = concat_ws('|', repeat('9f', 32), :'sf_a'::text, 'true', '5', '2') then 'PASS' else 'FAIL' end,
+       (select valor from _tv where chave = 'dc_aud_campos');
+
 -- ----------------------------------------------------------------------------
 -- 0217: funções da extensão postgis_raster fechadas para quem não entrou (anon e PUBLIC); authenticated segue executando.
 -- Mapa e perfil não mudam: os valores esperados abaixo são o estado de ANTES da 0217, escritos à mão (anon/authenticated/service_role).
