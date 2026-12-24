@@ -65,12 +65,12 @@ export interface RetornoConcluir {
 /** O banco, já agindo em nome do administrador de `--admin`. Cada chamada é uma transação. */
 export interface BancoSuperficie {
   /** Dados da superfície que o script precisa antes de registrar; `null` se não existe ou o administrador não a enxerga. */
-  contexto(superficieId: string): Promise<{ tenantId: string; srid: number; datumVertical: string } | null>;
+  contexto(superficieId: string): Promise<{ tenantId: string; srid: number; datumVertical: string; tipo: string } | null>;
   registrar(p: ParametrosRegistrar): Promise<RetornoRegistrar>;
   gravarLote(arquivoId: string, lote: number, itens: ItemBloco[]): Promise<RetornoLote>;
   concluir(arquivoId: string, resumo: Record<string, unknown>): Promise<RetornoConcluir>;
   /** Resumo (sha256 em hex) e tamanho do gzip que o banco guardou ao registrar o arquivo; lidos na transação do administrador. */
-  arquivoGuardado(arquivoId: string): Promise<{ sha256Comprimido: string | null; tamanhoComprimido: number | null; dtLevantamento?: string | null } | null>;
+  arquivoGuardado(arquivoId: string): Promise<{ sha256Comprimido: string | null; tamanhoComprimido: number | null; dtLevantamento?: string | null; ladrilhosGravados: number } | null>;
   /** Tamanho total (com TOAST e índices) das tabelas de bloco e ladrilho, medido com a conexão do dono. */
   medirTamanho(): Promise<{ totalBytes: number; ladrilhos: number; bytesLadrilhos: number }>;
   fechar(): Promise<void>;
@@ -107,6 +107,8 @@ export interface Argumentos {
   origem: { fuso: number; hemisferio: "S" | "N" } | null;
   destino: { fuso: number; hemisferio: "S" | "N" } | null;
   dryRun: boolean;
+  /** `--concluir-sem-relevo`: fecha o arquivo com zero ladrilhos (só na carga real). */
+  concluirSemRelevo: boolean;
   dtLevantamento: string | null;
   superficie: string | null;
   admin: string | null;
@@ -127,21 +129,23 @@ export const MAX_PONTOS_PADRAO = 5_000_000;
 const limpo = (s: string) => s.replace(/[\u0000-\u001f\u007f-\u009f]/g, "");
 
 // `--projeto` e `--justificativa` são aceitas e ignoradas: as funções de arquivo e de lote não pedem projeto nem justificativa.
-const OPCOES = new Set(["projeto", "superficie", "admin", "justificativa", "arquivo", "datum", "fuso", "hemisferio", "fuso-destino", "hemisferio-destino", "dt-levantamento", "max-pontos", "dry-run"]);
+const OPCOES = new Set(["projeto", "superficie", "admin", "justificativa", "arquivo", "datum", "fuso", "hemisferio", "fuso-destino", "hemisferio-destino", "dt-levantamento", "max-pontos", "dry-run", "concluir-sem-relevo"]);
 
 export const USO =
   "Uso:\n" +
   "  medir:   npm run superficie:carga -- --arquivo <levantamento.xml> --dry-run [--fuso <18 a 25> --hemisferio S|N] [--datum <texto>]\n" +
   "  carregar: npm run superficie:carga -- --arquivo <levantamento.xml> --superficie <uuid> --admin <uuid> --datum <texto> --fuso <n> --hemisferio S|N --dt-levantamento AAAA-MM-DD\n" +
   "            (variável TOPOGRAFIA_DATABASE_URL e STORAGE_S3_*; o fuso do arquivo tem de ser o da superfície; um arquivo por vez;\n" +
-  `            --max-pontos <n> sobe o teto de leitura de ${MAX_PONTOS_PADRAO} pontos, só se o banco aceita mais)\n` +
-  "Sai com 0 (feito ou já carregado), 1 (arquivo ilegível, incompleto ou cortado, ou erro do banco/armazenamento), 2 (uso, ou data do levantamento diferente da gravada), 3 (ponto inválido ou fora da faixa UTM do fuso), 4 (passou de 2 GiB) ou 5 (objeto enviado diferente: tamanho ou resumo sha256).\n" +
-  "Na carga, a última linha da saída é `ESTADO: ...` (blocos gravados, arquivo ainda não visível; ou completo).";
+  `            --max-pontos <n> sobe o teto de leitura de ${MAX_PONTOS_PADRAO} pontos, só se o banco aceita mais;\n` +
+  "            --concluir-sem-relevo fecha o arquivo sem o relevo de 1 m, para ler cota e seção já; só na carga real e só em terreno primitivo)\n" +
+  "Sai com 0 (feito ou já carregado), 1 (arquivo ilegível, incompleto ou cortado, ou erro do banco/armazenamento), 2 (uso, data do levantamento diferente da gravada, ou --concluir-sem-relevo em superfície que não é terreno primitivo), 3 (ponto inválido ou fora da faixa UTM do fuso), 4 (passou de 2 GiB) ou 5 (objeto enviado diferente: tamanho ou resumo sha256).\n" +
+  "Na carga, a última linha da saída é `ESTADO: ...` (blocos gravados, arquivo ainda não visível; ou completo; completo (sem relevo)).";
 
 export function lerArgumentos(argv: string[]): { ok: true; args: Argumentos } | { ok: false; erros: string[] } {
   const erros: string[] = [];
   const v = new Map<string, string>();
   let dryRun = false;
+  let concluirSemRelevo = false;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (!a.startsWith("--")) {
@@ -155,6 +159,10 @@ export function lerArgumentos(argv: string[]): { ok: true; args: Argumentos } | 
     }
     if (nome === "dry-run") {
       dryRun = true;
+      continue;
+    }
+    if (nome === "concluir-sem-relevo") {
+      concluirSemRelevo = true;
       continue;
     }
     const valor = argv[i + 1];
@@ -186,13 +194,14 @@ export function lerArgumentos(argv: string[]): { ok: true; args: Argumentos } | 
     if (!data || data.toISOString().slice(0, 10) !== dt) erros.push(`--dt-levantamento: "${limpo(dt)}" não é uma data AAAA-MM-DD válida.`);
     else if (dt > new Date().toISOString().slice(0, 10)) erros.push(`--dt-levantamento: ${dt} está no futuro.`);
   }
+  if (dryRun && concluirSemRelevo) erros.push("--concluir-sem-relevo só vale na carga real: não combina com --dry-run.");
   const mp = v.get("max-pontos")?.trim();
   if (mp !== undefined && !/^[1-9]\d{0,14}$/.test(mp)) erros.push(`--max-pontos: "${limpo(mp)}" não é um número inteiro maior que zero.`);
 
   if (erros.length > 0) return { ok: false, erros };
   return {
     ok: true,
-    args: { arquivo: v.get("arquivo")!, datumVertical: datum ?? null, origem, destino: destinoDado ?? origem, dryRun, dtLevantamento: dt ?? null, superficie: v.get("superficie") ?? null, admin: v.get("admin") ?? null, maxPontos: mp === undefined ? null : Number(mp), ignoradas: ["projeto", "justificativa"].filter((o) => v.has(o)).map((o) => `--${o}`) },
+    args: { arquivo: v.get("arquivo")!, datumVertical: datum ?? null, origem, destino: destinoDado ?? origem, dryRun, concluirSemRelevo, dtLevantamento: dt ?? null, superficie: v.get("superficie") ?? null, admin: v.get("admin") ?? null, maxPontos: mp === undefined ? null : Number(mp), ignoradas: ["projeto", "justificativa"].filter((o) => v.has(o)).map((o) => `--${o}`) },
   };
 }
 
@@ -411,6 +420,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ESPERAS_MS = [1000, 4000, 16000]; // até 3 repetições, espera crescente
 const ESTADO_BLOCOS = "ESTADO: blocos gravados; arquivo ainda não visível (falta o relevo).";
 const ESTADO_COMPLETO = "ESTADO: completo.";
+const ESTADO_SEM_RELEVO = "ESTADO: completo (sem relevo).";
 // Erro HTTP do armazenamento que manda repetir: 429 e 5xx (o adaptador S3 sobe com `code` "HTTP_<status>").
 const HTTP_REPETIR = /^HTTP_(429|5\d\d)$/;
 // Erro de rede (postgres.js e Node) e os dois SQLSTATE que mandam repetir: 40001 (serialização) e 57014 (cancelado por tempo).
@@ -641,6 +651,11 @@ async function carregar(args: Argumentos, deps: Dependencias): Promise<number> {
       deps.erro("Superfície não encontrada, ou o --admin informado não a enxerga (não é administrador do cliente dela).");
       return 1;
     }
+    // Só o terreno primitivo pode ser concluído sem o relevo: nos outros tipos o relevo não poderia ser gerado depois sem mudar o banco.
+    if (args.concluirSemRelevo && ctx.tipo !== "primitivo") {
+      deps.erro(`--concluir-sem-relevo só vale para superfície de terreno primitivo, e esta é de tipo ${limpo(ctx.tipo)}: nada foi gravado. Carregue sem a opção.`);
+      return 2;
+    }
     if (ctx.srid !== sridDoFuso(origem.fuso, origem.hemisferio)) {
       deps.erro(`O arquivo está no fuso ${origem.fuso} ${origem.hemisferio} e a superfície no SRID ${ctx.srid}. Esta versão não faz a conversão entre fusos UTM: nada foi gravado.`);
       return 2;
@@ -678,9 +693,11 @@ async function carregar(args: Argumentos, deps: Dependencias): Promise<number> {
     // difere do guardado (outra versão do zlib), vale o do banco: o objeto já enviado é usado e NUNCA regravado.
     let esperado = { tamanho: bytesGz, sha256Base64: Buffer.from(sha256Comprimido, "hex").toString("base64") };
     let gzipDifere = false;
+    let ladrilhosGravados = 0;
     if (reg.situacao !== "novo") {
       try {
         const g = await comTentativas(() => banco!.arquivoGuardado(reg.arquivoId), deps);
+        ladrilhosGravados = g?.ladrilhosGravados ?? 0;
         // A data do levantamento gravada na primeira vez não muda nunca e decide qual medida vale na leitura: data diferente é erro de digitação.
         if (g?.dtLevantamento && g.dtLevantamento !== dtLevantamento) {
           deps.erro(`O banco guarda este arquivo com a data de levantamento ${g.dtLevantamento} e o comando recebeu ${dtLevantamento} (--dt-levantamento). A data gravada não muda; nada foi alterado. Rode de novo com --dt-levantamento ${g.dtLevantamento}.`);
@@ -695,6 +712,10 @@ async function carregar(args: Argumentos, deps: Dependencias): Promise<number> {
         deps.erro(falhaDoBanco(e, "registrar"));
         return 1;
       }
+    }
+    if (args.concluirSemRelevo && reg.fase === "ladrilhos" && ladrilhosGravados > 0) {
+      deps.erro(`O arquivo ${nome} já tem ${inteiro(ladrilhosGravados)} ladrilhos gravados: --concluir-sem-relevo não se aplica. Nada foi apagado nem concluído.`);
+      return 1;
     }
     // Sem mexer no armazenamento além de HEAD (e PUT só quando o objeto não existe): objeto existente divergente é recusado, nunca sobrescrito.
     const objetoExistente = async () => {
@@ -792,6 +813,15 @@ async function carregar(args: Argumentos, deps: Dependencias): Promise<number> {
     } else {
       deps.saida(`Nada a enviar: blocos já concluídos (fase ${reg.fase}).`);
     }
+    // Opção do dono: fecha o arquivo com zero ladrilhos (já passou pela conferência do armazenamento acima).
+    if (args.concluirSemRelevo) {
+      try {
+        await comTentativas(() => banco!.concluir(reg.arquivoId, { ladrilhos_esperados: 0, sem_relevo: true }), deps);
+      } catch (e) {
+        deps.erro(falhaDoBanco(e, "concluir"));
+        return 1;
+      }
+    }
 
     // 9. Medida e código 4. Tudo já está gravado: se a medida falhar, avisa e segue com o código que a carga merece (0).
     let medida: Awaited<ReturnType<BancoSuperficie["medirTamanho"]>> | null = null;
@@ -806,8 +836,13 @@ async function carregar(args: Argumentos, deps: Dependencias): Promise<number> {
           `${formatDecimal(medida.bytesLadrilhos / MB, 2)} MB de ladrilhos; total no banco ${formatDecimal(medida.totalBytes / MB, 2)} MB, ${formatDecimal((100 * medida.totalBytes) / TETO_BYTES, 1)}% do teto de 2 GiB`,
       );
     }
-    deps.saida("Blocos gravados. O arquivo fica na fase ladrilhos: o relevo de 1 m vem em fatia posterior, e até lá leitor nenhum enxerga este arquivo (só o administrador).");
-    deps.saida(ESTADO_BLOCOS); // última linha da saída (a mensagem do código 4 vai para o canal de erro)
+    if (args.concluirSemRelevo) {
+      deps.saida("Arquivo concluído sem relevo: o leitor já enxerga a cota e a seção, mas não há relevo de 1 m. O relevo vai precisar de um passo próprio mais tarde.");
+      deps.saida(ESTADO_SEM_RELEVO);
+    } else {
+      deps.saida("Blocos gravados. O arquivo fica na fase ladrilhos: o relevo de 1 m vem em fatia posterior, e até lá leitor nenhum enxerga este arquivo (só o administrador).");
+      deps.saida(ESTADO_BLOCOS);
+    } // última linha da saída (a mensagem do código 4 vai para o canal de erro)
     if (medida && medida.totalBytes > TETO_BYTES) {
       deps.erro("Teto de 2 GiB passou. Confirme com o dono antes do próximo arquivo.");
       return 4;
