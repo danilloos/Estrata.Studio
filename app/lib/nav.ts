@@ -170,6 +170,8 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/admin/obras", label: "Obras", group: "implantacao", papeis: [], acesso: "administra" },
   // T-281: revisão dos trechos homogêneos, da divisão das obras e dos acessos.
   { href: "/admin/trechos", label: "Trechos homogêneos", group: "implantacao", papeis: [], acesso: "administra" },
+  // Superfície topográfica inteira (migrations 0215 a 0221): só leitura — superfícies, arquivos, pontos e uso do teto.
+  { href: "/admin/superficies", label: "Superfícies topográficas", group: "implantacao", papeis: [], acesso: "administra" },
   { href: "/admin/usuarios", label: "Usuários", group: "pessoas", papeis: [], acesso: "administra" },
   { href: "/admin/permissoes", label: "Permissões", group: "pessoas", papeis: [], acesso: "administra" },
   // T-269: política de privacidade do cliente (controlador).

@@ -1,0 +1,95 @@
+import { describe, it, expect } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import { ResumoSuperficies } from "../ResumoSuperficies";
+import { SuperficiesTabela } from "../SuperficiesTabela";
+import type { ArquivoLinha, ClienteUso, SuperficieLinha } from "@/lib/admin/superficie/schema";
+
+const arq = (o: Partial<ArquivoLinha>): ArquivoLinha => ({
+  id: "a1", nome: "levantamento.xml", dtLevantamento: "2026-01-10", fase: "completo", pontosEsperados: 1_000_000, pontosGravados: 1_000_000,
+  blocosGravados: 120, abertoPor: "Ana Teste", criadoEm: "2026-02-01T15:00:00Z", objetoConferidoEm: "2026-02-01T15:30:00Z", ...o,
+});
+const sup = (o: Partial<SuperficieLinha> = {}): SuperficieLinha => ({
+  id: "s1", tipo: "primitivo", nome: "Terreno primitivo", versao: 1, estado: "publicada", anulada: false, fuso: "24 S",
+  datumVertical: "Altitude de teste", dtLevantamento: "2026-01-10", arquivosCompletos: 1, arquivosEmCarga: 1, pontosGravados: 1_400_000,
+  bytesBlocos: 2.5 * 1024 * 1024, arquivos: [arq({}), arq({ id: "a2", nome: "outro.xml", fase: "ladrilhos", pontosGravados: 400_000, objetoConferidoEm: null })], ...o,
+});
+const cliente = (o: Partial<ClienteUso> = {}): ClienteUso => ({
+  pontosEsperados: 15_000_000, pontosGravados: 14_000_000, tetoCliente: 150_000_000, tetoArquivo: 5_000_000, padrao: false, ...o,
+});
+
+describe("ResumoSuperficies", () => {
+  it("quatro cartões: superfícies, pontos, uso do teto e espaço dos blocos", () => {
+    render(<ResumoSuperficies nSuperficies={3} cliente={cliente()} bytesBlocos={3 * 1024 ** 3} />);
+    const v = (rotulo: string) => document.querySelector(`[data-kpi-card][data-label="${rotulo}"] [data-value]`)?.textContent;
+    expect(v("Superfícies")).toBe("3");
+    expect(v("Pontos gravados do cliente")).toBe("14.000.000");
+    expect(v("Uso do teto de pontos")).toBe("10,00%");
+    expect(v("Espaço dos blocos")).toBe("3,00 GB");
+    expect(screen.getByText(/teto do cliente: 150\.000\.000 pontos/i)).toBeInTheDocument();
+  });
+
+  it("sem linha de teto, diz que vale o padrão", () => {
+    render(<ResumoSuperficies nSuperficies={0} cliente={cliente({ padrao: true })} bytesBlocos={0} />);
+    expect(screen.getByText(/padrão do banco/i)).toBeInTheDocument();
+  });
+
+  it("avisa que superfície anulada não aparece mas conta no teto", () => {
+    render(<ResumoSuperficies nSuperficies={0} cliente={cliente()} bytesBlocos={0} />);
+    expect(screen.getByText(/anuladas/i)).toBeInTheDocument();
+  });
+});
+
+describe("SuperficiesTabela", () => {
+  it("estado vazio explica que a carga é por comando", () => {
+    render(<SuperficiesTabela superficies={[]} />);
+    expect(screen.getByText(/carga é feita por comando/i)).toBeInTheDocument();
+    expect(screen.getByText(/operador técnico/i)).toBeInTheDocument();
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+
+  it("linha da superfície com os campos pedidos, tudo em pt-BR", () => {
+    render(<SuperficiesTabela superficies={[sup()]} />);
+    const tabela = screen.getByTestId("superficies-tabela");
+    const linha = within(tabela).getByRole("row", { name: /Terreno primitivo/ });
+    const t = linha.textContent ?? "";
+    for (const trecho of ["Terreno primitivo", "Publicada", "10/01/2026", "Altitude de teste", "24 S", "1.400.000"]) expect(t).toContain(trecho);
+    expect(within(tabela).getAllByText("v1").length).toBeGreaterThan(0);
+  });
+
+  it("cabeçalhos: arquivos completos, em carga e pontos", () => {
+    render(<SuperficiesTabela superficies={[sup()]} />);
+    for (const h of ["Nome", "Tipo", "Versão", "Estado", "Levantamento", "Altitude", "Fuso", "Completos", "Em carga", "Pontos"]) {
+      expect(screen.getByRole("columnheader", { name: h })).toBeInTheDocument();
+    }
+  });
+
+  it("superfície anulada mostra o selo Anulada", () => {
+    render(<SuperficiesTabela superficies={[sup({ anulada: true })]} />);
+    expect(screen.getAllByText("Anulada").length).toBeGreaterThan(0);
+  });
+
+  it("detalhe expansível lista os arquivos com fase, pontos, quem abriu e a conferência do original", () => {
+    render(<SuperficiesTabela superficies={[sup()]} />);
+    const detalhe = screen.getByTestId("superficie-arquivos-s1");
+    expect(detalhe.tagName).toBe("DETAILS");
+    expect(within(detalhe).getByText("levantamento.xml")).toBeInTheDocument();
+    expect(within(detalhe).getByText("Completo")).toBeInTheDocument();
+    expect(within(detalhe).getByText("Pontos gravados, falta o relevo")).toBeInTheDocument();
+    expect(within(detalhe).getByText("1.000.000 de 1.000.000")).toBeInTheDocument();
+    expect(within(detalhe).getByText("400.000 de 1.000.000")).toBeInTheDocument();
+    expect(within(detalhe).getAllByText("Ana Teste").length).toBe(2);
+    expect(within(detalhe).getByText(/conferido em 01\/02\/2026/i)).toBeInTheDocument();
+    expect(within(detalhe).getByText("Não conferido")).toBeInTheDocument();
+    expect(within(detalhe).getAllByText("120")).toHaveLength(2);
+  });
+
+  it("superfície sem arquivo diz que não há arquivo carregado", () => {
+    render(<SuperficiesTabela superficies={[sup({ arquivos: [], arquivosCompletos: 0, arquivosEmCarga: 0, pontosGravados: 0, bytesBlocos: 0 })]} />);
+    expect(screen.getByText(/nenhum arquivo carregado/i)).toBeInTheDocument();
+  });
+
+  it("a tabela rola dentro do próprio contêiner (celular)", () => {
+    render(<SuperficiesTabela superficies={[sup()]} />);
+    expect(screen.getByTestId("superficies-tabela").closest(".overflow-x-auto")).not.toBeNull();
+  });
+});

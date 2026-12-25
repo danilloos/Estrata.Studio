@@ -92,6 +92,8 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
   // (podeAdministrar na tela e nas actions; policy obra_update / projeto_update no banco).
   // T-282 (0171): confirmar a localização de um acesso = mesma escrita de obra (policy obra_update, is_tenant_admin).
   { acao: "Recalcular trechos homogêneos, dividir obra por trecho, corrigir a obra principal de um acesso e confirmar a localização de um acesso", permitido: { owner: true, admin: true } },
+  // Superfícies topográficas (0215 a 0221): a tela é só de leitura e usa podeAdministrar; o banco só mostra o arquivo em carga ao admin do cliente.
+  { acao: "Ver as superfícies topográficas, os arquivos carregados e o uso do teto de pontos", permitido: { owner: true, admin: true } },
   { acao: "Gerir usuários", permitido: { owner: true, admin: true } },
   // T-269 (migration 0148): política de privacidade do cliente = admin do cliente (policy tpp_insert, is_tenant_admin).
   { acao: "Cadastrar política de privacidade do cliente", permitido: { owner: true, admin: true } },
