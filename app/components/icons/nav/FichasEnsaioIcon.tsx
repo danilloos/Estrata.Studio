@@ -1,14 +1,12 @@
 import { NavIconBase, type NavIconProps } from "./NavIconBase";
 
-/** Fichas de ensaio: Folha com linhas e um corpo de prova cilíndrico ao lado. Origem: desenho próprio. */
+/** Fichas de ensaio: folha com sinal de conferido. Origem: Lucide (file-check), ISC. */
 export function FichasEnsaioIcon(props: NavIconProps) {
   return (
     <NavIconBase {...props}>
-      <path d="M4 3.5 H11 L14 6.5 V20.5 H4 Z" />
-      <line x1="6.5" y1="11" x2="11.5" y2="11" />
-      <line x1="6.5" y1="15" x2="11.5" y2="15" />
-      <path d="M15.5 12.5 A2.75 1.25 0 0 1 21 12.5 A2.75 1.25 0 0 1 15.5 12.5" />
-      <path d="M15.5 12.5 V18 A2.75 1.25 0 0 0 21 18 V12.5" />
+      <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
+      <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+      <path d="m9 15 2 2 4-4" />
     </NavIconBase>
   );
 }

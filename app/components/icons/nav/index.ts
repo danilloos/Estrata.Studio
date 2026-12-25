@@ -41,6 +41,9 @@ import { CotaMalhaIcon } from "./CotaMalhaIcon";
 import { ConcessoesIcon } from "./ConcessoesIcon";
 import { MasterAdminsIcon } from "./MasterAdminsIcon";
 import { InsumosIcon } from "./InsumosIcon";
+import { TrechosHomogeneosIcon } from "./TrechosHomogeneosIcon";
+// F01 e F07 também são os ícones de Superfícies (M37) e Perfil da rodovia (M21): reexporte, sem duplicar.
+import { SuperficieTopograficaIcon, PerfilLongitudinalIcon } from "../funcao";
 
 export type { NavIconProps } from "./NavIconBase";
 export {
@@ -86,6 +89,9 @@ export {
   ConcessoesIcon,
   MasterAdminsIcon,
   InsumosIcon,
+  TrechosHomogeneosIcon,
+  SuperficieTopograficaIcon as SuperficiesIcon,
+  PerfilLongitudinalIcon as PerfilRodoviaIcon,
 };
 
 /** Rota do item de menu -> ícone. Uma entrada por item (T-275). */
@@ -110,7 +116,7 @@ export const NAV_ICON_BY_HREF: Record<string, ComponentType<SVGProps<SVGSVGEleme
   "/jazidas": JazidasIcon,
   "/sondagens": SondagensIcon,
   "/cadastro": CadastroRodoviarioIcon,
-  "/cadastro/perfil": IndicadoresIcon,
+  "/cadastro/perfil": PerfilLongitudinalIcon,
   "/usinas": UsinasIcon,
   "/empreiteiras": EmpreiteirasIcon,
   "/caminhoes": CaminhoesIcon,
@@ -122,8 +128,8 @@ export const NAV_ICON_BY_HREF: Record<string, ComponentType<SVGProps<SVGSVGEleme
   "/admin/projetos": ProjetosIcon,
   "/admin/lotes": LotesIcon,
   "/admin/obras": ObrasIcon,
-  "/admin/trechos": CotaMalhaIcon,
-  "/admin/superficies": CotaMalhaIcon,
+  "/admin/trechos": TrechosHomogeneosIcon,
+  "/admin/superficies": SuperficieTopograficaIcon,
   "/admin/usuarios": UsuariosIcon,
   "/admin/permissoes": PermissoesIcon,
   "/admin/privacidade": PrivacidadeIcon,

@@ -1,12 +1,13 @@
 import { NavIconBase, type NavIconProps } from "./NavIconBase";
 
-/** Ensaios: Balança com um cilindro sobre o prato. Origem: desenho próprio. */
+/** Ensaios: corpo de prova entre os pratos da prensa, com a linha de ruptura. Origem: desenho próprio. */
 export function EnsaiosIcon(props: NavIconProps) {
   return (
     <NavIconBase {...props}>
-      <path d="M3.5 20.5 H20.5 L18 14.5 H6 Z" />
-      <path d="M9 6 A3 1.25 0 0 1 15 6 A3 1.25 0 0 1 9 6" />
-      <path d="M9 6 V14.5 M15 6 V14.5" />
+      <path d="M5 3.5h14" />
+      <path d="M5 20.5h14" />
+      <path d="M8 7v10h8V7z" />
+      <path d="M12 7l-1.5 3.5 3 2L12 17" />
     </NavIconBase>
   );
 }
