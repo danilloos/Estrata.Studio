@@ -123,6 +123,7 @@ export const NAV_ICON_BY_HREF: Record<string, ComponentType<SVGProps<SVGSVGEleme
   "/admin/lotes": LotesIcon,
   "/admin/obras": ObrasIcon,
   "/admin/trechos": CotaMalhaIcon,
+  "/admin/superficies": CotaMalhaIcon,
   "/admin/usuarios": UsuariosIcon,
   "/admin/permissoes": PermissoesIcon,
   "/admin/privacidade": PrivacidadeIcon,

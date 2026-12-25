@@ -232,6 +232,17 @@ describe("/admin/permissoes — papéis da usina (T-250, SEC-5 regra 6)", () => 
   });
 });
 
+describe("/admin/permissoes — superfícies topográficas", () => {
+  it("ver as superfícies e o uso do teto (tela só de leitura) é só de dono e administrador", () => {
+    render(<AdminPermissoesPage />);
+    const cab = screen.getAllByRole("columnheader").map((c) => c.textContent).slice(1);
+    const linha = screen.getByRole("row", { name: /superfícies topográficas/i });
+    const m = within(linha).getAllByRole("cell").slice(1).map((c) => c.textContent ?? "");
+    for (const p of [ROLE_LABEL.owner, "Administrador"]) expect(m[cab.indexOf(p)]).toBe("✓");
+    for (const p of ["Gestor", "Operador", "Visualizador", "Apontador", "Fiscal da usina"]) expect(m[cab.indexOf(p)]).toBe("—");
+  });
+});
+
 describe("/admin/permissoes — T-282", () => {
   it("a linha dos trechos homogêneos inclui confirmar a localização de um acesso; só dono e administrador", () => {
     render(<AdminPermissoesPage />);
