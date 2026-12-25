@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 
 const autorizarMock = vi.fn();
 vi.mock("@/lib/auth", () => ({
@@ -98,6 +98,7 @@ describe("/admin/superficies", () => {
       }],
     });
     await abrir();
+    fireEvent.click(screen.getByRole("button", { name: /^Arquivos de / }));
     expect(screen.getByTestId("descartar-a1")).toBeInTheDocument();
   });
 
@@ -113,6 +114,8 @@ describe("/admin/superficies", () => {
     });
     await abrir();
     expect(screen.getByTestId("superficies-tabela")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Arquivos de / }));
+    expect(screen.getByText("parado.xml")).toBeInTheDocument();
     expect(screen.queryByTestId("descartar-a1")).toBeNull();
   });
 

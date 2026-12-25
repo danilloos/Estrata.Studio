@@ -26,7 +26,13 @@ vi.mock("@/lib/platform/queries", () => ({
   getPlatformContexto: async () => null,
   listClientesAtivos: async () => [],
 }));
-vi.mock("@/components/ui/BackLink", () => ({ BackLink: () => null }));
+vi.mock("@/components/ui/BackLink", () => ({
+  BackLink: ({ label, href, className }: { label: string; href: string; className?: string }) => (
+    <nav aria-label="Voltar" className={className}>
+      <a href={href}>{label}</a>
+    </nav>
+  ),
+}));
 
 import AdminLayout from "../layout";
 
@@ -137,5 +143,13 @@ describe("AdminLayout — menu único (T-275 M3)", () => {
   it("mantém a faixa 'Administração de {cliente}' e o link Voltar à operação", async () => {
     render(await AdminLayout({ children: <p>conteúdo</p> }));
     expect(screen.getByText("Administração de Concessão X")).toBeInTheDocument();
+  });
+
+  it("o link Voltar à operação não quebra em duas linhas no celular", async () => {
+    render(await AdminLayout({ children: <p>conteúdo</p> }));
+    const link = screen.getByRole("link", { name: "Voltar à operação" });
+    const nav = link.closest("nav") as HTMLElement;
+    expect(nav.className).toContain("whitespace-nowrap");
+    expect(nav.className).toContain("shrink-0");
   });
 });

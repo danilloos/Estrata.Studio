@@ -77,7 +77,7 @@ Reusar antes de criar (`app/components/ui/`):
 | Componente | Quando usar |
 |---|---|
 | `StatusBadge` | Todo status (conforme/atenção/bloqueado/rascunho), sempre com ícone |
-| `DataTable` + `Pagination` | Listagens |
+| `DataTable` + `Pagination` | Listagens. No celular a tabela rola de lado: a área é uma região com foco e nome (`ariaLabel`) e mostra uma sombra na borda enquanto há mais colunas, sem animação. Não refaça esse sinal em cada tela |
 | `FormPanel` / `CadastroFlutuante` | Cadastro flutuante sobre a listagem (nunca accordion inline) |
 | `Modal` / `Dialog` | Confirmação e diálogo |
 | `KpiCard` | Indicadores do painel |

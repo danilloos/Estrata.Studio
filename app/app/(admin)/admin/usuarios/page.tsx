@@ -10,7 +10,7 @@ export default async function AdminUsuariosPage() {
     <div>
       {/* T-165 f3: pílula de cadastro no canto superior direito, mesmo
           padrão das demais telas; o painel abre flutuante. */}
-      <header className="flex items-start justify-between gap-4">
+      <header className="flex flex-col items-start gap-3 sm:flex-row sm:justify-between sm:gap-4">
         <div>
         <div className="pill-category inline-block">Usuários</div>
         <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">

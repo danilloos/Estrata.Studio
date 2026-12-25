@@ -76,7 +76,18 @@ describe("medirArquivo", () => {
     if (!r.ok) throw new Error(r.mensagem);
     expect(r.relatorio.pontos).toBe(2);
     expect(r.relatorio.pontosInvalidos).toBe(2);
+    // Total do arquivo (uma só base): 1 válido + 1 fora da faixa + 1 não numérico.
+    expect(r.relatorio.pontosTotal).toBe(3);
     expect(r.relatorio.recusas.join(" ")).toMatch(/inválid/i);
+    expect(r.relatorio.recusas[0]).toMatch(/^2 pontos inválidos /);
+  });
+
+  it("a recusa por ponto inválido usa singular quando é um só, sem '(s)'", async () => {
+    const xml = landxml(surf(P(1, 8000000, 500000, 100) + '<P id="2">a b c</P>'));
+    const r = await medirArquivo(entrada(xml));
+    if (!r.ok) throw new Error(r.mensagem);
+    expect(r.relatorio.recusas[0]).toMatch(/^1 ponto inválido /);
+    expect(r.relatorio.recusas[0]).not.toContain("(s)");
   });
 
   it("acima de 600 MB declarados: recusa antes de ler", async () => {

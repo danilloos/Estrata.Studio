@@ -70,7 +70,7 @@ export default async function AdminLayout({
         <BackLink
           href="/home"
           label="Voltar à operação"
-          className="ml-auto text-app-label text-saffron"
+          className="ml-auto shrink-0 whitespace-nowrap text-app-label text-saffron"
         />
       </div>
 
