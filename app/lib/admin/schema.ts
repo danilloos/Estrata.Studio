@@ -28,8 +28,13 @@ export const USER_ROLES = [
   // T-250 (migration 0126): papéis da usina.
   "fiscal_usina",
   "apontador",
+  // Migration 0226: laboratório (recebe remessa de testemunho e preenche ficha; não valida).
+  "laboratorio",
 ] as const;
 export type UserRole = (typeof USER_ROLES)[number];
+
+/** O papel Laboratório. O banco o reconhece por este mesmo texto (`role::text = 'laboratorio'`, migration 0226). */
+export const PAPEL_LABORATORIO = "laboratorio" as const satisfies UserRole;
 
 export const ROLE_LABEL: Record<UserRole, string> = {
   owner: "Proprietário",
@@ -39,6 +44,7 @@ export const ROLE_LABEL: Record<UserRole, string> = {
   leitor: "Visualizador",
   fiscal_usina: "Fiscal da usina",
   apontador: "Apontador",
+  laboratorio: "Laboratório",
 };
 
 /**
@@ -59,6 +65,27 @@ export const PAPEIS_REGISTRAR_APLICACAO = ["owner", "admin", "gestor", "operador
 export function papelVeRelatorios(papel: string | null | undefined): boolean {
   return PAPEIS_VER_RELATORIOS.some((p) => p === papel);
 }
+
+/**
+ * Laboratório (migration 0226). "Preencher ficha" e "Receber remessa": quem escreve na obra (`pode_escrever_obra`:
+ * owner, admin, gestor, operador) mais o laboratório. Paridade em `lib/__tests__/auth_laboratorio.test.ts`. A decisão
+ * por obra é `podePreencherFicha` / `podeReceberRemessa` (lib/auth.ts).
+ */
+export const PAPEIS_PREENCHER_FICHA = ["owner", "admin", "gestor", "operador", PAPEL_LABORATORIO] as const satisfies readonly UserRole[];
+export const PAPEIS_RECEBER_REMESSA = ["owner", "admin", "gestor", "operador", PAPEL_LABORATORIO] as const satisfies readonly UserRole[];
+
+/** "Ver fichas de ensaio": quem vê relatórios mais o laboratório (`pode_ver_fichas`, 0226). Indicadores e NC seguem só de `PAPEIS_VER_RELATORIOS`. */
+export const PAPEIS_VER_FICHAS = [...PAPEIS_VER_RELATORIOS, PAPEL_LABORATORIO] as const satisfies readonly UserRole[];
+
+export function papelVeFichas(papel: string | null | undefined): boolean {
+  return PAPEIS_VER_FICHAS.some((p) => p === papel);
+}
+
+/**
+ * Validar ficha (validar, reprovar, mandar repetir, reabrir): gestor da obra e admin/owner da concessão
+ * (`user_is_gestor_for_obra`); além do administrador do cliente. O laboratório NÃO valida. Mesma regra de `ehValidadorFicha`.
+ */
+export const PAPEIS_VALIDAR_FICHA = ["owner", "admin", "gestor"] as const satisfies readonly UserRole[];
 
 // ---------------------------------------------------------------------------
 // Contexto de acesso

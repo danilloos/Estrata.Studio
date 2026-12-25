@@ -1,6 +1,14 @@
 import { describe, it, expect } from "vitest";
 import { baseSql, corpoDaFuncao } from "@/lib/__tests__/base_sql";
-import { ROLE_LABEL, USER_ROLES, PAPEIS_VER_RELATORIOS } from "@/lib/admin/schema";
+import {
+  ROLE_LABEL,
+  USER_ROLES,
+  PAPEIS_VER_RELATORIOS,
+  PAPEIS_PREENCHER_FICHA,
+  PAPEIS_RECEBER_REMESSA,
+  PAPEIS_VALIDAR_FICHA,
+  PAPEIS_VER_FICHAS,
+} from "@/lib/admin/schema";
 import { render, screen, within } from "@testing-library/react";
 import AdminPermissoesPage from "../page";
 
@@ -294,7 +302,7 @@ describe("/admin/permissoes — T-282", () => {
       return USER_ROLES.filter((r) => m[cab.indexOf(ROLE_LABEL[r])] === "✓").sort();
     };
     expect(marcadosDa(/ler a trilha de auditoria inteira/i)).toEqual(["admin", "owner"]);
-    expect(marcadosDa(/ver o histórico de uma tarefa, de um limite de aceitação ou de uma fresagem que já enxerga/i)).toEqual([...USER_ROLES].sort());
+    expect(marcadosDa(/ver o histórico de uma tarefa, de um limite de aceitação ou de uma fresagem que já enxerga/i)).toEqual(USER_ROLES.filter((r) => r !== "laboratorio").sort());
   });
 
   it("em tela estreita avisa que a tabela rola para o lado, e a primeira coluna fica fixa", () => {
@@ -305,5 +313,52 @@ describe("/admin/permissoes — T-282", () => {
     expect(within(linha).getAllByRole("cell")[0].className).toContain("sticky");
     expect(within(linha).getAllByRole("cell")[0].className).toContain("left-0");
     expect(screen.getAllByRole("columnheader")[0].className).toContain("sticky");
+  });
+});
+
+describe("/admin/permissoes — papel Laboratório (0226, SEC-5 regra 6)", () => {
+  const cabecalho = () => screen.getAllByRole("columnheader").map((c) => c.textContent).slice(1);
+  const marcadosDa = (nome: RegExp) => {
+    const cab = cabecalho();
+    const m = within(screen.getByRole("row", { name: nome })).getAllByRole("cell").slice(1).map((c) => c.textContent ?? "");
+    return USER_ROLES.filter((r) => m[cab.indexOf(ROLE_LABEL[r])] === "✓").sort();
+  };
+
+  it("mostra a coluna Laboratório", () => {
+    render(<AdminPermissoesPage />);
+    expect(cabecalho()).toContain("Laboratório");
+  });
+
+  it("preencher ficha e receber remessa: quem escreve na obra + laboratório (PAPEIS_PREENCHER_FICHA / PAPEIS_RECEBER_REMESSA)", () => {
+    render(<AdminPermissoesPage />);
+    expect(marcadosDa(/preencher ficha de ensaio/i)).toEqual([...PAPEIS_PREENCHER_FICHA].sort());
+    expect(marcadosDa(/receber remessa de testemunho/i)).toEqual([...PAPEIS_RECEBER_REMESSA].sort());
+    expect(marcadosDa(/preencher ficha de ensaio/i)).toContain("laboratorio");
+  });
+
+  it("validar ficha, reabrir ficha finalizada e despachar remessa: laboratório NÃO", () => {
+    render(<AdminPermissoesPage />);
+    expect(marcadosDa(/validar ficha/i)).toEqual([...PAPEIS_VALIDAR_FICHA].sort());
+    expect(marcadosDa(/reabrir ou mudar status de ficha finalizada/i)).not.toContain("laboratorio");
+    expect(marcadosDa(/despachar remessa de testemunho/i)).not.toContain("laboratorio");
+    expect(marcadosDa(/despachar remessa de testemunho/i)).toEqual(expect.arrayContaining(["owner", "admin", "gestor", "operador"]));
+  });
+
+  it("ver fichas de ensaio = PAPEIS_VER_FICHAS (relatórios + laboratório); ver relatórios continua sem laboratório", () => {
+    render(<AdminPermissoesPage />);
+    expect(marcadosDa(/ver fichas de ensaio/i)).toEqual([...PAPEIS_VER_FICHAS].sort());
+    expect(marcadosDa(/ver relatórios \(fichas de ensaio, indicadores e não conformidades\)/i)).not.toContain("laboratorio");
+  });
+
+  it("laboratório só tem as linhas de remessa, peça e ficha: nenhuma outra ação aparece marcada para ele", () => {
+    render(<AdminPermissoesPage />);
+    const cab = cabecalho();
+    const col = cab.indexOf("Laboratório");
+    const linhas = screen.getAllByRole("row").slice(1);
+    const comMarca = linhas
+      .filter((l) => (within(l).getAllByRole("cell")[col + 1]?.textContent ?? "") === "✓")
+      .map((l) => within(l).getAllByRole("cell")[0].textContent ?? "");
+    expect(comMarca.length).toBeGreaterThan(0);
+    for (const acao of comMarca) expect(acao).toMatch(/ficha|remessa|peça/i);
   });
 });

@@ -140,6 +140,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/producao", label: "Produção", group: "pista", papeis: [...GESTAO, "operador"] },
   // Laboratório. "Controle Tecnológico" (/fichas/nova) sai do menu: vira o
   // botão "Nova ficha" em passo seguinte.
+  // O papel laboratório fica fora por enquanto (a página o recusa); volta quando as telas de ficha dele forem ligadas.
   { href: "/fichas", label: "Fichas de ensaio", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor"], relatorio: true },
   { href: "/ensaios", label: "Ensaios", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor"] },
   { href: "/estudos", label: "Estudos e dosagem", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor"] },

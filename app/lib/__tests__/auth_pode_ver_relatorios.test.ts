@@ -71,9 +71,9 @@ describe("papelVeRelatorios (regra pelo papel)", () => {
     expect(papelVeRelatorios(undefined)).toBe(false);
   });
 
-  it("PAPEIS_VER_RELATORIOS = todos os papéis menos fiscal_usina e apontador", () => {
+  it("PAPEIS_VER_RELATORIOS = todos os papéis menos fiscal_usina, apontador e laboratorio (0226: o laboratório vê só as fichas, por pode_ver_fichas)", () => {
     expect([...PAPEIS_VER_RELATORIOS].sort()).toEqual(
-      USER_ROLES.filter((r) => r !== "fiscal_usina" && r !== "apontador").sort()
+      USER_ROLES.filter((r) => r !== "fiscal_usina" && r !== "apontador" && r !== "laboratorio").sort()
     );
   });
 });
