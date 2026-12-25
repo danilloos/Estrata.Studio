@@ -15,6 +15,7 @@ import {
 } from "@/lib/domain/jazida_catalogo";
 import { STATUS_EVIDENCIA_FORM, type JazidaEvidenciaRow } from "@/lib/jazida_ciclo/schema";
 import { salvarEvidenciaAction, type EvidenciaActionState } from "./ciclo_actions";
+import { SalvarIcon } from "@/components/icons/acao";
 
 /**
  * MatrizEvidenciasPanel (T-122b) — os 31 itens do catálogo T-119
@@ -197,8 +198,9 @@ function EvidenciaLinha({
           onClick={onSalvar}
           disabled={pending}
           data-testid={`evidencia-salvar-${item.item_key}`}
-          className="text-caption text-accent-700 underline disabled:opacity-60"
+          className="inline-flex items-center gap-1.5 whitespace-nowrap text-caption text-accent-700 underline disabled:opacity-60"
         >
+          <SalvarIcon width={16} height={16} />
           {pending ? "…" : "Salvar"}
         </button>
       </div>

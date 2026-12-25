@@ -14,6 +14,7 @@ import {
   type NcStatus,
 } from "@/lib/jazida_ciclo/schema";
 import { criarNcAction, atualizarNcAction, type NcActionState } from "./ciclo_actions";
+import { SalvarIcon } from "@/components/icons/acao";
 
 /**
  * NcsPanel (T-122b) — CRUD de não conformidades sobre `jazida_nc` (mig 0063).
@@ -146,8 +147,9 @@ function NovaNcForm({ jazidaId, onFechar }: { jazidaId: string; onFechar: () => 
           onClick={onSalvar}
           disabled={pending || !descricao.trim()}
           data-testid="nova-nc-salvar"
-          className="text-caption text-accent-700 underline disabled:opacity-60"
+          className="inline-flex items-center gap-1.5 whitespace-nowrap text-caption text-accent-700 underline disabled:opacity-60"
         >
+          <SalvarIcon width={16} height={16} />
           {pending ? "Salvando…" : "Salvar"}
         </button>
         <button
@@ -231,8 +233,9 @@ function NcCard({ jazidaId, nc }: { jazidaId: string; nc: JazidaNcRow }) {
           onClick={onSalvar}
           disabled={pending}
           data-testid={`nc-salvar-${nc.id}`}
-          className="text-caption text-accent-700 underline disabled:opacity-60"
+          className="inline-flex items-center gap-1.5 whitespace-nowrap text-caption text-accent-700 underline disabled:opacity-60"
         >
+          <SalvarIcon width={16} height={16} />
           {pending ? "…" : "Salvar"}
         </button>
       </div>

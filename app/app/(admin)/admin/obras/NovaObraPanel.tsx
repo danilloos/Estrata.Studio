@@ -10,6 +10,7 @@ import { LoteSelect } from "./LoteSelect";
 import { AvisoRascunho } from "@/components/rascunho/RascunhoUi";
 import { CAMPOS_OBRA, sanearObra } from "@/lib/rascunho/formularios";
 import { useRascunho } from "@/lib/rascunho/useRascunho";
+import { NovoIcon } from "@/components/icons/acao";
 
 export interface NovaObraPanelProps {
   projetos: { id: string; nome: string }[];
@@ -172,7 +173,8 @@ export function NovaObraPanel({ projetos, lotes }: NovaObraPanelProps) {
       {state && !state.ok && <p className="text-app-label text-status-block-text">{state.error}</p>}
 
       <div className="flex items-center gap-3">
-        <button type="submit" disabled={pending} className="btn btn-fill btn-sm">
+        <button type="submit" disabled={pending} className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap">
+          <NovoIcon width={20} height={20} />
           {pending ? "Criando…" : "Criar obra"}
         </button>
         <button type="button" onClick={() => setAberto(false)} className="btn btn-outline btn-sm">

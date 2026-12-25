@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FecharIcon } from "@/components/icons/acao";
+import { FecharIcon, SalvarIcon } from "@/components/icons/acao";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@/lib/rhf/zodResolver";
 import {
@@ -398,8 +398,9 @@ export function TarefaFormPanel({
         type="submit"
         disabled={pending}
         data-testid="tarefa-btn-salvar"
-        className="btn btn-fill btn-sm disabled:opacity-60 disabled:cursor-not-allowed"
+        className="btn btn-fill btn-sm disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center gap-2 whitespace-nowrap"
       >
+        <SalvarIcon width={20} height={20} />
         {pending ? "Salvando…" : submitLabel}
       </button>
     </form>

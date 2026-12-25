@@ -21,6 +21,7 @@ import {
 import { APP_URL } from "@/lib/app-url";
 import { NOME_PRODUTO } from "@/lib/brand";
 import { hojeLocal } from "@/lib/domain/format";
+import { NovoIcon, SalvarIcon } from "@/components/icons/acao";
 
 /**
  * AmostragemPanel (T-126) — amostras por horizonte aproveitável (3/camada,
@@ -178,8 +179,9 @@ function AmostrasDaCamada({
                       )
                     }
                     data-testid={`amostra-ensaio-${a.id}`}
-                    className="text-caption text-accent-700 underline"
+                    className="inline-flex items-center gap-1.5 whitespace-nowrap text-caption text-accent-700 underline"
                   >
+                    <NovoIcon width={16} height={16} />
                     Registrar ensaio
                   </button>
                   {descartando === a.id ? (
@@ -262,8 +264,9 @@ function AmostrasDaCamada({
               onClick={onSalvar}
               disabled={pending}
               data-testid={`amostra-salvar-${camadaId}`}
-              className="text-caption text-accent-700 underline disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap text-caption text-accent-700 underline disabled:opacity-60"
             >
+              <SalvarIcon width={16} height={16} />
               {pending ? "Salvando…" : "Salvar amostra"}
             </button>
             <button

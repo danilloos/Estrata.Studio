@@ -29,6 +29,7 @@ import type {
 import type { CbrDerivado } from "@/lib/jazida/ponte";
 import type { JazidaAnaliseRow, JazidaEvidenciaRow } from "@/lib/jazida_ciclo/schema";
 import { criarAnaliseAction, type AnaliseActionState } from "./ciclo_actions";
+import { SalvarIcon } from "@/components/icons/acao";
 
 /**
  * AnalisePanel (T-123) — score de viabilidade + validação humana obrigatória.
@@ -394,8 +395,9 @@ function NovaAnaliseForm({
               onClick={onSalvar}
               disabled={pending || !parecer.trim()}
               data-testid="analise-salvar"
-              className="text-caption text-accent-700 underline disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap text-caption text-accent-700 underline disabled:opacity-60"
             >
+              <SalvarIcon width={16} height={16} />
               {pending ? "Salvando…" : "Salvar análise"}
             </button>
             <button

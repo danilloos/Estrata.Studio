@@ -8,6 +8,7 @@ import { ANGULOS_FOTO, ANGULO_LABEL, FOTO_MAX_BYTES, type AnguloFoto } from "@/l
 import { reduzirFoto } from "@/lib/caminhao/reduzirFoto";
 import { inputCls } from "@/components/ui/inputCls";
 import { FotoCaminhaoInput } from "./FotoCaminhaoInput";
+import { EnviarArquivoIcon, SalvarIcon } from "@/components/icons/acao";
 
 /**
  * Cadastro de caminhão do cliente (T-250 fatia 2, DECISÃO-68): placa,
@@ -266,8 +267,9 @@ export function CaminhaoFormPanel({ empreiteiras, caminhao, onSaved, placaInicia
         <button
           type="submit"
           disabled={pending || semEmpreiteira}
-          className="w-full min-h-[56px] bg-forest-ink text-paper rounded-md font-semibold text-app-body disabled:opacity-50"
+          className="w-full min-h-[56px] bg-forest-ink text-paper rounded-md font-semibold text-app-body disabled:opacity-50 inline-flex items-center justify-center gap-2"
         >
+          {modoFotos || caminhaoId ? <EnviarArquivoIcon width={20} height={20} /> : <SalvarIcon width={20} height={20} />}
           {pending ? "Enviando…" : rotuloBotao}
         </button>
       </form>

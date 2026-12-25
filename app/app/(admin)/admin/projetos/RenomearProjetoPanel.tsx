@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { FormPanel } from "@/components/ui/FormPanel";
 import { renomearProjetoAction } from "@/lib/admin/obra/actions";
 import type { AdminActionState } from "@/lib/admin/_shared";
+import { SalvarIcon } from "@/components/icons/acao";
 
 /** Corrige o nome de um projeto (concessão). `pode` vem de `podeAdministrar`; sem ele não há botão. */
 export function RenomearProjetoPanel({ projetoId, nomeAtual, pode }: { projetoId: string; nomeAtual: string; pode: boolean }) {
@@ -69,7 +70,8 @@ export function RenomearProjetoPanel({ projetoId, nomeAtual, pode }: { projetoId
         {state && !state.ok && !erroNome && <p className="text-app-label text-status-block-text">{state.error}</p>}
 
         <div className="flex items-center gap-3">
-          <button type="submit" disabled={pending} className="btn btn-fill btn-sm">
+          <button type="submit" disabled={pending} className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap">
+            <SalvarIcon width={20} height={20} />
             {pending ? "Salvando…" : "Salvar nome"}
           </button>
           <button type="button" onClick={() => setAberto(false)} className="btn btn-outline btn-sm">

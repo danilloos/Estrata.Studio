@@ -10,6 +10,7 @@ import { AvisoConviteSemEmail } from "./AvisoConviteSemEmail";
 import { AvisoRascunho } from "@/components/rascunho/RascunhoUi";
 import { CAMPOS_USUARIO, sanearUsuario } from "@/lib/rascunho/formularios";
 import { useRascunho } from "@/lib/rascunho/useRascunho";
+import { EnviarLinkIcon } from "@/components/icons/acao";
 
 interface ProjetoOpcao {
   id: string;
@@ -142,8 +143,9 @@ export function ConvidarUsuarioPanel({ projetos }: { projetos: ProjetoOpcao[] })
         <button
           type="submit"
           disabled={pending || !projetoId}
-          className="btn btn-fill btn-sm"
+          className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap"
         >
+          <EnviarLinkIcon width={20} height={20} />
           {pending ? "Enviando…" : "Enviar convite"}
         </button>
         <button
