@@ -1,0 +1,14 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "types": ["react-native", "node"],
+    "paths": {
+      "@/lib/*": ["../app/lib/*"],
+      "zod": ["./node_modules/zod"],
+      "zod/*": ["./node_modules/zod/*"]
+    }
+  },
+  "include": ["**/*.ts", "**/*.tsx", "../app/lib/campo/protocolo.ts", "../app/lib/offline/envelope.ts"],
+  "exclude": ["node_modules", "metro.config.js", "vitest.config.ts"]
+}

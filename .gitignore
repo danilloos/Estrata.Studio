@@ -53,3 +53,9 @@ dados/
 .claude/
 .superpowers/
 .faundr/
+
+# Aplicativo de campo (Expo): cache local e chaves de assinatura (nunca no repositório)
+movel/.expo/
+movel/dist/
+*.jks
+*.keystore
