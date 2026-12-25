@@ -115,7 +115,7 @@ describe("página /cadastro/perfil", () => {
     expect(tela).toHaveAttribute("data-de", "10");
     expect(tela).toHaveAttribute("data-ate", "20");
     expect(h.intervalo).toHaveBeenCalledTimes(1);
-    expect(h.intervalo).toHaveBeenCalledWith(E1, TRECHOS, MARCOS, 10, 20);
+    expect(h.intervalo).toHaveBeenCalledWith(E1, TRECHOS, MARCOS, 10, 20, C);
   });
 
   it("os filtros: Do marco km e Até o marco km com o intervalo em uso; sem seletor de trecho SNV", async () => {
@@ -176,23 +176,23 @@ describe("página /cadastro/perfil", () => {
     });
     it("?th= sem km escolhe o intervalo do TH e deixa o select marcado", async () => {
       await abrir({ th: "TH-03" });
-      expect(h.intervalo).toHaveBeenCalledWith(E1, TRECHOS, ZT, 60.5, 80);
+      expect(h.intervalo).toHaveBeenCalledWith(E1, TRECHOS, ZT, 60.5, 80, C);
       expect(screen.getByLabelText("Trecho homogêneo")).toHaveValue("TH-03");
     });
     it("TH maior que 30 km: abre nos primeiros 30 km", async () => {
       h.marcos = { ok: true, marcos: [ZT[0], { ...ZT[1], kmConc: 45 }, { ...ZT[2], kmConc: 45.02 }, ...ZT.slice(3)] };
       await abrir({ th: "TH-01" });
-      expect(h.intervalo).toHaveBeenCalledWith(E1, TRECHOS, expect.anything(), 10, 40);
+      expect(h.intervalo).toHaveBeenCalledWith(E1, TRECHOS, expect.anything(), 10, 40, C);
     });
     it("km no URL vencem o TH", async () => {
       await abrir({ th: "TH-03", de: "40", ate: "50" });
-      expect(h.intervalo).toHaveBeenCalledWith(E1, TRECHOS, ZT, 40, 50);
+      expect(h.intervalo).toHaveBeenCalledWith(E1, TRECHOS, ZT, 40, 50, C);
     });
     it("zona ou TH inválidos no URL são ignorados; TH de outra zona também", async () => {
       await abrir({ zona: "Lunar", th: "TH-99" });
       expect(screen.getByLabelText("Zona")).toHaveValue("");
       expect(screen.getByLabelText("Trecho homogêneo")).toHaveValue("");
-      expect(h.intervalo).toHaveBeenCalledWith(E1, TRECHOS, ZT, 10, 20);
+      expect(h.intervalo).toHaveBeenCalledWith(E1, TRECHOS, ZT, 10, 20, C);
     });
     it("TH que não é da zona escolhida é ignorado", async () => {
       await abrir({ zona: "Urbana", th: "TH-01" });
@@ -208,7 +208,7 @@ describe("página /cadastro/perfil", () => {
 
   it("?de= e ?ate= (decimal pt-BR) escolhem o intervalo", async () => {
     await abrir({ de: "12,5", ate: "30" });
-    expect(h.intervalo).toHaveBeenCalledWith(E1, TRECHOS, MARCOS, 12.5, 30);
+    expect(h.intervalo).toHaveBeenCalledWith(E1, TRECHOS, MARCOS, 12.5, 30, C);
     expect(screen.getByLabelText("Do marco km")).toHaveValue("12,5");
   });
 
@@ -233,7 +233,7 @@ describe("página /cadastro/perfil", () => {
 
   it("intervalo que cruza a troca de trecho SNV: lê pelo intervalo, sem escolher trecho", async () => {
     await abrir({ de: "55", ate: "65" });
-    expect(h.intervalo).toHaveBeenCalledWith(E1, TRECHOS, MARCOS, 55, 65);
+    expect(h.intervalo).toHaveBeenCalledWith(E1, TRECHOS, MARCOS, 55, 65, C);
   });
 
   it("leitor e contratada veem a tela sem edição; administrador, com", async () => {
@@ -262,7 +262,7 @@ describe("página /cadastro/perfil", () => {
     h.eixos = { ok: true, eixos: [eixo(E1, "BR999BA-PC", "PC"), eixo(E2, "BR999BA-PD", "PD", "BR-888")] };
     await abrir({ eixo: E2 });
     expect(screen.getByTestId("perfil-rodovia")).toHaveAttribute("data-eixo", E2);
-    expect(h.intervalo).toHaveBeenCalledWith(E2, TRECHOS, MARCOS, 10, 20);
+    expect(h.intervalo).toHaveBeenCalledWith(E2, TRECHOS, MARCOS, 10, 20, C);
     const sel = screen.getByLabelText("Rodovia");
     expect(sel).toHaveValue(E2);
     expect(sel.querySelectorAll("option")).toHaveLength(2);

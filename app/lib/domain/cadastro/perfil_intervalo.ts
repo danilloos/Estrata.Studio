@@ -16,6 +16,15 @@ import { formatDecimal } from "../format";
 export interface PontoXY {
   km: number;
   cota: number;
+  /** Só no terreno: a linha não liga este ponto ao anterior (há um trecho sem medida entre os dois). */
+  quebraAntes?: boolean;
+}
+
+/** De onde vem o terreno quando é o medido da superfície carregada: nome, data do levantamento (nula = sem data) e se há trecho sem medida. */
+export interface TerrenoSuperficie {
+  nome: string;
+  dtLevantamento: string | null;
+  temLacuna: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -231,8 +240,15 @@ export interface DadosIntervalo {
   ate: number;
   /** Trechos SNV que o intervalo toca, na ordem do eixo. Só informação, e o trecho da edição. */
   trechos: TrechoNoIntervalo[];
-  /** Terreno primitivo (topografia), em ordem de km. */
+  /** Terreno primitivo (topografia da malha), ou o medido da superfície carregada quando `terrenoSuperficie` existe; em ordem de km. */
   terreno: PontoTerrenoIntervalo[];
+  /** Presente só quando o terreno vem da superfície carregada (ver `mesclarTerrenoComSuperficie`): de qual, de quando e se há trecho sem medida. */
+  terrenoSuperficie?: TerrenoSuperficie;
+  /**
+   * Existe superfície publicada, mas o terreno desenhado é o antigo: `indisponivel` = a leitura falhou; `nao_cobre` = a leitura deu certo e
+   * nenhuma amostra do intervalo tem medida. A tela diz isso (nunca em silêncio). Ausente = sem superfície publicada, ou terreno medido.
+   */
+  superficieAviso?: "indisponivel" | "nao_cobre";
   /** Projeto a executar (cenário PLANEJADO do greide), em ordem de km. */
   projeto: PontoProjetoIntervalo[];
   obras: ObraIntervalo[];
@@ -399,9 +415,17 @@ export function faixasCorteAterro(
   excluir?: (km: number) => boolean
 ): FaixaCorteAterro[] {
   const pts: PontoFaixa[] = [];
+  // Pontos depois de um trecho sem medida (`quebraAntes`): a faixa não atravessa o vão, mesmo curto. Se o ponto da quebra não tem projeto, a quebra vai para o próximo que tem.
+  const aposVao = new Set<PontoFaixa>();
+  let vaoPendente = false;
   for (const t of [...terreno].sort(porKm)) {
+    if (t.quebraAntes) vaoPendente = true;
     const p = projetoNoKm(projeto, t.km);
-    if (p !== null) pts.push({ km: t.km, terreno: t.cota, projeto: p });
+    if (p === null) continue;
+    const q: PontoFaixa = { km: t.km, terreno: t.cota, projeto: p };
+    pts.push(q);
+    if (vaoPendente) aposVao.add(q);
+    vaoPendente = false;
   }
   const tipoDe = (q: PontoFaixa): "corte" | "aterro" | null => {
     const d = q.terreno - q.projeto;
@@ -420,7 +444,7 @@ export function faixasCorteAterro(
       ant = null;
       continue;
     }
-    if (ant && q.km - ant.km > DIST_MAX_PERFIL_KM + 1e-9) {
+    if (ant && (aposVao.has(q) || q.km - ant.km > DIST_MAX_PERFIL_KM + 1e-9)) {
       fecha();
       ant = null;
     }

@@ -30,6 +30,10 @@ import { ErrorState } from "@/components/ui/ErrorState";
  * O filtro (`eixo`, `de`, `ate`, `zona`, `th`) vai no URL. Sem filtro, abre nos primeiros 10 km; no máximo 30 km por consulta.
  * Zona e trecho homogêneo vêm dos atributos dos marcos; `th` sem km abre na faixa do trecho homogêneo, e valor que não existe
  * é ignorado. Lê só os trechos SNV que o intervalo toca.
+ *
+ * Terreno: onde a concessão tem superfície de terreno primitivo publicada, a linha vem dela (amostras a cada 20 m, medida a até 5 m do
+ * eixo; sem medida, a linha se interrompe e a legenda avisa); senão, ou se a leitura falha ou não cobre o intervalo, vale o terreno
+ * antigo (topografia por marco), e a legenda diz qual (`carregarIntervaloPerfil` recebe o id da concessão para isso).
  */
 export default async function PerfilPagina({
   searchParams,
@@ -60,7 +64,7 @@ export default async function PerfilPagina({
   const ateTexto = doTh ? formatDecimalAte(doTh.ate, 3) : params.ate;
   const filtro = limites ? validarIntervalo(deTexto, ateTexto, limites) : null;
   const leitura =
-    eixo && trechosOk && marcos?.ok && filtro?.ok ? await carregarIntervaloPerfil(eixo.id, trechosOk, marcos.marcos, filtro.de, filtro.ate) : null;
+    eixo && trechosOk && marcos?.ok && filtro?.ok ? await carregarIntervaloPerfil(eixo.id, trechosOk, marcos.marcos, filtro.de, filtro.ate, concessao?.id) : null;
 
   const href = (eixoId: string) => `/cadastro/perfil?concessao=${concessao?.id}&eixo=${eixoId}`;
 

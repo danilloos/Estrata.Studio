@@ -128,13 +128,13 @@ function Marcador({ x, y }: { x: number; y: number }) {
   return <rect x={x - R} y={y - R} width={2 * R} height={2 * R} />;
 }
 
-/** Linhas do terreno: quebra onde o vão entre dois pontos passa do limite do banco (não interpola no escuro). */
+/** Linhas do terreno: quebra onde o vão entre dois pontos passa do limite do banco, ou onde o ponto marca `quebraAntes` (sem medida no meio; não interpola no escuro). */
 function segmentosDoTerreno<T extends PontoXY>(terreno: T[]): T[][] {
   const out: T[][] = [];
   let atual: T[] = [];
   for (const p of terreno) {
     const ult = atual[atual.length - 1];
-    if (ult && Math.abs(p.km - ult.km) > DIST_MAX_PERFIL_KM + 1e-9) {
+    if (ult && (p.quebraAntes || Math.abs(p.km - ult.km) > DIST_MAX_PERFIL_KM + 1e-9)) {
       out.push(atual);
       atual = [];
     }
