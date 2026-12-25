@@ -10,6 +10,7 @@ import type { RelatorioMedida } from "@/lib/admin/superficie/medir";
 class FalsoWorker {
   onmessage: ((e: { data: unknown }) => void) | null = null;
   onerror: ((e: unknown) => void) | null = null;
+  onmessageerror: ((e: unknown) => void) | null = null;
   postMessage = vi.fn();
   terminate = vi.fn();
   emitir(data: unknown) {
@@ -145,6 +146,31 @@ describe("MedirArquivo", () => {
     await escolher(arquivo());
     act(() => w.onerror?.({}));
     expect(screen.getByRole("alert")).toHaveTextContent(/não foi possível medir/i);
+  });
+
+  it("mensagem ilegível do worker (onmessageerror): recusa `ilegivel` e encerra o worker", async () => {
+    montar();
+    await escolher(arquivo());
+    act(() => w.onmessageerror?.({}));
+    expect(w.terminate).toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent(/não foi possível ler o arquivo/i);
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+  });
+
+  it("recusa leva o foco ao alerta; o título do resultado não desenha contorno largo", async () => {
+    const { unmount } = montar();
+    await escolher(arquivo("vazio.xml", 0));
+    const alerta = screen.getByRole("alert");
+    expect(alerta).toHaveAttribute("tabindex", "-1");
+    expect(alerta).toHaveFocus();
+    unmount();
+
+    montar();
+    await escolher(arquivo());
+    w.emitir({ tipo: "fim", resultado: { ok: true, relatorio: REL } });
+    const titulo = screen.getByRole("heading", { name: /resultado da medição/i });
+    expect(titulo).toHaveFocus();
+    expect(titulo.className).toMatch(/\bfocus:outline-hidden\b/);
   });
 
   it("nenhuma action e nenhuma chamada de rede, do começo ao fim", async () => {

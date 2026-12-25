@@ -83,6 +83,13 @@ export function MedirArquivo({
       encerrar();
       setEstado({ tipo: "falha" });
     };
+    w.onmessageerror = () => {
+      encerrar();
+      setEstado({
+        tipo: "pronto",
+        resultado: { ok: false, motivo: "ilegivel", mensagem: "Não foi possível ler o arquivo. Tente de novo." },
+      });
+    };
     setEstado({ tipo: "medindo", nome: arquivo.name, lidos: 0, total: arquivo.size });
     const pedido: PedidoMedida = { tipo: "medir", arquivo, tetoArquivo, restanteCliente };
     w.postMessage(pedido);
@@ -155,7 +162,12 @@ export function MedirArquivo({
       )}
 
       {estado.tipo === "pronto" && !estado.resultado.ok && (
-        <div role="alert" className="rounded-card bg-paper elev-lattice p-4 text-app-cell text-status-block-text">
+        <div
+          ref={tomarFoco}
+          tabIndex={-1}
+          role="alert"
+          className="rounded-card bg-paper elev-lattice p-4 text-app-cell text-status-block-text focus:outline-hidden"
+        >
           <p>{estado.resultado.mensagem}</p>
           <p className="mt-1 text-lichen">Nada foi gravado nem enviado.</p>
         </div>
@@ -178,7 +190,7 @@ function Linha({ rotulo, children }: { rotulo: string; children: React.ReactNode
 function Resultado({ r, tomarFoco }: { r: RelatorioMedida; tomarFoco: (el: HTMLElement | null) => void }) {
   return (
     <section aria-labelledby="medir-resultado-titulo" className="rounded-card bg-paper elev-lattice p-4 space-y-3">
-      <h2 id="medir-resultado-titulo" ref={tomarFoco} tabIndex={-1} className="font-display text-app-h2 text-forest-ink outline-none">
+      <h2 id="medir-resultado-titulo" ref={tomarFoco} tabIndex={-1} className="font-display text-app-h2 text-forest-ink focus:outline-hidden">
         Resultado da medição
       </h2>
       {r.recusas.length > 0 && (
