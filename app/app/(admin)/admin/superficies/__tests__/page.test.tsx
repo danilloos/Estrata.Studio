@@ -116,6 +116,20 @@ describe("/admin/superficies", () => {
     expect(screen.queryByTestId("descartar-a1")).toBeNull();
   });
 
+  it("o administrador do cliente vê o botão Medir arquivo, com os tetos da tela", async () => {
+    painelMock.mockResolvedValue({ ...painelVazio, cliente: { ...painelVazio.cliente, pontosEsperados: 50_000_000 } });
+    await abrir();
+    expect(screen.getByRole("button", { name: /medir arquivo/i })).toBeInTheDocument();
+    expect(screen.getByText(/use um computador/i)).toBeInTheDocument();
+  });
+
+  it("o administrador da plataforma não vê o botão Medir arquivo", async () => {
+    autorizarMock.mockResolvedValue({ isTenantAdmin: false, isPlatformAdmin: true, tenantId: TENANT });
+    await abrir();
+    expect(screen.queryByRole("button", { name: /medir arquivo/i })).toBeNull();
+    expect(screen.queryByText(/use um computador/i)).toBeNull();
+  });
+
   it("id forjado na URL é ignorado", async () => {
     projetosMock.mockResolvedValue([
       { id: ID, nome: "A" },
