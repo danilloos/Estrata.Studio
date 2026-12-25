@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ExcluirIcon, SalvarIcon } from "@/components/icons/acao";
 import { useRouter } from "next/navigation";
 import { FormPanel } from "@/components/ui/FormPanel";
 import { adicionarFaixaObraAction, removerFaixaObraAction } from "@/lib/admin/obra/faixa_actions";
@@ -121,11 +122,12 @@ export function FaixasDaObra({
                     )}
                     <button
                       type="button"
-                      className="text-app-label underline text-status-block-text disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 whitespace-nowrap text-app-label underline text-status-block-text disabled:opacity-50"
                       disabled={removendo === f.id}
                       onClick={() => void remover(f.id)}
                       aria-label={`Remover faixa ${f.rodovia} ${formatKmRange(f.km_inicial, f.km_final)} da obra ${obra.nome}`}
                     >
+                      <ExcluirIcon width={16} height={16} />
                       Remover
                     </button>
                   </td>
@@ -247,7 +249,8 @@ function NovaFaixaPanel({ obraId, nome, rodovias }: { obraId: string; nome: stri
           {erro("sentido") && <p className={errorCls}>{erro("sentido")}</p>}
         </label>
         {state && !state.ok && !state.fieldErrors && <p className={errorCls}>{state.error}</p>}
-        <button type="submit" className="btn btn-fill btn-sm" disabled={pending}>
+        <button type="submit" className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap" disabled={pending}>
+          <SalvarIcon width={20} height={20} />
           {pending ? "Gravando…" : "Gravar faixa"}
         </button>
       </form>

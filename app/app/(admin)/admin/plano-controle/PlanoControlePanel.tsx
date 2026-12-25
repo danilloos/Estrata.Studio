@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ExcluirIcon, SalvarIcon } from "@/components/icons/acao";
 import { useRouter } from "next/navigation";
 import { feLabel } from "@/lib/domain/ficha_catalogo";
 import {
@@ -204,7 +205,8 @@ export function PlanoControlePanel({
           <p className="text-app-label text-status-block-text">{state.error}</p>
         )}
 
-        <button type="submit" disabled={pending} className="btn btn-fill btn-sm">
+        <button type="submit" disabled={pending} className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap">
+          <SalvarIcon width={20} height={20} />
           {pending ? "Salvando…" : "Salvar regra"}
         </button>
       </form>
@@ -237,8 +239,9 @@ export function PlanoControlePanel({
               <button
                 type="button"
                 onClick={() => onRemover(row.id)}
-                className="text-app-label text-status-block-text"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap text-app-label text-status-block-text"
               >
+                <ExcluirIcon width={16} height={16} />
                 Remover
               </button>
             </div>

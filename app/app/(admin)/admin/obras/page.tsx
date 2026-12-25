@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EditarIcon } from "@/components/icons/acao";
 import { listLotesOptions, listObras, listProjetosOptions } from "@/lib/admin/queries";
 import { OBRA_STATUS_LABEL } from "@/lib/admin/schema";
 import { formatDate } from "@/lib/domain/format";
@@ -73,7 +74,8 @@ export default async function AdminObrasPage() {
                   </td>
                   <td className="px-4 py-2.5 text-app-cell font-mono text-mist">{formatDate(o.criado_em)}</td>
                   <td className="px-4 py-2.5 text-right">
-                    <Link href={`/admin/obras/${o.id}`} className="text-app-label text-forest-ink underline hover:no-underline">
+                    <Link href={`/admin/obras/${o.id}`} className="inline-flex items-center gap-1.5 whitespace-nowrap text-app-label text-forest-ink underline hover:no-underline">
+                      <EditarIcon width={16} height={16} />
                       Editar
                     </Link>
                   </td>

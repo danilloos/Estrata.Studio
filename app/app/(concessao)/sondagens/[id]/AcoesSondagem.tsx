@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { ExcluirIcon } from "@/components/icons/acao";
 import { useRouter } from "next/navigation";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { ConfirmDialog } from "@/components/ui/Dialog";
@@ -64,7 +65,8 @@ export function AcoesSondagem({ id, codigo, status: inicial, podeExcluir }: Acoe
           </button>
         )}
         {podeExcluir && (
-          <button type="button" onClick={() => setConfirmando(true)} className="btn btn-outline btn-sm min-h-[44px]">
+          <button type="button" onClick={() => setConfirmando(true)} className="btn btn-outline btn-sm min-h-[44px] inline-flex items-center gap-2 whitespace-nowrap">
+            <ExcluirIcon width={20} height={20} />
             Excluir
           </button>
         )}

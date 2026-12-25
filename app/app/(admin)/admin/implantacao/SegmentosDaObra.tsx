@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ExcluirIcon, SalvarIcon } from "@/components/icons/acao";
 import { useRouter } from "next/navigation";
 import { FormPanel } from "@/components/ui/FormPanel";
 import {
@@ -103,11 +104,12 @@ export function SegmentosDaObra({
                   <td className="py-1.5 text-right">
                     <button
                       type="button"
-                      className="text-app-label underline text-status-block-text disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 whitespace-nowrap text-app-label underline text-status-block-text disabled:opacity-50"
                       disabled={removendo === t.id}
                       onClick={() => void remover(t.id)}
                       aria-label={`Remover segmento ${t.rodovia} ${formatKmRange(t.km_inicial, t.km_final ?? t.km_inicial)} da obra ${obra.nome}`}
                     >
+                      <ExcluirIcon width={16} height={16} />
                       Remover
                     </button>
                   </td>
@@ -253,7 +255,8 @@ function NovoSegmentoPanel({
           </label>
         </div>
         {state && !state.ok && !state.fieldErrors && <p className={errorCls}>{state.error}</p>}
-        <button type="submit" className="btn btn-fill btn-sm" disabled={pending}>
+        <button type="submit" className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap" disabled={pending}>
+          <SalvarIcon width={20} height={20} />
           {pending ? "Gravando…" : "Gravar segmento"}
         </button>
       </form>

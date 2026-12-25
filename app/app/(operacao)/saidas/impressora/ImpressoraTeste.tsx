@@ -5,6 +5,7 @@
  * Imprime um ticket de exemplo (TESTE-0001) para conferir: conexão BLE, layout em 58 mm e leitura do QR.
  */
 import { useEffect, useMemo, useState } from "react";
+import { ImprimirIcon } from "@/components/icons/acao";
 import { montarTicketEscpos, type TicketImpressao } from "@/lib/domain/carga/ticket_escpos";
 import { urlTicketCarga } from "@/lib/domain/carga/ticket";
 import { ehAndroid, imprimirBluetooth, suportaBluetooth, urlRawBt } from "@/lib/impressao/bluetooth";
@@ -92,7 +93,8 @@ export function ImpressoraTeste({ base }: { base: string }) {
             A impressora não aparece na lista ou não imprime? Use o RawBT, app gratuito da Play Store
             para impressora só com Bluetooth clássico.
           </p>
-          <a className="btn btn-outline inline-flex items-center" href={urlRawBt(bytes)}>
+          <a className="btn btn-outline inline-flex items-center gap-2" href={urlRawBt(bytes)}>
+            <ImprimirIcon width={20} height={20} />
             Imprimir pelo RawBT
           </a>
         </div>

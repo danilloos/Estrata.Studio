@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
+import { ExcluirIcon } from "@/components/icons/acao";
 import { useRouter } from "next/navigation";
 import { ConfirmDialog } from "@/components/ui/Dialog";
 import { inputCls } from "@/components/ui/inputCls";
@@ -105,9 +106,10 @@ export function AnexosPanel({ sondagemId, anexos, podeExcluir: podeExcluirProp }
                 <button
                   type="button"
                   onClick={() => setExcluindo(a)}
-                  className="btn btn-outline btn-sm min-h-[44px] shrink-0"
+                  className="btn btn-outline btn-sm min-h-[44px] shrink-0 inline-flex items-center gap-2 whitespace-nowrap"
                   aria-label={`Excluir anexo ${a.nome_arquivo}`}
                 >
+                  <ExcluirIcon width={20} height={20} />
                   Excluir
                 </button>
               )}
