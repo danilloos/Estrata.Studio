@@ -1,5 +1,9 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("@/lib/admin/superficie/actions", () => ({ descartarArquivoAction: vi.fn() }));
+
 import { ResumoSuperficies } from "../ResumoSuperficies";
 import { SuperficiesTabela } from "../SuperficiesTabela";
 import type { ArquivoLinha, ClienteUso, SuperficieLinha } from "@/lib/admin/superficie/schema";
@@ -9,7 +13,7 @@ const arq = (o: Partial<ArquivoLinha>): ArquivoLinha => ({
   blocosGravados: 120, abertoPor: "Ana Teste", criadoEm: "2026-02-01T15:00:00Z", objetoConferidoEm: "2026-02-01T15:30:00Z", ...o,
 });
 const sup = (o: Partial<SuperficieLinha> = {}): SuperficieLinha => ({
-  id: "s1", tipo: "primitivo", nome: "Terreno primitivo", versao: 1, estado: "publicada", anulada: false, fuso: "24 S",
+  id: "s1", tipo: "primitivo", nome: "Terreno primitivo", versao: 1, estado: "publicada", anulada: false, anuladaEm: null, anuladaPor: null, anuladaMotivo: null, fuso: "24 S",
   datumVertical: "Altitude de teste", dtLevantamento: "2026-01-10", arquivosCompletos: 1, arquivosEmCarga: 1, pontosGravados: 1_400_000,
   bytesBlocos: 2.5 * 1024 * 1024, arquivos: [arq({}), arq({ id: "a2", nome: "outro.xml", fase: "ladrilhos", pontosGravados: 400_000, objetoConferidoEm: null })], ...o,
 });
@@ -33,9 +37,13 @@ describe("ResumoSuperficies", () => {
     expect(screen.getByText(/padrão do banco/i)).toBeInTheDocument();
   });
 
-  it("avisa que superfície anulada não aparece mas conta no teto", () => {
+  it("diz que o uso do teto já inclui as superfícies anuladas e que o espaço não as inclui", () => {
     render(<ResumoSuperficies nSuperficies={0} cliente={cliente()} bytesBlocos={0} />);
-    expect(screen.getByText(/anuladas/i)).toBeInTheDocument();
+    expect(screen.getByText(/inclusive os das superfícies anuladas/i)).toBeInTheDocument();
+    expect(screen.getByText(/espaço dos blocos.*não inclui as superfícies anuladas/i)).toBeInTheDocument();
+    // O aviso antigo (anulada escondida, uso real maior que o mostrado) não vale mais.
+    expect(screen.queryByText(/uso real pode ser maior/i)).toBeNull();
+    expect(screen.queryByText(/não as mostra a ninguém/i)).toBeNull();
   });
 });
 
@@ -66,6 +74,88 @@ describe("SuperficiesTabela", () => {
   it("superfície anulada mostra o selo Anulada", () => {
     render(<SuperficiesTabela superficies={[sup({ anulada: true })]} />);
     expect(screen.getAllByText("Anulada").length).toBeGreaterThan(0);
+  });
+
+  it("superfície anulada mostra quando, por quem e o motivo; a ativa não mostra a faixa", () => {
+    render(
+      <SuperficiesTabela
+        superficies={[
+          sup({ id: "s2", nome: "Versão por engano", anulada: true, anuladaEm: "2026-03-01T15:00:00Z", anuladaPor: "Beto Admin", anuladaMotivo: "Datum errado" }),
+          sup({ id: "s1" }),
+        ]}
+      />,
+    );
+    const faixa = screen.getByTestId("superficie-anulada-s2");
+    expect(faixa.textContent).toContain("Anulada em 01/03/2026");
+    expect(faixa.textContent).toContain("por Beto Admin");
+    expect(faixa.textContent).toContain("Motivo: Datum errado");
+    expect(screen.queryByTestId("superficie-anulada-s1")).toBeNull();
+  });
+
+  it("anulada sem nome de quem anulou ainda mostra o motivo", () => {
+    render(<SuperficiesTabela superficies={[sup({ anulada: true, anuladaEm: "2026-03-01T15:00:00Z", anuladaPor: null, anuladaMotivo: "Datum errado" })]} />);
+    const faixa = screen.getByTestId("superficie-anulada-s1");
+    expect(faixa.textContent).toContain("Motivo: Datum errado");
+    expect(faixa.textContent).not.toContain("por ");
+  });
+
+  describe("celular estreito", () => {
+    it("a faixa da anulada fica fora da tabela que rola de lado (largura inteira)", () => {
+      render(<SuperficiesTabela superficies={[sup({ anulada: true, anuladaEm: "2026-03-01T15:00:00Z", anuladaMotivo: "Datum errado" })]} />);
+      const faixa = screen.getByTestId("superficie-anulada-s1");
+      expect(faixa.closest("table")).toBeNull();
+      expect(faixa.closest(".overflow-x-auto")).toBeNull();
+    });
+
+    it("a lista de arquivos vira cartões empilhados abaixo de sm: células com rótulo e linha em bloco", () => {
+      render(<SuperficiesTabela superficies={[sup({ arquivos: [arq({ id: "a-bl", fase: "blocos" })] })]} podeDescartar />);
+      const detalhe = screen.getByTestId("superficie-arquivos-s1");
+      const linha = detalhe.querySelector("tbody tr") as HTMLElement;
+      expect(linha.className).toContain("max-sm:block");
+      const rotulos = Array.from(linha.querySelectorAll("td")).map((td) => td.getAttribute("data-label"));
+      expect(rotulos).toContain("Fase");
+      expect(rotulos).toContain("Pontos gravados");
+      expect(detalhe.querySelector(".overflow-x-auto")).toBeNull();
+    });
+
+    it("o botão Descartar tem alvo de toque de 44 px no celular", () => {
+      render(<SuperficiesTabela superficies={[sup({ arquivos: [arq({ id: "a-bl", fase: "blocos" })] })]} podeDescartar />);
+      expect(screen.getByTestId("descartar-a-bl").className).toContain("min-h-11");
+    });
+  });
+
+  describe("descarte de arquivo", () => {
+    const comTres = () =>
+      sup({
+        arquivos: [
+          arq({ id: "a-ok", nome: "completo.xml", fase: "completo" }),
+          arq({ id: "a-bl", nome: "em-blocos.xml", fase: "blocos", pontosGravados: 10 }),
+          arq({ id: "a-la", nome: "em-ladrilhos.xml", fase: "ladrilhos", objetoConferidoEm: null }),
+        ],
+      });
+
+    it("o botão Descartar aparece só nos arquivos que não estão completos", () => {
+      render(<SuperficiesTabela superficies={[comTres()]} podeDescartar />);
+      expect(screen.queryByTestId("descartar-a-ok")).toBeNull();
+      expect(screen.getByTestId("descartar-a-bl")).toHaveTextContent("Descartar");
+      expect(screen.getByTestId("descartar-a-la")).toHaveTextContent("Descartar");
+      expect(screen.getAllByRole("button", { name: /Descartar/ })).toHaveLength(2);
+    });
+
+    it("quem não administra não vê o botão em arquivo nenhum", () => {
+      render(<SuperficiesTabela superficies={[comTres()]} podeDescartar={false} />);
+      expect(screen.queryByRole("button", { name: /Descartar/ })).toBeNull();
+    });
+
+    it("sem a propriedade, nenhum botão (a tela só mostra)", () => {
+      render(<SuperficiesTabela superficies={[comTres()]} />);
+      expect(screen.queryByRole("button", { name: /Descartar/ })).toBeNull();
+    });
+
+    it("arquivo parado de superfície anulada também pode ser descartado (libera o teto)", () => {
+      render(<SuperficiesTabela superficies={[sup({ anulada: true, anuladaEm: "2026-03-01T15:00:00Z", anuladaMotivo: "x motivo", arquivos: [arq({ id: "a-bl", fase: "blocos" })] })]} podeDescartar />);
+      expect(screen.getByTestId("descartar-a-bl")).toBeInTheDocument();
+    });
   });
 
   it("detalhe expansível lista os arquivos com fase, pontos, quem abriu e a conferência do original", () => {

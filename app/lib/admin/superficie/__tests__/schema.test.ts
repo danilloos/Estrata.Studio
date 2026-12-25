@@ -12,6 +12,9 @@ import {
   fusoDoSrid,
   usoDoTeto,
   bytesPtBr,
+  descartarArquivoSchema,
+  JUSTIFICATIVA_MIN,
+  JUSTIFICATIVA_MAX,
 } from "../schema";
 
 describe("rótulos da superfície", () => {
@@ -70,7 +73,31 @@ describe("bytesPtBr", () => {
   });
 });
 
+describe("descartarArquivoSchema", () => {
+  const ARQ = "33333333-3333-3333-3333-333333333333";
+  it("aceita de 5 a 500 caracteres, aparando as pontas", () => {
+    expect(descartarArquivoSchema.parse({ arquivoId: ARQ, justificativa: "  abcde  " }).justificativa).toBe("abcde");
+    expect(descartarArquivoSchema.safeParse({ arquivoId: ARQ, justificativa: "x".repeat(500) }).success).toBe(true);
+  });
+  it("recusa curta, só espaços, longa e id inválido", () => {
+    expect(descartarArquivoSchema.safeParse({ arquivoId: ARQ, justificativa: "abcd" }).success).toBe(false);
+    expect(descartarArquivoSchema.safeParse({ arquivoId: ARQ, justificativa: "     " }).success).toBe(false);
+    expect(descartarArquivoSchema.safeParse({ arquivoId: ARQ, justificativa: "x".repeat(501) }).success).toBe(false);
+    expect(descartarArquivoSchema.safeParse({ arquivoId: "x", justificativa: "abcde" }).success).toBe(false);
+  });
+  it("a mensagem diz o limite em palavras", () => {
+    const r = descartarArquivoSchema.safeParse({ arquivoId: ARQ, justificativa: "abc" });
+    expect(r.success ? "" : r.error.issues[0].message).toContain(`${JUSTIFICATIVA_MIN} caracteres`);
+  });
+});
+
 describe("paridade com o banco", () => {
+  it("a justificativa do descarte tem os limites da migration 0219", () => {
+    const sql = readFileSync(join(MIGRATIONS_DIR, "0219_superficie_arquivo_descartar.sql"), "utf8");
+    expect(sql).toContain(`char_length(v_just) < ${JUSTIFICATIVA_MIN}`);
+    expect(sql).toContain(`char_length(v_just) > ${JUSTIFICATIVA_MAX}`);
+  });
+
   it("o teto padrão é o da migration 0216", () => {
     const sql = readFileSync(join(MIGRATIONS_DIR, "0216_superficie_teto.sql"), "utf8");
     expect(sql).toContain(`select ${LIMITE_PADRAO.pontosArquivo}::bigint, ${LIMITE_PADRAO.pontosCliente}::bigint`);

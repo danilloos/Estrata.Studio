@@ -1,3 +1,4 @@
+import { z } from "@/lib/zod";
 import { formatDecimal } from "@/lib/domain/format";
 import {
   SUPERFICIE_SRID_FAIXAS,
@@ -7,9 +8,23 @@ import {
 } from "@/lib/cadastro/superficie/schema";
 
 /**
- * Tela `/admin/superficies` (só leitura). As listas de valores (tipo, estado, fase) vêm de
- * `lib/cadastro/superficie/schema.ts`; aqui moram só os rótulos em português e as formas da tela.
+ * Tela `/admin/superficies`. As listas de valores (tipo, estado, fase) vêm de
+ * `lib/cadastro/superficie/schema.ts`; aqui moram os rótulos em português, as formas da tela e a
+ * justificativa do descarte de arquivo parado.
  */
+
+/** Justificativa do descarte: de 5 a 500 caracteres (o banco confere o mesmo; teste de paridade com a migration 0219). */
+export const JUSTIFICATIVA_MIN = 5;
+export const JUSTIFICATIVA_MAX = 500;
+
+export const descartarArquivoSchema = z.object({
+  arquivoId: z.string().guid("Arquivo inválido."),
+  justificativa: z
+    .string()
+    .trim()
+    .min(JUSTIFICATIVA_MIN, `A justificativa precisa de pelo menos ${JUSTIFICATIVA_MIN} caracteres.`)
+    .max(JUSTIFICATIVA_MAX, `A justificativa passa de ${JUSTIFICATIVA_MAX} caracteres.`),
+});
 
 export const ROTULO_TIPO: Record<SuperficieTipo, string> = {
   primitivo: "Terreno primitivo",
@@ -84,19 +99,23 @@ export interface SuperficieLinha {
   versao: number;
   estado: SuperficieEstado;
   anulada: boolean;
+  /** Quando foi anulada, por quem (nome; nulo se o cadastro não devolve) e o motivo. Nulos na superfície que não está anulada. */
+  anuladaEm: string | null;
+  anuladaPor: string | null;
+  anuladaMotivo: string | null;
   fuso: string | null;
   datumVertical: string;
   dtLevantamento: string | null;
   arquivosCompletos: number;
   arquivosEmCarga: number;
   pontosGravados: number;
-  /** Bytes dos blocos desta superfície, de arquivos completos e em carga (`superficie_resumo`). */
+  /** Bytes dos blocos desta superfície, de arquivos completos e em carga (`superficie_resumo`). Zero na anulada: a função de resumo não a lê. */
   bytesBlocos: number;
   arquivos: ArquivoLinha[];
 }
 
 export interface ClienteUso {
-  /** Soma dos pontos esperados dos arquivos que o banco deixa ver (o que o teto conta). */
+  /** Soma dos pontos esperados de todos os arquivos do cliente, de superfície anulada ou não (o que o teto conta). */
   pontosEsperados: number;
   pontosGravados: number;
   tetoCliente: number;

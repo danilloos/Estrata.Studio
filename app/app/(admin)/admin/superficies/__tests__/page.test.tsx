@@ -13,6 +13,9 @@ vi.mock("@/lib/admin/queries", () => ({ listProjetosOptions: () => projetosMock(
 const painelMock = vi.fn();
 vi.mock("@/lib/admin/superficie/queries", () => ({ lerPainelSuperficies: (...a: unknown[]) => painelMock(...a) }));
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("@/lib/admin/superficie/actions", () => ({ descartarArquivoAction: vi.fn() }));
+
 import SuperficiesPage from "../page";
 
 const ID = "33333333-3333-3333-3333-333333333333";
@@ -76,12 +79,25 @@ describe("/admin/superficies", () => {
     painelMock.mockResolvedValue({
       ...painelVazio,
       superficies: [{
-        id: "s1", tipo: "primitivo", nome: "Terreno primitivo", versao: 1, estado: "publicada", anulada: false, fuso: "24 S",
+        id: "s1", tipo: "primitivo", nome: "Terreno primitivo", versao: 1, estado: "publicada", anulada: false, anuladaEm: null, anuladaPor: null, anuladaMotivo: null, fuso: "24 S",
         datumVertical: "Altitude de teste", dtLevantamento: null, arquivosCompletos: 1, arquivosEmCarga: 0, pontosGravados: 10, bytesBlocos: 100, arquivos: [],
       }],
     });
     await abrir();
     expect(screen.getByTestId("superficies-tabela")).toBeInTheDocument();
+  });
+
+  it("o administrador vê o botão Descartar no arquivo em carga (mesma permissão da action)", async () => {
+    painelMock.mockResolvedValue({
+      ...painelVazio,
+      superficies: [{
+        id: "s1", tipo: "primitivo", nome: "Terreno primitivo", versao: 1, estado: "em_carga", anulada: false, anuladaEm: null, anuladaPor: null, anuladaMotivo: null, fuso: "24 S",
+        datumVertical: "Altitude de teste", dtLevantamento: null, arquivosCompletos: 0, arquivosEmCarga: 1, pontosGravados: 5, bytesBlocos: 100,
+        arquivos: [{ id: "a1", nome: "parado.xml", dtLevantamento: null, fase: "blocos", pontosEsperados: 10, pontosGravados: 5, blocosGravados: 1, abertoPor: null, criadoEm: "2026-02-01T15:00:00Z", objetoConferidoEm: null }],
+      }],
+    });
+    await abrir();
+    expect(screen.getByTestId("descartar-a1")).toBeInTheDocument();
   });
 
   it("id forjado na URL é ignorado", async () => {

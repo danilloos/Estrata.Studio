@@ -12,8 +12,9 @@ import {
 } from "./schema";
 
 /**
- * Leitura da tela `/admin/superficies` (só leitura, com o cliente de dados do usuário: RLS ligada).
- * O que o banco não entrega a quem tem login fica de fora: superfície anulada, que as políticas de `superficie` escondem.
+ * Leitura da tela `/admin/superficies` (com o cliente de dados do usuário: RLS ligada).
+ * O administrador do cliente lê também a superfície anulada e os arquivos dela (migration 0222), por isso o uso do teto é
+ * exato. Os blocos e ladrilhos da anulada seguem escondidos, e `superficie_resumo` não lê anulada: o espaço dos blocos dela fica fora.
  * Falha de leitura LANÇA: a página mostra o erro em palavras, em vez de uma lista vazia que pareceria "nada carregado".
  */
 
@@ -27,6 +28,8 @@ interface LinhaSuperficie {
   datum_vertical: string;
   dt_levantamento: string | null;
   anulada_em: string | null;
+  anulada_por: string | null;
+  anulada_motivo: string | null;
 }
 
 interface LinhaArquivo {
@@ -43,7 +46,7 @@ interface LinhaArquivo {
   objeto_conferido_em: string | null;
 }
 
-const COLUNAS_SUPERFICIE = "id, tipo, nome, versao, estado, srid, datum_vertical, dt_levantamento, anulada_em";
+const COLUNAS_SUPERFICIE = "id, tipo, nome, versao, estado, srid, datum_vertical, dt_levantamento, anulada_em, anulada_por, anulada_motivo";
 const COLUNAS_ARQUIVO =
   "id, superficie_id, nome, dt_levantamento, fase, pontos_esperados, pontos_gravados, blocos_gravados, criado_por, criado_em, objeto_conferido_em";
 
@@ -73,16 +76,18 @@ export async function lerPainelSuperficies(projetoId: string, tenantId: string |
   const superficies = (sup.data ?? []) as unknown as LinhaSuperficie[];
   const arquivos = (arqProjeto.data ?? []) as unknown as LinhaArquivo[];
 
-  const ids = [...new Set(arquivos.map((a) => a.criado_por))];
+  const ids = [...new Set([...arquivos.map((a) => a.criado_por), ...superficies.map((s) => s.anulada_por).filter((id): id is string => Boolean(id))])];
   const nomes = new Map<string, string>();
   if (ids.length > 0) {
     const { data, error } = await supabase.from("app_user").select("id, nome").in("id", ids);
-    if (error) falhou("quem abriu os arquivos", error);
+    if (error) falhou("quem abriu os arquivos e quem anulou", error);
     for (const u of (data ?? []) as { id: string; nome: string | null }[]) if (u.nome) nomes.set(u.id, u.nome);
   }
 
   const resumos = await Promise.all(
     superficies.map(async (s) => {
+      // `superficie_resumo` recusa a anulada (42501): ela não entra no espaço dos blocos.
+      if (s.anulada_em !== null) return 0;
       const { data, error } = await supabase.rpc("superficie_resumo", { p_superficie: s.id });
       if (error) falhou("o resumo da superfície", error);
       const r = (data ?? {}) as { bytes_blocos?: number | string; bytes_blocos_em_carga?: number | string };
@@ -112,6 +117,9 @@ export async function lerPainelSuperficies(projetoId: string, tenantId: string |
       versao: s.versao,
       estado: s.estado,
       anulada: s.anulada_em !== null,
+      anuladaEm: s.anulada_em ?? null,
+      anuladaPor: (s.anulada_por && nomes.get(s.anulada_por)) || null,
+      anuladaMotivo: s.anulada_motivo ?? null,
       fuso: fusoDoSrid(s.srid),
       datumVertical: s.datum_vertical,
       dtLevantamento: s.dt_levantamento,

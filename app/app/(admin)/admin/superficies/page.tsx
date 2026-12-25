@@ -9,8 +9,9 @@ import { ResumoSuperficies } from "./ResumoSuperficies";
 import { SuperficiesTabela } from "./SuperficiesTabela";
 
 /**
- * `/admin/superficies` — Superfícies topográficas (só leitura).
- * Só quem a `podeAdministrar` deixa entrar (a mesma regra das outras telas de administração).
+ * `/admin/superficies` — Superfícies topográficas: leitura e descarte de arquivo com carga parada.
+ * Só quem a `podeAdministrar` deixa entrar (a mesma regra das outras telas de administração) e é a mesma
+ * função que mostra o botão "Descartar" e que a action confere.
  * A concessão vem de `?concessao=`; com uma só, abre direto.
  */
 export default async function SuperficiesPage({ searchParams }: { searchParams: Promise<{ concessao?: string }> }) {
@@ -26,7 +27,9 @@ export default async function SuperficiesPage({ searchParams }: { searchParams: 
     ? (concessoes.find((c) => c.id === params.concessao) ?? null)
     : null;
   const escolhida = pedida ?? (concessoes.length === 1 ? concessoes[0] : null);
-  const corpo = escolhida ? await Concessao({ projetoId: escolhida.id, nome: escolhida.nome, tenantId: ctx?.tenantId ?? null }) : null;
+  const corpo = escolhida
+    ? await Concessao({ projetoId: escolhida.id, nome: escolhida.nome, tenantId: ctx?.tenantId ?? null, podeDescartar: podeAdministrar(ctx) })
+    : null;
 
   return (
     <div className="min-w-0">
@@ -35,7 +38,8 @@ export default async function SuperficiesPage({ searchParams }: { searchParams: 
         <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">Superfícies topográficas</h1>
         <p className="mt-1 text-app-body text-lichen max-w-2xl">
           Veja as superfícies do terreno carregadas na concessão, os arquivos de cada uma, quantos pontos já estão gravados e quanto do
-          teto de pontos do cliente está em uso. A tela só mostra os dados; não mostra o terreno.
+          teto de pontos do cliente está em uso, com as superfícies anuladas marcadas. Aqui também se descarta o arquivo com a carga
+          parada. A tela não mostra o terreno.
         </p>
       </header>
 
@@ -74,7 +78,7 @@ function ListaConcessoes({ concessoes }: { concessoes: { id: string; nome: strin
   );
 }
 
-async function Concessao({ projetoId, nome, tenantId }: { projetoId: string; nome: string; tenantId: string | null }) {
+async function Concessao({ projetoId, nome, tenantId, podeDescartar }: { projetoId: string; nome: string; tenantId: string | null; podeDescartar: boolean }) {
   let painel;
   try {
     painel = await lerPainelSuperficies(projetoId, tenantId);
@@ -86,7 +90,7 @@ async function Concessao({ projetoId, nome, tenantId }: { projetoId: string; nom
     <>
       <p className="text-app-card text-forest-ink">{nome}</p>
       <ResumoSuperficies nSuperficies={painel.superficies.length} cliente={painel.cliente} bytesBlocos={bytes} />
-      <SuperficiesTabela superficies={painel.superficies} />
+      <SuperficiesTabela superficies={painel.superficies} podeDescartar={podeDescartar} />
     </>
   );
 }

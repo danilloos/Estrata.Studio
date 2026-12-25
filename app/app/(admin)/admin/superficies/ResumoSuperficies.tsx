@@ -24,12 +24,9 @@ export function ResumoSuperficies({
       <p className="mt-2 text-app-label text-lichen">
         Teto do cliente: {formatDecimal(cliente.tetoCliente, 0)} pontos, no máximo {formatDecimal(cliente.tetoArquivo, 0)} por arquivo
         {cliente.padrao ? " (padrão do banco; só o administrador da plataforma muda)." : "."} O uso conta os pontos esperados de todos os
-        arquivos do cliente.
+        arquivos do cliente, inclusive os das superfícies anuladas.
       </p>
-      <p className="mt-1 text-app-label text-lichen">
-        O banco também conta no teto as superfícies anuladas, mas não as mostra a ninguém do cliente; por isso o uso real pode ser maior
-        que o mostrado. O espaço dos blocos é o desta concessão.
-      </p>
+      <p className="mt-1 text-app-label text-lichen">O espaço dos blocos é o desta concessão e não inclui as superfícies anuladas.</p>
     </section>
   );
 }
