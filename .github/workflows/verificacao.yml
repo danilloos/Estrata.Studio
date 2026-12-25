@@ -43,6 +43,30 @@ jobs:
       - name: Testes
         run: npx vitest run --pool=forks
 
+  movel:
+    name: Aplicativo de campo (tipos e testes)
+    # Só `movel/`: instala, confere tipos e roda os testes. Não constrói o arquivo instalável (isso é feito no servidor,
+    # com a chave de assinatura que nunca entra no repositório).
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: movel
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: movel/package-lock.json
+      - name: Instalar dependências
+        run: npm ci
+      - name: Tipos
+        run: npm run tipos
+      - name: Testes
+        run: npm test
+
   build:
     name: Build
     if: ${{ !github.event.repository.private }}
