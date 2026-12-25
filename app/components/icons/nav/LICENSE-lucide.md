@@ -9,7 +9,8 @@ Os ícones abaixo usam dados de caminho (SVG) da biblioteca Lucide (`lucide-stat
 - `MapasIcon`: map
 - `TarefasIcon`: clipboard-check
 - `NaoConformidadesIcon`: triangle-alert
-- `NotasFiscaisIcon`: file-text
+- `NotasFiscaisIcon`: receipt-text
+- `FichasEnsaioIcon`: file-check
 - `EstudosIcon`: chart-spline
 - `EmpreiteirasIcon`: hard-hat
 - `CaminhoesIcon`: truck
@@ -31,12 +32,50 @@ Os ícones abaixo usam dados de caminho (SVG) da biblioteca Lucide (`lucide-stat
 - `InsumosIcon`: archive
 - `UsinagemIcon`: factory
 - `AplicacaoIcon`: road
-- `FresagemIcon`: pickaxe
-- `DescargaIcon`: arrow-down-to-line
 
 ## Derivados (silhueta do caminhão `truck` da Lucide, com acréscimos próprios)
 
-- `SaidasCargaIcon`: truck
+- `SaidasCargaIcon`: truck (silhueta) + seta própria
+
+## Ações e funções (pastas `acao/` e `funcao/`)
+
+Mesmo critério: caminhos copiados da Lucide (`lucide-static`), traço ajustado para 1,75 pela base `NavIconBase`.
+
+Ações (todas copiadas):
+
+- `acao/NovoIcon`: plus
+- `acao/SalvarIcon`: save
+- `acao/EditarIcon`: pencil
+- `acao/ExcluirIcon`: trash-2
+- `acao/DescartarRascunhoIcon`: file-x
+- `acao/AnularIcon`: ban
+- `acao/FiltrarIcon`: funnel
+- `acao/LimparFiltrosIcon`: funnel-x
+- `acao/BuscarIcon`: search
+- `acao/ExportarPlanilhaIcon`: file-spreadsheet
+- `acao/ExportarPdfIcon`: file-text
+- `acao/ImprimirIcon`: printer
+- `acao/EnviarArquivoIcon`: upload
+- `acao/BaixarIcon`: download
+- `acao/FecharIcon`: x
+- `acao/VoltarIcon`: arrow-left
+- `acao/TentarDeNovoIcon`: rotate-cw
+- `acao/ValidarIcon`: circle-check
+- `acao/ReprovarIcon`: circle-x
+- `acao/CopiarIcon`: copy
+- `acao/VerDetalheIcon`: eye
+- `acao/AbrirNoMapaIcon`: map-pin
+- `acao/EnviarLinkIcon`: send
+- `acao/ReabrirIcon`: lock-open
+- `acao/DevolverIcon`: undo-2
+- `acao/EntrarIcon`: log-in
+- `acao/MenuIcon`: menu
+
+Funções (copiados ou derivados; os demais são desenho próprio):
+
+- `funcao/CargaArquivoIcon`: file-up
+- `funcao/MedirArquivoIcon`: file (contorno) + linha de cota própria
+- `funcao/DescartarArquivoParadoIcon`: file-x com contorno pontilhado próprio
 
 ## Licença
 

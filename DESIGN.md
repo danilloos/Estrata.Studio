@@ -122,7 +122,8 @@ Ordem de baixo para cima: cabeçalhos fixos (z 10–50), cadastro flutuante `For
 - Um por item do menu lateral e por destino da barra inferior; título de grupo é só texto.
 - SVG plano. Grade 24×24, traço único de 1,75px, pontas e junções redondas, `currentColor`, sem preenchimento.
 - Genérico vem da biblioteca Lucide (ISC), copiado como SVG, sem dependência; de engenharia é desenho próprio.
-- Um componente SVG por ícone, todos numa pasta só.
+- Um componente SVG por ícone, em três pastas de `app/components/icons/`: `nav/` (itens do menu, M01 a M45, e a base `NavIconBase`, que fixa o traço em 1,75), `acao/` (botões, A01 a A27) e `funcao/` (funções novas, F01 a F08). As pastas `acao/` e `funcao/` reusam a base de `nav/`; ícone que já existe no menu (F01 = Superfícies, F07 = Perfil da rodovia) é reexportado, não duplicado. Ícone novo não define cor nem traço próprios.
+- Botão principal leva ícone e texto. Nenhum botão fica só com ícone, salvo fechar e voltar. O botão de menu do celular leva o ícone e a palavra "Menu".
 - `aria-hidden` quando o ícone está ao lado do texto.
 - O dono revisa o conjunto antes de entrar no código.
 

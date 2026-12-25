@@ -1,15 +1,14 @@
 import { NavIconBase, type NavIconProps } from "./NavIconBase";
 
-/** Unidades geotécnicas: Bloco de terreno com fronteira ondulada entre duas camadas. Origem: desenho próprio. */
+/** Unidades geotécnicas: corte com fronteira ondulada entre solos e grãos. Origem: desenho próprio. */
 export function UnidadesGeotecnicasIcon(props: NavIconProps) {
   return (
     <NavIconBase {...props}>
-      <path d="M3.5 8 H16 V20.5 H3.5 Z" />
-      <path d="M3.5 8 L8 4 H20.5 L16 8" />
-      <path d="M20.5 4 V16.5 L16 20.5" />
-      <path d="M3.5 14 Q6 12 9.5 14 T16 14" />
-      <line x1="6.5" y1="17.5" x2="9" y2="17.5" />
-      <line x1="11.5" y1="18" x2="13.5" y2="18" />
+      <rect x="3" y="4" width="18" height="16" rx="1.5" />
+      <path d="M3 11c3-3 6 3 9 0s6 3 9 0" />
+      <path d="M7 16.5h.01" />
+      <path d="M12 17h.01" />
+      <path d="M17 16.5h.01" />
     </NavIconBase>
   );
 }

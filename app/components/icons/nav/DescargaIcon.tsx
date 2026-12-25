@@ -1,12 +1,13 @@
 import { NavIconBase, type NavIconProps } from "./NavIconBase";
 
-/** Descarga: seta para baixo sobre uma linha: o material desce e pousa. Origem: Lucide (arrow-down-to-line), ISC. */
+/** Descarga: seta de massa caindo sobre uma pilha. Origem: desenho próprio. */
 export function DescargaIcon(props: NavIconProps) {
   return (
     <NavIconBase {...props}>
-      <path d="M12 17V3" />
-      <path d="m6 11 6 6 6-6" />
-      <path d="M19 21H5" />
+      <path d="M12 3v7" />
+      <path d="m9 7 3 3 3-3" />
+      <path d="M5 21l4.5-6.5a3 3 0 0 1 5 0L19 21" />
+      <path d="M3 21h18" />
     </NavIconBase>
   );
 }

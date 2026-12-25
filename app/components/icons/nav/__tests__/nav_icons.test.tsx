@@ -50,13 +50,13 @@ describe("ícones do menu", () => {
     expect(md).toContain("ISC License");
   });
 
-  it("DescargaIcon desenha a seta para baixo sobre uma linha (arrow-down-to-line)", () => {
+  it("DescargaIcon (redesenhado, M11) mostra a seta caindo sobre uma pilha, desenho próprio", () => {
     const { container } = render(<nav.DescargaIcon />);
     const ds = Array.from(container.querySelectorAll("path")).map((p) => p.getAttribute("d"));
-    expect(ds).toEqual(["M12 17V3", "m6 11 6 6 6-6", "M19 21H5"]);
+    expect(ds).toEqual(["M12 3v7", "m9 7 3 3 3-3", "M5 21l4.5-6.5a3 3 0 0 1 5 0L19 21", "M3 21h18"]);
     expect(container.querySelector("circle")).toBeNull();
     const md = readFileSync(resolve(__dirname, "../LICENSE-lucide.md"), "utf8");
-    expect(md).toContain("`DescargaIcon`: arrow-down-to-line");
+    expect(md).not.toContain("`DescargaIcon`");
   });
 
   it("repassa props ao svg", () => {

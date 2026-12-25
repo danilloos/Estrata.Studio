@@ -1,6 +1,6 @@
 import { NavIconBase, type NavIconProps } from "./NavIconBase";
 
-/** Saídas de carga: Caminhão (silhueta Lucide) com seta para a direita na caçamba. Origem: silhueta do caminhão Lucide (truck) + desenho próprio. */
+/** Saídas de carga: caminhão com seta maior para a direita na caçamba. Origem: silhueta do caminhão Lucide (truck), ISC, + seta de desenho próprio. */
 export function SaidasCargaIcon(props: NavIconProps) {
   return (
     <NavIconBase {...props}>
@@ -9,8 +9,8 @@ export function SaidasCargaIcon(props: NavIconProps) {
       <path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14" />
       <circle cx="17" cy="18" r="2" />
       <circle cx="7" cy="18" r="2" />
-      <line x1="5.5" y1="11" x2="11" y2="11" />
-      <polyline points="8.5 8.5 11 11 8.5 13.5" />
+      <path d="M4.5 11h7" />
+      <path d="m8.5 8 3 3-3 3" />
     </NavIconBase>
   );
 }
