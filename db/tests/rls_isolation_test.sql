@@ -28367,7 +28367,7 @@ begin
 exception when others then perform pg_temp.tp_res('C1287_testemunho_codigo_um_contador_por_concessao', false, 'erro: ' || sqlerrm);
 end $$;
 
--- C1288 — o contador nunca volta atrás: apagar o CP-0002 (apagamento de verdade) não devolve o número; o próximo da concessão é o 0003.
+-- C1288 — o contador não reutiliza número já gravado: apagar o CP-0002 (apagamento de verdade) não devolve o número; o próximo da concessão é o 0003.
 do $$
 declare v text;
 begin
@@ -28754,6 +28754,62 @@ begin
     and (select v from _tp where k = 'oper_ins') = 'ok' and (select v from _tp where k = 'oper_del') = '0' and (select v from _tp where k = 'admin_del') = '1',
     (select string_agg(k || '=' || v, ' · ' order by k) from _tp where k in ('b_ve', 'a_ve', 'leitor_ins', 'leitor_upd', 'oper_ins', 'oper_del', 'admin_del')));
 exception when others then perform pg_temp.tp_res('C1304_testemunho_tabelas_acesso_por_papel', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1305 — o código gerado não bate com outra investigação: se os dois números seguintes do contador já são códigos ativos de outro tipo, o testemunho pula para o terceiro e o contador para nele; código de sondagem apagada (excluido_em) não bloqueia; o testemunho seguinte recebe o número depois.
+do $$
+declare v_u int; v_a text; v_b text; v_cont int;
+begin
+  select ultimo into v_u from public.testemunho_contador where projeto_id = '00000000-0000-0000-0000-000000000a10';
+  insert into public.sondagem (tenant_id, projeto_id, codigo, tipo, prof_final_m, geom)
+  select '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', 'CP-' || lpad((v_u + g)::text, 4, '0'), 'spt', 1, ST_SetSRID(ST_MakePoint(-39.0, -9.5), 4326)
+    from generate_series(1, 2) g;
+  insert into public.sondagem (tenant_id, projeto_id, codigo, tipo, prof_final_m, geom, excluido_em)
+  values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', 'CP-' || lpad((v_u + 3)::text, 4, '0'), 'spt', 1, ST_SetSRID(ST_MakePoint(-39.0, -9.5), 4326), now());
+  perform pg_temp.tp_sond(35, 'testemunho');
+  select codigo into v_a from public.sondagem where id = pg_temp.tp_id(35);
+  select ultimo into v_cont from public.testemunho_contador where projeto_id = '00000000-0000-0000-0000-000000000a10';
+  perform pg_temp.tp_sond(31, 'testemunho');
+  select codigo into v_b from public.sondagem where id = pg_temp.tp_id(31);
+  perform pg_temp.tp_res('C1305_testemunho_codigo_pula_numero_ja_usado_por_outra_investigacao',
+    v_a = 'CP-' || lpad((v_u + 3)::text, 4, '0') and v_cont = v_u + 3 and v_b = 'CP-' || lpad((v_u + 4)::text, 4, '0'),
+    format('antes = %s · primeiro = %s · contador = %s · seguinte = %s', v_u, v_a, v_cont, v_b));
+exception when others then perform pg_temp.tp_res('C1305_testemunho_codigo_pula_numero_ja_usado_por_outra_investigacao', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1306 — foto na pista também vale quando o registro de extração muda de sondagem: mover um dado já extraído para testemunho sem a foto = 23514; para testemunho com a foto passa.
+do $$
+declare v_sem text; v_com text;
+begin
+  perform pg_temp.tp_sond(32, 'testemunho');
+  perform pg_temp.tp_sond(33, 'testemunho');
+  insert into public.testemunho_dado (tenant_id, projeto_id, sondagem_id) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', pg_temp.tp_id(32));
+  perform pg_temp.tp_foto(pg_temp.tp_id(32));
+  update public.testemunho_dado set extraido_em = now() where sondagem_id = pg_temp.tp_id(32);
+  v_sem := pg_temp.tp_try(format('update public.testemunho_dado set sondagem_id = %L where sondagem_id = %L', pg_temp.tp_id(33), pg_temp.tp_id(32)));
+  perform pg_temp.tp_foto(pg_temp.tp_id(33));
+  v_com := pg_temp.tp_try(format('update public.testemunho_dado set sondagem_id = %L where sondagem_id = %L', pg_temp.tp_id(33), pg_temp.tp_id(32)));
+  perform pg_temp.tp_res('C1306_testemunho_dado_mudar_de_sondagem_exige_foto_na_pista', v_sem = '23514' and v_com = 'ok',
+    format('mover para testemunho sem foto = %s · mover para testemunho com foto = %s', v_sem, v_com));
+exception when others then perform pg_temp.tp_res('C1306_testemunho_dado_mudar_de_sondagem_exige_foto_na_pista', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1307 — a letra da camada não muda depois de gravada: trocar (23514, com a frase em português) ou apagar a letra é recusado; regravar a mesma letra passa; camada sem letra (outro tipo) pode receber uma.
+do $$
+declare v_troca text; v_msg text; v_limpa text; v_igual text; v_sem_letra text; v_letra text;
+begin
+  perform pg_temp.tp_sond(34, 'testemunho');
+  execute pg_temp.tp_cam(pg_temp.tp_id(34), 0.0);
+  v_troca := pg_temp.tp_try(format('update public.sondagem_camada set sufixo = ''Z'' where sondagem_id = %L', pg_temp.tp_id(34)));
+  v_msg := pg_temp.tp_msg(format('update public.sondagem_camada set sufixo = ''Z'' where sondagem_id = %L', pg_temp.tp_id(34)));
+  v_limpa := pg_temp.tp_try(format('update public.sondagem_camada set sufixo = null where sondagem_id = %L', pg_temp.tp_id(34)));
+  v_igual := pg_temp.tp_try(format('update public.sondagem_camada set sufixo = ''A'', descricao = ''y'' where sondagem_id = %L', pg_temp.tp_id(34)));
+  v_sem_letra := pg_temp.tp_try(format('update public.sondagem_camada set sufixo = ''A'' where sondagem_id = %L', pg_temp.tp_id(9)));
+  select sufixo into v_letra from public.sondagem_camada where sondagem_id = pg_temp.tp_id(34);
+  perform pg_temp.tp_res('C1307_testemunho_letra_da_camada_imutavel',
+    v_troca = '23514' and v_msg like '23514:%letra%' and v_limpa = '23514' and v_igual = 'ok' and v_sem_letra = 'ok' and v_letra = 'A',
+    format('trocar = %s · mensagem = %s · apagar = %s · regravar igual = %s · dar letra a camada sem letra = %s · letra final = %s', v_troca, v_msg, v_limpa, v_igual, v_sem_letra, v_letra));
+exception when others then perform pg_temp.tp_res('C1307_testemunho_letra_da_camada_imutavel', false, 'erro: ' || sqlerrm);
 end $$;
 
 -- ----------------------------------------------------------------------------

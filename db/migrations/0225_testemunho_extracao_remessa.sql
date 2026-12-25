@@ -6,13 +6,15 @@
 -- novo `testemunho` (não reaproveita `rotativa`); as camadas dele são as `sondagem_camada` (com os campos da 0224). O
 -- resultado de ensaio NÃO é copiado: o vínculo continua em `ensaio` com ref_tipo = 'sondagem_camada'.
 --
--- Código: UM contador por concessão (`projeto`), que nunca volta atrás: CP-0001, CP-0002... (quatro dígitos; acima de 9999 o
--- número cresce sem zero à esquerda). O gatilho gera o código em todo INSERT de testemunho, ignora o que vier, e recusa mudar
--- o código depois. O contador é incrementado por `insert ... on conflict do update`, que trava a linha: duas gravações ao mesmo
--- tempo na mesma concessão nunca recebem o mesmo número; transação desfeita devolve o número. Cada camada ganha uma letra
--- (CP-0001-A, -B...) gravada em `sondagem_camada.sufixo`, na ordem em que as camadas são inseridas. Limite conhecido: a letra
--- de uma camada apagada pode ser dada de novo a uma camada nova (usa-se o maior sufixo que sobrou); depois de a peça sair em
--- remessa, a camada fica presa pela chave estrangeira e a letra não é reaproveitada.
+-- Código: UM contador por concessão (`projeto`), que não reutiliza número já gravado: CP-0001, CP-0002... (quatro dígitos;
+-- acima de 9999 o número cresce sem zero à esquerda). O gatilho gera o código em todo INSERT de testemunho, ignora o que vier,
+-- e recusa mudar o código depois. O contador é incrementado por `insert ... on conflict do update`, que trava a linha: duas
+-- gravações ao mesmo tempo na mesma concessão nunca recebem o mesmo número; transação desfeita devolve o número. Se o número
+-- sorteado já é o código ativo de outra sondagem da concessão (índice ux_sondagem_codigo_ativo), o gatilho avança até um número
+-- livre e grava no contador o número que usou. Cada camada ganha uma letra
+-- (CP-0001-A, -B...) gravada em `sondagem_camada.sufixo`, na ordem em que as camadas são inseridas; depois de gravada, a letra
+-- não muda (gatilho). Limite conhecido: a letra de uma camada apagada pode ser dada de novo a uma camada nova (usa-se o maior
+-- sufixo que sobrou); depois de a peça sair em remessa, a camada fica presa pela chave estrangeira e a letra não é reaproveitada.
 --
 -- Foto na pista: marcar `extraido_em` exige ao menos um anexo `foto_pista_testemunho` na sondagem. Rascunho sem foto pode
 -- existir. Apagar a última foto de um testemunho já extraído é recusado (apagar a sondagem inteira continua valendo).
@@ -47,7 +49,7 @@ create table public.testemunho_contador (
 );
 alter table public.testemunho_contador enable row level security;
 revoke all on table public.testemunho_contador from public, anon, authenticated;
-comment on table public.testemunho_contador is 'Último número de testemunho (CP-0001...) por concessão; nunca volta atrás. Só o gatilho fn_sondagem_testemunho_codigo grava. 0225.';
+comment on table public.testemunho_contador is 'Último número de testemunho (CP-0001...) por concessão; não reutiliza número já gravado. Só o gatilho fn_sondagem_testemunho_codigo grava. 0225.';
 
 -- Tabela interna sem tenant_id: entra na lista de exceções da trava de leitor (a lista da 0192 mais ela).
 create or replace function public.leitor_sem_escrita_excecoes() returns text[]
@@ -72,6 +74,7 @@ create function public.fn_sondagem_testemunho_codigo() returns trigger
 declare
   v_n integer;
   v_sessao uuid;
+  v_tentativas integer := 0;
 begin
   if new.tipo is distinct from 'testemunho' then
     return new;
@@ -93,7 +96,21 @@ begin
   on conflict (projeto_id) do update set ultimo = c.ultimo + 1
   returning c.ultimo into v_n;
 
-  new.codigo := 'CP-' || case when v_n > 9999 then v_n::text else lpad(v_n::text, 4, '0') end;
+  -- Outra investigação da concessão pode já usar este código (índice único de código ativo): avança até um livre.
+  loop
+    new.codigo := 'CP-' || case when v_n > 9999 then v_n::text else lpad(v_n::text, 4, '0') end;
+    exit when not exists (
+      select 1 from public.sondagem s
+       where s.projeto_id = new.projeto_id and s.codigo = new.codigo and s.excluido_em is null and s.id is distinct from new.id);
+    v_tentativas := v_tentativas + 1;
+    if v_tentativas > 10000 then
+      raise exception 'Não há código de testemunho livre nesta concessão.' using errcode = '23514';
+    end if;
+    v_n := v_n + 1;
+  end loop;
+  if v_tentativas > 0 then
+    update public.testemunho_contador set ultimo = v_n where projeto_id = new.projeto_id;
+  end if;
   return new;
 end $$;
 
@@ -131,6 +148,21 @@ end $$;
 
 create trigger trg_sondagem_camada_sufixo before insert on public.sondagem_camada
     for each row execute function public.fn_sondagem_camada_sufixo();
+
+-- A letra, uma vez gravada, não muda nem some: a remessa aponta para (sondagem_id, sufixo).
+create function public.fn_sondagem_camada_sufixo_imutavel() returns trigger
+    language plpgsql
+    set search_path to ''
+    as $$
+begin
+  if old.sufixo is not null and new.sufixo is distinct from old.sufixo then
+    raise exception 'A letra da peça do testemunho não muda depois de gravada.' using errcode = '23514';
+  end if;
+  return new;
+end $$;
+
+create trigger trg_sondagem_camada_sufixo_imutavel before update of sufixo on public.sondagem_camada
+    for each row execute function public.fn_sondagem_camada_sufixo_imutavel();
 
 -- ---------------------------------------------------------------------------
 -- Extração e tapamento (um registro por testemunho)
@@ -171,7 +203,8 @@ begin
   if v_tipo is distinct from 'testemunho' then
     raise exception 'Os dados de extração só valem para sondagem do tipo testemunho.' using errcode = '23514';
   end if;
-  if new.extraido_em is not null and (tg_op = 'INSERT' or old.extraido_em is distinct from new.extraido_em) then
+  if new.extraido_em is not null
+     and (tg_op = 'INSERT' or old.extraido_em is distinct from new.extraido_em or old.sondagem_id is distinct from new.sondagem_id) then
     if not exists (select 1 from public.sondagem_anexo a where a.sondagem_id = new.sondagem_id and a.tipo = 'foto_pista_testemunho') then
       raise exception 'Para marcar como extraído, anexe a foto do testemunho na pista.' using errcode = '23514';
     end if;
