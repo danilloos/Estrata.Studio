@@ -1,6 +1,7 @@
 "use client";
 
 import * as RadixDialog from "@radix-ui/react-dialog";
+import { FecharIcon } from "@/components/icons/acao";
 
 /**
  * Modal — janela flutuante genérica (rework de Tarefas 0043).
@@ -63,11 +64,11 @@ export function Modal({
               )}
             </div>
             <RadixDialog.Close
-              className="shrink-0 rounded-full p-1.5 text-lichen hover:bg-parchment hover:text-forest-ink"
+              className="inline-flex shrink-0 items-center justify-center rounded-full p-1.5 text-lichen hover:bg-parchment hover:text-forest-ink"
               aria-label="Fechar"
               data-testid="modal-close"
             >
-              ✕
+              <FecharIcon width={20} height={20} />
             </RadixDialog.Close>
           </header>
           <div className="overflow-y-auto px-5 py-4" data-testid="modal-body">

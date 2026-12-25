@@ -5,6 +5,7 @@
  * text-app-h1, D24 escala operacional), botão pílula D20, tokens Studio.
  */
 
+import { ExportarPlanilhaIcon } from "@/components/icons/acao";
 import { listJazidas } from "@/lib/jazida/queries";
 import { listFornecedores } from "@/lib/fornecedor/queries";
 import { listJazidasDashboard } from "@/lib/jazida_ciclo/queries";
@@ -34,10 +35,11 @@ export default async function JazidasPage() {
         </div>
         <a
           href="/api/jazidas/export"
-          className="btn btn-outline btn-sm shrink-0 disabled:opacity-60"
+          className="btn btn-outline btn-sm inline-flex shrink-0 items-center gap-2 disabled:opacity-60"
           data-testid="jazida-btn-export"
         >
-          ⬇ Exportar Origens &amp; Destinos (.xlsx)
+          <ExportarPlanilhaIcon width={20} height={20} />
+          Exportar Origens &amp; Destinos (.xlsx)
         </a>
         {/* T-165 f2: o cadastro sobe da aba "catálogo" para o header da
             página — a pílula fica no mesmo canto em todo o sistema, e não

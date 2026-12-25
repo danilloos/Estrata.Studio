@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { entrarAction } from "@/lib/neon/auth-actions";
+import { EntrarIcon } from "@/components/icons/acao";
 
 interface LoginFormProps {
   /** Caminho para redirecionar após login bem-sucedido (default: /home). */
@@ -142,8 +143,9 @@ export function LoginForm({ nextPath, onLoggedIn }: LoginFormProps) {
           type="submit"
           disabled={pending || !hydrated || esperaAte !== null}
           data-submit-button
-          className="w-full py-3 rounded-sm bg-forest-ink text-white text-[14px] font-bold disabled:opacity-70 hover:bg-forest-ink transition-colors"
+          className="inline-flex w-full items-center justify-center gap-2 py-3 rounded-sm bg-forest-ink text-white text-[14px] font-bold disabled:opacity-70 hover:bg-forest-ink transition-colors"
         >
+          <EntrarIcon width={20} height={20} />
           {pending ? "Entrando…" : "Entrar"}
         </button>
       </form>

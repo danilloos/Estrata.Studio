@@ -5,6 +5,7 @@ import clsx from "clsx";
 import { InlineMath } from "react-katex";
 import "katex/dist/katex.min.css";
 import type { CalcResultado } from "@/lib/domain/types";
+import { FecharIcon } from "@/components/icons/acao";
 
 /**
  * CalcPopover (T-05)
@@ -165,11 +166,12 @@ aria-label="Fechar memória de cálculo"
 className={clsx(
 "appearance-none bg-transparent p-[2px_6px] cursor-pointer",
 "border-0",
+"inline-flex items-center justify-center",
 "text-lichen font-sans font-bold text-sm leading-none",
 "hover:text-forest-ink",
 )}
 >
-×
+<FecharIcon width={16} height={16} />
 </button>
 </div>
 

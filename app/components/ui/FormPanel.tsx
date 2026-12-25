@@ -5,6 +5,7 @@ import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import { usePainelFlutuante } from "@/lib/hooks/usePainelFlutuante";
 import { usePodeEscrever } from "@/lib/hooks/usePodeEscrever";
+import { EditarIcon, FecharIcon, NovoIcon } from "@/components/icons/acao";
 
 /**
  * FormPanel (T-06 · flutuante desde 2026-09-07)
@@ -105,6 +106,8 @@ export function FormPanel({
   };
 
   const headerId = `formpanel-${title.toLowerCase().replace(/\s+/g, "-")}`;
+  const rotuloCta = ctaLabel ?? title;
+  const iconeCta = rotuloCta.startsWith("+ ") ? "novo" : /^Editar( |$)/.test(rotuloCta) ? "editar" : null;
 
   // T-214 D2: cadastro/edicao e escrita; o leitor nao ve o gatilho.
   if (somenteEscrita && !podeEscrever) return null;
@@ -126,9 +129,17 @@ export function FormPanel({
           <button
             type="button"
             id={`${headerId}-header`}
-            className={clsx("btn btn-sm", ctaVariant === "outline" ? "btn-outline" : "btn-fill")}
+            // O "+ " do rótulo vira o ícone Novo; `aria-label` mantém o nome acessível de antes.
+            aria-label={iconeCta === "novo" ? rotuloCta : undefined}
+            className={clsx(
+              "btn btn-sm",
+              ctaVariant === "outline" ? "btn-outline" : "btn-fill",
+              iconeCta && "inline-flex items-center gap-2 whitespace-nowrap",
+            )}
           >
-            {ctaLabel ?? title}
+            {iconeCta === "novo" && <NovoIcon width={20} height={20} />}
+            {iconeCta === "editar" && <EditarIcon width={20} height={20} />}
+            {iconeCta === "novo" ? rotuloCta.slice(2) : rotuloCta}
           </button>
         </RadixDialog.Trigger>
 
@@ -206,9 +217,9 @@ export function FormPanel({
                     type="button"
                     aria-label="Fechar"
                     data-form-panel-close
-                    className="inline-flex min-h-11 min-w-11 items-center justify-center lg:min-h-0 lg:min-w-0 text-lichen hover:text-forest-ink text-lg leading-none px-1"
+                    className="inline-flex min-h-11 min-w-11 items-center justify-center lg:min-h-0 lg:min-w-0 text-lichen hover:text-forest-ink leading-none px-1"
                   >
-                    ×
+                    <FecharIcon width={20} height={20} />
                   </button>
                 </RadixDialog.Close>
                 </div>

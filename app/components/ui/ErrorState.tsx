@@ -1,3 +1,5 @@
+import { TentarDeNovoIcon } from "@/components/icons/acao";
+
 /**
  * ErrorState (T-87b) — DS §10.3 "Snackbar · ErrorState".
  *
@@ -27,7 +29,8 @@ export function ErrorState({
       <p className="font-display text-app-card text-forest-ink">{titulo}</p>
       <p className="text-app-body text-lichen max-w-md">{descricao}</p>
       {onRetry && (
-        <button type="button" onClick={onRetry} className="btn btn-outline btn-sm mt-2">
+        <button type="button" onClick={onRetry} className="btn btn-outline btn-sm mt-2 inline-flex items-center gap-2">
+          <TentarDeNovoIcon width={20} height={20} />
           Tentar de novo
         </button>
       )}

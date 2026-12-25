@@ -219,7 +219,7 @@ describe("LoteDetalhe", () => {
     render(<LoteDetalhe lote={buildLote()} aplicacoes={[]} sugestaoMotor={null} />);
     const link = screen.getByRole("link", { name: /Lotes/ });
     expect(link).toHaveAttribute("href", "/lotes");
-    expect(link.textContent).toMatch(/‹/);
+    expect(link.querySelector("svg")).not.toBeNull(); // seta de voltar (antes o caractere ‹)
   });
 
   // ------------------------------------------------------------------------

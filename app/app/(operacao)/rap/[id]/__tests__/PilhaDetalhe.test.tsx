@@ -136,7 +136,7 @@ describe("PilhaDetalhe", () => {
           anexarLevantamentoFotoAction={vi.fn()}
         />
       );
-      const link = screen.getByText("‹ Voltar para pilhas").closest("a");
+      const link = screen.getByText("Voltar para pilhas").closest("a");
       expect(link).toHaveAttribute("href", "/rap");
     });
 

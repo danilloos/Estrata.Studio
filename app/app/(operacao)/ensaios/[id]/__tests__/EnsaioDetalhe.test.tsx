@@ -112,7 +112,7 @@ describe("EnsaioDetalhe", () => {
     render(<EnsaioDetalhe ensaio={buildEnsaio()} />);
     const link = screen.getByRole("link", { name: /Ensaios/ });
     expect(link).toHaveAttribute("href", "/ensaios");
-    expect(link.textContent).toMatch(/‹/);
+    expect(link.querySelector("svg")).not.toBeNull(); // seta de voltar (antes o caractere ‹)
   });
 
   // ------------------------------------------------------------------------

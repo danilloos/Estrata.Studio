@@ -153,7 +153,7 @@ it("renderiza breadcrumb ‹ Fichas com link /fichas", () => {
 render(<FichaDetalhe ficha={buildFicha()} versoes={[]} />);
 const link = screen.getByRole("link", { name: /Fichas/ });
 expect(link).toHaveAttribute("href", "/fichas");
-expect(link.textContent).toMatch(/‹/);
+expect(link.querySelector("svg")).not.toBeNull(); // seta de voltar (antes o caractere ‹)
 });
 
 it("versão da ficha exibida no header (#1)", () => {
