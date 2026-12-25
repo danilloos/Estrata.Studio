@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { FecharIcon } from "@/components/icons/acao";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@/lib/rhf/zodResolver";
 import {
@@ -87,7 +88,7 @@ function TypeaheadChips({
             className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-forest-ink text-app-label font-semibold hover:brightness-95"
           >
             {nomeDe(uid)}
-            <span aria-hidden>×</span>
+            <FecharIcon width={14} height={14} />
           </button>
         ))}
         {selecionados.length === 0 && (

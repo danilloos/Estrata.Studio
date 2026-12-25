@@ -53,6 +53,16 @@ type UpdateFichaStatusState,
 import type { FichaVersaoRow } from "@/lib/ficha/schema";
 import { usePodeEscrever } from "@/lib/hooks/usePodeEscrever";
 import { GradeHistoricoModal } from "./GradeHistoricoModal";
+import {
+DescartarRascunhoIcon,
+ExportarPdfIcon,
+ExportarPlanilhaIcon,
+ReabrirIcon,
+ReprovarIcon,
+SalvarIcon,
+TentarDeNovoIcon,
+ValidarIcon,
+} from "@/components/icons/acao";
 
 export interface GradeActionBarProps {
 readonly fichaId: string;
@@ -183,7 +193,7 @@ type="button"
 onClick={handleSave}
 disabled={isSalvaDisabled}
 className={clsx(
-"px-3 py-2.5 min-h-11 rounded-md text-app-body font-semibold",
+"inline-flex items-center gap-2 px-3 py-2.5 min-h-11 rounded-md text-app-body font-semibold",
 "bg-parchment text-forest-ink hover:bg-parchment/80",
 "disabled:opacity-50 disabled:cursor-not-allowed",
 "transition-colors duration-100"
@@ -192,6 +202,7 @@ title="Forçar salvamento imediato (ignora debounce de 1500ms)"
 data-testid="grade-action-salvar"
 data-saving={saving ? "true" : undefined}
 >
+<SalvarIcon width={20} height={20} />
 {saving ? "Salvando…" : "Salvar rascunho"}
 </button>
 )}
@@ -247,26 +258,28 @@ data-testid="grade-action-bar-export-group"
 <a
 href={`/api/fichas/${fichaId}/export?format=xlsx`}
 className={clsx(
-"px-3 py-2.5 min-h-11 rounded-md text-app-body font-semibold",
+"inline-flex items-center gap-2 px-3 py-2.5 min-h-11 rounded-md text-app-body font-semibold",
 "border border-parchment text-forest-ink",
 "hover:bg-parchment/60 transition-colors duration-100"
 )}
 data-testid="grade-action-export-xlsx"
 download
 >
+<ExportarPlanilhaIcon width={20} height={20} />
 Exportar Excel
 </a>
 )}
 <a
 href={`/api/fichas/${fichaId}/export?format=pdf`}
 className={clsx(
-"px-3 py-2.5 min-h-11 rounded-md text-app-body font-semibold",
+"inline-flex items-center gap-2 px-3 py-2.5 min-h-11 rounded-md text-app-body font-semibold",
 "border border-parchment text-forest-ink",
 "hover:bg-parchment/60 transition-colors duration-100"
 )}
 data-testid="grade-action-export-pdf"
 download
 >
+<ExportarPdfIcon width={20} height={20} />
 Exportar PDF
 </a>
 <button
@@ -354,6 +367,7 @@ data-testid={`grade-action-${target}`}
 data-target={target}
 data-expanded={undefined}
 >
+<IconeAcaoFicha target={target} />
 {label}
 </button>
 );
@@ -404,6 +418,7 @@ disabled={pending}
 className={clsxButton(tone, pending)}
 data-testid={`grade-action-submit-${target}`}
 >
+<IconeAcaoFicha target={target} />
 {pending ? "Salvando…" : label}
 </button>
 {needsJust && (
@@ -431,6 +446,20 @@ data-testid={`grade-action-error-${target}`}
 );
 }
 
+/** Ícone da transição; destinos sem ícone equivalente na biblioteca ficam só com o texto. */
+const ICONE_ACAO_FICHA: Partial<Record<FichaStatus, typeof SalvarIcon>> = {
+rascunho: ReabrirIcon,
+validado: ValidarIcon,
+reprovado: ReprovarIcon,
+repetido: TentarDeNovoIcon,
+descartado: DescartarRascunhoIcon,
+};
+
+function IconeAcaoFicha({ target }: { target: FichaStatus }) {
+const Icone = ICONE_ACAO_FICHA[target];
+return Icone ? <Icone width={20} height={20} /> : null;
+}
+
 function clsxButton(tone: Tone, pending: boolean): string {
 const toneCls =
 tone === "danger"
@@ -441,7 +470,7 @@ tone === "danger"
 ? "bg-status-ok-dot text-parchment hover:bg-status-ok-text"
 : "bg-forest-ink text-parchment hover:bg-forest-ink-hover";
 return [
-"px-3 py-2.5 min-h-11 rounded-md text-app-body font-semibold",
+"inline-flex items-center gap-2 px-3 py-2.5 min-h-11 rounded-md text-app-body font-semibold",
 "transition-colors duration-100",
 "disabled:opacity-50 disabled:cursor-not-allowed",
 pending ? "cursor-not-allowed" : "cursor-pointer",

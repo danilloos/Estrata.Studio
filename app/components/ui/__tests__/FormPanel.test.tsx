@@ -187,7 +187,9 @@ corpo
 </FormPanel>
 );
 const trigger = screen.getByRole("button", { expanded: false });
-expect(trigger).toHaveTextContent("+ Nova NF-e");
+// O "+ " virou o ícone Novo (svg); o nome acessível continua "+ Nova NF-e".
+expect(trigger).toHaveTextContent("Nova NF-e");
+expect(trigger).toHaveAccessibleName("+ Nova NF-e");
 
 fireEvent.click(trigger);
 expect(screen.getByRole("dialog")).toHaveTextContent("Cadastrar nova NF-e");
@@ -260,7 +262,7 @@ describe("FormPanel — leitor (T-214 D2)", () => {
         <FormPanel title="Nova ficha" ctaLabel="+ Nova ficha">corpo</FormPanel>
       </PodeEscreverProvider>
     );
-    expect(screen.getByText("+ Nova ficha")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "+ Nova ficha" })).toBeInTheDocument();
   });
 
   it("somenteEscrita=false mantem o painel para o leitor", () => {

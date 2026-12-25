@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 
 import { ContextSwitcher, type ConcessaoGrupo, type TrechoSwitcher } from "./ContextSwitcher";
 import { ClienteSwitcher, type ClienteSwitcherProps } from "./ClienteSwitcher";
+import { MenuIcon } from "@/components/icons/acao";
 import { sairManual } from "@/lib/offline/logout";
 import { FUSO_PADRAO, hojeLocal } from "@/lib/domain/format";
 import { ROLE_LABEL as ROLE_LABEL_PAPEL } from "@/lib/admin/schema";
@@ -88,16 +89,10 @@ export function Topbar({
           onClick={onAbrirMenu}
           aria-label="Abrir menu de navegação"
           data-btn-menu
-          className="flex h-11 w-11 flex-none items-center justify-center rounded-input text-forest-ink transition-colors hover:bg-parchment lg:hidden"
+          className="flex h-11 flex-none items-center justify-center gap-1.5 rounded-input px-2 text-app-body font-medium text-forest-ink transition-colors hover:bg-parchment lg:hidden"
         >
-          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden>
-            <path
-              d="M3 5h14M3 10h14M3 15h14"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-            />
-          </svg>
+          <MenuIcon width={20} height={20} />
+          Menu
         </button>}
 
         {/* Cascata concessão → obra + logo (contexto migrou da sidebar) */}

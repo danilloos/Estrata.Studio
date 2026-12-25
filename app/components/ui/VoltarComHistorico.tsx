@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { VoltarIcon } from "@/components/icons/acao";
 
 /**
  * Botão "Voltar" (T-281 J2). Com tela anterior do próprio app, volta pelo histórico (o mapa ou
@@ -30,9 +31,10 @@ export function VoltarComHistorico({ fallbackHref, rotulo = "Voltar", className 
       <button
         type="button"
         onClick={() => (veioDoApp() ? router.back() : router.push(fallbackHref))}
-        className="inline-flex min-h-11 items-center lg:min-h-0 hover:text-forest-ink underline-offset-2 hover:underline"
+        className="inline-flex min-h-11 items-center gap-1.5 lg:min-h-0 hover:text-forest-ink underline-offset-2 hover:underline"
       >
-        ‹ {rotulo}
+        <VoltarIcon width={16} height={16} />
+        {rotulo}
       </button>
     </nav>
   );
