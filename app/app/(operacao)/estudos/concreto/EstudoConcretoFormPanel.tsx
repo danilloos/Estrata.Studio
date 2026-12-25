@@ -15,6 +15,7 @@ import {
 import type { EstudoConcretoDetalheRow } from "@/lib/estudo_concreto/schema";
 
 import { inputCls } from "@/components/ui/inputCls";
+import { SalvarIcon } from "@/components/icons/acao";
 export interface EstudoConcretoFormPanelProps {
   estudo?: EstudoConcretoDetalheRow;
 }
@@ -136,8 +137,9 @@ export function EstudoConcretoFormPanel({ estudo }: EstudoConcretoFormPanelProps
 
       <div className="flex gap-3 pt-2">
         <button type="submit" disabled={pending}
-          className="btn btn-fill btn-sm disabled:opacity-60 disabled:cursor-not-allowed"
+          className="btn btn-fill btn-sm disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center gap-2 whitespace-nowrap"
           data-testid="estudo-concreto-btn-salvar">
+          <SalvarIcon width={20} height={20} />
           {pending ? "Salvando…" : isEdit ? "Atualizar" : "Cadastrar"}
         </button>
         <button type="button" onClick={() => router.push("/estudos")}

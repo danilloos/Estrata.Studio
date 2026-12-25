@@ -12,6 +12,7 @@ import type { AdminActionState } from "@/lib/admin/_shared";
 import { NovoTipoPanel } from "./NovaObraPanel";
 import type { TipoObraCliente } from "@/lib/malha/queries";
 import { inputClsData } from "@/components/ui/inputCls";
+import { SalvarIcon } from "@/components/icons/acao";
 
 const labelCls = "text-app-label font-medium text-lichen";
 const errorCls = "text-app-label text-status-block-text mt-1";
@@ -152,7 +153,8 @@ function EditarTipoPanel({ tipo }: { tipo: TipoObraCliente }) {
           {erro("familia") && <p className={errorCls}>{erro("familia")}</p>}
         </label>
         {state && !state.ok && !state.fieldErrors && <p className={errorCls} role="alert">{state.error}</p>}
-        <button type="submit" className="btn btn-fill btn-sm" disabled={pending}>
+        <button type="submit" className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap" disabled={pending}>
+          <SalvarIcon width={20} height={20} />
           {pending ? "Salvando…" : "Salvar"}
         </button>
       </form>

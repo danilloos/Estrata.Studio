@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { salvarPerfilAction, type PerfilActionState } from "@/lib/perfil/actions";
 import type { PerfilDados } from "@/lib/perfil/schema";
+import { SalvarIcon } from "@/components/icons/acao";
 
 /**
  * DadosPessoaisPanel — nome completo, cargo, setor (Task usuário
@@ -90,7 +91,8 @@ export function DadosPessoaisPanel({ dados }: { dados: PerfilDados }) {
           </p>
         )}
 
-        <button type="submit" disabled={pending} className="btn btn-fill btn-sm self-start">
+        <button type="submit" disabled={pending} className="btn btn-fill btn-sm self-start inline-flex items-center gap-2 whitespace-nowrap">
+          <SalvarIcon width={20} height={20} />
           {pending ? "Salvando…" : "Salvar dados"}
         </button>
       </form>

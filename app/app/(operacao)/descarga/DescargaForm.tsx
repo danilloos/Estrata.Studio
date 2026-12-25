@@ -29,6 +29,7 @@ import { AvisoRascunho, ConfirmarDescarte, IndicadorRascunho } from "@/component
 import { CAMPOS_DESCARGA, sanearDescarga } from "@/lib/rascunho/formularios";
 import { useRascunho } from "@/lib/rascunho/useRascunho";
 import { LerCodigoCarga } from "./LerCodigoCarga";
+import { NovoIcon } from "@/components/icons/acao";
 
 /**
  * Registro da descarga pelo apontador (T-250 fatia 6, DECISÃO-90). Lê o código (QR ou digitado), confere a
@@ -633,7 +634,8 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
             </div>
           )}
           <IndicadorRascunho salvoEm={rascunho.salvoEm} />
-          <button type="button" disabled={pending} onClick={() => void salvar()} className={`${BOTAO} w-full bg-forest-ink text-paper disabled:opacity-50`}>
+          <button type="button" disabled={pending} onClick={() => void salvar()} className={`${BOTAO} w-full bg-forest-ink text-paper disabled:opacity-50 inline-flex items-center justify-center gap-2`}>
+            <NovoIcon width={20} height={20} />
             Registrar descarga
           </button>
           <button type="button" disabled={pending} onClick={() => (rascunho.temAlgo() ? setConfirmando(true) : novaDescarga())} className={`${BOTAO} w-full border border-subtle text-forest-ink`}>

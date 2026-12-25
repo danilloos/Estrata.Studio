@@ -392,8 +392,9 @@ export function UsuarioFormPanel({
                     aria-label={`Salvar papel em ${m.projeto_nome}`}
                     onClick={() => onSalvarPapel(m.projeto_id)}
                     disabled={salvandoPapel === m.projeto_id}
-                    className="btn btn-outline btn-sm"
+                    className="btn btn-outline btn-sm inline-flex items-center gap-2 whitespace-nowrap"
                   >
+                    <SalvarIcon width={20} height={20} />
                     {salvandoPapel === m.projeto_id ? "…" : "Salvar papel"}
                   </button>
                 )}

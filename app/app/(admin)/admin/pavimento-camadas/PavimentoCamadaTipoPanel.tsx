@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { EditarIcon, SalvarIcon } from "@/components/icons/acao";
 import {
   criarCamadaTipoAction,
   atualizarCamadaTipoAction,
@@ -206,7 +207,8 @@ function PavimentoCamadaTipoRowItem({
           className="w-16 px-2 py-1 rounded-input border border-data text-app-body"
         />
         {error && <span className="text-app-label text-status-block-text">{error}</span>}
-        <button type="button" onClick={onSalvar} disabled={pending} className="text-app-label text-forest-ink font-medium">
+        <button type="button" onClick={onSalvar} disabled={pending} className="inline-flex items-center gap-1.5 whitespace-nowrap text-app-label text-forest-ink font-medium">
+          <SalvarIcon width={16} height={16} />
           {pending ? "Salvando…" : "Salvar"}
         </button>
         <button type="button" onClick={onCancelEdit} className="text-app-label text-lichen">
@@ -222,7 +224,8 @@ function PavimentoCamadaTipoRowItem({
         {row.nome}
         {!row.ativo && <span className="ml-2 text-app-label text-lichen">(inativo)</span>}
       </span>
-      <button type="button" onClick={onEdit} className="text-app-label text-forest-ink">
+      <button type="button" onClick={onEdit} className="inline-flex items-center gap-1.5 whitespace-nowrap text-app-label text-forest-ink">
+        <EditarIcon width={16} height={16} />
         Editar
       </button>
       <button type="button" onClick={onToggleAtivo} className="text-app-label text-status-block-text">

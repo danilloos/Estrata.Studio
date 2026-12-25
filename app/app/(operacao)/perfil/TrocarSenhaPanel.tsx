@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { trocarSenhaAction } from "@/lib/neon/auth-actions";
+import { SalvarIcon } from "@/components/icons/acao";
 
 const SENHA_MIN = 8;
 
@@ -107,7 +108,8 @@ export function TrocarSenhaPanel() {
           </p>
         )}
 
-        <button type="submit" disabled={pending} className="btn btn-fill btn-sm self-start">
+        <button type="submit" disabled={pending} className="btn btn-fill btn-sm self-start inline-flex items-center gap-2 whitespace-nowrap">
+          <SalvarIcon width={20} height={20} />
           {pending ? "Salvando…" : "Salvar nova senha"}
         </button>
       </form>

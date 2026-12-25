@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { FormPanel } from "@/components/ui/FormPanel";
 import { salvarPoliticaAction } from "@/lib/lgpd/politica_actions";
 import type { AdminActionState } from "@/lib/admin/_shared";
+import { SalvarIcon } from "@/components/icons/acao";
 import { POLITICA_TEXTO_MAX, type PoliticaTipo, type PoliticaVersao } from "@/lib/lgpd/politica";
 
 const CAMPO = "mt-1 w-full px-3 py-2 rounded-input border border-data text-app-body";
@@ -104,7 +105,8 @@ export function PoliticaFormPanel({ vigente }: { vigente: PoliticaVersao | null 
         )}
 
         <div className="flex items-center gap-3">
-          <button type="submit" disabled={pending} className="btn btn-fill btn-sm">
+          <button type="submit" disabled={pending} className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap">
+            <SalvarIcon width={20} height={20} />
             {pending ? "Salvando…" : "Salvar nova versão"}
           </button>
           <button type="button" onClick={() => setAberto(false)} className="btn btn-outline btn-sm">

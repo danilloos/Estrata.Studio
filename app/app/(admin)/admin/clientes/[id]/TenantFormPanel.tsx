@@ -9,6 +9,7 @@ import { MotivoAssuncaoDialog } from "@/components/platform/MotivoAssuncaoDialog
 import type { TenantRow } from "@/lib/admin/schema";
 import { TenantAccentValidator } from "./TenantAccentValidator";
 import { LogoUploadPanel } from "./LogoUploadPanel";
+import { SalvarIcon } from "@/components/icons/acao";
 
 /**
  * Form de edição de concessão + botão "Assumir este tenant".
@@ -238,7 +239,8 @@ export function TenantFormPanel({
         )}
 
         <div className="flex items-center gap-3">
-          <button type="submit" disabled={pending} className="btn btn-fill btn-sm">
+          <button type="submit" disabled={pending} className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap">
+            <SalvarIcon width={20} height={20} />
             {pending ? "Salvando…" : "Salvar"}
           </button>
           {state?.ok && (
