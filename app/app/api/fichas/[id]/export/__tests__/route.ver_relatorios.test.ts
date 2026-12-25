@@ -40,7 +40,8 @@ beforeEach(() => {
 });
 
 describe("GET /api/fichas/[id]/export — Ver relatórios", () => {
-  it.each(["fiscal_usina", "apontador"])("%s: 403 com a mensagem padrão, sem dado da ficha e sem ler a ficha", async (papel) => {
+  // 0226: o laboratório vê as fichas pela tela (pode_ver_fichas), mas não baixa a exportação: ela segue a regra de "Ver relatórios".
+  it.each(["fiscal_usina", "apontador", "laboratorio"])("%s: 403 com a mensagem padrão, sem dado da ficha e sem ler a ficha", async (papel) => {
     h.papel = papel;
     const res = await pedir();
     expect(res.status).toBe(403);
@@ -52,7 +53,7 @@ describe("GET /api/fichas/[id]/export — Ver relatórios", () => {
     expect(h.getFichaById).not.toHaveBeenCalled();
   });
 
-  it.each(USER_ROLES.filter((r) => r !== "fiscal_usina" && r !== "apontador"))("%s: 200 com o arquivo", async (papel) => {
+  it.each(USER_ROLES.filter((r) => r !== "fiscal_usina" && r !== "apontador" && r !== "laboratorio"))("%s: 200 com o arquivo", async (papel) => {
     h.papel = papel;
     const res = await pedir();
     expect(res.status).toBe(200);

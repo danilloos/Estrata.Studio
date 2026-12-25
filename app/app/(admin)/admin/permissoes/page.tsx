@@ -1,14 +1,32 @@
-import { PAPEIS_REGISTRAR_APLICACAO, PAPEIS_VER_RELATORIOS, ROLE_LABEL, USER_ROLES } from "@/lib/admin/schema";
+import {
+  PAPEIS_PREENCHER_FICHA,
+  PAPEIS_RECEBER_REMESSA,
+  PAPEIS_REGISTRAR_APLICACAO,
+  PAPEIS_VALIDAR_FICHA,
+  PAPEIS_VER_FICHAS,
+  PAPEIS_VER_RELATORIOS,
+  PAPEL_LABORATORIO,
+  ROLE_LABEL,
+  USER_ROLES,
+} from "@/lib/admin/schema";
+
+const papeis = (lista: readonly (typeof USER_ROLES)[number][]) => Object.fromEntries(lista.map((r) => [r, true]));
 
 /**
  * `/admin/permissoes` — matriz por papel, READ-ONLY (T-88).
  *
  * Documental: reflete o RBAC real que as policies de RLS já aplicam, não é
- * um editor de papel customizado — o produto tem 7 papéis fixos
+ * um editor de papel customizado — o produto tem 8 papéis fixos
  * (`public.user_role`), sem permissão granular por ação no banco.
  */
 const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[number], boolean>> }[] = [
-  { acao: "Validar ficha", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Validar ficha", permitido: papeis(PAPEIS_VALIDAR_FICHA) },
+  // 0226: o laboratório preenche ficha (rascunho, em coleta e em ensaio), vê as fichas e recebe remessa de testemunho,
+  // e só isso. Não valida, não reprova, não manda repetir, não despacha remessa, não vê obra, cadastro, mapa nem NC.
+  { acao: "Preencher ficha de ensaio (rascunho, em coleta e em ensaio)", permitido: papeis(PAPEIS_PREENCHER_FICHA) },
+  { acao: "Ver fichas de ensaio", permitido: papeis(PAPEIS_VER_FICHAS) },
+  { acao: "Receber remessa de testemunho e conferir as peças", permitido: papeis(PAPEIS_RECEBER_REMESSA) },
+  { acao: "Despachar remessa de testemunho (criar, mudar caixa, apagar)", permitido: { owner: true, admin: true, gestor: true, operador: true } },
   // T-272 F4 (DECISÃO-108/109, 0162): ficha validada/reprovada/repetida/descartada só muda com validador.
   { acao: "Reabrir ou mudar status de ficha finalizada", permitido: { owner: true, admin: true, gestor: true } },
   // 0183: ficha já decidida (status final, ou que já teve decisão final registrada) só o administrador do cliente apaga;
@@ -122,7 +140,8 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
   { acao: "Ler a trilha de auditoria inteira (só o admin do cliente)", permitido: { owner: true, admin: true } },
   {
     acao: "Ver o histórico de uma tarefa, de um limite de aceitação ou de uma fresagem que já enxerga",
-    permitido: Object.fromEntries(USER_ROLES.map((r) => [r, true])),
+    // O laboratório não lê tarefa, limite nem fresagem (0226): fica de fora.
+    permitido: papeis(USER_ROLES.filter((r) => r !== PAPEL_LABORATORIO)),
   },
   // Campo: NC só vai para quem vê relatórios (lista de pessoas e action recusam fiscal da usina e apontador).
   {

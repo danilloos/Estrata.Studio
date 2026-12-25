@@ -155,6 +155,27 @@ describe("nav — itens de relatório (P-04, mesma regra da guarda das telas)", 
   });
 });
 
+describe("nav — papel laboratório (0226): menu vazio até as telas dele serem ligadas", () => {
+  it("Fichas de ensaio não aparece para o laboratório (a página o recusa hoje)", () => {
+    const hrefs = menuDoPapel("laboratorio").flatMap((g) => g.items.map((i) => i.href));
+    expect(hrefs).not.toContain("/fichas");
+    expect(NAV_ITEMS.find((i) => i.href === "/fichas")?.papeis).not.toContain("laboratorio");
+  });
+
+  it("nenhum item de cadastro, mapa, administração nem NC para o laboratório: menu vazio", () => {
+    expect(menuDoPapel("laboratorio", { administra: false, plataforma: false })).toEqual([]);
+  });
+
+  it("sem destino nenhum, não há barra inferior", () => {
+    expect(usaBarraInferior(menuDoPapel("laboratorio"))).toBe(false);
+  });
+
+  it("os outros menus não mudam: operador e leitor seguem iguais", () => {
+    expect(menuDoPapel("operador").flatMap((g) => g.items)).toHaveLength(18);
+    expect(menuDoPapel("leitor").flatMap((g) => g.items)).toHaveLength(11);
+  });
+});
+
 describe("nav — getActiveNavItem", () => {
   it("rota normal", () => {
     expect(getActiveNavItem("/lotes")?.label).toBe("Usinagem");

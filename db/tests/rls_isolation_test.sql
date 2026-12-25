@@ -24918,11 +24918,12 @@ insert into _tv values
       || '|' || (select count(*)::text from pg_policies where schemaname = 'public' and tablename = 'eixo_retorno')$q$));
 
 -- C1123 — só o administrador do cliente grava: gestor, leitor e outro cliente recebem 42501; administrador, leitor da concessão e só eles leem (outro cliente vê 0);
--- ninguém escreve direto na tabela (inserir, atualizar e apagar dão 42501 até para o administrador); `anon` não tem nada; RLS ligada e as quatro políticas existem.
+-- ninguém escreve direto na tabela (inserir, atualizar e apagar dão 42501 até para o administrador); `anon` não tem nada; RLS ligada e as cinco políticas existem
+-- (as quatro de sempre mais a trava de leitura do laboratório, `laboratorio_sem_leitura`, da 0226).
 insert into _test_results
 select 'C1123_retorno_so_administrador_leitor_e_outro_cliente',
        case when g like 'ERRO:42501%' and l like 'ERRO:42501%' and o like 'ERRO:42501%' and sa = 'OK:2' and sl = 'OK:2' and so = 'OK:0'
-             and ia like 'ERRO:42501%' and ua like 'ERRO:42501%' and da like 'ERRO:42501%' and priv = 'false|true|false|false|false|true|4' then 'PASS' else 'FAIL' end,
+             and ia like 'ERRO:42501%' and ua like 'ERRO:42501%' and da like 'ERRO:42501%' and priv = 'false|true|false|false|false|true|5' then 'PASS' else 'FAIL' end,
        format('gestor=%s leitor=%s outro=%s lê admin=%s leitor=%s outro=%s inserir=%s atualizar=%s apagar=%s grants=%s', left(g, 11), left(l, 11), left(o, 11), sa, sl, so,
               left(ia, 11), left(ua, 11), left(da, 11), priv)
   from (select (select valor from _tv where chave = 'i_rg_gestor') as g, (select valor from _tv where chave = 'i_rg_leitor') as l, (select valor from _tv where chave = 'i_rg_outro') as o,
@@ -25147,7 +25148,7 @@ insert into _tv values ('k_n3', pg_temp.v_n($q$select count(*)::text from public
 insert into _test_results
 select 'C1131_obra_arte_so_administrador_leitor_e_outro_cliente',
        case when g like 'ERRO:42501%' and l like 'ERRO:42501%' and o like 'ERRO:42501%' and sa = 'OK:4' and sl = 'OK:4' and so = 'OK:0'
-             and ia like 'ERRO:42501%' and ua like 'ERRO:42501%' and da like 'ERRO:42501%' and priv = 'false|true|false|false|false|true|4' then 'PASS' else 'FAIL' end,
+             and ia like 'ERRO:42501%' and ua like 'ERRO:42501%' and da like 'ERRO:42501%' and priv = 'false|true|false|false|false|true|5' then 'PASS' else 'FAIL' end,
        format('gestor=%s leitor=%s outro=%s lê admin=%s leitor=%s outro=%s inserir=%s atualizar=%s apagar=%s grants=%s', left(g, 11), left(l, 11), left(o, 11), sa, sl, so,
               left(ia, 11), left(ua, 11), left(da, 11), priv)
   from (select (select valor from _tv where chave = 'k_gestor') as g, (select valor from _tv where chave = 'k_leitor') as l, (select valor from _tv where chave = 'k_outro') as o,
@@ -26718,11 +26719,12 @@ select 'C1204_superficie_limite_privilegios',
        case when (select valor from _tv where chave = 'tt_cat_privilegios') = 'f/t/f/f/f/f/t' then 'PASS' else 'FAIL' end,
        format('anon definir / auth definir / anon interna / auth interna / anon tabela / auth escrita / auth leitura = %s (esperado f/t/f/f/f/f/t)', (select valor from _tv where chave = 'tt_cat_privilegios'));
 
--- C1205 — a tabela tem RLS ligada, a política de leitura e as três restritivas de escrita (`leitor_sem_escrita_*`).
+-- C1205 — a tabela tem RLS ligada, a política de leitura e as três restritivas de escrita (`leitor_sem_escrita_*`),
+-- mais a trava de leitura do laboratório (`laboratorio_sem_leitura`, 0226: a tabela só tem grant por coluna e o guarda C1339 a inclui).
 insert into _test_results
 select 'C1205_superficie_limite_rls_e_politicas',
        case when (select valor from _tv where chave = 'tt_cat_rls') = 'true'
-             and (select valor from _tv where chave = 'tt_cat_politicas') = 'leitor_sem_escrita_del:DELETE:RESTRICTIVE,leitor_sem_escrita_ins:INSERT:RESTRICTIVE,leitor_sem_escrita_upd:UPDATE:RESTRICTIVE,superficie_limite_select:SELECT:PERMISSIVE' then 'PASS' else 'FAIL' end,
+             and (select valor from _tv where chave = 'tt_cat_politicas') = 'laboratorio_sem_leitura:SELECT:RESTRICTIVE,leitor_sem_escrita_del:DELETE:RESTRICTIVE,leitor_sem_escrita_ins:INSERT:RESTRICTIVE,leitor_sem_escrita_upd:UPDATE:RESTRICTIVE,superficie_limite_select:SELECT:PERMISSIVE' then 'PASS' else 'FAIL' end,
        format('rls=%s · políticas=%s', (select valor from _tv where chave = 'tt_cat_rls'), (select valor from _tv where chave = 'tt_cat_politicas'));
 
 -- C1206 — ciclo anular + registrar de novo: com o cliente cheio (soma = teto), anulada a superfície 2 e registrada uma superfície nova, o arquivo novo (1 ponto) segue recusado (23514).
@@ -28902,6 +28904,377 @@ select 'C1214_raster_nucleo_postgis_inalterado',
        case when split_part((select v from _t1210 where k = 'core'), '/', 1)::int > 0
              and split_part((select v from _t1210 where k = 'core'), '/', 1) = split_part((select v from _t1210 where k = 'core'), '/', 2) then 'PASS' else 'FAIL' end,
        format('núcleo total/anon = %s', (select v from _t1210 where k = 'core'));
+
+-- ----------------------------------------------------------------------------
+-- 0226: papel Laboratório. Vê e grava só remessas de testemunho, peças e fichas de ensaio da concessão dele; nada mais.
+-- Casos C1330 em diante.
+-- ----------------------------------------------------------------------------
+reset role;
+set request.jwt.claims to '{}';
+
+-- Quem: lab A (concessão A1), lab A2 (concessão A2), lab B (cliente B), lab misto (laboratório em A1, operador em A2).
+insert into public.app_user (id, tenant_id, nome, email, is_tenant_admin) values
+  ('00000000-0000-0000-0000-0000000a0226', '00000000-0000-0000-0000-0000000000a1', 'Lab A', 'lab-a@exemplo.test', false),
+  ('00000000-0000-0000-0000-0000000a0227', '00000000-0000-0000-0000-0000000000a1', 'Lab A2', 'lab-a2@exemplo.test', false),
+  ('00000000-0000-0000-0000-0000000a0229', '00000000-0000-0000-0000-0000000000a1', 'Lab misto', 'lab-misto@exemplo.test', false),
+  ('00000000-0000-0000-0000-0000000b0226', '00000000-0000-0000-0000-0000000000b2', 'Lab B', 'lab-b@exemplo.test', false);
+insert into public.projeto_membership (user_id, projeto_id, role) values
+  ('00000000-0000-0000-0000-0000000a0226', '00000000-0000-0000-0000-000000000a10', 'laboratorio'),
+  ('00000000-0000-0000-0000-0000000a0227', '00000000-0000-0000-0000-000000000a20', 'laboratorio'),
+  ('00000000-0000-0000-0000-0000000a0229', '00000000-0000-0000-0000-000000000a10', 'laboratorio'),
+  ('00000000-0000-0000-0000-0000000a0229', '00000000-0000-0000-0000-000000000a20', 'operador'),
+  ('00000000-0000-0000-0000-0000000b0226', '00000000-0000-0000-0000-000000000b20', 'laboratorio');
+
+-- Obra na concessão A2 e fichas: A1 (a4830 em rascunho; uma validada), A2 (uma).
+insert into public.obra (id, tenant_id, projeto_id, nome, codigo, status) values
+  ('00000000-0000-0000-0000-0000000a0228', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a20', 'Obra A2 Lab', 'A2L', 'ativo');
+insert into public.ficha_en_saio (id, tenant_id, obra_id, fe_code, familia, unidade, obra, estaca_km, contrato, data_coleta, data_ensaio, status) values
+  ('00000000-0000-0000-0000-0000000a0230', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'FE17', 'ligantes', 'MPa', 'Obra A1', '1+000', 'CTR-L', '2026-08-01', '2026-08-01', 'validado'),
+  ('00000000-0000-0000-0000-0000000a0231', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000a0228', 'FE17', 'ligantes', 'MPa', 'Obra A2 Lab', '2+000', 'CTR-L', '2026-08-01', '2026-08-01', 'rascunho');
+
+-- Remessas: A1 já tem NR-1 e NR-2 (C1300); A2 e B ganham uma com peça. Fotos e objetos de arquivo para a peça A1.
+insert into public.testemunho_remessa (id, tenant_id, projeto_id, codigo, data_envio, transportado_por) values
+  (pg_temp.tp_id(70), '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a20', 'NR-LAB-20', current_date, 'Fulano');
+insert into public.testemunho_remessa_item (tenant_id, projeto_id, remessa_id, sondagem_id, sufixo, caixa) values
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a20', pg_temp.tp_id(70), pg_temp.tp_id(14), 'A', 'Caixa L');
+do $$
+declare v_b uuid := pg_temp.tp_sond(61, 'testemunho', '00000000-0000-0000-0000-000000000b20', '00000000-0000-0000-0000-0000000000b2');
+begin
+  insert into public.testemunho_dado (tenant_id, projeto_id, sondagem_id) values ('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-000000000b20', v_b);
+  perform pg_temp.tp_foto(v_b);
+  update public.testemunho_dado set extraido_em = now() where sondagem_id = v_b;
+  insert into public.sondagem_camada (tenant_id, projeto_id, sondagem_id, prof_de_m, prof_ate_m, descricao) values
+    ('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-000000000b20', v_b, 0, 0.1, 'x');
+  insert into public.testemunho_remessa (id, tenant_id, projeto_id, codigo, data_envio, transportado_por) values
+    (pg_temp.tp_id(71), '00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-000000000b20', 'NR-LAB-B', current_date, 'Beltrano');
+  insert into public.testemunho_remessa_item (tenant_id, projeto_id, remessa_id, sondagem_id, sufixo, caixa) values
+    ('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-000000000b20', pg_temp.tp_id(71), v_b, 'A', 'Caixa B');
+end $$;
+insert into public.sondagem_anexo (id, tenant_id, projeto_id, sondagem_id, tipo, storage_key, nome_arquivo, mime, tamanho_bytes) values
+  (pg_temp.tp_id(72), '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', pg_temp.tp_id(1), 'foto', '00000000-0000-0000-0000-0000000000a1/lab-foto.jpg', 'foto.jpg', 'image/jpeg', 10),
+  (pg_temp.tp_id(73), '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', pg_temp.tp_id(1), 'boletim_pdf', '00000000-0000-0000-0000-0000000000a1/lab-boletim.pdf', 'boletim.pdf', 'application/pdf', 10);
+insert into storage.objects (bucket_id, name) values
+  ('sondagem-anexos', '00000000-0000-0000-0000-0000000000a1/lab-foto.jpg'),
+  ('sondagem-anexos', '00000000-0000-0000-0000-0000000000a1/lab-boletim.pdf'),
+  ('campo-fotos', '00000000-0000-0000-0000-0000000000a1/lab-campo.jpg');
+
+create function pg_temp.lab_n(p_sql text) returns text language plpgsql as $$
+declare v bigint;
+begin execute p_sql into v; return v::text; exception when others then return 'erro:' || sqlstate; end $$;
+create function pg_temp.lab_w(p_sql text) returns text language plpgsql as $$
+declare n bigint;
+begin execute p_sql; get diagnostics n = row_count; return n::text; exception when others then return sqlstate; end $$;
+grant execute on function pg_temp.lab_n(text), pg_temp.lab_w(text) to authenticated;
+truncate _tp;
+
+-- Esperado, lido pelo dono do banco.
+insert into _tp values
+  ('exp_remessa_a1', (select count(*) from public.testemunho_remessa where projeto_id = '00000000-0000-0000-0000-000000000a10')::text),
+  ('exp_item_a1', (select count(*) from public.testemunho_remessa_item where projeto_id = '00000000-0000-0000-0000-000000000a10')::text),
+  ('exp_ficha_a1', (select count(*) from public.ficha_en_saio where obra_id in (select id from public.obra where projeto_id = '00000000-0000-0000-0000-000000000a10') and excluido_em is null)::text),
+  ('exp_ficha_b', (select count(*) from public.ficha_en_saio where obra_id in (select id from public.obra where projeto_id = '00000000-0000-0000-0000-000000000b20') and excluido_em is null)::text),
+  ('exp_sond_a1', (select count(*) from public.sondagem where projeto_id = '00000000-0000-0000-0000-000000000a10' and excluido_em is null)::text),
+  ('exp_sond_a2', (select count(*) from public.sondagem where projeto_id = '00000000-0000-0000-0000-000000000a20' and excluido_em is null)::text);
+
+-- Laboratório A (concessão A1): lê, escreve e tenta o que não pode.
+set local role authenticated;
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0226","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+insert into _tp values
+  ('a_remessa', pg_temp.lab_n('select count(*) from public.testemunho_remessa')),
+  ('a_item', pg_temp.lab_n('select count(*) from public.testemunho_remessa_item')),
+  ('a_ficha', pg_temp.lab_n('select count(*) from public.ficha_en_saio')),
+  ('a_ficha_a2', pg_temp.lab_n('select count(*) from public.ficha_en_saio where obra_id = ''00000000-0000-0000-0000-0000000a0228''')),
+  ('a_sondagem', pg_temp.lab_n('select count(*) from public.sondagem')),
+  ('a_camada', pg_temp.lab_n('select count(*) from public.sondagem_camada')),
+  ('a_anexo', pg_temp.lab_n('select count(*) from public.sondagem_anexo')),
+  ('a_dado', pg_temp.lab_n('select count(*) from public.testemunho_dado')),
+  ('a_obra', pg_temp.lab_n('select count(*) from public.obra')),
+  ('a_projeto', pg_temp.lab_n('select count(*) from public.projeto')),
+  ('a_equipamento', pg_temp.lab_n('select count(*) from public.equipamento')),
+  ('a_empreiteira', pg_temp.lab_n('select count(*) from public.empreiteira')),
+  ('a_usina', pg_temp.lab_n('select count(*) from public.usina')),
+  ('a_jazida', pg_temp.lab_n('select count(*) from public.jazida')),
+  ('a_laboratorio_cad', pg_temp.lab_n('select count(*) from public.laboratorio')),
+  ('a_tarefa', pg_temp.lab_n('select count(*) from public.tarefa')),
+  ('a_nc', pg_temp.lab_n('select count(*) from public.tarefa_nc')),
+  ('a_ensaio', pg_temp.lab_n('select count(*) from public.ensaio')),
+  ('a_auditoria', pg_temp.lab_n('select count(*) from public.auditoria')),
+  ('a_eixo', pg_temp.lab_n('select count(*) from public.eixo')),
+  ('a_decisao', pg_temp.lab_n('select count(*) from public.ficha_decisao')),
+  ('a_kpi', pg_temp.lab_n('select count(*) from public.vw_kpi_taxa_nc')),
+  ('a_app_user', pg_temp.lab_n('select count(*) from public.app_user')),
+  ('a_membership', pg_temp.lab_n('select count(*) from public.projeto_membership')),
+  ('a_projetos_ids', pg_temp.lab_n('select count(*) from public.user_project_ids()')),
+  ('a_view_peca', pg_temp.lab_n('select count(*) from public.vw_laboratorio_peca')),
+  ('a_view_foto_ok', pg_temp.lab_n('select count(*) from public.vw_laboratorio_peca_foto where id = ''' || pg_temp.tp_id(72) || '''')),
+  ('a_view_foto_boletim', pg_temp.lab_n('select count(*) from public.vw_laboratorio_peca_foto where id = ''' || pg_temp.tp_id(73) || '''')),
+  ('a_view_foto_total', pg_temp.lab_n('select count(*) from public.vw_laboratorio_peca_foto')),
+  ('a_view_peca_a2', pg_temp.lab_n('select count(*) from public.vw_laboratorio_peca where projeto_id <> ''00000000-0000-0000-0000-000000000a10''')),
+  ('a_st_foto', pg_temp.lab_n('select count(*) from storage.objects where bucket_id = ''sondagem-anexos'' and name = ''00000000-0000-0000-0000-0000000000a1/lab-foto.jpg''')),
+  ('a_st_boletim', pg_temp.lab_n('select count(*) from storage.objects where bucket_id = ''sondagem-anexos'' and name = ''00000000-0000-0000-0000-0000000000a1/lab-boletim.pdf''')),
+  ('a_st_campo', pg_temp.lab_n('select count(*) from storage.objects where bucket_id = ''campo-fotos''')),
+  ('a_st_ins', pg_temp.lab_w('insert into storage.objects (bucket_id, name) values (''sondagem-anexos'', ''00000000-0000-0000-0000-0000000000a1/lab-intruso.jpg'')')),
+  -- escrita
+  ('a_upd_noop', pg_temp.lab_w('update public.testemunho_remessa_item set caixa = caixa where projeto_id = ''00000000-0000-0000-0000-000000000a10''')),
+  ('a_upd_caixa', pg_temp.lab_w('update public.testemunho_remessa_item set caixa = ''ALTERADA'' where projeto_id = ''00000000-0000-0000-0000-000000000a10''')),
+  ('a_upd_remessa', pg_temp.lab_w('update public.testemunho_remessa set observacao = ''x'' where projeto_id = ''00000000-0000-0000-0000-000000000a10''')),
+  ('a_upd_outra', pg_temp.lab_w('update public.testemunho_remessa_item set caixa = caixa where projeto_id = ''00000000-0000-0000-0000-000000000a20''')),
+  ('a_ins_remessa', pg_temp.lab_w('insert into public.testemunho_remessa (tenant_id, projeto_id, codigo, data_envio, transportado_por) values (''00000000-0000-0000-0000-0000000000a1'', ''00000000-0000-0000-0000-000000000a10'', ''NR-LAB-X'', current_date, ''X'')')),
+  ('a_ins_item', pg_temp.lab_w('insert into public.testemunho_remessa_item (tenant_id, projeto_id, remessa_id, sondagem_id, sufixo, caixa) values (''00000000-0000-0000-0000-0000000000a1'', ''00000000-0000-0000-0000-000000000a10'', ''' || pg_temp.tp_id(21) || ''', ''' || pg_temp.tp_id(1) || ''', ''C'', ''Caixa X'')')),
+  ('a_del_item', pg_temp.lab_w('delete from public.testemunho_remessa_item where projeto_id = ''00000000-0000-0000-0000-000000000a10''')),
+  ('a_del_remessa', pg_temp.lab_w('delete from public.testemunho_remessa where projeto_id = ''00000000-0000-0000-0000-000000000a10''')),
+  ('a_ins_sondagem', pg_temp.lab_w('insert into public.sondagem (tenant_id, projeto_id, codigo, tipo, prof_final_m, geom) values (''00000000-0000-0000-0000-0000000000a1'', ''00000000-0000-0000-0000-000000000a10'', ''LAB-X'', ''spt'', 1, ST_SetSRID(ST_MakePoint(-39.0, -9.5), 4326))')),
+  ('a_ins_equip', pg_temp.lab_w('insert into public.equipamento (tenant_id, codigo, descricao) values (''00000000-0000-0000-0000-0000000000a1'', ''EQ-LAB-X'', ''Intruso'')')),
+  ('a_ficha_ins', pg_temp.lab_w('insert into public.ficha_en_saio (tenant_id, obra_id, fe_code, familia, unidade, obra, estaca_km, contrato, data_coleta, data_ensaio) values (''00000000-0000-0000-0000-0000000000a1'', ''00000000-0000-0000-0000-00000000a100'', ''FE17'', ''ligantes'', ''MPa'', ''Obra A1'', ''3+000'', ''CTR-L'', ''2026-08-01'', ''2026-08-01'')')),
+  ('a_ficha_ins_outra_obra', pg_temp.lab_w('insert into public.ficha_en_saio (tenant_id, obra_id, fe_code, familia, unidade, obra, estaca_km, contrato, data_coleta, data_ensaio) values (''00000000-0000-0000-0000-0000000000a1'', ''00000000-0000-0000-0000-0000000a0228'', ''FE17'', ''ligantes'', ''MPa'', ''Obra A2 Lab'', ''3+000'', ''CTR-L'', ''2026-08-01'', ''2026-08-01'')')),
+  ('a_ficha_ins_validada', pg_temp.lab_w('insert into public.ficha_en_saio (tenant_id, obra_id, fe_code, familia, unidade, obra, estaca_km, contrato, data_coleta, data_ensaio, status) values (''00000000-0000-0000-0000-0000000000a1'', ''00000000-0000-0000-0000-00000000a100'', ''FE17'', ''ligantes'', ''MPa'', ''Obra A1'', ''3+000'', ''CTR-L'', ''2026-08-01'', ''2026-08-01'', ''validado'')')),
+  ('a_ficha_upd', pg_temp.lab_w('update public.ficha_en_saio set estaca_km = ''480+100'' where id = ''00000000-0000-0000-0000-0000000a4830''')),
+  ('a_ficha_em_ensaio', pg_temp.lab_w('update public.ficha_en_saio set status = ''em_ensaio'' where id = ''00000000-0000-0000-0000-0000000a4830''')),
+  ('a_ficha_validar', pg_temp.lab_w('update public.ficha_en_saio set status = ''validado'' where id = ''00000000-0000-0000-0000-0000000a4830''')),
+  ('a_ficha_reprovar', pg_temp.lab_w('update public.ficha_en_saio set status = ''reprovado'' where id = ''00000000-0000-0000-0000-0000000a4830''')),
+  ('a_ficha_repetir', pg_temp.lab_w('update public.ficha_en_saio set status = ''repetido'' where id = ''00000000-0000-0000-0000-0000000a4830''')),
+  ('a_ficha_descartar', pg_temp.lab_w('update public.ficha_en_saio set status = ''descartado'' where id = ''00000000-0000-0000-0000-0000000a4830''')),
+  ('a_ficha_final', pg_temp.lab_w('update public.ficha_en_saio set estaca_km = ''9+999'' where id = ''00000000-0000-0000-0000-0000000a0230''')),
+  ('a_ficha_reabrir', pg_temp.lab_w('update public.ficha_en_saio set status = ''em_ensaio'' where id = ''00000000-0000-0000-0000-0000000a0230''')),
+  ('a_ficha_outra_obra', pg_temp.lab_w('update public.ficha_en_saio set estaca_km = ''9+999'' where id = ''00000000-0000-0000-0000-0000000a0231''')),
+  ('a_ficha_del', pg_temp.lab_w('delete from public.ficha_en_saio where id = ''00000000-0000-0000-0000-0000000a4830''')),
+  -- funções de permissão
+  ('a_fn', (select concat_ws('/',
+     public.pode_preencher_ficha('00000000-0000-0000-0000-00000000a100'), public.pode_ver_fichas('00000000-0000-0000-0000-00000000a100'),
+     public.pode_receber_remessa('00000000-0000-0000-0000-000000000a10'), public.pode_receber_remessa('00000000-0000-0000-0000-000000000a20'),
+     public.pode_ver_relatorios('00000000-0000-0000-0000-00000000a100'), public.pode_escrever_obra('00000000-0000-0000-0000-00000000a100'),
+     public.user_is_gestor_for_obra('00000000-0000-0000-0000-00000000a100'), public.is_tenant_admin(),
+     public.pode_fiscalizar_usina('00000000-0000-0000-0000-00000000a100'), public.pode_apontar('00000000-0000-0000-0000-00000000a100'),
+     public.pode_gerir_nc('00000000-0000-0000-0000-00000000a100'), public.pode_escrever_projeto('00000000-0000-0000-0000-000000000a10')))),
+  ('a_colunas_peca', (select string_agg(column_name, ',' order by column_name) from information_schema.columns where table_schema = 'public' and table_name = 'vw_laboratorio_peca'));
+-- varredura: tudo o que o laboratório enxerga (tabelas e visões do esquema public com pelo menos uma linha).
+do $$
+declare r record; v bigint; ve text := '';
+begin
+  for r in select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+            where n.nspname = 'public' and c.relkind in ('r', 'v', 'm', 'p') and has_table_privilege(c.oid, 'select') order by c.relname loop
+    begin
+      execute format('select count(*) from public.%I', r.relname) into v;
+      if v > 0 then ve := ve || r.relname || ' '; end if;
+    exception when others then null;
+    end;
+  end loop;
+  insert into _tp values ('a_ve_tudo', ve);
+end $$;
+reset request.jwt.claims;
+reset role;
+
+-- Laboratório A2, B e misto.
+set local role authenticated;
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0227","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+insert into _tp values
+  ('a2_remessa', (select string_agg(codigo, ',' order by codigo) from public.testemunho_remessa)),
+  ('a2_ficha', pg_temp.lab_n('select count(*) from public.ficha_en_saio')),
+  ('a2_ficha_a1', pg_temp.lab_n('select count(*) from public.ficha_en_saio where obra_id = ''00000000-0000-0000-0000-00000000a100''')),
+  ('a2_peca', pg_temp.lab_n('select count(*) from public.vw_laboratorio_peca'));
+reset request.jwt.claims;
+reset role;
+set local role authenticated;
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000b0226","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000b2"}}';
+insert into _tp values
+  ('b_remessa', (select string_agg(codigo, ',' order by codigo) from public.testemunho_remessa)),
+  ('b_item', pg_temp.lab_n('select count(*) from public.testemunho_remessa_item')),
+  ('b_peca', pg_temp.lab_n('select count(*) from public.vw_laboratorio_peca')),
+  ('b_ficha', pg_temp.lab_n('select count(*) from public.ficha_en_saio')),
+  ('b_ficha_a', pg_temp.lab_n('select count(*) from public.ficha_en_saio where tenant_id = ''00000000-0000-0000-0000-0000000000a1''')),
+  ('b_tenant', pg_temp.lab_n('select count(*) from public.tenant')),
+  ('b_upd_a', pg_temp.lab_w('update public.testemunho_remessa_item set caixa = caixa where projeto_id = ''00000000-0000-0000-0000-000000000a10'''));
+reset request.jwt.claims;
+reset role;
+set local role authenticated;
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0229","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+insert into _tp values
+  ('m_projetos', (select string_agg(p::text, ',' order by p) from public.user_project_ids() p)),
+  ('m_sond_a1', pg_temp.lab_n('select count(*) from public.sondagem where projeto_id = ''00000000-0000-0000-0000-000000000a10''')),
+  ('m_sond_a2', pg_temp.lab_n('select count(*) from public.sondagem where projeto_id = ''00000000-0000-0000-0000-000000000a20''')),
+  ('m_remessa_a1', pg_temp.lab_n('select count(*) from public.testemunho_remessa where projeto_id = ''00000000-0000-0000-0000-000000000a10''')),
+  ('m_upd_caixa_a1', pg_temp.lab_w('update public.testemunho_remessa_item set caixa = ''ALTERADA'' where projeto_id = ''00000000-0000-0000-0000-000000000a10''')),
+  ('m_upd_caixa_a2', pg_temp.lab_w('update public.testemunho_remessa_item set caixa = ''Caixa L'' where projeto_id = ''00000000-0000-0000-0000-000000000a20''')),
+  ('m_fn', (select concat_ws('/', public.pode_receber_remessa('00000000-0000-0000-0000-000000000a10'), public.pode_receber_remessa('00000000-0000-0000-0000-000000000a20'))));
+reset request.jwt.claims;
+reset role;
+-- Quem já existia segue igual: operador (C), fiscal da usina e administrador.
+set local role authenticated;
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0300","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+insert into _tp values
+  ('op_remessa', pg_temp.lab_n('select count(*) from public.testemunho_remessa where projeto_id = ''00000000-0000-0000-0000-000000000a10''')),
+  ('op_sondagem', pg_temp.lab_n('select count(*) from public.sondagem where projeto_id = ''00000000-0000-0000-0000-000000000a10''')),
+  ('op_obra', pg_temp.lab_n('select count(*) from public.obra where id = ''00000000-0000-0000-0000-00000000a100''')),
+  ('op_equip', pg_temp.lab_n('select count(*) from public.app_user')),
+  ('op_upd_item', pg_temp.lab_w('update public.testemunho_remessa_item set caixa = caixa where projeto_id = ''00000000-0000-0000-0000-000000000a10''')),
+  ('op_st_boletim', pg_temp.lab_n('select count(*) from storage.objects where bucket_id = ''sondagem-anexos'' and name = ''00000000-0000-0000-0000-0000000000a1/lab-boletim.pdf''')),
+  ('op_fn', (select concat_ws('/', public.pode_preencher_ficha('00000000-0000-0000-0000-00000000a100'), public.pode_ver_fichas('00000000-0000-0000-0000-00000000a100'), public.pode_receber_remessa('00000000-0000-0000-0000-000000000a10'))));
+reset request.jwt.claims;
+reset role;
+set local role authenticated;
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0501","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+insert into _tp values
+  ('fu_fn', (select concat_ws('/', public.pode_preencher_ficha('00000000-0000-0000-0000-00000000a100'), public.pode_ver_fichas('00000000-0000-0000-0000-00000000a100'), public.pode_receber_remessa('00000000-0000-0000-0000-000000000a10'))));
+reset request.jwt.claims;
+reset role;
+set local role authenticated;
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0100","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+insert into _tp values
+  ('ad_fn', (select concat_ws('/', public.pode_preencher_ficha('00000000-0000-0000-0000-00000000a100'), public.pode_ver_fichas('00000000-0000-0000-0000-00000000a100'), public.pode_receber_remessa('00000000-0000-0000-0000-000000000a10'), public.pode_receber_remessa('00000000-0000-0000-0000-000000000a20')))),
+  ('ad_sond_a2', pg_temp.lab_n('select count(*) from public.sondagem where projeto_id = ''00000000-0000-0000-0000-000000000a20'''));
+reset request.jwt.claims;
+reset role;
+-- Colunas de decisão da ficha (validado_por, validado_em, motivo_reprovacao): o laboratório, com a ficha em rascunho, tenta gravar cada uma
+-- (na criação e na edição); o preenchimento normal passa; o operador, que escreve na obra, segue podendo gravá-las.
+set local role authenticated;
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0226","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+insert into _tp values
+  ('dc_upd_por', pg_temp.lab_w('update public.ficha_en_saio set validado_por = ''00000000-0000-0000-0000-0000000a0226'' where id = ''00000000-0000-0000-0000-0000000a4830''')),
+  ('dc_upd_em', pg_temp.lab_w('update public.ficha_en_saio set validado_em = now() where id = ''00000000-0000-0000-0000-0000000a4830''')),
+  ('dc_upd_motivo', pg_temp.lab_w('update public.ficha_en_saio set motivo_reprovacao = ''reprovada pelo laboratório'' where id = ''00000000-0000-0000-0000-0000000a4830''')),
+  ('dc_ins_por', pg_temp.lab_w('insert into public.ficha_en_saio (tenant_id, obra_id, fe_code, familia, unidade, obra, estaca_km, contrato, data_coleta, data_ensaio, validado_por) values (''00000000-0000-0000-0000-0000000000a1'', ''00000000-0000-0000-0000-00000000a100'', ''FE17'', ''ligantes'', ''MPa'', ''Obra A1'', ''4+000'', ''CTR-L'', ''2026-08-01'', ''2026-08-01'', ''00000000-0000-0000-0000-0000000a0226'')')),
+  ('dc_ins_em', pg_temp.lab_w('insert into public.ficha_en_saio (tenant_id, obra_id, fe_code, familia, unidade, obra, estaca_km, contrato, data_coleta, data_ensaio, validado_em) values (''00000000-0000-0000-0000-0000000000a1'', ''00000000-0000-0000-0000-00000000a100'', ''FE17'', ''ligantes'', ''MPa'', ''Obra A1'', ''4+000'', ''CTR-L'', ''2026-08-01'', ''2026-08-01'', now())')),
+  ('dc_ins_motivo', pg_temp.lab_w('insert into public.ficha_en_saio (tenant_id, obra_id, fe_code, familia, unidade, obra, estaca_km, contrato, data_coleta, data_ensaio, motivo_reprovacao) values (''00000000-0000-0000-0000-0000000000a1'', ''00000000-0000-0000-0000-00000000a100'', ''FE17'', ''ligantes'', ''MPa'', ''Obra A1'', ''4+000'', ''CTR-L'', ''2026-08-01'', ''2026-08-01'', ''x'')')),
+  ('dc_normal', pg_temp.lab_w('update public.ficha_en_saio set estaca_km = ''480+200'', parecer = parecer where id = ''00000000-0000-0000-0000-0000000a4830'''));
+reset request.jwt.claims;
+reset role;
+set local role authenticated;
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0300","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+insert into _tp values
+  ('dc_op_motivo', pg_temp.lab_w('update public.ficha_en_saio set motivo_reprovacao = ''conferir'' where id = ''00000000-0000-0000-0000-0000000a4830'''));
+reset request.jwt.claims;
+reset role;
+set request.jwt.claims to '{}';
+
+-- C1330 — o papel existe no banco e o laboratório lê as remessas, as peças e as fichas da concessão dele (e só dela).
+insert into _test_results
+select 'C1330_laboratorio_le_remessa_peca_ficha_da_propria_concessao',
+       case when 'laboratorio' = any (enum_range(null::public.user_role)::text[])
+             and (select v from _tp where k = 'a_remessa') = (select v from _tp where k = 'exp_remessa_a1')
+             and (select v from _tp where k = 'a_item') = (select v from _tp where k = 'exp_item_a1')
+             and (select v from _tp where k = 'a_ficha') = (select v from _tp where k = 'exp_ficha_a1')
+             and (select v from _tp where k = 'a_ficha_a2') = '0' then 'PASS' else 'FAIL' end,
+       (select string_agg(k || '=' || v, ' · ' order by k) from _tp where k in ('a_remessa', 'a_item', 'a_ficha', 'a_ficha_a2', 'exp_remessa_a1', 'exp_item_a1', 'exp_ficha_a1'));
+
+-- C1331 — o laboratório não lê obra, concessão, sondagem (nem camada, anexo, extração), cadastro, tarefa, NC, ensaio, auditoria, eixo nem histórico de decisão da ficha.
+-- (As visões vw_kpi_* são agregados das fichas que ele já lê, `security_invoker`: ver C1332.)
+insert into _test_results
+select 'C1331_laboratorio_nao_le_obra_cadastro_nc_nem_sondagem',
+       case when not exists (select 1 from _tp where k in ('a_sondagem', 'a_camada', 'a_anexo', 'a_dado', 'a_obra', 'a_projeto', 'a_equipamento', 'a_empreiteira', 'a_usina', 'a_jazida',
+                                                           'a_laboratorio_cad', 'a_tarefa', 'a_nc', 'a_ensaio', 'a_auditoria', 'a_eixo', 'a_decisao', 'a_projetos_ids') and v <> '0')
+             and (select v from _tp where k = 'a_app_user') = '1' and (select v from _tp where k = 'a_membership') = '1' then 'PASS' else 'FAIL' end,
+       (select string_agg(k || '=' || v, ' · ' order by k) from _tp where k in ('a_sondagem', 'a_camada', 'a_anexo', 'a_dado', 'a_obra', 'a_projeto', 'a_equipamento', 'a_empreiteira', 'a_usina', 'a_jazida',
+                                                           'a_laboratorio_cad', 'a_tarefa', 'a_nc', 'a_ensaio', 'a_auditoria', 'a_eixo', 'a_decisao', 'a_projetos_ids', 'a_app_user', 'a_membership'));
+
+-- C1332 — varredura: das tabelas e visões do esquema public, o laboratório só enxerga linha nestas (as dele, o próprio cadastro de usuário e vínculo, o cliente e as tabelas de referência sem dado de cliente).
+insert into _test_results
+select 'C1332_laboratorio_varredura_so_enxerga_o_que_e_dele',
+       case when not exists (
+              select 1 from unnest(string_to_array(btrim((select v from _tp where k = 'a_ve_tudo')), ' ')) t
+               where t <> '' and t <> all (array['testemunho_remessa', 'testemunho_remessa_item', 'ficha_en_saio', 'vw_laboratorio_peca', 'vw_laboratorio_peca_foto',
+                                                 'app_user', 'projeto_membership', 'tenant', 'tenant_politica_privacidade', 'aceite_termos',
+                                                 'ligante', 'limite_campo_regra', 'material_petreo_padrao', 'spatial_ref_sys',
+                                                 -- catálogo do PostGIS (nomes de colunas de geometria, sem dado de cliente) e agregados das fichas que ele já lê (security_invoker)
+                                                 'geometry_columns', 'vw_kpi_cumprimento', 'vw_kpi_repeticoes', 'vw_kpi_taxa_nc', 'vw_kpi_tempo_medio']))
+             and (select v from _tp where k = 'a_ve_tudo') like '%testemunho_remessa_item%' and (select v from _tp where k = 'a_ve_tudo') like '%vw_laboratorio_peca %' then 'PASS' else 'FAIL' end,
+       (select v from _tp where k = 'a_ve_tudo');
+
+-- C1333 — o laboratório grava a remessa e a peça só no que o recebimento permite: a escrita de uma linha dele passa pela RLS, mas mudar o que o escritório despachou (caixa, observação) é 42501;
+-- não cria, não apaga e não toca em remessa de outra concessão.
+insert into _test_results
+select 'C1333_laboratorio_grava_so_recebimento_nao_despacha',
+       case when (select v from _tp where k = 'a_upd_noop') = (select v from _tp where k = 'exp_item_a1')
+             and (select v from _tp where k = 'a_upd_caixa') = '42501' and (select v from _tp where k = 'a_upd_remessa') = '42501'
+             and (select v from _tp where k = 'a_upd_outra') = '0'
+             and (select v from _tp where k = 'a_ins_remessa') = '42501' and (select v from _tp where k = 'a_ins_item') = '42501'
+             and (select v from _tp where k = 'a_del_item') in ('0', '42501') and (select v from _tp where k = 'a_del_remessa') in ('0', '42501')
+             and (select v from _tp where k = 'a_ins_sondagem') = '42501' and (select v from _tp where k = 'a_ins_equip') = '42501' then 'PASS' else 'FAIL' end,
+       (select string_agg(k || '=' || v, ' · ' order by k) from _tp where k in ('a_upd_noop', 'a_upd_caixa', 'a_upd_remessa', 'a_upd_outra', 'a_ins_remessa', 'a_ins_item', 'a_del_item', 'a_del_remessa', 'a_ins_sondagem', 'a_ins_equip'));
+
+-- C1334 — o laboratório preenche a ficha (cria e edita rascunho, em coleta e em ensaio, na obra da concessão dele) e NÃO valida, reprova, manda repetir nem descarta; ficha já decidida não reabre nem muda; não apaga; não toca em ficha de outra obra.
+insert into _test_results
+select 'C1334_laboratorio_preenche_ficha_mas_nao_valida',
+       case when (select v from _tp where k = 'a_ficha_ins') = '1' and (select v from _tp where k = 'a_ficha_ins_outra_obra') = '42501' and (select v from _tp where k = 'a_ficha_ins_validada') = '42501'
+             and (select v from _tp where k = 'a_ficha_upd') = '1' and (select v from _tp where k = 'a_ficha_em_ensaio') = '1'
+             and (select v from _tp where k = 'a_ficha_validar') = '42501' and (select v from _tp where k = 'a_ficha_reprovar') = '42501'
+             and (select v from _tp where k = 'a_ficha_repetir') = '42501' and (select v from _tp where k = 'a_ficha_descartar') = '42501'
+             and (select v from _tp where k = 'a_ficha_final') = '0' and (select v from _tp where k = 'a_ficha_reabrir') = '0'
+             and (select v from _tp where k = 'a_ficha_outra_obra') = '0' and (select v from _tp where k = 'a_ficha_del') in ('0', '42501') then 'PASS' else 'FAIL' end,
+       (select string_agg(k || '=' || v, ' · ' order by k) from _tp where k like 'a\_ficha\_%' and k <> 'a_ficha_a2');
+
+-- C1335 — funções de permissão para o laboratório: preenche ficha, vê ficha e recebe remessa da concessão dele; NÃO vê relatório, não escreve em obra, não é gestor nem administrador, não fiscaliza usina, não aponta, não gere NC nem escreve na concessão.
+insert into _test_results
+select 'C1335_laboratorio_funcoes_de_permissao',
+       case when (select v from _tp where k = 'a_fn') = 't/t/t/f/f/f/f/f/f/f/f/f' then 'PASS' else 'FAIL' end,
+       (select v from _tp where k = 'a_fn');
+
+-- C1336 — a peça no recebimento: só código, km, sentido, faixa, camada e foto. A visão traz as peças das remessas da concessão (nada de outra concessão) e só as fotos de testemunho (a foto sim, o boletim não); arquivo da foto lê, boletim e foto de campo não, e o laboratório não envia arquivo.
+insert into _test_results
+select 'C1336_laboratorio_peca_so_o_necessario_e_foto',
+       case when (select v from _tp where k = 'a_view_peca') = (select v from _tp where k = 'exp_item_a1') and (select v from _tp where k = 'a_view_peca_a2') = '0'
+             and (select v from _tp where k = 'a_view_foto_ok') = '1' and (select v from _tp where k = 'a_view_foto_boletim') = '0'
+             and (select v from _tp where k = 'a_st_foto') = '1' and (select v from _tp where k = 'a_st_boletim') = '0' and (select v from _tp where k = 'a_st_campo') = '0'
+             and (select v from _tp where k = 'a_st_ins') = '42501'
+             and (select v from _tp where k = 'a_colunas_peca') = 'caixa,codigo_peca,codigo_testemunho,faixa,funcao_pavimento,item_id,km,material_pavimento,material_pavimento_cod,prof_ate_m,prof_de_m,projeto_id,remessa_codigo,remessa_id,sentido,sufixo' then 'PASS' else 'FAIL' end,
+       (select string_agg(k || '=' || v, ' · ' order by k) from _tp where k in ('a_view_peca', 'a_view_peca_a2', 'a_view_foto_ok', 'a_view_foto_boletim', 'a_view_foto_total', 'a_st_foto', 'a_st_boletim', 'a_st_campo', 'a_st_ins', 'a_colunas_peca'));
+
+-- C1337 — isolamento: o laboratório da concessão A2 vê só a remessa e a ficha da A2; o do cliente B vê só o que é do B e não escreve em A; o misto (laboratório em A1, operador em A2) enxerga as sondagens só de A2 e escreve só onde é operador.
+insert into _test_results
+select 'C1337_laboratorio_isolamento_entre_concessoes_e_clientes',
+       case when (select v from _tp where k = 'a2_remessa') = 'NR-LAB-20' and (select v from _tp where k = 'a2_ficha') = '1' and (select v from _tp where k = 'a2_ficha_a1') = '0' and (select v from _tp where k = 'a2_peca') = '1'
+             and (select v from _tp where k = 'b_remessa') = 'NR-LAB-B' and (select v from _tp where k = 'b_item') = '1' and (select v from _tp where k = 'b_peca') = '1'
+             and (select v from _tp where k = 'b_ficha') = (select v from _tp where k = 'exp_ficha_b') and (select v from _tp where k = 'b_ficha_a') = '0' and (select v from _tp where k = 'b_tenant') = '1' and (select v from _tp where k = 'b_upd_a') = '0'
+             and (select v from _tp where k = 'm_projetos') = '00000000-0000-0000-0000-000000000a20' and (select v from _tp where k = 'm_sond_a1') = '0' and (select v from _tp where k = 'm_sond_a2') = (select v from _tp where k = 'exp_sond_a2')
+             and (select v from _tp where k = 'm_remessa_a1') = (select v from _tp where k = 'exp_remessa_a1')
+             and (select v from _tp where k = 'm_upd_caixa_a1') = '42501' and (select v from _tp where k = 'm_upd_caixa_a2') = '1'
+             and (select v from _tp where k = 'm_fn') = 't/t' then 'PASS' else 'FAIL' end,
+       (select string_agg(k || '=' || v, ' · ' order by k) from _tp where k like 'a2\_%' or k like 'b\_%' or k like 'm\_%');
+
+-- C1338 — quem já existia não perde nada: o operador segue lendo obra, sondagem, remessa, cadastro de usuários e arquivo, e escrevendo na remessa; o administrador vê tudo; o fiscal da usina não preenche ficha, não vê ficha nem recebe remessa; o operador preenche, vê e recebe.
+insert into _test_results
+select 'C1338_laboratorio_nao_muda_o_que_os_outros_papeis_fazem',
+       case when (select v from _tp where k = 'op_remessa') = (select v from _tp where k = 'exp_remessa_a1') and (select v from _tp where k = 'op_sondagem') = (select v from _tp where k = 'exp_sond_a1')
+             and (select v from _tp where k = 'op_obra') = '1' and (select v from _tp where k = 'op_equip')::int > 1 and (select v from _tp where k = 'op_upd_item') = (select v from _tp where k = 'exp_item_a1')
+             and (select v from _tp where k = 'op_st_boletim') = '1' and (select v from _tp where k = 'op_fn') = 't/t/t'
+             and (select v from _tp where k = 'fu_fn') = 'f/f/f'
+             and (select v from _tp where k = 'ad_fn') = 't/t/t/t' and (select v from _tp where k = 'ad_sond_a2') = (select v from _tp where k = 'exp_sond_a2') then 'PASS' else 'FAIL' end,
+       (select string_agg(k || '=' || v, ' · ' order by k) from _tp where k like 'op\_%' or k like 'fu\_%' or k like 'ad\_%');
+
+-- C1339 — trava de tabela nova: toda tabela com RLS e leitura para `authenticated`, fora da lista de exceções do laboratório, tem a política restritiva `laboratorio_sem_leitura`; toda exceção existe (nome certo).
+do $$
+declare v_faltando text; v_inexistente text;
+begin
+  select string_agg(c.relname, ', ' order by c.relname) into v_faltando
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public' and c.relkind in ('r', 'p') and c.relrowsecurity
+     and (has_table_privilege('authenticated', c.oid, 'select') or has_any_column_privilege('authenticated', c.oid, 'select'))
+     and c.relname not in (select unnest(public.laboratorio_leitura_excecoes()))
+     and not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname and p.policyname = 'laboratorio_sem_leitura'
+                        and p.permissive = 'RESTRICTIVE' and p.cmd = 'SELECT');
+  select string_agg(t, ', ') into v_inexistente from unnest(public.laboratorio_leitura_excecoes()) t where to_regclass('public.' || t) is null;
+  insert into _test_results values ('C1339_laboratorio_toda_tabela_tem_trava_de_leitura',
+    case when v_faltando is null and v_inexistente is null then 'PASS' else 'FAIL' end,
+    coalesce('faltando: ' || v_faltando, 'ok') || ' · ' || coalesce('exceção inexistente: ' || v_inexistente, 'exceções ok'))
+    on conflict (caso) do update set status = excluded.status, detalhe = excluded.detalhe;
+end $$;
+
+-- C1340 — colunas de decisão da ficha (validado_por, validado_em, motivo_reprovacao): o laboratório não grava nenhuma, nem ao criar nem ao editar (42501);
+-- o preenchimento normal passa; quem escreve na obra (operador) segue gravando.
+insert into _test_results
+select 'C1340_laboratorio_nao_grava_colunas_de_decisao_da_ficha',
+       case when (select v from _tp where k = 'dc_upd_por') = '42501' and (select v from _tp where k = 'dc_upd_em') = '42501' and (select v from _tp where k = 'dc_upd_motivo') = '42501'
+             and (select v from _tp where k = 'dc_ins_por') = '42501' and (select v from _tp where k = 'dc_ins_em') = '42501' and (select v from _tp where k = 'dc_ins_motivo') = '42501'
+             and (select v from _tp where k = 'dc_normal') = '1' and (select v from _tp where k = 'dc_op_motivo') = '1' then 'PASS' else 'FAIL' end,
+       (select string_agg(k || '=' || v, ' · ' order by k) from _tp where k like 'dc\_%');
+
+-- C1341 — as duas visões do laboratório são `security_barrier` (função do chamador não vê linha antes do filtro da concessão).
+insert into _test_results
+select 'C1341_laboratorio_visoes_security_barrier',
+       case when (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+                   where n.nspname = 'public' and c.relname in ('vw_laboratorio_peca', 'vw_laboratorio_peca_foto')
+                     and 'security_barrier=true' = any (coalesce(c.reloptions, '{}'::text[]))) = 2 then 'PASS' else 'FAIL' end,
+       (select string_agg(c.relname || '=' || coalesce(c.reloptions::text, 'sem'), ' · ' order by c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+         where n.nspname = 'public' and c.relname in ('vw_laboratorio_peca', 'vw_laboratorio_peca_foto'));
 
 -- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa

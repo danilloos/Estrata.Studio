@@ -2,7 +2,7 @@ import { logger } from "@/lib/logger";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createServerClient } from "./supabase-server";
-import type { UserContext } from "./ficha/status";
+import { ehValidadorFicha, type UserContext } from "./ficha/status";
 import { ehLocalizacaoAcesso, type LocalizacaoAcesso } from "./domain/obra/localizacao";
 import { papelVeRelatorios } from "./admin/schema";
 import { classificarErroBanco } from "./db/erro";
@@ -495,6 +495,45 @@ export async function podeEscreverSondagem(sondagemId: string): Promise<boolean>
   }
   const projetoId = (data as { projeto_id?: string } | null)?.projeto_id;
   return projetoId ? podeEscreverConcessao(projetoId) : false;
+}
+
+/**
+ * Laboratório (migration 0226): receber remessa de testemunho numa CONCESSÃO. Laboratório da concessão ou quem
+ * escreve nela (escritório). Espelha `pode_receber_remessa`. Despachar remessa NÃO passa por aqui: é `podeEscreverConcessao`.
+ * Sem concessão ou com erro na RPC, nega.
+ */
+export async function podeReceberRemessa(projetoId: string): Promise<boolean> {
+  if (!projetoId) return false;
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("pode_receber_remessa", { p_projeto: projetoId });
+  if (error) {
+    logger.warn({ err: error }, "[auth.podeReceberRemessa]");
+    return false;
+  }
+  return Boolean(data);
+}
+
+/**
+ * Laboratório (0226): preencher ficha de ensaio na obra (criar e editar em rascunho, em coleta e em ensaio). Quem escreve
+ * na obra ou o laboratório da concessão da obra. Espelha `pode_preencher_ficha`. Validar é `podeValidarFicha`.
+ */
+export async function podePreencherFicha(obraId?: string | null): Promise<boolean> {
+  return podePorRpc("pode_preencher_ficha", obraId);
+}
+
+/** Laboratório (0226): ver as fichas da obra. Quem vê relatórios ou o laboratório da concessão. Espelha `pode_ver_fichas`. */
+export async function podeVerFichas(obraId?: string | null): Promise<boolean> {
+  return podePorRpc("pode_ver_fichas", obraId);
+}
+
+/**
+ * Validar, reprovar, mandar repetir ou reabrir ficha: administrador do cliente ou gestor da obra (`ehValidadorFicha`).
+ * O laboratório nunca valida. Botão e action usam esta função (SEC-5 item 4). Sem obra, nega; erro na RPC nega.
+ */
+export async function podeValidarFicha(obraId: string): Promise<boolean> {
+  if (!obraId) return false;
+  const supabase = await createServerClient();
+  return ehValidadorFicha(await resolveUserContext(supabase, "", obraId));
 }
 
 /**
