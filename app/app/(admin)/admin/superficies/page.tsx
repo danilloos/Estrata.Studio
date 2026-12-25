@@ -4,14 +4,15 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { listProjetosOptions } from "@/lib/admin/queries";
 import { lerPainelSuperficies } from "@/lib/admin/superficie/queries";
-import { autorizar, podeAdministrar } from "@/lib/auth";
+import { autorizar, podeAdministrar, podeAdministrarCliente } from "@/lib/auth";
 import { ResumoSuperficies } from "./ResumoSuperficies";
 import { SuperficiesTabela } from "./SuperficiesTabela";
 
 /**
  * `/admin/superficies` — Superfícies topográficas: leitura e descarte de arquivo com carga parada.
- * Só quem a `podeAdministrar` deixa entrar (a mesma regra das outras telas de administração) e é a mesma
- * função que mostra o botão "Descartar" e que a action confere.
+ * Só quem a `podeAdministrar` deixa entrar (a mesma regra das outras telas de administração). O botão
+ * "Descartar" segue a `podeAdministrarCliente`, a mesma função que a action confere: o banco só aceita o
+ * administrador do próprio cliente, então o administrador da plataforma vê a tela sem o botão.
  * A concessão vem de `?concessao=`; com uma só, abre direto.
  */
 export default async function SuperficiesPage({ searchParams }: { searchParams: Promise<{ concessao?: string }> }) {
@@ -28,7 +29,7 @@ export default async function SuperficiesPage({ searchParams }: { searchParams: 
     : null;
   const escolhida = pedida ?? (concessoes.length === 1 ? concessoes[0] : null);
   const corpo = escolhida
-    ? await Concessao({ projetoId: escolhida.id, nome: escolhida.nome, tenantId: ctx?.tenantId ?? null, podeDescartar: podeAdministrar(ctx) })
+    ? await Concessao({ projetoId: escolhida.id, nome: escolhida.nome, tenantId: ctx?.tenantId ?? null, podeDescartar: podeAdministrarCliente(ctx) })
     : null;
 
   return (

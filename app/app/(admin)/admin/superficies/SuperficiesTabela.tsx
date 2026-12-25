@@ -9,9 +9,14 @@ import {
   type ArquivoLinha,
   type SuperficieLinha,
 } from "@/lib/admin/superficie/schema";
+import { AvisoDescarteProvider } from "./AvisoDescarte";
 import { DescartarArquivo } from "./DescartarArquivo";
 
 const TH = "text-left px-4 py-2.5 text-app-eyebrow font-mono uppercase tracking-[0.06em] whitespace-nowrap";
+/** Títulos da tabela de arquivos: podem quebrar linha (em 1280 px a tabela cabia mal com tudo em uma linha). */
+const TH_ARQ = "text-left px-3 py-2.5 text-app-eyebrow font-mono uppercase tracking-[0.06em]";
+/** A coluna Ações fica colada à direita no computador: o botão aparece mesmo se a tabela passar da largura. */
+const FIXA = "sm:sticky sm:right-0 sm:bg-paper";
 const N = (n: number) => formatDecimal(n, 0);
 
 const STATUS_FASE: Record<SuperficieFase, StatusBadgeStatus> = {
@@ -51,7 +56,7 @@ function Arquivos({ s, podeDescartar }: { s: SuperficieLinha; podeDescartar: boo
             <thead className="max-sm:hidden">
               <tr className="text-lichen">
                 {colunas.map((h) => (
-                  <th key={h} className={TH}>
+                  <th key={h} className={h === "Ações" ? `${TH_ARQ} ${FIXA}` : TH_ARQ}>
                     {h}
                   </th>
                 ))}
@@ -70,7 +75,7 @@ function Arquivos({ s, podeDescartar }: { s: SuperficieLinha; podeDescartar: boo
 }
 
 /** Abaixo de `sm` a linha vira cartão: cada célula mostra o rótulo da coluna (`data-label`) ao lado do valor. */
-const CEL = "px-4 py-2.5 text-app-cell max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-3 max-sm:px-0 max-sm:py-1 max-sm:before:content-[attr(data-label)] max-sm:before:shrink-0 max-sm:before:text-app-label max-sm:before:text-lichen";
+const CEL = "px-3 py-2.5 text-app-cell max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-3 max-sm:px-0 max-sm:py-1 max-sm:before:content-[attr(data-label)] max-sm:before:shrink-0 max-sm:before:text-app-label max-sm:before:text-lichen";
 
 function LinhaArquivo({ a, podeDescartar }: { a: ArquivoLinha; podeDescartar: boolean }) {
   return (
@@ -90,7 +95,7 @@ function LinhaArquivo({ a, podeDescartar }: { a: ArquivoLinha; podeDescartar: bo
         {a.objetoConferidoEm ? `Conferido em ${formatTimestamp(a.objetoConferidoEm, FUSO_PADRAO)}` : "Não conferido"}
       </td>
       {podeDescartar && (
-        <td data-label="Ações" className={`${CEL} max-sm:justify-end max-sm:pt-2 max-sm:before:hidden`}>
+        <td data-label="Ações" className={`${CEL} ${FIXA} max-sm:justify-end max-sm:pt-2 max-sm:before:hidden`}>
           {a.fase !== "completo" && <DescartarArquivo arquivoId={a.id} nome={a.nome} />}
         </td>
       )}
@@ -154,14 +159,16 @@ export function SuperficiesTabela({ superficies, podeDescartar = false }: { supe
           ))}
         </table>
       </div>
-      <div className="mt-2">
-        {superficies.map((s) => (
-          <div key={s.id}>
-            {s.anulada && <FaixaAnulada s={s} />}
-            <Arquivos s={s} podeDescartar={podeDescartar} />
-          </div>
-        ))}
-      </div>
+      <AvisoDescarteProvider>
+        <div className="mt-2">
+          {superficies.map((s) => (
+            <div key={s.id}>
+              {s.anulada && <FaixaAnulada s={s} />}
+              <Arquivos s={s} podeDescartar={podeDescartar} />
+            </div>
+          ))}
+        </div>
+      </AvisoDescarteProvider>
     </section>
   );
 }

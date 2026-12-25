@@ -10,7 +10,8 @@ const m = vi.hoisted(() => ({
 
 vi.mock("@/lib/auth", () => ({
   autorizar: () => m.autorizar(),
-  podeAdministrar: (ctx: { isTenantAdmin?: boolean } | null) => Boolean(ctx?.isTenantAdmin),
+  podeAdministrar: (ctx: { isTenantAdmin?: boolean; isPlatformAdmin?: boolean } | null) => Boolean(ctx?.isTenantAdmin || ctx?.isPlatformAdmin),
+  podeAdministrarCliente: (ctx: { isTenantAdmin?: boolean } | null) => Boolean(ctx?.isTenantAdmin),
 }));
 vi.mock("@/lib/supabase-server", () => ({ createServerClient: async () => ({ rpc: m.rpc }) }));
 vi.mock("@/lib/supabase-admin", () => ({ createAdminClient: () => m.adminClient() }));
@@ -39,6 +40,13 @@ describe("descartarArquivoAction", () => {
 
   it("quem não administra é recusado antes de qualquer chamada", async () => {
     m.autorizar.mockResolvedValue({ isTenantAdmin: false, tenantId: "t" });
+    const r = await descartarArquivoAction(ARQ, JUST);
+    expect(r.ok).toBe(false);
+    expect(m.rpc).not.toHaveBeenCalled();
+  });
+
+  it("o administrador da plataforma que não administra o cliente é recusado antes de qualquer chamada", async () => {
+    m.autorizar.mockResolvedValue({ isTenantAdmin: false, isPlatformAdmin: true, tenantId: "t" });
     const r = await descartarArquivoAction(ARQ, JUST);
     expect(r.ok).toBe(false);
     expect(m.rpc).not.toHaveBeenCalled();
@@ -85,6 +93,18 @@ describe("descartarArquivoAction", () => {
     m.rpc.mockResolvedValue({ data: null, error: { code: "23514", message: msg } });
     const r = await descartarArquivoAction(ARQ, JUST);
     expect(r).toEqual({ ok: false, error: msg });
+  });
+
+  it.each([
+    ["sem SQLSTATE, só o texto de check constraint", { message: 'new row violates check constraint "x_check" (detalhe interno)' }],
+    ["SQLSTATE de referência (23503)", { code: "23503", message: "detalhe interno do banco" }],
+    ["SQLSTATE de exclusão (23P01)", { code: "23P01", message: "detalhe interno do banco" }],
+  ])("só o SQLSTATE 23514 devolve a mensagem do banco: %s cai na frase fixa", async (_n, err) => {
+    m.rpc.mockResolvedValue({ data: null, error: err });
+    const r = await descartarArquivoAction(ARQ, JUST);
+    expect(r.ok).toBe(false);
+    expect(r.error).toMatch(/Não foi possível descartar/);
+    expect(r.error).not.toMatch(/detalhe interno/);
   });
 
   it.each(["22023", "22001", "XX000", "40001", "08006"])("SQLSTATE %s cai na frase genérica e vai para o registro", async (code) => {
