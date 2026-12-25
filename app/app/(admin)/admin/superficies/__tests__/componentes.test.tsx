@@ -118,6 +118,19 @@ describe("SuperficiesTabela", () => {
       expect(detalhe.querySelector(".overflow-x-auto")).toBeNull();
     });
 
+    it("computador: a coluna Ações fica fixa à direita e os títulos quebram linha, para o botão caber em 1280 px sem rolar de lado", () => {
+      render(<SuperficiesTabela superficies={[sup({ arquivos: [arq({ id: "a-bl", fase: "blocos" })] })]} podeDescartar />);
+      const detalhe = screen.getByTestId("superficie-arquivos-s1");
+      const th = within(detalhe).getByRole("columnheader", { name: "Ações" });
+      expect(th.className).toContain("sm:sticky");
+      expect(th.className).toContain("sm:right-0");
+      const td = screen.getByTestId("descartar-a-bl").closest("td") as HTMLElement;
+      expect(td.className).toContain("sm:sticky");
+      expect(td.className).toContain("sm:right-0");
+      // Título longo ("Data do levantamento") não força a largura da coluna.
+      expect(within(detalhe).getByRole("columnheader", { name: "Data do levantamento" }).className).not.toContain("whitespace-nowrap");
+    });
+
     it("o botão Descartar tem alvo de toque de 44 px no celular", () => {
       render(<SuperficiesTabela superficies={[sup({ arquivos: [arq({ id: "a-bl", fase: "blocos" })] })]} podeDescartar />);
       expect(screen.getByTestId("descartar-a-bl").className).toContain("min-h-11");

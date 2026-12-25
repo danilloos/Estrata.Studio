@@ -355,6 +355,14 @@ export function podeAdministrar(ctx: Awaited<ReturnType<typeof autorizar>>): boo
 }
 
 /**
+ * Só o administrador do próprio cliente. Para o que o banco confere com `is_tenant_admin()` e recusa ao
+ * administrador da plataforma (ex.: descarte de arquivo de superfície): a tela não mostra o que o banco nega.
+ */
+export function podeAdministrarCliente(ctx: Awaited<ReturnType<typeof autorizar>>): boolean {
+  return Boolean(ctx?.isTenantAdmin);
+}
+
+/**
  * Resolve UserContext (is_tenant_admin, is_gestor_obra) para o state machine.
  *
  *   - `is_tenant_admin` via `is_tenant_admin()` RPC.
