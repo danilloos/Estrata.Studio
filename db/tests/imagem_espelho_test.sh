@@ -103,7 +103,7 @@ fi
 if grep -qE '^    services:' "$V"; then falha "verificacao.yml ainda declara services:"; else ok "verificacao.yml sem services: (banco sobe por docker run)"; fi
 [ "$(grep -c 'imagem-espelho.sh' "$V")" -ge 2 ] && ok "verificacao.yml usa o script nos dois jobs" || falha "verificacao.yml precisa usar imagem-espelho.sh no acesso e no roteiro"
 grep -qE 'docker (login|logout)' "$V" && falha "verificacao.yml faz login" || ok "verificacao.yml sem login"
-[ "$(awk '/^jobs:/{f=1;next} f' "$V" | grep -cE '^  [a-z_-]+:[[:space:]]*$')" = "6" ] && ok "continua com 6 jobs" || falha "número de jobs mudou"
+[ "$(awk '/^jobs:/{f=1;next} f' "$V" | grep -cE '^  [a-z_-]+:[[:space:]]*$')" = "7" ] && ok "continua com 7 jobs" || falha "número de jobs mudou"
 for n in 'Tipos e testes' 'Build' 'Suíte de acesso entre clientes' 'Serviço de login' 'Auditoria de dependências' 'Roteiro de tela'; do
   grep -qE "^    name: $n\$" "$V" && ok "job '$n' mantido" || falha "job '$n' sumiu"
 done
