@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FiltrarIcon } from "@/components/icons/acao";
 import {
   AUDITORIA_POR_PAGINA,
   listAuditoria,
@@ -138,7 +139,8 @@ export default async function AdminAuditoriaPage(
             className="px-3 py-2 rounded-input border border-data text-app-body"
           />
         </label>
-        <button type="submit" className="btn btn-outline btn-sm">
+        <button type="submit" className="btn btn-outline btn-sm inline-flex items-center gap-2 whitespace-nowrap">
+          <FiltrarIcon width={20} height={20} />
           Filtrar
         </button>
       </form>

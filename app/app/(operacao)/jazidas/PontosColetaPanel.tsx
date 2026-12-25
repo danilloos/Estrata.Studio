@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { ExcluirIcon, FecharIcon, SalvarIcon } from "@/components/icons/acao";
 import { uuid } from "@/lib/offline/queue";
 import { useRouter } from "next/navigation";
 import { avisarSeSessaoExpirada } from "@/lib/session-timeout";
@@ -386,9 +387,10 @@ export function PontosColetaPanel({
           <button
             type="submit"
             disabled={pending}
-            className="btn btn-fill btn-sm disabled:opacity-60 disabled:cursor-not-allowed"
+            className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed"
             data-testid="ponto-coleta-btn-salvar"
           >
+            <SalvarIcon width={20} height={20} />
             {pending ? "Salvando…" : "Registrar ponto"}
           </button>
         </form>
@@ -479,11 +481,11 @@ export function PontosColetaPanel({
               <button
                 type="button"
                 onClick={() => setSelectedId(null)}
-                className="text-app-label text-lichen hover:text-forest-ink"
+                className="inline-flex items-center text-app-label text-lichen hover:text-forest-ink"
                 aria-label="Fechar detalhe do ponto"
                 data-testid="ponto-coleta-fechar"
               >
-                ✕
+                <FecharIcon width={16} height={16} />
               </button>
             </div>
           </div>
@@ -639,10 +641,11 @@ function CamadasSection({ jazidaId, ponto }: { jazidaId: string; ponto: PontoCol
               <button
                 type="button"
                 onClick={() => excluir(c.id)}
-                className="text-app-label text-status-block-text hover:underline shrink-0"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap text-app-label text-status-block-text hover:underline shrink-0"
                 aria-label={`Excluir camada ${c.ordem}`}
                 data-testid={`ponto-camada-excluir-${c.ordem}`}
               >
+                <ExcluirIcon width={16} height={16} />
                 excluir
               </button>
               </SoEscrita>

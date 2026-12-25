@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { inputCls } from "@/components/ui/inputCls";
+import { ReabrirIcon } from "@/components/icons/acao";
 import { reabrirAplicacaoAction } from "@/lib/descarga/actions";
 
 /**
@@ -40,7 +41,8 @@ export function ReabrirAplicacao({ aplicacaoId }: { aplicacaoId: string }) {
   if (!aberto) {
     return (
       <button type="button" onClick={() => setAberto(true)} data-testid="reabrir-aplicacao"
-        className="min-h-[48px] px-3 rounded-md font-semibold text-app-body border border-subtle">
+        className="inline-flex items-center gap-2 min-h-[48px] px-3 rounded-md font-semibold text-app-body border border-subtle">
+        <ReabrirIcon width={20} height={20} />
         Reabrir aplicação
       </button>
     );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { SalvarIcon, TentarDeNovoIcon } from "@/components/icons/acao";
 import { useRouter } from "next/navigation";
 import { FormPanel } from "@/components/ui/FormPanel";
 import { inputCls } from "@/components/ui/inputCls";
@@ -105,7 +106,8 @@ function AvisoGps({ gps, lendo, onTentar, onSemLocalizacao, pending }: {
       <p className="text-app-label">Sem localização, o ticket sai com o selo &quot;sem localização&quot; e abre NC.</p>
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={onTentar} disabled={pending}
-          className="px-4 min-h-[48px] rounded-md bg-forest-ink text-paper font-semibold disabled:opacity-50">
+          className="inline-flex items-center gap-2 px-4 min-h-[48px] rounded-md bg-forest-ink text-paper font-semibold disabled:opacity-50">
+          <TentarDeNovoIcon width={20} height={20} />
           Tentar de novo
         </button>
         <button type="button" onClick={onSemLocalizacao} disabled={pending}
@@ -589,7 +591,8 @@ export function SaidaForm(props: SaidaFormProps) {
 
         {erro && <p role="alert" className="text-app-body text-status-block-text">{erro}</p>}
         <button type="submit" disabled={pending}
-          className="w-full min-h-[56px] bg-forest-ink text-paper rounded-md font-semibold text-app-body disabled:opacity-50">
+          className="w-full min-h-[56px] inline-flex items-center justify-center gap-2 bg-forest-ink text-paper rounded-md font-semibold text-app-body disabled:opacity-50">
+          <SalvarIcon width={20} height={20} />
           {pending ? "Gravando…" : "Registrar saída e emitir ticket"}
         </button>
       </form>

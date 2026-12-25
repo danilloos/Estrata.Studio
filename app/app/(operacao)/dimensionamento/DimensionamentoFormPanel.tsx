@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ExcluirIcon, SalvarIcon } from "@/components/icons/acao";
 import { useForm, useFieldArray } from "react-hook-form";
 import { useRouter } from "next/navigation";
 import { TrechoFields } from "@/components/trecho/TrechoFields";
@@ -305,9 +306,10 @@ export function DimensionamentoFormPanel({
                 type="button"
                 onClick={() => remove(i)}
                 disabled={fields.length <= 1}
-                className="px-3 py-2 text-app-body text-status-block-text border border-subtle rounded-md hover:bg-status-block-bg disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                className="inline-flex items-center gap-2 px-3 py-2 text-app-body text-status-block-text border border-subtle rounded-md hover:bg-status-block-bg disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                 data-testid={`dimensionamento-camada-remover-${i}`}
               >
+                <ExcluirIcon width={16} height={16} />
                 Remover
               </button>
             </div>
@@ -351,9 +353,10 @@ export function DimensionamentoFormPanel({
         <button
           type="submit"
           disabled={pending}
-          className="btn btn-fill btn-sm disabled:opacity-60 disabled:cursor-not-allowed"
+          className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed"
           data-testid="dimensionamento-btn-salvar"
         >
+          <SalvarIcon width={20} height={20} />
           {pending ? "Salvando…" : isEdit ? "Atualizar" : "Cadastrar"}
         </button>
         <button

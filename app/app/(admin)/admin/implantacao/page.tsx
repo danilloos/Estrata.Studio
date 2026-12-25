@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BaixarIcon, ExportarPlanilhaIcon } from "@/components/icons/acao";
 import { z } from "@/lib/zod";
 import { listProjetosOptions } from "@/lib/admin/queries";
 import {
@@ -259,7 +260,8 @@ function EtapaMalha({
             <Link href="/admin/implantacao/ajuda-kmz" className="underline text-forest-ink">
               Como montar o KMZ
             </Link>
-            <a href="/modelos/modelo-malha.kml" download className="underline text-forest-ink">
+            <a href="/modelos/modelo-malha.kml" download className="inline-flex items-center gap-1.5 underline text-forest-ink">
+              <BaixarIcon width={16} height={16} />
               Baixar modelo .kml
             </a>
           </div>
@@ -309,8 +311,9 @@ function EtapaMalha({
           <a
             href={`/api/malha/${concessao.id}/export`}
             download
-            className="btn btn-sm mt-3 inline-block"
+            className="btn btn-sm mt-3 inline-flex items-center gap-2"
           >
+            <ExportarPlanilhaIcon width={20} height={20} />
             Exportar planilha (.xlsx)
           </a>
           <ReimportarPlanilha projetoId={concessao.id} />

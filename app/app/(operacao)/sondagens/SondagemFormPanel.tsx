@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { SalvarIcon } from "@/components/icons/acao";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
@@ -349,7 +350,8 @@ export function SondagemFormPanel({
             </p>
           )}
           <div className="flex justify-end">
-            <button type="submit" disabled={pendente || bloqueioTipo !== null} className={clsx("btn btn-fill btn-sm disabled:opacity-60 disabled:cursor-not-allowed", ALVO_TOQUE)}>
+            <button type="submit" disabled={pendente || bloqueioTipo !== null} className={clsx("btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed", ALVO_TOQUE)}>
+              <SalvarIcon width={20} height={20} />
               {pendente ? "Salvando…" : edicao ? "Salvar alterações" : "Salvar sondagem"}
             </button>
           </div>

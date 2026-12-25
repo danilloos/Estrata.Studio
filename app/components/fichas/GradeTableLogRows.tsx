@@ -35,6 +35,7 @@ import type { Campo, LogRowColuna } from "@/lib/domain/ficha_catalogo/_types";
 import { calcularLinhasLog } from "@/lib/domain/ficha_catalogo/_helpers";
 import { avaliarNumero, limitesDaColuna } from "@/lib/domain/ficha_catalogo/_faixas";
 import { LIMITE_NAO_CONFIGURADO_ROTULO } from "@/lib/domain/limite_status";
+import { ExcluirIcon } from "@/components/icons/acao";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { MensagemFaixa } from "./NumeroInput";
 
@@ -302,9 +303,9 @@ type="button"
 onClick={() => handleRemoveRow(rowIdx)}
 aria-label={`Remover linha ${rowIdx + 1}`}
 data-testid={`grade-table-log-rows-remove-${campo.name}-${rowIdx}`}
-className="w-6 h-6 rounded text-status-block-dot hover:bg-status-block-bg font-bold leading-none"
+className="inline-flex items-center justify-center w-6 h-6 rounded text-status-block-dot hover:bg-status-block-bg font-bold leading-none"
 >
-×
+<ExcluirIcon width={16} height={16} />
 </button>
 </td>
 )}

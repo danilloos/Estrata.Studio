@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ExcluirIcon, NovoIcon, SalvarIcon } from "@/components/icons/acao";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
@@ -72,7 +73,8 @@ export function MateriaisPetreoPanel({ rows }: { rows: MaterialPetreoRow[] }) {
           Materiais pétreos{" "}
           <span className="text-lichen font-semibold text-body-sm ml-1">({rows.length} registros)</span>
         </h2>
-        <button type="button" onClick={() => setEditando("novo")} className="btn btn-fill btn-sm">
+        <button type="button" onClick={() => setEditando("novo")} className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap">
+          <NovoIcon width={20} height={20} />
           Novo material
         </button>
       </div>
@@ -243,14 +245,16 @@ function MaterialPetreoFormPanel({
       {state && !state.ok && <p className="text-app-label text-status-block-text">{state.error}</p>}
 
       <div className="flex items-center gap-3">
-        <button type="submit" disabled={pending} className="btn btn-fill btn-sm">
+        <button type="submit" disabled={pending} className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap">
+          <SalvarIcon width={20} height={20} />
           {pending ? "Salvando…" : "Salvar"}
         </button>
         <button type="button" onClick={onFechar} className="btn btn-outline btn-sm">
           Cancelar
         </button>
         {registro && (
-          <button type="button" onClick={onExcluir} disabled={pending} className="btn btn-outline btn-sm ml-auto text-status-block-text border-status-block-dot/40">
+          <button type="button" onClick={onExcluir} disabled={pending} className="btn btn-outline btn-sm ml-auto inline-flex items-center gap-2 whitespace-nowrap text-status-block-text border-status-block-dot/40">
+            <ExcluirIcon width={20} height={20} />
             Excluir
           </button>
         )}

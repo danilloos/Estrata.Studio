@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { TentarDeNovoIcon } from "@/components/icons/acao";
 import { useRouter } from "next/navigation";
 import { ErroArquivoMalha, extrairPlacemarks, lerArquivoMalha } from "@/lib/domain/malha/kml";
 import { normalizarMarcos, type ResultadoNormalizacao } from "@/lib/domain/malha/marcos";
@@ -146,9 +147,10 @@ export function ImportarMalha({
           {estado.resultado && (
             <button
               type="button"
-              className="btn btn-fill btn-sm mt-2"
+              className="btn btn-fill btn-sm mt-2 inline-flex items-center gap-2 whitespace-nowrap"
               onClick={() => void gravar(estado.resultado!)}
             >
+              <TentarDeNovoIcon width={20} height={20} />
               Tentar de novo
             </button>
           )}

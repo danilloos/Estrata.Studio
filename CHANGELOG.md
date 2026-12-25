@@ -68,6 +68,7 @@ Quem atualiza uma instalação deve ler esta página antes ([`docs/atualizacao.m
 
 ### Alterado
 
+- **Ícones nos botões de ação das telas** (só tela; sem migration). Os botões escritos direto em cada tela passam a levar o ícone da ação antes do texto: Salvar (inclusive o enviar dos formulários de cadastro), Editar, Excluir, Novo, Filtrar, Limpar filtros, Exportar planilha, Baixar, Imprimir, Copiar, Reabrir e Tentar de novo. O "×" e o "✕" de remover item (arquivo no campo de envio, componente da dosagem, corpo de prova do ensaio de campo, camada do dimensionamento, linha de log da ficha) viram o ícone de excluir. O botão de busca da barra do topo troca o "⌕" pelo ícone de busca e segue só com ícone, com o mesmo nome acessível. Textos, ordem e comportamento não mudam. Telas fora desta fatia seguem como estavam e entram numa próxima. Ação ao atualizar: nenhuma.
 - **Carga da superfície topográfica: o núcleo do comando passou para `app/lib/domain/superficie/`** (leitor do LandXML, validação dos pontos, montagem dos blocos, sequência da carga e sha256 incremental), sem Node, para a tela de carga dividir o mesmo código com o comando. O comando e as saídas não mudam; sem migration. Ação ao atualizar: nenhuma.
 
 - O endereço público (`NEXT_PUBLIC_APP_URL`) e o remetente de e-mail (`EMAIL_REMETENTE`) passaram a ser obrigatórios em produção, sem valor padrão no código. Sem o endereço, `/api/health` responde 503.
