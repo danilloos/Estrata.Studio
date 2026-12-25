@@ -118,7 +118,7 @@ if [ -z "$real" ]; then ok "nenhum endereço de banco nem identificador do Neon 
 V=.github/workflows/verificacao.yml
 acesso=$(awk '/^  acesso:/{f=1;next} f&&/^  [a-z_]+:[[:space:]]*$/{f=0} f' "$V")
 if printf '%s\n' "$acesso" | grep -q 'bash db/tests/producao_scripts_test.sh' && printf '%s\n' "$acesso" | grep -q 'bash db/tests/banco_producao_fluxo_test.sh'; then ok "os dois testes estão no job acesso"; else falha "verificacao.yml: os dois testes devem estar no job acesso"; fi
-if [ "$(awk '/^jobs:/{f=1;next} f' "$V" | grep -cE '^  [a-z_-]+:[[:space:]]*$')" = "6" ]; then ok "verificacao.yml continua com exatamente 6 jobs"; else falha "verificacao.yml mudou a quantidade de jobs"; fi
+if [ "$(awk '/^jobs:/{f=1;next} f' "$V" | grep -cE '^  [a-z_-]+:[[:space:]]*$')" = "7" ]; then ok "verificacao.yml continua com exatamente 7 jobs"; else falha "verificacao.yml mudou a quantidade de jobs"; fi
 if [ -f "$DOC" ]; then
   for nome in PRODUCAO_BANCO_URL PRODUCAO_NEON_API_KEY PRODUCAO_NEON_PROJECT_ID PRODUCAO_NEON_BRANCH_ID PRODUCAO_NEON_DATABASE; do
     if grep -q "$nome" "$DOC" && grep -q "secrets.$nome" "$F"; then ok "documentado e usado: $nome"; else falha "segredo $nome fora de sincronia entre o fluxo e $DOC"; fi

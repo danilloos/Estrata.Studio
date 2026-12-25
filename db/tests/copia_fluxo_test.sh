@@ -109,7 +109,7 @@ if printf '%s\n' "$AV" | grep -qE 'GH_TOKEN: \$\{\{ github\.token \}\}'; then ok
 # 11. Os dois testes entram no job já exigido da verificação, sem job novo.
 V=.github/workflows/verificacao.yml
 if grep -q 'bash db/tests/copia_fluxo_test.sh' "$V" && grep -q 'db/tests/copia_conferir_test.sh' "$V"; then ok "verificacao.yml roda os dois testes da cópia"; else falha "verificacao.yml não roda os dois testes da cópia"; fi
-if [ "$(awk '/^jobs:/{f=1;next} f' "$V" | grep -cE '^  [a-z_-]+:[[:space:]]*$')" = "6" ]; then ok "verificacao.yml continua com exatamente 6 jobs (os 5 exigidos e o roteiro de tela)"; else falha "verificacao.yml mudou a quantidade de jobs"; fi
+if [ "$(awk '/^jobs:/{f=1;next} f' "$V" | grep -cE '^  [a-z_-]+:[[:space:]]*$')" = "7" ]; then ok "verificacao.yml continua com exatamente 7 jobs (os 5 exigidos, o roteiro de tela e o aplicativo de campo)"; else falha "verificacao.yml mudou a quantidade de jobs"; fi
 if awk '/^  acesso:/{f=1;next} f&&/^  [a-z_]+:[[:space:]]*$/{f=0} f' "$V" | grep -q 'copia_conferir_test.sh'; then ok "os testes estão no job acesso (Suíte de acesso entre clientes)"; else falha "os testes devem estar no job acesso"; fi
 
 echo
