@@ -61,6 +61,8 @@ Quem atualiza uma instalação deve ler esta página antes ([`docs/atualizacao.m
 
 ### Alterado
 
+- **Carga da superfície topográfica: o núcleo do comando passou para `app/lib/domain/superficie/`** (leitor do LandXML, validação dos pontos, montagem dos blocos, sequência da carga e sha256 incremental), sem Node, para a tela de carga dividir o mesmo código com o comando. O comando e as saídas não mudam; sem migration. Ação ao atualizar: nenhuma.
+
 - O endereço público (`NEXT_PUBLIC_APP_URL`) e o remetente de e-mail (`EMAIL_REMETENTE`) passaram a ser obrigatórios em produção, sem valor padrão no código. Sem o endereço, `/api/health` responde 503.
 - Nome do produto e marca concentrados em `app/lib/brand.ts`.
 - **Migration `0176_ver_relatorios`** (exige aplicar no banco): "Ver relatórios" da matriz de permissões passa a valer nas telas, na exportação e no banco. Fichas de ensaio (lista, detalhe e exportação PDF/Excel), indicadores (`/qualidade`) e o quadro de não conformidades (`/nc`) ficam só para proprietário, administrador, gestor, operador e visualizador. Fiscal da usina e apontador voltam para a visão geral; a exportação responde 403. Eles continuam vendo a NC que a própria saída ou descarga abriu e a NC de que são responsáveis. O aplicativo novo funciona antes da migration (aplica a mesma regra pelo papel); a migration pode ir antes do aplicativo.

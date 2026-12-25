@@ -3,7 +3,9 @@
 //   sem --dry-run (fatia 4): hash e gzip numa passada, registra o arquivo, envia o .gz ao armazenamento, avisa o banco de que o
 //   original foi conferido (migration 0221; sem o aviso o banco não conclui), grava os blocos em lotes
 //   e conclui a fase de blocos. O relevo de 1 m (ladrilhos) vem em fatia posterior: o arquivo fica na fase `ladrilhos`.
-// Toda a lógica está aqui, com as dependências injetadas, para teste sem banco nem S3; `superficie-carga.ts` liga as reais.
+// Esta é a casca de Node (argumentos, arquivo temporário, zlib, createHash, sinais). O núcleo que a tela de carga divide com o comando
+// está em `lib/domain/superficie/`: o leitor (`fluxo.ts`), a validação e a montagem dos blocos (`validacao.ts`) e a sequência da carga
+// com o banco e o armazenamento injetados (`carga.ts`). `superficie-carga.ts` liga as dependências reais.
 //
 // Fuso: o banco aceita arquivo em fuso diferente do da superfície (migration 0215, `origem_srid`/`destino_srid`), mas o projeto
 // não tem conversão de coordenadas entre fusos UTM e este comando não inventa uma: a carga recusa fuso diferente (saída 2).
@@ -18,80 +20,16 @@ import { once } from "node:events";
 import { createGzip } from "node:zlib";
 import { LOTE_LIMITES, sridDoFuso } from "@/lib/cadastro/superficie/schema";
 import { formatDecimal } from "@/lib/domain/format";
-import { chaveDoBloco, quantizar, agruparEmBlocos, montarBloco, type Ponto } from "@/lib/domain/superficie/bloco";
+import { chaveDoBloco, quantizar } from "@/lib/domain/superficie/bloco";
+import { executarCarga, inteiro, limpo, msg, type Armazenamento, type BancoSuperficie } from "@/lib/domain/superficie/carga";
 import { BLOCO_FORMATO, BLOCO_LIMITES } from "@/lib/domain/superficie/constantes";
+import { ErroLimitePontos, lerSuperficieCompleta, type SuperficieEmMemoria } from "@/lib/domain/superficie/fluxo";
 import { partirEmLotes } from "@/lib/domain/superficie/lotes";
-import { ErroLimitePontos, lerSuperficieCompleta, type SuperficieEmMemoria } from "./superficie-fluxo";
+import { AcumuladorDePontos, FAIXA_UTM, foraDaFaixaUtm, foraDoBloco, montarBlocosDoArquivo } from "@/lib/domain/superficie/validacao";
 
-export interface ItemBloco {
-  bn: number;
-  be: number;
-  parte: number;
-  sha256: string;
-  /** Bytes do bloco em base64. */
-  dados: string;
-}
-export interface ParametrosRegistrar {
-  superficieId: string;
-  nome: string;
-  sha256Original: string;
-  tamanhoOriginal: number;
-  sha256Comprimido: string;
-  tamanhoComprimido: number;
-  chaveS3: string;
-  pontosEsperados: number;
-  fuso: number;
-  hemisferio: "S" | "N";
-  datumVertical: string;
-  /** Data do levantamento (AAAA-MM-DD): a leitura escolhe, entre medidas no mesmo lugar, a do levantamento mais recente. */
-  dtLevantamento: string;
-  resumo: Record<string, unknown>;
-}
-export interface RetornoRegistrar {
-  arquivoId: string;
-  situacao: "novo" | "retomada" | "ja_completo";
-  fase: string;
-  lotesBlocosOk: number;
-}
-export interface RetornoLote {
-  reenvio: boolean;
-  lotesBlocosOk: number;
-}
-export interface RetornoConcluir {
-  fase: string;
-  blocosGravados: number;
-  pontosGravados: number;
-  bytesBlocos: number;
-}
-/** O banco, já agindo em nome do administrador de `--admin`. Cada chamada é uma transação. */
-export interface BancoSuperficie {
-  /** Dados da superfície que o script precisa antes de registrar; `null` se não existe ou o administrador não a enxerga. */
-  contexto(superficieId: string): Promise<{ tenantId: string; srid: number; datumVertical: string; tipo: string } | null>;
-  registrar(p: ParametrosRegistrar): Promise<RetornoRegistrar>;
-  /**
-   * Avisa o banco (migration 0221) de que o original comprimido foi conferido no armazenamento: tamanho e resumo sha256 (hex) do objeto medido no HEAD.
-   * O banco compara com o registro do arquivo e só então carimba; sem o carimbo `concluir` é recusado. É um aviso do comando, não uma prova.
-   */
-  confirmarObjeto(arquivoId: string, tamanho: number, sha256Comprimido: string): Promise<void>;
-  gravarLote(arquivoId: string, lote: number, itens: ItemBloco[]): Promise<RetornoLote>;
-  concluir(arquivoId: string, resumo: Record<string, unknown>): Promise<RetornoConcluir>;
-  /** Resumo (sha256 em hex) e tamanho do gzip que o banco guardou ao registrar o arquivo; lidos na transação do administrador. */
-  arquivoGuardado(arquivoId: string): Promise<{ sha256Comprimido: string | null; tamanhoComprimido: number | null; dtLevantamento?: string | null; ladrilhosGravados: number } | null>;
-  /** Tamanho total (com TOAST e índices) das tabelas de bloco e ladrilho, medido com a conexão do dono. */
-  medirTamanho(): Promise<{ totalBytes: number; ladrilhos: number; bytesLadrilhos: number }>;
-  fechar(): Promise<void>;
-}
-/** O que o HEAD devolve de um objeto: tamanho e resumo sha256 em base64 (`null` se o armazenamento não devolveu o resumo). */
-export interface ObjetoArmazenado {
-  tamanho: number;
-  sha256Base64: string | null;
-}
-export interface Armazenamento {
-  /** HEAD com o resumo pedido; `null` se o objeto não existe. */
-  cabecalho(chave: string): Promise<ObjetoArmazenado | null>;
-  /** Envia o arquivo como objeto privado, na chave dada, com o resumo sha256 (base64) do corpo e sem sobrescrever objeto existente. */
-  enviar(chave: string, caminho: string, sha256Base64: string): Promise<void>;
-}
+// Os tipos do banco e do armazenamento moraram aqui; o banco real e o armazenamento real ainda os importam daqui.
+export type { Armazenamento, BancoSuperficie, ItemBloco, ObjetoArmazenado, ParametrosRegistrar, RetornoConcluir, RetornoLote, RetornoRegistrar } from "@/lib/domain/superficie/carga";
+export { FAIXA_UTM };
 
 export interface Dependencias {
   abrirFluxo(caminho: string): AsyncIterable<string | Uint8Array>;
@@ -130,9 +68,6 @@ export interface Argumentos {
  * a leitura abortar cedo, antes de montar os blocos, em vez de gastar memória num arquivo que o banco recusaria.
  */
 export const MAX_PONTOS_PADRAO = 5_000_000;
-
-// Texto que vem do usuário ou do arquivo (nome, opção, valor, mensagem de erro) vai ao terminal sem caractere de controle (C0, DEL, C1, ESC).
-const limpo = (s: string) => s.replace(/[\u0000-\u001f\u007f-\u009f]/g, "");
 
 // `--projeto` e `--justificativa` são aceitas e ignoradas: as funções de arquivo e de lote não pedem projeto nem justificativa.
 const OPCOES = new Set(["projeto", "superficie", "admin", "justificativa", "arquivo", "datum", "fuso", "hemisferio", "fuso-destino", "hemisferio-destino", "dt-levantamento", "max-pontos", "dry-run", "concluir-sem-relevo"]);
@@ -218,28 +153,7 @@ export function lerArgumentos(argv: string[]): { ok: true; args: Argumentos } | 
 const LADRILHO_M = 128;
 /** Face cuja caixa passa disto em ladrilhos (12,8 km de lado) não é percorrida no `--dry-run`: é contada à parte. */
 const MAX_LADRILHOS_POR_FACE = 10_000;
-const INT32_MAX = 2147483647;
 const MAX_LOTE_ID = BLOCO_LIMITES.indiceMax + 1;
-
-/**
- * Faixa de coordenada (metros) que a leitura do banco aceita (migration 0218, `superficie_cota_no_ponto`): leste de 100 000 a 900 000;
- * norte de 6 000 000 a 10 000 000 no hemisfério sul (SIRGAS 2000, 31978 a 31985) e de 0 a 1 200 000 no norte. Ponto fora dela
- * seria gravado e travado, e nunca lido: a carga recusa antes de gravar (saída 3). Fica aqui (e não em `lib/`) porque só o comando a usa.
- */
-export const FAIXA_UTM = {
-  leste: { min: 100_000, max: 900_000 },
-  norte: { S: { min: 6_000_000, max: 10_000_000 }, N: { min: 0, max: 1_200_000 } },
-} as const;
-
-/** `n` e `e` em 0,1 mm (já quantizados). */
-const foraDaFaixaUtm = (n: number, e: number, hemisferio: "S" | "N") => {
-  const faixa = FAIXA_UTM.norte[hemisferio];
-  return e < FAIXA_UTM.leste.min * 10000 || e > FAIXA_UTM.leste.max * 10000 || n < faixa.min * 10000 || n > faixa.max * 10000;
-};
-
-/** Ponto que o bloco não guarda (fora de 0..200 000 blocos, ou cota fora de int32 em 0,1 mm): inválido (desenho C.15). */
-const foraDoBloco = (n: number, e: number, z: number, bn: number, be: number) =>
-  n < 0 || e < 0 || bn > BLOCO_LIMITES.indiceMax || be > BLOCO_LIMITES.indiceMax || Math.abs(z) > INT32_MAX;
 
 interface Repeticao {
   grupos: number;
@@ -335,9 +249,7 @@ function medirSuperficie(s: SuperficieEmMemoria, med: Medida, hemisferio: "S" | 
 // Relatório
 // ---------------------------------------------------------------------------
 
-const inteiro = (x: number) => formatDecimal(x, 0);
 const nomeSemCaminho = (caminho: string) => limpo(caminho.split(/[\\/]/).pop() || caminho);
-const msg = (e: unknown) => limpo(e instanceof Error ? e.message : String(e));
 const MB = 1024 * 1024;
 
 function relatorio(args: Argumentos, tamanho: { bytes: number; sha256: string; segundos: number }, c: Awaited<ReturnType<typeof lerSuperficieCompleta>>, med: Medida): string[] {
@@ -418,63 +330,10 @@ export async function executar(argv: string[], deps: Dependencias): Promise<numb
 }
 
 // ---------------------------------------------------------------------------
-// Carga (sem --dry-run)
+// Carga (sem --dry-run): a casca de Node. A sequência com o banco e o armazenamento é `executarCarga` (lib/domain/superficie/carga.ts).
 // ---------------------------------------------------------------------------
 
-const TETO_BYTES = 2147483648; // 2 GiB (desenho B.4); o alerta antes do envio e o código 4 depois são do script, o banco não impõe teto
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const ESPERAS_MS = [1000, 4000, 16000]; // até 3 repetições, espera crescente
-const ESTADO_BLOCOS = "ESTADO: blocos gravados; arquivo ainda não visível (falta o relevo).";
-const ESTADO_COMPLETO = "ESTADO: completo.";
-const ESTADO_SEM_RELEVO = "ESTADO: completo (sem relevo).";
-// Erro HTTP do armazenamento que manda repetir: 429 e 5xx (o adaptador S3 sobe com `code` "HTTP_<status>").
-const HTTP_REPETIR = /^HTTP_(429|5\d\d)$/;
-// Erro de rede (postgres.js e Node) e os dois SQLSTATE que mandam repetir: 40001 (serialização) e 57014 (cancelado por tempo).
-const REPETIR = new Set([
-  "40001", "57014", "ECONNRESET", "ECONNREFUSED", "ETIMEDOUT", "EPIPE", "ENOTFOUND", "EAI_AGAIN", "UND_ERR_SOCKET", "UND_ERR_CONNECT_TIMEOUT",
-  "CONNECTION_CLOSED", "CONNECTION_DESTROYED", "CONNECTION_ENDED", "CONNECT_TIMEOUT",
-]);
-
-type ComCodigo = { code?: unknown; cause?: { code?: unknown } };
-const codigoDe = (e: unknown): string | undefined => {
-  const c = e as ComCodigo;
-  const v = c?.code ?? c?.cause?.code;
-  return typeof v === "string" ? v : undefined;
-};
-
-/** Repete a MESMA chamada (mesmos bytes) em erro de rede, 40001, 57014 ou HTTP 429/5xx do armazenamento; qualquer outro erro sobe na hora. `tambem`: SQLSTATE a repetir só nesta chamada. */
-async function comTentativas<T>(f: () => Promise<T>, deps: Dependencias, tambem: string[] = []): Promise<T> {
-  const esperar = deps.esperar ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
-  for (let i = 0; ; i++) {
-    try {
-      return await f();
-    } catch (e) {
-      const c = codigoDe(e);
-      if (i >= ESPERAS_MS.length || !c || !(REPETIR.has(c) || HTTP_REPETIR.test(c) || tambem.includes(c))) throw e;
-      await esperar(ESPERAS_MS[i]);
-    }
-  }
-}
-
-/** Texto para o terminal: SQLSTATE e mensagem do banco, mais a explicação de duas recusas que têm saída conhecida. */
-function falhaDoBanco(e: unknown, etapa: "registrar" | "lote" | "confirmar" | "concluir"): string {
-  const c = codigoDe(e);
-  let t = `Falha no banco${c ? ` (SQLSTATE ${c})` : ""}: ${msg(e)}`;
-  if (c === "23514" && etapa === "registrar") t += "\nSe a recusa for de teto de pontos, só o administrador da plataforma muda o teto do cliente (superficie_limite_definir). Nada foi enviado.";
-  if (c === "42501" && etapa === "lote") t += "\nSó o usuário que abriu o arquivo envia os lotes dele: na retomada use o mesmo --admin do primeiro envio.";
-  if (c === "42501" && etapa === "confirmar") t += "\nSó o usuário que abriu o arquivo confirma o original dele: na retomada use o mesmo --admin do primeiro envio. Nenhum lote foi gravado nesta rodada.";
-  if (c === "23514" && etapa === "confirmar") t += "\nO objeto no armazenamento não bate com o que o banco guarda do arquivo. Não sobrescreva; fale com o responsável pelo banco. Nenhum lote foi gravado nesta rodada.";
-  return t;
-}
-
-/** Compara o que o HEAD devolveu com o esperado (tamanho e resumo); devolve o problema em texto, ou null se confere. */
-function problemaDoObjeto(o: ObjetoArmazenado | null, esperado: { tamanho: number; sha256Base64: string }): string | null {
-  if (!o) return "o objeto não existe no armazenamento";
-  if (o.tamanho !== esperado.tamanho) return `o objeto tem tamanho ${o.tamanho} e o esperado é ${esperado.tamanho}`;
-  if (o.sha256Base64 === null) return "o armazenamento não devolveu o resumo do objeto (x-amz-checksum-sha256): não dá para conferir o conteúdo";
-  if (o.sha256Base64 !== esperado.sha256Base64) return "o resumo sha256 do objeto é diferente do esperado (conteúdo diferente)";
-  return null;
-}
 
 async function carregar(args: Argumentos, deps: Dependencias): Promise<number> {
   const faltam: string[] = [];
@@ -514,7 +373,6 @@ async function carregar(args: Argumentos, deps: Dependencias): Promise<number> {
 
   const nome = nomeSemCaminho(args.arquivo);
   const pasta = await mkdtemp(join(tmpdir(), "superficie-"));
-  let banco: BancoSuperficie | null = null;
   // Ctrl+C (SIGINT, 130) e kill (SIGTERM, 143): apaga a pasta temporária e sai; o `finally` abaixo não roda quando o processo sai aqui.
   const sair = deps.sair ?? ((c: number) => process.exit(c));
   const aoSinal = (codigo: number) => () => {
@@ -560,30 +418,11 @@ async function carregar(args: Argumentos, deps: Dependencias): Promise<number> {
       }
     }
 
-    // 2. Pontos de todas as <Surface> do arquivo juntos: o bloco (bn, be) é único por arquivo, então não pode sair um por <Surface>.
-    // Ficam em vetor tipado (24 bytes por ponto), não em objetos: só um bloco de cada vez vira objeto, na montagem.
-    let xyz = new Float64Array(3 * 4096);
-    let nPontos = 0;
-    let invalidosFaixa = 0;
+    // 2. Pontos de todas as <Surface> do arquivo juntos, validados (faixa do bloco e do fuso) e guardados em vetor tipado.
+    const pontos = new AcumuladorDePontos(origem.hemisferio);
     let contagens: Awaited<ReturnType<typeof lerSuperficieCompleta>>;
     try {
-      contagens = await lerSuperficieCompleta(observar(deps.abrirFluxo(args.arquivo)), (s) => {
-        for (let i = 0; i < s.pontos.length; i += 3) {
-          const n = quantizar(s.pontos[i]);
-          const e = quantizar(s.pontos[i + 1]);
-          const z = quantizar(s.pontos[i + 2]);
-          const { bn, be } = chaveDoBloco(n, e);
-          if (foraDoBloco(n, e, z, bn, be) || foraDaFaixaUtm(n, e, origem.hemisferio)) invalidosFaixa++;
-          else {
-            if (3 * nPontos + 3 > xyz.length) {
-              const maior = new Float64Array(Math.ceil((xyz.length * 1.5) / 3) * 3);
-              maior.set(xyz);
-              xyz = maior;
-            }
-            xyz.set(s.pontos.subarray(i, i + 3), 3 * nPontos++);
-          }
-        }
-      }, { maxPontos: args.maxPontos ?? MAX_PONTOS_PADRAO });
+      contagens = await lerSuperficieCompleta(observar(deps.abrirFluxo(args.arquivo)), (s) => pontos.adicionar(s.pontos), { maxPontos: args.maxPontos ?? MAX_PONTOS_PADRAO });
       gz.end();
       await gzFim;
     } catch (e) {
@@ -603,7 +442,7 @@ async function carregar(args: Argumentos, deps: Dependencias): Promise<number> {
       deps.erro(`Não foi possível ler o arquivo (${limpo(args.arquivo)}): ${msg(e)}`);
       return 1;
     }
-    const invalidos = contagens.pontosInvalidos + invalidosFaixa;
+    const invalidos = contagens.pontosInvalidos + pontos.invalidosFaixa;
     if (invalidos > 0) {
       deps.erro(
         `${inteiro(invalidos)} ponto(s) inválido(s) (não numérico, fora dos blocos 0 a ${inteiro(BLOCO_LIMITES.indiceMax)}, cota fora de 214 km ou fora da faixa de coordenadas do fuso ${origem.fuso} ${origem.hemisferio}: ` +
@@ -611,7 +450,7 @@ async function carregar(args: Argumentos, deps: Dependencias): Promise<number> {
       );
       return 3;
     }
-    if (nPontos === 0) {
+    if (pontos.n === 0) {
       deps.erro(`O arquivo ${nome} não tem nenhum ponto <P>: nada foi gravado.`);
       return 1;
     }
@@ -619,259 +458,44 @@ async function carregar(args: Argumentos, deps: Dependencias): Promise<number> {
     const sha256Comprimido = hGz.digest("hex");
 
     // 5 (preparo). Blocos na ordem (bn, be, parte), com os bytes e o hash de cada um, e os lotes de envio.
-    // Ordena os índices por bloco (empate: ordem do arquivo, como a ordenação estável do codec) e entrega cada bloco ao codec sozinho.
-    const chaves = new Float64Array(nPontos);
-    for (let i = 0; i < nPontos; i++) {
-      const { bn, be } = chaveDoBloco(quantizar(xyz[3 * i]), quantizar(xyz[3 * i + 1]));
-      chaves[i] = bn * (BLOCO_LIMITES.indiceMax + 1) + be;
-    }
-    const ordem = new Uint32Array(nPontos).map((_, i) => i);
-    ordem.sort((a, b) => chaves[a] - chaves[b] || a - b);
-    const blocos: { bn: number; be: number; parte: number; dados: Uint8Array; sha256: string }[] = [];
-    for (let i = 0; i < nPontos; ) {
-      let j = i;
-      const grupo: Ponto[] = [];
-      while (j < nPontos && chaves[ordem[j]] === chaves[ordem[i]]) {
-        const k = 3 * ordem[j++];
-        grupo.push({ norte: xyz[k], leste: xyz[k + 1], cota: xyz[k + 2] });
-      }
-      for (const b of agruparEmBlocos(grupo)) {
-        const dados = montarBloco(b.pontos);
-        blocos.push({ bn: b.bn, be: b.be, parte: b.parte, dados, sha256: createHash("sha256").update(dados).digest("hex") });
-      }
-      i = j;
-    }
+    const blocos = montarBlocosDoArquivo(pontos.xyz, pontos.n, (d) => createHash("sha256").update(d).digest("hex"));
     const lotes = partirEmLotes(blocos.map((b) => b.dados.length), LOTE_LIMITES);
-    const bytesBlocos = blocos.reduce((s, b) => s + b.dados.length, 0);
 
-    try {
-      banco = await deps.abrirBanco(deps.urlBanco, admin);
-    } catch (e) {
-      deps.erro(`Não foi possível abrir o banco: ${msg(e)}`);
-      return 1;
-    }
-    const ctx = await banco.contexto(superficie).catch((e) => {
-      deps.erro(falhaDoBanco(e, "registrar"));
-      return undefined;
-    });
-    if (ctx === undefined) return 1;
-    if (ctx === null) {
-      deps.erro("Superfície não encontrada, ou o --admin informado não a enxerga (não é administrador do cliente dela).");
-      return 1;
-    }
-    // Só o terreno primitivo pode ser concluído sem o relevo: nos outros tipos o relevo não poderia ser gerado depois sem mudar o banco.
-    if (args.concluirSemRelevo && ctx.tipo !== "primitivo") {
-      deps.erro(`--concluir-sem-relevo só vale para superfície de terreno primitivo, e esta é de tipo ${limpo(ctx.tipo)}: nada foi gravado. Carregue sem a opção.`);
-      return 2;
-    }
-    if (ctx.srid !== sridDoFuso(origem.fuso, origem.hemisferio)) {
-      deps.erro(`O arquivo está no fuso ${origem.fuso} ${origem.hemisferio} e a superfície no SRID ${ctx.srid}. Esta versão não faz a conversão entre fusos UTM: nada foi gravado.`);
-      return 2;
-    }
-    const chave = `superficies/${ctx.tenantId}/${superficie}/${sha256Original}.xml.gz`;
-
-    // 3. Registro.
-    let reg: RetornoRegistrar;
-    try {
-      reg = await comTentativas(
-        () =>
-          banco!.registrar({
-            superficieId: superficie,
-            nome,
-            sha256Original,
-            tamanhoOriginal: bytesOriginal,
-            sha256Comprimido,
-            tamanhoComprimido: bytesGz,
-            chaveS3: chave,
-            pontosEsperados: nPontos,
-            fuso: origem.fuso,
-            hemisferio: origem.hemisferio,
-            datumVertical,
-            dtLevantamento,
-            resumo: { versao_codificador: BLOCO_FORMATO.versao, superficies: contagens.superficies, faces_validas: contagens.facesValidas },
-          }),
-        deps,
-        ["23505"], // corrida entre dois comandos: o banco aceitou o outro; pedir de novo devolve a retomada
-      );
-    } catch (e) {
-      deps.erro(falhaDoBanco(e, "registrar"));
-      return 1;
-    }
-    // O objeto esperado no armazenamento: o gzip de agora e, na retomada, o que o banco guardou ao registrar. Se o gzip gerado agora
-    // difere do guardado (outra versão do zlib), vale o do banco: o objeto já enviado é usado e NUNCA regravado.
-    let esperado = { tamanho: bytesGz, sha256Base64: Buffer.from(sha256Comprimido, "hex").toString("base64") };
-    let gzipDifere = false;
-    let ladrilhosGravados = 0;
-    if (reg.situacao !== "novo") {
-      try {
-        const g = await comTentativas(() => banco!.arquivoGuardado(reg.arquivoId), deps);
-        ladrilhosGravados = g?.ladrilhosGravados ?? 0;
-        // A data do levantamento gravada na primeira vez não muda nunca e decide qual medida vale na leitura: data diferente é erro de digitação.
-        if (g?.dtLevantamento && g.dtLevantamento !== dtLevantamento) {
-          deps.erro(`O banco guarda este arquivo com a data de levantamento ${g.dtLevantamento} e o comando recebeu ${dtLevantamento} (--dt-levantamento). A data gravada não muda; nada foi alterado. Rode de novo com --dt-levantamento ${g.dtLevantamento}.`);
-          return 2;
-        }
-        if (g?.sha256Comprimido && g.tamanhoComprimido && (g.sha256Comprimido.toLowerCase() !== sha256Comprimido || g.tamanhoComprimido !== bytesGz)) {
-          gzipDifere = true;
-          esperado = { tamanho: g.tamanhoComprimido, sha256Base64: Buffer.from(g.sha256Comprimido, "hex").toString("base64") };
-          deps.saida("O gzip gerado agora difere do que o banco guardou na primeira vez: o objeto já guardado será conferido e usado, sem regravar.");
-        }
-      } catch (e) {
-        deps.erro(falhaDoBanco(e, "registrar"));
-        return 1;
-      }
-    }
-    if (args.concluirSemRelevo && reg.fase === "ladrilhos" && ladrilhosGravados > 0) {
-      deps.erro(`O arquivo ${nome} já tem ${inteiro(ladrilhosGravados)} ladrilhos gravados: --concluir-sem-relevo não se aplica. Nada foi apagado nem concluído.`);
-      return 1;
-    }
-    // Sem mexer no armazenamento além de HEAD (e PUT só quando o objeto não existe): objeto existente divergente é recusado, nunca sobrescrito.
-    const objetoExistente = async () => {
-      try {
-        const o = await comTentativas(() => armazenamento.cabecalho(chave), deps);
-        return { o, erro: null as string | null };
-      } catch (e) {
-        return { o: null, erro: `Falha no armazenamento: ${msg(e)}` };
-      }
-    };
-
-    if (reg.situacao === "ja_completo") {
-      const { o, erro } = await objetoExistente();
-      const problema = erro ?? problemaDoObjeto(o, esperado);
-      if (problema) {
-        deps.erro(`O banco já tem o arquivo ${nome} completo, mas o original no armazenamento não confere (${chave}): ${problema}.`);
-        return 1;
-      }
-      deps.saida(`Arquivo ${nome} já carregado (hash ${sha256Original}): nada enviado; o original no armazenamento confere (tamanho e resumo).`);
-      deps.saida(ESTADO_COMPLETO);
-      return 0;
-    }
-    deps.saida(`Arquivo ${nome}: ${reg.situacao === "novo" ? "registrado" : "retomada"}, ${inteiro(nPontos)} pontos, ${inteiro(blocos.length)} blocos em ${inteiro(lotes.length)} lotes.`);
-    // Alerta (não para a carga): o total já no banco mais os bytes de bloco deste arquivo passariam de 2 GiB.
-    try {
-      const antes = await comTentativas(() => banco!.medirTamanho(), deps);
-      if (antes.totalBytes + bytesBlocos > TETO_BYTES) {
-        deps.saida(`Alerta: o banco já tem ${formatDecimal(antes.totalBytes / MB, 2)} MB e este arquivo soma ${formatDecimal(bytesBlocos / MB, 2)} MB de blocos: o total passa do teto de 2 GiB. A carga segue; o comando para no fim se o teto passar.`);
-      }
-    } catch (e) {
-      deps.saida(`Alerta do teto de 2 GiB não calculado: ${msg(e)}`);
-    }
-
-    // 4. Armazenamento: objeto existente é conferido (tamanho e resumo) e usado; ausente é enviado com o resumo e conferido de novo.
-    {
-      const { o, erro } = await objetoExistente();
-      if (erro) {
-        deps.erro(erro);
-        return 1;
-      }
-      if (o) {
-        const problema = problemaDoObjeto(o, esperado);
-        if (problema) {
-          deps.erro(`O objeto ${chave} já existe no armazenamento e não confere: ${problema}. Não foi sobrescrito e nenhum bloco foi gravado.`);
-          return 1;
-        }
-      } else {
-        if (gzipDifere) {
-          deps.erro(`O objeto ${chave} sumiu do armazenamento e o gzip gerado agora difere do que o banco guardou: não envio um objeto que o banco não reconheceria. Nada foi gravado.`);
-          return 1;
-        }
-        try {
-          await comTentativas(() => armazenamento.enviar(chave, gzCaminho, esperado.sha256Base64), deps);
-        } catch (e) {
-          deps.erro(`Falha no armazenamento: ${msg(e)}`);
-          return 1;
-        }
-        const { o: depois, erro: erroDepois } = await objetoExistente();
-        if (erroDepois) {
-          deps.erro(erroDepois);
-          return 1;
-        }
-        const problema = problemaDoObjeto(depois, esperado);
-        if (problema) {
-          deps.erro(`O objeto ${chave} ficou diferente do enviado: ${problema}. Parei antes de gravar blocos.`);
-          return 5;
-        }
-      }
-    }
-
-    // 4b. Aviso ao banco (0221): o original acabou de ser conferido (tamanho e resumo iguais ao `esperado`, que é o que o registro do arquivo guarda). Sem o carimbo o banco recusa `concluir`.
-    // Vale também na retomada e com --concluir-sem-relevo; repetir é permitido. Falha aqui para antes de qualquer lote: 23514 (o banco discorda do objeto) sai com 5, o resto com 1.
-    try {
-      await comTentativas(() => banco!.confirmarObjeto(reg.arquivoId, esperado.tamanho, Buffer.from(esperado.sha256Base64, "base64").toString("hex")), deps);
-    } catch (e) {
-      deps.erro(falhaDoBanco(e, "confirmar"));
-      return codigoDe(e) === "23514" ? 5 : 1;
-    }
-
-    // 5 e 6. Lotes a partir do contador do banco (retomada), cada um numa transação, e fim da fase de blocos.
-    if (reg.fase === "blocos") {
-      if (reg.lotesBlocosOk > lotes.length) {
-        deps.erro(`O banco já tem ${reg.lotesBlocosOk} lotes deste arquivo e o comando gera ${lotes.length}: o codificador mudou? Abra uma superfície nova.`);
-        return 1;
-      }
-      if (reg.lotesBlocosOk > 0) deps.saida(`Retomando no lote ${reg.lotesBlocosOk} de ${lotes.length}.`);
-      try {
-        for (let n = reg.lotesBlocosOk; n < lotes.length; n++) {
-          const itens = blocos.slice(lotes[n].de, lotes[n].ate).map((b) => ({ bn: b.bn, be: b.be, parte: b.parte, sha256: b.sha256, dados: Buffer.from(b.dados).toString("base64") }));
-          await comTentativas(() => banco!.gravarLote(reg.arquivoId, n, itens), deps);
-          if ((n + 1) % 100 === 0) deps.saida(`  ${inteiro(n + 1)} de ${inteiro(lotes.length)} lotes`);
-        }
-      } catch (e) {
-        deps.erro(falhaDoBanco(e, "lote"));
-        deps.erro("Rode o mesmo comando de novo para continuar do último lote gravado.");
-        return 1;
-      }
-      try {
-        await comTentativas(() => banco!.concluir(reg.arquivoId, {}), deps);
-      } catch (e) {
-        deps.erro(falhaDoBanco(e, "concluir"));
-        return 1;
-      }
-    } else {
-      deps.saida(`Nada a enviar: blocos já concluídos (fase ${reg.fase}).`);
-    }
-    // Opção do dono: fecha o arquivo com zero ladrilhos (já passou pela conferência do armazenamento acima).
-    if (args.concluirSemRelevo) {
-      try {
-        await comTentativas(() => banco!.concluir(reg.arquivoId, { ladrilhos_esperados: 0, sem_relevo: true }), deps);
-      } catch (e) {
-        deps.erro(falhaDoBanco(e, "concluir"));
-        return 1;
-      }
-    }
-
-    // 9. Medida e código 4. Tudo já está gravado: se a medida falhar, avisa e segue com o código que a carga merece (0).
-    let medida: Awaited<ReturnType<BancoSuperficie["medirTamanho"]>> | null = null;
-    try {
-      medida = await comTentativas(() => banco!.medirTamanho(), deps);
-    } catch (e) {
-      deps.saida(`Aviso: os blocos estão gravados, mas a medida do tamanho no banco falhou (${msg(e)}); o teto de 2 GiB não foi conferido.`);
-    }
-    if (medida) {
-      deps.saida(
-        `arquivo ${nome}: ${inteiro(nPontos)} pontos, ${inteiro(blocos.length)} blocos, ${formatDecimal(bytesBlocos / MB, 2)} MB de blocos, ${inteiro(medida.ladrilhos)} ladrilhos, ` +
-          `${formatDecimal(medida.bytesLadrilhos / MB, 2)} MB de ladrilhos; total no banco ${formatDecimal(medida.totalBytes / MB, 2)} MB, ${formatDecimal((100 * medida.totalBytes) / TETO_BYTES, 1)}% do teto de 2 GiB`,
-      );
-    }
-    if (args.concluirSemRelevo) {
-      deps.saida("Arquivo concluído sem relevo: o leitor já enxerga a cota e a seção, mas não há relevo de 1 m. O relevo vai precisar de um passo próprio mais tarde.");
-      deps.saida(ESTADO_SEM_RELEVO);
-    } else {
-      deps.saida("Blocos gravados. O arquivo fica na fase ladrilhos: o relevo de 1 m vem em fatia posterior, e até lá leitor nenhum enxerga este arquivo (só o administrador).");
-      deps.saida(ESTADO_BLOCOS);
-    } // última linha da saída (a mensagem do código 4 vai para o canal de erro)
-    if (medida && medida.totalBytes > TETO_BYTES) {
-      deps.erro("Teto de 2 GiB passou. Confirme com o dono antes do próximo arquivo.");
-      return 4;
-    }
-    return 0;
+    // Registro, original no armazenamento, lotes e conclusão: a sequência é a mesma da tela, com o banco aberto só aqui.
+    return await executarCarga(
+      {
+        superficie,
+        nome,
+        datumVertical,
+        origem,
+        dtLevantamento,
+        concluirSemRelevo: args.concluirSemRelevo,
+        sridEsperado: sridDoFuso(origem.fuso, origem.hemisferio),
+        sha256Original,
+        bytesOriginal,
+        sha256Comprimido,
+        bytesComprimido: bytesGz,
+        original: { caminho: gzCaminho },
+        pontosEsperados: pontos.n,
+        superficies: contagens.superficies,
+        facesValidas: contagens.facesValidas,
+        blocos,
+        lotes,
+      },
+      {
+        abrirBanco: () => deps.abrirBanco!(deps.urlBanco!, admin),
+        armazenamento,
+        esperar: deps.esperar ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms))),
+        saida: (m) => deps.saida(m),
+        erro: (m) => deps.erro(m),
+      },
+    );
   } catch (e) {
     deps.erro(`Falha inesperada: ${msg(e)}`);
     return 1;
   } finally {
     process.off("SIGINT", aoSigint);
     process.off("SIGTERM", aoSigterm);
-    await banco?.fechar().catch(() => {});
     await rm(pasta, { recursive: true, force: true });
   }
 }

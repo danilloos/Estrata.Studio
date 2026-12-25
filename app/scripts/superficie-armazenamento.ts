@@ -20,6 +20,18 @@ export function abrirArmazenamentoS3(env: NodeJS.ProcessEnv = process.env): Arma
   if (!endpoint || !bucket || !accessKeyId || !secretAccessKey) throw new Error("faltam STORAGE_S3_ENDPOINT, STORAGE_S3_BUCKET, STORAGE_S3_ACCESS_KEY_ID ou STORAGE_S3_SECRET_ACCESS_KEY");
   const cliente = new AwsClient({ accessKeyId, secretAccessKey, service: "s3", region: env.STORAGE_S3_REGION || "auto", retries: 0 }); // sem repetição própria do aws4fetch: a regra de 3 tentativas (1/4/16 s) é do comando
   const url = (chave: string) => `${endpoint.replace(/\/+$/, "")}/${bucket}/${chave.split("/").map(encodeURIComponent).join("/")}`;
+  // O arquivo comprimido cabe na memória (original de 250 MB dá algumas dezenas de MB). Assina e chama `fetch(url, init)` com o
+  // corpo em memória para o Content-Length seguir no pedido: sem ele o R2 recusa (411), como em `lib/neon/storage.ts`.
+  const enviarCorpo = async (chave: string, corpo: Uint8Array, sha256Base64: string) => {
+    const assinado = await cliente.sign(url(chave), {
+      method: "PUT",
+      body: corpo as BodyInit,
+      headers: { "Content-Type": "application/gzip", "x-amz-checksum-sha256": sha256Base64, "If-None-Match": "*" },
+    });
+    const r = await fetch(assinado.url, { method: "PUT", headers: assinado.headers, body: corpo as BodyInit });
+    // 412: o objeto apareceu entre o HEAD e o PUT. Não é erro: o HEAD que vem depois confere tamanho e resumo dele.
+    if (!r.ok && r.status !== 412) throw erroHttp("PUT", r.status);
+  };
   return {
     async cabecalho(chave) {
       const r = await cliente.fetch(url(chave), { method: "HEAD", headers: { "x-amz-checksum-mode": "ENABLED" } });
@@ -28,17 +40,8 @@ export function abrirArmazenamentoS3(env: NodeJS.ProcessEnv = process.env): Arma
       return { tamanho: Number(r.headers.get("content-length")), sha256Base64: r.headers.get("x-amz-checksum-sha256") };
     },
     async enviar(chave, caminho, sha256Base64) {
-      // O arquivo comprimido cabe na memória (original de 250 MB dá algumas dezenas de MB). Assina e chama `fetch(url, init)` com o
-      // corpo em memória para o Content-Length seguir no pedido: sem ele o R2 recusa (411), como em `lib/neon/storage.ts`.
-      const corpo = await readFile(caminho);
-      const assinado = await cliente.sign(url(chave), {
-        method: "PUT",
-        body: corpo,
-        headers: { "Content-Type": "application/gzip", "x-amz-checksum-sha256": sha256Base64, "If-None-Match": "*" },
-      });
-      const r = await fetch(assinado.url, { method: "PUT", headers: assinado.headers, body: corpo });
-      // 412: o objeto apareceu entre o HEAD e o PUT. Não é erro: o HEAD que vem depois confere tamanho e resumo dele.
-      if (!r.ok && r.status !== 412) throw erroHttp("PUT", r.status);
+      await enviarCorpo(chave, await readFile(caminho), sha256Base64);
     },
+    enviarBytes: (chave, bytes, sha256Base64) => enviarCorpo(chave, bytes, sha256Base64),
   };
 }

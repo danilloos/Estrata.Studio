@@ -1,7 +1,9 @@
 // Leitor de fluxo (pedaço a pedaço) COMPLETO das superfícies TIN de um LandXML: todo ponto <P> e toda face <F> visível, sem filtro de faixa.
 // Arquivo de levantamento passa de 250 MB e não cabe numa string. Cada <Surface> é entregue a quem chama assim que fecha e
 // solta da memória em seguida: o pico segue a maior <Surface>, não a soma. Por ponto: 24 bytes (norte, leste, cota);
-// por face: 12 bytes (3 posições de ponto). Fica fora de `lib/domain/` porque trata de arquivo. Sem biblioteca de terceiro.
+// por face: 12 bytes (3 posições de ponto). Puro: recebe texto ou bytes (sem Node), serve ao comando e ao navegador. Sem biblioteca de terceiro.
+// Dois modos: `lerSuperficieCompleta` (pontos e faces, como o comando sempre leu) e `lerSuperficiePontos` (só pontos: não guarda
+// as faces nem o mapa de ids, que é o que mais pesa na memória; conta faces lidas e invisíveis, o resto das contagens de face vem `null`).
 //
 // LandXML 1.2: <Pnts><P id="1">Norte Leste Cota</P>…</Pnts> e <Faces><F>id1 id2 id3</F>…</Faces>; <F i="1"> é face invisível (fora).
 // Cada <Surface> tem a sua própria numeração de pontos. O analisador de tags é o de `topografia-fluxo.ts`, copiado porque lá
@@ -28,6 +30,13 @@ export interface ContagensLeitura {
   /** Face com menos de 3 ids. */
   facesInvalidas: number;
 }
+
+/** Contagens do modo só pontos: o que exigiria casar ids de face com ids de ponto não é calculado (`null`). */
+export type ContagensSoPontos = Omit<ContagensLeitura, "facesValidas" | "facesSemPonto" | "facesInvalidas"> & {
+  facesValidas: null;
+  facesSemPonto: null;
+  facesInvalidas: null;
+};
 
 export interface OpcoesFluxo {
   /** Teto (bytes) de texto pendente sem fechar a tag. Padrão 16 MB. */
@@ -92,11 +101,30 @@ const chaveDeId = (id: string): string | number => {
   return Number.isInteger(n) && String(n) === id ? n : id;
 };
 
+/** Lê pontos e faces de cada <Surface> (o modo do comando). */
 export async function lerSuperficieCompleta(
   fluxo: AsyncIterable<Pedaco>,
   aoFecharSuperficie: (s: SuperficieEmMemoria, indice: number) => void,
   opcoes: OpcoesFluxo = {},
 ): Promise<ContagensLeitura> {
+  return (await ler(fluxo, aoFecharSuperficie, opcoes, false)) as ContagensLeitura;
+}
+
+/** Lê só os pontos de cada <Surface>: menos memória, sem faces. */
+export async function lerSuperficiePontos(
+  fluxo: AsyncIterable<Pedaco>,
+  aoFecharSuperficie: (s: { pontos: Float64Array }, indice: number) => void,
+  opcoes: OpcoesFluxo = {},
+): Promise<ContagensSoPontos> {
+  return (await ler(fluxo, (s, i) => aoFecharSuperficie({ pontos: s.pontos }, i), opcoes, true)) as ContagensSoPontos;
+}
+
+async function ler(
+  fluxo: AsyncIterable<Pedaco>,
+  aoFecharSuperficie: (s: SuperficieEmMemoria, indice: number) => void,
+  opcoes: OpcoesFluxo,
+  soPontos: boolean,
+): Promise<ContagensLeitura | ContagensSoPontos> {
   const limite = opcoes.limiteTagBytes ?? LIMITE_TAG_PADRAO;
   const r: ContagensLeitura = {
     superficies: 0,
@@ -112,7 +140,7 @@ export async function lerSuperficieCompleta(
   let aberta = false;
   let pts = new Float64Array(3 * 1024);
   let nPts = 0;
-  let fcs = new Uint32Array(3 * 1024);
+  let fcs = new Uint32Array(soPontos ? 0 : 3 * 1024);
   let nFcs = 0;
   let ids = new Map<string | number, number>();
   // `</LandXML>` visto: sem ele o arquivo foi cortado (cópia interrompida) e não pode ser carregado como se estivesse inteiro.
@@ -150,7 +178,8 @@ export async function lerSuperficieCompleta(
     pts[3 * nPts] = n;
     pts[3 * nPts + 1] = e;
     pts[3 * nPts + 2] = z;
-    ids.set(chaveDeId(id.trim()), nPts++);
+    if (soPontos) nPts++;
+    else ids.set(chaveDeId(id.trim()), nPts++);
     r.pontosLidos++;
     if (opcoes.maxPontos !== undefined && r.pontosLidos > opcoes.maxPontos) throw new ErroLimitePontos(opcoes.maxPontos);
   };
@@ -162,6 +191,7 @@ export async function lerSuperficieCompleta(
       r.facesInvisiveis++;
       return;
     }
+    if (soPontos) return;
     const partes = texto.trim().split(/\s+/);
     if (partes.length < 3) {
       r.facesInvalidas++;
@@ -249,5 +279,5 @@ export async function lerSuperficieCompleta(
   if (aberta || sobra.trim() !== "" || !fechouDocumento) {
     throw new Error("arquivo incompleto ou cortado: o LandXML termina antes de fechar a <Surface> ou o documento (</LandXML>)");
   }
-  return r;
+  return soPontos ? { ...r, facesValidas: null, facesSemPonto: null, facesInvalidas: null } : r;
 }
