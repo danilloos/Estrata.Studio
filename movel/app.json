@@ -7,7 +7,7 @@
     "userInterfaceStyle": "light",
     "platforms": ["android"],
     "android": {
-      "package": "br.eng.estrata.campo"
+      "package": "br.eng.vdcstudio.estrata.campo"
     }
   }
 }
