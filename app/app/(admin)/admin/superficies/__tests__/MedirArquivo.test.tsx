@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 const actionsMock = vi.hoisted(() => ({ descartarArquivoAction: vi.fn() }));
 vi.mock("@/lib/admin/superficie/actions", () => actionsMock);
@@ -24,6 +24,7 @@ const REL: RelatorioMedida = {
   sha256: "ab".repeat(32),
   superficies: 2,
   pontos: 1_234_567,
+  pontosTotal: 1_234_567,
   pontosInvalidos: 0,
   norte: { min: 8000000.5, max: 8000150 },
   leste: { min: 500000.25, max: 500050 },
@@ -171,6 +172,89 @@ describe("MedirArquivo", () => {
     const titulo = screen.getByRole("heading", { name: /resultado da medição/i });
     expect(titulo).toHaveFocus();
     expect(titulo.className).toMatch(/\bfocus:outline-hidden\b/);
+  });
+
+  describe("relatório em palavras simples", () => {
+    const pronto = async (rel: RelatorioMedida) => {
+      montar();
+      await escolher(arquivo());
+      w.emitir({ tipo: "fim", resultado: { ok: true, relatorio: rel } });
+      return screen.getByRole("region", { name: /resultado da medição/i });
+    };
+
+    it("a primeira linha diz se cabe na carga: sim", async () => {
+      const r = await pronto(REL);
+      const primeira = r.querySelector("[data-testid='medir-cabe']") as HTMLElement;
+      expect(primeira.textContent).toBe("Cabe na carga: sim");
+      // Vem antes das demais linhas do relatório.
+      expect(r.querySelector("dl")?.compareDocumentPosition(primeira)).toBe(Node.DOCUMENT_POSITION_PRECEDING);
+    });
+
+    it("não cabe: diz não e o motivo em palavras simples", async () => {
+      const r = await pronto({ ...REL, pontosInvalidos: 1, cabeNoCliente: false, restanteCliente: 10, recusas: ["1 ponto inválido: a carga não gravaria nada."] });
+      const primeira = r.querySelector("[data-testid='medir-cabe']") as HTMLElement;
+      expect(primeira.textContent).toBe("Cabe na carga: não");
+      expect(screen.getByRole("alert")).toHaveTextContent(/1 ponto inválido/);
+    });
+
+    it("não cabe por teto do arquivo: o motivo aparece logo abaixo da primeira linha", async () => {
+      const r = await pronto({ ...REL, cabeNoArquivo: false, recusas: [] });
+      expect(r.querySelector("[data-testid='medir-cabe']")?.textContent).toBe("Cabe na carga: não");
+      expect(screen.getByRole("alert")).toHaveTextContent(/teto de 5\.000\.000 pontos por arquivo/);
+    });
+
+    it("detalhe técnico fica em <details> fechado, com blocos, lotes e SHA-256", async () => {
+      const r = await pronto(REL);
+      const d = r.querySelector("details") as HTMLDetailsElement;
+      expect(d).not.toBeNull();
+      expect(d.open).toBe(false);
+      expect(d.querySelector("summary")).toHaveTextContent("Detalhe técnico");
+      expect(d).toHaveTextContent(REL.sha256);
+      expect(d).toHaveTextContent(/12 blocos/);
+      expect(d).toHaveTextContent(/1 lote/);
+      // O resumo SHA-256 não aparece fora do detalhe.
+      expect(r.textContent?.split(REL.sha256).length).toBe(2);
+    });
+
+    it("singular e plural corretos, sem '(s)'", async () => {
+      const um = await pronto({ ...REL, superficies: 1, lotes: 1, pontosInvalidos: 1 });
+      expect(um).toHaveTextContent(/em 1 superfície/);
+      expect(um).not.toHaveTextContent(/1 superfícies/);
+      expect(um).toHaveTextContent(/1 inválido\b(?!s)/);
+      expect(um.textContent).not.toMatch(/\(s\)/);
+      cleanup();
+      const varios = await pronto({ ...REL, superficies: 2, lotes: 3, pontosInvalidos: 2 });
+      expect(varios).toHaveTextContent(/em 2 superfícies/);
+      expect(varios).toHaveTextContent(/2 inválidos/);
+      expect(varios).toHaveTextContent(/3 lotes/);
+      expect(varios.textContent).not.toMatch(/\(s\)/);
+    });
+
+    it("não mistura bases: o total do arquivo se divide em válidos e inválidos", async () => {
+      const r = await pronto({ ...REL, pontos: 996, pontosTotal: 1000, pontosInvalidos: 4 });
+      expect(r).toHaveTextContent(/1\.000 pontos no arquivo: 996 válidos e 4 inválidos/);
+    });
+  });
+
+  it("recusa mostra o nome do arquivo", async () => {
+    montar();
+    await escolher(arquivo("vazio.xml", 0));
+    expect(screen.getByRole("alert")).toHaveTextContent(/vazio\.xml/);
+  });
+
+  it("recusa vinda do worker também mostra o nome do arquivo escolhido", async () => {
+    montar();
+    await escolher(arquivo("cortado.xml"));
+    w.emitir({ tipo: "fim", resultado: { ok: false, motivo: "cortado", mensagem: "O arquivo está incompleto." } });
+    expect(screen.getByRole("alert")).toHaveTextContent(/cortado\.xml/);
+    expect(screen.getByRole("alert")).toHaveTextContent("O arquivo está incompleto.");
+  });
+
+  it("falha do worker mostra o nome do arquivo", async () => {
+    montar();
+    await escolher(arquivo("grande.xml"));
+    act(() => w.onerror?.({}));
+    expect(screen.getByRole("alert")).toHaveTextContent(/grande\.xml/);
   });
 
   it("nenhuma action e nenhuma chamada de rede, do começo ao fim", async () => {

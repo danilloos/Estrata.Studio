@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, type KeyboardEvent } from "react";
+import { type ReactNode, type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { EmptyState } from "./EmptyState";
 
@@ -60,7 +60,12 @@ className?: string;
 * passe T-98 item 4).
 */
 testId?: string;
+/** Nome da região que rola de lado (leitor de tela). Padrão genérico; passe um nome da tela quando houver. */
+ariaLabel?: string;
 }
+
+/** Faixa que escurece a borda da área que rola, enquanto há mais colunas para aquele lado. Sem animação. */
+const SINAL = "pointer-events-none absolute inset-y-0 z-10 w-6 from-forest-ink/20 to-transparent";
 
 export function DataTable<Row>({
 columns,
@@ -70,8 +75,28 @@ onRowClick,
 emptyMessage = "Nenhum registro.",
 className,
 testId,
+ariaLabel = "Tabela com rolagem lateral",
 }: DataTableProps<Row>) {
 const clickable = Boolean(onRowClick);
+const area = useRef<HTMLDivElement>(null);
+const [mais, setMais] = useState({ esquerda: false, direita: false });
+
+// Há mais colunas para o lado? Mede ao montar, ao rolar e quando a área muda de tamanho.
+const medir = useCallback(() => {
+const el = area.current;
+if (!el) return;
+const esquerda = el.scrollLeft > 1;
+const direita = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+setMais((a) => (a.esquerda === esquerda && a.direita === direita ? a : { esquerda, direita }));
+}, []);
+useEffect(() => {
+medir();
+const el = area.current;
+if (!el || typeof ResizeObserver === "undefined") return;
+const ro = new ResizeObserver(medir);
+ro.observe(el);
+return () => ro.disconnect();
+}, [medir, rows.length, columns.length]);
 
 function handleKeyDown(e: KeyboardEvent<HTMLTableRowElement>, row: Row) {
 if (!onRowClick) return;
@@ -91,8 +116,24 @@ data-data-table
 data-testid={testId}
 >
 {/* T-65: tabela rola horizontalmente em telas estreitas — min-w mantém
-as colunas legíveis (comprimir em 375px espremeria o conteúdo). */}
-<div className="overflow-x-auto">
+as colunas legíveis (comprimir em 375px espremeria o conteúdo). Os
+sinais nas bordas avisam que há mais colunas para o lado e somem no
+fim da rolagem; a área é uma região com foco de teclado e nome. */}
+<div className="relative">
+{mais.esquerda && (
+<div aria-hidden="true" data-testid="tabela-mais-esquerda" className={clsx(SINAL, "left-0 bg-linear-to-r")} />
+)}
+{mais.direita && (
+<div aria-hidden="true" data-testid="tabela-mais-direita" className={clsx(SINAL, "right-0 bg-linear-to-l")} />
+)}
+<div
+ref={area}
+onScroll={medir}
+role="region"
+aria-label={ariaLabel}
+tabIndex={0}
+className="overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-forest-ink"
+>
 <table className="w-full min-w-[560px] border-collapse">
 <thead>
 {/* DS §Listagem densa: "cabeçalho Forest Ink, texto parchment". */}
@@ -182,6 +223,7 @@ aria-hidden="true"
 )}
 </tbody>
 </table>
+</div>
 </div>
 </div>
 );

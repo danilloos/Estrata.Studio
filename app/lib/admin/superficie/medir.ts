@@ -41,6 +41,8 @@ export interface RelatorioMedida {
   sha256: string;
   superficies: number;
   pontos: number;
+  /** Todos os pontos do arquivo (válidos + inválidos), uma só base; `pontos` é o que a leitura contou e não inclui os não numéricos. */
+  pontosTotal: number;
   pontosInvalidos: number;
   /** Faixa dos pontos válidos, em metros; `null` se não há ponto válido. */
   norte: Faixa | null;
@@ -65,6 +67,8 @@ export type ResultadoMedida = { ok: true; relatorio: RelatorioMedida } | { ok: f
 
 const recusa = (motivo: MotivoRecusa, mensagem: string): ResultadoMedida => ({ ok: false, motivo, mensagem });
 const inteiro = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 0 });
+/** Singular só no 1 (o zero e os demais usam o plural, como em "0 pontos"). */
+export const plural = (n: number, um: string, varios: string) => (n === 1 ? um : varios);
 
 class ErroCancelado extends Error {}
 class ErroNaoLandXml extends Error {}
@@ -182,7 +186,7 @@ export async function medirArquivo(e: EntradaMedida): Promise<ResultadoMedida> {
   const cabeNoCliente = validos <= e.restanteCliente;
   const recusas: string[] = [];
   if (invalidos > 0) {
-    recusas.push(`${inteiro(invalidos)} ponto(s) inválido(s) (não numérico, fora dos blocos ou com cota fora do limite): a carga não gravaria nada.`);
+    recusas.push(`${inteiro(invalidos)} ${plural(invalidos, "ponto inválido", "pontos inválidos")} (não numérico, fora dos blocos ou com cota fora do limite): a carga não gravaria nada.`);
   }
   if (!cabeNoCliente) {
     recusas.push(`Os ${inteiro(validos)} pontos passam do que resta do teto do cliente (${inteiro(Math.max(0, e.restanteCliente))} pontos). O banco recusaria o arquivo.`);
@@ -196,6 +200,7 @@ export async function medirArquivo(e: EntradaMedida): Promise<ResultadoMedida> {
       sha256: sha.digestHex(),
       superficies: contagens.superficies,
       pontos: contagens.pontosLidos,
+      pontosTotal: contagens.pontosLidos + contagens.pontosInvalidos,
       pontosInvalidos: invalidos,
       norte: faixa(nMin, nMax),
       leste: faixa(eMin, eMax),

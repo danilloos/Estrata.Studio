@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { MedirArquivoIcon } from "@/components/icons/funcao";
 import { formatDecimal } from "@/lib/domain/format";
 import { bytesPtBr } from "@/lib/admin/superficie/schema";
-import { medirArquivo, TAMANHO_MAX_BYTES, type Faixa, type RelatorioMedida, type ResultadoMedida } from "@/lib/admin/superficie/medir";
+import { medirArquivo, plural, TAMANHO_MAX_BYTES, type Faixa, type RelatorioMedida, type ResultadoMedida } from "@/lib/admin/superficie/medir";
 import type { PedidoMedida, RespostaMedida } from "@/lib/admin/superficie/medir.worker";
 
 /**
@@ -18,9 +18,9 @@ const criarWorkerPadrao = () => new Worker(new URL("../../../../lib/admin/superf
 type Estado =
   | { tipo: "ocioso" }
   | { tipo: "medindo"; nome: string; lidos: number; total: number }
-  | { tipo: "pronto"; resultado: ResultadoMedida }
+  | { tipo: "pronto"; nome: string; resultado: ResultadoMedida }
   | { tipo: "cancelado" }
-  | { tipo: "falha" };
+  | { tipo: "falha"; nome: string };
 
 const N = (n: number) => formatDecimal(n, 0);
 const faixa = (f: Faixa | null) => (f ? `de ${formatDecimal(f.min, 2)} a ${formatDecimal(f.max, 2)} m` : "sem ponto válido");
@@ -66,7 +66,7 @@ export function MedirArquivo({
     // Tamanho (vazio ou acima de 600 MB): a mesma função do worker recusa sem ler nada, e sem abrir o worker.
     if (arquivo.size === 0 || arquivo.size > TAMANHO_MAX_BYTES) {
       const recusa = await medirArquivo({ nome: arquivo.name, bytes: arquivo.size, fluxo: (async function* () {})(), tetoArquivo, restanteCliente });
-      setEstado({ tipo: "pronto", resultado: recusa });
+      setEstado({ tipo: "pronto", nome: arquivo.name, resultado: recusa });
       return;
     }
     const w = criarWorker();
@@ -76,17 +76,18 @@ export function MedirArquivo({
       if (r.tipo === "progresso") setEstado({ tipo: "medindo", nome: arquivo.name, lidos: r.lidos, total: r.total });
       else {
         encerrar();
-        setEstado({ tipo: "pronto", resultado: r.resultado });
+        setEstado({ tipo: "pronto", nome: arquivo.name, resultado: r.resultado });
       }
     };
     w.onerror = () => {
       encerrar();
-      setEstado({ tipo: "falha" });
+      setEstado({ tipo: "falha", nome: arquivo.name });
     };
     w.onmessageerror = () => {
       encerrar();
       setEstado({
         tipo: "pronto",
+        nome: arquivo.name,
         resultado: { ok: false, motivo: "ilegivel", mensagem: "Não foi possível ler o arquivo. Tente de novo." },
       });
     };
@@ -157,7 +158,7 @@ export function MedirArquivo({
 
       {estado.tipo === "falha" && (
         <p role="alert" className="text-app-cell text-status-block-text">
-          Não foi possível medir o arquivo: a leitura parou no navegador (pode ter faltado memória). Nada foi gravado. Feche outras abas e tente de novo, ou use o comando de terminal.
+          Não foi possível medir o arquivo <span className="font-mono break-all">{estado.nome}</span>: a leitura parou no navegador (pode ter faltado memória). Nada foi gravado. Feche outras abas e tente de novo, ou use o comando de terminal.
         </p>
       )}
 
@@ -168,7 +169,9 @@ export function MedirArquivo({
           role="alert"
           className="rounded-card bg-paper elev-lattice p-4 text-app-cell text-status-block-text focus:outline-hidden"
         >
-          <p>{estado.resultado.mensagem}</p>
+          <p>
+            <span className="font-mono break-all">{estado.nome}</span>: {estado.resultado.mensagem}
+          </p>
           <p className="mt-1 text-lichen">Nada foi gravado nem enviado.</p>
         </div>
       )}
@@ -188,16 +191,22 @@ function Linha({ rotulo, children }: { rotulo: string; children: React.ReactNode
 }
 
 function Resultado({ r, tomarFoco }: { r: RelatorioMedida; tomarFoco: (el: HTMLElement | null) => void }) {
+  const motivos = [...r.recusas, ...(r.cabeNoArquivo ? [] : [`O arquivo passa do teto de ${N(r.tetoArquivo)} pontos por arquivo.`])];
+  const cabe = motivos.length === 0 && r.cabeNoCliente;
+  const validos = Math.max(0, r.pontosTotal - r.pontosInvalidos);
   return (
     <section aria-labelledby="medir-resultado-titulo" className="rounded-card bg-paper elev-lattice p-4 space-y-3">
       <h2 id="medir-resultado-titulo" ref={tomarFoco} tabIndex={-1} className="font-display text-app-h2 text-forest-ink focus:outline-hidden">
         Resultado da medição
       </h2>
-      {r.recusas.length > 0 && (
+      <p data-testid="medir-cabe" className={`text-app-body font-medium ${cabe ? "text-forest-ink" : "text-status-block-text"}`}>
+        {cabe ? "Cabe na carga: sim" : "Cabe na carga: não"}
+      </p>
+      {motivos.length > 0 && (
         <div role="alert" className="text-app-cell text-status-block-text">
           <p className="font-medium">A carga deste arquivo não seguiria:</p>
           <ul className="list-disc pl-5">
-            {r.recusas.map((x) => (
+            {motivos.map((x) => (
               <li key={x}>{x}</li>
             ))}
           </ul>
@@ -208,24 +217,31 @@ function Resultado({ r, tomarFoco }: { r: RelatorioMedida; tomarFoco: (el: HTMLE
           {r.nome} ({bytesPtBr(r.bytes)})
         </Linha>
         <Linha rotulo="Pontos">
-          {N(r.pontos)} em {N(r.superficies)} superfície(s); {N(r.pontosInvalidos)} inválido(s)
+          {N(r.pontosTotal)} {plural(r.pontosTotal, "ponto no arquivo", "pontos no arquivo")}: {N(validos)} {plural(validos, "válido", "válidos")} e{" "}
+          {N(r.pontosInvalidos)} {plural(r.pontosInvalidos, "inválido", "inválidos")}, em {N(r.superficies)} {plural(r.superficies, "superfície", "superfícies")}
         </Linha>
         <Linha rotulo="Norte">{faixa(r.norte)}</Linha>
         <Linha rotulo="Leste">{faixa(r.leste)}</Linha>
         <Linha rotulo="Cota">{faixa(r.cota)}</Linha>
-        <Linha rotulo="Resumo SHA-256 do original">
-          <span className="font-mono break-all">{r.sha256}</span>
-        </Linha>
-        <Linha rotulo="O que a carga faria">
-          {N(r.blocos)} blocos de 100 m ({N(r.partes)} partes, {formatDecimal(r.bytesDeBloco / 1024 ** 2, 2)} MB), enviados em {N(r.lotes)} lote(s)
-        </Linha>
-        <Linha rotulo="Teto por arquivo">
-          {r.cabeNoArquivo ? "Cabe" : "Não cabe"} no teto de {N(r.tetoArquivo)} pontos por arquivo.
-        </Linha>
-        <Linha rotulo="Teto do cliente">
-          {r.cabeNoCliente ? "Cabe" : "Não cabe"}: restam {N(Math.max(0, r.restanteCliente))} pontos do teto do cliente.
-        </Linha>
       </dl>
+      <details className="border-t border-[rgba(0,31,31,0.08)] pt-2">
+        <summary className="cursor-pointer text-app-cell text-forest-ink">Detalhe técnico</summary>
+        <dl className="mt-2 space-y-2">
+          <Linha rotulo="Resumo SHA-256 do original">
+            <span className="font-mono break-all">{r.sha256}</span>
+          </Linha>
+          <Linha rotulo="O que a carga faria">
+            {N(r.blocos)} {plural(r.blocos, "bloco", "blocos")} de 100 m ({N(r.partes)} {plural(r.partes, "parte", "partes")}, {formatDecimal(r.bytesDeBloco / 1024 ** 2, 2)} MB), enviados
+            em {N(r.lotes)} {plural(r.lotes, "lote", "lotes")}
+          </Linha>
+          <Linha rotulo="Teto por arquivo">
+            {r.cabeNoArquivo ? "Cabe" : "Não cabe"} no teto de {N(r.tetoArquivo)} pontos por arquivo.
+          </Linha>
+          <Linha rotulo="Teto do cliente">
+            {r.cabeNoCliente ? "Cabe" : "Não cabe"}: restam {N(Math.max(0, r.restanteCliente))} pontos do teto do cliente.
+          </Linha>
+        </dl>
+      </details>
       <p className="text-app-label text-lichen">
         Nada foi gravado nem enviado: a medição ficou neste navegador. A faixa de coordenadas do fuso não é conferida aqui; a carga confere.
       </p>
