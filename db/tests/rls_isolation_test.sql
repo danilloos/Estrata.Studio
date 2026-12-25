@@ -28312,6 +28312,507 @@ select 'C1286_superficie_perfil_no_eixo_borda_de_5_m_e_empate',
        format('lote = %s · paridade = %s · irmã = %s', (select valor from _tv where chave = 'pe_c12'), (select valor from _tv where chave = 'pe_c12_paridade'), (select valor from _tv where chave = 'pe_c12_borda_irma'));
 
 -- ----------------------------------------------------------------------------
+-- 0224 e 0225: janela de pavimento (localização, defeitos, material e estado por camada) e testemunho (código por concessão,
+-- letra da peça, foto na pista, extração, tapamento e remessa). Casos C1287 em diante.
+-- ----------------------------------------------------------------------------
+reset role;
+set request.jwt.claims to '{}';
+
+create function pg_temp.tp_res(p_caso text, p_ok boolean, p_det text) returns void language plpgsql as $$
+begin
+  insert into _test_results values (p_caso, case when p_ok then 'PASS' else 'FAIL' end, p_det)
+    on conflict (caso) do update set status = excluded.status, detalhe = excluded.detalhe;
+end $$;
+create function pg_temp.tp_try(p_sql text) returns text language plpgsql as $$
+begin execute p_sql; return 'ok'; exception when others then return sqlstate; end $$;
+create function pg_temp.tp_msg(p_sql text) returns text language plpgsql as $$
+begin execute p_sql; return 'ok'; exception when others then return sqlstate || ':' || sqlerrm; end $$;
+create function pg_temp.tp_id(p_n int) returns uuid language sql as $$
+  select ('00000000-0000-0000-0000-0000002250' || lpad(p_n::text, 2, '0'))::uuid $$;
+create function pg_temp.tp_sond(p_n int, p_tipo text, p_proj uuid default '00000000-0000-0000-0000-000000000a10',
+                                p_tenant uuid default '00000000-0000-0000-0000-0000000000a1') returns uuid language plpgsql as $$
+begin
+  insert into public.sondagem (id, tenant_id, projeto_id, codigo, tipo, prof_final_m, geom)
+  values (pg_temp.tp_id(p_n), p_tenant, p_proj, 'TP-' || p_n, p_tipo, 1.00, ST_SetSRID(ST_MakePoint(-39.0, -9.5), 4326));
+  return pg_temp.tp_id(p_n);
+end $$;
+create function pg_temp.tp_foto(p_sond uuid, p_tipo text default 'foto_pista_testemunho') returns uuid language plpgsql as $$
+declare v_id uuid;
+begin
+  insert into public.sondagem_anexo (tenant_id, projeto_id, sondagem_id, tipo, storage_key, nome_arquivo, mime, tamanho_bytes)
+  select tenant_id, projeto_id, id, p_tipo, 'tp/' || gen_random_uuid()::text, 'f.jpg', 'image/jpeg', 10 from public.sondagem where id = p_sond
+  returning id into v_id;
+  return v_id;
+end $$;
+-- SQL de um INSERT de camada: `p_cols`/`p_vals` acrescentam colunas e valores ao mínimo (sondagem, intervalo, descrição).
+create function pg_temp.tp_cam(p_sond uuid, p_de numeric, p_cols text default '', p_vals text default '') returns text language sql as $$
+  select format('insert into public.sondagem_camada (tenant_id, projeto_id, sondagem_id, prof_de_m, prof_ate_m, descricao%s) '
+                'values ((select tenant_id from public.sondagem where id = %L), (select projeto_id from public.sondagem where id = %L), %L, %s, %s, ''x''%s)',
+                case when p_cols = '' then '' else ', ' || p_cols end, p_sond, p_sond, p_sond, p_de, p_de + 0.1, case when p_vals = '' then '' else ', ' || p_vals end) $$;
+create temporary table _tp (k text primary key, v text);
+grant all on _tp to anon, authenticated;
+grant execute on function pg_temp.tp_try(text), pg_temp.tp_id(int) to authenticated;
+
+-- C1287 — o código nasce no sistema: um contador por concessão (A1 dá 0001 e 0002 mesmo com código informado; A2 e B começam no 0001, cada um no seu); o do tipo spt segue o código informado.
+do $$
+declare v_a1 uuid; v_a2 uuid; v_p2 uuid; v_b uuid; v_spt uuid; v text;
+begin
+  v_a1 := pg_temp.tp_sond(1, 'testemunho');
+  v_a2 := pg_temp.tp_sond(2, 'testemunho');
+  v_p2 := pg_temp.tp_sond(3, 'testemunho', '00000000-0000-0000-0000-000000000a20');
+  v_b := pg_temp.tp_sond(4, 'testemunho', '00000000-0000-0000-0000-000000000b20', '00000000-0000-0000-0000-0000000000b2');
+  v_spt := pg_temp.tp_sond(9, 'spt');
+  select string_agg(codigo, ' ' order by id) into v from public.sondagem where id in (v_a1, v_a2, v_p2, v_b, v_spt);
+  perform pg_temp.tp_res('C1287_testemunho_codigo_um_contador_por_concessao', v = 'CP-0001 CP-0002 CP-0001 CP-0001 TP-9', 'códigos = ' || v);
+exception when others then perform pg_temp.tp_res('C1287_testemunho_codigo_um_contador_por_concessao', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1288 — o contador não reutiliza número já gravado: apagar o CP-0002 (apagamento de verdade) não devolve o número; o próximo da concessão é o 0003.
+do $$
+declare v text;
+begin
+  delete from public.sondagem where id = pg_temp.tp_id(2);
+  perform pg_temp.tp_sond(5, 'testemunho');
+  select codigo into v from public.sondagem where id = pg_temp.tp_id(5);
+  perform pg_temp.tp_res('C1288_testemunho_codigo_nunca_volta_atras', v = 'CP-0003', 'código após apagar o 0002 = ' || v);
+exception when others then perform pg_temp.tp_res('C1288_testemunho_codigo_nunca_volta_atras', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1289 — o código não muda (23514); sondagem de outro tipo que vira testemunho ganha código; trocar o código de outro tipo segue livre.
+do $$
+declare v_mud text; v_novo text; v_livre text;
+begin
+  v_mud := pg_temp.tp_try(format('update public.sondagem set codigo = %L where id = %L', 'CP-9999', pg_temp.tp_id(5)));
+  perform pg_temp.tp_sond(6, 'spt');
+  update public.sondagem set tipo = 'testemunho' where id = pg_temp.tp_id(6);
+  select codigo into v_novo from public.sondagem where id = pg_temp.tp_id(6);
+  v_livre := pg_temp.tp_try(format('update public.sondagem set codigo = %L where id = %L', 'SPT-LIVRE', pg_temp.tp_id(9)));
+  perform pg_temp.tp_res('C1289_testemunho_codigo_imutavel_e_gerado_ao_virar_testemunho', v_mud = '23514' and v_novo = 'CP-0004' and v_livre = 'ok',
+    format('trocar código = %s · spt virou testemunho = %s · trocar código de spt = %s', v_mud, v_novo, v_livre));
+exception when others then perform pg_temp.tp_res('C1289_testemunho_codigo_imutavel_e_gerado_ao_virar_testemunho', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1290 — transação desfeita devolve o número: a inserção que falha depois do gatilho não gasta o código; a seguinte recebe o 0005.
+do $$
+declare v text;
+begin
+  begin
+    perform pg_temp.tp_sond(7, 'testemunho');
+    raise exception 'desfazer';
+  exception when raise_exception then null;
+  end;
+  perform pg_temp.tp_sond(8, 'testemunho');
+  select codigo into v from public.sondagem where id = pg_temp.tp_id(8);
+  perform pg_temp.tp_res('C1290_testemunho_codigo_desfeito_devolve_o_numero', v = 'CP-0005', 'código = ' || v);
+exception when others then perform pg_temp.tp_res('C1290_testemunho_codigo_desfeito_devolve_o_numero', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1291 — letra da peça: A, B, C em ordem; sufixo informado é mantido e a próxima automática é a seguinte ao maior; repetido = 23505; minúscula = 23514; camada de outro tipo fica sem letra.
+do $$
+declare v_letras text; v_rep text; v_min text; v_depois text; v_spt text;
+begin
+  insert into public.sondagem_camada (tenant_id, projeto_id, sondagem_id, prof_de_m, prof_ate_m, descricao)
+  select s.tenant_id, s.projeto_id, s.id, g.d, g.d + 0.1, 'x' from public.sondagem s, (values (0.0), (0.1), (0.2)) as g(d) where s.id = pg_temp.tp_id(1) order by g.d;
+  select string_agg(sufixo, '' order by prof_de_m) into v_letras from public.sondagem_camada where sondagem_id = pg_temp.tp_id(1);
+  v_rep := pg_temp.tp_try(pg_temp.tp_cam(pg_temp.tp_id(1), 0.3, 'sufixo', '''A'''));
+  v_min := pg_temp.tp_try(pg_temp.tp_cam(pg_temp.tp_id(1), 0.3, 'sufixo', '''a'''));
+  execute pg_temp.tp_cam(pg_temp.tp_id(1), 0.3, 'sufixo', '''F''');
+  execute pg_temp.tp_cam(pg_temp.tp_id(1), 0.4);
+  select sufixo into v_depois from public.sondagem_camada where sondagem_id = pg_temp.tp_id(1) and prof_de_m = 0.4;
+  execute pg_temp.tp_cam(pg_temp.tp_id(9), 0.0);
+  select coalesce(sufixo, 'nulo') into v_spt from public.sondagem_camada where sondagem_id = pg_temp.tp_id(9);
+  perform pg_temp.tp_res('C1291_testemunho_letra_da_peca', v_letras = 'ABC' and v_rep = '23505' and v_min = '23514' and v_depois = 'G' and v_spt = 'nulo',
+    format('letras = %s · repetida = %s · minúscula = %s · depois do F = %s · spt = %s', v_letras, v_rep, v_min, v_depois, v_spt));
+exception when others then perform pg_temp.tp_res('C1291_testemunho_letra_da_peca', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1292 — foto na pista é obrigatória para extrair: rascunho sem foto existe; extraído sem foto = 23514 (na inserção e na alteração); foto genérica não conta; com a foto da pista passa.
+do $$
+declare v_rasc text; v_ins text; v_sem text; v_generica text; v_com text;
+begin
+  v_rasc := pg_temp.tp_try(format('insert into public.testemunho_dado (tenant_id, projeto_id, sondagem_id) values (%L, %L, %L)',
+    '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', pg_temp.tp_id(1)));
+  v_ins := pg_temp.tp_try(format('insert into public.testemunho_dado (tenant_id, projeto_id, sondagem_id, extraido_em) values (%L, %L, %L, now())',
+    '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', pg_temp.tp_id(5)));
+  v_sem := pg_temp.tp_try(format('update public.testemunho_dado set extraido_em = now() where sondagem_id = %L', pg_temp.tp_id(1)));
+  perform pg_temp.tp_foto(pg_temp.tp_id(1), 'foto');
+  v_generica := pg_temp.tp_try(format('update public.testemunho_dado set extraido_em = now() where sondagem_id = %L', pg_temp.tp_id(1)));
+  perform pg_temp.tp_foto(pg_temp.tp_id(1));
+  v_com := pg_temp.tp_try(format('update public.testemunho_dado set extraido_em = now() where sondagem_id = %L', pg_temp.tp_id(1)));
+  perform pg_temp.tp_res('C1292_testemunho_extrair_exige_foto_na_pista',
+    v_rasc = 'ok' and v_ins = '23514' and v_sem = '23514' and v_generica = '23514' and v_com = 'ok',
+    format('rascunho = %s · inserir extraído sem foto = %s · alterar sem foto = %s · só foto genérica = %s · com foto da pista = %s', v_rasc, v_ins, v_sem, v_generica, v_com));
+exception when others then perform pg_temp.tp_res('C1292_testemunho_extrair_exige_foto_na_pista', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1293 — a última foto da pista de um testemunho extraído não sai (23514); com uma segunda foto, uma delas pode sair; apagar a sondagem inteira (cascata) segue valendo.
+do $$
+declare v_ultima text; v_primeira text; v_casc text; v_resto int;
+begin
+  v_ultima := pg_temp.tp_try(format('delete from public.sondagem_anexo where sondagem_id = %L and tipo = ''foto_pista_testemunho''', pg_temp.tp_id(1)));
+  perform pg_temp.tp_foto(pg_temp.tp_id(1));
+  v_primeira := pg_temp.tp_try(format('delete from public.sondagem_anexo where id = (select id from public.sondagem_anexo where sondagem_id = %L and tipo = ''foto_pista_testemunho'' order by id limit 1)', pg_temp.tp_id(1)));
+  perform pg_temp.tp_sond(10, 'testemunho', '00000000-0000-0000-0000-000000000a20');
+  insert into public.testemunho_dado (tenant_id, projeto_id, sondagem_id) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a20', pg_temp.tp_id(10));
+  perform pg_temp.tp_foto(pg_temp.tp_id(10));
+  update public.testemunho_dado set extraido_em = now() where sondagem_id = pg_temp.tp_id(10);
+  v_casc := pg_temp.tp_try(format('delete from public.sondagem where id = %L', pg_temp.tp_id(10)));
+  select (select count(*) from public.testemunho_dado where sondagem_id = pg_temp.tp_id(10))
+       + (select count(*) from public.sondagem_anexo where sondagem_id = pg_temp.tp_id(10)) into v_resto;
+  perform pg_temp.tp_res('C1293_testemunho_ultima_foto_da_pista_nao_sai',
+    v_ultima = '23514' and v_primeira = 'ok' and v_casc = 'ok' and v_resto = 0,
+    format('apagar a única = %s · apagar uma de duas = %s · apagar a sondagem = %s · restos = %s', v_ultima, v_primeira, v_casc, v_resto));
+exception when others then perform pg_temp.tp_res('C1293_testemunho_ultima_foto_da_pista_nao_sai', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1294 — extração e tapamento: só testemunho tem dado de extração (23514); um por sondagem (23505); tapar exige ter extraído, com material e data juntos e material em branco recusado; tapar antes de extrair recusado; tapamento depois da extração passa.
+do $$
+declare v_spt text; v_dup text; v_sem_ext text; v_sem_mat text; v_mat_branco text; v_antes text; v_ok text;
+begin
+  v_spt := pg_temp.tp_try(format('insert into public.testemunho_dado (tenant_id, projeto_id, sondagem_id) values (%L, %L, %L)',
+    '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', pg_temp.tp_id(9)));
+  v_dup := pg_temp.tp_try(format('insert into public.testemunho_dado (tenant_id, projeto_id, sondagem_id) values (%L, %L, %L)',
+    '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', pg_temp.tp_id(1)));
+  insert into public.testemunho_dado (tenant_id, projeto_id, sondagem_id) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', pg_temp.tp_id(5));
+  v_sem_ext := pg_temp.tp_try(format('update public.testemunho_dado set tapado_em = now(), tapamento_material = ''areia'' where sondagem_id = %L', pg_temp.tp_id(5)));
+  v_sem_mat := pg_temp.tp_try(format('update public.testemunho_dado set tapado_em = now() where sondagem_id = %L', pg_temp.tp_id(1)));
+  v_mat_branco := pg_temp.tp_try(format('update public.testemunho_dado set tapado_em = now(), tapamento_material = ''  '' where sondagem_id = %L', pg_temp.tp_id(1)));
+  v_antes := pg_temp.tp_try(format('update public.testemunho_dado set tapado_em = extraido_em - interval ''1 day'', tapamento_material = ''concreto'' where sondagem_id = %L', pg_temp.tp_id(1)));
+  v_ok := pg_temp.tp_try(format('update public.testemunho_dado set tapado_em = now() + interval ''1 hour'', tapamento_material = ''concreto magro'' where sondagem_id = %L', pg_temp.tp_id(1)));
+  perform pg_temp.tp_res('C1294_testemunho_dado_extracao_e_tapamento',
+    v_spt = '23514' and v_dup = '23505' and v_sem_ext = '23514' and v_sem_mat = '23514' and v_mat_branco = '23514' and v_antes = '23514' and v_ok = 'ok',
+    format('sondagem spt = %s · duplicado = %s · tapar sem extrair = %s · sem material = %s · material em branco = %s · tapar antes de extrair = %s · tapamento válido = %s',
+           v_spt, v_dup, v_sem_ext, v_sem_mat, v_mat_branco, v_antes, v_ok));
+exception when others then perform pg_temp.tp_res('C1294_testemunho_dado_extracao_e_tapamento', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1295 — conferir janela: rascunho sem os dados novos existe; conferir sem eles falha (23514, com a lista do que falta); completa, passa; janela antiga já conferida segue editável; reconferir exige os dados.
+do $$
+declare v_msg text; v_vazio text; v_ok text; v_antiga text; v_reconf text; v_rasc text;
+begin
+  perform pg_temp.tp_sond(11, 'pavimento');
+  v_msg := pg_temp.tp_msg(format('update public.sondagem set status = ''conferida'' where id = %L', pg_temp.tp_id(11)));
+  update public.sondagem set rodovia = 'BR-000', km = 10, pav_pista = 'principal', pav_tipo_pista = 'dupla', pav_faixa = 'faixa_1', pav_sentido = 'crescente',
+    janela_comprimento_cm = 50, janela_largura_cm = 50, janela_defeitos = '{}' where id = pg_temp.tp_id(11);
+  v_vazio := pg_temp.tp_try(format('update public.sondagem set status = ''conferida'' where id = %L', pg_temp.tp_id(11)));
+  v_ok := pg_temp.tp_try(format('update public.sondagem set janela_defeitos = ''{sem_defeito}'', status = ''conferida'' where id = %L', pg_temp.tp_id(11)));
+  alter table public.sondagem disable trigger trg_sondagem_pav_conferida;
+  insert into public.sondagem (id, tenant_id, projeto_id, codigo, tipo, status, prof_final_m, geom)
+  values (pg_temp.tp_id(12), '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', 'TP-12', 'pavimento', 'conferida', 1.00, ST_SetSRID(ST_MakePoint(-39.0, -9.5), 4326));
+  alter table public.sondagem enable trigger trg_sondagem_pav_conferida;
+  v_antiga := pg_temp.tp_try(format('update public.sondagem set rodovia = ''BR-111'', km = 3 where id = %L', pg_temp.tp_id(12)));
+  update public.sondagem set status = 'rascunho' where id = pg_temp.tp_id(12);
+  v_reconf := pg_temp.tp_try(format('update public.sondagem set status = ''conferida'' where id = %L', pg_temp.tp_id(12)));
+  select status into v_rasc from public.sondagem where id = pg_temp.tp_id(12);
+  perform pg_temp.tp_res('C1295_janela_conferir_exige_localizacao_completa',
+    v_msg like '23514:%faltam%rodovia%km%via%faixa%sentido%comprimento%largura%defeitos%' and v_vazio = '23514' and v_ok = 'ok'
+    and v_antiga = 'ok' and v_reconf = '23514' and v_rasc = 'rascunho',
+    format('sem dados = %s · lista vazia = %s · completa = %s · antiga editável = %s · reconferir sem dados = %s', left(v_msg, 120), v_vazio, v_ok, v_antiga, v_reconf));
+exception when others then perform pg_temp.tp_res('C1295_janela_conferir_exige_localizacao_completa', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1296 — conferir testemunho: pede localização (não pede tamanho nem defeitos); acostamento pede o lado (LD/LE).
+do $$
+declare v_sem text; v_lado text; v_ok text;
+begin
+  perform pg_temp.tp_sond(13, 'testemunho');
+  v_sem := pg_temp.tp_msg(format('update public.sondagem set status = ''conferida'' where id = %L', pg_temp.tp_id(13)));
+  update public.sondagem set rodovia = 'BR-000', km = 12, pav_pista = 'marginal', pav_tipo_pista = 'simples', pav_faixa = 'acostamento', pav_sentido = 'decrescente', lado = 'eixo'
+   where id = pg_temp.tp_id(13);
+  v_lado := pg_temp.tp_msg(format('update public.sondagem set status = ''conferida'' where id = %L', pg_temp.tp_id(13)));
+  v_ok := pg_temp.tp_try(format('update public.sondagem set lado = ''LD'', status = ''conferida'' where id = %L', pg_temp.tp_id(13)));
+  perform pg_temp.tp_res('C1296_testemunho_conferir_exige_localizacao_e_lado_do_acostamento',
+    v_sem like '23514:%faltam%sentido%' and v_sem not like '%comprimento%' and v_lado like '23514:%lado do acostamento%' and v_ok = 'ok',
+    format('sem dados = %s · acostamento sem lado = %s · com lado = %s', left(v_sem, 100), left(v_lado, 100), v_ok));
+exception when others then perform pg_temp.tp_res('C1296_testemunho_conferir_exige_localizacao_e_lado_do_acostamento', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1297 — listas da localização e da janela no banco: valor fora da lista = 23514 (via, tipo de pista, faixa sem "central", sentido sem "ambos", defeito desconhecido, repetido, `sem_defeito` com outro, tamanho zero); dado da janela só no tipo pavimento; localização só em pavimento e testemunho; trocar o tipo com dado da janela recusado.
+do $$
+declare v text[] := '{}'; v_ok text[] := '{}'; r text; s text := pg_temp.tp_id(11)::text;
+begin
+  foreach r in array array[
+    'pav_pista = ''rua''', 'pav_tipo_pista = ''tripla''', 'pav_faixa = ''central''', 'pav_sentido = ''ambos''',
+    'janela_defeitos = ''{ZZ}''', 'janela_defeitos = ''{FI,FI}''', 'janela_defeitos = ''{sem_defeito,FI}''',
+    'janela_comprimento_cm = 0', 'janela_largura_cm = -5', 'tipo = ''spt'''] loop
+    v := v || (r || '=' || pg_temp.tp_try(format('update public.sondagem set %s where id = %L', r, s)));
+  end loop;
+  foreach r in array array['janela_defeitos = ''{FI,JE,TBE}''', 'janela_defeitos = ''{sem_defeito}''', 'pav_faixa = ''acostamento''', 'pav_pista = ''alca_acesso'''] loop
+    v_ok := v_ok || (r || '=' || pg_temp.tp_try(format('update public.sondagem set %s where id = %L', r, s)));
+  end loop;
+  perform pg_temp.tp_res('C1297_janela_listas_e_restricoes_do_banco',
+    (select count(*) from unnest(v) x where x like '%=23514') = 10 and (select count(*) from unnest(v_ok) x where x like '%=ok') = 4
+    and pg_temp.tp_try(format('update public.sondagem set janela_largura_cm = 10 where id = %L', pg_temp.tp_id(9))) = '23514'
+    and pg_temp.tp_try(format('update public.sondagem set pav_faixa = ''faixa_1'' where id = %L', pg_temp.tp_id(9))) = '23514'
+    and pg_temp.tp_try(format('update public.sondagem set janela_largura_cm = 10 where id = %L', pg_temp.tp_id(13))) = '23514'
+    and pg_temp.tp_try(format('update public.sondagem set tipo = ''xyz'' where id = %L', pg_temp.tp_id(9))) = '23514',
+    array_to_string(v || v_ok, ' · '));
+exception when others then perform pg_temp.tp_res('C1297_janela_listas_e_restricoes_do_banco', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1298 — camada da janela: material de lista fixa; Outro pede texto e tipo da camada; outro material não leva tipo; estados (lista, sem repetição, "sem alteração" sozinho, Outro com texto, marca visual dentro dos estados e só dos três permitidos).
+do $$
+declare v_ok text[] := '{}'; v_mau text[] := '{}'; r text[]; i int := 0; s uuid := pg_temp.tp_id(11);
+begin
+  foreach r slice 1 in array array[
+    array['material_pavimento_cod, estados_pavimento, estados_visuais', '''concreto_asfaltico'', ''{deformada,desagregada}'', ''{desagregada}'''],
+    array['material_pavimento_cod, material_pavimento, tipo_camada_outro', '''outro'', ''bica corrida'', ''granular'''],
+    array['estados_pavimento', '''{sem_alteracao_visivel}'''],
+    array['estados_pavimento, estado_outro_texto', '''{outro}'', ''mancha de óleo'''],
+    array['material_pavimento_cod', '''paralelepipedo''']] loop
+    v_ok := v_ok || pg_temp.tp_try(pg_temp.tp_cam(s, (i * 0.1)::numeric, r[1], r[2]));
+    i := i + 1;
+  end loop;
+  foreach r slice 1 in array array[
+    array['material_pavimento_cod', '''xx'''],
+    array['material_pavimento_cod, material_pavimento', '''outro'', ''bica'''],
+    array['material_pavimento_cod, tipo_camada_outro', '''brita_graduada'', ''granular'''],
+    array['material_pavimento_cod, material_pavimento, tipo_camada_outro', '''outro'', ''  '', ''solo'''],
+    array['tipo_camada_outro', '''rocha'''],
+    array['estados_pavimento', '''{sem_alteracao_visivel,deformada}'''],
+    array['estados_pavimento', '''{outro}'''],
+    array['estados_pavimento, estado_outro_texto', '''{deformada}'', ''texto solto'''],
+    array['estados_pavimento, estados_visuais', '''{deformada}'', ''{mal_compactada}'''],
+    array['estados_pavimento, estados_visuais', '''{deformada}'', ''{deformada}'''],
+    array['estados_pavimento', '''{deformada,deformada}'''],
+    array['estados_pavimento', '''{inexistente}'''],
+    array['sufixo', '''AB''']] loop
+    v_mau := v_mau || pg_temp.tp_try(pg_temp.tp_cam(s, 0.9, r[1], r[2]));
+  end loop;
+  perform pg_temp.tp_res('C1298_janela_camada_material_e_estado_no_banco',
+    (select count(*) from unnest(v_ok) x where x = 'ok') = 5 and (select count(*) from unnest(v_mau) x where x = '23514') = 13,
+    format('válidas = %s · recusadas = %s', array_to_string(v_ok, ','), array_to_string(v_mau, ',')));
+exception when others then perform pg_temp.tp_res('C1298_janela_camada_material_e_estado_no_banco', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1299 — tipos de anexo novos (foto da pista, foto do tapamento) entram; tipo desconhecido não; o tipo de sondagem `testemunho` já existe e `xyz` não.
+do $$
+declare v_a text; v_b text; v_c text;
+begin
+  v_a := pg_temp.tp_try(format('select pg_temp.tp_foto(%L, ''foto_tapamento'')', pg_temp.tp_id(1)));
+  v_b := pg_temp.tp_try(format('select pg_temp.tp_foto(%L, ''xyz'')', pg_temp.tp_id(1)));
+  v_c := pg_temp.tp_try(format('update public.sondagem set tipo = ''xyz'' where id = %L', pg_temp.tp_id(1)));
+  perform pg_temp.tp_res('C1299_testemunho_tipos_de_anexo_e_de_sondagem', v_a = 'ok' and v_b = '23514' and v_c = '23514',
+    format('foto_tapamento = %s · tipo de anexo desconhecido = %s · tipo de sondagem desconhecido = %s', v_a, v_b, v_c));
+exception when others then perform pg_temp.tp_res('C1299_testemunho_tipos_de_anexo_e_de_sondagem', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1300 — remessa: só peça de testemunho extraído (23514); cada peça em uma remessa (23505); peça inexistente (23503); peça de outra concessão (23503); caixa e transportador em branco (23514); nota repetida na concessão (23505); camada despachada não é apagada (23503), a não despachada é.
+do $$
+declare v_nao_ext text; v_ok text; v_ok2 text; v_dupla text; v_inex text; v_outra text; v_caixa text; v_transp text; v_nota text; v_apagar_despachada text; v_apagar_livre text;
+  v_r1 uuid := pg_temp.tp_id(20); v_r2 uuid := pg_temp.tp_id(21);
+begin
+  insert into public.sondagem_camada (tenant_id, projeto_id, sondagem_id, prof_de_m, prof_ate_m, descricao)
+  select tenant_id, projeto_id, id, 0, 0.1, 'x' from public.sondagem where id = pg_temp.tp_id(5);
+  perform pg_temp.tp_sond(14, 'testemunho', '00000000-0000-0000-0000-000000000a20');
+  insert into public.testemunho_dado (tenant_id, projeto_id, sondagem_id) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a20', pg_temp.tp_id(14));
+  perform pg_temp.tp_foto(pg_temp.tp_id(14));
+  update public.testemunho_dado set extraido_em = now() where sondagem_id = pg_temp.tp_id(14);
+  insert into public.sondagem_camada (tenant_id, projeto_id, sondagem_id, prof_de_m, prof_ate_m, descricao)
+  select tenant_id, projeto_id, id, 0, 0.1, 'x' from public.sondagem where id = pg_temp.tp_id(14);
+
+  insert into public.testemunho_remessa (id, tenant_id, projeto_id, codigo, data_envio, transportado_por)
+  values (v_r1, '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', 'NR-1', current_date, 'Fulano de Tal'),
+         (v_r2, '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', 'NR-2', current_date, 'Beltrano');
+  v_nao_ext := pg_temp.tp_try(format('insert into public.testemunho_remessa_item (tenant_id, projeto_id, remessa_id, sondagem_id, sufixo, caixa) values (%L, %L, %L, %L, ''A'', ''Caixa 1'')',
+    '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', v_r1, pg_temp.tp_id(5)));
+  v_ok := pg_temp.tp_try(format('insert into public.testemunho_remessa_item (tenant_id, projeto_id, remessa_id, sondagem_id, sufixo, caixa) values (%L, %L, %L, %L, ''A'', ''Caixa 1'')',
+    '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', v_r1, pg_temp.tp_id(1)));
+  v_ok2 := pg_temp.tp_try(format('insert into public.testemunho_remessa_item (tenant_id, projeto_id, remessa_id, sondagem_id, sufixo, caixa) values (%L, %L, %L, %L, ''B'', ''Caixa 1'')',
+    '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', v_r1, pg_temp.tp_id(1)));
+  v_dupla := pg_temp.tp_try(format('insert into public.testemunho_remessa_item (tenant_id, projeto_id, remessa_id, sondagem_id, sufixo, caixa) values (%L, %L, %L, %L, ''A'', ''Caixa 2'')',
+    '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', v_r2, pg_temp.tp_id(1)));
+  v_inex := pg_temp.tp_try(format('insert into public.testemunho_remessa_item (tenant_id, projeto_id, remessa_id, sondagem_id, sufixo, caixa) values (%L, %L, %L, %L, ''Z'', ''Caixa 1'')',
+    '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', v_r1, pg_temp.tp_id(1)));
+  v_outra := pg_temp.tp_try(format('insert into public.testemunho_remessa_item (tenant_id, projeto_id, remessa_id, sondagem_id, sufixo, caixa) values (%L, %L, %L, %L, ''A'', ''Caixa 1'')',
+    '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', v_r1, pg_temp.tp_id(14)));
+  v_caixa := pg_temp.tp_try(format('insert into public.testemunho_remessa_item (tenant_id, projeto_id, remessa_id, sondagem_id, sufixo, caixa) values (%L, %L, %L, %L, ''C'', ''  '')',
+    '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', v_r1, pg_temp.tp_id(1)));
+  v_transp := pg_temp.tp_try(format('insert into public.testemunho_remessa (tenant_id, projeto_id, codigo, data_envio, transportado_por) values (%L, %L, ''NR-3'', current_date, ''  '')',
+    '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10'));
+  v_nota := pg_temp.tp_try(format('insert into public.testemunho_remessa (tenant_id, projeto_id, codigo, data_envio, transportado_por) values (%L, %L, ''NR-1'', current_date, ''X'')',
+    '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10'));
+  v_apagar_despachada := pg_temp.tp_try(format('delete from public.sondagem_camada where sondagem_id = %L and sufixo = ''A''', pg_temp.tp_id(1)));
+  v_apagar_livre := pg_temp.tp_try(format('delete from public.sondagem_camada where sondagem_id = %L and sufixo = ''C''', pg_temp.tp_id(1)));
+  perform pg_temp.tp_res('C1300_testemunho_remessa_regras',
+    v_nao_ext = '23514' and v_ok = 'ok' and v_ok2 = 'ok' and v_dupla = '23505' and v_inex = '23503' and v_outra = '23503'
+    and v_caixa = '23514' and v_transp = '23514' and v_nota = '23505' and v_apagar_despachada = '23503' and v_apagar_livre = 'ok',
+    format('não extraído = %s · peça A = %s · peça B = %s · peça em 2 remessas = %s · peça inexistente = %s · peça de outra concessão = %s · caixa em branco = %s · transportador em branco = %s · nota repetida = %s · apagar camada despachada = %s · apagar camada livre = %s',
+           v_nao_ext, v_ok, v_ok2, v_dupla, v_inex, v_outra, v_caixa, v_transp, v_nota, v_apagar_despachada, v_apagar_livre));
+exception when others then perform pg_temp.tp_res('C1300_testemunho_remessa_regras', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1301 — o contador é fechado à API (RLS ligada, nenhuma policy, nenhum privilégio, na lista do leitor); as três tabelas novas têm RLS, as três policies restritivas do leitor, auditoria e os gatilhos esperados existem.
+do $$
+declare v_rls boolean; v_pol int; v_priv boolean; v_exc boolean; v_rls3 int; v_leitor int; v_trg int;
+begin
+  select c.relrowsecurity into v_rls from pg_class c where c.oid = to_regclass('public.testemunho_contador');
+  select count(*) into v_pol from pg_policies where schemaname = 'public' and tablename = 'testemunho_contador';
+  select has_table_privilege('authenticated', 'public.testemunho_contador', 'select,insert,update,delete')
+      or has_table_privilege('anon', 'public.testemunho_contador', 'select,insert,update,delete') into v_priv;
+  select 'testemunho_contador' = any (public.leitor_sem_escrita_excecoes()) into v_exc;
+  select count(*) into v_rls3 from pg_class c where c.relrowsecurity and c.oid in (to_regclass('public.testemunho_dado'), to_regclass('public.testemunho_remessa'), to_regclass('public.testemunho_remessa_item'));
+  select count(*) into v_leitor from pg_policies where schemaname = 'public' and tablename in ('testemunho_dado', 'testemunho_remessa', 'testemunho_remessa_item') and policyname like 'leitor_sem_escrita_%';
+  select count(*) into v_trg from pg_trigger t where not t.tgisinternal and t.tgname in (
+    'trg_audit_testemunho_dado', 'trg_audit_testemunho_remessa', 'trg_audit_testemunho_remessa_item', 'trg_sondagem_pav_conferida',
+    'trg_sondagem_testemunho_codigo', 'trg_sondagem_camada_sufixo', 'trg_sondagem_anexo_foto_pista', 'trg_testemunho_dado_valida', 'trg_testemunho_remessa_item_valida');
+  perform pg_temp.tp_res('C1301_testemunho_contador_fechado_e_tabelas_protegidas',
+    v_rls and v_pol = 0 and not v_priv and v_exc and v_rls3 = 3 and v_leitor = 9 and v_trg = 9,
+    format('contador rls=%s policies=%s privilégio=%s na_lista=%s · tabelas com rls=%s · policies de leitor=%s · gatilhos=%s', v_rls, v_pol, v_priv, v_exc, v_rls3, v_leitor, v_trg));
+exception when others then perform pg_temp.tp_res('C1301_testemunho_contador_fechado_e_tabelas_protegidas', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1302 — isolamento entre clientes: o usuário B tenta gastar o contador e criar testemunho na concessão de A (com o cliente dele e com o de A) = 42501 nos dois; não lê o contador (42501); cria o dele normalmente (a numeração da concessão de B segue, 0002) e o contador de A não se mexe.
+insert into _tp values ('a_antes', (select ultimo::text from public.testemunho_contador where projeto_id = '00000000-0000-0000-0000-000000000a10'));
+set local role authenticated;
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000b0200","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000b2"}}';
+do $$
+begin
+  insert into _tp values ('b_na_de_a', pg_temp.tp_try(format('insert into public.sondagem (tenant_id, projeto_id, codigo, tipo, prof_final_m, geom) values (%L, %L, ''x'', ''testemunho'', 1, ST_SetSRID(ST_MakePoint(-39.0, -9.5), 4326))',
+    '00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-000000000a10')));
+  insert into _tp values ('b_com_tenant_de_a', pg_temp.tp_try(format('insert into public.sondagem (tenant_id, projeto_id, codigo, tipo, prof_final_m, geom) values (%L, %L, ''x'', ''testemunho'', 1, ST_SetSRID(ST_MakePoint(-39.0, -9.5), 4326))',
+    '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10')));
+  insert into _tp values ('b_le_contador', pg_temp.tp_try('select * from public.testemunho_contador'));
+  insert into _tp values ('b_dele', pg_temp.tp_try(format('insert into public.sondagem (id, tenant_id, projeto_id, codigo, tipo, prof_final_m, geom) values (%L, %L, %L, ''x'', ''testemunho'', 1, ST_SetSRID(ST_MakePoint(-39.0, -9.5), 4326))',
+    pg_temp.tp_id(30), '00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-000000000b20')));
+exception when others then insert into _tp values ('erro', sqlerrm);
+end $$;
+reset role;
+set request.jwt.claims to '{}';
+do $$
+declare v_dele text; v_a_depois text; v_a_antes text;
+begin
+  select v into v_a_antes from _tp where k = 'a_antes';
+  select ultimo::text into v_a_depois from public.testemunho_contador where projeto_id = '00000000-0000-0000-0000-000000000a10';
+  perform pg_temp.tp_res('C1302_testemunho_contador_isolado_entre_clientes',
+    (select v from _tp where k = 'b_na_de_a') = '42501' and (select v from _tp where k = 'b_com_tenant_de_a') = '42501'
+    and (select v from _tp where k = 'b_le_contador') = '42501' and v_a_antes = v_a_depois and v_a_antes is not null,
+    format('B em A com o cliente dele = %s · B em A com o cliente de A = %s · B lê contador = %s · B cria o dele = %s · contador de A antes/depois = %s/%s%s',
+      (select v from _tp where k = 'b_na_de_a'), (select v from _tp where k = 'b_com_tenant_de_a'), (select v from _tp where k = 'b_le_contador'),
+      (select v from _tp where k = 'b_dele'), v_a_antes, v_a_depois, coalesce(' · erro: ' || (select v from _tp where k = 'erro'), '')));
+exception when others then perform pg_temp.tp_res('C1302_testemunho_contador_isolado_entre_clientes', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1303 — o usuário B (sem ser dono do banco) cria o testemunho dele pela API: a gravação passa e a concessão de B segue a própria contagem (0002, depois do 0001 de C1287).
+do $$
+begin
+  perform pg_temp.tp_res('C1303_testemunho_usuario_comum_cria_com_numeracao_propria',
+    (select v from _tp where k = 'b_dele') = 'ok' and (select codigo from public.sondagem where id = pg_temp.tp_id(30)) = 'CP-0002',
+    format('gravação do B = %s · código = %s', (select v from _tp where k = 'b_dele'), (select codigo from public.sondagem where id = pg_temp.tp_id(30))));
+exception when others then perform pg_temp.tp_res('C1303_testemunho_usuario_comum_cria_com_numeracao_propria', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1304 — visão do usuário: B não enxerga nenhuma linha das três tabelas de A; A (administrador) enxerga as suas; leitor de A não grava (42501 na inserção, 0 linhas na alteração); operador de A grava mas não apaga (0 linhas); administrador de A apaga.
+set local role authenticated;
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000b0200","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000b2"}}';
+insert into _tp select 'b_ve', (select count(*) from public.testemunho_dado)::text || '/' || (select count(*) from public.testemunho_remessa)::text || '/' || (select count(*) from public.testemunho_remessa_item)::text;
+reset role;
+set local role authenticated;
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0100","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+insert into _tp select 'a_ve', (select count(*) from public.testemunho_dado where projeto_id = '00000000-0000-0000-0000-000000000a10')::text || '/' || (select count(*) from public.testemunho_remessa where projeto_id = '00000000-0000-0000-0000-000000000a10')::text || '/' || (select count(*) from public.testemunho_remessa_item where projeto_id = '00000000-0000-0000-0000-000000000a10')::text;
+reset role;
+set local role authenticated;
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0503","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+do $$
+declare v_n int;
+begin
+  insert into _tp values ('leitor_ins', pg_temp.tp_try(format('insert into public.testemunho_remessa (tenant_id, projeto_id, codigo, data_envio, transportado_por) values (%L, %L, ''NR-L'', current_date, ''X'')',
+    '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10')));
+  update public.testemunho_remessa set observacao = 'x' where projeto_id = '00000000-0000-0000-0000-000000000a10';
+  get diagnostics v_n = row_count;
+  insert into _tp values ('leitor_upd', v_n::text);
+end $$;
+reset role;
+set local role authenticated;
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0300","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+do $$
+declare v_n int;
+begin
+  insert into _tp values ('oper_ins', pg_temp.tp_try(format('insert into public.testemunho_remessa (tenant_id, projeto_id, codigo, data_envio, transportado_por) values (%L, %L, ''NR-O'', current_date, ''X'')',
+    '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10')));
+  delete from public.testemunho_remessa where codigo = 'NR-O';
+  get diagnostics v_n = row_count;
+  insert into _tp values ('oper_del', v_n::text);
+end $$;
+reset role;
+set local role authenticated;
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0100","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+do $$
+declare v_n int;
+begin
+  delete from public.testemunho_remessa where codigo = 'NR-O';
+  get diagnostics v_n = row_count;
+  insert into _tp values ('admin_del', v_n::text);
+end $$;
+reset role;
+set request.jwt.claims to '{}';
+do $$
+begin
+  perform pg_temp.tp_res('C1304_testemunho_tabelas_acesso_por_papel',
+    (select v from _tp where k = 'b_ve') = '0/0/0' and (select v from _tp where k = 'a_ve') = '2/2/2'
+    and (select v from _tp where k = 'leitor_ins') = '42501' and (select v from _tp where k = 'leitor_upd') = '0'
+    and (select v from _tp where k = 'oper_ins') = 'ok' and (select v from _tp where k = 'oper_del') = '0' and (select v from _tp where k = 'admin_del') = '1',
+    (select string_agg(k || '=' || v, ' · ' order by k) from _tp where k in ('b_ve', 'a_ve', 'leitor_ins', 'leitor_upd', 'oper_ins', 'oper_del', 'admin_del')));
+exception when others then perform pg_temp.tp_res('C1304_testemunho_tabelas_acesso_por_papel', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1305 — o código gerado não bate com outra investigação: se os dois números seguintes do contador já são códigos ativos de outro tipo, o testemunho pula para o terceiro e o contador para nele; código de sondagem apagada (excluido_em) não bloqueia; o testemunho seguinte recebe o número depois.
+do $$
+declare v_u int; v_a text; v_b text; v_cont int;
+begin
+  select ultimo into v_u from public.testemunho_contador where projeto_id = '00000000-0000-0000-0000-000000000a10';
+  insert into public.sondagem (tenant_id, projeto_id, codigo, tipo, prof_final_m, geom)
+  select '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', 'CP-' || lpad((v_u + g)::text, 4, '0'), 'spt', 1, ST_SetSRID(ST_MakePoint(-39.0, -9.5), 4326)
+    from generate_series(1, 2) g;
+  insert into public.sondagem (tenant_id, projeto_id, codigo, tipo, prof_final_m, geom, excluido_em)
+  values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', 'CP-' || lpad((v_u + 3)::text, 4, '0'), 'spt', 1, ST_SetSRID(ST_MakePoint(-39.0, -9.5), 4326), now());
+  perform pg_temp.tp_sond(35, 'testemunho');
+  select codigo into v_a from public.sondagem where id = pg_temp.tp_id(35);
+  select ultimo into v_cont from public.testemunho_contador where projeto_id = '00000000-0000-0000-0000-000000000a10';
+  perform pg_temp.tp_sond(31, 'testemunho');
+  select codigo into v_b from public.sondagem where id = pg_temp.tp_id(31);
+  perform pg_temp.tp_res('C1305_testemunho_codigo_pula_numero_ja_usado_por_outra_investigacao',
+    v_a = 'CP-' || lpad((v_u + 3)::text, 4, '0') and v_cont = v_u + 3 and v_b = 'CP-' || lpad((v_u + 4)::text, 4, '0'),
+    format('antes = %s · primeiro = %s · contador = %s · seguinte = %s', v_u, v_a, v_cont, v_b));
+exception when others then perform pg_temp.tp_res('C1305_testemunho_codigo_pula_numero_ja_usado_por_outra_investigacao', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1306 — foto na pista também vale quando o registro de extração muda de sondagem: mover um dado já extraído para testemunho sem a foto = 23514; para testemunho com a foto passa.
+do $$
+declare v_sem text; v_com text;
+begin
+  perform pg_temp.tp_sond(32, 'testemunho');
+  perform pg_temp.tp_sond(33, 'testemunho');
+  insert into public.testemunho_dado (tenant_id, projeto_id, sondagem_id) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', pg_temp.tp_id(32));
+  perform pg_temp.tp_foto(pg_temp.tp_id(32));
+  update public.testemunho_dado set extraido_em = now() where sondagem_id = pg_temp.tp_id(32);
+  v_sem := pg_temp.tp_try(format('update public.testemunho_dado set sondagem_id = %L where sondagem_id = %L', pg_temp.tp_id(33), pg_temp.tp_id(32)));
+  perform pg_temp.tp_foto(pg_temp.tp_id(33));
+  v_com := pg_temp.tp_try(format('update public.testemunho_dado set sondagem_id = %L where sondagem_id = %L', pg_temp.tp_id(33), pg_temp.tp_id(32)));
+  perform pg_temp.tp_res('C1306_testemunho_dado_mudar_de_sondagem_exige_foto_na_pista', v_sem = '23514' and v_com = 'ok',
+    format('mover para testemunho sem foto = %s · mover para testemunho com foto = %s', v_sem, v_com));
+exception when others then perform pg_temp.tp_res('C1306_testemunho_dado_mudar_de_sondagem_exige_foto_na_pista', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1307 — a letra da camada não muda depois de gravada: trocar (23514, com a frase em português) ou apagar a letra é recusado; regravar a mesma letra passa; camada sem letra (outro tipo) pode receber uma.
+do $$
+declare v_troca text; v_msg text; v_limpa text; v_igual text; v_sem_letra text; v_letra text;
+begin
+  perform pg_temp.tp_sond(34, 'testemunho');
+  execute pg_temp.tp_cam(pg_temp.tp_id(34), 0.0);
+  v_troca := pg_temp.tp_try(format('update public.sondagem_camada set sufixo = ''Z'' where sondagem_id = %L', pg_temp.tp_id(34)));
+  v_msg := pg_temp.tp_msg(format('update public.sondagem_camada set sufixo = ''Z'' where sondagem_id = %L', pg_temp.tp_id(34)));
+  v_limpa := pg_temp.tp_try(format('update public.sondagem_camada set sufixo = null where sondagem_id = %L', pg_temp.tp_id(34)));
+  v_igual := pg_temp.tp_try(format('update public.sondagem_camada set sufixo = ''A'', descricao = ''y'' where sondagem_id = %L', pg_temp.tp_id(34)));
+  v_sem_letra := pg_temp.tp_try(format('update public.sondagem_camada set sufixo = ''A'' where sondagem_id = %L', pg_temp.tp_id(9)));
+  select sufixo into v_letra from public.sondagem_camada where sondagem_id = pg_temp.tp_id(34);
+  perform pg_temp.tp_res('C1307_testemunho_letra_da_camada_imutavel',
+    v_troca = '23514' and v_msg like '23514:%letra%' and v_limpa = '23514' and v_igual = 'ok' and v_sem_letra = 'ok' and v_letra = 'A',
+    format('trocar = %s · mensagem = %s · apagar = %s · regravar igual = %s · dar letra a camada sem letra = %s · letra final = %s', v_troca, v_msg, v_limpa, v_igual, v_sem_letra, v_letra));
+exception when others then perform pg_temp.tp_res('C1307_testemunho_letra_da_camada_imutavel', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- ----------------------------------------------------------------------------
 -- 0217: funções da extensão postgis_raster fechadas para quem não entrou (anon e PUBLIC); authenticated segue executando.
 -- Mapa e perfil não mudam: os valores esperados abaixo são o estado de ANTES da 0217, escritos à mão (anon/authenticated/service_role).
 -- ----------------------------------------------------------------------------

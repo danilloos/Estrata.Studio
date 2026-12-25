@@ -7,6 +7,8 @@ export const COR_TIPO: Readonly<Record<TipoSondagem, string>> = Object.freeze({
   trado: CHART_COLORS.chartOlive,
   poco_inspecao: CHART_COLORS.chartForest,
   pavimento: CHART_COLORS.saffron,
+  // Mesma família do pavimento (testemunho é a extração do mesmo pavimento); a paleta D26 não tem matiz livre.
+  testemunho: CHART_COLORS.saffron,
   rotativa: CHART_COLORS.chartPlum,
   mista: CHART_COLORS.chartIris,
   dcp: CHART_COLORS.lichen,

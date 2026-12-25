@@ -23,7 +23,8 @@ import type {
   SondagemUnidadeRow,
   SptForm,
 } from "./schema";
-import { filhasQueSomem, mensagemTrocaDeTipo, type FilhaDoTipo } from "./troca_tipo";
+import { filhasQueSomem, mensagemTrocaDeTipo, mensagemTrocaInvestigacao, type FilhaDoTipo } from "./troca_tipo";
+import type { TipoSondagem } from "@/lib/domain/sondagem/nbr6484";
 
 /**
  * Queries do acervo de sondagens — SPECS-Pavicycle.studio.md §Sondagens §3, §4 e §7.
@@ -44,6 +45,21 @@ const SEM_PERMISSAO = "Sondagem não encontrada ou sem permissão de edição.";
 const AVISO_KM_SEM_MALHA = "Sem malha neste km: o furo fica fora do perfil longitudinal.";
 const AVISO_VOLTOU_RASCUNHO = "Sondagem voltou a rascunho: confira novamente.";
 
+const MSG_CAMADA_EM_REMESSA = "Esta camada já está numa remessa e não pode ser removida.";
+
+/** Abertura das frases que as funções das migrations 0224/0225 levantam com SQLSTATE 23514 (já em pt-BR e claras ao usuário). */
+const PREFIXOS_REGRA_DO_BANCO = [
+  "Para conferir faltam: ",
+  "O código do testemunho é gerado pelo sistema",
+  "Não há código de testemunho livre",
+  "O testemunho já usa todas as letras",
+  "A letra da peça do testemunho não muda",
+  "Os dados de extração só valem",
+  "Para marcar como extraído, anexe a foto",
+  "Este testemunho já foi extraído",
+  "Só entra na remessa a peça",
+];
+
 function translatePgError(
   err: { message?: string; code?: string; constraint_name?: string },
   duplicado = "Já existe uma sondagem com este código nesta concessão."
@@ -53,7 +69,11 @@ function translatePgError(
   // Nomes de FK/constraint do módulo: SQLSTATE 23503 não distingue qual.
   if (/sondagem_camada_unidade_fk/.test(fk)) return "Unidade geotécnica não pertence a esta concessão.";
   if (/sondagem_origem_fk/.test(fk)) return "Furo de origem não pertence a esta concessão.";
+  if (/testemunho_remessa_item_peca_fk/.test(fk)) return MSG_CAMADA_EM_REMESSA;
   if (/exclusion_violation|sobrep[oõ]e/i.test(msg)) return "Camadas sobrepostas no mesmo furo.";
+  // Regra levantada por função do banco (0224/0225): só repassa a frase que o banco levantou se ela abre com um dos
+  // prefixos conhecidos abaixo (lista fechada; texto de CHECK ou de outra função cai na frase genérica).
+  if (err.code === "23514" && PREFIXOS_REGRA_DO_BANCO.some((p) => msg.startsWith(p))) return msg;
   return mensagemErroBanco(err, {
     exclusao: "Camadas sobrepostas no mesmo furo.",
     duplicado,
@@ -358,9 +378,11 @@ function arredondaComoPostgres(x: number, escala: number): number {
 
 /** Valor como o banco o guarda (numeric como texto, `date` do postgres.js como Date, `time` com segundos). */
 function comoGravado(coluna: string, v: unknown): string | number | boolean | null {
+  // text[]: o banco guarda a ordem em que veio, mas a lista é um conjunto (a tela pode reordenar).
   if (v === null || v === undefined || v === "") return null;
   if (coluna in ESCALA) return arredondaComoPostgres(Number(v), ESCALA[coluna]);
   if (BOOLEANAS.has(coluna)) return v === true || v === "true";
+  if (Array.isArray(v)) return v.length ? JSON.stringify([...v].map(String).sort()) : null;
   if (v instanceof Date) return v.toISOString().slice(0, 10);
   if (coluna === "hora") return /^\d{2}:\d{2}$/.test(String(v)) ? `${v}:00` : String(v);
   return String(v);
@@ -485,6 +507,48 @@ export async function updateSondagem(
   const bloqueio = mensagemTrocaDeTipo(form.tipo, gravadas);
   if (bloqueio) return { ok: false, error: bloqueio, campo: "tipo", avisos: [] };
 
+  // Janela de pavimento e testemunho: dado que só vale no tipo de origem não pode ficar órfão. As consultas
+  // extras só rodam quando o tipo muda.
+  if (atual.tipo !== form.tipo) {
+    const tipoAtual = atual.tipo as TipoSondagem;
+    const a = atual as Record<string, unknown>;
+    const temLista = (v: unknown) => Array.isArray(v) && v.length > 0;
+    const dados = {
+      janela: a.janela_comprimento_cm != null || a.janela_largura_cm != null || temLista(a.janela_defeitos),
+      local: a.pav_pista != null || a.pav_tipo_pista != null || a.pav_faixa != null || a.pav_sentido != null,
+      testemunho: false,
+      camadas: false,
+    };
+    if (tipoAtual === "testemunho") {
+      const { count, error: errDado } = await supabase
+        .from("testemunho_dado")
+        .select("id", { count: "exact", head: true })
+        .eq("sondagem_id", id);
+      if (errDado) {
+        logger.warn({ err: errDado }, "[sondagem.updateSondagem] testemunho_dado");
+        return { ok: false, error: "Falha ao verificar os dados do furo. Tente novamente.", avisos: [] };
+      }
+      dados.testemunho = (count ?? 0) > 0;
+    }
+    if (tipoAtual === "pavimento" || tipoAtual === "testemunho") {
+      const { data: cams, error: errCam } = await supabase
+        .from("sondagem_camada")
+        .select("material_pavimento_cod, tipo_camada_outro, estados_pavimento, estado_outro_texto, estados_visuais")
+        .eq("sondagem_id", id);
+      if (errCam) {
+        logger.warn({ err: errCam }, "[sondagem.updateSondagem] camadas");
+        return { ok: false, error: "Falha ao verificar os dados do furo. Tente novamente.", avisos: [] };
+      }
+      dados.camadas = ((cams ?? []) as Record<string, unknown>[]).some(
+        (c) =>
+          c.material_pavimento_cod != null || c.tipo_camada_outro != null || c.estado_outro_texto != null ||
+          temLista(c.estados_pavimento) || temLista(c.estados_visuais)
+      );
+    }
+    const bloqueioInv = mensagemTrocaInvestigacao(tipoAtual, form.tipo, dados);
+    if (bloqueioInv) return { ok: false, error: bloqueioInv, campo: "tipo", avisos: [] };
+  }
+
   const pos = await resolverPosicao(projetoId, form.posicao);
   if (!pos.ok) return { ok: false, error: pos.erro, campo: pos.campo, avisos: [] };
 
@@ -553,7 +617,8 @@ export type ResultadoFilhas = { ok: boolean; error?: string; avisos?: string[]; 
 const COLUNAS_FILHA: Record<TabelaFilha, string[]> = {
   sondagem_camada: [
     "prof_de_m", "prof_ate_m", "descricao", "cor", "consistencia_compacidade", "origem", "funcao_pavimento",
-    "material_pavimento", "unidade_id", "lente", "amostra_codigo", "hrb", "sucs", "mct", "umidade_pct", "observacao",
+    "material_pavimento", "material_pavimento_cod", "tipo_camada_outro", "estados_pavimento", "estado_outro_texto",
+    "estados_visuais", "unidade_id", "lente", "amostra_codigo", "hrb", "sucs", "mct", "umidade_pct", "observacao",
   ],
   sondagem_spt: [
     "prof_m", "golpes_1", "golpes_2", "golpes_3", "pen_1_cm", "pen_2_cm", "pen_3_cm", "amostra_codigo", "metodo_avanco",
@@ -565,38 +630,57 @@ const COLUNAS_FILHA: Record<TabelaFilha, string[]> = {
   sondagem_dcp: ["prof_mm", "golpes"],
 };
 
-/** Camada com ensaios ligados (ensaio.ref_tipo='sondagem_camada') que a gravação removeria ou reintervalaria. */
+/** Gravação de camadas recusada com a frase já pronta ao usuário (ensaios ligados ou peça já numa remessa). */
 class CamadaComEnsaiosError extends Error {}
 
+type CamadaAtual = {
+  id: string;
+  prof_de_m: unknown;
+  prof_ate_m: unknown;
+  ensaios: unknown;
+  remessas?: unknown;
+  sufixo?: string | null;
+};
+
+/** O que a gravação das camadas faz: atualizar no lugar, inserir as novas, apagar as que saíram do formulário. */
+type PlanoCamadas = { atualizar: { id: string; registro: Record<string, unknown> }[]; inserir: Record<string, unknown>[]; remover: string[] };
+
 /**
- * T-193 — o replace de camadas apaga e reinsere; sem cuidado cada save geraria ids
- * novos e deixaria `ensaio.ref_id` (FK lógica, sem constraint) apontando para nada.
- * O formulário não devolve o id da camada, então casa por intervalo (de, até): a
- * camada de mesmo intervalo reaproveita o id. Camada que sumiria ou mudaria de
- * intervalo COM ensaios ligados barra o save. Conta pela conexão do dono: o RLS do
- * ensaio é por obra e esconderia ensaios de outras obras da concessão.
+ * T-193 + 0225 — as camadas são gravadas NO LUGAR: a camada de uma peça de testemunho já enviada ao laboratório não
+ * pode ser apagada (a remessa aponta para ela). Casa cada linha do formulário com a camada gravada pelo `id`, se o
+ * formulário o traz, ou pelo intervalo (de, até); a casada é atualizada (mantém id, letra e ensaios), a sem par é
+ * inserida e a gravada sem par é apagada. Apagar camada com ensaios ligados ou numa remessa barra o save. Conta pela
+ * conexão do dono: o RLS do ensaio é por obra e esconderia ensaios de outras obras da concessão.
  */
 async function reconciliarCamadas(
   tx: ReturnType<typeof adminSql>,
   sondagemId: string,
   projetoId: string,
-  registros: Record<string, unknown>[]
-): Promise<void> {
+  registros: Record<string, unknown>[],
+  completas: Map<string, Record<string, unknown>>
+): Promise<PlanoCamadas> {
   const chave = (de: unknown, ate: unknown) => `${Number(Number(de).toFixed(2))}|${Number(Number(ate).toFixed(2))}`;
-  const atuais = (await tx`select c.id, c.prof_de_m, c.prof_ate_m, (select count(*) from public.ensaio e where e.ref_tipo = 'sondagem_camada' and e.ref_id = c.id) as ensaios from public.sondagem_camada c where c.sondagem_id = ${sondagemId} and c.projeto_id = ${projetoId}`) as unknown as {
-    id: string;
-    prof_de_m: unknown;
-    prof_ate_m: unknown;
-    ensaios: unknown;
-  }[];
-  const livres = new Map(atuais.map((a) => [chave(a.prof_de_m, a.prof_ate_m), a]));
+  const atuais = (await tx`select c.id, c.sufixo, c.prof_de_m, c.prof_ate_m, (select count(*) from public.ensaio e where e.ref_tipo = 'sondagem_camada' and e.ref_id = c.id) as ensaios, (select count(*) from public.testemunho_remessa_item i where i.sondagem_id = c.sondagem_id and i.sufixo = c.sufixo) as remessas from public.sondagem_camada c where c.sondagem_id = ${sondagemId} and c.projeto_id = ${projetoId}`) as unknown as CamadaAtual[];
+  const livres = new Map(atuais.map((a) => [a.id, a]));
+  const casadas = new Map<Record<string, unknown>, CamadaAtual>();
   for (const r of registros) {
+    const a = typeof r.id === "string" ? livres.get(r.id) : undefined;
+    if (a) {
+      casadas.set(r, a);
+      livres.delete(a.id);
+    }
+  }
+  for (const r of registros) {
+    if (casadas.has(r)) continue;
     const k = chave(r.prof_de_m, r.prof_ate_m);
-    const casada = livres.get(k);
-    if (casada) livres.delete(k);
-    r.id = casada?.id ?? crypto.randomUUID();
+    const a = [...livres.values()].find((x) => chave(x.prof_de_m, x.prof_ate_m) === k);
+    if (a) {
+      casadas.set(r, a);
+      livres.delete(a.id);
+    }
   }
   for (const a of livres.values()) {
+    if (Number(a.remessas) > 0) throw new CamadaComEnsaiosError(MSG_CAMADA_EM_REMESSA);
     const n = Number(a.ensaios);
     if (n > 0) {
       throw new CamadaComEnsaiosError(
@@ -604,6 +688,18 @@ async function reconciliarCamadas(
       );
     }
   }
+  const plano: PlanoCamadas = { atualizar: [], inserir: [], remover: [...livres.keys()] };
+  for (const r of registros) {
+    const a = casadas.get(r);
+    if (!a) {
+      plano.inserir.push({ ...r, id: crypto.randomUUID() });
+      continue;
+    }
+    const gravada = completas.get(a.id) ?? {};
+    const mudou = COLUNAS_FILHA.sondagem_camada.some((c) => comoGravado(c, gravada[c]) !== comoGravado(c, r[c]));
+    if (mudou) plano.atualizar.push({ id: a.id, registro: r });
+  }
+  return plano;
 }
 
 /**
@@ -628,7 +724,10 @@ async function substituirFilhas(
       projeto_id: pai.projeto_id,
       sondagem_id: sondagemId,
     };
-    return Object.fromEntries(colunas.map((c) => [c, completo[c] ?? null]));
+    const registro = Object.fromEntries(colunas.map((c) => [c, completo[c] ?? null]));
+    // Camada: o `id` que o formulário trouxer (se trouxer) casa com a camada gravada.
+    if (tabela === "sondagem_camada" && typeof l.id === "string") registro.id = l.id;
+    return registro;
   });
   let alterado = true;
   try {
@@ -638,11 +737,23 @@ async function substituirFilhas(
         alterado = false;
         return;
       }
-      if (tabela === "sondagem_camada") await reconciliarCamadas(tx as never, sondagemId, pai.projeto_id, registros);
-      await tx`delete from ${tx(tabela)} where sondagem_id = ${sondagemId} and projeto_id = ${pai.projeto_id}`;
-      if (registros.length) {
-        const colsInsert = tabela === "sondagem_camada" ? [...colunas, "id"] : colunas;
-        await tx`insert into ${tx(tabela)} ${tx(registros as never, ...colsInsert)}`;
+      if (tabela === "sondagem_camada") {
+        const completas = new Map(atuais.map((a) => [String(a.id), a]));
+        const plano = await reconciliarCamadas(tx as never, sondagemId, pai.projeto_id, registros, completas);
+        // Ordem: apaga o que saiu, atualiza o que existe (intervalo igual, sem sobreposição passageira), insere o novo
+        // (sem letra no comando: o banco dá a próxima).
+        for (const id of plano.remover) {
+          await tx`delete from public.sondagem_camada where id = ${id} and sondagem_id = ${sondagemId} and projeto_id = ${pai.projeto_id}`;
+        }
+        for (const { id, registro } of plano.atualizar) {
+          await tx`update public.sondagem_camada set ${tx(registro as never, ...COLUNAS_FILHA.sondagem_camada)} where id = ${id} and sondagem_id = ${sondagemId} and projeto_id = ${pai.projeto_id}`;
+        }
+        if (plano.inserir.length) {
+          await tx`insert into public.sondagem_camada ${tx(plano.inserir as never, ...colunas, "id")}`;
+        }
+      } else {
+        await tx`delete from ${tx(tabela)} where sondagem_id = ${sondagemId} and projeto_id = ${pai.projeto_id}`;
+        if (registros.length) await tx`insert into ${tx(tabela)} ${tx(registros as never, ...colunas)}`;
       }
       if (pai.conferida) {
         await tx`update public.sondagem set status = 'rascunho', atualizado_em = now() where id = ${sondagemId} and projeto_id = ${pai.projeto_id}`;

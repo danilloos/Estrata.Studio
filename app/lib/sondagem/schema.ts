@@ -3,6 +3,16 @@ import { optionalString } from "@/lib/form/optional-string";
 import { lerKm, lerNumero } from "@/lib/domain/malha/numeros";
 import type { CbrSubleito, NaResumo } from "@/lib/domain/sondagem/resumo";
 import { CONSISTENCIAS, CRITERIOS_PARALISACAO, TIPOS_SONDAGEM, type TipoSondagem } from "@/lib/domain/sondagem/nbr6484";
+import {
+  FUNCOES_PAVIMENTO,
+  MATERIAIS_PAVIMENTO,
+  SENTIDOS_PAV,
+  TIPOS_CAMADA,
+  erroDefeitos,
+  erroEstadosCamada,
+} from "@/lib/domain/sondagem/janela_pavimento";
+import { TRECHO_FAIXAS, TRECHO_PISTAS } from "@/lib/trecho/status";
+import { SEGMENTO_TIPOS_PISTA } from "@/lib/segmento/schema";
 
 /**
  * Schemas Zod do acervo de sondagens — SPECS-Pavicycle.studio.md §Sondagens §3/§4.
@@ -29,6 +39,13 @@ const data = () =>
   z.preprocess((v) => (vazio(v) ? undefined : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida").optional());
 
 export const LADOS = ["LD", "LE", "eixo", "canteiro"] as const;
+/**
+ * Local da janela de pavimento e do testemunho (migration 0224): reaproveita as listas de `trecho` (via e faixa)
+ * e de `segmento` (simples/dupla). Valores = CHECK `sondagem_pav_*_check` (teste de paridade).
+ */
+export const PAV_PISTAS = TRECHO_PISTAS;
+export const PAV_FAIXAS = TRECHO_FAIXAS.filter((f) => f !== "central");
+export const PAV_TIPOS_PISTA = SEGMENTO_TIPOS_PISTA;
 export const DATUNS = ["sirgas2000", "sad69", "wgs84"] as const;
 /** `boletim` = cota impressa no boletim sem RN declarada (acervo DNIT, T-195). */
 export const COTA_ORIGENS_INFORMADAS = ["levantamento_rn", "arbitraria", "boletim"] as const;
@@ -85,6 +102,19 @@ const POSICAO_SCHEMA = z.discriminatedUnion("modo", [
 const positivo = (max: number) =>
   numeroOpt().refine((v) => v === undefined || (v > 0 && v <= max), `Valor deve ser maior que 0 e até ${max}`);
 
+/** Lista de códigos: vazio → undefined; texto solto vira lista de um item. */
+const listaTexto = () =>
+  z.preprocess(
+    (v) => (vazio(v) ? undefined : Array.isArray(v) ? v : [v]),
+    z.array(z.string().trim().min(1).max(60)).optional()
+  );
+/** Dimensão da janela em cm, inteiro positivo (a lista tem teto de 1000 cm = 10 m). */
+const cmInteiro = () =>
+  z.preprocess(
+    lerTexto,
+    z.number({ error: msgTipo(MSG_NUM) }).int("Número inteiro de cm").min(1, "Maior que 0").max(1000, "Até 1000 cm").optional()
+  );
+
 export const SONDAGEM_FORM_SCHEMA = z
   .object({
     codigo: z.string().trim().min(1, "Informe o código").max(60, "Máximo 60 caracteres"),
@@ -130,8 +160,20 @@ export const SONDAGEM_FORM_SCHEMA = z
     origem_ref: optionalString(120),
     data_documento: data(),
     observacao: optionalString(2000),
+    // Local e janela de pavimento / testemunho (migration 0224). Todos opcionais: furo antigo não é tocado.
+    pav_pista: enumOpt([...TRECHO_PISTAS] as [string, ...string[]]),
+    pav_tipo_pista: enumOpt([...SEGMENTO_TIPOS_PISTA]),
+    pav_faixa: enumOpt(PAV_FAIXAS as unknown as [string, ...string[]]),
+    pav_sentido: enumOpt([...SENTIDOS_PAV]),
+    janela_comprimento_cm: cmInteiro(),
+    janela_largura_cm: cmInteiro(),
+    janela_defeitos: listaTexto(),
   })
   .superRefine((v, ctx) => {
+    if (v.janela_defeitos) {
+      const erro = erroDefeitos(v.janela_defeitos);
+      if (erro) ctx.addIssue({ code: "custom", path: ["janela_defeitos"], message: erro });
+    }
     if (v.cota_boca_m !== undefined && !v.cota_origem) {
       ctx.addIssue({ code: "custom", path: ["cota_origem"], message: "Informe a origem da cota" });
     }
@@ -186,8 +228,14 @@ export const CAMADA_FORM_SCHEMA = z
     cor: optionalString(60),
     consistencia_compacidade: enumOpt(CONSISTENCIAS.map((c) => c.valor) as [string, ...string[]]),
     origem: enumOpt(["aterro", "transportado", "residual", "saprolito", "rocha_alterada", "rocha_sa", "pavimento"]),
-    funcao_pavimento: enumOpt(["revestimento", "base", "sub_base", "reforco", "subleito"]),
+    funcao_pavimento: enumOpt([...FUNCOES_PAVIMENTO]),
     material_pavimento: optionalString(60),
+    // Material por código, tipo (só com "outro") e estados da camada (migration 0224).
+    material_pavimento_cod: enumOpt(MATERIAIS_PAVIMENTO.map((m) => m.codigo) as [string, ...string[]]),
+    tipo_camada_outro: enumOpt([...TIPOS_CAMADA]),
+    estados_pavimento: listaTexto(),
+    estado_outro_texto: optionalString(200),
+    estados_visuais: listaTexto(),
     unidade_id: z.preprocess((v) => (vazio(v) ? undefined : v), z.string().guid("Unidade inválida").optional()),
     lente: z.boolean().default(false),
     amostra_codigo: optionalString(60),
@@ -200,6 +248,32 @@ export const CAMADA_FORM_SCHEMA = z
   .refine((v) => v.prof_ate_m > v.prof_de_m, {
     path: ["prof_ate_m"],
     message: "Deve ser maior que a profundidade inicial",
+  })
+  .superRefine((v, ctx) => {
+    if (v.material_pavimento_cod === "outro" && !v.tipo_camada_outro) {
+      ctx.addIssue({ code: "custom", path: ["tipo_camada_outro"], message: "Informe o tipo da camada (asfáltica, granular, cimentada ou solo)." });
+    }
+    if (v.material_pavimento_cod !== "outro" && v.tipo_camada_outro) {
+      ctx.addIssue({ code: "custom", path: ["tipo_camada_outro"], message: "O tipo só vale para material \"Outro\"." });
+    }
+    if (v.material_pavimento_cod === "outro" && !v.material_pavimento) {
+      ctx.addIssue({ code: "custom", path: ["material_pavimento"], message: "Descreva o material \"Outro\"." });
+    }
+    const estados = v.estados_pavimento ?? [];
+    if (estados.length === 0 && (v.estado_outro_texto || (v.estados_visuais ?? []).length > 0)) {
+      ctx.addIssue({ code: "custom", path: ["estados_pavimento"], message: "Marque o estado da camada." });
+      return;
+    }
+    if (estados.length === 0) return;
+    const erro = erroEstadosCamada({
+      estados,
+      funcao: v.funcao_pavimento,
+      materialCod: v.material_pavimento_cod,
+      tipoOutro: v.tipo_camada_outro,
+      estadoOutroTexto: v.estado_outro_texto,
+      estadosVisuais: v.estados_visuais,
+    });
+    if (erro) ctx.addIssue({ code: "custom", path: ["estados_pavimento"], message: erro });
   });
 export type CamadaForm = z.infer<typeof CAMADA_FORM_SCHEMA>;
 
@@ -402,6 +476,11 @@ export interface SondagemUnidadeRow {
 /** Valores = CHECK de `sondagem_anexo.tipo` (mig 0096). */
 export const TIPOS_ANEXO = ["boletim_pdf", "foto", "planilha", "croqui", "outro"] as const;
 export type TipoAnexo = (typeof TIPOS_ANEXO)[number];
+/**
+ * Valores aceitos pelo banco = CHECK `sondagem_anexo_tipo_check` (migration 0225): os do painel mais as duas fotos
+ * da extração do testemunho. `TIPOS_ANEXO` segue como está: é o que o painel de anexos oferece hoje.
+ */
+export const TIPOS_ANEXO_BANCO = [...TIPOS_ANEXO, "foto_pista_testemunho", "foto_tapamento"] as const;
 
 /**
  * Igual ao `serverActions.bodySizeLimit: "10mb"` do next.config (ruling R14): acima disso o

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { filhasQueSomem, mensagemTrocaDeTipo } from "../troca_tipo";
+import { filhasQueSomem, mensagemTrocaDeTipo, mensagemTrocaInvestigacao } from "../troca_tipo";
 
 describe("troca de tipo × filhas", () => {
   it("quais listas somem em cada tipo", () => {
@@ -23,5 +23,49 @@ describe("troca de tipo × filhas", () => {
   it("sem linhas nas listas que somem, ou só em listas que ficam → null", () => {
     expect(mensagemTrocaDeTipo("trado", { spt: 0, na: 3 })).toBeNull();
     expect(mensagemTrocaDeTipo("mista", { spt: 5, manobras: 5, na: 5 })).toBeNull();
+  });
+});
+
+describe("troca de tipo × janela de pavimento e testemunho (migration 0224/0225)", () => {
+  const vazio = { janela: false, testemunho: false, camadas: false, local: false };
+
+  it("sem dado de janela nem de testemunho, troca livre", () => {
+    expect(mensagemTrocaInvestigacao("pavimento", "trado", vazio)).toBeNull();
+    expect(mensagemTrocaInvestigacao("testemunho", "pavimento", vazio)).toBeNull();
+    expect(mensagemTrocaInvestigacao("spt", "pavimento", vazio)).toBeNull();
+  });
+
+  it("janela com dados: sair de pavimento é barrado, para qualquer tipo", () => {
+    const d = { ...vazio, janela: true };
+    expect(mensagemTrocaInvestigacao("pavimento", "trado", d)).toBe(
+      "Este furo tem dados da janela de pavimento (dimensões ou defeitos). Apague-os antes de mudar o tipo para Trado."
+    );
+    expect(mensagemTrocaInvestigacao("pavimento", "testemunho", d)).toContain("janela de pavimento");
+    // Quem não é pavimento não tem janela: a regra só vale ao sair de pavimento.
+    expect(mensagemTrocaInvestigacao("pavimento", "pavimento", d)).toBeNull();
+  });
+
+  it("testemunho com extração gravada: sair de testemunho é barrado", () => {
+    const d = { ...vazio, testemunho: true };
+    expect(mensagemTrocaInvestigacao("testemunho", "pavimento", d)).toBe(
+      "Este furo tem dados da extração do testemunho (produção, extração ou tapamento). Apague-os antes de mudar o tipo para Sondagem de pavimento."
+    );
+    expect(mensagemTrocaInvestigacao("testemunho", "testemunho", d)).toBeNull();
+    expect(mensagemTrocaInvestigacao("pavimento", "trado", d)).toBeNull();
+  });
+
+  it("camada com material/estado ou local de pavimento: sair do par pavimento/testemunho é barrado", () => {
+    expect(mensagemTrocaInvestigacao("pavimento", "trado", { ...vazio, camadas: true })).toContain("material ou estado de pavimento");
+    expect(mensagemTrocaInvestigacao("testemunho", "spt", { ...vazio, local: true })).toContain("local de pavimento");
+    // Entre os dois tipos do par a camada e o local continuam valendo.
+    expect(mensagemTrocaInvestigacao("pavimento", "testemunho", { ...vazio, camadas: true, local: true })).toBeNull();
+    expect(mensagemTrocaInvestigacao("testemunho", "pavimento", { ...vazio, camadas: true, local: true })).toBeNull();
+  });
+
+  it("vários dados juntos: uma frase só, lista com e", () => {
+    const m = mensagemTrocaInvestigacao("pavimento", "trado", { janela: true, testemunho: false, camadas: true, local: true });
+    expect(m).toBe(
+      "Este furo tem dados da janela de pavimento (dimensões ou defeitos), material ou estado de pavimento nas camadas e local de pavimento (via, faixa ou sentido). Apague-os antes de mudar o tipo para Trado."
+    );
   });
 });
