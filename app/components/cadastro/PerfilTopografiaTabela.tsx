@@ -51,6 +51,7 @@ export function PerfilTopografiaTabela({
   projeto,
   mostrarProjeto,
   obras = [],
+  semPlanilha = false,
 }: {
   de: number;
   ate: number;
@@ -59,6 +60,8 @@ export function PerfilTopografiaTabela({
   mostrarProjeto: boolean;
   /** Ponte e viaduto marcam a linha que cai sobre eles (tipo e nome). */
   obras?: ObraIntervalo[];
+  /** Terreno da superfície carregada: a planilha por trecho SNV (formato da topografia) não se aplica, então o botão some. */
+  semPlanilha?: boolean;
 }) {
   if (terreno.length === 0) return null;
   const resumo = resumoACada100m(terreno, de, ate);
@@ -71,11 +74,15 @@ export function PerfilTopografiaTabela({
     <section className="mt-6" aria-label="Topografia do intervalo">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-app-label text-lichen" data-testid="legenda-topografia">
-          {`Terreno primitivo, em resumo: um ponto a cada 100 m. O intervalo tem ${total} ${total === 1 ? "ponto" : "pontos"} no total; baixe a planilha para ver todos.`}
+          {semPlanilha
+            ? `Terreno medido, em resumo: um ponto a cada 100 m. O intervalo tem ${total} ${total === 1 ? "ponto" : "pontos"} com medida.`
+            : `Terreno primitivo, em resumo: um ponto a cada 100 m. O intervalo tem ${total} ${total === 1 ? "ponto" : "pontos"} no total; baixe a planilha para ver todos.`}
         </p>
-        <button type="button" className="btn btn-outline btn-sm" onClick={() => baixar(arquivo, csvDoIntervalo(terreno))}>
-          {ROTULO_BAIXAR_TOPOGRAFIA}
-        </button>
+        {!semPlanilha && (
+          <button type="button" className="btn btn-outline btn-sm" onClick={() => baixar(arquivo, csvDoIntervalo(terreno))}>
+            {ROTULO_BAIXAR_TOPOGRAFIA}
+          </button>
+        )}
       </div>
       <div className="mt-3 max-h-64 max-w-full overflow-auto">
         <table className="w-auto border-collapse text-right" aria-label="Topografia do intervalo (resumo a cada 100 m)">

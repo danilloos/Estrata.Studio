@@ -492,3 +492,91 @@ describe("PerfilRodovia: edição pelo administrador", () => {
     expect(h.refresh).not.toHaveBeenCalled();
   });
 });
+
+describe("PerfilRodovia: terreno lido da superfície carregada", () => {
+  const sup = (km: number, cota: number, quebraAntes = false): PontoTerrenoIntervalo => ({ km, cota, trecho: "superficie", kmSnv: km, ...(quebraAntes ? { quebraAntes } : {}) });
+  const COM_SUPERFICIE: Partial<DadosIntervalo> = {
+    terreno: [sup(20, 100), sup(20.02, 101), sup(20.1, 102, true), sup(20.12, 101)],
+    terrenoSuperficie: { nome: "Terreno de teste", dtLevantamento: "2026-01-10", temLacuna: false },
+  };
+
+  it("sem superfície: a legenda segue 'Terreno primitivo' e não há aviso de lacuna nem de origem", () => {
+    montar();
+    const legenda = screen.getByTestId("legenda");
+    expect(legenda).toHaveTextContent("Terreno primitivo");
+    expect(legenda).not.toHaveTextContent(/levantamento de/i);
+    expect(screen.queryByTestId("aviso-sem-medida")).toBeNull();
+  });
+
+  it("com superfície: a legenda diz a origem e a data do levantamento", () => {
+    montar({ intervalo: COM_SUPERFICIE });
+    const legenda = screen.getByTestId("legenda");
+    expect(legenda).toHaveTextContent("Terreno medido — levantamento de 10/01/2026");
+    expect(legenda).not.toHaveTextContent("Terreno primitivo");
+  });
+
+  it("com superfície sem data de levantamento: diz que o levantamento não tem data, sem inventar uma", () => {
+    montar({ intervalo: { ...COM_SUPERFICIE, terrenoSuperficie: { nome: "X", dtLevantamento: null, temLacuna: false } } });
+    expect(screen.getByTestId("legenda")).toHaveTextContent("Terreno medido — levantamento sem data");
+  });
+
+  it("o aviso 'sem medida a até 5 m do eixo' só aparece quando há lacuna, e fica na legenda", () => {
+    const { unmount } = montar({ intervalo: COM_SUPERFICIE });
+    expect(screen.queryByText("sem medida a até 5 m do eixo")).toBeNull();
+    unmount();
+    montar({ intervalo: { ...COM_SUPERFICIE, terrenoSuperficie: { nome: "Terreno de teste", dtLevantamento: "2026-01-10", temLacuna: true } } });
+    expect(within(screen.getByTestId("legenda")).getByText("sem medida a até 5 m do eixo")).toBeInTheDocument();
+  });
+
+  it("a linha do terreno é interrompida onde o ponto traz quebraAntes, mesmo com os pontos a menos de 200 m", () => {
+    const { container } = montar({ intervalo: COM_SUPERFICIE });
+    const linhas = container.querySelectorAll('[data-testid="serie-topografia"] polyline:not([data-sob-obra])');
+    expect(linhas).toHaveLength(2);
+    expect(linhas[0].getAttribute("points")!.trim().split(" ")).toHaveLength(2);
+    expect(linhas[1].getAttribute("points")!.trim().split(" ")).toHaveLength(2);
+  });
+
+  it("sem quebra os mesmos pontos formam uma linha só", () => {
+    const { container } = montar({ intervalo: { ...COM_SUPERFICIE, terreno: [sup(20, 100), sup(20.02, 101), sup(20.1, 102), sup(20.12, 101)] } });
+    expect(container.querySelectorAll('[data-testid="serie-topografia"] polyline:not([data-sob-obra])')).toHaveLength(1);
+  });
+
+  it("a planilha do terreno (formato da topografia por trecho SNV) não é oferecida para o terreno da superfície", () => {
+    montar({ intervalo: COM_SUPERFICIE });
+    expect(screen.queryByRole("button", { name: /baixar/i })).toBeNull();
+  });
+
+  it("leitura da superfície falhou: o terreno é o antigo e a legenda avisa, com role=status", () => {
+    montar({ intervalo: { superficieAviso: "indisponivel" } });
+    const aviso = within(screen.getByTestId("legenda")).getByTestId("aviso-superficie-indisponivel");
+    expect(aviso).toHaveTextContent("Terreno medido indisponível agora. Mostrando o terreno antigo.");
+    expect(aviso).toHaveAttribute("role", "status");
+    expect(screen.getByTestId("legenda")).toHaveTextContent("Terreno primitivo");
+    expect(screen.queryByTestId("aviso-superficie-nao-cobre")).toBeNull();
+  });
+
+  it("superfície que não cobre o intervalo: a legenda segue 'Terreno primitivo' e traz a nota curta", () => {
+    montar({ intervalo: { superficieAviso: "nao_cobre" } });
+    const legenda = screen.getByTestId("legenda");
+    expect(within(legenda).getByTestId("aviso-superficie-nao-cobre")).toHaveTextContent("A superfície medida não cobre este intervalo.");
+    expect(legenda).toHaveTextContent("Terreno primitivo");
+    expect(screen.queryByTestId("aviso-superficie-indisponivel")).toBeNull();
+  });
+
+  it("sem aviso de superfície, nenhuma das duas notas aparece", () => {
+    montar();
+    expect(screen.queryByTestId("aviso-superficie-indisponivel")).toBeNull();
+    expect(screen.queryByTestId("aviso-superficie-nao-cobre")).toBeNull();
+  });
+
+  it("com o terreno da superfície, os avisos da topografia antiga (recálculo e marcos no mesmo ponto) não aparecem; com o antigo, aparecem", () => {
+    const FORA = [{ trecho: "999BBA0010", kmSnv: 10.4, kmMarcoUsado: 1.2, kmMarcoFora: 20.25, cotaFora: 150 }];
+    const { unmount } = montar({ intervalo: { ...COM_SUPERFICIE, terrenoDesatualizados: 3, marcosFora: FORA } });
+    expect(screen.queryByTestId("aviso-topografia-desatualizada")).toBeNull();
+    expect(screen.queryByTestId("aviso-marcos-fora")).toBeNull();
+    unmount();
+    montar({ intervalo: { terrenoDesatualizados: 3, marcosFora: FORA } });
+    expect(screen.getByTestId("aviso-topografia-desatualizada")).toBeInTheDocument();
+    expect(screen.getByTestId("aviso-marcos-fora")).toBeInTheDocument();
+  });
+});

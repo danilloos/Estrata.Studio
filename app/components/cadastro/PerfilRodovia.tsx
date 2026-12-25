@@ -14,7 +14,8 @@ import {
   type DadosIntervalo,
   type PontoProjetoIntervalo,
 } from "@/lib/domain/cadastro/perfil_intervalo";
-import { formatDecimal, formatDecimalAte } from "@/lib/domain/format";
+import { RAIO_PERFIL_M } from "@/lib/domain/cadastro/perfil_superficie";
+import { formatDate, formatDecimal, formatDecimalAte } from "@/lib/domain/format";
 import { ConfirmDialog } from "@/components/ui/Dialog";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { AmostraFaixa, AmostraObra, AmostraProjeto, AmostraTerreno, PerfilGrafico, LARGURA_SVG } from "./PerfilGrafico";
@@ -73,6 +74,8 @@ export function PerfilRodovia({ eixoId, intervalo, podeEditar }: PerfilRodoviaPr
     return () => obs.disconnect();
   }, []);
 
+  const origem = intervalo.terrenoSuperficie;
+  const rotuloTerreno = origem ? `Terreno medido — levantamento ${origem.dtLevantamento ? `de ${formatDate(origem.dtLevantamento)}` : "sem data"}` : "Terreno primitivo";
   const temProjeto = projeto.length > 0;
   const faixas = useMemo(
     () => faixasCorteAterro(terreno, projeto, (km) => !!obraNoKm(km, obras)),
@@ -103,7 +106,9 @@ export function PerfilRodovia({ eixoId, intervalo, podeEditar }: PerfilRodoviaPr
 
   const temPonteOuViaduto = obras.some((o) => TIPOS_OBRA_QUE_INTERROMPEM.includes(o.tipo));
   const temPassarela = obras.some((o) => !TIPOS_OBRA_QUE_INTERROMPEM.includes(o.tipo));
-  const desatualizados = intervalo.terrenoDesatualizados;
+  // Os dois avisos abaixo são da topografia antiga (pontos por recalcular, marcos no mesmo ponto do SNV): não valem para o terreno medido.
+  const desatualizados = origem ? 0 : intervalo.terrenoDesatualizados;
+  const marcosFora = origem ? [] : intervalo.marcosFora;
 
   return (
     <div data-testid="perfil-rodovia">
@@ -111,8 +116,26 @@ export function PerfilRodovia({ eixoId, intervalo, podeEditar }: PerfilRodoviaPr
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1" data-testid="legenda">
           <span className="inline-flex min-h-[44px] items-center gap-2 text-app-body text-forest-ink">
             <AmostraTerreno />
-            <span>Terreno primitivo</span>
+            <span>{rotuloTerreno}</span>
           </span>
+          {intervalo.terrenoSuperficie?.temLacuna && (
+            <span className="inline-flex min-h-[44px] items-center gap-1 text-app-label text-lichen" data-testid="aviso-sem-medida">
+              <span aria-hidden>ⓘ</span>
+              {`sem medida a até ${RAIO_PERFIL_M} m do eixo`}
+            </span>
+          )}
+          {intervalo.superficieAviso === "indisponivel" && (
+            <span role="status" className="inline-flex min-h-[44px] items-center gap-1 text-app-label text-status-warn-text" data-testid="aviso-superficie-indisponivel">
+              <span aria-hidden>ⓘ</span>
+              Terreno medido indisponível agora. Mostrando o terreno antigo.
+            </span>
+          )}
+          {intervalo.superficieAviso === "nao_cobre" && (
+            <span className="inline-flex min-h-[44px] items-center gap-1 text-app-label text-lichen" data-testid="aviso-superficie-nao-cobre">
+              <span aria-hidden>ⓘ</span>
+              A superfície medida não cobre este intervalo.
+            </span>
+          )}
           {temProjeto && (
             <label className={caixa}>
               <input type="checkbox" className="accent-accent-500" checked={mostrarProjeto} onChange={() => setMostrarProjeto((v) => !v)} />
@@ -221,7 +244,7 @@ export function PerfilRodovia({ eixoId, intervalo, podeEditar }: PerfilRodoviaPr
         </p>
       )}
 
-      {intervalo.marcosFora.length > 0 && (
+      {marcosFora.length > 0 && (
         <div role="note" data-testid="aviso-marcos-fora" className="mt-3 rounded-card border border-data bg-parchment p-3 text-app-body text-forest-ink">
           <p className="font-medium">
             <span aria-hidden>ⓘ </span>
@@ -231,7 +254,7 @@ export function PerfilRodovia({ eixoId, intervalo, podeEditar }: PerfilRodoviaPr
             Quando dois marcos caem no mesmo ponto do SNV, o perfil usa a cota do marco de menor km. Estes ficaram de fora:
           </p>
           <ul className="mt-1 list-disc pl-5 font-mono tabular-nums text-app-cell">
-            {intervalo.marcosFora.map((m) => (
+            {marcosFora.map((m) => (
               <li key={`${m.trecho}-${m.kmSnv}-${m.kmMarcoFora}`}>
                 km SNV {km3(m.kmSnv)} · marco usado: km {km3(m.kmMarcoUsado)} · marco de fora: km {km3(m.kmMarcoFora)}, cota {km3(m.cotaFora)} m
               </li>
@@ -326,6 +349,7 @@ export function PerfilRodovia({ eixoId, intervalo, podeEditar }: PerfilRodoviaPr
         projeto={projeto}
         mostrarProjeto={mostrarProjeto}
         obras={obras}
+        semPlanilha={origem !== undefined}
       />
 
       {podeEditar && (

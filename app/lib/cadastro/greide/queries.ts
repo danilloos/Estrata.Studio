@@ -10,6 +10,8 @@ import {
   type MarcoPerfil,
 } from "@/lib/domain/cadastro/perfil_intervalo";
 import type { MarcoSnv } from "@/lib/domain/cadastro/km";
+import { mesclarTerrenoComSuperficie } from "@/lib/domain/cadastro/perfil_superficie";
+import { terrenoDaSuperficie } from "@/lib/cadastro/superficie/queries";
 import type { DadosTrecho, FonteTerreno, MarcoFora, ObraDoTrecho, PivLinha, PontoGreide, PontoTerreno, TrechoSnv } from "./schema";
 
 interface LinhaTerreno {
@@ -179,7 +181,8 @@ export async function carregarIntervaloPerfil(
   trechos: TrechoSnv[],
   marcos: readonly MarcoSnv[],
   de: number,
-  ate: number
+  ate: number,
+  projetoId?: string
 ): Promise<LeituraIntervalo> {
   const cobertura = coberturaPorTrecho(marcos, trechos.map((t) => t.trecho_snv));
   const tocados = trechos.filter((t) => cobertura.some((c) => c.trecho === t.trecho_snv && c.kmConcIni <= ate && c.kmConcFim >= de));
@@ -202,5 +205,13 @@ export async function carregarIntervaloPerfil(
     });
     for (const x of d.datumsTopografia ?? []) if (!datums.includes(x)) datums.push(x);
   }
-  return { ok: true, dados: montarIntervalo({ marcos, trechos: entradas, de, ate, datums }) };
+  const dados = montarIntervalo({ marcos, trechos: entradas, de, ate, datums });
+  // Com a concessão e uma superfície primitiva publicada, o terreno vem dela (ver `mesclarTerrenoComSuperficie`); senão segue o da malha.
+  const lida = projetoId ? await terrenoDaSuperficie(projetoId, eixoId, de, ate) : null;
+  if (!lida || lida.estado === "sem_superficie") return { ok: true, dados };
+  // Há superfície publicada mas a leitura falhou: segue o terreno antigo e a tela avisa.
+  if (lida.estado === "indisponivel") return { ok: true, dados: { ...dados, superficieAviso: "indisponivel" } };
+  const { terreno, terrenoSuperficie } = mesclarTerrenoComSuperficie({ terreno: dados.terreno, amostras: lida.amostras, superficie: lida.superficie });
+  // Leitura boa sem nenhuma cota no intervalo: segue o terreno antigo (onde a superfície não tem nada, vale o antigo) e a tela diz isso.
+  return { ok: true, dados: terrenoSuperficie ? { ...dados, terreno, terrenoSuperficie } : { ...dados, superficieAviso: "nao_cobre" } };
 }

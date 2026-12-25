@@ -13,6 +13,8 @@ import { formatDecimalAte } from "../format";
 export interface PontoXY {
   km: number;
   cota: number;
+  /** Só no terreno: a linha não liga este ponto ao anterior (há um trecho sem medida entre os dois). */
+  quebraAntes?: boolean;
 }
 
 export interface Dominio {

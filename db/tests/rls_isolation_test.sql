@@ -28160,6 +28160,157 @@ select 'C1279_superficie_anulada_descarte_do_arquivo_parado_libera_o_teto',
        format('descarte=%s · depois=%s · soma %s para %s', left((select valor from _tv where chave = 'an_desc'), 60), (select valor from _tv where chave = 'an_depois_admin'),
               (select valor from _tv where chave = 'an_soma_antes'), (select valor from _tv where chave = 'an_soma_depois'));
 
+-- ============================================================================
+-- Perfil no eixo (0223) — C1280–C1285. Eixo da concessão 1 (T5, km 10,000 a 10,200, norte 7 000 000 a 7 000 200 m, leste 500 050 m). Todas as chaves de `_tv` deste bloco começam por `pe_`.
+-- c10 (publicada, projeto): arquivo e01 (levantamento 2026-01-10): km 10,000 cota 100, km 10,020 cota 101, km 10,060 a 3 m do eixo cota 103, km 10,080 a 6 m do eixo cota 104, km 10,100 cota 105 (outro bloco);
+-- arquivo e02 (levantamento 2026-03-05, criado depois): o mesmo ponto do km 10,020 com cota 101,5 (vence); arquivo e04 em `blocos` com ponto no km 10,040 (não vale); nada medido no km 10,040.
+-- c11 (em carga): um ponto de cota 200 no km 10,000.
+-- ============================================================================
+reset role;
+select pg_temp.lt_sup('c10', '001', 'projeto', 'Perfil no eixo', 'publicada');
+select pg_temp.lt_sup('c11', '001', 'projeto', 'Perfil em carga', 'em_carga');
+select pg_temp.lt_arq('e01', 'c10', 'completo', date '2026-01-10', timestamptz '2026-02-01 10:00+00', 5);
+select pg_temp.lt_arq('e02', 'c10', 'completo', date '2026-03-05', timestamptz '2026-03-06 10:00+00', 1);
+select pg_temp.lt_arq('e04', 'c10', 'blocos', date '2026-05-01', timestamptz '2026-05-02 10:00+00', 1);
+select pg_temp.lt_arq('e03', 'c11', 'completo', null, timestamptz '2026-02-01 10:00+00', 1);
+select pg_temp.lt_blk('e01', 70000, 5000, array[0, 200000, 600000, 800000], array[500000, 500000, 530000, 560000], array[1000000, 1010000, 1030000, 1040000]);
+select pg_temp.lt_blk('e01', 70001, 5000, array[0], array[500000], array[1050000]);
+select pg_temp.lt_blk('e02', 70000, 5000, array[200000], array[500000], array[1015000]);
+select pg_temp.lt_blk('e04', 70000, 5000, array[400000], array[500000], array[9990000]);
+select pg_temp.lt_blk('e03', 70000, 5000, array[0], array[500000], array[2000000]);
+-- c12 (publicada): borda exata e empate. km 10,000: ponto a 5,0000 m do eixo (entra, como na irmã). km 10,020: dois pontos a 3,0000 m, um de cada lado, de arquivos de datas diferentes (vence o levantamento mais recente).
+select pg_temp.lt_sup('c12', '001', 'projeto', 'Perfil borda e empate', 'publicada');
+select pg_temp.lt_arq('e05', 'c12', 'completo', date '2026-01-01', timestamptz '2026-01-02 10:00+00', 2);
+select pg_temp.lt_arq('e06', 'c12', 'completo', date '2026-06-01', timestamptz '2026-06-02 10:00+00', 1);
+select pg_temp.lt_blk('e05', 70000, 5000, array[0, 200000], array[550000, 470000], array[1300000, 1100000]);
+select pg_temp.lt_blk('e06', 70000, 5000, array[200000], array[530000], array[1200000]);
+-- `km:cota em dmm` (ou `nulo`), um por linha devolvida, na ordem; `vazia` sem linha.
+create function pg_temp.pe_lin(p_user uuid, p_sf uuid, p_ini numeric, p_fim numeric, p_passo numeric default 20, p_raio numeric default 5, p_eixo uuid default null) returns text language sql as $$
+  select pg_temp.sf_n(p_user, format($q$select coalesce(string_agg((r.km * 1000)::bigint || ':' || coalesce((r.cota_m * 10000)::bigint::text, 'nulo'), ',' order by r.o), 'vazia')
+      from public.superficie_perfil_no_eixo(%L, %L, %L::numeric, %L::numeric, %L::numeric, %L::numeric) with ordinality as r(km, cota_m, norte_m, leste_m, dt_levantamento, o)$q$,
+    p_sf, coalesce(p_eixo, pg_temp.lt_eixo()), p_ini, p_fim, p_passo, p_raio))
+$$;
+grant execute on function pg_temp.pe_lin(uuid, uuid, numeric, numeric, numeric, numeric, uuid) to authenticated;
+set local role authenticated;
+insert into _tv values
+  ('pe_val_leitor', pg_temp.pe_lin(:'sf_leitor', pg_temp.lt_u('c10'), 10.000, 10.100)),
+  ('pe_val_admin', pg_temp.pe_lin(:'sf_a', pg_temp.lt_u('c10'), 10.000, 10.100)),
+  ('pe_data', pg_temp.sf_n(:'sf_leitor', format($q$select string_agg(coalesce(dt_levantamento::text, 'nulo'), ',' order by km) from public.superficie_perfil_no_eixo(%L, %L, 10.000, 10.100)$q$, pg_temp.lt_u('c10'), pg_temp.lt_eixo()))),
+  ('pe_alem', pg_temp.pe_lin(:'sf_leitor', pg_temp.lt_u('c10'), 9.980, 10.220)),
+  ('pe_raio0', pg_temp.pe_lin(:'sf_leitor', pg_temp.lt_u('c10'), 10.000, 10.100, 20, 0)),
+  ('pe_paridade', pg_temp.sf_n(:'sf_leitor', format($q$with a as (select * from public.superficie_perfil_no_eixo(%L, %L, 10.000, 10.200, 5, 5)),
+      b as (select a.*, (select concat_ws('/', x.cota_m, x.dt_levantamento) from public.superficie_cota_no_ponto(%L, a.norte_m, a.leste_m, 5) x) as ref from a)
+      select count(*) filter (where concat_ws('/', cota_m, dt_levantamento) is distinct from coalesce(ref, '')) || '/' || (count(*) filter (where cota_m is not null) >= 4)::text || '/' || count(*)::text from b$q$,
+    pg_temp.lt_u('c10'), pg_temp.lt_eixo(), pg_temp.lt_u('c10')))),
+  ('pe_paridade_raio2', pg_temp.sf_n(:'sf_leitor', format($q$with a as (select * from public.superficie_perfil_no_eixo(%L, %L, 10.000, 10.200, 5, 2)),
+      b as (select a.*, (select concat_ws('/', x.cota_m, x.dt_levantamento) from public.superficie_cota_no_ponto(%L, a.norte_m, a.leste_m, 2) x) as ref from a)
+      select count(*) filter (where concat_ws('/', cota_m, dt_levantamento) is distinct from coalesce(ref, '')) || '/' || count(*) filter (where cota_m is not null)::text from b$q$,
+    pg_temp.lt_u('c10'), pg_temp.lt_eixo(), pg_temp.lt_u('c10')))),
+  ('pe_c12', pg_temp.pe_lin(:'sf_leitor', pg_temp.lt_u('c12'), 10.000, 10.020)),
+  ('pe_c12_paridade', pg_temp.sf_n(:'sf_leitor', format($q$with a as (select * from public.superficie_perfil_no_eixo(%L, %L, 10.000, 10.020, 20, 5)),
+      b as (select a.*, (select concat_ws('/', x.cota_m, x.dt_levantamento) from public.superficie_cota_no_ponto(%L, a.norte_m, a.leste_m, 5) x) as ref from a)
+      select count(*) filter (where concat_ws('/', cota_m, dt_levantamento) is distinct from coalesce(ref, '')) || '/' || count(*) filter (where cota_m is not null)::text from b$q$,
+    pg_temp.lt_u('c12'), pg_temp.lt_eixo(), pg_temp.lt_u('c12')))),
+  ('pe_c12_borda_irma', pg_temp.sf_n(:'sf_leitor', format($q$select (x.achou::text || '/' || (x.cota_m * 10000)::bigint::text) from public.superficie_cota_no_ponto(%L, 7000000, 500050, 5) x$q$, pg_temp.lt_u('c12')))),
+  ('pe_carga_leitor', pg_temp.pe_lin(:'sf_leitor', pg_temp.lt_u('c11'), 10.000, 10.040)),
+  ('pe_carga_admin', pg_temp.pe_lin(:'sf_a', pg_temp.lt_u('c11'), 10.000, 10.040)),
+  ('pe_anulada_admin', pg_temp.pe_lin(:'sf_a', pg_temp.lt_u('c02'), 10.000, 10.040)),
+  ('pe_outro_cliente', pg_temp.pe_lin(:'sf_b', pg_temp.lt_u('c10'), 10.000, 10.040)),
+  ('pe_outra_concessao', pg_temp.pe_lin(:'sf_a', pg_temp.lt_u('c06'), 10.000, 10.040)),
+  ('pe_eixo_de_b', pg_temp.pe_lin(:'sf_a', pg_temp.lt_u('c10'), 10.000, 10.040, 20, 5, (select valor::uuid from _tv where chave = 'lt_eixo_b'))),
+  ('pe_eixo_vazio', pg_temp.pe_lin(:'sf_a', pg_temp.lt_u('c10'), 10.000, 10.040, 20, 5, (select valor::uuid from _tv where chave = 'lt_eixo_vazio'))),
+  ('pe_g_30km', pg_temp.sf_n(:'sf_leitor', format($q$select count(*)::text from public.superficie_perfil_no_eixo(%L, %L, 0, 30)$q$, pg_temp.lt_u('c10'), pg_temp.lt_eixo()))),
+  ('pe_g_30km_mais', pg_temp.pe_lin(:'sf_leitor', pg_temp.lt_u('c10'), 0, 30.001)),
+  ('pe_g_invertido', pg_temp.pe_lin(:'sf_leitor', pg_temp.lt_u('c10'), 10.100, 10.000)),
+  ('pe_g_passo4', pg_temp.pe_lin(:'sf_leitor', pg_temp.lt_u('c10'), 10.000, 10.100, 4.99)),
+  ('pe_g_passo5', pg_temp.pe_lin(:'sf_leitor', pg_temp.lt_u('c10'), 10.000, 10.020, 5)),
+  ('pe_g_passo_grande', pg_temp.pe_lin(:'sf_leitor', pg_temp.lt_u('c10'), 10.000, 10.100, 1000.01)),
+  ('pe_g_raio6', pg_temp.pe_lin(:'sf_leitor', pg_temp.lt_u('c10'), 10.000, 10.100, 20, 5.01)),
+  ('pe_g_nulos', pg_temp.sf_n(:'sf_leitor', format($q$select count(*)::text from public.superficie_perfil_no_eixo(%L, %L, null, 10.1)$q$, pg_temp.lt_u('c10'), pg_temp.lt_eixo())));
+reset role;
+-- Chamada real como `anon`: recusa. O resultado sai por `set_config`, porque `anon` não escreve em `_tv`.
+set local role anon;
+do $$
+declare v text;
+begin
+  begin perform 1 from public.superficie_perfil_no_eixo('00000000-0000-0000-0000-0000005f5c10'::uuid, '00000000-0000-0000-0000-0000005f5c10'::uuid, 10, 10.1); v := 'OK'; exception when others then v := sqlstate; end;
+  perform set_config('pe.anon', v, true);
+end $$;
+reset role;
+insert into _tv values
+  ('pe_anon', current_setting('pe.anon')),
+  ('pe_privilegios', (select concat_ws('/', p.prosecdef, has_function_privilege('anon', p.oid, 'execute'), has_function_privilege('authenticated', p.oid, 'execute'),
+                                            (select count(*) from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%'))
+                        from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'superficie_perfil_no_eixo'));
+
+-- C1280 — valores no eixo: o ponto do km 10,000 (100), o do km 10,020 vem do levantamento mais recente (101,5, não 101), o do km 10,060 a 3 m do eixo vale (103); nos km 10,040 (só há ponto em arquivo
+-- `blocos`) e 10,080 (a 6 m do eixo) a cota é NULA, sem interpolar; o km 10,100 vem de outro bloco (105). Leitor e administrador veem o mesmo; a data do levantamento acompanha a cota (nula onde não há medida).
+insert into _test_results
+select 'C1280_superficie_perfil_no_eixo_valores_e_lacunas',
+       case when (select valor from _tv where chave = 'pe_val_leitor') = '10000:1000000,10020:1015000,10040:nulo,10060:1030000,10080:nulo,10100:1050000'
+             and (select valor from _tv where chave = 'pe_val_admin') = (select valor from _tv where chave = 'pe_val_leitor')
+             and (select valor from _tv where chave = 'pe_data') = '2026-01-10,2026-03-05,nulo,2026-01-10,nulo,2026-01-10'
+             and (select valor from _tv where chave = 'pe_raio0') = '10000:1000000,10020:1015000,10040:nulo,10060:nulo,10080:nulo,10100:1050000' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 140), ' · ' order by chave) from _tv where chave in ('pe_val_leitor', 'pe_val_admin', 'pe_data', 'pe_raio0'));
+
+-- C1281 — fora do alcance do eixo (km 9,980 e 10,220, além das pontas, e os km sem ponto) a cota é nula, e a linha existe: o chamador vê o trecho em branco, não uma lista menor.
+insert into _test_results
+select 'C1281_superficie_perfil_no_eixo_fora_do_alcance_do_eixo_e_nulo',
+       case when (select valor from _tv where chave = 'pe_alem') = '9980:nulo,10000:1000000,10020:1015000,10040:nulo,10060:1030000,10080:nulo,10100:1050000,10120:nulo,10140:nulo,10160:nulo,10180:nulo,10200:nulo,10220:nulo'
+            then 'PASS' else 'FAIL' end,
+       (select valor from _tv where chave = 'pe_alem');
+
+-- C1282 — paridade com `superficie_cota_no_ponto`: em 41 pontos do eixo (passo de 5 m) a cota e a data da função em lote são, uma a uma, as da função de um ponto no norte e no leste devolvidos (raio 5 e raio 2),
+-- com ao menos 4 pontos com medida no raio 5 e 3 no raio 2.
+insert into _test_results
+select 'C1282_superficie_perfil_no_eixo_paridade_com_cota_no_ponto',
+       case when (select valor from _tv where chave = 'pe_paridade') = '0/true/41' and (select valor from _tv where chave = 'pe_paridade_raio2') like '0/%'
+             and split_part((select valor from _tv where chave = 'pe_paridade_raio2'), '/', 2)::int >= 3 then 'PASS' else 'FAIL' end,
+       format('raio 5 = %s · raio 2 = %s', (select valor from _tv where chave = 'pe_paridade'), (select valor from _tv where chave = 'pe_paridade_raio2'));
+
+-- C1283 — acesso: a superfície em carga é invisível para o leitor (42501) e visível para o administrador do cliente (a regra de `fn_superficie_contexto`); a anulada recusa até o administrador; outro cliente,
+-- superfície de outra concessão e eixo de outro cliente recusam com 42501; eixo sem traçado dá 22023; `anon` é negado (42501).
+insert into _test_results
+select 'C1283_superficie_perfil_no_eixo_acesso',
+       case when pg_temp.sf_sqlstate((select valor from _tv where chave = 'pe_carga_leitor')) = '42501'
+             and (select valor from _tv where chave = 'pe_carga_admin') = '10000:2000000,10020:nulo,10040:nulo'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'pe_anulada_admin')) = '42501'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'pe_outro_cliente')) = '42501'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'pe_outra_concessao')) = '42501'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'pe_eixo_de_b')) = '42501'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'pe_eixo_vazio')) = '22023'
+             and (select valor from _tv where chave = 'pe_anon') = '42501' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 90), ' · ' order by chave) from _tv where chave in ('pe_carga_leitor', 'pe_carga_admin', 'pe_anulada_admin', 'pe_outro_cliente', 'pe_outra_concessao', 'pe_eixo_de_b', 'pe_eixo_vazio', 'pe_anon'));
+
+-- C1284 — travas de entrada (22023): vão acima de 30 km, intervalo invertido, passo abaixo de 5 m ou acima de 1 000 m, raio acima de 5 m, km nulo; o vão de exatamente 30 km a 20 m responde 1 501 linhas
+-- e o passo de 5 m é aceito.
+insert into _test_results
+select 'C1284_superficie_perfil_no_eixo_travas_de_entrada',
+       case when (select valor from _tv where chave = 'pe_g_30km') = '1501'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'pe_g_30km_mais')) = '22023'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'pe_g_invertido')) = '22023'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'pe_g_passo4')) = '22023'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'pe_g_passo_grande')) = '22023'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'pe_g_raio6')) = '22023'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'pe_g_nulos')) = '22023'
+             and (select valor from _tv where chave = 'pe_g_passo5') like '10000:1000000,%10020:1015000' and (select valor from _tv where chave = 'pe_g_passo5') like '%10010:%' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 80), ' · ' order by chave) from _tv where chave like 'pe_g_%');
+
+-- C1285 — privilégios: `security definer`, `search_path` fixo, `anon` sem execução e `authenticated` com execução.
+insert into _test_results
+select 'C1285_superficie_perfil_no_eixo_privilegios',
+       case when (select valor from _tv where chave = 'pe_privilegios') = 't/f/t/1' then 'PASS' else 'FAIL' end,
+       (select valor from _tv where chave = 'pe_privilegios');
+
+-- C1286 — borda e empate: o ponto a exatamente 5,0000 m do eixo entra (como em `superficie_cota_no_ponto`, que o acha no mesmo ponto); com dois pontos a 3 m, de lados opostos, vence o do levantamento
+-- mais recente (cota 120, não 110); as duas amostras batem, uma a uma, com a função de um ponto (0 divergências).
+insert into _test_results
+select 'C1286_superficie_perfil_no_eixo_borda_de_5_m_e_empate',
+       case when (select valor from _tv where chave = 'pe_c12') = '10000:1300000,10020:1200000'
+             and (select valor from _tv where chave = 'pe_c12_paridade') = '0/2'
+             and (select valor from _tv where chave = 'pe_c12_borda_irma') = 'true/1300000' then 'PASS' else 'FAIL' end,
+       format('lote = %s · paridade = %s · irmã = %s', (select valor from _tv where chave = 'pe_c12'), (select valor from _tv where chave = 'pe_c12_paridade'), (select valor from _tv where chave = 'pe_c12_borda_irma'));
+
 -- ----------------------------------------------------------------------------
 -- 0217: funções da extensão postgis_raster fechadas para quem não entrou (anon e PUBLIC); authenticated segue executando.
 -- Mapa e perfil não mudam: os valores esperados abaixo são o estado de ANTES da 0217, escritos à mão (anon/authenticated/service_role).

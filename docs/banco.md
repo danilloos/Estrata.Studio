@@ -262,6 +262,18 @@ Sem mudança de tabela, coluna, função ou escrita. Só troca três políticas 
 - **Um caso antigo mudou.** O C1165 (o administrador vê a anulada) esperava 0 linhas e agora espera 1. Os casos novos são C1273 a C1279.
 - Desfazer: recolocar as três políticas pelo texto da `0215`.
 
+## Superfície topográfica: perfil no eixo em lote (`0223`)
+
+Uma função nova, sem tabela, coluna ou índice novo. Exige aplicar no banco. A tela do perfil da rodovia passa a ler o terreno daqui onde existe superfície publicada.
+
+- **`superficie_perfil_no_eixo(p_superficie uuid, p_eixo uuid, p_km_ini numeric, p_km_fim numeric, p_passo_m numeric default 20, p_raio_m numeric default 5)`**: uma linha por amostra, com `km`, `cota_m`, `norte_m`, `leste_m` e `dt_levantamento`. O km é o km da concessão (a medida M da geometria do eixo, a mesma do perfil da tela). A amostra cai a cada `p_passo_m` metros sobre o eixo; a cota é a da medida mais próxima, no máximo a `p_raio_m` metros (mesma regra de escolha e de desempate de `superficie_cota_no_ponto`). Sem medida no raio, ou com o km fora da faixa do eixo, a linha vem com `cota_m` nula: nada é interpolado nem inventado.
+- **Acesso.** `security definer`, `search_path` fixo, `set jit to off`. Quem lê é decidido por `fn_superficie_contexto(p, false)` (superfície anulada ou fora do alcance recusa com 42501). O eixo precisa ser do mesmo cliente e da mesma concessão da superfície (42501) e do tipo PS, PC ou PD (23514). `anon` não executa; `authenticated` executa. Só arquivo com `fase = 'completo'` é lido.
+- **Limites.** Intervalo de 0 a 30 km, passo de 5 a 1000 m, raio de 0 a 5 m; eixo sem geometria recusa com 22023. Teto de trabalho: acima de 2 000 000 pontos de células tocadas, recusa com 54000.
+- **Qual superfície vale.** A função não escolhe. A tela escolhe no sistema (`superficiePrimitivaVigente`): a superfície `publicada`, `tipo = primitivo`, não anulada, da concessão; havendo mais de uma, a de `publicada_em` mais recente.
+- Desfazer: `drop function public.superficie_perfil_no_eixo(uuid, uuid, numeric, numeric, numeric, numeric);`. Casos C1280 a C1286 na suíte de acesso (o C1286 prova a borda: ponto a exatamente 5,0000 m do eixo entra, e o empate de distância dá o mesmo vencedor da função de um ponto).
+- **Memória.** O bloco inteiro (até ~3 MB) não circula entre as etapas da consulta: elas levam só as chaves e o índice de células (404 bytes); o vetor de cada célula lida é cortado do bloco relido pela chave primária. A paridade com `superficie_cota_no_ponto` segue em 0 divergências (C1282).
+- **Como a tela usa o resultado.** Onde a leitura falha, a tela mostra o terreno antigo com o aviso "Terreno medido indisponível agora. Mostrando o terreno antigo."; onde a leitura dá certo mas nenhuma amostra do intervalo tem medida, mostra o terreno antigo com a nota "A superfície medida não cobre este intervalo.". A data do levantamento na legenda é a da superfície; sem ela, a dos arquivos só se todos os que deram cota têm a mesma data, senão "levantamento sem data".
+
 ## Cadastro rodoviário: eixo encerrado e km do SNV dos marcos (`0213`)
 
 Sem efeito visível além da lista do Cadastro (eixo encerrado aparece marcado e no fim). A migration só cria e troca funções; nenhum dado é gravado ao aplicá-la.
@@ -279,7 +291,7 @@ Sem efeito visível além da lista do Cadastro (eixo encerrado aparece marcado e
 
 ## Suíte de acesso (RLS)
 
-`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1164 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
+`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1171 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
 
 Em Windows e macOS (Docker Desktop):
 
