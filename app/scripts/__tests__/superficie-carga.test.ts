@@ -57,6 +57,8 @@ interface Arq {
   tamGz?: number;
   /** Data do levantamento gravada ao registrar. */
   dtLev?: string;
+  /** `objeto_conferido_em` preenchido (migration 0221): o aviso do comando de que o original foi conferido no armazenamento. */
+  conferido?: boolean;
 }
 interface Mundo {
   arq: Arq | null;
@@ -77,6 +79,8 @@ interface Mundo {
   guardado: { sha256Comprimido: string | null; tamanhoComprimido: number | null } | null;
   medirFalha: boolean;
   resumosConcluir: Record<string, unknown>[];
+  /** Tamanho e resumo (hex) que o comando mandou confirmar. */
+  confirmacoes: { tamanho: number; sha256: string }[];
   datum: string;
   srid: number;
   /** Tipo da superfície que `contexto` devolve (`superficie.tipo`). */
@@ -98,6 +102,7 @@ const novoMundo = (): Mundo => ({
   guardado: null,
   medirFalha: false,
   resumosConcluir: [],
+  confirmacoes: [],
   datum: "Imbituba",
   srid: 31984,
   tipo: "primitivo",
@@ -151,19 +156,31 @@ function bancoFalso(w: Mundo, admin: string): BancoSuperficie {
       falha(w.depois, `lote:${lote}`);
       return r;
     },
+    async confirmarObjeto(_id, tamanho, sha256) {
+      w.chamadas.push("confirmar");
+      w.confirmacoes.push({ tamanho, sha256 });
+      falha(w.antes, "confirmar");
+      const a = w.arq!;
+      // Mesmas regras de `superficie_arquivo_objeto_confirmar` (migration 0221): só quem abriu o arquivo; tamanho e resumo iguais ao registro; arquivo completo não muda.
+      if (admin !== a.abertoPor) throw erroSql("42501", "Superfície fora do seu cliente ou da sua concessão.");
+      if (tamanho !== a.tamGz || sha256 !== a.shaGz) throw erroSql("23514", "O original no armazenamento não confere com o registro do arquivo.");
+      if (a.fase !== "completo") a.conferido = true;
+    },
     async concluir(_id, resumo): Promise<RetornoConcluir> {
       w.chamadas.push("concluir");
       w.resumosConcluir.push(resumo);
       falha(w.antes, "concluir");
       const a = w.arq!;
-      // Mesmas regras de `superficie_arquivo_concluir` (migration 0215).
+      // Mesmas regras de `superficie_arquivo_concluir` (migrations 0215 e 0221: o original conferido, nas duas etapas).
       if (a.fase === "blocos") {
         if (a.pontos !== a.esperados) throw erroSql("23514", "Faltam pontos.");
+        if (!a.conferido) throw erroSql("23514", "O original do arquivo ainda não foi conferido no armazenamento.");
         a.fase = "ladrilhos";
       } else if (a.fase === "ladrilhos") {
         const esp = resumo.ladrilhos_esperados;
         if (typeof esp !== "number") throw erroSql("22023", "Informe ladrilhos_esperados (inteiro) no resumo.");
         if (esp !== (a.ladrilhos ?? 0)) throw erroSql("23514", `Ladrilhos gravados (${a.ladrilhos ?? 0}) diferentes dos esperados (${esp}).`);
+        if (!a.conferido) throw erroSql("23514", "O original do arquivo ainda não foi conferido no armazenamento.");
         a.fase = "completo";
       } else throw erroSql("23514", "O arquivo já está completo.");
       return { fase: a.fase, blocosGravados: a.blocos.size, pontosGravados: a.pontos, bytesBlocos: 0 };
@@ -1249,5 +1266,108 @@ describe("carga: opções aceitas e ignoradas", () => {
     const m = montar(xml);
     expect(await executar(ARGS, m.deps)).toBe(0);
     expect(m.erro()).not.toContain("ignorada");
+  });
+});
+
+describe("carga: o original conferido no armazenamento é avisado ao banco antes de concluir (migration 0221)", () => {
+  const xml = xmlDe(pontosDaGrade(2, 2));
+  const SEM = [...ARGS, "--concluir-sem-relevo"];
+
+  it("carga nova: confirma depois do HEAD, antes do primeiro lote e do concluir, com o tamanho e o resumo que o banco guardou", async () => {
+    const w = novoMundo();
+    expect(await executar(ARGS, montar(xml, w).deps)).toBe(0);
+    const c = w.chamadas;
+    expect(c.filter((x) => x === "confirmar")).toHaveLength(1);
+    expect(c.lastIndexOf("head")).toBeLessThan(c.indexOf("confirmar"));
+    expect(c.indexOf("confirmar")).toBeLessThan(c.indexOf("lote:0"));
+    expect(c.indexOf("confirmar")).toBeLessThan(c.indexOf("concluir"));
+    expect(w.confirmacoes).toEqual([{ tamanho: w.arq!.tamGz, sha256: w.arq!.shaGz }]);
+    expect(w.arq!.conferido).toBe(true);
+  });
+
+  it("com --concluir-sem-relevo: uma confirmação, antes dos dois concluir", async () => {
+    const w = novoMundo();
+    expect(await executar(SEM, montar(xml, w).deps)).toBe(0);
+    expect(w.chamadas.filter((x) => x === "confirmar")).toHaveLength(1);
+    expect(w.chamadas.indexOf("confirmar")).toBeLessThan(w.chamadas.indexOf("concluir"));
+    expect(w.arq!.fase).toBe("completo");
+  });
+
+  it("retomada na fase ladrilhos + --concluir-sem-relevo (arquivo registrado antes da 0221, sem carimbo): confirma e só então conclui", async () => {
+    const w = novoMundo();
+    expect(await executar(ARGS, montar(xml, w).deps)).toBe(0);
+    w.arq!.conferido = false; // o carimbo que o arquivo antigo não tem
+    w.chamadas.length = 0;
+    expect(await executar(SEM, montar(xml, w).deps)).toBe(0);
+    expect(w.chamadas.filter((x) => x === "confirmar")).toHaveLength(1);
+    expect(w.chamadas.indexOf("confirmar")).toBeLessThan(w.chamadas.indexOf("concluir"));
+    expect(w.arq!.fase).toBe("completo");
+  });
+
+  it("retomada no meio dos lotes: confirma de novo antes de continuar", async () => {
+    const w = novoMundo();
+    w.antes.set("lote:1", [erroSql("XX000", "queda")]);
+    const grande = xmlDe(pontosDaGrade(10, 10)); // 100 blocos: 2 lotes
+    expect(await executar(ARGS, montar(grande, w).deps)).toBe(1);
+    w.chamadas.length = 0;
+    expect(await executar(ARGS, montar(grande, w).deps)).toBe(0);
+    expect(w.chamadas.indexOf("confirmar")).toBeGreaterThan(-1);
+    expect(w.chamadas.indexOf("confirmar")).toBeLessThan(w.chamadas.indexOf("lote:1"));
+  });
+
+  it("arquivo já completo: o comando só confere o objeto e não chama a confirmação", async () => {
+    const w = novoMundo();
+    expect(await executar(SEM, montar(xml, w).deps)).toBe(0);
+    w.chamadas.length = 0;
+    expect(await executar(SEM, montar(xml, w).deps)).toBe(0);
+    expect(w.chamadas).not.toContain("confirmar");
+  });
+
+  it("objeto diferente no armazenamento: não confirma", async () => {
+    const w = novoMundo();
+    w.tamanhoNoHead = 7;
+    expect(await executar(ARGS, montar(xml, w).deps)).toBe(5);
+    expect(w.chamadas).not.toContain("confirmar");
+  });
+
+  it("falha da confirmação por outro administrador (42501): saída 1, manda usar o mesmo --admin, nenhum lote nem concluir", async () => {
+    const w = novoMundo();
+    w.antes.set("lote:0", [erroSql("XX000", "queda")]);
+    expect(await executar(ARGS, montar(xml, w).deps)).toBe(1);
+    w.chamadas.length = 0;
+    const m = montar(xml, w);
+    expect(await executar(ARGS.map((a) => (a === ADMIN ? OUTRO_ADMIN : a)), m.deps)).toBe(1);
+    expect(m.erro()).toContain("42501");
+    expect(m.erro()).toContain("mesmo --admin");
+    expect(w.chamadas.some((x) => x.startsWith("lote:") || x === "concluir")).toBe(false);
+  });
+
+  it("o banco recusa o tamanho ou o resumo (23514): saída 5, mensagem do banco, nenhum lote nem concluir", async () => {
+    const w = novoMundo();
+    w.antes.set("confirmar", [erroSql("23514", "O original no armazenamento não confere com o registro do arquivo")]);
+    const m = montar(xml, w);
+    expect(await executar(ARGS, m.deps)).toBe(5);
+    expect(m.erro()).toContain("23514");
+    expect(m.erro()).toContain("não confere");
+    expect(w.chamadas.some((x) => x.startsWith("lote:") || x === "concluir")).toBe(false);
+    expect(m.saida()).not.toContain("ESTADO:");
+  });
+
+  it("outro erro da confirmação: saída 1 com o texto do banco, nenhum lote nem concluir", async () => {
+    const w = novoMundo();
+    w.antes.set("confirmar", [erroSql("XX000", "falha ao confirmar")]);
+    const m = montar(xml, w);
+    expect(await executar(ARGS, m.deps)).toBe(1);
+    expect(m.erro()).toContain("falha ao confirmar");
+    expect(w.chamadas.some((x) => x.startsWith("lote:") || x === "concluir")).toBe(false);
+    expect(m.saida()).not.toContain("ESTADO:");
+  });
+
+  it("o banco falso acompanha a regra: concluir sem confirmação é recusado (23514)", async () => {
+    const w = novoMundo();
+    expect(await executar(ARGS, montar(xml, w).deps)).toBe(0);
+    w.arq!.fase = "blocos";
+    w.arq!.conferido = false;
+    await expect(bancoFalso(w, ADMIN).concluir(w.arq!.id, {})).rejects.toMatchObject({ code: "23514" });
   });
 });
