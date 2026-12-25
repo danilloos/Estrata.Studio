@@ -25735,6 +25735,13 @@ $$;
 create function pg_temp.sf_concluir(p_user uuid, p_arq uuid, p_resumo text) returns text language sql as $$
   select pg_temp.g_run(p_user, format($q$select public.superficie_arquivo_concluir(%L, %L::jsonb)::text$q$, p_arq, p_resumo))
 $$;
+-- 0221: o aviso de que o original foi conferido no armazenamento. `sf_conf` confirma com o tamanho (400) e o resumo (9f x 32) que `sf_arq` registra; `sf_confirmar` deixa mudar os dois.
+create function pg_temp.sf_confirmar(p_user uuid, p_arq uuid, p_tam bigint, p_sha text) returns text language sql as $$
+  select pg_temp.g_run(p_user, format($q$select public.superficie_arquivo_objeto_confirmar(%L, %L, %L)::text$q$, p_arq, p_tam, p_sha))
+$$;
+create function pg_temp.sf_conf(p_user uuid, p_arq uuid) returns text language sql as $$
+  select pg_temp.sf_confirmar(p_user, p_arq, 400, repeat('9f', 32))
+$$;
 create function pg_temp.sf_publicar(p_user uuid, p_sf uuid) returns text language sql as $$
   select pg_temp.g_run(p_user, format($q$select public.superficie_publicar(%L, 'publicação de teste')::text$q$, p_sf))
 $$;
@@ -25761,7 +25768,7 @@ $$;
 grant execute on function pg_temp.sf_bloco(int[], int[], int[]), pg_temp.sf_item(int, int, int, bytea, text), pg_temp.sf_n(uuid, text), pg_temp.sf_sqlstate(text),
   pg_temp.sf_reg(uuid, uuid, text, text, int, text, text, date, text), pg_temp.sf_id(text), pg_temp.sf_aid(text), pg_temp.sf_chave(uuid, text),
   pg_temp.sf_arq(uuid, uuid, text, text, bigint, int, text, date, text), pg_temp.sf_lote(uuid, uuid, int, jsonb), pg_temp.sf_concluir(uuid, uuid, text),
-  pg_temp.sf_publicar(uuid, uuid), pg_temp.sf_anular(uuid, uuid, text), pg_temp.sf_resumo(uuid, uuid), pg_temp.sf_cont(uuid), pg_temp.sf_proibidos(uuid) to authenticated;
+  pg_temp.sf_confirmar(uuid, uuid, bigint, text), pg_temp.sf_conf(uuid, uuid), pg_temp.sf_publicar(uuid, uuid), pg_temp.sf_anular(uuid, uuid, text), pg_temp.sf_resumo(uuid, uuid), pg_temp.sf_cont(uuid), pg_temp.sf_proibidos(uuid) to authenticated;
 
 -- Registro das superfícies (administrador do cliente A) e as recusas de `superficie_registrar`.
 set local role authenticated;
@@ -25821,6 +25828,7 @@ insert into _tv values
 
 -- Fechar o arquivo 1: blocos -> ladrilhos (lote depois do fim recusado) -> completo (primeiro com a contagem errada). O arquivo 2 recebe 1 de 3 pontos e fica em carga.
 insert into _tv values
+  ('sf_cf1', pg_temp.sf_conf(:'sf_a', pg_temp.sf_aid('sf_f1'))), -- 0221: o original conferido antes de concluir
   ('sf_c1_a', pg_temp.sf_concluir(:'sf_a', pg_temp.sf_aid('sf_f1'), '{}')),
   ('sf_l1_apos', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('sf_f1'), 2, jsonb_build_array(
       pg_temp.sf_item(12, 20, 0, pg_temp.sf_bloco(array[7], array[7], array[7]))))),
@@ -25890,6 +25898,7 @@ insert into _tv values
   ('sf_f3', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('sf_proj'), 'projeto-1.xml', 'e5', 1, 23, 'Altitude de teste', date '2026-04-01')),
   ('sf_pub_arquivo_aberto', pg_temp.sf_publicar(:'sf_a', pg_temp.sf_id('sf_proj'))),
   ('sf_l3_0', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('sf_f3'), 0, jsonb_build_array(pg_temp.sf_item(30, 30, 0, pg_temp.sf_bloco(array[1], array[1], array[1]))))),
+  ('sf_cf3', pg_temp.sf_conf(:'sf_a', pg_temp.sf_aid('sf_f3'))), -- 0221: o original conferido antes de concluir
   ('sf_c3_a', pg_temp.sf_concluir(:'sf_a', pg_temp.sf_aid('sf_f3'), '{}')),
   ('sf_c3_b', pg_temp.sf_concluir(:'sf_a', pg_temp.sf_aid('sf_f3'), '{"ladrilhos_esperados": 0}')),
   ('sf_pub_prim', pg_temp.sf_publicar(:'sf_a', pg_temp.sf_id('sf_prim'))),
@@ -26098,6 +26107,7 @@ insert into _tv values
   ('sf_ex_f', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('sf_ex'), 'executado-1.xml', 'a7', 1, 23, 'Altitude de teste', null));
 insert into _tv values
   ('sf_ex_l0', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('sf_ex_f'), 0, jsonb_build_array(pg_temp.sf_item(50, 50, 0, pg_temp.sf_bloco(array[1], array[1], array[1]))))),
+  ('sf_ex_cf', pg_temp.sf_conf(:'sf_a', pg_temp.sf_aid('sf_ex_f'))), -- 0221: o original conferido antes de concluir
   ('sf_ex_c1', pg_temp.sf_concluir(:'sf_a', pg_temp.sf_aid('sf_ex_f'), '{}')),
   ('sf_ex_c2', pg_temp.sf_concluir(:'sf_a', pg_temp.sf_aid('sf_ex_f'), '{"ladrilhos_esperados": 0}')),
   ('sf_ex_pub', pg_temp.sf_publicar(:'sf_a', pg_temp.sf_id('sf_ex')));
@@ -26313,10 +26323,10 @@ select 'C1180_superficie_resumo_so_conta_arquivo_completo',
        format('leitor=%s administrador=%s em carga=%s outro cliente=%s sem concessão=%s', left((select valor from _tv where chave = 'sf_res_leitor'), 400), left((select valor from _tv where chave = 'sf_res_admin'), 400),
               pg_temp.sf_sqlstate((select valor from _tv where chave = 'sf_res_leitor_em_carga')), pg_temp.sf_sqlstate((select valor from _tv where chave = 'sf_res_outro_cliente')), pg_temp.sf_sqlstate((select valor from _tv where chave = 'sf_res_sem_concessao')));
 
--- C1181 — a trilha de auditoria guarda cada evento uma vez (registrada 5, arquivo registrado 4, arquivo concluído 4, publicada 1, anulada 2); recusa e reenvio não gravam linha.
+-- C1181 — a trilha de auditoria guarda cada evento uma vez (registrada 5, arquivo registrado 4, arquivo concluído 4, publicada 1, anulada 2); recusa e reenvio não gravam linha. Desde a 0221 entra também o original conferido (2: um por arquivo confirmado antes da conclusão, F1 e F3).
 insert into _test_results
 select 'C1181_superficie_auditoria_dos_eventos',
-       case when (select valor from _tv where chave = 'sf_auditoria') = 'superficie_anulada=2,superficie_arquivo_concluido=4,superficie_arquivo_registrado=4,superficie_publicada=1,superficie_registrada=5' then 'PASS' else 'FAIL' end,
+       case when (select valor from _tv where chave = 'sf_auditoria') = 'superficie_anulada=2,superficie_arquivo_concluido=4,superficie_arquivo_objeto_conferido=2,superficie_arquivo_registrado=4,superficie_publicada=1,superficie_registrada=5' then 'PASS' else 'FAIL' end,
        format('auditoria=%s', (select valor from _tv where chave = 'sf_auditoria'));
 
 -- C1182 — as três políticas restritivas `leitor_sem_escrita_*` (insert, update, delete; papel authenticated) existem nas quatro tabelas (o C1166 só prova o privilégio que falta).
@@ -27334,6 +27344,13 @@ insert into _tv values
   ('dc_la', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('dc_fa'), 0, jsonb_build_array(pg_temp.dc_item(20, 20, 2)))),
   ('dc_lb', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('dc_fb'), 0, jsonb_build_array(pg_temp.dc_item(21, 20, 2)))),
   ('dc_ld', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('dc_fd'), 0, jsonb_build_array(pg_temp.dc_item(23, 20, 1))));
+-- 0221: o original dos arquivos que seguem à conclusão (F1, F3, F4, F5 e Fa) é conferido antes; F2, Fb, Fc e Fd ficam sem confirmação.
+insert into _tv values
+  ('dc_cf1', pg_temp.sf_conf(:'sf_a', pg_temp.sf_aid('dc_f1'))),
+  ('dc_cf3', pg_temp.sf_conf(:'sf_a', pg_temp.sf_aid('dc_f3'))),
+  ('dc_cf4', pg_temp.sf_conf(:'sf_a', pg_temp.sf_aid('dc_f4'))),
+  ('dc_cf5', pg_temp.sf_conf(:'sf_a', pg_temp.sf_aid('dc_f5'))),
+  ('dc_cfa', pg_temp.sf_conf(:'sf_a', pg_temp.sf_aid('dc_fa')));
 insert into _tv values
   ('dc_c1a', pg_temp.sf_concluir(:'sf_a', pg_temp.sf_aid('dc_f1'), '{"ladrilhos_esperados": 0}')),
   ('dc_c3', pg_temp.sf_concluir(:'sf_a', pg_temp.sf_aid('dc_f3'), '{"ladrilhos_esperados": 0}')),
@@ -27797,6 +27814,209 @@ insert into _test_results
 select 'C1263_superficie_cota_no_ponto_teto_de_trabalho_no_limite_le',
        case when (select valor from _tv where chave = 'ct_limite') = '1/1000000/70000450000/5000500000/0/400000/1000000/1000000/44' then 'PASS' else 'FAIL' end,
        (select valor from _tv where chave = 'ct_limite');
+
+-- ============================================================================
+-- Original conferido no armazenamento antes de concluir o arquivo (0221) — C1264–C1272.
+-- Superfície nova (executado) na concessão SUP2 do cliente A, aberta por a0100 (`sf_a`), com dois arquivos de 1 ponto: CF1 e CF2. Cada arquivo registra tamanho comprimido 400 e resumo `9f` x 32.
+-- CF1: sem confirmação, confirmações erradas, quem não pode, escrita direta, a confirmação certa, de novo, concluir nas duas etapas e confirmar com o arquivo já completo.
+-- CF2: o arquivo em `ladrilhos` que perde o carimbo (como o registrado antes da 0221) não fecha até confirmar de novo. Todas as chaves de `_tv` deste bloco começam por `cf_`.
+-- ============================================================================
+reset role;
+create function pg_temp.cf_estado(p_arq uuid) returns text language plpgsql as $$
+declare v text;
+begin
+  select a.fase || '/' || (a.objeto_conferido_em is null)::text || '/'
+      || (select count(*) from public.auditoria where depois ->> 'evento' = 'superficie_arquivo_objeto_conferido' and (depois ->> 'arquivo_id')::uuid = p_arq)
+    into v from public.superficie_arquivo a where a.id = p_arq;
+  return v;
+exception when others then
+  return 'ERRO:' || sqlstate;
+end $$;
+-- O teto do cliente A já foi fixado na soma que ele guarda (C1240 em diante) e as cargas do teto da cota passaram dele: folga de 1 000 pontos para os dois arquivos de teste.
+insert into _tv values
+  ('cf_soma', pg_temp.v_n(format($q$select coalesce(sum(pontos_esperados), 0)::text from public.superficie_arquivo where tenant_id = %L$q$, :'tt_ta')));
+set local role authenticated;
+insert into _tv values
+  ('cf_lim', pg_temp.tt_def(:'sf_a', :'tt_ta', 100, (select valor::bigint + 1000 from _tv where chave = 'cf_soma')));
+insert into _tv values
+  ('cf_s1', pg_temp.sf_reg(:'sf_a', :'sf_p2', 'executado', 'Conferência T1', 23, 'S', 'Altitude de teste', null));
+insert into _tv values
+  ('cf_f1', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('cf_s1'), 'cf-f1.xml', 'c1', 1, 23, 'Altitude de teste', null)),
+  ('cf_f2', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('cf_s1'), 'cf-f2.xml', 'c2', 1, 23, 'Altitude de teste', null));
+insert into _tv values
+  ('cf_l1', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('cf_f1'), 0, jsonb_build_array(pg_temp.dc_item(60, 20, 1)))),
+  ('cf_l2', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('cf_f2'), 0, jsonb_build_array(pg_temp.dc_item(61, 20, 1))));
+
+-- Sem confirmação, e com confirmações erradas (tamanho, resumo, resumo curto): concluir segue recusado e nada fica gravado.
+insert into _tv values
+  ('cf_conc_sem', pg_temp.sf_concluir(:'sf_a', pg_temp.sf_aid('cf_f1'), '{}')),
+  ('cf_conf_tam', pg_temp.sf_confirmar(:'sf_a', pg_temp.sf_aid('cf_f1'), 401, repeat('9f', 32))),
+  ('cf_conf_sha', pg_temp.sf_confirmar(:'sf_a', pg_temp.sf_aid('cf_f1'), 400, repeat('aa', 32))),
+  ('cf_conf_curto', pg_temp.sf_confirmar(:'sf_a', pg_temp.sf_aid('cf_f1'), 400, '9f')),
+  ('cf_conc_sem2', pg_temp.sf_concluir(:'sf_a', pg_temp.sf_aid('cf_f1'), '{}'));
+reset role;
+insert into _tv values
+  ('cf_estado0', pg_temp.cf_estado(pg_temp.sf_aid('cf_f1')));
+set local role authenticated;
+
+-- Quem não pode confirmar: outro administrador do cliente, operador, leitor, administrador de outro cliente; arquivo que não existe (a0100 e o de outro cliente).
+insert into _tv values
+  ('cf_adm2', pg_temp.sf_conf(:'sf_adm2', pg_temp.sf_aid('cf_f1'))),
+  ('cf_oper', pg_temp.sf_conf(:'sf_oper', pg_temp.sf_aid('cf_f1'))),
+  ('cf_leitor', pg_temp.sf_conf(:'sf_leitor', pg_temp.sf_aid('cf_f1'))),
+  ('cf_b', pg_temp.sf_conf(:'sf_b', pg_temp.sf_aid('cf_f1'))),
+  ('cf_a_nada', pg_temp.sf_conf(:'sf_a', '00000000-0000-0000-0000-00000000dead')),
+  ('cf_b_nada', pg_temp.sf_conf(:'sf_b', '00000000-0000-0000-0000-00000000dead')),
+  -- Escrita direta na coluna por quem tem login: sem privilégio de escrita na tabela.
+  ('cf_direto', pg_temp.sf_n(:'sf_a', format($q$update public.superficie_arquivo set objeto_conferido_em = now() where id = %L$q$, pg_temp.sf_aid('cf_f1'))));
+reset role;
+-- `anon`: chamada real (o resultado sai por `set_config`, porque `anon` não escreve em `_tv`).
+set local role anon;
+do $$
+declare v text;
+begin
+  begin perform public.superficie_arquivo_objeto_confirmar('00000000-0000-0000-0000-0000000d0001'::uuid, 400, 'x'); v := 'OK'; exception when others then v := sqlstate; end;
+  perform set_config('cf.anon', v, true);
+end $$;
+reset role;
+insert into _tv values
+  ('cf_anon', current_setting('cf.anon')),
+  ('cf_privilegios', pg_temp.v_n($q$select has_function_privilege('anon', 'public.superficie_arquivo_objeto_confirmar(uuid, bigint, text)', 'execute')::text || '/'
+      || has_function_privilege('authenticated', 'public.superficie_arquivo_objeto_confirmar(uuid, bigint, text)', 'execute')::text || '/'
+      || has_function_privilege('anon', 'public.superficie_arquivo_concluir(uuid, jsonb)', 'execute')::text$q$)),
+  ('cf_estado1', pg_temp.cf_estado(pg_temp.sf_aid('cf_f1')));
+set local role authenticated;
+
+-- A confirmação certa por quem abriu o arquivo; de novo (com o carimbo recuado para 2020, para provar que ele é atualizado); concluir nas duas etapas; confirmar com o arquivo já completo (carimbo recuado para 2021).
+insert into _tv values
+  ('cf_ok1', pg_temp.sf_conf(:'sf_a', pg_temp.sf_aid('cf_f1')));
+reset role;
+insert into _tv values
+  ('cf_estado2', pg_temp.cf_estado(pg_temp.sf_aid('cf_f1'))),
+  ('cf_aud_campos', pg_temp.v_n(format($q$select concat_ws('|', depois ->> 'sha256_comprimido', depois ->> 'tamanho_comprimido', (depois ->> 'chave_s3' = %L)::text, (user_id = %L)::text, depois ->> 'fase', acao)
+      from public.auditoria where depois ->> 'evento' = 'superficie_arquivo_objeto_conferido' and (depois ->> 'arquivo_id')::uuid = %L$q$,
+      pg_temp.sf_chave(pg_temp.sf_id('cf_s1'), repeat('c1', 32)), :'sf_a', pg_temp.sf_aid('cf_f1'))));
+insert into _tv values
+  ('cf_recuo_2020', pg_temp.v_n(format($q$with u as (update public.superficie_arquivo set objeto_conferido_em = timestamptz '2020-01-01 00:00+00' where id = %L returning 1) select count(*)::text from u$q$, pg_temp.sf_aid('cf_f1'))));
+set local role authenticated;
+insert into _tv values
+  ('cf_ok2', pg_temp.sf_conf(:'sf_a', pg_temp.sf_aid('cf_f1'))),
+  ('cf_conc_a', pg_temp.sf_concluir(:'sf_a', pg_temp.sf_aid('cf_f1'), '{}')),
+  ('cf_conc_b', pg_temp.sf_concluir(:'sf_a', pg_temp.sf_aid('cf_f1'), '{"ladrilhos_esperados": 0}'));
+reset role;
+insert into _tv values
+  ('cf_carimbo2', pg_temp.v_n(format($q$select (objeto_conferido_em > timestamptz '2020-01-02')::text from public.superficie_arquivo where id = %L$q$, pg_temp.sf_aid('cf_f1')))),
+  ('cf_estado3', pg_temp.cf_estado(pg_temp.sf_aid('cf_f1')));
+insert into _tv values
+  ('cf_recuo_2021', pg_temp.v_n(format($q$with u as (update public.superficie_arquivo set objeto_conferido_em = timestamptz '2021-01-01 00:00+00' where id = %L returning 1) select count(*)::text from u$q$, pg_temp.sf_aid('cf_f1'))));
+set local role authenticated;
+insert into _tv values
+  ('cf_ok3', pg_temp.sf_conf(:'sf_a', pg_temp.sf_aid('cf_f1'))),
+  ('cf_ok3_tam', pg_temp.sf_confirmar(:'sf_a', pg_temp.sf_aid('cf_f1'), 401, repeat('9f', 32)));
+reset role;
+insert into _tv values
+  ('cf_estado4', pg_temp.cf_estado(pg_temp.sf_aid('cf_f1'))),
+  ('cf_carimbo4', pg_temp.v_n(format($q$select (objeto_conferido_em = timestamptz '2021-01-01 00:00+00')::text from public.superficie_arquivo where id = %L$q$, pg_temp.sf_aid('cf_f1'))));
+
+-- CF2: confirma, passa à fase `ladrilhos`; o dono do banco apaga o carimbo (como um arquivo registrado antes da 0221); fechar o arquivo é recusado até confirmar de novo.
+set local role authenticated;
+insert into _tv values
+  ('cf2_ok', pg_temp.sf_conf(:'sf_a', pg_temp.sf_aid('cf_f2'))),
+  ('cf2_conc_a', pg_temp.sf_concluir(:'sf_a', pg_temp.sf_aid('cf_f2'), '{}'));
+reset role;
+insert into _tv values
+  ('cf2_apaga_carimbo', pg_temp.v_n(format($q$with u as (update public.superficie_arquivo set objeto_conferido_em = null where id = %L returning 1) select count(*)::text from u$q$, pg_temp.sf_aid('cf_f2'))));
+set local role authenticated;
+insert into _tv values
+  ('cf2_conc_sem', pg_temp.sf_concluir(:'sf_a', pg_temp.sf_aid('cf_f2'), '{"ladrilhos_esperados": 0}'));
+reset role;
+insert into _tv values
+  ('cf2_estado_sem', pg_temp.cf_estado(pg_temp.sf_aid('cf_f2')));
+set local role authenticated;
+insert into _tv values
+  ('cf2_ok2', pg_temp.sf_conf(:'sf_a', pg_temp.sf_aid('cf_f2'))),
+  ('cf2_conc_b', pg_temp.sf_concluir(:'sf_a', pg_temp.sf_aid('cf_f2'), '{"ladrilhos_esperados": 0}'));
+reset role;
+insert into _tv values
+  ('cf2_estado_fim', pg_temp.cf_estado(pg_temp.sf_aid('cf_f2')));
+
+-- C1264 — concluir sem a confirmação do original dá 23514 ("ainda não foi conferido"), antes de qualquer confirmação e depois de confirmações erradas: o arquivo segue em `blocos`, sem carimbo e sem auditoria.
+insert into _test_results
+select 'C1264_superficie_concluir_sem_original_conferido_recusado',
+       case when pg_temp.sf_sqlstate((select valor from _tv where chave = 'cf_conc_sem')) = '23514' and (select valor from _tv where chave = 'cf_conc_sem') like '%ainda não foi conferido%'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'cf_conc_sem2')) = '23514' and (select valor from _tv where chave = 'cf_conc_sem2') like '%ainda não foi conferido%'
+             and (select valor from _tv where chave = 'cf_estado0') = 'blocos/true/0' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 160), ' · ' order by chave) from _tv where chave in ('cf_conc_sem', 'cf_conc_sem2', 'cf_estado0'));
+
+-- C1265 — confirmação com tamanho diferente (401 contra 400), resumo diferente e resumo curto demais: 23514 nos três, e o carimbo segue nulo, sem auditoria.
+insert into _test_results
+select 'C1265_superficie_confirmar_tamanho_ou_resumo_diferente_recusado',
+       case when pg_temp.sf_sqlstate((select valor from _tv where chave = 'cf_conf_tam')) = '23514' and (select valor from _tv where chave = 'cf_conf_tam') like '%tamanho informado é 401%registrado é 400%'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'cf_conf_sha')) = '23514' and (select valor from _tv where chave = 'cf_conf_sha') like '%resumo sha256%'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'cf_conf_curto')) = '23514'
+             and (select valor from _tv where chave = 'cf_estado0') = 'blocos/true/0' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 160), ' · ' order by chave) from _tv where chave in ('cf_conf_tam', 'cf_conf_sha', 'cf_conf_curto', 'cf_estado0'));
+
+-- C1266 — quem não abriu o arquivo não confirma: outro administrador do cliente e administrador de outro cliente recebem 42501 com o mesmo texto do arquivo que não existe; operador e leitor 42501; `anon` não
+-- executa (sem privilégio e chamada real 42501); `authenticated` executa. O carimbo segue nulo e sem auditoria.
+insert into _test_results
+select 'C1266_superficie_confirmar_quem_nao_abriu_o_arquivo_recusado',
+       case when pg_temp.sf_sqlstate((select valor from _tv where chave = 'cf_adm2')) = '42501' and (select valor from _tv where chave = 'cf_adm2') = (select valor from _tv where chave = 'cf_a_nada')
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'cf_b')) = '42501' and (select valor from _tv where chave = 'cf_b') = (select valor from _tv where chave = 'cf_b_nada')
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'cf_a_nada')) = '42501'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'cf_oper')) = '42501' and pg_temp.sf_sqlstate((select valor from _tv where chave = 'cf_leitor')) = '42501'
+             and (select valor from _tv where chave = 'cf_anon') = '42501' and (select valor from _tv where chave = 'cf_privilegios') = 'false/true/false'
+             and (select valor from _tv where chave = 'cf_estado1') = 'blocos/true/0' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 100), ' · ' order by chave) from _tv where chave in ('cf_adm2', 'cf_a_nada', 'cf_b', 'cf_b_nada', 'cf_oper', 'cf_leitor', 'cf_anon', 'cf_privilegios', 'cf_estado1'));
+
+-- C1267 — escrita direta na coluna por quem tem login (administrador do cliente): 42501 (sem privilégio de escrita), e o carimbo segue nulo.
+insert into _test_results
+select 'C1267_superficie_arquivo_objeto_conferido_em_escrita_direta_recusada',
+       case when pg_temp.sf_sqlstate((select valor from _tv where chave = 'cf_direto')) = '42501' and (select valor from _tv where chave = 'cf_estado1') = 'blocos/true/0' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 160), ' · ' order by chave) from _tv where chave in ('cf_direto', 'cf_estado1'));
+
+-- C1268 — a confirmação certa por quem abriu o arquivo devolve `primeira` verdadeiro, grava o carimbo e UMA linha de auditoria (`superficie_arquivo_objeto_conferido`) com o resumo e o tamanho do comprimido,
+-- a chave do objeto, a fase, quem confirmou (a0100) e a ação EVENTO.
+insert into _test_results
+select 'C1268_superficie_confirmar_original_grava_carimbo_e_auditoria',
+       case when (select valor from _tv where chave = 'cf_ok1') like 'OK:%' and pg_temp.g_j((select valor from _tv where chave = 'cf_ok1'), 'primeira') = 'true'
+             and pg_temp.g_j((select valor from _tv where chave = 'cf_ok1'), 'conferido_em') is not null and pg_temp.g_j((select valor from _tv where chave = 'cf_ok1'), 'fase') = 'blocos'
+             and (select valor from _tv where chave = 'cf_estado2') = 'blocos/false/1'
+             and (select valor from _tv where chave = 'cf_aud_campos') = concat_ws('|', repeat('9f', 32), '400', 'true', 'true', 'blocos', 'EVENTO') then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 200), ' · ' order by chave) from _tv where chave in ('cf_ok1', 'cf_estado2', 'cf_aud_campos'));
+
+-- C1269 — confirmar de novo é permitido e só atualiza o carimbo (o dono do banco o recuou para 2020; volta para agora) e não grava outra auditoria: `primeira` falso, 1 linha.
+insert into _test_results
+select 'C1269_superficie_confirmar_de_novo_so_atualiza_o_carimbo',
+       case when (select valor from _tv where chave = 'cf_ok2') like 'OK:%' and pg_temp.g_j((select valor from _tv where chave = 'cf_ok2'), 'primeira') = 'false'
+             and (select valor from _tv where chave = 'cf_carimbo2') = 'true' and (select valor from _tv where chave = 'cf_estado3') = 'completo/false/1' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 160), ' · ' order by chave) from _tv where chave in ('cf_ok2', 'cf_carimbo2', 'cf_estado3'));
+
+-- C1270 — depois de confirmar, concluir passa nas duas etapas: de `blocos` para `ladrilhos` e de `ladrilhos` para `completo` (com `concluido_em` preenchido).
+insert into _test_results
+select 'C1270_superficie_concluir_depois_de_confirmar_passa_nas_duas_etapas',
+       case when pg_temp.g_j((select valor from _tv where chave = 'cf_conc_a'), 'fase') = 'ladrilhos' and pg_temp.g_j((select valor from _tv where chave = 'cf_conc_b'), 'fase') = 'completo'
+             and (select valor from _tv where chave = 'cf_estado3') like 'completo/%'
+             and pg_temp.v_n(format($q$select (concluido_em is not null)::text from public.superficie_arquivo where id = %L$q$, pg_temp.sf_aid('cf_f1'))) = 'true' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 120), ' · ' order by chave) from _tv where chave in ('cf_conc_a', 'cf_conc_b', 'cf_estado3'));
+
+-- C1271 — arquivo já completo: confirmar com tamanho e resumo certos é aceito sem mudar nada (carimbo de 2021 intacto, `primeira` falso, auditoria segue com 1 linha); com tamanho errado é recusado (23514).
+insert into _test_results
+select 'C1271_superficie_confirmar_arquivo_completo_aceita_sem_mudar_nada',
+       case when (select valor from _tv where chave = 'cf_ok3') like 'OK:%' and pg_temp.g_j((select valor from _tv where chave = 'cf_ok3'), 'primeira') = 'false'
+             and pg_temp.g_j((select valor from _tv where chave = 'cf_ok3'), 'fase') = 'completo' and (select valor from _tv where chave = 'cf_carimbo4') = 'true'
+             and (select valor from _tv where chave = 'cf_estado4') = 'completo/false/1' and pg_temp.sf_sqlstate((select valor from _tv where chave = 'cf_ok3_tam')) = '23514' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 160), ' · ' order by chave) from _tv where chave in ('cf_ok3', 'cf_ok3_tam', 'cf_carimbo4', 'cf_estado4'));
+
+-- C1272 — a segunda etapa também exige o original conferido: o arquivo em `ladrilhos` sem carimbo (como o registrado antes da 0221) dá 23514 e segue em `ladrilhos`; depois de confirmar de novo, fecha.
+insert into _test_results
+select 'C1272_superficie_concluir_ladrilhos_sem_carimbo_recusado_ate_confirmar',
+       case when pg_temp.g_j((select valor from _tv where chave = 'cf2_conc_a'), 'fase') = 'ladrilhos'
+             and pg_temp.sf_sqlstate((select valor from _tv where chave = 'cf2_conc_sem')) = '23514' and (select valor from _tv where chave = 'cf2_conc_sem') like '%ainda não foi conferido%'
+             and (select valor from _tv where chave = 'cf2_estado_sem') like 'ladrilhos/true/%'
+             and pg_temp.g_j((select valor from _tv where chave = 'cf2_ok2'), 'primeira') = 'true' and pg_temp.g_j((select valor from _tv where chave = 'cf2_conc_b'), 'fase') = 'completo'
+             and (select valor from _tv where chave = 'cf2_estado_fim') like 'completo/false/%' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 120), ' · ' order by chave) from _tv where chave in ('cf2_conc_a', 'cf2_conc_sem', 'cf2_estado_sem', 'cf2_ok2', 'cf2_conc_b', 'cf2_estado_fim'));
 
 -- ----------------------------------------------------------------------------
 -- 0217: funções da extensão postgis_raster fechadas para quem não entrou (anon e PUBLIC); authenticated segue executando.

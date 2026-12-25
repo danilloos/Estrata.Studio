@@ -38,6 +38,9 @@ export function bancoSuperficieEmNomeDoAdministrador(sql: Sql, adminId: string):
       );
       return l ? { sha256Comprimido: (l.sha as string | null) ?? null, tamanhoComprimido: l.tamanho === null ? null : Number(l.tamanho), dtLevantamento: (l.dt as string | null) ?? null, ladrilhosGravados: Number(l.ladrilhos) } : null;
     },
+    async confirmarObjeto(arquivoId: string, tamanho: number, sha256Comprimido: string): Promise<void> {
+      await comoAdmin((tx) => tx`select public.superficie_arquivo_objeto_confirmar(${arquivoId}::uuid, ${tamanho}::bigint, ${sha256Comprimido}::text) as r`);
+    },
     async gravarLote(arquivoId: string, lote: number, itens: ItemBloco[]): Promise<RetornoLote> {
       const [l] = await comoAdmin((tx) => tx`select public.superficie_blocos_gravar(${arquivoId}::uuid, ${lote}::integer, ${tx.json(itens as never)}::jsonb) as r`);
       const r = l.r as { reenvio: boolean; lotes_blocos_ok: number };

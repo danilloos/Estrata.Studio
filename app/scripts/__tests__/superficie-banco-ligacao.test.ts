@@ -62,8 +62,19 @@ const combina = (campo: string, parametro: string) => {
 const CHAMADAS = chamadasDoAdaptador();
 
 describe("adaptador do comando de carga x funções do banco (migrations)", () => {
-  it("o adaptador chama exatamente as 3 funções de escrita da carga", () => {
-    expect(CHAMADAS.map((c) => c.funcao)).toEqual(["superficie_arquivo_registrar", "superficie_blocos_gravar", "superficie_arquivo_concluir"]);
+  it("o adaptador chama exatamente as 4 funções de escrita da carga", () => {
+    expect(CHAMADAS.map((c) => c.funcao)).toEqual(["superficie_arquivo_registrar", "superficie_arquivo_objeto_confirmar", "superficie_blocos_gravar", "superficie_arquivo_concluir"]);
+  });
+
+  it("a confirmação do original (migration 0221) tem a assinatura que o adaptador chama: arquivo, tamanho e resumo do comprimido", () => {
+    expect(definicaoMaisRecente("superficie_arquivo_objeto_confirmar")).toEqual({
+      arquivo: "0221_superficie_original_confirmado.sql",
+      params: [
+        { nome: "p_arquivo", tipo: "uuid" },
+        { nome: "p_tamanho", tipo: "bigint" },
+        { nome: "p_sha256_comprimido", tipo: "text" },
+      ],
+    });
   });
 
   for (const c of CHAMADAS) {

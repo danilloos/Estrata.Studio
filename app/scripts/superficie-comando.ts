@@ -1,6 +1,7 @@
 // Comando da carga da superfície topográfica inteira (LandXML), um arquivo por vez.
 //   --dry-run: lê o arquivo em fluxo e escreve o relatório de tamanho (pontos, blocos, bytes, repetição, ladrilhos). Sem banco, sem S3.
-//   sem --dry-run (fatia 4): hash e gzip numa passada, registra o arquivo, envia o .gz ao armazenamento, grava os blocos em lotes
+//   sem --dry-run (fatia 4): hash e gzip numa passada, registra o arquivo, envia o .gz ao armazenamento, avisa o banco de que o
+//   original foi conferido (migration 0221; sem o aviso o banco não conclui), grava os blocos em lotes
 //   e conclui a fase de blocos. O relevo de 1 m (ladrilhos) vem em fatia posterior: o arquivo fica na fase `ladrilhos`.
 // Toda a lógica está aqui, com as dependências injetadas, para teste sem banco nem S3; `superficie-carga.ts` liga as reais.
 //
@@ -67,6 +68,11 @@ export interface BancoSuperficie {
   /** Dados da superfície que o script precisa antes de registrar; `null` se não existe ou o administrador não a enxerga. */
   contexto(superficieId: string): Promise<{ tenantId: string; srid: number; datumVertical: string; tipo: string } | null>;
   registrar(p: ParametrosRegistrar): Promise<RetornoRegistrar>;
+  /**
+   * Avisa o banco (migration 0221) de que o original comprimido foi conferido no armazenamento: tamanho e resumo sha256 (hex) do objeto medido no HEAD.
+   * O banco compara com o registro do arquivo e só então carimba; sem o carimbo `concluir` é recusado. É um aviso do comando, não uma prova.
+   */
+  confirmarObjeto(arquivoId: string, tamanho: number, sha256Comprimido: string): Promise<void>;
   gravarLote(arquivoId: string, lote: number, itens: ItemBloco[]): Promise<RetornoLote>;
   concluir(arquivoId: string, resumo: Record<string, unknown>): Promise<RetornoConcluir>;
   /** Resumo (sha256 em hex) e tamanho do gzip que o banco guardou ao registrar o arquivo; lidos na transação do administrador. */
@@ -138,7 +144,7 @@ export const USO =
   "            (variável TOPOGRAFIA_DATABASE_URL e STORAGE_S3_*; o fuso do arquivo tem de ser o da superfície; um arquivo por vez;\n" +
   `            --max-pontos <n> sobe o teto de leitura de ${MAX_PONTOS_PADRAO} pontos, só se o banco aceita mais;\n` +
   "            --concluir-sem-relevo fecha o arquivo sem o relevo de 1 m, para ler cota e seção já; só na carga real e só em terreno primitivo)\n" +
-  "Sai com 0 (feito ou já carregado), 1 (arquivo ilegível, incompleto ou cortado, ou erro do banco/armazenamento), 2 (uso, data do levantamento diferente da gravada, ou --concluir-sem-relevo em superfície que não é terreno primitivo), 3 (ponto inválido ou fora da faixa UTM do fuso), 4 (passou de 2 GiB) ou 5 (objeto enviado diferente: tamanho ou resumo sha256).\n" +
+  "Sai com 0 (feito ou já carregado), 1 (arquivo ilegível, incompleto ou cortado, ou erro do banco/armazenamento), 2 (uso, data do levantamento diferente da gravada, ou --concluir-sem-relevo em superfície que não é terreno primitivo), 3 (ponto inválido ou fora da faixa UTM do fuso), 4 (passou de 2 GiB) ou 5 (objeto diferente: tamanho ou resumo sha256, no armazenamento ou na conferência do banco).\n" +
   "Na carga, a última linha da saída é `ESTADO: ...` (blocos gravados, arquivo ainda não visível; ou completo; completo (sem relevo)).";
 
 export function lerArgumentos(argv: string[]): { ok: true; args: Argumentos } | { ok: false; erros: string[] } {
@@ -451,11 +457,13 @@ async function comTentativas<T>(f: () => Promise<T>, deps: Dependencias, tambem:
 }
 
 /** Texto para o terminal: SQLSTATE e mensagem do banco, mais a explicação de duas recusas que têm saída conhecida. */
-function falhaDoBanco(e: unknown, etapa: "registrar" | "lote" | "concluir"): string {
+function falhaDoBanco(e: unknown, etapa: "registrar" | "lote" | "confirmar" | "concluir"): string {
   const c = codigoDe(e);
   let t = `Falha no banco${c ? ` (SQLSTATE ${c})` : ""}: ${msg(e)}`;
   if (c === "23514" && etapa === "registrar") t += "\nSe a recusa for de teto de pontos, só o administrador da plataforma muda o teto do cliente (superficie_limite_definir). Nada foi enviado.";
   if (c === "42501" && etapa === "lote") t += "\nSó o usuário que abriu o arquivo envia os lotes dele: na retomada use o mesmo --admin do primeiro envio.";
+  if (c === "42501" && etapa === "confirmar") t += "\nSó o usuário que abriu o arquivo confirma o original dele: na retomada use o mesmo --admin do primeiro envio. Nenhum lote foi gravado nesta rodada.";
+  if (c === "23514" && etapa === "confirmar") t += "\nO objeto no armazenamento não bate com o que o banco guarda do arquivo. Não sobrescreva; fale com o responsável pelo banco. Nenhum lote foi gravado nesta rodada.";
   return t;
 }
 
@@ -784,6 +792,15 @@ async function carregar(args: Argumentos, deps: Dependencias): Promise<number> {
           return 5;
         }
       }
+    }
+
+    // 4b. Aviso ao banco (0221): o original acabou de ser conferido (tamanho e resumo iguais ao `esperado`, que é o que o registro do arquivo guarda). Sem o carimbo o banco recusa `concluir`.
+    // Vale também na retomada e com --concluir-sem-relevo; repetir é permitido. Falha aqui para antes de qualquer lote: 23514 (o banco discorda do objeto) sai com 5, o resto com 1.
+    try {
+      await comTentativas(() => banco!.confirmarObjeto(reg.arquivoId, esperado.tamanho, Buffer.from(esperado.sha256Base64, "base64").toString("hex")), deps);
+    } catch (e) {
+      deps.erro(falhaDoBanco(e, "confirmar"));
+      return codigoDe(e) === "23514" ? 5 : 1;
     }
 
     // 5 e 6. Lotes a partir do contador do banco (retomada), cada um numa transação, e fim da fase de blocos.

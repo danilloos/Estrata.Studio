@@ -21,6 +21,7 @@ export const SUPERFICIE_EVENTOS = [
   "superficie_publicada",
   "superficie_anulada",
   "superficie_arquivo_descartado", // migration 0219
+  "superficie_arquivo_objeto_conferido", // migration 0221
 ] as const;
 
 /** SIRGAS 2000 UTM: sul 31978 a 31985 (fusos 18 a 25), norte 31972 a 31976 (fusos 18 a 22). */
