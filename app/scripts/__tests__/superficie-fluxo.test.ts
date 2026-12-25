@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { lerSuperficieCompleta, type SuperficieEmMemoria } from "../superficie-fluxo";
+import { lerSuperficieCompleta, type SuperficieEmMemoria } from "@/lib/domain/superficie/fluxo";
 
 // Tudo fictício. P = "N E Z" (LandXML 1.2); F = três ids de P; cada <Surface> tem a sua numeração.
 const XML = [
