@@ -5,6 +5,7 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { listProjetosOptions } from "@/lib/admin/queries";
 import { lerPainelSuperficies } from "@/lib/admin/superficie/queries";
 import { autorizar, podeAdministrar, podeAdministrarCliente } from "@/lib/auth";
+import { MedirArquivo } from "./MedirArquivo";
 import { ResumoSuperficies } from "./ResumoSuperficies";
 import { SuperficiesTabela } from "./SuperficiesTabela";
 
@@ -90,6 +91,7 @@ async function Concessao({ projetoId, nome, tenantId, podeDescartar }: { projeto
   return (
     <>
       <p className="text-app-card text-forest-ink">{nome}</p>
+      {podeDescartar && <MedirArquivo tetoArquivo={painel.cliente.tetoArquivo} restanteCliente={Math.max(0, painel.cliente.tetoCliente - painel.cliente.pontosEsperados)} />}
       <ResumoSuperficies nSuperficies={painel.superficies.length} cliente={painel.cliente} bytesBlocos={bytes} />
       <SuperficiesTabela superficies={painel.superficies} podeDescartar={podeDescartar} />
     </>
