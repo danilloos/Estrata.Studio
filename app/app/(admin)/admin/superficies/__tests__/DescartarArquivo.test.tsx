@@ -6,6 +6,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: m.refresh }) })
 vi.mock("@/lib/admin/superficie/actions", () => ({ descartarArquivoAction: (...a: unknown[]) => m.descartar(...a) }));
 
 import { DescartarArquivo } from "../DescartarArquivo";
+import { AvisoDescarteProvider } from "../AvisoDescarte";
 
 const ARQ = { id: "a1", nome: "levantamento.xml" };
 
@@ -56,6 +57,40 @@ describe("DescartarArquivo", () => {
     await waitFor(() => expect(m.descartar).toHaveBeenCalledWith("a1", "Carga parada, arquivo trocado"));
     await waitFor(() => expect(m.refresh).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("sucesso com o aviso da tela: mostra \"Arquivo descartado\" em role=status, fora do botão, e some sozinho", async () => {
+    render(
+      <AvisoDescarteProvider duracaoMs={60}>
+        <DescartarArquivo arquivoId={ARQ.id} nome={ARQ.nome} />
+      </AvisoDescarteProvider>,
+    );
+    // A região viva já existe (vazia) antes do descarte: leitor de tela só anuncia texto que entra numa região presente.
+    const aviso = screen.getByRole("status");
+    expect(aviso).toBeEmptyDOMElement();
+    fireEvent.click(screen.getByTestId("descartar-a1"));
+    await screen.findByRole("dialog");
+    escrever("Carga parada, arquivo trocado");
+    confirmar();
+    await waitFor(() => expect(aviso).toHaveTextContent("Arquivo descartado"));
+    expect(aviso.contains(screen.getByTestId("descartar-a1"))).toBe(false);
+    await waitFor(() => expect(aviso).toBeEmptyDOMElement());
+  });
+
+  it("recusa do servidor não mostra o aviso de sucesso", async () => {
+    m.descartar.mockResolvedValue({ ok: false, error: "Recusado." });
+    render(
+      <AvisoDescarteProvider duracaoMs={60}>
+        <DescartarArquivo arquivoId={ARQ.id} nome={ARQ.nome} />
+      </AvisoDescarteProvider>,
+    );
+    fireEvent.click(screen.getByTestId("descartar-a1"));
+    await screen.findByRole("dialog");
+    escrever("Carga parada, arquivo trocado");
+    confirmar();
+    await screen.findByRole("alert");
+    // Com o diálogo aberto o resto da página fica oculto para o leitor de tela: por isso `hidden`.
+    expect(screen.getByRole("status", { hidden: true })).toBeEmptyDOMElement();
   });
 
   it("recusa do servidor: a frase aparece no diálogo, o texto fica e a lista não atualiza", async () => {

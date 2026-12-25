@@ -4,7 +4,8 @@ import { render, screen } from "@testing-library/react";
 const autorizarMock = vi.fn();
 vi.mock("@/lib/auth", () => ({
   autorizar: () => autorizarMock(),
-  podeAdministrar: (ctx: { isTenantAdmin?: boolean } | null) => Boolean(ctx?.isTenantAdmin),
+  podeAdministrar: (ctx: { isTenantAdmin?: boolean; isPlatformAdmin?: boolean } | null) => Boolean(ctx?.isTenantAdmin || ctx?.isPlatformAdmin),
+  podeAdministrarCliente: (ctx: { isTenantAdmin?: boolean } | null) => Boolean(ctx?.isTenantAdmin),
 }));
 
 const projetosMock = vi.fn();
@@ -98,6 +99,21 @@ describe("/admin/superficies", () => {
     });
     await abrir();
     expect(screen.getByTestId("descartar-a1")).toBeInTheDocument();
+  });
+
+  it("o administrador da plataforma abre a tela, mas não vê o botão Descartar (o banco só aceita o administrador do cliente)", async () => {
+    autorizarMock.mockResolvedValue({ isTenantAdmin: false, isPlatformAdmin: true, tenantId: TENANT });
+    painelMock.mockResolvedValue({
+      ...painelVazio,
+      superficies: [{
+        id: "s1", tipo: "primitivo", nome: "Terreno primitivo", versao: 1, estado: "em_carga", anulada: false, anuladaEm: null, anuladaPor: null, anuladaMotivo: null, fuso: "24 S",
+        datumVertical: "Altitude de teste", dtLevantamento: null, arquivosCompletos: 0, arquivosEmCarga: 1, pontosGravados: 5, bytesBlocos: 100,
+        arquivos: [{ id: "a1", nome: "parado.xml", dtLevantamento: null, fase: "blocos", pontosEsperados: 10, pontosGravados: 5, blocosGravados: 1, abertoPor: null, criadoEm: "2026-02-01T15:00:00Z", objetoConferidoEm: null }],
+      }],
+    });
+    await abrir();
+    expect(screen.getByTestId("superficies-tabela")).toBeInTheDocument();
+    expect(screen.queryByTestId("descartar-a1")).toBeNull();
   });
 
   it("id forjado na URL é ignorado", async () => {
