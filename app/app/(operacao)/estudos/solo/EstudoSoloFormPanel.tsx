@@ -20,6 +20,7 @@ import {
 import type { JazidaOption } from "@/lib/jazida/schema";
 
 import { inputCls } from "@/components/ui/inputCls";
+import { SalvarIcon } from "@/components/icons/acao";
 export interface EstudoSoloFormPanelProps {
   estudo?: EstudoSoloDetalheRow;
   /** Fase 5: opções do select "Jazida cadastrada" (vazio = sem vínculo). */
@@ -173,8 +174,9 @@ export function EstudoSoloFormPanel({ estudo, jazidas = [] }: EstudoSoloFormPane
 
       <div className="flex gap-3 pt-2">
         <button type="submit" disabled={pending}
-          className="btn btn-fill btn-sm disabled:opacity-60 disabled:cursor-not-allowed"
+          className="btn btn-fill btn-sm disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center gap-2 whitespace-nowrap"
           data-testid="estudo-solo-btn-salvar">
+          <SalvarIcon width={20} height={20} />
           {pending ? "Salvando…" : isEdit ? "Atualizar" : "Cadastrar"}
         </button>
         <button type="button" onClick={() => router.push("/estudos")}

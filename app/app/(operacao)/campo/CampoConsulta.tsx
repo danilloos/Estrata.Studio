@@ -10,6 +10,7 @@ import { formatDate } from "@/lib/domain/format";
 import { QrScanner } from "@/components/ui/QrScanner";
 import { parseEquipamentoIdentifier } from "@/lib/equipamento/identifier";
 import { consultarTicketAction } from "./actions";
+import { NovoIcon } from "@/components/icons/acao";
 
 /**
  * CampoConsulta (T-66) — núcleo do hub de campo.
@@ -186,8 +187,9 @@ export function CampoConsulta({ podeVerLote = true, podeRegistrar = true }: { po
               onClick={() =>
                 router.push(`/campo/aplicar?loteId=${encodeURIComponent(lote.id)}`)
               }
-              className="flex-1 min-h-[56px] flex items-center justify-center rounded-sm bg-forest-ink text-parchment text-[15px] font-bold hover:bg-forest-ink-hover transition-colors"
+              className="flex-1 min-h-[56px] flex items-center justify-center rounded-sm bg-forest-ink text-parchment text-[15px] font-bold gap-2 hover:bg-forest-ink-hover transition-colors"
             >
+              <NovoIcon width={20} height={20} />
               Registrar aplicação deste lote
             </button>
             )}

@@ -14,6 +14,7 @@ import type { HabilitacaoRow } from "@/lib/empreiteira/habilitacao_schema";
 import { situacaoHabilitacao, SITUACAO_HABILITACAO_LABEL, type SituacaoHabilitacao } from "@/lib/domain/habilitacao";
 import { formatDate } from "@/lib/domain/format";
 import { inputCls } from "@/components/ui/inputCls";
+import { EditarIcon, SalvarIcon } from "@/components/icons/acao";
 
 /**
  * "Obras habilitadas" no cadastro da empreiteira (T-250.2e, DECISÃO-75): o admin
@@ -116,8 +117,9 @@ export function ObrasHabilitadas({ empreiteiraId, habilitacoes, obrasHabilitavei
                     <button
                       type="button"
                       onClick={() => setEditando(editando === h.id ? null : h.id)}
-                      className="px-4 min-h-[48px] rounded-md border border-subtle text-app-body font-semibold"
+                      className="px-4 min-h-[48px] rounded-md border border-subtle text-app-body font-semibold inline-flex items-center gap-2 whitespace-nowrap"
                     >
+                      <EditarIcon width={20} height={20} />
                       Editar
                     </button>
                     {(sit === "vigente" || sit === "futura") && (
@@ -161,7 +163,8 @@ export function ObrasHabilitadas({ empreiteiraId, habilitacoes, obrasHabilitavei
                     </div>
                     <div className="sm:col-span-3 space-y-2">
                       {de(h.id).erro && <p role="alert" className="text-app-body text-status-block-text">{de(h.id).erro}</p>}
-                      <button type="submit" disabled={pending} className="px-5 min-h-[48px] bg-forest-ink text-paper rounded-md font-semibold text-app-body disabled:opacity-50">
+                      <button type="submit" disabled={pending} className="px-5 min-h-[48px] bg-forest-ink text-paper rounded-md font-semibold text-app-body disabled:opacity-50 inline-flex items-center gap-2 whitespace-nowrap">
+                        <SalvarIcon width={20} height={20} />
                         Salvar vigência
                       </button>
                     </div>

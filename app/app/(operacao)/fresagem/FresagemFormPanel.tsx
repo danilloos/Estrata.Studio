@@ -16,6 +16,7 @@ import { criarFresagemAction, type FresagemActionState } from "./actions";
 
 import { inputCls } from "@/components/ui/inputCls";
 import { mensagemDeCampo } from "@/lib/form/field-errors";
+import { NovoIcon } from "@/components/icons/acao";
 /**
  * FresagemFormPanel (Fase 2) — espelha DimensionamentoFormPanel: RHF +
  * zodResolver + TrechoFields (origem km/intervalo+coordenada). Sem
@@ -353,9 +354,10 @@ export function FresagemFormPanel({ empreiteiras, equipamentos, patios, usinas }
         <button
           type="submit"
           disabled={pending}
-          className="btn btn-fill btn-sm disabled:opacity-60 disabled:cursor-not-allowed"
+          className="btn btn-fill btn-sm disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center gap-2 whitespace-nowrap"
           data-testid="fresagem-btn-salvar"
         >
+          <NovoIcon width={20} height={20} />
           {pending ? "Salvando…" : "Registrar fresagem"}
         </button>
         <button

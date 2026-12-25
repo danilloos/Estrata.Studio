@@ -17,6 +17,7 @@ import {
   type LocalizacaoLinha,
 } from "@/lib/admin/trecho/schema";
 import { TIPO_ACESSOS } from "@/lib/domain/malha/tipos_obra";
+import { SalvarIcon } from "@/components/icons/acao";
 
 export interface ObraFormPanelProps {
   obra: ObraRow;
@@ -259,7 +260,8 @@ export function ObraFormPanel({ obra, projetos, lotes, localizacao }: ObraFormPa
       {state && !state.ok && <p className="text-app-label text-status-block-text">{state.error}</p>}
 
       <div className="flex items-center gap-3">
-        <button type="submit" disabled={pending} className="btn btn-fill btn-sm">
+        <button type="submit" disabled={pending} className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap">
+          <SalvarIcon width={20} height={20} />
           {pending ? "Salvando…" : "Salvar"}
         </button>
         {state?.ok && <span className="text-app-label text-status-ok-text">Salvo.</span>}

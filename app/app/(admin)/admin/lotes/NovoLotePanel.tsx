@@ -6,6 +6,7 @@ import { FormPanel } from "@/components/ui/FormPanel";
 import { criarLoteConcessaoAction } from "@/lib/admin/lote/actions";
 import type { AdminActionState } from "@/lib/admin/_shared";
 import { inputClsData } from "@/components/ui/inputCls";
+import { NovoIcon } from "@/components/icons/acao";
 
 const labelCls = "text-app-label font-medium text-lichen";
 const errorCls = "text-app-label text-status-block-text mt-1";
@@ -123,9 +124,10 @@ export function NovoLotePanel({ projetos }: NovoLotePanelProps) {
             <button
               type="submit"
               disabled={pending}
-              className="btn btn-fill btn-sm"
+              className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap"
               data-testid="novo-lote-salvar"
             >
+              <NovoIcon width={20} height={20} />
               {pending ? "Criando…" : "Criar lote"}
             </button>
           </div>

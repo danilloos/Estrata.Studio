@@ -29,6 +29,7 @@ import {
   type SegmentoTipoPista,
 } from "@/lib/segmento/schema";
 import { inputClsData } from "@/components/ui/inputCls";
+import { NovoIcon } from "@/components/icons/acao";
 
 export interface ObraContextoPanelProps {
   obraId: string;
@@ -244,7 +245,8 @@ function TrechosSection({ obraId, trechos }: { obraId: string; trechos: TrechoCa
             {state && !state.ok && <p className={errorCls}>{state.error}</p>}
 
             <div className="flex items-center gap-3">
-              <button type="submit" disabled={pending} className="btn btn-fill btn-sm">
+              <button type="submit" disabled={pending} className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap">
+                <NovoIcon width={20} height={20} />
                 {pending ? "Cadastrando…" : "Cadastrar segmento"}
               </button>
               <button type="button" onClick={() => setAberto(false)} className="btn btn-outline btn-sm">
@@ -346,7 +348,8 @@ function EtapasSection({ obraId, etapas }: { obraId: string; etapas: EtapaObraRo
             {state && !state.ok && <p className={errorCls}>{state.error}</p>}
 
             <div className="flex items-center gap-3">
-              <button type="submit" disabled={pending} className="btn btn-fill btn-sm">
+              <button type="submit" disabled={pending} className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap">
+                <NovoIcon width={20} height={20} />
                 {pending ? "Cadastrando…" : "Cadastrar etapa"}
               </button>
               <button type="button" onClick={() => setAberto(false)} className="btn btn-outline btn-sm">
@@ -551,7 +554,8 @@ function SegmentosSection({
               {state && !state.ok && <p className={errorCls}>{state.error}</p>}
   
               <div className="flex items-center gap-3">
-                <button type="submit" disabled={pending} className="btn btn-fill btn-sm">
+                <button type="submit" disabled={pending} className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap">
+                  <NovoIcon width={20} height={20} />
                   {pending ? "Cadastrando…" : "Cadastrar subsegmento"}
                 </button>
                 <button type="button" onClick={() => setAberto(false)} className="btn btn-outline btn-sm">

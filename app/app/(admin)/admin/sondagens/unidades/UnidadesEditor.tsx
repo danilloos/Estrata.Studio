@@ -31,6 +31,7 @@ import {
   restaurarPadraoAction,
 } from "./actions";
 import { inputClsDataRing } from "@/components/ui/inputCls";
+import { NovoIcon, SalvarIcon } from "@/components/icons/acao";
 
 /** Opções do seletor: "solido" (só a cor, gravado como null) + os nomes que o desenho conhece. */
 export const HACHURA_NOMES = ["solido", ...NOMES_HACHURA] as const;
@@ -362,7 +363,8 @@ function FormUnidade({
           {res.error}
         </p>
       )}
-      <button type="submit" className="btn btn-fill" disabled={pending}>
+      <button type="submit" className="btn btn-fill inline-flex items-center gap-2 whitespace-nowrap" disabled={pending}>
+        {rotuloBotao === "Salvar" ? <SalvarIcon width={20} height={20} /> : <NovoIcon width={20} height={20} />}
         {pending ? "Salvando…" : rotuloBotao}
       </button>
     </form>

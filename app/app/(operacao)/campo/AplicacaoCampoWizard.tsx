@@ -25,6 +25,7 @@ import { zodResolver } from "@/lib/rhf/zodResolver";
 import { useAplicacaoSubmit } from "@/lib/trecho/useAplicacaoSubmit";
 import { mensagemDeCampo } from "@/lib/form/field-errors";
 import { useAvisoGps } from "@/components/legal/AvisoGpsFiscal";
+import { SalvarIcon } from "@/components/icons/acao";
 
 /**
  * AplicacaoCampoWizard (T-30) — registro de aplicação CBUQ em passos, para
@@ -470,9 +471,10 @@ export function AplicacaoCampoWizard({
               key="salvar"
               type="submit"
               disabled={pending}
-              className="flex-1 min-h-[56px] rounded-sm bg-forest-ink text-parchment font-bold text-[14px] disabled:opacity-60"
+              className="flex-1 min-h-[56px] rounded-sm bg-forest-ink text-parchment font-bold text-[14px] disabled:opacity-60 inline-flex items-center justify-center gap-2"
               data-testid="wizard-enviar"
             >
+              <SalvarIcon width={20} height={20} />
               {pending ? "Salvando…" : "Salvar aplicação"}
             </button>
           )}

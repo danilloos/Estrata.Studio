@@ -12,6 +12,7 @@ import { FormPanel } from "@/components/ui/FormPanel";
 import { inputCls } from "@/components/ui/inputCls";
 import type { SelectOption } from "@/lib/nfe/queries";
 import { criarTanqueLiganteAction, type AjusteActionState } from "./actions";
+import { NovoIcon } from "@/components/icons/acao";
 
 export interface TanqueFormPanelProps {
   usinaId: string;
@@ -200,9 +201,10 @@ export function TanqueFormPanel({ usinaId, ligantes }: TanqueFormPanelProps) {
         <button
           type="submit"
           disabled={pending}
-          className="btn btn-fill btn-sm disabled:opacity-60 disabled:cursor-not-allowed"
+          className="btn btn-fill btn-sm disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center gap-2 whitespace-nowrap"
           data-testid="tanque-btn-salvar"
         >
+          <NovoIcon width={20} height={20} />
           {pending ? "Salvando…" : "Cadastrar tanque"}
         </button>
       </form>

@@ -18,6 +18,7 @@ import {
   type EtapaNc,
 } from "@/lib/tarefa/nc/status";
 import type { NcActionState } from "./actions";
+import { SalvarIcon } from "@/components/icons/acao";
 
 /**
  * Painel da NC (T-218 f1, D31): campos da etapa + Avançar / Voltar / Encerrar /
@@ -257,8 +258,9 @@ export function NcPanel({
 
         {editavel && (
           <div className="flex flex-wrap items-center justify-end gap-2 border-t border-data pt-4">
-            <button type="button" className="btn btn-outline btn-sm" disabled={pendente} data-testid="nc-btn-salvar"
+            <button type="button" className="btn btn-outline btn-sm inline-flex items-center gap-2 whitespace-nowrap" disabled={pendente} data-testid="nc-btn-salvar"
               onClick={() => void executar(() => salvar(nc.id, campos), "ficar")}>
+              <SalvarIcon width={20} height={20} />
               Salvar
             </button>
             {anterior && (
