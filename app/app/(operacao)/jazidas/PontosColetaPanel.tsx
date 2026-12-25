@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ExcluirIcon, FecharIcon, SalvarIcon } from "@/components/icons/acao";
+import { ExcluirIcon, FecharIcon, NovoIcon, SalvarIcon } from "@/components/icons/acao";
 import { uuid } from "@/lib/offline/queue";
 import { useRouter } from "next/navigation";
 import { avisarSeSessaoExpirada } from "@/lib/session-timeout";
@@ -473,8 +473,9 @@ export function PontosColetaPanel({
                   )
                 }
                 data-testid="ponto-coleta-ensaio"
-                className="text-caption text-accent-700 underline"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap text-caption text-accent-700 underline"
               >
+                <NovoIcon width={16} height={16} />
                 Registrar ensaio
               </button>
               </SoEscrita>

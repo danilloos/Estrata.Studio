@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { FormPanel } from "@/components/ui/FormPanel";
 import { criarProjetoAction } from "@/lib/admin/obra/actions";
 import type { AdminActionState } from "@/lib/admin/_shared";
+import { NovoIcon } from "@/components/icons/acao";
 
 /** Cadastro de projeto (concessão) — colapsado por padrão. */
 export function NovoProjetoPanel() {
@@ -93,7 +94,8 @@ export function NovoProjetoPanel() {
       )}
 
       <div className="flex items-center gap-3">
-        <button type="submit" disabled={pending} className="btn btn-fill btn-sm">
+        <button type="submit" disabled={pending} className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap">
+          <NovoIcon width={20} height={20} />
           {pending ? "Criando…" : "Criar projeto"}
         </button>
         <button

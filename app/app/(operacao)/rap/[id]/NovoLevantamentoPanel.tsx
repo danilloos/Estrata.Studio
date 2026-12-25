@@ -18,6 +18,7 @@ import { zodResolver } from "@/lib/rhf/zodResolver";
 import type { CriarLevantamentoState } from "../actions";
 import type { AnexoUploadState } from "@/components/campo/FotosCampoPanel";
 import { mensagemDeCampo } from "@/lib/form/field-errors";
+import { SalvarIcon } from "@/components/icons/acao";
 
 /**
  * NovoLevantamentoPanel (T-113.B) — cubagem de pilha de RAP.
@@ -287,9 +288,10 @@ ctaLabel="+ Novo levantamento"
           <button
             type="submit"
             disabled={pending}
-            className="btn btn-fill btn-sm disabled:opacity-60 disabled:cursor-not-allowed"
+            className="btn btn-fill btn-sm disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center gap-2 whitespace-nowrap"
             data-testid="novo-levantamento-salvar"
           >
+            <SalvarIcon width={20} height={20} />
             {pending ? "Salvando…" : "Salvar levantamento"}
           </button>
         </div>

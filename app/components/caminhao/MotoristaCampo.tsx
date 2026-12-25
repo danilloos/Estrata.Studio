@@ -6,6 +6,7 @@ import { formatarTelefone, normalizarWhatsapp } from "@/lib/domain/telefone";
 import type { MotoristaAtual } from "@/lib/caminhao/schema";
 import { inputCls } from "@/components/ui/inputCls";
 import { avisarSeSessaoExpirada } from "@/lib/session-timeout";
+import { SalvarIcon } from "@/components/icons/acao";
 
 /**
  * Motorista do caminhão (T-250, DECISÃO-79): "Motorista: Fulano ((71) 99999-8888)" + "Trocar".
@@ -93,7 +94,8 @@ export function MotoristaCampo({ caminhaoId, motorista, podeTrocar, onTrocado }:
           {erro && <p role="alert" className="sm:col-span-2 text-app-body text-status-block-text">{erro}</p>}
           <div className="sm:col-span-2 flex gap-2">
             <button type="submit" disabled={pending}
-              className="px-4 min-h-[44px] bg-forest-ink text-paper rounded-md font-semibold text-app-body disabled:opacity-50">
+              className="px-4 min-h-[44px] bg-forest-ink text-paper rounded-md font-semibold text-app-body disabled:opacity-50 inline-flex items-center gap-2 whitespace-nowrap">
+              <SalvarIcon width={20} height={20} />
               {pending ? "Salvando…" : "Salvar motorista"}
             </button>
             {motorista && (

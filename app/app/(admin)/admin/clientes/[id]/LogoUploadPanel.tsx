@@ -6,6 +6,7 @@ import { Dropzone } from "@/components/ui/Dropzone";
 import { uploadLogoAction } from "@/lib/admin/tenant/actions";
 import { uploadProjetoLogoAction } from "@/lib/admin/projeto/actions";
 import type { AdminActionState } from "@/lib/admin/_shared";
+import { EnviarArquivoIcon } from "@/components/icons/acao";
 
 /**
  * LogoUploadPanel — logomarca da concessão (Task usuário 2026-08-22 #2).
@@ -84,8 +85,9 @@ export function LogoUploadPanel({
         type="button"
         onClick={onEnviar}
         disabled={!file || pending}
-        className="mt-3 btn btn-fill btn-sm disabled:opacity-60"
+        className="mt-3 btn btn-fill btn-sm disabled:opacity-60 inline-flex items-center gap-2 whitespace-nowrap"
       >
+        <EnviarArquivoIcon width={20} height={20} />
         {pending ? "Enviando…" : "Enviar logo"}
       </button>
     </div>

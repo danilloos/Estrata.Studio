@@ -15,6 +15,7 @@ import { criarTransferenciaRapAction, type TransferenciaRapActionState } from ".
 
 import { inputCls } from "@/components/ui/inputCls";
 import { mensagemDeCampo } from "@/lib/form/field-errors";
+import { NovoIcon } from "@/components/icons/acao";
 /**
  * TransferenciaRapFormPanel (T-98) — espelha FresagemFormPanel: RHF +
  * zodResolver + geo-auditoria via `useGeoCaptura`. Sem TrechoFields (a
@@ -211,9 +212,10 @@ export function TransferenciaRapFormPanel({ pilhas, usinas }: TransferenciaRapFo
         <button
           type="submit"
           disabled={pending}
-          className="btn btn-fill btn-sm disabled:opacity-60 disabled:cursor-not-allowed"
+          className="btn btn-fill btn-sm disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center gap-2 whitespace-nowrap"
           data-testid="transferencia-btn-salvar"
         >
+          <NovoIcon width={20} height={20} />
           {pending ? "Salvando…" : "Registrar transferência"}
         </button>
         <button

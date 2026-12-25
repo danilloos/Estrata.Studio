@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { proximoCaminhoSeguro } from "@/lib/domain/obra/escolha";
 import { loginIndisponivelRecente, MSG_SERVICO_INDISPONIVEL } from "@/lib/neon/login-indisponivel";
 import { MOTIVO_INATIVIDADE, MSG_SESSAO_EXPIRADA } from "@/lib/session-timeout";
+import { TentarDeNovoIcon } from "@/components/icons/acao";
 
 /**
  * Endereço do login que, depois de entrar, leva de volta à tela de origem.
@@ -112,9 +113,10 @@ export function AvisoSessaoExpirada({ aoFechar }: { aoFechar?: () => void } = {}
           <button
             ref={botaoRef}
             type="button"
-            className="btn btn-fill btn-sm"
+            className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap"
             onClick={() => (aoFechar ? aoFechar() : window.location.reload())}
           >
+            <TentarDeNovoIcon width={20} height={20} />
             Tentar de novo
           </button>
         </>

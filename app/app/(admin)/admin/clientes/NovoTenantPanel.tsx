@@ -6,6 +6,7 @@ import { FormPanel } from "@/components/ui/FormPanel";
 import { criarTenantAction } from "@/lib/admin/tenant/actions";
 import type { ConviteActionState } from "@/lib/admin/_shared";
 import { AvisoConviteSemEmail } from "../usuarios/AvisoConviteSemEmail";
+import { NovoIcon } from "@/components/icons/acao";
 
 /**
  * Cadastro de novo cliente (tenant) — só platform_admin. Pede também quem administra a
@@ -185,7 +186,8 @@ export function NovoTenantPanel() {
       {state && !state.ok && <p className="text-app-label text-status-block-text">{state.error}</p>}
 
       <div className="flex items-center gap-3">
-        <button type="submit" disabled={pending} className="btn btn-fill btn-sm">
+        <button type="submit" disabled={pending} className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap">
+          <NovoIcon width={20} height={20} />
           {pending ? "Criando…" : "Criar cliente e enviar convite"}
         </button>
         <button
