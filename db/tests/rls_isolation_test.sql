@@ -26164,12 +26164,12 @@ select 'C1164_superficie_so_arquivo_completo_e_visivel',
        case when (select valor from _tv where chave = 'sf_v_leitor') = '1/1/3/1' and (select valor from _tv where chave = 'sf_v_admin') = '4/2/3/1' then 'PASS' else 'FAIL' end,
        format('leitor=%s administrador=%s (esperado 1/1/3/1 e 4/2/3/1)', (select valor from _tv where chave = 'sf_v_leitor'), (select valor from _tv where chave = 'sf_v_admin'));
 
--- C1165 — o leitor não vê a superfície de projeto em carga nem a anulada e vê a publicada; o administrador vê a em carga e não vê a anulada.
+-- C1165 — o leitor não vê a superfície de projeto em carga nem a anulada e vê a publicada; o administrador vê a em carga e, desde a 0222, também a anulada (antes não via).
 insert into _test_results
 select 'C1165_superficie_leitor_nao_ve_em_carga_nem_anulada',
        case when (select valor from _tv where chave = 'sf_v_leitor_proj_em_carga') = '0' and (select valor from _tv where chave = 'sf_v_admin_proj_em_carga') = '1'
              and (select valor from _tv where chave = 'sf_v_leitor_proj_publicada') = '1'
-             and (select valor from _tv where chave = 'sf_v_leitor_proj_anulada') = '0' and (select valor from _tv where chave = 'sf_v_admin_proj_anulada') = '0' then 'PASS' else 'FAIL' end,
+             and (select valor from _tv where chave = 'sf_v_leitor_proj_anulada') = '0' and (select valor from _tv where chave = 'sf_v_admin_proj_anulada') = '1' then 'PASS' else 'FAIL' end,
        format('leitor em carga=%s administrador em carga=%s leitor publicada=%s leitor anulada=%s administrador anulada=%s',
               (select valor from _tv where chave = 'sf_v_leitor_proj_em_carga'), (select valor from _tv where chave = 'sf_v_admin_proj_em_carga'), (select valor from _tv where chave = 'sf_v_leitor_proj_publicada'),
               (select valor from _tv where chave = 'sf_v_leitor_proj_anulada'), (select valor from _tv where chave = 'sf_v_admin_proj_anulada'));
@@ -28017,6 +28017,148 @@ select 'C1272_superficie_concluir_ladrilhos_sem_carimbo_recusado_ate_confirmar',
              and pg_temp.g_j((select valor from _tv where chave = 'cf2_ok2'), 'primeira') = 'true' and pg_temp.g_j((select valor from _tv where chave = 'cf2_conc_b'), 'fase') = 'completo'
              and (select valor from _tv where chave = 'cf2_estado_fim') like 'completo/false/%' then 'PASS' else 'FAIL' end,
        (select string_agg(chave || '=' || left(valor, 120), ' · ' order by chave) from _tv where chave in ('cf2_conc_a', 'cf2_conc_sem', 'cf2_estado_sem', 'cf2_ok2', 'cf2_conc_b', 'cf2_estado_fim'));
+
+-- ============================================================================
+-- Superfície anulada visível ao administrador do cliente (0222) — C1273–C1279.
+-- Concessão SUP1 do cliente A (o leitor a0f05 e o operador a0f04 têm vínculo nela). AN1 (executado): arquivo X1 completo com um bloco e um ladrilho, publicada, depois anulada.
+-- AN2 (executado): arquivo X2 parado em `blocos` com um bloco, depois anulada. Antes de anular, o leitor e o administrador contam o que veem (controle). Todas as chaves de `_tv` deste bloco começam por `an_`.
+-- `an_cont` devolve as contagens superfície/arquivo/bloco/ladrilho da AN1 e da AN2 como a pessoa as vê.
+-- ============================================================================
+reset role;
+create function pg_temp.an_cont(p_user uuid) returns text language sql as $$
+  select pg_temp.sf_n(p_user, format($q$select (select count(*) from public.superficie where id in (%1$L, %2$L)) || '/' || (select count(*) from public.superficie_arquivo where superficie_id in (%1$L, %2$L))
+      || '/' || (select count(*) from public.superficie_bloco where superficie_id in (%1$L, %2$L)) || '/' || (select count(*) from public.superficie_ladrilho where superficie_id in (%1$L, %2$L))$q$,
+    pg_temp.sf_id('an_s1'), pg_temp.sf_id('an_s2')))
+$$;
+grant execute on function pg_temp.an_cont(uuid) to authenticated;
+insert into _tv values
+  ('an_soma', pg_temp.v_n(format($q$select coalesce(sum(pontos_esperados), 0)::text from public.superficie_arquivo where tenant_id = %L$q$, :'tt_ta')));
+set local role authenticated;
+insert into _tv values
+  ('an_lim', pg_temp.tt_def(:'sf_a', :'tt_ta', 100, (select valor::bigint + 1000 from _tv where chave = 'an_soma')));
+insert into _tv values
+  ('an_s1', pg_temp.sf_reg(:'sf_a', :'sf_p1', 'executado', 'Anulada T1', 23, 'S', 'Altitude de teste', null)),
+  ('an_s2', pg_temp.sf_reg(:'sf_a', :'sf_p1', 'executado', 'Anulada T2', 23, 'S', 'Altitude de teste', null));
+insert into _tv values
+  ('an_x1', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('an_s1'), 'an-x1.xml', 'd1', 1, 23, 'Altitude de teste', null)),
+  ('an_x2', pg_temp.sf_arq(:'sf_a', pg_temp.sf_id('an_s2'), 'an-x2.xml', 'd2', 1, 23, 'Altitude de teste', null));
+insert into _tv values
+  ('an_l1', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('an_x1'), 0, jsonb_build_array(pg_temp.dc_item(70, 20, 1)))),
+  ('an_l2', pg_temp.sf_lote(:'sf_a', pg_temp.sf_aid('an_x2'), 0, jsonb_build_array(pg_temp.dc_item(71, 20, 1)))),
+  ('an_cf1', pg_temp.sf_conf(:'sf_a', pg_temp.sf_aid('an_x1'))),
+  ('an_c1a', pg_temp.sf_concluir(:'sf_a', pg_temp.sf_aid('an_x1'), '{}')),
+  ('an_c1b', pg_temp.sf_concluir(:'sf_a', pg_temp.sf_aid('an_x1'), '{"ladrilhos_esperados": 0}'));
+reset role;
+insert into _tv values
+  ('an_ladrilho', pg_temp.v_n($q$with i as (insert into public.superficie_ladrilho (superficie_id, tn, te, tenant_id, projeto_id, rast, celulas_com_dado, arquivo_id, algoritmo)
+    select a.superficie_id, 0, 0, a.tenant_id, a.projeto_id, ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 2, 1, -1, 0, 0, 31983), '32BF'::text, 1.5, null), 1, a.id, 'relevo-teste'
+      from public.superficie_arquivo a where a.nome = 'an-x1.xml' returning 1) select count(*)::text from i$q$));
+set local role authenticated;
+insert into _tv values
+  ('an_pub1', pg_temp.sf_publicar(:'sf_a', pg_temp.sf_id('an_s1'))),
+  ('an_antes_leitor', pg_temp.an_cont(:'sf_leitor')),
+  ('an_antes_admin', pg_temp.an_cont(:'sf_a')),
+  ('an_anular1', pg_temp.sf_anular(:'sf_a', pg_temp.sf_id('an_s1'), 'versão lançada por engano (teste)')),
+  ('an_anular2', pg_temp.sf_anular(:'sf_a', pg_temp.sf_id('an_s2'), 'carga abandonada (teste)'));
+insert into _tv values
+  ('an_admin', pg_temp.an_cont(:'sf_a')),
+  ('an_admin2', pg_temp.an_cont(:'sf_adm2')),
+  ('an_leitor', pg_temp.an_cont(:'sf_leitor')),
+  ('an_oper', pg_temp.an_cont(:'sf_oper')),
+  ('an_gestor', pg_temp.an_cont(:'sf_gestor')),
+  ('an_b', pg_temp.an_cont(:'sf_b')),
+  ('an_admin_motivo', pg_temp.sf_n(:'sf_a', format($q$select (select count(*) from public.superficie where id = %L and anulada_em is not null and anulada_por is not null and anulada_motivo like 'versão lançada%%')
+      || '/' || (select count(*) from public.superficie_arquivo where id = %L and fase = 'completo') || '/' || (select count(*) from public.superficie_arquivo where id = %L and fase = 'blocos')$q$,
+    pg_temp.sf_id('an_s1'), pg_temp.sf_aid('an_x1'), pg_temp.sf_aid('an_x2')))),
+  ('an_f_cota', pg_temp.lt_cota(:'sf_a', pg_temp.sf_id('an_s1'), 7000025.0000, 500025.0000)),
+  ('an_f_cota_leitor', pg_temp.lt_cota(:'sf_leitor', pg_temp.sf_id('an_s1'), 7000025.0000, 500025.0000)),
+  ('an_f_sec', pg_temp.lt_sec(:'sf_a', pg_temp.sf_id('an_s1'), 1.0)),
+  ('an_f_resumo', pg_temp.sf_resumo(:'sf_a', pg_temp.sf_id('an_s1'))),
+  ('an_f_resumo2', pg_temp.sf_resumo(:'sf_a', pg_temp.sf_id('an_s2'))),
+  ('an_e_upd_sf', pg_temp.sf_n(:'sf_a', $q$update public.superficie set anulada_motivo = 'outro motivo' where anulada_em is not null$q$)),
+  ('an_e_del_sf', pg_temp.sf_n(:'sf_a', $q$delete from public.superficie where anulada_em is not null$q$)),
+  ('an_e_upd_ar', pg_temp.sf_n(:'sf_a', $q$update public.superficie_arquivo set nome = 'x.xml'$q$)),
+  ('an_e_del_ar', pg_temp.sf_n(:'sf_a', $q$delete from public.superficie_arquivo$q$)),
+  ('an_e_ins_sf', pg_temp.sf_n(:'sf_a', format($q$insert into public.superficie (tenant_id, projeto_id, tipo, nome, versao, srid, datum_vertical, estado, criado_por)
+      values ('00000000-0000-0000-0000-0000000000a1', %L, 'executado', 'Direto', 9, 31983, 'x', 'em_carga', %L)$q$, :'sf_p1', :'sf_a')));
+reset role;
+-- `anon` não tem privilégio de leitura nas tabelas: 42501 (ou nenhuma linha). O resultado sai por `set_config`, porque `anon` não escreve em `_tv`.
+set local role anon;
+do $$
+declare v text;
+begin
+  begin select count(*)::text into v from public.superficie where anulada_em is not null; exception when others then v := sqlstate; end;
+  perform set_config('an.anon_sf', v, true);
+  begin select count(*)::text into v from public.superficie_arquivo; exception when others then v := sqlstate; end;
+  perform set_config('an.anon_ar', v, true);
+end $$;
+reset role;
+insert into _tv values ('an_anon_sf', current_setting('an.anon_sf')), ('an_anon_ar', current_setting('an.anon_ar'));
+
+-- C1273 — o administrador do cliente (e outro administrador do mesmo cliente) vê as duas superfícies anuladas e os arquivos delas: 2 superfícies, 2 arquivos, nenhum bloco, nenhum ladrilho;
+-- a linha traz quem anulou, quando e o motivo, e o arquivo da anulada aparece completo (X1) e em carga (X2).
+insert into _test_results
+select 'C1273_superficie_anulada_administrador_ve_superficie_e_arquivos',
+       case when (select valor from _tv where chave = 'an_admin') = '2/2/0/0' and (select valor from _tv where chave = 'an_admin2') = '2/2/0/0'
+             and (select valor from _tv where chave = 'an_admin_motivo') = '1/1/1' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 40), ' · ' order by chave) from _tv where chave in ('an_admin', 'an_admin2', 'an_admin_motivo'));
+
+-- C1274 — o operador, o gestor e o leitor da concessão não veem a anulada nem os arquivos dela (0/0/0/0). Controle: antes de anular, o leitor via a AN1 publicada com o arquivo, o bloco e o ladrilho
+-- dela (1/1/1/1) e o administrador, mais a AN2 em carga (2/2/1/1): o que some para o leitor ao anular é a própria anulação.
+insert into _test_results
+select 'C1274_superficie_anulada_operador_gestor_e_leitor_nao_veem',
+       case when (select valor from _tv where chave = 'an_leitor') = '0/0/0/0' and (select valor from _tv where chave = 'an_oper') = '0/0/0/0' and (select valor from _tv where chave = 'an_gestor') = '0/0/0/0'
+             and (select valor from _tv where chave = 'an_antes_leitor') = '1/1/1/1' and (select valor from _tv where chave = 'an_antes_admin') = '2/2/1/1' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 40), ' · ' order by chave) from _tv where chave in ('an_leitor', 'an_oper', 'an_gestor', 'an_antes_leitor', 'an_antes_admin'));
+
+-- C1275 — o administrador de outro cliente não vê nada da anulada (0/0/0/0) e `anon` não lê as tabelas (42501 ou nenhuma linha).
+insert into _test_results
+select 'C1275_superficie_anulada_outro_cliente_e_anon_nao_veem',
+       case when (select valor from _tv where chave = 'an_b') = '0/0/0/0'
+             and (select valor from _tv where chave = 'an_anon_sf') in ('42501', '0') and (select valor from _tv where chave = 'an_anon_ar') in ('42501', '0') then 'PASS' else 'FAIL' end,
+       format('administrador de outro cliente=%s · anon superficie=%s · anon arquivo=%s', (select valor from _tv where chave = 'an_b'), (select valor from _tv where chave = 'an_anon_sf'), (select valor from _tv where chave = 'an_anon_ar'));
+
+-- C1276 — blocos e ladrilhos da anulada seguem invisíveis ao administrador: o bloco e o ladrilho do arquivo completo X1, que ele via com a AN1 publicada (2/2/1/1), somem com a anulação (2/2/0/0);
+-- a política de superfície sozinha, sem a condição nova de bloco e ladrilho, os deixaria passar.
+insert into _test_results
+select 'C1276_superficie_anulada_blocos_e_ladrilhos_invisiveis_ao_administrador',
+       case when split_part((select valor from _tv where chave = 'an_antes_admin'), '/', 3) = '1' and split_part((select valor from _tv where chave = 'an_antes_admin'), '/', 4) = '1'
+             and (select valor from _tv where chave = 'an_ladrilho') = '1'
+             and split_part((select valor from _tv where chave = 'an_admin'), '/', 3) = '0' and split_part((select valor from _tv where chave = 'an_admin'), '/', 4) = '0' then 'PASS' else 'FAIL' end,
+       format('antes de anular=%s · depois=%s · ladrilho gravado=%s', (select valor from _tv where chave = 'an_antes_admin'), (select valor from _tv where chave = 'an_admin'), (select valor from _tv where chave = 'an_ladrilho'));
+
+-- C1277 — as funções de leitura do terreno seguem ignorando a anulada, também para o administrador: cota no ponto, seção no km e resumo dão 42501 (e o leitor, o mesmo na cota).
+insert into _test_results
+select 'C1277_superficie_anulada_funcoes_de_leitura_seguem_recusando',
+       case when (select valor from _tv where chave = 'an_f_cota') like 'ERRO:42501|%' and (select valor from _tv where chave = 'an_f_cota_leitor') like 'ERRO:42501|%'
+             and (select valor from _tv where chave = 'an_f_sec') like 'ERRO:42501|%'
+             and (select valor from _tv where chave = 'an_f_resumo') like 'ERRO:42501|%' and (select valor from _tv where chave = 'an_f_resumo2') like 'ERRO:42501|%' then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 40), ' · ' order by chave) from _tv where chave like 'an\_f\_%');
+
+-- C1278 — a escrita não mudou: o administrador segue sem privilégio de escrita direta nas linhas que passou a ver (insert, update e delete em `superficie`; update e delete em `superficie_arquivo`: 42501).
+insert into _test_results
+select 'C1278_superficie_anulada_escrita_direta_segue_recusada',
+       case when (select count(*) from _tv where chave like 'an\_e\_%' and split_part(valor, '|', 1) = 'ERRO:42501') = 5 then 'PASS' else 'FAIL' end,
+       (select string_agg(chave || '=' || left(valor, 40), ' · ' order by chave) from _tv where chave like 'an\_e\_%');
+
+-- C1279 — o descarte do arquivo parado da superfície anulada segue valendo, e o administrador o enxerga antes de descartar: X2 (visto em C1273) é descartado, a linha some (2/1/0/0) e a soma do teto cai 1 ponto.
+reset role;
+insert into _tv values
+  ('an_soma_antes', pg_temp.v_n(format($q$select coalesce(sum(pontos_esperados), 0)::text from public.superficie_arquivo where tenant_id = %L$q$, :'tt_ta')));
+set local role authenticated;
+insert into _tv values
+  ('an_desc', pg_temp.dc_desc(:'sf_a', pg_temp.sf_aid('an_x2'), 'Carga abandonada, arquivo trocado')),
+  ('an_depois_admin', pg_temp.an_cont(:'sf_a'));
+reset role;
+insert into _tv values
+  ('an_soma_depois', pg_temp.v_n(format($q$select coalesce(sum(pontos_esperados), 0)::text from public.superficie_arquivo where tenant_id = %L$q$, :'tt_ta')));
+insert into _test_results
+select 'C1279_superficie_anulada_descarte_do_arquivo_parado_libera_o_teto',
+       case when pg_temp.g_j((select valor from _tv where chave = 'an_desc'), 'blocos_removidos') = '1'
+             and (select valor from _tv where chave = 'an_depois_admin') = '2/1/0/0'
+             and (select valor from _tv where chave = 'an_soma_antes')::bigint - (select valor from _tv where chave = 'an_soma_depois')::bigint = 1 then 'PASS' else 'FAIL' end,
+       format('descarte=%s · depois=%s · soma %s para %s', left((select valor from _tv where chave = 'an_desc'), 60), (select valor from _tv where chave = 'an_depois_admin'),
+              (select valor from _tv where chave = 'an_soma_antes'), (select valor from _tv where chave = 'an_soma_depois'));
 
 -- ----------------------------------------------------------------------------
 -- 0217: funções da extensão postgis_raster fechadas para quem não entrou (anon e PUBLIC); authenticated segue executando.

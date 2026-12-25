@@ -102,6 +102,56 @@ describe("lerPainelSuperficies", () => {
     expect(r.superficies[0].anulada).toBe(true);
   });
 
+  describe("superfície anulada (0222: o administrador a lê)", () => {
+    const S2 = "55555555-5555-5555-5555-555555555555";
+    const ADM = "66666666-6666-6666-6666-666666666666";
+    const anulada = { ...superficie, id: S2, nome: "Versão por engano", versao: 2, anulada_em: "2026-03-01T12:00:00Z", anulada_por: ADM, anulada_motivo: "Datum errado" };
+
+    beforeEach(() => {
+      m.tabelas.superficie = { data: [superficie, anulada], error: null };
+      m.tabelas.superficie_arquivo = {
+        data: [arquivo({ id: "a1" }), arquivo({ id: "a3", superficie_id: S2, pontos_esperados: 5000, pontos_gravados: 4000 })],
+        error: null,
+      };
+      m.tabelas.app_user = { data: [{ id: U, nome: "Ana Teste" }, { id: ADM, nome: "Beto Admin" }], error: null };
+    });
+
+    it("traz quando, por quem e o motivo da anulação", async () => {
+      const r = await lerPainelSuperficies(P, T);
+      const s = r.superficies.find((x) => x.id === S2)!;
+      expect(s).toMatchObject({ anulada: true, anuladaEm: "2026-03-01T12:00:00Z", anuladaPor: "Beto Admin", anuladaMotivo: "Datum errado" });
+      expect(r.superficies.find((x) => x.id === S1)).toMatchObject({ anulada: false, anuladaEm: null, anuladaPor: null, anuladaMotivo: null });
+    });
+
+    it("pede as colunas da anulação e o nome de quem anulou", async () => {
+      await lerPainelSuperficies(P, T);
+      const selects = m.chamadas.filter((c) => c.tabela === "superficie").flatMap((c) => c.passos.filter(([f]) => f === "select").map(([, a]) => String(a[0])));
+      expect(selects.join(" ")).toMatch(/anulada_por.*anulada_motivo|anulada_motivo.*anulada_por/);
+      const ins = m.chamadas.filter((c) => c.tabela === "app_user").flatMap((c) => c.passos.filter(([f]) => f === "in").map(([, a]) => a[1] as string[]));
+      expect(ins.flat()).toContain(ADM);
+    });
+
+    it("os arquivos e os pontos da anulada entram nas contas da superfície e do uso do teto do cliente", async () => {
+      m.tabelas.superficie_arquivo = {
+        data: [arquivo({ id: "a1" }), arquivo({ id: "a3", superficie_id: S2, pontos_esperados: 5000, pontos_gravados: 4000 })],
+        error: null,
+      };
+      const r = await lerPainelSuperficies(P, T);
+      const s = r.superficies.find((x) => x.id === S2)!;
+      expect(s.arquivos.map((a) => a.id)).toEqual(["a3"]);
+      expect(s.pontosGravados).toBe(4000);
+      // O mesmo conjunto de arquivos que a RLS entrega alimenta o uso do teto do cliente: 1000 + 5000 esperados.
+      expect(r.cliente).toMatchObject({ pontosEsperados: 6000, pontosGravados: 5000 });
+    });
+
+    it("não chama o resumo da anulada (a função recusa a anulada) e não a soma no espaço dos blocos", async () => {
+      const r = await lerPainelSuperficies(P, T);
+      expect(m.rpc).toHaveBeenCalledTimes(1);
+      expect(m.rpc).toHaveBeenCalledWith("superficie_resumo", { p_superficie: S1 });
+      expect(r.superficies.find((x) => x.id === S2)!.bytesBlocos).toBe(0);
+    });
+  });
+
   it("filtra a superfície e os arquivos pela concessão e o teto pelo cliente", async () => {
     await lerPainelSuperficies(P, T);
     const eqs = (t: string) => m.chamadas.filter((c) => c.tabela === t).flatMap((c) => c.passos.filter(([f]) => f === "eq").map(([, a]) => a));
