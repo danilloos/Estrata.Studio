@@ -30,10 +30,10 @@ export function AvisoDescarteProvider({ children, duracaoMs = 4000 }: { children
 
   return (
     <AvisoCtx.Provider value={avisar}>
-      {children}
       <div role="status" className="px-4 pb-3 text-app-label text-status-ok-text empty:hidden">
         {visivel ? "Arquivo descartado" : null}
       </div>
+      {children}
     </AvisoCtx.Provider>
   );
 }

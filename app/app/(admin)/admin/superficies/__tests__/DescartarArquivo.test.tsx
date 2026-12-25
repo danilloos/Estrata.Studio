@@ -77,6 +77,17 @@ describe("DescartarArquivo", () => {
     await waitFor(() => expect(aviso).toBeEmptyDOMElement());
   });
 
+  it("o aviso vem antes da lista (não fica abaixo dela, fora da tela)", () => {
+    render(
+      <AvisoDescarteProvider>
+        <ul data-testid="lista" />
+      </AvisoDescarteProvider>,
+    );
+    const aviso = screen.getByRole("status");
+    const lista = screen.getByTestId("lista");
+    expect(aviso.compareDocumentPosition(lista) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("recusa do servidor não mostra o aviso de sucesso", async () => {
     m.descartar.mockResolvedValue({ ok: false, error: "Recusado." });
     render(

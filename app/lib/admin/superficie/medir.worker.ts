@@ -11,22 +11,25 @@ const contexto = self as unknown as {
 };
 
 contexto.onmessage = async (e) => {
-  const { arquivo, tetoArquivo, restanteCliente } = e.data;
-  let ultimo = 0;
-  const resultado = await medirArquivo({
-    nome: arquivo.name,
-    bytes: arquivo.size,
-    fluxo: pedacosDoStream(arquivo.stream()),
-    tetoArquivo,
-    restanteCliente,
-    aoProgredir: (lidos) => {
-      const agora = Date.now();
-      if (agora - ultimo < 100 && lidos < arquivo.size) return;
-      ultimo = agora;
-      contexto.postMessage({ tipo: "progresso", lidos, total: arquivo.size });
-    },
-  }).catch(
-    (): ResultadoMedida => ({ ok: false, motivo: "ilegivel", mensagem: "Não foi possível ler o arquivo. Tente de novo." }),
-  );
+  let resultado: ResultadoMedida;
+  try {
+    const { arquivo, tetoArquivo, restanteCliente } = e.data;
+    let ultimo = 0;
+    resultado = await medirArquivo({
+      nome: arquivo.name,
+      bytes: arquivo.size,
+      fluxo: pedacosDoStream(arquivo.stream()),
+      tetoArquivo,
+      restanteCliente,
+      aoProgredir: (lidos) => {
+        const agora = Date.now();
+        if (agora - ultimo < 100 && lidos < arquivo.size) return;
+        ultimo = agora;
+        contexto.postMessage({ tipo: "progresso", lidos, total: arquivo.size });
+      },
+    });
+  } catch {
+    resultado = { ok: false, motivo: "ilegivel", mensagem: "Não foi possível ler o arquivo. Tente de novo." };
+  }
   contexto.postMessage({ tipo: "fim", resultado });
 };

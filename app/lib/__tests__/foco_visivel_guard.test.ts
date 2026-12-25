@@ -21,6 +21,10 @@ const EXCECOES: Record<string, string> = {
     "contêiner do diálogo; recebe foco por programa ao abrir, o anel cercaria o modal inteiro",
   "components/ui/CommandPalette.tsx :: flex-1 bg-transparent":
     "campo sempre focado dentro da caixa da paleta, que já marca o foco",
+  "app/(admin)/admin/superficies/MedirArquivo.tsx :: font-display text-app-h2 text-forest-ink":
+    "título do resultado; não é controle, recebe foco por programa ao terminar a medição (tabIndex -1) e o anel cercaria a largura inteira do cartão",
+  "app/(admin)/admin/superficies/MedirArquivo.tsx :: text-status-block-text":
+    "alerta de recusa; não é controle, recebe foco por programa (tabIndex -1) e o anel cercaria o cartão inteiro",
 };
 
 const SUBSTITUTO = /focus(?:-visible|-within)?:(?:ring|border|shadow|outline-(?!none|hidden)|bg)/;
