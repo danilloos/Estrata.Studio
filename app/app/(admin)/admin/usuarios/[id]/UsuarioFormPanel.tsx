@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ExcluirIcon, SalvarIcon } from "@/components/icons/acao";
 import { useRouter } from "next/navigation";
 import {
   definirBloqueioUsuarioAction,
@@ -208,7 +209,8 @@ export function UsuarioFormPanel({
         )}
 
         <div className="flex items-center gap-3">
-          <button type="submit" disabled={pending} className="btn btn-fill btn-sm">
+          <button type="submit" disabled={pending} className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap">
+            <SalvarIcon width={20} height={20} />
             {pending ? "Salvando…" : "Salvar"}
           </button>
           {state?.ok && (
@@ -398,8 +400,9 @@ export function UsuarioFormPanel({
                 <button
                   type="button"
                   onClick={() => onRemoverMembership(m.projeto_id)}
-                  className="text-app-label text-status-block-text"
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap text-app-label text-status-block-text"
                 >
+                  <ExcluirIcon width={16} height={16} />
                   Remover
                 </button>
               </div>

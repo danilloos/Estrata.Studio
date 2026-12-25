@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 
 import { ContextSwitcher, type ConcessaoGrupo, type TrechoSwitcher } from "./ContextSwitcher";
 import { ClienteSwitcher, type ClienteSwitcherProps } from "./ClienteSwitcher";
-import { MenuIcon } from "@/components/icons/acao";
+import { BuscarIcon, MenuIcon } from "@/components/icons/acao";
 import { sairManual } from "@/lib/offline/logout";
 import { FUSO_PADRAO, hojeLocal } from "@/lib/domain/format";
 import { ROLE_LABEL as ROLE_LABEL_PAPEL } from "@/lib/admin/schema";
@@ -152,9 +152,7 @@ export function Topbar({
           }
           className="flex h-11 w-11 lg:h-8 lg:w-8 items-center justify-center rounded-input text-lichen transition-colors hover:bg-parchment hover:text-forest-ink"
         >
-          <span className="text-[15px]" aria-hidden>
-            ⌕
-          </span>
+          <BuscarIcon width={20} height={20} />
         </button>
 
         <Link

@@ -6,6 +6,7 @@
  * Studio (pill + H1 + par de botões D20).
  */
 
+import { FiltrarIcon, LimparFiltrosIcon } from "@/components/icons/acao";
 import { SoEscrita } from "@/lib/hooks/usePodeEscrever";
 import Link from "next/link";
 import { getActiveObraContext } from "@/lib/auth";
@@ -164,9 +165,13 @@ export default async function SondagensPage(props: { searchParams: Promise<Param
             <FieldGroup label="Executora" htmlFor="f-executora">
               <input id="f-executora" name="executora" defaultValue={filtro.executora ?? ""} className={`${campo} w-40`} />
             </FieldGroup>
-            <button type="submit" className="btn btn-outline btn-sm min-h-[44px]">Filtrar</button>
+            <button type="submit" className="btn btn-outline btn-sm min-h-[44px] inline-flex items-center gap-2 whitespace-nowrap">
+              <FiltrarIcon width={20} height={20} />
+              Filtrar
+            </button>
             {filtrando && (
-              <Link href="/sondagens" className="text-app-label text-lichen underline underline-offset-2 min-h-[44px] inline-flex items-center">
+              <Link href="/sondagens" className="text-app-label text-lichen underline underline-offset-2 min-h-[44px] inline-flex items-center gap-1.5">
+                <LimparFiltrosIcon width={16} height={16} />
                 Limpar filtros
               </Link>
             )}

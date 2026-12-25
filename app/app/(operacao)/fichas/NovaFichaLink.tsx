@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { NovoIcon } from "@/components/icons/acao";
 import { usePodeEscrever } from "@/lib/hooks/usePodeEscrever";
 
 /**
@@ -12,8 +13,14 @@ export function NovaFichaLink() {
   const podeEscrever = usePodeEscrever();
   if (!podeEscrever) return null;
   return (
-    <Link href="/fichas/nova" className="btn btn-sm btn-fill" data-testid="ficha-nova-link">
-      + Nova ficha
+    <Link
+      href="/fichas/nova"
+      aria-label="+ Nova ficha"
+      className="btn btn-sm btn-fill inline-flex items-center gap-2 whitespace-nowrap"
+      data-testid="ficha-nova-link"
+    >
+      <NovoIcon width={20} height={20} />
+      Nova ficha
     </Link>
   );
 }

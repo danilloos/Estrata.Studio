@@ -7,6 +7,7 @@
  */
 
 import { useState } from "react";
+import { SalvarIcon } from "@/components/icons/acao";
 import { useRouter } from "next/navigation";
 import {
   createEquipamentoAction,
@@ -235,9 +236,10 @@ export function EquipamentoFormPanel({ equipamento }: EquipamentoFormPanelProps)
         <button
           type="submit"
           disabled={pending}
-          className="btn btn-fill btn-sm disabled:opacity-60 disabled:cursor-not-allowed"
+          className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed"
           data-testid="equipamento-btn-salvar"
         >
+          <SalvarIcon width={20} height={20} />
           {pending ? "Salvando…" : isEdit ? "Atualizar" : "Cadastrar"}
         </button>
         <button

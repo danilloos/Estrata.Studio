@@ -3,6 +3,7 @@
  * A concessão vem da obra ativa; o modelo é estático em /modelos.
  */
 
+import { BaixarIcon } from "@/components/icons/acao";
 import { getActiveObraContext, podeEscrever, SO_CONSULTA } from "@/lib/auth";
 import { BackLink } from "@/components/ui/BackLink";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -23,7 +24,8 @@ export default async function ImportarSondagensPage() {
           Furo com código já existente é atualizado.
         </p>
         <p className="mt-3">
-          <a href="/modelos/modelo-sondagens.xlsx" download className="btn btn-outline btn-sm min-h-[44px] inline-flex items-center">
+          <a href="/modelos/modelo-sondagens.xlsx" download className="btn btn-outline btn-sm min-h-[44px] inline-flex items-center gap-2">
+            <BaixarIcon width={20} height={20} />
             Baixar planilha-modelo (.xlsx)
           </a>
         </p>

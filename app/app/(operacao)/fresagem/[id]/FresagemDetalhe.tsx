@@ -1,5 +1,6 @@
 "use client";
 
+import { EditarIcon, SalvarIcon } from "@/components/icons/acao";
 import { usePodeEscrever } from "@/lib/hooks/usePodeEscrever";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -77,9 +78,10 @@ export function FresagemDetalhe({ fresagem, versoes, podeRestaurar }: FresagemDe
           <button
             type="button"
             onClick={() => setEditando(true)}
-            className="px-4 py-2 border border-subtle text-forest-ink rounded-md font-semibold text-app-body hover:bg-parchment/50 transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2 border border-subtle text-forest-ink rounded-md font-semibold text-app-body hover:bg-parchment/50 transition-colors"
             data-testid="fresagem-btn-editar"
           >
+            <EditarIcon width={20} height={20} />
             Editar
           </button>
         )}
@@ -148,9 +150,10 @@ export function FresagemDetalhe({ fresagem, versoes, podeRestaurar }: FresagemDe
             <button
               type="submit"
               disabled={pending}
-              className="px-5 py-2.5 bg-forest-ink text-parchment rounded-md font-semibold text-app-body hover:bg-forest-ink-hover/90 disabled:opacity-60 transition-colors"
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-forest-ink text-parchment rounded-md font-semibold text-app-body hover:bg-forest-ink-hover/90 disabled:opacity-60 transition-colors"
               data-testid="fresagem-edit-salvar"
             >
+              <SalvarIcon width={20} height={20} />
               {pending ? "Salvando…" : "Salvar"}
             </button>
             <button

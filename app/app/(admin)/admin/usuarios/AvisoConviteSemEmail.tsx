@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { CopiarIcon } from "@/components/icons/acao";
 
 /**
  * Convite criado, mas o e-mail não saiu (T-214 D1): mostra a falha ao admin e
@@ -41,7 +42,8 @@ export function AvisoConviteSemEmail({
     <div role="alert" className="space-y-2">
       <p className="text-app-label text-status-warn-text">{texto}</p>
       <div className="flex flex-wrap items-center gap-2.5">
-        <button type="button" onClick={() => void copiar()} className="btn btn-outline btn-sm">
+        <button type="button" onClick={() => void copiar()} className="btn btn-outline btn-sm inline-flex items-center gap-2 whitespace-nowrap">
+          <CopiarIcon width={20} height={20} />
           Copiar link
         </button>
         {copiado && (

@@ -2,6 +2,7 @@
 
 import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import clsx from "clsx";
+import { ExcluirIcon } from "@/components/icons/acao";
 import { CLASSE_ESPERA, esperaProps, useHidratado } from "@/lib/hooks/useHidratado";
 
 /**
@@ -144,9 +145,9 @@ className="inline-flex items-center gap-2 bg-white border border-subtle rounded-
 type="button"
 onClick={remover}
 aria-label={`Remover ${f.name}`}
-className="text-lichen hover:text-status-block-dot text-xs px-1"
+className="inline-flex items-center text-lichen hover:text-status-block-dot text-xs px-1"
 >
-×
+<ExcluirIcon width={16} height={16} />
 </button>
 </div>
 ))}

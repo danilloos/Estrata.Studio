@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { SalvarIcon } from "@/components/icons/acao";
 import { FieldGroup } from "@/components/ui/FieldGroup";
 import { useForm, type Resolver } from "react-hook-form";
 import clsx from "clsx";
@@ -531,10 +532,12 @@ export function PilhaFormPanel({
             className={clsx(
               "px-4 py-1.5 rounded-md text-app-body font-semibold",
               "bg-forest-ink hover:bg-forest-ink-hover text-parchment",
-              "transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              "transition-colors disabled:opacity-50 disabled:cursor-not-allowed",
+              "inline-flex items-center gap-2 whitespace-nowrap"
             )}
             data-testid="pilha-submit"
           >
+            <SalvarIcon width={20} height={20} />
             {pending ? "Salvando…" : "Salvar pilha"}
           </button>
         </div>

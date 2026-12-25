@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ExcluirIcon, SalvarIcon } from "@/components/icons/acao";
 import { useRouter } from "next/navigation";
 import { useForm, useFieldArray } from "react-hook-form";
 import { FormPanel } from "@/components/ui/FormPanel";
@@ -505,9 +506,10 @@ ctaLabel={isEdit ? "Editar dosagem" : "+ Nova dosagem"}
           <button
             type="submit"
             disabled={pending}
-            className="btn btn-fill btn-sm disabled:opacity-60"
+            className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-60"
             data-testid="dosagem-btn-salvar"
           >
+            <SalvarIcon width={20} height={20} />
             {pending ? "Salvando…" : isEdit ? "Salvar alterações" : "Salvar dosagem"}
           </button>
           </div>
@@ -676,10 +678,11 @@ function CompRow({
             type="button"
             data-testid={`dosagem-comp-${index}-remove`}
             onClick={onRemove}
-            className="text-app-label font-semibold text-status-block-dot hover:text-status-block-text px-2 py-2"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap text-app-label font-semibold text-status-block-dot hover:text-status-block-text px-2 py-2"
             aria-label={`Remover componente ${index + 1}`}
           >
-            ✕ Remover
+            <ExcluirIcon width={16} height={16} />
+            Remover
           </button>
         )}
       </div>

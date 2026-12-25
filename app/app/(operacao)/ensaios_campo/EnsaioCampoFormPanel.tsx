@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ExcluirIcon, SalvarIcon } from "@/components/icons/acao";
 import { useForm, useFieldArray } from "react-hook-form";
 import { FormPanel } from "@/components/ui/FormPanel";
 import { TipBasic } from "@/components/ui/TipBasic";
@@ -493,9 +494,10 @@ ctaLabel="+ Novo ensaio de campo"
           <button
             type="submit"
             disabled={pending}
-            className="btn btn-fill btn-sm disabled:opacity-60"
+            className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-60"
             data-testid="ensaio-campo-submit"
           >
+            <SalvarIcon width={20} height={20} />
             {pending ? "Salvando…" : "Salvar ensaio"}
           </button>
         </div>
@@ -629,10 +631,11 @@ function CpRow({ index, register, errors, fieldErrors, onRemove, metaGc }: CpRow
             type="button"
             data-testid={`ensaio-campo-cp-${index}-remove`}
             onClick={onRemove}
-            className="text-app-label font-semibold text-status-block-dot hover:text-status-block-text px-2 py-2"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap text-app-label font-semibold text-status-block-dot hover:text-status-block-text px-2 py-2"
             aria-label={`Remover CP ${index + 1}`}
           >
-            ✕ Remover
+            <ExcluirIcon width={16} height={16} />
+            Remover
           </button>
         )}
       </div>
