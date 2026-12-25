@@ -762,6 +762,178 @@ describe("updateSondagem — troca de tipo que deixaria filhas órfãs (R17)", (
   });
 });
 
+describe("updateSondagem — troca de tipo com dado de janela ou de testemunho", () => {
+  const form = (tipo: string) => {
+    const r = SONDAGEM_FORM_SCHEMA.safeParse({
+      codigo: "SP-001", tipo, prof_final_m: "10",
+      posicao: { modo: "latlng", lat: "-12", lng: "-41" },
+    });
+    if (!r.success) throw new Error(JSON.stringify(r.error.issues));
+    return r.data;
+  };
+  const pai = (extra: Record<string, unknown> = {}) => ({
+    data: { id: "s1", projeto_id: "p1", status: "rascunho", tipo: "pavimento", ...extra },
+    error: null,
+  });
+  const gravouPai = () => h.updates.some((u) => u.tabela === "sondagem" && "codigo" in u.patch);
+
+  it("pavimento com janela gravada não vira trado: recusa por campo tipo, sem gravar", async () => {
+    h.tabelas.sondagem = pai({ janela_comprimento_cm: 50 });
+    const r = await updateSondagem("s1", form("trado"));
+    expect(r).toEqual({
+      ok: false,
+      error: "Este furo tem dados da janela de pavimento (dimensões ou defeitos). Apague-os antes de mudar o tipo para Trado.",
+      campo: "tipo",
+      avisos: [],
+    });
+    expect(gravouPai()).toBe(false);
+  });
+
+  it("janela com defeitos (lista) também conta", async () => {
+    h.tabelas.sondagem = pai({ janela_defeitos: ["TTC"] });
+    const r = await updateSondagem("s1", form("trado"));
+    expect(r.ok).toBe(false);
+    expect(r.campo).toBe("tipo");
+  });
+
+  it("testemunho com extração gravada não vira pavimento", async () => {
+    h.tabelas.sondagem = pai({ tipo: "testemunho" });
+    h.tabelas.testemunho_dado = { data: null, count: 1, error: null };
+    const r = await updateSondagem("s1", form("pavimento"));
+    expect(r.ok).toBe(false);
+    expect(r.campo).toBe("tipo");
+    expect(r.error).toContain("extração do testemunho");
+    expect(gravouPai()).toBe(false);
+    expect(h.eqs).toContainEqual({ tabela: "testemunho_dado", adm: false, col: "sondagem_id", val: "s1" });
+  });
+
+  it("camada com material por código barra a saída do par pavimento/testemunho", async () => {
+    h.tabelas.sondagem = pai();
+    h.tabelas.sondagem_camada = { data: [{ material_pavimento_cod: "brita_graduada", estados_pavimento: null }], error: null };
+    const r = await updateSondagem("s1", form("trado"));
+    expect(r.ok).toBe(false);
+    expect(r.error).toContain("material ou estado de pavimento nas camadas");
+  });
+
+  it("pavimento para testemunho com camada preenchida e sem janela: aceita", async () => {
+    h.tabelas.sondagem = pai({ pav_faixa: "faixa_1" });
+    h.tabelas.sondagem_camada = { data: [{ material_pavimento_cod: "brita_graduada", estados_pavimento: ["sem_alteracao_visivel"] }], error: null };
+    h.tabelas.testemunho_dado = { data: null, count: 0, error: null };
+    const r = await updateSondagem("s1", form("testemunho"));
+    expect(r.ok).toBe(true);
+    expect(gravouPai()).toBe(true);
+  });
+
+  it("sem troca de tipo não consulta camadas nem testemunho_dado", async () => {
+    h.tabelas.sondagem = pai({ janela_comprimento_cm: 50 });
+    await updateSondagem("s1", form("pavimento"));
+    expect(h.selects.some((s) => s.tabela === "testemunho_dado")).toBe(false);
+  });
+
+  it("erro ao verificar os dados → recusa sem gravar", async () => {
+    h.tabelas.sondagem = pai({ tipo: "testemunho" });
+    h.tabelas.testemunho_dado = { data: null, count: null, error: { message: "boom" } };
+    const r = await updateSondagem("s1", form("pavimento"));
+    expect(r.ok).toBe(false);
+    expect(gravouPai()).toBe(false);
+  });
+});
+
+describe("camadas de pavimento: colunas novas, letra do testemunho e comparação de listas (migration 0224/0225)", () => {
+  const pai = { data: { tenant_id: "t1", projeto_id: "p1", prof_final_m: 9, id: "s1", status: "rascunho" }, error: null };
+  const camada = (de: number, ate: number, extra: Record<string, unknown> = {}) =>
+    ({ prof_de_m: de, prof_ate_m: ate, descricao: "Base", lente: false, ...extra }) as CamadaForm;
+
+  it("grava material por código, tipo, estados e marcas visuais", async () => {
+    h.tabelas.sondagem = pai;
+    await salvarCamadas("s1", [
+      camada(0, 0.2, {
+        funcao_pavimento: "base",
+        material_pavimento_cod: "outro",
+        tipo_camada_outro: "granular",
+        estados_pavimento: ["contaminada_por_finos", "outro"],
+        estado_outro_texto: "mancha de óleo",
+        estados_visuais: ["contaminada_por_finos"],
+      }),
+    ]);
+    const { rows, cols } = h.bulk[0];
+    expect(cols).toEqual(
+      expect.arrayContaining(["material_pavimento_cod", "tipo_camada_outro", "estados_pavimento", "estado_outro_texto", "estados_visuais"])
+    );
+    expect(rows[0].estados_pavimento).toEqual(["contaminada_por_finos", "outro"]);
+    expect(rows[0].estado_outro_texto).toBe("mancha de óleo");
+  });
+
+  it("camada que mantém o intervalo mantém a letra (CP-0001-A); a nova entra sem letra e depois das que têm", async () => {
+    h.tabelas.sondagem = pai;
+    h.txSelect = [{ id: "c-1", prof_de_m: "0.00", prof_ate_m: "0.20", ensaios: "0", sufixo: "B" }];
+    await salvarCamadas("s1", [camada(0.2, 0.5), camada(0, 0.2)]);
+    const { rows, cols } = h.bulk[0];
+    expect(cols).toContain("sufixo");
+    expect(rows.map((r) => r.sufixo)).toEqual(["B", null]);
+    expect(rows[0].id).toBe("c-1");
+  });
+
+  it("mesma lista de estados em outra ordem não conta como mudança", async () => {
+    h.tabelas.sondagem = pai;
+    h.txSelect = [
+      { prof_de_m: "0.00", prof_ate_m: "0.20", descricao: "Base", lente: false, estados_pavimento: ["mal_compactada", "contaminada_por_finos"] },
+    ];
+    const r = await salvarCamadas("s1", [camada(0, 0.2, { estados_pavimento: ["contaminada_por_finos", "mal_compactada"] })]);
+    expect(r).toEqual({ ok: true, alterado: false });
+    expect(h.bulk).toHaveLength(0);
+  });
+
+  it("lista de estados diferente conta como mudança", async () => {
+    h.tabelas.sondagem = pai;
+    h.txSelect = [
+      { prof_de_m: "0.00", prof_ate_m: "0.20", descricao: "Base", lente: false, estados_pavimento: ["mal_compactada"] },
+    ];
+    const r = await salvarCamadas("s1", [camada(0, 0.2, { estados_pavimento: ["mal_compactada", "desagregada"] })]);
+    expect(r.ok && r.alterado).toBe(true);
+  });
+});
+
+describe("updateSondagem — lista de defeitos da janela na comparação do pai", () => {
+  it("mesma lista em outra ordem: pai idêntico, não grava", async () => {
+    h.tabelas.sondagem = {
+      data: {
+        id: "s1", projeto_id: "p1", tenant_id: "t1", status: "rascunho", codigo: "SP-001", tipo: "pavimento",
+        prof_final_m: "10.00", geom: { type: "Point", coordinates: [-41, -12] }, coord_origem: "latlng",
+        origem_dado: "concessao", datum_inferido: false, janela_defeitos: ["FI", "TTC"],
+      },
+      error: null,
+    };
+    const r = SONDAGEM_FORM_SCHEMA.parse({
+      codigo: "SP-001", tipo: "pavimento", prof_final_m: "10",
+      posicao: { modo: "latlng", lat: "-12", lng: "-41" },
+      janela_defeitos: ["TTC", "FI"],
+    });
+    const out = await updateSondagem("s1", r);
+    expect(out.alterado).toBe(false);
+  });
+});
+
+describe("mensagens das travas de pavimento/testemunho no banco (23514 levantado por função)", () => {
+  const pai = { data: { tenant_id: "t1", projeto_id: "p1", prof_final_m: 9, id: "s1", status: "rascunho" }, error: null };
+  const camada = { prof_de_m: 0, prof_ate_m: 1, descricao: "A", lente: false } as CamadaForm;
+
+  it("texto que o banco levantou por regra de negócio chega ao usuário", async () => {
+    h.tabelas.sondagem = pai;
+    h.sqlFalha = { code: "23514", message: "O testemunho já usa todas as letras de A a Z." };
+    const r = await salvarCamadas("s1", [camada]);
+    expect(r).toEqual({ ok: false, error: "O testemunho já usa todas as letras de A a Z." });
+  });
+
+  it("violação de CHECK comum (texto do Postgres) continua com a frase genérica", async () => {
+    h.tabelas.sondagem = pai;
+    h.sqlFalha = { code: "23514", message: 'new row for relation "sondagem_camada" violates check constraint "x"' };
+    const r = await salvarCamadas("s1", [camada]);
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.error).not.toContain("violates");
+  });
+});
+
 describe("listUnidades", () => {
   it("lista o catálogo da concessão com hachura, ordem, grupo e cor pelo client RLS", async () => {
     const u = { id: "u1", codigo: "aterro", nome: "Aterro", ordem: 2, grupo: "aterro", cor_hex: "#a0a0a0", hachura: "cruzado" };

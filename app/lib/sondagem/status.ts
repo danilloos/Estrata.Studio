@@ -7,6 +7,7 @@ export const TIPO_ROTULO: Record<TipoSondagem, string> = {
   trado: "Trado",
   poco_inspecao: "Poço de inspeção",
   pavimento: "Sondagem de pavimento",
+  testemunho: "Testemunho de pavimento",
   rotativa: "Rotativa",
   mista: "Mista",
   dcp: "Penetrômetro dinâmico (DCP)",

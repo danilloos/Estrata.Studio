@@ -23,7 +23,8 @@ import type {
   SondagemUnidadeRow,
   SptForm,
 } from "./schema";
-import { filhasQueSomem, mensagemTrocaDeTipo, type FilhaDoTipo } from "./troca_tipo";
+import { filhasQueSomem, mensagemTrocaDeTipo, mensagemTrocaInvestigacao, type FilhaDoTipo } from "./troca_tipo";
+import type { TipoSondagem } from "@/lib/domain/sondagem/nbr6484";
 
 /**
  * Queries do acervo de sondagens — SPECS-Pavicycle.studio.md §Sondagens §3, §4 e §7.
@@ -54,6 +55,8 @@ function translatePgError(
   if (/sondagem_camada_unidade_fk/.test(fk)) return "Unidade geotécnica não pertence a esta concessão.";
   if (/sondagem_origem_fk/.test(fk)) return "Furo de origem não pertence a esta concessão.";
   if (/exclusion_violation|sobrep[oõ]e/i.test(msg)) return "Camadas sobrepostas no mesmo furo.";
+  // Regra levantada por função do banco (0224/0225: conferir, letra do testemunho, foto da pista): a frase já é pt-BR e clara.
+  if (err.code === "23514" && msg && !/violates check constraint/i.test(msg)) return msg;
   return mensagemErroBanco(err, {
     exclusao: "Camadas sobrepostas no mesmo furo.",
     duplicado,
@@ -358,9 +361,11 @@ function arredondaComoPostgres(x: number, escala: number): number {
 
 /** Valor como o banco o guarda (numeric como texto, `date` do postgres.js como Date, `time` com segundos). */
 function comoGravado(coluna: string, v: unknown): string | number | boolean | null {
+  // text[]: o banco guarda a ordem em que veio, mas a lista é um conjunto (a tela pode reordenar).
   if (v === null || v === undefined || v === "") return null;
   if (coluna in ESCALA) return arredondaComoPostgres(Number(v), ESCALA[coluna]);
   if (BOOLEANAS.has(coluna)) return v === true || v === "true";
+  if (Array.isArray(v)) return v.length ? JSON.stringify([...v].map(String).sort()) : null;
   if (v instanceof Date) return v.toISOString().slice(0, 10);
   if (coluna === "hora") return /^\d{2}:\d{2}$/.test(String(v)) ? `${v}:00` : String(v);
   return String(v);
@@ -485,6 +490,48 @@ export async function updateSondagem(
   const bloqueio = mensagemTrocaDeTipo(form.tipo, gravadas);
   if (bloqueio) return { ok: false, error: bloqueio, campo: "tipo", avisos: [] };
 
+  // Janela de pavimento e testemunho: dado que só vale no tipo de origem não pode ficar órfão. As consultas
+  // extras só rodam quando o tipo muda.
+  if (atual.tipo !== form.tipo) {
+    const tipoAtual = atual.tipo as TipoSondagem;
+    const a = atual as Record<string, unknown>;
+    const temLista = (v: unknown) => Array.isArray(v) && v.length > 0;
+    const dados = {
+      janela: a.janela_comprimento_cm != null || a.janela_largura_cm != null || temLista(a.janela_defeitos),
+      local: a.pav_pista != null || a.pav_tipo_pista != null || a.pav_faixa != null || a.pav_sentido != null,
+      testemunho: false,
+      camadas: false,
+    };
+    if (tipoAtual === "testemunho") {
+      const { count, error: errDado } = await supabase
+        .from("testemunho_dado")
+        .select("id", { count: "exact", head: true })
+        .eq("sondagem_id", id);
+      if (errDado) {
+        logger.warn({ err: errDado }, "[sondagem.updateSondagem] testemunho_dado");
+        return { ok: false, error: "Falha ao verificar os dados do furo. Tente novamente.", avisos: [] };
+      }
+      dados.testemunho = (count ?? 0) > 0;
+    }
+    if (tipoAtual === "pavimento" || tipoAtual === "testemunho") {
+      const { data: cams, error: errCam } = await supabase
+        .from("sondagem_camada")
+        .select("material_pavimento_cod, tipo_camada_outro, estados_pavimento, estado_outro_texto, estados_visuais")
+        .eq("sondagem_id", id);
+      if (errCam) {
+        logger.warn({ err: errCam }, "[sondagem.updateSondagem] camadas");
+        return { ok: false, error: "Falha ao verificar os dados do furo. Tente novamente.", avisos: [] };
+      }
+      dados.camadas = ((cams ?? []) as Record<string, unknown>[]).some(
+        (c) =>
+          c.material_pavimento_cod != null || c.tipo_camada_outro != null || c.estado_outro_texto != null ||
+          temLista(c.estados_pavimento) || temLista(c.estados_visuais)
+      );
+    }
+    const bloqueioInv = mensagemTrocaInvestigacao(tipoAtual, form.tipo, dados);
+    if (bloqueioInv) return { ok: false, error: bloqueioInv, campo: "tipo", avisos: [] };
+  }
+
   const pos = await resolverPosicao(projetoId, form.posicao);
   if (!pos.ok) return { ok: false, error: pos.erro, campo: pos.campo, avisos: [] };
 
@@ -553,7 +600,8 @@ export type ResultadoFilhas = { ok: boolean; error?: string; avisos?: string[]; 
 const COLUNAS_FILHA: Record<TabelaFilha, string[]> = {
   sondagem_camada: [
     "prof_de_m", "prof_ate_m", "descricao", "cor", "consistencia_compacidade", "origem", "funcao_pavimento",
-    "material_pavimento", "unidade_id", "lente", "amostra_codigo", "hrb", "sucs", "mct", "umidade_pct", "observacao",
+    "material_pavimento", "material_pavimento_cod", "tipo_camada_outro", "estados_pavimento", "estado_outro_texto",
+    "estados_visuais", "unidade_id", "lente", "amostra_codigo", "hrb", "sucs", "mct", "umidade_pct", "observacao",
   ],
   sondagem_spt: [
     "prof_m", "golpes_1", "golpes_2", "golpes_3", "pen_1_cm", "pen_2_cm", "pen_3_cm", "amostra_codigo", "metodo_avanco",
@@ -583,11 +631,12 @@ async function reconciliarCamadas(
   registros: Record<string, unknown>[]
 ): Promise<void> {
   const chave = (de: unknown, ate: unknown) => `${Number(Number(de).toFixed(2))}|${Number(Number(ate).toFixed(2))}`;
-  const atuais = (await tx`select c.id, c.prof_de_m, c.prof_ate_m, (select count(*) from public.ensaio e where e.ref_tipo = 'sondagem_camada' and e.ref_id = c.id) as ensaios from public.sondagem_camada c where c.sondagem_id = ${sondagemId} and c.projeto_id = ${projetoId}`) as unknown as {
+  const atuais = (await tx`select c.id, c.sufixo, c.prof_de_m, c.prof_ate_m, (select count(*) from public.ensaio e where e.ref_tipo = 'sondagem_camada' and e.ref_id = c.id) as ensaios from public.sondagem_camada c where c.sondagem_id = ${sondagemId} and c.projeto_id = ${projetoId}`) as unknown as {
     id: string;
     prof_de_m: unknown;
     prof_ate_m: unknown;
     ensaios: unknown;
+    sufixo?: string | null;
   }[];
   const livres = new Map(atuais.map((a) => [chave(a.prof_de_m, a.prof_ate_m), a]));
   for (const r of registros) {
@@ -595,6 +644,8 @@ async function reconciliarCamadas(
     const casada = livres.get(k);
     if (casada) livres.delete(k);
     r.id = casada?.id ?? crypto.randomUUID();
+    // A letra do testemunho (CP-0001-A) acompanha a camada de mesmo intervalo; a nova recebe a próxima do banco.
+    r.sufixo = casada?.sufixo ?? null;
   }
   for (const a of livres.values()) {
     const n = Number(a.ensaios);
@@ -638,10 +689,14 @@ async function substituirFilhas(
         alterado = false;
         return;
       }
-      if (tabela === "sondagem_camada") await reconciliarCamadas(tx as never, sondagemId, pai.projeto_id, registros);
+      if (tabela === "sondagem_camada") {
+        await reconciliarCamadas(tx as never, sondagemId, pai.projeto_id, registros);
+        // Quem já tem letra entra primeiro: a camada nova pegaria a letra de uma que ainda vai ser inserida.
+        registros.sort((a, b) => Number(b.sufixo != null) - Number(a.sufixo != null));
+      }
       await tx`delete from ${tx(tabela)} where sondagem_id = ${sondagemId} and projeto_id = ${pai.projeto_id}`;
       if (registros.length) {
-        const colsInsert = tabela === "sondagem_camada" ? [...colunas, "id"] : colunas;
+        const colsInsert = tabela === "sondagem_camada" ? [...colunas, "id", "sufixo"] : colunas;
         await tx`insert into ${tx(tabela)} ${tx(registros as never, ...colsInsert)}`;
       }
       if (pai.conferida) {
