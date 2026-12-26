@@ -20,9 +20,12 @@ vi.mock("@/lib/supabase-server", () => ({
   createServerClient: async () => ({
     from(tabela: string) {
       const b: Record<string, unknown> = {};
-      b.select = () => b;
+      // As faixas são lidas na 1ª onda, direto do `select` (sem filtro de concessão); o resto não é lido por aqui.
+      const faixas = async () => ({ data: [], error: null });
+      b.select = () => (tabela === "obra_faixa" ? lerFaixas() : b);
       b.eq = () => b;
-      b.in = async () =>
+      b.in = faixas;
+      const lerFaixas = async () =>
         tabela === "obra_faixa"
           ? {
               data: [

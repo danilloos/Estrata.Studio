@@ -2,8 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 import clsx from "clsx";
-import { InlineMath } from "react-katex";
-import "katex/dist/katex.min.css";
+import { FormulaTex } from "./FormulaTex";
 import type { CalcResultado } from "@/lib/domain/types";
 import { FecharIcon } from "@/components/icons/acao";
 
@@ -178,7 +177,7 @@ className={clsx(
 {/* Fórmula — KaTeX quando formulaTex disponível, fallback plain text */}
 {formulaTex && formulaTex.trim().length > 0 ? (
 <div className="bg-parchment rounded-sm px-3 py-2.5 mb-2.5 text-accent-700 wrap-break-word overflow-x-auto">
-<InlineMath math={formulaTex} />
+<FormulaTex tex={formulaTex} />
 </div>
 ) : (
 <div className="bg-parchment rounded-sm px-3 py-2.5 mb-2.5 font-mono font-semibold text-[13px] leading-normal text-accent-700 wrap-break-word">

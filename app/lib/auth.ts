@@ -288,6 +288,22 @@ const usuarioTemObra = cache(async (obra: string): Promise<boolean> => {
 });
 
 /**
+ * Começa, no topo do pedido, as perguntas que o layout e a página vão fazer logo depois sobre a obra do cookie
+ * (`user_has_obra` e, se pedido, `pode_ver_relatorios`), para elas irem junto com as outras do layout. O `cache()`
+ * guarda a resposta do pedido: `requireActiveObra` e `exigirVerRelatorios` a acham pronta. Não decide nada, não
+ * redireciona e não rejeita: sem cookie ou com falha, `requireActiveObra`/`exigirVerRelatorios` perguntam e decidem.
+ */
+export async function aquecerObraAtiva(opcoes?: { relatorios?: boolean }): Promise<void> {
+  try {
+    const obra = (await cookies()).get(ACTIVE_OBRA_COOKIE)?.value;
+    if (!obra) return;
+    await Promise.all([usuarioTemObra(obra), opcoes?.relatorios ? podeVerRelatorios(obra) : undefined]);
+  } catch {
+    // quem decide pergunta de novo
+  }
+}
+
+/**
  * Contexto completo da obra ativa: `{ obraId, projetoId }`.
  *
  * Usado por queries que tocam tabelas ainda escopadas por `projeto_id`
