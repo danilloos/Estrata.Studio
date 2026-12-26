@@ -13,6 +13,9 @@ const FOLGA_FUTURO_MS = 5 * 60_000;
 
 export const SO_CONSULTA = "Seu papel nesta concessão é só de consulta.";
 
+/** Motivo de reabrir um testemunho extraído (migration 0232): até 500 caracteres, obrigatório. */
+export const MOTIVO_REABERTURA_MAX = 500;
+
 /** Campo de data e hora da tela ("2026-12-24T14:30", horário de Brasília) → instante com deslocamento; inválido (inclusive dia que não existe): null. */
 export function instanteDeBrasilia(local: string): string | null {
   if (!LOCAL.test(local)) return null;

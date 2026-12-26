@@ -346,6 +346,11 @@ describe("/admin/permissoes — papel Laboratório (0226, SEC-5 regra 6)", () =>
     expect(marcadosDa(/despachar remessa de testemunho/i)).toEqual(expect.arrayContaining(["owner", "admin", "gestor", "operador"]));
   });
 
+  it("0232: reabrir testemunho extraído é só do administrador do cliente, administrador e gestor da concessão", () => {
+    render(<AdminPermissoesPage />);
+    expect(marcadosDa(/reabrir testemunho extraído/i)).toEqual(["admin", "gestor", "owner"]);
+  });
+
   it("ver fichas de ensaio = PAPEIS_VER_FICHAS (relatórios + laboratório); ver relatórios continua sem laboratório", () => {
     render(<AdminPermissoesPage />);
     expect(marcadosDa(/ver fichas de ensaio/i)).toEqual([...PAPEIS_VER_FICHAS].sort());

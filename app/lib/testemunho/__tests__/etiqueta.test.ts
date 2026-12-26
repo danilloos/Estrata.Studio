@@ -5,9 +5,9 @@ const ORIGEM = { concessionaria: "Concessionária Exemplo", rodovias: ["BR-101/E
 
 describe("etiqueta reservada antes do campo", () => {
   it("código, QR e concessionária; rodovias para marcar; km, sentido, faixa e data em branco para escrever à mão", () => {
-    expect(etiquetaReservada("CP-0007", ORIGEM)).toEqual({
-      codigo: "CP-0007",
-      qr: "CP-0007",
+    expect(etiquetaReservada("CPA-0007", ORIGEM)).toEqual({
+      codigo: "CPA-0007",
+      qr: "CPA-0007",
       concessionaria: "Concessionária Exemplo",
       rodovia: null,
       rodoviasMarcar: ["BR-101/ES", "BR-262/ES"],
@@ -18,12 +18,12 @@ describe("etiqueta reservada antes do campo", () => {
     });
   });
   it("concessão de uma rodovia só: sai impressa, sem opção a marcar", () => {
-    expect(etiquetaReservada("CP-0007", { ...ORIGEM, rodovias: ["BR-101/ES"] })).toMatchObject({ rodovia: "BR-101/ES", rodoviasMarcar: [] });
+    expect(etiquetaReservada("CPA-0007", { ...ORIGEM, rodovias: ["BR-101/ES"] })).toMatchObject({ rodovia: "BR-101/ES", rodoviasMarcar: [] });
   });
   it("até quatro rodovias cabem para marcar; sem malha ou com mais de quatro, linha em branco", () => {
-    expect(etiquetaReservada("CP-0007", { ...ORIGEM, rodovias: ["A", "B", "C", "D"] }).rodoviasMarcar).toHaveLength(4);
+    expect(etiquetaReservada("CPA-0007", { ...ORIGEM, rodovias: ["A", "B", "C", "D"] }).rodoviasMarcar).toHaveLength(4);
     for (const rodovias of [[], ["A", "B", "C", "D", "E"]]) {
-      expect(etiquetaReservada("CP-0007", { ...ORIGEM, rodovias })).toMatchObject({ rodovia: null, rodoviasMarcar: [] });
+      expect(etiquetaReservada("CPA-0007", { ...ORIGEM, rodovias })).toMatchObject({ rodovia: null, rodoviasMarcar: [] });
     }
   });
 });
@@ -32,10 +32,10 @@ describe("etiqueta de testemunho já cadastrado (reimpressão)", () => {
   const BASE = { concessionaria: "Concessionária Exemplo", rodovia: "BR-101/ES" };
   it("sai preenchida: concessionária, rodovia, km no formato da rodovia, sentido, faixa e data legíveis", () => {
     expect(
-      etiquetaCadastrada({ ...BASE, codigo: "CP-0007", km: 123.4, pav_sentido: "decrescente", pav_faixa: "faixa_2", data: "2026-12-20" }),
+      etiquetaCadastrada({ ...BASE, codigo: "CPA-0007", km: 123.4, pav_sentido: "decrescente", pav_faixa: "faixa_2", data: "2026-12-20" }),
     ).toEqual({
-      codigo: "CP-0007",
-      qr: "CP-0007",
+      codigo: "CPA-0007",
+      qr: "CPA-0007",
       concessionaria: "Concessionária Exemplo",
       rodovia: "BR-101/ES",
       rodoviasMarcar: [],

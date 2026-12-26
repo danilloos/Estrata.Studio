@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { rotaPermitidaAoLaboratorio } from "@/lib/shell/rotas_laboratorio";
-import { requireUser, requireActiveObra, ehSoLaboratorio } from "@/lib/auth";
+import { requireUser, requireActiveObra, ehSoLaboratorio, aquecerObraAtiva } from "@/lib/auth";
 import { PAPEL_LABORATORIO } from "@/lib/admin/schema";
 import { PodeEscreverProvider } from "@/lib/hooks/usePodeEscrever";
 import { montarContextoShell } from "@/lib/shell/contexto";
@@ -16,6 +16,10 @@ import { ConnectivityPortal } from "@/components/ui/ConnectivityPortal";
  * build porque env vars do dashboard Render só existem em runtime.
  */
 export const dynamic = "force-dynamic";
+
+/** `/fichas/<id>` (a página de uma ficha); `/fichas/nova` e as telas de baixo não entram. */
+const TELA_DE_FICHA = /^\/fichas\/(?!nova\/?$)[^/]+\/?$/;
+const ehTelaDeFicha = (caminho: string | null): boolean => caminho !== null && TELA_DE_FICHA.test(caminho);
 
 /**
  * Layout (operacao) — Shell operacional (T-08 / T-O0 + rework shell
@@ -32,17 +36,19 @@ export default async function OperacaoLayout({
   const user = await requireUser();
   // 0227: o laboratório não tem obra ativa (não é membro da concessão): entra sem obra, como o layout `(concessao)`.
   // Cada tela de ficha tira a obra da própria ficha; o que ele pode fazer continua com o banco (RLS) e com `lib/auth.ts`.
-  const soLaboratorio = await ehSoLaboratorio();
+  // O caminho vem do middleware (`x-pathname`). Sem ele o laboratório não é redirecionado (evita laço).
+  const caminho = (await headers()).get("x-pathname");
+  // "É só laboratório?" e "tem esta obra?" saem juntas (uma espera só): `requireActiveObra` acha a 2ª pronta (`cache()`
+  // do pedido). Na tela de uma ficha a página pergunta "ver relatórios" logo depois do layout (o Next só desenha a
+  // página quando o layout termina): a pergunta sai aqui também. Quem decide e redireciona continua sendo
+  // `requireActiveObra` e, na página, `exigirVerRelatorios`, na mesma ordem de antes.
+  const [soLaboratorio] = await Promise.all([ehSoLaboratorio(), aquecerObraAtiva({ relatorios: ehTelaDeFicha(caminho) })]);
   const activeObraId = soLaboratorio ? null : await requireActiveObra();
 
   // M3: o laboratório só abre as telas de ficha (e o perfil); qualquer outra rota de (operacao) volta para /fichas.
-  // O caminho vem do middleware (`x-pathname`). Sem ele não redireciona (evita laço).
   // O layout persiste na navegação suave: `GuardaRotaLaboratorio` repete a trava de rota e `PodeEscreverLaboratorio`
   // calcula "escreve" (só em /fichas) a cada troca de caminho, ambos no cliente. A barreira de dado é o banco (RLS).
-  if (soLaboratorio) {
-    const caminho = (await headers()).get("x-pathname");
-    if (caminho !== null && !rotaPermitidaAoLaboratorio(caminho)) redirect("/fichas");
-  }
+  if (soLaboratorio && caminho !== null && !rotaPermitidaAoLaboratorio(caminho)) redirect("/fichas");
 
   const ctx = await montarContextoShell(user, activeObraId, soLaboratorio ? PAPEL_LABORATORIO : undefined);
   if (ctx.precisaAceitar) redirect("/aceite");

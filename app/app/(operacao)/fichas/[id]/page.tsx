@@ -29,7 +29,7 @@ import {
   listEmissoesByFichaId,
 } from "@/lib/ficha/queries";
 import { ehValidadorFicha, feLigaLote, FICHA_TRANSICOES, type FichaStatus } from "@/lib/ficha/status";
-import { listLotesParaFicha } from "@/lib/lote/detalhe/queries";
+import { escopoLotesDaObraNoPedido, listLotesParaFicha } from "@/lib/lote/detalhe/queries";
 import { brutoDeProjeto, valoresDeProjeto, listarFe02Validadas, resolverFe02Ref } from "@/lib/ficha/valores_projeto";
 import { getSpec } from "@/lib/domain/ficha_catalogo/_helpers";
 import { getLimitesFichaFlatValues } from "@/lib/limite_aceite/ficha_gates";
@@ -106,6 +106,10 @@ export default async function FichaDetalhePage(
   // perguntas de baixo não irem de novo. Nada é montado para a tela antes de a permissão e a ficha serem conferidas
   // logo abaixo (laboratório sem `podeVerFichas` ou ficha nula: `notFound()`).
   const fichaP = getFichaById(id, obraId);
+  // O seletor de lote (FE20/FE22) começa pelos vínculos de usina da obra; a página ainda não sabe o tipo da ficha, então
+  // só essa leitura pequena (não a lista de lotes) sai já, junto com a ficha, e `listLotesParaFicha` a acha pronta.
+  // O laboratório lê os lotes por outra visão.
+  if (!soLaboratorio) escopoLotesDaObraNoPedido(obraId).catch(() => {});
   // `podeVerFichas` e `podePreencherFicha` entram em `exportacoesDaFicha`; `podeEscrever`, nas funções do laboratório.
   const permissoesP = Promise.all([podeVerFichas(obraId), podePreencherFicha(obraId), soLaboratorio ? podeEscrever(obraId) : true]);
   // As listas laterais (versões, decisões, emissões, equipamentos) levam mais de uma ida: seguem em paralelo com a 2ª

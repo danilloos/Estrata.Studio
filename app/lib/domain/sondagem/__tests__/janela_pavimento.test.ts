@@ -131,7 +131,8 @@ describe("espessura total", () => {
 
 describe("código da camada do testemunho", () => {
   it("junta código e sufixo", () => {
+    expect(codigoCamadaTestemunho("CPA-0001", "A")).toBe("CPA-0001-A");
+    expect(codigoCamadaTestemunho("CPA-0001", null)).toBe("CPA-0001");
     expect(codigoCamadaTestemunho("CP-0001", "A")).toBe("CP-0001-A");
-    expect(codigoCamadaTestemunho("CP-0001", null)).toBe("CP-0001");
   });
 });

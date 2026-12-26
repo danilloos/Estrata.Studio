@@ -3,7 +3,8 @@
 import { useId, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { EnviarArquivoIcon, ImprimirIcon, SalvarIcon, ValidarIcon } from "@/components/icons/acao";
+import { EnviarArquivoIcon, ImprimirIcon, ReabrirIcon, SalvarIcon, ValidarIcon } from "@/components/icons/acao";
+import { ConfirmDialog } from "@/components/ui/Dialog";
 import { inputCls } from "@/components/ui/inputCls";
 import { usePodeEscrever } from "@/lib/hooks/usePodeEscrever";
 import { formatBytes } from "@/lib/domain/format";
@@ -12,13 +13,16 @@ import {
   dataHora,
   motivoSemExtrair,
   motivoSemFechar,
+  MOTIVO_REABERTURA_MAX,
   type SituacaoTestemunho,
 } from "@/lib/domain/testemunho/extracao";
 import { ANEXO_MAX_BYTES, ANEXO_MAX_ROTULO, type SondagemAnexoRow, type TipoFotoTestemunho } from "@/lib/sondagem/schema";
 import type { DadoTestemunho } from "@/lib/testemunho/dados";
+import type { LeituraReaberturas } from "@/lib/testemunho/reabertura";
 import { anexarFotoTestemunhoAction } from "@/app/(operacao)/sondagens/anexo_actions";
 import {
   marcarExtraidoAction,
+  reabrirTestemunhoAction,
   registrarFechamentoAction,
   salvarProducaoAction,
   type TestemunhoActionState,
@@ -26,8 +30,8 @@ import {
 
 /**
  * Extração do testemunho: fotos, produção (opcional), extração e fechamento do furo. As regras (o que libera cada botão)
- * vivem em `lib/domain/testemunho/extracao.ts` e o banco confere de novo. Não há botão de reabrir: o banco ainda não
- * guarda o motivo nem confere o papel.
+ * vivem em `lib/domain/testemunho/extracao.ts` e o banco confere de novo. O botão de reabrir (0232) aparece só para quem
+ * `podeReabrirTestemunho` (a mesma função da action) e só com o testemunho extraído; o banco guarda o motivo e o histórico.
  */
 
 export interface TestemunhoPanelProps {
@@ -36,6 +40,53 @@ export interface TestemunhoPanelProps {
   anexos: SondagemAnexoRow[];
   /** Leitura que falhou: a tela mostra o erro e nenhum botão (nunca "sem dados"). */
   erroLeitura?: string;
+  /** Quem pode reabrir (gestor ou administrador da concessão), decidido no servidor por `podeReabrirTestemunho`. */
+  podeReabrir?: boolean;
+  /** Histórico de reaberturas; leitura que falhou vira alerta, nunca lista vazia. */
+  reaberturas?: LeituraReaberturas;
+}
+
+const DESCRICAO_REABERTURA =
+  "A data e hora da extração e o fechamento do furo (data, material e quem registrou) voltam a ficar em branco. As fotos, o código e as letras das camadas continuam como estão. " +
+  "Se alguma peça já estiver numa remessa, a reabertura é recusada: retire a peça da remessa primeiro. A reabertura fica registrada com o seu motivo.";
+
+function Reaberturas({ uid, leitura }: { uid: string; leitura: LeituraReaberturas }) {
+  if (!leitura.ok) {
+    return (
+      <p role="alert" className="rounded-input bg-status-block-bg px-3 py-2 text-app-body text-status-block-text">
+        {leitura.error}
+      </p>
+    );
+  }
+  if (leitura.linhas.length === 0) return null;
+  return (
+    <section aria-labelledby={`${uid}-reaberturas`} className="space-y-2">
+      <h3 id={`${uid}-reaberturas`} className="text-app-card font-medium text-forest-ink">
+        Reaberturas deste testemunho
+      </h3>
+      <ul className="space-y-2">
+        {leitura.linhas.map((r) => (
+          <li key={r.id} className="rounded-input border border-data px-3 py-2 text-app-body">
+            <p className="text-forest-ink">
+              <span className="font-mono tnum">{dataHora(r.reabertoEm)}</span> por {r.reabertoPor}
+            </p>
+            <p className="text-forest-ink">{r.motivo}</p>
+            <p className="text-app-label text-lichen">
+              Estava extraído em <span className="font-mono tnum">{dataHora(r.extraidoEmAntigo)}</span>
+              {r.tapadoEmAntigo ? (
+                <>
+                  {" "}e fechado em <span className="font-mono tnum">{dataHora(r.tapadoEmAntigo)}</span>
+                </>
+              ) : (
+                <> e sem fechamento</>
+              )}
+              .
+            </p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }
 
 const ACEITOS = ".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp";
@@ -119,10 +170,11 @@ function EnvioFoto({ sondagemId, tipo, rotulo, botaoRotulo, fotos, podeEscrever,
   );
 }
 
-export function TestemunhoPanel({ sondagemId, dado, anexos, erroLeitura }: TestemunhoPanelProps) {
+export function TestemunhoPanel({ sondagemId, dado, anexos, erroLeitura, podeReabrir = false, reaberturas }: TestemunhoPanelProps) {
   const podeEscrever = usePodeEscrever();
   const router = useRouter();
   const uid = useId();
+  const [reabrirAberto, setReabrirAberto] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [pendente, iniciar] = useTransition();
   const [quandoExtracao, setQuandoExtracao] = useState("");
@@ -156,6 +208,16 @@ export function TestemunhoPanel({ sondagemId, dado, anexos, erroLeitura }: Teste
       if (!r.ok) return setErro(r.error ?? "Não foi possível salvar. Tente de novo.");
       router.refresh();
     });
+  }
+
+  /** Recusa do servidor volta como frase e fica no diálogo, com o motivo digitado. */
+  async function reabrir(motivo: string): Promise<string | null> {
+    const fd = new FormData();
+    fd.set("motivo", motivo);
+    const r = await reabrirTestemunhoAction(sondagemId, fd);
+    if (!r.ok) return r.error ?? "Não foi possível reabrir o testemunho. Tente de novo.";
+    router.refresh();
+    return null;
   }
 
   const etiqueta = (
@@ -209,6 +271,24 @@ export function TestemunhoPanel({ sondagemId, dado, anexos, erroLeitura }: Teste
             Marcar como extraído
           </button>
           <Motivo id={`${uid}-sem-extrair`} texto={semExtrair} />
+          {podeReabrir && dado?.extraidoEm && (
+            <>
+              <button type="button" onClick={() => setReabrirAberto(true)} disabled={pendente} className={botao}>
+                <ReabrirIcon width={20} height={20} />
+                Reabrir testemunho
+              </button>
+              <ConfirmDialog
+                open={reabrirAberto}
+                onOpenChange={setReabrirAberto}
+                titulo="Reabrir testemunho"
+                descricao={DESCRICAO_REABERTURA}
+                justificativaLabel="Motivo da reabertura"
+                confirmarLabel="Confirmar reabertura"
+                justificativaMax={MOTIVO_REABERTURA_MAX}
+                onConfirmar={reabrir}
+              />
+            </>
+          )}
         </div>
       </div>
 
@@ -280,6 +360,8 @@ export function TestemunhoPanel({ sondagemId, dado, anexos, erroLeitura }: Teste
           </button>
         )}
       </div>
+
+      {reaberturas && <Reaberturas uid={uid} leitura={reaberturas} />}
     </section>
   );
 }

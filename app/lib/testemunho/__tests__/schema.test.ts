@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ANULACAO_SCHEMA, RESERVA_SCHEMA } from "../schema";
+import { ANULACAO_SCHEMA, REABERTURA_SCHEMA, RESERVA_SCHEMA } from "../schema";
 
 describe("RESERVA_SCHEMA", () => {
   it("aceita de 1 a 50, vindo como texto do formulário", () => {
@@ -28,5 +28,21 @@ describe("ANULACAO_SCHEMA", () => {
   });
   it("recusa reserva que não é identificador", () => {
     expect(ANULACAO_SCHEMA.safeParse({ reservaId: "abc", motivo: "ok" }).success).toBe(false);
+  });
+});
+
+describe("REABERTURA_SCHEMA", () => {
+  it("exige o motivo e apara espaços", () => {
+    expect(REABERTURA_SCHEMA.parse({ motivo: "  marcado por engano " }).motivo).toBe("marcado por engano");
+  });
+  it("recusa motivo ausente, vazio, só espaços ou com mais de 500 caracteres", () => {
+    expect(REABERTURA_SCHEMA.safeParse({}).success).toBe(false);
+    expect(REABERTURA_SCHEMA.safeParse({ motivo: "   " }).success).toBe(false);
+    expect(REABERTURA_SCHEMA.safeParse({ motivo: "x".repeat(501) }).success).toBe(false);
+    expect(REABERTURA_SCHEMA.safeParse({ motivo: "x".repeat(500) }).success).toBe(true);
+  });
+  it("a mensagem pede o motivo", () => {
+    const r = REABERTURA_SCHEMA.safeParse({ motivo: "" });
+    expect(r.success ? "" : r.error.issues[0].message).toMatch(/motivo da reabertura/i);
   });
 });

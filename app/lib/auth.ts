@@ -288,6 +288,22 @@ const usuarioTemObra = cache(async (obra: string): Promise<boolean> => {
 });
 
 /**
+ * Começa, no topo do pedido, as perguntas que o layout e a página vão fazer logo depois sobre a obra do cookie
+ * (`user_has_obra` e, se pedido, `pode_ver_relatorios`), para elas irem junto com as outras do layout. O `cache()`
+ * guarda a resposta do pedido: `requireActiveObra` e `exigirVerRelatorios` a acham pronta. Não decide nada, não
+ * redireciona e não rejeita: sem cookie ou com falha, `requireActiveObra`/`exigirVerRelatorios` perguntam e decidem.
+ */
+export async function aquecerObraAtiva(opcoes?: { relatorios?: boolean }): Promise<void> {
+  try {
+    const obra = (await cookies()).get(ACTIVE_OBRA_COOKIE)?.value;
+    if (!obra) return;
+    await Promise.all([usuarioTemObra(obra), opcoes?.relatorios ? podeVerRelatorios(obra) : undefined]);
+  } catch {
+    // quem decide pergunta de novo
+  }
+}
+
+/**
  * Contexto completo da obra ativa: `{ obraId, projetoId }`.
  *
  * Usado por queries que tocam tabelas ainda escopadas por `projeto_id`
@@ -544,6 +560,22 @@ export async function podeAnularCodigoTestemunho(projetoId: string): Promise<boo
   const { data, error } = await supabase.rpc("pode_anular_codigo_testemunho", { p_projeto: projetoId });
   if (error) {
     logger.warn({ err: error }, "[auth.podeAnularCodigoTestemunho]");
+    return false;
+  }
+  return Boolean(data);
+}
+
+/**
+ * Testemunho (0232): reabrir um testemunho extraído por engano. Gestor ou administrador da concessão (mesmos papéis de
+ * anular código). Espelha `pode_reabrir_testemunho`; o banco confere de novo dentro de `testemunho_reabrir`. Botão e
+ * action usam esta função. Sem concessão ou com erro na RPC, nega.
+ */
+export async function podeReabrirTestemunho(projetoId: string): Promise<boolean> {
+  if (!projetoId) return false;
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("pode_reabrir_testemunho", { p_projeto: projetoId });
+  if (error) {
+    logger.warn({ err: error }, "[auth.podeReabrirTestemunho]");
     return false;
   }
   return Boolean(data);

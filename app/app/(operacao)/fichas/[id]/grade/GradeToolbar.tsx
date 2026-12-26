@@ -1,7 +1,6 @@
 "use client";
 
-import { InlineMath } from "react-katex";
-import "katex/dist/katex.min.css";
+import { FormulaTex } from "@/components/ui/FormulaTex";
 import type { Campo } from "@/lib/domain/ficha_catalogo/_types";
 import { FillModeSelector } from "@/components/fichas/FillModeSelector";
 import type { FillPattern } from "@/lib/hooks/useFillHandle";
@@ -66,7 +65,7 @@ export function Toolbar({
       <div className="flex-1 min-w-0 overflow-x-auto">
         {activeFormula?.formula_tex ? (
           <span className="text-accent-700">
-            <InlineMath math={activeFormula.formula_tex} />
+            <FormulaTex tex={activeFormula.formula_tex} />
           </span>
         ) : activeFormula ? (
           <code className="font-mono text-[12px] text-forest-ink">

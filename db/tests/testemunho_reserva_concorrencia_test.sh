@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Prova com várias conexões reais ao mesmo tempo de que a reserva de códigos de testemunho (0231) não repete nem pula número, mesmo
 # misturada com o cadastro de testemunho: N sessões reservam K códigos cada e outras N cadastram um testemunho, tudo na mesma concessão.
-# Esperado: os N*K códigos reservados e os N códigos dos testemunhos formam CP-0001 a CP-(N*K+N), cada um uma vez só.
+# Esperado: os N*K códigos reservados e os N códigos dos testemunhos formam CPA-0001 a CPA-(N*K+N) (0233), cada um uma vez só.
 # A suíte em transação única (rls_isolation_test.sql) não consegue ter duas sessões; este script grava de verdade num banco DESCARTÁVEL,
 # já migrado (db/tools/migrate.sh), como usuário comum (papel authenticated, operador da concessão), e apaga o que criou ao fim,
 # EXCETO a linha do cliente fictício (apagar um cliente falha: o gatilho de auditoria do próprio cliente aponta para ele). Fica um
@@ -59,11 +59,11 @@ confere() { # $1 descrição, $2 esperado, $3 obtido
 }
 
 TOTAL=$((N * K + N))
-ESPERADO="$(for i in $(seq 1 "$TOTAL"); do printf 'CP-%04d\n' "$i"; done | sort | paste -sd, -)"
+ESPERADO="$(for i in $(seq 1 "$TOTAL"); do printf 'CPA-%04d\n' "$i"; done | sort | paste -sd, -)"
 OBTIDO="$("${PSQL[@]}" -c "select string_agg(c, ',' order by c) from (
   select codigo as c from public.testemunho_codigo_reserva where projeto_id = '$P'
   union all select codigo from public.sondagem where projeto_id = '$P') x")"
-confere "$((N * K)) códigos reservados e $N testemunhos cadastrados ao mesmo tempo ocupam CP-0001 a CP-$(printf '%04d' "$TOTAL"), sem repetir e sem pular" "$ESPERADO" "$OBTIDO"
+confere "$((N * K)) códigos reservados e $N testemunhos cadastrados ao mesmo tempo ocupam CPA-0001 a CPA-$(printf '%04d' "$TOTAL"), sem repetir e sem pular" "$ESPERADO" "$OBTIDO"
 confere "o contador da concessão parou em $TOTAL" "$TOTAL" "$("${PSQL[@]}" -c "select ultimo from public.testemunho_contador where projeto_id = '$P'")"
 confere "cada chamada de reserva é um lote de $K" "$N" "$("${PSQL[@]}" -c "select count(distinct lote_id) from public.testemunho_codigo_reserva where projeto_id = '$P'")"
 
@@ -71,7 +71,7 @@ confere "cada chamada de reserva é um lote de $K" "$N" "$("${PSQL[@]}" -c "sele
 # recebem 23514 ("já foi usado"); a reserva fica usada uma vez só e o contador não anda.
 M="${4:-8}"
 COD="$("${PSQL[@]}" -c "begin; set local role authenticated; select set_config('request.jwt.claims', '$CLAIMS', true);
-                         select codigo from public.testemunho_reservar_codigos('$P', 1); commit;" | grep -E '^CP-' | head -1)"
+                         select codigo from public.testemunho_reservar_codigos('$P', 1); commit;" | grep -E '^CPA-' | head -1)"
 CONTADOR_ANTES="$("${PSQL[@]}" -c "select ultimo from public.testemunho_contador where projeto_id = '$P'")"
 DIR="$(mktemp -d)"
 for i in $(seq 1 "$M"); do

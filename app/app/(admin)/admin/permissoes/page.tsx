@@ -42,6 +42,8 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
   // cilindro à ficha que pode preencher, mas não cria nem edita moldagem.
   { acao: "Cadastrar moldagem de concreto e seus cilindros (código CPC)", permitido: { owner: true, admin: true, gestor: true, operador: true } },
   { acao: "Ligar cilindro de concreto à ficha de rompimento (FE07 e FE08)", permitido: papeis(PAPEIS_PREENCHER_FICHA) },
+  // 0232 (DECISÃO-383/384): reabrir testemunho extraído por engano = gestor ou administrador, com motivo; recusado com peça em remessa.
+  { acao: "Reabrir testemunho extraído por engano (com motivo; recusado se há peça em remessa)", permitido: { owner: true, admin: true, gestor: true } },
   // T-272 F4 (DECISÃO-108/109, 0162): ficha validada/reprovada/repetida/descartada só muda com validador.
   { acao: "Reabrir ou mudar status de ficha finalizada", permitido: { owner: true, admin: true, gestor: true } },
   // 0183: ficha já decidida (status final, ou que já teve decisão final registrada) só o administrador do cliente apaga;

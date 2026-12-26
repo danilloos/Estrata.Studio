@@ -14,6 +14,8 @@ const h = vi.hoisted(() => ({
   podeConcessao: vi.fn(),
   furo: null as Record<string, unknown> | null,
   dado: vi.fn(),
+  podeReabrir: vi.fn(),
+  reaberturas: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -28,6 +30,7 @@ vi.mock("@/lib/auth", () => ({
   podeAdministrar: () => false,
   getActiveObraId: () => h.cookieObra(),
   podeEscreverConcessao: (p: string) => h.podeConcessao(p),
+  podeReabrirTestemunho: (p: string) => h.podeReabrir(p),
 }));
 vi.mock("@/lib/supabase-server", () => ({
   createServerClient: async () => ({
@@ -57,8 +60,10 @@ vi.mock("@/app/(operacao)/sondagens/testemunho_actions", () => ({
   marcarExtraidoAction: vi.fn(),
   registrarFechamentoAction: vi.fn(),
   salvarProducaoAction: vi.fn(),
+  reabrirTestemunhoAction: vi.fn(),
 }));
 vi.mock("@/lib/testemunho/dados", () => ({ lerDadoTestemunho: (id: string) => h.dado(id) }));
+vi.mock("@/lib/testemunho/reabertura", () => ({ listarReaberturas: (id: string) => h.reaberturas(id) }));
 vi.mock("@/app/(operacao)/sondagens/exportar", () => ({ ERRO_PNG: "x", exportarPng: vi.fn(), exportarSvg: vi.fn() }));
 vi.mock("../[id]/PerfilExportavel", () => ({ PerfilExportavel: () => null }));
 // O painel de edição real esconde o botão para o leitor (FormPanel); o dublê faz o mesmo pelo contexto.
@@ -107,6 +112,8 @@ beforeEach(() => {
   h.podeConcessao.mockResolvedValue(true);
   h.furo = null;
   h.dado.mockResolvedValue({ ok: true, dado: null });
+  h.podeReabrir.mockResolvedValue(false);
+  h.reaberturas.mockResolvedValue({ ok: true, linhas: [] });
   Object.defineProperty(document, "referrer", { value: "", configurable: true });
 });
 
@@ -138,6 +145,33 @@ describe("página do testemunho: extração", () => {
     render(await abrir());
     expect(screen.getByRole("button", { name: /marcar como extraído/i })).toBeDisabled();
     expect(screen.queryByRole("button", { name: /enviar foto/i })).toBeNull();
+  });
+});
+
+describe("página do testemunho: reabrir (0232)", () => {
+  const EXTRAIDO = { extraidoEm: "2026-12-24T17:30:00+00:00", extraidoLocal: "2026-12-24T14:30", tapadoEm: null, tapadoLocal: null, tapamentoMaterial: null, dataCamada: null, cargaNotaFiscal: null, tracoDosagem: null };
+
+  it("pergunta a permissão pela concessão do furo e mostra o botão a quem pode; outro tipo de furo nem pergunta", async () => {
+    h.furo = { ...FURO, tipo: "testemunho", codigo: "CP-0001" };
+    h.dado.mockResolvedValue({ ok: true, dado: EXTRAIDO });
+    h.podeReabrir.mockResolvedValue(true);
+    const { unmount } = render(await abrir());
+    expect(h.podeReabrir).toHaveBeenCalledWith("p-furo");
+    expect(h.reaberturas).toHaveBeenCalledWith("s1");
+    expect(screen.getByRole("button", { name: /^reabrir testemunho$/i })).toBeEnabled();
+    unmount();
+
+    h.podeReabrir.mockClear();
+    h.furo = null;
+    render(await abrir());
+    expect(h.podeReabrir).not.toHaveBeenCalled();
+  });
+
+  it("quem não pode reabrir não vê o botão, mesmo com o testemunho extraído", async () => {
+    h.furo = { ...FURO, tipo: "testemunho", codigo: "CP-0001" };
+    h.dado.mockResolvedValue({ ok: true, dado: EXTRAIDO });
+    render(await abrir());
+    expect(screen.queryByRole("button", { name: /reabrir testemunho/i })).toBeNull();
   });
 });
 

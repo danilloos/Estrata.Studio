@@ -5,11 +5,16 @@
  *   - a profundidade em série (relógio virtual final / 200 ms): quantas esperas uma depois da outra.
  * O `cache()` do React (por pedido) é imitado por uma memória apagada a cada pedido, porque fora de uma tela do
  * servidor o React não guarda nada.
+ *
+ * A segunda parte mede o pedido inteiro: o layout `(operacao)` e depois a página (o Next só desenha a página depois
+ * que o layout termina), com a mesma memória de pedido, e confere que cada decisão de acesso e cada redirecionamento
+ * do layout e da página continua igual (sem cookie, sem obra, laboratório, sem relatórios, erro no banco).
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 const OBRA = "11111111-1111-4111-8111-111111111111";
 const USER = "22222222-2222-4222-8222-222222222222";
+const PROJETO = "33333333-3333-4333-8333-333333333333";
 const ATRASO_MS = 200;
 
 const h = vi.hoisted(() => ({
@@ -19,6 +24,12 @@ const h = vi.hoisted(() => ({
   fichaStatus: "rascunho",
   fichaNula: false,
   podeVerFichas: true,
+  semCookie: false,
+  caminho: "/fichas/f1" as string | null,
+  /** Nome da RPC que responde com erro (erro nega). */
+  rpcComErro: null as string | null,
+  temObra: true,
+  verRelatorios: true,
 }));
 
 vi.mock("react", async (original) => {
@@ -36,7 +47,8 @@ vi.mock("react", async (original) => {
 });
 
 vi.mock("next/headers", () => ({
-  cookies: async () => ({ get: (n: string) => (n === "pavicycle_obra_id" ? { value: OBRA } : undefined) }),
+  cookies: async () => ({ get: (n: string) => (n === "pavicycle_obra_id" && !h.semCookie ? { value: OBRA } : undefined) }),
+  headers: async () => ({ get: (n: string) => (n === "x-pathname" ? h.caminho : null) }),
 }));
 vi.mock("next/navigation", () => ({
   notFound: () => {
@@ -52,6 +64,10 @@ vi.mock("../grade/GradeFichaPanel", () => ({ GradeFichaPanel: () => null }));
 vi.mock("../FichaDetalhe", () => ({ FichaDetalhe: () => null }));
 vi.mock("../HistoricoDecisoes", () => ({ HistoricoDecisoes: () => null }));
 vi.mock("../EquipamentosLaboratorio", () => ({ EquipamentosLaboratorio: () => null }));
+vi.mock("@/components/shell/Shell", () => ({ Shell: () => null }));
+vi.mock("@/components/shell/GuardaRotaLaboratorio", () => ({ GuardaRotaLaboratorio: () => null }));
+vi.mock("@/components/shell/PodeEscreverLaboratorio", () => ({ PodeEscreverLaboratorio: () => null }));
+vi.mock("@/components/ui/ConnectivityPortal", () => ({ ConnectivityPortal: () => null }));
 
 function fichaLinha() {
   return {
@@ -70,8 +86,9 @@ function rpcResposta(nome: string): unknown {
   const lab = h.papel === "laboratorio";
   switch (nome) {
     case "eh_so_laboratorio": return lab;
-    case "user_has_obra": return !lab;
-    case "pode_ver_relatorios": return !lab;
+    case "user_has_obra": return !lab && h.temObra;
+    case "pode_ver_relatorios": return !lab && h.verRelatorios;
+    case "usuario_aceitou_politica_vigente": return true;
     case "pode_ver_fichas": return h.podeVerFichas;
     case "pode_preencher_ficha": return true;
     case "pode_escrever_obra": return !lab;
@@ -94,7 +111,12 @@ function tabelaResposta(tabela: string, colunas: string): unknown {
     case "ficha_decisao": return [{ id: "d", de_status: "rascunho", para_status: "em_coleta", justificativa: null, feito_por: USER, origem: "app", feito_em: "2031-08-01" }];
     case "ficha_emissao": return [{ id: "m", ficha_status: "rascunho", ficha_versao: 1, emitido_por: USER, emitido_em: "2031-08-01" }];
     case "ficha_en_saio_versao": return [{ id: "v", versao: 1, atributos: {}, resultado_bruto: {}, resultado_calc: null, alterado_por: USER, alterado_em: "2031-08-01", motivo: null }];
-    case "app_user": return [{ id: USER, nome: "Fulano" }];
+    case "app_user": return [{ id: USER, nome: "Fulano", is_tenant_admin: false }];
+    case "projeto_membership": return [{ projeto_id: PROJETO, role: "gestor" }];
+    case "obra":
+      return [{ id: OBRA, nome: "Obra Exemplo", codigo: "OE", projeto_id: PROJETO, projeto: { nome: "Concessão Exemplo", codigo: "CE" } }];
+    case "obra_faixa": return [{ obra_id: OBRA, ordem: 1, rodovia: "BR-000", km_inicial: 1, km_final: 2, projeto_id: PROJETO }];
+    case "tenant": return [{ id: "t1", nome: "Cliente Exemplo", logo_url: null, cor_acento: null }];
     default: return [];
   }
 }
@@ -133,6 +155,7 @@ const cliente = {
   from: (tabela: string) => construtor(tabela),
   rpc: (nome: string) => {
     h.idas.push(`rpc:${nome}`);
+    if (h.rpcComErro === nome) return espera({ data: null, error: { message: "falhou", code: "XX000" } });
     return espera({ data: rpcResposta(nome), error: null });
   },
   auth: { getUser: async () => ({ data: { user: { id: USER, email: "u@exemplo.com.br" } }, error: null }) },
@@ -140,6 +163,7 @@ const cliente = {
 vi.mock("@/lib/supabase-server", () => ({ createServerClient: async () => cliente }));
 
 import FichaDetalhePage from "../page";
+import OperacaoLayout from "../../../layout";
 
 async function abrir(): Promise<{ arvore: unknown; idas: string[]; profundidade: number }> {
   h.memorias.forEach((m) => m.clear());
@@ -168,6 +192,11 @@ beforeEach(() => {
   h.fichaStatus = "rascunho";
   h.fichaNula = false;
   h.podeVerFichas = true;
+  h.semCookie = false;
+  h.caminho = "/fichas/f1";
+  h.rpcComErro = null;
+  h.temObra = true;
+  h.verRelatorios = true;
 });
 afterEach(() => vi.useRealTimers());
 
@@ -214,5 +243,114 @@ describe("página da ficha — idas ao banco", () => {
     await expect(abrir()).rejects.toThrow("NOT_FOUND");
     h.papel = "laboratorio";
     await expect(abrir()).rejects.toThrow("NOT_FOUND");
+  });
+});
+
+/** Roda uma etapa do pedido com o relógio virtual: devolve o resultado e quantas esperas de 200 ms ela levou. */
+async function etapa<T>(fn: () => Promise<T>): Promise<{ v: T; serie: number }> {
+  const inicio = Date.now();
+  const r = fn().then(
+    (v) => ({ ok: true as const, v }),
+    (e: unknown) => ({ ok: false as const, e })
+  );
+  await vi.runAllTimersAsync();
+  const fim = await r;
+  if (!fim.ok) throw fim.e;
+  return { v: fim.v, serie: Math.round((Date.now() - inicio) / ATRASO_MS) };
+}
+
+/** O pedido inteiro, como o Next o desenha: layout `(operacao)` e, só quando ele termina, a página. */
+async function abrirPedido() {
+  h.memorias.forEach((m) => m.clear());
+  h.idas.length = 0;
+  const layout = await etapa(() => OperacaoLayout({ children: null }));
+  const idasDoLayout = [...h.idas];
+  const pagina = await etapa(() => FichaDetalhePage({ params: Promise.resolve({ id: "f1" }) }));
+  return { arvore: pagina.v, idas: [...h.idas], idasDoLayout, serieLayout: layout.serie, serie: layout.serie + pagina.serie };
+}
+
+describe("pedido inteiro (layout + página) — idas ao banco", () => {
+  it("operador (FE20): profundidade em série do layout e do pedido", async () => {
+    const r = await abrirPedido();
+    console.info(`[pedido operador] idas=${r.idas.length} layout=${r.serieLayout} serie=${r.serie}\n${r.idas.join("\n")}`);
+    const p = propsDoPainel(r.arvore);
+    expect(p.soLaboratorio).toBe(false);
+    expect(p.podeValidar).toBe(true);
+    expect(r.serieLayout).toBeLessThanOrEqual(3); // antes: 5
+    expect(r.serie).toBeLessThanOrEqual(6); // antes: 10
+  });
+
+  it("a pergunta de relatórios sai junto com as do layout e a página a acha pronta (uma ida só)", async () => {
+    const r = await abrirPedido();
+    expect(r.idasDoLayout).toContain("rpc:pode_ver_relatorios");
+    expect(r.idas.filter((i) => i === "rpc:pode_ver_relatorios")).toHaveLength(1);
+    expect(r.idas.filter((i) => i === "rpc:user_has_obra")).toHaveLength(1);
+    expect(r.idas.filter((i) => i === "rpc:eh_so_laboratorio")).toHaveLength(1);
+    expect(r.idas.filter((i) => i === "from:usina_obra")).toHaveLength(1);
+  });
+
+  it("laboratório (FE20): profundidade em série do pedido", async () => {
+    h.papel = "laboratorio";
+    h.semCookie = true;
+    const r = await abrirPedido();
+    console.info(`[pedido laboratorio] idas=${r.idas.length} layout=${r.serieLayout} serie=${r.serie}`);
+    expect(propsDoPainel(r.arvore).soLaboratorio).toBe(true);
+    expect(r.serieLayout).toBeLessThanOrEqual(3); // antes: 4 (o piso é a leitura das obras: 2 idas em série)
+    expect(r.serie).toBeLessThanOrEqual(7); // antes: 8
+    expect(r.idasDoLayout).not.toContain("rpc:pode_ver_relatorios"); // sem cookie de obra, nada a aquecer
+  });
+
+  it("fora da tela de uma ficha o layout não pergunta relatórios (só a página pergunta, se for o caso)", async () => {
+    h.caminho = "/fichas/nova";
+    const r = await abrirPedido();
+    expect(r.idasDoLayout).not.toContain("rpc:pode_ver_relatorios");
+  });
+});
+
+describe("pedido inteiro — decisões de acesso e redirecionamentos continuam iguais", () => {
+  it("sem cookie de obra: layout manda para /obras", async () => {
+    h.semCookie = true;
+    await expect(abrirPedido()).rejects.toThrow("REDIRECT /obras");
+  });
+
+  it("cookie de obra que o usuário não tem: layout manda para /obras", async () => {
+    h.temObra = false;
+    await expect(abrirPedido()).rejects.toThrow("REDIRECT /obras");
+  });
+
+  it("erro na RPC user_has_obra nega: /obras", async () => {
+    h.rpcComErro = "user_has_obra";
+    await expect(abrirPedido()).rejects.toThrow("REDIRECT /obras");
+  });
+
+  it("sem 'ver relatórios': o layout passa e a página manda para /home com o aviso", async () => {
+    h.verRelatorios = false;
+    await expect(abrirPedido()).rejects.toThrow(/^REDIRECT \/home\?aviso=/);
+  });
+
+  it("erro na RPC pode_ver_relatorios nega (a RPC existe, o erro não é de função ausente): /home com o aviso", async () => {
+    h.rpcComErro = "pode_ver_relatorios";
+    await expect(abrirPedido()).rejects.toThrow(/^REDIRECT \/home\?aviso=/);
+  });
+
+  it("obra sem acesso vale antes de relatórios: /obras, não /home", async () => {
+    h.temObra = false;
+    h.verRelatorios = false;
+    await expect(abrirPedido()).rejects.toThrow("REDIRECT /obras");
+  });
+
+  it("laboratório sem obra no cookie entra em /fichas/<id>; fora das telas de ficha volta para /fichas", async () => {
+    h.papel = "laboratorio";
+    h.semCookie = true;
+    await expect(abrirPedido()).resolves.toBeDefined();
+    h.caminho = "/home";
+    await expect(abrirPedido()).rejects.toThrow("REDIRECT /fichas");
+  });
+
+  it("erro em eh_so_laboratorio nega: cai no caminho dos outros papéis (obra do cookie)", async () => {
+    h.papel = "laboratorio";
+    h.rpcComErro = "eh_so_laboratorio";
+    h.semCookie = true;
+    await expect(abrirPedido()).rejects.toThrow("REDIRECT /obras");
   });
 });

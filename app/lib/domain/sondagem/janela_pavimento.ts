@@ -220,7 +220,7 @@ export function espessuraTotalCm(camadas: readonly CamadaEspessura[]): number {
   return Math.round(total * 100) / 100;
 }
 
-/** Código de uma camada do testemunho: `CP-0001` + `-A`. */
+/** Código de uma camada do testemunho: `CPA-0001` + `-A` (as antigas `CP-0001-A` seguem válidas). */
 export function codigoCamadaTestemunho(codigo: string, sufixo: string | null | undefined): string {
   return sufixo ? `${codigo}-${sufixo}` : codigo;
 }
