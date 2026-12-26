@@ -51,6 +51,8 @@ const MSG_CAMADA_EM_REMESSA = "Esta camada já está numa remessa e não pode se
 const PREFIXOS_REGRA_DO_BANCO = [
   "Para conferir faltam: ",
   "O código do testemunho é gerado pelo sistema",
+  // 0231: código reservado que já foi usado ou foi anulado (gatilho de cadastro do testemunho).
+  "Este código de testemunho ",
   "Não há código de testemunho livre",
   "O testemunho já usa todas as letras",
   "A letra da peça do testemunho não muda",

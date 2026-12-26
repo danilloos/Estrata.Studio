@@ -56,6 +56,17 @@ const EQUIVALENTE: Record<string, Record<string, { funcao: string; motivo: strin
         "decisão do dono (0189): apontador e fiscal da usina anexam foto só nas aplicações que registraram; a função inclui quem escreve na obra e nega o leitor",
     },
   },
+  // 0231 (DECISÃO-365): a reserva é por concessão (não pela obra ativa) e a anulação é só do gestor e do administrador.
+  "sondagens/testemunho/etiquetas/actions.ts": {
+    reservarCodigosAction: {
+      funcao: "podeEscreverConcessao",
+      motivo: "0231: reserva de código é por concessão (operador, gestor, administrador); a função nega o leitor, o laboratório, o fiscal e o apontador",
+    },
+    anularCodigoAction: {
+      funcao: "podeAnularCodigoTestemunho",
+      motivo: "0231: anular código reservado é só do gestor e do administrador; `podeEscrever` deixaria o operador passar",
+    },
+  },
   // 0227 (DECISÃO-371): o laboratório preenche a ficha, mas não escreve na obra. `podePreencherFicha` inclui quem
   // escreve e nega o leitor; `podeEscrever` barraria o laboratório. O banco guarda igual (política da 0227).
   "fichas/actions.ts": {

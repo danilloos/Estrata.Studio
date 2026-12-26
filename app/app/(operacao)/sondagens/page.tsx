@@ -84,6 +84,9 @@ export default async function SondagensPage(props: { searchParams: Promise<Param
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Link href="/sondagens/testemunho/etiquetas" className="btn btn-outline btn-sm">
+            Etiquetas de testemunho
+          </Link>
           <SoEscrita>
           <Link href="/sondagens/importar" className="btn btn-outline btn-sm">
             Importar planilha

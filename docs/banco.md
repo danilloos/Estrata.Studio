@@ -382,9 +382,24 @@ Cancelar NC passa a exigir uma segunda pessoa; a NC automática ganha responsáv
 
 Casos C1388 a C1402 na suíte de acesso (total 1247) e `db/tests/nc_segunda_entrega_test.sh` (banco descartável: aplica a `0230` sobre NC canceladas antigas e testa decisões simultâneas).
 
+## Reserva de códigos de testemunho (`0231`)
+
+O escritório reserva um bloco de códigos (`CP-0001`, `CP-0002`...), imprime as etiquetas e leva para o campo; depois cadastra o testemunho escolhendo o código reservado. Exige aplicar no banco. O cabeçalho da migration tem as regras; só a tela de cadastro ainda falta.
+
+- **Tabela `testemunho_codigo_reserva`.** Um código por linha, `numero` e `codigo` únicos por concessão, `lote_id` igual para os códigos de uma mesma chamada. Usa o contador `testemunho_contador` da `0225`: um contador por concessão, que nunca volta. O usuário só lê (concessões a que tem acesso; laboratório não lê); escrever é só pelas funções abaixo. Trilha em `auditoria`. Gatilho de guarda: identidade imutável; reserva usada ou anulada não muda; apagar só em cascata (apagar a concessão).
+- **`testemunho_reservar_codigos(concessão, quantidade)`.** Quem escreve na concessão (`pode_escrever_projeto`: dono, administrador, gestor, operador). De 1 a 50 por chamada. Cada código avança o contador uma vez, com a linha do contador travada: duas reservas ao mesmo tempo não repetem nem pulam número. Número que já virou código de testemunho cadastrado é pulado.
+- **`testemunho_anular_codigo(reserva, motivo)`.** Só gestor, administrador ou dono (`pode_anular_codigo_testemunho`). Motivo obrigatório, até 500 caracteres. Reserva usada ou já anulada é recusada. Anulado nunca é reaproveitado e o contador não recua.
+- **Lista de "sem uso há mais de 30 dias".** Não é objeto do banco: é consulta do aplicativo (reservado, sem testemunho ligado, não anulado, mais de 30 dias).
+- **Consumo do código reservado (no próprio banco).** O gatilho `fn_sondagem_testemunho_codigo` (da `0225`, trocado na `0231`) olha, ao cadastrar testemunho (ou trocar o tipo para testemunho), se o código que veio é de uma reserva da mesma concessão. Reserva livre: trava a linha (`for update`), mantém o código e não anda o contador. Reserva usada ou anulada: recusa (23514, "Este código de testemunho já foi usado por outro testemunho." / "Este código de testemunho foi anulado e não pode ser usado."). Sem reserva com esse código: tudo como antes (o código que veio é ignorado e o contador gera outro). Um gatilho DEPOIS (`fn_sondagem_testemunho_reserva_usar`) marca `sondagem_id` e `usado_em` na mesma transação (a chave estrangeira precisa da linha já gravada). Cadastro desfeito deixa a reserva livre. Limites: o gatilho de guarda aceita livre para usada por qualquer sondagem da concessão, sem checar tipo nem código (quem tem a conexão do dono do banco pode marcar à mão); reserva usada por testemunho excluído de forma lógica continua usada.
+- **Outro tipo não toma código reservado.** A mesma função recusa (23514, "Este código de testemunho está reservado para uma etiqueta. Use outro código.") investigação de outro tipo cujo código seja de uma reserva da concessão (livre, usada ou anulada) que não seja da própria sondagem. No UPDATE só confere quando código, tipo ou concessão mudaram, para não travar a edição de registro antigo. A troca de tipo para testemunho leva o código reservado no mesmo comando.
+- **Anular não revela reserva alheia.** `testemunho_anular_codigo` lê a concessão sem trava, confere quem pergunta, só então trava a linha e relê. Uuid que não existe, reserva de outro cliente e reserva vista por laboratório dão P0002; membro da concessão sem papel de gestor dá 42501.
+- **Ainda não existe** a tela de cadastro de testemunho que ofereça os códigos reservados; só o banco já consome o código.
+
+Casos C1403 a C1422 na suíte de acesso (total 1267) e `db/tests/testemunho_reserva_concorrencia_test.sh` (banco descartável: várias sessões reservando e cadastrando ao mesmo tempo; também prova que 8 cadastros simultâneos com o mesmo código reservado deixam passar só um).
+
 ## Suíte de acesso (RLS)
 
-`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1247 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
+`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1267 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
 
 Em Windows e macOS (Docker Desktop):
 

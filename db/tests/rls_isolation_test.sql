@@ -30832,6 +30832,459 @@ begin
 end $$;
 
 -- ----------------------------------------------------------------------------
+-- 0231 — reserva de códigos de testemunho (etiqueta impressa antes do campo). Casos C1403 em diante.
+-- Concessão A1 (a10): operador a0300, gestor a0401, administrador a0100, leitor a0503, fiscal a0501, apontador a0502,
+-- laboratório a0226. Cliente B: administrador b0200.
+-- ----------------------------------------------------------------------------
+reset role;
+set request.jwt.claims to '{}';
+
+-- Roda um comando como o usuário (papel authenticated + claims) e devolve 'ok' ou o SQLSTATE; volta ao dono no fim.
+create function pg_temp.rs_try(p_user text, p_tenant text, p_sql text) returns text language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', case when p_user is null then '{}' else
+    format('{"role":"authenticated","aud":"authenticated","sub":"%s","app_metadata":{"tenant_id":"%s"}}', p_user, p_tenant) end, true);
+  set local role authenticated;
+  execute p_sql;
+  reset role; perform set_config('request.jwt.claims', '{}', true);
+  return 'ok';
+exception when others then
+  reset role; perform set_config('request.jwt.claims', '{}', true);
+  return sqlstate;
+end $$;
+-- Igual, mas devolve o texto do primeiro valor da consulta (ou 'E:' || SQLSTATE).
+create function pg_temp.rs_val(p_user text, p_tenant text, p_sql text) returns text language plpgsql as $$
+declare v text;
+begin
+  perform set_config('request.jwt.claims', case when p_user is null then '{}' else
+    format('{"role":"authenticated","aud":"authenticated","sub":"%s","app_metadata":{"tenant_id":"%s"}}', p_user, p_tenant) end, true);
+  set local role authenticated;
+  execute p_sql into v;
+  reset role; perform set_config('request.jwt.claims', '{}', true);
+  return v;
+exception when others then
+  reset role; perform set_config('request.jwt.claims', '{}', true);
+  return 'E:' || sqlstate;
+end $$;
+create function pg_temp.rs_cod(p_n int) returns text language sql as $$
+  select 'CP-' || case when p_n > 9999 then p_n::text else lpad(p_n::text, 4, '0') end $$;
+create function pg_temp.rs_ult() returns int language sql as $$
+  select coalesce((select ultimo from public.testemunho_contador where projeto_id = '00000000-0000-0000-0000-000000000a10'), 0) $$;
+
+-- C1403 — operador, gestor e administrador reservam; os números seguem o contador da concessão sem repetir nem pular, e o testemunho
+-- cadastrado depois continua dali; cada chamada é um lote (mesmo lote_id) e grava quem reservou.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; p constant text := '00000000-0000-0000-0000-000000000a10';
+  op constant text := '00000000-0000-0000-0000-0000000a0300'; ge constant text := '00000000-0000-0000-0000-0000000a0401'; ad constant text := '00000000-0000-0000-0000-0000000a0100';
+  u int := pg_temp.rs_ult(); r1 text; r2 text; r3 text; v_prox text; v_lotes int; v_por text; v_sem_uso int;
+begin
+  r1 := pg_temp.rs_val(op, a, format('select string_agg(codigo, '' '' order by numero) from public.testemunho_reservar_codigos(%L, 3)', p));
+  r2 := pg_temp.rs_val(ge, a, format('select string_agg(codigo, '' '' order by numero) from public.testemunho_reservar_codigos(%L, 2)', p));
+  r3 := pg_temp.rs_val(ad, a, format('select string_agg(codigo, '' '' order by numero) from public.testemunho_reservar_codigos(%L, 1)', p));
+  perform pg_temp.tp_sond(80, 'testemunho');
+  select codigo into v_prox from public.sondagem where id = pg_temp.tp_id(80);
+  select count(distinct lote_id), string_agg(distinct reservado_por::text, ',' order by reservado_por::text), count(*) filter (where sondagem_id is null and anulado_em is null)
+    into v_lotes, v_por, v_sem_uso
+    from public.testemunho_codigo_reserva where projeto_id = p::uuid and numero > u;
+  perform pg_temp.tp_res('C1403_reserva_codigos_sequencia_sem_repetir_nem_pular',
+    r1 = pg_temp.rs_cod(u + 1) || ' ' || pg_temp.rs_cod(u + 2) || ' ' || pg_temp.rs_cod(u + 3)
+    and r2 = pg_temp.rs_cod(u + 4) || ' ' || pg_temp.rs_cod(u + 5) and r3 = pg_temp.rs_cod(u + 6)
+    and v_prox = pg_temp.rs_cod(u + 7) and v_lotes = 3 and v_por = ad || ',' || op || ',' || ge and v_sem_uso = 6,
+    format('operador=%s · gestor=%s · admin=%s · cadastro depois=%s · lotes=%s · usados=%s · sem uso=%s', r1, r2, r3, v_prox, v_lotes, v_por, v_sem_uso));
+exception when others then perform pg_temp.tp_res('C1403_reserva_codigos_sequencia_sem_repetir_nem_pular', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1404 — quem não escreve na concessão não reserva (42501): leitor, fiscal da usina, apontador, laboratório, administrador de outro
+-- cliente e quem está sem sessão; a tentativa recusada não gasta número.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; b constant text := '00000000-0000-0000-0000-0000000000b2';
+  p constant text := '00000000-0000-0000-0000-000000000a10'; u0 int := pg_temp.rs_ult(); v text[] := '{}'; x text; r text;
+begin
+  foreach x in array array['0000000a0503', '0000000a0501', '0000000a0502', '0000000a0226'] loop
+    r := pg_temp.rs_try('00000000-0000-0000-0000-' || x, a, format('select * from public.testemunho_reservar_codigos(%L, 1)', p));
+    v := v || (x || '=' || r);
+  end loop;
+  v := v || ('outro_cliente=' || pg_temp.rs_try('00000000-0000-0000-0000-0000000b0200', b, format('select * from public.testemunho_reservar_codigos(%L, 1)', p)));
+  v := v || ('sem_sessao=' || pg_temp.rs_try(null, null, format('select * from public.testemunho_reservar_codigos(%L, 1)', p)));
+  perform pg_temp.tp_res('C1404_reserva_recusada_a_quem_nao_escreve',
+    (select count(*) from unnest(v) y where y like '%=42501') = 6 and pg_temp.rs_ult() = u0, array_to_string(v, ' · ') || ' · contador igual = ' || (pg_temp.rs_ult() = u0)::text);
+exception when others then perform pg_temp.tp_res('C1404_reserva_recusada_a_quem_nao_escreve', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1405 — até 50 por vez: 0, 51, negativo e vazio são recusados (23514) sem gastar número; 1 e 50 passam e o contador anda exatamente isso.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; p constant text := '00000000-0000-0000-0000-000000000a10';
+  op constant text := '00000000-0000-0000-0000-0000000a0300'; u0 int := pg_temp.rs_ult(); v text[] := '{}'; q text; r text; v_ok1 text; v_ok50 text; v_dep int;
+begin
+  foreach q in array array['0', '51', '-3', 'null'] loop
+    v := v || (q || '=' || pg_temp.rs_try(op, a, format('select * from public.testemunho_reservar_codigos(%L, %s)', p, q)));
+  end loop;
+  v_dep := pg_temp.rs_ult();
+  v_ok1 := pg_temp.rs_val(op, a, format('select count(*)::text from public.testemunho_reservar_codigos(%L, 1)', p));
+  v_ok50 := pg_temp.rs_val(op, a, format('select count(*)::text from public.testemunho_reservar_codigos(%L, 50)', p));
+  perform pg_temp.tp_res('C1405_reserva_limite_de_50_por_vez',
+    (select count(*) from unnest(v) y where y like '%=23514') = 4 and v_dep = u0 and v_ok1 = '1' and v_ok50 = '50' and pg_temp.rs_ult() = u0 + 51,
+    array_to_string(v, ' · ') || format(' · 1=%s · 50=%s · contador anda %s', v_ok1, v_ok50, pg_temp.rs_ult() - u0));
+exception when others then perform pg_temp.tp_res('C1405_reserva_limite_de_50_por_vez', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1406 — isolamento: quem é da concessão lê as reservas (leitor também); outro cliente e laboratório leem zero; ninguém grava direto
+-- na tabela (sem privilégio: 42501), nem o administrador; outro cliente não anula reserva alheia.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; b constant text := '00000000-0000-0000-0000-0000000000b2'; p constant text := '00000000-0000-0000-0000-000000000a10';
+  op constant text := '00000000-0000-0000-0000-0000000a0300'; ge constant text := '00000000-0000-0000-0000-0000000a0401'; ad constant text := '00000000-0000-0000-0000-0000000a0100';
+  v_total int; v_op text; v_leitor text; v_b text; v_lab text; v_ins text; v_upd text; v_del text; v_alheio text; v_id uuid;
+begin
+  select count(*) into v_total from public.testemunho_codigo_reserva where projeto_id = p::uuid;
+  select id into v_id from public.testemunho_codigo_reserva where projeto_id = p::uuid and sondagem_id is null and anulado_em is null order by numero limit 1;
+  v_op := pg_temp.rs_val(op, a, 'select count(*)::text from public.testemunho_codigo_reserva');
+  v_leitor := pg_temp.rs_val('00000000-0000-0000-0000-0000000a0503', a, 'select count(*)::text from public.testemunho_codigo_reserva');
+  v_b := pg_temp.rs_val('00000000-0000-0000-0000-0000000b0200', b, 'select count(*)::text from public.testemunho_codigo_reserva');
+  v_lab := pg_temp.rs_val('00000000-0000-0000-0000-0000000a0226', a, 'select count(*)::text from public.testemunho_codigo_reserva');
+  v_ins := pg_temp.rs_try(ad, a, format('insert into public.testemunho_codigo_reserva (tenant_id, projeto_id, numero, codigo, lote_id) values (%L, %L, 99999, ''CP-99999'', gen_random_uuid())', a, p));
+  v_upd := pg_temp.rs_try(ge, a, format('update public.testemunho_codigo_reserva set anulado_em = now(), anulado_motivo = ''x'' where id = %L', v_id));
+  v_del := pg_temp.rs_try(ad, a, format('delete from public.testemunho_codigo_reserva where id = %L', v_id));
+  v_alheio := pg_temp.rs_try('00000000-0000-0000-0000-0000000b0200', b, format('select public.testemunho_anular_codigo(%L, ''intruso'')', v_id));
+  perform pg_temp.tp_res('C1406_reserva_isolamento_e_sem_escrita_direta',
+    v_op = v_total::text and v_leitor = v_total::text and v_b = '0' and v_lab = '0' and v_ins = '42501' and v_upd = '42501' and v_del = '42501' and v_alheio = 'P0002'
+    and (select anulado_em from public.testemunho_codigo_reserva where id = v_id) is null,
+    format('total=%s operador=%s leitor=%s outro cliente=%s laboratório=%s · inserir=%s atualizar=%s apagar=%s · anular de outro cliente=%s', v_total, v_op, v_leitor, v_b, v_lab, v_ins, v_upd, v_del, v_alheio));
+exception when others then perform pg_temp.tp_res('C1406_reserva_isolamento_e_sem_escrita_direta', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1407 — anular: gestor e administrador anulam com motivo (grava quem, quando e por quê); operador não (42501); motivo vazio ou longo
+-- demais, reserva já anulada ou já usada: 23514; reserva que não existe: P0002. Código anulado não volta: a próxima reserva passa dele.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; p constant text := '00000000-0000-0000-0000-000000000a10';
+  op constant text := '00000000-0000-0000-0000-0000000a0300'; ge constant text := '00000000-0000-0000-0000-0000000a0401'; ad constant text := '00000000-0000-0000-0000-0000000a0100';
+  v_ids uuid[]; v_op text; v_ge text; v_ad text; v_vazio text; v_longo text; v_dup text; v_usado text; v_inex text; v_max_antes int; v_prox int; v_gravado text;
+begin
+  select array_agg(id order by numero) into v_ids from (select id, numero from public.testemunho_codigo_reserva
+    where projeto_id = p::uuid and sondagem_id is null and anulado_em is null order by numero limit 6) s;
+  v_op := pg_temp.rs_try(op, a, format('select public.testemunho_anular_codigo(%L, ''não precisa'')', v_ids[1]));
+  v_vazio := pg_temp.rs_try(ge, a, format('select public.testemunho_anular_codigo(%L, ''   '')', v_ids[1]));
+  v_longo := pg_temp.rs_try(ge, a, format('select public.testemunho_anular_codigo(%L, %L)', v_ids[1], repeat('x', 501)));
+  v_ge := pg_temp.rs_try(ge, a, format('select public.testemunho_anular_codigo(%L, ''peça não usada em campo'')', v_ids[1]));
+  v_ad := pg_temp.rs_try(ad, a, format('select public.testemunho_anular_codigo(%L, ''lote impresso com erro'')', v_ids[2]));
+  v_dup := pg_temp.rs_try(ge, a, format('select public.testemunho_anular_codigo(%L, ''de novo'')', v_ids[1]));
+  update public.testemunho_codigo_reserva set sondagem_id = pg_temp.tp_id(80), usado_em = now() where id = v_ids[3];
+  v_usado := pg_temp.rs_try(ge, a, format('select public.testemunho_anular_codigo(%L, ''já usado'')', v_ids[3]));
+  v_inex := pg_temp.rs_try(ge, a, format('select public.testemunho_anular_codigo(%L, ''nada'')', gen_random_uuid()));
+  select concat_ws('|', anulado_motivo, anulado_por::text, (anulado_em is not null)::text) into v_gravado from public.testemunho_codigo_reserva where id = v_ids[1];
+  select max(numero) into v_max_antes from public.testemunho_codigo_reserva where projeto_id = p::uuid;
+  v_prox := (pg_temp.rs_val(op, a, format('select numero::text from public.testemunho_reservar_codigos(%L, 1)', p)))::int;
+  perform pg_temp.tp_res('C1407_reserva_anular_gestor_com_motivo_e_nunca_volta',
+    v_op = '42501' and v_vazio = '23514' and v_longo = '23514' and v_ge = 'ok' and v_ad = 'ok' and v_dup = '23514' and v_usado = '23514' and v_inex = 'P0002'
+    and v_gravado = 'peça não usada em campo|' || ge || '|true' and v_prox = v_max_antes + 1
+    and (select count(*) from public.testemunho_codigo_reserva where id = any (v_ids[1:2]) and anulado_em is not null) = 2,
+    format('operador=%s vazio=%s longo=%s gestor=%s admin=%s repetida=%s usada=%s inexistente=%s · gravado=%s · próximo=%s (maior antes %s)',
+           v_op, v_vazio, v_longo, v_ge, v_ad, v_dup, v_usado, v_inex, v_gravado, v_prox, v_max_antes));
+exception when others then perform pg_temp.tp_res('C1407_reserva_anular_gestor_com_motivo_e_nunca_volta', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1408 — a reserva só anda para frente, até para a conexão do dono: número, código, concessão e data de reserva não mudam; anulação
+-- não se desfaz nem se reescreve; apagar é recusado; marcar usado só com testemunho da mesma concessão; uso e anulação não convivem.
+do $$
+declare
+  p constant text := '00000000-0000-0000-0000-000000000a10'; v_id uuid; v_anul uuid; v_usada uuid; v text[] := '{}'; r text;
+begin
+  select id into v_id from public.testemunho_codigo_reserva where projeto_id = p::uuid and sondagem_id is null and anulado_em is null order by numero limit 1;
+  select id into v_anul from public.testemunho_codigo_reserva where projeto_id = p::uuid and anulado_em is not null order by numero limit 1;
+  select id into v_usada from public.testemunho_codigo_reserva where projeto_id = p::uuid and sondagem_id is not null order by numero limit 1;
+  foreach r in array array['codigo = ''CP-0'' || numero', 'numero = numero + 1000', 'reservado_em = reservado_em - interval ''40 days''', 'lote_id = gen_random_uuid()'] loop
+    v := v || (split_part(r, ' ', 1) || '=' || pg_temp.tp_try(format('update public.testemunho_codigo_reserva set %s where id = %L', r, v_id)));
+  end loop;
+  v := v || ('desfazer_anulacao=' || pg_temp.tp_try(format('update public.testemunho_codigo_reserva set anulado_em = null, anulado_por = null, anulado_motivo = null where id = %L', v_anul)));
+  v := v || ('reescrever_motivo=' || pg_temp.tp_try(format('update public.testemunho_codigo_reserva set anulado_motivo = ''outro'' where id = %L', v_anul)));
+  v := v || ('usar_anulada=' || pg_temp.tp_try(format('update public.testemunho_codigo_reserva set sondagem_id = %L, usado_em = now() where id = %L', pg_temp.tp_id(80), v_anul)));
+  v := v || ('desfazer_uso=' || pg_temp.tp_try(format('update public.testemunho_codigo_reserva set sondagem_id = null, usado_em = null where id = %L', v_usada)));
+  v := v || ('apagar=' || pg_temp.tp_try(format('delete from public.testemunho_codigo_reserva where id = %L', v_id)));
+  v := v || ('anulado_sem_motivo=' || pg_temp.tp_try(format('update public.testemunho_codigo_reserva set anulado_em = now() where id = %L', v_id)));
+  v := v || ('uso_de_outra_concessao=' || pg_temp.tp_try(format('update public.testemunho_codigo_reserva set sondagem_id = %L, usado_em = now() where id = %L', pg_temp.tp_id(3), v_id)));
+  perform pg_temp.tp_res('C1408_reserva_so_anda_para_frente',
+    (select count(*) from unnest(v) y where y like '%=23514') = 10 and (select count(*) from unnest(v) y where y like 'uso_de_outra_concessao=23503') = 1,
+    array_to_string(v, ' · '));
+exception when others then perform pg_temp.tp_res('C1408_reserva_so_anda_para_frente', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1409 — trilha de auditoria: cada código reservado e cada anulação ficam em `auditoria` (entidade testemunho_codigo_reserva), com quem fez.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; p constant text := '00000000-0000-0000-0000-000000000a10';
+  v_ins int; v_tot int; v_upd int; v_quem int;
+begin
+  select count(*) into v_tot from public.testemunho_codigo_reserva where projeto_id = p::uuid;
+  select count(*) filter (where acao = 'INSERT'), count(*) filter (where acao = 'UPDATE' and depois->>'anulado_motivo' = 'peça não usada em campo'),
+         count(*) filter (where acao = 'INSERT' and user_id = '00000000-0000-0000-0000-0000000a0300')
+    into v_ins, v_upd, v_quem
+    from public.auditoria where entidade_tipo = 'testemunho_codigo_reserva' and tenant_id = a::uuid;
+  perform pg_temp.tp_res('C1409_reserva_auditoria_de_reserva_e_anulacao', v_ins >= v_tot and v_upd = 1 and v_quem > 0,
+    format('reservas=%s · linhas de inclusão=%s · anulação auditada=%s · incluídas pelo operador=%s', v_tot, v_ins, v_upd, v_quem));
+exception when others then perform pg_temp.tp_res('C1409_reserva_auditoria_de_reserva_e_anulacao', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1410 — o número que outra sondagem da concessão já usa como código não é dado de novo: a reserva pula e o contador acompanha.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; p constant text := '00000000-0000-0000-0000-000000000a10';
+  op constant text := '00000000-0000-0000-0000-0000000a0300'; u int := pg_temp.rs_ult(); r text;
+begin
+  insert into public.sondagem (id, tenant_id, projeto_id, codigo, tipo, prof_final_m, geom)
+  values (pg_temp.tp_id(81), a::uuid, p::uuid, pg_temp.rs_cod(u + 1), 'spt', 1, ST_SetSRID(ST_MakePoint(-39.0, -9.5), 4326));
+  r := pg_temp.rs_val(op, a, format('select string_agg(codigo, '' '' order by numero) from public.testemunho_reservar_codigos(%L, 2)', p));
+  perform pg_temp.tp_res('C1410_reserva_pula_codigo_ja_usado_por_outra_sondagem',
+    r = pg_temp.rs_cod(u + 2) || ' ' || pg_temp.rs_cod(u + 3) and pg_temp.rs_ult() = u + 3
+    and (select count(*) from public.sondagem where projeto_id = p::uuid and codigo = pg_temp.rs_cod(u + 1) and excluido_em is null) = 1
+    and not exists (select 1 from public.testemunho_codigo_reserva where projeto_id = p::uuid and numero = u + 1),
+    format('reservou %s · contador = %s (esperado %s)', r, pg_temp.rs_ult(), u + 3));
+exception when others then perform pg_temp.tp_res('C1410_reserva_pula_codigo_ja_usado_por_outra_sondagem', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1411 — quem pode anular (função que a tela e a action usam): gestor, administrador do cliente e dono do vínculo sim; operador, leitor,
+-- fiscal, apontador, laboratório e outro cliente não; concessão inexistente não.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; b constant text := '00000000-0000-0000-0000-0000000000b2'; p constant text := '00000000-0000-0000-0000-000000000a10'; v text[] := '{}'; x text;
+begin
+  foreach x in array array['0000000a0401', '0000000a0100', '0000000a0300', '0000000a0503', '0000000a0501', '0000000a0502', '0000000a0226'] loop
+    v := v || (x || '=' || pg_temp.rs_val('00000000-0000-0000-0000-' || x, a, format('select public.pode_anular_codigo_testemunho(%L)::text', p)));
+  end loop;
+  v := v || ('b0200=' || pg_temp.rs_val('00000000-0000-0000-0000-0000000b0200', b, format('select public.pode_anular_codigo_testemunho(%L)::text', p)));
+  v := v || ('inexistente=' || pg_temp.rs_val('00000000-0000-0000-0000-0000000a0100', a, format('select public.pode_anular_codigo_testemunho(%L)::text', gen_random_uuid())));
+  perform pg_temp.tp_res('C1411_pode_anular_codigo_so_gestor_e_administrador',
+    (select count(*) from unnest(v) y where y like '%=true') = 2 and (select count(*) from unnest(v) y where y like '%=false') = 7, array_to_string(v, ' · '));
+exception when others then perform pg_temp.tp_res('C1411_pode_anular_codigo_so_gestor_e_administrador', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- ----------------------------------------------------------------------------
+-- 0231 (parte 2) — cadastro do testemunho consome o código reservado. Casos C1412 em diante.
+-- ----------------------------------------------------------------------------
+-- Cadastra uma sondagem pelo dono do banco (o gatilho de código roda igual) e devolve o que ficou gravado.
+create function pg_temp.rs_sond(p_n int, p_codigo text, p_tipo text default 'testemunho', p_proj uuid default '00000000-0000-0000-0000-000000000a10') returns uuid language plpgsql as $$
+begin
+  insert into public.sondagem (id, tenant_id, projeto_id, codigo, tipo, prof_final_m, geom)
+  values (pg_temp.tp_id(p_n), '00000000-0000-0000-0000-0000000000a1', p_proj, p_codigo, p_tipo, 1.00, ST_SetSRID(ST_MakePoint(-39.0, -9.5), 4326));
+  return pg_temp.tp_id(p_n);
+end $$;
+create function pg_temp.rs_msg(p_sql text) returns text language plpgsql as $$
+begin execute p_sql; return 'ok'; exception when others then return sqlstate || ':' || sqlerrm; end $$;
+
+-- C1412 — testemunho cadastrado com código de reserva livre da mesma concessão: mantém o código, marca a reserva como usada
+-- (sondagem e hora) e o contador NÃO anda; as outras reservas seguem livres.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; p constant text := '00000000-0000-0000-0000-000000000a10';
+  op constant text := '00000000-0000-0000-0000-0000000a0300'; r text; v_c1 text; v_c2 text; u int; v_cod text; v_uso text; v_livre text;
+begin
+  r := pg_temp.rs_val(op, a, format('select string_agg(codigo, '' '' order by numero) from public.testemunho_reservar_codigos(%L, 2)', p));
+  v_c1 := split_part(r, ' ', 1); v_c2 := split_part(r, ' ', 2); u := pg_temp.rs_ult();
+  perform pg_temp.rs_sond(82, v_c2);
+  select codigo into v_cod from public.sondagem where id = pg_temp.tp_id(82);
+  select (sondagem_id = pg_temp.tp_id(82) and usado_em is not null)::text into v_uso from public.testemunho_codigo_reserva where projeto_id = p::uuid and codigo = v_c2;
+  select (sondagem_id is null and usado_em is null)::text into v_livre from public.testemunho_codigo_reserva where projeto_id = p::uuid and codigo = v_c1;
+  perform pg_temp.tp_res('C1412_cadastro_usa_reserva_livre_e_contador_nao_anda',
+    v_cod = v_c2 and v_uso = 'true' and v_livre = 'true' and pg_temp.rs_ult() = u,
+    format('reservou %s · código gravado=%s · reserva marcada=%s · outra livre=%s · contador %s -> %s', r, v_cod, v_uso, v_livre, u, pg_temp.rs_ult()));
+exception when others then perform pg_temp.tp_res('C1412_cadastro_usa_reserva_livre_e_contador_nao_anda', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1413 — reserva já usada: outro testemunho com o mesmo código é recusado (23514, frase "já foi usado") e nada muda.
+do $$
+declare
+  v_cod text; v_r text; v_antes int; v_depois int;
+begin
+  select codigo into v_cod from public.sondagem where id = pg_temp.tp_id(82);
+  select count(*) into v_antes from public.sondagem where projeto_id = '00000000-0000-0000-0000-000000000a10';
+  v_r := pg_temp.rs_msg(format('select pg_temp.rs_sond(83, %L)', v_cod));
+  select count(*) into v_depois from public.sondagem where projeto_id = '00000000-0000-0000-0000-000000000a10';
+  perform pg_temp.tp_res('C1413_cadastro_com_reserva_usada_recusado',
+    v_r like '23514:Este código de testemunho já foi usado%' and v_antes = v_depois
+    and (select sondagem_id from public.testemunho_codigo_reserva where codigo = v_cod and projeto_id = '00000000-0000-0000-0000-000000000a10') = pg_temp.tp_id(82),
+    v_r);
+exception when others then perform pg_temp.tp_res('C1413_cadastro_com_reserva_usada_recusado', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1414 — reserva anulada: o testemunho com esse código é recusado (23514, frase "foi anulado") e a reserva segue anulada e sem uso.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; p constant text := '00000000-0000-0000-0000-000000000a10';
+  op constant text := '00000000-0000-0000-0000-0000000a0300'; ge constant text := '00000000-0000-0000-0000-0000000a0401';
+  v_cod text; v_id uuid; v_r text;
+begin
+  v_cod := pg_temp.rs_val(op, a, format('select codigo from public.testemunho_reservar_codigos(%L, 1)', p));
+  select id into v_id from public.testemunho_codigo_reserva where projeto_id = p::uuid and codigo = v_cod;
+  perform pg_temp.rs_try(ge, a, format('select public.testemunho_anular_codigo(%L, ''lote perdido'')', v_id));
+  v_r := pg_temp.rs_msg(format('select pg_temp.rs_sond(84, %L)', v_cod));
+  perform pg_temp.tp_res('C1414_cadastro_com_reserva_anulada_recusado',
+    v_r like '23514:Este código de testemunho foi anulado%' and not exists (select 1 from public.sondagem where id = pg_temp.tp_id(84))
+    and (select anulado_em is not null and sondagem_id is null from public.testemunho_codigo_reserva where id = v_id), v_r);
+exception when others then perform pg_temp.tp_res('C1414_cadastro_com_reserva_anulada_recusado', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1415 — reserva de OUTRA concessão não é consumida: o código igual numa concessão que não reservou nasce do contador dela,
+-- e a reserva da primeira concessão segue livre.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; p constant text := '00000000-0000-0000-0000-000000000a10'; p2 constant text := '00000000-0000-0000-0000-000000000a20';
+  op constant text := '00000000-0000-0000-0000-0000000a0300'; v_cod text; v_gravado text; v_u2 int; v_livre boolean;
+begin
+  v_cod := pg_temp.rs_val(op, a, format('select codigo from public.testemunho_reservar_codigos(%L, 1)', p));
+  perform pg_temp.rs_sond(85, v_cod, 'testemunho', p2::uuid);
+  select codigo into v_gravado from public.sondagem where id = pg_temp.tp_id(85);
+  select ultimo into v_u2 from public.testemunho_contador where projeto_id = p2::uuid;
+  select sondagem_id is null into v_livre from public.testemunho_codigo_reserva where projeto_id = p::uuid and codigo = v_cod;
+  perform pg_temp.tp_res('C1415_reserva_de_outra_concessao_nao_e_consumida',
+    v_gravado = pg_temp.rs_cod(v_u2) and v_livre and not exists (select 1 from public.testemunho_codigo_reserva where projeto_id = p2::uuid),
+    format('reservado em A1=%s · gravado em A2=%s (contador de A2=%s) · reserva de A1 livre=%s', v_cod, v_gravado, v_u2, v_livre));
+exception when others then perform pg_temp.tp_res('C1415_reserva_de_outra_concessao_nao_e_consumida', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1416 — código sem reserva: tudo como antes (o código recebido é ignorado e o contador gera o próximo).
+do $$
+declare
+  u int := pg_temp.rs_ult(); v_cod text;
+begin
+  perform pg_temp.rs_sond(86, 'QUALQUER-1');
+  select codigo into v_cod from public.sondagem where id = pg_temp.tp_id(86);
+  perform pg_temp.tp_res('C1416_cadastro_sem_reserva_gera_pelo_contador', v_cod = pg_temp.rs_cod(u + 1) and pg_temp.rs_ult() = u + 1,
+    format('gravado=%s · contador %s -> %s', v_cod, u, pg_temp.rs_ult()));
+exception when others then perform pg_temp.tp_res('C1416_cadastro_sem_reserva_gera_pelo_contador', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1417 — cadastro desfeito (transação cancelada) deixa a reserva livre: marcar a reserva e gravar a sondagem andam juntos.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; p constant text := '00000000-0000-0000-0000-000000000a10';
+  op constant text := '00000000-0000-0000-0000-0000000a0300'; v_cod text; v_livre boolean; v_dentro boolean;
+begin
+  v_cod := pg_temp.rs_val(op, a, format('select codigo from public.testemunho_reservar_codigos(%L, 1)', p));
+  begin
+    perform pg_temp.rs_sond(87, v_cod);
+    select sondagem_id is not null into v_dentro from public.testemunho_codigo_reserva where projeto_id = p::uuid and codigo = v_cod;
+    raise exception 'desfaz o cadastro' using errcode = 'P0001';
+  exception when sqlstate 'P0001' then null;
+  end;
+  select sondagem_id is null and usado_em is null into v_livre from public.testemunho_codigo_reserva where projeto_id = p::uuid and codigo = v_cod;
+  perform pg_temp.tp_res('C1417_cadastro_desfeito_deixa_reserva_livre',
+    v_dentro and v_livre and not exists (select 1 from public.sondagem where id = pg_temp.tp_id(87)),
+    format('dentro da transação usada=%s · depois de desfeito livre=%s', v_dentro, v_livre));
+exception when others then perform pg_temp.tp_res('C1417_cadastro_desfeito_deixa_reserva_livre', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1418 — mudar o tipo de uma sondagem para testemunho, com código que é de reserva livre: mantém o código e consome a reserva.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; p constant text := '00000000-0000-0000-0000-000000000a10';
+  op constant text := '00000000-0000-0000-0000-0000000a0300'; v_cod text; u int; v_gravado text; v_uso boolean;
+begin
+  v_cod := pg_temp.rs_val(op, a, format('select codigo from public.testemunho_reservar_codigos(%L, 1)', p));
+  u := pg_temp.rs_ult();
+  -- (um spt não nasce mais com código reservado: C1420; a troca de tipo leva o código reservado junto, no mesmo comando)
+  perform pg_temp.rs_sond(88, 'SPT-TROCA-1', 'spt');
+  update public.sondagem set tipo = 'testemunho', codigo = v_cod where id = pg_temp.tp_id(88);
+  select codigo into v_gravado from public.sondagem where id = pg_temp.tp_id(88);
+  select sondagem_id = pg_temp.tp_id(88) into v_uso from public.testemunho_codigo_reserva where projeto_id = p::uuid and codigo = v_cod;
+  perform pg_temp.tp_res('C1418_mudar_tipo_para_testemunho_consome_reserva_livre',
+    v_gravado = v_cod and v_uso and pg_temp.rs_ult() = u, format('código=%s · reserva usada=%s · contador %s -> %s', v_gravado, v_uso, u, pg_temp.rs_ult()));
+exception when others then perform pg_temp.tp_res('C1418_mudar_tipo_para_testemunho_consome_reserva_livre', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1419 — reserva usada pelo cadastro não se anula (23514) e a guarda recusa uso direto de reserva já usada ou anulada; reserva livre
+-- marcada como usada por update direto (conexão do dono) continua aceita.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; p constant text := '00000000-0000-0000-0000-000000000a10';
+  ge constant text := '00000000-0000-0000-0000-0000000a0401';
+  v_usada uuid; v_anulada uuid; v_anular text; v_reusar text; v_usar_anulada text;
+begin
+  select id into v_usada from public.testemunho_codigo_reserva where sondagem_id = pg_temp.tp_id(82);
+  select id into v_anulada from public.testemunho_codigo_reserva where projeto_id = p::uuid and anulado_em is not null order by numero limit 1;
+  v_anular := pg_temp.rs_try(ge, a, format('select public.testemunho_anular_codigo(%L, ''tarde demais'')', v_usada));
+  v_reusar := pg_temp.tp_try(format('update public.testemunho_codigo_reserva set sondagem_id = %L, usado_em = now() where id = %L', pg_temp.tp_id(86), v_usada));
+  v_usar_anulada := pg_temp.tp_try(format('update public.testemunho_codigo_reserva set sondagem_id = %L, usado_em = now() where id = %L', pg_temp.tp_id(86), v_anulada));
+  perform pg_temp.tp_res('C1419_reserva_usada_nao_se_anula_nem_se_reusa',
+    v_anular = '23514' and v_reusar = '23514' and v_usar_anulada = '23514'
+    and (select sondagem_id from public.testemunho_codigo_reserva where id = v_usada) = pg_temp.tp_id(82),
+    format('anular usada=%s · reusar usada=%s · usar anulada=%s', v_anular, v_reusar, v_usar_anulada));
+exception when others then perform pg_temp.tp_res('C1419_reserva_usada_nao_se_anula_nem_se_reusa', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1420 — investigação de OUTRO tipo (spt) não toma código reservado da concessão: com código de reserva livre, usada ou anulada é
+-- recusada (23514, frase "está reservado para uma etiqueta") e nada é gravado; código sem reserva segue passando.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; p constant text := '00000000-0000-0000-0000-000000000a10';
+  op constant text := '00000000-0000-0000-0000-0000000a0300'; ge constant text := '00000000-0000-0000-0000-0000000a0401';
+  v_livre text; v_anul text; v_usada text; v_id uuid; v_r1 text; v_r2 text; v_r3 text; v_ok text;
+begin
+  v_livre := pg_temp.rs_val(op, a, format('select codigo from public.testemunho_reservar_codigos(%L, 1)', p));
+  v_anul := pg_temp.rs_val(op, a, format('select codigo from public.testemunho_reservar_codigos(%L, 1)', p));
+  select id into v_id from public.testemunho_codigo_reserva where projeto_id = p::uuid and codigo = v_anul;
+  perform pg_temp.rs_try(ge, a, format('select public.testemunho_anular_codigo(%L, ''lote perdido'')', v_id));
+  select codigo into v_usada from public.sondagem where id = pg_temp.tp_id(82);
+  v_r1 := pg_temp.rs_msg(format('select pg_temp.rs_sond(89, %L, ''spt'')', v_livre));
+  v_r2 := pg_temp.rs_msg(format('select pg_temp.rs_sond(90, %L, ''spt'')', v_anul));
+  v_r3 := pg_temp.rs_msg(format('select pg_temp.rs_sond(91, %L, ''spt'')', v_usada));
+  v_ok := pg_temp.rs_msg('select pg_temp.rs_sond(92, ''SPT-LIVRE-1'', ''spt'')');
+  perform pg_temp.tp_res('C1420_spt_nao_toma_codigo_reservado',
+    v_r1 like '23514:Este código de testemunho está reservado para uma etiqueta%' and v_r2 like '23514:Este código de testemunho está reservado%'
+    and v_r3 like '23514:Este código de testemunho está reservado%' and v_ok = 'ok'
+    and not exists (select 1 from public.sondagem where id in (pg_temp.tp_id(89), pg_temp.tp_id(90), pg_temp.tp_id(91)))
+    and exists (select 1 from public.sondagem where id = pg_temp.tp_id(92)),
+    format('livre=%s · anulada=%s · usada=%s · sem reserva=%s', left(v_r1, 40), left(v_r2, 40), left(v_r3, 40), v_ok));
+exception when others then perform pg_temp.tp_res('C1420_spt_nao_toma_codigo_reservado', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1421 — trocar o código de um spt para um reservado é recusado (23514); editar o spt SEM mudar o código passa (mesmo que o código
+-- dele tenha sido reservado depois, em registro antigo); o mesmo código de reserva numa outra concessão passa.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; p constant text := '00000000-0000-0000-0000-000000000a10'; p2 constant text := '00000000-0000-0000-0000-000000000a20';
+  op constant text := '00000000-0000-0000-0000-0000000a0300'; v_res text; v_troca text; v_edita text; v_outra text; v_cod_antigo text := 'CP-8888';
+begin
+  v_res := pg_temp.rs_val(op, a, format('select codigo from public.testemunho_reservar_codigos(%L, 1)', p));
+  perform pg_temp.rs_sond(93, v_cod_antigo, 'spt');
+  v_troca := pg_temp.rs_msg(format('update public.sondagem set codigo = %L where id = %L', v_res, pg_temp.tp_id(93)));
+  -- registro antigo: o código dele passa a coincidir com uma reserva (inserida pelo dono do banco, sem a trava do gatilho de sondagem)
+  insert into public.testemunho_codigo_reserva (tenant_id, projeto_id, numero, codigo, lote_id) values (a::uuid, p::uuid, 99998, v_cod_antigo, gen_random_uuid());
+  v_edita := pg_temp.rs_msg(format('update public.sondagem set prof_final_m = 2.50 where id = %L', pg_temp.tp_id(93)));
+  v_outra := pg_temp.rs_msg(format('select pg_temp.rs_sond(94, %L, ''spt'', %L::uuid)', v_res, p2));
+  perform pg_temp.tp_res('C1421_spt_troca_codigo_para_reservado_recusa_edicao_comum_passa',
+    v_troca like '23514:Este código de testemunho está reservado%' and v_edita = 'ok' and v_outra = 'ok'
+    and (select codigo from public.sondagem where id = pg_temp.tp_id(93)) = v_cod_antigo
+    and (select prof_final_m from public.sondagem where id = pg_temp.tp_id(93)) = 2.50,
+    format('trocar para reservado=%s · editar sem mudar código=%s · mesmo código em outra concessão=%s', left(v_troca, 40), v_edita, v_outra));
+exception when others then perform pg_temp.tp_res('C1421_spt_troca_codigo_para_reservado_recusa_edicao_comum_passa', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1422 — anular não revela reserva alheia: uuid que não existe, reserva de OUTRO cliente e reserva da concessão vista por laboratório dão
+-- o mesmo P0002; quem é membro da concessão sem papel (operador, leitor) continua com 42501; gestor anula normalmente.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; b constant text := '00000000-0000-0000-0000-0000000000b2'; p constant text := '00000000-0000-0000-0000-000000000a10';
+  op constant text := '00000000-0000-0000-0000-0000000a0300'; ge constant text := '00000000-0000-0000-0000-0000000a0401'; ad_b constant text := '00000000-0000-0000-0000-0000000b0200';
+  lab constant text := '00000000-0000-0000-0000-0000000a0226'; leitor constant text := '00000000-0000-0000-0000-0000000a0503';
+  v_id uuid; v_inex text; v_outro text; v_lab text; v_op text; v_leitor text; v_ge text;
+begin
+  select id into v_id from public.testemunho_codigo_reserva where projeto_id = p::uuid and sondagem_id is null and anulado_em is null order by numero limit 1;
+  v_inex := pg_temp.rs_try(ge, a, format('select public.testemunho_anular_codigo(%L, ''nada'')', gen_random_uuid()));
+  v_outro := pg_temp.rs_try(ad_b, b, format('select public.testemunho_anular_codigo(%L, ''intruso'')', v_id));
+  v_lab := pg_temp.rs_try(lab, a, format('select public.testemunho_anular_codigo(%L, ''intruso'')', v_id));
+  v_op := pg_temp.rs_try(op, a, format('select public.testemunho_anular_codigo(%L, ''sem papel'')', v_id));
+  v_leitor := pg_temp.rs_try(leitor, a, format('select public.testemunho_anular_codigo(%L, ''sem papel'')', v_id));
+  v_ge := pg_temp.rs_try(ge, a, format('select public.testemunho_anular_codigo(%L, ''lote impresso com erro'')', v_id));
+  perform pg_temp.tp_res('C1422_anular_nao_revela_reserva_alheia',
+    v_inex = 'P0002' and v_outro = 'P0002' and v_lab = 'P0002' and v_op = '42501' and v_leitor = '42501' and v_ge = 'ok',
+    format('inexistente=%s · outro cliente=%s · laboratório=%s · operador=%s · leitor=%s · gestor=%s', v_inex, v_outro, v_lab, v_op, v_leitor, v_ge));
+exception when others then perform pg_temp.tp_res('C1422_anular_nao_revela_reserva_alheia', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------
 \echo 'Resultados do teste de isolamento RLS:'

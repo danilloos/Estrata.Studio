@@ -963,6 +963,9 @@ describe("mensagens das travas de pavimento/testemunho no banco (23514 levantado
     "A letra da peça do testemunho não muda depois de gravada.",
     "Para conferir faltam: via, faixa.",
     "Para marcar como extraído, anexe a foto do testemunho na pista.",
+    "Este código de testemunho já foi usado por outro testemunho.",
+    "Este código de testemunho foi anulado e não pode ser usado.",
+    "Este código de testemunho está reservado para uma etiqueta. Use outro código.",
   ])("regra levantada por esta funcionalidade é repassada: %s", async (msg) => {
     h.tabelas.sondagem = pai;
     h.sqlFalha = { code: "23514", message: msg };
