@@ -26,7 +26,8 @@ test("Do código reservado ao furo fechado: etiqueta com concessionária e rodov
   await expect(page, "Esperava abrir a folha do lote reservado.").toHaveURL(/\/etiquetas\/testemunho\?lote=/);
   const etiquetas = page.getByTestId("etiqueta-testemunho");
   await expect(etiquetas).toHaveCount(2);
-  await expect(etiquetas.first()).toContainText("CP-0001");
+  await expect(etiquetas.first()).toContainText("CPA-0001");
+  await expect(etiquetas.first().getByTestId("etiqueta-tipo"), "A etiqueta devia dizer que é testemunho de pista.").toHaveText("Testemunho de pista");
   await expect(etiquetas.first().getByTestId("etiqueta-concessionaria"), "A etiqueta devia dizer a concessionária.").toHaveText(campo.admin.nome);
   await expect(etiquetas.first().getByTestId("etiqueta-rodovia-opcao"), "A etiqueta em branco devia trazer as rodovias para marcar.").toHaveText([
     "BR-888/BA",
@@ -35,7 +36,7 @@ test("Do código reservado ao furo fechado: etiqueta com concessionária e rodov
 
   // A lista tem de abrir com códigos reservados (já quebrou na produção com a lista cheia).
   await irPara(page, "/sondagens/testemunho/etiquetas");
-  await expect(page.getByTestId("lotes-reserva"), "Esperava a lista de reservas.").toContainText("CP-0001 a CP-0002");
+  await expect(page.getByTestId("lotes-reserva"), "Esperava a lista de reservas.").toContainText("CPA-0001 a CPA-0002");
 
   // Cadastro com o código da etiqueta já colada na peça.
   await irPara(page, "/sondagens");
@@ -46,7 +47,7 @@ test("Do código reservado ao furo fechado: etiqueta com concessionária e rodov
     () => expect(painel).toBeVisible({ timeout: 12_000 }),
   );
   await painel.locator("#sond-tipo").selectOption({ label: "Testemunho de pavimento" });
-  await painel.locator("#sond-codigo").selectOption("CP-0002");
+  await painel.locator("#sond-codigo").selectOption("CPA-0002");
   await painel.locator("#sond-prof-final").fill("0,12");
   await painel.locator("#sond-rodovia").fill("BR-999/BA");
   await painel.locator("#sond-km").fill("410,050");
@@ -60,7 +61,7 @@ test("Do código reservado ao furo fechado: etiqueta com concessionária e rodov
   await painel.getByLabel("Camada 1: descrição").fill("Concreto asfáltico");
   await painel.getByLabel("Camada 1: função no pavimento").selectOption({ label: "Revestimento" });
   await painel.getByRole("button", { name: "Salvar sondagem" }).click();
-  await expect(painel.getByRole("status"), "Esperava a sondagem salva com o código da etiqueta.").toContainText("CP-0002");
+  await expect(painel.getByRole("status"), "Esperava a sondagem salva com o código da etiqueta.").toContainText("CPA-0002");
   await painel.getByRole("link", { name: "Abrir a sondagem" }).click();
   await expect(page).toHaveURL(/\/sondagens\/[0-9a-f-]{36}/);
   const id = page.url().match(/[0-9a-f-]{36}/)![0];

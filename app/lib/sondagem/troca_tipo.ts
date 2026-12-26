@@ -59,7 +59,7 @@ export function mensagemTrocaInvestigacao(
   d: DadosInvestigacao
 ): string | null {
   if (atual === novo) return null;
-  // O banco dá código próprio (CP-…) a todo testemunho: a troca mudaria em silêncio o código do furo.
+  // O banco dá código próprio (CPA-…) a todo testemunho: a troca mudaria em silêncio o código do furo.
   if (novo === "testemunho") return "Esta sondagem não pode virar testemunho: o código dela mudaria. Cadastre um testemunho novo.";
   const itens: string[] = [];
   if (atual === "pavimento" && d.janela) itens.push("dados da janela de pavimento (dimensões ou defeitos)");

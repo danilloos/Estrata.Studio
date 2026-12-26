@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Prova com várias conexões reais ao mesmo tempo de que o código do testemunho (CP-0001...) não repete nem pula número:
-# N inserções simultâneas na mesma concessão devem receber exatamente CP-0001 a CP-000N, uma cada. A suíte em transação única
+# Prova com várias conexões reais ao mesmo tempo de que o código do testemunho (CPA-0001..., desde a 0233) não repete nem pula número:
+# N inserções simultâneas na mesma concessão devem receber exatamente CPA-0001 a CPA-000N, uma cada. A suíte em transação única
 # (rls_isolation_test.sql) não consegue ter duas sessões; este script grava de verdade num banco DESCARTÁVEL, já migrado
 # (db/tools/migrate.sh), e apaga o que criou ao fim, EXCETO a linha do cliente fictício (apagar um cliente falha no banco:
 # o gatilho de auditoria do próprio cliente aponta para ele). Fica um cliente vazio; use um banco descartável. Dados fictícios.
@@ -45,9 +45,9 @@ confere() { # $1 descrição, $2 esperado, $3 obtido
   if [ "$2" = "$3" ]; then echo "  ok   $1"; else echo "  ERRO $1: esperado '$2', obtido '$3'"; FALHAS=$((FALHAS + 1)); fi
 }
 
-ESPERADO="$(for i in $(seq 1 "$N"); do printf 'CP-%04d\n' "$i"; done | paste -sd, -)"
+ESPERADO="$(for i in $(seq 1 "$N"); do printf 'CPA-%04d\n' "$i"; done | paste -sd, -)"
 OBTIDO="$("${PSQL[@]}" -c "select string_agg(codigo, ',' order by codigo) from public.sondagem where projeto_id = '$P'")"
-confere "$N gravações simultâneas recebem CP-0001 a CP-$(printf '%04d' "$N"), sem repetir e sem pular" "$ESPERADO" "$OBTIDO"
+confere "$N gravações simultâneas recebem CPA-0001 a CPA-$(printf '%04d' "$N"), sem repetir e sem pular" "$ESPERADO" "$OBTIDO"
 confere "o contador da concessão parou em $N" "$N" "$("${PSQL[@]}" -c "select ultimo from public.testemunho_contador where projeto_id = '$P'")"
 
 if [ "$FALHAS" -gt 0 ]; then echo "FALHOU: $FALHAS verificação(ões)."; exit 1; fi

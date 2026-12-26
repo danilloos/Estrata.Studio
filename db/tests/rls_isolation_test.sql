@@ -28372,18 +28372,18 @@ begin
   v_b := pg_temp.tp_sond(4, 'testemunho', '00000000-0000-0000-0000-000000000b20', '00000000-0000-0000-0000-0000000000b2');
   v_spt := pg_temp.tp_sond(9, 'spt');
   select string_agg(codigo, ' ' order by id) into v from public.sondagem where id in (v_a1, v_a2, v_p2, v_b, v_spt);
-  perform pg_temp.tp_res('C1287_testemunho_codigo_um_contador_por_concessao', v = 'CP-0001 CP-0002 CP-0001 CP-0001 TP-9', 'códigos = ' || v);
+  perform pg_temp.tp_res('C1287_testemunho_codigo_um_contador_por_concessao', v = 'CPA-0001 CPA-0002 CPA-0001 CPA-0001 TP-9', 'códigos = ' || v);
 exception when others then perform pg_temp.tp_res('C1287_testemunho_codigo_um_contador_por_concessao', false, 'erro: ' || sqlerrm);
 end $$;
 
--- C1288 — o contador não reutiliza número já gravado: apagar o CP-0002 (apagamento de verdade) não devolve o número; o próximo da concessão é o 0003.
+-- C1288 — o contador não reutiliza número já gravado: apagar o CPA-0002 (apagamento de verdade) não devolve o número; o próximo da concessão é o 0003.
 do $$
 declare v text;
 begin
   delete from public.sondagem where id = pg_temp.tp_id(2);
   perform pg_temp.tp_sond(5, 'testemunho');
   select codigo into v from public.sondagem where id = pg_temp.tp_id(5);
-  perform pg_temp.tp_res('C1288_testemunho_codigo_nunca_volta_atras', v = 'CP-0003', 'código após apagar o 0002 = ' || v);
+  perform pg_temp.tp_res('C1288_testemunho_codigo_nunca_volta_atras', v = 'CPA-0003', 'código após apagar o 0002 = ' || v);
 exception when others then perform pg_temp.tp_res('C1288_testemunho_codigo_nunca_volta_atras', false, 'erro: ' || sqlerrm);
 end $$;
 
@@ -28396,7 +28396,7 @@ begin
   update public.sondagem set tipo = 'testemunho' where id = pg_temp.tp_id(6);
   select codigo into v_novo from public.sondagem where id = pg_temp.tp_id(6);
   v_livre := pg_temp.tp_try(format('update public.sondagem set codigo = %L where id = %L', 'SPT-LIVRE', pg_temp.tp_id(9)));
-  perform pg_temp.tp_res('C1289_testemunho_codigo_imutavel_e_gerado_ao_virar_testemunho', v_mud = '23514' and v_novo = 'CP-0004' and v_livre = 'ok',
+  perform pg_temp.tp_res('C1289_testemunho_codigo_imutavel_e_gerado_ao_virar_testemunho', v_mud = '23514' and v_novo = 'CPA-0004' and v_livre = 'ok',
     format('trocar código = %s · spt virou testemunho = %s · trocar código de spt = %s', v_mud, v_novo, v_livre));
 exception when others then perform pg_temp.tp_res('C1289_testemunho_codigo_imutavel_e_gerado_ao_virar_testemunho', false, 'erro: ' || sqlerrm);
 end $$;
@@ -28412,7 +28412,7 @@ begin
   end;
   perform pg_temp.tp_sond(8, 'testemunho');
   select codigo into v from public.sondagem where id = pg_temp.tp_id(8);
-  perform pg_temp.tp_res('C1290_testemunho_codigo_desfeito_devolve_o_numero', v = 'CP-0005', 'código = ' || v);
+  perform pg_temp.tp_res('C1290_testemunho_codigo_desfeito_devolve_o_numero', v = 'CPA-0005', 'código = ' || v);
 exception when others then perform pg_temp.tp_res('C1290_testemunho_codigo_desfeito_devolve_o_numero', false, 'erro: ' || sqlerrm);
 end $$;
 
@@ -28706,7 +28706,7 @@ end $$;
 do $$
 begin
   perform pg_temp.tp_res('C1303_testemunho_usuario_comum_cria_com_numeracao_propria',
-    (select v from _tp where k = 'b_dele') = 'ok' and (select codigo from public.sondagem where id = pg_temp.tp_id(30)) = 'CP-0002',
+    (select v from _tp where k = 'b_dele') = 'ok' and (select codigo from public.sondagem where id = pg_temp.tp_id(30)) = 'CPA-0002',
     format('gravação do B = %s · código = %s', (select v from _tp where k = 'b_dele'), (select codigo from public.sondagem where id = pg_temp.tp_id(30))));
 exception when others then perform pg_temp.tp_res('C1303_testemunho_usuario_comum_cria_com_numeracao_propria', false, 'erro: ' || sqlerrm);
 end $$;
@@ -28771,17 +28771,17 @@ declare v_u int; v_a text; v_b text; v_cont int;
 begin
   select ultimo into v_u from public.testemunho_contador where projeto_id = '00000000-0000-0000-0000-000000000a10';
   insert into public.sondagem (tenant_id, projeto_id, codigo, tipo, prof_final_m, geom)
-  select '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', 'CP-' || lpad((v_u + g)::text, 4, '0'), 'spt', 1, ST_SetSRID(ST_MakePoint(-39.0, -9.5), 4326)
+  select '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', 'CPA-' || lpad((v_u + g)::text, 4, '0'), 'spt', 1, ST_SetSRID(ST_MakePoint(-39.0, -9.5), 4326)
     from generate_series(1, 2) g;
   insert into public.sondagem (tenant_id, projeto_id, codigo, tipo, prof_final_m, geom, excluido_em)
-  values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', 'CP-' || lpad((v_u + 3)::text, 4, '0'), 'spt', 1, ST_SetSRID(ST_MakePoint(-39.0, -9.5), 4326), now());
+  values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', 'CPA-' || lpad((v_u + 3)::text, 4, '0'), 'spt', 1, ST_SetSRID(ST_MakePoint(-39.0, -9.5), 4326), now());
   perform pg_temp.tp_sond(35, 'testemunho');
   select codigo into v_a from public.sondagem where id = pg_temp.tp_id(35);
   select ultimo into v_cont from public.testemunho_contador where projeto_id = '00000000-0000-0000-0000-000000000a10';
   perform pg_temp.tp_sond(31, 'testemunho');
   select codigo into v_b from public.sondagem where id = pg_temp.tp_id(31);
   perform pg_temp.tp_res('C1305_testemunho_codigo_pula_numero_ja_usado_por_outra_investigacao',
-    v_a = 'CP-' || lpad((v_u + 3)::text, 4, '0') and v_cont = v_u + 3 and v_b = 'CP-' || lpad((v_u + 4)::text, 4, '0'),
+    v_a = 'CPA-' || lpad((v_u + 3)::text, 4, '0') and v_cont = v_u + 3 and v_b = 'CPA-' || lpad((v_u + 4)::text, 4, '0'),
     format('antes = %s · primeiro = %s · contador = %s · seguinte = %s', v_u, v_a, v_cont, v_b));
 exception when others then perform pg_temp.tp_res('C1305_testemunho_codigo_pula_numero_ja_usado_por_outra_investigacao', false, 'erro: ' || sqlerrm);
 end $$;
@@ -30867,7 +30867,7 @@ exception when others then
   return 'E:' || sqlstate;
 end $$;
 create function pg_temp.rs_cod(p_n int) returns text language sql as $$
-  select 'CP-' || case when p_n > 9999 then p_n::text else lpad(p_n::text, 4, '0') end $$;
+  select 'CPA-' || case when p_n > 9999 then p_n::text else lpad(p_n::text, 4, '0') end $$;
 create function pg_temp.rs_ult() returns int language sql as $$
   select coalesce((select ultimo from public.testemunho_contador where projeto_id = '00000000-0000-0000-0000-000000000a10'), 0) $$;
 
@@ -31282,6 +31282,35 @@ begin
     v_inex = 'P0002' and v_outro = 'P0002' and v_lab = 'P0002' and v_op = '42501' and v_leitor = '42501' and v_ge = 'ok',
     format('inexistente=%s · outro cliente=%s · laboratório=%s · operador=%s · leitor=%s · gestor=%s', v_inex, v_outro, v_lab, v_op, v_leitor, v_ge));
 exception when others then perform pg_temp.tp_res('C1422_anular_nao_revela_reserva_alheia', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1432 (0233) — o prefixo novo não invalida o antigo: reserva CP-NNNN livre (feita antes da 0233) continua usável pelo cadastro,
+-- que mantém o código e não anda o contador; reserva CP-NNNN anulada segue recusada; reserva nova sai CPA e o número segue o contador;
+-- testemunho sem reserva também nasce CPA do contador.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; p constant text := '00000000-0000-0000-0000-000000000a10';
+  op constant text := '00000000-0000-0000-0000-0000000a0300';
+  u int; v_ant text; v_uso text; v_ct_uso int; v_anu text; v_nova text; v_seg text; v_ct_fim int;
+begin
+  insert into public.testemunho_codigo_reserva (tenant_id, projeto_id, numero, codigo, lote_id) values (a::uuid, p::uuid, 99990, 'CP-7777', gen_random_uuid());
+  insert into public.testemunho_codigo_reserva (tenant_id, projeto_id, numero, codigo, lote_id, anulado_em, anulado_motivo)
+    values (a::uuid, p::uuid, 99991, 'CP-7778', gen_random_uuid(), now(), 'erro de impressão');
+  u := pg_temp.rs_ult();
+  perform pg_temp.rs_sond(95, 'CP-7777');
+  select codigo into v_ant from public.sondagem where id = pg_temp.tp_id(95);
+  select (sondagem_id = pg_temp.tp_id(95) and usado_em is not null)::text into v_uso from public.testemunho_codigo_reserva where projeto_id = p::uuid and codigo = 'CP-7777';
+  v_ct_uso := pg_temp.rs_ult();
+  v_anu := pg_temp.rs_msg('select pg_temp.rs_sond(96, ''CP-7778'')');
+  v_nova := pg_temp.rs_val(op, a, format('select codigo from public.testemunho_reservar_codigos(%L, 1)', p));
+  perform pg_temp.rs_sond(97, 'ignorado');
+  select codigo into v_seg from public.sondagem where id = pg_temp.tp_id(97);
+  v_ct_fim := pg_temp.rs_ult();
+  perform pg_temp.tp_res('C1432_codigo_antigo_cp_segue_valido_e_novo_sai_cpa',
+    v_ant = 'CP-7777' and v_uso = 'true' and v_ct_uso = u and v_anu like '23514:Este código de testemunho foi anulado%'
+    and v_nova = 'CPA-' || lpad((u + 1)::text, 4, '0') and v_seg = 'CPA-' || lpad((u + 2)::text, 4, '0') and v_ct_fim = u + 2,
+    format('reserva antiga usada=%s (%s) · contador %s -> %s · antiga anulada=%s · reserva nova=%s · sem reserva=%s · contador final=%s', v_ant, v_uso, u, v_ct_uso, left(v_anu, 40), v_nova, v_seg, v_ct_fim));
+exception when others then perform pg_temp.tp_res('C1432_codigo_antigo_cp_segue_valido_e_novo_sai_cpa', false, 'erro: ' || sqlerrm);
 end $$;
 
 -- ----------------------------------------------------------------------------

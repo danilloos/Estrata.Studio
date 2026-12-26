@@ -117,7 +117,7 @@ const cmInteiro = () =>
 
 export const SONDAGEM_FORM_SCHEMA = z
   .object({
-    // Vazio só vale para testemunho: o banco gera o código (CP-0001...). Os outros tipos exigem (ver superRefine).
+    // Vazio só vale para testemunho: o banco gera o código (CPA-0001...). Os outros tipos exigem (ver superRefine).
     codigo: z.preprocess(
       (v) => (vazio(v) ? undefined : v),
       z.string().trim().max(60, "Máximo 60 caracteres").optional()

@@ -20,7 +20,7 @@ npm run db:local:migrate   # shim + migrations
 npm run test:rls:local     # suíte
 ```
 
-Código de saída 0 = passou. Resultado esperado: `Todos os 1276 casos PASSaram.`
+Código de saída 0 = passou. Resultado esperado: `Todos os 1277 casos PASSaram.`
 
 Para a migration `0217` (funções do raster fechadas para `anon`) há também `db/tests/raster_0217_test.sh`, que roda em banco descartável como papel comum (só avisa, `anon` segue executando) e como superusuário (fecha tudo); o modo de uso está no cabeçalho do arquivo. A verificação do GitHub (`.github/workflows/verificacao.yml`) o roda ao lado de `datum_0214_test.sh`; rode-o também na sua máquina ao mexer na `0217` ou ao trocar a versão do PostGIS.
 

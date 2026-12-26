@@ -52,14 +52,14 @@ describe("reservarCodigos", () => {
   it("chama a função do banco e devolve lote e códigos na ordem", async () => {
     h.rpc.mockResolvedValue({
       data: [
-        { id: "a", numero: 2, codigo: "CP-0002", lote_id: "L9" },
-        { id: "b", numero: 1, codigo: "CP-0001", lote_id: "L9" },
+        { id: "a", numero: 2, codigo: "CPA-0002", lote_id: "L9" },
+        { id: "b", numero: 1, codigo: "CPA-0001", lote_id: "L9" },
       ],
       error: null,
     });
     const r = await reservarCodigos("p1", 2);
     expect(h.rpc).toHaveBeenCalledWith("testemunho_reservar_codigos", { p_projeto: "p1", p_quantidade: 2 });
-    expect(r).toEqual({ ok: true, loteId: "L9", codigos: ["CP-0001", "CP-0002"] });
+    expect(r).toEqual({ ok: true, loteId: "L9", codigos: ["CPA-0001", "CPA-0002"] });
   });
   it("erro do banco vira frase por SQLSTATE, sem texto cru", async () => {
     h.rpc.mockResolvedValue({ data: null, error: { code: "42501", message: "Seu papel nesta concessão não reserva" } });

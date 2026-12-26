@@ -3,7 +3,8 @@ import type { EtiquetaDados } from "@/lib/testemunho/etiqueta";
 
 /**
  * Etiqueta de testemunho de 60 × 40 mm (DECISÃO-365): QR só com o código, concessionária, código em letras, rodovia, km,
- * sentido, faixa e data, e um espaço para o código provisório do aparelho. Campo `null` sai como linha em branco para escrever à mão (etiqueta
+ * sentido, faixa e data, e um espaço para o código provisório do aparelho. Junto ao código sai "Testemunho de pista" (o código é
+ * `CPA-…`; o corpo de prova de concreto moldado na obra é `CPC-…`), para as duas etiquetas não se confundirem. Campo `null` sai como linha em branco para escrever à mão (etiqueta
  * reservada antes do campo); preenchido, sai com o valor (reimpressão).
  *
  * O `@page` é global: só a página de impressão monta a folha (nunca ponha `CSS_ETIQUETA` numa tela comum).
@@ -25,9 +26,10 @@ export const CSS_ETIQUETA = `
 .etq-topo { display: flex; align-items: flex-start; gap: ${QR_MARGEM_MM}mm; }
 .etq-topo figure { margin: ${MARGEM_EXTRA_QR_MM}mm 0 ${QR_MARGEM_MM}mm ${MARGEM_EXTRA_QR_MM}mm !important; padding: 0 !important; flex: none; }
 .etq-topo svg { display: block; width: ${QR_MM}mm; height: ${QR_MM}mm; }
-.etq-id { flex: 1; min-width: 0; height: ${QR_MM}mm; margin-top: ${MARGEM_EXTRA_QR_MM}mm; display: flex; flex-direction: column; justify-content: space-between; }
-.etq-conc { font-size: 2.6mm; font-weight: 700; line-height: 1.15; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.etq-cod { font-size: 5mm; font-weight: 700; line-height: 1; white-space: nowrap; font-family: "Courier New", monospace; }
+.etq-id { flex: 1; min-width: 0; height: ${QR_MM + QR_MARGEM_MM}mm; margin-top: ${MARGEM_EXTRA_QR_MM}mm; display: flex; flex-direction: column; justify-content: space-between; }
+.etq-conc { font-size: 2.4mm; font-weight: 700; line-height: 1.15; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.etq-cod { display: block; font-size: 4.6mm; font-weight: 700; line-height: 1; white-space: nowrap; font-family: "Courier New", monospace; }
+.etq-tipo { display: block; margin-top: 0.3mm; font-size: 2.4mm; font-weight: 700; line-height: 1.1; white-space: nowrap; }
 .etq-rod { display: flex; align-items: end; gap: 1.2mm; font-size: 2.6mm; }
 .etq-rod .etq-valor { flex: 1; }
 .etq-rod-opcoes { display: grid; grid-template-columns: 1fr 1fr; gap: 1mm; font-size: 2.4mm; line-height: 1.1; white-space: nowrap; }
@@ -67,7 +69,12 @@ export function EtiquetaTestemunho({ etiqueta }: { etiqueta: EtiquetaDados }) {
               {etiqueta.concessionaria}
             </span>
           )}
-          <span className="etq-cod">{etiqueta.codigo}</span>
+          <div>
+            <span className="etq-cod">{etiqueta.codigo}</span>
+            <span className="etq-tipo" data-testid="etiqueta-tipo">
+              Testemunho de pista
+            </span>
+          </div>
           {etiqueta.rodoviasMarcar.length > 0 ? (
             <div className="etq-rod-opcoes" data-testid="etiqueta-rodovia">
               {etiqueta.rodoviasMarcar.map((r) => (

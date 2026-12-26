@@ -17,27 +17,27 @@ const ORIGEM = { concessionaria: "Concessionária Exemplo", rodovias: ["BR-101/E
 
 describe("EtiquetaTestemunho", () => {
   it("identifica a concessionária e traz as rodovias para marcar", () => {
-    render(<EtiquetaTestemunho etiqueta={etiquetaReservada("CP-0012", ORIGEM)} />);
+    render(<EtiquetaTestemunho etiqueta={etiquetaReservada("CPA-0012", ORIGEM)} />);
     expect(screen.getByTestId("etiqueta-concessionaria")).toHaveTextContent("Concessionária Exemplo");
     const r = screen.getByTestId("etiqueta-rodovia");
     expect(within(r).getAllByTestId("etiqueta-rodovia-opcao").map((o) => o.textContent)).toEqual(["BR-101/ES", "BR-262/ES"]);
   });
 
   it("rodovia única sai impressa; sem malha, linha em branco com o rótulo", () => {
-    const { rerender } = render(<EtiquetaTestemunho etiqueta={etiquetaReservada("CP-0012", { ...ORIGEM, rodovias: ["BR-101/ES"] })} />);
+    const { rerender } = render(<EtiquetaTestemunho etiqueta={etiquetaReservada("CPA-0012", { ...ORIGEM, rodovias: ["BR-101/ES"] })} />);
     expect(screen.getByTestId("etiqueta-rodovia")).toHaveTextContent("BR-101/ES");
     expect(screen.queryByTestId("etiqueta-rodovia-opcao")).toBeNull();
-    rerender(<EtiquetaTestemunho etiqueta={etiquetaReservada("CP-0012", { concessionaria: null, rodovias: [] })} />);
+    rerender(<EtiquetaTestemunho etiqueta={etiquetaReservada("CPA-0012", { concessionaria: null, rodovias: [] })} />);
     expect(screen.getByText("Rodovia")).toBeInTheDocument();
     expect(screen.getByTestId("etiqueta-rodovia")).toHaveAttribute("data-vazio", "true");
     expect(screen.queryByTestId("etiqueta-concessionaria")).toBeNull();
   });
 
   it("reservada: QR só com o código, código em letras, campos de campo em branco e espaço do código do aparelho", () => {
-    render(<EtiquetaTestemunho etiqueta={etiquetaReservada("CP-0012", ORIGEM)} />);
+    render(<EtiquetaTestemunho etiqueta={etiquetaReservada("CPA-0012", ORIGEM)} />);
     const e = screen.getByTestId("etiqueta-testemunho");
-    expect(within(e).getByTestId("qr-code")).toHaveAttribute("data-qr-value", "CP-0012");
-    expect(within(e).getByText("CP-0012")).toBeInTheDocument();
+    expect(within(e).getByTestId("qr-code")).toHaveAttribute("data-qr-value", "CPA-0012");
+    expect(within(e).getByText("CPA-0012")).toBeInTheDocument();
     for (const campo of ["km", "sentido", "faixa", "data"]) {
       expect(within(e).getByTestId(`etiqueta-${campo}`)).toHaveAttribute("data-vazio", "true");
       expect(within(e).getByTestId(`etiqueta-${campo}`)).toHaveTextContent("");
@@ -45,11 +45,30 @@ describe("EtiquetaTestemunho", () => {
     expect(within(e).getByText(/cód\. do aparelho/i)).toBeInTheDocument();
   });
 
+  it("diz que é testemunho de pista, junto ao código, para não se confundir com corpo de prova de concreto", () => {
+    const { rerender } = render(<EtiquetaTestemunho etiqueta={etiquetaReservada("CPA-0012", ORIGEM)} />);
+    const tipo = screen.getByTestId("etiqueta-tipo");
+    expect(tipo).toHaveTextContent("Testemunho de pista");
+    // Mesmo bloco do código: um só pai.
+    expect(tipo.parentElement).toBe(screen.getByText("CPA-0012").parentElement);
+    rerender(<EtiquetaTestemunho etiqueta={etiquetaCadastrada({ codigo: "CP-0012", concessionaria: null, rodovia: null, km: null, pav_sentido: null, pav_faixa: null, data: null })} />);
+    expect(screen.getByTestId("etiqueta-tipo")).toHaveTextContent("Testemunho de pista");
+  });
+
+  it("pior caso: 4 rodovias para marcar e código CPA-12345-A saem inteiros na etiqueta", () => {
+    const rodovias = ["BR-101/ES", "BR-262/ES", "BR-116/MG", "BR-040/MG"];
+    render(<EtiquetaTestemunho etiqueta={etiquetaReservada("CPA-12345-A", { concessionaria: "Concessionária Exemplo de Rodovias do Sertão", rodovias })} />);
+    const e = screen.getByTestId("etiqueta-testemunho");
+    expect(within(e).getByText("CPA-12345-A")).toBeInTheDocument();
+    expect(within(e).getAllByTestId("etiqueta-rodovia-opcao")).toHaveLength(4);
+    expect(within(e).getByTestId("etiqueta-tipo")).toHaveTextContent("Testemunho de pista");
+  });
+
   it("cadastrada: sai preenchida", () => {
     render(
       <EtiquetaTestemunho
         etiqueta={etiquetaCadastrada({
-          codigo: "CP-0012",
+          codigo: "CPA-0012",
           concessionaria: "Concessionária Exemplo",
           rodovia: "BR-262/ES",
           km: 10.25,
@@ -71,7 +90,7 @@ describe("EtiquetaTestemunho", () => {
 
 describe("FolhaEtiquetas", () => {
   it("uma etiqueta por código", () => {
-    render(<FolhaEtiquetas etiquetas={["CP-0001", "CP-0002", "CP-0003"].map((c) => etiquetaReservada(c, ORIGEM))} />);
+    render(<FolhaEtiquetas etiquetas={["CPA-0001", "CP-0002", "CPA-0003"].map((c) => etiquetaReservada(c, ORIGEM))} />);
     expect(screen.getAllByTestId("etiqueta-testemunho")).toHaveLength(3);
   });
 
