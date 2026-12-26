@@ -1,4 +1,6 @@
 import {
+  PAPEIS_EMITIR_FICHA_NAO_VALIDADA,
+  PAPEIS_EMITIR_FICHA_REPROVADA,
   PAPEIS_PREENCHER_FICHA,
   PAPEIS_RECEBER_REMESSA,
   PAPEIS_REGISTRAR_APLICACAO,
@@ -26,6 +28,11 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
   // abaixo já o cobrem); só vê o nome da obra. Não valida, não reprova, não manda repetir, não despacha remessa, não vê obra, cadastro, mapa nem NC.
   { acao: "Preencher ficha de ensaio (rascunho, em coleta e em ensaio)", permitido: papeis(PAPEIS_PREENCHER_FICHA) },
   { acao: "Ver fichas de ensaio", permitido: papeis(PAPEIS_VER_FICHAS) },
+  // 0228: PDF sai antes da validação só com faixa NÃO VALIDADO e marca d'água, e cada emissão fica no histórico da ficha.
+  // Planilha só depois da validação. Ficha reprovada: o PDF (com a mesma marca) sai para todo papel que vê fichas.
+  { acao: "Baixar PDF da ficha ainda não validada, com marca (rascunho, em coleta, em ensaio, repetida, descartada)", permitido: papeis(PAPEIS_EMITIR_FICHA_NAO_VALIDADA) },
+  { acao: "Baixar PDF da ficha reprovada, com marca", permitido: papeis(PAPEIS_EMITIR_FICHA_REPROVADA) },
+  { acao: "Baixar PDF e planilha da ficha já validada", permitido: papeis(PAPEIS_VER_FICHAS) },
   { acao: "Receber remessa de testemunho e conferir as peças", permitido: papeis(PAPEIS_RECEBER_REMESSA) },
   { acao: "Despachar remessa de testemunho (criar, mudar caixa, apagar)", permitido: { owner: true, admin: true, gestor: true, operador: true } },
   // T-272 F4 (DECISÃO-108/109, 0162): ficha validada/reprovada/repetida/descartada só muda com validador.

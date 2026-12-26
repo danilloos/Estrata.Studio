@@ -55,3 +55,15 @@ describe("EquipamentosLaboratorio — lista na tela sem recarregar", () => {
     expect(screen.getByText("Equipamentos (1)")).toBeInTheDocument();
   });
 });
+
+describe("EquipamentosLaboratorio — largura igual à dos outros cartões (1280 px)", () => {
+  it("o cartão fica dentro do mesmo recipiente dos outros blocos da ficha (p-6, máx. 1400 px, centrado)", () => {
+    render(<EquipamentosLaboratorio fichaId="f1" ligados={[EQ1]} disponiveis={[EQ1]} editavel />);
+    const cartao = screen.getByTestId("ficha-equipamentos-lab");
+    const recipiente = cartao.parentElement!;
+    expect(recipiente.className).toContain("p-6");
+    expect(recipiente.className).toContain("max-w-[1400px]");
+    expect(recipiente.className).toContain("mx-auto");
+    expect(cartao.className).toContain("rounded-lg");
+  });
+});

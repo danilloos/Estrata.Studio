@@ -387,6 +387,30 @@ describe("GradeActionBar — Exportar", () => {
   });
 });
 
+describe("GradeActionBar — PDF antes da validação (0228)", () => {
+  it.each(["rascunho", "em_coleta", "em_ensaio", "reprovado", "repetido", "descartado"] as const)(
+    "%s: o botão do PDF diz que não está validado",
+    (status) => {
+      renderBar({ status });
+      expect(screen.getByTestId("grade-action-export-pdf")).toHaveTextContent("Exportar PDF (não validado)");
+    }
+  );
+
+  it("validado: o botão é só 'Exportar PDF'", () => {
+    renderBar({ status: "validado" });
+    const t = screen.getByTestId("grade-action-export-pdf").textContent ?? "";
+    expect(t.trim()).toBe("Exportar PDF");
+  });
+
+  it("sem permissão de baixar (exportDisponivel=false) não há botão de PDF nem de Excel", () => {
+    render(
+      <GradeActionBar fichaId="f" status="em_ensaio" podeValidar={false} versoes={[]} exportDisponivel={false} />
+    );
+    expect(screen.queryByTestId("grade-action-export-pdf")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("grade-action-export-xlsx")).not.toBeInTheDocument();
+  });
+});
+
 describe("GradeActionBar — Histórico", () => {
   it("Ver histórico exibe contador de versões", () => {
     renderBar({

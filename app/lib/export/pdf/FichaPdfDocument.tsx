@@ -45,6 +45,7 @@ import { palavraDaSaida, rotuloDaSaida } from "@/lib/domain/ficha_catalogo/_rotu
 import { FICHA_PARECER_LABEL } from "@/lib/ficha/status";
 import { CHART_COLORS } from "@/lib/theme/chart-colors";
 import { ENDOSSO_FABRICANTE, NOME_PRODUTO } from "@/lib/brand";
+import { MARCA_NAO_VALIDADO, textoDaFaixa, type MarcaNaoValidado } from "@/lib/ficha/emissao";
 import { montarTabelaLogPdf, type TabelaLogPdf } from "./tabela_log";
 
 // ----------------------------------------------------------------------------
@@ -305,6 +306,38 @@ const styles = StyleSheet.create({
   tabelaTh: { flex: 1, padding: 3, fontSize: 6.5, fontFamily: "Helvetica-Bold" },
   tabelaTd: { flex: 1, padding: 3, fontSize: 7 },
   tabelaTdReprovado: { color: CHART_COLORS.blockDark, fontFamily: "Helvetica-Bold" },
+  // 0228: espaço no alto para a faixa (a faixa é absoluta e o conteúdo não pode ficar sob ela).
+  paginaComFaixa: { paddingTop: 52 },
+  faixaNaoValidado: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    paddingVertical: 6,
+    paddingHorizontal: 32,
+    backgroundColor: "#B42318",
+    color: "#FFFFFF",
+    fontFamily: "Helvetica-Bold",
+    fontSize: 9,
+    textAlign: "center",
+  },
+  marcaDaguaCamada: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  // Clara o bastante para não atrapalhar a leitura do que está por cima.
+  marcaDagua: {
+    fontSize: 72,
+    fontFamily: "Helvetica-Bold",
+    color: "#B42318",
+    opacity: 0.1,
+    transform: "rotate(-30deg)",
+  },
   footer: {
     position: "absolute",
     bottom: 16,
@@ -345,6 +378,8 @@ export interface FichaPdfDocumentProps {
   readonly tenantLogoUrl?: string;
   /** Código (não o UUID) da FE02 de referência da FE04, resolvido no servidor. */
   readonly fe02RefCodigo?: string;
+  /** Só no PDF emitido antes da validação: faixa e marca d'água "NÃO VALIDADO" em toda página. Ausente = laudo de sempre. */
+  readonly marca?: MarcaNaoValidado;
 }
 
 export function FichaPdfDocument({
@@ -353,6 +388,7 @@ export function FichaPdfDocument({
   tenantNome,
   tenantLogoUrl,
   fe02RefCodigo,
+  marca,
 }: FichaPdfDocumentProps) {
   const atributos = spec.atributos;
   const resultadoBruto = spec.resultado_bruto;
@@ -381,7 +417,8 @@ export function FichaPdfDocument({
       author={NOME_PRODUTO}
       subject={spec.norma_principal}
     >
-      <Page size="A4" style={styles.page}>
+      <Page size="A4" style={marca ? [styles.page, styles.paginaComFaixa] : styles.page}>
+        {marca && camadaDaMarca(marca)}
         {/* Header — o cliente vem primeiro: o laudo é dele. Estrata.Studio
             e o fabricante (vdc.studio) assinam embaixo, como endosso (DS §7 impressão). */}
         <View style={styles.headerRow}>
@@ -512,7 +549,7 @@ export function FichaPdfDocument({
           } />
         </View>
       </Page>
-      {tabelasLog.map(({ campo, tabela }) => paginaTabelaLog(campo, tabela, ficha))}
+      {tabelasLog.map(({ campo, tabela }) => paginaTabelaLog(campo, tabela, ficha, marca))}
     </Document>
   );
 }
@@ -521,9 +558,15 @@ export function FichaPdfDocument({
  * Página em paisagem com a tabela de um campo de log (T-247). Função, não componente: devolve o `<Page>` direto.
  * O cabeçalho da tabela é `fixed`: repete em toda página quando as linhas passam de uma folha.
  */
-function paginaTabelaLog(campo: Campo, tabela: TabelaLogPdf, ficha: FichaDetalheRow) {
+function paginaTabelaLog(campo: Campo, tabela: TabelaLogPdf, ficha: FichaDetalheRow, marca?: MarcaNaoValidado) {
   return (
-    <Page key={campo.name} size="A4" orientation="landscape" style={styles.pageLandscape}>
+    <Page
+      key={campo.name}
+      size="A4"
+      orientation="landscape"
+      style={marca ? [styles.pageLandscape, styles.paginaComFaixa] : styles.pageLandscape}
+    >
+      {marca && camadaDaMarca(marca)}
       <Text style={styles.sectionTitle}>
         {campo.label} — {ficha.codigo_exibicao ?? ficha.unique_id ?? ficha.fe_code}
       </Text>
@@ -556,6 +599,22 @@ function paginaTabelaLog(campo: Campo, tabela: TabelaLogPdf, ficha: FichaDetalhe
       </View>
     </Page>
   );
+}
+
+/**
+ * Marca do PDF emitido antes da validação (0228), para o alto de CADA página (retrato e paisagem): primeiro a marca
+ * d'água diagonal clara (desenhada antes do conteúdo, fica atrás dele) e depois a faixa com situação, quem emitiu e quando.
+ * Ambas `fixed`: repetem em toda página que o conteúdo gerar.
+ */
+function camadaDaMarca(marca: MarcaNaoValidado) {
+  return [
+    <View key="marca-dagua" style={styles.marcaDaguaCamada} fixed>
+      <Text style={styles.marcaDagua}>{MARCA_NAO_VALIDADO}</Text>
+    </View>,
+    <View key="marca-faixa" style={styles.faixaNaoValidado} fixed>
+      <Text>{textoDaFaixa(marca)}</Text>
+    </View>,
+  ];
 }
 
 interface ItemRowProps {

@@ -77,6 +77,17 @@ export const PAPEIS_RECEBER_REMESSA = ["owner", "admin", "gestor", "operador", P
 /** "Ver fichas de ensaio": quem vê relatórios mais o laboratório (`pode_ver_fichas`, 0226). Indicadores e NC seguem só de `PAPEIS_VER_RELATORIOS`. */
 export const PAPEIS_VER_FICHAS = [...PAPEIS_VER_RELATORIOS, PAPEL_LABORATORIO] as const satisfies readonly UserRole[];
 
+/**
+ * PDF da ficha ANTES da validação (marca "NÃO VALIDADO", 0228): quem preenche E vê a ficha. A planilha só sai depois de validar.
+ * Decisão por obra: `exportacoesDaFicha` (lib/auth.ts); no banco, `registrar_emissao_ficha`.
+ */
+export const PAPEIS_EMITIR_FICHA_NAO_VALIDADA = PAPEIS_PREENCHER_FICHA.filter((p) =>
+  (PAPEIS_VER_FICHAS as readonly string[]).includes(p)
+) as readonly UserRole[];
+
+/** Ficha REPROVADA: o PDF com a marca sai para todo papel que vê as fichas (leitor incluído). Fiscal da usina e apontador não. */
+export const PAPEIS_EMITIR_FICHA_REPROVADA = PAPEIS_VER_FICHAS;
+
 export function papelVeFichas(papel: string | null | undefined): boolean {
   return PAPEIS_VER_FICHAS.some((p) => p === papel);
 }

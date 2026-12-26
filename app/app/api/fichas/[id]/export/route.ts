@@ -26,14 +26,23 @@ import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { logger } from "@/lib/logger";
 import { createServerClient } from "@/lib/supabase-server";
-import { getFichaById } from "@/lib/ficha/queries";
+import { getFichaById, nomeDoUsuario, registrarEmissaoFicha } from "@/lib/ficha/queries";
+import { fichaPrecisaDeMarca, montarMarcaNaoValidado } from "@/lib/ficha/emissao";
+import type { FichaStatus } from "@/lib/ficha/status";
 import { brutoDeProjeto, resolverFe02Ref, valoresDeProjeto } from "@/lib/ficha/valores_projeto";
 import { calcularFicha } from "@/lib/ficha/calculo";
 import type { FichaDetalheRow } from "@/lib/ficha/schema";
 import { getSpec } from "@/lib/domain/ficha_catalogo/_helpers";
 import { EXPORTERS } from "@/lib/export/excel";
 import { renderPdf } from "@/lib/export/pdf/render";
-import { ACTIVE_OBRA_COOKIE, ehSoLaboratorio, podeVerRelatorios, SEM_ACESSO_RELATORIOS } from "@/lib/auth";
+import {
+  ACTIVE_OBRA_COOKIE,
+  ehSoLaboratorio,
+  exportacoesDaFicha,
+  obraDaFicha,
+  podeVerFichas,
+  SEM_ACESSO_RELATORIOS,
+} from "@/lib/auth";
 import { estourouLimite, respostaRateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -110,26 +119,37 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
     return respostaRateLimit();
   }
 
-  // --------------------------------------------------------------------------
-  // 2. Obra ativa (cookie). 400 se ausente.
-  // --------------------------------------------------------------------------
-  const obraId = (await cookies()).get(ACTIVE_OBRA_COOKIE)?.value;
-  if (!obraId) {
-    // O laboratório não tem obra ativa: a recusa é de permissão (a exportação segue fechada para ele), não de obra.
-    if (await ehSoLaboratorio()) {
-      return NextResponse.json(
-        { error: SEM_ACESSO_RELATORIOS },
-        { status: 403, headers: { "Cache-Control": "no-store" } }
-      );
-    }
+  const { id: fichaId } = params;
+  if (!fichaId) {
     return NextResponse.json(
-      { error: "Obra ativa não selecionada" },
+      { error: "ID da ficha ausente" },
       { status: 400, headers: { "Cache-Control": "no-store" } }
     );
   }
 
-  // P-04: exportar ficha é "Ver relatórios" (fiscal da usina e apontador não). 403 antes de ler a ficha.
-  if (!(await podeVerRelatorios(obraId))) {
+  // --------------------------------------------------------------------------
+  // 2. Obra: a ativa (cookie). O laboratório não tem obra ativa: a obra vem da ficha (a RLS só mostra as da concessão
+  //    dele; ficha invisível = 404). Os outros papéis sem obra ativa: 400.
+  // --------------------------------------------------------------------------
+  let obraId = (await cookies()).get(ACTIVE_OBRA_COOKIE)?.value ?? null;
+  if (!obraId) {
+    if (!(await ehSoLaboratorio())) {
+      return NextResponse.json(
+        { error: "Obra ativa não selecionada" },
+        { status: 400, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+    obraId = await obraDaFicha(fichaId);
+    if (!obraId) {
+      return NextResponse.json(
+        { error: "Ficha não encontrada" },
+        { status: 404, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+  }
+
+  // P-04: exportar ficha exige ver as fichas da obra (fiscal da usina e apontador não). 403 antes de ler a ficha.
+  if (!(await podeVerFichas(obraId))) {
     return NextResponse.json(
       { error: SEM_ACESSO_RELATORIOS },
       { status: 403, headers: { "Cache-Control": "no-store" } }
@@ -139,14 +159,6 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
   // --------------------------------------------------------------------------
   // 3. Busca ficha — RLS filtra acesso.
   // --------------------------------------------------------------------------
-  const { id: fichaId } = params;
-  if (!fichaId) {
-    return NextResponse.json(
-      { error: "ID da ficha ausente" },
-      { status: 400, headers: { "Cache-Control": "no-store" } }
-    );
-  }
-
   const fichaLida = await getFichaById(fichaId, obraId);
   const ficha = fichaLida ? await comCalculo(fichaLida, obraId) : null;
   if (!ficha) {
@@ -170,6 +182,21 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
   }
 
   const baseName = ficha.codigo_exibicao ?? ficha.unique_id ?? `ficha-${ficha.id}`;
+
+  // 0228: antes da validação só sai PDF (com marca e registro); a planilha só depois de validar.
+  const permitido = await exportacoesDaFicha(obraId, ficha.status);
+  if (format === "xlsx" && !permitido.xlsx) {
+    return NextResponse.json(
+      { error: ficha.status === "validado" ? SEM_ACESSO_RELATORIOS : "A planilha só sai depois da validação da ficha." },
+      { status: 403, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+  if (format === "pdf" && !permitido.pdf) {
+    return NextResponse.json(
+      { error: ficha.status === "validado" ? SEM_ACESSO_RELATORIOS : "Antes da validação, só quem preenche a ficha baixa o PDF." },
+      { status: 403, headers: { "Cache-Control": "no-store" } }
+    );
+  }
 
   try {
     if (format === "xlsx") {
@@ -213,13 +240,34 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
     // FE04: o laudo mostra o código da FE02 de referência, nunca o UUID (DECISÃO-58).
     // Mesmas regras de validade da grade: FE02 inválida não imprime referência.
     const fe02Ref = await resolverFe02Ref(ficha.fe_code, ficha.atributos?.fe02_ref_id, obraId);
-    const buf = await renderPdf(
+    const argsPdf = [
       spec,
       ficha,
       (tenant?.nome as string | undefined) ?? undefined,
       (tenant?.logo_url as string | null) ?? null,
-      fe02Ref.invalida ? undefined : fe02Ref.codigo
-    );
+      fe02Ref.invalida ? undefined : fe02Ref.codigo,
+    ] as const;
+    // Ficha validada sai como sempre: sem marca e sem registro.
+    let buf: Buffer;
+    if (fichaPrecisaDeMarca(ficha.status)) {
+      const nome = await nomeDoUsuario(user.id);
+      buf = await renderPdf(...argsPdf, montarMarcaNaoValidado(ficha.status as FichaStatus, nome, new Date()));
+      // Gerar, registrar, entregar: se o registro falha, o arquivo não sai.
+      let registrado = false;
+      try {
+        registrado = await registrarEmissaoFicha(fichaId);
+      } catch (err) {
+        logger.error({ err, fichaId }, "[api/fichas/export] registro da emissão");
+      }
+      if (!registrado) {
+        return NextResponse.json(
+          { error: "Não foi possível registrar a emissão do PDF. Nada foi entregue. Tente novamente." },
+          { status: 500, headers: { "Cache-Control": "no-store" } }
+        );
+      }
+    } else {
+      buf = await renderPdf(...argsPdf);
+    }
     return new Response(new Uint8Array(buf), {
       status: 200,
       headers: {

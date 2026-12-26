@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import {
   ehSoLaboratorio,
   exigirVerRelatorios,
+  exportacoesDaFicha,
   podeDescartarFicha,
   podeLigarEquipamentoLote,
   podeTransitarFicha,
@@ -23,6 +24,7 @@ import {
   listVersoesByFichaId,
   listEquipamentosDaFicha,
   listDecisoesByFichaId,
+  listEmissoesByFichaId,
 } from "@/lib/ficha/queries";
 import { ehValidadorFicha, feLigaLote, FICHA_TRANSICOES, type FichaStatus } from "@/lib/ficha/status";
 import { listLotesParaFicha } from "@/lib/lote/detalhe/queries";
@@ -69,13 +71,14 @@ export default async function FichaDetalhePage(
   const user = await requireUser();
   if (soLaboratorio && !(await podeVerFichas(obraId))) notFound();
 
-  const [ficha, versoes, equipamentos, historico] = await Promise.all([
+  const [ficha, versoes, equipamentos, historico, emissoes] = await Promise.all([
     getFichaById(id, obraId),
     listVersoesByFichaId(id),
     soLaboratorio ? Promise.resolve([]) : listEquipamentosDaFicha(id),
     listDecisoesByFichaId(id),
+    listEmissoesByFichaId(id),
   ]);
-  const secaoDecisoes = <HistoricoDecisoes decisoes={historico.decisoes} desde={historico.desde} />;
+  const secaoDecisoes = <HistoricoDecisoes decisoes={historico.decisoes} desde={historico.desde} emissoes={emissoes} />;
 
   // 404 real — RLS já filtrou; null significa "não existe OU não acessível".
   if (!ficha) {
@@ -85,6 +88,8 @@ export default async function FichaDetalhePage(
   // Role gate server-side (botão Validar da grade e ações de status do detalhe — T-272 F11).
   // Em erro de RPC, resolveUserContext retorna false (deny by default).
   const supabase = await createServerClient();
+  // 0228: o que esta pessoa baixa desta ficha (a mesma função da rota): PDF (com marca antes de validar) e planilha (só validada).
+  const exp = await exportacoesDaFicha(obraId, ficha.status);
   // Laboratório nunca valida nem devolve (DECISÃO-371); só descarta o próprio rascunho e liga equipamento.
   const podeValidar = soLaboratorio ? false : ehValidadorFicha(await resolveUserContext(supabase, user.id, obraId));
   const podeDescartar = soLaboratorio
@@ -152,7 +157,7 @@ export default async function FichaDetalhePage(
         ficha={ficha}
         versoes={versoes}
         podeValidar={podeValidar}
-        excelDisponivel={ficha.fe_code in EXPORTERS}
+        excelDisponivel={exp.xlsx && ficha.fe_code in EXPORTERS}
         equipamentos={equipamentos}
         limitesConfig={limitesConfig}
         valoresProjeto={valoresProjeto}
@@ -162,7 +167,8 @@ export default async function FichaDetalhePage(
         podeDescartar={podeDescartar}
         destinosPermitidos={destinosPermitidos}
         loteEditavel={podeLigar}
-        exportDisponivel={!soLaboratorio}
+        exportDisponivel={exp.pdf}
+        soLaboratorio={soLaboratorio}
       />
       {secaoEquipamentosLab}
       {secaoDecisoes}
@@ -173,7 +179,7 @@ export default async function FichaDetalhePage(
   // Wave 2+ fallback — FichaDetalhe server-only (read-only legado).
   return (
     <>
-      <FichaDetalhe ficha={ficha} versoes={versoes} equipamentos={equipamentos} podeValidar={podeValidar} podeDescartar={podeDescartar} destinosPermitidos={destinosPermitidos} />
+      <FichaDetalhe ficha={ficha} versoes={versoes} equipamentos={equipamentos} podeValidar={podeValidar} podeDescartar={podeDescartar} destinosPermitidos={destinosPermitidos} soLaboratorio={soLaboratorio} />
       {secaoEquipamentosLab}
       {secaoDecisoes}
     </>

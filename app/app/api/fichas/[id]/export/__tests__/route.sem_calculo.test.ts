@@ -44,7 +44,7 @@ describe("GET /api/fichas/[id]/export sem resultado gravado", () => {
     h.renderPdf.mockReset().mockResolvedValue(Buffer.from("x"));
     h.calcularFicha.mockReset().mockResolvedValue(CALCULADO);
     h.ficha = {
-      id: "f1", fe_code: "FE17", variante: null, codigo_exibicao: "F-1", projeto_dosagem_id: "p1",
+      id: "f1", fe_code: "FE17", variante: null, codigo_exibicao: "F-1", projeto_dosagem_id: "p1", status: "validado",
       atributos: { a: 1 }, resultado_bruto: { r: 1 }, resultado_calc: null, limites_aplicados: null,
     };
   });

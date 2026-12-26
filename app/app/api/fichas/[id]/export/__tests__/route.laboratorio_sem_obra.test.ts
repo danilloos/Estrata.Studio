@@ -13,6 +13,7 @@ vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("@/lib/supabase-server", () => ({
   createServerClient: async () => ({
     auth: { getUser: async () => ({ data: { user: { id: "u1" } } }) },
+    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }) }),
     rpc: h.rpc,
   }),
 }));
@@ -33,11 +34,11 @@ beforeEach(() => {
 });
 
 describe("GET /api/fichas/[id]/export — sem obra ativa", () => {
-  it("só-laboratório: 403 com a mensagem de relatórios, sem ler a ficha", async () => {
+  // 0228: o laboratório baixa (a obra vem da ficha, ver route.emissao.test.ts). Ficha que a RLS não mostra a ele: 404, sem ler a ficha.
+  it("só-laboratório com ficha fora da concessão dele: 404, sem ler a ficha", async () => {
     h.soLab = true;
     const res = await pedir();
-    expect(res.status).toBe(403);
-    expect((await res.json()).error).toMatch(/relatórios/);
+    expect(res.status).toBe(404);
     expect(h.getFichaById).not.toHaveBeenCalled();
   });
 

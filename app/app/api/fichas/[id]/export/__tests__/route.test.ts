@@ -13,7 +13,7 @@ vi.mock("@/lib/supabase-server", () => ({
   }),
 }));
 vi.mock("@/lib/ficha/queries", () => ({
-  getFichaById: async () => ({ id: "f1", fe_code: "FE17", codigo_exibicao: "F-1" }),
+  getFichaById: async () => ({ id: "f1", fe_code: "FE17", codigo_exibicao: "F-1", status: "validado" }),
 }));
 vi.mock("@/lib/export/excel", () => ({
   EXPORTERS: { FE17: async () => { throw new Error("SEGREDO: connection refused 10.0.0.5:5432"); } },

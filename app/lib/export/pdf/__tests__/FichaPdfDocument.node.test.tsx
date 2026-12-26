@@ -187,3 +187,36 @@ describe("laudo PDF em Node (fora do jsdom)", () => {
     expect(pdf.toString("latin1")).toContain("/MediaBox [0 0 841.89");
   }, T);
 });
+
+describe("laudo PDF não validado (0228), renderizado de verdade", () => {
+  const T = 60000;
+  const marca = { situacao: "Em ensaio", emitidoPor: "Maria Fictícia", emitidoEm: "01/08/2031 22:30" };
+  const emEnsaio = (o: Partial<FichaDetalheRow> = {}) => makeFicha({ status: "em_ensaio", parecer: null, ...o });
+
+  it("retrato: PDF válido, mesmas páginas, mais texto desenhado que o laudo sem marca (faixa e marca d'água)", async () => {
+    const sem = await renderPdf(FE17_CAP_50_70, emEnsaio(), "Concessionária Exemplo S.A.", null);
+    const com = await renderPdf(FE17_CAP_50_70, emEnsaio(), "Concessionária Exemplo S.A.", null, undefined, marca);
+    gravar("amostra-nao-validado-retrato", com);
+    expect(com.subarray(0, 5).toString("latin1")).toBe("%PDF-");
+    expect(contarPaginas(com)).toBe(contarPaginas(sem));
+    expect(contarOperadoresDeTexto(com)).toBeGreaterThan(contarOperadoresDeTexto(sem));
+  }, T);
+
+  it("paisagem com 60 linhas: todas as páginas ganham texto da faixa e da marca", async () => {
+    const f = emEnsaio({ resultado_bruto: { furos: sessentaLinhas } as never });
+    const sem = await renderPdf(specLog, f, "Concessionária Exemplo S.A.", null);
+    const com = await renderPdf(specLog, f, "Concessionária Exemplo S.A.", null, undefined, marca);
+    gravar("amostra-nao-validado-com-paisagem", com);
+    expect(com.toString("latin1")).toContain("/MediaBox [0 0 841.89");
+    expect(contarPaginas(com)).toBeGreaterThanOrEqual(contarPaginas(sem));
+    // Duas peças de texto por página (faixa e marca) a mais.
+    expect(contarOperadoresDeTexto(com) - contarOperadoresDeTexto(sem)).toBeGreaterThanOrEqual(2 * contarPaginas(sem));
+  }, T);
+
+  it("sem marca o laudo é o mesmo de antes (mesmo número de páginas e de operadores de texto)", async () => {
+    const a = await renderPdf(FE17_CAP_50_70, makeFicha(), "Concessionária Exemplo S.A.", null);
+    const b = await renderPdf(FE17_CAP_50_70, makeFicha(), "Concessionária Exemplo S.A.", null, undefined, undefined);
+    expect(contarPaginas(b)).toBe(contarPaginas(a));
+    expect(contarOperadoresDeTexto(b)).toBe(contarOperadoresDeTexto(a));
+  }, T);
+});
