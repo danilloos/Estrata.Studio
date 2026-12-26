@@ -9,6 +9,14 @@ import { QrScanner } from "@/components/ui/QrScanner";
 import { Modal } from "@/components/ui/Modal";
 import { computeCalibracaoStatus } from "@/lib/equipamento/status";
 import {
+  CATEGORIAS,
+  CATEGORIA_LABEL,
+  SUBGRUPOS_ASFALTO,
+  SUBGRUPO_LABEL,
+  categoriaDaFamilia,
+  subgrupoDeAsfalto,
+} from "@/lib/ficha/categorias";
+import {
   consultarEquipamentoAction,
   abrirFichaAction,
   type EquipamentoResumo,
@@ -49,22 +57,8 @@ export interface FeOption {
   familia: string;
 }
 
-interface ClasseOption {
-  value: string;
-  label: string;
-  familias: readonly string[];
-}
-
-/**
- * 3 classes pedidas pelo usuário — o catálogo tem 5 famílias; Ligantes
- * entra dentro de Asfalto (nenhuma FE usa familia="geral" hoje, conferido
- * no catálogo — nada fica órfão desta classificação).
- */
-const CLASSES: readonly ClasseOption[] = [
-  { value: "solos", label: "Solos", familias: ["solos_agregados"] },
-  { value: "asfalto", label: "Asfalto", familias: ["misturas_asfalticas", "ligantes"] },
-  { value: "concreto", label: "Concreto", familias: ["concreto_portland"] },
-];
+/** As classes são as categorias da lista de fichas (mesma ordem e rótulos, `lib/ficha/categorias.ts`). */
+const CLASSES = CATEGORIAS.map((c) => ({ value: c, label: CATEGORIA_LABEL[c] }));
 
 const STEPS = ["Equipamento", "Segmento e etapa", "Classe", "Ensaio", "Revisar"] as const;
 
@@ -181,9 +175,8 @@ export function NovaFichaWizard({
 
   function aoEscolherClasse(novaClasse: string) {
     setClasse(novaClasse);
-    const opcao = CLASSES.find((c) => c.value === novaClasse);
     const feAtual = feCodes.find((f) => f.code === feCode);
-    if (opcao && feAtual && !opcao.familias.includes(feAtual.familia)) {
+    if (feAtual && categoriaDaFamilia(feAtual.familia) !== novaClasse) {
       setFeCode("");
     }
   }
@@ -230,8 +223,13 @@ export function NovaFichaWizard({
 
   const classeOpcao = CLASSES.find((c) => c.value === classe);
   const feCodesFiltrados = classeOpcao
-    ? feCodes.filter((f) => classeOpcao.familias.includes(f.familia))
+    ? feCodes.filter((f) => categoriaDaFamilia(f.familia) === classeOpcao.value)
     : feCodes;
+  const opcaoFe = (f: FeOption) => (
+    <option key={f.code} value={f.code}>
+      {f.code} — {f.label}
+    </option>
+  );
 
   const trechoLabel = trechos.find((t) => t.id === trechoId)?.label ?? trechoId;
   const etapaLabel = etapas.find((e) => e.id === etapaObraId)?.nome ?? etapaObraId;
@@ -559,11 +557,16 @@ export function NovaFichaWizard({
               className={selectCls}
             >
               <option value="">Selecione a ficha de ensaio…</option>
-              {feCodesFiltrados.map((f) => (
-                <option key={f.code} value={f.code}>
-                  {f.code} — {f.label}
-                </option>
-              ))}
+              {classe === "asfalto"
+                ? SUBGRUPOS_ASFALTO.map((s) => {
+                    const doSubgrupo = feCodesFiltrados.filter((f) => subgrupoDeAsfalto(f.familia, f.code) === s);
+                    return doSubgrupo.length > 0 ? (
+                      <optgroup key={s} label={SUBGRUPO_LABEL[s]}>
+                        {doSubgrupo.map(opcaoFe)}
+                      </optgroup>
+                    ) : null;
+                  })
+                : feCodesFiltrados.map(opcaoFe)}
             </select>
           </div>
 

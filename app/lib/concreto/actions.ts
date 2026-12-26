@@ -32,11 +32,13 @@ export type AbrirFichaActionState =
   | null;
 
 const ROTA = "/concreto";
+/** A lista de moldagens vive em /fichas (categoria Concreto); /concreto só redireciona para lá. */
+const LISTA = "/fichas";
 const SEM_PERMISSAO_FICHA = "Você não tem permissão para preencher esta ficha, ou a ficha não foi encontrada.";
 
 /** A lista, a página da moldagem e a página da ficha mostram o vínculo do cilindro: as três atualizam. */
 function revalidarVinculo() {
-  revalidatePath(ROTA);
+  revalidatePath(LISTA);
   revalidatePath(`${ROTA}/[id]`, "page");
   revalidatePath("/fichas/[id]", "page");
 }
@@ -62,7 +64,7 @@ export async function criarMoldagemAction(_prev: MoldagemActionState, formData: 
 
   const r = await criarMoldagem({ projetoId, obraId, ...parsed.data });
   if (!r.ok) return { ok: false, error: r.error };
-  revalidatePath(ROTA);
+  revalidatePath(LISTA);
   return { ok: true, id: r.id, codigo: r.codigo };
 }
 

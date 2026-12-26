@@ -79,6 +79,8 @@ export interface NavItem {
   acesso?: keyof NavAcesso;
   /** Só a rota exata marca o item ativo (`/admin` não pode marcar `/admin/...`). */
   exato?: boolean;
+  /** Outras rotas que também marcam este item ativo (telas que vivem dentro dele, mas não são sub-rota). */
+  tambem?: readonly string[];
   /**
    * P-04: tela de relatório ("Ver relatórios" da matriz). Só aparece para papel que vê relatórios
    * (`papelVeRelatorios`, a mesma regra de `podeVerRelatorios` na página e do banco).
@@ -146,10 +148,9 @@ export const NAV_ITEMS: NavItem[] = [
   // Laboratório. "Controle Tecnológico" (/fichas/nova) sai do menu: vira o
   // botão "Nova ficha" em passo seguinte.
   // O laboratório abre só esta tela da lista (0227): uma lista com todas as fichas da concessão dele.
-  { href: "/fichas", label: "Fichas de ensaio", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor", PAPEL_LABORATORIO], relatorio: true, fichas: true },
+  // O concreto moldado (0234) vive em /fichas?categoria=concreto; `/concreto/<id>` (a moldagem) marca este item.
+  { href: "/fichas", label: "Fichas de ensaio", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor", PAPEL_LABORATORIO], relatorio: true, fichas: true, tambem: ["/concreto"] },
   { href: "/ensaios", label: "Ensaios", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor"] },
-  // Concreto moldado na obra (0234): o laboratório lê a moldagem e liga o cilindro à ficha; cadastrar é de quem escreve na concessão.
-  { href: "/concreto", label: "Concreto moldado", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor", PAPEL_LABORATORIO] },
   { href: "/estudos", label: "Estudos e dosagem", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor"] },
   { href: "/dimensionamento", label: "Dimensionamento", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor"] },
   // Acervo.
@@ -228,15 +229,18 @@ export function menuDoPapel(
  */
 export function getActiveNavItem(pathname: string): NavItem | null {
   let best: NavItem | null = null;
+  let bestLen = -1;
   for (const item of NAV_ITEMS) {
-    const prefix = item.href;
-    if (
-      pathname === prefix ||
-      (!item.exato && pathname.startsWith(`${prefix}/`))
-    ) {
-      // Mantém o de prefixo mais longo (mais específico).
-      if (!best || prefix.length > best.href.length) {
-        best = item;
+    for (const prefix of [item.href, ...(item.tambem ?? [])]) {
+      if (
+        pathname === prefix ||
+        (!item.exato && pathname.startsWith(`${prefix}/`))
+      ) {
+        // Mantém o de prefixo mais longo (mais específico).
+        if (prefix.length > bestLen) {
+          best = item;
+          bestLen = prefix.length;
+        }
       }
     }
   }

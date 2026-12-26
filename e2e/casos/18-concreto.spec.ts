@@ -5,6 +5,9 @@ import { clicarAte, irPara, paginaInterativa } from "../lib/sessao";
 // Concreto moldado, do cadastro da moldagem ao cilindro ligado à ficha de rompimento: moldagem com 2 cilindros, etiquetas -1 e -2,
 // ficha nova aberta pelo cilindro já preenchida, desligar o cilindro e a tela sem rolar para o lado no celular. Dados fictícios.
 
+// As moldagens vivem em Fichas de ensaio, categoria Concreto; o endereço antigo `/concreto` redireciona para lá.
+const LISTA_MOLDAGENS = "/fichas?categoria=concreto";
+
 const semRolagemLateral = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
 /** Preenche e envia o cadastro da moldagem no painel flutuante; devolve o id da moldagem aberta. */
@@ -31,8 +34,26 @@ test("Moldagem com 2 cilindros: etiquetas -1 e -2, ficha de rompimento aberta pe
   const page = campo.admin.page;
   await page.setViewportSize({ width: 1280, height: 800 });
 
-  // Lista vazia explica o próximo passo; o cadastro é um painel flutuante por cima dela.
+  // O endereço antigo da lista abre a categoria Concreto de Fichas de ensaio, com a seção Moldagens.
   await irPara(page, "/concreto");
+  await expect(page).toHaveURL(/\/fichas\?categoria=concreto/);
+  await expect(page.getByTestId("moldagens-secao").getByRole("heading", { name: "Moldagens" })).toBeVisible();
+
+  // O menu não tem mais um item só do concreto, e trocar a categoria tira e devolve a seção.
+  await expect(page.locator('nav a[href="/concreto"]')).toHaveCount(0);
+  await paginaInterativa(page);
+  const categoria = (valor: string) => page.getByRole("radiogroup", { name: "Filtrar por categoria" }).locator(`[data-segmented-option="${valor}"]`);
+  await clicarAte(
+    () => categoria("asfalto").click(),
+    () => expect(page).toHaveURL(/\/fichas\?categoria=asfalto/, { timeout: 12_000 }),
+  );
+  await expect(page.getByRole("radiogroup", { name: "Filtrar por subgrupo" })).toBeVisible();
+  await expect(page.getByTestId("moldagens-secao")).toHaveCount(0);
+  await categoria("concreto").click();
+  await expect(page.getByTestId("moldagens-secao")).toBeVisible();
+
+  // Lista vazia explica o próximo passo; o cadastro é um painel flutuante por cima dela.
+  await irPara(page, LISTA_MOLDAGENS);
   await paginaInterativa(page);
   await expect(page.getByText("Nenhuma moldagem de concreto ainda")).toBeVisible();
   await expect(page.getByText(/Cadastre a moldagem, informe a idade de cada cilindro/)).toBeVisible();
@@ -53,7 +74,7 @@ test("Moldagem com 2 cilindros: etiquetas -1 e -2, ficha de rompimento aberta pe
   await expect(page.getByTestId("cilindro-linha").first()).toContainText("sem ficha");
 
   // A lista mostra a moldagem, com 0 de 2 cilindros com ficha.
-  await irPara(page, "/concreto");
+  await irPara(page, LISTA_MOLDAGENS);
   await expect(page.getByTestId("moldagem-data-table")).toContainText("CPC-0001");
   await expect(page.getByTestId("moldagem-data-table")).toContainText("0 de 2");
   expect(await semRolagemLateral(page), "A lista não devia rolar para o lado no computador.").toBe(true);
@@ -130,7 +151,7 @@ test("Moldagem com 2 cilindros: etiquetas -1 e -2, ficha de rompimento aberta pe
 
   // Celular: a lista e a moldagem não rolam para o lado.
   await page.setViewportSize({ width: 390, height: 844 });
-  await irPara(page, "/concreto");
+  await irPara(page, LISTA_MOLDAGENS);
   await expect(page.getByTestId("moldagem-data-table")).toContainText("CPC-0001");
   expect(await semRolagemLateral(page), "A lista não devia rolar para o lado no celular.").toBe(true);
   await irPara(page, `/concreto/${id}`);
@@ -149,7 +170,7 @@ test("Etiqueta com texto longo: código, datas, idade e fck saem inteiros; só o
     `insert into concreto_contador (projeto_id, ultimo) select id, 12344 from projeto where nome = '${projeto}'
        on conflict (projeto_id) do update set ultimo = 12344`,
   );
-  await irPara(page, "/concreto");
+  await irPara(page, LISTA_MOLDAGENS);
   await paginaInterativa(page);
   const peca = "Viga de transição do encontro norte do viaduto sobre a rodovia, trecho entre os eixos 12 e 13, face interna";
   const id = await cadastrarMoldagem(page, {

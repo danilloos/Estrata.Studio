@@ -4,6 +4,8 @@ import { createServerClient } from "@/lib/supabase-server";
 import { podeTransitarFichaComRole } from "@/lib/ficha/status";
 import { listFichas } from "@/lib/ficha/queries";
 import { parseFichaFilters, FICHA_FILTERS_DEFAULT } from "@/lib/ficha/schema";
+import { categoriaDaUrl } from "@/lib/ficha/categorias";
+import { MoldagensSecao } from "../concreto/MoldagensSecao";
 import { FichasListagem } from "./FichasListagem";
 import { NovaFichaLink } from "./NovaFichaLink";
 
@@ -23,6 +25,9 @@ import { NovaFichaLink } from "./NovaFichaLink";
  * alimenta o form dinâmico (campos por spec). Para FEs não catalogados,
  * UI renderiza campos genéricos (jsonb livre).
  *
+ * **Categorias:** `?categoria=asfalto|concreto|solos` (Todas é o padrão). Em Concreto a tela mostra antes
+ * a seção "Moldagens" (`../concreto/MoldagensSecao`); `/concreto` redireciona para cá.
+ *
  * **Filtro de status:** vindo da URL (?status=validado) ou via
  * SegmentedControl client-side (FichasListagem). Quando a URL traz filtro,
  * repassamos para a listagem que mescla com o estado local.
@@ -33,9 +38,20 @@ export default async function FichasPage(
   }
 ) {
   const searchParams = await props.searchParams;
-  const filters = searchParams
+  const parsed = searchParams
     ? parseFichaFilters(searchParams)
     : FICHA_FILTERS_DEFAULT;
+  // Categoria (`?categoria=`) ou o `?familia=` antigo. A lista vem inteira do banco e a categoria filtra no navegador:
+  // trocar de categoria não pode esconder ficha, e "Todas" é o padrão (a fila "Aguardando validação" vê todas).
+  const categoriaParam = searchParams?.categoria;
+  const { categoria, subgrupo } = categoriaDaUrl(
+    (Array.isArray(categoriaParam) ? categoriaParam[0] : categoriaParam) ?? null,
+    parsed.familia
+  );
+  const filters = { ...parsed, familia: null };
+  // Só a categoria Concreto traz as moldagens. A troca de categoria no navegador navega para `/fichas?categoria=...`
+  // (router.push): o servidor roda de novo e a seção entra ou sai, sem busca por conta do cliente.
+  const verConcreto = categoria === "concreto";
 
   // 0227: o laboratório cai numa lista só, com todas as fichas da concessão dele (a RLS limita), o nome da obra
   // numa coluna e o filtro por obra. Sem obra ativa; sem fila de validação nem devolução em lote.
@@ -50,14 +66,16 @@ export default async function FichasPage(
           </div>
           {obras.length > 0 && <NovaFichaLink />}
         </header>
-        <FichasListagem rows={fichas} initialFilters={filters} obrasLaboratorio={obras} />
+        <FichasListagem rows={fichas} categoria={categoria} subgrupoInicial={subgrupo} initialFilters={filters} obrasLaboratorio={obras}>
+          {verConcreto && <MoldagensSecao projetoId={null} soLab />}
+        </FichasListagem>
       </div>
     );
   }
 
   // P-04: fichas são "Ver relatórios" — fiscal da usina e apontador voltam para /home.
   await exigirVerRelatorios();
-  const { obraId } = await getActiveObraContext();
+  const { obraId, projetoId } = await getActiveObraContext();
 
   // T-234: mesma regra do botão "Reprovar" da ficha (admin ou gestor da obra).
   const user = await requireUser();
@@ -85,7 +103,9 @@ export default async function FichasPage(
         <NovaFichaLink />
       </header>
 
-      <FichasListagem rows={fichas} initialFilters={filters} podeDevolver={podeDevolver} />
+      <FichasListagem rows={fichas} categoria={categoria} subgrupoInicial={subgrupo} initialFilters={filters} podeDevolver={podeDevolver}>
+        {verConcreto && <MoldagensSecao projetoId={projetoId} soLab={false} />}
+      </FichasListagem>
     </div>
   );
 }
