@@ -1,7 +1,19 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireUser, requireActiveObra, podeEscrever, SO_CONSULTA } from "@/lib/auth";
+import {
+  requireUser,
+  requireActiveObra,
+  requireObraDaFicha,
+  podeEscrever,
+  podePreencherFicha,
+  podeTransitarFicha,
+  podeLigarEquipamentoLote,
+  SO_CONSULTA,
+} from "@/lib/auth";
+import { createServerClient } from "@/lib/supabase-server";
+import { z } from "@/lib/zod";
+import { listEquipamentosLaboratorio, ligarEquipamentoFicha, soltarEquipamentoFicha } from "@/lib/ficha/laboratorio";
 import { FICHA_STATUS_UPDATE_SCHEMA } from "@/lib/ficha/schema";
 import { isFichaStatus, type FichaStatus } from "@/lib/ficha/status";
 import { updateFichaStatus } from "@/lib/ficha/queries";
@@ -37,10 +49,11 @@ export async function updateFichaStatusAction(
   _prev: UpdateFichaStatusState,
   formData: FormData
 ): Promise<UpdateFichaStatusState> {
-  // 1. Contexto server-side.
-  await requireUser();
-  const obraId = await requireActiveObra();
-  if (!(await podeEscrever())) return { ok: false, error: SO_CONSULTA };
+  // 1. Contexto server-side. A obra vem da ficha para o laboratório (sem obra ativa); os outros papéis seguem o cookie.
+  const user = await requireUser();
+  const fichaIdForm = String(formData.get("fichaId") ?? "").trim();
+  const obraId = await requireObraDaFicha(fichaIdForm);
+  const escreve = await podeEscrever(obraId);
 
   // 2. Extrai FormData.
   const raw = {
@@ -64,14 +77,36 @@ export async function updateFichaStatusAction(
   const novoStatus: FichaStatus = parsed.data.novoStatus;
   void isFichaStatus; // import mantém typeguard disponível p/ refinos futuros
 
-  // 5. Delega para queries.updateFichaStatus (state machine + role + RLS).
+  // 4b. Quem não escreve na obra: só o laboratório (0227). Anda entre rascunho, em coleta e em ensaio e descarta o
+  // PRÓPRIO rascunho; validar, reprovar, repetir e reabrir ficam com o escritório (`podeTransitarFicha`).
+  if (!escreve) {
+    const supabase = await createServerClient();
+    const { data: alvo } = await supabase
+      .from("ficha_en_saio")
+      .select("status, criado_por")
+      .eq("id", parsed.data.fichaId)
+      .maybeSingle();
+    const ficha = alvo as { status: string; criado_por: string | null } | null;
+    if (!ficha || !(await podeTransitarFicha(obraId, ficha, novoStatus, user.id))) {
+      return {
+        ok: false,
+        error:
+          novoStatus === "descartado"
+            ? "O laboratório descarta só o próprio rascunho."
+            : "O laboratório muda a ficha só entre rascunho, em coleta e em ensaio.",
+      };
+    }
+  }
+
+  // 5. Delega para queries.updateFichaStatus (state machine + role + RLS). O laboratório não grava parecer
+  // (o banco recusa mudar o parecer ao descartar): o valor do formulário não segue por este caminho.
   const result = await updateFichaStatus(
     parsed.data.fichaId,
     obraId,
     novoStatus,
     {
       justificativa: parsed.data.justificativa,
-      parecer: parsed.data.parecer,
+      parecer: escreve ? parsed.data.parecer : undefined,
     }
   );
 
@@ -88,8 +123,58 @@ export async function updateFichaStatusAction(
 }
 
 // ----------------------------------------------------------------------------
-// Helpers
+// Equipamento da ficha (0227): o laboratório escolhe o equipamento usado
 // ----------------------------------------------------------------------------
+
+export type VinculoEquipamentoState = { ok: true } | { ok: false; error: string };
+
+const GUID = z.string().guid();
+
+const MSG_SO_FICHA_PROPRIA = "O laboratório liga equipamento e lote só na ficha que ele abriu.";
+
+/** DECISÃO-373: equipamento e lote só na ficha do próprio laboratório (`podeLigarEquipamentoLote`); o banco confere de novo. */
+async function negadoVinculo(
+  userId: string,
+  fichaId: string,
+  obraId: string
+): Promise<{ ok: false; error: string } | null> {
+  const supabase = await createServerClient();
+  const { data } = await supabase.from("ficha_en_saio").select("criado_por").eq("id", fichaId).maybeSingle();
+  const ficha = data as { criado_por: string | null } | null;
+  if (!ficha) return { ok: false, error: "Ficha não encontrada." };
+  if (await podeLigarEquipamentoLote(obraId, ficha, userId)) return null;
+  return { ok: false, error: MSG_SO_FICHA_PROPRIA };
+}
+
+/** Quem preenche a ficha liga o equipamento ATIVO que a lista dele mostra; o banco confere de novo (política da 0227). */
+export async function ligarEquipamentoFichaAction(fichaId: string, equipamentoId: string): Promise<VinculoEquipamentoState> {
+  const user = await requireUser();
+  if (!GUID.safeParse(fichaId).success || !GUID.safeParse(equipamentoId).success) return { ok: false, error: "Ficha ou equipamento inválido." };
+  const obraId = await requireObraDaFicha(fichaId);
+  if (!(await podePreencherFicha(obraId))) return { ok: false, error: SO_CONSULTA };
+  const negado = await negadoVinculo(user.id, fichaId, obraId);
+  if (negado) return negado;
+  const escolhido = (await listEquipamentosLaboratorio()).find((e) => e.id === equipamentoId);
+  if (!escolhido) return { ok: false, error: "Equipamento não encontrado." };
+  if (!escolhido.ativo) return { ok: false, error: `Equipamento ${escolhido.codigo} está inativo.` };
+  const r = await ligarEquipamentoFicha(fichaId, equipamentoId);
+  if (r.error) return { ok: false, error: r.error };
+  revalidatePath(`/fichas/${fichaId}`);
+  return { ok: true };
+}
+
+export async function soltarEquipamentoFichaAction(fichaId: string, equipamentoId: string): Promise<VinculoEquipamentoState> {
+  const user = await requireUser();
+  if (!GUID.safeParse(fichaId).success || !GUID.safeParse(equipamentoId).success) return { ok: false, error: "Ficha ou equipamento inválido." };
+  const obraId = await requireObraDaFicha(fichaId);
+  if (!(await podePreencherFicha(obraId))) return { ok: false, error: SO_CONSULTA };
+  const negado = await negadoVinculo(user.id, fichaId, obraId);
+  if (negado) return negado;
+  const r = await soltarEquipamentoFicha(fichaId, equipamentoId);
+  if (r.error) return { ok: false, error: r.error };
+  revalidatePath(`/fichas/${fichaId}`);
+  return { ok: true };
+}
 
 
 // ----------------------------------------------------------------------------

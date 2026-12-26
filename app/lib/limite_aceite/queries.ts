@@ -2,7 +2,7 @@ import "server-only";
 
 import { createServerClient } from "@/lib/supabase-server";
 import { resolveTenantId } from "@/lib/tenant";
-import { requireUser } from "@/lib/auth";
+import { ehSoLaboratorio, requireUser } from "@/lib/auth";
 import { logger } from "@/lib/logger";
 import { mensagemErroBanco } from "@/lib/db/erro";
 import type { LimiteAceiteRow, LimiteParametro, LimiteTipo, LimiteValores } from "./schema";
@@ -34,6 +34,17 @@ export async function listLimitesAceite(): Promise<LimiteAceiteRow[]> {
   return (data ?? []) as unknown as LimiteAceiteRow[];
 }
 
+/** Laboratório (0227): limites só da concessão dele, pela visão mínima (o banco filtra); só o que o cálculo usa. */
+async function listLimitesLaboratorio(): Promise<LimiteAceiteRow[]> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.from("vw_laboratorio_limite_aceite").select("obra_id, tipo, valores");
+  if (error || !data) {
+    if (error) logger.warn({ err: error }, "[limite_aceite.listLimitesLaboratorio]");
+    return [];
+  }
+  return data as unknown as LimiteAceiteRow[];
+}
+
 /**
  * Limite EFETIVO de um tipo para a obra, em camadas por campo (obra > tenant >
  * normativo). Sempre devolve um valor — o motor nunca fica sem
@@ -43,7 +54,7 @@ export async function getLimiteEfetivo<T extends LimiteTipo>(
   obraId: string | null,
   tipo: T
 ): Promise<LimiteValores[T]> {
-  const rows = await listLimitesAceite();
+  const rows = (await ehSoLaboratorio()) ? await listLimitesLaboratorio() : await listLimitesAceite();
   const doTipo = rows.filter((r) => r.tipo === tipo);
   const override =
     obraId != null ? doTipo.find((r) => r.obra_id === obraId) : undefined;

@@ -1,6 +1,7 @@
 import { HomeMapFirst } from "@/components/home/HomeMapFirst";
 import { AcessosDaObra, AvisoAcesso, AvisoPacote } from "@/components/home/AcessosDaObra";
-import { getActiveObraId, podeVerLotes, podeVerRelatorios } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { ehSoLaboratorio, getActiveObraId, podeVerLotes, podeVerRelatorios } from "@/lib/auth";
 import { createServerClient } from "@/lib/supabase-server";
 import { getHomeAcessos, getHomeAlertas, getHomeCadeia, getHomeKpis, getHomeTrechos } from "@/lib/home/queries";
 import {
@@ -28,6 +29,8 @@ export default async function HomePage({
   const activeObraId = await getActiveObraId();
 
   if (!activeObraId) {
+    // 0227: o laboratório não tem obra ativa; a entrada dele é a lista de fichas.
+    if (await ehSoLaboratorio()) redirect("/fichas");
     return (
       <div className="px-4 py-5 lg:px-8 lg:py-7 max-w-[1280px]">
         <h1 className="font-display font-bold text-[26px] text-forest-ink leading-tight">Visão geral</h1>

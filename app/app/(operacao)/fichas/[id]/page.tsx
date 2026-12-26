@@ -1,6 +1,22 @@
 import { EXPORTERS } from "@/lib/export/excel";
 import { notFound } from "next/navigation";
-import { exigirVerRelatorios, requireUser, resolveUserContext } from "@/lib/auth";
+import {
+  ehSoLaboratorio,
+  exigirVerRelatorios,
+  podeDescartarFicha,
+  podeLigarEquipamentoLote,
+  podeTransitarFicha,
+  podeVerFichas,
+  requireObraDaFicha,
+  requireUser,
+  resolveUserContext,
+} from "@/lib/auth";
+import {
+  listEquipamentosDaFichaLaboratorio,
+  listEquipamentosLaboratorio,
+  listLotesLaboratorio,
+} from "@/lib/ficha/laboratorio";
+import { EquipamentosLaboratorio } from "./EquipamentosLaboratorio";
 import { createServerClient } from "@/lib/supabase-server";
 import {
   getFichaById,
@@ -8,7 +24,7 @@ import {
   listEquipamentosDaFicha,
   listDecisoesByFichaId,
 } from "@/lib/ficha/queries";
-import { ehValidadorFicha, feLigaLote } from "@/lib/ficha/status";
+import { ehValidadorFicha, feLigaLote, FICHA_TRANSICOES, type FichaStatus } from "@/lib/ficha/status";
 import { listLotesParaFicha } from "@/lib/lote/detalhe/queries";
 import { brutoDeProjeto, valoresDeProjeto, listarFe02Validadas, resolverFe02Ref } from "@/lib/ficha/valores_projeto";
 import { getSpec } from "@/lib/domain/ficha_catalogo/_helpers";
@@ -44,16 +60,19 @@ export default async function FichaDetalhePage(
     params: Promise<{ id: string }>;
   }
 ) {
-  // P-04: ficha é "Ver relatórios" — fiscal da usina e apontador voltam para /home.
-  const obraId = await exigirVerRelatorios();
   const params = await props.params;
-  const user = await requireUser();
   const { id } = params;
+  // 0227: o laboratório não tem obra ativa; a obra vem da própria ficha (a RLS só mostra as da concessão dele).
+  const soLaboratorio = await ehSoLaboratorio();
+  // P-04: ficha é "Ver relatórios" — fiscal da usina e apontador voltam para /home.
+  const obraId = soLaboratorio ? await requireObraDaFicha(id) : await exigirVerRelatorios();
+  const user = await requireUser();
+  if (soLaboratorio && !(await podeVerFichas(obraId))) notFound();
 
   const [ficha, versoes, equipamentos, historico] = await Promise.all([
     getFichaById(id, obraId),
     listVersoesByFichaId(id),
-    listEquipamentosDaFicha(id),
+    soLaboratorio ? Promise.resolve([]) : listEquipamentosDaFicha(id),
     listDecisoesByFichaId(id),
   ]);
   const secaoDecisoes = <HistoricoDecisoes decisoes={historico.decisoes} desde={historico.desde} />;
@@ -66,8 +85,37 @@ export default async function FichaDetalhePage(
   // Role gate server-side (botão Validar da grade e ações de status do detalhe — T-272 F11).
   // Em erro de RPC, resolveUserContext retorna false (deny by default).
   const supabase = await createServerClient();
-  const userCtx = await resolveUserContext(supabase, user.id, obraId);
-  const podeValidar = ehValidadorFicha(userCtx);
+  // Laboratório nunca valida nem devolve (DECISÃO-371); só descarta o próprio rascunho e liga equipamento.
+  const podeValidar = soLaboratorio ? false : ehValidadorFicha(await resolveUserContext(supabase, user.id, obraId));
+  const podeDescartar = soLaboratorio
+    ? await podeDescartarFicha(obraId, { status: ficha.status, criado_por: ficha.criado_por }, user.id)
+    : true;
+  // Laboratório: só vê o botão do que a action aceita (mesmas funções de `lib/auth.ts`). DECISÃO-373: equipamento e lote
+  // só na ficha que ele abriu.
+  const podeLigar = soLaboratorio
+    ? await podeLigarEquipamentoLote(obraId, { criado_por: ficha.criado_por }, user.id)
+    : true;
+  const destinosPermitidos = soLaboratorio
+    ? (
+        await Promise.all(
+          FICHA_TRANSICOES[ficha.status].map(async (d) =>
+            (await podeTransitarFicha(obraId, { status: ficha.status, criado_por: ficha.criado_por }, d, user.id)) ? d : null
+          )
+        )
+      ).filter((d): d is FichaStatus => d !== null)
+    : undefined;
+  let secaoEquipamentosLab: React.ReactNode = null;
+  if (soLaboratorio) {
+    const [ligados, todos] = await Promise.all([listEquipamentosDaFichaLaboratorio(id), listEquipamentosLaboratorio()]);
+    secaoEquipamentosLab = (
+      <EquipamentosLaboratorio
+        fichaId={id}
+        ligados={ligados}
+        disponiveis={todos.filter((e) => e.ativo)}
+        editavel={podeLigar && ["rascunho", "em_coleta", "em_ensaio"].includes(ficha.status)}
+      />
+    );
+  }
 
   // Wave 1 — GradeFichaPanel (Excel-like editor).
   const spec = getSpec(ficha.fe_code, ficha.variante ?? undefined);
@@ -91,7 +139,11 @@ export default async function FichaDetalhePage(
     ).invalida;
 
     // T-227 S4.8: lotes da obra para o seletor "Lote" (só FE20/FE22).
-    const lotesOpcoes = feLigaLote(ficha.fe_code) ? await listLotesParaFicha(obraId, ficha.lote_usinagem_id) : undefined;
+    const lotesOpcoes = feLigaLote(ficha.fe_code)
+      ? soLaboratorio
+        ? await listLotesLaboratorio(obraId, ficha.lote_usinagem_id)
+        : await listLotesParaFicha(obraId, ficha.lote_usinagem_id)
+      : undefined;
 
     return (
       <>
@@ -107,7 +159,12 @@ export default async function FichaDetalhePage(
         brutoProjeto={brutoProjeto}
         fe02Opcoes={fe02Opcoes}
         fe02RefInvalida={fe02RefInvalida}
+        podeDescartar={podeDescartar}
+        destinosPermitidos={destinosPermitidos}
+        loteEditavel={podeLigar}
+        exportDisponivel={!soLaboratorio}
       />
+      {secaoEquipamentosLab}
       {secaoDecisoes}
       </>
     );
@@ -116,7 +173,8 @@ export default async function FichaDetalhePage(
   // Wave 2+ fallback — FichaDetalhe server-only (read-only legado).
   return (
     <>
-      <FichaDetalhe ficha={ficha} versoes={versoes} equipamentos={equipamentos} podeValidar={podeValidar} />
+      <FichaDetalhe ficha={ficha} versoes={versoes} equipamentos={equipamentos} podeValidar={podeValidar} podeDescartar={podeDescartar} destinosPermitidos={destinosPermitidos} />
+      {secaoEquipamentosLab}
       {secaoDecisoes}
     </>
   );

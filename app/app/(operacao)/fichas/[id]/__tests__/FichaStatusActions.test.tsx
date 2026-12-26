@@ -116,6 +116,26 @@ describe("FichaStatusActions", () => {
   // Botões de transição — state machine FICHA_TRANSICOES
   // ------------------------------------------------------------------------
 
+  it("podeDescartar=false (0227): esconde Descartar e mantém a transição de preenchimento", () => {
+    render(<FichaStatusActions ficha={buildFicha({ status: "rascunho" })} podeDescartar={false} />);
+    expect(screen.getByTestId("ficha-status-button-em_coleta")).toBeInTheDocument();
+    expect(screen.queryByTestId("ficha-status-button-descartado")).not.toBeInTheDocument();
+  });
+
+  it("destinosPermitidos (0227, laboratório): mostra só o que a action aceita (voltar a rascunho sim, validar/reprovar não)", () => {
+    render(
+      <FichaStatusActions
+        ficha={buildFicha({ status: "em_ensaio" })}
+        podeValidar
+        destinosPermitidos={["rascunho"]}
+      />
+    );
+    expect(screen.getByTestId("ficha-status-button-rascunho")).toBeInTheDocument();
+    expect(screen.queryByTestId("ficha-status-button-validado")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("ficha-status-button-reprovado")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("ficha-status-button-descartado")).not.toBeInTheDocument();
+  });
+
   it("rascunho: renderiza botão para em_coleta", () => {
     render(<FichaStatusActions ficha={buildFicha({ status: "rascunho" })} />);
     // FICHA_TRANSICOES.rascunho = ['em_coleta', 'descartado']

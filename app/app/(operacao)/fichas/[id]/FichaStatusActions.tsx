@@ -53,13 +53,22 @@ ficha: FichaDetalheData;
  * Sem ele (operador), validar/reprovar/repetir e qualquer saída de status final ficam ocultos.
  */
 podeValidar?: boolean;
+/** 0227: o laboratório só descarta o próprio rascunho; sem isso o botão Descartar some. */
+podeDescartar?: boolean;
+/** 0227: destinos que `podeTransitarFicha` aceita (laboratório), decididos na página. Sem a lista, vale a máquina de estados. */
+destinosPermitidos?: readonly string[];
 }
 
-export function FichaStatusActions({ ficha, podeValidar = false }: FichaStatusActionsProps) {
+export function FichaStatusActions({ ficha, podeValidar = false, podeDescartar = true, destinosPermitidos }: FichaStatusActionsProps) {
 const statusAtual: FichaStatus = ficha.status;
 const todas = FICHA_TRANSICOES[statusAtual];
 // Mesma regra do servidor (`exigeValidadorNaTransicao`): oculta, não desabilita.
-const permitted = todas.filter((t) => podeValidar || !exigeValidadorNaTransicao(statusAtual, t));
+const permitted = todas.filter(
+  (t) =>
+    (podeValidar || !exigeValidadorNaTransicao(statusAtual, t)) &&
+    (podeDescartar || t !== "descartado") &&
+    (!destinosPermitidos || destinosPermitidos.includes(t)),
+);
   const podeEscrever = usePodeEscrever();
 
 return (

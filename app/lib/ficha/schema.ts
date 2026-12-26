@@ -392,6 +392,8 @@ export interface FichaListRow {
   variante: string | null;
   unidade: string;
   obra: string;
+  /** 0227: obra da ficha (a lista do laboratório mostra o nome dela, da visão, e filtra por ela). */
+  obra_id?: string;
   estaca_km: string;
   contrato: string;
   data_coleta: string;

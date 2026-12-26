@@ -13,6 +13,7 @@ vi.mock("@/lib/auth", () => ({
   autorizar: vi.fn(async () => ({})),
   podeAdministrar: vi.fn(() => false),
   listAccessibleObras: vi.fn(async () => []),
+  ehSoLaboratorio: vi.fn(async () => false),
   podeEscrever: auth.podeEscrever,
   SO_CONSULTA: "Seu papel nesta obra é só de consulta.",
 }));

@@ -17,6 +17,7 @@ vi.mock("@/lib/obra/escolha_queries", () => ({ carregarObrasParaEscolha: m.carre
 vi.mock("@/lib/auth", () => ({
   getActiveObraId: m.getActiveObraId,
   autorizar: m.autorizar,
+  ehSoLaboratorio: async () => false,
   podeAdministrar: (c: { isTenantAdmin: boolean; isPlatformAdmin: boolean } | null) =>
     Boolean(c && (c.isTenantAdmin || c.isPlatformAdmin)),
 }));

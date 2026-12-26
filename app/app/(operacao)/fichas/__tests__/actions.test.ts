@@ -40,6 +40,8 @@ function expectFailure(state: UpdateFichaStatusState | DevolverFichasState): {
 const requireUserMock = vi.fn();
 const requireActiveObraMock = vi.fn();
 vi.mock("@/lib/auth", () => ({ podeEscrever: vi.fn().mockResolvedValue(true), SO_CONSULTA: "so consulta",
+  requireObraDaFicha: () => requireActiveObraMock(),
+  podeTransitarFicha: vi.fn().mockResolvedValue(true),
   requireUser: () => requireUserMock(),
   requireActiveObra: () => requireActiveObraMock(),
 }));

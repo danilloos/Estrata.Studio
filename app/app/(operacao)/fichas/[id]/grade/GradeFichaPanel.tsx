@@ -92,6 +92,14 @@ readonly fe02Opcoes?: readonly Fe02Opcao[];
 readonly fe02RefInvalida?: boolean;
 /** T-227 S4.8: lotes de usinagem da obra da ficha (só FE20/FE22 mostram o seletor). */
 readonly lotesOpcoes?: readonly LoteOpcao[];
+/** 0227: botão Descartar só para quem pode (o laboratório, só no próprio rascunho). Padrão: como antes. */
+readonly podeDescartar?: boolean;
+/** 0227: destinos de status que `podeTransitarFicha` aceita (laboratório). Sem a lista, vale a máquina de estados. */
+readonly destinosPermitidos?: readonly string[];
+/** 0227 (DECISÃO-373): o laboratório escolhe o lote só na ficha que ele abriu (`podeLigarEquipamentoLote`). Padrão: como antes. */
+readonly loteEditavel?: boolean;
+/** 0227: sem baixar a ficha (o laboratório continua sem exportar). Padrão: como antes. */
+readonly exportDisponivel?: boolean;
 }
 
 const EMPTY_FE02: readonly Fe02Opcao[] = [];
@@ -112,6 +120,10 @@ brutoProjeto = EMPTY_BRUTO_PROJETO,
 fe02Opcoes = EMPTY_FE02,
 fe02RefInvalida = false,
 lotesOpcoes = EMPTY_LOTES,
+podeDescartar = true,
+destinosPermitidos,
+loteEditavel = true,
+exportDisponivel = true,
 }: GradeFichaPanelProps) {
 // T-214 D2: leitor ve a grade como ficha terminal (somente leitura).
 const podeEscrever = usePodeEscrever();
@@ -407,7 +419,7 @@ onChange={(e) => escolherFe02(e.target.value)}
 <div className="space-y-1" data-testid="lote-seletor">
 <label className="flex items-center gap-2 text-app-label text-forest-ink" htmlFor="lote_usinagem_id">
 Lote de usinagem
-<SeletorLote value={loteId} onChange={(v) => void escolherLote(v)} opcoes={lotesOpcoes} disabled={isTerminal || lotePendente} />
+<SeletorLote value={loteId} onChange={(v) => void escolherLote(v)} opcoes={lotesOpcoes} disabled={isTerminal || lotePendente || !loteEditavel} />
 </label>
 {loteErro && (
 <p role="alert" className="text-app-label text-status-block-text">
@@ -477,6 +489,9 @@ versoes={versoes ?? []}
 onSaveManual={autoSave.flush}
 autoSaveStatus={autoSave.status}
 excelDisponivel={excelDisponivel}
+podeDescartar={podeDescartar}
+destinosPermitidos={destinosPermitidos}
+exportDisponivel={exportDisponivel}
 />
 </div>
 );

@@ -10,6 +10,8 @@ import type { FichaSpec } from "@/lib/domain/ficha_catalogo/_types";
 const requireUserMock = vi.fn();
 const requireActiveObraMock = vi.fn();
 vi.mock("@/lib/auth", () => ({ podeEscrever: vi.fn().mockResolvedValue(true), SO_CONSULTA: "so consulta",
+  podePreencherFicha: vi.fn().mockResolvedValue(true),
+  requireObraDaFicha: () => requireActiveObraMock(),
   requireUser: () => requireUserMock(),
   requireActiveObra: () => requireActiveObraMock(),
 }));

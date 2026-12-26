@@ -439,6 +439,22 @@ describe("GradeActionBar — avanço de status (A6)", () => {
     vi.clearAllMocks();
   });
 
+  // 0227 (laboratório): a barra mostra só os destinos que `podeTransitarFicha` aceita.
+  it("destinosPermitidos: esconde o que a action recusaria (avanço fora da lista, Validar, Reprovar, Descartar)", () => {
+    render(
+      <GradeActionBar
+        fichaId="ficha-1"
+        status="rascunho"
+        podeValidar
+        versoes={[makeVersao(1)]}
+        destinosPermitidos={["em_coleta"]}
+      />
+    );
+    expect(screen.getByTestId("grade-action-form-em_coleta")).toBeInTheDocument();
+    expect(screen.queryByTestId("grade-action-form-em_ensaio")).toBeNull();
+    expect(screen.queryByTestId("grade-action-descartado")).toBeNull();
+  });
+
   it("rascunho: mostra avanço para em_coleta e em_ensaio, sem Validar", () => {
     renderBar({ status: "rascunho" });
     expect(screen.getByTestId("grade-action-form-em_coleta")).toBeInTheDocument();

@@ -1,4 +1,5 @@
-import { exigirVerRelatorios, getActiveObraContext, requireUser, resolveUserContext, podeEscrever } from "@/lib/auth";
+import { exigirVerRelatorios, getActiveObraContext, requireUser, resolveUserContext, podeEscrever, ehSoLaboratorio } from "@/lib/auth";
+import { listObrasLaboratorio } from "@/lib/ficha/laboratorio";
 import { createServerClient } from "@/lib/supabase-server";
 import { podeTransitarFichaComRole } from "@/lib/ficha/status";
 import { listFichas } from "@/lib/ficha/queries";
@@ -31,13 +32,32 @@ export default async function FichasPage(
     searchParams?: Promise<Record<string, string | string[] | undefined>>;
   }
 ) {
-  // P-04: fichas são "Ver relatórios" — fiscal da usina e apontador voltam para /home.
-  await exigirVerRelatorios();
   const searchParams = await props.searchParams;
-  const { obraId } = await getActiveObraContext();
   const filters = searchParams
     ? parseFichaFilters(searchParams)
     : FICHA_FILTERS_DEFAULT;
+
+  // 0227: o laboratório cai numa lista só, com todas as fichas da concessão dele (a RLS limita), o nome da obra
+  // numa coluna e o filtro por obra. Sem obra ativa; sem fila de validação nem devolução em lote.
+  if (await ehSoLaboratorio()) {
+    const [fichas, obras] = await Promise.all([listFichas(null, filters), listObrasLaboratorio()]);
+    return (
+      <div className="space-y-4 p-4 lg:p-6 max-w-[1400px] mx-auto">
+        <header className="flex items-start justify-between gap-4">
+          <div>
+            <h1 className="font-display font-bold text-forest-ink text-xl">Fichas de ensaios</h1>
+            <p className="text-app-body text-lichen mt-0.5">Fichas das obras da sua concessão. Abra uma ficha nova ou continue as em preenchimento.</p>
+          </div>
+          {obras.length > 0 && <NovaFichaLink />}
+        </header>
+        <FichasListagem rows={fichas} initialFilters={filters} obrasLaboratorio={obras} />
+      </div>
+    );
+  }
+
+  // P-04: fichas são "Ver relatórios" — fiscal da usina e apontador voltam para /home.
+  await exigirVerRelatorios();
+  const { obraId } = await getActiveObraContext();
 
   // T-234: mesma regra do botão "Reprovar" da ficha (admin ou gestor da obra).
   const user = await requireUser();

@@ -80,6 +80,14 @@ describe("middleware — nonce de CSP (T-140)", () => {
     expect(n1).not.toBe(n2);
   });
 
+  // 0227 (M3): o layout de (operacao) lê o caminho para restringir o laboratório às telas de ficha.
+  it("propaga o caminho como header de request (x-pathname) e sobrescreve o que o cliente mandou", async () => {
+    const r = req("/fichas/abc?x=1");
+    r.headers.set("x-pathname", "/fichas");
+    const res = await middleware(r);
+    expect(res.headers.get("x-middleware-request-x-pathname")).toBe("/fichas/abc");
+  });
+
   it("fora de produção: não seta CSP (dev precisa de unsafe-eval pro HMR)", async () => {
     vi.stubEnv("NODE_ENV", "development");
     const res = await middleware(req("/home"));

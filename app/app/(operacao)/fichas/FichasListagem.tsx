@@ -46,6 +46,11 @@ rows: FichaListRow[];
 /** T-234: quem valida (admin ou gestor da obra) pode devolver fichas em ensaio em lote. */
 podeDevolver?: boolean;
 /**
+* 0227: lista do laboratório. Traz as obras da concessão dele (nome vindo da visão mínima): a coluna "Obra" mostra o
+* nome e ganha o filtro por obra. Sem esta propriedade a lista é a de sempre (a fila "Aguardando validação" é do escritório).
+*/
+obrasLaboratorio?: readonly { id: string; nome: string }[];
+/**
 * Filtros vindos da URL (searchParams). Quando definidos, mesclam com
 * o estado local do SegmentedControl — ex.: `?status=validado` pré-seleciona
 * o filtro de status para "validado" no mount.
@@ -74,8 +79,10 @@ value: s,
 label: s === "todos" ? "Todos" : FICHA_STATUS_LABEL[s],
 }));
 
-export function FichasListagem({ rows, initialFilters, podeDevolver = false }: FichasListagemProps) {
+export function FichasListagem({ rows, initialFilters, podeDevolver = false, obrasLaboratorio }: FichasListagemProps) {
 const router = useRouter();
+const [filtroObra, setFiltroObra] = useState<string>("todas");
+const nomeDaObra = (r: FichaListRow) => obrasLaboratorio?.find((o) => o.id === r.obra_id)?.nome ?? r.obra;
 const [filtroFamilia, setFiltroFamilia] = useState<string>(
 initialFilters?.familia ?? "todos"
 );
@@ -102,9 +109,10 @@ if (filtroFamilia !== "todos" && r.familia !== filtroFamilia) return false;
 if (filtroStatus !== "todos" && r.status !== filtroStatus) return false;
 if (filtroConformidade !== "todas" && r.conformidade !== filtroConformidade) return false;
 if (filtroRodovia !== "todas" && r.rodovia !== filtroRodovia) return false;
+if (filtroObra !== "todas" && r.obra_id !== filtroObra) return false;
 return true;
 });
-}, [rows, filtroFamilia, filtroStatus, filtroConformidade, filtroRodovia]);
+}, [rows, filtroFamilia, filtroStatus, filtroConformidade, filtroRodovia, filtroObra]);
 
 const [marcadas, setMarcadas] = useState<ReadonlySet<string>>(new Set());
 const [abrirMotivo, setAbrirMotivo] = useState(false);
@@ -200,8 +208,8 @@ width: "260px",
 },
 {
 key: "obra",
-header: "Obra / Estaca",
-accessor: (r) => `${r.obra} · ${r.estaca_km}`,
+header: obrasLaboratorio ? "Obra" : "Obra / Estaca",
+accessor: (r) => (obrasLaboratorio ? nomeDaObra(r) : `${r.obra} · ${r.estaca_km}`),
 },
 {
 key: "data_ensaio",
@@ -223,11 +231,11 @@ render: (r) => <StatusBadge status={r.badge_status} />,
 },
 ],
 // eslint-disable-next-line react-hooks/exhaustive-deps
-[podeDevolver, marcadas]
+[podeDevolver, marcadas, obrasLaboratorio]
 );
 
 const hasFilter =
-filtroFamilia !== "todos" || filtroStatus !== "todos" || filtroConformidade !== "todas" || filtroRodovia !== "todas";
+filtroFamilia !== "todos" || filtroStatus !== "todos" || filtroConformidade !== "todas" || filtroRodovia !== "todas" || filtroObra !== "todas";
 const filaAtiva = filtroStatus === "em_ensaio";
 
 return (
@@ -240,6 +248,25 @@ Fichas registradas{" "}
 </span>
 </h2>
 <div className="flex items-center gap-3 flex-wrap">
+{obrasLaboratorio && (
+<label className="text-app-label text-lichen flex items-center gap-2">
+Obra
+<select
+value={filtroObra}
+onChange={(e) => setFiltroObra(e.target.value)}
+data-testid="ficha-filtro-obra"
+className="border border-subtle rounded px-2 py-1 bg-paper text-forest-ink"
+>
+<option value="todas">todas</option>
+{obrasLaboratorio.map((o) => (
+<option key={o.id} value={o.id}>
+{o.nome}
+</option>
+))}
+</select>
+</label>
+)}
+{!obrasLaboratorio && (
 <button
 type="button"
 onClick={() => setFiltroStatus(filaAtiva ? "todos" : "em_ensaio")}
@@ -253,6 +280,7 @@ filaAtiva
 >
 Aguardando validação ({aguardandoValidacao})
 </button>
+)}
 <SegmentedControl
 options={FAMILIA_OPTIONS}
 value={filtroFamilia}

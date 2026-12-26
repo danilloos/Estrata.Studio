@@ -22,7 +22,8 @@ const papeis = (lista: readonly (typeof USER_ROLES)[number][]) => Object.fromEnt
 const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[number], boolean>> }[] = [
   { acao: "Validar ficha", permitido: papeis(PAPEIS_VALIDAR_FICHA) },
   // 0226: o laboratório preenche ficha (rascunho, em coleta e em ensaio), vê as fichas e recebe remessa de testemunho,
-  // e só isso. Não valida, não reprova, não manda repetir, não despacha remessa, não vê obra, cadastro, mapa nem NC.
+  // e só isso. 0227: nas fichas ele também escolhe o equipamento e o lote e descarta o próprio rascunho (as linhas
+  // abaixo já o cobrem); só vê o nome da obra. Não valida, não reprova, não manda repetir, não despacha remessa, não vê obra, cadastro, mapa nem NC.
   { acao: "Preencher ficha de ensaio (rascunho, em coleta e em ensaio)", permitido: papeis(PAPEIS_PREENCHER_FICHA) },
   { acao: "Ver fichas de ensaio", permitido: papeis(PAPEIS_VER_FICHAS) },
   { acao: "Receber remessa de testemunho e conferir as peças", permitido: papeis(PAPEIS_RECEBER_REMESSA) },

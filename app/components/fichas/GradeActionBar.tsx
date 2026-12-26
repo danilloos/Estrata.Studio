@@ -83,6 +83,18 @@ readonly autoSaveStatus?: "idle" | "saving" | "saved" | "error" | "conflict";
 * (`EXPORTERS`) — sem exportador o botão some, em vez de levar a um 501.
 */
 readonly excelDisponivel?: boolean;
+/**
+* 0227: o laboratório descarta só o próprio rascunho (`podeDescartarFicha`, decidido em page.tsx).
+* Padrão `true`: quem já escrevia na obra não muda.
+*/
+readonly podeDescartar?: boolean;
+/**
+* 0227: destinos que `podeTransitarFicha` aceita para esta ficha, decididos em page.tsx (laboratório). Sem a lista,
+* vale a máquina de estados de sempre.
+*/
+readonly destinosPermitidos?: readonly string[];
+/** 0227: baixar a ficha segue fechado para o laboratório (a rota responde 403); sem o botão. Padrão `true`. */
+readonly exportDisponivel?: boolean;
 readonly className?: string;
 }
 
@@ -94,6 +106,9 @@ versoes,
 onSaveManual,
 autoSaveStatus,
 excelDisponivel = true,
+podeDescartar = true,
+destinosPermitidos,
+exportDisponivel = true,
 className,
 }: GradeActionBarProps) {
 const isTerminal = isFichaStatusTerminal(status);
@@ -102,7 +117,7 @@ const podeEscrever = usePodeEscrever();
 const [historicoOpen, setHistoricoOpen] = useState(false);
 const [saving, setSaving] = useState(false);
 
-const permitted = FICHA_TRANSICOES[status];
+const permitted = FICHA_TRANSICOES[status].filter((d) => !destinosPermitidos || destinosPermitidos.includes(d));
 
 // Validar visível quando: status permite transição para "validado" E
 // role gate ok E não terminal.
@@ -134,7 +149,7 @@ podeEscrever && permitted.includes("repetido") && podeValidar;
 
 // Descartar visível quando: status permite transição para "descartado".
 const podeDescartarVisible =
-podeEscrever && permitted.includes("descartado");
+podeEscrever && podeDescartar && permitted.includes("descartado");
 
 // Salvar visível quando: onSaveManual fornecido E não terminal E auto-save
 // está em estado idle/saved/error (não saving ativo do auto-save; mas
@@ -254,7 +269,7 @@ tone="danger"
 className="flex flex-wrap items-center gap-2 max-w-full"
 data-testid="grade-action-bar-export-group"
 >
-{excelDisponivel && (
+{exportDisponivel && excelDisponivel && (
 <a
 href={`/api/fichas/${fichaId}/export?format=xlsx`}
 className={clsx(
@@ -269,6 +284,7 @@ download
 Exportar Excel
 </a>
 )}
+{exportDisponivel && (
 <a
 href={`/api/fichas/${fichaId}/export?format=pdf`}
 className={clsx(
@@ -282,6 +298,7 @@ download
 <ExportarPdfIcon width={20} height={20} />
 Exportar PDF
 </a>
+)}
 <button
 type="button"
 onClick={() => setHistoricoOpen(true)}

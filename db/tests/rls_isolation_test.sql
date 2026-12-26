@@ -29025,7 +29025,7 @@ insert into _tp values
   ('a_del_remessa', pg_temp.lab_w('delete from public.testemunho_remessa where projeto_id = ''00000000-0000-0000-0000-000000000a10''')),
   ('a_ins_sondagem', pg_temp.lab_w('insert into public.sondagem (tenant_id, projeto_id, codigo, tipo, prof_final_m, geom) values (''00000000-0000-0000-0000-0000000000a1'', ''00000000-0000-0000-0000-000000000a10'', ''LAB-X'', ''spt'', 1, ST_SetSRID(ST_MakePoint(-39.0, -9.5), 4326))')),
   ('a_ins_equip', pg_temp.lab_w('insert into public.equipamento (tenant_id, codigo, descricao) values (''00000000-0000-0000-0000-0000000000a1'', ''EQ-LAB-X'', ''Intruso'')')),
-  ('a_ficha_ins', pg_temp.lab_w('insert into public.ficha_en_saio (tenant_id, obra_id, fe_code, familia, unidade, obra, estaca_km, contrato, data_coleta, data_ensaio) values (''00000000-0000-0000-0000-0000000000a1'', ''00000000-0000-0000-0000-00000000a100'', ''FE17'', ''ligantes'', ''MPa'', ''Obra A1'', ''3+000'', ''CTR-L'', ''2026-08-01'', ''2026-08-01'')')),
+  ('a_ficha_ins', pg_temp.lab_w('insert into public.ficha_en_saio (tenant_id, obra_id, fe_code, familia, unidade, obra, estaca_km, contrato, data_coleta, data_ensaio, criado_por) values (''00000000-0000-0000-0000-0000000000a1'', ''00000000-0000-0000-0000-00000000a100'', ''FE17'', ''ligantes'', ''MPa'', ''Obra A1'', ''3+000'', ''CTR-L'', ''2026-08-01'', ''2026-08-01'', ''00000000-0000-0000-0000-0000000a0226'')')),
   ('a_ficha_ins_outra_obra', pg_temp.lab_w('insert into public.ficha_en_saio (tenant_id, obra_id, fe_code, familia, unidade, obra, estaca_km, contrato, data_coleta, data_ensaio) values (''00000000-0000-0000-0000-0000000000a1'', ''00000000-0000-0000-0000-0000000a0228'', ''FE17'', ''ligantes'', ''MPa'', ''Obra A2 Lab'', ''3+000'', ''CTR-L'', ''2026-08-01'', ''2026-08-01'')')),
   ('a_ficha_ins_validada', pg_temp.lab_w('insert into public.ficha_en_saio (tenant_id, obra_id, fe_code, familia, unidade, obra, estaca_km, contrato, data_coleta, data_ensaio, status) values (''00000000-0000-0000-0000-0000000000a1'', ''00000000-0000-0000-0000-00000000a100'', ''FE17'', ''ligantes'', ''MPa'', ''Obra A1'', ''3+000'', ''CTR-L'', ''2026-08-01'', ''2026-08-01'', ''validado'')')),
   ('a_ficha_upd', pg_temp.lab_w('update public.ficha_en_saio set estaca_km = ''480+100'' where id = ''00000000-0000-0000-0000-0000000a4830''')),
@@ -29172,6 +29172,10 @@ select 'C1332_laboratorio_varredura_so_enxerga_o_que_e_dele',
        case when not exists (
               select 1 from unnest(string_to_array(btrim((select v from _tp where k = 'a_ve_tudo')), ' ')) t
                where t <> '' and t <> all (array['testemunho_remessa', 'testemunho_remessa_item', 'ficha_en_saio', 'vw_laboratorio_peca', 'vw_laboratorio_peca_foto',
+                                                 -- 0227: vínculo de equipamento das fichas dele e as três visões mínimas (obra, equipamento, lote)
+                                                 'ficha_equipamento', 'vw_laboratorio_obra', 'vw_laboratorio_equipamento', 'vw_laboratorio_lote',
+                                                 -- 0227 (revisão): leitura mínima do que o cálculo da ficha usa (limites, ensaios habilitados, traço, curva)
+                                                 'vw_laboratorio_limite_aceite', 'vw_laboratorio_fe_habilitada', 'vw_laboratorio_projeto_dosagem', 'vw_laboratorio_projeto_dosagem_curva',
                                                  'app_user', 'projeto_membership', 'tenant', 'tenant_politica_privacidade', 'aceite_termos',
                                                  'ligante', 'limite_campo_regra', 'material_petreo_padrao', 'spatial_ref_sys',
                                                  -- catálogo do PostGIS (nomes de colunas de geometria, sem dado de cliente) e agregados das fichas que ele já lê (security_invoker)
@@ -29275,6 +29279,486 @@ select 'C1341_laboratorio_visoes_security_barrier',
                      and 'security_barrier=true' = any (coalesce(c.reloptions, '{}'::text[]))) = 2 then 'PASS' else 'FAIL' end,
        (select string_agg(c.relname || '=' || coalesce(c.reloptions::text, 'sem'), ' · ' order by c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
          where n.nspname = 'public' and c.relname in ('vw_laboratorio_peca', 'vw_laboratorio_peca_foto'));
+
+-- ----------------------------------------------------------------------------
+-- 0227: laboratório nas telas de ficha. Nome da obra, equipamento e lote por visões mínimas; liga equipamento e lote à ficha;
+-- descarta só o próprio rascunho. Casos C1342 em diante.
+-- ----------------------------------------------------------------------------
+reset role;
+set request.jwt.claims to '{}';
+truncate _tp;
+
+-- Fichas: f1 e f5 rascunho do laboratório A; f2 rascunho do operador; f3 em coleta do laboratório A; f6 rascunho do laboratório A2 (obra A2).
+insert into public.ficha_en_saio (id, tenant_id, obra_id, fe_code, familia, unidade, obra, estaca_km, contrato, data_coleta, data_ensaio, status, criado_por) values
+  ('00000000-0000-0000-0000-000000227f01', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'FE17', 'ligantes', 'MPa', 'Obra A1', '7+001', 'CTR-L', '2026-08-01', '2026-08-01', 'rascunho', '00000000-0000-0000-0000-0000000a0226'),
+  ('00000000-0000-0000-0000-000000227f02', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'FE17', 'ligantes', 'MPa', 'Obra A1', '7+002', 'CTR-L', '2026-08-01', '2026-08-01', 'rascunho', '00000000-0000-0000-0000-0000000a0300'),
+  ('00000000-0000-0000-0000-000000227f03', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'FE17', 'ligantes', 'MPa', 'Obra A1', '7+003', 'CTR-L', '2026-08-01', '2026-08-01', 'em_coleta', '00000000-0000-0000-0000-0000000a0226'),
+  ('00000000-0000-0000-0000-000000227f05', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'FE17', 'ligantes', 'MPa', 'Obra A1', '7+005', 'CTR-L', '2026-08-01', '2026-08-01', 'rascunho', '00000000-0000-0000-0000-0000000a0226'),
+  ('00000000-0000-0000-0000-000000227f06', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000a0228', 'FE17', 'ligantes', 'MPa', 'Obra A2 Lab', '7+006', 'CTR-L', '2026-08-01', '2026-08-01', 'rascunho', '00000000-0000-0000-0000-0000000a0227');
+-- Equipamentos: e1 ativo, e2 inativo, e3 excluído (cliente A), eb (cliente B).
+insert into public.equipamento (id, tenant_id, codigo, descricao, ativo, excluido_em) values
+  ('00000000-0000-0000-0000-000000227e01', '00000000-0000-0000-0000-0000000000a1', 'EQ-L227-1', 'Prensa L227', true, null),
+  ('00000000-0000-0000-0000-000000227e02', '00000000-0000-0000-0000-0000000000a1', 'EQ-L227-2', 'Estufa L227', false, null),
+  ('00000000-0000-0000-0000-000000227e03', '00000000-0000-0000-0000-0000000000a1', 'EQ-L227-3', 'Balança L227', true, now()),
+  ('00000000-0000-0000-0000-000000227e0b', '00000000-0000-0000-0000-0000000000b2', 'EQ-L227-B', 'Prensa B L227', true, null);
+-- Lotes: o lote antigo da obra A1 já existe (0c0e71); um da obra A2; um lote novo (sem obra) de usina que atende a obra A1; B (1702b1, obra do cliente B).
+insert into public.lote_usinagem (id, tenant_id, obra_id, dosagem_id, ticket, quantidade_usinada_t, data_usinagem, status) values
+  ('00000000-0000-0000-0000-000000227c02', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000a0228', '00000000-0000-0000-0000-0000000d05a1', 'T227-A2', 10, '2026-09-25', 'rascunho');
+insert into public.usina (id, tenant_id, nome) values ('00000000-0000-0000-0000-000000227d01', '00000000-0000-0000-0000-0000000000a1', 'Usina L227');
+insert into public.usina_obra (tenant_id, usina_id, obra_id) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000227d01', '00000000-0000-0000-0000-00000000a100');
+insert into public.lote_usinagem (id, tenant_id, obra_id, usina_id, codigo, aberto_em, dosagem_id, ticket, quantidade_usinada_t, data_usinagem, status) values
+  ('00000000-0000-0000-0000-000000227c03', '00000000-0000-0000-0000-0000000000a1', null, '00000000-0000-0000-0000-000000227d01', 'L227-20260925-001', now(), '00000000-0000-0000-0000-0000000d05a1', 'T227-NOVO', 10, '2026-09-25', 'rascunho');
+-- Um vínculo de equipamento já existente em ficha de outra obra e em ficha validada (o laboratório A não enxerga o primeiro e não mexe no segundo).
+insert into public.ficha_equipamento (id, tenant_id, ficha_id, equipamento_id) values
+  ('00000000-0000-0000-0000-000000227b01', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000a0231', '00000000-0000-0000-0000-000000227e01'),
+  ('00000000-0000-0000-0000-000000227b02', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000a0230', '00000000-0000-0000-0000-000000227e01');
+
+insert into _tp values
+  ('exp_obra_a1', (select string_agg(nome, ',' order by nome) from public.obra where projeto_id = '00000000-0000-0000-0000-000000000a10' and excluido_em is null)),
+  ('exp_obra_a2', (select string_agg(nome, ',' order by nome) from public.obra where projeto_id = '00000000-0000-0000-0000-000000000a20' and excluido_em is null)),
+  ('exp_obra_b', (select string_agg(nome, ',' order by nome) from public.obra where projeto_id = '00000000-0000-0000-0000-000000000b20' and excluido_em is null)),
+  ('exp_equip_a', (select count(*) from public.equipamento where tenant_id = '00000000-0000-0000-0000-0000000000a1' and excluido_em is null)::text),
+  ('exp_equip_b', (select count(*) from public.equipamento where tenant_id = '00000000-0000-0000-0000-0000000000b2' and excluido_em is null)::text),
+  ('exp_lote_a1', (select count(*) from public.lote_usinagem l, public.obra o where o.projeto_id = '00000000-0000-0000-0000-000000000a10' and o.excluido_em is null and l.tenant_id = o.tenant_id
+                     and (l.obra_id = o.id or (l.obra_id is null and exists (select 1 from public.usina_obra uo where uo.usina_id = l.usina_id and uo.obra_id = o.id))))::text),
+  ('exp_lote_a2', (select count(*) from public.lote_usinagem l, public.obra o where o.projeto_id = '00000000-0000-0000-0000-000000000a20' and o.excluido_em is null and l.tenant_id = o.tenant_id
+                     and (l.obra_id = o.id or (l.obra_id is null and exists (select 1 from public.usina_obra uo where uo.usina_id = l.usina_id and uo.obra_id = o.id))))::text),
+  ('exp_lote_b', (select count(*) from public.lote_usinagem l, public.obra o where o.projeto_id = '00000000-0000-0000-0000-000000000b20' and o.excluido_em is null and l.tenant_id = o.tenant_id
+                     and (l.obra_id = o.id or (l.obra_id is null and exists (select 1 from public.usina_obra uo where uo.usina_id = l.usina_id and uo.obra_id = o.id))))::text);
+
+-- Laboratório A (concessão A1).
+set local role authenticated;
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0226","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+insert into _tp values
+  ('a_obra_nomes', (select string_agg(nome, ',' order by nome) from public.vw_laboratorio_obra)),
+  ('a_obra_colunas', (select string_agg(column_name, ',' order by column_name) from information_schema.columns where table_schema = 'public' and table_name = 'vw_laboratorio_obra')),
+  ('a_obra_direto', pg_temp.lab_n('select count(*) from public.obra')),
+  ('a_eq_view', pg_temp.lab_n('select count(*) from public.vw_laboratorio_equipamento')),
+  ('a_eq_view_excluido', pg_temp.lab_n('select count(*) from public.vw_laboratorio_equipamento where codigo = ''EQ-L227-3''')),
+  ('a_eq_view_b', pg_temp.lab_n('select count(*) from public.vw_laboratorio_equipamento where codigo = ''EQ-L227-B''')),
+  ('a_eq_colunas', (select string_agg(column_name, ',' order by column_name) from information_schema.columns where table_schema = 'public' and table_name = 'vw_laboratorio_equipamento')),
+  ('a_eq_direto', pg_temp.lab_n('select count(*) from public.equipamento')),
+  ('a_lote_view', pg_temp.lab_n('select count(*) from public.vw_laboratorio_lote')),
+  ('a_lote_view_a2', pg_temp.lab_n('select count(*) from public.vw_laboratorio_lote where ticket = ''T227-A2''')),
+  ('a_lote_view_novo', pg_temp.lab_n('select count(*) from public.vw_laboratorio_lote where ticket = ''T227-NOVO'' and obra_id = ''00000000-0000-0000-0000-00000000a100''')),
+  ('a_lote_colunas', (select string_agg(column_name, ',' order by column_name) from information_schema.columns where table_schema = 'public' and table_name = 'vw_laboratorio_lote')),
+  ('a_lote_direto', pg_temp.lab_n('select count(*) from public.lote_usinagem')),
+  -- equipamento na ficha
+  ('a_eq_link_ok', pg_temp.lab_w($q$insert into public.ficha_equipamento (tenant_id, ficha_id, equipamento_id) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000227f01', '00000000-0000-0000-0000-000000227e01')$q$)),
+  ('a_eq_link_inativo', pg_temp.lab_w($q$insert into public.ficha_equipamento (tenant_id, ficha_id, equipamento_id) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000227f01', '00000000-0000-0000-0000-000000227e02')$q$)),
+  ('a_eq_link_excluido', pg_temp.lab_w($q$insert into public.ficha_equipamento (tenant_id, ficha_id, equipamento_id) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000227f01', '00000000-0000-0000-0000-000000227e03')$q$)),
+  ('a_eq_link_outro_cliente', pg_temp.lab_w($q$insert into public.ficha_equipamento (tenant_id, ficha_id, equipamento_id) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000227f01', '00000000-0000-0000-0000-000000227e0b')$q$)),
+  ('a_eq_link_outra_obra', pg_temp.lab_w($q$insert into public.ficha_equipamento (tenant_id, ficha_id, equipamento_id) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000a0231', '00000000-0000-0000-0000-000000227e01')$q$)),
+  ('a_eq_link_validada', pg_temp.lab_w($q$insert into public.ficha_equipamento (tenant_id, ficha_id, equipamento_id) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000a0230', '00000000-0000-0000-0000-000000227e01')$q$)),
+  ('a_eq_le_f1', pg_temp.lab_n($q$select count(*) from public.ficha_equipamento where ficha_id = '00000000-0000-0000-0000-000000227f01'$q$)),
+  ('a_eq_le_outra_obra', pg_temp.lab_n($q$select count(*) from public.ficha_equipamento where ficha_id = '00000000-0000-0000-0000-0000000a0231'$q$)),
+  ('a_eq_del_validada', pg_temp.lab_w($q$delete from public.ficha_equipamento where id = '00000000-0000-0000-0000-000000227b02'$q$)),
+  ('a_eq_del_outra_obra', pg_temp.lab_w($q$delete from public.ficha_equipamento where id = '00000000-0000-0000-0000-000000227b01'$q$)),
+  ('a_eq_del_f1', pg_temp.lab_w($q$delete from public.ficha_equipamento where ficha_id = '00000000-0000-0000-0000-000000227f01'$q$)),
+  -- lote na ficha
+  ('a_lote_ok', pg_temp.lab_w($q$update public.ficha_en_saio set lote_usinagem_id = '00000000-0000-0000-0000-0000000c0e71' where id = '00000000-0000-0000-0000-000000227f01'$q$)),
+  ('a_lote_novo', pg_temp.lab_w($q$update public.ficha_en_saio set lote_usinagem_id = '00000000-0000-0000-0000-000000227c03' where id = '00000000-0000-0000-0000-000000227f01'$q$)),
+  ('a_lote_outra_obra', pg_temp.lab_w($q$update public.ficha_en_saio set lote_usinagem_id = '00000000-0000-0000-0000-000000227c02' where id = '00000000-0000-0000-0000-000000227f01'$q$)),
+  ('a_lote_outro_cliente', pg_temp.lab_w($q$update public.ficha_en_saio set lote_usinagem_id = '00000000-0000-0000-0000-0000001702b1' where id = '00000000-0000-0000-0000-000000227f01'$q$)),
+  ('a_lote_solta', pg_temp.lab_w($q$update public.ficha_en_saio set lote_usinagem_id = null where id = '00000000-0000-0000-0000-000000227f01'$q$)),
+  -- descarte do próprio rascunho
+  ('a_desc_alheio', pg_temp.lab_w($q$update public.ficha_en_saio set status = 'descartado', motivo_reprovacao = 'descarte de ficha alheia pelo laboratório' where id = '00000000-0000-0000-0000-000000227f02'$q$)),
+  ('a_desc_alheio_forja', pg_temp.lab_w($q$update public.ficha_en_saio set status = 'descartado', criado_por = '00000000-0000-0000-0000-0000000a0226' where id = '00000000-0000-0000-0000-000000227f02'$q$)),
+  ('a_criado_por_troca', pg_temp.lab_w($q$update public.ficha_en_saio set criado_por = '00000000-0000-0000-0000-0000000a0300' where id = '00000000-0000-0000-0000-000000227f05'$q$)),
+  ('a_desc_em_coleta', pg_temp.lab_w($q$update public.ficha_en_saio set status = 'descartado' where id = '00000000-0000-0000-0000-000000227f03'$q$)),
+  ('a_desc_outra_obra', pg_temp.lab_w($q$update public.ficha_en_saio set status = 'descartado' where id = '00000000-0000-0000-0000-000000227f06'$q$)),
+  ('a_motivo_sem_descarte', pg_temp.lab_w($q$update public.ficha_en_saio set motivo_reprovacao = 'x' where id = '00000000-0000-0000-0000-000000227f05'$q$)),
+  ('a_motivo_andamento', pg_temp.lab_w($q$update public.ficha_en_saio set status = 'em_coleta', motivo_reprovacao = 'x' where id = '00000000-0000-0000-0000-000000227f05'$q$)),
+  ('a_desc_proprio', pg_temp.lab_w($q$update public.ficha_en_saio set status = 'descartado', motivo_reprovacao = 'rascunho aberto por engano pelo laboratório' where id = '00000000-0000-0000-0000-000000227f01'$q$)),
+  ('a_desc_depois_edita', pg_temp.lab_w($q$update public.ficha_en_saio set estaca_km = '9+000' where id = '00000000-0000-0000-0000-000000227f01'$q$)),
+  ('a_desc_depois_reabre', pg_temp.lab_w($q$update public.ficha_en_saio set status = 'rascunho' where id = '00000000-0000-0000-0000-000000227f01'$q$)),
+  ('a_desc_apaga', pg_temp.lab_w($q$delete from public.ficha_en_saio where id = '00000000-0000-0000-0000-000000227f01'$q$));
+reset request.jwt.claims;
+reset role;
+insert into _tp values
+  ('exp_decisao_f1', (select count(*) from public.ficha_decisao where ficha_id = '00000000-0000-0000-0000-000000227f01' and para_status = 'descartado' and feito_por = '00000000-0000-0000-0000-0000000a0226')::text),
+  ('f2_status', (select status from public.ficha_en_saio where id = '00000000-0000-0000-0000-000000227f02')),
+  ('f3_status', (select status from public.ficha_en_saio where id = '00000000-0000-0000-0000-000000227f03')),
+  ('f6_status', (select status from public.ficha_en_saio where id = '00000000-0000-0000-0000-000000227f06'));
+
+-- Laboratório A2, laboratório B e o misto.
+set local role authenticated;
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0227","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+insert into _tp values
+  ('a2_obra_nomes', (select string_agg(nome, ',' order by nome) from public.vw_laboratorio_obra)),
+  ('a2_lote_view', pg_temp.lab_n('select count(*) from public.vw_laboratorio_lote')),
+  ('a2_lote_view_a1', pg_temp.lab_n('select count(*) from public.vw_laboratorio_lote where obra_id = ''00000000-0000-0000-0000-00000000a100''')),
+  ('a2_eq_le_a2', pg_temp.lab_n($q$select count(*) from public.ficha_equipamento where ficha_id = '00000000-0000-0000-0000-0000000a0231'$q$)),
+  ('a2_desc_f6', pg_temp.lab_w($q$update public.ficha_en_saio set status = 'descartado', motivo_reprovacao = 'rascunho da obra A2 aberto por engano' where id = '00000000-0000-0000-0000-000000227f06'$q$));
+reset request.jwt.claims;
+reset role;
+set local role authenticated;
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000b0226","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000b2"}}';
+insert into _tp values
+  ('b_obra_nomes', (select string_agg(nome, ',' order by nome) from public.vw_laboratorio_obra)),
+  ('b_eq_view', pg_temp.lab_n('select count(*) from public.vw_laboratorio_equipamento')),
+  ('b_eq_view_a', pg_temp.lab_n('select count(*) from public.vw_laboratorio_equipamento where codigo like ''EQ-L227-_'' and codigo <> ''EQ-L227-B''')),
+  ('b_lote_view', pg_temp.lab_n('select count(*) from public.vw_laboratorio_lote')),
+  ('b_eq_le', pg_temp.lab_n('select count(*) from public.ficha_equipamento')),
+  ('b_desc_a', pg_temp.lab_w($q$update public.ficha_en_saio set status = 'descartado' where id = '00000000-0000-0000-0000-000000227f02'$q$)),
+  ('b_eq_link_a', pg_temp.lab_w($q$insert into public.ficha_equipamento (tenant_id, ficha_id, equipamento_id) values ('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-000000227f02', '00000000-0000-0000-0000-000000227e0b')$q$));
+reset request.jwt.claims;
+reset role;
+set local role authenticated;
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0229","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+insert into _tp values
+  ('m_obra_nomes', (select string_agg(nome, ',' order by nome) from public.vw_laboratorio_obra)),
+  ('m_lote_view_a2', pg_temp.lab_n('select count(*) from public.vw_laboratorio_lote where obra_id = ''00000000-0000-0000-0000-0000000a0228'''));
+reset request.jwt.claims;
+reset role;
+
+-- Quem já existia: o operador (escreve na obra) descarta ficha em andamento, liga equipamento sem passar pela lista do laboratório e não vê as visões do laboratório; o administrador também não.
+set local role authenticated;
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0300","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+insert into _tp values
+  ('op_desc_em_coleta', pg_temp.lab_w($q$update public.ficha_en_saio set status = 'descartado', motivo_reprovacao = 'descarte feito pelo escritório' where id = '00000000-0000-0000-0000-000000227f03'$q$)),
+  ('op_eq_link_inativo', pg_temp.lab_w($q$insert into public.ficha_equipamento (tenant_id, ficha_id, equipamento_id) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000227f02', '00000000-0000-0000-0000-000000227e02')$q$)),
+  ('op_eq_le', pg_temp.lab_n('select count(*) from public.ficha_equipamento')),
+  ('op_view_obra', pg_temp.lab_n('select count(*) from public.vw_laboratorio_obra')),
+  ('op_view_eq', pg_temp.lab_n('select count(*) from public.vw_laboratorio_equipamento')),
+  ('op_view_lote', pg_temp.lab_n('select count(*) from public.vw_laboratorio_lote'));
+reset request.jwt.claims;
+reset role;
+set local role authenticated;
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0100","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+insert into _tp values
+  ('ad_view_obra', pg_temp.lab_n('select count(*) from public.vw_laboratorio_obra')),
+  ('ad_view_eq', pg_temp.lab_n('select count(*) from public.vw_laboratorio_equipamento')),
+  ('ad_view_lote', pg_temp.lab_n('select count(*) from public.vw_laboratorio_lote'));
+reset request.jwt.claims;
+reset role;
+set request.jwt.claims to '{}';
+
+-- C1342 — nome da obra: o laboratório lê só id e nome das obras da concessão dele (nada de outra concessão nem de outro cliente) e continua sem ler a tabela de obras.
+insert into _test_results
+select 'C1342_laboratorio_le_so_o_nome_das_obras_da_propria_concessao',
+       case when (select v from _tp where k = 'a_obra_nomes') = (select v from _tp where k = 'exp_obra_a1')
+             and (select v from _tp where k = 'a2_obra_nomes') = (select v from _tp where k = 'exp_obra_a2')
+             and (select v from _tp where k = 'b_obra_nomes') = (select v from _tp where k = 'exp_obra_b')
+             and (select v from _tp where k = 'a_obra_colunas') = 'id,nome' and (select v from _tp where k = 'a_obra_direto') = '0'
+             and (select v from _tp where k = 'm_obra_nomes') = (select v from _tp where k = 'exp_obra_a1') then 'PASS' else 'FAIL' end,
+       (select string_agg(k || '=' || coalesce(v, 'nulo'), ' · ' order by k) from _tp where k in ('a_obra_nomes', 'exp_obra_a1', 'a2_obra_nomes', 'exp_obra_a2', 'b_obra_nomes', 'exp_obra_b', 'a_obra_colunas', 'a_obra_direto', 'm_obra_nomes'));
+
+-- C1343 — equipamento: o laboratório lê só identificação (id, código, descrição, ativo) dos equipamentos do cliente dele, sem os excluídos, sem os de outro cliente, e continua sem ler a tabela.
+insert into _test_results
+select 'C1343_laboratorio_le_so_a_identificacao_do_equipamento',
+       case when (select v from _tp where k = 'a_eq_view') = (select v from _tp where k = 'exp_equip_a') and (select v from _tp where k = 'a_eq_view_excluido') = '0'
+             and (select v from _tp where k = 'a_eq_view_b') = '0' and (select v from _tp where k = 'a_eq_colunas') = 'ativo,codigo,descricao,id' and (select v from _tp where k = 'a_eq_direto') = '0'
+             and (select v from _tp where k = 'b_eq_view') = (select v from _tp where k = 'exp_equip_b') and (select v from _tp where k = 'b_eq_view_a') = '0' then 'PASS' else 'FAIL' end,
+       (select string_agg(k || '=' || coalesce(v, 'nulo'), ' · ' order by k) from _tp where k in ('a_eq_view', 'exp_equip_a', 'a_eq_view_excluido', 'a_eq_view_b', 'a_eq_colunas', 'a_eq_direto', 'b_eq_view', 'exp_equip_b', 'b_eq_view_a'));
+
+-- C1344 — lote: o laboratório lê só id, obra, ticket e data dos lotes da obra dele (o lote antigo da obra e o lote novo das usinas que atendem a obra), nunca de outra concessão nem de outro cliente; continua sem ler a tabela.
+insert into _test_results
+select 'C1344_laboratorio_le_so_a_identificacao_do_lote_da_propria_obra',
+       case when (select v from _tp where k = 'a_lote_view') = (select v from _tp where k = 'exp_lote_a1') and (select v from _tp where k = 'a_lote_view_a2') = '0'
+             and (select v from _tp where k = 'a_lote_view_novo') = '1' and (select v from _tp where k = 'a_lote_colunas') = 'data_usinagem,id,obra_id,ticket' and (select v from _tp where k = 'a_lote_direto') = '0'
+             and (select v from _tp where k = 'a2_lote_view') = (select v from _tp where k = 'exp_lote_a2') and (select v from _tp where k = 'a2_lote_view_a1') = '0'
+             and (select v from _tp where k = 'b_lote_view') = (select v from _tp where k = 'exp_lote_b')
+             and (select v from _tp where k = 'm_lote_view_a2') = '0' then 'PASS' else 'FAIL' end,
+       (select string_agg(k || '=' || coalesce(v, 'nulo'), ' · ' order by k) from _tp where k in ('a_lote_view', 'exp_lote_a1', 'a_lote_view_a2', 'a_lote_view_novo', 'a_lote_colunas', 'a_lote_direto', 'a2_lote_view', 'exp_lote_a2', 'a2_lote_view_a1', 'b_lote_view', 'exp_lote_b', 'm_lote_view_a2'));
+
+-- C1345 — equipamento na ficha: o laboratório liga e solta equipamento ativo do cliente dele só em ficha da obra dele que ainda está em rascunho, em coleta ou em ensaio;
+-- recusa equipamento inativo, excluído ou de outro cliente, e ficha de outra obra ou já validada; lê só os vínculos das fichas da obra dele.
+insert into _test_results
+select 'C1345_laboratorio_liga_equipamento_so_na_ficha_em_preenchimento',
+       case when (select v from _tp where k = 'a_eq_link_ok') = '1' and (select v from _tp where k = 'a_eq_link_inativo') = '42501' and (select v from _tp where k = 'a_eq_link_excluido') = '42501'
+             and (select v from _tp where k = 'a_eq_link_outro_cliente') = '42501' and (select v from _tp where k = 'a_eq_link_outra_obra') = '42501' and (select v from _tp where k = 'a_eq_link_validada') = '42501'
+             and (select v from _tp where k = 'a_eq_le_f1') = '1' and (select v from _tp where k = 'a_eq_le_outra_obra') = '0'
+             and (select v from _tp where k = 'a_eq_del_validada') in ('0', '42501') and (select v from _tp where k = 'a_eq_del_outra_obra') = '0' and (select v from _tp where k = 'a_eq_del_f1') = '1'
+             and (select v from _tp where k = 'a2_eq_le_a2') = '1' and (select v from _tp where k = 'b_eq_le') = '0' and (select v from _tp where k = 'b_eq_link_a') = '42501' then 'PASS' else 'FAIL' end,
+       (select string_agg(k || '=' || coalesce(v, 'nulo'), ' · ' order by k) from _tp where k like 'a\_eq\_%' or k in ('a2_eq_le_a2', 'b_eq_le', 'b_eq_link_a'));
+
+-- C1346 — lote na ficha: o laboratório liga a ficha ao lote da própria obra (antigo ou novo, por usina) e solta; recusa lote de outra obra e de outro cliente (42501).
+insert into _test_results
+select 'C1346_laboratorio_liga_ficha_so_ao_lote_da_propria_obra',
+       case when (select v from _tp where k = 'a_lote_ok') = '1' and (select v from _tp where k = 'a_lote_novo') = '1' and (select v from _tp where k = 'a_lote_solta') = '1'
+             and (select v from _tp where k = 'a_lote_outra_obra') = '42501' and (select v from _tp where k = 'a_lote_outro_cliente') = '42501' then 'PASS' else 'FAIL' end,
+       (select string_agg(k || '=' || coalesce(v, 'nulo'), ' · ' order by k) from _tp where k like 'a\_lote\_%' and k not like 'a\_lote\_view%' and k not in ('a_lote_colunas', 'a_lote_direto'));
+
+-- C1347 — descarte: o laboratório descarta só o PRÓPRIO rascunho (o que ele criou), com o motivo gravado e a decisão registrada; não descarta rascunho alheio (nem trocando o autor), nem ficha em coleta,
+-- nem ficha de outra obra; não troca o autor da ficha nem grava motivo fora do descarte; depois de descartada a ficha não se edita, não reabre e não apaga.
+insert into _test_results
+select 'C1347_laboratorio_descarta_so_o_proprio_rascunho',
+       case when (select v from _tp where k = 'a_desc_proprio') = '1' and (select v from _tp where k = 'exp_decisao_f1') = '1'
+             and (select v from _tp where k = 'a_desc_alheio') = '42501' and (select v from _tp where k = 'a_desc_alheio_forja') = '42501' and (select v from _tp where k = 'f2_status') = 'rascunho'
+             and (select v from _tp where k = 'a_desc_em_coleta') = '42501' and (select v from _tp where k = 'f3_status') = 'em_coleta'
+             and (select v from _tp where k = 'a_desc_outra_obra') = '0' and (select v from _tp where k = 'f6_status') = 'rascunho' and (select v from _tp where k = 'a2_desc_f6') = '1'
+             and (select v from _tp where k = 'a_criado_por_troca') = '42501' and (select v from _tp where k = 'a_motivo_sem_descarte') = '42501' and (select v from _tp where k = 'a_motivo_andamento') = '42501'
+             and (select v from _tp where k = 'a_desc_depois_edita') = '0' and (select v from _tp where k = 'a_desc_depois_reabre') = '0' and (select v from _tp where k = 'a_desc_apaga') in ('0', '42501')
+             and (select v from _tp where k = 'b_desc_a') = '0' then 'PASS' else 'FAIL' end,
+       (select string_agg(k || '=' || coalesce(v, 'nulo'), ' · ' order by k) from _tp where k like 'a\_desc\_%' or k in ('a_criado_por_troca', 'a_motivo_sem_descarte', 'a_motivo_andamento', 'exp_decisao_f1', 'f2_status', 'f3_status', 'f6_status', 'a2_desc_f6', 'b_desc_a'));
+
+-- C1348 — quem já existia não muda: o operador descarta ficha em coleta e liga equipamento (mesmo inativo, como antes); operador e administrador não enxergam as visões do laboratório.
+insert into _test_results
+select 'C1348_laboratorio_nao_muda_o_que_o_escritorio_faz_na_ficha',
+       case when (select v from _tp where k = 'op_desc_em_coleta') = '1' and (select v from _tp where k = 'op_eq_link_inativo') = '1' and (select v from _tp where k = 'op_eq_le')::int >= 2
+             and (select v from _tp where k = 'op_view_obra') = '0' and (select v from _tp where k = 'op_view_eq') = '0' and (select v from _tp where k = 'op_view_lote') = '0'
+             and (select v from _tp where k = 'ad_view_obra') = '0' and (select v from _tp where k = 'ad_view_eq') = '0' and (select v from _tp where k = 'ad_view_lote') = '0' then 'PASS' else 'FAIL' end,
+       (select string_agg(k || '=' || coalesce(v, 'nulo'), ' · ' order by k) from _tp where k like 'op\_%' and k in ('op_desc_em_coleta', 'op_eq_link_inativo', 'op_eq_le', 'op_view_obra', 'op_view_eq', 'op_view_lote')
+           or k like 'ad\_view%');
+
+-- C1349 — as visões do laboratório (as três de identificação e as quatro de leitura mínima do cálculo da ficha) são `security_barrier`,
+-- fechadas para `anon` e só leitura para `authenticated` (nenhum insert, update, delete, truncate, references nem trigger).
+insert into _test_results
+select 'C1349_laboratorio_visoes_novas_security_barrier_e_fechadas_a_anon',
+       case when (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+                   where n.nspname = 'public' and c.relname in ('vw_laboratorio_obra', 'vw_laboratorio_equipamento', 'vw_laboratorio_lote',
+                                                                'vw_laboratorio_limite_aceite', 'vw_laboratorio_fe_habilitada',
+                                                                'vw_laboratorio_projeto_dosagem', 'vw_laboratorio_projeto_dosagem_curva')
+                     and 'security_barrier=true' = any (coalesce(c.reloptions, '{}'::text[]))) = 7
+             and (select count(*) from unnest(array['vw_laboratorio_obra', 'vw_laboratorio_equipamento', 'vw_laboratorio_lote', 'vw_laboratorio_limite_aceite',
+                                                    'vw_laboratorio_fe_habilitada', 'vw_laboratorio_projeto_dosagem', 'vw_laboratorio_projeto_dosagem_curva']) v,
+                         unnest(array['select', 'insert', 'update', 'delete', 'truncate', 'references', 'trigger']) p
+                   where has_table_privilege('anon', 'public.' || v, p)) = 0
+             and (select count(*) from unnest(array['vw_laboratorio_obra', 'vw_laboratorio_equipamento', 'vw_laboratorio_lote', 'vw_laboratorio_limite_aceite',
+                                                    'vw_laboratorio_fe_habilitada', 'vw_laboratorio_projeto_dosagem', 'vw_laboratorio_projeto_dosagem_curva']) v
+                   where has_table_privilege('authenticated', 'public.' || v, 'select')) = 7
+             and (select count(*) from unnest(array['vw_laboratorio_obra', 'vw_laboratorio_equipamento', 'vw_laboratorio_lote', 'vw_laboratorio_limite_aceite',
+                                                    'vw_laboratorio_fe_habilitada', 'vw_laboratorio_projeto_dosagem', 'vw_laboratorio_projeto_dosagem_curva']) v,
+                         unnest(array['insert', 'update', 'delete', 'truncate', 'references', 'trigger']) p
+                   where has_table_privilege('authenticated', 'public.' || v, p)) = 0 then 'PASS' else 'FAIL' end,
+       'security_barrier e grants das sete visões (anon sem nada; authenticated só select)';
+
+-- ----------------------------------------------------------------------------
+-- 0227 (revisão): leitura mínima do que o cálculo da ficha usa (limites, ensaios habilitados, traço e curva), movimento entre os
+-- três estados de preenchimento, troca de obra, `criado_por` na criação, `parecer` e `excluido_em` no descarte. Casos C1350 em diante.
+-- ----------------------------------------------------------------------------
+reset role;
+set request.jwt.claims to '{}';
+truncate _tp;
+
+-- Laboratório duplo (laboratório nas concessões A1 e A2).
+insert into public.app_user (id, tenant_id, nome, email, is_tenant_admin) values
+  ('00000000-0000-0000-0000-0000000a0232', '00000000-0000-0000-0000-0000000000a1', 'Lab duplo', 'lab-duplo@exemplo.test', false);
+insert into public.projeto_membership (user_id, projeto_id, role) values
+  ('00000000-0000-0000-0000-0000000a0232', '00000000-0000-0000-0000-000000000a10', 'laboratorio'),
+  ('00000000-0000-0000-0000-0000000a0232', '00000000-0000-0000-0000-000000000a20', 'laboratorio');
+
+-- Fichas: h1 e h5 rascunho do laboratório A; h2 rascunho do laboratório A com parecer; h3 rascunho do laboratório duplo na obra A1.
+insert into public.ficha_en_saio (id, tenant_id, obra_id, fe_code, familia, unidade, obra, estaca_km, contrato, data_coleta, data_ensaio, status, parecer, criado_por) values
+  ('00000000-0000-0000-0000-000000227f11', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'FE17', 'ligantes', 'MPa', 'Obra A1', '8+001', 'CTR-L', '2026-08-01', '2026-08-01', 'rascunho', null, '00000000-0000-0000-0000-0000000a0226'),
+  ('00000000-0000-0000-0000-000000227f12', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'FE17', 'ligantes', 'MPa', 'Obra A1', '8+002', 'CTR-L', '2026-08-01', '2026-08-01', 'rascunho', 'em_analise', '00000000-0000-0000-0000-0000000a0226'),
+  ('00000000-0000-0000-0000-000000227f13', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'FE17', 'ligantes', 'MPa', 'Obra A1', '8+003', 'CTR-L', '2026-08-01', '2026-08-01', 'rascunho', null, '00000000-0000-0000-0000-0000000a0232'),
+  ('00000000-0000-0000-0000-000000227f15', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'FE17', 'ligantes', 'MPa', 'Obra A1', '8+005', 'CTR-L', '2026-08-01', '2026-08-01', 'rascunho', null, '00000000-0000-0000-0000-0000000a0226');
+
+-- Limites, ensaios habilitados, traços e curvas: cliente A (concessões A1 e A2) e cliente B.
+insert into public.limite_aceite (tenant_id, obra_id, tipo, valores, justificativa, criado_por) values
+  ('00000000-0000-0000-0000-0000000000a1', null, 'dui_rrt', '{"rrt_min_percent": 75}', 'C1350', '00000000-0000-0000-0000-0000000a0100'),
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'dui_rrt', '{"rrt_min_percent": 80}', 'C1350', '00000000-0000-0000-0000-0000000a0100'),
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000a0228', 'dui_rrt', '{"rrt_min_percent": 78}', 'C1350', '00000000-0000-0000-0000-0000000a0100'),
+  ('00000000-0000-0000-0000-0000000000b2', null, 'dui_rrt', '{"rrt_min_percent": 71}', 'C1350', null)
+on conflict do nothing;
+insert into public.fe_habilitada (tenant_id, obra_id, fe_code, habilitada) values
+  ('00000000-0000-0000-0000-0000000000a1', null, 'FE19', true),
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'FE20', false),
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000a0228', 'FE21', false),
+  ('00000000-0000-0000-0000-0000000000b2', null, 'FE19', false)
+on conflict do nothing;
+update public.projeto_dosagem set temperatura_alvo = 155 where id = '00000000-0000-0000-0000-0000000d05a1';
+insert into public.projeto_dosagem (id, tenant_id, project_id, numero, tipo_ligante, teor_ligante_alvo, temperatura_alvo) values
+  ('00000000-0000-0000-0000-000000227d0a', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a20', 'DOS-L227-A2', 'CAP 50/70', 5.0, 160),
+  ('00000000-0000-0000-0000-000000227d0b', '00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-000000000b20', 'DOS-L227-B', 'CAP 50/70', 5.0, 165);
+insert into public.projeto_dosagem_curva (tenant_id, dosagem_id, peneira, passante_pct) values
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000d05a1', '1', 100),
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000d05a1', '200', 5),
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000227d0a', '1', 100),
+  ('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-000000227d0b', '1', 100);
+
+insert into _tp values
+  ('exp_lim_a1', (select count(*) from public.limite_aceite where tenant_id = '00000000-0000-0000-0000-0000000000a1'
+                   and (obra_id is null or obra_id in (select id from public.obra where projeto_id = '00000000-0000-0000-0000-000000000a10' and excluido_em is null)))::text),
+  ('exp_lim_a2', (select count(*) from public.limite_aceite where tenant_id = '00000000-0000-0000-0000-0000000000a1'
+                   and (obra_id is null or obra_id in (select id from public.obra where projeto_id = '00000000-0000-0000-0000-000000000a20' and excluido_em is null)))::text),
+  ('exp_lim_b', (select count(*) from public.limite_aceite where tenant_id = '00000000-0000-0000-0000-0000000000b2'
+                   and (obra_id is null or obra_id in (select id from public.obra where projeto_id = '00000000-0000-0000-0000-000000000b20' and excluido_em is null)))::text),
+  ('exp_lim_valor_a100', (select valores->>'rrt_min_percent' from public.limite_aceite where tenant_id = '00000000-0000-0000-0000-0000000000a1' and tipo = 'dui_rrt'
+                           and obra_id = '00000000-0000-0000-0000-00000000a100')),
+  ('exp_fe_a1', (select count(*) from public.fe_habilitada where tenant_id = '00000000-0000-0000-0000-0000000000a1'
+                  and (obra_id is null or obra_id in (select id from public.obra where projeto_id = '00000000-0000-0000-0000-000000000a10' and excluido_em is null)))::text),
+  ('exp_fe_b', (select count(*) from public.fe_habilitada where tenant_id = '00000000-0000-0000-0000-0000000000b2'
+                 and (obra_id is null or obra_id in (select id from public.obra where projeto_id = '00000000-0000-0000-0000-000000000b20' and excluido_em is null)))::text),
+  ('exp_dos_a1', (select count(*) from public.projeto_dosagem where project_id = '00000000-0000-0000-0000-000000000a10')::text),
+  ('exp_cur_a1', (select count(*) from public.projeto_dosagem_curva c join public.projeto_dosagem d on d.id = c.dosagem_id where d.project_id = '00000000-0000-0000-0000-000000000a10')::text),
+  ('exp_dos_b', (select count(*) from public.projeto_dosagem where project_id = '00000000-0000-0000-0000-000000000b20')::text);
+
+-- Laboratório A.
+set local role authenticated;
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0226","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+insert into _tp values
+  ('a_lim_n', pg_temp.lab_n('select count(*) from public.vw_laboratorio_limite_aceite')),
+  ('a_lim_valor', (select valores->>'rrt_min_percent' from public.vw_laboratorio_limite_aceite where tipo = 'dui_rrt' and obra_id = '00000000-0000-0000-0000-00000000a100')),
+  ('a_lim_a2', pg_temp.lab_n($q$select count(*) from public.vw_laboratorio_limite_aceite where obra_id = '00000000-0000-0000-0000-0000000a0228'$q$)),
+  ('a_lim_cols', (select string_agg(column_name, ',' order by column_name) from information_schema.columns where table_schema = 'public' and table_name = 'vw_laboratorio_limite_aceite')),
+  ('a_lim_direto', pg_temp.lab_n('select count(*) from public.limite_aceite')),
+  ('a_fe_n', pg_temp.lab_n('select count(*) from public.vw_laboratorio_fe_habilitada')),
+  ('a_fe_a2', pg_temp.lab_n($q$select count(*) from public.vw_laboratorio_fe_habilitada where obra_id = '00000000-0000-0000-0000-0000000a0228'$q$)),
+  ('a_fe_cols', (select string_agg(column_name, ',' order by column_name) from information_schema.columns where table_schema = 'public' and table_name = 'vw_laboratorio_fe_habilitada')),
+  ('a_fe_direto', pg_temp.lab_n('select count(*) from public.fe_habilitada')),
+  ('a_dos_n', pg_temp.lab_n('select count(*) from public.vw_laboratorio_projeto_dosagem')),
+  ('a_dos_temp', (select temperatura_alvo::text from public.vw_laboratorio_projeto_dosagem where id = '00000000-0000-0000-0000-0000000d05a1')),
+  ('a_dos_fora', pg_temp.lab_n($q$select count(*) from public.vw_laboratorio_projeto_dosagem where id in ('00000000-0000-0000-0000-000000227d0a', '00000000-0000-0000-0000-000000227d0b')$q$)),
+  ('a_dos_cols', (select string_agg(column_name, ',' order by column_name) from information_schema.columns where table_schema = 'public' and table_name = 'vw_laboratorio_projeto_dosagem')),
+  ('a_dos_direto', pg_temp.lab_n('select count(*) from public.projeto_dosagem')),
+  ('a_cur_n', pg_temp.lab_n('select count(*) from public.vw_laboratorio_projeto_dosagem_curva')),
+  ('a_cur_fora', pg_temp.lab_n($q$select count(*) from public.vw_laboratorio_projeto_dosagem_curva where dosagem_id in ('00000000-0000-0000-0000-000000227d0a', '00000000-0000-0000-0000-000000227d0b')$q$)),
+  ('a_cur_cols', (select string_agg(column_name, ',' order by column_name) from information_schema.columns where table_schema = 'public' and table_name = 'vw_laboratorio_projeto_dosagem_curva')),
+  ('a_cur_direto', pg_temp.lab_n('select count(*) from public.projeto_dosagem_curva')),
+  -- M2: o laboratório move a ficha entre os três estados de preenchimento e não passa deles
+  ('a_h1_coleta', pg_temp.lab_w($q$update public.ficha_en_saio set status = 'em_coleta' where id = '00000000-0000-0000-0000-000000227f11'$q$)),
+  ('a_h1_ensaio', pg_temp.lab_w($q$update public.ficha_en_saio set status = 'em_ensaio' where id = '00000000-0000-0000-0000-000000227f11'$q$)),
+  ('a_h1_validado', pg_temp.lab_w($q$update public.ficha_en_saio set status = 'validado' where id = '00000000-0000-0000-0000-000000227f11'$q$)),
+  ('a_h1_reprovado', pg_temp.lab_w($q$update public.ficha_en_saio set status = 'reprovado', motivo_reprovacao = 'x' where id = '00000000-0000-0000-0000-000000227f11'$q$)),
+  ('a_h1_volta', pg_temp.lab_w($q$update public.ficha_en_saio set status = 'rascunho' where id = '00000000-0000-0000-0000-000000227f11'$q$)),
+  -- B3: `criado_por` na criação; `parecer` no descarte; B2: `excluido_em` no descarte
+  ('a_ins_proprio', pg_temp.lab_w($q$insert into public.ficha_en_saio (tenant_id, obra_id, fe_code, familia, unidade, obra, estaca_km, contrato, data_coleta, data_ensaio, criado_por) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'FE17', 'ligantes', 'MPa', 'Obra A1', '8+100', 'CTR-L', '2026-08-01', '2026-08-01', '00000000-0000-0000-0000-0000000a0226')$q$)),
+  ('a_ins_alheio', pg_temp.lab_w($q$insert into public.ficha_en_saio (tenant_id, obra_id, fe_code, familia, unidade, obra, estaca_km, contrato, data_coleta, data_ensaio, criado_por) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'FE17', 'ligantes', 'MPa', 'Obra A1', '8+101', 'CTR-L', '2026-08-01', '2026-08-01', '00000000-0000-0000-0000-0000000a0300')$q$)),
+  ('a_ins_nulo', pg_temp.lab_w($q$insert into public.ficha_en_saio (tenant_id, obra_id, fe_code, familia, unidade, obra, estaca_km, contrato, data_coleta, data_ensaio) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'FE17', 'ligantes', 'MPa', 'Obra A1', '8+102', 'CTR-L', '2026-08-01', '2026-08-01')$q$)),
+  ('a_desc_parecer', pg_temp.lab_w($q$update public.ficha_en_saio set status = 'descartado', parecer = 'aprovado', motivo_reprovacao = 'troca de parecer no descarte' where id = '00000000-0000-0000-0000-000000227f12'$q$)),
+  ('a_desc_exclui', pg_temp.lab_w($q$update public.ficha_en_saio set status = 'descartado', excluido_em = now(), motivo_reprovacao = 'sumir com a ficha' where id = '00000000-0000-0000-0000-000000227f15'$q$)),
+  ('a_desc_parecer_igual', pg_temp.lab_w($q$update public.ficha_en_saio set status = 'descartado', motivo_reprovacao = 'descarte sem mexer no parecer' where id = '00000000-0000-0000-0000-000000227f12'$q$));
+reset request.jwt.claims;
+reset role;
+insert into _tp values
+  ('exp_f12_parecer', (select parecer from public.ficha_en_saio where id = '00000000-0000-0000-0000-000000227f12')),
+  ('exp_f15_excluido', (select (excluido_em is not null)::text from public.ficha_en_saio where id = '00000000-0000-0000-0000-000000227f15'));
+
+-- Laboratório duplo: B1, troca de obra da ficha.
+set local role authenticated;
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0232","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+insert into _tp values
+  ('d_obra_troca', pg_temp.lab_w($q$update public.ficha_en_saio set obra_id = '00000000-0000-0000-0000-0000000a0228', obra = 'Obra A2 Lab' where id = '00000000-0000-0000-0000-000000227f13'$q$)),
+  ('d_edita', pg_temp.lab_w($q$update public.ficha_en_saio set estaca_km = '8+999' where id = '00000000-0000-0000-0000-000000227f13'$q$));
+reset request.jwt.claims;
+reset role;
+insert into _tp values
+  ('exp_f13_obra', (select obra_id::text from public.ficha_en_saio where id = '00000000-0000-0000-0000-000000227f13'));
+
+-- Laboratório A2, laboratório B, operador e administrador.
+set local role authenticated;
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0227","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+insert into _tp values
+  ('a2_lim_n', pg_temp.lab_n('select count(*) from public.vw_laboratorio_limite_aceite')),
+  ('a2_lim_a1', pg_temp.lab_n($q$select count(*) from public.vw_laboratorio_limite_aceite where obra_id = '00000000-0000-0000-0000-00000000a100'$q$)),
+  ('a2_dos_fora', pg_temp.lab_n($q$select count(*) from public.vw_laboratorio_projeto_dosagem where id = '00000000-0000-0000-0000-0000000d05a1'$q$));
+reset request.jwt.claims;
+reset role;
+set local role authenticated;
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000b0226","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000b2"}}';
+insert into _tp values
+  ('b_lim_n', pg_temp.lab_n('select count(*) from public.vw_laboratorio_limite_aceite')),
+  ('b_fe_n', pg_temp.lab_n('select count(*) from public.vw_laboratorio_fe_habilitada')),
+  ('b_dos_n', pg_temp.lab_n('select count(*) from public.vw_laboratorio_projeto_dosagem')),
+  ('b_dos_a', pg_temp.lab_n($q$select count(*) from public.vw_laboratorio_projeto_dosagem where id in ('00000000-0000-0000-0000-0000000d05a1', '00000000-0000-0000-0000-000000227d0a')$q$)),
+  ('b_cur_a', pg_temp.lab_n($q$select count(*) from public.vw_laboratorio_projeto_dosagem_curva where dosagem_id in ('00000000-0000-0000-0000-0000000d05a1', '00000000-0000-0000-0000-000000227d0a')$q$));
+reset request.jwt.claims;
+reset role;
+set local role authenticated;
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0300","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+insert into _tp values
+  ('op_v1', pg_temp.lab_n('select count(*) from public.vw_laboratorio_limite_aceite')),
+  ('op_v2', pg_temp.lab_n('select count(*) from public.vw_laboratorio_fe_habilitada')),
+  ('op_v3', pg_temp.lab_n('select count(*) from public.vw_laboratorio_projeto_dosagem')),
+  ('op_v4', pg_temp.lab_n('select count(*) from public.vw_laboratorio_projeto_dosagem_curva'));
+reset request.jwt.claims;
+reset role;
+set local role authenticated;
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0100","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+insert into _tp values
+  ('ad_v1', pg_temp.lab_n('select count(*) from public.vw_laboratorio_limite_aceite')),
+  ('ad_v2', pg_temp.lab_n('select count(*) from public.vw_laboratorio_fe_habilitada')),
+  ('ad_v3', pg_temp.lab_n('select count(*) from public.vw_laboratorio_projeto_dosagem')),
+  ('ad_v4', pg_temp.lab_n('select count(*) from public.vw_laboratorio_projeto_dosagem_curva'));
+reset request.jwt.claims;
+reset role;
+set request.jwt.claims to '{}';
+
+-- C1350 — leitura mínima do que o cálculo da ficha usa: o laboratório lê só os limites (tipo, obra, valores), os ensaios habilitados, a temperatura do traço e a curva
+-- das concessões dele (limite do cliente e da obra dele; nada de outra concessão nem de outro cliente) e continua sem ler as tabelas.
+insert into _test_results
+select 'C1350_laboratorio_le_so_o_que_o_calculo_da_ficha_usa_da_propria_concessao',
+       case when (select v from _tp where k = 'a_lim_n') = (select v from _tp where k = 'exp_lim_a1') and (select v from _tp where k = 'a_lim_n')::int >= 2
+             and (select v from _tp where k = 'a_lim_valor') = (select v from _tp where k = 'exp_lim_valor_a100') and (select v from _tp where k = 'a_lim_a2') = '0'
+             and (select v from _tp where k = 'a_lim_cols') = 'obra_id,tipo,valores' and (select v from _tp where k = 'a_lim_direto') = '0'
+             and (select v from _tp where k = 'a_fe_n') = (select v from _tp where k = 'exp_fe_a1') and (select v from _tp where k = 'a_fe_n')::int >= 2
+             and (select v from _tp where k = 'a_fe_a2') = '0' and (select v from _tp where k = 'a_fe_cols') = 'fe_code,habilitada,obra_id' and (select v from _tp where k = 'a_fe_direto') = '0'
+             and (select v from _tp where k = 'a_dos_n') = (select v from _tp where k = 'exp_dos_a1') and (select v from _tp where k = 'a_dos_temp') = '155.00'
+             and (select v from _tp where k = 'a_dos_fora') = '0' and (select v from _tp where k = 'a_dos_cols') = 'id,temperatura_alvo' and (select v from _tp where k = 'a_dos_direto') = '0'
+             and (select v from _tp where k = 'a_cur_n') = (select v from _tp where k = 'exp_cur_a1') and (select v from _tp where k = 'a_cur_n')::int >= 2
+             and (select v from _tp where k = 'a_cur_fora') = '0' and (select v from _tp where k = 'a_cur_cols') = 'dosagem_id,passante_pct,peneira' and (select v from _tp where k = 'a_cur_direto') = '0'
+             then 'PASS' else 'FAIL' end,
+       (select string_agg(k || '=' || coalesce(v, 'nulo'), ' · ' order by k) from _tp where k like 'a\_lim\_%' or k like 'a\_fe\_%' or k like 'a\_dos\_%' or k like 'a\_cur\_%' or k like 'exp\_lim\_%' or k like 'exp\_fe\_%' or k like 'exp\_dos\_%' or k like 'exp\_cur\_%');
+
+-- C1351 — o isolamento vale entre concessões e entre clientes: o laboratório A2 não lê o limite da obra A1 nem o traço da A1; o laboratório B lê só o do cliente B; operador e administrador leem zero linha nas quatro visões.
+insert into _test_results
+select 'C1351_laboratorio_leitura_do_calculo_isolada_por_concessao_e_cliente',
+       case when (select v from _tp where k = 'a2_lim_n') = (select v from _tp where k = 'exp_lim_a2') and (select v from _tp where k = 'a2_lim_a1') = '0' and (select v from _tp where k = 'a2_dos_fora') = '0'
+             and (select v from _tp where k = 'b_lim_n') = (select v from _tp where k = 'exp_lim_b') and (select v from _tp where k = 'b_fe_n') = (select v from _tp where k = 'exp_fe_b')
+             and (select v from _tp where k = 'b_dos_n') = (select v from _tp where k = 'exp_dos_b') and (select v from _tp where k = 'b_dos_a') = '0' and (select v from _tp where k = 'b_cur_a') = '0'
+             and (select v from _tp where k = 'op_v1') = '0' and (select v from _tp where k = 'op_v2') = '0' and (select v from _tp where k = 'op_v3') = '0' and (select v from _tp where k = 'op_v4') = '0'
+             and (select v from _tp where k = 'ad_v1') = '0' and (select v from _tp where k = 'ad_v2') = '0' and (select v from _tp where k = 'ad_v3') = '0' and (select v from _tp where k = 'ad_v4') = '0'
+             then 'PASS' else 'FAIL' end,
+       (select string_agg(k || '=' || coalesce(v, 'nulo'), ' · ' order by k) from _tp where k like 'a2\_%' or k like 'b\_lim%' or k like 'b\_fe%' or k like 'b\_dos%' or k like 'b\_cur%' or k like 'op\_v%' or k like 'ad\_v%' or k in ('exp_lim_a2', 'exp_lim_b', 'exp_fe_b', 'exp_dos_b'));
+
+-- C1352 — o laboratório move a ficha entre rascunho, em coleta e em ensaio (nos dois sentidos) e não passa disso: validado e reprovado são recusados.
+insert into _test_results
+select 'C1352_laboratorio_move_ficha_so_entre_os_tres_estados_de_preenchimento',
+       case when (select v from _tp where k = 'a_h1_coleta') = '1' and (select v from _tp where k = 'a_h1_ensaio') = '1' and (select v from _tp where k = 'a_h1_volta') = '1'
+             and (select v from _tp where k = 'a_h1_validado') in ('0', '42501') and (select v from _tp where k = 'a_h1_reprovado') in ('0', '42501') then 'PASS' else 'FAIL' end,
+       (select string_agg(k || '=' || coalesce(v, 'nulo'), ' · ' order by k) from _tp where k like 'a\_h1\_%');
+
+-- C1353 — travas finas: quem não escreve na obra não troca a obra da ficha (42501); ficha criada pelo laboratório leva o autor dele (autor alheio ou nulo, 42501); no descarte o
+-- laboratório não muda o parecer nem apaga a ficha (excluido_em); descartar sem mexer no parecer segue valendo.
+insert into _test_results
+select 'C1353_laboratorio_nao_troca_obra_nem_autor_nem_parecer_nem_apaga_no_descarte',
+       case when (select v from _tp where k = 'd_obra_troca') = '42501' and (select v from _tp where k = 'exp_f13_obra') = '00000000-0000-0000-0000-00000000a100' and (select v from _tp where k = 'd_edita') = '1'
+             and (select v from _tp where k = 'a_ins_proprio') = '1' and (select v from _tp where k = 'a_ins_alheio') = '42501' and (select v from _tp where k = 'a_ins_nulo') = '42501'
+             and (select v from _tp where k = 'a_desc_parecer') = '42501' and (select v from _tp where k = 'a_desc_exclui') in ('0', '42501') and (select v from _tp where k = 'exp_f15_excluido') = 'false'
+             and (select v from _tp where k = 'a_desc_parecer_igual') = '1' and (select v from _tp where k = 'exp_f12_parecer') = 'em_analise' then 'PASS' else 'FAIL' end,
+       (select string_agg(k || '=' || coalesce(v, 'nulo'), ' · ' order by k) from _tp where k like 'd\_%' or k like 'a\_ins\_%' or k like 'a\_desc\_%' or k like 'exp\_f1%');
+
+-- C1354 (DECISÃO-373) — equipamento e lote só na ficha que o próprio laboratório abriu: o colega da concessão não liga, não solta equipamento nem muda o lote da ficha alheia (42501 ou 0 linhas);
+-- o colega segue preenchendo o corpo da ficha e movendo entre os três estados; o autor liga, solta e escolhe o lote.
+reset role;
+set request.jwt.claims to '{}';
+insert into public.ficha_en_saio (id, tenant_id, obra_id, fe_code, familia, unidade, obra, estaca_km, contrato, data_coleta, data_ensaio, status, criado_por) values
+  ('00000000-0000-0000-0000-000000227f21', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'FE17', 'ligantes', 'MPa', 'Obra A1', '9+021', 'CTR-L', '2026-08-01', '2026-08-01', 'rascunho', '00000000-0000-0000-0000-0000000a0226');
+insert into public.equipamento (id, tenant_id, codigo, descricao, ativo, excluido_em) values
+  ('00000000-0000-0000-0000-000000227e04', '00000000-0000-0000-0000-0000000000a1', 'EQ-L227-4', 'Estufa 2 L227', true, null);
+insert into public.ficha_equipamento (id, tenant_id, ficha_id, equipamento_id) values
+  ('00000000-0000-0000-0000-000000227b03', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000227f21', '00000000-0000-0000-0000-000000227e01');
+set local role authenticated;
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0232","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+insert into _tp values
+  ('c_eq_link_colega', pg_temp.lab_w($q$insert into public.ficha_equipamento (tenant_id, ficha_id, equipamento_id) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000227f21', '00000000-0000-0000-0000-000000227e04')$q$)),
+  ('c_eq_del_colega', pg_temp.lab_w($q$delete from public.ficha_equipamento where id = '00000000-0000-0000-0000-000000227b03'$q$)),
+  ('c_lote_colega', pg_temp.lab_w($q$update public.ficha_en_saio set lote_usinagem_id = '00000000-0000-0000-0000-0000000c0e71' where id = '00000000-0000-0000-0000-000000227f21'$q$)),
+  ('c_edita_colega', pg_temp.lab_w($q$update public.ficha_en_saio set estaca_km = '9+022' where id = '00000000-0000-0000-0000-000000227f21'$q$)),
+  ('c_move_colega', pg_temp.lab_w($q$update public.ficha_en_saio set status = 'em_coleta' where id = '00000000-0000-0000-0000-000000227f21'$q$));
+reset request.jwt.claims;
+reset role;
+insert into _tp values ('exp_f21_vinculos', (select count(*) from public.ficha_equipamento where ficha_id = '00000000-0000-0000-0000-000000227f21')::text),
+                       ('exp_f21_lote', (select coalesce(lote_usinagem_id::text, 'nulo') from public.ficha_en_saio where id = '00000000-0000-0000-0000-000000227f21'));
+set local role authenticated;
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0226","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+insert into _tp values
+  ('c_eq_link_autor', pg_temp.lab_w($q$insert into public.ficha_equipamento (tenant_id, ficha_id, equipamento_id) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000227f21', '00000000-0000-0000-0000-000000227e04')$q$)),
+  ('c_lote_autor', pg_temp.lab_w($q$update public.ficha_en_saio set lote_usinagem_id = '00000000-0000-0000-0000-0000000c0e71' where id = '00000000-0000-0000-0000-000000227f21'$q$)),
+  ('c_eq_del_autor', pg_temp.lab_w($q$delete from public.ficha_equipamento where id = '00000000-0000-0000-0000-000000227b03'$q$));
+reset request.jwt.claims;
+reset role;
+set request.jwt.claims to '{}';
+insert into _test_results
+select 'C1354_laboratorio_liga_equipamento_e_lote_so_na_ficha_que_ele_abriu',
+       case when (select v from _tp where k = 'c_eq_link_colega') = '42501' and (select v from _tp where k = 'c_eq_del_colega') in ('0', '42501')
+             and (select v from _tp where k = 'c_lote_colega') = '42501' and (select v from _tp where k = 'exp_f21_vinculos') = '1' and (select v from _tp where k = 'exp_f21_lote') = 'nulo'
+             and (select v from _tp where k = 'c_edita_colega') = '1' and (select v from _tp where k = 'c_move_colega') = '1'
+             and (select v from _tp where k = 'c_eq_link_autor') = '1' and (select v from _tp where k = 'c_lote_autor') = '1' and (select v from _tp where k = 'c_eq_del_autor') = '1' then 'PASS' else 'FAIL' end,
+       (select string_agg(k || '=' || coalesce(v, 'nulo'), ' · ' order by k) from _tp where k like 'c\_%' or k like 'exp\_f21%');
 
 -- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa

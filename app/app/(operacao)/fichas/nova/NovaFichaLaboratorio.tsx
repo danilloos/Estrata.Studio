@@ -1,0 +1,108 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { NovoIcon } from "@/components/icons/acao";
+import { abrirFichaLaboratorioAction } from "./actions";
+
+/**
+ * Nova ficha do laboratório (0227): escolhe a obra pelo NOME, o tipo de ensaio e, se quiser, o equipamento usado.
+ * Sem trecho nem etapa (o laboratório não lê o cadastro da obra): a ficha abre em rascunho e o resto se preenche
+ * na grade. As listas chegam prontas do servidor, vindas das visões mínimas dele.
+ */
+export interface NovaFichaLaboratorioProps {
+  obras: readonly { id: string; nome: string }[];
+  feCodes: readonly { code: string; label: string }[];
+  equipamentos: readonly { id: string; codigo: string; descricao: string }[];
+}
+
+const CAMPO = "w-full border border-subtle rounded-md px-3 py-2.5 min-h-11 bg-paper text-forest-ink text-app-body";
+
+export function NovaFichaLaboratorio({ obras, feCodes, equipamentos }: NovaFichaLaboratorioProps) {
+  const router = useRouter();
+  const [obraId, setObraId] = useState(obras.length === 1 ? obras[0].id : "");
+  const [feCode, setFeCode] = useState("");
+  const [equipamentoId, setEquipamentoId] = useState("");
+  const [erro, setErro] = useState<string | null>(null);
+  const [pendente, startTransition] = useTransition();
+
+  function abrir() {
+    setErro(null);
+    startTransition(async () => {
+      const r = await abrirFichaLaboratorioAction({ obraId, feCode, equipamentoId: equipamentoId || undefined });
+      if (!r.ok) {
+        setErro(r.error);
+        return;
+      }
+      router.push(`/fichas/${r.fichaId}`);
+    });
+  }
+
+  return (
+    <form
+      className="space-y-4"
+      data-testid="nova-ficha-laboratorio"
+      onSubmit={(e) => {
+        e.preventDefault();
+        abrir();
+      }}
+    >
+      <label className="block space-y-1">
+        <span className="text-app-label font-semibold text-forest-ink">Obra</span>
+        <select value={obraId} onChange={(e) => setObraId(e.target.value)} className={CAMPO} required data-testid="nova-ficha-obra">
+          <option value="">Escolha a obra</option>
+          {obras.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.nome}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <label className="block space-y-1">
+        <span className="text-app-label font-semibold text-forest-ink">Tipo de ensaio</span>
+        <select value={feCode} onChange={(e) => setFeCode(e.target.value)} className={CAMPO} required data-testid="nova-ficha-fe">
+          <option value="">Escolha o ensaio</option>
+          {feCodes.map((f) => (
+            <option key={f.code} value={f.code}>
+              {f.code} · {f.label}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <label className="block space-y-1">
+        <span className="text-app-label font-semibold text-forest-ink">Equipamento usado (opcional)</span>
+        <select value={equipamentoId} onChange={(e) => setEquipamentoId(e.target.value)} className={CAMPO} data-testid="nova-ficha-equipamento">
+          <option value="">Nenhum por enquanto</option>
+          {equipamentos.map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.codigo} · {e.descricao}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      {erro && (
+        <p role="alert" className="text-app-body text-status-block-text" data-testid="nova-ficha-erro">
+          {erro}
+        </p>
+      )}
+
+      <div className="flex gap-2">
+        <button
+          type="submit"
+          disabled={pendente || !obraId || !feCode}
+          className="btn btn-fill inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-50"
+          data-testid="nova-ficha-abrir"
+        >
+          <NovoIcon width={20} height={20} />
+          {pendente ? "Abrindo…" : "Abrir ficha"}
+        </button>
+        <button type="button" onClick={() => router.push("/fichas")} className="btn whitespace-nowrap">
+          Cancelar
+        </button>
+      </div>
+    </form>
+  );
+}

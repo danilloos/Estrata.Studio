@@ -40,6 +40,7 @@ vi.mock("@/lib/supabase-server", () => ({
 }));
 vi.mock("@/lib/auth", () => ({
   requireUser: async () => requireUserMock(),
+  ehSoLaboratorio: async () => false,
 }));
 
 import { getLimiteEfetivo, salvarLimiteAceite, listCalibracao, restaurarCampoLimite, listHistoricoLimite, getValoresBaseLimite } from "../queries";

@@ -10,7 +10,7 @@ import {
   usaBarraInferior,
   MAX_DESTINOS_BARRA_INFERIOR,
 } from "@/lib/nav";
-import { USER_ROLES, papelVeRelatorios } from "@/lib/admin/schema";
+import { USER_ROLES, papelVeFichas, papelVeRelatorios } from "@/lib/admin/schema";
 
 /** Rótulos do menu de um papel, por grupo, na ordem em que aparecem. */
 function rotulos(papel: string | null | undefined) {
@@ -143,31 +143,37 @@ describe("nav — itens de relatório (P-04, mesma regra da guarda das telas)", 
     for (const papel of USER_ROLES) {
       const hrefs = menuDoPapel(papel).flatMap((g) => g.items.map((i) => i.href));
       for (const item of NAV_ITEMS.filter((i) => i.relatorio)) {
-        expect(hrefs.includes(item.href)).toBe(item.papeis.includes(papel) && papelVeRelatorios(papel));
+        // 0227: o item marcado `fichas` também abre para quem vê fichas (o laboratório).
+        const abre = papelVeRelatorios(papel) || (item.fichas === true && papelVeFichas(papel));
+        expect(hrefs.includes(item.href)).toBe(item.papeis.includes(papel) && abre);
       }
     }
   });
 
-  it("nenhum item de relatório lista fiscal_usina ou apontador", () => {
+  it("nenhum item de relatório lista fiscal_usina ou apontador; só o item `fichas` lista o laboratório", () => {
     for (const item of NAV_ITEMS.filter((i) => i.relatorio)) {
-      expect(item.papeis.every((p) => papelVeRelatorios(p))).toBe(true);
+      expect(item.papeis.every((p) => papelVeRelatorios(p) || (item.fichas === true && papelVeFichas(p)))).toBe(true);
     }
+    expect(NAV_ITEMS.filter((i) => i.fichas).map((i) => i.href)).toEqual(["/fichas"]);
   });
 });
 
-describe("nav — papel laboratório (0226): menu vazio até as telas dele serem ligadas", () => {
-  it("Fichas de ensaio não aparece para o laboratório (a página o recusa hoje)", () => {
-    const hrefs = menuDoPapel("laboratorio").flatMap((g) => g.items.map((i) => i.href));
-    expect(hrefs).not.toContain("/fichas");
-    expect(NAV_ITEMS.find((i) => i.href === "/fichas")?.papeis).not.toContain("laboratorio");
+describe("nav — papel laboratório (0227): só Fichas de ensaio", () => {
+  it("Fichas de ensaio aparece para o laboratório, no grupo Laboratório", () => {
+    const menu = menuDoPapel("laboratorio");
+    expect(menu.map((g) => [g.key, g.items.map((i) => i.href)])).toEqual([["laboratorio", ["/fichas"]]]);
   });
 
-  it("nenhum item de cadastro, mapa, administração nem NC para o laboratório: menu vazio", () => {
-    expect(menuDoPapel("laboratorio", { administra: false, plataforma: false })).toEqual([]);
+  it("nenhum outro item de cadastro, mapa, administração nem NC para o laboratório", () => {
+    const hrefs = menuDoPapel("laboratorio", { administra: false, plataforma: false }).flatMap((g) => g.items.map((i) => i.href));
+    expect(hrefs).toEqual(["/fichas"]);
   });
 
-  it("sem destino nenhum, não há barra inferior", () => {
-    expect(usaBarraInferior(menuDoPapel("laboratorio"))).toBe(false);
+  it("Indicadores e Não conformidades continuam fora do menu do laboratório", () => {
+    for (const href of ["/qualidade", "/nc"]) {
+      expect(NAV_ITEMS.find((i) => i.href === href)?.fichas).toBeUndefined();
+      expect(NAV_ITEMS.find((i) => i.href === href)?.papeis).not.toContain("laboratorio");
+    }
   });
 
   it("os outros menus não mudam: operador e leitor seguem iguais", () => {
@@ -305,6 +311,13 @@ describe("nav — barra inferior no celular (T-275 M4)", () => {
   it("operador, leitor, gestor e administração não usam", () => {
     for (const p of ["operador", "leitor", "gestor"]) expect(usaBarraInferior(menuDoPapel(p, sem))).toBe(false);
     expect(usaBarraInferior(menuDoPapel("apontador", { administra: true, plataforma: false }))).toBe(false);
+  });
+
+  // B4 (0227): o laboratório tem um destino só (Fichas de ensaio); o menu curto usa a barra inferior no celular.
+  it("laboratório: um destino (Fichas de ensaio) e usa a barra inferior", () => {
+    const menu = menuDoPapel("laboratorio", sem);
+    expect(menu.flatMap((g) => g.items.map((i) => i.href))).toEqual(["/fichas"]);
+    expect(usaBarraInferior(menu)).toBe(true);
   });
 
   it("menu vazio não usa barra", () => {

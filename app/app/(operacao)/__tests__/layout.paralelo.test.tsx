@@ -21,6 +21,7 @@ const OBRAS = [
 vi.mock("@/lib/auth", () => ({
   requireUser: async () => ({ id: "u1", email: "u@x.com" }),
   requireActiveObra: async () => "o1",
+  ehSoLaboratorio: async () => false,
   podeEscrever: () => pendente("podeEscrever", true),
   listAccessibleObras: () => pendente("listAccessibleObras", OBRAS),
 }));
