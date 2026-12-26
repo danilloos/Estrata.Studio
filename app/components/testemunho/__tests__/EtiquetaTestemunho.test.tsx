@@ -13,9 +13,28 @@ import {
 } from "../EtiquetaTestemunho";
 import { etiquetaCadastrada, etiquetaReservada } from "@/lib/testemunho/etiqueta";
 
+const ORIGEM = { concessionaria: "Concessionária Exemplo", rodovias: ["BR-101/ES", "BR-262/ES"] };
+
 describe("EtiquetaTestemunho", () => {
+  it("identifica a concessionária e traz as rodovias para marcar", () => {
+    render(<EtiquetaTestemunho etiqueta={etiquetaReservada("CP-0012", ORIGEM)} />);
+    expect(screen.getByTestId("etiqueta-concessionaria")).toHaveTextContent("Concessionária Exemplo");
+    const r = screen.getByTestId("etiqueta-rodovia");
+    expect(within(r).getAllByTestId("etiqueta-rodovia-opcao").map((o) => o.textContent)).toEqual(["BR-101/ES", "BR-262/ES"]);
+  });
+
+  it("rodovia única sai impressa; sem malha, linha em branco com o rótulo", () => {
+    const { rerender } = render(<EtiquetaTestemunho etiqueta={etiquetaReservada("CP-0012", { ...ORIGEM, rodovias: ["BR-101/ES"] })} />);
+    expect(screen.getByTestId("etiqueta-rodovia")).toHaveTextContent("BR-101/ES");
+    expect(screen.queryByTestId("etiqueta-rodovia-opcao")).toBeNull();
+    rerender(<EtiquetaTestemunho etiqueta={etiquetaReservada("CP-0012", { concessionaria: null, rodovias: [] })} />);
+    expect(screen.getByText("Rodovia")).toBeInTheDocument();
+    expect(screen.getByTestId("etiqueta-rodovia")).toHaveAttribute("data-vazio", "true");
+    expect(screen.queryByTestId("etiqueta-concessionaria")).toBeNull();
+  });
+
   it("reservada: QR só com o código, código em letras, campos de campo em branco e espaço do código do aparelho", () => {
-    render(<EtiquetaTestemunho etiqueta={etiquetaReservada("CP-0012")} />);
+    render(<EtiquetaTestemunho etiqueta={etiquetaReservada("CP-0012", ORIGEM)} />);
     const e = screen.getByTestId("etiqueta-testemunho");
     expect(within(e).getByTestId("qr-code")).toHaveAttribute("data-qr-value", "CP-0012");
     expect(within(e).getByText("CP-0012")).toBeInTheDocument();
@@ -29,10 +48,19 @@ describe("EtiquetaTestemunho", () => {
   it("cadastrada: sai preenchida", () => {
     render(
       <EtiquetaTestemunho
-        etiqueta={etiquetaCadastrada({ codigo: "CP-0012", km: 10.25, pav_sentido: "crescente", pav_faixa: "faixa_3", data: "2026-12-20" })}
+        etiqueta={etiquetaCadastrada({
+          codigo: "CP-0012",
+          concessionaria: "Concessionária Exemplo",
+          rodovia: "BR-262/ES",
+          km: 10.25,
+          pav_sentido: "crescente",
+          pav_faixa: "faixa_3",
+          data: "2026-12-20",
+        })}
       />,
     );
     const e = screen.getByTestId("etiqueta-testemunho");
+    expect(within(e).getByTestId("etiqueta-rodovia")).toHaveTextContent("BR-262/ES");
     expect(within(e).getByTestId("etiqueta-km")).toHaveTextContent("10+250");
     expect(within(e).getByTestId("etiqueta-sentido")).toHaveTextContent("Crescente");
     expect(within(e).getByTestId("etiqueta-faixa")).toHaveTextContent("Faixa 3");
@@ -43,7 +71,7 @@ describe("EtiquetaTestemunho", () => {
 
 describe("FolhaEtiquetas", () => {
   it("uma etiqueta por código", () => {
-    render(<FolhaEtiquetas etiquetas={["CP-0001", "CP-0002", "CP-0003"].map(etiquetaReservada)} />);
+    render(<FolhaEtiquetas etiquetas={["CP-0001", "CP-0002", "CP-0003"].map((c) => etiquetaReservada(c, ORIGEM))} />);
     expect(screen.getAllByTestId("etiqueta-testemunho")).toHaveLength(3);
   });
 

@@ -2,8 +2,8 @@ import { QrCode } from "@/components/ui/QrCode";
 import type { EtiquetaDados } from "@/lib/testemunho/etiqueta";
 
 /**
- * Etiqueta de testemunho de 60 × 40 mm (DECISÃO-365): QR só com o código, código em letras, km, sentido, faixa e data, e
- * um espaço para o código provisório do aparelho. Campo `null` sai como linha em branco para escrever à mão (etiqueta
+ * Etiqueta de testemunho de 60 × 40 mm (DECISÃO-365): QR só com o código, concessionária, código em letras, rodovia, km,
+ * sentido, faixa e data, e um espaço para o código provisório do aparelho. Campo `null` sai como linha em branco para escrever à mão (etiqueta
  * reservada antes do campo); preenchido, sai com o valor (reimpressão).
  *
  * O `@page` é global: só a página de impressão monta a folha (nunca ponha `CSS_ETIQUETA` numa tela comum).
@@ -25,7 +25,14 @@ export const CSS_ETIQUETA = `
 .etq-topo { display: flex; align-items: flex-start; gap: ${QR_MARGEM_MM}mm; }
 .etq-topo figure { margin: ${MARGEM_EXTRA_QR_MM}mm 0 ${QR_MARGEM_MM}mm ${MARGEM_EXTRA_QR_MM}mm !important; padding: 0 !important; flex: none; }
 .etq-topo svg { display: block; width: ${QR_MM}mm; height: ${QR_MM}mm; }
-.etq-cod { margin-top: ${MARGEM_EXTRA_QR_MM + 5}mm; font-size: 5mm; font-weight: 700; line-height: 1; white-space: nowrap; font-family: "Courier New", monospace; }
+.etq-id { flex: 1; min-width: 0; height: ${QR_MM}mm; margin-top: ${MARGEM_EXTRA_QR_MM}mm; display: flex; flex-direction: column; justify-content: space-between; }
+.etq-conc { font-size: 2.6mm; font-weight: 700; line-height: 1.15; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.etq-cod { font-size: 5mm; font-weight: 700; line-height: 1; white-space: nowrap; font-family: "Courier New", monospace; }
+.etq-rod { display: flex; align-items: end; gap: 1.2mm; font-size: 2.6mm; }
+.etq-rod .etq-valor { flex: 1; }
+.etq-rod-opcoes { display: grid; grid-template-columns: 1fr 1fr; gap: 1mm; font-size: 2.4mm; line-height: 1.1; white-space: nowrap; }
+.etq-rod-opcoes > span { display: flex; align-items: center; gap: 0.7mm; }
+.etq-rod-opcoes > span::before { content: ""; flex: none; box-sizing: border-box; width: 2.6mm; height: 2.6mm; border: 0.25mm solid #000; }
 .etq-linhas { display: grid; grid-template-columns: auto 1fr auto 1fr; column-gap: 1.2mm; row-gap: 1mm; font-size: 2.6mm; align-items: end; }
 .etq-rotulo { font-weight: 700; white-space: nowrap; line-height: 1.1; }
 .etq-valor { min-height: 3.2mm; line-height: 1.1; border-bottom: 0.2mm solid #000; padding-left: 0.8mm; overflow: hidden; white-space: nowrap; }
@@ -54,7 +61,30 @@ export function EtiquetaTestemunho({ etiqueta }: { etiqueta: EtiquetaDados }) {
     <article className="etq" data-testid="etiqueta-testemunho">
       <div className="etq-topo">
         <QrCode value={etiqueta.qr} size={72} className="p-0!" ariaLabel={`QR Code do testemunho ${etiqueta.codigo}`} />
-        <span className="etq-cod">{etiqueta.codigo}</span>
+        <div className="etq-id">
+          {etiqueta.concessionaria && (
+            <span className="etq-conc" data-testid="etiqueta-concessionaria">
+              {etiqueta.concessionaria}
+            </span>
+          )}
+          <span className="etq-cod">{etiqueta.codigo}</span>
+          {etiqueta.rodoviasMarcar.length > 0 ? (
+            <div className="etq-rod-opcoes" data-testid="etiqueta-rodovia">
+              {etiqueta.rodoviasMarcar.map((r) => (
+                <span key={r} data-testid="etiqueta-rodovia-opcao">
+                  {r}
+                </span>
+              ))}
+            </div>
+          ) : (
+            <div className="etq-rod">
+              <span className="etq-rotulo">Rodovia</span>
+              <span className="etq-valor" data-testid="etiqueta-rodovia" {...(etiqueta.rodovia === null ? { "data-vazio": "true" } : {})}>
+                {etiqueta.rodovia}
+              </span>
+            </div>
+          )}
+        </div>
       </div>
       <div className="etq-linhas">
         {CAMPOS.map(({ chave, rotulo }) => {
