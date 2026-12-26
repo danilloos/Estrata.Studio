@@ -188,7 +188,7 @@ export function NovaSenhaForm({
           <>
             <label
               htmlFor="nova-senha-email"
-              className="block text-[11.5px] font-semibold uppercase tracking-[0.04em] text-forest-ink mb-1.5"
+              className="block text-[13px] font-semibold text-forest-ink mb-1.5"
             >
               E-mail
             </label>
@@ -203,7 +203,7 @@ export function NovaSenhaForm({
             />
             <label
               htmlFor="nova-senha-nome"
-              className="block text-[11.5px] font-semibold uppercase tracking-[0.04em] text-forest-ink mb-1.5"
+              className="block text-[13px] font-semibold text-forest-ink mb-1.5"
             >
               Nome
             </label>
@@ -221,7 +221,7 @@ export function NovaSenhaForm({
         )}
         <label
           htmlFor="nova-senha"
-          className="block text-[11.5px] font-semibold uppercase tracking-[0.04em] text-forest-ink mb-1.5"
+          className="block text-[13px] font-semibold text-forest-ink mb-1.5"
         >
           Nova senha
         </label>
@@ -238,7 +238,7 @@ export function NovaSenhaForm({
 
         <label
           htmlFor="nova-senha-confirmacao"
-          className="block text-[11.5px] font-semibold uppercase tracking-[0.04em] text-forest-ink mb-1.5"
+          className="block text-[13px] font-semibold text-forest-ink mb-1.5"
         >
           Confirmar senha
         </label>
@@ -265,7 +265,7 @@ export function NovaSenhaForm({
           type="submit"
           disabled={pending}
           data-submit-button
-          className="w-full py-3 rounded-sm bg-forest-ink text-white text-[14px] font-bold disabled:opacity-70 hover:bg-forest-ink transition-colors"
+          className="w-full py-3 rounded-sm bg-accent-700 text-paper text-[14px] font-bold disabled:opacity-70 hover:bg-accent-900 transition-colors"
         >
           {pending
             ? "Salvando…"

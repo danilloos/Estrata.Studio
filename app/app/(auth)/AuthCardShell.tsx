@@ -9,7 +9,7 @@ import { LinksLegais } from "@/components/legal/LinksLegais";
  * (2026-08-20) na 3ª ocorrência do mesmo halo+card — regra do projeto
  * (CLAUDE.md SEC-2 #1): extrai na 2ª ocorrência real, não espera a 5ª.
  *
- * Escala de marketing (DS): halo `bg-halo`, card 380px `bg-paper`,
+ * Escala de marketing (DS): fundo `bg-parchment`, card 380px `bg-paper`,
  * marca multicor no topo, endosso do fabricante (vdc.studio) no rodapé.
  */
 export function AuthCardShell({
@@ -23,7 +23,7 @@ export function AuthCardShell({
   return (
     <main
       data-auth-scene={dataScene}
-      className="min-h-screen w-full flex items-center justify-center bg-halo relative overflow-hidden"
+      className="min-h-screen w-full flex items-center justify-center bg-parchment relative overflow-hidden"
     >
       <div className="relative w-[380px] bg-paper rounded-xl shadow-modal px-[34px] pt-9 pb-[26px]">
         <div className="flex flex-col items-center gap-3 mb-[26px]">
@@ -34,13 +34,13 @@ export function AuthCardShell({
         {children}
 
         <p className="mt-7 pt-4 border-t border-data text-center text-[12px] text-stone">
-          <span className="font-display font-medium tracking-tight">{NOME_PRODUTO}</span>{" "}
+          <span className="font-display font-bold">{NOME_PRODUTO}</span>{" "}
           <ManufacturerEndorsement />
         </p>
         <LinksLegais className="mt-2" />
         <p
           data-build-number
-          className="mt-1 text-center font-mono text-[9px] text-mist"
+          className="mt-1 text-center font-mono text-[12px] text-mist"
         >
           Build {getBuildNumber()}
         </p>

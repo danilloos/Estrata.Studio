@@ -16,7 +16,6 @@ vi.mock("@/lib/auth", () => ({
   listAccessibleObras: async () => OBRAS,
 }));
 vi.mock("@/lib/tarefa/queries", () => ({ countTarefasAtivasUsuario: async () => 0 }));
-vi.mock("@/lib/theme/queries", () => ({ getTenantAccentVars: async () => ({}) }));
 vi.mock("@/lib/platform/queries", () => ({
   getPlatformContexto: async () => null,
   listClientesAtivos: async () => [],
@@ -38,7 +37,7 @@ vi.mock("@/lib/supabase-server", () => ({
       b.eq = () => (tabela === "projeto_membership" ? h.membership() : b);
       b.in = async () => ({ data: [], error: null });
       b.maybeSingle = async () => {
-        return { data: { nome: "N", is_tenant_admin: false, logo_url: null, cor_acento: h.cor } };
+        return { data: { nome: "N", is_tenant_admin: false, logo_url: null } };
       };
       return b;
     },
@@ -53,27 +52,13 @@ beforeEach(() => {
   h.podeEscrever.mockReset().mockResolvedValue(true);
   h.membership.mockReset().mockResolvedValue({ data: [{ projeto_id: "p1", role: "gestor" }], error: null });
   h.faixas.mockReset().mockResolvedValue({ data: [], error: null });
-  h.cor = null;
   h.lidas.length = 0;
 });
 
-describe("montarContextoShell — cor de acento", () => {
-  it("vem na mesma leitura do cliente (uma ida só) e vira as variáveis do acento", async () => {
-    h.cor = "#B8860B";
-    const ctx = await montarContextoShell(USER, "o1");
-    expect(h.lidas).toEqual(["id, nome, logo_url, cor_acento"]);
-    expect(Object.keys(ctx.accentVars).sort()).toEqual(["--accent-300", "--accent-50", "--accent-500", "--accent-700", "--accent-900"]);
-  });
-
-  it("cor ausente ou inválida cai no padrão (a tela não quebra)", async () => {
-    h.cor = null;
-    const semCor = await montarContextoShell(USER, "o1");
-    h.cor = "não é cor";
-    const invalida = await montarContextoShell(USER, "o1");
-    expect(invalida.accentVars).toEqual(semCor.accentVars);
-    h.cor = "#B8860B";
-    const propria = await montarContextoShell(USER, "o1");
-    expect(propria.accentVars).not.toEqual(semCor.accentVars);
+describe("montarContextoShell — cliente", () => {
+  it("lê o cliente uma vez e não pede a cor dele: o menu é igual para todos", async () => {
+    await montarContextoShell(USER, "o1");
+    expect(h.lidas).toEqual(["id, nome, logo_url"]);
   });
 });
 

@@ -59,10 +59,10 @@ export function EscolhaCliente({ origemId, ultimoId, clientes, proximo }: Escolh
                 </span>
                 <span className="flex shrink-0 items-center gap-2">
                   {c.id === origemId && (
-                    <span className="pill-category text-[10px]">Origem</span>
+                    <span className="text-app-label text-lichen">Origem</span>
                   )}
                   {c.id === ultimoId && (
-                    <span className="pill-category text-[10px]">Último acesso</span>
+                    <span className="text-app-label text-lichen">Último acesso</span>
                   )}
                 </span>
               </button>

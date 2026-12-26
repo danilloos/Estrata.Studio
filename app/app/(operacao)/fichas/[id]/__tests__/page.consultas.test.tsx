@@ -116,7 +116,7 @@ function tabelaResposta(tabela: string, colunas: string): unknown {
     case "obra":
       return [{ id: OBRA, nome: "Obra Exemplo", codigo: "OE", projeto_id: PROJETO, projeto: { nome: "Concessão Exemplo", codigo: "CE" } }];
     case "obra_faixa": return [{ obra_id: OBRA, ordem: 1, rodovia: "BR-000", km_inicial: 1, km_final: 2, projeto_id: PROJETO }];
-    case "tenant": return [{ id: "t1", nome: "Cliente Exemplo", logo_url: null, cor_acento: null }];
+    case "tenant": return [{ id: "t1", nome: "Cliente Exemplo", logo_url: null }];
     default: return [];
   }
 }

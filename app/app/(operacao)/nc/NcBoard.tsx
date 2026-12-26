@@ -105,9 +105,10 @@ function NcCardView({
       <p className="text-app-body font-semibold text-forest-ink leading-snug mb-2">{nc.titulo}</p>
       {emConferencia && (
         <p
-          className="mb-2 inline-block rounded-full border border-status-warn-dot bg-status-warn-bg px-2 py-0.5 text-app-label font-semibold text-status-warn-text"
+          className="mb-2 text-app-label font-semibold text-status-warn-text"
           data-testid={`nc-card-conferencia-${nc.id}`}
         >
+          <span aria-hidden className="amostra amostra-andamento mr-1.5 align-[-1px]" />
           Cancelamento em conferência
         </p>
       )}
@@ -150,7 +151,7 @@ function Coluna({
       className={`flex-1 min-w-[260px] rounded-card bg-parchment p-3 flex flex-col gap-3 ${isOver ? "ring-2 ring-forest-ink/40" : ""}`}
     >
       <div className="flex items-center justify-between px-1">
-        <span className="text-app-label font-sans font-semibold text-lichen uppercase tracking-wide">{ETAPA_NC_LABEL[etapa]}</span>
+        <span className="text-app-label font-sans font-semibold text-lichen">{ETAPA_NC_LABEL[etapa]}</span>
         <span className="text-app-label text-lichen bg-paper rounded-full px-2 py-0.5 border border-data">{cards.length}</span>
       </div>
       <div className="flex flex-col gap-2 min-h-[120px]">

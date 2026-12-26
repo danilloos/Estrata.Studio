@@ -99,7 +99,7 @@ export function FresagemDetalhe({ fresagem, versoes, podeRestaurar }: FresagemDe
         <form onSubmit={onSubmit} className="bg-paper border border-subtle rounded-lg p-6 space-y-4" data-testid="fresagem-edit-form">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">Volume (m³)</label>
+              <label className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">Volume (m³)</label>
               <input
                 type="number"
                 step="0.01"
@@ -111,7 +111,7 @@ export function FresagemDetalhe({ fresagem, versoes, podeRestaurar }: FresagemDe
               {fieldError("volume_m3") && <p className="text-app-label text-status-block-text mt-1">{fieldError("volume_m3")}</p>}
             </div>
             <div>
-              <label className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">Largura (m)</label>
+              <label className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">Largura (m)</label>
               <input
                 type="number"
                 step="0.01"
@@ -123,7 +123,7 @@ export function FresagemDetalhe({ fresagem, versoes, podeRestaurar }: FresagemDe
               {fieldError("largura_m") && <p className="text-app-label text-status-block-text mt-1">{fieldError("largura_m")}</p>}
             </div>
             <div>
-              <label className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">Placa</label>
+              <label className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">Placa</label>
               <input
                 value={placa}
                 onChange={(e) => setPlaca(e.target.value)}
@@ -134,7 +134,7 @@ export function FresagemDetalhe({ fresagem, versoes, podeRestaurar }: FresagemDe
             </div>
           </div>
           <div>
-            <label className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">Observação</label>
+            <label className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">Observação</label>
             <textarea
               rows={3}
               value={observacao}
@@ -150,7 +150,7 @@ export function FresagemDetalhe({ fresagem, versoes, podeRestaurar }: FresagemDe
             <button
               type="submit"
               disabled={pending}
-              className="inline-flex items-center gap-2 px-5 py-2.5 bg-forest-ink text-parchment rounded-md font-semibold text-app-body hover:bg-forest-ink-hover/90 disabled:opacity-60 transition-colors"
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-accent-700 text-paper rounded-md font-semibold text-app-body hover:bg-accent-900/90 disabled:opacity-60 transition-colors"
               data-testid="fresagem-edit-salvar"
             >
               <SalvarIcon width={20} height={20} />
@@ -194,7 +194,7 @@ export function FresagemDetalhe({ fresagem, versoes, podeRestaurar }: FresagemDe
 function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <p className="text-[11px] uppercase tracking-wide font-semibold text-lichen">{label}</p>
+      <p className="text-[13px] font-semibold text-lichen">{label}</p>
       <p className="text-app-body text-forest-ink font-medium">{value}</p>
     </div>
   );

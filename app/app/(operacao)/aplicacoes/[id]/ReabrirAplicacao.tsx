@@ -55,7 +55,7 @@ export function ReabrirAplicacao({ aplicacaoId }: { aplicacaoId: string }) {
       <p className="text-app-label text-lichen">Reaberta, o apontador corrige e fecha de novo. A justificativa fica registrada.</p>
       <div className="flex gap-2">
         <button type="button" disabled={pending || justificativa.trim() === ""} onClick={() => void reabrir()}
-          className="min-h-[48px] px-3 rounded-md font-semibold text-app-body flex-1 bg-forest-ink text-paper disabled:opacity-50">
+          className="min-h-[48px] px-3 rounded-md font-semibold text-app-body flex-1 bg-accent-700 text-paper disabled:opacity-50">
           Confirmar reabertura
         </button>
         <button type="button" onClick={() => setAberto(false)} className="min-h-[48px] px-3 rounded-md font-semibold text-app-body border border-subtle">

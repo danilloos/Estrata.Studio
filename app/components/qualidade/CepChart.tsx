@@ -524,7 +524,7 @@ function TabelaEquivalente({
         <table className="w-full text-app-label">
           <caption className="sr-only">Resultados da carta de controle, do mais antigo ao mais recente</caption>
           <thead>
-            <tr className="text-left text-lichen uppercase">
+            <tr className="text-left text-lichen">
               <th scope="col" className="py-1 pr-3">Nº</th>
               <th scope="col" className="py-1 pr-3">Data do ensaio</th>
               <th scope="col" className="py-1 pr-3 text-right">Valor</th>
@@ -566,7 +566,7 @@ function TabelaEquivalente({
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-app-label uppercase text-lichen">{label}</dt>
+      <dt className="text-app-label text-lichen">{label}</dt>
       <dd className="font-sans font-bold text-forest-ink">{value}</dd>
     </div>
   );

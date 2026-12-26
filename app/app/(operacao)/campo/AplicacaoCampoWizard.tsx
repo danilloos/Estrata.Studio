@@ -213,7 +213,7 @@ export function AplicacaoCampoWizard({
           </div>
         ))}
       </div>
-      <p className="text-app-label font-mono uppercase tracking-wide text-lichen mb-4">
+      <p className="text-app-label font-mono text-lichen mb-4">
         Passo {step + 1} de {STEPS.length} · {STEPS[step]}
       </p>
 
@@ -461,7 +461,7 @@ export function AplicacaoCampoWizard({
               type="button"
               onClick={onAvancar}
               {...esperaProps(pronto)}
-              className={`flex-1 min-h-[56px] rounded-sm bg-forest-ink text-parchment font-bold text-[14px] ${CLASSE_ESPERA}`}
+              className={`flex-1 min-h-[56px] rounded-sm bg-accent-700 text-paper font-bold text-[14px] ${CLASSE_ESPERA}`}
               data-testid="wizard-avancar"
             >
               Avançar
@@ -471,7 +471,7 @@ export function AplicacaoCampoWizard({
               key="salvar"
               type="submit"
               disabled={pending}
-              className="flex-1 min-h-[56px] rounded-sm bg-forest-ink text-parchment font-bold text-[14px] disabled:opacity-60 inline-flex items-center justify-center gap-2"
+              className="flex-1 min-h-[56px] rounded-sm bg-accent-700 text-paper font-bold text-[14px] disabled:opacity-60 inline-flex items-center justify-center gap-2"
               data-testid="wizard-enviar"
             >
               <SalvarIcon width={20} height={20} />
@@ -501,7 +501,7 @@ function WizardField({
 }) {
   return (
     <div>
-      <label htmlFor={htmlFor} className="block text-label-sm uppercase tracking-[0.06em] font-semibold text-lichen mb-1.5">
+      <label htmlFor={htmlFor} className="block text-label-sm font-semibold text-lichen mb-1.5">
         {label}
       </label>
       {children}

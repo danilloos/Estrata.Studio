@@ -7,7 +7,6 @@ import type { AdminActionState } from "@/lib/admin/_shared";
 import { useTrocarCliente } from "@/lib/hooks/useTrocarCliente";
 import { MotivoAssuncaoDialog } from "@/components/platform/MotivoAssuncaoDialog";
 import type { TenantRow } from "@/lib/admin/schema";
-import { TenantAccentValidator } from "./TenantAccentValidator";
 import { LogoUploadPanel } from "./LogoUploadPanel";
 import { SalvarIcon } from "@/components/icons/acao";
 
@@ -36,7 +35,6 @@ export function TenantFormPanel({
   const [slug, setSlug] = useState(tenant.slug);
   const [cnpj, setCnpj] = useState(tenant.cnpj ?? "");
   const [status, setStatus] = useState(tenant.status);
-  const [corAcento, setCorAcento] = useState(tenant.cor_acento);
   const [maxVersoes, setMaxVersoes] = useState(tenant.max_versoes_restauraveis);
   const [endereco, setEndereco] = useState(tenant.endereco ?? "");
   const [municipio, setMunicipio] = useState(tenant.municipio ?? "");
@@ -64,7 +62,6 @@ export function TenantFormPanel({
           slug,
           cnpj,
           status,
-          cor_acento: corAcento,
           max_versoes_restauraveis: maxVersoes,
           endereco,
           municipio,
@@ -90,7 +87,6 @@ export function TenantFormPanel({
     <div className="grid gap-5 md:grid-cols-2 items-start">
       <form onSubmit={onSubmit} className="rounded-card bg-paper p-5 elev-lattice space-y-4">
         <div className="flex items-center gap-2.5">
-          <span className="pill-category">Cadastro</span>
           <span className="font-display text-app-card text-forest-ink">
             Dados da concessão
           </span>
@@ -311,11 +307,6 @@ export function TenantFormPanel({
 
       <div className="space-y-5">
         <LogoUploadPanel tenantId={tenant.id} logoUrl={tenant.logo_url} />
-        <TenantAccentValidator
-          value={corAcento}
-          onChange={setCorAcento}
-          error={fieldError("cor_acento")}
-        />
       </div>
     </div>
   );

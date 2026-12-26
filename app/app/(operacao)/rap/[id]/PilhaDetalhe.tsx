@@ -1,3 +1,4 @@
+import { SetaIcon } from "@/components/icons/sinais";
 import type { ElementType } from "react";
 import Link from "next/link";
 import clsx from "clsx";
@@ -194,7 +195,7 @@ function MetricasPilha({ pilha }: MetricasPilhaProps) {
         className="bg-paper border border-subtle rounded-[10px] px-[18px] py-4"
         data-testid="pilha-metrica-localizacao"
       >
-        <div className="font-sans font-semibold text-lichen text-[10.5px] uppercase tracking-[0.04em] mb-2">
+        <div className="font-sans font-semibold text-lichen text-[13px] mb-2">
           Localização
         </div>
         <div className="font-sans font-bold text-forest-ink text-[15px] leading-[1.3]">
@@ -222,7 +223,7 @@ function MetricasPilha({ pilha }: MetricasPilhaProps) {
         className="bg-paper border border-subtle rounded-[10px] px-[18px] py-4"
         data-testid="pilha-metrica-volume"
       >
-        <div className="font-sans font-semibold text-lichen text-[10.5px] uppercase tracking-[0.04em] mb-2">
+        <div className="font-sans font-semibold text-lichen text-[13px] mb-2">
           Volume estimado
         </div>
         <div className="font-sans font-bold text-forest-ink text-xl leading-none">
@@ -240,7 +241,7 @@ function MetricasPilha({ pilha }: MetricasPilhaProps) {
         className="bg-paper border border-subtle rounded-[10px] px-[18px] py-4"
         data-testid="pilha-metrica-massa"
       >
-        <div className="font-sans font-semibold text-lichen text-[10.5px] uppercase tracking-[0.04em] mb-2">
+        <div className="font-sans font-semibold text-lichen text-[13px] mb-2">
           Massa (vol.↔massa)
         </div>
         <div className="font-sans font-bold text-forest-ink text-xl leading-none">
@@ -322,7 +323,7 @@ function QualidadePilha({ pilha }: { pilha: PilhaDetail }) {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {campos.map((c) => (
           <div key={c.key} data-testid={`pilha-qualidade-${c.key}`}>
-            <div className="font-sans font-semibold text-lichen text-[10.5px] uppercase tracking-[0.04em] mb-1.5">
+            <div className="font-sans font-semibold text-lichen text-[13px] mb-1.5">
               {c.label}
             </div>
             <div className="font-sans font-bold text-forest-ink text-xl leading-none">
@@ -482,7 +483,7 @@ function LotesReutilizaram({ lotes, podeVerLote }: LotesReutilizaramProps) {
                     </span>
                   )}
                   <StatusBadge status={lote.status} />
-                  {podeVerLote && <span className="text-lichen font-bold">›</span>}
+                  {podeVerLote && <SetaIcon className="flex-none text-lichen" />}
                 </span>
               </Linha>
             </li>

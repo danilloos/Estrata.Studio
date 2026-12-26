@@ -62,7 +62,7 @@ function Item({ p }: { p: AplicacaoPendente }) {
       </div>
       <div className="flex gap-2">
         <button type="button" disabled={pending || vazio} onClick={() => void decidir("aceitar")}
-          className={`${BOTAO} flex-1 bg-forest-ink text-paper disabled:opacity-50`}>Aceitar cadastro</button>
+          className={`${BOTAO} flex-1 bg-accent-700 text-paper disabled:opacity-50`}>Aceitar cadastro</button>
         <button type="button" disabled={pending || vazio} onClick={() => void decidir("descartar")}
           className={`${BOTAO} flex-1 border border-subtle disabled:opacity-50`}>Descartar cadastro</button>
       </div>

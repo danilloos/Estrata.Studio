@@ -10,7 +10,7 @@ import { NOME_PRODUTO } from "@/lib/brand";
  */
 export default function NotFound() {
   return (
-    <main className="min-h-screen w-full flex items-center justify-center bg-halo p-6">
+    <main className="min-h-screen w-full flex items-center justify-center bg-parchment p-6">
       <div className="w-full max-w-[380px] bg-paper rounded-xl shadow-modal px-[34px] pt-9 pb-[26px] text-center">
         <div className="flex flex-col items-center gap-3 mb-[22px]">
           <BrandIcon size={44} />
@@ -23,7 +23,7 @@ export default function NotFound() {
         <Link href="/" className="btn btn-fill">
           Ir para o início
         </Link>
-        <p className="mt-7 pt-4 border-t border-data text-[12px] text-stone font-display font-medium tracking-tight">
+        <p className="mt-7 pt-4 border-t border-data text-[12px] text-stone font-display font-bold">
           {NOME_PRODUTO}
         </p>
       </div>

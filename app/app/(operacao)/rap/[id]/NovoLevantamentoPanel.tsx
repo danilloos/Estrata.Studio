@@ -260,7 +260,7 @@ ctaLabel="+ Novo levantamento"
           </div>
 
           <div className="sm:col-span-2">
-            <span className="block text-label-sm uppercase tracking-[0.06em] font-semibold text-lichen mb-1.5">
+            <span className="block text-label-sm font-semibold text-lichen mb-1.5">
               Fotos
             </span>
             <Dropzone

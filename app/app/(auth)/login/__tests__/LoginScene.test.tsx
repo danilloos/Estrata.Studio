@@ -37,14 +37,14 @@ describe("LoginScene", () => {
   });
 
   describe("estrutura visual", () => {
-    it("root usa bg-halo (gradient verde)", () => {
+    it("root usa o fundo bg-parchment do DS", () => {
       const { container } = render(
         <LoginScene
           nextPath="/home"
         />
       );
       const root = container.querySelector("[data-login-scene]") as HTMLElement;
-      expect(root.className).toMatch(/bg-halo/);
+      expect(root.className).toMatch(/bg-parchment/);
     });
 
     // T-84: card 400 → 380px (medida da DS §Login) e `bg-white` → `bg-paper`,

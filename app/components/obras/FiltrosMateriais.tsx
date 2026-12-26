@@ -44,7 +44,7 @@ export function FiltrosMateriais({ filtro, onChange }: FiltrosMateriaisProps) {
         <ListaMarcar legenda="Confiança da localização" opcoes={opcoes(v.jazidaConf, JAZIDA_CONFIANCA_LABEL)} marcados={filtro.jazidaConf}
           onChange={(jazidaConf) => onChange({ ...filtro, jazidaConf })} />
       </SecaoFiltro>
-      <p className="text-[11.5px] text-lichen">Nenhum marcado = todos.</p>
+      <p className="text-[12px] text-lichen">Nenhum marcado = todos.</p>
     </>
   );
 }

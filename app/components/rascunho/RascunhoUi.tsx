@@ -46,7 +46,7 @@ export function AvisoRascunho({ salvoEm, aoContinuar, aoDescartar }: { salvoEm: 
         Você tem um rascunho deste formulário, de {data} às {hora}. Continuar de onde parou?
       </p>
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={aoContinuar} className={`${BOTAO} bg-forest-ink text-paper`} data-testid="rascunho-continuar">
+        <button type="button" onClick={aoContinuar} className={`${BOTAO} bg-accent-700 text-paper`} data-testid="rascunho-continuar">
           Continuar rascunho
         </button>
         <button type="button" onClick={aoDescartar} className={`${BOTAO} border border-subtle bg-paper text-forest-ink`} data-testid="rascunho-descartar">

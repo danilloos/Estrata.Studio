@@ -92,7 +92,8 @@ export function AcessosDaObra({ acessos, titulo = "Acessos desta obra" }: Acesso
               <span className="block wrap-break-word text-app-body text-forest-ink">{a.nome}</span>
               {a.km && <span className="block truncate font-mono text-app-label text-lichen">{a.km}</span>}
               {a.provisoria && (
-                <span className="mt-0.5 inline-block rounded-badge bg-status-draft-bg px-2 py-0.5 text-app-label font-medium text-status-draft-text">
+                <span className="mt-0.5 block text-app-label font-semibold text-status-draft-text">
+                  <span aria-hidden className="amostra amostra-estudado mr-1.5 align-[-1px]" />
                   {ROTULO_PROVISORIA}
                 </span>
               )}

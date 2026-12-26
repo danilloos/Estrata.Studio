@@ -45,10 +45,10 @@ describe("NumeroInput — bloqueio × aviso", () => {
 
   it("ícone de erro e de atenção são diferentes (não só cor)", () => {
     montar(-5);
-    const erro = screen.getByRole("alert").querySelector("[data-icone]")!.textContent;
+    const erro = screen.getByRole("alert").querySelector("[data-icone]")!.innerHTML;
     document.body.innerHTML = "";
     montar(20_000);
-    const atencao = screen.getByRole("status").querySelector("[data-icone]")!.textContent;
+    const atencao = screen.getByRole("status").querySelector("[data-icone]")!.innerHTML;
     expect(erro).not.toBe(atencao);
     expect(erro!.length).toBeGreaterThan(0);
     expect(atencao!.length).toBeGreaterThan(0);

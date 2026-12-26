@@ -10,22 +10,23 @@ vi.mock("maplibre-gl", () => ({
 }));
 
 import { MapasConsolidado, corNc, raioPorValor } from "../MapasConsolidado";
+import { CHART_COLORS } from "@/lib/theme/chart-colors";
 
 describe("corNc", () => {
   it("null → cinza (sem fichas avaliadas)", () => {
-    expect(corNc(null)).toBe("#889494");
+    expect(corNc(null)).toBe(CHART_COLORS.mist);
   });
 
   it("<5% → ok", () => {
-    expect(corNc(2)).toBe("#19B9B4");
+    expect(corNc(2)).toBe(CHART_COLORS.okDot);
   });
 
   it("entre 5% e 15% → atenção", () => {
-    expect(corNc(10)).toBe("#D7A84A");
+    expect(corNc(10)).toBe(CHART_COLORS.warnDot);
   });
 
   it(">15% → bloqueado", () => {
-    expect(corNc(20)).toBe("#B3352E");
+    expect(corNc(20)).toBe(CHART_COLORS.blockDot);
   });
 });
 

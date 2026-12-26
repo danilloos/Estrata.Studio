@@ -207,14 +207,14 @@ function Previa({
       {resultado.marcos.length > 0 && <MalhaPreviewMapa pontos={resultado.marcos} />}
 
       {itens.length > 0 && (
-        <div className="overflow-auto max-h-80 rounded-card border border-[rgba(0,31,31,0.08)]">
+        <div className="overflow-auto max-h-80 rounded-card border border-forest-ink/8">
           <table className="w-full border-collapse" data-testid="malha-previa-relatorio">
             <thead>
-              <tr className="bg-forest-ink text-parchment text-left">
-                <th className="px-3 py-2 text-app-eyebrow font-mono uppercase">Linha</th>
-                <th className="px-3 py-2 text-app-eyebrow font-mono uppercase">Marco</th>
-                <th className="px-3 py-2 text-app-eyebrow font-mono uppercase">Tipo</th>
-                <th className="px-3 py-2 text-app-eyebrow font-mono uppercase">Problema</th>
+              <tr className="bg-cabecalho text-forest-ink text-left">
+                <th className="px-3 py-2 text-app-eyebrow font-mono">Linha</th>
+                <th className="px-3 py-2 text-app-eyebrow font-mono">Marco</th>
+                <th className="px-3 py-2 text-app-eyebrow font-mono">Tipo</th>
+                <th className="px-3 py-2 text-app-eyebrow font-mono">Problema</th>
               </tr>
             </thead>
             <tbody>
@@ -265,7 +265,7 @@ function Previa({
 
 function Contador({ rotulo, valor, tom }: { rotulo: string; valor: number; tom?: "erro" }) {
   return (
-    <div className="rounded-card bg-[rgba(0,31,31,0.03)] px-3 py-2">
+    <div className="rounded-card bg-forest-ink/3 px-3 py-2">
       <dt className="text-app-label text-lichen">{rotulo}</dt>
       <dd className={`font-display text-app-h2 tnum ${tom === "erro" ? "text-status-block-text" : "text-forest-ink"}`}>
         {valor.toLocaleString("pt-BR")}

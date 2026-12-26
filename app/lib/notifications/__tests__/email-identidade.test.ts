@@ -2,6 +2,10 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { NOME_PRODUTO, ENDOSSO_FABRICANTE } from "@/lib/brand";
 import { APP_URL } from "@/lib/app-url";
 import { renderEmailShell, assuntoEmail } from "../email-shell";
+import { CHART_COLORS } from "@/lib/theme/chart-colors";
+
+const INK = CHART_COLORS.forestInk;
+const PARCHMENT = CHART_COLORS.parchment;
 
 /**
  * Identidade visual dos e-mails: logomarca, tokens do DESIGN.md, HTML seguro para clientes de e-mail,
@@ -39,8 +43,8 @@ describe("logomarca no cabeçalho", () => {
 
   it("com imagens bloqueadas o alt ainda parece a marca: fonte de marca, tinta Forest Ink, negrito", () => {
     const img = render().html.match(/<img\b[^>]*>/)![0];
-    expect(img).toMatch(/font-family:[^;"]*Space Grotesk/);
-    expect(img).toContain("color:#001f1f");
+    expect(img).toMatch(/font-family:[^;"]*Overpass/);
+    expect(img).toContain(`color:${INK}`);
     expect(img).toMatch(/font-weight:\s*[5-7]00/);
   });
 
@@ -52,43 +56,42 @@ describe("logomarca no cabeçalho", () => {
 
   it("o fundo da célula do cabeçalho é o parchment do PNG (o logo não some em modo escuro forçado)", () => {
     const { html } = render();
-    expect(html).toMatch(/<td[^>]*bgcolor="#f7f6f2"[^>]*>\s*<img/);
+    expect(html).toMatch(new RegExp(`<td[^>]*bgcolor="${PARCHMENT}"[^>]*>\\s*<img`));
   });
 });
 
 describe("tokens do design system", () => {
   it("canvas parchment, cartão branco, texto Forest Ink, secundário lichen, borda fina", () => {
     const { html } = render();
-    expect(html).toMatch(/<body[^>]*background(-color)?:#f7f6f2/);
+    expect(html).toMatch(new RegExp(`<body[^>]*background(-color)?:${PARCHMENT}`));
     expect(html).toContain("#ffffff");
-    expect(html).toContain("color:#001f1f");
-    expect(html).toContain("#5c7070");
-    expect(html).toContain("#e0dcd3");
+    expect(html).toContain(`color:${INK}`);
+    expect(html).toContain(CHART_COLORS.lichen);
+    expect(html).toContain(CHART_COLORS.dataBorder);
     expect(html).toMatch(/border-radius:14px/);
   });
 
   it("botão é a pílula Forest Ink de 29px, bulletproof: bgcolor na célula e padding no <a>", () => {
     const { html } = render();
-    expect(html).toMatch(/<td[^>]*bgcolor="#001f1f"[^>]*border-radius:29px/);
+    expect(html).toMatch(new RegExp(`<td[^>]*bgcolor="${INK}"[^>]*border-radius:29px`));
     const a = html.match(/<a\b[^>]*>/)![0];
     expect(a).toContain(`href="${APP_URL}/convite?token=abc"`);
     expect(a).toMatch(/padding:\d+px \d+px/);
-    expect(a).toContain("color:#f7f6f2");
+    expect(a).toContain(`color:${PARCHMENT}`);
     expect(a).toContain("display:inline-block");
     expect(html).toContain(">Definir senha</a>");
   });
 
   it("o botão nunca usa o acento (ciano) nem âmbar como fundo", () => {
     const { html } = render();
-    const celula = html.match(/<td[^>]*bgcolor="#001f1f"[^>]*>/)![0];
+    const celula = html.match(new RegExp(`<td[^>]*bgcolor="${INK}"[^>]*>`))![0];
     expect(celula).not.toMatch(/22b8b5|0b6f6c|d7a84a/i);
   });
 
   it("pilhas de fonte começam pela família do design system e caem para fontes do sistema, sem arquivo de fonte", () => {
     const { html } = render({ dados: [{ rotulo: "Código", valor: "NC-2026-0007" }] });
-    expect(html).toMatch(/font-family:[^;"]*Space Grotesk[^;"]*Helvetica[^;"]*sans-serif/);
-    expect(html).toMatch(/font-family:[^;"]*Inter[^;"]*Helvetica[^;"]*sans-serif/);
-    expect(html).toMatch(/font-family:[^;"]*IBM Plex Mono[^;"]*monospace/);
+    expect(html).toMatch(/font-family:[^;"]*Overpass[^;"]*Helvetica[^;"]*sans-serif/);
+    expect(html).toMatch(/font-family:[^;"]*Menlo[^;"]*monospace/); // mono: só fontes do sistema
     expect(html).not.toMatch(/@font-face|@import|fonts\.googleapis|\.woff|\.ttf/i);
   });
 
@@ -101,12 +104,13 @@ describe("tokens do design system", () => {
   it("status leva palavra e ícone, na cor do status e nunca só a cor", () => {
     const bloq = render({ status: { tom: "bloqueado", texto: "Acesso bloqueado" } }).html;
     expect(bloq).toContain("Acesso bloqueado");
-    expect(bloq).toContain("#8E2A24");
+    expect(bloq).toContain(CHART_COLORS.blockDark);
     expect(bloq).toMatch(/aria-hidden="true">[^<]+<\/span>\s*Acesso bloqueado/);
     const ok = render({ status: { tom: "ok", texto: "Acesso restaurado" } }).html;
-    expect(ok).toContain("#003d3d");
+    expect(ok).toContain(CHART_COLORS.okText);
     const atencao = render({ status: { tom: "atencao", texto: "Pendência" } }).html;
-    expect(atencao).toContain("#8d5c11");
+    expect(atencao).toContain(CHART_COLORS.warnDot); // borda do selo
+    expect(atencao).toMatch(/color:#[0-9a-f]{6}">\s*<span aria-hidden="true">▲<\/span> Pendência/i); // texto na cor do status
   });
 
   it("contraste de texto mínimo 4,5:1 nos pares usados", () => {
@@ -118,19 +122,23 @@ describe("tokens do design system", () => {
       const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
       return (x + 0.05) / (y + 0.05);
     };
+    const corDoSelo = (tom: "atencao" | "neutro") =>
+      render({ status: { tom, texto: "x" } }).html.match(/color:(#[0-9a-f]{6})">\s*<span aria-hidden="true">/i)![1];
     const pares: [string, string][] = [
-      ["#001f1f", "#ffffff"],
-      ["#5c7070", "#ffffff"],
-      ["#f7f6f2", "#001f1f"],
-      ["#001f1f", "#f7f6f2"],
-      ["#8E2A24", "#ffffff"],
-      ["#003d3d", "#ffffff"],
-      ["#8d5c11", "#ffffff"],
+      [INK, "#ffffff"],
+      [CHART_COLORS.lichen, "#ffffff"],
+      [PARCHMENT, INK],
+      [INK, PARCHMENT],
+      [CHART_COLORS.blockDark, "#ffffff"],
+      [CHART_COLORS.okText, "#ffffff"],
+      [corDoSelo("atencao"), "#ffffff"],
+      [corDoSelo("neutro"), "#ffffff"],
     ];
     for (const [a, b] of pares) expect(razao(a, b), `${a} sobre ${b}`).toBeGreaterThanOrEqual(4.5);
     const { html } = render({ status: { tom: "ok", texto: "x" } });
-    // texto fraco (#889494, mist) não é mais usado como cor de texto
-    expect(html).not.toMatch(/[^-]color:#889494/);
+    // texto fraco (mist) não é usado como cor de texto
+    expect(html).not.toContain(`;color:${CHART_COLORS.mist}`);
+    expect(html).not.toContain(`"color:${CHART_COLORS.mist}`);
   });
 });
 

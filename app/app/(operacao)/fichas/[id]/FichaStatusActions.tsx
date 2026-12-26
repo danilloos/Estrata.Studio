@@ -125,7 +125,7 @@ target === "validado" || target === "reprovado" || target === "repetido"
 nome: "parecer",
 render: (valor, setValor) => (
 <label className="block">
-<span className="block text-[11px] uppercase tracking-wide text-lichen font-semibold mb-1">
+<span className="block text-[13px] text-lichen font-semibold mb-1">
 Parecer técnico
 </span>
 <select
@@ -176,7 +176,7 @@ target === "descartado" || target === "reprovado"
 ? "bg-status-ok-dot text-parchment hover:bg-status-ok-text"
 : target === "repetido"
 ? "bg-status-warn-dot text-parchment hover:bg-status-warn-text"
-: "bg-accent-500 text-parchment hover:bg-accent-700";
+: "bg-accent-700 text-paper hover:bg-accent-900";
 return [
 "w-full sm:w-auto px-4 py-2 rounded font-sans font-semibold text-app-body",
 "transition-colors focus:outline-hidden focus:ring-2 focus:ring-offset-1 focus:ring-accent-500",

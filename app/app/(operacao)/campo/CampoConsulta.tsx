@@ -113,7 +113,7 @@ export function CampoConsulta({ podeVerLote = true, podeRegistrar = true }: { po
           type="submit"
           disabled={buscando || !pronto}
           data-testid="campo-btn-consultar"
-          className="min-h-[56px] px-5 flex items-center justify-center rounded-sm bg-forest-ink text-parchment text-[15px] font-bold disabled:opacity-60 hover:brightness-95 transition-colors whitespace-nowrap"
+          className="min-h-[56px] px-5 flex items-center justify-center rounded-sm bg-accent-700 text-paper text-[15px] font-bold disabled:opacity-60 hover:brightness-95 transition-colors whitespace-nowrap"
         >
           {buscando ? "Consultando…" : "Consultar"}
         </button>
@@ -146,7 +146,7 @@ export function CampoConsulta({ podeVerLote = true, podeRegistrar = true }: { po
         >
           <div className="flex items-center justify-between gap-2">
             <div>
-              <p className="text-label-sm font-sans font-semibold text-lichen uppercase tracking-wide">
+              <p className="text-label-sm font-sans font-semibold text-lichen">
                 Lote do ticket
               </p>
               <p className="text-[20px] font-bold text-forest-ink leading-tight">
@@ -187,7 +187,7 @@ export function CampoConsulta({ podeVerLote = true, podeRegistrar = true }: { po
               onClick={() =>
                 router.push(`/campo/aplicar?loteId=${encodeURIComponent(lote.id)}`)
               }
-              className="flex-1 min-h-[56px] flex items-center justify-center rounded-sm bg-forest-ink text-parchment text-[15px] font-bold gap-2 hover:bg-forest-ink-hover transition-colors"
+              className="flex-1 min-h-[56px] flex items-center justify-center rounded-sm bg-accent-700 text-paper text-[15px] font-bold gap-2 hover:bg-accent-900 transition-colors"
             >
               <NovoIcon width={20} height={20} />
               Registrar aplicação deste lote

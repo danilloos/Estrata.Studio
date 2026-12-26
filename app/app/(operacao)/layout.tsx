@@ -54,7 +54,7 @@ export default async function OperacaoLayout({
   if (ctx.precisaAceitar) redirect("/aceite");
 
   return (
-    <Shell accentVars={ctx.accentVars} sidebar={ctx.sidebar} topbar={ctx.topbar}>
+    <Shell sidebar={ctx.sidebar} topbar={ctx.topbar}>
       {soLaboratorio && <GuardaRotaLaboratorio />}
       {soLaboratorio ? (
         <PodeEscreverLaboratorio>{children}</PodeEscreverLaboratorio>

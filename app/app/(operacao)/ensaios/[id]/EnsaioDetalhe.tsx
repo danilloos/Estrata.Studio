@@ -1,3 +1,4 @@
+import { SetaIcon } from "@/components/icons/sinais";
 import Link from "next/link";
 import { DetailField } from "@/components/ui/DetailField";
 import clsx from "clsx";
@@ -198,7 +199,7 @@ function ResultadoField({ ensaio }: { ensaio: EnsaioDetalheData }) {
     const resultado = avaliaEnsaio(ensaio.resultado_valor, regra);
     return (
       <div data-testid="ensaio-field-resultado">
-        <dt className="font-sans font-semibold text-lichen text-[10.5px] uppercase tracking-[0.04em] mb-1.5">
+        <dt className="font-sans font-semibold text-lichen text-[13px] mb-1.5">
           Resultado
         </dt>
         <dd className="font-sans font-semibold text-forest-ink text-app-body flex items-center gap-2 flex-wrap">
@@ -246,7 +247,7 @@ function Referencia({ ensaio, refLink }: ReferenciaProps) {
       {ensaio.resultado_metadata &&
         Object.keys(ensaio.resultado_metadata).length > 0 && (
           <div className="mt-5 pt-4 border-t border-subtle">
-            <h3 className="font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-2">
+            <h3 className="font-sans font-semibold text-lichen text-[13px] mb-2">
               Memória de cálculo
             </h3>
             <pre
@@ -298,7 +299,7 @@ function ReferenciaBody({ ensaio, refLink }: ReferenciaBodyProps) {
         <span className="font-sans font-semibold text-forest-ink text-app-body">
           {display}
         </span>
-        <span className="text-lichen font-bold">›</span>
+        <SetaIcon className="flex-none text-lichen" />
       </Link>
     );
   }
@@ -317,7 +318,7 @@ function ReferenciaBody({ ensaio, refLink }: ReferenciaBodyProps) {
         data-testid="ensaio-detalhe-sondagem-link"
       >
         <span className="font-sans font-semibold text-forest-ink text-app-body">{refLink.rotulo}</span>
-        <span className="text-lichen font-bold">›</span>
+        <SetaIcon className="flex-none text-lichen" />
       </Link>
     );
   }

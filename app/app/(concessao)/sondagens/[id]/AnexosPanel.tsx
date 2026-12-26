@@ -81,7 +81,7 @@ export function AnexosPanel({ sondagemId, anexos, podeExcluir: podeExcluirProp }
           Nenhum anexo. A conferência da sondagem exige o PDF do boletim; fotos, planilha bruta e croqui entram aqui também.
         </p>
       ) : (
-        <ul className="divide-y divide-[rgba(0,31,31,.12)] border-y border-data">
+        <ul className="divide-y divide-forest-ink/12 border-y border-data">
           {anexos.map((a) => (
             <li key={a.id} className="flex items-center gap-3 py-2 min-h-[44px]">
               <div className="min-w-0 flex-1">

@@ -95,7 +95,7 @@ export function TransferenciaRapFormPanel({ pilhas, usinas }: TransferenciaRapFo
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label htmlFor="transferencia-pilha" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+            <label htmlFor="transferencia-pilha" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               Pilha de origem *
             </label>
             <select
@@ -112,7 +112,7 @@ export function TransferenciaRapFormPanel({ pilhas, usinas }: TransferenciaRapFo
             {fieldError("pilha_origem_id") && <p className="text-app-label text-status-block-text mt-1">{fieldError("pilha_origem_id")}</p>}
           </div>
           <div>
-            <label htmlFor="transferencia-usina" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+            <label htmlFor="transferencia-usina" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               Usina de destino *
             </label>
             <select
@@ -132,7 +132,7 @@ export function TransferenciaRapFormPanel({ pilhas, usinas }: TransferenciaRapFo
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
-            <label htmlFor="transferencia-data" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+            <label htmlFor="transferencia-data" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               Data *
             </label>
             <input
@@ -145,7 +145,7 @@ export function TransferenciaRapFormPanel({ pilhas, usinas }: TransferenciaRapFo
             {fieldError("data") && <p className="text-app-label text-status-block-text mt-1">{fieldError("data")}</p>}
           </div>
           <div>
-            <label htmlFor="transferencia-hora" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+            <label htmlFor="transferencia-hora" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               Hora *
             </label>
             <input
@@ -158,7 +158,7 @@ export function TransferenciaRapFormPanel({ pilhas, usinas }: TransferenciaRapFo
             {fieldError("hora") && <p className="text-app-label text-status-block-text mt-1">{fieldError("hora")}</p>}
           </div>
           <div>
-            <label htmlFor="transferencia-volume" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+            <label htmlFor="transferencia-volume" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               Volume (m³) *
             </label>
             <input
@@ -175,7 +175,7 @@ export function TransferenciaRapFormPanel({ pilhas, usinas }: TransferenciaRapFo
         </div>
 
         <div>
-          <label htmlFor="transferencia-placa" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+          <label htmlFor="transferencia-placa" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
             Placa do caminhão de transporte *
           </label>
           <input
@@ -190,7 +190,7 @@ export function TransferenciaRapFormPanel({ pilhas, usinas }: TransferenciaRapFo
       </fieldset>
 
       <div>
-        <label htmlFor="transferencia-observacao" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+        <label htmlFor="transferencia-observacao" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
           Observação
         </label>
         <textarea

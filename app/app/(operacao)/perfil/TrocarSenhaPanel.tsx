@@ -56,7 +56,6 @@ export function TrocarSenhaPanel() {
   return (
     <div className="rounded-card bg-paper p-5 elev-lattice max-w-md" data-trocar-senha-panel>
       <div className="flex items-center gap-2.5 mb-4">
-        <span className="pill-category">Perfil</span>
         <span className="font-display text-app-card text-forest-ink">Trocar senha</span>
       </div>
 

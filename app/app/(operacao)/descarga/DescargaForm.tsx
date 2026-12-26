@@ -40,7 +40,7 @@ import { NovoIcon } from "@/components/icons/acao";
  * Sem `<form>`: os botões são `type="button"` e os dados vão como JSON (o mesmo objeto da fila).
  */
 
-const ROTULO = "block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5";
+const ROTULO = "block font-sans font-semibold text-lichen text-[13px] mb-1.5";
 const CAMPO = "min-h-[48px]";
 const BOTAO = "min-h-[56px] px-4 rounded-md font-semibold text-app-body";
 const FOCO = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-ink";
@@ -409,7 +409,7 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
           className={`rounded-md p-3 text-app-body font-semibold ${resultado.ok ? "bg-status-ok-bg text-status-ok-text" : "bg-status-block-bg text-status-block-text"}`}>
           {resultado.texto}
         </p>
-        <button type="button" onClick={novaDescarga} className={`${BOTAO} w-full bg-forest-ink text-paper`}>Nova descarga</button>
+        <button type="button" onClick={novaDescarga} className={`${BOTAO} w-full bg-accent-700 text-paper`}>Nova descarga</button>
       </section>
     );
   }
@@ -463,7 +463,7 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
             ) : (
               <>
                 <button type="button" aria-pressed={aplicacao === candidatas[0].id} onClick={() => setAplicacao(candidatas[0].id)}
-                  className={`min-h-[64px] w-full px-4 py-2 rounded-md font-semibold text-app-body text-left border-2 border-forest-ink ${FOCO} ${aplicacao === candidatas[0].id ? "bg-forest-ink text-paper" : "bg-paper text-forest-ink"}`}>
+                  className={`min-h-[64px] w-full px-4 py-2 rounded-md font-semibold text-app-body text-left border-2 border-forest-ink ${FOCO} ${aplicacao === candidatas[0].id ? "bg-accent-700 text-paper" : "bg-paper text-forest-ink"}`}>
                   <span className="block">{textoSomar(candidatas[0])}</span>
                   {candidatas[0].faixas.length > 0 && <span className="block text-app-label">Faixas: {textoFaixas(candidatas[0].faixas)}</span>}
                   {dataDaAbertura(candidatas[0].data, hojeLocal()) && <span className="block text-app-label">Aberta em {dataDaAbertura(candidatas[0].data, hojeLocal())}</span>}
@@ -474,7 +474,7 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
                     {candidatas.slice(1).map((c) => (
                       <li key={c.id}>
                         <button type="button" aria-pressed={aplicacao === c.id} onClick={() => setAplicacao(c.id)}
-                          className={`${BOTAO} w-full text-left border-2 border-forest-ink ${FOCO} ${aplicacao === c.id ? "bg-forest-ink text-paper" : "bg-paper text-forest-ink"}`}>
+                          className={`${BOTAO} w-full text-left border-2 border-forest-ink ${FOCO} ${aplicacao === c.id ? "bg-accent-700 text-paper" : "bg-paper text-forest-ink"}`}>
                           <span className="block">{textoSomar(c)}</span>
                           {c.faixas.length > 0 && <span className="block text-app-label">Faixas: {textoFaixas(c.faixas)}</span>}
                           {dataDaAbertura(c.data, hojeLocal()) && <span className="block text-app-label">Aberta em {dataDaAbertura(c.data, hojeLocal())}</span>}
@@ -634,7 +634,7 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
             </div>
           )}
           <IndicadorRascunho salvoEm={rascunho.salvoEm} />
-          <button type="button" disabled={pending} onClick={() => void salvar()} className={`${BOTAO} w-full bg-forest-ink text-paper disabled:opacity-50 inline-flex items-center justify-center gap-2`}>
+          <button type="button" disabled={pending} onClick={() => void salvar()} className={`${BOTAO} w-full bg-accent-700 text-paper disabled:opacity-50 inline-flex items-center justify-center gap-2`}>
             <NovoIcon width={20} height={20} />
             Registrar descarga
           </button>

@@ -377,7 +377,7 @@ title={ficha.fe_code}
 </span>
 <span
 className={clsx(
-"px-2 py-0.5 rounded text-app-label font-semibold uppercase tracking-wide",
+"px-2 py-0.5 rounded text-app-label font-semibold",
 isTerminal
 ? "bg-parchment text-lichen"
 : "bg-status-ok-bg text-status-ok-text"

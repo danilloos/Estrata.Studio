@@ -29,7 +29,7 @@ export function FichasSemNc({
   if (fichas.length === 0) return null;
   return (
     <section className="rounded-card border border-data bg-paper p-3" data-testid="nc-fichas-sem-nc">
-      <h2 className="text-app-label font-semibold uppercase tracking-wide text-lichen">
+      <h2 className="text-app-label font-semibold text-lichen">
         Fichas reprovadas sem NC em aberto ({fichas.length})
       </h2>
       {limitado && (

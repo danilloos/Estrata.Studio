@@ -49,7 +49,7 @@ function SaldoCard({ label, valor, unidade, cor, testid }: SaldoCardProps) {
         style={{ backgroundColor: cor }}
       />
       <div className="min-w-0">
-        <p className="text-app-label text-lichen uppercase tracking-wide">{label}</p>
+        <p className="text-app-label text-lichen">{label}</p>
         <p
           className={
             valor < 0

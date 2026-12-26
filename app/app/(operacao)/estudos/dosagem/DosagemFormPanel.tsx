@@ -569,7 +569,7 @@ function CompRow({
       data-testid={`dosagem-comp-row-${index}`}
     >
       <div className="md:col-span-1">
-        <label className="block text-app-label uppercase tracking-wide font-semibold text-lichen mb-1">
+        <label className="block text-app-label font-semibold text-lichen mb-1">
           Classe *
         </label>
         <select
@@ -587,7 +587,7 @@ function CompRow({
 
       {isLigante ? (
         <div className="md:col-span-1">
-          <label className="block text-app-label uppercase tracking-wide font-semibold text-lichen mb-1">
+          <label className="block text-app-label font-semibold text-lichen mb-1">
             Ligante *
           </label>
           <select
@@ -610,7 +610,7 @@ function CompRow({
         </div>
       ) : (
         <div className="md:col-span-1">
-          <label className="block text-app-label uppercase tracking-wide font-semibold text-lichen mb-1">
+          <label className="block text-app-label font-semibold text-lichen mb-1">
             Material pétreo *
           </label>
           <select
@@ -634,7 +634,7 @@ function CompRow({
       )}
 
       <div className="md:col-span-1">
-        <label className="block text-app-label uppercase tracking-wide font-semibold text-lichen mb-1">
+        <label className="block text-app-label font-semibold text-lichen mb-1">
           Percentual *
         </label>
         <input
@@ -655,7 +655,7 @@ function CompRow({
       </div>
 
       <div className="md:col-span-1">
-        <label className="block text-app-label uppercase tracking-wide font-semibold text-lichen mb-1">
+        <label className="block text-app-label font-semibold text-lichen mb-1">
           Origem (jazida)
         </label>
         <select

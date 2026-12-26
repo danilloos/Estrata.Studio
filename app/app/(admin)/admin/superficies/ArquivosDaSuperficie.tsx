@@ -9,7 +9,7 @@ import { AvisoDescarteLocal } from "./AvisoDescarte";
 import { DescartarArquivo } from "./DescartarArquivo";
 
 /** Títulos da tabela de arquivos: podem quebrar linha (em 1280 px a tabela cabia mal com tudo em uma linha). */
-const TH_ARQ = "text-left px-3 py-2.5 text-app-eyebrow font-mono uppercase tracking-[0.06em]";
+const TH_ARQ = "text-left px-3 py-2.5 text-app-eyebrow font-mono";
 /** A coluna Ações fica colada à direita no computador: o botão aparece mesmo se a tabela passar da largura. */
 const FIXA = "sm:sticky sm:right-0 sm:bg-paper";
 const N = (n: number) => formatDecimal(n, 0);
@@ -50,7 +50,7 @@ export function ArquivosDaSuperficie({ s, podeDescartar }: { s: SuperficieLinha;
       {aberto && (
         <tr id={idLista}>
           <td colSpan={COLUNAS_SUPERFICIE} className="p-0">
-            <div data-testid={`superficie-arquivos-${s.id}`} className="border-t border-[rgba(0,31,31,0.08)] sm:overflow-x-auto sm:[contain:inline-size]">
+            <div data-testid={`superficie-arquivos-${s.id}`} className="border-t border-forest-ink/8 sm:overflow-x-auto sm:[contain:inline-size]">
               <AvisoDescarteLocal superficieId={s.id}>
                 {s.arquivos.length === 0 ? (
                   <p className="px-4 pb-3 text-app-cell text-lichen">Nenhum arquivo carregado nesta superfície.</p>
@@ -86,7 +86,7 @@ const CEL = "px-3 py-2.5 text-app-cell max-sm:flex max-sm:items-baseline max-sm:
 
 function LinhaArquivo({ a, podeDescartar }: { a: ArquivoLinha; podeDescartar: boolean }) {
   return (
-    <tr className="data-border border-t-0 max-sm:block max-sm:border-t max-sm:border-[rgba(0,31,31,0.08)] max-sm:px-4 max-sm:py-3">
+    <tr className="data-border border-t-0 max-sm:block max-sm:border-t max-sm:border-forest-ink/8 max-sm:px-4 max-sm:py-3">
       <td data-label="Arquivo" className={`${CEL} font-mono text-forest-ink break-all sm:min-w-[11rem] max-sm:text-right`}>{a.nome}</td>
       <td data-label="Data do levantamento" className={`${CEL} tnum sm:whitespace-nowrap`}>{formatDate(a.dtLevantamento) ?? "—"}</td>
       <td data-label="Fase" className={CEL}>

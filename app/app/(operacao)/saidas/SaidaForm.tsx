@@ -72,7 +72,7 @@ export interface SaidaFormProps {
   geradoEm: string;
 }
 
-const ROTULO = "block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5";
+const ROTULO = "block font-sans font-semibold text-lichen text-[13px] mb-1.5";
 const CAMPO = "min-h-[48px]";
 /** Corpo da action até 10 MB: as 2 fotos juntas ficam abaixo disto. */
 const FOTOS_MAX_BYTES = 9.5 * 1024 * 1024;
@@ -106,7 +106,7 @@ function AvisoGps({ gps, lendo, onTentar, onSemLocalizacao, pending }: {
       <p className="text-app-label">Sem localização, o ticket sai com o selo &quot;sem localização&quot; e abre NC.</p>
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={onTentar} disabled={pending}
-          className="inline-flex items-center gap-2 px-4 min-h-[48px] rounded-md bg-forest-ink text-paper font-semibold disabled:opacity-50">
+          className="inline-flex items-center gap-2 px-4 min-h-[48px] rounded-md bg-accent-700 text-paper font-semibold disabled:opacity-50">
           <TentarDeNovoIcon width={20} height={20} />
           Tentar de novo
         </button>
@@ -156,7 +156,7 @@ function MotoristaOffline({ motorista, trocando, podeTrocar, onTrocar, onUsar, o
       <input id="saida-mot-whats" value={whats} onChange={(e) => setWhats(e.target.value)} inputMode="tel" maxLength={30} className={`${inputCls(false)} ${CAMPO}`} />
       <div className="flex gap-2">
         <button type="button" disabled={!nome.trim() || !whats.trim()} onClick={() => onUsar({ nome: nome.trim(), whatsapp: whats.trim() })}
-          className="px-4 min-h-[44px] bg-forest-ink text-paper rounded-md font-semibold disabled:opacity-50">
+          className="px-4 min-h-[44px] bg-accent-700 text-paper rounded-md font-semibold disabled:opacity-50">
           Usar este motorista
         </button>
         <button type="button" onClick={onCancelar} className="px-4 min-h-[44px] rounded-md border border-subtle">Voltar</button>
@@ -591,7 +591,7 @@ export function SaidaForm(props: SaidaFormProps) {
 
         {erro && <p role="alert" className="text-app-body text-status-block-text">{erro}</p>}
         <button type="submit" disabled={pending}
-          className="w-full min-h-[56px] inline-flex items-center justify-center gap-2 bg-forest-ink text-paper rounded-md font-semibold text-app-body disabled:opacity-50">
+          className="w-full min-h-[56px] inline-flex items-center justify-center gap-2 bg-accent-700 text-paper rounded-md font-semibold text-app-body disabled:opacity-50">
           <SalvarIcon width={20} height={20} />
           {pending ? "Gravando…" : "Registrar saída e emitir ticket"}
         </button>

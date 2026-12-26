@@ -43,13 +43,13 @@ aria-hidden
 {step.icon}
 </div>
 <div
-className="font-semibold text-[11.5px] text-forest-ink text-center whitespace-nowrap"
+className="font-semibold text-[12px] text-forest-ink text-center whitespace-nowrap"
 data-chain-label
 >
 {step.label}
 </div>
 <div
-className="text-[11px] text-lichen text-center whitespace-nowrap"
+className="text-[12px] text-lichen text-center whitespace-nowrap"
 data-chain-sub
 >
 {step.sub}

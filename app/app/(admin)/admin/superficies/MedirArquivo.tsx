@@ -138,7 +138,7 @@ export function MedirArquivo({
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={pct}
-            className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[rgba(0,31,31,0.1)]"
+            className="mt-2 h-2 w-full overflow-hidden rounded-full bg-forest-ink/10"
           >
             <div className="h-full bg-forest-ink" style={{ width: `${pct}%` }} />
           </div>
@@ -224,7 +224,7 @@ function Resultado({ r, tomarFoco }: { r: RelatorioMedida; tomarFoco: (el: HTMLE
         <Linha rotulo="Leste">{faixa(r.leste)}</Linha>
         <Linha rotulo="Cota">{faixa(r.cota)}</Linha>
       </dl>
-      <details className="border-t border-[rgba(0,31,31,0.08)] pt-2">
+      <details className="border-t border-forest-ink/8 pt-2">
         <summary className="cursor-pointer text-app-cell text-forest-ink">Detalhe técnico</summary>
         <dl className="mt-2 space-y-2">
           <Linha rotulo="Resumo SHA-256 do original">

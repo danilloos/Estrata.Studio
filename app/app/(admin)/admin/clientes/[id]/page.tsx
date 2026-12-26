@@ -17,8 +17,7 @@ export default async function AdminClienteDetalhePage(
 
   return (
     <div>
-      <div className="pill-category inline-block">Concessões</div>
-      <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">
+      <h1 className="font-display text-app-h1 text-forest-ink">
         {tenant.nome}
       </h1>
       <p className="mt-1 font-mono text-app-cell text-mist">{tenant.slug}</p>

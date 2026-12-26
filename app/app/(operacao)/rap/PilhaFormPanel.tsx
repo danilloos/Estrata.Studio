@@ -531,7 +531,7 @@ export function PilhaFormPanel({
             disabled={pending}
             className={clsx(
               "px-4 py-1.5 rounded-md text-app-body font-semibold",
-              "bg-forest-ink hover:bg-forest-ink-hover text-parchment",
+              "bg-accent-700 hover:bg-accent-900 text-paper",
               "transition-colors disabled:opacity-50 disabled:cursor-not-allowed",
               "inline-flex items-center gap-2 whitespace-nowrap"
             )}

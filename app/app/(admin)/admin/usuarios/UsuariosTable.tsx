@@ -1,5 +1,6 @@
 "use client";
 
+import { ConfereIcon } from "@/components/icons/sinais";
 import { useRouter } from "next/navigation";
 import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
 import { formatDate } from "@/lib/domain/format";
@@ -15,7 +16,7 @@ const COLS: DataTableColumn<UsuarioRow>[] = [
     align: "center",
     render: (u) =>
       u.is_tenant_admin ? (
-        <span className="font-mono text-status-ok-text">✓</span>
+        <ConfereIcon role="img" aria-hidden={undefined} aria-label="sim" className="inline text-status-ok-text" />
       ) : (
         <span className="text-mist">—</span>
       ),

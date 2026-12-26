@@ -8,7 +8,6 @@ import { notificarConvite } from "@/lib/notifications/templates";
 import { criarContaConvidada, montarLinkConvite, recusaPorContaCancelada } from "../usuario/convite";
 import { validarArquivoLogo } from "../logo";
 import { logger } from "@/lib/logger";
-import { validateAccent } from "@/lib/theme/accent";
 import { erroDeCampo } from "@/lib/form/field-errors";
 import { criarClienteSchema, tenantFormSchema } from "../schema";
 import { NEGADO, resultadoConvite, type AdminActionState, type ConviteActionState } from "../_shared";
@@ -53,20 +52,9 @@ export async function salvarTenantAction(
   const parsed = tenantFormSchema.safeParse(input);
   if (!parsed.success) return erroDeCampo<AdminActionState>(parsed.error);
 
-  const acento = validateAccent(parsed.data.cor_acento);
-  if (!acento.valido) {
-    return {
-      ok: false,
-      error:
-        "Cor de acento não atinge o contraste mínimo nem depois da calibragem.",
-      fieldErrors: { cor_acento: "Escolha um tom com mais contraste." },
-    };
-  }
-
   const cadastro = {
     nome: parsed.data.nome,
     cnpj: parsed.data.cnpj,
-    cor_acento: parsed.data.cor_acento,
     endereco: parsed.data.endereco,
     municipio: parsed.data.municipio,
     uf: parsed.data.uf,
@@ -180,7 +168,7 @@ class RecusaCliente extends Error {
  * que já tem conta, slug repetido ou falha no link desfazem tudo — nunca fica cliente
  * sem administrador. O e-mail só sai depois do commit; sem motor de e-mail, o link
  * volta para quem criou (`resultadoConvite`). A auditoria sai sem autor, como em toda
- * escrita pela conexão do dono. cor_acento/status/demais campos ficam no default e
+ * escrita pela conexão do dono. status/demais campos ficam no default e
  * são editáveis depois em `/admin/clientes/[id]`.
  */
 export async function criarTenantAction(input: unknown): Promise<ConviteActionState> {

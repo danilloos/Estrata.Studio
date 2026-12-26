@@ -113,8 +113,7 @@ export default async function NcPage(props: {
     <div className="space-y-4 p-4 lg:p-6 max-w-[1600px] mx-auto">
       <header className="flex flex-wrap items-baseline justify-between gap-3">
         <div>
-          <div className="pill-category inline-block">Fazer agora</div>
-          <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">Não conformidades</h1>
+          <h1 className="font-display text-app-h1 text-forest-ink">Não conformidades</h1>
           <p className="mt-1 text-app-body text-lichen">
             {abertas} em tratamento · clique num card para abrir, arraste entre as etapas para mover.
           </p>

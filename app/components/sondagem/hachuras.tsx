@@ -53,7 +53,7 @@ export function hachurasDe(unidades: readonly UnidadeHachura[], prefixo: string)
   }
   const defs = Array.from(padroes.values()).map(({ pid, u }) => {
     const h = HACHURAS[u.hachura as NomeHachura];
-    const traco = luminancia(u.cor_hex) < 0.5 ? "rgba(255,255,255,0.6)" : "rgba(0,31,31,0.55)";
+    const traco = luminancia(u.cor_hex) < 0.5 ? "rgba(255,255,255,0.6)" : "rgba(38,43,47,0.55)";
     return (
       <pattern key={pid} id={pid} width={h.w} height={h.h} patternUnits="userSpaceOnUse">
         <rect width={h.w} height={h.h} fill={u.cor_hex} />

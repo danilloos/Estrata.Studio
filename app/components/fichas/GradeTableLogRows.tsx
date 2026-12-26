@@ -207,7 +207,7 @@ coluna.formula_expr && "text-lichen bg-parchment/20"
 {coluna.formula_expr && (
 <span
 aria-hidden="true"
-className="ml-1 text-accent-500 text-[10px]"
+className="ml-1 text-accent-500 text-[12px]"
 title="Calculado por fórmula"
 >
 ƒ

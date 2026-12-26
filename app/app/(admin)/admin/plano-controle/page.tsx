@@ -26,8 +26,7 @@ export default async function AdminPlanoControlePage({
 
   return (
     <div>
-      <div className="pill-category inline-block">Plano de Controle</div>
-      <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">
+      <h1 className="font-display text-app-h1 text-forest-ink">
         Plano de Controle Tecnológico
       </h1>
       <p className="mt-1 text-app-body text-lichen max-w-2xl">

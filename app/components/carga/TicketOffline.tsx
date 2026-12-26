@@ -61,7 +61,7 @@ export function TicketOffline({ opId, payload, url, onFechar }: TicketOfflinePro
       <div className="max-w-sm mx-auto space-y-3">
         {liberada && zap && online && (
           <a href={zap} target="_blank" rel="noopener noreferrer" onClick={() => void guardarPendente(false)}
-            className={`${BOTAO} flex items-center justify-center ${pendente ? "bg-forest-ink text-paper" : "border border-subtle text-forest-ink"}`}>
+            className={`${BOTAO} flex items-center justify-center ${pendente ? "bg-accent-700 text-paper" : "border border-subtle text-forest-ink"}`}>
             {pendente ? "Enviar agora ao motorista" : "Enviar ao motorista"}
           </a>
         )}

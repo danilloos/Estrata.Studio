@@ -15,7 +15,7 @@ function Aviso({ obra }: { obra: ObraDeArteLinha }) {
   return d.diverge ? (
     <StatusBadge status="atencao" label={`⚠ Divergência de ${formatDecimalAte(d.diferencaM, 2)} m`} />
   ) : (
-    <StatusBadge status="conforme" label="✓ Confere" />
+    <StatusBadge status="conforme" label="Confere" />
   );
 }
 

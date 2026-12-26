@@ -47,16 +47,16 @@ const N_MAX = 50;
 const PEN_COMPLETA = 15;
 const NAO_CLASSIFICADA = "#d1d5db";
 
-const TINTA = "#001f1f";
-const LIQUEN = "#5c7070";
+const TINTA = "#262b2f";
+const LIQUEN = "#535b61";
 const GRADE = "#d5dbdb";
 const DADO = "#003d3d";
-const VALOR = "#a36a14";
+const VALOR = "#7d500c";
 const AGUA = "#22B8B5";
-const ALERTA = "#B3352E";
+const ALERTA = "#a32d26";
 
-const FONTE_TEXTO = "Inter, 'Helvetica Neue', Arial, sans-serif";
-const FONTE_DADO = "'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace";
+const FONTE_TEXTO = "Overpass, 'Helvetica Neue', Arial, sans-serif";
+const FONTE_DADO = FONTE_TEXTO;
 
 const W = { prof: 40, cota: 54, lito: 58, na: 46, nspt: 168, manobra: 86, pav: 96 };
 const H_CABECALHO = 62;

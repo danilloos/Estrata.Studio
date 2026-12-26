@@ -8,7 +8,6 @@ vi.mock("@/lib/auth", () => ({
   listAccessibleObras: async () => h.obras,
 }));
 vi.mock("@/lib/tarefa/queries", () => ({ countTarefasAtivasUsuario: async () => 0 }));
-vi.mock("@/lib/theme/queries", () => ({ getTenantAccentVars: async () => ({}) }));
 vi.mock("@/lib/platform/queries", () => ({
   getPlatformContexto: async () => null,
   listClientesAtivos: async () => [],

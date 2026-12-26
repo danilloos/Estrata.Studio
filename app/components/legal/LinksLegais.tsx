@@ -7,7 +7,7 @@ import { ROTA_PRIVACIDADE, ROTA_TERMOS } from "@/lib/lgpd/termos";
  */
 export function LinksLegais({ className = "", politicaHref }: { className?: string; politicaHref?: string }) {
   return (
-    <p className={`text-center text-[11.5px] text-stone ${className}`} data-links-legais>
+    <p className={`text-center text-[12px] text-stone ${className}`} data-links-legais>
       <Link href={politicaHref ?? ROTA_PRIVACIDADE} className="underline">Privacidade</Link>
       {" · "}
       <Link href={ROTA_TERMOS} className="underline">Termos</Link>

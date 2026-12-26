@@ -56,7 +56,7 @@ const selectCls =
   "max-w-full px-3 py-2 rounded-input border border-data text-app-body text-forest-ink";
 const inputCls = "w-full px-3 py-2 rounded-input border border-data text-app-body text-forest-ink";
 const labelCls = "block text-app-label font-medium text-lichen mb-1";
-const thCls = "px-2 py-2 text-left text-app-label font-semibold uppercase tracking-wide text-lichen";
+const thCls = "px-2 py-2 text-left text-app-label font-semibold text-lichen";
 const tdCls = "px-2 py-2 text-app-cell text-forest-ink align-top";
 
 const POLL_MS = 5000;

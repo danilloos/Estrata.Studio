@@ -308,7 +308,7 @@ type="button"
 onClick={() => setHistoricoOpen(true)}
 className={clsx(
 "px-3 py-2.5 min-h-11 rounded-md text-app-body font-semibold",
-"bg-forest-ink text-parchment hover:bg-forest-ink-hover",
+"bg-accent-700 text-paper hover:bg-accent-900",
 "transition-colors duration-100"
 )}
 data-testid="grade-action-historico"
@@ -417,7 +417,7 @@ data-exige-justificativa={needsJust ? "true" : "false"}
 <input type="hidden" name="novoStatus" value={target} />
 {needsJust && (
 <label className="block">
-<span className="block text-[11px] uppercase tracking-wide text-lichen font-semibold mb-1">
+<span className="block text-[13px] text-lichen font-semibold mb-1">
 Justificativa técnica * (mínimo 20 caracteres)
 </span>
 <textarea
@@ -489,7 +489,7 @@ tone === "danger"
 ? "bg-status-warn-dot text-parchment hover:bg-status-warn-text"
 : tone === "success"
 ? "bg-status-ok-dot text-parchment hover:bg-status-ok-text"
-: "bg-forest-ink text-parchment hover:bg-forest-ink-hover";
+: "bg-accent-700 text-paper hover:bg-accent-900";
 return [
 "inline-flex items-center gap-2 px-3 py-2.5 min-h-11 rounded-md text-app-body font-semibold",
 "transition-colors duration-100",

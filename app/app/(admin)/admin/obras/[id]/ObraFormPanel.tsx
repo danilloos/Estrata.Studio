@@ -92,7 +92,6 @@ export function ObraFormPanel({ obra, projetos, lotes, localizacao }: ObraFormPa
   return (
     <form onSubmit={onSubmit} className="rounded-card bg-paper p-5 elev-lattice space-y-4 max-w-lg">
       <div className="flex items-center gap-2.5">
-        <span className="pill-category">Cadastro</span>
         <span className="font-display text-app-card text-forest-ink">Dados da obra</span>
       </div>
 

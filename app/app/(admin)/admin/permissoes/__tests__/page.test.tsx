@@ -26,6 +26,11 @@ describe("/admin/permissoes — Master Admin (T-209, SEC-5 regra 6)", () => {
   });
 });
 
+/** Marca da célula: permitido = ícone com nome acessível "permitido" (equivale ao antigo ✓); negado = traço "—". */
+function marca(c: HTMLElement): string {
+  return within(c).queryByRole("img", { name: "permitido" }) ? "✓" : (c.textContent ?? "");
+}
+
 describe("/admin/permissoes — papéis da usina (T-250, SEC-5 regra 6)", () => {
   const colunas = () => screen.getAllByRole("columnheader").map((c) => c.textContent);
 
@@ -36,7 +41,11 @@ describe("/admin/permissoes — papéis da usina (T-250, SEC-5 regra 6)", () => 
 
   function marcas(acao: RegExp): string[] {
     const linha = screen.getByRole("row", { name: acao });
-    return within(linha).getAllByRole("cell").slice(1).map((c) => c.textContent ?? "");
+    // permitido = ícone com nome acessível "permitido" (equivale ao antigo ✓); negado = traço "—"
+    return within(linha)
+      .getAllByRole("cell")
+      .slice(1)
+      .map(marca);
   }
 
   it("fiscal da usina abre/fecha lote e registra saída; apontador não", () => {
@@ -247,7 +256,7 @@ describe("/admin/permissoes — superfícies topográficas", () => {
     render(<AdminPermissoesPage />);
     const cab = screen.getAllByRole("columnheader").map((c) => c.textContent).slice(1);
     const linha = screen.getByRole("row", { name: /superfícies topográficas/i });
-    const m = within(linha).getAllByRole("cell").slice(1).map((c) => c.textContent ?? "");
+    const m = within(linha).getAllByRole("cell").slice(1).map(marca);
     for (const p of [ROLE_LABEL.owner, "Administrador"]) expect(m[cab.indexOf(p)]).toBe("✓");
     for (const p of ["Gestor", "Operador", "Visualizador", "Apontador", "Fiscal da usina"]) expect(m[cab.indexOf(p)]).toBe("—");
   });
@@ -258,7 +267,7 @@ describe("/admin/permissoes — T-282", () => {
     render(<AdminPermissoesPage />);
     const cab = screen.getAllByRole("columnheader").map((c) => c.textContent).slice(1);
     const linha = screen.getByRole("row", { name: /confirmar a localização de um acesso/i });
-    const m = within(linha).getAllByRole("cell").slice(1).map((c) => c.textContent ?? "");
+    const m = within(linha).getAllByRole("cell").slice(1).map(marca);
     for (const p of [ROLE_LABEL.owner, "Administrador"]) expect(m[cab.indexOf(p)]).toBe("✓");
     for (const p of ["Gestor", "Operador", "Visualizador", "Apontador", "Fiscal da usina"]) expect(m[cab.indexOf(p)]).toBe("—");
   });
@@ -267,7 +276,7 @@ describe("/admin/permissoes — T-282", () => {
     render(<AdminPermissoesPage />);
     const cab = screen.getAllByRole("columnheader").map((c) => c.textContent).slice(1);
     const linha = screen.getByRole("row", { name: /ver relatórios \(fichas de ensaio, indicadores e não conformidades\)/i });
-    const m = within(linha).getAllByRole("cell").slice(1).map((c) => c.textContent ?? "");
+    const m = within(linha).getAllByRole("cell").slice(1).map(marca);
     const marcados = USER_ROLES.filter((r) => m[cab.indexOf(ROLE_LABEL[r])] === "✓");
     expect([...marcados].sort()).toEqual([...PAPEIS_VER_RELATORIOS].sort());
     expect(m[cab.indexOf("Fiscal da usina")]).toBe("—");
@@ -278,7 +287,7 @@ describe("/admin/permissoes — T-282", () => {
     render(<AdminPermissoesPage />);
     const cab = screen.getAllByRole("columnheader").map((c) => c.textContent).slice(1);
     const marcadosDa = (nome: RegExp) => {
-      const m = within(screen.getByRole("row", { name: nome })).getAllByRole("cell").slice(1).map((c) => c.textContent ?? "");
+      const m = within(screen.getByRole("row", { name: nome })).getAllByRole("cell").slice(1).map(marca);
       return USER_ROLES.filter((r) => m[cab.indexOf(ROLE_LABEL[r])] === "✓").sort();
     };
     expect(marcadosDa(/receber uma nc como responsável ou apoio/i)).toEqual([...PAPEIS_VER_RELATORIOS].sort());
@@ -289,7 +298,7 @@ describe("/admin/permissoes — T-282", () => {
     render(<AdminPermissoesPage />);
     const cab = screen.getAllByRole("columnheader").map((c) => c.textContent).slice(1);
     const marcadosDa = (nome: RegExp) => {
-      const m = within(screen.getByRole("row", { name: nome })).getAllByRole("cell").slice(1).map((c) => c.textContent ?? "");
+      const m = within(screen.getByRole("row", { name: nome })).getAllByRole("cell").slice(1).map(marca);
       return USER_ROLES.filter((r) => m[cab.indexOf(ROLE_LABEL[r])] === "✓").sort();
     };
     expect(marcadosDa(/ver o fator de pagamento do lote/i)).toEqual([...PAPEIS_VER_RELATORIOS].sort());
@@ -300,7 +309,7 @@ describe("/admin/permissoes — T-282", () => {
     render(<AdminPermissoesPage />);
     const cab = screen.getAllByRole("columnheader").map((c) => c.textContent).slice(1);
     const marcadosDa = (nome: RegExp) => {
-      const m = within(screen.getByRole("row", { name: nome })).getAllByRole("cell").slice(1).map((c) => c.textContent ?? "");
+      const m = within(screen.getByRole("row", { name: nome })).getAllByRole("cell").slice(1).map(marca);
       return USER_ROLES.filter((r) => m[cab.indexOf(ROLE_LABEL[r])] === "✓").sort();
     };
     expect(marcadosDa(/ler a trilha de auditoria inteira/i)).toEqual(["admin", "owner"]);
@@ -322,7 +331,7 @@ describe("/admin/permissoes — papel Laboratório (0226, SEC-5 regra 6)", () =>
   const cabecalho = () => screen.getAllByRole("columnheader").map((c) => c.textContent).slice(1);
   const marcadosDa = (nome: RegExp) => {
     const cab = cabecalho();
-    const m = within(screen.getByRole("row", { name: nome })).getAllByRole("cell").slice(1).map((c) => c.textContent ?? "");
+    const m = within(screen.getByRole("row", { name: nome })).getAllByRole("cell").slice(1).map(marca);
     return USER_ROLES.filter((r) => m[cab.indexOf(ROLE_LABEL[r])] === "✓").sort();
   };
 
@@ -378,7 +387,7 @@ describe("/admin/permissoes — papel Laboratório (0226, SEC-5 regra 6)", () =>
     const col = cab.indexOf("Laboratório");
     const linhas = screen.getAllByRole("row").slice(1);
     const comMarca = linhas
-      .filter((l) => (within(l).getAllByRole("cell")[col + 1]?.textContent ?? "") === "✓")
+      .filter((l) => marca(within(l).getAllByRole("cell")[col + 1]) === "✓")
       .map((l) => within(l).getAllByRole("cell")[0].textContent ?? "");
     expect(comMarca.length).toBeGreaterThan(0);
     for (const acao of comMarca) expect(acao).toMatch(/ficha|remessa|peça/i);

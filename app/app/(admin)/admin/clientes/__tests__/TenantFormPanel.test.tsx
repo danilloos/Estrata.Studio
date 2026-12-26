@@ -17,7 +17,6 @@ const tenant: TenantRow = {
   slug: "cliente",
   cnpj: null,
   status: "ativo",
-  cor_acento: "#1F5F8B",
   max_versoes_restauraveis: 2,
   logo_url: null,
   endereco: null,

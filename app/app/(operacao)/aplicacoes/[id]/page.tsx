@@ -91,7 +91,7 @@ export default async function AplicacaoDetalhePage(
       <section className="rounded-lg border border-subtle bg-paper p-4 elev-lattice">
         <dl className="grid grid-cols-2 gap-4 text-app-body">
           <div className="col-span-2">
-            <dt className="text-label-sm font-sans font-semibold text-lichen uppercase tracking-wide">
+            <dt className="text-label-sm font-sans font-semibold text-lichen">
               Trecho
             </dt>
             <dd className="text-forest-ink font-semibold">
@@ -101,7 +101,7 @@ export default async function AplicacaoDetalhePage(
             </dd>
           </div>
           <div>
-            <dt className="text-label-sm font-sans font-semibold text-lichen uppercase tracking-wide">
+            <dt className="text-label-sm font-sans font-semibold text-lichen">
               Lote (ticket)
             </dt>
             <dd className="text-forest-ink font-semibold">
@@ -121,7 +121,7 @@ export default async function AplicacaoDetalhePage(
             </dd>
           </div>
           <div>
-            <dt className="text-label-sm font-sans font-semibold text-lichen uppercase tracking-wide">
+            <dt className="text-label-sm font-sans font-semibold text-lichen">
               Usina
             </dt>
             <dd className="text-forest-ink font-semibold">
@@ -129,7 +129,7 @@ export default async function AplicacaoDetalhePage(
             </dd>
           </div>
           <div>
-            <dt className="text-label-sm font-sans font-semibold text-lichen uppercase tracking-wide">
+            <dt className="text-label-sm font-sans font-semibold text-lichen">
               Espessura
             </dt>
             <dd className="text-forest-ink font-semibold">
@@ -137,7 +137,7 @@ export default async function AplicacaoDetalhePage(
             </dd>
           </div>
           <div>
-            <dt className="text-label-sm font-sans font-semibold text-lichen uppercase tracking-wide">
+            <dt className="text-label-sm font-sans font-semibold text-lichen">
               Temperatura
             </dt>
             <dd className="text-forest-ink font-semibold">
@@ -147,7 +147,7 @@ export default async function AplicacaoDetalhePage(
             </dd>
           </div>
           <div>
-            <dt className="text-label-sm font-sans font-semibold text-lichen uppercase tracking-wide">
+            <dt className="text-label-sm font-sans font-semibold text-lichen">
               Área
             </dt>
             <dd className="text-forest-ink font-semibold">
@@ -158,7 +158,7 @@ export default async function AplicacaoDetalhePage(
             </dd>
           </div>
           <div>
-            <dt className="text-label-sm font-sans font-semibold text-lichen uppercase tracking-wide">
+            <dt className="text-label-sm font-sans font-semibold text-lichen">
               Quantidade
             </dt>
             <dd className="text-forest-ink font-semibold">
@@ -170,7 +170,7 @@ export default async function AplicacaoDetalhePage(
           </div>
           {aplicacao.observacao && (
             <div className="col-span-2">
-              <dt className="text-label-sm font-sans font-semibold text-lichen uppercase tracking-wide">
+              <dt className="text-label-sm font-sans font-semibold text-lichen">
                 Observação
               </dt>
               <dd className="text-forest-ink">{aplicacao.observacao}</dd>

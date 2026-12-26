@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { describe, it, expect } from "vitest";
 import { BRAND_BARS, BRAND_GOLD } from "../BrandMark";
 import manifest from "@/app/manifest";
+import { CHART_COLORS } from "@/lib/theme/chart-colors";
 
 const APP = join(__dirname, "../../..");
 
@@ -55,8 +56,8 @@ describe("ícones e lockup gerados", () => {
       scope: "/",
       display: "standalone",
       orientation: "any",
-      background_color: "#f7f6f2",
-      theme_color: "#001f1f",
+      background_color: CHART_COLORS.parchment,
+      theme_color: CHART_COLORS.forestInk,
       lang: "pt-BR",
       icons: [
         { src: "/brand/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },

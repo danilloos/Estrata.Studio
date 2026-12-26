@@ -5,7 +5,7 @@ import { ROTULO_TIPO, rotuloEstado, type SuperficieLinha } from "@/lib/admin/sup
 import { ArquivosDaSuperficie } from "./ArquivosDaSuperficie";
 import { AvisoDescarteProvider } from "./AvisoDescarte";
 
-const TH = "text-left px-4 py-2.5 text-app-eyebrow font-mono uppercase tracking-[0.06em] whitespace-nowrap";
+const TH = "text-left px-4 py-2.5 text-app-eyebrow font-mono whitespace-nowrap";
 const N = (n: number) => formatDecimal(n, 0);
 
 function SeloEstado({ s }: { s: SuperficieLinha }) {
@@ -17,7 +17,7 @@ function SeloEstado({ s }: { s: SuperficieLinha }) {
 function FaixaAnulada({ s }: { s: SuperficieLinha }) {
   const quando = formatTimestamp(s.anuladaEm, FUSO_PADRAO);
   return (
-    <p data-testid={`superficie-anulada-${s.id}`} className="border-t border-[rgba(0,31,31,0.08)] px-4 pt-2.5 text-app-label text-lichen">
+    <p data-testid={`superficie-anulada-${s.id}`} className="border-t border-forest-ink/8 px-4 pt-2.5 text-app-label text-lichen">
       <strong className="font-medium text-forest-ink">{s.nome} (v{s.versao}).</strong>{" "}
       {`Anulada${quando ? ` em ${quando}` : ""}${s.anuladaPor ? ` por ${s.anuladaPor}` : ""}.${s.anuladaMotivo ? ` Motivo: ${s.anuladaMotivo}.` : ""} Os arquivos dela continuam contando no teto de pontos do cliente.`}
     </p>
@@ -50,7 +50,7 @@ export function SuperficiesTabela({ superficies, podeDescartar = false }: { supe
         <div className="mt-3 overflow-x-auto">
           <table className="w-full border-collapse" data-testid="superficies-tabela">
             <thead>
-              <tr className="bg-forest-ink text-parchment">
+              <tr className="bg-cabecalho text-forest-ink">
                 <th className={TH}>Nome</th>
                 <th className={TH}>Tipo</th>
                 <th className={TH}>Versão</th>
@@ -64,7 +64,7 @@ export function SuperficiesTabela({ superficies, podeDescartar = false }: { supe
               </tr>
             </thead>
             {superficies.map((s) => (
-              <tbody key={s.id} className="border-t border-[rgba(0,31,31,0.08)]">
+              <tbody key={s.id} className="border-t border-forest-ink/8">
                 <tr>
                   <td className="px-4 py-2.5 text-app-cell text-forest-ink">{s.nome}</td>
                   <td className="px-4 py-2.5 text-app-cell whitespace-nowrap">{ROTULO_TIPO[s.tipo]}</td>

@@ -123,7 +123,7 @@ export function FeHabilitadaPanel({
               data-testid={`fe-habilitada-row-${fe}`}
             >
               <div className="min-w-0">
-                <span className="font-mono text-app-eyebrow uppercase text-lichen">
+                <span className="font-mono text-app-eyebrow text-lichen">
                   {fe}
                 </span>
                 <span className="ml-2 text-app-body text-forest-ink">

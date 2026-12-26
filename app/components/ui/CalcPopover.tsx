@@ -105,7 +105,7 @@ className={clsx(
 "inline-flex items-center justify-center flex-none",
 "w-4 h-4 rounded-[4px]",
 "bg-hover-card-alt text-accent-700",
-"font-sans font-bold text-[10px] leading-none",
+"font-sans font-bold text-[12px] leading-none",
 )}
 >
 ƒ
@@ -149,12 +149,12 @@ className={clsx(
 "inline-flex items-center justify-center",
 "w-5 h-5 rounded-[5px]",
 "bg-hover-card-alt text-accent-700",
-"font-sans font-bold text-[11px] leading-none",
+"font-sans font-bold text-[12px] leading-none",
 )}
 >
 ƒ
 </span>
-<span className="font-sans font-bold text-xs text-forest-ink uppercase tracking-[0.04em]">
+<span className="font-sans font-bold text-xs text-forest-ink">
 Memória de cálculo
 </span>
 </div>
@@ -208,14 +208,14 @@ className={clsx(
 <div className="flex items-center gap-1.5 pt-2 border-t border-dashed border-black/10">
 <span
 className={clsx(
-"font-sans font-bold text-[10px] leading-none",
+"font-sans font-bold text-[12px] leading-none",
 "text-parchment bg-chart-teal",
-"px-[7px] py-1 rounded-[4px] tracking-[0.03em]",
+"px-[7px] py-1 rounded-[4px]",
 )}
 >
 {norm}
 </span>
-<span className="font-sans text-[11.5px] leading-[1.4] text-lichen">
+<span className="font-sans text-[12px] leading-[1.4] text-lichen">
 Norma técnica de referência
 </span>
 </div>

@@ -17,8 +17,7 @@ export default async function ImportarSondagensPage() {
     <div className="mx-auto max-w-[1100px] space-y-5 p-4 lg:p-6">
       <BackLink href="/sondagens" label="Sondagens" />
       <header>
-        <div className="pill-category inline-block">Acervo</div>
-        <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">Importar sondagens</h1>
+        <h1 className="font-display text-app-h1 text-forest-ink">Importar sondagens</h1>
         <p className="mt-1 max-w-2xl text-app-body text-lichen">
           Preencha a planilha-modelo (abas LOCA, GEOL, ISPT, WSTG e CORE), envie e confira o relatório linha a linha antes de gravar.
           Furo com código já existente é atualizado.

@@ -294,7 +294,7 @@ export function GradeRow({
 */}
           {(formulaExpr || formulaTex) && (
             <span
-              className="text-accent-500 text-[10px] cursor-help"
+              className="text-accent-500 text-[12px] cursor-help"
               title={buildFormulaTooltip(
                 formulaExpr,
                 formulaNorma,
@@ -308,7 +308,7 @@ export function GradeRow({
           {isTravado && (
             <span
               aria-hidden="true"
-              className="text-lichen text-[10px]"
+              className="text-lichen text-[12px]"
               title="Campo travado — não editável neste momento"
             >
               ⚿
@@ -345,7 +345,7 @@ export function GradeRow({
               <li
                 key={i}
                 className={clsx(
-                  "text-[10px] font-medium",
+                  "text-[12px] font-medium",
                   inc.severidade === "erro" && "text-status-block-dot",
                   inc.severidade === "alerta" && "text-status-warn-dot",
                   inc.severidade === "info" && "text-lichen",
@@ -355,7 +355,7 @@ export function GradeRow({
               </li>
             ))}
             {inconsistencias.length > 2 && (
-              <li className="text-[10px] text-lichen">
+              <li className="text-[12px] text-lichen">
                 +{inconsistencias.length - 2} mais
               </li>
             )}

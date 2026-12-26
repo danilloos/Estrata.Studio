@@ -1,5 +1,6 @@
 "use client";
 
+import { SetaIcon } from "@/components/icons/sinais";
 import clsx from "clsx";
 import type { Campo } from "@/lib/domain/ficha_catalogo/_types";
 import { slugifyBanda } from "./_helpers";
@@ -41,17 +42,17 @@ colapsar/expandir, a interação mais repetida numa prancheta. */}
           <div className="flex items-center gap-2">
             <span
               aria-hidden="true"
-              className="text-xs text-lichen font-mono"
+              className="text-lichen"
               data-testid={`grade-ficha-banda-arrow-${slugifyBanda(banda)}`}
             >
-              {isCollapsed ? "▶" : "▼"}
+              <SetaIcon para={isCollapsed ? "direita" : "baixo"} />
             </span>
             <span
               className={clsx(
-                "font-sans uppercase tracking-wide",
+                "font-sans",
                 isHeader
-                  ? "font-semibold text-[11px] text-lichen"
-                  : "font-bold text-[11px] text-forest-ink",
+                  ? "font-semibold text-[12px] text-lichen"
+                  : "font-bold text-[12px] text-forest-ink",
               )}
             >
               {banda}

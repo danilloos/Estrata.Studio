@@ -107,7 +107,7 @@ export function BrandIcon({
 }
 
 /**
- * Wordmark `Estrata` + ponto ciano + `Studio`, Space Grotesk 500.
+ * Wordmark `Estrata` + ponto ciano + `Studio`, Overpass 700.
  * `short` usa a variação `E.S` (só a vitrine /dev/swatch a mostra hoje; o
  * ícone compacto de barras, `BrandIcon`, é a forma curta para espaço apertado).
  */
@@ -127,9 +127,9 @@ export function BrandWordmark({
         style={{ fontSize: size, lineHeight: 1 }}
         data-brand-wordmark="short"
       >
-        <span className="font-display font-medium tracking-tight">{NOME_CURTO.charAt(0).toUpperCase()}</span>
+        <span className="font-display font-bold">{NOME_CURTO.charAt(0).toUpperCase()}</span>
         <span style={{ color: CYAN_CORE }}>.</span>
-        <span className="font-display font-medium tracking-tight">{NOME_SUFIXO.charAt(0).toUpperCase()}</span>
+        <span className="font-display font-bold">{NOME_SUFIXO.charAt(0).toUpperCase()}</span>
       </span>
     );
   }
@@ -139,16 +139,16 @@ export function BrandWordmark({
       style={{ fontSize: size, lineHeight: 1 }}
       data-brand-wordmark="full"
     >
-      <span className="font-display font-medium tracking-tight">{NOME_CURTO}</span>
+      <span className="font-display font-bold">{NOME_CURTO}</span>
       <span style={{ color: CYAN_CORE }}>.</span>
-      <span className="font-display font-medium tracking-tight">{NOME_SUFIXO}</span>
+      <span className="font-display font-bold">{NOME_SUFIXO}</span>
     </span>
   );
 }
 
 /**
  * Endosso do fabricante: `by vdc.studio` (T-213, brandbook 2026-11-14).
- * "by" em mono, nome em Space Grotesk 500 com o ponto ciano, como o wordmark
+ * "by" em texto secundário, nome em Overpass 700 com o ponto ciano, como o wordmark
  * do produto. Nunca em caixa-alta. A cor do nome herda do contexto (claro ou
  * escuro); `tone` só escolhe o cinza do "by" com contraste no fundo.
  * Só aparece no rodapé do drawer/painel, no rodapé do login e no laudo.
@@ -163,7 +163,7 @@ export function ManufacturerEndorsement({
   return (
     <span className={className} data-endosso-fabricante>
       <span className={`font-mono ${tone === "dark" ? "text-mist" : "text-lichen"}`}>by </span>
-      <span className="font-display font-medium tracking-tight">
+      <span className="font-display font-bold">
         {FABRICANTE.split(".").map((parte, i) => (
           <span key={i}>
             {i > 0 && <span style={{ color: CYAN_CORE }}>.</span>}
@@ -201,7 +201,7 @@ export function BrandLockup({
         {withEndorsement && (
           <ManufacturerEndorsement
             tone={variant === "reverse" ? "dark" : "light"}
-            className="text-[11px] leading-none"
+            className="text-[12px] leading-none"
           />
         )}
       </span>

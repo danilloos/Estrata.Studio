@@ -81,8 +81,7 @@ export default async function SondagensPage(props: { searchParams: Promise<Param
     <div className="space-y-5 p-4 lg:p-6 max-w-[1400px] mx-auto">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <div className="pill-category inline-block">Acervo</div>
-          <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">Sondagens</h1>
+          <h1 className="font-display text-app-h1 text-forest-ink">Sondagens</h1>
           <p className="mt-1 text-app-body text-lichen max-w-2xl">
             Furos de SPT, trado, poço, pavimento e rotativa da concessão, no mapa e no perfil longitudinal.
           </p>

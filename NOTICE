@@ -18,15 +18,12 @@ Material de terceiros distribuído neste repositório
    Texto completo: app/components/icons/nav/LICENSE-lucide.md
 
 2. Fontes (SIL Open Font License, Version 1.1)
-   - IBM Plex Mono (app/public/fonts/IBMPlexMono-400.woff2, IBMPlexMono-500.woff2)
-     Copyright 2017 IBM Corp. All rights reserved.
-     Texto: app/public/fonts/OFL-IBMPlexMono.txt
-   - Inter (app/public/fonts/Inter-var.woff2)
-     Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
-     Texto: app/public/fonts/OFL-Inter.txt
-   - Space Grotesk (app/public/fonts/SpaceGrotesk-500.woff2 e app/scripts/assets/SpaceGrotesk-500.ttf)
+   - Overpass (app/public/fonts/Overpass-var.woff2)
+     Copyright 2021 The Overpass Project Authors (https://github.com/RedHatOfficial/Overpass)
+     Texto: app/public/fonts/OFL-Overpass.txt
+   - Space Grotesk (app/scripts/assets/SpaceGrotesk-500.ttf, usada só para gerar o logotipo do e-mail)
      Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)
-     Texto: app/public/fonts/OFL-SpaceGrotesk.txt e app/scripts/assets/OFL-SpaceGrotesk.txt
+     Texto: app/scripts/assets/OFL-SpaceGrotesk.txt
 
 3. Dados de norma pública
    app/lib/domain/fator-pagamento/tabelas-dnit.json reproduz valores de tabelas públicas do

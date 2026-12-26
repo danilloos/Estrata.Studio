@@ -3,7 +3,7 @@
 import { useId, useState, type ReactNode } from "react";
 import { IconeObra } from "./IconeObra";
 
-export const ROTULO_FILTRO = "block text-[11.5px] font-semibold text-lichen mb-1";
+export const ROTULO_FILTRO = "block text-[12px] font-semibold text-lichen mb-1";
 
 export interface SecaoFiltroProps {
   titulo: string;

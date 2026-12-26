@@ -40,17 +40,17 @@ export interface PerfilLongitudinalProps {
 }
 
 // Paleta DS §4.4 (literal: o arquivo exportado não lê CSS)
-const TINTA = "#001f1f";
-const LIQUEN = "#5c7070";
+const TINTA = "#262b2f";
+const LIQUEN = "#535b61";
 const GRADE = "#e3e8e8";
 const DADO = "#003d3d";
 const AGUA = "#22B8B5";
-const VALOR = "#a36a14";
+const VALOR = "#7d500c";
 const NAO_CLASSIFICADA = "#d1d5db";
 const VAZIO_FUNDO = "#f1f3f3";
 const VAZIO_TRACO = "#9aa5a5";
-const FONTE_TEXTO = "Inter, 'Helvetica Neue', Arial, sans-serif";
-const FONTE_DADO = "'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace";
+const FONTE_TEXTO = "Overpass, 'Helvetica Neue', Arial, sans-serif";
+const FONTE_DADO = FONTE_TEXTO;
 
 const M = { esq: 68, dir: 28, titulo: 64, rotulos: 64, eixoX: 46 };
 const LARGURA_MIN = 760;
@@ -554,7 +554,7 @@ export function PerfilLongitudinal({
                   <PerfilIndividual sondagem={detalhes[furoHover.id]} unidades={unidades} compacto larguraPx={180} />
                 </div>
               ) : null}
-              <p className="mt-1 text-[11px] text-lichen">Clique para abrir o furo</p>
+              <p className="mt-1 text-[12px] text-lichen">Clique para abrir o furo</p>
             </div>
           )}
 

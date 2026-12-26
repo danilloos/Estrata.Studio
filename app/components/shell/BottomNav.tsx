@@ -46,8 +46,8 @@ export function BottomNav({ itens }: { itens: NavItem[] }) {
                 if (!eAtivo) routeProgressStart();
               }}
               className={clsx(
-                "relative flex min-h-[56px] w-full flex-col items-center justify-center gap-0.5 px-2 text-[11px] font-semibold",
-                eAtivo ? "text-forest-ink" : "text-parchment/85"
+                "relative flex min-h-[56px] w-full flex-col items-center justify-center gap-0.5 px-2 text-[12px] font-semibold",
+                eAtivo ? "font-bold text-[#16191b]" : "text-parchment/85"
               )}
             >
               {eAtivo && (

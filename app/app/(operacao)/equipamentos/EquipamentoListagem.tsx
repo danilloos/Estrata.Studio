@@ -35,10 +35,10 @@ export function EquipamentoListagem({ rows }: EquipamentoListagemProps) {
       <table className="w-full min-w-[560px] text-app-body" data-testid="equipamento-listagem-table">
         <thead className="bg-parchment/50 border-b border-subtle">
           <tr>
-            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide">Código</th>
-            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide">Descrição</th>
-            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide">Marca</th>
-            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide">Calibração</th>
+            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[13px]">Código</th>
+            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[13px]">Descrição</th>
+            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[13px]">Marca</th>
+            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[13px]">Calibração</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-subtle">

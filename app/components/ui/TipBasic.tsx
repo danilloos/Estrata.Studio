@@ -79,7 +79,7 @@ className={clsx(
 "inline-flex items-center justify-center flex-none select-none",
 "w-3.5 h-3.5 rounded-full",
 "bg-lichen text-parchment",
-"font-semibold text-[9px] leading-none"
+"font-semibold text-[12px] leading-none"
 )}
 >
 ?

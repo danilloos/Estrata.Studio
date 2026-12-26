@@ -2,73 +2,70 @@
 
 > Fonte dos valores: `app/app/globals.css` (variáveis e bloco `@theme`). Escopo: só tema claro, celular nas telas de campo, movimento sóbrio. Este arquivo é o resumo operacional para conferência de telas.
 
-## Princípios
+## Personalidade
 
-- Ferramenta de engenharia para 8 h de uso: sóbria, técnica, legível; o dado é o protagonista, não a decoração.
-- Marca VDC (Forest Ink + parchment + ciano técnico) com forma Lattice: cantos arredondados, sombra leve, botão pílula.
-- O cliente (tenant) aparece só no acento: navegação ativa, foco, links, seleção. Nunca em dado, status ou CTA.
-- Conformidade é lida de relance: status com cor **e** ícone, valores técnicos em fonte mono com numerais tabulares.
-- Sem ruído: sem gradiente fora do login, sem padrão de fundo, sem ilustração genérica.
+A direção chama-se **Testemunho**. O sistema prova o que está dentro do pavimento; a tela se parece com a gaveta de testemunhos e com a folha de laboratório, não com um painel genérico.
+
+- **O preenchimento diz a situação.** Um quadro de 12px acompanha a palavra: tracejado = previsto, contorno = sem registro, hachura = em andamento, cheio = provado, hachura vermelha = reprovado. Lê-se em preto e branco e por quem não distingue cores.
+- **Cada cor tem o trabalho que tem na estrada.** Fundo cinza de concreto, texto e menu cor de asfalto. Azul da placa de quilômetro no que se aciona. Amarelo da faixa no item ativo do menu e em mais nada. Laranja de obra no que está em andamento, vermelho no que não pode seguir, verde no que foi aprovado. São tons próximos dos da sinalização, ajustados para tela; não são os oficiais.
+- **Letra de placa.** Overpass, desenhada para sinalização de estrada, em tudo.
+- **Linha, não enfeite.** Uma linha fina separa as partes. Sem sombra, sem fundo pastel, sem cartão dentro de cartão, sem rótulo acima do título, sem maiúsculas em rótulo.
+- **O dado é o protagonista.** Ferramenta para 8 h de uso: sóbria, técnica, legível.
+- **Igual para todo cliente.** O cliente aparece pelo nome e pelo logotipo, nunca pela cor.
 
 ## Cores
 
-Tokens em `app/app/globals.css` (canais RGB e bloco `@theme`). Nenhuma cor fora desta lista.
+Tokens em `app/app/globals.css` (canais RGB e bloco `@theme`). Os nomes dos tokens são os antigos, para não reescrever as telas; os valores são estes. Nenhuma cor fora desta lista.
 
 | Token | HEX | Uso |
 |---|---|---|
-| `--parchment` | `#f7f6f2` | Canvas de toda página. Nunca branco puro no corpo |
-| `--paper` | `#ffffff` | Card, tabela, grade, superfície elevada |
-| `--forest-ink` | `#001f1f` | Texto primário, drawer, CTA preenchido, borda estrutural, cabeçalho de tabela |
-| `--lichen` | `#5c7070` | Texto secundário |
-| `--stone` | `#667474` | Texto silencioso (AA 4,50:1 sobre parchment) |
-| `--mist` | `#889494` | Metadado, carimbo de tempo |
-| `--slate` | `#455252` | Borda escura |
-| `--meadow` | `#cdface` | Exclusivo do Category Pill Badge |
-| `--amber` | `#D7A84A` | Valor técnico sobre Forest Ink; dot/borda. Nunca texto sobre parchment |
-| `--saffron` | `#8d5c11` | Valor técnico sobre parchment (5,29:1) |
-| `--accent-300` / `--accent-500` | `#22B8B5` | Acento do tenant (padrão VDC): nav ativa, anel de foco |
-| `--accent-700` | `#0b6f6c` | Links e ação sobre parchment |
-| `--accent-50` / `--accent-900` | `#e6f7f7` / `#083f3d` | Fundo e texto do acento |
-| `--status-ok-*` | texto `#003d3d` · dot `#19B9B4` | Conforme / válido / liberado (ícone check) |
-| `--status-warn-*` | texto `#8d5c11` · dot `#D7A84A` | Atenção / pendente (ícone triângulo) |
-| `--status-block-*` | texto `#8E2A24` · dot `#B3352E` | Bloqueado / não conforme (ícone octógono) |
-| `--status-draft-*` | texto `#455252` · dot `#889494` · bg `#eceae4` | Rascunho / neutro (ícone círculo) |
-| `--section-overview` | `#e4f7f9` | Pastel Visão geral (só em card contido) |
-| `--section-chain` | `#f8fbe7` | Pastel Cadeia produtiva |
-| `--section-lab` | `#e1e1fa` | Pastel Controle tecnológico |
-| `--section-registry` | `#fcf2fe` | Pastel Cadastros |
-| `--support-buttercream` | `#fff3c2` | Faixa de contexto do admin |
+| `--parchment` | `#e9eceb` | Concreto: fundo de toda página |
+| `--paper` | `#ffffff` | Cartão, tabela, grade |
+| `--forest-ink` | `#262b2f` | Asfalto: texto e menu (12,0:1 sobre o concreto) |
+| `--lichen` | `#535b61` | Texto secundário (5,8:1) |
+| `--stone` | `#5b6369` | Texto silencioso (5,1:1) |
+| `--mist` | `#5f686e` | Metadado, carimbo de tempo |
+| `--linha` | `#c3c9cb` | Linha que separa. Borda de campo é mais escura: `#7f888d` (3,6:1) |
+| `--cabecalho` | `#d8dddd` | Cabeçalho de tabela, texto em asfalto (10,4:1) |
+| `--menu-apoio` | `#b9c0c4` | Texto secundário no menu escuro (7,8:1) |
+| `--accent-500` / `--accent-700` | `#0b4f86` | Azul da placa de km: botão, link, foco, borda do escolhido (7,1:1) |
+| `--accent-900` | `#083a63` | Botão sob o ponteiro |
+| `--accent-50` | `#e0eaf3` | Fundo do que está escolhido ou sob o ponteiro |
+| `--accent-300` | `#f2c230` | Amarelo da faixa: só o item ativo e o contador do menu, com texto `#16191b` (10,5:1) |
+| `--saffron` | `#7d500c` | Valor técnico sobre concreto (5,8:1) |
+| `--status-ok-*` | texto `#14502f` · sinal `#1c6b43` | Provado, conforme, liberado |
+| `--status-warn-*` | texto `#8a3c06` · sinal `#a84a08` | Em andamento, pendente, atenção |
+| `--status-block-*` | texto `#8e2a24` · sinal `#a32d26` | Reprovado, não conforme, bloqueado |
+| `--status-draft-*` | texto `#4a5257` · sinal `#5f686e` | Rascunho, previsto |
 
-Gráficos: Deep Teal `#003d3d`, Olive `#515c0b`, Plum `#7a2251`, Saffron `#a36a14`, Iris `#652ea3`, Deep Forest `#2a4e1c`, Ciano `#22B8B5`, Lichen `#5c7070`. Acento do tenant nunca é cor de dado. Status é fixo, nunca sobrescrito pelo tenant.
+Os fundos `--status-*-bg` são para aviso com frase (o que aconteceu e o que fazer), nunca para a etiqueta de situação.
+
+Gráficos: Teal `#003d3d`, Olive `#515c0b`, Plum `#7a2251`, Âmbar `#a36a14`, Iris `#652ea3`, Forest `#2a4e1c`, Ciano `#22B8B5`. Para SVG e PDF use `app/lib/theme/chart-colors.ts`.
 
 ## Marca
 
-- Ícone "Strata Section": 4 barras horizontais empilhadas e alinhadas à esquerda, cada uma mais curta e mais fina que a de cima (80 / 61,5 / 44,3 / 29,5 de largura; 22 / 15,7 / 12,6 / 9,4 de altura; vão 6,2; ponta direita redonda; quadro 100 × 100). Marca desenhada pelo titular. Wordmark: `Estrata` + ponto ciano + `Studio` em Space Grotesk 500; endosso `by vdc.studio` ao lado. Fonte do desenho: `app/components/brand/BrandMark.tsx`; nome em `app/lib/brand.ts`.
-- Variante por fundo (contraste não textual ≥ 3:1): sobre parchment/branco, barra de cima em açafrão `#8d5c11` (5,3:1) e as outras em Forest Ink (16:1); sobre Forest Ink (menu lateral, ícones do app), barra de cima no ouro da marca `#C5973A` (6,5:1) e as outras em parchment (16:1); uma cor só (`currentColor`) para impressão em P&B.
-- Ouro da marca `#C5973A`: exceção única à paleta, só no ícone e só sobre fundo escuro (constante `BRAND_GOLD`). Sobre parchment ele mede 2,5:1 e não pode ser usado; texto nunca usa ouro.
+- Ícone "Strata Section": 4 barras horizontais empilhadas e alinhadas à esquerda, cada uma mais curta e mais fina que a de cima (80 / 61,5 / 44,3 / 29,5 de largura; 22 / 15,7 / 12,6 / 9,4 de altura; vão 6,2; ponta direita redonda; quadro 100 × 100). Marca desenhada pelo titular; o desenho não muda nesta versão. Nome: `Estrata` + ponto ciano + `Studio` em Overpass 700, sempre inteiro; endosso `by vdc.studio` ao lado. Fonte do desenho: `app/components/brand/BrandMark.tsx`; nome em `app/lib/brand.ts`.
+- Variante por fundo (contraste não textual ≥ 3:1): sobre concreto ou branco, barra de cima em açafrão `#8d5c11` e as outras em asfalto; sobre asfalto (menu lateral, ícones do app), barra de cima no ouro da marca `#C5973A` e as outras em concreto; uma cor só (`currentColor`) para impressão em P&B.
+- Ouro da marca `#C5973A`: exceção única à paleta, só no ícone e só sobre fundo escuro (constante `BRAND_GOLD`). Sobre fundo claro não tem contraste e não pode ser usado; texto nunca usa ouro.
 - Forma curta em espaço apertado: o ícone sozinho (`BrandIcon`). O texto `E.S` (`BrandWordmark short`) só existe na vitrine `/dev/swatch`.
 - Loader de marca: as 4 barras pulsam de cima para baixo (opacidade); `prefers-reduced-motion` desliga.
 - Ícones PNG (favicon, apple-touch, 192, 512, maskable 512) e o lockup do e-mail saem de `app/scripts/gen-brand-icons.mjs`, mesma geometria. O maskable usa a marca em 56% da largura (zona segura). E-mail usa o PNG `public/brand/pavicycle-studio-lockup.png` (cliente de e-mail não renderiza SVG; o nome do arquivo antigo fica porque o código do e-mail o referencia).
 
-## Tipografia
+## Letra
 
-- **Space Grotesk 500** (`font-display`): marca, H1–H2, número de KPI.
-- **Inter 400/500/600** (`font-sans`): UI, corpo, rótulos, botões, tabela.
-- **IBM Plex Mono 400/500** (`font-mono`): todo dado técnico — teor, massa, km, IDs, códigos de norma, fórmulas, eyebrows.
-- Fontes self-hosted em `/public/fonts`, `font-display: swap`.
+- **Overpass** (variável, um arquivo em `app/public/fonts`): `font-display`, `font-sans` e `font-mono` apontam para ela. `font-mono` só liga os algarismos de largura fixa.
+- Pesos: 400 texto, 600 rótulo e situação, 700 título, botão e cabeçalho de tabela.
+- Escala das telas: `app-h1` 28px · `app-h2` 20px · `app-card` 16px · `app-body` 14px · `app-label` 13px · `app-cell` 13px. Nada abaixo de 12px.
+- Escala maior (login, página pública, vazio grande): `mkt-display`, `mkt-heading`, `mkt-sub`, `mkt-body`.
+- Sem maiúsculas em rótulo e sem espaço extra entre letras. Maiúscula fica só em campo de código e UF.
+- Algarismos de largura fixa (`tnum`) em tabela, indicador e grade.
 
-Escala de aplicação (telas operacionais): `app-h1` 26px · `app-h2` 20px · `app-card` 16px · `app-body` 14px · `app-label` 12px · `app-eyebrow` 11px mono uppercase +0.88px · `app-cell` 13px mono.
-Escala de marketing (login, público, vazio grande): `mkt-display` 72px · `mkt-heading` 47px · `mkt-sub` 19px · `mkt-body` 16px · `mkt-caption` 11px.
-Numerais tabulares (`tnum`) obrigatórios em tabela, KPI e grade.
+## Forma
 
-## Espaçamento e forma
-
-- Raios: `sm` 7px · `input` 12px · `card` 14px · `badge` 22px · `pill` 29px (botão). Nenhum canto vivo em elemento interativo.
-- Elevação: `shadow-lattice` em card, painel, popover e menu (o anel de 1px substitui a borda). `shadow-modal` em overlay.
-- Exceção: tabela, grade e carta de controle usam borda real de 1px (`border-data`), porque ali a linha é informação.
-- Foco: anel do acento, 2px, offset 2px, visível sobre parchment, pastel e Forest Ink.
-- State layers: hover 4%, press 8%.
-- Ritmo de tela: gaps de 20–36px nas telas operacionais.
+- Cantos de 4px em tudo. Redondo inteiro só em foto de pessoa, contador e controle deslizante.
+- Cartão (`elev-lattice`) = fundo branco e linha de 1px. Sombra só no que flutua (`shadow-modal`).
+- Foco: contorno azul de 3px, visível sobre concreto, branco e asfalto.
+- Espaço entre blocos: 20 a 36px.
 
 ## Componentes
 
@@ -76,14 +73,14 @@ Reusar antes de criar (`app/components/ui/`):
 
 | Componente | Quando usar |
 |---|---|
-| `StatusBadge` | Todo status (conforme/atenção/bloqueado/rascunho), sempre com ícone |
-| `DataTable` + `Pagination` | Listagens. No celular a tabela rola de lado: a área é uma região com foco e nome (`ariaLabel`) e mostra uma sombra na borda enquanto há mais colunas, sem animação. Não refaça esse sinal em cada tela |
+| `StatusBadge` | Toda situação: amostra + palavra, sem fundo. Não recrie etiqueta colorida |
+| `DataTable` + `Pagination` | Listagens: cabeçalho cinza, linha de 46px, sem listras. No celular a tabela rola de lado: a área é uma região com foco e nome (`ariaLabel`) e mostra uma sombra na borda enquanto há mais colunas, sem animação. Não refaça esse sinal em cada tela |
 | `FormPanel` / `CadastroFlutuante` | Cadastro flutuante sobre a listagem (nunca accordion inline) |
 | `Modal` / `Dialog` | Confirmação e diálogo |
 | `KpiCard` | Indicadores do painel |
 | `EmptyState` / `ErrorState` / `PageLoading` / `Skeleton` | Estados vazio, erro e carregando |
 | `CalcPopover` / `InfoPopover` / `TipBasic` | Fórmula e ajuda contextual |
-| `Tabs` / `SegmentedControl` | Abas e alternância |
+| `Tabs` / `SegmentedControl` | Abas (traço de 3px em asfalto) e alternância |
 | `Dropzone` | Upload de arquivo |
 | `QrCode` / `QrScanner` | Ticket e leitura de QR em campo |
 | `CommandPalette` | Busca global (Ctrl+K) |
@@ -91,12 +88,14 @@ Reusar antes de criar (`app/components/ui/`):
 | `useMenuTeclado` (`app/lib/hooks/useMenuTeclado.ts`) | Teclado dos menus abertos por botão (seletor da obra e do cliente): foco no primeiro item ao abrir, Esc fecha e devolve o foco ao botão, setas, Home e End percorrem os `role="menuitem"` habilitados |
 | `inputCls` | Classe padrão de campo |
 
-Botões: par preenchido (Forest Ink, texto parchment) + contornado (borda 1.5px Forest Ink), raio pílula. CTA primário é sempre Forest Ink, nunca o acento do tenant.
+Botões: `btn btn-fill` (azul, texto branco) para a ação principal e `btn btn-outline` (contorno azul) para a outra; 42px de altura, `btn-sm` 36px. Nunca em forma de pílula nem na cor do cliente.
+
+Sinais pequenos (seta, conferido, alerta) vêm de `app/components/icons/sinais.tsx`, nunca de caractere solto (▲ ✓ ›).
 
 ## Padrões de tela
 
-- Shell: drawer Forest Ink 260px ↔ rail 60px, 4 seções (Visão geral, Cadeia produtiva, Controle tecnológico, Cadastros), conteúdo em parchment.
-- Card de cabeçalho da tela no pastel da seção; título `app-h1` + eyebrow mono.
+- Menu lateral em asfalto, conteúdo sobre concreto.
+- A tela começa pelo título (`app-h1`). Sem nome do grupo do menu acima dele.
 - Toda tela que busca dado tem carregando (`loading.tsx` com `PageLoading`), vazio (`EmptyState`, dizendo por quê e o que fazer) e erro (`ErrorState`, com o que fazer).
 - Cadastro abre flutuante por cima da listagem.
 - Mapa de escolha de obra (`app/components/obras/mapa_camadas.ts`, `app/lib/domain/obra/hierarquia.ts`, `estilo_linha.ts`): nos níveis de zona e TH só linhas coloridas de 6px (`niveis-linha`), uma cor por grupo em `PALETA_GRUPOS`, na mesma ordem da lista; as outras zonas esmaecem a 30%. No nível de TH, a linha do TH vira base cinza de 10px a 25% e as obras ganham desenho por tipo. Alvo de toque da linha: 24px, e 44px em tela de toque.
@@ -133,12 +132,10 @@ Ordem de baixo para cima: cabeçalhos fixos (z 10–50), cadastro flutuante `For
 
 - Celular: sim nas telas de campo; telas de laboratório e admin são desktop-first (≥ 1280px) mas não podem quebrar no celular.
 - Produto: app/painel (não site de marketing), exceto login e páginas públicas (`/c/<código>`).
-- Tema: só claro. Tokens `data-theme="dark"` existem em `globals.css`, mas o escuro não é desenhado nem validado.
+- Tema: só claro. 
 - Movimento: sóbrio.
-- Eyebrow/tag em IBM Plex Mono 11px uppercase (`app-eyebrow`, `mkt-caption`): exceção à regra de texto ≥ 12px, confirmada pelo dono. Texto de 9–10,5px e corpo de 11–11,5px continuam como problema.
-- Gradiente halo — só atrás do card de login e no loader de marca.
-- Meadow `#cdface` — só no Category Pill Badge.
-- Verde fica livre para o acento do tenant; conforme é ciano-petróleo, nunca verde.
+- Conforme é azul-petróleo, nunca verde.
+- PDF, e-mail e etiqueta já usam estas cores; o desenho deles ainda é o anterior.
 
 ## Não fazer
 
@@ -147,11 +144,11 @@ Ordem de baixo para cima: cabeçalhos fixos (z 10–50), cadastro flutuante `For
 - `div` clicável no lugar de `button` ou `a`.
 - `transition-all`.
 - Bloquear colar em campo.
-- Branco puro (`#ffffff`) como fundo de página.
-- Preto puro como texto; o texto é Forest Ink.
-- Âmbar `#D7A84A` como texto sobre parchment (2,3:1).
-- Acento do tenant em dado, status ou botão primário.
-- Status só por cor, sem ícone ou texto.
-- Pastel em seção de largura total, linha de tabela, célula de grade ou botão.
+- Branco puro como fundo de página; preto puro como texto.
+- Cor do cliente fora do menu.
+- Situação só por cor, sem amostra e palavra.
+- Etiqueta com fundo colorido, cartão dentro de cartão, listras em tabela.
+- Rótulo acima do título, maiúsculas em rótulo, texto abaixo de 12px.
+- Faixa colorida na lateral de cartão ou aviso.
 - Cor hex escrita no componente fora dos tokens.
 - Campo com fonte < 16px nas telas de celular (o iPhone dá zoom).

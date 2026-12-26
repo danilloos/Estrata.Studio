@@ -1,5 +1,6 @@
 "use client";
 
+import { AlertaIcon } from "@/components/icons/sinais";
 import { useState } from "react";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
@@ -115,9 +116,7 @@ export function ConfirmDialog({
           data-confirm-dialog
         >
           <div className="flex items-start gap-2.5 mb-2">
-            <span aria-hidden className="text-status-block-text mt-0.5">
-              ⬡
-            </span>
+            <AlertaIcon className="mt-0.5 flex-none text-status-block-text" />
             <RadixDialog.Title className="font-display text-app-card text-forest-ink">
               {titulo}
             </RadixDialog.Title>

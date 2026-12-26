@@ -44,8 +44,8 @@ export function TicketCarga({ ticket: t, url }: TicketCargaProps) {
   return (
     <article className="max-w-sm mx-auto bg-paper border border-subtle rounded-lg p-5 space-y-4" data-testid="ticket-carga">
       <header className="text-center space-y-1">
-        <p className="text-app-label uppercase tracking-wide text-lichen">Carga</p>
-        <p className="font-mono font-bold text-forest-ink text-4xl tracking-wider" data-testid="ticket-codigo">{t.codigo}</p>
+        <p className="text-app-label text-lichen">Carga</p>
+        <p className="font-mono font-bold text-forest-ink text-4xl" data-testid="ticket-codigo">{t.codigo}</p>
         <p
           className={clsx(
             "inline-block px-3 py-1 rounded-full text-app-label font-semibold",

@@ -27,20 +27,6 @@ function StatusChip({ status }: { status: TenantRow["status"] }) {
 const COLS: DataTableColumn<TenantRow>[] = [
   { key: "nome", header: "Concessão", accessor: (t) => t.nome },
   { key: "slug", header: "Slug", accessor: (t) => t.slug },
-  {
-    key: "cor_acento",
-    header: "Acento",
-    render: (t) => (
-      <span className="inline-flex items-center gap-2">
-        <span
-          className="inline-block w-4 h-4 rounded-sm data-border"
-          style={{ background: t.cor_acento }}
-          aria-hidden
-        />
-        <span className="font-mono text-app-cell tnum">{t.cor_acento}</span>
-      </span>
-    ),
-  },
   { key: "usuarios", header: "Usuários", align: "right", accessor: (t) => t.usuarios },
   { key: "projetos", header: "Projetos", align: "right", accessor: (t) => t.projetos },
   { key: "status", header: "Status", render: (t) => <StatusChip status={t.status} /> },

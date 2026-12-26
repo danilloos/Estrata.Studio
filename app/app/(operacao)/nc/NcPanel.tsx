@@ -42,7 +42,7 @@ export type NcCampos = Pick<
 };
 type Campos = NcCampos;
 
-const labelCls = "block text-app-label font-semibold text-lichen uppercase tracking-wide";
+const labelCls = "block text-app-label font-semibold text-lichen";
 
 function camposDe(nc: NcCard): Campos {
   return {

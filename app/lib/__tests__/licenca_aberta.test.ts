@@ -40,9 +40,7 @@ describe("licença de código aberto", () => {
   });
 
   it.each([
-    ["public/fonts", "IBMPlexMono"],
-    ["public/fonts", "Inter"],
-    ["public/fonts", "SpaceGrotesk"],
+    ["public/fonts", "Overpass"],
     ["scripts/assets", "SpaceGrotesk"],
   ])("%s tem o texto da OFL para %s", (pasta, familia) => {
     const dir = join(APP, pasta);

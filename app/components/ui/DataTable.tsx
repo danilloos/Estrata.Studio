@@ -1,5 +1,6 @@
 "use client";
 
+import { SetaIcon } from "@/components/icons/sinais";
 import { type ReactNode, type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { EmptyState } from "./EmptyState";
@@ -10,8 +11,8 @@ import { EmptyState } from "./EmptyState";
  * (NF-e listagem), §6 (Usinagem), §11 (Ensaios), §13 (Admin).
  *
  * Tabela com linhas clicáveis (botão inteiro): hover `#F8FBF6`
- * (bg-hover-row), coluna de seta `›` à direita quando `onRowClick`
- * está presente. Header uppercase 11px cinza-medium. Bordas sutis
+ * (bg-hover-row), coluna de seta à direita quando `onRowClick`
+ * está presente. Cabeçalho 13,5px em negrito sobre cinza. Bordas sutis
  * entre linhas.
  *
  * Genérico sobre `Row` (cada chamador tipa com seu modelo). Cell
@@ -29,7 +30,7 @@ export interface DataTableColumn<Row> {
 /** Chave única da coluna (usada em React key). */
 key: string;
 /**
-* Header visível (uppercase 11px). Aceita `ReactNode` para permitir
+* Header visível (13,5px). Aceita `ReactNode` para permitir
 * `TipBasic`/ícones inline (ex.: coluna "%RAP" com tooltip explicativo
 * na listagem de Usinagem T-15). Strings continuam funcionando.
 */
@@ -49,7 +50,7 @@ columns: DataTableColumn<Row>[];
 rows: Row[];
 /** Função estável que retorna a chave única de cada row (React key). */
 rowKey: (row: Row) => string;
-/** Se presente, linhas viram botão clicável + coluna de seta `›`. */
+/** Se presente, linhas viram botão clicável + coluna de seta. */
 onRowClick?: (row: Row) => void;
 /** Mensagem quando rows.length === 0. */
 emptyMessage?: string;
@@ -136,8 +137,7 @@ className="overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset
 >
 <table className="w-full min-w-[560px] border-collapse">
 <thead>
-{/* DS §Listagem densa: "cabeçalho Forest Ink, texto parchment". */}
-<tr className="bg-forest-ink">
+<tr className="bg-cabecalho">
 {columns.map((col) => (
 <th
 key={col.key}
@@ -145,7 +145,7 @@ scope="col"
 style={col.width ? { width: col.width } : undefined}
 className={clsx(
 "px-4 py-2.5",
-"text-app-label uppercase text-parchment tracking-[0.06em] font-semibold",
+"text-[13.5px] text-forest-ink font-bold",
 col.align === "right" && "text-right",
 col.align === "center" && "text-center",
 col.align !== "right" && col.align !== "center" && "text-left"
@@ -175,7 +175,7 @@ data-empty
 </td>
 </tr>
 ) : (
-rows.map((row, i) => (
+rows.map((row) => (
 <tr
 key={rowKey(row)}
 onClick={clickable ? () => onRowClick?.(row) : undefined}
@@ -187,8 +187,6 @@ role={clickable ? "button" : undefined}
 className={clsx(
 "border-b border-subtle last:border-b-0",
 "transition-colors duration-100",
-// DS §Listagem densa: zebra sutil rgba(0,31,31,.02).
-i % 2 === 1 && "bg-[rgba(0,31,31,0.02)]",
 clickable &&
 "hover:bg-hover-row cursor-pointer focus:outline-hidden focus:bg-hover-row"
 )}
@@ -198,7 +196,7 @@ data-row-key={rowKey(row)}
 <td
 key={col.key}
 className={clsx(
-"px-4 py-3 text-app-body text-forest-ink tnum",
+"h-[46px] px-4 py-2.5 text-app-body text-forest-ink tnum",
 col.align === "right" && "text-right",
 col.align === "center" && "text-center"
 )}
@@ -212,10 +210,10 @@ col.align === "center" && "text-center"
 ))}
 {clickable && (
 <td
-className="px-2 text-right text-lichen text-lg select-none"
+className="px-2 text-lichen"
 aria-hidden="true"
 >
-›
+<SetaIcon className="ml-auto" />
 </td>
 )}
 </tr>

@@ -3,7 +3,6 @@ import { listAccessibleObras, podeEscrever, type ObraSummary } from "@/lib/auth"
 import { createServerClient } from "@/lib/supabase-server";
 import { countTarefasAtivasUsuario } from "@/lib/tarefa/queries";
 import { contarPendentesDoMenu } from "@/lib/descarga/pendentes_menu";
-import { accentCssVars } from "@/lib/theme/accent";
 import { getPlatformContexto, listClientesAtivos, tocarAssuncaoAtual } from "@/lib/platform/queries";
 import { usuarioAceitouVigente } from "@/lib/lgpd/aceite";
 import { faixaKmTexto, kmTexto } from "@/lib/domain/obra/rotulo";
@@ -33,7 +32,6 @@ export interface ContextoShell {
   obraAcessivel: boolean;
   /** Cliente (tenant) efetivo: entra na chave do rascunho do aparelho. */
   clienteId: string | null;
-  accentVars: Record<string, string>;
   sidebar: SidebarContext;
   /** `trecho` (T-281 G): o `Topbar` precisa repassá-lo ao `ContextSwitcher` (`trecho={context.trecho}`). */
   topbar: TopbarContext & { trecho?: TrechoSwitcher };
@@ -60,9 +58,7 @@ export async function montarContextoShell(user: UsuarioShell, obraId: string | n
     // Obras acessíveis agrupadas por concessão (projeto) — fonte única é a
     // mesma do login (listAccessibleObras, RLS resolve).
     listAccessibleObras(),
-    // T-85: acento visual do tenant (`cor_acento`) vem na mesma leitura do cliente; resolvido aqui (server) para o
-    // HTML já sair pintado — ver Shell.accentVars. Falha ou cor inválida: `accentCssVars` cai no padrão.
-    supabase.from("tenant").select("id, nome, logo_url, cor_acento").maybeSingle(),
+    supabase.from("tenant").select("id, nome, logo_url").maybeSingle(),
     supabase.from("app_user").select("nome, is_tenant_admin").eq("id", user.id).maybeSingle(),
     // T-209: a linha app_user do Master Admin some enquanto ele assume outro cliente.
     getPlatformContexto(),
@@ -80,7 +76,6 @@ export async function montarContextoShell(user: UsuarioShell, obraId: string | n
     lerFaixas(supabase),
   ]);
   const precisaAceitar = !aceitou && !pc?.isPlatformAdmin;
-  const accentVars = accentCssVars((tenantRow.data?.cor_acento as string | null | undefined) ?? null);
 
   // Role do usuário na concessão ativa (membership vive no projeto). A concessão ativa é a
   // do projeto da obra ativa — sai das obras já lidas, sem esperar o km.
@@ -157,7 +152,6 @@ export async function montarContextoShell(user: UsuarioShell, obraId: string | n
     escreve,
     obraAcessivel: obraAtiva !== undefined,
     clienteId: (tenantRow.data?.id as string | undefined) ?? null,
-    accentVars,
     sidebar: { tarefasCount, aplicacoesPendentes, papel: papelMenu, ...acessoAdmin },
     topbar: {
       concessoes,

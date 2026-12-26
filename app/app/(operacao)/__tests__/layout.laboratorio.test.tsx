@@ -25,7 +25,7 @@ vi.mock("@/lib/auth", () => ({
 }));
 vi.mock("@/lib/admin/schema", () => ({ PAPEL_LABORATORIO: "laboratorio" }));
 vi.mock("@/lib/shell/contexto", () => ({
-  montarContextoShell: async () => ({ accentVars: {}, sidebar: null, topbar: null, precisaAceitar: false, escreve: false, clienteId: null }),
+  montarContextoShell: async () => ({ sidebar: null, topbar: null, precisaAceitar: false, escreve: false, clienteId: null }),
 }));
 vi.mock("@/lib/hooks/usePodeEscrever", () => ({
   PodeEscreverProvider: ({ podeEscrever, children }: { podeEscrever: boolean; children: React.ReactNode }) => (

@@ -41,6 +41,9 @@ const INK = "#001f1f";
 const PARCHMENT = "#f7f6f2";
 const SAFFRON = "#8d5c11";
 const CYAN = "#22B8B5";
+// Lockup do e-mail: fundo e tinta das telas. Os ícones do aplicativo mantêm INK/PARCHMENT até a troca do logotipo.
+const FUNDO_EMAIL = "#e9eceb";
+const TINTA_EMAIL = "#262b2f";
 
 function barPath(x, y, w, h) {
   const r = h / 2;
@@ -89,12 +92,12 @@ async function lockup(destino, { largura = 900, altura = 200, escuro = false } =
   const k = caixa / 100;
   const mx = 28;
   const my = (altura - caixa) / 2;
-  const fundo = escuro ? INK : PARCHMENT;
-  const tinta = escuro ? PARCHMENT : INK;
+  const fundo = escuro ? INK : FUNDO_EMAIL;
+  const tinta = escuro ? PARCHMENT : TINTA_EMAIL;
   const base =
     `<svg xmlns="http://www.w3.org/2000/svg" width="${largura}" height="${altura}" viewBox="0 0 ${largura} ${altura}">` +
     `<rect width="${largura}" height="${altura}" fill="${fundo}"/>` +
-    `<g transform="translate(${mx} ${my}) scale(${k})">${escuro ? marcaSvg(GOLD, PARCHMENT) : marcaSvg(SAFFRON, INK)}</g>` +
+    `<g transform="translate(${mx} ${my}) scale(${k})">${escuro ? marcaSvg(GOLD, PARCHMENT) : marcaSvg(SAFFRON, TINTA_EMAIL)}</g>` +
     `</svg>`;
   const texto = await sharp({
     text: {

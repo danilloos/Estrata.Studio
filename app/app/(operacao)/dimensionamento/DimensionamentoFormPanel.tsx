@@ -206,7 +206,7 @@ export function DimensionamentoFormPanel({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label htmlFor="numero_n" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+            <label htmlFor="numero_n" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               Número N *
             </label>
             <input
@@ -223,7 +223,7 @@ export function DimensionamentoFormPanel({
             )}
           </div>
           <div>
-            <label htmlFor="numero_referencia" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+            <label htmlFor="numero_referencia" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               Nº da prancha / projeto de referência *
             </label>
             <input
@@ -239,7 +239,7 @@ export function DimensionamentoFormPanel({
         </div>
 
         <div>
-          <label htmlFor="projetista_nome" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+          <label htmlFor="projetista_nome" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
             Projetista *
           </label>
           <input
@@ -267,7 +267,7 @@ export function DimensionamentoFormPanel({
           {fields.map((field, i) => (
             <div key={field.id} className="flex items-end gap-2" data-testid={`dimensionamento-camada-row-${i}`}>
               <div className="flex-1">
-                <label className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+                <label className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
                   Tipo
                 </label>
                 <select
@@ -289,7 +289,7 @@ export function DimensionamentoFormPanel({
                 </select>
               </div>
               <div className="w-40">
-                <label className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+                <label className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
                   Espessura (cm)
                 </label>
                 <input
@@ -326,7 +326,7 @@ export function DimensionamentoFormPanel({
       </fieldset>
 
       <div>
-        <label htmlFor="observacao" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+        <label htmlFor="observacao" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
           Observação
         </label>
         <textarea

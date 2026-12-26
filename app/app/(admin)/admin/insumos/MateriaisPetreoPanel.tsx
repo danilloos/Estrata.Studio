@@ -176,7 +176,6 @@ function MaterialPetreoFormPanel({
       data-testid="petreo-form-panel"
     >
       <div className="flex items-center gap-2.5">
-        <span className="pill-category">{registro ? "Editar" : "Cadastro"}</span>
         <span className="font-display text-app-card text-forest-ink">
           {registro ? registro.nome : "Novo material pétreo"}
         </span>

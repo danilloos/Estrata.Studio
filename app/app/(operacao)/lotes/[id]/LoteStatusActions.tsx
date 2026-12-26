@@ -259,7 +259,7 @@ function clsxButton(target: LoteStatus, pending: boolean): string {
       ? "bg-status-block-dot text-parchment hover:bg-status-block-text"
       : target === "liberado"
       ? "bg-status-ok-dot text-parchment hover:bg-status-ok-text"
-      : "bg-accent-500 text-parchment hover:bg-accent-700";
+      : "bg-accent-700 text-paper hover:bg-accent-900";
   return [
     "w-full sm:w-auto px-4 py-2 rounded font-sans font-semibold text-app-body",
     "transition-colors focus:outline-hidden focus:ring-2 focus:ring-offset-1 focus:ring-accent-500",

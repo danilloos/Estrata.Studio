@@ -41,10 +41,10 @@ export function ListaNiveis({ titulo, itens, onEscolher, vazio, onLimpar }: List
                 {i.cor && <span aria-hidden="true" className="inline-block h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: i.cor }} />}
                 <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
                   <span className="wrap-break-word text-[13.5px] font-semibold text-forest-ink">{i.titulo}</span>
-                  {i.descricao && <span className="wrap-break-word text-[11.5px] text-lichen">{i.descricao}</span>}
-                  <span className="text-[11.5px] text-lichen">{i.resumo}</span>
+                  {i.descricao && <span className="wrap-break-word text-[12px] text-lichen">{i.descricao}</span>}
+                  <span className="text-[12px] text-lichen">{i.resumo}</span>
                 </span>
-                {!i.desabilitado && <IconeUi nome="seta" className="shrink-0 text-accent-300" />}
+                {!i.desabilitado && <IconeUi nome="seta" className="shrink-0 text-accent-700" />}
               </button>
             </li>
           ))}

@@ -21,7 +21,7 @@ import type { NcActionState } from "./actions";
  * com algo digitado pergunta antes de apagar; salvar com sucesso apaga.
  */
 
-const labelCls = "block text-app-label font-semibold text-lichen uppercase tracking-wide";
+const labelCls = "block text-app-label font-semibold text-lichen";
 
 const VAZIO: Record<string, string> = { titulo: "", descricao: "", origem_nc: "inspecao_campo", referencia: "", prioridade: "alta", prazo: "" };
 
