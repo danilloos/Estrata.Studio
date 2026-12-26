@@ -535,6 +535,21 @@ export async function podeReceberRemessa(projetoId: string): Promise<boolean> {
 }
 
 /**
+ * Reserva de códigos de testemunho (0231): anular um código reservado e não usado. Gestor ou administrador da concessão.
+ * Reservar é `podeEscreverConcessao`. Espelha `pode_anular_codigo_testemunho`. Sem concessão ou com erro na RPC, nega.
+ */
+export async function podeAnularCodigoTestemunho(projetoId: string): Promise<boolean> {
+  if (!projetoId) return false;
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("pode_anular_codigo_testemunho", { p_projeto: projetoId });
+  if (error) {
+    logger.warn({ err: error }, "[auth.podeAnularCodigoTestemunho]");
+    return false;
+  }
+  return Boolean(data);
+}
+
+/**
  * Laboratório (0226): preencher ficha de ensaio na obra (criar e editar em rascunho, em coleta e em ensaio). Quem escreve
  * na obra ou o laboratório da concessão da obra. Espelha `pode_preencher_ficha`. Validar é `podeValidarFicha`.
  */
