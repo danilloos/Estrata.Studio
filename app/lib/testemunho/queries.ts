@@ -113,6 +113,26 @@ export async function listarSemUso(projetoId: string, agora: Date = new Date()):
   return { ok: true, linhas: (data ?? []) as ReservaLinha[] };
 }
 
+export type LeituraCodigosLivres = { ok: true; codigos: string[] } | { ok: false; error: string };
+
+/** Códigos reservados que ainda não foram usados nem anulados: a lista de escolha do cadastro do testemunho. */
+export async function listarCodigosLivres(projetoId: string): Promise<LeituraCodigosLivres> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase
+    .from(TABELA)
+    .select("codigo")
+    .eq("projeto_id", projetoId)
+    .is("sondagem_id", null)
+    .is("anulado_em", null)
+    .order("numero", { ascending: true })
+    .limit(LIMITE_LINHAS);
+  if (error) {
+    logger.warn({ err: error }, "[testemunho.listarCodigosLivres]");
+    return { ok: false, error: MSG_LEITURA };
+  }
+  return { ok: true, codigos: ((data ?? []) as { codigo: string }[]).map((l) => l.codigo) };
+}
+
 export interface CriterioImpressao {
   lote?: string;
   reserva?: string;

@@ -16,7 +16,8 @@ vi.mock("@/lib/sondagem/queries", () => ({
   updateSondagem: vi.fn(),
 }));
 
-import { conferirSondagemAction, excluirSondagemAction } from "../actions";
+import { createSondagem } from "@/lib/sondagem/queries";
+import { conferirSondagemAction, criarSondagemAction, excluirSondagemAction } from "../actions";
 
 beforeEach(() => {
   h.conferir.mockReset();
@@ -68,5 +69,24 @@ describe("excluirSondagemAction — justificativa no log", () => {
     const r = await excluirSondagemAction("s1", "motivo");
     expect(r).toEqual({ ok: false, error: "Sem permissão para esta operação." });
     expect(h.info).not.toHaveBeenCalled();
+  });
+});
+
+describe("criarSondagemAction — testemunho", () => {
+  const entrada = (codigo: string) => ({
+    tipo: "testemunho", codigo, prof_final_m: "0,3", posicao: { modo: "latlng", lat: "-12", lng: "-41" },
+  });
+
+  it("sem código: aceita e devolve o código que o banco gerou (não o digitado)", async () => {
+    vi.mocked(createSondagem).mockResolvedValue({ id: "s1", codigo: "CP-0042", avisos: [] });
+    const r = await criarSondagemAction(entrada(""));
+    expect(r).toMatchObject({ ok: true, id: "s1", codigo: "CP-0042" });
+    expect(vi.mocked(createSondagem).mock.calls[0][1].codigo).toBeUndefined();
+  });
+
+  it("outro tipo sem código continua recusado, por campo", async () => {
+    const r = await criarSondagemAction({ ...entrada(""), tipo: "spt" });
+    expect(r.ok).toBe(false);
+    expect(r.fieldErrors).toHaveProperty("codigo");
   });
 });

@@ -1105,3 +1105,106 @@ describe("listSondagens — filtros (§7)", () => {
     expect(h.filtros.filter((f) => f.col === "data_inicio" || f.col === "executora")).toEqual([]);
   });
 });
+
+describe("testemunho — código reservado ou gerado e local no pavimento", () => {
+  const form = (extra: Record<string, unknown> = {}) => {
+    const r = SONDAGEM_FORM_SCHEMA.safeParse({
+      tipo: "testemunho", prof_final_m: "0,3",
+      posicao: { modo: "latlng", lat: "-12", lng: "-41" },
+      ...extra,
+    });
+    if (!r.success) throw new Error(JSON.stringify(r.error.issues));
+    return r.data;
+  };
+  const tenant = () => {
+    h.tabelas.app_user = { data: { tenant_id: "t1" }, error: null };
+  };
+  const insSondagem = () => h.inserts.find((i) => i.tabela === "sondagem")!.linhas as Record<string, unknown>;
+  const patchPai = () => h.updates.find((u) => u.tabela === "sondagem" && "tipo" in u.patch)!.patch;
+
+  it("sem código: não manda o campo (o banco gera) e devolve o código que o banco gravou", async () => {
+    tenant();
+    h.tabelas.sondagem = { data: { id: "s1", codigo: "CP-0012" }, error: null };
+    const r = await createSondagem("p1", form({ codigo: "" }));
+    expect(r).toMatchObject({ id: "s1", codigo: "CP-0012" });
+    expect("codigo" in insSondagem()).toBe(false);
+    expect(h.selects.find((s) => s.tabela === "sondagem")!.cols).toContain("codigo");
+  });
+
+  it("com código reservado: manda o código escolhido", async () => {
+    tenant();
+    h.tabelas.sondagem = { data: { id: "s1", codigo: "CP-0007" }, error: null };
+    const r = await createSondagem("p1", form({ codigo: "CP-0007" }));
+    expect(insSondagem().codigo).toBe("CP-0007");
+    expect(r.codigo).toBe("CP-0007");
+  });
+
+  it("código já usado: a regra do banco chega à tela com a frase do banco", async () => {
+    tenant();
+    const msg = "Este código de testemunho já está em uso por outro furo.";
+    h.tabelas.sondagem = { data: null, error: { message: msg, code: "23514" } };
+    const r = await createSondagem("p1", form({ codigo: "CP-0007" }));
+    expect(r.error).toBe(msg);
+  });
+
+  it("local no pavimento informado vai no insert", async () => {
+    tenant();
+    h.tabelas.sondagem = { data: { id: "s1", codigo: "CP-0001" }, error: null };
+    await createSondagem(
+      "p1",
+      form({ pav_pista: "principal", pav_tipo_pista: "dupla", pav_faixa: "faixa_1", pav_sentido: "crescente" })
+    );
+    expect(insSondagem()).toMatchObject({
+      pav_pista: "principal", pav_tipo_pista: "dupla", pav_faixa: "faixa_1", pav_sentido: "crescente",
+    });
+  });
+
+  it("editar furo que já tem local e janela sem enviar esses campos NÃO os apaga", async () => {
+    h.tabelas.sondagem = {
+      data: { id: "s1", projeto_id: "p1", status: "rascunho", tipo: "pavimento", pav_faixa: "faixa_1", janela_comprimento_cm: 50 },
+      error: null,
+    };
+    const r = await updateSondagem("s1", form({ tipo: "pavimento", codigo: "PV-1" }));
+    expect(r.ok).toBe(true);
+    const p = patchPai();
+    for (const k of ["pav_pista", "pav_tipo_pista", "pav_faixa", "pav_sentido", "janela_comprimento_cm", "janela_largura_cm", "janela_defeitos"]) {
+      expect(k in p).toBe(false);
+    }
+  });
+
+  describe("corrigir a profundidade de camadas já gravadas", () => {
+    const pai = { data: { tenant_id: "t1", projeto_id: "p1", prof_final_m: 0.3, id: "s1" }, error: null };
+    const atual = (id: string, de: string, ate: string) => ({ id, prof_de_m: de, prof_ate_m: ate, ensaios: "0", remessas: "1", sufixo: "A" });
+    const camada = (id: string, de: number, ate: number): CamadaForm => ({ id, prof_de_m: de, prof_ate_m: ate, descricao: "CBUQ", lente: false });
+
+    it("mantém o id (e a letra) mesmo com o intervalo mudado, sem apagar nem reinserir", async () => {
+      h.tabelas.sondagem = pai;
+      h.txSelect = [atual("c-1", "0.00", "0.10"), atual("c-2", "0.10", "0.30")];
+      const r = await salvarCamadas("s1", [camada("c-1", 0, 0.12), camada("c-2", 0.12, 0.3)]);
+      expect(r.ok).toBe(true);
+      expect(h.txCalls).not.toContain("delete");
+      expect(h.bulk).toHaveLength(0);
+      const ids = h.txSql.filter((q) => q.sql.startsWith("update")).flatMap((q) => q.values);
+      expect(ids).toEqual(expect.arrayContaining(["c-1", "c-2"]));
+    });
+
+    it("encolhe antes de esticar: a divisa que anda não deixa duas camadas sobrepostas no meio do caminho", async () => {
+      h.tabelas.sondagem = pai;
+      h.txSelect = [atual("c-1", "0.00", "0.10"), atual("c-2", "0.10", "0.30")];
+      await salvarCamadas("s1", [camada("c-1", 0, 0.12), camada("c-2", 0.12, 0.3)]);
+      // 1ª passada: c-2 encolhe para a parte comum (0,12–0,30), que não encosta em c-1 (0–0,10).
+      const [primeira, ...resto] = h.sets;
+      expect(primeira.cols).toEqual(["prof_de_m", "prof_ate_m"]);
+      expect(primeira.row).toMatchObject({ prof_de_m: 0.12, prof_ate_m: 0.3 });
+      // 2ª passada: grava a camada inteira com o intervalo novo.
+      expect(resto.map((s) => s.row.prof_ate_m)).toEqual([0.12, 0.3]);
+    });
+  });
+
+  it("editar testemunho não manda código vazio (a coluna é obrigatória)", async () => {
+    h.tabelas.sondagem = { data: { id: "s1", projeto_id: "p1", status: "rascunho", tipo: "testemunho", codigo: "CP-0001" }, error: null };
+    h.tabelas.testemunho_dado = { data: null, count: 0, error: null };
+    await updateSondagem("s1", form({ codigo: "" }));
+    expect("codigo" in patchPai()).toBe(false);
+  });
+});

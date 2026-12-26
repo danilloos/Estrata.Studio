@@ -7,17 +7,19 @@ import { ConfirmDialog } from "@/components/ui/Dialog";
 import { inputCls } from "@/components/ui/inputCls";
 import { usePodeEscrever } from "@/lib/hooks/usePodeEscrever";
 import { formatBytes, formatDate } from "@/lib/domain/format";
-import { ANEXO_MAX_BYTES, ANEXO_MAX_ROTULO, TIPOS_ANEXO, type SondagemAnexoRow, type TipoAnexo } from "@/lib/sondagem/schema";
+import { ANEXO_MAX_BYTES, ANEXO_MAX_ROTULO, TIPOS_ANEXO, type SondagemAnexoRow, type TipoAnexo, type TipoAnexoBanco } from "@/lib/sondagem/schema";
 import { anexarSondagemAction, excluirAnexoSondagemAction } from "@/app/(operacao)/sondagens/anexo_actions";
 
 /** Anexos do furo — SPECS §Sondagens §3.8. Tipo do arquivo é checado pelo conteúdo no servidor. */
 
-export const TIPO_ANEXO_ROTULO: Record<TipoAnexo, string> = {
+export const TIPO_ANEXO_ROTULO: Record<TipoAnexoBanco, string> = {
   boletim_pdf: "Boletim (PDF)",
   foto: "Foto",
   planilha: "Planilha",
   croqui: "Croqui",
   outro: "Outro",
+  foto_pista_testemunho: "Foto da pista",
+  foto_tapamento: "Foto do fechamento do furo",
 };
 
 const ACEITOS = ".pdf,.png,.jpg,.jpeg,.webp,.xlsx,application/pdf,image/png,image/jpeg,image/webp";

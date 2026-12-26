@@ -13,6 +13,7 @@ import { getActiveObraContext } from "@/lib/auth";
 import { listSondagens, listUnidades } from "@/lib/sondagem/queries";
 import { listPontosColetaParaMapa } from "@/lib/jazida/queries";
 import { lerMarcosParaParticao } from "@/lib/malha/queries";
+import { listarCodigosLivres } from "@/lib/testemunho/queries";
 import { TIPO_ROTULO, STATUS_ROTULO, ORIGEM_DADO_ROTULO } from "@/lib/sondagem/status";
 import { ORIGENS_DADO } from "@/lib/sondagem/schema";
 import { TIPOS_SONDAGEM } from "@/lib/domain/sondagem/nbr6484";
@@ -49,14 +50,17 @@ export default async function SondagensPage(props: { searchParams: Promise<Param
   const filtrando = Object.values(filtro).some((v) => v !== undefined);
   // Sem semear unidades aqui (ruling R12): o GET não escreve. O catálogo-padrão
   // nasce no primeiro cadastro (createSondagem) e a aba Camadas explica isso.
-  const [lista, acervo, unidades, pontos, marcos] = await Promise.all([
+  const [lista, acervo, unidades, pontos, marcos, livres] = await Promise.all([
     listSondagens(projetoId, filtro),
     // Furo de origem não depende do filtro da lista: candidatos = acervo todo.
     filtrando ? listSondagens(projetoId) : null,
     listUnidades(projetoId),
     listPontosColetaParaMapa(),
     lerMarcosParaParticao(projetoId),
+    listarCodigosLivres(projetoId),
   ]);
+  // Sem a lista, o cadastro do testemunho só oferece "Gerar código pelo sistema"; o resto da tela segue.
+  const codigosReservados = livres.ok ? livres.codigos : [];
   // Leitura que falhou é estado de erro, nunca "nenhuma sondagem" (lib/db/paginar.ts).
   const sondagens = lista.ok ? lista.sondagens : [];
   const origem = acervo ?? lista;
@@ -92,7 +96,7 @@ export default async function SondagensPage(props: { searchParams: Promise<Param
             Importar planilha
           </Link>
           </SoEscrita>
-          <SondagemFormPanel unidades={unidades} sondagens={opcoesOrigem} />
+          <SondagemFormPanel unidades={unidades} sondagens={opcoesOrigem} codigosReservados={codigosReservados} />
         </div>
       </header>
 
@@ -113,7 +117,7 @@ export default async function SondagensPage(props: { searchParams: Promise<Param
             descricao="Cada furo entra com posição (km da malha ou coordenada), camadas e ensaios. Com dois ou mais furos na mesma rodovia, o perfil geológico longitudinal se monta sozinho."
             acao={
               <>
-                <SondagemFormPanel unidades={unidades} sondagens={opcoesOrigem} ctaLabel="Cadastrar a primeira sondagem" />
+                <SondagemFormPanel unidades={unidades} sondagens={opcoesOrigem} codigosReservados={codigosReservados} ctaLabel="Cadastrar a primeira sondagem" />
                 <SoEscrita>
                 <Link href="/sondagens/importar" className="btn btn-outline btn-sm">
                   Importar planilha-modelo

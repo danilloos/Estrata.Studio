@@ -35,6 +35,7 @@ vi.mock("@/lib/supabase-server", () => ({
 import {
   anularCodigo,
   etiquetasParaImprimir,
+  listarCodigosLivres,
   listarReservas,
   listarSemUso,
   projetoDaReserva,
@@ -129,6 +130,20 @@ describe("leituras", () => {
     h.respostas.testemunho_codigo_reserva = { data: null, error: { code: "XX000", message: "x" } };
     expect((await listarReservas("p1")).ok).toBe(false);
     expect((await listarSemUso("p1")).ok).toBe(false);
+    expect((await listarCodigosLivres("p1")).ok).toBe(false);
+  });
+
+  it("listarCodigosLivres devolve só os códigos livres da concessão, sem usados nem anulados", async () => {
+    h.respostas.testemunho_codigo_reserva = { data: [{ codigo: "CP-0003" }, { codigo: "CP-0004" }], error: null };
+    const r = await listarCodigosLivres("p1");
+    expect(r).toEqual({ ok: true, codigos: ["CP-0003", "CP-0004"] });
+    expect(h.filtros).toEqual(
+      expect.arrayContaining([
+        { tabela: "testemunho_codigo_reserva", op: "eq", col: "projeto_id", val: "p1" },
+        { tabela: "testemunho_codigo_reserva", op: "is", col: "sondagem_id", val: null },
+        { tabela: "testemunho_codigo_reserva", op: "is", col: "anulado_em", val: null },
+      ]),
+    );
   });
 });
 

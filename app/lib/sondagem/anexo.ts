@@ -5,7 +5,14 @@ import { requireUser, autorizar, podeAdministrar } from "@/lib/auth";
 import { logger } from "@/lib/logger";
 import { detectarMimeArquivo, MIME_XLSX } from "@/lib/anexo/tipo";
 import { nomeSeguro } from "@/lib/domain/format";
-import { ANEXO_MAX_BYTES, ANEXO_MAX_ROTULO, type SondagemAnexoRow, type TipoAnexo } from "./schema";
+import {
+  ANEXO_MAX_BYTES,
+  ANEXO_MAX_ROTULO,
+  TIPOS_FOTO_TESTEMUNHO,
+  type SondagemAnexoRow,
+  type TipoAnexo,
+  type TipoAnexoBanco,
+} from "./schema";
 
 /**
  * Anexos da sondagem — SPECS-Pavicycle.studio.md §Sondagens §3.8.
@@ -24,6 +31,7 @@ const MIMES_ACEITOS = new Set(["application/pdf", "image/png", "image/jpeg", "im
 const ERRO_TIPO = "Tipo de arquivo não aceito. Envie PDF, imagem (PNG, JPEG, WEBP) ou planilha XLSX.";
 const ERRO_TAMANHO = `Arquivo acima de ${ANEXO_MAX_ROTULO}.`;
 const ERRO_BOLETIM_NAO_PDF = "O boletim precisa ser um arquivo PDF.";
+const ERRO_FOTO_NAO_IMAGEM = "A foto precisa ser uma imagem (PNG, JPEG ou WEBP).";
 const SEM_SONDAGEM = "Sondagem não encontrada ou sem permissão.";
 const SEM_SESSAO = "Não foi possível confirmar sua sessão. Atualize a página; se continuar, saia e entre novamente.";
 const SO_ADMIN_REMOVE = "Só o administrador pode remover anexos.";
@@ -50,10 +58,13 @@ export async function validarArquivoAnexo(
 export async function anexarArquivoSondagem(args: {
   sondagemId: string;
   file: File;
-  tipo?: TipoAnexo;
+  tipo?: TipoAnexoBanco;
 }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const valido = await validarArquivoAnexo(args.file);
   if (!valido.ok) return valido;
+  if ((TIPOS_FOTO_TESTEMUNHO as readonly string[]).includes(args.tipo ?? "") && !valido.mime.startsWith("image/")) {
+    return { ok: false, error: ERRO_FOTO_NAO_IMAGEM };
+  }
   // O PDF do boletim é o que libera a conferência: foto marcada como boletim não vale.
   if (args.tipo === "boletim_pdf" && valido.mime !== "application/pdf") return { ok: false, error: ERRO_BOLETIM_NAO_PDF };
 
@@ -119,7 +130,7 @@ export async function assinarAnexosSondagem(anexos: Record<string, unknown>[]): 
   for (const s of data ?? []) if (s.path && s.signedUrl) urlPorKey.set(s.path, s.signedUrl);
   return anexos.map((a) => ({
     id: a.id as string,
-    tipo: a.tipo as TipoAnexo,
+    tipo: a.tipo as TipoAnexoBanco,
     nome_arquivo: a.nome_arquivo as string,
     mime: a.mime as string,
     tamanho_bytes: Number(a.tamanho_bytes),

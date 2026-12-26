@@ -99,7 +99,7 @@ vi.mock("@/lib/supabase-server", () => ({
   }),
 }));
 
-import { anexarSondagemAction, excluirAnexoSondagemAction } from "@/app/(operacao)/sondagens/anexo_actions";
+import { anexarFotoTestemunhoAction, anexarSondagemAction, excluirAnexoSondagemAction } from "@/app/(operacao)/sondagens/anexo_actions";
 import { assinarAnexosSondagem, tipoPadraoPorMime } from "../anexo";
 import { nomeSeguro } from "@/lib/domain/format";
 import { ANEXO_MAX_BYTES } from "../schema";
@@ -245,6 +245,36 @@ describe("anexarSondagemAction", () => {
     const r = await anexarSondagemAction(SOND, form(pdf()));
     expect(r.ok).toBe(false);
     expect(h.removidos).toEqual([{ bucket: "sondagem-anexos", paths: [h.uploads[0].path] }]);
+  });
+});
+
+describe("anexarFotoTestemunhoAction — foto da pista e do fechamento do furo", () => {
+  const jpeg = () => arquivo(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1]), "pista.jpg", "image/jpeg");
+
+  it("grava a foto da pista com o tipo próprio", async () => {
+    const r = await anexarFotoTestemunhoAction(SOND, form(jpeg(), "foto_pista_testemunho"));
+    expect(r).toEqual({ ok: true, id: ANEXO });
+    expect(h.inserts[0].linha).toMatchObject({ tipo: "foto_pista_testemunho", mime: "image/jpeg", sondagem_id: SOND });
+  });
+
+  it("grava a foto do fechamento com o tipo próprio", async () => {
+    await anexarFotoTestemunhoAction(SOND, form(jpeg(), "foto_tapamento"));
+    expect(h.inserts[0].linha).toMatchObject({ tipo: "foto_tapamento" });
+  });
+
+  it("só aceita esses dois tipos: boletim e tipo inventado são recusados sem tocar no storage", async () => {
+    for (const tipo of ["boletim_pdf", "foto", "xyz", ""]) {
+      const r = await anexarFotoTestemunhoAction(SOND, form(jpeg(), tipo));
+      expect(r.ok).toBe(false);
+    }
+    expect(h.uploads).toHaveLength(0);
+  });
+
+  it("foto precisa ser imagem pelo conteúdo: PDF no lugar da foto é recusado", async () => {
+    const r = await anexarFotoTestemunhoAction(SOND, form(pdf(), "foto_pista_testemunho"));
+    expect(r).toEqual({ ok: false, error: "A foto precisa ser uma imagem (PNG, JPEG ou WEBP)." });
+    expect(h.uploads).toHaveLength(0);
+    expect(h.inserts).toHaveLength(0);
   });
 });
 

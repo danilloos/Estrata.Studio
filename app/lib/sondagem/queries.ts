@@ -427,7 +427,12 @@ async function montarPayload(projetoId: string, form: SondagemForm, pos: Extract
     const est = await cotaEstimada(projetoId, pos.rodovia, pos.km);
     if (est) cota = { cota_boca_m: est.cota_m, cota_origem: est.fonte };
   }
-  const campos = Object.fromEntries(Object.entries(resto).map(([k, v]) => [k, v ?? null]));
+  // Testemunho sem código: não manda a chave, o banco gera (a coluna é obrigatória, null não serve).
+  const campos = Object.fromEntries(
+    Object.entries(resto)
+      .filter(([k, v]) => !(k === "codigo" && v === undefined))
+      .map(([k, v]) => [k, v ?? null])
+  );
   return {
     ...campos,
     rodovia: pos.rodovia,
@@ -451,7 +456,7 @@ async function montarPayload(projetoId: string, form: SondagemForm, pos: Extract
 export async function createSondagem(
   projetoId: string,
   form: SondagemForm
-): Promise<{ id?: string; error?: string; campo?: string; avisos: string[] }> {
+): Promise<{ id?: string; codigo?: string; error?: string; campo?: string; avisos: string[] }> {
   const supabase = await createServerClient();
   const user = await requireUser();
   const tenantId = await resolveTenantId(supabase, user.id);
@@ -471,13 +476,14 @@ export async function createSondagem(
   const { data, error } = await supabase
     .from("sondagem")
     .insert({ ...payload, tenant_id: tenantId, projeto_id: projetoId, criado_por: user.id })
-    .select("id")
+    .select("id, codigo")
     .single();
   if (error) {
     logger.warn({ err: error }, "[sondagem.createSondagem]");
     return { error: translatePgError(error), campo: campoDaFk(error), avisos: pos.avisos };
   }
-  return { id: data.id as string, avisos: pos.avisos };
+  // O código vem do banco: no testemunho ele pode ter sido gerado ou ser o reservado escolhido.
+  return { id: data.id as string, codigo: data.codigo as string | undefined, avisos: pos.avisos };
 }
 
 export async function updateSondagem(
@@ -645,7 +651,7 @@ type CamadaAtual = {
 };
 
 /** O que a gravação das camadas faz: atualizar no lugar, inserir as novas, apagar as que saíram do formulário. */
-type PlanoCamadas = { atualizar: { id: string; registro: Record<string, unknown> }[]; inserir: Record<string, unknown>[]; remover: string[] };
+type PlanoCamadas = { atualizar: { id: string; registro: Record<string, unknown>; antes: { de: number; ate: number } }[]; inserir: Record<string, unknown>[]; remover: string[] };
 
 /**
  * T-193 + 0225 — as camadas são gravadas NO LUGAR: a camada de uma peça de testemunho já enviada ao laboratório não
@@ -699,7 +705,7 @@ async function reconciliarCamadas(
     }
     const gravada = completas.get(a.id) ?? {};
     const mudou = COLUNAS_FILHA.sondagem_camada.some((c) => comoGravado(c, gravada[c]) !== comoGravado(c, r[c]));
-    if (mudou) plano.atualizar.push({ id: a.id, registro: r });
+    if (mudou) plano.atualizar.push({ id: a.id, registro: r, antes: { de: Number(a.prof_de_m), ate: Number(a.prof_ate_m) } });
   }
   return plano;
 }
@@ -746,6 +752,17 @@ async function substituirFilhas(
         // (sem letra no comando: o banco dá a próxima).
         for (const id of plano.remover) {
           await tx`delete from public.sondagem_camada where id = ${id} and sondagem_id = ${sondagemId} and projeto_id = ${pai.projeto_id}`;
+        }
+        // O banco recusa sobreposição a cada linha gravada. Divisa que anda entre duas camadas sobrepõe no meio do
+        // caminho se uma for esticada antes da outra: 1ª passada encolhe cada camada para a parte comum entre o
+        // intervalo antigo e o novo (sem encostar em nenhuma outra); 2ª passada grava o intervalo novo.
+        for (const { id, registro, antes } of plano.atualizar) {
+          const c2 = (n: number) => Number(n.toFixed(2));
+          const de = c2(Math.max(antes.de, Number(registro.prof_de_m)));
+          const ate = c2(Math.min(antes.ate, Number(registro.prof_ate_m)));
+          if (de < ate && (de !== c2(antes.de) || ate !== c2(antes.ate))) {
+            await tx`update public.sondagem_camada set ${tx({ prof_de_m: de, prof_ate_m: ate } as never, "prof_de_m", "prof_ate_m")} where id = ${id} and sondagem_id = ${sondagemId} and projeto_id = ${pai.projeto_id}`;
+          }
         }
         for (const { id, registro } of plano.atualizar) {
           await tx`update public.sondagem_camada set ${tx(registro as never, ...COLUNAS_FILHA.sondagem_camada)} where id = ${id} and sondagem_id = ${sondagemId} and projeto_id = ${pai.projeto_id}`;

@@ -30,6 +30,8 @@ import {
 export interface SondagemActionState {
   ok: boolean;
   id?: string;
+  /** Código gravado pelo banco (o testemunho pode ter sido gerado ou ser o reservado escolhido). */
+  codigo?: string;
   error?: string;
   /** Chave = caminho completo do zod (`posicao.km`, `0.prof_ate_m`), para o form mapear por campo. */
   fieldErrors?: Record<string, string>;
@@ -63,7 +65,7 @@ export async function criarSondagemAction(input: unknown): Promise<SondagemActio
     return { ok: false, error: r.error, avisos: r.avisos, fieldErrors: r.campo ? { [r.campo]: r.error } : undefined };
   }
   revalidar();
-  return { ok: true, id: r.id, avisos: r.avisos };
+  return { ok: true, id: r.id, codigo: r.codigo, avisos: r.avisos };
 }
 
 export async function salvarSondagemAction(id: string, input: unknown): Promise<SondagemActionState> {

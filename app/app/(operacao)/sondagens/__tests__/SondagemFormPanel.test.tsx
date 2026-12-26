@@ -452,3 +452,79 @@ describe("SondagemFormPanel — aba Anexos no cadastro", () => {
     expect(screen.getByText(/detalhe da sondagem, depois de salvar/)).toHaveTextContent(/até 9,5 MB/);
   });
 });
+
+describe("SondagemFormPanel — testemunho", () => {
+  const LIVRES = ["CP-0007", "CP-0008"];
+  const GERAR = "Gerar código pelo sistema";
+
+  function renderTestemunho() {
+    render(<SondagemFormPanel defaultOpen unidades={UNIDADES} sondagens={[]} codigosReservados={LIVRES} />);
+    fireEvent.change(screen.getByLabelText(/^Tipo/), { target: { value: "testemunho" } });
+  }
+  function preencherTestemunho() {
+    fireEvent.change(screen.getByLabelText(/^Prof\. final/), { target: { value: "0,3" } });
+    fireEvent.change(screen.getByLabelText(/^Rodovia/), { target: { value: "BR-116/BA" } });
+    fireEvent.change(screen.getByLabelText(/^Km/), { target: { value: "56+300" } });
+  }
+
+  it("tipo testemunho troca o código livre por uma escolha entre os reservados e 'Gerar código pelo sistema'", () => {
+    renderTestemunho();
+    const escolha = screen.getByLabelText(/^Código/);
+    expect(escolha.tagName).toBe("SELECT");
+    const nomes = within(escolha).getAllByRole("option").map((o) => o.textContent);
+    expect(nomes).toEqual([GERAR, "CP-0007", "CP-0008"]);
+    expect(escolha).toHaveValue("");
+  });
+
+  it("outros tipos seguem com o código digitado", () => {
+    render(<SondagemFormPanel defaultOpen unidades={UNIDADES} sondagens={[]} codigosReservados={LIVRES} />);
+    expect(screen.getByLabelText(/^Código/).tagName).toBe("INPUT");
+  });
+
+  it("escolhe o código reservado e grava o local da pista; mostra o código que o servidor devolveu", async () => {
+    h.criar.mockResolvedValue({ ok: true, id: "s-1", codigo: "CP-0007", avisos: [] });
+    renderTestemunho();
+    fireEvent.change(screen.getByLabelText(/^Código/), { target: { value: "CP-0007" } });
+    preencherTestemunho();
+    fireEvent.change(screen.getByLabelText("Via"), { target: { value: "principal" } });
+    fireEvent.change(screen.getByLabelText("Pista"), { target: { value: "dupla" } });
+    fireEvent.change(screen.getByLabelText("Faixa"), { target: { value: "faixa_1" } });
+    fireEvent.change(screen.getByLabelText("Sentido"), { target: { value: "crescente" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar sondagem" }));
+
+    await waitFor(() => expect(h.criar).toHaveBeenCalled());
+    expect(h.criar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        codigo: "CP-0007", tipo: "testemunho",
+        pav_pista: "principal", pav_tipo_pista: "dupla", pav_faixa: "faixa_1", pav_sentido: "crescente",
+      })
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent("CP-0007");
+  });
+
+  it("sem escolher código: manda vazio e mostra o código gerado pelo banco, não o digitado", async () => {
+    h.criar.mockResolvedValue({ ok: true, id: "s-1", codigo: "CP-0042", avisos: [] });
+    renderTestemunho();
+    preencherTestemunho();
+    fireEvent.click(screen.getByRole("button", { name: "Salvar sondagem" }));
+    await waitFor(() => expect(h.criar).toHaveBeenCalled());
+    expect(h.criar).toHaveBeenCalledWith(expect.objectContaining({ codigo: "" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("CP-0042");
+  });
+
+  it("os campos do local só aparecem no testemunho", () => {
+    render(<SondagemFormPanel defaultOpen unidades={UNIDADES} sondagens={[]} codigosReservados={LIVRES} />);
+    expect(screen.queryByLabelText("Faixa")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/^Tipo/), { target: { value: "testemunho" } });
+    expect(screen.getByLabelText("Faixa")).toBeInTheDocument();
+  });
+
+  it("edição: o código fica só para leitura", () => {
+    const sondagem = { ...DETALHE, codigo: "CP-0007", tipo: "testemunho" as const, spt: [], na: [], dados: { ...DETALHE.dados, codigo: "CP-0007", tipo: "testemunho" } };
+    render(<SondagemFormPanel defaultOpen sondagem={sondagem} unidades={UNIDADES} sondagens={[]} codigosReservados={LIVRES} />);
+    const codigo = screen.getByLabelText(/^Código/);
+    expect(codigo.tagName).toBe("INPUT");
+    expect(codigo).toHaveValue("CP-0007");
+    expect(codigo).toHaveAttribute("readonly");
+  });
+});
