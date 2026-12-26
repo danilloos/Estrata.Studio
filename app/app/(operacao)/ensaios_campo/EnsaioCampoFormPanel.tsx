@@ -546,7 +546,7 @@ function CpRow({ index, register, errors, fieldErrors, onRemove, metaGc }: CpRow
         </label>
         <input
           type="text"
-          placeholder="CP-01"
+          placeholder="CPA-0001"
           data-testid={`ensaio-campo-cp-${index}-cp_numero`}
           {...register(`${baseName}.cp_numero` as never)}
           className={inputClsPaper(!!cpFieldError("cp_numero"))}

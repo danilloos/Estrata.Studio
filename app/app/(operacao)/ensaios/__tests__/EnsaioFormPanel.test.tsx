@@ -148,7 +148,7 @@ describe("EnsaioFormPanel", () => {
       fireEvent.click(screen.getByRole("radio", { name: /Ficha de ensaio/i }));
       const input = screen.getByTestId("ensaio-ref_label");
       expect(input).toBeInTheDocument();
-      expect(input.getAttribute("placeholder")).toMatch(/CP-001/);
+      expect(input.getAttribute("placeholder")).toMatch(/CPA-0001 ou CPC-0001-1/);
     });
 
     it("lotes vazios mostra option disabled com mensagem de empty state", () => {

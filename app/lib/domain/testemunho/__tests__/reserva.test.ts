@@ -31,8 +31,9 @@ describe("limites da reserva (decisão do dono)", () => {
 
 describe("valorQr", () => {
   it("codifica só o código, nunca dado pessoal ou da obra", () => {
+    expect(valorQr("CPA-0001")).toBe("CPA-0001");
+    expect(valorQr("  CPA-0001 ")).toBe("CPA-0001");
     expect(valorQr("CP-0001")).toBe("CP-0001");
-    expect(valorQr("  CP-0001 ")).toBe("CP-0001");
   });
 });
 
@@ -65,6 +66,19 @@ describe("agruparLotes", () => {
     expect(lotes.map((l) => l.loteId)).toEqual(["L2", "L1"]);
     expect(lotes[0]).toMatchObject({ de: "CP-0004", ate: "CP-0005", total: 2, livres: 2, usados: 0, anulados: 0 });
     expect(lotes[1]).toMatchObject({ de: "CP-0001", ate: "CP-0003", total: 3, livres: 1, usados: 1, anulados: 1 });
+  });
+  it("mistura de reserva antiga (CP-) e nova (CPA-): a ordem segue o instante e o número, não o texto do código", () => {
+    const mesmoInstante = "2026-12-10T12:00:00.000Z";
+    const lotes = agruparLotes([
+      linha(8, { lote_id: "LA", reservado_em: "2026-12-01T12:00:00.000Z" }),
+      linha(9, { lote_id: "LA", reservado_em: "2026-12-01T12:00:00.000Z" }),
+      linha(10, { lote_id: "LB", reservado_em: mesmoInstante, codigo: "CPA-0010" }),
+      linha(11, { lote_id: "LB", reservado_em: mesmoInstante, codigo: "CPA-0011" }),
+      linha(12, { lote_id: "LC", reservado_em: mesmoInstante, codigo: "CPA-0012" }),
+    ]);
+    expect(lotes.map((l) => l.loteId)).toEqual(["LC", "LB", "LA"]);
+    expect(lotes[1]).toMatchObject({ de: "CPA-0010", ate: "CPA-0011", total: 2 });
+    expect(lotes[2]).toMatchObject({ de: "CP-0008", ate: "CP-0009", total: 2 });
   });
   it("lista vazia dá lista vazia", () => {
     expect(agruparLotes([])).toEqual([]);
