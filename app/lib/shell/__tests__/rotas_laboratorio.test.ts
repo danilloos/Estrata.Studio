@@ -3,7 +3,19 @@ import { rotaPermitidaAoLaboratorio, rotaDeFichas } from "../rotas_laboratorio";
 
 // 0227 (M3): o laboratório fica nas telas de ficha (e no perfil); as outras telas de `(operacao)` voltam para /fichas.
 describe("rotaPermitidaAoLaboratorio", () => {
-  it.each(["/fichas", "/fichas/", "/fichas/nova", "/fichas/abc-123", "/fichas/abc-123/grade", "/perfil", "/perfil/senha"])(
+  it.each([
+    "/fichas",
+    "/fichas/",
+    "/fichas/nova",
+    "/fichas/abc-123",
+    "/fichas/abc-123/grade",
+    "/perfil",
+    "/perfil/senha",
+    // Concreto moldado: o laboratório lê a lista e a moldagem (liga e solta cilindro pela própria tela), nada além.
+    "/concreto",
+    "/concreto/",
+    "/concreto/abc-123",
+  ])(
     "libera %s",
     (rota) => {
       expect(rotaPermitidaAoLaboratorio(rota)).toBe(true);
@@ -26,6 +38,9 @@ describe("rotaPermitidaAoLaboratorio", () => {
     "/minhas-tarefas",
     "/campo",
     "/fichasx",
+    "/concretox",
+    "/concreto/abc/outra-tela",
+    "/etiquetas/concreto",
     "/fichas-antigas",
     "/perfilx",
     "/",
@@ -42,5 +57,10 @@ describe("rotaDeFichas (só dentro de /fichas o laboratório escreve)", () => {
     expect(rotaDeFichas("/perfil")).toBe(false);
     expect(rotaDeFichas("/fichasx")).toBe(false);
     expect(rotaDeFichas("/home")).toBe(false);
+  });
+
+  it("o concreto moldado não é tela de ficha: lá o laboratório não ganha o botão de cadastrar moldagem", () => {
+    expect(rotaDeFichas("/concreto")).toBe(false);
+    expect(rotaDeFichas("/concreto/abc")).toBe(false);
   });
 });
