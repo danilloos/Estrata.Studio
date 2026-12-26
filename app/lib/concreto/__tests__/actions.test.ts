@@ -10,6 +10,10 @@ const h = vi.hoisted(() => ({
   ligar: vi.fn(),
   soltar: vi.fn(),
   fichaDoCilindro: vi.fn(),
+  cilindroParaFicha: vi.fn(),
+  valores: vi.fn(),
+  nomes: vi.fn(),
+  criarFicha: vi.fn(),
   revalidate: vi.fn(),
 }));
 
@@ -26,10 +30,14 @@ vi.mock("../queries", () => ({
   ligarCilindro: h.ligar,
   soltarCilindro: h.soltar,
   fichaDoCilindro: h.fichaDoCilindro,
+  cilindroParaFicha: h.cilindroParaFicha,
+  valoresDaFichaPeloCilindro: h.valores,
+  nomesDasObras: h.nomes,
 }));
+vi.mock("@/lib/ficha/queries", () => ({ createFicha: h.criarFicha }));
 vi.mock("next/cache", () => ({ revalidatePath: h.revalidate }));
 
-import { criarMoldagemAction, ligarCilindroAction, soltarCilindroAction } from "../actions";
+import { abrirFichaDoCilindroAction, criarMoldagemAction, ligarCilindroAction, soltarCilindroAction } from "../actions";
 
 const ID = "00000000-0000-0000-0000-0000000000f1";
 const ID2 = "00000000-0000-0000-0000-0000000000f2";
@@ -126,6 +134,69 @@ describe("ligarCilindroAction", () => {
   it("devolve a frase do banco quando ele recusa", async () => {
     h.ligar.mockResolvedValue({ ok: false, error: "Esta posição da ficha já tem um cilindro." });
     expect(await ligarCilindroAction(null, form(dados))).toEqual({ ok: false, error: "Esta posição da ficha já tem um cilindro." });
+  });
+});
+
+describe("abrirFichaDoCilindroAction", () => {
+  const dados = { cilindroId: ID, feCode: "FE07" };
+  const VALORES = {
+    ok: true,
+    valores: { atributos: { fck_projeto_mpa: 30 }, resultado_bruto: { data_moldagem: "2026-12-01", idade_dias: 7 } },
+  };
+
+  beforeEach(() => {
+    h.cilindroParaFicha.mockResolvedValue({ ok: true, moldagemId: "m1", obraId: "o1", idade: 7, fichaId: null });
+    h.valores.mockResolvedValue(VALORES);
+    h.nomes.mockResolvedValue({ o1: "Obra Exemplo" });
+    h.criarFicha.mockResolvedValue({ id: "f-nova" });
+    h.ligar.mockResolvedValue({ ok: true });
+  });
+
+  it("cria a ficha com data da moldagem, idade e fck, e liga o cilindro à primeira posição", async () => {
+    const r = await abrirFichaDoCilindroAction(null, form(dados));
+    expect(r).toEqual({ ok: true, fichaId: "f-nova" });
+    expect(h.podePreencherFicha).toHaveBeenCalledWith("o1");
+    const [obraId, payload] = h.criarFicha.mock.calls[0];
+    expect(obraId).toBe("o1");
+    expect(payload).toMatchObject({
+      fe_code: "FE07",
+      obra: "Obra Exemplo",
+      atributos: expect.objectContaining({ fck_projeto_mpa: 30 }),
+      resultado_bruto: { data_moldagem: "2026-12-01", idade_dias: 7 },
+    });
+    expect(h.ligar).toHaveBeenCalledWith(ID, "f-nova", "cp1");
+    // A lista, a página da moldagem e a página da ficha mostram o vínculo: as três atualizam.
+    expect(h.revalidate).toHaveBeenCalledWith("/concreto");
+    expect(h.revalidate).toHaveBeenCalledWith("/concreto/[id]", "page");
+    expect(h.revalidate).toHaveBeenCalledWith("/fichas/[id]", "page");
+  });
+
+  it("só FE07 e FE08; sem permissão na obra da moldagem, nada é criado", async () => {
+    expect((await abrirFichaDoCilindroAction(null, form({ ...dados, feCode: "FE17" }))).ok).toBe(false);
+    h.podePreencherFicha.mockResolvedValue(false);
+    expect((await abrirFichaDoCilindroAction(null, form(dados))).ok).toBe(false);
+    expect(h.criarFicha).not.toHaveBeenCalled();
+  });
+
+  it("cilindro que já tem ficha não abre outra", async () => {
+    h.cilindroParaFicha.mockResolvedValue({ ok: true, moldagemId: "m1", obraId: "o1", idade: 7, fichaId: "f9" });
+    const r = await abrirFichaDoCilindroAction(null, form(dados));
+    expect(r).toMatchObject({ ok: false, error: expect.stringMatching(/já está ligado/i) });
+    expect(h.criarFicha).not.toHaveBeenCalled();
+  });
+
+  it("falha ao criar a ficha: frase do erro, sem ligar", async () => {
+    h.criarFicha.mockResolvedValue({ error: "FE FE07 não está habilitada para esta obra." });
+    expect(await abrirFichaDoCilindroAction(null, form(dados))).toEqual({ ok: false, error: "FE FE07 não está habilitada para esta obra." });
+    expect(h.ligar).not.toHaveBeenCalled();
+  });
+
+  it("ficha criada e ligação recusada: diz isso, devolve o id da ficha e não a apaga", async () => {
+    h.ligar.mockResolvedValue({ ok: false, error: "Esta posição da ficha já tem um cilindro." });
+    const r = await abrirFichaDoCilindroAction(null, form(dados));
+    expect(r).toMatchObject({ ok: false, fichaId: "f-nova", error: expect.stringMatching(/ficha foi criada/i) });
+    expect(r).toMatchObject({ error: expect.stringContaining("Esta posição da ficha já tem um cilindro.") });
+    expect(h.revalidate).toHaveBeenCalled();
   });
 });
 

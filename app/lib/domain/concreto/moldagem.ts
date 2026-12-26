@@ -1,5 +1,4 @@
 import { formatDate, formatDecimalAte } from "@/lib/domain/format";
-import { valorQr } from "@/lib/domain/testemunho/reserva";
 
 /**
  * Concreto moldado na obra (migration 0234): código do cilindro, data prevista de rompimento, dados da etiqueta e o que a moldagem
@@ -45,12 +44,62 @@ export function dataPrevistaRompimento(dataMoldagem: string, idadeDias: number):
   return base.toISOString().slice(0, 10);
 }
 
+/** Âncora do cilindro na página da moldagem: o QR da etiqueta leva até ele. */
+export function ancoraCilindro(numero: number): string {
+  return `cilindro-${numero}`;
+}
+
+/** Endereço que o QR do cilindro abre: a moldagem, já no cilindro. `urlBase` é a origem da instalação (`APP_URL`). */
+export function urlDoCilindro(urlBase: string, moldagemId: string, numero: number): string {
+  return `${urlBase.replace(/\/+$/, "")}/concreto/${moldagemId}#${ancoraCilindro(numero)}`;
+}
+
+/** `cp1` → "CP 1". */
+export function rotuloPosicao(posicao: PosicaoFicha): string {
+  return posicao.replace("cp", "CP ");
+}
+
+/** Nome da ficha de rompimento para a tela: a sigla FE07/FE08 sozinha não diz nada a quem usa o sistema. */
+export function rotuloFichaRompimento(feCode: string): string {
+  if (feCode === "FE07") return "Ficha de rompimento: compressão axial";
+  if (feCode === "FE08") return "Ficha de rompimento: tração na flexão";
+  return "Ficha de rompimento";
+}
+
+interface CilindroDaFicha {
+  posicao: PosicaoFicha;
+  moldagem_id: string;
+  idade_prevista_dias: number;
+}
+
+/**
+ * Fichas que aceitam o cilindro, com as posições livres. O banco exige que os cilindros da mesma ficha sejam da mesma
+ * moldagem e da mesma idade: ficha com cilindro de outra moldagem ou de outra idade não é oferecida; ficha cheia também não.
+ */
+export function opcoesDeLigacao(
+  cilindro: { moldagem_id: string; idade_prevista_dias: number },
+  fichas: readonly { id: string; ocupadas: readonly CilindroDaFicha[] }[]
+): { id: string; posicoesLivres: PosicaoFicha[] }[] {
+  const resultado: { id: string; posicoesLivres: PosicaoFicha[] }[] = [];
+  for (const f of fichas) {
+    const compativel = f.ocupadas.every(
+      (o) => o.moldagem_id === cilindro.moldagem_id && o.idade_prevista_dias === cilindro.idade_prevista_dias
+    );
+    if (!compativel) continue;
+    const posicoesLivres = POSICOES_FICHA.filter((p) => !f.ocupadas.some((o) => o.posicao === p));
+    if (posicoesLivres.length > 0) resultado.push({ id: f.id, posicoesLivres });
+  }
+  return resultado;
+}
+
 /** O que a etiqueta do cilindro precisa da moldagem. `fck_mpa` pode vir como texto (numeric do banco). */
 export interface MoldagemEtiqueta {
+  id: string;
   codigo: string;
   peca_concretada: string;
   data_moldagem: string;
   fck_mpa: number | string;
+  nota_fiscal: string | null;
 }
 
 export interface CilindroEtiqueta {
@@ -65,7 +114,10 @@ export interface EtiquetaCilindroDados {
   codigoMoldagem: string;
   qr: string;
   concessionaria: string | null;
+  obra: string | null;
   peca: string;
+  /** Nota fiscal ou caminhão; `null` = a etiqueta não traz a linha. */
+  notaFiscal: string | null;
   dataMoldagem: string;
   fck: string;
   idadeDias: number;
@@ -76,17 +128,21 @@ export function etiquetaCilindro(entrada: {
   moldagem: MoldagemEtiqueta;
   cilindro: CilindroEtiqueta;
   concessionaria: string | null;
+  obra: string | null;
+  urlBase: string;
 }): EtiquetaCilindroDados {
-  const { moldagem, cilindro, concessionaria } = entrada;
+  const { moldagem, cilindro, concessionaria, obra, urlBase } = entrada;
   const codigo = codigoCilindro(moldagem.codigo, cilindro.numero);
   // A data da etiqueta sai da soma (a mesma do banco); se a soma falhar, vale a que o banco guardou.
   const prevista = dataPrevistaRompimento(moldagem.data_moldagem, cilindro.idade_prevista_dias) ?? cilindro.data_prevista_rompimento;
   return {
     codigo,
     codigoMoldagem: moldagem.codigo,
-    qr: valorQr(codigo),
+    qr: urlDoCilindro(urlBase, moldagem.id, cilindro.numero),
     concessionaria,
+    obra,
     peca: moldagem.peca_concretada,
+    notaFiscal: moldagem.nota_fiscal,
     dataMoldagem: formatDate(moldagem.data_moldagem) ?? moldagem.data_moldagem,
     fck: `${formatDecimalAte(Number(moldagem.fck_mpa), 2)} MPa`,
     idadeDias: cilindro.idade_prevista_dias,

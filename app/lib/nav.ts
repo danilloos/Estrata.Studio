@@ -148,6 +148,8 @@ export const NAV_ITEMS: NavItem[] = [
   // O laboratório abre só esta tela da lista (0227): uma lista com todas as fichas da concessão dele.
   { href: "/fichas", label: "Fichas de ensaio", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor", PAPEL_LABORATORIO], relatorio: true, fichas: true },
   { href: "/ensaios", label: "Ensaios", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor"] },
+  // Concreto moldado na obra (0234): o laboratório lê a moldagem e liga o cilindro à ficha; cadastrar é de quem escreve na concessão.
+  { href: "/concreto", label: "Concreto moldado", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor", PAPEL_LABORATORIO] },
   { href: "/estudos", label: "Estudos e dosagem", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor"] },
   { href: "/dimensionamento", label: "Dimensionamento", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor"] },
   // Acervo.

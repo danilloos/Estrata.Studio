@@ -3,8 +3,20 @@
 import { revalidatePath } from "next/cache";
 import { requireUser, getActiveObraContext, podeEscreverConcessao, podePreencherFicha, obraDaFicha, SO_CONSULTA } from "@/lib/auth";
 import { fieldErrorsOf } from "@/lib/form/field-errors";
-import { LIGACAO_SCHEMA, MOLDAGEM_SCHEMA, SOLTAR_SCHEMA } from "./schema";
-import { criarMoldagem, fichaDoCilindro, ligarCilindro, soltarCilindro } from "./queries";
+import { FICHA_CATALOG } from "@/lib/domain/ficha_catalogo";
+import { hojeLocal } from "@/lib/domain/format";
+import { createFicha } from "@/lib/ficha/queries";
+import { FICHA_INSERT_SCHEMA, buildFichaInsert } from "@/lib/ficha/schema";
+import { ABRIR_FICHA_SCHEMA, LIGACAO_SCHEMA, MOLDAGEM_SCHEMA, SOLTAR_SCHEMA } from "./schema";
+import {
+  cilindroParaFicha,
+  criarMoldagem,
+  fichaDoCilindro,
+  ligarCilindro,
+  nomesDasObras,
+  soltarCilindro,
+  valoresDaFichaPeloCilindro,
+} from "./queries";
 
 export type MoldagemActionState =
   | { ok: true; id: string; codigo: string }
@@ -13,8 +25,21 @@ export type MoldagemActionState =
 
 export type LigacaoActionState = { ok: true } | { ok: false; error?: string; fieldErrors?: Record<string, string> } | null;
 
+/** `fichaId` só vem quando a ficha foi criada mas a ligação falhou: a tela leva até ela. */
+export type AbrirFichaActionState =
+  | { ok: true; fichaId: string }
+  | { ok: false; error?: string; fieldErrors?: Record<string, string>; fichaId?: string }
+  | null;
+
 const ROTA = "/concreto";
 const SEM_PERMISSAO_FICHA = "Você não tem permissão para preencher esta ficha, ou a ficha não foi encontrada.";
+
+/** A lista, a página da moldagem e a página da ficha mostram o vínculo do cilindro: as três atualizam. */
+function revalidarVinculo() {
+  revalidatePath(ROTA);
+  revalidatePath(`${ROTA}/[id]`, "page");
+  revalidatePath("/fichas/[id]", "page");
+}
 
 /** Cadastra a moldagem e os cilindros na obra ativa. Quem escreve na concessão cadastra (a mesma função da tela). */
 export async function criarMoldagemAction(_prev: MoldagemActionState, formData: FormData): Promise<NonNullable<MoldagemActionState>> {
@@ -59,8 +84,69 @@ export async function ligarCilindroAction(_prev: LigacaoActionState, formData: F
 
   const r = await ligarCilindro(parsed.data.cilindroId, parsed.data.fichaId, parsed.data.posicao);
   if (!r.ok) return { ok: false, error: r.error };
-  revalidatePath(ROTA);
+  revalidarVinculo();
   return { ok: true };
+}
+
+/**
+ * Abre uma ficha de rompimento nova (rascunho) já com a data da moldagem, a idade e o fck do cilindro, e liga o cilindro à
+ * primeira posição. A permissão vale pela obra da moldagem (o laboratório também abre a ficha da concessão dele). Se a ficha
+ * nasce e a ligação falha, a ficha fica (não se apaga): a resposta diz isso e traz o id para a tela levar até ela.
+ */
+export async function abrirFichaDoCilindroAction(_prev: AbrirFichaActionState, formData: FormData): Promise<NonNullable<AbrirFichaActionState>> {
+  await requireUser();
+  const parsed = ABRIR_FICHA_SCHEMA.safeParse({ cilindroId: formData.get("cilindroId"), feCode: formData.get("feCode") });
+  if (!parsed.success) return { ok: false, error: "Verifique os campos.", fieldErrors: fieldErrorsOf(parsed.error) };
+  const { cilindroId, feCode } = parsed.data;
+
+  const c = await cilindroParaFicha(cilindroId);
+  if (!c.ok) return { ok: false, error: c.error };
+  if (c.fichaId) return { ok: false, error: "Este cilindro já está ligado a uma ficha. Solte-o antes de abrir outra." };
+  if (!(await podePreencherFicha(c.obraId))) return { ok: false, error: SEM_PERMISSAO_FICHA };
+
+  const v = await valoresDaFichaPeloCilindro(cilindroId, feCode);
+  if (!v.ok) return { ok: false, error: v.error };
+  const spec = FICHA_CATALOG[feCode];
+  if (!spec) return { ok: false, error: `Ficha ${feCode} não catalogada.` };
+  const obra = (await nomesDasObras([c.obraId]))[c.obraId];
+  if (!obra) return { ok: false, error: "Não foi possível ler a obra da moldagem. Atualize a página." };
+
+  const hoje = hojeLocal();
+  // Mesmo rascunho do laboratório: o cabeçalho que o trecho preencheria nasce "A definir" e se completa na própria ficha.
+  const valores = FICHA_INSERT_SCHEMA.safeParse({
+    fe_code: feCode,
+    familia: spec.familia,
+    unidade: "A definir",
+    obra,
+    rodovia: "",
+    pista: "",
+    faixa: "",
+    estaca_km: "A definir",
+    contrato: "A definir",
+    data_coleta: hoje,
+    data_ensaio: hoje,
+    atributos: {
+      ...(spec.atributos.some((a) => a.name === "obra") ? { obra } : {}),
+      ...(spec.atributos.some((a) => a.name === "data_coleta") ? { data_coleta: hoje } : {}),
+      ...v.valores.atributos,
+    },
+    resultado_bruto: v.valores.resultado_bruto,
+  });
+  if (!valores.success) return { ok: false, error: valores.error.issues[0]?.message ?? "Dados da ficha inválidos." };
+
+  const criada = await createFicha(c.obraId, buildFichaInsert(valores.data, { tenantId: "", obraId: c.obraId, userId: null }));
+  if (!criada.id) return { ok: false, error: criada.error ?? "Falha ao abrir a ficha." };
+
+  const ligada = await ligarCilindro(cilindroId, criada.id, "cp1");
+  revalidarVinculo();
+  if (!ligada.ok) {
+    return {
+      ok: false,
+      fichaId: criada.id,
+      error: `A ficha foi criada, mas o cilindro não ficou ligado a ela: ${ligada.error} Abra a ficha e ligue o cilindro depois.`,
+    };
+  }
+  return { ok: true, fichaId: criada.id };
 }
 
 /** Solta o cilindro da ficha em que está. A permissão vale pela obra da ficha atual do cilindro. */
@@ -78,6 +164,6 @@ export async function soltarCilindroAction(_prev: LigacaoActionState, formData: 
 
   const r = await soltarCilindro(parsed.data.cilindroId);
   if (!r.ok) return { ok: false, error: r.error };
-  revalidatePath(ROTA);
+  revalidarVinculo();
   return { ok: true };
 }

@@ -1,5 +1,6 @@
 import { z } from "@/lib/zod";
 import {
+  FE_CODES_CONCRETO,
   IDADE_MAX_DIAS,
   MAX_CILINDROS_POR_MOLDAGEM,
   NOTA_MAX,
@@ -73,6 +74,12 @@ export const LIGACAO_SCHEMA = z.object({
   cilindroId: z.string().guid("Cilindro não identificado."),
   fichaId: z.string().guid("Ficha não identificada."),
   posicao: z.enum(POSICOES_FICHA, { error: "Escolha cp1 ou cp2." }),
+});
+
+/** Abrir ficha nova a partir do cilindro: só as duas fichas de rompimento. */
+export const ABRIR_FICHA_SCHEMA = z.object({
+  cilindroId: z.string().guid("Cilindro não identificado."),
+  feCode: z.enum(FE_CODES_CONCRETO, { error: "Escolha a ficha de rompimento." }),
 });
 
 export const SOLTAR_SCHEMA = z.object({

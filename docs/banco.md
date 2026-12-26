@@ -432,6 +432,8 @@ O corpo de prova de concreto moldado na obra tem código próprio, diferente da 
 - **Acesso.** Membros da concessão leem e gravam; apagar de verdade só o administrador do cliente. Leitor não grava (três travas `leitor_sem_escrita_*`). O laboratório lê moldagem e cilindros da concessão dele (não vê moldagem excluída) e liga o cilindro à ficha que pode preencher, mas não cria nem edita moldagem nem cilindro (`fn_concreto_cilindro_so_ligacao`, no padrão da `0226`). Anon sem privilégio. Trilha em `auditoria` nas duas tabelas.
 - **Limites conhecidos.** Ficha com cilindro ligado não se apaga de verdade (chave estrangeira); a ficha é excluída de forma lógica. "Estado terminal" foi lido como validado, reprovado ou repetido; ficha descartada solta a ligação. Os tetos de tamanho e a idade máxima são limites técnicos, não de norma. A FE08 não recebe fck da moldagem (o campo dela é `fctm_projeto_mpa`).
 
+Telas: `/concreto` (lista e cadastro), `/concreto/[id]` (cilindros e ligação à ficha) e `/etiquetas/concreto` (etiqueta de 60 × 40 mm por cilindro). Estão no `CHANGELOG.md`.
+
 Casos C1470 a C1484 na suíte de acesso (total 1292) e `db/tests/concreto_concorrencia_test.sh` (banco descartável; não está ligado ao fluxo do GitHub, como os `testemunho_*_concorrencia_test.sh`).
 
 ## Suíte de acesso (RLS)
