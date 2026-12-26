@@ -1,11 +1,10 @@
 import { NavIconBase, type NavIconProps } from "../nav/NavIconBase";
 
-/** Devolver (A25). Origem: Lucide (undo-2), ISC. */
+/** Devolver (A25). Desenho próprio. */
 export function DevolverIcon(props: NavIconProps) {
   return (
-    <NavIconBase {...props}>
-      <path d="M9 14 4 9l5-5" />
-      <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11" />
+    <NavIconBase cheio="M10 2.8v11.4L2.8 8.5z" {...props}>
+      <path d="M9 8.5h6.5a6 6 0 0 1 0 12H7" />
     </NavIconBase>
   );
 }

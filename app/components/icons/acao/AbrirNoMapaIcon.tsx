@@ -1,11 +1,10 @@
 import { NavIconBase, type NavIconProps } from "../nav/NavIconBase";
 
-/** Abrir no mapa (A22). Origem: Lucide (map-pin), ISC. */
+/** Abrir no mapa (A22). Desenho próprio. */
 export function AbrirNoMapaIcon(props: NavIconProps) {
   return (
-    <NavIconBase {...props}>
-      <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" />
-      <circle cx="12" cy="10" r="3" />
+    <NavIconBase cheio="M12 6.9a2.8 2.8 0 1 0 .01 0z" {...props}>
+      <path d="M12 21.2C7.5 16.3 5 13 5 9.7a7 7 0 0 1 14 0c0 3.3-2.5 6.6-7 11.5z" />
     </NavIconBase>
   );
 }

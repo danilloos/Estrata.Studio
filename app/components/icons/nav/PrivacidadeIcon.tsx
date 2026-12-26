@@ -1,11 +1,10 @@
 import { NavIconBase, type NavIconProps } from "./NavIconBase";
 
-/** Privacidade: Cadeado fechado. Origem: Lucide (lock), ISC. */
+/** Privacidade. Desenho próprio. */
 export function PrivacidadeIcon(props: NavIconProps) {
   return (
-    <NavIconBase {...props}>
-      <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
-      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+    <NavIconBase cheio="M4 10.5h16v10.4H4zM11 13.6v4.2h2v-4.2z" {...props}>
+      <path d="M7.5 10.5V8a4.5 4.5 0 0 1 9 0v2.5" />
     </NavIconBase>
   );
 }

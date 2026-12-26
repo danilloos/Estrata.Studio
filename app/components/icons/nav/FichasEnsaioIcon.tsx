@@ -1,12 +1,10 @@
 import { NavIconBase, type NavIconProps } from "./NavIconBase";
 
-/** Fichas de ensaio: folha com sinal de conferido. Origem: Lucide (file-check), ISC. */
+/** Fichas de ensaio. Desenho próprio. */
 export function FichasEnsaioIcon(props: NavIconProps) {
   return (
-    <NavIconBase {...props}>
-      <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
-      <path d="M14 2v5a1 1 0 0 0 1 1h5" />
-      <path d="m9 15 2 2 4-4" />
+    <NavIconBase cheio="M8 14h8v3.6H8z" {...props}>
+      <path d="M5 3.5h10l4 4v13H5zM8.5 8h3M8.5 11.3h7" />
     </NavIconBase>
   );
 }

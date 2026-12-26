@@ -1,10 +1,10 @@
 import { NavIconBase, type NavIconProps } from "./NavIconBase";
 
-/** Equipamentos: Chave de boca em diagonal. Origem: Lucide (wrench), ISC. */
+/** Equipamentos. Desenho próprio. */
 export function EquipamentosIcon(props: NavIconProps) {
   return (
-    <NavIconBase {...props}>
-      <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z" />
+    <NavIconBase cheio="M8 4h8l1.3 4.5H6.7z" {...props}>
+      <path d="M4 9.5h16M12 9.5v3M7 12.5h10l1.5 8h-13zM10 16.5h4" />
     </NavIconBase>
   );
 }

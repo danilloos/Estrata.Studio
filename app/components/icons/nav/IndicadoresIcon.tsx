@@ -1,13 +1,10 @@
 import { NavIconBase, type NavIconProps } from "./NavIconBase";
 
-/** Indicadores: Eixos com três barras de alturas diferentes. Origem: Lucide (chart-column), ISC. */
+/** Indicadores. Desenho próprio. */
 export function IndicadoresIcon(props: NavIconProps) {
   return (
-    <NavIconBase {...props}>
-      <path d="M3 3v16a2 2 0 0 0 2 2h16" />
-      <path d="M18 17V9" />
-      <path d="M13 17V5" />
-      <path d="M8 17v-3" />
+    <NavIconBase cheio="M12 5.5h3.6v15H12z" {...props}>
+      <path d="M3.5 3v17.5H21M7 20.5v-6h3v6M17.5 20.5V11h3v9.5" />
     </NavIconBase>
   );
 }

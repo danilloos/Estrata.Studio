@@ -1,13 +1,10 @@
 import { NavIconBase, type NavIconProps } from "../nav/NavIconBase";
 
-/** Carga de arquivo (F02): folha com seta para cima. Origem: Lucide (file-up), ISC. */
+/** Carga de arquivo (F02). Desenho próprio. */
 export function CargaArquivoIcon(props: NavIconProps) {
   return (
-    <NavIconBase {...props}>
-      <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
-      <path d="M14 2v5a1 1 0 0 0 1 1h5" />
-      <path d="M12 12v6" />
-      <path d="m15 15-3-3-3 3" />
+    <NavIconBase cheio="M8 14l4-4.8 4 4.8z" {...props}>
+      <path d="M5 3.5h10l4 4v13H5zM12 18v-4.5" />
     </NavIconBase>
   );
 }

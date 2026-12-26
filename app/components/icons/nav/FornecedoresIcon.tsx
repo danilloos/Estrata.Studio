@@ -1,13 +1,10 @@
 import { NavIconBase, type NavIconProps } from "./NavIconBase";
 
-/** Fornecedores: Caixa de entrega. Origem: Lucide (package), ISC. */
+/** Fornecedores. Desenho próprio. */
 export function FornecedoresIcon(props: NavIconProps) {
   return (
-    <NavIconBase {...props}>
-      <path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z" />
-      <path d="M12 22V12" />
-      <polyline points="3.29 7 12 12 20.71 7" />
-      <path d="m7.5 4.27 9 5.15" />
+    <NavIconBase cheio="M6.5 13.8h6v3.6h-6z" {...props}>
+      <path d="M3.5 8.5h17v12h-17zM3.5 8.5l2.5-5h12l2.5 5M12 3.5v5" />
     </NavIconBase>
   );
 }

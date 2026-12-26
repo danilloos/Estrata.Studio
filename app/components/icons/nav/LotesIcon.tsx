@@ -1,12 +1,10 @@
 import { NavIconBase, type NavIconProps } from "./NavIconBase";
 
-/** Lotes: três faixas lado a lado, a do meio mais alta. Origem: desenho próprio. */
+/** Lotes. Desenho próprio. */
 export function LotesIcon(props: NavIconProps) {
   return (
-    <NavIconBase {...props}>
-      <rect x="3.5" y="6" width="4.5" height="12" rx="1" />
-      <rect x="9.75" y="3" width="4.5" height="18" rx="1" />
-      <rect x="16" y="6" width="4.5" height="12" rx="1" />
+    <NavIconBase cheio="M11.5 3.5h5l-4 17h-5z" {...props}>
+      <path d="M6.5 3.5h15l-4 17h-15zM11.5 3.5l-4 17M16.5 3.5l-4 17" />
     </NavIconBase>
   );
 }

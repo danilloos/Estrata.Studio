@@ -1,11 +1,10 @@
 import { NavIconBase, type NavIconProps } from "../nav/NavIconBase";
 
-/** Fechar (A15). Origem: Lucide (x), ISC. */
+/** Fechar (A15). Desenho próprio. */
 export function FecharIcon(props: NavIconProps) {
   return (
     <NavIconBase {...props}>
-      <path d="M18 6 6 18" />
-      <path d="m6 6 12 12" />
+      <path d="M5 5l14 14M19 5 5 19" />
     </NavIconBase>
   );
 }

@@ -1,15 +1,10 @@
 import { NavIconBase, type NavIconProps } from "./NavIconBase";
 
-/** Auditoria: Lupa dentro de moldura de varredura. Origem: Lucide (scan-search), ISC. */
+/** Auditoria. Desenho próprio. */
 export function AuditoriaIcon(props: NavIconProps) {
   return (
-    <NavIconBase {...props}>
-      <path d="M3 7V5a2 2 0 0 1 2-2h2" />
-      <path d="M17 3h2a2 2 0 0 1 2 2v2" />
-      <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
-      <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
-      <circle cx="12" cy="12" r="3" />
-      <path d="m16 16-1.9-1.9" />
+    <NavIconBase cheio="M15.6 10.8a4.4 4.4 0 1 0 .01 0zM15.6 12.8a2.4 2.4 0 1 1-.01 0zM18.2 19.2l1.4-1.4 3.2 3.2-1.4 1.4z" {...props}>
+      <path d="M12 20.5H4.5v-17h13v5M8 7.5h6M8 11h3" />
     </NavIconBase>
   );
 }

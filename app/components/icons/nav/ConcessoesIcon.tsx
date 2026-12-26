@@ -1,15 +1,10 @@
 import { NavIconBase, type NavIconProps } from "./NavIconBase";
 
-/** Concessões: Edifício institucional com colunas. Origem: Lucide (landmark), ISC. */
+/** Concessões. Desenho próprio. */
 export function ConcessoesIcon(props: NavIconProps) {
   return (
-    <NavIconBase {...props}>
-      <path d="M10 18v-7" />
-      <path d="M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z" />
-      <path d="M14 18v-7" />
-      <path d="M18 18v-7" />
-      <path d="M3 22h18" />
-      <path d="M6 18v-7" />
+    <NavIconBase cheio="M7 8h3v4.5H7zM14 8h3v4.5h-3z" {...props}>
+      <path d="M3.5 20.5v-16h17v16M3.5 8h17M1.5 20.5h4M18.5 20.5h4" />
     </NavIconBase>
   );
 }

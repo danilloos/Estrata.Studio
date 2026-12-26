@@ -1,15 +1,10 @@
 import { NavIconBase, type NavIconProps } from "./NavIconBase";
 
-/** Camadas de pavimento: bloco em faixas de espessuras diferentes, base com grãos. Origem: desenho próprio. */
+/** Camadas de pavimento. Desenho próprio. */
 export function CamadasPavimentoIcon(props: NavIconProps) {
   return (
-    <NavIconBase {...props}>
-      <rect x="3" y="4" width="18" height="16" rx="1.5" />
-      <path d="M3 8h18" />
-      <path d="M3 13h18" />
-      <path d="M8 17h.01" />
-      <path d="M12 17h.01" />
-      <path d="M16 17h.01" />
+    <NavIconBase cheio="M2.1 9.3h19.8v4H2.1z" {...props}>
+      <path d="M3 3.5h18v4.5H3zM3 14.5h18v6H3zM7 17.5h.01M12 18h.01M17 17h.01" />
     </NavIconBase>
   );
 }

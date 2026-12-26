@@ -28,6 +28,9 @@ const M_IDS = M_ROTAS.map((_, i) => `M${pad(i + 1)}`);
 const A_IDS = Array.from({ length: 27 }, (_, i) => `A${pad(i + 1)}`);
 const F_IDS = Array.from({ length: 8 }, (_, i) => `F${pad(i + 1)}`);
 
+/** Novo, Fechar, Voltar e Menu: sinal simples, sem parte registrada. */
+const SEM_CHEIO = new Set(["A01", "A15", "A16", "A27"]);
+
 const todos: Array<[string, Icone]> = [
   ...M_ROTAS.map((r, i): [string, Icone] => [M_IDS[i], nav.NAV_ICON_BY_HREF[r]]),
   ...A_IDS.map((id): [string, Icone] => [id, (acao.ACAO_ICON_BY_ID as Record<string, Icone>)[id]]),
@@ -55,7 +58,10 @@ describe("biblioteca de ícones", () => {
     expect(svg!.getAttribute("stroke-width")).toBe("1.75");
     expect(svg!.getAttribute("aria-hidden")).toBe("true");
     expect(svg!.children.length).toBeGreaterThan(0);
-    for (const el of Array.from(svg!.querySelectorAll("*"))) {
+    expect(svg!.getAttribute("stroke-linecap")).toBe("square");
+    expect(svg!.getAttribute("stroke-linejoin")).toBe("miter");
+    expect(svg!.querySelectorAll('[fill="currentColor"]')).toHaveLength(SEM_CHEIO.has(_id) ? 0 : 1);
+    for (const el of Array.from(svg!.querySelectorAll("*:not([data-cheio])"))) {
       const f = el.getAttribute("fill");
       expect(f === null || f === "none").toBe(true);
       expect(el.getAttribute("stroke-width")).toBeNull();
@@ -99,10 +105,13 @@ describe("biblioteca de ícones", () => {
     expect(readFileSync(resolve(base, "nav/NavIconBase.tsx"), "utf8")).toContain("strokeWidth={1.75}");
   });
 
-  it("LICENSE-lucide.md lista os ícones copiados nesta fatia", () => {
-    const md = readFileSync(resolve(__dirname, "../nav/LICENSE-lucide.md"), "utf8");
-    for (const s of ["receipt-text", "file-check", "file-x", "funnel-x", "file-spreadsheet", "rotate-cw", "circle-check", "undo-2", "file-up"]) {
-      expect(md, s).toContain(s);
+  it("cada ícone tem desenho só dele", () => {
+    const vistos = new Map<string, string>();
+    for (const [id, Icone] of todos) {
+      if (id === "M21" || id === "M37") continue; // reuso de F07 e F01
+      const html = render(<Icone />).container.innerHTML;
+      expect(vistos.get(html), `${id} igual a ${vistos.get(html)}`).toBeUndefined();
+      vistos.set(html, id);
     }
   });
 });

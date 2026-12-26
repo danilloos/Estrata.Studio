@@ -4,7 +4,7 @@
  */
 import type { maplibregl } from "@/lib/maplibre";
 import { CHART_COLORS } from "@/lib/theme/chart-colors";
-import { ICONES, ICONE_CAMADAS } from "@/lib/domain/obra/icones";
+import { ICONES, ICONE_CAMADAS, type DesenhoObra } from "@/lib/domain/obra/icones";
 import { SITUACOES, type SituacaoObra } from "@/lib/domain/obra/escolha";
 import { CAMADAS, CAMADA_ICONE, type CamadaId } from "@/lib/domain/obra/pontos";
 
@@ -31,7 +31,7 @@ const TRACO = 2; // unidades da grade 24
 
 type Ctx = CanvasRenderingContext2D;
 
-function desenhar(ctx: Ctx, paths: readonly string[], cor: string, traco: string) {
+function desenhar(ctx: Ctx, icone: DesenhoObra, cor: string, traco: string) {
   ctx.clearRect(0, 0, LADO, LADO);
   ctx.beginPath();
   ctx.arc(LADO / 2, LADO / 2, RAIO_ANEL, 0, Math.PI * 2);
@@ -47,9 +47,11 @@ function desenhar(ctx: Ctx, paths: readonly string[], cor: string, traco: string
   ctx.scale(escala, escala);
   ctx.strokeStyle = traco;
   ctx.lineWidth = TRACO;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  for (const d of paths) ctx.stroke(new Path2D(d));
+  ctx.lineCap = "square";
+  ctx.lineJoin = "miter";
+  ctx.fillStyle = traco;
+  ctx.fill(new Path2D(icone.cheio), "evenodd");
+  ctx.stroke(new Path2D(icone.traco));
   ctx.restore();
 }
 

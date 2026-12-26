@@ -1,12 +1,10 @@
 import { NavIconBase, type NavIconProps } from "./NavIconBase";
 
-/** Não conformidades: Triângulo de alerta. Origem: Lucide (triangle-alert), ISC. */
+/** Não conformidades. Desenho próprio. */
 export function NaoConformidadesIcon(props: NavIconProps) {
   return (
-    <NavIconBase {...props}>
-      <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
-      <path d="M12 9v4" />
-      <path d="M12 17h.01" />
+    <NavIconBase cheio="M10.9 9h2.2v5.6h-2.2zM10.9 16h2.2v2.2h-2.2z" {...props}>
+      <path d="M12 3.5 21.5 20.5h-19z" />
     </NavIconBase>
   );
 }

@@ -1,16 +1,10 @@
 import { NavIconBase, type NavIconProps } from "../nav/NavIconBase";
 
-/** Criar superfície (F08): malha reduzida com sinal de mais. Origem: desenho próprio. */
+/** Criar superfície (F08). Desenho próprio. */
 export function CriarSuperficieIcon(props: NavIconProps) {
   return (
-    <NavIconBase {...props}>
-      <path d="M3 15 6.5 6.5 13.5 5l4 5.5L12 18z" />
-      <path d="M3 15l7.5-3.5" />
-      <path d="M6.5 6.5l4 5" />
-      <path d="M17.5 10.5l-7 1" />
-      <path d="M12 18l-1.5-6.5" />
-      <path d="M18.5 16v5" />
-      <path d="M16 18.5h5" />
+    <NavIconBase cheio="M17.4 13.8h2.4v2.6h2.6v2.4h-2.6v2.6h-2.4v-2.6h-2.6v-2.4h2.6z" {...props}>
+      <path d="M11.5 19.5l-9-5L8.5 4.5l6 2.5 4.5 4M8.5 4.5l3 15 3-12.5" />
     </NavIconBase>
   );
 }

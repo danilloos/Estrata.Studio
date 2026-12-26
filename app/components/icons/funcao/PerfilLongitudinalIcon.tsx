@@ -1,12 +1,10 @@
 import { NavIconBase, type NavIconProps } from "../nav/NavIconBase";
 
-/** Perfil longitudinal (F07, M21): linha do terreno e linha de projeto tracejada. Origem: desenho próprio. */
+/** Perfil longitudinal (F07, M21). Desenho próprio. */
 export function PerfilLongitudinalIcon(props: NavIconProps) {
   return (
-    <NavIconBase {...props}>
-      <path d="M3 12l4.5-4.5L12 13l4-7 5 5" />
-      <path d="M3 18l18-3" strokeDasharray="2 4" />
-      <path d="M3 21h18" />
+    <NavIconBase cheio="M2 14.3l20-2.6v2.8L2 17.1z" {...props}>
+      <path d="M2 11.5l4-5 4 3 5-6 3 4 4-2M2 20.5h20" />
     </NavIconBase>
   );
 }

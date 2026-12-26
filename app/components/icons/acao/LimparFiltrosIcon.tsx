@@ -1,12 +1,10 @@
 import { NavIconBase, type NavIconProps } from "../nav/NavIconBase";
 
-/** Limpar filtros (A08). Origem: Lucide (funnel-x), ISC. */
+/** Limpar filtros (A08). Desenho próprio. */
 export function LimparFiltrosIcon(props: NavIconProps) {
   return (
-    <NavIconBase {...props}>
-      <path d="M12.531 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14v6a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341l.427-.473" />
-      <path d="m16.5 3.5 5 5" />
-      <path d="m21.5 3.5-5 5" />
+    <NavIconBase cheio="M2.5 4.5h16l-3.2 4H5.7z" {...props}>
+      <path d="M2.5 4.5h16l-6 7.5v7.5l-4-2.5v-5zM16 14.5l5 5M21 14.5l-5 5" />
     </NavIconBase>
   );
 }
