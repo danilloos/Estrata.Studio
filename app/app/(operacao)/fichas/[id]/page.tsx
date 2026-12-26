@@ -36,6 +36,9 @@ import { getLimitesFichaFlatValues } from "@/lib/limite_aceite/ficha_gates";
 import { FichaDetalhe } from "./FichaDetalhe";
 import { GradeFichaPanel } from "./grade/GradeFichaPanel";
 import { HistoricoDecisoes } from "./HistoricoDecisoes";
+import { CilindrosLigados } from "@/components/concreto/CilindrosLigados";
+import { cilindrosDaFicha } from "@/lib/concreto/queries";
+import { FE_CODES_CONCRETO } from "@/lib/domain/concreto/moldagem";
 
 /**
  * O que a grade lê do banco além da ficha, tudo de uma vez (as leituras não dependem umas das outras).
@@ -168,6 +171,11 @@ export default async function FichaDetalhePage(
     );
   }
 
+  // Só as fichas de rompimento de concreto podem ter cilindros moldados ligados.
+  const secaoCilindros = (FE_CODES_CONCRETO as readonly string[]).includes(ficha.fe_code) ? (
+    <CilindrosLigados cilindros={await cilindrosDaFicha(id)} />
+  ) : null;
+
   // Wave 1 — GradeFichaPanel (Excel-like editor).
   if (grade) {
     const { limitesConfig, valoresProjeto, brutoProjeto, fe02Opcoes, fe02RefInvalida, lotesOpcoes } = grade;
@@ -192,6 +200,7 @@ export default async function FichaDetalhePage(
         exportDisponivel={exp.pdf}
         soLaboratorio={soLaboratorio}
       />
+      {secaoCilindros}
       {secaoEquipamentosLab}
       {secaoDecisoes}
       </>
@@ -202,6 +211,7 @@ export default async function FichaDetalhePage(
   return (
     <>
       <FichaDetalhe ficha={ficha} versoes={versoes} equipamentos={equipamentos} podeValidar={podeValidar} podeDescartar={podeDescartar} destinosPermitidos={destinosPermitidos} soLaboratorio={soLaboratorio} />
+      {secaoCilindros}
       {secaoEquipamentosLab}
       {secaoDecisoes}
     </>

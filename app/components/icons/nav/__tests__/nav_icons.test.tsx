@@ -7,7 +7,7 @@ import * as nav from "../index";
 const ROTAS = [
   "/home", "/qualidade", "/mapas", "/minhas-tarefas", "/nc", "/nfe", "/lotes",
   "/saidas", "/rap", "/fresagem", "/descarga", "/aplicacoes", "/producao",
-  "/fichas", "/ensaios", "/estudos", "/dimensionamento", "/jazidas",
+  "/fichas", "/ensaios", "/concreto", "/estudos", "/dimensionamento", "/jazidas",
   "/sondagens", "/cadastro", "/cadastro/perfil", "/usinas", "/empreiteiras", "/caminhoes", "/fornecedores",
   "/laboratorios", "/equipamentos", "/admin", "/admin/implantacao",
   "/admin/projetos", "/admin/lotes", "/admin/obras", "/admin/trechos", "/admin/superficies", "/admin/usuarios",
@@ -19,7 +19,7 @@ const ROTAS = [
 
 describe("ícones do menu", () => {
   it("tem entrada para cada rota", () => {
-    expect(ROTAS).toHaveLength(45);
+    expect(ROTAS).toHaveLength(46);
     for (const r of ROTAS) expect(nav.NAV_ICON_BY_HREF[r], r).toBeTypeOf("function");
     expect(Object.keys(nav.NAV_ICON_BY_HREF).sort()).toEqual([...ROTAS].sort());
   });

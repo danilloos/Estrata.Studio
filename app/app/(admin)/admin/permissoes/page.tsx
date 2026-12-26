@@ -38,6 +38,10 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
   // 0231 (DECISÃO-365): reservar códigos de testemunho e imprimir etiquetas = escrever na concessão; anular = gestor ou administrador.
   { acao: "Reservar códigos de testemunho e imprimir etiquetas (até 50 por vez)", permitido: { owner: true, admin: true, gestor: true, operador: true } },
   { acao: "Anular código de testemunho reservado e sem uso (com motivo)", permitido: { owner: true, admin: true, gestor: true } },
+  // 0234 (DECISÃO-385): moldagem de concreto (CPC-0001) e cilindros. Cadastrar = escrever na concessão; o laboratório lê e liga o
+  // cilindro à ficha que pode preencher, mas não cria nem edita moldagem.
+  { acao: "Cadastrar moldagem de concreto e seus cilindros (código CPC)", permitido: { owner: true, admin: true, gestor: true, operador: true } },
+  { acao: "Ligar cilindro de concreto à ficha de rompimento (FE07 e FE08)", permitido: papeis(PAPEIS_PREENCHER_FICHA) },
   // 0232 (DECISÃO-383/384): reabrir testemunho extraído por engano = gestor ou administrador, com motivo; recusado com peça em remessa.
   { acao: "Reabrir testemunho extraído por engano (com motivo; recusado se há peça em remessa)", permitido: { owner: true, admin: true, gestor: true } },
   // T-272 F4 (DECISÃO-108/109, 0162): ficha validada/reprovada/repetida/descartada só muda com validador.

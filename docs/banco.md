@@ -420,9 +420,25 @@ Só o gestor ou o administrador reabre, com motivo escrito. Exige aplicar no ban
 
 Casos C1423 a C1431 na suíte de acesso (total 1276) e `db/tests/testemunho_reabertura_concorrencia_test.sh` (banco descartável: duas sessões reais, peça e reabertura nos dois sentidos, e duas reaberturas juntas).
 
+## Concreto moldado na obra: moldagem e cilindros (`0234`)
+
+O corpo de prova de concreto moldado na obra tem código próprio, diferente da peça extraída da pista: um código por moldagem (`CPC-0001`) e um número por cilindro (`CPC-0001-1`, `CPC-0001-2`). Exige aplicar no banco. Esta migration entrega só o banco e a camada de dados (`app/lib/concreto/`, `app/lib/domain/concreto/`); tela e etiqueta vêm depois.
+
+- **`concreto_contador`.** Um contador por concessão, no modelo de `testemunho_contador`: RLS ligada, sem política de acesso e sem privilégio. O gatilho `fn_concreto_moldagem_antes` grava com `insert ... on conflict do update`, que trava a linha: moldagens simultâneas na mesma concessão nunca recebem o mesmo número. Prova com conexões reais: `db/tests/concreto_concorrencia_test.sh`.
+- **`concreto_moldagem`.** Cliente, concessão, obra, código (gerado pelo banco; o código informado é ignorado; não muda), peça concretada (obrigatória, até 200 caracteres), data e hora opcional, fck em MPa (maior que zero), nota fiscal ou caminhão (até 100), observação (até 2000), exclusão lógica (`excluido_em`). `ultimo_cilindro` guarda o último número de cilindro dado: número apagado não volta.
+- **`concreto_cilindro`.** Moldagem, número (dado pelo banco, de 1 a 50, não muda), idade prevista em dias (1 a 36500, digitada por quem moldou; nenhuma idade vem de norma) e data prevista de rompimento = data da moldagem + idade (o gatilho refaz a conta em toda gravação; mudar a data da moldagem refaz a dos cilindros). Ligação opcional à ficha de rompimento: `ficha_id` e `ficha_posicao` (`cp1` ou `cp2`, as colunas da tabela de corpos de prova da FE07 e da FE08), posição única por ficha.
+- **Regras da ligação.** Ficha que o usuário não pode preencher (ou que não existe): 42501, sem dizer qual. Ficha de outra obra, de outro tipo (só FE07 e FE08), excluída, fora de rascunho, em coleta ou em ensaio: 23514. Os cilindros de uma mesma ficha são da mesma moldagem e da mesma idade. Ficha validada, reprovada ou repetida trava a ligação (não solta nem troca); ficha descartada ou excluída solta. Cilindro ligado não muda de idade nem se apaga; moldagem com cilindro ligado não muda de data nem de obra, nem se exclui ou se apaga.
+- **`concreto_criar_moldagem(...)`.** Cria a moldagem e de 1 a 50 cilindros numa transação só. Função "invoker": vale a RLS de quem chama. Só `authenticated` executa.
+- **Acesso.** Membros da concessão leem e gravam; apagar de verdade só o administrador do cliente. Leitor não grava (três travas `leitor_sem_escrita_*`). O laboratório lê moldagem e cilindros da concessão dele (não vê moldagem excluída) e liga o cilindro à ficha que pode preencher, mas não cria nem edita moldagem nem cilindro (`fn_concreto_cilindro_so_ligacao`, no padrão da `0226`). Anon sem privilégio. Trilha em `auditoria` nas duas tabelas.
+- **Limites conhecidos.** Ficha com cilindro ligado não se apaga de verdade (chave estrangeira); a ficha é excluída de forma lógica. "Estado terminal" foi lido como validado, reprovado ou repetido; ficha descartada solta a ligação. Os tetos de tamanho e a idade máxima são limites técnicos, não de norma. A FE08 não recebe fck da moldagem (o campo dela é `fctm_projeto_mpa`).
+
+Telas: `/concreto` (lista e cadastro), `/concreto/[id]` (cilindros e ligação à ficha) e `/etiquetas/concreto` (etiqueta de 60 × 40 mm por cilindro). Estão no `CHANGELOG.md`.
+
+Casos C1470 a C1484 na suíte de acesso (total 1292) e `db/tests/concreto_concorrencia_test.sh` (banco descartável; não está ligado ao fluxo do GitHub, como os `testemunho_*_concorrencia_test.sh`).
+
 ## Suíte de acesso (RLS)
 
-`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1277 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
+`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1292 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
 
 Em Windows e macOS (Docker Desktop):
 
