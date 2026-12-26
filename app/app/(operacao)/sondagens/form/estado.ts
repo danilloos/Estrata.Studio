@@ -70,6 +70,10 @@ export interface CamadaLinha {
   unidade_id: string;
   lente: boolean;
   amostra_codigo: string;
+  /** Camada já gravada (modo edição): com o id, corrigir a profundidade mantém a camada e a letra dela. */
+  id?: string;
+  /** Letra da camada do testemunho (A, B…): só leitura, quem dá é o banco. */
+  sufixo?: string;
   /** Colunas gravadas que o formulário não edita (modo edição). */
   extras?: Record<string, unknown>;
 }
@@ -124,11 +128,17 @@ export interface Rastreio {
   datum_inferido: boolean;
 }
 
+/** Local do testemunho no pavimento (migration 0224): via, tipo de pista, faixa e sentido. */
+export const CAMPOS_LOCAL = ["pav_pista", "pav_tipo_pista", "pav_faixa", "pav_sentido"] as const;
+export type CampoLocal = (typeof CAMPOS_LOCAL)[number];
+export type LocalPavimento = Record<CampoLocal, string>;
+
 export interface EstadoSondagem {
   codigo: string;
   tipo: TipoSondagem;
   prof_final_m: string;
   execucao: Record<CampoExecucao, string>;
+  local: LocalPavimento;
   posicao: Posicao;
   cota_boca_m: string;
   cota_origem: string;
@@ -146,6 +156,7 @@ export function estadoInicial(): EstadoSondagem {
     tipo: "spt",
     prof_final_m: "",
     execucao: Object.fromEntries(CAMPOS_EXECUCAO.map((c) => [c, ""])) as Record<CampoExecucao, string>,
+    local: { pav_pista: "", pav_tipo_pista: "", pav_faixa: "", pav_sentido: "" },
     posicao: {
       modo: "km", rodovia: "", km: "", lado: "", afastamento_m: "",
       utm_e: "", utm_n: "", utm_fuso: "", datum: "sirgas2000", lat: "", lng: "",
@@ -243,7 +254,8 @@ export const CAMPOS_PERCUSSAO = [
 ] as const satisfies readonly CampoExecucao[];
 
 export const temPercussao = (tipo: TipoSondagem) => tipo === "spt" || tipo === "mista" || tipo === "rotativa";
-export const temPavimento = (tipo: TipoSondagem) => tipo === "pavimento" || tipo === "poco_inspecao";
+export const ehTestemunho = (tipo: TipoSondagem) => tipo === "testemunho";
+export const temPavimento = (tipo: TipoSondagem) => tipo === "pavimento" || tipo === "poco_inspecao" || ehTestemunho(tipo);
 
 /**
  * Campo escondido pelo tipo vai vazio (o servidor grava null), mas o estado
@@ -263,6 +275,8 @@ export function montarSondagem(e: EstadoSondagem) {
     tipo: e.tipo,
     prof_final_m: e.prof_final_m,
     ...execucaoDoTipo(e.tipo, e.execucao),
+    // Só o testemunho manda o local: furo de pavimento que já o tem não o perde ao ser editado pelo formulário.
+    ...(ehTestemunho(e.tipo) ? e.local : {}),
     cota_boca_m: e.cota_boca_m,
     cota_origem: e.cota_origem,
     estaca: e.rastreio.estaca,
@@ -282,8 +296,10 @@ export function montarSondagem(e: EstadoSondagem) {
  * quando o tipo não os mostra.
  */
 export function montarFilha(e: EstadoSondagem, filha: AbaFilha): Record<string, unknown>[] {
-  return (e[filha] as { chave: number; extras?: Record<string, unknown> }[]).map(({ chave: _c, extras, ...campos }) => {
+  return (e[filha] as { chave: number; id?: string; sufixo?: string; extras?: Record<string, unknown> }[]).map(({ chave: _c, id, sufixo: _s, extras, ...campos }) => {
     const linha: Record<string, unknown> = { ...extras, ...campos };
+    // O id da camada só viaja no testemunho (peça com letra e remessa); nos outros tipos o intervalo casa a camada.
+    if (filha === "camadas" && id && ehTestemunho(e.tipo)) linha.id = id;
     if (filha === "camadas" && !temPavimento(e.tipo)) {
       linha.funcao_pavimento = "";
       linha.material_pavimento = "";
@@ -308,7 +324,11 @@ function extrasDe(linha: Record<string, unknown>, colunas: readonly string[]): R
   return Object.fromEntries(colunas.filter((c) => linha[c] !== null && linha[c] !== undefined).map((c) => [c, linha[c]]));
 }
 
-const EXTRAS_CAMADA = ["hrb", "sucs", "mct", "umidade_pct", "observacao"] as const;
+const EXTRAS_CAMADA = [
+  "hrb", "sucs", "mct", "umidade_pct", "observacao",
+  // Material por código, tipo e estados (migration 0224): sem eles a substituição das camadas os apagaria.
+  "material_pavimento_cod", "tipo_camada_outro", "estados_pavimento", "estado_outro_texto", "estados_visuais",
+] as const;
 const EXTRAS_SPT = ["amostra_codigo", "metodo_avanco"] as const;
 
 function posicaoDe(s: SondagemDetalhe): Posicao {
@@ -339,6 +359,7 @@ export function estadoDeDetalhe(s: SondagemDetalhe): EstadoSondagem {
     tipo: s.tipo,
     prof_final_m: txt(s.prof_final_m),
     execucao: Object.fromEntries(CAMPOS_EXECUCAO.map((c) => [c, txt(d[c])])) as Record<CampoExecucao, string>,
+    local: Object.fromEntries(CAMPOS_LOCAL.map((c) => [c, txt(d[c])])) as LocalPavimento,
     posicao: posicaoDe(s),
     // Cota estimada (MDT/topografia) fica em branco: o servidor reestima ao salvar.
     cota_boca_m: cotaInformada ? txt(s.cota_boca_m) : "",
@@ -352,6 +373,7 @@ export function estadoDeDetalhe(s: SondagemDetalhe): EstadoSondagem {
     },
     camadas: s.camadas.map((c) => ({
       chave: novaChave(),
+      id: txt(c.id) || undefined, sufixo: txt(c.sufixo) || undefined,
       prof_de_m: txt(c.prof_de_m), prof_ate_m: txt(c.prof_ate_m), descricao: txt(c.descricao), cor: txt(c.cor),
       consistencia_compacidade: txt(c.consistencia_compacidade), origem: txt(c.origem),
       funcao_pavimento: txt(c.funcao_pavimento), material_pavimento: txt(c.material_pavimento),
@@ -385,7 +407,7 @@ const CAMPOS_RASTREIO: readonly string[] = ["estaca", "estaqueamento", "km_snv",
 /** Aba onde mora cada campo da sondagem — para marcar a aba do erro devolvido pela action. */
 export function abaDoCampo(campo: string): Aba | null {
   const raiz = campo.split(".")[0];
-  if (["posicao", "cota_boca_m", "cota_origem", ...CAMPOS_RASTREIO].includes(raiz)) return "localizacao";
+  if (["posicao", "cota_boca_m", "cota_origem", ...CAMPOS_RASTREIO, ...CAMPOS_LOCAL].includes(raiz)) return "localizacao";
   if ((CAMPOS_EXECUCAO as readonly string[]).includes(raiz)) return "execucao";
   if ((ABAS_FILHAS as readonly string[]).includes(raiz)) return raiz as Aba;
   return null; // código, tipo e prof. final ficam no cabeçalho, fora das abas

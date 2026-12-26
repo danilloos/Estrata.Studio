@@ -384,7 +384,7 @@ Casos C1388 a C1402 na suíte de acesso (total 1247) e `db/tests/nc_segunda_entr
 
 ## Reserva de códigos de testemunho (`0231`)
 
-O escritório reserva um bloco de códigos (`CP-0001`, `CP-0002`...), imprime as etiquetas e leva para o campo; depois cadastra o testemunho escolhendo o código reservado. Exige aplicar no banco. O cabeçalho da migration tem as regras; só a tela de cadastro ainda falta.
+O escritório reserva um bloco de códigos (`CP-0001`, `CP-0002`...), imprime as etiquetas e leva para o campo; depois cadastra o testemunho escolhendo o código reservado. Exige aplicar no banco. O cabeçalho da migration tem as regras. A tela de cadastro usa essas regras (seção "Cadastro e extração do testemunho pela tela", abaixo).
 
 - **Tabela `testemunho_codigo_reserva`.** Um código por linha, `numero` e `codigo` únicos por concessão, `lote_id` igual para os códigos de uma mesma chamada. Usa o contador `testemunho_contador` da `0225`: um contador por concessão, que nunca volta. O usuário só lê (concessões a que tem acesso; laboratório não lê); escrever é só pelas funções abaixo. Trilha em `auditoria`. Gatilho de guarda: identidade imutável; reserva usada ou anulada não muda; apagar só em cascata (apagar a concessão).
 - **`testemunho_reservar_codigos(concessão, quantidade)`.** Quem escreve na concessão (`pode_escrever_projeto`: dono, administrador, gestor, operador). De 1 a 50 por chamada. Cada código avança o contador uma vez, com a linha do contador travada: duas reservas ao mesmo tempo não repetem nem pulam número. Número que já virou código de testemunho cadastrado é pulado.
@@ -393,9 +393,19 @@ O escritório reserva um bloco de códigos (`CP-0001`, `CP-0002`...), imprime as
 - **Consumo do código reservado (no próprio banco).** O gatilho `fn_sondagem_testemunho_codigo` (da `0225`, trocado na `0231`) olha, ao cadastrar testemunho (ou trocar o tipo para testemunho), se o código que veio é de uma reserva da mesma concessão. Reserva livre: trava a linha (`for update`), mantém o código e não anda o contador. Reserva usada ou anulada: recusa (23514, "Este código de testemunho já foi usado por outro testemunho." / "Este código de testemunho foi anulado e não pode ser usado."). Sem reserva com esse código: tudo como antes (o código que veio é ignorado e o contador gera outro). Um gatilho DEPOIS (`fn_sondagem_testemunho_reserva_usar`) marca `sondagem_id` e `usado_em` na mesma transação (a chave estrangeira precisa da linha já gravada). Cadastro desfeito deixa a reserva livre. Limites: o gatilho de guarda aceita livre para usada por qualquer sondagem da concessão, sem checar tipo nem código (quem tem a conexão do dono do banco pode marcar à mão); reserva usada por testemunho excluído de forma lógica continua usada.
 - **Outro tipo não toma código reservado.** A mesma função recusa (23514, "Este código de testemunho está reservado para uma etiqueta. Use outro código.") investigação de outro tipo cujo código seja de uma reserva da concessão (livre, usada ou anulada) que não seja da própria sondagem. No UPDATE só confere quando código, tipo ou concessão mudaram, para não travar a edição de registro antigo. A troca de tipo para testemunho leva o código reservado no mesmo comando.
 - **Anular não revela reserva alheia.** `testemunho_anular_codigo` lê a concessão sem trava, confere quem pergunta, só então trava a linha e relê. Uuid que não existe, reserva de outro cliente e reserva vista por laboratório dão P0002; membro da concessão sem papel de gestor dá 42501.
-- **Ainda não existe** a tela de cadastro de testemunho que ofereça os códigos reservados; só o banco já consome o código.
-
 Casos C1403 a C1422 na suíte de acesso (total 1267) e `db/tests/testemunho_reserva_concorrencia_test.sh` (banco descartável: várias sessões reservando e cadastrando ao mesmo tempo; também prova que 8 cadastros simultâneos com o mesmo código reservado deixam passar só um).
+
+## Cadastro e extração do testemunho pela tela
+
+Sem migration: a tela usa o que as migrations `0224`, `0225` e `0231` já têm.
+
+- **Código.** No cadastro, o escritório escolhe um código reservado livre da concessão (`testemunho_codigo_reserva` com `sondagem_id` e `anulado_em` vazios) ou "Gerar código pelo sistema". Sem escolha, a tela não envia o código e o gatilho gera (`CP-0001`...). Depois de salvar, a tela mostra o código que o banco devolveu. Na edição o código é só leitura.
+- **Local no pavimento.** `pav_pista`, `pav_tipo_pista`, `pav_faixa` e `pav_sentido` na sondagem do tipo testemunho (também aceitos em `pavimento`). Opcionais no rascunho; para conferir, o banco exige os quatro, mais lado LD ou LE quando a faixa é acostamento.
+- **`testemunho_dado`.** Uma linha por testemunho. A tela grava com `upsert` por `sondagem_id`, sempre só as colunas do passo: produção (`data_camada`, `carga_nota_fiscal`, `traco_dosagem`), extração (`extraido_em`, `extraido_por`) e fechamento (`tapado_em`, `tapado_por`, `tapamento_material`, os três juntos). Um passo não apaga o outro.
+- **Extração.** O banco recusa `extraido_em` sem anexo do tipo `foto_pista_testemunho` (23514). A tela só aceita foto de pista e foto de fechamento (`foto_tapamento`) em imagem.
+- **Fechamento.** `tapado_em` e `tapamento_material` andam juntos; o banco recusa fechamento sem extração ou antes dela (`testemunho_dado_tapado_apos_extraido`). A foto do fechamento não trava: a tela só avisa.
+- **Horário.** `extraido_em` e `tapado_em` são `timestamptz`. A tela trabalha em horário de Brasília: o campo "data e hora" vira instante com `-03:00` (`OFFSET_BRASILIA`) e volta em Brasília (`FUSO_PADRAO`). Funções em `app/lib/domain/testemunho/extracao.ts`.
+- **Reabrir testemunho extraído: não existe.** O banco não tem colunas de motivo, quem e quando da reabertura, nem função que confira o papel de gestor ou administrador; a política de atualização deixa qualquer escritor zerar `extraido_em` direto. Falta uma migration (colunas, função `testemunho_reabrir`, trava contra zerar direto e regra para `tapado_*` e para peça já em remessa).
 
 ## Suíte de acesso (RLS)
 

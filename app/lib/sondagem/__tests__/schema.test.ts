@@ -8,6 +8,7 @@ import {
 } from "../schema";
 
 const base = { codigo: "SP-001", tipo: "spt", prof_final_m: "10,45" };
+const POS = { modo: "km", rodovia: "BR-116/BA", km: "1" };
 describe("SONDAGEM_FORM_SCHEMA", () => {
   // P-15: 0 é recusado, então o texto não pode dizer "entre 0 e …".
   it("profundidade 0 recusada com texto que não contradiz a regra", () => {
@@ -91,6 +92,26 @@ describe("filhas", () => {
     expect(NA_FORM_SCHEMA.safeParse({ tipo: "inicial", nao_encontrado: true, prof_na_m: "2" }).success).toBe(false);
     expect(NA_FORM_SCHEMA.safeParse({ tipo: "inicial", nao_encontrado: true }).success).toBe(true);
     expect(NA_FORM_SCHEMA.safeParse({ tipo: "24h" }).success).toBe(false);
+  });
+  it("testemunho aceita código vazio (o banco gera); os outros tipos continuam exigindo", () => {
+    const t = SONDAGEM_FORM_SCHEMA.safeParse({ tipo: "testemunho", codigo: "", prof_final_m: "0,3", posicao: POS });
+    expect(t.success).toBe(true);
+    if (t.success) expect(t.data.codigo).toBeUndefined();
+    const s = SONDAGEM_FORM_SCHEMA.safeParse({ tipo: "spt", codigo: "  ", prof_final_m: "3", posicao: POS });
+    expect(s.success).toBe(false);
+    if (!s.success) expect(s.error.issues.map((i) => i.path.join("."))).toContain("codigo");
+  });
+  it("testemunho com código reservado mantém o código", () => {
+    const t = SONDAGEM_FORM_SCHEMA.safeParse({ tipo: "testemunho", codigo: " CP-0007 ", prof_final_m: "0,3", posicao: POS });
+    expect(t.success && t.data.codigo).toBe("CP-0007");
+  });
+  it("camada aceita o id da camada já salva (para corrigir a profundidade mantendo a letra)", () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    const r = CAMADA_FORM_SCHEMA.safeParse({ id, prof_de_m: "0", prof_ate_m: "0,1", descricao: "CBUQ" });
+    expect(r.success && r.data.id).toBe(id);
+    expect(CAMADA_FORM_SCHEMA.safeParse({ id: "x", prof_de_m: "0", prof_ate_m: "0,1", descricao: "CBUQ" }).success).toBe(false);
+    const sem = CAMADA_FORM_SCHEMA.safeParse({ id: "", prof_de_m: "0", prof_ate_m: "0,1", descricao: "CBUQ" });
+    expect(sem.success && sem.data.id).toBeUndefined();
   });
   it("manobra: RQD não excede recuperação", () => {
     expect(MANOBRA_FORM_SCHEMA.safeParse({ prof_de_m: "1", prof_ate_m: "2", recuperacao_pct: "50", rqd_pct: "60" }).success).toBe(false);

@@ -26,6 +26,7 @@ import {
   ABA_ROTULO,
   ABAS_FILHAS,
   abaDoCampo,
+  ehTestemunho,
   estadoDeDetalhe,
   estadoInicial,
   montarFilha,
@@ -79,6 +80,8 @@ export interface SondagemFormPanelProps {
   ctaVariant?: "fill" | "outline";
   /** Admin do tenant: a aba Camadas mostra o atalho para o catálogo de unidades. */
   podeGerenciarUnidades?: boolean;
+  /** Códigos de testemunho reservados e ainda livres: o cadastro do testemunho escolhe entre eles. */
+  codigosReservados?: string[];
 }
 
 interface Resultado {
@@ -99,6 +102,7 @@ export function SondagemFormPanel({
   ctaLabel,
   ctaVariant,
   podeGerenciarUnidades = false,
+  codigosReservados = [],
 }: SondagemFormPanelProps) {
   const router = useRouter();
   const edicao = sondagem !== undefined;
@@ -189,6 +193,11 @@ export function SondagemFormPanel({
       if (atual[filha].length === 0 && !idExistente) continue;
       const rf = await SALVAR_FILHA[filha](id, montarFilha(atual, filha));
       avisos.push(...(rf.avisos ?? []));
+      if (rf.ok && filha === "camadas" && rf.camadaIds) {
+        // A camada recém-criada passa a ter o id gravado: a próxima correção de profundidade mantém a mesma camada.
+        const idDe = new Map(atual.camadas.map((c, i) => [c.chave, rf.camadaIds![i]]));
+        setEstado((e) => ({ ...e, camadas: e.camadas.map((c) => ({ ...c, id: idDe.get(c.chave) ?? c.id })) }));
+      }
       if (rf.ok) continue;
       for (const [k, msg] of Object.entries(rf.fieldErrors ?? {})) erros[`${filha}.${k}`] = msg;
       errosAba[filha] = rf.error ?? "Falha ao salvar.";
@@ -203,13 +212,15 @@ export function SondagemFormPanel({
       return { erros, errosAba, avisos: unicos, salva: null, mensagem: `Sondagem gravada, mas ${nomes} não. Corrija e salve de novo.` };
     }
 
+    // O código mostrado é o que o banco gravou: no testemunho pode ter sido gerado ou ser o reservado escolhido.
+    const codigoGravado = r.codigo ?? atual.codigo;
     // Edição: o formulário fica com o que foi salvo.
-    if (edicao) return { ...SEM_RESULTADO, avisos: unicos, salva: { id, codigo: atual.codigo } };
+    if (edicao) return { ...SEM_RESULTADO, avisos: unicos, salva: { id, codigo: codigoGravado } };
     // Cadastro: o painel volta limpo para o próximo furo; o resultado (e os avisos) ficam.
     setEstado(estadoInicial());
     setSondagemId(null);
     setAba("localizacao");
-    return { ...SEM_RESULTADO, avisos: unicos, salva: { id, codigo: atual.codigo } };
+    return { ...SEM_RESULTADO, avisos: unicos, salva: { id, codigo: codigoGravado } };
   }
 
   function irParaPrimeiroErro(candidatas: (Aba | null)[]) {
@@ -231,13 +242,40 @@ export function SondagemFormPanel({
     >
       <form onSubmit={salvar} className="space-y-4 pt-1" noValidate>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <Campo id="sond-codigo" rotulo="Código *" valor={estado.codigo} onChange={(v) => set("codigo", v)} placeholder="SP-01" erro={erro("codigo")} />
+          {ehTestemunho(estado.tipo) ? (
+            edicao ? (
+              <Campo id="sond-codigo" rotulo="Código" valor={estado.codigo} onChange={() => {}} somenteLeitura erro={erro("codigo")} dica="O código do testemunho não muda." />
+            ) : (
+              <Campo
+                id="sond-codigo"
+                rotulo="Código"
+                valor={estado.codigo}
+                onChange={(v) => set("codigo", v)}
+                opcoes={codigosReservados.map((c) => ({ valor: c, rotulo: c }))}
+                vazio="Gerar código pelo sistema"
+                erro={erro("codigo")}
+                dica={
+                  codigosReservados.length === 0
+                    ? "Nenhum código reservado livre. O sistema gera o código ao salvar."
+                    : "Escolha o código da etiqueta já colada na peça, ou deixe o sistema gerar."
+                }
+              />
+            )
+          ) : (
+            <Campo id="sond-codigo" rotulo="Código *" valor={estado.codigo} onChange={(v) => set("codigo", v)} placeholder="SP-01" erro={erro("codigo")} />
+          )}
           <Campo
             id="sond-tipo"
             rotulo="Tipo *"
             valor={estado.tipo}
-            onChange={(v) => v && set("tipo", v as TipoSondagem)}
-            opcoes={TIPOS}
+            onChange={(v) => {
+              if (!v) return;
+              // O código digitado não vale como escolha de reserva (e a escolha não vale como texto): recomeça vazio.
+              const muda = !edicao && ehTestemunho(v as TipoSondagem) !== ehTestemunho(estado.tipo);
+              setEstado((e) => ({ ...e, tipo: v as TipoSondagem, codigo: muda ? "" : e.codigo }));
+            }}
+            // Furo de outro tipo não vira testemunho: o banco trocaria o código dele.
+            opcoes={sondagem && !ehTestemunho(sondagem.tipo) ? TIPOS.filter((t) => !ehTestemunho(t.valor)) : TIPOS}
             erro={bloqueioTipo ?? erro("tipo")}
           />
           <Campo
@@ -259,6 +297,9 @@ export function SondagemFormPanel({
           )}
           <TabPanel value="localizacao">
             <AbaLocalizacao
+              tipo={estado.tipo}
+              local={estado.local}
+              onLocal={(campo, v) => set("local", { ...estado.local, [campo]: v })}
               posicao={estado.posicao}
               onPosicao={(p) => set("posicao", { ...estado.posicao, ...p })}
               cota={estado.cota_boca_m}

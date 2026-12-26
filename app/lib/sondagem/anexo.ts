@@ -5,7 +5,14 @@ import { requireUser, autorizar, podeAdministrar } from "@/lib/auth";
 import { logger } from "@/lib/logger";
 import { detectarMimeArquivo, MIME_XLSX } from "@/lib/anexo/tipo";
 import { nomeSeguro } from "@/lib/domain/format";
-import { ANEXO_MAX_BYTES, ANEXO_MAX_ROTULO, type SondagemAnexoRow, type TipoAnexo } from "./schema";
+import {
+  ANEXO_MAX_BYTES,
+  ANEXO_MAX_ROTULO,
+  TIPOS_FOTO_TESTEMUNHO,
+  type SondagemAnexoRow,
+  type TipoAnexo,
+  type TipoAnexoBanco,
+} from "./schema";
 
 /**
  * Anexos da sondagem — SPECS-Pavicycle.studio.md §Sondagens §3.8.
@@ -24,6 +31,8 @@ const MIMES_ACEITOS = new Set(["application/pdf", "image/png", "image/jpeg", "im
 const ERRO_TIPO = "Tipo de arquivo não aceito. Envie PDF, imagem (PNG, JPEG, WEBP) ou planilha XLSX.";
 const ERRO_TAMANHO = `Arquivo acima de ${ANEXO_MAX_ROTULO}.`;
 const ERRO_BOLETIM_NAO_PDF = "O boletim precisa ser um arquivo PDF.";
+const ERRO_FOTO_NAO_IMAGEM = "A foto precisa ser uma imagem (PNG, JPEG ou WEBP).";
+const ERRO_FOTO_OUTRO_TIPO = "Esta foto só vale para sondagem do tipo testemunho.";
 const SEM_SONDAGEM = "Sondagem não encontrada ou sem permissão.";
 const SEM_SESSAO = "Não foi possível confirmar sua sessão. Atualize a página; se continuar, saia e entre novamente.";
 const SO_ADMIN_REMOVE = "Só o administrador pode remover anexos.";
@@ -50,10 +59,12 @@ export async function validarArquivoAnexo(
 export async function anexarArquivoSondagem(args: {
   sondagemId: string;
   file: File;
-  tipo?: TipoAnexo;
+  tipo?: TipoAnexoBanco;
 }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const valido = await validarArquivoAnexo(args.file);
   if (!valido.ok) return valido;
+  const fotoTestemunho = (TIPOS_FOTO_TESTEMUNHO as readonly string[]).includes(args.tipo ?? "");
+  if (fotoTestemunho && !valido.mime.startsWith("image/")) return { ok: false, error: ERRO_FOTO_NAO_IMAGEM };
   // O PDF do boletim é o que libera a conferência: foto marcada como boletim não vale.
   if (args.tipo === "boletim_pdf" && valido.mime !== "application/pdf") return { ok: false, error: ERRO_BOLETIM_NAO_PDF };
 
@@ -62,10 +73,11 @@ export async function anexarArquivoSondagem(args: {
   // A sondagem precisa estar visível pela RLS ANTES de qualquer escrita no storage.
   const { data: sondagem } = await supabase
     .from("sondagem")
-    .select("id, tenant_id, projeto_id")
+    .select("id, tenant_id, projeto_id, tipo")
     .eq("id", args.sondagemId)
     .maybeSingle();
   if (!sondagem) return { ok: false, error: SEM_SONDAGEM };
+  if (fotoTestemunho && sondagem.tipo !== "testemunho") return { ok: false, error: ERRO_FOTO_OUTRO_TIPO };
 
   const tenantId = await resolveTenantId(supabase, user.id);
   if (!tenantId) return { ok: false, error: SEM_SESSAO };
@@ -119,7 +131,7 @@ export async function assinarAnexosSondagem(anexos: Record<string, unknown>[]): 
   for (const s of data ?? []) if (s.path && s.signedUrl) urlPorKey.set(s.path, s.signedUrl);
   return anexos.map((a) => ({
     id: a.id as string,
-    tipo: a.tipo as TipoAnexo,
+    tipo: a.tipo as TipoAnexoBanco,
     nome_arquivo: a.nome_arquivo as string,
     mime: a.mime as string,
     tamanho_bytes: Number(a.tamanho_bytes),
@@ -160,6 +172,8 @@ export async function excluirAnexoSondagem(
     .select("storage_key, sondagem_id, tipo");
   if (error) {
     logger.warn({ err: error }, "[sondagem.anexo] delete");
+    // Regra do banco (0225) já escrita para o usuário; qualquer outro texto do banco fica fora da tela.
+    if (error.code === "23514" && error.message.startsWith("Este testemunho já foi extraído")) return { ok: false, error: error.message };
     return { ok: false, error: "Falha ao excluir o anexo. Tente novamente." };
   }
   const linha = (data as { storage_key: string; sondagem_id: string; tipo: string }[] | null)?.[0];
