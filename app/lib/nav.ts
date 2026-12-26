@@ -48,7 +48,7 @@
  * ("administra" = admin do cliente ou Master, mesma regra do `requireAdmin`;
  * "plataforma" = só Master), passado a `menuDoPapel`.
  */
-import { USER_ROLES, papelVeRelatorios, type UserRole } from "@/lib/admin/schema";
+import { PAPEL_LABORATORIO, USER_ROLES, papelVeFichas, papelVeRelatorios, type UserRole } from "@/lib/admin/schema";
 
 export type NavGroupKey =
   | "plataforma"
@@ -84,6 +84,11 @@ export interface NavItem {
    * (`papelVeRelatorios`, a mesma regra de `podeVerRelatorios` na página e do banco).
    */
   relatorio?: true;
+  /**
+   * 0227: o item de relatório que o laboratório também abre (`papelVeFichas` = vê relatórios ou é laboratório).
+   * Vale só junto de `relatorio`; Indicadores e Não conformidades não levam.
+   */
+  fichas?: true;
 }
 
 export const NAV_GROUP_ORDER: NavGroupKey[] = [
@@ -140,8 +145,8 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/producao", label: "Produção", group: "pista", papeis: [...GESTAO, "operador"] },
   // Laboratório. "Controle Tecnológico" (/fichas/nova) sai do menu: vira o
   // botão "Nova ficha" em passo seguinte.
-  // O papel laboratório fica fora por enquanto (a página o recusa); volta quando as telas de ficha dele forem ligadas.
-  { href: "/fichas", label: "Fichas de ensaio", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor"], relatorio: true },
+  // O laboratório abre só esta tela da lista (0227): uma lista com todas as fichas da concessão dele.
+  { href: "/fichas", label: "Fichas de ensaio", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor", PAPEL_LABORATORIO], relatorio: true, fichas: true },
   { href: "/ensaios", label: "Ensaios", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor"] },
   { href: "/estudos", label: "Estudos e dosagem", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor"] },
   { href: "/dimensionamento", label: "Dimensionamento", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor"] },
@@ -208,7 +213,7 @@ export function menuDoPapel(
       (item) =>
         item.group === key &&
         (item.acesso ? acesso[item.acesso] : item.papeis.includes(efetivo)) &&
-        (!item.relatorio || papelVeRelatorios(efetivo))
+        (!item.relatorio || papelVeRelatorios(efetivo) || (item.fichas === true && papelVeFichas(efetivo)))
     ),
   })).filter((group) => group.items.length > 0);
 }

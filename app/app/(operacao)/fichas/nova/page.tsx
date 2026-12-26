@@ -1,4 +1,6 @@
-import { autorizar, listAccessibleObras, podeAdministrar, podeEscrever, SO_CONSULTA } from "@/lib/auth";
+import { autorizar, ehSoLaboratorio, listAccessibleObras, podeAdministrar, podeEscrever, SO_CONSULTA } from "@/lib/auth";
+import { listEquipamentosLaboratorio, listObrasLaboratorio } from "@/lib/ficha/laboratorio";
+import { NovaFichaLaboratorio } from "./NovaFichaLaboratorio";
 import { createServerClient } from "@/lib/supabase-server";
 import { logger } from "@/lib/logger";
 import { listFeCodes, FICHA_CATALOG } from "@/lib/domain/ficha_catalogo";
@@ -37,6 +39,26 @@ export default async function NovaFichaPage(
   const equipamentoParam = primeiro(searchParams?.equipamento);
   const codigoParam = primeiro(searchParams?.codigo);
   const obraParam = primeiro(searchParams?.obra);
+
+  // 0227: o laboratório abre a ficha escolhendo a obra pelo nome (sem trecho, etapa nem QR).
+  if (await ehSoLaboratorio()) {
+    const [obras, equipamentos] = await Promise.all([listObrasLaboratorio(), listEquipamentosLaboratorio()]);
+    return (
+      <div className="max-w-[560px] mx-auto px-4 py-5 lg:py-6 space-y-4">
+        <header>
+          <h1 className="font-display text-app-h1 text-forest-ink">Nova ficha de ensaio</h1>
+          <p className="text-app-body text-lichen mt-0.5">
+            Escolha a obra e o ensaio. A ficha abre em rascunho; o resto se preenche na própria ficha.
+          </p>
+        </header>
+        <NovaFichaLaboratorio
+          obras={obras}
+          feCodes={listFeCodes().map((code) => ({ code, label: FICHA_CATALOG[code]?.titulo ?? code }))}
+          equipamentos={equipamentos.filter((e) => e.ativo)}
+        />
+      </div>
+    );
+  }
 
   // T-275 M9: o leitor não vê o botão na lista, mas chegava aqui pelo endereço.
   // Mesmo gate das telas irmãs (usina-ensaios, campo/aplicar); a RLS já barrava a gravação.

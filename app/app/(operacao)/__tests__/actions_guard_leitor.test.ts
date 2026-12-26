@@ -56,6 +56,19 @@ const EQUIVALENTE: Record<string, Record<string, { funcao: string; motivo: strin
         "decisão do dono (0189): apontador e fiscal da usina anexam foto só nas aplicações que registraram; a função inclui quem escreve na obra e nega o leitor",
     },
   },
+  // 0227 (DECISÃO-371): o laboratório preenche a ficha, mas não escreve na obra. `podePreencherFicha` inclui quem
+  // escreve e nega o leitor; `podeEscrever` barraria o laboratório. O banco guarda igual (política da 0227).
+  "fichas/actions.ts": {
+    ligarEquipamentoFichaAction: { funcao: "podePreencherFicha", motivo: "0227: laboratório liga equipamento na ficha em preenchimento; leitor segue negado" },
+    soltarEquipamentoFichaAction: { funcao: "podePreencherFicha", motivo: "0227: laboratório solta equipamento na ficha em preenchimento; leitor segue negado" },
+  },
+  "fichas/nova/actions.ts": {
+    abrirFichaLaboratorioAction: { funcao: "podePreencherFicha", motivo: "0227: laboratório abre ficha escolhendo a obra pelo nome; leitor segue negado" },
+  },
+  "fichas/[id]/grade/actions.ts": {
+    updateFichaLoteAction: { funcao: "podePreencherFicha", motivo: "0227: laboratório liga a ficha ao lote do material; leitor segue negado" },
+    updateFichaBodyAction: { funcao: "podePreencherFicha", motivo: "0227: laboratório preenche a ficha (rascunho, em coleta, em ensaio); leitor segue negado" },
+  },
 };
 
 function listarActions(dir: string): string[] {

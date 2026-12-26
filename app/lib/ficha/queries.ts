@@ -74,7 +74,8 @@ import { calcularParaGravar } from "@/lib/ficha/calculo";
  * Retorna [] em erro — nunca lança para o cliente.
  */
 export async function listFichas(
-  obraId: string,
+  /** `null` = sem filtro de obra: a lista do laboratório (0227), em que a RLS já limita à concessão dele. */
+  obraId: string | null,
   filters: FichaFilters
 ): Promise<FichaListRow[]> {
   const supabase = await createServerClient();
@@ -84,15 +85,15 @@ export async function listFichas(
     .select(
       `
       id, unique_id, codigo_exibicao, fe_code, familia, variante,
-      unidade, obra, estaca_km, contrato, rodovia,
+      unidade, obra, obra_id, estaca_km, contrato, rodovia,
       data_coleta, data_ensaio,
       status, parecer, versao, criado_em, resultado_calc
       `
     )
-    .eq("obra_id", obraId)
     .is("excluido_em", null)
     .order("data_ensaio", { ascending: false })
     .order("criado_em", { ascending: false });
+  if (obraId !== null) query = query.eq("obra_id", obraId);
 
   if (filters.familia) {
     query = query.eq("familia", filters.familia);
@@ -134,6 +135,7 @@ export async function listFichas(
       variante: (r.variante as string | null) ?? null,
       unidade: r.unidade as string,
       obra: r.obra as string,
+      obra_id: (r.obra_id as string | null | undefined) ?? undefined,
       estaca_km: r.estaca_km as string,
       contrato: r.contrato as string,
       data_coleta: r.data_coleta as string,
@@ -465,7 +467,15 @@ async function loteDaObra(
     logger.warn({ err: error, loteId, obraId }, "[ficha.loteDaObra]");
     return { erro: mensagemErroBanco(error, MSG_ERRO) };
   }
-  return data ? {} : { erro: MSG_LOTE_FORA_DA_OBRA };
+  if (data) return {};
+  // 0227: o laboratório não lê `lote_usinagem`; confere na visão mínima dele (para os outros papéis a visão volta vazia).
+  const { data: visto } = await supabase
+    .from("vw_laboratorio_lote")
+    .select("id")
+    .eq("id", loteId)
+    .eq("obra_id", obraId)
+    .maybeSingle();
+  return visto ? {} : { erro: MSG_LOTE_FORA_DA_OBRA };
 }
 
 /**

@@ -22,7 +22,7 @@ const cliente = { from: (t: string) => builder(t) };
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase-server", () => ({ createServerClient: async () => cliente }));
 vi.mock("@/lib/supabase-admin", () => ({ createAdminClient: () => cliente }));
-vi.mock("@/lib/auth", () => ({ requireUser: vi.fn() }));
+vi.mock("@/lib/auth", () => ({ requireUser: vi.fn(), ehSoLaboratorio: async () => false }));
 
 import { listLotes } from "../queries";
 import { situacoesLaboratorioDosLotes } from "../detalhe/media";

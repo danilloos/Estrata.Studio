@@ -150,6 +150,8 @@ export async function middleware(req: NextRequest) {
   const nonce = crypto.randomUUID();
   const requestHeaders = new Headers(req.headers);
   requestHeaders.set("x-nonce", nonce);
+  // 0227: o layout de (operacao) lê o caminho para restringir o laboratório às telas de ficha (`set` sobrescreve o do cliente).
+  requestHeaders.set("x-pathname", req.nextUrl.pathname);
 
   // Sessão: JWT do cookie se ainda tem folga; senão renova com o token de
   // sessão. Sessão revogada/expirada no Neon = sem usuário (cookies limpos).

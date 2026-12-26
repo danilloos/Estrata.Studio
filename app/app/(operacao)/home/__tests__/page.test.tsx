@@ -23,6 +23,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock("@/lib/auth", () => ({
   getActiveObraId: async () => h.obraAtiva,
+  ehSoLaboratorio: async () => false,
   podeVerRelatorios: (obra?: string | null) => h.podeVerRelatorios(obra),
   podeVerLotes: (obra?: string | null) => h.podeVerLotes(obra),
 }));

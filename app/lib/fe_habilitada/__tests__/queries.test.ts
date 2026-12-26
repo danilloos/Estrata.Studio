@@ -40,6 +40,7 @@ vi.mock("@/lib/supabase-server", () => ({
 }));
 vi.mock("@/lib/auth", () => ({
   requireUser: async () => requireUserMock(),
+  ehSoLaboratorio: async () => false,
 }));
 vi.mock("@/lib/domain/ficha_catalogo", () => ({
   listFeCodes: () => ["FE07", "FE17", "FE20"],

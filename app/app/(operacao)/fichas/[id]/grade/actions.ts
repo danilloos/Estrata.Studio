@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireUser, requireActiveObra, podeEscrever, SO_CONSULTA } from "@/lib/auth";
+import { requireUser, requireObraDaFicha, podePreencherFicha, podeLigarEquipamentoLote, SO_CONSULTA } from "@/lib/auth";
 import { z } from "@/lib/zod";
 import { getFichaById, updateFichaBody, updateFichaLote } from "@/lib/ficha/queries";
 import { validarChavesFicha, validarFaixasFicha } from "@/lib/ficha/validar_faixas";
@@ -60,12 +60,17 @@ export async function updateFichaLoteAction(
   fichaId: string,
   loteId: string | null
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  await requireUser();
-  const obraId = await requireActiveObra();
-  if (!(await podeEscrever())) return { ok: false, error: SO_CONSULTA };
+  const user = await requireUser();
+  const obraId = await requireObraDaFicha(fichaId);
+  if (!(await podePreencherFicha(obraId))) return { ok: false, error: SO_CONSULTA };
   const uuid = z.string().guid();
   if (!uuid.safeParse(fichaId).success || (loteId !== null && !uuid.safeParse(loteId).success)) {
     return { ok: false, error: "Ficha ou lote inválido." };
+  }
+  // DECISÃO-373: o laboratório escolhe o lote só na ficha que ele abriu (o banco confere de novo).
+  const alvo = await getFichaById(fichaId, obraId);
+  if (!alvo || !(await podeLigarEquipamentoLote(obraId, alvo, user.id))) {
+    return { ok: false, error: "O laboratório escolhe o lote só na ficha que ele abriu." };
   }
   const r = await updateFichaLote(fichaId, obraId, loteId);
   if (r.error) return { ok: false, error: r.error };
@@ -84,11 +89,12 @@ export async function updateFichaBodyAction(
 ): Promise<UpdateFichaBodyState> {
   // 1. Contexto server-side.
   await requireUser();
-  const obraId = await requireActiveObra();
-  if (!(await podeEscrever())) return { ok: false, error: SO_CONSULTA };
+  const fichaId = String(formData.get("fichaId") ?? "").trim();
+  // 0227: o laboratório não tem obra ativa; a obra vem da ficha. Quem preenche = quem escreve na obra ou o laboratório da concessão.
+  const obraId = await requireObraDaFicha(fichaId);
+  if (!(await podePreencherFicha(obraId))) return { ok: false, error: SO_CONSULTA };
 
   // 2. Extrai FormData.
-  const fichaId = String(formData.get("fichaId") ?? "").trim();
   const feCode = String(formData.get("feCode") ?? "").trim().toUpperCase();
   const varianteRaw = String(formData.get("variante") ?? "").trim();
   const variante = varianteRaw || undefined;

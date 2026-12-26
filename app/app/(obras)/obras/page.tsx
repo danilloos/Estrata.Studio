@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { EscolhaObraPainel } from "@/components/obras/EscolhaObraPainel";
-import { autorizar, podeAdministrar, getActiveObraId } from "@/lib/auth";
+import { autorizar, ehSoLaboratorio, podeAdministrar, getActiveObraId } from "@/lib/auth";
 import { proximoCaminhoSeguro } from "@/lib/domain/obra/escolha";
 import { carregarNiveisParaEscolha, carregarObrasParaEscolha } from "@/lib/obra/escolha_queries";
 import { carregarPontosMateriais } from "@/lib/obra/pontos_queries";
@@ -17,6 +17,8 @@ export default async function ObrasPage({
   searchParams: Promise<{ next?: string; vista?: string }>;
 }) {
   const { next, vista } = await searchParams;
+  // 0227: o laboratório não escolhe obra (não é membro da concessão): a entrada dele é a lista de fichas.
+  if (await ehSoLaboratorio()) redirect("/fichas");
   const obras = await carregarObrasParaEscolha();
   if (obras === null) redirect("/login?next=/obras");
 

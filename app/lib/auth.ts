@@ -2,7 +2,7 @@ import { logger } from "@/lib/logger";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createServerClient } from "./supabase-server";
-import { ehValidadorFicha, type UserContext } from "./ficha/status";
+import { ehValidadorFicha, FICHA_TRANSICOES, type UserContext } from "./ficha/status";
 import { ehLocalizacaoAcesso, type LocalizacaoAcesso } from "./domain/obra/localizacao";
 import { papelVeRelatorios } from "./admin/schema";
 import { classificarErroBanco } from "./db/erro";
@@ -524,6 +524,90 @@ export async function podePreencherFicha(obraId?: string | null): Promise<boolea
 /** Laboratório (0226): ver as fichas da obra. Quem vê relatórios ou o laboratório da concessão. Espelha `pode_ver_fichas`. */
 export async function podeVerFichas(obraId?: string | null): Promise<boolean> {
   return podePorRpc("pode_ver_fichas", obraId);
+}
+
+/**
+ * Laboratório (0227): quem tem SÓ o vínculo de laboratório (sem papel de escritório em nenhuma concessão). Esse usuário
+ * não tem obra ativa: as telas de ficha tiram a obra da própria ficha. Espelha `eh_so_laboratorio`. Erro na RPC = não
+ * (cai no caminho dos outros papéis, que o banco já guarda).
+ */
+export async function ehSoLaboratorio(): Promise<boolean> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("eh_so_laboratorio");
+  if (error) {
+    logger.warn({ err: error }, "[auth.ehSoLaboratorio]");
+    return false;
+  }
+  return Boolean(data);
+}
+
+/**
+ * Obra das actions e telas de UMA ficha. Laboratório: a obra da ficha (RLS: só enxerga as da concessão dele; ficha
+ * invisível volta para a lista). Os outros papéis: a obra ativa do cookie, como sempre (`requireActiveObra`).
+ */
+export async function requireObraDaFicha(fichaId: string): Promise<string> {
+  if (!(await ehSoLaboratorio())) return requireActiveObra();
+  const supabase = await createServerClient();
+  const { data } = await supabase.from("ficha_en_saio").select("obra_id").eq("id", fichaId).maybeSingle();
+  const obra = (data as { obra_id?: string | null } | null)?.obra_id;
+  if (!obra) redirect("/fichas");
+  return obra;
+}
+
+/**
+ * Descartar ficha (0227). Quem escreve na obra: como antes (a tela já limita pelo status). Laboratório (preenche, não
+ * escreve): só o PRÓPRIO rascunho, o que ele criou. Espelha a política `ficha_laboratorio_descartar` e o gatilho
+ * `fn_ficha_laboratorio_sem_decisao`. Botão e action usam esta função (SEC-5 item 4).
+ */
+export async function podeDescartarFicha(
+  obraId: string,
+  ficha: { status: string; criado_por: string | null },
+  userId: string
+): Promise<boolean> {
+  if (await podeEscrever(obraId)) return true;
+  if (!(await podePreencherFicha(obraId))) return false;
+  return ficha.status === "rascunho" && ficha.criado_por !== null && ficha.criado_por === userId;
+}
+
+/**
+ * Equipamento e lote da ficha (0227, DECISÃO-373). Quem escreve na obra: como antes. Laboratório: só na ficha que ele
+ * abriu (`criado_por` = ele). Espelha a política de `ficha_equipamento` e o gatilho `fn_ficha_laboratorio_lote`.
+ * Botão e action usam esta função (SEC-5 item 4).
+ */
+export async function podeLigarEquipamentoLote(
+  obraId: string,
+  ficha: { criado_por: string | null },
+  userId: string
+): Promise<boolean> {
+  if (await podeEscrever(obraId)) return true;
+  if (!(await podePreencherFicha(obraId))) return false;
+  return ficha.criado_por !== null && ficha.criado_por === userId;
+}
+
+const ESTADOS_PREENCHIMENTO = ["rascunho", "em_coleta", "em_ensaio"] as const;
+
+/**
+ * Mudar o status da ficha (0227). Quem escreve na obra: segue a máquina de estados da action e o banco. Laboratório
+ * (preenche, não escreve): anda entre rascunho, em coleta e em ensaio (nos dois sentidos, ficha própria ou de colega) e
+ * descarta o próprio rascunho; nunca valida, reprova, repete nem reabre. Espelha `fn_ficha_laboratorio_sem_decisao`.
+ * Botão e action usam esta função (SEC-5 item 4).
+ */
+export async function podeTransitarFicha(
+  obraId: string,
+  ficha: { status: string; criado_por: string | null },
+  destino: string,
+  userId: string
+): Promise<boolean> {
+  if (await podeEscrever(obraId)) return true;
+  if (!(await podePreencherFicha(obraId))) return false;
+  if (destino === "descartado") return podeDescartarFicha(obraId, ficha, userId);
+  const de = ficha.status as (typeof ESTADOS_PREENCHIMENTO)[number];
+  const para = destino as (typeof ESTADOS_PREENCHIMENTO)[number];
+  return (
+    ESTADOS_PREENCHIMENTO.includes(de) &&
+    ESTADOS_PREENCHIMENTO.includes(para) &&
+    (FICHA_TRANSICOES[de] as readonly string[]).includes(para)
+  );
 }
 
 /**

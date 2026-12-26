@@ -44,7 +44,11 @@ interface UsuarioShell {
   email?: string | null;
 }
 
-export async function montarContextoShell(user: UsuarioShell, obraId: string | null): Promise<ContextoShell> {
+/**
+ * `papelFixo` (0227): o laboratório não é membro da concessão e não tem obra ativa, então o papel de menu não sai do
+ * vínculo; o layout o passa direto. Sem ele, tudo como antes.
+ */
+export async function montarContextoShell(user: UsuarioShell, obraId: string | null, papelFixo?: string): Promise<ContextoShell> {
   const supabase = await createServerClient();
 
   // T-219 #17: 1ª onda — leituras que não dependem uma da outra saem juntas (eram 7 idas ao
@@ -132,7 +136,7 @@ export async function montarContextoShell(user: UsuarioShell, obraId: string | n
   // Nome do usuário — app_user se houver, senão email.
   const userNome = appUserRow.data?.nome ?? pc?.usuarioNome ?? user.email ?? "Usuário";
 
-  const papelCadastrado: string | null = membershipRes.data?.role ?? obraAtiva?.role ?? null;
+  const papelCadastrado: string | null = papelFixo ?? membershipRes.data?.role ?? obraAtiva?.role ?? null;
   // Topbar: fallback antigo, intacto.
   const userRole = papelCadastrado ?? "operador";
   // T-275: papel que define o MENU lateral (regra em `papelDoMenu`): admin do cliente e Master

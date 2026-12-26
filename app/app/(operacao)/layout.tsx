@@ -1,5 +1,8 @@
 import { redirect } from "next/navigation";
-import { requireUser, requireActiveObra } from "@/lib/auth";
+import { headers } from "next/headers";
+import { rotaDeFichas, rotaPermitidaAoLaboratorio } from "@/lib/shell/rotas_laboratorio";
+import { requireUser, requireActiveObra, ehSoLaboratorio } from "@/lib/auth";
+import { PAPEL_LABORATORIO } from "@/lib/admin/schema";
 import { PodeEscreverProvider } from "@/lib/hooks/usePodeEscrever";
 import { montarContextoShell } from "@/lib/shell/contexto";
 import { Shell } from "@/components/shell/Shell";
@@ -25,16 +28,29 @@ export default async function OperacaoLayout({
   // `requireUser` e `requireActiveObra` ficam em série: redirecionam (login, escolha de obra)
   // e o resto só faz sentido com os dois resolvidos.
   const user = await requireUser();
-  const activeObraId = await requireActiveObra();
+  // 0227: o laboratório não tem obra ativa (não é membro da concessão): entra sem obra, como o layout `(concessao)`.
+  // Cada tela de ficha tira a obra da própria ficha; o que ele pode fazer continua com o banco (RLS) e com `lib/auth.ts`.
+  const soLaboratorio = await ehSoLaboratorio();
+  const activeObraId = soLaboratorio ? null : await requireActiveObra();
 
-  const ctx = await montarContextoShell(user, activeObraId);
+  // M3: o laboratório só abre as telas de ficha (e o perfil); qualquer outra rota de (operacao) volta para /fichas.
+  // O caminho vem do middleware (`x-pathname`). Sem ele não redireciona (evita laço), mas também não escreve.
+  // Limite: o layout persiste na navegação dentro do app; a barreira de dado é o banco (RLS), e a de tela vale a cada carga completa.
+  let escreveLaboratorio = false;
+  if (soLaboratorio) {
+    const caminho = (await headers()).get("x-pathname");
+    if (caminho !== null && !rotaPermitidaAoLaboratorio(caminho)) redirect("/fichas");
+    escreveLaboratorio = caminho !== null && rotaDeFichas(caminho);
+  }
+
+  const ctx = await montarContextoShell(user, activeObraId, soLaboratorio ? PAPEL_LABORATORIO : undefined);
   if (ctx.precisaAceitar) redirect("/aceite");
 
   return (
     <Shell accentVars={ctx.accentVars} sidebar={ctx.sidebar} topbar={ctx.topbar}>
-      <PodeEscreverProvider podeEscrever={ctx.escreve}>{children}</PodeEscreverProvider>
+      <PodeEscreverProvider podeEscrever={soLaboratorio ? escreveLaboratorio : ctx.escreve}>{children}</PodeEscreverProvider>
       {/* T-60: overlay de conectividade + fila offline (SW, pendências, conflitos) */}
-      <ConnectivityPortal origem={{ obraId: activeObraId, userId: user.id }} clienteId={ctx.clienteId} />
+      <ConnectivityPortal origem={activeObraId ? { obraId: activeObraId, userId: user.id } : undefined} clienteId={ctx.clienteId} />
     </Shell>
   );
 }

@@ -41,9 +41,13 @@ versoes: FichaVersaoRow[];
 equipamentos?: readonly import("@/lib/ficha/queries").FichaEquipamentoRow[];
 /** `ehValidadorFicha` resolvido na página (T-272 F11); sem ele, nega. */
 podeValidar?: boolean;
+/** 0227: false esconde o Descartar (laboratório só descarta o próprio rascunho). */
+podeDescartar?: boolean;
+/** 0227: destinos de status que `podeTransitarFicha` aceita (laboratório). */
+destinosPermitidos?: readonly string[];
 }
 
-export function FichaDetalhe({ ficha, versoes, equipamentos, podeValidar = false }: FichaDetalheProps) {
+export function FichaDetalhe({ ficha, versoes, equipamentos, podeValidar = false, podeDescartar = true, destinosPermitidos }: FichaDetalheProps) {
 return (
 <div
 className="p-6 max-w-[1400px] mx-auto space-y-5"
@@ -105,7 +109,7 @@ title={ficha.fe_code}
 </div>
 
 {/* T-40 — Ações de status (state machine) */}
-<FichaStatusActions ficha={ficha} podeValidar={podeValidar} />
+<FichaStatusActions ficha={ficha} podeValidar={podeValidar} podeDescartar={podeDescartar} destinosPermitidos={destinosPermitidos} />
 
 {/* Vínculos (ensaio / projeto / lote) */}
 <Vinculos ficha={ficha} />
