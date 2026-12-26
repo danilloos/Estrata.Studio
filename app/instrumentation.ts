@@ -7,6 +7,10 @@ import * as Sentry from "@sentry/nextjs";
  */
 export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME === "nodejs") {
+    // O Node desiste de cada endereço do banco em 250 ms. Com o servidor longe do banco (cerca de 200 ms de ida e volta),
+    // uma oscilação pequena reprovava `/api/health` e a hospedagem tirava o site do ar. Antes de qualquer conexão.
+    const net = await import("node:net");
+    net.setDefaultAutoSelectFamilyAttemptTimeout(2000);
     await import("./sentry.server.config");
     // T-260 (DECISÃO-94): apaga do armazenamento as fotos originais sem estampa que estão na fila do banco
     // (migration 0144). Em segundo plano, sem segurar o arranque; fora do build e só com banco e R2 configurados.
