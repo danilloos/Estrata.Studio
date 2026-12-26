@@ -1,5 +1,4 @@
-import { StatusBar } from "expo-status-bar";
-import { StyleSheet, Text, View } from "react-native";
+import { StatusBar, StyleSheet, Text, View } from "react-native";
 import { VERSAO } from "./src/versao";
 
 export default function App() {
@@ -7,7 +6,7 @@ export default function App() {
     <View style={styles.tela}>
       <Text style={styles.titulo}>Estrata Campo</Text>
       <Text style={styles.versao}>Versão {VERSAO}</Text>
-      <StatusBar style="auto" />
+      <StatusBar barStyle="dark-content" />
     </View>
   );
 }

@@ -54,8 +54,15 @@ dados/
 .superpowers/
 .faundr/
 
-# Aplicativo de campo (Expo): cache local e chaves de assinatura (nunca no repositório)
-movel/.expo/
+# Aplicativo de campo (React Native, Android): saídas de compilação, caches e chaves de assinatura (nunca no repositório)
 movel/dist/
+movel/android/.gradle/
+movel/android/build/
+movel/android/app/build/
+movel/android/app/.cxx/
+movel/android/.kotlin/
+movel/android/local.properties
+*.apk
+*.aab
 *.jks
 *.keystore

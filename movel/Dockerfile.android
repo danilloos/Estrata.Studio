@@ -1,0 +1,12 @@
+# Ambiente de compilação do APK de teste (só desenvolvimento; nenhuma chave de assinatura aqui).
+# Base: imagem do SDK do Android da Cirrus Labs (Java 21, Android 36). Acrescenta o Node (o plugin do React
+# Native chama `node` e `npx` durante a compilação; nenhuma biblioteca é instalada aqui) e as peças do Android que o projeto pede
+# (plataforma 37, build-tools 37.0.0, NDK 27.1.12297006, CMake).
+FROM ghcr.io/cirruslabs/android-sdk:36
+
+COPY --from=node:24-bookworm-slim /usr/local/ /usr/local/
+
+RUN yes | sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.1.12297006" "cmake;3.22.1" >/dev/null \
+ && chmod -R a+rwX "$ANDROID_HOME"
+
+ENV GRADLE_USER_HOME=/cache/gradle
