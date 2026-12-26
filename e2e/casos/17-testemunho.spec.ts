@@ -122,4 +122,36 @@ test("Do código reservado ao furo fechado: etiqueta com concessionária e rodov
   await expect(etiquetas.first().getByTestId("etiqueta-rodovia")).toHaveText("BR-999/BA");
   await expect(etiquetas.first().getByTestId("etiqueta-data")).toHaveText("15/01/2026");
   await expect(etiquetas.first().getByTestId("etiqueta-rodovia-opcao")).toHaveCount(0);
+
+  // Reabrir (0232): o engano da extração se desfaz com motivo; as fotos ficam e o histórico guarda as datas antigas.
+  await irPara(page, `/sondagens/${id}`);
+  await paginaInterativa(page);
+  const reabrir = page.getByRole("dialog");
+  await clicarAte(
+    () => page.getByRole("button", { name: "Reabrir testemunho", exact: true }).click(),
+    () => expect(reabrir).toBeVisible({ timeout: 12_000 }),
+  );
+  await expect(reabrir.getByRole("button", { name: "Confirmar reabertura" }), "Sem motivo a reabertura não devia seguir.").toBeDisabled();
+  await reabrir.getByLabel("Motivo da reabertura").fill("Marcado como extraído por engano");
+  await reabrir.getByRole("button", { name: "Confirmar reabertura" }).click();
+  // Texto que começa pela frase da tela (o histórico diz "Estava extraído em ..." e não deve contar).
+  await expect(page.getByText(/^Extraído em 15\/01\/2026 09:30/), "A extração devia voltar a ficar em branco.").toHaveCount(0);
+  await expect(page.getByText(/^Fechado em 15\/01\/2026 10:00/), "O fechamento devia voltar a ficar em branco.").toHaveCount(0);
+  await expect(page.getByRole("link", { name: "pista.jpg" }).first(), "A foto da pista devia continuar na lista.").toBeVisible();
+  const historico = page.getByRole("region", { name: "Reaberturas deste testemunho" });
+  await expect(historico).toContainText("Marcado como extraído por engano");
+  await expect(historico).toContainText("15/01/2026 09:30");
+  await expect(historico).toContainText("15/01/2026 10:00");
+  expect(
+    await consultarBanco(
+      `select (d.extraido_em is null)::text || '|' || (d.tapado_em is null)::text || '|' || (select count(*) from testemunho_reabertura r where r.sondagem_id = d.sondagem_id)
+         from testemunho_dado d where d.sondagem_id = '${id}'`,
+    ),
+    "No banco a extração e o fechamento deviam estar em branco, com uma reabertura no histórico.",
+  ).toEqual(["true|true|1"]);
+
+  // Depois de reaberto dá para extrair de novo (a foto da pista continua valendo).
+  await page.getByLabel("Data e hora da extração").fill("2026-01-16T08:00");
+  await page.getByRole("button", { name: "Marcar como extraído" }).click();
+  await expect(page.getByText("Extraído em 16/01/2026 08:00")).toBeVisible();
 });

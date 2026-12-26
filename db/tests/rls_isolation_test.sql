@@ -31285,6 +31285,278 @@ exception when others then perform pg_temp.tp_res('C1422_anular_nao_revela_reser
 end $$;
 
 -- ----------------------------------------------------------------------------
+-- 0232 — reabrir testemunho marcado como extraído por engano. Casos C1423 em diante.
+-- Concessão A1 (a10): operador a0300, gestor a0401, administrador a0100, leitor a0503, fiscal a0501, apontador a0502,
+-- laboratório a0226. Cliente B: administrador b0200.
+-- ----------------------------------------------------------------------------
+create function pg_temp.rb_id(p_n int) returns uuid language sql as $$
+  select ('00000000-0000-0000-0000-000000232' || lpad(p_n::text, 3, '0'))::uuid $$;
+-- Testemunho extraído (e, por padrão, com o furo fechado) com duas peças (A e B), a foto da pista, a foto do fechamento e dados de produção.
+create function pg_temp.rb_novo(p_n int, p_tapar boolean default true, p_proj uuid default '00000000-0000-0000-0000-000000000a10',
+                                p_tenant uuid default '00000000-0000-0000-0000-0000000000a1') returns uuid language plpgsql as $$
+declare v uuid := pg_temp.rb_id(p_n);
+begin
+  insert into public.sondagem (id, tenant_id, projeto_id, codigo, tipo, prof_final_m, geom)
+  values (v, p_tenant, p_proj, 'RB-' || p_n, 'testemunho', 0.20, ST_SetSRID(ST_MakePoint(-39.0, -9.5), 4326));
+  execute pg_temp.tp_cam(v, 0);
+  execute pg_temp.tp_cam(v, 0.1);
+  insert into public.testemunho_dado (tenant_id, projeto_id, sondagem_id, data_camada, carga_nota_fiscal, traco_dosagem)
+  values (p_tenant, p_proj, v, '2026-01-10', 'NF 123', 'T-1');
+  perform pg_temp.tp_foto(v);
+  update public.testemunho_dado set extraido_em = '2026-01-15 12:30:00+00', extraido_por = '00000000-0000-0000-0000-0000000a0300' where sondagem_id = v;
+  if p_tapar then
+    perform pg_temp.tp_foto(v, 'foto_tapamento');
+    update public.testemunho_dado set tapado_em = '2026-01-15 13:00:00+00', tapado_por = '00000000-0000-0000-0000-0000000a0300', tapamento_material = 'Massa asfáltica a frio'
+     where sondagem_id = v;
+  end if;
+  return v;
+end $$;
+-- Como rs_try, mas devolve também a frase do erro (SQLSTATE:frase).
+create function pg_temp.rb_msg(p_user text, p_tenant text, p_sql text) returns text language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', format('{"role":"authenticated","aud":"authenticated","sub":"%s","app_metadata":{"tenant_id":"%s"}}', p_user, p_tenant), true);
+  set local role authenticated;
+  execute p_sql;
+  reset role; perform set_config('request.jwt.claims', '{}', true);
+  return 'ok';
+exception when others then
+  reset role; perform set_config('request.jwt.claims', '{}', true);
+  return sqlstate || ':' || sqlerrm;
+end $$;
+
+-- C1423 — gestor e administrador reabrem: extração e fechamento (data, quem e material) voltam a nulo; produção, fotos e letras das camadas ficam;
+-- o histórico guarda os valores antigos, o motivo (sem os espaços das pontas), quem e quando.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; p constant text := '00000000-0000-0000-0000-000000000a10';
+  ge constant text := '00000000-0000-0000-0000-0000000a0401'; ad constant text := '00000000-0000-0000-0000-0000000a0100'; op constant text := '00000000-0000-0000-0000-0000000a0300';
+  v1 uuid; v2 uuid; r1 text; r2 text; d record; h record; v_fotos int; v_letras text;
+begin
+  v1 := pg_temp.rb_novo(1); v2 := pg_temp.rb_novo(2);
+  r1 := pg_temp.rs_try(ge, a, format('select public.testemunho_reabrir(%L, %L)', v1, '  Marcado por engano  '));
+  r2 := pg_temp.rs_try(ad, a, format('select public.testemunho_reabrir(%L, %L)', v2, 'Foto trocada'));
+  select * into d from public.testemunho_dado where sondagem_id = v1;
+  select * into h from public.testemunho_reabertura where sondagem_id = v1;
+  select count(*) into v_fotos from public.sondagem_anexo where sondagem_id = v1;
+  select string_agg(sufixo, '' order by sufixo) into v_letras from public.sondagem_camada where sondagem_id = v1;
+  perform pg_temp.tp_res('C1423_reabrir_gestor_e_administrador_limpa_e_guarda_historico',
+    r1 = 'ok' and r2 = 'ok'
+    and d.extraido_em is null and d.extraido_por is null and d.tapado_em is null and d.tapado_por is null and d.tapamento_material is null
+    and d.data_camada = '2026-01-10' and d.carga_nota_fiscal = 'NF 123' and d.traco_dosagem = 'T-1'
+    and v_fotos = 2 and v_letras = 'AB' and (select tipo from public.sondagem where id = v1) = 'testemunho'
+    and h.motivo = 'Marcado por engano' and h.extraido_em_antigo = timestamptz '2026-01-15 12:30:00+00' and h.extraido_por_antigo = op::uuid
+    and h.tapado_em_antigo = timestamptz '2026-01-15 13:00:00+00' and h.tapado_por_antigo = op::uuid and h.tapamento_material_antigo = 'Massa asfáltica a frio'
+    and h.reaberto_por = ge::uuid and h.reaberto_em is not null and h.tenant_id = a::uuid and h.projeto_id = p::uuid
+    and (select count(*) from public.testemunho_reabertura where sondagem_id = v2) = 1
+    and (select reaberto_por from public.testemunho_reabertura where sondagem_id = v2) = ad::uuid,
+    format('gestor=%s · administrador=%s · extração depois=%s/%s · fechamento depois=%s/%s/%s · produção=%s · fotos=%s · letras=%s · motivo=%s',
+           r1, r2, d.extraido_em, d.extraido_por, d.tapado_em, d.tapado_por, d.tapamento_material, d.carga_nota_fiscal, v_fotos, v_letras, h.motivo));
+exception when others then perform pg_temp.tp_res('C1423_reabrir_gestor_e_administrador_limpa_e_guarda_historico', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1424 — quem não pode não reabre: operador e leitor (membros sem papel) 42501; fiscal e apontador também não; laboratório, administrador de outro
+-- cliente e uuid que não existe recebem a mesma resposta (P0002, sem revelar se o testemunho existe); nada muda e nenhum histórico nasce.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; b constant text := '00000000-0000-0000-0000-0000000000b2';
+  v uuid := pg_temp.rb_novo(3); r text[] := '{}'; x text; v_op text; v_leitor text; v_lab text; v_b text; v_inex text; v_anon text;
+begin
+  v_op := pg_temp.rs_try('00000000-0000-0000-0000-0000000a0300', a, format('select public.testemunho_reabrir(%L, ''tentativa'')', v));
+  v_leitor := pg_temp.rs_try('00000000-0000-0000-0000-0000000a0503', a, format('select public.testemunho_reabrir(%L, ''tentativa'')', v));
+  foreach x in array array['0000000a0501', '0000000a0502'] loop
+    r := r || pg_temp.rs_try('00000000-0000-0000-0000-' || x, a, format('select public.testemunho_reabrir(%L, ''tentativa'')', v));
+  end loop;
+  v_lab := pg_temp.rs_try('00000000-0000-0000-0000-0000000a0226', a, format('select public.testemunho_reabrir(%L, ''tentativa'')', v));
+  v_b := pg_temp.rs_try('00000000-0000-0000-0000-0000000b0200', b, format('select public.testemunho_reabrir(%L, ''tentativa'')', v));
+  v_inex := pg_temp.rs_try('00000000-0000-0000-0000-0000000a0401', a, format('select public.testemunho_reabrir(%L, ''tentativa'')', gen_random_uuid()));
+  v_anon := pg_temp.rs_try(null, a, format('select public.testemunho_reabrir(%L, ''tentativa'')', v));
+  perform pg_temp.tp_res('C1424_reabrir_recusado_a_quem_nao_pode_sem_revelar_o_alheio',
+    v_op = '42501' and v_leitor = '42501' and r[1] <> 'ok' and r[2] <> 'ok' and v_lab = 'P0002' and v_b = 'P0002' and v_inex = 'P0002' and v_anon <> 'ok'
+    and (select extraido_em from public.testemunho_dado where sondagem_id = v) is not null
+    and not exists (select 1 from public.testemunho_reabertura where sondagem_id = v),
+    format('operador=%s · leitor=%s · fiscal=%s · apontador=%s · laboratório=%s · outro cliente=%s · inexistente=%s · sem sessão=%s', v_op, v_leitor, r[1], r[2], v_lab, v_b, v_inex, v_anon));
+exception when others then perform pg_temp.tp_res('C1424_reabrir_recusado_a_quem_nao_pode_sem_revelar_o_alheio', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1425 — motivo obrigatório: nulo, vazio, só espaços e mais de 500 caracteres são recusados (23514) sem mudar nada; com 500 passa.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; ge constant text := '00000000-0000-0000-0000-0000000a0401';
+  v uuid := pg_temp.rb_novo(4); v_nulo text; v_vazio text; v_branco text; v_longo text; v_500 text; v_antes int;
+begin
+  v_nulo := pg_temp.rs_try(ge, a, format('select public.testemunho_reabrir(%L, null)', v));
+  v_vazio := pg_temp.rs_try(ge, a, format('select public.testemunho_reabrir(%L, '''')', v));
+  v_branco := pg_temp.rs_try(ge, a, format('select public.testemunho_reabrir(%L, ''   '')', v));
+  v_longo := pg_temp.rs_try(ge, a, format('select public.testemunho_reabrir(%L, %L)', v, repeat('x', 501)));
+  select count(*) into v_antes from public.testemunho_reabertura where sondagem_id = v;
+  v_500 := pg_temp.rs_try(ge, a, format('select public.testemunho_reabrir(%L, %L)', v, repeat('x', 500)));
+  perform pg_temp.tp_res('C1425_reabrir_exige_motivo_ate_500_caracteres',
+    v_nulo = '23514' and v_vazio = '23514' and v_branco = '23514' and v_longo = '23514' and v_antes = 0 and v_500 = 'ok'
+    and (select char_length(motivo) from public.testemunho_reabertura where sondagem_id = v) = 500,
+    format('nulo=%s · vazio=%s · espaços=%s · 501=%s · histórico antes de 500=%s · 500=%s', v_nulo, v_vazio, v_branco, v_longo, v_antes, v_500));
+exception when others then perform pg_temp.tp_res('C1425_reabrir_exige_motivo_ate_500_caracteres', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1426 — qualquer peça em remessa recusa (23514, com a frase que manda retirar a peça da remessa), sem mudar nada; a peça B sozinha basta;
+-- retirada a peça da remessa, reabre. Testemunho que já foi reaberto (não está extraído) não reabre de novo (23514).
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; p constant text := '00000000-0000-0000-0000-000000000a10';
+  ge constant text := '00000000-0000-0000-0000-0000000a0401'; ad constant text := '00000000-0000-0000-0000-0000000a0100';
+  v uuid := pg_temp.rb_novo(5); v_rem uuid := gen_random_uuid(); v_item uuid; v_cheia text; v_apos text; v_nao_ext text; v_ext_depois_da_recusa boolean;
+begin
+  insert into public.testemunho_remessa (id, tenant_id, projeto_id, codigo, data_envio, transportado_por)
+  values (v_rem, a::uuid, p::uuid, 'RB-NR-1', current_date, 'Transportador Exemplo');
+  insert into public.testemunho_remessa_item (tenant_id, projeto_id, remessa_id, sondagem_id, sufixo, caixa) values (a::uuid, p::uuid, v_rem, v, 'B', 'Caixa 1')
+  returning id into v_item;
+  v_cheia := pg_temp.rb_msg(ge, a, format('select public.testemunho_reabrir(%L, ''engano'')', v));
+  select extraido_em is not null and tapado_em is not null into v_ext_depois_da_recusa from public.testemunho_dado where sondagem_id = v;
+  perform pg_temp.rs_try(ad, a, format('delete from public.testemunho_remessa_item where id = %L', v_item));
+  v_apos := pg_temp.rs_try(ge, a, format('select public.testemunho_reabrir(%L, ''engano'')', v));
+  v_nao_ext := pg_temp.rb_msg(ge, a, format('select public.testemunho_reabrir(%L, ''engano'')', v));
+  perform pg_temp.tp_res('C1426_reabrir_recusado_com_peca_em_remessa_e_sem_extracao',
+    v_cheia like '23514:Este testemunho tem peça em remessa%' and v_cheia like '%Retire a peça da remessa%' and v_ext_depois_da_recusa and v_apos = 'ok'
+    and v_nao_ext like '23514:Este testemunho ainda não foi marcado como extraído%'
+    and (select count(*) from public.testemunho_reabertura where sondagem_id = v) = 1,
+    format('com a peça B em remessa=%s · extração intacta após a recusa=%s · depois de retirar=%s · de novo, já reaberto=%s', left(v_cheia, 120), v_ext_depois_da_recusa, v_apos, left(v_nao_ext, 70)));
+exception when others then perform pg_temp.tp_res('C1426_reabrir_recusado_com_peca_em_remessa_e_sem_extracao', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1427 — a extração já gravada não muda por fora da função: operador, gestor, administrador e o próprio dono do banco não limpam nem trocam
+-- extraido_em/extraido_por (23514); administrador não apaga a linha extraída (23514); ligar o sinal "à mão" não adianta a quem tem login;
+-- o que continua livre: dados de produção, fechamento do furo e apagar a sondagem inteira em cascata.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; ge constant text := '00000000-0000-0000-0000-0000000a0401';
+  ad constant text := '00000000-0000-0000-0000-0000000a0100'; op constant text := '00000000-0000-0000-0000-0000000a0300';
+  v uuid := pg_temp.rb_novo(7, false); v_c text[] := '{}'; x text; v_dono_null text; v_dono_troca text; v_apagar text; v_sinal text; v_sinal2 text;
+  v_prod text; v_tapa text; v_casc text; v_resto int; v_w uuid := pg_temp.rb_novo(8);
+begin
+  foreach x in array array[op, ge, ad] loop
+    v_c := v_c || pg_temp.rs_try(x, a, format('update public.testemunho_dado set extraido_em = null where sondagem_id = %L', v))
+               || pg_temp.rs_try(x, a, format('update public.testemunho_dado set extraido_em = now() - interval ''1 day'' where sondagem_id = %L', v))
+               || pg_temp.rs_try(x, a, format('update public.testemunho_dado set extraido_por = null where sondagem_id = %L', v));
+  end loop;
+  v_dono_null := pg_temp.tp_try(format('update public.testemunho_dado set extraido_em = null, extraido_por = null where sondagem_id = %L', v));
+  v_dono_troca := pg_temp.tp_try(format('update public.testemunho_dado set extraido_em = now() where sondagem_id = %L', v));
+  v_apagar := pg_temp.rs_try(ad, a, format('delete from public.testemunho_dado where sondagem_id = %L', v));
+  v_sinal := pg_temp.rs_try(op, a, format('select set_config(''estrata.reabrindo'', ''on'', true); update public.testemunho_dado set extraido_em = null where sondagem_id = %L', v));
+  v_sinal2 := pg_temp.rs_try(ad, a, format('select set_config(''estrata.reabrindo'', ''on'', true); delete from public.testemunho_dado where sondagem_id = %L', v));
+  v_prod := pg_temp.rs_try(op, a, format('update public.testemunho_dado set carga_nota_fiscal = ''NF 999'' where sondagem_id = %L', v));
+  v_tapa := pg_temp.rs_try(op, a, format('update public.testemunho_dado set tapado_em = ''2026-01-15 14:00:00+00'', tapado_por = %L, tapamento_material = ''Concreto'' where sondagem_id = %L', op, v));
+  v_casc := pg_temp.tp_try(format('delete from public.sondagem where id = %L', v_w));
+  select count(*) into v_resto from public.testemunho_dado where sondagem_id = v_w;
+  perform pg_temp.tp_res('C1427_extracao_gravada_nao_muda_nem_some_por_fora_da_funcao',
+    (select count(*) from unnest(v_c) y where y = '23514') = 9 and v_dono_null = '23514' and v_dono_troca = '23514' and v_apagar = '23514'
+    and v_sinal = '23514' and v_sinal2 = '23514' and v_prod = 'ok' and v_tapa = 'ok' and v_casc = 'ok' and v_resto = 0
+    and (select extraido_em from public.testemunho_dado where sondagem_id = v) = timestamptz '2026-01-15 12:30:00+00'
+    and (select extraido_por from public.testemunho_dado where sondagem_id = v) = op::uuid,
+    format('usuários (operador, gestor e administrador × limpar a data, trocar a data, limpar quem)=%s · dono limpar=%s · dono trocar=%s · apagar a linha=%s · sinal ligado à mão (alterar)=%s · (apagar)=%s · produção=%s · fechamento=%s · cascata=%s',
+           array_to_string(v_c, ','), v_dono_null, v_dono_troca, v_apagar, v_sinal, v_sinal2, v_prod, v_tapa, v_casc));
+exception when others then perform pg_temp.tp_res('C1427_extracao_gravada_nao_muda_nem_some_por_fora_da_funcao', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1428 — depois de reabrir, extrai-se de novo e fecha-se de novo, entram peças na remessa, e uma segunda reabertura soma ao histórico sem tocar
+-- na primeira (os valores da primeira ficam como estavam).
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; p constant text := '00000000-0000-0000-0000-000000000a10';
+  ge constant text := '00000000-0000-0000-0000-0000000a0401'; op constant text := '00000000-0000-0000-0000-0000000a0300';
+  v uuid := pg_temp.rb_id(1); v_ext text; v_tapa text; v_rem uuid := gen_random_uuid(); v_item text; v_item_apagado text; v_de_novo text; v_hist text;
+begin
+  v_ext := pg_temp.rs_try(op, a, format('update public.testemunho_dado set extraido_em = ''2026-01-16 08:00:00+00'', extraido_por = %L where sondagem_id = %L', op, v));
+  v_tapa := pg_temp.rs_try(op, a, format('update public.testemunho_dado set tapado_em = ''2026-01-16 09:00:00+00'', tapado_por = %L, tapamento_material = ''Concreto magro'' where sondagem_id = %L', op, v));
+  insert into public.testemunho_remessa (id, tenant_id, projeto_id, codigo, data_envio, transportado_por) values (v_rem, a::uuid, p::uuid, 'RB-NR-2', current_date, 'Transportador Exemplo');
+  v_item := pg_temp.tp_try(format('insert into public.testemunho_remessa_item (tenant_id, projeto_id, remessa_id, sondagem_id, sufixo, caixa) values (%L, %L, %L, %L, ''A'', ''Caixa 1'')', a, p, v_rem, v));
+  v_item_apagado := pg_temp.tp_try(format('delete from public.testemunho_remessa_item where sondagem_id = %L', v));
+  v_de_novo := pg_temp.rs_try(ge, a, format('select public.testemunho_reabrir(%L, ''segunda vez'')', v));
+  select string_agg(motivo || ': ' || extraido_em_antigo::text || ' / ' || tapamento_material_antigo, ' | ' order by motivo) into v_hist from public.testemunho_reabertura where sondagem_id = v;
+  perform pg_temp.tp_res('C1428_extrair_de_novo_e_reabrir_outra_vez_soma_ao_historico',
+    v_ext = 'ok' and v_tapa = 'ok' and v_item = 'ok' and v_item_apagado = 'ok' and v_de_novo = 'ok'
+    and (select count(*) from public.testemunho_reabertura where sondagem_id = v) = 2
+    and exists (select 1 from public.testemunho_reabertura where sondagem_id = v and motivo = 'Marcado por engano' and extraido_em_antigo = timestamptz '2026-01-15 12:30:00+00' and tapamento_material_antigo = 'Massa asfáltica a frio')
+    and exists (select 1 from public.testemunho_reabertura where sondagem_id = v and motivo = 'segunda vez' and extraido_em_antigo = timestamptz '2026-01-16 08:00:00+00' and tapamento_material_antigo = 'Concreto magro')
+    and (select extraido_em from public.testemunho_dado where sondagem_id = v) is null,
+    format('extrair de novo=%s · fechar de novo=%s · peça na remessa=%s · retirar=%s · segunda reabertura=%s · histórico=%s', v_ext, v_tapa, v_item, v_item_apagado, v_de_novo, v_hist));
+exception when others then perform pg_temp.tp_res('C1428_extrair_de_novo_e_reabrir_outra_vez_soma_ao_historico', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1429 — histórico: só se lê (membro da concessão lê, inclusive leitor; laboratório e outro cliente leem zero); ninguém grava direto (operador, gestor,
+-- administrador: 42501); para o dono do banco ele só acrescenta (alterar e apagar: 23514); apagar a sondagem inteira em cascata continua valendo.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; b constant text := '00000000-0000-0000-0000-0000000000b2'; p constant text := '00000000-0000-0000-0000-000000000a10';
+  op constant text := '00000000-0000-0000-0000-0000000a0300'; ge constant text := '00000000-0000-0000-0000-0000000a0401'; ad constant text := '00000000-0000-0000-0000-0000000a0100';
+  v_total int; v_op text; v_leitor text; v_lab text; v_b text; v_ins text[] := '{}'; v_upd text; v_del text; x text; v_dono_upd text; v_dono_del text;
+  v_casc text; v_resto int; v_w uuid := pg_temp.rb_novo(9); v_id uuid;
+begin
+  perform pg_temp.rs_try(ge, a, format('select public.testemunho_reabrir(%L, ''para a cascata'')', v_w));
+  select count(*) into v_total from public.testemunho_reabertura where projeto_id = p::uuid;
+  select id into v_id from public.testemunho_reabertura where sondagem_id = pg_temp.rb_id(1) and motivo = 'Marcado por engano';
+  v_op := pg_temp.rs_val(op, a, 'select count(*)::text from public.testemunho_reabertura');
+  v_leitor := pg_temp.rs_val('00000000-0000-0000-0000-0000000a0503', a, 'select count(*)::text from public.testemunho_reabertura');
+  v_lab := pg_temp.rs_val('00000000-0000-0000-0000-0000000a0226', a, 'select count(*)::text from public.testemunho_reabertura');
+  v_b := pg_temp.rs_val('00000000-0000-0000-0000-0000000b0200', b, 'select count(*)::text from public.testemunho_reabertura');
+  foreach x in array array[op, ge, ad] loop
+    v_ins := v_ins || pg_temp.rs_try(x, a, format('insert into public.testemunho_reabertura (tenant_id, projeto_id, sondagem_id, motivo) values (%L, %L, %L, ''forjado'')', a, p, pg_temp.rb_id(1)));
+  end loop;
+  v_upd := pg_temp.rs_try(ad, a, format('update public.testemunho_reabertura set motivo = ''outro'' where id = %L', v_id));
+  v_del := pg_temp.rs_try(ad, a, format('delete from public.testemunho_reabertura where id = %L', v_id));
+  v_dono_upd := pg_temp.tp_try(format('update public.testemunho_reabertura set motivo = ''outro'' where id = %L', v_id));
+  v_dono_del := pg_temp.tp_try(format('delete from public.testemunho_reabertura where id = %L', v_id));
+  v_casc := pg_temp.tp_try(format('delete from public.sondagem where id = %L', v_w));
+  select count(*) into v_resto from public.testemunho_reabertura where sondagem_id = v_w;
+  perform pg_temp.tp_res('C1429_reabertura_historico_so_leitura_e_so_acrescenta',
+    v_op::int = v_total and v_leitor::int = v_total and v_total >= 3 and v_lab = '0' and v_b = '0'
+    and (select count(*) from unnest(v_ins) y where y = '42501') = 3 and v_upd = '42501' and v_del = '42501'
+    and v_dono_upd = '23514' and v_dono_del = '23514' and v_casc = 'ok' and v_resto = 0
+    and (select motivo from public.testemunho_reabertura where id = v_id) = 'Marcado por engano',
+    format('operador lê=%s · leitor lê=%s (total %s) · laboratório=%s · outro cliente=%s · inserir=%s · alterar=%s · apagar=%s · dono alterar=%s · dono apagar=%s · cascata=%s/%s',
+           v_op, v_leitor, v_total, v_lab, v_b, array_to_string(v_ins, ','), v_upd, v_del, v_dono_upd, v_dono_del, v_casc, v_resto));
+exception when others then perform pg_temp.tp_res('C1429_reabertura_historico_so_leitura_e_so_acrescenta', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1430 — trilha de auditoria: a reabertura entra em `auditoria` (histórico, com quem fez) e a limpeza do registro de extração também.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; ge constant text := '00000000-0000-0000-0000-0000000a0401'; v_h int; v_quem int; v_limpa int;
+begin
+  select count(*), count(*) filter (where user_id = ge::uuid) into v_h, v_quem
+    from public.auditoria where entidade_tipo = 'testemunho_reabertura' and acao = 'INSERT' and tenant_id = a::uuid;
+  select count(*) into v_limpa from public.auditoria
+   where entidade_tipo = 'testemunho_dado' and acao = 'UPDATE' and entidade_id = (select id from public.testemunho_dado where sondagem_id = pg_temp.rb_id(1))
+     and (depois->>'extraido_em') is null and (antes->>'extraido_em') is not null and user_id = ge::uuid;
+  perform pg_temp.tp_res('C1430_reabertura_auditoria', v_h >= 3 and v_quem >= 3 and v_limpa = 2,
+    format('linhas do histórico auditadas=%s (feitas pelo gestor=%s) · limpezas auditadas do testemunho 1=%s', v_h, v_quem, v_limpa));
+exception when others then perform pg_temp.tp_res('C1430_reabertura_auditoria', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1431 — quem pode reabrir (função que a tela e a action usam): gestor, administrador do cliente e dono do vínculo sim; operador, leitor, fiscal,
+-- apontador, laboratório e outro cliente não; concessão inexistente não. A inclusão de peça na remessa trava a linha de extração (a corrida
+-- inversa à da reabertura); a função de reabrir é definer, com a busca fixa, e só quem entrou executa.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; b constant text := '00000000-0000-0000-0000-0000000000b2'; p constant text := '00000000-0000-0000-0000-000000000a10'; v text[] := '{}'; x text;
+  v_trava boolean; v_fixa boolean; v_def boolean; v_pub boolean; v_anon boolean; v_auth boolean; v_pode_pub boolean;
+begin
+  foreach x in array array['0000000a0401', '0000000a0100', '0000000a0300', '0000000a0503', '0000000a0501', '0000000a0502', '0000000a0226'] loop
+    v := v || (x || '=' || pg_temp.rs_val('00000000-0000-0000-0000-' || x, a, format('select public.pode_reabrir_testemunho(%L)::text', p)));
+  end loop;
+  v := v || ('b0200=' || pg_temp.rs_val('00000000-0000-0000-0000-0000000b0200', b, format('select public.pode_reabrir_testemunho(%L)::text', p)));
+  v := v || ('inexistente=' || pg_temp.rs_val('00000000-0000-0000-0000-0000000a0100', a, format('select public.pode_reabrir_testemunho(%L)::text', gen_random_uuid())));
+  select prosrc ilike '%for share of d%' into v_trava from pg_proc where oid = 'public.fn_testemunho_remessa_item_valida()'::regprocedure;
+  select prosecdef, coalesce(array_to_string(proconfig, ',') like 'search_path=%', false) into v_def, v_fixa from pg_proc where oid = 'public.testemunho_reabrir(uuid, text)'::regprocedure;
+  select has_function_privilege('public', 'public.testemunho_reabrir(uuid, text)', 'execute'), has_function_privilege('anon', 'public.testemunho_reabrir(uuid, text)', 'execute'),
+         has_function_privilege('authenticated', 'public.testemunho_reabrir(uuid, text)', 'execute'), has_function_privilege('public', 'public.pode_reabrir_testemunho(uuid)', 'execute')
+    into v_pub, v_anon, v_auth, v_pode_pub;
+  perform pg_temp.tp_res('C1431_pode_reabrir_testemunho_so_gestor_e_administrador_e_travas_da_funcao',
+    (select count(*) from unnest(v) y where y like '%=true') = 2 and (select count(*) from unnest(v) y where y like '%=false') = 7
+    and v_trava and v_def and v_fixa and not v_pub and not v_anon and v_auth and not v_pode_pub,
+    array_to_string(v, ' · ') || format(' · remessa trava a linha=%s · definer=%s · busca fixa=%s · execute public=%s anon=%s authenticated=%s', v_trava, v_def, v_fixa, v_pub, v_anon, v_auth));
+exception when others then perform pg_temp.tp_res('C1431_pode_reabrir_testemunho_so_gestor_e_administrador_e_travas_da_funcao', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------
 \echo 'Resultados do teste de isolamento RLS:'

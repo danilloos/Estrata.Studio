@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
   extrair: vi.fn(),
   fechar: vi.fn(),
   producao: vi.fn(),
+  reabrir: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: h.refresh, push: vi.fn() }) }));
@@ -16,6 +17,7 @@ vi.mock("@/app/(operacao)/sondagens/testemunho_actions", () => ({
   marcarExtraidoAction: h.extrair,
   registrarFechamentoAction: h.fechar,
   salvarProducaoAction: h.producao,
+  reabrirTestemunhoAction: h.reabrir,
 }));
 
 import { TestemunhoPanel, type TestemunhoPanelProps } from "../[id]/TestemunhoPanel";
@@ -45,6 +47,106 @@ beforeEach(() => {
   h.extrair.mockResolvedValue({ ok: true });
   h.fechar.mockResolvedValue({ ok: true });
   h.producao.mockResolvedValue({ ok: true });
+  h.reabrir.mockResolvedValue({ ok: true });
+});
+
+describe("TestemunhoPanel — reabrir testemunho (0232)", () => {
+  const FECHADO = { ...EXTRAIDO, tapadoEm: "2026-12-24T19:00:00+00:00", tapadoLocal: "2026-12-24T16:00", tapamentoMaterial: "CBUQ" };
+  const abrir = () => fireEvent.click(screen.getByRole("button", { name: /^reabrir testemunho$/i }));
+
+  it("sem a permissão (padrão) ou sem extração não há botão", () => {
+    painel({ dado: EXTRAIDO });
+    expect(screen.queryByRole("button", { name: /reabrir testemunho/i })).toBeNull();
+  });
+
+  it("com permissão mas ainda não extraído: sem botão", () => {
+    painel({ dado: null, podeReabrir: true });
+    expect(screen.queryByRole("button", { name: /reabrir testemunho/i })).toBeNull();
+  });
+
+  it("com permissão e extraído: botão habilitado", () => {
+    painel({ dado: EXTRAIDO, podeReabrir: true });
+    expect(screen.getByRole("button", { name: /^reabrir testemunho$/i })).toBeEnabled();
+  });
+
+  it("o diálogo diz o que será apagado e o que fica, e exige o motivo", () => {
+    painel({ dado: FECHADO, podeReabrir: true });
+    abrir();
+    const dialogo = screen.getByRole("dialog");
+    expect(dialogo).toHaveTextContent(/data e hora da extração/i);
+    expect(dialogo).toHaveTextContent(/fechamento do furo/i);
+    expect(dialogo).toHaveTextContent(/fotos/i);
+    expect(dialogo).toHaveTextContent(/peça.*remessa/i);
+    expect(screen.getByRole("button", { name: /confirmar reabertura/i })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/motivo da reabertura/i), { target: { value: "marcado por engano" } });
+    expect(screen.getByRole("button", { name: /confirmar reabertura/i })).toBeEnabled();
+  });
+
+  it("confirmar chama a ação com o motivo e atualiza a página", async () => {
+    painel({ dado: EXTRAIDO, podeReabrir: true });
+    abrir();
+    fireEvent.change(screen.getByLabelText(/motivo da reabertura/i), { target: { value: "  marcado por engano " } });
+    fireEvent.click(screen.getByRole("button", { name: /confirmar reabertura/i }));
+    await waitFor(() => expect(h.reabrir).toHaveBeenCalled());
+    const [id, fd] = h.reabrir.mock.calls[0] as [string, FormData];
+    expect(id).toBe("s1");
+    expect(fd.get("motivo")).toBe("marcado por engano");
+    await waitFor(() => expect(h.refresh).toHaveBeenCalled());
+  });
+
+  it("recusa do servidor fica no diálogo, com o motivo digitado, e não atualiza a página", async () => {
+    h.reabrir.mockResolvedValue({ ok: false, error: "Este testemunho tem peça em remessa. Retire a peça da remessa antes de reabrir." });
+    painel({ dado: EXTRAIDO, podeReabrir: true });
+    abrir();
+    fireEvent.change(screen.getByLabelText(/motivo da reabertura/i), { target: { value: "engano" } });
+    fireEvent.click(screen.getByRole("button", { name: /confirmar reabertura/i }));
+    expect(await screen.findByText(/retire a peça da remessa/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/motivo da reabertura/i)).toHaveValue("engano");
+    expect(h.refresh).not.toHaveBeenCalled();
+  });
+
+  it("lista as reaberturas: quem, quando, motivo e as datas antigas", () => {
+    painel({
+      dado: null,
+      reaberturas: {
+        ok: true,
+        linhas: [
+          {
+            id: "r1",
+            reabertoEm: "2026-12-26T15:00:00+00:00",
+            motivo: "marcado por engano",
+            extraidoEmAntigo: "2026-12-24T17:30:00+00:00",
+            tapadoEmAntigo: "2026-12-24T19:00:00+00:00",
+            reabertoPor: "Gestora Exemplo",
+          },
+        ],
+      },
+    });
+    const lista = screen.getByRole("region", { name: /reaberturas/i });
+    expect(lista).toHaveTextContent("Gestora Exemplo");
+    expect(lista).toHaveTextContent("marcado por engano");
+    expect(lista).toHaveTextContent("26/12/2026 12:00");
+    expect(lista).toHaveTextContent("24/12/2026 14:30");
+    expect(lista).toHaveTextContent("24/12/2026 16:00");
+  });
+
+  it("reabertura sem fechamento antigo não inventa data", () => {
+    painel({
+      reaberturas: {
+        ok: true,
+        linhas: [{ id: "r1", reabertoEm: "2026-12-26T15:00:00+00:00", motivo: "m", extraidoEmAntigo: "2026-12-24T17:30:00+00:00", tapadoEmAntigo: null, reabertoPor: "Gestora Exemplo" }],
+      },
+    });
+    expect(screen.getByRole("region", { name: /reaberturas/i })).toHaveTextContent(/sem fechamento/i);
+  });
+
+  it("sem reaberturas a lista não aparece; erro de leitura aparece como alerta", () => {
+    const { unmount } = painel({ reaberturas: { ok: true, linhas: [] } });
+    expect(screen.queryByRole("region", { name: /reaberturas/i })).toBeNull();
+    unmount();
+    painel({ reaberturas: { ok: false, error: "Não foi possível carregar o histórico de reaberturas. Atualize a página." } });
+    expect(screen.getByText(/histórico de reaberturas/i)).toBeInTheDocument();
+  });
 });
 
 describe("TestemunhoPanel — etiqueta", () => {
