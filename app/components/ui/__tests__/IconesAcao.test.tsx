@@ -137,7 +137,7 @@ describe("ícones de ação nos componentes compartilhados", () => {
     );
     temIcone(screen.getByRole("button", { name: "Salvar rascunho" }));
     temIcone(screen.getByRole("link", { name: "Exportar Excel" }));
-    temIcone(screen.getByRole("link", { name: "Exportar PDF" }));
+    temIcone(screen.getByRole("link", { name: "Exportar PDF (não validado)" }));
     temIcone(screen.getByRole("button", { name: "Validar ficha" }));
     // Sem equivalente na biblioteca: continua só com texto.
     expect(screen.getByRole("button", { name: /Ver histórico/ }).querySelector("svg")).toBeNull();

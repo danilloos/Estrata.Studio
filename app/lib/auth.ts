@@ -547,11 +547,36 @@ export async function ehSoLaboratorio(): Promise<boolean> {
  */
 export async function requireObraDaFicha(fichaId: string): Promise<string> {
   if (!(await ehSoLaboratorio())) return requireActiveObra();
-  const supabase = await createServerClient();
-  const { data } = await supabase.from("ficha_en_saio").select("obra_id").eq("id", fichaId).maybeSingle();
-  const obra = (data as { obra_id?: string | null } | null)?.obra_id;
+  const obra = await obraDaFicha(fichaId);
   if (!obra) redirect("/fichas");
   return obra;
+}
+
+/** Obra da ficha, lida pela sessão (a RLS esconde ficha fora da concessão). Sem redirecionar: nulo se não vê ou se falhar. */
+export async function obraDaFicha(fichaId: string): Promise<string | null> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.from("ficha_en_saio").select("obra_id").eq("id", fichaId).maybeSingle();
+  if (error) {
+    logger.warn({ err: error }, "[auth.obraDaFicha]");
+    return null;
+  }
+  return (data as { obra_id?: string | null } | null)?.obra_id ?? null;
+}
+
+/**
+ * O que a pessoa baixa da ficha na obra (0228). Validada: PDF e planilha, para quem vê a ficha. Reprovada: só o PDF
+ * (com marca), para quem vê a ficha. Demais situações: só o PDF (com marca), para quem preenche E vê. Nunca planilha
+ * antes de validar. Espelha `registrar_emissao_ficha`. Botão e rota usam esta função (SEC-5 item 4). Erro = nega.
+ */
+export async function exportacoesDaFicha(
+  obraId: string,
+  status: string
+): Promise<{ pdf: boolean; xlsx: boolean }> {
+  const nada = { pdf: false, xlsx: false };
+  if (!obraId || !(await podeVerFichas(obraId))) return nada;
+  if (status === "validado") return { pdf: true, xlsx: true };
+  if (status === "reprovado") return { pdf: true, xlsx: false };
+  return { pdf: await podePreencherFicha(obraId), xlsx: false };
 }
 
 /**

@@ -5,7 +5,7 @@
  * falsa responde pela regra de `papelVeRelatorios`, para cada papel.
  */
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { USER_ROLES, papelVeRelatorios } from "@/lib/admin/schema";
+import { USER_ROLES, papelVeFichas } from "@/lib/admin/schema";
 
 const h = vi.hoisted(() => ({ papel: "leitor" as string, getFichaById: vi.fn(), rpc: vi.fn() }));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
@@ -30,18 +30,18 @@ const pedir = () =>
 
 beforeEach(() => {
   h.getFichaById.mockReset().mockResolvedValue({
-    id: "f1", fe_code: "FE17", codigo_exibicao: "F-1", resultado_calc: { x: 1 },
+    id: "f1", fe_code: "FE17", codigo_exibicao: "F-1", resultado_calc: { x: 1 }, status: "validado",
   });
   h.rpc.mockReset().mockImplementation(async (fn: string, args: { p_obra?: string }) =>
-    fn === "pode_ver_relatorios" && args?.p_obra === "obra-1"
-      ? { data: papelVeRelatorios(h.papel), error: null }
+    fn === "pode_ver_fichas" && args?.p_obra === "obra-1"
+      ? { data: papelVeFichas(h.papel), error: null }
       : { data: null, error: { code: "42501", message: "negado" } }
   );
 });
 
 describe("GET /api/fichas/[id]/export — Ver relatórios", () => {
-  // 0226: o laboratório vê as fichas pela tela (pode_ver_fichas), mas não baixa a exportação: ela segue a regra de "Ver relatórios".
-  it.each(["fiscal_usina", "apontador", "laboratorio"])("%s: 403 com a mensagem padrão, sem dado da ficha e sem ler a ficha", async (papel) => {
+  // 0228: a exportação da ficha validada segue a regra de "Ver fichas" (pode_ver_fichas): inclui o laboratório; fiscal da usina e apontador não.
+  it.each(["fiscal_usina", "apontador"])("%s: 403 com a mensagem padrão, sem dado da ficha e sem ler a ficha", async (papel) => {
     h.papel = papel;
     const res = await pedir();
     expect(res.status).toBe(403);
@@ -53,7 +53,7 @@ describe("GET /api/fichas/[id]/export — Ver relatórios", () => {
     expect(h.getFichaById).not.toHaveBeenCalled();
   });
 
-  it.each(USER_ROLES.filter((r) => r !== "fiscal_usina" && r !== "apontador" && r !== "laboratorio"))("%s: 200 com o arquivo", async (papel) => {
+  it.each(USER_ROLES.filter((r) => r !== "fiscal_usina" && r !== "apontador"))("%s: 200 com o arquivo", async (papel) => {
     h.papel = papel;
     const res = await pedir();
     expect(res.status).toBe(200);

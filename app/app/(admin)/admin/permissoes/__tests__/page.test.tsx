@@ -8,6 +8,8 @@ import {
   PAPEIS_RECEBER_REMESSA,
   PAPEIS_VALIDAR_FICHA,
   PAPEIS_VER_FICHAS,
+  PAPEIS_EMITIR_FICHA_NAO_VALIDADA,
+  PAPEIS_EMITIR_FICHA_REPROVADA,
 } from "@/lib/admin/schema";
 import { render, screen, within } from "@testing-library/react";
 import AdminPermissoesPage from "../page";
@@ -348,6 +350,21 @@ describe("/admin/permissoes — papel Laboratório (0226, SEC-5 regra 6)", () =>
     render(<AdminPermissoesPage />);
     expect(marcadosDa(/ver fichas de ensaio/i)).toEqual([...PAPEIS_VER_FICHAS].sort());
     expect(marcadosDa(/ver relatórios \(fichas de ensaio, indicadores e não conformidades\)/i)).not.toContain("laboratorio");
+  });
+
+  it("0228: PDF antes da validação = quem preenche e vê; PDF da reprovada = quem vê fichas; PDF e planilha da validada = quem vê fichas", () => {
+    render(<AdminPermissoesPage />);
+    expect(marcadosDa(/pdf da ficha ainda não validada/i)).toEqual([...PAPEIS_EMITIR_FICHA_NAO_VALIDADA].sort());
+    expect(marcadosDa(/pdf da ficha reprovada/i)).toEqual([...PAPEIS_EMITIR_FICHA_REPROVADA].sort());
+    expect(marcadosDa(/pdf e planilha da ficha já validada/i)).toEqual([...PAPEIS_VER_FICHAS].sort());
+    // leitor: só a reprovada e a validada; laboratório: as três; fiscal da usina e apontador: nenhuma
+    expect(marcadosDa(/pdf da ficha ainda não validada/i)).not.toContain("leitor");
+    expect(marcadosDa(/pdf da ficha reprovada/i)).toContain("leitor");
+    expect(marcadosDa(/pdf da ficha reprovada/i)).toContain("laboratorio");
+    for (const r of ["fiscal_usina", "apontador"]) {
+      expect(marcadosDa(/pdf da ficha reprovada/i)).not.toContain(r);
+      expect(marcadosDa(/pdf e planilha da ficha já validada/i)).not.toContain(r);
+    }
   });
 
   it("laboratório só tem as linhas de remessa, peça e ficha: nenhuma outra ação aparece marcada para ele", () => {

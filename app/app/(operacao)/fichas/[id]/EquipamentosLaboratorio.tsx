@@ -61,7 +61,9 @@ export function EquipamentosLaboratorio({ fichaId, ligados: ligadosDoServidor, d
 
   if (!editavel && ligados.length === 0) return null;
 
+  // Mesmo recipiente dos outros blocos da ficha (p-6, até 1400 px, centrado): sem ele o cartão ficava mais largo que os demais.
   return (
+    <div className="p-6 max-w-[1400px] mx-auto">
     <section className="bg-paper border border-subtle rounded-lg p-5 space-y-3" data-testid="ficha-equipamentos-lab">
       <h2 className="font-sans font-bold text-forest-ink text-lg">Equipamentos ({ligados.length})</h2>
       {ligados.length === 0 ? (
@@ -123,5 +125,6 @@ export function EquipamentosLaboratorio({ fichaId, ligados: ligadosDoServidor, d
         </p>
       )}
     </section>
+    </div>
   );
 }

@@ -100,6 +100,8 @@ readonly destinosPermitidos?: readonly string[];
 readonly loteEditavel?: boolean;
 /** 0227: sem baixar a ficha (o laboratório continua sem exportar). Padrão: como antes. */
 readonly exportDisponivel?: boolean;
+/** 0228: o laboratório só navega em /fichas e /perfil; o atalho da NF-e vira texto. Padrão: link como antes. */
+readonly soLaboratorio?: boolean;
 }
 
 const EMPTY_FE02: readonly Fe02Opcao[] = [];
@@ -124,6 +126,7 @@ podeDescartar = true,
 destinosPermitidos,
 loteEditavel = true,
 exportDisponivel = true,
+soLaboratorio = false,
 }: GradeFichaPanelProps) {
 // T-214 D2: leitor ve a grade como ficha terminal (somente leitura).
 const podeEscrever = usePodeEscrever();
@@ -334,7 +337,11 @@ data-has-sidebar={shouldShowSidebar ? "true" : undefined}
 {/* Origem — NF-e (unificação Recebimento de Carga, 2026-08-27) — mesmo
     testid/copy do FichaDetalhe fallback; fichas Wave 1 (FE17 etc.) são
     exatamente as que nascem do funil NF-e→análise do material. */}
-{ficha.nfe_id && ficha.nfe_numero && (
+{ficha.nfe_id && ficha.nfe_numero && (soLaboratorio ? (
+<span className="inline-flex items-center gap-1 text-app-label text-lichen" data-testid="ficha-detalhe-nfe-origem">
+Análise da NF-e {ficha.nfe_numero}
+</span>
+) : (
 <Link
 href={`/nfe/${ficha.nfe_id}`}
 className="inline-flex items-center gap-1 text-app-label text-lichen hover:text-forest-ink hover:underline"
@@ -342,7 +349,7 @@ data-testid="ficha-detalhe-nfe-origem"
 >
 Análise da NF-e {ficha.nfe_numero} ›
 </Link>
-)}
+))}
 
 {/* Equipamentos vinculados (QR, 0045) — acima da grade, visível sem scroll */}
 {equipamentos && equipamentos.length > 0 && (

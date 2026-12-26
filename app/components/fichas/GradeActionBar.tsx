@@ -51,6 +51,7 @@ updateFichaStatusAction,
 type UpdateFichaStatusState,
 } from "@/app/(operacao)/fichas/actions";
 import type { FichaVersaoRow } from "@/lib/ficha/schema";
+import { BOTAO_PDF_NAO_VALIDADO, fichaPrecisaDeMarca } from "@/lib/ficha/emissao";
 import { usePodeEscrever } from "@/lib/hooks/usePodeEscrever";
 import { GradeHistoricoModal } from "./GradeHistoricoModal";
 import {
@@ -93,7 +94,10 @@ readonly podeDescartar?: boolean;
 * vale a máquina de estados de sempre.
 */
 readonly destinosPermitidos?: readonly string[];
-/** 0227: baixar a ficha segue fechado para o laboratório (a rota responde 403); sem o botão. Padrão `true`. */
+/**
+ * 0228: baixar a ficha. Decidido em page.tsx por `exportacoesDaFicha` (a mesma função da rota): sem permissão, sem botão.
+ * Antes da validação o PDF diz "(não validado)". Padrão `true`.
+ */
 readonly exportDisponivel?: boolean;
 readonly className?: string;
 }
@@ -296,7 +300,7 @@ data-testid="grade-action-export-pdf"
 download
 >
 <ExportarPdfIcon width={20} height={20} />
-Exportar PDF
+{fichaPrecisaDeMarca(status) ? BOTAO_PDF_NAO_VALIDADO : "Exportar PDF"}
 </a>
 )}
 <button

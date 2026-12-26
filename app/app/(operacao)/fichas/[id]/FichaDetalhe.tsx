@@ -45,9 +45,11 @@ podeValidar?: boolean;
 podeDescartar?: boolean;
 /** 0227: destinos de status que `podeTransitarFicha` aceita (laboratório). */
 destinosPermitidos?: readonly string[];
+/** 0228: o laboratório só navega em /fichas e /perfil; NF-e, ensaio, projeto e lote viram texto. Padrão: links como antes. */
+soLaboratorio?: boolean;
 }
 
-export function FichaDetalhe({ ficha, versoes, equipamentos, podeValidar = false, podeDescartar = true, destinosPermitidos }: FichaDetalheProps) {
+export function FichaDetalhe({ ficha, versoes, equipamentos, podeValidar = false, podeDescartar = true, destinosPermitidos, soLaboratorio = false }: FichaDetalheProps) {
 return (
 <div
 className="p-6 max-w-[1400px] mx-auto space-y-5"
@@ -59,7 +61,11 @@ data-ficha-status={ficha.status}
 <BackLink href="/fichas" label="Fichas" />
 
 {/* Origem — NF-e (unificação Recebimento de Carga, 2026-08-27) */}
-{ficha.nfe_id && ficha.nfe_numero && (
+{ficha.nfe_id && ficha.nfe_numero && (soLaboratorio ? (
+<span className="inline-flex items-center gap-1 text-app-label text-lichen" data-testid="ficha-detalhe-nfe-origem">
+Análise da NF-e {ficha.nfe_numero}
+</span>
+) : (
 <Link
 href={`/nfe/${ficha.nfe_id}`}
 className="inline-flex items-center gap-1 text-app-label text-lichen hover:text-forest-ink hover:underline"
@@ -67,7 +73,7 @@ data-testid="ficha-detalhe-nfe-origem"
 >
 Análise da NF-e {ficha.nfe_numero} ›
 </Link>
-)}
+))}
 
 {/* Header */}
 <header
@@ -112,7 +118,7 @@ title={ficha.fe_code}
 <FichaStatusActions ficha={ficha} podeValidar={podeValidar} podeDescartar={podeDescartar} destinosPermitidos={destinosPermitidos} />
 
 {/* Vínculos (ensaio / projeto / lote) */}
-<Vinculos ficha={ficha} />
+<Vinculos ficha={ficha} semLinks={soLaboratorio} />
 
 {/* Versões históricas (timeline auditoria) */}
 <Versoes versoes={versoes} />
@@ -340,7 +346,7 @@ Motivo da reprovação / descarte
 );
 }
 
-function Vinculos({ ficha }: { ficha: FichaDetalheData }) {
+function Vinculos({ ficha, semLinks }: { ficha: FichaDetalheData; semLinks: boolean }) {
 return (
 <section
 className="bg-paper border border-subtle rounded-lg p-5"
@@ -351,11 +357,13 @@ Vínculos
 </h2>
 <ul className="space-y-2">
 <VinculoRow
+semLink={semLinks}
 label="Ensaio"
 href={ficha.ensaio_id ? `/ensaios/${ficha.ensaio_id}` : null}
 value={ficha.ensaio_id ? "Ver ensaio vinculado" : null}
 />
 <VinculoRow
+semLink={semLinks}
 label="Projeto de dosagem"
 href={
 ficha.projeto_dosagem_id
@@ -367,6 +375,7 @@ ficha.projeto_dosagem_id ? "Ver projeto de dosagem" : null
 }
 />
 <VinculoRow
+semLink={semLinks}
 label="Lote de usinagem"
 href={
 ficha.lote_usinagem_id ? `/lotes/${ficha.lote_usinagem_id}` : null
@@ -382,15 +391,20 @@ function VinculoRow({
 label,
 href,
 value,
+semLink = false,
 }: {
 label: string;
 href: string | null;
 value: string | null;
+/** Laboratório: o vínculo aparece como texto, sem atalho para fora de /fichas. */
+semLink?: boolean;
 }) {
 return (
 <li className="flex items-center justify-between gap-3">
 <span className="text-app-body text-lichen">{label}</span>
-{href && value ? (
+{href && value && semLink ? (
+<span className="text-app-body text-forest-ink">{value}</span>
+) : href && value ? (
 <Link
 href={href}
 className="text-app-body text-forest-ink hover:underline"

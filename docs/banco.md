@@ -348,9 +348,19 @@ Liga as telas de ficha ao papel `laboratorio` (DECISÃO-371). Exige aplicar no b
 
 Casos C1342 a C1354 na suíte de acesso (total 1217); o C1332 (varredura de tabelas que o laboratório lê) passou a listar `ficha_equipamento` e as sete visões. Desfazer: apagar as sete visões, as políticas `ficha_laboratorio_descartar` e `ficha_laboratorio_insert` e o gatilho de lote, e recolocar `laboratorio_sem_leitura` em `ficha_equipamento`, as duas travas e a função do gatilho da ficha como na `0226`.
 
+### Migration `0228` — ficha_emissao (PDF antes da validação)
+
+Registra quem emitiu cada PDF de ficha ainda não validada. Exige aplicar no banco.
+
+- **Tabela `ficha_emissao`**, só de acréscimo (modelo da `ficha_decisao`, `0182`): sem chave estrangeira para a ficha (a linha sobrevive a apagar a ficha), guarda código, ensaio, cliente, obra, situação e versão da ficha no momento, quem emitiu e quando. Situação aceita: as seis diferentes de `validado`. Leitura por quem vê a ficha, incluindo o laboratório nas obras dele; `anon` e `public` nada; `authenticated` sem insert, update nem delete.
+- **Função `registrar_emissao_ficha(p_ficha uuid)`** (`security definer`): é o único caminho de escrita. Recusa com 42501 quem não vê a ficha, e quem não preenche a ficha quando ela não está reprovada; ficha reprovada aceita todo papel que vê fichas (leitor incluso). Ficha validada: 23514 (o PDF validado não se registra).
+- Guardas C1339 (`laboratorio_sem_leitura`) e C260 (`leitor_sem_escrita_*`) cobrem a tabela nova.
+
+Casos C1355 a C1361 na suíte de acesso (total 1224). Desfazer: apagar a função e a tabela.
+
 ## Suíte de acesso (RLS)
 
-`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1217 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
+`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1224 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
 
 Em Windows e macOS (Docker Desktop):
 

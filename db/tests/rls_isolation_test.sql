@@ -29761,6 +29761,236 @@ select 'C1354_laboratorio_liga_equipamento_e_lote_so_na_ficha_que_ele_abriu',
        (select string_agg(k || '=' || coalesce(v, 'nulo'), ' · ' order by k) from _tp where k like 'c\_%' or k like 'exp\_f21%');
 
 -- ----------------------------------------------------------------------------
+-- 0228: emissão da ficha antes da validação (PDF com marca "não validado"). Registro só por função definer; leitura de quem vê a ficha.
+-- Casos C1355 em diante.
+-- ----------------------------------------------------------------------------
+reset role;
+set request.jwt.claims to '{}';
+truncate _tp;
+
+-- Executa um comando como um usuário autenticado (papel + claims) e devolve o texto do resultado ou o SQLSTATE do erro.
+create function pg_temp.em_como(p_user uuid, p_tenant uuid, p_sql text) returns text language plpgsql as $$
+declare v text;
+begin
+  perform set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'aud', 'authenticated', 'sub', p_user, 'app_metadata', json_build_object('tenant_id', p_tenant))::text, true);
+  set local role authenticated;
+  execute p_sql into v;
+  reset role;
+  perform set_config('request.jwt.claims', '{}', true);
+  return coalesce(v, 'nulo');
+exception when others then
+  return sqlstate;
+end $$;
+-- Mesmo, sem sessão: papel anon.
+create function pg_temp.em_anon(p_sql text) returns text language plpgsql as $$
+declare v text;
+begin
+  perform set_config('request.jwt.claims', '{}', true);
+  set local role anon;
+  execute p_sql into v;
+  reset role;
+  return coalesce(v, 'nulo');
+exception when others then
+  return sqlstate;
+end $$;
+
+-- Fichas da A1 em cada situação, e uma validada (a0230, já existente).
+insert into public.ficha_en_saio (id, tenant_id, obra_id, fe_code, familia, unidade, obra, estaca_km, contrato, data_coleta, data_ensaio, status) values
+  ('00000000-0000-0000-0000-000000228f01', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'FE17', 'ligantes', 'MPa', 'Obra A1', '8+001', 'CTR-E', '2026-08-01', '2026-08-01', 'rascunho'),
+  ('00000000-0000-0000-0000-000000228f02', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'FE17', 'ligantes', 'MPa', 'Obra A1', '8+002', 'CTR-E', '2026-08-01', '2026-08-01', 'em_coleta'),
+  ('00000000-0000-0000-0000-000000228f03', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'FE17', 'ligantes', 'MPa', 'Obra A1', '8+003', 'CTR-E', '2026-08-01', '2026-08-01', 'em_ensaio'),
+  ('00000000-0000-0000-0000-000000228f04', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'FE17', 'ligantes', 'MPa', 'Obra A1', '8+004', 'CTR-E', '2026-08-01', '2026-08-01', 'em_ensaio'),
+  ('00000000-0000-0000-0000-000000228f05', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'FE17', 'ligantes', 'MPa', 'Obra A1', '8+005', 'CTR-E', '2026-08-01', '2026-08-01', 'em_ensaio');
+update public.ficha_en_saio set status = 'reprovado', motivo_reprovacao = 'fora da faixa' where id = '00000000-0000-0000-0000-000000228f03';
+update public.ficha_en_saio set status = 'repetido' where id = '00000000-0000-0000-0000-000000228f04';
+update public.ficha_en_saio set status = 'descartado', motivo_reprovacao = 'amostra perdida' where id = '00000000-0000-0000-0000-000000228f05';
+-- Ficha apagada (exclusão lógica): não emite.
+insert into public.ficha_en_saio (id, tenant_id, obra_id, fe_code, familia, unidade, obra, estaca_km, contrato, data_coleta, data_ensaio, status, excluido_em) values
+  ('00000000-0000-0000-0000-000000228f06', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'FE17', 'ligantes', 'MPa', 'Obra A1', '8+006', 'CTR-E', '2026-08-01', '2026-08-01', 'rascunho', now());
+
+-- Quem tenta emitir a ficha em rascunho da A1 (228f01).
+insert into _tp values
+  ('r_operador', pg_temp.em_como('00000000-0000-0000-0000-0000000a0300', '00000000-0000-0000-0000-0000000000a1', $q$select (public.registrar_emissao_ficha('00000000-0000-0000-0000-000000228f01') is not null)::text$q$)),
+  ('r_gestor', pg_temp.em_como('00000000-0000-0000-0000-0000000a0401', '00000000-0000-0000-0000-0000000000a1', $q$select (public.registrar_emissao_ficha('00000000-0000-0000-0000-000000228f01') is not null)::text$q$)),
+  ('r_admin', pg_temp.em_como('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1', $q$select (public.registrar_emissao_ficha('00000000-0000-0000-0000-000000228f01') is not null)::text$q$)),
+  ('r_lab', pg_temp.em_como('00000000-0000-0000-0000-0000000a0226', '00000000-0000-0000-0000-0000000000a1', $q$select (public.registrar_emissao_ficha('00000000-0000-0000-0000-000000228f01') is not null)::text$q$)),
+  ('r_leitor', pg_temp.em_como('00000000-0000-0000-0000-0000000a0503', '00000000-0000-0000-0000-0000000000a1', $q$select (public.registrar_emissao_ficha('00000000-0000-0000-0000-000000228f01') is not null)::text$q$)),
+  ('r_fiscal', pg_temp.em_como('00000000-0000-0000-0000-0000000a0501', '00000000-0000-0000-0000-0000000000a1', $q$select (public.registrar_emissao_ficha('00000000-0000-0000-0000-000000228f01') is not null)::text$q$)),
+  ('r_apontador', pg_temp.em_como('00000000-0000-0000-0000-0000000a0502', '00000000-0000-0000-0000-0000000000a1', $q$select (public.registrar_emissao_ficha('00000000-0000-0000-0000-000000228f01') is not null)::text$q$)),
+  ('r_gestor_outra_concessao', pg_temp.em_como('00000000-0000-0000-0000-0000000a0504', '00000000-0000-0000-0000-0000000000a1', $q$select (public.registrar_emissao_ficha('00000000-0000-0000-0000-000000228f01') is not null)::text$q$)),
+  ('r_lab_outra_concessao', pg_temp.em_como('00000000-0000-0000-0000-0000000a0227', '00000000-0000-0000-0000-0000000000a1', $q$select (public.registrar_emissao_ficha('00000000-0000-0000-0000-000000228f01') is not null)::text$q$)),
+  ('r_lab_outro_cliente', pg_temp.em_como('00000000-0000-0000-0000-0000000b0226', '00000000-0000-0000-0000-0000000000b2', $q$select (public.registrar_emissao_ficha('00000000-0000-0000-0000-000000228f01') is not null)::text$q$)),
+  ('r_cliente_trocado', pg_temp.em_como('00000000-0000-0000-0000-0000000b0226', '00000000-0000-0000-0000-0000000000a1', $q$select (public.registrar_emissao_ficha('00000000-0000-0000-0000-000000228f01') is not null)::text$q$)),
+  ('r_anon', pg_temp.em_anon($q$select (public.registrar_emissao_ficha('00000000-0000-0000-0000-000000228f01') is not null)::text$q$)),
+  ('r_inexistente', pg_temp.em_como('00000000-0000-0000-0000-0000000a0300', '00000000-0000-0000-0000-0000000000a1', $q$select (public.registrar_emissao_ficha('00000000-0000-0000-0000-000000228fff') is not null)::text$q$));
+-- Situações que emitem (todas menos a validada), a validada e a apagada.
+insert into _tp values
+  ('s_em_coleta', pg_temp.em_como('00000000-0000-0000-0000-0000000a0300', '00000000-0000-0000-0000-0000000000a1', $q$select (public.registrar_emissao_ficha('00000000-0000-0000-0000-000000228f02') is not null)::text$q$)),
+  ('s_reprovado', pg_temp.em_como('00000000-0000-0000-0000-0000000a0300', '00000000-0000-0000-0000-0000000000a1', $q$select (public.registrar_emissao_ficha('00000000-0000-0000-0000-000000228f03') is not null)::text$q$)),
+  ('s_repetido', pg_temp.em_como('00000000-0000-0000-0000-0000000a0300', '00000000-0000-0000-0000-0000000000a1', $q$select (public.registrar_emissao_ficha('00000000-0000-0000-0000-000000228f04') is not null)::text$q$)),
+  ('s_descartado', pg_temp.em_como('00000000-0000-0000-0000-0000000a0300', '00000000-0000-0000-0000-0000000000a1', $q$select (public.registrar_emissao_ficha('00000000-0000-0000-0000-000000228f05') is not null)::text$q$)),
+  ('s_validado_operador', pg_temp.em_como('00000000-0000-0000-0000-0000000a0300', '00000000-0000-0000-0000-0000000000a1', $q$select (public.registrar_emissao_ficha('00000000-0000-0000-0000-0000000a0230') is not null)::text$q$)),
+  ('s_validado_admin', pg_temp.em_como('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1', $q$select (public.registrar_emissao_ficha('00000000-0000-0000-0000-0000000a0230') is not null)::text$q$)),
+  ('s_validado_lab', pg_temp.em_como('00000000-0000-0000-0000-0000000a0226', '00000000-0000-0000-0000-0000000000a1', $q$select (public.registrar_emissao_ficha('00000000-0000-0000-0000-0000000a0230') is not null)::text$q$)),
+  ('s_apagada', pg_temp.em_como('00000000-0000-0000-0000-0000000a0300', '00000000-0000-0000-0000-0000000000a1', $q$select (public.registrar_emissao_ficha('00000000-0000-0000-0000-000000228f06') is not null)::text$q$));
+-- Ficha REPROVADA (228f03): emite todo mundo que vê a ficha, leitor incluído (a fiscalização fica com o resultado ruim).
+-- Em qualquer outra situação o leitor segue de fora. Fiscal da usina e apontador não veem a ficha: de fora em todas.
+insert into _tp values
+  ('p_reprovado_leitor', pg_temp.em_como('00000000-0000-0000-0000-0000000a0503', '00000000-0000-0000-0000-0000000000a1', $q$select (public.registrar_emissao_ficha('00000000-0000-0000-0000-000000228f03') is not null)::text$q$)),
+  ('p_reprovado_fiscal', pg_temp.em_como('00000000-0000-0000-0000-0000000a0501', '00000000-0000-0000-0000-0000000000a1', $q$select (public.registrar_emissao_ficha('00000000-0000-0000-0000-000000228f03') is not null)::text$q$)),
+  ('p_reprovado_apontador', pg_temp.em_como('00000000-0000-0000-0000-0000000a0502', '00000000-0000-0000-0000-0000000000a1', $q$select (public.registrar_emissao_ficha('00000000-0000-0000-0000-000000228f03') is not null)::text$q$)),
+  ('p_reprovado_gestor_outra', pg_temp.em_como('00000000-0000-0000-0000-0000000a0504', '00000000-0000-0000-0000-0000000000a1', $q$select (public.registrar_emissao_ficha('00000000-0000-0000-0000-000000228f03') is not null)::text$q$)),
+  ('p_reprovado_lab_outra', pg_temp.em_como('00000000-0000-0000-0000-0000000a0227', '00000000-0000-0000-0000-0000000000a1', $q$select (public.registrar_emissao_ficha('00000000-0000-0000-0000-000000228f03') is not null)::text$q$)),
+  ('p_reprovado_anon', pg_temp.em_anon($q$select (public.registrar_emissao_ficha('00000000-0000-0000-0000-000000228f03') is not null)::text$q$)),
+  ('p_leitor_em_coleta', pg_temp.em_como('00000000-0000-0000-0000-0000000a0503', '00000000-0000-0000-0000-0000000000a1', $q$select (public.registrar_emissao_ficha('00000000-0000-0000-0000-000000228f02') is not null)::text$q$)),
+  ('p_leitor_repetido', pg_temp.em_como('00000000-0000-0000-0000-0000000a0503', '00000000-0000-0000-0000-0000000000a1', $q$select (public.registrar_emissao_ficha('00000000-0000-0000-0000-000000228f04') is not null)::text$q$)),
+  ('p_leitor_descartado', pg_temp.em_como('00000000-0000-0000-0000-0000000a0503', '00000000-0000-0000-0000-0000000000a1', $q$select (public.registrar_emissao_ficha('00000000-0000-0000-0000-000000228f05') is not null)::text$q$)),
+  ('p_leitor_validado', pg_temp.em_como('00000000-0000-0000-0000-0000000a0503', '00000000-0000-0000-0000-0000000000a1', $q$select (public.registrar_emissao_ficha('00000000-0000-0000-0000-0000000a0230') is not null)::text$q$));
+-- Esperado, lido pelo dono do banco: uma linha por emissão que passou (operador, gestor, admin e laboratório na 228f01; uma em cada outra situação).
+insert into _tp values
+  ('exp_f01', (select count(*) from public.ficha_emissao where ficha_id = '00000000-0000-0000-0000-000000228f01')::text),
+  ('exp_total', (select count(*) from public.ficha_emissao)::text),
+  ('exp_validada', (select count(*) from public.ficha_emissao where ficha_id = '00000000-0000-0000-0000-0000000a0230')::text),
+  ('exp_apagada', (select count(*) from public.ficha_emissao where ficha_id = '00000000-0000-0000-0000-000000228f06')::text),
+  ('exp_autores', (select string_agg(emitido_por::text, ',' order by emitido_por) from public.ficha_emissao where ficha_id = '00000000-0000-0000-0000-000000228f01')),
+  ('exp_reprovado', (select distinct ficha_status || '/' || ficha_versao::text || '/' || ficha_codigo || '/' || ficha_fe_code from public.ficha_emissao where ficha_id = '00000000-0000-0000-0000-000000228f03')),
+  ('exp_obra', (select distinct (obra_id = '00000000-0000-0000-0000-00000000a100' and tenant_id = '00000000-0000-0000-0000-0000000000a1')::text from public.ficha_emissao where ficha_id = '00000000-0000-0000-0000-000000228f03')),
+  ('exp_instante', (select distinct (emitido_em between now() - interval '1 minute' and clock_timestamp() + interval '1 second')::text from public.ficha_emissao where ficha_id = '00000000-0000-0000-0000-000000228f03'));
+
+-- C1355 — quem emite antes da validação: operador, gestor, administrador e laboratório da concessão (a sessão e o cliente conferem); leitor, fiscal da usina, apontador, gestor de outra concessão,
+-- laboratório de outra concessão e de outro cliente, sessão com cliente trocado, anônimo e ficha inexistente: 42501. Cada emissão que passa deixa uma linha, com o autor da sessão.
+insert into _test_results
+select 'C1355_emissao_so_quem_preenche_e_ve_a_ficha',
+       case when (select v from _tp where k = 'r_operador') = 'true' and (select v from _tp where k = 'r_gestor') = 'true'
+             and (select v from _tp where k = 'r_admin') = 'true' and (select v from _tp where k = 'r_lab') = 'true'
+             and (select v from _tp where k = 'r_leitor') = '42501' and (select v from _tp where k = 'r_fiscal') = '42501'
+             and (select v from _tp where k = 'r_apontador') = '42501' and (select v from _tp where k = 'r_gestor_outra_concessao') = '42501'
+             and (select v from _tp where k = 'r_lab_outra_concessao') = '42501' and (select v from _tp where k = 'r_lab_outro_cliente') = '42501'
+             and (select v from _tp where k = 'r_cliente_trocado') = '42501'
+             and (select v from _tp where k = 'r_anon') = '42501' and (select v from _tp where k = 'r_inexistente') = '42501'
+             and (select v from _tp where k = 'exp_f01') = '4' and (select v from _tp where k = 'exp_autores') =
+                 (select string_agg(u::text, ',' order by u) from unnest(array['00000000-0000-0000-0000-0000000a0300', '00000000-0000-0000-0000-0000000a0401', '00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000a0226']::uuid[]) u) then 'PASS' else 'FAIL' end,
+       (select string_agg(k || '=' || coalesce(v, 'nulo'), ' · ' order by k) from _tp where k like 'r\_%' or k = 'exp_f01' or k = 'exp_autores');
+
+-- C1356 — toda situação diferente de validado emite (em coleta, reprovado, repetido, descartado); ficha validada e ficha apagada não (23514 e 42501), e nada é gravado para elas;
+-- a linha guarda a situação, a versão, o código e o tipo de ensaio da ficha no momento, o cliente e a obra herdados da ficha, e o instante do banco.
+insert into _test_results
+select 'C1356_emissao_toda_situacao_menos_validado_e_copia_da_ficha',
+       case when (select v from _tp where k = 's_em_coleta') = 'true' and (select v from _tp where k = 's_reprovado') = 'true'
+             and (select v from _tp where k = 's_repetido') = 'true' and (select v from _tp where k = 's_descartado') = 'true'
+             and (select v from _tp where k = 's_validado_operador') = '23514' and (select v from _tp where k = 's_validado_admin') = '23514'
+             and (select v from _tp where k = 's_validado_lab') in ('23514', '42501') and (select v from _tp where k = 's_apagada') = '42501'
+             and (select v from _tp where k = 'exp_validada') = '0' and (select v from _tp where k = 'exp_apagada') = '0'
+             and (select v from _tp where k = 'exp_total') = '9'
+             and (select v from _tp where k = 'exp_reprovado') = 'reprovado/' || (select versao::text || '/' || coalesce(codigo_exibicao, unique_id, id::text) || '/FE17' from public.ficha_en_saio where id = '00000000-0000-0000-0000-000000228f03')
+             and (select v from _tp where k = 'exp_obra') = 'true' and (select v from _tp where k = 'exp_instante') = 'true' then 'PASS' else 'FAIL' end,
+       (select string_agg(k || '=' || coalesce(v, 'nulo'), ' · ' order by k) from _tp where k like 's\_%' or k like 'exp\_%');
+
+-- C1361 — ficha reprovada: o leitor emite (e a linha fica com o autor dele e a situação reprovado); fiscal da usina, apontador, gestor e laboratório de outra concessão e anônimo seguem de fora (42501);
+-- em coleta, repetida, descartada e validada o leitor continua recusado (42501).
+insert into _test_results
+select 'C1361_emissao_reprovada_leitor_emite_demais_situacoes_nao',
+       case when (select v from _tp where k = 'p_reprovado_leitor') = 'true'
+             and (select v from _tp where k = 'p_reprovado_fiscal') = '42501' and (select v from _tp where k = 'p_reprovado_apontador') = '42501'
+             and (select v from _tp where k = 'p_reprovado_gestor_outra') = '42501' and (select v from _tp where k = 'p_reprovado_lab_outra') = '42501'
+             and (select v from _tp where k = 'p_reprovado_anon') = '42501'
+             and (select v from _tp where k = 'p_leitor_em_coleta') = '42501' and (select v from _tp where k = 'p_leitor_repetido') = '42501'
+             and (select v from _tp where k = 'p_leitor_descartado') = '42501' and (select v from _tp where k = 'p_leitor_validado') = '42501'
+             and (select count(*) from public.ficha_emissao where ficha_id = '00000000-0000-0000-0000-000000228f03' and emitido_por = '00000000-0000-0000-0000-0000000a0503' and ficha_status = 'reprovado') = 1
+             and (select count(*) from public.ficha_emissao where emitido_por = '00000000-0000-0000-0000-0000000a0503') = 1 then 'PASS' else 'FAIL' end,
+       (select string_agg(k || '=' || coalesce(v, 'nulo'), ' · ' order by k) from _tp where k like 'p\_%');
+
+-- C1357 — escrita direta recusada: ninguém com sessão insere, altera ou apaga linha de emissão (42501), nem com os valores certos; anônimo não lê nem grava.
+insert into _tp values
+  ('w_ins_operador', pg_temp.em_como('00000000-0000-0000-0000-0000000a0300', '00000000-0000-0000-0000-0000000000a1', $q$insert into public.ficha_emissao (ficha_id, ficha_codigo, ficha_fe_code, tenant_id, obra_id, ficha_status, ficha_versao, emitido_por) values ('00000000-0000-0000-0000-000000228f01', 'x', 'FE17', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'rascunho', 1, '00000000-0000-0000-0000-0000000a0300')$q$)),
+  ('w_ins_admin', pg_temp.em_como('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1', $q$insert into public.ficha_emissao (ficha_id, ficha_codigo, ficha_fe_code, tenant_id, obra_id, ficha_status, ficha_versao, emitido_por) values ('00000000-0000-0000-0000-000000228f01', 'x', 'FE17', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'rascunho', 1, '00000000-0000-0000-0000-0000000a0100')$q$)),
+  ('w_ins_lab', pg_temp.em_como('00000000-0000-0000-0000-0000000a0226', '00000000-0000-0000-0000-0000000000a1', $q$insert into public.ficha_emissao (ficha_id, ficha_codigo, ficha_fe_code, tenant_id, obra_id, ficha_status, ficha_versao, emitido_por) values ('00000000-0000-0000-0000-000000228f01', 'x', 'FE17', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'rascunho', 1, '00000000-0000-0000-0000-0000000a0226')$q$)),
+  ('w_upd_admin', pg_temp.em_como('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1', $q$update public.ficha_emissao set emitido_por = '00000000-0000-0000-0000-0000000a0100'$q$)),
+  ('w_upd_operador', pg_temp.em_como('00000000-0000-0000-0000-0000000a0300', '00000000-0000-0000-0000-0000000000a1', $q$update public.ficha_emissao set ficha_codigo = 'forjada'$q$)),
+  ('w_del_admin', pg_temp.em_como('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1', $q$delete from public.ficha_emissao$q$)),
+  ('w_del_operador', pg_temp.em_como('00000000-0000-0000-0000-0000000a0300', '00000000-0000-0000-0000-0000000000a1', $q$delete from public.ficha_emissao$q$)),
+  ('w_anon_ins', pg_temp.em_anon($q$insert into public.ficha_emissao (ficha_id, ficha_codigo, ficha_fe_code, tenant_id, obra_id, ficha_status, ficha_versao, emitido_por) values ('00000000-0000-0000-0000-000000228f01', 'x', 'FE17', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'rascunho', 1, '00000000-0000-0000-0000-0000000a0300')$q$)),
+  ('w_anon_sel', pg_temp.em_anon($q$select count(*)::text from public.ficha_emissao$q$)),
+  ('w_total_depois', (select count(*) from public.ficha_emissao)::text),
+  ('w_forjada', (select count(*) from public.ficha_emissao where ficha_codigo in ('x', 'forjada'))::text);
+insert into _test_results
+select 'C1357_emissao_escrita_direta_recusada',
+       case when (select v from _tp where k = 'w_ins_operador') = '42501' and (select v from _tp where k = 'w_ins_admin') = '42501' and (select v from _tp where k = 'w_ins_lab') = '42501'
+             and (select v from _tp where k = 'w_upd_admin') = '42501' and (select v from _tp where k = 'w_upd_operador') = '42501'
+             and (select v from _tp where k = 'w_del_admin') = '42501' and (select v from _tp where k = 'w_del_operador') = '42501'
+             and (select v from _tp where k = 'w_anon_ins') = '42501' and (select v from _tp where k = 'w_anon_sel') = '42501'
+             and (select v from _tp where k = 'w_total_depois') = (select v from _tp where k = 'exp_total') and (select v from _tp where k = 'w_forjada') = '0' then 'PASS' else 'FAIL' end,
+       (select string_agg(k || '=' || coalesce(v, 'nulo'), ' · ' order by k) from _tp where k like 'w\_%');
+
+-- C1358 — leitura: quem vê a ficha lê as emissões dela (operador, gestor, administrador, leitor e o laboratório da concessão, só das obras dele); fiscal da usina, apontador, gestor de outra concessão,
+-- laboratório de outra concessão e laboratório de outro cliente leem 0; o laboratório continua sem ler as decisões da ficha.
+insert into _tp values
+  ('l_operador', pg_temp.em_como('00000000-0000-0000-0000-0000000a0300', '00000000-0000-0000-0000-0000000000a1', $q$select count(*)::text from public.ficha_emissao$q$)),
+  ('l_gestor', pg_temp.em_como('00000000-0000-0000-0000-0000000a0401', '00000000-0000-0000-0000-0000000000a1', $q$select count(*)::text from public.ficha_emissao$q$)),
+  ('l_admin', pg_temp.em_como('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1', $q$select count(*)::text from public.ficha_emissao$q$)),
+  ('l_leitor', pg_temp.em_como('00000000-0000-0000-0000-0000000a0503', '00000000-0000-0000-0000-0000000000a1', $q$select count(*)::text from public.ficha_emissao$q$)),
+  ('l_lab', pg_temp.em_como('00000000-0000-0000-0000-0000000a0226', '00000000-0000-0000-0000-0000000000a1', $q$select count(*)::text from public.ficha_emissao$q$)),
+  ('l_lab_f01', pg_temp.em_como('00000000-0000-0000-0000-0000000a0226', '00000000-0000-0000-0000-0000000000a1', $q$select count(*)::text from public.ficha_emissao where ficha_id = '00000000-0000-0000-0000-000000228f01'$q$)),
+  ('l_lab_decisao', pg_temp.em_como('00000000-0000-0000-0000-0000000a0226', '00000000-0000-0000-0000-0000000000a1', $q$select count(*)::text from public.ficha_decisao$q$)),
+  ('l_fiscal', pg_temp.em_como('00000000-0000-0000-0000-0000000a0501', '00000000-0000-0000-0000-0000000000a1', $q$select count(*)::text from public.ficha_emissao$q$)),
+  ('l_apontador', pg_temp.em_como('00000000-0000-0000-0000-0000000a0502', '00000000-0000-0000-0000-0000000000a1', $q$select count(*)::text from public.ficha_emissao$q$)),
+  ('l_gestor_outra', pg_temp.em_como('00000000-0000-0000-0000-0000000a0504', '00000000-0000-0000-0000-0000000000a1', $q$select count(*)::text from public.ficha_emissao$q$)),
+  ('l_lab_outra', pg_temp.em_como('00000000-0000-0000-0000-0000000a0227', '00000000-0000-0000-0000-0000000000a1', $q$select count(*)::text from public.ficha_emissao$q$)),
+  ('l_lab_outro_cliente', pg_temp.em_como('00000000-0000-0000-0000-0000000b0226', '00000000-0000-0000-0000-0000000000b2', $q$select count(*)::text from public.ficha_emissao$q$));
+insert into _test_results
+select 'C1358_emissao_leitura_de_quem_ve_a_ficha',
+       case when (select v from _tp where k = 'l_operador') = (select v from _tp where k = 'exp_total') and (select v from _tp where k = 'l_gestor') = (select v from _tp where k = 'exp_total')
+             and (select v from _tp where k = 'l_admin') = (select v from _tp where k = 'exp_total') and (select v from _tp where k = 'l_leitor') = (select v from _tp where k = 'exp_total')
+             and (select v from _tp where k = 'l_lab') = (select v from _tp where k = 'exp_total') and (select v from _tp where k = 'l_lab_f01') = (select v from _tp where k = 'exp_f01')
+             and (select v from _tp where k = 'l_lab_decisao') = '0'
+             and (select v from _tp where k = 'l_fiscal') = '0' and (select v from _tp where k = 'l_apontador') = '0' and (select v from _tp where k = 'l_gestor_outra') = '0'
+             and (select v from _tp where k = 'l_lab_outra') = '0' and (select v from _tp where k = 'l_lab_outro_cliente') = '0' then 'PASS' else 'FAIL' end,
+       (select string_agg(k || '=' || coalesce(v, 'nulo'), ' · ' order by k) from _tp where k like 'l\_%');
+
+-- C1359 — forma da tabela e da função: RLS ligada; authenticated só tem SELECT; anon e public nada; a função grava como definer, com search_path fixo, e só authenticated executa;
+-- sem chave estrangeira para a ficha (a linha sobrevive a ela); com as três travas de leitor e a trava do laboratório; a lista de situações da linha não aceita validado.
+do $$
+declare
+  v_rls boolean; v_priv text; v_anon boolean; v_def boolean; v_cfg text[]; v_exec_auth boolean; v_exec_anon boolean; v_exec_public boolean;
+  v_fk_ficha int; v_pol text; v_chk text;
+begin
+  select c.relrowsecurity into v_rls from pg_class c where c.oid = 'public.ficha_emissao'::regclass;
+  select string_agg(p, ',' order by p) into v_priv from unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) p
+    where has_table_privilege('authenticated', 'public.ficha_emissao', p);
+  select bool_or(has_table_privilege('anon', 'public.ficha_emissao', p)) into v_anon from unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE']) p;
+  select p.prosecdef, p.proconfig into v_def, v_cfg from pg_proc p where p.oid = 'public.registrar_emissao_ficha(uuid)'::regprocedure;
+  v_exec_auth := has_function_privilege('authenticated', 'public.registrar_emissao_ficha(uuid)', 'execute');
+  v_exec_anon := has_function_privilege('anon', 'public.registrar_emissao_ficha(uuid)', 'execute');
+  select exists (select 1 from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+                  where p.oid = 'public.registrar_emissao_ficha(uuid)'::regprocedure and a.grantee = 0 and a.privilege_type = 'EXECUTE') into v_exec_public;
+  select count(*) into v_fk_ficha from pg_constraint where conrelid = 'public.ficha_emissao'::regclass and contype = 'f' and confrelid = 'public.ficha_en_saio'::regclass;
+  select string_agg(policyname || ':' || permissive || ':' || cmd, ',' order by policyname) into v_pol from pg_policies where schemaname = 'public' and tablename = 'ficha_emissao';
+  select pg_get_constraintdef(oid) into v_chk from pg_constraint where conrelid = 'public.ficha_emissao'::regclass and conname = 'ficha_emissao_ficha_status_check';
+  insert into _test_results values ('C1359_emissao_forma_da_tabela_e_da_funcao',
+    case when v_rls and v_priv = 'SELECT' and not coalesce(v_anon, false) and v_def and v_cfg is not null and v_exec_auth and not v_exec_anon and not v_exec_public
+               and v_fk_ficha = 0
+               and v_pol like '%laboratorio_sem_leitura:RESTRICTIVE:SELECT%' and v_pol like '%leitor_sem_escrita_ins:RESTRICTIVE:INSERT%'
+               and v_pol like '%leitor_sem_escrita_upd:RESTRICTIVE:UPDATE%' and v_pol like '%leitor_sem_escrita_del:RESTRICTIVE:DELETE%'
+               and v_chk like '%rascunho%' and v_chk like '%reprovado%' and v_chk not like '%validado%' then 'PASS' else 'FAIL' end,
+    format('rls=%s authenticated=%s anon=%s definer=%s cfg=%s exec_auth=%s exec_anon=%s exec_public=%s fk_ficha=%s policies=%s check=%s', v_rls, v_priv, v_anon, v_def, v_cfg, v_exec_auth, v_exec_anon, v_exec_public, v_fk_ficha, v_pol, v_chk));
+end $$;
+
+-- C1360 — a trilha sobrevive à ficha: apagar a ficha de verdade não apaga a emissão; o administrador do cliente a lê, o laboratório e o gestor não.
+delete from public.ficha_en_saio where id = '00000000-0000-0000-0000-000000228f02';
+insert into _tp values
+  ('o_dono', (select count(*) from public.ficha_emissao where ficha_id = '00000000-0000-0000-0000-000000228f02')::text),
+  ('o_admin', pg_temp.em_como('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1', $q$select count(*)::text from public.ficha_emissao where ficha_id = '00000000-0000-0000-0000-000000228f02'$q$)),
+  ('o_gestor', pg_temp.em_como('00000000-0000-0000-0000-0000000a0401', '00000000-0000-0000-0000-0000000000a1', $q$select count(*)::text from public.ficha_emissao where ficha_id = '00000000-0000-0000-0000-000000228f02'$q$)),
+  ('o_lab', pg_temp.em_como('00000000-0000-0000-0000-0000000a0226', '00000000-0000-0000-0000-0000000000a1', $q$select count(*)::text from public.ficha_emissao where ficha_id = '00000000-0000-0000-0000-000000228f02'$q$));
+insert into _test_results
+select 'C1360_emissao_sobrevive_a_ficha_apagada',
+       case when (select v from _tp where k = 'o_dono') = '1' and (select v from _tp where k = 'o_admin') = '1'
+             and (select v from _tp where k = 'o_gestor') = '0' and (select v from _tp where k = 'o_lab') = '0' then 'PASS' else 'FAIL' end,
+       (select string_agg(k || '=' || coalesce(v, 'nulo'), ' · ' order by k) from _tp where k like 'o\_%');
+reset role;
+set request.jwt.claims to '{}';
+
+-- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------
 \echo 'Resultados do teste de isolamento RLS:'

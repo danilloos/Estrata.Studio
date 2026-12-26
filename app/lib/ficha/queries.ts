@@ -31,6 +31,7 @@ import type {
 } from "./schema";
 import { fichaToBadgeStatus, FICHA_STATUS_TERMINAIS } from "./status";
 import type { FichaDecisaoRow } from "./decisao";
+import type { FichaEmissaoRow } from "./emissao";
 import type { FichaFamilia } from "./schema";
 import { FICHA_CATALOG } from "@/lib/domain/ficha_catalogo";
 import { camposObrigatoriosVazios, getSpec, mensagemCompletude } from "@/lib/domain/ficha_catalogo/_helpers";
@@ -355,6 +356,63 @@ export async function listDecisoesByFichaId(
     })),
     desde: typeof desde === "string" ? desde : null,
   };
+}
+
+/**
+ * Registra um PDF emitido antes da validação (0228). Quem, quando, situação e versão vêm do banco (`auth.uid()`,
+ * relógio e a própria ficha). Devolve `false` se o banco recusar ou não confirmar: a rota então não entrega o arquivo.
+ */
+export async function registrarEmissaoFicha(fichaId: string): Promise<boolean> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("registrar_emissao_ficha", { p_ficha: fichaId });
+  if (error) {
+    logger.warn({ err: error }, "[ficha.registrarEmissaoFicha]");
+    return false;
+  }
+  return Boolean(data);
+}
+
+/** Nome do usuário da sessão para a faixa do PDF. Sem nome ou com erro: nulo (a faixa usa o rótulo neutro). */
+export async function nomeDoUsuario(userId: string): Promise<string | null> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.from("app_user").select("nome").eq("id", userId).maybeSingle();
+  if (error) {
+    logger.warn({ err: error }, "[ficha.nomeDoUsuario]");
+    return null;
+  }
+  return (data as { nome?: string | null } | null)?.nome || null;
+}
+
+/**
+ * Emissões de PDF não validado da ficha, em ordem cronológica. A RLS decide quem lê (quem vê a ficha, inclusive o
+ * laboratório das obras dele). Nome do autor como em `listDecisoesByFichaId`. Falha → lista vazia, sem lançar.
+ */
+export async function listEmissoesByFichaId(fichaId: string): Promise<FichaEmissaoRow[]> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase
+    .from("ficha_emissao")
+    .select("id, ficha_status, ficha_versao, emitido_por, emitido_em")
+    .eq("ficha_id", fichaId)
+    .order("emitido_em", { ascending: true });
+  if (error) {
+    logger.warn({ err: error }, "[ficha.listEmissoesByFichaId]");
+    return [];
+  }
+  const ids = [...new Set((data ?? []).map((r) => r.emitido_por as string))];
+  const nomes = new Map<string, string>();
+  if (ids.length > 0) {
+    const { data: usuarios, error: erroNomes } = await supabase.from("app_user").select("id, nome").in("id", ids);
+    if (erroNomes) logger.warn({ err: erroNomes }, "[ficha.listEmissoesByFichaId.nomes]");
+    for (const u of usuarios ?? []) if (u.nome) nomes.set(u.id as string, u.nome as string);
+  }
+  return (data ?? []).map((r) => ({
+    id: r.id as string,
+    ficha_status: r.ficha_status as string,
+    ficha_versao: r.ficha_versao as number,
+    emitido_por: r.emitido_por as string,
+    emitido_por_nome: nomes.get(r.emitido_por as string) ?? null,
+    emitido_em: r.emitido_em as string,
+  }));
 }
 
 // ----------------------------------------------------------------------------

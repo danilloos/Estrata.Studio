@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { HistoricoDecisoes } from "../HistoricoDecisoes";
 import type { FichaDecisaoRow } from "@/lib/ficha/decisao";
+import { EVENTO_EMISSAO, type FichaEmissaoRow } from "@/lib/ficha/emissao";
 
 function decisao(over: Partial<FichaDecisaoRow>): FichaDecisaoRow {
   return {
@@ -54,6 +55,56 @@ describe("HistoricoDecisoes", () => {
     const item = screen.getByTestId("ficha-decisao-1");
     expect(item.textContent).toContain("Sistema");
     expect(item.textContent).not.toContain("Justificativa");
+  });
+
+  describe("emissões de PDF não validado (0228)", () => {
+    const emissao = (over: Partial<FichaEmissaoRow> = {}): FichaEmissaoRow => ({
+      id: "e1",
+      ficha_status: "em_ensaio",
+      ficha_versao: 2,
+      emitido_por: "00000000-0000-0000-0000-0000000a0f09",
+      emitido_por_nome: "Operador Fictício",
+      emitido_em: "2031-08-02T01:30:00Z",
+      ...over,
+    });
+
+    it("a emissão aparece com 'PDF não validado emitido', data, autor e situação", () => {
+      render(<HistoricoDecisoes decisoes={[]} desde={null} emissoes={[emissao()]} />);
+      const item = screen.getByTestId("ficha-emissao-e1");
+      expect(within(item).getByText(EVENTO_EMISSAO)).toBeTruthy();
+      expect(item.textContent).toContain("01/08/2031 22:30");
+      expect(item.textContent).toContain("Operador Fictício");
+      expect(item.textContent).toContain("Em ensaio");
+      expect(item.textContent).not.toContain("0a0f09");
+    });
+
+    it("decisões e emissões saem juntas, em ordem de data", () => {
+      render(
+        <HistoricoDecisoes
+          decisoes={[decisao({ id: "d1", feito_em: "2031-01-06T10:00:00Z" }), decisao({ id: "d2", feito_em: "2031-01-08T10:00:00Z" })]}
+          desde={null}
+          emissoes={[emissao({ id: "e1", emitido_em: "2031-01-07T10:00:00Z" })]}
+        />,
+      );
+      const ids = screen.getAllByTestId(/^ficha-(decisao|emissao)-/).map((i) => i.getAttribute("data-testid"));
+      expect(ids).toEqual(["ficha-decisao-d1", "ficha-emissao-e1", "ficha-decisao-d2"]);
+    });
+
+    it("laboratório: só emissões (as decisões ele não lê) aparecem, sem a frase de 'nenhuma decisão'", () => {
+      render(<HistoricoDecisoes decisoes={[]} desde="2031-01-05T12:00:00Z" emissoes={[emissao()]} />);
+      expect(screen.getByTestId("ficha-emissao-e1")).toBeTruthy();
+      expect(screen.queryByTestId("ficha-historico-decisoes-vazio")).toBeNull();
+    });
+
+    it("emissão sem nome visível mostra rótulo neutro", () => {
+      render(<HistoricoDecisoes decisoes={[]} desde={null} emissoes={[emissao({ emitido_por_nome: null })]} />);
+      expect(screen.getByTestId("ficha-emissao-e1").textContent).toContain("Usuário da obra");
+    });
+
+    it("sem decisões nem emissões, o estado vazio de sempre", () => {
+      render(<HistoricoDecisoes decisoes={[]} desde={null} emissoes={[]} />);
+      expect(screen.getByText("Nenhuma decisão registrada ainda.")).toBeTruthy();
+    });
   });
 
   it("texto livre sem espaço quebra a palavra (justificativa e nome do autor), sem rolagem horizontal", () => {

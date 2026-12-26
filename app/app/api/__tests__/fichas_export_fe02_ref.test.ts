@@ -19,6 +19,10 @@ vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => ({ value: "o
 vi.mock("@/lib/auth", () => ({
   ACTIVE_OBRA_COOKIE: "pavicycle_obra_id",
   podeVerRelatorios: async () => true,
+  podeVerFichas: async () => true,
+  exportacoesDaFicha: async () => ({ pdf: true, xlsx: true }),
+  obraDaFicha: async () => null,
+  ehSoLaboratorio: async () => false,
   SEM_ACESSO_RELATORIOS: "sem acesso a relatórios",
 }));
 vi.mock("@/lib/supabase-server", () => ({
@@ -31,6 +35,7 @@ vi.mock("@/lib/ficha/queries", () => ({
   getFichaById: async () => ({
     id: "f1",
     fe_code: "FE04",
+    status: "validado",
     variante: null,
     codigo_exibicao: "FE04-1",
     atributos: { fe02_ref_id: "r1" },
