@@ -21,6 +21,7 @@ vi.mock("@/lib/auth", () => ({
   requireUser: async () => ({ id: "u1", email: "u@x.com" }),
   requireActiveObra: async () => "o1",
   ehSoLaboratorio: async () => h.soLab.valor,
+  aquecerObraAtiva: async () => {},
 }));
 vi.mock("@/lib/admin/schema", () => ({ PAPEL_LABORATORIO: "laboratorio" }));
 vi.mock("@/lib/shell/contexto", () => ({
