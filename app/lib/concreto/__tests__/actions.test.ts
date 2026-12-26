@@ -85,7 +85,8 @@ describe("criarMoldagemAction", () => {
     expect(h.podeEscreverConcessao).toHaveBeenCalledWith("p1");
     expect(h.criar).toHaveBeenCalledWith(expect.objectContaining({ projetoId: "p1", obraId: "o1", idades: [7, 28], fckMpa: 30 }));
     expect(r).toEqual({ ok: true, id: "m1", codigo: "CPC-0001" });
-    expect(h.revalidate).toHaveBeenCalled();
+    // A lista de moldagens agora vive em /fichas (categoria Concreto).
+    expect(h.revalidate).toHaveBeenCalledWith("/fichas");
   });
 
   it("sem concessão na obra ativa, recusa", async () => {
@@ -166,7 +167,7 @@ describe("abrirFichaDoCilindroAction", () => {
     });
     expect(h.ligar).toHaveBeenCalledWith(ID, "f-nova", "cp1");
     // A lista, a página da moldagem e a página da ficha mostram o vínculo: as três atualizam.
-    expect(h.revalidate).toHaveBeenCalledWith("/concreto");
+    expect(h.revalidate).toHaveBeenCalledWith("/fichas");
     expect(h.revalidate).toHaveBeenCalledWith("/concreto/[id]", "page");
     expect(h.revalidate).toHaveBeenCalledWith("/fichas/[id]", "page");
   });

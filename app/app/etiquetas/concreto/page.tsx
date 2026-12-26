@@ -23,7 +23,7 @@ export default async function EtiquetasConcretoImpressaoPage(props: {
   const sp = await props.searchParams;
   const moldagem = um(sp.moldagem);
   const etiquetas = moldagem ? await etiquetasDaMoldagem(moldagem, um(sp.cilindro)) : null;
-  const voltar = moldagem ? `/concreto/${moldagem}` : "/concreto";
+  const voltar = moldagem ? `/concreto/${moldagem}` : "/fichas?categoria=concreto";
 
   if (!etiquetas) {
     return (

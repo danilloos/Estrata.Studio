@@ -46,7 +46,7 @@ export default async function MoldagemPage(props: { params: Promise<{ id: string
 
   return (
     <div className="space-y-5 p-4 lg:p-6 max-w-[1400px] mx-auto">
-      <Link href="/concreto" className="inline-flex items-center gap-1.5 min-h-[48px] text-app-body text-forest-ink underline">
+      <Link href="/fichas?categoria=concreto" className="inline-flex items-center gap-1.5 min-h-[48px] text-app-body text-forest-ink underline">
         <SetaIcon para="esquerda" aria-hidden /> Voltar às moldagens
       </Link>
 
