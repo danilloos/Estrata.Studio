@@ -1,13 +1,10 @@
 import { NavIconBase, type NavIconProps } from "./NavIconBase";
 
-/** Notas fiscais: recibo com linhas de texto. Origem: Lucide (receipt-text), ISC. */
+/** Notas fiscais. Desenho próprio. */
 export function NotasFiscaisIcon(props: NavIconProps) {
   return (
-    <NavIconBase {...props}>
-      <path d="M13 16H8" />
-      <path d="M14 8H8" />
-      <path d="M16 12H8" />
-      <path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z" />
+    <NavIconBase cheio="M11 13h5v3.2h-5z" {...props}>
+      <path d="M5 3.5h14v17l-2.3-1.7-2.4 1.7-2.3-1.7-2.3 1.7-2.4-1.7L5 20.5zM8.5 7.5h7M8.5 10.7h4" />
     </NavIconBase>
   );
 }

@@ -1,14 +1,10 @@
 import { NavIconBase, type NavIconProps } from "../nav/NavIconBase";
 
-/** Medir arquivo (F03): folha com linha de cota. Origem: contorno Lucide (file), ISC, + linha de cota de desenho próprio. */
+/** Medir arquivo (F03). Desenho próprio. */
 export function MedirArquivoIcon(props: NavIconProps) {
   return (
-    <NavIconBase {...props}>
-      <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
-      <path d="M14 2v5a1 1 0 0 0 1 1h5" />
-      <path d="M8 16h8" />
-      <path d="M8 13.5v5" />
-      <path d="M16 13.5v5" />
+    <NavIconBase cheio="M14.5 2.7 19.8 8h-5.3z" {...props}>
+      <path d="M5 3.5h10l4 4v13H5zM8.5 14.5h7M8.5 12v5M15.5 12v5" />
     </NavIconBase>
   );
 }

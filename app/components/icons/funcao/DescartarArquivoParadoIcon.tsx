@@ -1,15 +1,10 @@
 import { NavIconBase, type NavIconProps } from "../nav/NavIconBase";
 
-/** Descartar arquivo com carga parada (F04): folha de contorno pontilhado com X. Origem: Lucide (file-x), ISC, com contorno pontilhado de desenho próprio. */
+/** Descartar arquivo com carga parada (F04). Desenho próprio. */
 export function DescartarArquivoParadoIcon(props: NavIconProps) {
   return (
-    <NavIconBase {...props}>
-      <g strokeLinecap="butt" strokeDasharray="3 2.5">
-        <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
-      </g>
-      <path d="M14 2v5a1 1 0 0 0 1 1h5" />
-      <path d="m14.5 12.5-5 5" />
-      <path d="m9.5 12.5 5 5" />
+    <NavIconBase cheio="M14.5 2.7 19.8 8h-5.3z" {...props}>
+      <path d="M5 8v-4.5h4M12.5 3.5H15l4 4V10M19 13v3M19 18.5v2h-2.5M13.5 20.5h-3M7.5 20.5H5v-2.5M5 15v-3.5M9.5 11.5l5 5M14.5 11.5l-5 5" />
     </NavIconBase>
   );
 }

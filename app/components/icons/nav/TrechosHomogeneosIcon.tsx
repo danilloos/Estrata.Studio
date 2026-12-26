@@ -1,12 +1,10 @@
 import { NavIconBase, type NavIconProps } from "./NavIconBase";
 
-/** Trechos homogêneos: barra dividida em três trechos. Origem: desenho próprio. */
+/** Trechos homogêneos. Desenho próprio. */
 export function TrechosHomogeneosIcon(props: NavIconProps) {
   return (
-    <NavIconBase {...props}>
-      <rect x="3" y="8" width="18" height="8" rx="1.5" />
-      <path d="M9 8v8" />
-      <path d="M15 8v8" />
+    <NavIconBase cheio="M8.5 4.5h7v7h-7z" {...props}>
+      <path d="M2.5 4.5h19v7h-19zM2.5 15v5.5M8.5 15v5.5M15.5 15v5.5M21.5 15v5.5M2.5 17.8h19" />
     </NavIconBase>
   );
 }

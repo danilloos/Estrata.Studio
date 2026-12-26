@@ -1,11 +1,10 @@
 import { NavIconBase, type NavIconProps } from "./NavIconBase";
 
-/** Estudos e dosagem: Eixos e curva de granulometria. Origem: Lucide (chart-spline), ISC. */
+/** Estudos e dosagem. Desenho próprio. */
 export function EstudosIcon(props: NavIconProps) {
   return (
-    <NavIconBase {...props}>
-      <path d="M3 3v16a2 2 0 0 0 2 2h16" />
-      <path d="M7 16c.5-2 1.5-7 4-7 2 0 2 3 4 3 2.5 0 4.5-5 5-7" />
+    <NavIconBase cheio="M7 11.8h1.7v-1.7h2.4v1.7h1.8v-1.2h2.3v1.2H17v2.2H7z" {...props}>
+      <path d="M5 3.5h14v5H5zM5 8.5h14v5.5H5zM5 14h14v6.5H5z" />
     </NavIconBase>
   );
 }

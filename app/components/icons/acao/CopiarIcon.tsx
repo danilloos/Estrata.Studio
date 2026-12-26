@@ -1,11 +1,10 @@
 import { NavIconBase, type NavIconProps } from "../nav/NavIconBase";
 
-/** Copiar (A20). Origem: Lucide (copy), ISC. */
+/** Copiar (A20). Desenho próprio. */
 export function CopiarIcon(props: NavIconProps) {
   return (
-    <NavIconBase {...props}>
-      <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
-      <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+    <NavIconBase cheio="M8.2 8.2H21V21H8.2z" {...props}>
+      <path d="M15.5 5.5v-2h-12v12h2" />
     </NavIconBase>
   );
 }

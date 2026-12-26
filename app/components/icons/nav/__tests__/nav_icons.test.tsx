@@ -1,6 +1,4 @@
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { render } from "@testing-library/react";
 import * as nav from "../index";
 
@@ -35,28 +33,11 @@ describe("ícones do menu", () => {
     expect(svg!.getAttribute("stroke-width")).toBe("1.75");
     expect(svg!.getAttribute("aria-hidden")).toBe("true");
     expect(svg!.children.length).toBeGreaterThan(0);
-    for (const el of Array.from(svg!.querySelectorAll("*"))) {
+    expect(svg!.querySelectorAll("[data-cheio]")).toHaveLength(1);
+    for (const el of Array.from(svg!.querySelectorAll("*:not([data-cheio])"))) {
       const f = el.getAttribute("fill");
       expect(f === null || f === "none").toBe(true);
     }
-  });
-
-  it("todo ícone listado em LICENSE-lucide.md existe", () => {
-    const md = readFileSync(resolve(__dirname, "../LICENSE-lucide.md"), "utf8");
-    const nomes = Array.from(md.matchAll(/^- `(\w+Icon)`/gm)).map((m) => m[1]);
-    expect(nomes.length).toBeGreaterThanOrEqual(25);
-    const exports = nav as unknown as Record<string, unknown>;
-    for (const n of nomes) expect(exports[n], n).toBeTypeOf("function");
-    expect(md).toContain("ISC License");
-  });
-
-  it("DescargaIcon (redesenhado, M11) mostra a seta caindo sobre uma pilha, desenho próprio", () => {
-    const { container } = render(<nav.DescargaIcon />);
-    const ds = Array.from(container.querySelectorAll("path")).map((p) => p.getAttribute("d"));
-    expect(ds).toEqual(["M12 3v7", "m9 7 3 3 3-3", "M5 21l4.5-6.5a3 3 0 0 1 5 0L19 21", "M3 21h18"]);
-    expect(container.querySelector("circle")).toBeNull();
-    const md = readFileSync(resolve(__dirname, "../LICENSE-lucide.md"), "utf8");
-    expect(md).not.toContain("`DescargaIcon`");
   });
 
   it("repassa props ao svg", () => {

@@ -1,13 +1,10 @@
 import { NavIconBase, type NavIconProps } from "./NavIconBase";
 
-/** Usinagem: Fábrica com chaminés em dente de serra: a usina que produz a massa. Origem: Lucide (factory), ISC. */
+/** Usinagem. Desenho próprio. */
 export function UsinagemIcon(props: NavIconProps) {
   return (
-    <NavIconBase {...props}>
-      <path d="M12 16h.01" />
-      <path d="M16 16h.01" />
-      <path d="M3 19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5a.5.5 0 0 0-.769-.422l-4.462 2.844A.5.5 0 0 1 15 10.5v-2a.5.5 0 0 0-.769-.422L9.77 10.922A.5.5 0 0 1 9 10.5V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z" />
-      <path d="M8 16h.01" />
+    <NavIconBase cheio="M1.5 20.5 5.2 15.5 9 20.5z" {...props}>
+      <path d="M12.5 3.5h5.5v10h-5.5zM13.5 13.5v7M17 13.5v7M21 3.5v17M5 16 12.5 6.5M10.5 20.5h11" />
     </NavIconBase>
   );
 }

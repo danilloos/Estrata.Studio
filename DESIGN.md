@@ -119,8 +119,9 @@ Ordem de baixo para cima: cabeçalhos fixos (z 10–50), cadastro flutuante `For
 ## Ícones
 
 - Um por item do menu lateral e por destino da barra inferior; título de grupo é só texto.
-- SVG plano. Grade 24×24, traço único de 1,75px, pontas e junções redondas, `currentColor`, sem preenchimento.
-- Genérico vem da biblioteca Lucide (ISC), copiado como SVG, sem dependência; de engenharia é desenho próprio.
+- SVG plano. Grade 24×24, traço único de 1,75px em canto vivo (pontas quadradas, junções em quina), `currentColor`.
+- Uma parte cheia por ícone, e só uma: o que o sistema registra ou mede (a camada, a amostra, a carga, o trecho). Vai na prop `cheio` de `NavIconBase`. Sinal simples (Novo, Fechar, Voltar, Menu, setas) fica só no traço.
+- Todos são desenho próprio, inspirados na rodovia e no laboratório. Não copiar de biblioteca de terceiros.
 - Um componente SVG por ícone, em três pastas de `app/components/icons/`: `nav/` (itens do menu, M01 a M45, e a base `NavIconBase`, que fixa o traço em 1,75), `acao/` (botões, A01 a A27) e `funcao/` (funções novas, F01 a F08). As pastas `acao/` e `funcao/` reusam a base de `nav/`; ícone que já existe no menu (F01 = Superfícies, F07 = Perfil da rodovia) é reexportado, não duplicado. Ícone novo não define cor nem traço próprios.
 - Botão principal leva ícone e texto. Nenhum botão fica só com ícone, salvo fechar, voltar e a busca da barra do topo (`Topbar`, ícone Buscar, com `aria-label` "Buscar (⌘K)"). O botão de menu do celular leva o ícone e a palavra "Menu".
 - Botões escritos direto em cada tela (Salvar, inclusive o enviar dos formulários, Editar, Excluir, Filtrar, Limpar filtros, Exportar, Baixar, Imprimir, Copiar, Reabrir, Tentar de novo) levam o ícone da ação antes do texto, com `inline-flex items-center gap-2 whitespace-nowrap`; 20 px no botão, 16 px em link ou botão pequeno. O "×" e o "✕" de remover item viram o ícone Excluir (lixeira): onde havia a palavra "Remover" ficam ícone e palavra; onde era só o símbolo fica só o ícone, com `aria-label` "Remover <o quê>" e o mesmo alvo de toque.

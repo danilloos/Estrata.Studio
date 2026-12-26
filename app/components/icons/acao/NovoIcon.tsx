@@ -1,11 +1,10 @@
 import { NavIconBase, type NavIconProps } from "../nav/NavIconBase";
 
-/** Novo / criar / registrar (A01). Origem: Lucide (plus), ISC. */
+/** Novo / criar / registrar (A01). Desenho próprio. */
 export function NovoIcon(props: NavIconProps) {
   return (
     <NavIconBase {...props}>
-      <path d="M5 12h14" />
-      <path d="M12 5v14" />
+      <path d="M12 4.5v15M4.5 12h15" />
     </NavIconBase>
   );
 }

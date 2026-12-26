@@ -1,11 +1,10 @@
 import { NavIconBase, type NavIconProps } from "../nav/NavIconBase";
 
-/** Voltar (A16). Origem: Lucide (arrow-left), ISC. */
+/** Voltar (A16). Desenho próprio. */
 export function VoltarIcon(props: NavIconProps) {
   return (
     <NavIconBase {...props}>
-      <path d="m12 19-7-7 7-7" />
-      <path d="M19 12H5" />
+      <path d="M20.5 12h-17M10 5.5 3.5 12l6.5 6.5" />
     </NavIconBase>
   );
 }

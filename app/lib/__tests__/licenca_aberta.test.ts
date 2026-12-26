@@ -50,7 +50,8 @@ describe("licença de código aberto", () => {
     expect(ler(arq)).toContain("SIL OPEN FONT LICENSE Version 1.1");
   });
 
-  it("a licença dos ícones Lucide continua ao lado dos ícones", () => {
-    expect(existsSync(join(APP, "components/icons/nav/LICENSE-lucide.md"))).toBe(true);
+  it("os ícones são desenho próprio: sem biblioteca de terceiros nem licença dela", () => {
+    expect(existsSync(join(APP, "components/icons/nav/LICENSE-lucide.md"))).toBe(false);
+    expect(ler(join(APP, "..", "NOTICE"))).not.toMatch(/lucide/i);
   });
 });

@@ -11,13 +11,7 @@ são marcas da titular e não são licenciados pela licença do código. Veja MA
 Material de terceiros distribuído neste repositório
 ------------------------------------------------------------------------
 
-1. Ícones Lucide (licença ISC)
-   Caminhos SVG copiados da biblioteca Lucide (lucide-static).
-   Copyright (c) 2026 Lucide Icons and Contributors
-   Copyright (c) 2013-present Cole Bemis (trecho derivado do Feather, licença MIT)
-   Texto completo: app/components/icons/nav/LICENSE-lucide.md
-
-2. Fontes (SIL Open Font License, Version 1.1)
+1. Fontes (SIL Open Font License, Version 1.1)
    - Overpass (app/public/fonts/Overpass-var.woff2)
      Copyright 2021 The Overpass Project Authors (https://github.com/RedHatOfficial/Overpass)
      Texto: app/public/fonts/OFL-Overpass.txt
@@ -25,12 +19,12 @@ Material de terceiros distribuído neste repositório
      Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)
      Texto: app/scripts/assets/OFL-SpaceGrotesk.txt
 
-3. Dados de norma pública
+2. Dados de norma pública
    app/lib/domain/fator-pagamento/tabelas-dnit.json reproduz valores de tabelas públicas do
    DNIT (nível de qualidade pelo método do desvio padrão, fator de pagamento).
    Norma e edição: CONFERIR (o arquivo não registra o número nem a edição da norma).
 
-4. Instalação em servidor próprio (deploy/servidor-proprio/ e auth/)
+3. Instalação em servidor próprio (deploy/servidor-proprio/ e auth/)
    Estas peças não são copiadas para o repositório: o compose as baixa como imagens, e o serviço
    de login (auth/) as instala como dependências. Cada uma segue a própria licença.
    Pacotes do serviço de login (auth/package.json):
@@ -50,7 +44,7 @@ Material de terceiros distribuído neste repositório
    - node 24-alpine (licença MIT do Node.js; Alpine Linux com licenças variadas), base das imagens do
      login e das ferramentas.
 
-5. Leitura de planilhas enviadas (app/package.json)
+4. Leitura de planilhas enviadas (app/package.json)
    - xlsx 0.20.3, SheetJS Community Edition (licença Apache-2.0), https://sheetjs.com/
      Copyright (C) 2012-present SheetJS LLC. Baixado do endereço oficial do fabricante
      (https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz) e guardado sem alteração em

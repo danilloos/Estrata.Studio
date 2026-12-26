@@ -1,13 +1,10 @@
 import { NavIconBase, type NavIconProps } from "./NavIconBase";
 
-/** Descarga: seta de massa caindo sobre uma pilha. Origem: desenho próprio. */
+/** Descarga. Desenho próprio. */
 export function DescargaIcon(props: NavIconProps) {
   return (
-    <NavIconBase {...props}>
-      <path d="M12 3v7" />
-      <path d="m9 7 3 3 3-3" />
-      <path d="M5 21l4.5-6.5a3 3 0 0 1 5 0L19 21" />
-      <path d="M3 21h18" />
+    <NavIconBase cheio="M4 20.5 9.5 13h5l5.5 7.5z" {...props}>
+      <path d="M12 2.5v8M8.5 7l3.5 3.5L15.5 7M2 20.5h20" />
     </NavIconBase>
   );
 }

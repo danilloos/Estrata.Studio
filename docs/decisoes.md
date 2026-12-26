@@ -39,7 +39,7 @@ O código segue estas decisões. Mudar uma delas é decisão do dono do produto.
 - **Crédito do desenvolvedor:** "Estrata.Studio by vdc.studio" fica no produto.
 - **Marca fora da licença:** o nome "Estrata.Studio", o endosso "vdc.studio" e o logotipo de quatro barras são marca da titular (`MARCA.md`). Bifurcação pode dizer "baseado no Estrata.Studio". Não pode se apresentar como o original nem como endossada pela VDC, e deve trocar nome e logotipo ao distribuir produto modificado.
 - **Uso:** uso comercial e personalização livre são permitidos. O repositório não dá garantia. A VDC oferece consultoria de implantação.
-- **Terceiros:** ícones Lucide, fontes (OFL) e dados de tabelas públicas do DNIT têm créditos em `NOTICE`. O texto da OFL fica ao lado de cada família de fonte.
+- **Terceiros:** fontes (OFL) e dados de tabelas públicas do DNIT têm créditos em `NOTICE`. O texto da OFL fica ao lado de cada família de fonte.
 - **Nomes internos** (pacote `pavicycle`, `private: true`) ficam como estão. `private: true` evita publicação acidental no npm.
 
 ## Instalação neutra

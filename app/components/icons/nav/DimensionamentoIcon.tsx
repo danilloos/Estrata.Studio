@@ -1,15 +1,10 @@
 import { NavIconBase, type NavIconProps } from "./NavIconBase";
 
-/** Dimensionamento: Seção do pavimento em trapézio, em camadas, com cota vertical ao lado. Origem: desenho próprio. */
+/** Dimensionamento. Desenho próprio. */
 export function DimensionamentoIcon(props: NavIconProps) {
   return (
-    <NavIconBase {...props}>
-      <path d="M3 19.5 L5.5 5 H14.5 L17 19.5 Z" />
-      <path d="M5.3 9 H14.7" />
-      <path d="M4.5 14 H15.6" />
-      <line x1="20" y1="5" x2="20" y2="19.5" />
-      <line x1="19" y1="5" x2="21.5" y2="5" />
-      <line x1="19" y1="19.5" x2="21.5" y2="19.5" />
+    <NavIconBase cheio="M6.1 9.3h15.8v4H6.1z" {...props}>
+      <path d="M7 3.5h14V8H7zM7 14.5h14v6H7zM2.8 3.5v17M1.2 3.5h3.2M1.2 20.5h3.2" />
     </NavIconBase>
   );
 }

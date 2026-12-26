@@ -3,11 +3,11 @@ import type { SVGProps } from "react";
 export type NavIconProps = SVGProps<SVGSVGElement>;
 
 /**
- * Base dos ícones do menu (T-275, §Menu-Perfil §6): grade 24x24, traço único
- * de 1,75, pontas e junções redondas, sem preenchimento, cor do texto.
+ * Base dos ícones (DESIGN.md §Ícones): grade 24x24, traço único de 1,75 em canto vivo, cor do texto.
+ * `cheio` é a única parte preenchida: o que o sistema registra ou mede. Sinal simples não tem.
  * `aria-hidden` vem ligado porque o ícone fica ao lado do rótulo.
  */
-export function NavIconBase({ children, ...props }: NavIconProps) {
+export function NavIconBase({ children, cheio, ...props }: NavIconProps & { cheio?: string }) {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -16,11 +16,12 @@ export function NavIconBase({ children, ...props }: NavIconProps) {
       fill="none"
       stroke="currentColor"
       strokeWidth={1.75}
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      strokeLinecap="square"
+      strokeLinejoin="miter"
       aria-hidden="true"
       {...props}
     >
+      {cheio ? <path data-cheio d={cheio} fill="currentColor" fillRule="evenodd" stroke="none" /> : null}
       {children}
     </svg>
   );
