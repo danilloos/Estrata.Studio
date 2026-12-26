@@ -7,7 +7,7 @@ import { PodeEscreverProvider, SoEscrita } from "@/lib/hooks/usePodeEscrever";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { VoltarComHistorico } from "@/components/ui/VoltarComHistorico";
-import { autorizar, getActiveObraId, podeAdministrar, podeEscreverConcessao } from "@/lib/auth";
+import { autorizar, getActiveObraId, podeAdministrar, podeEscreverConcessao, podeReabrirTestemunho } from "@/lib/auth";
 import { createServerClient } from "@/lib/supabase-server";
 import { getSondagem, listSondagens, listUnidades } from "@/lib/sondagem/queries";
 import { assinarAnexosSondagem } from "@/lib/sondagem/anexo";
@@ -29,6 +29,7 @@ import { AcoesSondagem } from "./AcoesSondagem";
 import { AnexosPanel } from "./AnexosPanel";
 import { TestemunhoPanel } from "./TestemunhoPanel";
 import { lerDadoTestemunho } from "@/lib/testemunho/dados";
+import { listarReaberturas } from "@/lib/testemunho/reabertura";
 import { EnsaiosPorCamada } from "./EnsaiosPorCamada";
 import { SondagemFormPanel } from "@/app/(operacao)/sondagens/SondagemFormPanel";
 
@@ -110,7 +111,7 @@ export default async function SondagemDetalhePage(props: { params: Promise<{ id:
   if (!s) notFound();
 
   // T-281 J2 (DECISÃO-128): a página vale pela concessão do furo; a obra ativa é opcional.
-  const [unidades, anexos, ctx, acervo, ensaiosCamadas, escreve, projetoAtivo, dadoTestemunho] = await Promise.all([
+  const [unidades, anexos, ctx, acervo, ensaiosCamadas, escreve, projetoAtivo, dadoTestemunho, podeReabrir, reaberturas] = await Promise.all([
     listUnidades(s.projeto_id),
     assinarAnexosSondagem(s.anexos),
     autorizar(),
@@ -119,6 +120,9 @@ export default async function SondagemDetalhePage(props: { params: Promise<{ id:
     podeEscreverConcessao(s.projeto_id),
     concessaoDaObraAtiva(),
     s.tipo === "testemunho" ? lerDadoTestemunho(s.id) : null,
+    // 0232: o botão de reabrir usa a mesma função de permissão da action.
+    s.tipo === "testemunho" ? podeReabrirTestemunho(s.projeto_id) : false,
+    s.tipo === "testemunho" ? listarReaberturas(s.id) : null,
   ]);
   const obraDaConcessao = projetoAtivo === s.projeto_id;
   // Candidatos a furo de origem: o acervo todo da concessão, menos o próprio furo.
@@ -223,6 +227,8 @@ export default async function SondagemDetalhePage(props: { params: Promise<{ id:
               dado={dadoTestemunho.ok ? dadoTestemunho.dado : null}
               anexos={anexos}
               erroLeitura={dadoTestemunho.ok ? undefined : dadoTestemunho.error}
+              podeReabrir={podeReabrir}
+              reaberturas={reaberturas ?? undefined}
             />
           )}
 

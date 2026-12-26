@@ -6,12 +6,16 @@ const h = vi.hoisted(() => ({
   extrair: vi.fn(),
   fechar: vi.fn(),
   revalidar: vi.fn(),
+  podeReabrir: vi.fn(),
+  projeto: vi.fn(),
+  reabrir: vi.fn(),
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: h.revalidar }));
 vi.mock("@/lib/auth", () => ({
   requireUser: async () => ({ id: "u1" }),
   podeEscreverSondagem: h.pode,
+  podeReabrirTestemunho: h.podeReabrir,
   SO_CONSULTA: "Seu papel nesta concessão é só de consulta.",
 }));
 vi.mock("@/lib/testemunho/dados", () => ({
@@ -19,8 +23,12 @@ vi.mock("@/lib/testemunho/dados", () => ({
   marcarExtraido: h.extrair,
   registrarFechamento: h.fechar,
 }));
+vi.mock("@/lib/testemunho/reabertura", () => ({
+  projetoDoTestemunho: h.projeto,
+  reabrirTestemunho: h.reabrir,
+}));
 
-import { marcarExtraidoAction, registrarFechamentoAction, salvarProducaoAction } from "../testemunho_actions";
+import { marcarExtraidoAction, reabrirTestemunhoAction, registrarFechamentoAction, salvarProducaoAction } from "../testemunho_actions";
 
 const ID = "3f2b8a52-6c1d-4a7e-9b1e-0a1b2c3d4e5f";
 
@@ -36,6 +44,56 @@ beforeEach(() => {
   h.producao.mockResolvedValue({ ok: true });
   h.extrair.mockResolvedValue({ ok: true });
   h.fechar.mockResolvedValue({ ok: true });
+  h.podeReabrir.mockResolvedValue(true);
+  h.projeto.mockResolvedValue("p1");
+  h.reabrir.mockResolvedValue({ ok: true });
+});
+
+describe("reabrirTestemunhoAction", () => {
+  it("quem não pode reabrir na concessão do testemunho é recusado sem chamar o banco (mesma função da tela)", async () => {
+    h.podeReabrir.mockResolvedValue(false);
+    const r = await reabrirTestemunhoAction(ID, form({ motivo: "engano" }));
+    expect(r).toEqual({ ok: false, error: "Só o gestor ou o administrador reabre um testemunho." });
+    expect(h.podeReabrir).toHaveBeenCalledWith("p1");
+    expect(h.reabrir).not.toHaveBeenCalled();
+  });
+
+  it("id que não é UUID: recusa antes de qualquer leitura", async () => {
+    expect(await reabrirTestemunhoAction("abc", form({ motivo: "engano" }))).toEqual({ ok: false, error: "Testemunho não identificado." });
+    expect(h.projeto).not.toHaveBeenCalled();
+    expect(h.reabrir).not.toHaveBeenCalled();
+  });
+
+  it("testemunho que a sessão não enxerga: recusa sem revelar", async () => {
+    h.projeto.mockResolvedValue(null);
+    expect(await reabrirTestemunhoAction(ID, form({ motivo: "engano" }))).toEqual({ ok: false, error: "Testemunho não encontrado ou sem permissão." });
+    expect(h.podeReabrir).not.toHaveBeenCalled();
+    expect(h.reabrir).not.toHaveBeenCalled();
+  });
+
+  it("motivo em branco ou acima de 500 caracteres: recusa sem chamar o banco", async () => {
+    const vazio = await reabrirTestemunhoAction(ID, form({ motivo: "   " }));
+    expect(vazio.ok).toBe(false);
+    expect(vazio.error).toMatch(/motivo da reabertura/i);
+    expect((await reabrirTestemunhoAction(ID, form({ motivo: "x".repeat(501) }))).ok).toBe(false);
+    expect((await reabrirTestemunhoAction(ID, form({}))).ok).toBe(false);
+    expect(h.reabrir).not.toHaveBeenCalled();
+  });
+
+  it("repassa o motivo aparado e atualiza a página", async () => {
+    expect(await reabrirTestemunhoAction(ID, form({ motivo: "  marcado por engano " }))).toEqual({ ok: true });
+    expect(h.reabrir).toHaveBeenCalledWith(ID, "marcado por engano");
+    expect(h.revalidar).toHaveBeenCalledWith(`/sondagens/${ID}`);
+  });
+
+  it("recusa do banco volta com a frase e sem atualizar a página", async () => {
+    h.reabrir.mockResolvedValue({ ok: false, error: "Este testemunho tem peça em remessa. Retire a peça da remessa antes de reabrir." });
+    expect(await reabrirTestemunhoAction(ID, form({ motivo: "engano" }))).toEqual({
+      ok: false,
+      error: "Este testemunho tem peça em remessa. Retire a peça da remessa antes de reabrir.",
+    });
+    expect(h.revalidar).not.toHaveBeenCalled();
+  });
 });
 
 describe("ações do testemunho — permissão e id", () => {
