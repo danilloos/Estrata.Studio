@@ -358,9 +358,21 @@ Registra quem emitiu cada PDF de ficha ainda não validada. Exige aplicar no ban
 
 Casos C1355 a C1361 na suíte de acesso (total 1224). Desfazer: apagar a função e a tabela.
 
+## Não conformidade que renasce (`0229`)
+
+Corrige o defeito em que a ficha reprovada de novo não abria NC quando a NC anterior da mesma ficha já tinha terminado: o índice único por origem (`ux_tarefa_origem_obra`) contava a NC encerrada ou cancelada, e o aviso de "NC aberta" saía com o número velho. Exige aplicar no banco.
+
+- **Índice por origem.** Para tarefa de tipo `nc`, o índice só vale enquanto a NC não terminou (`etapa_nc` diferente de `encerrada` e `cancelada`). Qualquer outro tipo de tarefa (lote, pendência, manual) mantém a regra de antes. Duas reprovações ao mesmo tempo seguem barradas pelo próprio índice (23505); a aplicação reaproveita a NC aberta que ganhou.
+- **Ligação com a NC anterior.** Colunas novas em `tarefa_nc`: `nc_anterior_id` (gravada pelo gatilho de criação: a última NC terminada, não apagada, da mesma origem; ninguém a escolhe), `cancelado_por`, `cancelado_em` e `ficha_medidas_hash`. A ligação é chave estrangeira composta `(nc_anterior_id, tenant_id, obra_id)` para `tarefa(id, tenant_id, obra_id)` (índice único novo `ux_tarefa_id_tenant_obra`), o que garante o mesmo cliente e a mesma obra; uma NC não aponta para si mesma. A chave não tem `on delete`, então NC que já tem sucessora não se apaga de verdade (o sistema usa exclusão lógica). Como há agora duas relações entre `tarefa` e `tarefa_nc`, a leitura pelo serviço de dados precisa da dica `tarefa_nc!tarefa_nc_tarefa_id_fkey(...)`.
+- **Cancelada.** Ao cancelar, o gatilho grava quem, quando e `ficha_medidas_hash`, o resumo (md5) dos valores medidos da ficha (`resultado_bruto`) naquele momento, pela função `ficha_medidas_hash(ficha text)`. O resumo guarda só números e texto que é número (vírgula vira ponto, zeros à direita saem); ignora texto livre, valores nulos e a ordem das chaves; cabeçalho da ficha (`atributos`) não conta. A aplicação compara o resumo atual com o guardado: igual, não abre NC; diferente, abre outra ligada à cancelada. Cancelada de antes da `0229` não tem resumo e, por isso, abre outra NC na próxima reprovação. Encerrada abre outra a cada reprovação, mesmo com valores iguais.
+- **Trilha de auditoria.** Gatilho `trg_audit_tarefa_nc` grava `tarefa_nc` em `auditoria` (entidade = `tarefa_id`; disposição, causa, ação, prova e motivo entram como estão). Quem lê não muda: só o administrador do cliente e o da plataforma leem essas linhas; `tarefa_nc` não entra na lista de tipos que os demais papéis veem (`auditoria_ids_visiveis`), e nenhum papel apaga linha de auditoria.
+- **Fora desta migration:** segunda pessoa no cancelamento, contestação da fiscalização, responsável automático e prazo de 7 dias.
+
+Casos C1380 a C1387 na suíte de acesso (total 1232) e `db/tests/nc_renascimento_test.sh` (banco descartável: aplica a `0229` sobre NC já terminadas e testa sessões simultâneas). Desfazer: recolocar o índice `ux_tarefa_origem_obra` sem a condição de etapa (falha se já houver duas NC da mesma origem), apagar o gatilho `trg_audit_tarefa_nc` e a função `fn_auditoria_tarefa_nc`, recolocar as funções `tarefa_nc_depois_insert` e `tarefa_nc_antes_update` como na `0001`, e apagar as colunas, a chave composta e `ficha_medidas_hash`.
+
 ## Suíte de acesso (RLS)
 
-`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1224 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
+`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1232 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
 
 Em Windows e macOS (Docker Desktop):
 

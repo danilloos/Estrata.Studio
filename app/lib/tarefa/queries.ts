@@ -25,7 +25,11 @@ import type {
 } from "./schema";
 import { caminhoInternoOuNull } from "./schema";
 import { notificarAtribuicaoTarefa } from "@/lib/notifications/templates";
-import { translatePgError, type TarefaWriteResult } from "./_shared";
+import { classificarErroBanco } from "@/lib/db/erro";
+import { translatePgError, type NcAnterior, type TarefaWriteResult } from "./_shared";
+
+const NC_TERMINADAS = ["encerrada", "cancelada"];
+const NC_TERMINADAS_FILTRO = `(${NC_TERMINADAS.join(",")})`;
 import { atribuicaoNcRecusada } from "./nc/atribuicao";
 import { hojeLocal } from "@/lib/domain/format";
 
@@ -350,36 +354,70 @@ export async function createTarefa(args: {
   // — achado real no passe visual da Fase 3 (não reproduzia em teste
   // mockado, só contra Postgres de verdade).
   const temOrigem = Boolean(origem?.id);
-  if (temOrigem) {
-    const { data: existente } = await supabase
+  const ehNc = origem?.tipo === "nc" && temOrigem;
+
+  // Tarefa da origem que ainda vale: para NC, só a que não terminou (encerrada e
+  // cancelada ficam no histórico e não seguram a origem; o índice único também as ignora).
+  const buscarExistente = async () => {
+    let q = supabase
       .from("tarefa")
       .select("id")
       .eq("tenant_id", tenantId)
       .eq("obra_id", obraId)
       .eq("origem_tipo", origem!.tipo)
       .eq("origem_id", origem!.id as string)
+      .is("excluido_em", null);
+    if (ehNc) q = q.not("etapa_nc", "in", NC_TERMINADAS_FILTRO);
+    const { data: existente } = await q.maybeSingle();
+    return existente ? (existente.id as string) : null;
+  };
+
+  const reaproveitar = async (reuso: string): Promise<TarefaWriteResult> => {
+    const reusoSync = await syncAtribuicoes(supabase, reuso, tenantId, criadoPor, values);
+    if (reusoSync.erro) return { ok: false, error: reusoSync.erro };
+    if (reusoSync.novas.length > 0) {
+      await enviarEmailsAtribuicao({
+        tarefaId: reuso,
+        tarefaTitulo: payload.titulo as string,
+        obraId,
+        atribuidorId: criadoPor,
+        novas: reusoSync.novas,
+      });
+    }
+    return ehNc ? { ok: true, id: reuso, reaproveitada: true } : { ok: true, id: reuso };
+  };
+
+  if (temOrigem) {
+    const reuso = await buscarExistente();
+    if (reuso) return reaproveitar(reuso);
+  }
+
+  // NC cuja origem já teve NC terminada: a nova nasce ligada à última, salvo
+  // cancelada com as mesmas medidas na ficha (nada mudou, nada a abrir).
+  let anterior: NcAnterior | undefined;
+  if (ehNc) {
+    const { data: ultima } = await supabase
+      .from("tarefa")
+      .select("id, numero, etapa_nc, tarefa_nc:tarefa_nc!tarefa_nc_tarefa_id_fkey(ficha_medidas_hash)")
+      .eq("tenant_id", tenantId)
+      .eq("obra_id", obraId)
+      .eq("origem_tipo", "nc")
+      .eq("origem_id", origem!.id as string)
       .is("excluido_em", null)
+      .in("etapa_nc", NC_TERMINADAS)
+      .order("criado_em", { ascending: false })
+      .limit(1)
       .maybeSingle();
-    if (existente) {
-      const reuso = existente.id as string;
-      const reusoSync = await syncAtribuicoes(
-        supabase,
-        reuso,
-        tenantId,
-        criadoPor,
-        values
-      );
-      if (reusoSync.erro) return { ok: false, error: reusoSync.erro };
-      if (reusoSync.novas.length > 0) {
-        await enviarEmailsAtribuicao({
-          tarefaId: reuso,
-          tarefaTitulo: payload.titulo as string,
-          obraId,
-          atribuidorId: criadoPor,
-          novas: reusoSync.novas,
-        });
+    if (ultima) {
+      const etapa = ultima.etapa_nc as NcAnterior["etapa"];
+      const nova: NcAnterior = { id: ultima.id as string, numero: (ultima.numero as string | null) ?? null, etapa };
+      anterior = nova;
+      const ext = ultima.tarefa_nc as unknown;
+      const guardado = (Array.isArray(ext) ? ext[0] : ext) as { ficha_medidas_hash?: string | null } | null;
+      if (etapa === "cancelada" && guardado?.ficha_medidas_hash) {
+        const { data: atual } = await supabase.rpc("ficha_medidas_hash", { p_ficha: origem!.id as string });
+        if (atual === guardado.ficha_medidas_hash) return { ok: true, id: nova.id, ignorada: true, anterior: nova };
       }
-      return { ok: true, id: reuso };
     }
   }
 
@@ -390,6 +428,11 @@ export async function createTarefa(args: {
     .maybeSingle();
 
   if (error || !data) {
+    // Duas reprovações ao mesmo tempo: a outra abriu a NC primeiro; esta reaproveita.
+    if (ehNc && error && classificarErroBanco(error) === "duplicado") {
+      const venceu = await buscarExistente();
+      if (venceu) return reaproveitar(venceu);
+    }
     return {
       ok: false,
       error: translatePgError(error, "Falha ao criar tarefa."),
@@ -410,7 +453,7 @@ export async function createTarefa(args: {
     });
   }
 
-  return { ok: true, id: tarefaId };
+  return anterior ? { ok: true, id: tarefaId, anterior } : { ok: true, id: tarefaId };
 }
 
 
