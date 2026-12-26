@@ -186,6 +186,16 @@ export const tenantFormSchema = z.object({
   cep: optionalTrimmed(9),
   politica_qualidade_nome: optionalTrimmed(200),
   politica_qualidade_codigo: optionalTrimmed(60),
+  /**
+   * 0230: prazo, em dias corridos, da NC aberta por ficha reprovada. Ausente = não muda (e a coluna nem entra no
+   * update). O banco repete a faixa (CHECK 1 a 90); não há norma por trás do número.
+   */
+  prazo_nc_automatica_dias: z
+    .number({ error: msgTipo("Informe um número") })
+    .int("Deve ser um número inteiro")
+    .min(1, "Mínimo 1 dia")
+    .max(90, "Máximo 90 dias")
+    .optional(),
 });
 
 /** Nova concessão (Task usuário 2026-08-22 #5) — só platform_admin cria. */

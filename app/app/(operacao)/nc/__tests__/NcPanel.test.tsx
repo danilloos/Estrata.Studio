@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { NcPanel } from "../NcPanel";
 import type { NcCard } from "@/lib/tarefa/nc/queries";
 
@@ -48,5 +48,62 @@ describe("NcPanel — ocorrências (DECISÃO-82)", () => {
   it("4b-c: falha de rede também avisa", async () => {
     render(<NcPanel {...base} carregarOcorrencias={vi.fn().mockRejectedValue(new Error("rede"))} />);
     expect(await screen.findByText("Não foi possível carregar as ocorrências.")).toBeInTheDocument();
+  });
+});
+
+describe("NcPanel — 0230: voltar de etapa, cancelamento e responsável", () => {
+  const emAnalise: NcCard = { ...NC, etapa_nc: "analise_causa" };
+  const gestor = { ...base, nc: emAnalise, podeMover: true, podeGerir: true };
+
+  it("voltar pede o motivo escrito antes de mover; sem texto o botão de confirmar não envia", async () => {
+    const mover = vi.fn().mockResolvedValue({ ok: true, id: NC.id });
+    render(<NcPanel {...gestor} mover={mover} />);
+    fireEvent.click(screen.getByTestId("nc-btn-voltar"));
+    expect(mover).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByTestId("nc-input-motivo_retorno"), { target: { value: "Disposição errada." } });
+    fireEvent.click(screen.getByTestId("nc-btn-confirmar-voltar"));
+    await waitFor(() => expect(mover).toHaveBeenCalledTimes(1));
+    expect(mover).toHaveBeenCalledWith(NC.id, "analise_causa", "disposicao", expect.objectContaining({ motivo_retorno: "Disposição errada." }));
+  });
+
+  it("avançar não leva a chave motivo_retorno (o aplicativo novo segue escrevendo em banco antigo)", async () => {
+    const mover = vi.fn().mockResolvedValue({ ok: true, id: NC.id });
+    render(<NcPanel {...gestor} nc={{ ...emAnalise, causa_raiz: "Chuva" }} mover={mover} />);
+    fireEvent.click(screen.getByTestId("nc-btn-avancar"));
+    await waitFor(() => expect(mover).toHaveBeenCalled());
+    expect(mover.mock.calls[0][3]).not.toHaveProperty("motivo_retorno");
+  });
+
+  it("não existe mais o botão que cancela direto: cancelar é pedido que outra pessoa confere", () => {
+    render(<NcPanel {...gestor} />);
+    expect(screen.queryByTestId("nc-btn-cancelar")).toBeNull();
+    expect(screen.queryByTestId("nc-btn-confirmar-cancelar")).toBeNull();
+    expect(screen.queryByTestId("nc-input-motivo_cancelamento")).toBeNull();
+  });
+
+  const cancelamento = {
+    userId: "u1", pedido: null, ultimaRecusa: null, outrosDecisores: 1, candidatasDuplicada: [],
+    pedir: vi.fn(), decidir: vi.fn(), retirar: vi.fn(),
+  };
+
+  it("com os dados do cancelamento, o gestor vê Pedir cancelamento", () => {
+    render(<NcPanel {...gestor} cancelamento={cancelamento} />);
+    expect(screen.getByTestId("nc-btn-pedir-cancelamento")).toBeInTheDocument();
+  });
+
+  it("transferir o responsável: gestor escolhe a pessoa e confirma", async () => {
+    const transferir = { membros: [{ user_id: "e1", nome: "Eva" }, { user_id: "g1", nome: "Gil" }], acao: vi.fn().mockResolvedValue({ ok: true, id: NC.id }) };
+    const onAtualizar = vi.fn();
+    render(<NcPanel {...gestor} transferir={transferir} onAtualizar={onAtualizar} />);
+    fireEvent.change(screen.getByTestId("nc-input-novo-responsavel"), { target: { value: "e1" } });
+    fireEvent.click(screen.getByTestId("nc-btn-transferir"));
+    await waitFor(() => expect(transferir.acao).toHaveBeenCalledWith(NC.id, "e1"));
+    await waitFor(() => expect(onAtualizar).toHaveBeenCalled());
+  });
+
+  it("quem não gerencia NC não vê a troca de responsável", () => {
+    const transferir = { membros: [{ user_id: "e1", nome: "Eva" }], acao: vi.fn() };
+    render(<NcPanel {...gestor} podeGerir={false} transferir={transferir} />);
+    expect(screen.queryByTestId("nc-input-novo-responsavel")).toBeNull();
   });
 });

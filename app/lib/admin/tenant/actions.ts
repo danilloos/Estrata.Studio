@@ -12,7 +12,7 @@ import { validateAccent } from "@/lib/theme/accent";
 import { erroDeCampo } from "@/lib/form/field-errors";
 import { criarClienteSchema, tenantFormSchema } from "../schema";
 import { NEGADO, resultadoConvite, type AdminActionState, type ConviteActionState } from "../_shared";
-import { autorizar, podeAdministrar } from "@/lib/auth";
+import { autorizar, podeAdministrar, podeAdministrarCliente } from "@/lib/auth";
 import { linhaNovoTenant } from "./linha";
 
 /**
@@ -73,6 +73,11 @@ export async function salvarTenantAction(
     cep: parsed.data.cep,
     politica_qualidade_nome: parsed.data.politica_qualidade_nome ?? null,
     politica_qualidade_codigo: parsed.data.politica_qualidade_codigo ?? null,
+    // 0230: só o administrador do cliente muda o prazo da NC automática, e só quando o envio traz o campo
+    // (banco que ainda não recebeu a 0230 não tem a coluna).
+    ...(podeAdministrarCliente(ctx) && parsed.data.prazo_nc_automatica_dias !== undefined
+      ? { prazo_nc_automatica_dias: parsed.data.prazo_nc_automatica_dias }
+      : {}),
     atualizado_em: new Date().toISOString(),
   };
   // B-09 (DECISÃO-30): status, slug e versões só pelo Master — o admin do

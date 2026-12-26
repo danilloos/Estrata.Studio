@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { getAdminContext, getTenantById } from "@/lib/admin/queries";
+import { getAdminContext, getPrazoNcAutomatica, getTenantById } from "@/lib/admin/queries";
 import { TenantFormPanel } from "./TenantFormPanel";
 
 export default async function AdminClienteDetalhePage(
@@ -13,6 +13,7 @@ export default async function AdminClienteDetalhePage(
 
   const tenant = await getTenantById(params.id);
   if (!tenant) notFound();
+  const prazoNc = await getPrazoNcAutomatica(tenant.id);
 
   return (
     <div>
@@ -23,7 +24,12 @@ export default async function AdminClienteDetalhePage(
       <p className="mt-1 font-mono text-app-cell text-mist">{tenant.slug}</p>
 
       <div className="mt-6">
-        <TenantFormPanel tenant={tenant} isOwnTenant={tenant.id === ctx.tenantId} />
+        <TenantFormPanel
+          tenant={tenant}
+          isOwnTenant={tenant.id === ctx.tenantId}
+          prazoNcAutomaticaDias={prazoNc}
+          podeEditarPrazoNc={ctx.isTenantAdmin}
+        />
       </div>
     </div>
   );

@@ -1,5 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { abrirNcAction, moverNcAction, ocorrenciasNcAction, salvarNcAction } from "../actions";
+import {
+  abrirNcAction,
+  decidirCancelamentoNcAction,
+  moverNcAction,
+  ocorrenciasNcAction,
+  pedirCancelamentoNcAction,
+  retirarCancelamentoNcAction,
+  salvarNcAction,
+  transferirResponsavelNcAction,
+} from "../actions";
 import type { NcCard } from "@/lib/tarefa/nc/queries";
 
 const podeEscrever = vi.fn();
@@ -11,6 +20,11 @@ const salvarCamposNc = vi.fn();
 const moverEtapaNc = vi.fn();
 const abrirNcManual = vi.fn();
 const listOcorrenciasNc = vi.fn();
+const pedirCancelamentoNc = vi.fn();
+const decidirCancelamentoNc = vi.fn();
+const retirarCancelamentoNc = vi.fn();
+const listPedidosCancelamentoNc = vi.fn();
+const transferirResponsavelNc = vi.fn();
 const revalidatePath = vi.fn();
 
 vi.mock("@/lib/auth", () => ({
@@ -28,6 +42,11 @@ vi.mock("@/lib/tarefa/nc/queries", () => ({
   moverEtapaNc: (a: unknown) => moverEtapaNc(a),
   abrirNcManual: (a: unknown) => abrirNcManual(a),
   listOcorrenciasNc: (id: unknown) => listOcorrenciasNc(id),
+  pedirCancelamentoNc: (a: unknown) => pedirCancelamentoNc(a),
+  decidirCancelamentoNc: (a: unknown) => decidirCancelamentoNc(a),
+  retirarCancelamentoNc: (id: unknown) => retirarCancelamentoNc(id),
+  listPedidosCancelamentoNc: (ids: unknown) => listPedidosCancelamentoNc(ids),
+  transferirResponsavelNc: (a: unknown) => transferirResponsavelNc(a),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: (p: string) => revalidatePath(p) }));
 
@@ -50,7 +69,106 @@ beforeEach(() => {
   salvarCamposNc.mockReset().mockResolvedValue({ ok: true, id: ID });
   moverEtapaNc.mockReset().mockResolvedValue({ ok: true, id: ID });
   abrirNcManual.mockReset().mockResolvedValue({ ok: true, id: ID });
+  pedirCancelamentoNc.mockReset().mockResolvedValue({ ok: true, id: PEDIDO });
+  decidirCancelamentoNc.mockReset().mockResolvedValue({ ok: true, resultado: "aceito" });
+  retirarCancelamentoNc.mockReset().mockResolvedValue({ ok: true });
+  listPedidosCancelamentoNc.mockReset().mockResolvedValue(new Map([[ID, { pendente: pedidoPendente(), ultimaRecusa: null }]]));
+  transferirResponsavelNc.mockReset().mockResolvedValue({ ok: true });
   revalidatePath.mockReset();
+});
+
+const PEDIDO = "55555555-5555-4555-8555-555555555555";
+const OUTRO = "66666666-6666-4666-8666-666666666666";
+function pedidoPendente(over: Record<string, unknown> = {}) {
+  return {
+    id: PEDIDO, tarefa_id: ID, categoria: "erro_digitacao", motivo: "m", evidencia: "e", nc_duplicada_id: null,
+    nc_duplicada_numero: null, solicitado_por: "outra-pessoa", solicitado_por_nome: "Outra", solicitado_em: "2026-12-26T10:00:00Z",
+    decisao: "pendente", decidido_por_nome: null, decidido_em: null, nota_decisao: null, ...over,
+  };
+}
+
+const PEDIDO_OK = { categoria: "erro_digitacao", motivo: "Digitei errado.", evidencia: "Planilha 4.", duplicadaId: "" };
+
+describe("pedirCancelamentoNcAction (0230)", () => {
+  it("gestor ou admin pede; o pedido vai com quem pediu", async () => {
+    const r = await pedirCancelamentoNcAction(ID, PEDIDO_OK);
+    expect(r).toEqual({ ok: true, id: ID });
+    expect(pedirCancelamentoNc).toHaveBeenCalledWith({ tarefaId: ID, ...PEDIDO_OK, solicitanteId: "user-1" });
+    expect(revalidatePath).toHaveBeenCalledWith("/nc");
+  });
+  it("sem categoria, motivo ou evidência: frase do campo, nada vai ao banco", async () => {
+    expect(await pedirCancelamentoNcAction(ID, { ...PEDIDO_OK, motivo: " " })).toMatchObject({ ok: false, fieldErrors: { motivo: expect.any(String) } });
+    expect(await pedirCancelamentoNcAction(ID, { ...PEDIDO_OK, categoria: "x" })).toMatchObject({ ok: false, fieldErrors: { categoria: expect.any(String) } });
+    expect(pedirCancelamentoNc).not.toHaveBeenCalled();
+  });
+  it("quem não gerencia NC não pede", async () => {
+    podeGerirNc.mockResolvedValue(false);
+    expect(await pedirCancelamentoNcAction(ID, PEDIDO_OK)).toMatchObject({ ok: false, error: expect.stringContaining("gestor") });
+    expect(pedirCancelamentoNc).not.toHaveBeenCalled();
+  });
+  it("NC encerrada ou cancelada nunca muda", async () => {
+    getNc.mockResolvedValue(nc({ etapa_nc: "encerrada" }));
+    expect(await pedirCancelamentoNcAction(ID, PEDIDO_OK)).toMatchObject({ ok: false, error: expect.stringMatching(/encerrada ou cancelada/i) });
+    expect(pedirCancelamentoNc).not.toHaveBeenCalled();
+  });
+  it("erro do banco volta como frase", async () => {
+    pedirCancelamentoNc.mockResolvedValue({ ok: false, error: "Já existe um pedido." });
+    expect(await pedirCancelamentoNcAction(ID, PEDIDO_OK)).toEqual({ ok: false, error: "Já existe um pedido." });
+  });
+});
+
+describe("decidirCancelamentoNcAction (0230)", () => {
+  it("outra pessoa confirma", async () => {
+    const r = await decidirCancelamentoNcAction(ID, PEDIDO, true);
+    expect(r).toEqual({ ok: true, id: ID });
+    expect(decidirCancelamentoNc).toHaveBeenCalledWith({ pedidoId: PEDIDO, aceitar: true, nota: undefined, decisorId: "user-1" });
+    expect(revalidatePath).toHaveBeenCalledWith("/nc");
+  });
+  it("quem pediu não confere o próprio pedido, com frase simples, sem ir ao banco", async () => {
+    listPedidosCancelamentoNc.mockResolvedValue(new Map([[ID, { pendente: pedidoPendente({ solicitado_por: "user-1" }), ultimaRecusa: null }]]));
+    const r = await decidirCancelamentoNcAction(ID, PEDIDO, true);
+    expect(r).toMatchObject({ ok: false, error: expect.stringMatching(/outra pessoa precisa conferir/i) });
+    expect(decidirCancelamentoNc).not.toHaveBeenCalled();
+  });
+  it("recusar exige dizer por quê", async () => {
+    expect(await decidirCancelamentoNcAction(ID, PEDIDO, false, "  ")).toMatchObject({ ok: false, fieldErrors: { nota: expect.any(String) } });
+    expect(decidirCancelamentoNc).not.toHaveBeenCalled();
+    expect(await decidirCancelamentoNcAction(ID, PEDIDO, false, "A prova não confere.")).toEqual({ ok: true, id: ID });
+    expect(decidirCancelamentoNc.mock.calls[0][0]).toMatchObject({ aceitar: false, nota: "A prova não confere." });
+  });
+  it("pedido que não é o pendente desta NC é recusado", async () => {
+    expect(await decidirCancelamentoNcAction(ID, OUTRO, true)).toMatchObject({ ok: false });
+    expect(decidirCancelamentoNc).not.toHaveBeenCalled();
+  });
+  it("quem não gerencia NC não decide", async () => {
+    podeGerirNc.mockResolvedValue(false);
+    expect(await decidirCancelamentoNcAction(ID, PEDIDO, true)).toMatchObject({ ok: false });
+    expect(decidirCancelamentoNc).not.toHaveBeenCalled();
+  });
+});
+
+describe("retirarCancelamentoNcAction (0230)", () => {
+  it("só quem pediu retira", async () => {
+    expect(await retirarCancelamentoNcAction(ID, PEDIDO)).toMatchObject({ ok: false, error: expect.stringMatching(/só quem pediu/i) });
+    expect(retirarCancelamentoNc).not.toHaveBeenCalled();
+    listPedidosCancelamentoNc.mockResolvedValue(new Map([[ID, { pendente: pedidoPendente({ solicitado_por: "user-1" }), ultimaRecusa: null }]]));
+    expect(await retirarCancelamentoNcAction(ID, PEDIDO)).toEqual({ ok: true, id: ID });
+    expect(retirarCancelamentoNc).toHaveBeenCalledWith(PEDIDO);
+  });
+});
+
+describe("transferirResponsavelNcAction (0230)", () => {
+  it("gestor ou admin passa a NC a outra pessoa", async () => {
+    expect(await transferirResponsavelNcAction(ID, OUTRO)).toEqual({ ok: true, id: ID });
+    expect(transferirResponsavelNc).toHaveBeenCalledWith({ tarefaId: ID, novoUserId: OUTRO, porUserId: "user-1" });
+    expect(revalidatePath).toHaveBeenCalledWith("/nc");
+  });
+  it("quem não gerencia NC não transfere; id inválido é recusado", async () => {
+    expect(await transferirResponsavelNcAction(ID, "x")).toMatchObject({ ok: false });
+    podeGerirNc.mockResolvedValue(false);
+    expect(await transferirResponsavelNcAction(ID, OUTRO)).toMatchObject({ ok: false });
+    expect(transferirResponsavelNc).not.toHaveBeenCalled();
+  });
 });
 
 describe("ocorrenciasNcAction (DECISÃO-82)", () => {
@@ -115,11 +233,23 @@ describe("moverNcAction", () => {
     expect(moverEtapaNc).not.toHaveBeenCalled();
   });
 
-  it("cancelar exige motivo", async () => {
+  it("0230: cancelar não é movimento, nem com motivo: a pessoa faz o pedido e outra confere", async () => {
     const r = await moverNcAction(ID, "analise_causa", "cancelada");
-    expect(r).toMatchObject({ ok: false, fieldErrors: { motivo_cancelamento: expect.any(String) } });
-    const ok = await moverNcAction(ID, "analise_causa", "cancelada", { motivo_cancelamento: "Duplicada" });
+    expect(r).toMatchObject({ ok: false, error: expect.stringMatching(/pedido de cancelamento/i) });
+    const comMotivo = await moverNcAction(ID, "analise_causa", "cancelada", { motivo_cancelamento: "Duplicada" });
+    expect(comMotivo).toMatchObject({ ok: false, error: expect.stringMatching(/pedido de cancelamento/i) });
+    expect(salvarCamposNc).not.toHaveBeenCalled();
+    expect(moverEtapaNc).not.toHaveBeenCalled();
+  });
+
+  it("0230: voltar etapa exige o motivo escrito, que é gravado antes do movimento", async () => {
+    const sem = await moverNcAction(ID, "analise_causa", "disposicao");
+    expect(sem).toMatchObject({ ok: false, fieldErrors: { motivo_retorno: expect.any(String) } });
+    expect(moverEtapaNc).not.toHaveBeenCalled();
+    const ok = await moverNcAction(ID, "analise_causa", "disposicao", { motivo_retorno: "  Disposição errada.  " });
     expect(ok).toEqual({ ok: true, id: ID });
+    expect(salvarCamposNc).toHaveBeenCalledWith(ID, { motivo_retorno: "Disposição errada." });
+    expect(moverEtapaNc).toHaveBeenCalledWith({ tarefaId: ID, de: "analise_causa", para: "disposicao" });
   });
 
   it("recusa quando a etapa mudou no servidor", async () => {

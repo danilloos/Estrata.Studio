@@ -279,3 +279,55 @@ describe("T-227 S2.1 salvarTenantAction — política de qualidade (C5)", () => 
     expect(updatePayloadMock).not.toHaveBeenCalled();
   });
 });
+
+describe("0230 salvarTenantAction — prazo da NC automática (dias corridos, por cliente)", () => {
+  const base = {
+    nome: "Concessão X",
+    slug: "slug-x",
+    cnpj: "",
+    status: "ativo",
+    cor_acento: "#1F5F8B",
+    max_versoes_restauraveis: 20,
+    endereco: "",
+    municipio: "",
+    uf: "",
+    cep: "",
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getUserMock.mockResolvedValue({ data: { user: { id: USER_ID } } });
+    updateEqMock.mockResolvedValue({ error: null });
+    authState.isTenantAdmin = true;
+    rpcMock.mockResolvedValue({ data: false, error: null });
+  });
+
+  it("administrador do cliente grava o prazo", async () => {
+    const r = await salvarTenantAction(TENANT_ID, { ...base, prazo_nc_automatica_dias: 10 });
+    expect(r.ok).toBe(true);
+    expect(updatePayloadMock.mock.calls[0][0]).toMatchObject({ prazo_nc_automatica_dias: 10 });
+  });
+
+  it("sem o campo no envio, a coluna não entra no update (banco sem a migration segue salvando o resto)", async () => {
+    const r = await salvarTenantAction(TENANT_ID, base);
+    expect(r.ok).toBe(true);
+    expect(updatePayloadMock.mock.calls[0][0]).not.toHaveProperty("prazo_nc_automatica_dias");
+  });
+
+  it("Master (sem ser administrador do cliente) não muda o prazo", async () => {
+    authState.isTenantAdmin = false;
+    rpcMock.mockResolvedValue({ data: true, error: null });
+    const r = await salvarTenantAction(TENANT_ID, { ...base, prazo_nc_automatica_dias: 10 });
+    expect(r.ok).toBe(true);
+    expect(updatePayloadMock.mock.calls[0][0]).not.toHaveProperty("prazo_nc_automatica_dias");
+  });
+
+  it("fora de 1 a 90, ou não inteiro, é recusado com a frase do campo", async () => {
+    for (const v of [0, 91, 7.5]) {
+      updatePayloadMock.mockClear();
+      const r = await salvarTenantAction(TENANT_ID, { ...base, prazo_nc_automatica_dias: v });
+      expect(r).toMatchObject({ ok: false, fieldErrors: { prazo_nc_automatica_dias: expect.any(String) } });
+      expect(updatePayloadMock).not.toHaveBeenCalled();
+    }
+  });
+});

@@ -165,6 +165,25 @@ export async function getTenantById(id: string): Promise<TenantRow | null> {
   return { ...(data as unknown as TenantRow), usuarios: 0, projetos: 0 };
 }
 
+/**
+ * 0230: prazo, em dias corridos, da NC aberta por ficha reprovada. Leitura à parte de `getTenantById` de
+ * propósito: se o aplicativo novo roda antes da migration, só este campo some (`undefined`) e a tela segue.
+ * Quem chama já conferiu que a pessoa é administradora da plataforma.
+ */
+export async function getPrazoNcAutomatica(tenantId: string): Promise<number | undefined> {
+  const { data, error } = await createAdminClient()
+    .from("tenant")
+    .select("prazo_nc_automatica_dias")
+    .eq("id", tenantId)
+    .maybeSingle();
+  if (error || !data) {
+    if (error) logger.warn({ err: error }, "[admin.getPrazoNcAutomatica]");
+    return undefined;
+  }
+  const dias = (data as { prazo_nc_automatica_dias?: unknown }).prazo_nc_automatica_dias;
+  return typeof dias === "number" ? dias : undefined;
+}
+
 // ---------------------------------------------------------------------------
 // Obras (Task usuário 2026-08-22 #2/#5) — escopo do tenant corrente (RLS).
 // Não existia CRUD algum antes — `obra` só era populada por seed manual.

@@ -1,9 +1,26 @@
 import Link from "next/link";
 import { exigirVerRelatorios, getActiveObraContext, podeGerirNc, podeMoverNc, requireUser } from "@/lib/auth";
-import { contarNcsCanceladas, listNcs } from "@/lib/tarefa/nc/queries";
+import {
+  contarNcsCanceladas,
+  contarOutrosDecisoresNc,
+  listFichasReprovadasSemNc,
+  listNcs,
+  listPedidosCancelamentoNc,
+} from "@/lib/tarefa/nc/queries";
+import { listMembrosObra } from "@/lib/tarefa/queries";
 import { NcBoard } from "./NcBoard";
 import { NcFormPanel } from "./NcFormPanel";
-import { abrirNcAction, moverNcAction, ocorrenciasNcAction, salvarNcAction } from "./actions";
+import { FichasSemNc } from "./FichasSemNc";
+import {
+  abrirNcAction,
+  decidirCancelamentoNcAction,
+  moverNcAction,
+  ocorrenciasNcAction,
+  pedirCancelamentoNcAction,
+  retirarCancelamentoNcAction,
+  salvarNcAction,
+  transferirResponsavelNcAction,
+} from "./actions";
 
 /**
  * /nc (T-218 f1) — quadro de não conformidades por etapa.
@@ -47,6 +64,29 @@ export default async function NcPage(props: {
       )
     )
   ).filter((id): id is string => id !== null);
+
+  // 0230: pedidos de cancelamento (leitura que tolera banco sem a tabela), quantos outros podem conferir cada pedido
+  // esperando, a quem a NC pode ser passada e as fichas reprovadas sem NC em aberto (só gestor e administrador).
+  const pedidosMapa = await listPedidosCancelamentoNc(ncs.map((n) => n.id));
+  const pedidos = Object.fromEntries(pedidosMapa);
+  const idsComPedido = ncs.filter((n) => pedidosMapa.get(n.id)?.pendente && obrasGestor.includes(n.obra_id)).map((n) => n.id);
+  const outrosDecisores = Object.fromEntries(
+    await Promise.all(idsComPedido.map(async (id) => [id, await contarOutrosDecisoresNc(id)] as const))
+  );
+  const membrosPorObra = Object.fromEntries(
+    await Promise.all(
+      obrasGestor.map(async (o) => [
+        o,
+        (await listMembrosObra(o))
+          .filter((m) => m.ve_relatorios && m.role !== "leitor")
+          .map((m) => ({ user_id: m.user_id, nome: m.nome })),
+      ] as const)
+    )
+  );
+  const fichasSemNc =
+    obrasGestor.length === 0
+      ? []
+      : (await listFichasReprovadasSemNc({ obraId: escopo })).filter((f) => obrasGestor.includes(f.obraId));
 
   const linkCls = (ativo: boolean) =>
     `inline-flex min-h-11 items-center lg:min-h-0 px-3 py-1.5 rounded-full text-app-label font-semibold border transition-colors ${
@@ -93,7 +133,19 @@ export default async function NcPage(props: {
         mover={moverNcAction}
         salvar={salvarNcAction}
         ocorrencias={ocorrenciasNcAction}
+        cancelamento={{
+          userId: user.id,
+          pedidos,
+          outrosDecisores,
+          membrosPorObra,
+          pedir: pedirCancelamentoNcAction,
+          decidir: decidirCancelamentoNcAction,
+          retirar: retirarCancelamentoNcAction,
+          transferir: transferirResponsavelNcAction,
+        }}
       />
+
+      <FichasSemNc fichas={fichasSemNc} mostrarObra={todasObras} />
     </div>
   );
 }

@@ -4,9 +4,15 @@ import { createServerClient } from "@/lib/supabase-server";
 import { createAdminClient } from "@/lib/supabase-admin";
 import { resolveTenantId } from "@/lib/tenant";
 import type { TarefaFormValues } from "../schema";
-import { notificarNcAberta } from "@/lib/notifications/templates";
+import {
+  notificarDecisaoCancelamentoNc,
+  notificarNcAberta,
+  notificarPedidoCancelamentoNc,
+} from "@/lib/notifications/templates";
 import { createTarefa, listMembrosObra } from "../queries";
 import { translatePgError, type TarefaWriteResult } from "../_shared";
+import { atribuicaoNcRecusada } from "./atribuicao";
+import { mensagemErroCancelamentoNc, type PedidoCancelamentoNc } from "./cancelamento";
 import { aberturaDaOrigem, aberturaDescargaDaOrigem, montarOcorrencias, type OcorrenciasResultado } from "./ocorrencias";
 import {
   isEtapaNc,
@@ -16,7 +22,9 @@ import {
   type DisposicaoNc,
   type EtapaNc,
   type OrigemNc,
+  type CategoriaCancelamentoNc,
   type ParametroNcMediaLote,
+  CATEGORIA_CANCELAMENTO_NC_LABEL,
 } from "./status";
 
 /**
@@ -483,7 +491,10 @@ export type NcCamposPatch = Partial<
     | "origem_nc"
     | "referencia"
   >
->;
+> & {
+  /** 0230: motivo escrito para voltar a NC de etapa. Gravado antes do movimento; o banco o exige e guarda no histórico. */
+  motivo_retorno?: string | null;
+};
 
 /** Grava campos da NC (`tarefa_nc`); a RLS e o trigger decidem quem pode (D30). */
 export async function salvarCamposNc(tarefaId: string, patch: NcCamposPatch): Promise<TarefaWriteResult> {
@@ -639,4 +650,340 @@ export async function abrirNcManual(args: {
   });
   if (!dados.ok) return dados;
   return { ok: true, id: criada.id };
+}
+
+// ----------------------------------------------------------------------------
+// Pedido de cancelamento com segunda pessoa (0230)
+// ----------------------------------------------------------------------------
+
+export type ResultadoCancelamentoNc = { ok: true } | { ok: false; error: string };
+
+/**
+ * Quem pode conferir um cancelamento nesta obra: gestores do projeto da obra (gestor, admin, owner) e
+ * administradores do cliente. Leitura pela conexão do dono, como `notificarNcCargaRetida`: a RLS do chamador
+ * esconderia colegas. Só serve para avisar por e-mail; quem decide de verdade é o banco.
+ */
+async function pessoasDaNc(tarefaId: string): Promise<{
+  tarefa: { id: string; tenant_id: string; obra_id: string; numero: string | null; titulo: string };
+  usuarios: { id: string; nome: string; email: string; is_tenant_admin: boolean }[];
+  gestores: Set<string>;
+} | null> {
+  const admin = createAdminClient();
+  const { data: t } = await admin.from("tarefa").select("id, tenant_id, obra_id, numero, titulo").eq("id", tarefaId).maybeSingle();
+  if (!t) return null;
+  const tarefa = t as { id: string; tenant_id: string; obra_id: string; numero: string | null; titulo: string };
+  const { data: obra } = await admin.from("obra").select("projeto_id").eq("id", tarefa.obra_id).maybeSingle();
+  const { data: membros } = await admin
+    .from("projeto_membership")
+    .select("user_id, role")
+    .eq("projeto_id", (obra as { projeto_id?: string } | null)?.projeto_id ?? "")
+    .in("role", ["gestor", "admin", "owner"]);
+  const { data: usuarios } = await admin.from("app_user").select("id, nome, email, is_tenant_admin").eq("tenant_id", tarefa.tenant_id);
+  return {
+    tarefa,
+    usuarios: (usuarios ?? []) as { id: string; nome: string; email: string; is_tenant_admin: boolean }[],
+    gestores: new Set(((membros ?? []) as { user_id: string }[]).map((m) => m.user_id)),
+  };
+}
+
+/** Pede o cancelamento (`nc_cancelamento_pedir`). A NC não muda de etapa: espera outra pessoa conferir. */
+export async function pedirCancelamentoNc(args: {
+  tarefaId: string;
+  categoria: CategoriaCancelamentoNc | string;
+  motivo: string;
+  evidencia: string;
+  duplicadaId: string;
+  solicitanteId: string;
+}): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("nc_cancelamento_pedir", {
+    p_tarefa: args.tarefaId,
+    p_categoria: args.categoria,
+    p_motivo: args.motivo,
+    p_evidencia: args.evidencia,
+    p_duplicada: args.duplicadaId.trim() === "" ? null : args.duplicadaId,
+  });
+  if (error) return { ok: false, error: mensagemErroCancelamentoNc(error, "Falha ao pedir o cancelamento da NC.") };
+
+  // O pedido já está gravado: aviso que falha só loga.
+  try {
+    const p = await pessoasDaNc(args.tarefaId);
+    if (p) {
+      const solicitante = p.usuarios.find((u) => u.id === args.solicitanteId)?.nome ?? "Um gestor";
+      const categoria =
+        CATEGORIA_CANCELAMENTO_NC_LABEL[args.categoria as CategoriaCancelamentoNc] ?? String(args.categoria);
+      for (const u of p.usuarios) {
+        if (!u.email || u.id === args.solicitanteId || !(u.is_tenant_admin || p.gestores.has(u.id))) continue;
+        Promise.resolve(
+          notificarPedidoCancelamentoNc({
+            email: u.email,
+            nome: u.nome,
+            numero: p.tarefa.numero ?? "sem número",
+            titulo: p.tarefa.titulo,
+            categoria,
+            solicitante,
+            tarefaId: args.tarefaId,
+          })
+        ).catch((err: unknown) => logger.warn({ err, tarefaId: args.tarefaId }, "[nc.pedirCancelamentoNc] envio"));
+      }
+    }
+  } catch (err) {
+    logger.warn({ err, tarefaId: args.tarefaId }, "[nc.pedirCancelamentoNc] avisos");
+  }
+  return { ok: true, id: data as string };
+}
+
+/** Confirma (cancela a NC) ou recusa (a NC segue aberta). Quem pediu não decide: o banco recusa (42501). */
+export async function decidirCancelamentoNc(args: {
+  pedidoId: string;
+  aceitar: boolean;
+  nota?: string;
+  decisorId: string;
+}): Promise<{ ok: true; resultado: "aceito" | "recusado" } | { ok: false; error: string }> {
+  const supabase = await createServerClient();
+  const nota = args.nota?.trim() ? args.nota.trim() : null;
+  const { data, error } = await supabase.rpc("nc_cancelamento_decidir", {
+    p_pedido: args.pedidoId,
+    p_aceitar: args.aceitar,
+    p_nota: nota,
+  });
+  if (error) return { ok: false, error: mensagemErroCancelamentoNc(error, "Falha ao decidir o pedido de cancelamento.") };
+  const resultado = data === "aceito" ? "aceito" : "recusado";
+
+  try {
+    const admin = createAdminClient();
+    const { data: ped } = await admin.from("nc_cancelamento_pedido").select("id, tarefa_id, solicitado_por").eq("id", args.pedidoId).maybeSingle();
+    const pedido = ped as { tarefa_id: string; solicitado_por: string | null } | null;
+    const p = pedido ? await pessoasDaNc(pedido.tarefa_id) : null;
+    const quemPediu = p?.usuarios.find((u) => u.id === pedido?.solicitado_por);
+    if (p && quemPediu?.email) {
+      Promise.resolve(
+        notificarDecisaoCancelamentoNc({
+          email: quemPediu.email,
+          nome: quemPediu.nome,
+          numero: p.tarefa.numero ?? "sem número",
+          titulo: p.tarefa.titulo,
+          aceito: resultado === "aceito",
+          decisor: p.usuarios.find((u) => u.id === args.decisorId)?.nome ?? "Outro gestor",
+          nota: nota ?? undefined,
+          tarefaId: p.tarefa.id,
+        })
+      ).catch((err: unknown) => logger.warn({ err, pedidoId: args.pedidoId }, "[nc.decidirCancelamentoNc] envio"));
+    }
+  } catch (err) {
+    logger.warn({ err, pedidoId: args.pedidoId }, "[nc.decidirCancelamentoNc] avisos");
+  }
+  return { ok: true, resultado };
+}
+
+/** Quem pediu retira o próprio pedido (a função do banco só aceita o solicitante). */
+export async function retirarCancelamentoNc(pedidoId: string): Promise<ResultadoCancelamentoNc> {
+  const supabase = await createServerClient();
+  const { error } = await supabase.rpc("nc_cancelamento_retirar", { p_pedido: pedidoId });
+  if (error) return { ok: false, error: mensagemErroCancelamentoNc(error, "Falha ao retirar o pedido.") };
+  return { ok: true };
+}
+
+/**
+ * Quantas pessoas, além de quem pediu, poderiam conferir. `null` = não deu para saber (banco sem a função):
+ * a tela não afirma que ninguém pode conferir.
+ */
+export async function contarOutrosDecisoresNc(tarefaId: string): Promise<number | null> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("nc_outros_decisores", { p_tarefa: tarefaId });
+  if (error) {
+    logger.warn({ err: error, tarefaId }, "[nc.contarOutrosDecisoresNc]");
+    return null;
+  }
+  return typeof data === "number" ? data : null;
+}
+
+export interface PedidosDaNc {
+  /** Pedido esperando conferência (no máximo um por NC). */
+  pendente: PedidoCancelamentoNc | null;
+  /** Último pedido recusado, para a tela dizer por quê. */
+  ultimaRecusa: PedidoCancelamentoNc | null;
+}
+
+/**
+ * Pedidos pendentes e o último recusado de cada NC. Sem embed (a tabela tem FKs compostas para `tarefa`) e
+ * tolerante: erro de leitura, como banco ainda sem a tabela, devolve mapa vazio e o quadro segue funcionando.
+ */
+export async function listPedidosCancelamentoNc(tarefaIds: string[]): Promise<Map<string, PedidosDaNc>> {
+  const mapa = new Map<string, PedidosDaNc>();
+  if (tarefaIds.length === 0) return mapa;
+  const supabase = await createServerClient();
+  const { data, error } = await supabase
+    .from("nc_cancelamento_pedido")
+    .select(
+      "id, tarefa_id, categoria, motivo, evidencia, nc_duplicada_id, solicitado_por, solicitado_em, decisao, decidido_por, decidido_em, nota_decisao"
+    )
+    .in("tarefa_id", tarefaIds)
+    .in("decisao", ["pendente", "recusado"])
+    .order("solicitado_em", { ascending: false });
+  if (error) {
+    logger.warn({ err: error }, "[nc.listPedidosCancelamentoNc]");
+    return mapa;
+  }
+  type Linha = {
+    id: string; tarefa_id: string; categoria: CategoriaCancelamentoNc; motivo: string; evidencia: string;
+    nc_duplicada_id: string | null; solicitado_por: string | null; solicitado_em: string;
+    decisao: "pendente" | "recusado"; decidido_por: string | null; decidido_em: string | null; nota_decisao: string | null;
+  };
+  const linhas = ((data ?? []) as Linha[]).slice().sort((a, b) => (a.solicitado_em < b.solicitado_em ? 1 : -1));
+  if (linhas.length === 0) return mapa;
+
+  const uids = [...new Set(linhas.flatMap((l) => [l.solicitado_por, l.decidido_por]).filter((u): u is string => !!u))];
+  const nomes = new Map<string, string>();
+  if (uids.length > 0) {
+    const { data: us } = await supabase.from("app_user").select("id, nome").in("id", uids);
+    for (const u of us ?? []) nomes.set(u.id as string, (u.nome as string) ?? "");
+  }
+  const dupIds = [...new Set(linhas.map((l) => l.nc_duplicada_id).filter((i): i is string => !!i))];
+  const numeros = new Map<string, string | null>();
+  if (dupIds.length > 0) {
+    const { data: ts } = await supabase.from("tarefa").select("id, numero").in("id", dupIds);
+    for (const t of ts ?? []) numeros.set(t.id as string, (t.numero as string | null) ?? null);
+  }
+
+  for (const l of linhas) {
+    const pedido: PedidoCancelamentoNc = {
+      id: l.id,
+      tarefa_id: l.tarefa_id,
+      categoria: l.categoria,
+      motivo: l.motivo,
+      evidencia: l.evidencia,
+      nc_duplicada_id: l.nc_duplicada_id,
+      nc_duplicada_numero: l.nc_duplicada_id ? (numeros.get(l.nc_duplicada_id) ?? null) : null,
+      solicitado_por: l.solicitado_por,
+      solicitado_por_nome: l.solicitado_por ? (nomes.get(l.solicitado_por) ?? null) : null,
+      solicitado_em: l.solicitado_em,
+      decisao: l.decisao,
+      decidido_por_nome: l.decidido_por ? (nomes.get(l.decidido_por) ?? null) : null,
+      decidido_em: l.decidido_em,
+      nota_decisao: l.nota_decisao,
+    };
+    const atual = mapa.get(l.tarefa_id) ?? { pendente: null, ultimaRecusa: null };
+    if (l.decisao === "pendente" && !atual.pendente) atual.pendente = pedido;
+    if (l.decisao === "recusado" && !atual.ultimaRecusa) atual.ultimaRecusa = pedido;
+    mapa.set(l.tarefa_id, atual);
+  }
+  return mapa;
+}
+
+// ----------------------------------------------------------------------------
+// Responsável da NC e fichas reprovadas sem NC (0230)
+// ----------------------------------------------------------------------------
+
+/**
+ * Passa a NC para outra pessoa (gestor ou administrador, conferido pela action). A nova pessoa entra primeiro;
+ * só depois as outras responsáveis ativas saem, para a NC nunca ficar sem responsável por falha no meio.
+ * Elegível: membro da obra que vê relatórios e não é leitor (mesma regra da atribuição de NC).
+ */
+export async function transferirResponsavelNc(args: {
+  tarefaId: string;
+  novoUserId: string;
+  porUserId: string;
+}): Promise<ResultadoCancelamentoNc> {
+  const supabase = await createServerClient();
+  const { data: t } = await supabase
+    .from("tarefa")
+    .select("id, tenant_id, obra_id, etapa_nc")
+    .eq("id", args.tarefaId)
+    .eq("origem_tipo", "nc")
+    .is("excluido_em", null)
+    .maybeSingle();
+  const nc = t as { tenant_id: string; obra_id: string; etapa_nc: string } | null;
+  if (!nc) return { ok: false, error: "NC não encontrada ou sem permissão." };
+  if (nc.etapa_nc === "encerrada" || nc.etapa_nc === "cancelada") {
+    return { ok: false, error: "NC encerrada ou cancelada não muda mais." };
+  }
+
+  const membros = await listMembrosObra(nc.obra_id);
+  const membro = membros.find((m) => m.user_id === args.novoUserId);
+  if (!membro) return { ok: false, error: "Esta pessoa não participa desta obra." };
+  const recusa = atribuicaoNcRecusada(membros, [args.novoUserId]);
+  if (recusa) return { ok: false, error: recusa };
+  if (membro.role === "leitor") return { ok: false, error: "Leitor não pode ser responsável por NC. Escolha outra pessoa." };
+
+  const { error: upErr } = await supabase.from("tarefa_atribuicao").upsert(
+    {
+      tarefa_id: args.tarefaId,
+      user_id: args.novoUserId,
+      tenant_id: nc.tenant_id,
+      papel: "responsavel",
+      atribuido_por: args.porUserId,
+      removido_em: null,
+    },
+    { onConflict: "tarefa_id,user_id" }
+  );
+  if (upErr) return { ok: false, error: translatePgError(upErr, "Falha ao trocar o responsável.") };
+
+  const { error: baixaErr } = await supabase
+    .from("tarefa_atribuicao")
+    .update({ removido_em: new Date().toISOString() })
+    .eq("tarefa_id", args.tarefaId)
+    .eq("papel", "responsavel")
+    .is("removido_em", null)
+    .neq("user_id", args.novoUserId);
+  if (baixaErr) return { ok: false, error: translatePgError(baixaErr, "Falha ao tirar o responsável anterior.") };
+  return { ok: true };
+}
+
+export interface FichaReprovadaSemNc {
+  id: string;
+  codigo: string;
+  feCode: string;
+  obraId: string;
+  obraNome: string;
+  criadoEm: string;
+}
+
+/**
+ * Fichas reprovadas que não têm NC em aberto nem encerrada (nenhuma, ou só cancelada). É o que o quadro mostra
+ * para o gestor ver ficha que ficou sem tratamento. Sem embed; erro de leitura devolve lista vazia.
+ */
+export async function listFichasReprovadasSemNc(args: { obraId: string | null }): Promise<FichaReprovadaSemNc[]> {
+  const supabase = await createServerClient();
+  let q = supabase
+    .from("ficha_en_saio")
+    .select("id, codigo_exibicao, fe_code, obra, obra_id, criado_em")
+    .eq("status", "reprovado")
+    .is("excluido_em", null)
+    .order("criado_em", { ascending: false });
+  if (args.obraId) q = q.eq("obra_id", args.obraId);
+  const { data, error } = await q;
+  if (error) {
+    logger.warn({ err: error }, "[nc.listFichasReprovadasSemNc]");
+    return [];
+  }
+  const fichas = (data ?? []) as {
+    id: string; codigo_exibicao: string | null; fe_code: string; obra: string | null; obra_id: string; criado_em: string;
+  }[];
+  if (fichas.length === 0) return [];
+  const { data: ncs, error: ncErr } = await supabase
+    .from("tarefa")
+    .select("origem_id, etapa_nc")
+    .eq("origem_tipo", "nc")
+    .in("origem_id", fichas.map((f) => f.id))
+    .is("excluido_em", null);
+  if (ncErr) {
+    logger.warn({ err: ncErr }, "[nc.listFichasReprovadasSemNc] ncs");
+    return [];
+  }
+  const cobertas = new Set(
+    ((ncs ?? []) as { origem_id: string | null; etapa_nc: string | null }[])
+      .filter((n) => n.etapa_nc !== "cancelada" && n.origem_id)
+      .map((n) => n.origem_id as string)
+  );
+  return fichas
+    .filter((f) => !cobertas.has(f.id))
+    .map((f) => ({
+      id: f.id,
+      codigo: f.codigo_exibicao ?? f.id.slice(0, 8),
+      feCode: f.fe_code,
+      obraId: f.obra_id,
+      obraNome: f.obra ?? "",
+      criadoEm: f.criado_em,
+    }));
 }

@@ -1,0 +1,134 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+/**
+ * 0230: troca do responsável da NC (feita no aplicativo, sobre `tarefa_atribuicao`) e lista de fichas reprovadas
+ * sem NC em aberto. As regras de quem pode o banco já dá (RLS); aqui se prova a sequência e os filtros.
+ */
+const h = vi.hoisted(() => ({
+  membros: vi.fn(),
+  upserts: [] as unknown[],
+  updates: [] as { tabela: string; valores: unknown; filtros: [string, unknown][]; ou: [string, unknown][] }[],
+  tabelas: {} as Record<string, unknown[]>,
+  erroUpsert: null as unknown,
+}));
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
+vi.mock("@/lib/tenant", () => ({ resolveTenantId: async () => "t1" }));
+vi.mock("@/lib/supabase-admin", () => ({ createAdminClient: () => ({}) }));
+vi.mock("@/lib/notifications/templates", () => ({
+  notificarNcAberta: vi.fn(),
+  notificarPedidoCancelamentoNc: vi.fn(),
+  notificarDecisaoCancelamentoNc: vi.fn(),
+}));
+vi.mock("../../queries", () => ({ createTarefa: vi.fn(), listMembrosObra: h.membros }));
+vi.mock("@/lib/supabase-server", () => ({
+  createServerClient: async () => ({
+    from: (t: string) => {
+      const filtros: [string, unknown][] = [];
+      const ou: [string, unknown][] = [];
+      let valores: unknown = undefined;
+      const b: Record<string, unknown> = {};
+      for (const op of ["select", "order"]) b[op] = () => b;
+      b.eq = (c: string, v: unknown) => (filtros.push([c, v]), b);
+      b.neq = (c: string, v: unknown) => (ou.push([c, v]), b);
+      b.is = (c: string, v: unknown) => (filtros.push([c, v]), b);
+      b.in = (c: string, v: unknown) => (filtros.push([c, v]), b);
+      b.not = () => b;
+      b.update = (v: unknown) => ((valores = v), b);
+      b.upsert = async (v: unknown) => (h.upserts.push(v), { error: h.erroUpsert });
+      const linhas = () =>
+        (h.tabelas[t] ?? []).filter((r) =>
+          filtros.every(([c, v]) => {
+            const x = (r as Record<string, unknown>)[c];
+            return Array.isArray(v) ? v.includes(x) : v === null ? x == null : x === v;
+          })
+        );
+      b.maybeSingle = async () => ({ data: linhas()[0] ?? null, error: null });
+      b.then = (res: (v: unknown) => unknown) => {
+        if (valores !== undefined) h.updates.push({ tabela: t, valores, filtros, ou });
+        return Promise.resolve({ data: valores !== undefined ? null : linhas(), error: null }).then(res);
+      };
+      return b;
+    },
+  }),
+}));
+
+import { listFichasReprovadasSemNc, transferirResponsavelNc } from "../queries";
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  h.upserts.length = 0;
+  h.updates.length = 0;
+  h.erroUpsert = null;
+  h.tabelas = {
+    tarefa: [{ id: "nc1", tenant_id: "t1", obra_id: "o1", etapa_nc: "aberta", origem_tipo: "nc", origem_id: "f1" }],
+  };
+  h.membros.mockResolvedValue([
+    { user_id: "g1", nome: "Gestor", email: "g@x", role: "gestor", ve_relatorios: true },
+    { user_id: "e1", nome: "Engenheiro", email: "e@x", role: "engenheiro", ve_relatorios: true },
+    { user_id: "l1", nome: "Leitor", email: "l@x", role: "leitor", ve_relatorios: true },
+    { user_id: "p1", nome: "Apontador", email: "p@x", role: "apontador", ve_relatorios: false },
+  ]);
+});
+
+describe("transferirResponsavelNc", () => {
+  it("põe a nova pessoa como responsável e tira as outras responsáveis ativas", async () => {
+    const r = await transferirResponsavelNc({ tarefaId: "nc1", novoUserId: "e1", porUserId: "g1" });
+    expect(r).toEqual({ ok: true });
+    expect(h.upserts).toEqual([
+      expect.objectContaining({ tarefa_id: "nc1", user_id: "e1", tenant_id: "t1", papel: "responsavel", atribuido_por: "g1", removido_em: null }),
+    ]);
+    const baixa = h.updates.find((u) => u.tabela === "tarefa_atribuicao");
+    expect(baixa?.valores).toEqual({ removido_em: expect.any(String) });
+    expect(baixa?.filtros).toEqual(expect.arrayContaining([["tarefa_id", "nc1"], ["papel", "responsavel"], ["removido_em", null]]));
+    expect(baixa?.ou).toEqual([["user_id", "e1"]]);
+  });
+  it("só depois de gravar a nova pessoa (nunca fica sem responsável se o upsert falhar)", async () => {
+    h.erroUpsert = { code: "42501", message: "x" };
+    const r = await transferirResponsavelNc({ tarefaId: "nc1", novoUserId: "e1", porUserId: "g1" });
+    expect(r.ok).toBe(false);
+    expect(h.updates.find((u) => u.tabela === "tarefa_atribuicao")).toBeUndefined();
+  });
+  it("recusa quem não tem acesso a NC, leitor e quem não é da obra", async () => {
+    expect(await transferirResponsavelNc({ tarefaId: "nc1", novoUserId: "p1", porUserId: "g1" })).toMatchObject({ ok: false });
+    expect(await transferirResponsavelNc({ tarefaId: "nc1", novoUserId: "l1", porUserId: "g1" })).toMatchObject({
+      ok: false,
+      error: expect.stringMatching(/leitor/i),
+    });
+    expect(await transferirResponsavelNc({ tarefaId: "nc1", novoUserId: "zz", porUserId: "g1" })).toMatchObject({
+      ok: false,
+      error: expect.stringMatching(/não participa/i),
+    });
+    expect(h.upserts).toEqual([]);
+  });
+  it("NC encerrada ou cancelada nunca muda", async () => {
+    h.tabelas.tarefa = [{ id: "nc1", tenant_id: "t1", obra_id: "o1", etapa_nc: "cancelada", origem_tipo: "nc" }];
+    expect(await transferirResponsavelNc({ tarefaId: "nc1", novoUserId: "e1", porUserId: "g1" })).toMatchObject({
+      ok: false,
+      error: expect.stringMatching(/encerrada ou cancelada/i),
+    });
+    expect(h.upserts).toEqual([]);
+  });
+});
+
+describe("listFichasReprovadasSemNc", () => {
+  beforeEach(() => {
+    h.tabelas = {
+      ficha_en_saio: [
+        { id: "f1", codigo_exibicao: "FE-1", fe_code: "FE20", obra: "Obra A", obra_id: "o1", status: "reprovado", criado_em: "2026-12-01T00:00:00Z", excluido_em: null },
+        { id: "f2", codigo_exibicao: "FE-2", fe_code: "FE02", obra: "Obra A", obra_id: "o1", status: "reprovado", criado_em: "2026-12-02T00:00:00Z", excluido_em: null },
+        { id: "f3", codigo_exibicao: "FE-3", fe_code: "FE02", obra: "Obra A", obra_id: "o1", status: "reprovado", criado_em: "2026-12-03T00:00:00Z", excluido_em: null },
+      ],
+      tarefa: [
+        { id: "ncA", origem_tipo: "nc", origem_id: "f1", etapa_nc: "aberta", excluido_em: null },
+        { id: "ncB", origem_tipo: "nc", origem_id: "f2", etapa_nc: "cancelada", excluido_em: null },
+      ],
+    };
+  });
+  it("lista a ficha sem NC e a que só tem NC cancelada; a com NC em aberto fica de fora", async () => {
+    const r = await listFichasReprovadasSemNc({ obraId: "o1" });
+    expect(r.map((f) => f.id).sort()).toEqual(["f2", "f3"]);
+    expect(r[0]).toMatchObject({ codigo: expect.any(String), feCode: expect.any(String) });
+  });
+});

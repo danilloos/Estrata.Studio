@@ -23,6 +23,8 @@ import { CONVITE_TTL_HORAS, RECUPERACAO_TTL_HORAS } from "@/lib/neon/usuarios";
  *   | menção em tarefa        | `notificarMencaoTarefa`      | `lib/tarefa/comentario/queries.ts`             |
  *   | tarefa atribuída        | `notificarAtribuicaoTarefa`  | `lib/tarefa/queries.ts`                        |
  *   | NC aberta               | `notificarNcAberta`          | `lib/tarefa/nc/queries.ts`                     |
+ *   | pedido de cancelamento  | `notificarPedidoCancelamentoNc` | `lib/tarefa/nc/queries.ts`                  |
+ *   | decisão do cancelamento | `notificarDecisaoCancelamentoNc`| `lib/tarefa/nc/queries.ts`                  |
  *   | fim do recálculo        | `notificarRecalculoConcluido`| `lib/ficha/recalculo_job.ts`                   |
  *   | pendência de conferência| (em `lib/carga/avisos.ts`)   | saída de carga offline                         |
  *
@@ -207,6 +209,69 @@ export async function notificarNcAberta(input: {
       dados: [{ rotulo: "Número", valor: input.numero }],
       cta: { label: "Abrir não conformidade", href: `${APP_URL}/minhas-tarefas?tarefa=${input.tarefaId}` },
       motivo: "Você recebeu este aviso porque acompanha as não conformidades desta obra como gestor ou administrador.",
+    }),
+  });
+}
+
+/** 0230: avisa quem pode conferir que há pedido de cancelamento esperando. Falha de envio nunca trava o pedido (quem chama só registra). */
+export async function notificarPedidoCancelamentoNc(input: {
+  email: string;
+  nome: string;
+  numero: string;
+  titulo: string;
+  categoria: string;
+  solicitante: string;
+  tarefaId: string;
+}): Promise<void> {
+  await sendSystemEmail({
+    to: input.email,
+    subject: assuntoEmail(`${input.numero} — Pedido de cancelamento para conferir`),
+    ...renderEmailShell({
+      preheader: `${input.numero}: ${input.solicitante} pediu o cancelamento. Outra pessoa precisa conferir.`,
+      titulo: `${input.numero} — ${input.titulo}`,
+      nome: input.nome,
+      status: { tom: "atencao", texto: "Cancelamento em conferência" },
+      paragrafos: [
+        `${neg(input.solicitante)} pediu o cancelamento desta não conformidade. Categoria: ${neg(input.categoria)}.`,
+        "A não conformidade só é cancelada se outra pessoa confirmar. Confira o motivo e a evidência na tarefa.",
+        "O prazo da não conformidade continua correndo enquanto o pedido espera.",
+      ],
+      dados: [{ rotulo: "Número", valor: input.numero }],
+      cta: { label: "Conferir pedido", href: `${APP_URL}/minhas-tarefas?tarefa=${input.tarefaId}` },
+      motivo: "Você recebeu este aviso porque pode conferir cancelamentos de não conformidade desta obra como gestor ou administrador.",
+    }),
+  });
+}
+
+/** 0230: avisa quem pediu o cancelamento que outra pessoa confirmou ou recusou. */
+export async function notificarDecisaoCancelamentoNc(input: {
+  email: string;
+  nome: string;
+  numero: string;
+  titulo: string;
+  aceito: boolean;
+  decisor: string;
+  nota?: string;
+  tarefaId: string;
+}): Promise<void> {
+  const nota = input.nota?.trim();
+  await sendSystemEmail({
+    to: input.email,
+    subject: assuntoEmail(`${input.numero} — Pedido de cancelamento ${input.aceito ? "confirmado" : "recusado"}`),
+    ...renderEmailShell({
+      preheader: `${input.numero}: ${input.decisor} ${input.aceito ? "confirmou" : "recusou"} o seu pedido de cancelamento.`,
+      titulo: `${input.numero} — ${input.titulo}`,
+      nome: input.nome,
+      status: input.aceito ? { tom: "ok", texto: "Cancelada" } : { tom: "atencao", texto: "Pedido recusado" },
+      paragrafos: [
+        input.aceito
+          ? `${neg(input.decisor)} confirmou o seu pedido. A não conformidade foi cancelada.`
+          : `${neg(input.decisor)} recusou o seu pedido. A não conformidade continua aberta e o prazo não parou.`,
+        ...(nota ? [nota] : []),
+      ],
+      dados: [{ rotulo: "Número", valor: input.numero }],
+      cta: { label: "Abrir não conformidade", href: `${APP_URL}/minhas-tarefas?tarefa=${input.tarefaId}` },
+      motivo: "Você recebeu este aviso porque pediu o cancelamento desta não conformidade.",
     }),
   });
 }

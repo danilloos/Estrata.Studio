@@ -1,6 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { literaisDaRestricao } from "@/lib/__tests__/base_sql";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { literaisDaRestricao, literais, MIGRATIONS_DIR } from "@/lib/__tests__/base_sql";
 import {
+  CATEGORIAS_CANCELAMENTO_NC,
+  CATEGORIA_CANCELAMENTO_NC_LABEL,
+  isCategoriaCancelamentoNc,
+  validarPedidoCancelamentoNc,
   ETAPAS_NC,
   ETAPAS_NC_ATIVAS,
   ETAPA_NC_STATUS,
@@ -79,12 +85,16 @@ describe("validarMovimentoNc (gates de campo)", () => {
     expect(validarMovimentoNc("verificacao_eficacia", "encerrada", { ...vazio, evidencia_eficacia: "Ensaio ok" })).toEqual({ ok: true });
     expect(validarMovimentoNc("verificacao_eficacia", "encerrada", { ...vazio, migrada: true })).toEqual({ ok: true });
   });
-  it("cancelar exige motivo", () => {
-    expect(validarMovimentoNc("aberta", "cancelada", vazio)).toMatchObject({ ok: false, campo: "motivo_cancelamento" });
-    expect(validarMovimentoNc("aberta", "cancelada", { ...vazio, motivo_cancelamento: "Duplicada" })).toEqual({ ok: true });
+  it("0230: cancelar não é movimento direto, mesmo com motivo: é pedido que outra pessoa confere", () => {
+    const r = validarMovimentoNc("aberta", "cancelada", { ...vazio, motivo_cancelamento: "Duplicada" });
+    expect(r).toMatchObject({ ok: false, campo: "etapa" });
+    expect(r.ok ? "" : r.error).toMatch(/pedido de cancelamento/i);
   });
-  it("voltar não exige campo", () => {
-    expect(validarMovimentoNc("verificacao_eficacia", "disposicao", vazio)).toEqual({ ok: true });
+  it("0230: voltar exige o motivo escrito; avançar não", () => {
+    expect(validarMovimentoNc("verificacao_eficacia", "disposicao", vazio)).toMatchObject({ ok: false, campo: "motivo_retorno" });
+    expect(validarMovimentoNc("verificacao_eficacia", "disposicao", { ...vazio, motivo_retorno: "   " })).toMatchObject({ ok: false, campo: "motivo_retorno" });
+    expect(validarMovimentoNc("verificacao_eficacia", "disposicao", { ...vazio, motivo_retorno: "Disposição errada." })).toEqual({ ok: true });
+    expect(validarMovimentoNc("aberta", "disposicao", vazio)).toEqual({ ok: true });
   });
   it("texto só de espaços não vale", () => {
     expect(validarMovimentoNc("analise_causa", "acao_corretiva", { ...vazio, causa_raiz: "   " })).toMatchObject({ ok: false });
@@ -126,6 +136,46 @@ describe("paridade TypeScript × banco (não conformidade)", () => {
     expect(ORIGENS_NC_MANUAIS).not.toContain("usina");
   });
   it("disposicao", () => expect(literaisDaRestricao("tarefa_nc_disposicao_check").sort()).toEqual([...DISPOSICOES_NC].sort()));
+});
+
+// 0230: a lista fechada de categorias do pedido de cancelamento é a mesma no código, no CHECK e na função de rótulo da migration.
+describe("categorias do pedido de cancelamento (0230)", () => {
+  const sql = readFileSync(join(MIGRATIONS_DIR, "0230_nc_segunda_entrega.sql"), "utf8");
+
+  it("são as quatro do dono, nesta ordem", () => {
+    expect([...CATEGORIAS_CANCELAMENTO_NC]).toEqual(["erro_digitacao", "duplicada", "ensaio_invalido", "limite_errado"]);
+  });
+  it("paridade com o CHECK nc_pedido_categoria_check", () => {
+    const linha = sql.split("\n").find((l) => l.includes("nc_pedido_categoria_check check"));
+    expect(linha).toBeTruthy();
+    expect(literais(linha as string).filter((v) => v !== "nc_pedido_categoria_check").sort()).toEqual([...CATEGORIAS_CANCELAMENTO_NC].sort());
+  });
+  it("paridade com o rótulo que o banco grava no motivo do cancelamento", () => {
+    const corpo = sql.slice(sql.indexOf("create function public.nc_categoria_rotulo"), sql.indexOf("create function public.nc_cancelamento_pedir"));
+    const pares = [...corpo.matchAll(/when '([a-z_]+)' then '([^']+)'/g)].map((m) => [m[1], m[2]]);
+    expect(Object.fromEntries(pares)).toEqual(CATEGORIA_CANCELAMENTO_NC_LABEL);
+  });
+  it("isCategoriaCancelamentoNc", () => {
+    expect(isCategoriaCancelamentoNc("duplicada")).toBe(true);
+    expect(isCategoriaCancelamentoNc("outra")).toBe(false);
+    expect(isCategoriaCancelamentoNc(null)).toBe(false);
+  });
+});
+
+describe("validarPedidoCancelamentoNc (0230)", () => {
+  const ok = { categoria: "erro_digitacao", motivo: "Digitei errado.", evidencia: "Planilha 4.", duplicadaId: "" };
+  it("aceita o pedido completo", () => expect(validarPedidoCancelamentoNc(ok)).toEqual({ ok: true }));
+  it("categoria fora da lista é recusada", () =>
+    expect(validarPedidoCancelamentoNc({ ...ok, categoria: "tanto faz" })).toMatchObject({ ok: false, campo: "categoria" }));
+  it("motivo e evidência em branco são recusados", () => {
+    expect(validarPedidoCancelamentoNc({ ...ok, motivo: "  " })).toMatchObject({ ok: false, campo: "motivo" });
+    expect(validarPedidoCancelamentoNc({ ...ok, evidencia: "" })).toMatchObject({ ok: false, campo: "evidencia" });
+  });
+  it("duplicada exige dizer qual NC; as outras categorias não aceitam NC", () => {
+    expect(validarPedidoCancelamentoNc({ ...ok, categoria: "duplicada" })).toMatchObject({ ok: false, campo: "duplicadaId" });
+    expect(validarPedidoCancelamentoNc({ ...ok, categoria: "duplicada", duplicadaId: "b3b6d1a0-0000-4000-8000-000000000001" })).toEqual({ ok: true });
+    expect(validarPedidoCancelamentoNc({ ...ok, duplicadaId: "b3b6d1a0-0000-4000-8000-000000000001" })).toMatchObject({ ok: false, campo: "duplicadaId" });
+  });
 });
 
 describe("rótulo da origem Usina (passe visual 4b, D1)", () => {

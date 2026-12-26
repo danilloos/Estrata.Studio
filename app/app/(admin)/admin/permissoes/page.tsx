@@ -47,9 +47,11 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
     permitido: { owner: true, admin: true, gestor: true, operador: true },
   },
   { acao: "Bloquear lote", permitido: { owner: true, admin: true, gestor: true } },
-  { acao: "Encerrar ou cancelar NC", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Encerrar NC", permitido: { owner: true, admin: true, gestor: true } },
+  // 0230: cancelar NC pede segunda pessoa. Quem pediu não confirma; outro gestor da obra ou o administrador confirma.
+  { acao: "Pedir ou confirmar cancelamento de NC (quem confirma é outra pessoa, nunca quem pediu)", permitido: { owner: true, admin: true, gestor: true } },
   {
-    acao: "Mover NC de etapa (operador só se for o responsável da NC)",
+    acao: "Mover NC de etapa (operador só se for o responsável da NC; voltar de etapa exige motivo escrito)",
     permitido: { owner: true, admin: true, gestor: true },
   },
   // T-250 (DECISÃO-73): papéis da usina. Espelham pode_fiscalizar_usina / pode_apontar (0127).

@@ -21,9 +21,15 @@ import { SalvarIcon } from "@/components/icons/acao";
 export function TenantFormPanel({
   tenant,
   isOwnTenant,
+  prazoNcAutomaticaDias,
+  podeEditarPrazoNc = false,
 }: {
   tenant: TenantRow;
   isOwnTenant: boolean;
+  /** 0230: prazo atual da NC automática. `undefined` = o banco ainda não tem a coluna: o campo não aparece. */
+  prazoNcAutomaticaDias?: number;
+  /** Só o administrador do cliente muda o prazo (a action repete a regra). */
+  podeEditarPrazoNc?: boolean;
 }) {
   const router = useRouter();
   const [nome, setNome] = useState(tenant.nome);
@@ -38,6 +44,7 @@ export function TenantFormPanel({
   const [cep, setCep] = useState(tenant.cep ?? "");
   const [politicaNome, setPoliticaNome] = useState(tenant.politica_qualidade_nome ?? "");
   const [politicaCodigo, setPoliticaCodigo] = useState(tenant.politica_qualidade_codigo ?? "");
+  const [prazoNc, setPrazoNc] = useState(prazoNcAutomaticaDias ?? 7);
 
   const [state, setState] = useState<AdminActionState | null>(null);
   const [pending, setPending] = useState(false);
@@ -65,6 +72,7 @@ export function TenantFormPanel({
           cep,
           politica_qualidade_nome: politicaNome,
           politica_qualidade_codigo: politicaCodigo,
+          ...(prazoNcAutomaticaDias !== undefined && podeEditarPrazoNc ? { prazo_nc_automatica_dias: prazoNc } : {}),
         });
         setState(result);
         if (result.ok) router.refresh();
@@ -214,6 +222,31 @@ export function TenantFormPanel({
             )}
           </label>
         </fieldset>
+
+        {prazoNcAutomaticaDias !== undefined && (
+          <div>
+            <label className="block">
+              <span className="text-app-label font-medium text-lichen">Prazo da NC automática (dias corridos)</span>
+              <input
+                type="number"
+                min={1}
+                max={90}
+                value={prazoNc}
+                disabled={!podeEditarPrazoNc}
+                onChange={(e) => setPrazoNc(Number(e.target.value))}
+                className="mt-1 w-full px-3 py-2 rounded-input border border-data text-app-body tnum"
+              />
+            </label>
+            <p className="mt-1 text-app-label text-lichen">
+              {podeEditarPrazoNc
+                ? "Vale para a NC aberta por ficha reprovada. Não há norma por trás do número; o prazo segue correndo enquanto um pedido de cancelamento espera."
+                : "Só o administrador do cliente muda este prazo."}
+            </p>
+            {fieldError("prazo_nc_automatica_dias") && (
+              <p className="text-app-label text-status-block-text mt-1">{fieldError("prazo_nc_automatica_dias")}</p>
+            )}
+          </div>
+        )}
 
         <label className="block">
           <span className="text-app-label font-medium text-lichen">

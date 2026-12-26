@@ -57,3 +57,37 @@ describe("TenantFormPanel — Política de qualidade (T-227 S2.1)", () => {
     });
   });
 });
+
+describe("TenantFormPanel — prazo da NC automática (0230)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    salvarMock.mockResolvedValue({ ok: true });
+  });
+
+  it("administrador do cliente vê o prazo em dias corridos e envia o valor novo", async () => {
+    render(<TenantFormPanel tenant={tenant} isOwnTenant prazoNcAutomaticaDias={7} podeEditarPrazoNc />);
+    const campo = screen.getByLabelText("Prazo da NC automática (dias corridos)");
+    expect(campo).toHaveValue(7);
+    expect(campo).not.toBeDisabled();
+    fireEvent.change(campo, { target: { value: "10" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(salvarMock).toHaveBeenCalled());
+    expect(salvarMock.mock.calls[0][1]).toMatchObject({ prazo_nc_automatica_dias: 10 });
+  });
+
+  it("quem não é administrador do cliente vê o valor sem poder mudar, e o envio não leva o campo", async () => {
+    render(<TenantFormPanel tenant={tenant} isOwnTenant={false} prazoNcAutomaticaDias={7} podeEditarPrazoNc={false} />);
+    expect(screen.getByLabelText("Prazo da NC automática (dias corridos)")).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(salvarMock).toHaveBeenCalled());
+    expect(salvarMock.mock.calls[0][1]).not.toHaveProperty("prazo_nc_automatica_dias");
+  });
+
+  it("banco que ainda não tem a coluna: o campo não aparece e o envio não o leva", async () => {
+    render(<TenantFormPanel tenant={tenant} isOwnTenant />);
+    expect(screen.queryByLabelText("Prazo da NC automática (dias corridos)")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(salvarMock).toHaveBeenCalled());
+    expect(salvarMock.mock.calls[0][1]).not.toHaveProperty("prazo_nc_automatica_dias");
+  });
+});
