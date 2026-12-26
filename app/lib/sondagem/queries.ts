@@ -10,6 +10,7 @@ import { distanciaMetros } from "@/lib/domain/malha/marcos";
 import { escaparLike, formatDecimal } from "@/lib/domain/format";
 import { UNIDADES_PADRAO } from "@/lib/domain/sondagem/unidades";
 import { podeConferir, verificarCamadas } from "@/lib/domain/sondagem/camadas";
+import { ordenarDeslocamentos } from "@/lib/domain/sondagem/ordem_camadas";
 import { MENSAGEM_KM_SEM_MALHA } from "@/lib/domain/sondagem/planilha";
 import type {
   CamadaForm,
@@ -84,7 +85,9 @@ function translatePgError(
   });
 }
 
-function campoDaFk(err: { message?: string; constraint_name?: string }): string | undefined {
+/** Campo do formulário a que o erro do banco se refere. */
+function campoDoErro(err: { message?: string; code?: string; constraint_name?: string }): string | undefined {
+  if (err.code === "23514" && (err.message ?? "").startsWith("Este código de testemunho ")) return "codigo";
   return /sondagem_origem_fk/.test(`${err.constraint_name ?? ""} ${err.message ?? ""}`) ? "sondagem_origem_id" : undefined;
 }
 
@@ -480,7 +483,7 @@ export async function createSondagem(
     .single();
   if (error) {
     logger.warn({ err: error }, "[sondagem.createSondagem]");
-    return { error: translatePgError(error), campo: campoDaFk(error), avisos: pos.avisos };
+    return { error: translatePgError(error), campo: campoDoErro(error), avisos: pos.avisos };
   }
   // O código vem do banco: no testemunho ele pode ter sido gerado ou ser o reservado escolhido.
   return { id: data.id as string, codigo: data.codigo as string | undefined, avisos: pos.avisos };
@@ -575,7 +578,7 @@ export async function updateSondagem(
     .maybeSingle();
   if (error) {
     logger.warn({ err: error }, "[sondagem.updateSondagem]");
-    return { ok: false, error: translatePgError(error), campo: campoDaFk(error), avisos: pos.avisos };
+    return { ok: false, error: translatePgError(error), campo: campoDoErro(error), avisos: pos.avisos };
   }
   if (!data) return { ok: false, error: SEM_PERMISSAO, avisos: [] };
   return { ok: true, alterado: true, avisos: voltaRascunho ? [...pos.avisos, AVISO_VOLTOU_RASCUNHO] : pos.avisos };
@@ -618,8 +621,12 @@ async function exigirEscrita(
 
 type TabelaFilha = "sondagem_camada" | "sondagem_spt" | "sondagem_na" | "sondagem_manobra" | "sondagem_dcp";
 
-/** `alterado: false` = a lista era idêntica à gravada e nada foi escrito (R23). */
-export type ResultadoFilhas = { ok: boolean; error?: string; avisos?: string[]; alterado?: boolean };
+/**
+ * `alterado: false` = a lista era idêntica à gravada e nada foi escrito (R23).
+ * `camadaIds` (só camadas) = id gravado de cada linha, na ordem do formulário: sem ele o próximo "Salvar" trataria a
+ * camada recém-criada, se a profundidade mudar, como outra camada.
+ */
+export type ResultadoFilhas = { ok: boolean; error?: string; avisos?: string[]; alterado?: boolean; camadaIds?: string[] };
 
 /** Colunas graváveis por tabela (espelham os schemas zod); ausentes no input entram como null. */
 const COLUNAS_FILHA: Record<TabelaFilha, string[]> = {
@@ -651,7 +658,16 @@ type CamadaAtual = {
 };
 
 /** O que a gravação das camadas faz: atualizar no lugar, inserir as novas, apagar as que saíram do formulário. */
-type PlanoCamadas = { atualizar: { id: string; registro: Record<string, unknown>; antes: { de: number; ate: number } }[]; inserir: Record<string, unknown>[]; remover: string[] };
+type PlanoCamadas = {
+  atualizar: { id: string; registro: Record<string, unknown>; antes: { de: number; ate: number } }[];
+  inserir: Record<string, unknown>[];
+  remover: string[];
+  /** Id de cada linha do formulário, na ordem dele. */
+  ids: string[];
+};
+
+/** Intervalo com as 2 casas da coluna: casa a linha do formulário com a camada gravada. */
+const chaveIntervalo = (de: unknown, ate: unknown) => `${Number(Number(de).toFixed(2))}|${Number(Number(ate).toFixed(2))}`;
 
 /**
  * T-193 + 0225 — as camadas são gravadas NO LUGAR: a camada de uma peça de testemunho já enviada ao laboratório não
@@ -667,7 +683,6 @@ async function reconciliarCamadas(
   registros: Record<string, unknown>[],
   completas: Map<string, Record<string, unknown>>
 ): Promise<PlanoCamadas> {
-  const chave = (de: unknown, ate: unknown) => `${Number(Number(de).toFixed(2))}|${Number(Number(ate).toFixed(2))}`;
   const atuais = (await tx`select c.id, c.sufixo, c.prof_de_m, c.prof_ate_m, (select count(*) from public.ensaio e where e.ref_tipo = 'sondagem_camada' and e.ref_id = c.id) as ensaios, (select count(*) from public.testemunho_remessa_item i where i.sondagem_id = c.sondagem_id and i.sufixo = c.sufixo) as remessas from public.sondagem_camada c where c.sondagem_id = ${sondagemId} and c.projeto_id = ${projetoId}`) as unknown as CamadaAtual[];
   const livres = new Map(atuais.map((a) => [a.id, a]));
   const casadas = new Map<Record<string, unknown>, CamadaAtual>();
@@ -680,8 +695,8 @@ async function reconciliarCamadas(
   }
   for (const r of registros) {
     if (casadas.has(r)) continue;
-    const k = chave(r.prof_de_m, r.prof_ate_m);
-    const a = [...livres.values()].find((x) => chave(x.prof_de_m, x.prof_ate_m) === k);
+    const k = chaveIntervalo(r.prof_de_m, r.prof_ate_m);
+    const a = [...livres.values()].find((x) => chaveIntervalo(x.prof_de_m, x.prof_ate_m) === k);
     if (a) {
       casadas.set(r, a);
       livres.delete(a.id);
@@ -696,13 +711,16 @@ async function reconciliarCamadas(
       );
     }
   }
-  const plano: PlanoCamadas = { atualizar: [], inserir: [], remover: [...livres.keys()] };
+  const plano: PlanoCamadas = { atualizar: [], inserir: [], remover: [...livres.keys()], ids: [] };
   for (const r of registros) {
     const a = casadas.get(r);
     if (!a) {
-      plano.inserir.push({ ...r, id: crypto.randomUUID() });
+      const id = crypto.randomUUID();
+      plano.inserir.push({ ...r, id });
+      plano.ids.push(id);
       continue;
     }
+    plano.ids.push(a.id);
     const gravada = completas.get(a.id) ?? {};
     const mudou = COLUNAS_FILHA.sondagem_camada.some((c) => comoGravado(c, gravada[c]) !== comoGravado(c, r[c]));
     if (mudou) plano.atualizar.push({ id: a.id, registro: r, antes: { de: Number(a.prof_de_m), ate: Number(a.prof_ate_m) } });
@@ -738,34 +756,38 @@ async function substituirFilhas(
     return registro;
   });
   let alterado = true;
+  let camadaIds: string[] | undefined;
   try {
     await sql.begin(async (tx) => {
       const atuais = (await tx`select * from ${tx(tabela)} where sondagem_id = ${sondagemId} and projeto_id = ${pai.projeto_id}`) as unknown as Record<string, unknown>[];
       if (filhasInalteradas(tabela, atuais, registros)) {
         alterado = false;
+        if (tabela === "sondagem_camada") {
+          const porIntervalo = new Map(atuais.map((a) => [chaveIntervalo(a.prof_de_m, a.prof_ate_m), String(a.id)]));
+          camadaIds = registros.map((r) => porIntervalo.get(chaveIntervalo(r.prof_de_m, r.prof_ate_m))!);
+        }
         return;
       }
       if (tabela === "sondagem_camada") {
         const completas = new Map(atuais.map((a) => [String(a.id), a]));
         const plano = await reconciliarCamadas(tx as never, sondagemId, pai.projeto_id, registros, completas);
-        // Ordem: apaga o que saiu, atualiza o que existe (intervalo igual, sem sobreposição passageira), insere o novo
-        // (sem letra no comando: o banco dá a próxima).
+        camadaIds = plano.ids;
+        // Ordem: apaga o que saiu, atualiza o que existe, insere o novo (sem letra no comando: o banco dá a próxima).
         for (const id of plano.remover) {
           await tx`delete from public.sondagem_camada where id = ${id} and sondagem_id = ${sondagemId} and projeto_id = ${pai.projeto_id}`;
         }
-        // O banco recusa sobreposição a cada linha gravada. Divisa que anda entre duas camadas sobrepõe no meio do
-        // caminho se uma for esticada antes da outra: 1ª passada encolhe cada camada para a parte comum entre o
-        // intervalo antigo e o novo (sem encostar em nenhuma outra); 2ª passada grava o intervalo novo.
-        for (const { id, registro, antes } of plano.atualizar) {
-          const c2 = (n: number) => Number(n.toFixed(2));
-          const de = c2(Math.max(antes.de, Number(registro.prof_de_m)));
-          const ate = c2(Math.min(antes.ate, Number(registro.prof_ate_m)));
-          if (de < ate && (de !== c2(antes.de) || ate !== c2(antes.ate))) {
-            await tx`update public.sondagem_camada set ${tx({ prof_de_m: de, prof_ate_m: ate } as never, "prof_de_m", "prof_ate_m")} where id = ${id} and sondagem_id = ${sondagemId} and projeto_id = ${pai.projeto_id}`;
-          }
-        }
-        for (const { id, registro } of plano.atualizar) {
-          await tx`update public.sondagem_camada set ${tx(registro as never, ...COLUNAS_FILHA.sondagem_camada)} where id = ${id} and sondagem_id = ${sondagemId} and projeto_id = ${pai.projeto_id}`;
+        // O banco recusa sobreposição a cada linha gravada: a ordem dos passos evita a sobreposição passageira.
+        const c2 = (n: unknown) => Number(Number(n).toFixed(2));
+        const registroDe = new Map(plano.atualizar.map((a) => [a.id, a.registro]));
+        const passos = ordenarDeslocamentos(
+          plano.atualizar.map(({ id, registro, antes }) => ({ id, antes, depois: { de: c2(registro.prof_de_m), ate: c2(registro.prof_ate_m) } })),
+          Math.max(0, ...atuais.map((a) => Number(a.prof_ate_m)))
+        );
+        for (const { id, de, ate, final } of passos) {
+          const valores = final
+            ? tx(registroDe.get(id) as never, ...COLUNAS_FILHA.sondagem_camada)
+            : tx({ prof_de_m: de, prof_ate_m: ate } as never, "prof_de_m", "prof_ate_m");
+          await tx`update public.sondagem_camada set ${valores} where id = ${id} and sondagem_id = ${sondagemId} and projeto_id = ${pai.projeto_id}`;
         }
         if (plano.inserir.length) {
           await tx`insert into public.sondagem_camada ${tx(plano.inserir as never, ...colunas, "id")}`;
@@ -778,8 +800,9 @@ async function substituirFilhas(
         await tx`update public.sondagem set status = 'rascunho', atualizado_em = now() where id = ${sondagemId} and projeto_id = ${pai.projeto_id}`;
       }
     });
-    if (!alterado) return { ok: true, alterado: false };
-    return pai.conferida ? { ok: true, alterado: true, avisos: [AVISO_VOLTOU_RASCUNHO] } : { ok: true, alterado: true };
+    const ids = camadaIds ? { camadaIds } : {};
+    if (!alterado) return { ok: true, alterado: false, ...ids };
+    return pai.conferida ? { ok: true, alterado: true, avisos: [AVISO_VOLTOU_RASCUNHO], ...ids } : { ok: true, alterado: true, ...ids };
   } catch (err) {
     if (err instanceof CamadaComEnsaiosError) return { ok: false, error: err.message };
     logger.warn({ err }, `[sondagem.substituirFilhas] ${tabela}`);

@@ -32,10 +32,12 @@ const MSG_PRODUCAO: MensagensErroBanco = {
 };
 const MSG_EXTRACAO: MensagensErroBanco = {
   rls: SEM_PERMISSAO,
-  checagem: "Anexe a foto da pista antes de marcar como extraído.",
+  checagem: "Confira a data e a hora da extração e tente de novo.",
   sessao: "Entre de novo no sistema para salvar.",
   padrao: "Não foi possível marcar como extraído. Tente de novo.",
 };
+const SEM_FOTO_DA_PISTA = "Anexe a foto da pista antes de marcar como extraído.";
+const MUDOU = "Este testemunho mudou enquanto esta tela estava aberta. Atualize a página e confira.";
 const MSG_FECHAMENTO: MensagensErroBanco = {
   rls: SEM_PERMISSAO,
   checagem: "Confira a data e o material do fechamento e tente de novo.",
@@ -105,14 +107,14 @@ async function contexto(
   return { ok: true, tenantId: s.tenant_id, projetoId: s.projeto_id };
 }
 
-async function lerLinha(supabase: Cliente, sondagemId: string): Promise<{ ok: true; extraidoEm: string | null; tapadoEm: string | null } | { ok: false; error: string }> {
+async function lerLinha(supabase: Cliente, sondagemId: string): Promise<{ ok: true; existe: boolean; extraidoEm: string | null; tapadoEm: string | null } | { ok: false; error: string }> {
   const { data, error } = await supabase.from("testemunho_dado").select("extraido_em, tapado_em").eq("sondagem_id", sondagemId).maybeSingle();
   if (error) {
     logger.warn({ err: error }, "[testemunho.lerLinha]");
     return { ok: false, error: MSG_LEITURA };
   }
   const l = data as { extraido_em: string | null; tapado_em?: string | null } | null;
-  return { ok: true, extraidoEm: l?.extraido_em ?? null, tapadoEm: l?.tapado_em ?? null };
+  return { ok: true, existe: l !== null, extraidoEm: l?.extraido_em ?? null, tapadoEm: l?.tapado_em ?? null };
 }
 
 function textoOuNulo(v: string, rotulo: string): { ok: true; valor: string | null } | { ok: false; error: string } {
@@ -178,15 +180,19 @@ export async function marcarExtraido(sondagemId: string, local: string, agora: D
   if (atual.extraidoEm) return { ok: false, error: "Este testemunho já foi marcado como extraído." };
 
   const user = await requireUser();
-  const { error } = await supabase.from("testemunho_dado").upsert(
-    { tenant_id: ctx.tenantId, projeto_id: ctx.projetoId, sondagem_id: sondagemId, extraido_em: instante, extraido_por: user.id },
-    { onConflict: "sondagem_id" }
-  );
-  if (error) {
-    logger.warn({ err: error }, "[testemunho.marcarExtraido]");
-    return { ok: false, error: mensagemErroBanco(error, MSG_EXTRACAO) };
+  const marca = { extraido_em: instante, extraido_por: user.id };
+  const criar = () =>
+    supabase.from("testemunho_dado").insert({ tenant_id: ctx.tenantId, projeto_id: ctx.projetoId, sondagem_id: sondagemId, ...marca }).select("id");
+  // Só grava sobre linha ainda não marcada: duas pessoas ao mesmo tempo não trocam a data uma da outra.
+  const atualizar = () => supabase.from("testemunho_dado").update(marca).eq("sondagem_id", sondagemId).is("extraido_em", null).select("id");
+  let r = await (atual.existe ? atualizar() : criar());
+  if (!atual.existe && r.error?.code === "23505") r = await atualizar();
+  if (r.error) {
+    logger.warn({ err: r.error }, "[testemunho.marcarExtraido]");
+    const semFoto = r.error.code === "23514" && r.error.message.startsWith("Para marcar como extraído");
+    return { ok: false, error: semFoto ? SEM_FOTO_DA_PISTA : mensagemErroBanco(r.error, MSG_EXTRACAO) };
   }
-  return { ok: true };
+  return r.data?.length ? { ok: true } : { ok: false, error: MUDOU };
 }
 
 /** Fechamento do furo: data e material juntos, nunca antes da extração. A foto do fechamento não trava. */
@@ -210,13 +216,15 @@ export async function registrarFechamento(sondagemId: string, local: string, mat
   if (antes) return { ok: false, error: antes };
 
   const user = await requireUser();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("testemunho_dado")
     .update({ tapado_em: instante, tapado_por: user.id, tapamento_material: mat })
-    .eq("sondagem_id", sondagemId);
+    .eq("sondagem_id", sondagemId)
+    .is("tapado_em", null)
+    .select("id");
   if (error) {
     logger.warn({ err: error }, "[testemunho.registrarFechamento]");
     return { ok: false, error: mensagemErroBanco(error, MSG_FECHAMENTO) };
   }
-  return { ok: true };
+  return data?.length ? { ok: true } : { ok: false, error: MUDOU };
 }

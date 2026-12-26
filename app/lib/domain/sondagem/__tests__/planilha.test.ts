@@ -114,6 +114,15 @@ describe("lerPlanilhaSondagens", () => {
     expect(lerPlanilhaSondagens([loca(2, { prof_final_m: "" })]).problemas[0].codigo).toBe("obrigatorio_ausente");
   });
 
+  it("testemunho não entra pela planilha: a mensagem diz onde cadastrar e não o lista como tipo aceito", () => {
+    for (const tipo of ["testemunho", "Testemunho de pavimento"]) {
+      const p = lerPlanilhaSondagens([loca(2, { tipo })]).problemas[0];
+      expect(p.codigo).toBe("tipo_invalido");
+      expect(p.mensagem).toContain("se cadastra pela tela");
+    }
+    expect(lerPlanilhaSondagens([loca(2, { tipo: "ZZ" })]).problemas[0].mensagem).not.toContain("testemunho");
+  });
+
   it("aceita tipo por prefixo, nome ou rótulo", () => {
     for (const t of ["PI", "Poço de inspeção", "poco_inspecao"]) {
       expect(lerPlanilhaSondagens([loca(2, { tipo: t })]).furos[0].loca.tipo).toBe("poco_inspecao");

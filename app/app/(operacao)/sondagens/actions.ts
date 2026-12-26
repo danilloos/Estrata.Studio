@@ -38,6 +38,8 @@ export interface SondagemActionState {
   avisos?: string[];
   /** Conferência recusada: um motivo por item (`error` traz os mesmos, juntos). */
   motivos?: string[];
+  /** Só ao salvar camadas: id gravado de cada linha, na ordem do formulário. */
+  camadaIds?: string[];
 }
 
 /** Como `erroDeCampo`, mas com o caminho completo: a posição e as linhas das filhas são aninhadas. */
@@ -87,7 +89,7 @@ async function salvarLista<S extends ZodType>(
   id: string,
   input: unknown,
   schema: S,
-  gravar: (id: string, linhas: z.infer<S>[]) => Promise<{ ok: boolean; error?: string; avisos?: string[] }>
+  gravar: (id: string, linhas: z.infer<S>[]) => Promise<{ ok: boolean; error?: string; avisos?: string[]; camadaIds?: string[] }>
 ): Promise<SondagemActionState> {
   if (!(await podeEscreverSondagem(id))) return { ok: false, error: SO_CONSULTA };
   const parsed = z.array(schema).safeParse(input);
@@ -97,7 +99,7 @@ async function salvarLista<S extends ZodType>(
   const r = await gravar(id, parsed.data);
   if (!r.ok) return { ok: false, error: r.error };
   revalidar(id);
-  return { ok: true, id, avisos: r.avisos };
+  return { ok: true, id, avisos: r.avisos, ...(r.camadaIds ? { camadaIds: r.camadaIds } : {}) };
 }
 
 export async function salvarCamadasAction(id: string, input: unknown): Promise<SondagemActionState> {

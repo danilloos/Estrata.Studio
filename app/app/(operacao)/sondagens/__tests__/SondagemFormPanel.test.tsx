@@ -519,6 +519,38 @@ describe("SondagemFormPanel — testemunho", () => {
     expect(screen.getByLabelText("Faixa")).toBeInTheDocument();
   });
 
+  it("edição: camada nova passa a ter o id gravado, e a segunda correção não a trata como outra camada", async () => {
+    const sondagem = { ...DETALHE, codigo: "CP-0007", tipo: "testemunho" as const, spt: [], na: [], camadas: [], dados: { ...DETALHE.dados, codigo: "CP-0007", tipo: "testemunho" } };
+    h.camadas.mockResolvedValue({ ok: true, id: DETALHE.id, camadaIds: ["c-9"] });
+    render(<SondagemFormPanel defaultOpen sondagem={sondagem} unidades={UNIDADES} sondagens={[]} />);
+    abrirAba(/^Camadas/);
+    fireEvent.click(screen.getByRole("button", { name: /\+ camada/ }));
+    fireEvent.change(screen.getByLabelText("Camada 1: até (m)"), { target: { value: "0,12" } });
+    fireEvent.change(screen.getByLabelText("Camada 1: descrição"), { target: { value: "CBUQ" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
+    await screen.findByRole("status");
+    expect(h.camadas.mock.calls[0][1][0]).not.toHaveProperty("id");
+
+    fireEvent.change(screen.getByLabelText("Camada 1: até (m)"), { target: { value: "0,15" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
+    await waitFor(() => expect(h.camadas).toHaveBeenCalledTimes(2));
+    expect(h.camadas.mock.calls[1][1][0]).toMatchObject({ id: "c-9", prof_ate_m: "0,15" });
+  });
+
+  it("edição de outro tipo de furo não oferece testemunho; o cadastro oferece", () => {
+    const nomes = () => within(screen.getByLabelText(/^Tipo/)).getAllByRole("option").map((o) => o.textContent);
+    render(<SondagemFormPanel defaultOpen sondagem={DETALHE} unidades={UNIDADES} sondagens={[]} />);
+    expect(nomes()).not.toContain("Testemunho de pavimento");
+    cleanup();
+    renderTestemunho();
+    expect(nomes()).toContain("Testemunho de pavimento");
+  });
+
+  it("código do testemunho é opcional: o rótulo não leva asterisco", () => {
+    renderTestemunho();
+    expect(screen.getByLabelText("Código")).toBeInTheDocument();
+  });
+
   it("edição: o código fica só para leitura", () => {
     const sondagem = { ...DETALHE, codigo: "CP-0007", tipo: "testemunho" as const, spt: [], na: [], dados: { ...DETALHE.dados, codigo: "CP-0007", tipo: "testemunho" } };
     render(<SondagemFormPanel defaultOpen sondagem={sondagem} unidades={UNIDADES} sondagens={[]} codigosReservados={LIVRES} />);

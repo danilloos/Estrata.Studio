@@ -307,7 +307,7 @@ describe("salvarCamadas", () => {
   it("membro que enxerga e atualiza a sondagem substitui as camadas pela conexão do dono", async () => {
     h.tabelas.sondagem = { data: { tenant_id: "t1", projeto_id: "p1", prof_final_m: 5, id: "s1" }, error: null };
     const r = await salvarCamadas("s1", [camada(0, 2), camada(2, 5)]);
-    expect(r).toEqual({ ok: true, alterado: true });
+    expect(r).toMatchObject({ ok: true, alterado: true });
     expect(h.updates.some((u) => u.tabela === "sondagem" && "atualizado_em" in u.patch)).toBe(true);
     expect(h.begin).toBe(1);
     // select = conteúdo atual (comparação R23) + guard das camadas (ids/ensaios/remessas); sem camada gravada, só insere
@@ -399,7 +399,7 @@ describe("salvarCamadas — ids das camadas e ensaios ligados (T-193 ponte)", ()
     h.tabelas.sondagem = pai;
     h.txSelect = [atual("c-1", "0.00", "1.00", "0"), atual("c-2", "1.00", "2.45", "0")];
     const r = await salvarCamadas("s1", [camada(0, 1)]);
-    expect(r).toEqual({ ok: true, alterado: true });
+    expect(r).toMatchObject({ ok: true, alterado: true });
     // c-2 sai (delete pelo id); c-1 segue (atualizada no lugar, sem reinserir).
     expect(h.txCalls).toEqual(["select", "select", "delete", "update"]);
     expect(h.txSql.find((q) => q.sql.startsWith("delete"))!.values).toContain("c-2");
@@ -689,7 +689,7 @@ describe("conferida só volta a rascunho quando o conteúdo gravado muda (R23)",
       { prof_de_m: 0, prof_ate_m: 2, descricao: "Areia", lente: false },
       { prof_de_m: 2, prof_ate_m: 9, descricao: "Argila", cor: "marrom", umidade_pct: 12.5, lente: false },
     ]);
-    expect(r).toEqual({ ok: true, alterado: false });
+    expect(r).toMatchObject({ ok: true, alterado: false });
     semEscrita();
   });
 
@@ -829,13 +829,21 @@ describe("updateSondagem — troca de tipo com dado de janela ou de testemunho",
     expect(r.error).toContain("material ou estado de pavimento nas camadas");
   });
 
-  it("pavimento para testemunho com camada preenchida e sem janela: aceita", async () => {
-    h.tabelas.sondagem = pai({ pav_faixa: "faixa_1" });
+  it("testemunho para pavimento com camada preenchida e sem extração: aceita", async () => {
+    h.tabelas.sondagem = pai({ tipo: "testemunho", pav_faixa: "faixa_1" });
     h.tabelas.sondagem_camada = { data: [{ material_pavimento_cod: "brita_graduada", estados_pavimento: ["sem_alteracao_visivel"] }], error: null };
     h.tabelas.testemunho_dado = { data: null, count: 0, error: null };
-    const r = await updateSondagem("s1", form("testemunho"));
+    const r = await updateSondagem("s1", form("pavimento"));
     expect(r.ok).toBe(true);
     expect(gravouPai()).toBe(true);
+  });
+
+  it("pavimento não vira testemunho, mesmo sem dado nenhum: o banco trocaria o código do furo", async () => {
+    h.tabelas.sondagem = pai();
+    h.tabelas.sondagem_camada = { data: [], error: null };
+    const r = await updateSondagem("s1", form("testemunho"));
+    expect(r).toMatchObject({ ok: false, campo: "tipo", error: expect.stringContaining("Cadastre um testemunho novo") });
+    expect(gravouPai()).toBe(false);
   });
 
   it("sem troca de tipo não consulta camadas nem testemunho_dado", async () => {
@@ -897,7 +905,7 @@ describe("camadas de pavimento: colunas novas, letra do testemunho e comparaçã
       { prof_de_m: "0.00", prof_ate_m: "0.20", descricao: "Base", lente: false, estados_pavimento: ["mal_compactada", "contaminada_por_finos"] },
     ];
     const r = await salvarCamadas("s1", [camada(0, 0.2, { estados_pavimento: ["contaminada_por_finos", "mal_compactada"] })]);
-    expect(r).toEqual({ ok: true, alterado: false });
+    expect(r).toMatchObject({ ok: true, alterado: false });
     expect(h.bulk).toHaveLength(0);
   });
 
@@ -986,7 +994,7 @@ describe("salvarCamadas — camadas já gravadas são atualizadas no lugar (reme
     h.tabelas.sondagem = pai;
     h.txSelect = [atual("c-1", "0.00", "0.20", { remessas: "1" })];
     const r = await salvarCamadas("s1", [camada(0, 0.2)]);
-    expect(r).toEqual({ ok: true, alterado: true });
+    expect(r).toMatchObject({ ok: true, alterado: true });
     expect(h.txCalls).toEqual(["select", "select", "update"]);
     expect(h.bulk).toHaveLength(0);
     expect(h.sets[0].row.descricao).toBe("Nova");
@@ -1192,13 +1200,42 @@ describe("testemunho — código reservado ou gerado e local no pavimento", () =
       h.tabelas.sondagem = pai;
       h.txSelect = [atual("c-1", "0.00", "0.10"), atual("c-2", "0.10", "0.30")];
       await salvarCamadas("s1", [camada("c-1", 0, 0.12), camada("c-2", 0.12, 0.3)]);
-      // 1ª passada: c-2 encolhe para a parte comum (0,12–0,30), que não encosta em c-1 (0–0,10).
-      const [primeira, ...resto] = h.sets;
-      expect(primeira.cols).toEqual(["prof_de_m", "prof_ate_m"]);
-      expect(primeira.row).toMatchObject({ prof_de_m: 0.12, prof_ate_m: 0.3 });
-      // 2ª passada: grava a camada inteira com o intervalo novo.
-      expect(resto.map((s) => s.row.prof_ate_m)).toEqual([0.12, 0.3]);
+      // c-2 encolhe (0,12–0,30, que não encosta em c-1) antes de c-1 esticar.
+      expect(h.sets.map((s) => [s.row.prof_de_m, s.row.prof_ate_m])).toEqual([[0.12, 0.3], [0, 0.12]]);
     });
+
+    it("camadas trocadas de lugar: uma sai para um lugar provisório, abaixo de todas, e volta", async () => {
+      h.tabelas.sondagem = pai;
+      h.txSelect = [atual("c-1", "0.00", "0.10"), atual("c-2", "0.10", "0.20")];
+      const r = await salvarCamadas("s1", [camada("c-1", 0.1, 0.2), camada("c-2", 0, 0.1)]);
+      expect(r.ok).toBe(true);
+      expect(h.sets).toHaveLength(3);
+      expect(h.sets[0].cols).toEqual(["prof_de_m", "prof_ate_m"]);
+      expect(Number(h.sets[0].row.prof_de_m)).toBeGreaterThan(0.2);
+      expect(h.sets.slice(1).map((s) => Number(s.row.prof_de_m)).sort()).toEqual([0, 0.1]);
+    });
+
+    it("devolve o id de cada camada na ordem do formulário, inclusive o da nova", async () => {
+      h.tabelas.sondagem = pai;
+      h.txSelect = [atual("c-1", "0.00", "0.10")];
+      const nova: CamadaForm = { prof_de_m: 0.1, prof_ate_m: 0.3, descricao: "Brita", lente: false };
+      const r = await salvarCamadas("s1", [nova, camada("c-1", 0, 0.1)]);
+      expect(r.camadaIds).toEqual([h.bulk[0].rows[0].id, "c-1"]);
+    });
+
+    it("lista igual à gravada também devolve os ids (formulário que ainda não os conhecia)", async () => {
+      h.tabelas.sondagem = pai;
+      h.txSelect = [{ ...atual("c-1", "0.00", "0.10"), descricao: "CBUQ", lente: false }];
+      const r = await salvarCamadas("s1", [{ prof_de_m: 0, prof_ate_m: 0.1, descricao: "CBUQ", lente: false }]);
+      expect(r).toMatchObject({ ok: true, alterado: false, camadaIds: ["c-1"] });
+    });
+  });
+
+  it("código reservado recusado pelo banco: o erro vai para o campo do código", async () => {
+    tenant();
+    const msg = "Este código de testemunho já foi usado por outro testemunho.";
+    h.tabelas.sondagem = { data: null, error: { code: "23514", message: msg } };
+    expect(await createSondagem("p1", form({ codigo: "CP-0002" }))).toMatchObject({ error: msg, campo: "codigo" });
   });
 
   it("editar testemunho não manda código vazio (a coluna é obrigatória)", async () => {

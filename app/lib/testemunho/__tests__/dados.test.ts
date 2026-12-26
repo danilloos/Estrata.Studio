@@ -3,7 +3,9 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const h = vi.hoisted(() => ({
   /** Resposta de cada tabela; `dado` e `sondagem` são lidas por maybeSingle, a escrita responde `escrita`. */
   respostas: {} as Record<string, { data: unknown; error: unknown }>,
-  escrita: { error: null } as { error: unknown },
+  escrita: { data: [{ id: "d1" }], error: null } as { data?: unknown; error: unknown },
+  /** Respostas próprias de uma escrita (`insert`, `update`); sem entrada, vale `escrita`. */
+  porOp: {} as Record<string, { data?: unknown; error: unknown }>,
   ops: [] as { tabela: string; op: string; args: unknown[] }[],
 }));
 
@@ -20,14 +22,16 @@ vi.mock("@/lib/supabase-server", () => ({
           return c;
         };
       }
-      for (const op of ["upsert", "update"]) {
+      let ultima = "";
+      for (const op of ["upsert", "update", "insert"]) {
         c[op] = (...args: unknown[]) => {
           h.ops.push({ tabela, op, args });
+          ultima = op;
           return c;
         };
       }
       c.maybeSingle = async () => h.respostas[tabela] ?? { data: null, error: null };
-      c.then = (ok: (v: unknown) => unknown, ko: (e: unknown) => unknown) => Promise.resolve(h.escrita).then(ok, ko);
+      c.then = (ok: (v: unknown) => unknown, ko: (e: unknown) => unknown) => Promise.resolve(h.porOp[ultima] ?? h.escrita).then(ok, ko);
       return c;
     },
   }),
@@ -40,7 +44,8 @@ const escrita = (tabela: string, op: string) => h.ops.find((o) => o.tabela === t
 
 beforeEach(() => {
   h.respostas = { sondagem: { data: SOND, error: null }, testemunho_dado: { data: null, error: null } };
-  h.escrita = { error: null };
+  h.escrita = { data: [{ id: "d1" }], error: null };
+  h.porOp = {};
   h.ops = [];
 });
 
@@ -69,7 +74,7 @@ describe("marcarExtraido", () => {
   it("converte o horário de Brasília para instante com -03:00 e grava quem marcou", async () => {
     const r = await marcarExtraido("s1", "2026-12-24T14:30", new Date("2026-12-25T12:00:00Z"));
     expect(r).toEqual({ ok: true });
-    const op = escrita("testemunho_dado", "upsert");
+    const op = escrita("testemunho_dado", "insert");
     expect(op?.args[0]).toEqual({
       tenant_id: "t1",
       projeto_id: "p1",
@@ -77,17 +82,44 @@ describe("marcarExtraido", () => {
       extraido_em: "2026-12-24T14:30:00-03:00",
       extraido_por: "u1",
     });
-    expect(op?.args[1]).toEqual({ onConflict: "sondagem_id" });
+  });
+
+  const QUANDO = "2026-12-24T14:30";
+  const AGORA = new Date("2026-12-25T12:00:00Z");
+  const soSeVazio = () => h.ops.some((o) => o.op === "is" && o.args[0] === "extraido_em" && o.args[1] === null);
+
+  it("com a produção já gravada: atualiza só se ninguém marcou antes", async () => {
+    h.respostas.testemunho_dado = { data: { extraido_em: null, tapado_em: null }, error: null };
+    expect(await marcarExtraido("s1", QUANDO, AGORA)).toEqual({ ok: true });
+    expect(escrita("testemunho_dado", "update")?.args[0]).toEqual({ extraido_em: "2026-12-24T14:30:00-03:00", extraido_por: "u1" });
+    expect(escrita("testemunho_dado", "insert")).toBeUndefined();
+    expect(soSeVazio()).toBe(true);
+  });
+  it("outra pessoa marcou no mesmo instante (nenhuma linha mudou): avisa, não diz que gravou", async () => {
+    h.respostas.testemunho_dado = { data: { extraido_em: null, tapado_em: null }, error: null };
+    h.escrita = { data: [], error: null };
+    expect(await marcarExtraido("s1", QUANDO, AGORA)).toEqual({ ok: false, error: expect.stringMatching(/atualize a página/i) });
+  });
+  it("outra pessoa criou a linha no mesmo instante (23505): tenta atualizar, só se ainda não marcado", async () => {
+    h.porOp.insert = { data: null, error: { code: "23505", message: "duplicate key" } };
+    expect(await marcarExtraido("s1", QUANDO, AGORA)).toEqual({ ok: true });
+    expect(escrita("testemunho_dado", "update")).toBeDefined();
+    expect(soSeVazio()).toBe(true);
+  });
+  it("recusa do banco por outro motivo não manda anexar a foto", async () => {
+    h.escrita = { data: null, error: { code: "23514", message: 'violates check constraint "testemunho_dado_tapado_apos_extraido"' } };
+    const r = await marcarExtraido("s1", QUANDO, AGORA);
+    expect(r).toEqual({ ok: false, error: expect.not.stringMatching(/foto/i) });
   });
   it("recusa data inválida e data no futuro, sem escrever", async () => {
     expect(await marcarExtraido("s1", "24/12/2026", new Date())).toEqual({ ok: false, error: expect.stringMatching(/data e a hora/i) });
     expect(await marcarExtraido("s1", "2027-01-01T10:00", new Date("2026-12-25T12:00:00Z"))).toEqual({ ok: false, error: expect.stringMatching(/futuro/i) });
-    expect(escrita("testemunho_dado", "upsert")).toBeUndefined();
+    expect(escrita("testemunho_dado", "insert")).toBeUndefined();
   });
   it("recusa quem já foi marcado como extraído", async () => {
     h.respostas.testemunho_dado = { data: { extraido_em: "2026-12-20T10:00:00+00:00" }, error: null };
     expect(await marcarExtraido("s1", "2026-12-24T14:30", new Date("2026-12-25T12:00:00Z"))).toEqual({ ok: false, error: expect.stringMatching(/já foi marcado/i) });
-    expect(escrita("testemunho_dado", "upsert")).toBeUndefined();
+    expect(escrita("testemunho_dado", "update")).toBeUndefined();
   });
   it("sem foto na pista o banco recusa (23514) e a frase pede a foto", async () => {
     h.escrita = { error: { code: "23514", message: "Para marcar como extraído, anexe a foto do testemunho na pista." } };
@@ -129,6 +161,12 @@ describe("registrarFechamento", () => {
     h.respostas.testemunho_dado = { data: { ...EXTRAIDO, tapado_em: "2026-12-24T19:00:00+00:00" }, error: null };
     expect(await registrarFechamento("s1", "2026-12-24T16:00", "CBUQ", AGORA)).toEqual({ ok: false, error: expect.stringMatching(/já foi registrado/i) });
     expect(escrita("testemunho_dado", "update")).toBeUndefined();
+  });
+  it("outra pessoa fechou no mesmo instante: a gravação só vale se ainda aberto, e zero linhas é aviso", async () => {
+    h.respostas.testemunho_dado = { data: EXTRAIDO, error: null };
+    h.escrita = { data: [], error: null };
+    expect(await registrarFechamento("s1", "2026-12-24T16:00", "CBUQ", AGORA)).toEqual({ ok: false, error: expect.stringMatching(/atualize a página/i) });
+    expect(h.ops.some((o) => o.op === "is" && o.args[0] === "tapado_em" && o.args[1] === null)).toBe(true);
   });
   it("erro do banco vira frase por SQLSTATE", async () => {
     h.respostas.testemunho_dado = { data: EXTRAIDO, error: null };

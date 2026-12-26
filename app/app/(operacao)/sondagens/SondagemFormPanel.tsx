@@ -193,6 +193,11 @@ export function SondagemFormPanel({
       if (atual[filha].length === 0 && !idExistente) continue;
       const rf = await SALVAR_FILHA[filha](id, montarFilha(atual, filha));
       avisos.push(...(rf.avisos ?? []));
+      if (rf.ok && filha === "camadas" && rf.camadaIds) {
+        // A camada recém-criada passa a ter o id gravado: a próxima correção de profundidade mantém a mesma camada.
+        const idDe = new Map(atual.camadas.map((c, i) => [c.chave, rf.camadaIds![i]]));
+        setEstado((e) => ({ ...e, camadas: e.camadas.map((c) => ({ ...c, id: idDe.get(c.chave) ?? c.id })) }));
+      }
       if (rf.ok) continue;
       for (const [k, msg] of Object.entries(rf.fieldErrors ?? {})) erros[`${filha}.${k}`] = msg;
       errosAba[filha] = rf.error ?? "Falha ao salvar.";
@@ -239,11 +244,11 @@ export function SondagemFormPanel({
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {ehTestemunho(estado.tipo) ? (
             edicao ? (
-              <Campo id="sond-codigo" rotulo="Código *" valor={estado.codigo} onChange={() => {}} somenteLeitura erro={erro("codigo")} dica="O código do testemunho não muda." />
+              <Campo id="sond-codigo" rotulo="Código" valor={estado.codigo} onChange={() => {}} somenteLeitura erro={erro("codigo")} dica="O código do testemunho não muda." />
             ) : (
               <Campo
                 id="sond-codigo"
-                rotulo="Código *"
+                rotulo="Código"
                 valor={estado.codigo}
                 onChange={(v) => set("codigo", v)}
                 opcoes={codigosReservados.map((c) => ({ valor: c, rotulo: c }))}
@@ -269,7 +274,8 @@ export function SondagemFormPanel({
               const muda = !edicao && ehTestemunho(v as TipoSondagem) !== ehTestemunho(estado.tipo);
               setEstado((e) => ({ ...e, tipo: v as TipoSondagem, codigo: muda ? "" : e.codigo }));
             }}
-            opcoes={TIPOS}
+            // Furo de outro tipo não vira testemunho: o banco trocaria o código dele.
+            opcoes={sondagem && !ehTestemunho(sondagem.tipo) ? TIPOS.filter((t) => !ehTestemunho(t.valor)) : TIPOS}
             erro={bloqueioTipo ?? erro("tipo")}
           />
           <Campo

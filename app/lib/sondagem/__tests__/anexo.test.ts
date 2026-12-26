@@ -251,6 +251,17 @@ describe("anexarSondagemAction", () => {
 describe("anexarFotoTestemunhoAction — foto da pista e do fechamento do furo", () => {
   const jpeg = () => arquivo(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1]), "pista.jpg", "image/jpeg");
 
+  beforeEach(() => {
+    h.resp.sondagem.select = () => ok({ id: SOND, tenant_id: T1, projeto_id: PROJ, tipo: "testemunho" });
+  });
+
+  it("sondagem de outro tipo não recebe foto de testemunho: nada vai para o storage", async () => {
+    h.resp.sondagem.select = () => ok({ id: SOND, tenant_id: T1, projeto_id: PROJ, tipo: "spt" });
+    const r = await anexarFotoTestemunhoAction(SOND, form(jpeg(), "foto_pista_testemunho"));
+    expect(r).toEqual({ ok: false, error: "Esta foto só vale para sondagem do tipo testemunho." });
+    expect(h.uploads).toHaveLength(0);
+  });
+
   it("grava a foto da pista com o tipo próprio", async () => {
     const r = await anexarFotoTestemunhoAction(SOND, form(jpeg(), "foto_pista_testemunho"));
     expect(r).toEqual({ ok: true, id: ANEXO });
@@ -338,6 +349,16 @@ describe("excluirAnexoSondagemAction", () => {
     expect(r).toEqual({ ok: true, id: ANEXO, avisos: [] });
     expect(h.log).toEqual(["delete:sondagem_anexo", "remove"]);
     expect(h.removidos).toEqual([{ bucket: "sondagem-anexos", paths: [KEY] }]);
+  });
+
+  it("foto da pista de testemunho extraído: repassa o motivo do banco; outra recusa fica genérica", async () => {
+    const motivo = "Este testemunho já foi extraído: a foto da pista não pode ser apagada.";
+    h.resp.sondagem_anexo.select = () => ok({ sondagem_id: SOND, tipo: "foto_pista_testemunho" });
+    h.resp.sondagem_anexo.delete = () => ({ data: null, error: { code: "23514", message: motivo } as never });
+    expect(await excluirAnexoSondagemAction(ANEXO)).toEqual({ ok: false, error: motivo });
+    expect(h.removidos).toHaveLength(0);
+    h.resp.sondagem_anexo.delete = () => ({ data: null, error: { code: "23514", message: "detalhe interno" } as never });
+    expect((await excluirAnexoSondagemAction(ANEXO)).error).toBe("Falha ao excluir o anexo. Tente novamente.");
   });
 
   it("não-admin recebe mensagem clara e nada é lido nem apagado", async () => {

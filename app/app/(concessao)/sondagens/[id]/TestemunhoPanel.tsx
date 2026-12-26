@@ -247,7 +247,7 @@ export function TestemunhoPanel({ sondagemId, dado, anexos, erroLeitura }: Teste
 
       <div className="space-y-2">
         <h3 className="text-app-card font-medium text-forest-ink">Dados de produção (opcional)</h3>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 2xl:grid-cols-1">
           <label>
             <span className="block text-app-label font-medium text-lichen">Data da camada</span>
             <input type="date" value={producao.dataCamada} onChange={(e) => setProducao({ ...producao, dataCamada: e.target.value })} disabled={!podeEscrever} className={`${campo} font-mono`} />
