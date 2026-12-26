@@ -1,11 +1,13 @@
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
-import { rotaDeFichas, rotaPermitidaAoLaboratorio } from "@/lib/shell/rotas_laboratorio";
+import { rotaPermitidaAoLaboratorio } from "@/lib/shell/rotas_laboratorio";
 import { requireUser, requireActiveObra, ehSoLaboratorio } from "@/lib/auth";
 import { PAPEL_LABORATORIO } from "@/lib/admin/schema";
 import { PodeEscreverProvider } from "@/lib/hooks/usePodeEscrever";
 import { montarContextoShell } from "@/lib/shell/contexto";
 import { Shell } from "@/components/shell/Shell";
+import { GuardaRotaLaboratorio } from "@/components/shell/GuardaRotaLaboratorio";
+import { PodeEscreverLaboratorio } from "@/components/shell/PodeEscreverLaboratorio";
 import { ConnectivityPortal } from "@/components/ui/ConnectivityPortal";
 
 /**
@@ -34,13 +36,12 @@ export default async function OperacaoLayout({
   const activeObraId = soLaboratorio ? null : await requireActiveObra();
 
   // M3: o laboratório só abre as telas de ficha (e o perfil); qualquer outra rota de (operacao) volta para /fichas.
-  // O caminho vem do middleware (`x-pathname`). Sem ele não redireciona (evita laço), mas também não escreve.
-  // Limite: o layout persiste na navegação dentro do app; a barreira de dado é o banco (RLS), e a de tela vale a cada carga completa.
-  let escreveLaboratorio = false;
+  // O caminho vem do middleware (`x-pathname`). Sem ele não redireciona (evita laço).
+  // O layout persiste na navegação suave: `GuardaRotaLaboratorio` repete a trava de rota e `PodeEscreverLaboratorio`
+  // calcula "escreve" (só em /fichas) a cada troca de caminho, ambos no cliente. A barreira de dado é o banco (RLS).
   if (soLaboratorio) {
     const caminho = (await headers()).get("x-pathname");
     if (caminho !== null && !rotaPermitidaAoLaboratorio(caminho)) redirect("/fichas");
-    escreveLaboratorio = caminho !== null && rotaDeFichas(caminho);
   }
 
   const ctx = await montarContextoShell(user, activeObraId, soLaboratorio ? PAPEL_LABORATORIO : undefined);
@@ -48,7 +49,12 @@ export default async function OperacaoLayout({
 
   return (
     <Shell accentVars={ctx.accentVars} sidebar={ctx.sidebar} topbar={ctx.topbar}>
-      <PodeEscreverProvider podeEscrever={soLaboratorio ? escreveLaboratorio : ctx.escreve}>{children}</PodeEscreverProvider>
+      {soLaboratorio && <GuardaRotaLaboratorio />}
+      {soLaboratorio ? (
+        <PodeEscreverLaboratorio>{children}</PodeEscreverLaboratorio>
+      ) : (
+        <PodeEscreverProvider podeEscrever={ctx.escreve}>{children}</PodeEscreverProvider>
+      )}
       {/* T-60: overlay de conectividade + fila offline (SW, pendências, conflitos) */}
       <ConnectivityPortal origem={activeObraId ? { obraId: activeObraId, userId: user.id } : undefined} clienteId={ctx.clienteId} />
     </Shell>

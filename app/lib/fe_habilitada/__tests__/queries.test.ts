@@ -46,15 +46,41 @@ vi.mock("@/lib/domain/ficha_catalogo", () => ({
   listFeCodes: () => ["FE07", "FE17", "FE20"],
 }));
 
-import { listFeCodesHabilitadas, salvarFeHabilitada } from "../queries";
+import { listFeCodesHabilitadas, listFeCodesHabilitadasPorObra, salvarFeHabilitada } from "../queries";
 
 const TENANT_ID = "tenant-1";
 const USER_ID = "user-1";
 const OBRA_1 = "00000000-0000-0000-0000-00000000a100";
+const OBRA_2 = "00000000-0000-0000-0000-00000000a200";
 
 beforeEach(() => {
   requireUserMock.mockReset();
   requireUserMock.mockResolvedValue({ id: USER_ID });
+});
+
+describe("listFeCodesHabilitadasPorObra — mesma regra, uma leitura, várias obras", () => {
+  it("cada obra recebe o resultado da cascata dela", async () => {
+    supabaseMock = buildSupabase({
+      fe_habilitada: {
+        data: [
+          { fe_code: "FE07", obra_id: null, habilitada: false },
+          { fe_code: "FE07", obra_id: OBRA_2, habilitada: true },
+          { fe_code: "FE17", obra_id: OBRA_1, habilitada: false },
+        ],
+        error: null,
+      },
+    });
+    const porObra = await listFeCodesHabilitadasPorObra([OBRA_1, OBRA_2]);
+    expect(porObra[OBRA_1]).toEqual(await listFeCodesHabilitadas(OBRA_1));
+    expect(porObra[OBRA_2]).toEqual(await listFeCodesHabilitadas(OBRA_2));
+    expect(porObra[OBRA_1]).toEqual(["FE20"]);
+    expect(porObra[OBRA_2]).toEqual(["FE07", "FE17", "FE20"]);
+  });
+
+  it("sem obra: objeto vazio", async () => {
+    supabaseMock = buildSupabase({ fe_habilitada: { data: [], error: null } });
+    expect(await listFeCodesHabilitadasPorObra([])).toEqual({});
+  });
 });
 
 describe("listFeCodesHabilitadas — cascata sobre o universo de listFeCodes()", () => {

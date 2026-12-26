@@ -71,6 +71,14 @@ describe("montarContextoShell", () => {
     expect(ctx.topbar.userId).toBe("u1");
   });
 
+  // DECISÃO-374: só o laboratório (papel fixo, sem obra) marca a barra como "só o nome do cliente".
+  it("papel fixo (laboratório): marca a topbar como soLaboratorio; os demais não trazem a marca", async () => {
+    const lab = await montarContextoShell(USER, null, "laboratorio");
+    expect(lab.topbar.soLaboratorio).toBe(true);
+    const outro = await montarContextoShell(USER, "o1");
+    expect(outro.topbar.soLaboratorio).toBeUndefined();
+  });
+
   it("cookie de obra que não está entre as acessíveis: obraAcessivel = false", async () => {
     const ctx = await montarContextoShell(USER, "o-velha");
     expect(ctx.obraAcessivel).toBe(false);

@@ -36,6 +36,7 @@ vi.mock("next/headers", () => ({
 vi.mock("@/lib/auth", () => ({
   ACTIVE_OBRA_COOKIE: "pavicycle_obra_id",
   podeVerRelatorios: async () => true,
+  ehSoLaboratorio: async () => false, // sem obra ativa a rota pergunta se é o laboratório (403 em vez de 400)
   SEM_ACESSO_RELATORIOS: "sem acesso a relatórios",
 }));
 vi.mock("@/lib/supabase-server", () => ({

@@ -25,6 +25,8 @@ export interface TopbarContext {
   cliente?: ClienteSwitcherProps;
   /** T-281: obras do mesmo trecho homogêneo da obra ativa (troca rápida). */
   trecho?: TrechoSwitcher;
+  /** Laboratório (DECISÃO-374): trabalha sem obra ativa; a barra mostra só o nome do cliente (sem seletor de obra nem trecho). */
+  soLaboratorio?: boolean;
 }
 
 // Rótulos de papel vêm de lib/admin/schema (fonte única); aqui só o que a barra
@@ -95,25 +97,37 @@ export function Topbar({
           Menu
         </button>}
 
-        {/* Cascata concessão → obra + logo (contexto migrou da sidebar) */}
-        <ContextSwitcher
-          concessoes={context.concessoes}
-          logoUrl={context.logoUrl}
-          tenantNome={context.tenantNome}
-          trecho={context.trecho}
-        />
+        {context.soLaboratorio ? (
+          <span
+            className="truncate text-app-body font-semibold text-forest-ink"
+            data-testid="topbar-cliente"
+            title={context.tenantNome}
+          >
+            {context.tenantNome}
+          </span>
+        ) : (
+          <>
+            {/* Cascata concessão → obra + logo (contexto migrou da sidebar) */}
+            <ContextSwitcher
+              concessoes={context.concessoes}
+              logoUrl={context.logoUrl}
+              tenantNome={context.tenantNome}
+              trecho={context.trecho}
+            />
 
-        {context.cliente && <ClienteSwitcher {...context.cliente} />}
+            {context.cliente && <ClienteSwitcher {...context.cliente} />}
 
-        {/* Trecho — remanescente do breadcrumb antigo, nunca trunca */}
-        <span className="hidden md:inline text-mist">/</span>
-        <span
-          className="hidden md:inline whitespace-nowrap flex-none text-app-label font-bold text-forest-ink"
-          data-breadcrumb-trecho
-          title={context.trechoNome ?? ""}
-        >
-          {context.trechoNome ?? "—"}
-        </span>
+            {/* Trecho — remanescente do breadcrumb antigo, nunca trunca */}
+            <span className="hidden md:inline text-mist">/</span>
+            <span
+              className="hidden md:inline whitespace-nowrap flex-none text-app-label font-bold text-forest-ink"
+              data-breadcrumb-trecho
+              title={context.trechoNome ?? ""}
+            >
+              {context.trechoNome ?? "—"}
+            </span>
+          </>
+        )}
       </div>
 
       {/* Direita: status + data + admin + usuário */}
@@ -155,17 +169,19 @@ export function Topbar({
           <BuscarIcon width={20} height={20} />
         </button>
 
-        <Link
-          href="/admin"
-          title="Administração"
-          aria-label="Administração"
-          data-admin-link
-          className="flex h-11 w-11 lg:h-8 lg:w-8 items-center justify-center rounded-input text-lichen transition-colors hover:bg-parchment hover:text-forest-ink"
-        >
-          <span className="text-[15px] font-bold" aria-hidden>
-            ⚙
-          </span>
-        </Link>
+        {!context.soLaboratorio && (
+          <Link
+            href="/admin"
+            title="Administração"
+            aria-label="Administração"
+            data-admin-link
+            className="flex h-11 w-11 lg:h-8 lg:w-8 items-center justify-center rounded-input text-lichen transition-colors hover:bg-parchment hover:text-forest-ink"
+          >
+            <span className="text-[15px] font-bold" aria-hidden>
+              ⚙
+            </span>
+          </Link>
+        )}
 
         {/* Usuário — migrou do footer da sidebar */}
         <div className="relative" data-topbar-user>

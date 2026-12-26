@@ -4,7 +4,7 @@ import { NovaFichaLaboratorio } from "./NovaFichaLaboratorio";
 import { createServerClient } from "@/lib/supabase-server";
 import { logger } from "@/lib/logger";
 import { listFeCodes, FICHA_CATALOG } from "@/lib/domain/ficha_catalogo";
-import { listFeCodesHabilitadas } from "@/lib/fe_habilitada/queries";
+import { listFeCodesHabilitadas, listFeCodesHabilitadasPorObra } from "@/lib/fe_habilitada/queries";
 import { getEquipamentoById, getEquipamentoByIdentifier } from "@/lib/equipamento/queries";
 import {
   NovaFichaWizard,
@@ -43,6 +43,8 @@ export default async function NovaFichaPage(
   // 0227: o laboratório abre a ficha escolhendo a obra pelo nome (sem trecho, etapa nem QR).
   if (await ehSoLaboratorio()) {
     const [obras, equipamentos] = await Promise.all([listObrasLaboratorio(), listEquipamentosLaboratorio()]);
+    // DECISÃO-374: só os ensaios habilitados para a obra escolhida (mesma regra que a ação aplica ao criar).
+    const feHabilitadasPorObra = await listFeCodesHabilitadasPorObra(obras.map((o) => o.id));
     return (
       <div className="max-w-[560px] mx-auto px-4 py-5 lg:py-6 space-y-4">
         <header>
@@ -55,6 +57,7 @@ export default async function NovaFichaPage(
           obras={obras}
           feCodes={listFeCodes().map((code) => ({ code, label: FICHA_CATALOG[code]?.titulo ?? code }))}
           equipamentos={equipamentos.filter((e) => e.ativo)}
+          feHabilitadasPorObra={feHabilitadasPorObra}
         />
       </div>
     );

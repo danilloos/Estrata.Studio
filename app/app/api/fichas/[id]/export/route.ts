@@ -33,7 +33,7 @@ import type { FichaDetalheRow } from "@/lib/ficha/schema";
 import { getSpec } from "@/lib/domain/ficha_catalogo/_helpers";
 import { EXPORTERS } from "@/lib/export/excel";
 import { renderPdf } from "@/lib/export/pdf/render";
-import { ACTIVE_OBRA_COOKIE, podeVerRelatorios, SEM_ACESSO_RELATORIOS } from "@/lib/auth";
+import { ACTIVE_OBRA_COOKIE, ehSoLaboratorio, podeVerRelatorios, SEM_ACESSO_RELATORIOS } from "@/lib/auth";
 import { estourouLimite, respostaRateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -115,6 +115,13 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
   // --------------------------------------------------------------------------
   const obraId = (await cookies()).get(ACTIVE_OBRA_COOKIE)?.value;
   if (!obraId) {
+    // O laboratório não tem obra ativa: a recusa é de permissão (a exportação segue fechada para ele), não de obra.
+    if (await ehSoLaboratorio()) {
+      return NextResponse.json(
+        { error: SEM_ACESSO_RELATORIOS },
+        { status: 403, headers: { "Cache-Control": "no-store" } }
+      );
+    }
     return NextResponse.json(
       { error: "Obra ativa não selecionada" },
       { status: 400, headers: { "Cache-Control": "no-store" } }

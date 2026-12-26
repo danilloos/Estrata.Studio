@@ -158,6 +158,8 @@ export async function montarContextoShell(user: UsuarioShell, obraId: string | n
     topbar: {
       concessoes,
       ...(trecho ? { trecho } : {}),
+      // Só o laboratório passa `papelFixo` (sem obra ativa): a barra mostra só o nome do cliente.
+      ...(papelFixo !== undefined ? { soLaboratorio: true } : {}),
       logoUrl: (tenantRow.data?.logo_url as string | null) ?? null,
       tenantNome: (tenantRow.data?.nome as string | null) ?? NOME_CURTO,
       trechoNome: null,
