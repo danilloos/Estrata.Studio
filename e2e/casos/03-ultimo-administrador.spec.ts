@@ -100,5 +100,5 @@ test("Com dois administradores que entram, um deles cancela a conta e o outro co
   await cancelarMinhaConta(cris.sessao!.page, obra);
   await expect(cris.sessao!.page, "Esperava a conta cancelada (vai para o login) quando há outro administrador que entra.").toHaveURL(/\/login\?conta=cancelada/);
   await admin.page.goto("/admin/usuarios");
-  await expect(admin.page.locator("tr", { hasText: admin.adminEmail }).getByText("✓")).toBeVisible();
+  await expect(admin.page.locator("tr", { hasText: admin.adminEmail }).getByRole("img", { name: "sim" })).toBeVisible();
 });
