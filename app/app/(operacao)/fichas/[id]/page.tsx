@@ -5,7 +5,9 @@ import {
   exigirVerRelatorios,
   exportacoesDaFicha,
   podeDescartarFicha,
+  podeEscrever,
   podeLigarEquipamentoLote,
+  podePreencherFicha,
   podeTransitarFicha,
   podeVerFichas,
   requireObraDaFicha,
@@ -34,6 +36,34 @@ import { getLimitesFichaFlatValues } from "@/lib/limite_aceite/ficha_gates";
 import { FichaDetalhe } from "./FichaDetalhe";
 import { GradeFichaPanel } from "./grade/GradeFichaPanel";
 import { HistoricoDecisoes } from "./HistoricoDecisoes";
+
+/**
+ * O que a grade lê do banco além da ficha, tudo de uma vez (as leituras não dependem umas das outras).
+ */
+async function lerDadosDaGrade(ficha: NonNullable<Awaited<ReturnType<typeof getFichaById>>>, obraId: string, soLaboratorio: boolean) {
+  const [limitesConfig, valoresProjeto, brutoProjeto, fe02Opcoes, fe02RefInvalida, lotesOpcoes] = await Promise.all([
+    // T-91/T-182: gates de aprovação configuráveis por obra (FE20, FE19…) —
+    // resolvido aqui (server) pro recalc live client-side; a action de
+    // save resolve o MESMO valor de forma independente (defense in depth).
+    getLimitesFichaFlatValues(ficha.fe_code, obraId, ficha.variante),
+    // S3a.4: valor de projeto do traço ligado à ficha (trava o campo na grade).
+    // Só o traço entra aqui: a trava dos valores da FE02 de referência sai da FE02
+    // escolhida na grade (DECISÃO-58), senão "Digitar manualmente" nunca destravaria.
+    valoresDeProjeto(ficha.fe_code, ficha.projeto_dosagem_id),
+    // T-245: curva de projeto do traço (FE20) trava a tabela de resultado bruto.
+    brutoDeProjeto(ficha.fe_code, ficha.projeto_dosagem_id),
+    // S3b.3: FE04 escolhe a FE02 validada da obra como referência.
+    ficha.fe_code === "FE04" ? listarFe02Validadas(obraId) : undefined,
+    resolverFe02Ref(ficha.fe_code, ficha.atributos?.fe02_ref_id, obraId).then((r) => r.invalida),
+    // T-227 S4.8: lotes da obra para o seletor "Lote" (só FE20/FE22).
+    feLigaLote(ficha.fe_code)
+      ? soLaboratorio
+        ? listLotesLaboratorio(obraId, ficha.lote_usinagem_id)
+        : listLotesParaFicha(obraId, ficha.lote_usinagem_id)
+      : undefined,
+  ]);
+  return { limitesConfig, valoresProjeto, brutoProjeto, fe02Opcoes, fe02RefInvalida, lotesOpcoes };
+}
 
 /**
  * Tela — Detalhe da Ficha de Ensaio (T-40.0 + T-40.B Phase 2c migração).
@@ -69,49 +99,61 @@ export default async function FichaDetalhePage(
   // P-04: ficha é "Ver relatórios" — fiscal da usina e apontador voltam para /home.
   const obraId = soLaboratorio ? await requireObraDaFicha(id) : await exigirVerRelatorios();
   const user = await requireUser();
-  if (soLaboratorio && !(await podeVerFichas(obraId))) notFound();
+  const supabase = await createServerClient();
 
-  const [ficha, versoes, equipamentos, historico, emissoes] = await Promise.all([
-    getFichaById(id, obraId),
+  // Cada ida ao banco custa uma espera (servidor e banco longe um do outro): o que não depende da ficha sai junto
+  // com a leitura dela, e as respostas de permissão ficam guardadas no pedido (`cache()` em `lib/auth.ts`) para as
+  // perguntas de baixo não irem de novo. Nada é montado para a tela antes de a permissão e a ficha serem conferidas
+  // logo abaixo (laboratório sem `podeVerFichas` ou ficha nula: `notFound()`).
+  const fichaP = getFichaById(id, obraId);
+  // `podeVerFichas` e `podePreencherFicha` entram em `exportacoesDaFicha`; `podeEscrever`, nas funções do laboratório.
+  const permissoesP = Promise.all([podeVerFichas(obraId), podePreencherFicha(obraId), soLaboratorio ? podeEscrever(obraId) : true]);
+  // As listas laterais (versões, decisões, emissões, equipamentos) levam mais de uma ida: seguem em paralelo com a 2ª
+  // onda e só são esperadas no fim, para não atrasá-la.
+  const lateraisP = Promise.all([
     listVersoesByFichaId(id),
     soLaboratorio ? Promise.resolve([]) : listEquipamentosDaFicha(id),
     listDecisoesByFichaId(id),
     listEmissoesByFichaId(id),
+    // Role gate server-side (botão Validar da grade e ações de status do detalhe — T-272 F11).
+    // Em erro de RPC, resolveUserContext retorna false (deny by default).
+    soLaboratorio ? null : resolveUserContext(supabase, user.id, obraId),
+    soLaboratorio ? Promise.all([listEquipamentosDaFichaLaboratorio(id), listEquipamentosLaboratorio()]) : null,
   ]);
-  const secaoDecisoes = <HistoricoDecisoes decisoes={historico.decisoes} desde={historico.desde} emissoes={emissoes} />;
+  lateraisP.catch(() => {}); // a página pode sair por `notFound()` antes de esperá-las: sem rejeição solta
+  const [ficha, [podeVer]] = await Promise.all([fichaP, permissoesP]);
+  if (soLaboratorio && !podeVer) notFound();
 
   // 404 real — RLS já filtrou; null significa "não existe OU não acessível".
   if (!ficha) {
     notFound();
   }
 
-  // Role gate server-side (botão Validar da grade e ações de status do detalhe — T-272 F11).
-  // Em erro de RPC, resolveUserContext retorna false (deny by default).
-  const supabase = await createServerClient();
-  // 0228: o que esta pessoa baixa desta ficha (a mesma função da rota): PDF (com marca antes de validar) e planilha (só validada).
-  const exp = await exportacoesDaFicha(obraId, ficha.status);
-  // Laboratório nunca valida nem devolve (DECISÃO-371); só descarta o próprio rascunho e liga equipamento.
-  const podeValidar = soLaboratorio ? false : ehValidadorFicha(await resolveUserContext(supabase, user.id, obraId));
-  const podeDescartar = soLaboratorio
-    ? await podeDescartarFicha(obraId, { status: ficha.status, criado_por: ficha.criado_por }, user.id)
-    : true;
-  // Laboratório: só vê o botão do que a action aceita (mesmas funções de `lib/auth.ts`). DECISÃO-373: equipamento e lote
-  // só na ficha que ele abriu.
-  const podeLigar = soLaboratorio
-    ? await podeLigarEquipamentoLote(obraId, { criado_por: ficha.criado_por }, user.id)
-    : true;
-  const destinosPermitidos = soLaboratorio
-    ? (
-        await Promise.all(
+  const spec = getSpec(ficha.fe_code, ficha.variante ?? undefined);
+  const fichaParaPermissao = { status: ficha.status, criado_por: ficha.criado_por };
+  // 2ª onda: tudo que depende da ficha. As funções de permissão já têm resposta guardada da 1ª onda.
+  const [[versoes, equipamentos, historico, emissoes, contextoValidador, equipamentosLab], [exp, podeDescartar, podeLigar, destinosPermitidos, grade]] = await Promise.all([lateraisP, Promise.all([
+    // 0228: o que esta pessoa baixa desta ficha (a mesma função da rota): PDF (com marca antes de validar) e planilha (só validada).
+    exportacoesDaFicha(obraId, ficha.status),
+    // Laboratório nunca valida nem devolve (DECISÃO-371); só descarta o próprio rascunho e liga equipamento.
+    soLaboratorio ? podeDescartarFicha(obraId, fichaParaPermissao, user.id) : true,
+    // Laboratório: só vê o botão do que a action aceita (mesmas funções de `lib/auth.ts`). DECISÃO-373: equipamento e lote
+    // só na ficha que ele abriu.
+    soLaboratorio ? podeLigarEquipamentoLote(obraId, { criado_por: ficha.criado_por }, user.id) : true,
+    soLaboratorio
+      ? Promise.all(
           FICHA_TRANSICOES[ficha.status].map(async (d) =>
-            (await podeTransitarFicha(obraId, { status: ficha.status, criado_por: ficha.criado_por }, d, user.id)) ? d : null
+            (await podeTransitarFicha(obraId, fichaParaPermissao, d, user.id)) ? d : null
           )
-        )
-      ).filter((d): d is FichaStatus => d !== null)
-    : undefined;
+        ).then((ds) => ds.filter((d): d is FichaStatus => d !== null))
+      : undefined,
+    spec ? lerDadosDaGrade(ficha, obraId, soLaboratorio) : null,
+  ])]);
+  const secaoDecisoes = <HistoricoDecisoes decisoes={historico.decisoes} desde={historico.desde} emissoes={emissoes} />;
+  const podeValidar = contextoValidador ? ehValidadorFicha(contextoValidador) : false;
   let secaoEquipamentosLab: React.ReactNode = null;
-  if (soLaboratorio) {
-    const [ligados, todos] = await Promise.all([listEquipamentosDaFichaLaboratorio(id), listEquipamentosLaboratorio()]);
+  if (equipamentosLab) {
+    const [ligados, todos] = equipamentosLab;
     secaoEquipamentosLab = (
       <EquipamentosLaboratorio
         fichaId={id}
@@ -123,32 +165,8 @@ export default async function FichaDetalhePage(
   }
 
   // Wave 1 — GradeFichaPanel (Excel-like editor).
-  const spec = getSpec(ficha.fe_code, ficha.variante ?? undefined);
-  if (spec) {
-
-    // T-91/T-182: gates de aprovação configuráveis por obra (FE20, FE19…) —
-    // resolvido aqui (server) pro recalc live client-side; a action de
-    // save resolve o MESMO valor de forma independente (defense in depth).
-    const limitesConfig = await getLimitesFichaFlatValues(ficha.fe_code, obraId, ficha.variante);
-
-    // S3a.4: valor de projeto do traço ligado à ficha (trava o campo na grade).
-    // Só o traço entra aqui: a trava dos valores da FE02 de referência sai da FE02
-    // escolhida na grade (DECISÃO-58), senão "Digitar manualmente" nunca destravaria.
-    const valoresProjeto = await valoresDeProjeto(ficha.fe_code, ficha.projeto_dosagem_id);
-    // T-245: curva de projeto do traço (FE20) trava a tabela de resultado bruto.
-    const brutoProjeto = await brutoDeProjeto(ficha.fe_code, ficha.projeto_dosagem_id);
-    // S3b.3: FE04 escolhe a FE02 validada da obra como referência.
-    const fe02Opcoes = ficha.fe_code === "FE04" ? await listarFe02Validadas(obraId) : undefined;
-    const fe02RefInvalida = (
-      await resolverFe02Ref(ficha.fe_code, ficha.atributos?.fe02_ref_id, obraId)
-    ).invalida;
-
-    // T-227 S4.8: lotes da obra para o seletor "Lote" (só FE20/FE22).
-    const lotesOpcoes = feLigaLote(ficha.fe_code)
-      ? soLaboratorio
-        ? await listLotesLaboratorio(obraId, ficha.lote_usinagem_id)
-        : await listLotesParaFicha(obraId, ficha.lote_usinagem_id)
-      : undefined;
+  if (grade) {
+    const { limitesConfig, valoresProjeto, brutoProjeto, fe02Opcoes, fe02RefInvalida, lotesOpcoes } = grade;
 
     return (
       <>

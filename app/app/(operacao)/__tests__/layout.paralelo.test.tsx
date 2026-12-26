@@ -74,7 +74,8 @@ describe("layout (operacao) — leituras em paralelo (T-219 #17)", () => {
     const execucao = OperacaoLayout({ children: <p>x</p> });
     await solta();
     expect([...chamadas].sort()).toEqual(
-      ["accentVars", "app_user", "countTarefas", "listAccessibleObras", "platformContexto", "podeEscrever", "tenant"].sort()
+      // `accentVars` saiu da lista: a cor de acento vem na leitura do `tenant` (uma ida a menos, mesma onda).
+      ["app_user", "countTarefas", "listAccessibleObras", "platformContexto", "podeEscrever", "tenant"].sort()
     );
     await liberarTodas([...liberar.keys()]);
     await liberarTodas([...liberar.keys()]);

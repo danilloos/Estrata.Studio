@@ -321,11 +321,15 @@ export async function listDecisoesByFichaId(
 ): Promise<{ decisoes: FichaDecisaoRow[]; desde: string | null }> {
   const supabase = await createServerClient();
 
-  const { data, error } = await supabase
-    .from("ficha_decisao")
-    .select("id, de_status, para_status, justificativa, feito_por, origem, feito_em")
-    .eq("ficha_id", fichaId)
-    .order("feito_em", { ascending: true });
+  // O instante de início do registro não depende da lista: as duas leituras saem juntas.
+  const [{ data, error }, { data: desde, error: erroDesde }] = await Promise.all([
+    supabase
+      .from("ficha_decisao")
+      .select("id, de_status, para_status, justificativa, feito_por, origem, feito_em")
+      .eq("ficha_id", fichaId)
+      .order("feito_em", { ascending: true }),
+    supabase.rpc("ficha_decisao_desde"),
+  ]);
 
   if (error) {
     logger.warn({ err: error }, "[ficha.listDecisoesByFichaId]");
@@ -340,7 +344,6 @@ export async function listDecisoesByFichaId(
     for (const u of usuarios ?? []) if (u.nome) nomes.set(u.id as string, u.nome as string);
   }
 
-  const { data: desde, error: erroDesde } = await supabase.rpc("ficha_decisao_desde");
   if (erroDesde) logger.warn({ err: erroDesde }, "[ficha.listDecisoesByFichaId.desde]");
 
   return {
