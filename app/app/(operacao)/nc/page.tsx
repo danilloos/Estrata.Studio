@@ -6,6 +6,7 @@ import {
   listFichasReprovadasSemNc,
   listNcs,
   listPedidosCancelamentoNc,
+  listVoltasNc,
 } from "@/lib/tarefa/nc/queries";
 import { listMembrosObra } from "@/lib/tarefa/queries";
 import { NcBoard } from "./NcBoard";
@@ -68,8 +69,12 @@ export default async function NcPage(props: {
 
   // 0230: pedidos de cancelamento (leitura que tolera banco sem a tabela), quantos outros podem conferir cada pedido
   // esperando, a quem a NC pode ser passada e as fichas reprovadas sem NC em aberto (só gestor e administrador).
-  const pedidosMapa = await listPedidosCancelamentoNc(ncs.map((n) => n.id));
+  const [pedidosMapa, voltasMapa] = await Promise.all([
+    listPedidosCancelamentoNc(ncs.map((n) => n.id)),
+    listVoltasNc(ncs.map((n) => n.id)),
+  ]);
   const pedidos = Object.fromEntries(pedidosMapa);
+  const voltas = Object.fromEntries(voltasMapa);
   const idsComPedido = ncs.filter((n) => pedidosMapa.get(n.id)?.pendente && obrasGestor.includes(n.obra_id)).map((n) => n.id);
   const outrosDecisores = Object.fromEntries(
     await Promise.all(idsComPedido.map(async (id) => [id, await contarOutrosDecisoresNc(id)] as const))
@@ -135,6 +140,7 @@ export default async function NcPage(props: {
         mover={moverNcAction}
         salvar={salvarNcAction}
         ocorrencias={ocorrenciasNcAction}
+        voltas={voltas}
         cancelamento={{
           userId: user.id,
           pedidos,

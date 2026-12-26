@@ -911,6 +911,47 @@ export async function listPedidosCancelamentoNc(tarefaIds: string[]): Promise<Ma
   return mapa;
 }
 
+export interface VoltaNc {
+  id: string;
+  tarefa_id: string;
+  de_etapa: EtapaNc;
+  para_etapa: EtapaNc;
+  motivo: string;
+  feito_por_nome: string | null;
+  feito_em: string;
+}
+
+/**
+ * Voltas de etapa de cada NC (tabela `tarefa_nc_retorno`, 0230), da mais antiga para a mais nova. Mesma tolerância
+ * dos pedidos: erro de leitura, como banco ainda sem a tabela, devolve mapa vazio.
+ */
+export async function listVoltasNc(tarefaIds: string[]): Promise<Map<string, VoltaNc[]>> {
+  const mapa = new Map<string, VoltaNc[]>();
+  if (tarefaIds.length === 0) return mapa;
+  const supabase = await createServerClient();
+  const { data, error } = await supabase
+    .from("tarefa_nc_retorno")
+    .select("id, tarefa_id, de_etapa, para_etapa, motivo, feito_por, feito_em")
+    .in("tarefa_id", tarefaIds)
+    .order("feito_em", { ascending: true });
+  if (error) {
+    logger.warn({ err: error }, "[nc.listVoltasNc]");
+    return mapa;
+  }
+  type Linha = Omit<VoltaNc, "feito_por_nome"> & { feito_por: string | null };
+  const linhas = ((data ?? []) as Linha[]).slice().sort((a, b) => (a.feito_em < b.feito_em ? -1 : 1));
+  const uids = [...new Set(linhas.map((l) => l.feito_por).filter((u): u is string => !!u))];
+  const nomes = new Map<string, string>();
+  if (uids.length > 0) {
+    const { data: us } = await supabase.from("app_user").select("id, nome").in("id", uids);
+    for (const u of us ?? []) nomes.set(u.id as string, (u.nome as string) ?? "");
+  }
+  for (const { feito_por, ...l } of linhas) {
+    mapa.set(l.tarefa_id, [...(mapa.get(l.tarefa_id) ?? []), { ...l, feito_por_nome: feito_por ? (nomes.get(feito_por) ?? null) : null }]);
+  }
+  return mapa;
+}
+
 // ----------------------------------------------------------------------------
 // Responsável da NC e fichas reprovadas sem NC (0230)
 // ----------------------------------------------------------------------------
