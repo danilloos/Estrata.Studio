@@ -1,5 +1,5 @@
 {
-  "extends": "expo/tsconfig.base",
+  "extends": "@react-native/typescript-config",
   "compilerOptions": {
     "strict": true,
     "types": ["react-native", "node"],
@@ -10,5 +10,5 @@
     }
   },
   "include": ["**/*.ts", "**/*.tsx", "../app/lib/campo/protocolo.ts", "../app/lib/offline/envelope.ts"],
-  "exclude": ["node_modules", "metro.config.js", "vitest.config.ts"]
+  "exclude": ["node_modules", "dist", "android", "metro.config.js", "babel.config.js", "vitest.config.ts"]
 }

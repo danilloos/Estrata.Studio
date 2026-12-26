@@ -66,6 +66,8 @@ jobs:
         run: npm run tipos
       - name: Testes
         run: npm test
+      - name: Empacotar o JavaScript do Android
+        run: npm run empacotar
 
   build:
     name: Build

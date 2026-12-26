@@ -1,13 +1,4 @@
 {
-  "expo": {
-    "name": "Estrata Campo",
-    "slug": "estrata-campo",
-    "version": "0.1.0",
-    "orientation": "portrait",
-    "userInterfaceStyle": "light",
-    "platforms": ["android"],
-    "android": {
-      "package": "br.eng.vdcstudio.estrata.campo"
-    }
-  }
+  "name": "EstrataCampo",
+  "displayName": "Estrata Campo"
 }

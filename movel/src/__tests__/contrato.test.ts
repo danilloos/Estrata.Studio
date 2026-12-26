@@ -6,6 +6,7 @@ import { isPermanentErrorCode } from "@/lib/offline/envelope";
 import { VERSAO } from "../versao";
 
 const lerJson = (p: string) => JSON.parse(readFileSync(path.resolve(__dirname, p), "utf8"));
+const lerGradle = () => readFileSync(path.resolve(__dirname, "../../android/app/build.gradle"), "utf8");
 
 describe("contrato com o site", () => {
   it("valida um exemplo de janela_concluir", () => {
@@ -35,8 +36,35 @@ describe("versões", () => {
     expect(movel).toBe(app);
   });
 
-  it("a versão da tela é a do package.json e a do app.json", () => {
+  it("a versão da tela é a do package.json e a do Android", () => {
     expect(lerJson("../../package.json").version).toBe(VERSAO);
-    expect(lerJson("../../app.json").expo.version).toBe(VERSAO);
+    expect(lerGradle()).toContain(`versionName "${VERSAO}"`);
+  });
+});
+
+describe("identificação do aplicativo", () => {
+  it("o pacote do Android é o do aplicativo de campo", () => {
+    const gradle = lerGradle();
+    expect(gradle).toContain('namespace "br.eng.vdcstudio.estrata.campo"');
+    expect(gradle).toContain('applicationId "br.eng.vdcstudio.estrata.campo"');
+  });
+
+  it("o nome na tela do aparelho é Estrata Campo e o componente registrado é o da atividade principal", () => {
+    const nomes = readFileSync(path.resolve(__dirname, "../../android/app/src/main/res/values/strings.xml"), "utf8");
+    expect(nomes).toContain('<string name="app_name">Estrata Campo</string>');
+    const app = lerJson("../../app.json");
+    expect(app.displayName).toBe("Estrata Campo");
+    const atividade = readFileSync(
+      path.resolve(__dirname, "../../android/app/src/main/java/br/eng/vdcstudio/estrata/campo/MainActivity.kt"),
+      "utf8",
+    );
+    expect(atividade).toContain(`getMainComponentName(): String = "${app.name}"`);
+  });
+});
+
+describe("permissões do Android", () => {
+  it("o manifesto principal não pede nenhuma permissão (sem rede, câmera nem localização por enquanto)", () => {
+    const manifesto = readFileSync(path.resolve(__dirname, "../../android/app/src/main/AndroidManifest.xml"), "utf8");
+    expect(manifesto).not.toContain("uses-permission");
   });
 });
