@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouteProgress } from "@/lib/hooks/useRouteProgress";
 
 /**
- * Barra de progresso no topo (§6.3 do DS Brief) — acento do tenant, um dos
+ * Barra de progresso no topo (§6.3 do DS Brief) — azul das ações, um dos
  * 4 usos permitidos pra cor do tenant fora de nav/foco/link (D19). Cresce
  * de forma indeterminada enquanto a navegação está em curso, salta pra
  * 100% e desvanece quando o `RouteProgressSignal` do destino desmonta

@@ -634,7 +634,7 @@ table td,
 }
 
 /* ----------------------------------------------------------------------------
- * Foco — anel azul de projeto, 3px, offset 2px (WCAG 2.2 AA).
+ * Foco — anel azul, 3px, offset 2px (WCAG 2.2 AA).
  * Fora de @layer para vencer utilitários de outline.
  * -------------------------------------------------------------------------- */
 

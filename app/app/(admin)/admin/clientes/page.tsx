@@ -24,9 +24,7 @@ export default async function AdminClientesPage() {
           Clientes da plataforma
         </h1>
         <p className="mt-1 text-app-body text-lichen max-w-2xl">
-          Acento do tenant nunca vira cor de dado, status, nem CTA — o botão
-          preenchido é sempre Forest Ink. Editar a cor recalibra a rampa
-          automaticamente.
+          Cada cliente vê só os próprios dados. Abra um cliente para editar o cadastro, o logotipo e a situação dele.
         </p>
         </div>
         <NovoTenantPanel />
