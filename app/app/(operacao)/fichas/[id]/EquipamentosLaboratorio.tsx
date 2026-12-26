@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { NovoIcon, ExcluirIcon } from "@/components/icons/acao";
 import { ligarEquipamentoFichaAction, soltarEquipamentoFichaAction } from "../actions";
@@ -19,15 +19,19 @@ export interface EquipamentosLaboratorioProps {
 
 const CAMPO = "border border-subtle rounded-md px-3 py-2 min-h-11 bg-paper text-forest-ink text-app-body";
 
-export function EquipamentosLaboratorio({ fichaId, ligados, disponiveis, editavel }: EquipamentosLaboratorioProps) {
+export function EquipamentosLaboratorio({ fichaId, ligados: ligadosDoServidor, disponiveis, editavel }: EquipamentosLaboratorioProps) {
   const router = useRouter();
   const [escolhido, setEscolhido] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [pendente, startTransition] = useTransition();
+  // Lista na tela: o que a ação confirmou entra na hora (o painel não depende só da atualização do servidor, que em
+  // produção não chegava e deixava "Equipamentos (0)" até recarregar); quando o servidor manda a lista, ela vale.
+  const [ligados, setLigados] = useState(ligadosDoServidor);
+  useEffect(() => setLigados(ligadosDoServidor), [ligadosDoServidor]);
   const idsLigados = new Set(ligados.map((e) => e.id));
   const opcoes = disponiveis.filter((e) => !idsLigados.has(e.id));
 
-  function executar(acao: () => Promise<{ ok: true } | { ok: false; error: string }>) {
+  function executar(acao: () => Promise<{ ok: true } | { ok: false; error: string }>, aplicar: () => void) {
     setErro(null);
     startTransition(async () => {
       const r = await acao();
@@ -35,10 +39,25 @@ export function EquipamentosLaboratorio({ fichaId, ligados, disponiveis, editave
         setErro(r.error);
         return;
       }
+      aplicar();
       setEscolhido("");
       router.refresh();
     });
   }
+
+  const ligar = () =>
+    executar(
+      () => ligarEquipamentoFichaAction(fichaId, escolhido),
+      () => {
+        const novo = disponiveis.find((e) => e.id === escolhido);
+        if (novo) setLigados((atual) => (atual.some((e) => e.id === novo.id) ? atual : [...atual, novo]));
+      }
+    );
+  const soltar = (equipamentoId: string) =>
+    executar(
+      () => soltarEquipamentoFichaAction(fichaId, equipamentoId),
+      () => setLigados((atual) => atual.filter((e) => e.id !== equipamentoId))
+    );
 
   if (!editavel && ligados.length === 0) return null;
 
@@ -59,7 +78,7 @@ export function EquipamentosLaboratorio({ fichaId, ligados, disponiveis, editave
                   type="button"
                   className="btn inline-flex items-center gap-2 whitespace-nowrap"
                   disabled={pendente}
-                  onClick={() => executar(() => soltarEquipamentoFichaAction(fichaId, e.id))}
+                  onClick={() => soltar(e.id)}
                   data-testid={`ficha-equipamento-soltar-${e.id}`}
                 >
                   <ExcluirIcon width={20} height={20} />
@@ -90,7 +109,7 @@ export function EquipamentosLaboratorio({ fichaId, ligados, disponiveis, editave
             type="button"
             className="btn btn-fill inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-50"
             disabled={pendente || !escolhido}
-            onClick={() => executar(() => ligarEquipamentoFichaAction(fichaId, escolhido))}
+            onClick={ligar}
             data-testid="ficha-equipamento-ligar"
           >
             <NovoIcon width={20} height={20} />

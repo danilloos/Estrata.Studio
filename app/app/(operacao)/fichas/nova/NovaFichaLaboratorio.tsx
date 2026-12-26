@@ -14,14 +14,24 @@ export interface NovaFichaLaboratorioProps {
   obras: readonly { id: string; nome: string }[];
   feCodes: readonly { code: string; label: string }[];
   equipamentos: readonly { id: string; codigo: string; descricao: string }[];
+  /** Ensaios habilitados de cada obra (id da obra → códigos). A lista de ensaios segue a obra escolhida. */
+  feHabilitadasPorObra: Readonly<Record<string, readonly string[]>>;
 }
 
 const CAMPO = "w-full border border-subtle rounded-md px-3 py-2.5 min-h-11 bg-paper text-forest-ink text-app-body";
 
-export function NovaFichaLaboratorio({ obras, feCodes, equipamentos }: NovaFichaLaboratorioProps) {
+export function NovaFichaLaboratorio({ obras, feCodes, equipamentos, feHabilitadasPorObra }: NovaFichaLaboratorioProps) {
   const router = useRouter();
   const [obraId, setObraId] = useState(obras.length === 1 ? obras[0].id : "");
   const [feCode, setFeCode] = useState("");
+  const habilitadas = feHabilitadasPorObra[obraId] ?? [];
+  const feCodesDaObra = feCodes.filter((f) => habilitadas.includes(f.code));
+
+  function trocarObra(novaObraId: string) {
+    setObraId(novaObraId);
+    // O ensaio escolhido que a nova obra não habilita sai da escolha.
+    if (!(feHabilitadasPorObra[novaObraId] ?? []).includes(feCode)) setFeCode("");
+  }
   const [equipamentoId, setEquipamentoId] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [pendente, startTransition] = useTransition();
@@ -49,7 +59,7 @@ export function NovaFichaLaboratorio({ obras, feCodes, equipamentos }: NovaFicha
     >
       <label className="block space-y-1">
         <span className="text-app-label font-semibold text-forest-ink">Obra</span>
-        <select value={obraId} onChange={(e) => setObraId(e.target.value)} className={CAMPO} required data-testid="nova-ficha-obra">
+        <select value={obraId} onChange={(e) => trocarObra(e.target.value)} className={CAMPO} required data-testid="nova-ficha-obra">
           <option value="">Escolha a obra</option>
           {obras.map((o) => (
             <option key={o.id} value={o.id}>
@@ -63,7 +73,7 @@ export function NovaFichaLaboratorio({ obras, feCodes, equipamentos }: NovaFicha
         <span className="text-app-label font-semibold text-forest-ink">Tipo de ensaio</span>
         <select value={feCode} onChange={(e) => setFeCode(e.target.value)} className={CAMPO} required data-testid="nova-ficha-fe">
           <option value="">Escolha o ensaio</option>
-          {feCodes.map((f) => (
+          {feCodesDaObra.map((f) => (
             <option key={f.code} value={f.code}>
               {f.code} · {f.label}
             </option>

@@ -45,8 +45,20 @@ async function listFeHabilitadasLaboratorio(): Promise<FeHabilitadaRow[]> {
  * filtrar as opções do wizard.
  */
 export async function listFeCodesHabilitadas(obraId: string | null): Promise<string[]> {
+  return (await listFeCodesHabilitadasPorObra([obraId]))[String(obraId)] ?? [];
+}
+
+/**
+ * Mesma regra de `listFeCodesHabilitadas`, para várias obras com uma só leitura (DECISÃO-374: a tela de nova ficha do
+ * laboratório troca de obra no navegador). Chave = id da obra.
+ */
+export async function listFeCodesHabilitadasPorObra(obraIds: readonly (string | null)[]): Promise<Record<string, string[]>> {
+  if (obraIds.length === 0) return {};
   const rows = (await ehSoLaboratorio()) ? await listFeHabilitadasLaboratorio() : await listFeHabilitadas();
-  return listFeCodes().filter((code) => resolverFeHabilitada(code, rows, obraId));
+  const codes = listFeCodes();
+  return Object.fromEntries(
+    obraIds.map((obraId) => [String(obraId), codes.filter((code) => resolverFeHabilitada(code, rows, obraId))])
+  );
 }
 
 export type FeHabilitadaWriteResult =

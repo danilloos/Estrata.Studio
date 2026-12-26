@@ -35,6 +35,15 @@ vi.mock("@/lib/hooks/usePodeEscrever", () => ({
 }));
 vi.mock("@/components/shell/Shell", () => ({ Shell: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 vi.mock("@/components/ui/ConnectivityPortal", () => ({ ConnectivityPortal: () => null }));
+// Cliente: o valor segue a rota atual (aqui, o caminho do teste; a regra real tem teste próprio em PodeEscreverLaboratorio.test).
+vi.mock("@/components/shell/PodeEscreverLaboratorio", () => ({
+  PodeEscreverLaboratorio: ({ children }: { children: React.ReactNode }) => (
+    <div data-testid="provider" data-pode={String(h.pathname.valor !== null && h.pathname.valor.startsWith("/fichas"))}>
+      {children}
+    </div>
+  ),
+}));
+vi.mock("@/components/shell/GuardaRotaLaboratorio", () => ({ GuardaRotaLaboratorio: () => <i data-testid="guarda-lab" /> }));
 
 import OperacaoLayout from "../layout";
 
@@ -74,6 +83,18 @@ describe("layout (operacao) — laboratório", () => {
     const { getByTestId } = await montar();
     expect(getByTestId("provider").getAttribute("data-pode")).toBe("false");
     expect(h.redirect).not.toHaveBeenCalled();
+  });
+
+  // DECISÃO-374: o layout persiste na navegação suave; o guarda do cliente repete a regra a cada troca de rota.
+  it("laboratório: monta o guarda de rota do cliente (navegação suave)", async () => {
+    const { queryByTestId } = await montar();
+    expect(queryByTestId("guarda-lab")).not.toBeNull();
+  });
+
+  it("outros papéis: sem guarda de rota", async () => {
+    h.soLab.valor = false;
+    const { queryByTestId } = await montar();
+    expect(queryByTestId("guarda-lab")).toBeNull();
   });
 
   it("outros papéis: nada muda (não lê o caminho nem redireciona)", async () => {
