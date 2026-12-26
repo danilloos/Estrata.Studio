@@ -182,6 +182,8 @@ export async function notificarNcAberta(input: {
   titulo: string;
   descricao: string;
   tarefaId: string;
+  /** NC da mesma ficha que terminou antes desta. Sem ela, o texto não muda. */
+  anterior?: { numero: string; situacao: "encerrada" | "cancelada" };
 }): Promise<void> {
   const descricao = input.descricao.trim();
   await sendSystemEmail({
@@ -194,6 +196,11 @@ export async function notificarNcAberta(input: {
       status: { tom: "bloqueado", texto: "Não conformidade aberta" },
       paragrafos: [
         "Uma não conformidade foi aberta automaticamente e precisa da sua atenção como gestor da obra.",
+        ...(input.anterior
+          ? [
+              `Esta não conformidade vem depois da ${input.anterior.numero}, que foi ${input.anterior.situacao}. A ficha foi reprovada de novo.`,
+            ]
+          : []),
         ...(descricao ? [descricao] : []),
         "Cadastre as datas de tratamento, os responsáveis e o plano de ação na tarefa.",
       ],

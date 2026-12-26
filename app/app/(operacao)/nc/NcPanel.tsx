@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { avisarSeSessaoExpirada } from "@/lib/session-timeout";
 import { inputClsData } from "@/components/ui/inputCls";
-import { formatDate, formatTimestamp } from "@/lib/domain/format";
+import { FUSO_PADRAO, formatDate, formatTimestamp } from "@/lib/domain/format";
 import type { NcCard } from "@/lib/tarefa/nc/queries";
 import type { OcorrenciaNc, OcorrenciasResultado } from "@/lib/tarefa/nc/ocorrencias";
 import {
@@ -48,6 +48,20 @@ function camposDe(nc: NcCard): Campos {
     evidencia_eficacia: nc.evidencia_eficacia,
     motivo_cancelamento: nc.motivo_cancelamento,
   };
+}
+
+/** Link para outra NC no quadro; a cancelada só aparece com o filtro de canceladas ligado. */
+function hrefNc(v: { id: string; etapa: EtapaNc }): string {
+  return `/nc?nc=${v.id}${v.etapa === "cancelada" ? "&canceladas=1" : ""}`;
+}
+
+/** "Cancelada por Fulana em 09/12/2026 23:30", em horário de Brasília. Sem o dado guardado, só a situação. */
+function quemTerminou(nc: NcCard): string {
+  const cancelada = nc.etapa_nc === "cancelada";
+  const nome = cancelada ? nc.cancelado_por_nome : nc.encerrado_por_nome;
+  const quando = formatTimestamp((cancelada ? nc.cancelado_em : nc.encerrado_em) ?? null, FUSO_PADRAO);
+  const partes = [cancelada ? "Cancelada" : "Encerrada", nome ? `por ${nome}` : null, quando ? `em ${quando}` : null];
+  return `${partes.filter(Boolean).join(" ")}.`;
 }
 
 export interface NcPanelProps {
@@ -214,6 +228,31 @@ export function NcPanel({
             </div>
           )}
         </dl>
+
+        {terminal && (
+          <p className="text-app-body text-forest-ink" data-testid="nc-quem-terminou">
+            {quemTerminou(nc)}
+          </p>
+        )}
+
+        {(nc.anterior || nc.proxima) && (
+          <ul className="space-y-1 text-app-body text-forest-ink" data-testid="nc-ligadas">
+            {nc.anterior && (
+              <li>
+                {"Veio depois da "}
+                <a href={hrefNc(nc.anterior)} className="underline">{nc.anterior.numero ?? "NC"}</a>
+                {` (${ETAPA_NC_LABEL[nc.anterior.etapa].toLowerCase()}).`}
+              </li>
+            )}
+            {nc.proxima && (
+              <li>
+                {"A ficha foi reprovada de novo: "}
+                <a href={hrefNc(nc.proxima)} className="underline">{nc.proxima.numero ?? "NC"}</a>
+                {` (${ETAPA_NC_LABEL[nc.proxima.etapa].toLowerCase()}).`}
+              </li>
+            )}
+          </ul>
+        )}
 
         {erroOcorrencias ? (
           <p role="alert" className="p-2 rounded bg-status-warn-bg text-app-body text-status-warn-text">

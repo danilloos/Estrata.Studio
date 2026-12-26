@@ -29990,6 +29990,211 @@ select 'C1360_emissao_sobrevive_a_ficha_apagada',
 reset role;
 set request.jwt.claims to '{}';
 
+-- C1380–C1387 (migration 0229) — NC que renasce: encerrada e cancelada ficam como estão; nova NC da mesma origem
+-- nasce ligada à antiga; só uma NC não terminada por origem; quem cancelou e a trilha de tarefa_nc.
+-- Atores (tenant A, obra A1): admin a0100 · gestor a0401 · responsável a0402 · operador a0404. Tenant B: admin b0200 (obra b200).
+-- ----------------------------------------------------------------------------
+reset role;
+set request.jwt.claims to '{}';
+insert into public.obra (id, tenant_id, projeto_id, nome, codigo, status)
+values ('00000000-0000-0000-0000-000a22900a02', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', 'Obra A2 NC229', 'A2N229', 'ativo');
+insert into public.ficha_en_saio (id, tenant_id, obra_id, fe_code, familia, unidade, obra, estaca_km, contrato, data_coleta, data_ensaio, resultado_bruto)
+values
+  ('00000000-0000-0000-0000-000a22900f01', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'FE17', 'ligantes', 'MPa', 'Obra A1', '1+229', 'CTR-229', '2026-08-01', '2026-08-01', '{"teor": 5.1, "temp": "160", "obs": "primeira"}'),
+  ('00000000-0000-0000-0000-000a22900f02', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'FE17', 'ligantes', 'MPa', 'Obra A1', '2+229', 'CTR-229', '2026-08-01', '2026-08-01', '{"teor": 5.1, "temp": "160", "obs": "primeira"}');
+
+create function pg_temp.nc229_nova(p_id text, p_obra text, p_tenant text, p_origem text, p_criador text) returns void language plpgsql as $f$
+begin
+  insert into public.tarefa (id, tenant_id, obra_id, titulo, prioridade, origem_tipo, origem_id, criado_por)
+  values (p_id::uuid, p_tenant::uuid, p_obra::uuid, 'NC 229 ' || p_id, 'alta', 'nc', p_origem, p_criador::uuid);
+end $f$;
+create function pg_temp.nc229_encerrar(p uuid) returns void language plpgsql as $f$
+begin
+  update public.tarefa set etapa_nc = 'disposicao' where id = p;
+  update public.tarefa_nc set disposicao = 'retrabalhar' where tarefa_id = p;
+  update public.tarefa set etapa_nc = 'analise_causa' where id = p;
+  update public.tarefa_nc set causa_raiz = 'causa 229' where tarefa_id = p;
+  update public.tarefa set etapa_nc = 'acao_corretiva' where id = p;
+  update public.tarefa_nc set acao_corretiva = 'acao 229' where tarefa_id = p;
+  update public.tarefa set etapa_nc = 'verificacao_eficacia' where id = p;
+  update public.tarefa_nc set evidencia_eficacia = 'prova 229' where tarefa_id = p;
+  update public.tarefa set etapa_nc = 'encerrada' where id = p;
+end $f$;
+-- Código SQLSTATE do erro de uma instrução (nulo se passou).
+create function pg_temp.nc229_erro(p_sql text) returns text language plpgsql as $f$
+begin
+  execute p_sql;
+  return null;
+exception when others then
+  return sqlstate;
+end $f$;
+grant execute on function pg_temp.nc229_nova(text, text, text, text, text), pg_temp.nc229_erro(text) to authenticated;
+
+-- C1380 — NC encerrada: a mesma ficha reprovada de novo abre OUTRA NC, ligada à antiga (mesma obra e cliente); a antiga segue encerrada e sem mudança de etapa.
+do $$
+declare v_ant uuid; v_antes_da_antiga uuid; v_etapa_velha text; v_etapa_nova text; v_mover text;
+begin
+  perform pg_temp.nc229_nova('00000000-0000-0000-0000-000a22901001', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000a22900f01', '00000000-0000-0000-0000-0000000a0100');
+  perform pg_temp.nc229_encerrar('00000000-0000-0000-0000-000a22901001');
+  perform pg_temp.nc229_nova('00000000-0000-0000-0000-000a22901002', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000a22900f01', '00000000-0000-0000-0000-0000000a0100');
+  select nc_anterior_id into v_ant from public.tarefa_nc where tarefa_id = '00000000-0000-0000-0000-000a22901002';
+  select nc_anterior_id into v_antes_da_antiga from public.tarefa_nc where tarefa_id = '00000000-0000-0000-0000-000a22901001';
+  select etapa_nc into v_etapa_velha from public.tarefa where id = '00000000-0000-0000-0000-000a22901001';
+  select etapa_nc into v_etapa_nova from public.tarefa where id = '00000000-0000-0000-0000-000a22901002';
+  v_mover := pg_temp.nc229_erro($q$update public.tarefa set etapa_nc = 'aberta' where id = '00000000-0000-0000-0000-000a22901001'$q$);
+  insert into _test_results values ('C1380_nc229_encerrada_depois_nova_ligada',
+    case when v_ant = '00000000-0000-0000-0000-000a22901001' and v_antes_da_antiga is null
+              and v_etapa_velha = 'encerrada' and v_etapa_nova = 'aberta' and v_mover = '23514' then 'PASS' else 'FAIL' end,
+    format('anterior=%s da_antiga=%s velha=%s nova=%s mover=%s', v_ant, v_antes_da_antiga, v_etapa_velha, v_etapa_nova, v_mover));
+end $$;
+
+-- C1381 — uma só NC não terminada por origem (a trava é do banco): com a NC aberta, outra da mesma origem é recusada (23505);
+-- origem diferente passa; tarefa que não é NC e já concluída continua bloqueando a mesma origem (regra de sempre).
+do $$
+declare v_dup text; v_outra text; v_lote_dup text;
+begin
+  v_dup := pg_temp.nc229_erro($q$select pg_temp.nc229_nova('00000000-0000-0000-0000-000a22901003', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000a22900f01', '00000000-0000-0000-0000-0000000a0100')$q$);
+  v_outra := pg_temp.nc229_erro($q$select pg_temp.nc229_nova('00000000-0000-0000-0000-000a22901004', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-0000000000a1', 'origem-229-outra', '00000000-0000-0000-0000-0000000a0100')$q$);
+  insert into public.tarefa (id, tenant_id, obra_id, titulo, prioridade, origem_tipo, origem_id, status, criado_por)
+  values ('00000000-0000-0000-0000-000a22904001', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'Card de lote 229', 'media', 'lote', 'lote-229', 'aberta', '00000000-0000-0000-0000-0000000a0100');
+  update public.tarefa set status = 'concluida' where id = '00000000-0000-0000-0000-000a22904001';
+  v_lote_dup := pg_temp.nc229_erro($q$insert into public.tarefa (tenant_id, obra_id, titulo, prioridade, origem_tipo, origem_id, criado_por) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'Card de lote 229 de novo', 'media', 'lote', 'lote-229', '00000000-0000-0000-0000-0000000a0100')$q$);
+  insert into _test_results values ('C1381_nc229_uma_nc_nao_terminada_por_origem',
+    case when v_dup = '23505' and v_outra is null and v_lote_dup = '23505' then 'PASS' else 'FAIL' end,
+    format('duplicada=%s outra_origem=%s lote_concluido=%s', v_dup, v_outra, v_lote_dup));
+end $$;
+
+-- C1382 — NC cancelada pelo gestor: guarda quem cancelou, quando e a marca dos valores medidos da ficha; fica cancelada (nenhuma etapa a tira de lá)
+-- e outra NC da mesma origem nasce ligada a ela.
+set local role authenticated;
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0401","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+do $$
+declare r record; v_hash text; v_voltar text; v_nova_ant uuid;
+begin
+  perform pg_temp.nc229_nova('00000000-0000-0000-0000-000a22902001', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000a22900f02', '00000000-0000-0000-0000-0000000a0401');
+  update public.tarefa_nc set motivo_cancelamento = 'Duplicada de outra NC.' where tarefa_id = '00000000-0000-0000-0000-000a22902001';
+  update public.tarefa set etapa_nc = 'cancelada' where id = '00000000-0000-0000-0000-000a22902001';
+  select cancelado_por, cancelado_em, ficha_medidas_hash into r from public.tarefa_nc where tarefa_id = '00000000-0000-0000-0000-000a22902001';
+  v_hash := public.ficha_medidas_hash('00000000-0000-0000-0000-000a22900f02');
+  v_voltar := pg_temp.nc229_erro($q$update public.tarefa set etapa_nc = 'aberta' where id = '00000000-0000-0000-0000-000a22902001'$q$);
+  perform pg_temp.nc229_nova('00000000-0000-0000-0000-000a22902002', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000a22900f02', '00000000-0000-0000-0000-0000000a0401');
+  select nc_anterior_id into v_nova_ant from public.tarefa_nc where tarefa_id = '00000000-0000-0000-0000-000a22902002';
+  insert into _test_results values ('C1382_nc229_cancelada_guarda_quem_quando_e_medidas',
+    case when r.cancelado_por = '00000000-0000-0000-0000-0000000a0401' and r.cancelado_em is not null
+              and r.ficha_medidas_hash is not null and r.ficha_medidas_hash = v_hash
+              and v_voltar = '23514' and v_nova_ant = '00000000-0000-0000-0000-000a22902001' then 'PASS' else 'FAIL' end,
+    format('por=%s em=%s hash=%s esperado=%s voltar=%s nova_anterior=%s', r.cancelado_por, r.cancelado_em, r.ficha_medidas_hash, v_hash, v_voltar, v_nova_ant));
+end $$;
+reset role;
+set request.jwt.claims to '{}';
+
+-- C1383 — marca dos valores medidos: não muda com a ordem das chaves, com texto livre, com campo vazio nem com espaço em volta do número em texto;
+-- muda quando um valor medido muda (número, número em texto com vírgula); id de ficha que não existe e texto que não é uuid dão nulo.
+do $$
+declare v0 text; v_ordem text; v_texto text; v_numero text; v_virgula text; v_fora text; v_lixo text;
+begin
+  v0 := public.ficha_medidas_hash('00000000-0000-0000-0000-000a22900f02');
+  update public.ficha_en_saio set resultado_bruto = '{"obs": "trocada por outra pessoa", "temp": "160", "teor": 5.1}' where id = '00000000-0000-0000-0000-000a22900f02';
+  v_ordem := public.ficha_medidas_hash('00000000-0000-0000-0000-000a22900f02');
+  update public.ficha_en_saio set resultado_bruto = '{"obs": "outra", "extra_texto": "abc", "vazio": null, "temp": " 160 ", "teor": 5.1}' where id = '00000000-0000-0000-0000-000a22900f02';
+  v_texto := public.ficha_medidas_hash('00000000-0000-0000-0000-000a22900f02');
+  update public.ficha_en_saio set resultado_bruto = '{"obs": "outra", "temp": "160", "teor": 5.2}' where id = '00000000-0000-0000-0000-000a22900f02';
+  v_numero := public.ficha_medidas_hash('00000000-0000-0000-0000-000a22900f02');
+  update public.ficha_en_saio set resultado_bruto = '{"obs": "outra", "temp": "161,5", "teor": 5.1}' where id = '00000000-0000-0000-0000-000a22900f02';
+  v_virgula := public.ficha_medidas_hash('00000000-0000-0000-0000-000a22900f02');
+  v_fora := public.ficha_medidas_hash('00000000-0000-0000-0000-000a2290ffff');
+  v_lixo := public.ficha_medidas_hash('nao-e-uuid');
+  insert into _test_results values ('C1383_nc229_marca_das_medidas_ficha',
+    case when v0 is not null and v_ordem = v0 and v_texto = v0 and v_numero <> v0 and v_virgula <> v0 and v_virgula <> v_numero
+              and v_fora is null and v_lixo is null then 'PASS' else 'FAIL' end,
+    format('ordem_igual=%s texto_igual=%s numero_difere=%s virgula_difere=%s fora=%s lixo=%s', v_ordem = v0, v_texto = v0, v_numero <> v0, v_virgula <> v0, v_fora, v_lixo));
+end $$;
+
+-- C1384 — a ligação entre NC só vale na mesma obra e no mesmo cliente: obra diferente do mesmo cliente, cliente diferente e a própria NC são recusados.
+do $$
+declare v_obra text; v_cliente text; v_propria text; v_certa text;
+begin
+  perform pg_temp.nc229_nova('00000000-0000-0000-0000-000a22903001', '00000000-0000-0000-0000-000a22900a02', '00000000-0000-0000-0000-0000000000a1', 'origem-229-a2', '00000000-0000-0000-0000-0000000a0100');
+  perform pg_temp.nc229_nova('00000000-0000-0000-0000-000a22903002', '00000000-0000-0000-0000-00000000b200', '00000000-0000-0000-0000-0000000000b2', 'origem-229-b', '00000000-0000-0000-0000-0000000b0200');
+  v_obra := pg_temp.nc229_erro($q$update public.tarefa_nc set nc_anterior_id = '00000000-0000-0000-0000-000a22903001' where tarefa_id = '00000000-0000-0000-0000-000a22902002'$q$);
+  v_cliente := pg_temp.nc229_erro($q$update public.tarefa_nc set nc_anterior_id = '00000000-0000-0000-0000-000a22903002' where tarefa_id = '00000000-0000-0000-0000-000a22902002'$q$);
+  v_propria := pg_temp.nc229_erro($q$update public.tarefa_nc set nc_anterior_id = tarefa_id where tarefa_id = '00000000-0000-0000-0000-000a22902002'$q$);
+  v_certa := pg_temp.nc229_erro($q$update public.tarefa_nc set nc_anterior_id = '00000000-0000-0000-0000-000a22902001' where tarefa_id = '00000000-0000-0000-0000-000a22902002'$q$);
+  insert into _test_results values ('C1384_nc229_ligacao_so_na_mesma_obra_e_cliente',
+    case when v_obra = '23503' and v_cliente = '23503' and v_propria = '23514' and v_certa is null then 'PASS' else 'FAIL' end,
+    format('outra_obra=%s outro_cliente=%s propria=%s mesma_obra=%s', v_obra, v_cliente, v_propria, v_certa));
+end $$;
+
+-- C1385 — a ligação aparece nos dois lados para quem vê as duas NC: a nova aponta a antiga e a antiga é achada pela coluna da nova.
+set local role authenticated;
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0401","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+do $$
+declare v_da_nova uuid; v_sucessora uuid; v_visiveis int;
+begin
+  select nc_anterior_id into v_da_nova from public.tarefa_nc where tarefa_id = '00000000-0000-0000-0000-000a22901002';
+  select tarefa_id into v_sucessora from public.tarefa_nc where nc_anterior_id = '00000000-0000-0000-0000-000a22901001';
+  select count(*) into v_visiveis from public.tarefa where id in ('00000000-0000-0000-0000-000a22901001', '00000000-0000-0000-0000-000a22901002');
+  insert into _test_results values ('C1385_nc229_ligacao_lida_nos_dois_lados',
+    case when v_da_nova = '00000000-0000-0000-0000-000a22901001' and v_sucessora = '00000000-0000-0000-0000-000a22901002' and v_visiveis = 2 then 'PASS' else 'FAIL' end,
+    format('da_nova=%s sucessora=%s visiveis=%s', v_da_nova, v_sucessora, v_visiveis));
+end $$;
+reset role;
+set request.jwt.claims to '{}';
+
+-- C1386 — trilha de tarefa_nc: o tratamento e o cancelamento gravam linha com a NC como entidade; o administrador do cliente lê;
+-- gestor e operador (mesmo vendo a NC) não leem; o administrador de outro cliente lê zero das NC do cliente A; ninguém apaga linha da trilha.
+insert into _tp values
+  ('nc229_trilha_total', (select count(*) from public.auditoria where entidade_tipo = 'tarefa_nc' and entidade_id = '00000000-0000-0000-0000-000a22902001')::text),
+  ('nc229_trilha_cancelou', (select count(*) from public.auditoria where entidade_tipo = 'tarefa_nc' and entidade_id = '00000000-0000-0000-0000-000a22902001'
+                                and acao = 'UPDATE' and depois->>'motivo_cancelamento' = 'Duplicada de outra NC.' and depois->>'cancelado_por' = '00000000-0000-0000-0000-0000000a0401')::text),
+  ('nc229_trilha_insert', (select count(*) from public.auditoria where entidade_tipo = 'tarefa_nc' and entidade_id = '00000000-0000-0000-0000-000a22902002' and acao = 'INSERT'
+                              and tenant_id = '00000000-0000-0000-0000-0000000000a1' and obra_id = '00000000-0000-0000-0000-00000000a100')::text);
+set local role authenticated;
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0100","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+insert into _tp values ('nc229_admin_le', (select count(*) from public.auditoria where entidade_tipo = 'tarefa_nc' and entidade_id = '00000000-0000-0000-0000-000a22902001')::text);
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0401","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+insert into _tp values
+  ('nc229_gestor_ve_nc', (select count(*) from public.tarefa_nc where tarefa_id = '00000000-0000-0000-0000-000a22902001')::text),
+  ('nc229_gestor_le', (select count(*) from public.auditoria where entidade_tipo = 'tarefa_nc')::text);
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0404","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+insert into _tp values ('nc229_operador_le', (select count(*) from public.auditoria where entidade_tipo = 'tarefa_nc')::text);
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000b0200","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000b2"}}';
+insert into _tp values
+  ('nc229_b_le_a', (select count(*) from public.auditoria where entidade_tipo = 'tarefa_nc' and entidade_id in ('00000000-0000-0000-0000-000a22902001', '00000000-0000-0000-0000-000a22901001'))::text),
+  ('nc229_b_le_propria', (select count(*) from public.auditoria where entidade_tipo = 'tarefa_nc' and entidade_id = '00000000-0000-0000-0000-000a22903002')::text);
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0100","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+insert into _tp values ('nc229_apaga', coalesce(pg_temp.nc229_erro($q$delete from public.auditoria where entidade_tipo = 'tarefa_nc'$q$), 'ok'));
+reset role;
+set request.jwt.claims to '{}';
+insert into _tp values ('nc229_trilha_depois', (select count(*) from public.auditoria where entidade_tipo = 'tarefa_nc' and entidade_id = '00000000-0000-0000-0000-000a22902001')::text);
+insert into _test_results
+select 'C1386_nc229_trilha_de_tarefa_nc_gravada_e_isolada',
+       case when (select v::int from _tp where k = 'nc229_trilha_total') >= 3
+             and (select v from _tp where k = 'nc229_trilha_cancelou') = '1' and (select v from _tp where k = 'nc229_trilha_insert') = '1'
+             and (select v from _tp where k = 'nc229_admin_le') = (select v from _tp where k = 'nc229_trilha_total')
+             and (select v from _tp where k = 'nc229_gestor_ve_nc') = '1' and (select v from _tp where k = 'nc229_gestor_le') = '0'
+             and (select v from _tp where k = 'nc229_operador_le') = '0'
+             and (select v from _tp where k = 'nc229_b_le_a') = '0' and (select v::int from _tp where k = 'nc229_b_le_propria') >= 1
+             and (select v from _tp where k = 'nc229_apaga') in ('ok', '42501') and (select v from _tp where k = 'nc229_trilha_depois') = (select v from _tp where k = 'nc229_trilha_total') then 'PASS' else 'FAIL' end,
+       (select string_agg(k || '=' || v, ' · ' order by k) from _tp where k like 'nc229\_%');
+
+-- C1387 — quem só é responsável (não gere a obra) não cancela (42501); a NC encerrada não vai a cancelada (23514): os dois fins ficam como são.
+insert into public.tarefa_atribuicao (tarefa_id, user_id, tenant_id, papel, atribuido_por)
+values ('00000000-0000-0000-0000-000a22902002', '00000000-0000-0000-0000-0000000a0402', '00000000-0000-0000-0000-0000000000a1', 'responsavel', '00000000-0000-0000-0000-0000000a0100');
+set local role authenticated;
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0402","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+update public.tarefa_nc set motivo_cancelamento = 'Tentativa do responsável.' where tarefa_id = '00000000-0000-0000-0000-000a22902002';
+insert into _tp values ('nc229_resp_cancela', coalesce(pg_temp.nc229_erro($q$update public.tarefa set etapa_nc = 'cancelada' where id = '00000000-0000-0000-0000-000a22902002'$q$), 'passou'));
+set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0401","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
+insert into _tp values ('nc229_enc_cancela', coalesce(pg_temp.nc229_erro($q$update public.tarefa set etapa_nc = 'cancelada' where id = '00000000-0000-0000-0000-000a22901001'$q$), 'passou'));
+reset role;
+set request.jwt.claims to '{}';
+insert into _test_results
+select 'C1387_nc229_so_gestor_cancela_e_fins_ficam',
+       case when (select v from _tp where k = 'nc229_resp_cancela') = '42501' and (select v from _tp where k = 'nc229_enc_cancela') = '23514'
+             and (select etapa_nc from public.tarefa where id = '00000000-0000-0000-0000-000a22901001') = 'encerrada' then 'PASS' else 'FAIL' end,
+       (select string_agg(k || '=' || v, ' · ' order by k) from _tp where k in ('nc229_resp_cancela', 'nc229_enc_cancela'));
+
 -- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------

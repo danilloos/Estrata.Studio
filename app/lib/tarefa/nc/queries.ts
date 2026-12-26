@@ -52,7 +52,10 @@ export async function criarNcAutomatica(args: {
   titulo: string;
   descricao: string;
   criadoPor: string;
-}): Promise<{ ok: true; id: string; numero: string | null } | { ok: false; error: string }> {
+}): Promise<
+  | { ok: true; id: string; numero: string | null; reaproveitada?: boolean; ignorada?: boolean }
+  | { ok: false; error: string }
+> {
   const { obraId, fichaId, titulo, descricao, criadoPor } = args;
   const supabase = await createServerClient();
   const tenantId = await resolveTenantId(supabase, criadoPor);
@@ -78,6 +81,11 @@ export async function criarNcAutomatica(args: {
   });
   if (!criada.ok) return criada;
 
+  // Cancelada com as mesmas medidas: a ficha foi reprovada de novo sem mudar nada, nada nasce.
+  if (criada.ignorada) {
+    return { ok: true, id: criada.id, numero: criada.anterior?.numero ?? null, ignorada: true };
+  }
+
   const { data: numero, error: numErr } = await supabase.rpc("atribuir_numero_nc", {
     p_tarefa: criada.id,
   });
@@ -85,6 +93,11 @@ export async function criarNcAutomatica(args: {
     logger.warn({ err: numErr, tarefaId: criada.id }, "[tarefa.criarNcAutomatica] numero");
   }
   const numeroGravado = numErr ? null : ((numero as string | null) ?? null);
+
+  // NC que já estava aberta: o gestor já foi avisado quando ela nasceu.
+  if (criada.reaproveitada) {
+    return { ok: true, id: criada.id, numero: numeroGravado, reaproveitada: true };
+  }
 
   // O e-mail só leva número que o banco gravou (B-03: antes ia um número
   // calculado que podia não ter sido salvo).
@@ -94,6 +107,9 @@ export async function criarNcAutomatica(args: {
     numero: numeroGravado ?? "sem número",
     titulo,
     descricao,
+    anterior: criada.anterior?.numero
+      ? { numero: criada.anterior.numero, situacao: criada.anterior.etapa }
+      : undefined,
   });
 
   return { ok: true, id: criada.id, numero: numeroGravado };
@@ -106,6 +122,7 @@ async function notificarGestoresNc(args: {
   numero: string;
   titulo: string;
   descricao: string;
+  anterior?: { numero: string; situacao: "encerrada" | "cancelada" };
 }): Promise<void> {
   const membros = await listMembrosObra(args.obraId);
   const gestores = membros.filter((m) => m.role === "gestor" && m.email);
@@ -121,6 +138,7 @@ async function notificarGestoresNc(args: {
       titulo: args.titulo,
       descricao: args.descricao,
       tarefaId: args.tarefaId,
+      ...(args.anterior ? { anterior: args.anterior } : {}),
     });
   }
 }
@@ -205,11 +223,32 @@ export interface NcCard {
   motivo_cancelamento: string | null;
   migrada: boolean;
   responsaveis: { user_id: string; nome: string }[];
+  /** Quem cancelou e quando. Vazio nas canceladas de antes do registro. Só `listNcs` preenche os nomes. */
+  cancelado_por?: string | null;
+  cancelado_por_nome?: string | null;
+  cancelado_em?: string | null;
+  /** Quem encerrou e quando. Só `listNcs` preenche o nome. */
+  encerrado_por?: string | null;
+  encerrado_por_nome?: string | null;
+  encerrado_em?: string | null;
+  /** NC da mesma ficha que terminou antes desta, e a que nasceu depois. Só `listNcs` preenche, só as que o usuário enxerga. */
+  anterior?: NcVinculo | null;
+  proxima?: NcVinculo | null;
+  nc_anterior_id?: string | null;
 }
 
+export interface NcVinculo {
+  id: string;
+  numero: string | null;
+  etapa: EtapaNc;
+}
+
+// `tarefa_nc!tarefa_nc_tarefa_id_fkey`: a ligação com a NC anterior (0229) criou uma segunda
+// relação entre as duas tabelas; sem a dica o PostgREST recusa o embed por ambiguidade.
 const NC_SELECT =
   "id, obra_id, numero, titulo, descricao, prioridade, etapa_nc, data_fim_planejada, posicao, criado_em, criado_por, origem_href, " +
-  "obra(nome), tarefa_nc(origem_nc, referencia, disposicao, disposicao_justificativa, causa_raiz, acao_corretiva, evidencia_eficacia, motivo_cancelamento, migrada)";
+  "obra(nome), tarefa_nc:tarefa_nc!tarefa_nc_tarefa_id_fkey(origem_nc, referencia, disposicao, disposicao_justificativa, causa_raiz, acao_corretiva, evidencia_eficacia, motivo_cancelamento, migrada, " +
+  "nc_anterior_id, cancelado_por, cancelado_em, verificado_por, verificado_em)";
 
 type NcLinhaBruta = Record<string, unknown> & {
   obra: { nome: string } | { nome: string }[] | null;
@@ -252,7 +291,57 @@ function paraNcCard(
     motivo_cancelamento: (nc.motivo_cancelamento as string | null) ?? null,
     migrada: Boolean(nc.migrada),
     responsaveis: resp.get(id) ?? [],
+    nc_anterior_id: (nc.nc_anterior_id as string | null) ?? null,
+    cancelado_por: (nc.cancelado_por as string | null) ?? null,
+    cancelado_em: (nc.cancelado_em as string | null) ?? null,
+    encerrado_por: etapa === "encerrada" ? ((nc.verificado_por as string | null) ?? null) : null,
+    encerrado_em: etapa === "encerrada" ? ((nc.verificado_em as string | null) ?? null) : null,
   };
+}
+
+/**
+ * Nomes de quem cancelou ou encerrou e as NC ligadas (anterior e seguinte), para o painel.
+ * Só o que a RLS deixa ver: NC ou usuário que o chamador não enxerga fica de fora.
+ */
+async function completarNcs(
+  supabase: Awaited<ReturnType<typeof createServerClient>>,
+  cards: NcCard[]
+): Promise<NcCard[]> {
+  if (cards.length === 0) return cards;
+  const uids = [...new Set(cards.flatMap((c) => [c.cancelado_por, c.encerrado_por]).filter((u): u is string => !!u))];
+  const nomes = new Map<string, string>();
+  if (uids.length > 0) {
+    const { data } = await supabase.from("app_user").select("id, nome").in("id", uids);
+    for (const u of data ?? []) nomes.set(u.id as string, (u.nome as string) ?? "");
+  }
+  // Seguinte de cada NC = a que aponta para ela. Cada NC tem no máximo uma (a trava única por origem).
+  const { data: segs } = await supabase
+    .from("tarefa_nc")
+    .select("tarefa_id, nc_anterior_id")
+    .in("nc_anterior_id", cards.map((c) => c.id));
+  const seguinteDe = new Map<string, string>();
+  for (const s of segs ?? []) seguinteDe.set(s.nc_anterior_id as string, s.tarefa_id as string);
+  const ids = [
+    ...new Set([...cards.map((c) => c.nc_anterior_id), ...seguinteDe.values()].filter((i): i is string => !!i)),
+  ];
+  const porId = new Map<string, NcVinculo>();
+  if (ids.length > 0) {
+    const { data } = await supabase
+      .from("tarefa")
+      .select("id, numero, etapa_nc")
+      .in("id", ids)
+      .is("excluido_em", null);
+    for (const t of data ?? []) {
+      if (isEtapaNc(t.etapa_nc)) porId.set(t.id as string, { id: t.id as string, numero: (t.numero as string | null) ?? null, etapa: t.etapa_nc });
+    }
+  }
+  return cards.map((c) => ({
+    ...c,
+    cancelado_por_nome: c.cancelado_por ? (nomes.get(c.cancelado_por) ?? null) : null,
+    encerrado_por_nome: c.encerrado_por ? (nomes.get(c.encerrado_por) ?? null) : null,
+    anterior: c.nc_anterior_id ? (porId.get(c.nc_anterior_id) ?? null) : null,
+    proxima: seguinteDe.has(c.id) ? (porId.get(seguinteDe.get(c.id) as string) ?? null) : null,
+  }));
 }
 
 async function responsaveisPorTarefa(
@@ -308,7 +397,26 @@ export async function listNcs(args: {
   }
   const linhas = (data ?? []) as unknown as NcLinhaBruta[];
   const resp = await responsaveisPorTarefa(supabase, linhas.map((l) => l.id as string));
-  return linhas.map((l) => paraNcCard(l, resp)).filter((c): c is NcCard => c !== null);
+  const cards = linhas.map((l) => paraNcCard(l, resp)).filter((c): c is NcCard => c !== null);
+  return completarNcs(supabase, cards);
+}
+
+/** Quantas NC canceladas o usuário enxerga (para o contador sempre visível do quadro). */
+export async function contarNcsCanceladas(args: { obraId: string | null }): Promise<number> {
+  const supabase = await createServerClient();
+  let q = supabase
+    .from("tarefa")
+    .select("id", { count: "exact", head: true })
+    .eq("origem_tipo", "nc")
+    .eq("etapa_nc", "cancelada")
+    .is("excluido_em", null);
+  if (args.obraId) q = q.eq("obra_id", args.obraId);
+  const { count, error } = await q;
+  if (error) {
+    logger.warn({ err: error }, "[nc.contarNcsCanceladas]");
+    return 0;
+  }
+  return count ?? 0;
 }
 
 export async function getNc(tarefaId: string): Promise<NcCard | null> {
@@ -440,7 +548,7 @@ export async function abrirNcMediaLote(args: {
 
   const { data: abertas, error: leituraErr } = await supabase
     .from("tarefa")
-    .select("id, titulo, tarefa_nc(referencia)")
+    .select("id, titulo, tarefa_nc:tarefa_nc!tarefa_nc_tarefa_id_fkey(referencia)")
     .eq("obra_id", args.obraId)
     .eq("origem_tipo", "nc")
     .eq("origem_href", href)

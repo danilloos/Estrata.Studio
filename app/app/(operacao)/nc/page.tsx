@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { exigirVerRelatorios, getActiveObraContext, podeGerirNc, podeMoverNc, requireUser } from "@/lib/auth";
-import { listNcs } from "@/lib/tarefa/nc/queries";
+import { contarNcsCanceladas, listNcs } from "@/lib/tarefa/nc/queries";
 import { NcBoard } from "./NcBoard";
 import { NcFormPanel } from "./NcFormPanel";
 import { abrirNcAction, moverNcAction, ocorrenciasNcAction, salvarNcAction } from "./actions";
@@ -25,7 +25,11 @@ export default async function NcPage(props: {
   const ncInicialId = typeof sp?.nc === "string" ? sp.nc : null;
 
   const [user, { obraId }] = await Promise.all([requireUser(), getActiveObraContext()]);
-  const ncs = await listNcs({ obraId: todasObras ? null : obraId, incluirCanceladas: canceladas });
+  const escopo = todasObras ? null : obraId;
+  const [ncs, totalCanceladas] = await Promise.all([
+    listNcs({ obraId: escopo, incluirCanceladas: canceladas }),
+    contarNcsCanceladas({ obraId: escopo }),
+  ]);
 
   // Permissão calculada pelas mesmas funções das actions (SEC-5 item 4).
   const obras = [...new Set(ncs.map((n) => n.obra_id))];
@@ -76,7 +80,7 @@ export default async function NcPage(props: {
         <Link href={href(true, canceladas)} className={linkCls(todasObras)}>Todas as obras</Link>
         <span className="w-px h-5 border-l border-data mx-1" aria-hidden />
         <Link href={href(todasObras, !canceladas)} className={linkCls(canceladas)} data-testid="nc-filtro-canceladas">
-          Mostrar canceladas
+          Canceladas ({totalCanceladas})
         </Link>
       </div>
 
