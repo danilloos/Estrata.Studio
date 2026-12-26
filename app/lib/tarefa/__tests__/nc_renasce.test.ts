@@ -13,6 +13,7 @@ let fila: R[] = [];
 let inserts: Record<string, unknown>[] = [];
 let rpcs: { fn: string; args: Record<string, unknown> }[] = [];
 let rpcResult: R = { data: null, error: null };
+let rpcPorFuncao: Record<string, R> = {};
 
 function chain(): Record<string, unknown> {
   const c: Record<string, unknown> = {};
@@ -45,7 +46,7 @@ const supabaseMock = {
   },
   rpc: (fn: string, args: Record<string, unknown>) => {
     rpcs.push({ fn, args });
-    return Promise.resolve(rpcResult);
+    return Promise.resolve(rpcPorFuncao[fn] ?? rpcResult);
   },
 };
 
@@ -78,6 +79,7 @@ beforeEach(() => {
   inserts = [];
   rpcs = [];
   rpcResult = { data: null, error: null };
+  rpcPorFuncao = {};
 });
 
 describe("createTarefa com origem NC que já teve NC", () => {
@@ -106,7 +108,8 @@ describe("createTarefa com origem NC que já teve NC", () => {
       { data: null, error: null },
       { data: { id: "nc-canc", numero: "NC-2026-0007", etapa_nc: "cancelada", tarefa_nc: { ficha_medidas_hash: "abc" } }, error: null },
     ];
-    rpcResult = { data: "abc", error: null };
+    // 0230: o banco compara com a marca certa de cada NC (nova ou antiga) e diz se a ficha mudou.
+    rpcPorFuncao = { nc_ficha_mudou_desde_cancelamento: { data: false, error: null } };
     const r = await createTarefa(args);
     expect(r).toEqual({
       ok: true,
@@ -115,7 +118,7 @@ describe("createTarefa com origem NC que já teve NC", () => {
       anterior: { id: "nc-canc", numero: "NC-2026-0007", etapa: "cancelada" },
     });
     expect(inserts).toEqual([]);
-    expect(rpcs).toEqual([{ fn: "ficha_medidas_hash", args: { p_ficha: "ficha-1" } }]);
+    expect(rpcs).toEqual([{ fn: "nc_ficha_mudou_desde_cancelamento", args: { p_nc: "nc-canc" } }]);
   });
 
   it("NC anterior cancelada e medida mudou: abre outra ligada à cancelada", async () => {
@@ -124,10 +127,37 @@ describe("createTarefa com origem NC que já teve NC", () => {
       { data: { id: "nc-canc", numero: "NC-2026-0007", etapa_nc: "cancelada", tarefa_nc: { ficha_medidas_hash: "abc" } }, error: null },
       { data: { id: "nc-nova" }, error: null },
     ];
-    rpcResult = { data: "xyz", error: null };
+    rpcPorFuncao = { nc_ficha_mudou_desde_cancelamento: { data: true, error: null } };
     const r = await createTarefa(args);
     expect(r).toEqual({ ok: true, id: "nc-nova", anterior: { id: "nc-canc", numero: "NC-2026-0007", etapa: "cancelada" } });
     expect(inserts).toHaveLength(1);
+  });
+
+  it("a comparação falha (erro do banco): na dúvida abre outra NC", async () => {
+    fila = [
+      { data: null, error: null },
+      { data: { id: "nc-canc", numero: "NC-2026-0007", etapa_nc: "cancelada", tarefa_nc: { ficha_medidas_hash: "abc" } }, error: null },
+      { data: { id: "nc-nova" }, error: null },
+    ];
+    rpcPorFuncao = { nc_ficha_mudou_desde_cancelamento: { data: null, error: { code: "XX000", message: "falhou" } } };
+    const r = await createTarefa(args);
+    expect(r).toMatchObject({ ok: true, id: "nc-nova", anterior: { id: "nc-canc" } });
+    expect(inserts).toHaveLength(1);
+  });
+
+  it("aplicativo novo em banco sem a 0230 (função inexistente): compara pela marca antiga", async () => {
+    fila = [
+      { data: null, error: null },
+      { data: { id: "nc-canc", numero: "NC-2026-0007", etapa_nc: "cancelada", tarefa_nc: { ficha_medidas_hash: "abc" } }, error: null },
+    ];
+    rpcPorFuncao = {
+      nc_ficha_mudou_desde_cancelamento: { data: null, error: { code: "PGRST202", message: "Could not find the function" } },
+      ficha_medidas_hash: { data: "abc", error: null },
+    };
+    const r = await createTarefa(args);
+    expect(r).toMatchObject({ ok: true, id: "nc-canc", ignorada: true });
+    expect(inserts).toEqual([]);
+    expect(rpcs.map((x) => x.fn)).toEqual(["nc_ficha_mudou_desde_cancelamento", "ficha_medidas_hash"]);
   });
 
   it("NC cancelada antiga, sem medida guardada: abre outra", async () => {

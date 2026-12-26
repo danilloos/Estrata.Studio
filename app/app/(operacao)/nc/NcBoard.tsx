@@ -27,7 +27,9 @@ import {
   validarMovimentoNc,
   type EtapaNc,
 } from "@/lib/tarefa/nc/status";
+import { ENCERRAR_COM_PEDIDO_NC, type PedidoCancelamentoNc } from "@/lib/tarefa/nc/cancelamento";
 import { NcPanel, type NcCampos } from "./NcPanel";
+import type { NcCancelamentoProps } from "./NcCancelamento";
 import type { NcActionState } from "./actions";
 
 /**
@@ -49,7 +51,18 @@ const PRIORIDADE_DOT: Record<string, string> = {
   urgente: "bg-status-block-dot",
 };
 
-function NcCardView({ nc, arrastavel, onAbrir }: { nc: NcCard; arrastavel: boolean; onAbrir: (id: string) => void }) {
+function NcCardView({
+  nc,
+  arrastavel,
+  emConferencia,
+  onAbrir,
+}: {
+  nc: NcCard;
+  arrastavel: boolean;
+  /** 0230: há pedido de cancelamento esperando outra pessoa conferir. */
+  emConferencia: boolean;
+  onAbrir: (id: string) => void;
+}) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: nc.id,
     data: { etapa: nc.etapa_nc },
@@ -90,6 +103,14 @@ function NcCardView({ nc, arrastavel, onAbrir }: { nc: NcCard; arrastavel: boole
         />
       </div>
       <p className="text-app-body font-semibold text-forest-ink leading-snug mb-2">{nc.titulo}</p>
+      {emConferencia && (
+        <p
+          className="mb-2 inline-block rounded-full border border-status-warn-dot bg-status-warn-bg px-2 py-0.5 text-app-label font-semibold text-status-warn-text"
+          data-testid={`nc-card-conferencia-${nc.id}`}
+        >
+          Cancelamento em conferência
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-x-2 text-app-label text-lichen">
         <span>{ORIGEM_NC_LABEL[nc.origem_nc]}</span>
         {nc.prazo && (
@@ -107,7 +128,19 @@ function NcCardView({ nc, arrastavel, onAbrir }: { nc: NcCard; arrastavel: boole
   );
 }
 
-function Coluna({ etapa, cards, arrastavel, onAbrir }: { etapa: EtapaNc; cards: NcCard[]; arrastavel: boolean; onAbrir: (id: string) => void }) {
+function Coluna({
+  etapa,
+  cards,
+  arrastavel,
+  emConferencia,
+  onAbrir,
+}: {
+  etapa: EtapaNc;
+  cards: NcCard[];
+  arrastavel: boolean;
+  emConferencia: ReadonlySet<string>;
+  onAbrir: (id: string) => void;
+}) {
   const { setNodeRef, isOver } = useDroppable({ id: etapa });
   return (
     <div
@@ -122,7 +155,7 @@ function Coluna({ etapa, cards, arrastavel, onAbrir }: { etapa: EtapaNc; cards: 
       </div>
       <div className="flex flex-col gap-2 min-h-[120px]">
         {cards.map((c) => (
-          <NcCardView key={c.id} nc={c} arrastavel={arrastavel && c.etapa_nc !== "encerrada" && c.etapa_nc !== "cancelada"} onAbrir={onAbrir} />
+          <NcCardView key={c.id} nc={c} arrastavel={arrastavel && c.etapa_nc !== "encerrada" && c.etapa_nc !== "cancelada"} emConferencia={emConferencia.has(c.id)} onAbrir={onAbrir} />
         ))}
         {cards.length === 0 && (
           <p className="text-app-label text-lichen text-center py-6 border border-dashed border-data rounded-input">Nenhuma NC</p>
@@ -144,9 +177,25 @@ export interface NcBoardProps {
   salvar: (tarefaId: string, campos: Campos) => Promise<NcActionState>;
   /** Ocorrências da NC no painel (DECISÃO-82). */
   ocorrencias?: (tarefaId: string) => Promise<OcorrenciasResultado>;
+  /** 0230: cancelamento com segunda pessoa e troca de responsável. Sem isto o quadro funciona como antes, sem cancelar. */
+  cancelamento?: {
+    userId: string;
+    /** Por NC: pedido esperando e último recusado. */
+    pedidos: Record<string, { pendente: PedidoCancelamentoNc | null; ultimaRecusa: PedidoCancelamentoNc | null }>;
+    /** Por NC com pedido esperando: quantas pessoas, além de quem pediu, podem conferir (`null` = não se sabe). */
+    outrosDecisores: Record<string, number | null>;
+    /** Por obra: membros a quem a NC pode ser passada. */
+    membrosPorObra: Record<string, { user_id: string; nome: string }[]>;
+    pedir: NcCancelamentoAcoes["pedir"];
+    decidir: NcCancelamentoAcoes["decidir"];
+    retirar: NcCancelamentoAcoes["retirar"];
+    transferir: (tarefaId: string, novoUserId: string) => Promise<NcActionState>;
+  };
 }
 
-export function NcBoard({ ncs, mostrarCanceladas, obrasGestor, idsMovivel, ncInicialId, mover, salvar, ocorrencias }: NcBoardProps) {
+type NcCancelamentoAcoes = Pick<NcCancelamentoProps, "pedir" | "decidir" | "retirar">;
+
+export function NcBoard({ ncs, mostrarCanceladas, obrasGestor, idsMovivel, ncInicialId, mover, salvar, ocorrencias, cancelamento }: NcBoardProps) {
   const router = useRouter();
   const podeEscrever = usePodeEscrever();
   const [erro, setErro] = useState<string | null>(null);
@@ -157,6 +206,11 @@ export function NcBoard({ ncs, mostrarCanceladas, obrasGestor, idsMovivel, ncIni
   const colunas: EtapaNc[] = mostrarCanceladas ? [...ETAPAS_NC_ATIVAS, "cancelada"] : [...ETAPAS_NC_ATIVAS];
   const porEtapa = (e: EtapaNc) => ncs.filter((n) => n.etapa_nc === e);
   const movivel = new Set(idsMovivel);
+  const emConferencia = new Set(
+    Object.entries(cancelamento?.pedidos ?? {})
+      .filter(([, p]) => p.pendente !== null)
+      .map(([id]) => id)
+  );
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
@@ -169,6 +223,10 @@ export function NcBoard({ ncs, mostrarCanceladas, obrasGestor, idsMovivel, ncIni
     const para = ev.over ? String(ev.over.id) : null;
     if (!nc || !para || !isEtapaNc(para) || para === nc.etapa_nc) return;
     setErro(null);
+    if (para === "encerrada" && emConferencia.has(nc.id)) {
+      setErro(ENCERRAR_COM_PEDIDO_NC);
+      return;
+    }
 
     const v = validarMovimentoNc(nc.etapa_nc, para, nc);
     if (!v.ok) {
@@ -216,6 +274,7 @@ export function NcBoard({ ncs, mostrarCanceladas, obrasGestor, idsMovivel, ncIni
               etapa={e}
               cards={porEtapa(e)}
               arrastavel={podeEscrever && true}
+              emConferencia={emConferencia}
               onAbrir={(id) => setAberta({ id, alvo: null, foco: null })}
             />
           ))}
@@ -234,6 +293,28 @@ export function NcBoard({ ncs, mostrarCanceladas, obrasGestor, idsMovivel, ncIni
           mover={mover}
           salvar={salvar}
           carregarOcorrencias={ocorrencias}
+          onAtualizar={() => router.refresh()}
+          cancelamento={
+            cancelamento
+              ? {
+                  userId: cancelamento.userId,
+                  pedido: cancelamento.pedidos[abertaNc.id]?.pendente ?? null,
+                  ultimaRecusa: cancelamento.pedidos[abertaNc.id]?.ultimaRecusa ?? null,
+                  outrosDecisores: cancelamento.outrosDecisores[abertaNc.id] ?? null,
+                  candidatasDuplicada: ncs
+                    .filter((n) => n.obra_id === abertaNc.obra_id && n.id !== abertaNc.id && n.etapa_nc !== "cancelada")
+                    .map((n) => ({ id: n.id, numero: n.numero, titulo: n.titulo })),
+                  pedir: cancelamento.pedir,
+                  decidir: cancelamento.decidir,
+                  retirar: cancelamento.retirar,
+                }
+              : undefined
+          }
+          transferir={
+            cancelamento
+              ? { membros: cancelamento.membrosPorObra[abertaNc.obra_id] ?? [], acao: cancelamento.transferir }
+              : undefined
+          }
         />
       )}
     </div>

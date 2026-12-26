@@ -949,8 +949,9 @@ export async function podeMoverNc(tarefaId: string): Promise<boolean> {
 }
 
 /**
- * T-218 f1: encerrar ou cancelar NC — só gestor da obra ou admin.
- * Espelha `pode_gerir_nc` (migration 0115).
+ * T-218 f1: encerrar NC, pedir ou confirmar cancelamento — só gestor da obra ou admin.
+ * Espelha `pode_gerir_nc` (migration 0115). Desde a 0230 o cancelamento pede segunda pessoa:
+ * quem pediu não confirma (regra em `estadoPedidoParaUsuario` e no banco).
  */
 export async function podeGerirNc(obraId: string): Promise<boolean> {
   const supabase = await createServerClient();

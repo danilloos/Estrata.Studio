@@ -31,6 +31,8 @@ confere() { # $1 descrição, $2 esperado, $3 obtido
 mkdir "$TMP/antes" "$TMP/depois"
 for f in "$RAIZ"/db/migrations/*.sql; do
   n="$(basename "$f")"
+  # A 0230 (cancelar por pedido) fica de fora: este teste prova a 0229 sozinha, que ainda cancela direto.
+  case "$n" in 0230_*) continue ;; esac
   cp "$f" "$TMP/depois/$n"
   case "$n" in 0229_*) ;; *) cp "$f" "$TMP/antes/$n" ;; esac
 done

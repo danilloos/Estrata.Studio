@@ -415,8 +415,15 @@ export async function createTarefa(args: {
       const ext = ultima.tarefa_nc as unknown;
       const guardado = (Array.isArray(ext) ? ext[0] : ext) as { ficha_medidas_hash?: string | null } | null;
       if (etapa === "cancelada" && guardado?.ficha_medidas_hash) {
-        const { data: atual } = await supabase.rpc("ficha_medidas_hash", { p_ficha: origem!.id as string });
-        if (atual === guardado.ficha_medidas_hash) return { ok: true, id: nova.id, ignorada: true, anterior: nova };
+        // 0230: o banco compara com a marca certa de cada NC (a nova cobre o cabeçalho da ficha; a de antes da 0230 segue
+        // com a fórmula antiga). Erro na comparação: na dúvida abre outra NC (nada fica sem tratamento).
+        const { data: mudou, error: mudouErr } = await supabase.rpc("nc_ficha_mudou_desde_cancelamento", { p_nc: nova.id });
+        if (!mudouErr && mudou === false) return { ok: true, id: nova.id, ignorada: true, anterior: nova };
+        // Aplicativo novo antes do banco novo: a função ainda não existe, vale a comparação de antes.
+        if (mudouErr && classificarErroBanco(mudouErr) === "funcao_inexistente") {
+          const { data: atual } = await supabase.rpc("ficha_medidas_hash", { p_ficha: origem!.id as string });
+          if (atual === guardado.ficha_medidas_hash) return { ok: true, id: nova.id, ignorada: true, anterior: nova };
+        }
       }
     }
   }

@@ -13,17 +13,27 @@ import {
 } from "@/lib/auth";
 import {
   abrirNcManual,
+  decidirCancelamentoNc,
   getNc,
   listOcorrenciasNc,
+  listPedidosCancelamentoNc,
   moverEtapaNc,
+  pedirCancelamentoNc,
+  retirarCancelamentoNc,
   salvarCamposNc,
+  transferirResponsavelNc,
   type NcCamposPatch,
+  type NcCard,
 } from "@/lib/tarefa/nc/queries";
 import {
   DISPOSICOES_NC,
   ETAPAS_NC,
+  FRASE_LIMITE_PEDIDO_NC,
+  LIMITE_TEXTO_PEDIDO_NC,
   ORIGENS_NC_MANUAIS,
   validarMovimentoNc,
+  validarPedidoCancelamentoNc,
+  type PedidoCancelamentoEntrada,
   type DadosNc,
   type EtapaNc,
 } from "@/lib/tarefa/nc/status";
@@ -94,6 +104,8 @@ const CAMPOS_SCHEMA = z.object({
   acao_corretiva: texto(4000).nullable().optional(),
   evidencia_eficacia: texto(4000).nullable().optional(),
   motivo_cancelamento: texto(2000).nullable().optional(),
+  /** 0230: motivo escrito para voltar a NC de etapa. */
+  motivo_retorno: texto(2000).nullable().optional(),
 });
 
 const MOVER_SCHEMA = z.object({
@@ -152,6 +164,8 @@ export async function moverNcAction(
     migrada: nc.migrada,
     ...patch,
   };
+  // 0230: cancelar não é movimento (pedido + segunda pessoa); o motivo de voltar vem só do que a pessoa escreveu agora.
+  if (!("motivo_retorno" in patch)) dados.motivo_retorno = null;
   const validacao = validarMovimentoNc(entrada.de as EtapaNc, entrada.para as EtapaNc, dados);
   if (!validacao.ok) {
     return { ok: false, error: validacao.error, fieldErrors: { [validacao.campo]: validacao.error } };
@@ -165,6 +179,122 @@ export async function moverNcAction(
     revalidatePath("/minhas-tarefas");
   }
   return r;
+}
+
+const SEM_PERMISSAO_PEDIR = "Só o gestor da obra ou o administrador pedem o cancelamento de uma NC.";
+const NC_TERMINAL = "NC encerrada ou cancelada não muda mais.";
+const PEDIDO_NAO_ACHADO = "Este pedido de cancelamento não está mais esperando conferência. Recarregue o quadro.";
+const PEDIDO_SCHEMA = z.object({
+  categoria: z.string(),
+  motivo: z.string().max(LIMITE_TEXTO_PEDIDO_NC, FRASE_LIMITE_PEDIDO_NC),
+  evidencia: z.string().max(LIMITE_TEXTO_PEDIDO_NC, FRASE_LIMITE_PEDIDO_NC),
+  duplicadaId: z.string(),
+});
+const GUID = z.string().guid();
+
+/** Lê a NC e confere as travas comuns dos quatro comandos (gestor ou admin com escrita; NC ainda viva). */
+async function ncParaGerir(
+  tarefaId: unknown,
+  mensagemSemPermissao: string
+): Promise<{ nc: NcCard } | { erro: { ok: false; error: string } }> {
+  const id = GUID.safeParse(tarefaId);
+  if (!id.success) return { erro: { ok: false, error: "Dados inválidos." } };
+  const nc = await getNc(id.data);
+  if (!nc) return { erro: { ok: false, error: "NC não encontrada ou sem acesso." } };
+  if (!(await podeEscrever(nc.obra_id))) return { erro: { ok: false, error: SO_CONSULTA } };
+  if (!(await podeGerirNc(nc.obra_id))) return { erro: { ok: false, error: mensagemSemPermissao } };
+  if (nc.etapa_nc === "encerrada" || nc.etapa_nc === "cancelada") return { erro: { ok: false, error: NC_TERMINAL } };
+  return { nc };
+}
+
+/**
+ * Pede o cancelamento da NC (0230). A NC não sai da etapa: outra pessoa (gestor da obra ou administrador,
+ * nunca quem pediu) confere e confirma ou recusa. O banco repete todas as travas.
+ */
+export async function pedirCancelamentoNcAction(tarefaId: string, entrada: PedidoCancelamentoEntrada): Promise<NcActionState> {
+  const user = await requireUser();
+  const pedido = PEDIDO_SCHEMA.safeParse(entrada);
+  if (!pedido.success) {
+    const campo = pedido.error.issues[0]?.path[0];
+    const limite = pedido.error.issues[0]?.code === "too_big" && typeof campo === "string";
+    return limite
+      ? { ok: false, error: FRASE_LIMITE_PEDIDO_NC, fieldErrors: { [campo]: FRASE_LIMITE_PEDIDO_NC } }
+      : { ok: false, error: "Dados inválidos." };
+  }
+  const alvo = await ncParaGerir(tarefaId, SEM_PERMISSAO_PEDIR);
+  if ("erro" in alvo) return alvo.erro;
+
+  const v = validarPedidoCancelamentoNc(pedido.data);
+  if (!v.ok) return { ok: false, error: v.error, fieldErrors: { [v.campo]: v.error } };
+
+  const r = await pedirCancelamentoNc({ tarefaId: alvo.nc.id, ...pedido.data, solicitanteId: user.id });
+  if (!r.ok) return r;
+  revalidatePath("/nc");
+  return { ok: true, id: alvo.nc.id };
+}
+
+/** Pedido pendente da NC com este id, ou nada (o pedido pode ter sido decidido ou retirado enquanto a tela estava aberta). */
+async function pedidoPendente(tarefaId: string, pedidoId: unknown) {
+  const mapa = await listPedidosCancelamentoNc([tarefaId]);
+  const p = mapa.get(tarefaId)?.pendente ?? null;
+  return p && p.id === pedidoId ? p : null;
+}
+
+/** Confirma ou recusa o pedido. Quem pediu não confere o próprio pedido; recusar exige dizer por quê. */
+export async function decidirCancelamentoNcAction(
+  tarefaId: string,
+  pedidoId: string,
+  aceitar: boolean,
+  nota?: string
+): Promise<NcActionState> {
+  const user = await requireUser();
+  const alvo = await ncParaGerir(tarefaId, SEM_PERMISSAO_PEDIR);
+  if ("erro" in alvo) return alvo.erro;
+  if (!aceitar && !nota?.trim()) {
+    const error = "Explique por que recusa o pedido.";
+    return { ok: false, error, fieldErrors: { nota: error } };
+  }
+  if (nota && nota.length > LIMITE_TEXTO_PEDIDO_NC) {
+    return { ok: false, error: FRASE_LIMITE_PEDIDO_NC, fieldErrors: { nota: FRASE_LIMITE_PEDIDO_NC } };
+  }
+  const pedido = await pedidoPendente(alvo.nc.id, pedidoId);
+  if (!pedido) return { ok: false, error: PEDIDO_NAO_ACHADO };
+  if (pedido.solicitado_por === user.id) {
+    return { ok: false, error: "Quem pediu o cancelamento não o confirma. Outra pessoa precisa conferir." };
+  }
+  const r = await decidirCancelamentoNc({ pedidoId: pedido.id, aceitar, nota, decisorId: user.id });
+  if (!r.ok) return r;
+  revalidatePath("/nc");
+  revalidatePath("/minhas-tarefas");
+  return { ok: true, id: alvo.nc.id };
+}
+
+/** Quem pediu retira o próprio pedido enquanto ele espera. */
+export async function retirarCancelamentoNcAction(tarefaId: string, pedidoId: string): Promise<NcActionState> {
+  const user = await requireUser();
+  const alvo = await ncParaGerir(tarefaId, SEM_PERMISSAO_PEDIR);
+  if ("erro" in alvo) return alvo.erro;
+  const pedido = await pedidoPendente(alvo.nc.id, pedidoId);
+  if (!pedido) return { ok: false, error: PEDIDO_NAO_ACHADO };
+  if (pedido.solicitado_por !== user.id) return { ok: false, error: "Só quem pediu o cancelamento pode retirar o pedido." };
+  const r = await retirarCancelamentoNc(pedido.id);
+  if (!r.ok) return r;
+  revalidatePath("/nc");
+  return { ok: true, id: alvo.nc.id };
+}
+
+/** Passa a NC para outra pessoa da obra (gestor ou administrador). O prazo e o resto da NC não mudam. */
+export async function transferirResponsavelNcAction(tarefaId: string, novoUserId: string): Promise<NcActionState> {
+  const user = await requireUser();
+  const novo = GUID.safeParse(novoUserId);
+  if (!novo.success) return { ok: false, error: "Escolha a pessoa que assume a NC." };
+  const alvo = await ncParaGerir(tarefaId, "Só o gestor da obra ou o administrador passam a NC para outra pessoa.");
+  if ("erro" in alvo) return alvo.erro;
+  const r = await transferirResponsavelNc({ tarefaId: alvo.nc.id, novoUserId: novo.data, porUserId: user.id });
+  if (!r.ok) return r;
+  revalidatePath("/nc");
+  revalidatePath("/minhas-tarefas");
+  return { ok: true, id: alvo.nc.id };
 }
 
 /** Ocorrências da NC (DECISÃO-82): só de NC que a RLS mostra a quem pede. */

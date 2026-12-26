@@ -1,9 +1,26 @@
 import Link from "next/link";
 import { exigirVerRelatorios, getActiveObraContext, podeGerirNc, podeMoverNc, requireUser } from "@/lib/auth";
-import { contarNcsCanceladas, listNcs } from "@/lib/tarefa/nc/queries";
+import {
+  contarNcsCanceladas,
+  contarOutrosDecisoresNc,
+  listFichasReprovadasSemNc,
+  listNcs,
+  listPedidosCancelamentoNc,
+} from "@/lib/tarefa/nc/queries";
+import { listMembrosObra } from "@/lib/tarefa/queries";
 import { NcBoard } from "./NcBoard";
 import { NcFormPanel } from "./NcFormPanel";
-import { abrirNcAction, moverNcAction, ocorrenciasNcAction, salvarNcAction } from "./actions";
+import { FichasSemNc } from "./FichasSemNc";
+import {
+  abrirNcAction,
+  decidirCancelamentoNcAction,
+  moverNcAction,
+  ocorrenciasNcAction,
+  pedirCancelamentoNcAction,
+  retirarCancelamentoNcAction,
+  salvarNcAction,
+  transferirResponsavelNcAction,
+} from "./actions";
 
 /**
  * /nc (T-218 f1) — quadro de não conformidades por etapa.
@@ -11,7 +28,8 @@ import { abrirNcAction, moverNcAction, ocorrenciasNcAction, salvarNcAction } fro
  * Escopo e filtro por searchParams (links server-side, sem JS):
  *   ?obra=todas       → todas as obras que o usuário enxerga (D28)
  *   ?canceladas=1     → mostra a coluna Cancelada (D27)
- *   ?nc=<id>          → abre o painel da NC (destino do card em /minhas-tarefas)
+ *   ?nc=<id>          → abre o painel da NC (e-mail, card em /minhas-tarefas, NC duplicada); procura em todas as obras
+ *                       e nas canceladas, porque a NC do link pode não ser da obra ativa
  * Todo membro da obra vê todas as NCs (D29); a RLS limita o resto.
  */
 export default async function NcPage(props: {
@@ -20,9 +38,9 @@ export default async function NcPage(props: {
   // P-04: o quadro de NC é "Ver relatórios" — fiscal da usina e apontador voltam para /home.
   await exigirVerRelatorios();
   const sp = await props.searchParams;
-  const todasObras = sp?.obra === "todas";
-  const canceladas = sp?.canceladas === "1";
   const ncInicialId = typeof sp?.nc === "string" ? sp.nc : null;
+  const todasObras = sp?.obra === "todas" || ncInicialId !== null;
+  const canceladas = sp?.canceladas === "1" || ncInicialId !== null;
 
   const [user, { obraId }] = await Promise.all([requireUser(), getActiveObraContext()]);
   const escopo = todasObras ? null : obraId;
@@ -47,6 +65,30 @@ export default async function NcPage(props: {
       )
     )
   ).filter((id): id is string => id !== null);
+
+  // 0230: pedidos de cancelamento (leitura que tolera banco sem a tabela), quantos outros podem conferir cada pedido
+  // esperando, a quem a NC pode ser passada e as fichas reprovadas sem NC em aberto (só gestor e administrador).
+  const pedidosMapa = await listPedidosCancelamentoNc(ncs.map((n) => n.id));
+  const pedidos = Object.fromEntries(pedidosMapa);
+  const idsComPedido = ncs.filter((n) => pedidosMapa.get(n.id)?.pendente && obrasGestor.includes(n.obra_id)).map((n) => n.id);
+  const outrosDecisores = Object.fromEntries(
+    await Promise.all(idsComPedido.map(async (id) => [id, await contarOutrosDecisoresNc(id)] as const))
+  );
+  const membrosPorObra = Object.fromEntries(
+    await Promise.all(
+      obrasGestor.map(async (o) => [
+        o,
+        (await listMembrosObra(o))
+          .filter((m) => m.ve_relatorios && m.role !== "leitor")
+          .map((m) => ({ user_id: m.user_id, nome: m.nome })),
+      ] as const)
+    )
+  );
+  const semNc =
+    obrasGestor.length === 0
+      ? { fichas: [], erro: false, limitado: false }
+      : await listFichasReprovadasSemNc({ obraId: escopo });
+  const fichasSemNc = semNc.fichas.filter((f) => obrasGestor.includes(f.obraId));
 
   const linkCls = (ativo: boolean) =>
     `inline-flex min-h-11 items-center lg:min-h-0 px-3 py-1.5 rounded-full text-app-label font-semibold border transition-colors ${
@@ -93,7 +135,19 @@ export default async function NcPage(props: {
         mover={moverNcAction}
         salvar={salvarNcAction}
         ocorrencias={ocorrenciasNcAction}
+        cancelamento={{
+          userId: user.id,
+          pedidos,
+          outrosDecisores,
+          membrosPorObra,
+          pedir: pedirCancelamentoNcAction,
+          decidir: decidirCancelamentoNcAction,
+          retirar: retirarCancelamentoNcAction,
+          transferir: transferirResponsavelNcAction,
+        }}
       />
+
+      <FichasSemNc fichas={fichasSemNc} mostrarObra={todasObras} erro={semNc.erro} limitado={semNc.limitado} />
     </div>
   );
 }
