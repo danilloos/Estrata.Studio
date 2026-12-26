@@ -33,7 +33,7 @@ const MSG_CRIAR: MensagensErroBanco = {
 const MSG_LIGAR: MensagensErroBanco = {
   rls: "Você não tem permissão para ligar este cilindro a esta ficha.",
   checagem:
-    "Este cilindro não pode ir para esta ficha. A ficha precisa ser FE07 ou FE08, da mesma obra, aberta, e os cilindros dela são da mesma moldagem e da mesma idade.",
+    "Este cilindro não pode ir para esta ficha. A ficha precisa ser de rompimento de concreto, da mesma obra e aberta, e os cilindros dela são da mesma moldagem e da mesma idade.",
   duplicado: "Esta posição da ficha já tem um cilindro.",
   sessao: "Entre de novo no sistema para ligar.",
   padrao: "Não foi possível ligar o cilindro à ficha. Tente de novo.",
