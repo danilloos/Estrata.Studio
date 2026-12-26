@@ -5,7 +5,7 @@ import { Modal } from "@/components/ui/Modal";
 import { avisarSeSessaoExpirada } from "@/lib/session-timeout";
 import { inputClsData } from "@/components/ui/inputCls";
 import { FUSO_PADRAO, formatDate, formatTimestamp } from "@/lib/domain/format";
-import type { NcCard } from "@/lib/tarefa/nc/queries";
+import type { NcCard, VoltaNc } from "@/lib/tarefa/nc/queries";
 import type { OcorrenciaNc, OcorrenciasResultado } from "@/lib/tarefa/nc/ocorrencias";
 import {
   DISPOSICAO_NC_LABEL,
@@ -91,6 +91,28 @@ export interface NcPanelProps {
   transferir?: { membros: { user_id: string; nome: string }[]; acao: (tarefaId: string, novoUserId: string) => Promise<NcActionState> };
   /** Recarrega os dados sem fechar o painel (pedido de cancelamento e troca de responsável). */
   onAtualizar?: () => void;
+  /** Voltas de etapa da NC, com o motivo de cada uma (0230). */
+  voltas?: VoltaNc[];
+}
+
+function Voltas({ itens }: { itens: VoltaNc[] }) {
+  if (itens.length === 0) return null;
+  return (
+    <section className="space-y-2" data-testid="nc-voltas">
+      <h3 className={labelCls}>Voltas de etapa ({itens.length})</h3>
+      <ul className="space-y-2 text-app-body text-forest-ink">
+        {itens.map((v) => (
+          <li key={v.id} className="border border-data rounded p-2">
+            <p className="text-app-label text-lichen">
+              {ETAPA_NC_LABEL[v.de_etapa]} → {ETAPA_NC_LABEL[v.para_etapa]}
+              {v.feito_por_nome ? ` · ${v.feito_por_nome}` : ""} · {formatTimestamp(v.feito_em, FUSO_PADRAO)}
+            </p>
+            <p className="whitespace-pre-wrap">{v.motivo}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }
 
 function Ocorrencias({ itens }: { itens: OcorrenciaNc[] }) {
@@ -131,6 +153,7 @@ export function NcPanel({
   cancelamento,
   transferir,
   onAtualizar,
+  voltas = [],
 }: NcPanelProps) {
   const [ocorrencias, setOcorrencias] = useState<OcorrenciaNc[]>([]);
   const [erroOcorrencias, setErroOcorrencias] = useState(false);
@@ -212,6 +235,8 @@ export function NcPanel({
   };
 
   const atualizar = onAtualizar ?? (() => undefined);
+  // Com pedido esperando, a seção sobe para o alto (quem confere vê o pedido primeiro); senão fica no fim.
+  const secaoCancelamento = cancelamento && <NcCancelamento nc={nc} podeGerir={podeGerir} onFeito={atualizar} {...cancelamento} />;
 
   const campoErro = (k: string) =>
     erros[k] ? <p className="mt-1 text-app-label text-status-block-text">{erros[k]}</p> : null;
@@ -292,6 +317,10 @@ export function NcPanel({
           <Ocorrencias itens={ocorrencias} />
         )}
 
+        <Voltas itens={voltas} />
+
+        {pedidoEsperando && secaoCancelamento}
+
         <fieldset disabled={!editavel || pendente} className="space-y-4">
           <div>
             <label htmlFor="nc-disposicao" className={labelCls}>Disposição</label>
@@ -356,14 +385,7 @@ export function NcPanel({
           </div>
         )}
 
-        {cancelamento && (
-          <NcCancelamento
-            nc={nc}
-            podeGerir={podeGerir}
-            onFeito={atualizar}
-            {...cancelamento}
-          />
-        )}
+        {!pedidoEsperando && secaoCancelamento}
 
         {terminal && (
           <p className="text-app-label text-lichen" data-testid="nc-terminal">

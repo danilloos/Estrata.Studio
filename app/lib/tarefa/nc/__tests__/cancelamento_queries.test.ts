@@ -55,6 +55,7 @@ import {
   contarOutrosDecisoresNc,
   decidirCancelamentoNc,
   listPedidosCancelamentoNc,
+  listVoltasNc,
   pedirCancelamentoNc,
   retirarCancelamentoNc,
 } from "../queries";
@@ -190,5 +191,22 @@ describe("listPedidosCancelamentoNc", () => {
     h.userTabelas = { nc_cancelamento_pedido: { data: null, error: { code: "42P01", message: "relation does not exist" } } };
     const m = await listPedidosCancelamentoNc(["nc1"]);
     expect(m.size).toBe(0);
+  });
+});
+
+describe("listVoltasNc", () => {
+  it("agrupa por NC, mais antiga primeiro, com o nome de quem voltou", async () => {
+    h.tabelas.tarefa_nc_retorno = [
+      { id: "r2", tarefa_id: "nc1", de_etapa: "acao_corretiva", para_etapa: "analise_causa", motivo: "Causa errada.", feito_por: "g2", feito_em: "2026-12-26T11:00:00Z" },
+      { id: "r1", tarefa_id: "nc1", de_etapa: "disposicao", para_etapa: "aberta", motivo: "Faltou dado.", feito_por: "g1", feito_em: "2026-12-25T11:00:00Z" },
+    ];
+    const m = await listVoltasNc(["nc1", "nc2"]);
+    expect(m.get("nc1")?.map((v) => v.id)).toEqual(["r1", "r2"]);
+    expect(m.get("nc1")?.[0]).toMatchObject({ de_etapa: "disposicao", para_etapa: "aberta", motivo: "Faltou dado.", feito_por_nome: "Gestor Um" });
+    expect(m.has("nc2")).toBe(false);
+  });
+  it("banco sem a tabela (erro) devolve mapa vazio e não derruba o quadro", async () => {
+    h.userTabelas = { tarefa_nc_retorno: { data: null, error: { code: "42P01", message: "relation does not exist" } } };
+    expect((await listVoltasNc(["nc1"])).size).toBe(0);
   });
 });

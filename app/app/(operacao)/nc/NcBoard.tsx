@@ -17,7 +17,7 @@ import {
 } from "@dnd-kit/core";
 import { usePodeEscrever } from "@/lib/hooks/usePodeEscrever";
 import { formatDate, hojeLocal } from "@/lib/domain/format";
-import type { NcCard } from "@/lib/tarefa/nc/queries";
+import type { NcCard, VoltaNc } from "@/lib/tarefa/nc/queries";
 import type { OcorrenciasResultado } from "@/lib/tarefa/nc/ocorrencias";
 import {
   ETAPAS_NC_ATIVAS,
@@ -177,6 +177,8 @@ export interface NcBoardProps {
   salvar: (tarefaId: string, campos: Campos) => Promise<NcActionState>;
   /** Ocorrências da NC no painel (DECISÃO-82). */
   ocorrencias?: (tarefaId: string) => Promise<OcorrenciasResultado>;
+  /** 0230: voltas de etapa por NC, com o motivo de cada uma. */
+  voltas?: Record<string, VoltaNc[]>;
   /** 0230: cancelamento com segunda pessoa e troca de responsável. Sem isto o quadro funciona como antes, sem cancelar. */
   cancelamento?: {
     userId: string;
@@ -195,7 +197,7 @@ export interface NcBoardProps {
 
 type NcCancelamentoAcoes = Pick<NcCancelamentoProps, "pedir" | "decidir" | "retirar">;
 
-export function NcBoard({ ncs, mostrarCanceladas, obrasGestor, idsMovivel, ncInicialId, mover, salvar, ocorrencias, cancelamento }: NcBoardProps) {
+export function NcBoard({ ncs, mostrarCanceladas, obrasGestor, idsMovivel, ncInicialId, mover, salvar, ocorrencias, voltas, cancelamento }: NcBoardProps) {
   const router = useRouter();
   const podeEscrever = usePodeEscrever();
   const [erro, setErro] = useState<string | null>(null);
@@ -293,6 +295,7 @@ export function NcBoard({ ncs, mostrarCanceladas, obrasGestor, idsMovivel, ncIni
           mover={mover}
           salvar={salvar}
           carregarOcorrencias={ocorrencias}
+          voltas={voltas?.[abertaNc.id]}
           onAtualizar={() => router.refresh()}
           cancelamento={
             cancelamento

@@ -135,3 +135,46 @@ describe("NcPanel — 0230: voltar de etapa, cancelamento e responsável", () =>
     expect(screen.queryByTestId("nc-input-novo-responsavel")).toBeNull();
   });
 });
+
+describe("NcPanel — pedido no alto e voltas de etapa", () => {
+  const cancelamento = {
+    userId: "u1", pedido: null, ultimaRecusa: null, outrosDecisores: 1, candidatasDuplicada: [],
+    pedir: vi.fn(), decidir: vi.fn(), retirar: vi.fn(),
+  };
+  const PEDIDO = {
+    id: "p1", tarefa_id: NC.id, categoria: "erro_digitacao" as const, motivo: "m", evidencia: "e", nc_duplicada_id: null,
+    nc_duplicada_numero: null, solicitado_por: "u9", solicitado_por_nome: "Ana", solicitado_em: "2026-12-26T13:00:00Z",
+    decisao: "pendente" as const, decidido_por_nome: null, decidido_em: null, nota_decisao: null,
+  };
+  const gestor = { ...base, nc: { ...NC, etapa_nc: "analise_causa" as const }, podeMover: true, podeGerir: true };
+  const precede = (a: HTMLElement, b: HTMLElement) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+  it("com pedido esperando, a seção do cancelamento vem antes dos campos, uma só vez", () => {
+    render(<NcPanel {...gestor} cancelamento={{ ...cancelamento, pedido: PEDIDO }} />);
+    expect(screen.getAllByTestId("nc-cancelamento")).toHaveLength(1);
+    expect(precede(screen.getByTestId("nc-cancelamento"), screen.getByTestId("nc-input-disposicao"))).toBe(true);
+  });
+
+  it("sem pedido esperando, a seção fica no fim, depois dos campos", () => {
+    render(<NcPanel {...gestor} cancelamento={cancelamento} />);
+    expect(screen.getAllByTestId("nc-cancelamento")).toHaveLength(1);
+    expect(precede(screen.getByTestId("nc-input-disposicao"), screen.getByTestId("nc-cancelamento"))).toBe(true);
+  });
+
+  const volta = { id: "r1", tarefa_id: NC.id, de_etapa: "acao_corretiva" as const, para_etapa: "analise_causa" as const, motivo: "Causa errada.", feito_por_nome: "Gestor Um", feito_em: "2026-12-10T02:30:00Z" };
+
+  it("mostra as voltas de etapa com rótulos, motivo, quem e quando em Brasília, mesmo em NC cancelada", () => {
+    render(<NcPanel {...base} nc={{ ...NC, etapa_nc: "cancelada" }} voltas={[volta]} />);
+    const t = screen.getByTestId("nc-voltas");
+    expect(t).toHaveTextContent("Voltas de etapa (1)");
+    expect(t).toHaveTextContent("Causa errada.");
+    expect(t).toHaveTextContent("Gestor Um");
+    expect(t).toHaveTextContent("09/12/2026");
+    expect(t).toHaveTextContent("23:30");
+  });
+
+  it("sem voltas, a lista não aparece", () => {
+    render(<NcPanel {...base} voltas={[]} />);
+    expect(screen.queryByTestId("nc-voltas")).toBeNull();
+  });
+});
