@@ -96,6 +96,15 @@ describe("pedirCancelamentoNcAction (0230)", () => {
     expect(pedirCancelamentoNc).toHaveBeenCalledWith({ tarefaId: ID, ...PEDIDO_OK, solicitanteId: "user-1" });
     expect(revalidatePath).toHaveBeenCalledWith("/nc");
   });
+  it("texto acima de 2000 caracteres: frase do campo, nada vai ao banco", async () => {
+    const r = await pedirCancelamentoNcAction(ID, { ...PEDIDO_OK, motivo: "a".repeat(2001) });
+    expect(r).toMatchObject({ ok: false, fieldErrors: { motivo: expect.stringMatching(/2000/) } });
+    expect(await pedirCancelamentoNcAction(ID, { ...PEDIDO_OK, evidencia: "a".repeat(2001) })).toMatchObject({
+      ok: false,
+      fieldErrors: { evidencia: expect.stringMatching(/2000/) },
+    });
+    expect(pedirCancelamentoNc).not.toHaveBeenCalled();
+  });
   it("sem categoria, motivo ou evidência: frase do campo, nada vai ao banco", async () => {
     expect(await pedirCancelamentoNcAction(ID, { ...PEDIDO_OK, motivo: " " })).toMatchObject({ ok: false, fieldErrors: { motivo: expect.any(String) } });
     expect(await pedirCancelamentoNcAction(ID, { ...PEDIDO_OK, categoria: "x" })).toMatchObject({ ok: false, fieldErrors: { categoria: expect.any(String) } });
@@ -135,6 +144,13 @@ describe("decidirCancelamentoNcAction (0230)", () => {
     expect(decidirCancelamentoNc).not.toHaveBeenCalled();
     expect(await decidirCancelamentoNcAction(ID, PEDIDO, false, "A prova não confere.")).toEqual({ ok: true, id: ID });
     expect(decidirCancelamentoNc.mock.calls[0][0]).toMatchObject({ aceitar: false, nota: "A prova não confere." });
+  });
+  it("nota acima de 2000 caracteres: frase do campo, nada vai ao banco", async () => {
+    expect(await decidirCancelamentoNcAction(ID, PEDIDO, true, "a".repeat(2001))).toMatchObject({
+      ok: false,
+      fieldErrors: { nota: expect.stringMatching(/2000/) },
+    });
+    expect(decidirCancelamentoNc).not.toHaveBeenCalled();
   });
   it("pedido que não é o pendente desta NC é recusado", async () => {
     expect(await decidirCancelamentoNcAction(ID, OUTRO, true)).toMatchObject({ ok: false });

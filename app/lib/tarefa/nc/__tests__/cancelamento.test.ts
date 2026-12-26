@@ -38,8 +38,23 @@ describe("estadoPedidoParaUsuario (0230)", () => {
 });
 
 describe("mensagemErroCancelamentoNc (0230)", () => {
-  it("rls: nunca a frase genérica de tarefa", () => {
-    expect(mensagemErroCancelamentoNc({ code: "42501", message: "x" }, "Falha.")).toMatch(/não pode/i);
+  it("42501 ao pedir: sem permissão nesta obra", () => {
+    expect(mensagemErroCancelamentoNc({ code: "42501", message: "x" }, "Falha.", "pedir")).toBe(
+      "Você não tem permissão para pedir o cancelamento de NC nesta obra."
+    );
+  });
+  it("42501 ao decidir: sem permissão nesta obra ou quem pediu não confirma", () => {
+    const m = mensagemErroCancelamentoNc({ code: "42501", message: "x" }, "Falha.", "decidir");
+    expect(m).toMatch(/sem permissão nesta obra/i);
+    expect(m).toMatch(/quem pediu o cancelamento não o confirma/i);
+  });
+  it("42501 ao retirar: só quem pediu retira", () => {
+    expect(mensagemErroCancelamentoNc({ code: "42501", message: "x" }, "Falha.", "retirar")).toMatch(/só quem pediu/i);
+  });
+  it("nenhuma frase de permissão cita RLS", () => {
+    for (const c of ["pedir", "decidir", "retirar"] as const) {
+      expect(mensagemErroCancelamentoNc({ code: "42501", message: "x" }, "Falha.", c)).not.toMatch(/rls|row-level/i);
+    }
   });
   it("duplicado: já existe pedido", () => {
     expect(mensagemErroCancelamentoNc({ code: "23505", message: "x" }, "Falha.")).toMatch(/já existe um pedido/i);
@@ -48,6 +63,17 @@ describe("mensagemErroCancelamentoNc (0230)", () => {
     expect(mensagemErroCancelamentoNc({ code: "23514", message: "Informe o motivo do cancelamento." }, "Falha.")).toBe(
       "Informe o motivo do cancelamento."
     );
+  });
+  it("checagem que não veio da função do pedido (CHECK de tabela): frase fixa, nunca o texto do Postgres", () => {
+    const m = mensagemErroCancelamentoNc(
+      { code: "23514", message: 'new row for relation "nc_cancelamento_pedido" violates check constraint "nc_pedido_motivo_len"' },
+      "Falha."
+    );
+    expect(m).not.toMatch(/relation|constraint|nc_pedido/i);
+    expect(m).toMatch(/limite|revise/i);
+  });
+  it("checagem sem texto: frase fixa", () => {
+    expect(mensagemErroCancelamentoNc({ code: "23514", message: "" }, "Falha.")).not.toBe("");
   });
   it("função ausente: banco ainda não recebeu a atualização", () => {
     expect(mensagemErroCancelamentoNc({ code: "42883", message: "x" }, "Falha.")).toMatch(/banco ainda não recebeu/i);

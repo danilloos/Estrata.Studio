@@ -101,6 +101,34 @@ describe("NcPanel — 0230: voltar de etapa, cancelamento e responsável", () =>
     await waitFor(() => expect(onAtualizar).toHaveBeenCalled());
   });
 
+  it("B6: troca que falhou mantém a pessoa escolhida e mostra o erro; não recarrega", async () => {
+    const transferir = { membros: [{ user_id: "e1", nome: "Eva" }], acao: vi.fn().mockResolvedValue({ ok: false, error: "Sem permissão." }) };
+    const onAtualizar = vi.fn();
+    render(<NcPanel {...gestor} transferir={transferir} onAtualizar={onAtualizar} />);
+    fireEvent.change(screen.getByTestId("nc-input-novo-responsavel"), { target: { value: "e1" } });
+    fireEvent.click(screen.getByTestId("nc-btn-transferir"));
+    expect(await screen.findByTestId("nc-painel-erro")).toHaveTextContent("Sem permissão.");
+    expect(screen.getByTestId("nc-input-novo-responsavel")).toHaveValue("e1");
+    expect(onAtualizar).not.toHaveBeenCalled();
+  });
+
+  const naVerificacao: NcCard = { ...NC, etapa_nc: "verificacao_eficacia" };
+  const PEDIDO_PENDENTE = {
+    id: "p1", tarefa_id: NC.id, categoria: "erro_digitacao" as const, motivo: "m", evidencia: "e", nc_duplicada_id: null,
+    nc_duplicada_numero: null, solicitado_por: "u9", solicitado_por_nome: "Ana", solicitado_em: "2026-12-26T13:00:00Z",
+    decisao: "pendente" as const, decidido_por_nome: null, decidido_em: null, nota_decisao: null,
+  };
+  it("B1: sem pedido de cancelamento esperando, Encerrar NC aparece liberado", () => {
+    render(<NcPanel {...gestor} nc={naVerificacao} cancelamento={cancelamento} />);
+    expect(screen.getByTestId("nc-btn-avancar")).toBeEnabled();
+    expect(screen.queryByTestId("nc-encerrar-bloqueado")).toBeNull();
+  });
+  it("B1: com pedido de cancelamento esperando, Encerrar NC fica desabilitado e o texto diz por quê", () => {
+    render(<NcPanel {...gestor} nc={naVerificacao} cancelamento={{ ...cancelamento, pedido: PEDIDO_PENDENTE }} />);
+    expect(screen.getByTestId("nc-btn-avancar")).toBeDisabled();
+    expect(screen.getByTestId("nc-encerrar-bloqueado")).toHaveTextContent(/pedido de cancelamento/i);
+  });
+
   it("quem não gerencia NC não vê a troca de responsável", () => {
     const transferir = { membros: [{ user_id: "e1", nome: "Eva" }], acao: vi.fn() };
     render(<NcPanel {...gestor} podeGerir={false} transferir={transferir} />);

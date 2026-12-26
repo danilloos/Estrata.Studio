@@ -28,7 +28,8 @@ import {
  * Escopo e filtro por searchParams (links server-side, sem JS):
  *   ?obra=todas       → todas as obras que o usuário enxerga (D28)
  *   ?canceladas=1     → mostra a coluna Cancelada (D27)
- *   ?nc=<id>          → abre o painel da NC (destino do card em /minhas-tarefas)
+ *   ?nc=<id>          → abre o painel da NC (e-mail, card em /minhas-tarefas, NC duplicada); procura em todas as obras
+ *                       e nas canceladas, porque a NC do link pode não ser da obra ativa
  * Todo membro da obra vê todas as NCs (D29); a RLS limita o resto.
  */
 export default async function NcPage(props: {
@@ -37,9 +38,9 @@ export default async function NcPage(props: {
   // P-04: o quadro de NC é "Ver relatórios" — fiscal da usina e apontador voltam para /home.
   await exigirVerRelatorios();
   const sp = await props.searchParams;
-  const todasObras = sp?.obra === "todas";
-  const canceladas = sp?.canceladas === "1";
   const ncInicialId = typeof sp?.nc === "string" ? sp.nc : null;
+  const todasObras = sp?.obra === "todas" || ncInicialId !== null;
+  const canceladas = sp?.canceladas === "1" || ncInicialId !== null;
 
   const [user, { obraId }] = await Promise.all([requireUser(), getActiveObraContext()]);
   const escopo = todasObras ? null : obraId;
@@ -83,10 +84,11 @@ export default async function NcPage(props: {
       ] as const)
     )
   );
-  const fichasSemNc =
+  const semNc =
     obrasGestor.length === 0
-      ? []
-      : (await listFichasReprovadasSemNc({ obraId: escopo })).filter((f) => obrasGestor.includes(f.obraId));
+      ? { fichas: [], erro: false, limitado: false }
+      : await listFichasReprovadasSemNc({ obraId: escopo });
+  const fichasSemNc = semNc.fichas.filter((f) => obrasGestor.includes(f.obraId));
 
   const linkCls = (ativo: boolean) =>
     `inline-flex min-h-11 items-center lg:min-h-0 px-3 py-1.5 rounded-full text-app-label font-semibold border transition-colors ${
@@ -145,7 +147,7 @@ export default async function NcPage(props: {
         }}
       />
 
-      <FichasSemNc fichas={fichasSemNc} mostrarObra={todasObras} />
+      <FichasSemNc fichas={fichasSemNc} mostrarObra={todasObras} erro={semNc.erro} limitado={semNc.limitado} />
     </div>
   );
 }

@@ -171,6 +171,15 @@ describe("validarPedidoCancelamentoNc (0230)", () => {
     expect(validarPedidoCancelamentoNc({ ...ok, motivo: "  " })).toMatchObject({ ok: false, campo: "motivo" });
     expect(validarPedidoCancelamentoNc({ ...ok, evidencia: "" })).toMatchObject({ ok: false, campo: "evidencia" });
   });
+  it("motivo e evidência passam de 2000 caracteres: recusados com a frase do limite (o banco tem o mesmo teto)", () => {
+    expect(validarPedidoCancelamentoNc({ ...ok, motivo: "a".repeat(2000) })).toEqual({ ok: true });
+    expect(validarPedidoCancelamentoNc({ ...ok, motivo: "a".repeat(2001) })).toMatchObject({
+      ok: false,
+      campo: "motivo",
+      error: expect.stringMatching(/2000/),
+    });
+    expect(validarPedidoCancelamentoNc({ ...ok, evidencia: "a".repeat(2001) })).toMatchObject({ ok: false, campo: "evidencia" });
+  });
   it("duplicada exige dizer qual NC; as outras categorias não aceitam NC", () => {
     expect(validarPedidoCancelamentoNc({ ...ok, categoria: "duplicada" })).toMatchObject({ ok: false, campo: "duplicadaId" });
     expect(validarPedidoCancelamentoNc({ ...ok, categoria: "duplicada", duplicadaId: "b3b6d1a0-0000-4000-8000-000000000001" })).toEqual({ ok: true });

@@ -49,6 +49,16 @@ describe("NcCancelamento — fazer o pedido", () => {
     fireEvent.change(screen.getByTestId("nc-input-categoria"), { target: { value: "duplicada" } });
     expect(screen.getByTestId("nc-input-duplicada")).toBeInTheDocument();
   });
+  it("motivo, evidência e nota da recusa têm teto de 2000 caracteres (o mesmo do banco)", () => {
+    const { unmount } = render(<NcCancelamento {...props()} />);
+    fireEvent.click(screen.getByTestId("nc-btn-pedir-cancelamento"));
+    expect(screen.getByTestId("nc-input-cancel-motivo")).toHaveAttribute("maxlength", "2000");
+    expect(screen.getByTestId("nc-input-cancel-evidencia")).toHaveAttribute("maxlength", "2000");
+    unmount();
+    render(<NcCancelamento {...props({ pedido: PEDIDO })} />);
+    fireEvent.click(screen.getByTestId("nc-btn-recusar-pedido"));
+    expect(screen.getByTestId("nc-input-nota-recusa")).toHaveAttribute("maxlength", "2000");
+  });
   it("lista fechada: as quatro categorias do dono, e só elas", () => {
     render(<NcCancelamento {...props()} />);
     fireEvent.click(screen.getByTestId("nc-btn-pedir-cancelamento"));

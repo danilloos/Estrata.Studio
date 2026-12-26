@@ -30205,7 +30205,7 @@ select 'C1387_nc229_so_gestor_cancela_e_fins_ficam',
              and (select etapa_nc from public.tarefa where id = '00000000-0000-0000-0000-000a22901001') = 'encerrada' then 'PASS' else 'FAIL' end,
        (select string_agg(k || '=' || v, ' · ' order by k) from _tp where k in ('nc229_resp_cancela', 'nc229_enc_cancela'));
 
--- C1388–C1399 (migration 0230) — NC: cancelar exige segunda pessoa, responsável e prazo da NC automática, voltar etapa com motivo,
+-- C1388–C1402 (migration 0230) — NC: cancelar exige segunda pessoa, responsável e prazo da NC automática, voltar etapa com motivo,
 -- marca dos valores medidos com o cabeçalho. Cada caso lê o resultado por SQLSTATE (não aborta o script se a função não existir).
 -- Atores (cliente A, obra A1): admin a0100 · gestor a0401 · responsável/operador a0402 · operador a0404 · leitor a0503 · fiscal a0501.
 -- Novos: gestor mais antigo 2301 · gestor mais novo 2302 · gestor inativo 2303 · administrador sem vínculo 2304 · gestor só da obra O2 2305 ·
@@ -30305,6 +30305,15 @@ begin
   update public.tarefa_nc set evidencia_eficacia = 'prova 230' where tarefa_id = p;
 end $f$;
 grant execute on function pg_temp.nc230_roda(text, text), pg_temp.nc230_le(text, text), pg_temp.nc230_ate(uuid, text) to authenticated;
+-- A conferência de quem decide e de quem responde pela NC lê o serviço de login (`neon_auth`, criado acima com um substituto mínimo):
+-- conta sem linha ali não entra. Dá conta com senha a todo usuário que ainda não tem; chamada de novo depois de criar usuário.
+create function pg_temp.nc230_entra() returns void language plpgsql as $f$
+begin
+  insert into neon_auth."user" (id, banned) select u.id, false from public.app_user u on conflict (id) do nothing;
+  insert into neon_auth.account ("userId", password)
+    select u.id, 'hash-falso' from public.app_user u where not exists (select 1 from neon_auth.account a where a."userId" = u.id);
+end $f$;
+select pg_temp.nc230_entra();
 
 -- C1388 — pedir cancelamento: só gestor da obra e administrador; operador, leitor, fiscal da usina, laboratório, gestor de outra obra e
 -- administrador de outro cliente recebem 42501 e nada fica gravado.
@@ -30486,12 +30495,14 @@ begin
   insert into public.app_user (id, tenant_id, nome, email, is_tenant_admin, criado_em)
   values ('00000000-0000-0000-0000-0000000a2331', '00000000-0000-0000-0000-0000000a23c3', 'Admin C novo', 'c2331@pavicycle.test', true, '2023-01-01'),
          ('00000000-0000-0000-0000-0000000a2330', '00000000-0000-0000-0000-0000000a23c3', 'Admin C antigo', 'c2330@pavicycle.test', true, '2022-01-01');
+  perform pg_temp.nc230_entra();
   perform pg_temp.nc229_nova('00000000-0000-0000-0000-000a23006011', '00000000-0000-0000-0000-000000a23c00', '00000000-0000-0000-0000-0000000a23c3', f || '21', null);
   select user_id into v_admin_antigo from public.tarefa_atribuicao where tarefa_id = '00000000-0000-0000-0000-000a23006011';
   insert into public.app_user (id, tenant_id, nome, email, is_tenant_admin, criado_em)
   values ('00000000-0000-0000-0000-0000000a2332', '00000000-0000-0000-0000-0000000a23c3', 'Gestor C', 'c2332@pavicycle.test', false, '2024-01-01');
   insert into public.projeto_membership (user_id, projeto_id, role, criado_em)
   values ('00000000-0000-0000-0000-0000000a2332', '00000000-0000-0000-0000-0000000a23c0', 'gestor', '2024-01-01');
+  perform pg_temp.nc230_entra();
   perform pg_temp.nc229_nova('00000000-0000-0000-0000-000a23006012', '00000000-0000-0000-0000-000000a23c00', '00000000-0000-0000-0000-0000000a23c3', f || '22', null);
   select user_id into v_gestor_c from public.tarefa_atribuicao where tarefa_id = '00000000-0000-0000-0000-000a23006012';
   -- NC manual e NC com origem que não é ficha.
@@ -30661,6 +30672,7 @@ begin
   select etapa_nc into v_etapa from public.tarefa where id = '00000000-0000-0000-0000-000a23010001';
   insert into public.app_user (id, tenant_id, nome, email, is_tenant_admin)
   values (d2::uuid, '00000000-0000-0000-0000-0000000a23d4', 'Gestor D2 230', 'd2321@pavicycle.test', false);
+  perform pg_temp.nc230_entra();
   insert into public.projeto_membership (user_id, projeto_id, role, criado_em)
   values (d2::uuid, '00000000-0000-0000-0000-0000000a23d0', 'gestor', '2022-01-01');
   v_um := pg_temp.nc230_le(d1, $q$select public.nc_outros_decisores('00000000-0000-0000-0000-000a23010001')::text$q$);
@@ -30689,6 +30701,134 @@ begin
     case when v_dec = 'retirado' and v_por is null and v_nota like 'Fechado pelo sistema%'
               and v_le = 'admin=1 fiscal=0 gestor=1 gestor_outra_obra=0 laboratorio=0 outro_cliente=0' then 'PASS' else 'FAIL' end,
     format('depois_de_excluir=%s por=%s nota=%s leitura=[%s]', v_dec, v_por, v_nota, v_le));
+end $$;
+
+-- C1400 (revisão da 0230, M1) — "duplicada": aceitar o pedido relê a NC apontada; se ela já foi cancelada (ou excluída), a decisão é recusada
+-- (23514), o pedido segue em conferência e a NC segue aberta. Recusar continua possível; apontando NC aberta, aceitar cancela.
+do $$
+declare v_pa text; v_pb text; v_cb text; v_aceita_cancelada text; v_etapa_a text; v_dec_a text;
+        v_pc text; v_aceita_excluida text; v_etapa_c text; v_recusa text; v_pe text; v_aceita_aberta text; v_etapa_e text;
+        a text := '00000000-0000-0000-0000-0000000000a1'; o text := '00000000-0000-0000-0000-00000000a100'; adm text := '00000000-0000-0000-0000-0000000a0100';
+        g1 text := '00000000-0000-0000-0000-0000000a0401'; g2 text := '00000000-0000-0000-0000-0000000a2301';
+begin
+  perform pg_temp.nc229_nova('00000000-0000-0000-0000-000a23020001', o, a, 'origem-230-m1a', adm);
+  perform pg_temp.nc229_nova('00000000-0000-0000-0000-000a23020002', o, a, 'origem-230-m1b', adm);
+  v_pa := pg_temp.nc230_le(g1, $q$select public.nc_cancelamento_pedir('00000000-0000-0000-0000-000a23020001', 'duplicada', 'Repete a outra.', 'Mesma ficha.', '00000000-0000-0000-0000-000a23020002')::text$q$);
+  v_pb := pg_temp.nc230_le(g1, $q$select public.nc_cancelamento_pedir('00000000-0000-0000-0000-000a23020002', 'erro_digitacao', 'Erro.', 'Folha.')::text$q$);
+  v_cb := pg_temp.nc230_le(g2, format($q$select public.nc_cancelamento_decidir(%L, true)$q$, v_pb));
+  v_aceita_cancelada := pg_temp.nc230_le(adm, format($q$select public.nc_cancelamento_decidir(%L, true)$q$, v_pa));
+  select etapa_nc into v_etapa_a from public.tarefa where id = '00000000-0000-0000-0000-000a23020001';
+  select decisao into v_dec_a from public.nc_cancelamento_pedido where id = v_pa::uuid;
+  perform pg_temp.nc229_nova('00000000-0000-0000-0000-000a23020003', o, a, 'origem-230-m1c', adm);
+  perform pg_temp.nc229_nova('00000000-0000-0000-0000-000a23020004', o, a, 'origem-230-m1d', adm);
+  v_pc := pg_temp.nc230_le(g1, $q$select public.nc_cancelamento_pedir('00000000-0000-0000-0000-000a23020003', 'duplicada', 'Repete a outra.', 'Mesma ficha.', '00000000-0000-0000-0000-000a23020004')::text$q$);
+  update public.tarefa set excluido_em = now() where id = '00000000-0000-0000-0000-000a23020004';
+  v_aceita_excluida := pg_temp.nc230_le(adm, format($q$select public.nc_cancelamento_decidir(%L, true)$q$, v_pc));
+  select etapa_nc into v_etapa_c from public.tarefa where id = '00000000-0000-0000-0000-000a23020003';
+  v_recusa := pg_temp.nc230_le(adm, format($q$select public.nc_cancelamento_decidir(%L, false, 'A outra NC não existe mais.')$q$, v_pc));
+  perform pg_temp.nc229_nova('00000000-0000-0000-0000-000a23020005', o, a, 'origem-230-m1e', adm);
+  perform pg_temp.nc229_nova('00000000-0000-0000-0000-000a23020006', o, a, 'origem-230-m1f', adm);
+  v_pe := pg_temp.nc230_le(g1, $q$select public.nc_cancelamento_pedir('00000000-0000-0000-0000-000a23020005', 'duplicada', 'Repete a outra.', 'Mesma ficha.', '00000000-0000-0000-0000-000a23020006')::text$q$);
+  v_aceita_aberta := pg_temp.nc230_le(adm, format($q$select public.nc_cancelamento_decidir(%L, true)$q$, v_pe));
+  select etapa_nc into v_etapa_e from public.tarefa where id = '00000000-0000-0000-0000-000a23020005';
+  insert into _test_results values ('C1400_nc230_duplicada_rele_a_outra_nc_ao_aceitar',
+    case when v_cb = 'aceito' and v_aceita_cancelada = 'ERRO:23514' and v_etapa_a = 'aberta' and v_dec_a = 'pendente'
+              and v_aceita_excluida = 'ERRO:23514' and v_etapa_c = 'aberta' and v_recusa = 'recusado'
+              and v_aceita_aberta = 'aceito' and v_etapa_e = 'cancelada' then 'PASS' else 'FAIL' end,
+    format('b_cancelada=%s aceitar_a_com_b_cancelada=%s etapa_a=%s pedido_a=%s | b_excluida: aceitar=%s etapa=%s recusar=%s | b_aberta: aceitar=%s etapa=%s',
+           v_cb, v_aceita_cancelada, v_etapa_a, v_dec_a, v_aceita_excluida, v_etapa_c, v_recusa, v_aceita_aberta, v_etapa_e));
+end $$;
+
+-- C1401 (revisão da 0230, B5) — apagar o usuário que pediu, decidiu ou voltou a etapa não é barrado pelos gatilhos de só acréscimo:
+-- a coluna de pessoa vira nula (chave estrangeira) e mais nada muda; o pedido em conferência segue em conferência. Fora disso a trava segue:
+-- zerar a pessoa à mão, trocar a pessoa e decidir com quem pediu (ou sem ninguém) continuam recusados.
+do $$
+declare v_del1 text; v_ped1 record; v_del2 text; v_ped2 record; v_etapa2 text; v_del3 text; v_feito uuid; v_n3 int;
+        v_zera text; v_troca text; v_decide_igual text; v_decide_vazio text; v_altera_nota text; v_apaga_pedido text;
+        a text := '00000000-0000-0000-0000-0000000000a1'; o text := '00000000-0000-0000-0000-00000000a100'; adm text := '00000000-0000-0000-0000-0000000a0100';
+        g1 text := '00000000-0000-0000-0000-0000000a0401'; x1 text := '00000000-0000-0000-0000-0000000a2341';
+        x2 text := '00000000-0000-0000-0000-0000000a2342'; x3 text := '00000000-0000-0000-0000-0000000a2343';
+        v_p1 text; v_p2 text; v_p4 text;
+begin
+  insert into public.app_user (id, tenant_id, nome, email, is_tenant_admin, criado_em)
+  values (x1::uuid, a::uuid, 'Efêmero 1', 'x2341@pavicycle.test', false, '2022-02-01'),
+         (x2::uuid, a::uuid, 'Efêmero 2', 'x2342@pavicycle.test', false, '2022-02-01'),
+         (x3::uuid, a::uuid, 'Efêmero 3', 'x2343@pavicycle.test', false, '2022-02-01');
+  insert into public.projeto_membership (user_id, projeto_id, role, criado_em)
+  values (x1::uuid, '00000000-0000-0000-0000-000000000a10', 'gestor', '2022-02-01'),
+         (x2::uuid, '00000000-0000-0000-0000-000000000a10', 'gestor', '2022-02-01'),
+         (x3::uuid, '00000000-0000-0000-0000-000000000a10', 'gestor', '2022-02-01');
+  perform pg_temp.nc230_entra();
+  -- 1) quem pediu é apagado com o pedido em conferência.
+  perform pg_temp.nc229_nova('00000000-0000-0000-0000-000a23021001', o, a, 'origem-230-b5a', adm);
+  v_p1 := pg_temp.nc230_le(x1, $q$select public.nc_cancelamento_pedir('00000000-0000-0000-0000-000a23021001', 'erro_digitacao', 'Erro.', 'Folha.')::text$q$);
+  v_del1 := pg_temp.nc230_roda(null, format($q$delete from public.app_user where id = %L$q$, x1));
+  select decisao, solicitado_por into v_ped1 from public.nc_cancelamento_pedido where id = v_p1::uuid;
+  -- 2) quem decidiu é apagado depois de aceitar.
+  perform pg_temp.nc229_nova('00000000-0000-0000-0000-000a23021002', o, a, 'origem-230-b5b', adm);
+  v_p2 := pg_temp.nc230_le(g1, $q$select public.nc_cancelamento_pedir('00000000-0000-0000-0000-000a23021002', 'erro_digitacao', 'Erro.', 'Folha.')::text$q$);
+  perform pg_temp.nc230_le(x2, format($q$select public.nc_cancelamento_decidir(%L, true)$q$, v_p2));
+  select etapa_nc into v_etapa2 from public.tarefa where id = '00000000-0000-0000-0000-000a23021002';
+  v_del2 := pg_temp.nc230_roda(null, format($q$delete from public.app_user where id = %L$q$, x2));
+  select decisao, decidido_por, decidido_em is not null as com_data into v_ped2 from public.nc_cancelamento_pedido where id = v_p2::uuid;
+  -- 3) quem voltou a NC de etapa é apagado.
+  perform pg_temp.nc229_nova('00000000-0000-0000-0000-000a23021003', o, a, 'origem-230-b5c', adm);
+  perform pg_temp.nc230_ate('00000000-0000-0000-0000-000a23021003', 'analise_causa');
+  perform pg_temp.nc230_roda(x3, $q$update public.tarefa_nc set motivo_retorno = 'Voltei por engano.' where tarefa_id = '00000000-0000-0000-0000-000a23021003'; update public.tarefa set etapa_nc = 'disposicao' where id = '00000000-0000-0000-0000-000a23021003'$q$);
+  v_del3 := pg_temp.nc230_roda(null, format($q$delete from public.app_user where id = %L$q$, x3));
+  select feito_por, count(*) over () into v_feito, v_n3 from public.tarefa_nc_retorno where tarefa_id = '00000000-0000-0000-0000-000a23021003';
+  -- 4) a trava segue: pedido em conferência (NC nova) e pedido decidido (o do item 2).
+  perform pg_temp.nc229_nova('00000000-0000-0000-0000-000a23021004', o, a, 'origem-230-b5d', adm);
+  v_p4 := pg_temp.nc230_le(g1, $q$select public.nc_cancelamento_pedir('00000000-0000-0000-0000-000a23021004', 'erro_digitacao', 'Erro.', 'Folha.')::text$q$);
+  v_zera := pg_temp.nc230_roda(null, format($q$update public.nc_cancelamento_pedido set solicitado_por = null where id = %L$q$, v_p4));
+  v_troca := pg_temp.nc230_roda(null, format($q$update public.nc_cancelamento_pedido set solicitado_por = %L where id = %L$q$, adm, v_p4));
+  v_decide_igual := pg_temp.nc230_roda(null, format($q$update public.nc_cancelamento_pedido set decisao = 'aceito', decidido_por = solicitado_por, decidido_em = now() where id = %L$q$, v_p4));
+  v_decide_vazio := pg_temp.nc230_roda(null, format($q$update public.nc_cancelamento_pedido set decisao = 'aceito', decidido_por = null, decidido_em = now() where id = %L$q$, v_p4));
+  v_altera_nota := pg_temp.nc230_roda(null, format($q$update public.nc_cancelamento_pedido set nota_decisao = 'x' where id = %L$q$, v_p2));
+  v_apaga_pedido := pg_temp.nc230_roda(null, format($q$delete from public.nc_cancelamento_pedido where id = %L$q$, v_p2));
+  insert into _test_results values ('C1401_nc230_apagar_usuario_nao_trava_e_a_trava_segue',
+    case when v_del1 = 'ok' and v_ped1.decisao = 'pendente' and v_ped1.solicitado_por is null
+              and v_etapa2 = 'cancelada' and v_del2 = 'ok' and v_ped2.decisao = 'aceito' and v_ped2.decidido_por is null and v_ped2.com_data
+              and v_del3 = 'ok' and v_n3 = 1 and v_feito is null
+              and v_zera = '23514' and v_troca = '23514' and v_decide_igual <> 'ok' and v_decide_vazio <> 'ok'
+              and v_altera_nota = '23514' and v_apaga_pedido = '23514' then 'PASS' else 'FAIL' end,
+    format('apagar_quem_pediu=%s pedido=%s/%s | apagar_quem_decidiu=%s (etapa %s) pedido=%s/%s | apagar_quem_voltou=%s feito_por=%s n=%s | zerar_a_mao=%s trocar=%s decidir_igual=%s decidir_vazio=%s alterar_nota=%s apagar_pedido=%s',
+           v_del1, v_ped1.decisao, v_ped1.solicitado_por, v_del2, v_etapa2, v_ped2.decisao, v_ped2.decidido_por, v_del3, v_feito, v_n3,
+           v_zera, v_troca, v_decide_igual, v_decide_vazio, v_altera_nota, v_apaga_pedido));
+end $$;
+
+-- C1402 (revisão da 0230, B7) — quem não consegue entrar (bloqueado, ou convite pendente: conta sem senha e sem sessão) não conta como
+-- quem confere o cancelamento nem como responsável da NC automática; com o serviço de login ausente, vale o comportamento anterior.
+do $$
+declare nc constant text := '00000000-0000-0000-0000-000a23022001';
+        v0 int; v_ban int; v_pendente int; v_fora int; v_depois int;
+        r0 uuid; r_ban uuid; r_pend uuid; r_fora uuid; r_reprovou_ban uuid;
+        a text := '00000000-0000-0000-0000-0000000000a1'; o text := '00000000-0000-0000-0000-00000000a100'; adm text := '00000000-0000-0000-0000-0000000a0100';
+        g1 text := '00000000-0000-0000-0000-0000000a0401'; antigo text := '00000000-0000-0000-0000-0000000a2301'; novo text := '00000000-0000-0000-0000-0000000a2302';
+        f text := '00000000-0000-0000-0000-000a23000f';
+begin
+  perform pg_temp.nc229_nova(nc, o, a, 'origem-230-b7', adm);
+  v0 := pg_temp.nc230_le(g1, format($q$select public.nc_outros_decisores(%L)$q$, nc))::int;
+  r0 := public.nc_responsavel_automatico(a::uuid, o::uuid, '00000000-0000-0000-0000-0000000a0404'::uuid);
+  update neon_auth."user" set banned = true where id = antigo::uuid;
+  v_ban := pg_temp.nc230_le(g1, format($q$select public.nc_outros_decisores(%L)$q$, nc))::int;
+  r_ban := public.nc_responsavel_automatico(a::uuid, o::uuid, '00000000-0000-0000-0000-0000000a0404'::uuid);
+  r_reprovou_ban := public.nc_responsavel_automatico(a::uuid, o::uuid, antigo::uuid);
+  update neon_auth.account set password = null where "userId" = novo::uuid;
+  v_pendente := pg_temp.nc230_le(g1, format($q$select public.nc_outros_decisores(%L)$q$, nc))::int;
+  r_pend := public.nc_responsavel_automatico(a::uuid, o::uuid, '00000000-0000-0000-0000-0000000a0404'::uuid);
+  alter schema neon_auth rename to neon_auth_fora;
+  v_fora := pg_temp.nc230_le(g1, format($q$select public.nc_outros_decisores(%L)$q$, nc))::int;
+  r_fora := public.nc_responsavel_automatico(a::uuid, o::uuid, '00000000-0000-0000-0000-0000000a0404'::uuid);
+  alter schema neon_auth_fora rename to neon_auth;
+  v_depois := pg_temp.nc230_le(g1, format($q$select public.nc_outros_decisores(%L)$q$, nc))::int;
+  insert into _test_results values ('C1402_nc230_quem_nao_entra_nao_confere_nem_responde',
+    case when r0 = antigo::uuid and v_ban = v0 - 1 and r_ban is distinct from antigo::uuid and r_ban is not null
+              and r_reprovou_ban is distinct from antigo::uuid
+              and v_pendente = v0 - 2 and r_pend not in (antigo::uuid, novo::uuid) and r_pend is not null
+              and v_fora = v0 and r_fora = antigo::uuid and v_depois = v_pendente then 'PASS' else 'FAIL' end,
+    format('decisores: todos=%s bloqueado=%s +convite_pendente=%s sem_servico_de_login=%s volta=%s | responsavel: todos=%s bloqueado=%s reprovou_bloqueado=%s convite_pendente=%s sem_servico=%s',
+           v0, v_ban, v_pendente, v_fora, v_depois, r0, r_ban, r_reprovou_ban, r_pend, r_fora));
 end $$;
 
 -- ----------------------------------------------------------------------------

@@ -20,4 +20,18 @@ describe("FichasSemNc (0230)", () => {
     const { container } = render(<FichasSemNc fichas={[]} mostrarObra={false} />);
     expect(container).toBeEmptyDOMElement();
   });
+  it("B3a: a data é a da criação da ficha, escrita como tal (não finge ser a da reprovação)", () => {
+    render(<FichasSemNc fichas={[F]} mostrarObra={false} />);
+    const bloco = screen.getByTestId("nc-fichas-sem-nc");
+    expect(bloco).toHaveTextContent("criada em 01/12/2026");
+    expect(bloco).not.toHaveTextContent(/reprovada em/i);
+  });
+  it("B3b: falha na leitura diz que não deu para carregar, em vez de sumir", () => {
+    render(<FichasSemNc fichas={[]} mostrarObra={false} erro />);
+    expect(screen.getByRole("alert")).toHaveTextContent(/não foi possível carregar as fichas reprovadas/i);
+  });
+  it("B3b: lista cortada pelo limite avisa que há mais", () => {
+    render(<FichasSemNc fichas={[F]} mostrarObra={false} limitado />);
+    expect(screen.getByTestId("nc-fichas-sem-nc")).toHaveTextContent(/mais recentes/i);
+  });
 });

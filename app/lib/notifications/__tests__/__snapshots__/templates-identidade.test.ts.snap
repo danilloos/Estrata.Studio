@@ -280,12 +280,123 @@ exports[`e-mail nc-aberta > retrato do HTML 1`] = `
 </td></tr>
 <tr><td style="padding:28px 28px 12px">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px"><tr><td style="padding:4px 12px;border:1px solid #B3352E;border-radius:22px;background-color:#ffffff;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;font-weight:600;line-height:1.3;color:#8E2A24"><span aria-hidden="true">✕</span> Não conformidade aberta</td></tr></table><h1 style="margin:0 0 16px;font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:500;color:#001f1f">NC-2026-0007 — Ficha reprovada</h1>
-<p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">Uma não conformidade foi aberta automaticamente e precisa da sua atenção como gestor da obra.</p><p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">Teor de ligante fora da faixa.</p><p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">Cadastre as datas de tratamento, os responsáveis e o plano de ação na tarefa.</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:6px 0 16px;border-top:1px solid #e0dcd3"><tr><td valign="top" style="padding:8px 12px 8px 0;border-bottom:1px solid #e0dcd3;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#5c7070">Número</td><td valign="top" style="padding:8px 0;border-bottom:1px solid #e0dcd3;font-family:'IBM Plex Mono',Menlo,Consolas,'Courier New',monospace;font-size:13px;line-height:1.5;color:#001f1f">NC-2026-0007</td></tr></table><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 14px"><tr><td align="center" bgcolor="#001f1f" style="border-radius:29px;background-color:#001f1f"><a href="http://localhost:3000/minhas-tarefas?tarefa=t-9" style="display:inline-block;padding:14px 28px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#f7f6f2;text-decoration:none;border-radius:29px">Abrir não conformidade</a></td></tr></table>
-            <p style="margin:0 0 16px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Se o botão não abrir, copie este endereço no navegador:<br/><span style="font-family:'IBM Plex Mono',Menlo,Consolas,'Courier New',monospace;word-break:break-all">http://localhost:3000/minhas-tarefas?tarefa=t-9</span></p>
+<p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">Uma não conformidade foi aberta automaticamente e precisa da sua atenção como gestor da obra.</p><p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">Teor de ligante fora da faixa.</p><p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">Cadastre as datas de tratamento, os responsáveis e o plano de ação na tarefa.</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:6px 0 16px;border-top:1px solid #e0dcd3"><tr><td valign="top" style="padding:8px 12px 8px 0;border-bottom:1px solid #e0dcd3;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#5c7070">Número</td><td valign="top" style="padding:8px 0;border-bottom:1px solid #e0dcd3;font-family:'IBM Plex Mono',Menlo,Consolas,'Courier New',monospace;font-size:13px;line-height:1.5;color:#001f1f">NC-2026-0007</td></tr></table><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 14px"><tr><td align="center" bgcolor="#001f1f" style="border-radius:29px;background-color:#001f1f"><a href="http://localhost:3000/nc?nc=t-9" style="display:inline-block;padding:14px 28px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#f7f6f2;text-decoration:none;border-radius:29px">Abrir não conformidade</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Se o botão não abrir, copie este endereço no navegador:<br/><span style="font-family:'IBM Plex Mono',Menlo,Consolas,'Courier New',monospace;word-break:break-all">http://localhost:3000/nc?nc=t-9</span></p>
 </td></tr>
 <!--rodape-->
 <tr><td style="padding:16px 28px 22px;border-top:1px solid #e0dcd3">
 <p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Você recebeu este aviso porque acompanha as não conformidades desta obra como gestor ou administrador.</p>
+<p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Estrata.Studio by vdc.studio</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail nc-decisao-cancelamento > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>NC-2026-0007 — Ficha reprovada</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f7f6f2;color:#001f1f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#f7f6f2;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">NC-2026-0007: Bruno Lima recusou o seu pedido de cancelamento.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f7f6f2" style="width:100%;background-color:#f7f6f2">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #e0dcd3;border-radius:14px">
+<tr><td bgcolor="#f7f6f2" style="padding:20px 28px;background-color:#f7f6f2;border-bottom:2px solid #001f1f;border-radius:14px 14px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Estrata.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#001f1f">
+</td></tr>
+<tr><td style="padding:28px 28px 12px">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px"><tr><td style="padding:4px 12px;border:1px solid #D7A84A;border-radius:22px;background-color:#ffffff;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;font-weight:600;line-height:1.3;color:#8d5c11"><span aria-hidden="true">▲</span> Pedido recusado</td></tr></table><h1 style="margin:0 0 16px;font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:500;color:#001f1f">NC-2026-0007 — Ficha reprovada</h1>
+<p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f"><strong>Bruno Lima</strong> recusou o seu pedido. A não conformidade continua aberta e o prazo não parou.</p><p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">A outra NC não é igual.</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:6px 0 16px;border-top:1px solid #e0dcd3"><tr><td valign="top" style="padding:8px 12px 8px 0;border-bottom:1px solid #e0dcd3;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#5c7070">Número</td><td valign="top" style="padding:8px 0;border-bottom:1px solid #e0dcd3;font-family:'IBM Plex Mono',Menlo,Consolas,'Courier New',monospace;font-size:13px;line-height:1.5;color:#001f1f">NC-2026-0007</td></tr></table><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 14px"><tr><td align="center" bgcolor="#001f1f" style="border-radius:29px;background-color:#001f1f"><a href="http://localhost:3000/nc?nc=t-9" style="display:inline-block;padding:14px 28px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#f7f6f2;text-decoration:none;border-radius:29px">Abrir não conformidade</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Se o botão não abrir, copie este endereço no navegador:<br/><span style="font-family:'IBM Plex Mono',Menlo,Consolas,'Courier New',monospace;word-break:break-all">http://localhost:3000/nc?nc=t-9</span></p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #e0dcd3">
+<p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Você recebeu este aviso porque pediu o cancelamento desta não conformidade.</p>
+<p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Estrata.Studio by vdc.studio</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail nc-pedido-cancelamento > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>NC-2026-0007 — Ficha reprovada</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f7f6f2;color:#001f1f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#f7f6f2;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">NC-2026-0007: Bruno Lima pediu o cancelamento. Outra pessoa precisa conferir.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f7f6f2" style="width:100%;background-color:#f7f6f2">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #e0dcd3;border-radius:14px">
+<tr><td bgcolor="#f7f6f2" style="padding:20px 28px;background-color:#f7f6f2;border-bottom:2px solid #001f1f;border-radius:14px 14px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Estrata.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#001f1f">
+</td></tr>
+<tr><td style="padding:28px 28px 12px">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px"><tr><td style="padding:4px 12px;border:1px solid #D7A84A;border-radius:22px;background-color:#ffffff;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;font-weight:600;line-height:1.3;color:#8d5c11"><span aria-hidden="true">▲</span> Cancelamento em conferência</td></tr></table><h1 style="margin:0 0 16px;font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:500;color:#001f1f">NC-2026-0007 — Ficha reprovada</h1>
+<p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f"><strong>Bruno Lima</strong> pediu o cancelamento desta não conformidade. Categoria: <strong>Duplicada</strong>.</p><p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">A não conformidade só é cancelada se outra pessoa confirmar. Confira o motivo e a evidência na tarefa.</p><p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">O prazo da não conformidade continua correndo enquanto o pedido espera.</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:6px 0 16px;border-top:1px solid #e0dcd3"><tr><td valign="top" style="padding:8px 12px 8px 0;border-bottom:1px solid #e0dcd3;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#5c7070">Número</td><td valign="top" style="padding:8px 0;border-bottom:1px solid #e0dcd3;font-family:'IBM Plex Mono',Menlo,Consolas,'Courier New',monospace;font-size:13px;line-height:1.5;color:#001f1f">NC-2026-0007</td></tr></table><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 14px"><tr><td align="center" bgcolor="#001f1f" style="border-radius:29px;background-color:#001f1f"><a href="http://localhost:3000/nc?nc=t-9" style="display:inline-block;padding:14px 28px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#f7f6f2;text-decoration:none;border-radius:29px">Conferir pedido</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Se o botão não abrir, copie este endereço no navegador:<br/><span style="font-family:'IBM Plex Mono',Menlo,Consolas,'Courier New',monospace;word-break:break-all">http://localhost:3000/nc?nc=t-9</span></p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #e0dcd3">
+<p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Você recebeu este aviso porque pode conferir cancelamentos de não conformidade desta obra como gestor ou administrador.</p>
+<p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Estrata.Studio by vdc.studio</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail nc-responsavel-transferido > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>NC-2026-0007 — Ficha reprovada</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f7f6f2;color:#001f1f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#f7f6f2;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">NC-2026-0007: Bruno Lima passou a não conformidade para você.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f7f6f2" style="width:100%;background-color:#f7f6f2">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #e0dcd3;border-radius:14px">
+<tr><td bgcolor="#f7f6f2" style="padding:20px 28px;background-color:#f7f6f2;border-bottom:2px solid #001f1f;border-radius:14px 14px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Estrata.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#001f1f">
+</td></tr>
+<tr><td style="padding:28px 28px 12px">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px"><tr><td style="padding:4px 12px;border:1px solid #D7A84A;border-radius:22px;background-color:#ffffff;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;font-weight:600;line-height:1.3;color:#8d5c11"><span aria-hidden="true">▲</span> Você é o responsável</td></tr></table><h1 style="margin:0 0 16px;font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:500;color:#001f1f">NC-2026-0007 — Ficha reprovada</h1>
+<p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f"><strong>Bruno Lima</strong> passou esta não conformidade para você.</p><p style="margin:0 0 14px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#001f1f">Cadastre as datas de tratamento e o plano de ação, e leve a não conformidade até o encerramento.</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:6px 0 16px;border-top:1px solid #e0dcd3"><tr><td valign="top" style="padding:8px 12px 8px 0;border-bottom:1px solid #e0dcd3;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#5c7070">Número</td><td valign="top" style="padding:8px 0;border-bottom:1px solid #e0dcd3;font-family:'IBM Plex Mono',Menlo,Consolas,'Courier New',monospace;font-size:13px;line-height:1.5;color:#001f1f">NC-2026-0007</td></tr></table><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 14px"><tr><td align="center" bgcolor="#001f1f" style="border-radius:29px;background-color:#001f1f"><a href="http://localhost:3000/nc?nc=t-9" style="display:inline-block;padding:14px 28px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#f7f6f2;text-decoration:none;border-radius:29px">Abrir não conformidade</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Se o botão não abrir, copie este endereço no navegador:<br/><span style="font-family:'IBM Plex Mono',Menlo,Consolas,'Courier New',monospace;word-break:break-all">http://localhost:3000/nc?nc=t-9</span></p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #e0dcd3">
+<p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Você recebeu este aviso porque passou a ser o responsável por esta não conformidade.</p>
 <p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Não responda a este e-mail: este endereço não recebe respostas.</p>
 <p style="margin:0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c7070">Estrata.Studio by vdc.studio</p>
 </td></tr>

@@ -28,6 +28,8 @@ import {
 import {
   DISPOSICOES_NC,
   ETAPAS_NC,
+  FRASE_LIMITE_PEDIDO_NC,
+  LIMITE_TEXTO_PEDIDO_NC,
   ORIGENS_NC_MANUAIS,
   validarMovimentoNc,
   validarPedidoCancelamentoNc,
@@ -184,8 +186,8 @@ const NC_TERMINAL = "NC encerrada ou cancelada não muda mais.";
 const PEDIDO_NAO_ACHADO = "Este pedido de cancelamento não está mais esperando conferência. Recarregue o quadro.";
 const PEDIDO_SCHEMA = z.object({
   categoria: z.string(),
-  motivo: z.string(),
-  evidencia: z.string(),
+  motivo: z.string().max(LIMITE_TEXTO_PEDIDO_NC, FRASE_LIMITE_PEDIDO_NC),
+  evidencia: z.string().max(LIMITE_TEXTO_PEDIDO_NC, FRASE_LIMITE_PEDIDO_NC),
   duplicadaId: z.string(),
 });
 const GUID = z.string().guid();
@@ -212,7 +214,13 @@ async function ncParaGerir(
 export async function pedirCancelamentoNcAction(tarefaId: string, entrada: PedidoCancelamentoEntrada): Promise<NcActionState> {
   const user = await requireUser();
   const pedido = PEDIDO_SCHEMA.safeParse(entrada);
-  if (!pedido.success) return { ok: false, error: "Dados inválidos." };
+  if (!pedido.success) {
+    const campo = pedido.error.issues[0]?.path[0];
+    const limite = pedido.error.issues[0]?.code === "too_big" && typeof campo === "string";
+    return limite
+      ? { ok: false, error: FRASE_LIMITE_PEDIDO_NC, fieldErrors: { [campo]: FRASE_LIMITE_PEDIDO_NC } }
+      : { ok: false, error: "Dados inválidos." };
+  }
   const alvo = await ncParaGerir(tarefaId, SEM_PERMISSAO_PEDIR);
   if ("erro" in alvo) return alvo.erro;
 
@@ -245,6 +253,9 @@ export async function decidirCancelamentoNcAction(
   if (!aceitar && !nota?.trim()) {
     const error = "Explique por que recusa o pedido.";
     return { ok: false, error, fieldErrors: { nota: error } };
+  }
+  if (nota && nota.length > LIMITE_TEXTO_PEDIDO_NC) {
+    return { ok: false, error: FRASE_LIMITE_PEDIDO_NC, fieldErrors: { nota: FRASE_LIMITE_PEDIDO_NC } };
   }
   const pedido = await pedidoPendente(alvo.nc.id, pedidoId);
   if (!pedido) return { ok: false, error: PEDIDO_NAO_ACHADO };

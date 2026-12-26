@@ -28,7 +28,7 @@ export default async function AdminClienteDetalhePage(
           tenant={tenant}
           isOwnTenant={tenant.id === ctx.tenantId}
           prazoNcAutomaticaDias={prazoNc}
-          podeEditarPrazoNc={ctx.isTenantAdmin}
+          podeEditarPrazoNc={ctx.isTenantAdmin && tenant.id === ctx.tenantId}
         />
       </div>
     </div>

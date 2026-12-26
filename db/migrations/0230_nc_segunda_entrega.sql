@@ -99,7 +99,9 @@ create table public.nc_cancelamento_pedido (
     constraint nc_pedido_nota_check check (char_length(nota_decisao) <= 2000),
     constraint nc_pedido_decisao_coerente_check check (
       (decisao = 'pendente' and decidido_em is null and decidido_por is null)
-      or (decisao in ('aceito', 'recusado') and decidido_em is not null and decidido_por is not null and decidido_por <> solicitado_por)
+      -- decidido_por pode virar nulo depois, quando o usuário é apagado (chave estrangeira, on delete set null); na hora de decidir o
+      -- gatilho `nc_pedido_antes_update` exige decidido_por preenchido e diferente de quem pediu.
+      or (decisao in ('aceito', 'recusado') and decidido_em is not null and decidido_por <> solicitado_por)
       or (decisao = 'retirado' and decidido_em is not null)
     )
 );
@@ -136,6 +138,19 @@ create function public.nc_pedido_antes_update() returns trigger
     set search_path to ''
     as $$
 begin
+  -- Única mudança aceita em pedido já gravado, decidido ou não: a chave estrangeira zera a pessoa apagada (solicitado_por ou decidido_por)
+  -- e nada mais muda. Só vale vindo do gatilho da chave estrangeira (profundidade ≥ 2); à mão, zerar a pessoa segue recusado.
+  if pg_trigger_depth() >= 2
+     and ((new.solicitado_por is null and old.solicitado_por is not null) or (new.decidido_por is null and old.decidido_por is not null))
+     and (new.solicitado_por is null or new.solicitado_por is not distinct from old.solicitado_por)
+     and (new.decidido_por is null or new.decidido_por is not distinct from old.decidido_por)
+     and (new.id, new.tenant_id, new.obra_id, new.tarefa_id, new.categoria, new.motivo, new.evidencia, new.nc_duplicada_id, new.solicitado_em,
+          new.decisao, new.decidido_em, new.nota_decisao)
+         is not distinct from
+         (old.id, old.tenant_id, old.obra_id, old.tarefa_id, old.categoria, old.motivo, old.evidencia, old.nc_duplicada_id, old.solicitado_em,
+          old.decisao, old.decidido_em, old.nota_decisao) then
+    return new;
+  end if;
   if old.decisao <> 'pendente' then
     raise exception 'Pedido de cancelamento já decidido não se altera.' using errcode = '23514';
   end if;
@@ -146,6 +161,10 @@ begin
      or new.solicitado_em is distinct from old.solicitado_em then
     raise exception 'Os dados do pedido de cancelamento não se alteram.' using errcode = '23514';
   end if;
+  -- Decidir (aceitar ou recusar) exige quem decide gravado e diferente de quem pediu: vale para qualquer caminho, inclusive a conexão do dono.
+  if new.decisao in ('aceito', 'recusado') and (new.decidido_por is null or new.decidido_por is not distinct from old.solicitado_por) then
+    raise exception 'Quem pediu o cancelamento não o confirma: outra pessoa precisa conferir.' using errcode = '23514';
+  end if;
   return new;
 end $$;
 create function public.nc_so_acrescenta() returns trigger
@@ -155,6 +174,15 @@ create function public.nc_so_acrescenta() returns trigger
 begin
   if tg_op = 'DELETE' and pg_trigger_depth() >= 2 then
     return old;
+  end if;
+  -- Usuário apagado: a chave estrangeira zera `feito_por` (e só ele); à mão segue recusado.
+  if tg_op = 'UPDATE' then
+    if pg_trigger_depth() >= 2 and new.feito_por is null and old.feito_por is not null
+       and (new.id, new.tenant_id, new.obra_id, new.tarefa_id, new.de_etapa, new.para_etapa, new.motivo, new.feito_em)
+           is not distinct from
+           (old.id, old.tenant_id, old.obra_id, old.tarefa_id, old.de_etapa, old.para_etapa, old.motivo, old.feito_em) then
+      return new;
+    end if;
   end if;
   raise exception 'Histórico de NC só se acrescenta: não se altera nem se apaga.' using errcode = '23514';
 end $$;
@@ -263,8 +291,29 @@ begin
                   where f.id = p_origem::uuid and f.tenant_id = p_tenant and f.obra_id = p_obra);
 end $$;
 
+-- Quem consegue entrar no sistema: o mesmo critério de `exigir_outro_administrador_que_entra` (0195, por `administrador_pode_entrar`, 0194):
+-- conta de login existe, não está bloqueada e já tem acesso (senha ou sessão); convite pendente e conta bloqueada não contam.
+-- Diferença de propósito: com o esquema de login ausente ou ilegível, a 0195 recusa (55000); aqui a pessoa conta (comportamento de antes),
+-- para a falta do serviço de login nunca impedir o nascimento de uma NC nem esconder quem confere o cancelamento.
+create function public.nc_pessoa_pode_entrar(p_id uuid) returns boolean
+    language plpgsql stable security definer
+    set search_path to 'public'
+    as $$
+begin
+  if to_regclass('neon_auth."user"') is null or to_regclass('neon_auth.account') is null or to_regclass('neon_auth.session') is null then
+    return true;
+  end if;
+  begin
+    return public.administrador_pode_entrar(p_id);
+  exception when undefined_table or undefined_column or insufficient_privilege then
+    return true;
+  end;
+end $$;
+revoke all on function public.nc_pessoa_pode_entrar(uuid) from public, anon, authenticated;
+
 -- Responsável da NC automática: quem reprovou, se é gestor da obra; senão o gestor mais antigo da concessão da obra
 -- (vínculo mais antigo, empate por id do usuário); senão o administrador mais antigo do cliente; senão ninguém.
+-- Só entram pessoas ativas que conseguem entrar (`nc_pessoa_pode_entrar`).
 create function public.nc_responsavel_automatico(p_tenant uuid, p_obra uuid, p_quem_reprovou uuid) returns uuid
     language sql stable security definer
     set search_path to ''
@@ -274,16 +323,19 @@ create function public.nc_responsavel_automatico(p_tenant uuid, p_obra uuid, p_q
        from public.obra o
        join public.projeto_membership pm on pm.projeto_id = o.projeto_id
        join public.app_user u on u.id = pm.user_id and u.tenant_id = p_tenant and u.cancelada_em is null
-      where o.id = p_obra and pm.user_id = p_quem_reprovou and pm.role in ('gestor', 'admin', 'owner')),
+      where o.id = p_obra and pm.user_id = p_quem_reprovou and pm.role in ('gestor', 'admin', 'owner')
+        and public.nc_pessoa_pode_entrar(pm.user_id)),
     (select pm.user_id
        from public.obra o
        join public.projeto_membership pm on pm.projeto_id = o.projeto_id
        join public.app_user u on u.id = pm.user_id and u.tenant_id = p_tenant and u.cancelada_em is null
       where o.id = p_obra and pm.role in ('gestor', 'admin', 'owner')
+        and public.nc_pessoa_pode_entrar(pm.user_id)
       order by pm.criado_em, pm.user_id
       limit 1),
     (select u.id from public.app_user u
       where u.tenant_id = p_tenant and u.is_tenant_admin and u.cancelada_em is null
+        and public.nc_pessoa_pode_entrar(u.id)
       order by u.criado_em, u.id
       limit 1))
 $$;
@@ -609,16 +661,20 @@ declare
   ped public.nc_cancelamento_pedido%rowtype;
   v_motivo text;
   v_numero text;
+  v_dup_etapa text;
+  v_dup_excluida timestamp with time zone;
 begin
   if v_uid is null or v_tenant is null then
     raise exception 'Sem sessão.' using errcode = '42501';
   end if;
-  select p.tarefa_id into ped.tarefa_id from public.nc_cancelamento_pedido p where p.id = p_pedido and p.tenant_id = v_tenant;
+  select p.tarefa_id, p.nc_duplicada_id into ped.tarefa_id, ped.nc_duplicada_id from public.nc_cancelamento_pedido p where p.id = p_pedido and p.tenant_id = v_tenant;
   if not found then
     raise exception 'Sem permissão para decidir este pedido.' using errcode = '42501';
   end if;
   -- Trava a NC primeiro e o pedido depois (mesma ordem em retirar e em mover etapa): duas decisões ao mesmo tempo deixam um só resultado.
-  perform 1 from public.tarefa x where x.id = ped.tarefa_id for update;
+  -- Em "duplicada" trava também a NC apontada, e as duas sempre na mesma ordem (por id): A duplica B e B duplica A, confirmados ao mesmo
+  -- tempo, se enfileiram em vez de travar um ao outro, e a segunda decisão já vê a primeira cancelada.
+  perform 1 from public.tarefa x where x.id in (ped.tarefa_id, ped.nc_duplicada_id) order by x.id for update;
   select * into ped from public.nc_cancelamento_pedido p where p.id = p_pedido for update;
   if not public.pode_gerir_nc(ped.obra_id) then
     raise exception 'Só o gestor da obra ou o administrador decidem o pedido de cancelamento.' using errcode = '42501';
@@ -637,6 +693,14 @@ begin
        set decisao = 'recusado', decidido_por = v_uid, decidido_em = now(), nota_decisao = btrim(p_nota)
      where id = ped.id;
     return 'recusado';
+  end if;
+  if ped.nc_duplicada_id is not null then
+    -- A NC apontada foi relida com trava: se já foi cancelada (ou excluída), a duplicidade não se sustenta mais.
+    select x.etapa_nc, x.excluido_em into v_dup_etapa, v_dup_excluida from public.tarefa x where x.id = ped.nc_duplicada_id;
+    if not found or v_dup_excluida is not null or v_dup_etapa = 'cancelada' then
+      raise exception 'A NC apontada como original já foi cancelada ou excluída: recuse este pedido e peça de novo com outra categoria.'
+        using errcode = '23514';
+    end if;
   end if;
   select coalesce(t.numero, 'NC') into v_numero from public.tarefa t where t.id = ped.tarefa_id;
   v_motivo := public.nc_categoria_rotulo(ped.categoria) || ': ' || ped.motivo;
@@ -704,6 +768,7 @@ begin
   v_quem := coalesce(v_quem, v_uid);
   return (select count(*)::integer from public.app_user u
            where u.tenant_id = t.tenant_id and u.cancelada_em is null and u.id <> v_quem
+             and public.nc_pessoa_pode_entrar(u.id)
              and (u.is_tenant_admin
                   or exists (select 1 from public.obra o
                                join public.projeto_membership pm on pm.projeto_id = o.projeto_id and pm.user_id = u.id

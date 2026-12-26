@@ -25,6 +25,7 @@ import { CONVITE_TTL_HORAS, RECUPERACAO_TTL_HORAS } from "@/lib/neon/usuarios";
  *   | NC aberta               | `notificarNcAberta`          | `lib/tarefa/nc/queries.ts`                     |
  *   | pedido de cancelamento  | `notificarPedidoCancelamentoNc` | `lib/tarefa/nc/queries.ts`                  |
  *   | decisão do cancelamento | `notificarDecisaoCancelamentoNc`| `lib/tarefa/nc/queries.ts`                  |
+ *   | responsável da NC       | `notificarResponsavelNc`     | `lib/tarefa/nc/queries.ts`                     |
  *   | fim do recálculo        | `notificarRecalculoConcluido`| `lib/ficha/recalculo_job.ts`                   |
  *   | pendência de conferência| (em `lib/carga/avisos.ts`)   | saída de carga offline                         |
  *
@@ -36,6 +37,8 @@ import { CONVITE_TTL_HORAS, RECUPERACAO_TTL_HORAS } from "@/lib/neon/usuarios";
 const horas = (n: number) => `${n} ${n === 1 ? "hora" : "horas"}`;
 const VALE_UMA_VEZ = (n: number) => `O link vale por ${horas(n)} e só funciona uma vez.`;
 const FALE_COM_ADMIN = "fale com o administrador do seu cliente";
+/** Endereço do painel da NC no quadro /nc (a tela de tarefas não mostra o tratamento da NC). */
+const linkNc = (tarefaId: string) => `${APP_URL}/nc?nc=${encodeURIComponent(tarefaId)}`;
 
 /** `true` só se o e-mail do convite foi aceito pelo provedor (ver `sendSystemEmail`). */
 export async function notificarConvite(input: {
@@ -207,7 +210,7 @@ export async function notificarNcAberta(input: {
         "Cadastre as datas de tratamento, os responsáveis e o plano de ação na tarefa.",
       ],
       dados: [{ rotulo: "Número", valor: input.numero }],
-      cta: { label: "Abrir não conformidade", href: `${APP_URL}/minhas-tarefas?tarefa=${input.tarefaId}` },
+      cta: { label: "Abrir não conformidade", href: linkNc(input.tarefaId) },
       motivo: "Você recebeu este aviso porque acompanha as não conformidades desta obra como gestor ou administrador.",
     }),
   });
@@ -237,7 +240,7 @@ export async function notificarPedidoCancelamentoNc(input: {
         "O prazo da não conformidade continua correndo enquanto o pedido espera.",
       ],
       dados: [{ rotulo: "Número", valor: input.numero }],
-      cta: { label: "Conferir pedido", href: `${APP_URL}/minhas-tarefas?tarefa=${input.tarefaId}` },
+      cta: { label: "Conferir pedido", href: linkNc(input.tarefaId) },
       motivo: "Você recebeu este aviso porque pode conferir cancelamentos de não conformidade desta obra como gestor ou administrador.",
     }),
   });
@@ -270,8 +273,36 @@ export async function notificarDecisaoCancelamentoNc(input: {
         ...(nota ? [nota] : []),
       ],
       dados: [{ rotulo: "Número", valor: input.numero }],
-      cta: { label: "Abrir não conformidade", href: `${APP_URL}/minhas-tarefas?tarefa=${input.tarefaId}` },
+      cta: { label: "Abrir não conformidade", href: linkNc(input.tarefaId) },
       motivo: "Você recebeu este aviso porque pediu o cancelamento desta não conformidade.",
+    }),
+  });
+}
+
+/** 0230: avisa quem passou a responder pela NC. Falha de envio nunca desfaz a transferência (quem chama só registra). */
+export async function notificarResponsavelNc(input: {
+  email: string;
+  nome: string;
+  numero: string;
+  titulo: string;
+  quemPassou: string;
+  tarefaId: string;
+}): Promise<void> {
+  await sendSystemEmail({
+    to: input.email,
+    subject: assuntoEmail(`${input.numero} — Você responde por esta não conformidade`),
+    ...renderEmailShell({
+      preheader: `${input.numero}: ${input.quemPassou} passou a não conformidade para você.`,
+      titulo: `${input.numero} — ${input.titulo}`,
+      nome: input.nome,
+      status: { tom: "atencao", texto: "Você é o responsável" },
+      paragrafos: [
+        `${neg(input.quemPassou)} passou esta não conformidade para você.`,
+        "Cadastre as datas de tratamento e o plano de ação, e leve a não conformidade até o encerramento.",
+      ],
+      dados: [{ rotulo: "Número", valor: input.numero }],
+      cta: { label: "Abrir não conformidade", href: linkNc(input.tarefaId) },
+      motivo: "Você recebeu este aviso porque passou a ser o responsável por esta não conformidade.",
     }),
   });
 }

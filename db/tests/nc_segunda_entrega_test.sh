@@ -131,5 +131,20 @@ ETAPA2="$("${PSQL[@]}" -c "select etapa_nc from public.tarefa where id = '$NC2'"
 if [ "$DECISAO2" = "aceito" ]; then ESPERADA2=cancelada; else ESPERADA2=aberta; fi
 confere "a etapa da NC é coerente com o que valeu ($DECISAO2)" "$ESPERADA2" "$ETAPA2"
 
+echo "Sessões simultâneas: A duplica B e B duplica A, confirmados ao mesmo tempo por duas pessoas"
+NA=00000000-0000-0000-0000-0000000c2331
+NB=00000000-0000-0000-0000-0000000c2332
+"${PSQL[@]}" -c "insert into public.tarefa (id, tenant_id, obra_id, titulo, prioridade, origem_tipo, origem_id, criado_por) values ('$NA', '$T', '$O', 'NC par A', 'alta', 'nc', 'origem-par-a', '$G1'), ('$NB', '$T', '$O', 'NC par B', 'alta', 'nc', 'origem-par-b', '$G1')" >/dev/null
+sessao "$G1" "select public.nc_cancelamento_pedir('$NA', 'duplicada', 'Repete a B.', 'Mesma ficha.', '$NB')" >/dev/null
+sessao "$G1" "select public.nc_cancelamento_pedir('$NB', 'duplicada', 'Repete a A.', 'Mesma ficha.', '$NA')" >/dev/null
+PEDA="$("${PSQL[@]}" -c "select id from public.nc_cancelamento_pedido where tarefa_id = '$NA' and decisao = 'pendente'")"
+PEDB="$("${PSQL[@]}" -c "select id from public.nc_cancelamento_pedido where tarefa_id = '$NB' and decisao = 'pendente'")"
+( sessao "$ADM" "select public.nc_cancelamento_decidir('$PEDA', true)" > "$TMP/c1" ) &
+( sessao "$G2" "select public.nc_cancelamento_decidir('$PEDB', true)" > "$TMP/c2" ) &
+wait
+confere "uma confirmação passou e a outra foi recusada (23514), sem impasse (40P01)" "1 1 0" "$(cat "$TMP"/c1 "$TMP"/c2 | grep -c '^ok$') $(cat "$TMP"/c1 "$TMP"/c2 | grep -c '^23514$') $(cat "$TMP"/c1 "$TMP"/c2 | grep -c '^40P01$')"
+confere "só uma das duas NC terminou cancelada" "1" "$("${PSQL[@]}" -c "select count(*) from public.tarefa where id in ('$NA', '$NB') and etapa_nc = 'cancelada'")"
+confere "o pedido da NC que ficou aberta segue em conferência" "1" "$("${PSQL[@]}" -c "select count(*) from public.nc_cancelamento_pedido p join public.tarefa t on t.id = p.tarefa_id where t.id in ('$NA', '$NB') and t.etapa_nc = 'aberta' and p.decisao = 'pendente'")"
+
 echo
 if [ "$FALHAS" -eq 0 ]; then echo "Todas as conferências passaram."; exit 0; else echo "$FALHAS conferência(s) falharam."; exit 1; fi

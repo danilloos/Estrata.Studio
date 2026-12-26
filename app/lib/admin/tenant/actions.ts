@@ -73,9 +73,9 @@ export async function salvarTenantAction(
     cep: parsed.data.cep,
     politica_qualidade_nome: parsed.data.politica_qualidade_nome ?? null,
     politica_qualidade_codigo: parsed.data.politica_qualidade_codigo ?? null,
-    // 0230: só o administrador do cliente muda o prazo da NC automática, e só quando o envio traz o campo
-    // (banco que ainda não recebeu a 0230 não tem a coluna).
-    ...(podeAdministrarCliente(ctx) && parsed.data.prazo_nc_automatica_dias !== undefined
+    // 0230: só o administrador do cliente muda o prazo da NC automática, e só do cliente que ele administra agora (Master que
+    // assumiu o cliente A não muda o prazo do B), e só quando o envio traz o campo (banco sem a 0230 não tem a coluna).
+    ...(podeAdministrarCliente(ctx) && tenantId === ctx!.tenantId && parsed.data.prazo_nc_automatica_dias !== undefined
       ? { prazo_nc_automatica_dias: parsed.data.prazo_nc_automatica_dias }
       : {}),
     atualizado_em: new Date().toISOString(),

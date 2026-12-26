@@ -322,6 +322,13 @@ describe("0230 salvarTenantAction — prazo da NC automática (dias corridos, po
     expect(updatePayloadMock.mock.calls[0][0]).not.toHaveProperty("prazo_nc_automatica_dias");
   });
 
+  it("Master que assumiu o cliente A e edita o cliente B não muda o prazo do B (o resto salva)", async () => {
+    rpcMock.mockResolvedValue({ data: true, error: null });
+    const r = await salvarTenantAction("33333333-3333-3333-3333-333333333333", { ...base, prazo_nc_automatica_dias: 10 });
+    expect(r.ok).toBe(true);
+    expect(updatePayloadMock.mock.calls[0][0]).not.toHaveProperty("prazo_nc_automatica_dias");
+  });
+
   it("fora de 1 a 90, ou não inteiro, é recusado com a frase do campo", async () => {
     for (const v of [0, 91, 7.5]) {
       updatePayloadMock.mockClear();

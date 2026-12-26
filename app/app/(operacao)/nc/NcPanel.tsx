@@ -20,6 +20,7 @@ import {
 import type { NcActionState } from "./actions";
 import { EnviarLinkIcon, SalvarIcon, ValidarIcon, VoltarIcon } from "@/components/icons/acao";
 import { NcCancelamento, type NcCancelamentoProps } from "./NcCancelamento";
+import { ENCERRAR_COM_PEDIDO_NC } from "@/lib/tarefa/nc/cancelamento";
 
 /**
  * Painel da NC (T-218 f1, D31): campos da etapa + Avançar / Voltar / Encerrar /
@@ -165,6 +166,8 @@ export function NcPanel({
   const voltando = indiceAlvo >= 0 && indiceAlvo < i;
   const destinoVolta = voltando ? (alvo as EtapaNc) : anterior;
   const [novoResponsavel, setNovoResponsavel] = useState("");
+  /** Há pedido de cancelamento esperando conferência: a NC não encerra enquanto ele não for decidido. */
+  const pedidoEsperando = cancelamento?.pedido?.decisao === "pendente";
 
   useEffect(() => {
     if (focoInicial) refs.current[focoInicial]?.focus();
@@ -174,7 +177,8 @@ export function NcPanel({
     setCampos((c) => ({ ...c, [k]: v }));
   }
 
-  async function executar(fn: () => Promise<NcActionState>, depois: "fechar" | "ficar") {
+  /** Devolve `true` só quando a action deu certo (quem chama decide o que limpar). */
+  async function executar(fn: () => Promise<NcActionState>, depois: "fechar" | "ficar"): Promise<boolean> {
     setPendente(true);
     setErro(null);
     setErros({});
@@ -182,7 +186,7 @@ export function NcPanel({
       const r = await fn();
       if (r?.ok) {
         if (depois === "fechar") onFechar();
-        return;
+        return true;
       }
       setErro(r?.error ?? "Não foi possível concluir.");
       const fe = r && !r.ok ? r.fieldErrors : undefined;
@@ -196,6 +200,7 @@ export function NcPanel({
     } finally {
       setPendente(false);
     }
+    return false;
   }
 
   const irPara = (para: EtapaNc) => {
@@ -342,7 +347,7 @@ export function NcPanel({
                 className="btn btn-outline btn-sm inline-flex items-center gap-2 whitespace-nowrap"
                 disabled={pendente || !novoResponsavel}
                 data-testid="nc-btn-transferir"
-                onClick={() => void executar(() => transferir.acao(nc.id, novoResponsavel), "ficar").then(() => { setNovoResponsavel(""); atualizar(); })}
+                onClick={() => void executar(() => transferir.acao(nc.id, novoResponsavel), "ficar").then((deuCerto) => { if (deuCerto) { setNovoResponsavel(""); atualizar(); } })}
               >
                 <EnviarLinkIcon width={20} height={20} />
                 Passar a NC
@@ -390,8 +395,13 @@ export function NcPanel({
                 Confirmar a volta para {ETAPA_NC_LABEL[destinoVolta]}
               </button>
             )}
+            {proxima === "encerrada" && !voltando && podeGerir && pedidoEsperando && (
+              <p className="w-full text-right text-app-label text-status-warn-text" data-testid="nc-encerrar-bloqueado">
+                {ENCERRAR_COM_PEDIDO_NC}
+              </p>
+            )}
             {proxima && !voltando && (proxima !== "encerrada" || podeGerir) && (
-              <button type="button" className="btn btn-fill btn-sm" disabled={pendente} data-testid="nc-btn-avancar"
+              <button type="button" className="btn btn-fill btn-sm" disabled={pendente || (proxima === "encerrada" && pedidoEsperando)} data-testid="nc-btn-avancar"
                 onClick={() => irPara(proxima)}>
                 {proxima === "encerrada" ? "Encerrar NC" : `Avançar para ${ETAPA_NC_LABEL[proxima]}`}
               </button>

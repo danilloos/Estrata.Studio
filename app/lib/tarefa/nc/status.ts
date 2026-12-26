@@ -154,15 +154,21 @@ export type ResultadoPedidoCancelamentoNc =
   | { ok: true }
   | { ok: false; campo: keyof PedidoCancelamentoEntrada; error: string };
 
+/** Teto de caracteres do motivo e da evidência do pedido: o mesmo dos CHECK `nc_pedido_motivo_check`/`nc_pedido_evidencia_check` (0230). */
+export const LIMITE_TEXTO_PEDIDO_NC = 2000;
+export const FRASE_LIMITE_PEDIDO_NC = `Use no máximo ${LIMITE_TEXTO_PEDIDO_NC} caracteres.`;
+
 /** Mesmas regras que `nc_cancelamento_pedir` aplica no banco (mensagem boa antes da viagem; o banco repete a trava). */
 export function validarPedidoCancelamentoNc(e: PedidoCancelamentoEntrada): ResultadoPedidoCancelamentoNc {
   if (!isCategoriaCancelamentoNc(e.categoria)) {
     return { ok: false, campo: "categoria", error: "Escolha a categoria do cancelamento." };
   }
   if (!preenchido(e.motivo)) return { ok: false, campo: "motivo", error: "Informe o motivo do cancelamento." };
+  if (e.motivo.length > LIMITE_TEXTO_PEDIDO_NC) return { ok: false, campo: "motivo", error: FRASE_LIMITE_PEDIDO_NC };
   if (!preenchido(e.evidencia)) {
     return { ok: false, campo: "evidencia", error: "Informe a evidência: onde está a prova do que o motivo diz." };
   }
+  if (e.evidencia.length > LIMITE_TEXTO_PEDIDO_NC) return { ok: false, campo: "evidencia", error: FRASE_LIMITE_PEDIDO_NC };
   if (e.categoria === "duplicada" && !preenchido(e.duplicadaId)) {
     return { ok: false, campo: "duplicadaId", error: "Diga qual NC esta duplica." };
   }

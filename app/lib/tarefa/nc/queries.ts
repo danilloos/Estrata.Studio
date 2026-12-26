@@ -8,6 +8,7 @@ import {
   notificarDecisaoCancelamentoNc,
   notificarNcAberta,
   notificarPedidoCancelamentoNc,
+  notificarResponsavelNc,
 } from "@/lib/notifications/templates";
 import { createTarefa, listMembrosObra } from "../queries";
 import { translatePgError, type TarefaWriteResult } from "../_shared";
@@ -110,6 +111,7 @@ export async function criarNcAutomatica(args: {
   // O e-mail só leva número que o banco gravou (B-03: antes ia um número
   // calculado que podia não ter sido salvo).
   await notificarGestoresNc({
+    tenantId,
     obraId,
     tarefaId: criada.id,
     numero: numeroGravado ?? "sem número",
@@ -123,8 +125,14 @@ export async function criarNcAutomatica(args: {
   return { ok: true, id: criada.id, numero: numeroGravado };
 }
 
-/** Notifica todos os gestores da obra — sem gestor cadastrado, só loga. */
+/**
+ * Avisa quem trata a NC que nasceu: o responsável atribuído (0230: a NC de ficha já nasce com responsável) e os
+ * gestores, administradores e donos da concessão da obra. Cada pessoa recebe uma vez. A lista final sai de uma
+ * leitura pela conexão do dono, filtrada pelo cliente da NC e por conta ativa: ninguém de outro cliente recebe.
+ * Sem destinatário ou com falha na leitura, só registra no log (a NC já está gravada).
+ */
 async function notificarGestoresNc(args: {
+  tenantId: string;
   obraId: string;
   tarefaId: string;
   numero: string;
@@ -133,15 +141,44 @@ async function notificarGestoresNc(args: {
   anterior?: { numero: string; situacao: "encerrada" | "cancelada" };
 }): Promise<void> {
   const membros = await listMembrosObra(args.obraId);
-  const gestores = membros.filter((m) => m.role === "gestor" && m.email);
-  if (gestores.length === 0) {
-    logger.warn({ obraId: args.obraId }, "[tarefa.notificarGestoresNc] sem gestor cadastrado na obra");
+  const ids = new Set(membros.filter((m) => PAPEIS_AVISO_NC.includes(m.role)).map((m) => m.user_id));
+  let destinatarios: { id: string; nome: string; email: string }[] = [];
+  try {
+    const admin = createAdminClient();
+    const { data: atrib } = await admin
+      .from("tarefa_atribuicao")
+      .select("user_id")
+      .eq("tarefa_id", args.tarefaId)
+      .eq("papel", "responsavel")
+      .is("removido_em", null);
+    for (const a of (atrib ?? []) as { user_id: string }[]) ids.add(a.user_id);
+    if (ids.size > 0) {
+      const { data: usuarios, error } = await admin
+        .from("app_user")
+        .select("id, nome, email")
+        .eq("tenant_id", args.tenantId)
+        .is("cancelada_em", null)
+        .in("id", [...ids]);
+      if (error) throw error;
+      destinatarios = ((usuarios ?? []) as { id: string; nome: string; email: string }[]).filter((u) => u.email);
+    }
+  } catch (err) {
+    logger.warn({ err, obraId: args.obraId }, "[tarefa.notificarGestoresNc] leitura dos destinatários");
     return;
   }
-  for (const g of gestores) {
+  if (destinatarios.length === 0) {
+    logger.warn({ obraId: args.obraId }, "[tarefa.notificarGestoresNc] sem gestor nem responsável para avisar");
+    return;
+  }
+  const vistos = new Set<string>();
+  for (const d of destinatarios) {
+    const chave = d.email.trim().toLowerCase();
+    if (vistos.has(d.id) || vistos.has(chave)) continue;
+    vistos.add(d.id);
+    vistos.add(chave);
     void notificarNcAberta({
-      email: g.email,
-      nome: g.nome,
+      email: d.email,
+      nome: d.nome,
       numero: args.numero,
       titulo: args.titulo,
       descricao: args.descricao,
@@ -150,6 +187,9 @@ async function notificarGestoresNc(args: {
     });
   }
 }
+
+/** Papéis da concessão que recebem o aviso de NC aberta (além do responsável atribuído). */
+const PAPEIS_AVISO_NC = ["gestor", "admin", "owner"];
 
 /**
  * NC automática da CARGA RETIDA (T-250 4a-b, DECISÃO-80): a NC nasce no banco
@@ -703,7 +743,7 @@ export async function pedirCancelamentoNc(args: {
     p_evidencia: args.evidencia,
     p_duplicada: args.duplicadaId.trim() === "" ? null : args.duplicadaId,
   });
-  if (error) return { ok: false, error: mensagemErroCancelamentoNc(error, "Falha ao pedir o cancelamento da NC.") };
+  if (error) return { ok: false, error: mensagemErroCancelamentoNc(error, "Falha ao pedir o cancelamento da NC.", "pedir") };
 
   // O pedido já está gravado: aviso que falha só loga.
   try {
@@ -747,7 +787,7 @@ export async function decidirCancelamentoNc(args: {
     p_aceitar: args.aceitar,
     p_nota: nota,
   });
-  if (error) return { ok: false, error: mensagemErroCancelamentoNc(error, "Falha ao decidir o pedido de cancelamento.") };
+  if (error) return { ok: false, error: mensagemErroCancelamentoNc(error, "Falha ao decidir o pedido de cancelamento.", "decidir") };
   const resultado = data === "aceito" ? "aceito" : "recusado";
 
   try {
@@ -780,7 +820,7 @@ export async function decidirCancelamentoNc(args: {
 export async function retirarCancelamentoNc(pedidoId: string): Promise<ResultadoCancelamentoNc> {
   const supabase = await createServerClient();
   const { error } = await supabase.rpc("nc_cancelamento_retirar", { p_pedido: pedidoId });
-  if (error) return { ok: false, error: mensagemErroCancelamentoNc(error, "Falha ao retirar o pedido.") };
+  if (error) return { ok: false, error: mensagemErroCancelamentoNc(error, "Falha ao retirar o pedido.", "retirar") };
   return { ok: true };
 }
 
@@ -888,12 +928,12 @@ export async function transferirResponsavelNc(args: {
   const supabase = await createServerClient();
   const { data: t } = await supabase
     .from("tarefa")
-    .select("id, tenant_id, obra_id, etapa_nc")
+    .select("id, tenant_id, obra_id, etapa_nc, numero, titulo")
     .eq("id", args.tarefaId)
     .eq("origem_tipo", "nc")
     .is("excluido_em", null)
     .maybeSingle();
-  const nc = t as { tenant_id: string; obra_id: string; etapa_nc: string } | null;
+  const nc = t as { tenant_id: string; obra_id: string; etapa_nc: string; numero?: string | null; titulo?: string | null } | null;
   if (!nc) return { ok: false, error: "NC não encontrada ou sem permissão." };
   if (nc.etapa_nc === "encerrada" || nc.etapa_nc === "cancelada") {
     return { ok: false, error: "NC encerrada ou cancelada não muda mais." };
@@ -927,6 +967,21 @@ export async function transferirResponsavelNc(args: {
     .is("removido_em", null)
     .neq("user_id", args.novoUserId);
   if (baixaErr) return { ok: false, error: translatePgError(baixaErr, "Falha ao tirar o responsável anterior.") };
+
+  // Avisa a nova pessoa. A troca já está gravada: falha de e-mail só fica no registro.
+  if (membro.email && args.novoUserId !== args.porUserId) {
+    const quem = membros.find((m) => m.user_id === args.porUserId)?.nome || "Um gestor da obra";
+    Promise.resolve(
+      notificarResponsavelNc({
+        email: membro.email,
+        nome: membro.nome,
+        numero: nc.numero ?? "sem número",
+        titulo: nc.titulo ?? "Não conformidade",
+        quemPassou: quem,
+        tarefaId: args.tarefaId,
+      })
+    ).catch((err: unknown) => logger.warn({ err, tarefaId: args.tarefaId }, "[nc.transferirResponsavelNc] aviso"));
+  }
   return { ok: true };
 }
 
@@ -939,51 +994,75 @@ export interface FichaReprovadaSemNc {
   criadoEm: string;
 }
 
+/** Quantas fichas a lista de "reprovadas sem NC" lê de uma vez (as mais recentes) e quantas NC pergunta por consulta. */
+const LIMITE_FICHAS_SEM_NC = 500;
+const LOTE_IDS_NC = 100;
+
+export interface FichasReprovadasSemNcResultado {
+  fichas: FichaReprovadaSemNc[];
+  /** Não deu para ler (ficha ou NC): a tela diz isso, em vez de mostrar lista vazia. */
+  erro: boolean;
+  /** A leitura bateu no limite: há ficha mais antiga que não entrou. */
+  limitado: boolean;
+}
+
 /**
  * Fichas reprovadas que não têm NC em aberto nem encerrada (nenhuma, ou só cancelada). É o que o quadro mostra
- * para o gestor ver ficha que ficou sem tratamento. Sem embed; erro de leitura devolve lista vazia.
+ * para o gestor ver ficha que ficou sem tratamento. Sem embed; lê as mais recentes (limite explícito) e pergunta
+ * as NC em lotes. Erro de leitura volta como `erro: true`, nunca como lista vazia.
  */
-export async function listFichasReprovadasSemNc(args: { obraId: string | null }): Promise<FichaReprovadaSemNc[]> {
+export async function listFichasReprovadasSemNc(
+  args: { obraId: string | null; limite?: number }
+): Promise<FichasReprovadasSemNcResultado> {
+  const limite = args.limite ?? LIMITE_FICHAS_SEM_NC;
+  const falha: FichasReprovadasSemNcResultado = { fichas: [], erro: true, limitado: false };
   const supabase = await createServerClient();
   let q = supabase
     .from("ficha_en_saio")
     .select("id, codigo_exibicao, fe_code, obra, obra_id, criado_em")
     .eq("status", "reprovado")
     .is("excluido_em", null)
-    .order("criado_em", { ascending: false });
+    .order("criado_em", { ascending: false })
+    .limit(limite);
   if (args.obraId) q = q.eq("obra_id", args.obraId);
   const { data, error } = await q;
   if (error) {
     logger.warn({ err: error }, "[nc.listFichasReprovadasSemNc]");
-    return [];
+    return falha;
   }
   const fichas = (data ?? []) as {
     id: string; codigo_exibicao: string | null; fe_code: string; obra: string | null; obra_id: string; criado_em: string;
   }[];
-  if (fichas.length === 0) return [];
-  const { data: ncs, error: ncErr } = await supabase
-    .from("tarefa")
-    .select("origem_id, etapa_nc")
-    .eq("origem_tipo", "nc")
-    .in("origem_id", fichas.map((f) => f.id))
-    .is("excluido_em", null);
-  if (ncErr) {
-    logger.warn({ err: ncErr }, "[nc.listFichasReprovadasSemNc] ncs");
-    return [];
+  if (fichas.length === 0) return { fichas: [], erro: false, limitado: false };
+
+  const cobertas = new Set<string>();
+  for (let i = 0; i < fichas.length; i += LOTE_IDS_NC) {
+    const { data: ncs, error: ncErr } = await supabase
+      .from("tarefa")
+      .select("origem_id, etapa_nc")
+      .eq("origem_tipo", "nc")
+      .in("origem_id", fichas.slice(i, i + LOTE_IDS_NC).map((f) => f.id))
+      .is("excluido_em", null);
+    if (ncErr) {
+      logger.warn({ err: ncErr }, "[nc.listFichasReprovadasSemNc] ncs");
+      return falha;
+    }
+    for (const n of (ncs ?? []) as { origem_id: string | null; etapa_nc: string | null }[]) {
+      if (n.etapa_nc !== "cancelada" && n.origem_id) cobertas.add(n.origem_id);
+    }
   }
-  const cobertas = new Set(
-    ((ncs ?? []) as { origem_id: string | null; etapa_nc: string | null }[])
-      .filter((n) => n.etapa_nc !== "cancelada" && n.origem_id)
-      .map((n) => n.origem_id as string)
-  );
-  return fichas
-    .filter((f) => !cobertas.has(f.id))
-    .map((f) => ({
-      id: f.id,
-      codigo: f.codigo_exibicao ?? f.id.slice(0, 8),
-      feCode: f.fe_code,
-      obraId: f.obra_id,
-      obraNome: f.obra ?? "",
-      criadoEm: f.criado_em,
-    }));
+  return {
+    fichas: fichas
+      .filter((f) => !cobertas.has(f.id))
+      .map((f) => ({
+        id: f.id,
+        codigo: f.codigo_exibicao ?? f.id.slice(0, 8),
+        feCode: f.fe_code,
+        obraId: f.obra_id,
+        obraNome: f.obra ?? "",
+        criadoEm: f.criado_em,
+      })),
+    erro: false,
+    limitado: fichas.length >= limite,
+  };
 }

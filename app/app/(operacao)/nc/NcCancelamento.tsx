@@ -10,6 +10,7 @@ import { estadoPedidoParaUsuario, type PedidoCancelamentoNc } from "@/lib/tarefa
 import {
   CATEGORIAS_CANCELAMENTO_NC,
   CATEGORIA_CANCELAMENTO_NC_LABEL,
+  LIMITE_TEXTO_PEDIDO_NC,
   type PedidoCancelamentoEntrada,
 } from "@/lib/tarefa/nc/status";
 import type { NcActionState } from "./actions";
@@ -172,6 +173,7 @@ export function NcCancelamento({
                   <textarea
                     id="nc-nota-recusa"
                     rows={3}
+                    maxLength={LIMITE_TEXTO_PEDIDO_NC}
                     value={nota}
                     onChange={(e) => setNota(e.target.value)}
                     className={cls("nota")}
@@ -287,6 +289,7 @@ export function NcCancelamento({
                 <textarea
                   id="nc-cancel-motivo"
                   rows={3}
+                  maxLength={LIMITE_TEXTO_PEDIDO_NC}
                   value={entrada.motivo}
                   onChange={(e) => set("motivo", e.target.value)}
                   className={cls("motivo")}
@@ -299,6 +302,7 @@ export function NcCancelamento({
                 <textarea
                   id="nc-cancel-evidencia"
                   rows={3}
+                  maxLength={LIMITE_TEXTO_PEDIDO_NC}
                   value={entrada.evidencia}
                   onChange={(e) => set("evidencia", e.target.value)}
                   className={cls("evidencia")}

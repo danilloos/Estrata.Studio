@@ -11,11 +11,14 @@ import {
   notificarConvite,
   notificarLinkSenhaGerado,
   notificarMencaoTarefa,
+  notificarDecisaoCancelamentoNc,
   notificarNcAberta,
   notificarObraAtribuida,
+  notificarPedidoCancelamentoNc,
   notificarPerfilAlterado,
   notificarRecalculoConcluido,
   notificarRecuperacaoSenha,
+  notificarResponsavelNc,
   notificarRestauracaoConta,
   notificarSenhaAlterada,
 } from "../templates";
@@ -155,7 +158,56 @@ const CASOS: Caso[] = [
         tarefaId: "t-9",
       }),
     botao: "Abrir não conformidade",
-    href: `${APP_URL}/minhas-tarefas?tarefa=t-9`,
+    // O botão abre o quadro de NC com o painel da NC (a tela de tarefas não mostra o tratamento da NC).
+    href: `${APP_URL}/nc?nc=t-9`,
+    prazo: null,
+  },
+  {
+    nome: "nc-pedido-cancelamento",
+    chamar: () =>
+      notificarPedidoCancelamentoNc({
+        email: "ana@exemplo.test",
+        nome: "Ana Souza",
+        numero: "NC-2026-0007",
+        titulo: "Ficha reprovada",
+        categoria: "Duplicada",
+        solicitante: "Bruno Lima",
+        tarefaId: "t-9",
+      }),
+    botao: "Conferir pedido",
+    href: `${APP_URL}/nc?nc=t-9`,
+    prazo: null,
+  },
+  {
+    nome: "nc-decisao-cancelamento",
+    chamar: () =>
+      notificarDecisaoCancelamentoNc({
+        email: "ana@exemplo.test",
+        nome: "Ana Souza",
+        numero: "NC-2026-0007",
+        titulo: "Ficha reprovada",
+        aceito: false,
+        decisor: "Bruno Lima",
+        nota: "A outra NC não é igual.",
+        tarefaId: "t-9",
+      }),
+    botao: "Abrir não conformidade",
+    href: `${APP_URL}/nc?nc=t-9`,
+    prazo: null,
+  },
+  {
+    nome: "nc-responsavel-transferido",
+    chamar: () =>
+      notificarResponsavelNc({
+        email: "ana@exemplo.test",
+        nome: "Ana Souza",
+        numero: "NC-2026-0007",
+        titulo: "Ficha reprovada",
+        quemPassou: "Bruno Lima",
+        tarefaId: "t-9",
+      }),
+    botao: "Abrir não conformidade",
+    href: `${APP_URL}/nc?nc=t-9`,
     prazo: null,
   },
   {
@@ -313,7 +365,7 @@ describe("conteúdo que cada e-mail precisa ter", () => {
   });
 
   it("recálculo: contagens no singular e plural como antes", async () => {
-    const { text } = await ultimo(CASOS[12].chamar);
+    const { text } = await ultimo(CASOS.find((c) => c.nome === "recalculo-concluido")!.chamar);
     expect(text).toContain("5 fichas recalculadas, 2 com falha.");
   });
 

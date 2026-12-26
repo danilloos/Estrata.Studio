@@ -27,7 +27,7 @@ import {
   validarMovimentoNc,
   type EtapaNc,
 } from "@/lib/tarefa/nc/status";
-import type { PedidoCancelamentoNc } from "@/lib/tarefa/nc/cancelamento";
+import { ENCERRAR_COM_PEDIDO_NC, type PedidoCancelamentoNc } from "@/lib/tarefa/nc/cancelamento";
 import { NcPanel, type NcCampos } from "./NcPanel";
 import type { NcCancelamentoProps } from "./NcCancelamento";
 import type { NcActionState } from "./actions";
@@ -223,6 +223,10 @@ export function NcBoard({ ncs, mostrarCanceladas, obrasGestor, idsMovivel, ncIni
     const para = ev.over ? String(ev.over.id) : null;
     if (!nc || !para || !isEtapaNc(para) || para === nc.etapa_nc) return;
     setErro(null);
+    if (para === "encerrada" && emConferencia.has(nc.id)) {
+      setErro(ENCERRAR_COM_PEDIDO_NC);
+      return;
+    }
 
     const v = validarMovimentoNc(nc.etapa_nc, para, nc);
     if (!v.ok) {
@@ -298,7 +302,7 @@ export function NcBoard({ ncs, mostrarCanceladas, obrasGestor, idsMovivel, ncIni
                   ultimaRecusa: cancelamento.pedidos[abertaNc.id]?.ultimaRecusa ?? null,
                   outrosDecisores: cancelamento.outrosDecisores[abertaNc.id] ?? null,
                   candidatasDuplicada: ncs
-                    .filter((n) => n.obra_id === abertaNc.obra_id && n.id !== abertaNc.id)
+                    .filter((n) => n.obra_id === abertaNc.obra_id && n.id !== abertaNc.id && n.etapa_nc !== "cancelada")
                     .map((n) => ({ id: n.id, numero: n.numero, titulo: n.titulo })),
                   pedir: cancelamento.pedir,
                   decidir: cancelamento.decidir,

@@ -52,11 +52,32 @@ export function estadoPedidoParaUsuario(
  * 42501 = sem direito ou quem pediu tentou conferir; 23505 = já há pedido pendente; 23514 = regra violada, e a
  * função do banco já escreve a frase em português.
  */
-export function mensagemErroCancelamentoNc(err: ErroBancoEntrada | null | undefined, fallback: string): string {
+/** Com pedido de cancelamento esperando conferência a NC não encerra: primeiro alguém confirma ou recusa o pedido. */
+export const ENCERRAR_COM_PEDIDO_NC =
+  "Há um pedido de cancelamento esperando conferência. Confirme ou recuse o pedido antes de encerrar a NC.";
+
+export type ComandoCancelamentoNc = "pedir" | "decidir" | "retirar";
+
+const SEM_PERMISSAO_POR_COMANDO: Record<ComandoCancelamentoNc, string> = {
+  pedir: "Você não tem permissão para pedir o cancelamento de NC nesta obra.",
+  decidir:
+    "Não foi possível decidir este pedido: ou você está sem permissão nesta obra, ou foi você quem pediu. Quem pediu o cancelamento não o confirma; outra pessoa precisa conferir.",
+  retirar: "Só quem pediu o cancelamento pode retirar o pedido.",
+};
+
+/** Erro de CHECK de tabela (texto do Postgres): nunca vai à tela. A frase das funções do pedido é nossa e passa. */
+const TEXTO_DO_POSTGRES = /violates check constraint|new row for relation|violates|constraint/i;
+const FRASE_CHECAGEM = "O banco não aceitou os dados do pedido. Revise categoria, motivo e evidência (até 2000 caracteres cada) e tente de novo.";
+
+export function mensagemErroCancelamentoNc(
+  err: ErroBancoEntrada | null | undefined,
+  fallback: string,
+  comando: ComandoCancelamentoNc = "pedir"
+): string {
   return mensagemErroBanco(err, {
-    rls: "Você não pode fazer isto neste pedido. Quem pediu o cancelamento não o confirma; outra pessoa precisa conferir.",
+    rls: SEM_PERMISSAO_POR_COMANDO[comando],
     duplicado: "Já existe um pedido de cancelamento esperando conferência para esta NC.",
-    checagem: err?.message || fallback,
+    checagem: err?.message && !TEXTO_DO_POSTGRES.test(err.message) ? err.message : FRASE_CHECAGEM,
     funcao_inexistente: "O banco ainda não recebeu a atualização do cancelamento de NC. Avise o administrador da plataforma.",
     padrao: fallback,
   });
