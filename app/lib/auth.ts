@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { logger } from "@/lib/logger";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -140,10 +141,14 @@ export async function listAccessibleObras(): Promise<ObraSummary[] | null> {
   if (!user) return null;
 
   // Passo 1: memberships do usuário (RLS já filtra por user_id via JWT).
-  const { data: memberships, error: mErr } = await supabase
-    .from("projeto_membership")
-    .select("projeto_id, role")
-    .eq("user_id", user.id);
+  // T-11.4: checar is_tenant_admin antes de rotular role:"admin".
+  // T-209: via `is_tenant_admin()` e não pela linha `app_user`, que a RLS
+  // esconde do Master Admin enquanto ele assume outro cliente.
+  // As duas leituras não dependem uma da outra: saem juntas (uma espera só).
+  const [{ data: memberships, error: mErr }, { data: ehAdmin }] = await Promise.all([
+    supabase.from("projeto_membership").select("projeto_id, role").eq("user_id", user.id),
+    supabase.rpc("is_tenant_admin"),
+  ]);
 
   if (mErr) {
     throw falhaLeituraObras(mErr, "memberships");
@@ -152,10 +157,6 @@ export async function listAccessibleObras(): Promise<ObraSummary[] | null> {
   let projetoIds: string[];
   let roleByProjeto: Map<string, string>;
 
-  // T-11.4: checar is_tenant_admin antes de rotular role:"admin".
-  // T-209: via `is_tenant_admin()` e não pela linha `app_user`, que a RLS
-  // esconde do Master Admin enquanto ele assume outro cliente.
-  const { data: ehAdmin } = await supabase.rpc("is_tenant_admin");
   const isTenantAdmin = Boolean(ehAdmin);
 
   // D-B (2026-09-28): o admin do cliente vê TODAS as concessões mesmo tendo
@@ -269,16 +270,22 @@ export async function requireActiveObra(): Promise<string> {
     redirect("/obras");
   }
 
-  const supabase = await createServerClient();
-  const { data, error } = await supabase.rpc("user_has_obra", {
-    p_obra: obraCookie,
-  });
-  if (error || !data) {
+  if (!(await usuarioTemObra(obraCookie))) {
     redirect("/obras");
   }
 
   return obraCookie;
 }
+
+/**
+ * `user_has_obra` uma vez por pedido (`cache()` do React: vale só dentro do pedido, nunca entre pedidos nem entre
+ * usuários). O layout e a página perguntam o mesmo. Erro na RPC nega.
+ */
+const usuarioTemObra = cache(async (obra: string): Promise<boolean> => {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("user_has_obra", { p_obra: obra });
+  return !error && Boolean(data);
+});
 
 /**
  * Contexto completo da obra ativa: `{ obraId, projetoId }`.
@@ -407,6 +414,11 @@ export const SO_CONSULTA = "Seu papel nesta obra é só de consulta. Peça a um 
 export async function podeEscrever(obraId?: string | null): Promise<boolean> {
   const obra = obraId ?? (await getActiveObraId());
   if (!obra) return false;
+  return lerPodeEscrever(obra);
+}
+
+/** Uma ida por obra e por pedido (`cache()` do React, nunca entre pedidos). A obra é resolvida fora, antes da chave. */
+const lerPodeEscrever = cache(async (obra: string): Promise<boolean> => {
   const supabase = await createServerClient();
   const { data, error } = await supabase.rpc("pode_escrever_obra", { p_obra: obra });
   if (error) {
@@ -414,7 +426,7 @@ export async function podeEscrever(obraId?: string | null): Promise<boolean> {
     return false;
   }
   return Boolean(data);
-}
+});
 
 /** Frase da exportação recusada (HTTP 403) a quem não vê relatórios (P-04). */
 export const SEM_ACESSO_RELATORIOS =
@@ -430,6 +442,11 @@ export const SEM_ACESSO_RELATORIOS =
 export async function podeVerRelatorios(obraId?: string | null): Promise<boolean> {
   const obra = obraId ?? (await getActiveObraId());
   if (!obra) return false;
+  return lerPodeVerRelatorios(obra);
+}
+
+/** Uma resposta por obra e por pedido (`cache()` do React, nunca entre pedidos). */
+const lerPodeVerRelatorios = cache(async (obra: string): Promise<boolean> => {
   const supabase = await createServerClient();
   const { data, error } = await supabase.rpc("pode_ver_relatorios", { p_obra: obra });
   if (!error) return Boolean(data);
@@ -452,16 +469,20 @@ export async function podeVerRelatorios(obraId?: string | null): Promise<boolean
     .eq("user_id", user.id)
     .maybeSingle();
   return papelVeRelatorios((m as { role?: string } | null)?.role);
-}
+});
 
 /**
  * Topo das páginas de relatório. Sem obra ativa válida, vai para `/obras` (`requireActiveObra`); quem não
  * vê relatórios nela volta para `/home`, o mesmo destino do `requireAdmin` nas telas da administração.
- * Devolve a obra ativa.
+ * Devolve a obra ativa. As duas perguntas saem juntas (uma espera só); a de obra vale primeiro, e a de relatórios
+ * sobre uma obra que a pessoa não tem só devolve "não".
  */
 export async function exigirVerRelatorios(): Promise<string> {
-  const obra = await requireActiveObra();
-  if (!(await podeVerRelatorios(obra))) redirect(`/home?aviso=${AVISO_SEM_RELATORIOS}`);
+  const obra = (await cookies()).get(ACTIVE_OBRA_COOKIE)?.value;
+  if (!obra) redirect("/obras");
+  const [temObra, ve] = await Promise.all([usuarioTemObra(obra), podeVerRelatorios(obra)]);
+  if (!temObra) redirect("/obras");
+  if (!ve) redirect(`/home?aviso=${AVISO_SEM_RELATORIOS}`);
   return obra;
 }
 
@@ -531,7 +552,7 @@ export async function podeVerFichas(obraId?: string | null): Promise<boolean> {
  * não tem obra ativa: as telas de ficha tiram a obra da própria ficha. Espelha `eh_so_laboratorio`. Erro na RPC = não
  * (cai no caminho dos outros papéis, que o banco já guarda).
  */
-export async function ehSoLaboratorio(): Promise<boolean> {
+export const ehSoLaboratorio = cache(async (): Promise<boolean> => {
   const supabase = await createServerClient();
   const { data, error } = await supabase.rpc("eh_so_laboratorio");
   if (error) {
@@ -539,7 +560,7 @@ export async function ehSoLaboratorio(): Promise<boolean> {
     return false;
   }
   return Boolean(data);
-}
+});
 
 /**
  * Obra das actions e telas de UMA ficha. Laboratório: a obra da ficha (RLS: só enxerga as da concessão dele; ficha
@@ -719,6 +740,11 @@ export async function podeHabilitarEmpreiteira(obraId: string): Promise<boolean>
 async function podePorRpc(rpc: string, obraId?: string | null): Promise<boolean> {
   const obra = obraId ?? (await getActiveObraId());
   if (!obra) return false;
+  return lerPodePorRpc(rpc, obra);
+}
+
+/** Uma ida por função e obra, por pedido (`cache()` do React, nunca entre pedidos). Erro nega. */
+const lerPodePorRpc = cache(async (rpc: string, obra: string): Promise<boolean> => {
   const supabase = await createServerClient();
   const { data, error } = await supabase.rpc(rpc, { p_obra: obra });
   if (error) {
@@ -726,7 +752,7 @@ async function podePorRpc(rpc: string, obraId?: string | null): Promise<boolean>
     return false;
   }
   return Boolean(data);
-}
+});
 
 /**
  * T-250 (DECISÃO-73): fiscal da usina — abre/fecha lote, registra saída,
