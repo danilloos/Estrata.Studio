@@ -3,7 +3,7 @@ import { listAccessibleObras, podeEscrever, type ObraSummary } from "@/lib/auth"
 import { createServerClient } from "@/lib/supabase-server";
 import { countTarefasAtivasUsuario } from "@/lib/tarefa/queries";
 import { contarPendentesDoMenu } from "@/lib/descarga/pendentes_menu";
-import { getTenantAccentVars } from "@/lib/theme/queries";
+import { accentCssVars } from "@/lib/theme/accent";
 import { getPlatformContexto, listClientesAtivos, tocarAssuncaoAtual } from "@/lib/platform/queries";
 import { usuarioAceitouVigente } from "@/lib/lgpd/aceite";
 import { faixaKmTexto, kmTexto } from "@/lib/domain/obra/rotulo";
@@ -53,28 +53,28 @@ export async function montarContextoShell(user: UsuarioShell, obraId: string | n
 
   // T-219 #17: 1ª onda — leituras que não dependem uma da outra saem juntas (eram 7 idas ao
   // banco em série em toda tela interna).
-  const [escreve, obrasAcessiveis, tenantRow, appUserRow, pc, tarefasCount, accentVars, aceitou, aplicacoesPendentes] = await Promise.all([
+  const [escreve, obrasAcessiveis, tenantRow, appUserRow, pc, tarefasCount, aceitou, aplicacoesPendentes] = await Promise.all([
     // T-214 D2: o leitor so le; o contexto esconde os controles de escrita.
     // Sem obra não chama o banco (`podeEscrever(null)` cairia no cookie, que aqui pode estar velho).
     obraId ? podeEscrever(obraId) : Promise.resolve(false),
     // Obras acessíveis agrupadas por concessão (projeto) — fonte única é a
     // mesma do login (listAccessibleObras, RLS resolve).
     listAccessibleObras(),
-    supabase.from("tenant").select("id, nome, logo_url").maybeSingle(),
+    // T-85: acento visual do tenant (`cor_acento`) vem na mesma leitura do cliente; resolvido aqui (server) para o
+    // HTML já sair pintado — ver Shell.accentVars. Falha ou cor inválida: `accentCssVars` cai no padrão.
+    supabase.from("tenant").select("id, nome, logo_url, cor_acento").maybeSingle(),
     supabase.from("app_user").select("nome, is_tenant_admin").eq("id", user.id).maybeSingle(),
     // T-209: a linha app_user do Master Admin some enquanto ele assume outro cliente.
     getPlatformContexto(),
     // T-63: badge do nav "Minhas Tarefas" (abertas + em_andamento atribuídas).
     countTarefasAtivasUsuario(),
-    // T-85: acento visual do tenant. Resolvido aqui (server) para o HTML já
-    // sair pintado — ver Shell.accentVars.
-    getTenantAccentVars(),
     // T-259: sem aceite da versão vigente dos Termos, a tela /aceite vem antes (Master da VDC não aceita).
     usuarioAceitouVigente(user.id),
     // 0204: selo "Aplicação" = cadastros manuais pendentes da obra aberta, só para quem decide; falha = 0 (sem selo).
     contarPendentesDoMenu(obraId),
   ]);
   const precisaAceitar = !aceitou && !pc?.isPlatformAdmin;
+  const accentVars = accentCssVars((tenantRow.data?.cor_acento as string | null | undefined) ?? null);
 
   // Role do usuário na concessão ativa (membership vive no projeto). A concessão ativa é a
   // do projeto da obra ativa — sai das obras já lidas, sem esperar o km.

@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createServerClient } from "@/lib/supabase-server";
 import { logger } from "@/lib/logger";
 import { mensagemErroBanco } from "@/lib/db/erro";
@@ -38,8 +39,11 @@ export async function listObrasLaboratorio(): Promise<ObraLaboratorio[]> {
   return (data ?? []).map((o) => ({ id: o.id as string, nome: o.nome as string }));
 }
 
-/** Equipamentos do cliente (identificação). A tela de escolha oferece só os ativos; o banco recusa os inativos. */
-export async function listEquipamentosLaboratorio(): Promise<EquipamentoLaboratorio[]> {
+/**
+ * Equipamentos do cliente (identificação). A tela de escolha oferece só os ativos; o banco recusa os inativos.
+ * Uma leitura por pedido (`cache()` do React, nunca entre pedidos): a página da ficha usa a lista inteira e a dos ligados.
+ */
+export const listEquipamentosLaboratorio = cache(async (): Promise<EquipamentoLaboratorio[]> => {
   const supabase = await createServerClient();
   const { data, error } = await supabase
     .from("vw_laboratorio_equipamento")
@@ -55,7 +59,7 @@ export async function listEquipamentosLaboratorio(): Promise<EquipamentoLaborato
     descricao: e.descricao as string,
     ativo: Boolean(e.ativo),
   }));
-}
+});
 
 /** Equipamentos já ligados à ficha: vínculo (RLS: só das fichas dele) cruzado com a visão de equipamentos. */
 export async function listEquipamentosDaFichaLaboratorio(fichaId: string): Promise<EquipamentoLaboratorio[]> {

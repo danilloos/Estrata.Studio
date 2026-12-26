@@ -45,6 +45,11 @@ async function listLimitesLaboratorio(): Promise<LimiteAceiteRow[]> {
   return data as unknown as LimiteAceiteRow[];
 }
 
+/** As linhas de limite que o usuário enxerga: visão mínima para o laboratório, tabela para os demais. */
+export async function lerLimitesDoUsuario(): Promise<LimiteAceiteRow[]> {
+  return (await ehSoLaboratorio()) ? listLimitesLaboratorio() : listLimitesAceite();
+}
+
 /**
  * Limite EFETIVO de um tipo para a obra, em camadas por campo (obra > tenant >
  * normativo). Sempre devolve um valor — o motor nunca fica sem
@@ -52,9 +57,11 @@ async function listLimitesLaboratorio(): Promise<LimiteAceiteRow[]> {
  */
 export async function getLimiteEfetivo<T extends LimiteTipo>(
   obraId: string | null,
-  tipo: T
+  tipo: T,
+  /** Linhas já lidas por `lerLimitesDoUsuario` (quem pede vários tipos lê uma vez só). */
+  linhas?: LimiteAceiteRow[]
 ): Promise<LimiteValores[T]> {
-  const rows = (await ehSoLaboratorio()) ? await listLimitesLaboratorio() : await listLimitesAceite();
+  const rows = linhas ?? (await lerLimitesDoUsuario());
   const doTipo = rows.filter((r) => r.tipo === tipo);
   const override =
     obraId != null ? doTipo.find((r) => r.obra_id === obraId) : undefined;
