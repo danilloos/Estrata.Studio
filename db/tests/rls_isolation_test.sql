@@ -31285,6 +31285,423 @@ exception when others then perform pg_temp.tp_res('C1422_anular_nao_revela_reser
 end $$;
 
 -- ----------------------------------------------------------------------------
+-- 0234 — moldagem de concreto e cilindros (CPC-0001, CPC-0001-1). Casos C1470 em diante.
+-- Concessão A1 (a10, obra a100): operador a0300, gestor a0401, administrador a0100, leitor a0503, fiscal da usina a0501,
+-- apontador a0502, laboratório a0226. Concessão A2 (a20, obra a200). Cliente B: administrador b0200 (concessão b20, obra b200).
+-- ----------------------------------------------------------------------------
+reset role;
+set request.jwt.claims to '{}';
+
+-- Blocos anteriores podem ter mexido nos vínculos do cliente B: refaz o do administrador dele na concessão b20 (idempotente).
+insert into public.projeto_membership (user_id, projeto_id, role)
+values ('00000000-0000-0000-0000-0000000b0200'::uuid, '00000000-0000-0000-0000-000000000b20'::uuid, 'admin')
+on conflict (user_id, projeto_id) do update set role = 'admin';
+set check_function_bodies = off;
+-- Ficha de concreto (FE07 ou FE08) criada pelo dono do banco. `p_status` validado entra em duas etapas (a ficha nasce aberta).
+create function pg_temp.cc_fid(p_n int) returns uuid language sql as $$
+  select ('00000000-0000-0000-0000-0000002340' || lpad(p_n::text, 2, '0'))::uuid $$;
+create function pg_temp.cc_ficha(p_n int, p_fe text, p_obra uuid, p_status text default 'em_coleta',
+                                 p_tenant uuid default '00000000-0000-0000-0000-0000000000a1') returns uuid language plpgsql as $$
+begin
+  insert into public.ficha_en_saio (id, tenant_id, obra_id, fe_code, familia, unidade, obra, estaca_km, contrato, data_coleta, data_ensaio, status)
+  values (pg_temp.cc_fid(p_n), p_tenant, p_obra, p_fe, case when p_fe = 'FE17' then 'ligantes' else 'concreto_portland' end,
+          'MPa', 'Obra', '1+000', 'CTR', '2026-12-01', '2026-12-01', case when p_status = 'validado' then 'em_coleta' else p_status end);
+  if p_status = 'validado' then
+    update public.ficha_en_saio set status = 'validado' where id = pg_temp.cc_fid(p_n);
+  end if;
+  return pg_temp.cc_fid(p_n);
+end $$;
+create function pg_temp.cc_mol(p_codigo text, p_proj uuid default '00000000-0000-0000-0000-000000000a10') returns uuid language sql as $$
+  select id from public.concreto_moldagem where codigo = p_codigo and projeto_id = p_proj $$;
+create function pg_temp.cc_cil(p_codigo text, p_num int, p_proj uuid default '00000000-0000-0000-0000-000000000a10') returns uuid language sql as $$
+  select c.id from public.concreto_cilindro c join public.concreto_moldagem m on m.id = c.moldagem_id
+   where m.codigo = p_codigo and m.projeto_id = p_proj and c.numero = p_num $$;
+-- Onde o cilindro está: 'ficha:posição' ou '-'.
+create function pg_temp.cc_onde(p_cil uuid) returns text language sql as $$
+  select coalesce(ficha_id::text || ':' || ficha_posicao, '-') from public.concreto_cilindro where id = p_cil $$;
+-- Cria a moldagem pela função única, como o usuário; devolve o código ou 'E:' || SQLSTATE.
+create function pg_temp.cc_nova(p_user text, p_tenant text, p_proj text, p_obra text, p_idades text, p_peca text default 'Laje do bloco 3',
+                                p_data text default '2026-12-01', p_fck text default '30') returns text language sql as $$
+  select pg_temp.rs_val(p_user, p_tenant, format('select (public.concreto_criar_moldagem(%L::uuid, %L::uuid, %L, %L::date, null, %s, null, null, %L::int[])).codigo',
+                                                 p_proj, p_obra, p_peca, p_data, p_fck, p_idades)) $$;
+
+-- Blocos anteriores excluíram a concessão b20 do cliente B: estes casos usam uma concessão própria do cliente B (b23, obra b230).
+insert into public.projeto (id, tenant_id, nome, codigo)
+values ('00000000-0000-0000-0000-000000000b23'::uuid, '00000000-0000-0000-0000-0000000000b2'::uuid, 'Projeto B concreto', 'B23');
+insert into public.obra (id, tenant_id, projeto_id, nome, codigo, status)
+values ('00000000-0000-0000-0000-00000000b230'::uuid, '00000000-0000-0000-0000-0000000000b2'::uuid, '00000000-0000-0000-0000-000000000b23'::uuid, 'Obra B concreto', 'B23', 'ativo');
+insert into public.projeto_membership (user_id, projeto_id, role)
+values ('00000000-0000-0000-0000-0000000b0200'::uuid, '00000000-0000-0000-0000-000000000b23'::uuid, 'admin')
+on conflict (user_id, projeto_id) do update set role = 'admin';
+-- C1470 — operador, gestor e administrador criam pela função única; o código CPC nasce no banco, um contador por concessão
+-- (A1 dá 0001 e 0002; A2 e o cliente B começam no 0001); cada cilindro ganha número 1, 2, 3, a idade digitada e a data prevista = data + idade.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; b constant text := '00000000-0000-0000-0000-0000000000b2';
+  p1 constant text := '00000000-0000-0000-0000-000000000a10'; p2 constant text := '00000000-0000-0000-0000-000000000a20'; pb constant text := '00000000-0000-0000-0000-000000000b23';
+  op constant text := '00000000-0000-0000-0000-0000000a0300'; ge constant text := '00000000-0000-0000-0000-0000000a0401';
+  ad constant text := '00000000-0000-0000-0000-0000000a0100'; ad_b constant text := '00000000-0000-0000-0000-0000000b0200';
+  r1 text; r2 text; r3 text; r4 text; v_cil text; v_por text;
+begin
+  r1 := pg_temp.cc_nova(op, a, p1, '00000000-0000-0000-0000-00000000a100', '{7,7,28}');
+  r2 := pg_temp.cc_nova(ge, a, p1, '00000000-0000-0000-0000-00000000a100', '{7,28}');
+  r3 := pg_temp.cc_nova(ad, a, p2, '00000000-0000-0000-0000-00000000a200', '{3}');
+  r4 := pg_temp.cc_nova(ad_b, b, pb, '00000000-0000-0000-0000-00000000b230', '{7}');
+  select string_agg(c.numero || '/' || c.idade_prevista_dias || '/' || c.data_prevista_rompimento, ' ' order by c.numero) into v_cil
+    from public.concreto_cilindro c where c.moldagem_id = pg_temp.cc_mol('CPC-0001');
+  select criado_por::text into v_por from public.concreto_moldagem where id = pg_temp.cc_mol('CPC-0001');
+  perform pg_temp.tp_res('C1470_concreto_cria_pela_funcao_codigo_e_cilindros_do_banco',
+    r1 = 'CPC-0001' and r2 = 'CPC-0002' and r3 = 'CPC-0001' and r4 = 'CPC-0001'
+    and v_cil = '1/7/2026-12-08 2/7/2026-12-08 3/28/2026-12-29' and v_por = op,
+    format('operador=%s · gestor=%s · A2=%s · B=%s · cilindros=%s · criado por operador=%s', r1, r2, r3, r4, v_cil, v_por = op));
+exception when others then perform pg_temp.tp_res('C1470_concreto_cria_pela_funcao_codigo_e_cilindros_do_banco', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1471 — quem não escreve na concessão não cria: leitor, fiscal da usina, apontador, laboratório, administrador de outro cliente e
+-- quem está sem sessão; a tentativa recusada não gasta número (o contador de A1 segue em 2) e nada fica gravado.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; b constant text := '00000000-0000-0000-0000-0000000000b2';
+  p1 constant text := '00000000-0000-0000-0000-000000000a10'; o1 constant text := '00000000-0000-0000-0000-00000000a100';
+  v text; v_ult int; v_n int;
+begin
+  select string_agg(x.n || '=' || pg_temp.cc_nova(x.u, case when x.n = 'outro_cliente' then b else a end, p1, o1, '{7}'), ' ' order by x.n) into v
+    from (values ('leitor', '00000000-0000-0000-0000-0000000a0503'), ('fiscal', '00000000-0000-0000-0000-0000000a0501'),
+                 ('apontador', '00000000-0000-0000-0000-0000000a0502'), ('laboratorio', '00000000-0000-0000-0000-0000000a0226'),
+                 ('outro_cliente', '00000000-0000-0000-0000-0000000b0200')) x(n, u);
+  v := v || ' sem_sessao=' || pg_temp.cc_nova(null, a, p1, o1, '{7}');
+  select ultimo into v_ult from public.concreto_contador where projeto_id = p1::uuid;
+  select count(*) into v_n from public.concreto_moldagem where projeto_id = p1::uuid;
+  perform pg_temp.tp_res('C1471_concreto_quem_nao_escreve_nao_cria_e_nao_gasta_numero',
+    v not like '%CPC-%' and v not like '%=ok%' and v_ult = 2 and v_n = 2, format('%s · contador=%s · moldagens=%s', v, v_ult, v_n));
+exception when others then perform pg_temp.tp_res('C1471_concreto_quem_nao_escreve_nao_cria_e_nao_gasta_numero', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1472 — leitura: membros da concessão (operador, gestor, leitor) leem as 2 moldagens e os 5 cilindros de A1; o administrador do cliente lê
+-- também a de A2; o laboratório lê só A1 (não A2); o administrador do outro cliente lê só a dele.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; b constant text := '00000000-0000-0000-0000-0000000000b2';
+  q_m constant text := 'select count(*)::text from public.concreto_moldagem'; q_c constant text := 'select count(*)::text from public.concreto_cilindro';
+  v text;
+begin
+  select string_agg(x.n || '=' || pg_temp.rs_val(x.u, case when x.n = 'outro_cliente' then b else a end, q_m) || '/' || pg_temp.rs_val(x.u, case when x.n = 'outro_cliente' then b else a end, q_c), ' ' order by x.n) into v
+    from (values ('admin', '00000000-0000-0000-0000-0000000a0100'), ('gestor', '00000000-0000-0000-0000-0000000a0401'),
+                 ('laboratorio', '00000000-0000-0000-0000-0000000a0226'), ('leitor', '00000000-0000-0000-0000-0000000a0503'),
+                 ('operador', '00000000-0000-0000-0000-0000000a0300'), ('outro_cliente', '00000000-0000-0000-0000-0000000b0200')) x(n, u);
+  perform pg_temp.tp_res('C1472_concreto_leitura_por_papel_concessao_e_cliente',
+    v = 'admin=3/6 gestor=2/5 laboratorio=2/5 leitor=2/5 operador=2/5 outro_cliente=1/1', v);
+exception when others then perform pg_temp.tp_res('C1472_concreto_leitura_por_papel_concessao_e_cliente', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1473 — o código é do banco e não muda: o código informado na inserção é ignorado (CPC-0003); trocar código, número do cilindro,
+-- concessão, cliente ou o contador de cilindros da moldagem é recusado (23514), por qualquer papel que escreve.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; p1 constant text := '00000000-0000-0000-0000-000000000a10';
+  o1 constant text := '00000000-0000-0000-0000-00000000a100'; op constant text := '00000000-0000-0000-0000-0000000a0300';
+  v_ins text; v_cod text; v_num text; v_proj text; v_ten text; v_ult text; v_id uuid;
+begin
+  v_ins := pg_temp.rs_val(op, a, format($q$insert into public.concreto_moldagem (tenant_id, projeto_id, obra_id, codigo, peca_concretada, data_moldagem, fck_mpa)
+                                           values (%L, %L, %L, 'INFORMADO', 'Pilar P4', '2026-12-02', 25) returning codigo$q$, a, p1, o1));
+  v_id := pg_temp.cc_mol('CPC-0003');
+  v_cod := pg_temp.rs_try(op, a, format($q$update public.concreto_moldagem set codigo = 'CPC-0099' where id = %L$q$, pg_temp.cc_mol('CPC-0001')));
+  v_num := pg_temp.rs_try(op, a, format($q$update public.concreto_cilindro set numero = 9 where id = %L$q$, pg_temp.cc_cil('CPC-0001', 1)));
+  v_proj := pg_temp.rs_try(op, a, format($q$update public.concreto_moldagem set projeto_id = '00000000-0000-0000-0000-000000000a20' where id = %L$q$, pg_temp.cc_mol('CPC-0001')));
+  v_ten := pg_temp.rs_try(op, a, format($q$update public.concreto_moldagem set tenant_id = '00000000-0000-0000-0000-0000000000b2' where id = %L$q$, pg_temp.cc_mol('CPC-0001')));
+  v_ult := pg_temp.rs_try(op, a, format($q$update public.concreto_moldagem set ultimo_cilindro = 0 where id = %L$q$, pg_temp.cc_mol('CPC-0001')));
+  perform pg_temp.tp_res('C1473_concreto_codigo_e_numero_nao_mudam',
+    v_ins = 'CPC-0003' and v_id is not null and v_cod = '23514' and v_num = '23514' and v_proj = '23514' and v_ten = '23514' and v_ult = '23514',
+    format('informado→%s · trocar código=%s · número=%s · concessão=%s · cliente=%s · contador de cilindros=%s', v_ins, v_cod, v_num, v_proj, v_ten, v_ult));
+exception when others then perform pg_temp.tp_res('C1473_concreto_codigo_e_numero_nao_mudam', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1474 — a data prevista nunca diverge de data da moldagem + idade: gravar outra data é ignorado; mudar a data da moldagem (sem cilindro
+-- ligado) e mudar a idade refazem a conta; nenhuma linha da tabela fica fora da conta.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; op constant text := '00000000-0000-0000-0000-0000000a0300';
+  m2 uuid := pg_temp.cc_mol('CPC-0002'); v_forja text; v_data text; v_idade text; v_fora int;
+begin
+  perform pg_temp.rs_try(op, a, format($q$update public.concreto_cilindro set data_prevista_rompimento = '2030-01-01' where id = %L$q$, pg_temp.cc_cil('CPC-0001', 1)));
+  select data_prevista_rompimento::text into v_forja from public.concreto_cilindro where id = pg_temp.cc_cil('CPC-0001', 1);
+  perform pg_temp.rs_try(op, a, format($q$update public.concreto_moldagem set data_moldagem = '2026-12-10' where id = %L$q$, m2));
+  select string_agg(data_prevista_rompimento::text, ' ' order by numero) into v_data from public.concreto_cilindro where moldagem_id = m2;
+  perform pg_temp.rs_try(op, a, format($q$update public.concreto_cilindro set idade_prevista_dias = 10 where id = %L$q$, pg_temp.cc_cil('CPC-0002', 1)));
+  select string_agg(data_prevista_rompimento::text, ' ' order by numero) into v_idade from public.concreto_cilindro where moldagem_id = m2;
+  select count(*) into v_fora from public.concreto_cilindro c join public.concreto_moldagem m on m.id = c.moldagem_id
+   where c.data_prevista_rompimento is distinct from m.data_moldagem + c.idade_prevista_dias;
+  perform pg_temp.tp_res('C1474_concreto_data_prevista_e_data_mais_idade_sempre',
+    v_forja = '2026-12-08' and v_data = '2026-12-17 2027-01-07' and v_idade = '2026-12-20 2027-01-07' and v_fora = 0,
+    format('data forjada→%s · data da moldagem mudou→%s · idade mudou→%s · fora da conta=%s', v_forja, v_data, v_idade, v_fora));
+exception when others then perform pg_temp.tp_res('C1474_concreto_data_prevista_e_data_mais_idade_sempre', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1475 — campos: peça em branco, fck zero ou negativo, nenhuma idade, mais de 50, idade zero ou vazia, lista nula e obra de outra concessão
+-- são recusados (23514) e não gastam número; direto na tabela, fck negativo e idade zero também.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; op constant text := '00000000-0000-0000-0000-0000000a0300';
+  p1 constant text := '00000000-0000-0000-0000-000000000a10'; o1 constant text := '00000000-0000-0000-0000-00000000a100';
+  v text; v_ult int; v_obra text; v_fck text; v_idade text; v_nula text;
+begin
+  select string_agg(x.n || '=' || pg_temp.cc_nova(op, a, p1, o1, x.idades, x.peca, '2026-12-01', x.fck), ' ' order by x.n) into v
+    from (values ('peca_branca', '{7}', '   ', '30'), ('fck_zero', '{7}', 'Laje', '0'), ('fck_negativo', '{7}', 'Laje', '-5'),
+                 ('sem_idade', '{}', 'Laje', '30'), ('51_idades', (select '{' || string_agg('7', ',') || '}' from generate_series(1, 51)), 'Laje', '30'),
+                 ('idade_zero', '{0}', 'Laje', '30'), ('idade_nula', '{7,NULL}', 'Laje', '30')) x(n, idades, peca, fck);
+  v_nula := pg_temp.rs_try(op, a, format($q$select public.concreto_criar_moldagem(%L::uuid, %L::uuid, 'Laje', '2026-12-01', null, 30, null, null, null::int[])$q$, p1, o1));
+  v_obra := pg_temp.cc_nova(op, a, p1, '00000000-0000-0000-0000-00000000a200', '{7}');
+  v_fck := pg_temp.rs_try(op, a, format($q$insert into public.concreto_moldagem (tenant_id, projeto_id, obra_id, peca_concretada, data_moldagem, fck_mpa) values (%L, %L, %L, 'x', '2026-12-01', -1)$q$, a, p1, o1));
+  v_idade := pg_temp.rs_try(op, a, format($q$insert into public.concreto_cilindro (tenant_id, projeto_id, moldagem_id, idade_prevista_dias) values (%L, %L, %L, 0)$q$, a, p1, pg_temp.cc_mol('CPC-0001')));
+  select ultimo into v_ult from public.concreto_contador where projeto_id = p1::uuid;
+  perform pg_temp.tp_res('C1475_concreto_campos_invalidos_recusados_sem_gastar_numero',
+    v not like '%CPC-%' and v not like '%=ok%' and (length(v) - length(replace(v, 'E:23514', ''))) / 7 = 7
+    and v_nula = '23514' and v_obra = 'E:23514' and v_fck = '23514' and v_idade = '23514' and v_ult = 3,
+    format('%s · lista nula=%s · obra de outra concessão=%s · fck negativo direto=%s · idade zero direto=%s · contador=%s', v, v_nula, v_obra, v_fck, v_idade, v_ult));
+exception when others then perform pg_temp.tp_res('C1475_concreto_campos_invalidos_recusados_sem_gastar_numero', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- Fichas e moldagem de apoio aos casos de ligação (dono do banco).
+do $$
+begin
+  perform pg_temp.cc_ficha(1, 'FE07', '00000000-0000-0000-0000-00000000a100');
+  perform pg_temp.cc_ficha(2, 'FE08', '00000000-0000-0000-0000-00000000a100', 'rascunho');
+  perform pg_temp.cc_ficha(3, 'FE17', '00000000-0000-0000-0000-00000000a100');
+  perform pg_temp.cc_ficha(4, 'FE07', '00000000-0000-0000-0000-00000000a200');
+  perform pg_temp.cc_ficha(5, 'FE07', '00000000-0000-0000-0000-00000000a100');
+  perform pg_temp.cc_ficha(6, 'FE07', '00000000-0000-0000-0000-00000000a100', 'validado');
+  perform pg_temp.cc_ficha(7, 'FE07', '00000000-0000-0000-0000-00000000a100');
+  update public.ficha_en_saio set excluido_em = now() where id = pg_temp.cc_fid(7);
+  perform pg_temp.cc_ficha(8, 'FE07', '00000000-0000-0000-0000-00000000b200', 'em_coleta', '00000000-0000-0000-0000-0000000000b2');
+  perform pg_temp.cc_nova('00000000-0000-0000-0000-0000000a0300', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', '00000000-0000-0000-0000-00000000a100', '{28,28,28}', 'Viga V2');
+end $$;
+
+-- C1476 — ligar à ficha: o laboratório liga 2 cilindros de 7 dias da mesma moldagem à ficha FE07 (cp1 e cp2); o gestor liga à FE07 de outra
+-- moldagem; a ficha FE08 recebe 2 cilindros de 28 dias (cp1, cp2). Uma posição já ocupada (23505), uma posição que a ficha não tem (cp3,
+-- 23514), ficha sem posição (23514) e um cilindro de outra idade na mesma ficha (23514) são recusados.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; lab constant text := '00000000-0000-0000-0000-0000000a0226';
+  ge constant text := '00000000-0000-0000-0000-0000000a0401'; op constant text := '00000000-0000-0000-0000-0000000a0300';
+  v1 text; v2 text; v_g text; v_f2a text; v_f2b text; v_dup text; v_cp3 text; v_idade text; v_dupla text;
+  c1 uuid := pg_temp.cc_cil('CPC-0001', 1); c2 uuid := pg_temp.cc_cil('CPC-0001', 2); c3 uuid := pg_temp.cc_cil('CPC-0001', 3);
+  m4 uuid := pg_temp.cc_cil('CPC-0004', 1);
+begin
+  v1 := pg_temp.rs_try(lab, a, format($q$update public.concreto_cilindro set ficha_id = %L, ficha_posicao = 'cp1' where id = %L$q$, pg_temp.cc_fid(1), c1));
+  v2 := pg_temp.rs_try(lab, a, format($q$update public.concreto_cilindro set ficha_id = %L, ficha_posicao = 'cp2' where id = %L$q$, pg_temp.cc_fid(1), c2));
+  v_idade := pg_temp.rs_try(lab, a, format($q$update public.concreto_cilindro set ficha_id = %L, ficha_posicao = 'cp1' where id = %L$q$, pg_temp.cc_fid(1), c3));
+  v_g := pg_temp.rs_try(ge, a, format($q$update public.concreto_cilindro set ficha_id = %L, ficha_posicao = 'cp1' where id = %L$q$, pg_temp.cc_fid(5), pg_temp.cc_cil('CPC-0002', 2)));
+  v_f2a := pg_temp.rs_try(op, a, format($q$update public.concreto_cilindro set ficha_id = %L, ficha_posicao = 'cp1' where id = %L$q$, pg_temp.cc_fid(2), m4));
+  v_f2b := pg_temp.rs_try(op, a, format($q$update public.concreto_cilindro set ficha_id = %L, ficha_posicao = 'cp2' where id = %L$q$, pg_temp.cc_fid(2), pg_temp.cc_cil('CPC-0004', 2)));
+  v_dup := pg_temp.rs_try(op, a, format($q$update public.concreto_cilindro set ficha_id = %L, ficha_posicao = 'cp1' where id = %L$q$, pg_temp.cc_fid(2), pg_temp.cc_cil('CPC-0004', 3)));
+  v_cp3 := pg_temp.rs_try(op, a, format($q$update public.concreto_cilindro set ficha_id = %L, ficha_posicao = 'cp3' where id = %L$q$, pg_temp.cc_fid(2), pg_temp.cc_cil('CPC-0004', 3)));
+  v_dupla := pg_temp.rs_try(op, a, format($q$update public.concreto_cilindro set ficha_id = %L where id = %L$q$, pg_temp.cc_fid(2), pg_temp.cc_cil('CPC-0004', 3)));
+  perform pg_temp.tp_res('C1476_concreto_liga_cilindro_a_ficha_fe07_e_fe08',
+    v1 = 'ok' and v2 = 'ok' and v_g = 'ok' and v_f2a = 'ok' and v_f2b = 'ok'
+    and v_dup = '23505' and v_cp3 = '23514' and v_idade = '23514' and v_dupla = '23514'
+    and pg_temp.cc_onde(c1) = pg_temp.cc_fid(1)::text || ':cp1' and pg_temp.cc_onde(c2) = pg_temp.cc_fid(1)::text || ':cp2' and pg_temp.cc_onde(c3) = '-',
+    format('lab cp1=%s · lab cp2=%s · idade diferente=%s · gestor=%s · FE08 cp1=%s · FE08 cp2=%s · posição ocupada=%s · cp3=%s · ficha sem posição=%s', v1, v2, v_idade, v_g, v_f2a, v_f2b, v_dup, v_cp3, v_dupla));
+exception when others then perform pg_temp.tp_res('C1476_concreto_liga_cilindro_a_ficha_fe07_e_fe08', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1477 — regras da ficha: de outro tipo (FE17), de outra moldagem, validada, excluída e de outra obra são recusadas (23514); ficha que o
+-- usuário não pode preencher (outra concessão, outro cliente) dá 42501, sem dizer se existe; leitor, fiscal e apontador não ligam nada.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; ad constant text := '00000000-0000-0000-0000-0000000a0100';
+  op constant text := '00000000-0000-0000-0000-0000000a0300'; lab constant text := '00000000-0000-0000-0000-0000000a0226';
+  c1 uuid := pg_temp.cc_cil('CPC-0002', 1); v_tipo text; v_outra text; v_valida text; v_excl text; v_obra text; v_op_obra text; v_lab_obra text; v_cli text; v_papeis text;
+begin
+  v_tipo := pg_temp.rs_try(op, a, format($q$update public.concreto_cilindro set ficha_id = %L, ficha_posicao = 'cp1' where id = %L$q$, pg_temp.cc_fid(3), c1));
+  v_outra := pg_temp.rs_try(op, a, format($q$update public.concreto_cilindro set ficha_id = %L, ficha_posicao = 'cp2' where id = %L$q$, pg_temp.cc_fid(1), pg_temp.cc_cil('CPC-0002', 2)));
+  v_valida := pg_temp.rs_try(op, a, format($q$update public.concreto_cilindro set ficha_id = %L, ficha_posicao = 'cp1' where id = %L$q$, pg_temp.cc_fid(6), c1));
+  v_excl := pg_temp.rs_try(op, a, format($q$update public.concreto_cilindro set ficha_id = %L, ficha_posicao = 'cp1' where id = %L$q$, pg_temp.cc_fid(7), c1));
+  v_obra := pg_temp.rs_try(ad, a, format($q$update public.concreto_cilindro set ficha_id = %L, ficha_posicao = 'cp1' where id = %L$q$, pg_temp.cc_fid(4), c1));
+  v_op_obra := pg_temp.rs_try(op, a, format($q$update public.concreto_cilindro set ficha_id = %L, ficha_posicao = 'cp1' where id = %L$q$, pg_temp.cc_fid(4), c1));
+  v_lab_obra := pg_temp.rs_try(lab, a, format($q$update public.concreto_cilindro set ficha_id = %L, ficha_posicao = 'cp1' where id = %L$q$, pg_temp.cc_fid(4), c1));
+  v_cli := pg_temp.rs_try(ad, a, format($q$update public.concreto_cilindro set ficha_id = %L, ficha_posicao = 'cp1' where id = %L$q$, pg_temp.cc_fid(8), c1));
+  select string_agg(x.n || '=' || pg_temp.rs_try(x.u, a, format($q$update public.concreto_cilindro set ficha_id = %L, ficha_posicao = 'cp1' where id = %L$q$, pg_temp.cc_fid(5), c1)), ' ' order by x.n) into v_papeis
+    from (values ('leitor', '00000000-0000-0000-0000-0000000a0503'), ('fiscal', '00000000-0000-0000-0000-0000000a0501'), ('apontador', '00000000-0000-0000-0000-0000000a0502')) x(n, u);
+  perform pg_temp.tp_res('C1477_concreto_ficha_de_tipo_obra_estado_e_acesso_certos',
+    v_tipo = '23514' and v_outra = '23514' and v_valida = '23514' and v_excl = '23514' and v_obra = '23514'
+    and v_op_obra = '42501' and v_lab_obra = '42501' and v_cli = '42501' and pg_temp.cc_onde(c1) = '-' and pg_temp.cc_onde(pg_temp.cc_cil('CPC-0002', 2)) = pg_temp.cc_fid(5)::text || ':cp1',
+    format('tipo=%s · outra moldagem=%s · validada=%s · excluída=%s · outra obra (admin)=%s · outra concessão operador=%s laboratório=%s · outro cliente=%s · %s',
+           v_tipo, v_outra, v_valida, v_excl, v_obra, v_op_obra, v_lab_obra, v_cli, v_papeis));
+exception when others then perform pg_temp.tp_res('C1477_concreto_ficha_de_tipo_obra_estado_e_acesso_certos', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1478 — cilindro ligado: não muda de idade nem é apagado; a moldagem dele não muda de data, de obra, nem é excluída ou apagada (23514).
+-- Ficha validada: a ligação não troca nem solta (23514), nem pelo laboratório. Ficha descartada: a ligação se solta. O que não está ligado
+-- segue editável e apagável.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; ad constant text := '00000000-0000-0000-0000-0000000a0100';
+  op constant text := '00000000-0000-0000-0000-0000000a0300'; ge constant text := '00000000-0000-0000-0000-0000000a0401'; lab constant text := '00000000-0000-0000-0000-0000000a0226';
+  m1 uuid := pg_temp.cc_mol('CPC-0001'); c1 uuid := pg_temp.cc_cil('CPC-0001', 1); cg uuid := pg_temp.cc_cil('CPC-0002', 2);
+  v_idade text; v_data text; v_excl text; v_apaga_c text; v_apaga_m text; v_obra text; v_solta_validada text; v_troca_validada text; v_lab_validada text; v_solta_descartada text; v_livre text; v_apaga_livre text;
+begin
+  v_idade := pg_temp.rs_try(op, a, format($q$update public.concreto_cilindro set idade_prevista_dias = 9 where id = %L$q$, c1));
+  v_data := pg_temp.rs_try(op, a, format($q$update public.concreto_moldagem set data_moldagem = '2026-12-05' where id = %L$q$, m1));
+  v_obra := pg_temp.rs_try(ad, a, format($q$update public.concreto_moldagem set obra_id = '00000000-0000-0000-0000-00000000a200' where id = %L$q$, m1));
+  v_excl := pg_temp.rs_try(op, a, format($q$update public.concreto_moldagem set excluido_em = now() where id = %L$q$, m1));
+  v_apaga_c := pg_temp.rs_try(ad, a, format($q$delete from public.concreto_cilindro where id = %L$q$, c1));
+  v_apaga_m := pg_temp.rs_try(ad, a, format($q$delete from public.concreto_moldagem where id = %L$q$, m1));
+  -- ficha 1 validada (dono do banco): ninguém solta nem troca
+  update public.ficha_en_saio set status = 'validado' where id = pg_temp.cc_fid(1);
+  v_solta_validada := pg_temp.rs_try(op, a, format($q$update public.concreto_cilindro set ficha_id = null, ficha_posicao = null where id = %L$q$, c1));
+  v_troca_validada := pg_temp.rs_try(ad, a, format($q$update public.concreto_cilindro set ficha_id = %L, ficha_posicao = 'cp1' where id = %L$q$, pg_temp.cc_fid(5), c1));
+  v_lab_validada := pg_temp.rs_try(lab, a, format($q$update public.concreto_cilindro set ficha_id = null, ficha_posicao = null where id = %L$q$, c1));
+  -- ficha 5 descartada (dono do banco): a ligação do gestor solta
+  update public.ficha_en_saio set status = 'descartado' where id = pg_temp.cc_fid(5);
+  v_solta_descartada := pg_temp.rs_try(ge, a, format($q$update public.concreto_cilindro set ficha_id = null, ficha_posicao = null where id = %L$q$, cg));
+  -- o que não está ligado muda e se apaga
+  v_livre := pg_temp.rs_try(op, a, format($q$update public.concreto_cilindro set idade_prevista_dias = 14 where id = %L$q$, pg_temp.cc_cil('CPC-0001', 3)));
+  v_apaga_livre := pg_temp.rs_try(ad, a, format($q$delete from public.concreto_cilindro where id = %L$q$, pg_temp.cc_cil('CPC-0001', 3)));
+  perform pg_temp.tp_res('C1478_concreto_ligado_trava_idade_data_exclusao_e_ficha_decidida',
+    v_idade = '23514' and v_data = '23514' and v_obra = '23514' and v_excl = '23514' and v_apaga_c = '23514' and v_apaga_m = '23514'
+    and v_solta_validada = '23514' and v_troca_validada = '23514' and v_lab_validada = '23514' and pg_temp.cc_onde(c1) = pg_temp.cc_fid(1)::text || ':cp1'
+    and v_solta_descartada = 'ok' and pg_temp.cc_onde(cg) = '-' and v_livre = 'ok' and v_apaga_livre = 'ok',
+    format('idade=%s · data=%s · obra=%s · excluir=%s · apagar cilindro=%s · apagar moldagem=%s · ficha validada: soltar=%s trocar=%s laboratório=%s · ficha descartada: soltar=%s · livre: editar=%s apagar=%s',
+           v_idade, v_data, v_obra, v_excl, v_apaga_c, v_apaga_m, v_solta_validada, v_troca_validada, v_lab_validada, v_solta_descartada, v_livre, v_apaga_livre));
+exception when others then perform pg_temp.tp_res('C1478_concreto_ligado_trava_idade_data_exclusao_e_ficha_decidida', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1479 — laboratório: lê e liga, mas não cria nem edita moldagem nem cilindro: mudar peça (nada muda), mudar idade (42501), apagar
+-- (nada muda), criar moldagem e criar cilindro (42501). O que o laboratório tentou mudar fica igual.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; lab constant text := '00000000-0000-0000-0000-0000000a0226';
+  p1 constant text := '00000000-0000-0000-0000-000000000a10'; o1 constant text := '00000000-0000-0000-0000-00000000a100';
+  m2 uuid := pg_temp.cc_mol('CPC-0002'); c uuid := pg_temp.cc_cil('CPC-0002', 1);
+  v_idade text; v_apaga text; v_ins_m text; v_ins_c text; v_upd_peca text; v_idade_dep int; v_n_c int; v_peca_dep text;
+begin
+  v_upd_peca := pg_temp.rs_try(lab, a, format($q$update public.concreto_moldagem set peca_concretada = 'ALTERADA' where id = %L$q$, m2));
+  v_idade := pg_temp.rs_try(lab, a, format($q$update public.concreto_cilindro set idade_prevista_dias = 99 where id = %L$q$, c));
+  v_apaga := pg_temp.rs_try(lab, a, format($q$delete from public.concreto_cilindro where id = %L$q$, c));
+  v_ins_m := pg_temp.rs_try(lab, a, format($q$insert into public.concreto_moldagem (tenant_id, projeto_id, obra_id, peca_concretada, data_moldagem, fck_mpa) values (%L, %L, %L, 'x', '2026-12-01', 30)$q$, a, p1, o1));
+  v_ins_c := pg_temp.rs_try(lab, a, format($q$insert into public.concreto_cilindro (tenant_id, projeto_id, moldagem_id, idade_prevista_dias) values (%L, %L, %L, 7)$q$, a, p1, m2));
+  select idade_prevista_dias into v_idade_dep from public.concreto_cilindro where id = c;
+  select peca_concretada into v_peca_dep from public.concreto_moldagem where id = m2;
+  select count(*) into v_n_c from public.concreto_cilindro where moldagem_id = m2;
+  perform pg_temp.tp_res('C1479_concreto_laboratorio_le_e_liga_mas_nao_cria_nem_edita',
+    v_upd_peca = 'ok' and v_peca_dep = 'Laje do bloco 3' and v_idade = '42501' and v_idade_dep = 10 and v_apaga = 'ok' and v_n_c = 2
+    and v_ins_m = '42501' and v_ins_c = '42501',
+    format('peça=%s (ficou %s) · idade=%s (ficou %s) · apagar=%s (cilindros %s) · criar moldagem=%s · criar cilindro=%s', v_upd_peca, v_peca_dep, v_idade, v_idade_dep, v_apaga, v_n_c, v_ins_m, v_ins_c));
+exception when others then perform pg_temp.tp_res('C1479_concreto_laboratorio_le_e_liga_mas_nao_cria_nem_edita', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1480 — forma: o contador é fechado à API (RLS, nenhuma política, nenhum privilégio, três travas de leitor); moldagem e cilindro têm RLS, as
+-- três travas de leitor, a trava de leitura do laboratório e a trilha de auditoria; anon não tem privilégio de tabela nem execute; toda função
+-- nova tem search_path fixo; criar moldagem é executável só por quem entrou.
+do $$
+declare
+  v_cont boolean; v_cont_pol int; v_cont_priv boolean; v_cont_leitor int; v_rls int; v_leitor int; v_lab int; v_aud int; v_anon boolean; v_sem_path text; v_fn_anon boolean; v_fn_auth boolean; v_trg int;
+begin
+  select c.relrowsecurity into v_cont from pg_class c where c.oid = to_regclass('public.concreto_contador');
+  select count(*) into v_cont_pol from pg_policies where schemaname = 'public' and tablename = 'concreto_contador' and policyname not like 'leitor_sem_escrita_%';
+  select has_table_privilege('authenticated', 'public.concreto_contador', 'select,insert,update,delete') or has_table_privilege('anon', 'public.concreto_contador', 'select,insert,update,delete') into v_cont_priv;
+  select count(*) into v_cont_leitor from pg_policies where schemaname = 'public' and tablename = 'concreto_contador' and policyname like 'leitor_sem_escrita_%' and permissive = 'RESTRICTIVE';
+  select count(*) into v_rls from pg_class c where c.relrowsecurity and c.oid in (to_regclass('public.concreto_moldagem'), to_regclass('public.concreto_cilindro'));
+  select count(*) into v_leitor from pg_policies where schemaname = 'public' and tablename in ('concreto_moldagem', 'concreto_cilindro') and policyname like 'leitor_sem_escrita_%' and permissive = 'RESTRICTIVE';
+  select count(*) into v_lab from pg_policies where schemaname = 'public' and tablename in ('concreto_moldagem', 'concreto_cilindro') and policyname = 'laboratorio_sem_leitura' and permissive = 'RESTRICTIVE' and cmd = 'SELECT';
+  select count(*) into v_aud from pg_trigger t where not t.tgisinternal and t.tgname in ('trg_audit_concreto_moldagem', 'trg_audit_concreto_cilindro');
+  select has_table_privilege('anon', 'public.concreto_moldagem', 'select,insert,update,delete') or has_table_privilege('anon', 'public.concreto_cilindro', 'select,insert,update,delete') into v_anon;
+  select string_agg(p.proname, ', ') into v_sem_path from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and (p.proname like 'fn\_concreto\_%' or p.proname like 'concreto\_%') and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) x where x like 'search_path=%');
+  select has_function_privilege('anon', 'public.concreto_criar_moldagem(uuid, uuid, text, date, time without time zone, numeric, text, text, integer[])', 'execute'),
+         has_function_privilege('authenticated', 'public.concreto_criar_moldagem(uuid, uuid, text, date, time without time zone, numeric, text, text, integer[])', 'execute')
+    into v_fn_anon, v_fn_auth;
+  select count(*) into v_trg from pg_trigger t where not t.tgisinternal and t.tgname in (
+    'trg_concreto_moldagem_antes', 'trg_concreto_moldagem_depois', 'trg_concreto_moldagem_apagar', 'trg_concreto_cilindro_antes', 'trg_concreto_cilindro_so_ligacao', 'trg_concreto_cilindro_apagar');
+  perform pg_temp.tp_res('C1480_concreto_forma_rls_travas_auditoria_e_funcoes',
+    v_cont and v_cont_pol = 0 and not v_cont_priv and v_cont_leitor = 3 and v_rls = 2 and v_leitor = 6 and v_lab = 2 and v_aud = 2 and not v_anon
+    and v_sem_path is null and not v_fn_anon and v_fn_auth and v_trg = 6,
+    format('contador rls=%s policies=%s privilégio=%s leitor=%s · tabelas rls=%s leitor=%s lab=%s auditoria=%s anon=%s · função sem path=%s · criar: anon=%s entrou=%s · gatilhos=%s',
+           v_cont, v_cont_pol, v_cont_priv, v_cont_leitor, v_rls, v_leitor, v_lab, v_aud, v_anon, coalesce(v_sem_path, '-'), v_fn_anon, v_fn_auth, v_trg));
+exception when others then perform pg_temp.tp_res('C1480_concreto_forma_rls_travas_auditoria_e_funcoes', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1481 — isolamento entre clientes: o administrador do cliente B não lê, não muda nem liga cilindro de A, e não cria na concessão de A;
+-- o administrador de A não lê a moldagem de B.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; b constant text := '00000000-0000-0000-0000-0000000000b2';
+  ad constant text := '00000000-0000-0000-0000-0000000a0100'; ad_b constant text := '00000000-0000-0000-0000-0000000b0200';
+  c uuid := pg_temp.cc_cil('CPC-0002', 2); v_le text; v_liga text; v_cria text; v_a_le_b text; v_peca_dep text;
+begin
+  v_le := pg_temp.rs_val(ad_b, b, $q$select count(*)::text from public.concreto_moldagem where projeto_id = '00000000-0000-0000-0000-000000000a10'$q$);
+  perform pg_temp.rs_try(ad_b, b, format($q$update public.concreto_moldagem set peca_concretada = 'INVASOR' where id = %L$q$, pg_temp.cc_mol('CPC-0002')));
+  select peca_concretada into v_peca_dep from public.concreto_moldagem where id = pg_temp.cc_mol('CPC-0002');
+  v_liga := pg_temp.rs_try(ad_b, b, format($q$update public.concreto_cilindro set ficha_id = %L, ficha_posicao = 'cp2' where id = %L$q$, pg_temp.cc_fid(8), c));
+  v_cria := pg_temp.cc_nova(ad_b, b, '00000000-0000-0000-0000-000000000a10', '00000000-0000-0000-0000-00000000a100', '{7}');
+  v_a_le_b := pg_temp.rs_val(ad, a, $q$select count(*)::text from public.concreto_moldagem where projeto_id = '00000000-0000-0000-0000-000000000b20'$q$);
+  perform pg_temp.tp_res('C1481_concreto_isolamento_entre_clientes',
+    v_le = '0' and v_peca_dep = 'Laje do bloco 3' and pg_temp.cc_onde(c) = '-' and v_cria like 'E:%' and v_a_le_b = '0',
+    format('B lê A=%s · B muda A (peça ficou %s) · B liga A=%s (ficou %s) · B cria em A=%s · A lê B=%s', v_le, v_peca_dep, v_liga, pg_temp.cc_onde(c), v_cria, v_a_le_b));
+exception when others then perform pg_temp.tp_res('C1481_concreto_isolamento_entre_clientes', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1482 — trilha de auditoria: criar a moldagem pelo operador grava uma linha de inserção da moldagem e uma por cilindro, com o operador;
+-- as ligações do laboratório (C1476) aparecem como alteração, com o laboratório.
+do $$
+declare
+  op constant text := '00000000-0000-0000-0000-0000000a0300'; v_m int; v_c int; v_por int;
+begin
+  select count(*) into v_m from public.auditoria where entidade_tipo = 'concreto_moldagem' and acao = 'INSERT' and entidade_id = pg_temp.cc_mol('CPC-0001') and user_id = op::uuid;
+  select count(*) into v_c from public.auditoria where entidade_tipo = 'concreto_cilindro' and acao = 'INSERT' and user_id = op::uuid
+     and (depois->>'moldagem_id')::uuid = pg_temp.cc_mol('CPC-0001');
+  select count(*) into v_por from public.auditoria where entidade_tipo = 'concreto_cilindro' and acao = 'UPDATE' and user_id = '00000000-0000-0000-0000-0000000a0226'::uuid;
+  perform pg_temp.tp_res('C1482_concreto_auditoria_de_moldagem_e_cilindros', v_m = 1 and v_c = 3 and v_por >= 2,
+    format('inserção da moldagem=%s · inserção dos cilindros=%s · ligações do laboratório=%s', v_m, v_c, v_por));
+exception when others then perform pg_temp.tp_res('C1482_concreto_auditoria_de_moldagem_e_cilindros', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1483 — número de cilindro não volta: apagado o cilindro 3 da CPC-0001 (C1478), o novo é o 4; a moldagem de 50 cilindros não aceita o 51º
+-- (23514) e a moldagem sem cilindro aceita um.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; op constant text := '00000000-0000-0000-0000-0000000a0300';
+  p1 constant text := '00000000-0000-0000-0000-000000000a10'; o1 constant text := '00000000-0000-0000-0000-00000000a100';
+  v_novo text; v_num int; v_cod text; v_51 text; v_n50 int; v_ultimo int; v_mais text;
+begin
+  v_novo := pg_temp.rs_try(op, a, format($q$insert into public.concreto_cilindro (tenant_id, projeto_id, moldagem_id, idade_prevista_dias) values (%L, %L, %L, 21)$q$, a, p1, pg_temp.cc_mol('CPC-0001')));
+  select max(numero) into v_num from public.concreto_cilindro where moldagem_id = pg_temp.cc_mol('CPC-0001');
+  v_cod := pg_temp.cc_nova(op, a, p1, o1, (select '{' || string_agg('7', ',') || '}' from generate_series(1, 50)), 'Bloco de 50');
+  v_n50 := (select count(*) from public.concreto_cilindro where moldagem_id = pg_temp.cc_mol(v_cod));
+  v_51 := pg_temp.rs_try(op, a, format($q$insert into public.concreto_cilindro (tenant_id, projeto_id, moldagem_id, idade_prevista_dias) values (%L, %L, %L, 7)$q$, a, p1, pg_temp.cc_mol(v_cod)));
+  select ultimo_cilindro into v_ultimo from public.concreto_moldagem where id = pg_temp.cc_mol(v_cod);
+  v_mais := pg_temp.rs_try(op, a, format($q$insert into public.concreto_cilindro (tenant_id, projeto_id, moldagem_id, idade_prevista_dias) values (%L, %L, %L, 7)$q$, a, p1, pg_temp.cc_mol('CPC-0003')));
+  perform pg_temp.tp_res('C1483_concreto_numero_do_cilindro_nao_volta_e_teto_de_50',
+    v_novo = 'ok' and v_num = 4 and v_n50 = 50 and v_51 = '23514' and v_ultimo = 50 and v_mais = 'ok',
+    format('novo cilindro=%s número=%s · moldagem de 50=%s cilindros, 51º=%s, contador=%s · moldagem vazia ganha cilindro=%s', v_novo, v_num, v_n50, v_51, v_ultimo, v_mais));
+exception when others then perform pg_temp.tp_res('C1483_concreto_numero_do_cilindro_nao_volta_e_teto_de_50', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1484 — exclusão: quem escreve exclui (lógica) a moldagem sem cilindro ligado; ela some para o laboratório, não aceita cilindro novo
+-- (23514) e pode voltar (excluido_em nulo). Apagar de verdade é só do administrador do cliente (operador não apaga: nada muda).
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; op constant text := '00000000-0000-0000-0000-0000000a0300';
+  ad constant text := '00000000-0000-0000-0000-0000000a0100'; lab constant text := '00000000-0000-0000-0000-0000000a0226';
+  m3 uuid := pg_temp.cc_mol('CPC-0003'); v_excl text; v_lab_antes text; v_lab_depois text; v_novo text; v_volta text; v_op_apaga text; v_n_op int; v_ad_apaga text; v_n_ad int;
+begin
+  v_lab_antes := pg_temp.rs_val(lab, a, format($q$select count(*)::text from public.concreto_moldagem where id = %L$q$, m3));
+  v_excl := pg_temp.rs_try(op, a, format($q$update public.concreto_moldagem set excluido_em = now() where id = %L$q$, m3));
+  v_lab_depois := pg_temp.rs_val(lab, a, format($q$select count(*)::text from public.concreto_moldagem where id = %L$q$, m3));
+  v_novo := pg_temp.rs_try(op, a, format($q$insert into public.concreto_cilindro (tenant_id, projeto_id, moldagem_id, idade_prevista_dias) values (%L, '00000000-0000-0000-0000-000000000a10', %L, 7)$q$, a, m3));
+  v_volta := pg_temp.rs_try(op, a, format($q$update public.concreto_moldagem set excluido_em = null where id = %L$q$, m3));
+  v_op_apaga := pg_temp.rs_try(op, a, format($q$delete from public.concreto_moldagem where id = %L$q$, m3));
+  select count(*) into v_n_op from public.concreto_moldagem where id = m3;
+  delete from public.concreto_cilindro where moldagem_id = m3;
+  v_ad_apaga := pg_temp.rs_try(ad, a, format($q$delete from public.concreto_moldagem where id = %L$q$, m3));
+  select count(*) into v_n_ad from public.concreto_moldagem where id = m3;
+  perform pg_temp.tp_res('C1484_concreto_exclusao_logica_e_apagar_so_administrador',
+    v_lab_antes = '1' and v_excl = 'ok' and v_lab_depois = '0' and v_novo = '23514' and v_volta = 'ok' and v_op_apaga = 'ok' and v_n_op = 1 and v_ad_apaga = 'ok' and v_n_ad = 0,
+    format('laboratório vê antes=%s depois=%s · excluir=%s · cilindro em excluída=%s · voltar=%s · operador apaga=%s (restam %s) · administrador apaga=%s (restam %s)', v_lab_antes, v_lab_depois, v_excl, v_novo, v_volta, v_op_apaga, v_n_op, v_ad_apaga, v_n_ad));
+exception when others then perform pg_temp.tp_res('C1484_concreto_exclusao_logica_e_apagar_so_administrador', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------
 \echo 'Resultados do teste de isolamento RLS:'
