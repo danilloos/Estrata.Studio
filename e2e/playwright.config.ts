@@ -9,8 +9,9 @@ export default defineConfig({
   timeout: 180_000,
   expect: { timeout: 30_000 },
   fullyParallel: true,
-  // No GitHub (2 núcleos) mais de 2 workers só atrasa: a pilha inteira e os navegadores disputam a mesma CPU.
-  workers: process.env.CI ? 2 : 4,
+  // No GitHub, um navegador por vez: com 2 workers o Chromium caía no meio de casos sem relação entre si ("Target page,
+  // context or browser has been closed"), e os mesmos casos passam em sequência no servidor local.
+  workers: process.env.GITHUB_ACTIONS ? 1 : process.env.CI ? 2 : 4,
   // Uma repetição só no CI (2 núcleos, servidor lento): cada caso cria cliente e dados novos, então repetir é seguro.
   // Quem passou só na repetição aparece como "flaky" no resumo; é para olhar, não para ignorar.
   retries: process.env.CI ? 1 : 0,

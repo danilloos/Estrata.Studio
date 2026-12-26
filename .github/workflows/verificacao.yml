@@ -189,11 +189,11 @@ jobs:
   roteiro-tela:
     name: Roteiro de tela
     # Sobe a pilha de servidor próprio (compose), cria a instalação e roda o roteiro de e2e/ num Chromium, como uma pessoa
-    # usaria a tela. Substitui o teste de tela feito à mão. Meta: até 15 minutos. Ainda NÃO é verificação obrigatória
+    # usaria a tela. Substitui o teste de tela feito à mão. Um navegador por vez: até 30 minutos. Ainda NÃO é verificação obrigatória
     # (isso é configuração do repositório). Só guarda artefato (relatório e capturas) quando falha.
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: e2e
