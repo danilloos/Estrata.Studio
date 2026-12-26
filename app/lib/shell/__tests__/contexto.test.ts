@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
  * obra fica coberto por `app/(operacao)/__tests__/layout.paralelo.test.tsx` (intacto); aqui, o
  * caso novo: sem obra ativa.
  */
-const h = vi.hoisted(() => ({ podeEscrever: vi.fn(), membership: vi.fn(), cor: null as string | null, lidas: [] as string[] }));
+const h = vi.hoisted(() => ({ podeEscrever: vi.fn(), membership: vi.fn(), faixas: vi.fn(), cor: null as string | null, lidas: [] as string[] }));
 
 const OBRAS = [
   { id: "o1", projeto_id: "p1", projeto_nome: "Concessão", nome: "Obra 1", codigo: "O1", role: "gestor" },
@@ -30,12 +30,14 @@ vi.mock("@/lib/supabase-server", () => ({
       const b: Record<string, unknown> = {};
       b.select = (colunas: string) => {
         if (tabela === "tenant") h.lidas.push(colunas);
+        // 1ª onda: as faixas saem sem filtro de concessão, esperadas direto do `select`.
+        if (tabela === "obra_faixa") return h.faixas();
         return b;
       };
-      b.eq = () => b;
+      // 1ª onda: os vínculos do usuário saem em lista (`select(...).eq("user_id")`), esperados direto do `eq`.
+      b.eq = () => (tabela === "projeto_membership" ? h.membership() : b);
       b.in = async () => ({ data: [], error: null });
       b.maybeSingle = async () => {
-        if (tabela === "projeto_membership") return h.membership();
         return { data: { nome: "N", is_tenant_admin: false, logo_url: null, cor_acento: h.cor } };
       };
       return b;
@@ -49,7 +51,8 @@ const USER = { id: "u1", email: "u@x.com" };
 
 beforeEach(() => {
   h.podeEscrever.mockReset().mockResolvedValue(true);
-  h.membership.mockReset().mockResolvedValue({ data: { role: "gestor" } });
+  h.membership.mockReset().mockResolvedValue({ data: [{ projeto_id: "p1", role: "gestor" }], error: null });
+  h.faixas.mockReset().mockResolvedValue({ data: [], error: null });
   h.cor = null;
   h.lidas.length = 0;
 });
@@ -108,5 +111,53 @@ describe("montarContextoShell", () => {
     const ctx = await montarContextoShell(USER, "o-velha");
     expect(ctx.obraAcessivel).toBe(false);
     expect(ctx.topbar.concessoes[0].ativa).toBe(false);
+  });
+});
+
+describe("montarContextoShell — papel e km lidos na 1ª onda, casados em memória", () => {
+  it("o vínculo da concessão ativa vence o papel da obra; vínculo de outra concessão não conta", async () => {
+    h.membership.mockResolvedValue({
+      data: [{ projeto_id: "p9", role: "visualizador" }, { projeto_id: "p1", role: "operador" }],
+      error: null,
+    });
+    const ctx = await montarContextoShell(USER, "o1");
+    expect(ctx.topbar.userRole).toBe("operador");
+  });
+
+  it("sem vínculo na concessão ativa ou com erro na leitura: cai no papel da obra (como antes)", async () => {
+    h.membership.mockResolvedValue({ data: [{ projeto_id: "p9", role: "visualizador" }], error: null });
+    expect((await montarContextoShell(USER, "o1")).topbar.userRole).toBe("gestor");
+    h.membership.mockResolvedValue({ data: null, error: { message: "falhou" } });
+    expect((await montarContextoShell(USER, "o1")).topbar.userRole).toBe("gestor");
+  });
+
+  it("cookie de obra fora das acessíveis: o vínculo não é usado (sem concessão ativa)", async () => {
+    h.membership.mockResolvedValue({ data: [{ projeto_id: "p1", role: "visualizador" }], error: null });
+    const ctx = await montarContextoShell(USER, "o-velha");
+    expect(ctx.topbar.userRole).toBe("operador"); // fallback antigo da topbar, intacto
+  });
+
+  it("km: só as faixas das obras acessíveis entram, a de menor ordem vale; obra_faixa lida sem filtro de concessão", async () => {
+    h.faixas.mockResolvedValue({
+      data: [
+        { obra_id: "o1", ordem: 2, rodovia: "BR-000", km_inicial: 50, km_final: 60 },
+        { obra_id: "o1", ordem: 1, rodovia: "BR-000", km_inicial: 10, km_final: 12 },
+        { obra_id: "alheia", ordem: 1, rodovia: "BR-000", km_inicial: 1, km_final: 2 },
+        { obra_id: null, ordem: 1, rodovia: "BR-000", km_inicial: 3, km_final: 4 },
+      ],
+      error: null,
+    });
+    const ctx = await montarContextoShell(USER, "o1");
+    const obras = ctx.topbar.concessoes.flatMap((c) => c.obras);
+    expect(obras).toHaveLength(1);
+    expect(obras[0].km).toContain("10,00");
+    expect(obras[0].km).not.toContain("50,00");
+  });
+
+  it("erro ao ler as faixas: menu sem km, o resto monta", async () => {
+    h.faixas.mockResolvedValue({ data: null, error: { message: "falhou" } });
+    const ctx = await montarContextoShell(USER, "o1");
+    expect(ctx.topbar.concessoes[0].obras[0].km).toBeNull();
+    expect(ctx.obraAcessivel).toBe(true);
   });
 });

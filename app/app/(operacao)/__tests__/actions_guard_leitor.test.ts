@@ -67,6 +67,13 @@ const EQUIVALENTE: Record<string, Record<string, { funcao: string; motivo: strin
       motivo: "0231: anular código reservado é só do gestor e do administrador; `podeEscrever` deixaria o operador passar",
     },
   },
+  // 0232 (DECISÃO-383/384): reabrir testemunho extraído por engano é só do gestor e do administrador, com motivo.
+  "sondagens/testemunho_actions.ts": {
+    reabrirTestemunhoAction: {
+      funcao: "podeReabrirTestemunho",
+      motivo: "0232: reabrir testemunho extraído é só do gestor e do administrador; `podeEscreverSondagem` deixaria o operador passar",
+    },
+  },
   // 0227 (DECISÃO-371): o laboratório preenche a ficha, mas não escreve na obra. `podePreencherFicha` inclui quem
   // escreve e nega o leitor; `podeEscrever` barraria o laboratório. O banco guarda igual (política da 0227).
   "fichas/actions.ts": {

@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { logger } from "@/lib/logger";
 import { createServerClient } from "@/lib/supabase-server";
 import { createAdminClient } from "@/lib/supabase-admin";
@@ -122,6 +123,14 @@ export async function getFpDoLote(loteId: string): Promise<FatoresDoLote> {
 const MAX_LOTES_SELETOR = 200;
 
 /**
+ * `filtroLotesDaObra` uma vez por obra e por pedido (`cache()` do React, nunca entre pedidos): a página da ficha o
+ * começa antes de a ficha chegar (só lê os vínculos da usina, não os lotes) e `listLotesParaFicha` o acha pronto.
+ */
+export const escopoLotesDaObraNoPedido = cache(async (obraId: string): Promise<string> =>
+  filtroLotesDaObra(await createServerClient(), obraId)
+);
+
+/**
  * Lotes de usinagem da OBRA para o seletor "Lote" das fichas FE20/FE22
  * (T-227 S4.8). Mais recentes primeiro; erro de leitura devolve lista vazia.
  */
@@ -132,7 +141,7 @@ export async function listLotesParaFicha(
 ): Promise<Array<{ id: string; rotulo: string }>> {
   const supabase = await createServerClient();
   // T-250 fatia 3: lotes antigos da obra + lotes novos das usinas que atendem a obra.
-  const escopo = await filtroLotesDaObra(supabase, obraId);
+  const escopo = await escopoLotesDaObraNoPedido(obraId);
   const { data, error } = await supabase
     .from("lote_usinagem")
     .select("id, ticket, data_usinagem")

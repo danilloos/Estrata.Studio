@@ -75,7 +75,7 @@ npm run db:local:up                        # só na primeira vez: container Post
 npm run db:local:reset && npm run db:local:migrate && npm run test:rls:local
 ```
 
-Os scripts `db:local:*` assumem Docker Desktop (Windows e macOS). Em Linux, os comandos equivalentes estão em `CONTRIBUTING.md`. A suíte de acesso termina com `Todos os 1267 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual). Se mexeu em `db/tools/migrate.sh`, rode também `db/tests/migrate_registro_test.sh` (`docs/banco.md`).
+Os scripts `db:local:*` assumem Docker Desktop (Windows e macOS). Em Linux, os comandos equivalentes estão em `CONTRIBUTING.md`. A suíte de acesso termina com `Todos os 1277 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual). Se mexeu em `db/tools/migrate.sh`, rode também `db/tests/migrate_registro_test.sh` (`docs/banco.md`).
 
 Quando a mudança aparece na tela, faça também o passe visual no navegador (celular e computador) em um banco de desenvolvimento. Não aponte o ambiente local para o banco de produção.
 
