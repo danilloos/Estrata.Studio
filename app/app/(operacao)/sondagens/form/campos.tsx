@@ -41,10 +41,13 @@ interface CampoProps {
   type?: "text" | "date";
   /** Com `opcoes`, vira select; a primeira opção vazia é "—". */
   opcoes?: Opcao[];
+  /** Texto da opção vazia do select (padrão "—"). */
+  vazio?: string;
+  somenteLeitura?: boolean;
   dica?: ReactNode;
 }
 
-export function Campo({ id, rotulo, valor, onChange, erro, numerico, placeholder, type = "text", opcoes, dica }: CampoProps) {
+export function Campo({ id, rotulo, valor, onChange, erro, numerico, placeholder, type = "text", opcoes, vazio = "—", somenteLeitura, dica }: CampoProps) {
   const comum = {
     id,
     value: valor,
@@ -55,7 +58,7 @@ export function Campo({ id, rotulo, valor, onChange, erro, numerico, placeholder
     <FieldGroup label={rotulo} htmlFor={id} error={erro}>
       {opcoes ? (
         <select {...comum} onChange={(e) => onChange(e.target.value)}>
-          <option value="">—</option>
+          <option value="">{vazio}</option>
           {opcoes.map((o) => (
             <option key={o.valor} value={o.valor}>
               {o.rotulo}
@@ -66,6 +69,7 @@ export function Campo({ id, rotulo, valor, onChange, erro, numerico, placeholder
         <input
           {...comum}
           type={type}
+          readOnly={somenteLeitura}
           inputMode={numerico ? "decimal" : undefined}
           placeholder={placeholder}
           onChange={(e) => onChange(e.target.value)}

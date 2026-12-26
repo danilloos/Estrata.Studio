@@ -12,6 +12,8 @@ const h = vi.hoisted(() => ({
   cookieObra: vi.fn(),
   projetoDaObra: vi.fn(),
   podeConcessao: vi.fn(),
+  furo: null as Record<string, unknown> | null,
+  dado: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -36,7 +38,7 @@ vi.mock("@/lib/supabase-server", () => ({
   }),
 }));
 vi.mock("@/lib/sondagem/queries", () => ({
-  getSondagem: async () => FURO,
+  getSondagem: async () => h.furo ?? FURO,
   listSondagens: async () => ({ ok: true, sondagens: [] }),
   listUnidades: async () => [],
 }));
@@ -46,7 +48,17 @@ vi.mock("@/lib/sondagem/ensaios", async (orig) => ({
   listEnsaiosPorCamadas: async () => ({ porCamada: new Map(), falhou: false }),
 }));
 vi.mock("@/app/(operacao)/sondagens/actions", () => ({ conferirSondagemAction: vi.fn(), excluirSondagemAction: vi.fn() }));
-vi.mock("@/app/(operacao)/sondagens/anexo_actions", () => ({ anexarSondagemAction: vi.fn(), excluirAnexoSondagemAction: vi.fn() }));
+vi.mock("@/app/(operacao)/sondagens/anexo_actions", () => ({
+  anexarSondagemAction: vi.fn(),
+  anexarFotoTestemunhoAction: vi.fn(),
+  excluirAnexoSondagemAction: vi.fn(),
+}));
+vi.mock("@/app/(operacao)/sondagens/testemunho_actions", () => ({
+  marcarExtraidoAction: vi.fn(),
+  registrarFechamentoAction: vi.fn(),
+  salvarProducaoAction: vi.fn(),
+}));
+vi.mock("@/lib/testemunho/dados", () => ({ lerDadoTestemunho: (id: string) => h.dado(id) }));
 vi.mock("@/app/(operacao)/sondagens/exportar", () => ({ ERRO_PNG: "x", exportarPng: vi.fn(), exportarSvg: vi.fn() }));
 vi.mock("../[id]/PerfilExportavel", () => ({ PerfilExportavel: () => null }));
 // O painel de edição real esconde o botão para o leitor (FormPanel); o dublê faz o mesmo pelo contexto.
@@ -89,11 +101,44 @@ async function abrir(): Promise<ReactNode> {
 }
 
 beforeEach(() => {
-  for (const f of Object.values(h)) f.mockReset();
+  for (const f of Object.values(h)) if (typeof f === "function") f.mockReset();
   h.cookieObra.mockResolvedValue(null);
   h.projetoDaObra.mockResolvedValue({ data: null, error: null });
   h.podeConcessao.mockResolvedValue(true);
+  h.furo = null;
+  h.dado.mockResolvedValue({ ok: true, dado: null });
   Object.defineProperty(document, "referrer", { value: "", configurable: true });
+});
+
+describe("página do testemunho: extração", () => {
+  it("só o testemunho mostra o painel de extração e a etiqueta, lendo os dados do banco", async () => {
+    const { unmount } = render(await abrir());
+    expect(screen.queryByRole("heading", { name: "Extração do testemunho" })).toBeNull();
+    expect(h.dado).not.toHaveBeenCalled();
+    unmount();
+
+    h.furo = { ...FURO, tipo: "testemunho", codigo: "CP-0001" };
+    render(await abrir());
+    expect(h.dado).toHaveBeenCalledWith("s1");
+    expect(screen.getByRole("heading", { name: "Extração do testemunho" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /imprimir etiqueta/i })).toHaveAttribute("href", "/etiquetas/testemunho?sondagem=s1");
+  });
+
+  it("leitura dos dados que falha vira erro na tela, sem botões de extração", async () => {
+    h.furo = { ...FURO, tipo: "testemunho", codigo: "CP-0001" };
+    h.dado.mockResolvedValue({ ok: false, error: "Não foi possível carregar os dados da extração. Atualize a página." });
+    render(await abrir());
+    expect(screen.getByRole("alert")).toHaveTextContent("Não foi possível carregar os dados da extração");
+    expect(screen.queryByRole("button", { name: /marcar como extraído/i })).toBeNull();
+  });
+
+  it("leitor da concessão vê o painel, mas sem envio de foto", async () => {
+    h.podeConcessao.mockResolvedValue(false);
+    h.furo = { ...FURO, tipo: "testemunho", codigo: "CP-0001" };
+    render(await abrir());
+    expect(screen.getByRole("button", { name: /marcar como extraído/i })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /enviar foto/i })).toBeNull();
+  });
 });
 
 describe("página do furo sem obra ativa", () => {

@@ -82,3 +82,63 @@ describe("campos de abas/seções escondidas pelo tipo não vão no payload", ()
     expect(montarFilha({ ...e, tipo: "pavimento" }, "camadas")[0]).toMatchObject({ funcao_pavimento: "base", material_pavimento: "BGS" });
   });
 });
+
+describe("testemunho no formulário", () => {
+  const ID_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const TESTEMUNHO = {
+    ...DETALHE,
+    codigo: "CP-0007",
+    tipo: "testemunho" as const,
+    spt: [],
+    na: [],
+    dados: {
+      ...DETALHE.dados, codigo: "CP-0007", tipo: "testemunho",
+      pav_pista: "principal", pav_tipo_pista: "dupla", pav_faixa: "faixa_1", pav_sentido: "crescente",
+    },
+    camadas: [
+      {
+        ...DETALHE.camadas[0], id: ID_A, sufixo: "A", prof_de_m: 0, prof_ate_m: 0.1, descricao: "CBUQ",
+        funcao_pavimento: "revestimento", material_pavimento: "CBUQ faixa C",
+        material_pavimento_cod: "concreto_asfaltico", tipo_camada_outro: null, estados_pavimento: ["outro"],
+        estado_outro_texto: "marca de ferramenta",
+      },
+    ],
+  };
+
+  it("lê o local da pista do furo gravado e devolve o mesmo local no payload", () => {
+    const e = estadoDeDetalhe(TESTEMUNHO);
+    expect(e.local).toEqual({ pav_pista: "principal", pav_tipo_pista: "dupla", pav_faixa: "faixa_1", pav_sentido: "crescente" });
+    expect(SONDAGEM_FORM_SCHEMA.parse(montarSondagem(e))).toMatchObject({
+      pav_pista: "principal", pav_tipo_pista: "dupla", pav_faixa: "faixa_1", pav_sentido: "crescente",
+    });
+  });
+
+  it("outros tipos não mandam o local: furo de pavimento que já tem os campos não os perde", () => {
+    const e = { ...estadoDeDetalhe(TESTEMUNHO), tipo: "pavimento" as const };
+    const p = montarSondagem(e);
+    expect(Object.keys(p).some((k) => k.startsWith("pav_"))).toBe(false);
+  });
+
+  it("camadas do testemunho voltam com id e com material por código, tipo e estados (nada se apaga ao salvar)", () => {
+    const e = estadoDeDetalhe(TESTEMUNHO);
+    expect(e.camadas[0]).toMatchObject({ id: ID_A, sufixo: "A" });
+    const linha = z.array(CAMADA_FORM_SCHEMA).parse(montarFilha(e, "camadas"))[0];
+    expect(linha).toMatchObject({
+      id: ID_A, funcao_pavimento: "revestimento", material_pavimento: "CBUQ faixa C",
+      material_pavimento_cod: "concreto_asfaltico", estados_pavimento: ["outro"],
+      estado_outro_texto: "marca de ferramenta",
+    });
+  });
+
+  it("a letra da camada nunca volta como dado a gravar", () => {
+    const linha = montarFilha(estadoDeDetalhe(TESTEMUNHO), "camadas")[0];
+    expect("sufixo" in linha).toBe(false);
+  });
+
+  it("fora do testemunho o id da camada não viaja, mas o material por código também não se perde", () => {
+    const e = { ...estadoDeDetalhe(TESTEMUNHO), tipo: "pavimento" as const };
+    const linha = montarFilha(e, "camadas")[0];
+    expect("id" in linha).toBe(false);
+    expect(linha).toMatchObject({ material_pavimento_cod: "concreto_asfaltico" });
+  });
+});

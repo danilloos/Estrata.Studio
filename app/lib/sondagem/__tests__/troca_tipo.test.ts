@@ -40,7 +40,6 @@ describe("troca de tipo × janela de pavimento e testemunho (migration 0224/0225
     expect(mensagemTrocaInvestigacao("pavimento", "trado", d)).toBe(
       "Este furo tem dados da janela de pavimento (dimensões ou defeitos). Apague-os antes de mudar o tipo para Trado."
     );
-    expect(mensagemTrocaInvestigacao("pavimento", "testemunho", d)).toContain("janela de pavimento");
     // Quem não é pavimento não tem janela: a regra só vale ao sair de pavimento.
     expect(mensagemTrocaInvestigacao("pavimento", "pavimento", d)).toBeNull();
   });
@@ -57,9 +56,16 @@ describe("troca de tipo × janela de pavimento e testemunho (migration 0224/0225
   it("camada com material/estado ou local de pavimento: sair do par pavimento/testemunho é barrado", () => {
     expect(mensagemTrocaInvestigacao("pavimento", "trado", { ...vazio, camadas: true })).toContain("material ou estado de pavimento");
     expect(mensagemTrocaInvestigacao("testemunho", "spt", { ...vazio, local: true })).toContain("local de pavimento");
-    // Entre os dois tipos do par a camada e o local continuam valendo.
-    expect(mensagemTrocaInvestigacao("pavimento", "testemunho", { ...vazio, camadas: true, local: true })).toBeNull();
+    // Do testemunho para pavimento a camada e o local continuam valendo.
     expect(mensagemTrocaInvestigacao("testemunho", "pavimento", { ...vazio, camadas: true, local: true })).toBeNull();
+  });
+
+  it("nenhum furo vira testemunho: o banco trocaria o código dele", () => {
+    for (const atual of ["pavimento", "trado", "spt"] as const) {
+      expect(mensagemTrocaInvestigacao(atual, "testemunho", { ...vazio, janela: true })).toBe(
+        "Esta sondagem não pode virar testemunho: o código dela mudaria. Cadastre um testemunho novo."
+      );
+    }
   });
 
   it("vários dados juntos: uma frase só, lista com e", () => {

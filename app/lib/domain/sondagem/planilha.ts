@@ -411,7 +411,13 @@ function lerLoca(v: Celulas): { form: SondagemForm; tipo: TipoSondagem } {
     falha("linha_exemplo", `"${v.codigo}" é uma linha de exemplo do modelo: apague-a ou troque o código.`);
   }
   const tipo = casar(v.tipo, TIPOS) as TipoSondagem | null;
-  if (!tipo) falha("tipo_invalido", `Tipo "${v.tipo}" desconhecido (aceitos: SP, TR, PI, PP, RT, MI ou ${TIPOS_SONDAGEM.join(", ")}).`);
+  if (!tipo && /testemunho/i.test(String(v.tipo))) {
+    falha("tipo_invalido", "O testemunho de pavimento não entra pela planilha: ele se cadastra pela tela, com o código da etiqueta.");
+  }
+  if (!tipo) {
+    const aceitos = TIPOS_SONDAGEM.filter((t) => t !== "testemunho").join(", ");
+    falha("tipo_invalido", `Tipo "${v.tipo}" desconhecido (aceitos: SP, TR, PI, PP, RT, MI ou ${aceitos}).`);
+  }
 
   const data_inicio = lerData("LOCA", "data_inicio", v.data_inicio);
   const data_fim = lerData("LOCA", "data_fim", v.data_fim);

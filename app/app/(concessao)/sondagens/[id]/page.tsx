@@ -27,6 +27,8 @@ import { formatKm } from "@/lib/trecho/format";
 import { PerfilExportavel } from "./PerfilExportavel";
 import { AcoesSondagem } from "./AcoesSondagem";
 import { AnexosPanel } from "./AnexosPanel";
+import { TestemunhoPanel } from "./TestemunhoPanel";
+import { lerDadoTestemunho } from "@/lib/testemunho/dados";
 import { EnsaiosPorCamada } from "./EnsaiosPorCamada";
 import { SondagemFormPanel } from "@/app/(operacao)/sondagens/SondagemFormPanel";
 
@@ -108,7 +110,7 @@ export default async function SondagemDetalhePage(props: { params: Promise<{ id:
   if (!s) notFound();
 
   // T-281 J2 (DECISÃO-128): a página vale pela concessão do furo; a obra ativa é opcional.
-  const [unidades, anexos, ctx, acervo, ensaiosCamadas, escreve, projetoAtivo] = await Promise.all([
+  const [unidades, anexos, ctx, acervo, ensaiosCamadas, escreve, projetoAtivo, dadoTestemunho] = await Promise.all([
     listUnidades(s.projeto_id),
     assinarAnexosSondagem(s.anexos),
     autorizar(),
@@ -116,6 +118,7 @@ export default async function SondagemDetalhePage(props: { params: Promise<{ id:
     listEnsaiosPorCamadas(s.camadas.map((c: Linha) => String(c.id))),
     podeEscreverConcessao(s.projeto_id),
     concessaoDaObraAtiva(),
+    s.tipo === "testemunho" ? lerDadoTestemunho(s.id) : null,
   ]);
   const obraDaConcessao = projetoAtivo === s.projeto_id;
   // Candidatos a furo de origem: o acervo todo da concessão, menos o próprio furo.
@@ -170,7 +173,7 @@ export default async function SondagemDetalhePage(props: { params: Promise<{ id:
         </p>
       )}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,760px)_minmax(0,1fr)] items-start">
+      <div className="grid grid-cols-1 gap-6 2xl:grid-cols-[minmax(0,760px)_minmax(0,1fr)] items-start">
         <PerfilExportavel sondagem={s} unidades={unidades} />
 
         <div className="space-y-6 min-w-0">
@@ -213,6 +216,15 @@ export default async function SondagemDetalhePage(props: { params: Promise<{ id:
             <Dado rotulo="Finalidade" valor={txt(d.finalidade)} />
             <Dado rotulo="Observação" valor={txt(d.observacao)} />
           </Bloco>
+
+          {dadoTestemunho && (
+            <TestemunhoPanel
+              sondagemId={s.id}
+              dado={dadoTestemunho.ok ? dadoTestemunho.dado : null}
+              anexos={anexos}
+              erroLeitura={dadoTestemunho.ok ? undefined : dadoTestemunho.error}
+            />
+          )}
 
           <AnexosPanel sondagemId={s.id} anexos={anexos} podeExcluir={admin} />
         </div>

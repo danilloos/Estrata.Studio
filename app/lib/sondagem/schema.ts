@@ -117,7 +117,11 @@ const cmInteiro = () =>
 
 export const SONDAGEM_FORM_SCHEMA = z
   .object({
-    codigo: z.string().trim().min(1, "Informe o código").max(60, "Máximo 60 caracteres"),
+    // Vazio só vale para testemunho: o banco gera o código (CP-0001...). Os outros tipos exigem (ver superRefine).
+    codigo: z.preprocess(
+      (v) => (vazio(v) ? undefined : v),
+      z.string().trim().max(60, "Máximo 60 caracteres").optional()
+    ),
     tipo: z.enum(TIPOS_SONDAGEM, { error: msgTipoEnum("Tipo inválido", "Informe o tipo") }),
     sondagem_origem_id: z.preprocess(
       (v) => (vazio(v) ? undefined : v),
@@ -170,6 +174,9 @@ export const SONDAGEM_FORM_SCHEMA = z
     janela_defeitos: listaTexto(),
   })
   .superRefine((v, ctx) => {
+    if (!v.codigo && v.tipo !== "testemunho") {
+      ctx.addIssue({ code: "custom", path: ["codigo"], message: "Informe o código" });
+    }
     if (v.janela_defeitos) {
       const erro = erroDefeitos(v.janela_defeitos);
       if (erro) ctx.addIssue({ code: "custom", path: ["janela_defeitos"], message: erro });
@@ -222,6 +229,8 @@ const hora = () =>
 
 export const CAMADA_FORM_SCHEMA = z
   .object({
+    // Camada já salva: com o id, corrigir a profundidade mantém a camada e a letra dela (testemunho).
+    id: z.preprocess((v) => (vazio(v) ? undefined : v), z.string().guid("Camada inválida").optional()),
     prof_de_m: numero().refine((v) => v >= 0, "Não pode ser negativa"),
     prof_ate_m: numero(),
     descricao: z.string().trim().min(1, "Descreva a camada").max(500),
@@ -481,6 +490,10 @@ export type TipoAnexo = (typeof TIPOS_ANEXO)[number];
  * da extração do testemunho. `TIPOS_ANEXO` segue como está: é o que o painel de anexos oferece hoje.
  */
 export const TIPOS_ANEXO_BANCO = [...TIPOS_ANEXO, "foto_pista_testemunho", "foto_tapamento"] as const;
+export type TipoAnexoBanco = (typeof TIPOS_ANEXO_BANCO)[number];
+/** As duas fotos da extração do testemunho: só imagem, e só pela tela do testemunho. */
+export const TIPOS_FOTO_TESTEMUNHO = ["foto_pista_testemunho", "foto_tapamento"] as const;
+export type TipoFotoTestemunho = (typeof TIPOS_FOTO_TESTEMUNHO)[number];
 
 /**
  * Igual ao `serverActions.bodySizeLimit: "10mb"` do next.config (ruling R14): acima disso o
@@ -495,7 +508,7 @@ export const MSG_IMPORTACAO_GRANDE = "O arquivo passa de 10 MB. Divida a planilh
 
 export interface SondagemAnexoRow {
   id: string;
-  tipo: TipoAnexo;
+  tipo: TipoAnexoBanco;
   nome_arquivo: string;
   mime: string;
   tamanho_bytes: number;
