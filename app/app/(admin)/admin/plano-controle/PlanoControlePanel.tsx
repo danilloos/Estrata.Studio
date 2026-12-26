@@ -95,7 +95,6 @@ export function PlanoControlePanel({
     <div className="grid gap-5 md:grid-cols-2 items-start">
       <form onSubmit={onSubmit} className="rounded-card bg-paper p-5 elev-lattice space-y-4">
         <div className="flex items-center gap-2.5">
-          <span className="pill-category">PCT</span>
           <span className="font-display text-app-card text-forest-ink">Nova regra</span>
         </div>
 
@@ -213,7 +212,6 @@ export function PlanoControlePanel({
 
       <div className="rounded-card bg-paper p-5 elev-lattice">
         <div className="flex items-center gap-2.5 mb-4">
-          <span className="pill-category">Regras</span>
           <span className="font-display text-app-card text-forest-ink">Cadastradas</span>
         </div>
 
@@ -229,7 +227,7 @@ export function PlanoControlePanel({
               key={row.id}
               className="flex items-center gap-3 rounded-sm data-border px-3 py-2"
             >
-              <span className="font-mono text-app-eyebrow uppercase text-lichen">
+              <span className="font-mono text-app-eyebrow text-lichen">
                 {row.fe_code}
               </span>
               <span className="flex-1 text-app-body text-forest-ink">

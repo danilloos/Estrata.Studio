@@ -305,9 +305,13 @@ describe("Sidebar", () => {
     it("gestor vê os 7 títulos de grupo, só texto (sem ícone no título)", () => {
       mockPathname.mockReturnValue("/home");
       const { container } = render(<Sidebar context={CTX} />);
-      const titulos = [...container.querySelectorAll("[data-nav-group-toggle]")].map((t) => t.textContent?.replace("▶", "").trim());
+      const titulos = [...container.querySelectorAll("[data-nav-group-toggle]")].map((t) => t.textContent?.trim());
       expect(titulos).toEqual(["Acompanhar", "Fazer agora", "Usina", "Pista", "Laboratório", "Acervo", "Cadastros"]);
-      container.querySelectorAll("[data-nav-group-toggle]").forEach((t) => expect(t.querySelector("svg")).toBeNull());
+      // o título não leva ícone de menu: o único svg do botão é a seta de abrir/fechar, fora do rótulo
+      container.querySelectorAll("[data-nav-group-toggle]").forEach((t) => {
+        expect(t.querySelectorAll("svg")).toHaveLength(1);
+        expect(t.firstElementChild!.querySelector("svg")).toBeNull();
+      });
     });
 
     it("papel desconhecido recebe o menu do visualizador", () => {

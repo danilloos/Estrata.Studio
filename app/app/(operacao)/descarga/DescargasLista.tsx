@@ -103,7 +103,7 @@ function Item({ d, podeApontar, podeConferir }: { d: DescargaRow; podeApontar: b
             onChange={(e) => setFoto(e.target.files?.[0] ?? null)} />
           <label htmlFor={`obs-${d.id}`} className="block text-app-label">Observação *</label>
           <textarea id={`obs-${d.id}`} rows={2} value={texto} onChange={(e) => setTexto(e.target.value)} className={inputCls(false)} />
-          <button type="button" disabled={pending || !foto} className={`${BOTAO} w-full bg-forest-ink text-paper disabled:opacity-50`}
+          <button type="button" disabled={pending || !foto} className={`${BOTAO} w-full bg-accent-700 text-paper disabled:opacity-50`}
             onClick={() => foto && void executar(destinoRecusadaAction as Acao, { observacao: texto, foto_destino: foto })}>
             Informar retorno à usina
           </button>

@@ -48,8 +48,7 @@ export default async function ConcretoPage() {
     <div className="space-y-5 p-4 lg:p-6 max-w-[1400px] mx-auto">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <div className="pill-category inline-block">Laboratório</div>
-          <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">Concreto moldado</h1>
+          <h1 className="font-display text-app-h1 text-forest-ink">Concreto moldado</h1>
           <p className="mt-1 text-app-body text-lichen max-w-2xl">
             Corpos de prova de concreto moldados na obra. Cada moldagem tem um código, e cada cilindro tem o seu número e a sua
             etiqueta, para ligar ao rompimento.

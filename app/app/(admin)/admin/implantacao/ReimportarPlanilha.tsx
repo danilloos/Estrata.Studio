@@ -153,15 +153,15 @@ function PreviaDiff({
       )}
 
       {mudancas.length > 0 && (
-        <div className="overflow-auto max-h-80 rounded-card border border-[rgba(0,31,31,0.08)]">
+        <div className="overflow-auto max-h-80 rounded-card border border-forest-ink/8">
           <table className="w-full border-collapse" data-testid="reimport-mudancas">
             <thead>
-              <tr className="bg-forest-ink text-parchment text-left">
-                <th className="px-3 py-2 text-app-eyebrow font-mono uppercase">Linha</th>
-                <th className="px-3 py-2 text-app-eyebrow font-mono uppercase">Marco</th>
-                <th className="px-3 py-2 text-app-eyebrow font-mono uppercase">Campo</th>
-                <th className="px-3 py-2 text-app-eyebrow font-mono uppercase">Antes</th>
-                <th className="px-3 py-2 text-app-eyebrow font-mono uppercase">Depois</th>
+              <tr className="bg-cabecalho text-forest-ink text-left">
+                <th className="px-3 py-2 text-app-eyebrow font-mono">Linha</th>
+                <th className="px-3 py-2 text-app-eyebrow font-mono">Marco</th>
+                <th className="px-3 py-2 text-app-eyebrow font-mono">Campo</th>
+                <th className="px-3 py-2 text-app-eyebrow font-mono">Antes</th>
+                <th className="px-3 py-2 text-app-eyebrow font-mono">Depois</th>
               </tr>
             </thead>
             <tbody>

@@ -65,7 +65,6 @@ export function PavimentoCamadaTipoPanel({ rows }: { rows: PavimentoCamadaTipoRo
     <div className="grid gap-5 md:grid-cols-2 items-start">
       <form onSubmit={onSubmit} className="rounded-card bg-paper p-5 elev-lattice space-y-4">
         <div className="flex items-center gap-2.5">
-          <span className="pill-category">Camadas</span>
           <span className="font-display text-app-card text-forest-ink">Novo tipo</span>
         </div>
 
@@ -114,7 +113,6 @@ export function PavimentoCamadaTipoPanel({ rows }: { rows: PavimentoCamadaTipoRo
 
       <div className="rounded-card bg-paper p-5 elev-lattice">
         <div className="flex items-center gap-2.5 mb-4">
-          <span className="pill-category">Catálogo</span>
           <span className="font-display text-app-card text-forest-ink">Tipos cadastrados</span>
         </div>
 
@@ -123,7 +121,7 @@ export function PavimentoCamadaTipoPanel({ rows }: { rows: PavimentoCamadaTipoRo
           if (tipos.length === 0) return null;
           return (
             <div key={g} className="mb-4 last:mb-0">
-              <p className="text-app-eyebrow uppercase text-lichen mb-1.5">
+              <p className="text-app-eyebrow text-lichen mb-1.5">
                 {PAVIMENTO_CAMADA_GRUPO_LABEL[g]}
               </p>
               <div className="flex flex-col gap-2">

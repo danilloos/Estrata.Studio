@@ -20,8 +20,7 @@ export default async function AdminIndexPage() {
 
   return (
     <div>
-      <div className="pill-category inline-block">Administração</div>
-      <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">
+      <h1 className="font-display text-app-h1 text-forest-ink">
         {ctx?.tenantNome ?? "Visão geral"}
       </h1>
       <p className="mt-1 text-app-body text-lichen max-w-2xl">
@@ -45,27 +44,17 @@ export default async function AdminIndexPage() {
 
       <div className="mt-8 grid gap-4 md:grid-cols-2">
         <Atalho
-          href="/admin/clientes"
-          eyebrow="Concessões"
-          titulo="Acento do tenant"
-          desc="TenantAccentValidator — 3 pontos de contraste, calibragem automática."
-          visivel={ctx?.isPlatformAdmin ?? false}
-        />
-        <Atalho
           href="/admin/usuarios"
-          eyebrow="Usuários"
           titulo="Papéis e acesso"
           desc="Membership por projeto, bloqueio de acesso, promoção a admin."
         />
         <Atalho
           href="/admin/auditoria"
-          eyebrow="Auditoria"
           titulo="Trilha com diff antes/depois"
           desc="Toda escrita em app_user, tenant, projeto e platform_admin."
         />
         <Atalho
           href="/admin/permissoes"
-          eyebrow="Permissões"
           titulo="Matriz por papel"
           desc="O que cada papel do RBAC pode fazer — leitura, não editor."
         />
@@ -97,7 +86,7 @@ function Kpi({
       href={href}
       className="rounded-card bg-paper p-4 elev-lattice block hover:bg-hover-row transition-colors"
     >
-      <p className="font-mono text-app-eyebrow uppercase text-stone">{label}</p>
+      <p className="font-mono text-app-eyebrow text-stone">{label}</p>
       <p
         className={`mt-1.5 font-display text-app-h2 tnum ${
           destaque ? "text-status-warn-text" : "text-forest-ink"
@@ -111,13 +100,11 @@ function Kpi({
 
 function Atalho({
   href,
-  eyebrow,
   titulo,
   desc,
   visivel = true,
 }: {
   href: string;
-  eyebrow: string;
   titulo: string;
   desc: string;
   visivel?: boolean;
@@ -128,8 +115,7 @@ function Atalho({
       href={href}
       className="rounded-card bg-paper p-5 elev-lattice block hover:bg-hover-row transition-colors"
     >
-      <div className="pill-category inline-block">{eyebrow}</div>
-      <p className="mt-2.5 font-display text-app-card text-forest-ink">{titulo}</p>
+      <p className="font-display text-app-card text-forest-ink">{titulo}</p>
       <p className="mt-1 text-app-body text-lichen">{desc}</p>
     </Link>
   );

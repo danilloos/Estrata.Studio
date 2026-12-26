@@ -25,7 +25,7 @@ export function GerarEixosBotao({ projetoId }: { projetoId: string }) {
 
   return (
     <div className="flex flex-col items-start gap-2">
-      <button type="button" className="btn btn-primary btn-sm" onClick={gerar} disabled={pendente} aria-busy={pendente}>
+      <button type="button" className="btn btn-fill btn-sm" onClick={gerar} disabled={pendente} aria-busy={pendente}>
         {pendente ? "Gerando…" : "Gerar eixos principais"}
       </button>
       {aviso && (

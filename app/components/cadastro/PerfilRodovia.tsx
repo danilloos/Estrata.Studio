@@ -38,7 +38,7 @@ const MARGEM = { esq: 64, dir: 16, topo: 26, base: 40 };
 /** Menor largura do desenho: abaixo disso os números dos eixos não cabem. */
 const LARGURA_MIN = 280;
 
-const th = "whitespace-nowrap py-1.5 pr-3 text-app-eyebrow font-mono uppercase text-lichen text-right";
+const th = "whitespace-nowrap py-1.5 pr-3 text-app-eyebrow font-mono text-lichen text-right";
 const td = "py-1.5 pr-3 text-app-cell font-mono tabular-nums";
 const caixa = "inline-flex min-h-[44px] items-center gap-2 text-app-body text-forest-ink";
 

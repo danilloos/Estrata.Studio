@@ -25,7 +25,7 @@ export default async function ConcessaoLayout({ children }: { children: React.Re
   const obraId = ctx.obraAcessivel ? cookieObraId : null;
 
   return (
-    <Shell accentVars={ctx.accentVars} sidebar={ctx.sidebar} topbar={ctx.topbar}>
+    <Shell sidebar={ctx.sidebar} topbar={ctx.topbar}>
       <PodeEscreverProvider podeEscrever={obraId !== null && ctx.escreve}>{children}</PodeEscreverProvider>
       <ConnectivityPortal origem={obraId ? { obraId, userId: user.id } : undefined} clienteId={ctx.clienteId} />
     </Shell>

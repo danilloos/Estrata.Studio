@@ -26,8 +26,7 @@ export default async function ObrasDeArtePagina({ searchParams }: { searchParams
   return (
     <div>
       <header>
-        <div className="pill-category inline-block">Acervo</div>
-        <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">Obras de arte</h1>
+        <h1 className="font-display text-app-h1 text-forest-ink">Obras de arte</h1>
         {concessao && <p className="mt-1 text-app-body text-lichen">Concessão: {concessao.nome}</p>}
       </header>
       {virada && (

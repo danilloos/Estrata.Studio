@@ -78,7 +78,7 @@ export function TicketTelaCheia({ detalhe, url, voltar, podeRegistrar, podeEncer
       <TicketCarga ticket={ticket} url={url} />
       <div className="max-w-sm mx-auto space-y-3">
         {liberada && (
-          <button type="button" onClick={() => void compartilhar()} className={`${BOTAO} bg-forest-ink text-paper`}>
+          <button type="button" onClick={() => void compartilhar()} className={`${BOTAO} bg-accent-700 text-paper`}>
             Compartilhar
           </button>
         )}
@@ -264,7 +264,7 @@ function AcaoComTexto(props: {
       <textarea id={id} name={props.campo} required={!props.opcional} rows={2} className={inputCls(false)} />
       {erro && <p role="alert" className="text-app-body text-status-block-text">{erro}</p>}
       <div className="flex gap-2">
-        <button type="submit" disabled={pending} className="px-4 min-h-[44px] bg-forest-ink text-paper rounded-md font-semibold disabled:opacity-50">
+        <button type="submit" disabled={pending} className="px-4 min-h-[44px] bg-accent-700 text-paper rounded-md font-semibold disabled:opacity-50">
           {pending ? "Enviando…" : "Confirmar"}
         </button>
         <button type="button" onClick={() => setAberto(false)} className="px-4 min-h-[44px] rounded-md border border-subtle">

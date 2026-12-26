@@ -67,8 +67,7 @@ export default async function AdminAuditoriaPage(
 
   return (
     <div>
-      <div className="pill-category inline-block">Auditoria</div>
-      <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">
+      <h1 className="font-display text-app-h1 text-forest-ink">
         Trilha com diff antes/depois
       </h1>
       <p className="mt-1 text-app-body text-lichen max-w-2xl">
@@ -163,7 +162,7 @@ export default async function AdminAuditoriaPage(
                   {l.autor_nome ?? "sistema"}
                 </span>
                 <span
-                  className={`font-mono text-app-eyebrow uppercase px-2 py-0.5 rounded-badge ${ACAO_PASTEL[l.acao]}`}
+                  className={`font-mono text-app-eyebrow px-2 py-0.5 rounded-badge ${ACAO_PASTEL[l.acao]}`}
                 >
                   {l.entidade_tipo} · {ACAO_LABEL[l.acao]}
                 </span>
@@ -185,7 +184,7 @@ export default async function AdminAuditoriaPage(
                       <summary className="cursor-pointer text-app-label text-lichen">Ver registro técnico</summary>
                       {tecnicas.map((t) => (
                         <div key={t.id} className="mt-1 font-mono text-app-eyebrow text-lichen">
-                          <span className="uppercase">
+                          <span className="">
                             {t.entidade_tipo} · {ACAO_LABEL[t.acao]}
                           </span>
                           {calcularDiff(t.antes, t.depois).map((d) => (

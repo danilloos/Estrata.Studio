@@ -220,11 +220,14 @@ onChange={() => {}}
 />
 );
 const arrow = screen.getByTestId("grade-ficha-banda-arrow-cap-50-70");
-expect(arrow.textContent).toBe("▼");
+// a seta é um ícone girado: 90 graus (para baixo) expandida, 0 (para a direita) colapsada
+const giro = () => arrow.querySelector("path")!.getAttribute("transform");
+expect(arrow.querySelector("svg")).not.toBeNull();
+expect(giro()).toContain("rotate(90 ");
 
 fireEvent.click(screen.getByTestId("grade-ficha-banda-cap-50-70"));
 
-expect(arrow.textContent).toBe("▶");
+expect(giro()).toContain("rotate(0 ");
 });
 
 it("contagem de campos aparece no header da banda", () => {

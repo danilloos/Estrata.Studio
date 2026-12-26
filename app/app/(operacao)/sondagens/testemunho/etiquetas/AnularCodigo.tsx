@@ -56,7 +56,7 @@ export function AnularCodigo({ reservaId, codigo }: { reservaId: string; codigo:
         <form onSubmit={onSubmit} className="space-y-4 p-5">
           <input type="hidden" name="reservaId" value={reservaId} />
           <div>
-            <label htmlFor={`motivo-${reservaId}`} className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+            <label htmlFor={`motivo-${reservaId}`} className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               Motivo da anulação *
             </label>
             <textarea

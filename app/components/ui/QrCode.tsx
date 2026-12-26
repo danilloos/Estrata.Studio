@@ -67,7 +67,7 @@ role="img"
 aria-label={resolvedAriaLabel}
 />
 {label ? (
-<figcaption className="font-mono text-[11px] text-lichen leading-tight max-w-full truncate">
+<figcaption className="font-mono text-[12px] text-lichen leading-tight max-w-full truncate">
 {label}
 </figcaption>
 ) : null}

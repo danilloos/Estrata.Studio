@@ -134,7 +134,7 @@ export function CommandPalette({ items }: { items: CommandItem[] }) {
             )}
             {grupos.map((g) => (
               <div key={g.titulo} className="mb-1">
-                <p className="px-4 py-1 font-mono text-app-eyebrow uppercase text-mist">
+                <p className="px-4 py-1 font-mono text-app-eyebrow text-mist">
                   {g.titulo}
                 </p>
                 {g.itens.map((item) => {

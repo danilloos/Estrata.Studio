@@ -165,7 +165,7 @@ export function QrScanner({
             type="button"
             onClick={iniciar}
             data-testid="qr-btn-iniciar"
-            className="px-5 py-3 rounded-sm bg-forest-ink text-parchment text-[15px] font-bold hover:bg-forest-ink-hover transition-colors"
+            className="px-5 py-3 rounded-sm bg-accent-700 text-paper text-[15px] font-bold hover:bg-accent-900 transition-colors"
           >
             📷 Escanear QR do ticket
           </button>

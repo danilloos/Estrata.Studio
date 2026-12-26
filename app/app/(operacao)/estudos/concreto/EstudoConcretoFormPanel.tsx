@@ -57,7 +57,7 @@ export function EstudoConcretoFormPanel({ estudo }: EstudoConcretoFormPanelProps
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label htmlFor="numero" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+          <label htmlFor="numero" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
             Número *
           </label>
           <input id="numero" name="numero" defaultValue={estudo?.numero ?? ""} required
@@ -66,7 +66,7 @@ export function EstudoConcretoFormPanel({ estudo }: EstudoConcretoFormPanelProps
           {fieldError("numero") && <p className="text-app-label text-status-block-text mt-1">{fieldError("numero")}</p>}
         </div>
         <div>
-          <label htmlFor="tipo_concreto" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+          <label htmlFor="tipo_concreto" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
             Tipo de concreto
           </label>
           <input id="tipo_concreto" name="tipo_concreto" defaultValue={estudo?.tipo_concreto ?? ""}
@@ -80,7 +80,7 @@ export function EstudoConcretoFormPanel({ estudo }: EstudoConcretoFormPanelProps
         </legend>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label htmlFor="fck_alvo_mpa" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+            <label htmlFor="fck_alvo_mpa" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               fck alvo — compressão (MPa)
             </label>
             <input id="fck_alvo_mpa" name="fck_alvo_mpa" type="text" inputMode="decimal"
@@ -88,7 +88,7 @@ export function EstudoConcretoFormPanel({ estudo }: EstudoConcretoFormPanelProps
               data-testid="estudo-concreto-input-fck" />
           </div>
           <div>
-            <label htmlFor="fctm_alvo_mpa" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+            <label htmlFor="fctm_alvo_mpa" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               fctM alvo — tração na flexão (MPa)
             </label>
             <input id="fctm_alvo_mpa" name="fctm_alvo_mpa" type="text" inputMode="decimal"
@@ -96,21 +96,21 @@ export function EstudoConcretoFormPanel({ estudo }: EstudoConcretoFormPanelProps
               data-testid="estudo-concreto-input-fctm" />
           </div>
           <div>
-            <label htmlFor="consumo_cimento_alvo_kgm3" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+            <label htmlFor="consumo_cimento_alvo_kgm3" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               Consumo de cimento alvo (kg/m³)
             </label>
             <input id="consumo_cimento_alvo_kgm3" name="consumo_cimento_alvo_kgm3" type="text" inputMode="decimal"
               defaultValue={estudo?.consumo_cimento_alvo_kgm3 ?? ""} className={inputCls(false)} />
           </div>
           <div>
-            <label htmlFor="abatimento_alvo_mm" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+            <label htmlFor="abatimento_alvo_mm" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               Abatimento alvo (mm)
             </label>
             <input id="abatimento_alvo_mm" name="abatimento_alvo_mm" type="text" inputMode="decimal"
               defaultValue={estudo?.abatimento_alvo_mm ?? ""} className={inputCls(false)} />
           </div>
           <div>
-            <label htmlFor="relacao_agua_cimento_alvo" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+            <label htmlFor="relacao_agua_cimento_alvo" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               Relação água/cimento alvo
             </label>
             <input id="relacao_agua_cimento_alvo" name="relacao_agua_cimento_alvo" type="text" inputMode="decimal"
@@ -120,7 +120,7 @@ export function EstudoConcretoFormPanel({ estudo }: EstudoConcretoFormPanelProps
       </fieldset>
 
       <div>
-        <label htmlFor="observacao" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+        <label htmlFor="observacao" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
           Observação
         </label>
         <textarea id="observacao" name="observacao" rows={3} defaultValue={estudo?.observacao ?? ""} className={inputCls(false)} />

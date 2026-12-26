@@ -19,8 +19,7 @@ export default async function AdminInsumosPage() {
 
   return (
     <div>
-      <div className="pill-category inline-block">Cadastro canônico</div>
-      <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">
+      <h1 className="font-display text-app-h1 text-forest-ink">
         Insumos padrão
       </h1>
       <p className="mt-1 text-app-body text-lichen max-w-2xl">

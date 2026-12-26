@@ -388,7 +388,7 @@ export function FichaCampoEtapa1Panel({ jazidaId }: FichaCampoEtapa1PanelProps) 
         onClick={onEnviar}
         disabled={pending || !codigo.trim() || !dataColeta || !latitude || !longitude}
         data-testid="ficha-enviar"
-        className="w-full py-3 rounded-input bg-forest-ink text-white text-app-body font-semibold disabled:opacity-60 min-h-[56px]"
+        className="w-full py-3 rounded-input bg-accent-700 text-paper text-app-body font-semibold disabled:opacity-60 min-h-[56px]"
       >
         {pending ? "Enviando…" : "Enviar ficha"}
       </button>

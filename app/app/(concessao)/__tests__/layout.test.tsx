@@ -40,7 +40,7 @@ vi.mock("@/lib/hooks/usePodeEscrever", async (orig) => {
 
 import ConcessaoLayout from "../layout";
 
-const CTX = { precisaAceitar: false, escreve: true, obraAcessivel: true, accentVars: {}, sidebar: {}, topbar: {} };
+const CTX = { precisaAceitar: false, escreve: true, obraAcessivel: true, sidebar: {}, topbar: {} };
 
 beforeEach(() => {
   for (const f of Object.values(h)) f.mockReset();

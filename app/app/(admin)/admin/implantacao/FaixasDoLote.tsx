@@ -61,7 +61,7 @@ export function FaixasDoLote({
         <div className="mt-3 overflow-x-auto">
         <table className="w-full min-w-[420px] border-collapse">
           <thead>
-            <tr className="text-left text-app-eyebrow font-mono uppercase text-lichen">
+            <tr className="text-left text-app-eyebrow font-mono text-lichen">
               <th className="py-1 pr-3">Rodovia</th>
               <th className="py-1 pr-3">Trecho</th>
               <th className="py-1 pr-3 text-right">Extensão (km)</th>

@@ -56,7 +56,7 @@ export function ClienteSwitcher({ origem, ativo, assumindo, clientes }: ClienteS
         onClick={() => setAberto((v) => !v)}
         title={`Cliente: ${ativo.nome}`}
         aria-label={`Cliente: ${ativo.nome}`}
-        className={`min-h-11 min-w-11 max-w-full truncate font-mono text-[11px] uppercase tracking-[0.06em] text-forest-ink border rounded-sm px-2.5 py-1 hover:bg-parchment sm:min-h-0 sm:min-w-0 ${
+        className={`min-h-11 min-w-11 max-w-full truncate font-mono text-[13px] text-forest-ink border rounded-sm px-2.5 py-1 hover:bg-parchment sm:min-h-0 sm:min-w-0 ${
           assumindo ? "border-saffron sm:border-data" : "border-data"
         }`}
       >
@@ -83,7 +83,7 @@ export function ClienteSwitcher({ origem, ativo, assumindo, clientes }: ClienteS
                   setAberto(false);
                   trocar(origem.id, origem.nome);
                 }}
-                className="mt-1 flex min-h-11 items-center font-mono text-[11px] uppercase tracking-[0.06em] text-saffron underline"
+                className="mt-1 flex min-h-11 items-center font-mono text-[13px] text-saffron underline"
               >
                 Voltar para {origem.nome}
               </button>
@@ -101,7 +101,7 @@ export function ClienteSwitcher({ origem, ativo, assumindo, clientes }: ClienteS
               >
                 <span>{c.nome}</span>
                 {c.id === origem.id && (
-                  <span aria-hidden className="text-[10px] uppercase tracking-[0.06em] text-lichen">
+                  <span aria-hidden className="text-[13px] text-lichen">
                     origem
                   </span>
                 )}
@@ -120,7 +120,7 @@ export function ClienteSwitcher({ origem, ativo, assumindo, clientes }: ClienteS
             type="button"
             disabled={pending}
             onClick={() => trocar(origem.id, origem.nome)}
-            className="font-mono text-[11px] uppercase tracking-[0.06em] text-saffron underline"
+            className="font-mono text-[13px] text-saffron underline"
           >
             Voltar para {origem.nome}
           </button>

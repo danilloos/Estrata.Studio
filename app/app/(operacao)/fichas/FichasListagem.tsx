@@ -368,7 +368,7 @@ type="button"
 data-testid="ficha-devolver-confirmar"
 disabled={pendente || motivo.trim().length < 20}
 onClick={confirmarDevolucao}
-className="rounded-md bg-forest-ink px-3 py-1.5 text-app-body font-semibold text-white disabled:opacity-50"
+className="rounded-md bg-accent-700 px-3 py-1.5 text-app-body font-semibold text-paper disabled:opacity-50"
 >
 {pendente ? "Reprovando…" : "Confirmar devolução"}
 </button>

@@ -50,13 +50,6 @@ function commandItemsDoPapel(grupos: NavGroup[]): CommandItem[] {
 interface ShellProps {
   sidebar: SidebarContext;
   topbar: TopbarContext;
-  /**
-   * T-85: as 5 CSS vars `--accent-*` do tenant, resolvidas no servidor e
-   * aplicadas inline na raiz do shell. Inline de propósito — a cor chega no
-   * HTML da primeira resposta, sem flash de acento errado e sem JS no
-   * caminho crítico. Fora do shell (login) vale o default VDC do `:root`.
-   */
-  accentVars?: Record<string, string>;
   children: React.ReactNode;
 }
 
@@ -72,7 +65,7 @@ interface ShellProps {
  * comportamento desktop original). Content sem padding externo <lg — as
  * páginas controlam o próprio padding (`p-4 lg:p-6`).
  */
-export function Shell({ sidebar, topbar, accentVars, children }: ShellProps) {
+export function Shell({ sidebar, topbar, children }: ShellProps) {
   const [menuAberto, setMenuAberto] = useState(false);
   const grupos = menuDoPapel(sidebar.papel, {
     administra: Boolean(sidebar.administra),
@@ -84,7 +77,6 @@ export function Shell({ sidebar, topbar, accentVars, children }: ShellProps) {
   return (
     <div
       data-shell
-      style={accentVars as React.CSSProperties | undefined}
       className="flex min-h-screen w-full bg-parchment"
     >
       {/* Timeout de inatividade (1h). Camada de UX — a garantia é o

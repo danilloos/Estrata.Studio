@@ -120,7 +120,6 @@ function TrechosSection({ obraId, trechos }: { obraId: string; trechos: TrechoCa
     <div className="rounded-card bg-paper p-5 elev-lattice space-y-4">
       <div className="flex items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5">
-          <span className="pill-category">Contexto</span>
           <span className="font-display text-app-card text-forest-ink">Segmentos</span>
         </div>
         <FormPanel
@@ -313,7 +312,6 @@ function EtapasSection({ obraId, etapas }: { obraId: string; etapas: EtapaObraRo
     <div className="rounded-card bg-paper p-5 elev-lattice space-y-4">
       <div className="flex items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5">
-          <span className="pill-category">Contexto</span>
           <span className="font-display text-app-card text-forest-ink">Etapas</span>
         </div>
         <FormPanel
@@ -450,7 +448,6 @@ function SegmentosSection({
     <div className="rounded-card bg-paper p-5 elev-lattice space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5">
-          <span className="pill-category">Contexto</span>
           {/* T-166: a hierarquia exibida é Lote › Obra › Segmento ›
               Subsegmento. No banco continuam `trecho` e `segmento` — só o
               rótulo mudou, não a estrutura. */}

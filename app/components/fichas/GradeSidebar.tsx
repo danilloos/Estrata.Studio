@@ -303,7 +303,7 @@ className="text-app-label text-status-block-text/90"
 <input type="hidden" name="fichaId" value={fichaId} />
 <input type="hidden" name="novoStatus" value="validado" />
 <label className="block mb-2">
-<span className="block text-[11px] uppercase tracking-wide text-lichen font-semibold mb-1">
+<span className="block text-[13px] text-lichen font-semibold mb-1">
 Justificativa técnica * (mínimo 20 caracteres)
 </span>
 <textarea
@@ -323,9 +323,9 @@ disabled={!podeSubmeter || pending}
 className={clsx(
 // T-70: min-h-11 (44px) — botão de fechamento do registro na prancheta.
 "w-full min-h-11 px-4 py-2 rounded-md",
-"bg-forest-ink text-parchment font-semibold text-app-body",
+"bg-accent-700 text-paper font-bold text-app-body",
 "transition-colors duration-100",
-"hover:bg-forest-ink-hover",
+"hover:bg-accent-900",
 "disabled:opacity-50 disabled:cursor-not-allowed"
 )}
 title={

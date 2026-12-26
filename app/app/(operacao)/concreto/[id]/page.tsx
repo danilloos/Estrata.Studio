@@ -4,6 +4,7 @@
  * O laboratório lê e liga ou desliga cilindros nas fichas que pode preencher; quem registra a moldagem é a obra.
  */
 
+import { SetaIcon } from "@/components/icons/sinais";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { podePreencherFicha } from "@/lib/auth";
@@ -45,14 +46,13 @@ export default async function MoldagemPage(props: { params: Promise<{ id: string
 
   return (
     <div className="space-y-5 p-4 lg:p-6 max-w-[1400px] mx-auto">
-      <Link href="/concreto" className="inline-flex items-center min-h-[48px] text-app-body text-forest-ink underline">
-        ← Voltar às moldagens
+      <Link href="/concreto" className="inline-flex items-center gap-1.5 min-h-[48px] text-app-body text-forest-ink underline">
+        <SetaIcon para="esquerda" aria-hidden /> Voltar às moldagens
       </Link>
 
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <div className="pill-category inline-block">Concreto moldado</div>
-          <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink font-mono" data-testid="moldagem-codigo">
+          <h1 className="font-display text-app-h1 text-forest-ink font-mono" data-testid="moldagem-codigo">
             {moldagem.codigo}
           </h1>
         </div>
@@ -68,7 +68,7 @@ export default async function MoldagemPage(props: { params: Promise<{ id: string
       <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 bg-paper rounded-md border border-subtle p-4">
         {dados.map(([rotulo, valor]) => (
           <div key={rotulo} className="min-w-0">
-            <dt className="text-label-sm uppercase tracking-[0.06em] font-semibold text-lichen">{rotulo}</dt>
+            <dt className="text-label-sm font-semibold text-lichen">{rotulo}</dt>
             <dd className="text-app-body text-forest-ink break-words">{valor}</dd>
           </div>
         ))}

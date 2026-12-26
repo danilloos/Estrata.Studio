@@ -139,8 +139,7 @@ export default async function SondagemDetalhePage(props: { params: Promise<{ id:
       <VoltarComHistorico fallbackHref={obraDaConcessao ? "/sondagens" : MAPA_DE_FUROS} />
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <div className="pill-category inline-block">Acervo</div>
-          <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">
+          <h1 className="font-display text-app-h1 text-forest-ink">
             <span className="font-mono">{s.codigo}</span>
             <span className="font-sans font-semibold text-app-card text-lichen ml-2">{TIPO_ROTULO[s.tipo]}</span>
           </h1>

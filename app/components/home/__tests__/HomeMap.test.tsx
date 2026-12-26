@@ -11,6 +11,7 @@ vi.mock("maplibre-gl", () => ({
 }));
 
 import { HomeMap, corAlerta, rotuloCamada } from "../HomeMap";
+import { CHART_COLORS } from "@/lib/theme/chart-colors";
 
 describe("rotuloCamada (legenda do mapa)", () => {
   it("quem vê relatórios: 'Não conformidade'", () => {
@@ -29,11 +30,11 @@ describe("rotuloCamada (legenda do mapa)", () => {
 
 describe("corAlerta", () => {
   it("danger → blockDot", () => {
-    expect(corAlerta("danger")).toBe("#B3352E");
+    expect(corAlerta("danger")).toBe(CHART_COLORS.blockDot);
   });
 
   it("warning → warnDot", () => {
-    expect(corAlerta("warning")).toBe("#D7A84A");
+    expect(corAlerta("warning")).toBe(CHART_COLORS.warnDot);
   });
 });
 

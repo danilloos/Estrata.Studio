@@ -28,7 +28,7 @@ vi.mock("@/lib/supabase-server", () => ({
             select: () => ({
               maybeSingle: () =>
                 Promise.resolve({
-                  data: { id: "c1", nome: "Concessionária Exemplo", slug: "116", cor_acento: null },
+                  data: { id: "c1", nome: "Concessionária Exemplo", slug: "116" },
                   error: null,
                 }),
             }),

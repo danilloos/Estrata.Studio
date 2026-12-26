@@ -23,8 +23,7 @@ export default async function AdminPrivacidadePage() {
     <div>
       <header className="flex items-start justify-between gap-4">
         <div>
-          <div className="pill-category inline-block">Cadastros</div>
-          <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">Privacidade</h1>
+          <h1 className="font-display text-app-h1 text-forest-ink">Privacidade</h1>
           <p className="mt-1 text-app-body text-lichen max-w-2xl">
             {cliente?.nome ?? "O cliente"} é a controladora dos dados da plataforma; a VDC é operadora. Cadastre a política
             de privacidade, o canal de atendimento ao titular e o Encarregado. Cada mudança cria uma versão nova e os
@@ -60,9 +59,9 @@ export default async function AdminPrivacidadePage() {
       <section className="mt-6 rounded-card bg-paper overflow-hidden elev-lattice">
         <table className="w-full border-collapse">
           <thead>
-            <tr className="bg-forest-ink text-parchment">
+            <tr className="bg-cabecalho text-forest-ink">
               {["Versão", "Forma", "Encarregado", "Canal", "Data"].map((h) => (
-                <th key={h} className="text-left px-4 py-2.5 text-app-eyebrow font-mono uppercase tracking-[0.06em]">
+                <th key={h} className="text-left px-4 py-2.5 text-app-eyebrow font-mono">
                   {h}
                 </th>
               ))}

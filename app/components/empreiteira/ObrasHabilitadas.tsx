@@ -33,7 +33,7 @@ export interface ObrasHabilitadasProps {
   hoje: string;
 }
 
-const ROTULO = "block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5";
+const ROTULO = "block font-sans font-semibold text-lichen text-[13px] mb-1.5";
 const CAMPO = "min-h-[48px]";
 
 const TOM: Record<SituacaoHabilitacao, string> = {
@@ -163,7 +163,7 @@ export function ObrasHabilitadas({ empreiteiraId, habilitacoes, obrasHabilitavei
                     </div>
                     <div className="sm:col-span-3 space-y-2">
                       {de(h.id).erro && <p role="alert" className="text-app-body text-status-block-text">{de(h.id).erro}</p>}
-                      <button type="submit" disabled={pending} className="px-5 min-h-[48px] bg-forest-ink text-paper rounded-md font-semibold text-app-body disabled:opacity-50 inline-flex items-center gap-2 whitespace-nowrap">
+                      <button type="submit" disabled={pending} className="px-5 min-h-[48px] bg-accent-700 text-paper rounded-md font-semibold text-app-body disabled:opacity-50 inline-flex items-center gap-2 whitespace-nowrap">
                         <SalvarIcon width={20} height={20} />
                         Salvar vigência
                       </button>
@@ -213,7 +213,7 @@ export function ObrasHabilitadas({ empreiteiraId, habilitacoes, obrasHabilitavei
           </div>
           <div className="sm:col-span-2 space-y-2">
             {de(NOVO).erro && <p role="alert" className="text-app-body text-status-block-text">{de(NOVO).erro}</p>}
-            <button type="submit" disabled={pending} className="px-5 min-h-[56px] bg-forest-ink text-paper rounded-md font-semibold text-app-body disabled:opacity-50">
+            <button type="submit" disabled={pending} className="px-5 min-h-[56px] bg-accent-700 text-paper rounded-md font-semibold text-app-body disabled:opacity-50">
               Habilitar em obra
             </button>
           </div>

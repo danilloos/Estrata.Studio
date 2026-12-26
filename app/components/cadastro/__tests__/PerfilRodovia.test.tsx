@@ -321,7 +321,8 @@ describe("PerfilRodovia: obras", () => {
     expect(within(linha).getByText("Ponte do Rio Claro")).toBeInTheDocument();
     cleanup();
     montar({ intervalo: { obras: [obra("passarela", 20.05, 20.15)] } });
-    expect(screen.queryByText("Passarela", { selector: ".pill-category" })).toBeNull();
+    const tabelaSemObra = screen.getByRole("table", { name: /Topografia do intervalo/ });
+    expect(within(tabelaSemObra).queryByText("Passarela")).toBeNull();
   });
 });
 

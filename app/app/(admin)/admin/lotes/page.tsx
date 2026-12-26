@@ -3,7 +3,7 @@ import { formatDate } from "@/lib/domain/format";
 import { NovoLotePanel } from "./NovoLotePanel";
 
 const TH =
-  "text-left px-4 py-2.5 text-app-eyebrow font-mono uppercase tracking-[0.06em]";
+  "text-left px-4 py-2.5 text-app-eyebrow font-mono";
 
 /**
  * `/admin/lotes` — lotes de concessão do tenant efetivo (T-166). RLS já
@@ -19,8 +19,7 @@ export default async function AdminLotesPage() {
     <div>
       <header className="flex items-start justify-between gap-4">
         <div>
-          <div className="pill-category inline-block">Cadastros</div>
-          <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">Lotes</h1>
+          <h1 className="font-display text-app-h1 text-forest-ink">Lotes</h1>
           <p className="mt-1 text-app-body text-lichen max-w-2xl">
             Cada lote agrupa as obras de uma concessão, conforme as obrigações
             previstas no PER. As obras ficam abaixo dele na hierarquia.
@@ -32,7 +31,7 @@ export default async function AdminLotesPage() {
       <div className="mt-6 rounded-card bg-paper elev-lattice overflow-hidden">
         <table className="w-full border-collapse" data-testid="lotes-tabela">
           <thead>
-            <tr className="bg-forest-ink text-parchment">
+            <tr className="bg-cabecalho text-forest-ink">
               <th className={TH}>Código</th>
               <th className={TH}>Descrição</th>
               <th className={TH}>Concessão</th>
@@ -51,9 +50,7 @@ export default async function AdminLotesPage() {
               lotes.map((l, i) => (
                 <tr
                   key={l.id}
-                  className={`data-border border-t-0 ${
-                    i % 2 === 1 ? "bg-[rgba(0,31,31,0.02)]" : ""
-                  }`}
+                  className={`data-border border-t-0`}
                 >
                   <td className="px-4 py-2.5 text-app-cell font-mono text-forest-ink">{l.codigo}</td>
                   <td className="px-4 py-2.5 text-app-cell text-forest-ink">{l.descricao}</td>

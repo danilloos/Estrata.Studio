@@ -1,3 +1,4 @@
+import { SetaIcon } from "@/components/icons/sinais";
 import clsx from "clsx";
 import { KpiValorAnimado } from "@/components/ui/KpiValorAnimado";
 
@@ -6,12 +7,12 @@ import { KpiValorAnimado } from "@/components/ui/KpiValorAnimado";
  * Fonte canônica: `DESIGN.md` (KPIs)
  * (Home / Dashboard executivo — 4 KPIs).
  *
- * Card branco, borda sutil, radius 10px, padding 18px. Estrutura:
- * label uppercase 11px cinza-medium
+ * Cartão branco, linha fina, cantos de 4px, padding 18px. Estrutura:
+ * rótulo 13px
  * valor Bold 28px (graphite) + unidade opcional
  * indicador de tendência colorido ("vs. mês anterior")
  *
- * Tokens: status-ok-dot (positivo) / status-block-dot (negativo) / lichen
+ * Tokens: status-ok-text (positivo) / status-block-text (negativo) / lichen
  * (neutro). NENHUMA cor hardcoded.
  *
  * Não tem estado — é apresentação. Estado de loading viria por `value`
@@ -33,7 +34,7 @@ positiva?: boolean;
 }
 
 export interface KpiCardProps {
-/** Label uppercase, ex.: "Massa produzida". */
+/** Rótulo, ex.: "Massa produzida". */
 label: string;
 /** Valor grande, ex.: "1.245" — formatado pt-BR pelo caller. */
 value: string | number;
@@ -62,15 +63,10 @@ className?: string;
 function corTendencia(t: KpiTendencia): string {
 const positiva = t.positiva ?? (t.direcao === "up" ? true : t.direcao === "down" ? false : null);
 if (positiva === null) return "text-lichen";
-return positiva ? "text-accent-500" : "text-status-block-dot";
+return positiva ? "text-status-ok-text" : "text-status-block-text";
 }
 
-/** Seta unicode (sem dependência de libs de ícone). */
-function setaTendencia(direcao: KpiTendencia["direcao"]): string {
-if (direcao === "up") return "▲";
-if (direcao === "down") return "▼";
-return "▶";
-}
+const PARA = { up: "cima", down: "baixo", flat: "direita" } as const;
 
 export function KpiCard({
 label,
@@ -85,9 +81,6 @@ const compacto = size === "sm";
 const assenta = valorAnimado !== undefined;
 return (
 <div
-// T-87a: bg-paper/rounded-card/elev-lattice — tokens Studio, não os
-// valores herdados via compat (rounded-lg do Tailwind default é 10px,
-// a DS pede o raio de card 14px).
 className={clsx(
 "bg-paper rounded-card elev-lattice",
 compacto ? "px-3 py-2.5" : "p-[18px]",
@@ -98,14 +91,13 @@ data-size={size}
 data-kpi-card
 data-label={label}
 >
-<p className="text-app-label uppercase text-lichen tracking-[0.06em]">
+<p className="text-app-label text-lichen">
 {label}
 </p>
 <div className="flex items-baseline gap-1.5">
 <span
-// DS §Componentes: "valor Space Grotesk" — mesma família da marca.
 className={clsx(
-"font-display font-medium leading-tight text-forest-ink tnum",
+"font-display font-bold leading-tight text-forest-ink tnum",
 compacto ? "text-[19px]" : "text-[28px]"
 )}
 data-value
@@ -127,9 +119,7 @@ assenta && "animate-regua-enter"
 )}
 data-tendencia={tendencia.direcao}
 >
-<span aria-hidden="true" className="text-[9px]">
-{setaTendencia(tendencia.direcao)}
-</span>
+<SetaIcon para={PARA[tendencia.direcao]} width={14} height={14} />
 <span className="font-semibold">{tendencia.delta}</span>
 <span className="text-lichen">
 {tendencia.comparacao ?? "vs. mês anterior"}

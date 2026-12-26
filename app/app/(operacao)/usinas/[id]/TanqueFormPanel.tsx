@@ -64,7 +64,7 @@ export function TanqueFormPanel({ usinaId, ligantes }: TanqueFormPanelProps) {
         <div>
           <label
             htmlFor="tanque-codigo"
-            className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5"
+            className="block font-sans font-semibold text-lichen text-[13px] mb-1.5"
           >
             Código *
           </label>
@@ -84,7 +84,7 @@ export function TanqueFormPanel({ usinaId, ligantes }: TanqueFormPanelProps) {
         <div>
           <label
             htmlFor="tanque-ligante"
-            className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5"
+            className="block font-sans font-semibold text-lichen text-[13px] mb-1.5"
           >
             Ligante *
           </label>
@@ -113,7 +113,7 @@ export function TanqueFormPanel({ usinaId, ligantes }: TanqueFormPanelProps) {
           <div>
             <label
               htmlFor="tanque-capacidade"
-              className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5"
+              className="block font-sans font-semibold text-lichen text-[13px] mb-1.5"
             >
               Capacidade (m³) *
             </label>
@@ -138,7 +138,7 @@ export function TanqueFormPanel({ usinaId, ligantes }: TanqueFormPanelProps) {
           <div>
             <label
               htmlFor="tanque-densidade"
-              className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5"
+              className="block font-sans font-semibold text-lichen text-[13px] mb-1.5"
             >
               Densidade (kg/m³)
             </label>
@@ -165,7 +165,7 @@ export function TanqueFormPanel({ usinaId, ligantes }: TanqueFormPanelProps) {
         <div>
           <label
             htmlFor="tanque-observacao"
-            className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5"
+            className="block font-sans font-semibold text-lichen text-[13px] mb-1.5"
           >
             Observação
           </label>

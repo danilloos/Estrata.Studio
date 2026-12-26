@@ -83,7 +83,7 @@ ctaLabel="+ Novo ajuste"
     >
       <form onSubmit={onSubmit} className="space-y-4 pt-3 max-w-xl" data-testid="ajuste-ligante-form">
         <div>
-          <label htmlFor="ajuste-ligante-ligante" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+          <label htmlFor="ajuste-ligante-ligante" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
             Ligante *
           </label>
           <select
@@ -108,7 +108,7 @@ ctaLabel="+ Novo ajuste"
 
         {tanquesDoLigante.length > 0 && (
           <div>
-            <label htmlFor="ajuste-ligante-tanque" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+            <label htmlFor="ajuste-ligante-tanque" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               Tanque
             </label>
             <select
@@ -130,7 +130,7 @@ ctaLabel="+ Novo ajuste"
         )}
 
         <div>
-          <label className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+          <label className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
             Tipo de ajuste *
           </label>
           <SegmentedControl
@@ -142,7 +142,7 @@ ctaLabel="+ Novo ajuste"
         </div>
 
         <div>
-          <label htmlFor="ajuste-ligante-quantidade" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+          <label htmlFor="ajuste-ligante-quantidade" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
             Quantidade (t) *
           </label>
           <input
@@ -162,7 +162,7 @@ ctaLabel="+ Novo ajuste"
         </div>
 
         <div>
-          <label htmlFor="ajuste-ligante-motivo" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+          <label htmlFor="ajuste-ligante-motivo" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
             Motivo *
           </label>
           <textarea

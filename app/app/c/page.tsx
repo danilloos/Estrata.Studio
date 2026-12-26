@@ -29,12 +29,12 @@ export default async function BuscaCargaPage({ searchParams }: { searchParams: P
           autoCapitalize="characters"
           autoComplete="off"
           maxLength={12}
-          className="w-full min-h-[48px] px-3 rounded-md border border-subtle font-mono text-xl tracking-wider"
+          className="w-full min-h-[48px] px-3 rounded-md border border-subtle font-mono text-xl"
         />
         {conf && !conf.ok && (
           <p role="alert" className="text-app-body text-status-block-text">{MENSAGEM_TICKET_PUBLICO.conferencia}</p>
         )}
-        <button type="submit" className="w-full min-h-[48px] bg-forest-ink text-paper rounded-md font-semibold">
+        <button type="submit" className="w-full min-h-[48px] bg-accent-700 text-paper rounded-md font-semibold">
           Consultar
         </button>
       </form>

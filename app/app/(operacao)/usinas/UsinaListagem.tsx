@@ -69,12 +69,12 @@ export function UsinaListagem({ rows, estoques, podeGerir = false }: UsinaListag
       <table className="w-full text-app-body" data-testid="usina-listagem-table">
         <thead className="bg-parchment/50 border-b border-subtle">
           <tr>
-            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide">Nome</th>
-            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide">Código</th>
-            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide">Estoques</th>
-            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide">CNPJ</th>
-            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide">Situação</th>
-            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide">Município / UF</th>
+            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[13px]">Nome</th>
+            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[13px]">Código</th>
+            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[13px]">Estoques</th>
+            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[13px]">CNPJ</th>
+            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[13px]">Situação</th>
+            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[13px]">Município / UF</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-subtle">

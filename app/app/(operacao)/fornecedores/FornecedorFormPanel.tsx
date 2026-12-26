@@ -91,7 +91,7 @@ export function FornecedorFormPanel({ fornecedor }: FornecedorFormPanelProps) {
 
       {/* Nome */}
       <div>
-        <label htmlFor="nome" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+        <label htmlFor="nome" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
           Nome *
         </label>
         <input
@@ -109,7 +109,7 @@ export function FornecedorFormPanel({ fornecedor }: FornecedorFormPanelProps) {
 
       {/* CNPJ + botão de busca */}
       <div>
-        <label htmlFor="cnpj" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+        <label htmlFor="cnpj" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
           CNPJ
         </label>
         <div className="flex gap-2">
@@ -153,7 +153,7 @@ export function FornecedorFormPanel({ fornecedor }: FornecedorFormPanelProps) {
       {/* Campos enriquecidos (preenchidos pelo lookup) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label htmlFor="razao_social" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+          <label htmlFor="razao_social" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
             Razão social
           </label>
           <input
@@ -165,7 +165,7 @@ export function FornecedorFormPanel({ fornecedor }: FornecedorFormPanelProps) {
           />
         </div>
         <div>
-          <label htmlFor="nome_fantasia" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+          <label htmlFor="nome_fantasia" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
             Nome fantasia
           </label>
           <input
@@ -176,7 +176,7 @@ export function FornecedorFormPanel({ fornecedor }: FornecedorFormPanelProps) {
           />
         </div>
         <div>
-          <label htmlFor="situacao_cadastral" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+          <label htmlFor="situacao_cadastral" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
             Situação cadastral
           </label>
           <input
@@ -189,7 +189,7 @@ export function FornecedorFormPanel({ fornecedor }: FornecedorFormPanelProps) {
           />
         </div>
         <div>
-          <label htmlFor="municipio" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+          <label htmlFor="municipio" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
             Município
           </label>
           <input
@@ -201,7 +201,7 @@ export function FornecedorFormPanel({ fornecedor }: FornecedorFormPanelProps) {
           />
         </div>
         <div>
-          <label htmlFor="uf" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+          <label htmlFor="uf" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
             UF
           </label>
           <input
@@ -213,7 +213,7 @@ export function FornecedorFormPanel({ fornecedor }: FornecedorFormPanelProps) {
           />
         </div>
         <div>
-          <label htmlFor="cep" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+          <label htmlFor="cep" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
             CEP
           </label>
           <input
@@ -228,7 +228,7 @@ export function FornecedorFormPanel({ fornecedor }: FornecedorFormPanelProps) {
 
       {/* CNAE (full width) */}
       <div>
-        <label htmlFor="cnae_descricao" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+        <label htmlFor="cnae_descricao" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
           Atividade (CNAE)
         </label>
         <input

@@ -7,7 +7,6 @@ import { estadosDeAuth as estadosDoNeonAuth } from "@/lib/neon/usuarios";
 import { requireUser } from "@/lib/auth";
 import { getPlatformContexto } from "@/lib/platform/queries";
 import { logger } from "@/lib/logger";
-import { ACCENT_PADRAO_VDC } from "@/lib/theme/accent";
 import type { TrechoCadastroRow } from "@/lib/trecho/schema";
 import {
   AUDITORIA_POR_PAGINA,
@@ -65,7 +64,7 @@ export async function getAdminContext(): Promise<AdminContext | null> {
     getPlatformContexto(),
     supabase.rpc("is_tenant_admin"),
     // RLS restringe a linha ao tenant corrente (o impersonado, se houver).
-    supabase.from("tenant").select("id, nome, slug, cor_acento").maybeSingle(),
+    supabase.from("tenant").select("id, nome, slug").maybeSingle(),
   ]);
 
   const isPlatformAdmin = Boolean(pc?.isPlatformAdmin);
@@ -79,7 +78,6 @@ export async function getAdminContext(): Promise<AdminContext | null> {
     tenantId: tenantEfetivoId,
     tenantNome: (tenant?.nome as string | undefined) ?? null,
     tenantSlug: (tenant?.slug as string | undefined) ?? null,
-    corAcento: (tenant?.cor_acento as string | undefined) ?? ACCENT_PADRAO_VDC,
     isTenantAdmin,
     isPlatformAdmin,
     impersonandoDe,
@@ -121,7 +119,7 @@ export async function listTenants(): Promise<TenantRow[]> {
     await Promise.all([
       admin
         .from("tenant")
-        .select("id, nome, slug, cnpj, status, cor_acento, max_versoes_restauraveis, logo_url, endereco, municipio, uf, cep, politica_qualidade_nome, politica_qualidade_codigo, criado_em")
+        .select("id, nome, slug, cnpj, status, max_versoes_restauraveis, logo_url, endereco, municipio, uf, cep, politica_qualidade_nome, politica_qualidade_codigo, criado_em")
         .order("nome"),
       // Conta cancelada não conta (SPECS-Pavicycle.studio.md §Conta-Cancelamento §4).
       admin.from("app_user").select("tenant_id").is("cancelada_em", null),
@@ -154,7 +152,7 @@ export async function getTenantById(id: string): Promise<TenantRow | null> {
   const client: QueryClient = isPlatform ? createAdminClient() : supabase;
   const { data, error } = await client
     .from("tenant")
-    .select("id, nome, slug, cnpj, status, cor_acento, max_versoes_restauraveis, logo_url, endereco, municipio, uf, cep, politica_qualidade_nome, politica_qualidade_codigo, criado_em")
+    .select("id, nome, slug, cnpj, status, max_versoes_restauraveis, logo_url, endereco, municipio, uf, cep, politica_qualidade_nome, politica_qualidade_codigo, criado_em")
     .eq("id", id)
     .maybeSingle();
 

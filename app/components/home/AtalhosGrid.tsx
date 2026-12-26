@@ -32,7 +32,7 @@ aria-hidden
 <span className="font-bold text-[13.5px] text-forest-ink">
 {s.label}
 </span>
-<span className="text-[11.5px] text-lichen">{s.desc}</span>
+<span className="text-[12px] text-lichen">{s.desc}</span>
 </Link>
 ))}
 </div>

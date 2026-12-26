@@ -16,7 +16,7 @@ describe("ConfirmDialog", () => {
     expect(screen.queryByText("Bloquear lote L-2026-0479?")).not.toBeInTheDocument();
   });
 
-  it("aberto mostra título, descrição e glifo ⬡", () => {
+  it("aberto mostra título, descrição e ícone de alerta", () => {
     render(
       <ConfirmDialog
         open
@@ -28,7 +28,8 @@ describe("ConfirmDialog", () => {
     );
     expect(screen.getByText("Bloquear lote L-2026-0479?")).toBeInTheDocument();
     expect(screen.getByText("Esta ação não pode ser desfeita.")).toBeInTheDocument();
-    expect(screen.getByText("⬡")).toBeInTheDocument();
+    const titulo = screen.getByText("Bloquear lote L-2026-0479?");
+    expect(titulo.parentElement!.querySelector("svg[aria-hidden='true']")).not.toBeNull(); // ícone de alerta ao lado do título
   });
 
   it("botão confirmar começa desabilitado sem justificativa", () => {

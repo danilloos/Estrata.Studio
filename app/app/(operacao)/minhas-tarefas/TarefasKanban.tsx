@@ -172,7 +172,7 @@ function KanbanColuna({ status, cards, arrastandoId, onAbrir }: KanbanColunaProp
       }`}
     >
       <div className="flex items-center justify-between px-1">
-        <span className="text-app-label font-sans font-semibold text-lichen uppercase tracking-wide">
+        <span className="text-app-label font-sans font-semibold text-lichen">
           {TAREFA_STATUS_LABEL[status]}
         </span>
         <span

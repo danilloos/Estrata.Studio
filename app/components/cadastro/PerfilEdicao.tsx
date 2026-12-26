@@ -132,7 +132,7 @@ function DigitarPonto({ eixoId, trecho, cenario, limites, onGravado }: PerfilEdi
         </p>
       )}
       <div className="mt-4 flex justify-end">
-        <button type="button" className="btn btn-primary btn-sm min-h-11 lg:min-h-0" onClick={gravar} disabled={pendente} aria-busy={pendente}>
+        <button type="button" className="btn btn-fill btn-sm min-h-11 lg:min-h-0" onClick={gravar} disabled={pendente} aria-busy={pendente}>
           {pendente ? "Gravando…" : "Gravar"}
         </button>
       </div>
@@ -224,7 +224,7 @@ function ColarDaPlanilha({ eixoId, trecho, cenario, limites, onGravado }: Perfil
           <table className="w-full border-collapse">
             <caption className="sr-only">Conferência das linhas coladas</caption>
             <thead>
-              <tr className="text-left text-app-eyebrow font-mono uppercase text-lichen">
+              <tr className="text-left text-app-eyebrow font-mono text-lichen">
                 <th scope="col" className="py-1 pr-3">Linha</th>
                 <th scope="col" className="py-1 pr-3 text-right">Km</th>
                 <th scope="col" className="py-1 pr-3 text-right">Cota (m)</th>
@@ -265,7 +265,7 @@ function ColarDaPlanilha({ eixoId, trecho, cenario, limites, onGravado }: Perfil
       <div className="mt-4 flex justify-end">
         <button
           type="button"
-          className="btn btn-primary btn-sm min-h-11 lg:min-h-0"
+          className="btn btn-fill btn-sm min-h-11 lg:min-h-0"
           onClick={gravar}
           disabled={pendente || n === 0 || lido.erros > 0}
           aria-busy={pendente}

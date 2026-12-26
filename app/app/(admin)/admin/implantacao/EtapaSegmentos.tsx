@@ -38,7 +38,7 @@ export function EtapaSegmentos({
           malha — informe só rodovia e km.
         </p>
         <div className="mt-4 flex flex-wrap gap-2" data-testid="segmentos-resumo">
-          <span className="rounded-card bg-[rgba(0,31,31,0.03)] px-3 py-2 text-app-label text-forest-ink">
+          <span className="rounded-card bg-forest-ink/3 px-3 py-2 text-app-label text-forest-ink">
             <strong className="tnum">{totalSegmentos}</strong>{" "}
             {totalSegmentos === 1 ? "segmento" : "segmentos"}
           </span>
@@ -118,14 +118,14 @@ export function EtapaRevisao({
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="revisao-resumo">
         <div className="rounded-card bg-paper elev-lattice p-4">
-          <p className="text-app-eyebrow font-mono uppercase text-lichen">Malha</p>
+          <p className="text-app-eyebrow font-mono text-lichen">Malha</p>
           <p className="mt-1 font-display tnum text-app-h2 text-forest-ink">
             {resumo.total.toLocaleString("pt-BR")}
           </p>
           <p className="text-app-label text-lichen">marcos a cada 100 m</p>
         </div>
         <div className="rounded-card bg-paper elev-lattice p-4">
-          <p className="text-app-eyebrow font-mono uppercase text-lichen">Cobertura pelos lotes</p>
+          <p className="text-app-eyebrow font-mono text-lichen">Cobertura pelos lotes</p>
           <p className="mt-1 font-display tnum text-app-h2 text-forest-ink">
             {particao.coberturaPct.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%
           </p>
@@ -134,14 +134,14 @@ export function EtapaRevisao({
           </p>
         </div>
         <div className="rounded-card bg-paper elev-lattice p-4">
-          <p className="text-app-eyebrow font-mono uppercase text-lichen">Lotes</p>
+          <p className="text-app-eyebrow font-mono text-lichen">Lotes</p>
           <p className="mt-1 font-display tnum text-app-h2 text-forest-ink">
             {new Set(obras.map((o) => o.lote_concessao_id).filter(Boolean)).size}
           </p>
           <p className="text-app-label text-lichen">com obras atribuídas</p>
         </div>
         <div className="rounded-card bg-paper elev-lattice p-4">
-          <p className="text-app-eyebrow font-mono uppercase text-lichen">Obras</p>
+          <p className="text-app-eyebrow font-mono text-lichen">Obras</p>
           <p className="mt-1 font-display tnum text-app-h2 text-forest-ink">{obras.length}</p>
           <ul className="mt-1 text-app-label text-lichen">
             {[...porFamilia.entries()].map(([fam, n]) => (
@@ -152,14 +152,14 @@ export function EtapaRevisao({
           </ul>
         </div>
         <div className="rounded-card bg-paper elev-lattice p-4">
-          <p className="text-app-eyebrow font-mono uppercase text-lichen">Segmentos</p>
+          <p className="text-app-eyebrow font-mono text-lichen">Segmentos</p>
           <p className="mt-1 font-display tnum text-app-h2 text-forest-ink">
             {obras.reduce((s, o) => s + o.trechos.length, 0)}
           </p>
           <p className="text-app-label text-lichen">trechos homogêneos de obra</p>
         </div>
         <div className="rounded-card bg-paper elev-lattice p-4">
-          <p className="text-app-eyebrow font-mono uppercase text-lichen">Tipos do cliente</p>
+          <p className="text-app-eyebrow font-mono text-lichen">Tipos do cliente</p>
           <p className="mt-1 font-display tnum text-app-h2 text-forest-ink">{tiposCliente.length}</p>
           <p className="text-app-label text-lichen">somados ao catálogo do PER</p>
         </div>
@@ -169,7 +169,7 @@ export function EtapaRevisao({
         <h3 className="font-display text-app-h2 text-forest-ink">Malha por rodovia</h3>
         <table className="mt-2 w-full border-collapse">
           <thead>
-            <tr className="text-left text-app-eyebrow font-mono uppercase text-lichen">
+            <tr className="text-left text-app-eyebrow font-mono text-lichen">
               <th className="py-1.5 pr-3">Rodovia</th>
               <th className="py-1.5 pr-3">Extensão</th>
               <th className="py-1.5 text-right">Marcos</th>

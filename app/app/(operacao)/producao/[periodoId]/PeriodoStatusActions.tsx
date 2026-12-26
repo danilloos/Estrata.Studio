@@ -222,7 +222,7 @@ function clsxButton(
       : target === "fechado"
       ? "bg-status-ok-dot text-parchment hover:bg-status-ok-text"
       : target === "em_fechamento"
-      ? "bg-accent-500 text-parchment hover:bg-forest-ink-hover"
+      ? "bg-accent-700 text-paper hover:bg-accent-900"
       : "bg-lichen text-parchment hover:bg-forest-ink";
   return [
     "w-full sm:w-auto px-4 py-2 rounded font-sans font-semibold text-app-body",

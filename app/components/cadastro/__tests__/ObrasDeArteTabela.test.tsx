@@ -42,7 +42,8 @@ describe("ObrasDeArteTabela", () => {
 
   it("extensão e comprimento que batem: texto 'Confere', sem aviso de divergência", () => {
     render(<ObrasDeArteTabela obras={[obra()]} />);
-    expect(within(linhas()[0]).getByText(/✓ Confere/)).toBeInTheDocument();
+    const confere = within(linhas()[0]).getByText("Confere");
+    expect(confere).toHaveAttribute("data-status", "conforme");
     expect(screen.queryByText(/divergência/i)).toBeNull();
   });
 

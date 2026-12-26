@@ -68,7 +68,7 @@ export function FaixasDaObra({
           <div className="flex flex-wrap items-center gap-2">
             <span aria-hidden className="inline-block h-3 w-3 shrink-0 rounded-full" style={{ background: cor }} />
             <span className="font-medium text-app-card text-forest-ink">{obra.nome}</span>
-            <span className="rounded-badge bg-[rgba(0,31,31,0.06)] px-2 py-0.5 text-app-label text-forest-ink">
+            <span className="rounded-badge bg-forest-ink/6 px-2 py-0.5 text-app-label text-forest-ink">
               {obra.tipoRotulo}
             </span>
             {loteCodigo && (
@@ -91,7 +91,7 @@ export function FaixasDaObra({
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[460px] border-collapse">
             <thead>
-              <tr className="text-left text-app-eyebrow font-mono uppercase text-lichen">
+              <tr className="text-left text-app-eyebrow font-mono text-lichen">
                 <th className="py-1 pr-3">Rodovia</th>
                 <th className="py-1 pr-3">Trecho</th>
                 <th className="py-1 pr-3">Sentido</th>
@@ -113,10 +113,11 @@ export function FaixasDaObra({
                   <td className="py-1.5 text-right whitespace-nowrap">
                     {f.foraDoLote && (
                       <span
-                        className="mr-2 rounded-badge bg-status-warn-bg px-2 py-0.5 text-app-label text-status-warn-text"
+                        className="mr-3 text-app-label font-semibold text-status-warn-text"
                         data-testid="fora-do-lote"
                         title="A faixa não está contida nas faixas do lote da obra (§6.3)"
                       >
+                        <span aria-hidden className="amostra amostra-andamento mr-1.5 align-[-1px]" />
                         fora do lote
                       </span>
                     )}

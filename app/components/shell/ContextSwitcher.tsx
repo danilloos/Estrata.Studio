@@ -1,5 +1,6 @@
 "use client";
 
+import { SetaIcon, ConfereIcon } from "@/components/icons/sinais";
 import { useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -144,7 +145,7 @@ export function ContextSwitcher({
     const obras = trecho ? c.obras.filter((o) => !o.acesso) : c.obras;
     return (
       <div key={c.projetoId} data-switcher-grupo={c.projetoId}>
-        <div className="px-3 pb-1 pt-2 text-app-label font-semibold uppercase tracking-wide text-lichen">
+        <div className="px-3 pb-1 pt-2 text-app-label font-semibold text-lichen">
           {c.projetoNome}
         </div>
         <ul>
@@ -161,7 +162,7 @@ export function ContextSwitcher({
                   className={clsx(
                     LINHA,
                     selecionada
-                      ? "bg-accent-300/40 text-forest-ink font-semibold"
+                      ? "bg-accent-50 text-forest-ink font-semibold"
                       : "text-forest-ink hover:bg-parchment"
                   )}
                 >
@@ -183,9 +184,7 @@ export function ContextSwitcher({
                     </span>
                   )}
                   {selecionada && (
-                    <span aria-hidden className="shrink-0 text-app-label">
-                      ✓
-                    </span>
+                    <ConfereIcon className="shrink-0" />
                   )}
                   {sufixo(o.id)}
                 </button>
@@ -232,7 +231,7 @@ export function ContextSwitcher({
         ) : (
           <span
             aria-hidden
-            className="hidden h-6 w-6 items-center justify-center rounded text-[10px] font-bold text-forest-ink shrink-0 sm:flex"
+            className="hidden h-6 w-6 items-center justify-center rounded text-[12px] font-bold text-forest-ink shrink-0 sm:flex"
           >
             {(tenantNome || "P").slice(0, 2).toUpperCase()}
           </span>
@@ -257,11 +256,11 @@ export function ContextSwitcher({
           <span
             aria-hidden
             className={clsx(
-              "ml-1 shrink-0 text-[10px] text-lichen transition-transform",
+              "ml-1 shrink-0 text-[12px] text-lichen transition-transform",
               aberto ? "rotate-180" : ""
             )}
           >
-            ▼
+            <SetaIcon para="baixo" />
           </span>
         )}
       </button>
@@ -315,7 +314,7 @@ export function ContextSwitcher({
                 <div role="group" aria-labelledby={idSecaoTh} data-switcher-trecho>
                   <div
                     id={idSecaoTh}
-                    className="px-3 pb-1 pt-2 text-app-label font-semibold uppercase tracking-wide text-lichen"
+                    className="px-3 pb-1 pt-2 text-app-label font-semibold text-lichen"
                   >
                     Obras do mesmo trecho homogêneo ({trecho.codigo})
                   </div>
@@ -331,7 +330,7 @@ export function ContextSwitcher({
                           className={clsx(
                             LINHA,
                             o.ativa
-                              ? "bg-accent-300/40 text-forest-ink font-semibold"
+                              ? "bg-accent-50 text-forest-ink font-semibold"
                               : "text-forest-ink hover:bg-parchment"
                           )}
                         >
@@ -347,9 +346,7 @@ export function ContextSwitcher({
                             )}
                           </span>
                           {o.ativa && (
-                            <span aria-hidden className="shrink-0 text-app-label">
-                              ✓
-                            </span>
+                            <ConfereIcon className="shrink-0" />
                           )}
                           {sufixo(o.id)}
                         </button>
@@ -367,7 +364,7 @@ export function ContextSwitcher({
                                     LINHA,
                                     "pl-8",
                                     a.ativa
-                                      ? "bg-accent-300/40 text-forest-ink font-semibold"
+                                      ? "bg-accent-50 text-forest-ink font-semibold"
                                       : "text-forest-ink hover:bg-parchment"
                                   )}
                                 >
@@ -378,9 +375,7 @@ export function ContextSwitcher({
                                     </span>
                                   </span>
                                   {a.ativa && (
-                                    <span aria-hidden className="shrink-0 text-app-label">
-                                      ✓
-                                    </span>
+                                    <ConfereIcon className="shrink-0" />
                                   )}
                                   {sufixo(a.id)}
                                 </button>
@@ -396,7 +391,7 @@ export function ContextSwitcher({
                   <div role="group" aria-labelledby={idPacote} data-switcher-pacote>
                     <div
                       id={idPacote}
-                      className="px-3 pb-1 pt-2 text-app-label font-semibold uppercase tracking-wide text-lichen"
+                      className="px-3 pb-1 pt-2 text-app-label font-semibold text-lichen"
                     >
                       {trecho.pacote.rotulo}
                     </div>
@@ -412,7 +407,7 @@ export function ContextSwitcher({
                             className={clsx(
                               LINHA,
                               a.ativa
-                                ? "bg-accent-300/40 text-forest-ink font-semibold"
+                                ? "bg-accent-50 text-forest-ink font-semibold"
                                 : "text-forest-ink hover:bg-parchment"
                             )}
                           >
@@ -423,9 +418,7 @@ export function ContextSwitcher({
                               </span>
                             </span>
                             {a.ativa && (
-                              <span aria-hidden className="shrink-0 text-app-label">
-                                ✓
-                              </span>
+                              <ConfereIcon className="shrink-0" />
                             )}
                             {sufixo(a.id)}
                           </button>
@@ -464,8 +457,8 @@ export function ContextSwitcher({
                     className={clsx(LINHA, "justify-between font-semibold text-forest-ink hover:bg-parchment")}
                   >
                     Todas as obras
-                    <span aria-hidden className="text-[10px] text-lichen">
-                      {todasAbertas ? "▲" : "▼"}
+                    <span aria-hidden className="text-[12px] text-lichen">
+                      <SetaIcon para={todasAbertas ? "cima" : "baixo"} />
                     </span>
                   </button>
                 </div>

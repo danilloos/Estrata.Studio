@@ -2,7 +2,7 @@ import { formatDecimal } from "@/lib/domain/format";
 import { formatKmRange } from "@/lib/trecho/format";
 import type { ThLinha } from "@/lib/admin/trecho/schema";
 
-const TH = "text-left px-4 py-2.5 text-app-eyebrow font-mono uppercase tracking-[0.06em]";
+const TH = "text-left px-4 py-2.5 text-app-eyebrow font-mono";
 
 /** Seção "Trechos homogêneos da concessão" (T-281). `rotuloLote` = palavra do cliente (ex.: "Zona"). */
 export function TrechosTabela({ ths, rotuloLote }: { ths: ThLinha[]; rotuloLote: string }) {
@@ -13,7 +13,7 @@ export function TrechosTabela({ ths, rotuloLote }: { ths: ThLinha[]; rotuloLote:
       </h2>
       <table className="mt-3 w-full border-collapse" data-testid="trechos-tabela">
         <thead>
-          <tr className="bg-forest-ink text-parchment">
+          <tr className="bg-cabecalho text-forest-ink">
             <th className={TH}>Código</th>
             <th className={TH}>{rotuloLote}</th>
             <th className={TH}>Rodovia e quilômetros</th>
@@ -30,7 +30,7 @@ export function TrechosTabela({ ths, rotuloLote }: { ths: ThLinha[]; rotuloLote:
             </tr>
           ) : (
             ths.map((t, i) => (
-              <tr key={t.id} className={`data-border border-t-0 ${i % 2 === 1 ? "bg-[rgba(0,31,31,0.02)]" : ""}`}>
+              <tr key={t.id} className={`data-border border-t-0`}>
                 <td className="px-4 py-2.5 text-app-cell font-mono text-forest-ink">
                   {t.codigo}
                   {!t.na_malha && <span className="ml-2 text-app-label text-status-warn-text">fora da malha</span>}

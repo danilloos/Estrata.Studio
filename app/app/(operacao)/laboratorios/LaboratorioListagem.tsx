@@ -32,10 +32,10 @@ export function LaboratorioListagem({ rows }: LaboratorioListagemProps) {
       <table className="w-full min-w-[560px] text-app-body" data-testid="laboratorio-listagem-table">
         <thead className="bg-parchment/50 border-b border-subtle">
           <tr>
-            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide">Nome</th>
-            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide">CNPJ</th>
-            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide">Dono</th>
-            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide">Local</th>
+            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[13px]">Nome</th>
+            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[13px]">CNPJ</th>
+            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[13px]">Dono</th>
+            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[13px]">Local</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-subtle">

@@ -92,7 +92,7 @@ const btnVoltar =
 const btnCancelar =
   "min-h-[44px] px-4 rounded-sm text-[15px] font-medium text-lichen hover:bg-parchment hover:text-forest-ink focus:outline-hidden focus-visible:ring-2 focus-visible:ring-accent-500/60 transition-colors";
 const btnAvancar =
-  "flex-1 min-h-[56px] rounded-sm bg-forest-ink text-parchment text-[15px] font-bold disabled:opacity-60 hover:bg-forest-ink-hover transition-colors";
+  "flex-1 min-h-[56px] rounded-sm bg-accent-700 text-paper text-[15px] font-bold disabled:opacity-60 hover:bg-accent-900 transition-colors";
 
 export function NovaFichaWizard({
   equipamentoInicial,
@@ -296,7 +296,7 @@ export function NovaFichaWizard({
               type="submit"
               disabled={buscando}
               data-testid="nova-ficha-btn-consultar"
-              className="min-h-[56px] px-5 rounded-sm bg-forest-ink text-parchment text-[15px] font-bold disabled:opacity-60 hover:bg-forest-ink-hover transition-colors whitespace-nowrap"
+              className="min-h-[56px] px-5 rounded-sm bg-accent-700 text-paper text-[15px] font-bold disabled:opacity-60 hover:bg-accent-900 transition-colors whitespace-nowrap"
             >
               {buscando ? "Consultando…" : "Consultar"}
             </button>
@@ -344,7 +344,7 @@ export function NovaFichaWizard({
         >
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-app-label font-sans font-semibold text-lichen uppercase tracking-wide">
+              <p className="text-app-label font-sans font-semibold text-lichen">
                 Equipamento
               </p>
               <p className="text-[18px] font-bold text-forest-ink leading-tight">

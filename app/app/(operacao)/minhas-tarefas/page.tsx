@@ -35,8 +35,7 @@ export default async function MinhasTarefasPage(
 
   const cabecalho = (
     <header>
-      <div className="pill-category inline-block">Fazer agora</div>
-      <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">Tarefas</h1>
+      <h1 className="font-display text-app-h1 text-forest-ink">Tarefas</h1>
     </header>
   );
 

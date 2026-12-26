@@ -138,7 +138,7 @@ export default async function PeriodoDetalhePage(
 function KpiTile({ label, value }: { label: string; value: string }) {
   return (
     <div className="bg-paper border border-subtle rounded-md px-3 py-2">
-      <div className="text-label-sm uppercase tracking-[0.06em] font-semibold text-lichen">
+      <div className="text-label-sm font-semibold text-lichen">
         {label}
       </div>
       <div className="text-h3 font-bold text-forest-ink mt-0.5">{value}</div>

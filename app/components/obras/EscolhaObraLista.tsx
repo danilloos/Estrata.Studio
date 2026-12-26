@@ -42,7 +42,7 @@ const BARRA_DESTAQUE =
   "before:scale-y-0 before:transition-transform before:duration-state before:ease-lattice " +
   "motion-reduce:before:transition-none data-[destacada=true]:before:scale-y-100";
 const SETA_ENTRAR =
-  "text-accent-300 transition-transform duration-state ease-lattice motion-reduce:transition-none group-hover/entrar:translate-x-0.5";
+  "transition-transform duration-state ease-lattice motion-reduce:transition-none group-hover/entrar:translate-x-0.5";
 
 export function EscolhaObraLista({
   obras, total, destacada, onDestacar, onEntrar, entrando, erro, onLimpar, acessos, contexto,
@@ -50,7 +50,7 @@ export function EscolhaObraLista({
 }: EscolhaObraListaProps) {
   return (
     <section aria-label="Obras">
-      {contexto && <p className="mb-1 text-[11.5px] text-lichen">{contexto}</p>}
+      {contexto && <p className="mb-1 text-[12px] text-lichen">{contexto}</p>}
       <h2 tabIndex={-1} className="text-[13px] font-bold text-forest-ink mb-2.5">{`${obras.length} de ${total} ${total === 1 ? substantivo[0] : substantivo[1]}`}</h2>
 
       {obras.length === 0 ? (
@@ -78,17 +78,17 @@ export function EscolhaObraLista({
             >
               <div className="flex flex-col gap-[3px] min-w-0 flex-1">
                 <span className="text-[13.5px] font-semibold text-forest-ink wrap-break-word">{o.nome}</span>
-                <span className="text-[11.5px] text-lichen truncate">
+                <span className="text-[12px] text-lichen truncate">
                   {SITUACAO_LABEL[o.situacao]}
                   {o.codigo ? ` · ${o.codigo}` : ""} · {o.projeto_nome}
                 </span>
-                <span className="text-[11.5px] text-lichen wrap-break-word">{subtituloObra(o)}</span>
-                <span className="text-[11.5px] text-lichen">{ROLE_LABEL[o.role] ?? o.role}</span>
+                <span className="text-[12px] text-lichen wrap-break-word">{subtituloObra(o)}</span>
+                <span className="text-[12px] text-lichen">{ROLE_LABEL[o.role] ?? o.role}</span>
                 {o.localizacao === "provisoria" && (
-                  <span className="text-[11.5px] font-medium text-saffron">{ROTULO_PROVISORIA}</span>
+                  <span className="text-[12px] font-medium text-saffron">{ROTULO_PROVISORIA}</span>
                 )}
                 {(acessos?.[o.id] ?? 0) > 0 && (
-                  <span className="text-[11.5px] font-medium text-forest-ink">
+                  <span className="text-[12px] font-medium text-forest-ink">
                     {`+${acessos![o.id]} ${acessos![o.id] === 1 ? "acesso" : "acessos"}`}
                   </span>
                 )}
@@ -113,7 +113,7 @@ export function EscolhaObraLista({
                 >
                   Entrar
                   {entrando === o.id ? (
-                    <IconeUi nome="carregando" className="animate-spin text-accent-300 motion-reduce:animate-none" />
+                    <IconeUi nome="carregando" className="animate-spin motion-reduce:animate-none" />
                   ) : (
                     <IconeUi nome="seta" className={SETA_ENTRAR} />
                   )}
@@ -125,7 +125,7 @@ export function EscolhaObraLista({
             <li data-pacote-item className="flex items-center gap-3 px-3.5 py-3 border border-data rounded-lg">
               <div className="flex flex-col gap-[3px] min-w-0 flex-1">
                 <span className="text-[13.5px] font-semibold text-forest-ink wrap-break-word">{pacote.titulo}</span>
-                <span className="text-[11.5px] text-lichen wrap-break-word">{pacote.resumo}</span>
+                <span className="text-[12px] text-lichen wrap-break-word">{pacote.resumo}</span>
               </div>
               <button type="button" onClick={pacote.onVer}
                 className="btn btn-outline btn-sm group/entrar inline-flex min-h-[44px] shrink-0 items-center gap-1.5">

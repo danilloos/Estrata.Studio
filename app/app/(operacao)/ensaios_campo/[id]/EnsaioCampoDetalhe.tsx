@@ -123,7 +123,7 @@ export function EnsaioCampoDetalhe({
           </dl>
           {ensaio.observacao && (
             <div className="pt-2 border-t border-ui-border">
-              <p className="text-app-label uppercase tracking-wide font-semibold text-lichen mb-1">
+              <p className="text-app-label font-semibold text-lichen mb-1">
                 Observação
               </p>
               <p className="text-app-body text-forest-ink">{ensaio.observacao}</p>

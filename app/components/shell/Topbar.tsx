@@ -1,5 +1,6 @@
 "use client";
 
+import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -132,13 +133,7 @@ export function Topbar({
 
       {/* Direita: status + data + admin + usuário */}
       <div className="flex flex-none items-center gap-2 sm:gap-3">
-        {/* DS §Shell: "chip Sincronizado" — status FIXO, nunca por tenant. */}
-        <div className="hidden xl:flex items-center gap-[7px] rounded-full bg-status-ok-bg px-3 py-1.5">
-          <span className="h-[7px] w-[7px] rounded-full bg-status-ok-dot" />
-          <span className="text-app-label font-semibold text-status-ok-text">
-            Sincronizado
-          </span>
-        </div>
+        <StatusBadge status="sincronizado" className="hidden! xl:inline-flex!" />
 
         <span className="hidden xl:block h-[22px] w-px bg-(--data-border)" />
 
@@ -195,7 +190,7 @@ export function Topbar({
           >
             <span
               aria-hidden
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-accent-300 text-app-label font-bold text-forest-ink"
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-forest-ink text-app-label font-bold text-parchment"
             >
               {context.userInitials}
             </span>

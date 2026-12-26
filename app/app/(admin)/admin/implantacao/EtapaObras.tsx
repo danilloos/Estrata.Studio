@@ -87,11 +87,11 @@ export function EtapaObras({
         </div>
 
         <div className="mt-4 flex flex-wrap gap-2" data-testid="obras-resumo">
-          <span className="rounded-card bg-[rgba(0,31,31,0.03)] px-3 py-2 text-app-label text-forest-ink">
+          <span className="rounded-card bg-forest-ink/3 px-3 py-2 text-app-label text-forest-ink">
             <strong className="tnum">{obras.length}</strong> {obras.length === 1 ? "obra" : "obras"}
           </span>
           {[...porFamilia.entries()].map(([familia, n]) => (
-            <span key={familia} className="rounded-card bg-[rgba(0,31,31,0.03)] px-3 py-2 text-app-label text-lichen">
+            <span key={familia} className="rounded-card bg-forest-ink/3 px-3 py-2 text-app-label text-lichen">
               {rotuloFamilia(familia)}: <strong className="tnum">{n}</strong>
             </span>
           ))}
@@ -103,7 +103,7 @@ export function EtapaObras({
               {foraTotal === 1 ? "1 faixa fora do lote" : `${foraTotal} faixas fora do lote`}
             </span>
           )}
-          <a href="/admin/tipos-obra" className="rounded-card bg-[rgba(0,31,31,0.03)] px-3 py-2 text-app-label text-forest-ink underline">
+          <a href="/admin/tipos-obra" className="rounded-card bg-forest-ink/3 px-3 py-2 text-app-label text-forest-ink underline">
             Tipos do cliente ({tiposCliente.length})
           </a>
         </div>

@@ -1,3 +1,4 @@
+import { ConfereIcon } from "@/components/icons/sinais";
 import {
   PAPEIS_EMITIR_FICHA_NAO_VALIDADA,
   PAPEIS_EMITIR_FICHA_REPROVADA,
@@ -134,7 +135,6 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
   { acao: "Gerir usuários", permitido: { owner: true, admin: true } },
   // T-269 (migration 0148): política de privacidade do cliente = admin do cliente (policy tpp_insert, is_tenant_admin).
   { acao: "Cadastrar política de privacidade do cliente", permitido: { owner: true, admin: true } },
-  { acao: "Editar acento do tenant", permitido: { owner: true, admin: true } },
   // P-04 (0176): podeVerRelatorios nas telas e na exportação; pode_ver_relatorios nas políticas de leitura.
   {
     acao: "Ver relatórios (fichas de ensaio, indicadores e não conformidades)",
@@ -172,8 +172,7 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
 export default function AdminPermissoesPage() {
   return (
     <div>
-      <div className="pill-category inline-block">Permissões</div>
-      <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">
+      <h1 className="font-display text-app-h1 text-forest-ink">
         Matriz por papel
       </h1>
       <p className="mt-1 text-app-body text-lichen max-w-2xl">
@@ -190,14 +189,14 @@ export default function AdminPermissoesPage() {
         <div className="overflow-x-auto">
         <table className="w-full min-w-[820px] border-collapse">
           <thead>
-            <tr className="bg-forest-ink text-parchment">
-              <th className="sticky left-0 z-10 bg-forest-ink text-left px-4 py-2.5 text-app-eyebrow font-mono uppercase tracking-[0.06em]">
+            <tr className="bg-cabecalho text-forest-ink">
+              <th className="sticky left-0 z-10 bg-cabecalho text-left px-4 py-2.5 text-app-eyebrow font-mono">
                 Ação
               </th>
               {USER_ROLES.map((r) => (
                 <th
                   key={r}
-                  className="text-center px-3 py-2.5 text-app-eyebrow font-mono uppercase tracking-[0.06em]"
+                  className="text-center px-3 py-2.5 text-app-eyebrow font-mono"
                 >
                   {ROLE_LABEL[r]}
                 </th>
@@ -208,9 +207,7 @@ export default function AdminPermissoesPage() {
             {ACOES.map((linha, i) => (
               <tr
                 key={linha.acao}
-                className={`data-border border-t-0 ${
-                  i % 2 === 1 ? "bg-[rgba(0,31,31,0.02)]" : ""
-                }`}
+                className={`data-border border-t-0`}
               >
                 <td className="sticky left-0 z-10 bg-paper px-4 py-2.5 text-app-cell text-forest-ink">
                   {linha.acao}
@@ -218,7 +215,7 @@ export default function AdminPermissoesPage() {
                 {USER_ROLES.map((r) => (
                   <td key={r} className="text-center px-3 py-2.5">
                     {linha.permitido[r] ? (
-                      <span className="text-status-ok-text">✓</span>
+                      <ConfereIcon role="img" aria-hidden={undefined} aria-label="permitido" className="inline text-status-ok-text" />
                     ) : (
                       <span className="text-mist">—</span>
                     )}

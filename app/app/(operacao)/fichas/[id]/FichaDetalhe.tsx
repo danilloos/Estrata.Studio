@@ -255,7 +255,7 @@ Resultado do ensaio
 
 {hasAtributos && (
 <div className="mb-4" data-testid="ficha-detalhe-atributos">
-<h3 className="font-sans font-semibold text-forest-ink text-[11px] uppercase tracking-wide mb-2">
+<h3 className="font-sans font-semibold text-forest-ink text-[13px] mb-2">
 Atributos da amostra
 </h3>
 <dl className="space-y-1">
@@ -273,7 +273,7 @@ Atributos da amostra
 
 {hasResultado && (
 <div className="mb-4" data-testid="ficha-detalhe-resultado-bruto">
-<h3 className="font-sans font-semibold text-forest-ink text-[11px] uppercase tracking-wide mb-2">
+<h3 className="font-sans font-semibold text-forest-ink text-[13px] mb-2">
 Valores medidos
 </h3>
 <dl className="space-y-1">
@@ -291,7 +291,7 @@ Valores medidos
 
 {hasCalc && ficha.resultado_calc && (
 <div className="mb-4" data-testid="ficha-detalhe-resultado-calc">
-<h3 className="font-sans font-semibold text-forest-ink text-[11px] uppercase tracking-wide mb-2">
+<h3 className="font-sans font-semibold text-forest-ink text-[13px] mb-2">
 Cálculos derivados
 </h3>
 <dl className="space-y-1">
@@ -312,7 +312,7 @@ Cálculos derivados
 className="mt-4 p-3 bg-status-warn-bg rounded-lg border border-status-warn-dot/40"
 data-testid="ficha-detalhe-inconsistencias"
 >
-<h3 className="font-sans font-semibold text-forest-ink text-[11px] uppercase tracking-wide mb-2">
+<h3 className="font-sans font-semibold text-forest-ink text-[13px] mb-2">
 Alertas de validação
 </h3>
 <ul className="space-y-1">
@@ -334,7 +334,7 @@ data-severidade={inc.severidade}
 className="mt-4 p-3 bg-status-block-bg/20 rounded-lg border border-status-block-dot/40"
 data-testid="ficha-detalhe-motivo-reprovacao"
 >
-<h3 className="font-sans font-semibold text-forest-ink text-[11px] uppercase tracking-wide mb-1">
+<h3 className="font-sans font-semibold text-forest-ink text-[13px] mb-1">
 Motivo da reprovação / descarte
 </h3>
 <p className="text-app-body text-forest-ink whitespace-pre-wrap">

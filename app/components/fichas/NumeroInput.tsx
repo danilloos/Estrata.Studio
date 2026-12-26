@@ -1,5 +1,6 @@
 "use client";
 
+import { AlertaIcon, ErroIcon } from "@/components/icons/sinais";
 import { forwardRef, useId, useState, type InputHTMLAttributes } from "react";
 import clsx from "clsx";
 import { formatNumeroPtBr, parseNumeroPtBr } from "@/lib/form/parse-form-value";
@@ -42,12 +43,12 @@ export function MensagemFaixa({
       role={erro ? "alert" : "status"}
       data-estado={avaliacao.estado}
       className={clsx(
-        "mt-0.5 flex w-full items-start gap-1 text-left text-[11px] leading-snug",
+        "mt-0.5 flex w-full items-start gap-1 text-left text-[12px] leading-snug",
         erro ? "text-status-block-text" : "text-status-warn-text"
       )}
     >
-      <span aria-hidden="true" data-icone={erro ? "erro" : "atencao"} className="leading-none">
-        {erro ? "⬡" : "▲"}
+      <span aria-hidden="true" data-icone={erro ? "erro" : "atencao"} className="flex-none">
+        {erro ? <ErroIcon width={14} height={14} /> : <AlertaIcon width={14} height={14} />}
       </span>
       <span>{avaliacao.mensagem}</span>
     </span>

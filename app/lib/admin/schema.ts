@@ -109,7 +109,6 @@ export interface AdminContext {
   tenantId: string | null;
   tenantNome: string | null;
   tenantSlug: string | null;
-  corAcento: string;
   isTenantAdmin: boolean;
   isPlatformAdmin: boolean;
   /** Tenant "de casa" do superadmin, quando ele está impersonando outro. */
@@ -126,7 +125,6 @@ export interface TenantRow {
   slug: string;
   cnpj: string | null;
   status: "ativo" | "suspenso" | "cancelado";
-  cor_acento: string;
   /** Quantas versões históricas ficam disponíveis para restauro (default 2). */
   max_versoes_restauraveis: number;
   /** URL pública do logo (bucket tenant-logos) — null = sem logo. */
@@ -171,10 +169,6 @@ export const tenantFormSchema = z.object({
     .transform((v) => (v === "" ? null : v))
     .nullable(),
   status: z.enum(["ativo", "suspenso", "cancelado"]),
-  cor_acento: z
-    .string()
-    .trim()
-    .regex(/^#[0-9A-Fa-f]{6}$/, "Cor deve ser um hex #RRGGBB"),
   max_versoes_restauraveis: z
     .number({ error: msgTipo("Informe um número") })
     .int("Deve ser um número inteiro")

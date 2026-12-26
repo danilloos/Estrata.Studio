@@ -411,7 +411,7 @@ ctaLabel="+ Nova NF-e"
           </div>
 
           <div className="md:col-span-3">
-            <label className="block text-label-sm uppercase tracking-[0.06em] font-semibold text-lichen mb-1.5">
+            <label className="block text-label-sm font-semibold text-lichen mb-1.5">
               Anexo PDF
             </label>
             <Dropzone
@@ -447,7 +447,7 @@ ctaLabel="+ Nova NF-e"
             disabled={pending}
             className={clsx(
               "px-4 py-1.5 rounded-md text-body-sm font-semibold",
-              "bg-forest-ink hover:bg-forest-ink text-white",
+              "bg-accent-700 hover:bg-accent-900 text-paper",
               "transition-colors disabled:opacity-50 disabled:cursor-not-allowed",
               "inline-flex items-center gap-2 whitespace-nowrap"
             )}
@@ -491,7 +491,7 @@ function Field({
     <div>
       <label
         htmlFor={htmlFor}
-        className="block text-label-sm uppercase tracking-[0.06em] font-semibold text-lichen mb-1.5"
+        className="block text-label-sm font-semibold text-lichen mb-1.5"
       >
         {label}
       </label>

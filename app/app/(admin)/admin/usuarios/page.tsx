@@ -12,8 +12,7 @@ export default async function AdminUsuariosPage() {
           padrão das demais telas; o painel abre flutuante. */}
       <header className="flex flex-col items-start gap-3 sm:flex-row sm:justify-between sm:gap-4">
         <div>
-        <div className="pill-category inline-block">Usuários</div>
-        <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">
+        <h1 className="font-display text-app-h1 text-forest-ink">
           Usuários do cliente
         </h1>
         <p className="mt-1 text-app-body text-lichen max-w-2xl">

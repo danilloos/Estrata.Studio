@@ -80,7 +80,7 @@ export function AbaLocalizacao({ tipo, local, onLocal, posicao: p, onPosicao, co
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="text-label-sm uppercase tracking-[0.06em] font-semibold text-lichen">
+        <span className="text-label-sm font-semibold text-lichen">
           Posição por
         </span>
         <SegmentedControl
@@ -127,7 +127,7 @@ export function AbaLocalizacao({ tipo, local, onLocal, posicao: p, onPosicao, co
 
       {tipo && ehTestemunho(tipo) && local && onLocal && (
         <div className="space-y-2 pt-4 border-t border-subtle" data-testid="local-pavimento">
-          <p className="text-label-sm uppercase tracking-[0.06em] font-semibold text-lichen">Local no pavimento</p>
+          <p className="text-label-sm font-semibold text-lichen">Local no pavimento</p>
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
             <Campo id="sond-pav-pista" rotulo="Via" valor={local.pav_pista} onChange={(v) => onLocal("pav_pista", v)} opcoes={VIAS} erro={erro("pav_pista")} />
             <Campo id="sond-pav-tipo-pista" rotulo="Pista" valor={local.pav_tipo_pista} onChange={(v) => onLocal("pav_tipo_pista", v)} opcoes={PISTAS} erro={erro("pav_tipo_pista")} />

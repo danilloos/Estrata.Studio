@@ -27,7 +27,6 @@ vi.mock("@/lib/auth", () => ({
   listAccessibleObras: () => pendente("listAccessibleObras", OBRAS),
 }));
 vi.mock("@/lib/tarefa/queries", () => ({ countTarefasAtivasUsuario: () => pendente("countTarefas", 3) }));
-vi.mock("@/lib/theme/queries", () => ({ getTenantAccentVars: () => pendente("accentVars", {}) }));
 vi.mock("@/lib/platform/queries", () => ({
   getPlatformContexto: () =>
     pendente("platformContexto", {
@@ -76,7 +75,6 @@ describe("layout (operacao) — leituras em paralelo (T-219 #17)", () => {
     const execucao = OperacaoLayout({ children: <p>x</p> });
     await solta();
     expect([...chamadas].sort()).toEqual(
-      // `accentVars` saiu da lista: a cor de acento vem na leitura do `tenant` (uma ida a menos, mesma onda).
       // `obra_faixa` (km) e `projeto_membership` (papel) entraram: antes eram a 2ª onda.
       ["app_user", "countTarefas", "listAccessibleObras", "obra_faixa", "platformContexto", "podeEscrever", "projeto_membership", "tenant"].sort()
     );

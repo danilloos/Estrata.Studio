@@ -56,7 +56,7 @@ export function RestaurarContaForm() {
         <form onSubmit={handleSubmit} className="flex flex-col" noValidate>
           <label
             htmlFor="restaurar-email"
-            className="block text-[11.5px] font-semibold uppercase tracking-[0.04em] text-forest-ink mb-1.5"
+            className="block text-[13px] font-semibold text-forest-ink mb-1.5"
           >
             E-mail
           </label>
@@ -81,14 +81,14 @@ export function RestaurarContaForm() {
             type="submit"
             disabled={pending || !pronto}
             data-submit-button
-            className="w-full py-3 rounded-sm bg-forest-ink text-white text-[14px] font-bold disabled:opacity-70 hover:bg-forest-ink transition-colors"
+            className="w-full py-3 rounded-sm bg-accent-700 text-paper text-[14px] font-bold disabled:opacity-70 hover:bg-accent-900 transition-colors"
           >
             {pending ? "Enviando…" : "Enviar link"}
           </button>
         </form>
       )}
 
-      <p className="text-center mt-4 text-[11.5px]">
+      <p className="text-center mt-4 text-[12px]">
         <Link href="/login" className="text-accent-700 underline hover:no-underline">
           Voltar ao login
         </Link>

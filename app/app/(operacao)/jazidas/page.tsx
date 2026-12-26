@@ -1,7 +1,7 @@
 /**
  * Tela — Jazidas e Pedreiras (Fase 5, plano dos 5 módulos).
  *
- * Design System: header padrão Studio (pill-category + font-display
+ * Design System: header padrão Studio (font-display
  * text-app-h1, D24 escala operacional), botão pílula D20, tokens Studio.
  */
 
@@ -24,8 +24,7 @@ export default async function JazidasPage() {
     <div className="space-y-5 p-4 lg:p-6 max-w-[1400px] mx-auto">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <div className="pill-category inline-block">Acervo</div>
-          <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">
+          <h1 className="font-display text-app-h1 text-forest-ink">
             Jazidas e Pedreiras
           </h1>
           <p className="mt-1 text-app-body text-lichen max-w-2xl">

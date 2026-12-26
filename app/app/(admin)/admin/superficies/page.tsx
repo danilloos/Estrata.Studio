@@ -36,8 +36,7 @@ export default async function SuperficiesPage({ searchParams }: { searchParams: 
   return (
     <div className="min-w-0">
       <header>
-        <div className="pill-category inline-block">Implantação</div>
-        <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">Superfícies topográficas</h1>
+        <h1 className="font-display text-app-h1 text-forest-ink">Superfícies topográficas</h1>
         <p className="mt-1 text-app-body text-lichen max-w-2xl">
           Veja as superfícies do terreno carregadas na concessão, os arquivos de cada uma, quantos pontos já estão gravados e quanto do
           teto de pontos do cliente está em uso, com as superfícies anuladas marcadas. Aqui também se descarta o arquivo com a carga
@@ -69,7 +68,7 @@ function ListaConcessoes({ concessoes }: { concessoes: { id: string; nome: strin
           <li key={c.id}>
             <Link
               href={`/admin/superficies?concessao=${c.id}`}
-              className="block rounded-card bg-paper elev-lattice px-4 py-3 text-app-card text-forest-ink hover:bg-[rgba(0,31,31,0.04)]"
+              className="block rounded-card bg-paper elev-lattice px-4 py-3 text-app-card text-forest-ink hover:bg-forest-ink/4"
             >
               {c.nome}
             </Link>

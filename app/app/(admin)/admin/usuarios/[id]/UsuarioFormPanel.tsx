@@ -172,7 +172,6 @@ export function UsuarioFormPanel({
     <div className="grid gap-5 md:grid-cols-2 items-start">
       <form onSubmit={onSubmit} className="rounded-card bg-paper p-5 elev-lattice space-y-4">
         <div className="flex items-center gap-2.5">
-          <span className="pill-category">Usuários</span>
           <span className="min-w-0 wrap-anywhere font-display text-app-card text-forest-ink">
             {usuario.email ?? usuario.id}
           </span>
@@ -346,7 +345,6 @@ export function UsuarioFormPanel({
 
       <div className="rounded-card bg-paper p-5 elev-lattice">
         <div className="flex items-center gap-2.5 mb-4">
-          <span className="pill-category">Vínculo</span>
           <span className="font-display text-app-card text-forest-ink">
             Acesso por projeto
           </span>

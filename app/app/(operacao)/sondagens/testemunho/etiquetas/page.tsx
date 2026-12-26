@@ -33,8 +33,7 @@ export default async function EtiquetasTestemunhoPage() {
   return (
     <div className="space-y-5 p-4 lg:p-6 max-w-[1400px] mx-auto">
       <header>
-        <div className="pill-category inline-block">Testemunho</div>
-        <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">Códigos e etiquetas</h1>
+        <h1 className="font-display text-app-h1 text-forest-ink">Códigos e etiquetas</h1>
         <p className="mt-1 text-app-body text-lichen max-w-2xl">
           Reserve os códigos antes de ir a campo e imprima as etiquetas de 60 × 40 mm. Km, sentido, faixa e data
           se escrevem à mão.

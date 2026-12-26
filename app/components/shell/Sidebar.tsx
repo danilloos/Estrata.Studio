@@ -1,5 +1,6 @@
 "use client";
 
+import { SetaIcon } from "@/components/icons/sinais";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -267,17 +268,17 @@ export function Sidebar({
                   data-pronto={montado ? "true" : "false"}
                   aria-disabled={montado ? undefined : true}
                   onClick={() => toggleGroup(group.key)}
-                  className="flex items-center justify-between w-full min-h-11 lg:min-h-0 px-3 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-parchment/50 hover:text-parchment/75 transition-colors data-[pronto=false]:cursor-progress data-[pronto=false]:opacity-60"
+                  className="flex items-center justify-between w-full min-h-11 lg:min-h-0 px-3 py-1.5 text-[13px] font-semibold text-menu-apoio hover:text-parchment transition-colors data-[pronto=false]:cursor-progress data-[pronto=false]:opacity-60"
                 >
                   <span>{group.label}</span>
                   <span
                     className={clsx(
-                      "text-[10px] transition-transform duration-150",
+                      "transition-transform duration-150",
                       isOpen ? "rotate-90" : "rotate-0"
                     )}
                     aria-hidden
                   >
-                    ▶
+                    <SetaIcon />
                   </span>
                 </button>
                 {/* T-275 M4: grupo abre/fecha por altura + opacidade (220 ms, ease-lattice; a
@@ -314,13 +315,12 @@ export function Sidebar({
                               onFecharMobile?.();
                               if (!isActive) routeProgressStart();
                             }}
-                            // T-86: item ativo = PÍLULA no acento do tenant
-                            // (DS §Shell); o contraste carrega no texto
-                            // Forest Ink sobre accent-300. T-275 M4: a pílula é um
+                            // T-86: item ativo = faixa amarela do Estrata
+                            // (igual para todo cliente), com texto escuro. T-275 M4: a pílula é um
                             // elemento só (layoutId) que desliza entre itens.
                             className={`relative flex items-center w-full min-h-11 lg:min-h-0 px-3 py-2.5 rounded-pill cursor-pointer transition-colors ${
                               isActive
-                                ? "text-forest-ink"
+                                ? "font-bold text-[#16191b]"
                                 : "text-parchment/85 hover:bg-white/8 hover:text-parchment"
                             }`}
                           >
@@ -336,7 +336,7 @@ export function Sidebar({
                             <span className="relative z-10 flex w-full items-center gap-[11px]">
                             {/* T-275: ícone de 20 px (cor = texto); o rótulo é o nome acessível. */}
                             {Icon && <Icon width={20} height={20} className="flex-none" />}
-                            <span className="text-[12px] font-semibold">
+                            <span className={clsx("text-[14px]", isActive ? "font-bold" : "font-semibold")}>
                               {item.label}
                             </span>
                             {selo && (
@@ -344,7 +344,7 @@ export function Sidebar({
                                 data-testid={selo.testId}
                                 role="img"
                                 aria-label={selo.nome}
-                                className={`ml-auto min-w-[20px] h-[20px] px-1.5 rounded-full text-[11px] font-bold flex items-center justify-center ${
+                                className={`ml-auto min-w-[20px] h-[20px] px-1.5 rounded-full text-[12px] font-bold flex items-center justify-center ${
                                   isActive
                                     ? "bg-forest-ink text-parchment"
                                     : "bg-accent-300 text-forest-ink"
@@ -368,7 +368,7 @@ export function Sidebar({
 
       <p
         data-build-number
-        className="px-4 pb-3 pt-1 font-mono text-[9px] tracking-[0.06em] text-parchment/30 text-center"
+        className="px-4 pb-3 pt-1 font-mono text-[12px] text-menu-apoio text-center"
       >
         Build {getBuildNumber()}
       </p>

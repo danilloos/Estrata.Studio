@@ -185,12 +185,12 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: CHART_COLORS.forestInk,
   },
-  // Category Pill Badge (DS D21) — Meadow é EXCLUSIVO deste papel.
+  // Código da ficha.
   feCode: {
     fontFamily: "Helvetica-Bold",
     fontSize: 8,
     color: CHART_COLORS.forestInk,
-    backgroundColor: CHART_COLORS.meadow,
+    backgroundColor: CHART_COLORS.azulClaro,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 2,

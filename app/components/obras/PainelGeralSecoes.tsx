@@ -5,7 +5,7 @@ import type { ObraEscolha } from "@/lib/domain/obra/escolha";
 
 /** Seções do dashboard geral (T-210/T-212): tabela por concessão, camadas de material, obras por tipo. */
 export const fmt = (n: number) => n.toLocaleString("pt-BR");
-const TH = "text-left px-2 py-2 text-app-eyebrow font-mono uppercase tracking-[0.06em] text-lichen";
+const TH = "text-left px-2 py-2 text-app-eyebrow font-mono text-lichen";
 const TD = "px-2 py-2 text-app-cell text-right tnum";
 
 export function TabelaConcessoes({ linhas }: { linhas: LinhaConcessao[] }) {

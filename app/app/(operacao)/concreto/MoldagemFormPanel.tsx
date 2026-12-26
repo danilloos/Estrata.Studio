@@ -96,7 +96,7 @@ export function MoldagemFormPanel({ defaultOpen = false }: { defaultOpen?: boole
         </div>
 
         <fieldset className="space-y-2">
-          <legend className="text-label-sm uppercase tracking-[0.06em] font-semibold text-lichen mb-1.5">
+          <legend className="text-label-sm font-semibold text-lichen mb-1.5">
             Cilindros: idade de rompimento, em dias *
           </legend>
           <p className="text-app-label text-lichen">

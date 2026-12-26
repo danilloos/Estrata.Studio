@@ -64,7 +64,7 @@ export function AjusteRapFormPanel({ usinaId }: AjusteRapFormPanelProps) {
     >
       <form onSubmit={onSubmit} className="space-y-4 pt-3 max-w-xl" data-testid="ajuste-rap-form">
         <div>
-          <label className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+          <label className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
             Tipo de ajuste *
           </label>
           <SegmentedControl
@@ -76,7 +76,7 @@ export function AjusteRapFormPanel({ usinaId }: AjusteRapFormPanelProps) {
         </div>
 
         <div>
-          <label htmlFor="ajuste-rap-quantidade" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+          <label htmlFor="ajuste-rap-quantidade" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
             Quantidade (m³) *
           </label>
           <input
@@ -96,7 +96,7 @@ export function AjusteRapFormPanel({ usinaId }: AjusteRapFormPanelProps) {
         </div>
 
         <div>
-          <label htmlFor="ajuste-rap-motivo" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+          <label htmlFor="ajuste-rap-motivo" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
             Motivo *
           </label>
           <textarea

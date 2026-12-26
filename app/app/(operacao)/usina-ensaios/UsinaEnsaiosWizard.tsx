@@ -59,7 +59,7 @@ const labelCls = "block text-app-label font-medium text-lichen mb-1";
 const btnVoltar =
   "flex-1 min-h-[48px] rounded-sm border border-subtle text-[15px] font-bold text-forest-ink hover:bg-parchment transition-colors";
 const btnAvancar =
-  "flex-1 min-h-[48px] rounded-sm bg-forest-ink text-parchment text-[15px] font-bold disabled:opacity-60 hover:bg-forest-ink-hover transition-colors";
+  "flex-1 min-h-[48px] rounded-sm bg-accent-700 text-paper text-[15px] font-bold disabled:opacity-60 hover:bg-accent-900 transition-colors";
 
 export function UsinaEnsaiosWizard({
   obraId,

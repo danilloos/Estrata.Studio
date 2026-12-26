@@ -37,7 +37,7 @@ export function InfoPopover({ titulo, descricao, norma, url, className }: InfoPo
           "inline-flex items-center justify-center flex-none select-none",
           "w-4 h-4 rounded-full",
           "bg-lichen text-parchment hover:bg-forest-ink transition-colors",
-          "font-semibold text-[9px] leading-none"
+          "font-semibold text-[12px] leading-none"
         )}
       >
         i

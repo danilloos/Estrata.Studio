@@ -54,7 +54,7 @@ export function FieldGroup({
         htmlFor={htmlFor}
         className={`block ${
           size === "md" ? "text-app-label" : "text-label-sm"
-        } uppercase tracking-[0.06em] font-semibold text-lichen mb-1.5`}
+        } font-semibold text-lichen mb-1.5`}
       >
         {label}
       </label>

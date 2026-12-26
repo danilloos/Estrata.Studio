@@ -107,7 +107,7 @@ export function useAvisoGps(contexto: ContextoAvisoGps = "saida") {
             .
           </li>
         </ul>
-        <button type="button" onClick={fechar} className="w-full min-h-[56px] rounded-md font-semibold bg-forest-ink text-paper">
+        <button type="button" onClick={fechar} className="w-full min-h-[56px] rounded-md font-semibold bg-accent-700 text-paper">
           Entendi
         </button>
       </div>

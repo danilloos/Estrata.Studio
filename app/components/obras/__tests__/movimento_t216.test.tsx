@@ -18,7 +18,7 @@ function lista(extra: Partial<Parameters<typeof EscolhaObraLista>[0]> = {}) {
 }
 
 describe("movimento T-216", () => {
-  it("Entrar é o botão preenchido do DS (Forest Ink), com seta no acento que avança no hover", () => {
+  it("Entrar é o botão preenchido do DS, com seta que herda a cor do texto do botão e avança no hover", () => {
     lista();
     const botao = screen.getByRole("button", { name: "Entrar na obra Obra A" });
     expect(botao.className).toMatch(/\bbtn-fill\b/);
@@ -26,7 +26,7 @@ describe("movimento T-216", () => {
     expect(botao).toHaveTextContent("Entrar");
     const seta = botao.querySelector('[data-icone-ui="seta"]')!;
     const c = seta.getAttribute("class")!;
-    expect(c).toMatch(/text-accent-300/);
+    expect(c).not.toMatch(/\btext-/); // herda a cor do botão (currentColor)
     expect(c).toMatch(/transition-transform/);
     expect(c).toMatch(/group-hover\/entrar:translate-x-0\.5/);
     expect(c).toMatch(/motion-reduce:transition-none/);
@@ -41,6 +41,7 @@ describe("movimento T-216", () => {
     expect(botao.querySelector('[data-icone-ui="seta"]')).toBeNull();
     const carga = botao.querySelector('[data-icone-ui="carregando"]')!;
     expect(carga.getAttribute("class")).toMatch(/animate-spin/);
+    expect(carga.getAttribute("class")).not.toMatch(/\btext-/); // herda a cor do botão
     expect(carga.getAttribute("class")).toMatch(/motion-reduce:animate-none/);
   });
 

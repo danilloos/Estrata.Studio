@@ -97,7 +97,7 @@ export function LoginForm({ nextPath, onLoggedIn }: LoginFormProps) {
       <form onSubmit={handleSubmit} className="flex flex-col" noValidate>
         <label
           htmlFor="login-email"
-          className="block text-[11.5px] font-semibold uppercase tracking-[0.04em] text-forest-ink mb-1.5"
+          className="block text-[13px] font-semibold text-forest-ink mb-1.5"
         >
           E-mail
         </label>
@@ -114,7 +114,7 @@ export function LoginForm({ nextPath, onLoggedIn }: LoginFormProps) {
 
         <label
           htmlFor="login-password"
-          className="block text-[11.5px] font-semibold uppercase tracking-[0.04em] text-forest-ink mb-1.5"
+          className="block text-[13px] font-semibold text-forest-ink mb-1.5"
         >
           Senha
         </label>
@@ -143,14 +143,14 @@ export function LoginForm({ nextPath, onLoggedIn }: LoginFormProps) {
           type="submit"
           disabled={pending || !hydrated || esperaAte !== null}
           data-submit-button
-          className="inline-flex w-full items-center justify-center gap-2 py-3 rounded-sm bg-forest-ink text-white text-[14px] font-bold disabled:opacity-70 hover:bg-forest-ink transition-colors"
+          className="inline-flex w-full items-center justify-center gap-2 py-3 rounded-sm bg-accent-700 text-paper text-[14px] font-bold disabled:opacity-70 hover:bg-accent-900 transition-colors"
         >
           <EntrarIcon width={20} height={20} />
           {pending ? "Entrando…" : "Entrar"}
         </button>
       </form>
 
-      <p className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1 text-[11.5px]">
+      <p className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1 text-[12px]">
         <Link
           href="/recuperar-senha"
           data-forgot-password-link

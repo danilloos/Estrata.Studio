@@ -1,5 +1,6 @@
 "use client";
 
+import { AlertaIcon } from "@/components/icons/sinais";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { proximoCaminhoSeguro } from "@/lib/domain/obra/escolha";
@@ -101,8 +102,8 @@ export function AvisoSessaoExpirada({ aoFechar }: { aoFechar?: () => void } = {}
       style={{ pointerEvents: "auto" }}
       className="camada-aviso-sessao fixed inset-x-0 top-0 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-status-warn-dot bg-status-warn-bg px-4 py-3 text-status-warn-text shadow-md"
     >
-      <span aria-hidden="true" data-testid="aviso-sessao-icone" className="text-app-card">
-        ▲
+      <span aria-hidden="true" data-testid="aviso-sessao-icone" className="flex-none">
+        <AlertaIcon />
       </span>
       {indisponivel ? (
         <>

@@ -55,7 +55,7 @@ function desenhar(ctx: Ctx, paths: readonly string[], cor: string, traco: string
 
 /**
  * Pares (ícone, variante, cor do disco, cor do traço): tipo de obra × situação, e camada × cor da camada.
- * Discos de situação são claros (teal/âmbar/cinza) → traço escuro; discos de camada são escuros → traço branco.
+ * Discos de situação e de camada são escuros → traço branco (`mapContornoPonto`).
  * Assim o ícone passa de 3:1 contra o disco (WCAG 1.4.11).
  */
 function variantes(): [string, string, string, string][] {
@@ -63,7 +63,7 @@ function variantes(): [string, string, string, string][] {
   const pares: [string, string, string, string][] = [];
   for (const icone of Object.keys(ICONES)) {
     if (camadas.has(icone)) continue;
-    for (const s of SITUACOES) pares.push([icone, s, COR_SITUACAO[s], CHART_COLORS.forestInk]);
+    for (const s of SITUACOES) pares.push([icone, s, COR_SITUACAO[s], CHART_COLORS.mapContornoPonto]);
   }
   for (const c of CAMADAS) pares.push([CAMADA_ICONE[c], c, COR_CAMADA[c], CHART_COLORS.mapContornoPonto]);
   return pares;

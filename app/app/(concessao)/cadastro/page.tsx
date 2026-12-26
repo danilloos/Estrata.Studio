@@ -27,8 +27,7 @@ export default async function CadastroPagina({ searchParams }: { searchParams: P
   return (
     <div>
       <header>
-        <div className="pill-category inline-block">Acervo</div>
-        <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">Cadastro rodoviário</h1>
+        <h1 className="font-display text-app-h1 text-forest-ink">Cadastro rodoviário</h1>
         {concessao && <p className="mt-1 text-app-body text-lichen">Concessão: {concessao.nome}</p>}
       </header>
       {virada && (
@@ -78,7 +77,7 @@ export default async function CadastroPagina({ searchParams }: { searchParams: P
             <div className="mt-3 overflow-x-auto">
               <table className="w-full border-collapse">
                 <thead>
-                  <tr className="text-left text-app-eyebrow font-mono uppercase text-lichen">
+                  <tr className="text-left text-app-eyebrow font-mono text-lichen">
                     <th scope="col" className="py-1.5 pr-3">Código</th>
                     <th scope="col" className="py-1.5 pr-3">Rodovia</th>
                     <th scope="col" className="py-1.5 pr-3">UF</th>

@@ -62,7 +62,7 @@ export function ObrasQueAtravessam({ obras, podeEditar }: { obras: ObraPrevia[];
       {obras.length === 0 ? (
         <p className="mt-3 text-app-body text-lichen">Nenhuma obra atravessa mais de um trecho homogêneo.</p>
       ) : (
-        <ul className="mt-3 divide-y divide-[rgba(0,31,31,0.08)]">
+        <ul className="mt-3 divide-y divide-forest-ink/8">
           {obras.map((o) => (
             <li key={o.obra_id} className="flex items-start justify-between gap-4 py-3">
               <div className="min-w-0">

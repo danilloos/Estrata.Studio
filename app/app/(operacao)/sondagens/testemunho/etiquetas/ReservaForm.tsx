@@ -33,7 +33,7 @@ export function ReservaForm() {
   return (
     <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-3" data-testid="reserva-form">
       <div>
-        <label htmlFor="quantidade" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+        <label htmlFor="quantidade" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
           Quantos códigos reservar
         </label>
         <input

@@ -8,7 +8,7 @@ import { inputCls } from "@/components/ui/inputCls";
 /**
  * Peças de formulário do cadastro de sondagem. Alvo de toque ≥ 44 px
  * (DS §9.4 — técnico de campo usa tablet) somado ao `inputCls` compartilhado;
- * número/km em IBM Plex Mono tabular (DS §4.2 "valor técnico").
+ * número/km em algarismos de largura fixa.
  */
 
 export const ALVO_TOQUE = "min-h-[44px]";
@@ -125,7 +125,7 @@ export function BotaoRemover({ rotulo, onClick }: { rotulo: string; onClick: () 
 
 export function cabecalhoCls(alinhamento: "left" | "right" = "left") {
   return clsx(
-    "px-1.5 pb-1.5 text-label-sm uppercase tracking-[0.06em] font-semibold text-lichen whitespace-nowrap",
+    "px-1.5 pb-1.5 text-label-sm font-semibold text-lichen whitespace-nowrap",
     alinhamento === "right" ? "text-right" : "text-left"
   );
 }

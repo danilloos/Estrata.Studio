@@ -127,7 +127,7 @@ expect(tr.getAttribute("role")).toBe("button");
 expect(tr.tabIndex).toBe(0);
 });
 
-it("renderiza coluna de seta ›", () => {
+it("renderiza coluna de seta (ícone)", () => {
 const { container } = render(
 <DataTable
 columns={COLS}
@@ -139,7 +139,8 @@ onRowClick={() => {}}
 // última célula de cada linha tem o ›
 const arrows = container.querySelectorAll("tbody td:last-child");
 expect(arrows.length).toBe(2);
-expect(arrows[0].textContent).toContain("›");
+expect(arrows[0].querySelector("svg")).not.toBeNull(); // seta desenhada (SetaIcon), decorativa
+expect(arrows[0]).toHaveAttribute("aria-hidden", "true");
 });
 
 it("clique na linha dispara onRowClick", () => {
@@ -251,16 +252,15 @@ expect(tr.className).toMatch(/hover:bg-hover-row/);
 
 // T-87a: cabeçalho Forest Ink com texto parchment (DS §Listagem densa),
 // não mais bg-input-bg/text-lichen.
-it("header usa text-app-label uppercase + bg-forest-ink + text-parchment", () => {
+it("header usa fundo bg-cabecalho com texto text-forest-ink em negrito", () => {
 const { container } = render(
 <DataTable columns={COLS} rows={ROWS} rowKey={(r) => r.id} />
 );
 const tr = container.querySelector("thead tr") as HTMLElement;
-expect(tr.className).toMatch(/bg-forest-ink/);
+expect(tr.className).toMatch(/bg-cabecalho/);
 const th = container.querySelector("thead th") as HTMLElement;
-expect(th.className).toMatch(/text-app-label/);
-expect(th.className).toMatch(/uppercase/);
-expect(th.className).toMatch(/text-parchment/);
+expect(th.className).toMatch(/text-forest-ink/);
+expect(th.className).toMatch(/font-bold/);
 });
 });
 });

@@ -541,7 +541,7 @@ function CpRow({ index, register, errors, fieldErrors, onRemove, metaGc }: CpRow
       data-testid={`ensaio-campo-cp-row-${index}`}
     >
       <div className="md:col-span-1">
-        <label className="block text-app-label uppercase tracking-wide font-semibold text-lichen mb-1">
+        <label className="block text-app-label font-semibold text-lichen mb-1">
           Nº CP *
         </label>
         <input
@@ -559,7 +559,7 @@ function CpRow({ index, register, errors, fieldErrors, onRemove, metaGc }: CpRow
       </div>
 
       <div className="md:col-span-1">
-        <label className="block text-app-label uppercase tracking-wide font-semibold text-lichen mb-1">
+        <label className="block text-app-label font-semibold text-lichen mb-1">
           Extração *
         </label>
         <input
@@ -571,7 +571,7 @@ function CpRow({ index, register, errors, fieldErrors, onRemove, metaGc }: CpRow
       </div>
 
       <div className="md:col-span-1">
-        <label className="block text-app-label uppercase tracking-wide font-semibold text-lichen mb-1">
+        <label className="block text-app-label font-semibold text-lichen mb-1">
           Dens. CP
         </label>
         <input
@@ -588,7 +588,7 @@ function CpRow({ index, register, errors, fieldErrors, onRemove, metaGc }: CpRow
       </div>
 
       <div className="md:col-span-1">
-        <label className="block text-app-label uppercase tracking-wide font-semibold text-lichen mb-1">
+        <label className="block text-app-label font-semibold text-lichen mb-1">
           Dens. dosagem
         </label>
         <input
@@ -605,7 +605,7 @@ function CpRow({ index, register, errors, fieldErrors, onRemove, metaGc }: CpRow
       </div>
 
       <div className="md:col-span-1">
-        <label className="block text-app-label uppercase tracking-wide font-semibold text-lichen mb-1">
+        <label className="block text-app-label font-semibold text-lichen mb-1">
           Teor aferido
         </label>
         <input
@@ -663,7 +663,7 @@ function GcPreview({
   // O preview é cosmético — mostramos a fórmula e a meta.
   return (
     <div className="text-app-label text-lichen">
-      <span className="block uppercase tracking-wide font-semibold mb-1">
+      <span className="block font-semibold mb-1">
         GC (calc)
       </span>
       <span className="text-app-body text-forest-ink">

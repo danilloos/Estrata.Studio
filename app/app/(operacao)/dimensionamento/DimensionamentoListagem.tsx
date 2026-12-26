@@ -30,12 +30,12 @@ export function DimensionamentoListagem({ rows }: DimensionamentoListagemProps) 
       <table className="w-full min-w-[720px] text-app-body" data-testid="dimensionamento-listagem-table">
         <thead className="bg-parchment/50 border-b border-subtle">
           <tr>
-            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide">Segmento</th>
-            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide">Pista / Faixa</th>
-            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide">Número N</th>
-            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide">Referência</th>
-            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide">Camadas</th>
-            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide">Cadastrado em</th>
+            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[13px]">Segmento</th>
+            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[13px]">Pista / Faixa</th>
+            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[13px]">Número N</th>
+            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[13px]">Referência</th>
+            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[13px]">Camadas</th>
+            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[13px]">Cadastrado em</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-subtle">

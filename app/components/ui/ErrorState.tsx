@@ -1,3 +1,4 @@
+import { AlertaIcon } from "@/components/icons/sinais";
 import { TentarDeNovoIcon } from "@/components/icons/acao";
 
 /**
@@ -23,9 +24,7 @@ export function ErrorState({
       data-error-state
       className="flex flex-col items-center text-center gap-2 py-14 px-6"
     >
-      <span aria-hidden className="text-status-block-text text-2xl">
-        ⬡
-      </span>
+      <AlertaIcon width={28} height={28} className="text-status-block-text" />
       <p className="font-display text-app-card text-forest-ink">{titulo}</p>
       <p className="text-app-body text-lichen max-w-md">{descricao}</p>
       {onRetry && (

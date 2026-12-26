@@ -12,7 +12,7 @@ import { z } from "@/lib/zod";
  * `lib/theme/chart-colors.ts`). Layout em tabela, estilo inline, 600 px no máximo e fluido no celular; sem
  * script, sem CSS externo, sem pixel de rastreio. Só uma imagem: o lockup da marca, por URL absoluta da instalação.
  *
- * Fontes: a pilha começa pela família do design system (Space Grotesk, Inter, IBM Plex Mono) e cai para fontes do
+ * Fontes: a pilha começa pela família do design system (Overpass) e cai para fontes do
  * sistema. Não há arquivo de fonte no e-mail: Gmail e Outlook ignoram `@font-face`, e um link externo seria um
  * recurso remoto a mais. Quem tem a fonte instalada vê a família; os demais veem Helvetica/Arial.
  *
@@ -62,18 +62,18 @@ const C = {
   hairline: CHART_COLORS.dataBorder,
 } as const;
 
-const FONTE_DISPLAY = "'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif";
-const FONTE_CORPO = "Inter,'Helvetica Neue',Helvetica,Arial,sans-serif";
-const FONTE_MONO = "'IBM Plex Mono',Menlo,Consolas,'Courier New',monospace";
+const FONTE_DISPLAY = "Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif";
+const FONTE_CORPO = "Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif";
+const FONTE_MONO = "Menlo,Consolas,'Courier New',monospace";
 
 export type TomStatus = "ok" | "atencao" | "bloqueado" | "neutro";
 
 /** Cor do texto, cor do ponto e ícone de cada status (DESIGN.md). O status sempre sai com ícone E palavra. */
 const STATUS: Record<TomStatus, { texto: string; borda: string; icone: string }> = {
-  ok: { texto: CHART_COLORS.chartTeal, borda: CHART_COLORS.okDot, icone: "✓" },
-  atencao: { texto: "#8d5c11", borda: CHART_COLORS.warnDot, icone: "▲" },
+  ok: { texto: CHART_COLORS.okText, borda: CHART_COLORS.okDot, icone: "✓" },
+  atencao: { texto: CHART_COLORS.warnText, borda: CHART_COLORS.warnDot, icone: "▲" },
   bloqueado: { texto: CHART_COLORS.blockDark, borda: CHART_COLORS.blockDot, icone: "✕" },
-  neutro: { texto: "#455252", borda: CHART_COLORS.mist, icone: "●" },
+  neutro: { texto: "#4a5257", borda: CHART_COLORS.mist, icone: "●" },
 };
 
 export interface EmailShellProps {

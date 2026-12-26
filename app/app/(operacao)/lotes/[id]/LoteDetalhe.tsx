@@ -1,3 +1,4 @@
+import { SetaIcon } from "@/components/icons/sinais";
 import Link from "next/link";
 import { DetailField } from "@/components/ui/DetailField";
 import clsx from "clsx";
@@ -324,7 +325,7 @@ function Rastreabilidade({ lote, aplicacoes }: RastreabilidadeProps) {
 
       {/* Upstream — NF-e de origem do ligante */}
       <div className="mb-4">
-        <h3 className="font-sans font-semibold text-forest-ink text-[11px] uppercase tracking-wide mb-2">
+        <h3 className="font-sans font-semibold text-forest-ink text-[13px] mb-2">
           Origem (NF-e)
         </h3>
         {lote.nfe_id && lote.nfe_numero ? (
@@ -342,7 +343,7 @@ function Rastreabilidade({ lote, aplicacoes }: RastreabilidadeProps) {
             <span className="font-sans font-semibold text-forest-ink text-app-body">
               NF-e {lote.nfe_numero}
             </span>
-            <span className="text-lichen font-bold">›</span>
+            <SetaIcon className="flex-none text-lichen" />
           </Link>
         ) : (
           <div
@@ -361,7 +362,7 @@ function Rastreabilidade({ lote, aplicacoes }: RastreabilidadeProps) {
 
       {/* T-21 — Reuso RAP (pilha de fresado) */}
       <div className="mb-4">
-        <h3 className="font-sans font-semibold text-forest-ink text-[11px] uppercase tracking-wide mb-2">
+        <h3 className="font-sans font-semibold text-forest-ink text-[13px] mb-2">
           Reuso RAP (pilha)
         </h3>
         {lote.pilha_id && lote.pilha_nome ? (
@@ -379,7 +380,7 @@ function Rastreabilidade({ lote, aplicacoes }: RastreabilidadeProps) {
             <span className="font-sans font-semibold text-forest-ink text-app-body">
               {lote.pilha_nome}
             </span>
-            <span className="text-lichen font-bold">›</span>
+            <SetaIcon className="flex-none text-lichen" />
           </Link>
         ) : (
           <div
@@ -398,7 +399,7 @@ function Rastreabilidade({ lote, aplicacoes }: RastreabilidadeProps) {
 
       {/* Downstream — aplicações CBUQ (placeholder T-16 → T-18) */}
       <div>
-        <h3 className="font-sans font-semibold text-forest-ink text-[11px] uppercase tracking-wide mb-2">
+        <h3 className="font-sans font-semibold text-forest-ink text-[13px] mb-2">
           Destino (aplicações)
         </h3>
         {aplicacoes.length === 0 ? (
@@ -521,7 +522,7 @@ function CardFatorPagamento({ lote }: { lote: LoteDetalheData }) {
           data-testid="lote-detalhe-fp-valor"
         >
           <div>
-            <p className="text-app-label text-lichen uppercase tracking-wide">
+            <p className="text-app-label text-lichen">
               FP calculado
             </p>
             <p className="font-sans font-bold text-forest-ink text-2xl font-mono">
@@ -541,7 +542,7 @@ function CardFatorPagamento({ lote }: { lote: LoteDetalheData }) {
           )}
           {limitante && (
             <div className="ml-auto text-right">
-              <p className="text-app-label text-lichen uppercase tracking-wide">
+              <p className="text-app-label text-lichen">
                 Limitante
               </p>
               <p className="font-sans font-semibold text-forest-ink text-app-body">

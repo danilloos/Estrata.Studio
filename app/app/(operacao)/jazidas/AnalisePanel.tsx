@@ -432,7 +432,7 @@ function AptidaoPorCamada({ cbrMedioPct }: { cbrMedioPct: number | null }) {
   ];
   return (
     <div className="rounded-input border border-data p-3" data-testid="aptidao-por-camada">
-      <p className="text-app-label text-lichen uppercase tracking-[0.06em] mb-1.5">
+      <p className="text-app-label text-lichen mb-1.5">
         Aptidão por camada (CBR)
       </p>
       <ul className="space-y-1 list-none p-0 m-0">

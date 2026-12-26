@@ -20,7 +20,7 @@ import type { NcActionState } from "./actions";
  * outro gestor da obra ou o administrador confirma ou recusa. O prazo da NC continua correndo enquanto espera.
  */
 
-const labelCls = "block text-app-label font-semibold text-lichen uppercase tracking-wide";
+const labelCls = "block text-app-label font-semibold text-lichen";
 
 export interface NcCancelamentoProps {
   nc: NcCard;

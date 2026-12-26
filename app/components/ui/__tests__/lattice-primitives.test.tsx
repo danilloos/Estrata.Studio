@@ -26,10 +26,10 @@ describe("Skeleton", () => {
 });
 
 describe("ErrorState", () => {
-  it("role=alert + glifo ⬡ + retry opcional", () => {
+  it("role=alert + ícone de alerta + retry opcional", () => {
     const onRetry = vi.fn();
     render(<ErrorState descricao="Falha ao carregar dados." onRetry={onRetry} />);
-    expect(screen.getByRole("alert").textContent).toContain("⬡");
+    expect(screen.getByRole("alert").querySelector("svg[aria-hidden='true']")).not.toBeNull();
     fireEvent.click(screen.getByText("Tentar de novo"));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });

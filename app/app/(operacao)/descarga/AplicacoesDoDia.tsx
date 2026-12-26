@@ -86,7 +86,7 @@ function Item({ a, agora }: { a: AplicacaoAberta; agora?: string }) {
           <p className="text-app-label text-lichen">Fechada, a aplicação não recebe mais descarga.</p>
           <div className="flex gap-2">
             <button type="button" disabled={pending || calculada === null} onClick={() => void fechar()}
-              className={`${BOTAO} flex-1 bg-forest-ink text-paper disabled:opacity-50`}>Confirmar fechamento</button>
+              className={`${BOTAO} flex-1 bg-accent-700 text-paper disabled:opacity-50`}>Confirmar fechamento</button>
             <button type="button" onClick={() => setAberto(false)} className={`${BOTAO} border border-subtle`}>Voltar</button>
           </div>
         </div>
