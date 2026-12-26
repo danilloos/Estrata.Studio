@@ -139,6 +139,22 @@ export interface CriterioImpressao {
   sondagem?: string;
 }
 
+type Cliente = Awaited<ReturnType<typeof createServerClient>>;
+
+/** Nome da concessionária (o cliente). Falha na leitura não impede a impressão: a etiqueta sai sem o nome. */
+async function lerConcessionaria(supabase: Cliente): Promise<string | null> {
+  const { data, error } = await supabase.from("tenant").select("nome").maybeSingle();
+  if (error) logger.warn({ err: error }, "[testemunho.lerConcessionaria]");
+  return (data as { nome: string } | null)?.nome ?? null;
+}
+
+/** Rodovias vigentes na malha da concessão, sem repetir. Falha na leitura: nenhuma (a etiqueta traz a linha em branco). */
+async function lerRodovias(supabase: Cliente, projetoId: string): Promise<string[]> {
+  const { data, error } = await supabase.from("eixo").select("rodovia").eq("projeto_id", projetoId).is("vig_fim", null).order("rodovia");
+  if (error) logger.warn({ err: error }, "[testemunho.lerRodovias]");
+  return [...new Set(((data ?? []) as { rodovia: string }[]).map((e) => e.rodovia))];
+}
+
 /**
  * Etiquetas a imprimir. `lote`/`reserva`: códigos reservados livres (em branco; usado ou anulado não sai). `sondagem`: testemunho já
  * cadastrado, preenchido (reimpressão). Nada achado (a RLS esconde o alheio), critério vazio ou leitura com erro: null.
@@ -147,20 +163,23 @@ export async function etiquetasParaImprimir(c: CriterioImpressao): Promise<Etiqu
   const supabase = await createServerClient();
   if (c.lote || c.reserva) {
     // Só reserva livre: etiqueta em branco de código já usado ou anulado não se reimprime.
-    let q = supabase.from(TABELA).select("codigo").is("anulado_em", null).is("sondagem_id", null);
+    let q = supabase.from(TABELA).select("codigo, projeto_id").is("anulado_em", null).is("sondagem_id", null);
     q = c.lote ? q.eq("lote_id", c.lote) : q.eq("id", c.reserva as string);
     const { data, error } = await q.order("numero", { ascending: true }).limit(LIMITE_LINHAS);
     if (error) {
       logger.warn({ err: error }, "[testemunho.etiquetasParaImprimir.reserva]");
       return null;
     }
-    const linhas = (data ?? []) as { codigo: string }[];
-    return linhas.length > 0 ? linhas.map((l) => etiquetaReservada(l.codigo)) : null;
+    const linhas = (data ?? []) as { codigo: string; projeto_id: string }[];
+    if (linhas.length === 0) return null;
+    // Um lote é sempre de uma concessão só.
+    const [concessionaria, rodovias] = await Promise.all([lerConcessionaria(supabase), lerRodovias(supabase, linhas[0].projeto_id)]);
+    return linhas.map((l) => etiquetaReservada(l.codigo, { concessionaria, rodovias }));
   }
   if (c.sondagem) {
     const { data: s, error } = await supabase
       .from("sondagem")
-      .select("codigo, km, pav_sentido, pav_faixa, data_inicio")
+      .select("codigo, rodovia, km, pav_sentido, pav_faixa, data_inicio")
       .eq("id", c.sondagem)
       .eq("tipo", "testemunho")
       .is("excluido_em", null)
@@ -170,12 +189,17 @@ export async function etiquetasParaImprimir(c: CriterioImpressao): Promise<Etiqu
       return null;
     }
     if (!s) return null;
-    const { data: d } = await supabase.from("testemunho_dado").select("extraido_em").eq("sondagem_id", c.sondagem).maybeSingle();
-    const t = s as { codigo: string; km: number | null; pav_sentido: string | null; pav_faixa: string | null; data_inicio: string | null };
+    const [{ data: d }, concessionaria] = await Promise.all([
+      supabase.from("testemunho_dado").select("extraido_em").eq("sondagem_id", c.sondagem).maybeSingle(),
+      lerConcessionaria(supabase),
+    ]);
+    const t = s as { codigo: string; rodovia: string | null; km: number | null; pav_sentido: string | null; pav_faixa: string | null; data_inicio: string | null };
     const extraido = (d as { extraido_em?: string | null } | null)?.extraido_em ?? null;
     return [
       etiquetaCadastrada({
         codigo: t.codigo,
+        concessionaria,
+        rodovia: t.rodovia,
         km: t.km === null ? null : Number(t.km),
         pav_sentido: t.pav_sentido,
         pav_faixa: t.pav_faixa,

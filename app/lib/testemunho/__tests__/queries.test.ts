@@ -181,13 +181,48 @@ describe("etiquetasParaImprimir", () => {
 
   it("testemunho cadastrado: etiqueta preenchida (km, sentido, faixa e data da extração)", async () => {
     h.respostas.sondagem = {
-      data: [{ codigo: "CP-0003", km: 12.5, pav_sentido: "crescente", pav_faixa: "faixa_1", data_inicio: "2026-11-01" }],
+      data: [{ codigo: "CP-0003", rodovia: "BR-101/ES", km: 12.5, pav_sentido: "crescente", pav_faixa: "faixa_1", data_inicio: "2026-11-01" }],
       error: null,
     };
     h.respostas.testemunho_dado = { data: [{ extraido_em: "2026-12-20T15:00:00Z" }], error: null };
+    h.respostas.tenant = { data: [{ nome: "Concessionária Exemplo" }], error: null };
     const e = await etiquetasParaImprimir({ sondagem: "s3" });
-    expect(e).toEqual([{ codigo: "CP-0003", qr: "CP-0003", km: "12+500", sentido: "Crescente", faixa: "Faixa 1", data: "20/12/2026" }]);
+    expect(e).toEqual([
+      {
+        codigo: "CP-0003",
+        qr: "CP-0003",
+        concessionaria: "Concessionária Exemplo",
+        rodovia: "BR-101/ES",
+        rodoviasMarcar: [],
+        km: "12+500",
+        sentido: "Crescente",
+        faixa: "Faixa 1",
+        data: "20/12/2026",
+      },
+    ]);
     expect(h.filtros).toContainEqual({ tabela: "sondagem", op: "eq", col: "tipo", val: "testemunho" });
+  });
+
+  it("reserva: concessionária e rodovias vigentes da concessão do código, sem repetir", async () => {
+    h.respostas.testemunho_codigo_reserva = { data: [{ codigo: "CP-0001", projeto_id: "p1" }], error: null };
+    h.respostas.tenant = { data: [{ nome: "Concessionária Exemplo" }], error: null };
+    h.respostas.eixo = { data: [{ rodovia: "BR-101/ES" }, { rodovia: "BR-101/ES" }, { rodovia: "BR-262/ES" }], error: null };
+    const e = await etiquetasParaImprimir({ lote: "L1" });
+    expect(e?.[0]).toMatchObject({ concessionaria: "Concessionária Exemplo", rodovia: null, rodoviasMarcar: ["BR-101/ES", "BR-262/ES"] });
+    expect(h.filtros).toEqual(
+      expect.arrayContaining([
+        { tabela: "eixo", op: "eq", col: "projeto_id", val: "p1" },
+        { tabela: "eixo", op: "is", col: "vig_fim", val: null },
+      ]),
+    );
+  });
+
+  it("falha ao ler concessionária ou malha não impede a impressão: a linha sai em branco", async () => {
+    const erro = { data: null, error: { code: "XX000", message: "x" } };
+    h.respostas.testemunho_codigo_reserva = { data: [{ codigo: "CP-0001", projeto_id: "p1" }], error: null };
+    h.respostas.tenant = erro;
+    h.respostas.eixo = erro;
+    expect((await etiquetasParaImprimir({ lote: "L1" }))?.[0]).toMatchObject({ codigo: "CP-0001", concessionaria: null, rodovia: null, rodoviasMarcar: [] });
   });
 
   it("sem extração, a data cai na data de início da sondagem", async () => {
