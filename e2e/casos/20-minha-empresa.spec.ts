@@ -1,5 +1,7 @@
 import { deflateSync } from "node:zlib";
 import { expect, test } from "@playwright/test";
+import { ANA_EMAIL } from "../lib/ambiente";
+import { textoDoEmail } from "../lib/correio";
 import { comoAna, convidarEAtivar, criarClienteComAdmin } from "../lib/usuarios";
 import { entrar, irPara, paginaInterativa } from "../lib/sessao";
 
@@ -69,6 +71,18 @@ test("Minha empresa: o administrador do cliente muda cadastro, logos, cor e praz
   await expect(page.getByLabel("Prazo da NC automática (dias corridos)")).toHaveValue("12");
   await expect(page.getByLabel("Cor do cliente")).toHaveValue("#7a1f5c");
   await expect(page.getByAltText("Logo atual")).toHaveCount(2);
+
+  // A troca de nome avisa a administradora da plataforma, com o valor antigo e o novo.
+  const aviso = await textoDoEmail(ANA_EMAIL, nome);
+  expect(aviso).toContain(`Nome antes: ${admin.nome}`);
+  expect(aviso).toContain(`Nome agora: ${nome}`);
+
+  // A trilha mostra quem mudou, também nas duas logos.
+  await irPara(page, "/admin/auditoria?entidade=tenant&acao=UPDATE");
+  const linhas = page.locator("div.data-border", { hasText: "tenant · alteração" });
+  await expect(linhas, "Esperava três mudanças na trilha: duas logos e o cadastro.").toHaveCount(3);
+  await expect(linhas.filter({ hasText: admin.adminNome }), "Mudança da empresa sem o autor na trilha.").toHaveCount(3);
+  await expect(linhas.filter({ hasText: nome })).toHaveCount(1);
 
   const leitor = await convidarEAtivar(browser, page, { rotulo: "leitor", papel: "Visualizador" });
   const outro = await entrar(browser, leitor.email);

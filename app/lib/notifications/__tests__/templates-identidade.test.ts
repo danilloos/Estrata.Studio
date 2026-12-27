@@ -6,6 +6,7 @@ const { enviar } = vi.hoisted(() => ({ enviar: vi.fn().mockResolvedValue(true) }
 vi.mock("../enviar", () => ({ sendSystemEmail: enviar }));
 
 import {
+  notificarCadastroEmpresaAlterado,
   notificarAcessoCancelado,
   notificarAtribuicaoTarefa,
   notificarConvite,
@@ -208,6 +209,20 @@ const CASOS: Caso[] = [
       }),
     botao: "Abrir não conformidade",
     href: `${APP_URL}/nc?nc=t-9`,
+    prazo: null,
+  },
+  {
+    nome: "cadastro-empresa-alterado",
+    chamar: () =>
+      notificarCadastroEmpresaAlterado({
+        email: "ana@exemplo.test",
+        nome: "Ana Souza",
+        tenantId: "c-1",
+        antes: { nome: "Concessionária Exemplo", cnpj: null },
+        depois: { nome: "Concessionária Modelo", cnpj: "11222333000181" },
+      }),
+    botao: "Abrir cadastro",
+    href: `${APP_URL}/admin/clientes/c-1`,
     prazo: null,
   },
   {

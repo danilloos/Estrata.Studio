@@ -453,9 +453,15 @@ Casos C1485 a C1491 da suíte de acesso (total 1299), com os casos C1473, C1474,
 
 Coluna `tenant.logo_branca_url`, vazia para todos os clientes: endereço da logo branca, para a barra esquerda escura. Vazia, a barra mostra a logo padrão em placa branca. Quem grava é só a ação de envio de logo do aplicativo, pela conexão do dono do banco; quem lê é quem já lê a linha do cliente. Exige aplicar no banco **antes** do aplicativo novo, que lê a coluna em toda tela; o aplicativo antigo a ignora. Caso C1492 da suíte de acesso (total 1300).
 
+## Autor das mudanças da empresa (`0237`)
+
+Mudança em `tenant` sai na trilha `auditoria` com o cliente (a própria linha) e com o autor. Antes os dois ficavam nulos: a tabela não tem `tenant_id`, e o aplicativo grava a empresa pela conexão do dono, sem sessão. O gatilho `trg_audit_tenant` passa a usar `fn_auditoria_tenant`, que toma o autor da sessão (`auth.uid()`) e, só na falta dela, de `app.autor`. O aplicativo informa esse valor na mesma transação (`app/lib/admin/tenant/gravar.ts`): toda gravação nova em `tenant` pela conexão do dono deve passar por ali. As linhas antigas não mudam.
+
+O administrador do cliente lê essas linhas; o Master as lê dentro do cliente, como nas outras tabelas. Aplicar **antes** do aplicativo novo; o antigo segue salvando, sem o autor. Casos C1493 a C1495 da suíte de acesso (total 1303).
+
 ## Suíte de acesso (RLS)
 
-`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1300 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
+`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1303 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
 
 Em Windows e macOS (Docker Desktop):
 

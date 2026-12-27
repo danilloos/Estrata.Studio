@@ -13,6 +13,7 @@ import { criarClienteSchema, tenantFormSchema } from "../schema";
 import { COR_HEX } from "@/lib/theme/acento";
 import { NEGADO, resultadoConvite, type AdminActionState, type ConviteActionState } from "../_shared";
 import { autorizar, podeAdministrar, podeAdministrarCliente } from "@/lib/auth";
+import { avisarTrocaDeIdentidade, gravarEmpresa, informarAutor, type IdentidadeEmpresa } from "./gravar";
 import { linhaNovoTenant } from "./linha";
 
 /**
@@ -78,13 +79,10 @@ export async function salvarTenantAction(
       }
     : {};
 
-  const admin = createAdminClient();
-  const { error } = await admin
-    .from("tenant")
-    .update({ ...cadastro, ...controle })
-    .eq("id", tenantId);
-
-  if (error) {
+  let antes: IdentidadeEmpresa | undefined;
+  try {
+    antes = await gravarEmpresa(ctx!.userId, tenantId, { ...cadastro, ...controle });
+  } catch (error) {
     logger.error({ err: error }, "[admin.salvarTenantAction]");
     // 23505 = unique_violation; o único índice único de `tenant` é o slug.
     if ((error as { code?: string }).code === "23505") {
@@ -95,6 +93,10 @@ export async function salvarTenantAction(
       };
     }
     return { ok: false, error: "Falha ao salvar a concessão. Tente novamente; se persistir, contate o suporte." };
+  }
+
+  if (antes && !ctx!.isPlatformAdmin) {
+    await avisarTrocaDeIdentidade(tenantId, antes, { nome: parsed.data.nome, cnpj: parsed.data.cnpj });
   }
 
   revalidatePath("/admin/clientes");
@@ -149,9 +151,10 @@ export async function uploadLogoAction(
   const mudanca = branca
     ? { logo_branca_url: logoUrl }
     : { logo_url: logoUrl, ...(typeof cor === "string" && COR_HEX.test(cor) ? { cor_acento: cor.toUpperCase() } : {}) };
-  const { error: dbErr } = await admin.from("tenant").update(mudanca).eq("id", tenantId);
-  if (dbErr) {
-    logger.error({ err: dbErr }, "[admin.uploadLogoAction] db");
+  try {
+    await gravarEmpresa(ctx!.userId, tenantId, mudanca);
+  } catch (err) {
+    logger.error({ err }, "[admin.uploadLogoAction] db");
     return { ok: false, error: "Logo enviado, mas falhou ao salvar a referência." };
   }
 
@@ -178,8 +181,8 @@ class RecusaCliente extends Error {
  * Empresa, conta e token de convite saem numa só transação (conexão do dono): e-mail
  * que já tem conta, slug repetido ou falha no link desfazem tudo — nunca fica cliente
  * sem administrador. O e-mail só sai depois do commit; sem motor de e-mail, o link
- * volta para quem criou (`resultadoConvite`). A auditoria sai sem autor, como em toda
- * escrita pela conexão do dono. status/demais campos ficam no default e
+ * volta para quem criou (`resultadoConvite`). A trilha da
+ * empresa sai com o autor (0237). status/demais campos ficam no default e
  * são editáveis depois em `/admin/clientes/[id]`.
  */
 export async function criarTenantAction(input: unknown): Promise<ConviteActionState> {
@@ -196,6 +199,7 @@ export async function criarTenantAction(input: unknown): Promise<ConviteActionSt
   let link = "";
   try {
     await adminSql().begin(async (tx) => {
+      await informarAutor(tx, ctx.userId);
       const [t] = await tx`insert into public.tenant ${tx(linhaNovoTenant(empresa))} returning id::text as id`;
       const conta = await criarContaConvidada({
         email: admin_email,
