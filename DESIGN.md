@@ -11,7 +11,7 @@ A direção chama-se **Testemunho**. O sistema prova o que está dentro do pavim
 - **Letra de placa.** Overpass, desenhada para sinalização de estrada, em tudo.
 - **Linha, não enfeite.** Uma linha fina separa as partes. Sem sombra, sem fundo pastel, sem cartão dentro de cartão, sem rótulo acima do título, sem maiúsculas em rótulo.
 - **O dado é o protagonista.** Ferramenta para 8 h de uso: sóbria, técnica, legível.
-- **O cliente se reconhece.** A logo dele abre a barra esquerda, em placa branca, e a cor dele pinta o que se aciona. As cores de situação são iguais para todos. O Estrata assina discreto, no rodapé.
+- **O cliente se reconhece.** A logo branca dele abre a barra esquerda, direto sobre o fundo escuro (sem ela, a padrão em placa branca), e a cor lida da logo padrão pinta o que se aciona. As cores de situação são iguais para todos. O Estrata assina discreto, no rodapé.
 
 ## Cores
 
@@ -38,7 +38,7 @@ Tokens em `app/app/globals.css` (canais RGB e bloco `@theme`). Os nomes dos toke
 | `--status-block-*` | texto `#8e2a24` · sinal `#a32d26` | Reprovado, não conforme, bloqueado |
 | `--status-draft-*` | texto `#4a5257` · sinal `#5f686e` | Rascunho, previsto |
 
-**Cor do cliente.** Os cinco tons `--accent-*` acima são os do Estrata e valem quando o cliente não escolhe cor. Com cor no cadastro (`tenant.cor_acento`), `app/lib/theme/acento.ts` calcula os cinco a partir dela, com pelo menos 4,5:1 de leitura, e `AcentoDoCliente` os escreve na raiz da página. Por isso nenhum componente usa hex de azul ou amarelo: usa o token. O cadastro avisa quando a cor lembra verde, laranja ou vermelho de situação.
+**Cor do cliente.** Os cinco tons `--accent-*` acima são os do Estrata e valem quando o cliente não escolhe cor. A cor vem da logo padrão no envio (`app/lib/theme/coresDaLogo.ts`: a mais usada, sem contar preto, branco e cinza) e pode ser trocada no cadastro. Com cor no cadastro (`tenant.cor_acento`), `app/lib/theme/acento.ts` calcula os cinco a partir dela, com pelo menos 4,5:1 de leitura, e `AcentoDoCliente` os escreve na raiz da página. Por isso nenhum componente usa hex de azul ou amarelo: usa o token. O cadastro avisa quando a cor lembra verde, laranja ou vermelho de situação.
 
 Os fundos `--status-*-bg` são para aviso com frase (o que aconteceu e o que fazer), nunca para a etiqueta de situação.
 

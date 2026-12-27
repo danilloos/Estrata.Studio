@@ -14,7 +14,15 @@ const base = { tarefasCount: 0, papel: "gestor" };
 
 /** O cliente se reconhece no alto da barra; o Estrata assina no pé (DECISÃO-390). */
 describe("identidade do cliente na barra esquerda", () => {
-  it("logo do cliente no alto, em placa branca, e marca Estrata no pé", () => {
+  it("logo branca do cliente direto sobre a barra escura", () => {
+    const cliente = { nome: "Concessionária Exemplo", logoUrl: "https://x.test/logo.png", logoBrancaUrl: "https://x.test/branca.png" };
+    const { container } = render(<Sidebar context={{ ...base, cliente }} />);
+    const alto = container.querySelector<HTMLElement>("[data-cliente-marca]")!;
+    expect(within(alto).getByRole("img", { name: "Concessionária Exemplo" })).toHaveAttribute("src", "https://x.test/branca.png");
+    expect(alto.className).not.toContain("bg-paper");
+  });
+
+  it("só com a logo padrão, ela fica em placa branca, e marca Estrata no pé", () => {
     const { container } = render(
       <Sidebar context={{ ...base, cliente: { nome: "Concessionária Exemplo", logoUrl: "https://x.test/logo.png" } }} />,
     );
@@ -27,9 +35,12 @@ describe("identidade do cliente na barra esquerda", () => {
     expect(alto.compareDocumentPosition(pe) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("cliente sem logo mostra o nome", () => {
+  it("cliente sem logo mostra o nome, claro sobre a barra escura", () => {
     const { container } = render(<Sidebar context={{ ...base, cliente: { nome: "Concessionária Exemplo", logoUrl: null } }} />);
-    expect(container.querySelector("[data-cliente-marca]")).toHaveTextContent("Concessionária Exemplo");
+    const alto = container.querySelector("[data-cliente-marca]")!;
+    expect(alto).toHaveTextContent("Concessionária Exemplo");
+    expect(alto.className).not.toContain("bg-paper");
+    expect(alto.querySelector("span")!.className).toContain("text-paper");
   });
 
   it("no celular a administração assina no fim da página", () => {

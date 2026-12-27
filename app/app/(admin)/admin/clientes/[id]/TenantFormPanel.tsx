@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { salvarTenantAction } from "@/lib/admin/tenant/actions";
 import type { AdminActionState } from "@/lib/admin/_shared";
@@ -8,6 +8,7 @@ import { useTrocarCliente } from "@/lib/hooks/useTrocarCliente";
 import { MotivoAssuncaoDialog } from "@/components/platform/MotivoAssuncaoDialog";
 import type { TenantRow } from "@/lib/admin/schema";
 import { avisoDeSituacao, COR_PADRAO } from "@/lib/theme/acento";
+import { lerLogo } from "@/lib/theme/coresDaLogo";
 import { LogoUploadPanel } from "./LogoUploadPanel";
 import { SalvarIcon } from "@/components/icons/acao";
 
@@ -45,6 +46,20 @@ export function TenantFormPanel({
   const [politicaCodigo, setPoliticaCodigo] = useState(tenant.politica_qualidade_codigo ?? "");
   const [cor, setCor] = useState(tenant.cor_acento);
   const avisoCor = avisoDeSituacao(cor);
+  // As outras cores da marca ficam à mão, para trocar a que o sistema escolheu.
+  const [coresLogo, setCoresLogo] = useState<string[]>([]);
+  useEffect(() => {
+    if (!tenant.logo_url) return;
+    let vale = true;
+    fetch(tenant.logo_url)
+      .then((r) => r.blob())
+      .then(lerLogo)
+      .then((logo) => vale && setCoresLogo(logo.cores))
+      .catch(() => undefined);
+    return () => {
+      vale = false;
+    };
+  }, [tenant.logo_url]);
   const [prazoNc, setPrazoNc] = useState(prazoNcAutomaticaDias ?? 7);
 
   const [state, setState] = useState<AdminActionState | null>(null);
@@ -203,8 +218,24 @@ export function TenantFormPanel({
               Usar as cores do Estrata
             </button>
           </div>
+          {coresLogo.length > 0 && (
+            <div role="group" aria-label="Cores da logo" className="mt-2 flex flex-wrap items-center gap-2">
+              <span className="text-app-label text-lichen">Cores da logo</span>
+              {coresLogo.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  aria-label={`Usar ${c}`}
+                  aria-pressed={c === cor.toUpperCase()}
+                  onClick={() => setCor(c)}
+                  className="h-11 w-11 rounded-input border border-input ring-offset-2 aria-pressed:ring-2 aria-pressed:ring-forest-ink"
+                  style={{ backgroundColor: c }}
+                />
+              ))}
+            </div>
+          )}
           <p id="tenant-cor-ajuda" className="mt-1 text-app-label text-lichen">
-            Pinta botões, links e o item ativo do menu. O sistema escurece ou clareia o tom para o texto se ler.
+            Vem da logo padrão e pode ser trocada aqui. Pinta botões, links e o item ativo do menu. O sistema escurece ou clareia o tom para o texto se ler.
           </p>
           {avisoCor && <p role="status" className="mt-1 text-app-label text-status-warn-text">{avisoCor}</p>}
           {fieldError("cor_acento") && <p className="mt-1 text-app-label text-status-block-text">{fieldError("cor_acento")}</p>}
@@ -333,7 +364,8 @@ export function TenantFormPanel({
       )}
 
       <div className="space-y-5">
-        <LogoUploadPanel tenantId={tenant.id} logoUrl={tenant.logo_url} />
+        <LogoUploadPanel tenantId={tenant.id} titulo="Logo padrão" logoUrl={tenant.logo_url} onCor={setCor} />
+        <LogoUploadPanel tenantId={tenant.id} versao="branca" titulo="Logo branca, para fundo escuro" logoUrl={tenant.logo_branca_url} />
       </div>
     </div>
   );

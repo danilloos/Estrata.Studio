@@ -60,7 +60,7 @@ export async function montarContextoShell(user: UsuarioShell, obraId: string | n
     // Obras acessíveis agrupadas por concessão (projeto) — fonte única é a
     // mesma do login (listAccessibleObras, RLS resolve).
     listAccessibleObras(),
-    supabase.from("tenant").select("id, nome, logo_url, cor_acento").maybeSingle(),
+    supabase.from("tenant").select("id, nome, logo_url, logo_branca_url, cor_acento").maybeSingle(),
     supabase.from("app_user").select("nome, is_tenant_admin").eq("id", user.id).maybeSingle(),
     // T-209: a linha app_user do Master Admin some enquanto ele assume outro cliente.
     getPlatformContexto(),
@@ -150,6 +150,7 @@ export async function montarContextoShell(user: UsuarioShell, obraId: string | n
   const acessoAdmin = acessoAdminDoMenu({ tenantAdmin, platformAdmin });
   const tenantNome = (tenantRow.data?.nome as string | null) ?? NOME_CURTO;
   const logoUrl = (tenantRow.data?.logo_url as string | null) ?? null;
+  const logoBrancaUrl = (tenantRow.data?.logo_branca_url as string | null) ?? null;
 
   return {
     precisaAceitar,
@@ -157,7 +158,7 @@ export async function montarContextoShell(user: UsuarioShell, obraId: string | n
     obraAcessivel: obraAtiva !== undefined,
     clienteId: (tenantRow.data?.id as string | undefined) ?? null,
     corAcento: (tenantRow.data?.cor_acento as string | null) ?? null,
-    sidebar: { tarefasCount, aplicacoesPendentes, papel: papelMenu, cliente: { nome: tenantNome, logoUrl }, ...acessoAdmin },
+    sidebar: { tarefasCount, aplicacoesPendentes, papel: papelMenu, cliente: { nome: tenantNome, logoUrl, logoBrancaUrl }, ...acessoAdmin },
     topbar: {
       concessoes,
       ...(trecho ? { trecho } : {}),

@@ -20,9 +20,11 @@ export interface LogoProps {
   tamanho?: TamanhoLogo;
   /** O nome já está escrito ao lado: imagem sem texto alternativo e, sem imagem, nada. */
   decorativa?: boolean;
+  /** Sobre fundo escuro: o nome que substitui a imagem sai claro. */
+  inverso?: boolean;
 }
 
-export function Logo({ url, nome, tamanho = "cabecalho", decorativa = false }: LogoProps) {
+export function Logo({ url, nome, tamanho = "cabecalho", decorativa = false, inverso = false }: LogoProps) {
   // Guarda qual endereço falhou: ao trocar de cliente, a logo nova tem a própria chance.
   const [falhou, setFalhou] = useState<string | null>(null);
   const quebrou = url !== null && falhou === url;
@@ -34,7 +36,7 @@ export function Logo({ url, nome, tamanho = "cabecalho", decorativa = false }: L
   }, [url]);
   if ((!url || quebrou) && decorativa) return null;
   if (!url || quebrou) {
-    return <span className={`block min-w-0 font-display leading-tight text-forest-ink ${TAMANHO[tamanho].texto}`}>{nome}</span>;
+    return <span className={`block min-w-0 font-display leading-tight ${inverso ? "text-paper" : "text-forest-ink"} ${TAMANHO[tamanho].texto}`}>{nome}</span>;
   }
   return (
     // eslint-disable-next-line @next/next/no-img-element -- logo dinâmico do storage do cliente

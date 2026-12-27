@@ -87,7 +87,7 @@ export default async function AdminLayout({
       <AdminShell
         sidebar={{
           tarefasCount: 0,
-          cliente: { nome: ctx.tenantNome ?? NOME_CURTO, logoUrl: ctx.tenantLogoUrl },
+          cliente: { nome: ctx.tenantNome ?? NOME_CURTO, logoUrl: ctx.tenantLogoUrl, logoBrancaUrl: ctx.tenantLogoBrancaUrl },
           papel: "admin",
           administra: true,
           plataforma: ctx.isPlatformAdmin,

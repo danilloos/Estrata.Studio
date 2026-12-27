@@ -19,6 +19,7 @@ const tenant: TenantRow = {
   status: "ativo",
   max_versoes_restauraveis: 2,
   logo_url: null,
+  logo_branca_url: null,
   cor_acento: "#0B4F86",
   endereco: null,
   municipio: null,

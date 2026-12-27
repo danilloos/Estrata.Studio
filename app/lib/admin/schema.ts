@@ -111,6 +111,7 @@ export interface AdminContext {
   tenantNome: string | null;
   tenantSlug: string | null;
   tenantLogoUrl: string | null;
+  tenantLogoBrancaUrl: string | null;
   tenantCor: string | null;
   isTenantAdmin: boolean;
   isPlatformAdmin: boolean;
@@ -132,6 +133,8 @@ export interface TenantRow {
   max_versoes_restauraveis: number;
   /** URL pública do logo (bucket tenant-logos) — null = sem logo. */
   logo_url: string | null;
+  /** Versão branca, para a barra escura (0236) — null = usa a padrão em placa branca. */
+  logo_branca_url: string | null;
   /** #RRGGBB dos botões, links e menu (DECISÃO-390); o contraste é ajustado em `lib/theme/acento.ts`. */
   cor_acento: string;
   endereco: string | null;

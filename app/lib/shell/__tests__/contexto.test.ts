@@ -37,7 +37,7 @@ vi.mock("@/lib/supabase-server", () => ({
       b.eq = () => (tabela === "projeto_membership" ? h.membership() : b);
       b.in = async () => ({ data: [], error: null });
       b.maybeSingle = async () => {
-        return { data: { nome: "N", is_tenant_admin: false, logo_url: "https://x.test/l.png", cor_acento: "#064B63" } };
+        return { data: { nome: "N", is_tenant_admin: false, logo_url: "https://x.test/l.png", logo_branca_url: "https://x.test/b.png", cor_acento: "#064B63" } };
       };
       return b;
     },
@@ -58,9 +58,9 @@ beforeEach(() => {
 describe("montarContextoShell — cliente", () => {
   it("lê o cliente uma vez só e entrega cor e logo ao menu", async () => {
     const ctx = await montarContextoShell(USER, "o1");
-    expect(h.lidas).toEqual(["id, nome, logo_url, cor_acento"]);
+    expect(h.lidas).toEqual(["id, nome, logo_url, logo_branca_url, cor_acento"]);
     expect(ctx.corAcento).toBe("#064B63");
-    expect(ctx.sidebar.cliente).toEqual({ nome: "N", logoUrl: "https://x.test/l.png" });
+    expect(ctx.sidebar.cliente).toEqual({ nome: "N", logoUrl: "https://x.test/l.png", logoBrancaUrl: "https://x.test/b.png" });
   });
 });
 
