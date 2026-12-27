@@ -32,5 +32,7 @@ export default defineConfig({
   },
   // `--disable-dev-shm-usage`: em contêiner o /dev/shm costuma ser pequeno (64 MB no padrão do Docker); usa /tmp no lugar.
   // Precaução comum, não foi o que derrubou o navegador nas medições (ali foi prender o próprio navegador a 2 núcleos).
-  projects: [{ name: "chromium", use: { browserName: "chromium", launchOptions: { args: ["--disable-dev-shm-usage"] } } }],
+  // `channel: "chromium"`: navegador completo sem janela. O reduzido (headless shell), padrão do Playwright, encerrava a si mesmo
+  // (SIGTRAP, sempre no mesmo endereço, com 8 GB de memória livres) em 3 de 48 execuções no GitHub.
+  projects: [{ name: "chromium", use: { browserName: "chromium", channel: "chromium", launchOptions: { args: ["--disable-dev-shm-usage"] } } }],
 });

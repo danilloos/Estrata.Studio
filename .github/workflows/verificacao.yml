@@ -225,6 +225,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           grep -E "did exit|FATAL|Received signal" navegador.log | sort | uniq -c | tail -n 60 || true
+          grep -B 25 "signal=SIG" navegador.log | grep "pw:browser" | cut -c1-300 | tail -n 80 || true
           free -m
           sudo dmesg | grep -iE "out of memory|oom-kill|segfault|traps:" | tail -n 20 || true
       - name: Guardar relatório e capturas (só em falha)
