@@ -144,7 +144,7 @@ Ordem de baixo para cima: cabeçalhos fixos (z 10–50), cadastro flutuante `For
 - Marca Stratto.studio em toda tela, discreta: no computador, no pé da barra esquerda; no celular e nas telas sem barra, no fim da página (`RodapeEstrata`). Não sai na impressão.
 - Laudo em PDF: a cor do cliente entra no nome dele, nos títulos, no código da ficha e nas réguas do cabeçalho e das seções, com o contraste ajustado por `paletaDoAcento`. Dado, linha de tabela, reprovado e a marca NÃO VALIDADO não mudam de cor.
 - Etiqueta de corpo de prova (60 × 40 mm, uma cor): tarja no alto com o código, o tipo e a marca do sistema pequena (símbolo S, `MarcaS`; só na etiqueta por enquanto). Tarja cheia = peça tirada da pista; contornada = concreto moldado. O QR nunca encolhe e guarda 4 módulos de branco em volta.
-- E-mail já usa as cores do Stratto.studio; o desenho dele ainda é o anterior.
+- E-mail: a logo do cliente de quem recebe abre a mensagem, sobre branco, e a cor dele (ajustada por `paletaDoAcento`) pinta só o botão. Cliente sem logo em PNG sai com o nome escrito; endereço sem cliente sai com a logomarca do sistema. O nome do sistema fica no rodapé.
 
 ## Não fazer
 

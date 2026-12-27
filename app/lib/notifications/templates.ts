@@ -1,13 +1,14 @@
 import "server-only";
 import { assuntoEmail, neg, renderEmailShell } from "./email-shell";
 import { sendSystemEmail } from "./enviar";
+import { marcaDoDestinatario } from "./marca";
 import { APP_URL } from "@/lib/app-url";
 import { NOME_PRODUTO } from "@/lib/brand";
 import { LIMITE_TIPO_LABEL, isLimiteTipo } from "@/lib/limite_aceite/schema";
 import { CONVITE_TTL_HORAS, RECUPERACAO_TTL_HORAS } from "@/lib/neon/usuarios";
 
 /**
- * Mensagens do sistema. Todas saem por `renderEmailShell` (logomarca, design system, texto puro). O serviço de
+ * Mensagens do sistema. Todas saem por `renderEmailShell` (logo do cliente de quem recebe, design system, texto puro). O serviço de
  * login não envia e-mail nenhum: tudo sai daqui.
  *
  *   | Mensagem                | Função                       | Quem dispara                                   |
@@ -58,6 +59,7 @@ export async function notificarConvite(input: {
     to: input.email,
     subject: assuntoEmail(`Convite para o ${NOME_PRODUTO} — ${input.tenantNome}`),
     ...renderEmailShell({
+      marca: await marcaDoDestinatario(input.email),
       preheader: `${input.tenantNome} convidou você. Defina sua senha em até ${horas(CONVITE_TTL_HORAS)}.`,
       titulo: "Você recebeu um convite",
       nome: input.nome,
@@ -85,6 +87,7 @@ export async function notificarPerfilAlterado(input: {
     to: input.email,
     subject: assuntoEmail(`Seu perfil foi alterado — ${NOME_PRODUTO}`),
     ...renderEmailShell({
+      marca: await marcaDoDestinatario(input.email),
       preheader: "Um administrador alterou dados da sua conta.",
       titulo: "Os dados da sua conta mudaram",
       nome: input.nome,
@@ -106,6 +109,7 @@ export async function notificarObraAtribuida(input: {
     to: input.email,
     subject: assuntoEmail(`Você recebeu acesso ao projeto ${input.projetoNome}`),
     ...renderEmailShell({
+      marca: await marcaDoDestinatario(input.email),
       preheader: `Novo acesso: ${input.projetoNome}, como ${input.papel}.`,
       titulo: "Novo acesso concedido",
       nome: input.nome,
@@ -129,6 +133,7 @@ export async function notificarAcessoCancelado(input: {
     to: input.email,
     subject: assuntoEmail(r ? `Seu acesso foi restaurado — ${NOME_PRODUTO}` : `Seu acesso foi bloqueado — ${NOME_PRODUTO}`),
     ...renderEmailShell({
+      marca: await marcaDoDestinatario(input.email),
       preheader: r ? "Um administrador restaurou o seu acesso." : "Um administrador bloqueou o seu acesso.",
       titulo: r ? "Seu acesso foi restaurado" : "Seu acesso foi bloqueado",
       nome: input.nome,
@@ -162,6 +167,7 @@ export async function notificarMencaoTarefa(input: {
     to: input.email,
     subject: assuntoEmail(`Você foi mencionado em uma tarefa — ${input.tarefaTitulo}`),
     ...renderEmailShell({
+      marca: await marcaDoDestinatario(input.email),
       preheader: `${input.autorNome} mencionou você na tarefa ${input.tarefaTitulo}.`,
       titulo: "Você foi mencionado em uma tarefa",
       nome: input.nomeMencionado,
@@ -195,6 +201,7 @@ export async function notificarNcAberta(input: {
     to: input.email,
     subject: assuntoEmail(`${input.numero} — Não conformidade aberta`),
     ...renderEmailShell({
+      marca: await marcaDoDestinatario(input.email),
       preheader: `${input.numero}: ${input.titulo}. Cadastre o tratamento na tarefa.`,
       titulo: `${input.numero} — ${input.titulo}`,
       nome: input.nome,
@@ -230,6 +237,7 @@ export async function notificarPedidoCancelamentoNc(input: {
     to: input.email,
     subject: assuntoEmail(`${input.numero} — Pedido de cancelamento para conferir`),
     ...renderEmailShell({
+      marca: await marcaDoDestinatario(input.email),
       preheader: `${input.numero}: ${input.solicitante} pediu o cancelamento. Outra pessoa precisa conferir.`,
       titulo: `${input.numero} — ${input.titulo}`,
       nome: input.nome,
@@ -262,6 +270,7 @@ export async function notificarDecisaoCancelamentoNc(input: {
     to: input.email,
     subject: assuntoEmail(`${input.numero} — Pedido de cancelamento ${input.aceito ? "confirmado" : "recusado"}`),
     ...renderEmailShell({
+      marca: await marcaDoDestinatario(input.email),
       preheader: `${input.numero}: ${input.decisor} ${input.aceito ? "confirmou" : "recusou"} o seu pedido de cancelamento.`,
       titulo: `${input.numero} — ${input.titulo}`,
       nome: input.nome,
@@ -292,6 +301,7 @@ export async function notificarResponsavelNc(input: {
     to: input.email,
     subject: assuntoEmail(`${input.numero} — Você responde por esta não conformidade`),
     ...renderEmailShell({
+      marca: await marcaDoDestinatario(input.email),
       preheader: `${input.numero}: ${input.quemPassou} passou a não conformidade para você.`,
       titulo: `${input.numero} — ${input.titulo}`,
       nome: input.nome,
@@ -320,6 +330,7 @@ export async function notificarAtribuicaoTarefa(input: {
     to: input.email,
     subject: assuntoEmail(`Você foi designado como ${papelTexto} — ${input.tarefaTitulo}`),
     ...renderEmailShell({
+      marca: await marcaDoDestinatario(input.email),
       preheader: `${input.atribuidorNome} designou você como ${papelTexto} da tarefa ${input.tarefaTitulo}.`,
       titulo: "Você recebeu uma tarefa",
       nome: input.nome,
@@ -341,6 +352,7 @@ export async function notificarRecuperacaoSenha(input: { email: string; link: st
     to: input.email,
     subject: assuntoEmail(`Criar nova senha — ${NOME_PRODUTO}`),
     ...renderEmailShell({
+      marca: await marcaDoDestinatario(input.email),
       preheader: `Use o link em até ${horas(RECUPERACAO_TTL_HORAS)} para criar uma nova senha.`,
       titulo: "Criar nova senha",
       paragrafos: [
@@ -367,6 +379,7 @@ export async function notificarRestauracaoConta(input: { email: string; link: st
     to: input.email,
     subject: assuntoEmail(`Restaurar sua conta — ${NOME_PRODUTO}`),
     ...renderEmailShell({
+      marca: await marcaDoDestinatario(input.email),
       preheader: `Use o link em até ${horas(RECUPERACAO_TTL_HORAS)} para restaurar sua conta.`,
       titulo: "Restaurar sua conta",
       paragrafos: [
@@ -395,6 +408,7 @@ export async function notificarSenhaAlterada(input: { email: string }): Promise<
     to: input.email,
     subject: assuntoEmail(`Sua senha foi alterada — ${NOME_PRODUTO}`),
     ...renderEmailShell({
+      marca: await marcaDoDestinatario(input.email),
       preheader: "A senha da sua conta foi alterada. Se não foi você, aja agora.",
       titulo: "Sua senha foi alterada",
       status: { tom: "atencao", texto: "Aviso de segurança" },
@@ -418,6 +432,7 @@ export async function notificarLinkSenhaGerado(input: { email: string }): Promis
     to: input.email,
     subject: assuntoEmail(`Um administrador gerou um link para você — ${NOME_PRODUTO}`),
     ...renderEmailShell({
+      marca: await marcaDoDestinatario(input.email),
       preheader: "Um administrador gerou um link para você criar uma nova senha.",
       titulo: "Link de nova senha gerado",
       status: { tom: "atencao", texto: "Aviso de segurança" },
@@ -446,6 +461,7 @@ export async function notificarRecalculoConcluido(input: {
     to: input.para,
     subject: assuntoEmail(ok ? "Recálculo das fichas abertas concluído" : "Recálculo das fichas abertas falhou"),
     ...renderEmailShell({
+      marca: await marcaDoDestinatario(input.para),
       preheader: ok ? `Recálculo concluído: ${input.escopo}.` : `O recálculo parou antes do fim: ${input.escopo}.`,
       titulo: ok ? "Recálculo concluído" : "Recálculo falhou",
       status: ok ? { tom: "ok", texto: "Recálculo concluído" } : { tom: "bloqueado", texto: "Recálculo falhou" },
