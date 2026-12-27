@@ -1,8 +1,10 @@
 import "server-only";
 import { APP_URL } from "@/lib/app-url";
 import { ENDOSSO_FABRICANTE, NOME_PRODUTO } from "@/lib/brand";
+import { paletaDoAcento } from "@/lib/theme/acento";
 import { CHART_COLORS } from "@/lib/theme/chart-colors";
 import { z } from "@/lib/zod";
+import type { MarcaEmail } from "./marca";
 
 /**
  * Moldura HTML compartilhada de TODOS os e-mails do sistema (DESIGN.md: parchment, cartão branco, Forest Ink,
@@ -10,7 +12,8 @@ import { z } from "@/lib/zod";
  *
  * Hex literal, não CSS var: clientes de e-mail têm suporte inconsistente a `var()` (mesma restrição de
  * `lib/theme/chart-colors.ts`). Layout em tabela, estilo inline, 600 px no máximo e fluido no celular; sem
- * script, sem CSS externo, sem pixel de rastreio. Só uma imagem: o lockup da marca, por URL absoluta da instalação.
+ * script, sem CSS externo, sem pixel de rastreio. Só uma imagem, por URL absoluta da instalação: a logo do cliente
+ * (`marca`) ou, sem cliente, o lockup do produto. Cliente sem logo em PNG sai com o nome escrito.
  *
  * Fontes: a pilha começa pela família do design system (Overpass) e cai para fontes do
  * sistema. Não há arquivo de fonte no e-mail: Gmail e Outlook ignoram `@font-face`, e um link externo seria um
@@ -97,6 +100,8 @@ export interface EmailShellProps {
   depois?: string[];
   /** Nome do cliente (tenant), quando o e-mail é sobre um cliente. */
   cliente?: string;
+  /** Logo e cor do cliente (`marcaDoDestinatario`/`marcaDoCliente`). Nulo: marca do produto. */
+  marca?: MarcaEmail | null;
   /** Por que a pessoa recebeu este e-mail (uma frase). */
   motivo: string;
 }
@@ -137,8 +142,21 @@ const P_DEPOIS = `margin:0 0 10px;font-family:${FONTE_CORPO};font-size:14px;line
 const P_RODAPE = `margin:0 0 6px;font-family:${FONTE_CORPO};font-size:12px;line-height:1.5;color:${C.lichen}`;
 
 export function renderEmailShell(p: EmailShellProps): EmailRenderizado {
-  const { preheader, titulo, nome, status, paragrafos, dados, citacao, cta, depois = [], cliente, motivo } = p;
+  const { preheader, titulo, nome, status, paragrafos, dados, citacao, cta, depois = [], cliente, marca, motivo } = p;
   const resposta = linhaResposta();
+  const acento = paletaDoAcento(marca?.cor)?.[700];
+  const corBotao = acento ? `#${[acento.r, acento.g, acento.b].map((c) => c.toString(16).padStart(2, "0")).join("")}` : C.ink;
+  const estiloAlt = (altura: number) =>
+    `font-family:${FONTE_DISPLAY};font-size:20px;line-height:${altura}px;font-weight:700;color:${C.ink}`;
+  const imagem = (url: string, largura: number, altura: number, alt: string) =>
+    `<img src="${esc(url)}" width="${largura}" height="${altura}" alt="${esc(alt)}" style="display:block;border:0;outline:none;text-decoration:none;${estiloAlt(altura)}">`;
+  // A logo do cliente vai sobre branco, o fundo para o qual ela é cadastrada; o lockup do produto é opaco, em parchment.
+  const fundoTopo = marca ? C.paper : C.parchment;
+  const topo = !marca
+    ? imagem(LOGO_URL, LOGO_LARGURA, LOGO_ALTURA, NOME_PRODUTO)
+    : marca.logo
+      ? imagem(marca.logo.url, marca.logo.largura, marca.logo.altura, marca.nome)
+      : `<p style="margin:0;${estiloAlt(28)}">${esc(marca.nome)}</p>`;
 
   const selo = status
     ? (() => {
@@ -167,7 +185,7 @@ export function renderEmailShell(p: EmailShellProps): EmailRenderizado {
   // O endereço repetido em texto serve a quem não consegue usar o botão e deixa o destino do link à vista.
   // Bulletproof: cor de fundo no <td bgcolor> e o preenchimento no <a> (o Outlook de mesa respeita os dois).
   const botao = cta
-    ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 14px"><tr><td align="center" bgcolor="${C.ink}" style="border-radius:29px;background-color:${C.ink}"><a href="${esc(cta.href)}" style="display:inline-block;padding:14px 28px;font-family:${FONTE_CORPO};font-size:15px;font-weight:600;line-height:1.2;color:${C.parchment};text-decoration:none;border-radius:29px">${esc(cta.label)}</a></td></tr></table>
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 14px"><tr><td align="center" bgcolor="${corBotao}" style="border-radius:29px;background-color:${corBotao}"><a href="${esc(cta.href)}" style="display:inline-block;padding:14px 28px;font-family:${FONTE_CORPO};font-size:15px;font-weight:600;line-height:1.2;color:${C.parchment};text-decoration:none;border-radius:29px">${esc(cta.label)}</a></td></tr></table>
             <p style="margin:0 0 16px;font-family:${FONTE_CORPO};font-size:12px;line-height:1.5;color:${C.lichen}">Se o botão não abrir, copie este endereço no navegador:<br/><span style="font-family:${FONTE_MONO};word-break:break-all">${esc(cta.href)}</span></p>`
     : "";
 
@@ -190,8 +208,8 @@ export function renderEmailShell(p: EmailShellProps): EmailRenderizado {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.parchment}" style="width:100%;background-color:${C.parchment}">
 <tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.paper}" style="width:100%;max-width:600px;background-color:${C.paper};border:1px solid ${C.hairline};border-radius:14px">
-<tr><td bgcolor="${C.parchment}" style="padding:20px 28px;background-color:${C.parchment};border-bottom:2px solid ${C.ink};border-radius:14px 14px 0 0">
-<img src="${LOGO_URL}" width="${LOGO_LARGURA}" height="${LOGO_ALTURA}" alt="${esc(NOME_PRODUTO)}" style="display:block;border:0;outline:none;text-decoration:none;font-family:${FONTE_DISPLAY};font-size:20px;line-height:${LOGO_ALTURA}px;font-weight:700;color:${C.ink}">
+<tr><td bgcolor="${fundoTopo}" style="padding:20px 28px;background-color:${fundoTopo};border-bottom:2px solid ${C.ink};border-radius:14px 14px 0 0">
+${topo}
 </td></tr>
 <tr><td style="padding:28px 28px 12px">
 ${selo}<h1 style="margin:0 0 16px;font-family:${FONTE_DISPLAY};font-size:22px;line-height:1.3;font-weight:500;color:${C.ink}">${esc(titulo)}</h1>
@@ -209,7 +227,7 @@ ${cliente ? `<p style="${P_RODAPE}">Cliente: ${esc(cliente)}</p>\n` : ""}<p styl
 </body>
 </html>`;
 
-  const linhas: string[] = [NOME_PRODUTO, "", titulo, ""];
+  const linhas: string[] = [marca?.nome ?? NOME_PRODUTO, "", titulo, ""];
   if (status) linhas.push(`Situação: ${status.texto}`, "");
   if (nome) linhas.push(`Olá, ${nome}.`, "");
   for (const t of paragrafos) linhas.push(semMarcas(t), "");
