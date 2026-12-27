@@ -1,0 +1,72 @@
+# Vigia das rotinas do aplicativo: pergunta uma vez por dia a /api/rotinas se o aviso de prazo da NC está rodando e,
+# se não está, abre UMA ocorrência com título fixo. Volta ao normal: a ocorrência fecha sozinha.
+#
+# Estado de fábrica: DESLIGADO. Liga com a variável (não é segredo) VIGIA_URL em Settings, Secrets and variables, Actions,
+# Variables, com o endereço da instalação, sem barra no fim. Ex.: https://app.empresa.com.br
+# A rota devolve só "ok", "parada" ou "com_falha": o registro desta execução é público e não traz dado nenhum.
+name: Vigia das rotinas
+
+on:
+  schedule:
+    # 13:41 UTC = 10:41 em Brasília: depois da hora em que os avisos do dia saem (7 h).
+    - cron: "41 13 * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+concurrency:
+  group: vigia-rotinas
+  cancel-in-progress: false
+
+jobs:
+  vigiar:
+    name: Conferir as rotinas
+    if: ${{ vars.VIGIA_URL != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VIGIA_URL: ${{ vars.VIGIA_URL }}
+      TITULO: "Rotina do aplicativo parada"
+      LINK: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Perguntar à instalação e abrir, atualizar ou fechar a ocorrência
+        run: |
+          set -uo pipefail
+          SITUACAO="sem resposta"
+          # Três tentativas: a instalação pode estar reiniciando por causa de uma publicação.
+          for i in 1 2 3; do
+            CORPO=$(curl -s -m 30 "$VIGIA_URL/api/rotinas" || true)
+            LIDA=$(jq -r '.aviso_prazo_nc // empty' <<<"$CORPO" 2>/dev/null || true)
+            case "$LIDA" in
+              ok | parada | com_falha) SITUACAO="$LIDA" ;;
+            esac
+            [ "$SITUACAO" = "ok" ] && break
+            [ "$i" = 3 ] || sleep 90
+          done
+          echo "Aviso de prazo da não conformidade: $SITUACAO"
+          set -e
+          ABERTA=$(gh issue list --state open --limit 100 --json number,title --jq "[.[] | select(.title == env.TITULO)] | first | .number // empty")
+          if [ "$SITUACAO" = "ok" ]; then
+            if [ -n "$ABERTA" ]; then
+              gh issue comment "$ABERTA" --body "A rotina voltou ao normal. Execução: $LINK"
+              gh issue close "$ABERTA"
+            fi
+            exit 0
+          fi
+          TEXTO="Aviso de prazo da não conformidade: **$SITUACAO**. Execução: $LINK
+
+          - parada: a rotina não completa uma volta há mais de 3 horas. Veja o registro do aplicativo.
+          - com_falha: há aviso que o serviço de e-mail não aceitou. Confira a configuração do e-mail.
+          - sem resposta: a instalação não respondeu. Confira se ela está no ar.
+
+          Os avisos que não saíram ainda são enviados se a rotina voltar em até 3 dias depois do prazo."
+          TEXTO=$(printf '%s\n' "$TEXTO" | sed 's/^          //')
+          if [ -n "$ABERTA" ]; then
+            gh issue comment "$ABERTA" --body "$TEXTO"
+          else
+            gh issue create --title "$TITULO" --body "$TEXTO"
+          fi
+          exit 1

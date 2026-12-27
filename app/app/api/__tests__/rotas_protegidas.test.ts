@@ -12,6 +12,7 @@ const RAIZ_API = path.resolve(__dirname, "..");
 /** Rotas públicas de propósito. Cada entrada precisa de justificativa. */
 const PUBLICAS: Record<string, string> = {
   "health/route.ts": "sonda de saúde do Render, sem dado de negócio",
+  "rotinas/route.ts": "situação das rotinas para um vigia de fora; devolve só ok, parada ou com_falha, sem contagem nem identificador",
   "versao/route.ts": "número de build do servidor (carimbo de data/hora do build); a tela aberta compara com o dela, inclusive na tela de login",
   "arquivos/publico/[...path]/route.ts": "logo do cliente no laudo/cabeçalho; só imagem raster do prefixo tenant-logos",
 };

@@ -6,6 +6,10 @@ Quem atualiza uma instalação deve ler esta página antes ([`docs/atualizacao.m
 
 ## [Não lançado]
 
+### Adicionado
+
+- **E-mail no vencimento da não conformidade** (migration `0238`; sem dependência nova). No dia em que o prazo vence, o responsável recebe um e-mail; sem responsável, recebem os gestores da concessão. Não conformidade vencida há mais de 3 dias não gera aviso. A rota `/api/rotinas` diz se a rotina parou. Quem usa o GitHub pode ligar o vigia diário com a variável de repositório `VIGIA_URL`.
+
 ### Alterado
 
 - **Pista e faixa por extenso na ficha** (só código; sem migration). O laudo em PDF, a planilha, a tela da ficha e a lista de trechos da ficha nova mostravam o código gravado (`faixa_1`, `principal`). Agora mostram o nome (Faixa 1, Pista principal). O dado gravado não muda.

@@ -4,7 +4,7 @@ import { sendSystemEmail } from "./enviar";
 import { marcaDoDestinatario } from "./marca";
 import { APP_URL } from "@/lib/app-url";
 import { NOME_PRODUTO } from "@/lib/brand";
-import { formatCnpj } from "@/lib/domain/format";
+import { formatCnpj, formatDate } from "@/lib/domain/format";
 import { LIMITE_TIPO_LABEL, isLimiteTipo } from "@/lib/limite_aceite/schema";
 import { CONVITE_TTL_HORAS, RECUPERACAO_TTL_HORAS } from "@/lib/neon/usuarios";
 
@@ -28,6 +28,7 @@ import { CONVITE_TTL_HORAS, RECUPERACAO_TTL_HORAS } from "@/lib/neon/usuarios";
  *   | pedido de cancelamento  | `notificarPedidoCancelamentoNc` | `lib/tarefa/nc/queries.ts`                  |
  *   | decisão do cancelamento | `notificarDecisaoCancelamentoNc`| `lib/tarefa/nc/queries.ts`                  |
  *   | responsável da NC       | `notificarResponsavelNc`     | `lib/tarefa/nc/queries.ts`                     |
+ *   | prazo da NC vencido     | `notificarPrazoNc`           | `lib/tarefa/nc/aviso_prazo.ts` (rotina)        |
  *   | nome/CNPJ da empresa    | `notificarCadastroEmpresaAlterado` | `lib/admin/tenant/gravar.ts`           |
  *   | fim do recálculo        | `notificarRecalculoConcluido`| `lib/ficha/recalculo_job.ts`                   |
  *   | pendência de conferência| (em `lib/carga/avisos.ts`)   | saída de carga offline                         |
@@ -349,6 +350,51 @@ export async function notificarResponsavelNc(input: {
       dados: [{ rotulo: "Número", valor: input.numero }],
       cta: { label: "Abrir não conformidade", href: linkNc(input.tarefaId) },
       motivo: "Você recebeu este aviso porque passou a ser o responsável por esta não conformidade.",
+    }),
+  });
+}
+
+/** 0238: avisa no dia em que o prazo da NC vence. `true` só se o provedor aceitou: a rotina confirma o envio com isso. */
+export async function notificarPrazoNc(input: {
+  email: string;
+  nome: string;
+  numero: string;
+  titulo: string;
+  /** ISO, só a data. */
+  prazo: string;
+  /** Falso quando o aviso sai com atraso (a rotina ficou parada). */
+  venceHoje: boolean;
+  /** Falso quando a NC não tem responsável e quem recebe é o gestor. */
+  responsavel: boolean;
+  tarefaId: string;
+}): Promise<boolean> {
+  const quando = input.venceHoje ? "vence hoje" : `venceu em ${formatDate(input.prazo)}`;
+  return sendSystemEmail({
+    to: input.email,
+    subject: assuntoEmail(`${input.numero} — O prazo ${quando}`),
+    ...renderEmailShell({
+      marca: await marcaDoDestinatario(input.email),
+      preheader: `${input.numero}: ${input.titulo}. O prazo ${quando}.`,
+      titulo: `${input.numero} — ${input.titulo}`,
+      nome: input.nome,
+      status: { tom: "atencao", texto: input.venceHoje ? "Prazo vence hoje" : "Prazo vencido" },
+      paragrafos: input.responsavel
+        ? [
+            `O prazo desta não conformidade ${quando}, e ela continua aberta.`,
+            "Abra a não conformidade e registre o que falta para encerrar.",
+          ]
+        : [
+            `O prazo desta não conformidade ${quando}. Ela continua aberta e sem responsável que receba avisos.`,
+            "Abra a não conformidade e escolha um responsável.",
+          ],
+      dados: [
+        { rotulo: "Número", valor: input.numero },
+        { rotulo: "Prazo", valor: formatDate(input.prazo) ?? input.prazo },
+      ],
+      cta: { label: "Abrir não conformidade", href: linkNc(input.tarefaId) },
+      motivo: input.responsavel
+        ? "Você recebeu este aviso porque é o responsável por esta não conformidade."
+        : "Você recebeu este aviso porque acompanha as não conformidades desta obra como gestor ou administrador.",
     }),
   });
 }

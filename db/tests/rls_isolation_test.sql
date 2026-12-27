@@ -32436,6 +32436,144 @@ select pg_temp.tp_res('C1495_empresa_auditoria_so_o_admin_do_cliente_le',
   format('admin_cliente=%s cliente_b=%s gestor=%s criou=%s (esperado 3, 0, 0, 1)', :v_adm, :v_b, :v_gestor, (select criou from c1495)));
 
 -- ----------------------------------------------------------------------------
+-- 0238 — e-mail no vencimento do prazo da NC (C1496–C1501). Datas em 2031 e `p_agora` fixo: nenhuma outra NC da suíte entra.
+-- Pessoas próprias (238x) no projeto da obra a100 do cliente A: 2381 e 2382 comuns, 2383 conta cancelada, 2384 endereço .invalid.
+-- ----------------------------------------------------------------------------
+reset role;
+select set_config('request.jwt.claims', '', true);
+insert into public.app_user (id, tenant_id, nome, email, cancelada_em) values
+  ('00000000-0000-0000-0000-0000000a2381', '00000000-0000-0000-0000-0000000000a1', 'Resp Um', 'r1@exemplo.test', null),
+  ('00000000-0000-0000-0000-0000000a2382', '00000000-0000-0000-0000-0000000000a1', 'Resp Dois', 'r2@exemplo.test', null),
+  ('00000000-0000-0000-0000-0000000a2383', '00000000-0000-0000-0000-0000000000a1', 'Resp Cancelado', 'r3@exemplo.test', now()),
+  ('00000000-0000-0000-0000-0000000a2384', '00000000-0000-0000-0000-0000000000a1', 'Resp Teste', 'r4@exemplo.invalid', null);
+create function pg_temp.nc238(p_n int, p_prazo date, p_resp uuid[]) returns uuid language plpgsql as $f$
+declare v uuid := ('00000000-0000-0000-0000-000a238000' || lpad(p_n::text, 2, '0'))::uuid;
+begin
+  insert into public.tarefa (id, tenant_id, obra_id, titulo, prioridade, origem_tipo, data_fim_planejada)
+  values (v, '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'NC 238 ' || p_n, 'alta', 'nc', p_prazo);
+  update public.tarefa set data_fim_planejada = p_prazo where id = v;
+  insert into public.tarefa_atribuicao (tarefa_id, user_id, tenant_id, papel)
+  select v, r, '00000000-0000-0000-0000-0000000000a1', 'responsavel' from unnest(p_resp) r;
+  return v;
+end $f$;
+-- Quem a volta das `p_quando` avisaria, como "NC:fim do id da pessoa:responsável:vence hoje".
+create function pg_temp.nc238_volta(p_quando timestamptz) returns text language sql as $f$
+  select coalesce(string_agg(right(tarefa_id::text, 2) || ':' || right(user_id::text, 4) || ':' || responsavel || ':' || vence_hoje, ' ' order by tarefa_id, user_id), '')
+    from public.nc_avisos_prazo_reservar(p_quando) $f$;
+
+-- C1496 — avisa a partir das 7 h do dia do prazo, uma vez só; sem confirmação volta depois de 50 minutos; confirmado, nunca mais.
+do $$
+declare v uuid; antes text; as7 text; logo text; hora text; fim text;
+begin
+  v := pg_temp.nc238(1, '2031-03-10', array['00000000-0000-0000-0000-0000000a2381']::uuid[]);
+  antes := pg_temp.nc238_volta('2031-03-10 06:59-03');
+  as7 := pg_temp.nc238_volta('2031-03-10 07:00-03');
+  logo := pg_temp.nc238_volta('2031-03-10 07:05-03');
+  hora := pg_temp.nc238_volta('2031-03-10 08:00-03');
+  perform public.nc_aviso_prazo_confirmar(v, '00000000-0000-0000-0000-0000000a2381', '2031-03-10');
+  fim := pg_temp.nc238_volta('2031-03-10 10:00-03');
+  perform pg_temp.tp_res('C1496_nc_prazo_avisa_no_dia_uma_vez',
+    antes = '' and as7 = '01:2381:true:true' and logo = '' and hora = as7 and fim = '',
+    format('6h59=%s 7h=%s 7h05=%s 8h=%s confirmado=%s', antes, as7, logo, hora, fim));
+exception when others then perform pg_temp.tp_res('C1496_nc_prazo_avisa_no_dia_uma_vez', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1497 — véspera não avisa; até 3 dias depois ainda avisa (rotina parada), sem dizer que vence hoje; com 4 dias, não.
+do $$
+declare v text; d3 text; d4 text;
+begin
+  perform pg_temp.nc238(2, '2031-04-10', array['00000000-0000-0000-0000-0000000a2381']::uuid[]);
+  perform pg_temp.nc238(3, '2031-04-09', array['00000000-0000-0000-0000-0000000a2381']::uuid[]);
+  v := pg_temp.nc238_volta('2031-04-08 23:00-03');
+  d4 := pg_temp.nc238_volta('2031-04-13 12:00-03');
+  perform pg_temp.tp_res('C1497_nc_prazo_janela_de_tres_dias', v = '' and d4 = '02:2381:true:false', format('véspera=%s dia 13=%s (esperado vazio e só a NC 02)', v, d4));
+exception when others then perform pg_temp.tp_res('C1497_nc_prazo_janela_de_tres_dias', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1498 — prazo mudado avisa de novo no dia novo e não no antigo; NC cancelada, encerrada ou excluída não avisa.
+do $$
+declare v uuid; c uuid; e uuid; x uuid; d1 text; velho text; novo text;
+begin
+  v := pg_temp.nc238(4, '2031-05-10', array['00000000-0000-0000-0000-0000000a2381']::uuid[]);
+  c := pg_temp.nc238(5, '2031-05-10', array['00000000-0000-0000-0000-0000000a2381']::uuid[]);
+  e := pg_temp.nc238(6, '2031-05-10', array['00000000-0000-0000-0000-0000000a2381']::uuid[]);
+  x := pg_temp.nc238(7, '2031-05-10', array['00000000-0000-0000-0000-0000000a2381']::uuid[]);
+  perform pg_temp.nc229_encerrar(e);
+  update public.tarefa set excluido_em = now() where id in (c, x);
+  d1 := pg_temp.nc238_volta('2031-05-10 09:00-03');
+  perform public.nc_aviso_prazo_confirmar(v, '00000000-0000-0000-0000-0000000a2381', '2031-05-10');
+  update public.tarefa set data_fim_planejada = '2031-05-20' where id = v;
+  velho := pg_temp.nc238_volta('2031-05-11 09:00-03');
+  novo := pg_temp.nc238_volta('2031-05-20 09:00-03');
+  perform pg_temp.tp_res('C1498_nc_prazo_mudado_e_nc_terminada', d1 = '04:2381:true:true' and velho = '' and novo = '04:2381:true:true',
+    format('dia=%s prazo antigo=%s prazo novo=%s', d1, velho, novo));
+exception when others then perform pg_temp.tp_res('C1498_nc_prazo_mudado_e_nc_terminada', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1499 — todos os responsáveis ativos recebem; removido, conta cancelada, endereço .invalid e apoio não; sem responsável que
+-- possa receber, vão os gestores da concessão, todos do cliente da NC.
+do $$
+declare a uuid; b uuid; r text; g_total int; g_certos int; g_esperados int;
+begin
+  a := pg_temp.nc238(8, '2031-06-10', array['00000000-0000-0000-0000-0000000a2381', '00000000-0000-0000-0000-0000000a2382', '00000000-0000-0000-0000-0000000a2383']::uuid[]);
+  r := pg_temp.nc238_volta('2031-06-10 09:00-03');
+  b := pg_temp.nc238(9, '2031-07-10', array['00000000-0000-0000-0000-0000000a2381', '00000000-0000-0000-0000-0000000a2383', '00000000-0000-0000-0000-0000000a2384']::uuid[]);
+  update public.tarefa_atribuicao set removido_em = now() where tarefa_id = b and user_id = '00000000-0000-0000-0000-0000000a2381';
+  insert into public.tarefa_atribuicao (tarefa_id, user_id, tenant_id, papel) values (b, '00000000-0000-0000-0000-0000000a2382', '00000000-0000-0000-0000-0000000000a1', 'apoio');
+  select count(distinct u.id) into g_esperados
+    from public.projeto_membership m join public.app_user u on u.id = m.user_id and u.cancelada_em is null and u.tenant_id = '00000000-0000-0000-0000-0000000000a1'
+   where m.projeto_id = (select projeto_id from public.obra where id = '00000000-0000-0000-0000-00000000a100') and m.role::text in ('gestor', 'admin', 'owner')
+     and coalesce(u.email, '') <> '' and u.email not like '%.invalid';
+  select count(*), count(*) filter (where not s.responsavel and m.role::text in ('gestor', 'admin', 'owner') and u.tenant_id = '00000000-0000-0000-0000-0000000000a1')
+    into g_total, g_certos
+    from public.nc_avisos_prazo_reservar('2031-07-10 09:00-03') s join public.app_user u on u.id = s.user_id
+    left join public.projeto_membership m on m.user_id = s.user_id and m.projeto_id = (select projeto_id from public.obra where id = '00000000-0000-0000-0000-00000000a100');
+  perform pg_temp.tp_res('C1499_nc_prazo_quem_recebe',
+    r = '08:2381:true:true 08:2382:true:true' and g_esperados > 0 and g_total = g_esperados and g_certos = g_total,
+    format('responsáveis=%s | gestores=%s certos=%s esperados=%s', r, g_total, g_certos, g_esperados));
+exception when others then perform pg_temp.tp_res('C1499_nc_prazo_quem_recebe', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1500 — fechado à API: authenticated e anon não leem a tabela nem executam nenhuma das quatro funções.
+do $$
+declare neg int := 0; papel text; q text;
+begin
+  foreach papel in array array['authenticated', 'anon'] loop
+    foreach q in array array['select count(*) from public.nc_aviso_prazo', 'select count(*) from public.nc_avisos_prazo_reservar()',
+      'select public.nc_aviso_prazo_confirmar(gen_random_uuid(), gen_random_uuid(), current_date)', 'select public.nc_aviso_prazo_concluir(0, 0)', 'select public.rotinas_situacao()'] loop
+      execute format('set local role %I', papel);
+      begin execute q; exception when insufficient_privilege then neg := neg + 1; end;
+      reset role;
+    end loop;
+  end loop;
+  perform pg_temp.tp_res('C1500_nc_prazo_fechado_a_api', neg = 10, format('negadas=%s (esperado 10)', neg));
+exception when others then reset role; perform pg_temp.tp_res('C1500_nc_prazo_fechado_a_api', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1501 — situação para o alarme: sem volta completa nas últimas 3 h é parada; aviso sem sair há mais de 3 h é falha; NC que
+-- terminou deixa de contar.
+do $$
+declare nunca text; ok text; falha text; terminou text; velha text; v uuid;
+begin
+  delete from public.limpeza_controle where nome = 'nc_aviso_prazo';
+  delete from public.nc_aviso_prazo;
+  nunca := public.rotinas_situacao()->>'aviso_prazo_nc';
+  perform public.nc_aviso_prazo_concluir(0, 0);
+  ok := public.rotinas_situacao()->>'aviso_prazo_nc';
+  v := pg_temp.nc238(10, '2031-08-10', array['00000000-0000-0000-0000-0000000a2381']::uuid[]);
+  insert into public.nc_aviso_prazo (tarefa_id, user_id, prazo, criado_em) values (v, '00000000-0000-0000-0000-0000000a2381', '2031-08-10', now() - interval '4 hours');
+  falha := public.rotinas_situacao()->>'aviso_prazo_nc';
+  perform pg_temp.nc229_encerrar(v);
+  terminou := public.rotinas_situacao()->>'aviso_prazo_nc';
+  update public.limpeza_controle set ultima_em = now() - interval '4 hours' where nome = 'nc_aviso_prazo';
+  velha := public.rotinas_situacao()->>'aviso_prazo_nc';
+  perform pg_temp.tp_res('C1501_nc_prazo_situacao_para_o_alarme',
+    nunca = 'parada' and ok = 'ok' and falha = 'com_falha' and terminou = 'ok' and velha = 'parada',
+    format('nunca rodou=%s rodou=%s pendente=%s encerrada=%s há 4 h=%s', nunca, ok, falha, terminou, velha));
+exception when others then perform pg_temp.tp_res('C1501_nc_prazo_situacao_para_o_alarme', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------
 \echo 'Resultados do teste de isolamento RLS:'

@@ -38,6 +38,7 @@ Cada foto de campo ocupa espaço no volume `arquivos`. O projeto não mediu o ta
 | Par de chaves `age` para cifrar as cópias; guarda da chave privada | TI do cliente | A chave privada abre uma cópia (teste de restauração, [`backup.md`](backup.md), seção 5) |
 | Janela de atualização e quem executa | TI do cliente e quem opera | Combinado por escrito |
 | Monitoramento mínimo de `/api/health` | TI do cliente | O alarme dispara com o aplicativo parado |
+| Monitoramento diário de `/api/rotinas` | TI do cliente | O alarme dispara quando a resposta não é 200 (aviso de prazo parado ou e-mail recusado) |
 | Operador dos dados (LGPD) e seus dados nos Termos | Quem opera o sistema | `/termos` mostra o operador, não "Operador não configurado" |
 
 ## Detalhes
