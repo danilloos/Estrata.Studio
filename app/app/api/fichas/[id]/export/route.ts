@@ -231,11 +231,11 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
         { status: 501, headers: { "Cache-Control": "no-store" } }
       );
     }
-    // Nome + logo do cliente no cabeçalho do laudo (T-100) — RLS já limita
+    // Nome, logo e cor do cliente no cabeçalho do laudo (T-100) — RLS já limita
     // `tenant` ao tenant efetivo do caller, então `maybeSingle()` devolve o certo.
     const { data: tenant } = await supabase
       .from("tenant")
-      .select("nome, logo_url")
+      .select("nome, logo_url, cor_acento")
       .maybeSingle();
     // FE04: o laudo mostra o código da FE02 de referência, nunca o UUID (DECISÃO-58).
     // Mesmas regras de validade da grade: FE02 inválida não imprime referência.
@@ -247,11 +247,12 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
       (tenant?.logo_url as string | null) ?? null,
       fe02Ref.invalida ? undefined : fe02Ref.codigo,
     ] as const;
+    const corAcento = (tenant?.cor_acento as string | null | undefined) ?? null;
     // Ficha validada sai como sempre: sem marca e sem registro.
     let buf: Buffer;
     if (fichaPrecisaDeMarca(ficha.status)) {
       const nome = await nomeDoUsuario(user.id);
-      buf = await renderPdf(...argsPdf, montarMarcaNaoValidado(ficha.status as FichaStatus, nome, new Date()));
+      buf = await renderPdf(...argsPdf, montarMarcaNaoValidado(ficha.status as FichaStatus, nome, new Date()), corAcento);
       // Gerar, registrar, entregar: se o registro falha, o arquivo não sai.
       let registrado = false;
       try {
@@ -266,7 +267,7 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
         );
       }
     } else {
-      buf = await renderPdf(...argsPdf);
+      buf = await renderPdf(...argsPdf, undefined, corAcento);
     }
     return new Response(new Uint8Array(buf), {
       status: 200,

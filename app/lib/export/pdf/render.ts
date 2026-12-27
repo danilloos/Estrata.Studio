@@ -83,7 +83,8 @@ export async function renderPdf(
   tenantNome?: string,
   tenantLogoUrl?: string | null,
   fe02RefCodigo?: string,
-  marca?: MarcaNaoValidado
+  marca?: MarcaNaoValidado,
+  corAcento?: string | null
 ): Promise<Buffer> {
   const logoDataUri = await resolveLogoDataUri(tenantLogoUrl);
   // `renderToBuffer` espera `ReactElement<DocumentProps>` (o elemento `<Document>`
@@ -97,6 +98,7 @@ export async function renderPdf(
     tenantLogoUrl: logoDataUri,
     fe02RefCodigo,
     marca,
+    corAcento,
   }) as unknown as React.ReactElement<DocumentProps>;
   const buffer = await renderToBuffer(element);
   return Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer);
