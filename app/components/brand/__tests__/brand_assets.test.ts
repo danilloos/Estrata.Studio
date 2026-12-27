@@ -38,6 +38,7 @@ describe("ícones e lockup gerados", () => {
   // Ordem do dono (2026-12-27): aplicação de marca é sempre PNG de fundo transparente. O apple-touch e o maskable
   // ficam de fora: são o quadrado azul inteiro, e o celular pinta de preto o que for transparente.
   it.each([
+    "public/brand/grafismo-email.png",
     "public/brand/pavicycle-studio-lockup.png",
     "public/brand/icons/favicon-32.png",
     "public/brand/icons/icon-192.png",

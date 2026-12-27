@@ -34,7 +34,7 @@ describe("logomarca no cabeçalho", () => {
   it("usa o lockup por URL absoluta da instalação, com tamanho explícito e alt igual ao nome do produto", () => {
     const { html } = render();
     const imgs = html.match(/<img\b[^>]*>/g) ?? [];
-    expect(imgs).toHaveLength(1);
+    expect(imgs).toHaveLength(2); // logomarca e grafismo do pé
     const img = imgs[0];
     expect(img).toContain(`src="${APP_URL}/brand/pavicycle-studio-lockup.png"`);
     expect(img).toMatch(/\swidth="216"/);
@@ -52,7 +52,7 @@ describe("logomarca no cabeçalho", () => {
   it("não usa SVG, data: nem imagem de rastreio", () => {
     const { html } = render();
     expect(html).not.toMatch(/<svg|data:image|\.svg/i);
-    expect(html.match(/<img\b/g)).toHaveLength(1);
+    expect(html.match(/<img\b/g)).toHaveLength(2);
   });
 
   it("a logomarca transparente fica sobre branco, sem caixa de outra cor", () => {
@@ -183,7 +183,7 @@ describe("HTML seguro para clientes de e-mail", () => {
     expect(html).not.toMatch(/display:\s*(flex|grid)|var\(--|url\(/i);
   });
 
-  it("todo src/href aponta para a própria instalação; só uma imagem; sem http cru fora do endereço da instalação", () => {
+  it("todo src/href aponta para a própria instalação; sem http cru fora do endereço da instalação", () => {
     const { html } = render();
     const alvos = [...html.matchAll(/\b(?:src|href)="([^"]+)"/g)].map((m) => m[1]);
     expect(alvos.length).toBeGreaterThanOrEqual(2);
@@ -264,6 +264,16 @@ describe("rodapé", () => {
     expect(rodape).toContain(ENDOSSO_FABRICANTE);
     expect(text).toContain(ENDOSSO_FABRICANTE);
     expect(text).toContain("Cliente: Cliente Teste");
+  });
+
+  it("fecha com o grafismo da marca: enfeite sem alt, depois de todo o texto, também com a marca do cliente", () => {
+    const marca = { nome: "Cliente Teste", cor: "#123456", logo: null };
+    for (const html of [render().html, render({ marca }).html]) {
+      const ultima = html.match(/<img\b[^>]*>/g)!.at(-1)!;
+      expect(ultima).toContain(`src="${APP_URL}/brand/grafismo-email.png"`);
+      expect(ultima).toContain('alt=""');
+      expect(html.lastIndexOf("</p>")).toBeLessThan(html.indexOf(ultima));
+    }
   });
 
   it("sem cliente, não imprime a linha de cliente", () => {

@@ -29,6 +29,7 @@ exports[`e-mail acesso-bloqueado > retrato do HTML 1`] = `
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
 <p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
 </table>
 </td></tr>
 </table>
@@ -66,6 +67,7 @@ exports[`e-mail acesso-restaurado > retrato do HTML 1`] = `
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
 <p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
 </table>
 </td></tr>
 </table>
@@ -103,6 +105,7 @@ exports[`e-mail atribuicao-tarefa > retrato do HTML 1`] = `
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
 <p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
 </table>
 </td></tr>
 </table>
@@ -140,6 +143,7 @@ exports[`e-mail cadastro-empresa-alterado > retrato do HTML 1`] = `
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
 <p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
 </table>
 </td></tr>
 </table>
@@ -178,6 +182,7 @@ exports[`e-mail convite > retrato do HTML 1`] = `
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
 <p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
 </table>
 </td></tr>
 </table>
@@ -216,6 +221,7 @@ exports[`e-mail convite-sem-projeto > retrato do HTML 1`] = `
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
 <p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
 </table>
 </td></tr>
 </table>
@@ -252,6 +258,7 @@ exports[`e-mail link-senha-gerado > retrato do HTML 1`] = `
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
 <p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
 </table>
 </td></tr>
 </table>
@@ -289,6 +296,7 @@ exports[`e-mail mencao-tarefa > retrato do HTML 1`] = `
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
 <p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
 </table>
 </td></tr>
 </table>
@@ -326,6 +334,7 @@ exports[`e-mail nc-aberta > retrato do HTML 1`] = `
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
 <p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
 </table>
 </td></tr>
 </table>
@@ -363,6 +372,7 @@ exports[`e-mail nc-decisao-cancelamento > retrato do HTML 1`] = `
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
 <p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
 </table>
 </td></tr>
 </table>
@@ -400,6 +410,7 @@ exports[`e-mail nc-pedido-cancelamento > retrato do HTML 1`] = `
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
 <p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
 </table>
 </td></tr>
 </table>
@@ -437,6 +448,7 @@ exports[`e-mail nc-responsavel-transferido > retrato do HTML 1`] = `
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
 <p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
 </table>
 </td></tr>
 </table>
@@ -474,6 +486,7 @@ exports[`e-mail obra-atribuida > retrato do HTML 1`] = `
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
 <p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
 </table>
 </td></tr>
 </table>
@@ -510,6 +523,7 @@ exports[`e-mail perfil-alterado > retrato do HTML 1`] = `
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
 <p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
 </table>
 </td></tr>
 </table>
@@ -547,6 +561,7 @@ exports[`e-mail recalculo-concluido > retrato do HTML 1`] = `
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
 <p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
 </table>
 </td></tr>
 </table>
@@ -584,6 +599,7 @@ exports[`e-mail recalculo-falhou > retrato do HTML 1`] = `
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
 <p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
 </table>
 </td></tr>
 </table>
@@ -621,6 +637,7 @@ exports[`e-mail recuperacao-senha > retrato do HTML 1`] = `
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
 <p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
 </table>
 </td></tr>
 </table>
@@ -658,6 +675,7 @@ exports[`e-mail restauracao-conta > retrato do HTML 1`] = `
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
 <p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
 </table>
 </td></tr>
 </table>
@@ -695,6 +713,7 @@ exports[`e-mail senha-alterada > retrato do HTML 1`] = `
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
 <p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
 </table>
 </td></tr>
 </table>

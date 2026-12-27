@@ -1,6 +1,6 @@
 /**
  * Gera os PNGs de marca do Stratto.studio: favicon, apple-touch, ícones PWA (192, 512, maskable 512), a logomarca do
- * cabeçalho dos e-mails e as quatro amostras de situação que eles usam. Fundo sempre transparente, menos no
+ * cabeçalho dos e-mails, o grafismo do pé deles e as quatro amostras de situação que eles usam. Fundo sempre transparente, menos no
  * apple-touch e no maskable, que são o quadrado azul inteiro (o celular pinta de preto o transparente). O desenho vem de `lib/marca_desenho.ts`, o mesmo das telas; o `sharp` já é dependência do Next.
  *
  * Roda sob demanda, da pasta `app/`:
@@ -11,7 +11,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { CHART_COLORS } from "../lib/theme/chart-colors.ts";
-import { LOGO_DESTAQUE, LOGO_LETRAS, MARCA_AZUL, SIMBOLO_CORES } from "../lib/marca_desenho.ts";
+import { GRAFISMO_TRECHOS, LOGO_DESTAQUE, LOGO_LETRAS, MARCA_AZUL, SIMBOLO_CORES } from "../lib/marca_desenho.ts";
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ICONS = join(APP, "public/brand/icons");
@@ -36,6 +36,12 @@ const emailSvg =
   `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="200"><g transform="translate(5 50)">` +
   `<path fill="none" stroke="#fff" stroke-width="10" stroke-linejoin="round" d="${LOGO_LETRAS}${LOGO_DESTAQUE}"/>` +
   `<path fill="${CHART_COLORS.forestInk}" d="${LOGO_LETRAS}"/><path fill="${MARCA_AZUL}" d="${LOGO_DESTAQUE}"/></g></svg>`;
+
+/** Pé do e-mail: 598 x 56 mostrados, o dobro no arquivo. Neutro, para servir a qualquer cor de cliente; duas vezes o desenho a
+ * meio tamanho, para os trechos se encontrarem numa faixa tão baixa. */
+const grafismoEmailSvg =
+  `<svg xmlns="http://www.w3.org/2000/svg" width="1196" height="112" viewBox="0 0 1600 150"><g fill="${CHART_COLORS.forestInk}" fill-opacity=".09">` +
+  `${[-60, 780].map((x) => `<g transform="translate(${x} -96) scale(.5)">${GRAFISMO_TRECHOS.map((d) => `<path d="${d}"/>`).join("")}</g>`).join("")}</g></svg>`;
 
 /** Amostra de situação das telas (`.amostra` em globals.css), 12 px mostrados, 48 no arquivo. */
 function amostra(cor, { fundo = "", tracejada = false } = {}) {
@@ -67,5 +73,6 @@ await png(icone(192, { raio: 12 }), join(ICONS, "icon-192.png"));
 await png(icone(512, { raio: 12 }), join(ICONS, "icon-512.png"));
 await png(icone(512, { escala: 0.62 }), join(ICONS, "icon-maskable-512.png"));
 await png(emailSvg, join(APP, "public/brand/pavicycle-studio-lockup.png"));
+await png(grafismoEmailSvg, join(APP, "public/brand/grafismo-email.png"));
 for (const [nome, svg] of Object.entries(AMOSTRAS)) await png(svg, join(SITUACAO, `${nome}.png`));
-console.log("ok: 5 ícones, a logomarca do e-mail e 4 amostras de situação");
+console.log("ok: 5 ícones, a logomarca e o grafismo do e-mail e 4 amostras de situação");

@@ -14,7 +14,7 @@ import type { MarcaEmail } from "./marca";
  * Hex literal, não CSS var: clientes de e-mail têm suporte inconsistente a `var()` (mesma restrição de
  * `lib/theme/chart-colors.ts`). Layout em tabela, estilo inline, 600 px no máximo e fluido no celular; sem
  * script, sem CSS externo, sem pixel de rastreio. Imagens por URL absoluta da instalação: a logo do cliente (`marca`)
- * ou, sem cliente, a logomarca do produto, e a amostra da situação. Cliente sem logo em PNG sai com o nome escrito.
+ * ou, sem cliente, a logomarca do produto, a amostra da situação e o grafismo do pé. Cliente sem logo em PNG sai com o nome escrito.
  *
  * Fontes: a pilha começa pela família do design system (Overpass) e cai para fontes do
  * sistema. Não há arquivo de fonte no e-mail: Gmail e Outlook ignoram `@font-face`, e um link externo seria um
@@ -218,6 +218,7 @@ ${selo}${saudacao}${corpo}${tabelaDados}${blocoCitacao}${botao}${aposBotao}
 ${cliente ? `<p style="${P_RODAPE}">Cliente: ${esc(cliente)}</p>\n` : ""}<p style="${P_RODAPE}">${esc(resposta)}</p>
 <p style="margin:0;font-family:${FONTE};font-size:12px;line-height:1.5;color:${C.lichen}">${esc(ENDOSSO_FABRICANTE)}</p>
 </td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="${esc(APP_URL)}/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
 </table>
 </td></tr>
 </table>

@@ -105,7 +105,7 @@ describe("moldura do e-mail com a marca do cliente", () => {
 
   it("logo do cliente no topo e a cor dele no botão; o produto só no rodapé", () => {
     const { html, text } = renderEmailShell({ ...BASE, cta: CTA, marca: { nome: "Cliente Teste", cor: "#0B5D33", logo } });
-    expect(html.match(/<img\b/g)).toHaveLength(1);
+    expect(html.match(/<img\b/g)).toHaveLength(2); // logo do cliente e grafismo do pé
     expect(html).toContain(`<img src="${logo.url}" width="192" height="48" alt="Cliente Teste"`);
     expect(html).toMatch(/bgcolor="#0b5d33"/i);
     expect(html.split("<!--rodape-->")[0]).not.toContain(NOME_PRODUTO);
@@ -124,7 +124,9 @@ describe("moldura do e-mail com a marca do cliente", () => {
 
   it("sem logo, o nome do cliente sai escrito e escapado, sem imagem", () => {
     const { html } = renderEmailShell({ ...BASE, marca: { nome: "Vias <b>Sul</b>", cor: null, logo: null } });
-    expect(html).not.toContain("<img");
+    const imagens = html.match(/<img\b[^>]*>/g) ?? [];
+    expect(imagens).toHaveLength(1);
+    expect(imagens[0]).toContain("/brand/grafismo-email.png"); // só o grafismo do pé; nenhuma logo
     expect(html).toContain("Vias &lt;b&gt;Sul&lt;/b&gt;");
   });
 });

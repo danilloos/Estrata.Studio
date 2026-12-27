@@ -278,7 +278,7 @@ describe.each(CASOS)("e-mail $nome", (caso) => {
   it("sai pela moldura da marca: logo, assinatura, pré-cabeçalho, pt-BR", async () => {
     const { html } = await enviado();
     // Uma logomarca e, quando há situação, a amostra dela; nenhuma outra imagem.
-    expect((html.match(/<img\b[^>]*>/g) ?? []).filter((i) => !i.includes("/brand/situacao/"))).toHaveLength(1);
+    expect((html.match(/<img\b[^>]*>/g) ?? []).filter((i) => !/\/brand\/(situacao\/|grafismo-email)/.test(i))).toHaveLength(1);
     expect(html).toContain(`alt="${NOME_PRODUTO}"`);
     expect(html).toContain("Stratto.studio by vdc.studio");
     expect(html).toContain('lang="pt-BR"');
@@ -398,7 +398,7 @@ describe("conteúdo que cada e-mail precisa ter", () => {
       })
     );
     expect(html).not.toContain("evil.example/p.gif\"");
-    expect(html.match(/<img\b/g)).toHaveLength(1);
+    expect(html.match(/<img\b/g)).toHaveLength(2); // logomarca e grafismo do pé
     expect(html).not.toContain("<script");
   });
 

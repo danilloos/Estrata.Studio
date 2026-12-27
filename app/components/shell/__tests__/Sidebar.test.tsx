@@ -38,6 +38,22 @@ describe("Sidebar", () => {
     window.localStorage.clear();
   });
 
+  describe("grafismo da marca", () => {
+    it("fica no pé da barra, fora do leitor de tela e do toque, atrás do menu e longe da logo do cliente", () => {
+      mockPathname.mockReturnValue("/home");
+      const { container } = render(<Sidebar context={CTX} />);
+      const barra = container.querySelector("[data-sidebar]")!;
+      const desenhos = barra.querySelectorAll("[data-grafismo]");
+      expect(desenhos).toHaveLength(1);
+      expect(desenhos[0]).toHaveAttribute("aria-hidden", "true");
+      expect(desenhos[0]).toHaveClass("pointer-events-none", "absolute", "bottom-0");
+      expect(barra.firstElementChild).toBe(desenhos[0]);
+      for (const seletor of ["[data-cliente-marca]", "nav", "[data-sidebar-pe]"]) {
+        expect(barra.querySelector(seletor), seletor).toHaveClass("relative");
+      }
+    });
+  });
+
   describe("teclado", () => {
     it("cada item é uma parada de Tab só (o link); o wrapper do toque não entra no Tab", () => {
       mockPathname.mockReturnValue("/home");

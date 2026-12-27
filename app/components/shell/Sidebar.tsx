@@ -15,6 +15,7 @@ import { NAV_ICON_BY_HREF } from "@/components/icons/nav";
 import { BrandLockup } from "@/components/brand/BrandMark";
 import { Logo } from "@/components/obras/MarcaCliente";
 import { NOME_PRODUTO } from "@/lib/brand";
+import { GRAFISMO_TESTEMUNHO } from "@/lib/marca_desenho";
 import { getBuildNumber } from "@/lib/build-info";
 import { seloPendentes } from "@/lib/descarga/status";
 import { routeProgressStart, useRouteProgress } from "@/lib/hooks/useRouteProgress";
@@ -249,16 +250,29 @@ export function Sidebar({
         "lg:sticky lg:top-0 lg:z-auto lg:translate-x-0"
       )}
     >
+      {/* Grafismo da marca: branco a 4%, para o texto do menu manter o contraste onde o desenho passa por baixo. */}
+      <svg
+        data-grafismo
+        aria-hidden="true"
+        viewBox="480 60 760 1005"
+        preserveAspectRatio="xMidYMin slice"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[325px] w-full fill-white"
+      >
+        {GRAFISMO_TESTEMUNHO.map((d) => (
+          <path key={d} d={d} fillOpacity={0.04} />
+        ))}
+      </svg>
+
       {/* Placa branca só para quem tem apenas a logo padrão: a letra escura dela some sobre o asfalto. */}
       <div
         data-cliente-marca
-        className={clsx("flex min-h-[92px] flex-none items-center justify-center px-5 py-4", placa ? "bg-paper" : "border-b border-white/10")}
+        className={clsx("relative flex min-h-[92px] flex-none items-center justify-center px-5 py-4", placa ? "bg-paper" : "border-b border-white/10")}
       >
         <Logo url={cliente?.logoBrancaUrl || cliente?.logoUrl || null} nome={cliente?.nome ?? NOME_PRODUTO} tamanho="barra" inverso={!placa} />
       </div>
 
       {/* Nav — T-82: agrupada em 4 seções colapsáveis */}
-      <nav className="flex-1 overflow-y-auto px-2.5 py-3">
+      <nav className="relative flex-1 overflow-y-auto px-2.5 py-3">
         <div className="flex flex-col gap-1">
           {groups.map((group) => {
             const isOpen = openGroups.includes(group.key);
@@ -373,7 +387,7 @@ export function Sidebar({
       </nav>
 
       {/* A assinatura fica sempre à vista e pulsa durante qualquer navegação em curso. */}
-      <div data-sidebar-pe className="flex flex-none flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-white/10 px-[18px] py-3 text-menu-apoio">
+      <div data-sidebar-pe className="relative flex flex-none flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-white/10 px-[18px] py-3 text-menu-apoio">
         <BrandLockup size={13} variant="reverse" animated={loading} />
         <p data-build-number className="font-mono text-[12px] whitespace-nowrap">
           Build {getBuildNumber()}
