@@ -1,6 +1,8 @@
 "use client";
 
+import { MenuIcon } from "@/components/icons/acao";
 import { useState } from "react";
+import { RodapeEstrata } from "@/components/brand/RodapeEstrata";
 import { Sidebar, type SidebarContext } from "./Sidebar";
 
 /**
@@ -32,12 +34,13 @@ export function AdminShell({
             aria-label="Abrir menu de navegação"
             aria-expanded={aberto}
             onClick={() => setAberto(true)}
-            className="min-h-11 px-3 py-2 rounded-sm text-app-body text-forest-ink hover:bg-parchment"
+            className="inline-flex min-h-11 items-center gap-2 px-3 py-2 rounded-sm text-app-body text-forest-ink hover:bg-parchment"
           >
-            <span aria-hidden>☰</span> Menu
+            <MenuIcon width={20} height={20} /> Menu
           </button>
         </div>
         <main className="flex-1 min-w-0 p-4 md:p-6 lg:p-8">{children}</main>
+        <RodapeEstrata className="lg:hidden" />
       </div>
     </div>
   );

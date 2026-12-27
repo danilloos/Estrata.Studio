@@ -26,7 +26,7 @@ export function CabecalhoObras({ titulo, marca, concessaoId, userEmail, userId, 
   return (
     <header className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-data bg-paper px-4 py-2">
       <div data-testid="cabecalho-titulo" className="order-2 mr-auto flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 sm:order-1">
-        <h1 className="font-display text-[18px] font-bold text-forest-ink">{titulo}</h1>
+        <h1 className="font-display text-app-h2 text-forest-ink">{titulo}</h1>
         {children}
       </div>
       <div data-testid="cabecalho-marca" className="order-1 flex w-full min-w-0 items-center justify-end gap-3 sm:order-2 sm:w-auto">

@@ -31,7 +31,7 @@ export function PendenciasImplantacao({ concessoes }: { concessoes: PendenciasCo
         <div className="mt-3">
           <p className="text-app-body text-lichen">Nenhuma concessão cadastrada.</p>
           <Link href="/admin/implantacao" className={LINK_CLS}>
-            Começar a implantação →
+            Começar a implantação
           </Link>
         </div>
       ) : (
@@ -54,7 +54,7 @@ function BlocoConcessao({ concessao }: { concessao: PendenciasConcessao }) {
         <p className="mt-1 text-app-body text-status-warn-text">
           Não foi possível verificar esta concessão agora.{" "}
           <Link href={`/admin/implantacao?concessao=${id}`} className={LINK_CLS}>
-            Abrir implantação →
+            Abrir implantação
           </Link>
         </p>
       ) : concessao.pendencias.length === 0 ? (
@@ -66,7 +66,7 @@ function BlocoConcessao({ concessao }: { concessao: PendenciasConcessao }) {
               <p className="text-app-body text-status-warn-text">{descreverPendencia(p)}</p>
               <ListaDeNomes pendencia={p} />
               <Link href={`/admin/implantacao?concessao=${id}&etapa=${p.etapa}`} className={LINK_CLS}>
-                Resolver →
+                Resolver
               </Link>
             </li>
           ))}

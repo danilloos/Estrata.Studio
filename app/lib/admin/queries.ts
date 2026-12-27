@@ -64,7 +64,7 @@ export async function getAdminContext(): Promise<AdminContext | null> {
     getPlatformContexto(),
     supabase.rpc("is_tenant_admin"),
     // RLS restringe a linha ao tenant corrente (o impersonado, se houver).
-    supabase.from("tenant").select("id, nome, slug").maybeSingle(),
+    supabase.from("tenant").select("id, nome, slug, logo_url, logo_branca_url, cor_acento").maybeSingle(),
   ]);
 
   const isPlatformAdmin = Boolean(pc?.isPlatformAdmin);
@@ -78,6 +78,9 @@ export async function getAdminContext(): Promise<AdminContext | null> {
     tenantId: tenantEfetivoId,
     tenantNome: (tenant?.nome as string | undefined) ?? null,
     tenantSlug: (tenant?.slug as string | undefined) ?? null,
+    tenantLogoUrl: (tenant?.logo_url as string | null | undefined) ?? null,
+    tenantLogoBrancaUrl: (tenant?.logo_branca_url as string | null | undefined) ?? null,
+    tenantCor: (tenant?.cor_acento as string | undefined) ?? null,
     isTenantAdmin,
     isPlatformAdmin,
     impersonandoDe,
@@ -119,7 +122,7 @@ export async function listTenants(): Promise<TenantRow[]> {
     await Promise.all([
       admin
         .from("tenant")
-        .select("id, nome, slug, cnpj, status, max_versoes_restauraveis, logo_url, endereco, municipio, uf, cep, politica_qualidade_nome, politica_qualidade_codigo, criado_em")
+        .select("id, nome, slug, cnpj, status, max_versoes_restauraveis, logo_url, logo_branca_url, cor_acento, endereco, municipio, uf, cep, politica_qualidade_nome, politica_qualidade_codigo, criado_em")
         .order("nome"),
       // Conta cancelada não conta (SPECS-Pavicycle.studio.md §Conta-Cancelamento §4).
       admin.from("app_user").select("tenant_id").is("cancelada_em", null),
@@ -152,7 +155,7 @@ export async function getTenantById(id: string): Promise<TenantRow | null> {
   const client: QueryClient = isPlatform ? createAdminClient() : supabase;
   const { data, error } = await client
     .from("tenant")
-    .select("id, nome, slug, cnpj, status, max_versoes_restauraveis, logo_url, endereco, municipio, uf, cep, politica_qualidade_nome, politica_qualidade_codigo, criado_em")
+    .select("id, nome, slug, cnpj, status, max_versoes_restauraveis, logo_url, logo_branca_url, cor_acento, endereco, municipio, uf, cep, politica_qualidade_nome, politica_qualidade_codigo, criado_em")
     .eq("id", id)
     .maybeSingle();
 

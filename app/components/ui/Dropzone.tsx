@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
+import { useId, useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import clsx from "clsx";
 import { ExcluirIcon } from "@/components/icons/acao";
 import { CLASSE_ESPERA, esperaProps, useHidratado } from "@/lib/hooks/useHidratado";
@@ -48,6 +48,7 @@ className,
 onFiles,
 }: DropzoneProps) {
 const pronto = useHidratado();
+const id = useId();
 const inputRef = useRef<HTMLInputElement>(null);
 const [isDragging, setIsDragging] = useState(false);
 const [selected, setSelected] = useState<File[]>([]);
@@ -97,7 +98,7 @@ hint ??
 return (
 <div className={className} data-dropzone>
 <label
-htmlFor="dropzone-input"
+htmlFor={id}
 onDrop={handleDrop}
 onDragOver={handleDragOver}
 onDragLeave={handleDragLeave}
@@ -115,7 +116,7 @@ data-dragging={isDragging ? "true" : "false"}
 {...esperaProps(pronto)}
 >
 <input
-id="dropzone-input"
+id={id}
 ref={inputRef}
 type="file"
 accept={accept}

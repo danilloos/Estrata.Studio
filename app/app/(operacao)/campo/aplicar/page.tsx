@@ -41,7 +41,7 @@ export default async function CampoAplicarPage(
   return (
     <div className="p-4 max-w-[560px] mx-auto" data-testid="campo-aplicar-page">
       <header className="mb-3">
-        <h1 className="font-sans font-bold text-forest-ink text-xl">
+        <h1 className="font-display text-app-h1 text-forest-ink">
           Registrar aplicação
         </h1>
       </header>

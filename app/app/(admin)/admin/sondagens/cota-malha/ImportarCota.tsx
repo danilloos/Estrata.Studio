@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { RelatorioCota, ResultadoImportacao } from "@/lib/sondagem/cota_malha";
 import { analisarCotaAction, importarCotaAction, recalcularCotasAction } from "./actions";
-import { inputClsDataRing } from "@/components/ui/inputCls";
+import { inputClsData } from "@/components/ui/inputCls";
 
 const labelCls = "text-app-label font-medium text-lichen";
 
@@ -115,14 +115,14 @@ export function ImportarCota({ projetoId }: { projetoId: string }) {
       <div className="mt-4 grid gap-4 md:grid-cols-2">
         <label className="block">
           <span className={labelCls}>Referência da fonte (opcional)</span>
-          <input className={inputClsDataRing} value={fonteRef} onChange={(e) => (setFonteRef(e.target.value), limpar())} maxLength={200} placeholder="ex.: ANADEM v1 · tile S13W040 · ou projeto/revisão" />
+          <input className={inputClsData} value={fonteRef} onChange={(e) => (setFonteRef(e.target.value), limpar())} maxLength={200} placeholder="ex.: ANADEM v1 · tile S13W040 · ou projeto/revisão" />
         </label>
         <label className="block">
           <span className={labelCls}>Arquivo CSV (até 10 MB)</span>
           <input
             type="file"
             accept=".csv,.txt,text/csv,text/plain"
-            className={inputClsDataRing}
+            className={inputClsData}
             onChange={(e) => {
               setArquivo(e.target.files?.[0] ?? null);
               limpar();

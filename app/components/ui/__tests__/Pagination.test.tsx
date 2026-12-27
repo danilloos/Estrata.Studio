@@ -27,14 +27,14 @@ describe("Pagination", () => {
     render(
       <Pagination pagina={1} porPagina={50} total={312} onPaginaChange={() => {}} />
     );
-    expect(screen.getByText("‹ anterior")).toBeDisabled();
+    expect(screen.getByText("anterior")).toBeDisabled();
   });
 
   it("botão próxima desabilitado na última página", () => {
     render(
       <Pagination pagina={7} porPagina={50} total={312} onPaginaChange={() => {}} />
     );
-    expect(screen.getByText("próxima ›")).toBeDisabled();
+    expect(screen.getByText("próxima")).toBeDisabled();
   });
 
   it("clique em próxima avança 1 página", () => {
@@ -47,7 +47,7 @@ describe("Pagination", () => {
         onPaginaChange={onPaginaChange}
       />
     );
-    fireEvent.click(screen.getByText("próxima ›"));
+    fireEvent.click(screen.getByText("próxima"));
     expect(onPaginaChange).toHaveBeenCalledWith(3);
   });
 
@@ -63,7 +63,7 @@ describe("Pagination", () => {
     );
     // botão está disabled — o handler nem dispara, mas a função-clamp
     // também não deixaria passar de 1 se disparasse.
-    fireEvent.click(screen.getByText("‹ anterior"));
+    fireEvent.click(screen.getByText("anterior"));
     expect(onPaginaChange).not.toHaveBeenCalled();
   });
 });

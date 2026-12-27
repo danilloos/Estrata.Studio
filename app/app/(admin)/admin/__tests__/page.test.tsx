@@ -30,7 +30,7 @@ describe("/admin — visão geral (T-168b)", () => {
 
     const secao = screen.getByTestId("pendencias-implantacao");
     expect(within(secao).getByText("Concessão Alfa")).toBeTruthy();
-    expect(within(secao).getByRole("link", { name: "Resolver →" }).getAttribute("href")).toBe(
+    expect(within(secao).getByRole("link", { name: "Resolver" }).getAttribute("href")).toBe(
       "/admin/implantacao?concessao=c1&etapa=malha"
     );
 

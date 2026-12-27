@@ -65,7 +65,7 @@ export function QualidadeDashboard({ data }: QualidadeDashboardProps) {
         data-testid="qualidade-header"
       >
         <div>
-          <h1 className="font-sans font-bold text-forest-ink text-2xl">
+          <h1 className="font-display text-app-h1 text-forest-ink">
             Qualidade da obra
           </h1>
           <p className="text-app-body text-lichen mt-1">

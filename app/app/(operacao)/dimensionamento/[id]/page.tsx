@@ -29,7 +29,7 @@ export default async function DimensionamentoDetalhePage({
       <BackLink href="/dimensionamento" label="Dimensionamento" />
 
       <header>
-        <h1 className="font-sans font-bold text-forest-ink text-2xl">
+        <h1 className="font-display text-app-h1 text-forest-ink">
           {dimensionamento.rodovia} · KM {dimensionamento.km_inicial}–{dimensionamento.km_final}
         </h1>
         <p className="text-app-body text-lichen mt-1">

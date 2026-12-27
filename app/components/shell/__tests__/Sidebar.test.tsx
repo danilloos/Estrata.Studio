@@ -65,7 +65,7 @@ describe("Sidebar", () => {
 
     // T-84 (rebranding): o PNG verde saiu; o lockup agora é SVG inline, na
     // variante `reverse` (mono claro) porque o drawer é Forest Ink.
-    it("lockup Estrata.Studio reverso no topo", () => {
+    it("lockup Estrata.Studio reverso no pé da barra", () => {
       mockPathname.mockReturnValue("/home");
       const { container } = render(<Sidebar context={CTX} />);
       const icon = container.querySelector('[data-brand-icon="reverse"]');

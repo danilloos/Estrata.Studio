@@ -55,6 +55,14 @@ describe("T-210 MarcaCliente", () => {
 });
 
 describe("T-216 Logo", () => {
+  it("logo quebrada de um cliente não esconde a do próximo", () => {
+    const { rerender } = render(<Logo url="https://x/a.png" nome="Cliente A" />);
+    fireEvent.error(screen.getByRole("img", { name: "Cliente A" }));
+    expect(screen.queryByRole("img")).toBeNull();
+    rerender(<Logo url="https://x/b.png" nome="Cliente B" />);
+    expect(screen.getByRole("img", { name: "Cliente B" })).toHaveAttribute("src", "https://x/b.png");
+  });
+
   it("no cabeçalho a logo tem 40 px em tela larga e 32 px em tela estreita", () => {
     render(<Logo url="https://x/t.png" nome="Concessionária Exemplo" />);
     const c = screen.getByRole("img", { name: "Concessionária Exemplo" }).className;

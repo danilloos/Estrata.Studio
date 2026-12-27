@@ -1,5 +1,6 @@
 import { SetaIcon } from "@/components/icons/sinais";
 import clsx from "clsx";
+import type { ReactNode } from "react";
 import { KpiValorAnimado } from "@/components/ui/KpiValorAnimado";
 
 /**
@@ -36,6 +37,8 @@ positiva?: boolean;
 export interface KpiCardProps {
 /** Rótulo, ex.: "Massa produzida". */
 label: string;
+/** Ícone (18 px) ou amostra de situação antes do rótulo; decorativo, o rótulo é o nome. */
+icone?: ReactNode;
 /** Valor grande, ex.: "1.245" — formatado pt-BR pelo caller. */
 value: string | number;
 /** Unidade opcional, ex.: "t", "%", "kg". */
@@ -70,6 +73,7 @@ const PARA = { up: "cima", down: "baixo", flat: "direita" } as const;
 
 export function KpiCard({
 label,
+icone,
 value,
 unidade,
 tendencia,
@@ -91,7 +95,8 @@ data-size={size}
 data-kpi-card
 data-label={label}
 >
-<p className="text-app-label text-lichen">
+<p className={clsx("text-app-label text-lichen", icone && "flex items-center gap-2")}>
+{icone}
 {label}
 </p>
 <div className="flex items-baseline gap-1.5">

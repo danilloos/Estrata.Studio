@@ -5,9 +5,10 @@ import type { MarcaCliente as Marca } from "@/lib/obra/marca";
 
 /** Altura da imagem e corpo do nome por lugar de uso (T-216, §Home-Obras §16.2). */
 const TAMANHO = {
-  cabecalho: { img: "h-8 max-w-[160px] sm:h-10 sm:max-w-[200px]", texto: "text-[15px] font-medium" },
-  cartao: { img: "h-10 max-w-[160px]", texto: "text-app-body font-medium" },
-  mini: { img: "h-5 max-w-[96px]", texto: "text-app-label" },
+  cabecalho: { img: "h-8 max-w-[160px] sm:h-10 sm:max-w-[200px]", texto: "text-[15px] font-medium truncate max-w-[22ch]" },
+  cartao: { img: "h-10 max-w-[160px]", texto: "text-app-body font-medium truncate max-w-[22ch]" },
+  mini: { img: "h-5 max-w-[96px]", texto: "text-app-label truncate max-w-[22ch]" },
+  barra: { img: "max-h-14 max-w-full", texto: "text-app-h2 text-center line-clamp-2" },
 } as const;
 
 export type TamanhoLogo = keyof typeof TAMANHO;
@@ -19,23 +20,27 @@ export interface LogoProps {
   tamanho?: TamanhoLogo;
   /** O nome já está escrito ao lado: imagem sem texto alternativo e, sem imagem, nada. */
   decorativa?: boolean;
+  /** Sobre fundo escuro: o nome que substitui a imagem sai claro. */
+  inverso?: boolean;
 }
 
-export function Logo({ url, nome, tamanho = "cabecalho", decorativa = false }: LogoProps) {
-  const [quebrou, setQuebrou] = useState(false);
+export function Logo({ url, nome, tamanho = "cabecalho", decorativa = false, inverso = false }: LogoProps) {
+  // Guarda qual endereço falhou: ao trocar de cliente, a logo nova tem a própria chance.
+  const [falhou, setFalhou] = useState<string | null>(null);
+  const quebrou = url !== null && falhou === url;
   const ref = useRef<HTMLImageElement>(null);
   // O <img> vem do servidor: se falhou antes da hidratação, o onError não disparou.
   useEffect(() => {
     const img = ref.current;
-    if (img?.complete && img.naturalWidth === 0) setQuebrou(true);
+    if (img?.complete && img.naturalWidth === 0) setFalhou(url);
   }, [url]);
   if ((!url || quebrou) && decorativa) return null;
   if (!url || quebrou) {
-    return <span className={`block min-w-0 font-display leading-tight text-forest-ink truncate max-w-[22ch] ${TAMANHO[tamanho].texto}`}>{nome}</span>;
+    return <span className={`block min-w-0 font-display leading-tight ${inverso ? "text-paper" : "text-forest-ink"} ${TAMANHO[tamanho].texto}`}>{nome}</span>;
   }
   return (
     // eslint-disable-next-line @next/next/no-img-element -- logo dinâmico do storage do cliente
-    <img ref={ref} src={url} alt={decorativa ? "" : nome} onError={() => setQuebrou(true)} className={`w-auto object-contain ${TAMANHO[tamanho].img}`} />
+    <img ref={ref} src={url} alt={decorativa ? "" : nome} onError={() => setFalhou(url)} className={`w-auto object-contain ${TAMANHO[tamanho].img}`} />
   );
 }
 

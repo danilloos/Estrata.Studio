@@ -33,7 +33,7 @@ export default async function FresagemPage({
     <div className="p-4 lg:p-6 max-w-[1200px] mx-auto space-y-5" data-testid="fresagem-page">
       <header className="flex items-center justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="font-sans font-bold text-forest-ink text-2xl">Fresagem</h1>
+          <h1 className="font-display text-app-h1 text-forest-ink">Fresagem</h1>
           <p className="text-app-body text-lichen mt-1">
             {/* T-49: o contador vem do `count` da query, não de `rows.length` —
                 com paginação, `rows.length` seria o tamanho da página. */}

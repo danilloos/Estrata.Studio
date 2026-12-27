@@ -14,6 +14,7 @@
  * interval 60s, queue-changed dos enqueues).
  */
 
+import { EnviarArquivoIcon } from "@/components/icons/acao";
 import { useEffect, useState } from "react";
 import { useOfflineQueue } from "@/lib/offline/useOfflineQueue";
 import { definirOrigemOffline } from "@/lib/offline/origem";
@@ -168,7 +169,7 @@ errorCount > 0
 : "bg-white text-black/70 border-black/15 hover:bg-black/4"
 }`}
 >
-{draining && <span className="inline-block animate-pulse mr-1.5">⇅</span>}
+{draining && <EnviarArquivoIcon width={16} height={16} className="mr-1.5 inline animate-pulse" />}
 {pendingCount > 0
 ? `${pendingCount} pendente(s) de sync`
 : errorCount > 0

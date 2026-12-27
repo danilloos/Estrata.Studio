@@ -33,7 +33,7 @@ export default async function HomePage({
     if (await ehSoLaboratorio()) redirect("/fichas");
     return (
       <div className="px-4 py-5 lg:px-8 lg:py-7 max-w-[1280px]">
-        <h1 className="font-display font-bold text-[26px] text-forest-ink leading-tight">Visão geral</h1>
+        <h1 className="font-display text-app-h1 text-forest-ink">Visão geral</h1>
         <p className="text-app-body text-lichen mt-2">Selecione uma obra para ver o resumo consolidado.</p>
       </div>
     );

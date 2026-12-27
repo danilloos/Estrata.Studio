@@ -11,7 +11,7 @@ A direção chama-se **Testemunho**. O sistema prova o que está dentro do pavim
 - **Letra de placa.** Overpass, desenhada para sinalização de estrada, em tudo.
 - **Linha, não enfeite.** Uma linha fina separa as partes. Sem sombra, sem fundo pastel, sem cartão dentro de cartão, sem rótulo acima do título, sem maiúsculas em rótulo.
 - **O dado é o protagonista.** Ferramenta para 8 h de uso: sóbria, técnica, legível.
-- **Igual para todo cliente.** O cliente aparece pelo nome e pelo logotipo, nunca pela cor.
+- **O cliente se reconhece.** A logo branca dele abre a barra esquerda, direto sobre o fundo escuro (sem ela, a padrão em placa branca), e a cor lida da logo padrão pinta o que se aciona. As cores de situação são iguais para todos. O Estrata assina discreto, no rodapé.
 
 ## Cores
 
@@ -37,6 +37,8 @@ Tokens em `app/app/globals.css` (canais RGB e bloco `@theme`). Os nomes dos toke
 | `--status-warn-*` | texto `#8a3c06` · sinal `#a84a08` | Em andamento, pendente, atenção |
 | `--status-block-*` | texto `#8e2a24` · sinal `#a32d26` | Reprovado, não conforme, bloqueado |
 | `--status-draft-*` | texto `#4a5257` · sinal `#5f686e` | Rascunho, previsto |
+
+**Cor do cliente.** Os cinco tons `--accent-*` acima são os do Estrata e valem quando o cliente não escolhe cor. A cor vem da logo padrão no envio (`app/lib/theme/coresDaLogo.ts`: a mais usada, sem contar preto, branco e cinza) e pode ser trocada no cadastro. Com cor no cadastro (`tenant.cor_acento`), `app/lib/theme/acento.ts` calcula os cinco a partir dela, com pelo menos 4,5:1 de leitura, e `AcentoDoCliente` os escreve na raiz da página. Por isso nenhum componente usa hex de azul ou amarelo: usa o token. O cadastro avisa quando a cor lembra verde, laranja ou vermelho de situação.
 
 Os fundos `--status-*-bg` são para aviso com frase (o que aconteceu e o que fazer), nunca para a etiqueta de situação.
 
@@ -64,7 +66,7 @@ Gráficos: Teal `#003d3d`, Olive `#515c0b`, Plum `#7a2251`, Âmbar `#a36a14`, Ir
 
 - Cantos de 4px em tudo. Redondo inteiro só em foto de pessoa, contador e controle deslizante.
 - Cartão (`elev-lattice`) = fundo branco e linha de 1px. Sombra só no que flutua (`shadow-modal`).
-- Foco: contorno azul de 3px, visível sobre concreto, branco e asfalto.
+- Foco: contorno de 3px na cor de ação, visível sobre concreto, branco e asfalto.
 - Espaço entre blocos: 20 a 36px.
 
 ## Componentes
@@ -77,7 +79,7 @@ Reusar antes de criar (`app/components/ui/`):
 | `DataTable` + `Pagination` | Listagens: cabeçalho cinza, linha de 46px, sem listras. No celular a tabela rola de lado: a área é uma região com foco e nome (`ariaLabel`) e mostra uma sombra na borda enquanto há mais colunas, sem animação. Não refaça esse sinal em cada tela |
 | `FormPanel` / `CadastroFlutuante` | Cadastro flutuante sobre a listagem (nunca accordion inline) |
 | `Modal` / `Dialog` | Confirmação e diálogo |
-| `KpiCard` | Indicadores do painel |
+| `KpiCard` | Indicadores do painel; `icone` recebe o ícone do assunto (18px) ou a amostra da situação |
 | `EmptyState` / `ErrorState` / `PageLoading` / `Skeleton` | Estados vazio, erro e carregando |
 | `CalcPopover` / `InfoPopover` / `TipBasic` | Fórmula e ajuda contextual |
 | `Tabs` / `SegmentedControl` | Abas (traço de 3px em asfalto) e alternância |
@@ -88,7 +90,7 @@ Reusar antes de criar (`app/components/ui/`):
 | `useMenuTeclado` (`app/lib/hooks/useMenuTeclado.ts`) | Teclado dos menus abertos por botão (seletor da obra e do cliente): foco no primeiro item ao abrir, Esc fecha e devolve o foco ao botão, setas, Home e End percorrem os `role="menuitem"` habilitados |
 | `inputCls` | Classe padrão de campo |
 
-Botões: `btn btn-fill` (azul, texto branco) para a ação principal e `btn btn-outline` (contorno azul) para a outra; 42px de altura, `btn-sm` 36px. Nunca em forma de pílula nem na cor do cliente.
+Botões: `btn btn-fill` (cor de ação, texto branco) para a ação principal e `btn btn-outline` (contorno na cor de ação) para a outra; 42px de altura, `btn-sm` 36px. Nunca em forma de pílula.
 
 Sinais pequenos (seta, conferido, alerta) vêm de `app/components/icons/sinais.tsx`, nunca de caractere solto (▲ ✓ ›).
 
@@ -114,7 +116,9 @@ Ordem de baixo para cima: cabeçalhos fixos (z 10–50), cadastro flutuante `For
 - Mola só em superfície de gesto do shell (gaveta no celular, barra inferior, indicador do item ativo), pela biblioteca Framer Motion. Criticamente amortecida por padrão (sem overshoot); um pouco de quique só quando o gesto trouxe velocidade.
 - Navegação entre páginas não anima o conteúdo. O estado do próprio menu anima: indicador do item ativo e abrir/fechar grupo.
 - Nunca animam: recálculo da grade de fichas, atalhos de teclado, hover de linha de lista.
-- Respeita `prefers-reduced-motion`: deslizes e molas viram transição de opacidade de 150ms.
+- Respeita `prefers-reduced-motion`: deslizes e molas viram transição de opacidade de 150ms, e a carga em andamento pulsa em vez de girar.
+- Todo botão responde no instante do toque: `.btn` afunda 2%, os outros esmaecem.
+- Arrastar cartão no celular é toque longo (250ms); deslizar o dedo sempre rola a tela.
 
 ## Ícones
 
@@ -135,7 +139,8 @@ Ordem de baixo para cima: cabeçalhos fixos (z 10–50), cadastro flutuante `For
 - Produto: app/painel (não site de marketing), exceto login e páginas públicas (`/c/<código>`).
 - Tema: só claro. 
 - Movimento: sóbrio.
-- Conforme é azul-petróleo, nunca verde.
+- Conforme é verde, com a palavra junto. A cor de ação fica só para o que se aciona.
+- Marca Estrata em toda tela, discreta: no computador, no pé da barra esquerda; no celular e nas telas sem barra, no fim da página (`RodapeEstrata`). Não sai na impressão.
 - PDF, e-mail e etiqueta já usam estas cores; o desenho deles ainda é o anterior.
 
 ## Não fazer
@@ -146,7 +151,7 @@ Ordem de baixo para cima: cabeçalhos fixos (z 10–50), cadastro flutuante `For
 - `transition-all`.
 - Bloquear colar em campo.
 - Branco puro como fundo de página; preto puro como texto.
-- Cor do cliente fora do menu.
+- Cor do cliente em situação, gráfico, PDF ou etiqueta.
 - Situação só por cor, sem amostra e palavra.
 - Etiqueta com fundo colorido, cartão dentro de cartão, listras em tabela.
 - Rótulo acima do título, maiúsculas em rótulo, texto abaixo de 12px.

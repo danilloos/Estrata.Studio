@@ -37,12 +37,12 @@ describe("ClienteSwitcher a 360 px", () => {
     const botao = screen.getByRole("button", { name: `Cliente: ${LONGO}` });
     tem(botao, "min-h-11", "min-w-11");
     expect(botao.getAttribute("title")).toBe(`Cliente: ${LONGO}`);
-    const longo = within(botao).getByText(`Cliente: ${LONGO} ▾`);
+    const longo = within(botao).getByText(`Cliente: ${LONGO}`);
     expect(longo.className).toContain("hidden");
     expect(longo.className).toContain("sm:inline");
     const curto = container.querySelector("[data-cliente-curto]") as HTMLElement;
     expect(curto.className).toContain("sm:hidden");
-    expect(curto.textContent).toBe("CO ▾");
+    expect(curto.textContent?.trim()).toBe("CO");
     tem(container.firstChild as HTMLElement, "min-w-11", "sm:min-w-[3.5rem]");
   });
 

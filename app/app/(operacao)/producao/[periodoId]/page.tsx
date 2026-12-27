@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import Link from "next/link";
+import { BackLink } from "@/components/ui/BackLink";
 import { getActiveObraContext, podeReabrirPeriodo } from "@/lib/auth";
 import { getPeriodoMedicao, listAplicacoesAbertasDoPeriodo } from "@/lib/trecho/periodo/queries";
 import { listProducaoByPeriodo } from "@/lib/trecho/producao/queries";
@@ -56,16 +56,11 @@ export default async function PeriodoDetalhePage(
     <div className="space-y-4 p-4 lg:p-6 max-w-[1400px] mx-auto">
       {/* Breadcrumb + título */}
       <div className="space-y-2">
-        <Link
-          href="/producao"
-          className="text-app-body text-lichen hover:text-forest-ink"
-        >
-          ← Voltar para períodos
-        </Link>
+        <BackLink href="/producao" label="Voltar para períodos" />
         {/* T-165 f2: gatilho do cadastro no canto superior direito. */}
         <header className="flex items-start justify-between gap-4">
           <div>
-            <h1 className="font-sans font-bold text-forest-ink text-xl">
+            <h1 className="font-display text-app-h1 text-forest-ink">
               Produção — {formatMesReferencia(periodo.mes_referencia)} · Nº{" "}
               {periodo.numero}
             </h1>

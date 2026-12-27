@@ -63,7 +63,7 @@ export default async function AplicacoesPage(
     <div className="space-y-4 p-4 lg:p-6 max-w-[1400px] mx-auto">
       <header className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="font-sans font-bold text-forest-ink text-xl">
+          <h1 className="font-display text-app-h1 text-forest-ink">
             Aplicação do CBUQ
           </h1>
           <p className="text-app-body text-lichen mt-0.5">

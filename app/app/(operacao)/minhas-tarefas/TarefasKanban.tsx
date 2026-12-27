@@ -8,7 +8,8 @@ import { ETAPA_NC_LABEL, isEtapaNc } from "@/lib/tarefa/nc/status";
 import {
   DndContext,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   closestCorners,
   useSensor,
   useSensors,
@@ -113,7 +114,7 @@ function KanbanCard({ tarefa, arrastando, onAbrir }: KanbanCardProps) {
         listeners?.onKeyDown?.(e);
       }}
       data-testid={`kanban-card-${tarefa.id}`}
-      className={`bg-paper rounded-card p-3 elev-lattice cursor-grab active:cursor-grabbing touch-none select-none ${
+      className={`bg-paper rounded-card p-3 elev-lattice cursor-grab active:cursor-grabbing select-none ${
         arrastando ? "opacity-40 ring-2 ring-forest-ink" : ""
       }`}
     >
@@ -258,7 +259,9 @@ export function TarefasKanban({
   const porColuna = agruparPorColuna(efetivas, KANBAN_COLUNAS);
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    // Dedo: toque longo pega o cartão; deslizar rola a tela. Igual ao quadro de NC.
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
       keyboardCodes: { start: ["Space"], cancel: ["Escape"], end: ["Space"] },

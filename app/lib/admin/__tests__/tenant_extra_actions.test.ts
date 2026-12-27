@@ -157,10 +157,34 @@ describe("uploadLogoAction", () => {
   });
 
   it("extensão sai do tipo, não do nome do arquivo", async () => {
-    const file = new File([JPG_BYTES], "logo.html", { type: "image/jpeg" });
-    const result = await uploadLogoAction(TENANT_ID, fakeFormData(file));
-    expect(result.ok).toBe(true);
-    expect(uploadMock).toHaveBeenCalledWith(`${TENANT_ID}/logo.jpg`, file, expect.objectContaining({ contentType: "image/jpeg" }));
+    const file = new File([PNG_BYTES], "logo.html", { type: "text/html" });
+    expect((await uploadLogoAction(TENANT_ID, fakeFormData(file))).ok).toBe(true);
+    expect(uploadMock).toHaveBeenCalledWith(`${TENANT_ID}/logo.png`, file, expect.objectContaining({ contentType: "image/png" }));
+  });
+
+  it("só aceita PNG: os outros formatos perdem a transparência ou a cor exata", async () => {
+    const r = await uploadLogoAction(TENANT_ID, fakeFormData(new File([JPG_BYTES], "logo.png", { type: "image/png" })));
+    expect(r.ok).toBe(false);
+    expect(uploadMock).not.toHaveBeenCalled();
+  });
+
+  it("logo padrão grava a cor lida dela; cor inválida é ignorada", async () => {
+    const fd = fakeFormData(new File([PNG_BYTES], "l.png"));
+    fd.append("cor", "#064b63");
+    await uploadLogoAction(TENANT_ID, fd);
+    expect(updatePayloadMock).toHaveBeenLastCalledWith({ logo_url: expect.any(String), cor_acento: "#064B63" });
+    fd.set("cor", "red;}");
+    await uploadLogoAction(TENANT_ID, fd);
+    expect(updatePayloadMock).toHaveBeenLastCalledWith({ logo_url: expect.any(String) });
+  });
+
+  it("logo branca tem arquivo e coluna próprios e não muda a cor", async () => {
+    const fd = fakeFormData(new File([PNG_BYTES], "l.png"));
+    fd.append("versao", "branca");
+    fd.append("cor", "#FFFFFF");
+    await uploadLogoAction(TENANT_ID, fd);
+    expect(uploadMock).toHaveBeenCalledWith(`${TENANT_ID}/logo-branca.png`, expect.anything(), expect.anything());
+    expect(updatePayloadMock).toHaveBeenLastCalledWith({ logo_branca_url: expect.any(String) });
   });
 
   it("propaga falha de upload sem tocar no banco", async () => {
@@ -203,6 +227,19 @@ describe("T-214 B-09 salvarTenantAction — colunas de controle só pelo Master"
     expect(payload).not.toHaveProperty("status");
     expect(payload).not.toHaveProperty("slug");
     expect(payload).not.toHaveProperty("max_versoes_restauraveis");
+  });
+
+  it("admin do cliente: grava a cor; sem a cor no envio, a coluna não muda; cor inválida é recusada", async () => {
+    authState.isTenantAdmin = true;
+    rpcMock.mockResolvedValue({ data: false, error: null });
+
+    await salvarTenantAction(TENANT_ID, { ...form, cor_acento: "#064B63" });
+    expect(updatePayloadMock.mock.calls[0][0]).toMatchObject({ cor_acento: "#064B63" });
+    await salvarTenantAction(TENANT_ID, form);
+    expect(updatePayloadMock.mock.calls[1][0]).not.toHaveProperty("cor_acento");
+    const r = await salvarTenantAction(TENANT_ID, { ...form, cor_acento: "red;}" });
+    expect(r.ok).toBe(false);
+    expect(updatePayloadMock).toHaveBeenCalledTimes(2);
   });
 
   it("Master: grava status, slug e versões", async () => {

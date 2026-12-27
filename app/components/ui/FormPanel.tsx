@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
-import { usePainelFlutuante } from "@/lib/hooks/usePainelFlutuante";
+import { translateDe, usePainelFlutuante } from "@/lib/hooks/usePainelFlutuante";
 import { usePodeEscrever } from "@/lib/hooks/usePodeEscrever";
 import { EditarIcon, FecharIcon, NovoIcon } from "@/components/icons/acao";
 
@@ -172,7 +172,7 @@ export function FormPanel({
                 // Tailwind 4: `-translate-x-1/2` gera a propriedade `translate`, a
                 // mesma do arraste; o inline venceria a classe e o painel perderia
                 // o centro. Por isso centro (-50%) e deslocamento saem juntos aqui.
-                translate: `calc(-50% + ${geometria.x}px) calc(-50% + ${geometria.y}px)`,
+                translate: translateDe(geometria),
                 width: geometria.w ?? undefined,
                 height: geometria.h ?? undefined,
               }}
@@ -207,9 +207,9 @@ export function FormPanel({
                     aria-label="Restaurar posição e tamanho"
                     title="Restaurar posição e tamanho"
                     data-form-panel-reset
-                    className="inline-flex min-h-11 min-w-11 items-center justify-center lg:min-h-0 lg:min-w-0 text-lichen hover:text-forest-ink text-sm leading-none px-1 cursor-pointer"
+                    className="inline-flex min-h-11 min-w-11 items-center justify-center lg:min-h-0 lg:min-w-0 text-app-label text-accent-700 underline underline-offset-2 px-2"
                   >
-                    ⤢
+                    Restaurar
                   </button>
                 )}
                 <RadixDialog.Close asChild>
@@ -226,7 +226,7 @@ export function FormPanel({
               </div>
               {/* Só o corpo rola: título e alça ficam sempre à vista. */}
               <div
-                className="flex-1 min-h-0 overflow-y-auto px-5 pb-4"
+                className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 pb-4"
                 data-form-panel-corpo
               >
                 {children}

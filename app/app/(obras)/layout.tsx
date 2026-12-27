@@ -1,9 +1,11 @@
 import { requireUser } from "@/lib/auth";
 import { InactivityWatchdog } from "@/components/shell/InactivityWatchdog";
+import { AcentoDoCliente } from "@/components/shell/AcentoDoCliente";
 import { ClienteSwitcher } from "@/components/shell/ClienteSwitcher";
 import { IconeUi } from "@/components/obras/IconeUi";
 import { getPlatformContexto, listClientesAtivos } from "@/lib/platform/queries";
 import { exigirAceiteVigente } from "@/lib/lgpd/aceite";
+import { carregarCorDoCliente } from "@/lib/obra/marca_queries";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +22,7 @@ export const dynamic = "force-dynamic";
  */
 export default async function ObrasLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
-  const pc = await getPlatformContexto();
+  const [pc, cor] = await Promise.all([getPlatformContexto(), carregarCorDoCliente()]);
   // T-259: sem aceite da versão vigente dos Termos, a tela /aceite vem antes.
   await exigirAceiteVigente(user.id, pc?.isPlatformAdmin);
   const clientes = pc?.isPlatformAdmin ? await listClientesAtivos() : [];
@@ -29,6 +31,7 @@ export default async function ObrasLayout({ children }: { children: React.ReactN
     // dividem os mesmos 100dvh. Os painéis usam `h-full`/`min-h-full`, nunca
     // `100dvh` — senão a faixa soma à altura e a página passa da tela.
     <div className="flex flex-col h-dvh">
+      <AcentoDoCliente cor={cor} />
       <InactivityWatchdog />
       {pc?.isPlatformAdmin && (
         <div className="flex shrink-0 items-center gap-2.5 bg-support-buttercream text-forest-ink px-5 py-2.5">

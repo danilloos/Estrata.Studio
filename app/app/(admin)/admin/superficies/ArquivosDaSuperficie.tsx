@@ -1,5 +1,6 @@
 "use client";
 
+import { SetaIcon } from "@/components/icons/sinais";
 import { useId, useState } from "react";
 import { StatusBadge, type StatusBadgeStatus } from "@/components/ui/StatusBadge";
 import { FUSO_PADRAO, formatDate, formatDecimal, formatTimestamp } from "@/lib/domain/format";
@@ -42,7 +43,7 @@ export function ArquivosDaSuperficie({ s, podeDescartar }: { s: SuperficieLinha;
             data-testid={`superficie-arquivos-botao-${s.id}`}
             className="flex min-h-11 w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-app-cell text-forest-ink hover:bg-hover-row sm:min-h-0"
           >
-            <span aria-hidden="true" className="inline-block w-3 text-lichen">{aberto ? "▾" : "▸"}</span>
+            <SetaIcon para={aberto ? "baixo" : "direita"} className="shrink-0 text-lichen" />
             Arquivos de {s.nome} (v{s.versao}): {s.arquivos.length}
           </button>
         </td>

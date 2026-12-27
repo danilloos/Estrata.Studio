@@ -11,6 +11,7 @@ import { getTicketPublico } from "@/lib/carga/queries";
 import { urlTicketCarga } from "@/lib/domain/carga/ticket";
 import { APP_URL } from "@/lib/app-url";
 import { NOME_PRODUTO } from "@/lib/brand";
+import { RodapeEstrata } from "@/components/brand/RodapeEstrata";
 import { LinksLegais } from "@/components/legal/LinksLegais";
 import { MENSAGEM_TICKET_PUBLICO } from "../mensagens";
 
@@ -37,6 +38,7 @@ export default async function TicketPublicoPage({ params }: { params: Promise<{ 
         </Link>
       </p>
       <LinksLegais className="text-forest-ink!" politicaHref={r.ok ? `/c/${r.ticket.codigo}/privacidade` : undefined} />
+      <RodapeEstrata />
     </main>
   );
 }

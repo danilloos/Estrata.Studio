@@ -125,6 +125,33 @@ expect(onChange).toHaveBeenCalledWith(2);
 });
 });
 
+describe("teclado", () => {
+const opts = [
+{ value: "a", label: "A" },
+{ value: "b", label: "B", disabled: true },
+{ value: "c", label: "C" },
+];
+
+it("uma parada de Tab só, na opção escolhida", () => {
+render(<SegmentedControl options={opts} value="c" onChange={() => {}} />);
+expect(screen.getAllByRole("radio").map((r) => r.tabIndex)).toEqual([-1, -1, 0]);
+});
+
+it("setas pulam a desabilitada e dão a volta; Home e End vão às pontas", () => {
+const onChange = vi.fn();
+render(<SegmentedControl options={opts} value="a" onChange={onChange} />);
+const [a, , c] = screen.getAllByRole("radio");
+a.focus();
+fireEvent.keyDown(a, { key: "ArrowRight" });
+expect(c).toHaveFocus();
+fireEvent.keyDown(c, { key: "ArrowRight" });
+expect(a).toHaveFocus();
+fireEvent.keyDown(a, { key: "End" });
+fireEvent.keyDown(c, { key: "Home" });
+expect(onChange.mock.calls.map(([v]) => v)).toEqual(["c", "a", "c", "a"]);
+});
+});
+
 describe("estrutura visual (tokens)", () => {
 it("container usa bg-parchment (fundo neutro)", () => {
 const { container } = render(

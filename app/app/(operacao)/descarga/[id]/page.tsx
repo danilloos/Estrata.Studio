@@ -4,7 +4,7 @@
  * (`getDescarga`); quem não vê a descarga recebe "não encontrada". Aberta pela lista do dia em `/descarga` e
  * pela ocorrência da NC. Página comum (sem overlay).
  */
-import Link from "next/link";
+import { BackLink } from "@/components/ui/BackLink";
 import { requireUser } from "@/lib/auth";
 import { getDescarga } from "@/lib/descarga/queries";
 import {
@@ -47,7 +47,7 @@ export default async function DescargaDetalhePage({ params }: { params: Promise<
 
   return (
     <div className="p-4 lg:p-6 max-w-[720px] mx-auto space-y-4" data-testid="descarga-detalhe">
-      <Link href="/descarga" className="inline-flex items-center min-h-[48px] text-app-body text-forest-ink underline">← Voltar às descargas</Link>
+      <BackLink href="/descarga" label="Voltar às descargas" />
       <header>
         <p className="font-mono font-bold text-forest-ink text-3xl">{d.codigo}</p>
         <p className="text-app-body font-semibold">{DESCARGA_STATUS_LABEL[d.status]}</p>

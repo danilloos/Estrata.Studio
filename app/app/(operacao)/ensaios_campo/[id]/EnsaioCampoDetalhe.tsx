@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { BackLink } from "@/components/ui/BackLink";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { TIPO_ENSAIO_CAMPO_LABEL } from "@/lib/ensaio_campo/status";
 import { META_GC_PERCENT_DEFAULT } from "@/lib/ensaio_campo/regras";
@@ -29,16 +29,11 @@ export function EnsaioCampoDetalhe({
   return (
     <div className="space-y-4 p-6 max-w-[1400px] mx-auto">
       <div className="flex items-center justify-between">
-        <Link
-          href="/ensaios_campo"
-          className="text-app-body font-semibold text-forest-ink hover:text-forest-ink-hover"
-        >
-          ← Voltar para ensaios de campo
-        </Link>
+        <BackLink href="/ensaios_campo" label="Voltar para ensaios de campo" />
       </div>
 
       <header>
-        <h1 className="font-sans font-bold text-forest-ink text-xl">
+        <h1 className="font-display text-app-h1 text-forest-ink">
           Ensaio de campo — {TIPO_ENSAIO_CAMPO_LABEL[ensaio.tipo_ensaio]}
         </h1>
         <p className="text-app-body text-lichen mt-0.5">

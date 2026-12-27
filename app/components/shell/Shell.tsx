@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/CommandPalette";
 import { menuDoPapel, usaBarraInferior, type NavGroup, type NavGroupKey } from "@/lib/nav";
 import { BottomNav } from "./BottomNav";
+import { RodapeEstrata } from "@/components/brand/RodapeEstrata";
 
 /**
  * T-159 fatia 3 — ⌘K global. A CommandPalette (T-87b) nasceu sem NENHUM
@@ -98,10 +99,11 @@ export function Shell({ sidebar, topbar, children }: ShellProps) {
         {/* Com a barra inferior, o conteúdo ganha padding igual à altura dela (56 px + área segura). */}
         <div
           className={`flex-1 min-w-0 p-0 lg:p-7 ${
-            barra ? "pb-[calc(56px+env(safe-area-inset-bottom))] lg:pb-[60px]" : "pb-[60px]"
+            barra ? "pb-[calc(56px+env(safe-area-inset-bottom))] lg:pb-[60px]" : "lg:pb-[60px]"
           }`}
         >
           {children}
+          <RodapeEstrata className="lg:hidden" />
         </div>
       </div>
       {barra && <BottomNav itens={grupos.flatMap((g) => g.items)} />}

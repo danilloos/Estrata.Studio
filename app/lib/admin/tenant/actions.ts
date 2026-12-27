@@ -10,6 +10,7 @@ import { validarArquivoLogo } from "../logo";
 import { logger } from "@/lib/logger";
 import { erroDeCampo } from "@/lib/form/field-errors";
 import { criarClienteSchema, tenantFormSchema } from "../schema";
+import { COR_HEX } from "@/lib/theme/acento";
 import { NEGADO, resultadoConvite, type AdminActionState, type ConviteActionState } from "../_shared";
 import { autorizar, podeAdministrar, podeAdministrarCliente } from "@/lib/auth";
 import { linhaNovoTenant } from "./linha";
@@ -28,10 +29,8 @@ import { linhaNovoTenant } from "./linha";
 /**
  * Edita uma concessão: dados cadastrais, status e acento visual.
  *
- * Admin de tenant só edita o próprio; superadmin edita qualquer um. A cor
- * passa pelo validador de contraste antes de gravar — a rampa é derivada em
- * runtime, mas uma semente que não sobrevive à calibragem é rejeitada aqui
- * para não virar uma UI inacessível depois.
+ * Admin de tenant só edita o próprio; superadmin edita qualquer um. A cor é
+ * gravada como veio: o contraste é ajustado ao pintar (`lib/theme/acento.ts`).
  */
 export async function salvarTenantAction(
   tenantId: string,
@@ -61,6 +60,7 @@ export async function salvarTenantAction(
     cep: parsed.data.cep,
     politica_qualidade_nome: parsed.data.politica_qualidade_nome ?? null,
     politica_qualidade_codigo: parsed.data.politica_qualidade_codigo ?? null,
+    ...(parsed.data.cor_acento ? { cor_acento: parsed.data.cor_acento } : {}),
     // 0230: só o administrador do cliente muda o prazo da NC automática, e só do cliente que ele administra agora (Master que
     // assumiu o cliente A não muda o prazo do B), e só quando o envio traz o campo (banco sem a 0230 não tem a coluna).
     ...(podeAdministrarCliente(ctx) && tenantId === ctx!.tenantId && parsed.data.prazo_nc_automatica_dias !== undefined
@@ -109,6 +109,9 @@ export async function salvarTenantAction(
  * Ação separada de `salvarTenantAction` de propósito: upload de arquivo
  * usa FormData, o resto do form usa objeto plano — misturar os dois exigiria
  * reescrever o form inteiro pra FormData sem necessidade.
+ *
+ * Duas versões (DECISÃO-391), as duas em PNG: `padrao`, que traz junto a cor lida da imagem, e `branca`,
+ * da barra escura. O fundo transparente é conferido na tela, onde a imagem é lida.
  */
 export async function uploadLogoAction(
   tenantId: string,
@@ -121,10 +124,13 @@ export async function uploadLogoAction(
   // T-177: o logo é servido na origem do app — só imagem raster (sem SVG).
   const arquivo = await validarArquivoLogo(formData);
   if (!arquivo.ok) return { ok: false, error: arquivo.error };
-  const { file, ext, contentType } = arquivo;
+  const { file, contentType } = arquivo;
+  if (contentType !== "image/png") return { ok: false, error: "Use um PNG com fundo transparente." };
+  const branca = formData.get("versao") === "branca";
+  const cor = formData.get("cor");
 
   const admin = createAdminClient();
-  const path = `${tenantId}/logo.${ext}`;
+  const path = `${tenantId}/${branca ? "logo-branca" : "logo"}.png`;
 
   const { error: upErr } = await admin.storage
     .from("tenant-logos")
@@ -139,7 +145,10 @@ export async function uploadLogoAction(
   // o browser mostraria o logo antigo até um hard refresh.
   const logoUrl = `${pub.publicUrl}?v=${Date.now()}`;
 
-  const { error: dbErr } = await admin.from("tenant").update({ logo_url: logoUrl }).eq("id", tenantId);
+  const mudanca = branca
+    ? { logo_branca_url: logoUrl }
+    : { logo_url: logoUrl, ...(typeof cor === "string" && COR_HEX.test(cor) ? { cor_acento: cor.toUpperCase() } : {}) };
+  const { error: dbErr } = await admin.from("tenant").update(mudanca).eq("id", tenantId);
   if (dbErr) {
     logger.error({ err: dbErr }, "[admin.uploadLogoAction] db");
     return { ok: false, error: "Logo enviado, mas falhou ao salvar a referência." };

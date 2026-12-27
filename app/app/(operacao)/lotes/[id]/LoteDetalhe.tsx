@@ -110,7 +110,7 @@ export function LoteDetalhe({
         data-testid="lote-detalhe-header"
       >
         <div className="flex items-center gap-3 flex-wrap">
-          <h1 className="font-sans font-bold text-forest-ink text-2xl">
+          <h1 className="font-display text-app-h1 text-forest-ink">
             Lote {lote.codigo ?? lote.ticket}
           </h1>
           <StatusBadge status={lote.status} />

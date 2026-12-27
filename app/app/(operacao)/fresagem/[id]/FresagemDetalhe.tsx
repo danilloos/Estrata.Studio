@@ -65,7 +65,7 @@ export function FresagemDetalhe({ fresagem, versoes, podeRestaurar }: FresagemDe
     <div className="p-6 max-w-[1000px] mx-auto space-y-5" data-testid="fresagem-detalhe" data-fresagem-id={fresagem.id}>
       <header className="flex items-center justify-between gap-3 flex-wrap">
         <div>
-          <h1 className="font-sans font-bold text-forest-ink text-2xl">
+          <h1 className="font-display text-app-h1 text-forest-ink">
             {fresagem.rodovia} · KM {fresagem.km_inicial}–{fresagem.km_final}
           </h1>
           <p className="text-app-body text-lichen mt-1">

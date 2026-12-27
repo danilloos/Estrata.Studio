@@ -62,7 +62,7 @@ export default async function DescargaPage() {
   return (
     <div className="p-4 lg:p-6 max-w-[720px] mx-auto space-y-5" data-testid="descarga-page">
       <header>
-        <h1 className="font-sans font-bold text-forest-ink text-2xl">Descarga de carga</h1>
+        <h1 className="font-display text-app-h1 text-forest-ink">Descarga de carga</h1>
         <p className="text-app-body text-lichen mt-1">Leia o QR do ticket ou digite o código, confira a carga e registre.</p>
       </header>
       {apontador && (

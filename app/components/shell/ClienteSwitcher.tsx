@@ -1,5 +1,6 @@
 "use client";
 
+import { SetaIcon } from "@/components/icons/sinais";
 import { useEffect, useRef, useState } from "react";
 import { useTrocarCliente } from "@/lib/hooks/useTrocarCliente";
 import { useMenuTeclado } from "@/lib/hooks/useMenuTeclado";
@@ -61,9 +62,9 @@ export function ClienteSwitcher({ origem, ativo, assumindo, clientes }: ClienteS
         }`}
       >
         {/* Abaixo de sm cabe só a sigla (o nome inteiro está no title, no nome acessível e no menu); de sm para cima, como sempre. */}
-        <span className="hidden sm:inline">Cliente: {ativo.nome} ▾</span>
+        <span className="hidden sm:inline">Cliente: {ativo.nome} <SetaIcon para="baixo" className="inline" /></span>
         <span data-cliente-curto aria-hidden className="sm:hidden">
-          {ativo.nome.trim().slice(0, 2).toUpperCase()} ▾
+          {ativo.nome.trim().slice(0, 2).toUpperCase()} <SetaIcon para="baixo" className="inline" />
         </span>
       </button>
 

@@ -32,6 +32,8 @@ export interface ContextoShell {
   obraAcessivel: boolean;
   /** Cliente (tenant) efetivo: entra na chave do rascunho do aparelho. */
   clienteId: string | null;
+  /** Cor do cadastro do cliente, para `AcentoDoCliente`. */
+  corAcento: string | null;
   sidebar: SidebarContext;
   /** `trecho` (T-281 G): o `Topbar` precisa repassá-lo ao `ContextSwitcher` (`trecho={context.trecho}`). */
   topbar: TopbarContext & { trecho?: TrechoSwitcher };
@@ -58,7 +60,7 @@ export async function montarContextoShell(user: UsuarioShell, obraId: string | n
     // Obras acessíveis agrupadas por concessão (projeto) — fonte única é a
     // mesma do login (listAccessibleObras, RLS resolve).
     listAccessibleObras(),
-    supabase.from("tenant").select("id, nome, logo_url").maybeSingle(),
+    supabase.from("tenant").select("id, nome, logo_url, logo_branca_url, cor_acento").maybeSingle(),
     supabase.from("app_user").select("nome, is_tenant_admin").eq("id", user.id).maybeSingle(),
     // T-209: a linha app_user do Master Admin some enquanto ele assume outro cliente.
     getPlatformContexto(),
@@ -146,20 +148,24 @@ export async function montarContextoShell(user: UsuarioShell, obraId: string | n
   const papelMenu = papelDoMenu({ papelCadastrado, tenantAdmin, platformAdmin });
   // T-275 M3: grupos da administração (e Plataforma, só Master) no mesmo menu.
   const acessoAdmin = acessoAdminDoMenu({ tenantAdmin, platformAdmin });
+  const tenantNome = (tenantRow.data?.nome as string | null) ?? NOME_CURTO;
+  const logoUrl = (tenantRow.data?.logo_url as string | null) ?? null;
+  const logoBrancaUrl = (tenantRow.data?.logo_branca_url as string | null) ?? null;
 
   return {
     precisaAceitar,
     escreve,
     obraAcessivel: obraAtiva !== undefined,
     clienteId: (tenantRow.data?.id as string | undefined) ?? null,
-    sidebar: { tarefasCount, aplicacoesPendentes, papel: papelMenu, ...acessoAdmin },
+    corAcento: (tenantRow.data?.cor_acento as string | null) ?? null,
+    sidebar: { tarefasCount, aplicacoesPendentes, papel: papelMenu, cliente: { nome: tenantNome, logoUrl, logoBrancaUrl }, ...acessoAdmin },
     topbar: {
       concessoes,
       ...(trecho ? { trecho } : {}),
       // Só o laboratório passa `papelFixo` (sem obra ativa): a barra mostra só o nome do cliente.
       ...(papelFixo !== undefined ? { soLaboratorio: true } : {}),
-      logoUrl: (tenantRow.data?.logo_url as string | null) ?? null,
-      tenantNome: (tenantRow.data?.nome as string | null) ?? NOME_CURTO,
+      logoUrl,
+      tenantNome,
       trechoNome: null,
       userInitials: initialsOf(userNome),
       userNome,

@@ -225,13 +225,13 @@ export function ContextSwitcher({
           <img
             src={logoUrl}
             alt=""
-            className="hidden h-6 w-6 rounded object-contain shrink-0 sm:block"
+            className="hidden h-6 w-6 rounded object-contain shrink-0 sm:block lg:hidden"
             data-context-logo
           />
         ) : (
           <span
             aria-hidden
-            className="hidden h-6 w-6 items-center justify-center rounded text-[12px] font-bold text-forest-ink shrink-0 sm:flex"
+            className="hidden h-6 w-6 items-center justify-center rounded text-[12px] font-bold text-forest-ink shrink-0 sm:flex lg:hidden"
           >
             {(tenantNome || "P").slice(0, 2).toUpperCase()}
           </span>

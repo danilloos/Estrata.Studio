@@ -38,7 +38,7 @@ export default async function UsinasPage() {
     <div className="p-4 lg:p-6 max-w-[1200px] mx-auto space-y-5" data-testid="usinas-page">
       <header className="flex items-center justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="font-sans font-bold text-forest-ink text-2xl">Usinas de Asfalto</h1>
+          <h1 className="font-display text-app-h1 text-forest-ink">Usinas de Asfalto</h1>
           <p className="text-app-body text-lichen mt-1">
             {rows.length} cadastrada{rows.length === 1 ? "" : "s"} nesta obra · saldos de
             ligante (t) e RAP (m³) por usina
