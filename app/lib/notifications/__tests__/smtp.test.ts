@@ -45,13 +45,13 @@ describe("enviarPorSmtp", () => {
   });
 
   it("monta o transporte com host, porta e tempos limite, envia e fecha", async () => {
-    expect(await enviarPorSmtp(cfg, "Estrata.Studio <nao-responda@exemplo.com.br>", EMAIL)).toBe(true);
+    expect(await enviarPorSmtp(cfg, "Stratto.studio <nao-responda@exemplo.com.br>", EMAIL)).toBe(true);
     const opts = (createTransport.mock.calls as unknown as Array<[Record<string, unknown>]>)[0][0];
     expect(opts).toMatchObject({ host: "correio", port: 1025, secure: false });
     expect(Number(opts.connectionTimeout)).toBeGreaterThan(0);
     expect(Number(opts.socketTimeout)).toBeGreaterThan(0);
     expect(sendMail).toHaveBeenCalledWith({
-      from: "Estrata.Studio <nao-responda@exemplo.com.br>",
+      from: "Stratto.studio <nao-responda@exemplo.com.br>",
       to: EMAIL.to,
       subject: EMAIL.subject,
       html: EMAIL.html,

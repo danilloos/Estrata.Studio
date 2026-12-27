@@ -1,6 +1,6 @@
 import "server-only";
 import { logger } from "@/lib/logger";
-import { NOME_CURTO } from "@/lib/brand";
+import { NOME_PRODUTO } from "@/lib/brand";
 import { createServerClient } from "@/lib/supabase-server";
 import { resolveTenantId } from "@/lib/tenant";
 import { requireUser } from "@/lib/auth";
@@ -540,7 +540,7 @@ async function enviarEmailsAtribuicao(args: {
       await notificarAtribuicaoTarefa({
         email: u.email,
         nome: u.nome || u.email,
-        atribuidorNome: atribuidor?.nome || NOME_CURTO,
+        atribuidorNome: atribuidor?.nome || NOME_PRODUTO,
         tarefaTitulo: titulo,
         tarefaId: args.tarefaId,
         papel: nova.papel,

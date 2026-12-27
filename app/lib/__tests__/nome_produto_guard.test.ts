@@ -1,13 +1,13 @@
 import { describe, it, expect } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { ENDOSSO_FABRICANTE, NOME_CURTO, NOME_PRODUTO } from "@/lib/brand";
+import { ENDOSSO_FABRICANTE, NOME_PRODUTO } from "@/lib/brand";
 import manifest from "@/app/manifest";
 
 /**
- * Fase 2 (troca de nome): o nome que o cliente lê é "Estrata.Studio".
+ * Troca de nome: o nome que o cliente lê é "Stratto.studio".
  * Este guarda varre o código-fonte de `app/` e falha quando uma linha que NÃO é
- * comentário ainda escreve o nome antigo (título, `metadata`, `aria-label`, `alt`,
+ * comentário ainda escreve um nome antigo, PaviCycle ou Estrata (título, `metadata`, `aria-label`, `alt`,
  * texto de JSX, modelo de e-mail, nome do remetente, propriedade de planilha...).
  * Comentário de código fica fora do escopo (limpeza por módulo, decidida à parte).
  * Identificador interno NÃO muda (cookie, chave de armazenamento, cache, banco,
@@ -17,7 +17,7 @@ const RAIZ = join(__dirname, "..", "..");
 const PASTAS = ["app", "components", "lib", "public"];
 const EXT = /\.(tsx?|js|html|webmanifest)$/;
 
-/** Identificadores internos que continuam com o nome antigo — um motivo por linha. */
+/** Identificadores internos que continuam com um nome antigo, um motivo por linha. */
 const IDENTIFICADORES_INTERNOS: Array<[RegExp, string]> = [
   [/pavicycle_(obra_id|cliente_assumido|assuncao_id|last_seen|painel_|aviso_gps_v1)/g, "cookies e chaves de armazenamento do navegador (mudar desconecta todo mundo)"],
   [/pavicycle[:.](open-command-palette|queue-changed|sidebar-open-groups|copia\.guardadas|clock\.offset)/g, "eventos do navegador e chaves de armazenamento local"],
@@ -25,6 +25,10 @@ const IDENTIFICADORES_INTERNOS: Array<[RegExp, string]> = [
   [/startsWith\("pavicycle-"\)/g, "limpeza dos bancos IndexedDB antigos, pelo prefixo do nome interno"],
   [/RodapePavicycle/g, "nome de arquivo e de componente (identificador, não texto)"],
   [/pavicycle-studio-lockup\.png/g, "nome do arquivo de imagem (fatia do logotipo)"],
+  [/estrata[._:](atividade|rascunho|login_indisponivel|painel_|sessao-expirada|criar-instalacao)/g, "chaves do navegador, cookie, evento e trava do banco (mudar perde rascunho e sessão)"],
+  [/RodapeEstrata|data-rodape-estrata/g, "nome de componente e de atributo (identificador, não texto)"],
+  [/estrata\.studio/gi, "o outro produto, de viabilidade de jazida, que mantém o nome"],
+  [/ESTRATA|StatusEstrata|estrata_v10[38]|Estrata v10[38]/g, "planilha de origem dos critérios de jazida (procedência do dado)"],
 ];
 
 function arquivos(dir: string): string[] {
@@ -58,17 +62,16 @@ function restos(): string[] {
       }
       let resto = linha.replace(/\s\/\/\s.*$/, "");
       for (const [padrao] of IDENTIFICADORES_INTERNOS) resto = resto.replace(padrao, "");
-      if (/pavicycle/i.test(resto)) achados.push(`${rel}:${i + 1}: ${linha.trim().slice(0, 100)}`);
+      if (/pavicycle|estrata/i.test(resto)) achados.push(`${rel}:${i + 1}: ${linha.trim().slice(0, 100)}`);
     });
   }
   return achados;
 }
 
-describe("nome do produto (fase 2)", () => {
-  it("a fonte única do nome é Estrata.Studio", () => {
-    expect(NOME_PRODUTO).toBe("Estrata.Studio");
-    expect(NOME_CURTO).toBe("Estrata");
-    expect(ENDOSSO_FABRICANTE).toBe("Estrata.Studio by vdc.studio");
+describe("nome do produto (fonte única e guarda)", () => {
+  it("a fonte única do nome é Stratto.studio", () => {
+    expect(NOME_PRODUTO).toBe("Stratto.studio");
+    expect(ENDOSSO_FABRICANTE).toBe("Stratto.studio by vdc.studio");
   });
 
   it("nenhum texto visível ao cliente escreve o nome antigo", () => {

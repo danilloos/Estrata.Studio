@@ -45,7 +45,7 @@ describe("NovaSenhaForm", () => {
     abrirCom("/convite?token=tok-convite", "convite");
 
     expect(await screen.findByLabelText("Nova senha")).toBeInTheDocument();
-    expect(screen.getByText(/bem-vindo ao estrata/i)).toBeInTheDocument();
+    expect(screen.getByText(/bem-vindo ao stratto\.studio/i)).toBeInTheDocument();
     expect(window.location.search).toBe("");
   });
 

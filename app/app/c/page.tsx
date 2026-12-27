@@ -19,7 +19,7 @@ export default async function BuscaCargaPage({ searchParams }: { searchParams: P
   if (conf?.ok) redirect(`/c/${conf.codigo}`);
 
   return (
-    <main className="min-h-screen bg-mist px-4 py-8">
+    <main className="min-h-screen bg-parchment px-4 py-8">
       <form method="get" action="/c" className="max-w-sm mx-auto bg-paper border border-subtle rounded-lg p-5 space-y-4">
         <h1 className="font-display text-app-h1 text-forest-ink">Consultar carga</h1>
         <label htmlFor="codigo-carga" className="block text-app-label font-semibold">Código da carga (XXXX-XXXX)</label>

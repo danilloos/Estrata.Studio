@@ -9,7 +9,7 @@ import { faixaKmTexto, kmTexto } from "@/lib/domain/obra/rotulo";
 import { irmasDoTh, nivelParaParams, selecionavel, rotuloPacote, LOTE_SEM } from "@/lib/domain/obra/hierarquia";
 import { ordenarPorKm } from "@/lib/domain/obra/ordem_km";
 import { logger } from "@/lib/logger";
-import { NOME_CURTO } from "@/lib/brand";
+import { NOME_PRODUTO } from "@/lib/brand";
 import { papelDoMenu, acessoAdminDoMenu } from "@/lib/nav";
 import type { SidebarContext } from "@/components/shell/Sidebar";
 import type { TopbarContext } from "@/components/shell/Topbar";
@@ -148,7 +148,7 @@ export async function montarContextoShell(user: UsuarioShell, obraId: string | n
   const papelMenu = papelDoMenu({ papelCadastrado, tenantAdmin, platformAdmin });
   // T-275 M3: grupos da administração (e Plataforma, só Master) no mesmo menu.
   const acessoAdmin = acessoAdminDoMenu({ tenantAdmin, platformAdmin });
-  const tenantNome = (tenantRow.data?.nome as string | null) ?? NOME_CURTO;
+  const tenantNome = (tenantRow.data?.nome as string | null) ?? NOME_PRODUTO;
   const logoUrl = (tenantRow.data?.logo_url as string | null) ?? null;
   const logoBrancaUrl = (tenantRow.data?.logo_branca_url as string | null) ?? null;
 

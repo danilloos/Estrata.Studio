@@ -20,7 +20,7 @@ export function PaginaLegal({
   const inst = instalacaoAtual();
   const rotuloOperador = inst.configurado ? `Privacidade (${inst.operador.nomeCurto})` : "Privacidade";
   return (
-    <main className="min-h-screen bg-mist px-4 py-8" data-pagina-legal>
+    <main className="min-h-screen bg-parchment px-4 py-8" data-pagina-legal>
       <article className="max-w-3xl mx-auto bg-paper rounded-xl shadow-modal px-6 py-8 sm:px-10">
         <h1 className="font-display text-app-h1 text-forest-ink">{titulo}</h1>
         <p className="mt-1 mb-4 text-app-label text-lichen" data-versao>

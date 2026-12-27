@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { NOME_CURTO } from "@/lib/brand";
+import { NOME_PRODUTO } from "@/lib/brand";
 import { useState } from "react";
 import { StatusBadge, ALL_STATUS } from "@/components/ui/StatusBadge";
 import { TipBasic } from "@/components/ui/TipBasic";
@@ -12,10 +12,10 @@ import { FormPanel } from "@/components/ui/FormPanel";
 import { Dropzone } from "@/components/ui/Dropzone";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import {
-BrandIcon,
 BrandLockup,
 BrandWordmark,
 } from "@/components/brand/BrandMark";
+import { MarcaS } from "@/components/brand/MarcaS";
 import {
 teorReal,
 toleranciaTeor,
@@ -135,29 +135,17 @@ DESIGN.md
 
 {/* ---- Marca ---- */}
 <section className="mb-10">
-<SectionTitle title="Testemunho em estratos">
-Quatro anéis concêntricos = camadas do pavimento (revestimento, base,
-sub-base, subleito), uma cor da rampa por anel, núcleo ciano.
+<SectionTitle title="Logomarca e símbolo">
+O nome inteiro em letras próprias, com o S em três camadas. O símbolo sozinho
+sai só em etiqueta, ícone do aplicativo e espaço apertado.
 </SectionTitle>
-<div className="flex items-center gap-8 rounded-card bg-paper p-6 elev-lattice">
-<div className="flex flex-col items-center gap-2">
-<BrandIcon size={56} />
-<span className="font-mono text-[12px] text-stone">multicolor</span>
-</div>
-<div className="flex flex-col items-center gap-2">
-<div className="rounded-sm bg-forest-ink p-3">
-<BrandIcon size={56} variant="reverse" />
-</div>
-<span className="font-mono text-[12px] text-stone">reverse</span>
-</div>
-<div className="flex flex-col items-center gap-2 text-forest-ink">
-<BrandIcon size={56} variant="mono" />
-<span className="font-mono text-[12px] text-stone">mono</span>
-</div>
-<div className="flex flex-col gap-3 border-l border-data pl-8">
+<div className="flex flex-wrap items-center gap-8 rounded-card bg-paper p-6 text-forest-ink elev-lattice">
 <BrandWordmark size={28} />
-<BrandWordmark size={20} short />
+<div className="rounded-sm bg-forest-ink p-4 text-paper">
+<BrandWordmark size={28} variant="reverse" />
 </div>
+<BrandWordmark size={28} variant="mono" />
+<MarcaS className="size-14" />
 </div>
 </section>
 
@@ -271,7 +259,7 @@ Cell · 1.284,6 t · 4,82 %
 Escala de marketing
 </p>
 <p className="font-display text-mkt-heading text-forest-ink">
-{NOME_CURTO}
+{NOME_PRODUTO}
 </p>
 <p className="mt-3 text-mkt-sub text-lichen">
 Sub · rastreabilidade de ponta a ponta

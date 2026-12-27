@@ -2,7 +2,7 @@ import { AdminHomeIcon } from "@/components/icons/nav";
 import { BackLink } from "@/components/ui/BackLink";
 import { AdminShell } from "@/components/shell/AdminShell";
 import { requireAdmin } from "@/lib/admin/queries";
-import { NOME_CURTO } from "@/lib/brand";
+import { NOME_PRODUTO } from "@/lib/brand";
 import { exigirAceiteVigente } from "@/lib/lgpd/aceite";
 import { listVersoesPolitica } from "@/lib/lgpd/politica_queries";
 import Link from "next/link";
@@ -87,7 +87,7 @@ export default async function AdminLayout({
       <AdminShell
         sidebar={{
           tarefasCount: 0,
-          cliente: { nome: ctx.tenantNome ?? NOME_CURTO, logoUrl: ctx.tenantLogoUrl, logoBrancaUrl: ctx.tenantLogoBrancaUrl },
+          cliente: { nome: ctx.tenantNome ?? NOME_PRODUTO, logoUrl: ctx.tenantLogoUrl, logoBrancaUrl: ctx.tenantLogoBrancaUrl },
           papel: "admin",
           administra: true,
           plataforma: ctx.isPlatformAdmin,

@@ -17,17 +17,17 @@ exports[`e-mail acesso-bloqueado > retrato do HTML 1`] = `
 <tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:14px">
 <tr><td bgcolor="#e9eceb" style="padding:20px 28px;background-color:#e9eceb;border-bottom:2px solid #262b2f;border-radius:14px 14px 0 0">
-<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Estrata.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Stratto.studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
 </td></tr>
 <tr><td style="padding:28px 28px 12px">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px"><tr><td style="padding:4px 12px;border:1px solid #a32d26;border-radius:22px;background-color:#ffffff;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;font-weight:600;line-height:1.3;color:#8e2a24"><span aria-hidden="true">✕</span> Acesso bloqueado</td></tr></table><h1 style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:500;color:#262b2f">Seu acesso foi bloqueado</h1>
-<p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Um administrador bloqueou o seu acesso ao Estrata.Studio. Você não consegue entrar até o acesso voltar.</p><p style="margin:0 0 10px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#535b61">Se você acha que foi um engano, fale com o administrador do seu cliente.</p>
+<p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Um administrador bloqueou o seu acesso ao Stratto.studio. Você não consegue entrar até o acesso voltar.</p><p style="margin:0 0 10px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#535b61">Se você acha que foi um engano, fale com o administrador do seu cliente.</p>
 </td></tr>
 <!--rodape-->
 <tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este aviso porque um administrador mudou o acesso da sua conta.</p>
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
-<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Estrata.Studio by vdc.studio</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
 </table>
 </td></tr>
@@ -53,18 +53,18 @@ exports[`e-mail acesso-restaurado > retrato do HTML 1`] = `
 <tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:14px">
 <tr><td bgcolor="#e9eceb" style="padding:20px 28px;background-color:#e9eceb;border-bottom:2px solid #262b2f;border-radius:14px 14px 0 0">
-<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Estrata.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Stratto.studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
 </td></tr>
 <tr><td style="padding:28px 28px 12px">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px"><tr><td style="padding:4px 12px;border:1px solid #1c6b43;border-radius:22px;background-color:#ffffff;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;font-weight:600;line-height:1.3;color:#14502f"><span aria-hidden="true">✓</span> Acesso restaurado</td></tr></table><h1 style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:500;color:#262b2f">Seu acesso foi restaurado</h1>
-<p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Um administrador restaurou o seu acesso ao Estrata.Studio. Você já pode entrar.</p><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 14px"><tr><td align="center" bgcolor="#262b2f" style="border-radius:29px;background-color:#262b2f"><a href="http://localhost:3000/login" style="display:inline-block;padding:14px 28px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#e9eceb;text-decoration:none;border-radius:29px">Entrar</a></td></tr></table>
+<p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Um administrador restaurou o seu acesso ao Stratto.studio. Você já pode entrar.</p><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 14px"><tr><td align="center" bgcolor="#262b2f" style="border-radius:29px;background-color:#262b2f"><a href="http://localhost:3000/login" style="display:inline-block;padding:14px 28px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#e9eceb;text-decoration:none;border-radius:29px">Entrar</a></td></tr></table>
             <p style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Se o botão não abrir, copie este endereço no navegador:<br/><span style="font-family:Menlo,Consolas,'Courier New',monospace;word-break:break-all">http://localhost:3000/login</span></p>
 </td></tr>
 <!--rodape-->
 <tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este aviso porque um administrador mudou o acesso da sua conta.</p>
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
-<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Estrata.Studio by vdc.studio</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
 </table>
 </td></tr>
@@ -90,7 +90,7 @@ exports[`e-mail atribuicao-tarefa > retrato do HTML 1`] = `
 <tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:14px">
 <tr><td bgcolor="#e9eceb" style="padding:20px 28px;background-color:#e9eceb;border-bottom:2px solid #262b2f;border-radius:14px 14px 0 0">
-<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Estrata.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Stratto.studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
 </td></tr>
 <tr><td style="padding:28px 28px 12px">
 <h1 style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:500;color:#262b2f">Você recebeu uma tarefa</h1>
@@ -101,7 +101,7 @@ exports[`e-mail atribuicao-tarefa > retrato do HTML 1`] = `
 <tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este aviso porque foi designado a uma tarefa.</p>
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
-<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Estrata.Studio by vdc.studio</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
 </table>
 </td></tr>
@@ -127,11 +127,11 @@ exports[`e-mail convite > retrato do HTML 1`] = `
 <tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:14px">
 <tr><td bgcolor="#e9eceb" style="padding:20px 28px;background-color:#e9eceb;border-bottom:2px solid #262b2f;border-radius:14px 14px 0 0">
-<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Estrata.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Stratto.studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
 </td></tr>
 <tr><td style="padding:28px 28px 12px">
 <h1 style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:500;color:#262b2f">Você recebeu um convite</h1>
-<p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f"><strong>Cliente Teste</strong> convidou você para usar o Estrata.Studio.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Você terá acesso ao projeto <strong>Obra Norte</strong> como <strong>Gestor</strong>.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">O Estrata.Studio reúne o controle tecnológico das obras: ensaios, lotes de material, aplicações em campo e não conformidades.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">No primeiro acesso, você define sua senha, aceita a Política de Privacidade do seu cliente e declara ter 18 anos ou mais.</p><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 14px"><tr><td align="center" bgcolor="#262b2f" style="border-radius:29px;background-color:#262b2f"><a href="https://app.exemplo.test/x?token=abc123" style="display:inline-block;padding:14px 28px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#e9eceb;text-decoration:none;border-radius:29px">Definir senha</a></td></tr></table>
+<p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f"><strong>Cliente Teste</strong> convidou você para usar o Stratto.studio.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Você terá acesso ao projeto <strong>Obra Norte</strong> como <strong>Gestor</strong>.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">O Stratto.studio reúne o controle tecnológico das obras: ensaios, lotes de material, aplicações em campo e não conformidades.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">No primeiro acesso, você define sua senha, aceita a Política de Privacidade do seu cliente e declara ter 18 anos ou mais.</p><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 14px"><tr><td align="center" bgcolor="#262b2f" style="border-radius:29px;background-color:#262b2f"><a href="https://app.exemplo.test/x?token=abc123" style="display:inline-block;padding:14px 28px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#e9eceb;text-decoration:none;border-radius:29px">Definir senha</a></td></tr></table>
             <p style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Se o botão não abrir, copie este endereço no navegador:<br/><span style="font-family:Menlo,Consolas,'Courier New',monospace;word-break:break-all">https://app.exemplo.test/x?token=abc123</span></p><p style="margin:0 0 10px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#535b61">O link vale por 24 horas e só funciona uma vez.</p><p style="margin:0 0 10px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#535b61">Se você não esperava este convite, ignore este e-mail.</p>
 </td></tr>
 <!--rodape-->
@@ -139,7 +139,7 @@ exports[`e-mail convite > retrato do HTML 1`] = `
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este e-mail porque um administrador criou um convite para este endereço.</p>
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Cliente: Cliente Teste</p>
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
-<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Estrata.Studio by vdc.studio</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
 </table>
 </td></tr>
@@ -165,11 +165,11 @@ exports[`e-mail convite-sem-projeto > retrato do HTML 1`] = `
 <tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:14px">
 <tr><td bgcolor="#e9eceb" style="padding:20px 28px;background-color:#e9eceb;border-bottom:2px solid #262b2f;border-radius:14px 14px 0 0">
-<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Estrata.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Stratto.studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
 </td></tr>
 <tr><td style="padding:28px 28px 12px">
 <h1 style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:500;color:#262b2f">Você recebeu um convite</h1>
-<p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f"><strong>Cliente Teste</strong> convidou você para usar o Estrata.Studio.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">O Estrata.Studio reúne o controle tecnológico das obras: ensaios, lotes de material, aplicações em campo e não conformidades.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">No primeiro acesso, você define sua senha, aceita a Política de Privacidade do seu cliente e declara ter 18 anos ou mais.</p><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 14px"><tr><td align="center" bgcolor="#262b2f" style="border-radius:29px;background-color:#262b2f"><a href="https://app.exemplo.test/x?token=abc123" style="display:inline-block;padding:14px 28px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#e9eceb;text-decoration:none;border-radius:29px">Definir senha</a></td></tr></table>
+<p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f"><strong>Cliente Teste</strong> convidou você para usar o Stratto.studio.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">O Stratto.studio reúne o controle tecnológico das obras: ensaios, lotes de material, aplicações em campo e não conformidades.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">No primeiro acesso, você define sua senha, aceita a Política de Privacidade do seu cliente e declara ter 18 anos ou mais.</p><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 14px"><tr><td align="center" bgcolor="#262b2f" style="border-radius:29px;background-color:#262b2f"><a href="https://app.exemplo.test/x?token=abc123" style="display:inline-block;padding:14px 28px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#e9eceb;text-decoration:none;border-radius:29px">Definir senha</a></td></tr></table>
             <p style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Se o botão não abrir, copie este endereço no navegador:<br/><span style="font-family:Menlo,Consolas,'Courier New',monospace;word-break:break-all">https://app.exemplo.test/x?token=abc123</span></p><p style="margin:0 0 10px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#535b61">O link vale por 24 horas e só funciona uma vez.</p><p style="margin:0 0 10px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#535b61">Se você não esperava este convite, ignore este e-mail.</p>
 </td></tr>
 <!--rodape-->
@@ -177,7 +177,7 @@ exports[`e-mail convite-sem-projeto > retrato do HTML 1`] = `
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este e-mail porque um administrador criou um convite para este endereço.</p>
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Cliente: Cliente Teste</p>
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
-<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Estrata.Studio by vdc.studio</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
 </table>
 </td></tr>
@@ -203,7 +203,7 @@ exports[`e-mail link-senha-gerado > retrato do HTML 1`] = `
 <tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:14px">
 <tr><td bgcolor="#e9eceb" style="padding:20px 28px;background-color:#e9eceb;border-bottom:2px solid #262b2f;border-radius:14px 14px 0 0">
-<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Estrata.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Stratto.studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
 </td></tr>
 <tr><td style="padding:28px 28px 12px">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px"><tr><td style="padding:4px 12px;border:1px solid #a84a08;border-radius:22px;background-color:#ffffff;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;font-weight:600;line-height:1.3;color:#8a3c06"><span aria-hidden="true">▲</span> Aviso de segurança</td></tr></table><h1 style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:500;color:#262b2f">Link de nova senha gerado</h1>
@@ -213,7 +213,7 @@ exports[`e-mail link-senha-gerado > retrato do HTML 1`] = `
 <tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este aviso porque um administrador gerou um link de senha para esta conta.</p>
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
-<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Estrata.Studio by vdc.studio</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
 </table>
 </td></tr>
@@ -239,7 +239,7 @@ exports[`e-mail mencao-tarefa > retrato do HTML 1`] = `
 <tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:14px">
 <tr><td bgcolor="#e9eceb" style="padding:20px 28px;background-color:#e9eceb;border-bottom:2px solid #262b2f;border-radius:14px 14px 0 0">
-<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Estrata.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Stratto.studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
 </td></tr>
 <tr><td style="padding:28px 28px 12px">
 <h1 style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:500;color:#262b2f">Você foi mencionado em uma tarefa</h1>
@@ -250,7 +250,7 @@ exports[`e-mail mencao-tarefa > retrato do HTML 1`] = `
 <tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este aviso porque foi mencionado em um comentário.</p>
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
-<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Estrata.Studio by vdc.studio</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
 </table>
 </td></tr>
@@ -276,7 +276,7 @@ exports[`e-mail nc-aberta > retrato do HTML 1`] = `
 <tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:14px">
 <tr><td bgcolor="#e9eceb" style="padding:20px 28px;background-color:#e9eceb;border-bottom:2px solid #262b2f;border-radius:14px 14px 0 0">
-<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Estrata.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Stratto.studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
 </td></tr>
 <tr><td style="padding:28px 28px 12px">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px"><tr><td style="padding:4px 12px;border:1px solid #a32d26;border-radius:22px;background-color:#ffffff;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;font-weight:600;line-height:1.3;color:#8e2a24"><span aria-hidden="true">✕</span> Não conformidade aberta</td></tr></table><h1 style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:500;color:#262b2f">NC-2026-0007 — Ficha reprovada</h1>
@@ -287,7 +287,7 @@ exports[`e-mail nc-aberta > retrato do HTML 1`] = `
 <tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este aviso porque acompanha as não conformidades desta obra como gestor ou administrador.</p>
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
-<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Estrata.Studio by vdc.studio</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
 </table>
 </td></tr>
@@ -313,7 +313,7 @@ exports[`e-mail nc-decisao-cancelamento > retrato do HTML 1`] = `
 <tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:14px">
 <tr><td bgcolor="#e9eceb" style="padding:20px 28px;background-color:#e9eceb;border-bottom:2px solid #262b2f;border-radius:14px 14px 0 0">
-<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Estrata.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Stratto.studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
 </td></tr>
 <tr><td style="padding:28px 28px 12px">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px"><tr><td style="padding:4px 12px;border:1px solid #a84a08;border-radius:22px;background-color:#ffffff;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;font-weight:600;line-height:1.3;color:#8a3c06"><span aria-hidden="true">▲</span> Pedido recusado</td></tr></table><h1 style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:500;color:#262b2f">NC-2026-0007 — Ficha reprovada</h1>
@@ -324,7 +324,7 @@ exports[`e-mail nc-decisao-cancelamento > retrato do HTML 1`] = `
 <tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este aviso porque pediu o cancelamento desta não conformidade.</p>
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
-<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Estrata.Studio by vdc.studio</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
 </table>
 </td></tr>
@@ -350,7 +350,7 @@ exports[`e-mail nc-pedido-cancelamento > retrato do HTML 1`] = `
 <tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:14px">
 <tr><td bgcolor="#e9eceb" style="padding:20px 28px;background-color:#e9eceb;border-bottom:2px solid #262b2f;border-radius:14px 14px 0 0">
-<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Estrata.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Stratto.studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
 </td></tr>
 <tr><td style="padding:28px 28px 12px">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px"><tr><td style="padding:4px 12px;border:1px solid #a84a08;border-radius:22px;background-color:#ffffff;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;font-weight:600;line-height:1.3;color:#8a3c06"><span aria-hidden="true">▲</span> Cancelamento em conferência</td></tr></table><h1 style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:500;color:#262b2f">NC-2026-0007 — Ficha reprovada</h1>
@@ -361,7 +361,7 @@ exports[`e-mail nc-pedido-cancelamento > retrato do HTML 1`] = `
 <tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este aviso porque pode conferir cancelamentos de não conformidade desta obra como gestor ou administrador.</p>
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
-<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Estrata.Studio by vdc.studio</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
 </table>
 </td></tr>
@@ -387,7 +387,7 @@ exports[`e-mail nc-responsavel-transferido > retrato do HTML 1`] = `
 <tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:14px">
 <tr><td bgcolor="#e9eceb" style="padding:20px 28px;background-color:#e9eceb;border-bottom:2px solid #262b2f;border-radius:14px 14px 0 0">
-<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Estrata.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Stratto.studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
 </td></tr>
 <tr><td style="padding:28px 28px 12px">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px"><tr><td style="padding:4px 12px;border:1px solid #a84a08;border-radius:22px;background-color:#ffffff;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;font-weight:600;line-height:1.3;color:#8a3c06"><span aria-hidden="true">▲</span> Você é o responsável</td></tr></table><h1 style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:500;color:#262b2f">NC-2026-0007 — Ficha reprovada</h1>
@@ -398,7 +398,7 @@ exports[`e-mail nc-responsavel-transferido > retrato do HTML 1`] = `
 <tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este aviso porque passou a ser o responsável por esta não conformidade.</p>
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
-<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Estrata.Studio by vdc.studio</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
 </table>
 </td></tr>
@@ -424,7 +424,7 @@ exports[`e-mail obra-atribuida > retrato do HTML 1`] = `
 <tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:14px">
 <tr><td bgcolor="#e9eceb" style="padding:20px 28px;background-color:#e9eceb;border-bottom:2px solid #262b2f;border-radius:14px 14px 0 0">
-<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Estrata.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Stratto.studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
 </td></tr>
 <tr><td style="padding:28px 28px 12px">
 <h1 style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:500;color:#262b2f">Novo acesso concedido</h1>
@@ -435,7 +435,7 @@ exports[`e-mail obra-atribuida > retrato do HTML 1`] = `
 <tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este aviso porque um administrador mudou os seus acessos.</p>
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
-<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Estrata.Studio by vdc.studio</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
 </table>
 </td></tr>
@@ -461,7 +461,7 @@ exports[`e-mail perfil-alterado > retrato do HTML 1`] = `
 <tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:14px">
 <tr><td bgcolor="#e9eceb" style="padding:20px 28px;background-color:#e9eceb;border-bottom:2px solid #262b2f;border-radius:14px 14px 0 0">
-<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Estrata.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Stratto.studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
 </td></tr>
 <tr><td style="padding:28px 28px 12px">
 <h1 style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:500;color:#262b2f">Os dados da sua conta mudaram</h1>
@@ -471,7 +471,7 @@ exports[`e-mail perfil-alterado > retrato do HTML 1`] = `
 <tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este aviso porque os dados da sua conta mudaram.</p>
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
-<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Estrata.Studio by vdc.studio</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
 </table>
 </td></tr>
@@ -497,7 +497,7 @@ exports[`e-mail recalculo-concluido > retrato do HTML 1`] = `
 <tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:14px">
 <tr><td bgcolor="#e9eceb" style="padding:20px 28px;background-color:#e9eceb;border-bottom:2px solid #262b2f;border-radius:14px 14px 0 0">
-<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Estrata.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Stratto.studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
 </td></tr>
 <tr><td style="padding:28px 28px 12px">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px"><tr><td style="padding:4px 12px;border:1px solid #1c6b43;border-radius:22px;background-color:#ffffff;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;font-weight:600;line-height:1.3;color:#14502f"><span aria-hidden="true">✓</span> Recálculo concluído</td></tr></table><h1 style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:500;color:#262b2f">Recálculo concluído</h1>
@@ -508,7 +508,7 @@ exports[`e-mail recalculo-concluido > retrato do HTML 1`] = `
 <tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este aviso porque pediu este recálculo.</p>
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
-<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Estrata.Studio by vdc.studio</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
 </table>
 </td></tr>
@@ -534,7 +534,7 @@ exports[`e-mail recalculo-falhou > retrato do HTML 1`] = `
 <tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:14px">
 <tr><td bgcolor="#e9eceb" style="padding:20px 28px;background-color:#e9eceb;border-bottom:2px solid #262b2f;border-radius:14px 14px 0 0">
-<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Estrata.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Stratto.studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
 </td></tr>
 <tr><td style="padding:28px 28px 12px">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px"><tr><td style="padding:4px 12px;border:1px solid #a32d26;border-radius:22px;background-color:#ffffff;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;font-weight:600;line-height:1.3;color:#8e2a24"><span aria-hidden="true">✕</span> Recálculo falhou</td></tr></table><h1 style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:500;color:#262b2f">Recálculo falhou</h1>
@@ -545,7 +545,7 @@ exports[`e-mail recalculo-falhou > retrato do HTML 1`] = `
 <tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este aviso porque pediu este recálculo.</p>
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
-<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Estrata.Studio by vdc.studio</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
 </table>
 </td></tr>
@@ -571,7 +571,7 @@ exports[`e-mail recuperacao-senha > retrato do HTML 1`] = `
 <tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:14px">
 <tr><td bgcolor="#e9eceb" style="padding:20px 28px;background-color:#e9eceb;border-bottom:2px solid #262b2f;border-radius:14px 14px 0 0">
-<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Estrata.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Stratto.studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
 </td></tr>
 <tr><td style="padding:28px 28px 12px">
 <h1 style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:500;color:#262b2f">Criar nova senha</h1>
@@ -582,7 +582,7 @@ exports[`e-mail recuperacao-senha > retrato do HTML 1`] = `
 <tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este e-mail porque alguém pediu a recuperação de senha para este endereço.</p>
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
-<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Estrata.Studio by vdc.studio</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
 </table>
 </td></tr>
@@ -608,7 +608,7 @@ exports[`e-mail restauracao-conta > retrato do HTML 1`] = `
 <tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:14px">
 <tr><td bgcolor="#e9eceb" style="padding:20px 28px;background-color:#e9eceb;border-bottom:2px solid #262b2f;border-radius:14px 14px 0 0">
-<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Estrata.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Stratto.studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
 </td></tr>
 <tr><td style="padding:28px 28px 12px">
 <h1 style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:500;color:#262b2f">Restaurar sua conta</h1>
@@ -619,7 +619,7 @@ exports[`e-mail restauracao-conta > retrato do HTML 1`] = `
 <tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este e-mail porque alguém pediu a restauração de conta para este endereço.</p>
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
-<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Estrata.Studio by vdc.studio</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
 </table>
 </td></tr>
@@ -645,18 +645,18 @@ exports[`e-mail senha-alterada > retrato do HTML 1`] = `
 <tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:14px">
 <tr><td bgcolor="#e9eceb" style="padding:20px 28px;background-color:#e9eceb;border-bottom:2px solid #262b2f;border-radius:14px 14px 0 0">
-<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Estrata.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="Stratto.studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
 </td></tr>
 <tr><td style="padding:28px 28px 12px">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px"><tr><td style="padding:4px 12px;border:1px solid #a84a08;border-radius:22px;background-color:#ffffff;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;font-weight:600;line-height:1.3;color:#8a3c06"><span aria-hidden="true">▲</span> Aviso de segurança</td></tr></table><h1 style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:500;color:#262b2f">Sua senha foi alterada</h1>
-<p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">A senha da sua conta no Estrata.Studio foi alterada.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Se foi você, não precisa fazer nada.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Se você não fez esta troca, crie uma nova senha agora e avise o administrador do seu cliente.</p><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 14px"><tr><td align="center" bgcolor="#262b2f" style="border-radius:29px;background-color:#262b2f"><a href="http://localhost:3000/recuperar-senha" style="display:inline-block;padding:14px 28px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#e9eceb;text-decoration:none;border-radius:29px">Criar nova senha</a></td></tr></table>
+<p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">A senha da sua conta no Stratto.studio foi alterada.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Se foi você, não precisa fazer nada.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Se você não fez esta troca, crie uma nova senha agora e avise o administrador do seu cliente.</p><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 14px"><tr><td align="center" bgcolor="#262b2f" style="border-radius:29px;background-color:#262b2f"><a href="http://localhost:3000/recuperar-senha" style="display:inline-block;padding:14px 28px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#e9eceb;text-decoration:none;border-radius:29px">Criar nova senha</a></td></tr></table>
             <p style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Se o botão não abrir, copie este endereço no navegador:<br/><span style="font-family:Menlo,Consolas,'Courier New',monospace;word-break:break-all">http://localhost:3000/recuperar-senha</span></p>
 </td></tr>
 <!--rodape-->
 <tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este aviso porque a senha desta conta mudou.</p>
 <p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
-<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Estrata.Studio by vdc.studio</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Stratto.studio by vdc.studio</p>
 </td></tr>
 </table>
 </td></tr>

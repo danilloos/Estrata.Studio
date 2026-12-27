@@ -14,7 +14,7 @@ import {
 import { NAV_ICON_BY_HREF } from "@/components/icons/nav";
 import { BrandLockup } from "@/components/brand/BrandMark";
 import { Logo } from "@/components/obras/MarcaCliente";
-import { NOME_CURTO } from "@/lib/brand";
+import { NOME_PRODUTO } from "@/lib/brand";
 import { getBuildNumber } from "@/lib/build-info";
 import { seloPendentes } from "@/lib/descarga/status";
 import { routeProgressStart, useRouteProgress } from "@/lib/hooks/useRouteProgress";
@@ -89,7 +89,7 @@ function seloDoItem(href: string, context: SidebarContext): { testId: string; te
  * 1. Logo branca do cliente sobre o asfalto; sem ela, a padrão em placa branca (DECISÃO-391)
  * 2. Nav-items em grupos colapsáveis (T-82; 7 grupos e menu por papel, T-275), pílula ativa no acento do
  *    tenant (T-86), badge de tarefas (T-63)
- * 3. Assinatura Estrata.Studio e build number
+ * 3. Assinatura do produto e build number
  *
  * T-65: abaixo de `lg` é DRAWER (abre pelo hambúrguer do Topbar).
  *
@@ -254,7 +254,7 @@ export function Sidebar({
         data-cliente-marca
         className={clsx("flex min-h-[92px] flex-none items-center justify-center px-5 py-4", placa ? "bg-paper" : "border-b border-white/10")}
       >
-        <Logo url={cliente?.logoBrancaUrl || cliente?.logoUrl || null} nome={cliente?.nome ?? NOME_CURTO} tamanho="barra" inverso={!placa} />
+        <Logo url={cliente?.logoBrancaUrl || cliente?.logoUrl || null} nome={cliente?.nome ?? NOME_PRODUTO} tamanho="barra" inverso={!placa} />
       </div>
 
       {/* Nav — T-82: agrupada em 4 seções colapsáveis */}
@@ -321,7 +321,7 @@ export function Sidebar({
                               onFecharMobile?.();
                               if (!isActive) routeProgressStart();
                             }}
-                            // Item ativo = cor do cliente clareada (amarelo do Estrata sem cor
+                            // Item ativo = cor do cliente clareada (amarelo do sistema sem cor
                             // própria), com texto escuro. T-275 M4: a pílula é um
                             // elemento só (layoutId) que desliza entre itens.
                             className={`relative flex items-center w-full min-h-11 lg:min-h-0 px-3 py-2.5 rounded-pill cursor-pointer transition-colors ${

@@ -12,7 +12,7 @@ import { Sidebar } from "../Sidebar";
 
 const base = { tarefasCount: 0, papel: "gestor" };
 
-/** O cliente se reconhece no alto da barra; o Estrata assina no pé (DECISÃO-390). */
+/** O cliente se reconhece no alto da barra; o produto assina no pé (DECISÃO-390). */
 describe("identidade do cliente na barra esquerda", () => {
   it("logo branca do cliente direto sobre a barra escura", () => {
     const cliente = { nome: "Concessionária Exemplo", logoUrl: "https://x.test/logo.png", logoBrancaUrl: "https://x.test/branca.png" };
@@ -22,16 +22,16 @@ describe("identidade do cliente na barra esquerda", () => {
     expect(alto.className).not.toContain("bg-paper");
   });
 
-  it("só com a logo padrão, ela fica em placa branca, e marca Estrata no pé", () => {
+  it("só com a logo padrão, ela fica em placa branca, e a marca do produto no pé", () => {
     const { container } = render(
       <Sidebar context={{ ...base, cliente: { nome: "Concessionária Exemplo", logoUrl: "https://x.test/logo.png" } }} />,
     );
     const alto = container.querySelector<HTMLElement>("[data-cliente-marca]")!;
     expect(within(alto).getByRole("img", { name: "Concessionária Exemplo" })).toHaveAttribute("src", "https://x.test/logo.png");
     expect(alto.className).toContain("bg-paper");
-    expect(alto.querySelector("[data-brand-icon]")).toBeNull();
+    expect(alto.querySelector("[data-brand-wordmark]")).toBeNull();
     const pe = container.querySelector<HTMLElement>("[data-sidebar-pe]")!;
-    expect(pe.querySelector('[data-brand-wordmark="full"]')).toHaveTextContent("Estrata.Studio");
+    expect(within(pe).getByRole("img", { name: "Stratto.studio" })).toBeInTheDocument();
     expect(alto.compareDocumentPosition(pe) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -46,7 +46,7 @@ describe("identidade do cliente na barra esquerda", () => {
   it("no celular a administração assina no fim da página", () => {
     const { container } = render(<AdminShell sidebar={base}>conteúdo</AdminShell>);
     const rodape = container.querySelector("footer[data-rodape-estrata]")!;
-    expect(rodape).toHaveTextContent("Estrata.Studio");
+    expect(within(rodape as HTMLElement).getByRole("img", { name: "Stratto.studio" })).toBeInTheDocument();
     expect(rodape.className).toContain("lg:hidden");
   });
 });

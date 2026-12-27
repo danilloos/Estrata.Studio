@@ -50,18 +50,18 @@ A configuração da instalação (quem opera os dados, endereço, remetente, mon
 - Endereço e e-mail: `NEXT_PUBLIC_APP_URL` (ARG de build; obrigatória em produção), `EMAIL_REMETENTE` (obrigatória em produção).
 - Monitoramento: `MONITORAMENTO_ATIVO` (sinônimo aceito: `RENDER=true`), `NEXT_PUBLIC_SENTRY_DSN`.
 - Servidor próprio: `AUTH_BASE_URL`, `DATA_API_URL`, `AUTH_ORIGIN` (sinônimos dos `NEON_*`, lidos só por `app/lib/instalacao/servicos.ts`), `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE`, `EMAIL_MOTOR`, `MAPA_ESTILO_URL`, `MAPA_ESTILO_HIBRIDO_URL`. O serviço `auth/` tem testes próprios: `cd auth && npm test`.
-- Marca: não é variável. Fica em `app/lib/brand.ts` (mais `app/public/offline.html` e os ícones).
+- Marca: não é variável. Fica em `app/lib/brand.ts` e `app/lib/marca_desenho.ts` (mais `app/public/offline.html` e os ícones).
 
 ## Nome do produto e nomes internos
 
-- O nome que o cliente lê é "Estrata.Studio" (forma curta "Estrata" no texto do logotipo; "E.S" na vitrine). Ele vem das constantes de `app/lib/brand.ts` (`NOME_PRODUTO`, `NOME_CURTO`, `NOME_SUFIXO`, `ENDOSSO_FABRICANTE`). Tela, e-mail, PDF e Excel leem dali. Marca e logotipo: `DESIGN.md`.
+- O nome que o cliente lê é "Stratto.studio", sempre inteiro e só com o primeiro S maiúsculo. Ele vem das constantes de `app/lib/brand.ts` (`NOME_PRODUTO`, `ENDOSSO_FABRICANTE`). Tela, e-mail, PDF e Excel leem dali. Marca e logotipo: `DESIGN.md`.
 - O teste `app/lib/__tests__/nome_produto_guard.test.ts` falha se um texto fora de comentário ainda traz o nome anterior, salvo os identificadores internos da lista dele.
 - **Nomes internos mantidos de propósito** (trocar um deles desconecta usuários, perde fila offline ou quebra instalações existentes):
   - cookies `pc_session`, `pc_jwt` e `pavicycle_*`; chaves, eventos e bancos de armazenamento do navegador `pavicycle:*`, `pavicycle.*` e `pavicycle-*` (IndexedDB, caches do service worker);
   - nome do pacote npm, do serviço em `render.yaml`, do banco, do bucket, de container, volume e rede do Docker (`pavicycle*`);
   - esquema do registro de migrations `supabase_migrations` e arquivos `app/lib/supabase-*`;
   - componente `RodapePavicycle` e imagem `app/public/brand/pavicycle-studio-lockup.png` (usada no e-mail).
-- Os identificadores do servidor próprio (`estrata_*`) são novos e não fazem parte desta lista.
+- Os identificadores com `estrata` (cookie, rascunho, banco, contêiner e pacote do aplicativo de campo) e o endereço do repositório também ficam: vêm do nome anterior, Estrata.Studio.
 
 ## Verificação antes de entregar
 

@@ -27,7 +27,7 @@ O código segue estas decisões. Mudar uma delas é decisão do dono do produto.
 
 ## Produto
 
-- **Nome:** Estrata.Studio, forma curta "E.S", com o endosso do fabricante (`app/lib/brand.ts`).
+- **Nome:** Stratto.studio (até 2026-12-27, Estrata.Studio), sempre inteiro, com o endosso do fabricante (`app/lib/brand.ts`).
 - **Visual e marca:** `DESIGN.md`. O logotipo é marca desenhada pelo titular.
 - **Endereço e remetente:** vêm da configuração da instalação (`NEXT_PUBLIC_APP_URL`, `EMAIL_REMETENTE`); nenhum valor fixo no código (bloco "Instalação neutra" abaixo).
 - **Nomes internos** (cookies, banco, pacote, serviço, container) mantêm o nome anterior de propósito (`docs/desenvolvimento.md`).

@@ -58,18 +58,14 @@ describe("LoginScene", () => {
       expect(corte?.parentElement?.className).toMatch(/hidden lg:block/);
     });
 
-    it("marca Estrata.Studio no header do card", () => {
+    it("marca Stratto.studio no header do card", () => {
       const { container } = render(
         <LoginScene
           nextPath="/home"
         />
       );
-      // Marca SVG multicor + wordmark (não um PNG de logotipo).
-      const icon = container.querySelector('[data-brand-icon="multicolor"]');
-      expect(icon).not.toBeNull();
-      expect(
-        container.querySelector('[data-brand-wordmark="full"]')?.textContent
-      ).toBe("Estrata.Studio");
+      // Logomarca em SVG, não um PNG.
+      expect(container.querySelector('[data-brand-wordmark="multicolor"]')).toHaveAttribute("aria-label", "Stratto.studio");
     });
 
     // Símbolo de concessionária é do cliente (tenant), não do produto: não entra no chrome (DS §10.4).
