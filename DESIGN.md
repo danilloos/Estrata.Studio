@@ -51,8 +51,9 @@ Gráficos: Teal `#003d3d`, Olive `#515c0b`, Plum `#7a2251`, Âmbar `#a36a14`, Ir
 - **Destaque por fundo:** claro, azul da placa `#0b4f86`; escuro (barra esquerda), `#5aa9e0`; uma cor só (`mono`) para impressão. As letras seguem a cor do texto em volta. O azul da marca não muda com a cor do cliente.
 - **Símbolo:** o S sozinho no quadrado azul, com a camada do meio em `#8fc3ea`. Só em ícone do aplicativo, página de aviso e etiqueta (nesta em uma cor, `MarcaS`). Nunca ao lado da logomarca, que já começa com ele.
 - **Fundo transparente, sempre.** Toda aplicação da marca em imagem, a do sistema e a do cliente, é PNG de fundo transparente (ou SVG sem fundo), direto sobre a superfície. Nunca com caixa de cor atrás. Exceção técnica: `apple-touch-icon` e o ícone `maskable`, em que o quadrado azul é o próprio desenho e o celular pinta de preto o que for transparente. Um teste confere os arquivos.
+- **Grafismos:** desenhos da marca em tom sobre tom, neutros, em dois lugares do sistema: testemunhos no pé da barra lateral (branco a 4%) e trechos no pé do e-mail (asfalto a 9%, PNG transparente). Um por peça, sempre atrás do texto, com o texto acima de 4,5:1 no pior encontro. Nunca em laudo, etiqueta, tabela ou atrás de dado. Contornos em `marca_desenho.ts`.
 - **Carregamento:** o destaque da logomarca pulsa no pé da barra durante a navegação; `prefers-reduced-motion` desliga.
-- Ícones PNG (favicon, apple-touch, 192, 512, maskable 512), a logomarca do e-mail e as amostras de situação do e-mail saem de `app/scripts/gen-brand-icons.mjs`. O arquivo do e-mail mantém o nome antigo (`pavicycle-studio-lockup.png`), que e-mails já enviados referenciam.
+- Ícones PNG (favicon, apple-touch, 192, 512, maskable 512), a logomarca, o grafismo e as amostras de situação do e-mail saem de `app/scripts/gen-brand-icons.mjs`. O arquivo do e-mail mantém o nome antigo (`pavicycle-studio-lockup.png`), que e-mails já enviados referenciam.
 
 ## Letra
 
@@ -98,7 +99,7 @@ Sinais pequenos (seta, conferido, alerta) vêm de `app/components/icons/sinais.t
 
 ## Padrões de tela
 
-- Menu lateral em asfalto, conteúdo sobre concreto.
+- Menu lateral em asfalto, com o grafismo dos testemunhos no pé; conteúdo sobre concreto.
 - A tela começa pelo título (`app-h1`). Sem nome do grupo do menu acima dele.
 - Toda tela que busca dado tem carregando (`loading.tsx` com `PageLoading`), vazio (`EmptyState`, dizendo por quê e o que fazer) e erro (`ErrorState`, com o que fazer).
 - Cadastro abre flutuante por cima da listagem.
