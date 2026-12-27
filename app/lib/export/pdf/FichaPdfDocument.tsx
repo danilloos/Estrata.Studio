@@ -68,7 +68,7 @@ export function agruparPorBandaPDF(
 ): readonly BandaGrupo[] {
   const grupos: BandaGrupo[] = [];
   const pushCampo = (campo: Campo) => {
-    const banda = prefixToBanda(campo.name);
+    const banda = campo.banda ?? prefixToBanda(campo.name);
     let g = grupos.find((x) => x.banda === banda);
     if (!g) {
       g = { banda, campos: [] };

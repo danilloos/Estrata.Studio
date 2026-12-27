@@ -93,7 +93,7 @@ export function agruparPorBanda(campos: readonly Campo[]): readonly BandaGrupo[]
   const map = new Map<string, Campo[]>();
 
   for (const campo of campos) {
-    const banda = prefixToBanda(campo.name);
+    const banda = campo.banda ?? prefixToBanda(campo.name);
     if (!map.has(banda)) {
       map.set(banda, []);
       order.push(banda);

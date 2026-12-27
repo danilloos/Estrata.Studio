@@ -154,6 +154,8 @@ export interface Campo {
    * (T-227 S3b).
    */
   readonly oculto?: boolean;
+  /** Título do grupo na grade e no laudo; sem ele vale o prefixo do `name` (`_bandas.ts`). */
+  readonly banda?: string;
   /** Regras de inconsistência executadas em runtime. */
   readonly validations?: readonly Validacao[];
   /** Dropdown (select/multiselect). */
