@@ -37,7 +37,7 @@ import { FichaDetalhe } from "./FichaDetalhe";
 import { GradeFichaPanel } from "./grade/GradeFichaPanel";
 import { HistoricoDecisoes } from "./HistoricoDecisoes";
 import { CilindrosLigados } from "@/components/concreto/CilindrosLigados";
-import { cilindrosDaFicha } from "@/lib/concreto/queries";
+import { cilindrosDaFicha, divergenciasDaFicha } from "@/lib/concreto/queries";
 import { FE_CODES_CONCRETO } from "@/lib/domain/concreto/moldagem";
 
 /**
@@ -173,7 +173,7 @@ export default async function FichaDetalhePage(
 
   // Só as fichas de rompimento de concreto podem ter cilindros moldados ligados.
   const secaoCilindros = (FE_CODES_CONCRETO as readonly string[]).includes(ficha.fe_code) ? (
-    <CilindrosLigados cilindros={await cilindrosDaFicha(id)} />
+    <CilindrosLigados cilindros={await cilindrosDaFicha(id)} divergencias={await divergenciasDaFicha(id)} />
   ) : null;
 
   // Wave 1 — GradeFichaPanel (Excel-like editor).

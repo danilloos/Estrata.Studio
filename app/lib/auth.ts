@@ -714,6 +714,12 @@ export async function podeValidarFicha(obraId: string): Promise<boolean> {
 }
 
 /**
+ * Cancelar moldagem de concreto (0235): administrador do cliente ou gestor da obra, a mesma regra de validar ficha
+ * (`concreto_cancelar_moldagem` confere `is_tenant_admin() or user_is_gestor_for_obra`). Botão e action usam esta função.
+ */
+export const podeCancelarMoldagem = podeValidarFicha;
+
+/**
  * T-272 F7 (DECISÃO-109): reabrir período de medição fechado — admin do cliente ou gestor da obra.
  * Espelha a regra da trigger `fn_periodo_medicao_immutable` (migration 0163: `is_tenant_admin()` ou
  * `user_is_gestor_for_obra(obra)`); botão e action usam esta função (SEC-5 item 4). Erro na RPC nega.

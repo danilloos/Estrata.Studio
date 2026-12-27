@@ -15,9 +15,14 @@ const h = vi.hoisted(() => ({
   nomes: vi.fn(),
   criarFicha: vi.fn(),
   revalidate: vi.fn(),
+  lerMoldagem: vi.fn(),
+  corrigir: vi.fn(),
+  cancelar: vi.fn(),
+  podeCancelarMoldagem: vi.fn(),
 }));
 
 vi.mock("@/lib/auth", () => ({
+  podeCancelarMoldagem: h.podeCancelarMoldagem,
   requireUser: h.requireUser,
   getActiveObraContext: h.contexto,
   podeEscreverConcessao: h.podeEscreverConcessao,
@@ -33,11 +38,21 @@ vi.mock("../queries", () => ({
   cilindroParaFicha: h.cilindroParaFicha,
   valoresDaFichaPeloCilindro: h.valores,
   nomesDasObras: h.nomes,
+  lerMoldagem: h.lerMoldagem,
+  corrigirMoldagem: h.corrigir,
+  cancelarMoldagem: h.cancelar,
 }));
 vi.mock("@/lib/ficha/queries", () => ({ createFicha: h.criarFicha }));
 vi.mock("next/cache", () => ({ revalidatePath: h.revalidate }));
 
-import { abrirFichaDoCilindroAction, criarMoldagemAction, ligarCilindroAction, soltarCilindroAction } from "../actions";
+import {
+  abrirFichaDoCilindroAction,
+  cancelarMoldagemAction,
+  corrigirMoldagemAction,
+  criarMoldagemAction,
+  ligarCilindroAction,
+  soltarCilindroAction,
+} from "../actions";
 
 const ID = "00000000-0000-0000-0000-0000000000f1";
 const ID2 = "00000000-0000-0000-0000-0000000000f2";
@@ -99,6 +114,91 @@ describe("criarMoldagemAction", () => {
     h.criar.mockResolvedValue({ ok: false, error: "Confira os dados." });
     expect(await criarMoldagemAction(null, form(valido))).toEqual({ ok: false, error: "Confira os dados." });
     expect(h.revalidate).not.toHaveBeenCalled();
+  });
+});
+
+describe("corrigirMoldagemAction", () => {
+  const dados = { moldagemId: ID, peca: "Laje B", dataMoldagem: "2026-12-05", fckMpa: "35", motivo: "Data digitada errada", idade_1: "7", idade_2: "28" };
+  const existente = { id: ID, projeto_id: "p9", obra_id: "o9", cancelada_em: null };
+
+  beforeEach(() => {
+    h.lerMoldagem.mockResolvedValue(existente);
+    h.corrigir.mockResolvedValue({ ok: true });
+  });
+
+  it("exige sessão, valida os campos e o motivo e não grava com campo inválido", async () => {
+    h.requireUser.mockRejectedValue(new Error("NEXT_REDIRECT"));
+    await expect(corrigirMoldagemAction(null, form(dados))).rejects.toThrow("NEXT_REDIRECT");
+    h.requireUser.mockResolvedValue({ id: "u1" });
+    expect(await corrigirMoldagemAction(null, form({ ...dados, motivo: " " }))).toMatchObject({ ok: false, fieldErrors: { motivo: expect.any(String) } });
+    expect(await corrigirMoldagemAction(null, form({ ...dados, idade_1: "0" }))).toMatchObject({ ok: false });
+    expect(h.corrigir).not.toHaveBeenCalled();
+  });
+
+  it("a permissão é a de escrever na concessão DA MOLDAGEM (a mesma do botão), nunca a da obra ativa", async () => {
+    await corrigirMoldagemAction(null, form(dados));
+    expect(h.podeEscreverConcessao).toHaveBeenCalledWith("p9");
+    h.podeEscreverConcessao.mockResolvedValue(false);
+    expect(await corrigirMoldagemAction(null, form(dados))).toEqual({ ok: false, error: expect.stringMatching(/consulta/i) });
+    expect(h.corrigir).toHaveBeenCalledTimes(1);
+  });
+
+  it("junta a idade de cada cilindro por número e manda ao banco com o motivo", async () => {
+    const r = await corrigirMoldagemAction(null, form(dados));
+    expect(h.corrigir).toHaveBeenCalledWith(
+      expect.objectContaining({ moldagemId: ID, peca: "Laje B", fckMpa: 35, motivo: "Data digitada errada", idades: { "1": 7, "2": 28 } })
+    );
+    expect(r).toEqual({ ok: true });
+    expect(h.revalidate).toHaveBeenCalledWith("/fichas");
+  });
+
+  it("moldagem que não aparece ou já cancelada: recusa sem gravar", async () => {
+    h.lerMoldagem.mockResolvedValue(null);
+    expect((await corrigirMoldagemAction(null, form(dados))).ok).toBe(false);
+    h.lerMoldagem.mockResolvedValue({ ...existente, cancelada_em: "2026-12-06T10:00:00Z" });
+    expect(await corrigirMoldagemAction(null, form(dados))).toEqual({ ok: false, error: expect.stringMatching(/cancelada/i) });
+    expect(h.corrigir).not.toHaveBeenCalled();
+  });
+
+  it("recusa do banco volta como frase e não atualiza as telas", async () => {
+    h.corrigir.mockResolvedValue({ ok: false, error: "Confira." });
+    expect(await corrigirMoldagemAction(null, form(dados))).toEqual({ ok: false, error: "Confira." });
+    expect(h.revalidate).not.toHaveBeenCalled();
+  });
+});
+
+describe("cancelarMoldagemAction", () => {
+  beforeEach(() => {
+    h.lerMoldagem.mockResolvedValue({ id: ID, projeto_id: "p9", obra_id: "o9", cancelada_em: null });
+    h.podeCancelarMoldagem.mockResolvedValue(true);
+    h.cancelar.mockResolvedValue({ ok: true });
+  });
+
+  it("exige sessão, motivo e a permissão de cancelar pela obra DA MOLDAGEM", async () => {
+    h.requireUser.mockRejectedValue(new Error("NEXT_REDIRECT"));
+    await expect(cancelarMoldagemAction(ID, "Engano")).rejects.toThrow("NEXT_REDIRECT");
+    h.requireUser.mockResolvedValue({ id: "u1" });
+    expect((await cancelarMoldagemAction(ID, "  ")).ok).toBe(false);
+    expect(await cancelarMoldagemAction(ID, "Cadastrada por engano")).toEqual({ ok: true });
+    expect(h.podeCancelarMoldagem).toHaveBeenCalledWith("o9");
+    expect(h.cancelar).toHaveBeenCalledWith(ID, "Cadastrada por engano");
+    expect(h.revalidate).toHaveBeenCalledWith("/fichas");
+  });
+
+  it("quem não é gestor nem administrador não cancela", async () => {
+    h.podeCancelarMoldagem.mockResolvedValue(false);
+    expect(await cancelarMoldagemAction(ID, "Engano")).toEqual({ ok: false, error: expect.stringMatching(/gestor/i) });
+    expect(h.cancelar).not.toHaveBeenCalled();
+  });
+
+  it("moldagem que não aparece ou já cancelada: recusa; erro do banco volta como frase", async () => {
+    h.lerMoldagem.mockResolvedValue(null);
+    expect((await cancelarMoldagemAction(ID, "Engano")).ok).toBe(false);
+    h.lerMoldagem.mockResolvedValue({ id: ID, projeto_id: "p9", obra_id: "o9", cancelada_em: "2026-12-06T10:00:00Z" });
+    expect((await cancelarMoldagemAction(ID, "Engano")).ok).toBe(false);
+    h.lerMoldagem.mockResolvedValue({ id: ID, projeto_id: "p9", obra_id: "o9", cancelada_em: null });
+    h.cancelar.mockResolvedValue({ ok: false, error: "Solte o cilindro antes." });
+    expect(await cancelarMoldagemAction(ID, "Engano")).toEqual({ ok: false, error: "Solte o cilindro antes." });
   });
 });
 

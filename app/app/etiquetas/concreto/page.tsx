@@ -25,12 +25,16 @@ export default async function EtiquetasConcretoImpressaoPage(props: {
   const etiquetas = moldagem ? await etiquetasDaMoldagem(moldagem, um(sp.cilindro)) : null;
   const voltar = moldagem ? `/concreto/${moldagem}` : "/fichas?categoria=concreto";
 
-  if (!etiquetas) {
+  if (!etiquetas || etiquetas === "cancelada") {
     return (
       <main className="p-4 max-w-2xl mx-auto">
         <EmptyState
-          titulo="Nenhuma etiqueta para imprimir"
-          descricao="A moldagem ou o cilindro não existe, ou não é da sua concessão."
+          titulo={etiquetas === "cancelada" ? "Moldagem cancelada" : "Nenhuma etiqueta para imprimir"}
+          descricao={
+            etiquetas === "cancelada"
+              ? "Moldagem cancelada não imprime etiqueta. Abra a moldagem para ver o motivo do cancelamento."
+              : "A moldagem ou o cilindro não existe, ou não é da sua concessão."
+          }
           acao={
             <Link href={voltar} className="btn btn-outline btn-sm min-h-[44px] inline-flex items-center">
               Voltar

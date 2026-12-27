@@ -15,6 +15,7 @@ import {
   type PosicaoFicha,
   type ValoresParaFicha,
 } from "@/lib/domain/concreto/moldagem";
+import { divergenciasDoCilindro, type Divergencia, type RegistroHistorico, type ValoresGravadosNaFicha } from "@/lib/domain/concreto/divergencia";
 
 /**
  * Moldagem de concreto e cilindros (migration 0234). Tudo pelo client com RLS: o banco decide quem cria (quem escreve na
@@ -40,10 +41,28 @@ const MSG_LIGAR: MensagensErroBanco = {
 };
 
 const MSG_SOLTAR: MensagensErroBanco = {
-  rls: "Você não tem permissão para soltar este cilindro.",
-  checagem: "Este cilindro não pode ser solto: a ficha dele já foi decidida (validada, reprovada ou repetida).",
-  sessao: "Entre de novo no sistema para soltar.",
-  padrao: "Não foi possível soltar o cilindro. Tente de novo.",
+  rls: "Você não tem permissão para desligar este cilindro da ficha.",
+  checagem: "Este cilindro não pode ser desligado: a ficha dele já foi decidida (validada, reprovada ou repetida).",
+  sessao: "Entre de novo no sistema para desligar o cilindro.",
+  padrao: "Não foi possível desligar o cilindro da ficha. Tente de novo.",
+};
+
+const MSG_CORRIGIR: MensagensErroBanco = {
+  rls: "Seu papel nesta concessão não tem permissão para corrigir a moldagem.",
+  checagem:
+    "Não foi possível corrigir: confira os campos e o motivo, mude pelo menos um dado e lembre que a moldagem cancelada não se corrige. Se há cilindros ligados à mesma ficha, corrija a idade dos dois juntos.",
+  sessao: "Entre de novo no sistema para corrigir.",
+  funcao_inexistente: "A correção de moldagem ainda não está disponível neste banco. Peça a atualização do banco.",
+  padrao: "Não foi possível corrigir a moldagem. Atualize a página e tente de novo.",
+};
+
+const MSG_CANCELAR: MensagensErroBanco = {
+  rls: "Só o gestor da obra ou o administrador pode cancelar a moldagem.",
+  checagem:
+    "Não foi possível cancelar: se há cilindro ligado a uma ficha, desligue o cilindro da ficha antes de cancelar a moldagem. Moldagem já cancelada não se cancela de novo.",
+  sessao: "Entre de novo no sistema para cancelar.",
+  funcao_inexistente: "O cancelamento de moldagem ainda não está disponível neste banco. Peça a atualização do banco.",
+  padrao: "Não foi possível cancelar a moldagem. Atualize a página e tente de novo.",
 };
 
 const MSG_LEITURA = "Não foi possível carregar as moldagens. Atualize a página.";
@@ -89,12 +108,53 @@ export async function criarMoldagem(e: MoldagemEntrada): Promise<ResultadoCriar>
   return { ok: true, id: linha.id, codigo: linha.codigo };
 }
 
-const COLUNAS_MOLDAGEM = "id, codigo, obra_id, peca_concretada, data_moldagem, hora_moldagem, fck_mpa, nota_fiscal, observacao, criado_em";
+export interface CorrecaoEntrada extends Omit<MoldagemEntrada, "projetoId" | "obraId" | "idades"> {
+  moldagemId: string;
+  /** Idade de cada cilindro existente, pelo número dele. */
+  idades: Record<string, number>;
+  motivo: string;
+}
+
+/** Corrige o cadastro e anota o histórico numa transação só (função do banco, que confere papel, ligação e idades). */
+export async function corrigirMoldagem(e: CorrecaoEntrada): Promise<ResultadoSimples> {
+  const supabase = await createServerClient();
+  const { error } = await supabase.rpc("concreto_corrigir_moldagem", {
+    p_moldagem: e.moldagemId,
+    p_peca: e.peca,
+    p_data_moldagem: e.dataMoldagem,
+    p_hora_moldagem: e.horaMoldagem,
+    p_fck_mpa: e.fckMpa,
+    p_nota_fiscal: e.notaFiscal,
+    p_observacao: e.observacao,
+    p_idades: e.idades,
+    p_motivo: e.motivo,
+  });
+  if (error) {
+    logger.warn({ err: error }, "[concreto.corrigirMoldagem]");
+    return { ok: false, error: mensagemErroBanco(error, MSG_CORRIGIR) };
+  }
+  return { ok: true };
+}
+
+/** Cancela a moldagem com motivo; o banco recusa se há cilindro ligado a ficha em andamento ou decidida. */
+export async function cancelarMoldagem(moldagemId: string, motivo: string): Promise<ResultadoSimples> {
+  const supabase = await createServerClient();
+  const { error } = await supabase.rpc("concreto_cancelar_moldagem", { p_moldagem: moldagemId, p_motivo: motivo });
+  if (error) {
+    logger.warn({ err: error }, "[concreto.cancelarMoldagem]");
+    return { ok: false, error: mensagemErroBanco(error, MSG_CANCELAR) };
+  }
+  return { ok: true };
+}
+
+const COLUNAS_MOLDAGEM =
+  "id, codigo, projeto_id, obra_id, peca_concretada, data_moldagem, hora_moldagem, fck_mpa, nota_fiscal, observacao, criado_em, cancelada_em, cancelada_por";
 const COLUNAS_CILINDRO = "id, numero, idade_prevista_dias, data_prevista_rompimento, ficha_id, ficha_posicao";
 
 export interface MoldagemLinha {
   id: string;
   codigo: string;
+  projeto_id: string;
   obra_id: string;
   peca_concretada: string;
   data_moldagem: string;
@@ -103,6 +163,8 @@ export interface MoldagemLinha {
   nota_fiscal: string | null;
   observacao: string | null;
   criado_em: string;
+  cancelada_em: string | null;
+  cancelada_por: string | null;
 }
 
 export interface CilindroLinha {
@@ -124,13 +186,16 @@ export type MoldagemListada = MoldagemLinha & { concreto_cilindro: { id: string;
  * obra ativa) não filtra por concessão: a RLS já mostra só as da concessão dele.
  */
 export async function listarMoldagens(
-  projetoId: string | null
+  projetoId: string | null,
+  canceladas = false
 ): Promise<{ ok: true; moldagens: MoldagemListada[] } | { ok: false; error: string }> {
   const supabase = await createServerClient();
   let q = supabase.from("concreto_moldagem").select(`${COLUNAS_MOLDAGEM}, concreto_cilindro(id, ficha_id)`);
   if (projetoId !== null) q = q.eq("projeto_id", projetoId);
+  q = q.is("excluido_em", null);
+  // A lista normal não mostra a cancelada (ela segue no banco, com o histórico); "Ver canceladas" mostra só elas.
+  q = canceladas ? q.not("cancelada_em", "is", null) : q.is("cancelada_em", null);
   const { data, error } = await q
-    .is("excluido_em", null)
     .order("data_moldagem", { ascending: false })
     .order("codigo", { ascending: false });
   if (error) {
@@ -138,6 +203,125 @@ export async function listarMoldagens(
     return { ok: false, error: MSG_LEITURA };
   }
   return { ok: true, moldagens: (data ?? []) as unknown as MoldagemListada[] };
+}
+
+/** Quantas moldagens canceladas a lista esconde (o número do link "Ver canceladas"). Erro de leitura: zero, sem link. */
+export async function contarMoldagensCanceladas(projetoId: string | null): Promise<number> {
+  const supabase = await createServerClient();
+  let q = supabase.from("concreto_moldagem").select("id");
+  if (projetoId !== null) q = q.eq("projeto_id", projetoId);
+  const { data, error } = await q.is("excluido_em", null).not("cancelada_em", "is", null);
+  if (error) {
+    logger.warn({ err: error }, "[concreto.contarMoldagensCanceladas]");
+    return 0;
+  }
+  return (data ?? []).length;
+}
+
+/** Nome de cada usuário (`app_user`), por id. Falha de leitura ou usuário que a RLS esconde: sem nome, a tela usa uma frase neutra. */
+export async function nomesDosUsuarios(ids: readonly (string | null)[]): Promise<Record<string, string>> {
+  const unicos = [...new Set(ids.filter((x): x is string => !!x))];
+  if (unicos.length === 0) return {};
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.from("app_user").select("id, nome").in("id", unicos);
+  if (error) logger.warn({ err: error }, "[concreto.nomesDosUsuarios]");
+  const nomes: Record<string, string> = {};
+  for (const u of (data ?? []) as { id: string; nome: string | null }[]) if (u.nome) nomes[u.id] = u.nome;
+  return nomes;
+}
+
+/** Correções e cancelamento da moldagem, do mais novo ao mais antigo, com o nome de quem fez. Erro de leitura: lista vazia. */
+export async function historicoDaMoldagem(moldagemId: string): Promise<RegistroHistorico[]> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase
+    .from("concreto_moldagem_historico")
+    .select("tipo, motivo, antes, depois, feito_em, feito_por")
+    .eq("moldagem_id", moldagemId)
+    .order("feito_em", { ascending: false });
+  if (error) {
+    logger.warn({ err: error }, "[concreto.historicoDaMoldagem]");
+    return [];
+  }
+  const linhas = (data ?? []) as unknown as RegistroHistorico[];
+  const nomes = await nomesDosUsuarios(linhas.map((l) => l.feito_por));
+  return linhas.map((l) => ({ ...l, feito_por: l.feito_por ? (nomes[l.feito_por] ?? null) : null }));
+}
+
+const numeroOuNulo = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+
+/** O que cada ficha (por id) guardou ao abrir pelo cilindro: status, data da moldagem, idade e fck. */
+export async function valoresGravadosDasFichas(ids: readonly string[]): Promise<Record<string, ValoresGravadosNaFicha>> {
+  const unicos = [...new Set(ids)];
+  if (unicos.length === 0) return {};
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.from("ficha_en_saio").select("id, status, resultado_bruto, atributos").in("id", unicos);
+  if (error) {
+    logger.warn({ err: error }, "[concreto.valoresGravadosDasFichas]");
+    return {};
+  }
+  const r: Record<string, ValoresGravadosNaFicha> = {};
+  for (const f of (data ?? []) as unknown as {
+    id: string;
+    status: string;
+    resultado_bruto: { data_moldagem?: unknown; idade_dias?: unknown } | null;
+    atributos: { fck_projeto_mpa?: unknown } | null;
+  }[]) {
+    const d = f.resultado_bruto?.data_moldagem;
+    r[f.id] = {
+      status: f.status,
+      data_moldagem: typeof d === "string" ? d : null,
+      idade_dias: numeroOuNulo(f.resultado_bruto?.idade_dias),
+      fck_mpa: numeroOuNulo(f.atributos?.fck_projeto_mpa),
+    };
+  }
+  return r;
+}
+
+/**
+ * Avisos de divergência dos cilindros ligados a uma ficha, por id do cilindro: só os campos que uma correção do cadastro
+ * mudou e que hoje diferem do que a ficha guardou. Qualquer erro de leitura: sem avisos (nunca aviso inventado).
+ */
+export async function divergenciasDaFicha(fichaId: string): Promise<Record<string, Divergencia[]>> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase
+    .from("concreto_cilindro")
+    .select("id, numero, idade_prevista_dias, concreto_moldagem(id, data_moldagem, fck_mpa)")
+    .eq("ficha_id", fichaId);
+  if (error) {
+    logger.warn({ err: error }, "[concreto.divergenciasDaFicha]");
+    return {};
+  }
+  type Mold = { id: string; data_moldagem: string; fck_mpa: number | string };
+  const cilindros = ((data ?? []) as unknown as { id: string; numero: number; idade_prevista_dias: number; concreto_moldagem: Mold | Mold[] | null }[])
+    .map((c) => ({ c, m: Array.isArray(c.concreto_moldagem) ? c.concreto_moldagem[0] : c.concreto_moldagem }))
+    .filter((x): x is { c: (typeof x)["c"]; m: Mold } => x.m != null);
+  if (cilindros.length === 0) return {};
+
+  const gravados = (await valoresGravadosDasFichas([fichaId]))[fichaId];
+  if (!gravados) return {};
+  const hist = await supabase
+    .from("concreto_moldagem_historico")
+    .select("moldagem_id, tipo, motivo, antes, depois, feito_em, feito_por")
+    .in(
+      "moldagem_id",
+      cilindros.map((x) => x.m.id)
+    );
+  if (hist.error) {
+    logger.warn({ err: hist.error }, "[concreto.divergenciasDaFicha.historico]");
+    return {};
+  }
+  const registros = (hist.data ?? []) as unknown as (RegistroHistorico & { moldagem_id: string })[];
+
+  const r: Record<string, Divergencia[]> = {};
+  for (const { c, m } of cilindros) {
+    const avisos = divergenciasDoCilindro(
+      { numero: c.numero, data_moldagem: m.data_moldagem, fck_mpa: m.fck_mpa, idade_prevista_dias: c.idade_prevista_dias },
+      gravados,
+      registros.filter((x) => x.moldagem_id === m.id)
+    );
+    if (avisos.length > 0) r[c.id] = avisos;
+  }
+  return r;
 }
 
 /**
@@ -258,12 +442,12 @@ export async function valoresDaFichaPeloCilindro(
  * Uma etiqueta por cilindro da moldagem, em ordem de número, ou só a do `cilindroId`; `null` se a moldagem (ou o cilindro
  * pedido) não aparece. O QR abre a moldagem no cilindro, pela origem da instalação.
  */
-export async function etiquetasDaMoldagem(moldagemId: string, cilindroId?: string): Promise<EtiquetaCilindroDados[] | null> {
+export async function etiquetasDaMoldagem(moldagemId: string, cilindroId?: string): Promise<EtiquetaCilindroDados[] | "cancelada" | null> {
   const supabase = await createServerClient();
   const { data, error } = await supabase
     .from("concreto_moldagem")
     .select(
-      "id, codigo, obra_id, peca_concretada, data_moldagem, fck_mpa, nota_fiscal, concreto_cilindro(id, numero, idade_prevista_dias, data_prevista_rompimento)"
+      "id, codigo, obra_id, peca_concretada, data_moldagem, fck_mpa, nota_fiscal, cancelada_em, concreto_cilindro(id, numero, idade_prevista_dias, data_prevista_rompimento)"
     )
     .eq("id", moldagemId)
     .is("excluido_em", null)
@@ -273,6 +457,7 @@ export async function etiquetasDaMoldagem(moldagemId: string, cilindroId?: strin
     return null;
   }
   if (!data) return null;
+  if ((data as { cancelada_em?: string | null }).cancelada_em) return "cancelada";
   const m = data as unknown as MoldagemEtiqueta & {
     obra_id: string;
     concreto_cilindro: { id: string; numero: number; idade_prevista_dias: number; data_prevista_rompimento: string }[];
@@ -408,7 +593,7 @@ export async function cilindroParaFicha(
   const supabase = await createServerClient();
   const { data, error } = await supabase
     .from("concreto_cilindro")
-    .select("id, moldagem_id, idade_prevista_dias, ficha_id, concreto_moldagem(obra_id)")
+    .select("id, moldagem_id, idade_prevista_dias, ficha_id, concreto_moldagem(obra_id, cancelada_em)")
     .eq("id", cilindroId)
     .maybeSingle();
   if (error) {
@@ -420,9 +605,11 @@ export async function cilindroParaFicha(
     moldagem_id: string;
     idade_prevista_dias: number;
     ficha_id: string | null;
-    concreto_moldagem: { obra_id: string } | { obra_id: string }[] | null;
+    concreto_moldagem: { obra_id: string; cancelada_em: string | null } | { obra_id: string; cancelada_em: string | null }[] | null;
   };
   const m = Array.isArray(l.concreto_moldagem) ? l.concreto_moldagem[0] : l.concreto_moldagem;
   if (!m) return { ok: false, error: NAO_ACHOU };
+  // Página aberta antes do cancelamento: recusa aqui, para a ficha não nascer solta (o banco só recusaria a ligação, depois).
+  if (m.cancelada_em) return { ok: false, error: "Esta moldagem está cancelada: não recebe ficha nova." };
   return { ok: true, moldagemId: l.moldagem_id, obraId: m.obra_id, idade: l.idade_prevista_dias, fichaId: l.ficha_id ?? null };
 }

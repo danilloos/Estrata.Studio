@@ -7,9 +7,21 @@
 import { SetaIcon } from "@/components/icons/sinais";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { podePreencherFicha } from "@/lib/auth";
-import { fichasDosCilindros, fichasParaLigar, lerMoldagem, nomesDasObras } from "@/lib/concreto/queries";
+import { podeCancelarMoldagem, podeEscreverConcessao, podePreencherFicha } from "@/lib/auth";
+import {
+  fichasDosCilindros,
+  fichasParaLigar,
+  historicoDaMoldagem,
+  lerMoldagem,
+  nomesDasObras,
+  valoresGravadosDasFichas,
+} from "@/lib/concreto/queries";
 import { ancoraCilindro, codigoCilindro, rotuloFichaRompimento } from "@/lib/domain/concreto/moldagem";
+import { divergenciasDoCilindro } from "@/lib/domain/concreto/divergencia";
+import { AvisoDivergencia } from "@/components/concreto/AvisoDivergencia";
+import { CancelarMoldagem } from "@/components/concreto/CancelarMoldagem";
+import { CorrigirMoldagem } from "@/components/concreto/CorrigirMoldagem";
+import { HistoricoMoldagem, MoldagemCancelada } from "@/components/concreto/HistoricoMoldagem";
 import { formatDate, formatDecimal } from "@/lib/domain/format";
 import { ImprimirIcon } from "@/components/icons/acao";
 import { CilindroAcoes, type FichaLigavel } from "./CilindroAcoes";
@@ -20,11 +32,22 @@ export default async function MoldagemPage(props: { params: Promise<{ id: string
   if (!moldagem) notFound();
 
   const cilindros = moldagem.concreto_cilindro;
-  const podeLigar = await podePreencherFicha(moldagem.obra_id);
-  const [nomes, fichas] = await Promise.all([
-    nomesDasObras([moldagem.obra_id]),
-    fichasDosCilindros(cilindros.flatMap((c) => (c.ficha_id ? [c.ficha_id] : []))),
+  const cancelada = moldagem.cancelada_em !== null;
+  // Moldagem cancelada não corrige, não liga e não imprime etiqueta; o botão e a action usam as mesmas funções.
+  const [podePreencher, podeCorrigir, podeCancelar] = await Promise.all([
+    podePreencherFicha(moldagem.obra_id),
+    podeEscreverConcessao(moldagem.projeto_id),
+    podeCancelarMoldagem(moldagem.obra_id),
   ]);
+  const podeLigar = podePreencher && !cancelada;
+  const idsFichas = cilindros.flatMap((c) => (c.ficha_id ? [c.ficha_id] : []));
+  const [nomes, fichas, gravados, historico] = await Promise.all([
+    nomesDasObras([moldagem.obra_id]),
+    fichasDosCilindros(idsFichas),
+    valoresGravadosDasFichas(idsFichas),
+    historicoDaMoldagem(moldagem.id),
+  ]);
+  const cancelamento = historico.find((r) => r.tipo === "cancelamento");
 
   // Uma leitura por idade: cilindros de mesma idade aceitam as mesmas fichas.
   const ofertas = new Map<number, { fichas: FichaLigavel[]; erro: string | null }>();
@@ -56,14 +79,45 @@ export default async function MoldagemPage(props: { params: Promise<{ id: string
             {moldagem.codigo}
           </h1>
         </div>
-        <Link
-          href={`/etiquetas/concreto?moldagem=${moldagem.id}`}
-          className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap min-h-[44px]"
-          data-testid="imprimir-etiquetas"
-        >
-          <ImprimirIcon aria-hidden /> Imprimir etiquetas
-        </Link>
+        {!cancelada && (
+          <div className="flex flex-wrap items-center gap-2">
+            {podeCorrigir && (
+              <CorrigirMoldagem
+                moldagem={{
+                  id: moldagem.id,
+                  peca: moldagem.peca_concretada,
+                  dataMoldagem: moldagem.data_moldagem,
+                  horaMoldagem: moldagem.hora_moldagem?.slice(0, 5) ?? "",
+                  fckMpa: String(Number(moldagem.fck_mpa)),
+                  notaFiscal: moldagem.nota_fiscal ?? "",
+                  observacao: moldagem.observacao ?? "",
+                }}
+                cilindros={cilindros.map((c) => ({
+                  numero: c.numero,
+                  codigo: codigoCilindro(moldagem.codigo, c.numero),
+                  idade: c.idade_prevista_dias,
+                }))}
+              />
+            )}
+            {podeCancelar && <CancelarMoldagem moldagemId={moldagem.id} codigo={moldagem.codigo} />}
+            <Link
+              href={`/etiquetas/concreto?moldagem=${moldagem.id}`}
+              className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap min-h-[44px]"
+              data-testid="imprimir-etiquetas"
+            >
+              <ImprimirIcon aria-hidden /> Imprimir etiquetas
+            </Link>
+          </div>
+        )}
       </header>
+
+      {cancelada && moldagem.cancelada_em && (
+        <MoldagemCancelada
+          motivo={cancelamento?.motivo ?? "Motivo não registrado."}
+          por={cancelamento?.feito_por ?? null}
+          em={moldagem.cancelada_em}
+        />
+      )}
 
       <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 bg-paper rounded-md border border-subtle p-4">
         {dados.map(([rotulo, valor]) => (
@@ -99,14 +153,25 @@ export default async function MoldagemPage(props: { params: Promise<{ id: string
                       Rompimento aos {c.idade_prevista_dias} dias, previsto para {formatDate(c.data_prevista_rompimento) ?? "—"}
                     </p>
                   </div>
-                  <Link
-                    href={`/etiquetas/concreto?moldagem=${moldagem.id}&cilindro=${c.id}`}
-                    className="btn btn-outline btn-sm inline-flex items-center gap-2 whitespace-nowrap min-h-[44px]"
-                    aria-label={`Imprimir a etiqueta do cilindro ${codigo}`}
-                  >
-                    <ImprimirIcon aria-hidden /> Etiqueta
-                  </Link>
+                  {!cancelada && (
+                    <Link
+                      href={`/etiquetas/concreto?moldagem=${moldagem.id}&cilindro=${c.id}`}
+                      className="btn btn-outline btn-sm inline-flex items-center gap-2 whitespace-nowrap min-h-[44px]"
+                      aria-label={`Imprimir a etiqueta do cilindro ${codigo}`}
+                    >
+                      <ImprimirIcon aria-hidden /> Etiqueta
+                    </Link>
+                  )}
                 </div>
+                {c.ficha_id && gravados[c.ficha_id] && (
+                  <AvisoDivergencia
+                    divergencias={divergenciasDoCilindro(
+                      { numero: c.numero, data_moldagem: moldagem.data_moldagem, fck_mpa: moldagem.fck_mpa, idade_prevista_dias: c.idade_prevista_dias },
+                      gravados[c.ficha_id],
+                      historico
+                    )}
+                  />
+                )}
                 <CilindroAcoes
                   cilindro={{ id: c.id, codigo }}
                   ligacao={
@@ -128,6 +193,8 @@ export default async function MoldagemPage(props: { params: Promise<{ id: string
           })}
         </ul>
       </section>
+
+      <HistoricoMoldagem registros={historico} />
     </div>
   );
 }
