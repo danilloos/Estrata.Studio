@@ -24,6 +24,13 @@ export async function register(): Promise<void> {
     } catch {
       // sem a limpeza o servidor sobe do mesmo jeito; a próxima subida tenta de novo
     }
+    // Aviso por e-mail no dia do prazo da NC (migration 0238): agora e a cada hora. O alarme é `/api/rotinas`.
+    try {
+      const { deveRodarAvisoPrazo, iniciarAvisoPrazo } = await import("./lib/tarefa/nc/aviso_prazo");
+      if (deveRodarAvisoPrazo(process.env)) iniciarAvisoPrazo();
+    } catch {
+      // o servidor sobe do mesmo jeito; `/api/rotinas` passa a responder "parada"
+    }
   }
   if (process.env.NEXT_RUNTIME === "edge") {
     await import("./sentry.edge.config");

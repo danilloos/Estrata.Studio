@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({
   deve: vi.fn(),
   iniciar: vi.fn(),
+  devePrazo: vi.fn(),
+  iniciarPrazo: vi.fn(),
 }));
 
 vi.mock("@sentry/nextjs", () => ({ captureRequestError: vi.fn() }));
@@ -12,6 +14,7 @@ vi.mock("../sentry.server.config", () => ({}));
 vi.mock("../sentry.edge.config", () => ({}));
 vi.mock("../lib/lgpd/purga_fotos", () => ({ deveRodarPurga: () => false, purgarFotosOriginaisNoArranque: vi.fn() }));
 vi.mock("../lib/neon/limpeza-protecao", () => ({ deveRodarLimpeza: m.deve, iniciarLimpezaDiaria: m.iniciar }));
+vi.mock("../lib/tarefa/nc/aviso_prazo", () => ({ deveRodarAvisoPrazo: m.devePrazo, iniciarAvisoPrazo: m.iniciarPrazo }));
 
 import { register } from "../instrumentation";
 
@@ -20,6 +23,8 @@ describe("instrumentation — limpeza diária da proteção de acesso", () => {
   beforeEach(() => {
     m.deve.mockReset();
     m.iniciar.mockReset();
+    m.devePrazo.mockReset();
+    m.iniciarPrazo.mockReset();
     process.env.NEXT_RUNTIME = "nodejs";
   });
   afterEach(() => {
@@ -49,6 +54,19 @@ describe("instrumentation — limpeza diária da proteção de acesso", () => {
   it("falha ao iniciar não derruba o arranque", async () => {
     m.deve.mockReturnValue(true);
     m.iniciar.mockImplementation(() => {
+      throw new Error("falhou");
+    });
+    await expect(register()).resolves.toBeUndefined();
+  });
+
+  it("inicia o aviso de prazo da NC mesmo se a limpeza falhou; falha dele também não derruba o arranque", async () => {
+    m.deve.mockImplementation(() => {
+      throw new Error("falhou");
+    });
+    m.devePrazo.mockReturnValue(true);
+    await register();
+    expect(m.iniciarPrazo).toHaveBeenCalledTimes(1);
+    m.iniciarPrazo.mockImplementation(() => {
       throw new Error("falhou");
     });
     await expect(register()).resolves.toBeUndefined();

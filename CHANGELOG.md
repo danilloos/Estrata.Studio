@@ -6,6 +6,10 @@ Quem atualiza uma instalação deve ler esta página antes ([`docs/atualizacao.m
 
 ## [Não lançado]
 
+### Adicionado
+
+- **E-mail no vencimento da não conformidade** (migration `0238`; sem dependência nova). No dia em que o prazo vence, o responsável recebe um e-mail; sem responsável, recebem os gestores da concessão. Não conformidade vencida há mais de 3 dias não gera aviso. A rota `/api/rotinas` diz se a rotina parou. Quem usa o GitHub pode ligar o vigia diário com a variável de repositório `VIGIA_URL`.
+
 ### Alterado
 
 - **Ficha do CAP (FE17): quatro acertos de exibição** (só código; sem migration). Campo vazio não gera mais alerta de valor fora da faixa (vale para todas as fichas; o erro também aparecia na FE14 e na FE15). O resumo mostra Aprovado ou Reprovado uma vez só. A penetração média, o ponto de amolecimento médio e o índice de susceptibilidade saem com até 2 casas no resumo da tela; o laudo segue com até 4. Os 28 campos passam a sair em sete grupos, um por ensaio, na tela e no laudo. Nenhuma fórmula nem valor gravado muda.
