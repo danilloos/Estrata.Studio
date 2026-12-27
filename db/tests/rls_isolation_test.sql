@@ -32372,6 +32372,16 @@ begin
 exception when others then perform pg_temp.tp_res('C1491_concreto_historico_leitura_imutavel_e_forma', false, 'erro: ' || sqlerrm);
 end $$;
 
+-- C1492 — logo branca (0236): a API lê a coluna e não a grava; só a conexão do dono grava.
+select pg_temp.tp_res('C1492_logo_branca_a_api_le_e_nao_grava',
+  has_column_privilege('authenticated', 'public.tenant', 'logo_branca_url', 'select')
+    and not has_column_privilege('authenticated', 'public.tenant', 'logo_branca_url', 'update')
+    and not has_column_privilege('anon', 'public.tenant', 'logo_branca_url', 'update'),
+  format('authenticated lê=%s grava=%s · anon grava=%s',
+         has_column_privilege('authenticated', 'public.tenant', 'logo_branca_url', 'select'),
+         has_column_privilege('authenticated', 'public.tenant', 'logo_branca_url', 'update'),
+         has_column_privilege('anon', 'public.tenant', 'logo_branca_url', 'update')));
+
 -- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------
