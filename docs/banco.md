@@ -449,9 +449,13 @@ Moldagem cadastrada com dado errado se corrige, com motivo; cadastrada por engan
 
 Casos C1485 a C1491 da suíte de acesso (total 1299), com os casos C1473, C1474, C1478, C1479 e C1484 ajustados, porque a API não faz mais `update` direto em moldagem nem em idade de cilindro. `db/tests/concreto_concorrencia_test.sh` ganhou a seção 3: corrigir, cancelar e ligar ao mesmo tempo, nos dois sentidos, e duas correções juntas.
 
+## Logo branca do cliente (`0236`)
+
+Coluna `tenant.logo_branca_url`, vazia para todos os clientes: endereço da logo branca, para a barra esquerda escura. Vazia, a barra mostra a logo padrão em placa branca. Quem grava é só a ação de envio de logo do aplicativo, pela conexão do dono do banco; quem lê é quem já lê a linha do cliente. Exige aplicar no banco **antes** do aplicativo novo, que lê a coluna em toda tela; o aplicativo antigo a ignora. Caso C1492 da suíte de acesso (total 1300).
+
 ## Suíte de acesso (RLS)
 
-`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1299 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
+`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1300 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
 
 Em Windows e macOS (Docker Desktop):
 
