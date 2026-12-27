@@ -1,4 +1,4 @@
-# Estrata.Studio em servidor próprio: banco, login, API de dados, arquivos e aplicativo, sem conta em fornecedor.
+# Stratto.studio em servidor próprio: banco, login, API de dados, arquivos e aplicativo, sem conta em fornecedor.
 # Guia completo: README.md desta pasta e docs/instalacao.md.
 #
 #   ./scripts/gerar-env.sh                       # cria o arquivo .env com segredos aleatórios

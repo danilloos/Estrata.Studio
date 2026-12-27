@@ -1,4 +1,4 @@
-# DESIGN.md — Guia visual do Estrata.Studio
+# DESIGN.md — Guia visual do Stratto.studio
 
 > Fonte dos valores: `app/app/globals.css` (variáveis e bloco `@theme`). Escopo: só tema claro, celular nas telas de campo, movimento sóbrio. Este arquivo é o resumo operacional para conferência de telas.
 
@@ -11,7 +11,7 @@ A direção chama-se **Testemunho**. O sistema prova o que está dentro do pavim
 - **Letra de placa.** Overpass, desenhada para sinalização de estrada, em tudo.
 - **Linha, não enfeite.** Uma linha fina separa as partes. Sem sombra, sem fundo pastel, sem cartão dentro de cartão, sem rótulo acima do título, sem maiúsculas em rótulo.
 - **O dado é o protagonista.** Ferramenta para 8 h de uso: sóbria, técnica, legível.
-- **O cliente se reconhece.** A logo branca dele abre a barra esquerda, direto sobre o fundo escuro (sem ela, a padrão em placa branca), e a cor lida da logo padrão pinta o que se aciona. As cores de situação são iguais para todos. O Estrata assina discreto, no rodapé.
+- **O cliente se reconhece.** A logo branca dele abre a barra esquerda, direto sobre o fundo escuro (sem ela, a padrão em placa branca), e a cor lida da logo padrão pinta o que se aciona. As cores de situação são iguais para todos. O produto assina discreto, no rodapé.
 
 ## Cores
 
@@ -38,7 +38,7 @@ Tokens em `app/app/globals.css` (canais RGB e bloco `@theme`). Os nomes dos toke
 | `--status-block-*` | texto `#8e2a24` · sinal `#a32d26` | Reprovado, não conforme, bloqueado |
 | `--status-draft-*` | texto `#4a5257` · sinal `#5f686e` | Rascunho, previsto |
 
-**Cor do cliente.** Os cinco tons `--accent-*` acima são os do Estrata e valem quando o cliente não escolhe cor. A cor vem da logo padrão no envio (`app/lib/theme/coresDaLogo.ts`: a mais usada, sem contar preto, branco e cinza) e pode ser trocada no cadastro. Com cor no cadastro (`tenant.cor_acento`), `app/lib/theme/acento.ts` calcula os cinco a partir dela, com pelo menos 4,5:1 de leitura, e `AcentoDoCliente` os escreve na raiz da página. Por isso nenhum componente usa hex de azul ou amarelo: usa o token. O cadastro avisa quando a cor lembra verde, laranja ou vermelho de situação.
+**Cor do cliente.** Os cinco tons `--accent-*` acima são os do sistema e valem quando o cliente não escolhe cor. A cor vem da logo padrão no envio (`app/lib/theme/coresDaLogo.ts`: a mais usada, sem contar preto, branco e cinza) e pode ser trocada no cadastro. Com cor no cadastro (`tenant.cor_acento`), `app/lib/theme/acento.ts` calcula os cinco a partir dela, com pelo menos 4,5:1 de leitura, e `AcentoDoCliente` os escreve na raiz da página. Por isso nenhum componente usa hex de azul ou amarelo: usa o token. O cadastro avisa quando a cor lembra verde, laranja ou vermelho de situação.
 
 Os fundos `--status-*-bg` são para aviso com frase (o que aconteceu e o que fazer), nunca para a etiqueta de situação.
 
@@ -46,12 +46,12 @@ Gráficos: Teal `#003d3d`, Olive `#515c0b`, Plum `#7a2251`, Âmbar `#a36a14`, Ir
 
 ## Marca
 
-- Ícone "Strata Section": 4 barras horizontais empilhadas e alinhadas à esquerda, cada uma mais curta e mais fina que a de cima (80 / 61,5 / 44,3 / 29,5 de largura; 22 / 15,7 / 12,6 / 9,4 de altura; vão 6,2; ponta direita redonda; quadro 100 × 100). Marca desenhada pelo titular; o desenho não muda nesta versão. Nome: `Estrata` + ponto ciano + `Studio` em Overpass 700, sempre inteiro; endosso `by vdc.studio` ao lado. Fonte do desenho: `app/components/brand/BrandMark.tsx`; nome em `app/lib/brand.ts`.
-- Variante por fundo (contraste não textual ≥ 3:1): sobre concreto ou branco, barra de cima em açafrão `#8d5c11` e as outras em asfalto; sobre asfalto (menu lateral, ícones do app), barra de cima no ouro da marca `#C5973A` e as outras em concreto; uma cor só (`currentColor`) para impressão em P&B.
-- Ouro da marca `#C5973A`: exceção única à paleta, só no ícone e só sobre fundo escuro (constante `BRAND_GOLD`). Sobre fundo claro não tem contraste e não pode ser usado; texto nunca usa ouro.
-- Forma curta em espaço apertado: o ícone sozinho (`BrandIcon`). O texto `E.S` (`BrandWordmark short`) só existe na vitrine `/dev/swatch`.
-- Loader de marca: as 4 barras pulsam de cima para baixo (opacidade); `prefers-reduced-motion` desliga.
-- Ícones PNG (favicon, apple-touch, 192, 512, maskable 512) e o lockup do e-mail saem de `app/scripts/gen-brand-icons.mjs`, mesma geometria. O maskable usa a marca em 56% da largura (zona segura). E-mail usa o PNG `public/brand/pavicycle-studio-lockup.png` (cliente de e-mail não renderiza SVG; o nome do arquivo antigo fica porque o código do e-mail o referencia).
+- **Logomarca:** o nome `Stratto.studio` em letras próprias, só com o primeiro S maiúsculo e sempre inteiro. O S tem três camadas; a do meio, o traço dos dois "t" e o ponto levam o destaque. As letras próprias existem só na logomarca e no material de divulgação: tela, laudo e etiqueta seguem em Overpass. Endosso `by vdc.studio` embaixo.
+- **Fonte do desenho:** `app/lib/marca_desenho.ts` (contornos); nome em `app/lib/brand.ts`; componentes em `app/components/brand/`.
+- **Destaque por fundo:** claro, azul da placa `#0b4f86`; escuro (barra esquerda), `#5aa9e0`; uma cor só (`mono`) para impressão. As letras seguem a cor do texto em volta. O azul da marca não muda com a cor do cliente.
+- **Símbolo:** o S sozinho no quadrado azul, com a camada do meio em `#8fc3ea`. Só em ícone do aplicativo, página de aviso e etiqueta (nesta em uma cor, `MarcaS`). Nunca ao lado da logomarca, que já começa com ele.
+- **Carregamento:** o destaque da logomarca pulsa no pé da barra durante a navegação; `prefers-reduced-motion` desliga.
+- Ícones PNG (favicon, apple-touch, 192, 512, maskable 512) e a logomarca do e-mail saem de `app/scripts/gen-brand-icons.mjs`. O arquivo do e-mail mantém o nome antigo (`pavicycle-studio-lockup.png`), que e-mails já enviados referenciam.
 
 ## Letra
 
@@ -141,10 +141,10 @@ Ordem de baixo para cima: cabeçalhos fixos (z 10–50), cadastro flutuante `For
 - Tema: só claro. 
 - Movimento: sóbrio.
 - Conforme é verde, com a palavra junto. A cor de ação fica só para o que se aciona.
-- Marca Estrata em toda tela, discreta: no computador, no pé da barra esquerda; no celular e nas telas sem barra, no fim da página (`RodapeEstrata`). Não sai na impressão.
+- Marca Stratto.studio em toda tela, discreta: no computador, no pé da barra esquerda; no celular e nas telas sem barra, no fim da página (`RodapeEstrata`). Não sai na impressão.
 - Laudo em PDF: a cor do cliente entra no nome dele, nos títulos, no código da ficha e nas réguas do cabeçalho e das seções, com o contraste ajustado por `paletaDoAcento`. Dado, linha de tabela, reprovado e a marca NÃO VALIDADO não mudam de cor.
 - Etiqueta de corpo de prova (60 × 40 mm, uma cor): tarja no alto com o código, o tipo e a marca do sistema pequena (símbolo S, `MarcaS`; só na etiqueta por enquanto). Tarja cheia = peça tirada da pista; contornada = concreto moldado. O QR nunca encolhe e guarda 4 módulos de branco em volta.
-- E-mail já usa as cores do Estrata; o desenho dele ainda é o anterior.
+- E-mail já usa as cores do Stratto.studio; o desenho dele ainda é o anterior.
 
 ## Não fazer
 

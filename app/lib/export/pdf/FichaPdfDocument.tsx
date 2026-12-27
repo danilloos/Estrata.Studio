@@ -435,7 +435,7 @@ export function FichaPdfDocument({
     >
       <Page size="A4" style={marca ? [styles.page, styles.paginaComFaixa] : styles.page}>
         {marca && camadaDaMarca(marca)}
-        {/* Header — o cliente vem primeiro: o laudo é dele. Estrata.Studio
+        {/* Header — o cliente vem primeiro: o laudo é dele. Stratto.studio
             e o fabricante (vdc.studio) assinam embaixo, como endosso (DS §7 impressão). */}
         <View style={[styles.headerRow, tinta.regua]}>
           <View style={styles.headerLeft}>

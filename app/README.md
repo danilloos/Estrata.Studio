@@ -1,6 +1,6 @@
 # Aplicativo (Next.js 16)
 
-Frontend e servidor do Estrata.Studio. Visão geral e mapa do repositório: [`../README.md`](../README.md). Regras de código e verificações: [`../CONTRIBUTING.md`](../CONTRIBUTING.md) e [`../docs/desenvolvimento.md`](../docs/desenvolvimento.md). Instalação: [`../docs/instalacao.md`](../docs/instalacao.md).
+Frontend e servidor do Stratto.studio. Visão geral e mapa do repositório: [`../README.md`](../README.md). Regras de código e verificações: [`../CONTRIBUTING.md`](../CONTRIBUTING.md) e [`../docs/desenvolvimento.md`](../docs/desenvolvimento.md). Instalação: [`../docs/instalacao.md`](../docs/instalacao.md).
 
 ```bash
 npm ci

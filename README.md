@@ -1,6 +1,6 @@
-# Estrata.Studio
+# Stratto.studio
 
-Plataforma de engenharia rodoviária em código aberto (Apache-2.0). Controle tecnológico e rastreabilidade dos materiais de obras rodoviárias, num só código-base, com módulos que cada cliente liga ou desliga. Desenvolvida pela VDC Engenharia e Planejamento Ltda, com o crédito "Estrata.Studio by vdc.studio".
+Plataforma de engenharia rodoviária em código aberto (Apache-2.0). Controle tecnológico e rastreabilidade dos materiais de obras rodoviárias, num só código-base, com módulos que cada cliente liga ou desliga. Desenvolvida pela VDC Engenharia e Planejamento Ltda, com o crédito "Stratto.studio by vdc.studio".
 
 ## Para quem é
 

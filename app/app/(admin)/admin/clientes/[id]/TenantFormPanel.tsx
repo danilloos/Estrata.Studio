@@ -215,7 +215,7 @@ export function TenantFormPanel({
             />
             <span className="font-mono text-app-cell text-forest-ink">{cor.toUpperCase()}</span>
             <button type="button" onClick={() => setCor(COR_PADRAO)} className="btn btn-outline btn-sm">
-              Usar as cores do Estrata
+              Usar as cores do sistema
             </button>
           </div>
           {coresLogo.length > 0 && (

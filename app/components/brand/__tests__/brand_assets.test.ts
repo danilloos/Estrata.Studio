@@ -1,12 +1,12 @@
 /**
  * Ativos de marca (PNG) gerados por `scripts/gen-brand-icons.mjs`: tamanhos
- * certos, arquivos do desenho antigo (anéis) ausentes e geometria do gerador
- * igual à do componente.
+ * certos, arquivos do desenho antigo (anéis) ausentes e o mesmo desenho nas
+ * telas, no gerador e na página estática.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it, expect } from "vitest";
-import { BRAND_BARS, BRAND_GOLD } from "../BrandMark";
+import { SIMBOLO_MEIO, SIMBOLO_PONTAS } from "@/lib/marca_desenho";
 import manifest from "@/app/manifest";
 import { CHART_COLORS } from "@/lib/theme/chart-colors";
 
@@ -47,10 +47,10 @@ describe("ícones e lockup gerados", () => {
 
   it("o manifest gerado tem o mesmo conteúdo do JSON estático anterior (marca padrão)", () => {
     expect(manifest()).toEqual({
-      name: "Estrata.Studio — Rastreabilidade de Pavimentação",
-      short_name: "Estrata.Studio",
+      name: "Stratto.studio — Rastreabilidade de Pavimentação",
+      short_name: "Stratto.studio",
       description:
-        "Rastreabilidade e controle tecnológico de pavimento asfáltico. Ensaios de campo e laboratório, lotes de CBUQ e qualidade, com operação offline em campo. Estrata.Studio by vdc.studio.",
+        "Rastreabilidade e controle tecnológico de pavimento asfáltico. Ensaios de campo e laboratório, lotes de CBUQ e qualidade, com operação offline em campo. Stratto.studio by vdc.studio.",
       id: "/",
       start_url: "/home",
       scope: "/",
@@ -68,15 +68,14 @@ describe("ícones e lockup gerados", () => {
   });
 });
 
-describe("gerador de ícones", () => {
-  const src = readFileSync(join(APP, "scripts/gen-brand-icons.mjs"), "utf8");
-
-  it("usa a mesma geometria e o mesmo ouro do componente", () => {
-    for (const [w, h] of BRAND_BARS) expect(src).toContain(`[${w}, ${h}]`);
-    expect(src.toUpperCase()).toContain(BRAND_GOLD.toUpperCase());
+describe("um desenho só", () => {
+  it("o gerador lê o desenho das telas", () => {
+    expect(readFileSync(join(APP, "scripts/gen-brand-icons.mjs"), "utf8")).toContain('from "../lib/marca_desenho.ts"');
   });
 
-  it("não desenha anéis", () => {
-    expect(src).not.toMatch(/<circle|ellipse/);
+  it("a página sem conexão repete o mesmo símbolo", () => {
+    const html = readFileSync(join(APP, "public/offline.html"), "utf8");
+    expect(html).toContain(SIMBOLO_PONTAS);
+    expect(html).toContain(SIMBOLO_MEIO);
   });
 });

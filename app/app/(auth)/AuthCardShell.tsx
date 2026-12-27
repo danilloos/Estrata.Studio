@@ -1,4 +1,4 @@
-import { BrandIcon, BrandWordmark, ManufacturerEndorsement } from "@/components/brand/BrandMark";
+import { BrandWordmark, ManufacturerEndorsement } from "@/components/brand/BrandMark";
 import { getBuildNumber } from "@/lib/build-info";
 import { NOME_PRODUTO } from "@/lib/brand";
 import { LinksLegais } from "@/components/legal/LinksLegais";
@@ -25,10 +25,7 @@ export function AuthCardShell({
       className="grid min-h-[100dvh] w-full bg-paper lg:grid-cols-[minmax(440px,2fr)_3fr]"
     >
       <div className="mx-auto flex w-full max-w-[428px] flex-col px-6 py-8">
-        <div className="flex items-center gap-3">
-          <BrandIcon size={32} />
-          <BrandWordmark size={22} />
-        </div>
+        <BrandWordmark size={26} className="self-start" />
 
         <div className="my-auto py-10">{children}</div>
 

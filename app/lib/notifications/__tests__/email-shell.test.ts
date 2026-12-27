@@ -16,7 +16,7 @@ describe("renderEmailShell", () => {
     expect(html).toContain("Título X");
     expect(html).toContain("Parágrafo um.");
     expect(html).toContain("Parágrafo dois.");
-    expect(html).toContain("Estrata.Studio by vdc.studio");
+    expect(html).toContain("Stratto.studio by vdc.studio");
   });
 
   it("sem cta não renderiza link de botão", () => {
@@ -39,7 +39,7 @@ describe("renderEmailShell", () => {
   it("o motivo entra no rodapé e a assinatura do produto fica sempre", () => {
     const html = renderizar({ ...OBRIGATORIOS, titulo: "X", paragrafos: ["Y"], motivo: "Rodapé customizado" }).html;
     expect(html).toContain("Rodapé customizado");
-    expect(html).toContain("Estrata.Studio by vdc.studio");
+    expect(html).toContain("Stratto.studio by vdc.studio");
   });
 
   it("não usa CSS var — só hex literal (clientes de e-mail não suportam var())", () => {
@@ -57,7 +57,7 @@ describe("renderEmailShell", () => {
     const { html } = renderNovo({ ...OBRIGATORIOS, titulo: "X", paragrafos: ["Y"] });
     const img = html.match(/<img [^>]*>/)?.[0] ?? "";
     expect(img).toMatch(/src="https:\/\/[^"]+\/brand\/pavicycle-studio-lockup\.png"/);
-    expect(img).toContain('alt="Estrata.Studio"');
+    expect(img).toContain('alt="Stratto.studio"');
     expect(img).toMatch(/width="\d+"/);
     expect(html).not.toContain("data:image");
   });

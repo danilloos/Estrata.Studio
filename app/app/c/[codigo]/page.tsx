@@ -24,7 +24,7 @@ export default async function TicketPublicoPage({ params }: { params: Promise<{ 
   const r = await getTicketPublico(codigo);
 
   return (
-    <main className="min-h-screen bg-mist px-4 py-6 space-y-4" data-testid="ticket-publico">
+    <main className="min-h-screen bg-parchment px-4 py-6 space-y-4" data-testid="ticket-publico">
       {r.ok ? (
         <TicketCarga ticket={r.ticket} url={urlTicketCarga(APP_URL, r.ticket.codigo, r.ticket.rodovia, r.ticket.km)} />
       ) : (

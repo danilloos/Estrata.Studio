@@ -74,10 +74,10 @@ describe("TenantFormPanel — cor do cliente (DECISÃO-390)", () => {
     expect(salvarMock.mock.calls[0][1]).toMatchObject({ cor_acento: "#064b63" });
   });
 
-  it("vermelho avisa e não impede; o botão volta às cores do Estrata", () => {
+  it("vermelho avisa e não impede; o botão volta às cores do sistema", () => {
     render(<TenantFormPanel tenant={{ ...tenant, cor_acento: "#C62828" }} isOwnTenant />);
     expect(screen.getByText(/podem ser confundidos/)).toHaveTextContent("reprovado");
-    fireEvent.click(screen.getByRole("button", { name: "Usar as cores do Estrata" }));
+    fireEvent.click(screen.getByRole("button", { name: "Usar as cores do sistema" }));
     expect(screen.getByLabelText("Cor do cliente")).toHaveValue("#0b4f86");
     expect(screen.queryByText(/podem ser confundidos/)).toBeNull();
   });

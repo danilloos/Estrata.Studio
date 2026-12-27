@@ -89,7 +89,7 @@ describe("T-283 S2 — as sete fichas saem do gerador próprio", () => {
   it.each(CASOS)("$fe $variante: sem imagem nem autoria de terceiro; cabeçalho da ficha presente", async ({ fe, variante }) => {
     const spec = getSpec(fe, variante ?? undefined)!;
     const wb = await ler(await buildExcel(fe, ficha(fe, spec, variante)));
-    expect(wb.creator).toBe("Estrata.Studio");
+    expect(wb.creator).toBe("Stratto.studio");
     expect(wb.company ?? "").toBe("");
     for (const ws of wb.worksheets) expect(ws.getImages(), ws.name).toHaveLength(0);
     const { texto } = celulas(wb);

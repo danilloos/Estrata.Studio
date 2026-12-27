@@ -19,6 +19,7 @@
  * {type:'LIMPAR_CACHE'} apaga o cache de navegação (logout e chegada em /login).
  * ========================================================================== */
 
+// A página offline.html entra no cache na instalação: mudou só ela, mude algum byte aqui (última: nome novo, 2026-12-27).
 const VERSION = "v1";
 const STATIC_CACHE = `pavicycle-static-${VERSION}`;
 const NAV_CACHE = `pavicycle-nav-${VERSION}`;

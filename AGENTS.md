@@ -1,13 +1,13 @@
 # Instruções para assistentes de IA e para quem chega agora
 
-Este repositório é o Estrata.Studio (forma curta "E.S"; endosso "Estrata.Studio by vdc.studio"), plataforma de engenharia rodoviária de um só código-base, em código aberto (Apache-2.0). Leia [`CONTRIBUTING.md`](CONTRIBUTING.md) e [`docs/desenvolvimento.md`](docs/desenvolvimento.md) antes de editar. São a fonte das regras de código, teste e verificação.
+Este repositório é o Stratto.studio (nome sempre inteiro; endosso "Stratto.studio by vdc.studio"), plataforma de engenharia rodoviária de um só código-base, em código aberto (Apache-2.0). Leia [`CONTRIBUTING.md`](CONTRIBUTING.md) e [`docs/desenvolvimento.md`](docs/desenvolvimento.md) antes de editar. São a fonte das regras de código, teste e verificação.
 
 ## Onde está cada coisa
 
 - Aplicativo em `app/` (Next.js 16, React 19, TypeScript 7, Tailwind 4). Login do servidor próprio em `auth/`. Banco em `db/` (Postgres, RLS por cliente). Pilha de servidor próprio em `deploy/servidor-proprio/`. O mapa completo está no [`README.md`](README.md).
 - Estrutura e regra de módulos: [`docs/arquitetura.md`](docs/arquitetura.md). Banco e migrations: [`docs/banco.md`](docs/banco.md). Decisões vigentes: [`docs/decisoes.md`](docs/decisoes.md). Visual e marca: [`DESIGN.md`](DESIGN.md).
 - Instalar, configurar, atualizar e fazer backup: [`docs/instalacao.md`](docs/instalacao.md), [`docs/configuracao.md`](docs/configuracao.md), [`docs/atualizacao.md`](docs/atualizacao.md), [`docs/backup.md`](docs/backup.md).
-- Nome do produto em texto: constantes de `app/lib/brand.ts` (`NOME_PRODUTO`, `NOME_CURTO`, `ENDOSSO_FABRICANTE`). Nunca escreva o nome como literal em tela, e-mail ou relatório.
+- Nome do produto em texto: constantes de `app/lib/brand.ts` (`NOME_PRODUTO`, `ENDOSSO_FABRICANTE`). Nunca escreva o nome como literal em tela, e-mail ou relatório.
 - Os comentários do código trazem códigos históricos de tarefas internas (como `T-123`) e referências a documentos que não estão aqui. Não significam nada para quem chega de fora: ignore-os e não os copie.
 
 ## Regras

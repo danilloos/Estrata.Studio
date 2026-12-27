@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BrandIcon, BrandWordmark } from "@/components/brand/BrandMark";
+import { BrandWordmark } from "@/components/brand/BrandMark";
 import { NOME_PRODUTO } from "@/lib/brand";
 
 /**
@@ -13,7 +13,6 @@ export default function NotFound() {
     <main className="min-h-screen w-full flex items-center justify-center bg-parchment p-6">
       <div className="w-full max-w-[380px] bg-paper rounded-xl shadow-modal px-[34px] pt-9 pb-[26px] text-center">
         <div className="flex flex-col items-center gap-3 mb-[22px]">
-          <BrandIcon size={44} />
           <BrandWordmark size={28} />
         </div>
         <h1 className="text-[18px] font-bold text-forest-ink leading-tight mb-2">Página não encontrada</h1>

@@ -94,7 +94,7 @@ describe("sendSystemEmail", () => {
     expect(body.to).toBe("a@b.com");
     expect(body.subject).toBe("Assunto");
     expect(body.html).toBe("<p>Corpo</p>");
-    expect(body.from).toContain("Estrata.Studio");
+    expect(body.from).toContain("Stratto.studio");
   });
 
   describe("remetente (From)", () => {
@@ -107,7 +107,7 @@ describe("sendSystemEmail", () => {
 
     it("dev/teste sem a variável: nome do produto + endereço neutro de exemplo", async () => {
       vi.stubEnv("EMAIL_REMETENTE", undefined);
-      expect(await fromEnviado()).toBe("Estrata.Studio <nao-responda@exemplo.com.br>");
+      expect(await fromEnviado()).toBe("Stratto.studio <nao-responda@exemplo.com.br>");
     });
 
     it("produção sem EMAIL_REMETENTE: não envia, loga erro acionável e emailConfigurado fica false", async () => {
@@ -126,17 +126,17 @@ describe("sendSystemEmail", () => {
       vi.stubEnv("NODE_ENV", "production");
       vi.stubEnv("EMAIL_REMETENTE", "avisos@exemplo.com.br");
       expect(emailConfigurado()).toBe(true);
-      expect(await fromEnviado()).toBe("Estrata.Studio <avisos@exemplo.com.br>");
+      expect(await fromEnviado()).toBe("Stratto.studio <avisos@exemplo.com.br>");
     });
 
     it("EMAIL_REMETENTE troca só o endereço; o nome vem da marca", async () => {
       vi.stubEnv("EMAIL_REMETENTE", "  avisos@exemplo.com.br ");
-      expect(await fromEnviado()).toBe("Estrata.Studio <avisos@exemplo.com.br>");
+      expect(await fromEnviado()).toBe("Stratto.studio <avisos@exemplo.com.br>");
     });
 
     it("EMAIL_REMETENTE vazio (dev/teste) volta ao padrão neutro", async () => {
       vi.stubEnv("EMAIL_REMETENTE", "");
-      expect(await fromEnviado()).toBe("Estrata.Studio <nao-responda@exemplo.com.br>");
+      expect(await fromEnviado()).toBe("Stratto.studio <nao-responda@exemplo.com.br>");
     });
   });
 
@@ -301,7 +301,7 @@ describe("sendSystemEmail com SMTP", () => {
     expect(fetchMock).not.toHaveBeenCalled();
     const [cfg, from, email] = smtp.enviarPorSmtp.mock.calls[0];
     expect(cfg).toMatchObject({ host: "correio", port: 1025 });
-    expect(from).toBe("Estrata.Studio <nao-responda@exemplo.com.br>");
+    expect(from).toBe("Stratto.studio <nao-responda@exemplo.com.br>");
     expect(email).toEqual(EMAIL);
   });
 
