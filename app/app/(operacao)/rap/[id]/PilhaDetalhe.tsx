@@ -101,7 +101,7 @@ export function PilhaDetalhe({
         className="flex items-center gap-3 flex-wrap"
         data-testid="pilha-detalhe-header"
       >
-        <h1 className="font-sans font-bold text-forest-ink text-2xl">
+        <h1 className="font-display text-app-h1 text-forest-ink">
           {pilha.nome}
         </h1>
         <StatusBadge

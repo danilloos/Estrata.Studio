@@ -1,3 +1,4 @@
+import { SetaIcon } from "@/components/icons/sinais";
 import Link from "next/link";
 import { FiltrarIcon } from "@/components/icons/acao";
 import {
@@ -237,9 +238,10 @@ export default async function AdminAuditoriaPage(
         <div className="mt-6 flex items-center gap-3 font-mono text-app-eyebrow">
           <Link
             href={hrefComFiltro({ pagina: String(Math.max(1, pagina - 1)) })}
-            className={pagina <= 1 ? "pointer-events-none text-mist" : "text-saffron"}
+            className={`inline-flex min-h-11 items-center gap-1 ${pagina <= 1 ? "pointer-events-none text-mist" : "text-accent-700"}`}
           >
-            ‹ anterior
+            <SetaIcon para="esquerda" />
+            anterior
           </Link>
           <span className="text-lichen">
             {pagina} de {totalPaginas}
@@ -248,11 +250,10 @@ export default async function AdminAuditoriaPage(
             href={hrefComFiltro({
               pagina: String(Math.min(totalPaginas, pagina + 1)),
             })}
-            className={
-              pagina >= totalPaginas ? "pointer-events-none text-mist" : "text-saffron"
-            }
+            className={`inline-flex min-h-11 items-center gap-1 ${pagina >= totalPaginas ? "pointer-events-none text-mist" : "text-accent-700"}`}
           >
-            próxima ›
+            próxima
+            <SetaIcon />
           </Link>
         </div>
       )}

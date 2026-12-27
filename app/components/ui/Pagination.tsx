@@ -1,3 +1,5 @@
+import { SetaIcon } from "@/components/icons/sinais";
+
 /**
  * Pagination (T-87a) — DS §Listagem densa "1–50 de 312".
  */
@@ -29,9 +31,10 @@ export function Pagination({
           type="button"
           onClick={() => onPaginaChange(Math.max(1, pagina - 1))}
           disabled={pagina <= 1}
-          className="disabled:opacity-40 disabled:cursor-not-allowed text-saffron"
+          className="inline-flex items-center gap-1 pointer-coarse:min-h-11 disabled:opacity-40 disabled:cursor-not-allowed text-accent-700"
         >
-          ‹ anterior
+          <SetaIcon para="esquerda" />
+          anterior
         </button>
         <span className="tnum text-mist">
           {pagina} / {totalPaginas}
@@ -40,9 +43,10 @@ export function Pagination({
           type="button"
           onClick={() => onPaginaChange(Math.min(totalPaginas, pagina + 1))}
           disabled={pagina >= totalPaginas}
-          className="disabled:opacity-40 disabled:cursor-not-allowed text-saffron"
+          className="inline-flex items-center gap-1 pointer-coarse:min-h-11 disabled:opacity-40 disabled:cursor-not-allowed text-accent-700"
         >
-          próxima ›
+          próxima
+          <SetaIcon />
         </button>
       </div>
     </div>

@@ -344,10 +344,10 @@ Análise da NF-e {ficha.nfe_numero}
 ) : (
 <Link
 href={`/nfe/${ficha.nfe_id}`}
-className="inline-flex items-center gap-1 text-app-label text-lichen hover:text-forest-ink hover:underline"
+className="inline-flex items-center gap-1 text-app-label text-accent-700 underline underline-offset-2"
 data-testid="ficha-detalhe-nfe-origem"
 >
-Análise da NF-e {ficha.nfe_numero} ›
+Análise da NF-e {ficha.nfe_numero}
 </Link>
 ))}
 
@@ -363,7 +363,7 @@ data-testid="grade-ficha-panel-header"
 >
 <div className="flex items-center gap-3 flex-wrap">
 <h1
-className="font-display font-bold text-forest-ink text-2xl"
+className="font-display text-app-h1 text-forest-ink"
 title={ficha.unique_id ? `ref. interna: ${ficha.unique_id}` : undefined}
 >
 {ficha.codigo_exibicao ?? ficha.unique_id ?? `Ficha ${ficha.fe_code}`}

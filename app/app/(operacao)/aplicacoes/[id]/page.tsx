@@ -1,3 +1,4 @@
+import { SetaIcon } from "@/components/icons/sinais";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -60,12 +61,13 @@ export default async function AplicacaoDetalhePage(
     <div className="space-y-4 p-4 lg:p-6 max-w-[760px] mx-auto" data-testid="aplicacao-detalhe-page">
       <header className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="font-sans font-bold text-forest-ink text-xl">
+          <h1 className="font-display text-app-h1 text-forest-ink">
             Aplicação · {formatDate(aplicacao.data_aplicacao)}
           </h1>
           <p className="text-app-label text-lichen mt-1">
-            <Link href="/aplicacoes" className="text-accent-700 underline">
-              ← voltar às aplicações
+            <Link href="/aplicacoes" className="inline-flex min-h-11 items-center gap-1.5 text-accent-700 underline lg:min-h-0">
+              <SetaIcon para="esquerda" />
+              voltar às aplicações
             </Link>
           </p>
         </div>

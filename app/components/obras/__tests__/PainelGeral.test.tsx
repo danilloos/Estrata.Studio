@@ -57,6 +57,16 @@ describe("T-210 PainelGeral", () => {
     expect(screen.getByRole("link", { name: "Escolher obra" })).toHaveAttribute("href", "/obras");
   });
 
+  it("cada indicador tem ícone ou amostra; não conformidade só fica vermelha quando existe", () => {
+    const { unmount } = setup();
+    for (const r of ["Obras ativas", "Pausadas", "Encerradas"]) expect(kpi(r).querySelector(".amostra")).not.toBeNull();
+    for (const r of ["Fichas", "Não conformidades", "Pendências", "Jazidas"]) expect(kpi(r).querySelector("svg")).not.toBeNull();
+    expect(kpi("Não conformidades").querySelector("svg")).toHaveClass("text-status-block-dot");
+    unmount();
+    setup({ fichas: [] });
+    expect(kpi("Não conformidades").querySelector("svg")).not.toHaveClass("text-status-block-dot");
+  });
+
   it("contagem de fichas indisponível: aviso e travessão no lugar de zero", () => {
     setup({ fichasIndisponiveis: true });
     expect(screen.getByText(/Indicadores de qualidade indisponíveis/)).toBeInTheDocument();

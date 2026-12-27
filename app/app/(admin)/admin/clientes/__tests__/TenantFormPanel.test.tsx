@@ -19,6 +19,7 @@ const tenant: TenantRow = {
   status: "ativo",
   max_versoes_restauraveis: 2,
   logo_url: null,
+  cor_acento: "#0B4F86",
   endereco: null,
   municipio: null,
   uf: null,
@@ -54,6 +55,30 @@ describe("TenantFormPanel — Política de qualidade (T-227 S2.1)", () => {
       politica_qualidade_nome: "Política X",
       politica_qualidade_codigo: "IN-ENG-01-R07",
     });
+  });
+});
+
+describe("TenantFormPanel — cor do cliente (DECISÃO-390)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    salvarMock.mockResolvedValue({ ok: true });
+  });
+
+  it("envia a cor escolhida; cor que não lembra situação sai sem aviso", async () => {
+    render(<TenantFormPanel tenant={tenant} isOwnTenant />);
+    fireEvent.change(screen.getByLabelText("Cor do cliente"), { target: { value: "#064b63" } });
+    expect(screen.queryByText(/podem ser confundidos/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(salvarMock).toHaveBeenCalled());
+    expect(salvarMock.mock.calls[0][1]).toMatchObject({ cor_acento: "#064b63" });
+  });
+
+  it("vermelho avisa e não impede; o botão volta às cores do Estrata", () => {
+    render(<TenantFormPanel tenant={{ ...tenant, cor_acento: "#C62828" }} isOwnTenant />);
+    expect(screen.getByText(/podem ser confundidos/)).toHaveTextContent("reprovado");
+    fireEvent.click(screen.getByRole("button", { name: "Usar as cores do Estrata" }));
+    expect(screen.getByLabelText("Cor do cliente")).toHaveValue("#0b4f86");
+    expect(screen.queryByText(/podem ser confundidos/)).toBeNull();
   });
 });
 

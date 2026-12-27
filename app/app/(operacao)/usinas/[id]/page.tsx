@@ -106,7 +106,7 @@ export default async function UsinaDetalhePage({
 
       <header>
         <h1
-          className="font-sans font-bold text-forest-ink text-xl"
+          className="font-display text-app-h1 text-forest-ink"
           data-testid="usina-detalhe-titulo"
         >
           {usina.nome}

@@ -205,6 +205,19 @@ describe("T-214 B-09 salvarTenantAction — colunas de controle só pelo Master"
     expect(payload).not.toHaveProperty("max_versoes_restauraveis");
   });
 
+  it("admin do cliente: grava a cor; sem a cor no envio, a coluna não muda; cor inválida é recusada", async () => {
+    authState.isTenantAdmin = true;
+    rpcMock.mockResolvedValue({ data: false, error: null });
+
+    await salvarTenantAction(TENANT_ID, { ...form, cor_acento: "#064B63" });
+    expect(updatePayloadMock.mock.calls[0][0]).toMatchObject({ cor_acento: "#064B63" });
+    await salvarTenantAction(TENANT_ID, form);
+    expect(updatePayloadMock.mock.calls[1][0]).not.toHaveProperty("cor_acento");
+    const r = await salvarTenantAction(TENANT_ID, { ...form, cor_acento: "red;}" });
+    expect(r.ok).toBe(false);
+    expect(updatePayloadMock).toHaveBeenCalledTimes(2);
+  });
+
   it("Master: grava status, slug e versões", async () => {
     authState.isTenantAdmin = false;
     rpcMock.mockResolvedValue({ data: true, error: null });

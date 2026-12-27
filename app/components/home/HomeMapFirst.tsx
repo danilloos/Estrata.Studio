@@ -57,7 +57,7 @@ export function HomeMapFirst({
   return (
     <div className="px-4 py-5 lg:px-8 lg:py-7 max-w-[1600px] mx-auto">
       <header className="mb-4" data-home-header>
-        <h1 className="font-display font-bold text-[26px] text-forest-ink leading-tight">Visão geral</h1>
+        <h1 className="font-display text-app-h1 text-forest-ink">Visão geral</h1>
         <p className="text-[13.5px] text-lichen mt-1">
           Resumo consolidado da cadeia de rastreabilidade
           {obraNome ? ` — ${obraNome}` : ""}

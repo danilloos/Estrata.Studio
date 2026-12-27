@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminHomeIcon } from "@/components/icons/nav";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useState } from "react";
 import Link from "next/link";
@@ -172,9 +173,7 @@ export function Topbar({
             data-admin-link
             className="flex h-11 w-11 lg:h-8 lg:w-8 items-center justify-center rounded-input text-lichen transition-colors hover:bg-parchment hover:text-forest-ink"
           >
-            <span className="text-[15px] font-bold" aria-hidden>
-              ⚙
-            </span>
+            <AdminHomeIcon width={20} height={20} />
           </Link>
         )}
 

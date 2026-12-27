@@ -30,7 +30,7 @@ import {
   reordenarUnidadesAction,
   restaurarPadraoAction,
 } from "./actions";
-import { inputClsDataRing } from "@/components/ui/inputCls";
+import { inputClsData } from "@/components/ui/inputCls";
 import { NovoIcon, SalvarIcon } from "@/components/icons/acao";
 
 /** Opções do seletor: "solido" (só a cor, gravado como null) + os nomes que o desenho conhece. */
@@ -317,7 +317,7 @@ function FormUnidade({
     >
       <label className="block">
         <span className={labelCls}>Código</span>
-        <input className={`${inputClsDataRing} font-mono`} value={v.codigo} onChange={set("codigo")} disabled={codigoFixo} maxLength={40} placeholder="ex.: argila_mole" />
+        <input className={`${inputClsData} font-mono`} value={v.codigo} onChange={set("codigo")} disabled={codigoFixo} maxLength={40} placeholder="ex.: argila_mole" />
         <span className="text-app-label text-lichen">
           {codigoFixo ? "O código não muda: as planilhas de importação o referenciam." : "Minúsculas, números e _. Não muda depois de criado."}
         </span>
@@ -325,12 +325,12 @@ function FormUnidade({
       </label>
       <label className="block">
         <span className={labelCls}>Nome</span>
-        <input className={inputClsDataRing} value={v.nome} onChange={set("nome")} maxLength={80} />
+        <input className={inputClsData} value={v.nome} onChange={set("nome")} maxLength={80} />
         {campoErro("nome") && <p className={errorCls}>{campoErro("nome")}</p>}
       </label>
       <label className="block">
         <span className={labelCls}>Grupo</span>
-        <select className={inputClsDataRing} value={v.grupo} onChange={set("grupo")}>
+        <select className={inputClsData} value={v.grupo} onChange={set("grupo")}>
           {GRUPOS.map((g) => (
             <option key={g.valor} value={g.valor}>
               {g.rotulo}

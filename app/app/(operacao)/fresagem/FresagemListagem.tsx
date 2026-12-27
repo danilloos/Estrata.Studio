@@ -63,10 +63,10 @@ export function FresagemListagem({ rows, page = 1, total }: FresagemListagemProp
     {
       key: "detalhe",
       header: "",
-      width: "40px",
+      width: "64px",
       render: (r) => (
-        <Link href={`/fresagem/${r.id}`} className="text-forest-ink hover:underline" data-testid={`fresagem-link-${r.id}`}>
-          ›
+        <Link href={`/fresagem/${r.id}`} className="text-accent-700 underline underline-offset-2" data-testid={`fresagem-link-${r.id}`}>
+          Abrir
         </Link>
       ),
     },

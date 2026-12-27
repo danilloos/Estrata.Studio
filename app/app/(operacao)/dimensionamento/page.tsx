@@ -20,7 +20,7 @@ export default async function DimensionamentoPage() {
     <div className="p-4 lg:p-6 max-w-[1200px] mx-auto space-y-5" data-testid="dimensionamento-page">
       <header className="flex items-center justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="font-sans font-bold text-forest-ink text-2xl">Dimensionamento</h1>
+          <h1 className="font-display text-app-h1 text-forest-ink">Dimensionamento</h1>
           <p className="text-app-body text-lichen mt-1">
             {rows.length} registro{rows.length === 1 ? "" : "s"} · Número N e camadas por trecho — cadastro manual, sem cálculo automático.
           </p>

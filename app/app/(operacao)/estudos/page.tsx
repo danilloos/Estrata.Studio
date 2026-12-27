@@ -33,7 +33,7 @@ export default async function EstudosPage() {
   return (
     <div className="p-4 lg:p-6 max-w-[1200px] mx-auto space-y-6" data-testid="estudos-page">
       <header>
-        <h1 className="font-sans font-bold text-forest-ink text-2xl">Estudos</h1>
+        <h1 className="font-display text-app-h1 text-forest-ink">Estudos</h1>
         <p className="text-app-body text-lichen mt-1">
           Ambiente de estudo — projetos de dosagem, caracterização de solo e
           traços de concreto que a obra referencia ao registrar ensaios de campo.

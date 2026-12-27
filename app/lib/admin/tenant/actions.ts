@@ -28,10 +28,8 @@ import { linhaNovoTenant } from "./linha";
 /**
  * Edita uma concessão: dados cadastrais, status e acento visual.
  *
- * Admin de tenant só edita o próprio; superadmin edita qualquer um. A cor
- * passa pelo validador de contraste antes de gravar — a rampa é derivada em
- * runtime, mas uma semente que não sobrevive à calibragem é rejeitada aqui
- * para não virar uma UI inacessível depois.
+ * Admin de tenant só edita o próprio; superadmin edita qualquer um. A cor é
+ * gravada como veio: o contraste é ajustado ao pintar (`lib/theme/acento.ts`).
  */
 export async function salvarTenantAction(
   tenantId: string,
@@ -61,6 +59,7 @@ export async function salvarTenantAction(
     cep: parsed.data.cep,
     politica_qualidade_nome: parsed.data.politica_qualidade_nome ?? null,
     politica_qualidade_codigo: parsed.data.politica_qualidade_codigo ?? null,
+    ...(parsed.data.cor_acento ? { cor_acento: parsed.data.cor_acento } : {}),
     // 0230: só o administrador do cliente muda o prazo da NC automática, e só do cliente que ele administra agora (Master que
     // assumiu o cliente A não muda o prazo do B), e só quando o envio traz o campo (banco sem a 0230 não tem a coluna).
     ...(podeAdministrarCliente(ctx) && tenantId === ctx!.tenantId && parsed.data.prazo_nc_automatica_dias !== undefined

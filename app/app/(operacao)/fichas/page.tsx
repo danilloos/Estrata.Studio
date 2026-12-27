@@ -63,7 +63,7 @@ export default async function FichasPage(
       <div className="space-y-4 p-4 lg:p-6 max-w-[1400px] mx-auto">
         <header className="flex items-start justify-between gap-4">
           <div>
-            <h1 className="font-display font-bold text-forest-ink text-xl">Fichas de ensaios</h1>
+            <h1 className="font-display text-app-h1 text-forest-ink">Fichas de ensaios</h1>
             <p className="text-app-body text-lichen mt-0.5">Fichas das obras da sua concessão. Abra uma ficha nova ou continue as em preenchimento.</p>
           </div>
           {obras.length > 0 && <NovaFichaLink />}
@@ -94,7 +94,7 @@ export default async function FichasPage(
       {/* T-165 f2: gatilho do cadastro no canto superior direito. */}
       <header className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="font-display font-bold text-forest-ink text-xl">
+          <h1 className="font-display text-app-h1 text-forest-ink">
             Fichas de ensaios
           </h1>
           <p className="text-app-body text-lichen mt-0.5">

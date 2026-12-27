@@ -82,7 +82,7 @@ export function EnsaioDetalhe({ ensaio, refLink = null }: EnsaioDetalheProps) {
         data-testid="ensaio-detalhe-header"
       >
         <div className="flex items-center gap-3 flex-wrap">
-          <h1 className="font-sans font-bold text-forest-ink text-2xl">
+          <h1 className="font-display text-app-h1 text-forest-ink">
             {ensaio.tipo}
           </h1>
           <StatusBadge status={badgeStatus} label={badgeLabel} />

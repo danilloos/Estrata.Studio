@@ -141,7 +141,7 @@ export default async function EnsaiosPage(
   return (
     <div className="space-y-4 p-4 lg:p-6 max-w-[1400px] mx-auto">
       <header>
-        <h1 className="font-sans font-bold text-forest-ink text-xl">Ensaios</h1>
+        <h1 className="font-display text-app-h1 text-forest-ink">Ensaios</h1>
         <p className="text-app-body text-lichen mt-0.5">
           Input de resultados — laboratório (usinagem, dosagem, estudos) e
           campo (corpo de prova extraído em pista).

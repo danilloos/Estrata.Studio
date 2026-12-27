@@ -13,7 +13,8 @@
  * As cores seguem a sinalização da rodovia (paleta Marco quilométrico,
  * DECISÃO-388): azul = o que se aciona e onde fica; amarelo = você está aqui, só
  * no menu; laranja = em andamento; vermelho = não pode seguir; verde = aprovado.
- * Iguais para todo cliente.
+ * Com cor própria, o cliente troca o azul e o amarelo pela cor dele, com contraste
+ * ajustado (`lib/theme/acento.ts`, DECISÃO-390). As de situação nunca mudam.
  * ========================================================================== */
 
 @import 'tailwindcss';
@@ -197,6 +198,11 @@
     --tw-ring-color: rgb(59 130 246 / 0.5);
   }
 
+  /* Caixa de marcar na cor do cliente, não no azul do navegador. */
+  input {
+    accent-color: rgb(var(--accent-500));
+  }
+
   /* Cor de placeholder padrão do Tailwind 3 (gray-400); o v4 usa currentColor a 50%. */
   input::placeholder,
   textarea::placeholder {
@@ -319,6 +325,10 @@ table td,
 }
 .btn:active {
   scale: 0.98;
+}
+/* Todo botão responde no instante do toque, não só o `.btn`. */
+button:not(.btn, :disabled):active {
+  opacity: 0.7;
 }
 
 .btn-fill {
@@ -482,7 +492,8 @@ table td,
     --amber: 197 151 58; /* #c5973a saibro — só sobre asfalto */
     --saffron: 125 80 12; /* #7d500c — valor técnico sobre o canvas (5,8:1) */
 
-    /* ---- Azul da placa de km: tudo o que é clicável. Amarelo da faixa: só o menu ---- */
+    /* ---- Azul da placa de km: tudo o que é clicável. Amarelo da faixa: só o menu.
+       Padrão do Estrata; o cliente com cor própria troca estes cinco tons ---- */
     --accent-50: 224 234 243; /* #e0eaf3 — escolhido, hover */
     --accent-300: 242 194 48; /* #f2c230 — item ativo do menu (8,5:1 sobre o asfalto) */
     --accent-500: 11 79 134; /* #0b4f86 — foco, borda de escolhido */
@@ -661,6 +672,43 @@ table td,
     animation: none !important;
     transition: none !important;
   }
+  html {
+    scroll-behavior: auto;
+  }
+  /* Menos movimento não é nenhum aviso: o que entra na tela aparece por opacidade, e a
+     carga em andamento pulsa em vez de girar. */
+  .animate-page-enter,
+  .animate-overlay-enter,
+  .animate-panel-enter,
+  .animate-snackbar-enter {
+    animation: overlay-enter 150ms ease-out !important;
+  }
+  .brand-loader-ring,
+  .animate-spin {
+    animation: brand-loader-ring 1.6s ease-in-out infinite !important;
+  }
+}
+
+/* Quem pede mais contraste no aparelho: linhas e textos de apoio ficam escuros. */
+@media (prefers-contrast: more) {
+  :root {
+    --linha: 83 91 97;
+    --border-input: #262b2f;
+    --lichen: 38 43 47;
+    --stone: 38 43 47;
+    --mist: 38 43 47;
+  }
+}
+
+/* Cores forçadas pelo sistema (alto contraste do Windows): o fundo do botão some, então a
+   borda o desenha; a amostra de situação só existe pelo preenchimento e mantém a cor. */
+@media (forced-colors: active) {
+  .btn {
+    border: 1px solid ButtonText;
+  }
+  .amostra {
+    forced-color-adjust: none;
+  }
 }
 
 /* ----------------------------------------------------------------------------
@@ -696,6 +744,16 @@ table td,
   /* 44 px de altura mínima no toque; o padding do desktop não muda. */
   .btn,
   .btn-sm {
+    min-height: 44px;
+  }
+  /* Campo com letra abaixo de 16px faz o iPhone aproximar a tela ao tocar. Os campos de
+     código (text-lg, text-xl) já são maiores e ficam como estão. */
+  input:not([type='checkbox'], [type='radio'], [type='range'], .text-lg, .text-xl),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+  select {
     min-height: 44px;
   }
   /* dois seletores: o CSS do MapLibre carrega depois deste e ganharia o empate */

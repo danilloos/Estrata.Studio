@@ -13,6 +13,8 @@ import {
 } from "@/lib/nav";
 import { NAV_ICON_BY_HREF } from "@/components/icons/nav";
 import { BrandLockup } from "@/components/brand/BrandMark";
+import { Logo } from "@/components/obras/MarcaCliente";
+import { NOME_CURTO } from "@/lib/brand";
 import { getBuildNumber } from "@/lib/build-info";
 import { seloPendentes } from "@/lib/descarga/status";
 import { routeProgressStart, useRouteProgress } from "@/lib/hooks/useRouteProgress";
@@ -50,6 +52,8 @@ function saveStoredOpenGroups(groups: NavGroupKey[]): void {
 export interface SidebarContext {
   /** T-63: count de tarefas abertas+em_andamento atribuídas ao user (badge do nav). */
   tarefasCount: number;
+  /** Cliente mostrado no alto da barra (DECISÃO-390); ausente = nome do produto. */
+  cliente?: { nome: string; logoUrl: string | null };
   /** T-275: papel do usuário na obra; define o menu. Nulo ou desconhecido = menu do visualizador. */
   papel: string | null;
   /** T-275 M3: mostra os grupos da administração (admin do cliente ou Master). Padrão: não. */
@@ -74,7 +78,7 @@ function seloDoItem(href: string, context: SidebarContext): { testId: string; te
 }
 
 /**
- * Sidebar 246px (rework shell 2026-08-23) — SÓ marca + navegação.
+ * Sidebar 246px (rework shell 2026-08-23) — SÓ marca do cliente + navegação + assinatura.
  *
  * O bloco "Contexto" (concessão/obra/trecho) e o footer de usuário/logout
  * migraram para a Topbar (ContextSwitcher cascata + menu do usuário) —
@@ -82,10 +86,10 @@ function seloDoItem(href: string, context: SidebarContext): { testId: string; te
  * informações de contexto deve estar apenas na topbar".
  *
  * Blocos (de cima para baixo):
- * 1. Logo PaviCycle (BrandLockup reverse)
+ * 1. Logo do cliente em placa branca (DECISÃO-390)
  * 2. Nav-items em grupos colapsáveis (T-82; 7 grupos e menu por papel, T-275), pílula ativa no acento do
  *    tenant (T-86), badge de tarefas (T-63)
- * 3. Build number
+ * 3. Assinatura Estrata.Studio e build number
  *
  * T-65: abaixo de `lg` é DRAWER (abre pelo hambúrguer do Topbar).
  *
@@ -243,12 +247,9 @@ export function Sidebar({
         "lg:sticky lg:top-0 lg:z-auto lg:translate-x-0"
       )}
     >
-      {/* Lockup — T-84: SVG inline, variante reverse sobre Forest Ink.
-          Fase 1 do motion (§6.3, ajuste 2026-08-25): a logo — sempre visível,
-          nunca cobre a tela — pulsa durante QUALQUER navegação em curso, não
-          só troca de módulo. Discreto, sem overlay. */}
-      <div className="px-[18px] py-5 flex items-center gap-2.5 border-b border-white/10 text-parchment">
-        <BrandLockup size={17} variant="reverse" animated={loading} />
+      {/* Placa branca: logo de cliente costuma ter letra escura, que some sobre o asfalto. */}
+      <div data-cliente-marca className="flex min-h-[92px] flex-none items-center justify-center bg-paper px-5 py-4">
+        <Logo url={context.cliente?.logoUrl ?? null} nome={context.cliente?.nome ?? NOME_CURTO} tamanho="barra" />
       </div>
 
       {/* Nav — T-82: agrupada em 4 seções colapsáveis */}
@@ -315,8 +316,8 @@ export function Sidebar({
                               onFecharMobile?.();
                               if (!isActive) routeProgressStart();
                             }}
-                            // T-86: item ativo = faixa amarela do Estrata
-                            // (igual para todo cliente), com texto escuro. T-275 M4: a pílula é um
+                            // Item ativo = cor do cliente clareada (amarelo do Estrata sem cor
+                            // própria), com texto escuro. T-275 M4: a pílula é um
                             // elemento só (layoutId) que desliza entre itens.
                             className={`relative flex items-center w-full min-h-11 lg:min-h-0 px-3 py-2.5 rounded-pill cursor-pointer transition-colors ${
                               isActive
@@ -366,12 +367,13 @@ export function Sidebar({
         </div>
       </nav>
 
-      <p
-        data-build-number
-        className="px-4 pb-3 pt-1 font-mono text-[12px] text-menu-apoio text-center"
-      >
-        Build {getBuildNumber()}
-      </p>
+      {/* A assinatura fica sempre à vista e pulsa durante qualquer navegação em curso. */}
+      <div data-sidebar-pe className="flex flex-none flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-white/10 px-[18px] py-3 text-menu-apoio">
+        <BrandLockup size={13} variant="reverse" animated={loading} />
+        <p data-build-number className="font-mono text-[12px] whitespace-nowrap">
+          Build {getBuildNumber()}
+        </p>
+      </div>
     </motion.aside>
     </>
   );

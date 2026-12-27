@@ -6,7 +6,7 @@
  * existe é a página, pela mesma função da action (`podeEscreverConcessao`).
  */
 
-import { useState } from "react";
+import { startTransition, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormPanel } from "@/components/ui/FormPanel";
@@ -42,8 +42,11 @@ export function CorrigirMoldagem({ moldagem, cilindros, defaultOpen = false }: C
         setState(r);
         if (r.ok) {
           setAberto(false);
-          setCorrigida(true);
-          router.refresh();
+          // Na mesma transição: o aviso só aparece junto com os valores novos, não antes deles.
+          startTransition(() => {
+            router.refresh();
+            setCorrigida(true);
+          });
         }
       } finally {
         setPending(false);

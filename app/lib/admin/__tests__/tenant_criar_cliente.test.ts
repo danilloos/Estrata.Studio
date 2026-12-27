@@ -226,6 +226,7 @@ describe("criarTenantAction — cliente com administrador da empresa", () => {
       slug: "concessionaria-exemplo",
       cnpj: "12345678000190",
       status: "ativo",
+      cor_acento: "#0B4F86",
       politica_qualidade_nome: null,
       politica_qualidade_codigo: null,
     });

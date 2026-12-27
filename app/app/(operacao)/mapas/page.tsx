@@ -68,7 +68,7 @@ export default async function MapasPage({
   return (
     <div className="space-y-8 p-4 lg:p-6 max-w-[1400px] mx-auto">
       <header>
-        <h1 className="font-sans font-bold text-forest-ink text-xl">Mapas</h1>
+        <h1 className="font-display text-app-h1 text-forest-ink">Mapas</h1>
         <p className="text-app-body text-lichen mt-0.5">
           Obras, trechos, jazidas, usinas, pilhas de RAP, laboratórios e sondagens dos projetos
           acessíveis — gestão da obra ativa abaixo.

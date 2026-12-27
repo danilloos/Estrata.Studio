@@ -1,3 +1,4 @@
+import { COR_HEX } from "@/lib/theme/acento";
 import { z, msgTipo } from "@/lib/zod";
 import { lerKm } from "@/lib/domain/malha/numeros";
 import { TRECHO_BASE_FIELDS } from "@/lib/trecho/schema";
@@ -109,6 +110,8 @@ export interface AdminContext {
   tenantId: string | null;
   tenantNome: string | null;
   tenantSlug: string | null;
+  tenantLogoUrl: string | null;
+  tenantCor: string | null;
   isTenantAdmin: boolean;
   isPlatformAdmin: boolean;
   /** Tenant "de casa" do superadmin, quando ele está impersonando outro. */
@@ -129,6 +132,8 @@ export interface TenantRow {
   max_versoes_restauraveis: number;
   /** URL pública do logo (bucket tenant-logos) — null = sem logo. */
   logo_url: string | null;
+  /** #RRGGBB dos botões, links e menu (DECISÃO-390); o contraste é ajustado em `lib/theme/acento.ts`. */
+  cor_acento: string;
   endereco: string | null;
   municipio: string | null;
   uf: string | null;
@@ -180,6 +185,8 @@ export const tenantFormSchema = z.object({
   cep: optionalTrimmed(9),
   politica_qualidade_nome: optionalTrimmed(200),
   politica_qualidade_codigo: optionalTrimmed(60),
+  /** Ausente = não muda. */
+  cor_acento: z.string().regex(COR_HEX, "Cor deve ser #RRGGBB").optional(),
   /**
    * 0230: prazo, em dias corridos, da NC aberta por ficha reprovada. Ausente = não muda (e a coluna nem entra no
    * update). O banco repete a faixa (CHECK 1 a 90); não há norma por trás do número.

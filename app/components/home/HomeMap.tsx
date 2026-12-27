@@ -369,7 +369,7 @@ function buildAlertaPopup(alerta: HomeAlerta): HTMLElement {
   const link = document.createElement("a");
   link.href = alerta.href;
   link.className = "text-forest-ink underline mt-1 inline-block";
-  link.textContent = "Ver detalhe →";
+  link.textContent = "Ver detalhe";
   body.appendChild(link);
   return root;
 }

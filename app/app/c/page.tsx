@@ -5,6 +5,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { conferirCodigoCarga } from "@/lib/domain/carga/codigo";
+import { RodapeEstrata } from "@/components/brand/RodapeEstrata";
 import { LinksLegais } from "@/components/legal/LinksLegais";
 import { MENSAGEM_TICKET_PUBLICO } from "./mensagens";
 import { NOME_PRODUTO } from "@/lib/brand";
@@ -20,7 +21,7 @@ export default async function BuscaCargaPage({ searchParams }: { searchParams: P
   return (
     <main className="min-h-screen bg-mist px-4 py-8">
       <form method="get" action="/c" className="max-w-sm mx-auto bg-paper border border-subtle rounded-lg p-5 space-y-4">
-        <h1 className="font-sans font-bold text-forest-ink text-xl">Consultar carga</h1>
+        <h1 className="font-display text-app-h1 text-forest-ink">Consultar carga</h1>
         <label htmlFor="codigo-carga" className="block text-app-label font-semibold">Código da carga (XXXX-XXXX)</label>
         <input
           id="codigo-carga"
@@ -39,6 +40,7 @@ export default async function BuscaCargaPage({ searchParams }: { searchParams: P
         </button>
       </form>
       <LinksLegais className="mt-4 text-forest-ink!" />
+      <RodapeEstrata />
     </main>
   );
 }

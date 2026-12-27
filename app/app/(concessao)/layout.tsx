@@ -3,6 +3,7 @@ import { requireUser, getActiveObraId } from "@/lib/auth";
 import { PodeEscreverProvider } from "@/lib/hooks/usePodeEscrever";
 import { montarContextoShell } from "@/lib/shell/contexto";
 import { Shell } from "@/components/shell/Shell";
+import { AcentoDoCliente } from "@/components/shell/AcentoDoCliente";
 import { ConnectivityPortal } from "@/components/ui/ConnectivityPortal";
 
 /** Mesma razão do layout `(operacao)` (T-56): nada aqui é estático. */
@@ -26,6 +27,7 @@ export default async function ConcessaoLayout({ children }: { children: React.Re
 
   return (
     <Shell sidebar={ctx.sidebar} topbar={ctx.topbar}>
+      <AcentoDoCliente cor={ctx.corAcento} />
       <PodeEscreverProvider podeEscrever={obraId !== null && ctx.escreve}>{children}</PodeEscreverProvider>
       <ConnectivityPortal origem={obraId ? { obraId, userId: user.id } : undefined} clienteId={ctx.clienteId} />
     </Shell>

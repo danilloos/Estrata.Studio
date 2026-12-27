@@ -19,7 +19,7 @@ export default async function CampoPage() {
   return (
     <div className="space-y-5 p-4 lg:p-6 max-w-[560px] mx-auto" data-testid="campo-page">
       <header>
-        <h1 className="font-sans font-bold text-forest-ink text-xl">Campo</h1>
+        <h1 className="font-display text-app-h1 text-forest-ink">Campo</h1>
         <p className="text-app-body text-lichen mt-0.5">
           Escaneie o QR do ticket de carregamento para consultar o lote e
           registrar a aplicação.

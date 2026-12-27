@@ -64,14 +64,14 @@ export function Modal({
               )}
             </div>
             <RadixDialog.Close
-              className="inline-flex shrink-0 items-center justify-center rounded-full p-1.5 text-lichen hover:bg-parchment hover:text-forest-ink"
+              className="-mr-2 -mt-2 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-lichen hover:bg-parchment hover:text-forest-ink"
               aria-label="Fechar"
               data-testid="modal-close"
             >
               <FecharIcon width={20} height={20} />
             </RadixDialog.Close>
           </header>
-          <div className="overflow-y-auto px-5 py-4" data-testid="modal-body">
+          <div className="overflow-y-auto overscroll-contain px-5 py-4" data-testid="modal-body">
             {children}
           </div>
         </RadixDialog.Content>
