@@ -96,4 +96,53 @@ describe("acabamento do laudo PDF", () => {
     const xs = new Set(pags.flat().filter((p) => p.texto === "\x97").map((p) => Math.round(p.x)));
     expect(xs.size).toBe(1);
   }, T);
+
+  /** Preenche cada célula das tabelas internas com um número próprio de três algarismos (mesma largura na folha). */
+  const comLeituras = (fe: string) => {
+    let n = 100;
+    const bruto: Record<string, unknown> = {};
+    const tabelas: number[][][] = [];
+    for (const c of getSpec(fe)!.resultado_bruto) {
+      const tc = c.tableConfig;
+      if (!tc || c.oculto) continue;
+      const grade = tc.rows.map(() => (tc.cols ?? ["unica"]).map(() => ++n));
+      tabelas.push(grade);
+      bruto[c.name] = tc.cols
+        ? { [tc.sourceField ?? "values"]: Object.fromEntries(tc.cols.map((col, j) => [col, Object.fromEntries(tc.rows.map((r, i) => [r, grade[i][j]]))])) }
+        : { [tc.sourceField ?? "retida_acumulada"]: Object.fromEntries(tc.rows.map((r, i) => [r, grade[i][0]])) };
+    }
+    return { bruto, tabelas };
+  };
+  const comTabela = listFeCodes().filter((fe) => getSpec(fe)!.resultado_bruto.some((c) => c.tableConfig && !c.oculto));
+
+  it("há fichas com tabela interna no catálogo", () => {
+    expect(comTabela).toEqual(expect.arrayContaining(["FE07", "FE08", "FE09", "FE20", "FE33", "FE34"]));
+  });
+
+  it.each(comTabela)("%s: leituras saem em tabela, alinhadas por linha e coluna, sem texto cru", async (fe) => {
+    const { bruto, tabelas } = comLeituras(fe);
+    const { pags } = await gerar(fe, fichaDe(fe, { resultado_bruto: bruto }));
+    expect(pags.flat().filter((p) => /[{}]/.test(p.texto))).toEqual([]);
+    for (const grade of tabelas) {
+      // A tabela inteira fica numa folha só, cada leitura uma vez.
+      const folha = pags.find((p) => p.some((o) => o.texto === String(grade[0][0])))!;
+      const pos = grade.map((l) => l.map((v) => {
+        const achados = folha.filter((o) => o.texto === String(v));
+        expect(achados, `leitura ${v}`).toHaveLength(1);
+        return achados[0];
+      }));
+      for (const l of pos) expect(new Set(l.map((o) => Math.round(o.y))).size).toBe(1);
+      for (let j = 0; j < pos[0].length; j++) expect(new Set(pos.map((l) => Math.round(l[j].x))).size).toBe(1);
+      for (const l of pos) for (let j = 1; j < l.length; j++) expect(l[j].x).toBeGreaterThan(l[j - 1].x);
+    }
+  }, T);
+
+  it("FE07: tabela sem nenhuma leitura diz isso; leitura que falta vira traço", async () => {
+    const vazia = (await gerar("FE07")).pags.flat().map((p) => p.texto);
+    expect(vazia).toContain("Nenhuma leitura");
+    const parcial = (await gerar("FE07", fichaDe("FE07", { resultado_bruto: { fc_tabela: { values: { cp1: { carga_kgf: 25000 } } } } }))).pags.flat().map((p) => p.texto);
+    expect(parcial).toContain("25.000");
+    expect(parcial).not.toContain("Nenhuma leitura");
+    expect(parcial).toContain("Carga de ruptura (kgf)");
+  }, T);
 });
