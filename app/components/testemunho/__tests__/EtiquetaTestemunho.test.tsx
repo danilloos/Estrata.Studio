@@ -6,12 +6,11 @@ import {
   CSS_ETIQUETA,
   EtiquetaTestemunho,
   FolhaEtiquetas,
-  MARGEM_ETIQUETA_MM,
-  MARGEM_EXTRA_QR_MM,
   QR_MARGEM_MM,
   QR_MM,
 } from "../EtiquetaTestemunho";
 import { etiquetaCadastrada, etiquetaReservada } from "@/lib/testemunho/etiqueta";
+import { NOME_PRODUTO } from "@/lib/brand";
 
 const ORIGEM = { concessionaria: "Concessionária Exemplo", rodovias: ["BR-101/ES", "BR-262/ES"] };
 
@@ -49,10 +48,22 @@ describe("EtiquetaTestemunho", () => {
     const { rerender } = render(<EtiquetaTestemunho etiqueta={etiquetaReservada("CPA-0012", ORIGEM)} />);
     const tipo = screen.getByTestId("etiqueta-tipo");
     expect(tipo).toHaveTextContent("Testemunho de pista");
-    // Mesmo bloco do código: um só pai.
-    expect(tipo.parentElement).toBe(screen.getByText("CPA-0012").parentElement);
+    // Mesma tarja do código.
+    const tarja = screen.getByTestId("etiqueta-tarja");
+    expect(tarja).toContainElement(tipo);
+    expect(tarja).toContainElement(screen.getByText("CPA-0012"));
     rerender(<EtiquetaTestemunho etiqueta={etiquetaCadastrada({ codigo: "CP-0012", concessionaria: null, rodovia: null, km: null, pav_sentido: null, pav_faixa: null, data: null })} />);
     expect(screen.getByTestId("etiqueta-tipo")).toHaveTextContent("Testemunho de pista");
+  });
+
+  it("tarja cheia, que a impressora não descarta, com a marca do sistema em uma cor só", () => {
+    render(<EtiquetaTestemunho etiqueta={etiquetaReservada("CPA-0012", ORIGEM)} />);
+    const tarja = screen.getByTestId("etiqueta-tarja");
+    expect(tarja).toHaveClass("etq-tarja-cheia");
+    expect(CSS_ETIQUETA).toMatch(/\.etq-tarja-cheia\s*\{[^}]*print-color-adjust:\s*exact/);
+    const marca = within(tarja).getByTestId("etiqueta-marca");
+    expect(marca).toHaveTextContent(NOME_PRODUTO);
+    expect(marca.querySelector('[data-brand-icon="s"]')).not.toBeNull();
   });
 
   it("pior caso: 4 rodovias para marcar e código CPA-12345-A saem inteiros na etiqueta", () => {
@@ -94,14 +105,15 @@ describe("FolhaEtiquetas", () => {
     expect(screen.getAllByTestId("etiqueta-testemunho")).toHaveLength(3);
   });
 
-  it("QR de 17,5 mm com margem branca de 4 módulos nos quatro lados, contando a margem da etiqueta (a peça é escura)", () => {
+  it("QR de 17,5 mm com margem branca de 4 módulos nos quatro lados (a peça é escura)", () => {
     expect(QR_MM).toBe(17.5);
     // Versão 1 (21 módulos) é a maior que um código curto usa: o módulo mais largo exige a margem mais larga.
     const quatroModulos = (4 * QR_MM) / 21;
     expect(QR_MARGEM_MM).toBeGreaterThanOrEqual(quatroModulos);
     expect(CSS_ETIQUETA).toContain(`width: ${QR_MM}mm`);
-    // Margem da etiqueta (padding) + margem extra do QR nos lados de fora; entre QR e texto, a margem inteira.
-    expect(MARGEM_ETIQUETA_MM + MARGEM_EXTRA_QR_MM).toBeGreaterThanOrEqual(quatroModulos);
+    // Sem isto o QR encolhe quando o texto ao lado pede mais altura.
+    expect(CSS_ETIQUETA).toMatch(/figure svg \{ flex: none;/);
+    expect(CSS_ETIQUETA).toContain(`margin: ${QR_MARGEM_MM}mm !important`);
   });
 
   it("o CSS de impressão fixa a página em 60 × 40 mm sem margem, uma etiqueta por página", () => {

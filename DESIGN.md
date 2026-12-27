@@ -143,7 +143,8 @@ Ordem de baixo para cima: cabeçalhos fixos (z 10–50), cadastro flutuante `For
 - Conforme é verde, com a palavra junto. A cor de ação fica só para o que se aciona.
 - Marca Estrata em toda tela, discreta: no computador, no pé da barra esquerda; no celular e nas telas sem barra, no fim da página (`RodapeEstrata`). Não sai na impressão.
 - Laudo em PDF: a cor do cliente entra no nome dele, nos títulos, no código da ficha e nas réguas do cabeçalho e das seções, com o contraste ajustado por `paletaDoAcento`. Dado, linha de tabela, reprovado e a marca NÃO VALIDADO não mudam de cor.
-- E-mail e etiqueta já usam as cores do Estrata; o desenho deles ainda é o anterior.
+- Etiqueta de corpo de prova (60 × 40 mm, uma cor): tarja no alto com o código, o tipo e a marca do sistema pequena (símbolo S, `MarcaS`; só na etiqueta por enquanto). Tarja cheia = peça tirada da pista; contornada = concreto moldado. O QR nunca encolhe e guarda 4 módulos de branco em volta.
+- E-mail já usa as cores do Estrata; o desenho dele ainda é o anterior.
 
 ## Não fazer
 
