@@ -48,6 +48,7 @@ import { CHART_COLORS } from "@/lib/theme/chart-colors";
 import { ENDOSSO_FABRICANTE, NOME_PRODUTO } from "@/lib/brand";
 import { MARCA_NAO_VALIDADO, textoDaFaixa, type MarcaNaoValidado } from "@/lib/ficha/emissao";
 import { montarTabelaLogPdf, type TabelaLogPdf } from "./tabela_log";
+import { montarTabelaGradePdf, type TabelaGradePdf } from "./tabela_grade";
 
 // ----------------------------------------------------------------------------
 // Helpers (pure — testáveis sem React)
@@ -298,6 +299,11 @@ const styles = StyleSheet.create({
   },
   tabelaTh: { flex: 1, padding: 3, fontSize: 6.5, fontFamily: "Helvetica-Bold" },
   tabelaTd: { flex: 1, padding: 3, fontSize: 7 },
+  // Tabela interna de um campo (réplicas, peneiras): leituras à direita, como os outros valores do laudo.
+  grade: { marginTop: 4, marginBottom: 6 },
+  gradeTitulo: { color: CHART_COLORS.stone, marginBottom: 2 },
+  gradeRotulo: { flex: 2, paddingVertical: 2, paddingHorizontal: 3, color: CHART_COLORS.stone },
+  gradeValor: { flex: 1, paddingVertical: 2, textAlign: "right", fontFamily: "Helvetica-Bold" },
   tabelaTdReprovado: { color: CHART_COLORS.blockDark, fontFamily: "Helvetica-Bold" },
   // 0228: espaço no alto para a faixa (a faixa é absoluta e o conteúdo não pode ficar sob ela).
   paginaComFaixa: { paddingTop: 52 },
@@ -524,6 +530,8 @@ export function FichaPdfDocument({
                   : campo.name in resultadoCalc
                   ? resultadoCalc[campo.name]
                   : null;
+              const grade = montarTabelaGradePdf(campo, valor);
+              if (grade && grade.linhas.length > 0) return tabelaGrade(campo, grade);
               const log = campo.tipo === "table_log_rows";
               const resumoLog = tabelaDoCampo(campo.name)
                 ? `${tabelaDoCampo(campo.name)?.linhas.length} registro(s), na tabela do fim do laudo`
@@ -532,20 +540,23 @@ export function FichaPdfDocument({
                 <View key={campo.name} style={styles.row} wrap={false}>
                   <Text style={styles.label}>{campo.label}</Text>
                   <Text style={styles.value}>
-                    {log ? resumoLog : rotuloDaOpcao(campo, valor) ?? palavraDaSaida(campo.name, valor) ?? formatarValorPDF(valor)}
+                    {grade ? "Nenhuma leitura" : log ? resumoLog : rotuloDaOpcao(campo, valor) ?? palavraDaSaida(campo.name, valor) ?? formatarValorPDF(valor)}
                   </Text>
                 </View>
               );
             });
-            // Título nunca fica sozinho no fim da folha: anda junto com as três primeiras linhas; o resto quebra entre linhas.
+            // Título nunca fica sozinho no fim da folha: anda junto com as três primeiras linhas (ou até a primeira
+            // tabela, que já é alta); o resto quebra entre linhas.
+            const tabela = grupo.campos.findIndex((c) => c.tableConfig);
+            const juntas = tabela >= 0 && tabela < 3 ? tabela + 1 : 3;
             return (
               <View key={grupo.banda}>
                 <View wrap={false}>
                   {g === 0 && <Text style={[styles.sectionTitle, tinta.texto, tinta.regua]}>Detalhes do ensaio</Text>}
                   <Text style={[styles.bandaHeader, tinta.texto]}>{grupo.banda}</Text>
-                  {linhas.slice(0, 3)}
+                  {linhas.slice(0, juntas)}
                 </View>
-                {linhas.slice(3)}
+                {linhas.slice(juntas)}
               </View>
             );
           })}
@@ -565,6 +576,29 @@ export function FichaPdfDocument({
       </Page>
       {tabelasLog.map(({ campo, tabela }) => paginaTabelaLog(campo, tabela, ficha, tinta, marca))}
     </Document>
+  );
+}
+
+/** Leituras de um campo em tabela, sem partir entre folhas (a maior do catálogo tem 17 linhas). */
+function tabelaGrade(campo: Campo, tabela: TabelaGradePdf) {
+  return (
+    <View key={campo.name} style={styles.grade} wrap={false}>
+      <Text style={styles.gradeTitulo}>{campo.label}</Text>
+      <View style={styles.tabelaCabecalho}>
+        <Text style={styles.gradeRotulo} />
+        {tabela.colunas.map((c) => (
+          <Text key={c} style={styles.gradeValor}>{c}</Text>
+        ))}
+      </View>
+      {tabela.linhas.map((l) => (
+        <View key={l.rotulo} style={styles.tabelaLinha}>
+          <Text style={styles.gradeRotulo}>{l.rotulo}</Text>
+          {l.valores.map((v, i) => (
+            <Text key={i} style={styles.gradeValor}>{v}</Text>
+          ))}
+        </View>
+      ))}
+    </View>
   );
 }
 
