@@ -29,7 +29,7 @@ vi.mock("@/lib/supabase-server", () => ({
     from: (t: string) =>
       t === "ficha_en_saio"
         ? { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: h.obraDaFicha ? { obra_id: h.obraDaFicha } : null, error: null }) }) }) }
-        : { select: () => ({ maybeSingle: async () => ({ data: { nome: "Cliente Exemplo", logo_url: null } }) }) },
+        : { select: () => ({ maybeSingle: async () => ({ data: { nome: "Cliente Exemplo", logo_url: null, cor_acento: "#064B63" } }) }) },
     rpc: async (fn: string) => {
       if (fn === "eh_so_laboratorio") return { data: h.soLab, error: null };
       if (fn === "pode_ver_fichas") return { data: h.ver, error: null };
@@ -93,6 +93,7 @@ describe("PDF antes da validação", () => {
       expect(res.status).toBe(200);
       expect(res.headers.get("Content-Type")).toBe("application/pdf");
       const marca = h.renderPdf.mock.calls[0][5];
+      expect(h.renderPdf.mock.calls[0][6]).toBe("#064B63");
       expect(marca).toMatchObject({ emitidoPor: "Maria Fictícia" });
       expect(marca.situacao).toBeTruthy();
       expect(marca.emitidoEm).toMatch(/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/);
@@ -211,8 +212,8 @@ describe("ficha validada: como hoje", () => {
     const res = await pedir("pdf");
     expect(res.status).toBe(200);
     expect(h.renderPdf).toHaveBeenCalledTimes(1);
-    expect(h.renderPdf.mock.calls[0]).toHaveLength(5);
     expect(h.renderPdf.mock.calls[0][5]).toBeUndefined();
+    expect(h.renderPdf.mock.calls[0][6]).toBe("#064B63");
     expect(h.registrar).not.toHaveBeenCalled();
     expect(h.nome).not.toHaveBeenCalled();
   });

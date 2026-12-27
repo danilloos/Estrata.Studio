@@ -43,6 +43,7 @@ import { formatDecimalAte } from "@/lib/domain/format";
 import { FICHA_STATUS_LABEL } from "@/lib/ficha/status";
 import { palavraDaSaida, rotuloDaSaida } from "@/lib/domain/ficha_catalogo/_rotulos";
 import { FICHA_PARECER_LABEL } from "@/lib/ficha/status";
+import { paletaDoAcento } from "@/lib/theme/acento";
 import { CHART_COLORS } from "@/lib/theme/chart-colors";
 import { ENDOSSO_FABRICANTE, NOME_PRODUTO } from "@/lib/brand";
 import { MARCA_NAO_VALIDADO, textoDaFaixa, type MarcaNaoValidado } from "@/lib/ficha/emissao";
@@ -353,6 +354,16 @@ const styles = StyleSheet.create({
   },
 });
 
+/** Tinta do cliente em títulos e réguas; vazia = cores do Estrata. Só cor: nada muda de tamanho nem de lugar. */
+function tintaDoCliente(cor: string | null | undefined) {
+  const paleta = paletaDoAcento(cor);
+  if (!paleta) return { texto: {}, regua: {}, fundo: {} };
+  const rgb = ({ r, g, b }: { r: number; g: number; b: number }) => `rgb(${r}, ${g}, ${b})`;
+  const tom = rgb(paleta[700]);
+  return { texto: { color: tom }, regua: { borderBottomColor: tom }, fundo: { backgroundColor: rgb(paleta[50]) } };
+}
+type Tinta = ReturnType<typeof tintaDoCliente>;
+
 // ----------------------------------------------------------------------------
 // Documento
 // ----------------------------------------------------------------------------
@@ -380,6 +391,8 @@ export interface FichaPdfDocumentProps {
   readonly fe02RefCodigo?: string;
   /** Só no PDF emitido antes da validação: faixa e marca d'água "NÃO VALIDADO" em toda página. Ausente = laudo de sempre. */
   readonly marca?: MarcaNaoValidado;
+  /** `tenant.cor_acento`. O contraste é ajustado aqui; situação e marca NÃO VALIDADO não mudam de cor. */
+  readonly corAcento?: string | null;
 }
 
 export function FichaPdfDocument({
@@ -389,7 +402,9 @@ export function FichaPdfDocument({
   tenantLogoUrl,
   fe02RefCodigo,
   marca,
+  corAcento,
 }: FichaPdfDocumentProps) {
+  const tinta = tintaDoCliente(corAcento);
   const atributos = spec.atributos;
   const resultadoBruto = spec.resultado_bruto;
   const resultadoCalc = ficha.resultado_calc ?? {};
@@ -421,17 +436,17 @@ export function FichaPdfDocument({
         {marca && camadaDaMarca(marca)}
         {/* Header — o cliente vem primeiro: o laudo é dele. Estrata.Studio
             e o fabricante (vdc.studio) assinam embaixo, como endosso (DS §7 impressão). */}
-        <View style={styles.headerRow}>
+        <View style={[styles.headerRow, tinta.regua]}>
           <View style={styles.headerLeft}>
             {tenantLogoUrl && <Image src={tenantLogoUrl} style={styles.logo} />}
-            {tenantNome && <Text style={styles.brand}>{tenantNome}</Text>}
+            {tenantNome && <Text style={[styles.brand, tinta.texto]}>{tenantNome}</Text>}
             <Text style={styles.subtitle}>
               {ENDOSSO_FABRICANTE}
             </Text>
             <Text style={styles.subtitle}>Controle tecnológico de pavimento</Text>
           </View>
           <View style={styles.headerRight}>
-            <Text style={styles.feCode}>{ficha.fe_code}{ficha.variante ? ` · ${ficha.variante}` : ""}</Text>
+            <Text style={[styles.feCode, tinta.texto, tinta.fundo]}>{ficha.fe_code}{ficha.variante ? ` · ${ficha.variante}` : ""}</Text>
             <Text style={styles.uniqueId}>{ficha.codigo_exibicao ?? ficha.unique_id ?? `Ficha ${ficha.fe_code}`}</Text>
             <Text style={styles.subtitle}>v{ficha.versao} · {FICHA_STATUS_LABEL[ficha.status]}</Text>
           </View>
@@ -439,13 +454,13 @@ export function FichaPdfDocument({
 
         {/* Título da FE */}
         <View style={styles.titleSection}>
-          <Text style={styles.title}>{spec.titulo}</Text>
+          <Text style={[styles.title, tinta.texto]}>{spec.titulo}</Text>
           <Text style={styles.norma}>Norma: {spec.norma_principal}</Text>
         </View>
 
         {/* Identificação */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Identificação</Text>
+          <Text style={[styles.sectionTitle, tinta.texto, tinta.regua]}>Identificação</Text>
           <ItemRow label="Unidade" value={ficha.unidade} />
           <ItemRow label="Obra" value={ficha.obra} />
           <ItemRow label="Rodovia" value={ficha.rodovia ?? "—"} />
@@ -461,7 +476,7 @@ export function FichaPdfDocument({
 
         {/* Datas + Responsáveis */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Datas & Responsáveis</Text>
+          <Text style={[styles.sectionTitle, tinta.texto, tinta.regua]}>Datas & Responsáveis</Text>
           <ItemRow label="Data coleta" value={formatarData(ficha.data_coleta)} />
           <ItemRow label="Data ensaio" value={formatarData(ficha.data_ensaio)} />
           {ficha.coletado_por && (
@@ -484,7 +499,7 @@ export function FichaPdfDocument({
         {/* Resultados principais */}
         {outputsPrincipais.length > 0 && (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Resultados principais</Text>
+            <Text style={[styles.sectionTitle, tinta.texto, tinta.regua]}>Resultados principais</Text>
             {outputsPrincipais.map((name) => {
               const value = resultadoCalc[name];
               return (
@@ -507,10 +522,10 @@ export function FichaPdfDocument({
 
         {/* Bandas (inputs) */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Detalhes do ensaio</Text>
+          <Text style={[styles.sectionTitle, tinta.texto, tinta.regua]}>Detalhes do ensaio</Text>
           {grupos.map((grupo) => (
             <View key={grupo.banda} wrap={false}>
-              <Text style={styles.bandaHeader}>{grupo.banda}</Text>
+              <Text style={[styles.bandaHeader, tinta.texto]}>{grupo.banda}</Text>
               {grupo.campos.map((campo) => {
                 const valor =
                   campo.name in atributosValues
@@ -549,7 +564,7 @@ export function FichaPdfDocument({
           } />
         </View>
       </Page>
-      {tabelasLog.map(({ campo, tabela }) => paginaTabelaLog(campo, tabela, ficha, marca))}
+      {tabelasLog.map(({ campo, tabela }) => paginaTabelaLog(campo, tabela, ficha, tinta, marca))}
     </Document>
   );
 }
@@ -558,7 +573,7 @@ export function FichaPdfDocument({
  * Página em paisagem com a tabela de um campo de log (T-247). Função, não componente: devolve o `<Page>` direto.
  * O cabeçalho da tabela é `fixed`: repete em toda página quando as linhas passam de uma folha.
  */
-function paginaTabelaLog(campo: Campo, tabela: TabelaLogPdf, ficha: FichaDetalheRow, marca?: MarcaNaoValidado) {
+function paginaTabelaLog(campo: Campo, tabela: TabelaLogPdf, ficha: FichaDetalheRow, tinta: Tinta, marca?: MarcaNaoValidado) {
   return (
     <Page
       key={campo.name}
@@ -567,7 +582,7 @@ function paginaTabelaLog(campo: Campo, tabela: TabelaLogPdf, ficha: FichaDetalhe
       style={marca ? [styles.pageLandscape, styles.paginaComFaixa] : styles.pageLandscape}
     >
       {marca && camadaDaMarca(marca)}
-      <Text style={styles.sectionTitle}>
+      <Text style={[styles.sectionTitle, tinta.texto, tinta.regua]}>
         {campo.label} — {ficha.codigo_exibicao ?? ficha.unique_id ?? ficha.fe_code}
       </Text>
       <View style={styles.tabela}>

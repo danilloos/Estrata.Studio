@@ -141,7 +141,8 @@ Ordem de baixo para cima: cabeçalhos fixos (z 10–50), cadastro flutuante `For
 - Movimento: sóbrio.
 - Conforme é verde, com a palavra junto. A cor de ação fica só para o que se aciona.
 - Marca Estrata em toda tela, discreta: no computador, no pé da barra esquerda; no celular e nas telas sem barra, no fim da página (`RodapeEstrata`). Não sai na impressão.
-- PDF, e-mail e etiqueta já usam estas cores; o desenho deles ainda é o anterior.
+- Laudo em PDF: a cor do cliente entra no nome dele, nos títulos, no código da ficha e nas réguas do cabeçalho e das seções, com o contraste ajustado por `paletaDoAcento`. Dado, linha de tabela, reprovado e a marca NÃO VALIDADO não mudam de cor.
+- E-mail e etiqueta já usam as cores do Estrata; o desenho deles ainda é o anterior.
 
 ## Não fazer
 
@@ -151,7 +152,7 @@ Ordem de baixo para cima: cabeçalhos fixos (z 10–50), cadastro flutuante `For
 - `transition-all`.
 - Bloquear colar em campo.
 - Branco puro como fundo de página; preto puro como texto.
-- Cor do cliente em situação, gráfico, PDF ou etiqueta.
+- Cor do cliente em situação, gráfico ou etiqueta.
 - Situação só por cor, sem amostra e palavra.
 - Etiqueta com fundo colorido, cartão dentro de cartão, listras em tabela.
 - Rótulo acima do título, maiúsculas em rótulo, texto abaixo de 12px.
