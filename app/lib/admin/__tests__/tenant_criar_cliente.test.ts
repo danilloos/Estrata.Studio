@@ -19,6 +19,7 @@ const m = vi.hoisted(() => ({
   inserirTokenSenha: vi.fn(),
   contaCanceladaPorHmac: vi.fn(),
   notificarConvite: vi.fn(),
+  autor: vi.fn(),
   tenantErro: { valor: null as unknown },
   linha: { valor: null as unknown },
   textos: [] as string[],
@@ -45,7 +46,7 @@ vi.mock("@/lib/supabase-server", () => ({
 
 /** Banco falso: `begin` roda o corpo e conta commit ou rollback; guarda o texto de cada comando. */
 vi.mock("@/lib/supabase-admin", () => {
-  const tx: any = (strings: TemplateStringsArray | object) => {
+  const tx: any = (strings: TemplateStringsArray | object, ...valores: unknown[]) => {
     if (!Array.isArray(strings)) {
       m.linha.valor = strings;
       return { marcador: true };
@@ -56,6 +57,7 @@ vi.mock("@/lib/supabase-admin", () => {
       if (m.tenantErro.valor) return Promise.reject(m.tenantErro.valor);
       return Promise.resolve([{ id: TENANT_NOVO }]);
     }
+    if (/app\.autor/.test(texto)) m.autor(valores[0]);
     return Promise.resolve([]);
   };
   const sql: any = {
@@ -157,6 +159,7 @@ describe("criarTenantAction — cliente com administrador da empresa", () => {
     expect(r).toEqual({ ok: true });
     expect(m.begins.n).toBe(1);
     expect(m.commits.n).toBe(1);
+    expect(m.autor).toHaveBeenCalledWith(USER_ID);
     expect(m.criarUsuario).toHaveBeenCalledWith(
       expect.objectContaining({
         email: "ana@exemplo.com.br",

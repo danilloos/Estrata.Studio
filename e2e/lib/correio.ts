@@ -27,3 +27,25 @@ export async function linkDoConvite(email: string): Promise<string> {
     .toBe(true);
   return link;
 }
+
+/** Espera um e-mail para o endereço cujo texto traz o trecho, e devolve o texto. */
+export async function textoDoEmail(email: string, trecho: string): Promise<string> {
+  let texto = "";
+  await expect
+    .poll(
+      async () => {
+        const r = await fetch(`${CORREIO}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`);
+        for (const m of ((await r.json()) as Resumo).messages ?? []) {
+          const d = (await (await fetch(`${CORREIO}/api/v1/message/${m.ID}`)).json()) as Mensagem;
+          if (d.Text?.includes(trecho)) {
+            texto = d.Text;
+            return true;
+          }
+        }
+        return false;
+      },
+      { message: `Esperava um e-mail para ${email} com "${trecho}" no correio de teste, mas nenhum chegou.`, timeout: 30_000 },
+    )
+    .toBe(true);
+  return texto;
+}

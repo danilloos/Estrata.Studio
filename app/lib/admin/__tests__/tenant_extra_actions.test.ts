@@ -9,6 +9,10 @@ const getPublicUrlMock = vi.fn();
 const updateEqMock = vi.fn();
 const updatePayloadMock = vi.fn();
 const authState = { isTenantAdmin: false };
+/** Comandos da transação, na ordem: texto e valores. */
+const comandos: { texto: string; valores: unknown[] }[] = [];
+const banco = { antes: { nome: "Concessão X", cnpj: null as string | null }, masters: [] as { nome: string; email: string }[], commits: 0 };
+const notificarMock = vi.fn();
 
 vi.mock("@/lib/supabase-server", () => ({
   createServerClient: () =>
@@ -27,13 +31,45 @@ vi.mock("@/lib/supabase-server", () => ({
     }),
 }));
 
+vi.mock("@/lib/notifications/templates", () => ({
+  notificarConvite: vi.fn(),
+  notificarAcessoCancelado: vi.fn(),
+  notificarObraAtribuida: vi.fn(),
+  notificarPerfilAlterado: vi.fn(),
+  notificarCadastroEmpresaAlterado: (dados: unknown) => notificarMock(dados),
+}));
+
 vi.mock("@/lib/supabase-admin", () => ({
+  adminSql: () => {
+    const tx = async (partes: TemplateStringsArray, ...valores: unknown[]) => {
+      const texto = partes.join("?");
+      comandos.push({ texto, valores });
+      if (/update public\.tenant/.test(texto)) {
+        const { error } = await updateEqMock("id", valores.at(-1));
+        if (error) throw error;
+      }
+      if (/select nome, cnpj from public\.tenant/.test(texto)) return [banco.antes];
+      if (/platform_admin/.test(texto)) return banco.masters;
+      return [];
+    };
+    const marca = (partes: unknown, ...valores: unknown[]) => {
+      if (Array.isArray(partes)) return tx(partes as unknown as TemplateStringsArray, ...valores);
+      updatePayloadMock(partes);
+      return partes;
+    };
+    return Object.assign(marca, {
+      begin: async (corpo: (t: unknown) => Promise<unknown>) => {
+        const r = await corpo(marca);
+        banco.commits++;
+        return r;
+      },
+    });
+  },
   createAdminClient: () => ({
     from: () => ({
       insert: insertMock,
-      update: (payload: unknown) => {
-        updatePayloadMock(payload);
-        return { eq: updateEqMock };
+      update: () => {
+        throw new Error("gravação na empresa sem autor");
       },
     }),
     storage: {
@@ -370,5 +406,109 @@ describe("0230 salvarTenantAction — prazo da NC automática (dias corridos, po
       expect(r).toMatchObject({ ok: false, fieldErrors: { prazo_nc_automatica_dias: expect.any(String) } });
       expect(updatePayloadMock).not.toHaveBeenCalled();
     }
+  });
+});
+
+describe("autor e aviso das mudanças da empresa (DECISÃO-416 e 417)", () => {
+  const base = {
+    nome: "Concessão X",
+    slug: "slug-x",
+    cnpj: "",
+    status: "ativo",
+    max_versoes_restauraveis: 20,
+    endereco: "",
+    municipio: "",
+    uf: "",
+    cep: "",
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    comandos.length = 0;
+    banco.commits = 0;
+    banco.antes = { nome: "Concessão X", cnpj: null };
+    banco.masters = [
+      { nome: "Marina", email: "marina@exemplo.test" },
+      { nome: "Otto", email: "otto@exemplo.test" },
+    ];
+    getUserMock.mockResolvedValue({ data: { user: { id: USER_ID } } });
+    updateEqMock.mockResolvedValue({ error: null });
+    uploadMock.mockResolvedValue({ error: null });
+    getPublicUrlMock.mockReturnValue({ data: { publicUrl: "https://storage.local/x/logo.png" } });
+    notificarMock.mockResolvedValue(undefined);
+    authState.isTenantAdmin = true;
+    rpcMock.mockResolvedValue({ data: false, error: null });
+  });
+
+  const posicao = (re: RegExp) => comandos.findIndex((c) => re.test(c.texto));
+
+  it("salvar informa o autor à trilha na mesma transação, antes do update", async () => {
+    expect((await salvarTenantAction(TENANT_ID, base)).ok).toBe(true);
+    const autor = posicao(/set_config\('app\.autor'/);
+    expect(comandos[autor].valores).toEqual([USER_ID]);
+    expect(comandos[autor].texto).toMatch(/, true\)/);
+    expect(autor).toBeLessThan(posicao(/update public\.tenant/));
+    expect(banco.commits).toBe(1);
+  });
+
+  it("campo ausente no envio não vai ao banco (o comando recusa valor indefinido)", async () => {
+    const { municipio: _fora, ...sem } = base;
+    expect((await salvarTenantAction(TENANT_ID, sem)).ok).toBe(true);
+    const payload = updatePayloadMock.mock.calls[0][0] as Record<string, unknown>;
+    expect(payload).not.toHaveProperty("municipio");
+    expect(Object.values(payload)).not.toContain(undefined);
+  });
+
+  it("enviar logo também informa o autor", async () => {
+    const fd = new FormData();
+    fd.append("logo", new File([PNG_BYTES], "l.png", { type: "image/png" }));
+    expect((await uploadLogoAction(TENANT_ID, fd)).ok).toBe(true);
+    expect(comandos[posicao(/set_config\('app\.autor'/)].valores).toEqual([USER_ID]);
+    expect(notificarMock).not.toHaveBeenCalled();
+  });
+
+  it("nome ou CNPJ trocado pelo cliente avisa cada administrador da plataforma, com o valor antigo e o novo", async () => {
+    const r = await salvarTenantAction(TENANT_ID, { ...base, nome: "Concessão Y", cnpj: "11222333000181" });
+    expect(r.ok).toBe(true);
+    expect(notificarMock).toHaveBeenCalledTimes(2);
+    expect(notificarMock).toHaveBeenCalledWith({
+      email: "marina@exemplo.test",
+      nome: "Marina",
+      tenantId: TENANT_ID,
+      antes: { nome: "Concessão X", cnpj: null },
+      depois: { nome: "Concessão Y", cnpj: "11222333000181" },
+    });
+  });
+
+  it("sem troca de nome nem de CNPJ, ninguém é avisado", async () => {
+    await salvarTenantAction(TENANT_ID, { ...base, municipio: "Cidade de Teste" });
+    expect(notificarMock).not.toHaveBeenCalled();
+  });
+
+  it("CNPJ guardado com pontuação e igual nos dígitos não é troca", async () => {
+    banco.antes = { nome: "Concessão X", cnpj: "11.222.333/0001-81" };
+    await salvarTenantAction(TENANT_ID, { ...base, cnpj: "11222333000181" });
+    expect(notificarMock).not.toHaveBeenCalled();
+  });
+
+  it("troca feita pela própria plataforma não gera aviso", async () => {
+    authState.isTenantAdmin = false;
+    rpcMock.mockResolvedValue({ data: true, error: null });
+    expect((await salvarTenantAction(TENANT_ID, { ...base, nome: "Concessão Y" })).ok).toBe(true);
+    expect(notificarMock).not.toHaveBeenCalled();
+  });
+
+  it("falha no aviso não desfaz nem esconde o salvamento, e o próximo destinatário recebe", async () => {
+    notificarMock.mockRejectedValueOnce(new Error("sem rede"));
+    expect(await salvarTenantAction(TENANT_ID, { ...base, nome: "Concessão Y" })).toEqual({ ok: true });
+    expect(banco.commits).toBe(1);
+    expect(notificarMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("erro no banco não avisa ninguém e devolve a frase de sempre", async () => {
+    updateEqMock.mockResolvedValue({ error: { code: "23505" } });
+    const r = await salvarTenantAction(TENANT_ID, { ...base, nome: "Concessão Y" });
+    expect(r).toMatchObject({ ok: false, fieldErrors: { slug: "Slug já em uso." } });
+    expect(notificarMock).not.toHaveBeenCalled();
   });
 });

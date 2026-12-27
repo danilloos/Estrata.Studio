@@ -135,6 +135,8 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
   { acao: "Recalcular trechos homogêneos, dividir obra por trecho, corrigir a obra principal de um acesso e confirmar a localização de um acesso", permitido: { owner: true, admin: true } },
   // Superfícies topográficas (0215 a 0221): a tela é só de leitura e usa podeAdministrar; o banco só mostra o arquivo em carga ao admin do cliente.
   { acao: "Ver as superfícies topográficas, os arquivos carregados e o uso do teto de pontos", permitido: { owner: true, admin: true } },
+  // DECISÃO-414: /admin/minha-empresa. salvarTenantAction e uploadLogoAction só aceitam o cliente de quem entrou.
+  { acao: "Mudar o cadastro, as logos, a cor e o prazo automático das NC da empresa", permitido: { owner: true, admin: true } },
   { acao: "Gerir usuários", permitido: { owner: true, admin: true } },
   // T-269 (migration 0148): política de privacidade do cliente = admin do cliente (policy tpp_insert, is_tenant_admin).
   { acao: "Cadastrar política de privacidade do cliente", permitido: { owner: true, admin: true } },

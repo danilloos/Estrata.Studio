@@ -239,7 +239,7 @@ describe("nav — papelDoMenu (papel que define o menu)", () => {
 });
 
 const ADMIN = [
-  ["Implantação", ["Visão geral da administração", "Implantação", "Projetos", "Lotes", "Obras", "Trechos homogêneos", "Superfícies topográficas"]],
+  ["Implantação", ["Visão geral da administração", "Minha empresa", "Implantação", "Projetos", "Lotes", "Obras", "Trechos homogêneos", "Superfícies topográficas"]],
   ["Pessoas e acesso", ["Usuários", "Permissões", "Privacidade", "Auditoria"]],
   [
     "Regras técnicas",

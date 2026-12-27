@@ -9,7 +9,7 @@ import * as funcao from "../funcao";
 
 type Icone = ComponentType<SVGProps<SVGSVGElement>>;
 
-/** Ids do inventário (M01..M45) na ordem do menu: rota de cada item. */
+/** Ids do inventário (M01..M46) na ordem do menu, os novos no fim: rota de cada item. */
 const M_ROTAS = [
   "/home", "/qualidade", "/mapas", "/minhas-tarefas", "/nc", "/nfe", "/lotes",
   "/saidas", "/rap", "/fresagem", "/descarga", "/aplicacoes", "/producao",
@@ -22,6 +22,7 @@ const M_ROTAS = [
   "/admin/permissoes", "/admin/privacidade", "/admin/auditoria",
   "/admin/plano-controle", "/admin/pavimento-camadas",
   "/admin/sondagens/unidades", "/admin/sondagens/cota-malha",
+  "/admin/minha-empresa",
 ];
 const pad = (n: number) => String(n).padStart(2, "0");
 const M_IDS = M_ROTAS.map((_, i) => `M${pad(i + 1)}`);
@@ -38,8 +39,8 @@ const todos: Array<[string, Icone]> = [
 ];
 
 describe("biblioteca de ícones", () => {
-  it("o inventário tem 45 M, 27 A e 8 F", () => {
-    expect(M_IDS).toHaveLength(45);
+  it("o inventário tem 46 M, 27 A e 8 F", () => {
+    expect(M_IDS).toHaveLength(46);
     expect(A_IDS).toHaveLength(27);
     expect(F_IDS).toHaveLength(8);
   });

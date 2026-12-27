@@ -4,6 +4,7 @@ import { sendSystemEmail } from "./enviar";
 import { marcaDoDestinatario } from "./marca";
 import { APP_URL } from "@/lib/app-url";
 import { NOME_PRODUTO } from "@/lib/brand";
+import { formatCnpj } from "@/lib/domain/format";
 import { LIMITE_TIPO_LABEL, isLimiteTipo } from "@/lib/limite_aceite/schema";
 import { CONVITE_TTL_HORAS, RECUPERACAO_TTL_HORAS } from "@/lib/neon/usuarios";
 
@@ -27,6 +28,7 @@ import { CONVITE_TTL_HORAS, RECUPERACAO_TTL_HORAS } from "@/lib/neon/usuarios";
  *   | pedido de cancelamento  | `notificarPedidoCancelamentoNc` | `lib/tarefa/nc/queries.ts`                  |
  *   | decisão do cancelamento | `notificarDecisaoCancelamentoNc`| `lib/tarefa/nc/queries.ts`                  |
  *   | responsável da NC       | `notificarResponsavelNc`     | `lib/tarefa/nc/queries.ts`                     |
+ *   | nome/CNPJ da empresa    | `notificarCadastroEmpresaAlterado` | `lib/admin/tenant/gravar.ts`           |
  *   | fim do recálculo        | `notificarRecalculoConcluido`| `lib/ficha/recalculo_job.ts`                   |
  *   | pendência de conferência| (em `lib/carga/avisos.ts`)   | saída de carga offline                         |
  *
@@ -146,6 +148,40 @@ export async function notificarAcessoCancelado(input: {
       cta: r ? { label: "Entrar", href: `${APP_URL}/login` } : undefined,
       depois: r ? [] : [`Se você acha que foi um engano, ${FALE_COM_ADMIN}.`],
       motivo: "Você recebeu este aviso porque um administrador mudou o acesso da sua conta.",
+    }),
+  });
+}
+
+/** DECISÃO-417: avisa o administrador da plataforma quando o próprio cliente troca o nome ou o CNPJ da empresa. */
+export async function notificarCadastroEmpresaAlterado(input: {
+  email: string;
+  nome: string;
+  tenantId: string;
+  antes: { nome: string; cnpj: string | null };
+  depois: { nome: string; cnpj: string | null };
+}): Promise<void> {
+  const cnpj = (v: string | null) => (v ? formatCnpj(v) : "não informado");
+  await sendSystemEmail({
+    to: input.email,
+    subject: assuntoEmail(`${input.antes.nome}: cadastro da empresa alterado`),
+    ...renderEmailShell({
+      marca: await marcaDoDestinatario(input.email),
+      preheader: "Um cliente mudou os dados que identificam a empresa.",
+      titulo: "Cadastro da empresa alterado",
+      nome: input.nome,
+      status: { tom: "atencao", texto: "Confira a mudança" },
+      paragrafos: [
+        `O administrador do cliente ${neg(input.antes.nome)} mudou os dados que identificam a empresa.`,
+        "A mudança já vale nas telas e nos relatórios.",
+      ],
+      dados: [
+        { rotulo: "Nome antes", valor: input.antes.nome },
+        { rotulo: "Nome agora", valor: input.depois.nome },
+        { rotulo: "CNPJ antes", valor: cnpj(input.antes.cnpj) },
+        { rotulo: "CNPJ agora", valor: cnpj(input.depois.cnpj) },
+      ],
+      cta: { label: "Abrir cadastro", href: `${APP_URL}/admin/clientes/${encodeURIComponent(input.tenantId)}` },
+      motivo: "Você recebeu este aviso porque administra a plataforma.",
     }),
   });
 }

@@ -6,6 +6,7 @@ const { enviar } = vi.hoisted(() => ({ enviar: vi.fn().mockResolvedValue(true) }
 vi.mock("../enviar", () => ({ sendSystemEmail: enviar }));
 
 import {
+  notificarCadastroEmpresaAlterado,
   notificarAcessoCancelado,
   notificarAtribuicaoTarefa,
   notificarConvite,
@@ -211,6 +212,20 @@ const CASOS: Caso[] = [
     prazo: null,
   },
   {
+    nome: "cadastro-empresa-alterado",
+    chamar: () =>
+      notificarCadastroEmpresaAlterado({
+        email: "ana@exemplo.test",
+        nome: "Ana Souza",
+        tenantId: "c-1",
+        antes: { nome: "Concessionária Exemplo", cnpj: null },
+        depois: { nome: "Concessionária Modelo", cnpj: "11222333000181" },
+      }),
+    botao: "Abrir cadastro",
+    href: `${APP_URL}/admin/clientes/c-1`,
+    prazo: null,
+  },
+  {
     nome: "recalculo-concluido",
     chamar: () =>
       notificarRecalculoConcluido({
@@ -262,7 +277,8 @@ describe.each(CASOS)("e-mail $nome", (caso) => {
 
   it("sai pela moldura da marca: logo, assinatura, pré-cabeçalho, pt-BR", async () => {
     const { html } = await enviado();
-    expect(html.match(/<img\b/g)).toHaveLength(1);
+    // Uma logomarca e, quando há situação, a amostra dela; nenhuma outra imagem.
+    expect((html.match(/<img\b[^>]*>/g) ?? []).filter((i) => !i.includes("/brand/situacao/"))).toHaveLength(1);
     expect(html).toContain(`alt="${NOME_PRODUTO}"`);
     expect(html).toContain("Stratto.studio by vdc.studio");
     expect(html).toContain('lang="pt-BR"');
@@ -359,7 +375,7 @@ describe("conteúdo que cada e-mail precisa ter", () => {
 
   it("NC aberta: número em mono, status e a ação pedida", async () => {
     const { html, text } = await ultimo(CASOS[11].chamar);
-    expect(html).toMatch(/monospace[^>]*>NC-2026-0007<\/td>/);
+    expect(html).toMatch(/font-weight:600[^>]*>NC-2026-0007<\/td>/);
     expect(html).toContain("Não conformidade aberta");
     expect(text).toContain("Cadastre as datas de tratamento, os responsáveis e o plano de ação na tarefa.");
   });

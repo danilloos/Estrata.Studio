@@ -32383,6 +32383,59 @@ select pg_temp.tp_res('C1492_logo_branca_a_api_le_e_nao_grava',
          has_column_privilege('anon', 'public.tenant', 'logo_branca_url', 'update')));
 
 -- ----------------------------------------------------------------------------
+-- 0237 — mudança no cadastro da empresa (`tenant`) sai na trilha com o cliente e com o autor (C1493–C1495).
+-- ----------------------------------------------------------------------------
+-- C1493 — pela conexão do dono: com `app.autor` a linha traz o autor e o cliente; sem ele, traz só o cliente.
+do $$
+declare a constant uuid := '00000000-0000-0000-0000-0000000000a1'; autor constant uuid := '00000000-0000-0000-0000-0000000a0f10';
+  com record; sem record;
+begin
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('app.autor', autor::text, true);
+  update public.tenant set municipio = 'C1493 com autor' where id = a;
+  perform set_config('app.autor', '', true);
+  update public.tenant set municipio = 'C1493 sem autor' where id = a;
+  select tenant_id, user_id, entidade_id into com from public.auditoria where entidade_tipo = 'tenant' and acao = 'UPDATE' and depois->>'municipio' = 'C1493 com autor';
+  select tenant_id, user_id, entidade_id into sem from public.auditoria where entidade_tipo = 'tenant' and acao = 'UPDATE' and depois->>'municipio' = 'C1493 sem autor';
+  perform pg_temp.tp_res('C1493_empresa_auditoria_com_cliente_e_autor',
+    com.tenant_id = a and com.user_id = autor and com.entidade_id = a and sem.tenant_id = a and sem.user_id is null and sem.entidade_id = a,
+    format('com autor: cliente=%s autor=%s · sem autor: cliente=%s autor=%s', com.tenant_id, com.user_id, sem.tenant_id, coalesce(sem.user_id::text, 'nulo')));
+exception when others then perform pg_temp.tp_res('C1493_empresa_auditoria_com_cliente_e_autor', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1494 — quem escreve pela API não troca o autor: vale a pessoa da sessão, mesmo com `app.autor` de outra.
+set local role authenticated;
+do $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'aud', 'authenticated', 'sub', '00000000-0000-0000-0000-0000000a0f10',
+    'app_metadata', json_build_object('tenant_id', '00000000-0000-0000-0000-0000000000a1'))::text, true);
+  perform set_config('app.autor', '00000000-0000-0000-0000-0000000a0f03', true);
+  update public.tenant set municipio = 'C1494' where id = '00000000-0000-0000-0000-0000000000a1';
+end $$;
+reset role;
+select set_config('app.autor', '', true);
+select pg_temp.tp_res('C1494_empresa_autor_da_sessao_vence', count(*) = 1 and bool_and(user_id = '00000000-0000-0000-0000-0000000a0f10'),
+  format('linhas=%s autor=%s (esperado 1, a pessoa da sessão)', count(*), string_agg(user_id::text, ',')))
+  from public.auditoria where entidade_tipo = 'tenant' and depois->>'municipio' = 'C1494';
+
+-- C1495 — o administrador do cliente lê as três linhas; o administrador do outro cliente e o gestor leem 0. Apagar cliente segue possível.
+set local role authenticated;
+select pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f10', '00000000-0000-0000-0000-0000000000a1', $q$select count(*)::int from public.auditoria where entidade_tipo = 'tenant' and acao = 'UPDATE' and depois->>'municipio' like 'C149_%'$q$) as v_adm \gset
+select pg_temp.relat_conta('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2', $q$select count(*)::int from public.auditoria where entidade_tipo = 'tenant' and acao = 'UPDATE' and depois->>'municipio' like 'C149_%'$q$) as v_b \gset
+select pg_temp.relat_conta('00000000-0000-0000-0000-0000000a0f03', '00000000-0000-0000-0000-0000000000a1', $q$select count(*)::int from public.auditoria where entidade_tipo = 'tenant' and acao = 'UPDATE' and depois->>'municipio' like 'C149_%'$q$) as v_gestor \gset
+reset role;
+select set_config('request.jwt.claims', '', true);
+insert into public.tenant (id, nome, slug) values ('00000000-0000-0000-0000-000000001495', 'Cliente C1495', 'cliente-c1495');
+create temp table c1495 on commit drop as
+  select count(*) filter (where tenant_id = '00000000-0000-0000-0000-000000001495') as criou from public.auditoria where entidade_tipo = 'tenant' and acao = 'INSERT' and entidade_id = '00000000-0000-0000-0000-000000001495';
+delete from public.pavimento_camada_tipo where tenant_id = '00000000-0000-0000-0000-000000001495'; -- semeados com o cliente
+delete from public.tenant where id = '00000000-0000-0000-0000-000000001495';
+select pg_temp.tp_res('C1495_empresa_auditoria_so_o_admin_do_cliente_le',
+  :v_adm = 3 and :v_b = 0 and :v_gestor = 0 and (select criou from c1495) = 1
+    and (select count(*) from public.auditoria where entidade_tipo = 'tenant' and acao = 'DELETE' and entidade_id = '00000000-0000-0000-0000-000000001495' and tenant_id is null) = 1,
+  format('admin_cliente=%s cliente_b=%s gestor=%s criou=%s (esperado 3, 0, 0, 1)', :v_adm, :v_b, :v_gestor, (select criou from c1495)));
+
+-- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------
 \echo 'Resultados do teste de isolamento RLS:'
