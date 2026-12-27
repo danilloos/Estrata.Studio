@@ -125,9 +125,9 @@ export function NovaSenhaForm({
   if (!sessaoValida) {
     return (
       <div data-nova-senha-link-invalido>
-        <h2 className="text-[15px] font-bold text-forest-ink leading-tight mb-2">
+        <h1 className="text-app-h1 text-forest-ink mb-2">
           Link inválido ou expirado
-        </h2>
+        </h1>
         <p className="text-[12.5px] text-lichen">
           {modo === "convite" ? (
             "Peça ao administrador do seu cliente pra reenviar o convite."
@@ -156,9 +156,9 @@ export function NovaSenhaForm({
   if (sucesso) {
     return (
       <div data-nova-senha-sucesso>
-        <h2 className="text-[15px] font-bold text-forest-ink leading-tight mb-2">
+        <h1 className="text-app-h1 text-forest-ink mb-2">
           {modo === "convite" ? "Conta ativada" : restauracao ? "Conta restaurada" : "Senha alterada"}
-        </h2>
+        </h1>
         <p className="text-[12.5px] text-lichen">
           Entrando…
         </p>
@@ -168,13 +168,13 @@ export function NovaSenhaForm({
 
   return (
     <div data-nova-senha-form>
-      <h2 className="text-[15px] font-bold text-forest-ink leading-tight mb-[3px]">
+      <h1 className="text-app-h1 text-forest-ink mb-1">
         {modo === "convite"
           ? `Bem-vindo ao ${NOME_PRODUTO}`
           : restauracao
           ? "Restaurar conta"
           : "Definir nova senha"}
-      </h2>
+      </h1>
       <p className="text-[12.5px] text-lichen mb-5">
         {modo === "convite"
           ? `Escolha uma senha com pelo menos ${SENHA_MIN} caracteres pra ativar sua conta.`

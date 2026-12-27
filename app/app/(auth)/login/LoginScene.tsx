@@ -3,10 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { pedirLimpezaCachePaginas } from "@/lib/offline/sw_limpar";
-import { BrandIcon, BrandWordmark, ManufacturerEndorsement } from "@/components/brand/BrandMark";
-import { getBuildNumber } from "@/lib/build-info";
-import { NOME_PRODUTO } from "@/lib/brand";
-import { LinksLegais } from "@/components/legal/LinksLegais";
+import { AuthCardShell } from "../AuthCardShell";
 import { LoginForm } from "./LoginForm";
 
 interface LoginSceneProps {
@@ -22,14 +19,11 @@ interface LoginSceneProps {
 }
 
 /**
- * Container client do login: card com o LoginForm.
+ * Container client do login: moldura das telas públicas com o LoginForm.
  *
  * Após login bem-sucedido (LoginForm.onLoggedIn), faz router.refresh() para
  * reexecutar o Server Component page.tsx — que, agora com sessão, redireciona
  * para /home ou /obras (a escolha de obra saiu do login, T-207).
- *
- * Visual: card 400px centralizado sobre `bg-parchment`
- * radiais (sem marca d'água). Ver `DESIGN.md`.
  */
 export function LoginScene({
   nextPath,
@@ -54,60 +48,32 @@ export function LoginScene({
   }
 
   return (
-    <main
-      data-login-scene
-      className="min-h-screen w-full flex items-center justify-center bg-parchment relative overflow-hidden"
-    >
-      {/* T-84: as marcas d'água de folha saíram. O cliente é um
-          TENANT do produto, não a marca dele — o DS proíbe cor/símbolo de
-          concessionária no chrome do PaviCycle.Studio. */}
+    <AuthCardShell dataScene="login">
+      <LoginForm nextPath={nextPath} onLoggedIn={handleLoggedIn} />
 
-      <div className="relative w-[380px] bg-paper rounded-xl shadow-modal px-[34px] pt-9 pb-[26px]">
-        {/* Marca — ícone multicor + wordmark, escala de marketing */}
-        <div className="flex flex-col items-center gap-3 mb-[26px]">
-          <BrandIcon size={44} />
-          <BrandWordmark size={28} />
-        </div>
-
-        <LoginForm nextPath={nextPath} onLoggedIn={handleLoggedIn} />
-
-        {/* Sessão expirada: aviso de rodapé, não alerta de topo — é
-            explicação do porquê de estar aqui, não erro a corrigir. Fica
-            abaixo do formulário, com peso visual baixo. */}
-        {expiradoPorInatividade && (
-          <p
-            role="status"
-            data-sessao-expirada
-            className="mt-5 text-center text-[12px] leading-snug text-lichen"
-          >
-            Sua sessão foi encerrada após 1&nbsp;hora sem atividade. Entre
-            novamente para continuar.
-          </p>
-        )}
-
-        {contaCancelada && (
-          <p
-            role="status"
-            data-conta-cancelada
-            className="mt-5 text-center text-[12px] leading-snug text-lichen"
-          >
-            Sua conta foi cancelada.
-          </p>
-        )}
-
-        {/* Endosso — ordem fixa da DS; o fabricante nunca domina, só assina. */}
-        <p className="mt-7 pt-4 border-t border-data text-center text-[12px] text-stone">
-          <span className="font-display font-bold">{NOME_PRODUTO}</span>{" "}
-          <ManufacturerEndorsement />
-        </p>
-        <LinksLegais className="mt-2" />
+      {/* Sessão expirada: aviso de rodapé, não alerta de topo — é
+          explicação do porquê de estar aqui, não erro a corrigir. Fica
+          abaixo do formulário, com peso visual baixo. */}
+      {expiradoPorInatividade && (
         <p
-          data-build-number
-          className="mt-1 text-center font-mono text-[12px] text-mist"
+          role="status"
+          data-sessao-expirada
+          className="mt-5 text-[12px] leading-snug text-lichen"
         >
-          Build {getBuildNumber()}
+          Sua sessão foi encerrada após 1&nbsp;hora sem atividade. Entre
+          novamente para continuar.
         </p>
-      </div>
-    </main>
+      )}
+
+      {contaCancelada && (
+        <p
+          role="status"
+          data-conta-cancelada
+          className="mt-5 text-[12px] leading-snug text-lichen"
+        >
+          Sua conta foi cancelada.
+        </p>
+      )}
+    </AuthCardShell>
   );
 }

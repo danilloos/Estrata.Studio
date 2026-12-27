@@ -37,28 +37,25 @@ describe("LoginScene", () => {
   });
 
   describe("estrutura visual", () => {
-    it("root usa o fundo bg-parchment do DS", () => {
+    it("root usa o fundo branco do DS", () => {
       const { container } = render(
         <LoginScene
           nextPath="/home"
         />
       );
-      const root = container.querySelector("[data-login-scene]") as HTMLElement;
-      expect(root.className).toMatch(/bg-parchment/);
+      const root = container.querySelector('[data-auth-scene="login"]') as HTMLElement;
+      expect(root.className).toMatch(/bg-paper/);
     });
 
-    // T-84: card 400 → 380px (medida da DS §Login) e `bg-white` → `bg-paper`,
-    // o token — o valor é o mesmo branco, o que muda é a origem.
-    it("card 380px com shadow-modal + bg-paper", () => {
+    it("corte do pavimento só em tela larga e fora da leitura de tela", () => {
       const { container } = render(
         <LoginScene
           nextPath="/home"
         />
       );
-      const card = container.querySelector("[data-login-scene] > div.relative");
-      expect(card?.className).toMatch(/w-\[380px\]/);
-      expect(card?.className).toMatch(/bg-paper/);
-      expect(card?.className).toMatch(/shadow-modal/);
+      const corte = container.querySelector("[data-corte-pavimento]");
+      expect(corte?.getAttribute("aria-hidden")).toBe("true");
+      expect(corte?.parentElement?.className).toMatch(/hidden lg:block/);
     });
 
     it("marca Estrata.Studio no header do card", () => {

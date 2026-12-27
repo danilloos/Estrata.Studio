@@ -30,7 +30,7 @@ export function AceiteForm({ cliente }: { cliente: ClienteAceite | null }) {
 
   return (
     <div data-aceite-form>
-      <h2 className="text-[15px] font-bold text-forest-ink leading-tight mb-[3px]">Política de privacidade</h2>
+      <h1 className="text-app-h1 text-forest-ink mb-1">Política de privacidade</h1>
       <p className="text-[12.5px] text-lichen mb-5">
         {cliente ? `${cliente.nome} é a responsável pelos seus dados. ` : ""}
         Para continuar, leia e aceite a política vigente.
