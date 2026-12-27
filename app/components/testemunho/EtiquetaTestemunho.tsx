@@ -1,48 +1,57 @@
+import { MarcaS } from "@/components/brand/MarcaS";
 import { QrCode } from "@/components/ui/QrCode";
+import { NOME_PRODUTO } from "@/lib/brand";
 import type { EtiquetaDados } from "@/lib/testemunho/etiqueta";
 
 /**
- * Etiqueta de testemunho de 60 × 40 mm (DECISÃO-365): QR só com o código, concessionária, código em letras, rodovia, km,
- * sentido, faixa e data, e um espaço para o código provisório do aparelho. Junto ao código sai "Testemunho de pista" (o código é
- * `CPA-…`; o corpo de prova de concreto moldado na obra é `CPC-…`), para as duas etiquetas não se confundirem. Campo `null` sai como linha em branco para escrever à mão (etiqueta
+ * Etiqueta de testemunho de 60 × 40 mm (DECISÃO-365, desenho da DECISÃO-401). Tarja no alto com o código, o tipo da peça e a
+ * marca do sistema em uma cor só; embaixo, QR só com o código, concessionária, rodovia, km, sentido, faixa e data, e um espaço
+ * para o código provisório do aparelho. A tarja da pista (`CPA-…`) é cheia e a do concreto (`CPC-…`) é só contornada: as duas
+ * peças se separam de longe, em impressora de uma cor. Campo `null` sai como linha em branco para escrever à mão (etiqueta
  * reservada antes do campo); preenchido, sai com o valor (reimpressão).
  *
  * O `@page` é global: só a página de impressão monta a folha (nunca ponha `CSS_ETIQUETA` numa tela comum).
  */
 /**
- * O QR vai colado em peça escura: precisa de margem branca de 4 módulos nos quatro lados, contando a margem da etiqueta
- * (o corte da etiqueta é o limite do branco). Um código curto dá QR de versão 1 (21 módulos): 4 módulos = 4 × 17,5 / 21 mm.
- * Lados de fora (cima e esquerda): margem da etiqueta + margem extra do QR. Lados de dentro (direita e baixo): a margem inteira.
+ * O QR vai colado em peça escura: precisa de margem branca de 4 módulos nos quatro lados (o corte da etiqueta e a tarja são o
+ * limite do branco). Um código curto dá QR de versão 1 (21 módulos): 4 módulos = 4 × 17,5 / 21 mm.
  */
 export const QR_MM = 17.5;
 export const QR_MARGEM_MM = 3.4;
-export const MARGEM_ETIQUETA_MM = 2;
-export const MARGEM_EXTRA_QR_MM = Math.round((QR_MARGEM_MM - MARGEM_ETIQUETA_MM) * 10) / 10;
 
 export const CSS_ETIQUETA = `
 @page { size: 60mm 40mm; margin: 0 }
 .etq-folha { display: flex; flex-wrap: wrap; gap: 12px; }
-.etq { box-sizing: border-box; width: 60mm; height: 40mm; padding: ${MARGEM_ETIQUETA_MM}mm; display: flex; flex-direction: column; overflow: hidden; background: #fff; color: #000; border: 1px solid #999; border-radius: 2mm; font-family: Arial, Helvetica, sans-serif; break-after: page; page-break-after: always; }
-.etq-topo { display: flex; align-items: flex-start; gap: ${QR_MARGEM_MM}mm; }
-.etq-topo figure { margin: ${MARGEM_EXTRA_QR_MM}mm 0 ${QR_MARGEM_MM}mm ${MARGEM_EXTRA_QR_MM}mm !important; padding: 0 !important; flex: none; }
-.etq-topo svg { display: block; width: ${QR_MM}mm; height: ${QR_MM}mm; }
-.etq-id { flex: 1; min-width: 0; height: ${QR_MM + QR_MARGEM_MM}mm; margin-top: ${MARGEM_EXTRA_QR_MM}mm; display: flex; flex-direction: column; justify-content: space-between; }
-.etq-conc { font-size: 2.4mm; font-weight: 700; line-height: 1.15; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.etq-cod { display: block; font-size: 4.6mm; font-weight: 700; line-height: 1; white-space: nowrap; font-family: "Courier New", monospace; }
-.etq-tipo { display: block; margin-top: 0.3mm; font-size: 2.4mm; font-weight: 700; line-height: 1.1; white-space: nowrap; }
-.etq-rod { display: flex; align-items: end; gap: 1.2mm; font-size: 2.6mm; }
-.etq-rod .etq-valor { flex: 1; }
-.etq-rod-opcoes { display: grid; grid-template-columns: 1fr 1fr; gap: 1mm; font-size: 2.4mm; line-height: 1.1; white-space: nowrap; }
-.etq-rod-opcoes > span { display: flex; align-items: center; gap: 0.7mm; }
-.etq-rod-opcoes > span::before { content: ""; flex: none; box-sizing: border-box; width: 2.6mm; height: 2.6mm; border: 0.25mm solid #000; }
-.etq-linhas { display: grid; grid-template-columns: auto 1fr auto 1fr; column-gap: 1.2mm; row-gap: 1mm; font-size: 2.6mm; align-items: end; }
-.etq-rotulo { font-weight: 700; white-space: nowrap; line-height: 1.1; }
-.etq-valor { min-height: 3.2mm; line-height: 1.1; border-bottom: 0.2mm solid #000; padding-left: 0.8mm; overflow: hidden; white-space: nowrap; }
-.etq-rodape { margin-top: auto; display: flex; align-items: end; gap: 1.5mm; font-size: 2.6mm; }
-.etq-rodape .etq-valor { flex: 1; }
+.etq { box-sizing: border-box; width: 60mm; height: 40mm; display: flex; flex-direction: column; overflow: hidden; background: #fff; color: #000; outline: 1px solid #999; font-family: Overpass, Arial, sans-serif; font-size: 2.7mm; line-height: 1.15; break-after: page; page-break-after: always; }
+.etq-tarja { box-sizing: border-box; flex: none; height: 7.4mm; display: flex; align-items: center; justify-content: space-between; gap: 1mm; white-space: nowrap; }
+.etq-tarja-cheia { padding: 0 2.4mm; background: #000; color: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.etq-tarja-vazada { padding: 0 1.9mm; border: 0.5mm solid #000; }
+.etq-cod { padding-top: 0.5mm; font-size: 5mm; font-weight: 800; line-height: 1; letter-spacing: -0.02em; font-feature-settings: "tnum", "zero"; }
+.etq-cod-longo { font-size: 4.3mm; }
+.etq-tipo-marca { display: flex; flex-direction: column; align-items: flex-end; gap: 0.3mm; }
+.etq-tipo { font-size: 2.6mm; font-weight: 700; line-height: 1; }
+.etq-marca { display: flex; align-items: center; gap: 0.7mm; font-size: 2.1mm; font-weight: 600; line-height: 1; }
+.etq-marca svg { flex: none; display: block; width: 2.9mm; height: 2.9mm; }
+.etq-meio { flex: 1; min-height: 0; display: flex; }
+.etq-meio figure { flex: none; margin: ${QR_MARGEM_MM}mm !important; padding: 0 !important; }
+.etq-meio figure svg { flex: none; display: block; width: ${QR_MM}mm; height: ${QR_MM}mm; }
+.etq-dir { flex: 1; min-width: 0; padding: 1.4mm 2mm 0 0; display: flex; flex-direction: column; gap: 0.95mm; }
+.etq-dir > * { flex: none; }
+.etq-conc { font-weight: 700; line-height: 1.1; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.etq-linha { display: flex; align-items: baseline; gap: 1.1mm; min-width: 0; white-space: nowrap; }
+.etq-linha:has([data-vazio]) { align-items: end; }
+.etq-rotulo { font-size: 2.4mm; font-weight: 600; }
+.etq-valor { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+.etq-valor[data-vazio] { height: 3.2mm; border-bottom: 0.2mm solid #000; }
+.etq-grande:not([data-vazio]) { font-size: 3.5mm; line-height: 1; }
+.etq-rod-opcoes { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7mm 0.8mm; font-size: 2.4mm; font-weight: 700; line-height: 1.1; white-space: nowrap; }
+.etq-rod-opcoes > span { display: flex; align-items: center; gap: 0.6mm; }
+.etq-rod-opcoes > span::before { content: ""; flex: none; box-sizing: border-box; width: 2.6mm; height: 2.6mm; border: 0.3mm solid #000; }
+.etq-pe { flex: none; padding: 0 2.4mm 1.5mm; }
+.etq-pe-par { display: grid; grid-template-columns: 1fr 1fr; gap: 2mm; margin-bottom: 0.3mm; }
 @media print {
   .etq-folha { display: block; gap: 0; }
-  .etq { border: 0; border-radius: 0; }
+  .etq { outline: 0; }
   .etq:last-child { break-after: auto; page-break-after: auto; }
   .etq-pagina, .etq-pagina * { visibility: visible; }
   .etq-pagina { padding: 0 !important; }
@@ -51,30 +60,54 @@ export const CSS_ETIQUETA = `
 }
 `;
 
-const CAMPOS: { chave: "km" | "sentido" | "faixa" | "data"; rotulo: string }[] = [
-  { chave: "km", rotulo: "Km" },
-  { chave: "sentido", rotulo: "Sentido" },
-  { chave: "faixa", rotulo: "Faixa" },
-  { chave: "data", rotulo: "Data" },
-];
+/** Tarja do alto, comum às duas etiquetas: código, tipo da peça e marca do sistema em uma cor. */
+export function TarjaEtiqueta({ codigo, tipo, cheia = false }: { codigo: string; tipo: string; cheia?: boolean }) {
+  return (
+    <div className={`etq-tarja ${cheia ? "etq-tarja-cheia" : "etq-tarja-vazada"}`} data-testid="etiqueta-tarja">
+      <span className={`etq-cod${codigo.length > 10 ? " etq-cod-longo" : ""}`} data-testid="etiqueta-codigo">
+        {codigo}
+      </span>
+      <div className="etq-tipo-marca">
+        <span className="etq-tipo" data-testid="etiqueta-tipo">
+          {tipo}
+        </span>
+        <span className="etq-marca" data-testid="etiqueta-marca">
+          <MarcaS />
+          {NOME_PRODUTO}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** Rótulo e valor; `null` vira linha para escrever à mão. */
+function Campo({ rotulo, valor, id, grande = false }: { rotulo: string; valor: string | null; id: string; grande?: boolean }) {
+  return (
+    <div className="etq-linha">
+      <span className="etq-rotulo">{rotulo}</span>
+      <span
+        className={`etq-valor${grande ? " etq-grande" : ""}`}
+        data-testid={`etiqueta-${id}`}
+        {...(valor === null ? { "data-vazio": "true" } : {})}
+      >
+        {valor}
+      </span>
+    </div>
+  );
+}
 
 export function EtiquetaTestemunho({ etiqueta }: { etiqueta: EtiquetaDados }) {
   return (
     <article className="etq" data-testid="etiqueta-testemunho">
-      <div className="etq-topo">
+      <TarjaEtiqueta codigo={etiqueta.codigo} tipo="Testemunho de pista" cheia />
+      <div className="etq-meio">
         <QrCode value={etiqueta.qr} size={72} className="p-0!" ariaLabel={`QR Code do testemunho ${etiqueta.codigo}`} />
-        <div className="etq-id">
+        <div className="etq-dir">
           {etiqueta.concessionaria && (
             <span className="etq-conc" data-testid="etiqueta-concessionaria">
               {etiqueta.concessionaria}
             </span>
           )}
-          <div>
-            <span className="etq-cod">{etiqueta.codigo}</span>
-            <span className="etq-tipo" data-testid="etiqueta-tipo">
-              Testemunho de pista
-            </span>
-          </div>
           {etiqueta.rodoviasMarcar.length > 0 ? (
             <div className="etq-rod-opcoes" data-testid="etiqueta-rodovia">
               {etiqueta.rodoviasMarcar.map((r) => (
@@ -84,31 +117,21 @@ export function EtiquetaTestemunho({ etiqueta }: { etiqueta: EtiquetaDados }) {
               ))}
             </div>
           ) : (
-            <div className="etq-rod">
-              <span className="etq-rotulo">Rodovia</span>
-              <span className="etq-valor" data-testid="etiqueta-rodovia" {...(etiqueta.rodovia === null ? { "data-vazio": "true" } : {})}>
-                {etiqueta.rodovia}
-              </span>
-            </div>
+            <Campo rotulo="Rodovia" valor={etiqueta.rodovia} id="rodovia" grande />
           )}
+          <Campo rotulo="Km" valor={etiqueta.km} id="km" grande />
+          <Campo rotulo="Sentido" valor={etiqueta.sentido} id="sentido" />
         </div>
       </div>
-      <div className="etq-linhas">
-        {CAMPOS.map(({ chave, rotulo }) => {
-          const valor = etiqueta[chave];
-          return (
-            <div key={chave} style={{ display: "contents" }}>
-              <span className="etq-rotulo">{rotulo}</span>
-              <span className="etq-valor" data-testid={`etiqueta-${chave}`} {...(valor === null ? { "data-vazio": "true" } : {})}>
-                {valor}
-              </span>
-            </div>
-          );
-        })}
-      </div>
-      <div className="etq-rodape">
-        <span className="etq-rotulo">Cód. do aparelho:</span>
-        <span className="etq-valor" />
+      <div className="etq-pe">
+        <div className="etq-pe-par">
+          <Campo rotulo="Faixa" valor={etiqueta.faixa} id="faixa" />
+          <Campo rotulo="Data" valor={etiqueta.data} id="data" />
+        </div>
+        <div className="etq-linha">
+          <span className="etq-rotulo">Cód. do aparelho</span>
+          <span className="etq-valor" data-vazio="true" />
+        </div>
       </div>
     </article>
   );

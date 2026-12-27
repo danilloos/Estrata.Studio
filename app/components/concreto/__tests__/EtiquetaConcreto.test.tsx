@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { render, screen, within } from "@testing-library/react";
-import { CSS_ETIQUETA_CONCRETO, EtiquetaConcreto, FolhaEtiquetasConcreto } from "../EtiquetaConcreto";
+import { CSS_ETIQUETA_CONCRETO, EtiquetaConcreto, FolhaEtiquetasConcreto, QR_CONCRETO_MARGEM_MM, QR_CONCRETO_MM } from "../EtiquetaConcreto";
+import { NOME_PRODUTO } from "@/lib/brand";
 import { etiquetaCilindro } from "@/lib/domain/concreto/moldagem";
 
 const MOLDAGEM = {
@@ -36,6 +37,31 @@ describe("EtiquetaConcreto", () => {
     expect(within(e).getByTestId("etiqueta-obra")).toHaveTextContent("Obra Exemplo");
     expect(within(e).getByTestId("etiqueta-peca")).toHaveTextContent("Laje do bloco B");
     expect(within(e).getByTestId("etiqueta-nf")).toHaveTextContent("NF 4521");
+  });
+
+  it("tarja contornada (a da pista é cheia), com a marca do sistema", () => {
+    render(<EtiquetaConcreto etiqueta={dados()} />);
+    const tarja = screen.getByTestId("etiqueta-tarja");
+    expect(tarja).toHaveClass("etq-tarja-vazada");
+    expect(tarja).not.toHaveClass("etq-tarja-cheia");
+    expect(within(tarja).getByTestId("etiqueta-marca")).toHaveTextContent(NOME_PRODUTO);
+  });
+
+  it("a data de romper vem com o rótulo inteiro, em destaque", () => {
+    render(<EtiquetaConcreto etiqueta={dados()} />);
+    expect(screen.getByText("Romper em")).toBeInTheDocument();
+    expect(screen.getByTestId("etiqueta-rompe").tagName).toBe("STRONG");
+  });
+
+  it("QR de 19,5 mm com margem de 4 módulos para o endereço do cilindro (versão 6, 41 módulos)", () => {
+    const { container } = render(
+      <EtiquetaConcreto etiqueta={dados({ urlBase: "https://estrata.exemplo-de-dominio.com.br" }, 12)} />,
+    );
+    const modulos = Number(container.querySelector('[data-testid="qr-code"] svg')!.getAttribute("viewBox")!.split(" ")[2]);
+    expect(modulos).toBe(41);
+    expect(QR_CONCRETO_MM).toBe(19.5);
+    expect(QR_CONCRETO_MARGEM_MM).toBeGreaterThanOrEqual((4 * QR_CONCRETO_MM) / modulos);
+    expect(CSS_ETIQUETA_CONCRETO).toContain(`width: ${QR_CONCRETO_MM}mm`);
   });
 
   it("o QR abre a moldagem no cilindro", () => {

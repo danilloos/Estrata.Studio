@@ -208,14 +208,14 @@ test("Etiqueta com texto longo: código, datas, idade e fck saem inteiros; só o
     };
     const qr = e.querySelector<HTMLElement>('[data-testid="qr-code"]')!.getBoundingClientRect();
     const codigo = e.querySelector<HTMLElement>('[data-testid="etiqueta-codigo"]')!.getBoundingClientRect();
-    const fim = e.querySelector<HTMLElement>(".etq-c-linhas")!.getBoundingClientRect();
+    const fim = e.querySelector<HTMLElement>(".etq-pe")!.getBoundingClientRect();
     return {
       campos: ["etiqueta-codigo", "etiqueta-moldagem", "etiqueta-idade", "etiqueta-rompe", "etiqueta-fck"].map(campo),
       cortaveis: ["etiqueta-obra", "etiqueta-peca"].map(campo),
       semCortarEtiqueta: e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1,
-      codigoLongeDoQr: codigo.left >= qr.right,
-      linhasNaEtiqueta: fim.bottom <= caixa.bottom - 1,
-      colunaAcimaDasLinhas: e.querySelector<HTMLElement>(".etq-id")!.getBoundingClientRect().bottom <= fim.top + 0.5,
+      codigoLongeDoQr: codigo.bottom <= qr.top,
+      linhasNaEtiqueta: [...e.querySelectorAll(".etq-pe > *")].every((n) => n.getBoundingClientRect().bottom <= caixa.bottom - 1),
+      colunaAcimaDasLinhas: [...e.querySelectorAll(".etq-dir > *")].every((n) => n.getBoundingClientRect().bottom <= fim.top + 0.5),
       mm: { largura: caixa.width / (96 / 25.4), altura: caixa.height / (96 / 25.4) },
     };
   });
@@ -225,7 +225,7 @@ test("Etiqueta com texto longo: código, datas, idade e fck saem inteiros; só o
   }
   for (const c of medida.cortaveis) expect(c.dentro, `${c.id} devia ficar dentro da etiqueta.`).toBe(true);
   expect(medida.semCortarEtiqueta, "O conteúdo da etiqueta passou do tamanho dela.").toBe(true);
-  expect(medida.codigoLongeDoQr, "O código devia ficar ao lado do QR, sem cobri-lo.").toBe(true);
+  expect(medida.codigoLongeDoQr, "O código devia ficar acima do QR, sem cobri-lo.").toBe(true);
   expect(medida.linhasNaEtiqueta, "As linhas de baixo devem caber na etiqueta.").toBe(true);
   expect(medida.colunaAcimaDasLinhas, "O texto ao lado do QR não devia encostar nas linhas de baixo.").toBe(true);
   expect(Math.round(medida.mm.largura)).toBe(60);
