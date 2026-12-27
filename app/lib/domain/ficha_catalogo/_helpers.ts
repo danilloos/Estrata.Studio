@@ -353,7 +353,10 @@ export function validar(
   for (const campo of allCampos) {
     if (!campo.validations) continue;
     const value = valoresComAliases[campo.name];
+    const vazio = value === null || value === undefined || value === "";
     for (const v of campo.validations) {
+      // Faixa só se avalia com valor digitado: campo por preencher não é valor fora da faixa.
+      if (vazio && v.tipo === "range") continue;
       const ctx: ValidationContext = {
         value,
         all_values: valoresComAliases,
