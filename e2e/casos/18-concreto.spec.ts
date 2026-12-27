@@ -231,3 +231,92 @@ test("Etiqueta com texto longo: código, datas, idade e fck saem inteiros; só o
   expect(Math.round(medida.mm.largura)).toBe(60);
   expect(Math.round(medida.mm.altura)).toBe(40);
 });
+
+test("Corrigir o cadastro com cilindro ligado: histórico, aviso de divergência nas duas telas, e cancelar só sem ficha ligada", async ({ browser }) => {
+  const campo = await semearCampo(browser, { cargas: 0, previas: 0 });
+  const page = campo.admin.page;
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  await irPara(page, LISTA_MOLDAGENS);
+  await paginaInterativa(page);
+  const id = await cadastrarMoldagem(page, { peca: "Laje do bloco B", fck: "30", idades: ["7", "28"] });
+  await paginaInterativa(page);
+
+  // Abre a ficha de rompimento pelo cilindro 1: ela guarda fck 30 MPa.
+  const linha1 = page.getByTestId("cilindro-linha").first();
+  await clicarAte(
+    () => linha1.getByRole("button", { name: "Abrir ficha nova de rompimento" }).click(),
+    () => expect(page).toHaveURL(/\/fichas\/[0-9a-f-]{36}/, { timeout: 12_000 }),
+  );
+  const fichaId = page.url().match(/[0-9a-f-]{36}/)![0];
+
+  // Corrigir o fck para 35 MPa, com motivo, mesmo com o cilindro ligado. O painel pede o motivo.
+  await irPara(page, `/concreto/${id}`);
+  await paginaInterativa(page);
+  const painel = page.getByRole("dialog");
+  await clicarAte(
+    () => page.getByRole("button", { name: "Corrigir cadastro" }).click(),
+    () => expect(painel).toBeVisible({ timeout: 12_000 }),
+  );
+  await expect(painel.getByTestId("moldagem-fck")).toHaveValue("30");
+  await expect(painel.getByTestId("corrigir-idade")).toHaveCount(2);
+  await painel.getByTestId("moldagem-fck").fill("35");
+  await painel.getByTestId("corrigir-salvar").click();
+  await expect(painel.getByText("Informe o motivo da correção.")).toBeVisible();
+  await painel.getByTestId("corrigir-motivo").fill("fck digitado errado");
+  await painel.getByTestId("corrigir-salvar").click();
+
+  // Lembrete de reimprimir as etiquetas, histórico em frases e aviso de divergência junto do cilindro ligado.
+  await expect(page.getByTestId("corrigir-lembrete")).toContainText("Imprima as etiquetas de novo");
+  await expect(page.getByTestId("historico-item")).toContainText("fck: de 30 MPa para 35 MPa");
+  await expect(page.getByTestId("historico-item")).toContainText("fck digitado errado");
+  await expect(page.getByTestId("cilindro-linha").first().getByTestId("aviso-divergencia")).toContainText("Confira e atualize a ficha");
+  await expect(page.getByTestId("cilindro-linha").nth(1).getByTestId("aviso-divergencia")).toHaveCount(0);
+
+  // A ficha mostra o mesmo aviso ao lado do cilindro ligado.
+  await irPara(page, `/fichas/${fichaId}`);
+  await expect(page.getByTestId("cilindros-ligados").getByTestId("aviso-divergencia")).toContainText("fck");
+
+  // Cancelar com cilindro ligado a ficha em andamento: o banco recusa e a tela mostra a frase, dentro do diálogo.
+  await irPara(page, `/concreto/${id}`);
+  await paginaInterativa(page);
+  await page.getByTestId("cancelar-moldagem").click();
+  const confirmacao = page.getByRole("dialog");
+  await confirmacao.locator("textarea").fill("Cadastrada por engano");
+  await confirmacao.getByRole("button", { name: "Cancelar a moldagem" }).click();
+  await expect(confirmacao).toContainText("desligue o cilindro da ficha");
+  await page.keyboard.press("Escape");
+
+  // Solta o cilindro e cancela: a moldagem fica com o aviso no topo, sem ações, e a etiqueta é recusada.
+  await clicarAte(
+    () => page.getByTestId("cilindro-soltar").click(),
+    () => expect(page.getByTestId("cilindro-linha").first()).toContainText("sem ficha", { timeout: 12_000 }),
+  );
+  await page.getByTestId("cancelar-moldagem").click();
+  await page.getByRole("dialog").locator("textarea").fill("Cadastrada por engano");
+  await page.getByRole("dialog").getByRole("button", { name: "Cancelar a moldagem" }).click();
+  await expect(page.getByTestId("moldagem-cancelada")).toContainText("Cadastrada por engano");
+  await expect(page.getByRole("button", { name: "Corrigir cadastro" })).toHaveCount(0);
+  await expect(page.getByTestId("imprimir-etiquetas")).toHaveCount(0);
+  await expect(page.getByTestId("cilindro-linha").first().getByRole("button", { name: "Abrir ficha nova de rompimento" })).toHaveCount(0);
+  await expect(page.getByTestId("historico-item").first()).toContainText("Moldagem cancelada");
+  await irPara(page, `/etiquetas/concreto?moldagem=${id}`);
+  await expect(page.getByText("Moldagem cancelada não imprime etiqueta")).toBeVisible();
+
+  // A lista normal esconde a cancelada e oferece "Ver canceladas (1)"; o código não é reaproveitado.
+  await irPara(page, LISTA_MOLDAGENS);
+  await paginaInterativa(page);
+  await expect(page.getByTestId("moldagem-data-table")).toHaveCount(0);
+  await clicarAte(
+    () => page.getByTestId("ver-canceladas").click(),
+    () => expect(page).toHaveURL(/canceladas=1/, { timeout: 12_000 }),
+  );
+  await expect(page.getByTestId("ver-canceladas")).toHaveCount(0);
+  await expect(page.getByTestId("moldagem-data-table")).toContainText("CPC-0001");
+
+  // Celular: a moldagem cancelada não rola para o lado.
+  await page.setViewportSize({ width: 360, height: 800 });
+  await irPara(page, `/concreto/${id}`);
+  await expect(page.getByTestId("moldagem-cancelada")).toBeVisible();
+  expect(await semRolagemLateral(page), "A moldagem cancelada não devia rolar para o lado no celular.").toBe(true);
+});

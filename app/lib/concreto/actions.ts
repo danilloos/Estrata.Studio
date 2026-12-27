@@ -1,17 +1,28 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireUser, getActiveObraContext, podeEscreverConcessao, podePreencherFicha, obraDaFicha, SO_CONSULTA } from "@/lib/auth";
+import {
+  requireUser,
+  getActiveObraContext,
+  podeCancelarMoldagem,
+  podeEscreverConcessao,
+  podePreencherFicha,
+  obraDaFicha,
+  SO_CONSULTA,
+} from "@/lib/auth";
 import { fieldErrorsOf } from "@/lib/form/field-errors";
 import { FICHA_CATALOG } from "@/lib/domain/ficha_catalogo";
 import { hojeLocal } from "@/lib/domain/format";
 import { createFicha } from "@/lib/ficha/queries";
 import { FICHA_INSERT_SCHEMA, buildFichaInsert } from "@/lib/ficha/schema";
-import { ABRIR_FICHA_SCHEMA, LIGACAO_SCHEMA, MOLDAGEM_SCHEMA, SOLTAR_SCHEMA } from "./schema";
+import { ABRIR_FICHA_SCHEMA, CANCELAMENTO_SCHEMA, CORRECAO_SCHEMA, LIGACAO_SCHEMA, MOLDAGEM_SCHEMA, SOLTAR_SCHEMA } from "./schema";
 import {
+  cancelarMoldagem,
   cilindroParaFicha,
+  corrigirMoldagem,
   criarMoldagem,
   fichaDoCilindro,
+  lerMoldagem,
   ligarCilindro,
   nomesDasObras,
   soltarCilindro,
@@ -68,6 +79,62 @@ export async function criarMoldagemAction(_prev: MoldagemActionState, formData: 
   return { ok: true, id: r.id, codigo: r.codigo };
 }
 
+const SEM_MOLDAGEM = "Moldagem não encontrada. Atualize a página.";
+const JA_CANCELADA = "Esta moldagem está cancelada: não se corrige nem se cancela de novo.";
+const SO_GESTOR_CANCELA = "Só o gestor da obra ou o administrador pode cancelar a moldagem.";
+
+/**
+ * Corrige o cadastro da moldagem com motivo (0235). Quem escreve na concessão DA MOLDAGEM corrige (a mesma função do botão);
+ * o banco confere de novo o papel, a ligação com ficha e as idades, e grava o histórico. Idades vêm como `idade_<número>`.
+ */
+export async function corrigirMoldagemAction(_prev: LigacaoActionState, formData: FormData): Promise<NonNullable<LigacaoActionState>> {
+  await requireUser();
+  const idades: Record<string, string> = {};
+  for (const [chave, valor] of formData.entries()) {
+    const m = /^idade_(\d+)$/.exec(chave);
+    if (m && typeof valor === "string") idades[m[1]] = valor;
+  }
+  const parsed = CORRECAO_SCHEMA.safeParse({
+    moldagemId: formData.get("moldagemId"),
+    peca: formData.get("peca"),
+    dataMoldagem: formData.get("dataMoldagem"),
+    horaMoldagem: formData.get("horaMoldagem"),
+    fckMpa: formData.get("fckMpa"),
+    notaFiscal: formData.get("notaFiscal"),
+    observacao: formData.get("observacao"),
+    motivo: formData.get("motivo"),
+    idades,
+  });
+  if (!parsed.success) return { ok: false, error: "Verifique os campos.", fieldErrors: fieldErrorsOf(parsed.error) };
+
+  const m = await lerMoldagem(parsed.data.moldagemId);
+  if (!m) return { ok: false, error: SEM_MOLDAGEM };
+  if (m.cancelada_em) return { ok: false, error: JA_CANCELADA };
+  if (!(await podeEscreverConcessao(m.projeto_id))) return { ok: false, error: SO_CONSULTA };
+
+  const r = await corrigirMoldagem(parsed.data);
+  if (!r.ok) return { ok: false, error: r.error };
+  revalidarVinculo();
+  return { ok: true };
+}
+
+/** Cancela a moldagem com motivo; nunca apaga. Só gestor da obra ou administrador (`podeCancelarMoldagem`, a função do botão). */
+export async function cancelarMoldagemAction(moldagemId: string, motivo: string): Promise<NonNullable<LigacaoActionState>> {
+  await requireUser();
+  const parsed = CANCELAMENTO_SCHEMA.safeParse({ moldagemId, motivo });
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Verifique os campos.", fieldErrors: fieldErrorsOf(parsed.error) };
+
+  const m = await lerMoldagem(parsed.data.moldagemId);
+  if (!m) return { ok: false, error: SEM_MOLDAGEM };
+  if (m.cancelada_em) return { ok: false, error: JA_CANCELADA };
+  if (!(await podeCancelarMoldagem(m.obra_id))) return { ok: false, error: SO_GESTOR_CANCELA };
+
+  const r = await cancelarMoldagem(parsed.data.moldagemId, parsed.data.motivo);
+  if (!r.ok) return { ok: false, error: r.error };
+  revalidarVinculo();
+  return { ok: true };
+}
+
 /**
  * Liga o cilindro a uma posição da ficha de rompimento. A permissão vale pela obra DA FICHA (o laboratório liga na ficha que
  * pode preencher); o banco confere de novo tipo, obra, estado e moldagem da ficha.
@@ -103,7 +170,7 @@ export async function abrirFichaDoCilindroAction(_prev: AbrirFichaActionState, f
 
   const c = await cilindroParaFicha(cilindroId);
   if (!c.ok) return { ok: false, error: c.error };
-  if (c.fichaId) return { ok: false, error: "Este cilindro já está ligado a uma ficha. Solte-o antes de abrir outra." };
+  if (c.fichaId) return { ok: false, error: "Este cilindro já está ligado a uma ficha. Desligue-o da ficha antes de abrir outra." };
   if (!(await podePreencherFicha(c.obraId))) return { ok: false, error: SEM_PERMISSAO_FICHA };
 
   const v = await valoresDaFichaPeloCilindro(cilindroId, feCode);

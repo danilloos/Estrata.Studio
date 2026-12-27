@@ -3,6 +3,7 @@ import {
   FE_CODES_CONCRETO,
   IDADE_MAX_DIAS,
   MAX_CILINDROS_POR_MOLDAGEM,
+  MOTIVO_MAX,
   NOTA_MAX,
   OBSERVACAO_MAX,
   PECA_MAX,
@@ -68,6 +69,26 @@ export const MOLDAGEM_SCHEMA = z.object({
     .max(MAX_CILINDROS_POR_MOLDAGEM, MSG_IDADES),
 });
 export type MoldagemEntrada = z.output<typeof MOLDAGEM_SCHEMA>;
+
+const motivo = (msg: string) =>
+  z.string({ error: msg }).trim().min(1, msg).max(MOTIVO_MAX, `O motivo pode ter até ${MOTIVO_MAX} caracteres.`);
+
+/**
+ * Correção do cadastro (0235): os mesmos campos do cadastro, a idade de CADA cilindro pelo número dele e o motivo.
+ * A moldagem vem do endereço da página, nunca do formulário de outra obra: a action confere a permissão por ela.
+ */
+export const CORRECAO_SCHEMA = MOLDAGEM_SCHEMA.omit({ idades: true }).extend({
+  moldagemId: z.string().guid("Moldagem não identificada."),
+  motivo: motivo("Informe o motivo da correção."),
+  idades: z
+    .record(z.string().regex(/^\d+$/, MSG_IDADES), idade, { error: MSG_IDADES })
+    .refine((o) => Object.keys(o).length >= 1 && Object.keys(o).length <= MAX_CILINDROS_POR_MOLDAGEM, MSG_IDADES),
+});
+
+export const CANCELAMENTO_SCHEMA = z.object({
+  moldagemId: z.string().guid("Moldagem não identificada."),
+  motivo: motivo("Informe o motivo do cancelamento."),
+});
 
 /** Ligar um cilindro a uma posição da ficha de rompimento. */
 export const LIGACAO_SCHEMA = z.object({

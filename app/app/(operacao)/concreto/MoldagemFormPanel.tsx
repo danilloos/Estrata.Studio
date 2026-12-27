@@ -8,14 +8,10 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { FormPanel } from "@/components/ui/FormPanel";
-import { FieldGroup } from "@/components/ui/FieldGroup";
-import { inputCls } from "@/components/ui/inputCls";
+import { MoldagemCampos, campoMoldagem as campo } from "@/components/concreto/MoldagemCampos";
 import { NovoIcon, ExcluirIcon, SalvarIcon } from "@/components/icons/acao";
 import { criarMoldagemAction, type MoldagemActionState } from "@/lib/concreto/actions";
-import { hojeLocal } from "@/lib/domain/format";
 import { MAX_CILINDROS_POR_MOLDAGEM } from "@/lib/domain/concreto/moldagem";
-
-const campo = `${inputCls(false)} min-h-[44px]`;
 
 export function MoldagemFormPanel({ defaultOpen = false }: { defaultOpen?: boolean }) {
   const router = useRouter();
@@ -62,38 +58,7 @@ export function MoldagemFormPanel({ defaultOpen = false }: { defaultOpen?: boole
       testId="moldagem-form-panel"
     >
       <form onSubmit={onSubmit} className="space-y-4 pt-1" noValidate data-testid="moldagem-form">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="sm:col-span-2">
-            <FieldGroup label="Peça concretada *" htmlFor="moldagem-peca" error={erro("peca")}>
-              <input
-                id="moldagem-peca"
-                name="peca"
-                className={campo}
-                maxLength={200}
-                autoComplete="off"
-                placeholder="Ex.: laje do bloco B"
-                data-testid="moldagem-peca"
-              />
-            </FieldGroup>
-          </div>
-          <FieldGroup label="Data da moldagem *" htmlFor="moldagem-data" error={erro("dataMoldagem")}>
-            <input id="moldagem-data" name="dataMoldagem" type="date" defaultValue={hojeLocal()} className={campo} data-testid="moldagem-data" />
-          </FieldGroup>
-          <FieldGroup label="Hora" htmlFor="moldagem-hora" error={erro("horaMoldagem")}>
-            <input id="moldagem-hora" name="horaMoldagem" type="time" className={campo} data-testid="moldagem-hora" />
-          </FieldGroup>
-          <FieldGroup label="fck (MPa) *" htmlFor="moldagem-fck" error={erro("fckMpa")}>
-            <input id="moldagem-fck" name="fckMpa" inputMode="decimal" className={campo} autoComplete="off" data-testid="moldagem-fck" />
-          </FieldGroup>
-          <FieldGroup label="Nota fiscal ou caminhão" htmlFor="moldagem-nota" error={erro("notaFiscal")}>
-            <input id="moldagem-nota" name="notaFiscal" className={campo} maxLength={100} autoComplete="off" data-testid="moldagem-nota" />
-          </FieldGroup>
-          <div className="sm:col-span-2">
-            <FieldGroup label="Observação" htmlFor="moldagem-obs" error={erro("observacao")}>
-              <textarea id="moldagem-obs" name="observacao" rows={2} maxLength={2000} className={inputCls(false)} data-testid="moldagem-obs" />
-            </FieldGroup>
-          </div>
-        </div>
+        <MoldagemCampos erro={erro} />
 
         <fieldset className="space-y-2">
           <legend className="text-label-sm font-semibold text-lichen mb-1.5">

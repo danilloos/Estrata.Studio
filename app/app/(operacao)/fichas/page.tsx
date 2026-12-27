@@ -49,6 +49,8 @@ export default async function FichasPage(
     parsed.familia
   );
   const filters = { ...parsed, familia: null };
+  // `?canceladas=1` troca a lista de moldagens pela das canceladas (a lista normal as esconde).
+  const verCanceladas = searchParams?.canceladas === "1";
   // Só a categoria Concreto traz as moldagens. A troca de categoria no navegador navega para `/fichas?categoria=...`
   // (router.push): o servidor roda de novo e a seção entra ou sai, sem busca por conta do cliente.
   const verConcreto = categoria === "concreto";
@@ -67,7 +69,7 @@ export default async function FichasPage(
           {obras.length > 0 && <NovaFichaLink />}
         </header>
         <FichasListagem rows={fichas} categoria={categoria} subgrupoInicial={subgrupo} initialFilters={filters} obrasLaboratorio={obras}>
-          {verConcreto && <MoldagensSecao projetoId={null} soLab />}
+          {verConcreto && <MoldagensSecao projetoId={null} soLab canceladas={verCanceladas} />}
         </FichasListagem>
       </div>
     );
@@ -104,7 +106,7 @@ export default async function FichasPage(
       </header>
 
       <FichasListagem rows={fichas} categoria={categoria} subgrupoInicial={subgrupo} initialFilters={filters} podeDevolver={podeDevolver}>
-        {verConcreto && <MoldagensSecao projetoId={projetoId} soLab={false} />}
+        {verConcreto && <MoldagensSecao projetoId={projetoId} soLab={false} canceladas={verCanceladas} />}
       </FichasListagem>
     </div>
   );

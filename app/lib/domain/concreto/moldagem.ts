@@ -13,6 +13,8 @@ export const IDADE_MAX_DIAS = 36500;
 export const PECA_MAX = 200;
 export const NOTA_MAX = 100;
 export const OBSERVACAO_MAX = 2000;
+/** Motivo de uma correção ou de um cancelamento (0235): de 1 a 500 caracteres. */
+export const MOTIVO_MAX = 500;
 
 /** Fichas de rompimento que recebem cilindro. */
 export const FE_CODES_CONCRETO = ["FE07", "FE08"] as const;

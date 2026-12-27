@@ -15,7 +15,7 @@ vi.mock("@/lib/supabase-server", () => ({
     from: (tabela: string) => {
       const c: Record<string, unknown> = {};
       const resp = () => h.respostas[tabela] ?? { data: [], error: null };
-      for (const op of ["eq", "is", "in", "neq"]) {
+      for (const op of ["eq", "is", "in", "neq", "not"]) {
         c[op] = (col: string, val: unknown) => {
           h.filtros.push({ tabela, op, col, val });
           return c;
@@ -39,10 +39,16 @@ vi.mock("@/lib/supabase-server", () => ({
 }));
 
 import {
+  cancelarMoldagem,
   cilindroParaFicha,
   cilindrosDaFicha,
+  contarMoldagensCanceladas,
+  corrigirMoldagem,
   criarMoldagem,
+  divergenciasDaFicha,
   etiquetasDaMoldagem,
+  historicoDaMoldagem,
+  valoresGravadosDasFichas,
   fichaDoCilindro,
   fichasDosCilindros,
   fichasParaLigar,
@@ -217,7 +223,7 @@ describe("etiquetasDaMoldagem", () => {
     h.respostas.concreto_moldagem = { data: [moldagemComCilindros], error: null };
     h.respostas.tenant = { data: [{ nome: "Concessionária Exemplo" }], error: null };
     h.respostas.obra = { data: [{ id: "o1", nome: "Obra Exemplo" }], error: null };
-    const r = await etiquetasDaMoldagem("m1");
+    const r = (await etiquetasDaMoldagem("m1")) as Exclude<Awaited<ReturnType<typeof etiquetasDaMoldagem>>, "cancelada">;
     expect(r?.map((e) => e.codigo)).toEqual(["CPC-0001-1", "CPC-0001-2"]);
     expect(r?.[0].dataPrevista).toBe("08/12/2026");
     expect(r?.[0].concessionaria).toBe("Concessionária Exemplo");
@@ -229,7 +235,7 @@ describe("etiquetasDaMoldagem", () => {
   it("com o cilindro informado, só a etiqueta dele; cilindro que não é da moldagem: null", async () => {
     h.respostas.concreto_moldagem = { data: [moldagemComCilindros], error: null };
     h.respostas.obra = { data: [{ id: "o1", nome: "Obra Exemplo" }], error: null };
-    const r = await etiquetasDaMoldagem("m1", "c2");
+    const r = (await etiquetasDaMoldagem("m1", "c2")) as Exclude<Awaited<ReturnType<typeof etiquetasDaMoldagem>>, "cancelada">;
     expect(r?.map((e) => e.codigo)).toEqual(["CPC-0001-2"]);
     expect(await etiquetasDaMoldagem("m1", "outro")).toBeNull();
   });
@@ -334,5 +340,147 @@ describe("cilindroParaFicha", () => {
     expect(await cilindroParaFicha("c1")).toEqual({ ok: true, moldagemId: "m1", obraId: "o1", idade: 7, fichaId: null });
     h.respostas.concreto_cilindro = { data: [], error: null };
     expect((await cilindroParaFicha("c1")).ok).toBe(false);
+  });
+
+  it("moldagem cancelada é recusada antes de a ficha nascer (página aberta antes do cancelamento)", async () => {
+    h.respostas.concreto_cilindro = {
+      data: [
+        { id: "c1", moldagem_id: "m1", idade_prevista_dias: 7, ficha_id: null, concreto_moldagem: { obra_id: "o1", cancelada_em: "2026-12-26T12:00:00Z" } },
+      ],
+      error: null,
+    };
+    expect(await cilindroParaFicha("c1")).toEqual({ ok: false, error: "Esta moldagem está cancelada: não recebe ficha nova." });
+  });
+});
+
+describe("corrigir e cancelar (0235)", () => {
+  const corrEntrada = { ...entrada, moldagemId: "m1", motivo: "Data errada", idades: { "1": 7, "2": 28 } };
+
+  it("corrigirMoldagem chama a função do banco com idades por número e o motivo", async () => {
+    h.rpc.mockResolvedValue({ data: null, error: null });
+    expect(await corrigirMoldagem(corrEntrada)).toEqual({ ok: true });
+    expect(h.rpc).toHaveBeenCalledWith("concreto_corrigir_moldagem", {
+      p_moldagem: "m1",
+      p_peca: "Laje",
+      p_data_moldagem: "2026-12-01",
+      p_hora_moldagem: null,
+      p_fck_mpa: 30,
+      p_nota_fiscal: null,
+      p_observacao: null,
+      p_idades: { "1": 7, "2": 28 },
+      p_motivo: "Data errada",
+    });
+  });
+
+  it("recusa do banco por regra (23514) mostra a frase do banco; sem permissão (42501) e função ausente têm frase própria", async () => {
+    h.rpc.mockResolvedValue({ data: null, error: { code: "23514", message: "Os cilindros ligados à mesma ficha têm a mesma idade: corrija a idade dos dois juntos." } });
+    const r = await corrigirMoldagem(corrEntrada);
+    expect(r).toEqual({ ok: false, error: expect.stringContaining("corrija a idade dos dois juntos") });
+    h.rpc.mockResolvedValue({ data: null, error: { code: "42501", message: "x" } });
+    expect(await corrigirMoldagem(corrEntrada)).toEqual({ ok: false, error: expect.stringContaining("permissão") });
+    h.rpc.mockResolvedValue({ data: null, error: { code: "42883", message: "x" } });
+    expect(await corrigirMoldagem(corrEntrada)).toEqual({ ok: false, error: expect.stringContaining("atualização do banco") });
+  });
+
+  it("cancelarMoldagem chama a função do banco; a recusa por ficha ligada volta como frase", async () => {
+    h.rpc.mockResolvedValue({ data: null, error: null });
+    expect(await cancelarMoldagem("m1", "Cadastrada por engano")).toEqual({ ok: true });
+    expect(h.rpc).toHaveBeenCalledWith("concreto_cancelar_moldagem", { p_moldagem: "m1", p_motivo: "Cadastrada por engano" });
+    h.rpc.mockResolvedValue({ data: null, error: { code: "23514", message: "Há cilindro ligado a uma ficha: solte o cilindro antes de cancelar a moldagem." } });
+    expect(await cancelarMoldagem("m1", "x")).toEqual({ ok: false, error: expect.stringContaining("desligue o cilindro da ficha antes") });
+    h.rpc.mockResolvedValue({ data: null, error: { code: "42501", message: "x" } });
+    expect(await cancelarMoldagem("m1", "x")).toEqual({ ok: false, error: expect.stringContaining("gestor") });
+  });
+
+  it("listarMoldagens esconde as canceladas; com canceladas=true mostra só elas", async () => {
+    h.respostas.concreto_moldagem = { data: [], error: null };
+    await listarMoldagens("p1");
+    expect(h.filtros).toContainEqual({ tabela: "concreto_moldagem", op: "is", col: "cancelada_em", val: null });
+    h.filtros = [];
+    await listarMoldagens("p1", true);
+    expect(h.filtros).toContainEqual({ tabela: "concreto_moldagem", op: "not", col: "cancelada_em", val: "is" });
+    expect(h.filtros.some((f) => f.op === "is" && f.col === "cancelada_em")).toBe(false);
+  });
+
+  it("contarMoldagensCanceladas conta as canceladas da concessão; erro conta zero", async () => {
+    h.respostas.concreto_moldagem = { data: [{ id: "a" }, { id: "b" }], error: null };
+    expect(await contarMoldagensCanceladas("p1")).toBe(2);
+    expect(h.filtros).toContainEqual({ tabela: "concreto_moldagem", op: "eq", col: "projeto_id", val: "p1" });
+    h.respostas.concreto_moldagem = { data: null, error: { code: "XX000", message: "boom" } };
+    expect(await contarMoldagensCanceladas("p1")).toBe(0);
+  });
+
+  it("lerMoldagem devolve também a moldagem cancelada, com quem e quando", async () => {
+    h.respostas.concreto_moldagem = {
+      data: [{ id: "m1", codigo: "CPC-0001", cancelada_em: "2026-12-06T10:00:00Z", cancelada_por: "u1", concreto_cilindro: [] }],
+      error: null,
+    };
+    const m = await lerMoldagem("m1");
+    expect(m?.cancelada_em).toBe("2026-12-06T10:00:00Z");
+  });
+
+  it("etiquetasDaMoldagem recusa a moldagem cancelada", async () => {
+    h.respostas.concreto_moldagem = {
+      data: [{ id: "m1", codigo: "CPC-0001", obra_id: "o1", cancelada_em: "2026-12-06T10:00:00Z", concreto_cilindro: [{ id: "c1", numero: 1, idade_prevista_dias: 7, data_prevista_rompimento: "2026-12-08" }] }],
+      error: null,
+    };
+    expect(await etiquetasDaMoldagem("m1")).toBe("cancelada");
+  });
+
+  it("historicoDaMoldagem: mais novo primeiro, com o nome de quem fez", async () => {
+    h.respostas.concreto_moldagem_historico = {
+      data: [{ tipo: "correcao", motivo: "Data errada", antes: { fck_mpa: 30 }, depois: { fck_mpa: 35 }, feito_em: "2026-12-06T10:00:00Z", feito_por: "u1" }],
+      error: null,
+    };
+    h.respostas.app_user = { data: [{ id: "u1", nome: "Maria" }], error: null };
+    const r = await historicoDaMoldagem("m1");
+    expect(r).toEqual([
+      { tipo: "correcao", motivo: "Data errada", antes: { fck_mpa: 30 }, depois: { fck_mpa: 35 }, feito_em: "2026-12-06T10:00:00Z", feito_por: "Maria" },
+    ]);
+    expect(h.filtros).toContainEqual({ tabela: "concreto_moldagem_historico", op: "eq", col: "moldagem_id", val: "m1" });
+    h.respostas.concreto_moldagem_historico = { data: null, error: { code: "XX000", message: "boom" } };
+    expect(await historicoDaMoldagem("m1")).toEqual([]);
+  });
+
+  it("valoresGravadosDasFichas lê status, data, idade e fck que a ficha guardou", async () => {
+    h.respostas.ficha_en_saio = {
+      data: [
+        { id: "f1", status: "validado", resultado_bruto: { data_moldagem: "2026-12-01", idade_dias: 28 }, atributos: { fck_projeto_mpa: 30 } },
+        { id: "f2", status: "rascunho", resultado_bruto: null, atributos: null },
+      ],
+      error: null,
+    };
+    expect(await valoresGravadosDasFichas(["f1", "f2"])).toEqual({
+      f1: { status: "validado", data_moldagem: "2026-12-01", idade_dias: 28, fck_mpa: 30 },
+      f2: { status: "rascunho", data_moldagem: null, idade_dias: null, fck_mpa: null },
+    });
+    expect(await valoresGravadosDasFichas([])).toEqual({});
+  });
+
+  it("divergenciasDaFicha: junta cadastro, ficha e histórico e marca só o campo corrigido que difere", async () => {
+    h.respostas.concreto_cilindro = {
+      data: [
+        { id: "c1", numero: 1, idade_prevista_dias: 28, concreto_moldagem: { id: "m1", data_moldagem: "2026-12-05", fck_mpa: "30.00" } },
+      ],
+      error: null,
+    };
+    h.respostas.ficha_en_saio = {
+      data: [{ id: "f1", status: "validado", resultado_bruto: { data_moldagem: "2026-12-01", idade_dias: 28 }, atributos: { fck_projeto_mpa: 30 } }],
+      error: null,
+    };
+    h.respostas.concreto_moldagem_historico = {
+      data: [{ moldagem_id: "m1", tipo: "correcao", motivo: "Data errada", antes: { data_moldagem: "2026-12-01" }, depois: { data_moldagem: "2026-12-05" }, feito_em: "2026-12-06T10:00:00Z", feito_por: null }],
+      error: null,
+    };
+    const r = await divergenciasDaFicha("f1");
+    expect(Object.keys(r)).toEqual(["c1"]);
+    expect(r.c1).toHaveLength(1);
+    expect(r.c1[0]).toMatchObject({ campo: "data", cadastro: "05/12/2026", ficha: "01/12/2026" });
+    expect(r.c1[0].aviso).toContain("A ficha não muda");
+  });
+
+  it("divergenciasDaFicha: erro de leitura não inventa aviso", async () => {
+    h.respostas.concreto_cilindro = { data: null, error: { code: "XX000", message: "boom" } };
+    expect(await divergenciasDaFicha("f1")).toEqual({});
   });
 });

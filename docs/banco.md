@@ -434,11 +434,24 @@ O corpo de prova de concreto moldado na obra tem código próprio, diferente da 
 
 Telas: `/concreto` (lista e cadastro), `/concreto/[id]` (cilindros e ligação à ficha) e `/etiquetas/concreto` (etiqueta de 60 × 40 mm por cilindro). Estão no `CHANGELOG.md`.
 
-Casos C1470 a C1484 na suíte de acesso (total 1292) e `db/tests/concreto_concorrencia_test.sh` (banco descartável; não está ligado ao fluxo do GitHub, como os `testemunho_*_concorrencia_test.sh`).
+Casos C1470 a C1484 na suíte de acesso e `db/tests/concreto_concorrencia_test.sh` (banco descartável; não está ligado ao fluxo do GitHub, como os `testemunho_*_concorrencia_test.sh`). A `0235` muda parte das regras acima (cilindro ligado agora aceita correção de data e de idade) e acrescenta as de baixo.
+
+## Concreto moldado: corrigir e cancelar a moldagem (`0235`)
+
+Moldagem cadastrada com dado errado se corrige, com motivo; cadastrada por engano, se cancela, com motivo. Nada se apaga. Exige aplicar no banco.
+
+- **Histórico.** Tabela `concreto_moldagem_historico`: uma linha por correção ou cancelamento, com o motivo (de 1 a 500 caracteres), `antes` e `depois` em jsonb só com o que mudou (nomes das colunas; as idades vão em `idades`, por número do cilindro), quem e quando. Só acréscimo (gatilho `fn_concreto_moldagem_historico_guarda`); lê quem lê a moldagem; o laboratório não lê. Escrita só pelas duas funções abaixo.
+- **`concreto_corrigir_moldagem(...)`.** Função `security definer` com `search_path` vazio. Quem escreve na concessão corrige (operador, gestor, administrador); leitor e laboratório não. Corrige peça, data, hora, fck, nota fiscal, observação e a idade de cada cilindro (`p_idades`: objeto `{"1": 7, "2": 28}` com todos os cilindros), mesmo com cilindro ligado a ficha. Recusa: sem motivo ou com mais de 500 (23514), nada mudou (23514), moldagem cancelada (23514), idades inválidas (23514), cilindros da mesma ficha com idades diferentes ("corrija a idade dos dois juntos", 23514), sem papel (42501), moldagem que o usuário não vê, de laboratório ou de outro cliente (P0002). A obra não muda e a moldagem com cilindro ligado não se exclui. Trava os cilindros e depois a moldagem, na mesma ordem do gatilho de ligação, para correção e ligação ao mesmo tempo não travarem uma à outra.
+- **A ficha não muda.** A correção só mexe no cadastro. A ficha de rompimento guarda os valores de quando foi aberta; ficha validada fica como está. As telas mostram o aviso de divergência (regra pura em `app/lib/domain/concreto/divergencia.ts`): só para o campo que uma correção mudou e que hoje difere da ficha.
+- **`concreto_cancelar_moldagem(p_moldagem, p_motivo)`.** Só o administrador do cliente ou o gestor da obra (42501 para os outros; é a regra de validar ficha, `podeCancelarMoldagem` em `app/lib/auth.ts`). Recusa se algum cilindro está ligado a ficha que não é descartada nem excluída ("solte o cilindro antes"). A moldagem ganha `cancelada_em` e `cancelada_por`; some da lista normal; não muda, não recebe cilindro, ligação nem idade nova e não se apaga; o código não volta. Soltar o cilindro segue possível.
+- **Grants.** `update` direto em `concreto_moldagem` e em `concreto_cilindro` sai de `authenticated`; sobra `update (ficha_id, ficha_posicao)` no cilindro, que é a ligação. O aplicativo antigo continua ligando e soltando.
+- **Limite conhecido.** Inserir cilindro novo direto no banco durante uma correção pode dar 40P01 (deadlock); o aplicativo não faz isso.
+
+Casos C1485 a C1491 da suíte de acesso (total 1299), com os casos C1473, C1474, C1478, C1479 e C1484 ajustados, porque a API não faz mais `update` direto em moldagem nem em idade de cilindro. `db/tests/concreto_concorrencia_test.sh` ganhou a seção 3: corrigir, cancelar e ligar ao mesmo tempo, nos dois sentidos, e duas correções juntas.
 
 ## Suíte de acesso (RLS)
 
-`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1292 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
+`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1299 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
 
 Em Windows e macOS (Docker Desktop):
 

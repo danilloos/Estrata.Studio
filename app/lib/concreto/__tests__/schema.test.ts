@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { LIGACAO_SCHEMA, MOLDAGEM_SCHEMA } from "../schema";
+import { CANCELAMENTO_SCHEMA, CORRECAO_SCHEMA, LIGACAO_SCHEMA, MOLDAGEM_SCHEMA } from "../schema";
 
 const ID = "00000000-0000-0000-0000-0000000000f1";
 const base = { peca: "Laje do bloco 3", dataMoldagem: "2026-12-01", fckMpa: "30", idades: ["7", "28", "28"] };
@@ -60,6 +60,38 @@ describe("MOLDAGEM_SCHEMA", () => {
   it("nota e observação têm teto", () => {
     expect(MOLDAGEM_SCHEMA.safeParse({ ...base, notaFiscal: "x".repeat(101) }).success).toBe(false);
     expect(MOLDAGEM_SCHEMA.safeParse({ ...base, observacao: "x".repeat(2001) }).success).toBe(false);
+  });
+});
+
+describe("CORRECAO_SCHEMA e CANCELAMENTO_SCHEMA", () => {
+  const { idades: _idades, ...semIdades } = base;
+  const corr = { ...semIdades, moldagemId: ID, motivo: "  Data digitada errada ", idades: { "1": "7", "2": "28" } };
+
+  it("aceita o cadastro com a idade de cada cilindro por número e o motivo", () => {
+    const r = CORRECAO_SCHEMA.parse(corr);
+    expect(r.motivo).toBe("Data digitada errada");
+    expect(r.idades).toEqual({ "1": 7, "2": 28 });
+    expect(r.fckMpa).toBe(30);
+  });
+
+  it("motivo é obrigatório e tem teto de 500 caracteres", () => {
+    for (const m of ["", "   ", undefined]) expect(CORRECAO_SCHEMA.safeParse({ ...corr, motivo: m }).success, String(m)).toBe(false);
+    expect(CORRECAO_SCHEMA.safeParse({ ...corr, motivo: "x".repeat(500) }).success).toBe(true);
+    expect(CORRECAO_SCHEMA.safeParse({ ...corr, motivo: "x".repeat(501) }).success).toBe(false);
+  });
+
+  it("as regras do cadastro valem na correção: idade inteira, fck positivo, moldagem identificada", () => {
+    expect(CORRECAO_SCHEMA.safeParse({ ...corr, idades: { "1": "0" } }).success).toBe(false);
+    expect(CORRECAO_SCHEMA.safeParse({ ...corr, idades: {} }).success).toBe(false);
+    expect(CORRECAO_SCHEMA.safeParse({ ...corr, idades: { a: "7" } }).success).toBe(false);
+    expect(CORRECAO_SCHEMA.safeParse({ ...corr, fckMpa: "0" }).success).toBe(false);
+    expect(CORRECAO_SCHEMA.safeParse({ ...corr, moldagemId: "x" }).success).toBe(false);
+  });
+
+  it("cancelamento: moldagem e motivo", () => {
+    expect(CANCELAMENTO_SCHEMA.parse({ moldagemId: ID, motivo: " Cadastrada por engano " })).toEqual({ moldagemId: ID, motivo: "Cadastrada por engano" });
+    expect(CANCELAMENTO_SCHEMA.safeParse({ moldagemId: ID, motivo: "" }).success).toBe(false);
+    expect(CANCELAMENTO_SCHEMA.safeParse({ moldagemId: "x", motivo: "ok" }).success).toBe(false);
   });
 });
 
