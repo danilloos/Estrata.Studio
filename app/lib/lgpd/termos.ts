@@ -11,12 +11,10 @@ import { z } from "@/lib/zod";
  * Os dados do operador vêm da configuração da instalação e não sobem a versão sozinhos.
  * Formato N.N (CHECK `aceite_termos_versao_ck`, migration 0146; teste de paridade em `termos.test.ts`).
  */
-export const TERMOS_VERSAO = "2.5";
-/** Nome do produto como está nos textos legais vigentes. Troca junto com a versão do texto, com aprovação de quem responde por ele. */
-export const NOME_PRODUTO_LEGAL = "Estrata.Studio";
+export const TERMOS_VERSAO = "2.6";
 /** Data (ISO) de início da vigência desta versão. */
-export const TERMOS_VIGENTE_DESDE = "2026-12-17";
-export const TERMOS_VIGENTE_DESDE_TEXTO = "17/12/2026";
+export const TERMOS_VIGENTE_DESDE = "2026-12-27";
+export const TERMOS_VIGENTE_DESDE_TEXTO = "27/12/2026";
 
 /** Nota do operador da instalação (identidade em `lib/instalacao/config.ts`; Encarregado e canal do titular são do cliente). A política que vale é a de cada cliente: `rotaPoliticaCliente(slug)`. */
 export const ROTA_PRIVACIDADE = "/privacidade";

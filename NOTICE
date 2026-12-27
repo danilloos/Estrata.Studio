@@ -1,11 +1,11 @@
-Estrata.Studio
+Stratto.studio
 Copyright 2026 VDC Engenharia e Planejamento Ltda
 
 Este produto é licenciado sob a Apache License, Version 2.0 (arquivo LICENSE).
-Crédito do desenvolvedor: "Estrata.Studio by vdc.studio".
+Crédito do desenvolvedor: "Stratto.studio by vdc.studio".
 
-Marca: o nome "Estrata.Studio", o endosso "vdc.studio" e o logotipo de quatro barras
-são marcas da titular e não são licenciados pela licença do código. Veja MARCA.md.
+Marca: o nome "Stratto.studio", o endosso "vdc.studio" e a logomarca de letras próprias,
+com o S em três camadas, são marcas da titular e não são licenciados pela licença do código. Veja MARCA.md.
 
 ------------------------------------------------------------------------
 Material de terceiros distribuído neste repositório
@@ -15,9 +15,6 @@ Material de terceiros distribuído neste repositório
    - Overpass (app/public/fonts/Overpass-var.woff2)
      Copyright 2021 The Overpass Project Authors (https://github.com/RedHatOfficial/Overpass)
      Texto: app/public/fonts/OFL-Overpass.txt
-   - Space Grotesk (app/scripts/assets/SpaceGrotesk-500.ttf, usada só para gerar o logotipo do e-mail)
-     Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)
-     Texto: app/scripts/assets/OFL-SpaceGrotesk.txt
 
 2. Dados de norma pública
    app/lib/domain/fator-pagamento/tabelas-dnit.json reproduz valores de tabelas públicas do

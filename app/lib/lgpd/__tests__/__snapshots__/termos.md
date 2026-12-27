@@ -5,7 +5,7 @@ Este documento tem dois públicos. A **Parte A** vale para a empresa cliente (co
 
 - **Exemplo**: EXEMPLO SERVIÇOS LTDA, CNPJ 00.000.000/0001-91, Cidade Exemplo/UF. Contato: privacidade@exemplo.com.br.
 - **Cliente**: a empresa que contrata a Plataforma e aceita estes Termos (ex.: concessionária de rodovia).
-- **Plataforma**: o Estrata.Studio, sistema web de controle tecnológico de obras rodoviárias.
+- **Plataforma**: o Stratto.studio, sistema web de controle tecnológico de obras rodoviárias.
 - **Usuário**: pessoa convidada pelo Cliente ou pela Exemplo, com conta na Plataforma.
 - **Dados do Cliente**: dados que o Cliente e seus Usuários lançam na Plataforma, inclusive dados pessoais de terceiros (motoristas, fiscais, contatos de empresas).
 - **Master**: administrador da plataforma da Exemplo, que pode entrar no ambiente de um Cliente para suporte.
