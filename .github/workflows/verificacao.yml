@@ -215,9 +215,19 @@ jobs:
         run: bash scripts/pilha.sh subir
       - name: Rodar o roteiro
         run: |
-          E2E_LINK_ADMIN="$(cat .estado/link-admin.txt)" npx playwright test
+          set -o pipefail
+          E2E_LINK_ADMIN="$(cat .estado/link-admin.txt)" npx playwright test 2>&1 | tee navegador.log | grep --line-buffered -v "pw:browser"
         env:
           CI: "1"
+          # O navegador às vezes morre inteiro no meio de um caso. O registro dele fica fora da saída e é resumido no passo seguinte.
+          DEBUG: pw:browser
+      - name: Motivo das quedas do navegador
+        if: ${{ !cancelled() }}
+        run: |
+          grep -E "did exit|FATAL|Received signal" navegador.log | sort | uniq -c | tail -n 60 || true
+          grep -B 25 "signal=SIG" navegador.log | grep "pw:browser" | cut -c1-300 | tail -n 80 || true
+          free -m
+          sudo dmesg | grep -iE "out of memory|oom-kill|segfault|traps:" | tail -n 20 || true
       - name: Guardar relatório e capturas (só em falha)
         if: ${{ failure() }}
         uses: actions/upload-artifact@v4
