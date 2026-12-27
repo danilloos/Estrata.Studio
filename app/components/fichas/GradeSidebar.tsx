@@ -55,6 +55,8 @@ readonly name: string;
 readonly label: string;
 readonly value: unknown;
 readonly badge: StatusBadgeStatus | null;
+/** Máximo de casas decimais declarado no catálogo. */
+readonly casas?: number;
 readonly tooltip?: string;
 }
 
@@ -146,6 +148,7 @@ name,
 label: rotuloDaSaida(spec, name),
 value,
 badge: derivarBadge(name, value, inconsistencias),
+casas: formula?.decimals,
 // Proveniência para auditoria (2026-08-29): estes itens são os valores
 // CALCULADOS da ficha — o auditor via o número mas não de onde vinha.
 // Para campos de entrada segue valendo o tooltip do catálogo; para
@@ -263,12 +266,15 @@ title={item.tooltip}
 {item.label}
 </span>
 <div className="flex items-center gap-2 shrink-0">
-<span
-className="text-app-label font-mono text-forest-ink"
-data-output-value
->
-{palavraDaSaida(item.name, item.value) ?? formatValue(item.value)}
-</span>
+{/* O selo já diz Aprovado ou Reprovado: a palavra não se repete ao lado. */}
+{item.badge !== "aprovado" && item.badge !== "reprovado" && (
+  <span
+  className="text-app-label font-mono text-forest-ink"
+  data-output-value
+  >
+  {palavraDaSaida(item.name, item.value) ?? formatValue(item.value, item.casas)}
+  </span>
+)}
 {item.badge && <StatusBadge status={item.badge} />}
 </div>
 </li>
@@ -356,12 +362,12 @@ data-validar-error
  * Formata valor para exibição compacta no sidebar.
  * Números com até 4 casas; null/undefined → "—".
  */
-function formatValue(value: unknown): string {
+function formatValue(value: unknown, casas?: number): string {
 if (value === null || value === undefined || value === "") return "—";
 if (typeof value === "number") {
 if (!Number.isFinite(value)) return "—";
-// Até 4 casas decimais, sem zeros à direita, em pt-BR (vírgula).
-return formatDecimalAte(value);
+// Até 4 casas (ou as do catálogo), sem zeros à direita, em pt-BR (vírgula).
+return formatDecimalAte(value, casas);
 }
 if (typeof value === "string") return value;
 if (typeof value === "boolean") return value ? "Sim" : "Não";
