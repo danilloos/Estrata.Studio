@@ -192,9 +192,9 @@ const resultado_bruto: readonly Campo[] = [
     unidade: "g",
     tooltip: "Massa total da amostra ensaiada. Se estava úmida, informe a umidade higroscópica abaixo; a seca é calculada.",
   }),
-  num("cap_g", "Umidade higroscópica — massa da cápsula (g)", { unidade: "g" }),
-  num("cap_umido_g", "Cápsula + material úmido (g)", { unidade: "g" }),
-  num("cap_seco_g", "Cápsula + material seco (g)", { unidade: "g" }),
+  num("cap_g", "Umidade higroscópica — massa da cápsula (g)", { unidade: "g", banda: "Umidade higroscópica" }),
+  num("cap_umido_g", "Cápsula + material úmido (g)", { unidade: "g", banda: "Umidade higroscópica" }),
+  num("cap_seco_g", "Cápsula + material seco (g)", { unidade: "g", banda: "Umidade higroscópica" }),
   {
     name: "pn_tabela",
     label: "Peneiramento — retido acumulado (g) e faixa de trabalho (%)",

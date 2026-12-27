@@ -265,6 +265,11 @@ describe("laudo PDF: linhas de registro e cabeçalho único (T-247)", () => {
 });
 
 describe("agruparPorBandaPDF", () => {
+  it("usa o título próprio do campo quando ele existe", () => {
+    const grupos = agruparPorBandaPDF([], [{ name: "cap_g", label: "Cápsula", tipo: "number", banda: "Umidade higroscópica" }]);
+    expect(grupos.map((g) => g.banda)).toEqual(["Umidade higroscópica"]);
+  });
+
   it("agrupa por prefixo; Cabeçalho primeiro", () => {
     const atributos = [
       { name: "fornecedor", label: "Fornecedor", tipo: "text" as const },

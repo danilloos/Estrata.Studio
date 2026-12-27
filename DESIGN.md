@@ -42,7 +42,7 @@ Tokens em `app/app/globals.css` (canais RGB e bloco `@theme`). Os nomes dos toke
 
 Os fundos `--status-*-bg` são para aviso com frase (o que aconteceu e o que fazer), nunca para a etiqueta de situação.
 
-Gráficos: Teal `#003d3d`, Olive `#515c0b`, Plum `#7a2251`, Âmbar `#a36a14`, Iris `#652ea3`, Forest `#2a4e1c`, Ciano `#22B8B5`. Para SVG e PDF use `app/lib/theme/chart-colors.ts`.
+Gráficos: Teal `#003d3d`, Olive `#515c0b`, Plum `#7a2251`, Âmbar `#a36a14`, Iris `#652ea3`, Forest `#2a4e1c`, Ciano `#22B8B5`. Para SVG e PDF use `app/lib/theme/chart-colors.ts`. Limite aceito é faixa preenchida a 16%; ponto fora é quadrado hachurado vermelho, com o valor e o limite escritos (modelo: `GradeGraficoGranulometria`).
 
 ## Marca
 
