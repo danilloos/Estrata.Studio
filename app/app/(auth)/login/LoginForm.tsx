@@ -84,13 +84,8 @@ export function LoginForm({ nextPath, onLoggedIn }: LoginFormProps) {
 
   return (
     <div data-login-form>
-      <h2
-        className="text-[15px] font-bold text-forest-ink leading-tight mb-[3px]"
-        style={{ fontFamily: "var(--font-sans)" }}
-      >
-        Entrar
-      </h2>
-      <p className="text-[12.5px] text-lichen mb-5">
+      <h1 className="text-app-h1 text-forest-ink mb-1">Entrar</h1>
+      <p className="text-[14px] text-lichen mb-6">
         Acesse com seu e-mail corporativo.
       </p>
 
@@ -150,7 +145,7 @@ export function LoginForm({ nextPath, onLoggedIn }: LoginFormProps) {
         </button>
       </form>
 
-      <p className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1 text-[12px]">
+      <p className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
         <Link
           href="/recuperar-senha"
           data-forgot-password-link
