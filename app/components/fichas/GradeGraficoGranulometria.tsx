@@ -2,6 +2,9 @@
 
 import { useId, type ReactNode } from "react";
 import { FE09_PENEIRAS, type PontoGranulometria } from "@/lib/domain/ficha_catalogo/FE09_granulometria_agregados";
+import {
+  BASE, DIR, ESQ, MM_NO_EIXO, PCT_NO_EIXO, TOPO, contornoDaFaixa, fmtMm, fmtPct, limiteFurado, linhaDaAmostra, textoForaDaFaixa, x, y,
+} from "@/lib/ficha/grafico_granulometria";
 import { CHART_COLORS } from "@/lib/theme/chart-colors";
 
 /**
@@ -16,32 +19,6 @@ export interface GradeGraficoGranulometriaProps {
   /** Material/procedência, para o título (ex.: Brita 3/4"). */
   titulo?: string;
 }
-
-/** Percentual com 1 casa, como no cálculo. */
-const fmtPct = (n: number | null) => (n === null ? "—" : n.toLocaleString("pt-BR", { maximumFractionDigits: 1 }));
-/** Abertura com até 3 casas: com 1 casa, 0,075 mm aparecia como 0,1. */
-const fmtMm = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
-
-/** Mesma regra do status da ficha: só avalia com mínimo e máximo; o limite está incluído. */
-function limiteFurado(p: PontoGranulometria): string | null {
-  if (p.min === null || p.max === null) return null;
-  if (p.passante < p.min) return `mín. ${fmtPct(p.min)} %`;
-  if (p.passante > p.max) return `máx. ${fmtPct(p.max)} %`;
-  return null;
-}
-
-// Área de desenho, em unidades do viewBox (700 × 350).
-const ESQ = 52;
-const DIR = 672;
-const TOPO = 44;
-const BASE = 304;
-const MM_MAX = FE09_PENEIRAS[0].mm;
-const MM_MIN = FE09_PENEIRAS[FE09_PENEIRAS.length - 1].mm;
-const MM_NO_EIXO = [76.2, 19.1, 9.5, 4.8, 2.4, 1.2, 0.6, 0.3, 0.15, 0.075];
-
-const x = (mm: number) => Number((ESQ + ((DIR - ESQ) * Math.log(MM_MAX / mm)) / Math.log(MM_MAX / MM_MIN)).toFixed(1));
-const y = (pct: number) => Number((BASE - ((BASE - TOPO) * pct) / 100).toFixed(1));
-const linha = (pts: readonly (readonly [number, number])[]) => pts.map(([mm, pct]) => `${x(mm)},${y(pct)}`).join(" ");
 
 function ItemLegenda({ children, texto }: { children: ReactNode; texto: string }) {
   return (
@@ -58,11 +35,7 @@ export function GradeGraficoGranulometria({ pontos, titulo }: GradeGraficoGranul
   const idHachura = `${useId()}-fora`;
   const temFaixa = pontos.some((p) => p.min !== null || p.max !== null);
   const fora = pontos.filter((p) => limiteFurado(p) !== null);
-  const comFaixa = pontos.filter((p) => p.min !== null && p.max !== null);
-  const contornoFaixa = linha([
-    ...comFaixa.map((p) => [p.mm, p.max as number] as const),
-    ...[...comFaixa].reverse().map((p) => [p.mm, p.min as number] as const),
-  ]);
+  const faixa = contornoDaFaixa(pontos);
 
   return (
     <section
@@ -94,7 +67,7 @@ export function GradeGraficoGranulometria({ pontos, titulo }: GradeGraficoGranul
               <p className="font-semibold">Fora da faixa de trabalho</p>
               <ul>
                 {fora.map((p) => (
-                  <li key={p.mm}>{`Peneira ${p.rotulo}: ${fmtPct(p.passante)} %, ${limiteFurado(p)}`}</li>
+                  <li key={p.mm}>{textoForaDaFaixa(p)}</li>
                 ))}
               </ul>
             </div>
@@ -107,8 +80,8 @@ export function GradeGraficoGranulometria({ pontos, titulo }: GradeGraficoGranul
             aria-label="Gráfico de distribuição granulométrica. Os valores estão na tabela abaixo."
           >
             <svg
-              viewBox="0 0 700 350"
-              className="block w-full min-w-[700px] max-w-[960px]"
+              viewBox="0 0 640 350"
+              className="block w-full min-w-[640px] max-w-[960px]"
               fontSize="12"
               fill={CHART_COLORS.lichen}
               aria-hidden="true"
@@ -120,7 +93,7 @@ export function GradeGraficoGranulometria({ pontos, titulo }: GradeGraficoGranul
                   <rect width="2.4" height="5" fill={CHART_COLORS.blockDot} />
                 </pattern>
               </defs>
-              {[0, 20, 40, 60, 80, 100].map((pct) => (
+              {PCT_NO_EIXO.map((pct) => (
                 <g key={pct}>
                   <path d={`M${ESQ} ${y(pct)}H${DIR}`} stroke={CHART_COLORS.dataBorder} />
                   <text x={ESQ - 8} y={y(pct) + 4} textAnchor="end">
@@ -148,7 +121,7 @@ export function GradeGraficoGranulometria({ pontos, titulo }: GradeGraficoGranul
               <text transform={`translate(13 ${(TOPO + BASE) / 2}) rotate(-90)`} textAnchor="middle">
                 % passando
               </text>
-              {comFaixa.length > 1 && <polygon points={contornoFaixa} fill={CHART_COLORS.chartTeal} fillOpacity="0.16" />}
+              {faixa && <polygon points={faixa} fill={CHART_COLORS.chartTeal} fillOpacity="0.16" />}
               {pontos.flatMap((p) =>
                 [p.min, p.max].map((lim, i) =>
                   lim === null ? null : (
@@ -156,7 +129,7 @@ export function GradeGraficoGranulometria({ pontos, titulo }: GradeGraficoGranul
                   )
                 )
               )}
-              <polyline points={linha(pontos.map((p) => [p.mm, p.passante] as const))} fill="none" stroke={CHART_COLORS.chartTeal} strokeWidth="2.4" />
+              <polyline points={linhaDaAmostra(pontos)} fill="none" stroke={CHART_COLORS.chartTeal} strokeWidth="2.4" />
               {pontos.map((p) =>
                 limiteFurado(p) ? (
                   <rect

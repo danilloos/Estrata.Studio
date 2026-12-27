@@ -146,3 +146,22 @@ describe("acabamento do laudo PDF", () => {
     expect(parcial).toContain("Carga de ruptura (kgf)");
   }, T);
 });
+
+/** Linhas da coluna esquerda uma sobre a outra (menos de 6 pt entre elas), fora do rodapé. */
+const amontoadas = (pags: Peca[][]) =>
+  pags.reduce((total, p) => {
+    const ys = p.filter((t) => t.x < 45 && t.y > MARGEM_INFERIOR && t.texto.trim()).map((t) => t.y).sort((a, b) => a - b);
+    return total + ys.filter((v, i) => i > 0 && v - ys[i - 1] > 0.01 && v - ys[i - 1] < 6).length;
+  }, 0);
+
+const codigos = process.env.TODAS_AS_FICHAS ? listFeCodes() : ["FE09", "FE17", "FE20"];
+describe("bloco que não cabe no fim da folha vai inteiro para a seguinte", () => {
+  it.each(codigos)("%s: nenhuma linha sobre a outra, com qualquer altura de conteúdo", async (fe) => {
+    const ruins: number[] = [];
+    for (let linhas = 0; linhas < 40; linhas++) {
+      const ficha = fichaDe(fe, { obra: Array.from({ length: linhas + 1 }, () => "Obra Teste").join("\n") });
+      if (amontoadas((await gerar(fe, ficha)).pags) > 0) ruins.push(linhas);
+    }
+    expect(ruins).toEqual([]);
+  }, T);
+});
