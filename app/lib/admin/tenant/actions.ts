@@ -98,6 +98,7 @@ export async function salvarTenantAction(
   }
 
   revalidatePath("/admin/clientes");
+  revalidatePath("/admin/minha-empresa");
   revalidatePath("/admin");
   return { ok: true };
 }
@@ -156,6 +157,7 @@ export async function uploadLogoAction(
 
   revalidatePath("/admin/clientes");
   revalidatePath(`/admin/clientes/${tenantId}`);
+  revalidatePath("/admin/minha-empresa");
   return { ok: true };
 }
 

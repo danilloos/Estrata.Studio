@@ -33,6 +33,7 @@ import { LotesIcon } from "./LotesIcon";
 import { ObrasIcon } from "./ObrasIcon";
 import { UsuariosIcon } from "./UsuariosIcon";
 import { PermissoesIcon } from "./PermissoesIcon";
+import { MinhaEmpresaIcon } from "./MinhaEmpresaIcon";
 import { PrivacidadeIcon } from "./PrivacidadeIcon";
 import { AuditoriaIcon } from "./AuditoriaIcon";
 import { PlanoControleIcon } from "./PlanoControleIcon";
@@ -82,6 +83,7 @@ export {
   ObrasIcon,
   UsuariosIcon,
   PermissoesIcon,
+  MinhaEmpresaIcon,
   PrivacidadeIcon,
   AuditoriaIcon,
   PlanoControleIcon,
@@ -127,6 +129,7 @@ export const NAV_ICON_BY_HREF: Record<string, ComponentType<SVGProps<SVGSVGEleme
   "/laboratorios": LaboratoriosIcon,
   "/equipamentos": EquipamentosIcon,
   "/admin": AdminHomeIcon,
+  "/admin/minha-empresa": MinhaEmpresaIcon,
   "/admin/implantacao": ImplantacaoIcon,
   "/admin/projetos": ProjetosIcon,
   "/admin/lotes": LotesIcon,

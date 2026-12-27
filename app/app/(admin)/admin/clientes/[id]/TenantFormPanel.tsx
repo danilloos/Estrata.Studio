@@ -24,6 +24,7 @@ export function TenantFormPanel({
   isOwnTenant,
   prazoNcAutomaticaDias,
   podeEditarPrazoNc = false,
+  soEmpresa = false,
 }: {
   tenant: TenantRow;
   isOwnTenant: boolean;
@@ -31,6 +32,8 @@ export function TenantFormPanel({
   prazoNcAutomaticaDias?: number;
   /** Só o administrador do cliente muda o prazo (a action repete a regra). */
   podeEditarPrazoNc?: boolean;
+  /** Tela "Minha empresa": esconde o que só o Master muda (slug, status, versões e assumir); a action repete a regra. */
+  soEmpresa?: boolean;
 }) {
   const router = useRouter();
   const [nome, setNome] = useState(tenant.nome);
@@ -107,7 +110,7 @@ export function TenantFormPanel({
       <form onSubmit={onSubmit} className="rounded-card bg-paper p-5 elev-lattice space-y-4">
         <div className="flex items-center gap-2.5">
           <span className="font-display text-app-card text-forest-ink">
-            Dados da concessão
+            {soEmpresa ? "Dados da empresa" : "Dados da concessão"}
           </span>
         </div>
 
@@ -125,19 +128,21 @@ export function TenantFormPanel({
           )}
         </label>
 
-        <label className="block">
-          <span className="text-app-label font-medium text-lichen">Slug</span>
-          <input
-            value={slug}
-            onChange={(e) => setSlug(e.target.value)}
-            className="mt-1 w-full px-3 py-2 rounded-input border border-data font-mono text-app-cell"
-          />
-          {fieldError("slug") && (
-            <p className="text-app-label text-status-block-text mt-1">
-              {fieldError("slug")}
-            </p>
-          )}
-        </label>
+        {!soEmpresa && (
+          <label className="block">
+            <span className="text-app-label font-medium text-lichen">Slug</span>
+            <input
+              value={slug}
+              onChange={(e) => setSlug(e.target.value)}
+              className="mt-1 w-full px-3 py-2 rounded-input border border-data font-mono text-app-cell"
+            />
+            {fieldError("slug") && (
+              <p className="text-app-label text-status-block-text mt-1">
+                {fieldError("slug")}
+              </p>
+            )}
+          </label>
+        )}
 
         <label className="block">
           <span className="text-app-label font-medium text-lichen">CNPJ</span>
@@ -147,20 +152,23 @@ export function TenantFormPanel({
             placeholder="somente números"
             className="mt-1 w-full px-3 py-2 rounded-input border border-data font-mono text-app-cell tnum"
           />
+          {fieldError("cnpj") && <p className="text-app-label text-status-block-text mt-1">{fieldError("cnpj")}</p>}
         </label>
 
-        <label className="block">
-          <span className="text-app-label font-medium text-lichen">Status</span>
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value as TenantRow["status"])}
-            className="mt-1 w-full px-3 py-2 rounded-input border border-data text-app-body"
-          >
-            <option value="ativo">Ativo</option>
-            <option value="suspenso">Suspenso</option>
-            <option value="cancelado">Cancelado</option>
-          </select>
-        </label>
+        {!soEmpresa && (
+          <label className="block">
+            <span className="text-app-label font-medium text-lichen">Status</span>
+            <select
+              value={status}
+              onChange={(e) => setStatus(e.target.value as TenantRow["status"])}
+              className="mt-1 w-full px-3 py-2 rounded-input border border-data text-app-body"
+            >
+              <option value="ativo">Ativo</option>
+              <option value="suspenso">Suspenso</option>
+              <option value="cancelado">Cancelado</option>
+            </select>
+          </label>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <label className="block sm:col-span-2">
@@ -302,24 +310,26 @@ export function TenantFormPanel({
           </div>
         )}
 
-        <label className="block">
-          <span className="text-app-label font-medium text-lichen">
-            Versões restauráveis por registro
-          </span>
-          <input
-            type="number"
-            min={1}
-            max={20}
-            value={maxVersoes}
-            onChange={(e) => setMaxVersoes(Number(e.target.value))}
-            className="mt-1 w-full px-3 py-2 rounded-input border border-data text-app-body tnum"
-          />
-          {fieldError("max_versoes_restauraveis") && (
-            <p className="text-app-label text-status-block-text mt-1">
-              {fieldError("max_versoes_restauraveis")}
-            </p>
-          )}
-        </label>
+        {!soEmpresa && (
+          <label className="block">
+            <span className="text-app-label font-medium text-lichen">
+              Versões restauráveis por registro
+            </span>
+            <input
+              type="number"
+              min={1}
+              max={20}
+              value={maxVersoes}
+              onChange={(e) => setMaxVersoes(Number(e.target.value))}
+              className="mt-1 w-full px-3 py-2 rounded-input border border-data text-app-body tnum"
+            />
+            {fieldError("max_versoes_restauraveis") && (
+              <p className="text-app-label text-status-block-text mt-1">
+                {fieldError("max_versoes_restauraveis")}
+              </p>
+            )}
+          </label>
+        )}
 
         {state && !state.ok && (
           <p className="text-app-label text-status-block-text">{state.error}</p>
@@ -335,7 +345,7 @@ export function TenantFormPanel({
           )}
         </div>
 
-        {!isOwnTenant && (
+        {!isOwnTenant && !soEmpresa && (
           <div className="pt-3 border-t border-data">
             <button
               type="button"

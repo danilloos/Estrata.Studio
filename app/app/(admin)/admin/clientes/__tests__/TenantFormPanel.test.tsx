@@ -116,3 +116,35 @@ describe("TenantFormPanel — prazo da NC automática (0230)", () => {
     expect(salvarMock.mock.calls[0][1]).not.toHaveProperty("prazo_nc_automatica_dias");
   });
 });
+
+describe("TenantFormPanel — tela Minha empresa (só o cadastro da empresa)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    salvarMock.mockResolvedValue({ ok: true });
+  });
+
+  it("esconde o que é da plataforma: slug, status, versões e assumir", () => {
+    render(<TenantFormPanel tenant={tenant} isOwnTenant={false} soEmpresa prazoNcAutomaticaDias={7} podeEditarPrazoNc />);
+    for (const rotulo of ["Slug", "Status", "Versões restauráveis por registro"]) expect(screen.queryByLabelText(rotulo)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Assumir este tenant" })).toBeNull();
+    for (const rotulo of ["Nome", "CNPJ", "Endereço", "Município", "UF", "CEP", "Cor do cliente", "Nome do documento", "Prazo da NC automática (dias corridos)"]) {
+      expect(screen.getByLabelText(rotulo), rotulo).toBeInTheDocument();
+    }
+    expect(screen.getByText("Logo padrão")).toBeInTheDocument();
+    expect(screen.getByText("Logo branca, para fundo escuro")).toBeInTheDocument();
+  });
+
+  it("salva o cadastro inteiro da empresa", async () => {
+    render(<TenantFormPanel tenant={tenant} isOwnTenant soEmpresa prazoNcAutomaticaDias={7} podeEditarPrazoNc />);
+    fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Empresa Nova" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(salvarMock).toHaveBeenCalledWith("t1", expect.objectContaining({ nome: "Empresa Nova", prazo_nc_automatica_dias: 7 })));
+  });
+
+  it("CNPJ recusado mostra a frase junto do campo", async () => {
+    salvarMock.mockResolvedValue({ ok: false, error: "Confira os campos.", fieldErrors: { cnpj: "CNPJ deve ter 14 dígitos" } });
+    render(<TenantFormPanel tenant={tenant} isOwnTenant soEmpresa />);
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    expect(await screen.findByText("CNPJ deve ter 14 dígitos")).toBeInTheDocument();
+  });
+});

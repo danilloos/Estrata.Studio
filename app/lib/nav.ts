@@ -172,6 +172,8 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/admin/insumos", label: "Insumos padrão", group: "plataforma", papeis: [], acesso: "plataforma" },
   // Administração — mesmas rotas do antigo menu de `(admin)/layout.tsx`.
   { href: "/admin", label: "Visão geral da administração", group: "implantacao", papeis: [], acesso: "administra", exato: true },
+  // Cadastro, logos, cor e prazo automático da NC da empresa de quem entrou.
+  { href: "/admin/minha-empresa", label: "Minha empresa", group: "implantacao", papeis: [], acesso: "administra" },
   { href: "/admin/implantacao", label: "Implantação", group: "implantacao", papeis: [], acesso: "administra" },
   { href: "/admin/projetos", label: "Projetos", group: "implantacao", papeis: [], acesso: "administra" },
   // T-166: ordem da hierarquia — Concessão › Lote › Obra.
