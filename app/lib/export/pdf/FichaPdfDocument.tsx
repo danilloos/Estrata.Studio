@@ -528,49 +528,48 @@ export function FichaPdfDocument({
           </View>
         )}
 
-        {/* Bandas (inputs) */}
-        <View style={styles.section}>
-          {grupos.map((grupo, g) => {
-            const linhas = grupo.campos.map((campo) => {
-              const valor =
-                campo.name in atributosValues
-                  ? atributosValues[campo.name]
-                  : campo.name in brutoValues
-                  ? brutoValues[campo.name]
-                  : campo.name in resultadoCalc
-                  ? resultadoCalc[campo.name]
-                  : null;
-              const grade = montarTabelaGradePdf(campo, valor);
-              if (grade && grade.linhas.length > 0) return tabelaGrade(campo, grade);
-              const log = campo.tipo === "table_log_rows";
-              const resumoLog = tabelaDoCampo(campo.name)
-                ? `${tabelaDoCampo(campo.name)?.linhas.length} registro(s), na tabela do fim do laudo`
-                : "Nenhum registro";
-              return (
-                <View key={campo.name} style={styles.row} wrap={false}>
-                  <Text style={styles.label}>{campo.label}</Text>
-                  <Text style={styles.value}>
-                    {grade ? "Nenhuma leitura" : log ? resumoLog : rotuloDaOpcao(campo, valor) ?? palavraDaSaida(campo.name, valor) ?? formatarValorPDF(valor)}
-                  </Text>
-                </View>
-              );
-            });
-            // Título nunca fica sozinho no fim da folha: anda junto com as três primeiras linhas (ou até a primeira
-            // tabela, que já é alta); o resto quebra entre linhas.
-            const tabela = grupo.campos.findIndex((c) => c.tableConfig);
-            const juntas = tabela >= 0 && tabela < 3 ? tabela + 1 : 3;
+        {/* Bandas (inputs). Soltas na página, sem um bloco em volta: dentro dele, o react-pdf não passa para a folha
+            seguinte o primeiro grupo que não cabe e escreve as linhas umas sobre as outras. */}
+        {grupos.map((grupo, g) => {
+          const linhas = grupo.campos.map((campo) => {
+            const valor =
+              campo.name in atributosValues
+                ? atributosValues[campo.name]
+                : campo.name in brutoValues
+                ? brutoValues[campo.name]
+                : campo.name in resultadoCalc
+                ? resultadoCalc[campo.name]
+                : null;
+            const grade = montarTabelaGradePdf(campo, valor);
+            if (grade && grade.linhas.length > 0) return tabelaGrade(campo, grade);
+            const log = campo.tipo === "table_log_rows";
+            const resumoLog = tabelaDoCampo(campo.name)
+              ? `${tabelaDoCampo(campo.name)?.linhas.length} registro(s), na tabela do fim do laudo`
+              : "Nenhum registro";
             return (
-              <View key={grupo.banda}>
-                <View wrap={false}>
-                  {g === 0 && <Text style={[styles.sectionTitle, tinta.texto, tinta.regua]}>Detalhes do ensaio</Text>}
-                  <Text style={[styles.bandaHeader, tinta.texto]}>{grupo.banda}</Text>
-                  {linhas.slice(0, juntas)}
-                </View>
-                {linhas.slice(juntas)}
+              <View key={campo.name} style={styles.row} wrap={false}>
+                <Text style={styles.label}>{campo.label}</Text>
+                <Text style={styles.value}>
+                  {grade ? "Nenhuma leitura" : log ? resumoLog : rotuloDaOpcao(campo, valor) ?? palavraDaSaida(campo.name, valor) ?? formatarValorPDF(valor)}
+                </Text>
               </View>
             );
-          })}
-        </View>
+          });
+          // Título nunca fica sozinho no fim da folha: anda junto com as três primeiras linhas (ou até a primeira
+          // tabela, que já é alta); o resto quebra entre linhas.
+          const tabela = grupo.campos.findIndex((c) => c.tableConfig);
+          const juntas = tabela >= 0 && tabela < 3 ? tabela + 1 : 3;
+          return (
+            <View key={grupo.banda}>
+              <View wrap={false}>
+                {g === 0 && <Text style={[styles.sectionTitle, tinta.texto, tinta.regua]}>Detalhes do ensaio</Text>}
+                <Text style={[styles.bandaHeader, tinta.texto]}>{grupo.banda}</Text>
+                {linhas.slice(0, juntas)}
+              </View>
+              {linhas.slice(juntas)}
+            </View>
+          );
+        })}
 
         {/* Footer */}
         <View style={styles.footer} fixed>

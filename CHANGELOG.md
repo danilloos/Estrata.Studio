@@ -37,6 +37,7 @@ Quem atualiza uma instalação deve ler esta página antes ([`docs/atualizacao.m
 
 ### Corrigido
 
+- **Laudo em PDF: linhas umas sobre as outras no fim da folha** (só código; sem migration, sem dependência nova). Quando o título "Detalhes do ensaio" e as primeiras linhas não cabiam no fim da página, o resto do grupo saía amontoado no rodapé. Agora o grupo passa inteiro para a folha seguinte. Atingia laudo baixado depois da entrada "Acabamento do laudo em PDF"; basta baixar de novo.
 - **Painel flutuante abria sempre como "ajustado" e o canto não seguia o ponteiro** (só tela). Abrir o painel já gravava um tamanho que ninguém escolheu, e ao puxar o canto ele andava metade do caminho. Agora só o que a pessoa puxa vira preferência, e o canto acompanha o ponteiro.
 - **Aviso "Moldagem corrigida" aparecia antes dos valores novos** (só tela). Os dois agora entram juntos.
 - **Salvar camadas de uma sondagem pelo formulário apagava campos de pavimento da camada** (só código; sem migration). Ao regravar as camadas, o formulário não levava material do pavimento, tipo de camada "outro", estados do pavimento, texto de "outro estado" nem estados visuais (colunas da `0224`), e eles voltavam vazios. Agora seguem junto. Os campos de local no pavimento da própria sondagem (via, tipo de pista, faixa, sentido) e da janela já não eram apagados ao editar; ficou um teste para garantir. Nada a fazer ao atualizar.
