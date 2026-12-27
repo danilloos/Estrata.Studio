@@ -21,6 +21,7 @@ import {
   isTrechoFaixa,
   normalizarFaixa,
   rotuloFaixa,
+  rotuloPista,
   isMotivoAplicacao,
   isEtapaServico,
   isProducaoUnidade,
@@ -578,5 +579,14 @@ describe("trecho/status", () => {
         ).toBe(true);
       });
     });
+  });
+});
+
+describe("rotuloPista", () => {
+  it("troca o código pelo nome; texto livre passa como veio; vazio vira traço", () => {
+    expect(rotuloPista("principal")).toBe("Pista principal");
+    expect(rotuloPista("alca_acesso")).toBe("Alça de acesso");
+    expect(rotuloPista("Marginal sul")).toBe("Marginal sul");
+    expect(rotuloPista(null)).toBe("—");
   });
 });

@@ -372,3 +372,11 @@ render(<FichaDetalhe ficha={buildFicha()} versoes={[]} />);
 expect(screen.queryByTestId("ficha-detalhe-nfe-origem")).toBeNull();
 });
 });
+
+describe("FichaDetalhe: pista e faixa", () => {
+it("mostra o nome, não o código", () => {
+render(<FichaDetalhe ficha={buildFicha({ pista: "principal", faixa: "faixa_1" })} versoes={[]} />);
+expect(screen.getByText("Pista principal")).toBeTruthy();
+expect(screen.getByText("Faixa 1")).toBeTruthy();
+});
+});
