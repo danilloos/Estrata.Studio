@@ -6,6 +6,7 @@ import { notificarNcCargaRetida } from "@/lib/tarefa/nc/queries";
 import { createAdminClient } from "@/lib/supabase-admin";
 import { sendSystemEmail } from "@/lib/notifications/enviar";
 import { assuntoEmail, renderEmailShell } from "@/lib/notifications/email-shell";
+import { marcaDoCliente } from "@/lib/notifications/marca";
 import { APP_URL } from "@/lib/app-url";
 import { CONFERENCIA_MOTIVO_LABEL, isConferenciaMotivo } from "./status";
 
@@ -56,11 +57,13 @@ export async function notificarPendenciaConferencia(saidaId: string): Promise<vo
     .filter((u) => u.email && (u.is_tenant_admin || gestores.includes(u.id) || u.id === saida.criado_por));
   const motivos = (saida.conferencia_motivos ?? []).map((m) => (isConferenciaMotivo(m) ? CONFERENCIA_MOTIVO_LABEL[m] : m));
   const href = `${APP_URL}/saidas?usina=${saida.usina_id}&lote=${saida.lote_id}&ticket=${saidaId}`;
+  const marca = destinatarios.length > 0 ? await marcaDoCliente(saida.tenant_id) : null;
   for (const u of destinatarios) {
     sendSystemEmail({
       to: u.email,
       subject: assuntoEmail(`Carga ${saida.codigo} — pendência de conferência`),
       ...renderEmailShell({
+        marca,
         preheader: `A carga ${saida.codigo} foi aceita e precisa de conferência.`,
         titulo: `Carga ${saida.codigo} — pendência de conferência`,
         nome: u.nome,
