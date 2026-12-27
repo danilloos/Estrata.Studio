@@ -47,6 +47,13 @@ describe("T-233 — Excel genérico das 7 fichas", () => {
     expect(t).toContain(fe);
   });
 
+  it("pista e faixa saem pelo nome, não pelo código", async () => {
+    const t = textoDe(await ler(await buildExcel("FE07", ficha("FE07", { pista: "principal", faixa: "faixa_1" }))));
+    expect(t).toContain("Pista principal");
+    expect(t).toContain("Faixa 1");
+    expect(t).not.toContain("faixa_1");
+  });
+
   it("FE18: linhas de registro viram linhas da planilha, com status em palavras", async () => {
     const f = ficha("FE18", {
       resultado_bruto: { registros: [{ hora: "08:00", temp_mistura_1: 150 }, { hora: "09:00", temp_mistura_1: 190 }] },

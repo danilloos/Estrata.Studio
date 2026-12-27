@@ -43,6 +43,7 @@ import { formatDecimalAte } from "@/lib/domain/format";
 import { FICHA_STATUS_LABEL } from "@/lib/ficha/status";
 import { palavraDaSaida, rotuloDaOpcao, rotuloDaSaida } from "@/lib/domain/ficha_catalogo/_rotulos";
 import { FICHA_PARECER_LABEL } from "@/lib/ficha/status";
+import { rotuloFaixa, rotuloPista } from "@/lib/trecho/status";
 import { paletaDoAcento } from "@/lib/theme/acento";
 import { CHART_COLORS } from "@/lib/theme/chart-colors";
 import { ENDOSSO_FABRICANTE, NOME_PRODUTO } from "@/lib/brand";
@@ -467,8 +468,8 @@ export function FichaPdfDocument({
           <ItemRow label="Rodovia" value={ficha.rodovia ?? "—"} />
           <ItemRow label="Estaca / km" value={ficha.estaca_km} />
           <ItemRow label="Contrato" value={ficha.contrato} />
-          {ficha.pista && <ItemRow label="Pista" value={ficha.pista} />}
-          {ficha.faixa && <ItemRow label="Faixa" value={ficha.faixa} />}
+          {ficha.pista && <ItemRow label="Pista" value={rotuloPista(ficha.pista)} />}
+          {ficha.faixa && <ItemRow label="Faixa" value={rotuloFaixa(ficha.faixa)} />}
           {fe02RefCodigo && <ItemRow label="FE02 de referência" value={fe02RefCodigo} />}
           {ficha.registro_num && (
             <ItemRow label="Registro" value={ficha.registro_num} />

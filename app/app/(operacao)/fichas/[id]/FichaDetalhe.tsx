@@ -10,6 +10,7 @@ FichaVersaoRow,
 } from "@/lib/ficha/schema";
 import { FICHA_FAMILIA_LABEL } from "@/lib/ficha/schema";
 import { autorDaVersao } from "@/lib/ficha/versao";
+import { rotuloFaixa, rotuloPista } from "@/lib/trecho/status";
 import { FichaStatusActions } from "./FichaStatusActions";
 import { EquipamentosDaFicha } from "./EquipamentosDaFicha";
 
@@ -177,8 +178,8 @@ data-testid="ficha-field-estaca-km"
 {ficha.rodovia && (
 <DetailField label="Rodovia" value={ficha.rodovia} />
 )}
-{ficha.pista && <DetailField label="Pista" value={ficha.pista} />}
-{ficha.faixa && <DetailField label="Faixa" value={ficha.faixa} />}
+{ficha.pista && <DetailField label="Pista" value={rotuloPista(ficha.pista)} />}
+{ficha.faixa && <DetailField label="Faixa" value={rotuloFaixa(ficha.faixa)} />}
 {ficha.posicao && (
 <DetailField label="Posição" value={ficha.posicao} />
 )}

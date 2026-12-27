@@ -51,6 +51,14 @@ describe("FichaPdfDocument: status em palavra", () => {
     });
   });
 
+  it("identificação: pista e faixa saem pelo nome, não pelo código", () => {
+    const f = { ...ficha({}), pista: "principal", faixa: "faixa_1" } as FichaDetalheRow;
+    // As linhas da identificação são o componente ItemRow: rótulo e valor estão nas props.
+    const doc = JSON.stringify(FichaPdfDocument({ spec: getSpec("FE17")!, ficha: f }));
+    expect(doc).toContain('"label":"Pista","value":"Pista principal"');
+    expect(doc).toContain('"label":"Faixa","value":"Faixa 1"');
+  });
+
   it("FE07: pergunta sim/não 0 sai 'Não'", () => {
     const spec = getSpec("FE07")!;
     const sn = (spec.outputs_principais ?? []).filter((o) => palavraDaSaida(o, 0) !== null);

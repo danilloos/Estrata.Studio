@@ -3,6 +3,7 @@ import { listEquipamentosLaboratorio, listObrasLaboratorio } from "@/lib/ficha/l
 import { NovaFichaLaboratorio } from "./NovaFichaLaboratorio";
 import { createServerClient } from "@/lib/supabase-server";
 import { logger } from "@/lib/logger";
+import { isTrechoSentido, rotuloFaixa, rotuloPista, TRECHO_SENTIDO_LABEL } from "@/lib/trecho/status";
 import { listFeCodes, FICHA_CATALOG } from "@/lib/domain/ficha_catalogo";
 import { listFeCodesHabilitadas, listFeCodesHabilitadasPorObra } from "@/lib/fe_habilitada/queries";
 import { getEquipamentoById, getEquipamentoByIdentifier } from "@/lib/equipamento/queries";
@@ -144,9 +145,9 @@ export default async function NovaFichaPage(
                 t.km_inicial != null && t.km_final != null
                   ? `km ${t.km_inicial}–${t.km_final}`
                   : null,
-                t.sentido,
-                t.pista,
-                t.faixa,
+                t.sentido && isTrechoSentido(t.sentido) ? TRECHO_SENTIDO_LABEL[t.sentido] : t.sentido,
+                t.pista && rotuloPista(t.pista),
+                t.faixa && rotuloFaixa(t.faixa),
               ]
                 .filter(Boolean)
                 .join(" · "),

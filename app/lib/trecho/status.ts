@@ -114,6 +114,12 @@ export function isTrechoPista(value: string): value is TrechoPista {
   return isOneOf(TRECHO_PISTAS, value);
 }
 
+/** Nome da pista. A ficha aceita texto livre: o que não é código sai como veio. */
+export function rotuloPista(value: string | null | undefined): string {
+  if (!value) return "—";
+  return isTrechoPista(value) ? TRECHO_PISTA_LABEL[value] : value;
+}
+
 // ----------------------------------------------------------------------------
 // Faixa de rolamento (compartilhado T-28 + T-29)
 // ----------------------------------------------------------------------------

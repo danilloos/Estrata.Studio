@@ -13,6 +13,7 @@ import type { Campo, FichaSpec, LogRowColuna } from "@/lib/domain/ficha_catalogo
 import { calcular, calcularLinhasLog, comDefaultsDeSelect, getSpec, linhaLogVazia } from "@/lib/domain/ficha_catalogo/_helpers";
 import { FICHA_STATUS_LABEL } from "@/lib/ficha/status";
 import { formatDate } from "@/lib/domain/format";
+import { rotuloFaixa, rotuloPista } from "@/lib/trecho/status";
 import { palavraDaSaida, rotuloDaColuna, rotuloDaLinha, rotuloDaSaida } from "@/lib/domain/ficha_catalogo/_rotulos";
 import { writeWorkbookToBuffer } from "./_helpers";
 
@@ -151,8 +152,8 @@ export async function buildExcelGenerico(feCode: string, ficha: FichaDetalheRow)
   secao(ws, "Identificação");
   const cab: [string, unknown][] = [
     ["Código", ficha.codigo_exibicao ?? ficha.unique_id], ["Unidade", ficha.unidade], ["Obra", ficha.obra],
-    ["Contrato", ficha.contrato], ["Rodovia", ficha.rodovia], ["Pista", ficha.pista], ["Estaca / km", ficha.estaca_km],
-    ["Faixa", ficha.faixa], ["Posição", ficha.posicao], ["Registro", ficha.registro_num],
+    ["Contrato", ficha.contrato], ["Rodovia", ficha.rodovia], ["Pista", rotuloPista(ficha.pista)], ["Estaca / km", ficha.estaca_km],
+    ["Faixa", rotuloFaixa(ficha.faixa)], ["Posição", ficha.posicao], ["Registro", ficha.registro_num],
     ["Data da coleta", ficha.data_coleta], ["Data do ensaio", ficha.data_ensaio], ["Hora do ensaio", ficha.hora_ensaio],
     ["Status", FICHA_STATUS_LABEL[ficha.status] ?? ficha.status], ["Versão", ficha.versao],
   ];
