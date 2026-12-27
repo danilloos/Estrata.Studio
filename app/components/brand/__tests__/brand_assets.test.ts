@@ -5,6 +5,7 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import sharp from "sharp";
 import { describe, it, expect } from "vitest";
 import { SIMBOLO_MEIO, SIMBOLO_PONTAS } from "@/lib/marca_desenho";
 import manifest from "@/app/manifest";
@@ -32,6 +33,35 @@ describe("ícones e lockup gerados", () => {
 
   it("o lockup do e-mail mede 900 x 200", () => {
     expect(tamanhoPng("public/brand/pavicycle-studio-lockup.png")).toEqual([900, 200]);
+  });
+
+  // Ordem do dono (2026-12-27): aplicação de marca é sempre PNG de fundo transparente. O apple-touch e o maskable
+  // ficam de fora: são o quadrado azul inteiro, e o celular pinta de preto o que for transparente.
+  it.each([
+    "public/brand/pavicycle-studio-lockup.png",
+    "public/brand/icons/favicon-32.png",
+    "public/brand/icons/icon-192.png",
+    "public/brand/icons/icon-512.png",
+    "public/brand/situacao/andamento.png",
+    "public/brand/situacao/reprovado.png",
+    "public/brand/situacao/previsto.png",
+  ])("%s tem fundo transparente", async (rel) => {
+    const { data, info } = await sharp(join(APP, rel)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    let vazios = 0;
+    for (let i = 3; i < data.length; i += info.channels) if (data[i] === 0) vazios++;
+    expect(vazios).toBeGreaterThan(0);
+  });
+
+  it("a logomarca do e-mail é quase toda fundo transparente, com contorno branco para tema escuro forçado", async () => {
+    const { data } = await sharp(join(APP, "public/brand/pavicycle-studio-lockup.png")).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    let vazios = 0;
+    let brancos = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] === 0) vazios++;
+      else if (data[i + 3] === 255 && data[i] > 250 && data[i + 1] > 250 && data[i + 2] > 250) brancos++;
+    }
+    expect(vazios / (data.length / 4)).toBeGreaterThan(0.5);
+    expect(brancos).toBeGreaterThan(1000);
   });
 
   it("o logotipo antigo dos anéis não existe mais", () => {

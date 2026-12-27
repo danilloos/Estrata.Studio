@@ -3,6 +3,7 @@ import { NOME_PRODUTO, ENDOSSO_FABRICANTE } from "@/lib/brand";
 import { APP_URL } from "@/lib/app-url";
 import { renderEmailShell, assuntoEmail } from "../email-shell";
 import { CHART_COLORS } from "@/lib/theme/chart-colors";
+import { MARCA_AZUL } from "@/lib/marca_desenho";
 
 const INK = CHART_COLORS.forestInk;
 const PARCHMENT = CHART_COLORS.parchment;
@@ -54,9 +55,9 @@ describe("logomarca no cabeçalho", () => {
     expect(html.match(/<img\b/g)).toHaveLength(1);
   });
 
-  it("o fundo da célula do cabeçalho é o parchment do PNG (o logo não some em modo escuro forçado)", () => {
+  it("a logomarca transparente fica sobre branco, sem caixa de outra cor", () => {
     const { html } = render();
-    expect(html).toMatch(new RegExp(`<td[^>]*bgcolor="${PARCHMENT}"[^>]*>\\s*<img`));
+    expect(html).toMatch(/<td[^>]*bgcolor="#ffffff"[^>]*>\s*<img/);
   });
 });
 
@@ -68,49 +69,53 @@ describe("tokens do design system", () => {
     expect(html).toContain(`color:${INK}`);
     expect(html).toContain(CHART_COLORS.lichen);
     expect(html).toContain(CHART_COLORS.dataBorder);
-    expect(html).toMatch(/border-radius:14px/);
+    expect([...new Set(html.match(/border-radius:[^;"]+/g))]).toEqual(["border-radius:4px", "border-radius:4px 4px 0 0"]);
   });
 
-  it("botão é a pílula Forest Ink de 29px, bulletproof: bgcolor na célula e padding no <a>", () => {
+  it("botão no azul da placa com canto de 4px, bulletproof: bgcolor na célula e padding no <a>", () => {
     const { html } = render();
-    expect(html).toMatch(new RegExp(`<td[^>]*bgcolor="${INK}"[^>]*border-radius:29px`));
+    expect(html).toMatch(new RegExp(`<td[^>]*bgcolor="${MARCA_AZUL}"[^>]*border-radius:4px`));
     const a = html.match(/<a\b[^>]*>/)![0];
     expect(a).toContain(`href="${APP_URL}/convite?token=abc"`);
     expect(a).toMatch(/padding:\d+px \d+px/);
-    expect(a).toContain(`color:${PARCHMENT}`);
+    expect(a).toContain("color:#ffffff");
     expect(a).toContain("display:inline-block");
     expect(html).toContain(">Definir senha</a>");
   });
 
   it("o botão nunca usa o acento (ciano) nem âmbar como fundo", () => {
     const { html } = render();
-    const celula = html.match(new RegExp(`<td[^>]*bgcolor="${INK}"[^>]*>`))![0];
+    const celula = html.match(new RegExp(`<td[^>]*bgcolor="${MARCA_AZUL}"[^>]*>`))![0];
     expect(celula).not.toMatch(/22b8b5|0b6f6c|d7a84a/i);
   });
 
   it("pilhas de fonte começam pela família do design system e caem para fontes do sistema, sem arquivo de fonte", () => {
     const { html } = render({ dados: [{ rotulo: "Código", valor: "NC-2026-0007" }] });
     expect(html).toMatch(/font-family:[^;"]*Overpass[^;"]*Helvetica[^;"]*sans-serif/);
-    expect(html).toMatch(/font-family:[^;"]*Menlo[^;"]*monospace/); // mono: só fontes do sistema
+    expect(html).not.toMatch(/monospace/); // uma família só; número alinha por algarismo de largura fixa
     expect(html).not.toMatch(/@font-face|@import|fonts\.googleapis|\.woff|\.ttf/i);
   });
 
-  it("valores técnicos saem em mono", () => {
+  it("valores técnicos saem em peso 600, com algarismo de largura fixa", () => {
     const { html } = render({ dados: [{ rotulo: "Número", valor: "NC-2026-0007" }] });
-    expect(html).toMatch(/<td[^>]*font-family:[^"]*monospace[^"]*"[^>]*>NC-2026-0007<\/td>/);
+    expect(html).toMatch(/<td[^>]*font-weight:600;font-variant-numeric:tabular-nums[^"]*"[^>]*>NC-2026-0007<\/td>/);
     expect(html).toContain("Número");
   });
 
-  it("status leva palavra e ícone, na cor do status e nunca só a cor", () => {
+  it("status leva a amostra das telas e a palavra na cor dele, sem etiqueta em volta, depois do título", () => {
     const bloq = render({ status: { tom: "bloqueado", texto: "Acesso bloqueado" } }).html;
     expect(bloq).toContain("Acesso bloqueado");
     expect(bloq).toContain(CHART_COLORS.blockDark);
-    expect(bloq).toMatch(/aria-hidden="true">[^<]+<\/span>\s*Acesso bloqueado/);
+    expect(bloq).toMatch(new RegExp(`<img src="${APP_URL}/brand/situacao/reprovado\\.png" width="12" height="12" alt=""`));
+    expect(bloq.indexOf("</h1>")).toBeLessThan(bloq.indexOf("Acesso bloqueado"));
+    expect(bloq).not.toMatch(/[▲✓✕●]/);
     const ok = render({ status: { tom: "ok", texto: "Acesso restaurado" } }).html;
     expect(ok).toContain(CHART_COLORS.okText);
+    expect(ok).toContain("/brand/situacao/provado.png");
     const atencao = render({ status: { tom: "atencao", texto: "Pendência" } }).html;
-    expect(atencao).toContain(CHART_COLORS.warnDot); // borda do selo
-    expect(atencao).toMatch(/color:#[0-9a-f]{6}">\s*<span aria-hidden="true">▲<\/span> Pendência/i); // texto na cor do status
+    expect(atencao).toContain("/brand/situacao/andamento.png");
+    expect(atencao).toMatch(new RegExp(`color:${CHART_COLORS.warnText}">Pendência`));
+    expect(render({ status: { tom: "neutro", texto: "x" } }).html).toContain("/brand/situacao/previsto.png");
   });
 
   it("contraste de texto mínimo 4,5:1 nos pares usados", () => {
@@ -123,11 +128,11 @@ describe("tokens do design system", () => {
       return (x + 0.05) / (y + 0.05);
     };
     const corDoSelo = (tom: "atencao" | "neutro") =>
-      render({ status: { tom, texto: "x" } }).html.match(/color:(#[0-9a-f]{6})">\s*<span aria-hidden="true">/i)![1];
+      render({ status: { tom, texto: "x" } }).html.match(/color:(#[0-9a-f]{6})">x<\/td>/i)![1];
     const pares: [string, string][] = [
       [INK, "#ffffff"],
       [CHART_COLORS.lichen, "#ffffff"],
-      [PARCHMENT, INK],
+      ["#ffffff", MARCA_AZUL],
       [INK, PARCHMENT],
       [CHART_COLORS.blockDark, "#ffffff"],
       [CHART_COLORS.okText, "#ffffff"],
@@ -139,6 +144,14 @@ describe("tokens do design system", () => {
     // texto fraco (mist) não é usado como cor de texto
     expect(html).not.toContain(`;color:${CHART_COLORS.mist}`);
     expect(html).not.toContain(`"color:${CHART_COLORS.mist}`);
+  });
+});
+
+describe("citação", () => {
+  it("fica em bloco de concreto, sem faixa colorida na lateral", () => {
+    const { html } = render({ citacao: "Texto citado" });
+    expect(html).toMatch(new RegExp(`<td bgcolor="${PARCHMENT}"[^>]*>Texto citado</td>`));
+    expect(html).not.toContain("border-left");
   });
 });
 
