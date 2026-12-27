@@ -30,9 +30,9 @@ function limiteFurado(p: PontoGranulometria): string | null {
   return null;
 }
 
-// Área de desenho, em unidades do viewBox (700 × 350).
+// Área de desenho, em unidades do viewBox (640 × 350): cabe inteiro na coluna da ficha em tela de 1366 px.
 const ESQ = 52;
-const DIR = 672;
+const DIR = 612;
 const TOPO = 44;
 const BASE = 304;
 const MM_MAX = FE09_PENEIRAS[0].mm;
@@ -107,8 +107,8 @@ export function GradeGraficoGranulometria({ pontos, titulo }: GradeGraficoGranul
             aria-label="Gráfico de distribuição granulométrica. Os valores estão na tabela abaixo."
           >
             <svg
-              viewBox="0 0 700 350"
-              className="block w-full min-w-[700px] max-w-[960px]"
+              viewBox="0 0 640 350"
+              className="block w-full min-w-[640px] max-w-[960px]"
               fontSize="12"
               fill={CHART_COLORS.lichen}
               aria-hidden="true"
