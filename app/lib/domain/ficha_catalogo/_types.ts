@@ -332,6 +332,8 @@ export interface Formula {
   readonly output: string;
   /** Rótulo legível da saída (Excel e laudo PDF mostram este texto, não o nome técnico). Opcional. */
   readonly label?: string;
+  /** Máximo de casas decimais no Resumo da tela (só exibição; o valor gravado não muda). Sem ele, 4. */
+  readonly decimals?: number;
   /** LaTeX para CalcPopover (opcional — fórmulas derivadas/estatísticas podem omitir). */
   readonly formula_tex?: string;
   /** Expressão JS-safe avaliada por _safe_eval. */

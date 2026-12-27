@@ -124,6 +124,7 @@ const FE17_BASE: FichaSpec = {
     // === Penetração (3 réplicas, dmm) ===
     {
       name: "penetracao_r1",
+      banda: "Penetração",
       label: "Penetração réplica 1 (dmm)",
       tipo: "number",
       required: true,
@@ -146,6 +147,7 @@ const FE17_BASE: FichaSpec = {
     },
     {
       name: "penetracao_r2",
+      banda: "Penetração",
       label: "Penetração réplica 2 (dmm)",
       tipo: "number",
       required: true,
@@ -166,6 +168,7 @@ const FE17_BASE: FichaSpec = {
     },
     {
       name: "penetracao_r3",
+      banda: "Penetração",
       label: "Penetração réplica 3 (dmm)",
       tipo: "number",
       required: true,
@@ -187,6 +190,7 @@ const FE17_BASE: FichaSpec = {
     // === Ponto de amolecimento (2 determinações, °C) ===
     {
       name: "pa_r1",
+      banda: "Ponto de amolecimento",
       label: "Ponto amolecimento det. 1 (°C)",
       tipo: "number",
       required: true,
@@ -208,6 +212,7 @@ const FE17_BASE: FichaSpec = {
     },
     {
       name: "pa_r2",
+      banda: "Ponto de amolecimento",
       label: "Ponto amolecimento det. 2 (°C)",
       tipo: "number",
       required: true,
@@ -229,6 +234,7 @@ const FE17_BASE: FichaSpec = {
     // === Ductilidade (3 corpos de prova, cm) ===
     {
       name: "ductilidade_d1",
+      banda: "Ductilidade",
       label: "Ductilidade corpo 1 (cm)",
       tipo: "number",
       required: true,
@@ -240,6 +246,7 @@ const FE17_BASE: FichaSpec = {
     },
     {
       name: "ductilidade_d2",
+      banda: "Ductilidade",
       label: "Ductilidade corpo 2 (cm)",
       tipo: "number",
       required: true,
@@ -249,6 +256,7 @@ const FE17_BASE: FichaSpec = {
     },
     {
       name: "ductilidade_d3",
+      banda: "Ductilidade",
       label: "Ductilidade corpo 3 (cm)",
       tipo: "number",
       required: true,
@@ -259,6 +267,7 @@ const FE17_BASE: FichaSpec = {
     // === RTFOT (Rolling Thin-Film Oven Test) ===
     {
       name: "rtfot_pa_pre",
+      banda: "Envelhecimento RTFOT",
       label: "RTFOT — PA antes do ensaio (°C)",
       tipo: "number",
       required: true,
@@ -269,6 +278,7 @@ const FE17_BASE: FichaSpec = {
     },
     {
       name: "rtfot_pa_pos",
+      banda: "Envelhecimento RTFOT",
       label: "RTFOT — PA depois do ensaio (°C)",
       tipo: "number",
       required: true,
@@ -279,6 +289,7 @@ const FE17_BASE: FichaSpec = {
     },
     {
       name: "rtfot_massa_pre",
+      banda: "Envelhecimento RTFOT",
       label: "RTFOT — Recipiente 1 antes (g)",
       tipo: "number",
       required: true,
@@ -290,6 +301,7 @@ const FE17_BASE: FichaSpec = {
     },
     {
       name: "rtfot_massa_pos",
+      banda: "Envelhecimento RTFOT",
       label: "RTFOT — Recipiente 1 depois (g)",
       tipo: "number",
       required: true,
@@ -301,6 +313,7 @@ const FE17_BASE: FichaSpec = {
     },
     {
       name: "rtfot_massa_pre2",
+      banda: "Envelhecimento RTFOT",
       label: "RTFOT — Recipiente 2 antes (g)",
       tipo: "number",
       required: true,
@@ -312,6 +325,7 @@ const FE17_BASE: FichaSpec = {
     },
     {
       name: "rtfot_massa_pos2",
+      banda: "Envelhecimento RTFOT",
       label: "RTFOT — Recipiente 2 depois (g)",
       tipo: "number",
       required: true,
@@ -325,6 +339,7 @@ const FE17_BASE: FichaSpec = {
     // Opcionais: sem o ensaio, o status sai null (nunca reprova a ficha).
     {
       name: "visc_135_cp",
+      banda: "Viscosidade e ponto de fulgor",
       label: "Viscosidade Brookfield a 135 °C (cP)",
       tipo: "number",
       required: false,
@@ -335,6 +350,7 @@ const FE17_BASE: FichaSpec = {
     },
     {
       name: "visc_150_cp",
+      banda: "Viscosidade e ponto de fulgor",
       label: "Viscosidade Brookfield a 150 °C (cP)",
       tipo: "number",
       required: false,
@@ -345,6 +361,7 @@ const FE17_BASE: FichaSpec = {
     },
     {
       name: "visc_177_cp",
+      banda: "Viscosidade e ponto de fulgor",
       label: "Viscosidade Brookfield a 177 °C (cP)",
       tipo: "number",
       required: false,
@@ -355,6 +372,7 @@ const FE17_BASE: FichaSpec = {
     },
     {
       name: "fulgor_c",
+      banda: "Viscosidade e ponto de fulgor",
       label: "Ponto de fulgor (°C)",
       tipo: "number",
       required: false,
@@ -365,6 +383,7 @@ const FE17_BASE: FichaSpec = {
     },
     {
       name: "pen_rtfot_r1",
+      banda: "Penetração e ductilidade após o RTFOT",
       label: "Penetração pós-RTFOT réplica 1 (0,1 mm)",
       tipo: "number",
       required: false,
@@ -375,6 +394,7 @@ const FE17_BASE: FichaSpec = {
     },
     {
       name: "pen_rtfot_r2",
+      banda: "Penetração e ductilidade após o RTFOT",
       label: "Penetração pós-RTFOT réplica 2 (0,1 mm)",
       tipo: "number",
       required: false,
@@ -384,6 +404,7 @@ const FE17_BASE: FichaSpec = {
     },
     {
       name: "pen_rtfot_r3",
+      banda: "Penetração e ductilidade após o RTFOT",
       label: "Penetração pós-RTFOT réplica 3 (0,1 mm)",
       tipo: "number",
       required: false,
@@ -393,6 +414,7 @@ const FE17_BASE: FichaSpec = {
     },
     {
       name: "duct_rtfot_d1",
+      banda: "Penetração e ductilidade após o RTFOT",
       label: "Ductilidade pós-RTFOT corpo 1 (cm)",
       tipo: "number",
       required: false,
@@ -403,6 +425,7 @@ const FE17_BASE: FichaSpec = {
     },
     {
       name: "duct_rtfot_d2",
+      banda: "Penetração e ductilidade após o RTFOT",
       label: "Ductilidade pós-RTFOT corpo 2 (cm)",
       tipo: "number",
       required: false,
@@ -412,6 +435,7 @@ const FE17_BASE: FichaSpec = {
     },
     {
       name: "duct_rtfot_d3",
+      banda: "Penetração e ductilidade após o RTFOT",
       label: "Ductilidade pós-RTFOT corpo 3 (cm)",
       tipo: "number",
       required: false,
@@ -425,6 +449,7 @@ const FE17_BASE: FichaSpec = {
     {
       id: "FE17_pen_media",
       output: "penetracao_media",
+      decimals: 2,
       formula_tex: "\\frac{r_1 + r_2 + r_3}{3}",
       formula_expr: "(penetracao_r1 + penetracao_r2 + penetracao_r3) / 3",
       vars: [
@@ -465,6 +490,7 @@ const FE17_BASE: FichaSpec = {
     {
       id: "FE17_pa_media",
       output: "ponto_amolecimento_media",
+      decimals: 2,
       formula_tex: "\\frac{pa_1 + pa_2}{2}",
       formula_expr: "(pa_r1 + pa_r2) / 2",
       vars: [
@@ -575,6 +601,7 @@ const FE17_BASE: FichaSpec = {
     {
       id: "FE17_pen_index",
       output: "penetracao_index_PI",
+      decimals: 2,
       formula_tex:
         "IST = \\frac{500\\log PEN + 20\\,PA - 1951}{120 - 50\\log PEN + PA}",
       formula_expr:
