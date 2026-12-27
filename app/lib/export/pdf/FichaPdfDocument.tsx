@@ -49,6 +49,8 @@ import { ENDOSSO_FABRICANTE, NOME_PRODUTO } from "@/lib/brand";
 import { MARCA_NAO_VALIDADO, textoDaFaixa, type MarcaNaoValidado } from "@/lib/ficha/emissao";
 import { montarTabelaLogPdf, type TabelaLogPdf } from "./tabela_log";
 import { montarTabelaGradePdf, type TabelaGradePdf } from "./tabela_grade";
+import { GraficoGranulometriaPdf } from "./GraficoGranulometriaPdf";
+import { pontosGranulometria } from "@/lib/domain/ficha_catalogo/FE09_granulometria_agregados";
 
 // ----------------------------------------------------------------------------
 // Helpers (pure — testáveis sem React)
@@ -422,6 +424,7 @@ export function FichaPdfDocument({
       tabela: montarTabelaLogPdf(campo, brutoValues[campo.name], contextoLog, ficha.limites_aplicados ?? {}),
     }))
     .filter((t) => t.tabela.linhas.length > 0);
+  const pontosGrafico = ficha.fe_code === "FE09" ? pontosGranulometria(resultadoCalc, brutoValues) : [];
   const tabelaDoCampo = (nome: string) => tabelasLog.find((t) => t.campo.name === nome)?.tabela;
 
   return (
@@ -515,6 +518,13 @@ export function FichaPdfDocument({
                 </View>
               );
             })}
+          </View>
+        )}
+
+        {pontosGrafico.length > 0 && (
+          <View style={styles.section} wrap={false}>
+            <Text style={[styles.sectionTitle, tinta.texto, tinta.regua]}>Distribuição granulométrica</Text>
+            <GraficoGranulometriaPdf pontos={pontosGrafico} />
           </View>
         )}
 
