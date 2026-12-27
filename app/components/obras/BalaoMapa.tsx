@@ -20,13 +20,14 @@ export interface BalaoObraProps {
 
 /** Cartão da obra destacada ou fixada no mapa. */
 export function BalaoObra({ obra, fixada, entrando, onEntrar, onFechar }: BalaoObraProps) {
+  const tipo = [...new Set([obra.tipo_rotulo, obra.tipo_detalhe].filter(Boolean))].join(": ");
   return (
     <BalaoFixo rotulo="Obra selecionada" onFechar={onFechar}>
       <div className="flex items-start gap-2">
         <IconeObra chave={obra.tipo_chave} size={20} className="mt-0.5 shrink-0 text-forest-ink" />
         <div className="min-w-0">
           <div className="text-app-card font-bold text-forest-ink">{obra.nome}</div>
-          {obra.tipo_rotulo && <div className="text-app-label text-forest-ink">{obra.tipo_rotulo}</div>}
+          {tipo && <div className="text-app-label text-forest-ink">{tipo}</div>}
           <div className="text-app-label text-lichen">
             {obra.codigo ? `${obra.codigo} · ` : ""}{obra.projeto_nome}
           </div>

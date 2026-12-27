@@ -8,6 +8,7 @@ Quem atualiza uma instalação deve ler esta página antes ([`docs/atualizacao.m
 
 ### Adicionado
 
+- **Tipo detalhado da obra** (migration `0239`; **exige aplicar no banco antes do aplicativo novo**; sem dependência nova). A obra ganha um texto curto e opcional, mais preciso que o tipo do catálogo (ex.: "Trevo completo" para Interseção). O administrador preenche na página da obra; ele aparece nessa página e no balão do mapa, e entra no nome automático no lugar do tipo. Nome digitado por uma pessoa não muda; ícone e filtro seguem o tipo do catálogo. O guia da cópia diária (`docs/backup.md`, seção 6) também muda: o usuário só de leitura é criado por SQL, porque o criado no painel do Neon pode escrever.
 - **E-mail no vencimento da não conformidade** (migration `0238`; sem dependência nova). No dia em que o prazo vence, o responsável recebe um e-mail; sem responsável, recebem os gestores da concessão. Não conformidade vencida há mais de 3 dias não gera aviso. A rota `/api/rotinas` diz se a rotina parou. Quem usa o GitHub pode ligar o vigia diário com a variável de repositório `VIGIA_URL`.
 
 ### Alterado

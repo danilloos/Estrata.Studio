@@ -46,7 +46,7 @@ describe("listObras", () => {
     expect(rows).toEqual([
       // T-166: obra sem lote mapeia o vínculo como null explícito.
       // 0198: a obra sem contrato mapeia `contrato` como null explícito (mudança de propósito da fatia).
-      { id: "o1", nome: "Obra 1", codigo: "OB1", status: "ativo", criado_em: "2026-08-01", projeto_id: "p1", projeto_nome: "Rodovia X", lote_concessao_id: null, lote_codigo: null, nome_automatico: false, nome_base: null, tipo_catalogo: null, lado_pista_nova: null, contrato: null },
+      { id: "o1", nome: "Obra 1", codigo: "OB1", status: "ativo", criado_em: "2026-08-01", projeto_id: "p1", projeto_nome: "Rodovia X", lote_concessao_id: null, lote_codigo: null, nome_automatico: false, nome_base: null, tipo_catalogo: null, lado_pista_nova: null, contrato: null, tipo_detalhe: null },
     ]);
   });
 
@@ -95,7 +95,7 @@ describe("getObraById", () => {
       error: null,
     };
     const row = await getObraById("o1");
-    expect(row).toEqual({ id: "o1", nome: "Obra 1", codigo: "OB1", status: "pausado", criado_em: "2026-08-01", projeto_id: "p1", projeto_nome: "Rodovia X", lote_concessao_id: null, lote_codigo: null, nome_automatico: false, nome_base: null, tipo_catalogo: null, lado_pista_nova: null, contrato: null });
+    expect(row).toEqual({ id: "o1", nome: "Obra 1", codigo: "OB1", status: "pausado", criado_em: "2026-08-01", projeto_id: "p1", projeto_nome: "Rodovia X", lote_concessao_id: null, lote_codigo: null, nome_automatico: false, nome_base: null, tipo_catalogo: null, lado_pista_nova: null, contrato: null, tipo_detalhe: null });
   });
 });
 

@@ -39,6 +39,11 @@ describe("montarObraEscolha", () => {
     expect(o.faixas[0].linha).toEqual([[-39, -10], [-39.1, -10.2]]);
     expect(o).toMatchObject({ nome: "Restauração", role: "gestor", projeto_nome: "Rota" });
   });
+  it("tipo_detalhe: vem da obra; sem ele = null", () => {
+    const linha = (extra: object) => ({ id: "o1", status: "ativo", geom: null, obra_faixa: [], ...extra });
+    expect(montarObraEscolha(resumo, linha({ tipo_detalhe: "Trevo completo" })).tipo_detalhe).toBe("Trevo completo");
+    expect(montarObraEscolha(resumo, linha({})).tipo_detalhe).toBeNull();
+  });
   it("tipo_rotulo: catálogo vence; tipo do cliente como objeto ou array; sem tipo = null", () => {
     const linha = (extra: object) => ({ id: "o1", status: "ativo", geom: null, obra_faixa: [], ...extra });
     expect(montarObraEscolha(resumo, linha({ tipo_catalogo: "acostamento", tipo_obra_cliente: { nome: "Outro" } })).tipo_rotulo).toBe("Acostamento");

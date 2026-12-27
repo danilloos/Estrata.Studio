@@ -25,6 +25,8 @@ export interface ObraEscolha {
   ponto: [number, number] | null; faixas: FaixaEscolha[];
   /** Rótulo do tipo da obra (catálogo PER ou tipo do cliente); null = sem tipo. */
   tipo_rotulo: string | null;
+  /** Tipo detalhado (mig 0239): texto livre, só para mostrar. */
+  tipo_detalhe?: string | null;
   /** Chave do catálogo `TIPOS_OBRA` (`obra.tipo_catalogo`); null = tipo do cliente ou sem tipo (T-212). */
   tipo_chave: string | null;
   /** Obra principal do(s) TH(s) da 1ª faixa (`obra.th_principal`, T-211); ausente/null = sem. */

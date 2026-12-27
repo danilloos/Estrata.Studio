@@ -283,6 +283,8 @@ export async function salvarObraAction(obraId: string, input: unknown): Promise<
       lote_concessao_id: parsed.data.lote_concessao_id,
       // 0198: ausente = não toca; "" = limpa (nulo).
       ...(parsed.data.contrato !== undefined ? { contrato: parsed.data.contrato } : {}),
+      // 0239: mesma regra; o banco refaz o nome automático.
+      ...(parsed.data.tipo_detalhe !== undefined ? { tipo_detalhe: parsed.data.tipo_detalhe } : {}),
       // T-281: só toca no lado da pista nova quando o formulário o envia (duplicação).
       ...(parsed.data.lado_pista_nova !== undefined ? { lado_pista_nova: parsed.data.lado_pista_nova } : {}),
       atualizado_em: new Date().toISOString(),

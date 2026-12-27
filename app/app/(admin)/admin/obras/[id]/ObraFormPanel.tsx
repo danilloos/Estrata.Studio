@@ -35,6 +35,7 @@ export function ObraFormPanel({ obra, projetos, lotes, localizacao }: ObraFormPa
   const [nome, setNome] = useState(obra.nome_base ?? obra.nome);
   const [codigo, setCodigo] = useState(obra.codigo ?? "");
   const [contrato, setContrato] = useState(obra.contrato ?? "");
+  const [tipoDetalhe, setTipoDetalhe] = useState(obra.tipo_detalhe ?? "");
   const [projetoId, setProjetoId] = useState(obra.projeto_id);
   const [status, setStatus] = useState<ObraStatus>(obra.status);
   const [loteId, setLoteId] = useState(obra.lote_concessao_id ?? "");
@@ -60,6 +61,7 @@ export function ObraFormPanel({ obra, projetos, lotes, localizacao }: ObraFormPa
           nome,
           codigo,
           contrato,
+          tipo_detalhe: tipoDetalhe,
           projeto_id: projetoId,
           status,
           latitude: latitude === "" ? null : Number(latitude),
@@ -144,6 +146,19 @@ export function ObraFormPanel({ obra, projetos, lotes, localizacao }: ObraFormPa
         />
         <p className="text-app-label text-mist mt-1">A ficha de ensaio aberta pelo assistente já nasce com este contrato.</p>
         {fieldError("contrato") && <p className="text-app-label text-status-block-text mt-1">{fieldError("contrato")}</p>}
+      </label>
+
+      <label className="block">
+        <span className="text-app-label font-medium text-lichen">Tipo detalhado (opcional)</span>
+        <input
+          value={tipoDetalhe}
+          onChange={(e) => setTipoDetalhe(e.target.value)}
+          maxLength={120}
+          placeholder="ex.: Trevo completo"
+          className="mt-1 w-full px-3 py-2 rounded-input border border-data text-app-body"
+        />
+        <p className="text-app-label text-mist mt-1">Entra no nome automático no lugar do tipo da obra.</p>
+        {fieldError("tipo_detalhe") && <p className="text-app-label text-status-block-text mt-1">{fieldError("tipo_detalhe")}</p>}
       </label>
 
       <label className="block">
