@@ -41,9 +41,9 @@ export function RestaurarContaForm() {
 
   return (
     <div data-restaurar-conta-form>
-      <h2 className="text-[15px] font-bold text-forest-ink leading-tight mb-[3px]">
+      <h1 className="text-app-h1 text-forest-ink mb-1">
         Restaurar conta cancelada
-      </h2>
+      </h1>
       <p className="text-[12.5px] text-lichen mb-5">
         Informe o e-mail da conta cancelada — enviamos um link pra restaurá-la.
       </p>

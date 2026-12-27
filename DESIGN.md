@@ -58,6 +58,7 @@ Gráficos: Teal `#003d3d`, Olive `#515c0b`, Plum `#7a2251`, Âmbar `#a36a14`, Ir
 - **Overpass** (variável, um arquivo em `app/public/fonts`): `font-display`, `font-sans` e `font-mono` apontam para ela. `font-mono` só liga os algarismos de largura fixa.
 - Pesos: 400 texto, 600 rótulo e situação, 700 título, botão e cabeçalho de tabela.
 - Escala das telas: `app-h1` 28px · `app-h2` 20px · `app-card` 16px · `app-body` 14px · `app-label` 13px · `app-cell` 13px. Nada abaixo de 12px.
+- Telas públicas de acesso (`AuthCardShell`: entrada, convite, senhas, restaurar conta, aceite): formulário à esquerda sobre branco e, a partir de 1024 px, o bloco do pavimento em isometria à direita (`CorteDoPavimento`, sem escala, fora da leitura de tela). Abaixo disso, só o formulário. Título em `h1` com `text-app-h1`.
 - Escala maior (login, página pública, vazio grande): `mkt-display`, `mkt-heading`, `mkt-sub`, `mkt-body`.
 - Sem maiúsculas em rótulo e sem espaço extra entre letras. Maiúscula fica só em campo de código e UF.
 - Algarismos de largura fixa (`tnum`) em tabela, indicador e grade.

@@ -46,9 +46,9 @@ export function RecuperarSenhaForm() {
   if (enviado) {
     return (
       <div data-recuperar-senha-sucesso>
-        <h2 className="text-[15px] font-bold text-forest-ink leading-tight mb-2">
+        <h1 className="text-app-h1 text-forest-ink mb-2">
           Verifique seu e-mail
-        </h2>
+        </h1>
         <p className="text-[12.5px] text-lichen">
           Se <strong className="text-forest-ink">{email}</strong> tiver uma
           conta no {NOME_PRODUTO}, enviamos um link pra redefinir a senha.
@@ -65,9 +65,9 @@ export function RecuperarSenhaForm() {
 
   return (
     <div data-recuperar-senha-form>
-      <h2 className="text-[15px] font-bold text-forest-ink leading-tight mb-[3px]">
+      <h1 className="text-app-h1 text-forest-ink mb-1">
         Recuperar senha
-      </h2>
+      </h1>
       <p className="text-[12.5px] text-lichen mb-5">
         Informe seu e-mail corporativo — enviamos um link pra redefinir.
       </p>
