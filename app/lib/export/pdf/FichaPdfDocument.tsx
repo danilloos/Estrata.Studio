@@ -41,7 +41,7 @@ import {
 import type { Campo } from "@/lib/domain/ficha_catalogo/_types";
 import { formatDecimalAte } from "@/lib/domain/format";
 import { FICHA_STATUS_LABEL } from "@/lib/ficha/status";
-import { palavraDaSaida, rotuloDaSaida } from "@/lib/domain/ficha_catalogo/_rotulos";
+import { palavraDaSaida, rotuloDaOpcao, rotuloDaSaida } from "@/lib/domain/ficha_catalogo/_rotulos";
 import { FICHA_PARECER_LABEL } from "@/lib/ficha/status";
 import { paletaDoAcento } from "@/lib/theme/acento";
 import { CHART_COLORS } from "@/lib/theme/chart-colors";
@@ -262,17 +262,9 @@ const styles = StyleSheet.create({
   },
   outputRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
     paddingVertical: 3,
     borderBottomWidth: 0.5,
     borderBottomColor: CHART_COLORS.dataBorder,
-  },
-  outputLabel: { color: CHART_COLORS.stone, flex: 1 },
-  outputValue: {
-    fontFamily: "Helvetica-Bold",
-    color: CHART_COLORS.forestInk,
-    textAlign: "right",
-    minWidth: "30%",
   },
   bandaHeader: {
     backgroundColor: CHART_COLORS.parchment,
@@ -508,10 +500,10 @@ export function FichaPdfDocument({
                   style={styles.outputRow}
                   wrap={false}
                 >
-                  <Text style={styles.outputLabel}>
+                  <Text style={styles.label}>
                     {rotuloDaSaida(spec, name)}
                   </Text>
-                  <Text style={styles.outputValue}>
+                  <Text style={styles.value}>
                     {palavraDaSaida(name, value) ?? formatarValorPDF(value)}
                   </Text>
                 </View>
@@ -522,34 +514,41 @@ export function FichaPdfDocument({
 
         {/* Bandas (inputs) */}
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, tinta.texto, tinta.regua]}>Detalhes do ensaio</Text>
-          {grupos.map((grupo) => (
-            <View key={grupo.banda} wrap={false}>
-              <Text style={[styles.bandaHeader, tinta.texto]}>{grupo.banda}</Text>
-              {grupo.campos.map((campo) => {
-                const valor =
-                  campo.name in atributosValues
-                    ? atributosValues[campo.name]
-                    : campo.name in brutoValues
-                    ? brutoValues[campo.name]
-                    : campo.name in resultadoCalc
-                    ? resultadoCalc[campo.name]
-                    : null;
-                const log = campo.tipo === "table_log_rows";
-                const resumoLog = tabelaDoCampo(campo.name)
-                  ? `${tabelaDoCampo(campo.name)?.linhas.length} registro(s), na tabela do fim do laudo`
-                  : "Nenhum registro";
-                return (
-                  <View key={campo.name} style={styles.row}>
-                    <Text style={styles.label}>{campo.label}</Text>
-                    <Text style={styles.value}>
-                      {log ? resumoLog : palavraDaSaida(campo.name, valor) ?? formatarValorPDF(valor)}
-                    </Text>
-                  </View>
-                );
-              })}
-            </View>
-          ))}
+          {grupos.map((grupo, g) => {
+            const linhas = grupo.campos.map((campo) => {
+              const valor =
+                campo.name in atributosValues
+                  ? atributosValues[campo.name]
+                  : campo.name in brutoValues
+                  ? brutoValues[campo.name]
+                  : campo.name in resultadoCalc
+                  ? resultadoCalc[campo.name]
+                  : null;
+              const log = campo.tipo === "table_log_rows";
+              const resumoLog = tabelaDoCampo(campo.name)
+                ? `${tabelaDoCampo(campo.name)?.linhas.length} registro(s), na tabela do fim do laudo`
+                : "Nenhum registro";
+              return (
+                <View key={campo.name} style={styles.row} wrap={false}>
+                  <Text style={styles.label}>{campo.label}</Text>
+                  <Text style={styles.value}>
+                    {log ? resumoLog : rotuloDaOpcao(campo, valor) ?? palavraDaSaida(campo.name, valor) ?? formatarValorPDF(valor)}
+                  </Text>
+                </View>
+              );
+            });
+            // Título nunca fica sozinho no fim da folha: anda junto com as três primeiras linhas; o resto quebra entre linhas.
+            return (
+              <View key={grupo.banda}>
+                <View wrap={false}>
+                  {g === 0 && <Text style={[styles.sectionTitle, tinta.texto, tinta.regua]}>Detalhes do ensaio</Text>}
+                  <Text style={[styles.bandaHeader, tinta.texto]}>{grupo.banda}</Text>
+                  {linhas.slice(0, 3)}
+                </View>
+                {linhas.slice(3)}
+              </View>
+            );
+          })}
         </View>
 
         {/* Footer */}
