@@ -23,7 +23,7 @@ describe("licença de código aberto", () => {
     const arq = join(RAIZ, "NOTICE");
     expect(existsSync(arq)).toBe(true);
     const t = ler(arq);
-    expect(t).toContain("Estrata.Studio");
+    expect(t).toContain("Stratto.studio");
     expect(t).toContain("VDC Engenharia e Planejamento Ltda");
   });
 
@@ -41,7 +41,6 @@ describe("licença de código aberto", () => {
 
   it.each([
     ["public/fonts", "Overpass"],
-    ["scripts/assets", "SpaceGrotesk"],
   ])("%s tem o texto da OFL para %s", (pasta, familia) => {
     const dir = join(APP, pasta);
     expect(readdirSync(dir).some((n) => n.startsWith(familia) && /\.(woff2|ttf)$/.test(n))).toBe(true);

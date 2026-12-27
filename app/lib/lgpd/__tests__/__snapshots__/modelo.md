@@ -1,7 +1,7 @@
 
 ## Resumo
 
-- O Estrata.Studio é uma plataforma de controle tecnológico de obras rodoviárias. Só empresas clientes contratam. Só pessoas convidadas entram.
+- O Stratto.studio é uma plataforma de controle tecnológico de obras rodoviárias. Só empresas clientes contratam. Só pessoas convidadas entram.
 - **Acme Rodovias S.A.** é a controladora de todos os dados tratados na plataforma: os da sua conta de acesso e os que a empresa lança (cargas, fotos, GPS, motoristas).
 - A Exemplo Serviços Ltda. fornece a plataforma e é **operadora**: trata os dados só por instrução de Acme Rodovias S.A..
 - Não vendemos dados. Não usamos publicidade, analytics nem cookies de terceiros.

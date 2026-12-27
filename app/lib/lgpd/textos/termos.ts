@@ -4,7 +4,7 @@
  * cada operador deve submetê-lo à própria revisão jurídica. Subconjunto de Markdown lido por
  * `components/legal/TextoLegal.tsx`. Mudou o texto de forma relevante? Suba `TERMOS_VERSAO` (lib/lgpd/termos.ts).
  */
-import { NOME_PRODUTO_LEGAL } from "../termos";
+import { NOME_PRODUTO } from "@/lib/brand";
 import type { InstalacaoConfigurada } from "@/lib/instalacao/config";
 
 export function termosServico(inst: InstalacaoConfigurada): string {
@@ -25,7 +25,7 @@ Este documento tem dois públicos. A **Parte A** vale para a empresa cliente (co
 
 - **${v}**: ${o.nome}, CNPJ ${o.cnpj}, ${o.cidade}. Contato: ${o.contato}.
 - **Cliente**: a empresa que contrata a Plataforma e aceita estes Termos (ex.: concessionária de rodovia).
-- **Plataforma**: o ${NOME_PRODUTO_LEGAL}, sistema web de controle tecnológico de obras rodoviárias.
+- **Plataforma**: o ${NOME_PRODUTO}, sistema web de controle tecnológico de obras rodoviárias.
 - **Usuário**: pessoa convidada pelo Cliente ou pela ${v}, com conta na Plataforma.
 - **Dados do Cliente**: dados que o Cliente e seus Usuários lançam na Plataforma, inclusive dados pessoais de terceiros (motoristas, fiscais, contatos de empresas).
 - **Master**: administrador da plataforma da ${v}, que pode entrar no ambiente de um Cliente para suporte.
