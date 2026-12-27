@@ -36,8 +36,8 @@ O código segue estas decisões. Mudar uma delas é decisão do dono do produto.
 ## Código aberto
 
 - **Licença:** Apache-2.0, texto sem alteração em `LICENSE`. Titular: VDC Engenharia e Planejamento Ltda, ano 2026, registrado em `NOTICE`.
-- **Crédito do desenvolvedor:** "Estrata.Studio by vdc.studio" fica no produto.
-- **Marca fora da licença:** o nome "Estrata.Studio", o endosso "vdc.studio" e o logotipo de quatro barras são marca da titular (`MARCA.md`). Bifurcação pode dizer "baseado no Estrata.Studio". Não pode se apresentar como o original nem como endossada pela VDC, e deve trocar nome e logotipo ao distribuir produto modificado.
+- **Crédito do desenvolvedor:** "Stratto.studio by vdc.studio" fica no produto.
+- **Marca fora da licença:** o nome "Stratto.studio", o endosso "vdc.studio" e a logomarca de letras próprias, com o S em três camadas são marca da titular (`MARCA.md`). Bifurcação pode dizer "baseado no Stratto.studio". Não pode se apresentar como o original nem como endossada pela VDC, e deve trocar nome e logotipo ao distribuir produto modificado.
 - **Uso:** uso comercial e personalização livre são permitidos. O repositório não dá garantia. A VDC oferece consultoria de implantação.
 - **Terceiros:** fontes (OFL) e dados de tabelas públicas do DNIT têm créditos em `NOTICE`. O texto da OFL fica ao lado de cada família de fonte.
 - **Nomes internos** (pacote `pavicycle`, `private: true`) ficam como estão. `private: true` evita publicação acidental no npm.

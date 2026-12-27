@@ -8,7 +8,7 @@
  * Subconjunto de Markdown lido por `components/legal/TextoLegal.tsx`. Mudou o modelo de forma relevante? Suba
  * `TERMOS_VERSAO` (lib/lgpd/termos.ts) e o rótulo do modelo.
  */
-import { NOME_PRODUTO_LEGAL } from "../termos";
+import { NOME_PRODUTO } from "@/lib/brand";
 import { nomeEmCapitular, textoSeguro, type InstalacaoConfigurada } from "@/lib/instalacao/config";
 
 /** Nome do cliente entra dentro do Markdown: tira o que quebraria negrito, tabela, título ou linha. */
@@ -59,7 +59,7 @@ export function modeloPoliticaPrivacidade({ cliente, canalEmail, encarregado }: 
   return `
 ## Resumo
 
-- O ${NOME_PRODUTO_LEGAL} é uma plataforma de controle tecnológico de obras rodoviárias. Só empresas clientes contratam. Só pessoas convidadas entram.
+- O ${NOME_PRODUTO} é uma plataforma de controle tecnológico de obras rodoviárias. Só empresas clientes contratam. Só pessoas convidadas entram.
 - **${c}** é a controladora de todos os dados tratados na plataforma: os da sua conta de acesso e os que a empresa lança (cargas, fotos, GPS, motoristas).
 - A ${nomeFrase} fornece a plataforma e é **operadora**: trata os dados só por instrução de ${c}.
 - Não vendemos dados. Não usamos publicidade, analytics nem cookies de terceiros.
@@ -195,7 +195,7 @@ export function notaPrivacidadeOperador(inst: InstalacaoConfigurada): string {
   return `
 ## Resumo
 
-- A **${o.nome}** (CNPJ ${o.cnpj}, ${o.cidade}) fornece a plataforma ${NOME_PRODUTO_LEGAL}.
+- A **${o.nome}** (CNPJ ${o.cnpj}, ${o.cidade}) fornece a plataforma ${NOME_PRODUTO}.
 - A ${v} é **operadora** dos dados pessoais tratados na plataforma, inclusive os da sua conta e do seu uso. Ela trata esses dados só por instrução da empresa que contratou a plataforma.
 - A **controladora** é a empresa contratante (o seu cliente). A política de privacidade que vale para você é a dela. O Encarregado e o canal para pedidos de titular também são dela.
 
