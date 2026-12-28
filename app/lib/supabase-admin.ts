@@ -1,6 +1,6 @@
 import "server-only";
 
-import postgres, { type Sql } from "postgres";
+import postgres, { type PostgresType, type Sql } from "postgres";
 import { QueryBuilder, rpcDireto, type DbResult } from "@/lib/db/sql-builder";
 import { criarStorage } from "@/lib/neon/storage";
 
@@ -21,12 +21,18 @@ import { criarStorage } from "@/lib/neon/storage";
 
 let sql: Sql | null = null;
 
+/**
+ * Coluna `date` (tipo 1082) como texto "AAAA-MM-DD", igual à API de dados. Sem isto o postgres.js devolve `Date`, e
+ * quem formata o texto quebra. Só a leitura muda: sem `serialize`, a gravação segue o padrão da biblioteca.
+ */
+const DATA_COMO_TEXTO = { to: 1082, from: [1082], parse: (v: string) => v } as PostgresType<string>;
+
 function conexao(): Sql {
   if (!sql) {
     const url = process.env.DATABASE_URL_ADMIN || process.env.NEON_DATABASE_URL;
     if (!url) throw new Error("[db-admin] DATABASE_URL_ADMIN/NEON_DATABASE_URL não configurada");
     // `prepare: false` — compatível com o pooler (PgBouncer em modo transação).
-    sql = postgres(url, { max: 5, prepare: false, idle_timeout: 20, onnotice: () => {} });
+    sql = postgres(url, { max: 5, prepare: false, idle_timeout: 20, onnotice: () => {}, types: { dataTexto: DATA_COMO_TEXTO } }) as unknown as Sql;
   }
   return sql;
 }

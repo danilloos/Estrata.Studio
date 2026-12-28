@@ -73,14 +73,13 @@ export async function marcaDoDestinatario(email: string): Promise<MarcaEmail | n
   try {
     const { data, error } = await createAdminClient()
       .from("app_user")
-      .select(`tenant_id, tenant:tenant_id(${COLUNAS})`)
+      .select("tenant_id")
       .in("email", [email, email.toLowerCase()])
       .limit(2);
     if (error) throw error;
-    const linhas = (data ?? []) as unknown as { tenant_id: string; tenant: LinhaCliente | LinhaCliente[] | null }[];
-    if (new Set(linhas.map((l) => l.tenant_id)).size !== 1) return null;
-    const { tenant } = linhas[0];
-    return await montar(Array.isArray(tenant) ? tenant[0] : tenant);
+    const clientes = new Set(((data ?? []) as { tenant_id: string }[]).map((l) => l.tenant_id));
+    if (clientes.size !== 1) return null;
+    return await marcaDoCliente([...clientes][0]);
   } catch (err) {
     logger.warn({ err }, "[notifications.marcaDoDestinatario]");
     return null;

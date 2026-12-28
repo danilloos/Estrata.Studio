@@ -12,7 +12,11 @@ vi.mock("@/lib/supabase-admin", () => ({
   createAdminClient: () => ({
     from: (tabela: "app_user" | "tenant") => {
       const consulta = {
-        select: () => consulta,
+        // Como o construtor de verdade (`lib/db/sql-builder`): só nome de coluna, sem tabela ligada.
+        select: (cols: string) => {
+          if (!cols.split(",").every((c) => /^[a-z_][a-z0-9_]*$/.test(c.trim()))) throw new Error(`identificador não suportado: ${cols}`);
+          return consulta;
+        },
         in: (...a: unknown[]) => (filtros.push([tabela, ...a]), consulta),
         eq: (...a: unknown[]) => (filtros.push([tabela, ...a]), consulta),
         limit: async () => ({ data: linhas.erro ? null : linhas[tabela], error: linhas.erro }),
@@ -45,7 +49,7 @@ const BASE = { preheader: "Resumo", titulo: "Título", paragrafos: ["Corpo."], m
 const CTA = { label: "Entrar", href: `${APP_URL}/login` };
 
 beforeEach(() => {
-  linhas.app_user = [{ tenant_id: "t1", tenant: CLIENTE }];
+  linhas.app_user = [{ tenant_id: "t1" }];
   linhas.tenant = [CLIENTE];
   linhas.erro = null;
   filtros.length = 0;
@@ -59,7 +63,10 @@ describe("marca do cliente nos e-mails (DECISÃO-410)", () => {
       cor: "#0A7D3C",
       logo: { url: `${APP_URL}${CLIENTE.logo_url}`, largura: 192, altura: 48 },
     });
-    expect(filtros[0]).toEqual(["app_user", "email", ["Ana@Exemplo.test", "ana@exemplo.test"]]);
+    expect(filtros).toEqual([
+      ["app_user", "email", ["Ana@Exemplo.test", "ana@exemplo.test"]],
+      ["tenant", "id", "t1"],
+    ]);
     expect(lerPublico).toHaveBeenCalledWith("tenant-logos", "t1/logo.png");
   });
 
@@ -93,7 +100,7 @@ describe("marca do cliente nos e-mails (DECISÃO-410)", () => {
   it("endereço sem conta, em dois clientes ou com o banco fora: marca do produto, sem derrubar o envio", async () => {
     linhas.app_user = [];
     expect(await marcaDoDestinatario("x@y.test")).toBeNull();
-    linhas.app_user = [{ tenant_id: "t1", tenant: CLIENTE }, { tenant_id: "t2", tenant: CLIENTE }];
+    linhas.app_user = [{ tenant_id: "t1" }, { tenant_id: "t2" }];
     expect(await marcaDoDestinatario("x@y.test")).toBeNull();
     linhas.erro = { message: "fora" };
     expect(await marcaDoDestinatario("x@y.test")).toBeNull();
