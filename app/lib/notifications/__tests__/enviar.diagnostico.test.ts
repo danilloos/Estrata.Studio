@@ -70,6 +70,50 @@ describe("Resend recusa com o JSON de erro do Resend", () => {
   });
 });
 
+describe("recusa em JSON que não é o do Resend (sem `name`)", () => {
+  it("JSON da borda: registra código e nome do erro, os campos, quem respondeu e o indício; nunca o texto", async () => {
+    recusa(
+      403,
+      JSON.stringify({ title: "Error 1010: Access denied", detail: `Bloqueado para ${PESSOA}`, error_code: 1010, error_name: "browser_signature_banned" }),
+      { "content-type": "application/json", server: "cloudflare", "cf-ray": "8abc123def-GRU" },
+    );
+    await sendSystemEmail(EMAIL);
+    expect(registroDaRecusa()).toMatchObject({
+      status: 403,
+      corpo: "json_sem_nome",
+      campos: "title,detail,error_code,error_name",
+      error_code: "1010",
+      error_name: "browser_signature_banned",
+      content_type: "application/json",
+      server: "cloudflare",
+      cf_ray: "8abc123def-GRU",
+      indicio: "bloqueio_de_borda",
+    });
+    expect(todosOsLogs()).not.toContain(PESSOA);
+    expect(todosOsLogs()).not.toContain("Access denied");
+  });
+
+  it("só `message` desconhecida: diz que veio sem nome, sem a mensagem", async () => {
+    recusa(403, JSON.stringify({ message: `Recusado para ${PESSOA}` }));
+    await sendSystemEmail(EMAIL);
+    const r = registroDaRecusa();
+    expect(r).toMatchObject({ corpo: "json_sem_nome", campos: "message" });
+    expect(r).not.toHaveProperty("indicio");
+    expect(todosOsLogs()).not.toContain(PESSOA);
+    expect(todosOsLogs()).not.toContain("Recusado");
+  });
+
+  it("campo ou valor fora do formato de identificador não entra no registro", async () => {
+    recusa(403, JSON.stringify({ [PESSOA]: 1, error_code: PESSOA, error_name: `erro de ${PESSOA}` }));
+    await sendSystemEmail(EMAIL);
+    const r = registroDaRecusa();
+    expect(r).toMatchObject({ corpo: "json_sem_nome", campos: "error_code,error_name" });
+    expect(r).not.toHaveProperty("error_code");
+    expect(r).not.toHaveProperty("error_name");
+    expect(todosOsLogs()).not.toContain(PESSOA);
+  });
+});
+
 describe("Resend recusa SEM ser o JSON do Resend", () => {
   it("bloqueio de borda (error code: 1010): registra corpo, content-type, server, cf-ray, cf-mitigated e o indício; nunca o corpo", async () => {
     recusa(403, `error code: 1010 para ${PESSOA}`, {
