@@ -282,6 +282,8 @@ export interface ObraRow {
   lado_pista_nova?: LadoPistaNova | null;
   /** Mig 0198 — contrato da obra (texto curto); nulo = não cadastrado. */
   contrato?: string | null;
+  /** Mig 0239 — tipo detalhado (texto curto); entra no nome automático no lugar do tipo. */
+  tipo_detalhe?: string | null;
   /** T-208 — só preenchido por `getObraById` (embed das faixas); o formulário decide o botão com isso. */
   tem_faixa?: boolean;
 }
@@ -326,8 +328,18 @@ const contratoObraSchema = z
   .nullable()
   .optional();
 
+/** Tipo detalhado da obra (mig 0239): mesma regra do contrato. */
+const tipoDetalheObraSchema = z
+  .string()
+  .trim()
+  .max(120, "Tipo detalhado com no máximo 120 caracteres")
+  .transform((v) => (v === "" ? null : v))
+  .nullable()
+  .optional();
+
 export const obraFormSchema = z
   .object({
+    tipo_detalhe: tipoDetalheObraSchema,
     nome: z.string().trim().min(2, "Nome obrigatório (mín. 2 caracteres)"),
     contrato: contratoObraSchema,
     codigo: z

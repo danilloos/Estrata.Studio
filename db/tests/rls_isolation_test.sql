@@ -32573,6 +32573,80 @@ begin
 exception when others then perform pg_temp.tp_res('C1501_nc_prazo_situacao_para_o_alarme', false, 'erro: ' || sqlerrm);
 end $$;
 
+-- C1502 a C1505 — 0239: tipo detalhado da obra (texto livre) no nome automático.
+-- C1502 — preencher troca o tipo no nome automático; limpar volta ao tipo do catálogo.
+do $$
+declare o uuid; antes text; com text; depois text;
+begin
+  perform pg_temp._t208_limpa();
+  perform pg_temp._t208_marco(10, 'Z05 Tucano - Araci', 'TH_20', 'Tucano');
+  o := pg_temp._t208_obra('T208-1502', 'x', true);
+  update public.obra set tipo_catalogo = 'intersecao' where id = o;
+  perform pg_temp._t208_faixa(o, 1::smallint, 'BR-T208/BA', 10, 10);
+  select nome into antes from public.obra where id = o;
+  update public.obra set tipo_detalhe = ' Trevo completo ' where id = o;
+  select nome into com from public.obra where id = o;
+  update public.obra set tipo_detalhe = null where id = o;
+  select nome into depois from public.obra where id = o;
+  perform pg_temp._t208_limpa();
+  perform pg_temp.tp_res('C1502_0239_tipo_detalhado_no_nome_automatico',
+    antes = 'Z05 · TH20 · Interseção · km 10,00' and com = 'Z05 · TH20 · Trevo completo · km 10,00' and depois = antes,
+    format('antes=%s | com detalhe=%s | limpo=%s', antes, com, depois));
+exception when others then perform pg_temp.tp_res('C1502_0239_tipo_detalhado_no_nome_automatico', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1503 — nome digitado por uma pessoa não muda.
+do $$
+declare o uuid; antes text; depois text;
+begin
+  perform pg_temp._t208_limpa();
+  perform pg_temp._t208_marco(10, 'Z05 Tucano - Araci', 'TH_20', 'Tucano');
+  o := pg_temp._t208_obra('T208-1503', 'Base Norte', false);
+  perform pg_temp._t208_faixa(o, 1::smallint, 'BR-T208/BA', 10, 10);
+  select nome into antes from public.obra where id = o;
+  update public.obra set tipo_detalhe = 'Base de atendimento' where id = o;
+  select nome into depois from public.obra where id = o;
+  perform pg_temp._t208_limpa();
+  perform pg_temp.tp_res('C1503_0239_nome_digitado_nao_muda', antes like '%Base Norte' and depois = antes, format('antes=%s depois=%s', antes, depois));
+exception when others then perform pg_temp.tp_res('C1503_0239_nome_digitado_nao_muda', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1504 — o banco recusa vazio e mais de 120 caracteres; a obra dividida herda o detalhe da origem.
+do $$
+declare neg int := 0; v text; a constant uuid := '00000000-0000-0000-0000-00000000a100'; herdado text;
+begin
+  foreach v in array array['', '   ', repeat('x', 121)] loop
+    begin update public.obra set tipo_detalhe = v where id = a; exception when check_violation then neg := neg + 1; end;
+  end loop;
+  update public.obra set tipo_detalhe = 'Trevo completo' where id = a;
+  insert into public.obra (tenant_id, projeto_id, nome, codigo, obra_origem_id)
+    select tenant_id, projeto_id, 'Parte', 'T208-1504', id from public.obra where id = a returning tipo_detalhe into herdado;
+  perform pg_temp._t208_limpa();
+  perform pg_temp.tp_res('C1504_0239_limite_e_heranca', neg = 3 and herdado = 'Trevo completo', format('recusas=%s herdado=%s', neg, herdado));
+exception when others then perform pg_temp.tp_res('C1504_0239_limite_e_heranca', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1505 — leitor e outro cliente não alteram; o administrador altera e a mudança entra na trilha.
+do $$
+declare a constant uuid := '00000000-0000-0000-0000-00000000a100'; leitor int; outro int; adm int; trilha int; antes text;
+  c constant text := '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000%s","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000%s"}}';
+begin
+  delete from public.auditoria where entidade_tipo = 'obra';
+  set local role authenticated;
+  perform set_config('request.jwt.claims', format(c, 'a0234', 'a1'), true);
+  update public.obra set tipo_detalhe = 'LEITOR' where id = a; get diagnostics leitor = row_count;
+  perform set_config('request.jwt.claims', format(c, 'b0200', 'b2'), true);
+  update public.obra set tipo_detalhe = 'OUTRO' where id = a; get diagnostics outro = row_count;
+  perform set_config('request.jwt.claims', format(c, 'a0100', 'a1'), true);
+  update public.obra set tipo_detalhe = 'Retorno em nível' where id = a; get diagnostics adm = row_count;
+  reset role;
+  select count(*), min(x.antes->>'tipo_detalhe') into trilha, antes from public.auditoria x
+    where x.entidade_tipo = 'obra' and x.entidade_id = a and x.depois->>'tipo_detalhe' = 'Retorno em nível';
+  perform pg_temp.tp_res('C1505_0239_quem_altera_e_trilha', leitor = 0 and outro = 0 and adm = 1 and trilha = 1 and antes = 'Trevo completo',
+    format('leitor=%s outro=%s admin=%s trilha=%s antes=%s', leitor, outro, adm, trilha, antes));
+exception when others then reset role; perform pg_temp.tp_res('C1505_0239_quem_altera_e_trilha', false, 'erro: ' || sqlerrm);
+end $$;
+
 -- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------

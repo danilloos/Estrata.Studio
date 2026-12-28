@@ -312,3 +312,32 @@ describe("T-208 recalcularNomesObrasAction", () => {
     expect(r).toEqual({ ok: true, renomeadas: 4 });
   });
 });
+
+describe("salvarObraAction — tipo detalhado da obra (0239)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getUserMock.mockResolvedValue({ data: { user: { id: USER_ID } } });
+    rpcMock.mockResolvedValue({ data: false, error: null });
+    projetoSelectMock.mockResolvedValue({ data: { id: PROJETO_ID } });
+    obraSelectMock.mockResolvedValue({ data: { id: OBRA_ID, nome: "Obra Y", nome_base: "Obra Y" } });
+    updateEqMock.mockResolvedValue({ error: null });
+    adminRpcMock.mockResolvedValue({ data: null, error: null });
+  });
+  const base = { nome: "Obra Y", codigo: "", projeto_id: PROJETO_ID, status: "ativo" };
+
+  it("grava aparado; vazio limpa; ausente não toca", async () => {
+    await salvarObraAction(OBRA_ID, { ...base, tipo_detalhe: " Trevo completo " });
+    expect(updateMock.mock.calls[0][0].tipo_detalhe).toBe("Trevo completo");
+    await salvarObraAction(OBRA_ID, { ...base, tipo_detalhe: "" });
+    expect(updateMock.mock.calls[1][0]).toHaveProperty("tipo_detalhe", null);
+    await salvarObraAction(OBRA_ID, base);
+    expect(updateMock.mock.calls[2][0]).not.toHaveProperty("tipo_detalhe");
+  });
+
+  it("longo demais é recusado e nada é gravado", async () => {
+    const r = await salvarObraAction(OBRA_ID, { ...base, tipo_detalhe: "x".repeat(121) });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.fieldErrors?.tipo_detalhe).toBeDefined();
+    expect(updateMock).not.toHaveBeenCalled();
+  });
+});

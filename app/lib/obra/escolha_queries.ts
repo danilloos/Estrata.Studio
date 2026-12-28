@@ -17,6 +17,7 @@ interface LinhaFaixaGeo {
 export interface LinhaObraGeo {
   id: string; status: unknown; geom: unknown;
   tipo_catalogo?: string | null;
+  tipo_detalhe?: string | null;
   th_principal?: string | null;
   lote_concessao_id?: string | null;
   trecho_homogeneo_id?: string | null;
@@ -62,7 +63,7 @@ export function montarObraEscolha(resumo: ObraSummary, linha: LinhaObraGeo | und
     id: resumo.id, nome: resumo.nome, codigo: resumo.codigo, role: resumo.role,
     situacao: linha ? normalizarSituacao(linha.status) : "ativo",
     projeto_id: resumo.projeto_id, projeto_nome: resumo.projeto_nome,
-    ponto: pontoDe(linha?.geom), faixas, tipo_rotulo: tipoRotuloDe(linha), tipo_chave: linha?.tipo_catalogo ?? null, th_principal: linha?.th_principal ?? null,
+    ponto: pontoDe(linha?.geom), faixas, tipo_rotulo: tipoRotuloDe(linha), tipo_detalhe: linha?.tipo_detalhe ?? null, tipo_chave: linha?.tipo_catalogo ?? null, th_principal: linha?.th_principal ?? null,
     lote_id: linha?.lote_concessao_id ?? null, th_id: linha?.trecho_homogeneo_id ?? null,
     principal_id: linha?.obra_principal_id ?? null,
     lado_pista_nova: ladoDe(linha?.lado_pista_nova),
@@ -71,8 +72,8 @@ export function montarObraEscolha(resumo: ObraSummary, linha: LinhaObraGeo | und
 }
 
 const COLUNAS_T281 = "lote_concessao_id, trecho_homogeneo_id, obra_principal_id, lado_pista_nova";
-/** T-282 (migration 0171): estado da localização do acesso. */
-const COLUNAS_T282 = "localizacao_estado";
+/** Colunas mais novas: estado da localização do acesso (0171) e tipo detalhado (0239). */
+const COLUNAS_T282 = "localizacao_estado, tipo_detalhe";
 const COLUNAS_OBRA =
   "id, status, geom, " + COLUNAS_T281 + ", " + COLUNAS_T282 + ", tipo_catalogo, th_principal, tipo_obra_cliente(nome), obra_faixa(id, ordem, rodovia, km_inicial, km_final, sentido, geom_linha)";
 
