@@ -19,8 +19,8 @@ describe("FE07 — estrutura da spec", () => {
     expect(FE07_COMPRESSAO_AXIAL.familia).toBe("concreto_portland");
   });
 
-  it("tem 12 fórmulas (7 por CP × 2 CPs − 2 compartilhadas)", () => {
-    expect(FE07_COMPRESSAO_AXIAL.formulas).toHaveLength(12);
+  it("tem 14 fórmulas (5 por CP e 4 do exemplar)", () => {
+    expect(FE07_COMPRESSAO_AXIAL.formulas).toHaveLength(14);
   });
 
   it("outputs de fórmula são únicos", () => {
@@ -125,6 +125,15 @@ describe("FE07 — calcular() tensão e adoção", () => {
   it("fck_atendido = 0 quando tensão adotada < fck de projeto", () => {
     const r = calcular(FE07_COMPRESSAO_AXIAL, { ...nominal, fck_projeto_mpa: 30 });
     expect(r.fck_atendido).toBe(0);
+  });
+
+  it("aos 7 dias compara com a curva, não com o fck de 28 dias (DECISÃO-461)", () => {
+    // fck 25 aos 7 dias: 25 × 0,607 = 15,2 MPa. O exemplar tem 18,7 MPa.
+    const r = calcular(FE07_COMPRESSAO_AXIAL, { ...nominal, fck_projeto_mpa: 25, idade_dias: 7 });
+    expect(r.fc_esperada_mpa).toBe(15.2);
+    expect(r.fck_atendido).toBe(1);
+    expect(calcular(FE07_COMPRESSAO_AXIAL, { ...nominal, fck_projeto_mpa: 25, idade_dias: 28 }).fck_atendido).toBe(0);
+    expect(calcular(FE07_COMPRESSAO_AXIAL, { ...nominal, fck_projeto_mpa: 40, idade_dias: 7 }).fck_atendido).toBe(0);
   });
 
   it("propaga null quando diâmetro do CP1 ausente (divisão por zero/NaN)", () => {

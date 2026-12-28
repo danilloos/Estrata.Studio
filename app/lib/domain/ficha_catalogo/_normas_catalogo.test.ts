@@ -41,6 +41,7 @@ const MENCAO_NORMA =
 const MARCADORES = [
   "indicador interno", // FE19/FE20/FE18: métrica interna, não normativa
   "estatística descritiva", // FE20: média/desvio, sem norma
+  "Eurocode 2:2023", // FE07: curva de resistência no tempo; norma estrangeira, com a edição no próprio texto
   "Método Merlin", // FE24: TRL 229, fora da política do cliente
 ];
 

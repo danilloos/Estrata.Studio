@@ -76,6 +76,7 @@ test("Ficha devolvida volta ao laboratório com o motivo; validada com resultado
       timeout: 45_000,
     })
     .toBe("0");
+  await expect(lab.getByTestId("curva-resistencia")).toContainText("abaixo do esperado");
   await mudarStatus(lab, ficha, "em_coleta");
   await mudarStatus(lab, ficha, "em_ensaio");
   await abrirFicha(lab, ficha);
