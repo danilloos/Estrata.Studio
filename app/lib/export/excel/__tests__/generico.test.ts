@@ -124,7 +124,7 @@ describe("T-233 follow-up — rótulos do catálogo e FE09/FE12 no Excel", () =>
     });
     const t = textoDe(await ler(await buildExcel("FE07", f)));
     expect(t).toContain("Resistência à compressão adotada (MPa)");
-    expect(t).toContain("Atende ao fck de projeto");
+    expect(t).toContain("Atende à resistência esperada na idade");
     expect(t).toContain("Carga de ruptura (kgf)");
     expect(t).not.toMatch(/fc tensao adotada mpa|carga kgf/);
   });

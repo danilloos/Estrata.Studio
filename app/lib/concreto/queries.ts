@@ -277,6 +277,28 @@ export async function valoresGravadosDasFichas(ids: readonly string[]): Promise<
   return r;
 }
 
+/** Resistência de cada ficha de compressão já calculada, para a curva no tempo. Erro de leitura: sem pontos. */
+export async function rompimentosDasFichas(ids: readonly string[]): Promise<{ idadeDias: number; mpa: number; cimento: unknown }[]> {
+  const unicos = [...new Set(ids)];
+  if (unicos.length === 0) return [];
+  const supabase = await createServerClient();
+  const { data, error } = await supabase
+    .from("ficha_en_saio")
+    .select("resultado_bruto, resultado_calc, atributos")
+    .in("id", unicos)
+    .eq("fe_code", "FE07");
+  if (error) {
+    logger.warn({ err: error }, "[concreto.rompimentosDasFichas]");
+    return [];
+  }
+  const linhas = (data ?? []) as unknown as Record<"resultado_bruto" | "resultado_calc" | "atributos", Record<string, unknown> | null>[];
+  return linhas.flatMap((f) => {
+    const idadeDias = numeroOuNulo(f.resultado_bruto?.idade_dias);
+    const mpa = numeroOuNulo(f.resultado_calc?.fc_tensao_adotada_mpa);
+    return idadeDias === null || mpa === null ? [] : [{ idadeDias, mpa, cimento: f.atributos?.classe_cimento }];
+  });
+}
+
 /**
  * Avisos de divergência dos cilindros ligados a uma ficha, por id do cilindro: só os campos que uma correção do cadastro
  * mudou e que hoje diferem do que a ficha guardou. Qualquer erro de leitura: sem avisos (nunca aviso inventado).

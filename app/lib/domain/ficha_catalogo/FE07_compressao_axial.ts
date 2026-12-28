@@ -26,6 +26,7 @@
  * correção é sempre 1 (sem correção h/d).
  */
 
+import { CLASSES_CIMENTO, EXPR_COEFICIENTE_S, EXPR_ESPERADA, ROTULO_CIMENTO } from "@/lib/domain/concreto/curva_resistencia";
 import type { FichaSpec } from "./_types";
 import { comFaixas } from "./_faixas_campos";
 
@@ -121,6 +122,14 @@ export const FE07_COMPRESSAO_AXIAL: FichaSpec = comFaixas({
       label: "Marca / tipo-classe do cimento",
       tipo: "text",
       required: false,
+    },
+    {
+      name: "classe_cimento",
+      label: "Endurecimento do cimento",
+      tipo: "select",
+      required: false,
+      options: CLASSES_CIMENTO.map((value) => ({ value, label: ROTULO_CIMENTO[value] })),
+      tooltip: "Muda a resistência esperada antes de 28 dias. Em branco, vale o cimento normal.",
     },
     {
       name: "descricao_material_estabilizado",
@@ -392,16 +401,46 @@ export const FE07_COMPRESSAO_AXIAL: FichaSpec = comFaixas({
         "Exemplar = maior dos 2 CP (ABNT NBR 12655:2022, 6.2.2).",
     },
     {
+      id: "fc_coeficiente_s",
+      output: "fc_coeficiente_s",
+      label: "Coeficiente da curva de resistência",
+      formula_expr: EXPR_COEFICIENTE_S,
+      vars: [
+        { campo: "classe_cimento", descricao: "Endurecimento do cimento (em branco: normal)" },
+        { campo: "fck_projeto_mpa", descricao: "fck de projeto (MPa)" },
+      ],
+      norma: "Eurocode 2:2023 e fib Model Code 2020 (conferir íntegra)",
+      nota: "Muda com o fck e com o cimento. Valores lidos em Boni e Helene (IBRACON 2024).",
+    },
+    {
+      id: "fc_esperada_mpa",
+      output: "fc_esperada_mpa",
+      label: "Resistência esperada na idade (MPa)",
+      formula_tex: "f_c(t) = f_{ck} \\cdot e^{s\\left(1-\\sqrt{28/t}\\right)}",
+      formula_expr: EXPR_ESPERADA,
+      vars: [
+        { campo: "fck_projeto_mpa", descricao: "fck de projeto (MPa)" },
+        { campo: "idade_dias", descricao: "Idade do concreto (dias)" },
+        { campo: "fc_coeficiente_s", descricao: "Coeficiente da curva" },
+        { campo: "material", descricao: "Tipo de material (concreto/estabilizado)" },
+      ],
+      norma: "Eurocode 2:2023 e fib Model Code 2020 (conferir íntegra)",
+      nota:
+        "De 28 dias em diante vale o fck inteiro. Antes de 28 dias é alerta: a aceitação do lote continua aos 28 dias. " +
+        "Material estabilizado: vale a resistência de projeto em qualquer idade.",
+    },
+    {
       id: "fck_atendido",
       output: "fck_atendido",
-      label: "Atende ao fck de projeto",
-      formula_expr: "round(fc_tensao_adotada_mpa * 10) / 10 >= fck_projeto_mpa ? 1 : 0",
+      label: "Atende à resistência esperada na idade",
+      formula_expr: "round(fc_tensao_adotada_mpa * 10) / 10 >= fc_esperada_mpa ? 1 : 0",
       vars: [
         { campo: "fc_tensao_adotada_mpa", descricao: "Tensão adotada do exemplar (MPa)" },
-        { campo: "fck_projeto_mpa", descricao: "fck de projeto (MPa)" },
+        { campo: "fc_esperada_mpa", descricao: "Resistência esperada na idade (MPa)" },
       ],
       norma: "ABNT NBR 12655:2022",
       nota:
+        "Aos 28 dias compara com o fck de projeto; antes, com a curva de resistência no tempo. " +
         "Flag do EXEMPLAR. Equivale ao fck,est da amostragem total (cada " +
         "betonada é um lote). Em amostragem parcial o fck,est do lote " +
         "(n ≥ 6 exemplares, política do cliente, concreto 06) fica fora desta FE. " +
@@ -413,6 +452,7 @@ export const FE07_COMPRESSAO_AXIAL: FichaSpec = comFaixas({
   ],
   outputs_principais: [
     "fc_tensao_adotada_mpa",
+    "fc_esperada_mpa",
     "fck_atendido",
   ],
 });
