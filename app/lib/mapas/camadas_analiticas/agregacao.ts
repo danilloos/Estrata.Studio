@@ -9,6 +9,7 @@
 
 import { formatDecimal } from "@/lib/domain/format";
 import type {
+  CamadaNcId,
   FiltroTemporal,
   PontoAplicacao,
   PontoBolha,
@@ -96,9 +97,16 @@ interface AcumuladorPonto {
  * restritiva do app: criador/admin/gestor/atribuído) — consistente com o
  * resto do app.
  */
+const NC_TEXTO: Record<CamadaNcId, [um: string, varios: string]> = {
+  ncs_tratamento: ["NC em tratamento", "NCs em tratamento"],
+  ncs_encerradas: ["NC encerrada", "NCs encerradas"],
+  ncs_canceladas: ["NC cancelada", "NCs canceladas"],
+};
+
 export function agregarNcsPorObra(
   pontos: readonly PontoNc[],
-  filtro: FiltroTemporal
+  filtro: FiltroTemporal,
+  camada: CamadaNcId
 ): PontoBolha[] {
   const porObra = new Map<string, AcumuladorPonto>();
   for (const p of pontos) {
@@ -119,7 +127,7 @@ export function agregarNcsPorObra(
   return Array.from(porObra.entries()).map(([obraId, agg]) => ({
     id: obraId,
     label: agg.label,
-    detalhe: plural(agg.total, "NC", "NCs"),
+    detalhe: plural(agg.total, ...NC_TEXTO[camada]),
     latitude: agg.latitude,
     longitude: agg.longitude,
     valor: agg.total,

@@ -170,7 +170,9 @@ describe("MapaCamadas", () => {
 
 const ANALITICAS_VAZIAS: CamadasAnaliticasData = {
   producao_usinas: [],
-  ncs_obra: [],
+  ncs_tratamento: [],
+  ncs_encerradas: [],
+  ncs_canceladas: [],
   rap_patios: [],
   aplicacao_massa: [],
   nfe_usinas: [],
@@ -198,7 +200,7 @@ const LOTE_2: PontoProducaoUsina = {
 };
 
 describe("MapaCamadas — camadas analíticas (T-155..T-157)", () => {
-  it("defaults: produção de usinas ON (status quo), 6 novas OFF com contagem zero", () => {
+  it("defaults: produção de usinas ON (status quo), as outras OFF com contagem zero", () => {
     vi.stubEnv("NEXT_PUBLIC_MAPTILER_KEY", "test");
 
     render(<MapaCamadas camadas={CAMADAS_VAZIAS} />);

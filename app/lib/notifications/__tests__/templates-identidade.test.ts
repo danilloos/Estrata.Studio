@@ -24,6 +24,7 @@ import {
   notificarResponsavelNc,
   notificarRespostaContestacaoNc,
   notificarRestauracaoConta,
+  notificarResumoSemanalNc,
   notificarSenhaAlterada,
 } from "../templates";
 
@@ -349,6 +350,23 @@ const CASOS: Caso[] = [
     href: `${APP_URL}/nc?nc=t-9`,
     prazo: null,
   },
+  {
+    nome: "nc-resumo-semanal",
+    chamar: () =>
+      notificarResumoSemanalNc({
+        email: "ana@exemplo.test",
+        nome: "Ana Souza",
+        semana: "2026-12-28",
+        itens: [
+          { grupo: "cancelada", id: "t-1", numero: "NC-2026-0001", titulo: "Ficha reprovada", obra: "Obra Norte", detalhe: "Digitada duas vezes" },
+          { grupo: "voltou", id: "t-2", numero: "NC-2026-0009", titulo: "Trinca na placa", obra: "Obra Norte", detalhe: "NC-2026-0004" },
+          { grupo: "vencida", id: "t-3", numero: "NC-2026-0005", titulo: "Espessura menor", obra: "Obra Sul", detalhe: "2026-12-20" },
+        ],
+      }),
+    botao: "Abrir não conformidades",
+    href: `${APP_URL}/nc?obra=todas&canceladas=1`,
+    prazo: null,
+  },
   // No fim: outros testes deste arquivo acham o caso por posição.
   {
     nome: "link-senha-gerado",
@@ -401,7 +419,7 @@ describe.each(CASOS)("e-mail $nome", (caso) => {
       return;
     }
     expect(html).toContain(`>${caso.botao}</a>`);
-    expect(html).toContain(`href="${caso.href}"`);
+    expect(html).toContain(`href="${caso.href?.replaceAll("&", "&amp;")}"`);
     expect(text).toContain(`${caso.botao}: ${caso.href}`);
     if (caso.prazo) {
       expect(html).toContain(`O link vale por ${caso.prazo} e só funciona uma vez.`);
@@ -476,6 +494,31 @@ describe("conteúdo que cada e-mail precisa ter", () => {
   it("recálculo: contagens no singular e plural como antes", async () => {
     const { text } = await ultimo(CASOS.find((c) => c.nome === "recalculo-concluido")!.chamar);
     expect(text).toContain("5 fichas recalculadas, 2 com falha.");
+  });
+
+  it("resumo semanal: conta por grupo, diz o período e o detalhe de cada NC", async () => {
+    const { text, subject } = await ultimo(CASOS.find((c) => c.nome === "nc-resumo-semanal")!.chamar);
+    expect(subject).toBe("Resumo de não conformidades, 21/12 a 27/12/2026");
+    expect(text).toContain("1 cancelada, 1 que voltou e 1 vencida.");
+    expect(text).toContain("NC-2026-0001: Cancelada. Ficha reprovada (Obra Norte). Motivo: Digitada duas vezes");
+    expect(text).toContain("NC-2026-0009: Voltou. Trinca na placa (Obra Norte). Continua a NC-2026-0004");
+    expect(text).toContain("NC-2026-0005: Vencida. Espessura menor (Obra Sul). Prazo: 20/12/2026");
+  });
+
+  it("resumo semanal: lista longa é cortada em 20 e diz quantas faltam", async () => {
+    const { text } = await ultimo(() =>
+      notificarResumoSemanalNc({
+        email: "a@b.test",
+        nome: "Ana",
+        semana: "2026-12-28",
+        itens: Array.from({ length: 23 }, (_, i) => ({
+          grupo: "vencida" as const, id: `t-${i}`, numero: `NC-2026-${String(i + 1).padStart(4, "0")}`, titulo: "T", obra: "O", detalhe: "2026-12-20",
+        })),
+      })
+    );
+    expect(text.match(/^NC-2026-/gm)).toHaveLength(20);
+    expect(text).toContain("Mais 3 não conformidades estão no quadro.");
+    expect(text).toContain("23 vencidas.");
   });
 
   it("nome com marcação não vira HTML em nenhum e-mail que o usa", async () => {

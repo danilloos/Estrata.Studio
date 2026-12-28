@@ -31,6 +31,7 @@ import { CONVITE_TTL_HORAS, RECUPERACAO_TTL_HORAS } from "@/lib/neon/usuarios";
  *   | resposta da contestação | `notificarRespostaContestacaoNc`| `lib/tarefa/nc/queries.ts`                  |
  *   | responsável da NC       | `notificarResponsavelNc`     | `lib/tarefa/nc/queries.ts`                     |
  *   | prazo da NC vencido     | `notificarPrazoNc`           | `lib/tarefa/nc/aviso_prazo.ts` (rotina)        |
+ *   | resumo semanal de NC    | `notificarResumoSemanalNc`   | `lib/tarefa/nc/resumo_semanal.ts` (rotina)     |
  *   | nome/CNPJ da empresa    | `notificarCadastroEmpresaAlterado` | `lib/admin/tenant/gravar.ts`           |
  *   | fim do recálculo        | `notificarRecalculoConcluido`| `lib/ficha/recalculo_job.ts`                   |
  *   | pendência de conferência| (em `lib/carga/avisos.ts`)   | saída de carga offline                         |
@@ -478,6 +479,81 @@ export async function notificarPrazoNc(input: {
       motivo: input.responsavel
         ? "Você recebeu este aviso porque é o responsável por esta não conformidade."
         : "Você recebeu este aviso porque acompanha as não conformidades desta obra como gestor ou administrador.",
+    }),
+  });
+}
+
+/** Uma NC no resumo semanal. `detalhe`: motivo (cancelada), número da NC anterior (voltou) ou prazo ISO (vencida). */
+export type ItemResumoNc = {
+  grupo: "cancelada" | "voltou" | "vencida";
+  id: string;
+  numero: string | null;
+  titulo: string;
+  obra: string;
+  detalhe: string | null;
+};
+
+const MAX_ITENS_RESUMO = 20;
+const MAX_MOTIVO_RESUMO = 140;
+const SITUACAO_RESUMO = {
+  cancelada: { nome: "Cancelada", um: "cancelada", varios: "canceladas" },
+  voltou: { nome: "Voltou", um: "que voltou", varios: "que voltaram" },
+  vencida: { nome: "Vencida", um: "vencida", varios: "vencidas" },
+} as const;
+
+function detalheResumo({ grupo, detalhe }: ItemResumoNc): string {
+  if (!detalhe) return "";
+  if (grupo === "voltou") return ` Continua a ${detalhe}`;
+  if (grupo === "vencida") return ` Prazo: ${formatDate(detalhe) ?? detalhe}`;
+  return ` Motivo: ${detalhe.length > MAX_MOTIVO_RESUMO ? `${detalhe.slice(0, MAX_MOTIVO_RESUMO).trimEnd()}…` : detalhe}`;
+}
+
+/** Resumo semanal para quem só acompanha a obra (0243). `true` só se o provedor aceitou: a rotina confirma por isso. */
+export async function notificarResumoSemanalNc(input: {
+  email: string;
+  nome: string;
+  /** ISO da segunda-feira do envio; o resumo cobre os sete dias anteriores. */
+  semana: string;
+  itens: ItemResumoNc[];
+}): Promise<boolean> {
+  const dia = (deslocamento: number) => {
+    const d = new Date(`${input.semana}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + deslocamento);
+    return formatDate(d.toISOString().slice(0, 10)) ?? "";
+  };
+  const periodo = `${dia(-7).slice(0, 5)} a ${dia(-1)}`;
+  const contagem = new Intl.ListFormat("pt-BR").format(
+    (["cancelada", "voltou", "vencida"] as const).flatMap((g) => {
+      const n = input.itens.filter((i) => i.grupo === g).length;
+      return n === 0 ? [] : [`${n} ${n === 1 ? SITUACAO_RESUMO[g].um : SITUACAO_RESUMO[g].varios}`];
+    })
+  );
+  const resto = input.itens.length - MAX_ITENS_RESUMO;
+  return sendSystemEmail({
+    to: input.email,
+    subject: assuntoEmail(`Resumo de não conformidades, ${periodo}`),
+    ...renderEmailShell({
+      marca: await marcaDoDestinatario(input.email),
+      preheader: `${contagem}.`,
+      titulo: "Resumo semanal de não conformidades",
+      nome: input.nome,
+      paragrafos: [
+        `Período: ${periodo}.`,
+        `${contagem}.`,
+        "Vencida é a não conformidade aberta com o prazo no passado, de qualquer semana.",
+      ],
+      dados: input.itens.slice(0, MAX_ITENS_RESUMO).map((i) => ({
+        rotulo: i.numero ?? "Sem número",
+        valor: `${SITUACAO_RESUMO[i.grupo].nome}. ${i.titulo} (${i.obra}).${detalheResumo(i)}`,
+      })),
+      cta: { label: "Abrir não conformidades", href: `${APP_URL}/nc?obra=todas&canceladas=1` },
+      depois: [
+        ...(resto > 0
+          ? [resto === 1 ? "Mais 1 não conformidade está no quadro." : `Mais ${resto} não conformidades estão no quadro.`]
+          : []),
+        "Se você não concorda com uma não conformidade, abra o painel dela e conteste por escrito.",
+      ],
+      motivo: "Você recebeu este resumo porque acompanha as não conformidades destas obras.",
     }),
   });
 }

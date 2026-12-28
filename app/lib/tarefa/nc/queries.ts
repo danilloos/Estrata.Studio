@@ -467,16 +467,17 @@ export async function listNcs(args: {
   return completarNcs(supabase, cards);
 }
 
-/** Quantas NC canceladas o usuário enxerga (para o contador sempre visível do quadro). */
-export async function contarNcsCanceladas(args: { obraId: string | null }): Promise<number> {
+/** Quantas NC canceladas o usuário enxerga (contador sempre visível do quadro); com `desde`, só as canceladas a partir dele. */
+export async function contarNcsCanceladas(args: { obraId: string | null; desde?: string }): Promise<number> {
   const supabase = await createServerClient();
   let q = supabase
     .from("tarefa")
-    .select("id", { count: "exact", head: true })
+    .select(args.desde ? "id, nc:tarefa_nc!tarefa_nc_tarefa_id_fkey!inner(tarefa_id)" : "id", { count: "exact", head: true })
     .eq("origem_tipo", "nc")
     .eq("etapa_nc", "cancelada")
     .is("excluido_em", null);
   if (args.obraId) q = q.eq("obra_id", args.obraId);
+  if (args.desde) q = q.gte("nc.cancelado_em", args.desde);
   const { count, error } = await q;
   if (error) {
     logger.warn({ err: error }, "[nc.contarNcsCanceladas]");

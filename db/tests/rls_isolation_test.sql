@@ -32912,6 +32912,145 @@ begin
 end $$;
 
 -- ----------------------------------------------------------------------------
+-- 0243 — resumo semanal de NC e indicadores (C1519 a C1523). Concessão e obra próprias (a2430). Tudo nasce em `now()`; o envio é
+-- simulado na segunda-feira seguinte, então "agora" cai na semana anterior.
+-- Pessoas: 2431 e 2432 leitores, 2433 gestor, 2434 leitor com conta cancelada, 2435 leitor de endereço .invalid.
+-- ----------------------------------------------------------------------------
+reset role;
+select set_config('request.jwt.claims', '', true);
+insert into public.projeto (id, tenant_id, nome, codigo) values ('00000000-0000-0000-0000-000000a24300', '00000000-0000-0000-0000-0000000000a1', 'Projeto NC243', 'P243');
+insert into public.obra (id, tenant_id, projeto_id, nome, codigo, status)
+values ('00000000-0000-0000-0000-000000a24301', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000a24300', 'Obra NC243', 'O243', 'ativo');
+insert into public.app_user (id, tenant_id, nome, email, cancelada_em) values
+  ('00000000-0000-0000-0000-0000000a2431', '00000000-0000-0000-0000-0000000000a1', 'Leitor Um', 'l1@exemplo.test', null),
+  ('00000000-0000-0000-0000-0000000a2432', '00000000-0000-0000-0000-0000000000a1', 'Leitor Dois', 'l2@exemplo.test', null),
+  ('00000000-0000-0000-0000-0000000a2433', '00000000-0000-0000-0000-0000000000a1', 'Gestor 243', 'l3@exemplo.test', null),
+  ('00000000-0000-0000-0000-0000000a2434', '00000000-0000-0000-0000-0000000000a1', 'Leitor Cancelado', 'l4@exemplo.test', now()),
+  ('00000000-0000-0000-0000-0000000a2435', '00000000-0000-0000-0000-0000000000a1', 'Leitor Teste', 'l5@exemplo.invalid', null);
+insert into public.projeto_membership (user_id, projeto_id, role) values
+  ('00000000-0000-0000-0000-0000000a2431', '00000000-0000-0000-0000-000000a24300', 'leitor'),
+  ('00000000-0000-0000-0000-0000000a2432', '00000000-0000-0000-0000-000000a24300', 'leitor'),
+  ('00000000-0000-0000-0000-0000000a2433', '00000000-0000-0000-0000-000000a24300', 'gestor'),
+  ('00000000-0000-0000-0000-0000000a2434', '00000000-0000-0000-0000-000000a24300', 'leitor'),
+  ('00000000-0000-0000-0000-0000000a2435', '00000000-0000-0000-0000-000000a24300', 'leitor');
+select pg_temp.nc230_entra();
+-- A segunda-feira seguinte, às `p_hora` de São Paulo, mais `p_dias`.
+create function pg_temp.nc243_seg(p_hora text, p_dias int default 0) returns timestamptz language sql stable as $f$
+  select ((date_trunc('week', now() at time zone 'America/Sao_Paulo')::date + 7 + p_dias)::text || ' ' || p_hora)::timestamp at time zone 'America/Sao_Paulo' $f$;
+-- Quem recebe na volta de `p_quando`, só desta concessão: "fim do id=grupo:NC,grupo:NC".
+create function pg_temp.nc243_volta(p_quando timestamptz) returns text language sql as $f$
+  select coalesce(string_agg(right(r.user_id::text, 4) || '=' || (select string_agg((i->>'grupo') || ':' || right(i->>'id', 2), ',' order by n) from jsonb_array_elements(r.itens) with ordinality x(i, n)), ' ' order by r.user_id), '')
+    from public.nc_resumos_semanais_reservar(p_quando) r where right(r.user_id::text, 5) like 'a243_' $f$;
+create function pg_temp.nc243_cancelar(p_nc text, p_categoria text) returns text language sql as $f$
+  select pg_temp.nc230_le('00000000-0000-0000-0000-0000000a2304', format('select public.nc_cancelamento_decidir(%L, true)',
+    pg_temp.nc230_le('00000000-0000-0000-0000-0000000a0100', format('select public.nc_cancelamento_pedir(%L, %L, ''Motivo 243.'', ''Prova 243.'')::text', p_nc, p_categoria)))) $f$;
+
+-- C1519 — sem nada a contar ninguém recebe; depois, só o leitor ativo com endereço real; canceladas e voltas da semana e vencidas de hoje.
+do $$
+declare
+  o constant text := '00000000-0000-0000-0000-000000a24301'; t constant text := '00000000-0000-0000-0000-0000000000a1'; a constant text := '00000000-0000-0000-0000-0000000a0100';
+  vazio text; antes text; as7 text; c text; detalhes text;
+begin
+  perform pg_temp.nc229_nova('00000000-0000-0000-0000-000a24300101', o, t, 'origem-243-1', a);
+  update public.tarefa set data_fim_planejada = pg_temp.nc243_seg('12:00', 30)::date where id = '00000000-0000-0000-0000-000a24300101';
+  vazio := pg_temp.nc243_volta(pg_temp.nc243_seg('07:00'));
+  c := pg_temp.nc243_cancelar('00000000-0000-0000-0000-000a24300101', 'erro_digitacao');
+  perform pg_temp.nc229_nova('00000000-0000-0000-0000-000a24300102', o, t, 'origem-243-2', a);
+  perform pg_temp.nc229_encerrar('00000000-0000-0000-0000-000a24300102');
+  perform pg_temp.nc229_nova('00000000-0000-0000-0000-000a24300103', o, t, 'origem-243-2', a);
+  update public.tarefa set data_fim_planejada = pg_temp.nc243_seg('12:00')::date where id = '00000000-0000-0000-0000-000a24300103';
+  perform pg_temp.nc229_nova('00000000-0000-0000-0000-000a24300104', o, t, 'origem-243-4', a);
+  update public.tarefa set data_fim_planejada = pg_temp.nc243_seg('12:00', -1)::date where id = '00000000-0000-0000-0000-000a24300104';
+  antes := pg_temp.nc243_volta(pg_temp.nc243_seg('06:59'));
+  select string_agg((i->>'grupo') || '=' || (i->>'detalhe'), ' | ') into detalhes
+    from (select itens from public.nc_resumos_semanais_reservar(pg_temp.nc243_seg('07:00')) where user_id = '00000000-0000-0000-0000-0000000a2432') r, jsonb_array_elements(r.itens) i;
+  delete from public.nc_resumo_semanal;
+  as7 := pg_temp.nc243_volta(pg_temp.nc243_seg('07:00'));
+  perform pg_temp.tp_res('C1519_0243_resumo_quem_recebe_e_o_que',
+    vazio = '' and c = 'aceito' and antes = '' and as7 = '2431=cancelada:01,voltou:03,vencida:04 2432=cancelada:01,voltou:03,vencida:04'
+      and detalhes like 'cancelada=Erro de digitação: Motivo 243.%| voltou=NC-% | vencida=' || pg_temp.nc243_seg('12:00', -1)::date,
+    format('vazio=[%s] cancelou=%s antes=[%s] as7=[%s] detalhes=[%s]', vazio, c, antes, as7, detalhes));
+exception when others then perform pg_temp.tp_res('C1519_0243_resumo_quem_recebe_e_o_que', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1520 — uma vez por semana: sem confirmação volta depois de 50 minutos; confirmado, nunca mais; rotina parada ainda envia até quarta.
+do $$
+declare s date := pg_temp.nc243_seg('00:00')::date; logo text; hora text; fim text; quarta text; quinta text; outra text;
+begin
+  delete from public.nc_resumo_semanal;
+  perform pg_temp.nc243_volta(pg_temp.nc243_seg('07:00'));
+  logo := pg_temp.nc243_volta(pg_temp.nc243_seg('07:05'));
+  perform public.nc_resumo_semanal_confirmar('00000000-0000-0000-0000-0000000a2431', (pg_temp.nc243_seg('12:00') at time zone 'America/Sao_Paulo')::date);
+  hora := left(pg_temp.nc243_volta(pg_temp.nc243_seg('08:00')), 4);
+  perform public.nc_resumo_semanal_confirmar('00000000-0000-0000-0000-0000000a2432', (pg_temp.nc243_seg('12:00') at time zone 'America/Sao_Paulo')::date);
+  fim := pg_temp.nc243_volta(pg_temp.nc243_seg('10:00'));
+  delete from public.nc_resumo_semanal;
+  quinta := pg_temp.nc243_volta(pg_temp.nc243_seg('07:00', 3));
+  quarta := left(pg_temp.nc243_volta(pg_temp.nc243_seg('07:00', 2)), 4);
+  outra := pg_temp.nc243_volta(pg_temp.nc243_seg('07:00', 7));
+  perform pg_temp.tp_res('C1520_0243_resumo_uma_vez_por_semana',
+    logo = '' and hora = '2432' and fim = '' and quinta = '' and quarta = '2431' and outra like '2431=vencida:%' and outra not like '%cancelada%',
+    format('logo=[%s] hora=[%s] fim=[%s] quinta=[%s] quarta=[%s] semana_seguinte=[%s]', logo, hora, fim, quinta, quarta, outra));
+exception when others then perform pg_temp.tp_res('C1520_0243_resumo_uma_vez_por_semana', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1521 — nenhum papel do aplicativo lê a tabela nem executa a rotina.
+do $$
+declare v text;
+begin
+  select string_agg(a || '=' || pg_temp.nc230_le(u, s), ' ' order by a) into v
+    from (values ('adm_le', '00000000-0000-0000-0000-0000000a0100', 'select count(*)::text from public.nc_resumo_semanal'),
+                 ('adm_reserva', '00000000-0000-0000-0000-0000000a0100', 'select count(*)::text from public.nc_resumos_semanais_reservar()'),
+                 ('leitor_conclui', '00000000-0000-0000-0000-0000000a2431', 'select public.nc_resumo_semanal_concluir(0, 0)::text'),
+                 ('leitor_confirma', '00000000-0000-0000-0000-0000000a2431', 'select public.nc_resumo_semanal_confirmar(''00000000-0000-0000-0000-0000000a2431'', current_date)::text')) x(a, u, s);
+  perform pg_temp.tp_res('C1521_0243_resumo_so_o_dono_do_banco',
+    v = 'adm_le=ERRO:42501 adm_reserva=ERRO:42501 leitor_conclui=ERRO:42501 leitor_confirma=ERRO:42501', v);
+end $$;
+
+-- C1522 — alarme: sem volta completa nas últimas 3 h é parada; resumo sem sair há mais de 3 h é falha; confirmado volta a ok.
+do $$
+declare nunca text; ok text; falha text; saiu text;
+begin
+  delete from public.nc_resumo_semanal;
+  delete from public.limpeza_controle where nome = 'nc_resumo_semanal';
+  nunca := public.rotinas_situacao()->>'resumo_semanal_nc';
+  perform public.nc_resumo_semanal_concluir(0, 0);
+  ok := public.rotinas_situacao()->>'resumo_semanal_nc';
+  insert into public.nc_resumo_semanal (user_id, semana, criado_em) values ('00000000-0000-0000-0000-0000000a2431', current_date, now() - interval '4 hours');
+  falha := public.rotinas_situacao()->>'resumo_semanal_nc';
+  perform public.nc_resumo_semanal_confirmar('00000000-0000-0000-0000-0000000a2431', current_date);
+  saiu := public.rotinas_situacao()->>'resumo_semanal_nc';
+  perform pg_temp.tp_res('C1522_0243_resumo_alarme', nunca = 'parada' and ok = 'ok' and falha = 'com_falha' and saiu = 'ok',
+    format('nunca=%s rodou=%s pendente=%s confirmado=%s', nunca, ok, falha, saiu));
+end $$;
+
+-- C1523 — indicadores da obra: o leitor e o gestor leem os mesmos números; quem não vê a obra lê tudo zero; mês sem movimento zera só o do mês.
+do $$
+declare
+  leitor jsonb; gestor text; fora jsonb; lab jsonb; vazio jsonb; ped text;
+  mes constant date := date_trunc('month', now() at time zone 'America/Sao_Paulo')::date;
+  q text := format('select public.nc_indicadores(''00000000-0000-0000-0000-000000a24301'', %L)::text', mes);
+begin
+  -- Contestação respondida no prazo e outra esperando.
+  ped := pg_temp.nc242_pedir('00000000-0000-0000-0000-0000000a2431', '00000000-0000-0000-0000-000a24300104', 'Não concordo.');
+  perform pg_temp.nc242_responder('00000000-0000-0000-0000-0000000a0100', ped, false, 'Conferido.');
+  perform pg_temp.nc242_pedir('00000000-0000-0000-0000-0000000a2432', '00000000-0000-0000-0000-000a24300104', 'Também não.');
+  leitor := pg_temp.nc230_le('00000000-0000-0000-0000-0000000a2431', q)::jsonb;
+  gestor := pg_temp.nc230_le('00000000-0000-0000-0000-0000000a2433', q);
+  fora := pg_temp.nc230_le('00000000-0000-0000-0000-0000000b0200', q)::jsonb;
+  lab := pg_temp.nc230_le('00000000-0000-0000-0000-0000000a2306', q)::jsonb;
+  vazio := pg_temp.nc230_le('00000000-0000-0000-0000-0000000a2431', replace(q, mes::text, (mes - interval '1 month')::date::text))::jsonb;
+  perform pg_temp.tp_res('C1523_0243_indicadores',
+    leitor = '{"abertas_mes":4,"canceladas_mes":1,"categorias":{"erro_digitacao":1},"dias_ate_cancelar":0.0,"encerradas":1,"encerradas_voltaram":1,"canceladas":1,"canceladas_voltaram":0,"contestacoes":1,"contestacoes_no_prazo":1,"contestacoes_esperando":1}'::jsonb
+      and gestor::jsonb = leitor
+      and fora->>'abertas_mes' = '0' and fora->>'canceladas' = '0' and fora->>'contestacoes_esperando' = '0'
+      and lab->>'abertas_mes' = '0' and lab->>'contestacoes' = '0'
+      and vazio->>'abertas_mes' = '0' and vazio->>'canceladas_mes' = '0' and vazio->'dias_ate_cancelar' = 'null'::jsonb and vazio->>'encerradas_voltaram' = '1',
+    format('leitor=%s gestor=%s fora=%s lab=%s mes_vazio=%s', leitor, gestor, fora, lab, vazio));
+exception when others then perform pg_temp.tp_res('C1523_0243_indicadores', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------
 \echo 'Resultados do teste de isolamento RLS:'

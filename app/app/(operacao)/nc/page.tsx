@@ -10,6 +10,7 @@ import {
   listPedidosCancelamentoNc,
   listRepeticoesNc,
 } from "@/lib/tarefa/nc/queries";
+import { OFFSET_BRASILIA, inicioDoMesLocal } from "@/lib/domain/format";
 import { isAgrupamentoNc } from "@/lib/tarefa/nc/quadro";
 import { listMembrosObra } from "@/lib/tarefa/queries";
 import { NcBoard } from "./NcBoard";
@@ -56,9 +57,10 @@ export default async function NcPage(props: {
 
   const [user, { obraId }] = await Promise.all([requireUser(), getActiveObraContext()]);
   const escopo = todasObras ? null : obraId;
-  const [ncs, totalCanceladas] = await Promise.all([
+  const [ncs, totalCanceladas, canceladasNoMes] = await Promise.all([
     listNcs({ obraId: escopo, incluirCanceladas: canceladas }),
     contarNcsCanceladas({ obraId: escopo }),
+    contarNcsCanceladas({ obraId: escopo, desde: `${inicioDoMesLocal()}T00:00:00${OFFSET_BRASILIA}` }),
   ]);
 
   // Permissão calculada pelas mesmas funções das actions (SEC-5 item 4).
@@ -132,7 +134,11 @@ export default async function NcPage(props: {
         <div>
           <h1 className="font-display text-app-h1 text-forest-ink">Não conformidades</h1>
           <p className="mt-1 text-app-body text-lichen">
-            {abertas} em tratamento. Clique no cartão para abrir ou arraste para mudar de etapa.
+            {abertas} em tratamento,{" "}
+            <Link href={href(todasObras, true)} className="font-semibold text-accent-700 underline underline-offset-2">
+              {`${canceladasNoMes} ${canceladasNoMes === 1 ? "cancelada" : "canceladas"} neste mês`}
+            </Link>
+            . Clique no cartão para abrir ou arraste para mudar de etapa.
           </p>
         </div>
         <NcFormPanel action={abrirNcAction} />
