@@ -478,6 +478,32 @@ describe("listVersoesByFichaId", () => {
 // createFicha
 // ============================================================================
 
+describe("createFicha — ensaio repetido (0241)", () => {
+  it("grava a NC que a ficha repete; ficha comum não leva a chave (banco antigo não tem a coluna)", async () => {
+    const enviados: Record<string, unknown>[] = [];
+    const preparar = () => {
+      const base = buildSupabase({
+        app_user: { data: { tenant_id: "tenant-1" }, error: null },
+        ficha_en_saio: { data: { id: FICHA_ID, unique_id: "U" }, error: null },
+      });
+      const de = base.from;
+      supabaseMock.from = ((t: string) => {
+        const c = de(t) as unknown as Record<string, unknown>;
+        if (t !== "ficha_en_saio") return c;
+        const inserir = c.insert as (v: Record<string, unknown>) => unknown;
+        c.insert = (v: Record<string, unknown>) => (enviados.push(v), inserir.call(c, v));
+        return c;
+      }) as typeof supabaseMock.from;
+    };
+    preparar();
+    await createFicha(OBRA_ID, { ...validInsertPayload, repete_nc_id: "nc-1" });
+    preparar();
+    await createFicha(OBRA_ID, validInsertPayload);
+    expect(enviados[0]).toMatchObject({ repete_nc_id: "nc-1" });
+    expect(enviados[1]).not.toHaveProperty("repete_nc_id");
+  });
+});
+
 describe("createFicha", () => {
   it("S4.9: grava resultado_calc ao nascer", async () => {
     calcularParaGravarMock.mockClear();

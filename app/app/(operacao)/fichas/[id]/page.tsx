@@ -27,6 +27,7 @@ import {
   listEquipamentosDaFicha,
   listDecisoesByFichaId,
   listEmissoesByFichaId,
+  getRepeticaoDaFicha,
 } from "@/lib/ficha/queries";
 import { ehValidadorFicha, feLigaLote, FICHA_TRANSICOES, type FichaStatus } from "@/lib/ficha/status";
 import { escopoLotesDaObraNoPedido, listLotesParaFicha } from "@/lib/lote/detalhe/queries";
@@ -36,6 +37,7 @@ import { getLimitesFichaFlatValues } from "@/lib/limite_aceite/ficha_gates";
 import { FichaDetalhe } from "./FichaDetalhe";
 import { GradeFichaPanel } from "./grade/GradeFichaPanel";
 import { HistoricoDecisoes } from "./HistoricoDecisoes";
+import { RepeticaoDaFicha } from "./RepeticaoDaFicha";
 import { CilindrosLigados } from "@/components/concreto/CilindrosLigados";
 import { cilindrosDaFicha, divergenciasDaFicha } from "@/lib/concreto/queries";
 import { FE_CODES_CONCRETO } from "@/lib/domain/concreto/moldagem";
@@ -126,6 +128,7 @@ export default async function FichaDetalhePage(
     // Em erro de RPC, resolveUserContext retorna false (deny by default).
     soLaboratorio ? null : resolveUserContext(supabase, user.id, obraId),
     soLaboratorio ? Promise.all([listEquipamentosDaFichaLaboratorio(id), listEquipamentosLaboratorio()]) : null,
+    getRepeticaoDaFicha(id),
   ]);
   lateraisP.catch(() => {}); // a página pode sair por `notFound()` antes de esperá-las: sem rejeição solta
   const [ficha, [podeVer]] = await Promise.all([fichaP, permissoesP]);
@@ -139,7 +142,7 @@ export default async function FichaDetalhePage(
   const spec = getSpec(ficha.fe_code, ficha.variante ?? undefined);
   const fichaParaPermissao = { status: ficha.status, criado_por: ficha.criado_por };
   // 2ª onda: tudo que depende da ficha. As funções de permissão já têm resposta guardada da 1ª onda.
-  const [[versoes, equipamentos, historico, emissoes, contextoValidador, equipamentosLab], [exp, podeDescartar, podeLigar, destinosPermitidos, grade]] = await Promise.all([lateraisP, Promise.all([
+  const [[versoes, equipamentos, historico, emissoes, contextoValidador, equipamentosLab, repeticao], [exp, podeDescartar, podeLigar, destinosPermitidos, grade]] = await Promise.all([lateraisP, Promise.all([
     // 0228: o que esta pessoa baixa desta ficha (a mesma função da rota): PDF (com marca antes de validar) e planilha (só validada).
     exportacoesDaFicha(obraId, ficha.status),
     // Laboratório nunca valida nem devolve (DECISÃO-371); só descarta o próprio rascunho e liga equipamento.
@@ -182,6 +185,7 @@ export default async function FichaDetalhePage(
 
     return (
       <>
+      <RepeticaoDaFicha {...repeticao} />
       <GradeFichaPanel
         lotesOpcoes={lotesOpcoes}
         ficha={ficha}
@@ -210,6 +214,7 @@ export default async function FichaDetalhePage(
   // Wave 2+ fallback — FichaDetalhe server-only (read-only legado).
   return (
     <>
+      <RepeticaoDaFicha {...repeticao} />
       <FichaDetalhe ficha={ficha} versoes={versoes} equipamentos={equipamentos} podeValidar={podeValidar} podeDescartar={podeDescartar} destinosPermitidos={destinosPermitidos} soLaboratorio={soLaboratorio} />
       {secaoCilindros}
       {secaoEquipamentosLab}

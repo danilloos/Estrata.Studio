@@ -5,6 +5,7 @@ import {
   moverNcAction,
   ocorrenciasNcAction,
   pedirCancelamentoNcAction,
+  repetirEnsaioNcAction,
   retirarCancelamentoNcAction,
   salvarNcAction,
   transferirResponsavelNcAction,
@@ -25,6 +26,10 @@ const decidirCancelamentoNc = vi.fn();
 const retirarCancelamentoNc = vi.fn();
 const listPedidosCancelamentoNc = vi.fn();
 const transferirResponsavelNc = vi.fn();
+const listRepeticoesNc = vi.fn();
+const origemFichaDaNc = vi.fn();
+const getFichaById = vi.fn();
+const createFicha = vi.fn();
 const revalidatePath = vi.fn();
 
 vi.mock("@/lib/auth", () => ({
@@ -47,6 +52,12 @@ vi.mock("@/lib/tarefa/nc/queries", () => ({
   retirarCancelamentoNc: (id: unknown) => retirarCancelamentoNc(id),
   listPedidosCancelamentoNc: (ids: unknown) => listPedidosCancelamentoNc(ids),
   transferirResponsavelNc: (a: unknown) => transferirResponsavelNc(a),
+  listRepeticoesNc: (ids: unknown) => listRepeticoesNc(ids),
+  origemFichaDaNc: (id: unknown) => origemFichaDaNc(id),
+}));
+vi.mock("@/lib/ficha/queries", () => ({
+  getFichaById: (id: unknown, o: unknown) => getFichaById(id, o),
+  createFicha: (o: unknown, p: unknown) => createFicha(o, p),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: (p: string) => revalidatePath(p) }));
 
@@ -74,7 +85,62 @@ beforeEach(() => {
   retirarCancelamentoNc.mockReset().mockResolvedValue({ ok: true });
   listPedidosCancelamentoNc.mockReset().mockResolvedValue(new Map([[ID, { pendente: pedidoPendente(), ultimaRecusa: null }]]));
   transferirResponsavelNc.mockReset().mockResolvedValue({ ok: true });
+  listRepeticoesNc.mockReset().mockResolvedValue(new Map());
+  origemFichaDaNc.mockReset().mockResolvedValue(FICHA);
+  getFichaById.mockReset().mockResolvedValue({ id: FICHA, fe_code: "FE07", familia: "concreto", variante: null, atributos: {}, contrato: "C" });
+  createFicha.mockReset().mockResolvedValue({ id: NOVA });
   revalidatePath.mockReset();
+});
+
+const FICHA = "77777777-7777-4777-8777-777777777777";
+const NOVA = "88888888-8888-4888-8888-888888888888";
+
+describe("repetirEnsaioNcAction (0241)", () => {
+  it("abre uma ficha nova do mesmo ensaio, ligada à NC", async () => {
+    expect(await repetirEnsaioNcAction(ID)).toEqual({ ok: true, id: NOVA });
+    expect(getFichaById).toHaveBeenCalledWith(FICHA, OBRA);
+    expect(createFicha).toHaveBeenCalledWith(OBRA, expect.objectContaining({ fe_code: "FE07", repete_nc_id: ID, resultado_bruto: {} }));
+    expect(revalidatePath).toHaveBeenCalledWith("/nc");
+    expect(revalidatePath).toHaveBeenCalledWith("/fichas");
+  });
+  it("quem só consulta e quem não move a NC não abrem", async () => {
+    podeEscrever.mockResolvedValue(false);
+    expect(await repetirEnsaioNcAction(ID)).toMatchObject({ ok: false, error: "so consulta" });
+    podeEscrever.mockResolvedValue(true);
+    podeMoverNc.mockResolvedValue(false);
+    expect(await repetirEnsaioNcAction(ID)).toMatchObject({ ok: false, error: expect.stringContaining("responsável") });
+    expect(createFicha).not.toHaveBeenCalled();
+  });
+  it("NC encerrada, NC que não veio de ficha e ficha apagada são recusadas com frase própria", async () => {
+    getNc.mockResolvedValue(nc({ etapa_nc: "encerrada" }));
+    expect(await repetirEnsaioNcAction(ID)).toMatchObject({ ok: false, error: expect.stringMatching(/encerrada ou cancelada/i) });
+    getNc.mockResolvedValue(nc());
+    origemFichaDaNc.mockResolvedValue(null);
+    expect(await repetirEnsaioNcAction(ID)).toMatchObject({ ok: false, error: expect.stringMatching(/ficha de ensaio/i) });
+    origemFichaDaNc.mockResolvedValue(FICHA);
+    getFichaById.mockResolvedValue(null);
+    expect(await repetirEnsaioNcAction(ID)).toMatchObject({ ok: false, error: expect.stringMatching(/não foi encontrada/i) });
+    expect(createFicha).not.toHaveBeenCalled();
+  });
+  it("com repetição viva não abre outra; descartada permite", async () => {
+    listRepeticoesNc.mockResolvedValue(new Map([[ID, [{ id: NOVA, codigo: "PCS-000002", status: "em_ensaio" }]]]));
+    expect(await repetirEnsaioNcAction(ID)).toMatchObject({ ok: false, error: expect.stringContaining("PCS-000002") });
+    expect(createFicha).not.toHaveBeenCalled();
+    listRepeticoesNc.mockResolvedValue(new Map([[ID, [{ id: NOVA, codigo: "PCS-000002", status: "descartado" }]]]));
+    expect(await repetirEnsaioNcAction(ID)).toMatchObject({ ok: true });
+  });
+  it("erro do banco volta como erro", async () => {
+    createFicha.mockResolvedValue({ error: "falhou" });
+    expect(await repetirEnsaioNcAction(ID)).toEqual({ ok: false, error: "falhou" });
+  });
+  it("encerrar espera o resultado do ensaio repetido", async () => {
+    getNc.mockResolvedValue(nc({ etapa_nc: "verificacao_eficacia", causa_raiz: "c", acao_corretiva: "a", evidencia_eficacia: "e" }));
+    listRepeticoesNc.mockResolvedValue(new Map([[ID, [{ id: NOVA, codigo: "PCS-000002", status: "em_ensaio" }]]]));
+    expect(await moverNcAction(ID, "verificacao_eficacia", "encerrada")).toMatchObject({ ok: false, error: expect.stringContaining("PCS-000002") });
+    expect(moverEtapaNc).not.toHaveBeenCalled();
+    listRepeticoesNc.mockResolvedValue(new Map([[ID, [{ id: NOVA, codigo: "PCS-000002", status: "validado" }]]]));
+    expect(await moverNcAction(ID, "verificacao_eficacia", "encerrada")).toMatchObject({ ok: true });
+  });
 });
 
 const PEDIDO = "55555555-5555-4555-8555-555555555555";

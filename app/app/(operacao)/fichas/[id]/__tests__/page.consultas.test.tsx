@@ -183,7 +183,7 @@ async function abrir(): Promise<{ arvore: unknown; idas: string[]; profundidade:
 
 function propsDoPainel(arvore: unknown): Record<string, unknown> {
   const filhos = (arvore as { props: { children: { type: unknown; props: Record<string, unknown> }[] } }).props.children;
-  return filhos[0].props;
+  return filhos.find((f) => f?.props && "soLaboratorio" in f.props)!.props;
 }
 
 beforeEach(() => {
@@ -213,7 +213,7 @@ describe("página da ficha — idas ao banco", () => {
     expect(p.destinosPermitidos).toBeUndefined();
     expect(p.lotesOpcoes).toEqual([]);
     expect(Object.keys(p.limitesConfig as object).length).toBeGreaterThan(0);
-    expect(idas.length).toBeLessThanOrEqual(21); // antes: 41
+    expect(idas.length).toBeLessThanOrEqual(23); // antes: 41
     expect(profundidade).toBeLessThanOrEqual(6); // antes: 16
   });
 
@@ -228,7 +228,7 @@ describe("página da ficha — idas ao banco", () => {
     expect(p.loteEditavel).toBe(true);
     expect(p.exportDisponivel).toBe(true);
     expect(p.destinosPermitidos).toEqual(["em_coleta", "em_ensaio", "descartado"]);
-    expect(idas.length).toBeLessThanOrEqual(19); // antes: 53
+    expect(idas.length).toBeLessThanOrEqual(21); // antes: 53
     expect(profundidade).toBeLessThanOrEqual(5); // antes: 25
   });
 
