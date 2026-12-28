@@ -57,7 +57,7 @@ export const ORIGENS_NC = [
 export type OrigemNc = (typeof ORIGENS_NC)[number];
 
 export const ORIGEM_NC_LABEL: Record<OrigemNc, string> = {
-  ficha_reprovada: "Ficha reprovada",
+  ficha_reprovada: "Ficha de ensaio",
   inspecao_campo: "Inspeção de campo",
   auditoria: "Auditoria",
   reclamacao: "Reclamação",

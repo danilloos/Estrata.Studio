@@ -8,11 +8,11 @@ describe("atalhosDaHome", () => {
   it("quem vê relatórios e abre /lotes recebe os quatro", () => {
     expect(hrefs(true, true)).toEqual(["/nfe", "/lotes", "/rap", "/qualidade"]);
   });
-  it("sem relatórios: sem 'Ver indicadores' (/qualidade)", () => {
-    expect(hrefs(false, true)).toEqual(["/nfe", "/lotes", "/rap"]);
+  it("sem relatórios (campo): só o que o menu dele tem; NF-e, RAP e indicadores saem", () => {
+    expect(hrefs(false, true)).toEqual(["/lotes"]);
   });
   it("sem acesso a /lotes: sem 'Novo lote'", () => {
-    expect(hrefs(false, false)).toEqual(["/nfe", "/rap"]);
+    expect(hrefs(false, false)).toEqual([]);
   });
 });
 

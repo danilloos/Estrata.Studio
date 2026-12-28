@@ -1,7 +1,7 @@
 import { exigirVerRelatorios, getActiveObraContext, requireUser, resolveUserContext, podeEscrever, ehSoLaboratorio } from "@/lib/auth";
 import { listObrasLaboratorio } from "@/lib/ficha/laboratorio";
 import { createServerClient } from "@/lib/supabase-server";
-import { podeTransitarFichaComRole } from "@/lib/ficha/status";
+import { ehValidadorFicha } from "@/lib/ficha/status";
 import { listFichas } from "@/lib/ficha/queries";
 import { parseFichaFilters, FICHA_FILTERS_DEFAULT } from "@/lib/ficha/schema";
 import { categoriaDaUrl } from "@/lib/ficha/categorias";
@@ -79,7 +79,7 @@ export default async function FichasPage(
   await exigirVerRelatorios();
   const { obraId, projetoId } = await getActiveObraContext();
 
-  // T-234: mesma regra do botão "Reprovar" da ficha (admin ou gestor da obra).
+  // T-234: quem devolve para correção é quem valida (admin ou gestor da obra).
   const user = await requireUser();
   const supabase = await createServerClient();
   const [fichas, userCtx, escreve] = await Promise.all([
@@ -87,7 +87,7 @@ export default async function FichasPage(
     resolveUserContext(supabase, user.id, obraId),
     podeEscrever(),
   ]);
-  const podeDevolver = escreve && podeTransitarFichaComRole("em_ensaio", "reprovado", userCtx);
+  const podeDevolver = escreve && ehValidadorFicha(userCtx);
 
   return (
     <div className="space-y-4 p-4 lg:p-6 max-w-[1400px] mx-auto">

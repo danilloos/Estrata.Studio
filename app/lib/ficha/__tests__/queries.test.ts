@@ -147,6 +147,9 @@ vi.mock("@/lib/ficha/calculo", () => ({
   calcularParaGravar: (...a: unknown[]) => calcularParaGravarMock(...a),
 }));
 
+const criarNcMock = vi.fn(async (..._a: unknown[]): Promise<{ ok: boolean; error?: string }> => ({ ok: true }));
+vi.mock("@/lib/tarefa/nc/queries", () => ({ criarNcAutomatica: (...a: unknown[]) => criarNcMock(...a) }));
+
 import {
   listFichas,
   getFichaById,
@@ -919,6 +922,105 @@ describe("updateFichaStatus", () => {
     expect(result.error).toMatch(/mudou de status/);
     expect(result.status).toBeUndefined();
     expect(updateNfeStatusMock).not.toHaveBeenCalled();
+  });
+});
+
+// DECISÃO-364 e 368: validar ficha com resultado Não conforme abre a NC; devolver para correção não abre.
+describe("updateFichaStatus: não conforme e devolução", () => {
+  const MOTIVO = "Conferir a massa do corpo de prova e refazer a leitura.";
+  let patch: Record<string, unknown>;
+  const montar = (ficha: Record<string, unknown>, rpcs: Record<string, unknown> = { is_tenant_admin: true }) => {
+    patch = {};
+    supabaseMock = buildSupabase(
+      { ficha_en_saio: { data: { id: FICHA_ID, status: "em_ensaio", fe_code: "FE99", codigo_exibicao: "PCS-000001", estaca_km: "1+000", contrato: "C1", ...ficha }, error: null } },
+      rpcs
+    );
+    const orig = supabaseMock.from;
+    supabaseMock.from = ((t: string) => {
+      const r = orig(t);
+      const up = r.update;
+      r.update = ((v: Record<string, unknown>) => ((patch = v), up())) as typeof r.update;
+      return r;
+    }) as typeof supabaseMock.from;
+  };
+  const calcula = (resultado_calc: Record<string, unknown>) =>
+    calcularParaGravarMock.mockResolvedValueOnce({ resultado_calc, inconsistencias: [], limites_aplicados: {} } as never);
+  beforeEach(() => {
+    criarNcMock.mockClear();
+    updateNfeStatusMock.mockResolvedValue({ ok: true });
+  });
+
+  it("validar com resultado Não conforme abre a NC e diz isso no título", async () => {
+    montar({});
+    calcula({ gc_status: 0 });
+    const r = await updateFichaStatus(FICHA_ID, OBRA_ID, "validado", { justificativa: MOTIVO });
+    expect(r.status).toBe("validado");
+    expect(criarNcMock).toHaveBeenCalledTimes(1);
+    expect(criarNcMock).toHaveBeenCalledWith(
+      expect.objectContaining({ fichaId: FICHA_ID, obraId: OBRA_ID, titulo: "NC — PCS-000001 validada com resultado Não conforme" })
+    );
+  });
+
+  it("validar sem justificativa limpa o motivo da devolução anterior (não vira justificativa da validação)", async () => {
+    montar({ motivo_reprovacao: MOTIVO });
+    const comFicha = supabaseMock.from;
+    const regra = { tenant_id: "t", obra_id: null, gate_code: "validar_ficha", exige_gestor: true, exige_justificativa: false };
+    const comRegra = buildSupabase({ gate_regra: { data: [regra], error: null } }).from;
+    supabaseMock.from = ((t: string) => (t === "gate_regra" ? comRegra(t) : comFicha(t))) as typeof supabaseMock.from;
+    const r = await updateFichaStatus(FICHA_ID, OBRA_ID, "validado");
+    expect(r.status).toBe("validado");
+    expect(patch.motivo_reprovacao).toBeNull();
+  });
+
+  it("sem cálculo novo, vale o cálculo já salvo na ficha", async () => {
+    montar({ resultado_calc: { gc_status: 0 } });
+    calcularParaGravarMock.mockRejectedValueOnce(new Error("sem cálculo"));
+    await updateFichaStatus(FICHA_ID, OBRA_ID, "validado", { justificativa: MOTIVO });
+    expect(criarNcMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([[{ gc_status: 1 }], [{ x: 1 }]])("validar conforme ou sem status não abre NC (%o)", async (calc) => {
+    montar({});
+    calcula(calc);
+    await updateFichaStatus(FICHA_ID, OBRA_ID, "validado", { justificativa: MOTIVO });
+    expect(criarNcMock).not.toHaveBeenCalled();
+  });
+
+  it("repetir o ensaio de ficha Não conforme não abre NC", async () => {
+    montar({});
+    calcula({ gc_status: 0 });
+    await updateFichaStatus(FICHA_ID, OBRA_ID, "repetido", { justificativa: MOTIVO });
+    expect(criarNcMock).not.toHaveBeenCalled();
+  });
+
+  it("devolver para correção: volta a rascunho com o motivo, sem parecer e sem NC", async () => {
+    montar({});
+    calcula({ gc_status: 0 });
+    const r = await updateFichaStatus(FICHA_ID, OBRA_ID, "rascunho", { justificativa: MOTIVO, devolucao: true });
+    expect(r.status).toBe("rascunho");
+    expect(patch.motivo_reprovacao).toBe(MOTIVO);
+    expect(patch).not.toHaveProperty("parecer");
+    expect(criarNcMock).not.toHaveBeenCalled();
+  });
+
+  it("quem valida só devolve com motivo", async () => {
+    montar({});
+    const r = await updateFichaStatus(FICHA_ID, OBRA_ID, "rascunho", { justificativa: "curto" });
+    expect(r.error).toMatch(/motivo da devolução/i);
+    expect(patch).toEqual({});
+  });
+
+  it("quem não valida não devolve ficha dos outros em lote", async () => {
+    montar({}, {});
+    const r = await updateFichaStatus(FICHA_ID, OBRA_ID, "rascunho", { justificativa: MOTIVO, devolucao: true });
+    expect(r.error).toMatch(/validador/);
+    expect(patch).toEqual({});
+  });
+
+  it("quem preenche volta a própria ficha a rascunho sem motivo, como antes", async () => {
+    montar({}, {});
+    const r = await updateFichaStatus(FICHA_ID, OBRA_ID, "rascunho");
+    expect(r.status).toBe("rascunho");
   });
 });
 

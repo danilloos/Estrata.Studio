@@ -163,6 +163,17 @@ describe("listFichasReprovadasSemNc", () => {
     expect(r.fichas.map((f) => f.id).sort()).toEqual(["f2", "f3"]);
     expect(r.fichas[0]).toMatchObject({ codigo: expect.any(String), feCode: expect.any(String) });
   });
+  it("ficha validada com resultado Não conforme e sem NC também entra; a conforme não (DECISÃO-364)", async () => {
+    const base = { fe_code: "FE02", obra: "Obra A", obra_id: "o1", status: "validado", excluido_em: null };
+    h.tabelas.ficha_en_saio.push(
+      { ...base, id: "v1", codigo_exibicao: "FE-4", criado_em: "2026-12-04T00:00:00Z", resultado_calc: { gc_status: 0 } },
+      { ...base, id: "v2", codigo_exibicao: "FE-5", criado_em: "2026-12-05T00:00:00Z", resultado_calc: { gc_status: 1 } },
+      { ...base, id: "v3", codigo_exibicao: "FE-6", criado_em: "2026-12-06T00:00:00Z", resultado_calc: null }
+    );
+    const r = await listFichasReprovadasSemNc({ obraId: "o1" });
+    expect(r.fichas.map((f) => f.id).sort()).toEqual(["f2", "f3", "v1"]);
+    expect(r.fichas[0].id).toBe("v1");
+  });
   it("B3b: falha ao ler as fichas ou as NC vira erro visível, não lista vazia", async () => {
     h.erroLeitura.ficha_en_saio = { code: "XX000", message: "boom" };
     expect(await listFichasReprovadasSemNc({ obraId: "o1" })).toEqual({ fichas: [], erro: true, limitado: false });

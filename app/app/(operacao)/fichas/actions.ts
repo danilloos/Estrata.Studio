@@ -178,7 +178,7 @@ export async function soltarEquipamentoFichaAction(fichaId: string, equipamentoI
 
 
 // ----------------------------------------------------------------------------
-// devolverFichasEmLoteAction — T-234: reprova em lote as fichas em ensaio
+// devolverFichasEmLoteAction — T-234: devolve em lote as fichas em ensaio
 // ----------------------------------------------------------------------------
 
 export type DevolverFichasState =
@@ -190,10 +190,10 @@ const MAX_DEVOLVER_LOTE = 100;
 const MIN_MOTIVO = 20;
 
 /**
- * "Devolver em lote" = marcar como reprovadas as fichas selecionadas que ainda
- * estão em ensaio, com um motivo único e obrigatório. Cada ficha passa pela
- * mesma `updateFichaStatus` da ação individual (state machine + papel de
- * validador + RLS + NC automática); falha numa não impede as demais.
+ * "Devolver para correção" em lote = voltar a rascunho as fichas selecionadas
+ * que ainda estão em ensaio, com um motivo único e obrigatório. Não reprova e não
+ * abre NC (DECISÃO-368). Cada ficha passa pela mesma `updateFichaStatus` da ação
+ * individual (papel de validador + RLS); falha numa não impede as demais.
  */
 export async function devolverFichasEmLoteAction(
   _prev: DevolverFichasState,
@@ -219,14 +219,15 @@ export async function devolverFichasEmLoteAction(
   let devolvidas = 0;
   const falhas: { fichaId: string; error: string }[] = [];
   for (const fichaId of ids) {
-    const r = await updateFichaStatus(fichaId, obraId, "reprovado", {
+    const r = await updateFichaStatus(fichaId, obraId, "rascunho", {
       justificativa: motivo,
-      parecer: "reprovado",
       apenasDe: "em_ensaio",
+      devolucao: true,
     });
-    if (r.error || !r.id) falhas.push({ fichaId, error: r.error ?? "Falha ao reprovar." });
+    if (r.error || !r.id) falhas.push({ fichaId, error: r.error ?? "Falha ao devolver." });
     else {
       devolvidas++;
+      revalidatePath(`/fichas/${fichaId}`);
       if (r.loteId) revalidatePath(`/lotes/${r.loteId}`);
     }
   }

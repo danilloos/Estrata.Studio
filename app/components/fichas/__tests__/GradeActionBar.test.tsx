@@ -591,3 +591,22 @@ describe("GradeActionBar — somente leitura (P-05)", () => {
     }
   );
 });
+
+describe("GradeActionBar — Devolver para correção (DECISÃO-364/368)", () => {
+  it("quem valida devolve a ficha em ensaio com motivo obrigatório", () => {
+    renderBar({ status: "em_ensaio", podeValidar: true });
+    const botao = screen.getByTestId("grade-action-rascunho");
+    expect(botao).toHaveTextContent("Devolver para correção");
+    fireEvent.click(botao);
+    expect(screen.getByTestId("grade-action-justificativa-rascunho")).toBeRequired();
+    expect(screen.getByTestId("grade-action-submit-rascunho")).toHaveTextContent("Devolver para correção");
+  });
+  it("quem não valida não vê o botão", () => {
+    renderBar({ status: "em_ensaio", podeValidar: false });
+    expect(screen.queryByText("Devolver para correção")).toBeNull();
+  });
+  it.each(["rascunho", "em_coleta", "validado", "reprovado"] as const)("não aparece em %s", (status) => {
+    renderBar({ status, podeValidar: true });
+    expect(screen.queryByText("Devolver para correção")).toBeNull();
+  });
+});

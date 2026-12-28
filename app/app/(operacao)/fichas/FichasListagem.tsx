@@ -173,9 +173,9 @@ if (!r || !r.ok) {
 setErro(r?.error ?? "Falha ao devolver as fichas.");
 return;
 }
-const ok = `${r.devolvidas} ${r.devolvidas === 1 ? "ficha reprovada" : "fichas reprovadas"}`;
+const ok = `${r.devolvidas} ${r.devolvidas === 1 ? "ficha devolvida para correção" : "fichas devolvidas para correção"}`;
 const falha = r.falhas.length
-? ` · ${r.falhas.length} não reprovada${r.falhas.length === 1 ? "" : "s"}: ${r.falhas.map((f) => f.error).join(" / ")}`
+? ` · ${r.falhas.length} não devolvida${r.falhas.length === 1 ? "" : "s"}: ${r.falhas.map((f) => f.error).join(" / ")}`
 : "";
 setResultado(ok + falha);
 setMarcadas(new Set());
@@ -384,7 +384,7 @@ data-testid="ficha-devolver-abrir"
 onClick={() => setAbrirMotivo(true)}
 className="rounded-md border border-forest-ink px-3 py-1.5 text-app-body font-semibold text-forest-ink"
 >
-Devolver (reprovar)
+Devolver para correção
 </button>
 )}
 </div>
@@ -411,7 +411,7 @@ disabled={pendente || motivo.trim().length < 20}
 onClick={confirmarDevolucao}
 className="rounded-md bg-accent-700 px-3 py-1.5 text-app-body font-semibold text-paper disabled:opacity-50"
 >
-{pendente ? "Reprovando…" : "Confirmar devolução"}
+{pendente ? "Devolvendo…" : "Confirmar devolução"}
 </button>
 <button
 type="button"

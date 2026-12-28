@@ -15,7 +15,7 @@ import { useFichaAutoSave, type UseFichaAutoSaveOptions } from "@/lib/hooks/useF
 import { updateFichaBodyAction, updateFichaLoteAction } from "./actions";
 import { SeletorLote, type LoteOpcao } from "@/components/fichas/SeletorLote";
 import { getSpec, calcular, validar, comDefaultsDeSelect } from "@/lib/domain/ficha_catalogo/_helpers";
-import { isFichaStatusTerminal, feLigaLote } from "@/lib/ficha/status";
+import { FICHA_STATUS_LABEL, isFichaStatusTerminal, feLigaLote, tituloDoMotivo } from "@/lib/ficha/status";
 import type { FillPattern } from "@/lib/hooks/useFillHandle";
 import type { FichaDetalheRow, FichaVersaoRow } from "@/lib/ficha/schema";
 import { aplicarFe02Ref, valoresDaOpcaoFe02, type Fe02Opcao } from "@/lib/ficha/fe02_ref";
@@ -383,7 +383,7 @@ isTerminal
 : "bg-status-ok-bg text-status-ok-text"
 )}
 >
-{ficha.status}
+{FICHA_STATUS_LABEL[ficha.status]}
 </span>
 </div>
 <div className="flex items-center gap-3">
@@ -397,6 +397,17 @@ isReadOnly={isTerminal}
 />
 </div>
 </header>
+
+{/* DECISÃO-456: quem preencheu precisa ver o que corrigir assim que abre a ficha. */}
+{ficha.motivo_reprovacao && (
+<section
+className="rounded-card border border-status-warn-dot/40 bg-status-warn-bg p-3 text-status-warn-text"
+data-testid="grade-ficha-motivo"
+>
+<h2 className="text-app-label font-semibold">{tituloDoMotivo(ficha.status)}</h2>
+<p className="mt-1 max-w-[75ch] whitespace-pre-wrap break-words text-app-body">{ficha.motivo_reprovacao}</p>
+</section>
+)}
 
 {ehFe04 && !isTerminal && fe02RefInvalida && !fe02RefId && (
 <p className="text-app-label text-status-block-text" role="alert" data-testid="fe02-ref-invalida">

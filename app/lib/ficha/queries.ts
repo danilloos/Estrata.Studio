@@ -9,6 +9,7 @@ import {
   exigeJustificativaFicha,
   exigeValidadorNaTransicao,
   ehValidadorFicha,
+  ehDevolucao,
   FICHA_STATUS_LABEL,
   isFichaParecer,
   isFichaStatus,
@@ -312,7 +313,8 @@ export async function listVersoesByFichaId(
  * Histórico de decisões da ficha (cada mudança de status, com autor, instante e justificativa), do mais antigo
  * para o mais novo, e o instante em que o registro começou (`ficha_decisao_desde()`).
  *
- * A RLS de `ficha_decisao` (política da ficha + `so_quem_ve_relatorios`) decide quem lê; fiscal da usina e apontador
+ * A RLS de `ficha_decisao` (política da ficha + `so_quem_ve_relatorios`) decide quem lê; o laboratório lê as das fichas dele
+ * (0240); fiscal da usina e apontador
  * recebem lista vazia. O nome do autor só vem se `app_user` deixar quem lê ver aquele usuário; senão fica nulo e
  * a tela mostra rótulo neutro (nenhum e-mail sai daqui). Falha de leitura → lista vazia, sem lançar.
  */
@@ -623,7 +625,8 @@ async function calculoParaGravar(
  * Campos opcionais:
  *   - `justificativa`  — exigida quando destino ∈ {descartado, reprovado, repetido}.
  *   - `parecer`        — preenchido quando destino é validado/reprovado/repetido.
- *   - `motivo_reprovacao` — gravado quando destino=reprovado (snapshot textual).
+ *   - `motivo_reprovacao` — guarda o texto da última decisão com justificativa; validar sem justificativa limpa.
+ *   - `devolucao`      — "Devolver para correção": só quem valida; volta a rascunho com motivo, sem NC.
  *
  * Retorna `{ id, status }` em sucesso ou `{ error }` em falha.
  */
@@ -636,6 +639,7 @@ export async function updateFichaStatus(
     parecer?: "aprovado" | "reprovado" | "repetir" | "em_analise";
     /** Só age se a ficha ainda estiver neste status (ação em lote: lista pode estar velha). */
     apenasDe?: FichaStatus;
+    devolucao?: boolean;
   }
 ): Promise<{ id?: string; status?: FichaStatus; error?: string; /** Lote da ficha (a média dele muda com o status). */ loteId?: string | null }> {
   const supabase = await createServerClient();
@@ -647,7 +651,7 @@ export async function updateFichaStatus(
   // query.
   const { data: ficha, error: fichaErr } = await supabase
     .from("ficha_en_saio")
-    .select("id, status, fe_code, variante, atributos, projeto_dosagem_id, lote_usinagem_id, resultado_bruto, unique_id, codigo_exibicao, rodovia, estaca_km, contrato, nfe_id")
+    .select("id, status, fe_code, variante, atributos, projeto_dosagem_id, lote_usinagem_id, resultado_bruto, resultado_calc, unique_id, codigo_exibicao, rodovia, estaca_km, contrato, nfe_id")
     .eq("id", fichaId)
     .eq("obra_id", obraId)
     .is("excluido_em", null)
@@ -683,6 +687,15 @@ export async function updateFichaStatus(
     return {
       error: `A mudança de "${FICHA_STATUS_LABEL[statusAtual]}" para "${FICHA_STATUS_LABEL[novoStatus]}" não é permitida para esta ficha.`,
     };
+  }
+
+  // 3b. Devolver para correção: só quem valida, e sempre com motivo (é o que o laboratório lê para corrigir).
+  const devolve = ehDevolucao(statusAtual, novoStatus, ehValidadorFicha(userCtx));
+  if (opts?.devolucao && !devolve) {
+    return { error: "Só o validador (admin da organização ou gestor da obra) devolve a ficha para correção." };
+  }
+  if (devolve && (opts?.justificativa ?? "").trim().length < 20) {
+    return { error: "Informe o motivo da devolução (mínimo 20 caracteres)." };
   }
 
   // 4. Justificativa obrigatória para destinos de gestão/qualidade.
@@ -739,6 +752,9 @@ export async function updateFichaStatus(
     // Grava justificativa como motivo_reprovacao (coluna existente no DB).
     // Para descartado/repetido, reutilizamos o campo como histórico textual.
     patch.motivo_reprovacao = opts.justificativa.trim();
+  } else if (novoStatus === "validado") {
+    // O motivo de uma devolução anterior não pode aparecer como justificativa da validação; ele segue no histórico de decisões.
+    patch.motivo_reprovacao = null;
   }
 
   // Seta validado_por/validado_em quando destino é terminal de validação.
@@ -776,16 +792,18 @@ export async function updateFichaStatus(
     return { error: "A ficha mudou de status enquanto você trabalhava. Recarregue a página e tente de novo." };
   }
 
-  // 7. Reprovação abre NC automaticamente (funil Control S3). Best-effort:
+  // 7. Reprovar, ou validar com resultado Não conforme (DECISÃO-364), abre NC automaticamente (funil Control S3). Best-effort:
   // a transição da ficha JÁ aconteceu — uma falha aqui não desfaz o status,
   // só fica registrada em log (mesmo espírito dos e-mails de notificação
   // do resto do app, que também não bloqueiam a operação principal).
-  if (novoStatus === "reprovado") {
+  const calc = (patch.resultado_calc ?? ficha.resultado_calc) as Record<string, unknown> | null | undefined;
+  const validadaNaoConforme = novoStatus === "validado" && conformidadeDoCalculo(calc) === "nao_conforme";
+  if (novoStatus === "reprovado" || validadaNaoConforme) {
     const feTitulo = FICHA_CATALOG[ficha.fe_code as string]?.titulo ?? (ficha.fe_code as string);
     const nc = await criarNcAutomatica({
       obraId,
       fichaId,
-      titulo: buildNcTitulo(ficha as NcFichaContexto),
+      titulo: buildNcTitulo(ficha as NcFichaContexto, validadaNaoConforme),
       descricao: buildNcDescricao(ficha as NcFichaContexto, feTitulo, opts?.justificativa),
       criadoPor: user.id,
     });
@@ -948,8 +966,9 @@ export interface NcFichaContexto {
   contrato: string;
 }
 
-export function buildNcTitulo(ficha: NcFichaContexto): string {
-  return `NC — ${ficha.codigo_exibicao ?? ficha.unique_id ?? ficha.fe_code} reprovada`;
+export function buildNcTitulo(ficha: NcFichaContexto, validadaNaoConforme = false): string {
+  const motivo = validadaNaoConforme ? "validada com resultado Não conforme" : "reprovada";
+  return `NC — ${ficha.codigo_exibicao ?? ficha.unique_id ?? ficha.fe_code} ${motivo}`;
 }
 
 export function buildNcDescricao(
