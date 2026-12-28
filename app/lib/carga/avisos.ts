@@ -37,19 +37,19 @@ export async function notificarPendenciaConferencia(saidaId: string): Promise<vo
   const admin = createAdminClient();
   const { data: s } = await admin
     .from("saida_carga")
-    .select("id, tenant_id, usina_id, codigo, placa, conferencia_motivos, criado_por, lote_id, obra:obra_id(projeto_id)")
+    .select("id, tenant_id, usina_id, codigo, placa, conferencia_motivos, criado_por, lote_id, obra_id")
     .eq("id", saidaId)
     .maybeSingle();
   if (!s) return;
   const saida = s as unknown as {
     tenant_id: string; usina_id: string; codigo: string; placa: string; conferencia_motivos: string[] | null;
-    criado_por: string | null; lote_id: string; obra: { projeto_id: string } | { projeto_id: string }[] | null;
+    criado_por: string | null; lote_id: string; obra_id: string;
   };
-  const obra = Array.isArray(saida.obra) ? saida.obra[0] : saida.obra;
+  const { data: obra } = await admin.from("obra").select("projeto_id").eq("id", saida.obra_id).maybeSingle();
   const { data: membros } = await admin
     .from("projeto_membership")
     .select("user_id")
-    .eq("projeto_id", obra?.projeto_id ?? "")
+    .eq("projeto_id", (obra as { projeto_id: string } | null)?.projeto_id ?? null)
     .eq("role", "gestor");
   const gestores = ((membros ?? []) as { user_id: string }[]).map((m) => m.user_id);
   const { data: usuarios } = await admin.from("app_user").select("id, nome, email, is_tenant_admin").eq("tenant_id", saida.tenant_id);

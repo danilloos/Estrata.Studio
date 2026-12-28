@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { textoDoEmail } from "../lib/correio";
 import { consultarBanco, entrarNoCelular, semearCampo, semearNcs } from "../lib/semente";
 import { clicarAte, irPara, paginaInterativa } from "../lib/sessao";
 import { convidarEAtivar } from "../lib/usuarios";
@@ -39,6 +40,11 @@ test("Quem acompanha a obra contesta e pede reabertura; o gestor responde e a NC
   await paginaInterativa(fiscal);
   await expect(fiscal.getByTestId("nc-btn-contestar")).toHaveText("Pedir reabertura");
   await escrever("O defeito voltou depois da chuva.");
+
+  // Cada pedido chega ao gestor por e-mail, com o texto e o prazo para responder.
+  for (const texto of ["A disposição não cobre o trecho todo.", "O defeito voltou depois da chuva."]) {
+    expect(await textoDoEmail(campo.gestor!.email, texto)).toMatch(/\d{2}\/\d{2}\/\d{4}/);
+  }
 
   // O gestor vê o aviso no cartão, responde a contestação e a etapa não muda.
   const { page: gestor } = await entrarNoCelular(browser, campo.gestor!, campo, "/nc", { largura: 1280 });

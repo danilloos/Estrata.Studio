@@ -150,6 +150,12 @@ export async function entrarNoCelular(
   // Diagnóstico: se a página cair ou fechar no meio do caso, o registro do GitHub diz quando e em que endereço.
   page.on("crash", () => console.log(`DIAG página caiu (crash) em ${page.url()}`));
   page.on("close", () => console.log(`DIAG página fechada em ${page.url()}`));
+  // E, se a tela quebrar no navegador, qual foi o erro: o servidor não o vê.
+  page.on("pageerror", (e) => console.log(`DIAG erro na página em ${page.url()}: ${e.stack ?? e.message}`));
+  page.on("console", (m) => {
+    // O certificado de teste barra o service worker em toda página: não é defeito.
+    if (m.type() === "error" && !m.text().includes("SSL certificate error")) console.log(`DIAG console em ${page.url()}: ${m.text().slice(0, 2000)}`);
+  });
   await entrarNaPagina(page, pessoa.email);
   await entrarNaObra(page, campo.obra);
   await irPara(page, caminho);
