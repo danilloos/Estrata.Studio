@@ -21,6 +21,21 @@
 - A verificação do cabeçalho `Origin` nas rotas `/api` compara o host do `Origin` com o host por onde a requisição chegou (`x-forwarded-host`). Site de fora é recusado. Não há lista fixa de hosts a manter, mas o proxy da frente precisa repassar o cabeçalho `Host` ou `x-forwarded-host` corretamente.
 - A hospedagem precisa terminar HTTPS: o cookie de sessão é `Secure`.
 
+## Imagem montada no GitHub
+
+O fluxo `.github/workflows/imagem-producao.yml` monta a imagem de produção no GitHub e a publica em `ghcr.io/<dono>/estrata-app`. A hospedagem só baixa e executa: não gasta minutos de montagem dela.
+
+1. Cadastre a variável do repositório `IMAGEM_APP_URL` (Settings → Secrets and variables → Actions → Variables) com o endereço público da instalação, sem barra no fim. Sem ela o fluxo não roda.
+2. Cada envio para a `main` que muda `app/` monta uma imagem nova. Também dá para disparar pela aba Actions.
+3. Antes de publicar, o fluxo sobe a imagem e confere se `/api/versao` responde e se a chave do mapa e o endereço do rastreador de erros, dados só em execução, chegam à página de entrada.
+4. Na hospedagem, aponte o serviço para `ghcr.io/<dono>/estrata-app:producao`. Para a Render há um modelo em [`deploy/render/imagem.yaml`](../deploy/render/imagem.yaml).
+5. Depois de cada montagem, peça uma publicação nova na hospedagem: ela não percebe sozinha que a etiqueta mudou.
+
+- **Voltar a uma versão:** aponte o serviço para `ghcr.io/<dono>/estrata-app:sha-<commit>` da versão desejada.
+- **Voltar a montar na hospedagem:** aponte o serviço de novo para o repositório, com o [`render.yaml`](../render.yaml) da raiz.
+- **O que vai na imagem:** o código e o endereço público. Nenhuma chave: as variáveis de execução ficam só na hospedagem. Em repositório público, a imagem também é pública.
+- **Migrations primeiro:** aplique as do banco antes de publicar a imagem que depende delas ([`atualizacao.md`](atualizacao.md)).
+
 ## Ensaio local da imagem de produção
 
 Objetivo: provar que a imagem de produção sobe, atende o endereço configurado e gera links nele. Nada aqui usa banco ou chave de produção. Na raiz do repositório:

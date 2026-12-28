@@ -36,8 +36,10 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # Env vars do serviço no Render viram build args — mas SÓ entram no build se o
 # Dockerfile declarar ARG correspondente (senão `next build` roda sem o valor
 # e o client fica sem DSN).
+# Só ARG, sem `ENV X=$X`: o ARG já chega ao RUN, e o ENV gravaria texto vazio quando o
+# argumento não vem (imagem montada no GitHub). O Next copiaria o vazio para o código do
+# servidor e a variável de EXECUÇÃO deixaria de ser lida.
 ARG NEXT_PUBLIC_SENTRY_DSN
-ENV NEXT_PUBLIC_SENTRY_DSN=$NEXT_PUBLIC_SENTRY_DSN
 # (A configuração de banco, login e arquivos é toda server-side — `NEON_*`,
 # `DATABASE_URL_ADMIN`, `STORAGE_S3_*` — lida em RUNTIME, sem precisar de ARG
 # de build.)
@@ -47,13 +49,11 @@ ENV NEXT_PUBLIC_SENTRY_DSN=$NEXT_PUBLIC_SENTRY_DSN
 # O estilo de mapa de servidor próprio (MAPA_ESTILO_URL) não precisa de ARG: chega
 # ao navegador em execução, por lib/instalacao/navegador.ts.
 ARG NEXT_PUBLIC_MAPTILER_KEY
-ENV NEXT_PUBLIC_MAPTILER_KEY=$NEXT_PUBLIC_MAPTILER_KEY
 # OBRIGATÓRIO em produção: endereço público da instalação (ex.: https://app.suaempresa.com.br).
 # É a origem usada para GERAR link e QR e vai gravada no bundle do navegador, por isso precisa
 # estar definida NO `docker build` (--build-arg ou variável de serviço da hospedagem). Sem ela,
 # lib/app-url.ts não inventa endereço: o convite falha com erro de configuração claro.
 ARG NEXT_PUBLIC_APP_URL
-ENV NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL
 # 2026-08-20: número de build automático, sem gate humano — cada deploy no
 # Render gera uma imagem nova, então cada `docker build` roda este RUN de
 # novo e carimba um timestamp UTC fresco. Diferente do Sentry acima
