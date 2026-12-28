@@ -7,6 +7,7 @@ const contarNcsCanceladas = vi.fn(async (_filtro: unknown) => 0);
 vi.mock("@/lib/auth", () => ({
   exigirVerRelatorios: vi.fn(async () => undefined),
   getActiveObraContext: vi.fn(async () => ({ obraId: "obra-ativa" })),
+  podeContestarNc: vi.fn(async () => false),
   podeGerirNc: vi.fn(async () => false),
   podeMoverNc: vi.fn(async () => false),
   requireUser: vi.fn(async () => ({ id: "u-1" })),
@@ -19,17 +20,20 @@ vi.mock("@/lib/tarefa/nc/queries", () => ({
   listFichasReprovadasSemNc: vi.fn(),
   listPedidosCancelamentoNc: vi.fn(async () => new Map()),
   listRepeticoesNc: vi.fn(async () => new Map()),
-  listVoltasNc: vi.fn(async () => new Map()),
+  listContestacoesNc: vi.fn(async () => new Map()),
 }));
 vi.mock("@/lib/tarefa/queries", () => ({ listMembrosObra: vi.fn(async () => []) }));
 vi.mock("../actions", () => ({
   abrirNcAction: vi.fn(),
+  contestarNcAction: vi.fn(),
   conversaNcAction: vi.fn(),
   decidirCancelamentoNcAction: vi.fn(),
+  linhaDoTempoNcAction: vi.fn(),
   moverNcAction: vi.fn(),
   ocorrenciasNcAction: vi.fn(),
   pedirCancelamentoNcAction: vi.fn(),
   repetirEnsaioNcAction: vi.fn(),
+  responderContestacaoNcAction: vi.fn(),
   retirarCancelamentoNcAction: vi.fn(),
   salvarNcAction: vi.fn(),
   transferirResponsavelNcAction: vi.fn(),

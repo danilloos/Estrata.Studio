@@ -1,14 +1,14 @@
 import Link from "next/link";
-import { exigirVerRelatorios, getActiveObraContext, podeGerirNc, podeMoverNc, requireUser } from "@/lib/auth";
+import { exigirVerRelatorios, getActiveObraContext, podeContestarNc, podeGerirNc, podeMoverNc, requireUser } from "@/lib/auth";
 import {
   contarConversaNc,
   contarNcsCanceladas,
   contarOutrosDecisoresNc,
+  listContestacoesNc,
   listFichasReprovadasSemNc,
   listNcs,
   listPedidosCancelamentoNc,
   listRepeticoesNc,
-  listVoltasNc,
 } from "@/lib/tarefa/nc/queries";
 import { isAgrupamentoNc } from "@/lib/tarefa/nc/quadro";
 import { listMembrosObra } from "@/lib/tarefa/queries";
@@ -17,12 +17,15 @@ import { NcFormPanel } from "./NcFormPanel";
 import { FichasSemNc } from "./FichasSemNc";
 import {
   abrirNcAction,
+  contestarNcAction,
   conversaNcAction,
   decidirCancelamentoNcAction,
+  linhaDoTempoNcAction,
   moverNcAction,
   ocorrenciasNcAction,
   pedirCancelamentoNcAction,
   repetirEnsaioNcAction,
+  responderContestacaoNcAction,
   retirarCancelamentoNcAction,
   salvarNcAction,
   transferirResponsavelNcAction,
@@ -63,6 +66,10 @@ export default async function NcPage(props: {
   if (!obras.includes(obraId)) obras.push(obraId);
   const gestorPorObra = await Promise.all(obras.map(async (o) => ((await podeGerirNc(o)) ? o : null)));
   const obrasGestor = gestorPorObra.filter((o): o is string => o !== null);
+  // 0242: quem gere a obra responde; quem só acompanha contesta.
+  const obrasContesta = (
+    await Promise.all(obras.map(async (o) => (!obrasGestor.includes(o) && (await podeContestarNc(o)) ? o : null)))
+  ).filter((o): o is string => o !== null);
   const idsMovivel = (
     await Promise.all(
       ncs.map(async (n) =>
@@ -77,14 +84,13 @@ export default async function NcPage(props: {
 
   // 0230: pedidos de cancelamento (leitura que tolera banco sem a tabela), quantos outros podem conferir cada pedido
   // esperando, a quem a NC pode ser passada e as fichas reprovadas sem NC em aberto (só gestor e administrador).
-  const [pedidosMapa, voltasMapa, repeticoesMapa, conversasMapa] = await Promise.all([
+  const [pedidosMapa, contestacoesMapa, repeticoesMapa, conversasMapa] = await Promise.all([
     listPedidosCancelamentoNc(ncs.map((n) => n.id)),
-    listVoltasNc(ncs.map((n) => n.id)),
+    listContestacoesNc(ncs.map((n) => n.id)),
     listRepeticoesNc(ncs.map((n) => n.id)),
     contarConversaNc(ncs.map((n) => n.id)),
   ]);
   const pedidos = Object.fromEntries(pedidosMapa);
-  const voltas = Object.fromEntries(voltasMapa);
   const idsComPedido = ncs.filter((n) => pedidosMapa.get(n.id)?.pendente && obrasGestor.includes(n.obra_id)).map((n) => n.id);
   const outrosDecisores = Object.fromEntries(
     await Promise.all(idsComPedido.map(async (id) => [id, await contarOutrosDecisoresNc(id)] as const))
@@ -150,7 +156,14 @@ export default async function NcPage(props: {
         mover={moverNcAction}
         salvar={salvarNcAction}
         ocorrencias={ocorrenciasNcAction}
-        voltas={voltas}
+        linhaDoTempo={linhaDoTempoNcAction}
+        contestacao={{
+          userId: user.id,
+          itens: Object.fromEntries(contestacoesMapa),
+          obras: obrasContesta,
+          contestar: contestarNcAction,
+          responder: responderContestacaoNcAction,
+        }}
         repeticoes={Object.fromEntries(repeticoesMapa)}
         repetir={repetirEnsaioNcAction}
         conversas={Object.fromEntries(conversasMapa)}

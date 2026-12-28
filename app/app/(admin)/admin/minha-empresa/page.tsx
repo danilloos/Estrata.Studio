@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getPrazoNcAutomatica, getTenantById, requireAdmin } from "@/lib/admin/queries";
+import { getPrazoContestacao, getPrazoNcAutomatica, getTenantById, requireAdmin } from "@/lib/admin/queries";
 import { TenantFormPanel } from "../clientes/[id]/TenantFormPanel";
 
 export const metadata = { title: "Minha empresa — Administração" };
@@ -12,7 +12,7 @@ export default async function AdminMinhaEmpresaPage() {
   const ctx = await requireAdmin();
   const tenant = ctx.tenantId ? await getTenantById(ctx.tenantId) : null;
   if (!tenant) notFound();
-  const prazoNc = await getPrazoNcAutomatica(tenant.id);
+  const [prazoNc, prazoContestacao] = await Promise.all([getPrazoNcAutomatica(tenant.id), getPrazoContestacao(tenant.id)]);
 
   return (
     <div>
@@ -22,7 +22,7 @@ export default async function AdminMinhaEmpresaPage() {
         próximos relatórios e e-mails.
       </p>
       <div className="mt-6">
-        <TenantFormPanel tenant={tenant} isOwnTenant soEmpresa prazoNcAutomaticaDias={prazoNc} podeEditarPrazoNc={ctx.isTenantAdmin} />
+        <TenantFormPanel tenant={tenant} isOwnTenant soEmpresa prazoNcAutomaticaDias={prazoNc} prazoContestacaoDias={prazoContestacao} podeEditarPrazoNc={ctx.isTenantAdmin} />
       </div>
     </div>
   );

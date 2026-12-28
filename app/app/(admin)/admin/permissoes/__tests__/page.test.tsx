@@ -294,6 +294,17 @@ describe("/admin/permissoes — T-282", () => {
     expect(marcadosDa(/ver só a situação do laboratório de cada lote/i)).toEqual(["fiscal_usina"]);
   });
 
+  it("0242: só o leitor contesta a NC; quem responde é o gestor ou o administrador", () => {
+    render(<AdminPermissoesPage />);
+    const cab = screen.getAllByRole("columnheader").map((c) => c.textContent).slice(1);
+    const marcadosDa = (nome: RegExp) => {
+      const m = within(screen.getByRole("row", { name: nome })).getAllByRole("cell").slice(1).map(marca);
+      return USER_ROLES.filter((r) => m[cab.indexOf(ROLE_LABEL[r])] === "✓").sort();
+    };
+    expect(marcadosDa(/contestar nc ou pedir reabertura/i)).toEqual(["leitor"]);
+    expect(marcadosDa(/responder contestação/i)).toEqual(["admin", "gestor", "owner"]);
+  });
+
   it("0180: o fator de pagamento do lote é de quem vê relatórios; a lista e o detalhe do lote só o apontador não abre", () => {
     render(<AdminPermissoesPage />);
     const cab = screen.getAllByRole("columnheader").map((c) => c.textContent).slice(1);

@@ -200,6 +200,13 @@ export const tenantFormSchema = z.object({
     .min(1, "Mínimo 1 dia")
     .max(90, "Máximo 90 dias")
     .optional(),
+  /** 0242: prazo, em dias corridos, para responder contestação de NC. Mesma faixa e mesma regra de ausência. */
+  prazo_resposta_contestacao_dias: z
+    .number({ error: msgTipo("Informe um número") })
+    .int("Deve ser um número inteiro")
+    .min(1, "Mínimo 1 dia")
+    .max(90, "Máximo 90 dias")
+    .optional(),
 });
 
 /** Nova concessão (Task usuário 2026-08-22 #5) — só platform_admin cria. */

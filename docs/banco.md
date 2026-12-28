@@ -382,6 +382,17 @@ Cancelar NC passa a exigir uma segunda pessoa; a NC automática ganha responsáv
 
 Casos C1388 a C1402 na suíte de acesso (total 1247) e `db/tests/nc_segunda_entrega_test.sh` (banco descartável: aplica a `0230` sobre NC canceladas antigas e testa decisões simultâneas).
 
+## Contestação e pedido de reabertura de não conformidade (`0242`)
+
+Quem só acompanha a obra (papel leitor: fiscalização, concessionária) contesta a NC, ou pede a reabertura da NC encerrada ou cancelada, por escrito. Exige aplicar no banco antes do aplicativo. Só acrescenta: nada muda de etapa.
+
+- **Pedido.** Tabela `nc_contestacao` (só leitura para os papéis do aplicativo; os dados do pedido não mudam e a resposta grava uma vez). `nc_contestar(NC, texto)` aceita só quem passa em `pode_contestar_nc(obra)`: enxerga a obra e não escreve nela. Um pedido sem resposta por pessoa e NC (índice único parcial).
+- **Prazo.** Data do pedido (São Paulo) mais `tenant.prazo_resposta_contestacao_dias` (padrão 7, de 1 a 90; só o administrador do cliente altera; vale para os pedidos seguintes).
+- **Resposta.** `nc_contestacao_responder(pedido, aceitar, resposta)`: gestor da obra ou administrador, nunca quem contestou; a resposta é obrigatória. Aceito em NC terminada, abre NC nova ligada à antiga na mesma transação, ou aponta a que já trata o caso. Em NC aberta, só registra a resposta.
+- **Linha do tempo.** `nc_linha_do_tempo(NC)` junta abertura, trocas de etapa (da trilha de auditoria) e NC ligadas, para quem enxerga a NC.
+
+Casos C1513 a C1518 na suíte de acesso. Desfazer: apagar as funções, a tabela e a coluna do prazo.
+
 ## Reserva de códigos de testemunho (`0231`)
 
 O escritório reserva um bloco de códigos (`CPA-0001`, `CPA-0002`...), imprime as etiquetas e leva para o campo; depois cadastra o testemunho escolhendo o código reservado. Exige aplicar no banco. O cabeçalho da migration tem as regras. A tela de cadastro usa essas regras (seção "Cadastro e extração do testemunho pela tela", abaixo).

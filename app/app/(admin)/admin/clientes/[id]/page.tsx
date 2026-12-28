@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { getAdminContext, getPrazoNcAutomatica, getTenantById } from "@/lib/admin/queries";
+import { getAdminContext, getPrazoContestacao, getPrazoNcAutomatica, getTenantById } from "@/lib/admin/queries";
 import { TenantFormPanel } from "./TenantFormPanel";
 
 export default async function AdminClienteDetalhePage(
@@ -13,7 +13,7 @@ export default async function AdminClienteDetalhePage(
 
   const tenant = await getTenantById(params.id);
   if (!tenant) notFound();
-  const prazoNc = await getPrazoNcAutomatica(tenant.id);
+  const [prazoNc, prazoContestacao] = await Promise.all([getPrazoNcAutomatica(tenant.id), getPrazoContestacao(tenant.id)]);
 
   return (
     <div>
@@ -27,6 +27,7 @@ export default async function AdminClienteDetalhePage(
           tenant={tenant}
           isOwnTenant={tenant.id === ctx.tenantId}
           prazoNcAutomaticaDias={prazoNc}
+          prazoContestacaoDias={prazoContestacao}
           podeEditarPrazoNc={ctx.isTenantAdmin && tenant.id === ctx.tenantId}
         />
       </div>

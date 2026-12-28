@@ -65,6 +65,9 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
   { acao: "Encerrar NC", permitido: { owner: true, admin: true, gestor: true } },
   // 0230: cancelar NC pede segunda pessoa. Quem pediu não confirma; outro gestor da obra ou o administrador confirma.
   { acao: "Pedir ou confirmar cancelamento de NC (quem confirma é outra pessoa, nunca quem pediu)", permitido: { owner: true, admin: true, gestor: true } },
+  // 0242: quem só acompanha a obra contesta por escrito; a etapa não muda. Espelha pode_contestar_nc.
+  { acao: "Contestar NC ou pedir reabertura (só quem acompanha a obra sem lançar dados nela)", permitido: { leitor: true } },
+  { acao: "Responder contestação ou pedido de reabertura de NC (nunca o próprio)", permitido: { owner: true, admin: true, gestor: true } },
   {
     acao: "Mover NC de etapa (operador só se for o responsável da NC; voltar de etapa exige motivo escrito) e repetir o ensaio que abriu a NC",
     permitido: { owner: true, admin: true, gestor: true },

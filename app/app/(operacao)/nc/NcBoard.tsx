@@ -19,7 +19,7 @@ import { useMovimento } from "@/components/shell/movimento";
 import { avisarSeSessaoExpirada } from "@/lib/session-timeout";
 import { usePodeEscrever } from "@/lib/hooks/usePodeEscrever";
 import { hojeLocal } from "@/lib/domain/format";
-import type { ContagemConversaNc, NcCard, VoltaNc } from "@/lib/tarefa/nc/queries";
+import type { ContagemConversaNc, NcCard } from "@/lib/tarefa/nc/queries";
 import type { OcorrenciasResultado } from "@/lib/tarefa/nc/ocorrencias";
 import {
   contarIndicadores,
@@ -33,9 +33,11 @@ import {
 } from "@/lib/tarefa/nc/quadro";
 import { ETAPAS_NC_ATIVAS, isEtapaNc, validarMovimentoNc, type EtapaNc } from "@/lib/tarefa/nc/status";
 import { ENCERRAR_COM_PEDIDO_NC, type PedidoCancelamentoNc } from "@/lib/tarefa/nc/cancelamento";
+import { avisoContestacao, type ContestacaoNc, type LinhaDoTempoResultado } from "@/lib/tarefa/nc/contestacao";
 import { fraseEncerrarComRepeticao, repeticaoEmAberto, type RepeticaoNc } from "@/lib/ficha/repeticao";
 import { NcPanel, type NcCampos } from "./NcPanel";
 import type { NcCancelamentoProps } from "./NcCancelamento";
+import type { NcContestacaoProps } from "./NcContestacao";
 import type { ConversaNcResultado, NcActionState } from "./actions";
 import {
   animacaoDeQueda,
@@ -84,8 +86,15 @@ export interface NcBoardProps {
   salvar: (tarefaId: string, campos: Campos) => Promise<NcActionState>;
   /** Ocorrências da NC no painel (DECISÃO-82). */
   ocorrencias?: (tarefaId: string) => Promise<OcorrenciasResultado>;
-  /** 0230: voltas de etapa por NC, com o motivo de cada uma. */
-  voltas?: Record<string, VoltaNc[]>;
+  /** 0242: contestação e pedido de reabertura. Não depende de poder escrever na obra: quem contesta é o leitor. */
+  contestacao?: {
+    userId: string;
+    /** Por NC, do pedido mais novo para o mais antigo. */
+    itens: Record<string, ContestacaoNc[]>;
+    /** Obras em que a pessoa contesta. */
+    obras: string[];
+  } & Pick<NcContestacaoProps, "contestar" | "responder">;
+  linhaDoTempo?: (tarefaId: string) => Promise<LinhaDoTempoResultado>;
   /** 0241: ensaios repetidos por NC, e a ação que abre a ficha nova. */
   repeticoes?: Record<string, RepeticaoNc[]>;
   repetir?: (tarefaId: string) => Promise<NcActionState>;
@@ -112,7 +121,7 @@ export interface NcBoardProps {
 
 type NcCancelamentoAcoes = Pick<NcCancelamentoProps, "pedir" | "decidir" | "retirar">;
 
-export function NcBoard({ ncs, mostrarCanceladas, obrasGestor, idsMovivel, ncInicialId, mover, salvar, ocorrencias, voltas, repeticoes, repetir, cancelamento, conversas, conversa, agrupamentoInicial = "nenhum" }: NcBoardProps) {
+export function NcBoard({ ncs, mostrarCanceladas, obrasGestor, idsMovivel, ncInicialId, mover, salvar, ocorrencias, contestacao, linhaDoTempo, repeticoes, repetir, cancelamento, conversas, conversa, agrupamentoInicial = "nenhum" }: NcBoardProps) {
   const router = useRouter();
   const podeEscrever = usePodeEscrever();
   const [erro, setErro] = useState<string | null>(null);
@@ -162,6 +171,7 @@ export function NcBoard({ ncs, mostrarCanceladas, obrasGestor, idsMovivel, ncIni
   const [arrastandoId, setArrastandoId] = useState<string | null>(null);
   const [queda, setQueda] = useState<DropAnimation | null>(null);
   const arrastando = lista.find((n) => n.id === arrastandoId) ?? null;
+  const avisoDe = (id: string) => avisoContestacao(contestacao?.itens[id] ?? [], hoje);
   const nomeDaNc = (id: string) => {
     const n = lista.find((x) => x.id === id);
     return n?.numero ?? n?.titulo ?? "Não conformidade";
@@ -331,6 +341,7 @@ export function NcBoard({ ncs, mostrarCanceladas, obrasGestor, idsMovivel, ncIni
                               nc={n}
                               hoje={hoje}
                               emConferencia={emConferencia.has(n.id)}
+                              contestacao={avisoDe(n.id)}
                               conversa={conversas?.[n.id]}
                               arrastavel={podeEscrever && movivel.has(n.id) && ncEmTratamento(n)}
                               onAbrir={(id) => setAberta({ id, alvo: null, foco: null })}
@@ -351,6 +362,7 @@ export function NcBoard({ ncs, mostrarCanceladas, obrasGestor, idsMovivel, ncIni
                 nc={arrastando}
                 hoje={hoje}
                 emConferencia={emConferencia.has(arrastando.id)}
+                contestacao={avisoDe(arrastando.id)}
                 conversa={conversas?.[arrastando.id]}
               />
             </div>
@@ -373,7 +385,17 @@ export function NcBoard({ ncs, mostrarCanceladas, obrasGestor, idsMovivel, ncIni
           mover={mover}
           salvar={salvar}
           carregarOcorrencias={ocorrencias}
-          voltas={voltas?.[abertaNc.id]}
+          carregarLinhaDoTempo={linhaDoTempo}
+          contestacao={
+            contestacao && {
+              userId: contestacao.userId,
+              hoje,
+              itens: contestacao.itens[abertaNc.id] ?? [],
+              podeContestar: contestacao.obras.includes(abertaNc.obra_id),
+              contestar: contestacao.contestar,
+              responder: contestacao.responder,
+            }
+          }
           repeticoes={repeticoes?.[abertaNc.id]}
           repetir={repetir}
           onAtualizar={() => router.refresh()}

@@ -160,23 +160,6 @@ describe("NcPanel — pedido no alto e voltas de etapa", () => {
     expect(screen.getAllByTestId("nc-cancelamento")).toHaveLength(1);
     expect(precede(screen.getByTestId("nc-input-disposicao"), screen.getByTestId("nc-cancelamento"))).toBe(true);
   });
-
-  const volta = { id: "r1", tarefa_id: NC.id, de_etapa: "acao_corretiva" as const, para_etapa: "analise_causa" as const, motivo: "Causa errada.", feito_por_nome: "Gestor Um", feito_em: "2026-12-10T02:30:00Z" };
-
-  it("mostra as voltas de etapa com rótulos, motivo, quem e quando em Brasília, mesmo em NC cancelada", () => {
-    render(<NcPanel {...base} nc={{ ...NC, etapa_nc: "cancelada" }} voltas={[volta]} />);
-    const t = screen.getByTestId("nc-voltas");
-    expect(t).toHaveTextContent("Voltas de etapa (1)");
-    expect(t).toHaveTextContent("Causa errada.");
-    expect(t).toHaveTextContent("Gestor Um");
-    expect(t).toHaveTextContent("09/12/2026");
-    expect(t).toHaveTextContent("23:30");
-  });
-
-  it("sem voltas, a lista não aparece", () => {
-    render(<NcPanel {...base} voltas={[]} />);
-    expect(screen.queryByTestId("nc-voltas")).toBeNull();
-  });
 });
 
 describe("NcPanel — ensaio repetido (0241)", () => {
