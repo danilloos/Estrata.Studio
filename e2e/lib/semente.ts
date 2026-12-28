@@ -19,6 +19,8 @@ export type Campo = {
   apontador2?: Pessoa;
   gestor?: Pessoa;
   operador?: Pessoa;
+  laboratorio?: Pessoa;
+  fiscal?: Pessoa;
   /** Ids e códigos que a semente SQL devolveu (lote_a, lote_b, aplicacao, codigo_1, peso_da_carga_1, ...). */
   ids: Record<string, string>;
 };
@@ -32,6 +34,10 @@ export type OpcoesCampo = {
   gestor?: boolean;
   /** Pessoa com o papel Operador (quem faz ensaio de laboratório). */
   operador?: boolean;
+  /** Pessoa com o papel Laboratório (recebe amostra e preenche ficha, sem validar). */
+  laboratorio?: boolean;
+  /** Pessoa com o papel Fiscal da usina. */
+  fiscal?: boolean;
 };
 
 /** Roda o SQL da semente no banco descartável da pilha, pela conexão do dono do banco (dentro do contêiner do banco). */
@@ -79,6 +85,8 @@ export async function semearCampo(browser: Browser, opcoes: OpcoesCampo): Promis
   const apontador2 = opcoes.apontador2 ? await pessoa("apontb", "Apontador") : undefined;
   const gestor = opcoes.gestor ? await pessoa("gest", "Gestor") : undefined;
   const operador = opcoes.operador ? await pessoa("oper", "Operador") : undefined;
+  const laboratorio = opcoes.laboratorio ? await pessoa("lab", "Laboratório") : undefined;
+  const fiscal = opcoes.fiscal ? await pessoa("fisc", "Fiscal da usina") : undefined;
 
   const ids = await rodarSemente({
     admin_email: admin.adminEmail,
@@ -89,7 +97,7 @@ export async function semearCampo(browser: Browser, opcoes: OpcoesCampo): Promis
     previas: String(opcoes.previas),
     usina_codigo: Math.random().toString(36).slice(2, 8).toUpperCase().padEnd(6, "X"),
   });
-  return { admin, obra, contrato, apontador, apontador2, gestor, operador, ids };
+  return { admin, obra, contrato, apontador, apontador2, gestor, operador, laboratorio, fiscal, ids };
 }
 
 export const LARGURA_CELULAR = 360;

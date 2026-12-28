@@ -275,6 +275,32 @@ export function podeTransitarFichaComRole(
   return ehValidadorFicha(user);
 }
 
+/**
+ * "Devolver para correção": quem valida manda a ficha em ensaio de volta a rascunho, com motivo. Não reprova e não abre
+ * NC. Quem preenche também volta a própria ficha a rascunho, mas isso não é devolução e não pede motivo.
+ */
+export function ehDevolucao(atual: FichaStatus, destino: FichaStatus, validador: boolean): boolean {
+  return validador && atual === "em_ensaio" && destino === "rascunho";
+}
+
+export const ROTULO_DEVOLVER = "Devolver para correção";
+
+/** Título do motivo gravado na ficha: a coluna é uma só e guarda o texto da última decisão. */
+export function tituloDoMotivo(status: FichaStatus): string {
+  switch (status) {
+    case "reprovado":
+      return "Motivo da reprovação";
+    case "repetido":
+      return "Motivo da repetição";
+    case "descartado":
+      return "Motivo do descarte";
+    case "validado":
+      return "Justificativa da validação";
+    default:
+      return "Motivo da última decisão";
+  }
+}
+
 // ----------------------------------------------------------------------------
 // Conversão para StatusBadge (UI)
 // ----------------------------------------------------------------------------

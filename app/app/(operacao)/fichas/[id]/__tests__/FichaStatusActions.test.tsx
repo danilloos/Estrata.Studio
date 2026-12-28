@@ -398,3 +398,16 @@ describe("FichaStatusActions", () => {
     ).toMatch(/não permitida/);
   });
 });
+
+describe("FichaStatusActions — Devolver para correção (DECISÃO-364/368)", () => {
+  it("quem valida vê 'Devolver para correção' com motivo obrigatório", () => {
+    render(<FichaStatusActions ficha={buildFicha({ status: "em_ensaio" })} podeValidar />);
+    expect(screen.getByRole("button", { name: "Devolver para correção" })).toBeInTheDocument();
+    expect(document.querySelector('[data-status-destino="rascunho"]')).toHaveAttribute("data-exige-justificativa", "true");
+  });
+  it("quem preenche continua com 'Reabrir como rascunho', sem motivo", () => {
+    render(<FichaStatusActions ficha={buildFicha({ status: "em_ensaio" })} />);
+    expect(screen.getByRole("button", { name: "Reabrir como rascunho" })).toBeInTheDocument();
+    expect(document.querySelector('[data-status-destino="rascunho"]')).toHaveAttribute("data-exige-justificativa", "false");
+  });
+});

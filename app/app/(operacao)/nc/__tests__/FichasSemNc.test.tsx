@@ -8,7 +8,7 @@ describe("FichasSemNc (0230)", () => {
   it("lista cada ficha com link para ela", () => {
     render(<FichasSemNc fichas={[F, { ...F, id: "f2", codigo: "FE-0002" }]} mostrarObra={false} />);
     const bloco = screen.getByTestId("nc-fichas-sem-nc");
-    expect(bloco).toHaveTextContent("Fichas reprovadas sem NC em aberto (2)");
+    expect(bloco).toHaveTextContent("Fichas reprovadas ou não conformes sem NC em aberto (2)");
     expect(screen.getAllByRole("link", { name: "Abrir ficha" })[0]).toHaveAttribute("href", "/fichas/f1");
     expect(bloco).not.toHaveTextContent("Obra A");
   });
@@ -28,7 +28,7 @@ describe("FichasSemNc (0230)", () => {
   });
   it("B3b: falha na leitura diz que não deu para carregar, em vez de sumir", () => {
     render(<FichasSemNc fichas={[]} mostrarObra={false} erro />);
-    expect(screen.getByRole("alert")).toHaveTextContent(/não foi possível carregar as fichas reprovadas/i);
+    expect(screen.getByRole("alert")).toHaveTextContent(/não foi possível carregar as fichas reprovadas ou não conformes/i);
   });
   it("B3b: lista cortada pelo limite avisa que há mais", () => {
     render(<FichasSemNc fichas={[F]} mostrarObra={false} limitado />);

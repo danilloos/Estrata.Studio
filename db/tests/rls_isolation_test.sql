@@ -29163,15 +29163,15 @@ select 'C1330_laboratorio_le_remessa_peca_ficha_da_propria_concessao',
              and (select v from _tp where k = 'a_ficha_a2') = '0' then 'PASS' else 'FAIL' end,
        (select string_agg(k || '=' || v, ' · ' order by k) from _tp where k in ('a_remessa', 'a_item', 'a_ficha', 'a_ficha_a2', 'exp_remessa_a1', 'exp_item_a1', 'exp_ficha_a1'));
 
--- C1331 — o laboratório não lê obra, concessão, sondagem (nem camada, anexo, extração), cadastro, tarefa, NC, ensaio, auditoria, eixo nem histórico de decisão da ficha.
+-- C1331 — o laboratório não lê obra, concessão, sondagem (nem camada, anexo, extração), cadastro, tarefa, NC, ensaio, auditoria nem eixo. (Decisão da ficha dele: ver C1506.)
 -- (As visões vw_kpi_* são agregados das fichas que ele já lê, `security_invoker`: ver C1332.)
 insert into _test_results
 select 'C1331_laboratorio_nao_le_obra_cadastro_nc_nem_sondagem',
        case when not exists (select 1 from _tp where k in ('a_sondagem', 'a_camada', 'a_anexo', 'a_dado', 'a_obra', 'a_projeto', 'a_equipamento', 'a_empreiteira', 'a_usina', 'a_jazida',
-                                                           'a_laboratorio_cad', 'a_tarefa', 'a_nc', 'a_ensaio', 'a_auditoria', 'a_eixo', 'a_decisao', 'a_projetos_ids') and v <> '0')
+                                                           'a_laboratorio_cad', 'a_tarefa', 'a_nc', 'a_ensaio', 'a_auditoria', 'a_eixo', 'a_projetos_ids') and v <> '0')
              and (select v from _tp where k = 'a_app_user') = '1' and (select v from _tp where k = 'a_membership') = '1' then 'PASS' else 'FAIL' end,
        (select string_agg(k || '=' || v, ' · ' order by k) from _tp where k in ('a_sondagem', 'a_camada', 'a_anexo', 'a_dado', 'a_obra', 'a_projeto', 'a_equipamento', 'a_empreiteira', 'a_usina', 'a_jazida',
-                                                           'a_laboratorio_cad', 'a_tarefa', 'a_nc', 'a_ensaio', 'a_auditoria', 'a_eixo', 'a_decisao', 'a_projetos_ids', 'a_app_user', 'a_membership'));
+                                                           'a_laboratorio_cad', 'a_tarefa', 'a_nc', 'a_ensaio', 'a_auditoria', 'a_eixo', 'a_projetos_ids', 'a_app_user', 'a_membership'));
 
 -- C1332 — varredura: das tabelas e visões do esquema public, o laboratório só enxerga linha nestas (as dele, o próprio cadastro de usuário e vínculo, o cliente e as tabelas de referência sem dado de cliente).
 insert into _test_results
@@ -29180,7 +29180,7 @@ select 'C1332_laboratorio_varredura_so_enxerga_o_que_e_dele',
               select 1 from unnest(string_to_array(btrim((select v from _tp where k = 'a_ve_tudo')), ' ')) t
                where t <> '' and t <> all (array['testemunho_remessa', 'testemunho_remessa_item', 'ficha_en_saio', 'vw_laboratorio_peca', 'vw_laboratorio_peca_foto',
                                                  -- 0227: vínculo de equipamento das fichas dele e as três visões mínimas (obra, equipamento, lote)
-                                                 'ficha_equipamento', 'vw_laboratorio_obra', 'vw_laboratorio_equipamento', 'vw_laboratorio_lote',
+                                                 'ficha_equipamento', 'ficha_decisao', 'vw_laboratorio_obra', 'vw_laboratorio_equipamento', 'vw_laboratorio_lote',
                                                  -- 0227 (revisão): leitura mínima do que o cálculo da ficha usa (limites, ensaios habilitados, traço, curva)
                                                  'vw_laboratorio_limite_aceite', 'vw_laboratorio_fe_habilitada', 'vw_laboratorio_projeto_dosagem', 'vw_laboratorio_projeto_dosagem_curva',
                                                  'app_user', 'projeto_membership', 'tenant', 'tenant_politica_privacidade', 'aceite_termos',
@@ -29930,7 +29930,7 @@ select 'C1357_emissao_escrita_direta_recusada',
        (select string_agg(k || '=' || coalesce(v, 'nulo'), ' · ' order by k) from _tp where k like 'w\_%');
 
 -- C1358 — leitura: quem vê a ficha lê as emissões dela (operador, gestor, administrador, leitor e o laboratório da concessão, só das obras dele); fiscal da usina, apontador, gestor de outra concessão,
--- laboratório de outra concessão e laboratório de outro cliente leem 0; o laboratório continua sem ler as decisões da ficha.
+-- laboratório de outra concessão e laboratório de outro cliente leem 0. (As decisões da ficha: ver C1506 e C1507.)
 insert into _tp values
   ('l_operador', pg_temp.em_como('00000000-0000-0000-0000-0000000a0300', '00000000-0000-0000-0000-0000000000a1', $q$select count(*)::text from public.ficha_emissao$q$)),
   ('l_gestor', pg_temp.em_como('00000000-0000-0000-0000-0000000a0401', '00000000-0000-0000-0000-0000000000a1', $q$select count(*)::text from public.ficha_emissao$q$)),
@@ -29938,7 +29938,6 @@ insert into _tp values
   ('l_leitor', pg_temp.em_como('00000000-0000-0000-0000-0000000a0503', '00000000-0000-0000-0000-0000000000a1', $q$select count(*)::text from public.ficha_emissao$q$)),
   ('l_lab', pg_temp.em_como('00000000-0000-0000-0000-0000000a0226', '00000000-0000-0000-0000-0000000000a1', $q$select count(*)::text from public.ficha_emissao$q$)),
   ('l_lab_f01', pg_temp.em_como('00000000-0000-0000-0000-0000000a0226', '00000000-0000-0000-0000-0000000000a1', $q$select count(*)::text from public.ficha_emissao where ficha_id = '00000000-0000-0000-0000-000000228f01'$q$)),
-  ('l_lab_decisao', pg_temp.em_como('00000000-0000-0000-0000-0000000a0226', '00000000-0000-0000-0000-0000000000a1', $q$select count(*)::text from public.ficha_decisao$q$)),
   ('l_fiscal', pg_temp.em_como('00000000-0000-0000-0000-0000000a0501', '00000000-0000-0000-0000-0000000000a1', $q$select count(*)::text from public.ficha_emissao$q$)),
   ('l_apontador', pg_temp.em_como('00000000-0000-0000-0000-0000000a0502', '00000000-0000-0000-0000-0000000000a1', $q$select count(*)::text from public.ficha_emissao$q$)),
   ('l_gestor_outra', pg_temp.em_como('00000000-0000-0000-0000-0000000a0504', '00000000-0000-0000-0000-0000000000a1', $q$select count(*)::text from public.ficha_emissao$q$)),
@@ -29949,7 +29948,6 @@ select 'C1358_emissao_leitura_de_quem_ve_a_ficha',
        case when (select v from _tp where k = 'l_operador') = (select v from _tp where k = 'exp_total') and (select v from _tp where k = 'l_gestor') = (select v from _tp where k = 'exp_total')
              and (select v from _tp where k = 'l_admin') = (select v from _tp where k = 'exp_total') and (select v from _tp where k = 'l_leitor') = (select v from _tp where k = 'exp_total')
              and (select v from _tp where k = 'l_lab') = (select v from _tp where k = 'exp_total') and (select v from _tp where k = 'l_lab_f01') = (select v from _tp where k = 'exp_f01')
-             and (select v from _tp where k = 'l_lab_decisao') = '0'
              and (select v from _tp where k = 'l_fiscal') = '0' and (select v from _tp where k = 'l_apontador') = '0' and (select v from _tp where k = 'l_gestor_outra') = '0'
              and (select v from _tp where k = 'l_lab_outra') = '0' and (select v from _tp where k = 'l_lab_outro_cliente') = '0' then 'PASS' else 'FAIL' end,
        (select string_agg(k || '=' || coalesce(v, 'nulo'), ' · ' order by k) from _tp where k like 'l\_%');
@@ -32645,6 +32643,49 @@ begin
   perform pg_temp.tp_res('C1505_0239_quem_altera_e_trilha', leitor = 0 and outro = 0 and adm = 1 and trilha = 1 and antes = 'Trevo completo',
     format('leitor=%s outro=%s admin=%s trilha=%s antes=%s', leitor, outro, adm, trilha, antes));
 exception when others then reset role; perform pg_temp.tp_res('C1505_0239_quem_altera_e_trilha', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- ----------------------------------------------------------------------------
+-- 0240 — o laboratório lê as decisões das fichas dele, com o motivo (C1506 a C1508).
+-- ----------------------------------------------------------------------------
+-- C1506 — o laboratório da concessão lê toda decisão das fichas que ele enxerga, com a justificativa, e nenhuma outra.
+do $$
+declare ini int; total text; exp text; lab text; just text; fora text; f uuid;
+  l constant uuid := '00000000-0000-0000-0000-0000000a0226'; a constant uuid := '00000000-0000-0000-0000-0000000000a1';
+begin
+  select x.id into f from public.ficha_en_saio x join public.obra o on o.id = x.obra_id
+    where o.projeto_id = '00000000-0000-0000-0000-000000000a10' and x.status in ('rascunho', 'em_coleta', 'em_ensaio') and x.excluido_em is null order by x.id limit 1;
+  update public.ficha_en_saio set status = 'reprovado', motivo_reprovacao = 'C1506 motivo que o laboratório precisa ler' where id = f;
+  exp := pg_temp.em_como(l, a, $q$select count(*)::text from public.ficha_en_saio$q$);
+  select count(*)::text into total from public.ficha_decisao d join public.obra o on o.id = d.obra_id
+    where o.projeto_id = '00000000-0000-0000-0000-000000000a10' and exists (select 1 from public.ficha_en_saio x where x.id = d.ficha_id and x.excluido_em is null);
+  lab := pg_temp.em_como(l, a, $q$select count(*)::text from public.ficha_decisao$q$);
+  just := pg_temp.em_como(l, a, format('select count(*)::text from public.ficha_decisao where ficha_id = %L and justificativa like ''C1506%%''', f));
+  fora := pg_temp.em_como(l, a, $q$select count(*)::text from public.ficha_decisao d where not exists (select 1 from public.ficha_en_saio x where x.id = d.ficha_id)$q$);
+  perform pg_temp.tp_res('C1506_0240_laboratorio_le_decisao_com_motivo', f is not null and exp <> '0' and total <> '0' and lab = total and just = '1' and fora = '0',
+    format('fichas=%s esperado=%s lidas=%s motivo=%s fora=%s', exp, total, lab, just, fora));
+exception when others then perform pg_temp.tp_res('C1506_0240_laboratorio_le_decisao_com_motivo', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1507 — quem não vê as fichas dessa obra segue sem ler: laboratório de outra concessão e de outro cliente, fiscal da usina, apontador e gestor de outra concessão.
+do $$
+declare r text; a constant uuid := '00000000-0000-0000-0000-0000000000a1';
+  q constant text := $q$select count(*)::text from public.ficha_decisao d where d.justificativa like 'C1506%'$q$;
+begin
+  r := pg_temp.em_como('00000000-0000-0000-0000-0000000a0227', a, q) || ' ' || pg_temp.em_como('00000000-0000-0000-0000-0000000b0226', '00000000-0000-0000-0000-0000000000b2', q)
+    || ' ' || pg_temp.em_como('00000000-0000-0000-0000-0000000a0501', a, q) || ' ' || pg_temp.em_como('00000000-0000-0000-0000-0000000a0502', a, q)
+    || ' ' || pg_temp.em_como('00000000-0000-0000-0000-0000000a0504', a, q);
+  perform pg_temp.tp_res('C1507_0240_decisao_fechada_a_quem_nao_ve_a_ficha', r = '0 0 0 0 0', r);
+end $$;
+
+-- C1508 — ler não vira escrever: o laboratório não grava, não muda e não apaga decisão.
+do $$
+declare r text; l constant uuid := '00000000-0000-0000-0000-0000000a0226'; a constant uuid := '00000000-0000-0000-0000-0000000000a1';
+begin
+  r := pg_temp.em_como(l, a, $q$update public.ficha_decisao set justificativa = 'forjada' returning id::text$q$) || ' '
+    || pg_temp.em_como(l, a, $q$delete from public.ficha_decisao returning id::text$q$) || ' '
+    || pg_temp.em_como(l, a, $q$insert into public.ficha_decisao (ficha_id, de_status, para_status, origem) select id, 'rascunho', 'validado', 'usuario' from public.ficha_en_saio limit 1 returning id::text$q$);
+  perform pg_temp.tp_res('C1508_0240_laboratorio_nao_escreve_decisao', r = '42501 42501 42501', r);
 end $$;
 
 -- ----------------------------------------------------------------------------

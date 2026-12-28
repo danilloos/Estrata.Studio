@@ -14,13 +14,17 @@ const h = vi.hoisted(() => ({
   podeVerRelatorios: vi.fn<(obra?: string | null) => Promise<boolean>>(),
   podeFiscalizarUsina: vi.fn<(obra?: string | null) => Promise<boolean>>(),
   situacoes: vi.fn(),
+  listUsinas: vi.fn(),
+  podeAbrirLote: vi.fn<(usina: string) => Promise<boolean>>(),
   propsListagem: null as Record<string, unknown> | null,
 }));
 vi.mock("@/lib/auth", () => ({
   getActiveObraContext: async () => ({ obraId: "o1", projetoId: "p1" }),
   podeVerRelatorios: (o?: string | null) => h.podeVerRelatorios(o),
   podeFiscalizarUsina: (o?: string | null) => h.podeFiscalizarUsina(o),
+  podeAbrirLote: (u: string) => h.podeAbrirLote(u),
 }));
+vi.mock("@/lib/usina/queries", () => ({ listUsinas: (o: string) => h.listUsinas(o) }));
 vi.mock("@/lib/lote/queries", () => ({ listLotes: h.listLotes }));
 vi.mock("@/lib/lote/detalhe/media", () => ({ situacoesLaboratorioDosLotes: (...a: unknown[]) => h.situacoes(...a) }));
 vi.mock("../LoteListagem", () => ({
@@ -37,6 +41,8 @@ beforeEach(() => {
   h.listLotes.mockReset().mockResolvedValue({ rows: [{ id: "lote-antigo" }, { id: "lote-2" }], total: 2 });
   h.podeVerRelatorios.mockReset().mockResolvedValue(true);
   h.podeFiscalizarUsina.mockReset().mockResolvedValue(false);
+  h.listUsinas.mockReset().mockResolvedValue([]);
+  h.podeAbrirLote.mockReset().mockResolvedValue(false);
   h.situacoes.mockReset().mockResolvedValue(new Map([["lote-antigo", "aprovado"], ["lote-2", "reprovado"]]));
 });
 
@@ -46,6 +52,15 @@ describe("/lotes", () => {
     expect(screen.getByText("lote-antigo")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /novo lote/i })).toBeNull();
     expect(screen.getByText(/abra o lote na tela da usina/i)).toBeInTheDocument();
+  });
+
+  it("quem abre lote recebe o caminho direto para a tela de cada usina em que pode abrir (DECISÃO-456)", async () => {
+    h.listUsinas.mockResolvedValue([{ id: "u1", nome: "Usina Norte", cnpj: null }, { id: "u2", nome: "Usina Sul", cnpj: null }]);
+    h.podeAbrirLote.mockImplementation(async (u) => u === "u1");
+    render(await LotesPage({ searchParams: Promise.resolve({}) }));
+    expect(h.listUsinas).toHaveBeenCalledWith("o1");
+    expect(screen.getByRole("link", { name: "Abrir lote em Usina Norte" })).toHaveAttribute("href", "/usinas/u1");
+    expect(screen.queryByRole("link", { name: /Usina Sul/ })).toBeNull();
   });
 
   it("quem vê relatórios: a lista não muda (nada de situação de laboratório, nem leitura de fichas)", async () => {

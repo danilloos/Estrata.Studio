@@ -4,7 +4,7 @@
  * sem semear o estado, recálculo e auto-save nunca viam o default.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import type { FichaDetalheRow } from "@/lib/ficha/schema";
 
 const gradeProps: { values?: Record<string, unknown> }[] = [];
@@ -68,6 +68,21 @@ describe("GradeFichaPanel — defaults de select no estado inicial", () => {
   it("number com default (teor_projeto) não é semeado", () => {
     render(<GradeFichaPanel ficha={fichaFE20({})} />);
     expect(gradeProps.at(-1)?.values?.teor_projeto).toBeUndefined();
+  });
+});
+
+describe("GradeFichaPanel — motivo da decisão (DECISÃO-456)", () => {
+  it("mostra o motivo a quem abre a ficha e o status por extenso", () => {
+    const ficha = { ...fichaFE20({}), status: "reprovado", motivo_reprovacao: "Teor de ligante fora da faixa." } as FichaDetalheRow;
+    render(<GradeFichaPanel ficha={ficha} />);
+    const bloco = screen.getByTestId("grade-ficha-motivo");
+    expect(bloco).toHaveTextContent("Motivo da reprovação");
+    expect(bloco).toHaveTextContent("Teor de ligante fora da faixa.");
+    expect(screen.getByTestId("grade-ficha-panel-header")).toHaveTextContent("Reprovado");
+  });
+  it("sem motivo não mostra o bloco", () => {
+    render(<GradeFichaPanel ficha={fichaFE20({})} />);
+    expect(screen.queryByTestId("grade-ficha-motivo")).toBeNull();
   });
 });
 

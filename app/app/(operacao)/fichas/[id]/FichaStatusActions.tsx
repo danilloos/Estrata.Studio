@@ -4,6 +4,8 @@ import { usePodeEscrever } from "@/lib/hooks/usePodeEscrever";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { StatusTransicao } from "@/components/ui/StatusTransicao";
 import {
+ROTULO_DEVOLVER,
+ehDevolucao,
 FICHA_ACAO_LABEL,
 FICHA_PARECERES,
 FICHA_PARECER_LABEL,
@@ -103,14 +105,17 @@ Ficha descartada — estado terminal sem transições disponíveis.
 className="mt-4 flex flex-col gap-3"
 data-testid="ficha-status-acoes"
 >
-{permitted.map((target) => (
+{permitted.map((target) => {
+const devolve = ehDevolucao(statusAtual, target, podeValidar);
+return (
 <StatusTransicao
 key={target}
 target={target}
-label={FICHA_ACAO_LABEL[target]}
+label={devolve ? ROTULO_DEVOLVER : FICHA_ACAO_LABEL[target]}
 testPrefix="ficha-status"
 campos={{ fichaId: ficha.id }}
-exigeJustificativa={exigeJustificativaFicha(target)}
+exigeJustificativa={devolve || exigeJustificativaFicha(target)}
+descricao={devolve ? "A ficha volta a rascunho para quem preencheu corrigir, com o motivo escrito aqui. Não abre não conformidade." : undefined}
 executar={(fd) => updateFichaStatusAction(null, fd)}
 classeContainer={clsxForm(target)}
 classeBotao={(pending) => clsxButton(target, pending)}
@@ -118,7 +123,7 @@ dataAttrs={{
 "data-status-atual": statusAtual,
 "data-status-destino": target,
 }}
-justificativaLabel="Justificativa técnica (mínimo 20 caracteres)"
+justificativaLabel={devolve ? "O que corrigir (mínimo 20 caracteres)" : "Justificativa técnica (mínimo 20 caracteres)"}
 campoExtra={
 target === "validado" || target === "reprovado" || target === "repetido"
 ? {
@@ -147,7 +152,8 @@ data-testid={`ficha-status-parecer-${target}`}
 : undefined
 }
 />
-))}
+);
+})}
 </div>
 )}
 </section>

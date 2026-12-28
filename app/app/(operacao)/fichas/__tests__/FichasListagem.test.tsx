@@ -361,6 +361,7 @@ describe("FichasListagem — devolver em lote (T-234)", () => {
   it("confirmar fica bloqueado até o motivo ter 20 caracteres", () => {
     render(<FichasListagem rows={EM_ENSAIO} podeDevolver />);
     fireEvent.click(screen.getByTestId("ficha-sel-a"));
+    expect(screen.getByTestId("ficha-devolver-abrir")).toHaveTextContent(/^Devolver para correção$/);
     fireEvent.click(screen.getByTestId("ficha-devolver-abrir"));
     const confirmar = screen.getByTestId("ficha-devolver-confirmar");
     expect(confirmar).toBeDisabled();
@@ -379,10 +380,10 @@ describe("FichasListagem — devolver em lote (T-234)", () => {
     const fd = devolverMock.mock.calls[0][1] as FormData;
     expect(fd.getAll("fichaIds")).toEqual(["a", "b"]);
     expect(fd.get("justificativa")).toBe(MOTIVO);
-    await waitFor(() => expect(screen.getByTestId("ficha-devolver-resultado")).toHaveTextContent("2 fichas reprovadas"));
+    await waitFor(() => expect(screen.getByTestId("ficha-devolver-resultado")).toHaveTextContent("2 fichas devolvidas para correção"));
   });
 
-  it("mostra as falhas quando alguma ficha não foi reprovada", async () => {
+  it("mostra as falhas quando alguma ficha não foi devolvida", async () => {
     devolverMock.mockResolvedValue({ ok: true, devolvidas: 1, falhas: [{ fichaId: "b", error: "A ficha mudou de status." }] });
     render(<FichasListagem rows={EM_ENSAIO} podeDevolver />);
     fireEvent.click(screen.getByTestId("ficha-sel-a"));
@@ -390,7 +391,7 @@ describe("FichasListagem — devolver em lote (T-234)", () => {
     fireEvent.click(screen.getByTestId("ficha-devolver-abrir"));
     fireEvent.change(screen.getByTestId("ficha-devolver-motivo"), { target: { value: MOTIVO } });
     fireEvent.click(screen.getByTestId("ficha-devolver-confirmar"));
-    await waitFor(() => expect(screen.getByTestId("ficha-devolver-resultado")).toHaveTextContent("1 não reprovada"));
+    await waitFor(() => expect(screen.getByTestId("ficha-devolver-resultado")).toHaveTextContent("1 não devolvida"));
   });
 });
 

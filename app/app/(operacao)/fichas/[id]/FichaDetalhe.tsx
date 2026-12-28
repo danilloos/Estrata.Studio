@@ -10,6 +10,7 @@ FichaVersaoRow,
 } from "@/lib/ficha/schema";
 import { FICHA_FAMILIA_LABEL } from "@/lib/ficha/schema";
 import { autorDaVersao } from "@/lib/ficha/versao";
+import { tituloDoMotivo } from "@/lib/ficha/status";
 import { rotuloFaixa, rotuloPista } from "@/lib/trecho/status";
 import { FichaStatusActions } from "./FichaStatusActions";
 import { EquipamentosDaFicha } from "./EquipamentosDaFicha";
@@ -336,7 +337,7 @@ className="mt-4 p-3 bg-status-block-bg/20 rounded-lg border border-status-block-
 data-testid="ficha-detalhe-motivo-reprovacao"
 >
 <h3 className="font-sans font-semibold text-forest-ink text-[13px] mb-1">
-Motivo da reprovação / descarte
+{tituloDoMotivo(ficha.status)}
 </h3>
 <p className="text-app-body text-forest-ink whitespace-pre-wrap">
 {ficha.motivo_reprovacao}

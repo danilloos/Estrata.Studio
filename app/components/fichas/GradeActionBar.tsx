@@ -40,6 +40,8 @@
 import { useCallback, useState, type FormEvent } from "react";
 import clsx from "clsx";
 import {
+ROTULO_DEVOLVER,
+ehDevolucao,
 FICHA_ACAO_LABEL,
 FICHA_TRANSICOES,
 exigeJustificativaFicha,
@@ -151,6 +153,10 @@ podeValidar;
 const podeRepetirVisible =
 podeEscrever && permitted.includes("repetido") && podeValidar;
 
+// Devolver para correção (DECISÃO-368): quem valida manda a ficha em ensaio de volta a rascunho, com motivo; não abre NC.
+const podeDevolverVisible =
+podeEscrever && permitted.includes("rascunho") && ehDevolucao(status, "rascunho", podeValidar);
+
 // Descartar visível quando: status permite transição para "descartado".
 const podeDescartarVisible =
 podeEscrever && podeDescartar && permitted.includes("descartado");
@@ -251,6 +257,15 @@ tone="danger"
 />
 )}
 
+{podeDevolverVisible && (
+<FormTransicaoAcaoRapida
+fichaId={fichaId}
+target="rascunho"
+tone="attention"
+devolucao
+/>
+)}
+
 {podeRepetirVisible && (
 <FormTransicaoAcaoRapida
 fichaId={fichaId}
@@ -345,20 +360,23 @@ interface FormTransicaoAcaoRapidaProps {
 fichaId: string;
 target: FichaStatus;
 tone: Tone;
+/** Volta a rascunho pedida por quem valida: outro rótulo e motivo obrigatório. */
+devolucao?: boolean;
 }
 
 function FormTransicaoAcaoRapida({
 fichaId,
 target,
 tone,
+devolucao = false,
 }: FormTransicaoAcaoRapidaProps) {
 // T-61.2 (padrão NfeFormPanel): pending manual — React 18 não sustenta
 // isPending de useTransition através de await.
 const [pending, setPending] = useState(false);
 const [state, setState] = useState<UpdateFichaStatusState>(null);
 const [open, setOpen] = useState(false);
-const needsJust = exigeJustificativaFicha(target);
-const label = FICHA_ACAO_LABEL[target];
+const needsJust = devolucao || exigeJustificativaFicha(target);
+const label = devolucao ? ROTULO_DEVOLVER : FICHA_ACAO_LABEL[target];
 
 const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
 e.preventDefault();
@@ -418,7 +436,7 @@ data-exige-justificativa={needsJust ? "true" : "false"}
 {needsJust && (
 <label className="block">
 <span className="block text-[13px] text-lichen font-semibold mb-1">
-Justificativa técnica * (mínimo 20 caracteres)
+{devolucao ? "O que corrigir" : "Justificativa técnica"} * (mínimo 20 caracteres)
 </span>
 <textarea
 name="justificativa"
@@ -426,7 +444,7 @@ required
 minLength={20}
 maxLength={2000}
 rows={2}
-placeholder="Ex.: Resultado fora da faixa de aceitação — reensaio necessário."
+placeholder={devolucao ? "Ex.: Conferir a massa do corpo de prova 2 e refazer a leitura." : "Ex.: Resultado fora da faixa de aceitação — reensaio necessário."}
 className="w-full px-2 py-1 border border-parchment rounded text-app-body text-forest-ink resize-y focus:outline-hidden  focus:ring-1 "
 data-testid={`grade-action-justificativa-${target}`}
 />

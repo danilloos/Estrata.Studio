@@ -17,7 +17,7 @@ type Evento =
  * diz isso em vez de fingir que nunca houve decisão antes.
  *
  * 0228: junto das decisões, em ordem de data, vêm os PDFs emitidos antes da validação ("PDF não validado emitido"),
- * com quem e quando. O laboratório lê as emissões das fichas dele e segue sem ler decisões.
+ * com quem e quando. O laboratório lê as emissões e, desde a 0240, as decisões das fichas dele.
  */
 export function HistoricoDecisoes({
   decisoes,

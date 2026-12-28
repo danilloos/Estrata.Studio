@@ -3,6 +3,7 @@ import { logger } from "@/lib/logger";
 import { createServerClient } from "@/lib/supabase-server";
 import { createAdminClient } from "@/lib/supabase-admin";
 import { resolveTenantId } from "@/lib/tenant";
+import { conformidadeDoCalculo } from "@/lib/ficha/conformidade";
 import type { TarefaFormValues } from "../schema";
 import {
   notificarDecisaoCancelamentoNc,
@@ -1048,7 +1049,8 @@ export interface FichasReprovadasSemNcResultado {
 }
 
 /**
- * Fichas reprovadas que não têm NC em aberto nem encerrada (nenhuma, ou só cancelada). É o que o quadro mostra
+ * Fichas reprovadas, ou validadas com resultado Não conforme (DECISÃO-364), que não têm NC em aberto nem encerrada (nenhuma,
+ * ou só cancelada). O resultado só existe dentro do cálculo salvo, então as validadas são lidas e filtradas aqui. É o que o quadro mostra
  * para o gestor ver ficha que ficou sem tratamento. Sem embed; lê as mais recentes (limite explícito) e pergunta
  * as NC em lotes. Erro de leitura volta como `erro: true`, nunca como lista vazia.
  */
@@ -1058,22 +1060,32 @@ export async function listFichasReprovadasSemNc(
   const limite = args.limite ?? LIMITE_FICHAS_SEM_NC;
   const falha: FichasReprovadasSemNcResultado = { fichas: [], erro: true, limitado: false };
   const supabase = await createServerClient();
-  let q = supabase
-    .from("ficha_en_saio")
-    .select("id, codigo_exibicao, fe_code, obra, obra_id, criado_em")
-    .eq("status", "reprovado")
-    .is("excluido_em", null)
-    .order("criado_em", { ascending: false })
-    .limit(limite);
-  if (args.obraId) q = q.eq("obra_id", args.obraId);
-  const { data, error } = await q;
+  const ler = (status: "reprovado" | "validado") => {
+    let q = supabase
+      .from("ficha_en_saio")
+      .select("id, codigo_exibicao, fe_code, obra, obra_id, criado_em, resultado_calc")
+      .eq("status", status)
+      .is("excluido_em", null)
+      .order("criado_em", { ascending: false })
+      .limit(limite);
+    if (args.obraId) q = q.eq("obra_id", args.obraId);
+    return q;
+  };
+  const [reprovadas, validadas] = await Promise.all([ler("reprovado"), ler("validado")]);
+  const error = reprovadas.error ?? validadas.error;
   if (error) {
     logger.warn({ err: error }, "[nc.listFichasReprovadasSemNc]");
     return falha;
   }
-  const fichas = (data ?? []) as {
+  type Linha = {
     id: string; codigo_exibicao: string | null; fe_code: string; obra: string | null; obra_id: string; criado_em: string;
-  }[];
+    resultado_calc: Record<string, unknown> | null;
+  };
+  const limitado = (reprovadas.data ?? []).length >= limite || (validadas.data ?? []).length >= limite;
+  const fichas = [
+    ...((reprovadas.data ?? []) as Linha[]),
+    ...((validadas.data ?? []) as Linha[]).filter((f) => conformidadeDoCalculo(f.resultado_calc) === "nao_conforme"),
+  ].sort((a, b) => b.criado_em.localeCompare(a.criado_em));
   if (fichas.length === 0) return { fichas: [], erro: false, limitado: false };
 
   const cobertas = new Set<string>();
@@ -1104,6 +1116,6 @@ export async function listFichasReprovadasSemNc(
         criadoEm: f.criado_em,
       })),
     erro: false,
-    limitado: fichas.length >= limite,
+    limitado,
   };
 }

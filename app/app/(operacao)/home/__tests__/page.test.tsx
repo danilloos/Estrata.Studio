@@ -190,12 +190,11 @@ describe("/home — acessos (T-281 G)", () => {
   });
 
   // Q-06 (r2): o atalho "BI" leva a /qualidade (relatório).
-  it("sem relatórios: o atalho 'Ver indicadores' (/qualidade) some; os outros ficam", async () => {
+  it("sem relatórios: os atalhos de indicadores, NF-e e RAP somem; 'Novo lote' fica", async () => {
     h.verRelatorios = false;
     await renderizar();
     const hrefs = h.atalhos.map((a) => a.href);
-    expect(hrefs).not.toContain("/qualidade");
-    expect(hrefs).toEqual(expect.arrayContaining(["/nfe", "/lotes", "/rap"]));
+    expect(hrefs).toEqual(["/lotes"]);
   });
 
   it("com relatórios: o atalho 'Ver indicadores' aparece", async () => {
@@ -204,14 +203,12 @@ describe("/home — acessos (T-281 G)", () => {
   });
 
   // Campo, segunda rodada: `/lotes` barra o apontador; o atalho "Novo lote" leva para lá, então some para ele.
-  it("quem a guarda de /lotes barra (apontador): o atalho 'Novo lote' some; os outros ficam", async () => {
+  it("quem a guarda de /lotes barra (apontador): sem atalho para tela que ele não abre", async () => {
     h.verRelatorios = false;
     h.verLotes = false;
     await renderizar();
     expect(h.podeVerLotes).toHaveBeenCalledWith("o1");
-    const hrefs = h.atalhos.map((a) => a.href);
-    expect(hrefs).not.toContain("/lotes");
-    expect(hrefs).toEqual(expect.arrayContaining(["/nfe", "/rap"]));
+    expect(h.atalhos).toEqual([]);
   });
 
   it("fiscal da usina (sem relatórios, mas abre /lotes): o atalho 'Novo lote' fica", async () => {
