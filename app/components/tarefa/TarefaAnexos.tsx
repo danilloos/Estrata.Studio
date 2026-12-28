@@ -5,7 +5,7 @@ import { formatBytes, formatDate } from "@/lib/domain/format";
 import { usePodeEscrever } from "@/lib/hooks/usePodeEscrever";
 import { avisarSeSessaoExpirada } from "@/lib/session-timeout";
 import type { TarefaAnexoRow } from "@/lib/tarefa/schema";
-import { anexarArquivoTarefaAction, excluirAnexoTarefaAction } from "./actions";
+import { anexarArquivoTarefaAction, excluirAnexoTarefaAction } from "@/lib/tarefa/actions";
 
 const ACEITOS = ".pdf,.png,.jpg,.jpeg,.webp,.docx,.xlsx";
 
@@ -14,11 +14,13 @@ export interface TarefaAnexosProps {
   anexos: TarefaAnexoRow[];
   /** Recarrega o detalhe depois de anexar/excluir (o detalhe é snapshot do client). */
   onMudou: () => Promise<void>;
+  /** Mostra sem enviar nem excluir (NC encerrada ou cancelada). */
+  somenteLeitura?: boolean;
 }
 
-/** Seção "Anexos" do TarefaModal (T-172 f2). */
-export function TarefaAnexos({ tarefaId, anexos, onMudou }: TarefaAnexosProps) {
-  const podeEscrever = usePodeEscrever();
+/** Seção "Anexos" da tarefa e da NC (T-172 f2). */
+export function TarefaAnexos({ tarefaId, anexos, onMudou, somenteLeitura = false }: TarefaAnexosProps) {
+  const podeEscrever = usePodeEscrever() && !somenteLeitura;
   const inputRef = useRef<HTMLInputElement>(null);
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [enviando, setEnviando] = useState(false);

@@ -16,7 +16,13 @@ import { createTarefa, listMembrosObra } from "../queries";
 import { translatePgError, type TarefaWriteResult } from "../_shared";
 import { atribuicaoNcRecusada } from "./atribuicao";
 import { mensagemErroCancelamentoNc, type PedidoCancelamentoNc } from "./cancelamento";
-import { aberturaDaOrigem, aberturaDescargaDaOrigem, montarOcorrencias, type OcorrenciasResultado } from "./ocorrencias";
+import {
+  aberturaDaOrigem,
+  aberturaDescargaDaOrigem,
+  montarOcorrencias,
+  PREFIXO_OCORRENCIA_LOCALIZACAO,
+  type OcorrenciasResultado,
+} from "./ocorrencias";
 import {
   isEtapaNc,
   ncVeioDeFicha,
@@ -952,6 +958,37 @@ export async function listVoltasNc(tarefaIds: string[]): Promise<Map<string, Vol
   for (const { feito_por, ...l } of linhas) {
     mapa.set(l.tarefa_id, [...(mapa.get(l.tarefa_id) ?? []), { ...l, feito_por_nome: feito_por ? (nomes.get(feito_por) ?? null) : null }]);
   }
+  return mapa;
+}
+
+export interface ContagemConversaNc {
+  comentarios: number;
+  anexos: number;
+}
+
+/** Quantos comentários e anexos cada NC tem, para o cartão. Erro de leitura só tira a contagem do cartão. */
+export async function contarConversaNc(tarefaIds: string[]): Promise<Map<string, ContagemConversaNc>> {
+  const mapa = new Map<string, ContagemConversaNc>();
+  if (tarefaIds.length === 0) return mapa;
+  const supabase = await createServerClient();
+  const [comentarios, anexos] = await Promise.all([
+    supabase
+      .from("tarefa_comentario")
+      .select("tarefa_id")
+      .in("tarefa_id", tarefaIds)
+      .is("excluido_em", null)
+      .not("conteudo", "like", `${PREFIXO_OCORRENCIA_LOCALIZACAO}%`),
+    supabase.from("anexo").select("entidade_id").eq("entidade_tipo", "tarefa").in("entidade_id", tarefaIds),
+  ]);
+  const erro = comentarios.error ?? anexos.error;
+  if (erro) logger.warn({ err: erro }, "[nc.contarConversaNc]");
+  const somar = (id: string, campo: keyof ContagemConversaNc) => {
+    const c = mapa.get(id) ?? { comentarios: 0, anexos: 0 };
+    c[campo] += 1;
+    mapa.set(id, c);
+  };
+  for (const c of comentarios.data ?? []) somar(c.tarefa_id as string, "comentarios");
+  for (const a of anexos.data ?? []) somar(a.entidade_id as string, "anexos");
   return mapa;
 }
 

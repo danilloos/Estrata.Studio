@@ -17,10 +17,12 @@ vi.mock("@dnd-kit/core", () => ({
     h.onDragEnd = onDragEnd;
     return <div>{children}</div>;
   },
+  DragOverlay: () => null,
   MouseSensor: {},
   TouchSensor: {},
   KeyboardSensor: {},
   closestCorners: () => [],
+  pointerWithin: () => [],
   useSensor: () => ({}),
   useSensors: () => [],
   useDraggable: () => ({ attributes: {}, listeners: {}, setNodeRef: () => undefined, transform: null, isDragging: false }),

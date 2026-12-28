@@ -27,6 +27,7 @@ const LEITURA: Record<string, Record<string, string>> = {
   },
   "nc/actions.ts": {
     ocorrenciasNcAction: "lê as ocorrências (comentários e cargas) da NC para o painel (DECISÃO-82)",
+    conversaNcAction: "lê os comentários e os anexos da NC para o painel",
   },
   "minhas-tarefas/actions.ts": {
     carregarDetalheTarefaAction: "carrega detalhe do card para o modal",
@@ -119,7 +120,10 @@ function funcoesDe(fonte: string): Funcao[] {
   }));
 }
 
-const arquivos = listarActions(RAIZ)
+/** Actions usadas por mais de uma rota moram em `lib/<módulo>/actions.ts` e seguem a mesma regra. */
+const COMPARTILHADAS = [path.resolve(RAIZ, "../../lib/tarefa/actions.ts")];
+
+const arquivos = [...listarActions(RAIZ), ...COMPARTILHADAS]
   .map((f) => ({ rel: path.relative(RAIZ, f).split(path.sep).join("/"), fonte: readFileSync(f, "utf8") }))
   .filter((a) => /^\s*["']use server["'];?/m.test(a.fonte));
 

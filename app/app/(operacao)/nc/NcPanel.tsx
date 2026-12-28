@@ -18,9 +18,10 @@ import {
   type DisposicaoNc,
   type EtapaNc,
 } from "@/lib/tarefa/nc/status";
-import type { NcActionState } from "./actions";
+import type { ConversaNcResultado, NcActionState } from "./actions";
 import { EnviarLinkIcon, NovoIcon, SalvarIcon, ValidarIcon, VoltarIcon } from "@/components/icons/acao";
 import { NcCancelamento, type NcCancelamentoProps } from "./NcCancelamento";
+import { NcConversa } from "./NcConversa";
 import { ENCERRAR_COM_PEDIDO_NC } from "@/lib/tarefa/nc/cancelamento";
 import { fraseEncerrarComRepeticao, repeticaoEmAberto, repeticaoViva, type RepeticaoNc } from "@/lib/ficha/repeticao";
 import { FICHA_STATUS_LABEL } from "@/lib/ficha/status";
@@ -99,6 +100,8 @@ export interface NcPanelProps {
   /** 0241: fichas que repetem o ensaio desta NC, e a ação que abre a próxima. */
   repeticoes?: RepeticaoNc[];
   repetir?: (tarefaId: string) => Promise<NcActionState>;
+  /** Comentários e anexos, lidos quando o painel abre. */
+  carregarConversa?: (tarefaId: string) => Promise<ConversaNcResultado>;
 }
 
 function Voltas({ itens }: { itens: VoltaNc[] }) {
@@ -162,6 +165,7 @@ export function NcPanel({
   voltas = [],
   repeticoes = [],
   repetir,
+  carregarConversa,
 }: NcPanelProps) {
   const [ocorrencias, setOcorrencias] = useState<OcorrenciaNc[]>([]);
   const [erroOcorrencias, setErroOcorrencias] = useState(false);
@@ -421,6 +425,8 @@ export function NcPanel({
         )}
 
         {!pedidoEsperando && secaoCancelamento}
+
+        {carregarConversa && <NcConversa nc={nc} carregar={carregarConversa} onMudou={atualizar} />}
 
         {terminal && (
           <p className="text-app-label text-lichen" data-testid="nc-terminal">

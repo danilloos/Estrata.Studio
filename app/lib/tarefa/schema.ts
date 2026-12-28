@@ -163,6 +163,12 @@ export interface TarefaDetalhe {
   anexos?: TarefaAnexoRow[];
 }
 
+/** Retorno das actions de tarefa. */
+export type TarefaActionState =
+  | { ok: true; id: string }
+  | { ok: false; error?: string; fieldErrors?: Record<string, string> }
+  | null;
+
 /** Membro da obra p/ typeahead de responsáveis (projeto_membership join app_user). */
 export interface MembroObraOption {
   user_id: string;

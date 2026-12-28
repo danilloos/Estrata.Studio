@@ -13,6 +13,7 @@ vi.mock("@/lib/auth", () => ({
 }));
 vi.mock("@/lib/tarefa/nc/queries", () => ({
   listNcs: (f: unknown) => listNcs(f),
+  contarConversaNc: vi.fn(async () => new Map()),
   contarNcsCanceladas: (f: unknown) => contarNcsCanceladas(f),
   contarOutrosDecisoresNc: vi.fn(),
   listFichasReprovadasSemNc: vi.fn(),
@@ -23,6 +24,7 @@ vi.mock("@/lib/tarefa/nc/queries", () => ({
 vi.mock("@/lib/tarefa/queries", () => ({ listMembrosObra: vi.fn(async () => []) }));
 vi.mock("../actions", () => ({
   abrirNcAction: vi.fn(),
+  conversaNcAction: vi.fn(),
   decidirCancelamentoNcAction: vi.fn(),
   moverNcAction: vi.fn(),
   ocorrenciasNcAction: vi.fn(),

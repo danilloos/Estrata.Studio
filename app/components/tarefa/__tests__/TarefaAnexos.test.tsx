@@ -6,7 +6,7 @@ import { PodeEscreverProvider } from "@/lib/hooks/usePodeEscrever";
 
 const anexar = vi.fn();
 const excluir = vi.fn();
-vi.mock("../actions", () => ({
+vi.mock("@/lib/tarefa/actions", () => ({
   anexarArquivoTarefaAction: (fd: FormData) => anexar(fd),
   excluirAnexoTarefaAction: (id: string) => excluir(id),
 }));

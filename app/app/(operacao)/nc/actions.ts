@@ -39,7 +39,10 @@ import {
   type DadosNc,
   type EtapaNc,
 } from "@/lib/tarefa/nc/status";
-import type { OcorrenciasResultado } from "@/lib/tarefa/nc/ocorrencias";
+import { PREFIXO_OCORRENCIA_LOCALIZACAO, type OcorrenciasResultado } from "@/lib/tarefa/nc/ocorrencias";
+import { listAnexosTarefa } from "@/lib/tarefa/anexo/queries";
+import { getTarefaById, listMembrosObra } from "@/lib/tarefa/queries";
+import type { MembroObraOption, TarefaAnexoRow, TarefaComentarioRow } from "@/lib/tarefa/schema";
 import { hojeLocal } from "@/lib/domain/format";
 import { createFicha, getFichaById } from "@/lib/ficha/queries";
 import { fraseEncerrarComRepeticao, montarRepeticao, repeticaoEmAberto, repeticaoViva } from "@/lib/ficha/repeticao";
@@ -345,6 +348,31 @@ export async function ocorrenciasNcAction(tarefaId: string): Promise<Ocorrencias
   // P-04: o painel da NC é do quadro (relatório); a RLS ainda mostra ao fiscal/apontador a NC que abriram.
   if (!(await podeVerRelatorios(nc.obra_id))) return { ok: true, itens: [] };
   return listOcorrenciasNc(nc.id);
+}
+
+export type ConversaNcResultado =
+  | { ok: true; comentarios: TarefaComentarioRow[]; anexos: TarefaAnexoRow[]; membros: MembroObraOption[] }
+  | { ok: false };
+
+/** Comentários e anexos da NC. As ocorrências gravadas pelo banco ficam de fora: já têm lista própria no painel. */
+export async function conversaNcAction(tarefaId: string): Promise<ConversaNcResultado> {
+  await requireUser();
+  const id = z.string().guid().safeParse(tarefaId);
+  if (!id.success) return { ok: false };
+  const nc = await getNc(id.data);
+  if (!nc || !(await podeVerRelatorios(nc.obra_id))) return { ok: false };
+  const [detalhe, anexos, membros] = await Promise.all([
+    getTarefaById(nc.id),
+    listAnexosTarefa(nc.id, nc.obra_id),
+    listMembrosObra(nc.obra_id),
+  ]);
+  if (!detalhe) return { ok: false };
+  return {
+    ok: true,
+    comentarios: detalhe.comentarios.filter((c) => !c.conteudo.startsWith(PREFIXO_OCORRENCIA_LOCALIZACAO)),
+    anexos,
+    membros,
+  };
 }
 
 /** Salva campos sem mudar de etapa (botão "Salvar" do painel). */

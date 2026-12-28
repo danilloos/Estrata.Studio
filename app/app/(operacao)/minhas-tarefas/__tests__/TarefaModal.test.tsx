@@ -8,12 +8,14 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }),
 }));
 vi.mock("../actions", () => ({
-  comentarTarefaAction: vi.fn(),
   createTarefaAction: vi.fn(),
   criarSubtarefaAction: vi.fn(),
   excluirSubtarefaAction: vi.fn(),
   toggleSubtarefaAction: vi.fn(),
   updateTarefaAction: vi.fn(),
+}));
+vi.mock("@/lib/tarefa/actions", () => ({
+  comentarTarefaAction: vi.fn(),
   anexarArquivoTarefaAction: vi.fn(),
   excluirAnexoTarefaAction: vi.fn(),
 }));
