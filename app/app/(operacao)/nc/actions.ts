@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "@/lib/zod";
 import {
+  podeContestarNc,
   podeEscrever,
   podeGerirNc,
   podeMoverNc,
@@ -13,14 +14,18 @@ import {
 } from "@/lib/auth";
 import {
   abrirNcManual,
+  contestarNc,
   decidirCancelamentoNc,
   getNc,
+  linhaDoTempoNc,
+  listContestacoesNc,
   listOcorrenciasNc,
   listPedidosCancelamentoNc,
   listRepeticoesNc,
   moverEtapaNc,
   origemFichaDaNc,
   pedirCancelamentoNc,
+  responderContestacaoNc,
   retirarCancelamentoNc,
   salvarCamposNc,
   transferirResponsavelNc,
@@ -39,6 +44,7 @@ import {
   type DadosNc,
   type EtapaNc,
 } from "@/lib/tarefa/nc/status";
+import { SEM_PERMISSAO_CONTESTACAO_NC, type LinhaDoTempoResultado } from "@/lib/tarefa/nc/contestacao";
 import { PREFIXO_OCORRENCIA_LOCALIZACAO, type OcorrenciasResultado } from "@/lib/tarefa/nc/ocorrencias";
 import { listAnexosTarefa } from "@/lib/tarefa/anexo/queries";
 import { getTarefaById, listMembrosObra } from "@/lib/tarefa/queries";
@@ -296,6 +302,55 @@ export async function retirarCancelamentoNcAction(tarefaId: string, pedidoId: st
   return { ok: true, id: alvo.nc.id };
 }
 
+/** Texto obrigatório e no limite do banco; devolve o texto limpo ou o erro já ligado ao campo. */
+function lerTexto(campo: string, valor: unknown, vazio: string): { texto: string } | { ok: false; error: string; fieldErrors: Record<string, string> } {
+  const limpo = typeof valor === "string" ? valor.trim() : "";
+  const error = limpo === "" ? vazio : limpo.length > LIMITE_TEXTO_PEDIDO_NC ? FRASE_LIMITE_PEDIDO_NC : null;
+  return error ? { ok: false, error, fieldErrors: { [campo]: error } } : { texto: limpo };
+}
+
+/** Contesta a NC ou pede a reabertura (0242). Vale também em NC encerrada ou cancelada; a etapa não muda. */
+export async function contestarNcAction(tarefaId: string, texto: string): Promise<NcActionState> {
+  const user = await requireUser();
+  const id = GUID.safeParse(tarefaId);
+  if (!id.success) return { ok: false, error: "Dados inválidos." };
+  const nc = await getNc(id.data);
+  if (!nc) return { ok: false, error: "NC não encontrada ou sem acesso." };
+  if (!(await podeContestarNc(nc.obra_id))) return { ok: false, error: SEM_PERMISSAO_CONTESTACAO_NC.contestar };
+  const lido = lerTexto("texto", texto, "Escreva o motivo.");
+  if ("ok" in lido) return lido;
+  const r = await contestarNc({ tarefaId: nc.id, texto: lido.texto, autorId: user.id });
+  if (!r.ok) return r;
+  revalidatePath("/nc");
+  return { ok: true, id: nc.id };
+}
+
+/** Responde a contestação (gestor da obra ou administrador, nunca quem contestou). A resposta é sempre escrita. */
+export async function responderContestacaoNcAction(
+  tarefaId: string,
+  contestacaoId: string,
+  aceitar: boolean,
+  resposta: string
+): Promise<NcActionState> {
+  const user = await requireUser();
+  const id = GUID.safeParse(tarefaId);
+  if (!id.success || typeof aceitar !== "boolean") return { ok: false, error: "Dados inválidos." };
+  const nc = await getNc(id.data);
+  if (!nc) return { ok: false, error: "NC não encontrada ou sem acesso." };
+  if (!(await podeEscrever(nc.obra_id))) return { ok: false, error: SO_CONSULTA };
+  if (!(await podeGerirNc(nc.obra_id))) return { ok: false, error: SEM_PERMISSAO_CONTESTACAO_NC.responder };
+  const lido = lerTexto("resposta", resposta, "Escreva a resposta.");
+  if ("ok" in lido) return lido;
+  const pedido = (await listContestacoesNc([nc.id])).get(nc.id)?.find((c) => c.id === contestacaoId && c.decisao === "pendente");
+  if (!pedido) return { ok: false, error: "Este pedido não está mais esperando resposta. Recarregue o quadro." };
+  if (pedido.feito_por === user.id) return { ok: false, error: "Quem contestou não responde. Outra pessoa precisa responder." };
+  const r = await responderContestacaoNc({ contestacaoId: pedido.id, aceitar, resposta: lido.texto, quemId: user.id });
+  if (!r.ok) return r;
+  revalidatePath("/nc");
+  revalidatePath("/minhas-tarefas");
+  return { ok: true, id: nc.id };
+}
+
 /** Passa a NC para outra pessoa da obra (gestor ou administrador). O prazo e o resto da NC não mudam. */
 export async function transferirResponsavelNcAction(tarefaId: string, novoUserId: string): Promise<NcActionState> {
   const user = await requireUser();
@@ -348,6 +403,16 @@ export async function ocorrenciasNcAction(tarefaId: string): Promise<Ocorrencias
   // P-04: o painel da NC é do quadro (relatório); a RLS ainda mostra ao fiscal/apontador a NC que abriram.
   if (!(await podeVerRelatorios(nc.obra_id))) return { ok: true, itens: [] };
   return listOcorrenciasNc(nc.id);
+}
+
+/** Linha do tempo da NC, com a mesma trava das ocorrências. */
+export async function linhaDoTempoNcAction(tarefaId: string): Promise<LinhaDoTempoResultado> {
+  await requireUser();
+  const id = GUID.safeParse(tarefaId);
+  if (!id.success) return { ok: false };
+  const nc = await getNc(id.data);
+  if (!nc || !(await podeVerRelatorios(nc.obra_id))) return { ok: false };
+  return linhaDoTempoNc(nc.id);
 }
 
 export type ConversaNcResultado =

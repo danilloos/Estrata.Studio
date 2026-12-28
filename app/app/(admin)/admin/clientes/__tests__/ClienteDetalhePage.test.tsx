@@ -20,6 +20,7 @@ vi.mock("@/lib/admin/queries", () => ({
   getAdminContext: async () => h.ctx,
   getTenantById: async (id: string) => ({ id, nome: `Cliente ${id}`, slug: `c-${id}` }),
   getPrazoNcAutomatica: async () => 7,
+  getPrazoContestacao: async () => 7,
 }));
 vi.mock("../[id]/TenantFormPanel", () => ({ TenantFormPanel: () => null }));
 

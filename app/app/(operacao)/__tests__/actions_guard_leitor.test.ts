@@ -28,6 +28,7 @@ const LEITURA: Record<string, Record<string, string>> = {
   "nc/actions.ts": {
     ocorrenciasNcAction: "lê as ocorrências (comentários e cargas) da NC para o painel (DECISÃO-82)",
     conversaNcAction: "lê os comentários e os anexos da NC para o painel",
+    linhaDoTempoNcAction: "lê a linha do tempo da NC para o painel",
   },
   "minhas-tarefas/actions.ts": {
     carregarDetalheTarefaAction: "carrega detalhe do card para o modal",
@@ -73,6 +74,14 @@ const EQUIVALENTE: Record<string, Record<string, { funcao: string; motivo: strin
     reabrirTestemunhoAction: {
       funcao: "podeReabrirTestemunho",
       motivo: "0232: reabrir testemunho extraído é só do gestor e do administrador; `podeEscreverSondagem` deixaria o operador passar",
+    },
+  },
+  // 0242 (decisão do dono): contestar é justamente de quem só acompanha a obra. A função nega quem escreve nela.
+  // Prova: `nc/__tests__/actions_contestacao.test.ts` e os casos C1513 a C1518 da suíte de acesso do banco.
+  "nc/actions.ts": {
+    contestarNcAction: {
+      funcao: "podeContestarNc",
+      motivo: "0242: o leitor contesta a NC ou pede a reabertura por escrito, sem mudar a etapa; `podeEscrever` barraria quem o dono liberou",
     },
   },
   // 0227 (DECISÃO-371): o laboratório preenche a ficha, mas não escreve na obra. `podePreencherFicha` inclui quem

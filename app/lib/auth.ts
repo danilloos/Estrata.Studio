@@ -1015,3 +1015,17 @@ export async function podeGerirNc(obraId: string): Promise<boolean> {
   }
   return Boolean(data);
 }
+
+/**
+ * 0242: contestar NC ou pedir a reabertura — quem acompanha a obra sem escrever nela (papel leitor).
+ * Espelha `pode_contestar_nc`; quem responde é `podeGerirNc`.
+ */
+export async function podeContestarNc(obraId: string): Promise<boolean> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("pode_contestar_nc", { p_obra: obraId });
+  if (error) {
+    logger.warn({ err: error }, "[auth.podeContestarNc]");
+    return false;
+  }
+  return Boolean(data);
+}

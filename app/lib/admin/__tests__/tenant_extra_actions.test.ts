@@ -399,6 +399,19 @@ describe("0230 salvarTenantAction — prazo da NC automática (dias corridos, po
     expect(updatePayloadMock.mock.calls[0][0]).not.toHaveProperty("prazo_nc_automatica_dias");
   });
 
+  it("0242: o prazo da contestação segue a mesma regra", async () => {
+    await salvarTenantAction(TENANT_ID, { ...base, prazo_resposta_contestacao_dias: 12 });
+    expect(updatePayloadMock.mock.calls[0][0]).toMatchObject({ prazo_resposta_contestacao_dias: 12 });
+    updatePayloadMock.mockClear();
+    expect(await salvarTenantAction(TENANT_ID, { ...base, prazo_resposta_contestacao_dias: 91 })).toMatchObject({
+      ok: false, fieldErrors: { prazo_resposta_contestacao_dias: expect.any(String) },
+    });
+    authState.isTenantAdmin = false;
+    rpcMock.mockResolvedValue({ data: true, error: null });
+    await salvarTenantAction(TENANT_ID, { ...base, prazo_resposta_contestacao_dias: 12 });
+    expect(updatePayloadMock.mock.calls[0][0]).not.toHaveProperty("prazo_resposta_contestacao_dias");
+  });
+
   it("fora de 1 a 90, ou não inteiro, é recusado com a frase do campo", async () => {
     for (const v of [0, 91, 7.5]) {
       updatePayloadMock.mockClear();

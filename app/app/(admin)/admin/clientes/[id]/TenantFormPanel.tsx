@@ -23,6 +23,7 @@ export function TenantFormPanel({
   tenant,
   isOwnTenant,
   prazoNcAutomaticaDias,
+  prazoContestacaoDias,
   podeEditarPrazoNc = false,
   soEmpresa = false,
 }: {
@@ -30,6 +31,8 @@ export function TenantFormPanel({
   isOwnTenant: boolean;
   /** 0230: prazo atual da NC automática. `undefined` = o banco ainda não tem a coluna: o campo não aparece. */
   prazoNcAutomaticaDias?: number;
+  /** 0242: prazo para responder contestação de NC. `undefined` = banco sem a coluna: o campo não aparece. */
+  prazoContestacaoDias?: number;
   /** Só o administrador do cliente muda o prazo (a action repete a regra). */
   podeEditarPrazoNc?: boolean;
   /** Tela "Minha empresa": esconde o que só o Master muda (slug, status, versões e assumir); a action repete a regra. */
@@ -64,6 +67,7 @@ export function TenantFormPanel({
     };
   }, [tenant.logo_url]);
   const [prazoNc, setPrazoNc] = useState(prazoNcAutomaticaDias ?? 7);
+  const [prazoContestacao, setPrazoContestacao] = useState(prazoContestacaoDias ?? 7);
 
   const [state, setState] = useState<AdminActionState | null>(null);
   const [pending, setPending] = useState(false);
@@ -92,6 +96,7 @@ export function TenantFormPanel({
           politica_qualidade_codigo: politicaCodigo,
           cor_acento: cor,
           ...(prazoNcAutomaticaDias !== undefined && podeEditarPrazoNc ? { prazo_nc_automatica_dias: prazoNc } : {}),
+          ...(prazoContestacaoDias !== undefined && podeEditarPrazoNc ? { prazo_resposta_contestacao_dias: prazoContestacao } : {}),
         });
         setState(result);
         if (result.ok) router.refresh();
@@ -306,6 +311,31 @@ export function TenantFormPanel({
             </p>
             {fieldError("prazo_nc_automatica_dias") && (
               <p className="text-app-label text-status-block-text mt-1">{fieldError("prazo_nc_automatica_dias")}</p>
+            )}
+          </div>
+        )}
+
+        {prazoContestacaoDias !== undefined && (
+          <div>
+            <label className="block">
+              <span className="text-app-label font-medium text-lichen">Prazo para responder contestação de NC (dias corridos)</span>
+              <input
+                type="number"
+                min={1}
+                max={90}
+                value={prazoContestacao}
+                disabled={!podeEditarPrazoNc}
+                onChange={(e) => setPrazoContestacao(Number(e.target.value))}
+                className="mt-1 w-full px-3 py-2 rounded-input border border-data text-app-body tnum"
+              />
+            </label>
+            <p className="mt-1 text-app-label text-lichen">
+              {podeEditarPrazoNc
+                ? "Vale para os pedidos feitos depois da mudança. Não há norma por trás do número."
+                : "Só o administrador do cliente muda este prazo."}
+            </p>
+            {fieldError("prazo_resposta_contestacao_dias") && (
+              <p className="text-app-label text-status-block-text mt-1">{fieldError("prazo_resposta_contestacao_dias")}</p>
             )}
           </div>
         )}

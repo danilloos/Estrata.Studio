@@ -27,6 +27,8 @@ import { CONVITE_TTL_HORAS, RECUPERACAO_TTL_HORAS } from "@/lib/neon/usuarios";
  *   | NC aberta               | `notificarNcAberta`          | `lib/tarefa/nc/queries.ts`                     |
  *   | pedido de cancelamento  | `notificarPedidoCancelamentoNc` | `lib/tarefa/nc/queries.ts`                  |
  *   | decisão do cancelamento | `notificarDecisaoCancelamentoNc`| `lib/tarefa/nc/queries.ts`                  |
+ *   | contestação da NC       | `notificarContestacaoNc`     | `lib/tarefa/nc/queries.ts`                     |
+ *   | resposta da contestação | `notificarRespostaContestacaoNc`| `lib/tarefa/nc/queries.ts`                  |
  *   | responsável da NC       | `notificarResponsavelNc`     | `lib/tarefa/nc/queries.ts`                     |
  *   | prazo da NC vencido     | `notificarPrazoNc`           | `lib/tarefa/nc/aviso_prazo.ts` (rotina)        |
  *   | nome/CNPJ da empresa    | `notificarCadastroEmpresaAlterado` | `lib/admin/tenant/gravar.ts`           |
@@ -321,6 +323,87 @@ export async function notificarDecisaoCancelamentoNc(input: {
       dados: [{ rotulo: "Número", valor: input.numero }],
       cta: { label: "Abrir não conformidade", href: linkNc(input.tarefaId) },
       motivo: "Você recebeu este aviso porque pediu o cancelamento desta não conformidade.",
+    }),
+  });
+}
+
+/** 0242: avisa quem pode responder que há contestação ou pedido de reabertura. Falha de envio nunca trava o pedido. */
+export async function notificarContestacaoNc(input: {
+  email: string;
+  nome: string;
+  numero: string;
+  titulo: string;
+  autor: string;
+  reabertura: boolean;
+  texto: string;
+  /** Último dia para responder (AAAA-MM-DD). */
+  prazo: string;
+  tarefaId: string;
+}): Promise<void> {
+  const oque = input.reabertura ? "Pedido de reabertura" : "Contestação";
+  const fez = input.reabertura ? "pediu a reabertura" : "contestou";
+  await sendSystemEmail({
+    to: input.email,
+    subject: assuntoEmail(`${input.numero} — ${oque} para responder`),
+    ...renderEmailShell({
+      marca: await marcaDoDestinatario(input.email),
+      preheader: `${input.numero}: ${input.autor} ${fez}. Responda até ${formatDate(input.prazo)}.`,
+      titulo: `${input.numero} — ${input.titulo}`,
+      nome: input.nome,
+      status: { tom: "atencao", texto: `${oque} sem resposta` },
+      paragrafos: [
+        `${neg(input.autor)} ${input.reabertura ? "pediu a reabertura desta não conformidade." : "contestou esta não conformidade."}`,
+        input.texto,
+        input.reabertura
+          ? "Se você aceitar, o sistema abre uma não conformidade nova, ligada a esta."
+          : "A não conformidade continua na mesma etapa e com o mesmo prazo.",
+      ],
+      dados: [
+        { rotulo: "Número", valor: input.numero },
+        { rotulo: "Responder até", valor: formatDate(input.prazo) ?? input.prazo },
+      ],
+      cta: { label: "Responder", href: linkNc(input.tarefaId) },
+      motivo: "Você recebeu este aviso porque pode responder contestações desta obra como gestor ou administrador.",
+    }),
+  });
+}
+
+/** 0242: leva a resposta a quem contestou ou pediu a reabertura. */
+export async function notificarRespostaContestacaoNc(input: {
+  email: string;
+  nome: string;
+  numero: string;
+  titulo: string;
+  reabertura: boolean;
+  aceita: boolean;
+  quem: string;
+  resposta: string;
+  ncNova: { id: string; numero: string } | null;
+  tarefaId: string;
+}): Promise<void> {
+  const oque = input.reabertura ? "pedido de reabertura" : "contestação";
+  const situacao = input.reabertura ? (input.aceita ? "aceito" : "recusado") : input.aceita ? "aceita" : "recusada";
+  await sendSystemEmail({
+    to: input.email,
+    subject: assuntoEmail(`${input.numero} — ${input.reabertura ? "Pedido de reabertura" : "Contestação"} ${situacao}`),
+    ...renderEmailShell({
+      marca: await marcaDoDestinatario(input.email),
+      preheader: `${input.numero}: ${input.quem} respondeu. Resultado: ${situacao}.`,
+      titulo: `${input.numero} — ${input.titulo}`,
+      nome: input.nome,
+      status: { tom: input.aceita ? "ok" : "atencao", texto: input.reabertura ? `Pedido ${situacao}` : `Contestação ${situacao}` },
+      paragrafos: [
+        `${neg(input.quem)} respondeu ${input.reabertura ? "ao seu" : "à sua"} ${oque}. Resultado: ${neg(situacao)}.`,
+        input.resposta,
+        input.ncNova
+          ? `O tratamento segue na não conformidade ${neg(input.ncNova.numero)}, ligada a esta.`
+          : "A não conformidade continua na mesma etapa.",
+      ],
+      dados: [{ rotulo: "Número", valor: input.numero }],
+      cta: input.ncNova
+        ? { label: "Abrir a NC nova", href: linkNc(input.ncNova.id) }
+        : { label: "Abrir não conformidade", href: linkNc(input.tarefaId) },
+      motivo: "Você recebeu este aviso porque contestou esta não conformidade ou pediu a reabertura dela.",
     }),
   });
 }

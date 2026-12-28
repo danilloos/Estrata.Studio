@@ -54,11 +54,13 @@ export interface NcCartaoProps {
   hoje: string;
   /** 0230: há pedido de cancelamento esperando outra pessoa conferir. */
   emConferencia: boolean;
+  /** 0242: contestação ou pedido de reabertura sem resposta. */
+  contestacao?: { texto: string; vencida: boolean } | null;
   conversa?: ContagemConversaNc;
 }
 
 /** O desenho do cartão, igual na coluna e enquanto é arrastado. */
-export function NcCartaoConteudo({ nc, hoje, emConferencia, conversa }: NcCartaoProps) {
+export function NcCartaoConteudo({ nc, hoje, emConferencia, contestacao, conversa }: NcCartaoProps) {
   const prazo = prazoEmPalavras(nc, hoje);
   const [primeiro, ...outros] = nc.responsaveis;
   return (
@@ -77,6 +79,13 @@ export function NcCartaoConteudo({ nc, hoje, emConferencia, conversa }: NcCartao
         <p className="mt-3 text-app-label font-semibold text-status-warn-text" data-testid={`nc-card-conferencia-${nc.id}`}>
           <span aria-hidden className="amostra amostra-andamento mr-1.5 align-[-1px]" />
           Cancelamento em conferência
+        </p>
+      )}
+
+      {contestacao && (
+        <p className={clsx("mt-3 text-app-label font-semibold", contestacao.vencida ? "text-status-block-text" : "text-status-warn-text")}>
+          <span aria-hidden className="amostra amostra-andamento mr-1.5 align-[-1px]" />
+          {contestacao.texto}
         </p>
       )}
 

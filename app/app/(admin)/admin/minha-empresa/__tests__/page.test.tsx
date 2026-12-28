@@ -15,6 +15,7 @@ vi.mock("@/lib/admin/queries", () => ({
   requireAdmin: async () => h.ctx,
   getTenantById: async (id: string) => ({ id, nome: `Cliente ${id}` }),
   getPrazoNcAutomatica: async () => 7,
+  getPrazoContestacao: async () => 7,
 }));
 vi.mock("../../clientes/[id]/TenantFormPanel", () => ({
   TenantFormPanel: (p: unknown) => {

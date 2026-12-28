@@ -7,15 +7,24 @@ import { conformidadeDoCalculo } from "@/lib/ficha/conformidade";
 import type { RepeticaoNc } from "@/lib/ficha/repeticao";
 import type { TarefaFormValues } from "../schema";
 import {
+  notificarContestacaoNc,
   notificarDecisaoCancelamentoNc,
   notificarNcAberta,
   notificarPedidoCancelamentoNc,
   notificarResponsavelNc,
+  notificarRespostaContestacaoNc,
 } from "@/lib/notifications/templates";
 import { createTarefa, listMembrosObra } from "../queries";
 import { translatePgError, type TarefaWriteResult } from "../_shared";
 import { atribuicaoNcRecusada } from "./atribuicao";
 import { mensagemErroCancelamentoNc, type PedidoCancelamentoNc } from "./cancelamento";
+import {
+  mensagemErroContestacaoNc,
+  ncTerminada,
+  type ContestacaoNc,
+  type EventoNc,
+  type LinhaDoTempoResultado,
+} from "./contestacao";
 import {
   aberturaDaOrigem,
   aberturaDescargaDaOrigem,
@@ -920,45 +929,182 @@ export async function listPedidosCancelamentoNc(tarefaIds: string[]): Promise<Ma
   return mapa;
 }
 
-export interface VoltaNc {
-  id: string;
-  tarefa_id: string;
-  de_etapa: EtapaNc;
-  para_etapa: EtapaNc;
-  motivo: string;
-  feito_por_nome: string | null;
-  feito_em: string;
-}
+// ----------------------------------------------------------------------------
+// Contestação, pedido de reabertura e linha do tempo (0242)
+// ----------------------------------------------------------------------------
 
-/**
- * Voltas de etapa de cada NC (tabela `tarefa_nc_retorno`, 0230), da mais antiga para a mais nova. Mesma tolerância
- * dos pedidos: erro de leitura, como banco ainda sem a tabela, devolve mapa vazio.
- */
-export async function listVoltasNc(tarefaIds: string[]): Promise<Map<string, VoltaNc[]>> {
-  const mapa = new Map<string, VoltaNc[]>();
+type LinhaContestacao = Omit<ContestacaoNc, "feito_por_nome" | "respondido_por_nome" | "nc_nova_numero"> & { respondido_por: string | null };
+const CONTESTACAO_SELECT =
+  "id, tarefa_id, etapa_no_pedido, texto, feito_por, feito_em, prazo, decisao, respondido_por, respondido_em, resposta, nc_nova_id";
+
+/** Contestações de cada NC, da mais nova para a mais antiga. Tolerante: erro de leitura devolve mapa vazio. */
+export async function listContestacoesNc(tarefaIds: string[]): Promise<Map<string, ContestacaoNc[]>> {
+  const mapa = new Map<string, ContestacaoNc[]>();
   if (tarefaIds.length === 0) return mapa;
   const supabase = await createServerClient();
   const { data, error } = await supabase
-    .from("tarefa_nc_retorno")
-    .select("id, tarefa_id, de_etapa, para_etapa, motivo, feito_por, feito_em")
+    .from("nc_contestacao")
+    .select(CONTESTACAO_SELECT)
     .in("tarefa_id", tarefaIds)
-    .order("feito_em", { ascending: true });
+    .order("feito_em", { ascending: false });
   if (error) {
-    logger.warn({ err: error }, "[nc.listVoltasNc]");
+    logger.warn({ err: error }, "[nc.listContestacoesNc]");
     return mapa;
   }
-  type Linha = Omit<VoltaNc, "feito_por_nome"> & { feito_por: string | null };
-  const linhas = ((data ?? []) as Linha[]).slice().sort((a, b) => (a.feito_em < b.feito_em ? -1 : 1));
-  const uids = [...new Set(linhas.map((l) => l.feito_por).filter((u): u is string => !!u))];
+  const linhas = ((data ?? []) as LinhaContestacao[]).slice().sort((a, b) => (a.feito_em < b.feito_em ? 1 : -1));
+  const uids = [...new Set(linhas.flatMap((l) => [l.feito_por, l.respondido_por]).filter((u): u is string => !!u))];
   const nomes = new Map<string, string>();
   if (uids.length > 0) {
     const { data: us } = await supabase.from("app_user").select("id, nome").in("id", uids);
     for (const u of us ?? []) nomes.set(u.id as string, (u.nome as string) ?? "");
   }
-  for (const { feito_por, ...l } of linhas) {
-    mapa.set(l.tarefa_id, [...(mapa.get(l.tarefa_id) ?? []), { ...l, feito_por_nome: feito_por ? (nomes.get(feito_por) ?? null) : null }]);
+  const novas = [...new Set(linhas.map((l) => l.nc_nova_id).filter((i): i is string => !!i))];
+  const numeros = new Map<string, string | null>();
+  if (novas.length > 0) {
+    const { data: ts } = await supabase.from("tarefa").select("id, numero").in("id", novas);
+    for (const t of ts ?? []) numeros.set(t.id as string, (t.numero as string | null) ?? null);
+  }
+  for (const { respondido_por, ...l } of linhas) {
+    const item: ContestacaoNc = {
+      ...l,
+      feito_por_nome: l.feito_por ? (nomes.get(l.feito_por) ?? null) : null,
+      respondido_por_nome: respondido_por ? (nomes.get(respondido_por) ?? null) : null,
+      nc_nova_numero: l.nc_nova_id ? (numeros.get(l.nc_nova_id) ?? null) : null,
+    };
+    mapa.set(l.tarefa_id, [...(mapa.get(l.tarefa_id) ?? []), item]);
   }
   return mapa;
+}
+
+/** A linha recém-gravada, pela conexão do dono: serve só para montar os avisos por e-mail. */
+async function contestacaoGravada(id: string): Promise<LinhaContestacao | null> {
+  const { data } = await createAdminClient().from("nc_contestacao").select(CONTESTACAO_SELECT).eq("id", id).maybeSingle();
+  return (data as LinhaContestacao | null) ?? null;
+}
+
+/** Registra a contestação ou o pedido de reabertura (`nc_contestar`). A NC não muda de etapa. */
+export async function contestarNc(args: { tarefaId: string; texto: string; autorId: string }): Promise<ResultadoCancelamentoNc> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("nc_contestar", { p_tarefa: args.tarefaId, p_texto: args.texto });
+  if (error) return { ok: false, error: mensagemErroContestacaoNc(error, "Falha ao registrar a contestação.", "contestar") };
+
+  // O pedido já está gravado: aviso que falha só loga.
+  try {
+    const [p, c] = await Promise.all([pessoasDaNc(args.tarefaId), contestacaoGravada(data as string)]);
+    if (p && c) {
+      const autor = p.usuarios.find((u) => u.id === args.autorId)?.nome ?? "Quem acompanha a obra";
+      for (const u of p.usuarios) {
+        if (!u.email || u.id === args.autorId || !(u.is_tenant_admin || p.gestores.has(u.id))) continue;
+        Promise.resolve(
+          notificarContestacaoNc({
+            email: u.email,
+            nome: u.nome,
+            numero: p.tarefa.numero ?? "sem número",
+            titulo: p.tarefa.titulo,
+            autor,
+            reabertura: ncTerminada(c.etapa_no_pedido),
+            texto: c.texto,
+            prazo: c.prazo,
+            tarefaId: args.tarefaId,
+          })
+        ).catch((err: unknown) => logger.warn({ err, tarefaId: args.tarefaId }, "[nc.contestarNc] envio"));
+      }
+    }
+  } catch (err) {
+    logger.warn({ err, tarefaId: args.tarefaId }, "[nc.contestarNc] avisos");
+  }
+  return { ok: true };
+}
+
+/**
+ * Responde (`nc_contestacao_responder`). Aceita em NC terminada: o banco abre a NC nova, ou aponta a que já trata o
+ * caso. Quem contestou recebe a resposta; o responsável só é avisado da NC que nasceu agora.
+ */
+export async function responderContestacaoNc(args: {
+  contestacaoId: string;
+  aceitar: boolean;
+  resposta: string;
+  quemId: string;
+}): Promise<ResultadoCancelamentoNc> {
+  const supabase = await createServerClient();
+  const { error } = await supabase.rpc("nc_contestacao_responder", {
+    p_id: args.contestacaoId,
+    p_aceitar: args.aceitar,
+    p_resposta: args.resposta,
+  });
+  if (error) return { ok: false, error: mensagemErroContestacaoNc(error, "Falha ao registrar a resposta.", "responder") };
+
+  try {
+    const c = await contestacaoGravada(args.contestacaoId);
+    const p = c ? await pessoasDaNc(c.tarefa_id) : null;
+    if (c && p) await avisarResposta(c, p, args.quemId);
+  } catch (err) {
+    logger.warn({ err, contestacaoId: args.contestacaoId }, "[nc.responderContestacaoNc] avisos");
+  }
+  return { ok: true };
+}
+
+async function avisarResposta(c: LinhaContestacao, p: NonNullable<Awaited<ReturnType<typeof pessoasDaNc>>>, quemId: string): Promise<void> {
+  const falhou = (err: unknown) => logger.warn({ err, contestacaoId: c.id }, "[nc.responderContestacaoNc] envio");
+  const quem = p.usuarios.find((u) => u.id === quemId)?.nome ?? "O gestor da obra";
+  const admin = createAdminClient();
+  const { data } = c.nc_nova_id
+    ? await admin.from("tarefa").select("id, numero, titulo, criado_em").eq("id", c.nc_nova_id).maybeSingle()
+    : { data: null };
+  const nova = data as { id: string; numero: string | null; titulo: string; criado_em: string } | null;
+
+  const autor = p.usuarios.find((u) => u.id === c.feito_por);
+  if (autor?.email) {
+    Promise.resolve(
+      notificarRespostaContestacaoNc({
+        email: autor.email,
+        nome: autor.nome,
+        numero: p.tarefa.numero ?? "sem número",
+        titulo: p.tarefa.titulo,
+        reabertura: ncTerminada(c.etapa_no_pedido),
+        aceita: c.decisao === "aceita",
+        quem,
+        resposta: c.resposta ?? "",
+        ncNova: nova ? { id: nova.id, numero: nova.numero ?? "sem número" } : null,
+        tarefaId: p.tarefa.id,
+      })
+    ).catch(falhou);
+  }
+
+  // NC nova e resposta saem da mesma transação: mesma hora = nasceu agora; hora diferente = já existia.
+  const nasceuAgora = nova && c.respondido_em && new Date(nova.criado_em).getTime() === new Date(c.respondido_em).getTime();
+  if (!nasceuAgora) return;
+  const { data: atrib } = await admin
+    .from("tarefa_atribuicao")
+    .select("user_id")
+    .eq("tarefa_id", nova.id)
+    .eq("papel", "responsavel")
+    .is("removido_em", null);
+  const responsaveis = new Set(((atrib ?? []) as { user_id: string }[]).map((a) => a.user_id));
+  for (const u of p.usuarios) {
+    if (!u.email || u.id === quemId || !responsaveis.has(u.id)) continue;
+    Promise.resolve(
+      notificarResponsavelNc({
+        email: u.email,
+        nome: u.nome,
+        numero: nova.numero ?? "sem número",
+        titulo: nova.titulo,
+        quemPassou: quem,
+        tarefaId: nova.id,
+      })
+    ).catch(falhou);
+  }
+}
+
+/** Abertura, trocas de etapa e NC ligadas, em ordem. Erro vira aviso na tela, não lista vazia. */
+export async function linhaDoTempoNc(tarefaId: string): Promise<LinhaDoTempoResultado> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("nc_linha_do_tempo", { p_tarefa: tarefaId });
+  if (error) {
+    logger.warn({ err: error, tarefaId }, "[nc.linhaDoTempoNc]");
+    return { ok: false };
+  }
+  return { ok: true, itens: (data ?? []) as EventoNc[] };
 }
 
 export interface ContagemConversaNc {
@@ -992,7 +1138,7 @@ export async function contarConversaNc(tarefaIds: string[]): Promise<Map<string,
   return mapa;
 }
 
-/** Ensaios repetidos de cada NC (0241), do mais antigo para o mais novo. Mesma tolerância das voltas: erro devolve mapa vazio. */
+/** Ensaios repetidos de cada NC (0241), do mais antigo para o mais novo. Tolerante: erro devolve mapa vazio. */
 export async function listRepeticoesNc(tarefaIds: string[]): Promise<Map<string, RepeticaoNc[]>> {
   const mapa = new Map<string, RepeticaoNc[]>();
   if (tarefaIds.length === 0) return mapa;

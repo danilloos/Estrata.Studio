@@ -67,6 +67,10 @@ export async function salvarTenantAction(
     ...(podeAdministrarCliente(ctx) && tenantId === ctx!.tenantId && parsed.data.prazo_nc_automatica_dias !== undefined
       ? { prazo_nc_automatica_dias: parsed.data.prazo_nc_automatica_dias }
       : {}),
+    // 0242: mesma regra para o prazo de resposta da contestação.
+    ...(podeAdministrarCliente(ctx) && tenantId === ctx!.tenantId && parsed.data.prazo_resposta_contestacao_dias !== undefined
+      ? { prazo_resposta_contestacao_dias: parsed.data.prazo_resposta_contestacao_dias }
+      : {}),
     atualizado_em: new Date().toISOString(),
   };
   // B-09 (DECISÃO-30): status, slug e versões só pelo Master — o admin do

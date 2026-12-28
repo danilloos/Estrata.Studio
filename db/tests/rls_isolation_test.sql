@@ -32767,6 +32767,151 @@ begin
 end $$;
 
 -- ----------------------------------------------------------------------------
+-- 0242 — contestação e pedido de reabertura de NC, com linha do tempo (C1513 a C1518).
+-- ----------------------------------------------------------------------------
+create function pg_temp.nc242_pedir(p_uid text, p_nc text, p_texto text) returns text language sql as $f$
+  select pg_temp.nc230_le(p_uid, format('select public.nc_contestar(%L, %L)::text', p_nc, p_texto))
+$f$;
+create function pg_temp.nc242_responder(p_uid text, p_id text, p_aceitar boolean, p_resposta text) returns text language sql as $f$
+  select pg_temp.nc230_le(p_uid, format('select coalesce(public.nc_contestacao_responder(%L, %L, %L)::text, ''sem_nc_nova'')', p_id, p_aceitar, p_resposta))
+$f$;
+
+-- C1513 — contesta só quem lê a NC e não escreve na obra (papel leitor); a etapa não muda; o prazo segue o cliente; um pedido aberto por pessoa.
+do $$
+declare v_neg text; v_ok text; v_vazio text; v_dupla text; v_n int; v_etapa text; v_prazo int; v_prazo10 int; v_ok2 text;
+  l constant text := '00000000-0000-0000-0000-0000000a0503'; n1 constant text := '00000000-0000-0000-0000-000a24201001'; n2 constant text := '00000000-0000-0000-0000-000a24201002';
+begin
+  perform pg_temp.nc229_nova(n1, '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-0000000000a1', 'origem-242-1', '00000000-0000-0000-0000-0000000a0100');
+  perform pg_temp.nc229_nova(n2, '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-0000000000a1', 'origem-242-2', '00000000-0000-0000-0000-0000000a0100');
+  select string_agg(a || '=' || pg_temp.nc242_pedir(u, n1, 'Não concordo.'), ' ' order by a) into v_neg
+    from (values ('admin', '00000000-0000-0000-0000-0000000a0100'), ('gestor', '00000000-0000-0000-0000-0000000a0401'),
+                 ('operador', '00000000-0000-0000-0000-0000000a0404'), ('fiscal_usina', '00000000-0000-0000-0000-0000000a0501'),
+                 ('laboratorio', '00000000-0000-0000-0000-0000000a2306'), ('gestor_outra_obra', '00000000-0000-0000-0000-0000000a2305'),
+                 ('outro_cliente', '00000000-0000-0000-0000-0000000b0200')) x(a, u);
+  select count(*) into v_n from public.nc_contestacao where tarefa_id = n1::uuid;
+  v_vazio := pg_temp.nc242_pedir(l, n1, '   ');
+  v_ok := pg_temp.nc242_pedir(l, n1, 'O ensaio foi feito em outro trecho.');
+  v_dupla := pg_temp.nc242_pedir(l, n1, 'De novo.');
+  select t.etapa_nc, c.prazo - (now() at time zone 'America/Sao_Paulo')::date into v_etapa, v_prazo
+    from public.nc_contestacao c join public.tarefa t on t.id = c.tarefa_id where c.tarefa_id = n1::uuid;
+  update public.tenant set prazo_resposta_contestacao_dias = 10 where id = '00000000-0000-0000-0000-0000000000a1';
+  v_ok2 := pg_temp.nc242_pedir(l, n2, 'Outro pedido.');
+  select c.prazo - (now() at time zone 'America/Sao_Paulo')::date into v_prazo10 from public.nc_contestacao c where c.tarefa_id = n2::uuid;
+  update public.tenant set prazo_resposta_contestacao_dias = 7 where id = '00000000-0000-0000-0000-0000000000a1';
+  perform pg_temp.tp_res('C1513_0242_so_o_leitor_contesta',
+    v_neg = 'admin=ERRO:42501 fiscal_usina=ERRO:42501 gestor=ERRO:42501 gestor_outra_obra=ERRO:42501 laboratorio=ERRO:42501 operador=ERRO:42501 outro_cliente=ERRO:42501'
+      and v_n = 0 and v_vazio = 'ERRO:23514' and v_ok not like 'ERRO:%' and v_dupla = 'ERRO:23514' and v_etapa = 'aberta' and v_prazo = 7 and v_ok2 not like 'ERRO:%' and v_prazo10 = 10,
+    format('negados=[%s] gravados=%s vazio=%s leitor=%s segundo=%s etapa=%s prazo=%s prazo10=%s', v_neg, v_n, v_vazio, v_ok, v_dupla, v_etapa, v_prazo, v_prazo10));
+end $$;
+
+-- C1514 — responde só o gestor da obra ou o administrador, por escrito e uma vez. Com a NC em andamento, aceitar não cria outra NC.
+do $$
+declare v_id text; v_id2 text; v_neg text; v_vazio text; v_recusa text; v_outra text; v_aceita text; v_n int; v_etapa text; r record;
+begin
+  select id::text into v_id from public.nc_contestacao where tarefa_id = '00000000-0000-0000-0000-000a24201001';
+  select id::text into v_id2 from public.nc_contestacao where tarefa_id = '00000000-0000-0000-0000-000a24201002';
+  select string_agg(a || '=' || pg_temp.nc242_responder(u, v_id, false, 'Resposta.'), ' ' order by a) into v_neg
+    from (values ('leitor', '00000000-0000-0000-0000-0000000a0503'), ('operador', '00000000-0000-0000-0000-0000000a0404'),
+                 ('laboratorio', '00000000-0000-0000-0000-0000000a2306'), ('gestor_outra_obra', '00000000-0000-0000-0000-0000000a2305'),
+                 ('outro_cliente', '00000000-0000-0000-0000-0000000b0200')) x(a, u);
+  v_vazio := pg_temp.nc242_responder('00000000-0000-0000-0000-0000000a0401', v_id, true, ' ');
+  v_recusa := pg_temp.nc242_responder('00000000-0000-0000-0000-0000000a0401', v_id, false, 'O trecho confere com a planilha.');
+  v_outra := pg_temp.nc242_responder('00000000-0000-0000-0000-0000000a0100', v_id, true, 'Mudei de ideia.');
+  v_aceita := pg_temp.nc242_responder('00000000-0000-0000-0000-0000000a0100', v_id2, true, 'Procede: a análise vai considerar.');
+  select decisao, respondido_por, resposta into r from public.nc_contestacao where id = v_id::uuid;
+  select count(*) into v_n from public.tarefa_nc where nc_anterior_id in ('00000000-0000-0000-0000-000a24201001', '00000000-0000-0000-0000-000a24201002');
+  select string_agg(etapa_nc, ',') into v_etapa from public.tarefa where id in ('00000000-0000-0000-0000-000a24201001', '00000000-0000-0000-0000-000a24201002');
+  perform pg_temp.tp_res('C1514_0242_so_o_gestor_responde_uma_vez',
+    v_neg = 'gestor_outra_obra=ERRO:42501 laboratorio=ERRO:42501 leitor=ERRO:42501 operador=ERRO:42501 outro_cliente=ERRO:42501'
+      and v_vazio = 'ERRO:23514' and v_recusa = 'sem_nc_nova' and v_outra = 'ERRO:23514' and v_aceita = 'sem_nc_nova'
+      and r.decisao = 'recusada' and r.respondido_por = '00000000-0000-0000-0000-0000000a0401' and r.resposta = 'O trecho confere com a planilha.'
+      and v_n = 0 and v_etapa = 'aberta,aberta',
+    format('negados=[%s] vazia=%s recusa=%s segunda=%s aceita=%s gravado=%s ncs_novas=%s etapas=%s', v_neg, v_vazio, v_recusa, v_outra, v_aceita, r.decisao, v_n, v_etapa));
+end $$;
+
+-- C1515 — reabertura aceita: nasce NC nova ligada à encerrada, com responsável; a encerrada não muda; o segundo pedido aceito aponta a mesma NC nova.
+do $$
+declare v_p1 text; v_p2 text; v_nova text; v_nova2 text; r record; v_antes timestamptz; v_depois timestamptz; v_n int; v_resp int; v_ficha text; v_pf text; v_novaf text; v_respf int;
+  l constant text := '00000000-0000-0000-0000-0000000a0503'; g constant text := '00000000-0000-0000-0000-0000000a0401'; n constant text := '00000000-0000-0000-0000-000a24202001'; nf constant text := '00000000-0000-0000-0000-000a24202002';
+begin
+  perform pg_temp.nc229_nova(n, '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-0000000000a1', null, '00000000-0000-0000-0000-0000000a0100');
+  insert into public.tarefa_atribuicao (tarefa_id, user_id, tenant_id, papel) values (n::uuid, '00000000-0000-0000-0000-0000000a0404', '00000000-0000-0000-0000-0000000000a1', 'responsavel');
+  perform pg_temp.nc229_encerrar(n::uuid);
+  select atualizado_em into v_antes from public.tarefa where id = n::uuid;
+  v_p1 := pg_temp.nc242_pedir(l, n, 'O defeito voltou no km 12.');
+  v_nova := pg_temp.nc242_responder(g, v_p1, true, 'Vistoria confirmou.');
+  v_p2 := pg_temp.nc242_pedir(l, n, 'Segundo aviso do mesmo defeito.');
+  v_nova2 := pg_temp.nc242_responder(g, v_p2, true, 'Já existe NC aberta para isso.');
+  select t.etapa_nc, t.numero, t.criado_por, t.descricao, t.prioridade, x.nc_anterior_id into r
+    from public.tarefa t join public.tarefa_nc x on x.tarefa_id = t.id where t.id::text = v_nova;
+  select atualizado_em into v_depois from public.tarefa where id = n::uuid;
+  select count(*) into v_n from public.tarefa_nc where nc_anterior_id = n::uuid;
+  select count(*) into v_resp from public.tarefa_atribuicao where tarefa_id::text = v_nova and user_id = '00000000-0000-0000-0000-0000000a0404' and removido_em is null;
+  -- NC nascida de ficha: a nova conserva a origem e ganha o responsável automático.
+  select f.id::text into v_ficha from public.ficha_en_saio f
+   where f.obra_id = '00000000-0000-0000-0000-00000000a100' and f.id::text like '00000000-0000-0000-0000-000a23000f%'
+     and not exists (select 1 from public.tarefa t where t.origem_id = f.id::text) order by f.id limit 1;
+  perform pg_temp.nc229_nova(nf, '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-0000000000a1', v_ficha, '00000000-0000-0000-0000-0000000a0100');
+  perform pg_temp.nc229_encerrar(nf::uuid);
+  v_pf := pg_temp.nc242_pedir(l, nf, 'Reabrir a da ficha.');
+  v_novaf := pg_temp.nc242_responder(g, v_pf, true, 'Procede.');
+  select count(*) into v_respf from public.tarefa t join public.tarefa_atribuicao a on a.tarefa_id = t.id where t.id::text = v_novaf and t.origem_id = v_ficha and a.removido_em is null;
+  perform pg_temp.tp_res('C1515_0242_reabertura_aceita_abre_nc_ligada',
+    v_nova = v_nova2 and v_nova <> n and r.etapa_nc = 'aberta' and r.numero is not null and r.criado_por = g::uuid and r.nc_anterior_id = n::uuid and r.prioridade = 'alta'
+      and r.descricao like '%O defeito voltou no km 12.%' and v_antes = v_depois and v_n = 1 and v_resp = 1 and v_ficha is not null and v_novaf not like 'ERRO:%' and v_respf = 1
+      and (select etapa_nc from public.tarefa where id = n::uuid) = 'encerrada'
+      and (select etapa_no_pedido from public.nc_contestacao where id::text = v_p1) = 'encerrada',
+    format('nova=%s segunda=%s etapa=%s numero=%s anterior=%s total=%s responsavel=%s ficha=%s nova_da_ficha=%s resp_ficha=%s', v_nova, v_nova2, r.etapa_nc, r.numero, r.nc_anterior_id, v_n, v_resp, v_ficha, v_novaf, v_respf));
+end $$;
+
+-- C1516 — leitura: quem lê a NC lê a contestação; laboratório, outra obra e outro cliente não leem. Ninguém grava direto.
+do $$
+declare v_le text; v_ins text; v_upd text; v_del text;
+  q constant text := $q$select count(*)::text from public.nc_contestacao where tarefa_id = '00000000-0000-0000-0000-000a24201001'$q$;
+begin
+  select string_agg(a || '=' || pg_temp.nc230_le(u, q), ' ' order by a) into v_le
+    from (values ('gestor', '00000000-0000-0000-0000-0000000a0401'), ('laboratorio', '00000000-0000-0000-0000-0000000a2306'),
+                 ('leitor', '00000000-0000-0000-0000-0000000a0503'), ('operador', '00000000-0000-0000-0000-0000000a0404'),
+                 ('outra_obra', '00000000-0000-0000-0000-0000000a2305'), ('outro_cliente', '00000000-0000-0000-0000-0000000b0200')) x(a, u);
+  v_ins := pg_temp.nc230_roda('00000000-0000-0000-0000-0000000a0100', $q$insert into public.nc_contestacao (tenant_id, obra_id, tarefa_id, etapa_no_pedido, texto, prazo) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-000a24201001', 'aberta', 'x', current_date)$q$);
+  v_upd := pg_temp.nc230_roda('00000000-0000-0000-0000-0000000a0100', $q$update public.nc_contestacao set texto = 'x'$q$);
+  v_del := pg_temp.nc230_roda('00000000-0000-0000-0000-0000000a0100', $q$delete from public.nc_contestacao$q$);
+  perform pg_temp.tp_res('C1516_0242_leitura_e_sem_gravacao_direta',
+    v_le = 'gestor=1 laboratorio=0 leitor=1 operador=1 outra_obra=0 outro_cliente=0' and v_ins = '42501' and v_upd = '42501' and v_del = '42501',
+    format('leitura=[%s] insert=%s update=%s delete=%s', v_le, v_ins, v_upd, v_del));
+end $$;
+
+-- C1517 — nem o dono do banco reescreve ou apaga: o texto não muda, a resposta dada não muda, quem pediu não responde. Apagar a conta zera só a pessoa.
+do $$
+declare v_texto text; v_resp text; v_del text; v_proprio text; v_id uuid;
+begin
+  v_texto := pg_temp.nc229_erro($q$update public.nc_contestacao set texto = 'outro' where tarefa_id = '00000000-0000-0000-0000-000a24201001'$q$);
+  v_resp := pg_temp.nc229_erro($q$update public.nc_contestacao set resposta = 'outra' where tarefa_id = '00000000-0000-0000-0000-000a24201001'$q$);
+  v_del := pg_temp.nc229_erro($q$delete from public.nc_contestacao where tarefa_id = '00000000-0000-0000-0000-000a24201001'$q$);
+  v_id := pg_temp.nc242_pedir('00000000-0000-0000-0000-0000000a0503', '00000000-0000-0000-0000-000a24201001', 'Terceiro pedido.')::uuid;
+  v_proprio := pg_temp.nc229_erro(format($q$update public.nc_contestacao set decisao = 'recusada', respondido_por = feito_por, respondido_em = now(), resposta = 'x' where id = %L$q$, v_id));
+  perform pg_temp.tp_res('C1517_0242_contestacao_nao_se_reescreve', v_texto = '23514' and v_resp = '23514' and v_del = '23514' and v_proprio = '23514',
+    format('texto=%s resposta=%s apagar=%s propria=%s', v_texto, v_resp, v_del, v_proprio));
+end $$;
+
+-- C1518 — linha do tempo: abertura, cada etapa com motivo e a ligação com a NC nova; laboratório, outra obra e outro cliente recebem 42501.
+do $$
+declare v_linhas text; v_nova text; v_neg text;
+  q constant text := $q$select string_agg(evento || ':' || coalesce(para_etapa, '-'), ' ' order by ordem) from public.nc_linha_do_tempo('00000000-0000-0000-0000-000a24202001')$q$;
+begin
+  v_linhas := pg_temp.nc230_le('00000000-0000-0000-0000-0000000a0503', q);
+  v_nova := pg_temp.nc230_le('00000000-0000-0000-0000-0000000a0503', $q$select string_agg(evento || ':' || coalesce(quem_nome, '-') || ':' || (nc_id = '00000000-0000-0000-0000-000a24202001')::text, ' ' order by ordem) from public.nc_linha_do_tempo((select tarefa_id from public.tarefa_nc where nc_anterior_id = '00000000-0000-0000-0000-000a24202001'))$q$);
+  select string_agg(a || '=' || pg_temp.nc230_le(u, q), ' ' order by a) into v_neg
+    from (values ('laboratorio', '00000000-0000-0000-0000-0000000a2306'), ('outra_obra', '00000000-0000-0000-0000-0000000a2305'),
+                 ('outro_cliente', '00000000-0000-0000-0000-0000000b0200')) x(a, u);
+  perform pg_temp.tp_res('C1518_0242_linha_do_tempo',
+    v_linhas = 'abertura:aberta etapa:disposicao etapa:analise_causa etapa:acao_corretiva etapa:verificacao_eficacia etapa:encerrada nc_nova:-'
+      and v_nova like 'abertura:%:true' and v_neg = 'laboratorio=ERRO:42501 outra_obra=ERRO:42501 outro_cliente=ERRO:42501'
+      and (select motivo from public.nc_linha_do_tempo_dados('00000000-0000-0000-0000-000a24202001') where para_etapa = 'encerrada') = 'prova 229',
+    format('linhas=[%s] nova=[%s] negados=[%s]', v_linhas, v_nova, v_neg));
+end $$;
+
+-- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------
 \echo 'Resultados do teste de isolamento RLS:'

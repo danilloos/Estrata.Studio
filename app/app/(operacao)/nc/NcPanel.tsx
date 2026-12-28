@@ -5,7 +5,7 @@ import { Modal } from "@/components/ui/Modal";
 import { avisarSeSessaoExpirada } from "@/lib/session-timeout";
 import { inputClsData } from "@/components/ui/inputCls";
 import { FUSO_PADRAO, formatDate, formatTimestamp } from "@/lib/domain/format";
-import type { NcCard, VoltaNc } from "@/lib/tarefa/nc/queries";
+import type { NcCard } from "@/lib/tarefa/nc/queries";
 import type { OcorrenciaNc, OcorrenciasResultado } from "@/lib/tarefa/nc/ocorrencias";
 import {
   DISPOSICAO_NC_LABEL,
@@ -21,8 +21,11 @@ import {
 import type { ConversaNcResultado, NcActionState } from "./actions";
 import { EnviarLinkIcon, NovoIcon, SalvarIcon, ValidarIcon, VoltarIcon } from "@/components/icons/acao";
 import { NcCancelamento, type NcCancelamentoProps } from "./NcCancelamento";
+import { NcContestacao, type NcContestacaoProps } from "./NcContestacao";
 import { NcConversa } from "./NcConversa";
+import { NcLinhaDoTempo } from "./NcLinhaDoTempo";
 import { ENCERRAR_COM_PEDIDO_NC } from "@/lib/tarefa/nc/cancelamento";
+import type { LinhaDoTempoResultado } from "@/lib/tarefa/nc/contestacao";
 import { fraseEncerrarComRepeticao, repeticaoEmAberto, repeticaoViva, type RepeticaoNc } from "@/lib/ficha/repeticao";
 import { FICHA_STATUS_LABEL } from "@/lib/ficha/status";
 
@@ -95,33 +98,15 @@ export interface NcPanelProps {
   transferir?: { membros: { user_id: string; nome: string }[]; acao: (tarefaId: string, novoUserId: string) => Promise<NcActionState> };
   /** Recarrega os dados sem fechar o painel (pedido de cancelamento e troca de responsável). */
   onAtualizar?: () => void;
-  /** Voltas de etapa da NC, com o motivo de cada uma (0230). */
-  voltas?: VoltaNc[];
+  /** 0242: contestação e pedido de reabertura, também em NC terminada. */
+  contestacao?: Omit<NcContestacaoProps, "nc" | "podeGerir" | "onFeito">;
+  /** 0242: abertura, trocas de etapa e NC ligadas, lidas quando o painel abre. */
+  carregarLinhaDoTempo?: (tarefaId: string) => Promise<LinhaDoTempoResultado>;
   /** 0241: fichas que repetem o ensaio desta NC, e a ação que abre a próxima. */
   repeticoes?: RepeticaoNc[];
   repetir?: (tarefaId: string) => Promise<NcActionState>;
   /** Comentários e anexos, lidos quando o painel abre. */
   carregarConversa?: (tarefaId: string) => Promise<ConversaNcResultado>;
-}
-
-function Voltas({ itens }: { itens: VoltaNc[] }) {
-  if (itens.length === 0) return null;
-  return (
-    <section className="space-y-2" data-testid="nc-voltas">
-      <h3 className={labelCls}>Voltas de etapa ({itens.length})</h3>
-      <ul className="space-y-2 text-app-body text-forest-ink">
-        {itens.map((v) => (
-          <li key={v.id} className="border border-data rounded p-2">
-            <p className="text-app-label text-lichen">
-              {ETAPA_NC_LABEL[v.de_etapa]} → {ETAPA_NC_LABEL[v.para_etapa]}
-              {v.feito_por_nome ? ` · ${v.feito_por_nome}` : ""} · {formatTimestamp(v.feito_em, FUSO_PADRAO)}
-            </p>
-            <p className="whitespace-pre-wrap">{v.motivo}</p>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
 }
 
 function Ocorrencias({ itens }: { itens: OcorrenciaNc[] }) {
@@ -162,7 +147,8 @@ export function NcPanel({
   cancelamento,
   transferir,
   onAtualizar,
-  voltas = [],
+  contestacao,
+  carregarLinhaDoTempo,
   repeticoes = [],
   repetir,
   carregarConversa,
@@ -253,6 +239,10 @@ export function NcPanel({
   // Com pedido esperando, a seção sobe para o alto (quem confere vê o pedido primeiro); senão fica no fim.
   const secaoCancelamento = cancelamento && <NcCancelamento nc={nc} podeGerir={podeGerir} onFeito={atualizar} {...cancelamento} />;
 
+  // Pedido sem resposta sobe para o alto, como o de cancelamento.
+  const contestacaoEsperando = contestacao?.itens.some((c) => c.decisao === "pendente") ?? false;
+  const secaoContestacao = contestacao && <NcContestacao nc={nc} podeGerir={podeGerir} onFeito={atualizar} {...contestacao} />;
+
   const campoErro = (k: string) =>
     erros[k] ? <p className="mt-1 text-app-label text-status-block-text">{erros[k]}</p> : null;
   const cls = (k: string) =>
@@ -332,8 +322,6 @@ export function NcPanel({
           <Ocorrencias itens={ocorrencias} />
         )}
 
-        <Voltas itens={voltas} />
-
         {(repeticoes.length > 0 || podeRepetir) && (
           <section className="space-y-2" data-testid="nc-repeticoes">
             <h3 className={labelCls}>Ensaio repetido</h3>
@@ -358,6 +346,7 @@ export function NcPanel({
           </section>
         )}
 
+        {contestacaoEsperando && secaoContestacao}
         {pedidoEsperando && secaoCancelamento}
 
         <fieldset disabled={!editavel || pendente} className="space-y-4">
@@ -425,6 +414,11 @@ export function NcPanel({
         )}
 
         {!pedidoEsperando && secaoCancelamento}
+        {!contestacaoEsperando && secaoContestacao}
+
+        {carregarLinhaDoTempo && (
+          <NcLinhaDoTempo key={contestacao?.itens.map((c) => c.decisao).join()} ncId={nc.id} carregar={carregarLinhaDoTempo} />
+        )}
 
         {carregarConversa && <NcConversa nc={nc} carregar={carregarConversa} onMudou={atualizar} />}
 

@@ -167,23 +167,23 @@ export async function getTenantById(id: string): Promise<TenantRow | null> {
 }
 
 /**
- * 0230: prazo, em dias corridos, da NC aberta por ficha reprovada. Leitura à parte de `getTenantById` de
- * propósito: se o aplicativo novo roda antes da migration, só este campo some (`undefined`) e a tela segue.
- * Quem chama já conferiu que a pessoa é administradora da plataforma.
+ * Prazo do cliente em dias corridos. Leitura à parte de `getTenantById` de propósito: se o aplicativo novo roda
+ * antes da migration, só este campo some (`undefined`) e a tela segue. Quem chama já conferiu a permissão.
  */
-export async function getPrazoNcAutomatica(tenantId: string): Promise<number | undefined> {
-  const { data, error } = await createAdminClient()
-    .from("tenant")
-    .select("prazo_nc_automatica_dias")
-    .eq("id", tenantId)
-    .maybeSingle();
+async function lerPrazoDoCliente(tenantId: string, coluna: string): Promise<number | undefined> {
+  const { data, error } = await createAdminClient().from("tenant").select(coluna).eq("id", tenantId).maybeSingle();
   if (error || !data) {
-    if (error) logger.warn({ err: error }, "[admin.getPrazoNcAutomatica]");
+    if (error) logger.warn({ err: error, coluna }, "[admin.lerPrazoDoCliente]");
     return undefined;
   }
-  const dias = (data as { prazo_nc_automatica_dias?: unknown }).prazo_nc_automatica_dias;
+  const dias = (data as unknown as Record<string, unknown>)[coluna];
   return typeof dias === "number" ? dias : undefined;
 }
+
+/** 0230: prazo da NC aberta por ficha reprovada. */
+export const getPrazoNcAutomatica = async (tenantId: string) => lerPrazoDoCliente(tenantId, "prazo_nc_automatica_dias");
+/** 0242: prazo para responder contestação ou pedido de reabertura de NC. */
+export const getPrazoContestacao = async (tenantId: string) => lerPrazoDoCliente(tenantId, "prazo_resposta_contestacao_dias");
 
 // ---------------------------------------------------------------------------
 // Obras (Task usuário 2026-08-22 #2/#5) — escopo do tenant corrente (RLS).

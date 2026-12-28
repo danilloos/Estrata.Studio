@@ -117,6 +117,26 @@ describe("TenantFormPanel — prazo da NC automática (0230)", () => {
   });
 });
 
+describe("TenantFormPanel — prazo para responder contestação (0242)", () => {
+  const rotulo = "Prazo para responder contestação de NC (dias corridos)";
+  beforeEach(() => {
+    vi.clearAllMocks();
+    salvarMock.mockResolvedValue({ ok: true });
+  });
+
+  it("administrador do cliente muda; os outros só veem; banco sem a coluna não mostra o campo", async () => {
+    const { rerender } = render(<TenantFormPanel tenant={tenant} isOwnTenant prazoContestacaoDias={7} podeEditarPrazoNc />);
+    fireEvent.change(screen.getByLabelText(rotulo), { target: { value: "10" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(salvarMock).toHaveBeenCalled());
+    expect(salvarMock.mock.calls[0][1]).toMatchObject({ prazo_resposta_contestacao_dias: 10 });
+    rerender(<TenantFormPanel tenant={tenant} isOwnTenant prazoContestacaoDias={7} />);
+    expect(screen.getByLabelText(rotulo)).toBeDisabled();
+    rerender(<TenantFormPanel tenant={tenant} isOwnTenant podeEditarPrazoNc />);
+    expect(screen.queryByLabelText(rotulo)).toBeNull();
+  });
+});
+
 describe("TenantFormPanel — tela Minha empresa (só o cadastro da empresa)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
