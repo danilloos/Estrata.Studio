@@ -92,6 +92,9 @@ const MOTIVOS_RESEND: { motivo: string; padrao: RegExp }[] = [
 /** Indícios de que quem respondeu foi a borda/proxy, não o Resend. LISTA FECHADA; nunca o corpo. */
 const BORDA = /error code:\s*1010|just a moment|access denied/i;
 
+/** Só identificador curto entra no registro: frase e endereço não passam. */
+const IDENTIFICADOR = /^\w{1,40}$/;
+
 function cabecalho(res: Response, nome: string): string | undefined {
   const v = res.headers?.get?.(nome);
   if (!v) return undefined;
@@ -100,27 +103,34 @@ function cabecalho(res: Response, nome: string): string | undefined {
 
 /**
  * O que dizer no registro de uma recusa do Resend, sem dado pessoal: com o JSON do Resend, `code` (o `name`) e um
- * `motivo` da lista fechada; sem JSON, `corpo: "nao_json"`, cabeçalhos úteis para achar quem respondeu e um `indicio`
- * da lista fechada. Nunca o corpo, nunca a mensagem, nunca endereço.
+ * `motivo` da lista fechada; JSON sem `name` (não é o do Resend), `corpo: "json_sem_nome"`, os nomes dos campos e o
+ * código do erro da borda; sem JSON, `corpo: "nao_json"`. Nos dois últimos, cabeçalhos úteis para achar quem respondeu e
+ * um `indicio` da lista fechada. Nunca o corpo, nunca a mensagem, nunca endereço.
  */
 async function diagnosticoDaRecusa(res: Response): Promise<Record<string, string>> {
   const texto = await res.text().catch(() => "");
-  let json: { name?: unknown; message?: unknown } | null = null;
+  let json: Record<string, unknown> | null = null;
   try {
     const v: unknown = JSON.parse(texto);
-    if (v && typeof v === "object" && !Array.isArray(v)) json = v as { name?: unknown; message?: unknown };
+    if (v && typeof v === "object" && !Array.isArray(v)) json = v as Record<string, unknown>;
   } catch {
     json = null;
   }
+  const out: Record<string, string> = {};
   if (json) {
-    const out: Record<string, string> = {};
-    if (typeof json.name === "string") out.code = json.name.slice(0, 60);
-    const alvo = `${typeof json.name === "string" ? json.name : ""} ${typeof json.message === "string" ? json.message : ""}`;
+    const temNome = typeof json.name === "string";
+    if (temNome) out.code = String(json.name).slice(0, 60);
+    const alvo = `${temNome ? json.name : ""} ${typeof json.message === "string" ? json.message : ""}`;
     const achado = MOTIVOS_RESEND.find((m) => m.padrao.test(alvo));
     if (achado) out.motivo = achado.motivo;
-    return out;
+    if (temNome) return out;
+    out.campos = Object.keys(json).filter((k) => IDENTIFICADOR.test(k)).slice(0, 12).join(",");
+    for (const k of ["error_code", "error_name"]) {
+      const v = String(json[k] ?? "");
+      if (IDENTIFICADOR.test(v)) out[k] = v;
+    }
   }
-  const out: Record<string, string> = { corpo: "nao_json" };
+  out.corpo = json ? "json_sem_nome" : "nao_json";
   const extras: [string, string | undefined][] = [
     ["content_type", cabecalho(res, "content-type")],
     ["server", cabecalho(res, "server")],
