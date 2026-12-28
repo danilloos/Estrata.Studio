@@ -8,6 +8,8 @@ import clsx from "clsx";
 import { GradeFicha } from "./GradeFicha";
 import { GradeSidebar } from "@/components/fichas/GradeSidebar";
 import { GradeGraficoGranulometria } from "@/components/fichas/GradeGraficoGranulometria";
+import { CurvaResistencia } from "@/components/concreto/CurvaResistencia";
+import { classeCimento } from "@/lib/domain/concreto/curva_resistencia";
 import { pontosGranulometria } from "@/lib/domain/ficha_catalogo/FE09_granulometria_agregados";
 import { EquipamentosDaFicha } from "../EquipamentosDaFicha";
 import { GradeActionBar } from "@/components/fichas/GradeActionBar";
@@ -473,6 +475,19 @@ onFillPatternChange={setFillPattern}
 pontos={pontosGranulometria(resultadoCalc, resultadoBruto)}
 titulo={[atributos.material, atributos.procedencia].filter((x) => typeof x === "string" && x).join(" · ") || undefined}
 />
+)}
+{ficha.fe_code === "FE07" && atributos.material !== "estabilizado" && (
+<div className="mt-4">
+<CurvaResistencia
+fck={Number(atributos.fck_projeto_mpa)}
+cimento={classeCimento(atributos.classe_cimento)}
+rompimentos={
+typeof resultadoCalc.fc_tensao_adotada_mpa === "number" && Number(resultadoBruto.idade_dias) > 0
+? [{ idadeDias: Number(resultadoBruto.idade_dias), mpa: resultadoCalc.fc_tensao_adotada_mpa }]
+: []
+}
+/>
+</div>
 )}
 {/* Tooltip long-form / norma */}
 <p className="text-app-label text-lichen mt-2">

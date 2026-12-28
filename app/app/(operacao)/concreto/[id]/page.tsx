@@ -14,12 +14,15 @@ import {
   historicoDaMoldagem,
   lerMoldagem,
   nomesDasObras,
+  rompimentosDasFichas,
   valoresGravadosDasFichas,
 } from "@/lib/concreto/queries";
 import { ancoraCilindro, codigoCilindro, rotuloFichaRompimento } from "@/lib/domain/concreto/moldagem";
 import { divergenciasDoCilindro } from "@/lib/domain/concreto/divergencia";
 import { AvisoDivergencia } from "@/components/concreto/AvisoDivergencia";
 import { CancelarMoldagem } from "@/components/concreto/CancelarMoldagem";
+import { CurvaResistencia } from "@/components/concreto/CurvaResistencia";
+import { classeCimento } from "@/lib/domain/concreto/curva_resistencia";
 import { CorrigirMoldagem } from "@/components/concreto/CorrigirMoldagem";
 import { HistoricoMoldagem, MoldagemCancelada } from "@/components/concreto/HistoricoMoldagem";
 import { formatDate, formatDecimal } from "@/lib/domain/format";
@@ -41,11 +44,12 @@ export default async function MoldagemPage(props: { params: Promise<{ id: string
   ]);
   const podeLigar = podePreencher && !cancelada;
   const idsFichas = cilindros.flatMap((c) => (c.ficha_id ? [c.ficha_id] : []));
-  const [nomes, fichas, gravados, historico] = await Promise.all([
+  const [nomes, fichas, gravados, historico, rompimentos] = await Promise.all([
     nomesDasObras([moldagem.obra_id]),
     fichasDosCilindros(idsFichas),
     valoresGravadosDasFichas(idsFichas),
     historicoDaMoldagem(moldagem.id),
+    rompimentosDasFichas(idsFichas),
   ]);
   const cancelamento = historico.find((r) => r.tipo === "cancelamento");
 
@@ -193,6 +197,12 @@ export default async function MoldagemPage(props: { params: Promise<{ id: string
           })}
         </ul>
       </section>
+
+      <CurvaResistencia
+        fck={Number(moldagem.fck_mpa)}
+        cimento={classeCimento(rompimentos.find((r) => r.cimento)?.cimento)}
+        rompimentos={rompimentos}
+      />
 
       <HistoricoMoldagem registros={historico} />
     </div>

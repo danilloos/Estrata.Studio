@@ -56,6 +56,7 @@ import {
   listarMoldagens,
   lerMoldagem,
   nomesDasObras,
+  rompimentosDasFichas,
   soltarCilindro,
   valoresDaFichaPeloCilindro,
 } from "../queries";
@@ -301,6 +302,22 @@ describe("fichasParaLigar", () => {
   it("erro de leitura é erro, nunca lista vazia", async () => {
     h.respostas.ficha_en_saio = { data: null, error: { code: "XX000", message: "boom" } };
     expect((await fichasParaLigar("o1", cil)).ok).toBe(false);
+  });
+});
+
+describe("rompimentosDasFichas", () => {
+  it("só entra na curva a ficha de compressão que já tem idade e resistência", async () => {
+    h.respostas.ficha_en_saio = {
+      data: [
+        { resultado_bruto: { idade_dias: 7 }, resultado_calc: { fc_tensao_adotada_mpa: 21.4 }, atributos: { classe_cimento: "lento" } },
+        { resultado_bruto: { idade_dias: 28 }, resultado_calc: { fc_tensao_adotada_mpa: null }, atributos: {} },
+        { resultado_bruto: null, resultado_calc: null, atributos: null },
+      ],
+      error: null,
+    };
+    expect(await rompimentosDasFichas(["f1", "f2", "f3"])).toEqual([{ idadeDias: 7, mpa: 21.4, cimento: "lento" }]);
+    expect(h.filtros).toContainEqual({ tabela: "ficha_en_saio", op: "eq", col: "fe_code", val: "FE07" });
+    expect(await rompimentosDasFichas([])).toEqual([]);
   });
 });
 
