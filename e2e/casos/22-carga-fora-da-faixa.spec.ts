@@ -113,6 +113,17 @@ test("Chegada com temperatura fora da faixa: recusada na pista, retorno informad
   await expect(adm.getByTestId("nc-pedido-resumo")).toContainText("Leitura feita com o termômetro fora da massa.");
   await adm.getByTestId("nc-btn-confirmar-cancelamento").click();
   await expect.poll(etapa, { message: "Esperava a não conformidade cancelada.", timeout: 45_000 }).toBe("cancelada");
+
+  // O topo do quadro conta a cancelada do mês e leva à lista; a tela de qualidade traz a categoria.
+  await irPara(gestor, "/nc");
+  const canceladas = gestor.getByRole("link", { name: "1 cancelada neste mês" });
+  await expect(canceladas).toBeVisible();
+  await canceladas.click();
+  await expect(gestor.getByTestId(`nc-card-${nc}`)).toBeVisible({ timeout: 45_000 });
+  await irPara(gestor, "/qualidade");
+  await expect(gestor.locator('[data-label="Canceladas no mês"]')).toContainText("1 cancelada para");
+  await expect(gestor.getByTestId("nc-indicadores-categorias")).toBeVisible();
+  await expect(gestor.getByTestId("nc-indicadores-categorias")).not.toContainText("Nenhuma cancelada");
 });
 
 test("Descarga registrada sem internet fica no celular e sobe quando o sinal volta", async ({ browser }) => {

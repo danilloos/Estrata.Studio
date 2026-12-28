@@ -3,8 +3,8 @@
  *
  * Bloco 1 (T-154..T-157): camadas de ENTIDADE de todos os projetos
  * acessíveis (obras, trechos ativos/inativos, jazidas, usinas, pilhas de
- * RAP, laboratórios) + 7 camadas ANALÍTICAS (bolha de produção de usinas,
- * NCs por obra, volumes de RAP, calor de aplicação de massa, NF-e por
+ * RAP, laboratórios) + 9 camadas ANALÍTICAS (bolha de produção de usinas,
+ * NCs por obra em três situações, volumes de RAP, calor de aplicação de massa, NF-e por
  * usina, calor de produção por empreiteira, ensaios por laboratório —
  * eventos brutos agregados client-side sob filtro temporal global) no
  * engine WebGL `MapaCamadas`; obra ativa vira centro/zoom inicial.

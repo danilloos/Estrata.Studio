@@ -393,6 +393,15 @@ Quem só acompanha a obra (papel leitor: fiscalização, concessionária) contes
 
 Casos C1513 a C1518 na suíte de acesso. Desfazer: apagar as funções, a tabela e a coluna do prazo.
 
+## Resumo semanal e indicadores de não conformidade (`0243`)
+
+Exige aplicar no banco antes do aplicativo. Só acrescenta.
+
+- **Resumo.** `nc_resumos_semanais_reservar()` devolve quem recebe e o que contar (canceladas e que voltaram na semana anterior; vencidas de qualquer semana), só para o papel leitor ativo e só das obras que ele enxerga. Vale de segunda-feira às 7 h de São Paulo até quarta-feira. Uma linha por pessoa e semana impede repetição, com várias instâncias; o envio que falhou volta depois de 50 minutos. `nc_resumo_semanal_confirmar` e `nc_resumo_semanal_concluir` gravam o resultado; `rotinas_situacao()` ganha `resumo_semanal_nc`.
+- **Indicadores.** `nc_indicadores(obra, mês)` devolve só contagens; a tela faz a divisão.
+
+Casos C1519 a C1523 na suíte de acesso. O cabeçalho da migration tem as regras e como desfazer.
+
 ## Reserva de códigos de testemunho (`0231`)
 
 O escritório reserva um bloco de códigos (`CPA-0001`, `CPA-0002`...), imprime as etiquetas e leva para o campo; depois cadastra o testemunho escolhendo o código reservado. Exige aplicar no banco. O cabeçalho da migration tem as regras. A tela de cadastro usa essas regras (seção "Cadastro e extração do testemunho pela tela", abaixo).

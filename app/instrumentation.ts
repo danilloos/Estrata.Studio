@@ -31,6 +31,14 @@ export async function register(): Promise<void> {
     } catch {
       // o servidor sobe do mesmo jeito; `/api/rotinas` passa a responder "parada"
     }
+    // Resumo semanal de NC para quem só acompanha (migration 0243): mesma condição e mesmo alarme do aviso de prazo.
+    try {
+      const { deveRodarAvisoPrazo } = await import("./lib/tarefa/nc/aviso_prazo");
+      const { iniciarResumoSemanal } = await import("./lib/tarefa/nc/resumo_semanal");
+      if (deveRodarAvisoPrazo(process.env)) iniciarResumoSemanal();
+    } catch {
+      // idem
+    }
   }
   if (process.env.NEXT_RUNTIME === "edge") {
     await import("./sentry.edge.config");

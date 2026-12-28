@@ -126,13 +126,14 @@ describe("agregarNcsPorObra", () => {
   it("conta NCs por obra e agrega no ponto da obra", () => {
     const bolhas = agregarNcsPorObra(
       [nc({ id: "n1" }), nc({ id: "n2" }), nc({ id: "n3", obraId: "obra-2", obraNome: "Obra Beta" })],
-      SEM_FILTRO
+      SEM_FILTRO,
+      "ncs_tratamento"
     );
 
     expect(bolhas).toHaveLength(2);
     const obra1 = bolhas.find((b) => b.id === "obra-1");
     expect(obra1?.valor).toBe(2);
-    expect(obra1?.detalhe).toBe("2 NCs");
+    expect(obra1?.detalhe).toBe("2 NCs em tratamento");
     expect(obra1?.href).toBeNull(); // obra não tem página própria de NCs
   });
 
@@ -144,14 +145,15 @@ describe("agregarNcsPorObra", () => {
       nc({ id: "n2", criadoEm: "2026-07-14T23:00:00+00:00" }),
     ];
 
-    const bolhas = agregarNcsPorObra(pontos, { inicio: "2026-07-01", fim: "2026-07-15" });
+    const bolhas = agregarNcsPorObra(pontos, { inicio: "2026-07-01", fim: "2026-07-15" }, "ncs_encerradas");
 
     expect(bolhas[0].valor).toBe(2);
   });
 
-  it("1 NC: detalhe singular", () => {
-    const bolhas = agregarNcsPorObra([nc({})], SEM_FILTRO);
-    expect(bolhas[0].detalhe).toBe("1 NC");
+  it("1 NC: detalhe singular, com a situação escrita (não só a cor)", () => {
+    expect(agregarNcsPorObra([nc({})], SEM_FILTRO, "ncs_encerradas")[0].detalhe).toBe("1 NC encerrada");
+    expect(agregarNcsPorObra([nc({})], SEM_FILTRO, "ncs_canceladas")[0].detalhe).toBe("1 NC cancelada");
+    expect(agregarNcsPorObra([nc({}), nc({ id: "n2" })], SEM_FILTRO, "ncs_canceladas")[0].detalhe).toBe("2 NCs canceladas");
   });
 });
 

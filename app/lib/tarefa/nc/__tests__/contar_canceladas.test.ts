@@ -13,6 +13,7 @@ function chain(): Record<string, unknown> {
   const c: Record<string, unknown> = {};
   c.select = () => c;
   c.eq = (col: string, v: unknown) => (m.filtros.push([col, v]), c);
+  c.gte = (col: string, v: unknown) => (m.filtros.push([`${col}>=`, v]), c);
   c.is = (col: string, v: unknown) => (m.filtros.push([col, v]), c);
   c.then = (res: (v: unknown) => unknown) => Promise.resolve(m.resultado).then(res);
   return c;
@@ -42,6 +43,12 @@ describe("contarNcsCanceladas", () => {
     m.resultado = { count: 5, error: null };
     expect(await contarNcsCanceladas({ obraId: null })).toBe(5);
     expect(m.filtros.some(([c]) => c === "obra_id")).toBe(false);
+  });
+
+  it("com início de período, conta só as canceladas a partir dele (data do cancelamento, não da abertura)", async () => {
+    m.resultado = { count: 2, error: null };
+    expect(await contarNcsCanceladas({ obraId: null, desde: "2026-12-01T00:00:00-03:00" })).toBe(2);
+    expect(m.filtros).toContainEqual(["nc.cancelado_em>=", "2026-12-01T00:00:00-03:00"]);
   });
 
   it("erro na leitura: devolve 0 sem quebrar a tela", async () => {

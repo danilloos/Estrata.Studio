@@ -62,6 +62,11 @@ test("Quem acompanha a obra contesta e pede reabertura; o gestor responde e a NC
   expect(await etapa(encerrada)).toBe("encerrada");
   expect(await etapa(nova)).toBe("aberta");
 
+  // Os indicadores contam a volta e as duas respostas no prazo.
+  await irPara(gestor, "/qualidade");
+  await expect(gestor.locator('[data-label="Encerradas que voltaram"]')).toContainText("1 de 1");
+  await expect(gestor.locator('[data-label="Contestações respondidas no prazo"]')).toContainText("2 de 2");
+
   // Quem pediu lê a resposta e segue a ligação; a NC nova conta de onde veio.
   await irPara(fiscal, `/nc?nc=${encerrada}`);
   await paginaInterativa(fiscal);

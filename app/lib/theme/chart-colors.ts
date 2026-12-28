@@ -36,7 +36,9 @@ export const CHART_COLORS = {
   mapLaboratorio: "#0891b2", // camada de entidade — laboratórios
   mapSondagem: "#92400e", // camada de entidade — sondagens (T-193)
   mapProducaoBolha: "#ea580c", // camada analítica (T-155/156) — bolha de produção por usina
-  mapNcBolha: "#dc2626", // camada analítica (T-156) — bolha de NCs por obra
+  mapNcBolha: "#dc2626", // camada analítica (T-156) — bolha de NCs em tratamento, por obra
+  mapNcEncerradaBolha: "#65a30d", // camada analítica — bolha de NCs encerradas, por obra
+  mapNcCanceladaBolha: "#111827", // camada analítica — bolha de NCs canceladas, por obra
   mapRapBolha: "#9333ea", // camada analítica (T-156) — bolha de volumes de RAP por pátio
   mapNfeBolha: "#2563eb", // camada analítica (T-156) — bolha de recebimento de insumos (NF-e)
   mapEnsaioBolha: "#0d9488", // camada analítica (T-157) — bolha de ensaios por laboratório
