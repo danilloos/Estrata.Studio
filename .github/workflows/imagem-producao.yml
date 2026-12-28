@@ -47,13 +47,26 @@ jobs:
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             -t "$imagem:sha-$GITHUB_SHA" -t "$imagem:producao" ./app
       - name: Conferir se a imagem sobe
-        # Sem banco nem login: basta a versão responder. Pega imagem que não parte antes de ela ser publicada.
+        # Sem banco: a versão responde, e a chave do mapa e o endereço do rastreador, dados só em execução, chegam à
+        # página de entrada. Pega antes de publicar a imagem que não parte ou que ignora as variáveis da hospedagem.
         run: |
-          docker run -d --name prova -p 127.0.0.1:3100:3000 -e PORT=3000 "$IMAGEM:producao"
+          docker run -d --name prova -p 127.0.0.1:3100:3000 -e PORT=3000 -e RENDER=true \
+            -e DATABASE_URL_ADMIN=postgresql://x:x@127.0.0.1:1/x \
+            -e AUTH_BASE_URL=http://auth.invalido.local/auth \
+            -e DATA_API_URL=http://dados.invalido.local \
+            -e EMAIL_REMETENTE=prova@exemplo.invalid \
+            -e NEXT_PUBLIC_MAPTILER_KEY=chave-de-prova \
+            -e NEXT_PUBLIC_SENTRY_DSN=https://abc@o1.ingest.sentry.io/1 "$IMAGEM:producao"
           for _ in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:3100/api/versao; then exit 0; fi
+            if curl -fsS http://127.0.0.1:3100/api/versao; then break; fi
             sleep 2
           done
+          if curl -fsS -D cabecalhos.txt http://127.0.0.1:3100/login > entrada.html \
+            && grep -q 'chave-de-prova' entrada.html \
+            && grep -q 'abc@o1.ingest.sentry.io' entrada.html \
+            && grep -qi '^content-security-policy:.*ingest.sentry.io' cabecalhos.txt; then
+            exit 0
+          fi
           docker logs prova
           exit 1
       - name: Publicar

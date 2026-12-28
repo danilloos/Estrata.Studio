@@ -27,7 +27,7 @@ O fluxo `.github/workflows/imagem-producao.yml` monta a imagem de produção no 
 
 1. Cadastre a variável do repositório `IMAGEM_APP_URL` (Settings → Secrets and variables → Actions → Variables) com o endereço público da instalação, sem barra no fim. Sem ela o fluxo não roda.
 2. Cada envio para a `main` que muda `app/` monta uma imagem nova. Também dá para disparar pela aba Actions.
-3. Antes de publicar, o fluxo sobe a imagem e confere se `/api/versao` responde.
+3. Antes de publicar, o fluxo sobe a imagem e confere se `/api/versao` responde e se a chave do mapa e o endereço do rastreador de erros, dados só em execução, chegam à página de entrada.
 4. Na hospedagem, aponte o serviço para `ghcr.io/<dono>/estrata-app:producao`. Para a Render há um modelo em [`deploy/render/imagem.yaml`](../deploy/render/imagem.yaml).
 5. Depois de cada montagem, peça uma publicação nova na hospedagem: ela não percebe sozinha que a etiqueta mudou.
 
