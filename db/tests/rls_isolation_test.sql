@@ -28959,6 +28959,14 @@ insert into storage.objects (bucket_id, name) values
   ('sondagem-anexos', '00000000-0000-0000-0000-0000000000a1/lab-boletim.pdf'),
   ('campo-fotos', '00000000-0000-0000-0000-0000000000a1/lab-campo.jpg');
 
+-- 0245: o laboratório vê só o que foi destinado a ele. Um laboratório por cliente; todos os envios e usuários ligados a ele, para medir aqui só o corte por concessão.
+insert into public.laboratorio (id, tenant_id, nome) values
+  ('00000000-0000-0000-0000-0000002260a1', '00000000-0000-0000-0000-0000000000a1', 'Laboratório dos casos 0226'),
+  ('00000000-0000-0000-0000-0000002260b1', '00000000-0000-0000-0000-0000000000b2', 'Laboratório dos casos 0226 do B');
+update public.testemunho_remessa set laboratorio_id = case tenant_id when '00000000-0000-0000-0000-0000000000a1' then '00000000-0000-0000-0000-0000002260a1'::uuid else '00000000-0000-0000-0000-0000002260b1'::uuid end;
+update public.projeto_membership set laboratorio_id = case when user_id = '00000000-0000-0000-0000-0000000b0226' then '00000000-0000-0000-0000-0000002260b1'::uuid else '00000000-0000-0000-0000-0000002260a1'::uuid end
+ where role = 'laboratorio';
+
 create function pg_temp.lab_n(p_sql text) returns text language plpgsql as $$
 declare v bigint;
 begin execute p_sql into v; return v::text; exception when others then return 'erro:' || sqlstate; end $$;
@@ -29184,12 +29192,11 @@ select 'C1332_laboratorio_varredura_so_enxerga_o_que_e_dele',
              and (select v from _tp where k = 'a_ve_tudo') like '%testemunho_remessa_item%' and (select v from _tp where k = 'a_ve_tudo') like '%vw_laboratorio_peca %' then 'PASS' else 'FAIL' end,
        (select v from _tp where k = 'a_ve_tudo');
 
--- C1333 — o laboratório grava a remessa e a peça só no que o recebimento permite: a escrita de uma linha dele passa pela RLS, mas mudar o que o escritório despachou (caixa, observação) é 42501;
--- não cria, não apaga e não toca em remessa de outra concessão.
+-- C1333 — o laboratório não altera linha de envio nem de peça (o recebimento é gravado pela função da 0245): nenhuma linha alcançada; não cria, não apaga e não toca em remessa de outra concessão.
 insert into _test_results
 select 'C1333_laboratorio_grava_so_recebimento_nao_despacha',
-       case when (select v from _tp where k = 'a_upd_noop') = (select v from _tp where k = 'exp_item_a1')
-             and (select v from _tp where k = 'a_upd_caixa') = '42501' and (select v from _tp where k = 'a_upd_remessa') = '42501'
+       case when (select v from _tp where k = 'a_upd_noop') = '0'
+             and (select v from _tp where k = 'a_upd_caixa') = '0' and (select v from _tp where k = 'a_upd_remessa') = '0'
              and (select v from _tp where k = 'a_upd_outra') = '0'
              and (select v from _tp where k = 'a_ins_remessa') = '42501' and (select v from _tp where k = 'a_ins_item') = '42501'
              and (select v from _tp where k = 'a_del_item') in ('0', '42501') and (select v from _tp where k = 'a_del_remessa') in ('0', '42501')
@@ -29220,7 +29227,7 @@ select 'C1336_laboratorio_peca_so_o_necessario_e_foto',
              and (select v from _tp where k = 'a_view_foto_ok') = '1' and (select v from _tp where k = 'a_view_foto_boletim') = '0'
              and (select v from _tp where k = 'a_st_foto') = '1' and (select v from _tp where k = 'a_st_boletim') = '0' and (select v from _tp where k = 'a_st_campo') = '0'
              and (select v from _tp where k = 'a_st_ins') = '42501'
-             and (select v from _tp where k = 'a_colunas_peca') = 'caixa,codigo_peca,codigo_testemunho,faixa,funcao_pavimento,item_id,km,material_pavimento,material_pavimento_cod,prof_ate_m,prof_de_m,projeto_id,remessa_codigo,remessa_id,sentido,sufixo' then 'PASS' else 'FAIL' end,
+             and (select v from _tp where k = 'a_colunas_peca') = 'caixa,codigo_peca,codigo_testemunho,faixa,funcao_pavimento,item_id,km,material_pavimento,material_pavimento_cod,prof_ate_m,prof_de_m,projeto_id,remessa_codigo,remessa_id,sentido,sondagem_id,sufixo' then 'PASS' else 'FAIL' end,
        (select string_agg(k || '=' || v, ' · ' order by k) from _tp where k in ('a_view_peca', 'a_view_peca_a2', 'a_view_foto_ok', 'a_view_foto_boletim', 'a_view_foto_total', 'a_st_foto', 'a_st_boletim', 'a_st_campo', 'a_st_ins', 'a_colunas_peca'));
 
 -- C1337 — isolamento: o laboratório da concessão A2 vê só a remessa e a ficha da A2; o do cliente B vê só o que é do B e não escreve em A; o misto (laboratório em A1, operador em A2) enxerga as sondagens só de A2 e escreve só onde é operador.
@@ -29231,7 +29238,7 @@ select 'C1337_laboratorio_isolamento_entre_concessoes_e_clientes',
              and (select v from _tp where k = 'b_ficha') = (select v from _tp where k = 'exp_ficha_b') and (select v from _tp where k = 'b_ficha_a') = '0' and (select v from _tp where k = 'b_tenant') = '1' and (select v from _tp where k = 'b_upd_a') = '0'
              and (select v from _tp where k = 'm_projetos') = '00000000-0000-0000-0000-000000000a20' and (select v from _tp where k = 'm_sond_a1') = '0' and (select v from _tp where k = 'm_sond_a2') = (select v from _tp where k = 'exp_sond_a2')
              and (select v from _tp where k = 'm_remessa_a1') = (select v from _tp where k = 'exp_remessa_a1')
-             and (select v from _tp where k = 'm_upd_caixa_a1') = '42501' and (select v from _tp where k = 'm_upd_caixa_a2') = '1'
+             and (select v from _tp where k = 'm_upd_caixa_a1') = '0' and (select v from _tp where k = 'm_upd_caixa_a2') = '1'
              and (select v from _tp where k = 'm_fn') = 't/t' then 'PASS' else 'FAIL' end,
        (select string_agg(k || '=' || v, ' · ' order by k) from _tp where k like 'a2\_%' or k like 'b\_%' or k like 'm\_%');
 
@@ -33243,6 +33250,159 @@ begin
     preso like '23514:Este testemunho está em um envio%' and outra = 'ok' and livre = 'ok' and hist = cod and cod is not null,
     format('em envio=%s · outra alteração=%s · depois de cancelar=%s · código no histórico=%s (%s)', left(preso, 60), outra, livre, hist, cod));
 exception when others then perform pg_temp.tp_res('C1531_0244_testemunho_em_envio_nao_se_exclui_e_historico_guarda_o_codigo', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- ----------------------------------------------------------------------------
+-- 0245 — recebimento de testemunhos no laboratório. Casos C1532 em diante.
+-- Concessão A1 (a10): laboratório a0226 (ligado ao 2440a1) e a0229 (ligado ao 2450a1); operador a0300, gestor a0401, administrador a0100, leitor a0503.
+-- ----------------------------------------------------------------------------
+insert into public.laboratorio (id, tenant_id, nome, ativo) values
+  ('00000000-0000-0000-0000-0000002450a1', '00000000-0000-0000-0000-0000000000a1', 'Outro laboratório', true);
+select pg_temp.rb_novo(n) from generate_series(70, 79) n;
+create function pg_temp.lb_liga(p_alvo text, p_lab text, p_proj text default '00000000-0000-0000-0000-000000000a10') returns text language sql as $$
+  select format('select public.definir_laboratorio_usuario(%L, %L, %L)::text', p_alvo, p_proj, p_lab) $$;
+create function pg_temp.lb_recebe(p_remessa text, p_n int, p_situacao text, p_qr boolean default true, p_foto text default null, p_motivo text default null) returns text language sql as $$
+  select format('select public.testemunho_receber(%L, %L, %L, %L, '' nota '', %L, %L)::text', p_remessa, pg_temp.rb_id(p_n), p_situacao, p_qr, p_foto, p_motivo) $$;
+create function pg_temp.lb_foto(p_n int) returns text language sql as $$
+  select '00000000-0000-0000-0000-0000000000a1/' || pg_temp.rb_id(p_n) || '/recebimento-x.jpg' $$;
+
+-- C1532 — só o administrador do cliente liga o usuário a um laboratório ativo do próprio cadastro; repetir não muda; o evento fica na trilha; mudar o papel desliga.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; ad constant text := '00000000-0000-0000-0000-0000000a0100'; la constant text := '00000000-0000-0000-0000-0000000a0226';
+  l1 constant text := '00000000-0000-0000-0000-0000002440a1'; papeis text; labs text; alvo text; repete text; ev int; caiu text;
+begin
+  papeis := concat_ws(' ', pg_temp.rs_try('00000000-0000-0000-0000-0000000a0401', a, pg_temp.lb_liga(la, l1)), pg_temp.rs_try('00000000-0000-0000-0000-0000000a0300', a, pg_temp.lb_liga(la, l1)),
+    pg_temp.rs_try(la, a, pg_temp.lb_liga(la, l1)), pg_temp.rs_try('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2', pg_temp.lb_liga(la, '00000000-0000-0000-0000-0000002440b1')));
+  labs := concat_ws(' ', pg_temp.rs_try(ad, a, pg_temp.lb_liga(la, '00000000-0000-0000-0000-0000002440b1')), pg_temp.rs_try(ad, a, pg_temp.lb_liga(la, '00000000-0000-0000-0000-0000002440a2')),
+    pg_temp.rs_try(ad, a, pg_temp.lb_liga(la, '00000000-0000-0000-0000-0000002440a3')));
+  alvo := pg_temp.rs_try(ad, a, pg_temp.lb_liga('00000000-0000-0000-0000-0000000a0300', l1));
+  update public.projeto_membership set laboratorio_id = null where user_id = la::uuid;
+  repete := concat_ws(' ', pg_temp.rs_val(ad, a, pg_temp.lb_liga(la, l1)), pg_temp.rs_val(ad, a, pg_temp.lb_liga(la, l1)));
+  select count(*) into ev from public.auditoria where entidade_id = la::uuid and depois->>'evento' = 'laboratorio_do_usuario_alterado' and depois->>'laboratorio' = 'Laboratório do envio' and user_id = ad::uuid;
+  perform pg_temp.rs_val(ad, a, pg_temp.lb_liga('00000000-0000-0000-0000-0000000a0229', '00000000-0000-0000-0000-0000002450a1'));
+  update public.projeto_membership set laboratorio_id = l1::uuid where user_id = '00000000-0000-0000-0000-0000000a0227';
+  update public.projeto_membership set role = 'operador' where user_id = '00000000-0000-0000-0000-0000000a0227';
+  select coalesce(laboratorio_id::text, 'caiu') into caiu from public.projeto_membership where user_id = '00000000-0000-0000-0000-0000000a0227';
+  update public.projeto_membership set role = 'laboratorio' where user_id = '00000000-0000-0000-0000-0000000a0227';
+  perform pg_temp.tp_res('C1532_0245_administrador_liga_usuario_ao_laboratorio',
+    papeis = '42501 42501 42501 P0002' and labs = '23503 23503 23503' and alvo = 'P0002' and repete = 'true false' and ev = 1 and caiu = 'caiu',
+    format('papéis=%s · laboratórios=%s · operador como alvo=%s · liga/repete=%s · eventos=%s · troca de papel=%s', papeis, labs, alvo, repete, ev, caiu));
+exception when others then perform pg_temp.tp_res('C1532_0245_administrador_liga_usuario_ao_laboratorio', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1533 — cada um vê só os envios do laboratório dele: envio, peça, visão e foto; sem ligação, nada.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; op constant text := '00000000-0000-0000-0000-0000000a0300'; la constant text := '00000000-0000-0000-0000-0000000a0226'; lo constant text := '00000000-0000-0000-0000-0000000a0229';
+  r1 text; r2 text; q text; um text; outro text; sem text; fotos text;
+begin
+  r1 := pg_temp.rs_val(op, a, pg_temp.ev_sql(pg_temp.ev_pecas(70, 71, 72, 73)));
+  r2 := pg_temp.rs_val(op, a, pg_temp.ev_sql(pg_temp.ev_pecas(74), '00000000-0000-0000-0000-0000002450a1'));
+  insert into _tp values ('lb_r1', r1), ('lb_r2', r2);
+  q := format('select concat_ws(''/'', (select count(*) from public.testemunho_remessa where id = %1$L), (select count(*) from public.testemunho_remessa where id = %2$L),
+         (select count(*) from public.testemunho_remessa_item where remessa_id = %1$L), (select count(*) from public.testemunho_remessa_item where remessa_id = %2$L),
+         (select count(*) from public.vw_laboratorio_peca where remessa_id = %1$L), (select count(*) from public.vw_laboratorio_peca where remessa_id = %2$L))', r1, r2);
+  um := pg_temp.rs_val(la, a, q);
+  outro := pg_temp.rs_val(lo, a, q);
+  fotos := pg_temp.rs_val(la, a, format('select concat_ws(''/'', count(*) filter (where sondagem_id = %L), count(*) filter (where sondagem_id = %L)) from public.vw_laboratorio_peca_foto', pg_temp.rb_id(70), pg_temp.rb_id(74)));
+  update public.projeto_membership set laboratorio_id = null where user_id = la::uuid;
+  sem := pg_temp.rs_val(la, a, 'select concat_ws(''/'', (select count(*) from public.testemunho_remessa), (select count(*) from public.testemunho_remessa_item), (select count(*) from public.vw_laboratorio_peca), (select count(*) from public.vw_laboratorio_peca_foto))');
+  update public.projeto_membership set laboratorio_id = '00000000-0000-0000-0000-0000002440a1' where user_id = la::uuid;
+  perform pg_temp.tp_res('C1533_0245_laboratorio_ve_so_os_envios_dele', um = '1/0/8/0/8/0' and outro = '0/1/0/2/0/2' and sem = '0/0/0/0' and fotos = '1/0',
+    format('do laboratório=%s · do outro=%s · sem ligação=%s · fotos=%s', um, outro, sem, fotos));
+exception when others then perform pg_temp.tp_res('C1533_0245_laboratorio_ve_so_os_envios_dele', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1534 — conferência: íntegra pelo QR; danificada só com foto deste testemunho; à mão fica registrado; a que faltou é recebida depois sem motivo; mudar o que já foi
+-- conferido pede motivo, reaproveita a foto e não apaga o registro anterior.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; la constant text := '00000000-0000-0000-0000-0000000a0226'; r1 text := (select v from _tp where k = 'lb_r1');
+  recusas text; ok text; repete text; corrige text; v public.vw_testemunho_recebimento_atual; hist text; falta text; tarde text;
+begin
+  recusas := concat_ws(' ', pg_temp.rs_try(la, a, pg_temp.lb_recebe(r1, 71, 'trincada')), pg_temp.rs_try(la, a, pg_temp.lb_recebe(r1, 71, 'trincada', p_foto => pg_temp.lb_foto(70))),
+    pg_temp.rs_try(la, a, pg_temp.lb_recebe(r1, 71, 'trincada', p_foto => '00000000-0000-0000-0000-0000000000b2/x/recebimento-x.jpg')), pg_temp.rs_try(la, a, pg_temp.lb_recebe(r1, 71, 'amassada')),
+    pg_temp.rs_try(la, a, pg_temp.lb_recebe(r1, 74, 'integra')));
+  ok := concat_ws(' ', pg_temp.rs_try(la, a, pg_temp.lb_recebe(r1, 70, 'integra')), pg_temp.rs_try(la, a, pg_temp.lb_recebe(r1, 71, 'trincada', false, pg_temp.lb_foto(71))));
+  repete := concat_ws(' ', pg_temp.rs_try(la, a, pg_temp.lb_recebe(r1, 70, 'integra')), pg_temp.rs_try(la, a, pg_temp.lb_recebe(r1, 70, 'nao_chegou', p_motivo => '  ')));
+  corrige := pg_temp.rs_try(la, a, pg_temp.lb_recebe(r1, 71, 'quebrada', false, null, ' Marquei errado '));
+  select * into v from public.vw_testemunho_recebimento_atual where remessa_id = r1::uuid and sondagem_id = pg_temp.rb_id(71);
+  select string_agg(situacao || ':' || coalesce(motivo_correcao, '-'), ' ' order by numero) into hist from public.testemunho_recebimento where remessa_id = r1::uuid and sondagem_id = pg_temp.rb_id(71);
+  falta := pg_temp.rs_try(la, a, pg_temp.lb_recebe(r1, 72, 'nao_chegou'));
+  falta := concat_ws(' ', falta, (select coalesce(por_qr::text, 'nulo') from public.vw_testemunho_recebimento_atual where remessa_id = r1::uuid and sondagem_id = pg_temp.rb_id(72)));
+  tarde := pg_temp.rs_try(la, a, pg_temp.lb_recebe(r1, 72, 'integra'));
+  tarde := concat_ws(' ', tarde, (select situacao || ':' || coalesce(motivo_correcao, '-') from public.vw_testemunho_recebimento_atual where remessa_id = r1::uuid and sondagem_id = pg_temp.rb_id(72)));
+  perform pg_temp.tp_res('C1534_0245_conferencia_foto_correcao_e_chegada_tardia',
+    recusas = '23514 23514 23514 23514 P0002' and ok = 'ok ok' and repete = '23505 23505' and corrige = 'ok' and v.situacao = 'quebrada' and v.foto_key = pg_temp.lb_foto(71) and v.por_qr = false
+      and v.observacao = 'nota' and v.registrado_por = la::uuid and v.codigo is not null and hist = 'trincada:- quebrada:Marquei errado' and falta = 'ok nulo' and tarde = 'ok integra:-',
+    format('recusas=%s · primeiras=%s · repetir=%s · corrigir=%s · histórico=%s · falta=%s · tarde=%s', recusas, ok, repete, corrige, hist, falta, tarde));
+exception when others then perform pg_temp.tp_res('C1534_0245_conferencia_foto_correcao_e_chegada_tardia', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1535 — quem não recebe: leitor (42501); laboratório de outro destino, laboratório sem ligação e cliente B (P0002). O operador recebe. Nada aberto ao anônimo.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; r2 text := (select v from _tp where k = 'lb_r2'); q text := pg_temp.lb_recebe((select v from _tp where k = 'lb_r2'), 74, 'integra'); nega text; oper text; anon boolean; n int;
+begin
+  nega := concat_ws(' ', pg_temp.rs_try('00000000-0000-0000-0000-0000000a0503', a, q), pg_temp.rs_try('00000000-0000-0000-0000-0000000a0226', a, q), pg_temp.rs_try('00000000-0000-0000-0000-0000000a0227', a, q),
+    pg_temp.rs_try('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2', q));
+  select count(*) into n from public.testemunho_recebimento where remessa_id = r2::uuid;
+  oper := pg_temp.rs_try('00000000-0000-0000-0000-0000000a0300', a, q);
+  anon := has_function_privilege('anon', 'public.testemunho_receber(uuid, uuid, text, boolean, text, text, text)', 'execute') or has_function_privilege('anon', 'public.testemunho_recebimento_ciente(uuid)', 'execute')
+       or has_function_privilege('anon', 'public.definir_laboratorio_usuario(uuid, uuid, uuid)', 'execute') or has_function_privilege('anon', 'public.laboratorio_remessa_ids()', 'execute')
+       or has_function_privilege('anon', 'public.remessa_recebivel_ids()', 'execute') or has_table_privilege('anon', 'public.vw_testemunho_recebimento_atual', 'select');
+  perform pg_temp.tp_res('C1535_0245_quem_nao_recebe', nega = '42501 P0002 P0002 P0002' and n = 0 and oper = 'ok' and not anon,
+    format('leitor/outro lab/sem ligação/B=%s · gravados=%s · operador=%s · anônimo=%s', nega, n, oper, anon));
+exception when others then perform pg_temp.tp_res('C1535_0245_quem_nao_recebe', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1536 — depois da primeira peça recebida: cancelar é recusado; retirar só a que não chegou (nem a recebida, nem a ainda não conferida). A retirada sai da conta e volta a poder
+-- ser enviada. Envio em que nada chegou ainda se cancela, e o cancelado não se recebe.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; ge constant text := '00000000-0000-0000-0000-0000000a0401'; la constant text := '00000000-0000-0000-0000-0000000a0226'; op constant text := '00000000-0000-0000-0000-0000000a0300';
+  r1 text := (select v from _tp where k = 'lb_r1'); r3 text; cancela text; presa text; livre text; fora int; volta text; nada text; depois text;
+begin
+  cancela := pg_temp.rb_msg(ge, a, format('select public.testemunho_remessa_cancelar(%L, ''engano'')', r1));
+  presa := concat_ws(' ', pg_temp.rs_try(ge, a, format('select public.testemunho_remessa_retirar(%L, %L, ''x'')', r1, pg_temp.rb_id(70))), pg_temp.rs_try(ge, a, format('select public.testemunho_remessa_retirar(%L, %L, ''x'')', r1, pg_temp.rb_id(73))));
+  perform pg_temp.rs_try(la, a, pg_temp.lb_recebe(r1, 73, 'nao_chegou'));
+  livre := pg_temp.rs_try(ge, a, format('select public.testemunho_remessa_retirar(%L, %L, ''Perdida no transporte'')', r1, pg_temp.rb_id(73)));
+  select count(*) into fora from public.vw_testemunho_recebimento_atual where remessa_id = r1::uuid and sondagem_id = pg_temp.rb_id(73);
+  volta := pg_temp.rs_try(op, a, pg_temp.ev_sql(pg_temp.ev_pecas(73)));
+  r3 := pg_temp.rs_val(op, a, pg_temp.ev_sql(pg_temp.ev_pecas(75)));
+  perform pg_temp.rs_try(la, a, pg_temp.lb_recebe(r3, 75, 'nao_chegou'));
+  nada := pg_temp.rs_try(ge, a, format('select public.testemunho_remessa_cancelar(%L, ''Perdido no caminho'')', r3));
+  depois := pg_temp.rs_try(la, a, pg_temp.lb_recebe(r3, 75, 'integra'));
+  perform pg_temp.tp_res('C1536_0245_envio_em_recebimento_nao_se_cancela_e_so_sai_a_que_faltou',
+    cancela like '23514:O laboratório já começou%' and presa = '23514 23514' and livre = 'ok' and fora = 0 and volta = 'ok' and nada = 'ok' and depois = '23514',
+    format('cancelar=%s · retirar recebida/não conferida=%s · retirar a que faltou=%s · na conta=%s · reenvio=%s · nada chegou, cancela=%s · receber cancelado=%s', left(cancela, 50), presa, livre, fora, volta, nada, depois));
+exception when others then perform pg_temp.tp_res('C1536_0245_envio_em_recebimento_nao_se_cancela_e_so_sai_a_que_faltou', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1537 — por fora das funções nada muda, nem para o administrador; o dono do banco não reescreve o registro; o gestor dá ciência uma vez (operador e leitor não, laboratório e B não acham).
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; ad constant text := '00000000-0000-0000-0000-0000000a0100'; ge constant text := '00000000-0000-0000-0000-0000000a0401';
+  t uuid := (select id from public.vw_testemunho_recebimento_atual where remessa_id = (select v from _tp where k = 'lb_r1')::uuid and situacao = 'quebrada');
+  q text; api text; dono text; nega text; ok text; quem text; quem2 text; le text;
+begin
+  q := format('select public.testemunho_recebimento_ciente(%L)', t);
+  api := concat_ws(' ', pg_temp.rs_try(ad, a, format('update public.testemunho_recebimento set situacao = ''integra'' where id = %L', t)), pg_temp.rs_try(ad, a, format('update public.testemunho_recebimento set visto_em = now() where id = %L', t)),
+    pg_temp.rs_try(ad, a, 'delete from public.testemunho_recebimento'), pg_temp.rs_try(ad, a, 'insert into public.testemunho_recebimento (codigo) values (''x'')'));
+  dono := concat_ws(' ', pg_temp.tp_try(format('update public.testemunho_recebimento set observacao = ''x'', visto_em = now() where id = %L', t)), pg_temp.tp_try(format('delete from public.testemunho_recebimento where id = %L', t)));
+  nega := concat_ws(' ', pg_temp.rs_try('00000000-0000-0000-0000-0000000a0300', a, q), pg_temp.rs_try('00000000-0000-0000-0000-0000000a0503', a, q), pg_temp.rs_try('00000000-0000-0000-0000-0000000a0226', a, q),
+    pg_temp.rs_try('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2', q));
+  ok := pg_temp.rs_try(ge, a, q);
+  select visto_por::text into quem from public.testemunho_recebimento where id = t;
+  ok := ok || ' ' || pg_temp.rs_try(ad, a, q);
+  select visto_por::text into quem2 from public.testemunho_recebimento where id = t;
+  le := concat_ws(' ', pg_temp.rs_val('00000000-0000-0000-0000-0000000a0503', a, format('select count(*) from public.testemunho_recebimento where id = %L', t)), pg_temp.rs_val('00000000-0000-0000-0000-0000000a0226', a, format('select count(*) from public.testemunho_recebimento where id = %L', t)),
+    pg_temp.rs_val('00000000-0000-0000-0000-0000000a0229', a, format('select count(*) from public.testemunho_recebimento where id = %L', t)), pg_temp.rs_val('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2', 'select count(*) from public.testemunho_recebimento'));
+  perform pg_temp.tp_res('C1537_0245_registro_so_acrescenta_e_ciencia_do_gestor',
+    t is not null and api = '42501 42501 42501 42501' and dono = '23514 23514' and nega = '42501 42501 P0002 P0002' and ok = 'ok ok' and quem = ge and quem2 = ge and le = '1 1 0 0',
+    format('administrador direto=%s · dono do banco=%s · operador/leitor/lab/B=%s · gestor e de novo=%s · quem viu=%s · leitor/lab/outro lab/B leem=%s', api, dono, nega, ok, quem2, le));
+exception when others then perform pg_temp.tp_res('C1537_0245_registro_so_acrescenta_e_ciencia_do_gestor', false, 'erro: ' || sqlerrm);
 end $$;
 
 -- ----------------------------------------------------------------------------
