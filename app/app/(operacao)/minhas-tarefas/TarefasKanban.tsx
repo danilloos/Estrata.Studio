@@ -40,7 +40,7 @@ import {
 import { formatDate, hojeLocal } from "@/lib/domain/format";
 import type { MembroObraOption, TarefaMinhaRow } from "@/lib/tarefa/schema";
 import { planejarMovimento, agruparPorColuna } from "./kanban-logic";
-import type { TarefaActionState } from "./actions";
+import type { TarefaActionState } from "@/lib/tarefa/schema";
 import { TarefaModal, type OrigemPendenciaPrefill } from "./TarefaModal";
 
 /**

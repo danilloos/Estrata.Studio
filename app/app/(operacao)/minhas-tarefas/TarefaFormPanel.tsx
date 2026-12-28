@@ -12,7 +12,7 @@ import {
   type TarefaFormValues,
 } from "@/lib/tarefa/schema";
 import { TAREFA_ORIGEM_LABEL, type TarefaOrigemTipo } from "@/lib/domain/tarefa";
-import type { TarefaActionState } from "./actions";
+import type { TarefaActionState } from "@/lib/tarefa/schema";
 
 /**
  * TarefaFormPanel (T-63 + rework 0043) — criação (manual e delegação de

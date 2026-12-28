@@ -67,8 +67,9 @@ Gráficos: Teal `#003d3d`, Olive `#515c0b`, Plum `#7a2251`, Âmbar `#a36a14`, Ir
 
 ## Forma
 
-- Cantos de 4px em tudo. Redondo inteiro só em foto de pessoa, contador e controle deslizante.
+- Cantos de 4px em tudo, menos no quadro de não conformidades (ver Cartão flutuante). Redondo inteiro só em foto de pessoa, contador e controle deslizante.
 - Cartão (`elev-lattice`) = fundo branco e linha de 1px. Sombra só no que flutua (`shadow-modal`).
+- **Cartão flutuante:** exceção só do quadro de não conformidades. O cartão (`nc-cartao`, canto de 10px) flutua com sombra suave sobre um balde de concreto (`nc-balde`, canto de 16px). Sobe 2px sob o cursor; na mão, inclina 1,5 grau e a sombra cresce. O balde que recebe ganha contorno na cor de ação. Não use essa sombra em outra tela sem decisão do dono.
 - Foco: contorno de 3px na cor de ação, visível sobre concreto, branco e asfalto.
 - Espaço entre blocos: 20 a 36px.
 
@@ -116,7 +117,7 @@ Ordem de baixo para cima: cabeçalhos fixos (z 10–50), cadastro flutuante `For
 
 - Curva `ease-lattice` = `cubic-bezier(.2,.8,.2,1)` e as duas durações abaixo valem para tudo que não é gesto.
 - `duration-state` 150ms (hover, estado de botão) · `duration-panel` 220ms (painel, drawer, modal).
-- Mola só em superfície de gesto do shell (gaveta no celular, barra inferior, indicador do item ativo), pela biblioteca Framer Motion. Criticamente amortecida por padrão (sem overshoot); um pouco de quique só quando o gesto trouxe velocidade.
+- Mola só em superfície de gesto: no shell (gaveta no celular, barra inferior, indicador do item ativo), pela biblioteca Framer Motion, e no arraste do quadro de não conformidades (o cartão pousa em 300ms e os vizinhos deslizam). Criticamente amortecida por padrão (sem overshoot); um pouco de quique só quando o gesto trouxe velocidade.
 - Navegação entre páginas não anima o conteúdo. O estado do próprio menu anima: indicador do item ativo e abrir/fechar grupo.
 - Nunca animam: recálculo da grade de fichas, atalhos de teclado, hover de linha de lista.
 - Respeita `prefers-reduced-motion`: deslizes e molas viram transição de opacidade de 150ms, e a carga em andamento pulsa em vez de girar.

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { exigirVerRelatorios, getActiveObraContext, podeGerirNc, podeMoverNc, requireUser } from "@/lib/auth";
 import {
+  contarConversaNc,
   contarNcsCanceladas,
   contarOutrosDecisoresNc,
   listFichasReprovadasSemNc,
@@ -9,12 +10,14 @@ import {
   listRepeticoesNc,
   listVoltasNc,
 } from "@/lib/tarefa/nc/queries";
+import { isAgrupamentoNc } from "@/lib/tarefa/nc/quadro";
 import { listMembrosObra } from "@/lib/tarefa/queries";
 import { NcBoard } from "./NcBoard";
 import { NcFormPanel } from "./NcFormPanel";
 import { FichasSemNc } from "./FichasSemNc";
 import {
   abrirNcAction,
+  conversaNcAction,
   decidirCancelamentoNcAction,
   moverNcAction,
   ocorrenciasNcAction,
@@ -31,6 +34,7 @@ import {
  * Escopo e filtro por searchParams (links server-side, sem JS):
  *   ?obra=todas       → todas as obras que o usuário enxerga (D28)
  *   ?canceladas=1     → mostra a coluna Cancelada (D27)
+ *   ?raia=<critério>  → agrupa por responsável, obra ou prioridade (D16)
  *   ?nc=<id>          → abre o painel da NC (e-mail, card em /minhas-tarefas, NC duplicada); procura em todas as obras
  *                       e nas canceladas, porque a NC do link pode não ser da obra ativa
  * Todo membro da obra vê todas as NCs (D29); a RLS limita o resto.
@@ -44,6 +48,8 @@ export default async function NcPage(props: {
   const ncInicialId = typeof sp?.nc === "string" ? sp.nc : null;
   const todasObras = sp?.obra === "todas" || ncInicialId !== null;
   const canceladas = sp?.canceladas === "1" || ncInicialId !== null;
+
+  const raia = isAgrupamentoNc(sp?.raia) ? sp.raia : "nenhum";
 
   const [user, { obraId }] = await Promise.all([requireUser(), getActiveObraContext()]);
   const escopo = todasObras ? null : obraId;
@@ -71,10 +77,11 @@ export default async function NcPage(props: {
 
   // 0230: pedidos de cancelamento (leitura que tolera banco sem a tabela), quantos outros podem conferir cada pedido
   // esperando, a quem a NC pode ser passada e as fichas reprovadas sem NC em aberto (só gestor e administrador).
-  const [pedidosMapa, voltasMapa, repeticoesMapa] = await Promise.all([
+  const [pedidosMapa, voltasMapa, repeticoesMapa, conversasMapa] = await Promise.all([
     listPedidosCancelamentoNc(ncs.map((n) => n.id)),
     listVoltasNc(ncs.map((n) => n.id)),
     listRepeticoesNc(ncs.map((n) => n.id)),
+    contarConversaNc(ncs.map((n) => n.id)),
   ]);
   const pedidos = Object.fromEntries(pedidosMapa);
   const voltas = Object.fromEntries(voltasMapa);
@@ -99,13 +106,14 @@ export default async function NcPage(props: {
   const fichasSemNc = semNc.fichas.filter((f) => obrasGestor.includes(f.obraId));
 
   const linkCls = (ativo: boolean) =>
-    `inline-flex min-h-11 items-center lg:min-h-0 px-3 py-1.5 rounded-full text-app-label font-semibold border transition-colors ${
-      ativo ? "bg-forest-ink/10 text-forest-ink border-forest-ink" : "bg-paper text-lichen border-data hover:bg-parchment"
+    `inline-flex min-h-11 items-center px-3 py-1.5 rounded-[10px] text-app-label font-semibold ${
+      ativo ? "bg-forest-ink text-paper" : "text-forest-ink hover:bg-forest-ink/5"
     }`;
   const href = (obraTodas: boolean, canc: boolean) => {
     const q = new URLSearchParams();
     if (obraTodas) q.set("obra", "todas");
     if (canc) q.set("canceladas", "1");
+    if (raia !== "nenhum") q.set("raia", raia);
     const s = q.toString();
     return s ? `/nc?${s}` : "/nc";
   };
@@ -118,16 +126,16 @@ export default async function NcPage(props: {
         <div>
           <h1 className="font-display text-app-h1 text-forest-ink">Não conformidades</h1>
           <p className="mt-1 text-app-body text-lichen">
-            {abertas} em tratamento · clique num card para abrir, arraste entre as etapas para mover.
+            {abertas} em tratamento. Clique no cartão para abrir ou arraste para mudar de etapa.
           </p>
         </div>
         <NcFormPanel action={abrirNcAction} />
       </header>
 
       <div className="flex flex-wrap items-center gap-2" data-testid="nc-filtros">
-        <Link href={href(false, canceladas)} className={linkCls(!todasObras)}>Obra corrente</Link>
-        <Link href={href(true, canceladas)} className={linkCls(todasObras)}>Todas as obras</Link>
-        <span className="w-px h-5 border-l border-data mx-1" aria-hidden />
+        <Link href={href(false, canceladas)} aria-current={!todasObras || undefined} className={linkCls(!todasObras)}>Obra corrente</Link>
+        <Link href={href(true, canceladas)} aria-current={todasObras || undefined} className={linkCls(todasObras)}>Todas as obras</Link>
+        <span className="mx-1 hidden h-5 w-px border-l border-data sm:block" aria-hidden />
         <Link href={href(todasObras, !canceladas)} className={linkCls(canceladas)} data-testid="nc-filtro-canceladas">
           Canceladas ({totalCanceladas})
         </Link>
@@ -145,6 +153,9 @@ export default async function NcPage(props: {
         voltas={voltas}
         repeticoes={Object.fromEntries(repeticoesMapa)}
         repetir={repetirEnsaioNcAction}
+        conversas={Object.fromEntries(conversasMapa)}
+        conversa={conversaNcAction}
+        agrupamentoInicial={raia}
         cancelamento={{
           userId: user.id,
           pedidos,

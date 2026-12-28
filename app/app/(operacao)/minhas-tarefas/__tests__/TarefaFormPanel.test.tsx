@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { TarefaFormPanel } from "../TarefaFormPanel";
-import type { TarefaActionState } from "../actions";
+import type { TarefaActionState } from "@/lib/tarefa/schema";
 import type { MembroObraOption } from "@/lib/tarefa/schema";
 
 /**

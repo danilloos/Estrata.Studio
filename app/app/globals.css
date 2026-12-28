@@ -289,6 +289,75 @@
 }
 
 @layer components {
+/* Quadro de NC: única exceção à regra "linha, sem sombra" (DESIGN.md §Cartão flutuante). */
+.nc-quadro {
+  --nc-coluna: min(84vw, 300px);
+  display: grid;
+  gap: 12px;
+  /* Folga para a sombra dos cartões não ser cortada pela rolagem. */
+  margin: 0 -8px;
+  padding: 4px 8px 24px;
+  /* Sem isto, o texto só para leitor de tela dentro dos cartões escapa da rolagem e alarga a página. */
+  position: relative;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 8px;
+}
+@media (min-width: 1024px) {
+  .nc-quadro {
+    --nc-coluna: 250px;
+  }
+}
+/* Com o cartão na mão, o encaixe da rolagem brigaria com o arraste. */
+.nc-quadro-arrastando {
+  scroll-snap-type: none;
+}
+.nc-balde {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+  border-radius: 16px;
+  background: rgb(var(--forest-ink) / 0.05);
+  scroll-snap-align: start;
+  transition: background-color 150ms var(--ease-lattice), box-shadow 150ms var(--ease-lattice);
+}
+.nc-balde-alvo {
+  background: rgb(var(--accent-500) / 0.12);
+  box-shadow: inset 0 0 0 2px rgb(var(--accent-500));
+}
+.nc-cartao {
+  border-radius: 10px;
+  padding: 14px;
+  background: rgb(var(--paper));
+  box-shadow:
+    0 12px 14px -8px rgb(var(--forest-ink) / 0.07),
+    0 5px 6px -3px rgb(var(--forest-ink) / 0.05),
+    0 1px 1px rgb(var(--forest-ink) / 0.07),
+    0 0 0 1px rgb(var(--forest-ink) / 0.05);
+  transition: box-shadow 150ms var(--ease-lattice), transform 150ms var(--ease-lattice);
+}
+.nc-cartao:active {
+  transform: scale(0.99);
+}
+@media (hover: hover) {
+  .nc-cartao:hover {
+    transform: translateY(-2px);
+    box-shadow:
+      0 20px 24px -10px rgb(var(--forest-ink) / 0.14),
+      0 8px 10px -6px rgb(var(--forest-ink) / 0.08),
+      0 0 0 1px rgb(var(--forest-ink) / 0.07);
+  }
+}
+.nc-cartao.nc-cartao-na-mao {
+  transform: rotate(1.5deg);
+  cursor: grabbing;
+  box-shadow:
+    0 32px 40px -14px rgb(var(--forest-ink) / 0.28),
+    0 12px 16px -8px rgb(var(--forest-ink) / 0.14),
+    0 0 0 1px rgb(var(--forest-ink) / 0.08);
+}
+
 /* Numerais tabulares obrigatórios em qualquer dado (§9.6). */
 .tnum,
 .font-mono,
@@ -698,6 +767,9 @@ button:not(.btn, :disabled):active {
     --stone: 38 43 47;
     --mist: 38 43 47;
   }
+  .nc-cartao {
+    border: 1px solid rgb(var(--linha));
+  }
 }
 
 /* Cores forçadas pelo sistema (alto contraste do Windows): o fundo do botão some, então a
@@ -705,6 +777,10 @@ button:not(.btn, :disabled):active {
 @media (forced-colors: active) {
   .btn {
     border: 1px solid ButtonText;
+  }
+  .nc-cartao,
+  .nc-balde {
+    border: 1px solid CanvasText;
   }
   .amostra {
     forced-color-adjust: none;

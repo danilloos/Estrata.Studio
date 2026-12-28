@@ -100,6 +100,26 @@ export async function semearCampo(browser: Browser, opcoes: OpcoesCampo): Promis
   return { admin, obra, contrato, apontador, apontador2, gestor, operador, laboratorio, fiscal, ids };
 }
 
+/** Não conformidades fictícias em etapas diferentes, com responsável e prazo, direto no banco descartável. Devolve título → id. */
+export async function semearNcs(
+  campo: Campo,
+  ncs: { titulo: string; etapa: string; prioridade: string; prazoEmDias?: number; idadeEmDias: number; responsavel?: Pessoa; origem?: string; disposicao?: string }[],
+): Promise<Record<string, string>> {
+  const ids: Record<string, string> = {};
+  for (const n of ncs) {
+    const [id] = await consultarBanco(`insert into tarefa (tenant_id, obra_id, titulo, prioridade, origem_tipo, criado_em, data_fim_planejada)
+      select tenant_id, id, '${n.titulo}', '${n.prioridade}', 'nc', now() - interval '${n.idadeEmDias} days', ${n.prazoEmDias === undefined ? "null" : `(now() at time zone 'America/Bahia')::date + (${n.prazoEmDias})`}
+      from obra where id = '${campo.ids.obra}' returning id`);
+    // A semente põe a NC direto na etapa; o caminho de verdade, com as regras de cada passo, é o que o caso percorre na tela.
+    await consultarBanco(`begin; select fn_nc_numerar('${id}'); set local session_replication_role = replica;
+      update tarefa set etapa_nc = '${n.etapa}', status = case '${n.etapa}' when 'aberta' then 'aberta' when 'encerrada' then 'concluida' else 'em_andamento' end where id = '${id}';
+      update tarefa_nc set origem_nc = '${n.origem ?? "inspecao_campo"}', disposicao = ${n.disposicao ? `'${n.disposicao}'` : "null"} where tarefa_id = '${id}';
+      insert into tarefa_atribuicao (tenant_id, tarefa_id, user_id) select tenant_id, '${id}', id from app_user where email = '${n.responsavel?.email ?? ""}'; commit;`);
+    ids[n.titulo] = id;
+  }
+  return ids;
+}
+
 export const LARGURA_CELULAR = 360;
 
 /**
