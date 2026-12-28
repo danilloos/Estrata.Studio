@@ -17,7 +17,9 @@ import {
   getNc,
   listOcorrenciasNc,
   listPedidosCancelamentoNc,
+  listRepeticoesNc,
   moverEtapaNc,
+  origemFichaDaNc,
   pedirCancelamentoNc,
   retirarCancelamentoNc,
   salvarCamposNc,
@@ -38,6 +40,9 @@ import {
   type EtapaNc,
 } from "@/lib/tarefa/nc/status";
 import type { OcorrenciasResultado } from "@/lib/tarefa/nc/ocorrencias";
+import { hojeLocal } from "@/lib/domain/format";
+import { createFicha, getFichaById } from "@/lib/ficha/queries";
+import { fraseEncerrarComRepeticao, montarRepeticao, repeticaoEmAberto, repeticaoViva } from "@/lib/ficha/repeticao";
 
 /**
  * Server Actions do quadro de NC (T-218 f1). Mesmo contrato de
@@ -171,6 +176,11 @@ export async function moverNcAction(
     return { ok: false, error: validacao.error, fieldErrors: { [validacao.campo]: validacao.error } };
   }
 
+  if (entrada.para === "encerrada") {
+    const aberta = repeticaoEmAberto((await listRepeticoesNc([nc.id])).get(nc.id) ?? []);
+    if (aberta) return { ok: false, error: fraseEncerrarComRepeticao(aberta) };
+  }
+
   const gravou = await salvarCamposNc(nc.id, patch);
   if (!gravou.ok) return gravou;
   const r = await moverEtapaNc({ tarefaId: nc.id, de: entrada.de as EtapaNc, para: entrada.para as EtapaNc });
@@ -295,6 +305,34 @@ export async function transferirResponsavelNcAction(tarefaId: string, novoUserId
   revalidatePath("/nc");
   revalidatePath("/minhas-tarefas");
   return { ok: true, id: alvo.nc.id };
+}
+
+/**
+ * Abre a ficha nova que repete o ensaio da NC (0241): mesmo cabeçalho, sem medidas, ligada à NC e à ficha antiga.
+ * Uma por vez. Quem abre é quem move a NC; o laboratório preenche depois.
+ */
+export async function repetirEnsaioNcAction(tarefaId: string): Promise<NcActionState> {
+  await requireUser();
+  const id = GUID.safeParse(tarefaId);
+  if (!id.success) return { ok: false, error: "Dados inválidos." };
+  const nc = await getNc(id.data);
+  if (!nc) return { ok: false, error: "NC não encontrada ou sem acesso." };
+  if (!(await podeEscrever(nc.obra_id))) return { ok: false, error: SO_CONSULTA };
+  if (!(await podeMoverNc(nc.id))) return { ok: false, error: SEM_PERMISSAO_MOVER };
+  if (nc.etapa_nc === "encerrada" || nc.etapa_nc === "cancelada") return { ok: false, error: NC_TERMINAL };
+
+  const origemId = await origemFichaDaNc(nc.id);
+  if (!origemId) return { ok: false, error: "Só a NC aberta por uma ficha de ensaio pode repetir o ensaio." };
+  const viva = repeticaoViva((await listRepeticoesNc([nc.id])).get(nc.id) ?? []);
+  if (viva) return { ok: false, error: `Esta NC já tem um ensaio repetido: ${viva.codigo ?? "ficha nova"}. Recarregue o quadro.` };
+  const origem = await getFichaById(origemId, nc.obra_id);
+  if (!origem) return { ok: false, error: "A ficha que abriu a NC não foi encontrada." };
+
+  const r = await createFicha(nc.obra_id, montarRepeticao(origem, { ncId: nc.id, obraId: nc.obra_id, hoje: hojeLocal() }));
+  if (!r.id) return { ok: false, error: r.error ?? "Não foi possível abrir a ficha nova." };
+  revalidatePath("/nc");
+  revalidatePath("/fichas");
+  return { ok: true, id: r.id };
 }
 
 /** Ocorrências da NC (DECISÃO-82): só de NC que a RLS mostra a quem pede. */

@@ -237,3 +237,8 @@ export function validarMovimentoNc(de: EtapaNc, para: EtapaNc, d: DadosNc): Resu
   }
   return { ok: true };
 }
+
+/** A NC nasceu de uma ficha de ensaio (`criarNcAutomatica` grava o link dela): só essa oferece "Repetir ensaio". */
+export function ncVeioDeFicha(nc: { origem_href?: string | null }): boolean {
+  return nc.origem_href?.startsWith("/fichas/") ?? false;
+}

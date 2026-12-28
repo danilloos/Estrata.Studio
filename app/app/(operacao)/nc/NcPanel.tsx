@@ -13,14 +13,17 @@ import {
   ETAPAS_NC_ATIVAS,
   ETAPA_NC_LABEL,
   ORIGEM_NC_LABEL,
+  ncVeioDeFicha,
   type DadosNc,
   type DisposicaoNc,
   type EtapaNc,
 } from "@/lib/tarefa/nc/status";
 import type { NcActionState } from "./actions";
-import { EnviarLinkIcon, SalvarIcon, ValidarIcon, VoltarIcon } from "@/components/icons/acao";
+import { EnviarLinkIcon, NovoIcon, SalvarIcon, ValidarIcon, VoltarIcon } from "@/components/icons/acao";
 import { NcCancelamento, type NcCancelamentoProps } from "./NcCancelamento";
 import { ENCERRAR_COM_PEDIDO_NC } from "@/lib/tarefa/nc/cancelamento";
+import { fraseEncerrarComRepeticao, repeticaoEmAberto, repeticaoViva, type RepeticaoNc } from "@/lib/ficha/repeticao";
+import { FICHA_STATUS_LABEL } from "@/lib/ficha/status";
 
 /**
  * Painel da NC (T-218 f1, D31): campos da etapa + Avançar / Voltar / Encerrar /
@@ -93,6 +96,9 @@ export interface NcPanelProps {
   onAtualizar?: () => void;
   /** Voltas de etapa da NC, com o motivo de cada uma (0230). */
   voltas?: VoltaNc[];
+  /** 0241: fichas que repetem o ensaio desta NC, e a ação que abre a próxima. */
+  repeticoes?: RepeticaoNc[];
+  repetir?: (tarefaId: string) => Promise<NcActionState>;
 }
 
 function Voltas({ itens }: { itens: VoltaNc[] }) {
@@ -154,6 +160,8 @@ export function NcPanel({
   transferir,
   onAtualizar,
   voltas = [],
+  repeticoes = [],
+  repetir,
 }: NcPanelProps) {
   const [ocorrencias, setOcorrencias] = useState<OcorrenciaNc[]>([]);
   const [erroOcorrencias, setErroOcorrencias] = useState(false);
@@ -191,6 +199,9 @@ export function NcPanel({
   const [novoResponsavel, setNovoResponsavel] = useState("");
   /** Há pedido de cancelamento esperando conferência: a NC não encerra enquanto ele não for decidido. */
   const pedidoEsperando = cancelamento?.pedido?.decisao === "pendente";
+  /** 0241: ensaio repetido ainda sem resultado também segura o encerramento. */
+  const semResultado = repeticaoEmAberto(repeticoes);
+  const podeRepetir = repetir !== undefined && editavel && ncVeioDeFicha(nc) && !repeticaoViva(repeticoes);
 
   useEffect(() => {
     if (focoInicial) refs.current[focoInicial]?.focus();
@@ -319,6 +330,30 @@ export function NcPanel({
 
         <Voltas itens={voltas} />
 
+        {(repeticoes.length > 0 || podeRepetir) && (
+          <section className="space-y-2" data-testid="nc-repeticoes">
+            <h3 className={labelCls}>Ensaio repetido</h3>
+            {repeticoes.map((r) => (
+              <p key={r.id} className="text-app-body text-forest-ink">
+                <a href={`/fichas/${r.id}`} className="underline">{r.codigo ?? "Ficha nova"}</a>
+                {`: ${FICHA_STATUS_LABEL[r.status]}`}
+              </p>
+            ))}
+            {podeRepetir && (
+              <>
+                <p className="text-app-body text-forest-ink">
+                  Abre uma ficha nova do mesmo ensaio, sem as medidas. A NC só encerra depois do resultado dela.
+                </p>
+                <button type="button" className="btn btn-outline btn-sm inline-flex items-center gap-2 whitespace-nowrap" disabled={pendente} data-testid="nc-btn-repetir"
+                  onClick={() => void executar(() => repetir(nc.id), "ficar").then((deuCerto) => { if (deuCerto) atualizar(); })}>
+                  <NovoIcon width={20} height={20} />
+                  Repetir ensaio
+                </button>
+              </>
+            )}
+          </section>
+        )}
+
         {pedidoEsperando && secaoCancelamento}
 
         <fieldset disabled={!editavel || pendente} className="space-y-4">
@@ -422,8 +457,13 @@ export function NcPanel({
                 {ENCERRAR_COM_PEDIDO_NC}
               </p>
             )}
+            {proxima === "encerrada" && !voltando && podeGerir && semResultado && (
+              <p className="w-full text-right text-app-label text-status-warn-text" data-testid="nc-encerrar-repeticao">
+                {fraseEncerrarComRepeticao(semResultado)}
+              </p>
+            )}
             {proxima && !voltando && (proxima !== "encerrada" || podeGerir) && (
-              <button type="button" className="btn btn-fill btn-sm" disabled={pendente || (proxima === "encerrada" && pedidoEsperando)} data-testid="nc-btn-avancar"
+              <button type="button" className="btn btn-fill btn-sm" disabled={pendente || (proxima === "encerrada" && (pedidoEsperando || semResultado !== null))} data-testid="nc-btn-avancar"
                 onClick={() => irPara(proxima)}>
                 {proxima === "encerrada" ? "Encerrar NC" : `Avançar para ${ETAPA_NC_LABEL[proxima]}`}
               </button>

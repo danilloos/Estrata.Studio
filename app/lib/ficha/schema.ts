@@ -282,6 +282,8 @@ export interface FichaInsertPayload {
   lote_usinagem_id: string | null;
   nfe_id: string | null;
   criado_por: string | null;
+  /** 0241: NC que pediu este ensaio de novo. Ausente na ficha comum. */
+  repete_nc_id?: string;
 }
 
 /**
@@ -451,6 +453,7 @@ export interface FichaDetalheRow {
   ensaio_id: string | null;
   projeto_dosagem_id: string | null;
   lote_usinagem_id: string | null;
+  etapa_obra_id?: string | null;
   /** NF-e de origem (funil control-usina, unificação 2026-08-27) — null pra fichas fora desse funil. */
   nfe_id: string | null;
   nfe_numero: string | null;

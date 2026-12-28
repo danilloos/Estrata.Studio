@@ -4,6 +4,7 @@ import { createServerClient } from "@/lib/supabase-server";
 import { createAdminClient } from "@/lib/supabase-admin";
 import { resolveTenantId } from "@/lib/tenant";
 import { conformidadeDoCalculo } from "@/lib/ficha/conformidade";
+import type { RepeticaoNc } from "@/lib/ficha/repeticao";
 import type { TarefaFormValues } from "../schema";
 import {
   notificarDecisaoCancelamentoNc,
@@ -18,6 +19,7 @@ import { mensagemErroCancelamentoNc, type PedidoCancelamentoNc } from "./cancela
 import { aberturaDaOrigem, aberturaDescargaDaOrigem, montarOcorrencias, type OcorrenciasResultado } from "./ocorrencias";
 import {
   isEtapaNc,
+  ncVeioDeFicha,
   PARAMETRO_NC_MEDIA_LOTE_LABEL,
   referenciaNcMediaLote,
   tituloNcMediaLote,
@@ -951,6 +953,38 @@ export async function listVoltasNc(tarefaIds: string[]): Promise<Map<string, Vol
     mapa.set(l.tarefa_id, [...(mapa.get(l.tarefa_id) ?? []), { ...l, feito_por_nome: feito_por ? (nomes.get(feito_por) ?? null) : null }]);
   }
   return mapa;
+}
+
+/** Ensaios repetidos de cada NC (0241), do mais antigo para o mais novo. Mesma tolerância das voltas: erro devolve mapa vazio. */
+export async function listRepeticoesNc(tarefaIds: string[]): Promise<Map<string, RepeticaoNc[]>> {
+  const mapa = new Map<string, RepeticaoNc[]>();
+  if (tarefaIds.length === 0) return mapa;
+  const supabase = await createServerClient();
+  const { data, error } = await supabase
+    .from("ficha_en_saio")
+    .select("id, codigo_exibicao, status, repete_nc_id")
+    .in("repete_nc_id", tarefaIds)
+    .is("excluido_em", null)
+    .order("criado_em", { ascending: true });
+  if (error) {
+    logger.warn({ err: error }, "[nc.listRepeticoesNc]");
+    return mapa;
+  }
+  for (const l of data ?? []) {
+    const nc = l.repete_nc_id as string;
+    const r = { id: l.id as string, codigo: (l.codigo_exibicao as string | null) ?? null, status: l.status as RepeticaoNc["status"] };
+    mapa.set(nc, [...(mapa.get(nc) ?? []), r]);
+  }
+  return mapa;
+}
+
+/** Id da ficha de ensaio que abriu a NC, ou nada quando a NC veio de outro lugar. */
+export async function origemFichaDaNc(tarefaId: string): Promise<string | null> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.from("tarefa").select("origem_id, origem_href").eq("id", tarefaId).maybeSingle();
+  if (error) logger.warn({ err: error }, "[nc.origemFichaDaNc]");
+  const l = data as { origem_id?: string | null; origem_href?: string | null } | null;
+  return l && ncVeioDeFicha(l) ? (l.origem_id ?? null) : null;
 }
 
 // ----------------------------------------------------------------------------

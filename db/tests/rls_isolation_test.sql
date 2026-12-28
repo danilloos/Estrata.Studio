@@ -32689,6 +32689,84 @@ begin
 end $$;
 
 -- ----------------------------------------------------------------------------
+-- 0241 — repetir o ensaio de uma NC (C1509 a C1512).
+-- ----------------------------------------------------------------------------
+reset role;
+insert into public.ficha_en_saio (id, tenant_id, obra_id, fe_code, familia, unidade, obra, estaca_km, contrato, data_coleta, data_ensaio, resultado_bruto)
+values ('00000000-0000-0000-0000-000a24100f01', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'FE17', 'ligantes', 'MPa', 'Obra A1', '1+241', 'CTR-241', '2026-08-01', '2026-08-01', '{"teor": 5.1}');
+select pg_temp.nc229_nova('00000000-0000-0000-0000-000a24101001', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000a24100f01', '00000000-0000-0000-0000-0000000a0100');
+select pg_temp.nc229_nova('00000000-0000-0000-0000-000a24101002', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-0000000000a1', 'origem-241-sem-ficha', '00000000-0000-0000-0000-0000000a0100');
+create function pg_temp.rep241(p_uid text, p_ficha text, p_nc text, p_fe text default 'FE17', p_obra text default '00000000-0000-0000-0000-00000000a100', p_tenant text default '00000000-0000-0000-0000-0000000000a1') returns text language sql as $f$
+  select pg_temp.nc230_roda(p_uid, format('insert into public.ficha_en_saio (id, tenant_id, obra_id, fe_code, familia, unidade, obra, estaca_km, contrato, data_coleta, data_ensaio, resultado_bruto, repete_nc_id, criado_por) '
+    || 'values (%L, %L, %L, %L, ''ligantes'', ''MPa'', ''Obra'', ''1+241'', ''CTR-241'', ''2026-08-02'', ''2026-08-02'', ''{}'', %L, %L)', p_ficha, p_tenant, p_obra, p_fe, p_nc, p_uid))
+$f$;
+
+-- C1509 — quem não move a NC não repete: laboratório, operador sem ser responsável, leitor, gestor de outra obra e outro cliente; nada fica gravado.
+do $$
+declare v text; n int;
+begin
+  select string_agg(a || '=' || pg_temp.rep241(u, '00000000-0000-0000-0000-000a24100f09', '00000000-0000-0000-0000-000a24101001', 'FE17', o, t), ' ' order by a) into v
+    from (values
+      ('gestor_outra', '00000000-0000-0000-0000-0000000a0504', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-0000000000a1'),
+      ('lab', '00000000-0000-0000-0000-0000000a0226', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-0000000000a1'),
+      ('leitor', '00000000-0000-0000-0000-0000000a0503', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-0000000000a1'),
+      ('operador', '00000000-0000-0000-0000-0000000a0300', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-0000000000a1'),
+      ('outro_cliente', '00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-00000000b200', '00000000-0000-0000-0000-0000000000b2')) x(a, u, o, t);
+  select count(*) into n from public.ficha_en_saio where id = '00000000-0000-0000-0000-000a24100f09';
+  perform pg_temp.tp_res('C1509_0241_quem_nao_move_a_nc_nao_repete', v = 'gestor_outra=42501 lab=42501 leitor=42501 operador=42501 outro_cliente=23514' and n = 0, format('%s gravadas=%s', v, n));
+end $$;
+
+-- C1510 — o gestor repete uma vez: ensaio de outro tipo e NC sem ficha são recusados; o banco grava a ficha de origem; a segunda ao mesmo tempo dá 23505.
+do $$
+declare v_tipo text; v_sem text; v_ok text; v_dupla text; v_origem uuid; v_lab text;
+  g constant text := '00000000-0000-0000-0000-0000000a0401'; n1 constant text := '00000000-0000-0000-0000-000a24101001';
+begin
+  v_tipo := pg_temp.rep241(g, '00000000-0000-0000-0000-000a24100f08', n1, 'FE07');
+  v_sem := pg_temp.rep241(g, '00000000-0000-0000-0000-000a24100f08', '00000000-0000-0000-0000-000a24101002');
+  v_ok := pg_temp.rep241(g, '00000000-0000-0000-0000-000a24100f02', n1);
+  v_dupla := pg_temp.rep241(g, '00000000-0000-0000-0000-000a24100f03', n1);
+  select repete_ficha_id into v_origem from public.ficha_en_saio where id = '00000000-0000-0000-0000-000a24100f02';
+  v_lab := pg_temp.em_como('00000000-0000-0000-0000-0000000a0226', '00000000-0000-0000-0000-0000000000a1', $q$select right(repete_ficha_id::text, 3) from public.ficha_en_saio where id = '00000000-0000-0000-0000-000a24100f02'$q$);
+  perform pg_temp.tp_res('C1510_0241_uma_repeticao_ligada_a_origem', v_tipo = '23514' and v_sem = '23514' and v_ok = 'ok' and v_dupla = '23505' and right(v_origem::text, 3) = 'f01' and v_lab = 'f01',
+    format('outro_tipo=%s nc_sem_ficha=%s gestor=%s segunda=%s origem=%s lab_le=%s', v_tipo, v_sem, v_ok, v_dupla, v_origem, v_lab));
+end $$;
+
+-- C1511 — a ligação não muda nem pelo dono do banco; ficha comum não ganha origem inventada.
+do $$
+declare v_nc text; v_f text; v_comum uuid;
+begin
+  v_nc := pg_temp.nc229_erro($q$update public.ficha_en_saio set repete_nc_id = null where id = '00000000-0000-0000-0000-000a24100f02'$q$);
+  v_f := pg_temp.nc229_erro($q$update public.ficha_en_saio set repete_ficha_id = null where id = '00000000-0000-0000-0000-000a24100f02'$q$);
+  insert into public.ficha_en_saio (tenant_id, obra_id, fe_code, familia, unidade, obra, estaca_km, contrato, data_coleta, data_ensaio, resultado_bruto, repete_ficha_id)
+    select tenant_id, obra_id, fe_code, familia, unidade, obra, '9+241', contrato, data_coleta, data_ensaio, '{}', id from public.ficha_en_saio where id = '00000000-0000-0000-0000-000a24100f01'
+    returning repete_ficha_id into v_comum;
+  perform pg_temp.tp_res('C1511_0241_ligacao_nao_muda', v_nc = '23514' and v_f = '23514' and v_comum is null, format('nc=%s ficha=%s comum=%s', v_nc, v_f, coalesce(v_comum::text, 'nula')));
+end $$;
+
+-- C1512 — a NC espera o resultado: não encerra com a repetição em rascunho ou em ensaio; a descartada libera outra repetição; com a ficha
+-- reprovada encerra; NC encerrada não aceita repetição.
+do $$
+declare v1 text; v2 text; v_outra text; v3 text; v4 text; v_depois text;
+  g constant text := '00000000-0000-0000-0000-0000000a0401'; n1 constant text := '00000000-0000-0000-0000-000a24101001';
+  enc constant text := $q$update public.tarefa set etapa_nc = 'encerrada' where id = '00000000-0000-0000-0000-000a24101001'$q$;
+begin
+  perform pg_temp.nc230_ate(n1::uuid, 'verificacao_eficacia');
+  update public.tarefa_nc set evidencia_eficacia = 'prova 241' where tarefa_id = n1::uuid;
+  v1 := pg_temp.nc230_roda(g, enc);
+  update public.ficha_en_saio set status = 'em_ensaio' where id = '00000000-0000-0000-0000-000a24100f02';
+  v2 := pg_temp.nc230_roda(g, enc);
+  update public.ficha_en_saio set status = 'descartado', motivo_reprovacao = 'C1512 amostra perdida no transporte' where id = '00000000-0000-0000-0000-000a24100f02';
+  v_outra := pg_temp.rep241(g, '00000000-0000-0000-0000-000a24100f04', n1);
+  v3 := pg_temp.nc230_roda(g, enc);
+  update public.ficha_en_saio set status = 'reprovado', motivo_reprovacao = 'C1512 resultado abaixo do limite de novo' where id = '00000000-0000-0000-0000-000a24100f04';
+  v4 := pg_temp.nc230_roda(g, enc);
+  update public.ficha_en_saio set status = 'descartado' where id = '00000000-0000-0000-0000-000a24100f04';
+  v_depois := pg_temp.rep241(g, '00000000-0000-0000-0000-000a24100f05', n1);
+  perform pg_temp.tp_res('C1512_0241_encerrar_espera_o_resultado', v1 = '23514' and v2 = '23514' and v_outra = 'ok' and v3 = '23514' and v4 = 'ok' and v_depois = '23514',
+    format('rascunho=%s em_ensaio=%s outra_apos_descarte=%s de_novo=%s com_resultado=%s nc_encerrada=%s', v1, v2, v_outra, v3, v4, v_depois));
+end $$;
+
+-- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------
 \echo 'Resultados do teste de isolamento RLS:'

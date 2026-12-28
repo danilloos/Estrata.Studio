@@ -33,6 +33,7 @@ import type {
 import { fichaToBadgeStatus, FICHA_STATUS_TERMINAIS } from "./status";
 import type { FichaDecisaoRow } from "./decisao";
 import type { FichaEmissaoRow } from "./emissao";
+import type { FichaLigada } from "./repeticao";
 import type { FichaFamilia } from "./schema";
 import { FICHA_CATALOG } from "@/lib/domain/ficha_catalogo";
 import { camposObrigatoriosVazios, getSpec, mensagemCompletude } from "@/lib/domain/ficha_catalogo/_helpers";
@@ -184,7 +185,7 @@ export async function getFichaById(
       atributos, resultado_bruto, resultado_calc, limites_aplicados, inconsistencias,
       status, parecer, versao, motivo_reprovacao,
       coletado_por, ensaiado_por, validado_por, validado_em,
-      ensaio_id, projeto_dosagem_id, lote_usinagem_id,
+      ensaio_id, projeto_dosagem_id, lote_usinagem_id, etapa_obra_id,
       nfe_id, nfe:nota_fiscal(numero),
       criado_por, criado_em, atualizado_em
       `
@@ -420,6 +421,31 @@ export async function listEmissoesByFichaId(fichaId: string): Promise<FichaEmiss
   }));
 }
 
+/**
+ * Ensaio repetido (0241): a ficha que esta repete e as que a repetiram, só as que a RLS mostra. Falha → sem ligação, sem lançar.
+ */
+export async function getRepeticaoDaFicha(fichaId: string): Promise<{ repete: FichaLigada | null; repetidaPor: FichaLigada[] }> {
+  const supabase = await createServerClient();
+  const colunas = "id, codigo_exibicao, status";
+  type Linha = { id: string; codigo_exibicao: string | null; status: string };
+  const ligada = (l: Linha): FichaLigada => ({ id: l.id, codigo: l.codigo_exibicao, status: l.status as FichaStatus });
+  const antiga = async () => {
+    const { data, error } = await supabase.from("ficha_en_saio").select("repete_ficha_id").eq("id", fichaId).maybeSingle();
+    const origem = (data as { repete_ficha_id?: string | null } | null)?.repete_ficha_id;
+    return error || !origem ? { data: null, error } : supabase.from("ficha_en_saio").select(colunas).eq("id", origem).maybeSingle();
+  };
+  const [repete, novas] = await Promise.all([
+    antiga(),
+    supabase.from("ficha_en_saio").select(colunas).eq("repete_ficha_id", fichaId).is("excluido_em", null).order("criado_em", { ascending: true }),
+  ]);
+  const erro = repete.error ?? novas.error;
+  if (erro) logger.warn({ err: erro }, "[ficha.getRepeticaoDaFicha]");
+  return {
+    repete: repete.data ? ligada(repete.data as unknown as Linha) : null,
+    repetidaPor: ((novas.data ?? []) as unknown as Linha[]).map(ligada),
+  };
+}
+
 // ----------------------------------------------------------------------------
 // CREATE — createFicha
 // ----------------------------------------------------------------------------
@@ -498,6 +524,7 @@ export async function createFicha(
       lote_usinagem_id: payload.lote_usinagem_id,
       nfe_id: payload.nfe_id,
       criado_por: user.id,
+      ...(payload.repete_nc_id ? { repete_nc_id: payload.repete_nc_id } : {}),
       // status não enviado — DB default 'rascunho'
     })
     .select("id, unique_id")

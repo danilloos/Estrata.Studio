@@ -3,7 +3,8 @@ import { consultarBanco, entrarNoCelular, semearCampo } from "../lib/semente";
 import { clicarAte, entrar, irPara, paginaInterativa } from "../lib/sessao";
 
 // Caminho de ida e volta da ficha entre o laboratório e o gestor, com dados fictícios: devolver para correção (com motivo e sem
-// não conformidade), motivo e histórico à vista do laboratório, e validação de resultado Não conforme abrindo a não conformidade.
+// não conformidade), motivo e histórico à vista do laboratório, validação de resultado Não conforme abrindo a não conformidade e o
+// ensaio repetido a partir dela, que segura o encerramento até ter resultado.
 
 const MOTIVO = "Conferir a carga do corpo de prova 2 e refazer a leitura.";
 const statusDa = async (ficha: string) => (await consultarBanco(`select status from ficha_en_saio where id = '${ficha}'`))[0];
@@ -30,7 +31,7 @@ async function mudarStatus(page: Page, ficha: string, destino: string, motivo?: 
   await expect.poll(() => statusDa(ficha), { message: `Esperava a ficha em ${destino}.`, timeout: 45_000 }).toBe(destino);
 }
 
-test("Ficha devolvida volta ao laboratório com o motivo; validada com resultado Não conforme abre a não conformidade", async ({ browser }) => {
+test("Ficha devolvida volta ao laboratório com o motivo; validada com resultado Não conforme abre a não conformidade, que repete o ensaio", async ({ browser }) => {
   test.setTimeout(420_000);
   const campo = await semearCampo(browser, { cargas: 0, previas: 0, gestor: true, laboratorio: true });
 
@@ -104,6 +105,32 @@ test("Ficha devolvida volta ao laboratório com o motivo; validada com resultado
   expect((await ncsDa(ficha))[0]).toContain("validada com resultado Não conforme");
   await irPara(gestor, "/nc");
   await expect(gestor.getByText("validada com resultado Não conforme").first()).toBeVisible();
+
+  // Pela não conformidade, o gestor abre a ficha que repete o ensaio: uma só, sem medidas e ligada à antiga.
+  const [nc] = await consultarBanco(`select id from tarefa where origem_id = '${ficha}'`);
+  await irPara(gestor, `/nc?nc=${nc}`);
+  await paginaInterativa(gestor);
+  const repeticoes = gestor.getByTestId("nc-repeticoes");
+  await clicarAte(
+    () => repeticoes.getByRole("button", { name: "Repetir ensaio" }).click(),
+    () => expect(repeticoes.getByRole("link")).toHaveCount(1, { timeout: 20_000 }),
+  );
+  await expect(repeticoes.getByRole("button", { name: "Repetir ensaio" }), "Com uma repetição viva, o painel não oferece outra.").toHaveCount(0);
+  const nova = (await repeticoes.getByRole("link").getAttribute("href"))!.match(/[0-9a-f-]{36}/)![0];
+  expect(await consultarBanco(`select repete_ficha_id::text || ' ' || resultado_bruto::text from ficha_en_saio where id = '${nova}'`)).toEqual([`${ficha} {}`]);
+
+  // O laboratório abre a ficha nova e sabe qual ela repete.
+  await abrirFicha(lab, nova);
+  await expect(lab.getByTestId("ficha-repeticao").locator(`a[href="/fichas/${ficha}"]`)).toBeVisible();
+  await lab.setViewportSize({ width: 390, height: 844 });
+  await expect(lab.getByTestId("ficha-repeticao")).toBeVisible();
+  expect(await lab.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "A ficha repetida não devia rolar para o lado no celular.").toBe(true);
+
+  // Na última etapa (posta direto no banco da pilha), a NC espera o resultado da ficha nova para encerrar.
+  await consultarBanco(`set session_replication_role = replica; update tarefa set etapa_nc = 'verificacao_eficacia' where id = '${nc}'`);
+  await irPara(gestor, `/nc?nc=${nc}`);
+  await expect(gestor.getByTestId("nc-encerrar-repeticao")).toContainText("ainda não tem resultado");
+  await expect(gestor.getByTestId("nc-btn-avancar")).toBeDisabled();
 });
 
 test("O fiscal da usina abre o lote do dia a partir de Usinagem", async ({ browser }) => {

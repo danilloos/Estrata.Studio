@@ -178,3 +178,42 @@ describe("NcPanel — pedido no alto e voltas de etapa", () => {
     expect(screen.queryByTestId("nc-voltas")).toBeNull();
   });
 });
+
+describe("NcPanel — ensaio repetido (0241)", () => {
+  const deFicha: NcCard = { ...NC, etapa_nc: "verificacao_eficacia", origem_nc: "ficha_reprovada", origem_href: "/fichas/f1", referencia: null } as NcCard;
+  const gestor = { ...base, nc: deFicha, podeMover: true, podeGerir: true };
+  const rep = (status: string) => [{ id: "f2", codigo: "PCS-000002", status }] as never;
+
+  it("quem move a NC de uma ficha abre o ensaio repetido e o painel recarrega", async () => {
+    const repetir = vi.fn().mockResolvedValue({ ok: true, id: "f2" });
+    const onAtualizar = vi.fn();
+    render(<NcPanel {...gestor} repetir={repetir} onAtualizar={onAtualizar} />);
+    fireEvent.click(screen.getByRole("button", { name: "Repetir ensaio" }));
+    await waitFor(() => expect(onAtualizar).toHaveBeenCalled());
+    expect(repetir).toHaveBeenCalledWith(NC.id);
+  });
+
+  it("não oferece repetir: NC que não veio de ficha, quem só consulta, NC terminada e repetição viva", () => {
+    const repetir = vi.fn();
+    const sem = () => expect(screen.queryByRole("button", { name: "Repetir ensaio" })).toBeNull();
+    const { rerender } = render(<NcPanel {...gestor} nc={{ ...deFicha, origem_href: "/lotes/l1" }} repetir={repetir} />);
+    sem();
+    rerender(<NcPanel {...gestor} podeMover={false} repetir={repetir} />);
+    sem();
+    rerender(<NcPanel {...gestor} nc={{ ...deFicha, etapa_nc: "encerrada" }} repetir={repetir} />);
+    sem();
+    rerender(<NcPanel {...gestor} repetir={repetir} repeticoes={rep("em_ensaio")} />);
+    sem();
+  });
+
+  it("mostra a ficha nova com a situação e segura o encerramento até o resultado", () => {
+    const { rerender } = render(<NcPanel {...gestor} repetir={vi.fn()} repeticoes={rep("em_ensaio")} />);
+    expect(screen.getByRole("link", { name: "PCS-000002" })).toHaveAttribute("href", "/fichas/f2");
+    expect(screen.getByTestId("nc-repeticoes")).toHaveTextContent("Em ensaio");
+    expect(screen.getByTestId("nc-btn-avancar")).toBeDisabled();
+    expect(screen.getByTestId("nc-encerrar-repeticao")).toHaveTextContent("PCS-000002");
+    rerender(<NcPanel {...gestor} repetir={vi.fn()} repeticoes={rep("reprovado")} />);
+    expect(screen.getByTestId("nc-btn-avancar")).toBeEnabled();
+    expect(screen.queryByTestId("nc-encerrar-repeticao")).toBeNull();
+  });
+});

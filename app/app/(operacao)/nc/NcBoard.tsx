@@ -28,6 +28,7 @@ import {
   type EtapaNc,
 } from "@/lib/tarefa/nc/status";
 import { ENCERRAR_COM_PEDIDO_NC, type PedidoCancelamentoNc } from "@/lib/tarefa/nc/cancelamento";
+import { fraseEncerrarComRepeticao, repeticaoEmAberto, type RepeticaoNc } from "@/lib/ficha/repeticao";
 import { NcPanel, type NcCampos } from "./NcPanel";
 import type { NcCancelamentoProps } from "./NcCancelamento";
 import type { NcActionState } from "./actions";
@@ -180,6 +181,9 @@ export interface NcBoardProps {
   ocorrencias?: (tarefaId: string) => Promise<OcorrenciasResultado>;
   /** 0230: voltas de etapa por NC, com o motivo de cada uma. */
   voltas?: Record<string, VoltaNc[]>;
+  /** 0241: ensaios repetidos por NC, e a ação que abre a ficha nova. */
+  repeticoes?: Record<string, RepeticaoNc[]>;
+  repetir?: (tarefaId: string) => Promise<NcActionState>;
   /** 0230: cancelamento com segunda pessoa e troca de responsável. Sem isto o quadro funciona como antes, sem cancelar. */
   cancelamento?: {
     userId: string;
@@ -198,7 +202,7 @@ export interface NcBoardProps {
 
 type NcCancelamentoAcoes = Pick<NcCancelamentoProps, "pedir" | "decidir" | "retirar">;
 
-export function NcBoard({ ncs, mostrarCanceladas, obrasGestor, idsMovivel, ncInicialId, mover, salvar, ocorrencias, voltas, cancelamento }: NcBoardProps) {
+export function NcBoard({ ncs, mostrarCanceladas, obrasGestor, idsMovivel, ncInicialId, mover, salvar, ocorrencias, voltas, repeticoes, repetir, cancelamento }: NcBoardProps) {
   const router = useRouter();
   const podeEscrever = usePodeEscrever();
   const [erro, setErro] = useState<string | null>(null);
@@ -228,6 +232,11 @@ export function NcBoard({ ncs, mostrarCanceladas, obrasGestor, idsMovivel, ncIni
     setErro(null);
     if (para === "encerrada" && emConferencia.has(nc.id)) {
       setErro(ENCERRAR_COM_PEDIDO_NC);
+      return;
+    }
+    const semResultado = para === "encerrada" ? repeticaoEmAberto(repeticoes?.[nc.id] ?? []) : null;
+    if (semResultado) {
+      setErro(fraseEncerrarComRepeticao(semResultado));
       return;
     }
 
@@ -297,6 +306,8 @@ export function NcBoard({ ncs, mostrarCanceladas, obrasGestor, idsMovivel, ncIni
           salvar={salvar}
           carregarOcorrencias={ocorrencias}
           voltas={voltas?.[abertaNc.id]}
+          repeticoes={repeticoes?.[abertaNc.id]}
+          repetir={repetir}
           onAtualizar={() => router.refresh()}
           cancelamento={
             cancelamento

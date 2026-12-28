@@ -17,6 +17,7 @@ vi.mock("@/lib/tarefa/nc/queries", () => ({
   contarOutrosDecisoresNc: vi.fn(),
   listFichasReprovadasSemNc: vi.fn(),
   listPedidosCancelamentoNc: vi.fn(async () => new Map()),
+  listRepeticoesNc: vi.fn(async () => new Map()),
   listVoltasNc: vi.fn(async () => new Map()),
 }));
 vi.mock("@/lib/tarefa/queries", () => ({ listMembrosObra: vi.fn(async () => []) }));
@@ -26,6 +27,7 @@ vi.mock("../actions", () => ({
   moverNcAction: vi.fn(),
   ocorrenciasNcAction: vi.fn(),
   pedirCancelamentoNcAction: vi.fn(),
+  repetirEnsaioNcAction: vi.fn(),
   retirarCancelamentoNcAction: vi.fn(),
   salvarNcAction: vi.fn(),
   transferirResponsavelNcAction: vi.fn(),
