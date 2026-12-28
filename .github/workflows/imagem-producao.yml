@@ -1,0 +1,67 @@
+# Monta a imagem de produção no GitHub e a publica no registro do próprio GitHub (ghcr.io), pronta para a hospedagem só executar.
+#
+# - Roda a cada envio para a main que muda o aplicativo, e quando alguém dispara (só a partir da main).
+# - Nenhum segredo entra na imagem: chaves e endereços internos são lidos em execução. O único argumento de montagem é o
+#   endereço público da instalação, na variável do repositório IMAGEM_APP_URL. Sem a variável, o trabalho não roda (cópias do
+#   repositório não são afetadas).
+# - Etiquetas: `sha-<commit>` (fixa, serve para voltar a uma versão) e `producao` (a mais recente).
+# Ver docs/publicacao.md (Imagem montada no GitHub).
+name: Imagem de produção
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - ".github/workflows/imagem-producao.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: imagem-producao
+  cancel-in-progress: false
+
+jobs:
+  montar:
+    name: Montar e publicar a imagem
+    if: ${{ vars.IMAGEM_APP_URL != '' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Baixar a base (espelho no GitHub, senão Docker Hub)
+        run: bash .github/scripts/imagem-espelho.sh node:24-alpine
+      - name: Montar
+        env:
+          DONO: ${{ github.repository_owner }}
+          APP_URL: ${{ vars.IMAGEM_APP_URL }}
+        run: |
+          imagem="ghcr.io/$(printf '%s' "$DONO" | tr '[:upper:]' '[:lower:]')/estrata-app"
+          echo "IMAGEM=$imagem" >> "$GITHUB_ENV"
+          docker build --platform linux/amd64 -f app/Dockerfile.prod \
+            --build-arg NEXT_PUBLIC_APP_URL="$APP_URL" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            -t "$imagem:sha-$GITHUB_SHA" -t "$imagem:producao" ./app
+      - name: Conferir se a imagem sobe
+        # Sem banco nem login: basta a versão responder. Pega imagem que não parte antes de ela ser publicada.
+        run: |
+          docker run -d --name prova -p 127.0.0.1:3100:3000 -e PORT=3000 "$IMAGEM:producao"
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3100/api/versao; then exit 0; fi
+            sleep 2
+          done
+          docker logs prova
+          exit 1
+      - name: Publicar
+        env:
+          TOKEN: ${{ github.token }}
+          USUARIO: ${{ github.actor }}
+        run: |
+          printf '%s' "$TOKEN" | docker login ghcr.io -u "$USUARIO" --password-stdin
+          docker push "$IMAGEM:sha-$GITHUB_SHA"
+          docker push "$IMAGEM:producao"
+          echo "- \`$IMAGEM:sha-$GITHUB_SHA\`" >> "$GITHUB_STEP_SUMMARY"

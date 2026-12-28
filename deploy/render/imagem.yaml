@@ -1,0 +1,18 @@
+# Blueprint para a hospedagem Render usar a imagem montada pelo GitHub (.github/workflows/imagem-producao.yml), sem montar nada lá.
+#
+# É a alternativa ao render.yaml da raiz (que manda a hospedagem montar a imagem a partir do código). Use um ou outro por serviço.
+# Troque o dono da imagem e o nome do serviço pelos seus. As variáveis de ambiente são as mesmas do render.yaml, cadastradas no
+# painel; o que não aparece aqui a hospedagem preserva.
+#
+# A hospedagem não refaz a publicação quando a etiqueta `producao` muda: depois de cada montagem, peça uma publicação nova
+# (docs/publicacao.md, "Imagem montada no GitHub").
+
+services:
+  - type: web
+    name: pavicycle
+    runtime: image
+    image:
+      url: ghcr.io/danilloos/estrata-app:producao
+    plan: free
+    region: oregon
+    healthCheckPath: /api/health
