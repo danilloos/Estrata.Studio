@@ -28711,7 +28711,7 @@ begin
 exception when others then perform pg_temp.tp_res('C1303_testemunho_usuario_comum_cria_com_numeracao_propria', false, 'erro: ' || sqlerrm);
 end $$;
 
--- C1304 — visão do usuário: B não enxerga nenhuma linha das três tabelas de A; A (administrador) enxerga as suas; leitor de A não grava (42501 na inserção, 0 linhas na alteração); operador de A grava mas não apaga (0 linhas); administrador de A apaga.
+-- C1304 — visão do usuário: B não enxerga nenhuma linha das três tabelas de A; A (administrador) enxerga as suas; leitor de A não grava (42501 na inserção, 0 linhas na alteração); desde a 0244 ninguém insere nem apaga envio direto na tabela (42501), nem o administrador.
 set local role authenticated;
 set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000b0200","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000b2"}}';
 insert into _tp select 'b_ve', (select count(*) from public.testemunho_dado)::text || '/' || (select count(*) from public.testemunho_remessa)::text || '/' || (select count(*) from public.testemunho_remessa_item)::text;
@@ -28735,23 +28735,17 @@ reset role;
 set local role authenticated;
 set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0300","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
 do $$
-declare v_n int;
 begin
   insert into _tp values ('oper_ins', pg_temp.tp_try(format('insert into public.testemunho_remessa (tenant_id, projeto_id, codigo, data_envio, transportado_por) values (%L, %L, ''NR-O'', current_date, ''X'')',
     '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10')));
-  delete from public.testemunho_remessa where codigo = 'NR-O';
-  get diagnostics v_n = row_count;
-  insert into _tp values ('oper_del', v_n::text);
+  insert into _tp values ('oper_del', pg_temp.tp_try('delete from public.testemunho_remessa where codigo = ''NR-O'''));
 end $$;
 reset role;
 set local role authenticated;
 set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0100","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
 do $$
-declare v_n int;
 begin
-  delete from public.testemunho_remessa where codigo = 'NR-O';
-  get diagnostics v_n = row_count;
-  insert into _tp values ('admin_del', v_n::text);
+  insert into _tp values ('admin_del', pg_temp.tp_try('delete from public.testemunho_remessa where codigo = ''NR-O'''));
 end $$;
 reset role;
 set request.jwt.claims to '{}';
@@ -28760,7 +28754,7 @@ begin
   perform pg_temp.tp_res('C1304_testemunho_tabelas_acesso_por_papel',
     (select v from _tp where k = 'b_ve') = '0/0/0' and (select v from _tp where k = 'a_ve') = '2/2/2'
     and (select v from _tp where k = 'leitor_ins') = '42501' and (select v from _tp where k = 'leitor_upd') = '0'
-    and (select v from _tp where k = 'oper_ins') = 'ok' and (select v from _tp where k = 'oper_del') = '0' and (select v from _tp where k = 'admin_del') = '1',
+    and (select v from _tp where k = 'oper_ins') = '42501' and (select v from _tp where k = 'oper_del') = '42501' and (select v from _tp where k = 'admin_del') = '42501',
     (select string_agg(k || '=' || v, ' · ' order by k) from _tp where k in ('b_ve', 'a_ve', 'leitor_ins', 'leitor_upd', 'oper_ins', 'oper_del', 'admin_del')));
 exception when others then perform pg_temp.tp_res('C1304_testemunho_tabelas_acesso_por_papel', false, 'erro: ' || sqlerrm);
 end $$;
@@ -31438,7 +31432,7 @@ begin
   returning id into v_item;
   v_cheia := pg_temp.rb_msg(ge, a, format('select public.testemunho_reabrir(%L, ''engano'')', v));
   select extraido_em is not null and tapado_em is not null into v_ext_depois_da_recusa from public.testemunho_dado where sondagem_id = v;
-  perform pg_temp.rs_try(ad, a, format('delete from public.testemunho_remessa_item where id = %L', v_item));
+  delete from public.testemunho_remessa_item where id = v_item;
   v_apos := pg_temp.rs_try(ge, a, format('select public.testemunho_reabrir(%L, ''engano'')', v));
   v_nao_ext := pg_temp.rb_msg(ge, a, format('select public.testemunho_reabrir(%L, ''engano'')', v));
   perform pg_temp.tp_res('C1426_reabrir_recusado_com_peca_em_remessa_e_sem_extracao',
@@ -33048,6 +33042,207 @@ begin
       and vazio->>'abertas_mes' = '0' and vazio->>'canceladas_mes' = '0' and vazio->'dias_ate_cancelar' = 'null'::jsonb and vazio->>'encerradas_voltaram' = '1',
     format('leitor=%s gestor=%s fora=%s lab=%s mes_vazio=%s', leitor, gestor, fora, lab, vazio));
 exception when others then perform pg_temp.tp_res('C1523_0243_indicadores', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- ----------------------------------------------------------------------------
+-- 0244 — envio de testemunhos ao laboratório. Casos C1524 em diante.
+-- Concessão A1 (a10): operador a0300, gestor a0401, administrador a0100, leitor a0503, laboratório a0226. Cliente B: b0200.
+-- Testemunhos rb_novo(40..), cada um com as camadas A e B.
+-- ----------------------------------------------------------------------------
+insert into public.laboratorio (id, tenant_id, nome, ativo, excluido_em) values
+  ('00000000-0000-0000-0000-0000002440a1', '00000000-0000-0000-0000-0000000000a1', 'Laboratório do envio', true, null),
+  ('00000000-0000-0000-0000-0000002440a2', '00000000-0000-0000-0000-0000000000a1', 'Laboratório inativo', false, null),
+  ('00000000-0000-0000-0000-0000002440a3', '00000000-0000-0000-0000-0000000000a1', 'Laboratório excluído', true, now()),
+  ('00000000-0000-0000-0000-0000002440b1', '00000000-0000-0000-0000-0000000000b2', 'Laboratório do B', true, null);
+select pg_temp.rb_novo(n) from generate_series(40, 47) n;
+create function pg_temp.ev_pecas(variadic p_n int[]) returns text language sql as $$
+  select jsonb_agg(jsonb_build_object('sondagem_id', pg_temp.rb_id(n), 'caixa', 1 + (o - 1) / 2) order by o)::text from unnest(p_n) with ordinality u(n, o) $$;
+create function pg_temp.ev_sql(p_pecas text, p_lab text default '00000000-0000-0000-0000-0000002440a1', p_dias int default 0, p_quem text default ' Motorista Exemplo ',
+                               p_proj text default '00000000-0000-0000-0000-000000000a10') returns text language sql as $$
+  select format('select public.testemunho_remessa_despachar(%L, %L, (now() at time zone ''America/Sao_Paulo'')::date + %s, %L, '' '', %L::jsonb)::text', p_proj, p_lab, p_dias, p_quem, p_pecas) $$;
+
+-- C1524 — operador despacha: guia numerada, uma linha por camada, caixa por testemunho, texto sem espaços nas pontas; a guia seguinte é a próxima.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; op constant text := '00000000-0000-0000-0000-0000000a0300';
+  r1 text; r2 text; c1 text; c2 text; itens text; linha public.testemunho_remessa;
+begin
+  r1 := pg_temp.rs_val(op, a, pg_temp.ev_sql(pg_temp.ev_pecas(40, 41, 42)));
+  r2 := pg_temp.rs_val(op, a, pg_temp.ev_sql(pg_temp.ev_pecas(43)));
+  select * into linha from public.testemunho_remessa where id = r1::uuid;
+  c1 := linha.codigo;
+  select codigo into c2 from public.testemunho_remessa where id = r2::uuid;
+  select string_agg(right(sondagem_id::text, 2) || sufixo || '/' || caixa, ' ' order by sondagem_id, sufixo) into itens from public.testemunho_remessa_item where remessa_id = r1::uuid;
+  insert into _tp values ('ev_r1', r1), ('ev_r2', r2);
+  perform pg_temp.tp_res('C1524_0244_despacho_numera_guia_e_leva_todas_as_camadas',
+    c1 = 'G-0001' and c2 = 'G-0002' and itens = '40A/Caixa 1 40B/Caixa 1 41A/Caixa 1 41B/Caixa 1 42A/Caixa 2 42B/Caixa 2'
+      and linha.transportado_por = 'Motorista Exemplo' and linha.observacao is null and linha.criado_por = op::uuid
+      and linha.laboratorio_id = '00000000-0000-0000-0000-0000002440a1' and linha.cancelada_em is null,
+    format('guias=%s, %s · itens=%s · leva=[%s]', c1, c2, itens, linha.transportado_por));
+exception when others then perform pg_temp.tp_res('C1524_0244_despacho_numera_guia_e_leva_todas_as_camadas', false, 'erro: ' || sqlerrm || ' · ' || coalesce(r1, '-'));
+end $$;
+
+-- C1525 — quem não pode despachar: leitor (42501); laboratório, cliente B e concessão alheia (P0002, sem revelar que ela existe); nada fica gravado.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; b constant text := '00000000-0000-0000-0000-0000000000b2';
+  q text := pg_temp.ev_sql(pg_temp.ev_pecas(44)); leitor text; lab text; outro text; inversa text; anon boolean; n int;
+begin
+  leitor := pg_temp.rs_try('00000000-0000-0000-0000-0000000a0503', a, q);
+  lab := pg_temp.rs_try('00000000-0000-0000-0000-0000000a0226', a, q);
+  outro := pg_temp.rs_try('00000000-0000-0000-0000-0000000b0200', b, q);
+  inversa := pg_temp.rs_try('00000000-0000-0000-0000-0000000a0100', a, pg_temp.ev_sql(pg_temp.ev_pecas(44), p_proj => '00000000-0000-0000-0000-000000000b20'));
+  anon := has_function_privilege('anon', 'public.testemunho_remessa_despachar(uuid, uuid, date, text, text, jsonb)', 'execute')
+       or has_function_privilege('anon', 'public.testemunho_remessa_retirar(uuid, uuid, text)', 'execute')
+       or has_function_privilege('anon', 'public.testemunho_remessa_cancelar(uuid, text)', 'execute')
+       or has_function_privilege('authenticated', 'public.fn_testemunho_remessa_abre(uuid, text)', 'execute');
+  select count(*) into n from public.testemunho_remessa_item where sondagem_id = pg_temp.rb_id(44);
+  perform pg_temp.tp_res('C1525_0244_despacho_recusado_a_quem_nao_escreve',
+    leitor = '42501' and lab = 'P0002' and outro = 'P0002' and inversa = 'P0002' and not anon and n = 0,
+    format('leitor=%s lab=%s cliente B=%s A na concessão de B=%s execução aberta=%s itens=%s', leitor, lab, outro, inversa, anon, n));
+exception when others then perform pg_temp.tp_res('C1525_0244_despacho_recusado_a_quem_nao_escreve', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1526 — dado inválido: laboratório de outro cliente, inativo, excluído ou nulo (23503); quem leva em branco, data futura, lista vazia, repetida, caixa 0,
+-- sem extração, sem camada e testemunho de outro cliente (23514); testemunho que já está em um envio (23505). Tudo ou nada: a lista mista não grava nada.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; op constant text := '00000000-0000-0000-0000-0000000a0300';
+  p44 text := pg_temp.ev_pecas(44); labs text; dados text; repetido text; n int; antes int; depois int;
+  s_cam uuid := pg_temp.rb_id(60); s_ext uuid := pg_temp.rb_id(61); s_b uuid := pg_temp.rb_novo(62, true, '00000000-0000-0000-0000-000000000b20', '00000000-0000-0000-0000-0000000000b2');
+begin
+  insert into public.sondagem (id, tenant_id, projeto_id, codigo, tipo, prof_final_m, geom)
+  select x, a::uuid, '00000000-0000-0000-0000-000000000a10', 'x', 'testemunho', 0.2, ST_SetSRID(ST_MakePoint(-39.0, -9.5), 4326) from unnest(array[s_cam, s_ext]) x;
+  execute pg_temp.tp_cam(s_ext, 0);
+  select count(*) into antes from public.testemunho_remessa;
+  labs := concat_ws(' ', pg_temp.rs_try(op, a, pg_temp.ev_sql(p44, '00000000-0000-0000-0000-0000002440b1')), pg_temp.rs_try(op, a, pg_temp.ev_sql(p44, '00000000-0000-0000-0000-0000002440a2')),
+    pg_temp.rs_try(op, a, pg_temp.ev_sql(p44, '00000000-0000-0000-0000-0000002440a3')), pg_temp.rs_try(op, a, replace(pg_temp.ev_sql(p44), '''00000000-0000-0000-0000-0000002440a1''', 'null')));
+  dados := concat_ws(' ', pg_temp.rs_try(op, a, pg_temp.ev_sql(p44, p_quem => '  ')), pg_temp.rs_try(op, a, pg_temp.ev_sql(p44, p_dias => 1)),
+    pg_temp.rs_try(op, a, pg_temp.ev_sql('[]')), pg_temp.rs_try(op, a, pg_temp.ev_sql('{}')), pg_temp.rs_try(op, a, pg_temp.ev_sql(pg_temp.ev_pecas(44, 44))),
+    pg_temp.rs_try(op, a, pg_temp.ev_sql(replace(p44, '"caixa": 1', '"caixa": 0'))),
+    pg_temp.rs_try(op, a, pg_temp.ev_sql(pg_temp.ev_pecas(44, 60))), pg_temp.rs_try(op, a, pg_temp.ev_sql(pg_temp.ev_pecas(44, 61))), pg_temp.rs_try(op, a, pg_temp.ev_sql(pg_temp.ev_pecas(44, 62))));
+  repetido := pg_temp.rs_try(op, a, pg_temp.ev_sql(pg_temp.ev_pecas(44, 40)));
+  select count(*) into depois from public.testemunho_remessa;
+  select count(*) into n from public.testemunho_remessa_item where sondagem_id = pg_temp.rb_id(44);
+  perform pg_temp.tp_res('C1526_0244_despacho_recusa_dado_invalido',
+    labs = '23503 23503 23503 23503' and dados = '23514 23514 23514 23514 23514 23514 23514 23514 23514' and repetido = '23505' and n = 0 and antes = depois,
+    format('laboratórios=%s · dados=%s · já enviado=%s · itens=%s · envios %s/%s', labs, dados, repetido, n, antes, depois));
+exception when others then perform pg_temp.tp_res('C1526_0244_despacho_recusa_dado_invalido', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1527 — retirar peça: operador e leitor não (42501), laboratório e cliente B não acham (P0002), motivo em branco ou longo não (23514); o gestor retira o
+-- testemunho inteiro, o histórico guarda letras, caixa e motivo, e a peça volta a poder ser enviada. A última peça não sai (cancele o envio).
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; b constant text := '00000000-0000-0000-0000-0000000000b2'; ge constant text := '00000000-0000-0000-0000-0000000a0401';
+  r1 text := (select v from _tp where k = 'ev_r1'); r2 text := (select v from _tp where k = 'ev_r2');
+  q text := format('select public.testemunho_remessa_retirar(%L, %L, '' Peça quebrou no transporte '')', r1, pg_temp.rb_id(41));
+  papeis text; motivos text; ok text; de_novo text; ultima text; h public.testemunho_remessa_retirada; resta int; volta text;
+begin
+  papeis := concat_ws(' ', pg_temp.rs_try('00000000-0000-0000-0000-0000000a0300', a, q), pg_temp.rs_try('00000000-0000-0000-0000-0000000a0503', a, q),
+    pg_temp.rs_try('00000000-0000-0000-0000-0000000a0226', a, q), pg_temp.rs_try('00000000-0000-0000-0000-0000000b0200', b, q));
+  motivos := concat_ws(' ', pg_temp.rs_try(ge, a, replace(q, ' Peça quebrou no transporte ', '  ')), pg_temp.rs_try(ge, a, replace(q, ' Peça quebrou no transporte ', repeat('x', 501))));
+  ok := pg_temp.rs_try(ge, a, q);
+  de_novo := pg_temp.rs_try(ge, a, q);
+  ultima := pg_temp.rb_msg(ge, a, format('select public.testemunho_remessa_retirar(%L, %L, ''engano'')', r2, pg_temp.rb_id(43)));
+  select * into h from public.testemunho_remessa_retirada where remessa_id = r1::uuid;
+  select count(*) into resta from public.testemunho_remessa_item where remessa_id = r1::uuid;
+  volta := pg_temp.rs_val('00000000-0000-0000-0000-0000000a0300', a, pg_temp.ev_sql(pg_temp.ev_pecas(41)));
+  perform pg_temp.tp_res('C1527_0244_retirar_peca_so_gestor_ou_administrador_com_motivo',
+    papeis = '42501 42501 P0002 P0002' and motivos = '23514 23514' and ok = 'ok' and de_novo = 'P0002' and ultima like '23514:É o último testemunho%'
+      and h.sondagem_id = pg_temp.rb_id(41) and h.sufixos = array['A', 'B'] and h.caixa = 'Caixa 1' and h.motivo = 'Peça quebrou no transporte' and h.retirado_por = ge::uuid
+      and not h.por_cancelamento and resta = 4 and (select codigo from public.testemunho_remessa where id::text = volta) = 'G-0003',
+    format('papéis=%s motivos=%s gestor=%s de novo=%s última=%s histórico=%s/%s restam=%s volta=%s', papeis, motivos, ok, de_novo, left(ultima, 40), h.sufixos, h.motivo, resta, volta));
+exception when others then perform pg_temp.tp_res('C1527_0244_retirar_peca_so_gestor_ou_administrador_com_motivo', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1528 — cancelar: operador não; o administrador cancela com motivo, as peças saem, o histórico recebe um registro por testemunho, o envio fica marcado; não se
+-- cancela nem se retira de novo; as peças voltam a poder ser enviadas e o número da guia cancelada não é reutilizado.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; op constant text := '00000000-0000-0000-0000-0000000a0300'; ad constant text := '00000000-0000-0000-0000-0000000a0100';
+  r uuid; oper text; sem text; ok text; duas text; tira text; e public.testemunho_remessa; itens int; hist text; volta text; cod text;
+begin
+  r := pg_temp.rs_val(op, a, pg_temp.ev_sql(pg_temp.ev_pecas(45, 46)))::uuid;
+  oper := pg_temp.rs_try(op, a, format('select public.testemunho_remessa_cancelar(%L, ''engano'')', r));
+  sem := pg_temp.rs_try(ad, a, format('select public.testemunho_remessa_cancelar(%L, null)', r));
+  ok := pg_temp.rs_try(ad, a, format('select public.testemunho_remessa_cancelar(%L, ''Laboratório errado'')', r));
+  duas := pg_temp.rb_msg(ad, a, format('select public.testemunho_remessa_cancelar(%L, ''outra vez'')', r));
+  tira := pg_temp.rs_try(ad, a, format('select public.testemunho_remessa_retirar(%L, %L, ''x'')', r, pg_temp.rb_id(45)));
+  select * into e from public.testemunho_remessa where id = r;
+  select count(*) into itens from public.testemunho_remessa_item where remessa_id = r;
+  select string_agg(right(sondagem_id::text, 2) || ':' || por_cancelamento || ':' || motivo, ' | ' order by sondagem_id) into hist from public.testemunho_remessa_retirada where remessa_id = r;
+  volta := pg_temp.rs_val(op, a, pg_temp.ev_sql(pg_temp.ev_pecas(45, 46)));
+  select codigo into cod from public.testemunho_remessa where id::text = volta;
+  perform pg_temp.tp_res('C1528_0244_cancelar_envio_devolve_pecas_e_guarda_motivo',
+    oper = '42501' and sem = '23514' and ok = 'ok' and duas like '23514:Este envio já foi cancelado%' and tira = '23514' and itens = 0
+      and e.codigo = 'G-0004' and e.cancelada_em is not null and e.cancelada_por = ad::uuid and e.cancelamento_motivo = 'Laboratório errado'
+      and hist = '45:true:Laboratório errado | 46:true:Laboratório errado' and cod = 'G-0005',
+    format('operador=%s sem motivo=%s admin=%s de novo=%s retirar=%s itens=%s guia=%s histórico=%s nova guia=%s', oper, sem, ok, left(duas, 40), tira, itens, e.codigo, hist, cod));
+exception when others then perform pg_temp.tp_res('C1528_0244_cancelar_envio_devolve_pecas_e_guarda_motivo', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1529 — por fora das funções nada muda: nem o administrador insere, altera ou apaga envio, peça ou histórico; o próprio dono do banco não altera o
+-- histórico; quem lê: leitor sim, laboratório e cliente B não.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; ad constant text := '00000000-0000-0000-0000-0000000a0100'; r1 text := (select v from _tp where k = 'ev_r1');
+  env text; pec text; his text; dono text; le text;
+begin
+  env := concat_ws(' ', pg_temp.rs_try(ad, a, format('insert into public.testemunho_remessa (tenant_id, projeto_id, codigo, data_envio, transportado_por) values (%L, ''00000000-0000-0000-0000-000000000a10'', ''G-9000'', current_date, ''X'')', a)),
+    pg_temp.rs_try(ad, a, format('update public.testemunho_remessa set transportado_por = ''Outro'' where id = %L', r1)),
+    pg_temp.rs_try(ad, a, format('update public.testemunho_remessa set cancelada_em = now(), cancelamento_motivo = ''x'' where id = %L', r1)),
+    pg_temp.rs_try(ad, a, format('delete from public.testemunho_remessa where id = %L', r1)));
+  pec := concat_ws(' ', pg_temp.rs_try(ad, a, format('insert into public.testemunho_remessa_item (tenant_id, projeto_id, remessa_id, sondagem_id, sufixo, caixa) values (%L, ''00000000-0000-0000-0000-000000000a10'', %L, %L, ''A'', ''Caixa 1'')', a, r1, pg_temp.rb_id(47))),
+    pg_temp.rs_try(ad, a, format('update public.testemunho_remessa_item set caixa = ''Caixa 9'' where remessa_id = %L', r1)),
+    pg_temp.rs_try(ad, a, format('delete from public.testemunho_remessa_item where remessa_id = %L', r1)));
+  his := concat_ws(' ', pg_temp.rs_try(ad, a, format('insert into public.testemunho_remessa_retirada (tenant_id, projeto_id, remessa_id, sondagem_id, sufixos, caixa, motivo) values (%L, ''00000000-0000-0000-0000-000000000a10'', %L, %L, ''{A}'', ''Caixa 1'', ''x'')', a, r1, pg_temp.rb_id(47))),
+    pg_temp.rs_try(ad, a, 'update public.testemunho_remessa_retirada set motivo = ''x'''), pg_temp.rs_try(ad, a, 'delete from public.testemunho_remessa_retirada'));
+  dono := concat_ws(' ', pg_temp.tp_try('update public.testemunho_remessa_retirada set motivo = ''x'''), pg_temp.tp_try('delete from public.testemunho_remessa_retirada'));
+  le := concat_ws(' ', pg_temp.rs_val('00000000-0000-0000-0000-0000000a0503', a, 'select count(*) from public.testemunho_remessa_retirada'),
+    pg_temp.rs_val('00000000-0000-0000-0000-0000000a0226', a, 'select count(*) from public.testemunho_remessa_retirada'),
+    pg_temp.rs_val('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2', 'select count(*) from public.testemunho_remessa_retirada'));
+  perform pg_temp.tp_res('C1529_0244_escrita_direta_fechada_e_historico_so_acrescenta',
+    env = '42501 42501 42501 42501' and pec = '42501 42501 42501' and his = '42501 42501 42501' and dono = '23514 23514' and le = '3 0 0',
+    format('envio=%s · peça=%s · histórico=%s · dono do banco=%s · leitor/lab/B leem=%s', env, pec, his, dono, le));
+exception when others then perform pg_temp.tp_res('C1529_0244_escrita_direta_fechada_e_historico_so_acrescenta', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1530 — quem pode cancelar (a mesma função que a tela usa) e a ponte com a reabertura: com a peça em envio a reabertura é recusada; retirada a peça, passa.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; ge constant text := '00000000-0000-0000-0000-0000000a0401'; op constant text := '00000000-0000-0000-0000-0000000a0300';
+  r text; pode text; q text := 'select public.pode_cancelar_remessa(''00000000-0000-0000-0000-000000000a10'')::text'; preso text; livre text;
+begin
+  pode := concat_ws(' ', pg_temp.rs_val('00000000-0000-0000-0000-0000000a0100', a, q), pg_temp.rs_val(ge, a, q), pg_temp.rs_val(op, a, q), pg_temp.rs_val('00000000-0000-0000-0000-0000000a0503', a, q),
+    pg_temp.rs_val('00000000-0000-0000-0000-0000000a0226', a, q), pg_temp.rs_val('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2', q));
+  r := pg_temp.rs_val(op, a, pg_temp.ev_sql(pg_temp.ev_pecas(44, 47)));
+  preso := pg_temp.rs_try(ge, a, format('select public.testemunho_reabrir(%L, ''engano'')', pg_temp.rb_id(47)));
+  perform pg_temp.rs_try(ge, a, format('select public.testemunho_remessa_retirar(%L, %L, ''engano'')', r, pg_temp.rb_id(47)));
+  livre := pg_temp.rs_try(ge, a, format('select public.testemunho_reabrir(%L, ''engano'')', pg_temp.rb_id(47)));
+  perform pg_temp.tp_res('C1530_0244_quem_cancela_e_reabertura_depois_de_retirar',
+    pode = 'true true false false false false' and preso = '23514' and livre = 'ok', format('admin/gestor/operador/leitor/lab/B=%s · presa=%s · retirada=%s', pode, preso, livre));
+exception when others then perform pg_temp.tp_res('C1530_0244_quem_cancela_e_reabertura_depois_de_retirar', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1531 — testemunho em envio não se exclui (nem o dono do banco); cancelado o envio, exclui, e o histórico segue com o código dele.
+select pg_temp.rb_novo(48);
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; ge constant text := '00000000-0000-0000-0000-0000000a0401'; s uuid := pg_temp.rb_id(48);
+  r text; q text := format('update public.sondagem set excluido_em = now() where id = %L', pg_temp.rb_id(48)); preso text; outra text; livre text; cod text; hist text;
+begin
+  select codigo into cod from public.sondagem where id = s;
+  r := pg_temp.rs_val('00000000-0000-0000-0000-0000000a0300', a, pg_temp.ev_sql(pg_temp.ev_pecas(48)));
+  preso := pg_temp.tp_msg(q);
+  outra := pg_temp.tp_try(format('update public.sondagem set observacao = ''nota'' where id = %L', s));
+  perform pg_temp.rs_try(ge, a, format('select public.testemunho_remessa_cancelar(%L, ''engano'')', r));
+  livre := pg_temp.tp_try(q);
+  execute 'select codigo from public.testemunho_remessa_retirada where sondagem_id = $1' into hist using s;
+  perform pg_temp.tp_res('C1531_0244_testemunho_em_envio_nao_se_exclui_e_historico_guarda_o_codigo',
+    preso like '23514:Este testemunho está em um envio%' and outra = 'ok' and livre = 'ok' and hist = cod and cod is not null,
+    format('em envio=%s · outra alteração=%s · depois de cancelar=%s · código no histórico=%s (%s)', left(preso, 60), outra, livre, hist, cod));
+exception when others then perform pg_temp.tp_res('C1531_0244_testemunho_em_envio_nao_se_exclui_e_historico_guarda_o_codigo', false, 'erro: ' || sqlerrm);
 end $$;
 
 -- ----------------------------------------------------------------------------

@@ -11,7 +11,7 @@ import { logger } from "@/lib/logger";
 
 /** Início da frase que o banco usa quando há peça em remessa (SQLSTATE 23514, igual ao das outras checagens). */
 const PREFIXO_REMESSA = "Este testemunho tem peça em remessa";
-const MSG_REMESSA = "Este testemunho tem peça em remessa. Retire a peça da remessa antes de reabrir.";
+const MSG_REMESSA = "Este testemunho está em um envio ao laboratório. Retire do envio antes de reabrir.";
 
 const MSG_REABERTURA: MensagensErroBanco = {
   rls: "Só o gestor ou o administrador reabre um testemunho.",

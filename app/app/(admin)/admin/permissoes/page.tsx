@@ -37,7 +37,9 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
   { acao: "Baixar PDF da ficha reprovada, com marca", permitido: papeis(PAPEIS_EMITIR_FICHA_REPROVADA) },
   { acao: "Baixar PDF e planilha da ficha já validada", permitido: papeis(PAPEIS_VER_FICHAS) },
   { acao: "Receber remessa de testemunho e conferir as peças", permitido: papeis(PAPEIS_RECEBER_REMESSA) },
-  { acao: "Despachar remessa de testemunho (criar, mudar caixa, apagar)", permitido: { owner: true, admin: true, gestor: true, operador: true } },
+  // 0244: a guia sai com número automático; o que foi despachado só muda pelo gestor ou administrador, com motivo.
+  { acao: "Despachar envio de testemunhos ao laboratório", permitido: { owner: true, admin: true, gestor: true, operador: true } },
+  { acao: "Retirar testemunho de envio despachado ou cancelar o envio (com motivo)", permitido: { owner: true, admin: true, gestor: true } },
   // 0231 (DECISÃO-365): reservar códigos de testemunho e imprimir etiquetas = escrever na concessão; anular = gestor ou administrador.
   { acao: "Reservar códigos de testemunho e imprimir etiquetas (até 50 por vez)", permitido: { owner: true, admin: true, gestor: true, operador: true } },
   { acao: "Anular código de testemunho reservado e sem uso (com motivo)", permitido: { owner: true, admin: true, gestor: true } },
@@ -49,7 +51,7 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
   { acao: "Corrigir cadastro de moldagem de concreto (com motivo; a ficha ligada não muda)", permitido: { owner: true, admin: true, gestor: true, operador: true } },
   { acao: "Cancelar moldagem de concreto registrada por engano (com motivo; sem cilindro ligado a ficha)", permitido: { owner: true, admin: true, gestor: true } },
   // 0232 (DECISÃO-383/384): reabrir testemunho extraído por engano = gestor ou administrador, com motivo; recusado com peça em remessa.
-  { acao: "Reabrir testemunho extraído por engano (com motivo; recusado se há peça em remessa)", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Reabrir testemunho extraído por engano (com motivo; recusado se está em envio ao laboratório)", permitido: { owner: true, admin: true, gestor: true } },
   // T-272 F4 (DECISÃO-108/109, 0162): ficha validada/reprovada/repetida/descartada só muda com validador.
   { acao: "Reabrir ou mudar status de ficha finalizada", permitido: { owner: true, admin: true, gestor: true } },
   // 0183: ficha já decidida (status final, ou que já teve decisão final registrada) só o administrador do cliente apaga;

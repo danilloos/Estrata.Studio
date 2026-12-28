@@ -1,5 +1,5 @@
 import "server-only";
-import { mensagemErroBanco, type ErroBancoEntrada, type MensagensErroBanco } from "@/lib/db/erro";
+import { classificarErroBanco, mensagemErroBanco, type ErroBancoEntrada, type MensagensErroBanco } from "@/lib/db/erro";
 import { createServerClient } from "@/lib/supabase-server";
 import { createAdminClient, adminSql } from "@/lib/supabase-admin";
 import { resolveTenantId } from "@/lib/tenant";
@@ -46,7 +46,8 @@ const SEM_PERMISSAO = "Sondagem não encontrada ou sem permissão de edição.";
 const AVISO_KM_SEM_MALHA = "Sem malha neste km: o furo fica fora do perfil longitudinal.";
 const AVISO_VOLTOU_RASCUNHO = "Sondagem voltou a rascunho: confira novamente.";
 
-const MSG_CAMADA_EM_REMESSA = "Esta camada já está numa remessa e não pode ser removida.";
+const MSG_EXCLUSAO_EM_ENVIO = "Este testemunho está em um envio ao laboratório. Retire-o do envio ou cancele o envio antes de excluir.";
+const MSG_CAMADA_EM_REMESSA = "Esta camada já está em um envio ao laboratório e não pode ser removida.";
 
 /** Abertura das frases que as funções das migrations 0224/0225 levantam com SQLSTATE 23514 (já em pt-BR e claras ao usuário). */
 const PREFIXOS_REGRA_DO_BANCO = [
@@ -911,6 +912,7 @@ export async function excluirSondagem(id: string): Promise<{ ok: boolean; error?
     .eq("projeto_id", visivel.projeto_id);
   if (error) {
     logger.warn({ err: error }, "[sondagem.excluirSondagem]");
+    if (classificarErroBanco(error) === "checagem") return { ok: false, error: MSG_EXCLUSAO_EM_ENVIO };
     return { ok: false, error: "Falha ao excluir a sondagem. Tente novamente." };
   }
   return { ok: true };

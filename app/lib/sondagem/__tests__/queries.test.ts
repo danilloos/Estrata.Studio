@@ -436,6 +436,12 @@ describe("excluirSondagem", () => {
     expect(r.ok).toBe(false);
     expect(h.adminUpdates).toHaveLength(0);
   });
+
+  it("testemunho em envio ao laboratório: a recusa do banco vira frase que diz o que fazer", async () => {
+    h.ctx = { isTenantAdmin: true, isPlatformAdmin: false };
+    h.tabelas.sondagem = { data: { id: "s1" }, error: { code: "23514", message: "Este testemunho está em um envio ao laboratório." } };
+    expect(await excluirSondagem("s1")).toEqual({ ok: false, error: expect.stringMatching(/envio ao laboratório.*(retire|cancele)/i) });
+  });
 });
 
 describe("substituirFilhas — colunas fixas por tabela", () => {
@@ -1028,7 +1034,7 @@ describe("salvarCamadas — camadas já gravadas são atualizadas no lugar (reme
     h.tabelas.sondagem = pai;
     h.txSelect = [atual("c-1", "0.00", "0.20", { descricao: "Nova" }), atual("c-2", "0.20", "0.50", { remessas: "1" })];
     const r = await salvarCamadas("s1", [camada(0, 0.2)]);
-    expect(r).toEqual({ ok: false, error: "Esta camada já está numa remessa e não pode ser removida." });
+    expect(r).toEqual({ ok: false, error: "Esta camada já está em um envio ao laboratório e não pode ser removida." });
     expect(h.txCalls).toEqual(["select", "select"]);
   });
 
@@ -1049,7 +1055,7 @@ describe("salvarCamadas — camadas já gravadas são atualizadas no lugar (reme
       message: 'update or delete on table "sondagem_camada" violates foreign key constraint "testemunho_remessa_item_peca_fk" on table "testemunho_remessa_item"',
     };
     const r = await salvarCamadas("s1", [camada(0, 0.2)]);
-    expect(r).toEqual({ ok: false, error: "Esta camada já está numa remessa e não pode ser removida." });
+    expect(r).toEqual({ ok: false, error: "Esta camada já está em um envio ao laboratório e não pode ser removida." });
   });
 });
 

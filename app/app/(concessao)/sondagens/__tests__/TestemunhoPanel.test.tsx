@@ -76,7 +76,7 @@ describe("TestemunhoPanel — reabrir testemunho (0232)", () => {
     expect(dialogo).toHaveTextContent(/data e hora da extração/i);
     expect(dialogo).toHaveTextContent(/fechamento do furo/i);
     expect(dialogo).toHaveTextContent(/fotos/i);
-    expect(dialogo).toHaveTextContent(/peça.*remessa/i);
+    expect(dialogo).toHaveTextContent(/testemunho.*envio/i);
     expect(screen.getByRole("button", { name: /confirmar reabertura/i })).toBeDisabled();
     fireEvent.change(screen.getByLabelText(/motivo da reabertura/i), { target: { value: "marcado por engano" } });
     expect(screen.getByRole("button", { name: /confirmar reabertura/i })).toBeEnabled();
@@ -95,12 +95,12 @@ describe("TestemunhoPanel — reabrir testemunho (0232)", () => {
   });
 
   it("recusa do servidor fica no diálogo, com o motivo digitado, e não atualiza a página", async () => {
-    h.reabrir.mockResolvedValue({ ok: false, error: "Este testemunho tem peça em remessa. Retire a peça da remessa antes de reabrir." });
+    h.reabrir.mockResolvedValue({ ok: false, error: "Este testemunho está em um envio ao laboratório. Retire do envio antes de reabrir." });
     painel({ dado: EXTRAIDO, podeReabrir: true });
     abrir();
     fireEvent.change(screen.getByLabelText(/motivo da reabertura/i), { target: { value: "engano" } });
     fireEvent.click(screen.getByRole("button", { name: /confirmar reabertura/i }));
-    expect(await screen.findByText(/retire a peça da remessa/i)).toBeInTheDocument();
+    expect(await screen.findByText(/retire do envio antes/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/motivo da reabertura/i)).toHaveValue("engano");
     expect(h.refresh).not.toHaveBeenCalled();
   });

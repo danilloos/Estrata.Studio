@@ -59,14 +59,14 @@ describe("reabrirTestemunho", () => {
       error: { code: "23514", message: "Este testemunho tem peça em remessa. Retire a peça da remessa antes de reabrir." },
     });
     const r = await reabrirTestemunho("s1", "m");
-    expect(r).toEqual({ ok: false, error: expect.stringMatching(/retire a peça da remessa/i) });
+    expect(r).toEqual({ ok: false, error: expect.stringMatching(/retire do envio/i) });
   });
 
   it("outra recusa de checagem (23514) não finge ser a da remessa", async () => {
     h.rpc.mockResolvedValue({ data: null, error: { code: "23514", message: "Este testemunho ainda não foi marcado como extraído." } });
     const r = await reabrirTestemunho("s1", "m");
     expect(r.ok).toBe(false);
-    expect(r.ok ? "" : r.error).not.toMatch(/remessa/i);
+    expect(r.ok ? "" : r.error).not.toMatch(/envio/i);
     expect(r.ok ? "" : r.error).toMatch(/não está extraído|ainda não foi|motivo/i);
   });
 

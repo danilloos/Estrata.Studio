@@ -1,6 +1,8 @@
 import { z } from "@/lib/zod";
 import { MAX_RESERVA_POR_VEZ, MOTIVO_ANULACAO_MAX } from "@/lib/domain/testemunho/reserva";
 import { MOTIVO_REABERTURA_MAX } from "@/lib/domain/testemunho/extracao";
+import { hojeLocal, isIsoDate } from "@/lib/domain/format";
+import { MAX_CAIXAS, MAX_TESTEMUNHOS, MOTIVO_ENVIO_MAX, OBSERVACAO_MAX, TRANSPORTADO_POR_MAX } from "@/lib/domain/testemunho/envio";
 
 const MSG_MOTIVO_REABERTURA = "Informe o motivo da reabertura.";
 
@@ -34,3 +36,36 @@ export const ANULACAO_SCHEMA = z.object({
     .min(1, "Informe o motivo da anulação.")
     .max(MOTIVO_ANULACAO_MAX, `O motivo pode ter até ${MOTIVO_ANULACAO_MAX} caracteres.`),
 });
+
+const MSG_MOTIVO_ENVIO = "Informe o motivo.";
+const motivoEnvio = z
+  .string({ error: MSG_MOTIVO_ENVIO })
+  .trim()
+  .min(1, MSG_MOTIVO_ENVIO)
+  .max(MOTIVO_ENVIO_MAX, `O motivo pode ter até ${MOTIVO_ENVIO_MAX} caracteres.`);
+const MSG_PECAS = "Marque ao menos um testemunho.";
+const MSG_PECAS_INVALIDAS = `Envie de 1 a ${MAX_TESTEMUNHOS} testemunhos, sem repetir, em caixas de 1 a ${MAX_CAIXAS}.`;
+
+/** Despacho de envio ao laboratório (0244). A tela usa o mesmo esquema antes de abrir o resumo. */
+export const DESPACHO_SCHEMA = z.object({
+  laboratorioId: z.string().guid("Escolha o laboratório de destino."),
+  data: z
+    .string()
+    .refine(isIsoDate, "Informe a data do envio.")
+    .refine((d) => d <= hojeLocal(), "A data do envio não pode ser futura."),
+  transportadoPor: z
+    .string()
+    .trim()
+    .min(1, "Informe quem leva as peças.")
+    .max(TRANSPORTADO_POR_MAX, `Use até ${TRANSPORTADO_POR_MAX} caracteres.`),
+  observacao: z.string().trim().max(OBSERVACAO_MAX, `A observação pode ter até ${OBSERVACAO_MAX} caracteres.`),
+  pecas: z
+    .array(z.object({ sondagemId: z.string().guid(MSG_PECAS_INVALIDAS), caixa: z.number(MSG_PECAS_INVALIDAS).int(MSG_PECAS_INVALIDAS).min(1, MSG_PECAS_INVALIDAS).max(MAX_CAIXAS, MSG_PECAS_INVALIDAS) }))
+    .min(1, MSG_PECAS)
+    .max(MAX_TESTEMUNHOS, MSG_PECAS_INVALIDAS)
+    .refine((p) => new Set(p.map((x) => x.sondagemId)).size === p.length, MSG_PECAS_INVALIDAS),
+});
+export type DespachoValores = z.infer<typeof DESPACHO_SCHEMA>;
+
+export const CANCELAMENTO_ENVIO_SCHEMA = z.object({ envioId: z.string().guid("Envio não identificado."), motivo: motivoEnvio });
+export const RETIRADA_ENVIO_SCHEMA = CANCELAMENTO_ENVIO_SCHEMA.extend({ sondagemId: z.string().guid("Testemunho não identificado.") });

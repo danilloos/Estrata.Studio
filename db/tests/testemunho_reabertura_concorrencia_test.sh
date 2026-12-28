@@ -3,7 +3,10 @@
 # sentidos, e de que duas reaberturas simultâneas deixam um histórico só:
 #   1. a peça entra na remessa primeiro (a transação segura a linha de extração por alguns segundos): a reabertura espera e é recusada;
 #   2. a reabertura vem primeiro (a transação a segura por alguns segundos): a inclusão da peça espera e é recusada, e nada fica na remessa;
-#   3. duas reaberturas ao mesmo tempo: uma passa, a outra é recusada ("ainda não foi marcado como extraído"), e o histórico tem um registro.
+#   3. duas reaberturas ao mesmo tempo: uma passa, a outra é recusada ("ainda não foi marcado como extraído"), e o histórico tem um registro;
+#   4. dois despachos ao mesmo tempo (0244): o segundo espera e recebe o número seguinte da guia; o mesmo testemunho só entra em um;
+#   5. despachar e excluir o mesmo testemunho ao mesmo tempo (0244): só o primeiro passa, nos dois sentidos;
+#   6. retirar e cancelar ao mesmo tempo (0244): a retirada espera, é recusada, e cada testemunho tem um registro só no histórico.
 # A suíte em transação única (rls_isolation_test.sql) não consegue ter duas sessões; este script grava de verdade num banco DESCARTÁVEL,
 # já migrado (db/tools/migrate.sh), como usuário comum (papel authenticated, gestor da concessão) e apaga o que criou ao fim, EXCETO a
 # linha do cliente fictício (apagar um cliente falha: o gatilho de auditoria do próprio cliente aponta para ele). Fica um cliente vazio;
@@ -18,6 +21,7 @@ PSQL=(psql "$URL" -X -q -v ON_ERROR_STOP=1 -At)
 T=00000000-0000-0000-0000-00000000c0f1
 P=00000000-0000-0000-0000-00000000c0f2
 U=00000000-0000-0000-0000-00000000c0f3
+L=00000000-0000-0000-0000-00000000c0f4
 FALHAS=0
 DIR="$(mktemp -d)"
 
@@ -27,6 +31,7 @@ limpar() {
   for sql in \
     "delete from public.sondagem where projeto_id = '$P'" \
     "delete from public.projeto where id = '$P'" \
+    "delete from public.laboratorio where id = '$L'" \
     "delete from public.auditoria where tenant_id = '$T'" \
     "delete from public.app_user where id = '$U'" \
     "delete from public.tenant where id = '$T'"; do
@@ -44,6 +49,7 @@ insert into public.projeto (id, tenant_id, nome, codigo) values ('$P', '$T', 'Pr
 insert into public.app_user (id, tenant_id, nome, email, is_tenant_admin) values ('$U', '$T', 'Gestor Reabertura', 'reabertura@exemplo.test', false);
 insert into public.projeto_membership (user_id, projeto_id, role) values ('$U', '$P', 'gestor');
 insert into public.testemunho_remessa (tenant_id, projeto_id, codigo, data_envio, transportado_por) values ('$T', '$P', 'REAB-1', current_date, 'Transportador Exemplo');
+insert into public.laboratorio (id, tenant_id, nome) values ('$L', '$T', 'Laboratório Exemplo');
 SQL
 
 CLAIMS="{\"role\":\"authenticated\",\"aud\":\"authenticated\",\"sub\":\"$U\",\"app_metadata\":{\"tenant_id\":\"$T\"}}"
@@ -89,6 +95,27 @@ incluir() {
     echo "$r" | grep -m1 -o 'ERROR:.*' | sed 's/^ERROR: *//'
   fi
 }
+# Despacha o testemunho como o gestor; $2 = segundos que a transação segura as linhas. Imprime "ok" ou a frase do erro.
+despachar() {
+  local r
+  if r="$("${PSQL[@]}" -c "begin; set local role authenticated; select set_config('request.jwt.claims', '$CLAIMS', true);
+                           select public.testemunho_remessa_despachar('$P', '$L', current_date - 1, 'Transportador Exemplo', null, '[{\"sondagem_id\": \"$1\", \"caixa\": 1}]');
+                           select pg_sleep(${2:-0}); commit;" 2>&1 >/dev/null)"; then
+    echo ok
+  else
+    echo "$r" | grep -m1 -o 'ERROR:.*' | sed 's/^ERROR: *//'
+  fi
+}
+# Roda um comando como o gestor ($3 = gestor) ou como o dono do banco; $2 = segundos que a transação segura as linhas. Imprime "ok" ou a frase do erro.
+rodar() {
+  local r papel=""
+  [ "${3:-}" = gestor ] && papel="set local role authenticated; select set_config('request.jwt.claims', '$CLAIMS', true);"
+  if r="$("${PSQL[@]}" -c "begin; $papel $1; select pg_sleep(${2:-0}); commit;" 2>&1 >/dev/null)"; then
+    echo ok
+  else
+    echo "$r" | grep -m1 -o 'ERROR:.*' | sed 's/^ERROR: *//'
+  fi
+}
 confere() { # $1 descrição, $2 esperado (trecho), $3 obtido
   if [[ "$3" == *"$2"* ]]; then echo "  ok   $1"; else echo "  ERRO $1: esperado '$2', obtido '$3'"; FALHAS=$((FALHAS + 1)); fi
 }
@@ -129,5 +156,54 @@ wait
 confere "duas reaberturas: a segunda é recusada" "ainda não foi marcado como extraído" "$R3B"
 confere "duas reaberturas: a primeira passou" "ok" "$(cat "$DIR/reabre3a")"
 confere "duas reaberturas: um registro só no histórico" "1" "$(sql1 "select count(*) from public.testemunho_reabertura where sondagem_id = '$S3'")"
+
+# 4. Dois despachos ao mesmo tempo: números seguidos; o mesmo testemunho só entra em um.
+S4="$(novo)"; extrair "$S4"
+S5="$(novo)"; extrair "$S5"
+despachar "$S4" 3 >"$DIR/despacho4" &
+sleep 1
+D5="$(despachar "$S5" 0)"
+wait
+confere "dois despachos: o primeiro passou" "ok" "$(cat "$DIR/despacho4")"
+confere "dois despachos: o segundo passou" "ok" "$D5"
+confere "dois despachos: números seguidos, sem repetir" "G-0001 G-0002" "$(sql1 "select string_agg(codigo, ' ' order by codigo) from public.testemunho_remessa where projeto_id = '$P' and codigo like 'G-%'")"
+S6="$(novo)"; extrair "$S6"
+despachar "$S6" 3 >"$DIR/despacho6" &
+sleep 1
+D6="$(despachar "$S6" 0)"
+wait
+confere "mesmo testemunho em dois despachos: o primeiro passou" "ok" "$(cat "$DIR/despacho6")"
+confere "mesmo testemunho em dois despachos: o segundo é recusado" "já está em outro envio" "$D6"
+
+# 5. Despachar e excluir o mesmo testemunho: quem chega depois espera e é recusado.
+excluir() { rodar "update public.sondagem set excluido_em = now() where id = '$1'" "${2:-0}"; }
+S7="$(novo)"; extrair "$S7"
+despachar "$S7" 3 >"$DIR/despacho7" &
+sleep 1
+X7="$(excluir "$S7")"
+wait
+confere "despacho primeiro: o despacho passou" "ok" "$(cat "$DIR/despacho7")"
+confere "despacho primeiro: a exclusão é recusada" "está em um envio ao laboratório" "$X7"
+S8="$(novo)"; extrair "$S8"
+excluir "$S8" 3 >"$DIR/exclui8" &
+sleep 1
+D8="$(despachar "$S8" 0)"
+wait
+confere "exclusão primeiro: a exclusão passou" "ok" "$(cat "$DIR/exclui8")"
+confere "exclusão primeiro: o despacho é recusado" "Só vai ao laboratório o testemunho desta concessão" "$D8"
+
+# 6. Cancelar (segura o envio 3 s) e retirar ao mesmo tempo.
+S9="$(novo)"; extrair "$S9"
+S10="$(novo)"; extrair "$S10"
+E9="$(rodar "select public.testemunho_remessa_despachar('$P', '$L', current_date - 1, 'Transportador Exemplo', null, '[{\"sondagem_id\": \"$S9\", \"caixa\": 1}, {\"sondagem_id\": \"$S10\", \"caixa\": 1}]')" 0 gestor)"
+confere "cancelar e retirar: o envio com dois testemunhos saiu" "ok" "$E9"
+R9="$(sql1 "select remessa_id from public.testemunho_remessa_item where sondagem_id = '$S9' limit 1")"
+rodar "select public.testemunho_remessa_cancelar('$R9', 'engano')" 3 gestor >"$DIR/cancela9" &
+sleep 1
+T9="$(rodar "select public.testemunho_remessa_retirar('$R9', '$S9', 'quebrou')" 0 gestor)"
+wait
+confere "cancelar e retirar: o cancelamento passou" "ok" "$(cat "$DIR/cancela9")"
+confere "cancelar e retirar: a retirada é recusada" "já foi cancelado" "$T9"
+confere "cancelar e retirar: um registro por testemunho e nenhuma peça no envio" "2|0" "$(sql1 "select (select count(*) from public.testemunho_remessa_retirada where remessa_id = '$R9') || '|' || (select count(*) from public.testemunho_remessa_item where remessa_id = '$R9')")"
 
 if [ "$FALHAS" -eq 0 ]; then echo "Reabertura de testemunho em concorrência: tudo certo."; else echo "Reabertura de testemunho em concorrência: $FALHAS falha(s)."; exit 1; fi
