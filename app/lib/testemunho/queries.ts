@@ -148,6 +148,11 @@ async function lerConcessionaria(supabase: Cliente): Promise<string | null> {
   return (data as { nome: string } | null)?.nome ?? null;
 }
 
+/** O mesmo nome, para a guia de envio ao laboratório. */
+export async function nomeDaConcessionaria(): Promise<string | null> {
+  return lerConcessionaria(await createServerClient());
+}
+
 /** Rodovias vigentes na malha da concessão, sem repetir. Falha na leitura: nenhuma (a etiqueta traz a linha em branco). */
 async function lerRodovias(supabase: Cliente, projetoId: string): Promise<string[]> {
   const { data, error } = await supabase.from("eixo").select("rodovia").eq("projeto_id", projetoId).is("vig_fim", null).order("rodovia");

@@ -358,12 +358,12 @@ describe("/admin/permissoes — papel Laboratório (0226, SEC-5 regra 6)", () =>
     expect(marcadosDa(/preencher ficha de ensaio/i)).toContain("laboratorio");
   });
 
-  it("validar ficha, reabrir ficha finalizada e despachar remessa: laboratório NÃO", () => {
+  it("validar ficha, reabrir ficha finalizada e despachar envio: laboratório NÃO", () => {
     render(<AdminPermissoesPage />);
     expect(marcadosDa(/validar ficha/i)).toEqual([...PAPEIS_VALIDAR_FICHA].sort());
     expect(marcadosDa(/reabrir ou mudar status de ficha finalizada/i)).not.toContain("laboratorio");
-    expect(marcadosDa(/despachar remessa de testemunho/i)).not.toContain("laboratorio");
-    expect(marcadosDa(/despachar remessa de testemunho/i)).toEqual(expect.arrayContaining(["owner", "admin", "gestor", "operador"]));
+    expect(marcadosDa(/despachar envio de testemunhos/i)).toEqual(["admin", "gestor", "operador", "owner"]);
+    expect(marcadosDa(/retirar testemunho de envio/i)).toEqual(["admin", "gestor", "owner"]);
   });
 
   it("0232: reabrir testemunho extraído é só do administrador do cliente, administrador e gestor da concessão", () => {

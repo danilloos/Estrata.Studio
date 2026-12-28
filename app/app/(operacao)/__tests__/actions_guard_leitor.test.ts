@@ -70,6 +70,21 @@ const EQUIVALENTE: Record<string, Record<string, { funcao: string; motivo: strin
     },
   },
   // 0232 (DECISÃO-383/384): reabrir testemunho extraído por engano é só do gestor e do administrador, com motivo.
+  // 0244: despachar é por concessão; mudar o que já foi despachado é só do gestor e do administrador.
+  "sondagens/testemunho/envios/actions.ts": {
+    despacharEnvioAction: {
+      funcao: "podeEscreverConcessao",
+      motivo: "0244: o envio é por concessão (operador, gestor, administrador); a função nega o leitor, o laboratório, o fiscal e o apontador",
+    },
+    retirarDoEnvioAction: {
+      funcao: "podeCancelarRemessa",
+      motivo: "0244: retirar peça de envio despachado é só do gestor e do administrador; `podeEscrever` deixaria o operador passar",
+    },
+    cancelarEnvioAction: {
+      funcao: "podeCancelarRemessa",
+      motivo: "0244: cancelar envio é só do gestor e do administrador; `podeEscrever` deixaria o operador passar",
+    },
+  },
   "sondagens/testemunho_actions.ts": {
     reabrirTestemunhoAction: {
       funcao: "podeReabrirTestemunho",

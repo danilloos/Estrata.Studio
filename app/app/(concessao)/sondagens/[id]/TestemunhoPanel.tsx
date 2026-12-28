@@ -48,7 +48,7 @@ export interface TestemunhoPanelProps {
 
 const DESCRICAO_REABERTURA =
   "A data e hora da extração e o fechamento do furo (data, material e quem registrou) voltam a ficar em branco. As fotos, o código e as letras das camadas continuam como estão. " +
-  "Se alguma peça já estiver numa remessa, a reabertura é recusada: retire a peça da remessa primeiro. A reabertura fica registrada com o seu motivo.";
+  "Se o testemunho já estiver em um envio ao laboratório, a reabertura é recusada: retire do envio primeiro. A reabertura fica registrada com o seu motivo.";
 
 function Reaberturas({ uid, leitura }: { uid: string; leitura: LeituraReaberturas }) {
   if (!leitura.ok) {

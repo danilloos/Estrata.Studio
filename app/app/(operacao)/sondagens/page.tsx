@@ -90,6 +90,9 @@ export default async function SondagensPage(props: { searchParams: Promise<Param
           <Link href="/sondagens/testemunho/etiquetas" className="btn btn-outline btn-sm">
             Etiquetas de testemunho
           </Link>
+          <Link href="/sondagens/testemunho/envios" className="btn btn-outline btn-sm">
+            Envios ao laboratório
+          </Link>
           <SoEscrita>
           <Link href="/sondagens/importar" className="btn btn-outline btn-sm">
             Importar planilha

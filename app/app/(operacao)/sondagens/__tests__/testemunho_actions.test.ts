@@ -87,10 +87,10 @@ describe("reabrirTestemunhoAction", () => {
   });
 
   it("recusa do banco volta com a frase e sem atualizar a página", async () => {
-    h.reabrir.mockResolvedValue({ ok: false, error: "Este testemunho tem peça em remessa. Retire a peça da remessa antes de reabrir." });
+    h.reabrir.mockResolvedValue({ ok: false, error: "Este testemunho está em um envio ao laboratório. Retire do envio antes de reabrir." });
     expect(await reabrirTestemunhoAction(ID, form({ motivo: "engano" }))).toEqual({
       ok: false,
-      error: "Este testemunho tem peça em remessa. Retire a peça da remessa antes de reabrir.",
+      error: "Este testemunho está em um envio ao laboratório. Retire do envio antes de reabrir.",
     });
     expect(h.revalidar).not.toHaveBeenCalled();
   });
