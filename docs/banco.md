@@ -6,7 +6,7 @@ Postgres 17 com PostGIS. Em instalação: o do serviço contratado ou o contêin
 
 | Arquivo | Papel | Roda |
 |---|---|---|
-| `db/bootstrap/00_plataforma_shim.sql` | Chão de plataforma: papéis `anon`, `authenticated`, `service_role`, `authenticator`; esquemas `auth`, `storage`, `extensions`; funções `auth.uid()`, `auth.jwt()`, `auth.role()`; tabelas mínimas `auth.users`, `storage.buckets`, `storage.objects`; extensões `pgcrypto`, `uuid-ossp` e `postgis` | Sempre antes das migrations; é idempotente |
+| `db/bootstrap/00_plataforma_shim.sql` | Chão de plataforma: papéis `anon`, `authenticated`, `service_role`, `authenticator`; esquemas `auth`, `storage`, `extensions`; funções `auth.uid()`, `auth.jwt()`, `auth.role()`; tabelas mínimas `auth.users`, `storage.buckets`, `storage.objects`; extensões `pgcrypto`, `uuid-ossp`, `postgis` e `postgis_raster` | Sempre antes das migrations; é idempotente |
 | `db/migrations/0001_base.sql` | O banco do aplicativo: extensões `btree_gist` e `pg_trgm`, o esquema `public` completo (tabelas, tipos, funções, gatilhos, políticas de acesso, permissões), as políticas de `storage.objects`, as linhas de referência e os privilégios padrão | Uma vez, em banco novo |
 | `db/migrations/0176_ver_relatorios.sql` | "Ver relatórios" da matriz de permissões no banco: políticas restritivas de leitura sobre fichas de ensaio, indicadores de qualidade e o quadro de não conformidades, e as funções `pode_ver_relatorios` e `pode_ver_relatorios_obra_ids` | Uma vez, depois da base |
 
@@ -624,7 +624,7 @@ O administrador do cliente lê essas linhas; o Master as lê dentro do cliente, 
 
 ## Suíte de acesso (RLS)
 
-`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1349 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
+`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1383 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
 
 Em Windows e macOS (Docker Desktop):
 

@@ -4,7 +4,7 @@
 # - Nenhum segredo é usado. A senha `testpw` abaixo é de um banco descartável que só existe durante o job.
 # - Cada job só roda em repositório público (`if: ${{ !github.event.repository.private }}`): enquanto o repositório
 #   for privado, nada executa e nada é cobrado.
-# - Ações fixadas pela tag da versão maior (@v4). Fixar pelo SHA do commit é um endurecimento posterior.
+# - Ações fixadas pela tag da versão maior. Fixar pelo SHA do commit é um endurecimento posterior.
 # - Privilégio mínimo: o token só lê o conteúdo do repositório.
 name: Verificação
 

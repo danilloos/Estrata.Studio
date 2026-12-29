@@ -50,7 +50,7 @@ Hierarquia: **cliente (`tenant`) → concessão (`projeto`) → obra**. Cada usu
 
 - O JWT do usuário chega ao banco pela Data API. As funções `current_tenant_id()`, `user_has_obra()`, `user_obra_ids()` e `is_tenant_admin()` leem esse JWT.
 - Toda tabela de negócio tem `tenant_id` e política RLS que compara com `current_tenant_id()`.
-- Papel por concessão (`projeto_membership`): `owner`, `admin`, `gestor`, `operador`, `leitor`, `fiscal_usina`, `apontador`. Papel de plataforma: `platform_admin`, que assume um cliente com motivo registrado.
+- Papel por concessão (`projeto_membership`): `owner`, `admin`, `gestor`, `operador`, `leitor`, `fiscal_usina`, `apontador`, `laboratorio`. Papel de plataforma: `platform_admin`, que assume um cliente com motivo registrado.
 - Decisão de permissão passa por função compartilhada em `lib/auth.ts` (`autorizar`, `podeAdministrar`). Botão e action usam a mesma função. Nunca compare papel por texto na tela.
 - A suíte `db/tests/rls_isolation_test.sql` prova o isolamento (veja `docs/banco.md`).
 
