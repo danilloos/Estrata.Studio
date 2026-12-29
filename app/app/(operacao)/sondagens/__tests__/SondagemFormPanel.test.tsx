@@ -578,3 +578,119 @@ describe("SondagemFormPanel — testemunho", () => {
     expect(codigo).toHaveAttribute("readonly");
   });
 });
+
+describe("SondagemFormPanel — janela de pavimento", () => {
+  function janela() {
+    renderAberto();
+    fireEvent.change(screen.getByLabelText(/^Tipo/), { target: { value: "pavimento" } });
+  }
+  function camada(funcao: string, material: string) {
+    abrirAba(/^Camadas/);
+    fireEvent.click(screen.getByRole("button", { name: /\+ camada/ }));
+    fireEvent.change(screen.getByLabelText("Camada 1: função no pavimento"), { target: { value: funcao } });
+    fireEvent.change(screen.getByLabelText("Camada 1: material"), { target: { value: material } });
+  }
+  const estados = () => screen.getByRole("group", { name: "Camada 1: estado" });
+  const marca = (nome: string) => within(estados()).queryByRole("checkbox", { name: nome });
+
+  it("a aba Janela só aparece na janela de pavimento", () => {
+    renderAberto();
+    expect(screen.queryByRole("tab", { name: /^Janela/ })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/^Tipo/), { target: { value: "pavimento" } });
+    expect(screen.getByRole("tab", { name: /^Janela/ })).toBeInTheDocument();
+  });
+
+  it("tamanho e defeitos vão no cadastro; Sem defeito exclui os outros, nos dois sentidos", async () => {
+    janela();
+    preencherMinimo();
+    abrirAba(/^Janela/);
+    fireEvent.change(screen.getByLabelText("Comprimento (cm)"), { target: { value: "60" } });
+    fireEvent.change(screen.getByLabelText("Largura (cm)"), { target: { value: "40" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Sem defeito" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /^P Panelas ou buracos/ }));
+    expect(screen.getByRole("checkbox", { name: "Sem defeito" })).not.toBeChecked();
+    fireEvent.click(screen.getByRole("checkbox", { name: /^FI Fissuras/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Salvar sondagem" }));
+    await waitFor(() => expect(h.criar).toHaveBeenCalledWith(expect.objectContaining({ janela_comprimento_cm: "60", janela_largura_cm: "40", janela_defeitos: ["P", "FI"] })));
+  });
+
+  it("Sem defeito limpa o que estava marcado", () => {
+    janela();
+    abrirAba(/^Janela/);
+    fireEvent.click(screen.getByRole("checkbox", { name: /^P Panelas ou buracos/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Sem defeito" }));
+    expect(screen.getByRole("checkbox", { name: /^P Panelas ou buracos/ })).not.toBeChecked();
+    expect(screen.getAllByRole("checkbox")).toHaveLength(22);
+  });
+
+  it("os estados seguem o material da camada, e trocar o material tira o que não vale", () => {
+    janela();
+    camada("revestimento", "concreto_asfaltico");
+    expect(marca("Desagregada")).toBeInTheDocument();
+    expect(marca("Mal compactada")).toBeNull();
+    fireEvent.click(marca("Desagregada")!);
+    fireEvent.change(screen.getByLabelText("Camada 1: material"), { target: { value: "brita_graduada" } });
+    expect(marca("Desagregada")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Camada 1: material"), { target: { value: "concreto_asfaltico" } });
+    expect(marca("Desagregada")).not.toBeChecked();
+  });
+
+  it("Sem alteração visível exclui os outros; Outro pede o texto; a marca visual só nos três estados", () => {
+    janela();
+    camada("revestimento", "concreto_asfaltico");
+    fireEvent.click(marca("Deformada")!);
+    expect(screen.queryByRole("checkbox", { name: /visual, a confirmar/ })).toBeNull();
+    fireEvent.click(marca("Desagregada")!);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Desagregada: visual, a confirmar" }));
+    fireEvent.click(marca("Outro")!);
+    fireEvent.change(screen.getByLabelText("Camada 1: qual estado"), { target: { value: "marca de ferramenta" } });
+    fireEvent.click(marca("Sem alteração visível")!);
+    expect(marca("Deformada")).not.toBeChecked();
+    expect(screen.queryByLabelText("Camada 1: qual estado")).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "Desagregada: visual, a confirmar" })).toBeNull();
+    fireEvent.click(marca("Deformada")!);
+    expect(marca("Sem alteração visível")).not.toBeChecked();
+  });
+
+  it("furo sem pavimento não mostra o estado da camada", () => {
+    renderAberto();
+    abrirAba(/^Camadas/);
+    fireEvent.click(screen.getByRole("button", { name: /\+ camada/ }));
+    expect(screen.queryByRole("group", { name: "Camada 1: estado" })).toBeNull();
+  });
+
+  it("a aba Janela desenha o corte com as camadas digitadas", () => {
+    janela();
+    camada("revestimento", "concreto_asfaltico");
+    fireEvent.change(screen.getByLabelText("Camada 1: até (m)"), { target: { value: "0,05" } });
+    abrirAba(/^Janela/);
+    expect(screen.getByRole("img", { name: /Espessura total: 5 cm/ })).toBeInTheDocument();
+  });
+
+  it("posição por coordenada aceita o lado na janela, e não nos outros tipos", () => {
+    renderAberto();
+    fireEvent.click(screen.getByRole("radio", { name: "UTM" }));
+    expect(screen.queryByLabelText(/^Lado/)).toBeNull();
+    fireEvent.change(screen.getByLabelText(/^Tipo/), { target: { value: "pavimento" } });
+    expect(screen.getByLabelText(/^Lado/)).toBeInTheDocument();
+  });
+
+  it("edição: corrigir a coordenada limpa o lado que veio gravado, e o lado redigitado fica", () => {
+    const sondagem = { ...DETALHE, tipo: "pavimento" as const, lado: "LD" as const, latitude: -12, longitude: -41, spt: [], na: [], dados: { ...DETALHE.dados, tipo: "pavimento", coord_origem: "latlng" } };
+    render(<SondagemFormPanel defaultOpen sondagem={sondagem} unidades={UNIDADES} sondagens={[]} />);
+    expect(screen.getByLabelText(/^Lado/)).toHaveValue("LD");
+    fireEvent.change(screen.getByLabelText(/^Rodovia/), { target: { value: "BR-999/BA" } });
+    expect(screen.getByLabelText(/^Lado/)).toHaveValue("LD");
+    fireEvent.change(screen.getByLabelText(/^Longitude/), { target: { value: "-41,001" } });
+    expect(screen.getByLabelText(/^Lado/)).toHaveValue("");
+    fireEvent.change(screen.getByLabelText(/^Lado/), { target: { value: "LE" } });
+    fireEvent.change(screen.getByLabelText(/^Longitude/), { target: { value: "-41,002" } });
+    expect(screen.getByLabelText(/^Lado/)).toHaveValue("LE");
+  });
+
+  it("a aba Anexos diz que a janela também pede foto", () => {
+    janela();
+    abrirAba(/^Anexos/);
+    expect(screen.getByText(/Sem o PDF do boletim e uma foto da janela, a sondagem não pode ser conferida/)).toBeInTheDocument();
+  });
+});

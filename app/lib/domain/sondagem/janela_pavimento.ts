@@ -38,7 +38,6 @@ export interface DefeitoSuperficie {
 }
 
 /**
- * lista a conferir contra o PDF da norma antes de publicar.
  * Fonte: DNIT 005/2003-TER, Anexo A (quadro resumo) e item 3. Os nomes vêm das células do quadro e das
  * cláusulas 3.1.2.x; a norma não expande as siglas por extenso.
  */

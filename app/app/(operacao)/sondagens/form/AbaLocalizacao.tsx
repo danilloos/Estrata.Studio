@@ -77,6 +77,19 @@ export function AbaLocalizacao({ tipo, local, onLocal, posicao: p, onPosicao, co
     </>
   );
 
+  // Por coordenada, o lado só é digitado na janela e no testemunho: no acostamento ele é obrigatório para conferir.
+  const campoLado = tipo && temLocal(tipo) && (
+    <Campo
+      id="sond-lado"
+      rotulo="Lado (opcional)"
+      valor={p.lado}
+      onChange={(v) => onPosicao({ lado: v })}
+      opcoes={LADOS}
+      erro={erro("posicao.lado")}
+      dica="Em branco: calculado pela coordenada."
+    />
+  );
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-3">
@@ -114,6 +127,7 @@ export function AbaLocalizacao({ tipo, local, onLocal, posicao: p, onPosicao, co
           <Campo id="sond-utm-fuso" rotulo="Fuso *" valor={p.utm_fuso} onChange={(v) => onPosicao({ utm_fuso: v })} placeholder="24" numerico erro={erro("posicao.utm_fuso")} />
           <Campo id="sond-datum" rotulo="Datum *" valor={p.datum} onChange={(v) => onPosicao({ datum: v })} opcoes={DATUNS} erro={erro("posicao.datum")} />
           {campoRodoviaKm}
+          {campoLado}
         </div>
       )}
 
@@ -122,6 +136,7 @@ export function AbaLocalizacao({ tipo, local, onLocal, posicao: p, onPosicao, co
           <Campo id="sond-lat" rotulo="Latitude *" valor={p.lat} onChange={(v) => onPosicao({ lat: v })} placeholder="-12,2500" numerico erro={erro("posicao.lat")} />
           <Campo id="sond-lng" rotulo="Longitude *" valor={p.lng} onChange={(v) => onPosicao({ lng: v })} placeholder="-41,5000" numerico erro={erro("posicao.lng")} />
           {campoRodoviaKm}
+          {campoLado}
         </div>
       )}
 

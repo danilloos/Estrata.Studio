@@ -44,3 +44,10 @@ describe("enums TS == CHECKs do banco (sondagem)", () => {
     }
   });
 });
+
+describe("aba da janela", () => {
+  it("só a janela de pavimento tem a aba, logo depois das camadas", () => {
+    expect(abasPorTipo("pavimento")).toEqual(["localizacao", "execucao", "camadas", "janela", "anexos"]);
+    for (const t of TIPOS_SONDAGEM.filter((t) => t !== "pavimento")) expect(abasPorTipo(t)).not.toContain("janela");
+  });
+});

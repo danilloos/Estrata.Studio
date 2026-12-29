@@ -121,6 +121,7 @@ import {
   salvarSpt,
   salvarNa,
   salvarManobras,
+  conferirSondagem,
   excluirSondagem,
   updateSondagem,
   listUnidades,
@@ -1269,5 +1270,64 @@ describe("testemunho — código reservado ou gerado e local no pavimento", () =
     h.tabelas.testemunho_dado = { data: null, count: 0, error: null };
     await updateSondagem("s1", form({ codigo: "" }));
     expect("codigo" in patchPai()).toBe(false);
+  });
+});
+
+describe("lado do furo por coordenada", () => {
+  const latlng = { modo: "latlng" as const, lat: -12, lng: -41 };
+  const eixo = (lado: string, rodovia = "BR-116/BA") => () => [{ rodovia, km: 10, distancia_eixo_m: 5, lado }];
+
+  it("km digitado junto da coordenada mantém o lado calculado, só na mesma rodovia", async () => {
+    h.rpc.sondagem_ponto_por_km = () => pt(-41, -12);
+    h.rpc.sondagem_km_por_ponto = eixo("LE");
+    expect(await resolverPosicao("p1", { ...latlng, rodovia: "BR-116/BA", km: 10 })).toMatchObject({ km_origem: "informado", lado_projetado: "LE" });
+    h.rpc.sondagem_km_por_ponto = eixo("LE", "BR-324/BA");
+    expect(await resolverPosicao("p1", { ...latlng, rodovia: "BR-116/BA", km: 10 })).toMatchObject({ km_origem: "informado", lado_projetado: null });
+  });
+
+  it("com km digitado, o lado calculado só é gravado na janela e no testemunho", async () => {
+    h.tabelas.app_user = { data: { tenant_id: "t1" }, error: null };
+    h.tabelas.sondagem = { data: { id: "s1" }, error: null };
+    h.rpc.sondagem_ponto_por_km = () => pt(-41, -12);
+    h.rpc.sondagem_km_por_ponto = eixo("LE");
+    const posicao = { modo: "latlng", lat: "-12", lng: "-41", rodovia: "BR-116/BA", km: "10" };
+    for (const tipo of ["pavimento", "spt"]) await createSondagem("p1", SONDAGEM_FORM_SCHEMA.parse({ codigo: "F-01", tipo, prof_final_m: "1", posicao }));
+    expect(h.inserts.filter((i) => i.tabela === "sondagem").map((i) => (i.linhas as unknown as { lado: string | null }).lado)).toEqual(["LE", null]);
+  });
+
+  it("o lado digitado vale sobre o calculado, com aviso quando os dois são opostos", async () => {
+    h.tabelas.app_user = { data: { tenant_id: "t1" }, error: null };
+    h.tabelas.sondagem = { data: { id: "s1" }, error: null };
+    h.rpc.sondagem_km_por_ponto = eixo("LE");
+    const form = SONDAGEM_FORM_SCHEMA.parse({ codigo: "PP-01", tipo: "pavimento", prof_final_m: "1", posicao: { modo: "latlng", lat: "-12", lng: "-41", lado: "LD" } });
+    const r = await createSondagem("p1", form);
+    expect(h.inserts.find((i) => i.tabela === "sondagem")!.linhas).toMatchObject({ lado: "LD" });
+    expect(r.avisos.join(" ")).toMatch(/lado informado \(LD\).*coordenada \(LE\)/i);
+  });
+});
+
+describe("conferirSondagem da janela", () => {
+  const JANELA = {
+    id: "s1", tipo: "pavimento", prof_final_m: "0.5", rodovia: "BR-999/BA", km: "20.05", lado: "LD", pav_pista: "principal", pav_tipo_pista: "dupla",
+    pav_faixa: "faixa_1", pav_sentido: "crescente", janela_comprimento_cm: 60, janela_largura_cm: 40, janela_defeitos: ["P"],
+  };
+  beforeEach(() => {
+    h.tabelas.sondagem_camada = { data: [{ prof_de_m: "0", prof_ate_m: "0.5" }], error: null };
+  });
+
+  it("sem foto não confere e não grava; com foto confere", async () => {
+    h.tabelas.sondagem = { data: JANELA, error: null };
+    h.tabelas.sondagem_anexo = { data: [{ tipo: "boletim_pdf" }], error: null };
+    expect(await conferirSondagem("s1")).toEqual({ ok: false, motivos: ["Anexe uma foto da janela."] });
+    expect(h.updates).toEqual([]);
+    h.tabelas.sondagem_anexo = { data: [{ tipo: "boletim_pdf" }, { tipo: "foto" }], error: null };
+    expect(await conferirSondagem("s1")).toEqual({ ok: true });
+    expect(h.updates).toEqual([{ tabela: "sondagem", patch: { status: "conferida" } }]);
+  });
+
+  it("furo de outro tipo segue só com o PDF e as camadas", async () => {
+    h.tabelas.sondagem = { data: { id: "s1", tipo: "spt", prof_final_m: "0.5" }, error: null };
+    h.tabelas.sondagem_anexo = { data: [{ tipo: "boletim_pdf" }], error: null };
+    expect(await conferirSondagem("s1")).toEqual({ ok: true });
   });
 });

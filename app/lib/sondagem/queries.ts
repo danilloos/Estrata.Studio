@@ -9,9 +9,10 @@ import { lerPaginado } from "@/lib/db/paginar";
 import { distanciaMetros } from "@/lib/domain/malha/marcos";
 import { escaparLike, formatDecimal } from "@/lib/domain/format";
 import { UNIDADES_PADRAO } from "@/lib/domain/sondagem/unidades";
-import { podeConferir, verificarCamadas } from "@/lib/domain/sondagem/camadas";
+import { verificarCamadas } from "@/lib/domain/sondagem/camadas";
 import { ordenarDeslocamentos } from "@/lib/domain/sondagem/ordem_camadas";
 import { MENSAGEM_KM_SEM_MALHA } from "@/lib/domain/sondagem/planilha";
+import { COLUNAS_CONFERENCIA, motivosDeConferencia } from "./conferencia";
 import type {
   CamadaForm,
   FiltroSondagem,
@@ -216,7 +217,7 @@ export type PosicaoResolvida =
       km: number | null;
       km_origem: "informado" | "projetado" | null;
       distancia_eixo_m: number | null;
-      /** Lado pela projeção no eixo (mig 0103); só vem quando o km também foi projetado. */
+      /** Lado pela projeção no eixo (mig 0103). Com km informado, só quando a rodovia projetada é a mesma. */
       lado_projetado?: LadoProjetado | null;
       avisos: string[];
     }
@@ -261,7 +262,7 @@ async function completarPorCoordenada(
   projetoId: string,
   geom: string,
   geoJson: unknown,
-  informado: { rodovia?: string; km?: number }
+  informado: { rodovia?: string; km?: number; lado?: string }
 ): Promise<PosicaoResolvida> {
   const avisos: string[] = [];
   const { data, error } = await supabase.rpc("sondagem_km_por_ponto", { p_projeto: projetoId, p_ponto: geom });
@@ -272,6 +273,13 @@ async function completarPorCoordenada(
   const distancia = linha ? Number(linha.distancia_eixo_m) : null;
 
   if (!linha) avisos.push(AVISO_LONGE_DA_MALHA);
+
+  const mesmaRodovia = !informado.rodovia || informado.rodovia === linha?.rodovia;
+  const lado_projetado = mesmaRodovia && linha?.lado && LADOS_PROJETADOS.includes(linha.lado) ? (linha.lado as LadoProjetado) : null;
+  const opostos = [informado.lado, lado_projetado];
+  if (opostos.includes("LD") && opostos.includes("LE")) {
+    avisos.push(`Lado informado (${informado.lado}) difere do lado calculado pela coordenada (${lado_projetado}).`);
+  }
 
   if (informado.rodovia && informado.km !== undefined) {
     const eixo = await pontoPorKm(supabase, projetoId, informado.rodovia, informado.km, null, null);
@@ -284,12 +292,11 @@ async function completarPorCoordenada(
     if (d !== null && d > DIVERGENCIA_MAX_M) {
       avisos.push(`Coordenada e km divergem ${formatDecimal(d, 0)} m.`);
     }
-    return { ok: true, geom, rodovia: informado.rodovia, km: informado.km, km_origem: "informado", distancia_eixo_m: distancia, avisos };
+    return { ok: true, geom, rodovia: informado.rodovia, km: informado.km, km_origem: "informado", distancia_eixo_m: distancia, lado_projetado, avisos };
   }
   if (!linha) {
     return { ok: true, geom, rodovia: null, km: null, km_origem: null, distancia_eixo_m: null, avisos };
   }
-  const lado_projetado = linha.lado && LADOS_PROJETADOS.includes(linha.lado) ? (linha.lado as LadoProjetado) : null;
   return { ok: true, geom, rodovia: linha.rodovia, km: Number(linha.km), km_origem: "projetado", distancia_eixo_m: distancia, lado_projetado, avisos };
 }
 
@@ -431,6 +438,8 @@ async function montarPayload(projetoId: string, form: SondagemForm, pos: Extract
     const est = await cotaEstimada(projetoId, pos.rodovia, pos.km);
     if (est) cota = { cota_boca_m: est.cota_m, cota_origem: est.fonte };
   }
+  // Com km digitado, o lado calculado só interessa ao pavimento: nos outros furos continua em branco.
+  const usaLadoCalculado = pos.km_origem === "projetado" || form.tipo === "pavimento" || form.tipo === "testemunho";
   // Testemunho sem código: não manda a chave, o banco gera (a coluna é obrigatória, null não serve).
   const campos = Object.fromEntries(
     Object.entries(resto)
@@ -441,7 +450,7 @@ async function montarPayload(projetoId: string, form: SondagemForm, pos: Extract
     ...campos,
     rodovia: pos.rodovia,
     km: pos.km,
-    lado: posicao.modo === "km" ? (posicao.lado ?? null) : (pos.lado_projetado ?? null),
+    lado: posicao.lado ?? (usaLadoCalculado ? pos.lado_projetado : null) ?? null,
     afastamento_m: posicao.modo === "km" ? (posicao.afastamento_m ?? null) : null,
     geom: pos.geom,
     coord_origem: posicao.modo === "km" ? "malha" : posicao.modo,
@@ -892,26 +901,19 @@ export async function salvarDcp(sondagemId: string, linhas: DcpForm[]): Promise<
 export async function conferirSondagem(id: string): Promise<{ ok: true } | { ok: false; motivos: string[] }> {
   const supabase = await createServerClient();
   await requireUser();
-  const { data: s } = await supabase.from("sondagem").select("prof_final_m").eq("id", id).maybeSingle();
+  const { data: s } = await supabase.from("sondagem").select(COLUNAS_CONFERENCIA).eq("id", id).maybeSingle();
   if (!s) return { ok: false, motivos: [SEM_PERMISSAO] };
 
   const [camadas, anexos] = await Promise.all([
     supabase.from("sondagem_camada").select("prof_de_m, prof_ate_m").eq("sondagem_id", id),
-    supabase.from("sondagem_anexo").select("id").eq("sondagem_id", id).eq("tipo", "boletim_pdf"),
+    supabase.from("sondagem_anexo").select("tipo").eq("sondagem_id", id),
   ]);
   if (camadas.error || anexos.error) {
     logger.warn({ err: camadas.error ?? anexos.error }, "[sondagem.conferirSondagem]");
     return { ok: false, motivos: ["Não foi possível ler camadas e anexos. Tente novamente."] };
   }
-  const veredito = podeConferir({
-    camadas: ((camadas.data ?? []) as { prof_de_m: number | string; prof_ate_m: number | string }[]).map((c) => ({
-      profDe: Number(c.prof_de_m),
-      profAte: Number(c.prof_ate_m),
-    })),
-    profFinal: Number(s.prof_final_m),
-    temBoletimPdf: (anexos.data ?? []).length > 0,
-  });
-  if (!veredito.ok) return { ok: false, motivos: [...veredito.motivos] };
+  const motivos = motivosDeConferencia(s, camadas.data ?? [], anexos.data ?? []);
+  if (motivos.length > 0) return { ok: false, motivos };
 
   const { data, error } = await supabase.from("sondagem").update({ status: "conferida" }).eq("id", id).select("id").maybeSingle();
   if (error || !data) {

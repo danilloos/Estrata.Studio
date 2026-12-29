@@ -236,3 +236,40 @@ describe("PerfilIndividual", () => {
     expect(container.querySelector("svg")!.getAttribute("aria-label")).toBe("Perfil do furo SP-01: solo até 5 m");
   });
 });
+
+describe("testemunho no perfil individual", () => {
+  it("mostra função e material da camada, como na janela", () => {
+    const camadas = [{ id: "c1", prof_de_m: 0, prof_ate_m: 5, descricao: "CBUQ", funcao_pavimento: "revestimento", material_pavimento_cod: "concreto_asfaltico" }];
+    const { container } = render(<PerfilIndividual sondagem={furo({ tipo: "testemunho", spt: [], na: [], camadas })} unidades={[]} />);
+    expect(container.textContent).toContain("Revestimento");
+    expect(container.textContent).toMatch(/Concreto/);
+  });
+});
+
+describe("PerfilIndividual — furo raso de pavimento", () => {
+  const raso = (tipo: "pavimento" | "poco_inspecao") => furo({
+    tipo,
+    spt: [],
+    na: [],
+    cota_boca_m: null,
+    prof_final_m: 0.5,
+    camadas: [
+      { id: "a", prof_de_m: 0, prof_ate_m: 0.05, descricao: "Capa", funcao_pavimento: "revestimento", material_pavimento_cod: "concreto_asfaltico" },
+      { id: "b", prof_de_m: 0.05, prof_ate_m: 0.2, descricao: "Brita", funcao_pavimento: "base", material_pavimento_cod: "brita_graduada" },
+      { id: "c", prof_de_m: 0.2, prof_ate_m: 0.5, descricao: "Argila", funcao_pavimento: "subleito" },
+    ],
+  });
+  const altura = (id: string) => Number(document.querySelector(`rect[data-camada="${id}"]`)!.getAttribute("height"));
+
+  it("a camada de 5 cm tem altura para função e material, e a régua marca de 10 em 10 cm", () => {
+    const { container } = render(<PerfilIndividual sondagem={raso("pavimento")} unidades={[]} />);
+    expect(altura("a")).toBeGreaterThanOrEqual(26);
+    expect(altura("b") / altura("a")).toBeCloseTo(3, 5);
+    expect(container.textContent).toContain("0,3");
+  });
+
+  it("os outros furos ficam na escala de sempre", () => {
+    render(<PerfilIndividual sondagem={raso("poco_inspecao")} unidades={[]} />);
+    expect(altura("b")).toBeCloseTo(0.15 * 40, 5);
+  });
+});
