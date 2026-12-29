@@ -17,6 +17,8 @@ import { countTarefasAtivasUsuario } from "@/lib/tarefa/queries";
 import { contar } from "@/lib/domain/testemunho/envio";
 import { avisosDeRecebimento } from "@/lib/testemunho/recebimento";
 import { fichasComGmmMudada } from "@/lib/ficha/gmm_leitura";
+import { contasComAviso } from "@/lib/ligante_conta/aviso";
+import { textoAvisoSaldo } from "@/lib/ligante_conta/status";
 
 /** Quantas fichas o aviso de densidade máxima mostra pelo código; as outras entram na contagem. */
 const MAX_FICHAS_AVISO = 5;
@@ -58,7 +60,7 @@ export default async function HomePage({
     const avisos = projetoId ? await avisosDeRecebimento(projetoId) : 0;
     return { nome: data?.nome ?? null, avisosTestemunho: avisos > 0 && (await podeCancelarRemessa(projetoId)) ? avisos : 0 };
   };
-  const [{ nome: obraNome, avisosTestemunho }, tarefasAtivas, kpis, cadeia, alertas, trechos, obraNc, acessos, gmmMudada] = await Promise.all([
+  const [{ nome: obraNome, avisosTestemunho }, tarefasAtivas, kpis, cadeia, alertas, trechos, obraNc, acessos, gmmMudada, avisoLigante] = await Promise.all([
     lerObra(),
     countTarefasAtivasUsuario(),
     getHomeKpis(activeObraId, verRelatorios),
@@ -71,6 +73,8 @@ export default async function HomePage({
     getHomeAcessos(activeObraId),
     // Densidade máxima corrigida depois da validação: só quem valida é avisado (DECISÃO-474).
     podeValidarFicha(activeObraId).then((pode) => (pode ? fichasComGmmMudada(activeObraId) : [])),
+    // Saldo de ligante baixo ou negativo nas usinas que a sessão gere: só avisa, nunca bloqueia (DECISÃO-481).
+    contasComAviso(),
   ]);
   const { pacote } = acessos;
   const temAcessos = acessos.acessos.length > 0 || acessos.principal !== null || !!pacote;
@@ -82,7 +86,7 @@ export default async function HomePage({
 
   return (
     <>
-      {(temAcessos || avisosTestemunho > 0 || gmmMudada.length > 0 || avisoSemRelatorios || avisoSemAcessoTela) && (
+      {(temAcessos || avisosTestemunho > 0 || gmmMudada.length > 0 || avisoLigante || avisoSemRelatorios || avisoSemAcessoTela) && (
         <div className="flex flex-col gap-3 px-4 pt-5 lg:px-8 lg:pt-7 max-w-[1600px] mx-auto">
           {avisoSemRelatorios && (
             <aside role="status" data-aviso-sem-relatorios className="rounded-card bg-section-overview px-4 py-3 text-forest-ink">
@@ -98,6 +102,13 @@ export default async function HomePage({
             <aside role="status" className="rounded-card bg-section-overview px-4 py-1 text-forest-ink">
               <Link href="/sondagens/testemunho/envios" className="inline-flex min-h-[44px] items-center text-app-body underline underline-offset-2">
                 {contar(avisosTestemunho, "testemunho chegou danificado ou não chegou", "testemunhos chegaram danificados ou não chegaram")} ao laboratório. Ver envios
+              </Link>
+            </aside>
+          )}
+          {avisoLigante && (
+            <aside role="status" className="rounded-card bg-section-overview px-4 py-1 text-forest-ink">
+              <Link href="/ligantes" className="inline-flex min-h-[44px] items-center text-app-body underline underline-offset-2">
+                {textoAvisoSaldo(avisoLigante)} Ver ligantes
               </Link>
             </aside>
           )}

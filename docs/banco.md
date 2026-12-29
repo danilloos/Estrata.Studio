@@ -407,7 +407,7 @@ Casos C1548 a C1555 na suíte de acesso.
 
 ## Conta de ligante da usina: saldo, extrato, medição e saída direta (`0250`)
 
-Exige aplicar no banco antes do aplicativo novo. Nenhuma linha existente é alterada. **Saldo teórico = medição que abriu a conta + chegadas confirmadas − ligante das massas (peso da carga × teor da receita) − saídas diretas ± ajustes decididos.** Não há tabela de saldo: a regra mora só em `fn_ligante_movimentos`, interna. Saldo baixo ou negativo só avisa, não bloqueia.
+Exige aplicar no banco antes do aplicativo novo. Nenhuma linha existente é alterada. **Saldo teórico = medição que abriu a conta + chegadas confirmadas − ligante das massas (peso da carga × teor da receita) − saídas diretas ± ajustes decididos.** Não há tabela de saldo: a regra mora só em `fn_ligante_movimentos`, interna. Saldo baixo ou negativo só avisa, não bloqueia (caso C1571). O gestor vê o aviso no painel de ligantes e na página inicial, só das usinas que ele gere.
 
 - **Abertura.** A primeira medição válida abre a conta e é só do gestor ou do administrador. O que aconteceu antes dela não conta.
 - **Medição.** Um item por tanque ativo daquele ligante na usina, com volume, temperatura e toneladas; usina sem tanque cadastrado mede só o total. As toneladas são digitadas: a tabela de correção pela temperatura ainda não existe. Não grava no futuro, nem antes da última medição. Sozinha, a medição não muda o saldo: quem decide a diferença é o gestor (`0251`).

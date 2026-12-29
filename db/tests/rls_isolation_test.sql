@@ -34464,6 +34464,26 @@ begin
 exception when others then perform pg_temp.tp_res('C1570_0251_permissao_das_funcoes', false, 'erro: ' || sqlerrm);
 end $$;
 
+-- C1571 — saldo negativo e abaixo do mínimo só avisa: a saída direta passa do saldo, a usina abre lote e a carga sai; o saldo desce junto.
+do $$
+declare
+  a100 constant text := '00000000-0000-0000-0000-00000000a100'; c text := pg_temp.lg_k('sc_cap');
+  tenant constant text := '00000000-0000-0000-0000-0000000000a1'; minimo text; negativo text; lote text; carga text; depois text; ok boolean;
+begin
+  update public.usina set codigo = 'S250N' where id = '00000000-0000-0000-0000-00000025000a';
+  update public.projeto_dosagem set temperatura_alvo = 160 where id = '00000000-0000-0000-0000-0000002503a1';
+  minimo := pg_temp.lg_r('G', pg_temp.q_min(c, 40));
+  negativo := concat_ws(' ', pg_temp.lg_r('O', pg_temp.q_sd(c, a100, 150, pg_temp.sd_em(11, '08:00'))), pg_temp.sd_saldo('G', 'sc_cap'));
+  lote := pg_temp.lg_val('F', $q$select lote_id::text from public.abrir_lote('00000000-0000-0000-0000-00000025000a', '00000000-0000-0000-0000-0000002503a1')$q$);
+  carga := pg_temp.lg_r('F', format($q$select saida_id::text from public.registrar_saida(%L, '00000000-0000-0000-0000-00000020ca01', %L, 'br-116', 410.5, 'norte', 'faixa_1', 10, 160,
+    '00000000-0000-0000-0000-00000020e001', %L, 'image/jpeg', 'T250-NEG', array['WXYZ-234B'], p_foto_caminhao_key => %L, p_foto_caminhao_original_key => %L, p_foto_caminhao_mime => 'image/jpeg')$q$,
+    lote, a100, tenant || '/saida/n/termometro.jpg', tenant || '/saida/n/cam.jpg', tenant || '/saida/n/cam-orig.jpg'));
+  depois := pg_temp.sd_saldo('G', 'sc_cap');
+  ok := minimo = 'ok' and negativo = 'ok -50.5' and pg_temp.lg_ok(lote) = 'ok' and carga = 'ok' and depois = '-51.02';
+  perform pg_temp.tp_res('C1571_saldo_negativo_nao_bloqueia_a_producao', coalesce(ok, false), format('mínimo=%s · saída e saldo=%s · lote=%s · carga=%s · saldo depois=%s', minimo, negativo, lote, carga, depois));
+exception when others then perform pg_temp.tp_res('C1571_saldo_negativo_nao_bloqueia_a_producao', false, 'erro: ' || sqlerrm);
+end $$;
+
 -- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------

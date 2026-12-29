@@ -5,6 +5,7 @@ import { entrarNaObra } from "../lib/usuarios";
 
 // Saldo e extrato da conta de ligante (0250 e 0251): o gestor abre a conta com a primeira medição, o operador registra uma saída direta para a
 // pista, o fiscal da usina mede e o sistema mostra a diferença, o gestor ajusta o saldo, anula a saída e anula a medição, com motivo.
+// No fim, o mínimo da conta: a página inicial avisa o gestor do saldo baixo e não avisa o operador.
 // Dados fictícios.
 
 const ontem = () => {
@@ -119,4 +120,18 @@ test("Da primeira medição à diferença: gestor, operador e fiscal da usina", 
   await expect(anularMedicao).toHaveCount(0);
   await expect(extrato.getByText("Ajuste por medição")).toHaveCount(0);
   await expect(numeros).toContainText("Saldo teórico100 t");
+
+  // Gestor: mínimo de 120 t. O aviso aparece na página inicial dele e leva ao painel; o operador não o recebe.
+  const minimo = await abrirPainel(g, "Definir mínimo");
+  await minimo.getByLabel("Mínimo (t)").fill("120");
+  await minimo.getByRole("button", { name: "Gravar mínimo" }).click();
+  await expect(minimo).toHaveCount(0);
+  await irPara(g, "/home");
+  const aviso = g.getByRole("link", { name: "1 conta de ligante com saldo baixo. Ver ligantes" });
+  await expect(aviso).toBeVisible();
+  await irPara(o, "/home");
+  await expect(o.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(o.getByRole("link", { name: /Ver ligantes/ })).toHaveCount(0);
+  await aviso.click();
+  await expect(g.getByTestId("painel-ligantes")).toContainText("Saldo baixo");
 });

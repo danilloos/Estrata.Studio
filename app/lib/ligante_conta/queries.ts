@@ -256,7 +256,7 @@ interface LinhaTanque {
 export type LeituraContas = { ok: true; contas: ContaVista[] } | { ok: false; indisponivel: boolean; error: string };
 
 /** Tabela ou função que este banco ainda não tem. */
-const BANCO_ANTIGO = new Set(["42P01", "PGRST205", "42883", "PGRST202"]);
+export const BANCO_ANTIGO = new Set(["42P01", "PGRST205", "42883", "PGRST202"]);
 
 type Numerico = string | number | null;
 const num = (v: Numerico): number | null => (v === null ? null : Number(v));

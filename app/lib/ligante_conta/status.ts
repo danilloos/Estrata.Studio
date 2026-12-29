@@ -39,6 +39,19 @@ export const STATUS_CONTA: Record<SituacaoConta, StatusBadgeStatus> = {
   divergencia: "nao-conforme",
 };
 
+/** Quantas contas pedem atenção do gestor. */
+export interface AvisoSaldo {
+  saldoBaixo: number;
+  divergencia: number;
+}
+
+/** "2 contas de ligante com saldo baixo e 1 com divergência." */
+export function textoAvisoSaldo({ saldoBaixo, divergencia }: AvisoSaldo): string {
+  const contas = (n: number) => (n === 1 ? "1 conta" : `${n} contas`) + " de ligante";
+  if (saldoBaixo === 0) return `${contas(divergencia)} com divergência.`;
+  return `${contas(saldoBaixo)} com saldo baixo${divergencia > 0 ? ` e ${divergencia} com divergência` : ""}.`;
+}
+
 /** Chegada, lote ou saída de antes do ajuste mudou depois dele: o ajuste gravado já não leva o saldo ao medido. A folga cobre o arredondamento a 3 casas. */
 export const mudouDepoisDoAjuste = (m: MovimentoVista) =>
   m.decisao === "ajustar" && m.t !== null && m.medidoT !== null && m.teoricoT !== null && Math.abs(m.medidoT - m.teoricoT - m.t) > 0.0015;
