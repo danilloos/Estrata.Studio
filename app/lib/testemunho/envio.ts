@@ -2,8 +2,10 @@ import "server-only";
 import { classificarErroBanco, mensagemErroBanco, type ErroBancoEntrada, type MensagensErroBanco } from "@/lib/db/erro";
 import { lerPaginado, type ConsultaPaginavel, type LeituraPaginada } from "@/lib/db/paginar";
 import { localDoTestemunho } from "@/lib/domain/testemunho/envio";
+import { contagemDoRecebimento, situacaoDoEnvio, type SituacaoDoEnvio, type SituacaoPeca } from "@/lib/domain/testemunho/recebimento";
 import { logger } from "@/lib/logger";
 import { createServerClient } from "@/lib/supabase-server";
+import { registrosDoEnvio, type RegistroPeca } from "./recebimento";
 import type { DespachoValores } from "./schema";
 
 /**
@@ -34,10 +36,12 @@ const MSG_MUDANCA: MensagensErroBanco = {
   padrao: "Não foi possível alterar o envio. Tente de novo.",
 };
 
-/** Recusas com o mesmo SQLSTATE (23514): o início da frase do banco separa (paridade no teste da `podeCancelarRemessa`). */
-const FRASES_MUDANCA: readonly (readonly [string, string])[] = [
+/** Recusas com o mesmo SQLSTATE (23514): o início da frase do banco separa (paridade em `testemunho_recebimento_paridade_sql.test.ts`). */
+export const FRASES_MUDANCA: readonly (readonly [string, string])[] = [
   ["É o último testemunho do envio", "É o último testemunho do envio. Para tirar este, cancele o envio."],
   ["Este envio já foi cancelado", "Este envio já foi cancelado. Atualize a página."],
+  ["O laboratório já começou a receber este envio: só sai", "O laboratório já começou a receber este envio. Agora só sai a peça que não chegou. Atualize a página."],
+  ["O laboratório já começou a receber este envio: ele não", "O laboratório já começou a receber este envio. Ele não pode mais ser cancelado. Atualize a página."],
 ];
 
 const MSG_LISTA = "Não foi possível carregar os envios. Atualize a página.";
@@ -98,9 +102,12 @@ export async function projetoDoEnvio(envioId: string): Promise<string | null> {
   return (data as { projeto_id?: string } | null)?.projeto_id ?? null;
 }
 
-/** Linhas de uma tabela da concessão, todas as páginas. */
-function daConcessao<T>(supabase: Cliente, tabela: string, colunas: string, projetoId: string, ordem: string): Promise<LeituraPaginada<T>> {
-  return lerPaginado<T>(() => supabase.from(tabela).select(colunas).eq("projeto_id", projetoId) as unknown as ConsultaPaginavel, [ordem]);
+/** Linhas de uma tabela da concessão, todas as páginas. Concessão nula: tudo o que a sessão enxerga (laboratório). */
+function daConcessao<T>(supabase: Cliente, tabela: string, colunas: string, projetoId: string | null, ordem: string): Promise<LeituraPaginada<T>> {
+  return lerPaginado<T>(() => {
+    const q = supabase.from(tabela).select(colunas);
+    return (projetoId === null ? q : q.eq("projeto_id", projetoId)) as unknown as ConsultaPaginavel;
+  }, [ordem]);
 }
 
 export interface EnvioLinha {
@@ -112,21 +119,29 @@ export interface EnvioLinha {
   testemunhos: number;
   caixas: number;
   cancelado: boolean;
+  situacao: SituacaoDoEnvio;
+  /** Testemunhos que chegaram e foram conferidos. */
+  conferidos: number;
+  /** Peças danificadas ou que não chegaram, ainda sem a ciência do gestor. */
+  avisos: number;
 }
 
 type LaboratorioBanco = { nome: string; municipio: string | null; uf: string | null; endereco: string | null };
 
 type EnvioBanco = { id: string; codigo: string; data_envio: string; transportado_por: string; criado_em: string; cancelada_em: string | null; laboratorio: { nome: string } | null };
 
-/** Envios da concessão, os mais novos primeiro. Leitura que falha é erro, nunca "nenhum". */
-export async function listarEnvios(projetoId: string): Promise<{ ok: true; envios: EnvioLinha[] } | { ok: false; error: string }> {
+type RecebimentoAtual = { remessa_id: string; sondagem_id: string; situacao: SituacaoPeca; visto_em: string | null };
+
+/** Envios da concessão (ou todos os que a sessão enxerga, com `null`), os mais novos primeiro. Leitura que falha é erro, nunca "nenhum". */
+export async function listarEnvios(projetoId: string | null): Promise<{ ok: true; envios: EnvioLinha[] } | { ok: false; error: string }> {
   const supabase = await createServerClient();
-  const [envios, itens] = await Promise.all([
+  const [envios, itens, recebidos] = await Promise.all([
     daConcessao<EnvioBanco>(supabase, "testemunho_remessa", "id, codigo, data_envio, transportado_por, criado_em, cancelada_em, laboratorio:laboratorio_id(nome)", projetoId, "id"),
     daConcessao<{ remessa_id: string; sondagem_id: string; caixa: string }>(supabase, "testemunho_remessa_item", "id, remessa_id, sondagem_id, caixa", projetoId, "id"),
+    daConcessao<RecebimentoAtual>(supabase, "vw_testemunho_recebimento_atual", "id, remessa_id, sondagem_id, situacao, visto_em", projetoId, "id"),
   ]);
-  if (!envios.ok || !itens.ok) {
-    logger.warn({ err: [envios, itens].find((r) => !r.ok) }, "[testemunho.listarEnvios]");
+  if (!envios.ok || !itens.ok || !recebidos.ok) {
+    logger.warn({ err: [envios, itens, recebidos].find((r) => !r.ok) }, "[testemunho.listarEnvios]");
     return { ok: false, error: MSG_LISTA };
   }
   const contagem = new Map<string, { testemunhos: Set<string>; caixas: Set<string> }>();
@@ -136,18 +151,28 @@ export async function listarEnvios(projetoId: string): Promise<{ ok: true; envio
     c.caixas.add(i.caixa);
     contagem.set(i.remessa_id, c);
   }
+  // A visão traz só o último registro da peça que continua no envio.
+  const atual = new Map(recebidos.rows.map((x) => [`${x.remessa_id}/${x.sondagem_id}`, x]));
   return {
     ok: true,
-    envios: envios.rows.sort((a, b) => b.criado_em.localeCompare(a.criado_em)).map((r) => ({
-      id: r.id,
-      codigo: r.codigo,
-      dataEnvio: r.data_envio,
-      laboratorio: r.laboratorio?.nome ?? null,
-      transportadoPor: r.transportado_por,
-      testemunhos: contagem.get(r.id)?.testemunhos.size ?? 0,
-      caixas: contagem.get(r.id)?.caixas.size ?? 0,
-      cancelado: r.cancelada_em !== null,
-    })),
+    envios: envios.rows.sort((a, b) => b.criado_em.localeCompare(a.criado_em)).map((r) => {
+      const c = contagem.get(r.id);
+      const registros = [...(c?.testemunhos ?? [])].map((s) => atual.get(`${r.id}/${s}`));
+      const recebimento = contagemDoRecebimento(registros.map((x) => x?.situacao));
+      return {
+        id: r.id,
+        codigo: r.codigo,
+        dataEnvio: r.data_envio,
+        laboratorio: r.laboratorio?.nome ?? null,
+        transportadoPor: r.transportado_por,
+        testemunhos: recebimento.total,
+        caixas: c?.caixas.size ?? 0,
+        cancelado: r.cancelada_em !== null,
+        situacao: situacaoDoEnvio(r.cancelada_em !== null, recebimento),
+        conferidos: recebimento.conferidos,
+        avisos: registros.filter((x) => x && x.situacao !== "integra" && !x.visto_em).length,
+      };
+    }),
   };
 }
 
@@ -223,7 +248,7 @@ export interface EnvioDetalhe {
   despachadoPor: string;
   despachadoEm: string;
   cancelamento: { em: string; por: string; motivo: string } | null;
-  testemunhos: { sondagemId: string; codigo: string; local: string; letras: string[]; caixa: string }[];
+  testemunhos: { sondagemId: string; codigo: string; local: string; letras: string[]; caixa: string; registros: RegistroPeca[] }[];
   retiradas: { id: string; codigo: string; letras: string[]; caixa: string; motivo: string; porCancelamento: boolean; por: string; em: string }[];
 }
 
@@ -263,11 +288,13 @@ export async function lerEnvio(envioId: string): Promise<{ ok: true; envio: Envi
 
   const doEnvio = <T,>(tabela: string, colunas: string) =>
     lerPaginado<T>(() => supabase.from(tabela).select(colunas).eq("remessa_id", envioId) as unknown as ConsultaPaginavel, ["id"]);
-  const [itens, retiradas, sondagens] = await Promise.all([
+  const [itens, retiradas, sondagens, recebidos] = await Promise.all([
     doEnvio<{ sondagem_id: string; sufixo: string; caixa: string }>("testemunho_remessa_item", "id, sondagem_id, sufixo, caixa"),
     doEnvio<RetiradaBanco>("testemunho_remessa_retirada", "id, codigo, sufixos, caixa, motivo, por_cancelamento, retirado_por, retirado_em"),
     lerSondagens(supabase, r.projeto_id),
+    registrosDoEnvio(supabase, envioId),
   ]);
+  if (!recebidos.ok) return falha(recebidos.error);
   if (!itens.ok) return falha(itens.error);
   if (!retiradas.ok) return falha(retiradas.error);
   if (!sondagens.ok) return falha(sondagens.error);
@@ -291,7 +318,7 @@ export async function lerEnvio(envioId: string): Promise<{ ok: true; envio: Envi
   const porTestemunho = new Map<string, EnvioDetalhe["testemunhos"][number]>();
   for (const i of itens.rows) {
     const s = sondagemDe.get(i.sondagem_id)!;
-    const t = porTestemunho.get(i.sondagem_id) ?? { sondagemId: i.sondagem_id, codigo: s.codigo, local: localDe(s), letras: [], caixa: i.caixa };
+    const t = porTestemunho.get(i.sondagem_id) ?? { sondagemId: i.sondagem_id, codigo: s.codigo, local: localDe(s), letras: [], caixa: i.caixa, registros: recebidos.porPeca.get(i.sondagem_id) ?? [] };
     t.letras = [...t.letras, i.sufixo].sort();
     porTestemunho.set(i.sondagem_id, t);
   }

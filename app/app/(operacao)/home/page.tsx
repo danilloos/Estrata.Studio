@@ -1,7 +1,8 @@
 import { HomeMapFirst } from "@/components/home/HomeMapFirst";
 import { AcessosDaObra, AvisoAcesso, AvisoPacote } from "@/components/home/AcessosDaObra";
+import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ehSoLaboratorio, getActiveObraId, podeVerLotes, podeVerRelatorios } from "@/lib/auth";
+import { ehSoLaboratorio, getActiveObraId, podeCancelarRemessa, podeVerLotes, podeVerRelatorios } from "@/lib/auth";
 import { createServerClient } from "@/lib/supabase-server";
 import { getHomeAcessos, getHomeAlertas, getHomeCadeia, getHomeKpis, getHomeTrechos } from "@/lib/home/queries";
 import {
@@ -13,6 +14,8 @@ import {
 } from "@/lib/home/schema";
 import { getObraNc } from "@/lib/mapas/queries";
 import { countTarefasAtivasUsuario } from "@/lib/tarefa/queries";
+import { contar } from "@/lib/domain/testemunho/envio";
+import { avisosDeRecebimento } from "@/lib/testemunho/recebimento";
 
 /**
  * /home — Dashboard executivo map-first (Fase 8, 2026-08-26).
@@ -44,8 +47,15 @@ export default async function HomePage({
   const verRelatorios = await podeVerRelatorios(activeObraId);
   // O atalho "Novo lote" leva a /lotes: some para quem a guarda dessa rota barra.
   const verLotes = await podeVerLotes(activeObraId);
-  const [{ data: obra }, tarefasAtivas, kpis, cadeia, alertas, trechos, obraNc, acessos] = await Promise.all([
-    supabase.from("obra").select("nome").eq("id", activeObraId).maybeSingle(),
+  // Junto com as outras leituras: a obra, e o aviso de testemunho danificado ou ausente (0245), só para quem dá ciência.
+  const lerObra = async () => {
+    const { data } = await supabase.from("obra").select("nome, projeto_id").eq("id", activeObraId).maybeSingle();
+    const projetoId = data?.projeto_id;
+    const avisos = projetoId ? await avisosDeRecebimento(projetoId) : 0;
+    return { nome: data?.nome ?? null, avisosTestemunho: avisos > 0 && (await podeCancelarRemessa(projetoId)) ? avisos : 0 };
+  };
+  const [{ nome: obraNome, avisosTestemunho }, tarefasAtivas, kpis, cadeia, alertas, trechos, obraNc, acessos] = await Promise.all([
+    lerObra(),
     countTarefasAtivasUsuario(),
     getHomeKpis(activeObraId, verRelatorios),
     // Campo: o cartão "Ensaios" da cadeia (e a consulta dele) só para quem vê relatórios.
@@ -66,7 +76,7 @@ export default async function HomePage({
 
   return (
     <>
-      {(temAcessos || avisoSemRelatorios || avisoSemAcessoTela) && (
+      {(temAcessos || avisosTestemunho > 0 || avisoSemRelatorios || avisoSemAcessoTela) && (
         <div className="flex flex-col gap-3 px-4 pt-5 lg:px-8 lg:pt-7 max-w-[1600px] mx-auto">
           {avisoSemRelatorios && (
             <aside role="status" data-aviso-sem-relatorios className="rounded-card bg-section-overview px-4 py-3 text-forest-ink">
@@ -76,6 +86,13 @@ export default async function HomePage({
           {avisoSemAcessoTela && (
             <aside role="status" data-aviso-sem-acesso-tela className="rounded-card bg-section-overview px-4 py-3 text-forest-ink">
               <p className="text-app-body">{TEXTO_AVISO_SEM_ACESSO_TELA}</p>
+            </aside>
+          )}
+          {avisosTestemunho > 0 && (
+            <aside role="status" className="rounded-card bg-section-overview px-4 py-1 text-forest-ink">
+              <Link href="/sondagens/testemunho/envios" className="inline-flex min-h-[44px] items-center text-app-body underline underline-offset-2">
+                {contar(avisosTestemunho, "testemunho chegou danificado ou não chegou", "testemunhos chegaram danificados ou não chegaram")} ao laboratório. Ver envios
+              </Link>
             </aside>
           )}
           {/* T-282: acesso do pacote do TH, acesso com principal, ou obra principal com seus acessos. */}
@@ -92,7 +109,7 @@ export default async function HomePage({
         </div>
       )}
       <HomeMapFirst
-        obraNome={obra?.nome ?? null}
+        obraNome={obraNome}
         tarefasAtivas={tarefasAtivas}
         kpis={kpis}
         cadeia={cadeia}

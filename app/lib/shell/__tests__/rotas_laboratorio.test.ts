@@ -15,6 +15,9 @@ describe("rotaPermitidaAoLaboratorio", () => {
     "/concreto",
     "/concreto/",
     "/concreto/abc-123",
+    // Recebimento de testemunhos (0245): a lista dos envios e a conferência.
+    "/recebimento",
+    "/recebimento/abc-123",
   ])(
     "libera %s",
     (rota) => {
@@ -43,6 +46,8 @@ describe("rotaPermitidaAoLaboratorio", () => {
     "/etiquetas/concreto",
     "/fichas-antigas",
     "/perfilx",
+    "/recebimentos",
+    "/sondagens/testemunho/envios",
     "/",
     "",
   ])("fecha %s", (rota) => {
@@ -57,6 +62,7 @@ describe("rotaDeFichas (só dentro de /fichas o laboratório escreve)", () => {
     expect(rotaDeFichas("/perfil")).toBe(false);
     expect(rotaDeFichas("/fichasx")).toBe(false);
     expect(rotaDeFichas("/home")).toBe(false);
+    expect(rotaDeFichas("/recebimento")).toBe(false);
   });
 
   it("o concreto moldado não é tela de ficha: lá o laboratório não ganha o botão de cadastrar moldagem", () => {

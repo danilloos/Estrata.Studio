@@ -46,7 +46,7 @@ export default async function OperacaoLayout({
   const [soLaboratorio] = await Promise.all([ehSoLaboratorio(), aquecerObraAtiva({ relatorios: ehTelaDeFicha(caminho) })]);
   const activeObraId = soLaboratorio ? null : await requireActiveObra();
 
-  // M3: o laboratório só abre as telas de ficha (e o perfil); qualquer outra rota de (operacao) volta para /fichas.
+  // M3: o laboratório só abre as telas de `rotaPermitidaAoLaboratorio`; qualquer outra rota de (operacao) volta para /fichas.
   // O layout persiste na navegação suave: `GuardaRotaLaboratorio` repete a trava de rota e `PodeEscreverLaboratorio`
   // calcula "escreve" (só em /fichas) a cada troca de caminho, ambos no cliente. A barreira de dado é o banco (RLS).
   if (soLaboratorio && caminho !== null && !rotaPermitidaAoLaboratorio(caminho)) redirect("/fichas");

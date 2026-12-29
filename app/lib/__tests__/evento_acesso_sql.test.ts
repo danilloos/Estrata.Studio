@@ -64,14 +64,16 @@ describe("registrar_evento_acesso_app (0193)", () => {
   });
 });
 
-describe("funções atômicas de vínculo e de administrador (0190 e 0191)", () => {
+describe("funções atômicas de vínculo, de administrador (0190 e 0191) e do laboratório do usuário (0245)", () => {
   const sql0190 = readFileSync(join(MIGRATIONS_DIR, "0190_vinculo_projeto_atomico.sql"), "utf8");
   const sql0191 = readFileSync(join(MIGRATIONS_DIR, "0191_administrador_atomico.sql"), "utf8");
+  const sql0245 = readFileSync(join(MIGRATIONS_DIR, "0245_testemunho_recebimento_laboratorio.sql"), "utf8");
+  const f0245 = /create function public\.definir_laboratorio_usuario[\s\S]*?\$\$;/i.exec(sql0245)?.[0] ?? "";
   const f0190 = /create function public\.definir_vinculo_projeto[\s\S]*?\$\$;/i.exec(sql0190)?.[0] ?? "";
   const f0191 = /create function public\.definir_administrador_cliente[\s\S]*?\$\$;/i.exec(sql0191)?.[0] ?? "";
 
   it("a lista de tipos gravados por elas é a do app (EVENTOS_ATOMICOS), e todo tipo tem rótulo", () => {
-    const tipos = [...(f0190 + f0191).matchAll(/v_tipo := '([a-z_]+)'/g)].map((m) => m[1]);
+    const tipos = [...(f0190 + f0191 + f0245).matchAll(/(?:v_tipo := |'evento', )'([a-z_]+)'/g)].map((m) => m[1]);
     expect([...new Set(tipos)].sort()).toEqual([...EVENTOS_ATOMICOS].sort());
     for (const t of EVENTOS_ATOMICOS) expect(EVENTO_ACESSO_LABEL[t]).toBeTruthy();
   });
@@ -112,7 +114,7 @@ describe("funções atômicas de vínculo e de administrador (0190 e 0191)", () 
   });
 
   it("nenhum e-mail nem token vai para o evento", () => {
-    for (const f of [f0190, f0191]) expect(f).not.toMatch(/\btoken\b|\bverification\b|\bemail\b/i);
+    for (const f of [f0190, f0191, f0245]) expect(f).not.toMatch(/\btoken\b|\bverification\b|\bemail\b/i);
   });
 });
 

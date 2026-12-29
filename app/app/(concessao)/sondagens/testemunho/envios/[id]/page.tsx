@@ -1,21 +1,23 @@
 /**
  * Tela — Um envio de testemunhos ao laboratório (migration 0244). É a página que o QR da guia abre: fica em `(concessao)` para
- * abrir sem obra ativa. Quem só é laboratório não entra: a tela dele é a do recebimento, que ainda não existe.
+ * abrir sem obra ativa. Mostra também o que o laboratório registrou (0245). Quem só é laboratório vai para a conferência.
  */
 
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { ehSoLaboratorio, podeCancelarRemessa, requireUser } from "@/lib/auth";
+import { notFound, redirect } from "next/navigation";
+import { ehSoLaboratorio, podeCancelarRemessa, podeReceberRemessa, requireUser } from "@/lib/auth";
 import { formatDate } from "@/lib/domain/format";
 import { agruparPorCaixa, listaDeLetras } from "@/lib/domain/testemunho/envio";
 import { dataHora } from "@/lib/domain/testemunho/extracao";
+import { contagemDoRecebimento, situacaoDoEnvio } from "@/lib/domain/testemunho/recebimento";
 import { lerEnvio } from "@/lib/testemunho/envio";
-import { ImprimirIcon } from "@/components/icons/acao";
+import { ImprimirIcon, ValidarIcon } from "@/components/icons/acao";
+import { RegistrosDaPeca } from "@/components/testemunho/RegistrosDaPeca";
+import { SituacaoEnvio } from "@/components/testemunho/SituacaoEnvio";
 import { BackLink } from "@/components/ui/BackLink";
 import { DetailField } from "@/components/ui/DetailField";
 import { ErrorState } from "@/components/ui/ErrorState";
-import { SituacaoEnvio } from "@/app/(operacao)/sondagens/testemunho/envios/SituacaoEnvio";
-import { CancelarEnvio, RetirarDoEnvio } from "./MudarEnvio";
+import { CancelarEnvio, DarCiencia, RetirarDoEnvio } from "./MudarEnvio";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const cartao = "rounded-card bg-section-registry elev-lattice p-4 lg:p-5";
@@ -23,7 +25,8 @@ const cartao = "rounded-card bg-section-registry elev-lattice p-4 lg:p-5";
 export default async function EnvioTestemunhoPage(props: { params: Promise<{ id: string }> }) {
   await requireUser();
   const { id } = await props.params;
-  if (!UUID.test(id) || (await ehSoLaboratorio())) notFound();
+  if (!UUID.test(id)) notFound();
+  if (await ehSoLaboratorio()) redirect(`/recebimento/${id}`);
   const r = await lerEnvio(id);
   if (r.ok && !r.envio) notFound();
   if (!r.ok || !r.envio) {
@@ -34,7 +37,10 @@ export default async function EnvioTestemunhoPage(props: { params: Promise<{ id:
     );
   }
   const e = r.envio;
-  const muda = !e.cancelamento && (await podeCancelarRemessa(e.projetoId));
+  const [gestor, recebe] = e.cancelamento ? [false, false] : await Promise.all([podeCancelarRemessa(e.projetoId), podeReceberRemessa(e.projetoId)]);
+  const contagem = contagemDoRecebimento(e.testemunhos.map((t) => t.registros[0]?.situacao));
+  const nadaChegou = contagem.conferidos === 0;
+  const comecou = contagem.conferidos + contagem.naoChegaram > 0;
   const lab = e.laboratorio;
   const variosTestemunhos = e.testemunhos.length > 1;
 
@@ -44,11 +50,23 @@ export default async function EnvioTestemunhoPage(props: { params: Promise<{ id:
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <h1 className="font-display text-app-h1 text-forest-ink">Envio {e.codigo}</h1>
-          <SituacaoEnvio cancelado={e.cancelamento !== null} />
+          <SituacaoEnvio situacao={situacaoDoEnvio(e.cancelamento !== null, contagem)} />
+          {comecou && (
+            <p className="text-app-body text-lichen tnum">
+              {contagem.conferidos} de {contagem.total} testemunhos conferidos no laboratório
+              {contagem.naoChegaram > 0 && `. Não chegaram: ${contagem.naoChegaram}`}
+            </p>
+          )}
         </div>
         {!e.cancelamento && (
           <div className="flex flex-wrap gap-2">
-            {muda && <CancelarEnvio envioId={e.id} codigo={e.codigo} />}
+            {gestor && nadaChegou && <CancelarEnvio envioId={e.id} codigo={e.codigo} />}
+            {recebe && (
+              <Link href={`/recebimento/${e.id}`} className="btn btn-outline btn-sm inline-flex items-center gap-2 whitespace-nowrap min-h-[44px]">
+                <ValidarIcon aria-hidden="true" />
+                Conferir recebimento
+              </Link>
+            )}
             <Link href={`/guias/testemunho?envio=${e.id}`} className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap min-h-[44px]">
               <ImprimirIcon aria-hidden="true" />
               Imprimir guia
@@ -85,19 +103,36 @@ export default async function EnvioTestemunhoPage(props: { params: Promise<{ id:
         <section key={c.caixa} className={cartao} aria-label={c.caixa}>
           <h2 className="font-display text-app-card text-forest-ink">{c.caixa}</h2>
           <ul className="mt-2 divide-y divide-border-subtle">
-            {c.itens.map((t) => (
-              <li key={t.sondagemId} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
-                <div className="min-w-0">
+            {c.itens.map((t) => {
+              const atual = t.registros[0];
+              const semCiencia = atual && atual.situacao !== "integra" && !atual.visto;
+              return (
+              <li key={t.sondagemId} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-2">
+                <div className="min-w-0 flex-1 basis-56">
                   <Link href={`/sondagens/${t.sondagemId}`} className="inline-flex min-h-[44px] items-center text-app-body font-semibold text-forest-ink tnum underline underline-offset-2">
                     {t.codigo}
                   </Link>
                   <p className="text-app-label text-lichen">
                     {t.local}. Camadas: {listaDeLetras(t.letras)}
                   </p>
+                  {atual && (
+                    <div className="mt-2">
+                      <RegistrosDaPeca registros={t.registros} />
+                      {atual.visto && (
+                        <p className="text-app-label text-lichen">
+                          Ciência de {atual.visto.por ?? "usuário sem nome"} em {dataHora(atual.visto.em)}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
-                {muda && variosTestemunhos && <RetirarDoEnvio envioId={e.id} sondagemId={t.sondagemId} codigo={t.codigo} />}
+                <div className="flex flex-wrap items-start gap-2">
+                  {gestor && semCiencia && <DarCiencia envioId={e.id} recebimentoId={atual.id} codigo={t.codigo} />}
+                  {gestor && variosTestemunhos && (nadaChegou || atual?.situacao === "nao_chegou") && <RetirarDoEnvio envioId={e.id} sondagemId={t.sondagemId} codigo={t.codigo} />}
+                </div>
               </li>
-            ))}
+              );
+            })}
           </ul>
         </section>
       ))}

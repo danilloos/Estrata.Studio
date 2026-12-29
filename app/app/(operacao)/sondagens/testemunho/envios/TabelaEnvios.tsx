@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
+import { SituacaoEnvio } from "@/components/testemunho/SituacaoEnvio";
 import { formatDate } from "@/lib/domain/format";
+import { contar } from "@/lib/domain/testemunho/envio";
 import type { EnvioLinha } from "@/lib/testemunho/envio";
-import { SituacaoEnvio } from "./SituacaoEnvio";
 
 const COLUNAS: DataTableColumn<EnvioLinha>[] = [
   {
@@ -25,7 +26,16 @@ const COLUNAS: DataTableColumn<EnvioLinha>[] = [
   { key: "testemunhos", header: "Testemunhos", align: "right", accessor: (e) => (e.cancelado ? "" : e.testemunhos) },
   { key: "caixas", header: "Caixas", align: "right", accessor: (e) => (e.cancelado ? "" : e.caixas) },
   { key: "transportado", header: "Quem leva", accessor: (e) => e.transportadoPor },
-  { key: "situacao", header: "Situação", render: (e) => <SituacaoEnvio cancelado={e.cancelado} /> },
+  {
+    key: "situacao",
+    header: "Situação",
+    render: (e) => (
+      <>
+        <SituacaoEnvio situacao={e.situacao} />
+        {e.avisos > 0 && <span className="block text-app-label font-semibold text-status-warn-text">{contar(e.avisos, "aviso", "avisos")}</span>}
+      </>
+    ),
+  },
 ];
 
 export function TabelaEnvios({ envios }: { envios: EnvioLinha[] }) {

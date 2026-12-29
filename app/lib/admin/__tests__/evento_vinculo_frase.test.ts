@@ -23,6 +23,20 @@ describe("descreverVinculo", () => {
     );
   });
 
+  it("laboratório do usuário: ligou, trocou e desligou (0245)", () => {
+    const lab = { ...base, evento: "laboratorio_do_usuario_alterado" };
+    expect(descreverVinculo("Fulano", { ...lab, laboratorio: "Laboratório A", laboratorio_antes: null })).toBe(
+      "Fulano ligou Beltrano ao laboratório Laboratório A no projeto Projeto X",
+    );
+    expect(descreverVinculo("Fulano", { ...lab, laboratorio: "Laboratório B", laboratorio_antes: "Laboratório A" })).toBe(
+      "Fulano mudou o laboratório de Beltrano no projeto Projeto X de Laboratório A para Laboratório B",
+    );
+    expect(descreverVinculo("Fulano", { ...lab, laboratorio: null, laboratorio_antes: "Laboratório A" })).toBe(
+      "Fulano desligou Beltrano do laboratório Laboratório A no projeto Projeto X",
+    );
+    expect(descreverVinculo("Fulano", lab)).toBeNull();
+  });
+
   it("sem nome de autor (linha antiga ou do sistema): 'Alguém'", () => {
     expect(descreverVinculo(null, { ...base, evento: "vinculo_projeto_incluido", papel: "gestor" })).toMatch(/^Alguém incluiu /);
   });

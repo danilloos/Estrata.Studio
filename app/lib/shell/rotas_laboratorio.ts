@@ -5,7 +5,7 @@
 
 const dentro = (rota: string, base: string): boolean => rota === base || rota.startsWith(`${base}/`);
 
-/** Telas de ficha: o único lugar onde o laboratório escreve. */
+/** Telas de ficha: o único lugar onde o laboratório escreve pelos botões comuns. O recebimento tem regra própria (`podeReceberRemessa`). */
 export function rotaDeFichas(pathname: string): boolean {
   return dentro(pathname, "/fichas");
 }
@@ -18,7 +18,7 @@ export function rotaDeConcreto(pathname: string): boolean {
   return /^\/concreto(\/[^/]+)?\/?$/.test(pathname);
 }
 
-/** Fichas, concreto moldado (só lista e moldagem) e perfil. Qualquer outra rota de `(operacao)` volta para `/fichas`. */
+/** Fichas, concreto moldado (só lista e moldagem), recebimento de testemunhos (0245) e perfil. Qualquer outra rota de `(operacao)` volta para `/fichas`. */
 export function rotaPermitidaAoLaboratorio(pathname: string): boolean {
-  return rotaDeFichas(pathname) || rotaDeConcreto(pathname) || dentro(pathname, "/perfil");
+  return rotaDeFichas(pathname) || rotaDeConcreto(pathname) || dentro(pathname, "/recebimento") || dentro(pathname, "/perfil");
 }

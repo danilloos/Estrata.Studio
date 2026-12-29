@@ -53,6 +53,12 @@ describe("agruparGemeas — vínculo de projeto", () => {
     expect(r[1].tecnicas).toEqual([]);
   });
 
+  it("vale para o laboratório do usuário (0245)", () => {
+    const ev = evento("laboratorio_do_usuario_alterado", { projeto_id: PROJ, laboratorio: "Laboratório A" });
+    const tec = tecnicaVinculo("UPDATE");
+    expect(agruparGemeas([ev, tec]).map((x) => x.linha.id)).toEqual([ev.id]);
+  });
+
   it("vale para alterar e retirar", () => {
     const evA = evento("vinculo_projeto_papel_alterado", { projeto_id: PROJ, papel_antes: "leitor", papel: "gestor" });
     const tecA = tecnicaVinculo("UPDATE");

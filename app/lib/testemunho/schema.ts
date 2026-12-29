@@ -3,6 +3,7 @@ import { MAX_RESERVA_POR_VEZ, MOTIVO_ANULACAO_MAX } from "@/lib/domain/testemunh
 import { MOTIVO_REABERTURA_MAX } from "@/lib/domain/testemunho/extracao";
 import { hojeLocal, isIsoDate } from "@/lib/domain/format";
 import { MAX_CAIXAS, MAX_TESTEMUNHOS, MOTIVO_ENVIO_MAX, OBSERVACAO_MAX, TRANSPORTADO_POR_MAX } from "@/lib/domain/testemunho/envio";
+import { SITUACOES_PECA } from "@/lib/domain/testemunho/recebimento";
 
 const MSG_MOTIVO_REABERTURA = "Informe o motivo da reabertura.";
 
@@ -69,3 +70,16 @@ export type DespachoValores = z.infer<typeof DESPACHO_SCHEMA>;
 
 export const CANCELAMENTO_ENVIO_SCHEMA = z.object({ envioId: z.string().guid("Envio não identificado."), motivo: motivoEnvio });
 export const RETIRADA_ENVIO_SCHEMA = CANCELAMENTO_ENVIO_SCHEMA.extend({ sondagemId: z.string().guid("Testemunho não identificado.") });
+
+/** Conferência de um testemunho no laboratório (0245). O motivo só é exigido na correção, e quem sabe disso é o banco. */
+export const RECEBIMENTO_SCHEMA = z.object({
+  envioId: z.string().guid("Envio não identificado."),
+  sondagemId: z.string().guid("Testemunho não identificado."),
+  situacao: z.enum(SITUACOES_PECA, "Escolha como a peça chegou."),
+  porQr: z.boolean(),
+  observacao: z.string().trim().max(OBSERVACAO_MAX, `A observação pode ter até ${OBSERVACAO_MAX} caracteres.`),
+  motivo: z.string().trim().max(MOTIVO_ENVIO_MAX, `O motivo pode ter até ${MOTIVO_ENVIO_MAX} caracteres.`),
+});
+export type RecebimentoValores = z.infer<typeof RECEBIMENTO_SCHEMA>;
+
+export const CIENCIA_SCHEMA = z.object({ envioId: z.string().guid("Envio não identificado."), recebimentoId: z.string().guid("Registro não identificado.") });

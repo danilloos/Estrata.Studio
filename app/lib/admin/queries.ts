@@ -403,7 +403,7 @@ export async function listUsuarios(): Promise<UsuarioRow[]> {
   const { data, error } = await supabase
     .from("app_user")
     .select(
-      "id, nome, email, is_tenant_admin, criado_em, projeto_membership(projeto_id, role, projeto(nome))"
+      "id, nome, email, is_tenant_admin, criado_em, projeto_membership(projeto_id, role, laboratorio_id, projeto(nome))"
     )
     .is("cancelada_em", null)
     .order("nome");
@@ -425,6 +425,7 @@ export async function listUsuarios(): Promise<UsuarioRow[]> {
       projeto_membership?: {
         projeto_id: string;
         role: UserRole;
+        laboratorio_id: string | null;
         projeto: { nome: string } | { nome: string }[] | null;
       }[];
     };
@@ -445,6 +446,7 @@ export async function listUsuarios(): Promise<UsuarioRow[]> {
           projeto_id: m.projeto_id,
           projeto_nome: proj?.nome ?? "—",
           role: m.role,
+          laboratorio_id: m.laboratorio_id,
         };
       }),
     };

@@ -17,7 +17,7 @@ import { GuardaRotaLaboratorio } from "../GuardaRotaLaboratorio";
 beforeEach(() => h.replace.mockReset());
 
 describe("GuardaRotaLaboratorio", () => {
-  it.each(["/fichas", "/fichas/abc/grade", "/fichas/nova", "/perfil"])("em %s: não redireciona", (rota) => {
+  it.each(["/fichas", "/fichas/abc/grade", "/fichas/nova", "/perfil", "/recebimento", "/recebimento/abc"])("em %s: não redireciona", (rota) => {
     h.pathname = rota;
     render(<GuardaRotaLaboratorio />);
     expect(h.replace).not.toHaveBeenCalled();

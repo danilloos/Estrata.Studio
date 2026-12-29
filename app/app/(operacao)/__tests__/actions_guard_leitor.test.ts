@@ -85,6 +85,17 @@ const EQUIVALENTE: Record<string, Record<string, { funcao: string; motivo: strin
       motivo: "0244: cancelar envio é só do gestor e do administrador; `podeEscrever` deixaria o operador passar",
     },
   },
+  // 0245: o laboratório recebe, mas não escreve na obra; a ciência do aviso é do gestor. Prova: C1532 a C1537 da suíte de acesso.
+  "recebimento/actions.ts": {
+    registrarRecebimentoAction: {
+      funcao: "podeReceberRemessa",
+      motivo: "0245: o laboratório confere as peças do envio; a função inclui quem escreve na concessão e nega o leitor",
+    },
+    darCienciaAction: {
+      funcao: "podeCancelarRemessa",
+      motivo: "0245: dar ciência do aviso é só do gestor e do administrador; `podeEscrever` deixaria o operador passar",
+    },
+  },
   "sondagens/testemunho_actions.ts": {
     reabrirTestemunhoAction: {
       funcao: "podeReabrirTestemunho",

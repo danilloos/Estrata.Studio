@@ -628,6 +628,8 @@ export interface UsuarioMembership {
   projeto_id: string;
   projeto_nome: string;
   role: UserRole;
+  /** Só no papel Laboratório (0245): decide quais envios de testemunho a pessoa vê. Nulo = nenhum. */
+  laboratorio_id: string | null;
 }
 
 export interface UsuarioRow {
@@ -658,6 +660,12 @@ export const membershipSchema = z.object({
   role: z.enum(USER_ROLES),
 });
 export type MembershipValues = z.infer<typeof membershipSchema>;
+
+/** Laboratório da pessoa na concessão (0245); nulo desliga. */
+export const laboratorioDoUsuarioSchema = z.object({
+  projeto_id: z.string().guid("Projeto inválido"),
+  laboratorio_id: z.string().guid("Laboratório inválido").nullable(),
+});
 
 /**
  * Convite de novo usuário (T-79). Projeto+papel são obrigatórios aqui —
@@ -700,7 +708,7 @@ export type EventoAcessoRegistrado = (typeof EVENTOS_ACESSO)[number];
 
 /**
  * Tipos de evento gravados DENTRO das funções atômicas do banco (0190 `definir_vinculo_projeto`, 0191
- * `definir_administrador_cliente`), na mesma transação da mudança. NÃO passam por `registrar_evento_acesso` (chamá-la com
+ * `definir_administrador_cliente`, 0245 `definir_laboratorio_usuario`), na mesma transação da mudança. NÃO passam por `registrar_evento_acesso` (chamá-la com
  * eles dá 22023). Paridade com o texto das migrations em `lib/__tests__/evento_acesso_sql.test.ts`.
  */
 export const EVENTOS_ATOMICOS = [
@@ -709,6 +717,7 @@ export const EVENTOS_ATOMICOS = [
   "vinculo_projeto_removido",
   "administrador_promovido",
   "administrador_rebaixado",
+  "laboratorio_do_usuario_alterado",
 ] as const;
 export type EventoAtomico = (typeof EVENTOS_ATOMICOS)[number];
 
@@ -727,6 +736,7 @@ export const EVENTO_ACESSO_LABEL: Record<EventoAcesso, string> = {
   vinculo_projeto_removido: "Usuário retirado de um projeto",
   administrador_promovido: "Usuário tornado administrador do cliente",
   administrador_rebaixado: "Papel de administrador do cliente retirado",
+  laboratorio_do_usuario_alterado: "Laboratório do usuário alterado",
 };
 
 /** O que a tela mostra de uma linha `EVENTO`: título legível, nome do alvo e justificativa (se houver). */
@@ -745,7 +755,7 @@ export function descreverEvento(depois: Record<string, unknown> | null): {
 }
 
 /**
- * Frase legível dos eventos de vínculo usuário × projeto (0190), com o autor da linha. `null` para os demais eventos ou
+ * Frase legível dos eventos de vínculo usuário × projeto (0190) e do laboratório do usuário (0245), com o autor da linha. `null` para os demais eventos ou
  * quando faltam os dados. Os papéis aparecem pelo rótulo de `ROLE_LABEL`.
  */
 export function descreverVinculo(autor: string | null, depois: Record<string, unknown> | null): string | null {
@@ -766,6 +776,13 @@ export function descreverVinculo(autor: string | null, depois: Record<string, un
     return `${quem} mudou o papel de ${alvo} no projeto ${projeto} de ${antigo} para ${novo}`;
   if (evento === "vinculo_projeto_removido" && antigo)
     return `${quem} retirou ${alvo} do projeto ${projeto} (tinha o papel ${antigo})`;
+  if (evento === "laboratorio_do_usuario_alterado") {
+    const lab = texto(depois?.laboratorio);
+    const labAntes = texto(depois?.laboratorio_antes);
+    if (lab && labAntes) return `${quem} mudou o laboratório de ${alvo} no projeto ${projeto} de ${labAntes} para ${lab}`;
+    if (lab) return `${quem} ligou ${alvo} ao laboratório ${lab} no projeto ${projeto}`;
+    if (labAntes) return `${quem} desligou ${alvo} do laboratório ${labAntes} no projeto ${projeto}`;
+  }
   return null;
 }
 
