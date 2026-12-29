@@ -39,7 +39,7 @@ const BASE: DadosIntervalo = {
 };
 
 function montar(p: Partial<DadosIntervalo> = {}) {
-  return render(<PerfilRodovia eixoId={EIXO} intervalo={{ ...BASE, ...p }} podeEditar={false} />);
+  return render(<PerfilRodovia eixoId={EIXO} intervalo={{ ...BASE, ...p }} podeEditar={false} estrutura={{ ok: true, dados: { grupos: [], codigos: {}, semFuncao: [], semEstado: [] } }} />);
 }
 
 describe("PerfilRodovia: terreno primitivo como base", () => {

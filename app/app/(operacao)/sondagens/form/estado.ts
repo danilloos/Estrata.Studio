@@ -67,6 +67,9 @@ export interface CamadaLinha {
   origem: string;
   funcao_pavimento: string;
   material_pavimento: string;
+  material_pavimento_cod: string;
+  /** Tipo da camada, só quando o material é "Outro". */
+  tipo_camada_outro: string;
   unidade_id: string;
   lente: boolean;
   amostra_codigo: string;
@@ -128,7 +131,7 @@ export interface Rastreio {
   datum_inferido: boolean;
 }
 
-/** Local do testemunho no pavimento (migration 0224): via, tipo de pista, faixa e sentido. */
+/** Local da janela ou do testemunho no pavimento (migration 0224): via, tipo de pista, faixa e sentido. */
 export const CAMPOS_LOCAL = ["pav_pista", "pav_tipo_pista", "pav_faixa", "pav_sentido"] as const;
 export type CampoLocal = (typeof CAMPOS_LOCAL)[number];
 export type LocalPavimento = Record<CampoLocal, string>;
@@ -182,7 +185,7 @@ export function novaCamada(anteriores: CamadaLinha[]): CamadaLinha {
     chave: novaChave(),
     prof_de_m: ultima ? ultima.prof_ate_m : "0",
     prof_ate_m: "", descricao: "", cor: "", consistencia_compacidade: "", origem: "",
-    funcao_pavimento: "", material_pavimento: "", unidade_id: "", lente: false, amostra_codigo: "",
+    funcao_pavimento: "", material_pavimento: "", material_pavimento_cod: "", tipo_camada_outro: "", unidade_id: "", lente: false, amostra_codigo: "",
   };
 }
 
@@ -255,6 +258,8 @@ export const CAMPOS_PERCUSSAO = [
 
 export const temPercussao = (tipo: TipoSondagem) => tipo === "spt" || tipo === "mista" || tipo === "rotativa";
 export const ehTestemunho = (tipo: TipoSondagem) => tipo === "testemunho";
+/** Tipos com via, pista, faixa e sentido (mesma lista da restrição do banco). */
+export const temLocal = (tipo: TipoSondagem) => tipo === "pavimento" || ehTestemunho(tipo);
 export const temPavimento = (tipo: TipoSondagem) => tipo === "pavimento" || tipo === "poco_inspecao" || ehTestemunho(tipo);
 
 /**
@@ -275,8 +280,7 @@ export function montarSondagem(e: EstadoSondagem) {
     tipo: e.tipo,
     prof_final_m: e.prof_final_m,
     ...execucaoDoTipo(e.tipo, e.execucao),
-    // Só o testemunho manda o local: furo de pavimento que já o tem não o perde ao ser editado pelo formulário.
-    ...(ehTestemunho(e.tipo) ? e.local : {}),
+    ...(temLocal(e.tipo) ? e.local : {}),
     cota_boca_m: e.cota_boca_m,
     cota_origem: e.cota_origem,
     estaca: e.rastreio.estaca,
@@ -303,6 +307,9 @@ export function montarFilha(e: EstadoSondagem, filha: AbaFilha): Record<string, 
     if (filha === "camadas" && !temPavimento(e.tipo)) {
       linha.funcao_pavimento = "";
       linha.material_pavimento = "";
+      linha.material_pavimento_cod = "";
+      linha.tipo_camada_outro = "";
+      for (const c of EXTRAS_ESTADO) delete linha[c];
     }
     return linha;
   });
@@ -324,11 +331,9 @@ function extrasDe(linha: Record<string, unknown>, colunas: readonly string[]): R
   return Object.fromEntries(colunas.filter((c) => linha[c] !== null && linha[c] !== undefined).map((c) => [c, linha[c]]));
 }
 
-const EXTRAS_CAMADA = [
-  "hrb", "sucs", "mct", "umidade_pct", "observacao",
-  // Material por código, tipo e estados (migration 0224): sem eles a substituição das camadas os apagaria.
-  "material_pavimento_cod", "tipo_camada_outro", "estados_pavimento", "estado_outro_texto", "estados_visuais",
-] as const;
+// Estados da camada (migration 0224): sem eles a substituição das camadas os apagaria.
+const EXTRAS_ESTADO = ["estados_pavimento", "estado_outro_texto", "estados_visuais"] as const;
+const EXTRAS_CAMADA = ["hrb", "sucs", "mct", "umidade_pct", "observacao", ...EXTRAS_ESTADO] as const;
 const EXTRAS_SPT = ["amostra_codigo", "metodo_avanco"] as const;
 
 function posicaoDe(s: SondagemDetalhe): Posicao {
@@ -377,6 +382,7 @@ export function estadoDeDetalhe(s: SondagemDetalhe): EstadoSondagem {
       prof_de_m: txt(c.prof_de_m), prof_ate_m: txt(c.prof_ate_m), descricao: txt(c.descricao), cor: txt(c.cor),
       consistencia_compacidade: txt(c.consistencia_compacidade), origem: txt(c.origem),
       funcao_pavimento: txt(c.funcao_pavimento), material_pavimento: txt(c.material_pavimento),
+      material_pavimento_cod: txt(c.material_pavimento_cod), tipo_camada_outro: txt(c.tipo_camada_outro),
       unidade_id: txt(c.unidade_id), lente: c.lente === true, amostra_codigo: txt(c.amostra_codigo),
       extras: extrasDe(c, EXTRAS_CAMADA),
     })),

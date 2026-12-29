@@ -115,6 +115,12 @@ export const MATERIAIS_PAVIMENTO: readonly MaterialPavimento[] = [
   { codigo: MATERIAL_OUTRO, rotulo: "Outro", tipo: null },
 ];
 
+/** Nome do material para a tela: o da lista, ou o texto livre quando é Outro ou registro antigo (null se não há nenhum). */
+export function rotuloMaterial(materialCod: string | null | undefined, texto: string | null | undefined): string | null {
+  if (!materialCod || materialCod === MATERIAL_OUTRO) return texto?.trim() || null;
+  return MATERIAIS_PAVIMENTO.find((m) => m.codigo === materialCod)?.rotulo ?? materialCod;
+}
+
 /** Tipo efetivo da camada: o do material, ou o escolhido quando o material é Outro (null se faltar). */
 export function tipoDaCamada(materialCod: string | null | undefined, tipoOutro?: string | null): TipoCamada | null {
   if (!materialCod) return null;
@@ -182,6 +188,18 @@ export function estadosDaCamada(
   if (tipo === "solo") return doSubleito;
   if (!tipo) return comuns;
   return ESTADOS_CAMADA.filter((e) => e.grupo === "comum" || e.grupo === tipo);
+}
+
+/** Estados da camada por extenso. O visto a olho pede confirmação; com ensaio concluído ligado, pede para conferir o resultado. */
+export function rotuloEstados(
+  c: { estados: readonly string[]; outroTexto?: string | null; visuais?: readonly string[] },
+  comEnsaio: boolean,
+): string[] {
+  const marca = comEnsaio ? "visual, com ensaio ligado: confira o resultado" : "visual, a confirmar";
+  return c.estados.map((e) => {
+    const nome = e === ESTADO_OUTRO ? c.outroTexto?.trim() || "Outro" : (ESTADOS_CAMADA.find((x) => x.codigo === e)?.rotulo ?? e);
+    return c.visuais?.includes(e) ? `${nome} (${marca})` : nome;
+  });
 }
 
 export interface EstadoCamadaInput {

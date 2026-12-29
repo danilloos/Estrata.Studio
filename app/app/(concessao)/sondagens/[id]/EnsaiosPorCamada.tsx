@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { formatDate, formatDecimal } from "@/lib/domain/format";
+import { rotuloEstados } from "@/lib/domain/sondagem/janela_pavimento";
 import { dataHora } from "@/lib/domain/testemunho/extracao";
 import { ensaioConcluido } from "@/lib/domain/testemunho/laudo";
 import { formatResultado, toBadgeStatus, type EnsaioListRow } from "@/lib/ensaio/schema";
@@ -20,6 +21,8 @@ export interface CamadaParaEnsaio {
   descricao: string | null;
   /** Letra da camada do testemunho; os outros furos não têm. */
   letra?: string | null;
+  /** Estado da camada visto na janela ou no testemunho. */
+  estado?: Parameters<typeof rotuloEstados>[0];
 }
 
 export interface EnsaiosPorCamadaProps {
@@ -62,6 +65,7 @@ export function EnsaiosPorCamada({ codigo, camadas, ensaios, falhou = false, sem
             // Ensaio com resultado vence a marca: a camada foi ensaiada.
             const aberta = testemunho && !falhou && !lista.some(ensaioConcluido) ? testemunho : null;
             const marca = aberta?.marcas[c.id];
+            const estados = c.estado && !falhou ? rotuloEstados(c.estado, lista.some(ensaioConcluido)) : [];
             return (
               <li key={c.id} className="border border-data rounded-lg p-3 space-y-2" data-testid={`camada-ensaios-${c.id}`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -85,6 +89,7 @@ export function EnsaiosPorCamada({ codigo, camadas, ensaios, falhou = false, sem
                     </div>
                   )}
                 </div>
+                {estados.length > 0 && <p className="text-app-body text-forest-ink wrap-break-word">Estado: {estados.join("; ")}</p>}
                 {marca && (
                   <div className="wrap-break-word">
                     <p className="text-app-body text-forest-ink">Não será ensaiada: {marca.motivo}</p>

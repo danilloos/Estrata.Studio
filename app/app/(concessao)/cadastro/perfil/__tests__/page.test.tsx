@@ -13,6 +13,7 @@ const h = vi.hoisted(() => ({
   trechos: { ok: true, trechos: [] } as unknown,
   marcos: { ok: true, marcos: [] } as unknown,
   intervalo: vi.fn(),
+  estrutura: vi.fn(async (..._a: unknown[]) => ({ ok: false })),
   virada: null as string | null,
 }));
 
@@ -27,6 +28,7 @@ vi.mock("@/lib/cadastro/greide/queries", () => ({
   listarMarcosDoEixo: async () => h.marcos,
   carregarIntervaloPerfil: h.intervalo,
 }));
+vi.mock("@/lib/sondagem/estrutura_queries", () => ({ carregarEstruturaPerfil: h.estrutura }));
 vi.mock("@/components/cadastro/PerfilRodovia", () => ({
   PerfilRodovia: (p: { eixoId: string; podeEditar: boolean; intervalo: { de: number; ate: number } }) => (
     <div data-testid="perfil-rodovia" data-eixo={p.eixoId} data-pode-editar={String(p.podeEditar)} data-de={p.intervalo.de} data-ate={p.intervalo.ate} />

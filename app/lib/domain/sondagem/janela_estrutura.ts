@@ -14,7 +14,8 @@
  *   da janela) e avisa quando diverge mais de 1 cm. Testemunho sem janela no km não é nó de intervalo;
  *   as camadas que ele não mostra vêm da transição estimada, se houver.
  */
-import { FUNCOES_PAVIMENTO, espessuraTotalCm } from "./janela_pavimento";
+import { formatDecimal, formatDecimalAte } from "../format";
+import { FUNCAO_PAVIMENTO_ROTULO, FUNCOES_PAVIMENTO, espessuraTotalCm, rotuloMaterial } from "./janela_pavimento";
 
 export interface CamadaEstrutura {
   funcao: string;
@@ -69,7 +70,7 @@ export interface Intervalo {
   rascunho: boolean;
   incompleto: boolean;
   /** Espessura no início e no fim, por camada (sem subleito). Só na transição. */
-  camadas: { funcao: string; de: number | null; ate: number | null }[] | null;
+  camadas: { funcao: string; materialCod: string | null; materialTexto: string | null; de: number | null; ate: number | null }[] | null;
 }
 
 export type TipoAviso = "km_duplicado" | "divergencia_janela_testemunho";
@@ -102,7 +103,9 @@ const kmChave = (km: number) => Math.round(km * 1000);
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const norm = (s: string | null | undefined) => (s ?? "").normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
 
-function partesDoGrupo(p: PontoEstrutura) {
+const nomeFuncao = (f: string) => FUNCAO_PAVIMENTO_ROTULO[f] ?? f;
+
+function partesDoGrupo(p: Omit<PontoEstrutura, "camadas">) {
   const via = p.via ?? "principal";
   const acostamento = p.faixa === "acostamento";
   const plataforma = acostamento ? `acostamento:${p.lado ?? "?"}` : "pista";
@@ -111,7 +114,7 @@ function partesDoGrupo(p: PontoEstrutura) {
 }
 
 /** Chave do grupo que um ponto integra. */
-export function chaveDoGrupo(p: PontoEstrutura): string {
+export function chaveDoGrupo(p: Omit<PontoEstrutura, "camadas">): string {
   const { via, plataforma, direcao } = partesDoGrupo(p);
   return [p.projetoId, norm(p.rodovia), via, plataforma, direcao].join("|");
 }
@@ -135,13 +138,13 @@ const semSubleito = (camadas: readonly CamadaEstrutura[]) => camadas.filter((c) 
 function motivoDaMudanca(a: readonly CamadaEstrutura[], b: readonly CamadaEstrutura[]): string | null {
   const ca = semSubleito(a);
   const cb = semSubleito(b);
-  const fa = ca.map((c) => c.funcao).join(" > ");
-  const fb = cb.map((c) => c.funcao).join(" > ");
-  if (fa !== fb) return `Funções das camadas diferem: ${fa || "nenhuma"} → ${fb || "nenhuma"}.`;
+  const fa = ca.map((c) => nomeFuncao(c.funcao)).join(", ");
+  const fb = cb.map((c) => nomeFuncao(c.funcao)).join(", ");
+  if (fa !== fb) return `As camadas mudam: de "${fa || "nenhuma"}" para "${fb || "nenhuma"}".`;
   for (let i = 0; i < ca.length; i++) {
     if (chaveMaterial(ca[i]) !== chaveMaterial(cb[i])) {
-      const nome = (c: CamadaEstrutura) => c.materialCod === "outro" || !c.materialCod ? (c.materialTexto ?? "sem material") : c.materialCod;
-      return `Material diferente em ${ca[i].funcao}: ${nome(ca[i])} → ${nome(cb[i])}.`;
+      const nome = (c: CamadaEstrutura) => rotuloMaterial(c.materialCod, c.materialTexto) ?? "não informado";
+      return `O material muda na camada ${nomeFuncao(ca[i].funcao)}: de "${nome(ca[i])}" para "${nome(cb[i])}".`;
     }
   }
   return null;
@@ -163,7 +166,7 @@ function dedupe(pontos: PontoEstrutura[], avisos: Aviso[]): PontoEstrutura[] {
         tipo: "km_duplicado",
         km: ordenada[0].km,
         ids: ordenada.map((p) => p.id),
-        mensagem: `${ordenada.length} registros no km ${ordenada[0].km} do mesmo grupo; vale o mais recente.`,
+        mensagem: `Há ${ordenada.length} ${ordenada[0].origem === "janela" ? "janelas" : "testemunhos"} no km ${formatDecimal(ordenada[0].km, 3)}. Vale o registro mais recente.`,
       });
     }
   }
@@ -203,7 +206,7 @@ function fundir(janela: PontoEstrutura, core: PontoEstrutura, avisos: Aviso[]): 
           tipo: "divergencia_janela_testemunho",
           km: janela.km,
           ids: [janela.id, core.id],
-          mensagem: `No km ${janela.km}, ${cc.funcao}: janela com ${alvo.espessuraCm} cm e testemunho com ${cc.espessuraCm} cm.`,
+          mensagem: `No km ${formatDecimal(janela.km, 3)}, ${nomeFuncao(cc.funcao)}: a janela mede ${formatDecimalAte(alvo.espessuraCm, 1)} cm e o testemunho mede ${formatDecimalAte(cc.espessuraCm, 1)} cm. Vale o testemunho.`,
         });
       }
       alvo.espessuraCm = cc.espessuraCm;
@@ -250,7 +253,7 @@ function intervaloEntre(a: PontoResolvido, b: PontoResolvido): Intervalo {
     tipo: "transicao",
     estimado: true,
     motivo: null,
-    camadas: ca.map((c, i) => ({ funcao: c.funcao, de: c.espessuraCm, ate: cb[i].espessuraCm })),
+    camadas: ca.map((c, i) => ({ funcao: c.funcao, materialCod: c.materialCod, materialTexto: c.materialTexto, de: c.espessuraCm, ate: cb[i].espessuraCm })),
   };
 }
 

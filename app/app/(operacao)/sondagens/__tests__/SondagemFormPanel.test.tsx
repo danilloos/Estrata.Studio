@@ -135,6 +135,24 @@ describe("SondagemFormPanel — camadas", () => {
   });
 });
 
+describe("SondagemFormPanel — material da camada", () => {
+  it("escolhe na lista; Outro pede o texto e o tipo", () => {
+    renderAberto();
+    fireEvent.change(screen.getByLabelText(/^Tipo/), { target: { value: "pavimento" } });
+    expect(screen.getByTestId("local-pavimento")).toHaveTextContent("Para conferir a janela");
+    abrirAba(/^Camadas/);
+    fireEvent.click(screen.getByRole("button", { name: /\+ camada/ }));
+    const material = screen.getByLabelText("Camada 1: material");
+    expect(within(material).getByRole("option", { name: "Brita graduada" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Camada 1: qual material")).not.toBeInTheDocument();
+    fireEvent.change(material, { target: { value: "outro" } });
+    fireEvent.change(screen.getByLabelText("Camada 1: qual material"), { target: { value: "Escória" } });
+    expect(screen.getByLabelText("Camada 1: tipo do material")).toBeInTheDocument();
+    fireEvent.change(material, { target: { value: "" } });
+    expect(within(material).getByRole("option", { name: "Escória (fora da lista)" })).toBeInTheDocument();
+  });
+});
+
 describe("SondagemFormPanel — localização", () => {
   it("modo UTM troca os campos do km pelos da coordenada", () => {
     renderAberto();

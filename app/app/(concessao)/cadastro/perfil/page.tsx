@@ -16,6 +16,7 @@ import {
   zonaThNoIntervalo,
   zonasPresentes,
 } from "@/lib/domain/cadastro/perfil_intervalo";
+import { carregarEstruturaPerfil } from "@/lib/sondagem/estrutura_queries";
 import { CadastroAbas } from "@/components/cadastro/CadastroAbas";
 import { PerfilFiltros } from "@/components/cadastro/PerfilFiltros";
 import { PerfilRodovia } from "@/components/cadastro/PerfilRodovia";
@@ -34,6 +35,8 @@ import { ErrorState } from "@/components/ui/ErrorState";
  * Terreno: onde a concessão tem superfície de terreno primitivo publicada, a linha vem dela (amostras a cada 20 m, medida a até 5 m do
  * eixo; sem medida, a linha se interrompe e a legenda avisa); senão, ou se a leitura falha ou não cobre o intervalo, vale o terreno
  * antigo (topografia por marco), e a legenda diz qual (`carregarIntervaloPerfil` recebe o id da concessão para isso).
+ *
+ * Abaixo do desenho, a estrutura do pavimento das janelas e dos testemunhos do mesmo intervalo (`carregarEstruturaPerfil`).
  */
 export default async function PerfilPagina({
   searchParams,
@@ -63,8 +66,13 @@ export default async function PerfilPagina({
   const deTexto = doTh ? formatDecimalAte(doTh.de, 3) : params.de;
   const ateTexto = doTh ? formatDecimalAte(doTh.ate, 3) : params.ate;
   const filtro = limites ? validarIntervalo(deTexto, ateTexto, limites) : null;
-  const leitura =
-    eixo && trechosOk && marcos?.ok && filtro?.ok ? await carregarIntervaloPerfil(eixo.id, trechosOk, marcos.marcos, filtro.de, filtro.ate, concessao?.id) : null;
+  const [leitura, estrutura] =
+    concessao && eixo && trechosOk && marcos?.ok && filtro?.ok
+      ? await Promise.all([
+          carregarIntervaloPerfil(eixo.id, trechosOk, marcos.marcos, filtro.de, filtro.ate, concessao.id),
+          carregarEstruturaPerfil(concessao.id, eixo, filtro.de, filtro.ate),
+        ])
+      : [null, null];
 
   const href = (eixoId: string) => `/cadastro/perfil?concessao=${concessao?.id}&eixo=${eixoId}`;
 
@@ -160,7 +168,7 @@ export default async function PerfilPagina({
               zonasNoIntervalo={filtro.ok ? zonaThNoIntervalo(faixas, filtro.de, filtro.ate).zonas : undefined}
               thsNoIntervalo={filtro.ok ? zonaThNoIntervalo(faixas, filtro.de, filtro.ate).ths : undefined}
             />
-            {!filtro.ok ? null : !leitura || !leitura.ok ? (
+            {!filtro.ok ? null : !leitura?.ok || !estrutura ? (
               <div className="rounded-card bg-paper elev-lattice">
                 <ErrorState descricao="Não foi possível ler este intervalo. Tente de novo ou escolha um intervalo menor." />
               </div>
@@ -170,6 +178,7 @@ export default async function PerfilPagina({
                 eixoId={eixo.id}
                 intervalo={leitura.dados}
                 podeEditar={podeAdministrar(ctx)}
+                estrutura={estrutura}
               />
             )}
           </>

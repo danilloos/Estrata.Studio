@@ -88,9 +88,9 @@ describe("intervalos entre janelas do mesmo grupo", () => {
     expect(i.estimado).toBe(true);
     expect(i.deKm).toBe(10);
     expect(i.ateKm).toBe(12);
-    expect(i.camadas).toEqual([
-      { funcao: "revestimento", de: 5, ate: 9 },
-      { funcao: "base", de: 15, ate: 25 },
+    expect(i.camadas).toMatchObject([
+      { funcao: "revestimento", materialCod: "concreto_asfaltico", de: 5, ate: 9 },
+      { funcao: "base", materialCod: "brita_graduada", de: 15, ate: 25 },
     ]);
   });
 
@@ -110,9 +110,7 @@ describe("intervalos entre janelas do mesmo grupo", () => {
     const i = g.intervalos[0];
     expect(i.tipo).toBe("mudanca_estrutura");
     expect(i.estimado).toBe(false);
-    expect(i.motivo).toMatch(/base/);
-    expect(i.motivo).toMatch(/brita_graduada/);
-    expect(i.motivo).toMatch(/solo_cimento/);
+    expect(i.motivo).toBe('O material muda na camada Base: de "Brita graduada" para "Solo-cimento".');
     expect(i.camadas).toBeNull();
   });
 
@@ -122,7 +120,7 @@ describe("intervalos entre janelas do mesmo grupo", () => {
       pt({ km: 2, camadas: [cam("revestimento", "concreto_asfaltico", 5), cam("base", "brita_graduada", 15), cam("sub_base", "macadame", 20)] }),
     ]);
     expect(g.intervalos[0].tipo).toBe("mudanca_estrutura");
-    expect(g.intervalos[0].motivo).toMatch(/funç/i);
+    expect(g.intervalos[0].motivo).toBe('As camadas mudam: de "Revestimento, Base" para "Revestimento, Base, Sub-base".');
   });
 
   it("texto de Outro compara sem diferenciar caixa nem espaços", () => {
@@ -253,7 +251,7 @@ describe("testemunho sobre a janela", () => {
     ]);
     const a = g.avisos.filter((x) => x.tipo === "divergencia_janela_testemunho");
     expect(a).toHaveLength(1);
-    expect(a[0].mensagem).toMatch(/revestimento/);
+    expect(a[0].mensagem).toBe("No km 10,000, Revestimento: a janela mede 5 cm e o testemunho mede 6,5 cm. Vale o testemunho.");
   });
 
   it("exatamente 1 cm de diferença não avisa", () => {

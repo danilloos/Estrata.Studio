@@ -9,7 +9,7 @@ import type { TipoSondagem } from "@/lib/domain/sondagem/nbr6484";
 import { SEGMENTO_TIPOS_PISTA, SEGMENTO_TIPO_PISTA_LABEL } from "@/lib/segmento/schema";
 import { TRECHO_PISTAS, TRECHO_PISTA_LABEL } from "@/lib/trecho/status";
 import { Campo } from "./campos";
-import { ehTestemunho, type CampoLocal, type LocalPavimento, type ModoPosicao, type Posicao, type Rastreio } from "./estado";
+import { ehTestemunho, temLocal, type CampoLocal, type LocalPavimento, type ModoPosicao, type Posicao, type Rastreio } from "./estado";
 
 /** §Sondagens §4 — posição por km da malha, UTM ou lat/long (D3). */
 
@@ -38,7 +38,7 @@ const FAIXAS = PAV_FAIXAS.map((v) => ({ valor: v, rotulo: FAIXA_ROTULO[v] ?? v }
 const SENTIDOS = SENTIDOS_PAV.map((v) => ({ valor: v, rotulo: SENTIDO_ROTULO[v] ?? v }));
 
 export interface AbaLocalizacaoProps {
-  /** Testemunho: mostra o local no pavimento (via, pista, faixa e sentido). */
+  /** Janela de pavimento e testemunho: mostra o local no pavimento (via, pista, faixa e sentido). */
   tipo?: TipoSondagem;
   local?: LocalPavimento;
   onLocal?: (campo: CampoLocal, v: string) => void;
@@ -125,7 +125,7 @@ export function AbaLocalizacao({ tipo, local, onLocal, posicao: p, onPosicao, co
         </div>
       )}
 
-      {tipo && ehTestemunho(tipo) && local && onLocal && (
+      {tipo && temLocal(tipo) && local && onLocal && (
         <div className="space-y-2 pt-4 border-t border-subtle" data-testid="local-pavimento">
           <p className="text-label-sm font-semibold text-lichen">Local no pavimento</p>
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
@@ -143,7 +143,7 @@ export function AbaLocalizacao({ tipo, local, onLocal, posicao: p, onPosicao, co
             <Campo id="sond-pav-sentido" rotulo="Sentido" valor={local.pav_sentido} onChange={(v) => onLocal("pav_sentido", v)} opcoes={SENTIDOS} erro={erro("pav_sentido")} />
           </div>
           <p className="text-app-label text-lichen max-w-2xl">
-            Pode salvar em rascunho sem estes campos. Para conferir o testemunho, via, pista, faixa e sentido são
+            Pode salvar em rascunho sem estes campos. Para conferir {ehTestemunho(tipo) ? "o testemunho" : "a janela"}, via, pista, faixa e sentido são
             obrigatórios; no acostamento, informe também o lado (LD ou LE) da posição.
           </p>
         </div>

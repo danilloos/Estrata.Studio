@@ -43,7 +43,7 @@ const BASE: DadosIntervalo = {
 };
 
 function montar(opcoes: { podeEditar?: boolean; intervalo?: Partial<DadosIntervalo> } = {}) {
-  return render(<PerfilRodovia eixoId={EIXO} intervalo={{ ...BASE, ...opcoes.intervalo }} podeEditar={opcoes.podeEditar ?? false} />);
+  return render(<PerfilRodovia eixoId={EIXO} intervalo={{ ...BASE, ...opcoes.intervalo }} podeEditar={opcoes.podeEditar ?? false} estrutura={{ ok: true, dados: { grupos: [], codigos: {}, semFuncao: [], semEstado: [] } }} />);
 }
 
 beforeEach(() => {

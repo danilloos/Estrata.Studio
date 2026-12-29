@@ -2,7 +2,7 @@
 
 import { useId, type Ref } from "react";
 import { formatDate } from "@/lib/domain/format";
-import { FUNCAO_PAVIMENTO_ROTULO } from "@/lib/domain/sondagem/janela_pavimento";
+import { FUNCAO_PAVIMENTO_ROTULO, rotuloMaterial } from "@/lib/domain/sondagem/janela_pavimento";
 import { formatKm } from "@/lib/trecho/format";
 import { COTA_ORIGEM_ROTULO, CRITERIO_ROTULO, TIPO_ROTULO, type CriterioParalisacao } from "@/lib/sondagem/status";
 import type { SondagemDetalhe, SondagemUnidadeRow } from "@/lib/sondagem/schema";
@@ -380,7 +380,7 @@ export function PerfilIndividual({
           const maxLinhas = Math.max(1, Math.floor((h - 4) / H_LINHA));
           const linhas = cDesc ? quebrar(descricao, Math.floor((cDesc.w - 12) / 5.9), origem && maxLinhas > 1 ? maxLinhas - 1 : maxLinhas) : [];
           const funcao = FUNCAO_PAVIMENTO_ROTULO[s(c.funcao_pavimento) ?? ""];
-          const material = s(c.material_pavimento);
+          const material = rotuloMaterial(s(c.material_pavimento_cod), s(c.material_pavimento));
           return (
             <g key={id}>
               <title>{`${num(de, 2)}–${num(ate, 2)} m · ${descricao}`}</title>
