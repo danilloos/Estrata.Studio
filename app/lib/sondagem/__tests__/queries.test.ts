@@ -916,6 +916,64 @@ describe("camadas de pavimento: colunas novas, letra do testemunho e comparaçã
     expect(h.bulk).toHaveLength(0);
   });
 
+  describe("planilha sem as colunas novas (manter)", () => {
+    const MANTER = ["material_pavimento_cod", "tipo_camada_outro", "estados_pavimento", "estado_outro_texto", "estados_visuais"] as const;
+    const gravada = {
+      id: "c-1", prof_de_m: "0.00", prof_ate_m: "0.20", ensaios: "0", remessas: "0", sufixo: null, descricao: "Base", lente: false,
+      material_pavimento: "Escória", material_pavimento_cod: "outro", tipo_camada_outro: "granular",
+      estados_pavimento: ["contaminada_por_finos"], estado_outro_texto: null, estados_visuais: ["contaminada_por_finos"],
+    };
+
+    it("a mesma lista não conta como mudança e não apaga material nem estados", async () => {
+      h.tabelas.sondagem = pai;
+      h.txSelect = [gravada];
+      const r = await salvarCamadas("s1", [camada(0, 0.2)], MANTER);
+      expect(r).toMatchObject({ ok: true, alterado: false });
+      expect(h.sets).toHaveLength(0);
+    });
+
+    it("muda a descrição e mantém o resto; o texto do material Outro também fica", async () => {
+      h.tabelas.sondagem = pai;
+      h.txSelect = [gravada];
+      await salvarCamadas("s1", [camada(0, 0.2, { descricao: "Base refeita" })], MANTER);
+      expect(h.sets[0].row).toMatchObject({
+        descricao: "Base refeita", material_pavimento: "Escória", material_pavimento_cod: "outro", tipo_camada_outro: "granular",
+        estados_pavimento: ["contaminada_por_finos"], estados_visuais: ["contaminada_por_finos"],
+      });
+    });
+
+    it("intervalo mudado: recusa em vez de perder o material e o estado gravados", async () => {
+      h.tabelas.sondagem = pai;
+      h.txSelect = [gravada];
+      const r = await salvarCamadas("s1", [camada(0, 0.25)], MANTER);
+      expect(r.ok).toBe(false);
+      expect(r.error).toMatch(/0,00–0,20 m.*planilha-modelo atual/);
+      expect(h.sets).toHaveLength(0);
+    });
+
+    it("camada sem material nem estado gravado troca de intervalo como sempre", async () => {
+      h.tabelas.sondagem = pai;
+      h.txSelect = [{ ...gravada, material_pavimento_cod: null, tipo_camada_outro: null, estados_pavimento: [], estados_visuais: null }];
+      expect(await salvarCamadas("s1", [camada(0, 0.25)], MANTER)).toMatchObject({ ok: true });
+    });
+
+    it("função mudada que não aceita o estado mantido: recusa com o intervalo", async () => {
+      h.tabelas.sondagem = pai;
+      h.txSelect = [gravada];
+      const r = await salvarCamadas("s1", [camada(0, 0.2, { funcao_pavimento: "subleito" })], MANTER);
+      expect(r.ok).toBe(false);
+      expect(r.error).toMatch(/0,00–0,20 m.*Contaminada por finos|0,00–0,20 m.*contaminada_por_finos/);
+      expect(h.sets).toHaveLength(0);
+    });
+
+    it("sem o pedido de manter, o vazio apaga, como no formulário", async () => {
+      h.tabelas.sondagem = pai;
+      h.txSelect = [gravada];
+      await salvarCamadas("s1", [camada(0, 0.2)]);
+      expect(h.sets[0].row).toMatchObject({ material_pavimento_cod: null, estados_pavimento: null });
+    });
+  });
+
   it("lista de estados diferente conta como mudança", async () => {
     h.tabelas.sondagem = pai;
     h.txSelect = [
