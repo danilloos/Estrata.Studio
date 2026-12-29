@@ -318,7 +318,7 @@ async function gravarFuroBruto(
         return {
           codigo: furo.codigo,
           resultado: "falhou",
-          mensagem: `${base} falhou ao gravar ${rotulo}: ${r.error ?? "erro desconhecido"}. ${
+          mensagem: `${base} falhou ao gravar ${rotulo}: ${(r.error ?? "erro desconhecido").replace(/\.$/, "")}. ${
             ehRecusaPorEnsaios(r.error) ? SUFIXO_ENSAIOS_LIGADOS : "Reimporte o arquivo para completar."
           }`,
           avisos,
