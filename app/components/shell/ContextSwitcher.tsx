@@ -1,7 +1,7 @@
 "use client";
 
 import { SetaIcon, ConfereIcon } from "@/components/icons/sinais";
-import { useId, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -109,6 +109,11 @@ export function ContextSwitcher({
 
   const concessaoAtiva = concessoes.find((c) => c.ativa);
   const obraAtiva = concessaoAtiva?.obras.find((o) => o.ativa) ?? null;
+  // A barra do alto continua montada quando a troca volta para a mesma tela: sem isto o menu ficava aberto e travado.
+  useEffect(() => {
+    setAberto(false);
+    setPendingId(null);
+  }, [obraAtiva?.id]);
   // Abre sempre que há obra: com uma só, o painel mostra a obra e o link
   // "Ver obras no mapa" (T-207), que precisa estar ao alcance de todos.
   const temObras = concessoes.some((c) => c.obras.length > 0);

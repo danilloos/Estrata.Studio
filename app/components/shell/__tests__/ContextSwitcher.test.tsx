@@ -89,4 +89,15 @@ describe("ContextSwitcher — espera da troca de obra", () => {
     expect(screen.queryByRole("status")).toBeNull();
     expect(screen.getByText("Sem acesso à obra.")).toBeInTheDocument();
   });
+
+  it("depois da troca na mesma tela o menu fecha e volta a aceitar escolha", async () => {
+    const { rerender } = render(<ContextSwitcher concessoes={DUAS} logoUrl={null} tenantNome="Cliente" />);
+    fireEvent.click(screen.getByRole("button", { expanded: false }));
+    await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: /Obra 2/ })));
+    const trocadas = [{ ...DUAS[0], obras: DUAS[0].obras.map((o) => ({ ...o, ativa: !o.ativa })) }];
+    rerender(<ContextSwitcher concessoes={trocadas} logoUrl={null} tenantNome="Cliente" />);
+    expect(screen.queryByRole("menuitem")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { expanded: false }));
+    expect(screen.getByRole("menuitem", { name: /Obra 1/ })).toBeEnabled();
+  });
 });

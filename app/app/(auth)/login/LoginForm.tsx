@@ -85,7 +85,7 @@ export function LoginForm({ nextPath, onLoggedIn }: LoginFormProps) {
 
   return (
     <div data-login-form className="relative">
-      {pending && <EsperaMarca texto="Abrindo o sistema" className="absolute inset-0 bg-paper" />}
+      {pending && <EsperaMarca texto="Abrindo o sistema" className="absolute inset-0 z-10 bg-paper" />}
       <h1 className="text-app-h1 text-forest-ink mb-1">Entrar</h1>
       <p className="text-[14px] text-lichen mb-6">
         Acesse com seu e-mail corporativo.
