@@ -29227,7 +29227,7 @@ select 'C1336_laboratorio_peca_so_o_necessario_e_foto',
              and (select v from _tp where k = 'a_view_foto_ok') = '1' and (select v from _tp where k = 'a_view_foto_boletim') = '0'
              and (select v from _tp where k = 'a_st_foto') = '1' and (select v from _tp where k = 'a_st_boletim') = '0' and (select v from _tp where k = 'a_st_campo') = '0'
              and (select v from _tp where k = 'a_st_ins') = '42501'
-             and (select v from _tp where k = 'a_colunas_peca') = 'caixa,codigo_peca,codigo_testemunho,faixa,funcao_pavimento,item_id,km,material_pavimento,material_pavimento_cod,prof_ate_m,prof_de_m,projeto_id,remessa_codigo,remessa_id,sentido,sondagem_id,sufixo' then 'PASS' else 'FAIL' end,
+             and (select v from _tp where k = 'a_colunas_peca') = 'caixa,camada_id,codigo_peca,codigo_testemunho,faixa,funcao_pavimento,item_id,km,material_pavimento,material_pavimento_cod,prof_ate_m,prof_de_m,projeto_id,remessa_codigo,remessa_id,sentido,sondagem_id,sufixo' then 'PASS' else 'FAIL' end,
        (select string_agg(k || '=' || v, ' · ' order by k) from _tp where k in ('a_view_peca', 'a_view_peca_a2', 'a_view_foto_ok', 'a_view_foto_boletim', 'a_view_foto_total', 'a_st_foto', 'a_st_boletim', 'a_st_campo', 'a_st_ins', 'a_colunas_peca'));
 
 -- C1337 — isolamento: o laboratório da concessão A2 vê só a remessa e a ficha da A2; o do cliente B vê só o que é do B e não escreve em A; o misto (laboratório em A1, operador em A2) enxerga as sondagens só de A2 e escreve só onde é operador.
@@ -33403,6 +33403,125 @@ begin
     t is not null and api = '42501 42501 42501 42501' and dono = '23514 23514' and nega = '42501 42501 P0002 P0002' and ok = 'ok ok' and quem = ge and quem2 = ge and le = '1 1 0 0',
     format('administrador direto=%s · dono do banco=%s · operador/leitor/lab/B=%s · gestor e de novo=%s · quem viu=%s · leitor/lab/outro lab/B leem=%s', api, dono, nega, ok, quem2, le));
 exception when others then perform pg_temp.tp_res('C1537_0245_registro_so_acrescenta_e_ciencia_do_gestor', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- ----------------------------------------------------------------------------
+-- 0246 — decisão sobre a peça danificada, camada que não será ensaiada e correção de profundidade. Casos C1538 em diante.
+-- Mesmas pessoas do bloco da 0245: operador a0300, gestor a0401, administrador a0100, leitor a0503, laboratório a0226 (2440a1) e a0229 (2450a1).
+-- ----------------------------------------------------------------------------
+select pg_temp.rb_novo(n) from generate_series(80, 84) n;
+create function pg_temp.ld_rec(p_n int) returns uuid language sql as $$
+  select id from public.vw_testemunho_recebimento_atual where sondagem_id = pg_temp.rb_id(p_n) $$;
+create function pg_temp.ld_decide(p_rec uuid, p_decisao text, p_motivo text default ' Peça ainda serve ') returns text language sql as $$
+  select format('select public.testemunho_decidir(%L, %L, %L)', p_rec, p_decisao, p_motivo) $$;
+create function pg_temp.ld_cam(p_n int, p_letra text) returns uuid language sql as $$
+  select id from public.sondagem_camada where sondagem_id = pg_temp.rb_id(p_n) and sufixo = p_letra $$;
+create function pg_temp.ld_ensaia(p_cam uuid, p_ensaiar boolean, p_motivo text default ' Espessura insuficiente ') returns text language sql as $$
+  select format('select public.testemunho_camada_ensaiar(%L, %L, %L)', p_cam, p_ensaiar, p_motivo) $$;
+
+-- C1538 — gestor e administrador decidem sobre a peça danificada, com motivo, e isso já vale como ciência. Íntegra e não chegou não têm decisão. Mudar acrescenta;
+-- repetir é recusado; a correção do laboratório pede decisão nova (o registro velho não aceita mais).
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; ge constant text := '00000000-0000-0000-0000-0000000a0401'; ad constant text := '00000000-0000-0000-0000-0000000a0100'; la constant text := '00000000-0000-0000-0000-0000000a0226';
+  op constant text := '00000000-0000-0000-0000-0000000a0300'; r text; t uuid; t2 uuid; papeis text; recusas text; sem text; visto_antes text; ok text; visto text; muda text; velho text; hist text; novo text;
+begin
+  r := pg_temp.rs_val(op, a, pg_temp.ev_sql(pg_temp.ev_pecas(80, 81, 82, 83)));
+  insert into _tp values ('ld_r', r);
+  perform pg_temp.rs_try(la, a, pg_temp.lb_recebe(r, 80, 'trincada', p_foto => pg_temp.lb_foto(80)));
+  perform pg_temp.rs_try(la, a, pg_temp.lb_recebe(r, 81, 'integra'));
+  perform pg_temp.rs_try(la, a, pg_temp.lb_recebe(r, 82, 'nao_chegou'));
+  t := pg_temp.ld_rec(80);
+  papeis := concat_ws(' ', pg_temp.rs_try(op, a, pg_temp.ld_decide(t, 'ensaiar')), pg_temp.rs_try('00000000-0000-0000-0000-0000000a0503', a, pg_temp.ld_decide(t, 'ensaiar')), pg_temp.rs_try(la, a, pg_temp.ld_decide(t, 'ensaiar')),
+    pg_temp.rs_try('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2', pg_temp.ld_decide(t, 'ensaiar')));
+  recusas := concat_ws(' ', pg_temp.rs_try(ge, a, pg_temp.ld_decide(t, 'ensaiar', '  ')), pg_temp.rs_try(ge, a, pg_temp.ld_decide(t, 'dispensar')), pg_temp.rs_try(ge, a, pg_temp.ld_decide(t, null)),
+    pg_temp.rs_try(ge, a, pg_temp.ld_decide(t, 'ensaiar', repeat('x', 501))));
+  sem := concat_ws(' ', pg_temp.rs_try(ge, a, pg_temp.ld_decide(pg_temp.ld_rec(81), 'ensaiar')), pg_temp.rs_try(ge, a, pg_temp.ld_decide(pg_temp.ld_rec(82), 'nova_extracao')), pg_temp.rs_try(ge, a, pg_temp.ld_decide(gen_random_uuid(), 'ensaiar')));
+  select coalesce(visto_por::text, 'ninguém') into visto_antes from public.testemunho_recebimento where id = t;
+  ok := concat_ws(' ', pg_temp.rs_try(ge, a, pg_temp.ld_decide(t, 'ensaiar')), pg_temp.rs_try(ge, a, pg_temp.ld_decide(t, 'ensaiar', 'outro motivo')));
+  select visto_por::text into visto from public.testemunho_recebimento where id = t;
+  muda := pg_temp.rs_try(ad, a, pg_temp.ld_decide(t, 'nova_extracao', 'Não dá para romper'));
+  perform pg_temp.rs_try(la, a, pg_temp.lb_recebe(r, 80, 'quebrada', p_motivo => 'Quebrou na bancada'));
+  t2 := pg_temp.ld_rec(80);
+  velho := pg_temp.rs_try(ge, a, pg_temp.ld_decide(t, 'ensaiar'));
+  novo := pg_temp.rs_try(ge, a, pg_temp.ld_decide(t2, 'nova_extracao'));
+  select string_agg(concat_ws(':', tipo, motivo, right(por::text, 5), case recebimento_id when t then 'primeiro' when t2 then 'segundo' end), ' | ' order by numero) into hist
+    from public.testemunho_evento where sondagem_id = pg_temp.rb_id(80);
+  perform pg_temp.tp_res('C1538_0246_gestor_decide_sobre_a_peca_danificada',
+    papeis = '42501 42501 P0002 P0002' and recusas = '23514 23514 23514 23514' and sem = '23514 23514 P0002' and visto_antes = 'ninguém' and ok = 'ok 23505' and visto = ge and muda = 'ok' and velho = '23514' and novo = 'ok'
+      and hist = 'ensaiar:Peça ainda serve:a0401:primeiro | nova_extracao:Não dá para romper:a0100:primeiro | nova_extracao:Peça ainda serve:a0401:segundo',
+    format('operador/leitor/lab/B=%s · dados=%s · íntegra/não chegou/inexistente=%s · ciência=%s→%s · decidir/repetir=%s · mudar=%s · registro velho=%s · novo=%s · histórico=%s', papeis, recusas, sem, visto_antes, visto, ok, muda, velho, novo, hist));
+exception when others then perform pg_temp.tp_res('C1538_0246_gestor_decide_sobre_a_peca_danificada', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1539 — marcar que a camada não será ensaiada: quem escreve na concessão, com motivo; com ensaio concluído é recusado (em curso, não); desfazer não pede motivo; só testemunho.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; op constant text := '00000000-0000-0000-0000-0000000a0300'; ca uuid := pg_temp.ld_cam(81, 'A'); cb uuid := pg_temp.ld_cam(81, 'B'); spt uuid := gen_random_uuid(); outra uuid;
+  papeis text; recusas text; ok text; volta text; ensaio text; curso text; furo text; hist text;
+begin
+  papeis := concat_ws(' ', pg_temp.rs_try('00000000-0000-0000-0000-0000000a0503', a, pg_temp.ld_ensaia(ca, false)), pg_temp.rs_try('00000000-0000-0000-0000-0000000a0226', a, pg_temp.ld_ensaia(ca, false)),
+    pg_temp.rs_try('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2', pg_temp.ld_ensaia(ca, false)));
+  recusas := concat_ws(' ', pg_temp.rs_try(op, a, pg_temp.ld_ensaia(ca, false, ' ')), pg_temp.rs_try(op, a, pg_temp.ld_ensaia(ca, false, repeat('x', 501))), pg_temp.rs_try(op, a, pg_temp.ld_ensaia(ca, null)),
+    pg_temp.rs_try(op, a, pg_temp.ld_ensaia(ca, true)), pg_temp.rs_try(op, a, pg_temp.ld_ensaia(gen_random_uuid(), false)));
+  ok := concat_ws(' ', pg_temp.rs_try(op, a, pg_temp.ld_ensaia(ca, false)), pg_temp.rs_try(op, a, pg_temp.ld_ensaia(ca, false)));
+  volta := concat_ws(' ', pg_temp.rs_try(op, a, pg_temp.ld_ensaia(ca, true, null)), pg_temp.rs_try(op, a, pg_temp.ld_ensaia(ca, true, null)), pg_temp.rs_try(op, a, pg_temp.ld_ensaia(ca, false)));
+  insert into public.ensaio (tenant_id, obra_id, familia, etapa, ref_tipo, ref_id, tipo, resultado, parecer, data)
+  values (a::uuid, '00000000-0000-0000-0000-00000000a100', 'misturas_asfalticas', 'usinagem', 'sondagem_camada', cb, 'T1539', '{}'::jsonb, 'em_curso', now());
+  curso := concat_ws(' ', pg_temp.rs_try(op, a, pg_temp.ld_ensaia(cb, false)), pg_temp.rs_try(op, a, pg_temp.ld_ensaia(cb, true)));
+  insert into public.ensaio (tenant_id, obra_id, familia, etapa, ref_tipo, ref_id, tipo, resultado, data)
+  values (a::uuid, '00000000-0000-0000-0000-00000000a100', 'misturas_asfalticas', 'usinagem', 'sondagem_camada', cb, 'T1539', '{"valor":"5.0"}'::jsonb, now());
+  ensaio := pg_temp.rb_msg(op, a, pg_temp.ld_ensaia(cb, false));
+  insert into public.sondagem (id, tenant_id, projeto_id, codigo, tipo, prof_final_m, geom)
+  values (spt, a::uuid, '00000000-0000-0000-0000-000000000a10', 'SP-1539', 'spt', 5, ST_SetSRID(ST_MakePoint(-39.0, -9.5), 4326));
+  insert into public.sondagem_camada (tenant_id, projeto_id, sondagem_id, prof_de_m, prof_ate_m, descricao) values (a::uuid, '00000000-0000-0000-0000-000000000a10', spt, 0, 1, 'Areia') returning id into outra;
+  furo := pg_temp.rs_try(op, a, pg_temp.ld_ensaia(outra, false));
+  select string_agg(concat_ws(':', tipo, sufixo, coalesce(motivo, '-'), right(por::text, 5)), ' | ' order by numero) into hist from public.testemunho_evento where camada_id = ca;
+  perform pg_temp.tp_res('C1539_0246_camada_que_nao_sera_ensaiada',
+    papeis = '42501 P0002 P0002' and recusas = '23514 23514 23514 23514 P0002' and ok = 'ok 23505' and volta = 'ok 23514 ok' and curso = 'ok ok' and ensaio like '23514:Esta camada já tem ensaio%' and furo = '23514'
+      and hist = 'dispensar:A:Espessura insuficiente:a0300 | voltar_a_ensaiar:A:-:a0300 | dispensar:A:Espessura insuficiente:a0300',
+    format('leitor/lab/B=%s · dados=%s · marcar/repetir=%s · desfazer/repetir/marcar=%s · ensaio em curso=%s · com ensaio=%s · furo SPT=%s · histórico=%s', papeis, recusas, ok, volta, curso, left(ensaio, 60), furo, hist));
+exception when others then perform pg_temp.tp_res('C1539_0246_camada_que_nao_sera_ensaiada', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1540 — o histórico só acrescenta: nem o administrador grava direto, nem o dono do banco reescreve; cada laboratório lê só o das peças enviadas a ele; nada aberto ao anônimo.
+-- A camada apagada não leva o histórico dela.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; ad constant text := '00000000-0000-0000-0000-0000000a0100'; op constant text := '00000000-0000-0000-0000-0000000a0300'; q text; api text; dono text; le text; anon boolean; c84 uuid := pg_temp.ld_cam(84, 'B'); fica int;
+begin
+  perform pg_temp.rs_try(op, a, pg_temp.ld_ensaia(c84, false));
+  api := concat_ws(' ', pg_temp.rs_try(ad, a, 'update public.testemunho_evento set motivo = ''x'''), pg_temp.rs_try(ad, a, 'delete from public.testemunho_evento'),
+    pg_temp.rs_try(ad, a, format('insert into public.testemunho_evento (tenant_id, projeto_id, sondagem_id, tipo, motivo) values (%L, ''00000000-0000-0000-0000-000000000a10'', %L, ''ensaiar'', ''x'')', a, pg_temp.rb_id(80))));
+  dono := concat_ws(' ', pg_temp.tp_try('update public.testemunho_evento set motivo = ''x'''), pg_temp.tp_try('delete from public.testemunho_evento'));
+  delete from public.sondagem_camada where id = c84;
+  select count(*) into fica from public.testemunho_evento where camada_id = c84;
+  q := format('select concat_ws(''/'', count(*) filter (where sondagem_id = %L), count(*) filter (where sondagem_id = %L), count(*) filter (where sondagem_id = %L)) from public.testemunho_evento', pg_temp.rb_id(80), pg_temp.rb_id(81), pg_temp.rb_id(84));
+  le := concat_ws(' ', pg_temp.rs_val('00000000-0000-0000-0000-0000000a0503', a, q), pg_temp.rs_val('00000000-0000-0000-0000-0000000a0226', a, q), pg_temp.rs_val('00000000-0000-0000-0000-0000000a0229', a, q),
+    pg_temp.rs_val('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2', q));
+  anon := has_table_privilege('anon', 'public.testemunho_evento', 'select') or has_function_privilege('anon', 'public.testemunho_decidir(uuid, text, text)', 'execute')
+       or has_function_privilege('anon', 'public.testemunho_camada_ensaiar(uuid, boolean, text)', 'execute');
+  perform pg_temp.tp_res('C1540_0246_historico_so_acrescenta_e_quem_le',
+    api = '42501 42501 42501' and dono = '23514 23514' and fica = 1 and le = '3/5/1 3/5/0 0/0/0 0/0/0' and not anon,
+    format('administrador direto=%s · dono do banco=%s · depois de apagar a camada=%s · leitor/lab/outro lab/B leem=%s · anônimo=%s', api, dono, fica, le, anon));
+exception when others then perform pg_temp.tp_res('C1540_0246_historico_so_acrescenta_e_quem_le', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1541 — a correção de profundidade é gravada pelo aplicativo (conexão do dono) com antes, depois e autor; linha incoerente com o tipo é recusada; excluir o cliente leva tudo junto.
+do $$
+declare
+  p constant text := '''00000000-0000-0000-0000-0000000000a1'', ''00000000-0000-0000-0000-000000000a10'''; s uuid := pg_temp.rb_id(83); c uuid := pg_temp.ld_cam(83, 'A'); base text := 'insert into public.testemunho_evento (tenant_id, projeto_id, sondagem_id, ';
+  certo text; torto text;
+begin
+  certo := pg_temp.tp_try(base || format('tipo, camada_id, sufixo, de_antes, ate_antes, de_depois, ate_depois, por) values (%s, %L, ''profundidade'', %L, ''A'', 0, 0.10, 0, 0.12, ''00000000-0000-0000-0000-0000000a0300'')', p, s, c));
+  torto := concat_ws(' ',
+    pg_temp.tp_try(base || format('tipo, camada_id, sufixo, de_antes, ate_antes) values (%s, %L, ''profundidade'', %L, ''A'', 0, 0.10)', p, s, c)),
+    pg_temp.tp_try(base || format('tipo, camada_id, sufixo, de_antes, ate_antes, de_depois, ate_depois) values (%s, %L, ''profundidade'', %L, ''A'', 0, 0.10, 0, 0.10)', p, s, c)),
+    pg_temp.tp_try(base || format('tipo, motivo) values (%s, %L, ''ensaiar'', ''sem recebimento'')', p, s)),
+    pg_temp.tp_try(base || format('tipo, camada_id, sufixo) values (%s, %L, ''dispensar'', %L, ''A'')', p, s, c)),
+    pg_temp.tp_try(base || format('tipo, motivo) values (%s, %L, ''outro'', ''x'')', p, s)));
+  perform pg_temp.tp_res('C1541_0246_profundidade_com_antes_e_depois', certo = 'ok' and torto = '23514 23514 23514 23514 23514', format('certa=%s · incoerentes=%s', certo, torto));
+exception when others then perform pg_temp.tp_res('C1541_0246_profundidade_com_antes_e_depois', false, 'erro: ' || sqlerrm);
 end $$;
 
 -- ----------------------------------------------------------------------------

@@ -104,49 +104,6 @@ describe("TestemunhoPanel — reabrir testemunho (0232)", () => {
     expect(screen.getByLabelText(/motivo da reabertura/i)).toHaveValue("engano");
     expect(h.refresh).not.toHaveBeenCalled();
   });
-
-  it("lista as reaberturas: quem, quando, motivo e as datas antigas", () => {
-    painel({
-      dado: null,
-      reaberturas: {
-        ok: true,
-        linhas: [
-          {
-            id: "r1",
-            reabertoEm: "2026-12-26T15:00:00+00:00",
-            motivo: "marcado por engano",
-            extraidoEmAntigo: "2026-12-24T17:30:00+00:00",
-            tapadoEmAntigo: "2026-12-24T19:00:00+00:00",
-            reabertoPor: "Gestora Exemplo",
-          },
-        ],
-      },
-    });
-    const lista = screen.getByRole("region", { name: /reaberturas/i });
-    expect(lista).toHaveTextContent("Gestora Exemplo");
-    expect(lista).toHaveTextContent("marcado por engano");
-    expect(lista).toHaveTextContent("26/12/2026 12:00");
-    expect(lista).toHaveTextContent("24/12/2026 14:30");
-    expect(lista).toHaveTextContent("24/12/2026 16:00");
-  });
-
-  it("reabertura sem fechamento antigo não inventa data", () => {
-    painel({
-      reaberturas: {
-        ok: true,
-        linhas: [{ id: "r1", reabertoEm: "2026-12-26T15:00:00+00:00", motivo: "m", extraidoEmAntigo: "2026-12-24T17:30:00+00:00", tapadoEmAntigo: null, reabertoPor: "Gestora Exemplo" }],
-      },
-    });
-    expect(screen.getByRole("region", { name: /reaberturas/i })).toHaveTextContent(/sem fechamento/i);
-  });
-
-  it("sem reaberturas a lista não aparece; erro de leitura aparece como alerta", () => {
-    const { unmount } = painel({ reaberturas: { ok: true, linhas: [] } });
-    expect(screen.queryByRole("region", { name: /reaberturas/i })).toBeNull();
-    unmount();
-    painel({ reaberturas: { ok: false, error: "Não foi possível carregar o histórico de reaberturas. Atualize a página." } });
-    expect(screen.getByText(/histórico de reaberturas/i)).toBeInTheDocument();
-  });
 });
 
 describe("TestemunhoPanel — etiqueta", () => {

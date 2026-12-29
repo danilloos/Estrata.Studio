@@ -95,6 +95,10 @@ const EQUIVALENTE: Record<string, Record<string, { funcao: string; motivo: strin
       funcao: "podeCancelarRemessa",
       motivo: "0245: dar ciência do aviso é só do gestor e do administrador; `podeEscrever` deixaria o operador passar",
     },
+    decidirPecaAction: {
+      funcao: "podeCancelarRemessa",
+      motivo: "0246: decidir sobre a peça danificada é só do gestor e do administrador; `podeEscrever` deixaria o operador passar",
+    },
   },
   "sondagens/testemunho_actions.ts": {
     reabrirTestemunhoAction: {

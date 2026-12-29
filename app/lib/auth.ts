@@ -461,6 +461,22 @@ export async function podeVerRelatorios(obraId?: string | null): Promise<boolean
   return lerPodeVerRelatorios(obra);
 }
 
+/**
+ * "Ver relatórios" numa concessão, para o que não tem obra (laudo do testemunho). O papel vale na concessão inteira: uma
+ * obra dela responde por todas. Sem concessão, sem obra ou com erro, nega.
+ */
+export async function podeVerRelatoriosConcessao(projetoId: string): Promise<boolean> {
+  if (!projetoId) return false;
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.from("obra").select("id").eq("projeto_id", projetoId).limit(1).maybeSingle();
+  if (error) {
+    logger.warn({ err: error }, "[auth.podeVerRelatoriosConcessao]");
+    return false;
+  }
+  const obra = (data as { id?: string } | null)?.id;
+  return obra ? podeVerRelatorios(obra) : false;
+}
+
 /** Uma resposta por obra e por pedido (`cache()` do React, nunca entre pedidos). */
 const lerPodeVerRelatorios = cache(async (obra: string): Promise<boolean> => {
   const supabase = await createServerClient();

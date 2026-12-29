@@ -120,7 +120,7 @@ describe("registrarRecebimento", () => {
 
 describe("lerRecebimento", () => {
   const REMESSA = { id: ENVIO, projeto_id: "p1", codigo: "G-0001", data_envio: "2026-01-20", transportado_por: "João", observacao: null, cancelada_em: null };
-  const item = (sufixo: string) => ({ item_id: `i${sufixo}`, sondagem_id: PECA, codigo_testemunho: "CPA-0001", sufixo, caixa: "Caixa 1", km: 410.05, sentido: "crescente", faixa: "faixa_1" });
+  const item = (sufixo: string) => ({ item_id: `i${sufixo}`, sondagem_id: PECA, camada_id: `c${sufixo}`, codigo_testemunho: "CPA-0001", sufixo, caixa: "Caixa 1", km: 410.05, sentido: "crescente", faixa: "faixa_1" });
   const registro = (numero: number, extra = {}) => ({
     id: `r${numero}`, numero, sondagem_id: PECA, situacao: "integra", por_qr: true, observacao: null, foto_key: null, motivo_correcao: null,
     registrado_por: "u1", registrado_em: "2026-01-21T12:00:00Z", visto_por: null, visto_em: null, ...extra,
@@ -150,6 +150,34 @@ describe("lerRecebimento", () => {
         }],
       },
     });
+  });
+
+  it("traz a última decisão do gestor sobre cada registro danificado e as camadas que não serão ensaiadas", async () => {
+    const evento = (numero: number, tipo: string, extra = {}) => ({
+      id: `v${numero}`, numero, sondagem_id: PECA, tipo, recebimento_id: null, camada_id: null, sufixo: null, motivo: `m${numero}`,
+      de_antes: null, ate_antes: null, de_depois: null, ate_depois: null, por: "u1", em: "2026-01-22T12:00:00Z", ...extra,
+    });
+    h.respostas.testemunho_remessa = { data: [REMESSA], error: null };
+    h.respostas.vw_laboratorio_peca = { data: [item("A"), item("B")], error: null };
+    h.respostas.testemunho_recebimento = { data: [registro(1, { situacao: "quebrada" }), registro(2, { situacao: "trincada" })], error: null };
+    h.respostas.testemunho_evento = {
+      data: [
+        // Camada apagada depois da marca; a letra A voltou em outra camada, que ninguém marcou.
+        evento(5, "dispensar", { camada_id: "apagada", sufixo: "A" }),
+        evento(4, "dispensar", { camada_id: "cB", sufixo: "B" }),
+        evento(3, "nova_extracao", { recebimento_id: "r2" }),
+        evento(1, "ensaiar", { recebimento_id: "r1" }),
+        evento(2, "ensaiar", { recebimento_id: "r2" }),
+      ],
+      error: null,
+    };
+    const r = await lerRecebimento(ENVIO);
+    const peca = r.ok ? r.envio!.pecas[0] : null;
+    expect(peca?.registros.map((x) => x.decisao?.tipo)).toEqual(["nova_extracao", "ensaiar"]);
+    expect(peca?.registros[0].decisao).toEqual({ tipo: "nova_extracao", motivo: "m3", por: null, em: "2026-01-22T12:00:00Z" });
+    expect(peca?.naoEnsaiar).toEqual([{ letra: "B", motivo: "m4" }]);
+    h.respostas.testemunho_evento = { data: null, error: { message: "boom" } };
+    expect((await lerRecebimento(ENVIO)).ok).toBe(false);
   });
 
   it("nome que a sessão não lê (laboratório) vem nulo; envio que não vê é nulo; leitura que falha é erro", async () => {

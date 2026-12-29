@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({
   podeReabrir: vi.fn(),
   projeto: vi.fn(),
   reabrir: vi.fn(),
+  marcar: vi.fn(),
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: h.revalidar }));
@@ -28,7 +29,9 @@ vi.mock("@/lib/testemunho/reabertura", () => ({
   reabrirTestemunho: h.reabrir,
 }));
 
-import { marcarExtraidoAction, reabrirTestemunhoAction, registrarFechamentoAction, salvarProducaoAction } from "../testemunho_actions";
+vi.mock("@/lib/testemunho/eventos", () => ({ marcarCamadaEnsaiar: h.marcar }));
+
+import { marcarCamadaEnsaiarAction, marcarExtraidoAction, reabrirTestemunhoAction, registrarFechamentoAction, salvarProducaoAction } from "../testemunho_actions";
 
 const ID = "3f2b8a52-6c1d-4a7e-9b1e-0a1b2c3d4e5f";
 
@@ -47,6 +50,27 @@ beforeEach(() => {
   h.podeReabrir.mockResolvedValue(true);
   h.projeto.mockResolvedValue("p1");
   h.reabrir.mockResolvedValue({ ok: true });
+  h.marcar.mockResolvedValue({ ok: true });
+});
+
+describe("marcarCamadaEnsaiarAction", () => {
+  const CAMADA = "3f2b8a52-6c1d-4a7e-9b1e-0a1b2c3d4e60";
+
+  it("marca com motivo aparado; volta a ensaiar aceita motivo em branco", async () => {
+    expect(await marcarCamadaEnsaiarAction(ID, CAMADA, false, " fina demais ")).toEqual({ ok: true });
+    expect(h.marcar).toHaveBeenCalledWith(CAMADA, false, "fina demais");
+    expect(h.revalidar).toHaveBeenCalledWith(`/sondagens/${ID}`);
+    expect(await marcarCamadaEnsaiarAction(ID, CAMADA, true, "")).toEqual({ ok: true });
+    expect(h.marcar).toHaveBeenLastCalledWith(CAMADA, true, "");
+  });
+
+  it("sem motivo, sem permissão ou com id inválido: nada chega ao banco", async () => {
+    expect((await marcarCamadaEnsaiarAction(ID, CAMADA, false, "  ")).error).toMatch(/motivo de não ensaiar/i);
+    expect((await marcarCamadaEnsaiarAction(ID, "x", false, "m")).ok).toBe(false);
+    h.pode.mockResolvedValue(false);
+    expect((await marcarCamadaEnsaiarAction(ID, CAMADA, false, "m")).ok).toBe(false);
+    expect(h.marcar).not.toHaveBeenCalled();
+  });
 });
 
 describe("reabrirTestemunhoAction", () => {

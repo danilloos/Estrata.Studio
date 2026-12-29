@@ -139,7 +139,7 @@ test("Do código reservado ao furo fechado: etiqueta com concessionária e rodov
   await expect(page.getByText(/^Extraído em 15\/01\/2026 09:30/), "A extração devia voltar a ficar em branco.").toHaveCount(0);
   await expect(page.getByText(/^Fechado em 15\/01\/2026 10:00/), "O fechamento devia voltar a ficar em branco.").toHaveCount(0);
   await expect(page.getByRole("link", { name: "pista.jpg" }).first(), "A foto da pista devia continuar na lista.").toBeVisible();
-  const historico = page.getByRole("region", { name: "Reaberturas deste testemunho" });
+  const historico = page.getByRole("region", { name: "Histórico do testemunho" });
   await expect(historico).toContainText("Marcado como extraído por engano");
   await expect(historico).toContainText("15/01/2026 09:30");
   await expect(historico).toContainText("15/01/2026 10:00");

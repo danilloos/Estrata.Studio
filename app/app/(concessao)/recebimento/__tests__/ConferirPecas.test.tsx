@@ -9,9 +9,9 @@ import { ConferirPecas } from "../[id]/ConferirPecas";
 import type { RegistroPeca } from "@/lib/testemunho/recebimento";
 
 const registro = (extra: Partial<RegistroPeca> = {}): RegistroPeca => ({
-  id: "r1", situacao: "integra", porQr: true, observacao: null, fotoUrl: null, motivoCorrecao: null, por: null, em: "2026-01-21T12:00:00Z", visto: null, ...extra,
+  id: "r1", situacao: "integra", porQr: true, observacao: null, fotoUrl: null, motivoCorrecao: null, por: null, em: "2026-01-21T12:00:00Z", visto: null, decisao: null, ...extra,
 });
-const peca = (n: number, registros: RegistroPeca[] = []) => ({ sondagemId: `s${n}`, codigo: `CPA-000${n}`, caixa: "Caixa 1", local: "km 410+050", letras: ["A"], registros });
+const peca = (n: number, registros: RegistroPeca[] = []) => ({ sondagemId: `s${n}`, codigo: `CPA-000${n}`, caixa: "Caixa 1", local: "km 410+050", letras: ["A"], registros, naoEnsaiar: [] as { letra: string; motivo: string }[] });
 const abrir = (pecas = [peca(1), peca(2)]) => render(<ConferirPecas envioId="e1" pecas={pecas} />);
 const dialogo = () => within(screen.getByRole("dialog"));
 
@@ -37,6 +37,20 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   delete (window as unknown as { BarcodeDetector?: unknown }).BarcodeDetector;
+});
+
+describe("o que o laboratório precisa saber da peça", () => {
+  it("mostra a decisão do gestor e as camadas que não serão ensaiadas, com o motivo", () => {
+    abrir([
+      {
+        ...peca(1, [registro({ situacao: "quebrada", decisao: { tipo: "ensaiar", motivo: "Só a ponta quebrou", por: null, em: "2026-01-22T12:00:00Z" } })]),
+        naoEnsaiar: [{ letra: "B", motivo: "Camada fina demais" }],
+      },
+    ]);
+    expect(screen.getByText(/Decisão do gestor: Ensaiar assim mesmo/)).toBeInTheDocument();
+    expect(screen.getByText(/Só a ponta quebrou/)).toBeInTheDocument();
+    expect(screen.getByText(/Não ensaiar a camada B: Camada fina demais/)).toBeInTheDocument();
+  });
 });
 
 describe("conferência à mão", () => {

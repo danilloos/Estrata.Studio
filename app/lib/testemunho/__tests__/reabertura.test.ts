@@ -32,7 +32,7 @@ vi.mock("@/lib/supabase-server", () => ({
   }),
 }));
 
-import { listarReaberturas, projetoDoTestemunho, reabrirTestemunho } from "../reabertura";
+import { projetoDoTestemunho, reabrirTestemunho } from "../reabertura";
 
 beforeEach(() => {
   h.rpc.mockReset();
@@ -94,53 +94,5 @@ describe("projetoDoTestemunho", () => {
   it("sondagem de outro tipo não é testemunho: null", async () => {
     h.respostas.sondagem = { data: { projeto_id: "p1", tipo: "spt" }, error: null };
     expect(await projetoDoTestemunho("s1")).toBeNull();
-  });
-});
-
-describe("listarReaberturas", () => {
-  const LINHA = {
-    id: "r1",
-    reaberto_em: "2026-12-26T12:00:00+00:00",
-    motivo: "marcado por engano",
-    extraido_em_antigo: "2026-12-24T17:30:00+00:00",
-    tapado_em_antigo: "2026-12-24T19:00:00+00:00",
-    reaberto_por: "u1",
-  };
-
-  it("junta o nome de quem reabriu e devolve as mais novas primeiro", async () => {
-    h.respostas.testemunho_reabertura = { data: [LINHA], error: null };
-    h.respostas.app_user = { data: [{ id: "u1", nome: "Gestora Exemplo" }], error: null };
-    const r = await listarReaberturas("s1");
-    expect(r).toEqual({
-      ok: true,
-      linhas: [
-        {
-          id: "r1",
-          reabertoEm: LINHA.reaberto_em,
-          motivo: "marcado por engano",
-          extraidoEmAntigo: LINHA.extraido_em_antigo,
-          tapadoEmAntigo: LINHA.tapado_em_antigo,
-          reabertoPor: "Gestora Exemplo",
-        },
-      ],
-    });
-    expect(h.filtros).toContainEqual({ tabela: "testemunho_reabertura", op: "eq", col: "sondagem_id", val: "s1" });
-  });
-
-  it("quem reabriu sem nome legível aparece como 'Usuário removido', nunca em branco", async () => {
-    h.respostas.testemunho_reabertura = { data: [{ ...LINHA, reaberto_por: null }], error: null };
-    const r = await listarReaberturas("s1");
-    expect(r.ok && r.linhas[0].reabertoPor).toBe("Usuário removido");
-  });
-
-  it("leitura que falha é erro visível, nunca lista vazia", async () => {
-    h.respostas.testemunho_reabertura = { data: null, error: { message: "boom" } };
-    const r = await listarReaberturas("s1");
-    expect(r).toEqual({ ok: false, error: expect.stringMatching(/histórico de reaberturas/i) });
-  });
-
-  it("sem reaberturas: lista vazia e ok", async () => {
-    h.respostas.testemunho_reabertura = { data: [], error: null };
-    expect(await listarReaberturas("s1")).toEqual({ ok: true, linhas: [] });
   });
 });

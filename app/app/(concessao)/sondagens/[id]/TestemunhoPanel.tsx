@@ -18,7 +18,6 @@ import {
 } from "@/lib/domain/testemunho/extracao";
 import { ANEXO_MAX_BYTES, ANEXO_MAX_ROTULO, type SondagemAnexoRow, type TipoFotoTestemunho } from "@/lib/sondagem/schema";
 import type { DadoTestemunho } from "@/lib/testemunho/dados";
-import type { LeituraReaberturas } from "@/lib/testemunho/reabertura";
 import { anexarFotoTestemunhoAction } from "@/app/(operacao)/sondagens/anexo_actions";
 import {
   marcarExtraidoAction,
@@ -42,52 +41,11 @@ export interface TestemunhoPanelProps {
   erroLeitura?: string;
   /** Quem pode reabrir (gestor ou administrador da concessão), decidido no servidor por `podeReabrirTestemunho`. */
   podeReabrir?: boolean;
-  /** Histórico de reaberturas; leitura que falhou vira alerta, nunca lista vazia. */
-  reaberturas?: LeituraReaberturas;
 }
 
 const DESCRICAO_REABERTURA =
   "A data e hora da extração e o fechamento do furo (data, material e quem registrou) voltam a ficar em branco. As fotos, o código e as letras das camadas continuam como estão. " +
   "Se o testemunho já estiver em um envio ao laboratório, a reabertura é recusada: retire do envio primeiro. A reabertura fica registrada com o seu motivo.";
-
-function Reaberturas({ uid, leitura }: { uid: string; leitura: LeituraReaberturas }) {
-  if (!leitura.ok) {
-    return (
-      <p role="alert" className="rounded-input bg-status-block-bg px-3 py-2 text-app-body text-status-block-text">
-        {leitura.error}
-      </p>
-    );
-  }
-  if (leitura.linhas.length === 0) return null;
-  return (
-    <section aria-labelledby={`${uid}-reaberturas`} className="space-y-2">
-      <h3 id={`${uid}-reaberturas`} className="text-app-card font-medium text-forest-ink">
-        Reaberturas deste testemunho
-      </h3>
-      <ul className="space-y-2">
-        {leitura.linhas.map((r) => (
-          <li key={r.id} className="rounded-input border border-data px-3 py-2 text-app-body">
-            <p className="text-forest-ink">
-              <span className="font-mono tnum">{dataHora(r.reabertoEm)}</span> por {r.reabertoPor}
-            </p>
-            <p className="text-forest-ink">{r.motivo}</p>
-            <p className="text-app-label text-lichen">
-              Estava extraído em <span className="font-mono tnum">{dataHora(r.extraidoEmAntigo)}</span>
-              {r.tapadoEmAntigo ? (
-                <>
-                  {" "}e fechado em <span className="font-mono tnum">{dataHora(r.tapadoEmAntigo)}</span>
-                </>
-              ) : (
-                <> e sem fechamento</>
-              )}
-              .
-            </p>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
 
 const ACEITOS = ".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp";
 const campo = `${inputCls(false)} min-h-[44px]`;
@@ -170,7 +128,7 @@ function EnvioFoto({ sondagemId, tipo, rotulo, botaoRotulo, fotos, podeEscrever,
   );
 }
 
-export function TestemunhoPanel({ sondagemId, dado, anexos, erroLeitura, podeReabrir = false, reaberturas }: TestemunhoPanelProps) {
+export function TestemunhoPanel({ sondagemId, dado, anexos, erroLeitura, podeReabrir = false }: TestemunhoPanelProps) {
   const podeEscrever = usePodeEscrever();
   const router = useRouter();
   const uid = useId();
@@ -360,8 +318,6 @@ export function TestemunhoPanel({ sondagemId, dado, anexos, erroLeitura, podeRea
           </button>
         )}
       </div>
-
-      {reaberturas && <Reaberturas uid={uid} leitura={reaberturas} />}
     </section>
   );
 }

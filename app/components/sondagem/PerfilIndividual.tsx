@@ -2,6 +2,7 @@
 
 import { useId, type Ref } from "react";
 import { formatDate } from "@/lib/domain/format";
+import { FUNCAO_PAVIMENTO_ROTULO } from "@/lib/domain/sondagem/janela_pavimento";
 import { formatKm } from "@/lib/trecho/format";
 import { COTA_ORIGEM_ROTULO, CRITERIO_ROTULO, TIPO_ROTULO, type CriterioParalisacao } from "@/lib/sondagem/status";
 import type { SondagemDetalhe, SondagemUnidadeRow } from "@/lib/sondagem/schema";
@@ -74,13 +75,6 @@ const ORIGEM_ROTULO: Record<string, string> = {
   rocha_alterada: "Rocha alterada",
   rocha_sa: "Rocha sã",
   pavimento: "Pavimento",
-};
-const FUNCAO_ROTULO: Record<string, string> = {
-  revestimento: "Revestimento",
-  base: "Base",
-  sub_base: "Sub-base",
-  reforco: "Reforço",
-  subleito: "Subleito",
 };
 const NA_ROTULO: Record<string, string> = { inicial: "inicial", "24h": "24 h", outro: "outro" };
 
@@ -385,7 +379,7 @@ export function PerfilIndividual({
           const origem = ORIGEM_ROTULO[s(c.origem) ?? ""];
           const maxLinhas = Math.max(1, Math.floor((h - 4) / H_LINHA));
           const linhas = cDesc ? quebrar(descricao, Math.floor((cDesc.w - 12) / 5.9), origem && maxLinhas > 1 ? maxLinhas - 1 : maxLinhas) : [];
-          const funcao = FUNCAO_ROTULO[s(c.funcao_pavimento) ?? ""];
+          const funcao = FUNCAO_PAVIMENTO_ROTULO[s(c.funcao_pavimento) ?? ""];
           const material = s(c.material_pavimento);
           return (
             <g key={id}>

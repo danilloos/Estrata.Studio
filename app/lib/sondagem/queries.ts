@@ -598,10 +598,11 @@ export async function updateSondagem(
 async function exigirEscrita(
   sondagemId: string
 ): Promise<
-  { ok: true; tenant_id: string; projeto_id: string; prof_final_m: number; conferida: boolean } | { ok: false; error: string }
+  | { ok: true; tenant_id: string; projeto_id: string; prof_final_m: number; conferida: boolean; usuario_id: string }
+  | { ok: false; error: string }
 > {
   const supabase = await createServerClient();
-  await requireUser();
+  const user = await requireUser();
   const { data: pai } = await supabase
     .from("sondagem")
     .select("tenant_id, projeto_id, prof_final_m, status")
@@ -617,6 +618,7 @@ async function exigirEscrita(
   if (error || !tocada) return { ok: false, error: SEM_PERMISSAO };
   return { ok: true, tenant_id: pai.tenant_id, projeto_id: pai.projeto_id, prof_final_m: Number(pai.prof_final_m),
     conferida: pai.status === "conferida",
+    usuario_id: user.id,
   };
 }
 
@@ -660,7 +662,7 @@ type CamadaAtual = {
 
 /** O que a gravação das camadas faz: atualizar no lugar, inserir as novas, apagar as que saíram do formulário. */
 type PlanoCamadas = {
-  atualizar: { id: string; registro: Record<string, unknown>; antes: { de: number; ate: number } }[];
+  atualizar: { id: string; registro: Record<string, unknown>; antes: { de: number; ate: number }; sufixo: string | null; emRemessa: boolean }[];
   inserir: Record<string, unknown>[];
   remover: string[];
   /** Id de cada linha do formulário, na ordem dele. */
@@ -724,7 +726,15 @@ async function reconciliarCamadas(
     plano.ids.push(a.id);
     const gravada = completas.get(a.id) ?? {};
     const mudou = COLUNAS_FILHA.sondagem_camada.some((c) => comoGravado(c, gravada[c]) !== comoGravado(c, r[c]));
-    if (mudou) plano.atualizar.push({ id: a.id, registro: r, antes: { de: Number(a.prof_de_m), ate: Number(a.prof_ate_m) } });
+    if (mudou) {
+      plano.atualizar.push({
+        id: a.id,
+        registro: r,
+        antes: { de: Number(a.prof_de_m), ate: Number(a.prof_ate_m) },
+        sufixo: a.sufixo ?? null,
+        emRemessa: Number(a.remessas) > 0,
+      });
+    }
   }
   return plano;
 }
@@ -737,7 +747,7 @@ async function reconciliarCamadas(
  */
 async function substituirFilhas(
   tabela: TabelaFilha,
-  pai: { tenant_id: string; projeto_id: string; conferida: boolean },
+  pai: { tenant_id: string; projeto_id: string; conferida: boolean; usuario_id: string },
   sondagemId: string,
   linhas: Record<string, unknown>[],
   duplicado?: string
@@ -789,6 +799,26 @@ async function substituirFilhas(
             ? tx(registroDe.get(id) as never, ...COLUNAS_FILHA.sondagem_camada)
             : tx({ prof_de_m: de, prof_ate_m: ate } as never, "prof_de_m", "prof_ate_m");
           await tx`update public.sondagem_camada set ${valores} where id = ${id} and sondagem_id = ${sondagemId} and projeto_id = ${pai.projeto_id}`;
+        }
+        // Peça já enviada ao laboratório: a correção de profundidade mantém a letra e fica no histórico do testemunho (0246).
+        const correcoes = plano.atualizar
+          .filter((a) => a.emRemessa && a.sufixo)
+          .map((a) => ({
+            tenant_id: pai.tenant_id,
+            projeto_id: pai.projeto_id,
+            sondagem_id: sondagemId,
+            tipo: "profundidade",
+            camada_id: a.id,
+            sufixo: a.sufixo,
+            de_antes: a.antes.de,
+            ate_antes: a.antes.ate,
+            de_depois: c2(a.registro.prof_de_m),
+            ate_depois: c2(a.registro.prof_ate_m),
+            por: pai.usuario_id,
+          }))
+          .filter((e) => e.de_antes !== e.de_depois || e.ate_antes !== e.ate_depois);
+        if (correcoes.length) {
+          await tx`insert into public.testemunho_evento ${tx(correcoes as never, ...Object.keys(correcoes[0]))}`;
         }
         if (plano.inserir.length) {
           await tx`insert into public.sondagem_camada ${tx(plano.inserir as never, ...colunas, "id")}`;

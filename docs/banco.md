@@ -340,6 +340,18 @@ Exige aplicar no banco antes do aplicativo novo. "Peça" é o testemunho inteiro
 
 Casos C1532 a C1537 na suíte de acesso.
 
+## Laudo do testemunho e decisão sobre peça danificada (`0246`)
+
+Exige aplicar no banco antes do aplicativo novo. Tudo fica numa tabela só, `testemunho_evento`: uma linha por decisão, marca ou correção, que não se altera nem se apaga.
+
+- **Decidir sobre a peça.** `testemunho_decidir(recebimento, decisão, motivo)`, com `ensaiar` ou `nova_extracao` e motivo de 1 a 500 caracteres. Só o gestor ou o administrador (`pode_cancelar_remessa`). Vale para o registro atual do laboratório: se o laboratório corrige a conferência, a peça volta a pedir decisão. Decidir também dá ciência do aviso.
+- **Camada que não será ensaiada.** `testemunho_camada_ensaiar(camada, ensaiar, motivo)`: quem escreve na concessão marca, com motivo, e desfaz. Camada com ensaio concluído não se marca. Vale a última linha de cada camada.
+- **Profundidade.** Corrigir a profundidade de uma camada que já está em envio grava o valor de antes e o de depois; quem grava é o aplicativo, na mesma transação da correção. A letra não muda.
+- **Laudo.** `GET /api/sondagens/<id>/laudo` gera o PDF na hora, com o que está gravado; não há versão nem cópia guardada. Só sai com a peça recebida, a decisão tomada (se chegou danificada) e, em cada camada, um ensaio com resultado ou a marca de não ensaiar. Ensaio em curso ou a repetir não conta. Se falta algo, a resposta é 409 com a lista. Quem baixa: quem vê relatórios na concessão.
+- **Quem lê.** Os membros da concessão; o laboratório, só os testemunhos dos envios dele.
+
+Casos C1538 a C1541 na suíte de acesso.
+
 ## Papel Laboratório (`0226`)
 
 Novo valor `laboratorio` em `public.user_role`, dado por vínculo de concessão como os outros papéis (tela de usuários e convite oferecem a opção sozinhos, pela lista `USER_ROLES`). Só o banco, a matriz de permissões, o menu e as funções de `app/lib/auth.ts`; **nenhuma tela de remessa ou de recebimento**. Exige aplicar no banco. Esta fatia é de banco e permissão; as telas do laboratório (remessa, recebimento, ficha) vêm depois.
@@ -509,7 +521,7 @@ O administrador do cliente lê essas linhas; o Master as lê dentro do cliente, 
 
 ## Suíte de acesso (RLS)
 
-`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1303 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
+`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1349 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
 
 Em Windows e macOS (Docker Desktop):
 

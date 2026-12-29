@@ -14,15 +14,15 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/auth", () => ({ requireUser: vi.fn().mockResolvedValue({ id: "u1" }), podeCancelarRemessa: h.pode, podeReceberRemessa: h.recebe, ehSoLaboratorio: h.soLab }));
 vi.mock("@/lib/testemunho/envio", () => ({ lerEnvio: h.ler }));
 vi.mock("@/app/(operacao)/sondagens/testemunho/envios/actions", () => ({ retirarDoEnvioAction: vi.fn(), cancelarEnvioAction: vi.fn() }));
-vi.mock("@/app/(operacao)/recebimento/actions", () => ({ darCienciaAction: h.ciencia }));
+vi.mock("@/app/(operacao)/recebimento/actions", () => ({ darCienciaAction: h.ciencia, decidirPecaAction: vi.fn() }));
 
 import EnvioTestemunhoPage from "../[id]/page";
 
 const ID = "00000000-0000-4000-8000-0000000000f1";
 const abrir = async (id: string = ID) => render(await EnvioTestemunhoPage({ params: Promise.resolve({ id }) }));
-const t = (n: number, situacao?: string, visto: object | null = null) => ({
+const t = (n: number, situacao?: string, visto: object | null = null, decisao: object | null = null) => ({
   sondagemId: `s${n}`, codigo: `CPA-000${n}`, local: "BR-999/BA, km 410+050", letras: ["A"], caixa: "Caixa 1",
-  registros: situacao ? [{ id: `r${n}`, situacao, porQr: situacao === "nao_chegou" ? null : true, observacao: null, fotoUrl: null, motivoCorrecao: null, por: "Lia", em: "2026-01-21T12:00:00Z", visto }] : [],
+  registros: situacao ? [{ id: `r${n}`, situacao, porQr: situacao === "nao_chegou" ? null : true, observacao: null, fotoUrl: null, motivoCorrecao: null, por: "Lia", em: "2026-01-21T12:00:00Z", visto, decisao }] : [],
 });
 const envio = (extra = {}) => ({
   ok: true,
@@ -110,8 +110,27 @@ describe("página de um envio", () => {
     expect(screen.getAllByRole("button", { name: /^Retirar/ })).toHaveLength(2);
   });
 
-  it("gestor dá ciência da peça danificada ou ausente; a íntegra e a já vista não pedem", async () => {
-    h.ler.mockResolvedValue(envio({ testemunhos: [t(1, "integra"), t(2, "quebrada"), t(3, "nao_chegou", { por: "Ana", em: "2026-01-22T12:00:00Z" })] }));
+  it("peça danificada pede a decisão do gestor, mesmo com ciência dada; decidida, mostra a decisão e deixa mudar", async () => {
+    const visto = { por: "Ana", em: "2026-01-22T12:00:00Z" };
+    const decisao = { tipo: "nova_extracao", motivo: "Base perdida", por: "Ana", em: "2026-01-22T12:00:00Z" };
+    h.ler.mockResolvedValue(envio({ testemunhos: [t(1, "quebrada"), t(2, "trincada", visto), t(3, "desagregada", visto, decisao)] }));
+    const { unmount } = await abrir();
+    expect(screen.getByRole("button", { name: "Decidir sobre CPA-0001" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Decidir sobre CPA-0002" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Mudar decisão sobre CPA-0003" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Dar ciência/ })).toBeNull();
+    expect(screen.getAllByText(/^Ciência de/)).toHaveLength(1);
+    expect(screen.getByText(/Decisão do gestor: Pedir nova extração/)).toBeInTheDocument();
+    expect(screen.getByText(/Base perdida/)).toBeInTheDocument();
+    unmount();
+    h.pode.mockResolvedValue(false);
+    await abrir();
+    expect(screen.queryByRole("button", { name: /decis|Decidir/i })).toBeNull();
+    expect(screen.getByText(/Decisão do gestor: Pedir nova extração/)).toBeInTheDocument();
+  });
+
+  it("gestor dá ciência da peça que não chegou; a íntegra e a já vista não pedem", async () => {
+    h.ler.mockResolvedValue(envio({ testemunhos: [t(1, "integra"), t(2, "nao_chegou"), t(3, "nao_chegou", { por: "Ana", em: "2026-01-22T12:00:00Z" })] }));
     await abrir();
     expect(screen.getAllByRole("button", { name: /^Dar ciência/ })).toHaveLength(1);
     expect(screen.getByText(/Ciência de Ana/)).toBeInTheDocument();
@@ -120,7 +139,7 @@ describe("página de um envio", () => {
   });
 
   it("recusa da ciência aparece; quem não é gestor não vê o botão", async () => {
-    h.ler.mockResolvedValue(envio({ testemunhos: [t(1, "quebrada"), t(2)] }));
+    h.ler.mockResolvedValue(envio({ testemunhos: [t(1, "nao_chegou"), t(2)] }));
     h.ciencia.mockResolvedValue({ ok: false, error: "Tente de novo." });
     const { unmount } = await abrir();
     fireEvent.click(screen.getByRole("button", { name: "Dar ciência de CPA-0001" }));

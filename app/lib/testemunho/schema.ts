@@ -3,6 +3,7 @@ import { MAX_RESERVA_POR_VEZ, MOTIVO_ANULACAO_MAX } from "@/lib/domain/testemunh
 import { MOTIVO_REABERTURA_MAX } from "@/lib/domain/testemunho/extracao";
 import { hojeLocal, isIsoDate } from "@/lib/domain/format";
 import { MAX_CAIXAS, MAX_TESTEMUNHOS, MOTIVO_ENVIO_MAX, OBSERVACAO_MAX, TRANSPORTADO_POR_MAX } from "@/lib/domain/testemunho/envio";
+import { DECISOES_PECA, MOTIVO_EVENTO_MAX } from "@/lib/domain/testemunho/laudo";
 import { SITUACOES_PECA } from "@/lib/domain/testemunho/recebimento";
 
 const MSG_MOTIVO_REABERTURA = "Informe o motivo da reabertura.";
@@ -83,3 +84,21 @@ export const RECEBIMENTO_SCHEMA = z.object({
 export type RecebimentoValores = z.infer<typeof RECEBIMENTO_SCHEMA>;
 
 export const CIENCIA_SCHEMA = z.object({ envioId: z.string().guid("Envio não identificado."), recebimentoId: z.string().guid("Registro não identificado.") });
+
+const MSG_MOTIVO_EVENTO = `O motivo pode ter até ${MOTIVO_EVENTO_MAX} caracteres.`;
+
+/** Decisão do gestor sobre a peça danificada (0246). */
+export const DECISAO_SCHEMA = CIENCIA_SCHEMA.extend({
+  decisao: z.enum(DECISOES_PECA, "Escolha ensaiar assim mesmo ou pedir nova extração."),
+  motivo: z.string().trim().min(1, "Escreva o motivo da decisão.").max(MOTIVO_EVENTO_MAX, MSG_MOTIVO_EVENTO),
+});
+
+/** Marca de não ensaiar (com motivo) ou volta a ensaiar (motivo opcional) de uma camada (0246). */
+export const CAMADA_ENSAIAR_SCHEMA = z
+  .object({
+    sondagemId: z.string().guid("Testemunho não identificado."),
+    camadaId: z.string().guid("Camada não identificada."),
+    ensaiar: z.boolean(),
+    motivo: z.string().trim().max(MOTIVO_EVENTO_MAX, MSG_MOTIVO_EVENTO),
+  })
+  .refine((v) => v.ensaiar || v.motivo !== "", { message: "Escreva o motivo de não ensaiar.", path: ["motivo"] });

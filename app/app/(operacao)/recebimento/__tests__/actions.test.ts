@@ -7,6 +7,7 @@ const h = vi.hoisted(() => ({
   projetoDoEnvio: vi.fn(),
   registrar: vi.fn(),
   ciencia: vi.fn(),
+  decidir: vi.fn(),
   revalidate: vi.fn(),
 }));
 vi.mock("@/lib/auth", () => ({
@@ -17,9 +18,10 @@ vi.mock("@/lib/auth", () => ({
 }));
 vi.mock("@/lib/testemunho/envio", () => ({ projetoDoEnvio: h.projetoDoEnvio }));
 vi.mock("@/lib/testemunho/recebimento", () => ({ registrarRecebimento: h.registrar, darCiencia: h.ciencia }));
+vi.mock("@/lib/testemunho/eventos", () => ({ decidirPeca: h.decidir }));
 vi.mock("next/cache", () => ({ revalidatePath: h.revalidate }));
 
-import { darCienciaAction, registrarRecebimentoAction } from "../actions";
+import { darCienciaAction, decidirPecaAction, registrarRecebimentoAction } from "../actions";
 
 const ENVIO = "00000000-0000-4000-8000-0000000000e1";
 const PECA = "00000000-0000-4000-8000-000000000051";
@@ -37,6 +39,25 @@ beforeEach(() => {
   h.projetoDoEnvio.mockResolvedValue("p1");
   h.registrar.mockResolvedValue({ ok: true });
   h.ciencia.mockResolvedValue({ ok: true });
+  h.decidir.mockResolvedValue({ ok: true });
+});
+
+describe("decidirPecaAction", () => {
+  it("só gestor ou administrador da concessão do envio, com decisão da lista e motivo", async () => {
+    expect(await decidirPecaAction(ENVIO, PECA, "ensaiar", "  dá para ensaiar ")).toEqual({ ok: true });
+    expect(h.podeCancelar).toHaveBeenCalledWith("p1");
+    expect(h.decidir).toHaveBeenCalledWith(PECA, "ensaiar", "dá para ensaiar");
+    expect(h.revalidate).toHaveBeenCalledWith("/sondagens", "layout");
+    h.decidir.mockClear();
+    expect((await decidirPecaAction(ENVIO, PECA, "jogar_fora", "m")).ok).toBe(false);
+    expect((await decidirPecaAction(ENVIO, PECA, "ensaiar", "  ")).ok).toBe(false);
+    expect((await decidirPecaAction(ENVIO, PECA, "ensaiar", "x".repeat(501))).ok).toBe(false);
+    h.podeCancelar.mockResolvedValue(false);
+    expect((await decidirPecaAction(ENVIO, PECA, "ensaiar", "m")).ok).toBe(false);
+    h.projetoDoEnvio.mockResolvedValue(null);
+    expect((await decidirPecaAction(ENVIO, PECA, "ensaiar", "m")).ok).toBe(false);
+    expect(h.decidir).not.toHaveBeenCalled();
+  });
 });
 
 describe("registrarRecebimentoAction", () => {
