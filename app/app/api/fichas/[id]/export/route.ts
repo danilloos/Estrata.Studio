@@ -31,6 +31,7 @@ import { fichaPrecisaDeMarca, montarMarcaNaoValidado } from "@/lib/ficha/emissao
 import type { FichaStatus } from "@/lib/ficha/status";
 import { brutoDeProjeto, resolverFe02Ref, valoresDeProjeto } from "@/lib/ficha/valores_projeto";
 import { calcularFicha } from "@/lib/ficha/calculo";
+import { origemGmmParaLaudo } from "@/lib/ficha/gmm_leitura";
 import type { FichaDetalheRow } from "@/lib/ficha/schema";
 import { getSpec } from "@/lib/domain/ficha_catalogo/_helpers";
 import { EXPORTERS } from "@/lib/export/excel";
@@ -226,6 +227,7 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
     // FE04: o laudo mostra o código da FE02 de referência, nunca o UUID (DECISÃO-58).
     // Mesmas regras de validade da grade: FE02 inválida não imprime referência.
     const fe02Ref = await resolverFe02Ref(ficha.fe_code, ficha.atributos?.fe02_ref_id, obraId);
+    const origemGmm = await origemGmmParaLaudo(ficha, obraId);
     const argsPdf = [
       spec,
       ficha,
@@ -238,7 +240,7 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
     let buf: Buffer;
     if (fichaPrecisaDeMarca(ficha.status)) {
       const nome = await nomeDoUsuario(user.id);
-      buf = await renderPdf(...argsPdf, montarMarcaNaoValidado(ficha.status as FichaStatus, nome, new Date()), corAcento);
+      buf = await renderPdf(...argsPdf, montarMarcaNaoValidado(ficha.status as FichaStatus, nome, new Date()), corAcento, origemGmm);
       // Gerar, registrar, entregar: se o registro falha, o arquivo não sai.
       let registrado = false;
       try {
@@ -253,7 +255,7 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
         );
       }
     } else {
-      buf = await renderPdf(...argsPdf, undefined, corAcento);
+      buf = await renderPdf(...argsPdf, undefined, corAcento, origemGmm);
     }
     return new Response(new Uint8Array(buf), {
       status: 200,

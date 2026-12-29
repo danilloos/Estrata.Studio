@@ -1,5 +1,6 @@
 import { FICHA_CATALOG } from "@/lib/domain/ficha_catalogo";
 import { getSpec } from "@/lib/domain/ficha_catalogo/_helpers";
+import { GMM_MANUAL } from "./gmm_ref";
 import type { FichaDetalheRow, FichaInsertPayload } from "./schema";
 import type { FichaStatus } from "./status";
 
@@ -32,7 +33,7 @@ export function fraseEncerrarComRepeticao(r: RepeticaoNc): string {
 }
 
 /** Preenchidos por quem refaz o ensaio: quem executou, qual amostra e qual equipamento. */
-const DE_QUEM_REFAZ = ["executor", "amostra_identificacao", "equipamento_id"];
+const DE_QUEM_REFAZ = ["executor", "amostra_identificacao", "equipamento_id", "gmm_ref_motivo", "gmm_ref_origem_id"];
 /** Números que vêm do projeto. Os outros são medida ou calibração e ficam em branco. */
 const NUMERO_DE_PROJETO = /projeto|_ref$|^abatimento_(min|max)_/;
 
@@ -47,6 +48,8 @@ export function atributosParaRepetir(
   return Object.fromEntries(
     campos
       .filter((c) => atributos[c.name] !== undefined && !DE_QUEM_REFAZ.includes(c.name))
+      // Densidade máxima digitada à mão é medida: a repetição volta a procurar o ensaio.
+      .filter((c) => !(c.name === "gmm_ref_id" && atributos[c.name] === GMM_MANUAL))
       .filter((c) => c.tipo === "text" || c.tipo === "select" || (c.tipo === "number" && NUMERO_DE_PROJETO.test(c.name)))
       .map((c) => [c.name, atributos[c.name]])
   );

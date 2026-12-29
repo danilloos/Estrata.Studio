@@ -1,5 +1,6 @@
 import { autorizar, ehSoLaboratorio, listAccessibleObras, podeAdministrar, podeEscrever, SO_CONSULTA } from "@/lib/auth";
 import { listEquipamentosLaboratorio, listObrasLaboratorio } from "@/lib/ficha/laboratorio";
+import { listTracosParaFicha, type TracoOpcao } from "@/lib/ficha/traco";
 import { NovaFichaLaboratorio } from "./NovaFichaLaboratorio";
 import { createServerClient } from "@/lib/supabase-server";
 import { logger } from "@/lib/logger";
@@ -45,7 +46,10 @@ export default async function NovaFichaPage(
   if (await ehSoLaboratorio()) {
     const [obras, equipamentos] = await Promise.all([listObrasLaboratorio(), listEquipamentosLaboratorio()]);
     // DECISÃO-374: só os ensaios habilitados para a obra escolhida (mesma regra que a ação aplica ao criar).
-    const feHabilitadasPorObra = await listFeCodesHabilitadasPorObra(obras.map((o) => o.id));
+    const [feHabilitadasPorObra, tracos] = await Promise.all([
+      listFeCodesHabilitadasPorObra(obras.map((o) => o.id)),
+      Promise.all(obras.map(async (o) => [o.id, await listTracosParaFicha(o.id)] as const)),
+    ]);
     return (
       <div className="max-w-[560px] mx-auto px-4 py-5 lg:py-6 space-y-4">
         <header>
@@ -59,6 +63,7 @@ export default async function NovaFichaPage(
           feCodes={listFeCodes().map((code) => ({ code, label: FICHA_CATALOG[code]?.titulo ?? code }))}
           equipamentos={equipamentos.filter((e) => e.ativo)}
           feHabilitadasPorObra={feHabilitadasPorObra}
+          tracosPorObra={Object.fromEntries(tracos)}
         />
       </div>
     );
@@ -105,9 +110,10 @@ export default async function NovaFichaPage(
   // Trechos e etapas da obra selecionada (funil Control S2 — cadastro 0046).
   let trechos: TrechoOption[] = [];
   let etapas: EtapaOption[] = [];
+  let tracos: TracoOpcao[] = [];
   if (obraParam) {
     const supabase = await createServerClient();
-    const [{ data: trechoData, error: trechoErr }, { data: etapaData, error: etapaErr }] =
+    const [{ data: trechoData, error: trechoErr }, { data: etapaData, error: etapaErr }, tracosDaObra] =
       await Promise.all([
         supabase
           .from("trecho")
@@ -121,7 +127,9 @@ export default async function NovaFichaPage(
           .eq("obra_id", obraParam)
           .eq("ativo", true)
           .order("ordem", { ascending: true }),
+        listTracosParaFicha(obraParam),
       ]);
+    tracos = tracosDaObra;
 
     if (trechoErr) {
       logger.warn({ err: trechoErr }, "[ficha-nova.page.trechos]");
@@ -201,6 +209,7 @@ export default async function NovaFichaPage(
         obras={obras}
         trechos={trechos}
         etapas={etapas}
+        tracos={tracos}
         feCodes={feCodes}
         obraSelecionada={obraParam ?? ""}
         podeConfigurarEtapas={podeConfigurarEtapas}

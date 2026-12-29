@@ -147,6 +147,11 @@ vi.mock("@/lib/ficha/calculo", () => ({
   calcularParaGravar: (...a: unknown[]) => calcularParaGravarMock(...a),
 }));
 
+const recalcularGmmMock = vi.fn(async (..._a: unknown[]) => ({ recalculadas: 0, falhas: 0 }));
+vi.mock("@/lib/ficha/recalculo_gmm", () => ({ recalcularFichasDaGmm: (...a: unknown[]) => recalcularGmmMock(...a) }));
+const conferirTracoMock = vi.fn(async (..._a: unknown[]): Promise<{ erro?: string }> => ({}));
+vi.mock("@/lib/ficha/traco", () => ({ conferirTraco: (...a: unknown[]) => conferirTracoMock(...a) }));
+
 const criarNcMock = vi.fn(async (..._a: unknown[]): Promise<{ ok: boolean; error?: string }> => ({ ok: true }));
 vi.mock("@/lib/tarefa/nc/queries", () => ({ criarNcAutomatica: (...a: unknown[]) => criarNcMock(...a) }));
 
@@ -1053,6 +1058,95 @@ describe("updateFichaStatus: não conforme e devolução", () => {
 // ============================================================================
 // updateFichaBody
 // ============================================================================
+
+describe("densidade máxima nas gravações (DECISÃO-474)", () => {
+  const montar = (ficha: Record<string, unknown>) => {
+    const gravados: Record<string, unknown>[] = [];
+    supabaseMock = buildSupabase(
+      {
+        app_user: { data: { tenant_id: TENANT_ID }, error: null },
+        ficha_en_saio: { data: { id: FICHA_ID, unique_id: "u", estaca_km: "1+000", contrato: "C1", ...ficha }, error: null },
+      },
+      { is_tenant_admin: true }
+    );
+    const orig = supabaseMock.from;
+    supabaseMock.from = ((t: string) => {
+      const r = orig(t);
+      const [ins, up] = [r.insert, r.update];
+      r.insert = ((v: Record<string, unknown>) => (gravados.push(v), ins())) as typeof r.insert;
+      r.update = ((v: Record<string, unknown>) => (gravados.push(v), up())) as typeof r.update;
+      return r;
+    }) as typeof supabaseMock.from;
+    return gravados;
+  };
+  const comGmm = { resultado_calc: {}, inconsistencias: [], limites_aplicados: {}, atributos: { gmm_ref_origem_id: "e1" }, resultado_bruto: { rice_gmm: 2.5 } };
+  beforeEach(() => {
+    calcularParaGravarMock.mockClear();
+    recalcularGmmMock.mockClear();
+  });
+
+  it("ficha nova com traço nasce com o valor do ensaio", async () => {
+    const g = montar({});
+    calcularParaGravarMock.mockResolvedValueOnce(comGmm as never);
+    await createFicha(OBRA_ID, { ...validInsertPayload, projeto_dosagem_id: "t1" });
+    expect(g[0]).toMatchObject({ projeto_dosagem_id: "t1", resultado_bruto: { rice_gmm: 2.5 }, atributos: { gmm_ref_origem_id: "e1" } });
+  });
+  it("traço de outra concessão: não cria", async () => {
+    const g = montar({});
+    conferirTracoMock.mockResolvedValueOnce({ erro: "fora" });
+    expect((await createFicha(OBRA_ID, { ...validInsertPayload, projeto_dosagem_id: "t1" })).error).toBe("fora");
+    expect(g).toHaveLength(0);
+  });
+  it("mudar status grava o valor que passou; encerrada que segue encerrada mantém o gravado", async () => {
+    const g = montar({ status: "em_coleta", fe_code: "FE99" });
+    calcularParaGravarMock.mockResolvedValueOnce(comGmm as never);
+    await updateFichaStatus(FICHA_ID, OBRA_ID, "em_ensaio");
+    expect(g[0]).toMatchObject({ status: "em_ensaio", resultado_bruto: { rice_gmm: 2.5 } });
+    expect(calcularParaGravarMock).toHaveBeenLastCalledWith(expect.objectContaining({ manterGmm: false }));
+    montar({ status: "validado", fe_code: "FE99" });
+    await updateFichaStatus(FICHA_ID, OBRA_ID, "repetido", { justificativa: "Motivo com mais de vinte caracteres." });
+    expect(calcularParaGravarMock).toHaveBeenLastCalledWith(expect.objectContaining({ manterGmm: true }));
+  });
+  it("mudar status regrava os dados só na versão lida; sem dado a regravar, não confere a versão", async () => {
+    const filtros: unknown[][] = [];
+    const espiar = () => {
+      const orig = supabaseMock.from;
+      supabaseMock.from = ((t: string) => {
+        const r = orig(t);
+        const up = r.update;
+        r.update = (() => {
+          const elo = up() as unknown as Record<string, unknown>;
+          const eq = elo.eq as (...a: unknown[]) => unknown;
+          elo.eq = (...a: unknown[]) => (filtros.push(a), eq(...a), elo);
+          return elo;
+        }) as unknown as typeof r.update;
+        return r;
+      }) as typeof supabaseMock.from;
+    };
+    montar({ status: "em_coleta", fe_code: "FE99", versao: 7 });
+    espiar();
+    calcularParaGravarMock.mockResolvedValueOnce(comGmm as never);
+    await updateFichaStatus(FICHA_ID, OBRA_ID, "em_ensaio");
+    expect(filtros).toContainEqual(["versao", 7]);
+    filtros.length = 0;
+    montar({ status: "em_coleta", fe_code: "FE99", versao: 7 });
+    espiar();
+    await updateFichaStatus(FICHA_ID, OBRA_ID, "em_ensaio");
+    expect(filtros).toContainEqual(["status", "em_coleta"]);
+    expect(filtros.map((f) => f[0])).not.toContain("versao");
+  });
+  it("ensaio de densidade máxima que deixa de valer avisa as fichas abertas; outra ficha não", async () => {
+    montar({ status: "validado", fe_code: "FE34", projeto_dosagem_id: "t1" });
+    await updateFichaStatus(FICHA_ID, OBRA_ID, "repetido", { justificativa: "Motivo com mais de vinte caracteres." });
+    expect(recalcularGmmMock).toHaveBeenCalledWith({ id: FICHA_ID, tracoId: "t1" }, OBRA_ID);
+    recalcularGmmMock.mockClear();
+    montar({ status: "em_coleta", fe_code: "FE34" });
+    await updateFichaStatus(FICHA_ID, OBRA_ID, "em_ensaio");
+    montar({ status: "validado", fe_code: "FE22" });
+    await updateFichaStatus(FICHA_ID, OBRA_ID, "repetido", { justificativa: "Motivo com mais de vinte caracteres." });
+    expect(recalcularGmmMock).not.toHaveBeenCalled();
+  });
+});
 
 describe("updateFichaLote (T-227 S4.8)", () => {
   const LOTE_ID = "22222222-2222-2222-2222-222222222222";

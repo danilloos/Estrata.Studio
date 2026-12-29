@@ -29185,6 +29185,8 @@ select 'C1332_laboratorio_varredura_so_enxerga_o_que_e_dele',
                                                  'ficha_equipamento', 'ficha_decisao', 'vw_laboratorio_obra', 'vw_laboratorio_equipamento', 'vw_laboratorio_lote',
                                                  -- 0227 (revisão): leitura mínima do que o cálculo da ficha usa (limites, ensaios habilitados, traço, curva)
                                                  'vw_laboratorio_limite_aceite', 'vw_laboratorio_fe_habilitada', 'vw_laboratorio_projeto_dosagem', 'vw_laboratorio_projeto_dosagem_curva',
+                                                 -- 0247: nome, faixa e teor de projeto das misturas da concessão dele
+                                                 'vw_laboratorio_traco_obra',
                                                  'app_user', 'projeto_membership', 'tenant', 'tenant_politica_privacidade', 'aceite_termos',
                                                  'ligante', 'limite_campo_regra', 'material_petreo_padrao', 'spatial_ref_sys',
                                                  -- catálogo do PostGIS (nomes de colunas de geometria, sem dado de cliente) e agregados das fichas que ele já lê (security_invoker)
@@ -29510,27 +29512,27 @@ select 'C1348_laboratorio_nao_muda_o_que_o_escritorio_faz_na_ficha',
        (select string_agg(k || '=' || coalesce(v, 'nulo'), ' · ' order by k) from _tp where k like 'op\_%' and k in ('op_desc_em_coleta', 'op_eq_link_inativo', 'op_eq_le', 'op_view_obra', 'op_view_eq', 'op_view_lote')
            or k like 'ad\_view%');
 
--- C1349 — as visões do laboratório (as três de identificação e as quatro de leitura mínima do cálculo da ficha) são `security_barrier`,
+-- C1349 — as visões do laboratório (as três de identificação, as quatro de leitura mínima do cálculo da ficha e a das misturas da 0247) são `security_barrier`,
 -- fechadas para `anon` e só leitura para `authenticated` (nenhum insert, update, delete, truncate, references nem trigger).
 insert into _test_results
 select 'C1349_laboratorio_visoes_novas_security_barrier_e_fechadas_a_anon',
        case when (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
                    where n.nspname = 'public' and c.relname in ('vw_laboratorio_obra', 'vw_laboratorio_equipamento', 'vw_laboratorio_lote',
                                                                 'vw_laboratorio_limite_aceite', 'vw_laboratorio_fe_habilitada',
-                                                                'vw_laboratorio_projeto_dosagem', 'vw_laboratorio_projeto_dosagem_curva')
-                     and 'security_barrier=true' = any (coalesce(c.reloptions, '{}'::text[]))) = 7
+                                                                'vw_laboratorio_projeto_dosagem', 'vw_laboratorio_projeto_dosagem_curva', 'vw_laboratorio_traco_obra')
+                     and 'security_barrier=true' = any (coalesce(c.reloptions, '{}'::text[]))) = 8
              and (select count(*) from unnest(array['vw_laboratorio_obra', 'vw_laboratorio_equipamento', 'vw_laboratorio_lote', 'vw_laboratorio_limite_aceite',
-                                                    'vw_laboratorio_fe_habilitada', 'vw_laboratorio_projeto_dosagem', 'vw_laboratorio_projeto_dosagem_curva']) v,
+                                                    'vw_laboratorio_fe_habilitada', 'vw_laboratorio_projeto_dosagem', 'vw_laboratorio_projeto_dosagem_curva', 'vw_laboratorio_traco_obra']) v,
                          unnest(array['select', 'insert', 'update', 'delete', 'truncate', 'references', 'trigger']) p
                    where has_table_privilege('anon', 'public.' || v, p)) = 0
              and (select count(*) from unnest(array['vw_laboratorio_obra', 'vw_laboratorio_equipamento', 'vw_laboratorio_lote', 'vw_laboratorio_limite_aceite',
-                                                    'vw_laboratorio_fe_habilitada', 'vw_laboratorio_projeto_dosagem', 'vw_laboratorio_projeto_dosagem_curva']) v
-                   where has_table_privilege('authenticated', 'public.' || v, 'select')) = 7
+                                                    'vw_laboratorio_fe_habilitada', 'vw_laboratorio_projeto_dosagem', 'vw_laboratorio_projeto_dosagem_curva', 'vw_laboratorio_traco_obra']) v
+                   where has_table_privilege('authenticated', 'public.' || v, 'select')) = 8
              and (select count(*) from unnest(array['vw_laboratorio_obra', 'vw_laboratorio_equipamento', 'vw_laboratorio_lote', 'vw_laboratorio_limite_aceite',
-                                                    'vw_laboratorio_fe_habilitada', 'vw_laboratorio_projeto_dosagem', 'vw_laboratorio_projeto_dosagem_curva']) v,
+                                                    'vw_laboratorio_fe_habilitada', 'vw_laboratorio_projeto_dosagem', 'vw_laboratorio_projeto_dosagem_curva', 'vw_laboratorio_traco_obra']) v,
                          unnest(array['insert', 'update', 'delete', 'truncate', 'references', 'trigger']) p
                    where has_table_privilege('authenticated', 'public.' || v, p)) = 0 then 'PASS' else 'FAIL' end,
-       'security_barrier e grants das sete visões (anon sem nada; authenticated só select)';
+       'security_barrier e grants das oito visões (anon sem nada; authenticated só select)';
 
 -- ----------------------------------------------------------------------------
 -- 0227 (revisão): leitura mínima do que o cálculo da ficha usa (limites, ensaios habilitados, traço e curva), movimento entre os
@@ -33522,6 +33524,67 @@ begin
     pg_temp.tp_try(base || format('tipo, motivo) values (%s, %L, ''outro'', ''x'')', p, s)));
   perform pg_temp.tp_res('C1541_0246_profundidade_com_antes_e_depois', certo = 'ok' and torto = '23514 23514 23514 23514 23514', format('certa=%s · incoerentes=%s', certo, torto));
 exception when others then perform pg_temp.tp_res('C1541_0246_profundidade_com_antes_e_depois', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- ----------------------------------------------------------------------------
+-- 0247: mistura (traço de projeto) na ficha de ensaio. Laboratório a0226 = concessão a10; a0229 = laboratório em a10 e operador em a20.
+-- ----------------------------------------------------------------------------
+insert into public.projeto_dosagem (id, tenant_id, project_id, numero, tipo_ligante, faixa, teor_ligante_alvo) values
+  ('00000000-0000-0000-0000-000000247d0a', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', 'T247-A10', 'CAP 50/70', 'C', 5.1),
+  ('00000000-0000-0000-0000-000000247d0b', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a20', 'T247-A20', 'CAP 50/70', 'B', 5.4);
+
+create function pg_temp.tr_ficha(p_id text, p_obra text, p_autor text, p_traco text) returns text language sql as $$
+  select format('insert into public.ficha_en_saio (id, tenant_id, obra_id, fe_code, familia, unidade, obra, estaca_km, contrato, data_coleta, data_ensaio, criado_por, projeto_dosagem_id) '
+    'values (%L, ''00000000-0000-0000-0000-0000000000a1'', %L, ''FE22'', ''misturas_asfalticas'', ''U'', ''O'', ''1+000'', ''C'', current_date, current_date, %L, %L)', p_id, p_obra, p_autor, p_traco) $$;
+create function pg_temp.tr_troca(p_id text, p_traco text) returns text language sql as $$
+  select format('update public.ficha_en_saio set projeto_dosagem_id = %L where id = %L', p_traco, p_id) $$;
+create function pg_temp.tr_atual(p_id text) returns text language sql as $$
+  select coalesce((select right(projeto_dosagem_id::text, 3) from public.ficha_en_saio where id = p_id::uuid), 'nulo') $$;
+
+-- C1542 — o laboratório vê nome, faixa e teor de projeto só das misturas da concessão dele, por obra; quem não é laboratório não usa a visão; o cadastro continua fechado para ele.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; lab constant text := '00000000-0000-0000-0000-0000000a0226';
+  q constant text := 'select coalesce(string_agg(concat_ws(''/'', numero, faixa, teor_ligante_alvo::numeric(4,1), ativo, status), '' '' order by numero), ''nada'') from public.vw_laboratorio_traco_obra where obra_id = ''00000000-0000-0000-0000-00000000a100'' and numero like ''T247%''';
+  ve text; outros text; duplo text; fora text; cadastro text; colunas text;
+begin
+  ve := pg_temp.rs_val(lab, a, q);
+  outros := concat_ws(' ', pg_temp.rs_val('00000000-0000-0000-0000-0000000a0300', a, q), pg_temp.rs_val('00000000-0000-0000-0000-0000000a0100', a, q), pg_temp.rs_val('00000000-0000-0000-0000-0000000a0503', a, q),
+    pg_temp.rs_val('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2', q));
+  duplo := pg_temp.rs_val('00000000-0000-0000-0000-0000000a0229', a, 'select count(*) from public.vw_laboratorio_traco_obra where numero = ''T247-A20''');
+  fora := pg_temp.rs_val(lab, a, 'select count(*) from public.vw_laboratorio_traco_obra v where v.numero = ''T247-A20'' or v.obra_id not in (select public.laboratorio_obra_ids())');
+  cadastro := pg_temp.rs_val(lab, a, 'select count(*) from public.projeto_dosagem');
+  select string_agg(column_name, ',' order by ordinal_position) into colunas from information_schema.columns where table_schema = 'public' and table_name = 'vw_laboratorio_traco_obra';
+  perform pg_temp.tp_res('C1542_0247_laboratorio_ve_as_misturas_da_concessao',
+    ve = 'T247-A10/C/5.1/t/rascunho' and outros = 'nada nada nada nada' and duplo = '0' and fora = '0' and cadastro = '0' and colunas = 'obra_id,id,numero,faixa,teor_ligante_alvo,ativo,status',
+    format('laboratório=%s · operador/administrador/leitor/B=%s · laboratório que opera outra concessão=%s · de fora=%s · cadastro=%s · colunas=%s', ve, outros, duplo, fora, cadastro, colunas));
+exception when others then perform pg_temp.tp_res('C1542_0247_laboratorio_ve_as_misturas_da_concessao', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1543 — a mistura da ficha é da concessão da obra, na criação e na troca, para o escritório e para o laboratório; o laboratório escolhe só na ficha que ele abriu; soltar é aceito.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; lab constant text := '00000000-0000-0000-0000-0000000a0226'; op constant text := '00000000-0000-0000-0000-0000000a0300';
+  o constant text := '00000000-0000-0000-0000-00000000a100'; d10 constant text := '00000000-0000-0000-0000-000000247d0a'; d20 constant text := '00000000-0000-0000-0000-000000247d0b';
+  fl constant text := '00000000-0000-0000-0000-0000002470f1'; fo constant text := '00000000-0000-0000-0000-0000002470f2'; x constant text := '00000000-0000-0000-0000-0000002470ff';
+  adm constant text := '00000000-0000-0000-0000-0000000a0100'; o2 constant text := '00000000-0000-0000-0000-00000000a200';
+  cria text; nega_cria text; lab_troca text; op_troca text; fim text; muda_obra text; dono text;
+begin
+  cria := concat_ws(' ', pg_temp.rs_try(lab, a, pg_temp.tr_ficha(fl, o, lab, d10)), pg_temp.rs_try(op, a, pg_temp.tr_ficha(fo, o, op, d10)), pg_temp.tr_atual(fl), pg_temp.tr_atual(fo));
+  nega_cria := concat_ws(' ', pg_temp.rs_try(lab, a, pg_temp.tr_ficha(x, o, lab, d20)), pg_temp.rs_try(op, a, pg_temp.tr_ficha(x, o, op, d20)), pg_temp.rs_try(op, a, pg_temp.tr_ficha(x, o, op, gen_random_uuid()::text)));
+  -- ficha do operador: o laboratório não troca nem solta; na própria, solta, escolhe e não usa mistura de outra concessão
+  lab_troca := concat_ws(' ', pg_temp.rs_try(lab, a, pg_temp.tr_troca(fo, '00000000-0000-0000-0000-0000000d05a1')), pg_temp.rs_try(lab, a, pg_temp.tr_troca(fo, null)), pg_temp.rs_try(lab, a, pg_temp.tr_troca(fl, d20)),
+    pg_temp.rs_try(lab, a, pg_temp.tr_troca(fl, null)), pg_temp.tr_atual(fl), pg_temp.rs_try(lab, a, pg_temp.tr_troca(fl, '00000000-0000-0000-0000-0000000d05a1')), pg_temp.tr_atual(fl));
+  op_troca := concat_ws(' ', pg_temp.rs_try(op, a, pg_temp.tr_troca(fo, d20)), pg_temp.rs_try(op, a, pg_temp.tr_troca(fo, null)), pg_temp.tr_atual(fo), pg_temp.rs_try(op, a, pg_temp.tr_troca(fl, d10)), pg_temp.tr_atual(fl));
+  -- gravar o resto da ficha com a mesma mistura não passa pela conferência
+  fim := pg_temp.rs_try(lab, a, format('update public.ficha_en_saio set projeto_dosagem_id = projeto_dosagem_id, estaca_km = ''2+000'' where id = %L', fl));
+  -- ficha com mistura não vai para obra de outra concessão; sem mistura, a regra não se aplica
+  muda_obra := concat_ws(' ', pg_temp.rs_try(adm, a, format('update public.ficha_en_saio set obra_id = %L where id = %L', o2, fl)), pg_temp.rs_try(adm, a, format('update public.ficha_en_saio set obra_id = %L where id = %L', o2, fo)));
+  dono := pg_temp.tp_try(pg_temp.tr_troca(fo, d20));
+  perform pg_temp.tp_res('C1543_0247_mistura_da_ficha_e_da_concessao_da_obra',
+    cria = 'ok ok d0a d0a' and nega_cria = '42501 42501 42501' and lab_troca = '42501 42501 42501 ok nulo ok 5a1' and op_troca = '42501 ok nulo ok d0a' and fim = 'ok' and muda_obra = '42501 ok' and dono = 'ok',
+    format('criar=%s · criar de fora=%s · laboratório troca=%s · operador troca=%s · mesma mistura=%s · mudar de obra=%s · dono do banco=%s', cria, nega_cria, lab_troca, op_troca, fim, muda_obra, dono));
+exception when others then perform pg_temp.tp_res('C1543_0247_mistura_da_ficha_e_da_concessao_da_obra', false, 'erro: ' || sqlerrm);
 end $$;
 
 -- ----------------------------------------------------------------------------

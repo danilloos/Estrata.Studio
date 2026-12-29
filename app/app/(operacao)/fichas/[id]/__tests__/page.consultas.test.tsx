@@ -102,6 +102,7 @@ function rpcResposta(nome: string): unknown {
 function tabelaResposta(tabela: string, colunas: string): unknown {
   switch (tabela) {
     case "ficha_en_saio":
+      if (colunas.includes("gmm:")) return []; // DECISÃO-474: ensaios de densidade máxima validados
       if (colunas.includes("fe_code")) return h.fichaNula ? null : fichaLinha();
       return { obra_id: OBRA };
     case "ficha_equipamento": return h.papel === "laboratorio" ? [{ equipamento_id: "e1" }] : [];
@@ -134,7 +135,7 @@ function construtor(tabela: string) {
     if (unico.v) return { data: Array.isArray(dados) ? (dados[0] ?? null) : dados, error: null };
     return { data: dados === null ? null : Array.isArray(dados) ? dados : [dados], error: null };
   };
-  for (const m of ["select", "eq", "is", "in", "or", "order", "limit", "neq", "gte", "lte"]) {
+  for (const m of ["select", "eq", "is", "in", "or", "order", "limit", "neq", "gte", "lte", "range"]) {
     b[m] = (...a: unknown[]) => {
       if (m === "select") colunas = String(a[0] ?? "");
       return b;
@@ -212,8 +213,10 @@ describe("página da ficha — idas ao banco", () => {
     expect(p.exportDisponivel).toBe(true);
     expect(p.destinosPermitidos).toBeUndefined();
     expect(p.lotesOpcoes).toEqual([]);
+    expect(p.gmmOpcoes).toEqual([]);
+    expect(p.tracosOpcoes).toEqual([]);
     expect(Object.keys(p.limitesConfig as object).length).toBeGreaterThan(0);
-    expect(idas.length).toBeLessThanOrEqual(23); // antes: 41
+    expect(idas.length).toBeLessThanOrEqual(26); // antes: 41; 23 + densidade máxima (ensaios, obra e traços)
     expect(profundidade).toBeLessThanOrEqual(6); // antes: 16
   });
 
@@ -228,7 +231,7 @@ describe("página da ficha — idas ao banco", () => {
     expect(p.loteEditavel).toBe(true);
     expect(p.exportDisponivel).toBe(true);
     expect(p.destinosPermitidos).toEqual(["em_coleta", "em_ensaio", "descartado"]);
-    expect(idas.length).toBeLessThanOrEqual(21); // antes: 53
+    expect(idas.length).toBeLessThanOrEqual(23); // antes: 53; 21 + densidade máxima (ensaios e traços)
     expect(profundidade).toBeLessThanOrEqual(5); // antes: 25
   });
 

@@ -29,7 +29,10 @@ import {
   listEmissoesByFichaId,
   getRepeticaoDaFicha,
 } from "@/lib/ficha/queries";
-import { ehValidadorFicha, feLigaLote, FICHA_TRANSICOES, type FichaStatus } from "@/lib/ficha/status";
+import { listarGmmValidadas } from "@/lib/ficha/gmm_leitura";
+import { CAMPO_GMM } from "@/lib/ficha/gmm_ref";
+import { listTracosParaFicha } from "@/lib/ficha/traco";
+import { ehValidadorFicha, feLigaLote, feLigaTraco, FICHA_TRANSICOES, type FichaStatus } from "@/lib/ficha/status";
 import { escopoLotesDaObraNoPedido, listLotesParaFicha } from "@/lib/lote/detalhe/queries";
 import { brutoDeProjeto, valoresDeProjeto, listarFe02Validadas, resolverFe02Ref } from "@/lib/ficha/valores_projeto";
 import { getSpec } from "@/lib/domain/ficha_catalogo/_helpers";
@@ -46,7 +49,7 @@ import { FE_CODES_CONCRETO } from "@/lib/domain/concreto/moldagem";
  * O que a grade lê do banco além da ficha, tudo de uma vez (as leituras não dependem umas das outras).
  */
 async function lerDadosDaGrade(ficha: NonNullable<Awaited<ReturnType<typeof getFichaById>>>, obraId: string, soLaboratorio: boolean) {
-  const [limitesConfig, valoresProjeto, brutoProjeto, fe02Opcoes, fe02RefInvalida, lotesOpcoes] = await Promise.all([
+  const [limitesConfig, valoresProjeto, brutoProjeto, fe02Opcoes, fe02RefInvalida, lotesOpcoes, gmmOpcoes, tracosOpcoes] = await Promise.all([
     // T-91/T-182: gates de aprovação configuráveis por obra (FE20, FE19…) —
     // resolvido aqui (server) pro recalc live client-side; a action de
     // save resolve o MESMO valor de forma independente (defense in depth).
@@ -66,8 +69,11 @@ async function lerDadosDaGrade(ficha: NonNullable<Awaited<ReturnType<typeof getF
         ? listLotesLaboratorio(obraId, ficha.lote_usinagem_id)
         : listLotesParaFicha(obraId, ficha.lote_usinagem_id)
       : undefined,
+    // DECISÃO-474: ensaios de densidade máxima validados da obra e misturas da concessão.
+    CAMPO_GMM[ficha.fe_code] ? listarGmmValidadas(obraId) : undefined,
+    feLigaTraco(ficha.fe_code) ? listTracosParaFicha(obraId, ficha.projeto_dosagem_id) : undefined,
   ]);
-  return { limitesConfig, valoresProjeto, brutoProjeto, fe02Opcoes, fe02RefInvalida, lotesOpcoes };
+  return { limitesConfig, valoresProjeto, brutoProjeto, fe02Opcoes, fe02RefInvalida, lotesOpcoes, gmmOpcoes, tracosOpcoes };
 }
 
 /**
@@ -181,12 +187,16 @@ export default async function FichaDetalhePage(
 
   // Wave 1 — GradeFichaPanel (Excel-like editor).
   if (grade) {
-    const { limitesConfig, valoresProjeto, brutoProjeto, fe02Opcoes, fe02RefInvalida, lotesOpcoes } = grade;
+    const { limitesConfig, valoresProjeto, brutoProjeto, fe02Opcoes, fe02RefInvalida, lotesOpcoes, gmmOpcoes, tracosOpcoes } = grade;
 
     return (
       <>
       <RepeticaoDaFicha {...repeticao} />
       <GradeFichaPanel
+        // Traço novo recalcula a ficha no servidor: a grade nasce de novo com os valores gravados.
+        key={ficha.projeto_dosagem_id ?? "sem-traco"}
+        gmmOpcoes={gmmOpcoes}
+        tracosOpcoes={tracosOpcoes}
         lotesOpcoes={lotesOpcoes}
         ficha={ficha}
         versoes={versoes}

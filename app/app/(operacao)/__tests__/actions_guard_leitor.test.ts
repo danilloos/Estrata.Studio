@@ -125,6 +125,7 @@ const EQUIVALENTE: Record<string, Record<string, { funcao: string; motivo: strin
   },
   "fichas/[id]/grade/actions.ts": {
     updateFichaLoteAction: { funcao: "podePreencherFicha", motivo: "0227: laboratório liga a ficha ao lote do material; leitor segue negado" },
+    updateFichaTracoAction: { funcao: "podePreencherFicha", motivo: "0247: laboratório escolhe a mistura na ficha que abriu; leitor segue negado" },
     updateFichaBodyAction: { funcao: "podePreencherFicha", motivo: "0227: laboratório preenche a ficha (rascunho, em coleta, em ensaio); leitor segue negado" },
   },
 };

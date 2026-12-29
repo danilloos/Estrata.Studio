@@ -28,6 +28,8 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
   // e só isso. 0227: nas fichas ele também escolhe o equipamento e o lote e descarta o próprio rascunho (as linhas
   // abaixo já o cobrem); só vê o nome da obra. Não valida, não reprova, não manda repetir, não despacha remessa, não vê obra, cadastro, mapa nem NC.
   { acao: "Preencher ficha de ensaio (rascunho, em coleta e em ensaio)", permitido: papeis(PAPEIS_PREENCHER_FICHA) },
+  // 0247: da mistura, o laboratório vê só nome, faixa e teor de projeto.
+  { acao: "Escolher a mistura (traço de projeto) da ficha de ensaio (o laboratório, só na ficha que ele abriu)", permitido: papeis(PAPEIS_PREENCHER_FICHA) },
   { acao: "Ver fichas de ensaio", permitido: papeis(PAPEIS_VER_FICHAS) },
   // 0240: o laboratório lê as decisões só das fichas dele, com o motivo.
   { acao: "Ver as decisões da ficha e o motivo de cada uma", permitido: papeis(PAPEIS_VER_FICHAS) },

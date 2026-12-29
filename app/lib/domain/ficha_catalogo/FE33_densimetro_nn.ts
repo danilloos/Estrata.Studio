@@ -39,6 +39,7 @@
 
 import type { FichaSpec } from "./_types";
 import { comFaixas } from "./_faixas_campos";
+import { ATRIBUTOS_GMM } from "./_gmm";
 
 // ----------------------------------------------------------------------------
 // Catálogo FE33 — const única exportada
@@ -144,6 +145,7 @@ export const FE33_DENSIMETRO_NN: FichaSpec = comFaixas({
         "Define o conjunto de fórmulas de densidade. Fichas legadas " +
         "permanecem no método densímetro (default).",
     },
+    ...ATRIBUTOS_GMM,
   ],
   resultado_bruto: [
     {

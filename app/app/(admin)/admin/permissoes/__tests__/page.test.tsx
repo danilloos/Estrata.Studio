@@ -395,6 +395,11 @@ describe("/admin/permissoes — papel Laboratório (0226, SEC-5 regra 6)", () =>
     }
   });
 
+  it("escolher a mistura da ficha: quem preenche ficha, com o laboratório (0247)", () => {
+    render(<AdminPermissoesPage />);
+    expect(marcadosDa(/escolher a mistura \(traço de projeto\) da ficha/i)).toEqual([...PAPEIS_PREENCHER_FICHA].sort());
+  });
+
   it("laboratório só tem as linhas de recebimento de testemunho e de ficha: nenhuma outra ação aparece marcada para ele", () => {
     render(<AdminPermissoesPage />);
     const cab = cabecalho();
