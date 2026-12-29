@@ -1,5 +1,6 @@
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { dataHora } from "@/lib/domain/testemunho/extracao";
+import { DECISAO_PECA_ROTULO } from "@/lib/domain/testemunho/laudo";
 import { SITUACAO_PECA_ROTULO, type SituacaoPeca } from "@/lib/domain/testemunho/recebimento";
 import type { StatusBadgeStatus } from "@/lib/domain/types";
 import type { RegistroPeca } from "@/lib/testemunho/recebimento";
@@ -27,6 +28,16 @@ function Registro({ r }: { r: RegistroPeca }) {
         <a href={r.fotoUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] items-center text-app-body text-forest-ink underline underline-offset-2">
           Ver foto
         </a>
+      )}
+      {r.decisao && (
+        <div className="wrap-break-word">
+          <p className="text-app-body font-semibold text-forest-ink">Decisão do gestor: {DECISAO_PECA_ROTULO[r.decisao.tipo]}</p>
+          <p className="text-app-body text-forest-ink">Motivo: {r.decisao.motivo}</p>
+          <p className="text-app-label text-lichen">
+            Decidido
+            {r.decisao.por && ` por ${r.decisao.por}`} em {dataHora(r.decisao.em)}
+          </p>
+        </div>
       )}
     </div>
   );

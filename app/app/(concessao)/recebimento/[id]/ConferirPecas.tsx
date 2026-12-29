@@ -184,6 +184,11 @@ export function ConferirPecas({ envioId, pecas }: { envioId: string; pecas: Peca
                     <p className="text-app-label text-lichen">
                       {p.local}. Camadas: {listaDeLetras(p.letras)}
                     </p>
+                    {p.naoEnsaiar.map((n) => (
+                      <p key={n.letra} className="text-app-body text-forest-ink wrap-break-word">
+                        Não ensaiar a camada {n.letra}: {n.motivo}
+                      </p>
+                    ))}
                     <RegistrosDaPeca registros={p.registros} />
                   </div>
                   <button type="button" onClick={() => abrir(p, false)} aria-label={`${acao} ${p.codigo}`} {...esperaProps(pronto)} className={`${botao} btn-outline ${CLASSE_ESPERA}`}>

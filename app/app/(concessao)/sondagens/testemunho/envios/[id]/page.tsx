@@ -9,7 +9,7 @@ import { ehSoLaboratorio, podeCancelarRemessa, podeReceberRemessa, requireUser }
 import { formatDate } from "@/lib/domain/format";
 import { agruparPorCaixa, listaDeLetras } from "@/lib/domain/testemunho/envio";
 import { dataHora } from "@/lib/domain/testemunho/extracao";
-import { contagemDoRecebimento, situacaoDoEnvio } from "@/lib/domain/testemunho/recebimento";
+import { contagemDoRecebimento, exigeFoto, situacaoDoEnvio } from "@/lib/domain/testemunho/recebimento";
 import { lerEnvio } from "@/lib/testemunho/envio";
 import { ImprimirIcon, ValidarIcon } from "@/components/icons/acao";
 import { RegistrosDaPeca } from "@/components/testemunho/RegistrosDaPeca";
@@ -17,7 +17,7 @@ import { SituacaoEnvio } from "@/components/testemunho/SituacaoEnvio";
 import { BackLink } from "@/components/ui/BackLink";
 import { DetailField } from "@/components/ui/DetailField";
 import { ErrorState } from "@/components/ui/ErrorState";
-import { CancelarEnvio, DarCiencia, RetirarDoEnvio } from "./MudarEnvio";
+import { CancelarEnvio, DarCiencia, DecidirPeca, RetirarDoEnvio } from "./MudarEnvio";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const cartao = "rounded-card bg-section-registry elev-lattice p-4 lg:p-5";
@@ -105,7 +105,6 @@ export default async function EnvioTestemunhoPage(props: { params: Promise<{ id:
           <ul className="mt-2 divide-y divide-border-subtle">
             {c.itens.map((t) => {
               const atual = t.registros[0];
-              const semCiencia = atual && atual.situacao !== "integra" && !atual.visto;
               return (
               <li key={t.sondagemId} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-2">
                 <div className="min-w-0 flex-1 basis-56">
@@ -118,7 +117,7 @@ export default async function EnvioTestemunhoPage(props: { params: Promise<{ id:
                   {atual && (
                     <div className="mt-2">
                       <RegistrosDaPeca registros={t.registros} />
-                      {atual.visto && (
+                      {atual.visto && !atual.decisao && (
                         <p className="text-app-label text-lichen">
                           Ciência de {atual.visto.por ?? "usuário sem nome"} em {dataHora(atual.visto.em)}
                         </p>
@@ -127,7 +126,10 @@ export default async function EnvioTestemunhoPage(props: { params: Promise<{ id:
                   )}
                 </div>
                 <div className="flex flex-wrap items-start gap-2">
-                  {gestor && semCiencia && <DarCiencia envioId={e.id} recebimentoId={atual.id} codigo={t.codigo} />}
+                  {gestor && atual && exigeFoto(atual.situacao) && (
+                    <DecidirPeca envioId={e.id} recebimentoId={atual.id} codigo={t.codigo} atual={atual.decisao?.tipo ?? null} />
+                  )}
+                  {gestor && atual?.situacao === "nao_chegou" && !atual.visto && <DarCiencia envioId={e.id} recebimentoId={atual.id} codigo={t.codigo} />}
                   {gestor && variosTestemunhos && (nadaChegou || atual?.situacao === "nao_chegou") && <RetirarDoEnvio envioId={e.id} sondagemId={t.sondagemId} codigo={t.codigo} />}
                 </div>
               </li>

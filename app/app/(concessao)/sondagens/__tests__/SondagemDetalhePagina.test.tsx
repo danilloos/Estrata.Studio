@@ -15,7 +15,9 @@ const h = vi.hoisted(() => ({
   furo: null as Record<string, unknown> | null,
   dado: vi.fn(),
   podeReabrir: vi.fn(),
-  reaberturas: vi.fn(),
+  historico: vi.fn(),
+  verRelatorios: vi.fn(),
+  ensaios: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -31,6 +33,7 @@ vi.mock("@/lib/auth", () => ({
   getActiveObraId: () => h.cookieObra(),
   podeEscreverConcessao: (p: string) => h.podeConcessao(p),
   podeReabrirTestemunho: (p: string) => h.podeReabrir(p),
+  podeVerRelatoriosConcessao: (p: string) => h.verRelatorios(p),
 }));
 vi.mock("@/lib/supabase-server", () => ({
   createServerClient: async () => ({
@@ -48,7 +51,7 @@ vi.mock("@/lib/sondagem/queries", () => ({
 vi.mock("@/lib/sondagem/anexo", () => ({ assinarAnexosSondagem: async () => [] }));
 vi.mock("@/lib/sondagem/ensaios", async (orig) => ({
   ...(await orig<typeof import("@/lib/sondagem/ensaios")>()),
-  listEnsaiosPorCamadas: async () => ({ porCamada: new Map(), falhou: false }),
+  listEnsaiosPorCamadas: () => h.ensaios(),
 }));
 vi.mock("@/app/(operacao)/sondagens/actions", () => ({ conferirSondagemAction: vi.fn(), excluirSondagemAction: vi.fn() }));
 vi.mock("@/app/(operacao)/sondagens/anexo_actions", () => ({
@@ -61,9 +64,10 @@ vi.mock("@/app/(operacao)/sondagens/testemunho_actions", () => ({
   registrarFechamentoAction: vi.fn(),
   salvarProducaoAction: vi.fn(),
   reabrirTestemunhoAction: vi.fn(),
+  marcarCamadaEnsaiarAction: vi.fn(),
 }));
 vi.mock("@/lib/testemunho/dados", () => ({ lerDadoTestemunho: (id: string) => h.dado(id) }));
-vi.mock("@/lib/testemunho/reabertura", () => ({ listarReaberturas: (id: string) => h.reaberturas(id) }));
+vi.mock("@/lib/testemunho/historico", () => ({ lerHistorico: (id: string) => h.historico(id) }));
 vi.mock("@/app/(operacao)/sondagens/exportar", () => ({ ERRO_PNG: "x", exportarPng: vi.fn(), exportarSvg: vi.fn() }));
 vi.mock("../[id]/PerfilExportavel", () => ({ PerfilExportavel: () => null }));
 // O painel de edição real esconde o botão para o leitor (FormPanel); o dublê faz o mesmo pelo contexto.
@@ -98,6 +102,8 @@ const FURO = {
   dcp: [],
 };
 
+const HISTORICO = { linha: [] as unknown[], naoEnsaiar: new Map(), envio: null as unknown, recebimento: null as unknown, correcoes: [], extracao: null };
+
 import SondagemDetalhePage from "../[id]/page";
 import { proximoCaminhoSeguro } from "@/lib/domain/obra/escolha";
 
@@ -113,7 +119,9 @@ beforeEach(() => {
   h.furo = null;
   h.dado.mockResolvedValue({ ok: true, dado: null });
   h.podeReabrir.mockResolvedValue(false);
-  h.reaberturas.mockResolvedValue({ ok: true, linhas: [] });
+  h.historico.mockResolvedValue({ ok: true, historico: HISTORICO });
+  h.verRelatorios.mockResolvedValue(false);
+  h.ensaios.mockResolvedValue({ porCamada: new Map(), falhou: false });
   Object.defineProperty(document, "referrer", { value: "", configurable: true });
 });
 
@@ -157,7 +165,6 @@ describe("página do testemunho: reabrir (0232)", () => {
     h.podeReabrir.mockResolvedValue(true);
     const { unmount } = render(await abrir());
     expect(h.podeReabrir).toHaveBeenCalledWith("p-furo");
-    expect(h.reaberturas).toHaveBeenCalledWith("s1");
     expect(screen.getByRole("button", { name: /^reabrir testemunho$/i })).toBeEnabled();
     unmount();
 
@@ -172,6 +179,72 @@ describe("página do testemunho: reabrir (0232)", () => {
     h.dado.mockResolvedValue({ ok: true, dado: EXTRAIDO });
     render(await abrir());
     expect(screen.queryByRole("button", { name: /reabrir testemunho/i })).toBeNull();
+  });
+});
+
+describe("página do testemunho: histórico e laudo (0246)", () => {
+  const CP = { ...FURO, tipo: "testemunho", codigo: "CPA-0001", camadas: [{ id: "c1", sufixo: "A", prof_de_m: 0, prof_ate_m: 0.1, descricao: null }] };
+  const PRONTO = {
+    ...HISTORICO,
+    envio: { id: "e1", codigo: "G-0001" },
+    recebimento: { situacao: "integra", decisao: null },
+    naoEnsaiar: new Map([["c1", { motivo: "Fina demais", por: "Ana", em: "2026-01-22T12:00:00Z" }]]),
+  };
+
+  it("mostra a linha do tempo da peça; outro tipo de furo não lê o histórico nem fala em laudo", async () => {
+    h.furo = CP;
+    h.historico.mockResolvedValue({ ok: true, historico: { ...HISTORICO, linha: [{ id: "extracao", em: "2026-01-01T12:00:00Z", por: "Ana", titulo: "Extraído", detalhes: [] }] } });
+    const { unmount } = render(await abrir());
+    const secao = screen.getByRole("region", { name: "Histórico do testemunho" });
+    expect(secao).toHaveTextContent("Extraído");
+    expect(secao).toHaveTextContent("01/01/2026 09:00 por Ana");
+    unmount();
+    h.historico.mockClear();
+    h.verRelatorios.mockClear();
+    h.furo = null;
+    render(await abrir());
+    expect(h.historico).not.toHaveBeenCalled();
+    expect(h.verRelatorios).not.toHaveBeenCalled();
+    expect(screen.queryByRole("region", { name: /Laudo|Histórico/ })).toBeNull();
+  });
+
+  it("quem vê relatórios baixa o laudo quando nada falta", async () => {
+    h.furo = CP;
+    h.verRelatorios.mockResolvedValue(true);
+    h.historico.mockResolvedValue({ ok: true, historico: PRONTO });
+    render(await abrir());
+    expect(h.verRelatorios).toHaveBeenCalledWith("p-furo");
+    expect(screen.getByRole("link", { name: "Baixar laudo (PDF)" })).toHaveAttribute("href", "/api/sondagens/s1/laudo");
+    expect(screen.getByText(/Não será ensaiada: Fina demais/)).toBeInTheDocument();
+  });
+
+  it("o que falta aparece em lista, sem o botão; quem não vê relatórios não vê a seção", async () => {
+    h.furo = CP;
+    h.verRelatorios.mockResolvedValue(true);
+    const { unmount } = render(await abrir());
+    const secao = screen.getByRole("region", { name: "Laudo do testemunho" });
+    expect(secao).toHaveTextContent("O testemunho não está em um envio ao laboratório.");
+    expect(secao).toHaveTextContent(/Camada A: falta/);
+    expect(screen.queryByRole("link", { name: /Baixar laudo/ })).toBeNull();
+    unmount();
+    h.verRelatorios.mockResolvedValue(false);
+    render(await abrir());
+    expect(screen.queryByRole("region", { name: "Laudo do testemunho" })).toBeNull();
+  });
+
+  it("histórico ou ensaios que não carregam: aviso, sem laudo e sem marcar camada", async () => {
+    h.furo = CP;
+    h.verRelatorios.mockResolvedValue(true);
+    h.historico.mockResolvedValue({ ok: false, error: "Não foi possível carregar o histórico do testemunho. Atualize a página." });
+    const { unmount } = render(await abrir());
+    expect(screen.getByRole("region", { name: "Histórico do testemunho" })).toHaveTextContent(/Não foi possível carregar o histórico/);
+    expect(screen.getByRole("region", { name: "Laudo do testemunho" })).toHaveTextContent(/Não foi possível conferir/);
+    expect(screen.queryByRole("button", { name: /Não ensaiar/ })).toBeNull();
+    unmount();
+    h.historico.mockResolvedValue({ ok: true, historico: PRONTO });
+    h.ensaios.mockResolvedValue({ porCamada: new Map(), falhou: true });
+    render(await abrir());
+    expect(screen.queryByRole("link", { name: /Baixar laudo/ })).toBeNull();
   });
 });
 

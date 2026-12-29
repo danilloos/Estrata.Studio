@@ -7,7 +7,7 @@ import { PodeEscreverProvider, SoEscrita } from "@/lib/hooks/usePodeEscrever";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { VoltarComHistorico } from "@/components/ui/VoltarComHistorico";
-import { autorizar, getActiveObraId, podeAdministrar, podeEscreverConcessao, podeReabrirTestemunho } from "@/lib/auth";
+import { autorizar, getActiveObraId, podeAdministrar, podeEscreverConcessao, podeReabrirTestemunho, podeVerRelatoriosConcessao } from "@/lib/auth";
 import { createServerClient } from "@/lib/supabase-server";
 import { getSondagem, listSondagens, listUnidades } from "@/lib/sondagem/queries";
 import { assinarAnexosSondagem } from "@/lib/sondagem/anexo";
@@ -29,7 +29,9 @@ import { AcoesSondagem } from "./AcoesSondagem";
 import { AnexosPanel } from "./AnexosPanel";
 import { TestemunhoPanel } from "./TestemunhoPanel";
 import { lerDadoTestemunho } from "@/lib/testemunho/dados";
-import { listarReaberturas } from "@/lib/testemunho/reabertura";
+import { lerHistorico } from "@/lib/testemunho/historico";
+import { faltasDoTestemunho } from "@/lib/testemunho/laudo";
+import { HistoricoDoTestemunho, LaudoDoTestemunho } from "./HistoricoELaudo";
 import { EnsaiosPorCamada } from "./EnsaiosPorCamada";
 import { SondagemFormPanel } from "@/app/(operacao)/sondagens/SondagemFormPanel";
 
@@ -111,7 +113,7 @@ export default async function SondagemDetalhePage(props: { params: Promise<{ id:
   if (!s) notFound();
 
   // T-281 J2 (DECISÃO-128): a página vale pela concessão do furo; a obra ativa é opcional.
-  const [unidades, anexos, ctx, acervo, ensaiosCamadas, escreve, projetoAtivo, dadoTestemunho, podeReabrir, reaberturas] = await Promise.all([
+  const [unidades, anexos, ctx, acervo, ensaiosCamadas, escreve, projetoAtivo, dadoTestemunho, podeReabrir, historico, verLaudo] = await Promise.all([
     listUnidades(s.projeto_id),
     assinarAnexosSondagem(s.anexos),
     autorizar(),
@@ -122,8 +124,14 @@ export default async function SondagemDetalhePage(props: { params: Promise<{ id:
     s.tipo === "testemunho" ? lerDadoTestemunho(s.id) : null,
     // 0232: o botão de reabrir usa a mesma função de permissão da action.
     s.tipo === "testemunho" ? podeReabrirTestemunho(s.projeto_id) : false,
-    s.tipo === "testemunho" ? listarReaberturas(s.id) : null,
+    s.tipo === "testemunho" ? lerHistorico(s.id) : null,
+    // 0246: a seção do laudo usa a mesma função de permissão da rota do PDF.
+    s.tipo === "testemunho" ? podeVerRelatoriosConcessao(s.projeto_id) : false,
   ]);
+  const faltasLaudo =
+    historico?.ok && !ensaiosCamadas.falhou
+      ? faltasDoTestemunho(s.camadas.map((c: Linha) => ({ id: String(c.id), sufixo: txt(c.sufixo) })), ensaiosCamadas.porCamada, historico.historico)
+      : null;
   const obraDaConcessao = projetoAtivo === s.projeto_id;
   // Candidatos a furo de origem: o acervo todo da concessão, menos o próprio furo.
   // Falha na leitura do acervo: sem candidatos, com aviso visível (nunca "não há outros furos").
@@ -227,13 +235,15 @@ export default async function SondagemDetalhePage(props: { params: Promise<{ id:
               anexos={anexos}
               erroLeitura={dadoTestemunho.ok ? undefined : dadoTestemunho.error}
               podeReabrir={podeReabrir}
-              reaberturas={reaberturas ?? undefined}
             />
           )}
+          {historico && <HistoricoDoTestemunho leitura={historico.ok ? { ok: true, linha: historico.historico.linha } : historico} />}
 
           <AnexosPanel sondagemId={s.id} anexos={anexos} podeExcluir={admin} />
         </div>
       </div>
+
+      {verLaudo && <LaudoDoTestemunho sondagemId={s.id} faltas={faltasLaudo} />}
 
       <EnsaiosPorCamada
         codigo={s.codigo}
@@ -242,11 +252,13 @@ export default async function SondagemDetalhePage(props: { params: Promise<{ id:
           prof_de_m: Number(c.prof_de_m),
           prof_ate_m: Number(c.prof_ate_m),
           descricao: txt(c.descricao),
+          letra: s.tipo === "testemunho" ? txt(c.sufixo) : null,
         }))}
         ensaios={Object.fromEntries(ensaiosCamadas.porCamada)}
         falhou={ensaiosCamadas.falhou}
         semObra={!obraDaConcessao}
         podeEscrever={escreve}
+        testemunho={historico?.ok ? { sondagemId: s.id, marcas: Object.fromEntries(historico.historico.naoEnsaiar) } : undefined}
       />
 
       <section aria-labelledby="registros-titulo" className="space-y-4">

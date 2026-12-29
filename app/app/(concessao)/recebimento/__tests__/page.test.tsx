@@ -16,8 +16,8 @@ import ReceberEnvioPage from "../[id]/page";
 const ID = "00000000-0000-4000-8000-0000000000f1";
 const abrir = async (id = ID) => render(await ReceberEnvioPage({ params: Promise.resolve({ id }) }));
 const peca = (n: number, situacao?: string) => ({
-  sondagemId: `s${n}`, codigo: `CPA-000${n}`, caixa: "Caixa 1", local: "km 410+050", letras: ["A"],
-  registros: situacao ? [{ id: `r${n}`, situacao, porQr: situacao === "nao_chegou" ? null : false, observacao: null, fotoUrl: null, motivoCorrecao: null, por: null, em: "2026-01-21T12:00:00Z", visto: null }] : [],
+  sondagemId: `s${n}`, codigo: `CPA-000${n}`, caixa: "Caixa 1", local: "km 410+050", letras: ["A"], naoEnsaiar: [],
+  registros: situacao ? [{ id: `r${n}`, situacao, porQr: situacao === "nao_chegou" ? null : false, observacao: null, fotoUrl: null, motivoCorrecao: null, por: null, em: "2026-01-21T12:00:00Z", visto: null, decisao: null }] : [],
 });
 const envio = (extra = {}) => ({
   ok: true,
