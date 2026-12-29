@@ -12,7 +12,9 @@ if [ -z "${E2E_LINK_ADMIN:-}" ] && [ -s .estado/link-admin.txt ]; then E2E_LINK_
 
 # E2E_CPUS="0,1" prende o navegador a esses núcleos (com `docker update --cpuset-cpus` nos contêineres da pilha, imita o
 # runner de 2 núcleos do GitHub).
+# E2E_MEMORIA (padrão 4g) é o teto de memória do contêiner, sem swap extra: o servidor também hospeda produção.
 exec docker run --rm --network host --ipc=host ${E2E_CPUS:+--cpuset-cpus "$E2E_CPUS"} \
+  --memory "${E2E_MEMORIA:-4g}" --memory-swap "${E2E_MEMORIA:-4g}" \
   -u "$(id -u):$(id -g)" -e HOME=/tmp \
   -e CI=1 \
   -e DEBUG="${DEBUG:-}" \
