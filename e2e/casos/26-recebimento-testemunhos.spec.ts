@@ -4,7 +4,7 @@ import { clicarAte, entrar, irPara, paginaInterativa } from "../lib/sessao";
 
 // Recebimento de testemunhos no laboratório (0245): sem laboratório a pessoa não vê envio; o administrador a liga; ela vê só o envio
 // do laboratório dela, confere pelo QR e à mão, com foto na peça danificada, marca a que não chegou, recebe depois e corrige; o gestor
-// é avisado, dá ciência e não cancela mais. Dados fictícios: BR-999/BA, Laboratório Exemplo.
+// é avisado, decide sobre a danificada e não cancela mais. Dados fictícios: BR-999/BA, Laboratório Exemplo.
 
 /** Nenhuma tela rola para o lado, do celular ao computador. Termina em 1280. */
 const cabeNaTela = async (page: Page, tela: string) => {
@@ -14,7 +14,7 @@ const cabeNaTela = async (page: Page, tela: string) => {
   }
 };
 
-test("Do envio despachado à conferência: ligar ao laboratório, QR, foto, falta, correção e ciência", async ({ browser }) => {
+test("Do envio despachado à conferência: ligar ao laboratório, QR, foto, falta, correção e decisão", async ({ browser }) => {
   const campo = await semearCampo(browser, { cargas: 1, previas: 0, gestor: true, laboratorio: true });
   const obra = campo.ids.obra;
   const lab: Record<string, string> = {};
@@ -138,7 +138,7 @@ test("Do envio despachado à conferência: ligar ao laboratório, QR, foto, falt
   await irPara(l, `/recebimento/${envio["G-0001"]}`);
   await paginaInterativa(l);
 
-  // Gestor: aviso na página inicial, sem cancelar, com retirada só da que faltou; dá ciência da trincada.
+  // Gestor: aviso na página inicial, sem cancelar, com retirada só da que faltou; decide sobre a trincada.
   const { page: g } = await entrar(browser, campo.gestor!.email);
   await g.setViewportSize({ width: 1280, height: 860 });
   await irPara(g, "/obras");
@@ -158,8 +158,13 @@ test("Do envio despachado à conferência: ligar ao laboratório, QR, foto, falt
   await expect(g.getByRole("button", { name: /^Retirar/ })).toHaveCount(1);
   await expect(g.getByRole("button", { name: "Retirar CPA-0003 do envio" })).toBeVisible();
   await cabeNaTela(g, "Detalhe do envio");
-  await g.getByRole("button", { name: "Dar ciência de CPA-0002" }).click();
-  await expect(g.getByText(/^Ciência de/)).toBeVisible();
+  await g.getByRole("button", { name: "Decidir sobre CPA-0002" }).click();
+  const decisao = g.getByRole("dialog", { name: "Decidir sobre CPA-0002" });
+  await decisao.getByLabel("Ensaiar assim mesmo").check();
+  await decisao.getByLabel("Motivo da decisão").fill("Dá para ensaiar o topo");
+  await decisao.getByRole("button", { name: "Confirmar decisão" }).click();
+  await expect(g.getByText("Decisão do gestor: Ensaiar assim mesmo")).toBeVisible();
+  await expect(g.getByRole("button", { name: "Dar ciência de CPA-0003" })).toBeVisible();
   await irPara(g, "/home");
   await expect(g.getByRole("link", { name: /1 testemunho chegou danificado ou não chegou/ })).toBeVisible();
 
