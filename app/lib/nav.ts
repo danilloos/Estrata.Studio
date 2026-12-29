@@ -138,6 +138,8 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/lotes", label: "Usinagem", group: "usina", papeis: [...GESTAO, "operador", "fiscal_usina"] },
   // T-250: saída de carga da usina (celular do fiscal da usina).
   { href: "/saidas", label: "Saídas de carga", group: "usina", papeis: [...GESTAO, "operador", "fiscal_usina"] },
+  // Conta de ligante (0249): pedido e chegada; o leitor consulta.
+  { href: "/ligantes", label: "Ligantes", group: "usina", papeis: [...GESTAO, "operador", "fiscal_usina", "leitor"] },
   { href: "/rap", label: "Pilhas de RAP", group: "usina", papeis: [...GESTAO, "operador"] },
   // Pista.
   { href: "/fresagem", label: "Fresagem", group: "pista", papeis: [...GESTAO, "operador"] },
@@ -280,7 +282,7 @@ export function acessoAdminDoMenu(args: {
 }
 
 /** Até quantos destinos o menu pode ter para o celular usar a barra inferior (T-275 M4). */
-export const MAX_DESTINOS_BARRA_INFERIOR = 3;
+export const MAX_DESTINOS_BARRA_INFERIOR = 4;
 
 /** Barra inferior no celular só para menus curtos (hoje: apontador e fiscal da usina). */
 export function usaBarraInferior(grupos: NavGroup[]): boolean {

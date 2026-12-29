@@ -1,0 +1,245 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+
+const h = vi.hoisted(() => ({
+  rpc: vi.fn(),
+  respostas: {} as Record<string, { data: unknown; error: unknown }>,
+  filtros: [] as { tabela: string; op: string; col: string; val: unknown }[],
+}));
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/supabase-server", () => ({
+  createServerClient: async () => ({
+    rpc: h.rpc,
+    from: (tabela: string) => {
+      const c: Record<string, unknown> = {};
+      const resp = () => h.respostas[tabela] ?? { data: [], error: null };
+      for (const op of ["eq", "in", "is"]) {
+        c[op] = (col: string, val: unknown) => {
+          h.filtros.push({ tabela, op, col, val });
+          return c;
+        };
+      }
+      for (const m of ["select", "order", "limit"]) c[m] = () => c;
+      c.range = async (de: number) => (resp().error ? resp() : { data: de === 0 ? resp().data : [], error: null });
+      c.maybeSingle = async () => {
+        const r = resp();
+        return { data: Array.isArray(r.data) ? (r.data[0] ?? null) : r.data, error: r.error };
+      };
+      c.then = (ok: (v: unknown) => unknown, ko: (e: unknown) => unknown) => Promise.resolve(resp()).then(ok, ko);
+      return c;
+    },
+  }),
+}));
+
+import {
+  anularChegada,
+  cancelarEntrega,
+  confirmarChegada,
+  corrigirChegada,
+  criarPedido,
+  definirMinimo,
+  encerrarPedido,
+  FRASES_DO_BANCO,
+  lerContas,
+  lerOpcoesPedido,
+  marcarACaminho,
+  recusa,
+  usinaDoAlvo,
+} from "../queries";
+
+const ID = "00000000-0000-4000-8000-000000000001";
+const ID2 = "00000000-0000-4000-8000-000000000002";
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  h.respostas = {};
+  h.filtros.length = 0;
+  h.rpc.mockResolvedValue({ data: "x1", error: null });
+});
+
+describe("recusa: frase por SQLSTATE", () => {
+  it("a frase escrita pelo banco passa quando é uma das conhecidas", () => {
+    expect(recusa({ code: "42501", message: "Só o gestor ou o administrador encerra o pedido." })).toEqual({ ok: false, error: "Só o gestor ou o administrador encerra o pedido." });
+    expect(recusa({ code: "23514", message: "Este pedido está encerrado. Fale com o gestor." }).error).toBe("Este pedido está encerrado. Fale com o gestor.");
+    expect(recusa({ code: "23505", message: "Esta nota já foi recebida nesta usina." }).error).toBe("Esta nota já foi recebida nesta usina.");
+    expect(recusa({ code: "23503", message: "O tanque precisa ser ativo, da mesma usina e do mesmo ligante da conta." }).error).toBe("O tanque precisa ser ativo, da mesma usina e do mesmo ligante da conta.");
+    expect(recusa({ code: "P0002", message: "Pedido não encontrado." }).error).toBe("Pedido não encontrado.");
+  });
+
+  it("texto desconhecido nunca vai à tela: vale a frase da classe", () => {
+    const interno = "new row for relation \"ligante_pedido\" violates check constraint";
+    expect(recusa({ code: "23514", message: interno }).error).toBe("Os dados são inválidos. Confira e tente de novo.");
+    expect(recusa({ code: "23505", message: interno }).error).toBe("Este registro já existe. Atualize a página.");
+    expect(recusa({ code: "23503", message: interno }).error).toBe("Um dado escolhido não vale para esta conta. Confira e tente de novo.");
+    expect(recusa({ code: "42501", message: interno }).error).toBe("Seu papel nesta usina não permite esta ação.");
+    expect(recusa({ code: "P0002", message: interno }).error).toBe("Registro não encontrado. Atualize a página.");
+  });
+
+  it("frase conhecida com outro código também cai na frase da classe", () => {
+    expect(recusa({ code: "XX000", message: "Pedido não encontrado." }).error).toBe("Não foi possível registrar. Atualize a página e confira antes de tentar de novo.");
+  });
+
+  it("função que o banco ainda não tem, sessão e erro sem código", () => {
+    const sem = "A conta de ligante ainda não está disponível neste banco. Peça a atualização do banco.";
+    expect(recusa({ code: "42883", message: "function does not exist" }).error).toBe(sem);
+    expect(recusa({ code: "PGRST202", message: "x" }).error).toBe(sem);
+    expect(recusa({ code: "28000", message: "x" }).error).toBe("Entre de novo no sistema para continuar.");
+    expect(recusa({ message: "fetch failed" }).error).toBe("Não foi possível registrar. Atualize a página e confira antes de tentar de novo.");
+  });
+
+  it("paridade: toda frase que as funções da 0249 escrevem está na lista do app, e nada além", () => {
+    const sql = fs.readFileSync(path.resolve(__dirname, "../../../../db/migrations/0249_ligante_pedido_recebimento.sql"), "utf8");
+    const funcoes = sql.slice(sql.indexOf("create function public.fn_ligante_recebimento_grava"));
+    const doBanco = new Set([...funcoes.matchAll(/raise exception '((?:[^']|'')*)'\s+using errcode = '(\w+)'/g)].map((m) => m[1].replace(/''/g, "'")));
+    expect(doBanco.size).toBeGreaterThan(30);
+    expect([...doBanco].filter((f) => !FRASES_DO_BANCO.includes(f))).toEqual([]);
+    expect(FRASES_DO_BANCO.filter((f) => !doBanco.has(f))).toEqual([]);
+  });
+});
+
+describe("gravar: cada ação chama a função do banco com os argumentos certos", () => {
+  it("novo pedido", async () => {
+    const r = await criarPedido({ usinaId: ID, liganteId: ID2, obraId: ID, fornecedorId: ID2, toneladas: 120, previstoPara: "2026-12-20", observacao: null });
+    expect(r).toEqual({ ok: true });
+    expect(h.rpc).toHaveBeenCalledWith("ligante_pedido_criar", { p_usina: ID, p_ligante: ID2, p_obra: ID, p_fornecedor: ID2, p_t: 120, p_previsto: "2026-12-20", p_obs: null });
+  });
+
+  it("marcar a caminho, encerrar, cancelar e mínimo", async () => {
+    await marcarACaminho({ pedidoId: ID, toneladas: 30 });
+    expect(h.rpc).toHaveBeenLastCalledWith("ligante_entrega_despachar", { p_pedido: ID, p_t: 30 });
+    await encerrarPedido({ pedidoId: ID, motivo: "fornecedor cancelou" });
+    expect(h.rpc).toHaveBeenLastCalledWith("ligante_pedido_encerrar", { p_pedido: ID, p_motivo: "fornecedor cancelou" });
+    await cancelarEntrega({ entregaId: ID, motivo: "caminhão quebrou" });
+    expect(h.rpc).toHaveBeenLastCalledWith("ligante_entrega_cancelar", { p_entrega: ID, p_motivo: "caminhão quebrou" });
+    await definirMinimo({ contaId: ID, toneladas: null });
+    expect(h.rpc).toHaveBeenLastCalledWith("ligante_conta_minimo", { p_conta: ID, p_t: null });
+  });
+
+  it("confirmar chegada: da entrega a caminho ou direto do pedido aberto", async () => {
+    const v = { id: ID, peso: 29.6, notaNumero: "131", tanqueId: ID2, chegouEm: "2026-12-16T09:20:00-03:00" };
+    await confirmarChegada({ ...v, alvo: "entrega" });
+    expect(h.rpc).toHaveBeenLastCalledWith("ligante_receber", { p_entrega: ID, p_peso: 29.6, p_nota_numero: "131", p_nota_id: null, p_tanque: ID2, p_chegou_em: "2026-12-16T09:20:00-03:00" });
+    await confirmarChegada({ ...v, alvo: "pedido", tanqueId: null });
+    expect(h.rpc).toHaveBeenLastCalledWith("ligante_receber_do_pedido", { p_pedido: ID, p_peso: 29.6, p_nota_numero: "131", p_nota_id: null, p_tanque: null, p_chegou_em: "2026-12-16T09:20:00-03:00" });
+  });
+
+  it("corrigir grava o registro inteiro com o motivo; anular manda só o motivo", async () => {
+    await corrigirChegada({ entregaId: ID, peso: 29.8, notaNumero: "131", tanqueId: null, chegouEm: "2026-12-16T09:20:00-03:00", motivo: "peso errado" });
+    expect(h.rpc).toHaveBeenLastCalledWith("ligante_recebimento_corrigir", {
+      p_entrega: ID, p_peso: 29.8, p_nota_numero: "131", p_nota_id: null, p_tanque: null, p_chegou_em: "2026-12-16T09:20:00-03:00", p_anular: false, p_motivo: "peso errado",
+    });
+    await anularChegada({ entregaId: ID, motivo: "nota por engano" });
+    expect(h.rpc).toHaveBeenLastCalledWith("ligante_recebimento_corrigir", {
+      p_entrega: ID, p_peso: null, p_nota_numero: null, p_nota_id: null, p_tanque: null, p_chegou_em: null, p_anular: true, p_motivo: "nota por engano",
+    });
+  });
+
+  it("recusa do banco vira frase; banco sem a função diz que ainda não está disponível", async () => {
+    h.rpc.mockResolvedValue({ data: null, error: { code: "23505", message: "A chegada desta entrega já foi confirmada. Para mudar, o gestor corrige com o motivo." } });
+    expect(await marcarACaminho({ pedidoId: ID, toneladas: 30 })).toEqual({ ok: false, error: "A chegada desta entrega já foi confirmada. Para mudar, o gestor corrige com o motivo." });
+    h.rpc.mockResolvedValue({ data: null, error: { code: "PGRST202", message: "x" } });
+    expect((await marcarACaminho({ pedidoId: ID, toneladas: 30 })).ok).toBe(false);
+  });
+});
+
+describe("usinaDoAlvo", () => {
+  it("acha a usina pelo pedido, pela entrega ou pela conta; sem achar, nulo", async () => {
+    h.respostas.ligante_pedido = { data: [{ conta: { usina_id: "u1" } }], error: null };
+    h.respostas.ligante_entrega = { data: [{ conta: { usina_id: "u2" } }], error: null };
+    h.respostas.ligante_conta = { data: [{ usina_id: "u3" }], error: null };
+    expect(await usinaDoAlvo({ pedidoId: ID })).toBe("u1");
+    expect(await usinaDoAlvo({ entregaId: ID })).toBe("u2");
+    expect(await usinaDoAlvo({ contaId: ID })).toBe("u3");
+    h.respostas.ligante_conta = { data: [], error: null };
+    expect(await usinaDoAlvo({ contaId: ID })).toBeNull();
+    h.respostas.ligante_conta = { data: null, error: { code: "XX000", message: "x" } };
+    expect(await usinaDoAlvo({ contaId: ID })).toBeNull();
+  });
+});
+
+describe("lerOpcoesPedido", () => {
+  it("usinas ativas com as obras que elas atendem, ligantes e fornecedores ativos", async () => {
+    h.respostas.usina = { data: [{ id: "u1", nome: "Usina Exemplo", usina_obra: [{ obra: { id: "o1", nome: "Obra Norte" } }, { obra: null }] }], error: null };
+    h.respostas.ligante = { data: [{ id: "l1", nome: "CAP 50/70" }], error: null };
+    h.respostas.fornecedor = { data: [{ id: "f1", nome: "Fornecedor Exemplo" }], error: null };
+    expect(await lerOpcoesPedido()).toEqual({
+      ok: true,
+      usinas: [{ id: "u1", nome: "Usina Exemplo", obras: [{ id: "o1", nome: "Obra Norte" }] }],
+      ligantes: [{ id: "l1", nome: "CAP 50/70" }],
+      fornecedores: [{ id: "f1", nome: "Fornecedor Exemplo" }],
+    });
+  });
+
+  it("erro de leitura não vira lista vazia", async () => {
+    h.respostas.usina = { data: null, error: { code: "XX000", message: "boom" } };
+    expect(await lerOpcoesPedido()).toEqual({ ok: false, error: "Não foi possível carregar as opções do pedido. Atualize a página." });
+  });
+});
+
+describe("lerContas", () => {
+  const conta = { id: "c1", usina_id: "u1", ligante_id: "l1", minimo_t: "40.000", usina: { nome: "Usina Exemplo" }, ligante: { nome: "CAP 50/70", codigo: "CAP-50/70" } };
+  const entrega = (id: string, previsto: string, extra: Record<string, unknown> = {}) => ({
+    id, prevista_t: previsto, criado_em: "2026-12-10T10:00:00Z", cancelada_em: null, cancelada_motivo: null, recebimentos: [], ...extra,
+  });
+  const recebimento = (numero: number, peso: string, extra: Record<string, unknown> = {}) => ({
+    numero, peso_t: peso, anulado: false, nota_numero: "101", tanque_id: "t1", chegou_em: "2026-12-12T12:00:00Z", motivo_correcao: null, ...extra,
+  });
+
+  it("monta a conta com pedidos, entregas, situação derivada e a soma a caminho; vale o último registro de chegada", async () => {
+    h.respostas.ligante_conta = { data: [conta], error: null };
+    h.respostas.tanque_ligante = { data: [{ id: "t1", codigo: "T1", usina_id: "u1", ligante_id: "l1" }], error: null };
+    h.respostas.ligante_pedido = {
+      data: [
+        {
+          id: "p1", numero: 12, conta_id: "c1", obra_id: "o1", quantidade_t: "120.000", previsto_para: "2026-12-20", observacao: null,
+          criado_em: "2026-12-02T10:00:00Z", encerrado_em: null, encerrado_motivo: null, obra: { nome: "Obra Norte" }, fornecedor: { nome: "Fornecedor Exemplo" },
+          entregas: [
+            entrega("e1", "30.500", { recebimentos: [recebimento(1, "30.500")] }),
+            entrega("e2", "29.800", { recebimentos: [recebimento(5, "0.000", { anulado: true }), recebimento(2, "29.800", { nota_numero: "118" }), recebimento(7, "29.600", { nota_numero: "118", motivo_correcao: "peso" })] }),
+            entrega("e3", "30.000"),
+            entrega("e4", "10.000", { cancelada_em: "2026-12-11T10:00:00Z", cancelada_motivo: "x" }),
+          ],
+        },
+      ],
+      error: null,
+    };
+    const r = await lerContas();
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const [c] = r.contas;
+    expect(c).toMatchObject({ id: "c1", usinaId: "u1", usinaNome: "Usina Exemplo", liganteNome: "CAP 50/70", minimoT: 40, aCaminhoT: 30 });
+    expect(c.tanques).toEqual([{ id: "t1", codigo: "T1" }]);
+    const [p] = c.pedidos;
+    expect(p).toMatchObject({ id: "p1", numero: 12, obraNome: "Obra Norte", fornecedorNome: "Fornecedor Exemplo", quantidadeT: 120, situacao: "a_caminho", recebidoT: 60.1, aCaminhoT: 30, faltaT: 29.9 });
+    expect(p.entregas.map((e) => [e.id, e.situacao])).toEqual([["e1", "recebida"], ["e2", "recebida"], ["e3", "a_caminho"], ["e4", "cancelada"]]);
+    expect(p.entregas[1].recebimento).toMatchObject({ numero: 7, pesoT: 29.6, motivoCorrecao: "peso" });
+  });
+
+  it("uma conta só: filtra por ela nas duas leituras", async () => {
+    h.respostas.ligante_conta = { data: [conta], error: null };
+    await lerContas("c1");
+    expect(h.filtros).toContainEqual({ tabela: "ligante_conta", op: "eq", col: "id", val: "c1" });
+    expect(h.filtros).toContainEqual({ tabela: "ligante_pedido", op: "eq", col: "conta_id", val: "c1" });
+  });
+
+  it("conta sem pedido nem mínimo", async () => {
+    h.respostas.ligante_conta = { data: [{ ...conta, minimo_t: null }], error: null };
+    const r = await lerContas();
+    expect(r.ok && r.contas[0]).toMatchObject({ minimoT: null, aCaminhoT: 0, pedidos: [] });
+  });
+
+  it("banco sem as tabelas: indisponível, sem quebrar", async () => {
+    for (const code of ["42P01", "PGRST205"]) {
+      h.respostas.ligante_conta = { data: null, error: { code, message: "relation does not exist" } };
+      expect(await lerContas()).toEqual({ ok: false, indisponivel: true, error: "A conta de ligante ainda não está disponível neste banco. Peça a atualização do banco." });
+    }
+  });
+
+  it("outro erro de leitura não vira falso vazio", async () => {
+    h.respostas.ligante_conta = { data: null, error: { code: "XX000", message: "boom" } };
+    expect(await lerContas()).toEqual({ ok: false, indisponivel: false, error: "Não foi possível carregar as contas de ligante. Atualize a página." });
+  });
+});

@@ -330,7 +330,7 @@ describe("Sidebar", () => {
       mockPathname.mockReturnValue("/home");
       const { container } = render(<Sidebar context={{ ...CTX, papel: null }} />);
       const titulos = [...container.querySelectorAll("[data-nav-group-toggle]")].map((t) => t.textContent?.replace("▶", "").trim());
-      expect(titulos).toEqual(["Acompanhar", "Laboratório", "Acervo"]);
+      expect(titulos).toEqual(["Acompanhar", "Usina", "Laboratório", "Acervo"]);
     });
 
     it("todo item do menu tem ícone mapeado; na tela o ícone é aria-hidden", () => {

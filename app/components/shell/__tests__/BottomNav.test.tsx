@@ -32,13 +32,13 @@ describe("BottomNav (T-275 M4)", () => {
     const nav = screen.getByRole("navigation", { name: "Navegação principal" });
     expect(nav.className).toContain("lg:hidden");
     const links = screen.getAllByRole("link");
-    expect(links.map((a) => a.textContent)).toEqual(["Usinagem", "Saídas de carga", "Caminhões"]);
+    expect(links.map((a) => a.textContent)).toEqual(["Usinagem", "Saídas de carga", "Ligantes", "Caminhões"]);
     links.forEach((a) => expect(a.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true"));
   });
 
   it("cada destino é uma parada de Tab só (o link); o wrapper do toque não entra no Tab", () => {
     const { container } = render(<BottomNav itens={destinos("fiscal_usina")} />);
-    expect(screen.getAllByRole("link")).toHaveLength(3);
+    expect(screen.getAllByRole("link")).toHaveLength(4);
     expect(paradasDeTab(container)).toHaveLength(0);
   });
 
@@ -70,6 +70,6 @@ describe("BottomNav (T-275 M4)", () => {
   it("sem reduzir movimento também renderiza", () => {
     reduzido.valor = false;
     render(<BottomNav itens={destinos("fiscal_usina")} />);
-    expect(screen.getAllByRole("link")).toHaveLength(3);
+    expect(screen.getAllByRole("link")).toHaveLength(4);
   });
 });

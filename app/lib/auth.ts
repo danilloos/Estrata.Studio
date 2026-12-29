@@ -900,6 +900,38 @@ export async function podeEncerrarRetencao(usinaId: string): Promise<boolean> {
   return podePorUsina("pode_encerrar_retencao", usinaId);
 }
 
+/** Conta de ligante (0249): confirmar chegada — gestor, operador ou fiscal da usina. Espelha `pode_receber_ligante(usina)`. */
+export async function podeReceberLigante(usinaId: string): Promise<boolean> {
+  return podePorUsina("pode_receber_ligante", usinaId);
+}
+
+/** Conta de ligante (0249): pedido, correção, cancelamento, encerramento e mínimo — gestor ou admin. Espelha `pode_gerir_ligante(usina)`. */
+export async function podeGerirLigante(usinaId: string): Promise<boolean> {
+  return podePorUsina("pode_gerir_ligante", usinaId);
+}
+
+/**
+ * Conta de ligante (0249): marcar caminhão a caminho — o gestor da usina ou quem escreve em alguma obra
+ * atendida por ela (operador). O fiscal da usina não marca. Espelha o que `ligante_entrega_despachar` aceita.
+ */
+export async function podeMarcarLigante(usinaId: string): Promise<boolean> {
+  if (!usinaId) return false;
+  if (await podeGerirLigante(usinaId)) return true;
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.from("usina_obra").select("obra_id").eq("usina_id", usinaId);
+  if (error) {
+    logger.warn({ err: error }, "[auth.podeMarcarLigante]");
+    return false;
+  }
+  for (const o of (data ?? []) as { obra_id: string }[]) if (await lerPodeEscrever(o.obra_id)) return true;
+  return false;
+}
+
+/** Quem abre `/ligantes`: a mesma regra de `/lotes` (a leitura da conta no banco confere o resto). */
+export async function podeVerLigantes(obraId?: string | null): Promise<boolean> {
+  return podeVerLotes(obraId);
+}
+
 /**
  * T-272 F3 (DECISÃO-112, revê a 108): aprovar projeto de dosagem — só o admin do cliente; o gestor
  * prepara e pede. Espelha `pode_aprovar_dosagem()` (migration 0161; o isolamento entre clientes vem

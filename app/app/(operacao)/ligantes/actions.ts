@@ -1,0 +1,105 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import type { ZodType } from "zod";
+import { podeGerirLigante, podeMarcarLigante, podeReceberLigante, requireUser } from "@/lib/auth";
+import { erroDeCampo } from "@/lib/form/field-errors";
+import {
+  anularChegada,
+  cancelarEntrega,
+  confirmarChegada,
+  corrigirChegada,
+  criarPedido,
+  definirMinimo,
+  encerrarPedido,
+  marcarACaminho,
+  usinaDoAlvo,
+} from "@/lib/ligante_conta/queries";
+import {
+  ANULACAO_SCHEMA,
+  A_CAMINHO_SCHEMA,
+  CANCELAMENTO_SCHEMA,
+  CHEGADA_SCHEMA,
+  CORRECAO_SCHEMA,
+  ENCERRAMENTO_SCHEMA,
+  MINIMO_SCHEMA,
+  PEDIDO_SCHEMA,
+} from "@/lib/ligante_conta/schema";
+
+/**
+ * Conta de ligante (0249). Cada ação: sessão, validação, usina do alvo, papel na usina (a mesma função do botão), gravar.
+ * O banco confere tudo de novo; aqui a frase de papel sai antes de ir ao banco.
+ */
+
+export type AcaoLigante = { ok: true } | { ok: false; error: string; fieldErrors?: Record<string, string> };
+type Entrada = Record<string, unknown>;
+
+const NAO_ENCONTRADO = "Registro não encontrado ou sem permissão. Atualize a página.";
+const SO_GESTOR = "Seu papel nesta usina não permite esta ação. Fale com o gestor da obra.";
+const SO_GESTOR_OU_OPERADOR = "Só o gestor ou o operador marca o caminhão a caminho.";
+const SO_CONSULTA_LIGANTE = "Seu papel nesta usina só consulta a conta de ligante.";
+
+async function executar<T>(
+  entrada: Entrada,
+  schema: ZodType<T>,
+  usinaDe: (v: T) => Promise<string | null> | string,
+  pode: (usinaId: string) => Promise<boolean>,
+  negado: string,
+  gravar: (v: T) => Promise<{ ok: true } | { ok: false; error: string }>
+): Promise<AcaoLigante> {
+  const parsed = schema.safeParse(entrada);
+  if (!parsed.success) return erroDeCampo<AcaoLigante>(parsed.error);
+  const usinaId = await usinaDe(parsed.data);
+  if (!usinaId) return { ok: false, error: NAO_ENCONTRADO };
+  if (!(await pode(usinaId))) return { ok: false, error: negado };
+  const r = await gravar(parsed.data);
+  if (r.ok) revalidatePath("/ligantes", "layout");
+  return r;
+}
+
+export async function criarPedidoAction(entrada: Entrada): Promise<AcaoLigante> {
+  await requireUser();
+  return executar(entrada, PEDIDO_SCHEMA, (v) => v.usinaId, (u) => podeGerirLigante(u), SO_GESTOR, criarPedido);
+}
+
+export async function marcarACaminhoAction(entrada: Entrada): Promise<AcaoLigante> {
+  await requireUser();
+  return executar(entrada, A_CAMINHO_SCHEMA, (v) => usinaDoAlvo({ pedidoId: v.pedidoId }), (u) => podeMarcarLigante(u), SO_GESTOR_OU_OPERADOR, marcarACaminho);
+}
+
+export async function confirmarChegadaAction(entrada: Entrada): Promise<AcaoLigante> {
+  await requireUser();
+  return executar(
+    entrada,
+    CHEGADA_SCHEMA,
+    (v) => usinaDoAlvo(v.alvo === "pedido" ? { pedidoId: v.id } : { entregaId: v.id }),
+    (u) => podeReceberLigante(u),
+    SO_CONSULTA_LIGANTE,
+    confirmarChegada
+  );
+}
+
+/** Corrigir (todos os dados) ou anular (só o motivo); só o gestor. */
+export async function corrigirChegadaAction(entrada: Entrada & { anular?: boolean }): Promise<AcaoLigante> {
+  await requireUser();
+  const porEntrega = (v: { entregaId: string }) => usinaDoAlvo({ entregaId: v.entregaId });
+  const pode = (u: string) => podeGerirLigante(u);
+  return entrada.anular === true
+    ? executar(entrada, ANULACAO_SCHEMA, porEntrega, pode, SO_GESTOR, anularChegada)
+    : executar(entrada, CORRECAO_SCHEMA, porEntrega, pode, SO_GESTOR, corrigirChegada);
+}
+
+export async function encerrarPedidoAction(entrada: Entrada): Promise<AcaoLigante> {
+  await requireUser();
+  return executar(entrada, ENCERRAMENTO_SCHEMA, (v) => usinaDoAlvo({ pedidoId: v.pedidoId }), (u) => podeGerirLigante(u), SO_GESTOR, encerrarPedido);
+}
+
+export async function cancelarEntregaAction(entrada: Entrada): Promise<AcaoLigante> {
+  await requireUser();
+  return executar(entrada, CANCELAMENTO_SCHEMA, (v) => usinaDoAlvo({ entregaId: v.entregaId }), (u) => podeGerirLigante(u), SO_GESTOR, cancelarEntrega);
+}
+
+export async function definirMinimoAction(entrada: Entrada): Promise<AcaoLigante> {
+  await requireUser();
+  return executar(entrada, MINIMO_SCHEMA, (v) => usinaDoAlvo({ contaId: v.contaId }), (u) => podeGerirLigante(u), SO_GESTOR, definirMinimo);
+}

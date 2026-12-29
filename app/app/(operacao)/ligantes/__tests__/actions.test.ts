@@ -1,0 +1,127 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+const h = vi.hoisted(() => ({
+  requireUser: vi.fn(),
+  podeGerir: vi.fn(),
+  podeReceber: vi.fn(),
+  podeMarcar: vi.fn(),
+  usinaDoAlvo: vi.fn(),
+  q: {
+    criarPedido: vi.fn(),
+    marcarACaminho: vi.fn(),
+    confirmarChegada: vi.fn(),
+    corrigirChegada: vi.fn(),
+    anularChegada: vi.fn(),
+    encerrarPedido: vi.fn(),
+    cancelarEntrega: vi.fn(),
+    definirMinimo: vi.fn(),
+  },
+  revalidate: vi.fn(),
+}));
+vi.mock("@/lib/auth", () => ({
+  requireUser: h.requireUser,
+  podeGerirLigante: h.podeGerir,
+  podeReceberLigante: h.podeReceber,
+  podeMarcarLigante: h.podeMarcar,
+}));
+vi.mock("@/lib/ligante_conta/queries", () => ({ usinaDoAlvo: h.usinaDoAlvo, ...h.q }));
+vi.mock("next/cache", () => ({ revalidatePath: h.revalidate }));
+
+import {
+  cancelarEntregaAction,
+  confirmarChegadaAction,
+  corrigirChegadaAction,
+  criarPedidoAction,
+  definirMinimoAction,
+  encerrarPedidoAction,
+  marcarACaminhoAction,
+} from "../actions";
+
+const ID = "00000000-0000-4000-8000-000000000001";
+const USINA = "00000000-0000-4000-8000-0000000000a1";
+const pedido = { usinaId: USINA, liganteId: ID, obraId: ID, fornecedorId: ID, toneladas: "120", previstoPara: "", observacao: "" };
+const chegada = { alvo: "entrega", id: ID, peso: "29,6", notaNumero: "131", tanqueId: "", chegouEm: "2026-12-16T09:20" };
+const correcao = { entregaId: ID, peso: "29,6", notaNumero: "131", tanqueId: "", chegouEm: "2026-12-16T09:20", motivo: "peso errado" };
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  h.requireUser.mockResolvedValue({ id: "u1" });
+  h.podeGerir.mockResolvedValue(true);
+  h.podeReceber.mockResolvedValue(true);
+  h.podeMarcar.mockResolvedValue(true);
+  h.usinaDoAlvo.mockResolvedValue(USINA);
+  for (const f of Object.values(h.q)) f.mockResolvedValue({ ok: true });
+});
+
+/** Quem pode o quê: a função de papel de cada ação, a mesma do botão. */
+const CASOS: [string, () => Promise<{ ok: boolean; error?: string }>, "podeGerir" | "podeReceber" | "podeMarcar", keyof typeof h.q][] = [
+  ["criar pedido", () => criarPedidoAction(pedido), "podeGerir", "criarPedido"],
+  ["marcar a caminho", () => marcarACaminhoAction({ pedidoId: ID, toneladas: "30" }), "podeMarcar", "marcarACaminho"],
+  ["confirmar chegada", () => confirmarChegadaAction(chegada), "podeReceber", "confirmarChegada"],
+  ["corrigir chegada", () => corrigirChegadaAction({ ...correcao, anular: false }), "podeGerir", "corrigirChegada"],
+  ["anular chegada", () => corrigirChegadaAction({ entregaId: ID, anular: true, motivo: "engano" }), "podeGerir", "anularChegada"],
+  ["encerrar pedido", () => encerrarPedidoAction({ pedidoId: ID, motivo: "fornecedor cancelou" }), "podeGerir", "encerrarPedido"],
+  ["cancelar entrega", () => cancelarEntregaAction({ entregaId: ID, motivo: "caminhão quebrou" }), "podeGerir", "cancelarEntrega"],
+  ["definir mínimo", () => definirMinimoAction({ contaId: ID, toneladas: "40" }), "podeGerir", "definirMinimo"],
+];
+
+describe.each(CASOS)("%s", (_nome, agir, funcao, gravar) => {
+  it("quem pode grava e as telas são atualizadas", async () => {
+    expect(await agir()).toEqual({ ok: true });
+    expect(h.q[gravar]).toHaveBeenCalledTimes(1);
+    expect(h[funcao]).toHaveBeenCalledWith(USINA);
+    expect(h.revalidate).toHaveBeenCalledWith("/ligantes", "layout");
+  });
+
+  it("quem não pode recebe a frase de papel e nada é gravado", async () => {
+    h[funcao].mockResolvedValue(false);
+    const r = await agir();
+    expect(r.ok).toBe(false);
+    expect(r.error).toMatch(/papel|gestor|operador/i);
+    expect(h.q[gravar]).not.toHaveBeenCalled();
+    expect(h.revalidate).not.toHaveBeenCalled();
+  });
+
+  it("exige a sessão antes de tudo", async () => {
+    h.requireUser.mockRejectedValue(new Error("sem sessão"));
+    await expect(agir()).rejects.toThrow("sem sessão");
+    expect(h.q[gravar]).not.toHaveBeenCalled();
+  });
+
+  it("alvo que a sessão não vê (pedido, entrega ou conta fora do alcance) é recusado", async () => {
+    if (gravar === "criarPedido") return; // a usina vem do formulário e o banco confere o alcance
+    h.usinaDoAlvo.mockResolvedValue(null);
+    const r = await agir();
+    expect(r).toEqual({ ok: false, error: "Registro não encontrado ou sem permissão. Atualize a página." });
+    expect(h.q[gravar]).not.toHaveBeenCalled();
+  });
+});
+
+describe("validação e resposta", () => {
+  it("dado inválido volta com o erro de campo, sem consultar papel nem gravar", async () => {
+    const r = await confirmarChegadaAction({ ...chegada, notaNumero: "" });
+    expect(r).toMatchObject({ ok: false, fieldErrors: { notaNumero: "Informe o número da nota fiscal." } });
+    expect(h.podeReceber).not.toHaveBeenCalled();
+    expect(h.q.confirmarChegada).not.toHaveBeenCalled();
+  });
+
+  it("entrega a caminho: o alvo vem do pedido da entrega; do pedido aberto, do pedido", async () => {
+    await confirmarChegadaAction({ ...chegada, alvo: "pedido" });
+    expect(h.usinaDoAlvo).toHaveBeenLastCalledWith({ pedidoId: ID });
+    await confirmarChegadaAction(chegada);
+    expect(h.usinaDoAlvo).toHaveBeenLastCalledWith({ entregaId: ID });
+  });
+
+  it("os valores chegam ao banco já convertidos", async () => {
+    await confirmarChegadaAction(chegada);
+    expect(h.q.confirmarChegada).toHaveBeenCalledWith({ alvo: "entrega", id: ID, peso: 29.6, notaNumero: "131", tanqueId: null, chegouEm: "2026-12-16T09:20:00-03:00" });
+    await definirMinimoAction({ contaId: ID, toneladas: "" });
+    expect(h.q.definirMinimo).toHaveBeenCalledWith({ contaId: ID, toneladas: null });
+  });
+
+  it("recusa do banco volta como está, sem atualizar as telas", async () => {
+    h.q.encerrarPedido.mockResolvedValue({ ok: false, error: "Este pedido já foi encerrado." });
+    expect(await encerrarPedidoAction({ pedidoId: ID, motivo: "x" })).toEqual({ ok: false, error: "Este pedido já foi encerrado." });
+    expect(h.revalidate).not.toHaveBeenCalled();
+  });
+});

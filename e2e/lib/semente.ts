@@ -120,6 +120,15 @@ export async function semearNcs(
   return ids;
 }
 
+/** Um ligante (cadastro global) e um fornecedor do cliente, fictícios, para a conta de ligante da usina da semente. Devolve os nomes que a tela mostra. */
+export async function semearLigante(campo: Campo): Promise<{ ligante: string; fornecedor: string }> {
+  const ligante = `Emulsão ${unico("l")}`;
+  const fornecedor = `Fornecedor ${unico("f")}`;
+  await consultarBanco(`insert into public.ligante (codigo, nome, categoria) values ('E2E-${unico("c").toUpperCase()}', '${ligante}', 'emulsao_convencional')`);
+  await consultarBanco(`insert into public.fornecedor (tenant_id, nome) select tenant_id, '${fornecedor}' from obra where id = '${campo.ids.obra}'`);
+  return { ligante, fornecedor };
+}
+
 export const LARGURA_CELULAR = 360;
 
 /**

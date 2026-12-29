@@ -494,9 +494,12 @@ button:not(.btn, :disabled):active {
 [data-form-panel-corpo] form > :last-child:is(button[type="submit"], :has(button[type="submit"])) {
   position: sticky;
   bottom: 0;
+  z-index: 1;
+}
+/* Fundo de papel só na caixa que envolve os botões: no botão solto ele apagaria o azul. */
+[data-form-panel-corpo] form > :last-child:has(button[type="submit"]) {
   background: var(--color-paper);
   padding-top: 0.5rem;
-  z-index: 1;
 }
 
 .animate-overlay-enter {

@@ -1,0 +1,42 @@
+import { ErrorState } from "@/components/ui/ErrorState";
+import { lerContas } from "@/lib/ligante_conta/queries";
+import { opcoesParaPedido } from "@/lib/ligante_conta/opcoes";
+import { permissoesPorUsina } from "@/lib/ligante_conta/permissoes";
+import { opcoesDeChegada } from "@/lib/ligante_conta/status";
+import { PainelLigantes } from "./PainelLigantes";
+
+/**
+ * Painel de ligantes (0249): uma linha por usina e ligante, com o que está a caminho e o mínimo.
+ * O saldo da conta ainda não abre nesta fatia: a coluna diz "Sem saldo" e não inventa número.
+ * Banco sem as tabelas: a frase "ainda não está disponível", sem quebrar a tela.
+ */
+export default async function LigantesPage() {
+  const leitura = await lerContas();
+  const cabecalho = (
+    <header>
+      <h1 className="font-display text-app-h1 text-forest-ink">Ligantes</h1>
+      <p className="mt-1 text-app-body text-lichen max-w-2xl">Uma linha por usina e ligante. Veja o que está a caminho, confirme a chegada e faça o pedido.</p>
+    </header>
+  );
+
+  if (!leitura.ok) {
+    return (
+      <div className="space-y-5 p-4 lg:p-6 max-w-[1400px] mx-auto">
+        {cabecalho}
+        <div className="rounded-card bg-section-registry elev-lattice">
+          <ErrorState titulo={leitura.indisponivel ? "A conta de ligante ainda não está disponível" : "Não foi possível carregar as contas"} descricao={leitura.error} />
+        </div>
+      </div>
+    );
+  }
+
+  const [pode, opcoesPedido] = await Promise.all([permissoesPorUsina(leitura.contas.map((c) => c.usinaId)), opcoesParaPedido()]);
+  const comReceber = leitura.contas.filter((c) => pode[c.usinaId]?.receber);
+
+  return (
+    <div className="space-y-5 p-4 lg:p-6 max-w-[1400px] mx-auto">
+      {cabecalho}
+      <PainelLigantes contas={leitura.contas} opcoesPedido={opcoesPedido} opcoesChegada={opcoesDeChegada(comReceber)} podeReceber={comReceber.length > 0} />
+    </div>
+  );
+}

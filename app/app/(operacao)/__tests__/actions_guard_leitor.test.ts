@@ -100,6 +100,17 @@ const EQUIVALENTE: Record<string, Record<string, { funcao: string; motivo: strin
       motivo: "0246: decidir sobre a peça danificada é só do gestor e do administrador; `podeEscrever` deixaria o operador passar",
     },
   },
+  // 0249: a conta de ligante é por usina. Gerir é do gestor e do administrador; marcar a caminho inclui o operador; receber inclui o fiscal da usina.
+  // Prova: `ligantes/__tests__/actions.test.ts`, `lib/__tests__/auth_ligante.test.ts` e a suíte de acesso do banco.
+  "ligantes/actions.ts": {
+    criarPedidoAction: { funcao: "podeGerirLigante", motivo: "0249: pedir ligante é só do gestor e do administrador; `podeEscrever` deixaria o operador passar" },
+    marcarACaminhoAction: { funcao: "podeMarcarLigante", motivo: "0249: marcar caminhão a caminho é do gestor e do operador, não do fiscal; função própria da usina" },
+    confirmarChegadaAction: { funcao: "podeReceberLigante", motivo: "0249: o fiscal da usina confirma a chegada, mas não escreve na obra; `podeEscrever` o barraria" },
+    corrigirChegadaAction: { funcao: "podeGerirLigante", motivo: "0249: corrigir ou anular chegada é só do gestor e do administrador, com motivo" },
+    encerrarPedidoAction: { funcao: "podeGerirLigante", motivo: "0249: encerrar pedido é só do gestor e do administrador, com motivo" },
+    cancelarEntregaAction: { funcao: "podeGerirLigante", motivo: "0249: cancelar entrega é só do gestor e do administrador, com motivo" },
+    definirMinimoAction: { funcao: "podeGerirLigante", motivo: "0249: o mínimo da conta é só do gestor e do administrador" },
+  },
   "sondagens/testemunho_actions.ts": {
     reabrirTestemunhoAction: {
       funcao: "podeReabrirTestemunho",
