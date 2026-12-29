@@ -9,6 +9,7 @@ import { createServerClient } from "@/lib/supabase-server";
 import { logger } from "@/lib/logger";
 import { FICHA_CATALOG } from "@/lib/domain/ficha_catalogo";
 import { createFicha } from "@/lib/ficha/queries";
+import { feLigaTraco } from "@/lib/ficha/status";
 import {
   FICHA_INSERT_SCHEMA,
   buildFichaInsert,
@@ -70,6 +71,13 @@ export async function consultarEquipamentoAction(
   };
 }
 
+/** Mistura (traço de projeto), opcional; só vale nas fichas de mistura asfáltica (DECISÃO-474). */
+const TRACO_ID = z
+  .string()
+  .guid("Mistura inválida")
+  .optional()
+  .or(z.literal("").transform(() => undefined));
+
 const ABRIR_FICHA_SCHEMA = z.object({
   obraId: z.string().guid("Obra inválida"),
   trechoId: z.string().guid("Trecho inválido"),
@@ -90,6 +98,7 @@ const ABRIR_FICHA_SCHEMA = z.object({
     .guid("Equipamento inválido")
     .optional()
     .or(z.literal("").transform(() => undefined)),
+  tracoId: TRACO_ID,
 });
 
 export type AbrirFichaResult =
@@ -119,12 +128,13 @@ export async function abrirFichaAction(input: {
   comentarioEtapa?: string;
   feCode: string;
   equipamentoId?: string;
+  tracoId?: string;
 }): Promise<AbrirFichaResult> {
   const parsed = ABRIR_FICHA_SCHEMA.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   }
-  const { obraId, trechoId, etapaObraId, comentarioEtapa, feCode, equipamentoId } = parsed.data;
+  const { obraId, trechoId, etapaObraId, comentarioEtapa, feCode, equipamentoId, tracoId } = parsed.data;
   if (!(await podeEscrever(obraId))) return { ok: false, error: SO_CONSULTA };
 
   await requireUser();
@@ -215,6 +225,7 @@ export async function abrirFichaAction(input: {
     resultado_bruto: {},
     etapa_obra_id: etapaObraId,
     comentario_etapa: comentarioEtapa,
+    projeto_dosagem_id: feLigaTraco(feCode) ? tracoId : undefined,
   };
   const parsedValues = FICHA_INSERT_SCHEMA.safeParse(formValues);
   if (!parsedValues.success) {
@@ -256,6 +267,7 @@ const ABRIR_FICHA_LABORATORIO_SCHEMA = z.object({
     .guid("Equipamento inválido")
     .optional()
     .or(z.literal("").transform(() => undefined)),
+  tracoId: TRACO_ID,
 });
 
 /**
@@ -267,12 +279,13 @@ export async function abrirFichaLaboratorioAction(input: {
   obraId: string;
   feCode: string;
   equipamentoId?: string;
+  tracoId?: string;
 }): Promise<AbrirFichaResult> {
   const parsed = ABRIR_FICHA_LABORATORIO_SCHEMA.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   }
-  const { obraId, feCode, equipamentoId } = parsed.data;
+  const { obraId, feCode, equipamentoId, tracoId } = parsed.data;
   await requireUser();
   if (!(await podePreencherFicha(obraId))) return { ok: false, error: SO_CONSULTA };
 
@@ -306,6 +319,7 @@ export async function abrirFichaLaboratorioAction(input: {
       ...(spec.atributos.some((c) => c.name === "data_coleta") ? { data_coleta: hoje } : {}),
     },
     resultado_bruto: {},
+    projeto_dosagem_id: feLigaTraco(feCode) ? tracoId : undefined,
   });
   if (!parsedValues.success) {
     return { ok: false, error: parsedValues.error.issues[0]?.message ?? "Dados da ficha inválidos." };

@@ -21,6 +21,8 @@ import {
   abrirFichaAction,
   type EquipamentoResumo,
 } from "./actions";
+import { feLigaTraco } from "@/lib/ficha/status";
+import type { TracoOpcao } from "@/lib/ficha/traco";
 
 /**
  * NovaFichaWizard (funil Control S2, 2026-08-24) — entrada única do menu
@@ -95,6 +97,7 @@ export function NovaFichaWizard({
   trechos,
   etapas,
   feCodes,
+  tracos = [],
   obraSelecionada,
   podeConfigurarEtapas = false,
 }: {
@@ -104,6 +107,8 @@ export function NovaFichaWizard({
   trechos: readonly TrechoOption[];
   etapas: readonly EtapaOption[];
   feCodes: readonly FeOption[];
+  /** Misturas da concessão da obra; aparecem só no ensaio de mistura asfáltica. */
+  tracos?: readonly TracoOpcao[];
   obraSelecionada: string;
   /** Admin pode cadastrar etapa em /admin/obras/[id] — habilita o link do aviso "Obra sem etapa". */
   podeConfigurarEtapas?: boolean;
@@ -125,6 +130,7 @@ export function NovaFichaWizard({
   const [comentarioEtapa, setComentarioEtapa] = useState("");
   const [classe, setClasse] = useState("");
   const [feCode, setFeCode] = useState("");
+  const [tracoId, setTracoId] = useState("");
 
   const [pending, setPending] = useState(false);
   const [erroAbrir, setErroAbrir] = useState<string | null>(null);
@@ -166,6 +172,7 @@ export function NovaFichaWizard({
     setObraId(novaObra);
     setTrechoId("");
     setEtapaObraId("");
+    setTracoId("");
     const params = new URLSearchParams();
     if (equipamento) params.set("equipamento", equipamento.id);
     else if (codigo.trim()) params.set("codigo", codigo.trim());
@@ -178,6 +185,7 @@ export function NovaFichaWizard({
     const feAtual = feCodes.find((f) => f.code === feCode);
     if (feAtual && categoriaDaFamilia(feAtual.familia) !== novaClasse) {
       setFeCode("");
+      setTracoId("");
     }
   }
 
@@ -193,6 +201,7 @@ export function NovaFichaWizard({
         comentarioEtapa: comentarioEtapa.trim() || undefined,
         feCode,
         equipamentoId: equipamento?.id,
+        tracoId: tracoId || undefined,
       });
       if (!result.ok) {
         setErroAbrir(result.error);
@@ -552,7 +561,10 @@ export function NovaFichaWizard({
             <select
               id="nova-ficha-fe"
               value={feCode}
-              onChange={(e) => setFeCode(e.target.value)}
+              onChange={(e) => {
+                setFeCode(e.target.value);
+                if (!feLigaTraco(e.target.value)) setTracoId("");
+              }}
               data-testid="nova-ficha-select-fe"
               className={selectCls}
             >
@@ -569,6 +581,28 @@ export function NovaFichaWizard({
                 : feCodesFiltrados.map(opcaoFe)}
             </select>
           </div>
+
+          {feLigaTraco(feCode) && tracos.length > 0 && (
+            <div>
+              <label htmlFor="nova-ficha-traco" className={labelCls}>
+                Mistura (traço de projeto), opcional
+              </label>
+              <select
+                id="nova-ficha-traco"
+                value={tracoId}
+                onChange={(e) => setTracoId(e.target.value)}
+                data-testid="nova-ficha-select-traco"
+                className={selectCls}
+              >
+                <option value="">Não informar agora</option>
+                {tracos.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.rotulo}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div className="flex gap-2 pt-1">
             <button type="button" onClick={() => setStep(3)} className={btnVoltar}>
@@ -629,6 +663,12 @@ export function NovaFichaWizard({
                 {feCode} — {feLabel}
               </dd>
             </div>
+            {tracoId && (
+              <div>
+                <dt className="text-app-label text-lichen">Mistura</dt>
+                <dd className="font-semibold text-forest-ink">{tracos.find((t) => t.id === tracoId)?.rotulo ?? tracoId}</dd>
+              </div>
+            )}
           </dl>
           <p className="text-app-label text-mist">
             A ficha abre em status <strong>rascunho</strong> — os dados do

@@ -17,6 +17,8 @@ vi.mock("@/lib/auth", () => ({
 vi.mock("@/lib/ficha/queries", () => ({ updateFichaLote, updateFichaBody: vi.fn(), getFichaById }));
 vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("@/lib/ficha/valores_projeto", () => ({ valoresDeProjetoDaFicha: vi.fn(), brutoDeProjetoDaFicha: vi.fn() }));
+vi.mock("@/lib/ficha/gmm_leitura", () => ({ contextoGmm: vi.fn() }));
+vi.mock("@/lib/ficha/traco", () => ({ updateFichaTraco: vi.fn() }));
 vi.mock("@/lib/ficha/calculo", () => ({ calcularFicha: vi.fn() }));
 
 import { updateFichaLoteAction } from "../actions";

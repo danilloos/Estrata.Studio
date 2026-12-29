@@ -30,6 +30,7 @@ vi.mock("@/lib/ficha/laboratorio", () => ({
   listObrasLaboratorio: vi.fn(async () => [{ id: "o1", nome: "Obra Um" }, { id: "o2", nome: "Obra Dois" }]),
   listEquipamentosLaboratorio: vi.fn(async () => []),
 }));
+vi.mock("@/lib/ficha/traco", () => ({ listTracosParaFicha: async (obra: string) => [{ id: `t-${obra}`, rotulo: "PD" }] }));
 vi.mock("../NovaFichaLaboratorio", () => ({
   NovaFichaLaboratorio: (p: Record<string, unknown>) => {
     labProps.ultimo = p;
@@ -62,6 +63,7 @@ describe("/fichas/nova: acesso", () => {
     expect(screen.getByTestId("nova-lab")).toBeInTheDocument();
     expect(auth.porObra).toHaveBeenCalledWith(["o1", "o2"]);
     expect(labProps.ultimo?.feHabilitadasPorObra).toEqual({ o1: ["FE07"], o2: ["FE17"] });
+    expect(labProps.ultimo?.tracosPorObra).toEqual({ o1: [{ id: "t-o1", rotulo: "PD" }], o2: [{ id: "t-o2", rotulo: "PD" }] });
   });
 
   it("leitor: mostra o aviso de só consulta e não monta o assistente", async () => {

@@ -10,6 +10,8 @@ const h = vi.hoisted(() => ({
   podeVerLotes: vi.fn<(obra?: string | null) => Promise<boolean>>(),
   podeCancelar: vi.fn<(projeto: string) => Promise<boolean>>(),
   avisosRecebimento: vi.fn<(projeto: string) => Promise<number>>(),
+  podeValidar: vi.fn<(obra: string) => Promise<boolean>>(),
+  gmmMudada: vi.fn<(obra: string) => Promise<{ id: string; codigo: string }[]>>(),
   atalhos: [] as { href: string }[],
   getHomeKpis: vi.fn<(obra: string, ver?: boolean) => Promise<object>>(),
   getObraNc: vi.fn<(obra: string, ver?: boolean) => Promise<object | null>>(),
@@ -29,6 +31,7 @@ vi.mock("@/lib/auth", () => ({
   podeVerRelatorios: (obra?: string | null) => h.podeVerRelatorios(obra),
   podeVerLotes: (obra?: string | null) => h.podeVerLotes(obra),
   podeCancelarRemessa: (projeto: string) => h.podeCancelar(projeto),
+  podeValidarFicha: (obra: string) => h.podeValidar(obra),
 }));
 vi.mock("@/lib/supabase-server", () => ({
   createServerClient: async () => ({
@@ -43,6 +46,7 @@ vi.mock("@/lib/home/queries", () => ({
   getHomeAcessos: async () => h.acessos,
 }));
 vi.mock("@/lib/testemunho/recebimento", () => ({ avisosDeRecebimento: (projeto: string) => h.avisosRecebimento(projeto) }));
+vi.mock("@/lib/ficha/gmm_leitura", () => ({ fichasComGmmMudada: (obra: string) => h.gmmMudada(obra) }));
 vi.mock("@/lib/mapas/queries", () => ({ getObraNc: (obra: string, ver?: boolean) => h.getObraNc(obra, ver) }));
 vi.mock("@/lib/tarefa/queries", () => ({ countTarefasAtivasUsuario: async () => 0 }));
 vi.mock("@/components/home/HomeMapFirst", () => ({
@@ -70,6 +74,8 @@ beforeEach(() => {
   h.podeVerLotes.mockReset().mockImplementation(async () => h.verLotes);
   h.podeCancelar.mockReset().mockResolvedValue(true);
   h.avisosRecebimento.mockReset().mockResolvedValue(0);
+  h.podeValidar.mockReset().mockResolvedValue(true);
+  h.gmmMudada.mockReset().mockResolvedValue([]);
   h.getHomeKpis.mockReset().mockResolvedValue({});
   h.getObraNc.mockReset().mockResolvedValue(null);
   h.getHomeCadeia.mockReset().mockResolvedValue([]);
@@ -96,6 +102,23 @@ describe("/home — acessos (T-281 G)", () => {
     h.podeCancelar.mockResolvedValue(false);
     render(await HomePage({}));
     expect(screen.queryByRole("link", { name: /testemunho/ })).toBeNull();
+  });
+
+  // DECISÃO-474 item 3: a ficha validada não muda; o gestor é avisado de que a origem mudou.
+  it("ficha validada cuja densidade máxima de origem mudou: avisa quem valida, com o caminho de cada ficha", async () => {
+    h.gmmMudada.mockResolvedValue([1, 2, 3, 4, 5, 6, 7].map((n) => ({ id: `f${n}`, codigo: `PCS-${n}` })));
+    const { unmount } = render(await HomePage({}));
+    expect(h.gmmMudada).toHaveBeenCalledWith("o1");
+    expect(screen.getByRole("status")).toHaveTextContent(/7 fichas validadas/);
+    expect(screen.getAllByRole("link", { name: /PCS-/ })).toHaveLength(5);
+    expect(screen.getByRole("link", { name: "PCS-1" })).toHaveAttribute("href", "/fichas/f1");
+    expect(screen.getByText("e mais 2")).toBeInTheDocument();
+    unmount();
+    h.gmmMudada.mockClear();
+    h.podeValidar.mockResolvedValue(false);
+    render(await HomePage({}));
+    expect(h.gmmMudada).not.toHaveBeenCalled();
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("obra sem acessos: nem bloco nem aviso", async () => {

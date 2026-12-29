@@ -44,6 +44,7 @@
 
 import type { FichaSpec } from "./_types";
 import { comFaixas } from "./_faixas_campos";
+import { ATRIBUTOS_GMM } from "./_gmm";
 
 // ----------------------------------------------------------------------------
 // Catálogo FE22 — const única exportada
@@ -155,6 +156,7 @@ export const FE22_SONDA_ROTATIVA: FichaSpec = comFaixas({
         "(DNIT 031/2024-ES §7.3.1). Sem método gravado a ficha não calcula " +
         "densidade nem GC — selecione o método.",
     },
+    ...ATRIBUTOS_GMM,
   ],
   resultado_bruto: [
     {

@@ -3,6 +3,8 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { NovoIcon } from "@/components/icons/acao";
+import { feLigaTraco } from "@/lib/ficha/status";
+import type { TracoOpcao } from "@/lib/ficha/traco";
 import { abrirFichaLaboratorioAction } from "./actions";
 
 /**
@@ -16,19 +18,25 @@ export interface NovaFichaLaboratorioProps {
   equipamentos: readonly { id: string; codigo: string; descricao: string }[];
   /** Ensaios habilitados de cada obra (id da obra → códigos). A lista de ensaios segue a obra escolhida. */
   feHabilitadasPorObra: Readonly<Record<string, readonly string[]>>;
+  /** Misturas de cada obra (nome, faixa e teor de projeto), para o ensaio de mistura asfáltica. */
+  tracosPorObra: Readonly<Record<string, readonly TracoOpcao[]>>;
 }
 
 const CAMPO = "w-full border border-subtle rounded-md px-3 py-2.5 min-h-11 bg-paper text-forest-ink text-app-body";
 
-export function NovaFichaLaboratorio({ obras, feCodes, equipamentos, feHabilitadasPorObra }: NovaFichaLaboratorioProps) {
+export function NovaFichaLaboratorio({ obras, feCodes, equipamentos, feHabilitadasPorObra, tracosPorObra }: NovaFichaLaboratorioProps) {
   const router = useRouter();
   const [obraId, setObraId] = useState(obras.length === 1 ? obras[0].id : "");
   const [feCode, setFeCode] = useState("");
   const habilitadas = feHabilitadasPorObra[obraId] ?? [];
   const feCodesDaObra = feCodes.filter((f) => habilitadas.includes(f.code));
 
+  const [tracoId, setTracoId] = useState("");
+  const tracos = feLigaTraco(feCode) ? (tracosPorObra[obraId] ?? []) : [];
+
   function trocarObra(novaObraId: string) {
     setObraId(novaObraId);
+    setTracoId("");
     // O ensaio escolhido que a nova obra não habilita sai da escolha.
     if (!(feHabilitadasPorObra[novaObraId] ?? []).includes(feCode)) setFeCode("");
   }
@@ -39,7 +47,7 @@ export function NovaFichaLaboratorio({ obras, feCodes, equipamentos, feHabilitad
   function abrir() {
     setErro(null);
     startTransition(async () => {
-      const r = await abrirFichaLaboratorioAction({ obraId, feCode, equipamentoId: equipamentoId || undefined });
+      const r = await abrirFichaLaboratorioAction({ obraId, feCode, equipamentoId: equipamentoId || undefined, tracoId: tracos.length > 0 ? tracoId || undefined : undefined });
       if (!r.ok) {
         setErro(r.error);
         return;
@@ -80,6 +88,20 @@ export function NovaFichaLaboratorio({ obras, feCodes, equipamentos, feHabilitad
           ))}
         </select>
       </label>
+
+      {tracos.length > 0 && (
+        <label className="block space-y-1">
+          <span className="text-app-label font-semibold text-forest-ink">Mistura (traço de projeto), opcional</span>
+          <select value={tracoId} onChange={(e) => setTracoId(e.target.value)} className={CAMPO} data-testid="nova-ficha-traco">
+            <option value="">Não informar agora</option>
+            {tracos.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.rotulo}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
 
       <label className="block space-y-1">
         <span className="text-app-label font-semibold text-forest-ink">Equipamento usado (opcional)</span>

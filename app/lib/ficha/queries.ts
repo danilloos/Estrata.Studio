@@ -44,6 +44,8 @@ import { criarNcAutomatica } from "@/lib/tarefa/nc/queries";
 import { listFeCodesHabilitadas } from "@/lib/fe_habilitada/queries";
 import { getGateEfetivo } from "@/lib/gate/queries";
 import { calcularParaGravar } from "@/lib/ficha/calculo";
+import { recalcularFichasDaGmm } from "@/lib/ficha/recalculo_gmm";
+import { conferirTraco } from "@/lib/ficha/traco";
 
 /**
  * Queries server-only para Ficha de Ensaio (T-40.0).
@@ -484,6 +486,11 @@ export async function createFicha(
     if (lote.erro) return { error: lote.erro };
   }
 
+  if (payload.projeto_dosagem_id) {
+    const traco = await conferirTraco(obraId, payload.projeto_dosagem_id);
+    if (traco.erro) return { error: traco.erro };
+  }
+
   // T-227 S4.9: a ficha já nasce com o cálculo (mesmo vazio de dados).
   const calculo = await calculoParaGravar({
     feCode: payload.fe_code,
@@ -497,7 +504,6 @@ export async function createFicha(
   const { data, error } = await supabase
     .from("ficha_en_saio")
     .insert({
-      ...calculo,
       tenant_id: tenantId,
       obra_id: obraId,
       fe_code: payload.fe_code,
@@ -517,6 +523,8 @@ export async function createFicha(
       data_ensaio: payload.data_ensaio,
       atributos: payload.atributos,
       resultado_bruto: payload.resultado_bruto,
+      // Depois do corpo: a densidade máxima do ensaio do mesmo traço já entra na ficha nova.
+      ...calculo,
       etapa_obra_id: payload.etapa_obra_id,
       comentario_etapa: payload.comentario_etapa,
       ensaio_id: payload.ensaio_id,
@@ -621,7 +629,7 @@ export async function updateFichaLote(
 /** Cálculo a gravar; falha de cálculo não impede criar/mudar status (fica no log). */
 async function calculoParaGravar(
   args: Parameters<typeof calcularParaGravar>[0]
-): Promise<Awaited<ReturnType<typeof calcularParaGravar>> | Record<string, never>> {
+): Promise<Partial<Awaited<ReturnType<typeof calcularParaGravar>>>> {
   try {
     return await calcularParaGravar(args);
   } catch (err) {
@@ -678,7 +686,7 @@ export async function updateFichaStatus(
   // query.
   const { data: ficha, error: fichaErr } = await supabase
     .from("ficha_en_saio")
-    .select("id, status, fe_code, variante, atributos, projeto_dosagem_id, lote_usinagem_id, resultado_bruto, resultado_calc, unique_id, codigo_exibicao, rodovia, estaca_km, contrato, nfe_id")
+    .select("id, status, versao, fe_code, variante, atributos, projeto_dosagem_id, lote_usinagem_id, resultado_bruto, resultado_calc, unique_id, codigo_exibicao, rodovia, estaca_km, contrato, nfe_id")
     .eq("id", fichaId)
     .eq("obra_id", obraId)
     .is("excluido_em", null)
@@ -739,6 +747,18 @@ export async function updateFichaStatus(
     };
   }
 
+  // T-227 S4.9: o cálculo é gravado em toda mudança de status (fecha a T-249). A densidade máxima vem do ensaio que vale
+  // agora, menos em ficha encerrada que segue encerrada (o laudo emitido não muda).
+  const calculo = await calculoParaGravar({
+    feCode: String(ficha.fe_code ?? ""),
+    variante: (ficha.variante as string | null) ?? null,
+    obraId,
+    projetoDosagemId: (ficha.projeto_dosagem_id as string | null) ?? null,
+    atributos: (ficha.atributos as Record<string, unknown> | null) ?? {},
+    resultadoBruto: (ficha.resultado_bruto as Record<string, unknown> | null) ?? {},
+    manterGmm: isFichaStatusTerminal(statusAtual) && isFichaStatusTerminal(novoStatus),
+  });
+
   // 4b. Completude (T-204): o auto-save aceita rascunho parcial, então a
   // ficha catalogada só é validada com todos os obrigatórios preenchidos.
   if (novoStatus === "validado") {
@@ -749,7 +769,7 @@ export async function updateFichaStatus(
     const vazios = spec
       ? camposObrigatoriosVazios(
           spec,
-          (ficha.resultado_bruto as Record<string, unknown> | null) ?? {}
+          calculo.resultado_bruto ?? (ficha.resultado_bruto as Record<string, unknown> | null) ?? {}
         )
       : [];
     if (vazios.length > 0) {
@@ -758,18 +778,7 @@ export async function updateFichaStatus(
   }
 
   // 5. Monta patch.
-  // T-227 S4.9: o cálculo é gravado em toda mudança de status (fecha a T-249).
-  const patch: Record<string, unknown> = {
-    status: novoStatus,
-    ...(await calculoParaGravar({
-      feCode: String(ficha.fe_code ?? ""),
-      variante: (ficha.variante as string | null) ?? null,
-      obraId,
-      projetoDosagemId: (ficha.projeto_dosagem_id as string | null) ?? null,
-      atributos: (ficha.atributos as Record<string, unknown> | null) ?? {},
-      resultadoBruto: (ficha.resultado_bruto as Record<string, unknown> | null) ?? {},
-    })),
-  };
+  const patch: Record<string, unknown> = { status: novoStatus, ...calculo };
 
   if (opts?.parecer && isFichaParecer(opts.parecer)) {
     patch.parecer = opts.parecer;
@@ -808,7 +817,9 @@ export async function updateFichaStatus(
     .update(patch)
     .eq("id", fichaId)
     .eq("obra_id", obraId);
-  const condicional = ficha.status == null ? base.is("status", null) : base.eq("status", ficha.status);
+  let condicional = ficha.status == null ? base.is("status", null) : base.eq("status", ficha.status);
+  // A densidade máxima regrava os dados da ficha: se alguém gravou uma célula depois da leitura, a mudança é recusada.
+  if (calculo.resultado_bruto) condicional = condicional.eq("versao", ficha.versao);
   const { data: gravada, error: updateErr } = await condicional.select("id").maybeSingle();
 
   if (updateErr) {
@@ -816,7 +827,7 @@ export async function updateFichaStatus(
     return { error: mensagemErroBanco(updateErr, MSG_ERRO) };
   }
   if (!gravada) {
-    return { error: "A ficha mudou de status enquanto você trabalhava. Recarregue a página e tente de novo." };
+    return { error: "A ficha mudou de status ou de dados enquanto você trabalhava. Recarregue a página e tente de novo." };
   }
 
   // 7. Reprovar, ou validar com resultado Não conforme (DECISÃO-364), abre NC automaticamente (funil Control S3). Best-effort:
@@ -859,6 +870,16 @@ export async function updateFichaStatus(
     const sync = await updateNfeStatus(ficha.nfe_id as string, obraId, nfeStatus);
     if (!sync.ok) {
       logger.warn({ err: sync.error, fichaId, nfeId: ficha.nfe_id }, "[ficha.updateFichaStatus] updateNfeStatus");
+    }
+  }
+
+  // 10. Ensaio de densidade máxima que passou a valer, ou deixou de valer: as fichas abertas que o usam acompanham.
+  if (ficha.fe_code === "FE34" && (novoStatus === "validado" || statusAtual === "validado")) {
+    try {
+      const r = await recalcularFichasDaGmm({ id: fichaId, tracoId: (ficha.projeto_dosagem_id as string | null) ?? null }, obraId);
+      if (r.falhas > 0) logger.warn({ fichaId, ...r }, "[ficha.updateFichaStatus] densidade máxima: fichas não atualizadas");
+    } catch (err) {
+      logger.warn({ err, fichaId }, "[ficha.updateFichaStatus] recalcularFichasDaGmm");
     }
   }
 

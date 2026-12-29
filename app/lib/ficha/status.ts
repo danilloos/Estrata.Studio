@@ -72,6 +72,13 @@ export function feLigaLote(feCode: string): boolean {
   return FE_CODES_COM_LOTE.includes(feCode.trim().toUpperCase());
 }
 
+/** Fichas de mistura asfáltica que podem dizer qual é o traço (DECISÃO-474; opcional). */
+export const FE_CODES_COM_TRACO: readonly string[] = ["FE18", "FE19", "FE20", "FE21", "FE22", "FE33", "FE34"];
+
+export function feLigaTraco(feCode: string): boolean {
+  return FE_CODES_COM_TRACO.includes(feCode.trim().toUpperCase());
+}
+
 // ----------------------------------------------------------------------------
 // Estados terminais (T-40.B Phase 1 — GradeFicha read-only gate)
 // ----------------------------------------------------------------------------

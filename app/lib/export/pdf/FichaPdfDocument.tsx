@@ -390,6 +390,8 @@ export interface FichaPdfDocumentProps {
   readonly tenantLogoUrl?: string;
   /** Código (não o UUID) da FE02 de referência da FE04, resolvido no servidor. */
   readonly fe02RefCodigo?: string;
+  /** Ensaio de onde veio a densidade máxima da mistura (código e dia da validação), resolvido no servidor. */
+  readonly origemGmm?: string;
   /** Só no PDF emitido antes da validação: faixa e marca d'água "NÃO VALIDADO" em toda página. Ausente = laudo de sempre. */
   readonly marca?: MarcaNaoValidado;
   /** `tenant.cor_acento`. O contraste é ajustado aqui; situação e marca NÃO VALIDADO não mudam de cor. */
@@ -402,6 +404,7 @@ export function FichaPdfDocument({
   tenantNome,
   tenantLogoUrl,
   fe02RefCodigo,
+  origemGmm,
   marca,
   corAcento,
 }: FichaPdfDocumentProps) {
@@ -471,6 +474,7 @@ export function FichaPdfDocument({
           {ficha.pista && <ItemRow label="Pista" value={rotuloPista(ficha.pista)} />}
           {ficha.faixa && <ItemRow label="Faixa" value={rotuloFaixa(ficha.faixa)} />}
           {fe02RefCodigo && <ItemRow label="FE02 de referência" value={fe02RefCodigo} />}
+          {origemGmm && <ItemRow label="Origem da densidade máxima" value={origemGmm} />}
           {ficha.registro_num && (
             <ItemRow label="Registro" value={ficha.registro_num} />
           )}

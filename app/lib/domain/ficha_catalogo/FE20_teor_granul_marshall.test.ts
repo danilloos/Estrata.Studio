@@ -361,7 +361,7 @@ describe("FE20 — estrutura da spec", () => {
     expect(names).toContain("temperatura_ensaio");
     expect(names).toContain("camada");
     expect(names).toContain("tmn_mm");
-    expect(FE20_TEOR_GRANUL_MARSHALL.atributos.length).toBe(9);
+    expect(FE20_TEOR_GRANUL_MARSHALL.atributos.filter((a) => !a.oculto).length).toBe(9);
   });
 
   it("defaults sensatos: teor_projeto=5, temperatura_ensaio=60, metodo_teor=SOXHLET (T-187)", () => {
@@ -1545,7 +1545,7 @@ describe("FE20 — Variantes wiring (getSpec com variante)", () => {
 
   it("getSpec('FE20', '') == base (variante vazia → fallback)", () => {
     const spec = getSpec("FE20", "");
-    expect(spec?.atributos.length).toBe(9);
+    expect(spec?.atributos.filter((a) => !a.oculto).length).toBe(9);
   });
 
   it("getSpec('FE20', 'codigo_inexistente') retorna base spec (silent fallback)", () => {
@@ -1576,7 +1576,7 @@ describe("FE20 — Variantes wiring (getSpec com variante)", () => {
     expect(names).toContain("metodo_teor");
     expect(names).toContain("teor_projeto");
     // Total atributos permanece 9 (faixa substituída, não appended)
-    expect(spec?.atributos.length).toBe(9);
+    expect(spec?.atributos.filter((a) => !a.oculto).length).toBe(9);
   });
 
   it("variante merge: formulas preservadas (sem override de formulas)", () => {
@@ -1789,7 +1789,7 @@ describe("FE20 — abas nativas (T-40.B Phase 2)", () => {
 
   it("todos os 9 atributos de identificação estão na Aba 1 (Teor de Ligante)", () => {
     const aba1 = spec.abas![0];
-    for (const attr of spec.atributos) {
+    for (const attr of spec.atributos.filter((a) => !a.oculto)) {
       expect(aba1.campos, `atributo '${attr.name}' ausente da Aba 1`).toContain(attr.name);
     }
   });

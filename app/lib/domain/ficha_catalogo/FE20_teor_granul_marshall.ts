@@ -103,6 +103,7 @@
 
 import type { CampoOption, FichaSpec, Formula } from "./_types";
 import { comFaixas } from "./_faixas_campos";
+import { ATRIBUTOS_GMM } from "./_gmm";
 
 // ----------------------------------------------------------------------------
 // Série de peneiras, faixas e tolerâncias da DNIT 031/2024-ES (Tab. 1 e Tab. 3)
@@ -498,6 +499,7 @@ export const FE20_TEOR_GRANUL_MARSHALL: FichaSpec = comFaixas({
         "12,5 mm 13/14/15; 19 mm 12/13/14; 25 mm 11/12/13 (interpolar Vv não " +
         "inteiro).",
     },
+    ...ATRIBUTOS_GMM,
   ],
   resultado_bruto: [
     // === Teor de Ligante (6 inputs) ===

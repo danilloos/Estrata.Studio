@@ -18,6 +18,7 @@ const h = vi.hoisted(() => ({
   registrar: vi.fn(),
   nome: vi.fn(),
   getFichaById: vi.fn(),
+  origemGmm: vi.fn(),
 }));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/rate-limit", () => ({ estourouLimite: () => false, respostaRateLimit: vi.fn() }));
@@ -48,6 +49,7 @@ vi.mock("@/lib/ficha/valores_projeto", () => ({
   brutoDeProjeto: async () => ({}),
   resolverFe02Ref: async () => ({ invalida: false, codigo: undefined }),
 }));
+vi.mock("@/lib/ficha/gmm_leitura", () => ({ contextoGmm: async () => undefined, origemGmmParaLaudo: h.origemGmm }));
 vi.mock("@/lib/domain/ficha_catalogo/_helpers", () => ({ getSpec: () => ({ fe_code: "FE17" }) }));
 vi.mock("@/lib/export/excel", () => ({ EXPORTERS: { FE17: h.exportar } }));
 vi.mock("@/lib/export/pdf/render", () => ({ renderPdf: h.renderPdf }));
@@ -82,6 +84,7 @@ beforeEach(() => {
     return true;
   });
   h.nome.mockReset().mockResolvedValue("Maria Fictícia");
+  h.origemGmm.mockReset().mockResolvedValue(undefined);
 });
 
 describe("PDF antes da validação", () => {
@@ -100,6 +103,15 @@ describe("PDF antes da validação", () => {
       expect(h.registrar).toHaveBeenCalledWith("f1");
     }
   );
+
+  // DECISÃO-474: a origem da densidade máxima sai no laudo, validado ou não.
+  it.each(["em_ensaio", "validado"])("%s: a origem da densidade máxima chega ao laudo", async (status) => {
+    h.ficha = fichaCom(status);
+    h.origemGmm.mockResolvedValue("PCS-9");
+    await pedir("pdf");
+    expect(h.origemGmm).toHaveBeenCalledWith(expect.objectContaining({ id: "f1" }), "obra-1");
+    expect(h.renderPdf.mock.calls[0][7]).toBe("PCS-9");
+  });
 
   it("ordem: gerar o PDF, depois registrar, depois entregar", async () => {
     await pedir("pdf");

@@ -47,6 +47,7 @@ vi.mock("@/lib/supabase-server", () => ({
     },
   }),
 }));
+vi.mock("@/lib/ficha/gmm_leitura", () => ({ leitorGmm: () => async () => undefined }));
 vi.mock("@/lib/ficha/valores_projeto", () => ({
   valoresDeProjeto: (...a: unknown[]) => projetoMock(...a),
   resolverFe02Ref: (...a: unknown[]) => fe02Mock(...a),

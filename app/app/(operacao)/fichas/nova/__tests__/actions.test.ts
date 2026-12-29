@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 // Mocks das deps de IO — zod/catálogo/builders puros rodam de verdade.
 vi.mock("@/lib/auth", () => ({ podeEscrever: vi.fn().mockResolvedValue(true), SO_CONSULTA: "so consulta",
+  podePreencherFicha: vi.fn().mockResolvedValue(true),
   requireUser: vi.fn(async () => ({ id: "user-1" })),
   listAccessibleObras: vi.fn(async () => [
     // id = UUIDS.obra (literal aqui por causa do hoisting do vi.mock)
@@ -36,9 +37,15 @@ vi.mock("@/lib/supabase-server", () => ({
   })),
 }));
 
+vi.mock("@/lib/ficha/laboratorio", () => ({
+  listObrasLaboratorio: async () => [{ id: "22222222-2222-2222-2222-222222222222", nome: "Obra Alfa" }],
+  listEquipamentosLaboratorio: async () => [],
+  ligarEquipamentoFicha: vi.fn(),
+}));
+
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
-import { abrirFichaAction, consultarEquipamentoAction } from "../actions";
+import { abrirFichaAction, abrirFichaLaboratorioAction, consultarEquipamentoAction } from "../actions";
 
 const EQ_ATIVO = {
   id: "11111111-1111-1111-1111-111111111111",
@@ -160,6 +167,24 @@ describe("abrirFichaAction", () => {
     expect(r.ok).toBe(false);
     expect(!r.ok && r.error).toMatch(/inativo/i);
     expect(createFicha).not.toHaveBeenCalled();
+  });
+
+  it("mistura: segue só na ficha de mistura asfáltica; id malformado é recusado", async () => {
+    createFicha.mockResolvedValue({ id: "ficha-9", unique_id: null });
+    const base = { obraId: UUIDS.obra, trechoId: UUIDS.trecho, etapaObraId: UUIDS.etapa, tracoId: UUIDS.eq };
+    await abrirFichaAction({ ...base, feCode: "FE20" });
+    expect(createFicha.mock.calls[0][1].projeto_dosagem_id).toBe(UUIDS.eq);
+    await abrirFichaAction({ ...base, feCode: "FE02" });
+    expect(createFicha.mock.calls[1][1].projeto_dosagem_id ?? null).toBeNull();
+    const r = await abrirFichaAction({ ...base, feCode: "FE20", tracoId: "x" });
+    expect(!r.ok && r.error).toBe("Mistura inválida");
+  });
+
+  it("laboratório: a mistura escolhida segue para a ficha", async () => {
+    createFicha.mockResolvedValue({ id: "ficha-10", unique_id: null });
+    const r = await abrirFichaLaboratorioAction({ obraId: UUIDS.obra, feCode: "FE34", tracoId: UUIDS.eq });
+    expect(r.ok).toBe(true);
+    expect(createFicha.mock.calls[0][1].projeto_dosagem_id).toBe(UUIDS.eq);
   });
 
   it("cria rascunho com header do trecho, etapa e comentário — sem equipamento", async () => {

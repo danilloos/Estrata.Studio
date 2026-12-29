@@ -352,6 +352,18 @@ Exige aplicar no banco antes do aplicativo novo. Tudo fica numa tabela só, `tes
 
 Casos C1538 a C1541 na suíte de acesso.
 
+## Mistura e densidade máxima na ficha de ensaio (`0247`)
+
+Exige aplicar no banco antes do aplicativo novo. Nenhuma ficha gravada é alterada.
+
+- **Mistura da ficha.** `ficha_en_saio.projeto_dosagem_id` já existia e passa a ser preenchido nas fichas de mistura asfáltica (FE18, FE19, FE20, FE21, FE22, FE33 e FE34). É opcional. O gatilho `fn_ficha_traco` recusa (42501) mistura de outra concessão, na criação, na troca e quando a ficha muda de obra. O laboratório escolhe só na ficha que ele abriu, a mesma regra do lote.
+- **O que o laboratório vê.** `vw_laboratorio_traco_obra`: nome, faixa, teor de projeto e situação das misturas da concessão, por obra. O cadastro da mistura continua fechado para ele.
+- **Densidade máxima.** O valor da FE34 validada passa para FE19, FE20, FE22 e FE33 da mesma mistura; vale a validada mais recente. Sem a mesma mistura, a pessoa escolhe na lista das validadas da obra. A troca pede motivo. A origem fica em `atributos` (`gmm_ref_id`, `gmm_ref_motivo`, `gmm_ref_origem_id`); quem grava é o aplicativo.
+- **Correção da origem.** As fichas ainda abertas recebem o valor novo e são recalculadas. As validadas não mudam: a página inicial da obra avisa quem valida.
+- **Laudo.** O PDF da ficha traz o código do ensaio de origem e o dia da validação. Se a origem mudou depois, sai só o código; se o valor foi digitado no lugar de um ensaio, o laudo diz.
+
+Casos C1542 e C1543 na suíte de acesso (C1332 e C1349 atualizados).
+
 ## Papel Laboratório (`0226`)
 
 Novo valor `laboratorio` em `public.user_role`, dado por vínculo de concessão como os outros papéis (tela de usuários e convite oferecem a opção sozinhos, pela lista `USER_ROLES`). Só o banco, a matriz de permissões, o menu e as funções de `app/lib/auth.ts`; **nenhuma tela de remessa ou de recebimento**. Exige aplicar no banco. Esta fatia é de banco e permissão; as telas do laboratório (remessa, recebimento, ficha) vêm depois.

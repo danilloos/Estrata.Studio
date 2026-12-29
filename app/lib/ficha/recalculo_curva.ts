@@ -3,6 +3,7 @@ import "server-only";
 import { createServerClient } from "@/lib/supabase-server";
 import { updateFichaBody } from "@/lib/ficha/queries";
 import { brutoDeProjeto, valoresDeProjeto, CURVA_DE_PROJETO } from "@/lib/ficha/valores_projeto";
+import { leitorGmm } from "@/lib/ficha/gmm_leitura";
 import { calcularFicha } from "@/lib/ficha/calculo";
 import { isFichaStatusTerminal } from "@/lib/ficha/status";
 import { getSpec } from "@/lib/domain/ficha_catalogo/_helpers";
@@ -41,6 +42,7 @@ export async function recalcularFichasDoTraco(args: {
   const fichas = (data ?? []).filter((f) => (f.fe_code as string) in CURVA_DE_PROJETO);
   const out: ResultadoRecalculoTraco = { total: fichas.length, mudariamAbertas: 0, mudariamTerminais: 0, recalculadas: 0, falhas: 0 };
 
+  const lerGmm = leitorGmm();
   for (const f of fichas) {
     try {
       const feCode = f.fe_code as string;
@@ -56,6 +58,7 @@ export async function recalcularFichasDoTraco(args: {
         resultadoBruto: (f.resultado_bruto ?? {}) as Record<string, unknown>,
         valoresProjeto: await valoresDeProjeto(feCode, args.dosagemId),
         brutoProjeto,
+        gmm: isFichaStatusTerminal(f.status as string) ? undefined : await lerGmm(feCode, f.obra_id as string, args.dosagemId),
       });
       const muda = JSON.stringify(c.resultadoCalc) !== JSON.stringify(f.resultado_calc ?? {});
       if (!muda) continue;
@@ -70,6 +73,7 @@ export async function recalcularFichasDoTraco(args: {
         f.obra_id as string,
         {
           resultado_bruto: c.resultadoBruto,
+          ...(c.gmmAplicada ? { atributos: { ...((f.atributos ?? {}) as Record<string, unknown>), ...c.gmmAplicada.atributos } } : {}),
           resultado_calc: c.resultadoCalc,
           inconsistencias: c.inconsistencias,
           limites_aplicados: c.limites,
