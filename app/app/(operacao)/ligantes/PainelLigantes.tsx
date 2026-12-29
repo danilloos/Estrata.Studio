@@ -4,9 +4,9 @@ import Link from "next/link";
 import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { formatDecimalAte } from "@/lib/domain/format";
+import { situacaoConta } from "@/lib/domain/ligante/conta";
 import type { ContaVista, OpcoesPedido } from "@/lib/ligante_conta/schema";
-import type { OpcaoDeChegada } from "@/lib/ligante_conta/status";
+import { diaMes, ROTULO_CONTA, STATUS_CONTA, textoT, type OpcaoDeChegada } from "@/lib/ligante_conta/status";
 import { ConfirmarChegadaPanel, NovoPedidoPanel } from "./Paineis";
 
 export interface PainelLigantesProps {
@@ -18,8 +18,6 @@ export interface PainelLigantesProps {
   podeReceber: boolean;
 }
 
-const t = (n: number) => `${formatDecimalAte(n, 3)} t`;
-
 const COLUNAS: DataTableColumn<ContaVista>[] = [
   {
     key: "conta",
@@ -30,13 +28,30 @@ const COLUNAS: DataTableColumn<ContaVista>[] = [
       </Link>
     ),
   },
-  { key: "saldo", header: "Saldo teórico", accessor: () => "Sem saldo" },
-  { key: "caminho", header: "A caminho", align: "right", accessor: (c) => <span className="tnum">{t(c.aCaminhoT)}</span> },
-  { key: "minimo", header: "Mínimo", align: "right", accessor: (c) => (c.minimoT === null ? "Não definido" : <span className="tnum">{t(c.minimoT)}</span>) },
-  { key: "situacao", header: "Situação", render: () => <StatusBadge status="nao_iniciada" label="Conta não aberta" /> },
+  {
+    key: "saldo",
+    header: "Saldo teórico",
+    align: "right",
+    render: (c) => (c.saldo ? <span className={c.saldo.saldoT < 0 ? "text-status-block-text" : undefined}>{textoT(c.saldo.saldoT)}</span> : "Sem saldo"),
+  },
+  { key: "caminho", header: "A caminho", align: "right", accessor: (c) => textoT(c.aCaminhoT) },
+  { key: "minimo", header: "Mínimo", align: "right", accessor: (c) => (c.minimoT === null ? "Não definido" : textoT(c.minimoT)) },
+  {
+    key: "medicao",
+    header: "Última medição",
+    accessor: (c) => (c.saldo?.ultima ? `${diaMes(c.saldo.ultima.em)}, ${textoT(c.saldo.ultima.t)}` : "Nenhuma"),
+  },
+  {
+    key: "situacao",
+    header: "Situação",
+    render: (c) => {
+      const s = situacaoConta({ saldoT: c.saldo?.saldoT ?? null, minimoT: c.minimoT });
+      return <StatusBadge status={STATUS_CONTA[s]} label={ROTULO_CONTA[s]} />;
+    },
+  },
 ];
 
-/** Painel: uma linha por usina e ligante. O saldo ainda não abre: só o que está a caminho e o mínimo. */
+/** Painel: uma linha por usina e ligante, com o saldo teórico, o que está a caminho e a situação da conta. */
 export function PainelLigantes({ contas, opcoesPedido, opcoesChegada, podeReceber }: PainelLigantesProps) {
   return (
     <div className="space-y-4">
@@ -51,7 +66,14 @@ export function PainelLigantes({ contas, opcoesPedido, opcoesChegada, podeRecebe
           <EmptyState titulo="Nenhuma conta de ligante ainda" descricao="A conta de uma usina e de um ligante nasce no primeiro pedido." />
         </div>
       ) : (
-        <DataTable columns={COLUNAS} rows={contas} rowKey={(c) => c.id} ariaLabel="Contas de ligante" testId="painel-ligantes" />
+        <>
+          <DataTable columns={COLUNAS} rows={contas} rowKey={(c) => c.id} ariaLabel="Contas de ligante" testId="painel-ligantes" />
+          <ul className="list-disc space-y-1 pl-5 text-app-body text-lichen max-w-2xl">
+            <li>O que está a caminho aparece ao lado e não entra no saldo.</li>
+            <li>Saldo baixo ou negativo só avisa. A usina continua produzindo.</li>
+            <li>A conta abre com a primeira medição do tanque, feita pelo gestor.</li>
+          </ul>
+        </>
       )}
     </div>
   );

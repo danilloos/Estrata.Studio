@@ -11,6 +11,9 @@ vi.mock("../actions", () => ({
   encerrarPedidoAction: vi.fn(),
   cancelarEntregaAction: vi.fn(),
   definirMinimoAction: vi.fn(),
+  registrarMedicaoAction: vi.fn(),
+  registrarSaidaDiretaAction: vi.fn(),
+  anularSaidaDiretaAction: vi.fn(),
 }));
 
 import { confirmarChegadaAction } from "../actions";
@@ -29,7 +32,7 @@ const pedido = (numero: number, extra: Partial<PedidoVista> = {}): PedidoVista =
   entregas: [entrega("e1", { situacao: "recebida", recebimento }), entrega("e2")], ...extra,
 });
 const conta = (pedidos: PedidoVista[] = [pedido(12)]): ContaVista => ({
-  id: "c1", usinaId: "u1", usinaNome: "Usina Exemplo", liganteId: "l1", liganteNome: "CAP 50/70", minimoT: 40, aCaminhoT: 30, tanques: [{ id: "t1", codigo: "T1" }], pedidos,
+  id: "c1", usinaId: "u1", usinaNome: "Usina Exemplo", liganteId: "l1", liganteNome: "CAP 50/70", minimoT: 40, aCaminhoT: 30, tanques: [{ id: "t1", codigo: "T1" }], pedidos, saldo: null,
 });
 const opcoesPedido: OpcoesPedido = {
   usinas: [{ id: "u1", nome: "Usina Exemplo", obras: [{ id: "o1", nome: "Obra Norte" }] }],
@@ -63,13 +66,14 @@ describe("painel: botões por papel", () => {
     expect(screen.queryAllByRole("button")).toHaveLength(0);
   });
 
-  it("mostra uma linha por conta, com saldo ainda fechado, a caminho e mínimo", () => {
+  it("mostra uma linha por conta, conta não aberta sem saldo, a caminho e mínimo", () => {
     render(<PainelLigantes contas={contas} opcoesPedido={null} opcoesChegada={[]} podeReceber={false} />);
     const linha = screen.getByRole("link", { name: "Usina Exemplo, CAP 50/70" }).closest("tr")!;
     expect(linha).toHaveAttribute("data-row-key", "c1");
     expect(within(linha).getByText("Sem saldo")).toBeInTheDocument();
     expect(within(linha).getByText("30 t")).toBeInTheDocument();
     expect(within(linha).getByText("40 t")).toBeInTheDocument();
+    expect(within(linha).getByText("Nenhuma")).toBeInTheDocument();
     expect(within(linha).getByText("Conta não aberta")).toBeInTheDocument();
   });
 
@@ -88,7 +92,7 @@ describe("confirmar chegada", () => {
     expect(screen.queryByLabelText("Número da nota")).toBeNull();
   });
 
-  it("entregas a caminho primeiro; campos de 56 px e 16 px; nota e hora; sem saldo antes e depois", () => {
+  it("entregas a caminho primeiro; campos de 56 px e 16 px; nota e hora; conta não aberta não fala em saldo", () => {
     const contas = [conta([pedido(15, { situacao: "pedido", entregas: [] }), pedido(12)])];
     render(<PainelLigantes contas={contas} opcoesPedido={null} opcoesChegada={opcoesDeChegada(contas)} podeReceber />);
     fireEvent.click(botao("Confirmar chegada")!);
@@ -136,11 +140,11 @@ describe("confirmar chegada: falhas", () => {
 
 describe("conta: botões por papel", () => {
   const ver = (pode: PodeLigante, c = conta()) =>
-    render(<ContaDetalhe conta={c} pode={pode} opcoesPedido={pode.gerir ? opcoesPedido : null} opcoesChegada={opcoesDeChegada(pode.receber ? [c] : [])} />);
+    render(<ContaDetalhe conta={c} pode={pode} opcoesPedido={pode.gerir ? opcoesPedido : null} opcoesChegada={opcoesDeChegada(pode.receber ? [c] : [])} obrasSaida={[]} extrato={null} hoje="2026-12-29" />);
 
   it("o gestor vê tudo: mínimo, a caminho, encerrar, corrigir, anular e cancelar", () => {
     ver(GESTOR);
-    for (const nome of ["Definir mínimo", "Confirmar chegada", "Novo pedido", "Marcar caminhão a caminho", "Encerrar pedido", "Corrigir chegada", "Anular chegada", "Cancelar entrega"]) {
+    for (const nome of ["Definir mínimo", "Registrar medição", "Confirmar chegada", "Novo pedido", "Marcar caminhão a caminho", "Encerrar pedido", "Corrigir chegada", "Anular chegada", "Cancelar entrega"]) {
       expect(botao(nome), nome).not.toBeNull();
     }
   });
@@ -149,7 +153,7 @@ describe("conta: botões por papel", () => {
     ver(OPERADOR);
     expect(botao("Marcar caminhão a caminho")).not.toBeNull();
     expect(botao("Confirmar chegada")).not.toBeNull();
-    for (const nome of ["Definir mínimo", "Novo pedido", "Encerrar pedido", "Corrigir chegada", "Anular chegada", "Cancelar entrega"]) {
+    for (const nome of ["Definir mínimo", "Registrar medição", "Saída direta", "Novo pedido", "Encerrar pedido", "Corrigir chegada", "Anular chegada", "Cancelar entrega"]) {
       expect(botao(nome), nome).toBeNull();
     }
   });

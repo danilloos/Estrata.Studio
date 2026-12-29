@@ -15,6 +15,9 @@ const h = vi.hoisted(() => ({
     encerrarPedido: vi.fn(),
     cancelarEntrega: vi.fn(),
     definirMinimo: vi.fn(),
+    medirTanque: vi.fn(),
+    registrarSaidaDireta: vi.fn(),
+    anularSaidaDireta: vi.fn(),
   },
   revalidate: vi.fn(),
 }));
@@ -28,6 +31,7 @@ vi.mock("@/lib/ligante_conta/queries", () => ({ usinaDoAlvo: h.usinaDoAlvo, ...h
 vi.mock("next/cache", () => ({ revalidatePath: h.revalidate }));
 
 import {
+  anularSaidaDiretaAction,
   cancelarEntregaAction,
   confirmarChegadaAction,
   corrigirChegadaAction,
@@ -35,6 +39,8 @@ import {
   definirMinimoAction,
   encerrarPedidoAction,
   marcarACaminhoAction,
+  registrarMedicaoAction,
+  registrarSaidaDiretaAction,
 } from "../actions";
 
 const ID = "00000000-0000-4000-8000-000000000001";
@@ -42,6 +48,8 @@ const USINA = "00000000-0000-4000-8000-0000000000a1";
 const pedido = { usinaId: USINA, liganteId: ID, obraId: ID, fornecedorId: ID, toneladas: "120", previstoPara: "", observacao: "" };
 const chegada = { alvo: "entrega", id: ID, peso: "29,6", notaNumero: "131", tanqueId: "", chegouEm: "2026-12-16T09:20" };
 const correcao = { entregaId: ID, peso: "29,6", notaNumero: "131", tanqueId: "", chegouEm: "2026-12-16T09:20", motivo: "peso errado" };
+const medicao = { contaId: ID, medidoEm: "2026-12-16T07:30", tanques: [{ tanqueId: ID, volume: "70", temperatura: "150", toneladas: "68,2" }], total: "", observacao: "" };
+const saida = { contaId: ID, obraId: ID, toneladas: "3,5", saiuEm: "2026-12-16T09:20", observacao: "" };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -63,6 +71,9 @@ const CASOS: [string, () => Promise<{ ok: boolean; error?: string }>, "podeGerir
   ["encerrar pedido", () => encerrarPedidoAction({ pedidoId: ID, motivo: "fornecedor cancelou" }), "podeGerir", "encerrarPedido"],
   ["cancelar entrega", () => cancelarEntregaAction({ entregaId: ID, motivo: "caminhão quebrou" }), "podeGerir", "cancelarEntrega"],
   ["definir mínimo", () => definirMinimoAction({ contaId: ID, toneladas: "40" }), "podeGerir", "definirMinimo"],
+  ["registrar medição", () => registrarMedicaoAction(medicao), "podeReceber", "medirTanque"],
+  ["registrar saída direta", () => registrarSaidaDiretaAction(saida), "podeReceber", "registrarSaidaDireta"],
+  ["anular saída direta", () => anularSaidaDiretaAction({ saidaId: ID, motivo: "engano" }), "podeGerir", "anularSaidaDireta"],
 ];
 
 describe.each(CASOS)("%s", (_nome, agir, funcao, gravar) => {
@@ -110,6 +121,12 @@ describe("validação e resposta", () => {
     expect(h.usinaDoAlvo).toHaveBeenLastCalledWith({ pedidoId: ID });
     await confirmarChegadaAction(chegada);
     expect(h.usinaDoAlvo).toHaveBeenLastCalledWith({ entregaId: ID });
+  });
+
+  it("erro num tanque volta com o endereço do campo dele", async () => {
+    const r = await registrarMedicaoAction({ ...medicao, tanques: [medicao.tanques[0], { ...medicao.tanques[0], volume: "" }] });
+    expect(r).toMatchObject({ ok: false, error: "Verifique os campos.", fieldErrors: { "tanques.1.volume": expect.any(String) } });
+    expect(h.q.medirTanque).not.toHaveBeenCalled();
   });
 
   it("os valores chegam ao banco já convertidos", async () => {

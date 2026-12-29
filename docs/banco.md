@@ -405,6 +405,29 @@ Exige aplicar no banco antes do aplicativo novo. Nenhuma linha existente é alte
 
 Casos C1548 a C1555 na suíte de acesso.
 
+## Conta de ligante da usina: saldo, extrato, medição e saída direta (`0250`)
+
+Exige aplicar no banco antes do aplicativo novo. Nenhuma linha existente é alterada. **Saldo teórico = medição que abriu a conta + chegadas confirmadas − ligante das massas (peso da carga × teor da receita) − saídas diretas ± ajustes decididos.** Não há tabela de saldo: a regra mora só em `fn_ligante_movimentos`, interna. Saldo baixo ou negativo só avisa, não bloqueia.
+
+- **Abertura.** A primeira medição válida abre a conta e é só do gestor ou do administrador. O que aconteceu antes dela não conta.
+- **Medição.** Um item por tanque ativo daquele ligante na usina, com volume, temperatura e toneladas; usina sem tanque cadastrado mede só o total. As toneladas são digitadas: a tabela de correção pela temperatura ainda não existe. Não grava no futuro, nem antes da última medição. A decisão sobre a diferença (ajustar ou manter) vem em outra migration; até lá a medição não muda o saldo.
+- **Saída direta.** `ligante_saida_direta`: ligante que sai do tanque para a pista sem virar massa. Só acrescenta; o gestor anula uma vez, com motivo.
+- **Laboratório.** O consumo pelo teor medido aparece ao lado e não muda o saldo. Só vê esse número quem vê os ensaios da obra; para as outras, a linha volta `restrito`. O fiscal da usina não vê.
+- **Outra concessão.** O extrato mostra o gasto de todas as obras da usina, com o nome, mesmo as que a sessão não acompanha (coluna `outra_concessao`). Por isso as leituras são `security definer` e conferem antes `ligante_conta_ids()`.
+- **Receita.** Depois do primeiro lote, o ligante e o teor da receita não mudam: mudar o teor mudaria o consumo já descontado. O caminho é uma nova revisão. Receita ainda sem ligante aceita a inclusão.
+
+| Função | Quem | O que faz |
+|---|---|---|
+| `ligante_contas()` | quem lê a conta | Saldo, última medição e massa que saiu com receita sem ligante |
+| `ligante_extrato(conta, de, ate, limite, deslocamento)` | quem lê a conta | Movimentos com o saldo corrido, do mais novo para o mais velho |
+| `ligante_consumo_obra(conta, de, ate)` | quem lê a conta | Consumo e saída direta por obra |
+| `ligante_medir(conta, medido_em, tanques, total, obs)` | operador, fiscal, gestor | A primeira, só gestor |
+| `ligante_saida_direta_registrar(conta, obra, t, saiu_em, obs)` | operador, fiscal, gestor | Obra atendida pela usina |
+| `ligante_saida_direta_anular(saida, motivo)` | gestor | Uma vez, com motivo |
+| `dosagem_teor_travado(receita)` | sessão do cliente | Verdadeiro quando a receita tem ligante e já tem lote |
+
+SQLSTATE como na `0249`. Casos C1556 a C1565 na suíte de acesso.
+
 ## Papel Laboratório (`0226`)
 
 Novo valor `laboratorio` em `public.user_role`, dado por vínculo de concessão como os outros papéis (tela de usuários e convite oferecem a opção sozinhos, pela lista `USER_ROLES`). Só o banco, a matriz de permissões, o menu e as funções de `app/lib/auth.ts`; **nenhuma tela de remessa ou de recebimento**. Exige aplicar no banco. Esta fatia é de banco e permissão; as telas do laboratório (remessa, recebimento, ficha) vêm depois.

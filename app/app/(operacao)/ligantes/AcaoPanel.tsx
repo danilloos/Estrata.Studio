@@ -12,6 +12,7 @@ import type { AcaoLigante } from "./actions";
 /** Campo de 56 px e fonte de 16 px: o caminhoneiro e o fiscal digitam de luva, no sol. */
 export const CAMPO = "min-h-14 text-base";
 export const campoCls = (erro?: string) => `${inputClsPaper(!!erro)} ${CAMPO}`;
+export const AREA_MOTIVO = `${campoCls()} min-h-24`;
 
 type Erros = Record<string, string>;
 
@@ -30,7 +31,7 @@ export interface AcaoPanelProps {
 }
 
 /**
- * Formulário flutuante da conta de ligante. Os 7 usam o mesmo ciclo: abrir, gravar pela action, mostrar a frase do erro
+ * Formulário flutuante da conta de ligante. Todos usam o mesmo ciclo: abrir, gravar pela action, mostrar a frase do erro
  * (de campo ou geral) e, gravado, fechar e atualizar a tela. O botão fica fora do alcance de quem não tem papel porque
  * a tela decide por `podeReceberLigante`, `podeMarcarLigante` ou `podeGerirLigante`, as mesmas funções da action.
  */
@@ -98,5 +99,13 @@ export function Campo({ id, label, erro, children }: { id: string; label: string
     <FieldGroup htmlFor={id} label={label} error={erro} size="md">
       {children}
     </FieldGroup>
+  );
+}
+
+export function CampoMotivo({ id, label, erro }: { id: string; label: string; erro?: string }) {
+  return (
+    <Campo id={id} label={label} erro={erro}>
+      <textarea id={id} name="motivo" rows={3} maxLength={500} className={AREA_MOTIVO} />
+    </Campo>
   );
 }

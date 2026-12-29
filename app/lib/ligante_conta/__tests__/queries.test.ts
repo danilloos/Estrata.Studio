@@ -57,7 +57,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.respostas = {};
   h.filtros.length = 0;
-  h.rpc.mockResolvedValue({ data: "x1", error: null });
+  h.rpc.mockImplementation(async (f: string) => ({ data: f === "ligante_contas" ? [] : "x1", error: null }));
 });
 
 describe("recusa: frase por SQLSTATE", () => {
@@ -90,11 +90,16 @@ describe("recusa: frase por SQLSTATE", () => {
     expect(recusa({ message: "fetch failed" }).error).toBe("Não foi possível registrar. Atualize a página e confira antes de tentar de novo.");
   });
 
-  it("paridade: toda frase que as funções da 0249 escrevem está na lista do app, e nada além", () => {
-    const sql = fs.readFileSync(path.resolve(__dirname, "../../../../db/migrations/0249_ligante_pedido_recebimento.sql"), "utf8");
-    const funcoes = sql.slice(sql.indexOf("create function public.fn_ligante_recebimento_grava"));
+  it("paridade: toda frase que as funções da 0249 e da 0250 escrevem está na lista do app, e nada além", () => {
+    const ler = (nome: string) => fs.readFileSync(path.resolve(__dirname, "../../../../db/migrations", nome), "utf8");
+    const pedido = ler("0249_ligante_pedido_recebimento.sql");
+    const saldo = ler("0250_ligante_saldo_extrato.sql");
+    // Da 0250 fica de fora a trava da receita: a frase dela é do módulo da dosagem.
+    const funcoes =
+      pedido.slice(pedido.indexOf("create function public.fn_ligante_recebimento_grava")) +
+      saldo.slice(saldo.indexOf("create function public.ligante_medir"), saldo.indexOf("create function public.dosagem_teor_travado"));
     const doBanco = new Set([...funcoes.matchAll(/raise exception '((?:[^']|'')*)'\s+using errcode = '(\w+)'/g)].map((m) => m[1].replace(/''/g, "'")));
-    expect(doBanco.size).toBeGreaterThan(30);
+    expect(doBanco.size).toBeGreaterThan(40);
     expect([...doBanco].filter((f) => !FRASES_DO_BANCO.includes(f))).toEqual([]);
     expect(FRASES_DO_BANCO.filter((f) => !doBanco.has(f))).toEqual([]);
   });

@@ -106,6 +106,9 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
   { acao: "Pedir ligante, encerrar pedido, cancelar entrega, corrigir ou anular chegada e definir o mínimo da conta", permitido: { owner: true, admin: true, gestor: true } },
   { acao: "Marcar caminhão de ligante a caminho", permitido: { owner: true, admin: true, gestor: true, operador: true } },
   { acao: "Confirmar a chegada do ligante (peso da balança e número da nota)", permitido: { owner: true, admin: true, gestor: true, operador: true, fiscal_usina: true } },
+  // 0250: medir e registrar saída direta usam pode_receber_ligante; a medição que abre a conta e a anulação, pode_gerir_ligante.
+  { acao: "Registrar medição do tanque de ligante e saída direta para a pista", permitido: { owner: true, admin: true, gestor: true, operador: true, fiscal_usina: true } },
+  { acao: "Abrir a conta de ligante (primeira medição do tanque) e anular saída direta", permitido: { owner: true, admin: true, gestor: true } },
   // DECISÃO-79 (LGPD): pode_ver_motorista / trocar_motorista_caminhao (0138); leitor e apontador não veem.
   { acao: "Ver motorista do caminhão (nome e WhatsApp)", permitido: { owner: true, admin: true, gestor: true, fiscal_usina: true, operador: true } },
   { acao: "Trocar motorista do caminhão", permitido: { owner: true, admin: true, gestor: true, fiscal_usina: true } },

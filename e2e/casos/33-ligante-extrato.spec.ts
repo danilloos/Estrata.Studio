@@ -1,0 +1,93 @@
+import { expect, test, type Page } from "@playwright/test";
+import { consultarBanco, semearCampo, semearLigante } from "../lib/semente";
+import { clicarAte, entrar, irPara, paginaInterativa } from "../lib/sessao";
+import { entrarNaObra } from "../lib/usuarios";
+
+// Saldo e extrato da conta de ligante (0250): o gestor abre a conta com a primeira medição, o operador registra uma saída direta para a
+// pista, o fiscal da usina mede e o sistema mostra a diferença, e o gestor anula a saída com motivo. Dados fictícios.
+
+const ontem = () => {
+  const d = new Date(Date.now() - 27 * 3_600_000);
+  return `${d.toISOString().slice(0, 10)}T07:00`;
+};
+
+test("Da primeira medição à diferença: gestor, operador e fiscal da usina", async ({ browser }) => {
+  const campo = await semearCampo(browser, { cargas: 0, previas: 0, gestor: true, operador: true, fiscal: true });
+  const { ligante } = await semearLigante(campo);
+  const [conta] = await consultarBanco(`insert into ligante_conta (tenant_id, usina_id, ligante_id)
+    select u.tenant_id, u.id, l.id from usina u, ligante l where u.id = '${campo.ids.usina}' and l.nome = '${ligante}' returning id`);
+  await consultarBanco(`insert into tanque_ligante (tenant_id, obra_id, usina_id, ligante_id, codigo, capacidade_m3)
+    select tenant_id, '${campo.ids.obra}', usina_id, ligante_id, 'T1', 120 from ligante_conta where id = '${conta}'`);
+
+  const abrirConta = async (email: string): Promise<Page> => {
+    const { page } = await entrar(browser, email);
+    await entrarNaObra(page, campo.obra);
+    await irPara(page, `/ligantes/${conta}`);
+    await paginaInterativa(page);
+    return page;
+  };
+  const abrirPainel = async (page: Page, nome: string) => {
+    const painel = page.getByRole("dialog");
+    await clicarAte(
+      () => page.getByRole("button", { name: nome, exact: true }).first().click(),
+      () => expect(painel).toBeVisible({ timeout: 5_000 }),
+    );
+    return painel;
+  };
+  const medir = async (page: Page, volume: string, toneladas: string, quando?: string) => {
+    const painel = await abrirPainel(page, "Registrar medição");
+    if (quando) await painel.getByLabel("Medido em").fill(quando);
+    const tanque = painel.getByRole("group", { name: "Tanque T1" });
+    await tanque.getByLabel("Volume (m³)").fill(volume);
+    await tanque.getByLabel("Toneladas").fill(toneladas);
+    // Sem temperatura o sistema não grava e diz o que falta, no campo.
+    await painel.getByRole("button", { name: "Gravar medição" }).click();
+    await expect(tanque.getByText("Informe a temperatura do tanque.")).toBeVisible();
+    await tanque.getByLabel("Temperatura (°C)").fill("150");
+    await painel.getByRole("button", { name: "Gravar medição" }).click();
+    await expect(painel).toHaveCount(0);
+  };
+
+  // Fiscal: a primeira medição não é dele.
+  const f = await abrirConta(campo.fiscal!.email);
+  await expect(f.getByRole("button", { name: "Confirmar chegada" })).toBeVisible();
+  await expect(f.getByRole("button", { name: "Registrar medição" })).toHaveCount(0);
+
+  // Gestor: abre a conta com 100 t.
+  const g = await abrirConta(campo.gestor!.email);
+  await medir(g, "105", "100", ontem());
+  await expect(g.getByTestId("numeros-da-conta")).toContainText("100 t");
+  await expect(g.getByText("Abertura por medição")).toBeVisible();
+
+  // Operador: 5 t saem direto para a pista. Ele não anula.
+  const o = await abrirConta(campo.operador!.email);
+  const saida = await abrirPainel(o, "Saída direta");
+  await saida.getByLabel("Obra que recebeu").selectOption({ label: campo.obra });
+  await saida.getByLabel("Toneladas").fill("5");
+  await expect(saida.getByText("95 t")).toBeVisible();
+  await saida.getByRole("button", { name: "Registrar saída" }).click();
+  await expect(saida).toHaveCount(0);
+  await expect(o.getByTestId("extrato-ligante").getByText("Saída direta para a pista")).toBeVisible();
+  await expect(o.getByRole("table", { name: "Consumo por obra no período" })).toContainText(campo.obra);
+  await expect(o.getByRole("button", { name: "Anular saída" })).toHaveCount(0);
+
+  // Fiscal: mede 94 t onde deveria haver 95 t. A medição só mostra a diferença; o saldo não muda.
+  await irPara(f, `/ligantes/${conta}`);
+  await paginaInterativa(f);
+  await medir(f, "99", "94");
+  await expect(f.getByTestId("numeros-da-conta")).toContainText("−1 t");
+  await expect(f.getByTestId("numeros-da-conta")).toContainText("95 t");
+
+  // Gestor: anula a saída, com motivo. As 5 t voltam.
+  await irPara(g, `/ligantes/${conta}`);
+  await paginaInterativa(g);
+  const anular = await abrirPainel(g, "Anular saída");
+  await anular.getByRole("button", { name: "Anular saída" }).click();
+  await expect(anular.getByText("Escreva o motivo da anulação.")).toBeVisible();
+  await anular.getByLabel("Motivo da anulação").fill("Caminhão voltou cheio");
+  await anular.getByRole("button", { name: "Anular saída" }).click();
+  await expect(anular).toHaveCount(0);
+  await expect(g.getByTestId("extrato-ligante").getByText("Saída direta para a pista")).toHaveCount(0);
+  const [motivo] = await consultarBanco(`select anulada_motivo from ligante_saida_direta where conta_id = '${conta}'`);
+  expect(motivo).toBe("Caminhão voltou cheio");
+});

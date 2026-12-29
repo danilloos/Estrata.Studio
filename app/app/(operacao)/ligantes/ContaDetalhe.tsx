@@ -1,12 +1,27 @@
 "use client";
 
+import { useState } from "react";
 import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { TabPanel, Tabs } from "@/components/ui/Tabs";
 import { formatDate, formatDecimalAte } from "@/lib/domain/format";
+import { diferencaPct, situacaoConta } from "@/lib/domain/ligante/conta";
 import { paraCampoLocal } from "@/lib/domain/testemunho/extracao";
 import type { ContaVista, EntregaVista, OpcoesPedido, PedidoVista, PodeLigante } from "@/lib/ligante_conta/schema";
-import { ROTULO_ENTREGA, ROTULO_PEDIDO, STATUS_ENTREGA, STATUS_PEDIDO, type OpcaoDeChegada } from "@/lib/ligante_conta/status";
+import {
+  diaMes,
+  ROTULO_CONTA,
+  ROTULO_ENTREGA,
+  ROTULO_PEDIDO,
+  STATUS_CONTA,
+  STATUS_ENTREGA,
+  STATUS_PEDIDO,
+  textoT,
+  textoTComSinal,
+  type OpcaoDeChegada,
+} from "@/lib/ligante_conta/status";
+import { Extrato, type ExtratoVista } from "./Extrato";
 import {
   AnularChegadaPanel,
   CancelarEntregaPanel,
@@ -17,6 +32,7 @@ import {
   MinimoPanel,
   NovoPedidoPanel,
 } from "./Paineis";
+import { MedicaoPanel, SaidaDiretaPanel } from "./PaineisSaldo";
 
 export interface ContaDetalheProps {
   conta: ContaVista;
@@ -24,11 +40,16 @@ export interface ContaDetalheProps {
   /** Novo pedido só desta conta; nulo quando a sessão não pede. */
   opcoesPedido: OpcoesPedido | null;
   opcoesChegada: OpcaoDeChegada[];
+  /** Obras da usina ao alcance da sessão: as que podem receber saída direta. */
+  obrasSaida: { id: string; nome: string }[];
+  /** Nulo enquanto a conta não abriu. */
+  extrato: ExtratoVista | null;
+  /** Dia de hoje em Brasília (AAAA-MM-DD). */
+  hoje: string;
 }
 
 /** Instante do banco → dia em Brasília (à noite, o dia em UTC já é o seguinte). */
 const dia = (instante: string) => formatDate(paraCampoLocal(instante));
-const t = (n: number) => `${formatDecimalAte(n, 3)} t`;
 const card = "rounded-card bg-section-registry elev-lattice p-4 lg:p-5";
 
 function situacaoDaEntrega(e: EntregaVista) {
@@ -41,7 +62,7 @@ function Pedido({ conta, pedido, pode }: { conta: ContaVista; pedido: PedidoVist
   const rotuloDe = (i: number) => `caminhão ${i + 1} do pedido ${pedido.numero}`;
   const colunas: DataTableColumn<EntregaVista>[] = [
     { key: "n", header: "Caminhão", accessor: (e) => pedido.entregas.indexOf(e) + 1 },
-    { key: "t", header: "Toneladas", align: "right", accessor: (e) => <span className="tnum">{t(e.recebimento && !e.recebimento.anulado ? e.recebimento.pesoT : e.previstaT)}</span> },
+    { key: "t", header: "Toneladas", align: "right", accessor: (e) => <span className="tnum">{textoT(e.recebimento && !e.recebimento.anulado ? e.recebimento.pesoT : e.previstaT)}</span> },
     { key: "nota", header: "Nota", accessor: (e) => e.recebimento?.notaNumero ?? "Sem nota" },
     { key: "sit", header: "Situação", render: situacaoDaEntrega },
     {
@@ -64,7 +85,7 @@ function Pedido({ conta, pedido, pode }: { conta: ContaVista; pedido: PedidoVist
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="font-display text-app-card text-forest-ink">
-            Pedido {pedido.numero}, <span className="tnum">{t(pedido.quantidadeT)}</span> de {conta.liganteNome}
+            Pedido {pedido.numero}, <span className="tnum">{textoT(pedido.quantidadeT)}</span> de {conta.liganteNome}
           </h3>
           <p className="text-app-label text-lichen wrap-break-word">
             {pedido.fornecedorNome}. Pedido {pedido.obraNome ? `pela ${pedido.obraNome}` : "por outra obra da usina"} em {dia(pedido.criadoEm)}.
@@ -78,7 +99,7 @@ function Pedido({ conta, pedido, pode }: { conta: ContaVista; pedido: PedidoVist
         <DataTable className="mt-3" columns={colunas} rows={pedido.entregas} rowKey={(e) => e.id} ariaLabel={`Entregas do pedido ${pedido.numero}`} />
       )}
       <p className="mt-3 text-app-body text-forest-ink tnum">
-        Recebido: {t(pedido.recebidoT)}. A caminho: {t(pedido.aCaminhoT)}. Falta embarcar: {t(pedido.faltaT)}.
+        Recebido: {textoT(pedido.recebidoT)}. A caminho: {textoT(pedido.aCaminhoT)}. Falta embarcar: {textoT(pedido.faltaT)}.
       </p>
       {pedido.encerradoEm && (
         <p className="text-app-label text-lichen wrap-break-word">
@@ -95,25 +116,83 @@ function Pedido({ conta, pedido, pode }: { conta: ContaVista; pedido: PedidoVist
   );
 }
 
-/** Uma conta: só "Pedidos e entregas" nesta fatia. O extrato, a medição e a diferença vêm depois. */
-export function ContaDetalhe({ conta, pode, opcoesPedido, opcoesChegada }: ContaDetalheProps) {
+function Numero({ rotulo, valor, apoio, alerta }: { rotulo: string; valor: string; apoio: string; alerta?: boolean }) {
+  return (
+    <div className="px-4 py-3">
+      <dt className="text-app-label text-lichen">{rotulo}</dt>
+      <dd className={`font-display text-app-h2 tnum ${alerta ? "text-status-block-text" : "text-forest-ink"}`}>{valor}</dd>
+      <dd className="text-app-label text-lichen tnum">{apoio}</dd>
+    </div>
+  );
+}
+
+function diferenca(conta: ContaVista): { valor: string; apoio: string } {
+  const u = conta.saldo?.ultima;
+  if (!u) return { valor: "Sem medição", apoio: "O gestor abre a conta com a primeira medição" };
+  const em = diaMes(u.em);
+  if (u.diferencaT === null) return { valor: "Sem diferença", apoio: `Conta aberta em ${em}` };
+  const pct = diferencaPct(u.diferencaT, u.teoricoT);
+  return { valor: textoTComSinal(u.diferencaT), apoio: `${pct === null ? "" : `${formatDecimalAte(pct, 1).replace("-", "−")}%, `}medida em ${em}` };
+}
+
+function Numeros({ conta }: { conta: ContaVista }) {
+  const caminhoes = conta.pedidos.reduce((n, p) => n + p.entregas.filter((e) => e.situacao === "a_caminho").length, 0);
+  const saldoT = conta.saldo?.saldoT ?? null;
+  const dif = diferenca(conta);
+  return (
+    <dl data-testid="numeros-da-conta" className="grid overflow-hidden rounded-card data-border bg-paper divide-y divide-data sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+      <Numero
+        rotulo="Saldo teórico"
+        valor={saldoT === null ? "Sem saldo" : textoT(saldoT)}
+        apoio={conta.minimoT === null ? "Mínimo não definido" : `Mínimo de ${textoT(conta.minimoT)}`}
+        alerta={saldoT !== null && saldoT < 0}
+      />
+      <Numero rotulo="A caminho, fora do saldo" valor={textoT(conta.aCaminhoT)} apoio={caminhoes === 0 ? "Nenhum caminhão" : `${caminhoes} ${caminhoes === 1 ? "caminhão" : "caminhões"}`} />
+      <Numero rotulo="Diferença na última medição" valor={dif.valor} apoio={dif.apoio} />
+    </dl>
+  );
+}
+
+/** Uma conta: três números, as ações que a sessão pode e as abas Extrato e Pedidos. */
+export function ContaDetalhe({ conta, pode, opcoesPedido, opcoesChegada, obrasSaida, extrato, hoje }: ContaDetalheProps) {
+  const [escolhida, setAba] = useState<string | null>(null);
+  // Sem escolha da pessoa, a aba segue a conta: gravar a primeira medição leva ao extrato.
+  const aba = escolhida ?? (conta.saldo ? "extrato" : "pedidos");
+  const situacao = situacaoConta({ saldoT: conta.saldo?.saldoT ?? null, minimoT: conta.minimoT });
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-        <p className="text-app-body text-forest-ink tnum">A caminho: {t(conta.aCaminhoT)}</p>
-        <p className="text-app-body text-forest-ink tnum">Mínimo: {conta.minimoT === null ? "Não definido" : t(conta.minimoT)}</p>
+      <div className="flex flex-wrap items-center gap-3">
+        <StatusBadge status={STATUS_CONTA[situacao]} label={ROTULO_CONTA[situacao]} />
         {pode.gerir && <MinimoPanel conta={conta} />}
-        {pode.receber && <ConfirmarChegadaPanel opcoes={opcoesChegada} />}
-        {opcoesPedido && <NovoPedidoPanel opcoes={opcoesPedido} liganteId={conta.liganteId} />}
+        {opcoesPedido && <NovoPedidoPanel opcoes={opcoesPedido} liganteId={conta.liganteId} ctaVariant="outline" />}
+        {pode.receber && conta.saldo && obrasSaida.length > 0 && <SaidaDiretaPanel conta={conta} saldoT={conta.saldo.saldoT} obras={obrasSaida} />}
+        {/* A medição que abre a conta é só da gestão. */}
+        {pode.receber && (conta.saldo || pode.gerir) && <MedicaoPanel conta={conta} />}
+        {pode.receber && <ConfirmarChegadaPanel opcoes={opcoesChegada} ctaVariant="fill" />}
       </div>
-      <h2 className="font-display text-app-h2 text-forest-ink">Pedidos e entregas</h2>
-      {conta.pedidos.length === 0 ? (
-        <div className={card}>
-          <EmptyState titulo="Nenhum pedido nesta conta" descricao="Os pedidos e as entregas dele aparecem aqui." />
-        </div>
-      ) : (
-        conta.pedidos.map((p) => <Pedido key={p.id} conta={conta} pedido={p} pode={pode} />)
-      )}
+      <Numeros conta={conta} />
+      <Tabs items={[{ value: "extrato", label: "Extrato" }, { value: "pedidos", label: "Pedidos" }]} value={aba} onValueChange={setAba}>
+        <TabPanel value="extrato">
+          {extrato ? (
+            <Extrato conta={conta} extrato={extrato} podeGerir={pode.gerir} hoje={hoje} />
+          ) : (
+            <div className={card}>
+              <EmptyState titulo="A conta ainda não abriu" descricao="O gestor abre a conta com a primeira medição do tanque. Depois disso, o extrato mostra chegadas, consumo e saídas." />
+            </div>
+          )}
+        </TabPanel>
+        <TabPanel value="pedidos">
+          <div className="space-y-4">
+            {conta.pedidos.length === 0 ? (
+              <div className={card}>
+                <EmptyState titulo="Nenhum pedido nesta conta" descricao="Os pedidos e as entregas dele aparecem aqui." />
+              </div>
+            ) : (
+              conta.pedidos.map((p) => <Pedido key={p.id} conta={conta} pedido={p} pode={pode} />)
+            )}
+          </div>
+        </TabPanel>
+      </Tabs>
     </div>
   );
 }
