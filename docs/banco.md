@@ -614,7 +614,7 @@ Casos C1485 a C1491 da suíte de acesso (total 1299), com os casos C1473, C1474,
 
 ## Logo branca do cliente (`0236`)
 
-Coluna `tenant.logo_branca_url`, vazia para todos os clientes: endereço da logo branca, para a barra esquerda escura. Vazia, a barra mostra a logo padrão em placa branca. Quem grava é só a ação de envio de logo do aplicativo, pela conexão do dono do banco; quem lê é quem já lê a linha do cliente. Exige aplicar no banco **antes** do aplicativo novo, que lê a coluna em toda tela; o aplicativo antigo a ignora. Caso C1492 da suíte de acesso (total 1300).
+Coluna `tenant.logo_branca_url`, vazia para todos os clientes: endereço da logo branca, para a barra esquerda escura. Vazia, a barra mostra a logo padrão em negativo. Quem grava é só a ação de envio de logo do aplicativo, pela conexão do dono do banco; quem lê é quem já lê a linha do cliente. Exige aplicar no banco **antes** do aplicativo novo, que lê a coluna em toda tela; o aplicativo antigo a ignora. Caso C1492 da suíte de acesso (total 1300).
 
 ## Autor das mudanças da empresa (`0237`)
 

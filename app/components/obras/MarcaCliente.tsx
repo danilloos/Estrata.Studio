@@ -22,9 +22,31 @@ export interface LogoProps {
   decorativa?: boolean;
   /** Sobre fundo escuro: o nome que substitui a imagem sai claro. */
   inverso?: boolean;
+  /** Logo feita para fundo claro, mostrada sobre fundo escuro: o que é escuro vira branco e a cor que contrasta fica. */
+  negativo?: boolean;
 }
 
-export function Logo({ url, nome, tamanho = "cabecalho", decorativa = false, inverso = false }: LogoProps) {
+/**
+ * Filtro da logo em negativo. A primeira matriz põe a luminância do ponto na transparência; a rampa separa o que tem
+ * contraste de 3:1 ou mais com o fundo da barra (luminância 0,17); o resto recebe branco, com a transparência original.
+ */
+function FiltroNegativo() {
+  return (
+    <svg aria-hidden="true" width="0" height="0" className="absolute">
+      <filter id="logo-negativo" colorInterpolationFilters="linearRGB">
+        <feColorMatrix in="SourceGraphic" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0.2126 0.7152 0.0722 0 0" />
+        <feComponentTransfer result="claro">
+          <feFuncA type="linear" slope="20" intercept="-2.9" />
+        </feComponentTransfer>
+        <feFlood floodColor="white" />
+        <feComposite in2="SourceAlpha" operator="in" result="branco" />
+        <feComposite in="claro" in2="branco" operator="atop" />
+      </filter>
+    </svg>
+  );
+}
+
+export function Logo({ url, nome, tamanho = "cabecalho", decorativa = false, inverso = false, negativo = false }: LogoProps) {
   // Guarda qual endereço falhou: ao trocar de cliente, a logo nova tem a própria chance.
   const [falhou, setFalhou] = useState<string | null>(null);
   const quebrou = url !== null && falhou === url;
@@ -39,8 +61,17 @@ export function Logo({ url, nome, tamanho = "cabecalho", decorativa = false, inv
     return <span className={`block min-w-0 font-display leading-tight ${inverso ? "text-paper" : "text-forest-ink"} ${TAMANHO[tamanho].texto}`}>{nome}</span>;
   }
   return (
-    // eslint-disable-next-line @next/next/no-img-element -- logo dinâmico do storage do cliente
-    <img ref={ref} src={url} alt={decorativa ? "" : nome} onError={() => setFalhou(url)} className={`w-auto object-contain ${TAMANHO[tamanho].img}`} />
+    <>
+      {negativo && <FiltroNegativo />}
+      {/* eslint-disable-next-line @next/next/no-img-element -- logo dinâmico do storage do cliente */}
+      <img
+        ref={ref}
+        src={url}
+        alt={decorativa ? "" : nome}
+        onError={() => setFalhou(url)}
+        className={`w-auto object-contain ${TAMANHO[tamanho].img}${negativo ? " [filter:url(#logo-negativo)]" : ""}`}
+      />
+    </>
   );
 }
 

@@ -87,7 +87,7 @@ function seloDoItem(href: string, context: SidebarContext): { testId: string; te
  * informações de contexto deve estar apenas na topbar".
  *
  * Blocos (de cima para baixo):
- * 1. Logo branca do cliente sobre o asfalto; sem ela, a padrão em placa branca (DECISÃO-391)
+ * 1. Logo branca do cliente sobre o asfalto; sem ela, a padrão em negativo (DECISÃO-491)
  * 2. Nav-items em grupos colapsáveis (T-82; 7 grupos e menu por papel, T-275), pílula ativa no acento do
  *    tenant (T-86), badge de tarefas (T-63)
  * 3. Assinatura do produto e build number
@@ -121,7 +121,7 @@ export function Sidebar({
   });
   const loading = useRouteProgress();
   const { cliente } = context;
-  const placa = Boolean(cliente?.logoUrl && !cliente.logoBrancaUrl);
+  const negativo = Boolean(cliente?.logoUrl && !cliente.logoBrancaUrl);
 
   // T-82: default = só o grupo do item ativo aberto. Estado persiste em
   // localStorage; troca de rota só ABRE o grupo ativo.
@@ -263,12 +263,14 @@ export function Sidebar({
         ))}
       </svg>
 
-      {/* Placa branca só para quem tem apenas a logo padrão: a letra escura dela some sobre o asfalto. */}
-      <div
-        data-cliente-marca
-        className={clsx("relative flex min-h-[92px] flex-none items-center justify-center px-5 py-4", placa ? "bg-paper" : "border-b border-white/10")}
-      >
-        <Logo url={cliente?.logoBrancaUrl || cliente?.logoUrl || null} nome={cliente?.nome ?? NOME_PRODUTO} tamanho="barra" inverso={!placa} />
+      <div data-cliente-marca className="relative flex min-h-[92px] flex-none items-center justify-center border-b border-white/10 px-5 py-4">
+        <Logo
+          url={cliente?.logoBrancaUrl || cliente?.logoUrl || null}
+          nome={cliente?.nome ?? NOME_PRODUTO}
+          tamanho="barra"
+          inverso
+          negativo={negativo}
+        />
       </div>
 
       {/* Nav — T-82: agrupada em 4 seções colapsáveis */}

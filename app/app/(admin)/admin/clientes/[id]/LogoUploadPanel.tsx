@@ -115,7 +115,7 @@ export function LogoUploadPanel({
       {!projetoId && (
         <p className="mt-2 text-app-label text-lichen">
           {branca
-            ? "Aparece no alto da barra esquerda, sobre o fundo escuro. Sem ela, a barra mostra a logo padrão em placa branca."
+            ? "Aparece no alto da barra esquerda, sobre o fundo escuro. Sem ela, a barra mostra a logo padrão em negativo: o que é escuro fica branco e as cores claras ficam."
             : "Aparece nas telas claras e nos relatórios. O sistema lê a cor principal dela e a usa como cor do cliente."}
         </p>
       )}
