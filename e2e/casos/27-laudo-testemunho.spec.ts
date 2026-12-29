@@ -21,7 +21,7 @@ test("Da peça danificada ao laudo: decisão, camada sem ensaio, correção de p
   const [envio] = await consultarBanco(`insert into testemunho_remessa (tenant_id, projeto_id, codigo, data_envio, transportado_por, laboratorio_id)
     select tenant_id, projeto_id, 'G-0001', current_date - 1, 'Fulano de Tal', '${lab}' from obra where id = '${obra}' returning id`);
   const [id] = await consultarBanco(`insert into sondagem (tenant_id, projeto_id, codigo, tipo, prof_final_m, geom, rodovia, km, pav_sentido, pav_faixa)
-    select tenant_id, projeto_id, 'x', 'testemunho', 0.2, ST_SetSRID(ST_MakePoint(-39.0, -9.5), 4326), 'BR-999/BA', 411, 'crescente', 'faixa_1' from obra where id = '${obra}' returning id`);
+    select tenant_id, projeto_id, 'x', 'testemunho', 0.2, ST_SetSRID(ST_MakePoint(-39.0, -9.5), 4326), 'BR-999/BA', 410.05, 'crescente', 'faixa_1' from obra where id = '${obra}' returning id`);
   await consultarBanco(`insert into sondagem_camada (tenant_id, projeto_id, sondagem_id, prof_de_m, prof_ate_m, descricao)
     select tenant_id, projeto_id, id, d, d + 0.1, 'Camada' from sondagem, (values (0.0), (0.1)) v(d) where id = '${id}'`);
   await consultarBanco(`insert into sondagem_anexo (tenant_id, projeto_id, sondagem_id, tipo, storage_key, nome_arquivo, mime, tamanho_bytes)
