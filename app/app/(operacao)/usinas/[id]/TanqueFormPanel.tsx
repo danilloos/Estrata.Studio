@@ -2,8 +2,8 @@
 
 /**
  * TanqueFormPanel — cadastro de tanque de ligante dentro da usina (T-104).
- * Mesmo padrão de `AjusteLiganteFormPanel` (form simples com useState, sem
- * react-hook-form — a página já injeta a usina como contexto).
+ * Form simples com useState, sem react-hook-form — a página já injeta a usina
+ * como contexto.
  */
 
 import { useState } from "react";
@@ -148,7 +148,7 @@ export function TanqueFormPanel({ usinaId, ligantes }: TanqueFormPanelProps) {
               step="0.01"
               min={0}
               inputMode="decimal"
-              placeholder="Opcional — habilita o nível calculado"
+              placeholder="Opcional"
               value={densidade}
               onChange={(e) => setDensidade(e.target.value)}
               className={inputCls(!!fieldError("densidade_estoque_kgm3"))}

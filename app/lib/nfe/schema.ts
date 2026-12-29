@@ -109,9 +109,9 @@ export interface NfeInsertPayload {
   obra_id: string;
   fornecedor_id?: string | null;
   local_entrega_id?: string | null;
-  /** T-Fase1: usina de destino — alimenta o saldo de estoque de ligante. */
+  /** T-Fase1: usina de destino. */
   usina_id?: string | null;
-  /** T-104: tanque de destino — alimenta o saldo por tanque. */
+  /** T-104: tanque de destino. */
   tanque_id?: string | null;
   data_chegada?: string | null;
   valor_unitario?: number | null;

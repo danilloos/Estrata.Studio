@@ -1,3 +1,5 @@
+import type { LiganteUsina } from "@/lib/ligante_conta/status";
+
 export interface MapaObraNc {
   obraId: string;
   nome: string;
@@ -21,7 +23,8 @@ export interface MapaUsinaEstoque {
   nome: string;
   latitude: number | null;
   longitude: number | null;
-  saldoLiganteT: number;
+  /** Pior situação entre as contas de ligante da usina. */
+  ligante: LiganteUsina;
   saldoRapM3: number;
 }
 

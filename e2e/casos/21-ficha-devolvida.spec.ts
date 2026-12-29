@@ -143,7 +143,8 @@ test("O fiscal da usina abre o lote do dia a partir de Usinagem", async ({ brows
   await abrir.click();
   await expect(page).toHaveURL(new RegExp(`/usinas/${campo.ids.usina}`));
   await expect(page.getByRole("button", { name: /Abrir lote/ }).first(), "O fiscal devia poder abrir o lote na página da usina.").toBeVisible();
-  await expect(page.getByTestId("usina-saldo-ligante-card"), "O saldo de ligante sai das notas com preço, que o fiscal não lê.").toHaveCount(0);
+  await expect(page.getByTestId("usina-ligantes"), "O fiscal acompanha as contas de ligante da usina.").toBeVisible();
+  await expect(page.getByTestId("tanque-form-panel"), "O cadastro de tanques não é do fiscal.").toHaveCount(0);
   await irPara(page, "/home");
   await expect(page.locator('a[href="/nfe"], a[href="/rap"]'), "O início do fiscal não oferece tela que ele não abre.").toHaveCount(0);
   for (const tela of ["/nfe", "/usinas"]) {

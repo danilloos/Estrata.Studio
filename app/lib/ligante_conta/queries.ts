@@ -4,10 +4,28 @@ import { lerPaginado, type ConsultaPaginavel } from "@/lib/db/paginar";
 import { resumoPedido, situacaoEntrega, somaACaminho, type EntregaEntrada } from "@/lib/domain/ligante/pedido";
 import { logger } from "@/lib/logger";
 import { createServerClient } from "@/lib/supabase-server";
-import type { ChegadaValores, ContaVista, CorrecaoValores, EntregaVista, OpcoesPedido, PedidoValores, PedidoVista, RecebimentoVista } from "./schema";
+import {
+  EXTRATO_POR_PAGINA,
+  type ChegadaValores,
+  type ConsumoObraVista,
+  type ContaVista,
+  type CorrecaoValores,
+  type DecisaoMedicao,
+  type EntregaVista,
+  type MedicaoValores,
+  type MovimentoVista,
+  type OpcoesPedido,
+  type PedidoValores,
+  type PedidoVista,
+  type PeriodoExtrato,
+  type RecebimentoVista,
+  type SaidaDiretaValores,
+  type SaldoVista,
+} from "./schema";
 
 /**
- * Conta de ligante: pedido e chegada (migration 0249). Ler é SELECT nas tabelas (a RLS recorta pelo alcance da sessão);
+ * Conta de ligante: pedido e chegada (migration 0249), saldo, extrato, medição e saída direta (0250), decisão da diferença (0251). Pedido e chegada
+ * se leem por SELECT (a RLS recorta pelo alcance da sessão); saldo e extrato, pelas funções do banco, que recortam igual;
  * gravar é só pelas funções do banco, que conferem papel, travam a conta e escrevem a frase da recusa.
  */
 
@@ -26,7 +44,7 @@ const MSG_GRAVAR: MensagensErroBanco = {
 const MSG_NAO_ACHADO = "Registro não encontrado. Atualize a página.";
 
 /**
- * Frases que as funções da 0249 escrevem (já em português, para a tela). Só estas passam como estão, e só com um
+ * Frases que as funções da 0249, da 0250 e da 0251 escrevem (já em português, para a tela). Só estas passam como estão, e só com um
  * SQLSTATE do contrato; texto de outro erro nunca chega à tela. Paridade com a migration em `__tests__/queries.test.ts`.
  */
 export const FRASES_DO_BANCO: readonly string[] = [
@@ -72,9 +90,30 @@ export const FRASES_DO_BANCO: readonly string[] = [
   "Conta não encontrada.",
   "Só o gestor ou o administrador muda o mínimo.",
   "O mínimo não pode ser negativo.",
+  "A primeira medição abre a conta: só o gestor ou o administrador registra.",
+  "Informe a hora da medição: ela não pode ser no futuro.",
+  "Já existe medição nesta hora ou depois dela. Confira a data e a hora.",
+  "Informe o total medido, em toneladas.",
+  "Informe a medição de todos os tanques deste ligante.",
+  "Confira o volume, a temperatura e as toneladas de cada tanque.",
+  "Informe as toneladas que saíram, maior que zero.",
+  "Informe a hora da saída: ela não pode ser no futuro.",
+  "A saída direta precisa ser depois da medição que abriu a conta: aquela medição já desconta o que saiu antes.",
+  "Saída direta não encontrada.",
+  "Só o gestor ou o administrador anula a saída direta.",
+  "Esta saída direta já foi anulada.",
+  "Medição não encontrada.",
+  "Só o gestor ou o administrador decide a diferença da medição.",
+  "Escolha ajustar ou manter o saldo.",
+  "Esta medição já foi anulada.",
+  "A diferença desta medição já foi decidida. Para refazer, anule a medição e registre outra.",
+  "Esta medição já não é a última. Atualize a página.",
+  "Esta medição abriu a conta: não há diferença a decidir.",
+  "A diferença mudou desde que a tela abriu. Atualize a página e confira.",
+  "Só o gestor ou o administrador anula a medição.",
 ];
 
-/** SQLSTATE que as funções da 0249 usam para escrever a própria frase. */
+/** SQLSTATE que as funções da 0249, da 0250 e da 0251 usam para escrever a própria frase. */
 const CODIGOS_DO_CONTRATO = new Set(["23514", "23503", "23505", "42501", "P0002"]);
 
 type Recusa = { ok: false; error: string };
@@ -125,15 +164,38 @@ export const anularChegada = (v: { entregaId: string; motivo: string }) =>
     p_entrega: v.entregaId, p_peso: null, p_nota_numero: null, p_nota_id: null, p_tanque: null, p_chegou_em: null, p_anular: true, p_motivo: v.motivo,
   });
 
-/** Usina do pedido, da entrega ou da conta, lida com a sessão (a RLS esconde o que ela não alcança). Não achou ou deu erro: null. */
-export async function usinaDoAlvo(alvo: { pedidoId: string } | { entregaId: string } | { contaId: string }): Promise<string | null> {
+export function medirTanque(v: MedicaoValores): Promise<Resultado> {
+  return chamar("ligante_medir", {
+    p_conta: v.contaId,
+    p_medido_em: v.medidoEm,
+    p_tanques: v.tanques.map((t) => ({ tanque_id: t.tanqueId, volume_m3: t.volume, temperatura_c: t.temperatura, t: t.toneladas })),
+    p_total: v.total,
+    p_obs: v.observacao,
+  });
+}
+
+export const registrarSaidaDireta = (v: SaidaDiretaValores) =>
+  chamar("ligante_saida_direta_registrar", { p_conta: v.contaId, p_obra: v.obraId, p_t: v.toneladas, p_saiu_em: v.saiuEm, p_obs: v.observacao });
+export const anularSaidaDireta = (v: { saidaId: string; motivo: string }) => chamar("ligante_saida_direta_anular", { p_saida: v.saidaId, p_motivo: v.motivo });
+export const decidirMedicao = (v: { medicaoId: string; decisao: DecisaoMedicao; diferencaT: number; motivo: string }) =>
+  chamar("ligante_medicao_decidir", { p_medicao: v.medicaoId, p_decisao: v.decisao, p_diferenca: v.diferencaT, p_motivo: v.motivo });
+export const anularMedicao = (v: { medicaoId: string; motivo: string }) => chamar("ligante_medicao_anular", { p_medicao: v.medicaoId, p_motivo: v.motivo });
+
+/** Usina do pedido, da entrega, da saída direta, da medição ou da conta, lida com a sessão (a RLS esconde o que ela não alcança). Não achou ou deu erro: null. */
+export async function usinaDoAlvo(
+  alvo: { pedidoId: string } | { entregaId: string } | { saidaId: string } | { medicaoId: string } | { contaId: string }
+): Promise<string | null> {
   const supabase = await createServerClient();
   const consulta =
     "pedidoId" in alvo
       ? supabase.from("ligante_pedido").select("conta:ligante_conta(usina_id)").eq("id", alvo.pedidoId)
       : "entregaId" in alvo
         ? supabase.from("ligante_entrega").select("conta:ligante_conta(usina_id)").eq("id", alvo.entregaId)
-        : supabase.from("ligante_conta").select("usina_id").eq("id", alvo.contaId);
+        : "saidaId" in alvo
+          ? supabase.from("ligante_saida_direta").select("conta:ligante_conta(usina_id)").eq("id", alvo.saidaId)
+          : "medicaoId" in alvo
+            ? supabase.from("ligante_medicao").select("conta:ligante_conta(usina_id)").eq("id", alvo.medicaoId)
+            : supabase.from("ligante_conta").select("usina_id").eq("id", alvo.contaId);
   const { data, error } = await consulta.maybeSingle();
   if (error || !data) {
     if (error) logger.warn({ err: error }, "[ligante_conta.usinaDoAlvo]");
@@ -193,7 +255,46 @@ interface LinhaTanque {
 
 export type LeituraContas = { ok: true; contas: ContaVista[] } | { ok: false; indisponivel: boolean; error: string };
 
-const TABELA_AUSENTE = new Set(["42P01", "PGRST205"]);
+/** Tabela ou função que este banco ainda não tem. */
+export const BANCO_ANTIGO = new Set(["42P01", "PGRST205", "42883", "PGRST202"]);
+
+type Numerico = string | number | null;
+const num = (v: Numerico): number | null => (v === null ? null : Number(v));
+
+interface LinhaSaldo {
+  conta_id: string;
+  aberta_em: string | null;
+  saldo_t: Numerico;
+  ultima_medicao_id: string | null;
+  ultima_medicao_em: string | null;
+  ultima_medicao_t: Numerico;
+  teorico_na_medicao_t: Numerico;
+  diferenca_t: Numerico;
+  decisao: DecisaoMedicao | null;
+  decidido_em: string | null;
+  massa_sem_desconto_t: Numerico;
+}
+
+function saldoVisto(s: LinhaSaldo | undefined): SaldoVista | null {
+  if (!s?.aberta_em || s.saldo_t === null) return null;
+  return {
+    abertaEm: s.aberta_em,
+    saldoT: Number(s.saldo_t),
+    ultima:
+      s.ultima_medicao_id && s.ultima_medicao_em
+        ? {
+            id: s.ultima_medicao_id,
+            em: s.ultima_medicao_em,
+            t: Number(s.ultima_medicao_t),
+            teoricoT: num(s.teorico_na_medicao_t),
+            diferencaT: num(s.diferenca_t),
+            decisao: s.decisao,
+            decididoEm: s.decidido_em,
+          }
+        : null,
+    massaSemDescontoT: Number(s.massa_sem_desconto_t ?? 0),
+  };
+}
 
 function entregaVista(e: LinhaEntrega): EntregaVista {
   // A chegada que vale é a de maior número; as anteriores ficam como histórico no banco.
@@ -281,14 +382,14 @@ export async function lerOpcoesPedido(): Promise<{ ok: true } & OpcoesPedido | {
 }
 
 /**
- * Contas de ligante da sessão (todas, ou uma), com pedidos, entregas e situação derivada. Sem as tabelas no banco:
+ * Contas de ligante da sessão (todas, ou uma), com saldo, pedidos, entregas e situação derivada. Banco sem as tabelas ou funções:
  * `indisponivel`, sem quebrar a tela. Outro erro nunca vira lista vazia.
  */
 export async function lerContas(contaId?: string): Promise<LeituraContas> {
   const supabase = await createServerClient();
   const falha = (erro: unknown): LeituraContas => {
     const codigo = (erro as { code?: string } | null)?.code;
-    if (codigo && TABELA_AUSENTE.has(codigo)) return { ok: false, indisponivel: true, error: MSG_INDISPONIVEL };
+    if (codigo && BANCO_ANTIGO.has(codigo)) return { ok: false, indisponivel: true, error: MSG_INDISPONIVEL };
     logger.warn({ err: erro }, "[ligante_conta.lerContas]");
     return { ok: false, indisponivel: false, error: MSG_LEITURA };
   };
@@ -298,6 +399,10 @@ export async function lerContas(contaId?: string): Promise<LeituraContas> {
     return (contaId ? q.eq("id", contaId) : q) as unknown as ConsultaPaginavel;
   }, ["id"]);
   if (!contas.ok) return falha(contas.error);
+
+  const saldos = await supabase.rpc("ligante_contas");
+  if (saldos.error) return falha(saldos.error);
+  const saldoDe = new Map(((saldos.data ?? []) as LinhaSaldo[]).map((s) => [s.conta_id, s]));
 
   const pedidos = await lerPaginado<LinhaPedido>(() => {
     const q = supabase
@@ -328,8 +433,108 @@ export async function lerContas(contaId?: string): Promise<LeituraContas> {
         aCaminhoT: somaACaminho(meusPedidos.flatMap((p) => p.entregas.map(paraEntrada))),
         tanques: tanques.rows.filter((t) => t.usina_id === c.usina_id && t.ligante_id === c.ligante_id).map((t) => ({ id: t.id, codigo: t.codigo })),
         pedidos: meusPedidos,
+        saldo: saldoVisto(saldoDe.get(c.id)),
       };
     })
     .sort((a, b) => a.usinaNome.localeCompare(b.usinaNome, "pt-BR") || a.liganteNome.localeCompare(b.liganteNome, "pt-BR"));
   return { ok: true, contas: vistas };
+}
+
+const MSG_EXTRATO = "Não foi possível carregar o extrato. Atualize a página.";
+
+interface LinhaExtrato {
+  quando: string;
+  tipo: MovimentoVista["tipo"];
+  ref_id: string;
+  t: Numerico;
+  saldo_t: Numerico;
+  obra_id: string | null;
+  obra_nome: string | null;
+  outra_concessao: boolean | null;
+  lote_codigo: string | null;
+  massa_t: Numerico;
+  teor_pct: Numerico;
+  laboratorio: MovimentoVista["laboratorio"];
+  laboratorio_t: Numerico;
+  nota_numero: string | null;
+  pedido_numero: number | null;
+  tanque_codigo: string | null;
+  medido_t: Numerico;
+  teorico_t: Numerico;
+  decisao: DecisaoMedicao | null;
+  detalhe: string | null;
+  total: number | string;
+}
+
+/** Extrato da conta, do mais novo para o mais velho. `total` conta o período todo; página além do fim volta vazia, com total zero. */
+export async function lerExtrato(
+  contaId: string,
+  { de, ate, pagina }: PeriodoExtrato & { pagina: number }
+): Promise<{ ok: true; movimentos: MovimentoVista[]; total: number } | Recusa> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("ligante_extrato", {
+    p_conta: contaId,
+    p_de: de,
+    p_ate: ate,
+    p_limite: EXTRATO_POR_PAGINA,
+    p_deslocamento: (pagina - 1) * EXTRATO_POR_PAGINA,
+  });
+  if (error) {
+    logger.warn({ err: error }, "[ligante_conta.lerExtrato]");
+    return { ok: false, error: MSG_EXTRATO };
+  }
+  const linhas = (data ?? []) as LinhaExtrato[];
+  return {
+    ok: true,
+    total: Number(linhas[0]?.total ?? 0),
+    movimentos: linhas.map((l) => ({
+      quando: l.quando,
+      tipo: l.tipo,
+      refId: l.ref_id,
+      t: num(l.t),
+      saldoT: Number(l.saldo_t),
+      obraId: l.obra_id,
+      obraNome: l.obra_nome,
+      outraConcessao: l.outra_concessao === true,
+      loteCodigo: l.lote_codigo,
+      massaT: num(l.massa_t),
+      teorPct: num(l.teor_pct),
+      laboratorio: l.laboratorio,
+      laboratorioT: num(l.laboratorio_t),
+      notaNumero: l.nota_numero,
+      pedidoNumero: l.pedido_numero,
+      tanqueCodigo: l.tanque_codigo,
+      medidoT: num(l.medido_t),
+      teoricoT: num(l.teorico_t),
+      decisao: l.decisao,
+      detalhe: l.detalhe,
+    })),
+  };
+}
+
+export async function lerConsumoObra(contaId: string, { de, ate }: PeriodoExtrato): Promise<{ ok: true; obras: ConsumoObraVista[] } | Recusa> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("ligante_consumo_obra", { p_conta: contaId, p_de: de, p_ate: ate });
+  if (error) {
+    logger.warn({ err: error }, "[ligante_conta.lerConsumoObra]");
+    return { ok: false, error: MSG_EXTRATO };
+  }
+  const linhas = (data ?? []) as { obra_id: string; obra_nome: string; outra_concessao: boolean | null; t: string | number }[];
+  return { ok: true, obras: linhas.map((l) => ({ obraId: l.obra_id, obraNome: l.obra_nome, outraConcessao: l.outra_concessao === true, t: Number(l.t) })) };
+}
+
+/** Obras da usina que a sessão vê: as que podem receber saída direta. */
+export async function obrasDaUsina(usinaId: string): Promise<{ id: string; nome: string }[]> {
+  const supabase = await createServerClient();
+  const r = await lerPaginado<{ obra: { id: string; nome: string; excluido_em: string | null } | null }>(
+    () => supabase.from("usina_obra").select("obra:obra(id, nome, excluido_em)").eq("usina_id", usinaId) as unknown as ConsultaPaginavel,
+    ["obra_id"]
+  );
+  if (!r.ok) {
+    logger.warn({ err: r.error }, "[ligante_conta.obrasDaUsina]");
+    return [];
+  }
+  return r.rows
+    .flatMap(({ obra }) => (obra && !obra.excluido_em ? [{ id: obra.id, nome: obra.nome }] : []))
+    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 }

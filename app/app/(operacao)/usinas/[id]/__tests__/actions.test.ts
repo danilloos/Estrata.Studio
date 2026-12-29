@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
-  criarAjusteLiganteAction,
   criarAjusteRapAction,
   criarTanqueLiganteAction,
   desativarTanqueLiganteAction,
@@ -11,11 +10,6 @@ const requireActiveObraMock = vi.fn();
 vi.mock("@/lib/auth", () => ({ podeEscrever: vi.fn().mockResolvedValue(true), SO_CONSULTA: "so consulta",
   requireUser: () => requireUserMock(),
   requireActiveObra: () => requireActiveObraMock(),
-}));
-
-const createAjusteEstoqueMock = vi.fn();
-vi.mock("@/lib/estoque_ligante/queries", () => ({
-  createAjusteEstoque: (...args: unknown[]) => createAjusteEstoqueMock(...args),
 }));
 
 const createAjusteRapMock = vi.fn();
@@ -44,10 +38,6 @@ const OBRA_ID = "obra-1";
 const USINA_ID = "11111111-1111-1111-1111-111111111111";
 const LIGANTE_ID = "22222222-2222-2222-2222-222222222222";
 
-function validLigante(overrides: Record<string, unknown> = {}) {
-  return { ligante_id: LIGANTE_ID, modo: "entrada", quantidade_t: 5, motivo: "Inventário físico", ...overrides };
-}
-
 function validRap(overrides: Record<string, unknown> = {}) {
   return { modo: "entrada", quantidade_m3: 3.5, motivo: "Medição topográfica", ...overrides };
 }
@@ -61,58 +51,9 @@ beforeEach(() => {
   requireUserMock.mockResolvedValue({ id: "user-1" });
   requireActiveObraMock.mockResolvedValue(OBRA_ID);
   getUsinaByIdMock.mockResolvedValue({ id: USINA_ID, nome: "Usina Central" });
-  createAjusteEstoqueMock.mockResolvedValue({ id: "ajuste-1" });
   createAjusteRapMock.mockResolvedValue({ id: "rae-1" });
   createTanqueLiganteMock.mockResolvedValue({ id: "tanque-1" });
   desativarTanqueLiganteMock.mockResolvedValue({ ok: true });
-});
-
-describe("criarAjusteLiganteAction", () => {
-  it("rejeita payload inválido sem chamar a query", async () => {
-    const result = await criarAjusteLiganteAction(USINA_ID, validLigante({ ligante_id: "nao-uuid" }));
-    expect(result.ok).toBe(false);
-    expect(createAjusteEstoqueMock).not.toHaveBeenCalled();
-  });
-
-  it("rejeita quantidade_t <= 0", async () => {
-    const result = await criarAjusteLiganteAction(USINA_ID, validLigante({ quantidade_t: 0 }));
-    expect(result.ok).toBe(false);
-    expect(result.fieldErrors?.quantidade_t).toBeDefined();
-  });
-
-  it("rejeita usina fora da obra do cookie (defense-in-depth)", async () => {
-    getUsinaByIdMock.mockResolvedValue(null);
-    const result = await criarAjusteLiganteAction(USINA_ID, validLigante());
-    expect(result.ok).toBe(false);
-    expect(result.error).toContain("Usina não encontrada");
-    expect(getUsinaByIdMock).toHaveBeenCalledWith(USINA_ID, OBRA_ID);
-    expect(createAjusteEstoqueMock).not.toHaveBeenCalled();
-  });
-
-  it("cria com sucesso, converte pro delta assinado e revalida os saldos", async () => {
-    const result = await criarAjusteLiganteAction(
-      USINA_ID,
-      validLigante({ modo: "saida", quantidade_t: 5 })
-    );
-    expect(result).toEqual({ ok: true, id: "ajuste-1" });
-    expect(createAjusteEstoqueMock).toHaveBeenCalledWith({
-      obra_id: OBRA_ID,
-      usina_id: USINA_ID,
-      ligante_id: LIGANTE_ID,
-      tanque_id: null,
-      quantidade_t: -5,
-      motivo: "Inventário físico",
-    });
-    expect(revalidatePathMock).toHaveBeenCalledWith(`/usinas/${USINA_ID}`);
-    expect(revalidatePathMock).toHaveBeenCalledWith("/usinas");
-  });
-
-  it("propaga erro server-side (ex.: RLS)", async () => {
-    createAjusteEstoqueMock.mockResolvedValue({ error: "Acesso negado." });
-    const result = await criarAjusteLiganteAction(USINA_ID, validLigante());
-    expect(result.ok).toBe(false);
-    expect(result.error).toBe("Acesso negado.");
-  });
 });
 
 describe("criarAjusteRapAction", () => {

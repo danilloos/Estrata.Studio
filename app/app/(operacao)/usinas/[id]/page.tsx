@@ -1,63 +1,39 @@
 /**
- * Tela — drill-down da usina (T-98 item 4): saldos consolidados (ligante +
- * RAP), ajustes de estoque e saldo por ligante.
+ * Tela — drill-down da usina (T-98 item 4): lotes, contas de ligante, saldo e
+ * ajuste de RAP e tanques.
  *
- * Absorveu `/estoque-ligante` (que virou `permanentRedirect("/usinas")`,
- * mesmo padrão de `/patios-fresado` → `/rap` no T-97). Os saldos vêm de
- * `listUsinasEstoque` — a mesma fonte do dashboard e dos mapas, pra os três
- * superfícies nunca divergirem.
+ * O ligante aqui é só leitura: uma linha por conta, com o caminho para a tela
+ * dela. Pedido, chegada e medição vivem em `/ligantes`.
  */
 
 import { notFound } from "next/navigation";
-import { requireUser, requireActiveObra, podeGerirUsina, podeAbrirLote, podeReabrirLote, podeVerRelatorios } from "@/lib/auth";
+import { requireUser, requireActiveObra, podeGerirUsina, podeAbrirLote, podeReabrirLote, podeVerLigantes, podeVerRelatorios } from "@/lib/auth";
 import { listLotesDaUsina, listDosagensDaUsina } from "@/lib/lote/ciclo/queries";
 import { hojeLocal } from "@/lib/domain/format";
 import { LotesDaUsina } from "./LotesDaUsina";
 import { DefinirCodigoUsina } from "../DefinirCodigoUsina";
 import { DefinirLocalizacaoUsina } from "./DefinirLocalizacaoUsina";
 import { getUsinaById } from "@/lib/usina/queries";
-import { listUsinasEstoque } from "@/lib/mapas/queries";
-import { listEstoqueLigante } from "@/lib/estoque_ligante/queries";
+import { listEstoqueRap } from "@/lib/estoque_rap/queries";
+import { lerContasResumo } from "@/lib/ligante_conta/resumo";
 import { listLigantes } from "@/lib/nfe/queries";
 import { listTanquesByUsina } from "@/lib/tanque_ligante/queries";
 import { formatDecimal, formatCnpj } from "@/lib/domain/format";
 import { CHART_COLORS } from "@/lib/theme/chart-colors";
 import { BackLink } from "@/components/ui/BackLink";
-import { AjusteLiganteFormPanel } from "./AjusteLiganteFormPanel";
 import { AjusteRapFormPanel } from "./AjusteRapFormPanel";
-import { EstoqueLiganteListagem } from "./EstoqueLiganteListagem";
+import { LigantesDaUsina } from "./LigantesDaUsina";
 import { TanqueFormPanel } from "./TanqueFormPanel";
 import { TanqueListagem } from "./TanqueListagem";
 
-interface SaldoCardProps {
-  label: string;
-  valor: number;
-  unidade: string;
-  cor: string;
-  testid: string;
-}
-
-function SaldoCard({ label, valor, unidade, cor, testid }: SaldoCardProps) {
+function SaldoRap({ valor }: { valor: number }) {
   return (
-    <div
-      className="bg-paper border border-subtle rounded-lg p-4 flex items-center gap-3"
-      data-testid={testid}
-    >
-      <span
-        aria-hidden
-        className="inline-block w-2.5 h-2.5 rounded-full shrink-0"
-        style={{ backgroundColor: cor }}
-      />
+    <div className="bg-paper border border-subtle rounded-lg p-4 flex items-center gap-3" data-testid="usina-saldo-rap-card">
+      <span aria-hidden className="inline-block w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: CHART_COLORS.chartOlive }} />
       <div className="min-w-0">
-        <p className="text-app-label text-lichen">{label}</p>
-        <p
-          className={
-            valor < 0
-              ? "font-mono font-semibold text-lg text-status-block-text tabular-nums"
-              : "font-mono font-semibold text-lg text-forest-ink tabular-nums"
-          }
-        >
-          {formatDecimal(valor, 1)} {unidade}
+        <p className="text-app-label text-lichen">Saldo de RAP</p>
+        <p className={`font-mono font-semibold text-lg tabular-nums ${valor < 0 ? "text-status-block-text" : "text-forest-ink"}`}>
+          {formatDecimal(valor, 1)} m³
         </p>
       </div>
     </div>
@@ -76,25 +52,21 @@ export default async function UsinaDetalhePage({
   const usina = await getUsinaById(id, obraId);
   if (!usina) notFound();
 
-  // O fiscal da usina abre esta tela para abrir lote. Ele não lê a nota com preço (0248), então o estoque de ligante,
-  // que é conta feita com as notas, nem é lido nem aparece para ele.
-  const verRelatorios = await podeVerRelatorios(obraId);
-  const [podeGerir, podeAbrir, podeReabrir, lotes, dosagens, estoques, saldosLigante, ligantes, tanques] = await Promise.all([
+  // O fiscal da usina abre esta tela para abrir lote e acompanha as contas de ligante; o cadastro de tanques não é dele.
+  const [verRelatorios, verLigantes] = await Promise.all([podeVerRelatorios(obraId), podeVerLigantes(obraId)]);
+  const [podeGerir, podeAbrir, podeReabrir, lotes, dosagens, saldosRap, contas, ligantes, tanques] = await Promise.all([
     podeGerirUsina(obraId),
     podeAbrirLote(id),
     podeReabrirLote(id),
     listLotesDaUsina(id),
     listDosagensDaUsina(id),
-    listUsinasEstoque(obraId),
-    verRelatorios ? listEstoqueLigante(obraId) : [],
+    listEstoqueRap(obraId),
+    verLigantes ? lerContasResumo() : [],
     verRelatorios ? listLigantes() : [],
     verRelatorios ? listTanquesByUsina(id) : [],
   ]);
 
-  const estoque = estoques.find((e) => e.usinaId === id);
-  const saldoLiganteT = estoque?.saldoLiganteT ?? 0;
-  const saldoRapM3 = estoque?.saldoRapM3 ?? 0;
-  const linhasLigante = saldosLigante.filter((r) => r.usina_id === id);
+  const saldoRapM3 = saldosRap.find((s) => s.usina_id === id)?.saldo_m3 ?? 0;
 
   const subParts = [
     usina.cnpj ? formatCnpj(usina.cnpj) : null,
@@ -143,40 +115,10 @@ export default async function UsinaDetalhePage({
         podeReabrir={podeReabrir}
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {verRelatorios && (
-          <SaldoCard
-            label="Saldo de ligante"
-            valor={saldoLiganteT}
-            unidade="t"
-            cor={CHART_COLORS.chartTeal}
-            testid="usina-saldo-ligante-card"
-          />
-        )}
-        <SaldoCard
-          label="Saldo de RAP"
-          valor={saldoRapM3}
-          unidade="m³"
-          cor={CHART_COLORS.chartOlive}
-          testid="usina-saldo-rap-card"
-        />
-      </div>
+      {verLigantes && <LigantesDaUsina contas={contas && contas.filter((c) => c.usinaId === id)} />}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
-        {verRelatorios && (
-          <AjusteLiganteFormPanel
-            usinaId={id}
-            ligantes={ligantes}
-            tanques={tanques
-              .filter((t) => t.ativo)
-              .map((t) => ({
-                id: t.tanque_id,
-                codigo: t.codigo,
-                usina_id: t.usina_id,
-                ligante_id: t.ligante_id,
-              }))}
-          />
-        )}
+        <SaldoRap valor={saldoRapM3} />
         <AjusteRapFormPanel usinaId={id} />
       </div>
 
@@ -184,7 +126,6 @@ export default async function UsinaDetalhePage({
         <>
           <TanqueFormPanel usinaId={id} ligantes={ligantes} />
           <TanqueListagem usinaId={id} rows={tanques} />
-          <EstoqueLiganteListagem rows={linhasLigante} />
         </>
       )}
     </div>

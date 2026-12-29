@@ -2,7 +2,7 @@
 
 /**
  * FresagemListagem — DataTable de fresagens. `"use client"` obrigatório
- * (columns carrega funções) — mesmo motivo de PatioListagem/EstoqueLiganteListagem.
+ * (columns carrega funções) — mesmo motivo de PatioListagem.
  */
 
 import Link from "next/link";

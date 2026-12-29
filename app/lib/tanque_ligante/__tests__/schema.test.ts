@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   TANQUE_LIGANTE_FORM_SCHEMA,
   buildTanqueLiganteInsert,
-  calcNivelPct,
+  nivelPct,
   type TanqueLiganteFormValues,
 } from "../schema";
 
@@ -79,20 +79,10 @@ describe("buildTanqueLiganteInsert", () => {
   });
 });
 
-describe("calcNivelPct", () => {
-  it("calcula percentual quando nivel_m3 e capacidade_m3 estão presentes", () => {
-    expect(calcNivelPct({ nivel_m3: 25, capacidade_m3: 50 })).toBe(50);
+describe("nivelPct", () => {
+  it("volume medido sobre a capacidade, entre 0 e 100", () => {
+    expect(nivelPct(25, 50)).toBe(50);
+    expect(nivelPct(80, 50)).toBe(100);
   });
-
-  it("retorna null quando nivel_m3 é null (sem densidade configurada)", () => {
-    expect(calcNivelPct({ nivel_m3: null, capacidade_m3: 50 })).toBeNull();
-  });
-
-  it("clampa em 100 quando o saldo excede a capacidade (medição inconsistente não deve quebrar a UI)", () => {
-    expect(calcNivelPct({ nivel_m3: 80, capacidade_m3: 50 })).toBe(100);
-  });
-
-  it("clampa em 0 quando nivel_m3 é negativo (saldo negativo por ajuste)", () => {
-    expect(calcNivelPct({ nivel_m3: -5, capacidade_m3: 50 })).toBe(0);
-  });
+  it("capacidade zero não divide", () => expect(nivelPct(25, 0)).toBeNull());
 });

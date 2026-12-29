@@ -12,6 +12,8 @@ function makeChain(
 ): PromiseLike<QueryResult> & Record<string, unknown> {
   const chain: Record<string, unknown> = {
     eq: () => chain,
+    neq: () => chain,
+    in: () => chain,
     order: () => chain,
     select: () => chain,
     insert: (payload: unknown) => {

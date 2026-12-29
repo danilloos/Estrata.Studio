@@ -6,7 +6,7 @@ import { paraCampoLocal } from "@/lib/domain/testemunho/extracao";
 import { formatNumeroPtBr } from "@/lib/form/parse-form-value";
 import type { ContaVista, EntregaVista, OpcoesPedido, PedidoVista } from "@/lib/ligante_conta/schema";
 import type { OpcaoDeChegada } from "@/lib/ligante_conta/status";
-import { AcaoPanel, Campo, campoCls } from "./AcaoPanel";
+import { AcaoPanel, AREA_MOTIVO, Campo, campoCls, CampoMotivo, OpcaoRadio } from "./AcaoPanel";
 import {
   cancelarEntregaAction,
   confirmarChegadaAction,
@@ -16,20 +16,19 @@ import {
   encerrarPedidoAction,
   marcarACaminhoAction,
 } from "./actions";
+import { SaldoAoVivo } from "./PaineisSaldo";
 
-/** Os sete formulários flutuantes da conta de ligante. Nome de campo = nome no esquema de `lib/ligante_conta/schema.ts`. */
-
-const AREA_MOTIVO = `${campoCls()} min-h-24`;
+/** Formulários flutuantes de pedido, entrega e chegada; os que mexem no saldo ficam em `PaineisSaldo`. Nome de campo = nome no esquema de `lib/ligante_conta/schema.ts`. */
 
 export const TEXTO_SEM_PEDIDO =
   "Nenhum pedido espera chegada aqui. Fale com o gestor da obra: ele cria o pedido, marca o caminhão a mais ou corrige a chegada anulada.";
 
 /** `liganteId`: de dentro de uma conta, o ligante já vem escolhido. Usina única também. */
-export function NovoPedidoPanel({ opcoes, liganteId = "" }: { opcoes: OpcoesPedido; liganteId?: string }) {
+export function NovoPedidoPanel({ opcoes, liganteId = "", ctaVariant = "fill" }: { opcoes: OpcoesPedido; liganteId?: string; ctaVariant?: "fill" | "outline" }) {
   const [usinaId, setUsinaId] = useState(opcoes.usinas.length === 1 ? opcoes.usinas[0].id : "");
   const obras = opcoes.usinas.find((u) => u.id === usinaId)?.obras ?? [];
   return (
-    <AcaoPanel title="Novo pedido" ctaLabel="Novo pedido" ctaVariant="fill" enviarLabel="Criar pedido" executar={criarPedidoAction}>
+    <AcaoPanel title="Novo pedido" ctaLabel="Novo pedido" ctaVariant={ctaVariant} enviarLabel="Criar pedido" executar={criarPedidoAction}>
       {(erros) => (
         <>
           <Campo id="pedido-usina" label="Usina" erro={erros.usinaId}>
@@ -92,29 +91,21 @@ function FormChegada({ opcoes, erros }: { opcoes: OpcaoDeChegada[]; erros: Recor
   const [escolha, setEscolha] = useState(opcoes[0].id);
   // Data e hora de agora, no horário de Brasília; quem chegou antes corrige o campo.
   const [agora] = useState(() => paraCampoLocal(new Date()));
+  const [peso, setPeso] = useState("");
   const sel = opcoes.find((o) => o.id === escolha);
   return (
     <>
       <fieldset className="space-y-2">
         <legend className="mb-1.5 text-app-label font-semibold text-lichen">Qual entrega chegou?</legend>
         {opcoes.map((o) => (
-          <label
-            key={`${o.alvo}-${o.id}`}
-            className="flex min-h-14 cursor-pointer items-start gap-3 rounded-md border border-input bg-paper px-3 py-2 has-checked:border-accent-500"
-          >
-            <input type="radio" name="escolha" checked={o.id === escolha} onChange={() => setEscolha(o.id)} className="mt-1.5 size-5" />
-            <span>
-              <span className="block text-base font-semibold text-forest-ink">{o.titulo}</span>
-              <span className="block text-app-label text-lichen">{o.detalhe}</span>
-            </span>
-          </label>
+          <OpcaoRadio key={`${o.alvo}-${o.id}`} titulo={o.titulo} detalhe={o.detalhe} name="escolha" checked={o.id === escolha} onChange={() => setEscolha(o.id)} />
         ))}
         {erros.id && <p className="text-app-label text-status-block-dot">{erros.id}</p>}
       </fieldset>
       <input type="hidden" name="alvo" value={sel?.alvo ?? "entrega"} />
       <input type="hidden" name="id" value={sel?.id ?? ""} />
       <Campo id="chegada-peso" label="Peso na balança (t)" erro={erros.peso}>
-        <input id="chegada-peso" name="peso" inputMode="decimal" autoComplete="off" className={campoCls(erros.peso)} />
+        <input id="chegada-peso" name="peso" inputMode="decimal" autoComplete="off" onChange={(e) => setPeso(e.target.value)} className={campoCls(erros.peso)} />
       </Campo>
       <Campo id="chegada-nota" label="Número da nota" erro={erros.notaNumero}>
         <input id="chegada-nota" name="notaNumero" autoComplete="off" maxLength={60} className={campoCls(erros.notaNumero)} />
@@ -132,6 +123,7 @@ function FormChegada({ opcoes, erros }: { opcoes: OpcaoDeChegada[]; erros: Recor
       <Campo id="chegada-hora" label="Chegou em" erro={erros.chegouEm}>
         <input id="chegada-hora" name="chegouEm" type="datetime-local" defaultValue={agora} className={campoCls(erros.chegouEm)} />
       </Campo>
+      {sel && sel.saldoT !== null && <SaldoAoVivo saldoT={sel.saldoT} rotulo="Chegada" digitado={peso} sinal={1} />}
       <ul className="list-disc space-y-1 pl-5 text-app-label text-lichen">
         <li>Vale o peso da balança, não o da nota.</li>
         <li>Se houver erro, o gestor corrige com motivo. O registro anterior fica no histórico.</li>
@@ -166,14 +158,6 @@ export function MarcarACaminhoPanel({ pedido }: { pedido: Pick<PedidoVista, "id"
         </>
       )}
     </AcaoPanel>
-  );
-}
-
-function CampoMotivo({ id, label, erro }: { id: string; label: string; erro?: string }) {
-  return (
-    <Campo id={id} label={label} erro={erro}>
-      <textarea id={id} name="motivo" rows={3} maxLength={500} className={AREA_MOTIVO} />
-    </Campo>
   );
 }
 

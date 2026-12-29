@@ -12,6 +12,7 @@ import type { AcaoLigante } from "./actions";
 /** Campo de 56 px e fonte de 16 px: o caminhoneiro e o fiscal digitam de luva, no sol. */
 export const CAMPO = "min-h-14 text-base";
 export const campoCls = (erro?: string) => `${inputClsPaper(!!erro)} ${CAMPO}`;
+export const AREA_MOTIVO = `${campoCls()} min-h-24`;
 
 type Erros = Record<string, string>;
 
@@ -30,7 +31,7 @@ export interface AcaoPanelProps {
 }
 
 /**
- * Formulário flutuante da conta de ligante. Os 7 usam o mesmo ciclo: abrir, gravar pela action, mostrar a frase do erro
+ * Formulário flutuante da conta de ligante. Todos usam o mesmo ciclo: abrir, gravar pela action, mostrar a frase do erro
  * (de campo ou geral) e, gravado, fechar e atualizar a tela. O botão fica fora do alcance de quem não tem papel porque
  * a tela decide por `podeReceberLigante`, `podeMarcarLigante` ou `podeGerirLigante`, as mesmas funções da action.
  */
@@ -98,5 +99,26 @@ export function Campo({ id, label, erro, children }: { id: string; label: string
     <FieldGroup htmlFor={id} label={label} error={erro} size="md">
       {children}
     </FieldGroup>
+  );
+}
+
+/** Escolha única em cartão de 56 px: título e a linha que explica. */
+export function OpcaoRadio({ titulo, detalhe, ...input }: { titulo: string; detalhe: string; name: string; value?: string; checked: boolean; onChange: () => void }) {
+  return (
+    <label className="flex min-h-14 cursor-pointer items-start gap-3 rounded-md border border-input bg-paper px-3 py-2 has-checked:border-accent-500 has-checked:bg-accent-50">
+      <input type="radio" {...input} className="mt-1.5 size-5" />
+      <span>
+        <span className="block text-base font-semibold text-forest-ink">{titulo}</span>
+        <span className="block text-app-label text-lichen">{detalhe}</span>
+      </span>
+    </label>
+  );
+}
+
+export function CampoMotivo({ id, label, erro }: { id: string; label: string; erro?: string }) {
+  return (
+    <Campo id={id} label={label} erro={erro}>
+      <textarea id={id} name="motivo" rows={3} maxLength={500} className={AREA_MOTIVO} />
+    </Campo>
   );
 }

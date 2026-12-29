@@ -1,5 +1,5 @@
 /**
- * Conta de ligante, pedido e chegada (migration 0249). Esquemas dos formulários e tipos que a tela recebe.
+ * Conta de ligante: pedido e chegada (migration 0249), saldo, extrato, medição e saída direta (0250), decisão da diferença (0251). Esquemas dos formulários e tipos que a tela recebe.
  * Toneladas e hora vêm como texto da tela (vírgula decimal, horário de Brasília) e saem como número e instante.
  */
 import { z } from "@/lib/zod";
@@ -36,21 +36,28 @@ const toneladas = (msg: string, zeroVale = false) =>
   });
 
 const MSG_PESO = "Informe o peso da balança, maior que zero.";
-const MSG_HORA = "Informe a data e a hora da chegada.";
 
-const chegouEm = z.string(MSG_HORA).transform((s, ctx) => {
-  const instante = instanteDeBrasilia(s.trim());
-  if (!instante) {
-    ctx.addIssue({ code: "custom", message: MSG_HORA });
-    return z.NEVER;
-  }
-  const futuro = erroInstante(instante);
-  if (futuro) {
-    ctx.addIssue({ code: "custom", message: futuro });
-    return z.NEVER;
-  }
-  return instante;
-});
+/** Data e hora do campo da tela (horário de Brasília) → instante, que não pode ser no futuro. */
+const hora = (msg: string) =>
+  z.string(msg).transform((s, ctx) => {
+    const instante = instanteDeBrasilia(s.trim());
+    if (!instante) {
+      ctx.addIssue({ code: "custom", message: msg });
+      return z.NEVER;
+    }
+    const futuro = erroInstante(instante);
+    if (futuro) {
+      ctx.addIssue({ code: "custom", message: futuro });
+      return z.NEVER;
+    }
+    return instante;
+  });
+
+const observacao = z
+  .string()
+  .trim()
+  .max(500, "A observação pode ter até 500 caracteres.")
+  .transform((s) => s || null);
 
 const notaNumero = z
   .string("Informe o número da nota fiscal.")
@@ -64,7 +71,7 @@ const tanque = z
   .transform((s) => s || null)
   .pipe(z.string().guid("Tanque não identificado.").nullable());
 
-const dadosDaChegada = { peso: toneladas(MSG_PESO), notaNumero, tanqueId: tanque, chegouEm };
+const dadosDaChegada = { peso: toneladas(MSG_PESO), notaNumero, tanqueId: tanque, chegouEm: hora("Informe a data e a hora da chegada.") };
 
 export const PEDIDO_SCHEMA = z.object({
   usinaId: id("Escolha a usina."),
@@ -77,11 +84,7 @@ export const PEDIDO_SCHEMA = z.object({
     .trim()
     .transform((s) => s || null)
     .refine((s) => s === null || isIsoDate(s), "Informe uma data válida."),
-  observacao: z
-    .string()
-    .trim()
-    .max(500, "A observação pode ter até 500 caracteres.")
-    .transform((s) => s || null),
+  observacao,
 });
 export type PedidoValores = z.infer<typeof PEDIDO_SCHEMA>;
 
@@ -117,6 +120,75 @@ export const MINIMO_SCHEMA = z.object({
     .transform((s) => s || null)
     .pipe(toneladas("Informe o mínimo em toneladas, zero ou mais.", true).nullable()),
 });
+
+const TANQUE_LIMITE = 100_000;
+const quantidadeNoTanque = (msg: string) => toneladas(msg, true).refine((n) => n < TANQUE_LIMITE, "Quantidade acima do limite de um tanque.");
+
+const temperatura = z
+  .string()
+  .trim()
+  .transform((s, ctx) => {
+    if (!s) return null;
+    const n = parseNumeroPtBr(s);
+    if (n === null || Number.isNaN(n) || n <= 0 || n >= 300) {
+      ctx.addIssue({ code: "custom", message: "Informe a temperatura em °C, entre 0 e 300." });
+      return z.NEVER;
+    }
+    return n;
+  });
+
+const TANQUE_MEDIDO = z
+  .object({
+    tanqueId: id("Tanque não identificado."),
+    volume: quantidadeNoTanque("Informe o volume em m³. Tanque vazio: zero."),
+    temperatura,
+    toneladas: quantidadeNoTanque("Informe as toneladas do tanque. Tanque vazio: zero."),
+  })
+  .superRefine((t, ctx) => {
+    if (t.volume > 0 && t.temperatura === null) ctx.addIssue({ code: "custom", path: ["temperatura"], message: "Informe a temperatura do tanque." });
+    if (t.volume > 0 && t.toneladas === 0) ctx.addIssue({ code: "custom", path: ["toneladas"], message: "Há volume neste tanque: informe as toneladas." });
+    if (t.volume === 0 && t.toneladas > 0) ctx.addIssue({ code: "custom", path: ["toneladas"], message: "O volume é zero: as toneladas também devem ser zero." });
+  });
+
+const MSG_TOTAL = "Informe o total medido, em toneladas.";
+
+/** Um item por tanque ativo do ligante na usina; usina sem tanque cadastrado mede só o total. */
+export const MEDICAO_SCHEMA = z
+  .object({
+    contaId: id("Conta não identificada."),
+    medidoEm: hora("Informe a data e a hora da medição."),
+    tanques: z.array(TANQUE_MEDIDO),
+    total: z
+      .string()
+      .trim()
+      .transform((s) => s || null)
+      .pipe(toneladas(MSG_TOTAL, true).nullable()),
+    observacao,
+  })
+  .superRefine((m, ctx) => {
+    if (m.tanques.length === 0 && m.total === null) ctx.addIssue({ code: "custom", path: ["total"], message: MSG_TOTAL });
+  });
+export type MedicaoValores = z.infer<typeof MEDICAO_SCHEMA>;
+
+export const SAIDA_DIRETA_SCHEMA = z.object({
+  contaId: id("Conta não identificada."),
+  obraId: id("Escolha a obra que recebeu."),
+  toneladas: toneladas("Informe as toneladas que saíram, maior que zero."),
+  saiuEm: hora("Informe a data e a hora da saída."),
+  observacao,
+});
+export type SaidaDiretaValores = z.infer<typeof SAIDA_DIRETA_SCHEMA>;
+
+export const ANULAR_SAIDA_SCHEMA = z.object({ saidaId: id("Saída não identificada."), motivo: motivo("Escreva o motivo da anulação.") });
+
+export const DECIDIR_MEDICAO_SCHEMA = z.object({
+  medicaoId: id("Medição não identificada."),
+  decisao: z.enum(["ajustar", "manter"], "Escolha ajustar ou manter o saldo."),
+  /** A diferença que a tela mostrou; o banco recusa se ela já mudou. */
+  diferencaT: z.number("Diferença não identificada."),
+  motivo: motivo("Escreva o motivo da decisão."),
+});
+export const ANULAR_MEDICAO_SCHEMA = z.object({ medicaoId: id("Medição não identificada."), motivo: motivo("Escreva o motivo da anulação.") });
 
 export interface RecebimentoVista {
   numero: number;
@@ -172,6 +244,60 @@ export interface PodeLigante {
   receber: boolean;
 }
 
+export type DecisaoMedicao = "ajustar" | "manter";
+
+/** Saldo teórico da conta aberta: chegadas menos consumo pela receita e saídas diretas, a partir da medição que abriu. */
+export interface SaldoVista {
+  abertaEm: string;
+  saldoT: number;
+  /** Teórico e diferença são nulos na medição que abriu a conta. */
+  ultima: { id: string; em: string; t: number; teoricoT: number | null; diferencaT: number | null; decisao: DecisaoMedicao | null; decididoEm: string | null } | null;
+  /** Massa produzida com receita sem ligante: não descontou do saldo. */
+  massaSemDescontoT: number;
+}
+
+export type TipoMovimento = "abertura" | "chegada" | "consumo" | "saida_direta" | "medicao";
+
+export interface MovimentoVista {
+  quando: string;
+  tipo: TipoMovimento;
+  refId: string;
+  /** Com sinal; nulo na medição que ainda espera a decisão do gestor. */
+  t: number | null;
+  saldoT: number;
+  obraId: string | null;
+  obraNome: string | null;
+  outraConcessao: boolean;
+  loteCodigo: string | null;
+  massaT: number | null;
+  teorPct: number | null;
+  /** `restrito`: a sessão não vê os ensaios desta obra. */
+  laboratorio: "ok" | "sem_ensaio" | "restrito" | null;
+  laboratorioT: number | null;
+  notaNumero: string | null;
+  pedidoNumero: number | null;
+  tanqueCodigo: string | null;
+  medidoT: number | null;
+  teoricoT: number | null;
+  decisao: DecisaoMedicao | null;
+  /** Motivo da decisão ou observação da saída. */
+  detalhe: string | null;
+}
+
+export interface ConsumoObraVista {
+  obraId: string;
+  obraNome: string;
+  outraConcessao: boolean;
+  t: number;
+}
+
+export interface PeriodoExtrato {
+  de: string | null;
+  ate: string | null;
+}
+
+export const EXTRATO_POR_PAGINA = 50;
+
 export interface ContaVista {
   id: string;
   usinaId: string;
@@ -182,4 +308,6 @@ export interface ContaVista {
   aCaminhoT: number;
   tanques: { id: string; codigo: string }[];
   pedidos: PedidoVista[];
+  /** Nulo: a conta ainda não abriu (falta a primeira medição do tanque). */
+  saldo: SaldoVista | null;
 }

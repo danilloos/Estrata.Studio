@@ -1,14 +1,14 @@
 /**
  * UsinaListagem — DataTable de usinas (T-BrasilAPI + T-98 item 3).
- * Espelha FornecedorListagem. Usina é obra-scoped. Badges de saldo
- * (ligante t · RAP m³) vêm de `listUsinasEstoque` — mesmas cores das
- * camadas do MapasConsolidado (teal ligante, olive RAP).
+ * Espelha FornecedorListagem. Usina é obra-scoped. A coluna Estoques vem de
+ * `listUsinasEstoque`: pior situação das contas de ligante e saldo de RAP (m³).
  */
 
 import Link from "next/link";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { CHART_COLORS } from "@/lib/theme/chart-colors";
 import { formatCnpj, formatDecimal } from "@/lib/domain/format";
+import { ROTULO_LIGANTE_USINA, STATUS_CONTA, type LiganteUsina } from "@/lib/ligante_conta/status";
 import type { UsinaListRow } from "@/lib/usina/schema";
 import { DefinirCodigoUsina } from "./DefinirCodigoUsina";
 import type { MapaUsinaEstoque } from "@/lib/mapas/schema";
@@ -20,31 +20,26 @@ export interface UsinaListagemProps {
   podeGerir?: boolean;
 }
 
+function LiganteDaUsina({ situacao }: { situacao: LiganteUsina }) {
+  const rotulo = `Ligante: ${ROTULO_LIGANTE_USINA[situacao]}`;
+  if (situacao === "sem_conta" || situacao === "indisponivel") return <span className="text-app-label text-lichen">{rotulo}</span>;
+  return <StatusBadge status={STATUS_CONTA[situacao]} label={rotulo} />;
+}
 
-function SaldoBadge({
-  valor,
-  unidade,
-  cor,
-  label,
-}: {
-  valor: number;
-  unidade: "t" | "m³";
-  cor: string;
-  label: string;
-}) {
+function SaldoRap({ valor }: { valor: number }) {
   return (
     <span
       className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border border-subtle text-app-label ${
         valor < 0 ? "text-status-block-text font-semibold" : "text-forest-ink"
       }`}
-      title={label}
+      title="Saldo de RAP"
     >
       <span
         className="inline-block w-2 h-2 rounded-full shrink-0"
-        style={{ backgroundColor: cor }}
+        style={{ backgroundColor: CHART_COLORS.chartOlive }}
         aria-hidden="true"
       />
-      {formatDecimal(valor, 1)} {unidade}
+      RAP: {formatDecimal(valor, 1)} m³
     </span>
   );
 }
@@ -94,18 +89,8 @@ export function UsinaListagem({ rows, estoques, podeGerir = false }: UsinaListag
               </td>
               <td className="px-4 py-3" data-testid={`usina-estoque-${r.id}`}>
                 <div className="flex flex-col items-start gap-1">
-                  <SaldoBadge
-                    valor={estoquePorUsina.get(r.id)?.saldoLiganteT ?? 0}
-                    unidade="t"
-                    cor={CHART_COLORS.chartTeal}
-                    label="Saldo de ligante"
-                  />
-                  <SaldoBadge
-                    valor={estoquePorUsina.get(r.id)?.saldoRapM3 ?? 0}
-                    unidade="m³"
-                    cor={CHART_COLORS.chartOlive}
-                    label="Saldo de RAP"
-                  />
+                  <LiganteDaUsina situacao={estoquePorUsina.get(r.id)?.ligante ?? "indisponivel"} />
+                  <SaldoRap valor={estoquePorUsina.get(r.id)?.saldoRapM3 ?? 0} />
                 </div>
               </td>
               <td className="px-4 py-3 font-mono text-forest-ink">

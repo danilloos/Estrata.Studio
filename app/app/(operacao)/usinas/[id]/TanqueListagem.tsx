@@ -1,18 +1,18 @@
 "use client";
 
 /**
- * TanqueListagem — DataTable de tanques da usina (T-104), saldo/nível
- * calculados via `vw_estoque_tanque_saldo`. Mesmo padrão de
- * `EstoqueLiganteListagem` (drill-down T-98 item 4).
+ * TanqueListagem — DataTable de tanques da usina (T-104). O nível é o da última
+ * medição registrada na conta de ligante.
  */
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { usePodeEscrever } from "@/lib/hooks/usePodeEscrever";
 import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
-import { calcNivelPct, type TanqueLiganteRow } from "@/lib/tanque_ligante/schema";
+import { nivelPct, type TanqueLiganteRow } from "@/lib/tanque_ligante/schema";
 import { desativarTanqueLiganteAction } from "./actions";
-import { formatDecimalVariavel } from "@/lib/domain/format";
+import { formatDecimalAte } from "@/lib/domain/format";
+import { diaMes } from "@/lib/ligante_conta/status";
 
 export interface TanqueListagemProps {
   usinaId: string;
@@ -32,7 +32,7 @@ export function TanqueListagem({ usinaId, rows }: TanqueListagemProps) {
           Nenhum tanque cadastrado
         </p>
         <p className="text-app-label text-lichen">
-          Cadastre os tanques físicos desta usina para acompanhar saldo e nível por tanque.
+          Cadastre os tanques físicos desta usina para medir o ligante de cada um.
         </p>
       </div>
     );
@@ -65,24 +65,10 @@ export function TanqueListagem({ usinaId, rows }: TanqueListagemProps) {
       accessor: (r) => `${r.ligante_codigo} · ${r.ligante_nome}`,
     },
     {
-      key: "saldo",
-      header: "Saldo (t)",
-      align: "right",
-      width: "120px",
-      render: (r) => (
-        <span
-          className={r.saldo_t < 0 ? "text-status-block-text font-semibold" : "text-forest-ink"}
-          data-testid={`tanque-saldo-${r.tanque_id}`}
-        >
-          {formatDecimalVariavel(r.saldo_t)}
-        </span>
-      ),
-    },
-    {
-      key: "nivel",
-      header: "Nível",
-      width: "180px",
-      render: (r) => <NivelBar row={r} />,
+      key: "medicao",
+      header: "Última medição",
+      width: "280px",
+      render: (r) => <UltimaMedicao row={r} />,
     },
     {
       key: "acoes",
@@ -122,26 +108,22 @@ export function TanqueListagem({ usinaId, rows }: TanqueListagemProps) {
   );
 }
 
-function NivelBar({ row }: { row: TanqueLiganteRow }) {
-  const pct = calcNivelPct(row);
-  if (pct === null) {
-    return (
-      <span className="text-caption text-lichen" data-testid={`tanque-nivel-${row.tanque_id}`}>
-        sem densidade configurada
-      </span>
-    );
+function UltimaMedicao({ row }: { row: TanqueLiganteRow }) {
+  const { medicao } = row;
+  if (medicao === null || medicao === "indisponivel") {
+    return <span className="text-lichen" data-testid={`tanque-medicao-${row.tanque_id}`}>{medicao === null ? "Sem medição" : "Não disponível"}</span>;
   }
+  const pct = nivelPct(medicao.volumeM3, row.capacidade_m3);
   return (
-    <div className="flex items-center gap-2" data-testid={`tanque-nivel-${row.tanque_id}`}>
-      <div className="flex-1 h-2 rounded-full bg-parchment overflow-hidden">
-        <div
-          className={pct > 95 ? "h-full bg-status-block-dot" : "h-full bg-accent-500"}
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-      <span className="text-caption text-lichen tabular-nums w-10 text-right">
-        {pct.toFixed(0)}%
+    <div className="space-y-1" data-testid={`tanque-medicao-${row.tanque_id}`}>
+      <span className="text-forest-ink tabular-nums">
+        {formatDecimalAte(medicao.volumeM3, 3)} m³ de {formatDecimalAte(row.capacidade_m3, 3)} m³{pct !== null && ` (${pct.toFixed(0)}%)`}, em {diaMes(medicao.em)}
       </span>
+      {pct !== null && (
+        <div className="h-2 rounded-full bg-parchment overflow-hidden" aria-hidden="true">
+          <div className={pct > 95 ? "h-full bg-status-block-dot" : "h-full bg-accent-500"} style={{ width: `${pct}%` }} />
+        </div>
+      )}
     </div>
   );
 }

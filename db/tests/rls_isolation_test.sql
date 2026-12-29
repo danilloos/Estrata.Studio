@@ -2043,9 +2043,9 @@ exception
 end $$;
 
 -- ----------------------------------------------------------------------------
--- CASO 64 — T-Fase1 (estoque de ligante): admin cadastra usina + lança
---   ajuste de estoque na própria obra — happy path (lae_write exige admin
---   OU gestor da obra).
+-- CASO 64 — ajuste antigo de estoque de ligante: desde a 0252 a tabela é só
+--   leitura, e nem o admin lança (a conta de ligante substituiu). A linha que
+--   os casos 66 e 68 leem é histórico: entra pelo dono do banco.
 -- ----------------------------------------------------------------------------
 set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0100","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
 
@@ -2053,7 +2053,6 @@ do $$
 declare
   v_usina_id uuid;
   v_ligante_id uuid;
-  v_ajuste_id uuid;
 begin
   insert into public.usina (tenant_id, obra_id, nome, ativo)
   values ('00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000a100'::uuid, 'Usina RLS Teste C64', true)
@@ -2062,26 +2061,30 @@ begin
   -- T-91 (0053): codigo COT.LIG.003 virou CAP-50-70 (convenção ANP).
   select id into v_ligante_id from public.ligante where codigo = 'CAP-50-70' limit 1;
 
-  insert into public.ligante_ajuste_estoque (tenant_id, obra_id, usina_id, ligante_id, quantidade_t, motivo, criado_por)
-  values ('00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000a100'::uuid, v_usina_id, v_ligante_id, 5.5, 'Inventário RLS teste C64', '00000000-0000-0000-0000-0000000a0100'::uuid)
-  returning id into v_ajuste_id;
-
-  if v_ajuste_id is not null then
-    insert into _test_results values ('C64_lae_admin_lanca_ajuste_proprio', 'PASS', 'admin cadastrou usina + lançou ajuste de estoque')
-      on conflict (caso) do update set status='PASS', detalhe=excluded.detalhe;
-  else
-    insert into _test_results values ('C64_lae_admin_lanca_ajuste_proprio', 'FAIL', 'insert não retornou id')
+  begin
+    insert into public.ligante_ajuste_estoque (tenant_id, obra_id, usina_id, ligante_id, quantidade_t, motivo, criado_por)
+    values ('00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000a100'::uuid, v_usina_id, v_ligante_id, 1, 'Ajuste admin C64 (deve falhar)', '00000000-0000-0000-0000-0000000a0100'::uuid);
+    insert into _test_results values ('C64_lae_admin_nao_lanca_mais', 'FAIL', 'admin ainda lançou ajuste de estoque')
       on conflict (caso) do update set status='FAIL', detalhe=excluded.detalhe;
-  end if;
+  exception when insufficient_privilege then
+    insert into _test_results values ('C64_lae_admin_nao_lanca_mais', 'PASS', 'tabela só leitura (SQLSTATE 42501)')
+      on conflict (caso) do update set status='PASS', detalhe=excluded.detalhe;
+  end;
 exception
   when others then
-    insert into _test_results values ('C64_lae_admin_lanca_ajuste_proprio', 'FAIL', 'Insert falhou: ' || sqlerrm)
+    insert into _test_results values ('C64_lae_admin_nao_lanca_mais', 'FAIL', 'erro: ' || sqlerrm)
       on conflict (caso) do update set status='FAIL', detalhe=excluded.detalhe;
 end $$;
 
+reset role;
+insert into public.ligante_ajuste_estoque (tenant_id, obra_id, usina_id, ligante_id, quantidade_t, motivo, criado_por)
+select u.tenant_id, u.obra_id, u.id, l.id, 5.5, 'Inventário RLS teste C64', '00000000-0000-0000-0000-0000000a0100'::uuid
+  from public.usina u, public.ligante l where u.nome = 'Usina RLS Teste C64' and l.codigo = 'CAP-50-70';
+set role authenticated;
+
 -- ----------------------------------------------------------------------------
--- CASO 65 — T-Fase1: operador (não-admin, não-gestor) NÃO lança ajuste de
---   estoque — lae_write exige is_tenant_admin() OU user_is_gestor_for_obra().
+-- CASO 65 — T-Fase1: operador NÃO lança ajuste de estoque (desde a 0252,
+--   ninguém lança).
 -- ----------------------------------------------------------------------------
 set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0300","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
 
@@ -34078,6 +34081,427 @@ begin
   ok := numeros_a = 'em sequência' and numero_b = '1';
   perform pg_temp.tp_res('C1555_0249_numero_do_pedido_por_cliente', ok, format('cliente A=%s · primeiro pedido do cliente B=%s (%s)', numeros_a, numero_b, pg_temp.lg_ok(pedido_b)));
 exception when others then perform pg_temp.tp_res('C1555_0249_numero_do_pedido_por_cliente', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- ----------------------------------------------------------------------------
+-- 0250: saldo, extrato, medição, saída direta e trava do teor. Casos C1556 a C1565.
+-- Cenário (nomes e números fictícios): usina 250a atende a100 (concessão A1) e a200 (A2). Três receitas: r1 com CAP 5,2%; r2 com CAP 4,0% e emulsão 1,0%;
+-- r3 antiga, sem componente, com 5,0% no cabeçalho. O dia 1 é 20 dias atrás. Letras dos papéis: as da 0249.
+-- ----------------------------------------------------------------------------
+reset role;
+insert into public.usina (id, tenant_id, nome) values
+  ('00000000-0000-0000-0000-00000025000a', '00000000-0000-0000-0000-0000000000a1', 'Usina 250'),
+  ('00000000-0000-0000-0000-00000025000c', '00000000-0000-0000-0000-0000000000a1', 'Usina 250 medição');
+insert into public.usina_obra (tenant_id, usina_id, obra_id) values
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000025000a', '00000000-0000-0000-0000-00000000a100'),
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000025000a', '00000000-0000-0000-0000-00000000a200'),
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000025000c', '00000000-0000-0000-0000-00000000a100');
+insert into public.tanque_ligante (id, tenant_id, obra_id, usina_id, ligante_id, codigo, capacidade_m3, ativo) values
+  ('00000000-0000-0000-0000-0000002502a1', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-00000025000c', '00000000-0000-0000-0000-0000001710aa', 'TQ-250-1', 80, true),
+  ('00000000-0000-0000-0000-0000002502a2', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-00000025000c', '00000000-0000-0000-0000-0000001710aa', 'TQ-250-2', 80, true),
+  ('00000000-0000-0000-0000-0000002502a3', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-00000025000c', '00000000-0000-0000-0000-0000001710aa', 'TQ-250-3', 80, false);
+insert into public.projeto_dosagem (id, tenant_id, project_id, numero, tipo_ligante, teor_ligante_alvo, ligante_id) values
+  ('00000000-0000-0000-0000-0000002503a1', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', 'T250-R1', 'CAP 50/70', 0, null),
+  ('00000000-0000-0000-0000-0000002503a2', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', 'T250-R2', 'CAP 50/70', 0, null),
+  ('00000000-0000-0000-0000-0000002503a3', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', 'T250-R3', 'CAP 50/70', 5.0, '00000000-0000-0000-0000-0000001710aa'),
+  ('00000000-0000-0000-0000-0000002503a4', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', 'T250-R4', 'CAP 50/70', 0, null),
+  ('00000000-0000-0000-0000-0000002503a5', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', 'T250-R5', 'CAP 50/70', 0, null);
+insert into public.projeto_dosagem_componente (tenant_id, dosagem_id, classe, ligante_id, percentual, ordem) values
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000002503a1', 'CAP', '00000000-0000-0000-0000-0000001710aa', 5.2, 1),
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000002503a2', 'CAP', '00000000-0000-0000-0000-0000001710aa', 4.0, 1),
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000002503a2', 'EMULSAO', '00000000-0000-0000-0000-0000002490aa', 1.0, 2),
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000002503a5', 'CAP', '00000000-0000-0000-0000-0000001710aa', 5.0, 1);
+insert into public.empreiteira (id, tenant_id, nome) values ('00000000-0000-0000-0000-0000002505a1', '00000000-0000-0000-0000-0000000000a1', 'Empreiteira T250') on conflict do nothing;
+insert into public.caminhao (id, tenant_id, empreiteira_id, placa, capacidade_t, capacidade_m3) values
+  ('00000000-0000-0000-0000-0000002505c1', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000002505a1', 'TDD2F50', 80, 60);
+insert into public.equipamento (id, tenant_id, descricao) values ('00000000-0000-0000-0000-0000002505e1', '00000000-0000-0000-0000-0000000000a1', 'Termômetro T250');
+
+create temporary sequence _sd_seq;
+-- Hora de Brasília do dia n (dia 1 = 20 dias atrás).
+create function pg_temp.sd_em(p_dia int, p_hora text) returns timestamptz language sql as $$
+  select ((now() at time zone 'America/Sao_Paulo')::date - 21 + p_dia + p_hora::time) at time zone 'America/Sao_Paulo' $$;
+create function pg_temp.sd_dia(p_dia int) returns date language sql as $$ select (now() at time zone 'America/Sao_Paulo')::date - 21 + p_dia $$;
+-- Lote aberto pela usina, já fechado.
+create function pg_temp.sd_lote(p_id text, p_receita text, p_dia int, p_n int, p_status text) returns void language sql as $$
+  insert into public.lote_usinagem (id, tenant_id, obra_id, usina_id, codigo, aberto_em, fechado_em, dosagem_id, ticket, quantidade_usinada_t, data_usinagem, status) values
+    (p_id::uuid, '00000000-0000-0000-0000-0000000000a1', null, '00000000-0000-0000-0000-00000025000a', 'S250-20261201-' || lpad(p_n::text, 3, '0'), pg_temp.sd_em(p_dia, '06:00'), pg_temp.sd_em(p_dia, '20:00'),
+     p_receita::uuid, 'T250-' || p_n, 0, pg_temp.sd_dia(p_dia), p_status::public.lote_status) $$;
+create function pg_temp.sd_carga(p_lote text, p_obra text, p_peso numeric, p_dia int, p_hora text, p_status text default 'emitida') returns void language plpgsql as $$
+declare n int := nextval('_sd_seq');
+begin
+  insert into public.saida_carga (tenant_id, lote_id, usina_id, caminhao_id, placa, data_hora, peso_t, temperatura_c, temperatura_min_c, temperatura_max_c, termometro_id, ticket_balanca, obra_id,
+                                  rodovia, km, sentido, faixa, codigo, status, cancelada_em, fotos_pendentes)
+  values ('00000000-0000-0000-0000-0000000000a1', p_lote::uuid, '00000000-0000-0000-0000-00000025000a', '00000000-0000-0000-0000-0000002505c1', 'TDD2F50', pg_temp.sd_em(p_dia, p_hora), p_peso, 160, 150, 175,
+          '00000000-0000-0000-0000-0000002505e1', 'T250-TK-' || n, p_obra::uuid, 'BR-T250', 1, 'norte', 'faixa_1',
+          'T252-' || translate(lpad(n::text, 4, '0'), '0123456789', 'ABCDEFGHJK'), p_status, case when p_status = 'cancelada' then now() end, true);
+end $$;
+create function pg_temp.q_med(p_conta text, p_em timestamptz, p_tanques text, p_total numeric) returns text language sql as $$
+  select format('select public.ligante_medir(%L, %L, %L::jsonb, %L, null)::text', p_conta, p_em, p_tanques, p_total) $$;
+create function pg_temp.q_sd(p_conta text, p_obra text, p_t numeric, p_em timestamptz) returns text language sql as $$
+  select format('select public.ligante_saida_direta_registrar(%L, %L, %L, %L, ''T250 pintura'')::text', p_conta, p_obra, p_t, p_em) $$;
+create function pg_temp.sd_saldo(p_letra text, p_k text) returns text language sql as $$
+  select coalesce(pg_temp.lg_val(p_letra, format('select coalesce(trim_scale(saldo_t)::text, ''sem saldo'') from public.ligante_contas() where conta_id = %L', pg_temp.lg_k(p_k))), 'nada') $$;
+
+-- As contas nascem com o pedido: CAP e emulsão da 250a; CAP da 250c (dois tanques ativos).
+do $$
+declare o1 constant text := '00000000-0000-0000-0000-00000000a100'; f1 constant text := '00000000-0000-0000-0000-0000002491f1';
+  cap constant text := '00000000-0000-0000-0000-0000001710aa'; emu constant text := '00000000-0000-0000-0000-0000002490aa';
+  ua constant text := '00000000-0000-0000-0000-00000025000a'; uc constant text := '00000000-0000-0000-0000-00000025000c';
+begin
+  perform pg_temp.lg_save('sp1', 'G', pg_temp.q_criar(ua, cap, o1, f1, 60, 'T250 CAP'));
+  perform pg_temp.lg_save('sp2', 'G', pg_temp.q_criar(ua, emu, o1, f1, 60, 'T250 emulsão'));
+  perform pg_temp.lg_save('sp3', 'G', pg_temp.q_criar(uc, cap, o1, f1, 60, 'T250 tanques'));
+  insert into _lg select 'sc_cap', id::text from public.ligante_conta where usina_id = ua::uuid and ligante_id = cap::uuid;
+  insert into _lg select 'sc_emu', id::text from public.ligante_conta where usina_id = ua::uuid and ligante_id = emu::uuid;
+  insert into _lg select 'sc_tq', id::text from public.ligante_conta where usina_id = uc::uuid and ligante_id = cap::uuid;
+  perform pg_temp.sd_lote('00000000-0000-0000-0000-0000002504a1', '00000000-0000-0000-0000-0000002503a1', 2, 1, 'valido');
+  perform pg_temp.sd_lote('00000000-0000-0000-0000-0000002504a2', '00000000-0000-0000-0000-0000002503a1', 5, 2, 'bloqueado');
+  perform pg_temp.sd_lote('00000000-0000-0000-0000-0000002504a3', '00000000-0000-0000-0000-0000002503a2', 8, 3, 'rascunho');
+end $$;
+
+-- C1556 — o exemplo do plano, passo a passo: antes da abertura não há saldo; abertura 120; lote A −26; carga cancelada não conta; caminhão a caminho com nota não soma;
+-- a chegada soma uma vez o peso da balança; lote bloqueado e carga retida contam; receita com dois ligantes desconta cada um na sua conta.
+do $$
+declare
+  a100 constant text := '00000000-0000-0000-0000-00000000a100'; a200 constant text := '00000000-0000-0000-0000-00000000a200';
+  la constant text := '00000000-0000-0000-0000-0000002504a1'; lb constant text := '00000000-0000-0000-0000-0000002504a2'; lc constant text := '00000000-0000-0000-0000-0000002504a3';
+  passos text; ok boolean; i int;
+begin
+  -- Antes da abertura: carga do dia 1 às 6h não entra no saldo.
+  perform pg_temp.sd_carga(la, a100, 50, 1, '06:00');
+  passos := pg_temp.sd_saldo('G', 'sc_cap');
+  passos := concat_ws(' ', passos, pg_temp.lg_r('G', pg_temp.q_med(pg_temp.lg_k('sc_cap'), pg_temp.sd_em(1, '07:00'), '[]', 120)), pg_temp.sd_saldo('G', 'sc_cap'));
+  passos := concat_ws(' ', passos, pg_temp.lg_r('G', pg_temp.q_med(pg_temp.lg_k('sc_emu'), pg_temp.sd_em(1, '07:00'), '[]', 10)), pg_temp.sd_saldo('G', 'sc_emu'));
+  for i in 1..5 loop perform pg_temp.sd_carga(la, a100, 100, 2, (7 + i) || ':00'); end loop;
+  passos := concat_ws(' ', passos, pg_temp.sd_saldo('G', 'sc_cap'));
+  perform pg_temp.sd_carga(la, a100, 28, 2, '15:00', 'cancelada');
+  passos := concat_ws(' ', passos, pg_temp.sd_saldo('G', 'sc_cap'));
+  insert into public.nota_fiscal (tenant_id, obra_id, usina_id, ligante_id, fornecedor_id, numero, data_nf, quantidade_t) values
+    ('00000000-0000-0000-0000-0000000000a1', a100::uuid, '00000000-0000-0000-0000-00000025000a', '00000000-0000-0000-0000-0000001710aa', '00000000-0000-0000-0000-0000002491f1', 'T250-101', pg_temp.sd_dia(4), 30);
+  perform pg_temp.lg_save('se1', 'G', pg_temp.q_desp(pg_temp.lg_k('sp1'), 30));
+  passos := concat_ws(' ', passos, pg_temp.sd_saldo('G', 'sc_cap'));
+  passos := concat_ws(' ', passos, pg_temp.lg_r('F', format('select public.ligante_receber(%L, 30.5, ''T250-101'', null, null, %L)::text', pg_temp.lg_k('se1'), pg_temp.sd_em(4, '10:00'))), pg_temp.sd_saldo('G', 'sc_cap'));
+  perform pg_temp.sd_carga(lb, a200, 100, 5, '09:00');
+  perform pg_temp.sd_carga(lb, a200, 100, 5, '10:00', 'retida');
+  passos := concat_ws(' ', passos, pg_temp.sd_saldo('G', 'sc_cap'));
+  perform pg_temp.sd_carga(lc, a100, 100, 8, '09:00');
+  passos := concat_ws(' ', passos, pg_temp.sd_saldo('G', 'sc_cap'), pg_temp.sd_saldo('G', 'sc_emu'));
+  ok := passos = 'sem saldo ok 120 ok 10 94 94 94 ok 124.5 114.1 110.1 9';
+  perform pg_temp.tp_res('C1556_0250_exemplo_do_saldo', ok, passos);
+exception when others then perform pg_temp.tp_res('C1556_0250_exemplo_do_saldo', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1557 — medição: a primeira é só do gestor; as seguintes, também do operador e do fiscal; leitor não grava; apontador, laboratório e outro cliente não acham a conta.
+-- Todos os tanques ativos entram, uma vez cada; volume com temperatura; nada de hora futura nem antes da última. O teórico da hora fica gravado.
+do $$
+declare
+  c text := pg_temp.lg_k('sc_tq'); q text; primeira text; papel text; dados text; teorico text; gravado text; ok boolean;
+  t1 constant text := '{"tanque_id":"00000000-0000-0000-0000-0000002502a1","volume_m3":40,"temperatura_c":150,"t":38.2}';
+  t2 constant text := '{"tanque_id":"00000000-0000-0000-0000-0000002502a2","volume_m3":0,"temperatura_c":null,"t":0}';
+begin
+  q := pg_temp.q_med(c, pg_temp.sd_em(1, '07:00'), '[' || t1 || ',' || t2 || ']', null);
+  primeira := pg_temp.lg_multi('O F R P L B G', q);
+  papel := concat_ws(' ', pg_temp.lg_r('O', pg_temp.q_med(c, pg_temp.sd_em(2, '07:00'), '[' || t1 || ',' || t2 || ']', null)),
+                          pg_temp.lg_r('F', pg_temp.q_med(c, pg_temp.sd_em(3, '07:00'), '[' || t1 || ',' || t2 || ']', null)),
+                          pg_temp.lg_multi('R P L B', pg_temp.q_med(c, pg_temp.sd_em(4, '07:00'), '[' || t1 || ',' || t2 || ']', null)));
+  dados := concat_ws(' ',
+    pg_temp.lg_r('G', pg_temp.q_med(c, now() + interval '1 hour', '[' || t1 || ',' || t2 || ']', null)),
+    pg_temp.lg_r('G', pg_temp.q_med(c, pg_temp.sd_em(3, '07:00'), '[' || t1 || ',' || t2 || ']', null)),
+    pg_temp.lg_r('G', pg_temp.q_med(c, null, '[' || t1 || ',' || t2 || ']', null)),
+    pg_temp.lg_r('G', pg_temp.q_med(c, pg_temp.sd_em(4, '07:00'), '[' || t1 || ']', null)),
+    pg_temp.lg_r('G', pg_temp.q_med(c, pg_temp.sd_em(4, '07:00'), '[' || t1 || ',' || t1 || ']', null)),
+    pg_temp.lg_r('G', pg_temp.q_med(c, pg_temp.sd_em(4, '07:00'), '[' || t1 || ',' || replace(t2, '02a2', '02a3') || ']', null)),
+    pg_temp.lg_r('G', pg_temp.q_med(c, pg_temp.sd_em(4, '07:00'), '[]', 50)),
+    pg_temp.lg_r('G', pg_temp.q_med(c, pg_temp.sd_em(4, '07:00'), null, 50)),
+    pg_temp.lg_r('G', pg_temp.q_med(c, pg_temp.sd_em(4, '07:00'), '[' || replace(t1, '"temperatura_c":150', '"temperatura_c":null') || ',' || t2 || ']', null)),
+    pg_temp.lg_r('G', pg_temp.q_med(c, pg_temp.sd_em(4, '07:00'), '[' || replace(t1, '"t":38.2', '"t":-1') || ',' || t2 || ']', null)),
+    pg_temp.lg_r('G', pg_temp.q_med(pg_temp.lg_k('sc_cap'), pg_temp.sd_em(9, '07:00'), '[]', null)));
+  select string_agg(coalesce(trim_scale(m.teorico_t)::text, 'nulo') || '/' || trim_scale(m.medido_t)::text, ' ' order by m.medido_em) into gravado from public.ligante_medicao m where m.conta_id = c::uuid;
+  select m.tanques -> 0 ->> 'codigo' || ' ' || (m.tanques -> 0 ->> 'volume_m3') || ' ' || (m.tanques -> 0 ->> 'temperatura_c') into teorico from public.ligante_medicao m where m.conta_id = c::uuid order by m.medido_em limit 1;
+  ok := primeira = 'E:42501 E:42501 E:42501 E:P0002 E:P0002 E:P0002 ok' and papel = 'ok ok E:42501 E:P0002 E:P0002 E:P0002'
+    and dados = 'E:23514 E:23514 E:23514 E:23514 E:23514 E:23514 E:23514 E:23514 E:23514 E:23514 E:23514' and gravado = 'nulo/38.2 38.2/38.2 38.2/38.2' and teorico = 'TQ-250-1 40 150';
+  perform pg_temp.tp_res('C1557_0250_medicao_papel_e_dados', ok, format('primeira=%s · depois=%s · dados ruins=%s · gravado=%s · tanque=%s', primeira, papel, dados, gravado, teorico));
+exception when others then perform pg_temp.tp_res('C1557_0250_medicao_papel_e_dados', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1558 — saída direta: operador, fiscal e gestor registram; desconta na conta; obra tem de ser atendida pela usina; só o gestor anula, com motivo e uma vez; anulada devolve o saldo.
+do $$
+declare
+  c text := pg_temp.lg_k('sc_emu'); a100 constant text := '00000000-0000-0000-0000-00000000a100'; reg text; dados text; antes text; anula text; depois text; ok boolean;
+begin
+  reg := concat_ws(' ', pg_temp.lg_save('ss1', 'O', pg_temp.q_sd(c, a100, 2, pg_temp.sd_em(9, '09:00'))), pg_temp.lg_save('ss2', 'F', pg_temp.q_sd(c, a100, 1.5, pg_temp.sd_em(9, '10:00'))),
+                        pg_temp.lg_multi('R P L B', pg_temp.q_sd(c, a100, 1, pg_temp.sd_em(9, '11:00'))));
+  dados := concat_ws(' ', pg_temp.lg_r('G', pg_temp.q_sd(c, a100, 0, pg_temp.sd_em(9, '11:00'))), pg_temp.lg_r('G', pg_temp.q_sd(c, a100, 1, now() + interval '1 hour')),
+                          pg_temp.lg_r('G', pg_temp.q_sd(c, a100, 1, null)), pg_temp.lg_r('G', pg_temp.q_sd(c, '00000000-0000-0000-0000-00000000b200', 1, pg_temp.sd_em(9, '11:00'))),
+                          pg_temp.lg_r('G', pg_temp.q_sd(c, a100, 1, pg_temp.sd_em(1, '06:00'))));  -- antes da medição que abriu a conta
+  antes := pg_temp.sd_saldo('F', 'sc_emu');
+  anula := concat_ws(' ', pg_temp.lg_multi('O F R P L B', format('select public.ligante_saida_direta_anular(%L, ''lançada em dobro'')::text', pg_temp.lg_k('ss2'))),
+                          pg_temp.lg_r('G', format('select public.ligante_saida_direta_anular(%L, ''  '')::text', pg_temp.lg_k('ss2'))),
+                          pg_temp.lg_r('G', format('select public.ligante_saida_direta_anular(%L, ''lançada em dobro'')::text', pg_temp.lg_k('ss2'))),
+                          pg_temp.lg_r('G', format('select public.ligante_saida_direta_anular(%L, ''de novo'')::text', pg_temp.lg_k('ss2'))));
+  depois := pg_temp.sd_saldo('F', 'sc_emu');
+  ok := reg = 'ok ok E:42501 E:P0002 E:P0002 E:P0002' and dados = 'E:23514 E:23514 E:23514 E:23503 E:23514' and antes = '5.5'
+    and anula = 'E:42501 E:42501 E:42501 E:P0002 E:P0002 E:P0002 E:23514 ok E:23514' and depois = '7';
+  perform pg_temp.tp_res('C1558_0250_saida_direta', ok, format('registrar=%s · dados ruins=%s · saldo=%s · anular=%s · saldo depois=%s', reg, dados, antes, anula, depois));
+exception when others then perform pg_temp.tp_res('C1558_0250_saida_direta', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1559 — a tabela da saída direta não aceita escrita direta de ninguém, o dono do banco não muda nem apaga a linha, e as quatro políticas restritivas existem;
+-- apontador, laboratório e outro cliente leem zero.
+do $$
+declare direta text; dono text := ''; pol int; le text; ok boolean;
+begin
+  direta := concat_ws(' ', pg_temp.lg_multi('A G O', 'with i as (insert into public.ligante_saida_direta (tenant_id, conta_id, obra_id, t, saiu_em) select tenant_id, conta_id, obra_id, 1, now() from public.ligante_saida_direta limit 1 returning 1) select count(*)::text from i'),
+    pg_temp.lg_multi('A G O', 'with u as (update public.ligante_saida_direta set t = 9 returning 1) select count(*)::text from u'), pg_temp.lg_multi('A G O', 'with d as (delete from public.ligante_saida_direta returning 1) select count(*)::text from d'));
+  begin update public.ligante_saida_direta set t = 9 where id::text = pg_temp.lg_k('ss1'); dono := 'mudou'; exception when others then dono := sqlstate; end;
+  begin delete from public.ligante_saida_direta where id::text = pg_temp.lg_k('ss1'); dono := dono || ' apagou'; exception when others then dono := dono || ' ' || sqlstate; end;
+  begin update public.ligante_saida_direta set anulada_motivo = 'outro' where id::text = pg_temp.lg_k('ss2'); dono := dono || ' reanulou'; exception when others then dono := dono || ' ' || sqlstate; end;
+  select count(*) into pol from pg_policies where tablename = 'ligante_saida_direta' and permissive = 'RESTRICTIVE';
+  select string_agg(coalesce(pg_temp.lg_val(l, 'select count(*)::text from public.ligante_saida_direta'), 'nulo'), ' ' order by n) into le from unnest(array['G', 'R', 'F', 'P', 'L', 'B']) with ordinality t(l, n);
+  ok := direta = 'E:42501 E:42501 E:42501 E:42501 E:42501 E:42501 E:42501 E:42501 E:42501' and dono = '23514 23514 23514' and pol = 4 and le = '2 2 2 0 0 0';
+  perform pg_temp.tp_res('C1559_0250_saida_direta_so_por_funcao', ok, format('direta=%s · dono=%s · políticas=%s · leitura=%s', direta, dono, pol, le));
+exception when others then perform pg_temp.tp_res('C1559_0250_saida_direta_so_por_funcao', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1560 — lote antigo (com obra e só o dia): conta no fim do dia, na obra dele, pela receita antiga; rascunho não conta. Massa de receita sem ligante aparece à parte.
+do $$
+declare v text; ok boolean;
+begin
+  insert into public.lote_usinagem (id, tenant_id, obra_id, usina_id, dosagem_id, ticket, quantidade_usinada_t, data_usinagem, status, teor_ligante_aferido) values
+    ('00000000-0000-0000-0000-0000002504b1', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-00000025000a', '00000000-0000-0000-0000-0000002503a3', 'T250-ANTIGO', 100, pg_temp.sd_dia(9), 'liberado', 5.3),
+    ('00000000-0000-0000-0000-0000002504b2', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-00000025000a', '00000000-0000-0000-0000-0000002503a3', 'T250-RASC', 100, pg_temp.sd_dia(9), 'rascunho', null);
+  perform pg_temp.sd_lote('00000000-0000-0000-0000-0000002504a4', '00000000-0000-0000-0000-0000002503a4', 9, 4, 'valido');
+  perform pg_temp.sd_carga('00000000-0000-0000-0000-0000002504a4', '00000000-0000-0000-0000-00000000a100', 40, 9, '09:00');
+  v := concat_ws(' ', pg_temp.sd_saldo('G', 'sc_cap'),
+    pg_temp.lg_val('G', format('select trim_scale(massa_sem_desconto_t)::text from public.ligante_contas() where conta_id = %L', pg_temp.lg_k('sc_cap'))),
+    pg_temp.lg_val('G', format('select string_agg(lote_codigo || ''/'' || trim_scale(t)::text || ''/'' || trim_scale(laboratorio_t)::text || ''/'' || to_char(quando at time zone ''America/Sao_Paulo'', ''HH24:MI:SS''), '','') from public.ligante_extrato(%L) where lote_codigo in (''T250-ANTIGO'', ''T250-RASC'')', pg_temp.lg_k('sc_cap'))));
+  ok := v = '105.1 40 T250-ANTIGO/-5/-5.3/23:59:59';
+  perform pg_temp.tp_res('C1560_0250_lote_antigo_e_massa_sem_desconto', ok, v);
+exception when others then perform pg_temp.tp_res('C1560_0250_lote_antigo_e_massa_sem_desconto', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1561 — extrato: uma linha por lote, obra e dia, do mais novo para o mais antigo, com saldo corrido; a linha não atravessa a medição; o filtro de datas e a página não mudam o saldo.
+do $$
+declare c text := pg_temp.lg_k('sc_cap'); tudo text; med text; filtrado text; pagina text; q text; ok boolean;
+begin
+  -- Medição no meio do dia 10: uma carga antes e outra depois, do mesmo lote e obra.
+  perform pg_temp.sd_lote('00000000-0000-0000-0000-0000002504a5', '00000000-0000-0000-0000-0000002503a1', 10, 5, 'valido');
+  perform pg_temp.sd_carga('00000000-0000-0000-0000-0000002504a5', '00000000-0000-0000-0000-00000000a100', 50, 10, '08:00');
+  perform pg_temp.sd_carga('00000000-0000-0000-0000-0000002504a5', '00000000-0000-0000-0000-00000000a100', 50, 10, '14:00');
+  med := pg_temp.lg_r('O', pg_temp.q_med(c, pg_temp.sd_em(10, '12:00'), '[]', 100));
+  q := 'select string_agg(case tipo when ''consumo'' then right(lote_codigo, 3) else tipo end || '':'' || trim_scale(t)::text || ''='' || trim_scale(saldo_t)::text, '' '' order by quando desc, tipo) from public.ligante_extrato(%L, %L, %L, %s, %s)';
+  tudo := pg_temp.lg_val('G', format(q, c, null, null, 50, 0));
+  filtrado := pg_temp.lg_val('G', format(q, c, pg_temp.sd_dia(4), pg_temp.sd_dia(5), 50, 0));
+  pagina := concat_ws(' | ', pg_temp.lg_val('G', format(q, c, null, null, 2, 2)), pg_temp.lg_val('G', format('select max(total)::text from public.ligante_extrato(%L, null, null, 2, 2)', c)));
+  ok := med = 'ok' and tudo = '005:-2.6=99.9 medicao:0=102.5 005:-2.6=102.5 IGO:-5=105.1 003:-4=110.1 002:-10.4=114.1 chegada:30.5=124.5 001:-26=94 abertura:120=120'
+    and filtrado = '002:-10.4=114.1 chegada:30.5=124.5' and pagina = '005:-2.6=102.5 IGO:-5=105.1 | 9';
+  perform pg_temp.tp_res('C1561_0250_extrato_com_saldo_corrido', ok, format('medição=%s · tudo=%s · filtro=%s · página=%s', med, tudo, filtrado, pagina));
+exception when others then perform pg_temp.tp_res('C1561_0250_extrato_com_saldo_corrido', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1562 — a diferença da última medição se refaz quando uma chegada antiga é corrigida; o teórico gravado na hora fica como estava.
+do $$
+declare c text := pg_temp.lg_k('sc_cap'); q text; antes text; corrige text; depois text; volta text; ok boolean;
+begin
+  q := format('select concat_ws(''/'', trim_scale(teorico_na_medicao_t), trim_scale(diferenca_t), trim_scale(ultima_medicao_t), (select trim_scale(m.teorico_t) from public.ligante_medicao m where m.id = k.ultima_medicao_id)) from public.ligante_contas() k where conta_id = %L', c);
+  antes := pg_temp.lg_val('G', q);
+  corrige := pg_temp.lg_r('G', format('select public.ligante_recebimento_corrigir(%L, 29.5, ''T250-101'', null, null, %L, false, ''balança conferida'')::text', pg_temp.lg_k('se1'), pg_temp.sd_em(4, '10:00')));
+  depois := pg_temp.lg_val('G', q);
+  volta := pg_temp.lg_r('G', format('select public.ligante_recebimento_corrigir(%L, 30.5, ''T250-101'', null, null, %L, false, ''era o certo'')::text', pg_temp.lg_k('se1'), pg_temp.sd_em(4, '10:00')));
+  ok := antes = '102.5/-2.5/100/102.5' and corrige = 'ok' and depois = '101.5/-1.5/100/102.5' and volta = 'ok' and pg_temp.lg_val('G', q) = antes;
+  perform pg_temp.tp_res('C1562_0250_diferenca_acompanha_a_correcao', ok, format('antes=%s · corrigir=%s · depois=%s · voltar=%s', antes, corrige, depois, volta));
+exception when others then perform pg_temp.tp_res('C1562_0250_diferenca_acompanha_a_correcao', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1563 — laboratório ao lado: receita + média dos desvios das fichas validadas ou reprovadas (rascunho e excluída não contam); dois ligantes: sem ensaio;
+-- o fiscal nunca vê o número; quem é só da A1 não vê o da obra da outra concessão, mas vê o nome dela, com o aviso.
+do $$
+declare c text := pg_temp.lg_k('sc_cap'); q text; por_papel text; fora text; consumo text; ok boolean;
+begin
+  insert into public.ficha_en_saio (tenant_id, obra_id, fe_code, familia, unidade, obra, estaca_km, contrato, data_coleta, data_ensaio, status, lote_usinagem_id, resultado_calc, excluido_em)
+  select '00000000-0000-0000-0000-0000000000a1', x.obra::uuid, 'FE20', 'misturas_asfalticas', '%', 'Obra', '1+000', 'T250', pg_temp.sd_dia(3), pg_temp.sd_dia(3), x.status, x.lote::uuid, jsonb_build_object('tl_delta_projeto', x.d), x.fora
+    from (values ('00000000-0000-0000-0000-00000000a100', 'validado', '00000000-0000-0000-0000-0000002504a1', 0.2, null::timestamptz), ('00000000-0000-0000-0000-00000000a100', 'reprovado', '00000000-0000-0000-0000-0000002504a1', 0.0, null),
+                 ('00000000-0000-0000-0000-00000000a100', 'rascunho', '00000000-0000-0000-0000-0000002504a1', 3.0, null), ('00000000-0000-0000-0000-00000000a100', 'validado', '00000000-0000-0000-0000-0000002504a1', 3.0, now()),
+                 ('00000000-0000-0000-0000-00000000a200', 'validado', '00000000-0000-0000-0000-0000002504a2', 0.3, null), ('00000000-0000-0000-0000-00000000a100', 'validado', '00000000-0000-0000-0000-0000002504a3', 0.3, null)) x(obra, status, lote, d, fora);
+  q := format('select string_agg(right(lote_codigo, 1) || laboratorio || coalesce(trim_scale(laboratorio_t)::text, '''') || case when outra_concessao then ''!'' else '''' end, '' '' order by lote_codigo) from public.ligante_extrato(%L) where lote_codigo in (''S250-20261201-001'', ''S250-20261201-002'', ''S250-20261201-003'')', c);
+  por_papel := concat_ws(' | ', pg_temp.lg_val('A', q), pg_temp.lg_val('O', q), pg_temp.lg_val('F', q));
+  consumo := pg_temp.lg_val('O', format('select string_agg(obra_nome || ''='' || trim_scale(t)::text || case when outra_concessao then ''!'' else '''' end, '' · '' order by t desc) from public.ligante_consumo_obra(%L)', c));
+  fora := concat_ws(' ', pg_temp.lg_multi('P L B', format('select count(*)::text from public.ligante_extrato(%L)', c)), pg_temp.lg_multi('P L B', format('select count(*)::text from public.ligante_consumo_obra(%L)', c)),
+    pg_temp.lg_multi('P L B', format('select count(*)::text from public.ligante_contas() where conta_id = %L', c)));
+  ok := por_papel = '1ok-26.5 2ok-11 3sem_ensaio | 1ok-26.5 2restrito! 3sem_ensaio | 1restrito 2restrito! 3restrito'
+    and consumo = (select nome from public.obra where id = '00000000-0000-0000-0000-00000000a100') || '=40.2 · ' || (select nome from public.obra where id = '00000000-0000-0000-0000-00000000a200') || '=10.4!'
+    and fora = 'E:P0002 E:P0002 E:P0002 E:P0002 E:P0002 E:P0002 0 0 0';
+  perform pg_temp.tp_res('C1563_0250_laboratorio_ao_lado_e_obra_de_outra_concessao', ok, format('admin | operador | fiscal=%s · consumo por obra=%s · fora do alcance=%s', por_papel, consumo, fora));
+exception when others then perform pg_temp.tp_res('C1563_0250_laboratorio_ao_lado_e_obra_de_outra_concessao', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1564 — depois do primeiro lote, o ligante e o teor da receita não mudam (nem no cabeçalho); agregado muda; receita sem lote muda; receita com lote e ainda sem ligante aceita a inclusão.
+do $$
+declare r1 constant text := '00000000-0000-0000-0000-0000002503a1'; r4 constant text := '00000000-0000-0000-0000-0000002503a4'; r5 constant text := '00000000-0000-0000-0000-0000002503a5';
+  q_teor constant text := 'with u as (update public.projeto_dosagem_componente set percentual = 5.9 where dosagem_id = %L and classe = ''CAP'' returning 1) select count(*)::text from u';
+  q_ins constant text := 'with i as (insert into public.projeto_dosagem_componente (tenant_id, dosagem_id, classe, ligante_id, percentual, ordem) values (''00000000-0000-0000-0000-0000000000a1'', %L, %L, %L, 1, 9) returning 1) select count(*)::text from i';
+  q_del constant text := 'with d as (delete from public.projeto_dosagem_componente where dosagem_id = %L and classe = ''CAP'' returning 1) select count(*)::text from d';
+  q_cab constant text := 'with u as (update public.projeto_dosagem set teor_ligante_alvo = 1 where id = %L returning 1) select count(*)::text from u';
+  travada text; nome text; livre text; sem_ligante text; agregado text; responde text; cap constant text := '00000000-0000-0000-0000-0000001710aa'; ok boolean;
+begin
+  travada := concat_ws(' ', pg_temp.lg_val('A', format(q_teor, r1)), pg_temp.lg_val('A', format(q_ins, r1, 'EMULSAO', '00000000-0000-0000-0000-0000002490aa')), pg_temp.lg_val('A', format(q_del, r1)), pg_temp.lg_val('A', format(q_cab, r1)));
+  nome := pg_temp.lg_val('A', format('with u as (update public.projeto_dosagem set faixa = ''Faixa C'' where id = %L returning 1) select count(*)::text from u', r1));
+  agregado := pg_temp.lg_val('A', format('with i as (insert into public.projeto_dosagem_componente (tenant_id, dosagem_id, classe, material_petreo_id, percentual, ordem) select ''00000000-0000-0000-0000-0000000000a1'', %L, ''AGREGADO'', m.id, 30, 5 from public.material_petreo_padrao m limit 1 returning 1) select count(*)::text from i', r1));
+  livre := concat_ws(' ', pg_temp.lg_val('A', format(q_teor, r5)), pg_temp.lg_val('A', format(q_del, r5)));
+  sem_ligante := concat_ws(' ', pg_temp.lg_val('A', format(q_ins, r4, 'CAP', cap)), pg_temp.lg_val('A', format(q_teor, r4)));
+  responde := concat_ws(' ', pg_temp.lg_val('A', format('select public.dosagem_teor_travado(%L)::text', r1)), pg_temp.lg_val('A', format('select public.dosagem_teor_travado(%L)::text', r5)), pg_temp.lg_val('B', format('select public.dosagem_teor_travado(%L)::text', r1)));
+  ok := travada = 'E:23514 E:23514 E:23514 E:23514' and nome = '1' and agregado = '1' and livre = '1 1' and sem_ligante = '1 E:23514' and responde = 'true false false';
+  perform pg_temp.tp_res('C1564_0250_teor_trava_depois_do_primeiro_lote', ok, format('travada=%s · faixa=%s · agregado=%s · sem lote=%s · sem ligante=%s · responde=%s', travada, nome, agregado, livre, sem_ligante, responde));
+exception when others then perform pg_temp.tp_res('C1564_0250_teor_trava_depois_do_primeiro_lote', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1565 — a regra do saldo e o teor do laboratório são internos; as funções públicas não valem para quem não entrou.
+do $$
+declare interno text; publico text; ok boolean;
+begin
+  select string_agg(p.proname, ',' order by p.proname) into interno from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.proname in ('fn_ligante_movimentos', 'fn_teor_laboratorio', 'fn_ligante_saida_direta_guarda', 'fn_dosagem_teor_travado')
+     and not has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute');
+  select string_agg(p.proname, ',' order by p.proname) into publico from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.proname in ('ligante_contas', 'ligante_extrato', 'ligante_consumo_obra', 'ligante_medir', 'ligante_saida_direta_registrar', 'ligante_saida_direta_anular', 'dosagem_teor_travado')
+     and has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute') and p.prosecdef;
+  ok := interno = 'fn_dosagem_teor_travado,fn_ligante_movimentos,fn_ligante_saida_direta_guarda,fn_teor_laboratorio'
+    and publico = 'dosagem_teor_travado,ligante_consumo_obra,ligante_contas,ligante_extrato,ligante_medir,ligante_saida_direta_anular,ligante_saida_direta_registrar';
+  perform pg_temp.tp_res('C1565_0250_permissao_das_funcoes', coalesce(ok, false), format('internas=%s · públicas=%s', interno, publico));
+exception when others then perform pg_temp.tp_res('C1565_0250_permissao_das_funcoes', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- ----------------------------------------------------------------------------
+-- 0251: o gestor decide a diferença da medição (ajustar ou manter) e anula a última medição. Casos C1566 a C1570. Cenário da 0250.
+-- ----------------------------------------------------------------------------
+create function pg_temp.q_dec(p_med text, p_decisao text, p_motivo text, p_vista numeric default -2.1) returns text language sql as $$
+  select format('select public.ligante_medicao_decidir(%L, %L, %L, %L)::text', p_med, p_decisao, p_vista, p_motivo) $$;
+create function pg_temp.q_anm(p_med text, p_motivo text) returns text language sql as $$
+  select format('select public.ligante_medicao_anular(%L, %L)::text', p_med, p_motivo) $$;
+-- Medição válida da conta: a n-ésima, da mais nova (1) para a mais antiga.
+create function pg_temp.md_id(p_k text, p_n int) returns text language sql as $$
+  select m.id::text from public.ligante_medicao m where m.conta_id = pg_temp.lg_k(p_k)::uuid and m.anulada_em is null order by m.medido_em desc offset p_n - 1 limit 1 $$;
+-- medido/teórico refeito/diferença/decisão da última medição, como a tela lê.
+create function pg_temp.md_vista(p_k text) returns text language sql as $$
+  select pg_temp.lg_val('G', format('select concat_ws(''/'', trim_scale(ultima_medicao_t), trim_scale(teorico_na_medicao_t), trim_scale(diferenca_t), decisao) from public.ligante_contas() where conta_id = %L', pg_temp.lg_k(p_k))) $$;
+create function pg_temp.md_linha(p_k text, p_med text) returns text language sql as $$
+  select pg_temp.lg_val('G', format('select concat_ws(''/'', trim_scale(t), trim_scale(saldo_t), trim_scale(medido_t), trim_scale(teorico_t), decisao, detalhe) from public.ligante_extrato(%L) where ref_id = %L', pg_temp.lg_k(p_k), p_med)) $$;
+
+-- C1566 — ajustar: só o gestor, com motivo, só a última medição, uma vez; a medição que abriu a conta não tem diferença. O saldo vai para o medido e o que veio depois dela continua contando.
+do $$
+declare u text := pg_temp.md_id('sc_cap', 1); papel text; dados text; antes text; decide text; depois text; de_novo text; grav text; ok boolean;
+begin
+  papel := pg_temp.lg_multi('O F R P L B', pg_temp.q_dec(u, 'ajustar', 'perda no aquecimento'));
+  dados := concat_ws(' ', pg_temp.lg_r('G', pg_temp.q_dec(u, 'ajustar', '  ')), pg_temp.lg_r('G', pg_temp.q_dec(u, 'ajustar', null)), pg_temp.lg_r('G', pg_temp.q_dec(u, 'ajustar', repeat('x', 501))),
+    pg_temp.lg_r('G', pg_temp.q_dec(u, 'talvez', 'motivo')), pg_temp.lg_r('G', pg_temp.q_dec(u, null, 'motivo')), pg_temp.lg_r('G', pg_temp.q_dec('00000000-0000-0000-0000-0000002519ff', 'ajustar', 'motivo')),
+    pg_temp.lg_r('G', pg_temp.q_dec(pg_temp.md_id('sc_cap', 2), 'ajustar', 'motivo')), pg_temp.lg_r('G', pg_temp.q_dec(pg_temp.md_id('sc_tq', 2), 'ajustar', 'motivo', 0)),
+    pg_temp.lg_r('G', pg_temp.q_dec(pg_temp.md_id('sc_emu', 1), 'ajustar', 'motivo')),
+    -- A tela aberta antes de uma correção mostra outra diferença: nem ajustar nem manter grava o que o gestor não viu.
+    pg_temp.lg_r('G', pg_temp.q_dec(u, 'ajustar', 'motivo', -1.1)), pg_temp.lg_r('G', pg_temp.q_dec(u, 'manter', 'motivo', -1.1)), pg_temp.lg_r('G', pg_temp.q_dec(u, 'ajustar', 'motivo', null)));
+  antes := concat_ws(' ', pg_temp.sd_saldo('G', 'sc_cap'), pg_temp.md_vista('sc_cap'));
+  decide := pg_temp.lg_r('G', pg_temp.q_dec(u, 'ajustar', ' perda no aquecimento '));
+  depois := concat_ws(' ', pg_temp.sd_saldo('G', 'sc_cap'), pg_temp.md_vista('sc_cap'), pg_temp.md_linha('sc_cap', u));
+  de_novo := concat_ws(' ', pg_temp.lg_r('G', pg_temp.q_dec(u, 'manter', 'mudei de ideia')), pg_temp.lg_r('A', pg_temp.q_dec(u, 'ajustar', 'de novo')));
+  select concat_ws('/', decidido_por = pg_temp.lg_u('G')::uuid, decidido_em is not null, decisao_motivo) into grav from public.ligante_medicao where id = u::uuid;
+  ok := papel = 'E:42501 E:42501 E:42501 E:P0002 E:P0002 E:P0002' and dados = 'E:23514 E:23514 E:23514 E:23514 E:23514 E:P0002 E:23514 E:23514 E:23514 E:23514 E:23514 E:23514'
+    and antes = '99.5 100/102.1/-2.1' and decide = 'ok' and depois = '97.4 100/102.1/-2.1/ajustar -2.1/100/100/102.1/ajustar/perda no aquecimento'
+    and de_novo = 'E:23514 E:23514' and grav = 't/t/perda no aquecimento';
+  perform pg_temp.tp_res('C1566_0251_ajustar_leva_o_saldo_ao_medido', coalesce(ok, false), format('papel=%s · dados ruins=%s · antes=%s · decidir=%s · depois=%s · de novo=%s · gravado=%s', papel, dados, antes, decide, depois, de_novo, grav));
+exception when others then perform pg_temp.tp_res('C1566_0251_ajustar_leva_o_saldo_ao_medido', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1567 — chegada antiga corrigida depois do ajuste: a diferença se refaz, o ajuste gravado fica como foi decidido.
+do $$
+declare u text := pg_temp.md_id('sc_cap', 1); corrige text; depois text; volta text; ok boolean;
+begin
+  corrige := pg_temp.lg_r('G', format('select public.ligante_recebimento_corrigir(%L, 29.5, ''T250-101'', null, null, %L, false, ''balança conferida'')::text', pg_temp.lg_k('se1'), pg_temp.sd_em(4, '10:00')));
+  depois := concat_ws(' ', pg_temp.sd_saldo('G', 'sc_cap'), pg_temp.md_vista('sc_cap'), pg_temp.md_linha('sc_cap', u));
+  volta := pg_temp.lg_r('G', format('select public.ligante_recebimento_corrigir(%L, 30.5, ''T250-101'', null, null, %L, false, ''era o certo'')::text', pg_temp.lg_k('se1'), pg_temp.sd_em(4, '10:00')));
+  ok := corrige = 'ok' and depois = '96.4 100/101.1/-1.1/ajustar -2.1/99/100/101.1/ajustar/perda no aquecimento' and volta = 'ok' and pg_temp.sd_saldo('G', 'sc_cap') = '97.4';
+  perform pg_temp.tp_res('C1567_0251_ajuste_fica_como_decidido', coalesce(ok, false), format('corrigir=%s · depois=%s · voltar=%s', corrige, depois, volta));
+exception when others then perform pg_temp.tp_res('C1567_0251_ajuste_fica_como_decidido', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1568 — manter: a diferença fica registrada e o saldo não muda. O administrador também decide.
+do $$
+declare c text := pg_temp.lg_k('sc_tq'); mede text; decide text; depois text; ok boolean;
+begin
+  mede := pg_temp.lg_r('F', pg_temp.q_med(c, pg_temp.sd_em(12, '07:00'), '[{"tanque_id":"00000000-0000-0000-0000-0000002502a1","volume_m3":31,"temperatura_c":150,"t":30},{"tanque_id":"00000000-0000-0000-0000-0000002502a2","volume_m3":0,"temperatura_c":null,"t":0}]', null));
+  decide := pg_temp.lg_r('A', pg_temp.q_dec(pg_temp.md_id('sc_tq', 1), 'manter', 'régua com defeito', -8.2));
+  depois := concat_ws(' ', pg_temp.sd_saldo('G', 'sc_tq'), pg_temp.md_vista('sc_tq'), pg_temp.md_linha('sc_tq', pg_temp.md_id('sc_tq', 1)));
+  ok := mede = 'ok' and decide = 'ok' and depois = '38.2 30/38.2/-8.2/manter 0/38.2/30/38.2/manter/régua com defeito';
+  perform pg_temp.tp_res('C1568_0251_manter_nao_muda_o_saldo', coalesce(ok, false), format('medir=%s · decidir=%s · depois=%s', mede, decide, depois));
+exception when others then perform pg_temp.tp_res('C1568_0251_manter_nao_muda_o_saldo', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1569 — anular: só o gestor, com motivo, só a última, uma vez; o ajuste sai junto e dá para medir de novo na mesma hora. Anulada não recebe decisão.
+-- Anular a única medição fecha a conta: sem saldo, saída direta recusada, e só o gestor abre de novo; o que estava lançado volta a contar.
+do $$
+declare u text := pg_temp.md_id('sc_cap', 1); a text := pg_temp.md_id('sc_emu', 1); emu text := pg_temp.lg_k('sc_emu'); a100 constant text := '00000000-0000-0000-0000-00000000a100';
+  papel text; dados text; anula text; de_novo text; fecha text; reabre text; ok boolean;
+begin
+  papel := pg_temp.lg_multi('O F R P L B', pg_temp.q_anm(u, 'medida errada'));
+  dados := concat_ws(' ', pg_temp.lg_r('G', pg_temp.q_anm(u, ' ')), pg_temp.lg_r('G', pg_temp.q_anm(u, null)), pg_temp.lg_r('G', pg_temp.q_anm(u, repeat('x', 501))),
+    pg_temp.lg_r('G', pg_temp.q_anm('00000000-0000-0000-0000-0000002519ff', 'motivo')), pg_temp.lg_r('G', pg_temp.q_anm(pg_temp.md_id('sc_cap', 2), 'motivo')));
+  anula := concat_ws(' ', pg_temp.lg_r('G', pg_temp.q_anm(u, 'medida errada')), pg_temp.sd_saldo('G', 'sc_cap'), coalesce(pg_temp.md_linha('sc_cap', u), 'fora'),
+    pg_temp.lg_r('G', pg_temp.q_anm(u, 'de novo')), pg_temp.lg_r('G', pg_temp.q_dec(u, 'ajustar', 'tarde demais')));
+  de_novo := concat_ws(' ', pg_temp.lg_r('O', pg_temp.q_med(pg_temp.lg_k('sc_cap'), pg_temp.sd_em(10, '12:00'), '[]', 101)), pg_temp.md_vista('sc_cap'));
+  fecha := concat_ws(' ', pg_temp.sd_saldo('G', 'sc_emu'), pg_temp.lg_r('G', pg_temp.q_anm(a, 'usina errada')), pg_temp.sd_saldo('G', 'sc_emu'), pg_temp.lg_r('G', pg_temp.q_sd(emu, a100, 1, pg_temp.sd_em(9, '12:00'))));
+  reabre := concat_ws(' ', pg_temp.lg_r('O', pg_temp.q_med(emu, pg_temp.sd_em(1, '07:00'), '[]', 12)), pg_temp.lg_r('G', pg_temp.q_med(emu, pg_temp.sd_em(1, '07:00'), '[]', 12)), pg_temp.sd_saldo('G', 'sc_emu'));
+  ok := papel = 'E:42501 E:42501 E:42501 E:P0002 E:P0002 E:P0002' and dados = 'E:23514 E:23514 E:23514 E:P0002 E:23514' and anula = 'ok 99.5 fora E:23514 E:23514'
+    and de_novo = 'ok 101/102.1/-1.1' and fecha = '7 ok sem saldo E:23514' and reabre = 'E:42501 ok 9';
+  perform pg_temp.tp_res('C1569_0251_anular_a_ultima_medicao', coalesce(ok, false), format('papel=%s · dados ruins=%s · anular=%s · medir de novo=%s · fechar=%s · reabrir=%s', papel, dados, anula, de_novo, fecha, reabre));
+exception when others then perform pg_temp.tp_res('C1569_0251_anular_a_ultima_medicao', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1570 — as duas funções são `definer`, só para quem entrou; a tabela continua sem escrita direta.
+do $$
+declare publico text; direta text; ok boolean;
+begin
+  select string_agg(p.proname, ',' order by p.proname) into publico from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.proname in ('ligante_medicao_decidir', 'ligante_medicao_anular') and p.prosecdef
+     and has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute');
+  direta := pg_temp.lg_multi('A G O', 'with u as (update public.ligante_medicao set decisao = ''ajustar'', ajuste_t = 50 returning 1) select count(*)::text from u');
+  ok := publico = 'ligante_medicao_anular,ligante_medicao_decidir' and direta = 'E:42501 E:42501 E:42501';
+  perform pg_temp.tp_res('C1570_0251_permissao_das_funcoes', coalesce(ok, false), format('públicas=%s · escrita direta=%s', publico, direta));
+exception when others then perform pg_temp.tp_res('C1570_0251_permissao_das_funcoes', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1571 — saldo negativo e abaixo do mínimo só avisa: a saída direta passa do saldo, a usina abre lote e a carga sai; o saldo desce junto.
+do $$
+declare
+  a100 constant text := '00000000-0000-0000-0000-00000000a100'; c text := pg_temp.lg_k('sc_cap');
+  tenant constant text := '00000000-0000-0000-0000-0000000000a1'; minimo text; negativo text; lote text; carga text; depois text; ok boolean;
+begin
+  update public.usina set codigo = 'S250N' where id = '00000000-0000-0000-0000-00000025000a';
+  update public.projeto_dosagem set temperatura_alvo = 160 where id = '00000000-0000-0000-0000-0000002503a1';
+  minimo := pg_temp.lg_r('G', pg_temp.q_min(c, 40));
+  negativo := concat_ws(' ', pg_temp.lg_r('O', pg_temp.q_sd(c, a100, 150, pg_temp.sd_em(11, '08:00'))), pg_temp.sd_saldo('G', 'sc_cap'));
+  lote := pg_temp.lg_val('F', $q$select lote_id::text from public.abrir_lote('00000000-0000-0000-0000-00000025000a', '00000000-0000-0000-0000-0000002503a1')$q$);
+  carga := pg_temp.lg_r('F', format($q$select saida_id::text from public.registrar_saida(%L, '00000000-0000-0000-0000-00000020ca01', %L, 'br-116', 410.5, 'norte', 'faixa_1', 10, 160,
+    '00000000-0000-0000-0000-00000020e001', %L, 'image/jpeg', 'T250-NEG', array['WXYZ-234B'], p_foto_caminhao_key => %L, p_foto_caminhao_original_key => %L, p_foto_caminhao_mime => 'image/jpeg')$q$,
+    lote, a100, tenant || '/saida/n/termometro.jpg', tenant || '/saida/n/cam.jpg', tenant || '/saida/n/cam-orig.jpg'));
+  depois := pg_temp.sd_saldo('G', 'sc_cap');
+  ok := minimo = 'ok' and negativo = 'ok -50.5' and pg_temp.lg_ok(lote) = 'ok' and carga = 'ok' and depois = '-51.02';
+  perform pg_temp.tp_res('C1571_saldo_negativo_nao_bloqueia_a_producao', coalesce(ok, false), format('mínimo=%s · saída e saldo=%s · lote=%s · carga=%s · saldo depois=%s', minimo, negativo, lote, carga, depois));
+exception when others then perform pg_temp.tp_res('C1571_saldo_negativo_nao_bloqueia_a_producao', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1572 — o ajuste antigo de estoque de ligante virou histórico: quem via continua vendo, ninguém grava, e o restauro de versão não abre outra porta.
+do $$
+declare v_id text; ve text; insere text; muda text; apaga text; restaura text; ok boolean;
+begin
+  select id::text into v_id from public.ligante_ajuste_estoque where motivo = 'Inventário RLS teste C64';
+  ve := pg_temp.lg_multi('A G B', format('select count(*)::text from public.ligante_ajuste_estoque where id = %L', v_id));
+  insere := pg_temp.lg_multi('A G O F R', format('with i as (insert into public.ligante_ajuste_estoque (tenant_id, obra_id, usina_id, ligante_id, quantidade_t, motivo)
+    select tenant_id, obra_id, usina_id, ligante_id, 1, ''C1572'' from public.ligante_ajuste_estoque where id = %L returning 1) select count(*)::text from i', v_id));
+  muda := pg_temp.lg_multi('A G O F R', format('with u as (update public.ligante_ajuste_estoque set quantidade_t = 9 where id = %L returning 1) select count(*)::text from u', v_id));
+  apaga := pg_temp.lg_multi('A G O F R', format('with d as (delete from public.ligante_ajuste_estoque where id = %L returning 1) select count(*)::text from d', v_id));
+  restaura := concat_ws(' ', pg_temp.lg_r('A', format('select public.restaurar_versao(''ligante_ajuste_estoque'', %L, gen_random_uuid())', v_id)),
+                             pg_temp.lg_r('A', format('select public.restaurar_versao(''estoque_pilha'', %L, gen_random_uuid())', v_id)));
+  ok := v_id is not null and ve = '1 1 0' and insere = 'E:42501 E:42501 E:42501 E:42501 E:42501' and muda = insere and apaga = insere and restaura = 'E:42501 E:P0002';
+  perform pg_temp.tp_res('C1572_0252_ajuste_antigo_so_leitura', coalesce(ok, false), format('vê=%s · insere=%s · muda=%s · apaga=%s · restaura=%s', ve, insere, muda, apaga, restaura));
+exception when others then perform pg_temp.tp_res('C1572_0252_ajuste_antigo_so_leitura', false, 'erro: ' || sqlerrm);
 end $$;
 
 -- ----------------------------------------------------------------------------

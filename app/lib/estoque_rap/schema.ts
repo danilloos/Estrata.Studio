@@ -1,24 +1,27 @@
 import { z, msgTipo } from "@/lib/zod";
-import { AJUSTE_ESTOQUE_MODOS } from "@/lib/estoque_ligante/schema";
 
 /**
  * Schema Zod do Estoque de RAP (T-97/T-98).
  *
  * Autoridade: supabase/migrations/0058 (ledger `rap_ajuste_estoque` +
  * view `vw_estoque_rap_saldo`). RAP não tem variantes de material — o
- * ajuste é só quantidade + motivo (sem FK de material, unlike ligante).
- *
- * Reusa os modos de entrada/saída do ajuste de ligante (mesma UX: número
- * sempre positivo + modo que define o sinal do delta).
+ * ajuste é só quantidade + motivo.
  */
+
+/** Modo do ajuste: a tela pede um número sempre positivo; o modo define o sinal do delta. */
+export const AJUSTE_ESTOQUE_MODOS = ["entrada", "saida"] as const;
+export type AjusteEstoqueModo = (typeof AJUSTE_ESTOQUE_MODOS)[number];
+
+export const AJUSTE_ESTOQUE_MODO_LABEL: Record<AjusteEstoqueModo, string> = {
+  entrada: "Entrada extra (sobra/inventário)",
+  saida: "Perda / saída",
+};
 
 export interface EstoqueRapRow {
   usina_id: string;
   usina_nome: string;
   saldo_m3: number;
 }
-
-export type AjusteRapModo = (typeof AJUSTE_ESTOQUE_MODOS)[number];
 
 export const AJUSTE_RAP_FORM_SCHEMA = z.object({
   modo: z.enum(AJUSTE_ESTOQUE_MODOS),

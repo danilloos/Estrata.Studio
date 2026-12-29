@@ -8,11 +8,6 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser, requireActiveObra, podeEscrever, SO_CONSULTA } from "@/lib/auth";
-import {
-  AJUSTE_ESTOQUE_FORM_SCHEMA,
-  buildAjusteEstoqueInsert,
-} from "@/lib/estoque_ligante/schema";
-import { createAjusteEstoque } from "@/lib/estoque_ligante/queries";
 import { AJUSTE_RAP_FORM_SCHEMA, buildAjusteRapInsert } from "@/lib/estoque_rap/schema";
 import { createAjusteRap } from "@/lib/estoque_rap/queries";
 import { getUsinaById } from "@/lib/usina/queries";
@@ -33,42 +28,6 @@ export interface AjusteActionState {
   fieldErrors?: Record<string, string>;
 }
 
-
-/** Item do form de ligante dentro da usina — a usina já é o contexto da página. */
-const AJUSTE_LIGANTE_ITEM_SCHEMA = AJUSTE_ESTOQUE_FORM_SCHEMA.omit({
-  usina_id: true,
-});
-
-export async function criarAjusteLiganteAction(
-  usinaId: string,
-  input: unknown
-): Promise<AjusteActionState> {
-  // T-117: autenticar ANTES de validar. Sem impacto de segurança real (a
-  // escrita adiante passa por RLS), mas valida-primeiro gasta trabalho em
-  // request não autenticado e inverte a ordem que o resto do projeto usa.
-  await requireUser();
-  const obraId = await requireActiveObra();
-  if (!(await podeEscrever())) return { ok: false, error: SO_CONSULTA };
-
-  const parsed = AJUSTE_LIGANTE_ITEM_SCHEMA.safeParse(input);
-  if (!parsed.success) return erroDeCampo<AjusteActionState>(parsed.error);
-
-  const usina = await getUsinaById(usinaId, obraId);
-  if (!usina) {
-    return { ok: false, error: "Usina não encontrada nesta obra — recarregue a página." };
-  }
-
-  const payload = buildAjusteEstoqueInsert(
-    { ...parsed.data, usina_id: usinaId },
-    obraId
-  );
-  const result = await createAjusteEstoque(payload);
-  if (result.error) return { ok: false, error: result.error };
-
-  revalidatePath(`/usinas/${usinaId}`);
-  revalidatePath("/usinas");
-  return { ok: true, id: result.id };
-}
 
 export async function criarAjusteRapAction(
   usinaId: string,

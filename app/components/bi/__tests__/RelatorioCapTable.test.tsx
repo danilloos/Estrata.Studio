@@ -50,6 +50,11 @@ describe("RelatorioCapTable", () => {
     expect(row.textContent).toContain("40,2");
   });
 
+  it("diz por que o recebido pode ser diferente do saldo da conta de ligante", () => {
+    render(<RelatorioCapTable rows={[buildRow({ recebidoTotalT: 10 })]} />);
+    expect(screen.getByTestId("bi-relatorio-cap-section")).toHaveTextContent("O recebido soma as notas fiscais desta obra. A conta de ligante da usina soma as chegadas confirmadas, por isso os números podem ser diferentes.");
+  });
+
   it("mostra — no medido quando null, distinto de zero", () => {
     render(<RelatorioCapTable rows={[buildRow({ recebidoTotalT: 10, medidoT: null })]} />);
     const row = screen.getByTestId("bi-relatorio-cap-row-2026-09");

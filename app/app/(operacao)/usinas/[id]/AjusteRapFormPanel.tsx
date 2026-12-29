@@ -2,8 +2,7 @@
 
 /**
  * AjusteRapFormPanel — ajuste de estoque de RAP dentro da usina (drill-down
- * T-98 item 4). Espelha o AjusteLiganteFormPanel sem o select de material:
- * RAP não tem variantes (ledger `rap_ajuste_estoque`, migration 0058).
+ * T-98 item 4). Sem select de material: RAP não tem variantes (ledger `rap_ajuste_estoque`, migration 0058).
  */
 
 import { useState } from "react";
@@ -14,7 +13,7 @@ import {
   AJUSTE_ESTOQUE_MODOS,
   AJUSTE_ESTOQUE_MODO_LABEL,
   type AjusteEstoqueModo,
-} from "@/lib/estoque_ligante/schema";
+} from "@/lib/estoque_rap/schema";
 import { criarAjusteRapAction, type AjusteActionState } from "./actions";
 
 import { inputCls } from "@/components/ui/inputCls";

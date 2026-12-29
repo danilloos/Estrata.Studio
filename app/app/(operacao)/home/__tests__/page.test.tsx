@@ -12,6 +12,7 @@ const h = vi.hoisted(() => ({
   avisosRecebimento: vi.fn<(projeto: string) => Promise<number>>(),
   podeValidar: vi.fn<(obra: string) => Promise<boolean>>(),
   gmmMudada: vi.fn<(obra: string) => Promise<{ id: string; codigo: string }[]>>(),
+  avisoLigante: vi.fn<() => Promise<{ saldoBaixo: number; divergencia: number } | null>>(),
   atalhos: [] as { href: string }[],
   getHomeKpis: vi.fn<(obra: string, ver?: boolean) => Promise<object>>(),
   getObraNc: vi.fn<(obra: string, ver?: boolean) => Promise<object | null>>(),
@@ -47,6 +48,7 @@ vi.mock("@/lib/home/queries", () => ({
 }));
 vi.mock("@/lib/testemunho/recebimento", () => ({ avisosDeRecebimento: (projeto: string) => h.avisosRecebimento(projeto) }));
 vi.mock("@/lib/ficha/gmm_leitura", () => ({ fichasComGmmMudada: (obra: string) => h.gmmMudada(obra) }));
+vi.mock("@/lib/ligante_conta/aviso", () => ({ contasComAviso: () => h.avisoLigante() }));
 vi.mock("@/lib/mapas/queries", () => ({ getObraNc: (obra: string, ver?: boolean) => h.getObraNc(obra, ver) }));
 vi.mock("@/lib/tarefa/queries", () => ({ countTarefasAtivasUsuario: async () => 0 }));
 vi.mock("@/components/home/HomeMapFirst", () => ({
@@ -76,6 +78,7 @@ beforeEach(() => {
   h.avisosRecebimento.mockReset().mockResolvedValue(0);
   h.podeValidar.mockReset().mockResolvedValue(true);
   h.gmmMudada.mockReset().mockResolvedValue([]);
+  h.avisoLigante.mockReset().mockResolvedValue(null);
   h.getHomeKpis.mockReset().mockResolvedValue({});
   h.getObraNc.mockReset().mockResolvedValue(null);
   h.getHomeCadeia.mockReset().mockResolvedValue([]);
@@ -119,6 +122,14 @@ describe("/home — acessos (T-281 G)", () => {
     render(await HomePage({}));
     expect(h.gmmMudada).not.toHaveBeenCalled();
     expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  // DECISÃO-481: saldo baixo ou negativo só avisa; quem não gere usina recebe nulo e não vê nada.
+  it("conta de ligante com saldo baixo ou divergência avisa o gestor, com o caminho", async () => {
+    h.avisoLigante.mockResolvedValue({ saldoBaixo: 2, divergencia: 1 });
+    await renderizar();
+    expect(screen.getByRole("status")).toHaveTextContent("2 contas de ligante com saldo baixo e 1 com divergência. Ver ligantes");
+    expect(screen.getByRole("link", { name: /Ver ligantes/ })).toHaveAttribute("href", "/ligantes");
   });
 
   it("obra sem acessos: nem bloco nem aviso", async () => {

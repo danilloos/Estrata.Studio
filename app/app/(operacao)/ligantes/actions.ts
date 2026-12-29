@@ -3,31 +3,41 @@
 import { revalidatePath } from "next/cache";
 import type { ZodType } from "zod";
 import { podeGerirLigante, podeMarcarLigante, podeReceberLigante, requireUser } from "@/lib/auth";
-import { erroDeCampo } from "@/lib/form/field-errors";
+import { fieldErrorsFrom } from "@/lib/form/field-errors";
 import {
   anularChegada,
+  anularMedicao,
+  anularSaidaDireta,
   cancelarEntrega,
   confirmarChegada,
   corrigirChegada,
   criarPedido,
+  decidirMedicao,
   definirMinimo,
   encerrarPedido,
   marcarACaminho,
+  medirTanque,
+  registrarSaidaDireta,
   usinaDoAlvo,
 } from "@/lib/ligante_conta/queries";
 import {
   ANULACAO_SCHEMA,
+  ANULAR_MEDICAO_SCHEMA,
+  ANULAR_SAIDA_SCHEMA,
   A_CAMINHO_SCHEMA,
   CANCELAMENTO_SCHEMA,
   CHEGADA_SCHEMA,
   CORRECAO_SCHEMA,
+  DECIDIR_MEDICAO_SCHEMA,
   ENCERRAMENTO_SCHEMA,
+  MEDICAO_SCHEMA,
   MINIMO_SCHEMA,
   PEDIDO_SCHEMA,
+  SAIDA_DIRETA_SCHEMA,
 } from "@/lib/ligante_conta/schema";
 
 /**
- * Conta de ligante (0249). Cada ação: sessão, validação, usina do alvo, papel na usina (a mesma função do botão), gravar.
+ * Conta de ligante (0249 a 0251). Cada ação: sessão, validação, usina do alvo, papel na usina (a mesma função do botão), gravar.
  * O banco confere tudo de novo; aqui a frase de papel sai antes de ir ao banco.
  */
 
@@ -48,7 +58,7 @@ async function executar<T>(
   gravar: (v: T) => Promise<{ ok: true } | { ok: false; error: string }>
 ): Promise<AcaoLigante> {
   const parsed = schema.safeParse(entrada);
-  if (!parsed.success) return erroDeCampo<AcaoLigante>(parsed.error);
+  if (!parsed.success) return { ok: false, error: "Verifique os campos.", fieldErrors: fieldErrorsFrom(parsed.error.issues) };
   const usinaId = await usinaDe(parsed.data);
   if (!usinaId) return { ok: false, error: NAO_ENCONTRADO };
   if (!(await pode(usinaId))) return { ok: false, error: negado };
@@ -102,4 +112,30 @@ export async function cancelarEntregaAction(entrada: Entrada): Promise<AcaoLigan
 export async function definirMinimoAction(entrada: Entrada): Promise<AcaoLigante> {
   await requireUser();
   return executar(entrada, MINIMO_SCHEMA, (v) => usinaDoAlvo({ contaId: v.contaId }), (u) => podeGerirLigante(u), SO_GESTOR, definirMinimo);
+}
+
+/** A primeira medição abre a conta e é só da gestão: essa parte quem confere é o banco, com a conta travada. */
+export async function registrarMedicaoAction(entrada: Entrada): Promise<AcaoLigante> {
+  await requireUser();
+  return executar(entrada, MEDICAO_SCHEMA, (v) => usinaDoAlvo({ contaId: v.contaId }), (u) => podeReceberLigante(u), SO_CONSULTA_LIGANTE, medirTanque);
+}
+
+export async function registrarSaidaDiretaAction(entrada: Entrada): Promise<AcaoLigante> {
+  await requireUser();
+  return executar(entrada, SAIDA_DIRETA_SCHEMA, (v) => usinaDoAlvo({ contaId: v.contaId }), (u) => podeReceberLigante(u), SO_CONSULTA_LIGANTE, registrarSaidaDireta);
+}
+
+export async function anularSaidaDiretaAction(entrada: Entrada): Promise<AcaoLigante> {
+  await requireUser();
+  return executar(entrada, ANULAR_SAIDA_SCHEMA, (v) => usinaDoAlvo({ saidaId: v.saidaId }), (u) => podeGerirLigante(u), SO_GESTOR, anularSaidaDireta);
+}
+
+export async function decidirMedicaoAction(entrada: Entrada): Promise<AcaoLigante> {
+  await requireUser();
+  return executar(entrada, DECIDIR_MEDICAO_SCHEMA, (v) => usinaDoAlvo({ medicaoId: v.medicaoId }), (u) => podeGerirLigante(u), SO_GESTOR, decidirMedicao);
+}
+
+export async function anularMedicaoAction(entrada: Entrada): Promise<AcaoLigante> {
+  await requireUser();
+  return executar(entrada, ANULAR_MEDICAO_SCHEMA, (v) => usinaDoAlvo({ medicaoId: v.medicaoId }), (u) => podeGerirLigante(u), SO_GESTOR, anularMedicao);
 }

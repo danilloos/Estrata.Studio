@@ -6,8 +6,7 @@ import { opcoesDeChegada } from "@/lib/ligante_conta/status";
 import { PainelLigantes } from "./PainelLigantes";
 
 /**
- * Painel de ligantes (0249): uma linha por usina e ligante, com o que está a caminho e o mínimo.
- * O saldo da conta ainda não abre nesta fatia: a coluna diz "Sem saldo" e não inventa número.
+ * Painel de ligantes (0249 e 0250): uma linha por usina e ligante. Conta sem a primeira medição diz "Sem saldo" e não inventa número.
  * Banco sem as tabelas: a frase "ainda não está disponível", sem quebrar a tela.
  */
 export default async function LigantesPage() {
@@ -15,7 +14,7 @@ export default async function LigantesPage() {
   const cabecalho = (
     <header>
       <h1 className="font-display text-app-h1 text-forest-ink">Ligantes</h1>
-      <p className="mt-1 text-app-body text-lichen max-w-2xl">Uma linha por usina e ligante. Veja o que está a caminho, confirme a chegada e faça o pedido.</p>
+      <p className="mt-1 text-app-body text-lichen max-w-2xl">Uma linha por usina e ligante. O saldo é o que deveria estar no tanque.</p>
     </header>
   );
 

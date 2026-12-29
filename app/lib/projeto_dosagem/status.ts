@@ -50,6 +50,9 @@ export const DOSAGEM_SO_LEITURA: readonly DosagemStatus[] = ["aprovado", "obsole
 export const MSG_DOSAGEM_SO_LEITURA =
   "Dosagem aprovada ou obsoleta é só leitura: para mudar, crie uma nova revisão.";
 
+/** 0250: a mesma frase do gatilho que trava o ligante e o teor depois do primeiro lote. */
+export const MSG_DOSAGEM_TEOR_TRAVADO = "Esta receita já tem lote: o ligante e o teor não mudam. Crie uma nova revisão.";
+
 export function dosagemSoLeitura(status: string): boolean {
   return isOneOf(DOSAGEM_SO_LEITURA, status);
 }

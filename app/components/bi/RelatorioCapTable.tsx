@@ -35,6 +35,10 @@ export function RelatorioCapTable({ rows }: RelatorioCapTableProps) {
         <p className="text-app-body text-lichen mt-0.5">
           Recebido por fornecedor (NF-e) · consumido teórico (dosagem) · medido (aferição de campo)
         </p>
+        <p className="text-app-body text-lichen mt-0.5 max-w-prose">
+          O recebido soma as notas fiscais desta obra. A conta de ligante da usina soma as chegadas confirmadas, por isso os
+          números podem ser diferentes.
+        </p>
       </div>
 
       {semDados ? <EmptyState /> : <TableBody rows={rows} />}

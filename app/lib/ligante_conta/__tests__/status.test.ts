@@ -10,7 +10,7 @@ const pedido = (numero: number, extra: Partial<PedidoVista> = {}): PedidoVista =
   criadoEm: "2026-12-02T10:00:00Z", encerradoEm: null, encerradoMotivo: null, situacao: "pedido", recebidoT: 0, aCaminhoT: 0, faltaT: 120, entregas: [], ...extra,
 });
 const conta = (pedidos: PedidoVista[]): ContaVista => ({
-  id: "c1", usinaId: "u1", usinaNome: "Usina Exemplo", liganteId: "l1", liganteNome: "CAP 50/70", minimoT: null, aCaminhoT: 0, tanques: [{ id: "t1", codigo: "T1" }], pedidos,
+  id: "c1", usinaId: "u1", usinaNome: "Usina Exemplo", liganteId: "l1", liganteNome: "CAP 50/70", minimoT: null, aCaminhoT: 0, tanques: [{ id: "t1", codigo: "T1" }], pedidos, saldo: null,
 });
 
 describe("rótulos", () => {
@@ -32,8 +32,14 @@ describe("opcoesDeChegada", () => {
     ]);
     const o = opcoesDeChegada([c]);
     expect(o.map((x) => [x.alvo, x.id])).toEqual([["entrega", "e1"], ["pedido", "p15"]]);
-    expect(o[0]).toMatchObject({ titulo: "Pedido 12, CAP 50/70", detalhe: "Usina Exemplo. 30 t a caminho", tanques: [{ id: "t1", codigo: "T1" }] });
+    expect(o[0]).toMatchObject({ titulo: "Pedido 12, CAP 50/70", detalhe: "Usina Exemplo. 30\u00a0t a caminho", tanques: [{ id: "t1", codigo: "T1" }] });
     expect(o[1]).toMatchObject({ titulo: "Pedido 15, CAP 50/70", detalhe: "Usina Exemplo. Aberto, sem caminhão marcado" });
+  });
+
+  it("leva o saldo da conta, para mostrar antes e depois; conta não aberta leva nulo", () => {
+    const aberta = { ...conta([pedido(15)]), saldo: { abertaEm: "2026-12-01T10:00:00Z", saldoT: 96.2, ultima: null, massaSemDescontoT: 0 } };
+    expect(opcoesDeChegada([aberta])[0].saldoT).toBe(96.2);
+    expect(opcoesDeChegada([conta([pedido(15)])])[0].saldoT).toBeNull();
   });
 
   it("pedido com caminhão a caminho não aparece como pedido aberto (o banco recusa)", () => {

@@ -371,7 +371,7 @@ Exige aplicar no banco. Nenhuma linha é alterada; a migration só restringe lei
 - **Nota e PDF.** `nota_fiscal` e os anexos dela só são lidos por administrador, gestor, operador e leitor da obra (políticas restritivas `so_quem_ve_relatorios` e `anexo_nota_so_quem_ve_relatorios`, sobre `pode_ver_relatorios_obra_ids()`). Os anexos de outros assuntos não mudam.
 - **Fiscal da usina.** Lê `vw_nota_fiscal_usina`: número, datas, fornecedor, toneladas e situação, sem preço, observação nem arquivo, das notas de todas as usinas que atendem as obras da concessão dele, inclusive nota de obra de outra concessão entregue na mesma usina. Operador e leitor não recebem linha da visão: leem a tabela, só nas obras deles.
 - **Apontador e laboratório.** Não leem nota nem visão.
-- **Telas.** O saldo de ligante é conta feita com as notas; as visões de saldo rodam com o acesso de quem lê. Por isso as telas de notas e de usinas, o saldo na usina e a camada de estoque do mapa só abrem para quem vê relatórios.
+- **Telas.** As telas de notas e de usinas e a camada de ligante do mapa só abrem para quem vê relatórios. O saldo de ligante deixou de sair das notas: é o da conta da usina (`0249` a `0252`), que o fiscal acompanha.
 
 Casos C1544 a C1547 na suíte de acesso.
 
@@ -404,6 +404,56 @@ Exige aplicar no banco antes do aplicativo novo. Nenhuma linha existente é alte
 - **Índice.** `saida_carga (usina_id, data_hora) where status <> 'cancelada'`, para o extrato da `0250`.
 
 Casos C1548 a C1555 na suíte de acesso.
+
+## Conta de ligante da usina: saldo, extrato, medição e saída direta (`0250`)
+
+Exige aplicar no banco antes do aplicativo novo. Nenhuma linha existente é alterada. **Saldo teórico = medição que abriu a conta + chegadas confirmadas − ligante das massas (peso da carga × teor da receita) − saídas diretas ± ajustes decididos.** Não há tabela de saldo: a regra mora só em `fn_ligante_movimentos`, interna. Saldo baixo ou negativo só avisa, não bloqueia (caso C1571). O gestor vê o aviso no painel de ligantes e na página inicial, só das usinas que ele gere.
+
+- **Abertura.** A primeira medição válida abre a conta e é só do gestor ou do administrador. O que aconteceu antes dela não conta.
+- **Medição.** Um item por tanque ativo daquele ligante na usina, com volume, temperatura e toneladas; usina sem tanque cadastrado mede só o total. As toneladas são digitadas: a tabela de correção pela temperatura ainda não existe. Não grava no futuro, nem antes da última medição. Sozinha, a medição não muda o saldo: quem decide a diferença é o gestor (`0251`).
+- **Saída direta.** `ligante_saida_direta`: ligante que sai do tanque para a pista sem virar massa. Precisa ser depois da medição que abriu a conta. Só acrescenta; o gestor anula uma vez, com motivo.
+- **Laboratório.** O consumo pelo teor medido aparece ao lado e não muda o saldo. Só vê esse número quem vê os ensaios da obra; para as outras, a linha volta `restrito`. O fiscal da usina não vê.
+- **Outra concessão.** O extrato mostra o gasto de todas as obras da usina, com o nome, mesmo as que a sessão não acompanha (coluna `outra_concessao`). Por isso as leituras são `security definer` e conferem antes `ligante_conta_ids()`.
+- **Receita.** Depois do primeiro lote, o ligante e o teor da receita não mudam: mudar o teor mudaria o consumo já descontado. O caminho é uma nova revisão. Receita ainda sem ligante aceita a inclusão.
+
+| Função | Quem | O que faz |
+|---|---|---|
+| `ligante_contas()` | quem lê a conta | Saldo, última medição e massa que saiu com receita sem ligante |
+| `ligante_extrato(conta, de, ate, limite, deslocamento)` | quem lê a conta | Movimentos com o saldo corrido, do mais novo para o mais velho |
+| `ligante_consumo_obra(conta, de, ate)` | quem lê a conta | Consumo e saída direta por obra |
+| `ligante_medir(conta, medido_em, tanques, total, obs)` | operador, fiscal, gestor | A primeira, só gestor |
+| `ligante_saida_direta_registrar(conta, obra, t, saiu_em, obs)` | operador, fiscal, gestor | Obra atendida pela usina |
+| `ligante_saida_direta_anular(saida, motivo)` | gestor | Uma vez, com motivo |
+| `dosagem_teor_travado(receita)` | sessão do cliente | Verdadeiro quando a receita tem ligante e já tem lote |
+
+SQLSTATE como na `0249`. Casos C1556 a C1565 na suíte de acesso.
+
+## Conta de ligante da usina: decisão da diferença da medição (`0251`)
+
+Exige aplicar no banco antes do aplicativo novo. Só duas funções; nenhuma tabela nem linha existente muda. As duas são só do gestor ou do administrador, pedem motivo e só valem para a **última** medição válida da conta.
+
+| Função | O que faz |
+|---|---|
+| `ligante_medicao_decidir(medicao, decisao, diferenca, motivo)` | `ajustar` lança no extrato a diferença (medido − teórico daquela hora) e o saldo passa a contar do medido; `manter` só registra |
+| `ligante_medicao_anular(medicao, motivo)` | Tira do extrato a medição e o ajuste dela |
+
+- **Uma vez.** A decisão não se refaz: para mudar, anule a medição e registre outra. `diferenca` é a que o gestor viu na tela: se um lançamento mudou nesse meio-tempo, a decisão é recusada.
+- **Medir de novo sem decidir.** A medição anterior deixa de aceitar decisão, e nada se perde: a diferença dela, que não entrou no saldo, aparece inteira na medição nova.
+- **Ajuste fixo.** O ajuste guarda as toneladas da hora da decisão. Se uma chegada, um lote ou uma saída de antes dela muda depois, a diferença mostrada se refaz e o extrato avisa que os lançamentos mudaram; o ajuste fica.
+- **Abertura.** A medição que abriu a conta não tem diferença a decidir. Anulada ela, sendo a única, a conta volta a ficar sem saldo até o gestor medir de novo.
+
+SQLSTATE como na `0249`. Casos C1566 a C1570 na suíte de acesso.
+
+## Ajuste antigo de estoque de ligante vira histórico (`0252`)
+
+Exige aplicar no banco. Nenhuma linha é apagada nem alterada. A conta de ligante da usina (`0249` a `0251`) substitui o estoque antigo, que somava as notas e aceitava ajuste à mão por obra.
+
+- **Só leitura.** Ninguém insere, muda ou apaga em `ligante_ajuste_estoque` pela API; quem lia continua lendo. `restaurar_versao` deixa de aceitar a tabela.
+- **Nada é migrado.** Os ajustes antigos não entram na conta nova: ela começa na primeira medição do tanque.
+- **Ordem.** Entre aplicar e publicar o aplicativo novo, o botão antigo de ajuste responde "acesso negado".
+- **Visões antigas.** `vw_estoque_ligante_saldo` e `vw_estoque_tanque_saldo` ficam até o aplicativo que as lê sair do ar; saem em outra migration.
+
+Casos C64 a C68 e C1572 na suíte de acesso.
 
 ## Papel Laboratório (`0226`)
 

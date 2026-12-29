@@ -24,7 +24,7 @@ import { UsinagemKpiCards } from "./UsinagemKpiCards";
 export default async function UsinasPage() {
   await requireUser();
   const obraId = await requireActiveObra();
-  // O saldo de ligante é conta feita com as notas (0248): quem não as lê veria saldo negativo falso.
+  // O relatório de CAP soma as notas (0248): quem não as lê veria recebido zero.
   if (!(await podeVerRelatorios(obraId))) redirect(`/home?aviso=${AVISO_SEM_ACESSO_TELA}`);
   // T-250: mesma função das actions (SEC-5.4) — esconde o que a RLS já recusaria.
   const podeGerir = await podeGerirUsina(obraId);
@@ -44,8 +44,8 @@ export default async function UsinasPage() {
         <div>
           <h1 className="font-display text-app-h1 text-forest-ink">Usinas de Asfalto</h1>
           <p className="text-app-body text-lichen mt-1">
-            {rows.length} cadastrada{rows.length === 1 ? "" : "s"} nesta obra · saldos de
-            ligante (t) e RAP (m³) por usina
+            {rows.length} cadastrada{rows.length === 1 ? "" : "s"} nesta obra, com a
+            situação do ligante e o saldo de RAP
           </p>
         </div>
         {/* T-165 f3: cadastro flutuante com estado na URL (?novo=1); a rota
