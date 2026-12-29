@@ -10,6 +10,14 @@
 export const FUNCOES_PAVIMENTO = ["revestimento", "base", "sub_base", "reforco", "subleito"] as const;
 export type FuncaoPavimento = (typeof FUNCOES_PAVIMENTO)[number];
 
+export const FUNCAO_PAVIMENTO_ROTULO: Record<string, string> = {
+  revestimento: "Revestimento",
+  base: "Base",
+  sub_base: "Sub-base",
+  reforco: "Reforço",
+  subleito: "Subleito",
+} satisfies Record<FuncaoPavimento, string>;
+
 /** Espessura total do pavimento = revestimento + base + sub-base + reforço (subleito fora). */
 export const FUNCOES_NA_ESPESSURA: readonly FuncaoPavimento[] = ["revestimento", "base", "sub_base", "reforco"];
 

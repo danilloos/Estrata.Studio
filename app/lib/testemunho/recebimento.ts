@@ -3,11 +3,13 @@ import { classificarErroBanco, mensagemErroBanco, type ErroBancoEntrada, type Me
 import { lerPaginado, type ConsultaPaginavel, type LeituraPaginada } from "@/lib/db/paginar";
 import { nomeSeguro } from "@/lib/domain/format";
 import { localDoTestemunho } from "@/lib/domain/testemunho/envio";
-import type { SituacaoPeca } from "@/lib/domain/testemunho/recebimento";
+import { marcasNaoEnsaiar, type DecisaoPeca } from "@/lib/domain/testemunho/laudo";
+import { exigeFoto, type SituacaoPeca } from "@/lib/domain/testemunho/recebimento";
 import { logger } from "@/lib/logger";
 import { BUCKET_SONDAGEM_ANEXOS, validarArquivoAnexo } from "@/lib/sondagem/anexo";
 import { createServerClient } from "@/lib/supabase-server";
 import { resolveTenantId } from "@/lib/tenant";
+import { lerEventos } from "./eventos";
 import type { RecebimentoValores } from "./schema";
 
 /**
@@ -130,11 +132,14 @@ export interface RegistroPeca {
   por: string | null;
   em: string;
   visto: { por: string | null; em: string } | null;
+  /** Última decisão do gestor sobre este registro (peça danificada). */
+  decisao: { tipo: DecisaoPeca; motivo: string; por: string | null; em: string } | null;
 }
 
 type RegistroBanco = {
   id: string;
   numero: number;
+  remessa_id: string;
   sondagem_id: string;
   situacao: SituacaoPeca;
   por_qr: boolean | null;
@@ -147,47 +152,73 @@ type RegistroBanco = {
   visto_em: string | null;
 };
 
-/** Registros do envio por testemunho, do mais novo ao mais antigo, com a foto assinada (10 min) e os nomes que a sessão lê. */
-export async function registrosDoEnvio(supabase: Cliente, envioId: string): Promise<{ ok: true; porPeca: Map<string, RegistroPeca[]> } | { ok: false; error: unknown }> {
+/**
+ * Registros de um envio ou de um testemunho, do mais novo ao mais antigo, com a decisão do gestor e os nomes que a sessão lê.
+ * A foto é assinada (10 min) só quando a tela a mostra.
+ */
+export async function lerRegistros(
+  supabase: Cliente,
+  coluna: "remessa_id" | "sondagem_id",
+  valor: string,
+  { fotos: comFotos }: { fotos: boolean },
+): Promise<{ ok: true; registros: (RegistroPeca & { envioId: string; sondagemId: string })[] } | { ok: false; error: unknown }> {
   const lidos: LeituraPaginada<RegistroBanco> = await lerPaginado<RegistroBanco>(
     () =>
       supabase
         .from("testemunho_recebimento")
-        .select("id, numero, sondagem_id, situacao, por_qr, observacao, foto_key, motivo_correcao, registrado_por, registrado_em, visto_por, visto_em")
-        .eq("remessa_id", envioId) as unknown as ConsultaPaginavel,
+        .select("id, numero, remessa_id, sondagem_id, situacao, por_qr, observacao, foto_key, motivo_correcao, registrado_por, registrado_em, visto_por, visto_em")
+        .eq(coluna, valor) as unknown as ConsultaPaginavel,
     ["id"],
   );
   if (!lidos.ok) return { ok: false, error: lidos.error };
 
-  const chaves = [...new Set(lidos.rows.map((r) => r.foto_key).filter((k): k is string => Boolean(k)))];
-  const usuarios = [...new Set(lidos.rows.flatMap((r) => [r.registrado_por, r.visto_por]).filter((u): u is string => Boolean(u)))];
+  const eventos = await lerEventos(supabase, [...new Set(lidos.rows.filter((r) => exigeFoto(r.situacao)).map((r) => r.sondagem_id))]);
+  if (!eventos.ok) return { ok: false, error: eventos.error };
+  // Na ordem de gravação: fica a última decisão de cada registro.
+  const decisaoDe = new Map(eventos.eventos.flatMap((e) => (e.tipo === "ensaiar" || e.tipo === "nova_extracao" ? [[e.recebimentoId, { ...e, tipo: e.tipo }] as const] : [])));
+
+  const chaves = comFotos ? [...new Set(lidos.rows.map((r) => r.foto_key).filter((k): k is string => Boolean(k)))] : [];
+  const usuarios = [...new Set([...lidos.rows.flatMap((r) => [r.registrado_por, r.visto_por]), ...[...decisaoDe.values()].map((d) => d.por)].filter((u): u is string => Boolean(u)))];
   const [fotos, pessoas] = await Promise.all([
     chaves.length > 0 ? supabase.storage.from(BUCKET_SONDAGEM_ANEXOS).createSignedUrls(chaves, URL_ASSINADA_S) : { data: [], error: null },
     usuarios.length > 0 ? supabase.from("app_user").select("id, nome").in("id", usuarios) : { data: [], error: null },
   ]);
-  if (fotos.error) logger.warn({ err: fotos.error }, "[testemunho.registrosDoEnvio] fotos");
-  if (pessoas.error) logger.warn({ err: pessoas.error }, "[testemunho.registrosDoEnvio] nomes");
+  if (fotos.error) logger.warn({ err: fotos.error }, "[testemunho.lerRegistros] fotos");
+  if (pessoas.error) logger.warn({ err: pessoas.error }, "[testemunho.lerRegistros] nomes");
   const urlDe = new Map((fotos.data ?? []).map((f) => [f.path, f.signedUrl]));
   const nomeDe = new Map(((pessoas.data ?? []) as { id: string; nome: string | null }[]).map((p) => [p.id, p.nome]));
   const nome = (id: string | null) => (id ? (nomeDe.get(id) ?? null) : null);
 
+  return {
+    ok: true,
+    registros: lidos.rows
+      .sort((a, b) => b.numero - a.numero)
+      .map((r) => {
+        const d = decisaoDe.get(r.id);
+        return {
+          id: r.id,
+          envioId: r.remessa_id,
+          sondagemId: r.sondagem_id,
+          situacao: r.situacao,
+          porQr: r.por_qr,
+          observacao: r.observacao,
+          fotoUrl: (r.foto_key && urlDe.get(r.foto_key)) || null,
+          motivoCorrecao: r.motivo_correcao,
+          por: nome(r.registrado_por),
+          em: r.registrado_em,
+          visto: r.visto_em ? { por: nome(r.visto_por), em: r.visto_em } : null,
+          decisao: d ? { tipo: d.tipo, motivo: d.motivo ?? "", por: nome(d.por), em: d.em } : null,
+        };
+      }),
+  };
+}
+
+/** Registros do envio por testemunho, com as fotos. */
+export async function registrosDoEnvio(supabase: Cliente, envioId: string): Promise<{ ok: true; porPeca: Map<string, RegistroPeca[]> } | { ok: false; error: unknown }> {
+  const lidos = await lerRegistros(supabase, "remessa_id", envioId, { fotos: true });
+  if (!lidos.ok) return lidos;
   const porPeca = new Map<string, RegistroPeca[]>();
-  for (const r of lidos.rows.sort((a, b) => b.numero - a.numero)) {
-    porPeca.set(r.sondagem_id, [
-      ...(porPeca.get(r.sondagem_id) ?? []),
-      {
-        id: r.id,
-        situacao: r.situacao,
-        porQr: r.por_qr,
-        observacao: r.observacao,
-        fotoUrl: (r.foto_key && urlDe.get(r.foto_key)) || null,
-        motivoCorrecao: r.motivo_correcao,
-        por: nome(r.registrado_por),
-        em: r.registrado_em,
-        visto: r.visto_em ? { por: nome(r.visto_por), em: r.visto_em } : null,
-      },
-    ]);
-  }
+  for (const { envioId: _envio, sondagemId, ...registro } of lidos.registros) porPeca.set(sondagemId, [...(porPeca.get(sondagemId) ?? []), registro]);
   return { ok: true, porPeca };
 }
 
@@ -198,6 +229,8 @@ export interface PecaRecebimento {
   letras: string[];
   local: string;
   registros: RegistroPeca[];
+  /** Camadas marcadas para não ensaiar, com o motivo. */
+  naoEnsaiar: { letra: string; motivo: string }[];
 }
 
 export interface EnvioRecebimento {
@@ -243,6 +276,10 @@ export async function lerRecebimento(envioId: string): Promise<{ ok: true; envio
   if (!itens.ok) return falha(itens.error);
   if (!registros.ok) return falha(registros.error);
 
+  const eventos = await lerEventos(supabase, [...new Set(itens.rows.map((i) => i.sondagem_id))]);
+  if (!eventos.ok) return falha(eventos.error);
+  const marcas = [...marcasNaoEnsaiar(eventos.eventos).values()];
+
   const pecas = new Map<string, PecaRecebimento>();
   for (const i of itens.rows) {
     const p = pecas.get(i.sondagem_id) ?? {
@@ -252,6 +289,10 @@ export async function lerRecebimento(envioId: string): Promise<{ ok: true; envio
       letras: [],
       local: localDoTestemunho({ rodovia: null, km: i.km === null ? null : Number(i.km), sentido: i.sentido, faixa: i.faixa }),
       registros: registros.porPeca.get(i.sondagem_id) ?? [],
+      naoEnsaiar: marcas
+        .filter((m) => m.sondagemId === i.sondagem_id)
+        .map((m) => ({ letra: m.sufixo ?? "", motivo: m.motivo ?? "" }))
+        .sort((a, b) => a.letra.localeCompare(b.letra)),
     };
     p.letras = [...p.letras, i.sufixo].sort();
     pecas.set(i.sondagem_id, p);

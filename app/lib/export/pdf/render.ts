@@ -17,6 +17,7 @@ import { alvoDoLogo } from "@/lib/logo_publica";
 import { IMAGEM_PUBLICA_EXT, lerPublico } from "@/lib/neon/storage";
 import type { MarcaNaoValidado } from "@/lib/ficha/emissao";
 import { FichaPdfDocument } from "./FichaPdfDocument";
+import { LaudoTestemunhoPdf, type LaudoTestemunhoProps } from "./LaudoTestemunhoPdf";
 
 /**
  * Busca os bytes da logo do tenant e devolve como data URI (T-100).
@@ -78,6 +79,14 @@ export async function renderPdf(
     marca,
     corAcento,
   }) as unknown as React.ReactElement<DocumentProps>;
+  const buffer = await renderToBuffer(element);
+  return Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer);
+}
+
+/** Laudo do testemunho (0246). O logo entra como data URI pelo mesmo motivo da ficha. */
+export async function renderLaudoTestemunho(props: Omit<LaudoTestemunhoProps, "tenantLogoUrl">, logoUrl: string | null | undefined): Promise<Buffer> {
+  const tenantLogoUrl = await resolveLogoDataUri(logoUrl);
+  const element = React.createElement(LaudoTestemunhoPdf, { ...props, tenantLogoUrl }) as unknown as React.ReactElement<DocumentProps>;
   const buffer = await renderToBuffer(element);
   return Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer);
 }

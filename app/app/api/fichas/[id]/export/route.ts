@@ -34,6 +34,7 @@ import { calcularFicha } from "@/lib/ficha/calculo";
 import type { FichaDetalheRow } from "@/lib/ficha/schema";
 import { getSpec } from "@/lib/domain/ficha_catalogo/_helpers";
 import { EXPORTERS } from "@/lib/export/excel";
+import { sanitizeFilename } from "@/lib/export/nome_arquivo";
 import { renderPdf } from "@/lib/export/pdf/render";
 import {
   ACTIVE_OBRA_COOKIE,
@@ -58,21 +59,6 @@ const CONTENT_TYPES = {
 } as const;
 
 type ExportFormat = keyof typeof CONTENT_TYPES;
-
-/**
- * Sanitiza filename para header Content-Disposition (RFC 6266).
- *
- * Remove caracteres não-ASCII e path separators — evita header injection.
- * Fallback para `ficha.<ext>` se ID/unique_id tiver apenas caracteres inválidos.
- */
-function sanitizeFilename(input: string, ext: string): string {
-  const cleaned = input
-    .replace(/[^\w\d\-._]/g, "_") // não-word vira _
-    .replace(/_+/g, "_") // collapse ___
-    .replace(/^[._]+|[._]+$/g, ""); // trim leading/trailing ._
-  const safe = cleaned || `ficha`;
-  return `${safe}.${ext}`;
-}
 
 /**
  * Ficha sem resultado gravado (criação engoliu erro de cálculo, ou linha antiga):

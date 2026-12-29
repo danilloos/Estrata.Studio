@@ -1043,8 +1043,28 @@ describe("salvarCamadas — camadas já gravadas são atualizadas no lugar (reme
     h.txSelect = [atual("c-1", "0.00", "0.20", { remessas: "1" })];
     const r = await salvarCamadas("s1", [camada(0, 0.3, { id: "c-1" })]);
     expect(r.ok).toBe(true);
-    expect(h.txCalls).toEqual(["select", "select", "update"]);
+    expect(h.txCalls).toEqual(["select", "select", "update", "insert"]);
     expect(h.sets[0].row.prof_ate_m).toBe(0.3);
+  });
+
+  it("camada em envio com a profundidade corrigida guarda o antes, o depois, a letra e quem corrigiu, na mesma transação (0246)", async () => {
+    h.tabelas.sondagem = pai;
+    h.txSelect = [atual("c-1", "0.00", "0.20", { remessas: "1", sufixo: "B" })];
+    expect((await salvarCamadas("s1", [camada(0, 0.3, { id: "c-1" })])).ok).toBe(true);
+    expect(h.txSql.at(-1)!.sql).toContain("insert into public.testemunho_evento");
+    expect(h.begin).toBe(1);
+    expect(h.bulk.at(-1)!.rows).toEqual([
+      { tenant_id: "t1", projeto_id: "p1", sondagem_id: "s1", tipo: "profundidade", camada_id: "c-1", sufixo: "B", de_antes: 0, ate_antes: 0.2, de_depois: 0, ate_depois: 0.3, por: "u1" },
+    ]);
+  });
+
+  it("camada fora de envio, ou em envio sem mudar a profundidade, não gera histórico", async () => {
+    h.tabelas.sondagem = pai;
+    h.txSelect = [atual("c-1", "0.00", "0.20", { remessas: "0" })];
+    await salvarCamadas("s1", [camada(0, 0.3, { id: "c-1" })]);
+    h.txSelect = [atual("c-1", "0.00", "0.20", { remessas: "1" })];
+    await salvarCamadas("s1", [camada(0, 0.2, { id: "c-1" })]);
+    expect(h.txSql.some((x) => x.sql.includes("testemunho_evento"))).toBe(false);
   });
 
   it("rede de proteção: 23503 da chave da remessa vira a mesma frase legível", async () => {
@@ -1197,7 +1217,7 @@ describe("testemunho — código reservado ou gerado e local no pavimento", () =
       const r = await salvarCamadas("s1", [camada("c-1", 0, 0.12), camada("c-2", 0.12, 0.3)]);
       expect(r.ok).toBe(true);
       expect(h.txCalls).not.toContain("delete");
-      expect(h.bulk).toHaveLength(0);
+      expect(h.txSql.some((q) => q.sql.includes("insert into public.sondagem_camada"))).toBe(false);
       const ids = h.txSql.filter((q) => q.sql.startsWith("update")).flatMap((q) => q.values);
       expect(ids).toEqual(expect.arrayContaining(["c-1", "c-2"]));
     });

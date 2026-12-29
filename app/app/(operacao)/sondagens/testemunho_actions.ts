@@ -4,8 +4,9 @@ import { revalidatePath } from "next/cache";
 import { z } from "@/lib/zod";
 import { requireUser, podeEscreverSondagem, podeReabrirTestemunho, SO_CONSULTA } from "@/lib/auth";
 import { marcarExtraido, registrarFechamento, salvarProducao } from "@/lib/testemunho/dados";
+import { marcarCamadaEnsaiar } from "@/lib/testemunho/eventos";
 import { projetoDoTestemunho, reabrirTestemunho } from "@/lib/testemunho/reabertura";
-import { REABERTURA_SCHEMA } from "@/lib/testemunho/schema";
+import { CAMADA_ENSAIAR_SCHEMA, REABERTURA_SCHEMA } from "@/lib/testemunho/schema";
 
 /** Dados da extração do testemunho (produção, extração, fechamento do furo). Regras em `lib/testemunho/dados.ts`. */
 
@@ -58,6 +59,15 @@ export async function registrarFechamentoAction(sondagemId: string, formData: Fo
   const nao = await recusa(sondagemId);
   if (nao) return nao;
   return concluir(sondagemId, await registrarFechamento(sondagemId, texto(formData, "quando"), texto(formData, "material")));
+}
+
+/** Marcar a camada para não ensaiar, com motivo, ou desfazer a marca (0246). Quem escreve na concessão; o banco confere de novo. */
+export async function marcarCamadaEnsaiarAction(sondagemId: string, camadaId: string, ensaiar: boolean, motivo: string): Promise<TestemunhoActionState> {
+  const nao = await recusa(sondagemId);
+  if (nao) return nao;
+  const v = CAMADA_ENSAIAR_SCHEMA.safeParse({ sondagemId, camadaId, ensaiar, motivo });
+  if (!v.success) return { ok: false, error: v.error.issues[0]?.message ?? "Verifique os campos." };
+  return concluir(sondagemId, await marcarCamadaEnsaiar(v.data.camadaId, v.data.ensaiar, v.data.motivo));
 }
 
 /**

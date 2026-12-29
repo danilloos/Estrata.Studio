@@ -162,7 +162,7 @@ export function formatarData(isoStr: string | null): string {
 // T-89 (rebranding): paleta Lattice via CHART_COLORS — react-pdf não lê CSS
 // var (mesma restrição do Recharts), então os hex vêm da fonte única em
 // lib/theme/chart-colors.ts em vez de repetir o teal do tema antigo aqui.
-const styles = StyleSheet.create({
+export const styles = StyleSheet.create({
   page: {
     padding: 32,
     fontSize: 9,
@@ -356,7 +356,7 @@ const styles = StyleSheet.create({
 });
 
 /** Tinta do cliente em títulos e réguas; vazia = cores do Estrata. Só cor: nada muda de tamanho nem de lugar. */
-function tintaDoCliente(cor: string | null | undefined) {
+export function tintaDoCliente(cor: string | null | undefined) {
   const paleta = paletaDoAcento(cor);
   if (!paleta) return { texto: {}, regua: {}, fundo: {} };
   const rgb = ({ r, g, b }: { r: number; g: number; b: number }) => `rgb(${r}, ${g}, ${b})`;

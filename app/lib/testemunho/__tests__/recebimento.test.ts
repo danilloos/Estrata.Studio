@@ -152,6 +152,32 @@ describe("lerRecebimento", () => {
     });
   });
 
+  it("traz a última decisão do gestor sobre cada registro danificado e as camadas que não serão ensaiadas", async () => {
+    const evento = (numero: number, tipo: string, extra = {}) => ({
+      id: `v${numero}`, numero, sondagem_id: PECA, tipo, recebimento_id: null, camada_id: null, sufixo: null, motivo: `m${numero}`,
+      de_antes: null, ate_antes: null, de_depois: null, ate_depois: null, por: "u1", em: "2026-01-22T12:00:00Z", ...extra,
+    });
+    h.respostas.testemunho_remessa = { data: [REMESSA], error: null };
+    h.respostas.vw_laboratorio_peca = { data: [item("A"), item("B")], error: null };
+    h.respostas.testemunho_recebimento = { data: [registro(1, { situacao: "quebrada" }), registro(2, { situacao: "trincada" })], error: null };
+    h.respostas.testemunho_evento = {
+      data: [
+        evento(4, "dispensar", { camada_id: "c2", sufixo: "B" }),
+        evento(3, "nova_extracao", { recebimento_id: "r2" }),
+        evento(1, "ensaiar", { recebimento_id: "r1" }),
+        evento(2, "ensaiar", { recebimento_id: "r2" }),
+      ],
+      error: null,
+    };
+    const r = await lerRecebimento(ENVIO);
+    const peca = r.ok ? r.envio!.pecas[0] : null;
+    expect(peca?.registros.map((x) => x.decisao?.tipo)).toEqual(["nova_extracao", "ensaiar"]);
+    expect(peca?.registros[0].decisao).toEqual({ tipo: "nova_extracao", motivo: "m3", por: null, em: "2026-01-22T12:00:00Z" });
+    expect(peca?.naoEnsaiar).toEqual([{ letra: "B", motivo: "m4" }]);
+    h.respostas.testemunho_evento = { data: null, error: { message: "boom" } };
+    expect((await lerRecebimento(ENVIO)).ok).toBe(false);
+  });
+
   it("nome que a sessão não lê (laboratório) vem nulo; envio que não vê é nulo; leitura que falha é erro", async () => {
     h.respostas.testemunho_remessa = { data: [REMESSA], error: null };
     h.respostas.vw_laboratorio_peca = { data: [item("A")], error: null };
