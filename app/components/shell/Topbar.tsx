@@ -1,13 +1,13 @@
 "use client";
 
 import { AdminHomeIcon } from "@/components/icons/nav";
-import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { ContextSwitcher, type ConcessaoGrupo, type TrechoSwitcher } from "./ContextSwitcher";
 import { ClienteSwitcher, type ClienteSwitcherProps } from "./ClienteSwitcher";
+import { SeloSincronia } from "./SeloSincronia";
 import { BuscarIcon, MenuIcon } from "@/components/icons/acao";
 import { sairManual } from "@/lib/offline/logout";
 import { FUSO_PADRAO, hojeLocal } from "@/lib/domain/format";
@@ -57,7 +57,7 @@ function formatarDataHoje(): string {
  * logo do tenant — troca de obra pela mesma action/cookie do login) +
  * trecho (breadcrumb remanescente, nunca trunca).
  *
- * Direita: chip Sincronizado (DS §Shell, fixo) + data mono + ⚙ admin +
+ * Direita: selo de sincronia (lê a fila do aparelho) + data mono + ⚙ admin +
  * avatar do usuário (menu Perfil / Sair — migrou do footer da sidebar).
  *
  * A sidebar ficou só com brand + navegação (pedido do usuário: "sidebar
@@ -134,7 +134,7 @@ export function Topbar({
 
       {/* Direita: status + data + admin + usuário */}
       <div className="flex flex-none items-center gap-2 sm:gap-3">
-        <StatusBadge status="sincronizado" className="hidden! xl:inline-flex!" />
+        <SeloSincronia />
 
         <span className="hidden xl:block h-[22px] w-px bg-(--data-border)" />
 
