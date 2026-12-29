@@ -217,7 +217,7 @@ describe("getHomeCadeia", () => {
     expect(cadeia[4]).toMatchObject({ label: "Ensaios", sub: "98.0% conforme" });
   });
 
-  it("campo (sem relatórios): sem a etapa Ensaios e sem consultar a taxa de NC", async () => {
+  it("campo (sem relatórios): sem as etapas de nota e de ensaio, e sem consultar nenhuma das duas", async () => {
     queue = {
       nota_fiscal: [{ count: 8 }],
       lote_usinagem: [{ data: [{ id: "l1", dosagem_id: "d1" }] }],
@@ -226,7 +226,8 @@ describe("getHomeCadeia", () => {
     };
     const cadeia = await getHomeCadeia(OBRA_ID, false);
     expect(counters.vw_kpi_taxa_nc ?? 0).toBe(0);
-    expect(cadeia.map((e) => e.label)).toEqual(["NF-e Ligante", "Dosagem", "Usinagem", "Aplicação"]);
+    expect(counters.nota_fiscal ?? 0).toBe(0);
+    expect(cadeia.map((e) => e.label)).toEqual(["Dosagem", "Usinagem", "Aplicação"]);
     expect(JSON.stringify(cadeia)).not.toMatch(/Ensaios|conforme|fichas/);
     // A última etapa não leva seta para uma etapa que não existe.
     expect(cadeia[cadeia.length - 1].hasArrow).toBe(false);

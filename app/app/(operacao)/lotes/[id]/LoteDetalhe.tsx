@@ -73,6 +73,8 @@ export interface LoteDetalheProps {
   situacaoLaboratorio?: SituacaoLaboratorioLote;
   /** Quem não vê relatórios: o cartão de fator de pagamento (que vem de ensaios) não é renderizado. */
   ocultarFp?: boolean;
+  /** Quem não abre a nota fiscal (fiscal da usina): lê só o número, sem link. */
+  semAcessoNota?: boolean;
   /**
    * T-16.y — quando definido (deep-link `?action=addEnsaio&familia&etapa&tipo`
    * validado server-side), renderiza o `<InlineEnsaioForm>` entre o bloco de
@@ -92,6 +94,7 @@ export function LoteDetalhe({
   mediaLeituraFalhou = false,
   situacaoLaboratorio,
   ocultarFp = false,
+  semAcessoNota = false,
   ensaioInitialValues,
 }: LoteDetalheProps) {
   return (
@@ -139,7 +142,7 @@ export function LoteDetalhe({
       {/* Grid principal: dados + rastreabilidade */}
       <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
         <DadosUsinagem lote={lote} />
-        <Rastreabilidade lote={lote} aplicacoes={aplicacoes} />
+        <Rastreabilidade lote={lote} aplicacoes={aplicacoes} semAcessoNota={semAcessoNota} />
       </div>
 
       {/* T-16.x — Ações de status (motor T-14 + transições permitidas) */}
@@ -307,9 +310,10 @@ function DadosUsinagem({ lote }: DadosUsinagemProps) {
 interface RastreabilidadeProps {
   lote: LoteDetalheData;
   aplicacoes: LoteAplicacaoVinculada[];
+  semAcessoNota: boolean;
 }
 
-function Rastreabilidade({ lote, aplicacoes }: RastreabilidadeProps) {
+function Rastreabilidade({ lote, aplicacoes, semAcessoNota }: RastreabilidadeProps) {
   return (
     <section
       className="bg-paper border border-subtle rounded-lg p-5"
@@ -328,7 +332,11 @@ function Rastreabilidade({ lote, aplicacoes }: RastreabilidadeProps) {
         <h3 className="font-sans font-semibold text-forest-ink text-[13px] mb-2">
           Origem (NF-e)
         </h3>
-        {lote.nfe_id && lote.nfe_numero ? (
+        {lote.nfe_id && semAcessoNota ? (
+          <p className="px-3.5 py-3 border border-subtle rounded-lg font-sans font-semibold text-forest-ink text-app-body">
+            {lote.nfe_numero ? `NF-e ${lote.nfe_numero}` : "NF-e vinculada"}
+          </p>
+        ) : lote.nfe_id && lote.nfe_numero ? (
           <Link
             href={`/nfe/${lote.nfe_id}`}
             className={clsx(

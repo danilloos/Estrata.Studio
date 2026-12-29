@@ -31,7 +31,7 @@ vi.mock("@/lib/supabase-admin", () => ({ createAdminClient: () => cliente }));
 vi.mock("@/lib/auth", () => ({ requireUser: vi.fn() }));
 vi.mock("../saida/queries", () => ({ dispararSaidaLoteAutomatica: vi.fn() }));
 
-import { getFpDoLote, getLoteById, updateLoteFP } from "../detalhe/queries";
+import { getFpDoLote, getLoteById, numeroDaNotaDaUsina, updateLoteFP } from "../detalhe/queries";
 
 beforeEach(() => {
   calls.length = 0;
@@ -52,6 +52,20 @@ describe("getLoteById (sem o fator)", () => {
     expect(sel).not.toMatch(/\bfp_/);
     expect(lote?.fp_calculado).toBeNull();
     expect(lote?.fp_status).toBeNull();
+  });
+});
+
+describe("numeroDaNotaDaUsina (0248)", () => {
+  it("lê só o número, pela visão sem preço", async () => {
+    respostas.vw_nota_fiscal_usina = { data: { numero: "NF-1" }, error: null };
+    expect(await numeroDaNotaDaUsina("nf-1")).toBe("NF-1");
+    expect(calls).toEqual([{ tabela: "vw_nota_fiscal_usina", select: "numero", eq: ["id", "nf-1"] }]);
+  });
+
+  it("nota fora do alcance ou visão ausente no banco: nulo, sem derrubar a tela", async () => {
+    expect(await numeroDaNotaDaUsina("nf-1")).toBeNull();
+    respostas.vw_nota_fiscal_usina = { data: null, error: { code: "PGRST205" } };
+    expect(await numeroDaNotaDaUsina("nf-1")).toBeNull();
   });
 });
 

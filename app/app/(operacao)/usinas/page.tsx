@@ -4,10 +4,12 @@
  * (ligante t · RAP m³). Obra-scoped (requireActiveObra).
  */
 
+import { redirect } from "next/navigation";
 import { CadastroFlutuante } from "@/components/ui/CadastroFlutuante";
 import { UsinaFormPanel } from "./UsinaFormPanel";
 import { listMembrosObra } from "@/lib/tarefa/queries";
-import { requireUser, requireActiveObra, podeGerirUsina } from "@/lib/auth";
+import { requireUser, requireActiveObra, podeGerirUsina, podeVerRelatorios } from "@/lib/auth";
+import { AVISO_SEM_ACESSO_TELA } from "@/lib/home/schema";
 import { listUsinasCRUD, listUsinasDisponiveis } from "@/lib/usina/queries";
 import { UsinasDoClienteLigar } from "./UsinasDoClienteLigar";
 import { listUsinasEstoque } from "@/lib/mapas/queries";
@@ -22,6 +24,8 @@ import { UsinagemKpiCards } from "./UsinagemKpiCards";
 export default async function UsinasPage() {
   await requireUser();
   const obraId = await requireActiveObra();
+  // O saldo de ligante é conta feita com as notas (0248): quem não as lê veria saldo negativo falso.
+  if (!(await podeVerRelatorios(obraId))) redirect(`/home?aviso=${AVISO_SEM_ACESSO_TELA}`);
   // T-250: mesma função das actions (SEC-5.4) — esconde o que a RLS já recusaria.
   const podeGerir = await podeGerirUsina(obraId);
   const [rows, disponiveis, estoques, biMensal, usinagemKpis, relatorioCap, membros] = await Promise.all([

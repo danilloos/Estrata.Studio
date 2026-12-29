@@ -82,6 +82,17 @@ export async function getLoteById(
   return normalizeDetalheRow(data);
 }
 
+/**
+ * Número da nota de ligante do lote para quem não lê a nota com preço (fiscal da usina, 0248). Nulo se a nota está fora
+ * do alcance da pessoa ou se a leitura falhou: a tela diz só que há nota vinculada.
+ */
+export async function numeroDaNotaDaUsina(notaId: string): Promise<string | null> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.from("vw_nota_fiscal_usina").select("numero").eq("id", notaId).maybeSingle();
+  if (error) logger.warn({ err: error }, "[lote.numeroDaNotaDaUsina]");
+  return (data?.numero as string | undefined) ?? null;
+}
+
 /** Fator de pagamento do lote (0180: tabela própria `lote_usinagem_fp`, fechada a quem não vê relatórios). */
 export type FatoresDoLote = Pick<
   LoteDetalhe,

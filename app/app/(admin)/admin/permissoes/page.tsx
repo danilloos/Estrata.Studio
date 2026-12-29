@@ -167,6 +167,10 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
     acao: "Ver o fator de pagamento do lote",
     permitido: Object.fromEntries(PAPEIS_VER_RELATORIOS.map((r) => [r, true])),
   },
+  // 0248: a nota inteira e o PDF seguem "Ver relatórios" (políticas so_quem_ve_relatorios e anexo_nota_so_quem_ve_relatorios).
+  // O fiscal da usina lê a visão vw_nota_fiscal_usina: número, datas, fornecedor, toneladas e situação.
+  { acao: "Ver a nota fiscal de ligante com o preço e o PDF", permitido: papeis(PAPEIS_VER_RELATORIOS) },
+  { acao: "Ver o número da nota fiscal de ligante das usinas da concessão, sem preço", permitido: { ...papeis(PAPEIS_VER_RELATORIOS), fiscal_usina: true } },
   {
     acao: "Abrir a lista e o detalhe do lote",
     permitido: { ...Object.fromEntries(PAPEIS_VER_RELATORIOS.map((r) => [r, true])), fiscal_usina: true },

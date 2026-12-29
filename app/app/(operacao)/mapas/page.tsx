@@ -13,7 +13,7 @@
  * CAP, estoque de ligante, fresagem) no `MapasConsolidado`.
  */
 
-import { getActiveObraContext } from "@/lib/auth";
+import { getActiveObraContext, podeVerRelatorios } from "@/lib/auth";
 import {
   getObraNc,
   listPatiosFresagemVolume,
@@ -50,12 +50,14 @@ export default async function MapasPage({
   });
 
   const { obraId } = await getActiveObraContext();
+  const verRelatorios = await podeVerRelatorios(obraId);
 
   const [obraNc, producao, estoque, fresagem, camadasEntidade, camadasAnaliticas] =
     await Promise.all([
       getObraNc(obraId),
       listUsinasProducao(obraId),
-      listUsinasEstoque(obraId),
+      // O saldo de ligante é conta feita com as notas (0248): sem acesso a elas, a camada sai vazia, não negativa.
+      verRelatorios ? listUsinasEstoque(obraId) : [],
       listPatiosFresagemVolume(obraId),
       loadCamadasEntidade(),
       loadCamadasAnaliticas(janela),

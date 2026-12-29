@@ -4,6 +4,7 @@ import {
   getFpDoLote,
   getLoteById,
   listAplicacoesByLote,
+  numeroDaNotaDaUsina,
 } from "@/lib/lote/detalhe/queries";
 import { calcularMediasLote, situacaoLaboratorioLote } from "@/lib/lote/detalhe/media";
 import type { MediaLoteBloco } from "./MediaLote";
@@ -142,7 +143,9 @@ export default async function LoteDetalhePage(
   // levado à tela inicial acima.
   const situacaoLaboratorio = fiscalDaUsina ? await situacaoLaboratorioLote(obraId, lote.id) : undefined;
   // Sem relatórios o fator de pagamento (que vem de ensaios) não é consultado nem chega ao componente.
-  const loteParaTela = fp ? { ...lote, ...fp } : lote;
+  // 0248: quem não vê relatórios não lê a nota; o número vem da visão sem preço.
+  const nfeNumero = !verRelatorios && lote.nfe_id ? await numeroDaNotaDaUsina(lote.nfe_id) : lote.nfe_numero;
+  const loteParaTela = { ...lote, ...fp, nfe_numero: nfeNumero };
   const mediasLote: MediaLoteBloco[] = medias
     ? [
         { chave: "teor", titulo: "Teor de ligante (FE20)", resultado: medias.teor },
@@ -177,6 +180,7 @@ export default async function LoteDetalhePage(
     <LoteDetalhe
       lote={loteParaTela}
       ocultarFp={!verRelatorios}
+      semAcessoNota={!verRelatorios}
       aplicacoes={aplicacoes}
       sugestaoMotor={sugestaoMotor}
       sugestaoTemperatura={sugestaoTemperatura}

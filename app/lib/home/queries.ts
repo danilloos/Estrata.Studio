@@ -169,11 +169,10 @@ export async function getHomeCadeia(obraId: string, verRelatorios = true): Promi
     { count: aplicacoesMes, error: aplicErr },
     { data: nc, error: ncErr },
   ] = await Promise.all([
-    supabase
-      .from("nota_fiscal")
-      .select("id", { count: "exact", head: true })
-      .eq("obra_id", obraId)
-      .eq("status", "valido"),
+    // 0248: sem acesso a relatórios o banco não entrega nota; a etapa sai da cadeia em vez de dizer "0 ativas".
+    verRelatorios
+      ? supabase.from("nota_fiscal").select("id", { count: "exact", head: true }).eq("obra_id", obraId).eq("status", "valido")
+      : { count: 0, error: null },
     supabase
       .from("lote_usinagem")
       .select("id, dosagem_id")
@@ -202,7 +201,9 @@ export async function getHomeCadeia(obraId: string, verRelatorios = true): Promi
   const pctConforme = totalAvaliados > 0 ? Math.round((1 - totalNc / totalAvaliados) * 1000) / 10 : null;
 
   return [
-    { icon: "NF", label: "NF-e Ligante", sub: `${nfesAtivas ?? 0} ativas`, bg: "var(--chart-forest)", hasArrow: true },
+    ...(verRelatorios
+      ? [{ icon: "NF", label: "NF-e Ligante", sub: `${nfesAtivas ?? 0} ativas`, bg: "var(--chart-forest)", hasArrow: true }]
+      : []),
     { icon: "PD", label: "Dosagem", sub: `${dosagensDistintas} projeto(s)`, bg: "var(--chart-teal)", hasArrow: true },
     { icon: "US", label: "Usinagem", sub: `${lotes.length} lote(s)/mês`, bg: "var(--chart-olive)", hasArrow: true },
     // Sem a etapa Ensaios, a Aplicação é a última da cadeia: sem seta para uma etapa que não aparece.

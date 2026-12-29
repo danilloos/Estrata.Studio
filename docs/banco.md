@@ -364,6 +364,17 @@ Exige aplicar no banco antes do aplicativo novo. Nenhuma ficha gravada é altera
 
 Casos C1542 e C1543 na suíte de acesso (C1332 e C1349 atualizados).
 
+## Nota fiscal de ligante sem preço para o fiscal da usina (`0248`)
+
+Exige aplicar no banco. Nenhuma linha é alterada; a migration só restringe leitura e cria uma visão. O aplicativo anterior continua funcionando depois dela.
+
+- **Nota e PDF.** `nota_fiscal` e os anexos dela só são lidos por administrador, gestor, operador e leitor da obra (políticas restritivas `so_quem_ve_relatorios` e `anexo_nota_so_quem_ve_relatorios`, sobre `pode_ver_relatorios_obra_ids()`). Os anexos de outros assuntos não mudam.
+- **Fiscal da usina.** Lê `vw_nota_fiscal_usina`: número, datas, fornecedor, toneladas e situação, sem preço, observação nem arquivo, das notas de todas as usinas que atendem as obras da concessão dele, inclusive nota de obra de outra concessão entregue na mesma usina. Operador e leitor não recebem linha da visão: leem a tabela, só nas obras deles.
+- **Apontador e laboratório.** Não leem nota nem visão.
+- **Telas.** O saldo de ligante é conta feita com as notas; as visões de saldo rodam com o acesso de quem lê. Por isso as telas de notas e de usinas, o saldo na usina e a camada de estoque do mapa só abrem para quem vê relatórios.
+
+Casos C1544 a C1547 na suíte de acesso.
+
 ## Papel Laboratório (`0226`)
 
 Novo valor `laboratorio` em `public.user_role`, dado por vínculo de concessão como os outros papéis (tela de usuários e convite oferecem a opção sozinhos, pela lista `USER_ROLES`). Só o banco, a matriz de permissões, o menu e as funções de `app/lib/auth.ts`; **nenhuma tela de remessa ou de recebimento**. Exige aplicar no banco. Esta fatia é de banco e permissão; as telas do laboratório (remessa, recebimento, ficha) vêm depois.
