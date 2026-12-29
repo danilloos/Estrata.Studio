@@ -9,9 +9,10 @@ import { lerPaginado } from "@/lib/db/paginar";
 import { distanciaMetros } from "@/lib/domain/malha/marcos";
 import { escaparLike, formatDecimal } from "@/lib/domain/format";
 import { UNIDADES_PADRAO } from "@/lib/domain/sondagem/unidades";
+import { erroEstadosCamada } from "@/lib/domain/sondagem/janela_pavimento";
 import { verificarCamadas } from "@/lib/domain/sondagem/camadas";
 import { ordenarDeslocamentos } from "@/lib/domain/sondagem/ordem_camadas";
-import { MENSAGEM_KM_SEM_MALHA } from "@/lib/domain/sondagem/planilha";
+import { MENSAGEM_KM_SEM_MALHA, type CampoMantido } from "@/lib/domain/sondagem/planilha";
 import { COLUNAS_CONFERENCIA, motivosDeConferencia } from "./conferencia";
 import type {
   CamadaForm,
@@ -749,6 +750,39 @@ async function reconciliarCamadas(
 }
 
 /**
+ * Copia para cada camada os campos que a planilha não trouxe, a partir da camada gravada no mesmo intervalo.
+ * Recusa quando manter não é possível: o intervalo gravado saiu da lista, ou o estado gravado não vale mais para a camada.
+ */
+function manterGravado(registros: Record<string, unknown>[], atuais: Record<string, unknown>[], manter: readonly string[]): void {
+  const faixa = (c: Record<string, unknown>) => `${formatDecimal(Number(c.prof_de_m), 2)}–${formatDecimal(Number(c.prof_ate_m), 2)} m`;
+  const gravadas = new Map(atuais.map((a) => [chaveIntervalo(a.prof_de_m, a.prof_ate_m), a]));
+  const naLista = new Set(registros.map((r) => chaveIntervalo(r.prof_de_m, r.prof_ate_m)));
+  const preenchido = (v: unknown) => (Array.isArray(v) ? v.length > 0 : v != null);
+  for (const [intervalo, a] of gravadas) {
+    if (naLista.has(intervalo) || !manter.some((c) => preenchido(a[c]))) continue;
+    throw new CamadaComEnsaiosError(
+      `A camada ${faixa(a)} tem material ou estado gravado, e a planilha não tem essas colunas nem uma camada neste intervalo. Use a planilha-modelo atual, ou altere a camada no formulário.`
+    );
+  }
+  for (const r of registros) {
+    const a = gravadas.get(chaveIntervalo(r.prof_de_m, r.prof_ate_m));
+    if (!a) continue;
+    for (const c of manter) r[c] = a[c] ?? null;
+    // O material "Outro" exige o texto: sem ele na planilha, fica o gravado.
+    if (manter.includes("material_pavimento_cod") && a.material_pavimento_cod === "outro") r.material_pavimento ??= a.material_pavimento;
+    const erro = erroEstadosCamada({
+      funcao: r.funcao_pavimento as string | null,
+      materialCod: r.material_pavimento_cod as string | null,
+      tipoOutro: r.tipo_camada_outro as string | null,
+      estados: (r.estados_pavimento as string[] | null) ?? [],
+      estadoOutroTexto: r.estado_outro_texto as string | null,
+      estadosVisuais: (r.estados_visuais as string[] | null) ?? [],
+    });
+    if (erro) throw new CamadaComEnsaiosError(`Camada ${faixa(r)}: ${erro} O estado já estava gravado; corrija-o no formulário ou use a planilha-modelo atual.`);
+  }
+}
+
+/**
  * Delete + insert numa transação: falha no insert não apaga o que já estava salvo.
  * Tudo escopado por sondagem_id + projeto_id do pai lido sob RLS. Se o furo estava
  * conferido, volta a rascunho na mesma transação — mas só se a lista mudou (R23):
@@ -759,7 +793,8 @@ async function substituirFilhas(
   pai: { tenant_id: string; projeto_id: string; conferida: boolean; usuario_id: string },
   sondagemId: string,
   linhas: Record<string, unknown>[],
-  duplicado?: string
+  duplicado?: string,
+  manter: readonly string[] = []
 ): Promise<ResultadoFilhas> {
   const sql = adminSql();
   const colunas = [...COLUNAS_FILHA[tabela], "tenant_id", "projeto_id", "sondagem_id"];
@@ -780,6 +815,7 @@ async function substituirFilhas(
   try {
     await sql.begin(async (tx) => {
       const atuais = (await tx`select * from ${tx(tabela)} where sondagem_id = ${sondagemId} and projeto_id = ${pai.projeto_id}`) as unknown as Record<string, unknown>[];
+      if (manter.length) manterGravado(registros, atuais, manter);
       if (filhasInalteradas(tabela, atuais, registros)) {
         alterado = false;
         if (tabela === "sondagem_camada") {
@@ -850,7 +886,8 @@ async function substituirFilhas(
   }
 }
 
-export async function salvarCamadas(sondagemId: string, camadas: CamadaForm[]): Promise<ResultadoFilhas> {
+/** `manter`: campos que quem chama não tem como informar (planilha sem a coluna); ficam como estão no banco. */
+export async function salvarCamadas(sondagemId: string, camadas: CamadaForm[], manter: readonly CampoMantido[] = []): Promise<ResultadoFilhas> {
   const acesso = await exigirEscrita(sondagemId);
   if (!acesso.ok) return acesso;
   // Sobreposição barrada aqui (mensagem com as profundidades); o trigger do banco é a rede de proteção.
@@ -862,7 +899,7 @@ export async function salvarCamadas(sondagemId: string, camadas: CamadaForm[]): 
     const p = sobrepostas[0];
     return { ok: false, error: `Camadas sobrepostas: ${formatDecimal(p.de, 2)}–${formatDecimal(p.ate, 2)} m.` };
   }
-  return substituirFilhas("sondagem_camada", acesso, sondagemId, camadas);
+  return substituirFilhas("sondagem_camada", acesso, sondagemId, camadas, undefined, manter);
 }
 
 export async function salvarSpt(sondagemId: string, linhas: SptForm[]): Promise<ResultadoFilhas> {

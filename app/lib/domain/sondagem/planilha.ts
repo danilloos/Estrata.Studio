@@ -7,13 +7,19 @@
 import { formatDecimal } from "@/lib/domain/format";
 import { lerKm, lerNumero, lerRodovia } from "@/lib/domain/malha/numeros";
 import { verificarCamadas } from "@/lib/domain/sondagem/camadas";
+import {
+  DEFEITOS_CODIGOS, ESTADOS_CAMADA, ESTADO_OUTRO, ESTADOS_VISUAIS, MATERIAIS_PAVIMENTO, SENTIDOS_PAV, TIPOS_CAMADA, nomeDoDefeito,
+} from "@/lib/domain/sondagem/janela_pavimento";
 import { CONSISTENCIAS, CRITERIOS_PARALISACAO, TIPOS_SONDAGEM, abasPorTipo, type TipoSondagem } from "@/lib/domain/sondagem/nbr6484";
+import { SEGMENTO_TIPO_PISTA_LABEL } from "@/lib/segmento/schema";
+import { TRECHO_PISTA_LABEL } from "@/lib/trecho/status";
 import {
   CAMADA_FORM_SCHEMA,
   DCP_FORM_SCHEMA,
   LAB_FORM_SCHEMA,
   MANOBRA_FORM_SCHEMA,
   NA_FORM_SCHEMA,
+  PAV_FAIXAS,
   SONDAGEM_FORM_SCHEMA,
   SPT_FORM_SCHEMA,
   type CamadaForm,
@@ -77,12 +83,22 @@ export interface ProblemaImport {
   mensagem: string;
 }
 
+/** Campos das camadas criados depois da primeira planilha-modelo; cada grupo vale pela sua primeira coluna. */
+const GRUPOS_NOVOS_CAMADA = [
+  ["material_pavimento_cod", "tipo_camada_outro"],
+  ["estados_pavimento", "estado_outro_texto", "estados_visuais"],
+] as const;
+export type CampoMantido = (typeof GRUPOS_NOVOS_CAMADA)[number][number];
+const CAMPOS_NOVOS_CAMADA: readonly CampoMantido[] = GRUPOS_NOVOS_CAMADA.flat();
+
 export interface FuroImport {
   codigo: string;
   loca: SondagemForm;
   camadas: CamadaForm[];
   /** Código da unidade geotécnica de cada camada (mesmo índice); undefined = "não classificada". */
   unidadeCodigos: (string | undefined)[];
+  /** Campos da camada cuja coluna a planilha não tem: na atualização, fica o valor já gravado. */
+  manterCamada: CampoMantido[];
   spt: SptForm[];
   na: NaForm[];
   manobras: ManobraForm[];
@@ -232,7 +248,18 @@ const LADOS: Tabela = {
   canteiro: ["canteiro central"],
 };
 const DATUNS: Tabela = { sirgas2000: ["sirgas"], sad69: [], wgs84: [] };
+const rotulada = (pares: Iterable<readonly [string, string]>): Tabela => Object.fromEntries([...pares].map(([k, r]) => [k, [r]]));
+const ESTADOS: readonly (readonly [string, string])[] = [...ESTADOS_CAMADA.map((e) => [e.codigo, e.rotulo] as const), [ESTADO_OUTRO, "Outro"]];
 const ENUMS: Record<string, Tabela> = {
+  pav_pista: rotulada(Object.entries(TRECHO_PISTA_LABEL)),
+  pav_tipo_pista: rotulada(Object.entries(SEGMENTO_TIPO_PISTA_LABEL)),
+  pav_faixa: simples(PAV_FAIXAS),
+  pav_sentido: simples(SENTIDOS_PAV),
+  janela_defeitos: rotulada(DEFEITOS_CODIGOS.map((d) => [d, nomeDoDefeito(d) ?? d])),
+  material_pavimento_cod: rotulada(MATERIAIS_PAVIMENTO.map((m) => [m.codigo, m.rotulo])),
+  tipo_camada_outro: simples(TIPOS_CAMADA),
+  estados_pavimento: rotulada(ESTADOS),
+  estados_visuais: rotulada(ESTADOS.filter(([codigo]) => ESTADOS_VISUAIS.includes(codigo))),
   sistema: simples(["manual", "automatico"]),
   cota_origem: { levantamento_rn: [], arbitraria: [], boletim: ["cota do boletim", "do boletim"] },
   energia: simples(["normal", "intermediaria", "modificada"]),
@@ -262,6 +289,10 @@ function lerEnum(aba: AbaPlanilha, chave: string, valor: string, tabela: Tabela)
 }
 const enumOpc = (aba: AbaPlanilha, chave: string, valor: string | undefined, tabela: Tabela = ENUMS[chave]) =>
   valor === undefined ? undefined : lerEnum(aba, chave, valor, tabela);
+
+/** Vários valores numa célula, separados por ponto e vírgula. */
+const listaOpc = (aba: AbaPlanilha, chave: string, valor: string | undefined) =>
+  valor?.split(";").map((x) => x.trim()).filter(Boolean).map((x) => lerEnum(aba, chave, x, ENUMS[chave]));
 
 function lerData(aba: AbaPlanilha, chave: string, valor: string | undefined): string | undefined {
   if (valor === undefined) return undefined;
@@ -298,7 +329,7 @@ const NUMERICAS: Record<AbaPlanilha, string[]> = {
   LOCA: [
     "prof_programada_m", "prof_final_m", "revestimento_diam_mm", "revestimento_comp_m", "amostrador_de_mm",
     "amostrador_di_mm", "martelo_kg", "queda_cm", "diametro_trado_pol", "afastamento_m",
-    "utm_e", "utm_n", "lat", "lng", "cota_boca_m",
+    "utm_e", "utm_n", "lat", "lng", "cota_boca_m", "janela_comprimento_cm", "janela_largura_cm",
   ],
   GEOL: ["prof_de_m", "prof_ate_m", "umidade_pct"],
   ISPT: ["prof_m", "golpes_1", "golpes_2", "golpes_3", "pen_1_cm", "pen_2_cm", "pen_3_cm"],
@@ -351,12 +382,17 @@ function validarComZod<T>(aba: AbaPlanilha, schema: { safeParse(i: unknown): { s
 // LOCA
 // ---------------------------------------------------------------------------
 
-function montarPosicao(v: Celulas): Record<string, unknown> {
+function montarPosicao(v: Celulas, tipo: TipoSondagem): Record<string, unknown> {
   const rodovia = v.rodovia !== undefined ? lerRodovia(v.rodovia) : null;
   if (v.rodovia !== undefined && !rodovia) {
     falha("valor_invalido", `${rotuloDe("LOCA", "rodovia")}: "${v.rodovia}" fora do formato BR-116/BA.`);
   }
-  const base = { rodovia: rodovia?.rodovia, km: v.km };
+  const base = {
+    rodovia: rodovia?.rodovia,
+    km: v.km,
+    // Por coordenada, o lado escrito só vale na janela (mesma regra do formulário).
+    ...(tipo === "pavimento" && { lado: enumOpc("LOCA", "lado", v.lado, LADOS) }),
+  };
 
   if (v.utm_e !== undefined || v.utm_n !== undefined) {
     if (v.utm_e === undefined || v.utm_n === undefined) {
@@ -405,7 +441,31 @@ interface EntradaLoca {
   form?: SondagemForm;
 }
 
-function lerLoca(v: Celulas): { form: SondagemForm; tipo: TipoSondagem } {
+const CAMPOS_JANELA = [
+  "pav_pista", "pav_tipo_pista", "pav_faixa", "pav_sentido", "janela_comprimento_cm", "janela_largura_cm", "janela_defeitos",
+] as const;
+
+/** Campos da janela. Coluna fora da planilha fica fora do resultado: na atualização, o valor gravado não é apagado. */
+function lerJanela(v: Celulas, tipo: TipoSondagem | null, colunas: ReadonlySet<string>): Record<string, unknown> {
+  if (tipo !== "pavimento") {
+    const usado = CAMPOS_JANELA.find((c) => v[c] !== undefined);
+    if (usado) falha("valor_invalido", `${rotuloDe("LOCA", usado)}: só vale para janela de pavimento (tipo PP).`);
+    return {};
+  }
+  const { pav_pista, pav_tipo_pista, pav_faixa, pav_sentido, janela_defeitos } = v;
+  const lidos: Record<string, unknown> = {
+    pav_pista: enumOpc("LOCA", "pav_pista", pav_pista),
+    pav_tipo_pista: enumOpc("LOCA", "pav_tipo_pista", pav_tipo_pista),
+    pav_faixa: enumOpc("LOCA", "pav_faixa", pav_faixa),
+    pav_sentido: enumOpc("LOCA", "pav_sentido", pav_sentido),
+    janela_comprimento_cm: v.janela_comprimento_cm,
+    janela_largura_cm: v.janela_largura_cm,
+    janela_defeitos: listaOpc("LOCA", "janela_defeitos", janela_defeitos),
+  };
+  return Object.fromEntries(Object.entries(lidos).filter(([c]) => colunas.has(c)));
+}
+
+function lerLoca(v: Celulas, colunas: ReadonlySet<string>): { form: SondagemForm; tipo: TipoSondagem } {
   validarBasico("LOCA", v);
   if (PREFIXO_EXEMPLO.test(v.codigo)) {
     falha("linha_exemplo", `"${v.codigo}" é uma linha de exemplo do modelo: apague-a ou troque o código.`);
@@ -422,7 +482,7 @@ function lerLoca(v: Celulas): { form: SondagemForm; tipo: TipoSondagem } {
   const data_inicio = lerData("LOCA", "data_inicio", v.data_inicio);
   const data_fim = lerData("LOCA", "data_fim", v.data_fim);
   const data_documento = lerData("LOCA", "data_documento", v.data_documento);
-  const posicao = montarPosicao(v);
+  const posicao = montarPosicao(v, tipo as TipoSondagem);
 
   const form = validarComZod<SondagemForm>("LOCA", SONDAGEM_FORM_SCHEMA, {
     codigo: v.codigo,
@@ -463,6 +523,7 @@ function lerLoca(v: Celulas): { form: SondagemForm; tipo: TipoSondagem } {
     origem_ref: v.origem_ref,
     data_documento,
     observacao: v.observacao,
+    ...lerJanela(v, tipo, colunas),
   });
   return { form, tipo };
 }
@@ -471,8 +532,12 @@ function lerLoca(v: Celulas): { form: SondagemForm; tipo: TipoSondagem } {
 // Filhas
 // ---------------------------------------------------------------------------
 
-function lerCamada(v: Celulas): CamadaForm {
+function lerCamada(v: Celulas, tipo?: TipoSondagem): CamadaForm {
   validarBasico("GEOL", v);
+  if (tipo && tipo !== "pavimento" && tipo !== "poco_inspecao") {
+    const usado = CAMPOS_NOVOS_CAMADA.find((c) => v[c] !== undefined);
+    if (usado) falha("valor_invalido", `${rotuloDe("GEOL", usado)}: só vale para furo de pavimento (PP) ou poço de inspeção (PI).`);
+  }
   return validarComZod<CamadaForm>("GEOL", CAMADA_FORM_SCHEMA, {
     prof_de_m: v.prof_de_m,
     prof_ate_m: v.prof_ate_m,
@@ -482,6 +547,11 @@ function lerCamada(v: Celulas): CamadaForm {
     origem: enumOpc("GEOL", "origem", v.origem),
     funcao_pavimento: enumOpc("GEOL", "funcao_pavimento", v.funcao_pavimento),
     material_pavimento: v.material_pavimento,
+    material_pavimento_cod: enumOpc("GEOL", "material_pavimento_cod", v.material_pavimento_cod),
+    tipo_camada_outro: enumOpc("GEOL", "tipo_camada_outro", v.tipo_camada_outro),
+    estados_pavimento: listaOpc("GEOL", "estados_pavimento", v.estados_pavimento),
+    estado_outro_texto: v.estado_outro_texto,
+    estados_visuais: listaOpc("GEOL", "estados_visuais", v.estados_visuais),
     lente: lerSimNaoCelula("GEOL", "lente", v.lente),
     amostra_codigo: v.amostra_codigo,
     hrb: v.hrb,
@@ -600,6 +670,7 @@ export function lerPlanilhaSondagens(linhas: LinhaBruta[], opcoes: OpcoesLeitura
 
   // Cabeçalho: coluna obrigatória ausente invalida a aba (e, com ela, o arquivo).
   let cabecalhoRuim = false;
+  const colunasDaAba = new Map<AbaPlanilha, ReadonlySet<string>>();
   for (const aba of ABAS_PLANILHA) {
     const rows = porAba.get(aba)!;
     if (rows.length === 0) continue;
@@ -608,6 +679,7 @@ export function lerPlanilhaSondagens(linhas: LinhaBruta[], opcoes: OpcoesLeitura
       const chave = resolverChave(aba, h);
       if (chave) presentes.add(chave);
     }
+    colunasDaAba.set(aba, presentes);
     for (const col of COLUNAS[aba].filter((c) => c.obrigatoria && !presentes.has(c.chave))) {
       cabecalhoRuim = true;
       add({ aba, linha: 1, nivel: "erro", codigo: "coluna_ausente", mensagem: `Coluna obrigatória ausente no cabeçalho: ${col.rotulo} (${col.ags4}).` });
@@ -640,7 +712,7 @@ export function lerPlanilhaSondagens(linhas: LinhaBruta[], opcoes: OpcoesLeitura
       if (codigo !== undefined && linhasDoCodigo.get(codigo)!.length > 1) {
         falha("duplicado", `Código "${codigo}" repetido na aba LOCA (linhas ${linhasDoCodigo.get(codigo)!.join(", ")}): nenhuma das linhas é importada.`);
       }
-      const { form, tipo } = lerLoca(v);
+      const { form, tipo } = lerLoca(v, colunasDaAba.get("LOCA")!);
       entradas.set(codigo, { linha: l.linha, codigo, tipo, form });
     } catch (e) {
       if (!(e instanceof ErroLinha)) throw e;
@@ -681,7 +753,7 @@ export function lerPlanilhaSondagens(linhas: LinhaBruta[], opcoes: OpcoesLeitura
         }
         const dest = doFuro(furo);
         if (aba === "GEOL") {
-          const f = lerCamada(v);
+          const f = lerCamada(v, tipo);
           let un: string | undefined;
           if (v.unidade !== undefined) {
             if (!catalogo) un = v.unidade;
@@ -807,6 +879,8 @@ export function lerPlanilhaSondagens(linhas: LinhaBruta[], opcoes: OpcoesLeitura
 
   // --- Resultado: furo com qualquer erro (pai ou filha) sai inteiro ---
   const comErro = new Set(problemas.filter((p) => p.nivel === "erro" && p.furo !== undefined).map((p) => p.furo!));
+  const colunasGeol = colunasDaAba.get("GEOL");
+  const manterCamada = colunasGeol ? GRUPOS_NOVOS_CAMADA.filter(([principal]) => !colunasGeol.has(principal)).flat() : [];
   const furos: FuroImport[] = [];
   for (const e of entradas.values()) {
     if (!e.form || comErro.has(e.codigo)) continue;
@@ -816,6 +890,7 @@ export function lerPlanilhaSondagens(linhas: LinhaBruta[], opcoes: OpcoesLeitura
       loca: e.form,
       camadas: f?.camadas.map((c) => c.f) ?? [],
       unidadeCodigos: f?.camadas.map((c) => c.un) ?? [],
+      manterCamada,
       spt: f?.spt.map((s) => s.f) ?? [],
       na: f?.na ?? [],
       manobras: f?.manobras ?? [],

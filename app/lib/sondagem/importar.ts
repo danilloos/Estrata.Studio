@@ -297,7 +297,7 @@ async function gravarFuroBruto(
       return un && idDaUnidade.has(un) ? { ...c, unidade_id: idDaUnidade.get(un) } : c;
     });
     const etapas: [string, number, () => Promise<ResultadoFilhas>][] = [
-      ["camadas", camadas.length, () => salvarCamadas(id!, camadas)],
+      ["camadas", camadas.length, () => salvarCamadas(id!, camadas, furo.manterCamada)],
       ["SPT", furo.spt.length, () => salvarSpt(id!, furo.spt)],
       ["nível d'água", furo.na.length, () => salvarNa(id!, furo.na)],
       ["manobras", furo.manobras.length, () => salvarManobras(id!, furo.manobras)],
