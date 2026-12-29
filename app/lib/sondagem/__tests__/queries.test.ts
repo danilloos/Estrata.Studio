@@ -121,6 +121,7 @@ import {
   salvarSpt,
   salvarNa,
   salvarManobras,
+  conferirSondagem,
   excluirSondagem,
   updateSondagem,
   listUnidades,
@@ -915,6 +916,64 @@ describe("camadas de pavimento: colunas novas, letra do testemunho e comparaçã
     expect(h.bulk).toHaveLength(0);
   });
 
+  describe("planilha sem as colunas novas (manter)", () => {
+    const MANTER = ["material_pavimento_cod", "tipo_camada_outro", "estados_pavimento", "estado_outro_texto", "estados_visuais"] as const;
+    const gravada = {
+      id: "c-1", prof_de_m: "0.00", prof_ate_m: "0.20", ensaios: "0", remessas: "0", sufixo: null, descricao: "Base", lente: false,
+      material_pavimento: "Escória", material_pavimento_cod: "outro", tipo_camada_outro: "granular",
+      estados_pavimento: ["contaminada_por_finos"], estado_outro_texto: null, estados_visuais: ["contaminada_por_finos"],
+    };
+
+    it("a mesma lista não conta como mudança e não apaga material nem estados", async () => {
+      h.tabelas.sondagem = pai;
+      h.txSelect = [gravada];
+      const r = await salvarCamadas("s1", [camada(0, 0.2)], MANTER);
+      expect(r).toMatchObject({ ok: true, alterado: false });
+      expect(h.sets).toHaveLength(0);
+    });
+
+    it("muda a descrição e mantém o resto; o texto do material Outro também fica", async () => {
+      h.tabelas.sondagem = pai;
+      h.txSelect = [gravada];
+      await salvarCamadas("s1", [camada(0, 0.2, { descricao: "Base refeita" })], MANTER);
+      expect(h.sets[0].row).toMatchObject({
+        descricao: "Base refeita", material_pavimento: "Escória", material_pavimento_cod: "outro", tipo_camada_outro: "granular",
+        estados_pavimento: ["contaminada_por_finos"], estados_visuais: ["contaminada_por_finos"],
+      });
+    });
+
+    it("intervalo mudado: recusa em vez de perder o material e o estado gravados", async () => {
+      h.tabelas.sondagem = pai;
+      h.txSelect = [gravada];
+      const r = await salvarCamadas("s1", [camada(0, 0.25)], MANTER);
+      expect(r.ok).toBe(false);
+      expect(r.error).toMatch(/0,00–0,20 m.*planilha-modelo atual/);
+      expect(h.sets).toHaveLength(0);
+    });
+
+    it("camada sem material nem estado gravado troca de intervalo como sempre", async () => {
+      h.tabelas.sondagem = pai;
+      h.txSelect = [{ ...gravada, material_pavimento_cod: null, tipo_camada_outro: null, estados_pavimento: [], estados_visuais: null }];
+      expect(await salvarCamadas("s1", [camada(0, 0.25)], MANTER)).toMatchObject({ ok: true });
+    });
+
+    it("função mudada que não aceita o estado mantido: recusa com o intervalo", async () => {
+      h.tabelas.sondagem = pai;
+      h.txSelect = [gravada];
+      const r = await salvarCamadas("s1", [camada(0, 0.2, { funcao_pavimento: "subleito" })], MANTER);
+      expect(r.ok).toBe(false);
+      expect(r.error).toMatch(/0,00–0,20 m.*Contaminada por finos|0,00–0,20 m.*contaminada_por_finos/);
+      expect(h.sets).toHaveLength(0);
+    });
+
+    it("sem o pedido de manter, o vazio apaga, como no formulário", async () => {
+      h.tabelas.sondagem = pai;
+      h.txSelect = [gravada];
+      await salvarCamadas("s1", [camada(0, 0.2)]);
+      expect(h.sets[0].row).toMatchObject({ material_pavimento_cod: null, estados_pavimento: null });
+    });
+  });
+
   it("lista de estados diferente conta como mudança", async () => {
     h.tabelas.sondagem = pai;
     h.txSelect = [
@@ -1269,5 +1328,64 @@ describe("testemunho — código reservado ou gerado e local no pavimento", () =
     h.tabelas.testemunho_dado = { data: null, count: 0, error: null };
     await updateSondagem("s1", form({ codigo: "" }));
     expect("codigo" in patchPai()).toBe(false);
+  });
+});
+
+describe("lado do furo por coordenada", () => {
+  const latlng = { modo: "latlng" as const, lat: -12, lng: -41 };
+  const eixo = (lado: string, rodovia = "BR-116/BA") => () => [{ rodovia, km: 10, distancia_eixo_m: 5, lado }];
+
+  it("km digitado junto da coordenada mantém o lado calculado, só na mesma rodovia", async () => {
+    h.rpc.sondagem_ponto_por_km = () => pt(-41, -12);
+    h.rpc.sondagem_km_por_ponto = eixo("LE");
+    expect(await resolverPosicao("p1", { ...latlng, rodovia: "BR-116/BA", km: 10 })).toMatchObject({ km_origem: "informado", lado_projetado: "LE" });
+    h.rpc.sondagem_km_por_ponto = eixo("LE", "BR-324/BA");
+    expect(await resolverPosicao("p1", { ...latlng, rodovia: "BR-116/BA", km: 10 })).toMatchObject({ km_origem: "informado", lado_projetado: null });
+  });
+
+  it("com km digitado, o lado calculado só é gravado na janela e no testemunho", async () => {
+    h.tabelas.app_user = { data: { tenant_id: "t1" }, error: null };
+    h.tabelas.sondagem = { data: { id: "s1" }, error: null };
+    h.rpc.sondagem_ponto_por_km = () => pt(-41, -12);
+    h.rpc.sondagem_km_por_ponto = eixo("LE");
+    const posicao = { modo: "latlng", lat: "-12", lng: "-41", rodovia: "BR-116/BA", km: "10" };
+    for (const tipo of ["pavimento", "spt"]) await createSondagem("p1", SONDAGEM_FORM_SCHEMA.parse({ codigo: "F-01", tipo, prof_final_m: "1", posicao }));
+    expect(h.inserts.filter((i) => i.tabela === "sondagem").map((i) => (i.linhas as unknown as { lado: string | null }).lado)).toEqual(["LE", null]);
+  });
+
+  it("o lado digitado vale sobre o calculado, com aviso quando os dois são opostos", async () => {
+    h.tabelas.app_user = { data: { tenant_id: "t1" }, error: null };
+    h.tabelas.sondagem = { data: { id: "s1" }, error: null };
+    h.rpc.sondagem_km_por_ponto = eixo("LE");
+    const form = SONDAGEM_FORM_SCHEMA.parse({ codigo: "PP-01", tipo: "pavimento", prof_final_m: "1", posicao: { modo: "latlng", lat: "-12", lng: "-41", lado: "LD" } });
+    const r = await createSondagem("p1", form);
+    expect(h.inserts.find((i) => i.tabela === "sondagem")!.linhas).toMatchObject({ lado: "LD" });
+    expect(r.avisos.join(" ")).toMatch(/lado informado \(LD\).*coordenada \(LE\)/i);
+  });
+});
+
+describe("conferirSondagem da janela", () => {
+  const JANELA = {
+    id: "s1", tipo: "pavimento", prof_final_m: "0.5", rodovia: "BR-999/BA", km: "20.05", lado: "LD", pav_pista: "principal", pav_tipo_pista: "dupla",
+    pav_faixa: "faixa_1", pav_sentido: "crescente", janela_comprimento_cm: 60, janela_largura_cm: 40, janela_defeitos: ["P"],
+  };
+  beforeEach(() => {
+    h.tabelas.sondagem_camada = { data: [{ prof_de_m: "0", prof_ate_m: "0.5" }], error: null };
+  });
+
+  it("sem foto não confere e não grava; com foto confere", async () => {
+    h.tabelas.sondagem = { data: JANELA, error: null };
+    h.tabelas.sondagem_anexo = { data: [{ tipo: "boletim_pdf" }], error: null };
+    expect(await conferirSondagem("s1")).toEqual({ ok: false, motivos: ["Anexe uma foto da janela."] });
+    expect(h.updates).toEqual([]);
+    h.tabelas.sondagem_anexo = { data: [{ tipo: "boletim_pdf" }, { tipo: "foto" }], error: null };
+    expect(await conferirSondagem("s1")).toEqual({ ok: true });
+    expect(h.updates).toEqual([{ tabela: "sondagem", patch: { status: "conferida" } }]);
+  });
+
+  it("furo de outro tipo segue só com o PDF e as camadas", async () => {
+    h.tabelas.sondagem = { data: { id: "s1", tipo: "spt", prof_final_m: "0.5" }, error: null };
+    h.tabelas.sondagem_anexo = { data: [{ tipo: "boletim_pdf" }], error: null };
+    expect(await conferirSondagem("s1")).toEqual({ ok: true });
   });
 });

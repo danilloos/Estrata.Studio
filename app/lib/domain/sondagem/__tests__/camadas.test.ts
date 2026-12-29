@@ -29,3 +29,49 @@ describe("verificarCamadas — §Sondagens §7 (conferida)", () => {
     expect(podeConferir({ camadas: [{ profDe: 0, profAte: 2 }], profFinal: 2, temBoletimPdf: true })).toEqual({ ok: true });
   });
 });
+
+describe("podeConferir da janela e do testemunho", () => {
+  const base = { camadas: [{ profDe: 0, profAte: 0.5 }], profFinal: 0.5, temBoletimPdf: true };
+  const completa = {
+    tipo: "pavimento" as const, rodovia: "BR-999/BA", km: 20, via: "principal", tipoPista: "dupla", faixa: "faixa_1", sentido: "crescente",
+    lado: null, comprimentoCm: 40, larguraCm: 40, defeitos: ["sem_defeito"], temFoto: true,
+  };
+  const vazia = {
+    tipo: "pavimento" as const, rodovia: " ", km: null, via: null, tipoPista: null, faixa: null, sentido: null,
+    lado: null, comprimentoCm: null, larguraCm: null, defeitos: [], temFoto: false,
+  };
+
+  it("janela completa passa; vazia diz tudo o que falta de uma vez, com a foto", () => {
+    expect(podeConferir({ ...base, pavimento: completa })).toEqual({ ok: true });
+    expect(podeConferir({ ...base, temBoletimPdf: false, pavimento: vazia })).toEqual({
+      ok: false,
+      motivos: [
+        "Anexe o PDF do boletim.",
+        "Anexe uma foto da janela.",
+        "Informe a rodovia.",
+        "Informe o km.",
+        "Informe a via (principal, marginal ou alça).",
+        "Informe a pista (simples ou dupla).",
+        "Informe a faixa.",
+        "Informe o sentido.",
+        "Informe o comprimento da janela.",
+        "Informe a largura da janela.",
+        'Marque os defeitos da superfície, ou "Sem defeito".',
+      ],
+    });
+  });
+
+  it("acostamento pede o lado direito ou esquerdo; eixo não serve", () => {
+    const motivos = ["Informe o lado do acostamento (LD ou LE)."];
+    for (const lado of [null, "eixo"]) {
+      expect(podeConferir({ ...base, pavimento: { ...completa, faixa: "acostamento", lado } })).toEqual({ ok: false, motivos });
+    }
+    expect(podeConferir({ ...base, pavimento: { ...completa, faixa: "acostamento", lado: "LE" } })).toEqual({ ok: true });
+  });
+
+  it("testemunho pede o local, mas não tamanho, defeitos nem a foto da janela", () => {
+    const semJanela = { comprimentoCm: null, larguraCm: null, defeitos: [], temFoto: false };
+    expect(podeConferir({ ...base, pavimento: { ...completa, ...semJanela, tipo: "testemunho" } })).toEqual({ ok: true });
+    expect(podeConferir({ ...base, pavimento: { ...completa, ...semJanela, tipo: "testemunho", faixa: null } })).toEqual({ ok: false, motivos: ["Informe a faixa."] });
+  });
+});

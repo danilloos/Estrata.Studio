@@ -31,6 +31,7 @@ import {
   estadoInicial,
   montarFilha,
   montarSondagem,
+  mudarPosicao,
   type Aba,
   type AbaFilha,
   type EstadoSondagem,
@@ -38,6 +39,7 @@ import {
 import { AbaLocalizacao } from "./form/AbaLocalizacao";
 import { AbaExecucao } from "./form/AbaExecucao";
 import { AbaCamadas } from "./form/AbaCamadas";
+import { AbaJanela } from "./form/AbaJanela";
 import { AbaSpt } from "./form/AbaSpt";
 import { AbaNa } from "./form/AbaNa";
 import { AbaManobras } from "./form/AbaManobras";
@@ -228,6 +230,10 @@ export function SondagemFormPanel({
     if (primeira) setAba(primeira);
   }
 
+  const semAnexo =
+    estado.tipo === "pavimento"
+      ? "Sem o PDF do boletim e uma foto da janela, a sondagem não pode ser conferida."
+      : "Sem o PDF do boletim a sondagem não pode ser conferida.";
   const items = abas.map((a) => ({ value: a, label: ABA_ROTULO[a], alerta: abasComErro.has(a) }));
 
   return (
@@ -301,7 +307,7 @@ export function SondagemFormPanel({
               local={estado.local}
               onLocal={(campo, v) => set("local", { ...estado.local, [campo]: v })}
               posicao={estado.posicao}
-              onPosicao={(p) => set("posicao", { ...estado.posicao, ...p })}
+              onPosicao={(p) => set("posicao", mudarPosicao(estado.posicao, p, sondagem))}
               cota={estado.cota_boca_m}
               cotaOrigem={estado.cota_origem}
               onCota={(campo, v) => set(campo, v)}
@@ -321,6 +327,15 @@ export function SondagemFormPanel({
           </TabPanel>
           <TabPanel value="camadas">
             <AbaCamadas tipo={estado.tipo} linhas={estado.camadas} onLinhas={(l) => set("camadas", l)} unidades={unidades} erros={res.erros} podeGerenciarUnidades={podeGerenciarUnidades} />
+          </TabPanel>
+          <TabPanel value="janela">
+            <AbaJanela
+              codigo={estado.codigo}
+              janela={estado.janela}
+              onJanela={(j) => set("janela", { ...estado.janela, ...j })}
+              camadas={estado.camadas}
+              erro={erro}
+            />
           </TabPanel>
           <TabPanel value="spt">
             <AbaSpt linhas={estado.spt} onLinhas={(l) => set("spt", l)} erros={res.erros} />
@@ -345,18 +360,18 @@ export function SondagemFormPanel({
                 >
                   painel Anexos desta sondagem
                 </Link>
-                . Sem o PDF do boletim a sondagem não pode ser conferida.
+                . {semAnexo}
               </p>
             ) : (
               <p className="text-app-body text-lichen max-w-xl">
                 O PDF do boletim, fotos e croquis (até {ANEXO_MAX_ROTULO} cada) são anexados no detalhe da sondagem,
-                depois de salvar. Sem o PDF do boletim a sondagem não pode ser conferida.
+                depois de salvar. {semAnexo}
               </p>
             )}
           </TabPanel>
         </Tabs>
 
-        <div className="sticky bottom-0 -mx-5 -mb-4 px-5 py-3 bg-paper border-t border-subtle space-y-2">
+        <div className="sticky -bottom-4 -mx-5 -mb-4 px-5 py-3 bg-paper border-t border-subtle space-y-2">
           {sondagem?.status === "conferida" && !res.salva && (
             <p className="text-app-label text-status-warn-text">
               Salvar alterações devolve a sondagem a rascunho: será preciso conferir de novo.

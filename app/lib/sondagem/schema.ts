@@ -85,6 +85,7 @@ const POSICAO_SCHEMA = z.discriminatedUnion("modo", [
     datum: z.enum(DATUNS, { error: msgTipoEnum("Informe o datum", "Informe o datum") }),
     rodovia: rodoviaOpt,
     km: kmOpt(),
+    lado: enumOpt([...LADOS]),
   }),
   z.object({
     modo: z.literal("latlng"),
@@ -92,6 +93,7 @@ const POSICAO_SCHEMA = z.discriminatedUnion("modo", [
     lng: numero().refine((v) => v >= -180 && v <= 180, "Longitude entre -180 e 180"),
     rodovia: rodoviaOpt,
     km: kmOpt(),
+    lado: enumOpt([...LADOS]),
   }),
 ]);
 

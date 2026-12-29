@@ -313,3 +313,45 @@ describe("página do furo sem obra ativa", () => {
     expect(link.getAttribute("href")).toMatch(/^\/ensaios\?action=addEnsaio/);
   });
 });
+
+describe("página da janela de pavimento", () => {
+  const CAMADAS = [
+    { id: "c1", prof_de_m: 0, prof_ate_m: 0.05, descricao: "CBUQ", funcao_pavimento: "revestimento", material_pavimento_cod: "concreto_asfaltico" },
+    { id: "c2", prof_de_m: 0.05, prof_ate_m: 0.2, descricao: "Brita", funcao_pavimento: "base", material_pavimento_cod: "outro", material_pavimento: "Escória" },
+  ];
+  const JANELA = {
+    ...FURO, tipo: "pavimento", codigo: "PP-01", prof_final_m: 0.2, camadas: CAMADAS,
+    dados: { pav_pista: "principal", pav_tipo_pista: "dupla", pav_faixa: "faixa_1", pav_sentido: "crescente", janela_comprimento_cm: 60, janela_largura_cm: 40, janela_defeitos: ["P"] },
+  };
+
+  it("mostra local, tamanho, defeitos, material das camadas e o corte em caixa", async () => {
+    h.furo = JANELA;
+    render(await abrir());
+    expect(screen.getByRole("heading", { name: "Janela de pavimento" })).toBeInTheDocument();
+    expect(screen.getByText("60 × 40 cm")).toBeInTheDocument();
+    expect(screen.getByText("P: Panelas ou buracos")).toBeInTheDocument();
+    expect(screen.getByText("Pista principal · Pista dupla · Faixa 1 · Crescente")).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Material" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "Escória" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /PP-01.*Espessura total: 20 cm/ })).toBeInTheDocument();
+  });
+
+  it("a lista do que falta já vem com o botão bloqueado", async () => {
+    h.furo = JANELA;
+    render(await abrir());
+    expect(screen.getByRole("button", { name: "Marcar como conferida" })).toBeDisabled();
+    expect(screen.getByText("Anexe uma foto da janela.")).toBeInTheDocument();
+  });
+
+  it("o testemunho mostra função e material; o furo SPT segue como antes", async () => {
+    h.furo = { ...JANELA, tipo: "testemunho", codigo: "CP-0002", dados: {} };
+    const { unmount } = render(await abrir());
+    expect(screen.getByRole("cell", { name: "Concreto asfáltico" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Corte do pavimento" })).toBeInTheDocument();
+    unmount();
+    h.furo = null;
+    render(await abrir());
+    expect(screen.queryByRole("columnheader", { name: "Material" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Marcar como conferida" })).toBeEnabled();
+  });
+});

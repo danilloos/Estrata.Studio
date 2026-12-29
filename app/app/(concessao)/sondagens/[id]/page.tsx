@@ -24,6 +24,13 @@ import {
 import { formatDate, formatDecimal } from "@/lib/domain/format";
 import { indiceDcp } from "@/lib/domain/sondagem/laboratorio";
 import { formatKm } from "@/lib/trecho/format";
+import { TRECHO_PISTA_LABEL } from "@/lib/trecho/status";
+import { SEGMENTO_TIPO_PISTA_LABEL } from "@/lib/segmento/schema";
+import { FAIXA_ROTULO, SENTIDO_ROTULO } from "@/lib/domain/testemunho/reserva";
+import { FUNCAO_PAVIMENTO_ROTULO, nomeDoDefeito, rotuloEstados, rotuloMaterial, SEM_DEFEITO } from "@/lib/domain/sondagem/janela_pavimento";
+import { motivosDeConferencia } from "@/lib/sondagem/conferencia";
+import { ensaioConcluido } from "@/lib/domain/testemunho/laudo";
+import { CorteJanela } from "@/components/sondagem/CorteJanela";
 import { PerfilExportavel } from "./PerfilExportavel";
 import { AcoesSondagem } from "./AcoesSondagem";
 import { AnexosPanel } from "./AnexosPanel";
@@ -141,6 +148,27 @@ export default async function SondagemDetalhePage(props: { params: Promise<{ id:
   const nomeUnidade = new Map(unidades.map((u) => [u.id, u.nome]));
   const d = s.dados;
   const criterio = txt(d.criterio_paralisacao);
+  const ehJanela = s.tipo === "pavimento";
+  const temLocal = ehJanela || s.tipo === "testemunho";
+  const comPavimento = temLocal || s.tipo === "poco_inspecao";
+  const rotulo = (mapa: Readonly<Record<string, string>>, v: unknown) => mapa[txt(v) ?? ""] ?? null;
+  const localPavimento = [
+    rotulo(TRECHO_PISTA_LABEL, d.pav_pista),
+    rotulo(SEGMENTO_TIPO_PISTA_LABEL, d.pav_tipo_pista),
+    rotulo(FAIXA_ROTULO, d.pav_faixa),
+    rotulo(SENTIDO_ROTULO, d.pav_sentido),
+  ].filter(Boolean).join(" · ");
+  const [compCm, largCm] = [num(d.janela_comprimento_cm, 0), num(d.janela_largura_cm, 0)];
+  const defeitos = lista(d.janela_defeitos);
+  const estadosDe = (c: Linha) =>
+    rotuloEstados(
+      { estados: lista(c.estados_pavimento), outroTexto: txt(c.estado_outro_texto), visuais: lista(c.estados_visuais) },
+      (ensaiosCamadas.porCamada.get(String(c.id)) ?? []).some(ensaioConcluido),
+    );
+  // Janela e testemunho: a lista do que falta aparece antes do clique. Os outros tipos seguem com a resposta do servidor.
+  const faltas = temLocal
+    ? motivosDeConferencia({ ...d, tipo: s.tipo, prof_final_m: s.prof_final_m, rodovia: s.rodovia, km: s.km, lado: s.lado }, s.camadas, s.anexos)
+    : undefined;
 
   return (
     <PodeEscreverProvider podeEscrever={escreve}>
@@ -174,7 +202,7 @@ export default async function SondagemDetalhePage(props: { params: Promise<{ id:
             podeGerenciarUnidades={admin}
           />
           <SoEscrita>
-            <AcoesSondagem id={s.id} codigo={s.codigo} status={s.status} podeExcluir={admin} />
+            <AcoesSondagem id={s.id} codigo={s.codigo} status={s.status} podeExcluir={admin} faltas={faltas} />
           </SoEscrita>
         </div>
       </header>
@@ -189,10 +217,50 @@ export default async function SondagemDetalhePage(props: { params: Promise<{ id:
         <PerfilExportavel sondagem={s} unidades={unidades} />
 
         <div className="space-y-6 min-w-0">
+          {temLocal && (ehJanela || s.camadas.length > 0) && (
+            <section aria-labelledby="corte-titulo" className="space-y-3">
+              <h2 id="corte-titulo" className="font-display text-app-h2 text-forest-ink">
+                {ehJanela ? "Janela de pavimento" : "Corte do pavimento"}
+              </h2>
+              {ehJanela && (
+                <dl className="space-y-2">
+                  <Dado rotulo="Comprimento × largura" valor={compCm && largCm ? `${compCm} × ${largCm} cm` : "Não informado"} mono />
+                  <Dado
+                    rotulo="Defeitos da superfície"
+                    valor={
+                      defeitos.length === 0 ? (
+                        "Não informado"
+                      ) : (
+                        <ul>
+                          {defeitos.map((c) => (
+                            <li key={c}>{c === SEM_DEFEITO ? nomeDoDefeito(c) : `${c}: ${nomeDoDefeito(c) ?? "fora da lista"}`}</li>
+                          ))}
+                        </ul>
+                      )
+                    }
+                  />
+                </dl>
+              )}
+              <CorteJanela
+                codigo={s.codigo}
+                rascunho={s.status === "rascunho"}
+                camadas={s.camadas.map((c: Linha) => ({
+                  funcao: txt(c.funcao_pavimento),
+                  materialCod: txt(c.material_pavimento_cod),
+                  materialTexto: txt(c.material_pavimento),
+                  de: Number(c.prof_de_m),
+                  ate: Number(c.prof_ate_m),
+                  estados: estadosDe(c),
+                }))}
+              />
+            </section>
+          )}
+
           <Bloco titulo="Localização">
             <Dado rotulo="Rodovia · km" valor={s.km !== null ? `${s.rodovia ?? ""} ${formatKm(s.km)}` : "Fora da malha"} mono />
             <Dado rotulo="Origem do km" valor={KM_ORIGEM_ROTULO[txt(d.km_origem) as keyof typeof KM_ORIGEM_ROTULO]} />
             <Dado rotulo="Lado · afastamento" valor={[s.lado, num(d.afastamento_m) && `${num(d.afastamento_m)} m`].filter(Boolean).join(" · ")} mono />
+            {temLocal && <Dado rotulo="Local no pavimento" valor={localPavimento} />}
             <Dado rotulo="Distância ao eixo" valor={num(d.distancia_eixo_m, 1) && `${num(d.distancia_eixo_m, 1)} m`} mono />
             <Dado
               rotulo="Coordenada"
@@ -270,13 +338,16 @@ export default async function SondagemDetalhePage(props: { params: Promise<{ id:
         {s.camadas.length + s.spt.length + s.na.length + s.manobras.length + s.dcp.length === 0 && (
           <p className="text-app-body text-lichen">Nenhuma camada, cravação, leitura de NA ou DCP, nem manobra lançada.</p>
         )}
-        <div className="grid gap-6 xl:grid-cols-2">
+        <div className={`grid gap-6 ${comPavimento ? "" : "xl:grid-cols-2"}`}>
           <Tabela
             titulo="Camadas"
-            colunas={["De (m)", "Até (m)", "Unidade", "Descrição", "Origem"]}
+            colunas={["De (m)", "Até (m)", ...(comPavimento ? ["Função", "Material", "Estado"] : []), "Unidade", "Descrição", "Origem"]}
             linhas={s.camadas.map((c: Linha) => [
               mono(num(c.prof_de_m)),
               mono(num(c.prof_ate_m)),
+              ...(comPavimento
+                ? [rotulo(FUNCAO_PAVIMENTO_ROTULO, c.funcao_pavimento), rotuloMaterial(txt(c.material_pavimento_cod), txt(c.material_pavimento)), estadosDe(c).join("; ") || null]
+                : []),
               nomeUnidade.get(txt(c.unidade_id) ?? "") ?? "Não classificada",
               `${txt(c.descricao) ?? ""}${c.lente === true ? " (lente)" : ""}`,
               txt(c.origem)?.replace("_", " ") ?? null,

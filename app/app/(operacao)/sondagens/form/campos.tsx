@@ -80,6 +80,22 @@ export function Campo({ id, rotulo, valor, onChange, erro, numerico, placeholder
   );
 }
 
+/** Caixa de marcar com alvo de toque de 44 px. */
+export function Marca({ marcado, onChange, children, ...resto }: { marcado: boolean; onChange: (v: boolean) => void; children: ReactNode; "aria-label"?: string }) {
+  return (
+    <label className={clsx("flex items-center gap-2 text-app-body text-forest-ink", ALVO_TOQUE)}>
+      <input type="checkbox" checked={marcado} onChange={(e) => onChange(e.target.checked)} className="h-5 w-5 shrink-0 accent-forest-ink" {...resto} />
+      {children}
+    </label>
+  );
+}
+
+/** Marca ou desmarca um item da lista. O item `exclusivo` ("Sem defeito", "Sem alteração visível") nunca fica junto com outro. */
+export function alternar(lista: readonly string[], codigo: string, marcar: boolean, exclusivo: string): string[] {
+  if (!marcar) return lista.filter((c) => c !== codigo);
+  return codigo === exclusivo ? [codigo] : [...lista.filter((c) => c !== exclusivo && c !== codigo), codigo];
+}
+
 /** Lista de erros de linha embaixo da tabela — "Linha 2 · Até: …". */
 export function ErrosDeLinhas({ erros, prefixo, rotulos }: { erros: Record<string, string>; prefixo: string; rotulos: Record<string, string> }) {
   const itens = Object.entries(erros)

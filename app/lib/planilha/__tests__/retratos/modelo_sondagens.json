@@ -45,9 +45,16 @@
         {"de":"AP","ate":"AP","largura":24.8},
         {"de":"AQ","ate":"AQ","largura":15.2},
         {"de":"AR","ate":"AR","largura":16},
-        {"de":"AS","ate":"AS","largura":16.8},
-        {"de":"AT","ate":"AT","largura":20.8},
-        {"de":"AU","ate":"AU","largura":16.8}
+        {"de":"AS","ate":"AS","largura":14},
+        {"de":"AT","ate":"AT","largura":20},
+        {"de":"AU","ate":"AU","largura":22.4},
+        {"de":"AV","ate":"AV","largura":15.2},
+        {"de":"AW","ate":"AW","largura":28.8},
+        {"de":"AX","ate":"AX","largura":25.6},
+        {"de":"AY","ate":"AY","largura":27.2},
+        {"de":"AZ","ate":"AZ","largura":16.8},
+        {"de":"BA","ate":"BA","largura":20.8},
+        {"de":"BB","ate":"BB","largura":16.8}
       ],
       "linhas": [
         {"n":1,"altura":34,"estilo":{"negrito":true,"corFonte":"#FFFFFF","alinhamentoV":"center","quebraTexto":true}}
@@ -320,17 +327,59 @@
         {
           "end": "AS1",
           "tipo": "texto",
-          "valor": "Cota boca m (LOCA_GL)",
+          "valor": "Via (LOCA_PVRD)",
           "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
         },
         {
           "end": "AT1",
           "tipo": "texto",
-          "valor": "Origem da cota (LOCA_GLOR)",
+          "valor": "Tipo de pista (LOCA_PVCW)",
           "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
         },
         {
           "end": "AU1",
+          "tipo": "texto",
+          "valor": "Faixa de tráfego (LOCA_PVLN)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "AV1",
+          "tipo": "texto",
+          "valor": "Sentido (LOCA_PVDR)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "AW1",
+          "tipo": "texto",
+          "valor": "Comprimento da janela cm (LOCA_TPLN)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "AX1",
+          "tipo": "texto",
+          "valor": "Largura da janela cm (LOCA_TPWD)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "AY1",
+          "tipo": "texto",
+          "valor": "Defeitos da superfície (LOCA_PDIS)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "AZ1",
+          "tipo": "texto",
+          "valor": "Cota boca m (LOCA_GL)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "BA1",
+          "tipo": "texto",
+          "valor": "Origem da cota (LOCA_GLOR)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "BB1",
           "tipo": "texto",
           "valor": "Observação (LOCA_REM)",
           "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
@@ -353,9 +402,9 @@
         {"end":"AE2","tipo":"texto","valor":"56+300"},
         {"end":"AJ2","tipo":"texto","valor":"LD"},
         {"end":"AK2","tipo":"texto","valor":"8"},
-        {"end":"AS2","tipo":"texto","valor":"812,3"},
-        {"end":"AT2","tipo":"texto","valor":"levantamento RN"},
-        {"end":"AU2","tipo":"texto","valor":"Exemplo: apague esta linha."},
+        {"end":"AZ2","tipo":"texto","valor":"812,3"},
+        {"end":"BA2","tipo":"texto","valor":"levantamento RN"},
+        {"end":"BB2","tipo":"texto","valor":"Exemplo: apague esta linha."},
         {"end":"A3","tipo":"texto","valor":"EXEMPLO-TR-01"},
         {"end":"B3","tipo":"texto","valor":"TR"},
         {"end":"S3","tipo":"texto","valor":"3"},
@@ -378,7 +427,14 @@
         {"end":"S5","tipo":"texto","valor":"0,8"},
         {"end":"AD5","tipo":"texto","valor":"BR-116/BA"},
         {"end":"AE5","tipo":"texto","valor":"59+200"},
-        {"end":"AJ5","tipo":"texto","valor":"eixo"},
+        {"end":"AJ5","tipo":"texto","valor":"LD"},
+        {"end":"AS5","tipo":"texto","valor":"Pista principal"},
+        {"end":"AT5","tipo":"texto","valor":"Pista simples"},
+        {"end":"AU5","tipo":"texto","valor":"Faixa 1"},
+        {"end":"AV5","tipo":"texto","valor":"Crescente"},
+        {"end":"AW5","tipo":"texto","valor":"60"},
+        {"end":"AX5","tipo":"texto","valor":"50"},
+        {"end":"AY5","tipo":"texto","valor":"J; P"},
         {"end":"A6","tipo":"texto","valor":"EXEMPLO-RT-01"},
         {"end":"B6","tipo":"texto","valor":"RT"},
         {"end":"S6","tipo":"texto","valor":"15"},
@@ -423,6 +479,20 @@
           "tipo": "list",
           "permitirVazio": true,
           "mostrarErro": false,
+          "lista": ["Crescente","Decrescente"],
+          "faixas": ["AV2:AV1000"]
+        },
+        {
+          "tipo": "list",
+          "permitirVazio": true,
+          "mostrarErro": false,
+          "lista": ["Faixa 1","Faixa 2","Faixa 3","Acostamento"],
+          "faixas": ["AU2:AU1000"]
+        },
+        {
+          "tipo": "list",
+          "permitirVazio": true,
+          "mostrarErro": false,
           "lista": ["LD","LE","eixo","canteiro"],
           "faixas": ["AJ2:AJ1000"]
         },
@@ -431,7 +501,7 @@
           "permitirVazio": true,
           "mostrarErro": false,
           "lista": ["levantamento RN","arbitrária","cota do boletim"],
-          "faixas": ["AT2:AT1000"]
+          "faixas": ["BA2:BA1000"]
         },
         {
           "tipo": "list",
@@ -439,6 +509,20 @@
           "mostrarErro": false,
           "lista": ["manual","automático"],
           "faixas": ["AB2:AB1000"]
+        },
+        {
+          "tipo": "list",
+          "permitirVazio": true,
+          "mostrarErro": false,
+          "lista": ["Pista principal","Via marginal","Alça de acesso"],
+          "faixas": ["AS2:AS1000"]
+        },
+        {
+          "tipo": "list",
+          "permitirVazio": true,
+          "mostrarErro": false,
+          "lista": ["Pista simples","Pista dupla"],
+          "faixas": ["AT2:AT1000"]
         },
         {
           "tipo": "list",
@@ -476,11 +560,16 @@
         {"de":"H","ate":"H","largura":14.4},
         {"de":"I","ate":"I","largura":24.8},
         {"de":"J","ate":"J","largura":26.4},
-        {"de":"K","ate":"K","largura":14},
-        {"de":"L","ate":"L","largura":15.2},
-        {"de":"M","ate":"O","largura":14},
-        {"de":"P","ate":"P","largura":21.6},
-        {"de":"Q","ate":"Q","largura":16.8}
+        {"de":"K","ate":"K","largura":23.2},
+        {"de":"L","ate":"L","largura":27.2},
+        {"de":"M","ate":"M","largura":22.4},
+        {"de":"N","ate":"N","largura":29.6},
+        {"de":"O","ate":"O","largura":34},
+        {"de":"P","ate":"P","largura":14},
+        {"de":"Q","ate":"Q","largura":15.2},
+        {"de":"R","ate":"T","largura":14},
+        {"de":"U","ate":"U","largura":21.6},
+        {"de":"V","ate":"V","largura":16.8}
       ],
       "linhas": [
         {"n":1,"altura":34,"estilo":{"negrito":true,"corFonte":"#FFFFFF","alinhamentoV":"center","quebraTexto":true}}
@@ -549,41 +638,71 @@
         {
           "end": "K1",
           "tipo": "texto",
-          "valor": "Lente (GEOL_LENS)",
+          "valor": "Material da lista (GEOL_PMCD)",
           "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
         },
         {
           "end": "L1",
           "tipo": "texto",
-          "valor": "Amostra (GEOL_SAMP)",
+          "valor": "Tipo do material Outro (GEOL_PMTY)",
           "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
         },
         {
           "end": "M1",
           "tipo": "texto",
-          "valor": "HRB (GEOL_HRB)",
+          "valor": "Estado da camada (GEOL_PSTA)",
           "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
         },
         {
           "end": "N1",
           "tipo": "texto",
-          "valor": "SUCS (GEOL_SUCS)",
+          "valor": "Descrição do estado Outro (GEOL_PSTO)",
           "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
         },
         {
           "end": "O1",
           "tipo": "texto",
-          "valor": "MCT (GEOL_MCT)",
+          "valor": "Estado visto a olho, a confirmar (GEOL_PSTV)",
           "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
         },
         {
           "end": "P1",
           "tipo": "texto",
-          "valor": "Umidade natural % (GEOL_MC)",
+          "valor": "Lente (GEOL_LENS)",
           "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
         },
         {
           "end": "Q1",
+          "tipo": "texto",
+          "valor": "Amostra (GEOL_SAMP)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "R1",
+          "tipo": "texto",
+          "valor": "HRB (GEOL_HRB)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "S1",
+          "tipo": "texto",
+          "valor": "SUCS (GEOL_SUCS)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "T1",
+          "tipo": "texto",
+          "valor": "MCT (GEOL_MCT)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "U1",
+          "tipo": "texto",
+          "valor": "Umidade natural % (GEOL_MC)",
+          "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
+        },
+        {
+          "end": "V1",
           "tipo": "texto",
           "valor": "Observação (GEOL_REM)",
           "estilo": {"negrito":true,"corFonte":"#FFFFFF","preenchimento":"#3F5C5C","alinhamentoV":"center","quebraTexto":true}
@@ -612,7 +731,7 @@
         {"end":"F4","tipo":"texto","valor":"Vermelha"},
         {"end":"G4","tipo":"texto","valor":"rija"},
         {"end":"H4","tipo":"texto","valor":"transportado"},
-        {"end":"P4","tipo":"texto","valor":"18,2"},
+        {"end":"U4","tipo":"texto","valor":"18,2"},
         {"end":"A5","tipo":"texto","valor":"EXEMPLO-PI-01"},
         {"end":"B5","tipo":"texto","valor":"0"},
         {"end":"C5","tipo":"texto","valor":"0,12"},
@@ -636,6 +755,8 @@
         {"end":"H7","tipo":"texto","valor":"pavimento"},
         {"end":"I7","tipo":"texto","valor":"revestimento"},
         {"end":"J7","tipo":"texto","valor":"TSD"},
+        {"end":"K7","tipo":"texto","valor":"Tratamento superficial"},
+        {"end":"M7","tipo":"texto","valor":"Trincada em toda a espessura"},
         {"end":"A8","tipo":"texto","valor":"EXEMPLO-PP-01"},
         {"end":"B8","tipo":"texto","valor":"0,1"},
         {"end":"C8","tipo":"texto","valor":"0,8"},
@@ -643,6 +764,10 @@
         {"end":"H8","tipo":"texto","valor":"pavimento"},
         {"end":"I8","tipo":"texto","valor":"base"},
         {"end":"J8","tipo":"texto","valor":"solo-brita"},
+        {"end":"K8","tipo":"texto","valor":"Outro"},
+        {"end":"L8","tipo":"texto","valor":"Granular"},
+        {"end":"M8","tipo":"texto","valor":"Úmida ou saturada; Contaminada por finos"},
+        {"end":"O8","tipo":"texto","valor":"Contaminada por finos"},
         {"end":"A9","tipo":"texto","valor":"EXEMPLO-RT-01"},
         {"end":"B9","tipo":"texto","valor":"0"},
         {"end":"C9","tipo":"texto","valor":"6"},
@@ -673,12 +798,19 @@
         {"end":"D13","tipo":"texto","valor":"Subleito argilo-arenoso"},
         {"end":"H13","tipo":"texto","valor":"pavimento"},
         {"end":"I13","tipo":"texto","valor":"subleito"},
-        {"end":"L13","tipo":"texto","valor":"EXEMPLO-DCP-01-SL"}
+        {"end":"Q13","tipo":"texto","valor":"EXEMPLO-DCP-01-SL"}
       ],
       "mesclagens": [],
       "congelado": {"linhas":1,"colunas":0},
       "filtro": null,
       "validacoes": [
+        {
+          "tipo": "list",
+          "permitirVazio": true,
+          "mostrarErro": false,
+          "lista": ["Asfáltica","Granular","Cimentada","Solo"],
+          "faixas": ["L2:L1000"]
+        },
         {
           "tipo": "list",
           "permitirVazio": true,
@@ -690,10 +822,27 @@
           "tipo": "list",
           "permitirVazio": true,
           "mostrarErro": false,
+          "lista": [
+            "Concreto asfáltico",
+            "Tratamento superficial",
+            "Brita graduada",
+            "Solo-cimento",
+            "Macadame",
+            "Solo estabilizado",
+            "Paralelepípedo",
+            "Concreto de cimento",
+            "Outro"
+          ],
+          "faixas": ["K2:K1000"]
+        },
+        {
+          "tipo": "list",
+          "permitirVazio": true,
+          "mostrarErro": false,
           "lista": ["revestimento","base","sub-base","reforço","subleito"],
           "faixas": ["I2:I1000"]
         },
-        {"tipo":"list","permitirVazio":true,"mostrarErro":false,"lista":["Sim","Não"],"faixas":["K2:K1000"]}
+        {"tipo":"list","permitirVazio":true,"mostrarErro":false,"lista":["Sim","Não"],"faixas":["P2:P1000"]}
       ]
     },
     {
@@ -1261,8 +1410,9 @@
         {"n":3,"estilo":{"negrito":true}},
         {"n":14,"estilo":{"negrito":true}},
         {"n":26,"estilo":{"negrito":true}},
-        {"n":41,"estilo":{"negrito":true}},
-        {"n":49,"estilo":{"negrito":true}}
+        {"n":36,"estilo":{"negrito":true}},
+        {"n":51,"estilo":{"negrito":true}},
+        {"n":60,"estilo":{"negrito":true}}
       ],
       "celulas": [
         {
@@ -1403,129 +1553,190 @@
         {
           "end": "A26",
           "tipo": "texto",
-          "valor": "Unidades geotécnicas (coluna Unidade da aba GEOL)",
+          "valor": "Janela de pavimento (furo PP)",
           "estilo": {"negrito":true,"alinhamentoV":"top","quebraTexto":true}
         },
         {
           "end": "A27",
           "tipo": "texto",
-          "valor": "Informe o CÓDIGO da unidade da concessão. Código fora do catálogo gera aviso e a camada entra como \"não classificada\" (não bloqueia).",
+          "valor": "• Na LOCA, preencha Via, Tipo de pista, Faixa de tráfego, Sentido, Comprimento e Largura da janela (centímetros inteiros) e Defeitos da superfície. Estas colunas só valem para furo PP.",
           "estilo": {"alinhamentoV":"top","quebraTexto":true}
         },
         {
           "end": "A28",
           "tipo": "texto",
-          "valor": "• revestimento — Revestimento asfáltico",
+          "valor": "• Vários valores na mesma célula: separe por ponto e vírgula. Exemplo de defeitos: J; P",
           "estilo": {"alinhamentoV":"top","quebraTexto":true}
         },
-        {"end":"A29","tipo":"texto","valor":"• base — Base","estilo":{"alinhamentoV":"top","quebraTexto":true}},
+        {
+          "end": "A29",
+          "tipo": "texto",
+          "valor": "• Defeitos da superfície: escreva a sigla ou o nome, ou \"Sem defeito\" sozinho quando não houver nenhum. Siglas:",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
         {
           "end": "A30",
           "tipo": "texto",
-          "valor": "• sub_base — Sub-base",
+          "valor": "  FI = Fissuras; TTC = Trincas isoladas transversais curtas; TTL = Trincas isoladas transversais longas; TLC = Trincas isoladas longitudinais curtas; TLL = Trincas isoladas longitudinais longas; J = Trincas interligadas tipo jacaré, sem erosão acentuada nas bordas; JE = Trincas interligadas tipo jacaré, com erosão acentuada nas bordas; TRR = Trincas devidas à retração térmica ou dissecação; TB = Trincas interligadas tipo bloco, sem erosão acentuada nas bordas; TBE = Trincas interligadas tipo bloco, com erosão acentuada nas bordas; ALP = Afundamento plástico local; ATP = Afundamento plástico da trilha; ALC = Afundamento de consolidação local; ATC = Afundamento de consolidação da trilha; O = Ondulação ou corrugação; E = Escorregamento; EX = Exsudação; D = Desgaste; P = Panelas ou buracos; RS = Remendo superficial; RP = Remendo profundo.",
           "estilo": {"alinhamentoV":"top","quebraTexto":true}
         },
-        {"end":"A31","tipo":"texto","valor":"• aterro — Aterro","estilo":{"alinhamentoV":"top","quebraTexto":true}},
+        {
+          "end": "A31",
+          "tipo": "texto",
+          "valor": "• Na GEOL, Material da lista, Estado da camada e as colunas ligadas a eles valem para furo PP e PI. Com o material \"Outro\", escreva o nome em Material do pavimento e escolha o Tipo do material Outro.",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
         {
           "end": "A32",
           "tipo": "texto",
-          "valor": "• aluviao — Solo aluvionar",
+          "valor": "• Estado da camada: Sem alteração visível; Úmida ou saturada; Deformada; Trincada em toda a espessura; Desagregada; Descolada da camada inferior; Contaminada por finos; Com bombeamento; Mal compactada; Trincada por retração; Expansiva; Outro. As opções aceitas mudam com a função e o material da camada. Com \"Outro\", preencha a Descrição do estado Outro.",
           "estilo": {"alinhamentoV":"top","quebraTexto":true}
         },
         {
           "end": "A33",
           "tipo": "texto",
-          "valor": "• coluvio — Solo coluvionar",
+          "valor": "• Estado visto a olho, a confirmar: repita aqui o estado avaliado só a olho. Aceita: Desagregada; Contaminada por finos; Mal compactada.",
           "estilo": {"alinhamentoV":"top","quebraTexto":true}
         },
         {
           "end": "A34",
           "tipo": "texto",
-          "valor": "• residual_maduro — Solo residual maduro",
+          "valor": "• A janela pode entrar incompleta. O que faltar aparece na ficha, na hora de conferir. As fotos são anexadas na ficha.",
           "estilo": {"alinhamentoV":"top","quebraTexto":true}
         },
-        {
-          "end": "A35",
-          "tipo": "texto",
-          "valor": "• residual_jovem — Solo residual jovem",
-          "estilo": {"alinhamentoV":"top","quebraTexto":true}
-        },
+        {"end":"A35","tipo":"texto","valor":"","estilo":{"alinhamentoV":"top","quebraTexto":true}},
         {
           "end": "A36",
           "tipo": "texto",
-          "valor": "• saprolito — Saprolito",
-          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+          "valor": "Unidades geotécnicas (coluna Unidade da aba GEOL)",
+          "estilo": {"negrito":true,"alinhamentoV":"top","quebraTexto":true}
         },
         {
           "end": "A37",
           "tipo": "texto",
-          "valor": "• rocha_alterada — Rocha alterada",
+          "valor": "Informe o CÓDIGO da unidade da concessão. Código fora do catálogo gera aviso e a camada entra como \"não classificada\" (não bloqueia).",
           "estilo": {"alinhamentoV":"top","quebraTexto":true}
         },
         {
           "end": "A38",
           "tipo": "texto",
-          "valor": "• rocha_sa — Rocha sã",
+          "valor": "• revestimento — Revestimento asfáltico",
           "estilo": {"alinhamentoV":"top","quebraTexto":true}
         },
+        {"end":"A39","tipo":"texto","valor":"• base — Base","estilo":{"alinhamentoV":"top","quebraTexto":true}},
         {
-          "end": "A39",
+          "end": "A40",
           "tipo": "texto",
-          "valor": "(a concessão pode ter acrescentado ou renomeado unidades: vale o catálogo da concessão.)",
+          "valor": "• sub_base — Sub-base",
           "estilo": {"alinhamentoV":"top","quebraTexto":true}
         },
-        {"end":"A40","tipo":"texto","valor":"","estilo":{"alinhamentoV":"top","quebraTexto":true}},
-        {
-          "end": "A41",
-          "tipo": "texto",
-          "valor": "O que acontece ao importar",
-          "estilo": {"negrito":true,"alinhamentoV":"top","quebraTexto":true}
-        },
+        {"end":"A41","tipo":"texto","valor":"• aterro — Aterro","estilo":{"alinhamentoV":"top","quebraTexto":true}},
         {
           "end": "A42",
           "tipo": "texto",
-          "valor": "1. O sistema analisa o arquivo e mostra um relatório linha a linha. Nada é gravado nessa etapa.",
+          "valor": "• aluviao — Solo aluvionar",
           "estilo": {"alinhamentoV":"top","quebraTexto":true}
         },
         {
           "end": "A43",
           "tipo": "texto",
-          "valor": "2. Erro em qualquer linha de um furo (LOCA ou filhas) exclui o furo INTEIRO — nunca se grava furo pela metade. Aviso não bloqueia.",
+          "valor": "• coluvio — Solo coluvionar",
           "estilo": {"alinhamentoV":"top","quebraTexto":true}
         },
         {
           "end": "A44",
           "tipo": "texto",
-          "valor": "3. Furo com código novo é criado; furo com código já existente na concessão é ATUALIZADO (os dados da LOCA são substituídos).",
+          "valor": "• residual_maduro — Solo residual maduro",
           "estilo": {"alinhamentoV":"top","quebraTexto":true}
         },
         {
           "end": "A45",
           "tipo": "texto",
-          "valor": "4. Das abas GEOL, ISPT, WSTG, CORE e DPRB, só as que trazem linhas para o furo substituem a lista existente dele; as que não trazem ficam como estão. A LAB só acrescenta: ensaio do mesmo tipo já lançado na camada é mantido.",
+          "valor": "• residual_jovem — Solo residual jovem",
           "estilo": {"alinhamentoV":"top","quebraTexto":true}
         },
         {
           "end": "A46",
           "tipo": "texto",
-          "valor": "5. Furo conferido que for atualizado volta a rascunho.",
+          "valor": "• saprolito — Saprolito",
           "estilo": {"alinhamentoV":"top","quebraTexto":true}
         },
         {
           "end": "A47",
           "tipo": "texto",
-          "valor": "6. Limites por arquivo: 10 MB, 2000 furos e 50000 linhas de camadas e ensaios.",
+          "valor": "• rocha_alterada — Rocha alterada",
           "estilo": {"alinhamentoV":"top","quebraTexto":true}
         },
-        {"end":"A48","tipo":"texto","valor":"","estilo":{"alinhamentoV":"top","quebraTexto":true}},
+        {
+          "end": "A48",
+          "tipo": "texto",
+          "valor": "• rocha_sa — Rocha sã",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
         {
           "end": "A49",
+          "tipo": "texto",
+          "valor": "(a concessão pode ter acrescentado ou renomeado unidades: vale o catálogo da concessão.)",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {"end":"A50","tipo":"texto","valor":"","estilo":{"alinhamentoV":"top","quebraTexto":true}},
+        {
+          "end": "A51",
+          "tipo": "texto",
+          "valor": "O que acontece ao importar",
+          "estilo": {"negrito":true,"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A52",
+          "tipo": "texto",
+          "valor": "1. O sistema analisa o arquivo e mostra um relatório linha a linha. Nada é gravado nessa etapa.",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A53",
+          "tipo": "texto",
+          "valor": "2. Erro em qualquer linha de um furo (LOCA ou filhas) exclui o furo INTEIRO — nunca se grava furo pela metade. Aviso não bloqueia.",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A54",
+          "tipo": "texto",
+          "valor": "3. Furo com código novo é criado; furo com código já existente na concessão é ATUALIZADO (os dados da LOCA são substituídos).",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A55",
+          "tipo": "texto",
+          "valor": "4. Das abas GEOL, ISPT, WSTG, CORE e DPRB, só as que trazem linhas para o furo substituem a lista existente dele; as que não trazem ficam como estão. A LAB só acrescenta: ensaio do mesmo tipo já lançado na camada é mantido.",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A56",
+          "tipo": "texto",
+          "valor": "5. Planilha antiga, sem as colunas da janela e do material e estado da camada: o que já está gravado nelas fica como está. Se uma camada com esses dados mudar de intervalo ou sair da lista, o sistema recusa a troca das camadas do furo e avisa. Com a coluna na planilha, a célula vazia apaga o valor gravado. Mantenha juntas as colunas de material e as de estado.",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A57",
+          "tipo": "texto",
+          "valor": "6. Furo conferido que for atualizado volta a rascunho.",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {
+          "end": "A58",
+          "tipo": "texto",
+          "valor": "7. Limites por arquivo: 10 MB, 2000 furos e 50000 linhas de camadas e ensaios.",
+          "estilo": {"alinhamentoV":"top","quebraTexto":true}
+        },
+        {"end":"A59","tipo":"texto","valor":"","estilo":{"alinhamentoV":"top","quebraTexto":true}},
+        {
+          "end": "A60",
           "tipo": "texto",
           "valor": "Linhas de exemplo",
           "estilo": {"negrito":true,"alinhamentoV":"top","quebraTexto":true}
         },
         {
-          "end": "A50",
+          "end": "A61",
           "tipo": "texto",
           "valor": "Cada aba traz um furo de exemplo por tipo, com código iniciado por EXEMPLO-. Apague essas linhas (ou troque o código) antes de importar: o sistema as recusa de propósito.",
           "estilo": {"alinhamentoV":"top","quebraTexto":true}

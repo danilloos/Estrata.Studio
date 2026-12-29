@@ -9,9 +9,11 @@ import { lerPaginado } from "@/lib/db/paginar";
 import { distanciaMetros } from "@/lib/domain/malha/marcos";
 import { escaparLike, formatDecimal } from "@/lib/domain/format";
 import { UNIDADES_PADRAO } from "@/lib/domain/sondagem/unidades";
-import { podeConferir, verificarCamadas } from "@/lib/domain/sondagem/camadas";
+import { erroEstadosCamada } from "@/lib/domain/sondagem/janela_pavimento";
+import { verificarCamadas } from "@/lib/domain/sondagem/camadas";
 import { ordenarDeslocamentos } from "@/lib/domain/sondagem/ordem_camadas";
-import { MENSAGEM_KM_SEM_MALHA } from "@/lib/domain/sondagem/planilha";
+import { MENSAGEM_KM_SEM_MALHA, type CampoMantido } from "@/lib/domain/sondagem/planilha";
+import { COLUNAS_CONFERENCIA, motivosDeConferencia } from "./conferencia";
 import type {
   CamadaForm,
   FiltroSondagem,
@@ -216,7 +218,7 @@ export type PosicaoResolvida =
       km: number | null;
       km_origem: "informado" | "projetado" | null;
       distancia_eixo_m: number | null;
-      /** Lado pela projeção no eixo (mig 0103); só vem quando o km também foi projetado. */
+      /** Lado pela projeção no eixo (mig 0103). Com km informado, só quando a rodovia projetada é a mesma. */
       lado_projetado?: LadoProjetado | null;
       avisos: string[];
     }
@@ -261,7 +263,7 @@ async function completarPorCoordenada(
   projetoId: string,
   geom: string,
   geoJson: unknown,
-  informado: { rodovia?: string; km?: number }
+  informado: { rodovia?: string; km?: number; lado?: string }
 ): Promise<PosicaoResolvida> {
   const avisos: string[] = [];
   const { data, error } = await supabase.rpc("sondagem_km_por_ponto", { p_projeto: projetoId, p_ponto: geom });
@@ -272,6 +274,13 @@ async function completarPorCoordenada(
   const distancia = linha ? Number(linha.distancia_eixo_m) : null;
 
   if (!linha) avisos.push(AVISO_LONGE_DA_MALHA);
+
+  const mesmaRodovia = !informado.rodovia || informado.rodovia === linha?.rodovia;
+  const lado_projetado = mesmaRodovia && linha?.lado && LADOS_PROJETADOS.includes(linha.lado) ? (linha.lado as LadoProjetado) : null;
+  const opostos = [informado.lado, lado_projetado];
+  if (opostos.includes("LD") && opostos.includes("LE")) {
+    avisos.push(`Lado informado (${informado.lado}) difere do lado calculado pela coordenada (${lado_projetado}).`);
+  }
 
   if (informado.rodovia && informado.km !== undefined) {
     const eixo = await pontoPorKm(supabase, projetoId, informado.rodovia, informado.km, null, null);
@@ -284,12 +293,11 @@ async function completarPorCoordenada(
     if (d !== null && d > DIVERGENCIA_MAX_M) {
       avisos.push(`Coordenada e km divergem ${formatDecimal(d, 0)} m.`);
     }
-    return { ok: true, geom, rodovia: informado.rodovia, km: informado.km, km_origem: "informado", distancia_eixo_m: distancia, avisos };
+    return { ok: true, geom, rodovia: informado.rodovia, km: informado.km, km_origem: "informado", distancia_eixo_m: distancia, lado_projetado, avisos };
   }
   if (!linha) {
     return { ok: true, geom, rodovia: null, km: null, km_origem: null, distancia_eixo_m: null, avisos };
   }
-  const lado_projetado = linha.lado && LADOS_PROJETADOS.includes(linha.lado) ? (linha.lado as LadoProjetado) : null;
   return { ok: true, geom, rodovia: linha.rodovia, km: Number(linha.km), km_origem: "projetado", distancia_eixo_m: distancia, lado_projetado, avisos };
 }
 
@@ -431,6 +439,8 @@ async function montarPayload(projetoId: string, form: SondagemForm, pos: Extract
     const est = await cotaEstimada(projetoId, pos.rodovia, pos.km);
     if (est) cota = { cota_boca_m: est.cota_m, cota_origem: est.fonte };
   }
+  // Com km digitado, o lado calculado só interessa ao pavimento: nos outros furos continua em branco.
+  const usaLadoCalculado = pos.km_origem === "projetado" || form.tipo === "pavimento" || form.tipo === "testemunho";
   // Testemunho sem código: não manda a chave, o banco gera (a coluna é obrigatória, null não serve).
   const campos = Object.fromEntries(
     Object.entries(resto)
@@ -441,7 +451,7 @@ async function montarPayload(projetoId: string, form: SondagemForm, pos: Extract
     ...campos,
     rodovia: pos.rodovia,
     km: pos.km,
-    lado: posicao.modo === "km" ? (posicao.lado ?? null) : (pos.lado_projetado ?? null),
+    lado: posicao.lado ?? (usaLadoCalculado ? pos.lado_projetado : null) ?? null,
     afastamento_m: posicao.modo === "km" ? (posicao.afastamento_m ?? null) : null,
     geom: pos.geom,
     coord_origem: posicao.modo === "km" ? "malha" : posicao.modo,
@@ -740,6 +750,39 @@ async function reconciliarCamadas(
 }
 
 /**
+ * Copia para cada camada os campos que a planilha não trouxe, a partir da camada gravada no mesmo intervalo.
+ * Recusa quando manter não é possível: o intervalo gravado saiu da lista, ou o estado gravado não vale mais para a camada.
+ */
+function manterGravado(registros: Record<string, unknown>[], atuais: Record<string, unknown>[], manter: readonly string[]): void {
+  const faixa = (c: Record<string, unknown>) => `${formatDecimal(Number(c.prof_de_m), 2)}–${formatDecimal(Number(c.prof_ate_m), 2)} m`;
+  const gravadas = new Map(atuais.map((a) => [chaveIntervalo(a.prof_de_m, a.prof_ate_m), a]));
+  const naLista = new Set(registros.map((r) => chaveIntervalo(r.prof_de_m, r.prof_ate_m)));
+  const preenchido = (v: unknown) => (Array.isArray(v) ? v.length > 0 : v != null);
+  for (const [intervalo, a] of gravadas) {
+    if (naLista.has(intervalo) || !manter.some((c) => preenchido(a[c]))) continue;
+    throw new CamadaComEnsaiosError(
+      `A camada ${faixa(a)} tem material ou estado gravado, e a planilha não tem essas colunas nem uma camada neste intervalo. Use a planilha-modelo atual, ou altere a camada no formulário.`
+    );
+  }
+  for (const r of registros) {
+    const a = gravadas.get(chaveIntervalo(r.prof_de_m, r.prof_ate_m));
+    if (!a) continue;
+    for (const c of manter) r[c] = a[c] ?? null;
+    // O material "Outro" exige o texto: sem ele na planilha, fica o gravado.
+    if (manter.includes("material_pavimento_cod") && a.material_pavimento_cod === "outro") r.material_pavimento ??= a.material_pavimento;
+    const erro = erroEstadosCamada({
+      funcao: r.funcao_pavimento as string | null,
+      materialCod: r.material_pavimento_cod as string | null,
+      tipoOutro: r.tipo_camada_outro as string | null,
+      estados: (r.estados_pavimento as string[] | null) ?? [],
+      estadoOutroTexto: r.estado_outro_texto as string | null,
+      estadosVisuais: (r.estados_visuais as string[] | null) ?? [],
+    });
+    if (erro) throw new CamadaComEnsaiosError(`Camada ${faixa(r)}: ${erro} O estado já estava gravado; corrija-o no formulário ou use a planilha-modelo atual.`);
+  }
+}
+
+/**
  * Delete + insert numa transação: falha no insert não apaga o que já estava salvo.
  * Tudo escopado por sondagem_id + projeto_id do pai lido sob RLS. Se o furo estava
  * conferido, volta a rascunho na mesma transação — mas só se a lista mudou (R23):
@@ -750,7 +793,8 @@ async function substituirFilhas(
   pai: { tenant_id: string; projeto_id: string; conferida: boolean; usuario_id: string },
   sondagemId: string,
   linhas: Record<string, unknown>[],
-  duplicado?: string
+  duplicado?: string,
+  manter: readonly string[] = []
 ): Promise<ResultadoFilhas> {
   const sql = adminSql();
   const colunas = [...COLUNAS_FILHA[tabela], "tenant_id", "projeto_id", "sondagem_id"];
@@ -771,6 +815,7 @@ async function substituirFilhas(
   try {
     await sql.begin(async (tx) => {
       const atuais = (await tx`select * from ${tx(tabela)} where sondagem_id = ${sondagemId} and projeto_id = ${pai.projeto_id}`) as unknown as Record<string, unknown>[];
+      if (manter.length) manterGravado(registros, atuais, manter);
       if (filhasInalteradas(tabela, atuais, registros)) {
         alterado = false;
         if (tabela === "sondagem_camada") {
@@ -841,7 +886,8 @@ async function substituirFilhas(
   }
 }
 
-export async function salvarCamadas(sondagemId: string, camadas: CamadaForm[]): Promise<ResultadoFilhas> {
+/** `manter`: campos que quem chama não tem como informar (planilha sem a coluna); ficam como estão no banco. */
+export async function salvarCamadas(sondagemId: string, camadas: CamadaForm[], manter: readonly CampoMantido[] = []): Promise<ResultadoFilhas> {
   const acesso = await exigirEscrita(sondagemId);
   if (!acesso.ok) return acesso;
   // Sobreposição barrada aqui (mensagem com as profundidades); o trigger do banco é a rede de proteção.
@@ -853,7 +899,7 @@ export async function salvarCamadas(sondagemId: string, camadas: CamadaForm[]): 
     const p = sobrepostas[0];
     return { ok: false, error: `Camadas sobrepostas: ${formatDecimal(p.de, 2)}–${formatDecimal(p.ate, 2)} m.` };
   }
-  return substituirFilhas("sondagem_camada", acesso, sondagemId, camadas);
+  return substituirFilhas("sondagem_camada", acesso, sondagemId, camadas, undefined, manter);
 }
 
 export async function salvarSpt(sondagemId: string, linhas: SptForm[]): Promise<ResultadoFilhas> {
@@ -892,26 +938,19 @@ export async function salvarDcp(sondagemId: string, linhas: DcpForm[]): Promise<
 export async function conferirSondagem(id: string): Promise<{ ok: true } | { ok: false; motivos: string[] }> {
   const supabase = await createServerClient();
   await requireUser();
-  const { data: s } = await supabase.from("sondagem").select("prof_final_m").eq("id", id).maybeSingle();
+  const { data: s } = await supabase.from("sondagem").select(COLUNAS_CONFERENCIA).eq("id", id).maybeSingle();
   if (!s) return { ok: false, motivos: [SEM_PERMISSAO] };
 
   const [camadas, anexos] = await Promise.all([
     supabase.from("sondagem_camada").select("prof_de_m, prof_ate_m").eq("sondagem_id", id),
-    supabase.from("sondagem_anexo").select("id").eq("sondagem_id", id).eq("tipo", "boletim_pdf"),
+    supabase.from("sondagem_anexo").select("tipo").eq("sondagem_id", id),
   ]);
   if (camadas.error || anexos.error) {
     logger.warn({ err: camadas.error ?? anexos.error }, "[sondagem.conferirSondagem]");
     return { ok: false, motivos: ["Não foi possível ler camadas e anexos. Tente novamente."] };
   }
-  const veredito = podeConferir({
-    camadas: ((camadas.data ?? []) as { prof_de_m: number | string; prof_ate_m: number | string }[]).map((c) => ({
-      profDe: Number(c.prof_de_m),
-      profAte: Number(c.prof_ate_m),
-    })),
-    profFinal: Number(s.prof_final_m),
-    temBoletimPdf: (anexos.data ?? []).length > 0,
-  });
-  if (!veredito.ok) return { ok: false, motivos: [...veredito.motivos] };
+  const motivos = motivosDeConferencia(s, camadas.data ?? [], anexos.data ?? []);
+  if (motivos.length > 0) return { ok: false, motivos };
 
   const { data, error } = await supabase.from("sondagem").update({ status: "conferida" }).eq("id", id).select("id").maybeSingle();
   if (error || !data) {
