@@ -40,6 +40,9 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
   { acao: "Receber envio de testemunhos e conferir as peças (o laboratório, só os envios dele)", permitido: papeis(PAPEIS_RECEBER_REMESSA) },
   { acao: "Corrigir a conferência de um testemunho (com motivo; o registro anterior fica no histórico)", permitido: papeis(PAPEIS_RECEBER_REMESSA) },
   { acao: "Dar ciência de testemunho danificado ou que não chegou", permitido: { owner: true, admin: true, gestor: true } },
+  // 0246: a decisão vale para o registro atual do laboratório e já dá a ciência; o laudo só sai quando nada falta.
+  { acao: "Decidir sobre testemunho danificado: ensaiar assim mesmo ou pedir nova extração (com motivo)", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Marcar camada de testemunho para não ensaiar, com motivo, ou desfazer a marca", permitido: { owner: true, admin: true, gestor: true, operador: true } },
   { acao: "Ligar o usuário do laboratório a um laboratório do cadastro", permitido: { owner: true, admin: true } },
   // 0244: a guia sai com número automático; o que foi despachado só muda pelo gestor ou administrador, com motivo.
   { acao: "Despachar envio de testemunhos ao laboratório", permitido: { owner: true, admin: true, gestor: true, operador: true } },
