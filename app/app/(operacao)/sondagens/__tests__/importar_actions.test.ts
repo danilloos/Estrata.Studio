@@ -219,7 +219,7 @@ describe("confirmarImportacaoAction", () => {
     const sp01 = r.resultados.find((x) => x.codigo === "SP-01")!;
     expect(sp01.resultado).toBe("falhou");
     expect(sp01.mensagem).toContain("O furo foi criado, mas");
-    expect(sp01.mensagem).toContain("Reimporte o arquivo para completar.");
+    expect(sp01.mensagem).toContain("Camadas sobrepostas no mesmo furo. Reimporte o arquivo para completar.");
     expect(r.atualizados).toBe(1);
   });
 
