@@ -32,6 +32,17 @@ describe("CorteJanela", () => {
     for (let i = 1; i < blocos.length; i++) expect(blocos[i][0] - blocos[i - 1][1]).toBeGreaterThanOrEqual(15);
   });
 
+  it("quem usa leitor de tela recebe as camadas em texto", () => {
+    desenhar([c("revestimento", "concreto_asfaltico", 0, 0.05, { estados: ["Deformada"] }), c("subleito", null, 0.05, 0.5)]);
+    expect(screen.getByRole("img")).toHaveAccessibleDescription("Revestimento, Concreto asfáltico, 5 cm, Deformada; Subleito, Não informado");
+  });
+
+  it("primeira camada fina não encosta no texto da superfície", () => {
+    const { container } = desenhar([c("revestimento", "concreto_asfaltico", 0, 0.03, { estados: ["Deformada", "Desagregada"] })]);
+    const superficie = Number(screen.getByText(/Superfície do pavimento/).getAttribute("y"));
+    expect(Number(container.querySelector("g[data-rotulo] text")!.getAttribute("y")) - superficie).toBeGreaterThanOrEqual(15);
+  });
+
   it("camada incompleta continua no desenho e diz o que falta", () => {
     desenhar([c(null, null, 0, 0.1), c("base", "outro", 0.1, 0.2, { materialTexto: "Escória", estados: ["Mal compactada (visual, a confirmar)"] })]);
     expect(screen.getByText("Função não informada")).toBeInTheDocument();

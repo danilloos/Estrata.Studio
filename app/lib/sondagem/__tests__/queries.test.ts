@@ -1285,6 +1285,16 @@ describe("lado do furo por coordenada", () => {
     expect(await resolverPosicao("p1", { ...latlng, rodovia: "BR-116/BA", km: 10 })).toMatchObject({ km_origem: "informado", lado_projetado: null });
   });
 
+  it("com km digitado, o lado calculado só é gravado na janela e no testemunho", async () => {
+    h.tabelas.app_user = { data: { tenant_id: "t1" }, error: null };
+    h.tabelas.sondagem = { data: { id: "s1" }, error: null };
+    h.rpc.sondagem_ponto_por_km = () => pt(-41, -12);
+    h.rpc.sondagem_km_por_ponto = eixo("LE");
+    const posicao = { modo: "latlng", lat: "-12", lng: "-41", rodovia: "BR-116/BA", km: "10" };
+    for (const tipo of ["pavimento", "spt"]) await createSondagem("p1", SONDAGEM_FORM_SCHEMA.parse({ codigo: "F-01", tipo, prof_final_m: "1", posicao }));
+    expect(h.inserts.filter((i) => i.tabela === "sondagem").map((i) => (i.linhas as unknown as { lado: string | null }).lado)).toEqual(["LE", null]);
+  });
+
   it("o lado digitado vale sobre o calculado, com aviso quando os dois são opostos", async () => {
     h.tabelas.app_user = { data: { tenant_id: "t1" }, error: null };
     h.tabelas.sondagem = { data: { id: "s1" }, error: null };

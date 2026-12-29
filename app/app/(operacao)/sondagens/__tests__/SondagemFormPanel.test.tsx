@@ -675,6 +675,19 @@ describe("SondagemFormPanel — janela de pavimento", () => {
     expect(screen.getByLabelText(/^Lado/)).toBeInTheDocument();
   });
 
+  it("edição: corrigir a coordenada limpa o lado que veio gravado, e o lado redigitado fica", () => {
+    const sondagem = { ...DETALHE, tipo: "pavimento" as const, lado: "LD" as const, latitude: -12, longitude: -41, spt: [], na: [], dados: { ...DETALHE.dados, tipo: "pavimento", coord_origem: "latlng" } };
+    render(<SondagemFormPanel defaultOpen sondagem={sondagem} unidades={UNIDADES} sondagens={[]} />);
+    expect(screen.getByLabelText(/^Lado/)).toHaveValue("LD");
+    fireEvent.change(screen.getByLabelText(/^Rodovia/), { target: { value: "BR-999/BA" } });
+    expect(screen.getByLabelText(/^Lado/)).toHaveValue("LD");
+    fireEvent.change(screen.getByLabelText(/^Longitude/), { target: { value: "-41,001" } });
+    expect(screen.getByLabelText(/^Lado/)).toHaveValue("");
+    fireEvent.change(screen.getByLabelText(/^Lado/), { target: { value: "LE" } });
+    fireEvent.change(screen.getByLabelText(/^Longitude/), { target: { value: "-41,002" } });
+    expect(screen.getByLabelText(/^Lado/)).toHaveValue("LE");
+  });
+
   it("a aba Anexos diz que a janela também pede foto", () => {
     janela();
     abrirAba(/^Anexos/);

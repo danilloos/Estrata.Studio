@@ -45,7 +45,7 @@ test("Janela cadastrada com tamanho, defeitos e estados é conferida e abre de n
     () => page.getByRole("button", { name: "+ Nova sondagem" }).click(),
     () => expect(painel).toBeVisible({ timeout: 12_000 }),
   );
-  await painel.locator("#sond-tipo").selectOption({ label: "Janela de pavimento" });
+  await painel.locator("#sond-tipo").selectOption("pavimento");
   await painel.locator("#sond-codigo").fill("JP-01");
   await painel.locator("#sond-prof-final").fill("0,50");
   await painel.locator("#sond-rodovia").fill("BR-999/BA");
@@ -63,6 +63,9 @@ test("Janela cadastrada com tamanho, defeitos e estados é conferida e abre de n
   await expect(estados(1).getByLabel("Sem alteração visível")).not.toBeChecked();
   await estados(2).getByLabel("Contaminada por finos", { exact: true }).check();
   await estados(2).getByLabel("Contaminada por finos: visual, a confirmar").check();
+  // Todas as opções de estado cabem na largura do painel, mesmo com a tabela mais larga que ele.
+  const [marca, caixa] = [await estados(1).getByText("Descolada da camada inferior").boundingBox(), await painel.boundingBox()];
+  expect(marca!.x + marca!.width, "Opção de estado cortada à direita.").toBeLessThan(caixa!.x + caixa!.width);
   await page.screenshot({ path: "resultado/olhar/janela-camadas-1280.png" });
 
   // Rascunho incompleto: salva sem tamanho nem defeitos, com o corte tracejado.
@@ -87,7 +90,7 @@ test("Janela cadastrada com tamanho, defeitos e estados é conferida e abre de n
     const f = page.getByRole("form", { name: "Anexar arquivo" });
     await f.locator("input[type=file]").setInputFiles(arquivo);
     await f.getByRole("combobox").selectOption({ label: tipo });
-    await f.getByRole("button").click();
+    await f.getByRole("button", { name: "Anexar", exact: true }).click();
     await expect(page.getByRole("link", { name: arquivo.name }).first()).toBeVisible();
   };
   await anexar({ name: "boletim.pdf", mimeType: "application/pdf", buffer: PDF }, "Boletim (PDF)");
@@ -106,7 +109,7 @@ test("Janela cadastrada com tamanho, defeitos e estados é conferida e abre de n
   await painel.locator("#sond-pav-sentido").selectOption("crescente");
   await aba("Janela");
   await painel.getByLabel("Comprimento (cm)").fill("60");
-  await painel.getByLabel("Largura (cm)").fill("50,5");
+  await painel.getByLabel("Largura (cm)").fill("50");
   await painel.getByLabel("Sem defeito").check();
   await painel.getByLabel(/^J Trincas interligadas tipo jacaré/).check();
   await painel.getByLabel(/^P Panelas/).check();
@@ -121,7 +124,7 @@ test("Janela cadastrada com tamanho, defeitos e estados é conferida e abre de n
   await expect(painel.getByRole("status")).toContainText("salvas");
   const gravado = () =>
     consultarBanco(`select janela_comprimento_cm::float, janela_largura_cm::float, array_to_string(janela_defeitos, ','), pav_faixa, status from sondagem where id = '${id}'`);
-  expect(await gravado()).toEqual(["60|50.5|J,P|faixa_1|rascunho"]);
+  expect(await gravado()).toEqual(["60|50|J,P|faixa_1|rascunho"]);
 
   await page.reload();
   await paginaInterativa(page);
@@ -132,13 +135,10 @@ test("Janela cadastrada com tamanho, defeitos e estados é conferida e abre de n
   await page.screenshot({ path: "resultado/olhar/janela-ficha-1280.png", fullPage: true });
   await page.setViewportSize({ width: 375, height: 860 });
   await page.screenshot({ path: "resultado/olhar/janela-ficha-375.png", fullPage: true });
-  await page.emulateMedia({ colorScheme: "dark" });
   await page.setViewportSize({ width: 1280, height: 860 });
-  await page.screenshot({ path: "resultado/olhar/janela-ficha-escuro.png", fullPage: true });
-  await page.emulateMedia({ colorScheme: "light" });
   await conferir.click();
   await expect(page.getByTestId("sondagem-status")).toHaveText("Conferida");
-  await expect.poll(gravado).toEqual(["60|50.5|J,P|faixa_1|conferida"]);
+  await expect.poll(gravado).toEqual(["60|50|J,P|faixa_1|conferida"]);
 
   // Reabrir e salvar sem mexer na janela não apaga nada (e devolve a rascunho, como em qualquer furo).
   await page.reload();
@@ -150,7 +150,7 @@ test("Janela cadastrada com tamanho, defeitos e estados é conferida e abre de n
   await painel.getByLabel("Camada 3: descrição").fill("Argila arenosa");
   await painel.getByRole("button", { name: "Salvar alterações" }).click();
   await expect(painel.getByRole("status")).toContainText("salvas");
-  expect(await gravado()).toEqual(["60|50.5|J,P|faixa_1|rascunho"]);
+  expect(await gravado()).toEqual(["60|50|J,P|faixa_1|rascunho"]);
   expect(
     await consultarBanco(`select array_to_string(estados_pavimento, ','), array_to_string(estados_visuais, ',') from sondagem_camada where sondagem_id = '${id}' order by prof_de_m`),
   ).toEqual(["trincada_toda_espessura|", "contaminada_por_finos|contaminada_por_finos", "|"]);

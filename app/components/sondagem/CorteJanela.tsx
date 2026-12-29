@@ -33,6 +33,8 @@ const PX_POR_LETRA = 7;
 const cm = (m: number) => Math.round(m * 10000) / 100;
 const cmTexto = (v: number) => `${formatDecimalAte(v, 1)} cm`;
 
+const nomeFuncao = (c: Material) => (c.funcao ? (FUNCAO_PAVIMENTO_ROTULO[c.funcao] ?? c.funcao) : "Função não informada");
+
 function quebrar(texto: string, max: number): string[] {
   const linhas: string[] = [];
   for (const palavra of texto.split(/\s+/)) {
@@ -66,7 +68,7 @@ export function CorteJanela({ codigo, camadas, rascunho = false }: { codigo: str
   const marcas = Array.from({ length: Math.floor(fundo / (passo / 2)) + 1 }, (_, i) => (i * passo) / 2).filter((v) => fundo - v >= FONTE / escala || v % passo !== 0);
 
   // Cada rótulo fica ao lado da camada; em camada fina ele desce, e a linha de chamada mostra de quem é.
-  let livre = 0;
+  let livre = TOPO;
   const rotulos = [...caixa.map((c) => ({ c, centro: (y(c.de) + y(c.ate)) / 2, cota: true })), ...subleito.map((c) => ({ c, centro: y(fundo) + SUBLEITO_PX / 2, cota: false }))].map(
     ({ c, centro, cota }) => {
       const linhas = [
@@ -77,9 +79,12 @@ export function CorteJanela({ codigo, camadas, rascunho = false }: { codigo: str
       const altura = (linhas.length + 1) * LINHA;
       const topo = Math.max(centro - altura / 2, livre);
       livre = topo + altura + 8;
-      return { titulo: c.funcao ? (FUNCAO_PAVIMENTO_ROTULO[c.funcao] ?? c.funcao) : "Função não informada", linhas, topo, centro };
+      return { titulo: nomeFuncao(c), linhas, topo, centro };
     },
   );
+  const descricao = [...caixa, ...subleito]
+    .map((c) => [nomeFuncao(c), nomeMaterial(c), ...(c.funcao === SUBLEITO ? [] : [cmTexto(c.ate - c.de)]), ...(c.estados ?? [])].join(", "))
+    .join("; ");
   const fimCaixa = y(fundo) + (subleito.length > 0 ? SUBLEITO_PX : 0);
   const altura = Math.max(fimCaixa, livre) + 44;
   const meio = ESQ + larg / 2;
@@ -95,6 +100,7 @@ export function CorteJanela({ codigo, camadas, rascunho = false }: { codigo: str
         <svg
           role="img"
           aria-label={`Corte em caixa de ${codigo}. Espessura total: ${cmTexto(total)}.`}
+          aria-describedby={`${idBase}-camadas`}
           width={largura}
           height={altura}
           viewBox={`0 0 ${largura} ${altura}`}
@@ -102,6 +108,7 @@ export function CorteJanela({ codigo, camadas, rascunho = false }: { codigo: str
           className="block font-sans text-forest-ink"
           fill="currentColor"
         >
+          <desc id={`${idBase}-camadas`}>{descricao}</desc>
           <defs>
             {usadas.map((h) => (
               <Hachura key={h} id={`${idBase}-${h}`} material={h} />

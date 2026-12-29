@@ -389,6 +389,18 @@ function posicaoDe(s: SondagemDetalhe): Posicao {
   return { ...vazia, modo: "km", rodovia: s.rodovia ?? "", km: kmTexto, lado: s.lado ?? "", afastamento_m: txt(d.afastamento_m) };
 }
 
+const COORDENADA = ["lat", "lng", "utm_e", "utm_n", "utm_fuso", "datum"] as const;
+
+/**
+ * Mudança na posição. O lado gravado de um furo por coordenada pode ter sido calculado: se a coordenada muda e ninguém trocou o
+ * lado, ele volta a ficar em branco, e o servidor calcula de novo.
+ */
+export function mudarPosicao(atual: Posicao, mudanca: Partial<Posicao>, gravado?: SondagemDetalhe): Posicao {
+  const porCoordenada = gravado?.dados.coord_origem === "utm" || gravado?.dados.coord_origem === "latlng";
+  const recalcula = porCoordenada && atual.lado === gravado.lado && COORDENADA.some((c) => c in mudanca);
+  return { ...atual, ...(recalcula && { lado: "" }), ...mudanca };
+}
+
 export function estadoDeDetalhe(s: SondagemDetalhe): EstadoSondagem {
   const d = s.dados;
   const cotaInformada = (COTA_ORIGENS_INFORMADAS as readonly string[]).includes(s.cota_origem ?? "");

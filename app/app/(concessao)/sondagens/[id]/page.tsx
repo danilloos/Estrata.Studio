@@ -338,7 +338,7 @@ export default async function SondagemDetalhePage(props: { params: Promise<{ id:
         {s.camadas.length + s.spt.length + s.na.length + s.manobras.length + s.dcp.length === 0 && (
           <p className="text-app-body text-lichen">Nenhuma camada, cravação, leitura de NA ou DCP, nem manobra lançada.</p>
         )}
-        <div className="grid gap-6 xl:grid-cols-2">
+        <div className={`grid gap-6 ${comPavimento ? "" : "xl:grid-cols-2"}`}>
           <Tabela
             titulo="Camadas"
             colunas={["De (m)", "Até (m)", ...(comPavimento ? ["Função", "Material", "Estado"] : []), "Unidade", "Descrição", "Origem"]}

@@ -121,7 +121,7 @@ export function AbaCamadas({ tipo, linhas, onLinhas, unidades, erros, podeGerenc
     const marcar = (codigo: string, v: boolean) => atualizar(i, comEstadosValidos({ ...l, estados_pavimento: alternar(l.estados_pavimento, codigo, v, ESTADO_SEM_ALTERACAO) }));
     const opcoes = [...estadosDaCamada(l.funcao_pavimento, l.material_pavimento_cod, l.tipo_camada_outro), { codigo: ESTADO_OUTRO, rotulo: "Outro" }];
     return (
-      <fieldset className="pb-3">
+      <fieldset className="sticky left-0 w-[calc(100cqw-1rem)] pb-3">
         <legend className="text-label-sm font-semibold text-lichen">Camada {i + 1}: estado</legend>
         <div className="flex flex-wrap items-center gap-x-5">
           {opcoes.map(({ codigo, rotulo }) => {
@@ -168,7 +168,7 @@ export function AbaCamadas({ tipo, linhas, onLinhas, unidades, erros, podeGerenc
         </p>
       )}
       {linhas.length > 0 && (
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto [container-type:inline-size]">
           <table className="w-full min-w-[1040px] border-separate border-spacing-x-1 border-spacing-y-1">
             <thead>
               <tr>

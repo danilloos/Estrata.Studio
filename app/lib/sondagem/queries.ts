@@ -438,6 +438,8 @@ async function montarPayload(projetoId: string, form: SondagemForm, pos: Extract
     const est = await cotaEstimada(projetoId, pos.rodovia, pos.km);
     if (est) cota = { cota_boca_m: est.cota_m, cota_origem: est.fonte };
   }
+  // Com km digitado, o lado calculado só interessa ao pavimento: nos outros furos continua em branco.
+  const usaLadoCalculado = pos.km_origem === "projetado" || form.tipo === "pavimento" || form.tipo === "testemunho";
   // Testemunho sem código: não manda a chave, o banco gera (a coluna é obrigatória, null não serve).
   const campos = Object.fromEntries(
     Object.entries(resto)
@@ -448,7 +450,7 @@ async function montarPayload(projetoId: string, form: SondagemForm, pos: Extract
     ...campos,
     rodovia: pos.rodovia,
     km: pos.km,
-    lado: posicao.lado ?? pos.lado_projetado ?? null,
+    lado: posicao.lado ?? (usaLadoCalculado ? pos.lado_projetado : null) ?? null,
     afastamento_m: posicao.modo === "km" ? (posicao.afastamento_m ?? null) : null,
     geom: pos.geom,
     coord_origem: posicao.modo === "km" ? "malha" : posicao.modo,

@@ -31,6 +31,7 @@ import {
   estadoInicial,
   montarFilha,
   montarSondagem,
+  mudarPosicao,
   type Aba,
   type AbaFilha,
   type EstadoSondagem,
@@ -306,7 +307,7 @@ export function SondagemFormPanel({
               local={estado.local}
               onLocal={(campo, v) => set("local", { ...estado.local, [campo]: v })}
               posicao={estado.posicao}
-              onPosicao={(p) => set("posicao", { ...estado.posicao, ...p })}
+              onPosicao={(p) => set("posicao", mudarPosicao(estado.posicao, p, sondagem))}
               cota={estado.cota_boca_m}
               cotaOrigem={estado.cota_origem}
               onCota={(campo, v) => set(campo, v)}
@@ -370,7 +371,7 @@ export function SondagemFormPanel({
           </TabPanel>
         </Tabs>
 
-        <div className="sticky bottom-0 -mx-5 -mb-4 px-5 py-3 bg-paper border-t border-subtle space-y-2">
+        <div className="sticky -bottom-4 -mx-5 -mb-4 px-5 py-3 bg-paper border-t border-subtle space-y-2">
           {sondagem?.status === "conferida" && !res.salva && (
             <p className="text-app-label text-status-warn-text">
               Salvar alterações devolve a sondagem a rascunho: será preciso conferir de novo.
