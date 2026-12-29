@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/sondagem/anexo", () => ({ BUCKET_SONDAGEM_ANEXOS: "x", validarArquivoAnexo: vi.fn() }));
 vi.mock("@/lib/supabase-server", () => ({
   createServerClient: async () => ({
     rpc: h.rpc,
@@ -98,6 +99,10 @@ describe("retirarDoEnvio e cancelarEnvio", () => {
     expect(await retirarDoEnvio("e1", "s1", "m")).toEqual({ ok: false, error: expect.stringMatching(/último testemunho/i) });
     erro("23514", "Este envio já foi cancelado.");
     expect(await cancelarEnvio("e1", "m")).toEqual({ ok: false, error: expect.stringMatching(/já foi cancelado/i) });
+    erro("23514", "O laboratório já começou a receber este envio: só sai a peça que não chegou.");
+    expect(await retirarDoEnvio("e1", "s1", "m")).toEqual({ ok: false, error: expect.stringMatching(/só sai a peça que não chegou/i) });
+    erro("23514", "O laboratório já começou a receber este envio: ele não pode mais ser cancelado.");
+    expect(await cancelarEnvio("e1", "m")).toEqual({ ok: false, error: expect.stringMatching(/não pode mais ser cancelado/i) });
     erro("42501");
     expect(await cancelarEnvio("e1", "m")).toEqual({ ok: false, error: expect.stringMatching(/gestor ou o administrador/i) });
     erro("P0002");
@@ -150,6 +155,23 @@ describe("listarEnvios", () => {
     h.respostas.testemunho_remessa = { data: [REMESSA, { ...REMESSA, id: "e2", codigo: "G-0002", criado_em: "2026-01-21T12:00:00Z" }], error: null };
     const r = await listarEnvios("p1");
     expect(r.ok && r.envios.map((e) => e.codigo)).toEqual(["G-0002", "G-0001"]);
+  });
+
+  it("traz a situação do recebimento, quantos foram conferidos e os avisos sem ciência", async () => {
+    const item = (s: string) => ({ remessa_id: "e1", sondagem_id: s, caixa: "Caixa 1" });
+    const atual = (s: string, situacao: string, visto_em: string | null = null) => ({ remessa_id: "e1", sondagem_id: s, situacao, visto_em });
+    h.respostas.testemunho_remessa = { data: [REMESSA], error: null };
+    h.respostas.testemunho_remessa_item = { data: [item("s1"), item("s2"), item("s3")], error: null };
+    expect(await listarEnvios("p1")).toMatchObject({ envios: [{ situacao: "despachado", conferidos: 0, avisos: 0 }] });
+    h.respostas.vw_testemunho_recebimento_atual = { data: [atual("s1", "integra"), atual("s2", "quebrada", "2026-01-22T12:00:00Z"), atual("s3", "nao_chegou")], error: null };
+    expect(await listarEnvios("p1")).toMatchObject({ envios: [{ situacao: "recebido_com_falta", conferidos: 2, avisos: 1 }] });
+    h.respostas.vw_testemunho_recebimento_atual = { data: null, error: { message: "boom" } };
+    expect((await listarEnvios("p1")).ok).toBe(false);
+  });
+
+  it("sem concessão lê tudo o que a sessão enxerga: é a lista do laboratório", async () => {
+    await listarEnvios(null);
+    expect(h.filtros).toEqual([]);
   });
 
   it("leitura que falha é erro, nunca lista vazia", async () => {
@@ -213,6 +235,10 @@ describe("lerEnvio", () => {
     };
     h.respostas.sondagem = { data: SOND, error: null };
     h.respostas.app_user = { data: [{ id: "u1", nome: "Ana" }], error: null };
+    h.respostas.testemunho_recebimento = {
+      data: [{ id: "x1", numero: 1, sondagem_id: "s1", situacao: "integra", por_qr: false, observacao: null, foto_key: null, motivo_correcao: null, registrado_por: "u1", registrado_em: "2026-01-22T12:00:00Z", visto_por: null, visto_em: null }],
+      error: null,
+    };
     const r = await lerEnvio("e1");
     expect(r).toMatchObject({
       ok: true,
@@ -222,7 +248,7 @@ describe("lerEnvio", () => {
         laboratorio: { nome: "Lab Um", municipio: "Cidade", uf: "BA", endereco: "Rua A" },
         despachadoPor: "Ana",
         cancelamento: null,
-        testemunhos: [{ sondagemId: "s1", codigo: "CPA-0001", letras: ["A", "B"], caixa: "Caixa 1", local: "BR-999/BA, km 410+050" }],
+        testemunhos: [{ sondagemId: "s1", codigo: "CPA-0001", letras: ["A", "B"], caixa: "Caixa 1", local: "BR-999/BA, km 410+050", registros: [{ id: "x1", situacao: "integra", porQr: false, por: "Ana" }] }],
         retiradas: [{ id: "r1", codigo: "CPA-0002", motivo: "quebrou", porCancelamento: false, por: "Usuário removido" }],
       },
     });

@@ -73,7 +73,7 @@ vi.mock("@/lib/app-url", () => ({ urlDaAplicacao: () => "https://app.exemplo.tes
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
-import { salvarMembershipAction, removerMembershipAction, convidarUsuarioAction } from "../usuario/actions";
+import { salvarMembershipAction, removerMembershipAction, convidarUsuarioAction, definirLaboratorioUsuarioAction } from "../usuario/actions";
 
 const linha = (extra: Record<string, unknown> = {}) => ({
   mudou: true,
@@ -160,6 +160,43 @@ describe("removerMembershipAction — ato único no banco", () => {
   it("recusado pelo banco: o erro volta", async () => {
     h.rpc.mockResolvedValue({ data: null, error: { code: "42501", message: "x" } });
     expect((await removerMembershipAction(ALVO_ID, PROJETO)).ok).toBe(false);
+  });
+});
+
+describe("definirLaboratorioUsuarioAction — o laboratório de quem recebe testemunho (0245)", () => {
+  const LAB = "66666666-6666-4666-8666-666666666666";
+  const PROJ = PROJETO;
+
+  it("liga e desliga pela função do banco; nada por fora", async () => {
+    h.rpc.mockResolvedValue({ data: true, error: null });
+    expect(await definirLaboratorioUsuarioAction(ALVO_ID, { projeto_id: PROJ, laboratorio_id: LAB })).toEqual({ ok: true });
+    expect(h.rpc).toHaveBeenCalledWith("definir_laboratorio_usuario", { p_alvo: ALVO_ID, p_projeto: PROJ, p_laboratorio: LAB });
+    expect(await definirLaboratorioUsuarioAction(ALVO_ID, { projeto_id: PROJ, laboratorio_id: null })).toEqual({ ok: true });
+    expect(h.rpc).toHaveBeenLastCalledWith("definir_laboratorio_usuario", { p_alvo: ALVO_ID, p_projeto: PROJ, p_laboratorio: null });
+    expect(h.escritasPorFora).not.toHaveBeenCalled();
+  });
+
+  it("nada mudou (falso) também é ok", async () => {
+    h.rpc.mockResolvedValue({ data: false, error: null });
+    expect(await definirLaboratorioUsuarioAction(ALVO_ID, { projeto_id: PROJ, laboratorio_id: LAB })).toEqual({ ok: true });
+  });
+
+  it("quem não administra e pedido malformado não chegam ao banco", async () => {
+    expect((await definirLaboratorioUsuarioAction(ALVO_ID, { projeto_id: PROJ, laboratorio_id: "x" })).ok).toBe(false);
+    h.ctx = { userId: ADMIN_ID, tenantId: TENANT, isTenantAdmin: false, isPlatformAdmin: false };
+    expect(await definirLaboratorioUsuarioAction(ALVO_ID, { projeto_id: PROJ, laboratorio_id: LAB })).toEqual({ ok: false, error: "Sem permissão para esta operação." });
+    expect(h.rpc).not.toHaveBeenCalled();
+  });
+
+  it("recusas do banco viram frase, sem detalhe técnico", async () => {
+    const recusa = async (code: string) => {
+      h.rpc.mockResolvedValue({ data: null, error: { code, message: "interno" } });
+      return (await definirLaboratorioUsuarioAction(ALVO_ID, { projeto_id: PROJ, laboratorio_id: LAB })).error;
+    };
+    expect(await recusa("42501")).toBe("Sem permissão para esta operação.");
+    expect(await recusa("P0002")).toBe("A pessoa não tem mais o papel Laboratório neste projeto. Atualize a página.");
+    expect(await recusa("23503")).toBe("Escolha um laboratório ativo do cadastro.");
+    expect(await recusa("XX000")).not.toContain("interno");
   });
 });
 

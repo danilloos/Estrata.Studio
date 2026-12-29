@@ -147,9 +147,10 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/producao", label: "Produção", group: "pista", papeis: [...GESTAO, "operador"] },
   // Laboratório. "Controle Tecnológico" (/fichas/nova) sai do menu: vira o
   // botão "Nova ficha" em passo seguinte.
-  // O laboratório abre só esta tela da lista (0227): uma lista com todas as fichas da concessão dele.
+  // O laboratório abre só esta tela (0227), com todas as fichas da concessão dele, e a de recebimento de testemunhos (0245).
   // O concreto moldado (0234) vive em /fichas?categoria=concreto; `/concreto/<id>` (a moldagem) marca este item.
   { href: "/fichas", label: "Fichas de ensaio", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor", PAPEL_LABORATORIO], relatorio: true, fichas: true, tambem: ["/concreto"] },
+  { href: "/recebimento", label: "Recebimento de testemunhos", group: "laboratorio", papeis: [...GESTAO, "operador", PAPEL_LABORATORIO] },
   { href: "/ensaios", label: "Ensaios", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor"] },
   { href: "/estudos", label: "Estudos e dosagem", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor"] },
   { href: "/dimensionamento", label: "Dimensionamento", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor"] },

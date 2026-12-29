@@ -8,6 +8,8 @@ const h = vi.hoisted(() => ({
   verLotes: true,
   podeVerRelatorios: vi.fn<(obra?: string | null) => Promise<boolean>>(),
   podeVerLotes: vi.fn<(obra?: string | null) => Promise<boolean>>(),
+  podeCancelar: vi.fn<(projeto: string) => Promise<boolean>>(),
+  avisosRecebimento: vi.fn<(projeto: string) => Promise<number>>(),
   atalhos: [] as { href: string }[],
   getHomeKpis: vi.fn<(obra: string, ver?: boolean) => Promise<object>>(),
   getObraNc: vi.fn<(obra: string, ver?: boolean) => Promise<object | null>>(),
@@ -26,10 +28,11 @@ vi.mock("@/lib/auth", () => ({
   ehSoLaboratorio: async () => false,
   podeVerRelatorios: (obra?: string | null) => h.podeVerRelatorios(obra),
   podeVerLotes: (obra?: string | null) => h.podeVerLotes(obra),
+  podeCancelarRemessa: (projeto: string) => h.podeCancelar(projeto),
 }));
 vi.mock("@/lib/supabase-server", () => ({
   createServerClient: async () => ({
-    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { nome: "Obra 1" } }) }) }) }),
+    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { nome: "Obra 1", projeto_id: "p1" } }) }) }) }),
   }),
 }));
 vi.mock("@/lib/home/queries", () => ({
@@ -39,6 +42,7 @@ vi.mock("@/lib/home/queries", () => ({
   getHomeTrechos: async () => [],
   getHomeAcessos: async () => h.acessos,
 }));
+vi.mock("@/lib/testemunho/recebimento", () => ({ avisosDeRecebimento: (projeto: string) => h.avisosRecebimento(projeto) }));
 vi.mock("@/lib/mapas/queries", () => ({ getObraNc: (obra: string, ver?: boolean) => h.getObraNc(obra, ver) }));
 vi.mock("@/lib/tarefa/queries", () => ({ countTarefasAtivasUsuario: async () => 0 }));
 vi.mock("@/components/home/HomeMapFirst", () => ({
@@ -64,6 +68,8 @@ beforeEach(() => {
   h.verLotes = true;
   h.podeVerRelatorios.mockReset().mockImplementation(async () => h.verRelatorios);
   h.podeVerLotes.mockReset().mockImplementation(async () => h.verLotes);
+  h.podeCancelar.mockReset().mockResolvedValue(true);
+  h.avisosRecebimento.mockReset().mockResolvedValue(0);
   h.getHomeKpis.mockReset().mockResolvedValue({});
   h.getObraNc.mockReset().mockResolvedValue(null);
   h.getHomeCadeia.mockReset().mockResolvedValue([]);
@@ -79,6 +85,17 @@ describe("/home — acessos (T-281 G)", () => {
     expect(screen.getByRole("button", { name: "Abrir Acesso Norte" })).toBeInTheDocument();
     expect(screen.queryByText(/Este acesso faz parte/)).toBeNull();
     expect(screen.getByTestId("home-map-first")).toBeInTheDocument();
+  });
+
+  it("peça de testemunho danificada ou ausente avisa o gestor, com o caminho; sem aviso ou sem ser gestor, nada", async () => {
+    h.avisosRecebimento.mockResolvedValue(2);
+    const { unmount } = render(await HomePage({}));
+    expect(h.avisosRecebimento).toHaveBeenCalledWith("p1");
+    expect(screen.getByRole("link", { name: /2 testemunhos/ })).toHaveAttribute("href", "/sondagens/testemunho/envios");
+    unmount();
+    h.podeCancelar.mockResolvedValue(false);
+    render(await HomePage({}));
+    expect(screen.queryByRole("link", { name: /testemunho/ })).toBeNull();
   });
 
   it("obra sem acessos: nem bloco nem aviso", async () => {

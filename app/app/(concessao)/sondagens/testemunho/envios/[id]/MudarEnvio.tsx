@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { AnularIcon, DevolverIcon } from "@/components/icons/acao";
+import { AnularIcon, DevolverIcon, ValidarIcon } from "@/components/icons/acao";
 import { ConfirmDialog } from "@/components/ui/Dialog";
 import { MOTIVO_ENVIO_MAX } from "@/lib/domain/testemunho/envio";
+import { darCienciaAction } from "@/app/(operacao)/recebimento/actions";
 import { cancelarEnvioAction, retirarDoEnvioAction } from "@/app/(operacao)/sondagens/testemunho/envios/actions";
 
 const botao = "btn btn-outline btn-sm inline-flex items-center gap-2 whitespace-nowrap min-h-[44px]";
@@ -46,6 +47,31 @@ export function RetirarDoEnvio({ envioId, sondagemId, codigo }: { envioId: strin
         onConfirmar={(motivo) => mudar(retirarDoEnvioAction(envioId, sondagemId, motivo))}
       />
     </>
+  );
+}
+
+/** O gestor registra que viu a peça danificada ou que não chegou; o aviso sai da página inicial. */
+export function DarCiencia({ envioId, recebimentoId, codigo }: { envioId: string; recebimentoId: string; codigo: string }) {
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const mudar = useMudanca();
+  async function dar() {
+    setEnviando(true);
+    setErro(await mudar(darCienciaAction(envioId, recebimentoId)));
+    setEnviando(false);
+  }
+  return (
+    <div className="space-y-1">
+      <button type="button" onClick={dar} disabled={enviando} aria-busy={enviando} className={botao} aria-label={`Dar ciência de ${codigo}`}>
+        <ValidarIcon aria-hidden="true" />
+        Dar ciência
+      </button>
+      {erro && (
+        <p role="alert" className="max-w-xs text-app-label text-status-block-text">
+          {erro}
+        </p>
+      )}
+    </div>
   );
 }
 

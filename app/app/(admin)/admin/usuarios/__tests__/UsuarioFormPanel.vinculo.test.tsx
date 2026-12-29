@@ -9,12 +9,14 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
  */
 const salvarMembershipMock = vi.fn();
 const removerMembershipMock = vi.fn();
+const definirLaboratorioMock = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 vi.mock("@/lib/admin/usuario/actions", () => ({
   gerarLinkSenhaUsuarioAction: vi.fn(),
   definirBloqueioUsuarioAction: vi.fn(),
   removerMembershipAction: (...a: unknown[]) => removerMembershipMock(...a),
   salvarMembershipAction: (...a: unknown[]) => salvarMembershipMock(...a),
+  definirLaboratorioUsuarioAction: (...a: unknown[]) => definirLaboratorioMock(...a),
   salvarUsuarioAction: vi.fn(),
   reenviarConviteAction: vi.fn(),
   revogarConviteAction: vi.fn(),
@@ -50,11 +52,60 @@ function usuario(memberships: UsuarioRow["memberships"]): UsuarioRow {
 beforeEach(() => {
   salvarMembershipMock.mockReset().mockResolvedValue({ ok: true });
   removerMembershipMock.mockReset().mockResolvedValue({ ok: true });
+  definirLaboratorioMock.mockReset().mockResolvedValue({ ok: true });
+});
+
+describe("laboratório de quem tem o papel Laboratório (0245)", () => {
+  const LABS = [
+    { id: "l1", nome: "Laboratório A", ativo: true },
+    { id: "l2", nome: "Laboratório B", ativo: true },
+    { id: "l3", nome: "Laboratório Velho", ativo: false },
+  ];
+  const abrir = (laboratorio_id: string | null, role: "laboratorio" | "operador" = "laboratorio") =>
+    render(<UsuarioFormPanel usuario={usuario([{ projeto_id: UM, projeto_nome: "Projeto Alfa Um", role, laboratorio_id }])} projetos={PROJETOS} laboratorios={LABS} ehVoceMesmo={false} />);
+  const seletor = () => screen.getByLabelText("Laboratório em Projeto Alfa Um") as HTMLSelectElement;
+
+  it("só aparece para o papel Laboratório", () => {
+    abrir(null, "operador");
+    expect(screen.queryByLabelText("Laboratório em Projeto Alfa Um")).toBeNull();
+  });
+
+  it("sem laboratório, avisa que a pessoa não vê envios; a lista só tem os ativos", () => {
+    abrir(null);
+    expect(screen.getByText(/não vê nenhum envio/)).toBeInTheDocument();
+    expect([...seletor().options].map((o) => o.textContent)).toEqual(["Sem laboratório", "Laboratório A", "Laboratório B"]);
+    expect(screen.queryByRole("button", { name: "Salvar laboratório em Projeto Alfa Um" })).toBeNull();
+  });
+
+  it("escolher e salvar age só sobre o projeto da linha; voltar para vazio desliga", async () => {
+    abrir("l1");
+    expect(screen.queryByText(/não vê nenhum envio/)).toBeNull();
+    fireEvent.change(seletor(), { target: { value: "l2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar laboratório em Projeto Alfa Um" }));
+    await waitFor(() => expect(definirLaboratorioMock).toHaveBeenCalledWith("u", { projeto_id: UM, laboratorio_id: "l2" }));
+    fireEvent.change(seletor(), { target: { value: "" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Salvar laboratório em Projeto Alfa Um" }));
+    await waitFor(() => expect(definirLaboratorioMock).toHaveBeenLastCalledWith("u", { projeto_id: UM, laboratorio_id: null }));
+  });
+
+  it("laboratório ligado que foi desativado continua aparecendo, marcado", () => {
+    abrir("l3");
+    expect(seletor().value).toBe("l3");
+    expect(seletor().selectedOptions[0]).toHaveTextContent("Laboratório Velho (inativo)");
+  });
+
+  it("recusa do banco aparece na tela", async () => {
+    definirLaboratorioMock.mockResolvedValue({ ok: false, error: "Escolha um laboratório ativo do cadastro." });
+    abrir(null);
+    fireEvent.change(seletor(), { target: { value: "l1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar laboratório em Projeto Alfa Um" }));
+    expect(await screen.findByText("Escolha um laboratório ativo do cadastro.")).toBeInTheDocument();
+  });
 });
 
 describe("seletor de projeto ao adicionar", () => {
   it("a pessoa já está no PRIMEIRO projeto: clicar 'Adicionar' sem escolher não faz nada (o acidente da r16)", () => {
-    render(<UsuarioFormPanel usuario={usuario([{ projeto_id: UM, projeto_nome: "Projeto Alfa Um", role: "leitor" }])} projetos={PROJETOS} ehVoceMesmo={false} />);
+    render(<UsuarioFormPanel usuario={usuario([{ projeto_id: UM, projeto_nome: "Projeto Alfa Um", role: "leitor", laboratorio_id: null }])} projetos={PROJETOS} ehVoceMesmo={false} />);
     const botao = screen.getByRole("button", { name: "Adicionar" });
     expect(botao).toBeDisabled();
     fireEvent.click(botao);
@@ -62,14 +113,14 @@ describe("seletor de projeto ao adicionar", () => {
   });
 
   it("o seletor começa vazio e só lista os projetos que a pessoa AINDA NÃO tem", () => {
-    render(<UsuarioFormPanel usuario={usuario([{ projeto_id: UM, projeto_nome: "Projeto Alfa Um", role: "leitor" }])} projetos={PROJETOS} ehVoceMesmo={false} />);
+    render(<UsuarioFormPanel usuario={usuario([{ projeto_id: UM, projeto_nome: "Projeto Alfa Um", role: "leitor", laboratorio_id: null }])} projetos={PROJETOS} ehVoceMesmo={false} />);
     const seletor = screen.getByLabelText("Projeto") as HTMLSelectElement;
     expect(seletor.value).toBe("");
     expect([...seletor.options].map((o) => o.textContent)).toEqual(["Escolha um projeto…", "Projeto Alfa Dois", "Projeto Alfa Três"]);
   });
 
   it("depois de escolher, 'Adicionar' age exatamente sobre o projeto mostrado, com o papel escolhido", async () => {
-    render(<UsuarioFormPanel usuario={usuario([{ projeto_id: UM, projeto_nome: "Projeto Alfa Um", role: "leitor" }])} projetos={PROJETOS} ehVoceMesmo={false} />);
+    render(<UsuarioFormPanel usuario={usuario([{ projeto_id: UM, projeto_nome: "Projeto Alfa Um", role: "leitor", laboratorio_id: null }])} projetos={PROJETOS} ehVoceMesmo={false} />);
     fireEvent.change(screen.getByLabelText("Projeto"), { target: { value: TRES } });
     fireEvent.change(screen.getByLabelText("Papel"), { target: { value: "gestor" } });
     fireEvent.click(screen.getByRole("button", { name: "Adicionar" }));
@@ -87,15 +138,15 @@ describe("seletor de projeto ao adicionar", () => {
     const { rerender } = render(<UsuarioFormPanel usuario={usuario([])} projetos={PROJETOS} ehVoceMesmo={false} />);
     fireEvent.change(screen.getByLabelText("Projeto"), { target: { value: DOIS } });
     expect(screen.getByRole("button", { name: "Adicionar" })).toBeEnabled();
-    rerender(<UsuarioFormPanel usuario={usuario([{ projeto_id: DOIS, projeto_nome: "Projeto Alfa Dois", role: "operador" }])} projetos={PROJETOS} ehVoceMesmo={false} />);
+    rerender(<UsuarioFormPanel usuario={usuario([{ projeto_id: DOIS, projeto_nome: "Projeto Alfa Dois", role: "operador", laboratorio_id: null }])} projetos={PROJETOS} ehVoceMesmo={false} />);
     expect(screen.getByRole("button", { name: "Adicionar" })).toBeDisabled();
   });
 });
 
 describe("papel de um vínculo que já existe", () => {
   const vinculos = [
-    { projeto_id: UM, projeto_nome: "Projeto Alfa Um", role: "leitor" as const },
-    { projeto_id: DOIS, projeto_nome: "Projeto Alfa Dois", role: "operador" as const },
+    { projeto_id: UM, projeto_nome: "Projeto Alfa Um", role: "leitor" as const, laboratorio_id: null },
+    { projeto_id: DOIS, projeto_nome: "Projeto Alfa Dois", role: "operador" as const, laboratorio_id: null },
   ];
 
   it("cada linha tem o seu seletor de papel, com o papel atual, e o botão de salvar só aparece quando o papel muda", () => {

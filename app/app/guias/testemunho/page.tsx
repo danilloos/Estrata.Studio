@@ -1,6 +1,6 @@
 /**
  * Guia de envio de testemunhos ao laboratório, em A4 (migration 0244). Fica fora do layout com menu para o papel sair só com a
- * guia. `?envio=<id>`. A RLS esconde o que não é do usuário; quem só é laboratório não abre (a tela dele será a do recebimento). Envio cancelado não imprime.
+ * guia. `?envio=<id>`. A RLS esconde o que não é do usuário; quem só é laboratório não abre (a tela dele é a do recebimento, 0245). Envio cancelado não imprime.
  */
 
 import Link from "next/link";

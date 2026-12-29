@@ -5,6 +5,7 @@ import { ExcluirIcon, SalvarIcon } from "@/components/icons/acao";
 import { useRouter } from "next/navigation";
 import {
   definirBloqueioUsuarioAction,
+  definirLaboratorioUsuarioAction,
   gerarLinkSenhaUsuarioAction,
   reenviarConviteAction,
   removerMembershipAction,
@@ -24,14 +25,23 @@ interface ProjetoOpcao {
   nome: string;
 }
 
+interface LaboratorioOpcao {
+  id: string;
+  nome: string;
+  ativo: boolean;
+}
+
 export function UsuarioFormPanel({
   usuario,
   projetos,
+  laboratorios = [],
   ehVoceMesmo,
   podeAdministrar = false,
 }: {
   usuario: UsuarioRow;
   projetos: ProjetoOpcao[];
+  /** Laboratórios do cadastro, para ligar quem tem o papel Laboratório (0245). */
+  laboratorios?: LaboratorioOpcao[];
   ehVoceMesmo: boolean;
   /** Mesma decisão da action (`podeAdministrar` de lib/auth); sem ela o botão de link de senha não aparece. */
   podeAdministrar?: boolean;
@@ -59,6 +69,9 @@ export function UsuarioFormPanel({
   // Papel em edição de cada vínculo existente (só entra aqui quando a pessoa mexe no seletor da linha).
   const [papelEmEdicao, setPapelEmEdicao] = useState<Record<string, UserRole>>({});
   const [salvandoPapel, setSalvandoPapel] = useState<string | null>(null);
+  // Laboratório em edição de cada vínculo com o papel Laboratório ("" = desligar).
+  const [labEmEdicao, setLabEmEdicao] = useState<Record<string, string>>({});
+  const [salvandoLab, setSalvandoLab] = useState<string | null>(null);
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -151,6 +164,25 @@ export function UsuarioFormPanel({
         }
       } finally {
         setSalvandoPapel(null);
+      }
+    })();
+  }
+
+  function onSalvarLaboratorio(projetoId: string) {
+    setSalvandoLab(projetoId);
+    void (async () => {
+      try {
+        const result = await definirLaboratorioUsuarioAction(usuario.id, { projeto_id: projetoId, laboratorio_id: labEmEdicao[projetoId] || null });
+        setState(result);
+        if (result.ok) {
+          setLabEmEdicao((atual) => {
+            const { [projetoId]: _descartado, ...resto } = atual;
+            return resto;
+          });
+          router.refresh();
+        }
+      } finally {
+        setSalvandoLab(null);
       }
     })();
   }
@@ -356,6 +388,8 @@ export function UsuarioFormPanel({
           )}
           {usuario.memberships.map((m) => {
             const papel = papelEmEdicao[m.projeto_id] ?? m.role;
+            const labAtual = m.laboratorio_id ?? "";
+            const lab = labEmEdicao[m.projeto_id] ?? labAtual;
             return (
               <div
                 key={m.projeto_id}
@@ -404,6 +438,49 @@ export function UsuarioFormPanel({
                   <ExcluirIcon width={16} height={16} />
                   Remover
                 </button>
+                {m.role === "laboratorio" && (
+                  <div className="flex w-full flex-wrap items-end gap-2">
+                    <label className="min-w-0 flex-1 basis-56">
+                      <span className="text-app-label text-lichen">Laboratório</span>
+                      <select
+                        aria-label={`Laboratório em ${m.projeto_nome}`}
+                        value={lab}
+                        onChange={(e) => {
+                          const novo = e.target.value;
+                          setLabEmEdicao((atual) => {
+                            const { [m.projeto_id]: _descartado, ...resto } = atual;
+                            return novo === labAtual ? resto : { ...resto, [m.projeto_id]: novo };
+                          });
+                        }}
+                        className="mt-1 min-h-11 w-full rounded-input border border-data px-2.5 py-1.5 text-app-cell sm:min-h-0"
+                      >
+                        <option value="">Sem laboratório</option>
+                        {laboratorios
+                          .filter((l) => l.ativo || l.id === labAtual)
+                          .map((l) => (
+                            <option key={l.id} value={l.id}>
+                              {l.ativo ? l.nome : `${l.nome} (inativo)`}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                    {labEmEdicao[m.projeto_id] !== undefined && (
+                      <button
+                        type="button"
+                        aria-label={`Salvar laboratório em ${m.projeto_nome}`}
+                        onClick={() => onSalvarLaboratorio(m.projeto_id)}
+                        disabled={salvandoLab === m.projeto_id}
+                        className="btn btn-outline btn-sm inline-flex items-center gap-2 whitespace-nowrap"
+                      >
+                        <SalvarIcon width={20} height={20} />
+                        {salvandoLab === m.projeto_id ? "Salvando" : "Salvar laboratório"}
+                      </button>
+                    )}
+                    {!labAtual && (
+                      <p className="w-full text-app-label text-lichen">Sem laboratório, a pessoa não vê nenhum envio de testemunhos.</p>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}

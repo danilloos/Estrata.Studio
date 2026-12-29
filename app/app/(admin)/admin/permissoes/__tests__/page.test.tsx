@@ -354,7 +354,8 @@ describe("/admin/permissoes — papel Laboratório (0226, SEC-5 regra 6)", () =>
   it("preencher ficha e receber remessa: quem escreve na obra + laboratório (PAPEIS_PREENCHER_FICHA / PAPEIS_RECEBER_REMESSA)", () => {
     render(<AdminPermissoesPage />);
     expect(marcadosDa(/preencher ficha de ensaio/i)).toEqual([...PAPEIS_PREENCHER_FICHA].sort());
-    expect(marcadosDa(/receber remessa de testemunho/i)).toEqual([...PAPEIS_RECEBER_REMESSA].sort());
+    expect(marcadosDa(/receber envio de testemunhos/i)).toEqual([...PAPEIS_RECEBER_REMESSA].sort());
+    expect(marcadosDa(/corrigir a conferência/i)).toEqual([...PAPEIS_RECEBER_REMESSA].sort());
     expect(marcadosDa(/preencher ficha de ensaio/i)).toContain("laboratorio");
   });
 
@@ -364,6 +365,8 @@ describe("/admin/permissoes — papel Laboratório (0226, SEC-5 regra 6)", () =>
     expect(marcadosDa(/reabrir ou mudar status de ficha finalizada/i)).not.toContain("laboratorio");
     expect(marcadosDa(/despachar envio de testemunhos/i)).toEqual(["admin", "gestor", "operador", "owner"]);
     expect(marcadosDa(/retirar testemunho de envio/i)).toEqual(["admin", "gestor", "owner"]);
+    expect(marcadosDa(/dar ciência de testemunho/i)).toEqual(["admin", "gestor", "owner"]);
+    expect(marcadosDa(/ligar o usuário do laboratório/i)).toEqual(["admin", "owner"]);
   });
 
   it("0232: reabrir testemunho extraído é só do administrador do cliente, administrador e gestor da concessão", () => {
@@ -392,7 +395,7 @@ describe("/admin/permissoes — papel Laboratório (0226, SEC-5 regra 6)", () =>
     }
   });
 
-  it("laboratório só tem as linhas de remessa, peça e ficha: nenhuma outra ação aparece marcada para ele", () => {
+  it("laboratório só tem as linhas de recebimento de testemunho e de ficha: nenhuma outra ação aparece marcada para ele", () => {
     render(<AdminPermissoesPage />);
     const cab = cabecalho();
     const col = cab.indexOf("Laboratório");
@@ -401,6 +404,6 @@ describe("/admin/permissoes — papel Laboratório (0226, SEC-5 regra 6)", () =>
       .filter((l) => marca(within(l).getAllByRole("cell")[col + 1]) === "✓")
       .map((l) => within(l).getAllByRole("cell")[0].textContent ?? "");
     expect(comMarca.length).toBeGreaterThan(0);
-    for (const acao of comMarca) expect(acao).toMatch(/ficha|remessa|peça/i);
+    for (const acao of comMarca) expect(acao).toMatch(/ficha|receber envio de testemunhos|conferência de um testemunho/i);
   });
 });

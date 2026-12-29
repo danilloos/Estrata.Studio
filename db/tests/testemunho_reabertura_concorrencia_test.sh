@@ -6,7 +6,8 @@
 #   3. duas reaberturas ao mesmo tempo: uma passa, a outra é recusada ("ainda não foi marcado como extraído"), e o histórico tem um registro;
 #   4. dois despachos ao mesmo tempo (0244): o segundo espera e recebe o número seguinte da guia; o mesmo testemunho só entra em um;
 #   5. despachar e excluir o mesmo testemunho ao mesmo tempo (0244): só o primeiro passa, nos dois sentidos;
-#   6. retirar e cancelar ao mesmo tempo (0244): a retirada espera, é recusada, e cada testemunho tem um registro só no histórico.
+#   6. retirar e cancelar ao mesmo tempo (0244): a retirada espera, é recusada, e cada testemunho tem um registro só no histórico;
+#   7. receber e cancelar ao mesmo tempo (0245): só o primeiro passa, nos dois sentidos.
 # A suíte em transação única (rls_isolation_test.sql) não consegue ter duas sessões; este script grava de verdade num banco DESCARTÁVEL,
 # já migrado (db/tools/migrate.sh), como usuário comum (papel authenticated, gestor da concessão) e apaga o que criou ao fim, EXCETO a
 # linha do cliente fictício (apagar um cliente falha: o gatilho de auditoria do próprio cliente aponta para ele). Fica um cliente vazio;
@@ -205,5 +206,26 @@ wait
 confere "cancelar e retirar: o cancelamento passou" "ok" "$(cat "$DIR/cancela9")"
 confere "cancelar e retirar: a retirada é recusada" "já foi cancelado" "$T9"
 confere "cancelar e retirar: um registro por testemunho e nenhuma peça no envio" "2|0" "$(sql1 "select (select count(*) from public.testemunho_remessa_retirada where remessa_id = '$R9') || '|' || (select count(*) from public.testemunho_remessa_item where remessa_id = '$R9')")"
+
+# 7. Receber e cancelar ao mesmo tempo: quem chega depois espera e é recusado.
+um_envio() { # $1 = testemunho; devolve o id do envio só com ele
+  despachar "$1" 0 >/dev/null
+  sql1 "select remessa_id from public.testemunho_remessa_item where sondagem_id = '$1' limit 1"
+}
+receber() { rodar "select public.testemunho_receber('$1', '$2', 'integra', true, null, null, null)" "${3:-0}" gestor; }
+S11="$(novo)"; extrair "$S11"; R11="$(um_envio "$S11")"
+receber "$R11" "$S11" 3 >"$DIR/recebe11" &
+sleep 1
+C11="$(rodar "select public.testemunho_remessa_cancelar('$R11', 'engano')" 0 gestor)"
+wait
+confere "recebimento primeiro: o recebimento passou" "ok" "$(cat "$DIR/recebe11")"
+confere "recebimento primeiro: o cancelamento é recusado" "já começou a receber" "$C11"
+S12="$(novo)"; extrair "$S12"; R12="$(um_envio "$S12")"
+rodar "select public.testemunho_remessa_cancelar('$R12', 'engano')" 3 gestor >"$DIR/cancela12" &
+sleep 1
+C12="$(receber "$R12" "$S12")"
+wait
+confere "cancelamento primeiro: o cancelamento passou" "ok" "$(cat "$DIR/cancela12")"
+confere "cancelamento primeiro: o recebimento é recusado" "foi cancelado" "$C12"
 
 if [ "$FALHAS" -eq 0 ]; then echo "Reabertura de testemunho em concorrência: tudo certo."; else echo "Reabertura de testemunho em concorrência: $FALHAS falha(s)."; exit 1; fi

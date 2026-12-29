@@ -320,9 +320,25 @@ No banco o envio é a `testemunho_remessa` da `0225`; nas telas o nome é "envio
 - **Retirar e cancelar.** `testemunho_remessa_retirar(envio, testemunho, motivo)` e `testemunho_remessa_cancelar(envio, motivo)`, com motivo de 1 a 500 caracteres. O testemunho volta a ficar disponível e a saída fica em `testemunho_remessa_retirada` (código, camadas, caixa, motivo, quem, quando). O último testemunho não sai por retirada: cancela-se o envio.
 - **Quem pode.** Despachar: quem escreve na concessão. Retirar ou cancelar: `pode_cancelar_remessa(concessão)`, gestor ou administrador (`podeCancelarRemessa` em `app/lib/auth.ts`). Inserir e apagar direto nas tabelas foi revogado; o caminho é só pelas funções.
 - **Exclusão.** Testemunho em envio não se exclui, nem pela conexão do dono do banco (23514): retire a peça ou cancele o envio antes.
-- **Telas.** `/sondagens/testemunho/envios` (lista, montar, detalhe) e `/guias/testemunho?envio=<id>` (guia A4). O recebimento no laboratório ainda não existe.
+- **Telas.** `/sondagens/testemunho/envios` (lista, montar, detalhe) e `/guias/testemunho?envio=<id>` (guia A4). O recebimento está na seção abaixo.
 
 Casos C1524 a C1531 na suíte de acesso (C1304 e C1426 atualizados).
+
+## Recebimento de testemunhos no laboratório (`0245`)
+
+Exige aplicar no banco antes do aplicativo novo. "Peça" é o testemunho inteiro: a etiqueta e o QR são um por testemunho.
+
+- **Laboratório do usuário.** `projeto_membership.laboratorio_id` diz qual laboratório é o da pessoa com o papel Laboratório. Só `definir_laboratorio_usuario(pessoa, concessão, laboratório)` grava, só o administrador do cliente a chama, e cada mudança vira evento na trilha. Sem laboratório, a pessoa não vê envio nenhum. **Quem já usa o papel Laboratório precisa ser ligado depois da atualização** (Administração, Usuários).
+- **O que o laboratório vê.** `laboratorio_remessa_ids()` dá os envios destinados ao laboratório da pessoa. As políticas de `testemunho_remessa` e `testemunho_remessa_item` e as visões da `0226` filtram por ela (antes, qualquer envio da concessão).
+- **Conferir.** `testemunho_receber(envio, testemunho, situação, por QR, observação, foto, motivo)` grava um registro em `testemunho_recebimento`. Situações: íntegra, trincada, quebrada, desagregada e não chegou. A foto é obrigatória nas três danificadas. O registro diz se a peça foi lida pelo QR ou conferida à mão. A peça que não chegou não segura as outras e pode ser recebida depois.
+- **Corrigir.** Outro registro, com motivo; o anterior fica. Vale o de maior número (`vw_testemunho_recebimento_atual`).
+- **Avisar o gestor.** A página inicial da obra e a lista de envios mostram as peças danificadas ou ausentes até o gestor dar ciência (`testemunho_recebimento_ciente`). Não sai e-mail.
+- **Cancelar e retirar.** Envio com peça recebida não se cancela; dele só sai a peça que não chegou. Envio em que nada chegou ainda se cancela.
+- **Quem pode.** Receber e corrigir: o laboratório do envio e quem escreve na concessão (`pode_receber_remessa`). Dar ciência: gestor ou administrador.
+- **Telas.** `/recebimento` (lista) e `/recebimento/<id>` (conferência). O QR da guia leva o laboratório à conferência.
+- **Limite.** O aplicativo envia a foto antes de gravar o registro; o banco confere o caminho do arquivo, não se ele existe.
+
+Casos C1532 a C1537 na suíte de acesso.
 
 ## Papel Laboratório (`0226`)
 

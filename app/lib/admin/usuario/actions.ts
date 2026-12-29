@@ -16,6 +16,7 @@ import {
 import { erroDeCampo } from "@/lib/form/field-errors";
 import {
   convidarUsuarioSchema,
+  laboratorioDoUsuarioSchema,
   membershipSchema,
   usuarioFormSchema,
   ROLE_LABEL,
@@ -430,6 +431,37 @@ export async function removerMembershipAction(
   // 0190: retirar (papel nulo) é UM ATO SÓ no banco, com o evento e o autor. Quem já não tem vínculo = "sem mudança".
   const resultado = await definirVinculo(userId, projetoId, null, "removerMembershipAction");
   if (!resultado.ok) return resultado.estado;
+
+  revalidatePath("/admin/usuarios");
+  return { ok: true };
+}
+
+const RECUSA_LABORATORIO: Record<string, string> = {
+  P0002: "A pessoa não tem mais o papel Laboratório neste projeto. Atualize a página.",
+  "23503": "Escolha um laboratório ativo do cadastro.",
+};
+
+/** Liga (ou, com nulo, desliga) a pessoa a um laboratório: ela passa a ver só os envios de testemunho dele (0245). */
+export async function definirLaboratorioUsuarioAction(userId: string, input: unknown): Promise<AdminActionState> {
+  const ctx = await autorizar();
+  if (!podeAdministrar(ctx)) return NEGADO;
+  if (!(await alvoNoTenant(userId))) return NEGADO;
+
+  const parsed = laboratorioDoUsuarioSchema.safeParse(input);
+  if (!parsed.success) return erroDeCampo<AdminActionState>(parsed.error);
+
+  const supabase = await createServerClient();
+  const { error } = await supabase.rpc("definir_laboratorio_usuario", {
+    p_alvo: userId,
+    p_projeto: parsed.data.projeto_id,
+    p_laboratorio: parsed.data.laboratorio_id,
+  });
+  if (error) {
+    if (classificarErroBanco(error) === "rls") return NEGADO;
+    const recusa = RECUSA_LABORATORIO[error.code ?? ""];
+    if (!recusa) logger.error({ code: error.code }, "[admin.definirLaboratorioUsuarioAction]");
+    return { ok: false, error: recusa ?? "Falha ao salvar. Nada foi alterado; tente novamente e, se persistir, contate o suporte." };
+  }
 
   revalidatePath("/admin/usuarios");
   return { ok: true };

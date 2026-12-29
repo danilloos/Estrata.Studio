@@ -20,7 +20,7 @@ export interface LinhaAgrupada {
   tecnicas: AuditoriaRow[];
 }
 
-const EVENTOS_VINCULO = new Set(["vinculo_projeto_incluido", "vinculo_projeto_papel_alterado", "vinculo_projeto_removido"]);
+const EVENTOS_VINCULO = new Set(["vinculo_projeto_incluido", "vinculo_projeto_papel_alterado", "vinculo_projeto_removido", "laboratorio_do_usuario_alterado"]);
 const EVENTOS_ADMIN = new Set(["administrador_promovido", "administrador_rebaixado"]);
 
 function texto(v: unknown): string | null {
