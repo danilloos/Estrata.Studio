@@ -70,6 +70,15 @@ describe("/admin/permissoes — papéis da usina (T-250, SEC-5 regra 6)", () => 
     expect(m[cab.indexOf("Apontador")]).toBe("—");
   });
 
+  it("nota fiscal (0248): preço e PDF só para quem vê relatórios; o fiscal da usina lê sem preço; apontador e laboratório nada", () => {
+    render(<AdminPermissoesPage />);
+    const cab = colunas().slice(1);
+    const permitidos = (acao: RegExp) => cab.filter((_, i) => marcas(acao)[i] === "✓").sort();
+    const veem = PAPEIS_VER_RELATORIOS.map((p) => ROLE_LABEL[p] as string);
+    expect(permitidos(/com o preço e o PDF/)).toEqual([...veem].sort());
+    expect(permitidos(/número da nota fiscal/)).toEqual([...veem, ROLE_LABEL.fiscal_usina].sort());
+  });
+
   it("apontador registra descarga; fiscal não", () => {
     render(<AdminPermissoesPage />);
     const cab = colunas().slice(1);

@@ -373,6 +373,19 @@ describe("LoteDetalhe", () => {
     expect(screen.getByText("Lote sem NF-e vinculada")).toBeInTheDocument();
   });
 
+  it("quem não abre notas (fiscal da usina) lê o número, sem link", () => {
+    render(<LoteDetalhe lote={buildLote({ nfe_id: "nf-abc", nfe_numero: "NF-2026-042" })} aplicacoes={[]} sugestaoMotor={null} semAcessoNota />);
+    expect(screen.getByText("NF-e NF-2026-042")).toBeInTheDocument();
+    expect(document.querySelector('[data-testid="lote-detalhe-nfe-link"]')).toBeNull();
+    expect(document.querySelector('[data-testid="lote-detalhe-nfe-empty"]')).toBeNull();
+  });
+
+  it("quem não abre notas nunca lê 'sem NF-e' num lote que tem nota", () => {
+    render(<LoteDetalhe lote={buildLote({ nfe_id: "nf-abc", nfe_numero: null })} aplicacoes={[]} sugestaoMotor={null} semAcessoNota />);
+    expect(screen.getByText("NF-e vinculada")).toBeInTheDocument();
+    expect(screen.queryByText("Lote sem NF-e vinculada")).toBeNull();
+  });
+
   // ------------------------------------------------------------------------
   // Trilha de rastreabilidade — downstream (aplicações)
   // ------------------------------------------------------------------------

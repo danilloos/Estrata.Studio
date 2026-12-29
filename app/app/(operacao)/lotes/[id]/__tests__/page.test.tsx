@@ -12,6 +12,7 @@ const h = vi.hoisted(() => ({
   podeFiscalizarUsina: vi.fn<(obra?: string | null) => Promise<boolean>>(),
   getFpDoLote: vi.fn(),
   getLoteById: vi.fn(),
+  numeroDaNotaDaUsina: vi.fn(),
   props: null as Record<string, unknown> | null,
 }));
 
@@ -29,6 +30,7 @@ vi.mock("@/lib/auth", () => ({
 vi.mock("@/lib/lote/detalhe/queries", () => ({
   getLoteById: (...a: unknown[]) => h.getLoteById(...a),
   getFpDoLote: (...a: unknown[]) => h.getFpDoLote(...a),
+  numeroDaNotaDaUsina: (...a: unknown[]) => h.numeroDaNotaDaUsina(...a),
   listAplicacoesByLote: async () => [],
 }));
 vi.mock("@/lib/lote/detalhe/media", () => ({
@@ -72,6 +74,7 @@ describe("/lotes/[id]: média do lote só para quem vê relatórios", () => {
       fp_calculado_em: "2026-12-01T10:00:00Z",
     });
     h.podeVerRelatorios.mockReset();
+    h.numeroDaNotaDaUsina.mockReset().mockResolvedValue("NF-9");
     h.podeFiscalizarUsina.mockReset().mockResolvedValue(true);
     h.situacaoLaboratorioLote.mockReset().mockResolvedValue("aguardando");
     h.calcularMediasLote.mockReset().mockResolvedValue({
@@ -110,6 +113,23 @@ describe("/lotes/[id]: média do lote só para quem vê relatórios", () => {
     expect(h.calcularMediasLote).not.toHaveBeenCalled();
     expect(h.props?.situacaoLaboratorio).toBeUndefined();
     expect(h.props?.mediasLote).toEqual([]);
+  });
+
+  it("fiscal da usina: o número da nota vem da visão sem preço, e a tela não oferece o link", async () => {
+    h.podeVerRelatorios.mockResolvedValue(false);
+    h.getLoteById.mockResolvedValue({ id: "lote-1", ticket: "T-1", teor_ligante_aferido: null, temperatura_mistura: null, nfe_id: "nf-1", nfe_numero: null });
+    await abrir();
+    expect(h.numeroDaNotaDaUsina).toHaveBeenCalledWith("nf-1");
+    expect((h.props?.lote as Record<string, unknown>).nfe_numero).toBe("NF-9");
+    expect(h.props?.semAcessoNota).toBe(true);
+  });
+
+  it("quem vê relatórios: a visão sem preço nem é consultada", async () => {
+    h.podeVerRelatorios.mockResolvedValue(true);
+    h.getLoteById.mockResolvedValue({ id: "lote-1", ticket: "T-1", teor_ligante_aferido: null, temperatura_mistura: null, nfe_id: "nf-1", nfe_numero: "NF-1" });
+    await abrir();
+    expect(h.numeroDaNotaDaUsina).not.toHaveBeenCalled();
+    expect(h.props?.semAcessoNota).toBe(false);
   });
 
   it("quem vê relatórios abre o detalhe sem perguntar se é fiscal (gestor, operador, leitor, administrador)", async () => {

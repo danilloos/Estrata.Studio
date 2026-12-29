@@ -33588,6 +33588,93 @@ exception when others then perform pg_temp.tp_res('C1543_0247_mistura_da_ficha_e
 end $$;
 
 -- ----------------------------------------------------------------------------
+-- 0248: nota fiscal sem preço para o fiscal da usina
+-- Usina 248a atende a100 (concessão A1) e a200 (A2); 248b atende só a200. Notas: 01 obra a100 na 248a; 02 obra a200 na 248a;
+-- 03 obra a200 na 248b; 04 obra a100 sem usina; 0b do cliente B.
+-- ----------------------------------------------------------------------------
+reset role;
+insert into public.usina (id, tenant_id, nome) values
+  ('00000000-0000-0000-0000-00000024800a', '00000000-0000-0000-0000-0000000000a1', 'Usina 248 A'),
+  ('00000000-0000-0000-0000-00000024800b', '00000000-0000-0000-0000-0000000000a1', 'Usina 248 B');
+insert into public.usina_obra (tenant_id, usina_id, obra_id) values
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000024800a', '00000000-0000-0000-0000-00000000a100'),
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000024800a', '00000000-0000-0000-0000-00000000a200'),
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000024800b', '00000000-0000-0000-0000-00000000a200');
+insert into public.nota_fiscal (id, tenant_id, obra_id, usina_id, ligante_id, numero, data_nf, quantidade_t, valor_unitario, observacao) values
+  ('00000000-0000-0000-0000-000000248101', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-00000024800a', '00000000-0000-0000-0000-0000001710aa', 'NF-248-01', '2026-12-01', 30, 4321.09, 'preço combinado'),
+  ('00000000-0000-0000-0000-000000248102', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a200', '00000000-0000-0000-0000-00000024800a', '00000000-0000-0000-0000-0000001710aa', 'NF-248-02', '2026-12-01', 30, 4321.09, null),
+  ('00000000-0000-0000-0000-000000248103', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a200', '00000000-0000-0000-0000-00000024800b', '00000000-0000-0000-0000-0000001710aa', 'NF-248-03', '2026-12-01', 30, 4321.09, null),
+  ('00000000-0000-0000-0000-000000248104', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', null, '00000000-0000-0000-0000-0000001710aa', 'NF-248-04', '2026-12-01', 30, 4321.09, null),
+  ('00000000-0000-0000-0000-00000024810b', '00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-00000000b200', '00000000-0000-0000-0000-00000020b001', '00000000-0000-0000-0000-0000001710aa', 'NF-248-0B', '2026-12-01', 30, 4321.09, null);
+insert into public.anexo (id, tenant_id, obra_id, entidade_tipo, entidade_id, storage_key) values
+  ('00000000-0000-0000-0000-000000248201', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'nota_fiscal', '00000000-0000-0000-0000-000000248101', 't248/nota.pdf'),
+  ('00000000-0000-0000-0000-000000248202', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'lote', gen_random_uuid(), 't248/lote.pdf');
+
+create function pg_temp.nf_notas(p_user text, p_tenant text) returns text language sql as $$
+  select coalesce(pg_temp.rs_val(p_user, p_tenant, 'select string_agg(right(numero, 2), '','' order by numero) from public.nota_fiscal where numero like ''NF-248-%'''), 'nada') $$;
+create function pg_temp.nf_anexos(p_user text, p_tenant text) returns text language sql as $$
+  select coalesce(pg_temp.rs_val(p_user, p_tenant, 'select string_agg(entidade_tipo, '','' order by entidade_tipo) from public.anexo where storage_key like ''t248/%'''), 'nada') $$;
+create function pg_temp.nf_visao(p_user text, p_tenant text) returns text language sql as $$
+  select coalesce(pg_temp.rs_val(p_user, p_tenant, 'select string_agg(right(numero, 2), '','' order by numero) from public.vw_nota_fiscal_usina where numero like ''NF-248-%'''), 'nada') $$;
+
+-- C1544 — o fiscal da usina não lê a nota nem o anexo dela; o anexo de outro assunto da mesma obra ele continua lendo.
+do $$
+declare a constant text := '00000000-0000-0000-0000-0000000000a1'; fiscal constant text := '00000000-0000-0000-0000-0000000a0501'; n text; x text; m text;
+begin
+  n := pg_temp.nf_notas(fiscal, a); x := pg_temp.nf_anexos(fiscal, a);
+  -- alterar também não alcança a linha: nem para descobrir o preço pela contagem
+  m := pg_temp.rs_val(fiscal, a, 'with u as (update public.nota_fiscal set observacao = observacao where valor_unitario > 0 returning 1) select count(*) from u');
+  perform pg_temp.tp_res('C1544_0248_fiscal_nao_le_nota_nem_pdf', n = 'nada' and x = 'lote' and m in ('0', 'E:42501'), format('notas=%s · anexos=%s · alterar=%s', n, x, m));
+exception when others then perform pg_temp.tp_res('C1544_0248_fiscal_nao_le_nota_nem_pdf', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1545 — o fiscal lê a visão: todas as notas das usinas que atendem a concessão dele, e nenhuma coluna de preço, observação ou arquivo.
+do $$
+declare a constant text := '00000000-0000-0000-0000-0000000000a1'; v text; c text;
+begin
+  v := pg_temp.nf_visao('00000000-0000-0000-0000-0000000a0501', a);
+  select string_agg(column_name, ',' order by ordinal_position) into c from information_schema.columns where table_schema = 'public' and table_name = 'vw_nota_fiscal_usina';
+  perform pg_temp.tp_res('C1545_0248_fiscal_ve_nota_da_usina_sem_preco',
+    v = '01,02' and c = 'id,usina_id,ligante_id,fornecedor_id,fornecedor_nome,numero,data_nf,data_chegada,quantidade_t,status', format('visão=%s · colunas=%s', v, c));
+exception when others then perform pg_temp.tp_res('C1545_0248_fiscal_ve_nota_da_usina_sem_preco', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1546 — apontador e laboratório leem zero, na tabela, no anexo e na visão; administrador, gestor, operador e leitor continuam lendo a nota e o PDF,
+-- e a visão não mostra a operador e leitor nota de outra concessão.
+-- O gestor é gestor na A1 e operador na A2: na tabela lê as duas; na visão, só a usina que atende a A1.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; r record; campo text := ''; escritorio text := ''; ok boolean := true; n text; x text; v text;
+begin
+  for r in select * from (values ('apontador', '00000000-0000-0000-0000-0000000a0502'), ('laboratório', '00000000-0000-0000-0000-0000000a0226')) t(papel, u) loop
+    n := pg_temp.nf_notas(r.u, a); x := pg_temp.nf_anexos(r.u, a); v := pg_temp.nf_visao(r.u, a);
+    ok := ok and n = 'nada' and x not like '%nota_fiscal%' and v = 'nada';
+    campo := campo || format('%s=%s/%s/%s ', r.papel, n, x, v);
+  end loop;
+  for r in select * from (values ('administrador', '00000000-0000-0000-0000-0000000a0100', '01,02,03,04', '01,02,03'), ('gestor', '00000000-0000-0000-0000-0000000a0401', '01,02,03,04', '01,02'),
+                                 ('operador', '00000000-0000-0000-0000-0000000a0300', '01,04', 'nada'), ('leitor', '00000000-0000-0000-0000-0000000a0503', '01,04', 'nada')) t(papel, u, notas, visao) loop
+    n := pg_temp.nf_notas(r.u, a); x := pg_temp.nf_anexos(r.u, a); v := pg_temp.nf_visao(r.u, a);
+    ok := ok and n = r.notas and x = 'lote,nota_fiscal' and v = r.visao;
+    escritorio := escritorio || format('%s=%s/%s/%s ', r.papel, n, x, v);
+  end loop;
+  perform pg_temp.tp_res('C1546_0248_campo_le_zero_escritorio_continua', ok, campo || '· ' || escritorio);
+exception when others then perform pg_temp.tp_res('C1546_0248_campo_le_zero_escritorio_continua', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1547 — outro cliente não lê nada do cliente A, e ninguém do A lê a nota do B; sem sessão a visão recusa.
+do $$
+declare b text; bv text; av text; anonimo text;
+begin
+  b := pg_temp.nf_notas('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2');
+  bv := pg_temp.nf_visao('00000000-0000-0000-0000-0000000b0200', '00000000-0000-0000-0000-0000000000b2');
+  av := pg_temp.nf_visao('00000000-0000-0000-0000-0000000a0100', '00000000-0000-0000-0000-0000000000a1');
+  anonimo := has_table_privilege('anon', 'public.vw_nota_fiscal_usina', 'select')::text || has_table_privilege('authenticated', 'public.vw_nota_fiscal_usina', 'insert,update,delete')::text;
+  perform pg_temp.tp_res('C1547_0248_isolamento_entre_clientes', b = '0B' and bv = '0B' and av not like '%0B%' and anonimo = 'falsefalse',
+    format('B lê=%s · B visão=%s · A visão=%s · anônimo/gravar=%s', b, bv, av, anonimo));
+exception when others then perform pg_temp.tp_res('C1547_0248_isolamento_entre_clientes', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------
 \echo 'Resultados do teste de isolamento RLS:'
