@@ -35,4 +35,4 @@ Além disso: a sessão usa cookie `httpOnly` e `Secure`, as rotas de API confere
 
 ## O que a instalação precisa fazer
 
-A segurança de uma instalação depende também de quem a opera: termine HTTPS, limite as tentativas de login no proxy da frente (o serviço de login do servidor próprio não tem limitador), proteja o `.env` e os backups, e não troque nem perca o `CONTA_EMAIL_PEPPER` ([`docs/backup.md`](docs/backup.md)).
+A segurança de uma instalação depende também de quem a opera: termine HTTPS, não exponha o serviço de login fora da rede privada (quem limita as tentativas de senha é o aplicativo, por conta e por endereço IP; o serviço de login sozinho não limita), proteja o `.env` e os backups, e não troque nem perca o `CONTA_EMAIL_PEPPER` ([`docs/backup.md`](docs/backup.md)).

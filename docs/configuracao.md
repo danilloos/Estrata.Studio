@@ -100,7 +100,7 @@ Observações:
 
 - Se todos os fornecedores ficam no Brasil, os textos dizem que não há transferência internacional. Se algum fica fora, os textos pedem as cláusulas-padrão da ANPD.
 - Os textos são modelos. As medidas de segurança (Anexo I) e as frases sobre fornecedores nas finalidades da política descrevem uma instalação de referência. Faça a revisão jurídica do operador antes de publicar.
-- Trocar a entidade operadora, ou os fornecedores de forma relevante, exige subir `TERMOS_VERSAO` (em `app/lib/lgpd/termos.ts`) para todos aceitarem de novo. Mudar só o contato não exige.
+- Trocar a entidade operadora, ou os fornecedores de forma relevante, exige subir `TERMOS_VERSAO` (em `app/lib/lgpd/termos.ts`), para a mudança ficar registrada nas páginas e nos próximos aceites. Isso não pede novo aceite a ninguém: o novo aceite só nasce de uma nova versão da política cadastrada pelo cliente. Mudar só o contato não exige.
 - No `.env` do servidor próprio, `INSTALACAO_SUBOPERADORES` vai entre aspas simples, porque o JSON tem aspas duplas.
 
 ## 6. Conta cancelada
