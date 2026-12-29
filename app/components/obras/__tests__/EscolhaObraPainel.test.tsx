@@ -224,9 +224,9 @@ describe("EscolhaObraPainel", () => {
     expect(screen.queryByRole("link", { name: "Dashboard geral" })).toBeNull();
   });
 
-  it("T-210: rodapé com a marca Stratto.studio e logos do cliente no topo", () => {
+  it("T-210: rodapé com a marca PaviTrack.Studio e logos do cliente no topo", () => {
     setup({ marca: { tenantNome: "Concessionária Exemplo", tenantLogoUrl: null, concessoes: [] } });
-    expect(within(screen.getByRole("contentinfo")).getByRole("img", { name: "Stratto.studio" })).toBeInTheDocument();
+    expect(within(screen.getByRole("contentinfo")).getByRole("img", { name: "PaviTrack.Studio" })).toBeInTheDocument();
     expect(screen.getByRole("banner")).toHaveTextContent("Concessionária Exemplo");
   });
 

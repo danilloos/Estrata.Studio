@@ -2,6 +2,8 @@ import { BrandWordmark, ManufacturerEndorsement } from "@/components/brand/Brand
 import { getBuildNumber } from "@/lib/build-info";
 import { NOME_PRODUTO } from "@/lib/brand";
 import { LinksLegais } from "@/components/legal/LinksLegais";
+import { LogomarcaAnimada } from "@/components/brand/MarcaEmMovimento";
+import { CenaDoTestemunho } from "./CenaDoTestemunho";
 import { CorteDoPavimento } from "./CorteDoPavimento";
 
 /**
@@ -9,14 +11,17 @@ import { CorteDoPavimento } from "./CorteDoPavimento";
  * (login, recuperar senha, nova senha, convite, restaurar conta) e do aceite.
  *
  * Formulário de um lado, sobre branco; do outro, o corte do pavimento. Abaixo de 1024px só o formulário.
- * Marca no alto, endosso do fabricante (vdc.studio) no rodapé.
+ * Marca no alto, endosso do fabricante (vdc.studio) no rodapé. Só a tela de entrada tem movimento (`entrada`): a logomarca
+ * é pintada e a cena do testemunho passa uma vez por visita.
  */
 export function AuthCardShell({
   dataScene,
+  entrada = false,
   children,
 }: {
   /** `data-*` do `<main>` — cada tela marca a própria identidade pra teste. */
   dataScene: string;
+  entrada?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -25,7 +30,7 @@ export function AuthCardShell({
       className="grid min-h-[100dvh] w-full bg-paper lg:grid-cols-[minmax(440px,2fr)_3fr]"
     >
       <div className="mx-auto flex w-full max-w-[428px] flex-col px-6 py-8">
-        <BrandWordmark size={26} className="self-start" />
+        {entrada ? <LogomarcaAnimada size={26} className="self-start" /> : <BrandWordmark size={26} className="self-start" />}
 
         <div className="my-auto py-10">{children}</div>
 
@@ -42,7 +47,7 @@ export function AuthCardShell({
         </p>
       </div>
       <div className="hidden lg:block">
-        <CorteDoPavimento />
+        {entrada ? <CenaDoTestemunho /> : <CorteDoPavimento />}
       </div>
     </main>
   );

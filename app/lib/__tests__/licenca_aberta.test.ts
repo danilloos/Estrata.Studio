@@ -23,7 +23,7 @@ describe("licença de código aberto", () => {
     const arq = join(RAIZ, "NOTICE");
     expect(existsSync(arq)).toBe(true);
     const t = ler(arq);
-    expect(t).toContain("Stratto.studio");
+    expect(t).toContain("PaviTrack.Studio");
     expect(t).toContain("VDC Engenharia e Planejamento Ltda");
   });
 

@@ -390,7 +390,7 @@ export function Sidebar({
 
       {/* A assinatura fica sempre à vista e pulsa durante qualquer navegação em curso. */}
       <div data-sidebar-pe className="relative flex flex-none flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-white/10 px-[18px] py-3 text-menu-apoio">
-        <BrandLockup size={13} variant="reverse" animated={loading} />
+        <BrandLockup size={16} variant="reverse" animated={loading} />
         <p data-build-number className="font-mono text-[12px] whitespace-nowrap">
           Build {getBuildNumber()}
         </p>

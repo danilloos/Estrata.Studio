@@ -1,4 +1,4 @@
-# DESIGN.md — Guia visual do Stratto.studio
+# DESIGN.md — Guia visual do PaviTrack.Studio
 
 > Fonte dos valores: `app/app/globals.css` (variáveis e bloco `@theme`). Escopo: só tema claro, celular nas telas de campo, movimento sóbrio. Este arquivo é o resumo operacional para conferência de telas.
 
@@ -46,13 +46,15 @@ Gráficos: Teal `#003d3d`, Olive `#515c0b`, Plum `#7a2251`, Âmbar `#a36a14`, Ir
 
 ## Marca
 
-- **Logomarca:** o nome `Stratto.studio` em letras próprias, só com o primeiro S maiúsculo e sempre inteiro. O S tem três camadas; a do meio, o traço dos dois "t" e o ponto levam o destaque. As letras próprias existem só na logomarca e no material de divulgação: tela, laudo e etiqueta seguem em Overpass. Endosso `by vdc.studio` embaixo.
+- **Logomarca:** o nome `PaviTrack.Studio` em letras próprias, com P, T e S maiúsculos e sempre inteiro, com o símbolo à esquerda. O símbolo é o P feito de duas faixas de pista; a faixa de dentro e o ponto levam o destaque. São dois desenhos da mesma letra: com 200 px de largura ou mais, o que tem os cortes de acesso e o zebrado no T; abaixo disso, o sem cortes. `BrandWordmark` escolhe pela largura. As letras próprias existem só na logomarca e no material de divulgação: tela, laudo e etiqueta seguem em Overpass. Endosso `by vdc.studio` embaixo.
 - **Fonte do desenho:** `app/lib/marca_desenho.ts` (contornos); nome em `app/lib/brand.ts`; componentes em `app/components/brand/`.
 - **Destaque por fundo:** claro, azul da placa `#0b4f86`; escuro (barra esquerda), `#5aa9e0`; uma cor só (`mono`) para impressão. As letras seguem a cor do texto em volta. O azul da marca não muda com a cor do cliente.
-- **Símbolo:** o S sozinho no quadrado azul, com a camada do meio em `#8fc3ea`. Só em ícone do aplicativo, página de aviso e etiqueta (nesta em uma cor, `MarcaS`). Nunca ao lado da logomarca, que já começa com ele.
+- **Símbolo:** o P sozinho no quadrado azul, branco, com a faixa de dentro em `#5aa9e0`. Só em ícone do aplicativo e página de aviso. Nunca ao lado da logomarca, que já começa com ele.
 - **Fundo transparente, sempre.** Toda aplicação da marca em imagem, a do sistema e a do cliente, é PNG de fundo transparente (ou SVG sem fundo), direto sobre a superfície. Nunca com caixa de cor atrás. Exceção técnica: `apple-touch-icon` e o ícone `maskable`, em que o quadrado azul é o próprio desenho e o celular pinta de preto o que for transparente. Um teste confere os arquivos.
 - **Grafismos:** desenhos da marca em tom sobre tom, neutros, em dois lugares do sistema: testemunhos no pé da barra lateral (branco a 4%) e trechos no pé do e-mail (asfalto a 9%, PNG transparente). Um por peça, sempre atrás do texto, com o texto acima de 4,5:1 no pior encontro. Nunca em laudo, etiqueta, tabela ou atrás de dado. Contornos em `marca_desenho.ts`.
-- **Carregamento:** o destaque da logomarca pulsa no pé da barra durante a navegação; `prefers-reduced-motion` desliga.
+- **Movimento da marca:** só na entrada e em espera. Na entrada, a logomarca é pintada em 0,6 s (`LogomarcaAnimada`); a partir de 1024 px, a cena do testemunho passa uma vez por visita, com botão de pausa, e para quando a pessoa digita (`CenaDoTestemunho`). Com menos movimento no aparelho, tudo aparece pronto.
+- **Carregamento:** nada aparece antes de 0,4 s. Abertura do sistema, troca de cliente e de obra: as faixas do símbolo correm (`EsperaMarca`). Troca de tela: zebrado de 6 px no alto e os blocos cinza da página; o destaque da logomarca pulsa no pé da barra. Andamento conhecido: azul cheio e zebrado de 64 px na frente. Com menos movimento, clareia e escurece.
+- **Zebrado:** o risco do T repetido, em máscara (`.zebrado`, a cor vem de fora). Nas telas, só em espera. Em documento: manual, apresentação, proposta e divisão de seção de relatório gerencial. Nunca em laudo, ficha de ensaio, etiqueta, tabela ou formulário.
 - Ícones PNG (favicon, apple-touch, 192, 512, maskable 512), a logomarca, o grafismo e as amostras de situação do e-mail saem de `app/scripts/gen-brand-icons.mjs`. O arquivo do e-mail mantém o nome antigo (`pavicycle-studio-lockup.png`), que e-mails já enviados referenciam.
 
 ## Letra
@@ -144,9 +146,9 @@ Ordem de baixo para cima: cabeçalhos fixos (z 10–50), cadastro flutuante `For
 - Tema: só claro. 
 - Movimento: sóbrio.
 - Conforme é verde, com a palavra junto. A cor de ação fica só para o que se aciona.
-- Marca Stratto.studio em toda tela, discreta: no computador, no pé da barra esquerda; no celular e nas telas sem barra, no fim da página (`RodapeEstrata`). Não sai na impressão.
+- Marca PaviTrack.Studio em toda tela, discreta: no computador, no pé da barra esquerda; no celular e nas telas sem barra, no fim da página (`RodapeEstrata`). Não sai na impressão.
 - Laudo em PDF: a cor do cliente entra no nome dele, nos títulos, no código da ficha e nas réguas do cabeçalho e das seções, com o contraste ajustado por `paletaDoAcento`. Dado, linha de tabela, reprovado e a marca NÃO VALIDADO não mudam de cor.
-- Etiqueta de corpo de prova (60 × 40 mm, uma cor): tarja no alto com o código, o tipo e a marca do sistema pequena (símbolo S, `MarcaS`; só na etiqueta por enquanto). Tarja cheia = peça tirada da pista; contornada = concreto moldado. O QR nunca encolhe e guarda 4 módulos de branco em volta.
+- Etiqueta de corpo de prova (60 × 40 mm, uma cor): tarja no alto com o código, o tipo e a logomarca do sistema em uma cor, sem cortes. Tarja cheia = peça tirada da pista; contornada = concreto moldado. O QR nunca encolhe e guarda 4 módulos de branco em volta.
 - E-mail: a logo do cliente de quem recebe abre a mensagem, sobre branco, e a cor dele (ajustada por `paletaDoAcento`) pinta só o botão; sem cor no cadastro, o botão é azul da placa. Título antes da situação, situação com a amostra das telas (PNG em `public/brand/situacao/`), dados em duas colunas, citação em bloco de concreto, cantos de 4px. A logomarca do sistema leva um contorno branco fino, que some no branco e a mantém legível em tema escuro forçado. Cliente sem logo em PNG sai com o nome escrito; endereço sem cliente sai com a logomarca do sistema. O nome do sistema fica no rodapé.
 
 ## Não fazer

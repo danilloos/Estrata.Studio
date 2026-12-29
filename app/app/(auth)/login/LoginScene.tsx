@@ -48,7 +48,7 @@ export function LoginScene({
   }
 
   return (
-    <AuthCardShell dataScene="login">
+    <AuthCardShell dataScene="login" entrada>
       <LoginForm nextPath={nextPath} onLoggedIn={handleLoggedIn} />
 
       {/* Sessão expirada: aviso de rodapé, não alerta de topo — é

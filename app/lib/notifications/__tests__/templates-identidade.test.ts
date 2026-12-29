@@ -391,7 +391,7 @@ describe.each(CASOS)("e-mail $nome", (caso) => {
     // Uma logomarca e, quando há situação, a amostra dela; nenhuma outra imagem.
     expect((html.match(/<img\b[^>]*>/g) ?? []).filter((i) => !/\/brand\/(situacao\/|grafismo-email)/.test(i))).toHaveLength(1);
     expect(html).toContain(`alt="${NOME_PRODUTO}"`);
-    expect(html).toContain("Stratto.studio by vdc.studio");
+    expect(html).toContain("PaviTrack.Studio by vdc.studio");
     expect(html).toContain('lang="pt-BR"');
     expect(html).toMatch(/display:none[^>]*mso-hide:all/);
   });
@@ -408,7 +408,7 @@ describe.each(CASOS)("e-mail $nome", (caso) => {
     expect(typeof text).toBe("string");
     expect(text).not.toMatch(/<[a-z!/][^>]*>/i);
     expect(text).toContain(NOME_PRODUTO);
-    expect(text).toContain("Stratto.studio by vdc.studio");
+    expect(text).toContain("PaviTrack.Studio by vdc.studio");
     expect(html).not.toContain("&amp;amp;");
   });
 

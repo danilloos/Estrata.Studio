@@ -1,9 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { NOME_PRODUTO } from "@/lib/brand";
-import { LOGO_DESTAQUE, LOGO_LETRAS, MARCA_AZUL, MARCA_AZUL_CLARO } from "@/lib/marca_desenho";
+import { LOGO_GRANDE, LOGO_PEQUENA, MARCA_AZUL, MARCA_AZUL_CLARO } from "@/lib/marca_desenho";
 import { BrandLockup, BrandWordmark } from "../BrandMark";
-import { MarcaS } from "../MarcaS";
 
 const cores = (c: HTMLElement) => Array.from(c.querySelectorAll("path")).map((p) => p.getAttribute("fill"));
 
@@ -11,7 +10,13 @@ describe("logomarca", () => {
   it("desenha as letras e o destaque, com o nome da fonte única para o leitor de tela", () => {
     const { container } = render(<BrandWordmark />);
     expect(screen.getByRole("img", { name: NOME_PRODUTO })).toBeInTheDocument();
-    expect(Array.from(container.querySelectorAll("path")).map((p) => p.getAttribute("d"))).toEqual([LOGO_LETRAS, LOGO_DESTAQUE]);
+    expect(Array.from(container.querySelectorAll("path")).map((p) => p.getAttribute("d"))).toEqual([LOGO_PEQUENA.letras, LOGO_PEQUENA.destaque]);
+  });
+
+  it("abaixo de 200 px de largura sai sem cortes; dali para cima, com cortes", () => {
+    const desenho = (size: number) => render(<BrandWordmark size={size} />).container.querySelector("path")!.getAttribute("d");
+    expect(desenho(21)).toBe(LOGO_PEQUENA.letras);
+    expect(desenho(22)).toBe(LOGO_GRANDE.letras);
   });
 
   it.each([
@@ -28,14 +33,6 @@ describe("logomarca", () => {
     const { container } = render(<BrandLockup animated />);
     expect(container.querySelectorAll(".brand-loader-ring")).toHaveLength(1);
     expect(container.querySelectorAll("path")[0].getAttribute("class")).toBeNull();
-  });
-});
-
-describe("símbolo em uma cor", () => {
-  it("é um contorno só, com o S vazado", () => {
-    const { container } = render(<MarcaS />);
-    expect(cores(container)).toEqual(["currentColor"]);
-    expect(container.querySelector("path")!.getAttribute("fill-rule")).toBe("evenodd");
   });
 });
 

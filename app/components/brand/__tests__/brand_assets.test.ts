@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
 import { describe, it, expect } from "vitest";
-import { SIMBOLO_MEIO, SIMBOLO_PONTAS } from "@/lib/marca_desenho";
+import { SIMBOLO_DENTRO, SIMBOLO_FORA } from "@/lib/marca_desenho";
 import manifest from "@/app/manifest";
 import { CHART_COLORS } from "@/lib/theme/chart-colors";
 
@@ -78,10 +78,10 @@ describe("ícones e lockup gerados", () => {
 
   it("o manifest gerado tem o mesmo conteúdo do JSON estático anterior (marca padrão)", () => {
     expect(manifest()).toEqual({
-      name: "Stratto.studio — Rastreabilidade de Pavimentação",
-      short_name: "Stratto.studio",
+      name: "PaviTrack.Studio — Rastreabilidade de Pavimentação",
+      short_name: "PaviTrack.Studio",
       description:
-        "Rastreabilidade e controle tecnológico de pavimento asfáltico. Ensaios de campo e laboratório, lotes de CBUQ e qualidade, com operação offline em campo. Stratto.studio by vdc.studio.",
+        "Rastreabilidade e controle tecnológico de pavimento asfáltico. Ensaios de campo e laboratório, lotes de CBUQ e qualidade, com operação offline em campo. PaviTrack.Studio by vdc.studio.",
       id: "/",
       start_url: "/home",
       scope: "/",
@@ -106,7 +106,7 @@ describe("um desenho só", () => {
 
   it("a página sem conexão repete o mesmo símbolo", () => {
     const html = readFileSync(join(APP, "public/offline.html"), "utf8");
-    expect(html).toContain(SIMBOLO_PONTAS);
-    expect(html).toContain(SIMBOLO_MEIO);
+    expect(html).toContain(SIMBOLO_FORA);
+    expect(html).toContain(SIMBOLO_DENTRO);
   });
 });

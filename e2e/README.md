@@ -1,6 +1,6 @@
 # Roteiro automático de tela
 
-Testa o Stratto.studio pela tela, num navegador de verdade (Playwright + Chromium), contra uma pilha de servidor próprio recém-criada. Roda sozinho no GitHub (job "Roteiro de tela" em `.github/workflows/verificacao.yml`) e também no seu computador. Só usa dados fictícios. Não depende de `app/`: tem `package.json` e lockfile próprios.
+Testa o PaviTrack.Studio pela tela, num navegador de verdade (Playwright + Chromium), contra uma pilha de servidor próprio recém-criada. Roda sozinho no GitHub (job "Roteiro de tela" em `.github/workflows/verificacao.yml`) e também no seu computador. Só usa dados fictícios. Não depende de `app/`: tem `package.json` e lockfile próprios.
 
 ## Rodar no servidor local (Linux com Docker)
 

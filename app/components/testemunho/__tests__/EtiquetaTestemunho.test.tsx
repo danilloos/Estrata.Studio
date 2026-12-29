@@ -62,8 +62,7 @@ describe("EtiquetaTestemunho", () => {
     expect(tarja).toHaveClass("etq-tarja-cheia");
     expect(CSS_ETIQUETA).toMatch(/\.etq-tarja-cheia\s*\{[^}]*print-color-adjust:\s*exact/);
     const marca = within(tarja).getByTestId("etiqueta-marca");
-    expect(marca).toHaveTextContent(NOME_PRODUTO);
-    expect(marca.querySelector('[data-brand-icon="s"]')).not.toBeNull();
+    expect(within(marca).getByRole("img", { name: NOME_PRODUTO })).toHaveAttribute("data-brand-wordmark", "mono");
   });
 
   it("pior caso: 4 rodovias para marcar e código CPA-12345-A saem inteiros na etiqueta", () => {

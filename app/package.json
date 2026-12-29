@@ -6,7 +6,7 @@
   "author": "VDC Engenharia e Planejamento Ltda",
   "repository": {
     "type": "git",
-    "url": "https://github.com/danilloos/Stratto.studio"
+    "url": "https://github.com/danilloos/PaviTrack.Studio"
   },
   "engines": {
     "node": ">=24"

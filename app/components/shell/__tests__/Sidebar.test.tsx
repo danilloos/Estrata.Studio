@@ -81,10 +81,10 @@ describe("Sidebar", () => {
 
     // T-84 (rebranding): o PNG verde saiu; o lockup agora é SVG inline, na
     // variante `reverse` (mono claro) porque o drawer é Forest Ink.
-    it("lockup Stratto.studio reverso no pé da barra", () => {
+    it("lockup PaviTrack.Studio reverso no pé da barra", () => {
       mockPathname.mockReturnValue("/home");
       const { container } = render(<Sidebar context={CTX} />);
-      expect(container.querySelector('[data-brand-wordmark="reverse"]')).toHaveAttribute("aria-label", "Stratto.studio");
+      expect(container.querySelector('[data-brand-wordmark="reverse"]')).toHaveAttribute("aria-label", "PaviTrack.Studio");
     });
 
     it("expõe data-sidebar no root", () => {

@@ -54,7 +54,7 @@ A configuração da instalação (quem opera os dados, endereço, remetente, mon
 
 ## Nome do produto e nomes internos
 
-- O nome que o cliente lê é "Stratto.studio", sempre inteiro e só com o primeiro S maiúsculo. Ele vem das constantes de `app/lib/brand.ts` (`NOME_PRODUTO`, `ENDOSSO_FABRICANTE`). Tela, e-mail, PDF e Excel leem dali. Marca e logotipo: `DESIGN.md`.
+- O nome que o cliente lê é "PaviTrack.Studio", sempre inteiro, com P, T e S maiúsculos. Ele vem das constantes de `app/lib/brand.ts` (`NOME_PRODUTO`, `ENDOSSO_FABRICANTE`). Tela, e-mail, PDF e Excel leem dali. Marca e logotipo: `DESIGN.md`.
 - O teste `app/lib/__tests__/nome_produto_guard.test.ts` falha se um texto fora de comentário ainda traz o nome anterior, salvo os identificadores internos da lista dele.
 - **Nomes internos mantidos de propósito** (trocar um deles desconecta usuários, perde fila offline ou quebra instalações existentes):
   - cookies `pc_session`, `pc_jwt` e `pavicycle_*`; chaves, eventos e bancos de armazenamento do navegador `pavicycle:*`, `pavicycle.*` e `pavicycle-*` (IndexedDB, caches do service worker);

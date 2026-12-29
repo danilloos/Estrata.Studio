@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { entrarAction } from "@/lib/neon/auth-actions";
+import { EsperaMarca } from "@/components/brand/MarcaEmMovimento";
 import { EntrarIcon } from "@/components/icons/acao";
 
 interface LoginFormProps {
@@ -83,7 +84,8 @@ export function LoginForm({ nextPath, onLoggedIn }: LoginFormProps) {
   }
 
   return (
-    <div data-login-form>
+    <div data-login-form className="relative">
+      {pending && <EsperaMarca texto="Abrindo o sistema" className="absolute inset-0 bg-paper" />}
       <h1 className="text-app-h1 text-forest-ink mb-1">Entrar</h1>
       <p className="text-[14px] text-lichen mb-6">
         Acesse com seu e-mail corporativo.
