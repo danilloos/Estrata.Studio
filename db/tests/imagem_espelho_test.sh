@@ -104,9 +104,13 @@ if grep -qE '^    services:' "$V"; then falha "verificacao.yml ainda declara ser
 [ "$(grep -c 'imagem-espelho.sh' "$V")" -ge 2 ] && ok "verificacao.yml usa o script nos dois jobs" || falha "verificacao.yml precisa usar imagem-espelho.sh no acesso e no roteiro"
 grep -qE 'docker (login|logout)' "$V" && falha "verificacao.yml faz login" || ok "verificacao.yml sem login"
 [ "$(awk '/^jobs:/{f=1;next} f' "$V" | grep -cE '^  [a-z_-]+:[[:space:]]*$')" = "7" ] && ok "continua com 7 jobs" || falha "número de jobs mudou"
-for n in 'Tipos e testes' 'Build' 'Suíte de acesso entre clientes' 'Serviço de login' 'Auditoria de dependências' 'Roteiro de tela'; do
+for n in 'Tipos e testes' 'Build' 'Suíte de acesso entre clientes' 'Serviço de login' 'Auditoria de dependências'; do
   grep -qE "^    name: $n\$" "$V" && ok "job '$n' mantido" || falha "job '$n' sumiu"
 done
+# O roteiro de tela roda em duas partes: nome, lista de partes e divisão têm de concordar, senão metade dos casos some calada.
+grep -qxF '    name: Roteiro de tela (${{ matrix.parte }} de 2)' "$V" && ok "job 'Roteiro de tela' mantido, em 2 partes" || falha "job 'Roteiro de tela' sumiu"
+grep -qxF '        parte: [1, 2]' "$V" && ok "roteiro: partes 1 e 2" || falha "roteiro: lista de partes mudou"
+grep -qF -- '--shard=${{ matrix.parte }}/2 ' "$V" && ok "roteiro: divisão em 2" || falha "roteiro: divisão não casa com as partes"
 
 echo
 if [ "$FALHAS" -eq 0 ]; then echo "imagem_espelho_test: tudo certo."; else echo "imagem_espelho_test: $FALHAS falha(s)."; fi
