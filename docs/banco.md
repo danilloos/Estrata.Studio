@@ -375,6 +375,36 @@ Exige aplicar no banco. Nenhuma linha é alterada; a migration só restringe lei
 
 Casos C1544 a C1547 na suíte de acesso.
 
+## Conta de ligante da usina: pedido e chegada (`0249`)
+
+Exige aplicar no banco antes do aplicativo novo. Nenhuma linha existente é alterada. Esta fatia só tem pedido, entrega e chegada: o saldo, o extrato e a abertura por medição vêm na `0250`. **A nota fiscal nunca soma no saldo: só a chegada confirmada soma.**
+
+- **Conta.** `ligante_conta`: uma por usina e ligante, não por obra. Nasce no primeiro pedido e é a linha que as funções travam (`for update`). `minimo_t` nulo = sem aviso de saldo baixo.
+- **Pedido.** `ligante_pedido`: obra que pediu, fornecedor, quantidade, previsão e observação. A obra não divide o saldo. Encerra com motivo, uma vez. A situação (pedido, a caminho, recebido em parte, recebido) é derivada, não gravada.
+- **Entrega.** `ligante_entrega`: o caminhão de um pedido. `pedido_id` e `prevista_t` são obrigatórios: **caminhão sem pedido não entra**. Uma nota do cadastro só liga a uma entrega viva (índice único). Cancelar só vale sem chegada válida.
+- **Chegada.** `ligante_recebimento`: peso da balança, número da nota, tanque e hora. Só acrescenta; vale o de maior `numero` da entrega. Corrigir ou anular grava registro novo com motivo (anular grava peso 0). Nem o dono do banco altera ou apaga.
+- **Medição.** `ligante_medicao`: só a tabela, com a decisão do gestor (`ajustar` ou `manter`) e a anulação, cada uma gravada uma vez. As funções que a usam vêm na `0250`.
+- **Quem lê.** `ligante_conta_ids()`: administrador do cliente, quem vê relatórios de obra ligada à usina (gestor, operador, leitor) e o fiscal da usina. Apontador e laboratório leem zero linhas. As cinco tabelas têm só `select` para `authenticated`; toda escrita passa pelas funções.
+- **Quem pode.** `pode_receber_ligante(usina)`: administrador, gestor, operador e fiscal da usina. `pode_gerir_ligante(usina)`: a regra de `pode_reabrir_lote` (administrador ou gestor).
+
+| Função | Quem | O que faz |
+|---|---|---|
+| `ligante_pedido_criar(usina, ligante, obra, fornecedor, t, previsto, obs)` | gestor da obra ligada à usina, ou administrador | Cria a conta se faltar e o pedido; devolve o pedido |
+| `ligante_pedido_encerrar(pedido, motivo)` | gestor | Recusa se há caminhão a caminho |
+| `ligante_entrega_despachar(pedido, t)` | gestor ou operador | Marca "a caminho" num pedido aberto; devolve a entrega |
+| `ligante_entrega_cancelar(entrega, motivo)` | gestor | Só sem chegada válida |
+| `ligante_receber(entrega, peso, nota_numero, nota_id, tanque, chegou_em)` | operador, fiscal, gestor | Primeira confirmação; devolve o registro |
+| `ligante_receber_do_pedido(pedido, peso, nota_numero, nota_id, tanque, chegou_em)` | operador, fiscal, gestor | Pedido aberto sem caminhão a caminho: cria a entrega e confirma na mesma transação; devolve a entrega |
+| `ligante_recebimento_corrigir(entrega, peso, nota_numero, nota_id, tanque, chegou_em, anular, motivo)` | gestor | Registro novo com motivo; os dados formam o registro inteiro |
+| `ligante_conta_minimo(conta, t)` | gestor | Mínimo da conta; nulo desliga o aviso |
+
+- **Conferências.** Tanque ativo, da mesma usina e do mesmo ligante da conta (23503). Nota do cadastro da mesma usina e do mesmo ligante, e do mesmo fornecedor quando ela tem um (23503); número digitado igual ao da nota (23514). Mesmo fornecedor e mesmo número (sem olhar maiúscula nem espaço) na mesma usina, nos dois ligantes, só uma chegada confirmada (23505). O número da nota é obrigatório. A hora da chegada não pode ser futura.
+- **Trava.** Toda função trava a linha da conta; as que confirmam ou corrigem travam antes a linha da usina (`for no key update`), para a nota não repetir entre duas contas da mesma usina. A saída de carga não trava a conta.
+- **SQLSTATE.** `P0002` não encontrado ou fora do alcance · `42501` sem papel · `23503` referência inválida · `23505` nota repetida ou chegada já confirmada · `23514` o resto.
+- **Índice.** `saida_carga (usina_id, data_hora) where status <> 'cancelada'`, para o extrato da `0250`.
+
+Casos C1548 a C1554 na suíte de acesso.
+
 ## Papel Laboratório (`0226`)
 
 Novo valor `laboratorio` em `public.user_role`, dado por vínculo de concessão como os outros papéis (tela de usuários e convite oferecem a opção sozinhos, pela lista `USER_ROLES`). Só o banco, a matriz de permissões, o menu e as funções de `app/lib/auth.ts`; **nenhuma tela de remessa ou de recebimento**. Exige aplicar no banco. Esta fatia é de banco e permissão; as telas do laboratório (remessa, recebimento, ficha) vêm depois.
