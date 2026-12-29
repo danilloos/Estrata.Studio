@@ -96,33 +96,35 @@ export function EnsaiosPorCamada({ codigo, camadas, ensaios, falhou = false, sem
                 {lista.length === 0 ? (
                   <p className="text-app-label text-lichen">Nenhum ensaio ligado.</p>
                 ) : (
-                  <table className="w-full border-collapse text-app-body">
-                    <thead>
-                      <tr>
-                        {["Tipo", "Data", "Resultado", "Status"].map((h) => (
-                          <th key={h} scope="col" className="text-left text-app-label font-medium text-lichen px-2 py-1">
-                            {h}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {lista.map((e) => (
-                        <tr key={e.id}>
-                          <td className="px-2 py-1">
-                            <Link href={`/ensaios/${e.id}`} className="text-forest-ink underline">
-                              {e.tipo}
-                            </Link>
-                          </td>
-                          <td className="px-2 py-1 font-mono tnum">{formatDate(e.data)}</td>
-                          <td className="px-2 py-1 font-mono tnum">{formatResultado(e.resultado_valor, e.resultado_unidade)}</td>
-                          <td className="px-2 py-1">
-                            <StatusBadge status={toBadgeStatus(e.parecer)} />
-                          </td>
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse text-app-body">
+                      <thead>
+                        <tr>
+                          {["Tipo", "Data", "Resultado", "Status"].map((h) => (
+                            <th key={h} scope="col" className="text-left text-app-label font-medium text-lichen px-2 py-1">
+                              {h}
+                            </th>
+                          ))}
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {lista.map((e) => (
+                          <tr key={e.id}>
+                            <td className="px-2 py-1">
+                              <Link href={`/ensaios/${e.id}`} className="text-forest-ink underline">
+                                {e.tipo}
+                              </Link>
+                            </td>
+                            <td className="px-2 py-1 font-mono tnum">{formatDate(e.data)}</td>
+                            <td className="px-2 py-1 font-mono tnum">{formatResultado(e.resultado_valor, e.resultado_unidade)}</td>
+                            <td className="px-2 py-1">
+                              <StatusBadge status={toBadgeStatus(e.parecer)} />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 )}
               </li>
             );

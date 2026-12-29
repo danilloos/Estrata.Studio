@@ -29227,7 +29227,7 @@ select 'C1336_laboratorio_peca_so_o_necessario_e_foto',
              and (select v from _tp where k = 'a_view_foto_ok') = '1' and (select v from _tp where k = 'a_view_foto_boletim') = '0'
              and (select v from _tp where k = 'a_st_foto') = '1' and (select v from _tp where k = 'a_st_boletim') = '0' and (select v from _tp where k = 'a_st_campo') = '0'
              and (select v from _tp where k = 'a_st_ins') = '42501'
-             and (select v from _tp where k = 'a_colunas_peca') = 'caixa,codigo_peca,codigo_testemunho,faixa,funcao_pavimento,item_id,km,material_pavimento,material_pavimento_cod,prof_ate_m,prof_de_m,projeto_id,remessa_codigo,remessa_id,sentido,sondagem_id,sufixo' then 'PASS' else 'FAIL' end,
+             and (select v from _tp where k = 'a_colunas_peca') = 'caixa,camada_id,codigo_peca,codigo_testemunho,faixa,funcao_pavimento,item_id,km,material_pavimento,material_pavimento_cod,prof_ate_m,prof_de_m,projeto_id,remessa_codigo,remessa_id,sentido,sondagem_id,sufixo' then 'PASS' else 'FAIL' end,
        (select string_agg(k || '=' || v, ' · ' order by k) from _tp where k in ('a_view_peca', 'a_view_peca_a2', 'a_view_foto_ok', 'a_view_foto_boletim', 'a_view_foto_total', 'a_st_foto', 'a_st_boletim', 'a_st_campo', 'a_st_ins', 'a_colunas_peca'));
 
 -- C1337 — isolamento: o laboratório da concessão A2 vê só a remessa e a ficha da A2; o do cliente B vê só o que é do B e não escreve em A; o misto (laboratório em A1, operador em A2) enxerga as sondagens só de A2 e escreve só onde é operador.

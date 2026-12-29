@@ -14,8 +14,10 @@
 --   3. `testemunho_camada_ensaiar(...)`: quem escreve na concessão. Camada com ensaio concluído não se dispensa; ensaio em curso ou a repetir não impede
 --      (sem isso, a camada cujo material acabou no meio do ensaio prenderia o laudo para sempre). Ensaio concluído depois vence a marca.
 --
+--   4. `vw_laboratorio_peca` ganha `camada_id`: a marca é da camada, e a letra de uma camada apagada pode voltar em outra.
+--
 -- SQLSTATE das recusas, como na 0245: P0002 não encontrado · 42501 sem papel · 23505 repetido · 23514 o resto.
--- Desfazer: apagar as duas funções e a tabela; voltar `laboratorio_leitura_excecoes()` ao texto da 0245.
+-- Desfazer: apagar as duas funções e a tabela; voltar `laboratorio_leitura_excecoes()` e `vw_laboratorio_peca` ao texto da 0245.
 -- Teste: C1538 em diante de db/tests/rls_isolation_test.sql.
 
 set local lock_timeout = '5s';
@@ -100,6 +102,31 @@ create or replace function public.laboratorio_leitura_excecoes() returns text[]
     'ligante', 'limite_campo_regra', 'material_petreo_padrao', 'spatial_ref_sys'
   ]::text[]
 $$;
+
+create or replace view public.vw_laboratorio_peca with (security_barrier = true) as
+select i.id as item_id,
+       i.remessa_id,
+       r.codigo as remessa_codigo,
+       i.projeto_id,
+       i.caixa,
+       s.codigo || '-' || i.sufixo as codigo_peca,
+       s.codigo as codigo_testemunho,
+       i.sufixo,
+       s.km,
+       s.pav_sentido as sentido,
+       s.pav_faixa as faixa,
+       c.prof_de_m,
+       c.prof_ate_m,
+       c.funcao_pavimento,
+       c.material_pavimento,
+       c.material_pavimento_cod,
+       i.sondagem_id,
+       c.id as camada_id
+  from public.testemunho_remessa_item i
+  join public.testemunho_remessa r on r.id = i.remessa_id and r.projeto_id = i.projeto_id
+  join public.sondagem s on s.id = i.sondagem_id and s.excluido_em is null
+  join public.sondagem_camada c on c.sondagem_id = i.sondagem_id and c.sufixo = i.sufixo
+ where i.remessa_id in (select public.remessa_recebivel_ids());
 
 -- ---------------------------------------------------------------------------
 -- 2. Decisão do gestor sobre a peça danificada

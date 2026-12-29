@@ -244,7 +244,7 @@ export interface EnvioRecebimento {
   pecas: PecaRecebimento[];
 }
 
-type PecaBanco = { sondagem_id: string; codigo_testemunho: string; sufixo: string; caixa: string; km: number | string | null; sentido: string | null; faixa: string | null };
+type PecaBanco = { sondagem_id: string; camada_id: string; codigo_testemunho: string; sufixo: string; caixa: string; km: number | string | null; sentido: string | null; faixa: string | null };
 
 /** Um envio para conferir. Envio que a sessão não vê: `envio: null`. */
 export async function lerRecebimento(envioId: string): Promise<{ ok: true; envio: EnvioRecebimento | null } | { ok: false; error: string }> {
@@ -267,7 +267,7 @@ export async function lerRecebimento(envioId: string): Promise<{ ok: true; envio
       () =>
         supabase
           .from("vw_laboratorio_peca")
-          .select("item_id, sondagem_id, codigo_testemunho, sufixo, caixa, km, sentido, faixa")
+          .select("item_id, sondagem_id, camada_id, codigo_testemunho, sufixo, caixa, km, sentido, faixa")
           .eq("remessa_id", envioId) as unknown as ConsultaPaginavel,
       ["item_id"],
     ),
@@ -278,7 +278,7 @@ export async function lerRecebimento(envioId: string): Promise<{ ok: true; envio
 
   const eventos = await lerEventos(supabase, [...new Set(itens.rows.map((i) => i.sondagem_id))]);
   if (!eventos.ok) return falha(eventos.error);
-  const marcas = [...marcasNaoEnsaiar(eventos.eventos).values()];
+  const marcas = marcasNaoEnsaiar(eventos.eventos);
 
   const pecas = new Map<string, PecaRecebimento>();
   for (const i of itens.rows) {
@@ -289,12 +289,12 @@ export async function lerRecebimento(envioId: string): Promise<{ ok: true; envio
       letras: [],
       local: localDoTestemunho({ rodovia: null, km: i.km === null ? null : Number(i.km), sentido: i.sentido, faixa: i.faixa }),
       registros: registros.porPeca.get(i.sondagem_id) ?? [],
-      naoEnsaiar: marcas
-        .filter((m) => m.sondagemId === i.sondagem_id)
-        .map((m) => ({ letra: m.sufixo ?? "", motivo: m.motivo ?? "" }))
-        .sort((a, b) => a.letra.localeCompare(b.letra)),
+      naoEnsaiar: [],
     };
     p.letras = [...p.letras, i.sufixo].sort();
+    // Pela camada, não pela letra: a letra de uma camada apagada pode voltar em outra.
+    const marca = marcas.get(i.camada_id);
+    if (marca) p.naoEnsaiar = [...p.naoEnsaiar, { letra: i.sufixo, motivo: marca.motivo ?? "" }].sort((a, b) => a.letra.localeCompare(b.letra));
     pecas.set(i.sondagem_id, p);
   }
   return {

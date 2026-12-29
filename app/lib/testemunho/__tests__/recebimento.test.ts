@@ -120,7 +120,7 @@ describe("registrarRecebimento", () => {
 
 describe("lerRecebimento", () => {
   const REMESSA = { id: ENVIO, projeto_id: "p1", codigo: "G-0001", data_envio: "2026-01-20", transportado_por: "João", observacao: null, cancelada_em: null };
-  const item = (sufixo: string) => ({ item_id: `i${sufixo}`, sondagem_id: PECA, codigo_testemunho: "CPA-0001", sufixo, caixa: "Caixa 1", km: 410.05, sentido: "crescente", faixa: "faixa_1" });
+  const item = (sufixo: string) => ({ item_id: `i${sufixo}`, sondagem_id: PECA, camada_id: `c${sufixo}`, codigo_testemunho: "CPA-0001", sufixo, caixa: "Caixa 1", km: 410.05, sentido: "crescente", faixa: "faixa_1" });
   const registro = (numero: number, extra = {}) => ({
     id: `r${numero}`, numero, sondagem_id: PECA, situacao: "integra", por_qr: true, observacao: null, foto_key: null, motivo_correcao: null,
     registrado_por: "u1", registrado_em: "2026-01-21T12:00:00Z", visto_por: null, visto_em: null, ...extra,
@@ -162,7 +162,9 @@ describe("lerRecebimento", () => {
     h.respostas.testemunho_recebimento = { data: [registro(1, { situacao: "quebrada" }), registro(2, { situacao: "trincada" })], error: null };
     h.respostas.testemunho_evento = {
       data: [
-        evento(4, "dispensar", { camada_id: "c2", sufixo: "B" }),
+        // Camada apagada depois da marca; a letra A voltou em outra camada, que ninguém marcou.
+        evento(5, "dispensar", { camada_id: "apagada", sufixo: "A" }),
+        evento(4, "dispensar", { camada_id: "cB", sufixo: "B" }),
         evento(3, "nova_extracao", { recebimento_id: "r2" }),
         evento(1, "ensaiar", { recebimento_id: "r1" }),
         evento(2, "ensaiar", { recebimento_id: "r2" }),
