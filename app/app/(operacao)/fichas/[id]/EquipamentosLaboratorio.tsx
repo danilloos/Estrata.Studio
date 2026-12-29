@@ -17,7 +17,7 @@ export interface EquipamentosLaboratorioProps {
   editavel: boolean;
 }
 
-const CAMPO = "border border-subtle rounded-md px-3 py-2 min-h-11 bg-paper text-forest-ink text-app-body";
+const CAMPO = "max-w-full border border-subtle rounded-md px-3 py-2 min-h-11 bg-paper text-forest-ink text-app-body";
 
 export function EquipamentosLaboratorio({ fichaId, ligados: ligadosDoServidor, disponiveis, editavel }: EquipamentosLaboratorioProps) {
   const router = useRouter();
