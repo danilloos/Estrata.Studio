@@ -1,10 +1,21 @@
 "use client";
 
+import { Fragment } from "react";
 import { CONSISTENCIAS as CONSISTENCIAS_NBR, type TipoSondagem } from "@/lib/domain/sondagem/nbr6484";
-import { FUNCAO_PAVIMENTO_ROTULO, FUNCOES_PAVIMENTO, MATERIAIS_PAVIMENTO, MATERIAL_OUTRO, type TipoCamada } from "@/lib/domain/sondagem/janela_pavimento";
+import {
+  ESTADO_OUTRO,
+  ESTADO_SEM_ALTERACAO,
+  ESTADOS_VISUAIS,
+  estadosDaCamada,
+  FUNCAO_PAVIMENTO_ROTULO,
+  FUNCOES_PAVIMENTO,
+  MATERIAIS_PAVIMENTO,
+  MATERIAL_OUTRO,
+  type TipoCamada,
+} from "@/lib/domain/sondagem/janela_pavimento";
 import type { SondagemUnidadeRow } from "@/lib/sondagem/schema";
-import { BotaoLinha, BotaoRemover, ErrosDeLinhas, cabecalhoCls, celulaCls, type Opcao } from "./campos";
-import { temPavimento, novaCamada, type CamadaLinha } from "./estado";
+import { alternar, BotaoLinha, BotaoRemover, ErrosDeLinhas, Marca, cabecalhoCls, celulaCls, type Opcao } from "./campos";
+import { comEstadosValidos, temPavimento, novaCamada, type CamadaLinha } from "./estado";
 
 /** §Sondagens §3.2 — camadas do furo (AGS4 GEOL), gravadas por substituição integral. */
 
@@ -56,8 +67,11 @@ export interface AbaCamadasProps {
 export function AbaCamadas({ tipo, linhas, onLinhas, unidades, erros, podeGerenciarUnidades = false }: AbaCamadasProps) {
   const comPavimento = temPavimento(tipo);
   const opcoesUnidade = unidades.map((u) => ({ valor: u.id, rotulo: u.nome }));
-  const atualizar = (i: number, patch: Partial<CamadaLinha>) =>
-    onLinhas(linhas.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+  const atualizar = (i: number, patch: Partial<CamadaLinha>) => {
+    // Outra função ou outro material muda os estados que valem para a camada.
+    const revisa = "funcao_pavimento" in patch || "material_pavimento_cod" in patch || "tipo_camada_outro" in patch;
+    onLinhas(linhas.map((l, j) => (j !== i ? l : revisa ? comEstadosValidos({ ...l, ...patch }) : { ...l, ...patch })));
+  };
   const temErro = (i: number, campo: string) => Boolean(erros[`camadas.${i}.${campo}`]);
   const texto = (i: number, campo: keyof CamadaLinha, rotulo: string, numerico = false) => (
     <input
@@ -102,12 +116,51 @@ export function AbaCamadas({ tipo, linhas, onLinhas, unidades, erros, podeGerenc
     );
   };
 
+  const estados = (i: number) => {
+    const l = linhas[i];
+    const marcar = (codigo: string, v: boolean) => atualizar(i, comEstadosValidos({ ...l, estados_pavimento: alternar(l.estados_pavimento, codigo, v, ESTADO_SEM_ALTERACAO) }));
+    const opcoes = [...estadosDaCamada(l.funcao_pavimento, l.material_pavimento_cod, l.tipo_camada_outro), { codigo: ESTADO_OUTRO, rotulo: "Outro" }];
+    return (
+      <fieldset className="pb-3">
+        <legend className="text-label-sm font-semibold text-lichen">Camada {i + 1}: estado</legend>
+        <div className="flex flex-wrap items-center gap-x-5">
+          {opcoes.map(({ codigo, rotulo }) => {
+            const marcado = l.estados_pavimento.includes(codigo);
+            return (
+              <div key={codigo} className="flex flex-wrap items-center gap-x-3">
+                <Marca marcado={marcado} onChange={(v) => marcar(codigo, v)}>
+                  {rotulo}
+                </Marca>
+                {marcado && ESTADOS_VISUAIS.includes(codigo) && (
+                  <Marca
+                    aria-label={`${rotulo}: visual, a confirmar`}
+                    marcado={l.estados_visuais.includes(codigo)}
+                    onChange={(v) => atualizar(i, { estados_visuais: v ? [...l.estados_visuais, codigo] : l.estados_visuais.filter((c) => c !== codigo) })}
+                  >
+                    <span className="text-lichen">visual, a confirmar</span>
+                  </Marca>
+                )}
+                {marcado && codigo === ESTADO_OUTRO && <div className="w-56">{texto(i, "estado_outro_texto", "qual estado")}</div>}
+              </div>
+            );
+          })}
+        </div>
+      </fieldset>
+    );
+  };
+
   return (
     <div>
       <p className="text-app-label text-lichen mb-3 max-w-2xl">
         Do topo ao fundo, sem lacuna até a profundidade final. Unidade em branco = não classificada: a camada
         não se correlaciona no perfil longitudinal.
       </p>
+      {comPavimento && (
+        <p className="text-app-label text-lichen mb-3 max-w-2xl">
+          Os estados mudam com a função e o material. A lista é uma proposta tirada de publicações técnicas, não é uma lista de norma. Marque
+          &quot;visual, a confirmar&quot; quando o estado foi visto só a olho e ainda depende de ensaio.
+        </p>
+      )}
       {unidades.length === 0 && (
         <p className="text-app-label text-status-warn-text bg-status-warn-bg rounded-input px-3 py-2 mb-3 max-w-2xl">
           Esta concessão ainda não tem unidades geotécnicas. O catálogo-padrão de unidades geotécnicas é criado
@@ -147,30 +200,37 @@ export function AbaCamadas({ tipo, linhas, onLinhas, unidades, erros, podeGerenc
             </thead>
             <tbody>
               {linhas.map((l, i) => (
-                <tr key={l.chave}>
-                  <td className="w-20">{texto(i, "prof_de_m", "de (m)", true)}</td>
-                  <td className="w-20">{texto(i, "prof_ate_m", "até (m)", true)}</td>
-                  <td className="min-w-[200px]">{texto(i, "descricao", "descrição")}</td>
-                  <td className="w-24">{texto(i, "cor", "cor")}</td>
-                  <td className="w-36">{select(i, "consistencia_compacidade", "consistência", CONSISTENCIAS)}</td>
-                  <td className="w-32">{select(i, "origem", "origem", ORIGENS)}</td>
-                  {comPavimento && <td className="min-w-[132px]">{select(i, "funcao_pavimento", "função no pavimento", FUNCOES)}</td>}
-                  {comPavimento && <td className="min-w-[180px]">{material(i)}</td>}
-                  <td className="w-40">{select(i, "unidade_id", "unidade geotécnica", opcoesUnidade, "Não classificada")}</td>
-                  <td className="w-14 text-center">
-                    <input
-                      type="checkbox"
-                      aria-label={`Camada ${i + 1}: lente`}
-                      checked={l.lente}
-                      onChange={(e) => atualizar(i, { lente: e.target.checked })}
-                      className="h-5 w-5 accent-forest-ink"
-                    />
-                  </td>
-                  <td className="w-24">{texto(i, "amostra_codigo", "amostra")}</td>
-                  <td>
-                    <BotaoRemover rotulo={`Remover camada ${i + 1}`} onClick={() => onLinhas(linhas.filter((_, j) => j !== i))} />
-                  </td>
-                </tr>
+                <Fragment key={l.chave}>
+                  <tr>
+                    <td className="w-20">{texto(i, "prof_de_m", "de (m)", true)}</td>
+                    <td className="w-20">{texto(i, "prof_ate_m", "até (m)", true)}</td>
+                    <td className="min-w-[200px]">{texto(i, "descricao", "descrição")}</td>
+                    <td className="w-24">{texto(i, "cor", "cor")}</td>
+                    <td className="w-36">{select(i, "consistencia_compacidade", "consistência", CONSISTENCIAS)}</td>
+                    <td className="w-32">{select(i, "origem", "origem", ORIGENS)}</td>
+                    {comPavimento && <td className="min-w-[132px]">{select(i, "funcao_pavimento", "função no pavimento", FUNCOES)}</td>}
+                    {comPavimento && <td className="min-w-[180px]">{material(i)}</td>}
+                    <td className="w-40">{select(i, "unidade_id", "unidade geotécnica", opcoesUnidade, "Não classificada")}</td>
+                    <td className="w-14 text-center">
+                      <input
+                        type="checkbox"
+                        aria-label={`Camada ${i + 1}: lente`}
+                        checked={l.lente}
+                        onChange={(e) => atualizar(i, { lente: e.target.checked })}
+                        className="h-5 w-5 accent-forest-ink"
+                      />
+                    </td>
+                    <td className="w-24">{texto(i, "amostra_codigo", "amostra")}</td>
+                    <td>
+                      <BotaoRemover rotulo={`Remover camada ${i + 1}`} onClick={() => onLinhas(linhas.filter((_, j) => j !== i))} />
+                    </td>
+                  </tr>
+                  {comPavimento && (
+                    <tr>
+                      <td colSpan={12}>{estados(i)}</td>
+                    </tr>
+                  )}
+                </Fragment>
               ))}
             </tbody>
           </table>

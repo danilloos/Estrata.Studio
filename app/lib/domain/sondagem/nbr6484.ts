@@ -33,12 +33,12 @@ export const CONSISTENCIAS = [
   { valor: "muito_compacta", rotulo: "Muito compacta", solo: "areia", nsptMax: Infinity },
 ] as const;
 
-type Aba = "localizacao" | "execucao" | "camadas" | "spt" | "na" | "manobras" | "dcp" | "anexos";
+type Aba = "localizacao" | "execucao" | "camadas" | "spt" | "na" | "manobras" | "dcp" | "janela" | "anexos";
 const ABAS: Record<TipoSondagem, Aba[]> = {
   spt: ["localizacao", "execucao", "camadas", "spt", "na", "anexos"],
   trado: ["localizacao", "execucao", "camadas", "na", "anexos"],
   poco_inspecao: ["localizacao", "execucao", "camadas", "na", "anexos"],
-  pavimento: ["localizacao", "execucao", "camadas", "anexos"],
+  pavimento: ["localizacao", "execucao", "camadas", "janela", "anexos"],
   testemunho: ["localizacao", "execucao", "camadas", "anexos"],
   rotativa: ["localizacao", "execucao", "camadas", "manobras", "na", "anexos"],
   mista: ["localizacao", "execucao", "camadas", "spt", "manobras", "na", "anexos"],

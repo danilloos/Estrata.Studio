@@ -150,7 +150,7 @@ export function PerfilIndividual({
   const temCota = sondagem.cota_boca_m !== null;
   const cotaEstimada = sondagem.cota_origem === "mdt" || sondagem.cota_origem === "topografia_projeto";
   const temManobras = sondagem.manobras.length > 0;
-  const temPavimento = sondagem.tipo === "pavimento" || sondagem.tipo === "poco_inspecao";
+  const temPavimento = sondagem.tipo === "pavimento" || sondagem.tipo === "poco_inspecao" || sondagem.tipo === "testemunho";
   const temSpt = sondagem.spt.length > 0 || sondagem.tipo === "spt" || sondagem.tipo === "mista";
 
   // Colunas da esquerda para a direita

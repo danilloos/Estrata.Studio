@@ -6,7 +6,7 @@ import {
   SONDAGEM_FORM_SCHEMA,
   SPT_FORM_SCHEMA,
 } from "@/lib/sondagem/schema";
-import { estadoDeDetalhe, montarFilha, montarSondagem } from "../form/estado";
+import { abaDoCampo, comEstadosValidos, estadoDeDetalhe, montarFilha, montarSondagem } from "../form/estado";
 import { DETALHE } from "./fixtures";
 
 const semNulos = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined));
@@ -146,5 +146,70 @@ describe("testemunho no formulário", () => {
     const linha = montarFilha(e, "camadas")[0];
     expect("id" in linha).toBe(false);
     expect(linha).toMatchObject({ material_pavimento_cod: "concreto_asfaltico" });
+  });
+});
+
+describe("janela no formulário", () => {
+  const JANELA = {
+    ...DETALHE,
+    tipo: "pavimento" as const,
+    spt: [],
+    na: [],
+    dados: { ...DETALHE.dados, tipo: "pavimento", janela_comprimento_cm: 60, janela_largura_cm: 40, janela_defeitos: ["J", "P"] },
+    camadas: [
+      {
+        ...DETALHE.camadas[0], funcao_pavimento: "revestimento", material_pavimento_cod: "concreto_asfaltico",
+        estados_pavimento: ["desagregada", "outro"], estado_outro_texto: "marca de ferramenta", estados_visuais: ["desagregada"],
+      },
+    ],
+  };
+
+  it("tamanho e defeitos gravados voltam para o formulário e para o payload (editar não apaga)", () => {
+    const e = estadoDeDetalhe(JANELA);
+    expect(e.janela).toEqual({ janela_comprimento_cm: "60", janela_largura_cm: "40", janela_defeitos: ["J", "P"] });
+    expect(SONDAGEM_FORM_SCHEMA.parse(montarSondagem(e))).toMatchObject({ janela_comprimento_cm: 60, janela_largura_cm: 40, janela_defeitos: ["J", "P"] });
+  });
+
+  it("os outros tipos não mandam dado da janela", () => {
+    const e = { ...estadoDeDetalhe(JANELA), tipo: "testemunho" as const };
+    expect(Object.keys(montarSondagem(e)).some((k) => k.startsWith("janela_"))).toBe(false);
+  });
+
+  it("janela antiga, sem os campos, abre e salva", () => {
+    const e = estadoDeDetalhe({ ...JANELA, dados: { ...DETALHE.dados, tipo: "pavimento" } });
+    const p = SONDAGEM_FORM_SCHEMA.parse(montarSondagem(e));
+    expect(p.janela_comprimento_cm).toBeUndefined();
+    expect(p.janela_defeitos).toBeUndefined();
+  });
+
+  it("estados da camada são campos do formulário e voltam iguais", () => {
+    const e = estadoDeDetalhe(JANELA);
+    expect(e.camadas[0]).toMatchObject({ estados_pavimento: ["desagregada", "outro"], estado_outro_texto: "marca de ferramenta", estados_visuais: ["desagregada"] });
+    expect(z.array(CAMADA_FORM_SCHEMA).parse(montarFilha(e, "camadas"))[0]).toMatchObject({
+      estados_pavimento: ["desagregada", "outro"], estado_outro_texto: "marca de ferramenta", estados_visuais: ["desagregada"],
+    });
+  });
+
+  it("trocar função, material ou tipo tira o estado que não vale mais", () => {
+    const l = estadoDeDetalhe(JANELA).camadas[0];
+    expect(comEstadosValidos({ ...l, material_pavimento_cod: "brita_graduada" })).toMatchObject({
+      estados_pavimento: ["outro"], estado_outro_texto: "marca de ferramenta", estados_visuais: [],
+    });
+    expect(comEstadosValidos(l)).toEqual(l);
+  });
+
+  it("erro de campo da janela leva para a aba Janela", () => {
+    expect(abaDoCampo("janela_defeitos")).toBe("janela");
+    expect(abaDoCampo("janela_largura_cm")).toBe("janela");
+  });
+
+  it("furo por coordenada: a janela leva o lado gravado; os outros tipos seguem sem lado", () => {
+    const porCoordenada = { ...JANELA, dados: { ...JANELA.dados, coord_origem: "latlng", km_origem: "projetado" }, lado: "LE" as const };
+    const e = estadoDeDetalhe(porCoordenada);
+    expect(e.posicao).toMatchObject({ modo: "latlng", lado: "LE" });
+    expect(SONDAGEM_FORM_SCHEMA.parse(montarSondagem(e)).posicao).toMatchObject({ modo: "latlng", lado: "LE" });
+    const spt = estadoDeDetalhe({ ...porCoordenada, tipo: "spt" });
+    expect(spt.posicao.lado).toBe("");
+    expect("lado" in montarSondagem(spt).posicao).toBe(false);
   });
 });

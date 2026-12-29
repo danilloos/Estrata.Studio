@@ -236,3 +236,12 @@ describe("PerfilIndividual", () => {
     expect(container.querySelector("svg")!.getAttribute("aria-label")).toBe("Perfil do furo SP-01: solo até 5 m");
   });
 });
+
+describe("testemunho no perfil individual", () => {
+  it("mostra função e material da camada, como na janela", () => {
+    const camadas = [{ id: "c1", prof_de_m: 0, prof_ate_m: 5, descricao: "CBUQ", funcao_pavimento: "revestimento", material_pavimento_cod: "concreto_asfaltico" }];
+    const { container } = render(<PerfilIndividual sondagem={furo({ tipo: "testemunho", spt: [], na: [], camadas })} unidades={[]} />);
+    expect(container.textContent).toContain("Revestimento");
+    expect(container.textContent).toMatch(/Concreto/);
+  });
+});
