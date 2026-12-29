@@ -37,6 +37,7 @@ import { SondagemFormPanel } from "@/app/(operacao)/sondagens/SondagemFormPanel"
 
 type Linha = Record<string, unknown>;
 
+const lista = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
 const txt = (v: unknown): string | null => (typeof v === "string" && v.trim() !== "" ? v : v == null ? null : String(v));
 const num = (v: unknown, casas = 2): string | null =>
   typeof v === "number" && Number.isFinite(v) ? (v === 0 ? "0" : formatDecimal(v, casas)) : null;
@@ -253,6 +254,7 @@ export default async function SondagemDetalhePage(props: { params: Promise<{ id:
           prof_ate_m: Number(c.prof_ate_m),
           descricao: txt(c.descricao),
           letra: s.tipo === "testemunho" ? txt(c.sufixo) : null,
+          estado: { estados: lista(c.estados_pavimento), outroTexto: txt(c.estado_outro_texto), visuais: lista(c.estados_visuais) },
         }))}
         ensaios={Object.fromEntries(ensaiosCamadas.porCamada)}
         falhou={ensaiosCamadas.falhou}

@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { removerPontoGreideAction } from "@/lib/cadastro/greide/actions";
+import type { LeituraEstrutura } from "@/lib/sondagem/estrutura_queries";
 import type { PontoGreide } from "@/lib/cadastro/greide/schema";
 import { JUSTIFICATIVA_MAX, JUSTIFICATIVA_MIN } from "@/lib/cadastro/greide/schema";
 import { TIPO_OBRA_ARTE_ROTULO, type CenarioGreide, type TipoObraArte } from "@/lib/cadastro/status";
@@ -16,9 +17,11 @@ import {
 } from "@/lib/domain/cadastro/perfil_intervalo";
 import { RAIO_PERFIL_M } from "@/lib/domain/cadastro/perfil_superficie";
 import { formatDate, formatDecimal, formatDecimalAte } from "@/lib/domain/format";
+import { useLarguraDesenho } from "@/lib/hooks/useLarguraDesenho";
 import { ConfirmDialog } from "@/components/ui/Dialog";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { AmostraFaixa, AmostraObra, AmostraProjeto, AmostraTerreno, PerfilGrafico, LARGURA_SVG } from "./PerfilGrafico";
+import { FaixaEstrutura } from "./FaixaEstrutura";
 import { PerfilEdicao, POR_QUE } from "./PerfilEdicao";
 import { PerfilTopografiaTabela } from "./PerfilTopografiaTabela";
 
@@ -31,6 +34,8 @@ export interface PerfilRodoviaProps {
   eixoId: string;
   intervalo: DadosIntervalo;
   podeEditar: boolean;
+  /** Estrutura do pavimento no mesmo intervalo, abaixo do desenho. */
+  estrutura: LeituraEstrutura;
 }
 
 // topo de 26 px: o texto "Nome · 120 m" da obra de arte fica acima da barra, que começa no topo do desenho.
@@ -49,10 +54,10 @@ const dec2 = (v: number | null) => (v === null ? "—" : formatDecimal(v, 2));
 /** O projeto a executar é o cenário PLANEJADO do greide; o EXECUTADO não aparece na tela. */
 const PROJETO: CenarioGreide = "PLANEJADO";
 
-export function PerfilRodovia({ eixoId, intervalo, podeEditar }: PerfilRodoviaProps) {
+export function PerfilRodovia({ eixoId, intervalo, podeEditar, estrutura }: PerfilRodoviaProps) {
   const router = useRouter();
   const { terreno, projeto, obras, trechos } = intervalo;
-  const [largura, setLargura] = useState(LARGURA_SVG);
+  const { ref: medida, largura } = useLarguraDesenho(LARGURA_SVG, LARGURA_MIN);
   const [mostrarProjeto, setMostrarProjeto] = useState(true);
   const [mostrarFaixas, setMostrarFaixas] = useState(true);
   const [exagero10, setExagero10] = useState(false);
@@ -60,19 +65,6 @@ export function PerfilRodovia({ eixoId, intervalo, podeEditar }: PerfilRodoviaPr
   const [mensagem, setMensagem] = useState<string | null>(null);
   const [removendo, setRemovendo] = useState<PontoProjetoIntervalo | null>(null);
   const [trechoEdicao, setTrechoEdicao] = useState(trechos[0]?.trecho ?? "");
-  const medida = useRef<HTMLDivElement>(null);
-
-  // O desenho segue a largura do contêiner: 1 unidade do desenho = 1 px, então o texto de 12 px é de 12 px de verdade.
-  useEffect(() => {
-    const el = medida.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const obs = new ResizeObserver((entradas) => {
-      const w = entradas[0]?.contentRect.width;
-      if (w && w > 0) setLargura(Math.max(LARGURA_MIN, Math.round(w)));
-    });
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, []);
 
   const origem = intervalo.terrenoSuperficie;
   const rotuloTerreno = origem ? `Terreno medido — levantamento ${origem.dtLevantamento ? `de ${formatDate(origem.dtLevantamento)}` : "sem data"}` : "Terreno primitivo";
@@ -236,6 +228,8 @@ export function PerfilRodovia({ eixoId, intervalo, podeEditar }: PerfilRodoviaPr
           )}
         </p>
       </div>
+
+      <FaixaEstrutura de={intervalo.de} ate={intervalo.ate} margem={MARGEM} larguraMin={LARGURA_MIN} leitura={estrutura} />
 
       {desatualizados > 0 && (
         <p role="note" data-testid="aviso-topografia-desatualizada" className="mt-3 rounded-card border border-data bg-parchment p-3 text-app-body text-forest-ink">

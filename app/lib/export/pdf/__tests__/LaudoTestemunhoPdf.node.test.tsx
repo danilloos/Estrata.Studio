@@ -86,7 +86,7 @@ describe("laudo do testemunho em PDF", () => {
       "BR-101, km", "01/12/2026 09:00, por Ana", "com massa fria",
       "G-0001, em 05/12/2026, levado por Caio", "Lab Um, Rua 1, Cidade/BA", "06/12/2026 09:00", "Trincada. Trinca na base",
       "Ensaiar assim mesmo", "Dá para ensaiar o topo", "07/12/2026 09:00, por Gil",
-      "0,00 a 0,12 m", "Revestimento", "Concreto asfáltico", "Desagregada (visual, a confirmar); Mancha escura",
+      "0,00 a 0,12 m", "Revestimento", "Concreto asfáltico", "Desagregada (visual, com ensaio ligado: confira o resultado); Mancha escura",
       "Sub-base", "Escória", "Ensaio inventado", "NORMA 1", "20/12/2026", "1,25 MPa", "Aprovado", "Reprovado", "Lab Um, Bia",
       "Não ensaiada. Motivo: Fina demais", "De 0,00 a 0,10 m para 0,00 a 0,12 m", "Responsável técnico", "Registro profissional",
     ]) {

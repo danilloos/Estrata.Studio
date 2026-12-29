@@ -113,10 +113,16 @@ describe("testemunho no formulário", () => {
     });
   });
 
-  it("outros tipos não mandam o local: furo de pavimento que já tem os campos não os perde", () => {
-    const e = { ...estadoDeDetalhe(TESTEMUNHO), tipo: "pavimento" as const };
-    const p = montarSondagem(e);
-    expect(Object.keys(p).some((k) => k.startsWith("pav_"))).toBe(false);
+  it("a janela de pavimento também manda o local; os outros tipos não", () => {
+    const e = estadoDeDetalhe(TESTEMUNHO);
+    expect(montarSondagem({ ...e, tipo: "pavimento" })).toMatchObject({ pav_pista: "principal", pav_faixa: "faixa_1", pav_sentido: "crescente" });
+    expect(Object.keys(montarSondagem({ ...e, tipo: "poco_inspecao" })).some((k) => k.startsWith("pav_"))).toBe(false);
+  });
+
+  it("tipo sem pavimento não leva material nem estado da camada", () => {
+    const linha = montarFilha({ ...estadoDeDetalhe(TESTEMUNHO), tipo: "spt" }, "camadas")[0];
+    expect(linha).toMatchObject({ material_pavimento: "", material_pavimento_cod: "", tipo_camada_outro: "" });
+    expect("estados_pavimento" in linha).toBe(false);
   });
 
   it("camadas do testemunho voltam com id e com material por código, tipo e estados (nada se apaga ao salvar)", () => {

@@ -7,7 +7,7 @@ import { Document, Image, Page, Text, View } from "@react-pdf/renderer";
 import { ENDOSSO_FABRICANTE, NOME_PRODUTO } from "@/lib/brand";
 import { findEntryByTipo } from "@/lib/domain/ensaio_catalogo";
 import { formatDate } from "@/lib/domain/format";
-import { codigoCamadaTestemunho, ESTADO_OUTRO, ESTADOS_CAMADA, FUNCAO_PAVIMENTO_ROTULO, MATERIAIS_PAVIMENTO, MATERIAL_OUTRO } from "@/lib/domain/sondagem/janela_pavimento";
+import { codigoCamadaTestemunho, FUNCAO_PAVIMENTO_ROTULO, rotuloEstados, rotuloMaterial } from "@/lib/domain/sondagem/janela_pavimento";
 import { localDoTestemunho } from "@/lib/domain/testemunho/envio";
 import { dataHora } from "@/lib/domain/testemunho/extracao";
 import { DECISAO_PECA_ROTULO, ensaioConcluido, intervaloM } from "@/lib/domain/testemunho/laudo";
@@ -34,20 +34,10 @@ const VAZIO = "—";
 const txt = (v: unknown): string | null => (v === null || v === undefined || String(v).trim() === "" ? null : String(v));
 const lista = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
 
-function materialDaCamada(c: Record<string, unknown>): string {
-  const cod = txt(c.material_pavimento_cod);
-  if (!cod || cod === MATERIAL_OUTRO) return txt(c.material_pavimento) ?? VAZIO;
-  return MATERIAIS_PAVIMENTO.find((m) => m.codigo === cod)?.rotulo ?? cod;
-}
+const materialDaCamada = (c: Record<string, unknown>) => rotuloMaterial(txt(c.material_pavimento_cod), txt(c.material_pavimento)) ?? VAZIO;
 
-function estadoDaCamada(c: Record<string, unknown>): string {
-  const visuais = lista(c.estados_visuais);
-  const nomes = lista(c.estados_pavimento).map((e) => {
-    const nome = e === ESTADO_OUTRO ? (txt(c.estado_outro_texto) ?? "Outro") : (ESTADOS_CAMADA.find((x) => x.codigo === e)?.rotulo ?? e);
-    return visuais.includes(e) ? `${nome} (visual, a confirmar)` : nome;
-  });
-  return nomes.join("; ") || VAZIO;
-}
+const estadoDaCamada = (c: Record<string, unknown>, comEnsaio: boolean) =>
+  rotuloEstados({ estados: lista(c.estados_pavimento), outroTexto: txt(c.estado_outro_texto), visuais: lista(c.estados_visuais) }, comEnsaio).join("; ") || VAZIO;
 
 const COLUNAS_CAMADA = [
   { titulo: "Camada", flex: 1.3 },
@@ -166,7 +156,7 @@ export function LaudoTestemunhoPdf({ sondagem: s, historico: h, ensaios, geradoE
               intervaloM(Number(c.prof_de_m), Number(c.prof_ate_m)),
               FUNCAO_PAVIMENTO_ROTULO[txt(c.funcao_pavimento) ?? ""] ?? VAZIO,
               materialDaCamada(c),
-              estadoDaCamada(c),
+              estadoDaCamada(c, (ensaios.get(id) ?? []).some(ensaioConcluido)),
               txt(c.descricao) ?? VAZIO,
             ]}
           />
