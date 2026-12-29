@@ -18,6 +18,8 @@ const h = vi.hoisted(() => ({
     medirTanque: vi.fn(),
     registrarSaidaDireta: vi.fn(),
     anularSaidaDireta: vi.fn(),
+    decidirMedicao: vi.fn(),
+    anularMedicao: vi.fn(),
   },
   revalidate: vi.fn(),
 }));
@@ -31,11 +33,13 @@ vi.mock("@/lib/ligante_conta/queries", () => ({ usinaDoAlvo: h.usinaDoAlvo, ...h
 vi.mock("next/cache", () => ({ revalidatePath: h.revalidate }));
 
 import {
+  anularMedicaoAction,
   anularSaidaDiretaAction,
   cancelarEntregaAction,
   confirmarChegadaAction,
   corrigirChegadaAction,
   criarPedidoAction,
+  decidirMedicaoAction,
   definirMinimoAction,
   encerrarPedidoAction,
   marcarACaminhoAction,
@@ -74,6 +78,8 @@ const CASOS: [string, () => Promise<{ ok: boolean; error?: string }>, "podeGerir
   ["registrar medição", () => registrarMedicaoAction(medicao), "podeReceber", "medirTanque"],
   ["registrar saída direta", () => registrarSaidaDiretaAction(saida), "podeReceber", "registrarSaidaDireta"],
   ["anular saída direta", () => anularSaidaDiretaAction({ saidaId: ID, motivo: "engano" }), "podeGerir", "anularSaidaDireta"],
+  ["decidir a diferença", () => decidirMedicaoAction({ medicaoId: ID, decisao: "ajustar", diferencaT: -2.1, motivo: "perda" }), "podeGerir", "decidirMedicao"],
+  ["anular medição", () => anularMedicaoAction({ medicaoId: ID, motivo: "régua errada" }), "podeGerir", "anularMedicao"],
 ];
 
 describe.each(CASOS)("%s", (_nome, agir, funcao, gravar) => {

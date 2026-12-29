@@ -11,10 +11,17 @@ import type { ContaVista, MovimentoVista } from "./schema";
 
 /** Toneladas para a tela: vírgula decimal, sinal de menos de verdade (zero não leva sinal) e espaço que não quebra a linha. */
 export const textoT = (n: number) => `${formatDecimalAte(n || 0, 3).replace("-", "−")}\u00a0t`;
+/** Percentual com 1 casa e sinal de menos de verdade: "−1,9%". */
+export const textoPct = (n: number) => `${formatDecimalAte(n, 1).replace("-", "−")}%`;
 /** Instante do banco → "10/12", no dia de Brasília. */
 export function diaMes(instante: string): string {
   const [, mes, dia] = paraCampoLocal(instante).slice(0, 10).split("-");
   return `${dia}/${mes}`;
+}
+/** Instante do banco → "16/12, 7h" ou "16/12, 7h05", no horário de Brasília. */
+export function diaHora(instante: string): string {
+  const [h, min] = paraCampoLocal(instante).slice(11, 16).split(":");
+  return `${diaMes(instante)}, ${Number(h)}h${min === "00" ? "" : min}`;
 }
 export const textoTComSinal = (n: number) => (n > 0 ? `+${textoT(n)}` : textoT(n));
 
@@ -31,6 +38,10 @@ export const STATUS_CONTA: Record<SituacaoConta, StatusBadgeStatus> = {
   saldo_baixo: "atencao",
   divergencia: "nao-conforme",
 };
+
+/** Chegada, lote ou saída de antes do ajuste mudou depois dele: o ajuste gravado já não leva o saldo ao medido. A folga cobre o arredondamento a 3 casas. */
+export const mudouDepoisDoAjuste = (m: MovimentoVista) =>
+  m.decisao === "ajustar" && m.t !== null && m.medidoT !== null && m.teoricoT !== null && Math.abs(m.medidoT - m.teoricoT - m.t) > 0.0015;
 
 /** Linha do extrato em palavras: o que aconteceu e, embaixo, o dado que explica. */
 export function descricaoMovimento(m: MovimentoVista): { titulo: string; detalhe: string | null } {
@@ -49,12 +60,11 @@ export function descricaoMovimento(m: MovimentoVista): { titulo: string; detalhe
       };
     case "saida_direta":
       return { titulo: "Saída direta para a pista", detalhe: m.detalhe };
-    case "medicao":
-      if (m.decisao) return { titulo: m.decisao === "ajustar" ? "Ajuste por medição" : "Medição mantida sem ajuste", detalhe: m.detalhe };
-      return {
-        titulo: "Medição do tanque",
-        detalhe: m.medidoT === null || m.teoricoT === null ? null : `Medido ${textoT(m.medidoT)}, teórico ${textoT(m.teoricoT)}`,
-      };
+    case "medicao": {
+      const valores = m.medidoT === null || m.teoricoT === null ? null : `Medido ${textoT(m.medidoT)}, teórico ${textoT(m.teoricoT)}`;
+      if (!m.decisao) return { titulo: "Medição do tanque", detalhe: valores };
+      return { titulo: m.decisao === "ajustar" ? "Ajuste por medição" : "Medição mantida sem ajuste", detalhe: [valores, m.detalhe].filter(Boolean).join(". ") || null };
+    }
   }
 }
 

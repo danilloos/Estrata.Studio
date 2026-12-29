@@ -113,6 +113,8 @@ const EQUIVALENTE: Record<string, Record<string, { funcao: string; motivo: strin
     registrarMedicaoAction: { funcao: "podeReceberLigante", motivo: "0250: o fiscal da usina mede o tanque, mas não escreve na obra; a primeira medição o banco só aceita da gestão" },
     registrarSaidaDiretaAction: { funcao: "podeReceberLigante", motivo: "0250: o fiscal da usina registra a saída direta, mas não escreve na obra" },
     anularSaidaDiretaAction: { funcao: "podeGerirLigante", motivo: "0250: anular saída direta é só do gestor e do administrador, com motivo" },
+    decidirMedicaoAction: { funcao: "podeGerirLigante", motivo: "0251: decidir a diferença da medição é só do gestor e do administrador, com motivo" },
+    anularMedicaoAction: { funcao: "podeGerirLigante", motivo: "0251: anular medição é só do gestor e do administrador, com motivo" },
   },
   "sondagens/testemunho_actions.ts": {
     reabrirTestemunhoAction: {

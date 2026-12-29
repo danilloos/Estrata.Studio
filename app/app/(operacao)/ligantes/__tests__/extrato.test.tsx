@@ -15,9 +15,11 @@ vi.mock("../actions", () => ({
   registrarMedicaoAction: vi.fn(),
   registrarSaidaDiretaAction: vi.fn(),
   anularSaidaDiretaAction: vi.fn(),
+  decidirMedicaoAction: vi.fn(),
+  anularMedicaoAction: vi.fn(),
 }));
 
-import { registrarMedicaoAction, registrarSaidaDiretaAction } from "../actions";
+import { anularMedicaoAction, decidirMedicaoAction, registrarMedicaoAction, registrarSaidaDiretaAction } from "../actions";
 import type { ContaVista, MovimentoVista, PodeLigante, SaldoVista } from "@/lib/ligante_conta/schema";
 import { opcoesDeChegada } from "@/lib/ligante_conta/status";
 import { ContaDetalhe, type ContaDetalheProps } from "../ContaDetalhe";
@@ -26,7 +28,7 @@ import { PainelLigantes } from "../PainelLigantes";
 
 const saldo = (extra: Partial<SaldoVista> = {}): SaldoVista => ({
   abertaEm: "2026-12-01T10:00:00Z", saldoT: 96.2, massaSemDescontoT: 0,
-  ultima: { id: "m2", em: "2026-12-10T10:00:00Z", t: 108, teoricoT: 110.1, diferencaT: -2.1, decisao: null }, ...extra,
+  ultima: { id: "m2", em: "2026-12-10T10:00:00Z", t: 108, teoricoT: 110.1, diferencaT: -2.1, decisao: null, decididoEm: null }, ...extra,
 });
 const conta = (extra: Partial<ContaVista> = {}): ContaVista => ({
   id: "c1", usinaId: "u1", usinaNome: "Usina Exemplo", liganteId: "l1", liganteNome: "CAP 50/70", minimoT: 40, aCaminhoT: 30,
@@ -100,7 +102,7 @@ describe("conta aberta: números e botões", () => {
   });
 
   it("só a medição que abriu: ainda não há diferença", () => {
-    ver(LEITOR, { conta: conta({ saldo: saldo({ ultima: { id: "m1", em: "2026-12-01T10:00:00Z", t: 120, teoricoT: null, diferencaT: null, decisao: null } }) }) });
+    ver(LEITOR, { conta: conta({ saldo: saldo({ ultima: { id: "m1", em: "2026-12-01T10:00:00Z", t: 120, teoricoT: null, diferencaT: null, decisao: null, decididoEm: null } }) }) });
     expect(screen.getByTestId("numeros-da-conta")).toHaveTextContent("Diferença na última mediçãoSem diferençaConta aberta em 01/12");
   });
 
@@ -181,6 +183,75 @@ describe("extrato", () => {
     ver(LEITOR, { extrato: extrato([], { leitura: { ok: false, error: "Não foi possível carregar o extrato. Atualize a página." } }) });
     expect(screen.getByText("Não foi possível carregar o extrato. Atualize a página.")).toBeInTheDocument();
     expect(screen.queryByText("Nenhum movimento no período")).toBeNull();
+  });
+});
+
+describe("decidir a diferença da medição", () => {
+  const ultima = (extra: object) => conta({ saldo: saldo({ ultima: { ...saldo().ultima!, ...extra } }) });
+
+  it("mostra teórico, medido e diferença; ajustar vem marcado; o saldo depois segue a escolha; envia decisão e motivo", async () => {
+    vi.mocked(decidirMedicaoAction).mockResolvedValueOnce({ ok: false, error: "Verifique os campos.", fieldErrors: { motivo: "Escreva o motivo da decisão." } });
+    ver(GESTOR);
+    fireEvent.click(botao("Decidir a diferença")!);
+    const d = screen.getByRole("dialog");
+    expect(d).toHaveTextContent("Saldo teórico110,1 tMedido em 10/12, 7h108 tDiferença−2,1 t (−1,9%)");
+    expect(within(d).getByRole("radio", { name: /Ajustar o saldo para o medido/ })).toBeChecked();
+    // O saldo de hoje (96,2 t) já tem lotes depois da medição: o ajuste soma a diferença nele.
+    expect(d).toHaveTextContent("Saldo hoje96,2 tSaldo depois94,1 t");
+    fireEvent.click(within(d).getByRole("radio", { name: /Manter o saldo teórico/ }));
+    expect(d).toHaveTextContent("Saldo depois96,2 t");
+    fireEvent.change(within(d).getByLabelText("Motivo"), { target: { value: "erro de régua" } });
+    fireEvent.submit(d.querySelector("form")!);
+    await waitFor(() => expect(within(d).getByText("Escreva o motivo da decisão.")).toBeInTheDocument());
+    expect(decidirMedicaoAction).toHaveBeenCalledWith({ medicaoId: "m2", decisao: "manter", diferencaT: -2.1, motivo: "erro de régua" });
+  });
+
+  it("só a gestão vê o botão, e só com diferença ainda sem decisão", () => {
+    for (const pode of [FISCAL, LEITOR]) {
+      const { unmount } = ver(pode);
+      expect(botao("Decidir a diferença")).toBeNull();
+      expect(botao("Anular medição")).toBeNull();
+      unmount();
+    }
+    for (const extra of [{ decisao: "manter", decididoEm: "2026-12-11T10:00:00Z" }, { diferencaT: 0 }, { diferencaT: null, teoricoT: null }]) {
+      const { unmount } = ver(GESTOR, { conta: ultima(extra) });
+      expect(botao("Decidir a diferença")).toBeNull();
+      unmount();
+    }
+  });
+
+  it("depois da decisão, o número diz o que foi feito e quando", () => {
+    const { unmount } = ver(LEITOR, { conta: ultima({ decisao: "ajustar", decididoEm: "2026-12-11T10:00:00Z" }) });
+    expect(screen.getByTestId("numeros-da-conta")).toHaveTextContent("−1,9%, ajustada em 11/12");
+    unmount();
+    ver(LEITOR, { conta: ultima({ decisao: "manter", decididoEm: "2026-12-11T10:00:00Z" }) });
+    expect(screen.getByTestId("numeros-da-conta")).toHaveTextContent("−1,9%, mantida em 11/12");
+  });
+
+  it("o gestor anula só a última medição, com motivo", async () => {
+    vi.mocked(anularMedicaoAction).mockResolvedValueOnce({ ok: true });
+    ver(GESTOR);
+    expect(screen.getAllByRole("button", { name: "Anular medição" })).toHaveLength(1);
+    fireEvent.click(within(linha("Medição do tanque")).getByRole("button", { name: "Anular medição" }));
+    const d = screen.getByRole("dialog");
+    fireEvent.change(within(d).getByLabelText("Motivo da anulação"), { target: { value: "régua errada" } });
+    fireEvent.submit(d.querySelector("form")!);
+    await waitFor(() => expect(anularMedicaoAction).toHaveBeenCalledWith({ medicaoId: "m2", motivo: "régua errada" }));
+  });
+
+  it("anular a única medição avisa que a conta fecha", () => {
+    ver(GESTOR, { conta: ultima({ id: "m1", teoricoT: null, diferencaT: null }) });
+    fireEvent.click(within(linha("Abertura por medição")).getByRole("button", { name: "Anular medição" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("A conta volta a ficar sem saldo até o gestor medir de novo.");
+  });
+
+  it("ajuste com lançamento de antes dele mudado avisa na linha", () => {
+    const ajuste = { ...MEDICAO, t: -2.1, saldoT: 107, decisao: "ajustar" as const, detalhe: "perda" };
+    const { unmount } = ver(LEITOR, { extrato: extrato([{ ...ajuste, teoricoT: 109.1 }, ABERTURA]) });
+    expect(linha("Ajuste por medição")).toHaveTextContent("Os lançamentos mudaram depois do ajuste.");
+    unmount();
+    ver(LEITOR, { extrato: extrato([ajuste, ABERTURA]) });
+    expect(linha("Ajuste por medição")).not.toHaveTextContent("Os lançamentos mudaram");
   });
 });
 

@@ -14,6 +14,8 @@ vi.mock("../actions", () => ({
   registrarMedicaoAction: vi.fn(),
   registrarSaidaDiretaAction: vi.fn(),
   anularSaidaDiretaAction: vi.fn(),
+  decidirMedicaoAction: vi.fn(),
+  anularMedicaoAction: vi.fn(),
 }));
 
 import { confirmarChegadaAction } from "../actions";

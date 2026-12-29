@@ -6,7 +6,7 @@ import { paraCampoLocal } from "@/lib/domain/testemunho/extracao";
 import { formatNumeroPtBr } from "@/lib/form/parse-form-value";
 import type { ContaVista, EntregaVista, OpcoesPedido, PedidoVista } from "@/lib/ligante_conta/schema";
 import type { OpcaoDeChegada } from "@/lib/ligante_conta/status";
-import { AcaoPanel, AREA_MOTIVO, Campo, campoCls, CampoMotivo } from "./AcaoPanel";
+import { AcaoPanel, AREA_MOTIVO, Campo, campoCls, CampoMotivo, OpcaoRadio } from "./AcaoPanel";
 import {
   cancelarEntregaAction,
   confirmarChegadaAction,
@@ -98,16 +98,7 @@ function FormChegada({ opcoes, erros }: { opcoes: OpcaoDeChegada[]; erros: Recor
       <fieldset className="space-y-2">
         <legend className="mb-1.5 text-app-label font-semibold text-lichen">Qual entrega chegou?</legend>
         {opcoes.map((o) => (
-          <label
-            key={`${o.alvo}-${o.id}`}
-            className="flex min-h-14 cursor-pointer items-start gap-3 rounded-md border border-input bg-paper px-3 py-2 has-checked:border-accent-500"
-          >
-            <input type="radio" name="escolha" checked={o.id === escolha} onChange={() => setEscolha(o.id)} className="mt-1.5 size-5" />
-            <span>
-              <span className="block text-base font-semibold text-forest-ink">{o.titulo}</span>
-              <span className="block text-app-label text-lichen">{o.detalhe}</span>
-            </span>
-          </label>
+          <OpcaoRadio key={`${o.alvo}-${o.id}`} titulo={o.titulo} detalhe={o.detalhe} name="escolha" checked={o.id === escolha} onChange={() => setEscolha(o.id)} />
         ))}
         {erros.id && <p className="text-app-label text-status-block-dot">{erros.id}</p>}
       </fieldset>

@@ -17,7 +17,7 @@ vi.mock("@/lib/supabase-server", () => ({
   }),
 }));
 
-import { anularSaidaDireta, lerConsumoObra, lerContas, lerExtrato, medirTanque, obrasDaUsina, registrarSaidaDireta, usinaDoAlvo } from "../queries";
+import { anularMedicao, anularSaidaDireta, decidirMedicao, lerConsumoObra, lerContas, lerExtrato, medirTanque, obrasDaUsina, registrarSaidaDireta, usinaDoAlvo } from "../queries";
 
 const ID = "00000000-0000-4000-8000-000000000001";
 const T1 = "00000000-0000-4000-8000-0000000000a1";
@@ -46,6 +46,13 @@ describe("gravar", () => {
     expect(h.rpc).toHaveBeenLastCalledWith("ligante_saida_direta_anular", { p_saida: ID, p_motivo: "engano" });
   });
 
+  it("decisão da diferença e anulação da medição", async () => {
+    await decidirMedicao({ medicaoId: ID, decisao: "ajustar", diferencaT: -2.1, motivo: "perda" });
+    expect(h.rpc).toHaveBeenLastCalledWith("ligante_medicao_decidir", { p_medicao: ID, p_decisao: "ajustar", p_diferenca: -2.1, p_motivo: "perda" });
+    await anularMedicao({ medicaoId: ID, motivo: "régua" });
+    expect(h.rpc).toHaveBeenLastCalledWith("ligante_medicao_anular", { p_medicao: ID, p_motivo: "régua" });
+  });
+
   it("a frase do banco chega à tela", async () => {
     const frase = "Já existe medição nesta hora ou depois dela. Confira a data e a hora.";
     h.rpc.mockResolvedValue({ data: null, error: { code: "23514", message: frase } });
@@ -55,6 +62,8 @@ describe("gravar", () => {
   it("a usina da saída direta vem da conta dela", async () => {
     h.tabelas.ligante_saida_direta = { data: [{ conta: { usina_id: "u1" } }], error: null };
     expect(await usinaDoAlvo({ saidaId: ID })).toBe("u1");
+    h.tabelas.ligante_medicao = { data: [{ conta: { usina_id: "u2" } }], error: null };
+    expect(await usinaDoAlvo({ medicaoId: ID })).toBe("u2");
   });
 });
 
@@ -79,7 +88,7 @@ describe("lerContas: saldo", () => {
     expect(r.ok && r.contas[0].saldo).toEqual({
       abertaEm: "2026-12-01T10:00:00Z",
       saldoT: 96.2,
-      ultima: { id: "m2", em: "2026-12-10T10:30:00Z", t: 108, teoricoT: 110.1, diferencaT: -2.1, decisao: "ajustar" },
+      ultima: { id: "m2", em: "2026-12-10T10:30:00Z", t: 108, teoricoT: 110.1, diferencaT: -2.1, decisao: "ajustar", decididoEm: "2026-12-10T12:00:00Z" },
       massaSemDescontoT: 0,
     });
     expect(r.ok && r.contas[1].saldo).toBeNull();

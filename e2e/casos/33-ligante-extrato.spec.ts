@@ -3,8 +3,9 @@ import { consultarBanco, semearCampo, semearLigante } from "../lib/semente";
 import { clicarAte, entrar, irPara, paginaInterativa } from "../lib/sessao";
 import { entrarNaObra } from "../lib/usuarios";
 
-// Saldo e extrato da conta de ligante (0250): o gestor abre a conta com a primeira medição, o operador registra uma saída direta para a
-// pista, o fiscal da usina mede e o sistema mostra a diferença, e o gestor anula a saída com motivo. Dados fictícios.
+// Saldo e extrato da conta de ligante (0250 e 0251): o gestor abre a conta com a primeira medição, o operador registra uma saída direta para a
+// pista, o fiscal da usina mede e o sistema mostra a diferença, o gestor ajusta o saldo, anula a saída e anula a medição, com motivo.
+// Dados fictícios.
 
 const ontem = () => {
   const d = new Date(Date.now() - 27 * 3_600_000);
@@ -78,16 +79,44 @@ test("Da primeira medição à diferença: gestor, operador e fiscal da usina", 
   await expect(f.getByTestId("numeros-da-conta")).toContainText("−1 t");
   await expect(f.getByTestId("numeros-da-conta")).toContainText("95 t");
 
-  // Gestor: anula a saída, com motivo. As 5 t voltam.
+  await expect(f.getByRole("button", { name: "Decidir a diferença" })).toHaveCount(0);
+
+  // Gestor: decide ajustar, com motivo. O saldo passa a ser o medido.
   await irPara(g, `/ligantes/${conta}`);
   await paginaInterativa(g);
+  const extrato = g.getByTestId("extrato-ligante");
+  const numeros = g.getByTestId("numeros-da-conta");
+  const decidir = await abrirPainel(g, "Decidir a diferença");
+  await expect(decidir.getByRole("radio", { name: /Ajustar o saldo para o medido/ })).toBeChecked();
+  await decidir.getByRole("button", { name: "Gravar decisão" }).click();
+  await expect(decidir.getByText("Escreva o motivo da decisão.")).toBeVisible();
+  await decidir.getByLabel("Motivo").fill("Perda no aquecimento");
+  await decidir.getByRole("button", { name: "Gravar decisão" }).click();
+  await expect(decidir).toHaveCount(0);
+  await expect(numeros).toContainText("Saldo teórico94 t");
+  await expect(numeros).toContainText("ajustada em");
+  await expect(extrato.getByText("Ajuste por medição")).toBeVisible();
+  await expect(extrato.getByText("Os lançamentos mudaram depois do ajuste.")).toHaveCount(0);
+  await expect(g.getByRole("button", { name: "Decidir a diferença" })).toHaveCount(0);
+
+  // Gestor: anula a saída, com motivo. As 5 t voltam, e o extrato avisa que o ajuste foi feito com outros lançamentos.
   const anular = await abrirPainel(g, "Anular saída");
   await anular.getByRole("button", { name: "Anular saída" }).click();
   await expect(anular.getByText("Escreva o motivo da anulação.")).toBeVisible();
   await anular.getByLabel("Motivo da anulação").fill("Caminhão voltou cheio");
   await anular.getByRole("button", { name: "Anular saída" }).click();
   await expect(anular).toHaveCount(0);
-  await expect(g.getByTestId("extrato-ligante").getByText("Saída direta para a pista")).toHaveCount(0);
+  await expect(extrato.getByText("Saída direta para a pista")).toHaveCount(0);
+  await expect(extrato.getByText("Os lançamentos mudaram depois do ajuste.")).toBeVisible();
+  await expect(numeros).toContainText("Saldo teórico99 t");
   const [motivo] = await consultarBanco(`select anulada_motivo from ligante_saida_direta where conta_id = '${conta}'`);
   expect(motivo).toBe("Caminhão voltou cheio");
+
+  // Gestor: anula a medição. O ajuste sai junto e a conta volta às 100 t da abertura.
+  const anularMedicao = await abrirPainel(g, "Anular medição");
+  await anularMedicao.getByLabel("Motivo da anulação").fill("Régua errada");
+  await anularMedicao.getByRole("button", { name: "Anular medição" }).click();
+  await expect(anularMedicao).toHaveCount(0);
+  await expect(extrato.getByText("Ajuste por medição")).toHaveCount(0);
+  await expect(numeros).toContainText("Saldo teórico100 t");
 });

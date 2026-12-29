@@ -5,7 +5,7 @@ import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { TabPanel, Tabs } from "@/components/ui/Tabs";
-import { formatDate, formatDecimalAte } from "@/lib/domain/format";
+import { formatDate } from "@/lib/domain/format";
 import { diferencaPct, situacaoConta } from "@/lib/domain/ligante/conta";
 import { paraCampoLocal } from "@/lib/domain/testemunho/extracao";
 import type { ContaVista, EntregaVista, OpcoesPedido, PedidoVista, PodeLigante } from "@/lib/ligante_conta/schema";
@@ -17,6 +17,7 @@ import {
   STATUS_CONTA,
   STATUS_ENTREGA,
   STATUS_PEDIDO,
+  textoPct,
   textoT,
   textoTComSinal,
   type OpcaoDeChegada,
@@ -32,7 +33,7 @@ import {
   MinimoPanel,
   NovoPedidoPanel,
 } from "./Paineis";
-import { MedicaoPanel, SaidaDiretaPanel } from "./PaineisSaldo";
+import { DecidirDiferencaPanel, MedicaoPanel, SaidaDiretaPanel, type MedicaoComDiferenca } from "./PaineisSaldo";
 
 export interface ContaDetalheProps {
   conta: ContaVista;
@@ -132,7 +133,8 @@ function diferenca(conta: ContaVista): { valor: string; apoio: string } {
   const em = diaMes(u.em);
   if (u.diferencaT === null) return { valor: "Sem diferença", apoio: `Conta aberta em ${em}` };
   const pct = diferencaPct(u.diferencaT, u.teoricoT);
-  return { valor: textoTComSinal(u.diferencaT), apoio: `${pct === null ? "" : `${formatDecimalAte(pct, 1).replace("-", "−")}%, `}medida em ${em}` };
+  const quando = u.decisao && u.decididoEm ? `${u.decisao === "ajustar" ? "ajustada" : "mantida"} em ${diaMes(u.decididoEm)}` : `medida em ${em}`;
+  return { valor: textoTComSinal(u.diferencaT), apoio: pct === null ? quando : `${textoPct(pct)}, ${quando}` };
 }
 
 function Numeros({ conta }: { conta: ContaVista }) {
@@ -153,12 +155,19 @@ function Numeros({ conta }: { conta: ContaVista }) {
   );
 }
 
+/** Última medição que ainda espera a decisão do gestor; sem diferença não há o que decidir. */
+function aDecidir(conta: ContaVista): MedicaoComDiferenca | null {
+  const u = conta.saldo?.ultima;
+  return u && !u.decisao && u.teoricoT !== null && u.diferencaT ? { ...u, teoricoT: u.teoricoT, diferencaT: u.diferencaT } : null;
+}
+
 /** Uma conta: três números, as ações que a sessão pode e as abas Extrato e Pedidos. */
 export function ContaDetalhe({ conta, pode, opcoesPedido, opcoesChegada, obrasSaida, extrato, hoje }: ContaDetalheProps) {
   const [escolhida, setAba] = useState<string | null>(null);
   // Sem escolha da pessoa, a aba segue a conta: gravar a primeira medição leva ao extrato.
   const aba = escolhida ?? (conta.saldo ? "extrato" : "pedidos");
   const situacao = situacaoConta({ saldoT: conta.saldo?.saldoT ?? null, minimoT: conta.minimoT });
+  const pendente = pode.gerir ? aDecidir(conta) : null;
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
@@ -166,6 +175,7 @@ export function ContaDetalhe({ conta, pode, opcoesPedido, opcoesChegada, obrasSa
         {pode.gerir && <MinimoPanel conta={conta} />}
         {opcoesPedido && <NovoPedidoPanel opcoes={opcoesPedido} liganteId={conta.liganteId} ctaVariant="outline" />}
         {pode.receber && conta.saldo && obrasSaida.length > 0 && <SaidaDiretaPanel conta={conta} saldoT={conta.saldo.saldoT} obras={obrasSaida} />}
+        {pendente && conta.saldo && <DecidirDiferencaPanel conta={conta} saldoT={conta.saldo.saldoT} medicao={pendente} />}
         {/* A medição que abre a conta é só da gestão. */}
         {pode.receber && (conta.saldo || pode.gerir) && <MedicaoPanel conta={conta} />}
         {pode.receber && <ConfirmarChegadaPanel opcoes={opcoesChegada} ctaVariant="fill" />}

@@ -6,11 +6,13 @@ import { podeGerirLigante, podeMarcarLigante, podeReceberLigante, requireUser } 
 import { fieldErrorsFrom } from "@/lib/form/field-errors";
 import {
   anularChegada,
+  anularMedicao,
   anularSaidaDireta,
   cancelarEntrega,
   confirmarChegada,
   corrigirChegada,
   criarPedido,
+  decidirMedicao,
   definirMinimo,
   encerrarPedido,
   marcarACaminho,
@@ -20,11 +22,13 @@ import {
 } from "@/lib/ligante_conta/queries";
 import {
   ANULACAO_SCHEMA,
+  ANULAR_MEDICAO_SCHEMA,
   ANULAR_SAIDA_SCHEMA,
   A_CAMINHO_SCHEMA,
   CANCELAMENTO_SCHEMA,
   CHEGADA_SCHEMA,
   CORRECAO_SCHEMA,
+  DECIDIR_MEDICAO_SCHEMA,
   ENCERRAMENTO_SCHEMA,
   MEDICAO_SCHEMA,
   MINIMO_SCHEMA,
@@ -33,7 +37,7 @@ import {
 } from "@/lib/ligante_conta/schema";
 
 /**
- * Conta de ligante (0249 e 0250). Cada ação: sessão, validação, usina do alvo, papel na usina (a mesma função do botão), gravar.
+ * Conta de ligante (0249 a 0251). Cada ação: sessão, validação, usina do alvo, papel na usina (a mesma função do botão), gravar.
  * O banco confere tudo de novo; aqui a frase de papel sai antes de ir ao banco.
  */
 
@@ -124,4 +128,14 @@ export async function registrarSaidaDiretaAction(entrada: Entrada): Promise<Acao
 export async function anularSaidaDiretaAction(entrada: Entrada): Promise<AcaoLigante> {
   await requireUser();
   return executar(entrada, ANULAR_SAIDA_SCHEMA, (v) => usinaDoAlvo({ saidaId: v.saidaId }), (u) => podeGerirLigante(u), SO_GESTOR, anularSaidaDireta);
+}
+
+export async function decidirMedicaoAction(entrada: Entrada): Promise<AcaoLigante> {
+  await requireUser();
+  return executar(entrada, DECIDIR_MEDICAO_SCHEMA, (v) => usinaDoAlvo({ medicaoId: v.medicaoId }), (u) => podeGerirLigante(u), SO_GESTOR, decidirMedicao);
+}
+
+export async function anularMedicaoAction(entrada: Entrada): Promise<AcaoLigante> {
+  await requireUser();
+  return executar(entrada, ANULAR_MEDICAO_SCHEMA, (v) => usinaDoAlvo({ medicaoId: v.medicaoId }), (u) => podeGerirLigante(u), SO_GESTOR, anularMedicao);
 }

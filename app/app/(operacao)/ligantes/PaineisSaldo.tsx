@@ -3,22 +3,26 @@
 import { useState } from "react";
 import { paraCampoLocal } from "@/lib/domain/testemunho/extracao";
 import { parseNumeroPtBr } from "@/lib/form/parse-form-value";
-import type { ContaVista } from "@/lib/ligante_conta/schema";
-import { textoT } from "@/lib/ligante_conta/status";
-import { AcaoPanel, AREA_MOTIVO, Campo, campoCls, CampoMotivo } from "./AcaoPanel";
-import { anularSaidaDiretaAction, registrarMedicaoAction, registrarSaidaDiretaAction } from "./actions";
+import type { ContaVista, DecisaoMedicao, SaldoVista } from "@/lib/ligante_conta/schema";
+import { diaHora, textoPct, textoT } from "@/lib/ligante_conta/status";
+import { diferencaPct } from "@/lib/domain/ligante/conta";
+import { AcaoPanel, AREA_MOTIVO, Campo, campoCls, CampoMotivo, OpcaoRadio } from "./AcaoPanel";
+import { anularMedicaoAction, anularSaidaDiretaAction, decidirMedicaoAction, registrarMedicaoAction, registrarSaidaDiretaAction } from "./actions";
 
-/** Formulários que mexem no saldo (0250): medição do tanque, saída direta para a pista e anulação da saída. */
+/** Formulários que mexem no saldo (0250 e 0251): medição do tanque, decisão da diferença, saída direta para a pista e anulações. */
 
 /** Número digitado; vazio ou inválido conta zero só na conta ao vivo, quem recusa é o esquema. */
 const numero = (s: string) => parseNumeroPtBr(s) || 0;
 
-/** `forte`: a linha do resultado, a única que o leitor de tela anuncia enquanto a pessoa digita. */
-function LinhaValor({ rotulo, valor, forte }: { rotulo: string; valor: number; forte?: boolean }) {
+/** `vivo`: a linha do resultado, a única que o leitor de tela anuncia enquanto a pessoa preenche. */
+function LinhaValor({ rotulo, valor, apoio, forte, vivo }: { rotulo: string; valor: number; apoio?: string; forte?: boolean; vivo?: boolean }) {
   return (
-    <div aria-live={forte ? "polite" : undefined} aria-atomic={forte} className={`flex justify-between gap-3 ${forte ? "font-bold" : ""}`}>
+    <div aria-live={vivo ? "polite" : undefined} aria-atomic={vivo} className={`flex justify-between gap-3 ${forte || vivo ? "font-bold" : ""}`}>
       <dt>{rotulo}</dt>
-      <dd className="tnum">{textoT(valor)}</dd>
+      <dd className="tnum text-right">
+        {textoT(valor)}
+        {apoio}
+      </dd>
     </div>
   );
 }
@@ -30,7 +34,7 @@ export function SaldoAoVivo({ saldoT, rotulo, digitado, sinal }: { saldoT: numbe
     <dl className="space-y-1 border-t border-data pt-3 text-app-body text-forest-ink">
       <LinhaValor rotulo="Saldo antes" valor={saldoT} />
       <LinhaValor rotulo={rotulo} valor={t} />
-      <LinhaValor rotulo="Saldo depois" valor={saldoT + t} forte />
+      <LinhaValor rotulo="Saldo depois" valor={saldoT + t} vivo />
     </dl>
   );
 }
@@ -72,7 +76,7 @@ function FormMedicao({ conta, erros }: { conta: Pick<ContaVista, "tanques">; err
         </Campo>
       ) : (
         <dl className="border-t border-data pt-3 text-app-body text-forest-ink">
-          <LinhaValor rotulo="Total medido" valor={Object.values(toneladas).reduce((s, v) => s + numero(v), 0)} forte />
+          <LinhaValor rotulo="Total medido" valor={Object.values(toneladas).reduce((s, v) => s + numero(v), 0)} vivo />
         </dl>
       )}
       <Campo id="medicao-obs" label="Observação (opcional)" erro={erros.observacao}>
@@ -148,6 +152,78 @@ export function SaidaDiretaPanel({ conta, saldoT, obras }: { conta: Pick<ContaVi
       executar={registrarSaidaDiretaAction}
     >
       {(erros) => <FormSaida conta={conta} saldoT={saldoT} obras={obras} erros={erros} />}
+    </AcaoPanel>
+  );
+}
+
+const OPCOES_DECISAO: { valor: DecisaoMedicao; titulo: string; detalhe: string }[] = [
+  { valor: "ajustar", titulo: "Ajustar o saldo para o medido", detalhe: "A diferença entra no extrato" },
+  { valor: "manter", titulo: "Manter o saldo teórico", detalhe: "A diferença fica só registrada" },
+];
+
+type Ultima = NonNullable<SaldoVista["ultima"]>;
+/** Medição com diferença: não é a que abriu a conta. */
+export type MedicaoComDiferenca = Ultima & { teoricoT: number; diferencaT: number };
+
+function FormDecisao({ saldoT, medicao, erros }: { saldoT: number; medicao: MedicaoComDiferenca; erros: Record<string, string> }) {
+  const [decisao, setDecisao] = useState<DecisaoMedicao>("ajustar");
+  const pct = diferencaPct(medicao.diferencaT, medicao.teoricoT);
+  return (
+    <>
+      <input type="hidden" name="medicaoId" value={medicao.id} />
+      <dl className="space-y-1 text-app-body text-forest-ink">
+        <LinhaValor rotulo="Saldo teórico" valor={medicao.teoricoT} />
+        <LinhaValor rotulo={`Medido em ${diaHora(medicao.em)}`} valor={medicao.t} />
+        <LinhaValor rotulo="Diferença" valor={medicao.diferencaT} apoio={pct === null ? undefined : ` (${textoPct(pct)})`} forte />
+      </dl>
+      <fieldset className="space-y-2">
+        <legend className="mb-1.5 text-app-label font-semibold text-lichen">O que fazer?</legend>
+        {OPCOES_DECISAO.map((o) => (
+          <OpcaoRadio key={o.valor} titulo={o.titulo} detalhe={o.detalhe} name="decisao" value={o.valor} checked={o.valor === decisao} onChange={() => setDecisao(o.valor)} />
+        ))}
+      </fieldset>
+      <CampoMotivo id="decisao-motivo" label="Motivo" erro={erros.motivo ?? erros.decisao ?? erros.medicaoId} />
+      <dl className="space-y-1 border-t border-data pt-3 text-app-body text-forest-ink">
+        {/* O saldo de hoje já conta o que veio depois da medição: o ajuste soma a diferença nele. */}
+        {saldoT !== medicao.teoricoT && <LinhaValor rotulo="Saldo hoje" valor={saldoT} />}
+        <LinhaValor rotulo="Saldo depois" valor={decisao === "ajustar" ? saldoT + medicao.diferencaT : saldoT} vivo />
+      </dl>
+      <ul className="list-disc space-y-1 pl-5 text-app-label text-lichen">
+        <li>Só o gestor decide, uma vez, e o motivo é obrigatório.</li>
+        <li>Sem decisão, o saldo não muda.</li>
+        <li>Se uma chegada antiga for corrigida depois, o extrato avisa que os lançamentos mudaram.</li>
+      </ul>
+    </>
+  );
+}
+
+export function DecidirDiferencaPanel({ conta, saldoT, medicao }: { conta: Pick<ContaVista, "usinaNome" | "liganteNome">; saldoT: number; medicao: MedicaoComDiferenca }) {
+  return (
+    <AcaoPanel title="Decidir a diferença" subtitle={`${conta.usinaNome}, ${conta.liganteNome}`} ctaLabel="Decidir a diferença" enviarLabel="Gravar decisão" executar={(v) => decidirMedicaoAction({ ...v, diferencaT: medicao.diferencaT })}>
+      {(erros) => <FormDecisao saldoT={saldoT} medicao={medicao} erros={erros} />}
+    </AcaoPanel>
+  );
+}
+
+export function AnularMedicaoPanel({ medicao }: { medicao: Ultima }) {
+  return (
+    <AcaoPanel
+      title={`Anular medição de ${diaHora(medicao.em)}`}
+      subtitle={
+        medicao.teoricoT === null
+          ? "A conta volta a ficar sem saldo até o gestor medir de novo. O registro fica no histórico."
+          : "A medição sai do extrato, com o ajuste dela, se houver, e a anterior volta a ser a última. O registro fica no histórico."
+      }
+      ctaLabel="Anular medição"
+      enviarLabel="Anular medição"
+      executar={anularMedicaoAction}
+    >
+      {(erros) => (
+        <>
+          <input type="hidden" name="medicaoId" value={medicao.id} />
+          <CampoMotivo id="anular-medicao" label="Motivo da anulação" erro={erros.motivo ?? erros.medicaoId} />
+        </>
+      )}
     </AcaoPanel>
   );
 }

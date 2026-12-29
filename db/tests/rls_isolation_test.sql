@@ -34369,6 +34369,102 @@ exception when others then perform pg_temp.tp_res('C1565_0250_permissao_das_func
 end $$;
 
 -- ----------------------------------------------------------------------------
+-- 0251: o gestor decide a diferença da medição (ajustar ou manter) e anula a última medição. Casos C1566 a C1570. Cenário da 0250.
+-- ----------------------------------------------------------------------------
+create function pg_temp.q_dec(p_med text, p_decisao text, p_motivo text, p_vista numeric default -2.1) returns text language sql as $$
+  select format('select public.ligante_medicao_decidir(%L, %L, %L, %L)::text', p_med, p_decisao, p_vista, p_motivo) $$;
+create function pg_temp.q_anm(p_med text, p_motivo text) returns text language sql as $$
+  select format('select public.ligante_medicao_anular(%L, %L)::text', p_med, p_motivo) $$;
+-- Medição válida da conta: a n-ésima, da mais nova (1) para a mais antiga.
+create function pg_temp.md_id(p_k text, p_n int) returns text language sql as $$
+  select m.id::text from public.ligante_medicao m where m.conta_id = pg_temp.lg_k(p_k)::uuid and m.anulada_em is null order by m.medido_em desc offset p_n - 1 limit 1 $$;
+-- medido/teórico refeito/diferença/decisão da última medição, como a tela lê.
+create function pg_temp.md_vista(p_k text) returns text language sql as $$
+  select pg_temp.lg_val('G', format('select concat_ws(''/'', trim_scale(ultima_medicao_t), trim_scale(teorico_na_medicao_t), trim_scale(diferenca_t), decisao) from public.ligante_contas() where conta_id = %L', pg_temp.lg_k(p_k))) $$;
+create function pg_temp.md_linha(p_k text, p_med text) returns text language sql as $$
+  select pg_temp.lg_val('G', format('select concat_ws(''/'', trim_scale(t), trim_scale(saldo_t), trim_scale(medido_t), trim_scale(teorico_t), decisao, detalhe) from public.ligante_extrato(%L) where ref_id = %L', pg_temp.lg_k(p_k), p_med)) $$;
+
+-- C1566 — ajustar: só o gestor, com motivo, só a última medição, uma vez; a medição que abriu a conta não tem diferença. O saldo vai para o medido e o que veio depois dela continua contando.
+do $$
+declare u text := pg_temp.md_id('sc_cap', 1); papel text; dados text; antes text; decide text; depois text; de_novo text; grav text; ok boolean;
+begin
+  papel := pg_temp.lg_multi('O F R P L B', pg_temp.q_dec(u, 'ajustar', 'perda no aquecimento'));
+  dados := concat_ws(' ', pg_temp.lg_r('G', pg_temp.q_dec(u, 'ajustar', '  ')), pg_temp.lg_r('G', pg_temp.q_dec(u, 'ajustar', null)), pg_temp.lg_r('G', pg_temp.q_dec(u, 'ajustar', repeat('x', 501))),
+    pg_temp.lg_r('G', pg_temp.q_dec(u, 'talvez', 'motivo')), pg_temp.lg_r('G', pg_temp.q_dec(u, null, 'motivo')), pg_temp.lg_r('G', pg_temp.q_dec('00000000-0000-0000-0000-0000002519ff', 'ajustar', 'motivo')),
+    pg_temp.lg_r('G', pg_temp.q_dec(pg_temp.md_id('sc_cap', 2), 'ajustar', 'motivo')), pg_temp.lg_r('G', pg_temp.q_dec(pg_temp.md_id('sc_tq', 2), 'ajustar', 'motivo', 0)),
+    pg_temp.lg_r('G', pg_temp.q_dec(pg_temp.md_id('sc_emu', 1), 'ajustar', 'motivo')),
+    -- A tela aberta antes de uma correção mostra outra diferença: nem ajustar nem manter grava o que o gestor não viu.
+    pg_temp.lg_r('G', pg_temp.q_dec(u, 'ajustar', 'motivo', -1.1)), pg_temp.lg_r('G', pg_temp.q_dec(u, 'manter', 'motivo', -1.1)), pg_temp.lg_r('G', pg_temp.q_dec(u, 'ajustar', 'motivo', null)));
+  antes := concat_ws(' ', pg_temp.sd_saldo('G', 'sc_cap'), pg_temp.md_vista('sc_cap'));
+  decide := pg_temp.lg_r('G', pg_temp.q_dec(u, 'ajustar', ' perda no aquecimento '));
+  depois := concat_ws(' ', pg_temp.sd_saldo('G', 'sc_cap'), pg_temp.md_vista('sc_cap'), pg_temp.md_linha('sc_cap', u));
+  de_novo := concat_ws(' ', pg_temp.lg_r('G', pg_temp.q_dec(u, 'manter', 'mudei de ideia')), pg_temp.lg_r('A', pg_temp.q_dec(u, 'ajustar', 'de novo')));
+  select concat_ws('/', decidido_por = pg_temp.lg_u('G')::uuid, decidido_em is not null, decisao_motivo) into grav from public.ligante_medicao where id = u::uuid;
+  ok := papel = 'E:42501 E:42501 E:42501 E:P0002 E:P0002 E:P0002' and dados = 'E:23514 E:23514 E:23514 E:23514 E:23514 E:P0002 E:23514 E:23514 E:23514 E:23514 E:23514 E:23514'
+    and antes = '99.5 100/102.1/-2.1' and decide = 'ok' and depois = '97.4 100/102.1/-2.1/ajustar -2.1/100/100/102.1/ajustar/perda no aquecimento'
+    and de_novo = 'E:23514 E:23514' and grav = 't/t/perda no aquecimento';
+  perform pg_temp.tp_res('C1566_0251_ajustar_leva_o_saldo_ao_medido', coalesce(ok, false), format('papel=%s · dados ruins=%s · antes=%s · decidir=%s · depois=%s · de novo=%s · gravado=%s', papel, dados, antes, decide, depois, de_novo, grav));
+exception when others then perform pg_temp.tp_res('C1566_0251_ajustar_leva_o_saldo_ao_medido', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1567 — chegada antiga corrigida depois do ajuste: a diferença se refaz, o ajuste gravado fica como foi decidido.
+do $$
+declare u text := pg_temp.md_id('sc_cap', 1); corrige text; depois text; volta text; ok boolean;
+begin
+  corrige := pg_temp.lg_r('G', format('select public.ligante_recebimento_corrigir(%L, 29.5, ''T250-101'', null, null, %L, false, ''balança conferida'')::text', pg_temp.lg_k('se1'), pg_temp.sd_em(4, '10:00')));
+  depois := concat_ws(' ', pg_temp.sd_saldo('G', 'sc_cap'), pg_temp.md_vista('sc_cap'), pg_temp.md_linha('sc_cap', u));
+  volta := pg_temp.lg_r('G', format('select public.ligante_recebimento_corrigir(%L, 30.5, ''T250-101'', null, null, %L, false, ''era o certo'')::text', pg_temp.lg_k('se1'), pg_temp.sd_em(4, '10:00')));
+  ok := corrige = 'ok' and depois = '96.4 100/101.1/-1.1/ajustar -2.1/99/100/101.1/ajustar/perda no aquecimento' and volta = 'ok' and pg_temp.sd_saldo('G', 'sc_cap') = '97.4';
+  perform pg_temp.tp_res('C1567_0251_ajuste_fica_como_decidido', coalesce(ok, false), format('corrigir=%s · depois=%s · voltar=%s', corrige, depois, volta));
+exception when others then perform pg_temp.tp_res('C1567_0251_ajuste_fica_como_decidido', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1568 — manter: a diferença fica registrada e o saldo não muda. O administrador também decide.
+do $$
+declare c text := pg_temp.lg_k('sc_tq'); mede text; decide text; depois text; ok boolean;
+begin
+  mede := pg_temp.lg_r('F', pg_temp.q_med(c, pg_temp.sd_em(12, '07:00'), '[{"tanque_id":"00000000-0000-0000-0000-0000002502a1","volume_m3":31,"temperatura_c":150,"t":30},{"tanque_id":"00000000-0000-0000-0000-0000002502a2","volume_m3":0,"temperatura_c":null,"t":0}]', null));
+  decide := pg_temp.lg_r('A', pg_temp.q_dec(pg_temp.md_id('sc_tq', 1), 'manter', 'régua com defeito', -8.2));
+  depois := concat_ws(' ', pg_temp.sd_saldo('G', 'sc_tq'), pg_temp.md_vista('sc_tq'), pg_temp.md_linha('sc_tq', pg_temp.md_id('sc_tq', 1)));
+  ok := mede = 'ok' and decide = 'ok' and depois = '38.2 30/38.2/-8.2/manter 0/38.2/30/38.2/manter/régua com defeito';
+  perform pg_temp.tp_res('C1568_0251_manter_nao_muda_o_saldo', coalesce(ok, false), format('medir=%s · decidir=%s · depois=%s', mede, decide, depois));
+exception when others then perform pg_temp.tp_res('C1568_0251_manter_nao_muda_o_saldo', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1569 — anular: só o gestor, com motivo, só a última, uma vez; o ajuste sai junto e dá para medir de novo na mesma hora. Anulada não recebe decisão.
+-- Anular a única medição fecha a conta: sem saldo, saída direta recusada, e só o gestor abre de novo; o que estava lançado volta a contar.
+do $$
+declare u text := pg_temp.md_id('sc_cap', 1); a text := pg_temp.md_id('sc_emu', 1); emu text := pg_temp.lg_k('sc_emu'); a100 constant text := '00000000-0000-0000-0000-00000000a100';
+  papel text; dados text; anula text; de_novo text; fecha text; reabre text; ok boolean;
+begin
+  papel := pg_temp.lg_multi('O F R P L B', pg_temp.q_anm(u, 'medida errada'));
+  dados := concat_ws(' ', pg_temp.lg_r('G', pg_temp.q_anm(u, ' ')), pg_temp.lg_r('G', pg_temp.q_anm(u, null)), pg_temp.lg_r('G', pg_temp.q_anm(u, repeat('x', 501))),
+    pg_temp.lg_r('G', pg_temp.q_anm('00000000-0000-0000-0000-0000002519ff', 'motivo')), pg_temp.lg_r('G', pg_temp.q_anm(pg_temp.md_id('sc_cap', 2), 'motivo')));
+  anula := concat_ws(' ', pg_temp.lg_r('G', pg_temp.q_anm(u, 'medida errada')), pg_temp.sd_saldo('G', 'sc_cap'), coalesce(pg_temp.md_linha('sc_cap', u), 'fora'),
+    pg_temp.lg_r('G', pg_temp.q_anm(u, 'de novo')), pg_temp.lg_r('G', pg_temp.q_dec(u, 'ajustar', 'tarde demais')));
+  de_novo := concat_ws(' ', pg_temp.lg_r('O', pg_temp.q_med(pg_temp.lg_k('sc_cap'), pg_temp.sd_em(10, '12:00'), '[]', 101)), pg_temp.md_vista('sc_cap'));
+  fecha := concat_ws(' ', pg_temp.sd_saldo('G', 'sc_emu'), pg_temp.lg_r('G', pg_temp.q_anm(a, 'usina errada')), pg_temp.sd_saldo('G', 'sc_emu'), pg_temp.lg_r('G', pg_temp.q_sd(emu, a100, 1, pg_temp.sd_em(9, '12:00'))));
+  reabre := concat_ws(' ', pg_temp.lg_r('O', pg_temp.q_med(emu, pg_temp.sd_em(1, '07:00'), '[]', 12)), pg_temp.lg_r('G', pg_temp.q_med(emu, pg_temp.sd_em(1, '07:00'), '[]', 12)), pg_temp.sd_saldo('G', 'sc_emu'));
+  ok := papel = 'E:42501 E:42501 E:42501 E:P0002 E:P0002 E:P0002' and dados = 'E:23514 E:23514 E:23514 E:P0002 E:23514' and anula = 'ok 99.5 fora E:23514 E:23514'
+    and de_novo = 'ok 101/102.1/-1.1' and fecha = '7 ok sem saldo E:23514' and reabre = 'E:42501 ok 9';
+  perform pg_temp.tp_res('C1569_0251_anular_a_ultima_medicao', coalesce(ok, false), format('papel=%s · dados ruins=%s · anular=%s · medir de novo=%s · fechar=%s · reabrir=%s', papel, dados, anula, de_novo, fecha, reabre));
+exception when others then perform pg_temp.tp_res('C1569_0251_anular_a_ultima_medicao', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1570 — as duas funções são `definer`, só para quem entrou; a tabela continua sem escrita direta.
+do $$
+declare publico text; direta text; ok boolean;
+begin
+  select string_agg(p.proname, ',' order by p.proname) into publico from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.proname in ('ligante_medicao_decidir', 'ligante_medicao_anular') and p.prosecdef
+     and has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute');
+  direta := pg_temp.lg_multi('A G O', 'with u as (update public.ligante_medicao set decisao = ''ajustar'', ajuste_t = 50 returning 1) select count(*)::text from u');
+  ok := publico = 'ligante_medicao_anular,ligante_medicao_decidir' and direta = 'E:42501 E:42501 E:42501';
+  perform pg_temp.tp_res('C1570_0251_permissao_das_funcoes', coalesce(ok, false), format('públicas=%s · escrita direta=%s', publico, direta));
+exception when others then perform pg_temp.tp_res('C1570_0251_permissao_das_funcoes', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------
 \echo 'Resultados do teste de isolamento RLS:'

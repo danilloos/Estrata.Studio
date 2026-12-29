@@ -1,5 +1,5 @@
 /**
- * Conta de ligante: pedido e chegada (migration 0249), saldo, extrato, medição e saída direta (0250). Esquemas dos formulários e tipos que a tela recebe.
+ * Conta de ligante: pedido e chegada (migration 0249), saldo, extrato, medição e saída direta (0250), decisão da diferença (0251). Esquemas dos formulários e tipos que a tela recebe.
  * Toneladas e hora vêm como texto da tela (vírgula decimal, horário de Brasília) e saem como número e instante.
  */
 import { z } from "@/lib/zod";
@@ -181,6 +181,15 @@ export type SaidaDiretaValores = z.infer<typeof SAIDA_DIRETA_SCHEMA>;
 
 export const ANULAR_SAIDA_SCHEMA = z.object({ saidaId: id("Saída não identificada."), motivo: motivo("Escreva o motivo da anulação.") });
 
+export const DECIDIR_MEDICAO_SCHEMA = z.object({
+  medicaoId: id("Medição não identificada."),
+  decisao: z.enum(["ajustar", "manter"], "Escolha ajustar ou manter o saldo."),
+  /** A diferença que a tela mostrou; o banco recusa se ela já mudou. */
+  diferencaT: z.number("Diferença não identificada."),
+  motivo: motivo("Escreva o motivo da decisão."),
+});
+export const ANULAR_MEDICAO_SCHEMA = z.object({ medicaoId: id("Medição não identificada."), motivo: motivo("Escreva o motivo da anulação.") });
+
 export interface RecebimentoVista {
   numero: number;
   pesoT: number;
@@ -242,7 +251,7 @@ export interface SaldoVista {
   abertaEm: string;
   saldoT: number;
   /** Teórico e diferença são nulos na medição que abriu a conta. */
-  ultima: { id: string; em: string; t: number; teoricoT: number | null; diferencaT: number | null; decisao: DecisaoMedicao | null } | null;
+  ultima: { id: string; em: string; t: number; teoricoT: number | null; diferencaT: number | null; decisao: DecisaoMedicao | null; decididoEm: string | null } | null;
   /** Massa produzida com receita sem ligante: não descontou do saldo. */
   massaSemDescontoT: number;
 }

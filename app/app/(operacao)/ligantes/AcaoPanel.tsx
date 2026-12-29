@@ -102,6 +102,19 @@ export function Campo({ id, label, erro, children }: { id: string; label: string
   );
 }
 
+/** Escolha única em cartão de 56 px: título e a linha que explica. */
+export function OpcaoRadio({ titulo, detalhe, ...input }: { titulo: string; detalhe: string; name: string; value?: string; checked: boolean; onChange: () => void }) {
+  return (
+    <label className="flex min-h-14 cursor-pointer items-start gap-3 rounded-md border border-input bg-paper px-3 py-2 has-checked:border-accent-500 has-checked:bg-accent-50">
+      <input type="radio" {...input} className="mt-1.5 size-5" />
+      <span>
+        <span className="block text-base font-semibold text-forest-ink">{titulo}</span>
+        <span className="block text-app-label text-lichen">{detalhe}</span>
+      </span>
+    </label>
+  );
+}
+
 export function CampoMotivo({ id, label, erro }: { id: string; label: string; erro?: string }) {
   return (
     <Campo id={id} label={label} erro={erro}>

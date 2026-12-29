@@ -7,9 +7,9 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { Pagination } from "@/components/ui/Pagination";
 import { formatDate } from "@/lib/domain/format";
 import { paraCampoLocal } from "@/lib/domain/testemunho/extracao";
-import { EXTRATO_POR_PAGINA, type ConsumoObraVista, type ContaVista, type MovimentoVista, type PeriodoExtrato } from "@/lib/ligante_conta/schema";
-import { descricaoMovimento, textoT, textoTComSinal } from "@/lib/ligante_conta/status";
-import { AnularSaidaPanel } from "./PaineisSaldo";
+import { EXTRATO_POR_PAGINA, type ConsumoObraVista, type ContaVista, type MovimentoVista, type PeriodoExtrato, type SaldoVista } from "@/lib/ligante_conta/schema";
+import { descricaoMovimento, mudouDepoisDoAjuste, textoT, textoTComSinal } from "@/lib/ligante_conta/status";
+import { AnularMedicaoPanel, AnularSaidaPanel } from "./PaineisSaldo";
 
 type Leitura<T> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -42,7 +42,7 @@ function peloLaboratorio(m: MovimentoVista): string | null {
   return m.laboratorio === "restrito" ? "Não disponível" : "Sem ensaio";
 }
 
-function colunas(movimentos: MovimentoVista[], podeGerir: boolean): DataTableColumn<MovimentoVista>[] {
+function colunas(movimentos: MovimentoVista[], podeGerir: boolean, ultima: SaldoVista["ultima"]): DataTableColumn<MovimentoVista>[] {
   // Quem não vê os ensaios de nenhuma das obras (o fiscal da usina) não ganha uma coluna vazia.
   const comLaboratorio = movimentos.some((m) => m.tipo === "consumo" && m.laboratorio !== "restrito");
   return [
@@ -56,6 +56,13 @@ function colunas(movimentos: MovimentoVista[], podeGerir: boolean): DataTableCol
           <>
             <span className="block">{titulo}</span>
             {detalhe && <Apoio>{detalhe}</Apoio>}
+            {mudouDepoisDoAjuste(m) && <span className="block text-app-label text-status-warn-text">Os lançamentos mudaram depois do ajuste.</span>}
+            {/* Só a última medição se anula: mexer em uma antiga mudaria o que as seguintes compararam. */}
+            {podeGerir && ultima && m.refId === ultima.id && (
+              <div className="mt-2">
+                <AnularMedicaoPanel medicao={ultima} />
+              </div>
+            )}
             {podeGerir && m.tipo === "saida_direta" && (
               <div className="mt-2">
                 <AnularSaidaPanel saidaId={m.refId} rotulo={`${m.t === null ? "" : `${textoT(-m.t)} `}em ${formatDate(paraCampoLocal(m.quando))}`} />
@@ -142,7 +149,7 @@ export function Extrato({ conta, extrato, podeGerir, hoje }: ExtratoProps) {
       {leitura.ok ? (
         <>
           <DataTable
-            columns={colunas(leitura.movimentos, podeGerir)}
+            columns={colunas(leitura.movimentos, podeGerir, conta.saldo?.ultima ?? null)}
             rows={leitura.movimentos}
             rowKey={(m) => `${m.tipo}-${m.refId}-${m.obraId}-${m.quando}`}
             ariaLabel="Extrato da conta"

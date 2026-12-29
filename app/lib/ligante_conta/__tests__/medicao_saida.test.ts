@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ANULAR_SAIDA_SCHEMA, MEDICAO_SCHEMA, SAIDA_DIRETA_SCHEMA, type MovimentoVista } from "../schema";
-import { descricaoMovimento, textoT, textoTComSinal } from "../status";
+import { ANULAR_MEDICAO_SCHEMA, ANULAR_SAIDA_SCHEMA, DECIDIR_MEDICAO_SCHEMA, MEDICAO_SCHEMA, SAIDA_DIRETA_SCHEMA, type MovimentoVista } from "../schema";
+import { descricaoMovimento, diaHora, mudouDepoisDoAjuste, textoT, textoTComSinal } from "../status";
 
 const ID = "00000000-0000-4000-8000-000000000001";
 const T1 = "00000000-0000-4000-8000-0000000000a1";
@@ -74,6 +74,18 @@ describe("saída direta", () => {
   });
 });
 
+describe("decidir a diferença e anular a medição", () => {
+  it("decisão e motivo são obrigatórios", () => {
+    expect(DECIDIR_MEDICAO_SCHEMA.parse({ medicaoId: ID, decisao: "ajustar", diferencaT: -2.1, motivo: " perda " })).toEqual({ medicaoId: ID, decisao: "ajustar", diferencaT: -2.1, motivo: "perda" });
+    expect(erros(DECIDIR_MEDICAO_SCHEMA.safeParse({ medicaoId: ID, decisao: "talvez", diferencaT: -2.1, motivo: " " }))).toEqual({
+      decisao: "Escolha ajustar ou manter o saldo.",
+      motivo: "Escreva o motivo da decisão.",
+    });
+    expect(ANULAR_MEDICAO_SCHEMA.parse({ medicaoId: ID, motivo: " régua errada " })).toEqual({ medicaoId: ID, motivo: "régua errada" });
+    expect(ANULAR_MEDICAO_SCHEMA.safeParse({ medicaoId: ID, motivo: "" }).success).toBe(false);
+  });
+});
+
 describe("texto das toneladas", () => {
   it("vírgula decimal e sinal de menos de verdade", () => {
     // O espaço antes da unidade não quebra: "96,2" e "t" ficam na mesma linha da tabela.
@@ -92,6 +104,21 @@ describe("descricaoMovimento", () => {
     laboratorio: null, laboratorioT: null, notaNumero: null, pedidoNumero: null, tanqueCodigo: null, medidoT: null, teoricoT: null, decisao: null, detalhe: null, ...extra,
   });
 
+  it("o ajuste avisa quando os lançamentos de antes dele mudaram", () => {
+    const ajuste = { tipo: "medicao", decisao: "ajustar", t: -2.1, medidoT: 108 } as const;
+    expect(mudouDepoisDoAjuste(m({ ...ajuste, teoricoT: 109.1 }))).toBe(true);
+    expect(mudouDepoisDoAjuste(m({ ...ajuste, teoricoT: 110.1 }))).toBe(false);
+    // Arredondar cada parcela a 3 casas pode dar um milésimo de sobra: não é mudança.
+    expect(mudouDepoisDoAjuste(m({ ...ajuste, teoricoT: 110.101 }))).toBe(false);
+    expect(mudouDepoisDoAjuste(m({ ...ajuste, decisao: "manter", t: 0, teoricoT: 109.1 }))).toBe(false);
+    expect(mudouDepoisDoAjuste(m({ ...ajuste, decisao: null, t: 0, teoricoT: 109.1 }))).toBe(false);
+  });
+
+  it("dia e hora curtos", () => {
+    expect(diaHora("2026-12-16T10:00:00Z")).toBe("16/12, 7h");
+    expect(diaHora("2026-12-16T10:05:00Z")).toBe("16/12, 7h05");
+  });
+
   it.each([
     [{ tipo: "abertura" }, "Abertura por medição", null],
     [{ tipo: "chegada", notaNumero: "118", pedidoNumero: 12, tanqueCodigo: "T1" }, "Chegada, nota 118", "Pedido 12, tanque T1"],
@@ -100,6 +127,7 @@ describe("descricaoMovimento", () => {
     [{ tipo: "saida_direta", detalhe: "pintura de ligação" }, "Saída direta para a pista", "pintura de ligação"],
     [{ tipo: "medicao", decisao: "ajustar", detalhe: "evaporação" }, "Ajuste por medição", "evaporação"],
     [{ tipo: "medicao", decisao: "manter", detalhe: "erro de régua" }, "Medição mantida sem ajuste", "erro de régua"],
+    [{ tipo: "medicao", decisao: "manter", medidoT: 108, teoricoT: 110.1, detalhe: "erro de régua" }, "Medição mantida sem ajuste", "Medido 108\u00a0t, teórico 110,1\u00a0t. erro de régua"],
     [{ tipo: "medicao", medidoT: 108, teoricoT: 110.1 }, "Medição do tanque", "Medido 108\u00a0t, teórico 110,1\u00a0t"],
   ] as [Partial<MovimentoVista>, string, string | null][])("%o", (extra, titulo, detalhe) => {
     expect(descricaoMovimento(m(extra))).toEqual({ titulo, detalhe });
