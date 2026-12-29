@@ -123,8 +123,12 @@ test("A densidade máxima validada chega à ficha da mesma mistura; a troca pede
   await caixa.getByLabel("De onde vem o valor").selectOption("");
   await caixa.getByRole("button", { name: "Usar" }).click();
   await expect.poll(() => atributo(usa, "gmm_ref_origem_id"), { message: "Esperava a origem de volta.", timeout: 45_000 }).toBe(rice);
+  // Nome comprido de equipamento não pode alargar a ficha.
+  await consultarBanco(`insert into equipamento (tenant_id, descricao) select tenant_id, 'Prensa de ensaio fictícia com descrição bem comprida para o celular' from obra where id = '${campo.ids.obra}'`);
   await lab.setViewportSize({ width: 390, height: 844 });
+  await abrirFicha(lab, usa);
   await expect(caixa).toBeVisible();
+  await expect(lab.getByTestId("ficha-equipamento-escolher")).toContainText("Prensa de ensaio fictícia");
   expect(await semRolagemLateral(lab), "A ficha não devia rolar para o lado no celular.").toBe(true);
 
   // Ficha que usou o valor já validada (posta direto no banco da pilha): o ensaio de origem é reprovado depois.
