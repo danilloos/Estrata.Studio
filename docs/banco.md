@@ -380,7 +380,7 @@ Casos C1544 a C1547 na suíte de acesso.
 Exige aplicar no banco antes do aplicativo novo. Nenhuma linha existente é alterada. Esta fatia só tem pedido, entrega e chegada: o saldo, o extrato e a abertura por medição vêm na `0250`. **A nota fiscal nunca soma no saldo: só a chegada confirmada soma.**
 
 - **Conta.** `ligante_conta`: uma por usina e ligante, não por obra. Nasce no primeiro pedido e é a linha que as funções travam (`for update`). `minimo_t` nulo = sem aviso de saldo baixo.
-- **Pedido.** `ligante_pedido`: obra que pediu, fornecedor, quantidade, previsão e observação. A obra não divide o saldo. Encerra com motivo, uma vez. A situação (pedido, a caminho, recebido em parte, recebido) é derivada, não gravada.
+- **Pedido.** `ligante_pedido`: obra que pediu, fornecedor, quantidade, previsão e observação. O `numero` é por cliente, começa em 1 e não salta. A obra não divide o saldo. Encerra com motivo, uma vez. A situação (pedido, a caminho, recebido em parte, recebido) é derivada, não gravada.
 - **Entrega.** `ligante_entrega`: o caminhão de um pedido. `pedido_id` e `prevista_t` são obrigatórios: **caminhão sem pedido não entra**. Uma nota do cadastro só liga a uma entrega viva (índice único). Cancelar só vale sem chegada válida.
 - **Chegada.** `ligante_recebimento`: peso da balança, número da nota, tanque e hora. Só acrescenta; vale o de maior `numero` da entrega. Corrigir ou anular grava registro novo com motivo (anular grava peso 0). Nem o dono do banco altera ou apaga.
 - **Medição.** `ligante_medicao`: só a tabela, com a decisão do gestor (`ajustar` ou `manter`) e a anulação, cada uma gravada uma vez. As funções que a usam vêm na `0250`.
@@ -398,12 +398,12 @@ Exige aplicar no banco antes do aplicativo novo. Nenhuma linha existente é alte
 | `ligante_recebimento_corrigir(entrega, peso, nota_numero, nota_id, tanque, chegou_em, anular, motivo)` | gestor | Registro novo com motivo; os dados formam o registro inteiro |
 | `ligante_conta_minimo(conta, t)` | gestor | Mínimo da conta; nulo desliga o aviso |
 
-- **Conferências.** Tanque ativo, da mesma usina e do mesmo ligante da conta (23503). Nota do cadastro da mesma usina e do mesmo ligante, e do mesmo fornecedor quando ela tem um (23503); número digitado igual ao da nota (23514). Mesmo fornecedor e mesmo número (sem olhar maiúscula nem espaço) na mesma usina, nos dois ligantes, só uma chegada confirmada (23505). O número da nota é obrigatório. A hora da chegada não pode ser futura.
+- **Conferências.** Tanque ativo, da mesma usina e do mesmo ligante da conta (23503). Nota do cadastro da mesma usina e do mesmo ligante, e do mesmo fornecedor quando ela tem um (23503); número digitado igual ao da nota (23514). Mesmo fornecedor e mesmo número na mesma usina, nos dois ligantes, só uma chegada confirmada (23505); `fn_ligante_nota_chave` compara sem olhar maiúscula, espaço, ponto, letras na frente nem zero à esquerda. O tanque já gravado numa chegada fica na correção, mesmo desativado. O número da nota é obrigatório. A hora da chegada não pode ser futura.
 - **Trava.** Toda função trava a linha da conta; as que confirmam ou corrigem travam antes a linha da usina (`for no key update`), para a nota não repetir entre duas contas da mesma usina. A saída de carga não trava a conta.
 - **SQLSTATE.** `P0002` não encontrado ou fora do alcance · `42501` sem papel · `23503` referência inválida · `23505` nota repetida ou chegada já confirmada · `23514` o resto.
 - **Índice.** `saida_carga (usina_id, data_hora) where status <> 'cancelada'`, para o extrato da `0250`.
 
-Casos C1548 a C1554 na suíte de acesso.
+Casos C1548 a C1555 na suíte de acesso.
 
 ## Papel Laboratório (`0226`)
 

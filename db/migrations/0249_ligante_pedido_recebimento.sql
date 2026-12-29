@@ -46,7 +46,7 @@ comment on table public.ligante_conta is
 
 create table public.ligante_pedido (
   id uuid primary key default gen_random_uuid(),
-  numero bigint generated always as identity,
+  numero integer not null,  -- por cliente, sem salto: sai de ligante_pedido_criar
   tenant_id uuid not null references public.tenant(id) on delete cascade,
   conta_id uuid not null references public.ligante_conta(id) on delete cascade,
   obra_id uuid not null references public.obra(id),
@@ -59,9 +59,9 @@ create table public.ligante_pedido (
   encerrado_em timestamptz,
   encerrado_por uuid,
   encerrado_motivo text check (btrim(encerrado_motivo) <> '' and char_length(encerrado_motivo) <= 500),
-  constraint ligante_pedido_encerrado_check check ((encerrado_em is null) = (encerrado_motivo is null))
+  constraint ligante_pedido_encerrado_check check ((encerrado_em is null) = (encerrado_motivo is null)),
+  constraint ligante_pedido_numero_unico unique (tenant_id, numero)
 );
-create index ix_ligante_pedido_tenant on public.ligante_pedido (tenant_id);
 create index ix_ligante_pedido_conta on public.ligante_pedido (conta_id, criado_em desc);
 create index ix_ligante_pedido_obra on public.ligante_pedido (obra_id);
 create index ix_ligante_pedido_fornecedor on public.ligante_pedido (fornecedor_id);
@@ -354,6 +354,15 @@ create policy laboratorio_sem_leitura on public.ligante_medicao as restrictive f
 -- Quem chama já achou a entrega, conferiu o papel, travou a usina e a conta e conferiu o estado. Aqui só se confere o dado e se grava.
 -- Anular: o peso vira 0 e o resto repete o último registro; os parâmetros de dado são ignorados.
 
+-- Número da nota para comparar: sem maiúscula, espaço, ponto, letras na frente ("NF", "NF-e nº") nem zero à esquerda. O texto digitado é o que fica gravado.
+create function public.fn_ligante_nota_chave(p_numero text) returns text
+    language sql immutable
+    set search_path to ''
+    as $$
+  select coalesce(nullif(regexp_replace(k, '^[^0-9]*0*', ''), ''), k) from (select regexp_replace(lower(p_numero), '[[:space:].]', '', 'g')) x(k)
+$$;
+revoke all on function public.fn_ligante_nota_chave(text) from public, anon, authenticated;
+
 create function public.fn_ligante_recebimento_grava(p_entrega uuid, p_peso numeric, p_nota_numero text, p_nota_id uuid, p_tanque uuid, p_chegou_em timestamptz,
                                                     p_anular boolean, p_motivo text) returns uuid
     language plpgsql security definer
@@ -395,7 +404,7 @@ begin
          or (n.fornecedor_id is not null and n.fornecedor_id <> e.fornecedor_id) then
         raise exception 'A nota precisa ser da mesma usina, do mesmo ligante e do mesmo fornecedor da entrega.' using errcode = '23503';
       end if;
-      if v_num is not null and lower(v_num) <> lower(btrim(n.numero)) then
+      if v_num is not null and public.fn_ligante_nota_chave(v_num) <> public.fn_ligante_nota_chave(n.numero) then
         raise exception 'O número digitado não é o da nota escolhida.' using errcode = '23514';
       end if;
       v_num := btrim(n.numero);
@@ -416,12 +425,13 @@ begin
         join public.ligante_conta cx on cx.id = x.conta_id
         join lateral (select r.* from public.ligante_recebimento r where r.entrega_id = x.id order by r.numero desc limit 1) u on true
        where cx.usina_id = c.usina_id and x.fornecedor_id = e.fornecedor_id and x.id <> e.id and x.cancelada_em is null
-         and not u.anulado and lower(btrim(u.nota_numero)) = lower(v_num)) then
+         and not u.anulado and public.fn_ligante_nota_chave(u.nota_numero) = public.fn_ligante_nota_chave(v_num)) then
       raise exception 'Esta nota já foi recebida nesta usina.' using errcode = '23505';
     end if;
+    -- O tanque já gravado nesta chegada fica, mesmo desativado depois: corrigir o peso não pode apagar o tanque.
     if v_tanque is not null then
       select * into t from public.tanque_ligante where id = v_tanque and tenant_id = c.tenant_id;
-      if not found or t.usina_id <> c.usina_id or t.ligante_id <> c.ligante_id or not t.ativo then
+      if not found or t.usina_id <> c.usina_id or t.ligante_id <> c.ligante_id or (not t.ativo and v_tanque is distinct from ult.tanque_id) then
         raise exception 'O tanque precisa ser ativo, da mesma usina e do mesmo ligante da conta.' using errcode = '23503';
       end if;
     end if;
@@ -476,11 +486,13 @@ begin
     raise exception 'A observação pode ter até 500 caracteres.' using errcode = '23514';
   end if;
 
+  -- Um pedido por vez no cliente: o número sai daqui, sem repetir e sem mostrar o movimento de outro cliente.
+  perform 1 from public.tenant where id = v_tenant for no key update;
   insert into public.ligante_conta (tenant_id, usina_id, ligante_id, criado_por) values (v_tenant, p_usina, p_ligante, auth.uid())
   on conflict (usina_id, ligante_id) do nothing;
   select * into c from public.ligante_conta where usina_id = p_usina and ligante_id = p_ligante for update;
-  insert into public.ligante_pedido (tenant_id, conta_id, obra_id, fornecedor_id, quantidade_t, previsto_para, observacao, criado_por)
-  values (v_tenant, c.id, p_obra, p_fornecedor, p_t, p_previsto, nullif(btrim(p_obs), ''), auth.uid())
+  insert into public.ligante_pedido (tenant_id, numero, conta_id, obra_id, fornecedor_id, quantidade_t, previsto_para, observacao, criado_por)
+  values (v_tenant, (select coalesce(max(x.numero), 0) + 1 from public.ligante_pedido x where x.tenant_id = v_tenant), c.id, p_obra, p_fornecedor, p_t, p_previsto, nullif(btrim(p_obs), ''), auth.uid())
   returning id into v_id;
   return v_id;
 end $$;

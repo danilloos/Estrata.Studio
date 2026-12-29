@@ -20,7 +20,7 @@ function rotulos(papel: string | null | undefined) {
 const TODOS = [
   ["Acompanhar", ["Visão geral", "Indicadores", "Mapas"]],
   ["Fazer agora", ["Tarefas", "Não conformidades"]],
-  ["Usina", ["Notas fiscais", "Usinagem", "Saídas de carga", "Pilhas de RAP"]],
+  ["Usina", ["Notas fiscais", "Usinagem", "Saídas de carga", "Ligantes", "Pilhas de RAP"]],
   ["Pista", ["Fresagem", "Descarga", "Aplicação", "Produção"]],
   [
     "Laboratório",
@@ -50,8 +50,8 @@ describe("nav — grupos e itens", () => {
     ]);
   });
 
-  it("28 itens da operação, com as rotas de hoje e sem Pendências, Controle Tecnológico nem Concreto moldado (vive em Fichas)", () => {
-    expect(NAV_ITEMS.filter((i) => !i.href.startsWith("/admin"))).toHaveLength(28);
+  it("29 itens da operação, com as rotas de hoje e sem Pendências, Controle Tecnológico nem Concreto moldado (vive em Fichas)", () => {
+    expect(NAV_ITEMS.filter((i) => !i.href.startsWith("/admin"))).toHaveLength(29);
     expect(NAV_ITEMS.map((i) => i.href)).not.toContain("/concreto");
     expect(NAV_ITEMS.map((i) => i.href)).toContain("/cadastro");
     expect(NAV_ITEMS.map((i) => i.href)).toContain("/cadastro/perfil");
@@ -84,7 +84,7 @@ describe("nav — menuDoPapel", () => {
     expect(getActiveNavItem("/cadastro")?.label).toBe("Cadastro rodoviário");
   });
 
-  it("gestor, admin e owner veem os 28 itens", () => {
+  it("gestor, admin e owner veem os 29 itens", () => {
     for (const papel of ["gestor", "admin", "owner"]) {
       expect(rotulos(papel)).toEqual(TODOS);
     }
@@ -94,14 +94,14 @@ describe("nav — menuDoPapel", () => {
     expect(rotulos("apontador")).toEqual([["Pista", ["Descarga"]]]);
   });
 
-  it("fiscal_usina: Usinagem, Saídas de carga e Caminhões", () => {
+  it("fiscal_usina: Usinagem, Saídas de carga, Ligantes e Caminhões", () => {
     expect(rotulos("fiscal_usina")).toEqual([
-      ["Usina", ["Usinagem", "Saídas de carga"]],
+      ["Usina", ["Usinagem", "Saídas de carga", "Ligantes"]],
       ["Cadastros", ["Caminhões"]],
     ]);
   });
 
-  it("operador: Fazer agora, Usina, Pista, Laboratório e Acervo (19 itens)", () => {
+  it("operador: Fazer agora, Usina, Pista, Laboratório e Acervo (20 itens)", () => {
     const menu = rotulos("operador");
     expect(menu.map(([g]) => g)).toEqual([
       "Fazer agora",
@@ -111,16 +111,18 @@ describe("nav — menuDoPapel", () => {
       "Acervo",
     ]);
     expect(menu).toEqual(TODOS.filter(([g]) => menu.some(([m]) => m === g)));
-    expect(menuDoPapel("operador").flatMap((g) => g.items)).toHaveLength(19);
+    expect(menuDoPapel("operador").flatMap((g) => g.items)).toHaveLength(20);
   });
 
-  it("leitor: Acompanhar, Laboratório e Acervo (11 itens)", () => {
+  it("leitor: Acompanhar, Usina (só Ligantes), Laboratório e Acervo (12 itens)", () => {
     const menu = rotulos("leitor");
-    expect(menu.map(([g]) => g)).toEqual(["Acompanhar", "Laboratório", "Acervo"]);
-    // Tudo dos três grupos, menos o recebimento de testemunhos (0245), que é de quem escreve na concessão e do laboratório.
-    const semRecebimento = (itens: string | string[]) => (Array.isArray(itens) ? itens.filter((i) => i !== "Recebimento de testemunhos") : itens);
-    expect(menu).toEqual(TODOS.filter(([g]) => menu.some(([m]) => m === g)).map(([g, itens]) => [g, semRecebimento(itens)]));
-    expect(menuDoPapel("leitor").flatMap((g) => g.items)).toHaveLength(11);
+    expect(menu.map(([g]) => g)).toEqual(["Acompanhar", "Usina", "Laboratório", "Acervo"]);
+    // Tudo dos grupos, menos o recebimento de testemunhos (0245), que é de quem escreve na concessão e do laboratório,
+    // e a usina inteira, de onde o leitor só consulta a conta de ligante.
+    const doLeitor = (g: string, itens: string | string[]) =>
+      !Array.isArray(itens) ? itens : g === "Usina" ? itens.filter((i) => i === "Ligantes") : itens.filter((i) => i !== "Recebimento de testemunhos");
+    expect(menu).toEqual(TODOS.filter(([g]) => menu.some(([m]) => m === g)).map(([g, itens]) => [g, doLeitor(g as string, itens as string[])]));
+    expect(menuDoPapel("leitor").flatMap((g) => g.items)).toHaveLength(12);
   });
 
   it("não devolve grupo vazio em nenhum papel", () => {
@@ -185,8 +187,8 @@ describe("nav — papel laboratório (0227): Fichas de ensaio (o concreto moldad
   });
 
   it("operador e leitor: o menu perde o item Concreto moldado", () => {
-    expect(menuDoPapel("operador").flatMap((g) => g.items)).toHaveLength(19);
-    expect(menuDoPapel("leitor").flatMap((g) => g.items)).toHaveLength(11);
+    expect(menuDoPapel("operador").flatMap((g) => g.items)).toHaveLength(20);
+    expect(menuDoPapel("leitor").flatMap((g) => g.items)).toHaveLength(12);
   });
 });
 
@@ -315,11 +317,11 @@ describe("nav — getActiveNavItem em rotas da administração", () => {
 describe("nav — barra inferior no celular (T-275 M4)", () => {
   const sem = { administra: false, plataforma: false };
 
-  it("limite é 3 destinos", () => {
-    expect(MAX_DESTINOS_BARRA_INFERIOR).toBe(3);
+  it("limite é 4 destinos", () => {
+    expect(MAX_DESTINOS_BARRA_INFERIOR).toBe(4);
   });
 
-  it("apontador (1) e fiscal_usina (3) usam a barra", () => {
+  it("apontador (1) e fiscal_usina (4) usam a barra", () => {
     expect(usaBarraInferior(menuDoPapel("apontador", sem))).toBe(true);
     expect(usaBarraInferior(menuDoPapel("fiscal_usina", sem))).toBe(true);
   });

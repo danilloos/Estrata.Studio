@@ -100,6 +100,12 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
   // pode_resolver_conferencia (= pode_reabrir_lote: gestor/admin).
   { acao: "Enviar saída feita sem internet (fila do celular)", permitido: { owner: true, admin: true, gestor: true, fiscal_usina: true } },
   { acao: "Resolver pendência de conferência da saída (aceitar ou cancelar)", permitido: { owner: true, admin: true, gestor: true } },
+  // 0249: conta de ligante. pode_gerir_ligante (= pode_reabrir_lote) é do gestor e do administrador; pode_receber_ligante
+  // inclui o fiscal da usina; marcar a caminho é do gestor e de quem escreve na obra (operador), não do fiscal.
+  { acao: "Ver a conta de ligante: pedidos, entregas e chegadas", permitido: { owner: true, admin: true, gestor: true, operador: true, fiscal_usina: true, leitor: true } },
+  { acao: "Pedir ligante, encerrar pedido, cancelar entrega, corrigir ou anular chegada e definir o mínimo da conta", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Marcar caminhão de ligante a caminho", permitido: { owner: true, admin: true, gestor: true, operador: true } },
+  { acao: "Confirmar a chegada do ligante (peso da balança e número da nota)", permitido: { owner: true, admin: true, gestor: true, operador: true, fiscal_usina: true } },
   // DECISÃO-79 (LGPD): pode_ver_motorista / trocar_motorista_caminhao (0138); leitor e apontador não veem.
   { acao: "Ver motorista do caminhão (nome e WhatsApp)", permitido: { owner: true, admin: true, gestor: true, fiscal_usina: true, operador: true } },
   { acao: "Trocar motorista do caminhão", permitido: { owner: true, admin: true, gestor: true, fiscal_usina: true } },

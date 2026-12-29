@@ -33675,7 +33675,7 @@ exception when others then perform pg_temp.tp_res('C1547_0248_isolamento_entre_c
 end $$;
 
 -- ----------------------------------------------------------------------------
--- 0249: conta de ligante da usina, pedido e chegada. Casos C1548 a C1554.
+-- 0249: conta de ligante da usina, pedido e chegada. Casos C1548 a C1555.
 -- Cenário (nomes e números fictícios): usina 248a atende a100 (concessão A1) e a200 (A2); usina 248b atende só a200.
 -- Papéis (letra usada nas chamadas): G gestor da A1 e operador da A2, O operador da A1, F fiscal da usina da A1, P apontador, R leitor, L laboratório,
 -- A administrador do cliente, B administrador do outro cliente.
@@ -33917,7 +33917,7 @@ begin
 exception when others then perform pg_temp.tp_res('C1550_0249_isolamento_entre_clientes_e_usina_fora_do_alcance', false, 'erro: ' || sqlerrm);
 end $$;
 
--- C1551 — nota repetida ou já ligada é recusada (23505): o mesmo número (sem olhar maiúscula nem espaço) do mesmo fornecedor na mesma usina; a nota do cadastro
+-- C1551 — nota repetida ou já ligada é recusada (23505): o mesmo número (sem olhar maiúscula, espaço, ponto, "NF" na frente nem zero à esquerda) do mesmo fornecedor na mesma usina; a nota do cadastro
 -- ligada a uma entrega viva não liga a outra. Outro fornecedor, outra usina ou outro número passam. Nota de outra usina, de outro ligante, de outro fornecedor
 -- ou com número diferente do dela: recusada, sem gravar nada.
 do $$
@@ -33925,12 +33925,13 @@ declare
   tq_a constant text := '00000000-0000-0000-0000-0000002492a1';
   n1 constant text := '00000000-0000-0000-0000-000000249301'; n2 constant text := '00000000-0000-0000-0000-000000249302'; nb constant text := '00000000-0000-0000-0000-00000024930b';
   ne constant text := '00000000-0000-0000-0000-00000024930c'; nf constant text := '00000000-0000-0000-0000-00000024930f';
-  repetida text; maiuscula text; livre text; liga text; ligada_de_novo text; outra_usina text; outro_ligante text; outro_forn text; numero_diferente text; outro_fornecedor_ok text;
+  repetida text; maiuscula text; escrita text; livre text; liga text; ligada_de_novo text; outra_usina text; outro_ligante text; outro_forn text; numero_diferente text; outro_fornecedor_ok text;
   outra_usina_ok text; antes int; depois int; ok boolean;
 begin
   select count(*) into antes from public.ligante_recebimento;
   repetida := pg_temp.lg_r('G', pg_temp.q_rec(pg_temp.lg_k('e5'), 10, 'NF-249-01', null, null));
   maiuscula := pg_temp.lg_r('G', pg_temp.q_rec(pg_temp.lg_k('e5'), 10, '  nf-249-01 ', null, null));
+  escrita := concat_ws(' ', pg_temp.lg_r('G', pg_temp.q_rec(pg_temp.lg_k('e5'), 10, '249-01', null, null)), pg_temp.lg_r('G', pg_temp.q_rec(pg_temp.lg_k('e5'), 10, 'NF-e nº 000.249-01', null, null)));
   select count(*) into depois from public.ligante_recebimento;
   livre := pg_temp.lg_r('G', pg_temp.q_rec(pg_temp.lg_k('e5'), 10, 'NF-249-05', null, null));
   liga := pg_temp.lg_r('G', pg_temp.q_rec(pg_temp.lg_k('e6'), 10, null, n1, null));
@@ -33941,14 +33942,14 @@ begin
   numero_diferente := pg_temp.lg_r('G', pg_temp.q_rec(pg_temp.lg_k('e7'), 10, 'NF-249-ZZ', n2, null));
   outro_fornecedor_ok := pg_temp.lg_r('G', pg_temp.q_rec(pg_temp.lg_k('e8'), 10, 'NF-249-01', null, null));
   outra_usina_ok := pg_temp.lg_r('A', pg_temp.q_rec(pg_temp.lg_k('e11'), 10, 'NF-249-01', null, null));
-  ok := repetida = 'E:23505' and maiuscula = 'E:23505' and antes = depois and livre = 'ok' and liga = 'ok' and ligada_de_novo = 'E:23505'
+  ok := repetida = 'E:23505' and maiuscula = 'E:23505' and escrita = 'E:23505 E:23505' and antes = depois and livre = 'ok' and liga = 'ok' and ligada_de_novo = 'E:23505'
     and outra_usina = 'E:23503' and outro_ligante = 'E:23503' and outro_forn = 'E:23503' and numero_diferente = 'E:23514' and outro_fornecedor_ok = 'ok' and outra_usina_ok = 'ok'
     and (select count(*) from public.ligante_recebimento r where r.entrega_id = pg_temp.lg_k('e7')::uuid) = 0
     and (select e.nota_fiscal_id::text from public.ligante_entrega e where e.id = pg_temp.lg_k('e6')::uuid) = n1
     and (select r.nota_numero from public.ligante_recebimento r where r.entrega_id = pg_temp.lg_k('e6')::uuid) = 'NF-249-N1';
   perform pg_temp.tp_res('C1551_0249_nota_repetida_ou_ja_ligada_recusada', ok,
-    format('repetida=%s · maiúscula e espaço=%s · número livre=%s · nota do cadastro=%s · mesma nota de novo=%s · nota de outra usina=%s · de outro ligante=%s · de outro fornecedor=%s · número diferente do da nota=%s · outro fornecedor com o mesmo número=%s · outra usina com o mesmo número=%s',
-           repetida, maiuscula, livre, liga, ligada_de_novo, outra_usina, outro_ligante, outro_forn, numero_diferente, outro_fornecedor_ok, outra_usina_ok));
+    format('repetida=%s · maiúscula e espaço=%s · outra escrita=%s · número livre=%s · nota do cadastro=%s · mesma nota de novo=%s · nota de outra usina=%s · de outro ligante=%s · de outro fornecedor=%s · número diferente do da nota=%s · outro fornecedor com o mesmo número=%s · outra usina com o mesmo número=%s',
+           repetida, maiuscula, escrita, livre, liga, ligada_de_novo, outra_usina, outro_ligante, outro_forn, numero_diferente, outro_fornecedor_ok, outra_usina_ok));
 exception when others then perform pg_temp.tp_res('C1551_0249_nota_repetida_ou_ja_ligada_recusada', false, 'erro: ' || sqlerrm);
 end $$;
 
@@ -33992,12 +33993,13 @@ begin
 exception when others then perform pg_temp.tp_res('C1552_0249_corrigir_exige_motivo_e_gestor', false, 'erro: ' || sqlerrm);
 end $$;
 
--- C1553 — o tanque tem de ser da mesma usina e do mesmo ligante da conta, e estar ativo; recusado, nada é gravado; na correção vale o mesmo.
+-- C1553 — o tanque tem de ser da mesma usina e do mesmo ligante da conta, e estar ativo; recusado, nada é gravado; na correção vale o mesmo, salvo o
+-- tanque já gravado naquela chegada: ele fica mesmo depois de desativado.
 do $$
 declare
   tq_a constant text := '00000000-0000-0000-0000-0000002492a1'; tq_b constant text := '00000000-0000-0000-0000-0000002492b1';
   tq_e constant text := '00000000-0000-0000-0000-0000002492c1'; tq_i constant text := '00000000-0000-0000-0000-0000002492d1';
-  outra_usina text; outro_ligante text; inativo text; inexistente text; corrigindo text; certo text; gravados int; tanque_gravado text; ok boolean;
+  outra_usina text; outro_ligante text; inativo text; inexistente text; corrigindo text; certo text; mantem text; troca_por_inativo text; gravados int; tanque_gravado text; ok boolean;
 begin
   outra_usina := pg_temp.lg_r('G', pg_temp.q_rec(pg_temp.lg_k('e7'), 10, 'NF-249-07', null, tq_b));
   outro_ligante := pg_temp.lg_r('G', pg_temp.q_rec(pg_temp.lg_k('e7'), 10, 'NF-249-07', null, tq_e));
@@ -34007,10 +34009,14 @@ begin
   corrigindo := pg_temp.lg_r('G', pg_temp.q_cor(pg_temp.lg_k('e2'), 29.8, 'NF-249-02', null, tq_b, false, 'tanque trocado'));
   certo := pg_temp.lg_r('G', pg_temp.q_rec(pg_temp.lg_k('e7'), 10, 'NF-249-07', null, tq_a));
   select tanque_id::text into tanque_gravado from public.ligante_recebimento where entrega_id = pg_temp.lg_k('e7')::uuid;
-  ok := outra_usina = 'E:23503' and outro_ligante = 'E:23503' and inativo = 'E:23503' and inexistente = 'E:23503' and gravados = 0 and corrigindo = 'E:23503' and certo = 'ok' and tanque_gravado = tq_a
+  update public.tanque_ligante set ativo = false where id = tq_a::uuid;
+  mantem := pg_temp.lg_r('G', pg_temp.q_cor(pg_temp.lg_k('e7'), 11, 'NF-249-07', null, tq_a, false, 'peso trocado'));
+  troca_por_inativo := pg_temp.lg_r('G', pg_temp.q_cor(pg_temp.lg_k('e7'), 11, 'NF-249-07', null, tq_i, false, 'tanque trocado'));
+  update public.tanque_ligante set ativo = true where id = tq_a::uuid;
+  ok := outra_usina = 'E:23503' and outro_ligante = 'E:23503' and inativo = 'E:23503' and inexistente = 'E:23503' and gravados = 0 and corrigindo = 'E:23503' and certo = 'ok' and tanque_gravado = tq_a and mantem = 'ok' and troca_por_inativo = 'E:23503'
     and (select count(*) from public.ligante_recebimento where entrega_id = pg_temp.lg_k('e2')::uuid) = 1;
   perform pg_temp.tp_res('C1553_0249_tanque_de_outra_usina_ou_ligante_recusado', ok,
-    format('outra usina=%s · outro ligante=%s · inativo=%s · inexistente=%s · gravados após as recusas=%s · correção com tanque de outra usina=%s · tanque certo=%s', outra_usina, outro_ligante, inativo, inexistente, gravados, corrigindo, certo));
+    format('outra usina=%s · outro ligante=%s · inativo=%s · inexistente=%s · gravados após as recusas=%s · correção com tanque de outra usina=%s · tanque certo=%s · correção mantém o desativado=%s · troca por desativado=%s', outra_usina, outro_ligante, inativo, inexistente, gravados, corrigindo, certo, mantem, troca_por_inativo));
 exception when others then perform pg_temp.tp_res('C1553_0249_tanque_de_outra_usina_ou_ligante_recusado', false, 'erro: ' || sqlerrm);
 end $$;
 
@@ -34055,6 +34061,23 @@ begin
     format('pedido_id anulável=%s · previsão anulável=%s · função sem pedido=%s · leitor=%s · apontador e outro cliente=%s · peso zero=%s · nota repetida=%s · fiscal confirma=%s · entregas do pedido=%s · confirmadas=%s · previsão=%s · marcar a caminho=%s · confirmar com caminhão a caminho=%s · pedido encerrado=%s · marcar em pedido encerrado=%s',
            pedido_nulo, prevista_nula, sem_a_funcao, leitor, fora, sem_peso, repetida, fiscal, entregas, recebimentos, prevista, a_caminho, depois_de_a_caminho, encerrado, encerrado_marca));
 exception when others then perform pg_temp.tp_res('C1554_0249_pedido_aberto_confirma_chegada_sem_a_caminho', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1555 — o número do pedido é do cliente: começa em 1, sem salto e sem repetir; o movimento de um cliente não aparece no número do outro.
+do $$
+declare
+  ub constant text := '00000000-0000-0000-0000-0000002490b0'; ob constant text := '00000000-0000-0000-0000-00000000b200';
+  numeros_a text; pedido_b text; numero_b text; ok boolean;
+begin
+  insert into public.usina (id, tenant_id, nome) values (ub::uuid, '00000000-0000-0000-0000-0000000000b2', 'Usina T249 do outro cliente');
+  insert into public.usina_obra (tenant_id, usina_id, obra_id) values ('00000000-0000-0000-0000-0000000000b2', ub::uuid, ob::uuid);
+  pedido_b := pg_temp.lg_val('B', pg_temp.q_criar(ub, '00000000-0000-0000-0000-0000001710aa', ob, '00000000-0000-0000-0000-0000002491fb', 5, 'T249 outro cliente'));
+  select numero::text into numero_b from public.ligante_pedido where id::text = pedido_b;
+  select case when count(*) > 1 and min(numero) = 1 and max(numero) = count(*) and count(distinct numero) = count(*) then 'em sequência' else min(numero) || ' a ' || max(numero) || ' em ' || count(*) end
+    into numeros_a from public.ligante_pedido where tenant_id = '00000000-0000-0000-0000-0000000000a1';
+  ok := numeros_a = 'em sequência' and numero_b = '1';
+  perform pg_temp.tp_res('C1555_0249_numero_do_pedido_por_cliente', ok, format('cliente A=%s · primeiro pedido do cliente B=%s (%s)', numeros_a, numero_b, pg_temp.lg_ok(pedido_b)));
+exception when others then perform pg_temp.tp_res('C1555_0249_numero_do_pedido_por_cliente', false, 'erro: ' || sqlerrm);
 end $$;
 
 -- ----------------------------------------------------------------------------
