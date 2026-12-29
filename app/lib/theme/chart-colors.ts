@@ -24,7 +24,7 @@ export const CHART_COLORS = {
   dataBorder: "#c3c9cb", // grid/eixo — a mesma linha das telas
   sectionChain: "#e8ecec", // zona de especificação
   chartForest: "#2a4e1c", // camada de dado — matiz "revestimento" (mapa de calor)
-  chartTeal: "#003d3d", // camada de dado — Mapas F6, estoque de ligante
+  chartTeal: "#003d3d", // camada de dado — Mapas F6, conta de ligante
   chartOlive: "#515c0b", // camada de dado — Mapas F6, fresagem
   chartPlum: "#7a2251", // camada de dado — categórico D26 (sondagens por tipo)
   chartIris: "#652ea3", // camada de dado — categórico D26 (sondagens por tipo)

@@ -39,7 +39,7 @@ export interface NfeFormPanelProps {
   ligantes: { id: string; nome: string; codigo?: string | null }[];
   fornecedores: { id: string; nome: string; cnpj?: string | null }[];
   locais: { id: string; nome: string }[];
-  /** T-Fase1: usina de destino — opcional, alimenta o saldo de estoque de ligante. */
+  /** T-Fase1: usina de destino — opcional. */
   usinas?: { id: string; nome: string }[];
   /** T-104: tanques ativos da obra — filtrados client-side por usina+ligante escolhidos. */
   tanques?: { id: string; codigo: string; usina_id: string; ligante_id: string }[];
@@ -303,7 +303,7 @@ ctaLabel="+ Nova NF-e"
               <span className="inline-flex items-center gap-1">
                 <TipBasic
                   label="Usina de destino"
-                  text="Onde o ligante entrou fisicamente — alimenta o saldo de estoque por usina (Estoque de Ligante). Opcional: sem ela, esta NF-e não entra no cálculo de saldo."
+                  text="Onde o ligante entrou fisicamente. A nota sozinha não entra no saldo: a chegada se confirma em Ligantes."
                 />
               </span>
             }

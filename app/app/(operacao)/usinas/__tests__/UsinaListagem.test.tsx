@@ -22,8 +22,8 @@ function buildRow(overrides: Partial<UsinaListRow> = {}): UsinaListRow {
 }
 
 const ESTOQUES: MapaUsinaEstoque[] = [
-  { usinaId: "usina-1", nome: "Usina A", latitude: null, longitude: null, saldoLiganteT: 15.5, saldoRapM3: 18.5 },
-  { usinaId: "usina-2", nome: "Usina B", latitude: null, longitude: null, saldoLiganteT: -2, saldoRapM3: 0 },
+  { usinaId: "usina-1", nome: "Usina A", latitude: null, longitude: null, ligante: "em_dia", saldoRapM3: 18.5 },
+  { usinaId: "usina-2", nome: "Usina B", latitude: null, longitude: null, ligante: "divergencia", saldoRapM3: -2 },
 ];
 
 vi.mock("@/lib/usina/actions", () => ({ definirCodigoUsinaAction: vi.fn() }));
@@ -62,13 +62,13 @@ describe("UsinaListagem — Código e edição (T-250)", () => {
 });
 
 describe("UsinaListagem — coluna Estoques", () => {
-  it("mostra saldo de ligante e RAP por usina", () => {
+  it("mostra a situação das contas de ligante e o RAP por usina", () => {
     render(<UsinaListagem rows={[buildRow()]} estoques={ESTOQUES} />);
-    expect(screen.getByTestId("usina-estoque-usina-1").textContent).toContain("15,5 t");
+    expect(screen.getByTestId("usina-estoque-usina-1").textContent).toContain("Ligante: Em dia");
     expect(screen.getByTestId("usina-estoque-usina-1").textContent).toContain("18,5 m³");
   });
 
-  it("marca saldo negativo em vermelho", () => {
+  it("divergência na conta de ligante aparece por escrito; RAP negativo fica em vermelho", () => {
     render(
       <UsinaListagem
         rows={[buildRow({ id: "usina-2", nome: "Usina B" })]}
@@ -76,17 +76,18 @@ describe("UsinaListagem — coluna Estoques", () => {
       />
     );
     const celula = screen.getByTestId("usina-estoque-usina-2");
+    expect(celula.textContent).toContain("Ligante: Divergência a explicar");
     expect(celula.textContent).toContain("-2");
     expect(celula.querySelector(".text-status-block-text")).not.toBeNull();
   });
 
-  it("cai para 0 quando usina não tem entry no mapa de estoques", () => {
+  it("usina fora da leitura de estoques não ganha número inventado de ligante", () => {
     render(
       <UsinaListagem
         rows={[buildRow({ id: "usina-3", nome: "Usina C" })]}
         estoques={ESTOQUES}
       />
     );
-    expect(screen.getByTestId("usina-estoque-usina-3").textContent).toContain("0 t");
+    expect(screen.getByTestId("usina-estoque-usina-3").textContent).toContain("Ligante: Não disponível");
   });
 });

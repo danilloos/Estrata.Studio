@@ -52,7 +52,6 @@ vi.mock("@/lib/auth", () => ({
 }));
 
 import {
-  listTanquesByUsina,
   listTanquesForSelect,
   createTanqueLigante,
   desativarTanqueLigante,
@@ -67,71 +66,6 @@ beforeEach(() => {
   requireUserMock.mockReset();
   requireUserMock.mockResolvedValue({ id: "user-1" });
   supabaseMock = buildSupabase({});
-});
-
-describe("listTanquesByUsina", () => {
-  it("retorna [] em erro", async () => {
-    supabaseMock = buildSupabase({
-      vw_estoque_tanque_saldo: { data: null, error: { message: "boom" } },
-    });
-    expect(await listTanquesByUsina(USINA_ID)).toEqual([]);
-  });
-
-  it("mapeia linhas da view, convertendo numeric strings pra number", async () => {
-    supabaseMock = buildSupabase({
-      vw_estoque_tanque_saldo: {
-        data: [
-          {
-            tanque_id: "t-1",
-            usina_id: USINA_ID,
-            usina_nome: "Usina Central",
-            codigo: "TQ-01",
-            ligante_id: LIGANTE_ID,
-            ligante_nome: "CAP 50/70",
-            ligante_codigo: "COT.LIG.003",
-            capacidade_m3: "50.00",
-            densidade_estoque_kgm3: "1020.00",
-            ativo: true,
-            saldo_t: "18.000",
-            nivel_m3: "17.6470588235294118",
-          },
-        ],
-        error: null,
-      },
-    });
-    const rows = await listTanquesByUsina(USINA_ID);
-    expect(rows).toHaveLength(1);
-    expect(rows[0].capacidade_m3).toBe(50);
-    expect(rows[0].saldo_t).toBe(18);
-    expect(rows[0].nivel_m3).toBeCloseTo(17.647, 2);
-  });
-
-  it("preserva nivel_m3 null (sem densidade configurada)", async () => {
-    supabaseMock = buildSupabase({
-      vw_estoque_tanque_saldo: {
-        data: [
-          {
-            tanque_id: "t-1",
-            usina_id: USINA_ID,
-            usina_nome: "Usina Central",
-            codigo: "TQ-01",
-            ligante_id: LIGANTE_ID,
-            ligante_nome: "CAP 50/70",
-            ligante_codigo: "COT.LIG.003",
-            capacidade_m3: "50.00",
-            densidade_estoque_kgm3: null,
-            ativo: true,
-            saldo_t: "18.000",
-            nivel_m3: null,
-          },
-        ],
-        error: null,
-      },
-    });
-    const [row] = await listTanquesByUsina(USINA_ID);
-    expect(row.densidade_estoque_kgm3).toBeNull();
-    expect(row.nivel_m3).toBeNull();
-  });
 });
 
 describe("listTanquesForSelect", () => {

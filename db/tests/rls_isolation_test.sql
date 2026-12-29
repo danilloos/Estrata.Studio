@@ -2043,9 +2043,9 @@ exception
 end $$;
 
 -- ----------------------------------------------------------------------------
--- CASO 64 — T-Fase1 (estoque de ligante): admin cadastra usina + lança
---   ajuste de estoque na própria obra — happy path (lae_write exige admin
---   OU gestor da obra).
+-- CASO 64 — ajuste antigo de estoque de ligante: desde a 0252 a tabela é só
+--   leitura, e nem o admin lança (a conta de ligante substituiu). A linha que
+--   os casos 66 e 68 leem é histórico: entra pelo dono do banco.
 -- ----------------------------------------------------------------------------
 set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0100","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
 
@@ -2053,7 +2053,6 @@ do $$
 declare
   v_usina_id uuid;
   v_ligante_id uuid;
-  v_ajuste_id uuid;
 begin
   insert into public.usina (tenant_id, obra_id, nome, ativo)
   values ('00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000a100'::uuid, 'Usina RLS Teste C64', true)
@@ -2062,26 +2061,30 @@ begin
   -- T-91 (0053): codigo COT.LIG.003 virou CAP-50-70 (convenção ANP).
   select id into v_ligante_id from public.ligante where codigo = 'CAP-50-70' limit 1;
 
-  insert into public.ligante_ajuste_estoque (tenant_id, obra_id, usina_id, ligante_id, quantidade_t, motivo, criado_por)
-  values ('00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000a100'::uuid, v_usina_id, v_ligante_id, 5.5, 'Inventário RLS teste C64', '00000000-0000-0000-0000-0000000a0100'::uuid)
-  returning id into v_ajuste_id;
-
-  if v_ajuste_id is not null then
-    insert into _test_results values ('C64_lae_admin_lanca_ajuste_proprio', 'PASS', 'admin cadastrou usina + lançou ajuste de estoque')
-      on conflict (caso) do update set status='PASS', detalhe=excluded.detalhe;
-  else
-    insert into _test_results values ('C64_lae_admin_lanca_ajuste_proprio', 'FAIL', 'insert não retornou id')
+  begin
+    insert into public.ligante_ajuste_estoque (tenant_id, obra_id, usina_id, ligante_id, quantidade_t, motivo, criado_por)
+    values ('00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000a100'::uuid, v_usina_id, v_ligante_id, 1, 'Ajuste admin C64 (deve falhar)', '00000000-0000-0000-0000-0000000a0100'::uuid);
+    insert into _test_results values ('C64_lae_admin_nao_lanca_mais', 'FAIL', 'admin ainda lançou ajuste de estoque')
       on conflict (caso) do update set status='FAIL', detalhe=excluded.detalhe;
-  end if;
+  exception when insufficient_privilege then
+    insert into _test_results values ('C64_lae_admin_nao_lanca_mais', 'PASS', 'tabela só leitura (SQLSTATE 42501)')
+      on conflict (caso) do update set status='PASS', detalhe=excluded.detalhe;
+  end;
 exception
   when others then
-    insert into _test_results values ('C64_lae_admin_lanca_ajuste_proprio', 'FAIL', 'Insert falhou: ' || sqlerrm)
+    insert into _test_results values ('C64_lae_admin_nao_lanca_mais', 'FAIL', 'erro: ' || sqlerrm)
       on conflict (caso) do update set status='FAIL', detalhe=excluded.detalhe;
 end $$;
 
+reset role;
+insert into public.ligante_ajuste_estoque (tenant_id, obra_id, usina_id, ligante_id, quantidade_t, motivo, criado_por)
+select u.tenant_id, u.obra_id, u.id, l.id, 5.5, 'Inventário RLS teste C64', '00000000-0000-0000-0000-0000000a0100'::uuid
+  from public.usina u, public.ligante l where u.nome = 'Usina RLS Teste C64' and l.codigo = 'CAP-50-70';
+set role authenticated;
+
 -- ----------------------------------------------------------------------------
--- CASO 65 — T-Fase1: operador (não-admin, não-gestor) NÃO lança ajuste de
---   estoque — lae_write exige is_tenant_admin() OU user_is_gestor_for_obra().
+-- CASO 65 — T-Fase1: operador NÃO lança ajuste de estoque (desde a 0252,
+--   ninguém lança).
 -- ----------------------------------------------------------------------------
 set request.jwt.claims to '{"role":"authenticated","aud":"authenticated","sub":"00000000-0000-0000-0000-0000000a0300","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}';
 
@@ -34482,6 +34485,23 @@ begin
   ok := minimo = 'ok' and negativo = 'ok -50.5' and pg_temp.lg_ok(lote) = 'ok' and carga = 'ok' and depois = '-51.02';
   perform pg_temp.tp_res('C1571_saldo_negativo_nao_bloqueia_a_producao', coalesce(ok, false), format('mínimo=%s · saída e saldo=%s · lote=%s · carga=%s · saldo depois=%s', minimo, negativo, lote, carga, depois));
 exception when others then perform pg_temp.tp_res('C1571_saldo_negativo_nao_bloqueia_a_producao', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1572 — o ajuste antigo de estoque de ligante virou histórico: quem via continua vendo, ninguém grava, e o restauro de versão não abre outra porta.
+do $$
+declare v_id text; ve text; insere text; muda text; apaga text; restaura text; ok boolean;
+begin
+  select id::text into v_id from public.ligante_ajuste_estoque where motivo = 'Inventário RLS teste C64';
+  ve := pg_temp.lg_multi('A G B', format('select count(*)::text from public.ligante_ajuste_estoque where id = %L', v_id));
+  insere := pg_temp.lg_multi('A G O F R', format('with i as (insert into public.ligante_ajuste_estoque (tenant_id, obra_id, usina_id, ligante_id, quantidade_t, motivo)
+    select tenant_id, obra_id, usina_id, ligante_id, 1, ''C1572'' from public.ligante_ajuste_estoque where id = %L returning 1) select count(*)::text from i', v_id));
+  muda := pg_temp.lg_multi('A G O F R', format('with u as (update public.ligante_ajuste_estoque set quantidade_t = 9 where id = %L returning 1) select count(*)::text from u', v_id));
+  apaga := pg_temp.lg_multi('A G O F R', format('with d as (delete from public.ligante_ajuste_estoque where id = %L returning 1) select count(*)::text from d', v_id));
+  restaura := concat_ws(' ', pg_temp.lg_r('A', format('select public.restaurar_versao(''ligante_ajuste_estoque'', %L, gen_random_uuid())', v_id)),
+                             pg_temp.lg_r('A', format('select public.restaurar_versao(''estoque_pilha'', %L, gen_random_uuid())', v_id)));
+  ok := v_id is not null and ve = '1 1 0' and insere = 'E:42501 E:42501 E:42501 E:42501 E:42501' and muda = insere and apaga = insere and restaura = 'E:42501 E:P0002';
+  perform pg_temp.tp_res('C1572_0252_ajuste_antigo_so_leitura', coalesce(ok, false), format('vê=%s · insere=%s · muda=%s · apaga=%s · restaura=%s', ve, insere, muda, apaga, restaura));
+exception when others then perform pg_temp.tp_res('C1572_0252_ajuste_antigo_so_leitura', false, 'erro: ' || sqlerrm);
 end $$;
 
 -- ----------------------------------------------------------------------------

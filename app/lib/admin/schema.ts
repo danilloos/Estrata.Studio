@@ -828,7 +828,6 @@ export const ENTIDADES_RESTAURAVEIS = [
   "tarefa",
   "equipamento",
   "pavimento_dimensionamento",
-  "ligante_ajuste_estoque",
   "fresagem_registro",
   "estoque_pilha",
 ] as const;

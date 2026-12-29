@@ -10,7 +10,7 @@
  * engine WebGL `MapaCamadas`; obra ativa vira centro/zoom inicial.
  *
  * Bloco 2 (Fase 6): 4 camadas de gestão da obra ativa (NC, produção de
- * CAP, estoque de ligante, fresagem) no `MapasConsolidado`.
+ * CAP, conta de ligante, fresagem) no `MapasConsolidado`.
  */
 
 import { getActiveObraContext, podeVerRelatorios } from "@/lib/auth";
@@ -56,7 +56,7 @@ export default async function MapasPage({
     await Promise.all([
       getObraNc(obraId),
       listUsinasProducao(obraId),
-      // O saldo de ligante é conta feita com as notas (0248): sem acesso a elas, a camada sai vazia, não negativa.
+      // Quem não vê relatórios pode não ler as contas de ligante: a camada sai vazia, e não com "Sem conta" falso.
       verRelatorios ? listUsinasEstoque(obraId) : [],
       listPatiosFresagemVolume(obraId),
       loadCamadasEntidade(),

@@ -29,7 +29,7 @@
  *
  * **T-98 item 4 (2026-08-30):** "Estoque de Ligante" saiu do menu — os saldos
  * e ajustes (ligante + RAP) viraram drill-down de `/usinas/[id]`; a rota
- * `/estoque-ligante` redireciona (308) pra `/usinas`, mesmo padrão de
+ * `/estoque-ligante` redireciona (308) pra `/ligantes`, mesmo padrão de
  * `/patios-fresado`→`/rap` (T-97). `/estudos` segue pendente do cluster
  * (T-98 item 5).
  *

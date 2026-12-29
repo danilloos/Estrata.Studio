@@ -167,7 +167,7 @@ export interface LoteInsertPayload {
   quantidade_usinada_t: number;
   obra_id: string;
   usina?: string | null;
-  /** T-Fase1: FK pra usina — alimenta o saldo de estoque de ligante (consumo teórico). */
+  /** T-Fase1: FK pra usina — alimenta o consumo na conta de ligante da usina. */
   usina_id?: string | null;
   teor_ligante_aferido?: number | null;
   teor_rap_aferido?: number | null;

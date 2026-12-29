@@ -39,6 +39,11 @@ export const STATUS_CONTA: Record<SituacaoConta, StatusBadgeStatus> = {
   divergencia: "nao-conforme",
 };
 
+/** O ligante de uma usina inteira (lista e mapa): a pior situação entre as contas dela, ou por que não há situação. */
+export type LiganteUsina = SituacaoConta | "sem_conta" | "indisponivel";
+
+export const ROTULO_LIGANTE_USINA: Record<LiganteUsina, string> = { ...ROTULO_CONTA, sem_conta: "Sem conta", indisponivel: "Não disponível" };
+
 /** Quantas contas pedem atenção do gestor. */
 export interface AvisoSaldo {
   saldoBaixo: number;

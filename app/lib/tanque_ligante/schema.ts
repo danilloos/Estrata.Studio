@@ -3,12 +3,11 @@ import { z, msgTipo } from "@/lib/zod";
 /**
  * Schema Zod do Tanque de Ligante (T-104).
  *
- * Autoridade: supabase/migrations/0066_tanque_ligante.sql (tabela
- * `tanque_ligante` + `vw_estoque_tanque_saldo`).
+ * Autoridade: migration 0066 (tabela `tanque_ligante`). O nível vem da última
+ * medição da conta de ligante (0250), não mais de conta feita com as notas.
  *
  * `tenant_id`/`obra_id`/`usina_id`/`criado_por` não vão no form — a usina já
- * é o contexto da página (drill-down `/usinas/[id]`, mesmo padrão de
- * `AjusteLiganteFormPanel`).
+ * é o contexto da página (drill-down `/usinas/[id]`).
  */
 
 export const TANQUE_LIGANTE_FORM_SCHEMA = z.object({
@@ -57,30 +56,24 @@ export function buildTanqueLiganteInsert(
   };
 }
 
-/** Linha de `vw_estoque_tanque_saldo` — saldo/nível calculados, não persistidos. */
+/** Tanque da usina com o volume da última medição válida da conta. */
 export interface TanqueLiganteRow {
   tanque_id: string;
-  usina_id: string;
-  usina_nome: string;
   codigo: string;
-  ligante_id: string;
   ligante_nome: string;
   ligante_codigo: string;
   capacidade_m3: number;
-  densidade_estoque_kgm3: number | null;
   ativo: boolean;
-  saldo_t: number;
-  /** null quando densidade_estoque_kgm3 não foi configurada. */
-  nivel_m3: number | null;
+  /** Nulo = este tanque não está na última medição. */
+  medicao: { volumeM3: number; em: string } | "indisponivel" | null;
 }
 
-/** `nivel_m3 / capacidade_m3 * 100`, clampado em [0, 100]. `null` sem densidade. */
-export function calcNivelPct(row: Pick<TanqueLiganteRow, "nivel_m3" | "capacidade_m3">): number | null {
-  if (row.nivel_m3 === null || row.capacidade_m3 <= 0) return null;
-  return Math.max(0, Math.min(100, (row.nivel_m3 / row.capacidade_m3) * 100));
+/** Volume medido em % da capacidade, entre 0 e 100. */
+export function nivelPct(volumeM3: number, capacidadeM3: number): number | null {
+  return capacidadeM3 > 0 ? Math.max(0, Math.min(100, (volumeM3 / capacidadeM3) * 100)) : null;
 }
 
-/** Opção enxuta pra `<select>` de tanque (NfeFormPanel / AjusteLiganteFormPanel). */
+/** Opção enxuta pra `<select>` de tanque (NfeFormPanel). */
 export interface TanqueOption {
   id: string;
   codigo: string;

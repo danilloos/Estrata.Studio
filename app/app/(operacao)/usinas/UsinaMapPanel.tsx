@@ -6,17 +6,18 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { comGeo, type MapaUsinaEstoque } from "@/lib/mapas/schema";
 import { CHART_COLORS } from "@/lib/theme/chart-colors";
 import { formatDecimal } from "@/lib/domain/format";
+import { ROTULO_LIGANTE_USINA } from "@/lib/ligante_conta/status";
 import { maptilerStyleUrl } from "@/lib/maptiler";
 
 /**
  * UsinaMapPanel (T-98 item 3) — mapa das usinas de asfalto da obra com
- * tooltip de saldo (ligante t + RAP m³). Espelha PilhaMapPanel: markers
+ * tooltip da situação do ligante e do saldo de RAP. Espelha PilhaMapPanel: markers
  * DOM 14px, fallback quando NEXT_PUBLIC_MAPTILER_KEY ausente (WebGL não
  * roda em JSDOM — smoke tests só do fallback). Sem clique/seleção:
  * o drill-down /usinas/[id] chega no item 4.
  */
 
-// Mesma cor da camada "Estoque de ligante" do MapasConsolidado (F6).
+// Mesma cor da camada "Conta de ligante" do MapasConsolidado (F6).
 const MARKER_COLOR = CHART_COLORS.chartTeal;
 
 export interface UsinaMapPanelProps {
@@ -83,7 +84,7 @@ export function UsinaMapPanel({ usinas, height = 420 }: UsinaMapPanelProps) {
       el.style.backgroundColor = MARKER_COLOR;
       el.style.border = "2px solid white";
       el.style.boxShadow = "0 1px 4px rgba(0,0,0,0.4)";
-      el.title = `${u.nome} — ligante ${formatDecimal(u.saldoLiganteT, 1)} t · RAP ${formatDecimal(u.saldoRapM3, 1)} m³`;
+      el.title = `${u.nome}. Ligante: ${ROTULO_LIGANTE_USINA[u.ligante]}. RAP: ${formatDecimal(u.saldoRapM3, 1)} m³`;
       el.dataset.usinaId = u.usinaId;
 
       markersRef.current.set(

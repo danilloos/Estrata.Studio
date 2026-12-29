@@ -371,7 +371,7 @@ Exige aplicar no banco. Nenhuma linha é alterada; a migration só restringe lei
 - **Nota e PDF.** `nota_fiscal` e os anexos dela só são lidos por administrador, gestor, operador e leitor da obra (políticas restritivas `so_quem_ve_relatorios` e `anexo_nota_so_quem_ve_relatorios`, sobre `pode_ver_relatorios_obra_ids()`). Os anexos de outros assuntos não mudam.
 - **Fiscal da usina.** Lê `vw_nota_fiscal_usina`: número, datas, fornecedor, toneladas e situação, sem preço, observação nem arquivo, das notas de todas as usinas que atendem as obras da concessão dele, inclusive nota de obra de outra concessão entregue na mesma usina. Operador e leitor não recebem linha da visão: leem a tabela, só nas obras deles.
 - **Apontador e laboratório.** Não leem nota nem visão.
-- **Telas.** O saldo de ligante é conta feita com as notas; as visões de saldo rodam com o acesso de quem lê. Por isso as telas de notas e de usinas, o saldo na usina e a camada de estoque do mapa só abrem para quem vê relatórios.
+- **Telas.** As telas de notas e de usinas e a camada de ligante do mapa só abrem para quem vê relatórios. O saldo de ligante deixou de sair das notas: é o da conta da usina (`0249` a `0252`), que o fiscal acompanha.
 
 Casos C1544 a C1547 na suíte de acesso.
 
@@ -443,6 +443,17 @@ Exige aplicar no banco antes do aplicativo novo. Só duas funções; nenhuma tab
 - **Abertura.** A medição que abriu a conta não tem diferença a decidir. Anulada ela, sendo a única, a conta volta a ficar sem saldo até o gestor medir de novo.
 
 SQLSTATE como na `0249`. Casos C1566 a C1570 na suíte de acesso.
+
+## Ajuste antigo de estoque de ligante vira histórico (`0252`)
+
+Exige aplicar no banco. Nenhuma linha é apagada nem alterada. A conta de ligante da usina (`0249` a `0251`) substitui o estoque antigo, que somava as notas e aceitava ajuste à mão por obra.
+
+- **Só leitura.** Ninguém insere, muda ou apaga em `ligante_ajuste_estoque` pela API; quem lia continua lendo. `restaurar_versao` deixa de aceitar a tabela.
+- **Nada é migrado.** Os ajustes antigos não entram na conta nova: ela começa na primeira medição do tanque.
+- **Ordem.** Entre aplicar e publicar o aplicativo novo, o botão antigo de ajuste responde "acesso negado".
+- **Visões antigas.** `vw_estoque_ligante_saldo` e `vw_estoque_tanque_saldo` ficam até o aplicativo que as lê sair do ar; saem em outra migration.
+
+Casos C64 a C68 e C1572 na suíte de acesso.
 
 ## Papel Laboratório (`0226`)
 

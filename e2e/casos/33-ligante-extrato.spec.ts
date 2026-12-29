@@ -5,7 +5,7 @@ import { entrarNaObra } from "../lib/usuarios";
 
 // Saldo e extrato da conta de ligante (0250 e 0251): o gestor abre a conta com a primeira medição, o operador registra uma saída direta para a
 // pista, o fiscal da usina mede e o sistema mostra a diferença, o gestor ajusta o saldo, anula a saída e anula a medição, com motivo.
-// No fim, o mínimo da conta: a página inicial avisa o gestor do saldo baixo e não avisa o operador.
+// No fim, o mínimo da conta: a página inicial avisa o gestor do saldo baixo e não avisa o operador; a página da usina mostra o mesmo saldo.
 // Dados fictícios.
 
 const ontem = () => {
@@ -134,4 +134,15 @@ test("Da primeira medição à diferença: gestor, operador e fiscal da usina", 
   await expect(o.getByRole("link", { name: /Ver ligantes/ })).toHaveCount(0);
   await aviso.click();
   await expect(g.getByTestId("painel-ligantes")).toContainText("Saldo baixo");
+
+  // O mesmo saldo aparece na lista e na página da usina; o tanque mostra a medição que vale (a anulada não conta). O fiscal vê a conta, não os tanques.
+  await irPara(g, "/usinas");
+  await expect(g.getByTestId(`usina-estoque-${campo.ids.usina}`)).toContainText("Ligante: Saldo baixo");
+  await irPara(g, `/usinas/${campo.ids.usina}`);
+  await expect(g.getByTestId("usina-ligantes")).toContainText("100 t");
+  await expect(g.getByTestId("tanque-data-table")).toContainText("105 m³ de 120 m³ (88%)");
+  await irPara(f, `/usinas/${campo.ids.usina}`);
+  await expect(f.getByTestId("tanque-data-table")).toHaveCount(0);
+  await f.getByTestId("usina-ligantes").getByRole("link", { name: ligante }).click();
+  await expect(f).toHaveURL(new RegExp(`/ligantes/${conta}`));
 });
