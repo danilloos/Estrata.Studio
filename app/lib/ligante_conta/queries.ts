@@ -98,6 +98,7 @@ export const FRASES_DO_BANCO: readonly string[] = [
   "Confira o volume, a temperatura e as toneladas de cada tanque.",
   "Informe as toneladas que saíram, maior que zero.",
   "Informe a hora da saída: ela não pode ser no futuro.",
+  "A saída direta precisa ser depois da medição que abriu a conta: aquela medição já desconta o que saiu antes.",
   "Saída direta não encontrada.",
   "Só o gestor ou o administrador anula a saída direta.",
   "Esta saída direta já foi anulada.",

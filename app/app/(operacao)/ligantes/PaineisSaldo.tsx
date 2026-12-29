@@ -13,9 +13,10 @@ import { anularSaidaDiretaAction, registrarMedicaoAction, registrarSaidaDiretaAc
 /** Número digitado; vazio ou inválido conta zero só na conta ao vivo, quem recusa é o esquema. */
 const numero = (s: string) => parseNumeroPtBr(s) || 0;
 
+/** `forte`: a linha do resultado, a única que o leitor de tela anuncia enquanto a pessoa digita. */
 function LinhaValor({ rotulo, valor, forte }: { rotulo: string; valor: number; forte?: boolean }) {
   return (
-    <div className={`flex justify-between gap-3 ${forte ? "font-bold" : ""}`}>
+    <div aria-live={forte ? "polite" : undefined} aria-atomic={forte} className={`flex justify-between gap-3 ${forte ? "font-bold" : ""}`}>
       <dt>{rotulo}</dt>
       <dd className="tnum">{textoT(valor)}</dd>
     </div>
@@ -26,7 +27,7 @@ function LinhaValor({ rotulo, valor, forte }: { rotulo: string; valor: number; f
 export function SaldoAoVivo({ saldoT, rotulo, digitado, sinal }: { saldoT: number; rotulo: string; digitado: string; sinal: 1 | -1 }) {
   const t = sinal * numero(digitado);
   return (
-    <dl aria-live="polite" className="space-y-1 border-t border-data pt-3 text-app-body text-forest-ink">
+    <dl className="space-y-1 border-t border-data pt-3 text-app-body text-forest-ink">
       <LinhaValor rotulo="Saldo antes" valor={saldoT} />
       <LinhaValor rotulo={rotulo} valor={t} />
       <LinhaValor rotulo="Saldo depois" valor={saldoT + t} forte />
@@ -70,7 +71,7 @@ function FormMedicao({ conta, erros }: { conta: Pick<ContaVista, "tanques">; err
           <input id="medicao-total" name="total" inputMode="decimal" autoComplete="off" className={campoCls(erros.total)} />
         </Campo>
       ) : (
-        <dl aria-live="polite" className="border-t border-data pt-3 text-app-body text-forest-ink">
+        <dl className="border-t border-data pt-3 text-app-body text-forest-ink">
           <LinhaValor rotulo="Total medido" valor={Object.values(toneladas).reduce((s, v) => s + numero(v), 0)} forte />
         </dl>
       )}

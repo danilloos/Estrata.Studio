@@ -385,6 +385,10 @@ begin
     raise exception 'A observação pode ter até 500 caracteres.' using errcode = '23514';
   end if;
   perform 1 from public.ligante_conta where id = c.id for update;
+  -- Conta fechada também cai aqui: sem abertura não há saldo de onde sair, e a linha não apareceria no extrato para o gestor anular.
+  if not exists (select 1 from public.ligante_medicao m where m.conta_id = c.id and m.anulada_em is null having min(m.medido_em) < p_saiu_em) then
+    raise exception 'A saída direta precisa ser depois da medição que abriu a conta: aquela medição já desconta o que saiu antes.' using errcode = '23514';
+  end if;
   insert into public.ligante_saida_direta (tenant_id, conta_id, obra_id, t, saiu_em, observacao, registrado_por)
   values (c.tenant_id, c.id, p_obra, p_t, p_saiu_em, nullif(btrim(p_obs), ''), (select auth.uid()))
   returning id into v_id;

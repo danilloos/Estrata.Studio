@@ -411,7 +411,7 @@ Exige aplicar no banco antes do aplicativo novo. Nenhuma linha existente é alte
 
 - **Abertura.** A primeira medição válida abre a conta e é só do gestor ou do administrador. O que aconteceu antes dela não conta.
 - **Medição.** Um item por tanque ativo daquele ligante na usina, com volume, temperatura e toneladas; usina sem tanque cadastrado mede só o total. As toneladas são digitadas: a tabela de correção pela temperatura ainda não existe. Não grava no futuro, nem antes da última medição. A decisão sobre a diferença (ajustar ou manter) vem em outra migration; até lá a medição não muda o saldo.
-- **Saída direta.** `ligante_saida_direta`: ligante que sai do tanque para a pista sem virar massa. Só acrescenta; o gestor anula uma vez, com motivo.
+- **Saída direta.** `ligante_saida_direta`: ligante que sai do tanque para a pista sem virar massa. Precisa ser depois da medição que abriu a conta. Só acrescenta; o gestor anula uma vez, com motivo.
 - **Laboratório.** O consumo pelo teor medido aparece ao lado e não muda o saldo. Só vê esse número quem vê os ensaios da obra; para as outras, a linha volta `restrito`. O fiscal da usina não vê.
 - **Outra concessão.** O extrato mostra o gasto de todas as obras da usina, com o nome, mesmo as que a sessão não acompanha (coluna `outra_concessao`). Por isso as leituras são `security definer` e conferem antes `ligante_conta_ids()`.
 - **Receita.** Depois do primeiro lote, o ligante e o teor da receita não mudam: mudar o teor mudaria o consumo já descontado. O caminho é uma nova revisão. Receita ainda sem ligante aceita a inclusão.

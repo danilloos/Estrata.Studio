@@ -76,11 +76,13 @@ describe("saída direta", () => {
 
 describe("texto das toneladas", () => {
   it("vírgula decimal e sinal de menos de verdade", () => {
-    expect(textoT(96.2)).toBe("96,2 t");
-    expect(textoT(-2.1)).toBe("−2,1 t");
-    expect(textoTComSinal(30)).toBe("+30 t");
-    expect(textoTComSinal(-41.6)).toBe("−41,6 t");
-    expect(textoTComSinal(0)).toBe("0 t");
+    // O espaço antes da unidade não quebra: "96,2" e "t" ficam na mesma linha da tabela.
+    expect(textoT(96.2)).toBe("96,2\u00a0t");
+    expect(textoT(-2.1)).toBe("−2,1\u00a0t");
+    expect(textoT(-0)).toBe("0\u00a0t");
+    expect(textoTComSinal(30)).toBe("+30\u00a0t");
+    expect(textoTComSinal(-41.6)).toBe("−41,6\u00a0t");
+    expect(textoTComSinal(0)).toBe("0\u00a0t");
   });
 });
 
@@ -94,11 +96,11 @@ describe("descricaoMovimento", () => {
     [{ tipo: "abertura" }, "Abertura por medição", null],
     [{ tipo: "chegada", notaNumero: "118", pedidoNumero: 12, tanqueCodigo: "T1" }, "Chegada, nota 118", "Pedido 12, tanque T1"],
     [{ tipo: "chegada", notaNumero: "118", pedidoNumero: 12 }, "Chegada, nota 118", "Pedido 12"],
-    [{ tipo: "consumo", loteCodigo: "L-07", massaT: 800, teorPct: 5.2 }, "Lote L-07", "800 t de massa com 5,2% de ligante"],
+    [{ tipo: "consumo", loteCodigo: "L-07", massaT: 800, teorPct: 5.2 }, "Lote L-07", "800\u00a0t de massa com 5,2% de ligante"],
     [{ tipo: "saida_direta", detalhe: "pintura de ligação" }, "Saída direta para a pista", "pintura de ligação"],
     [{ tipo: "medicao", decisao: "ajustar", detalhe: "evaporação" }, "Ajuste por medição", "evaporação"],
     [{ tipo: "medicao", decisao: "manter", detalhe: "erro de régua" }, "Medição mantida sem ajuste", "erro de régua"],
-    [{ tipo: "medicao", medidoT: 108, teoricoT: 110.1 }, "Medição do tanque", "Medido 108 t, teórico 110,1 t"],
+    [{ tipo: "medicao", medidoT: 108, teoricoT: 110.1 }, "Medição do tanque", "Medido 108\u00a0t, teórico 110,1\u00a0t"],
   ] as [Partial<MovimentoVista>, string, string | null][])("%o", (extra, titulo, detalhe) => {
     expect(descricaoMovimento(m(extra))).toEqual({ titulo, detalhe });
   });

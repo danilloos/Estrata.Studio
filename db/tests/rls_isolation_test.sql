@@ -34229,14 +34229,15 @@ begin
   reg := concat_ws(' ', pg_temp.lg_save('ss1', 'O', pg_temp.q_sd(c, a100, 2, pg_temp.sd_em(9, '09:00'))), pg_temp.lg_save('ss2', 'F', pg_temp.q_sd(c, a100, 1.5, pg_temp.sd_em(9, '10:00'))),
                         pg_temp.lg_multi('R P L B', pg_temp.q_sd(c, a100, 1, pg_temp.sd_em(9, '11:00'))));
   dados := concat_ws(' ', pg_temp.lg_r('G', pg_temp.q_sd(c, a100, 0, pg_temp.sd_em(9, '11:00'))), pg_temp.lg_r('G', pg_temp.q_sd(c, a100, 1, now() + interval '1 hour')),
-                          pg_temp.lg_r('G', pg_temp.q_sd(c, a100, 1, null)), pg_temp.lg_r('G', pg_temp.q_sd(c, '00000000-0000-0000-0000-00000000b200', 1, pg_temp.sd_em(9, '11:00'))));
+                          pg_temp.lg_r('G', pg_temp.q_sd(c, a100, 1, null)), pg_temp.lg_r('G', pg_temp.q_sd(c, '00000000-0000-0000-0000-00000000b200', 1, pg_temp.sd_em(9, '11:00'))),
+                          pg_temp.lg_r('G', pg_temp.q_sd(c, a100, 1, pg_temp.sd_em(1, '06:00'))));  -- antes da medição que abriu a conta
   antes := pg_temp.sd_saldo('F', 'sc_emu');
   anula := concat_ws(' ', pg_temp.lg_multi('O F R P L B', format('select public.ligante_saida_direta_anular(%L, ''lançada em dobro'')::text', pg_temp.lg_k('ss2'))),
                           pg_temp.lg_r('G', format('select public.ligante_saida_direta_anular(%L, ''  '')::text', pg_temp.lg_k('ss2'))),
                           pg_temp.lg_r('G', format('select public.ligante_saida_direta_anular(%L, ''lançada em dobro'')::text', pg_temp.lg_k('ss2'))),
                           pg_temp.lg_r('G', format('select public.ligante_saida_direta_anular(%L, ''de novo'')::text', pg_temp.lg_k('ss2'))));
   depois := pg_temp.sd_saldo('F', 'sc_emu');
-  ok := reg = 'ok ok E:42501 E:P0002 E:P0002 E:P0002' and dados = 'E:23514 E:23514 E:23514 E:23503' and antes = '5.5'
+  ok := reg = 'ok ok E:42501 E:P0002 E:P0002 E:P0002' and dados = 'E:23514 E:23514 E:23514 E:23503 E:23514' and antes = '5.5'
     and anula = 'E:42501 E:42501 E:42501 E:P0002 E:P0002 E:P0002 E:23514 ok E:23514' and depois = '7';
   perform pg_temp.tp_res('C1558_0250_saida_direta', ok, format('registrar=%s · dados ruins=%s · saldo=%s · anular=%s · saldo depois=%s', reg, dados, antes, anula, depois));
 exception when others then perform pg_temp.tp_res('C1558_0250_saida_direta', false, 'erro: ' || sqlerrm);

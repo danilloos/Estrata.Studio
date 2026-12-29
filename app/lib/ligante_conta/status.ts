@@ -9,8 +9,8 @@ import { formatDecimalAte } from "@/lib/domain/format";
 import { paraCampoLocal } from "@/lib/domain/testemunho/extracao";
 import type { ContaVista, MovimentoVista } from "./schema";
 
-/** Toneladas para a tela: vírgula decimal e sinal de menos de verdade. */
-export const textoT = (n: number) => `${formatDecimalAte(n, 3).replace("-", "−")} t`;
+/** Toneladas para a tela: vírgula decimal, sinal de menos de verdade (zero não leva sinal) e espaço que não quebra a linha. */
+export const textoT = (n: number) => `${formatDecimalAte(n || 0, 3).replace("-", "−")}\u00a0t`;
 /** Instante do banco → "10/12", no dia de Brasília. */
 export function diaMes(instante: string): string {
   const [, mes, dia] = paraCampoLocal(instante).slice(0, 10).split("-");

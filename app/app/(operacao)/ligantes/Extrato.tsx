@@ -32,7 +32,7 @@ const CARD = "rounded-card bg-section-registry elev-lattice";
 const Apoio = ({ children }: { children: React.ReactNode }) => <span className="block text-app-label text-lichen wrap-break-word">{children}</span>;
 
 function pelaReceita(m: MovimentoVista): string {
-  if (m.t === null) return "Sem ajuste";
+  if (m.t === null || (m.tipo === "medicao" && m.t === 0)) return "Sem ajuste";
   return m.tipo === "abertura" ? textoT(m.t) : textoTComSinal(m.t);
 }
 

@@ -46,7 +46,7 @@ const LOTE = mov("consumo", "l44", { t: -41.6, saldoT: 96.2, obraId: "o1", obraN
 const LOTE_SUL = mov("consumo", "l42", { t: -10.4, saldoT: 114.1, obraId: "o2", obraNome: "Obra Sul", outraConcessao: true, loteCodigo: "EX1-042", massaT: 200, teorPct: 5.2, laboratorio: "restrito" });
 const LOTE_SEM = mov("consumo", "l43", { t: -4, saldoT: 110.1, obraId: "o1", obraNome: "Obra Norte", loteCodigo: "EX1-043", massaT: 100, teorPct: 4, laboratorio: "sem_ensaio" });
 const SAIDA = mov("saida_direta", "s1", { t: -5, saldoT: 105.1, obraId: "o1", obraNome: "Obra Norte", detalhe: "Pintura de ligação" });
-const MEDICAO = mov("medicao", "m2", { quando: "2026-12-10T10:00:00Z", saldoT: 110.1, medidoT: 108, teoricoT: 110.1 });
+const MEDICAO = mov("medicao", "m2", { quando: "2026-12-10T10:00:00Z", t: 0, saldoT: 110.1, medidoT: 108, teoricoT: 110.1 });
 const ABERTURA = mov("abertura", "m1", { quando: "2026-12-01T10:00:00Z", t: 120, saldoT: 120 });
 
 const extrato = (movimentos: MovimentoVista[] = [LOTE, SAIDA, LOTE_SEM, MEDICAO, LOTE_SUL, ABERTURA], extra: Partial<ExtratoVista> = {}): ExtratoVista => ({
@@ -224,7 +224,10 @@ describe("saldo ao vivo nos formulários", () => {
     ver(FISCAL);
     fireEvent.click(botao("Saída direta")!);
     const d = screen.getByRole("dialog");
+    expect(d).toHaveTextContent("Saída direta0 t");
     fireEvent.change(within(d).getByLabelText("Toneladas"), { target: { value: "6,2" } });
+    // O leitor de tela anuncia só o resultado, não as três linhas a cada tecla.
+    expect(d.querySelector("[aria-live]")).toHaveTextContent(/^Saldo depois90 t$/);
     expect(d).toHaveTextContent("Saldo antes96,2 t");
     expect(d).toHaveTextContent("Saldo depois90 t");
     fireEvent.submit(d.querySelector("form")!);

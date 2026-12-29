@@ -32,7 +32,7 @@ describe("opcoesDeChegada", () => {
     ]);
     const o = opcoesDeChegada([c]);
     expect(o.map((x) => [x.alvo, x.id])).toEqual([["entrega", "e1"], ["pedido", "p15"]]);
-    expect(o[0]).toMatchObject({ titulo: "Pedido 12, CAP 50/70", detalhe: "Usina Exemplo. 30 t a caminho", tanques: [{ id: "t1", codigo: "T1" }] });
+    expect(o[0]).toMatchObject({ titulo: "Pedido 12, CAP 50/70", detalhe: "Usina Exemplo. 30\u00a0t a caminho", tanques: [{ id: "t1", codigo: "T1" }] });
     expect(o[1]).toMatchObject({ titulo: "Pedido 15, CAP 50/70", detalhe: "Usina Exemplo. Aberto, sem caminhão marcado" });
   });
 
