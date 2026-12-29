@@ -20,15 +20,19 @@ describe("identidade do cliente na barra esquerda", () => {
     const alto = container.querySelector<HTMLElement>("[data-cliente-marca]")!;
     expect(within(alto).getByRole("img", { name: "Concessionária Exemplo" })).toHaveAttribute("src", "https://x.test/branca.png");
     expect(alto.className).not.toContain("bg-paper");
+    expect(alto.innerHTML).not.toContain("logo-negativo");
   });
 
-  it("só com a logo padrão, ela fica em placa branca, e a marca do produto no pé", () => {
+  it("só com a logo padrão, ela aparece em negativo sobre o fundo escuro, e a marca do produto no pé", () => {
     const { container } = render(
       <Sidebar context={{ ...base, cliente: { nome: "Concessionária Exemplo", logoUrl: "https://x.test/logo.png" } }} />,
     );
     const alto = container.querySelector<HTMLElement>("[data-cliente-marca]")!;
-    expect(within(alto).getByRole("img", { name: "Concessionária Exemplo" })).toHaveAttribute("src", "https://x.test/logo.png");
-    expect(alto.className).toContain("bg-paper");
+    const logo = within(alto).getByRole("img", { name: "Concessionária Exemplo" });
+    expect(logo).toHaveAttribute("src", "https://x.test/logo.png");
+    expect(alto.className).not.toContain("bg-paper");
+    expect(logo.className).toContain("[filter:url(#logo-negativo)]");
+    expect(alto.querySelector("filter#logo-negativo")).not.toBeNull();
     expect(alto.querySelector("[data-brand-wordmark]")).toBeNull();
     const pe = container.querySelector<HTMLElement>("[data-sidebar-pe]")!;
     expect(within(pe).getByRole("img", { name: "Stratto.studio" })).toBeInTheDocument();

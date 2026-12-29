@@ -11,7 +11,7 @@ A direção chama-se **Testemunho**. O sistema prova o que está dentro do pavim
 - **Letra de placa.** Overpass, desenhada para sinalização de estrada, em tudo.
 - **Linha, não enfeite.** Uma linha fina separa as partes. Sem sombra, sem fundo pastel, sem cartão dentro de cartão, sem rótulo acima do título, sem maiúsculas em rótulo.
 - **O dado é o protagonista.** Ferramenta para 8 h de uso: sóbria, técnica, legível.
-- **O cliente se reconhece.** A logo branca dele abre a barra esquerda, direto sobre o fundo escuro (sem ela, a padrão em placa branca), e a cor lida da logo padrão pinta o que se aciona. As cores de situação são iguais para todos. O produto assina discreto, no rodapé.
+- **O cliente se reconhece.** A logo branca dele abre a barra esquerda, direto sobre o fundo escuro (sem ela, a padrão em negativo: o que é escuro vira branco e a cor que contrasta fica), e a cor lida da logo padrão pinta o que se aciona. As cores de situação são iguais para todos. O produto assina discreto, no rodapé.
 
 ## Cores
 
