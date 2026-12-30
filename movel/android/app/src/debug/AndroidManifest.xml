@@ -1,7 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Só na variante de depuração: o aplicativo busca o JavaScript no servidor de desenvolvimento (Metro).
-         O APK de teste e o instalável (release) não pedem nenhuma permissão. -->
-    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Nada a mais na variante de depuração: a internet já é pedida no manifesto principal. -->
 
 </manifest>

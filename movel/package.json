@@ -1,6 +1,6 @@
 {
-  "name": "estrata-campo",
-  "version": "0.1.0",
+  "name": "pavitrack-campo",
+  "version": "0.2.0",
   "private": true,
   "scripts": {
     "start": "react-native start",
@@ -9,6 +9,12 @@
     "tipos": "tsc --noEmit -p .",
     "test": "vitest run --pool=forks"
   },
+  "codegenConfig": {
+    "name": "CampoSpec",
+    "type": "modules",
+    "jsSrcsDir": "src/nativo",
+    "android": { "javaPackageName": "br.eng.vdcstudio.pavitrack.campo" }
+  },
   "dependencies": {
     "react": "19.3.0",
     "react-native": "0.88.2",
@@ -16,6 +22,7 @@
   },
   "devDependencies": {
     "@babel/core": "7.29.19",
+    "@babel/plugin-transform-export-namespace-from": "7.29.15",
     "@babel/runtime": "7.29.19",
     "@react-native-community/cli": "20.2.0",
     "@react-native-community/cli-platform-android": "20.2.0",
