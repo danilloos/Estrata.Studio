@@ -495,6 +495,16 @@ Exige aplicar no banco antes do aplicativo novo. As fichas que já existem ficam
 
 Casos C1581 a C1590 na suíte de acesso.
 
+## Ligante: série da nota e conta sem pedido (`0255`)
+
+Exige aplicar no banco antes do aplicativo novo. O aplicativo anterior continua gravando chegada: para o banco a série é opcional, e quem a exige é a tela.
+
+- **Série da nota.** `ligante_recebimento.nota_serie`, até 10 caracteres. Nula nas chegadas anteriores, que a tela mostra como "série não informada".
+- **Nota repetida.** Mesma usina, fornecedor, número e série. Zeros à esquerda não contam: "001" é igual a "1". Se uma das duas chegadas não tem série, vale só o número.
+- **Conta sem pedido.** `ligante_conta_abrir(usina, ligante)` é do gestor e do administrador, nas usinas que gerem. Se a conta já existe, devolve a que há. O saldo começa na primeira medição do tanque.
+
+Casos C1591 a C1595 na suíte de acesso.
+
 ## Papel Laboratório (`0226`)
 
 Novo valor `laboratorio` em `public.user_role`, dado por vínculo de concessão como os outros papéis (tela de usuários e convite oferecem a opção sozinhos, pela lista `USER_ROLES`). Só o banco, a matriz de permissões, o menu e as funções de `app/lib/auth.ts`; **nenhuma tela de remessa ou de recebimento**. Exige aplicar no banco. Esta fatia é de banco e permissão; as telas do laboratório (remessa, recebimento, ficha) vêm depois.
@@ -664,7 +674,7 @@ O administrador do cliente lê essas linhas; o Master as lê dentro do cliente, 
 
 ## Suíte de acesso (RLS)
 
-`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1401 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
+`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1406 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
 
 Em Windows e macOS (Docker Desktop):
 

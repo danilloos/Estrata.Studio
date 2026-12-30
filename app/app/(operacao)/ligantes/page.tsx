@@ -30,12 +30,14 @@ export default async function LigantesPage() {
   }
 
   const [pode, opcoesPedido] = await Promise.all([permissoesPorUsina(leitura.contas.map((c) => c.usinaId)), opcoesParaPedido()]);
+  // A falha interessa a quem gere; sem nenhuma conta não dá para saber quem é, e a frase vai a todos.
+  const mostraFalha = leitura.contas.length === 0 || leitura.contas.some((c) => pode[c.usinaId]?.gerir);
   const comReceber = leitura.contas.filter((c) => pode[c.usinaId]?.receber);
 
   return (
     <div className="space-y-5 p-4 lg:p-6 max-w-[1400px] mx-auto">
       {cabecalho}
-      <PainelLigantes contas={leitura.contas} opcoesPedido={opcoesPedido} opcoesChegada={opcoesDeChegada(comReceber)} podeReceber={comReceber.length > 0} />
+      <PainelLigantes contas={leitura.contas} opcoesPedido={opcoesPedido === "falha" && !mostraFalha ? null : opcoesPedido} opcoesChegada={opcoesDeChegada(comReceber)} podeReceber={comReceber.length > 0} />
     </div>
   );
 }

@@ -62,10 +62,13 @@ test("Do pedido à chegada corrigida: gestor, operador e fiscal da usina", async
   await chegada.getByLabel("Peso na balança (t)").fill("29,6");
   await chegada.getByRole("button", { name: "Confirmar chegada" }).click();
   await expect(chegada.getByText("Informe o número da nota fiscal.")).toBeVisible();
+  await expect(chegada.getByText("Informe a série da nota fiscal.")).toBeVisible();
   await chegada.getByLabel("Número da nota").fill("NF-0001");
+  await chegada.getByLabel("Série da nota").fill("1");
   await chegada.getByRole("button", { name: "Confirmar chegada" }).click();
   await expect(chegada).toHaveCount(0);
   await expect(f.getByText("Recebida").first()).toBeVisible();
+  await expect(f.getByText("NF-0001, série 1").first()).toBeVisible();
 
   // Gestor: corrige o peso, com motivo. O registro anterior fica no banco, e o de número maior vale.
   await irPara(g, `/ligantes/${conta}`);
@@ -81,6 +84,29 @@ test("Do pedido à chegada corrigida: gestor, operador e fiscal da usina", async
   await correcao.getByLabel("Motivo da correção").fill("Balança leu errado");
   await correcao.getByRole("button", { name: "Gravar correção" }).click();
   await expect(correcao).toHaveCount(0);
-  const pesos = await consultarBanco(`select peso_t from ligante_recebimento where nota_numero = 'NF-0001' order by numero`);
+  const pesos = await consultarBanco(`select r.peso_t from ligante_recebimento r join ligante_entrega e on e.id = r.entrega_id join ligante_pedido p on p.id = e.pedido_id
+    where p.conta_id = '${conta}' order by r.numero`);
   expect(pesos.map(Number)).toEqual([29.6, 29.8]);
+});
+
+// 0255: a usina já tem ligante no tanque. O gestor abre a conta sem pedido e cai na tela dela, onde mede o tanque.
+test("Conta aberta sem pedido", async ({ browser }) => {
+  const campo = await semearCampo(browser, { cargas: 0, previas: 0, gestor: true });
+  const { ligante } = await semearLigante(campo);
+  const g = (await entrar(browser, campo.gestor!.email)).page;
+  await entrarNaObra(g, campo.obra);
+  await irPara(g, "/ligantes");
+  await paginaInterativa(g);
+  const painel = g.getByRole("dialog");
+  await clicarAte(
+    () => g.getByRole("button", { name: "Abrir conta sem pedido" }).first().click(),
+    () => expect(painel).toBeVisible({ timeout: 5_000 }),
+  );
+  await painel.getByLabel("Usina").selectOption({ label: "Usina Exemplo" });
+  await painel.getByLabel("Ligante").selectOption({ label: ligante });
+  await painel.getByRole("button", { name: "Abrir conta", exact: true }).click();
+  await expect(g).toHaveURL(/\/ligantes\/[0-9a-f-]{36}$/);
+  const [conta] = await consultarBanco(`select id from ligante_conta where usina_id = '${campo.ids.usina}'`);
+  expect(g.url()).toContain(conta);
+  expect(await consultarBanco(`select count(*) from ligante_pedido where conta_id = '${conta}'`)).toEqual(["0"]);
 });

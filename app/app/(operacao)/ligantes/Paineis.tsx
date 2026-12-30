@@ -4,10 +4,11 @@ import { useState } from "react";
 import { formatDecimalAte } from "@/lib/domain/format";
 import { paraCampoLocal } from "@/lib/domain/testemunho/extracao";
 import { formatNumeroPtBr } from "@/lib/form/parse-form-value";
-import type { ContaVista, EntregaVista, OpcoesPedido, PedidoVista } from "@/lib/ligante_conta/schema";
+import { NOTA_MAX, SERIE_MAX, type ContaVista, type EntregaVista, type OpcoesPedido, type PedidoVista } from "@/lib/ligante_conta/schema";
 import type { OpcaoDeChegada } from "@/lib/ligante_conta/status";
 import { AcaoPanel, AREA_MOTIVO, Campo, campoCls, CampoMotivo, OpcaoRadio } from "./AcaoPanel";
 import {
+  abrirContaAction,
   cancelarEntregaAction,
   confirmarChegadaAction,
   corrigirChegadaAction,
@@ -43,6 +44,39 @@ function CampoDensidade({ id, erro, valor }: { id: string; erro?: string; valor?
   );
 }
 
+function Opcoes({ itens }: { itens: readonly { id: string; nome: string }[] }) {
+  return itens.map((i) => (
+    <option key={i.id} value={i.id}>
+      {i.nome}
+    </option>
+  ));
+}
+
+/** Conta de usina que já tem ligante no tanque, sem fazer pedido. Gravada, abre a tela da conta. */
+export function AbrirContaPanel({ opcoes }: { opcoes: OpcoesPedido }) {
+  return (
+    <AcaoPanel title="Abrir conta sem pedido" subtitle="Para a usina que já tem ligante no tanque." ctaLabel="Abrir conta sem pedido" enviarLabel="Abrir conta" executar={abrirContaAction}>
+      {(erros) => (
+        <>
+          <Campo id="abrir-usina" label="Usina" erro={erros.usinaId}>
+            <select id="abrir-usina" name="usinaId" defaultValue={opcoes.usinas.length === 1 ? opcoes.usinas[0].id : ""} className={campoCls(erros.usinaId)}>
+              <option value="">Escolha a usina</option>
+              <Opcoes itens={opcoes.usinas} />
+            </select>
+          </Campo>
+          <Campo id="abrir-ligante" label="Ligante" erro={erros.liganteId}>
+            <select id="abrir-ligante" name="liganteId" defaultValue="" className={campoCls(erros.liganteId)}>
+              <option value="">Escolha o ligante</option>
+              <Opcoes itens={opcoes.ligantes} />
+            </select>
+          </Campo>
+          <p className="text-app-label text-lichen">Depois, na tela da conta, registre a primeira medição do tanque. O saldo começa nela.</p>
+        </>
+      )}
+    </AcaoPanel>
+  );
+}
+
 /** `liganteId`: de dentro de uma conta, o ligante já vem escolhido. Usina única também. */
 export function NovoPedidoPanel({ opcoes, liganteId = "", ctaVariant = "fill" }: { opcoes: OpcoesPedido; liganteId?: string; ctaVariant?: "fill" | "outline" }) {
   const [usinaId, setUsinaId] = useState(opcoes.usinas.length === 1 ? opcoes.usinas[0].id : "");
@@ -54,41 +88,25 @@ export function NovoPedidoPanel({ opcoes, liganteId = "", ctaVariant = "fill" }:
           <Campo id="pedido-usina" label="Usina" erro={erros.usinaId}>
             <select id="pedido-usina" name="usinaId" value={usinaId} onChange={(e) => setUsinaId(e.target.value)} className={campoCls(erros.usinaId)}>
               <option value="">Escolha a usina</option>
-              {opcoes.usinas.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.nome}
-                </option>
-              ))}
+              <Opcoes itens={opcoes.usinas} />
             </select>
           </Campo>
           <Campo id="pedido-ligante" label="Ligante" erro={erros.liganteId}>
             <select id="pedido-ligante" name="liganteId" defaultValue={liganteId} className={campoCls(erros.liganteId)}>
               <option value="">Escolha o ligante</option>
-              {opcoes.ligantes.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.nome}
-                </option>
-              ))}
+              <Opcoes itens={opcoes.ligantes} />
             </select>
           </Campo>
           <Campo id="pedido-obra" label="Obra que pede" erro={erros.obraId}>
             <select id="pedido-obra" name="obraId" defaultValue="" disabled={!usinaId} className={campoCls(erros.obraId)}>
               <option value="">{usinaId ? "Escolha a obra" : "Escolha a usina primeiro"}</option>
-              {obras.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.nome}
-                </option>
-              ))}
+              <Opcoes itens={obras} />
             </select>
           </Campo>
           <Campo id="pedido-fornecedor" label="Fornecedor" erro={erros.fornecedorId}>
             <select id="pedido-fornecedor" name="fornecedorId" defaultValue="" className={campoCls(erros.fornecedorId)}>
               <option value="">Escolha o fornecedor</option>
-              {opcoes.fornecedores.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.nome}
-                </option>
-              ))}
+              <Opcoes itens={opcoes.fornecedores} />
             </select>
           </Campo>
           <Campo id="pedido-toneladas" label="Toneladas" erro={erros.toneladas}>
@@ -128,7 +146,10 @@ function FormChegada({ opcoes, erros }: { opcoes: OpcaoDeChegada[]; erros: Recor
         <input id="chegada-peso" name="peso" inputMode="decimal" autoComplete="off" onChange={(e) => setPeso(e.target.value)} className={campoCls(erros.peso)} />
       </Campo>
       <Campo id="chegada-nota" label="Número da nota" erro={erros.notaNumero}>
-        <input id="chegada-nota" name="notaNumero" autoComplete="off" maxLength={60} className={campoCls(erros.notaNumero)} />
+        <input id="chegada-nota" name="notaNumero" autoComplete="off" maxLength={NOTA_MAX} className={campoCls(erros.notaNumero)} />
+      </Campo>
+      <Campo id="chegada-serie" label="Série da nota" erro={erros.notaSerie}>
+        <input id="chegada-serie" name="notaSerie" autoComplete="off" maxLength={SERIE_MAX} className={campoCls(erros.notaSerie)} />
       </Campo>
       <Campo id="chegada-tanque" label="Tanque (opcional)" erro={erros.tanqueId}>
         <select key={escolha} id="chegada-tanque" name="tanqueId" defaultValue="" className={campoCls(erros.tanqueId)}>
@@ -148,7 +169,7 @@ function FormChegada({ opcoes, erros }: { opcoes: OpcaoDeChegada[]; erros: Recor
       <ul className="list-disc space-y-1 pl-5 text-app-label text-lichen">
         <li>Vale o peso da balança, não o da nota.</li>
         <li>Se houver erro, o gestor corrige com motivo. O registro anterior fica no histórico.</li>
-        <li>A mesma nota não entra duas vezes.</li>
+        <li>A mesma nota, com o mesmo número e a mesma série, não entra duas vezes.</li>
       </ul>
     </>
   );
@@ -227,7 +248,10 @@ export function CorrigirChegadaPanel({ conta, entrega, rotulo }: { conta: Pick<C
             <input id={`corrigir-peso-${entrega.id}`} name="peso" inputMode="decimal" defaultValue={r.anulado ? "" : formatNumeroPtBr(r.pesoT)} className={campoCls(erros.peso)} />
           </Campo>
           <Campo id={`corrigir-nota-${entrega.id}`} label="Número da nota" erro={erros.notaNumero}>
-            <input id={`corrigir-nota-${entrega.id}`} name="notaNumero" defaultValue={r.notaNumero ?? ""} maxLength={60} className={campoCls(erros.notaNumero)} />
+            <input id={`corrigir-nota-${entrega.id}`} name="notaNumero" defaultValue={r.notaNumero ?? ""} maxLength={NOTA_MAX} className={campoCls(erros.notaNumero)} />
+          </Campo>
+          <Campo id={`corrigir-serie-${entrega.id}`} label="Série da nota" erro={erros.notaSerie}>
+            <input id={`corrigir-serie-${entrega.id}`} name="notaSerie" defaultValue={r.notaSerie ?? ""} maxLength={SERIE_MAX} className={campoCls(erros.notaSerie)} />
           </Campo>
           <Campo id={`corrigir-tanque-${entrega.id}`} label="Tanque (opcional)" erro={erros.tanqueId}>
             <select id={`corrigir-tanque-${entrega.id}`} name="tanqueId" defaultValue={r.tanqueId ?? ""} className={campoCls(erros.tanqueId)}>

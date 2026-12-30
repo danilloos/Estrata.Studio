@@ -37,6 +37,7 @@ vi.mock("@/lib/supabase-server", () => ({
 import {
   anularChegada,
   cancelarEntrega,
+  abrirConta,
   confirmarChegada,
   corrigirChegada,
   criarPedido,
@@ -90,7 +91,7 @@ describe("recusa: frase por SQLSTATE", () => {
     expect(recusa({ message: "fetch failed" }).error).toBe("Não foi possível registrar. Atualize a página e confira antes de tentar de novo.");
   });
 
-  it("paridade: toda frase que as funções da 0249, da 0250 e da 0251 escrevem está na lista do app, e nada além (com a 0253)", () => {
+  it("paridade: toda frase que as funções da 0249, da 0250 e da 0251 escrevem está na lista do app, e nada além (com a 0253 e a 0255)", () => {
     const ler = (nome: string) => fs.readFileSync(path.resolve(__dirname, "../../../../db/migrations", nome), "utf8");
     const pedido = ler("0249_ligante_pedido_recebimento.sql");
     const saldo = ler("0250_ligante_saldo_extrato.sql");
@@ -100,7 +101,8 @@ describe("recusa: frase por SQLSTATE", () => {
       pedido.slice(pedido.indexOf("create function public.fn_ligante_recebimento_grava")) +
       saldo.slice(saldo.indexOf("create function public.ligante_medir"), saldo.indexOf("create function public.dosagem_teor_travado")) +
       decisao +
-      ler("0253_ligante_correcao_temperatura.sql");
+      ler("0253_ligante_correcao_temperatura.sql") +
+      ler("0255_ligante_serie_e_conta_sem_pedido.sql");
     const doBanco = new Set([...funcoes.matchAll(/raise exception '((?:[^']|'')*)'\s+using errcode = '(\w+)'/g)].map((m) => m[1].replace(/''/g, "'")));
     expect(doBanco.size).toBeGreaterThan(40);
     expect([...doBanco].filter((f) => !FRASES_DO_BANCO.includes(f))).toEqual([]);
@@ -127,22 +129,30 @@ describe("gravar: cada ação chama a função do banco com os argumentos certos
   });
 
   it("confirmar chegada: da entrega a caminho ou direto do pedido aberto", async () => {
-    const v = { id: ID, peso: 29.6, notaNumero: "131", tanqueId: ID2, chegouEm: "2026-12-16T09:20:00-03:00", densidade20: 1010.5 };
+    const v = { id: ID, peso: 29.6, notaNumero: "131", notaSerie: "1", tanqueId: ID2, chegouEm: "2026-12-16T09:20:00-03:00", densidade20: 1010.5 };
     await confirmarChegada({ ...v, alvo: "entrega" });
-    expect(h.rpc).toHaveBeenLastCalledWith("ligante_receber", { p_entrega: ID, p_peso: 29.6, p_nota_numero: "131", p_nota_id: null, p_tanque: ID2, p_chegou_em: "2026-12-16T09:20:00-03:00", p_densidade: 1010.5 });
+    expect(h.rpc).toHaveBeenLastCalledWith("ligante_receber", { p_entrega: ID, p_peso: 29.6, p_nota_numero: "131", p_nota_id: null, p_tanque: ID2, p_chegou_em: "2026-12-16T09:20:00-03:00", p_densidade: 1010.5, p_serie: "1" });
     await confirmarChegada({ ...v, alvo: "pedido", tanqueId: null, densidade20: null });
-    expect(h.rpc).toHaveBeenLastCalledWith("ligante_receber_do_pedido", { p_pedido: ID, p_peso: 29.6, p_nota_numero: "131", p_nota_id: null, p_tanque: null, p_chegou_em: "2026-12-16T09:20:00-03:00", p_densidade: null });
+    expect(h.rpc).toHaveBeenLastCalledWith("ligante_receber_do_pedido", { p_pedido: ID, p_peso: 29.6, p_nota_numero: "131", p_nota_id: null, p_tanque: null, p_chegou_em: "2026-12-16T09:20:00-03:00", p_densidade: null, p_serie: "1" });
   });
 
   it("corrigir grava o registro inteiro com o motivo; anular manda só o motivo", async () => {
-    await corrigirChegada({ entregaId: ID, peso: 29.8, notaNumero: "131", tanqueId: null, chegouEm: "2026-12-16T09:20:00-03:00", densidade20: 1010, motivo: "peso errado" });
+    await corrigirChegada({ entregaId: ID, peso: 29.8, notaNumero: "131", notaSerie: "2", tanqueId: null, chegouEm: "2026-12-16T09:20:00-03:00", densidade20: 1010, motivo: "peso errado" });
     expect(h.rpc).toHaveBeenLastCalledWith("ligante_recebimento_corrigir", {
-      p_entrega: ID, p_peso: 29.8, p_nota_numero: "131", p_nota_id: null, p_tanque: null, p_chegou_em: "2026-12-16T09:20:00-03:00", p_anular: false, p_motivo: "peso errado", p_densidade: 1010,
+      p_entrega: ID, p_peso: 29.8, p_nota_numero: "131", p_nota_id: null, p_tanque: null, p_chegou_em: "2026-12-16T09:20:00-03:00", p_anular: false, p_motivo: "peso errado", p_densidade: 1010, p_serie: "2",
     });
     await anularChegada({ entregaId: ID, motivo: "nota por engano" });
     expect(h.rpc).toHaveBeenLastCalledWith("ligante_recebimento_corrigir", {
       p_entrega: ID, p_peso: null, p_nota_numero: null, p_nota_id: null, p_tanque: null, p_chegou_em: null, p_anular: true, p_motivo: "nota por engano",
     });
+  });
+
+  it("abrir conta sem pedido devolve a conta criada; recusa vira frase", async () => {
+    expect(await abrirConta({ usinaId: ID, liganteId: ID2 })).toEqual({ ok: true, id: "x1" });
+    expect(h.rpc).toHaveBeenLastCalledWith("ligante_conta_abrir", { p_usina: ID, p_ligante: ID2 });
+    const frase = "Só o gestor ou o administrador abre a conta de ligante desta usina.";
+    h.rpc.mockResolvedValue({ data: null, error: { code: "42501", message: frase } });
+    expect(await abrirConta({ usinaId: ID, liganteId: ID2 })).toEqual({ ok: false, error: frase });
   });
 
   it("recusa do banco vira frase; banco sem a função diz que ainda não está disponível", async () => {
@@ -193,7 +203,7 @@ describe("lerContas", () => {
     id, prevista_t: previsto, criado_em: "2026-12-10T10:00:00Z", cancelada_em: null, cancelada_motivo: null, recebimentos: [], ...extra,
   });
   const recebimento = (numero: number, peso: string, extra: Record<string, unknown> = {}) => ({
-    numero, peso_t: peso, anulado: false, nota_numero: "101", tanque_id: "t1", chegou_em: "2026-12-12T12:00:00Z", motivo_correcao: null, densidade_20_kgm3: null, ...extra,
+    numero, peso_t: peso, anulado: false, nota_numero: "101", nota_serie: null, tanque_id: "t1", chegou_em: "2026-12-12T12:00:00Z", motivo_correcao: null, densidade_20_kgm3: null, ...extra,
   });
 
   it("monta a conta com pedidos, entregas, situação derivada e a soma a caminho; vale o último registro de chegada", async () => {
@@ -206,7 +216,7 @@ describe("lerContas", () => {
           criado_em: "2026-12-02T10:00:00Z", encerrado_em: null, encerrado_motivo: null, obra: { nome: "Obra Norte" }, fornecedor: { nome: "Fornecedor Exemplo" },
           entregas: [
             entrega("e1", "30.500", { recebimentos: [recebimento(1, "30.500")] }),
-            entrega("e2", "29.800", { recebimentos: [recebimento(5, "0.000", { anulado: true }), recebimento(2, "29.800", { nota_numero: "118" }), recebimento(7, "29.600", { nota_numero: "118", motivo_correcao: "peso", densidade_20_kgm3: "1010.5" })] }),
+            entrega("e2", "29.800", { recebimentos: [recebimento(5, "0.000", { anulado: true }), recebimento(2, "29.800", { nota_numero: "118" }), recebimento(7, "29.600", { nota_numero: "118", nota_serie: "2", motivo_correcao: "peso", densidade_20_kgm3: "1010.5" })] }),
             entrega("e3", "30.000"),
             entrega("e4", "10.000", { cancelada_em: "2026-12-11T10:00:00Z", cancelada_motivo: "x" }),
           ],
@@ -223,7 +233,7 @@ describe("lerContas", () => {
     const [p] = c.pedidos;
     expect(p).toMatchObject({ id: "p1", numero: 12, obraNome: "Obra Norte", fornecedorNome: "Fornecedor Exemplo", quantidadeT: 120, situacao: "a_caminho", recebidoT: 60.1, aCaminhoT: 30, faltaT: 29.9 });
     expect(p.entregas.map((e) => [e.id, e.situacao])).toEqual([["e1", "recebida"], ["e2", "recebida"], ["e3", "a_caminho"], ["e4", "cancelada"]]);
-    expect(p.entregas[1].recebimento).toMatchObject({ numero: 7, pesoT: 29.6, motivoCorrecao: "peso", densidade20: 1010.5 });
+    expect(p.entregas[1].recebimento).toMatchObject({ numero: 7, notaSerie: "2", pesoT: 29.6, motivoCorrecao: "peso", densidade20: 1010.5 });
   });
 
   it("uma conta só: filtra por ela nas duas leituras", async () => {

@@ -342,6 +342,7 @@ O aplicativo chama 115 funções distintas por `rpc`. A tabela abaixo mostra as 
 | `registrar_emissao_ficha` | função | Grava a emissão de uma ficha | 0228 |
 | `ficha_decisao_desde` | função | Consulta decisões de ficha desde uma data | 0182 |
 | `restaurar_versao` | função | Restaura uma versão anterior de um registro | 0252 |
+| `ligante_conta_abrir` | função | Abre a conta de ligante de uma usina, sem pedido | 0255 |
 | `ligante_contas` | função | Devolve as contas de ligante com saldo | 0250 |
 | `rotinas_situacao` | função | Devolve a situação das rotinas automáticas | 0243 |
 | `health_ping` | função | Teste de saúde da rota `/api/health` | 0001 |
@@ -360,7 +361,7 @@ Fonte dos nomes e das migrations: `db/migrations/*.sql`. As views são 28 no tot
 
 ## Como as migrations funcionam
 
-A pasta `db/migrations/` tem 80 arquivos. O arquivo `0001_base.sql` cria a base inteira (109 tabelas). Os arquivos de 0176 a 0254 vêm em sequência sem lacuna. A faixa de 0002 a 0175 fica reservada.
+A pasta `db/migrations/` tem 81 arquivos. O arquivo `0001_base.sql` cria a base inteira (109 tabelas). Os arquivos de 0176 a 0255 vêm em sequência sem lacuna. A faixa de 0002 a 0175 fica reservada.
 
 O script `db/tools/migrate.sh` aplica primeiro o shim de plataforma e depois as migrations pendentes. Ele registra cada uma em `supabase_migrations.schema_migrations`. O registro mantém o nome do esquema por herança.
 

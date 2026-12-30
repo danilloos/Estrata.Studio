@@ -13,7 +13,7 @@ const h = vi.hoisted(() => ({
   avisosAmostra: vi.fn<(projeto: string) => Promise<number>>(),
   podeValidar: vi.fn<(obra: string) => Promise<boolean>>(),
   gmmMudada: vi.fn<(obra: string) => Promise<{ id: string; codigo: string }[]>>(),
-  avisoLigante: vi.fn<() => Promise<{ saldoBaixo: number; divergencia: number } | null>>(),
+  avisoLigante: vi.fn<() => Promise<{ saldoBaixo: number; divergencia: number } | "indisponivel" | null>>(),
   atalhos: [] as { href: string }[],
   getHomeKpis: vi.fn<(obra: string, ver?: boolean) => Promise<object>>(),
   getObraNc: vi.fn<(obra: string, ver?: boolean) => Promise<object | null>>(),
@@ -145,6 +145,12 @@ describe("/home — acessos (T-281 G)", () => {
     await renderizar();
     expect(screen.getByRole("status")).toHaveTextContent("2 contas de ligante com saldo baixo e 1 com divergência. Ver ligantes");
     expect(screen.getByRole("link", { name: /Ver ligantes/ })).toHaveAttribute("href", "/ligantes");
+  });
+
+  it("falha ao ler o saldo dos ligantes: o gestor é avisado", async () => {
+    h.avisoLigante.mockResolvedValue("indisponivel");
+    await renderizar();
+    expect(screen.getByRole("status")).toHaveTextContent("Não foi possível ler o saldo das contas de ligante. Ver ligantes");
   });
 
   it("obra sem acessos: nem bloco nem aviso", async () => {

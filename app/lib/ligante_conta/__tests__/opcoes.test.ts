@@ -5,6 +5,9 @@ vi.mock("@/lib/auth", () => ({ podeGerirLigante: h.gerir, obrasQuePossoGerir: h.
 vi.mock("../queries", () => ({ lerOpcoesPedido: h.ler }));
 
 import { opcoesParaPedido } from "../opcoes";
+import type { OpcoesPedido } from "../schema";
+
+const ler = async (usina?: string) => (await opcoesParaPedido(usina)) as OpcoesPedido | null;
 
 const base = {
   ok: true,
@@ -26,7 +29,7 @@ beforeEach(() => {
 
 describe("opcoesParaPedido", () => {
   it("só as usinas em que a sessão gere, e nelas só as obras que ela gere", async () => {
-    const r = await opcoesParaPedido();
+    const r = await ler();
     expect(r?.usinas).toEqual([{ id: "u1", nome: "Usina A", obras: [{ id: "o1", nome: "Obra Norte" }] }]);
     expect(r?.ligantes).toHaveLength(1);
     expect(r?.fornecedores).toHaveLength(1);
@@ -34,7 +37,7 @@ describe("opcoesParaPedido", () => {
 
   it("uma usina só, quando a tela é a de uma conta", async () => {
     h.obras.mockImplementation(async (o: unknown[]) => o);
-    expect((await opcoesParaPedido("u1"))?.usinas.map((u) => u.id)).toEqual(["u1"]);
+    expect((await ler("u1"))?.usinas.map((u) => u.id)).toEqual(["u1"]);
   });
 
   it("quem não gere nada não recebe o formulário", async () => {
@@ -42,8 +45,8 @@ describe("opcoesParaPedido", () => {
     expect(await opcoesParaPedido()).toBeNull();
   });
 
-  it("erro de leitura: sem formulário, sem quebrar a tela", async () => {
+  it("erro de leitura diz falha: a tela avisa em vez de esconder o botão", async () => {
     h.ler.mockResolvedValue({ ok: false, error: "x" });
-    expect(await opcoesParaPedido()).toBeNull();
+    expect(await opcoesParaPedido()).toBe("falha");
   });
 });

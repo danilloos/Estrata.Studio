@@ -199,7 +199,7 @@ Cada regra mora no banco, em `lib/domain/` ou nos dois. O banco repete as travas
 - Só o gestor ou o administrador encerra a retenção, e só depois do destino (`app/lib/carga/actions.ts`, `db/migrations/0001_base.sql`, função `encerrar_retencao`).
 - A saída sem internet segue a mesma função de gravação (`fn_sync_saida` chama `fn_saida_gravar`).
 
-> **Revisão do responsável:** a tolerância de 5 °C e a faixa de 145 °C a 177 °C são valores padrão do banco. Confirmar a fonte técnica deles.
+> **Revisão do responsável:** a tolerância de 5 °C e a faixa de 145 °C a 177 °C são valores padrão do banco. Confirmar a fonte técnica deles. A tela de limites diz "Padrão do sistema, sem fonte confirmada".
 
 ### 2. Não conformidade e cancelamento por duas pessoas
 
@@ -222,7 +222,8 @@ Cada regra mora no banco, em `lib/domain/` ou nos dois. O banco repete as travas
 
 ### 4. Conta de ligante
 
-- O gestor abre a conta com a primeira medição do tanque (`db/migrations/0250_ligante_saldo_extrato.sql`).
+- A conta nasce no primeiro pedido, ou quando o gestor a abre sem pedido (`db/migrations/0255_ligante_serie_e_conta_sem_pedido.sql`). O saldo começa na primeira medição do tanque (`db/migrations/0250_ligante_saldo_extrato.sql`).
+- A chegada exige número e série da nota. Chegada anterior à `0255` aparece como "série não informada".
 - Quem mede informa volume e temperatura. O banco calcula as toneladas, com o volume corrigido para 20 °C (`db/migrations/0253_ligante_correcao_temperatura.sql`). As fontes estão na [parte 8](08-fontes-dos-calculos.md).
 - O saldo é a abertura, mais as chegadas confirmadas, menos o ligante das massas produzidas (peso da carga vezes o teor da receita), menos as saídas diretas, mais ou menos os ajustes decididos (`fn_ligante_movimentos`).
 - Carga retida e lote bloqueado contam como massa produzida. Carga cancelada não conta.

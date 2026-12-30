@@ -139,6 +139,7 @@ const EQUIVALENTE: Record<string, Record<string, { funcao: string; motivo: strin
   // Prova: `ligantes/__tests__/actions.test.ts`, `lib/__tests__/auth_ligante.test.ts` e a suíte de acesso do banco.
   "ligantes/actions.ts": {
     criarPedidoAction: { funcao: "podeGerirLigante", motivo: "0249: pedir ligante é só do gestor e do administrador; `podeEscrever` deixaria o operador passar" },
+    abrirContaAction: { funcao: "podeGerirLigante", motivo: "0255: abrir a conta sem pedido é só do gestor e do administrador, como o pedido" },
     marcarACaminhoAction: { funcao: "podeMarcarLigante", motivo: "0249: marcar caminhão a caminho é do gestor e do operador, não do fiscal; função própria da usina" },
     confirmarChegadaAction: { funcao: "podeReceberLigante", motivo: "0249: o fiscal da usina confirma a chegada, mas não escreve na obra; `podeEscrever` o barraria" },
     corrigirChegadaAction: { funcao: "podeGerirLigante", motivo: "0249: corrigir ou anular chegada é só do gestor e do administrador, com motivo" },

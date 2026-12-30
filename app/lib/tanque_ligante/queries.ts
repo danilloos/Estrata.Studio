@@ -16,8 +16,8 @@ const MSG_ERRO: MensagensErroBanco = {
   padrao: "Falha ao salvar o tanque. Tente novamente; se persistir, contate o suporte.",
 };
 
-/** Tanques de uma usina, com o volume da última medição válida da conta do ligante. */
-export async function listTanquesByUsina(usinaId: string): Promise<TanqueLiganteRow[]> {
+/** Tanques de uma usina, com o volume da última medição válida da conta do ligante. Nulo = não foi possível ler. */
+export async function listTanquesByUsina(usinaId: string): Promise<TanqueLiganteRow[] | null> {
   const supabase = await createServerClient();
   const [tanques, contas] = await Promise.all([
     supabase
@@ -29,7 +29,7 @@ export async function listTanquesByUsina(usinaId: string): Promise<TanqueLigante
   ]);
   if (tanques.error) {
     logger.warn({ err: tanques.error }, "[tanque_ligante.listTanquesByUsina]");
-    return [];
+    return null;
   }
 
   const medicoes = await Promise.all(

@@ -45,11 +45,11 @@ describe("listTanquesByUsina: o nível vem da última medição do tanque", () =
 
   it("falha ao ler a medição não vira 'sem medição'", async () => {
     h.medicoes.c1 = { data: null, error: { code: "XX000" } };
-    expect((await listTanquesByUsina("u1")).map((t) => t.medicao)).toEqual(["indisponivel", "indisponivel"]);
+    expect((await listTanquesByUsina("u1"))!.map((t) => t.medicao)).toEqual(["indisponivel", "indisponivel"]);
   });
 
-  it("erro na lista de tanques devolve lista vazia, como antes", async () => {
+  it("erro na lista de tanques devolve nulo: não vira 'nenhum tanque'", async () => {
     h.respostas.tanque_ligante = { data: null, error: { message: "boom" } };
-    expect(await listTanquesByUsina("u1")).toEqual([]);
+    expect(await listTanquesByUsina("u1")).toBeNull();
   });
 });

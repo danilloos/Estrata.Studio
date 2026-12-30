@@ -22,6 +22,14 @@ describe("TanqueListagem: última medição", () => {
   });
 });
 
+describe("TanqueListagem: falha de leitura", () => {
+  it("não diz que não há tanque", () => {
+    render(<TanqueListagem usinaId="u1" rows={null} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Não foi possível ler os tanques. Atualize a página.");
+    expect(screen.queryByText("Nenhum tanque cadastrado")).toBeNull();
+  });
+});
+
 describe("TanqueListagem: densidade a 20 °C", () => {
   it("mostra a densidade ou diz que falta, e grava a nova", async () => {
     vi.mocked(definirDensidadeTanqueAction).mockResolvedValue({ ok: true });

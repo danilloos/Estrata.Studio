@@ -111,10 +111,11 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
   { acao: "Ver a conta de ligante: pedidos, entregas e chegadas", permitido: { owner: true, admin: true, gestor: true, operador: true, fiscal_usina: true, leitor: true } },
   { acao: "Pedir ligante, encerrar pedido, cancelar entrega, corrigir ou anular chegada e definir o mínimo da conta", permitido: { owner: true, admin: true, gestor: true } },
   { acao: "Marcar caminhão de ligante a caminho", permitido: { owner: true, admin: true, gestor: true, operador: true } },
-  { acao: "Confirmar a chegada do ligante (peso da balança e número da nota)", permitido: { owner: true, admin: true, gestor: true, operador: true, fiscal_usina: true } },
+  { acao: "Confirmar a chegada do ligante (peso da balança, número e série da nota)", permitido: { owner: true, admin: true, gestor: true, operador: true, fiscal_usina: true } },
   // 0250: medir e registrar saída direta usam pode_receber_ligante; a medição que abre a conta e a anulação, pode_gerir_ligante.
+  // 0255: criar a conta sem pedido (ligante_conta_abrir) também é de pode_gerir_ligante.
   { acao: "Registrar medição do tanque de ligante e saída direta para a pista", permitido: { owner: true, admin: true, gestor: true, operador: true, fiscal_usina: true } },
-  { acao: "Abrir a conta de ligante (primeira medição do tanque) e anular saída direta", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Abrir a conta de ligante (com ou sem pedido, e a primeira medição do tanque) e anular saída direta", permitido: { owner: true, admin: true, gestor: true } },
   // 0251: ligante_medicao_decidir e ligante_medicao_anular usam pode_gerir_ligante.
   { acao: "Decidir a diferença da medição do tanque de ligante (ajustar ou manter o saldo) e anular medição", permitido: { owner: true, admin: true, gestor: true } },
   // DECISÃO-79 (LGPD): pode_ver_motorista / trocar_motorista_caminhao (0138); leitor e apontador não veem.

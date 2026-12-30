@@ -26,7 +26,7 @@ import {
 } from "./schema";
 
 /**
- * Conta de ligante: pedido e chegada (migration 0249), saldo, extrato, medição e saída direta (0250), decisão da diferença (0251), correção pela temperatura (0253). Pedido e chegada
+ * Conta de ligante: pedido e chegada (migration 0249), saldo, extrato, medição e saída direta (0250), decisão da diferença (0251), correção pela temperatura (0253), série da nota e conta sem pedido (0255). Pedido e chegada
  * se leem por SELECT (a RLS recorta pelo alcance da sessão); saldo e extrato, pelas funções do banco, que recortam igual;
  * gravar é só pelas funções do banco, que conferem papel, travam a conta e escrevem a frase da recusa.
  */
@@ -46,7 +46,7 @@ const MSG_GRAVAR: MensagensErroBanco = {
 const MSG_NAO_ACHADO = "Registro não encontrado. Atualize a página.";
 
 /**
- * Frases que as funções da 0249, da 0250, da 0251 e da 0253 escrevem (já em português, para a tela). Só estas passam como estão, e só com um
+ * Frases que as funções da 0249, da 0250, da 0251, da 0253 e da 0255 escrevem (já em português, para a tela). Só estas passam como estão, e só com um
  * SQLSTATE do contrato; texto de outro erro nunca chega à tela. Paridade com a migration em `__tests__/queries.test.ts`.
  */
 export const FRASES_DO_BANCO: readonly string[] = [
@@ -58,10 +58,12 @@ export const FRASES_DO_BANCO: readonly string[] = [
   "Esta nota já está ligada a outra entrega.",
   "Informe o número da nota fiscal.",
   "O número da nota pode ter até 60 caracteres.",
+  "A série da nota pode ter até 10 caracteres.",
   "Esta nota já foi recebida nesta usina.",
   "O tanque precisa ser ativo, da mesma usina e do mesmo ligante da conta.",
   "Usina não encontrada.",
   "Só o gestor ou o administrador faz pedido de ligante desta usina.",
+  "Só o gestor ou o administrador abre a conta de ligante desta usina.",
   "Escolha um ligante ativo do cadastro.",
   "Escolha um fornecedor ativo do cadastro.",
   "A obra precisa ser atendida por esta usina.",
@@ -119,7 +121,7 @@ export const FRASES_DO_BANCO: readonly string[] = [
   "Esta medição ficou sem toneladas: não há diferença a decidir.",
 ];
 
-/** SQLSTATE que as funções da 0249, da 0250, da 0251 e da 0253 usam para escrever a própria frase. */
+/** SQLSTATE que as funções da 0249, da 0250, da 0251, da 0253 e da 0255 usam para escrever a própria frase. */
 const CODIGOS_DO_CONTRATO = new Set(["23514", "23503", "23505", "42501", "P0002"]);
 
 type Recusa = { ok: false; error: string };
@@ -147,13 +149,22 @@ export function criarPedido(v: PedidoValores): Promise<Resultado> {
   });
 }
 
+/** Abre a conta sem pedido; se ela já existe, o banco devolve a que há. */
+export async function abrirConta(v: { usinaId: string; liganteId: string }): Promise<{ ok: true; id: string } | Recusa> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("ligante_conta_abrir", { p_usina: v.usinaId, p_ligante: v.liganteId });
+  if (!error) return { ok: true, id: data as string };
+  logger.warn({ err: error }, "[ligante_conta.abrirConta]");
+  return recusa(error);
+}
+
 export const marcarACaminho = (v: { pedidoId: string; toneladas: number }) => chamar("ligante_entrega_despachar", { p_pedido: v.pedidoId, p_t: v.toneladas });
 export const encerrarPedido = (v: { pedidoId: string; motivo: string }) => chamar("ligante_pedido_encerrar", { p_pedido: v.pedidoId, p_motivo: v.motivo });
 export const cancelarEntrega = (v: { entregaId: string; motivo: string }) => chamar("ligante_entrega_cancelar", { p_entrega: v.entregaId, p_motivo: v.motivo });
 export const definirMinimo = (v: { contaId: string; toneladas: number | null }) => chamar("ligante_conta_minimo", { p_conta: v.contaId, p_t: v.toneladas });
 
 export function confirmarChegada(v: ChegadaValores): Promise<Resultado> {
-  const dados = { p_peso: v.peso, p_nota_numero: v.notaNumero, p_nota_id: null, p_tanque: v.tanqueId, p_chegou_em: v.chegouEm, p_densidade: v.densidade20 };
+  const dados = { p_peso: v.peso, p_nota_numero: v.notaNumero, p_nota_id: null, p_tanque: v.tanqueId, p_chegou_em: v.chegouEm, p_densidade: v.densidade20, p_serie: v.notaSerie };
   return v.alvo === "entrega"
     ? chamar("ligante_receber", { p_entrega: v.id, ...dados })
     : chamar("ligante_receber_do_pedido", { p_pedido: v.id, ...dados });
@@ -161,7 +172,7 @@ export function confirmarChegada(v: ChegadaValores): Promise<Resultado> {
 
 export function corrigirChegada(v: CorrecaoValores): Promise<Resultado> {
   return chamar("ligante_recebimento_corrigir", {
-    p_entrega: v.entregaId, p_peso: v.peso, p_nota_numero: v.notaNumero, p_nota_id: null, p_tanque: v.tanqueId, p_chegou_em: v.chegouEm, p_anular: false, p_motivo: v.motivo, p_densidade: v.densidade20,
+    p_entrega: v.entregaId, p_peso: v.peso, p_nota_numero: v.notaNumero, p_nota_id: null, p_tanque: v.tanqueId, p_chegou_em: v.chegouEm, p_anular: false, p_motivo: v.motivo, p_densidade: v.densidade20, p_serie: v.notaSerie,
   });
 }
 
@@ -263,6 +274,7 @@ interface LinhaRecebimento {
   peso_t: string | number;
   anulado: boolean;
   nota_numero: string | null;
+  nota_serie: string | null;
   tanque_id: string | null;
   chegou_em: string;
   motivo_correcao: string | null;
@@ -349,6 +361,7 @@ function entregaVista(e: LinhaEntrega): EntregaVista {
     pesoT: Number(ultima.peso_t),
     anulado: ultima.anulado,
     notaNumero: ultima.nota_numero,
+    notaSerie: ultima.nota_serie,
     tanqueId: ultima.tanque_id,
     chegouEm: ultima.chegou_em,
     motivoCorrecao: ultima.motivo_correcao,
@@ -454,7 +467,7 @@ export async function lerContas(contaId?: string): Promise<LeituraContas> {
     const q = supabase
       .from("ligante_pedido")
       .select(
-        "id, numero, conta_id, obra_id, quantidade_t, previsto_para, observacao, criado_em, encerrado_em, encerrado_motivo, obra:obra(nome), fornecedor:fornecedor(nome), entregas:ligante_entrega(id, prevista_t, criado_em, cancelada_em, cancelada_motivo, recebimentos:ligante_recebimento(numero, peso_t, anulado, nota_numero, tanque_id, chegou_em, motivo_correcao, densidade_20_kgm3))"
+        "id, numero, conta_id, obra_id, quantidade_t, previsto_para, observacao, criado_em, encerrado_em, encerrado_motivo, obra:obra(nome), fornecedor:fornecedor(nome), entregas:ligante_entrega(id, prevista_t, criado_em, cancelada_em, cancelada_motivo, recebimentos:ligante_recebimento(numero, peso_t, anulado, nota_numero, nota_serie, tanque_id, chegou_em, motivo_correcao, densidade_20_kgm3))"
       );
     return (contaId ? q.eq("conta_id", contaId) : q) as unknown as ConsultaPaginavel;
   }, ["numero"]);
@@ -570,8 +583,8 @@ export async function lerConsumoObra(contaId: string, { de, ate }: PeriodoExtrat
   return { ok: true, obras: linhas.map((l) => ({ obraId: l.obra_id, obraNome: l.obra_nome, outraConcessao: l.outra_concessao === true, t: Number(l.t) })) };
 }
 
-/** Obras da usina que a sessão vê: as que podem receber saída direta. */
-export async function obrasDaUsina(usinaId: string): Promise<{ id: string; nome: string }[]> {
+/** Obras da usina que a sessão vê: as que podem receber saída direta. Nulo = não foi possível ler. */
+export async function obrasDaUsina(usinaId: string): Promise<{ id: string; nome: string }[] | null> {
   const supabase = await createServerClient();
   const r = await lerPaginado<{ obra: { id: string; nome: string; excluido_em: string | null } | null }>(
     () => supabase.from("usina_obra").select("obra:obra(id, nome, excluido_em)").eq("usina_id", usinaId) as unknown as ConsultaPaginavel,
@@ -579,7 +592,7 @@ export async function obrasDaUsina(usinaId: string): Promise<{ id: string; nome:
   );
   if (!r.ok) {
     logger.warn({ err: r.error }, "[ligante_conta.obrasDaUsina]");
-    return [];
+    return null;
   }
   return r.rows
     .flatMap(({ obra }) => (obra && !obra.excluido_em ? [{ id: obra.id, nome: obra.nome }] : []))

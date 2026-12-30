@@ -1,5 +1,5 @@
 /**
- * Conta de ligante: pedido e chegada (migration 0249), saldo, extrato, medição e saída direta (0250), decisão da diferença (0251), correção pela temperatura (0253). Esquemas dos formulários e tipos que a tela recebe.
+ * Conta de ligante: pedido e chegada (migration 0249), saldo, extrato, medição e saída direta (0250), decisão da diferença (0251), correção pela temperatura (0253), série da nota e conta sem pedido (0255). Esquemas dos formulários e tipos que a tela recebe.
  * Toneladas e hora vêm como texto da tela (vírgula decimal, horário de Brasília) e saem como número e instante.
  */
 import { z } from "@/lib/zod";
@@ -11,6 +11,7 @@ import type { SituacaoEntrega, SituacaoPedido } from "@/lib/domain/ligante/pedid
 
 export const MOTIVO_MAX = 500;
 export const NOTA_MAX = 60;
+export const SERIE_MAX = 10;
 const T_LIMITE = 10_000_000;
 
 const id = (msg: string) => z.string().trim().guid(msg);
@@ -66,6 +67,12 @@ const notaNumero = z
   .min(1, "Informe o número da nota fiscal.")
   .max(NOTA_MAX, `O número da nota pode ter até ${NOTA_MAX} caracteres.`);
 
+const notaSerie = z
+  .string("Informe a série da nota fiscal.")
+  .trim()
+  .min(1, "Informe a série da nota fiscal.")
+  .max(SERIE_MAX, `A série da nota pode ter até ${SERIE_MAX} caracteres.`);
+
 const tanque = z
   .string()
   .trim()
@@ -87,7 +94,7 @@ export const densidade20 = z
     return kgm3;
   });
 
-const dadosDaChegada = { peso: toneladas(MSG_PESO), notaNumero, tanqueId: tanque, chegouEm: hora("Informe a data e a hora da chegada."), densidade20 };
+const dadosDaChegada = { peso: toneladas(MSG_PESO), notaNumero, notaSerie, tanqueId: tanque, chegouEm: hora("Informe a data e a hora da chegada."), densidade20 };
 
 export const PEDIDO_SCHEMA = z.object({
   usinaId: id("Escolha a usina."),
@@ -103,6 +110,9 @@ export const PEDIDO_SCHEMA = z.object({
   observacao,
 });
 export type PedidoValores = z.infer<typeof PEDIDO_SCHEMA>;
+
+/** Conta sem pedido: a usina já tem ligante no tanque e o gestor quer controlar o saldo. */
+export const ABRIR_CONTA_SCHEMA = z.object({ usinaId: id("Escolha a usina."), liganteId: id("Escolha o ligante.") });
 
 export const A_CAMINHO_SCHEMA = z.object({
   pedidoId: id("Pedido não identificado."),
@@ -234,6 +244,8 @@ export interface RecebimentoVista {
   pesoT: number;
   anulado: boolean;
   notaNumero: string | null;
+  /** Nulo: chegada de antes da 0255, quando a série não era pedida. */
+  notaSerie: string | null;
   tanqueId: string | null;
   chegouEm: string;
   motivoCorrecao: string | null;

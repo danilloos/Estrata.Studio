@@ -17,11 +17,13 @@ import {
   STATUS_CONTA,
   STATUS_ENTREGA,
   STATUS_PEDIDO,
+  textoNota,
   textoPct,
   textoT,
   textoTComSinal,
   type OpcaoDeChegada,
 } from "@/lib/ligante_conta/status";
+import { AvisoLeitura } from "./AcaoPanel";
 import { Extrato, type ExtratoVista } from "./Extrato";
 import {
   AnularChegadaPanel,
@@ -38,11 +40,11 @@ import { DecidirDiferencaPanel, MedicaoPanel, SaidaDiretaPanel, type MedicaoComD
 export interface ContaDetalheProps {
   conta: ContaVista;
   pode: PodeLigante;
-  /** Novo pedido só desta conta; nulo quando a sessão não pede. */
-  opcoesPedido: OpcoesPedido | null;
+  /** Novo pedido só desta conta; nulo quando a sessão não pede; `falha` = não foi possível ler. */
+  opcoesPedido: OpcoesPedido | "falha" | null;
   opcoesChegada: OpcaoDeChegada[];
-  /** Obras da usina ao alcance da sessão: as que podem receber saída direta. */
-  obrasSaida: { id: string; nome: string }[];
+  /** Obras da usina ao alcance da sessão: as que podem receber saída direta. Nulo = não foi possível ler. */
+  obrasSaida: { id: string; nome: string }[] | null;
   /** Nulo enquanto a conta não abriu. */
   extrato: ExtratoVista | null;
   /** Dia de hoje em Brasília (AAAA-MM-DD). */
@@ -64,7 +66,7 @@ function Pedido({ conta, pedido, pode }: { conta: ContaVista; pedido: PedidoVist
   const colunas: DataTableColumn<EntregaVista>[] = [
     { key: "n", header: "Caminhão", accessor: (e) => pedido.entregas.indexOf(e) + 1 },
     { key: "t", header: "Toneladas", align: "right", accessor: (e) => <span className="tnum">{textoT(e.recebimento && !e.recebimento.anulado ? e.recebimento.pesoT : e.previstaT)}</span> },
-    { key: "nota", header: "Nota", accessor: (e) => e.recebimento?.notaNumero ?? "Sem nota" },
+    { key: "nota", header: "Nota", accessor: (e) => textoNota(e.recebimento) },
     { key: "sit", header: "Situação", render: situacaoDaEntrega },
     {
       key: "acoes",
@@ -174,13 +176,15 @@ export function ContaDetalhe({ conta, pode, opcoesPedido, opcoesChegada, obrasSa
       <div className="flex flex-wrap items-center gap-3">
         <StatusBadge status={STATUS_CONTA[situacao]} label={ROTULO_CONTA[situacao]} />
         {pode.gerir && <MinimoPanel conta={conta} />}
-        {opcoesPedido && <NovoPedidoPanel opcoes={opcoesPedido} liganteId={conta.liganteId} ctaVariant="outline" />}
-        {pode.receber && conta.saldo && obrasSaida.length > 0 && <SaidaDiretaPanel conta={conta} saldoT={conta.saldo.saldoT} obras={obrasSaida} />}
+        {opcoesPedido && opcoesPedido !== "falha" && <NovoPedidoPanel opcoes={opcoesPedido} liganteId={conta.liganteId} ctaVariant="outline" />}
+        {pode.receber && conta.saldo && obrasSaida && obrasSaida.length > 0 && <SaidaDiretaPanel conta={conta} saldoT={conta.saldo.saldoT} obras={obrasSaida} />}
         {pendente && conta.saldo && <DecidirDiferencaPanel conta={conta} saldoT={conta.saldo.saldoT} medicao={pendente} />}
         {/* A medição que abre a conta é só da gestão. */}
         {pode.receber && (conta.saldo || pode.gerir) && <MedicaoPanel conta={conta} />}
         {pode.receber && <ConfirmarChegadaPanel opcoes={opcoesChegada} ctaVariant="fill" />}
       </div>
+      {pode.gerir && opcoesPedido === "falha" && <AvisoLeitura oQue="as opções de novo pedido" />}
+      {pode.receber && obrasSaida === null && <AvisoLeitura oQue="as obras que recebem saída direta" />}
       <Numeros conta={conta} />
       <Tabs items={[{ value: "extrato", label: "Extrato" }, { value: "pedidos", label: "Pedidos" }]} value={aba} onValueChange={setAba}>
         <TabPanel value="extrato">

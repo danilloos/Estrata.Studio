@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 vi.mock("next/link", () => ({ default: ({ href, children, ...r }: { href: string; children: React.ReactNode }) => <a href={href} {...r}>{children}</a> }));
 vi.mock("../actions", () => ({
+  abrirContaAction: vi.fn(),
   criarPedidoAction: vi.fn(),
   marcarACaminhoAction: vi.fn(),
   confirmarChegadaAction: vi.fn(),
@@ -25,7 +26,7 @@ import { opcoesDeChegada } from "@/lib/ligante_conta/status";
 import { ContaDetalhe } from "../ContaDetalhe";
 import { PainelLigantes } from "../PainelLigantes";
 
-const recebimento = { numero: 1, pesoT: 29.6, anulado: false, notaNumero: "131", tanqueId: null, chegouEm: "2026-12-16T12:20:00Z", motivoCorrecao: null, densidade20: 1010.5 };
+const recebimento = { numero: 1, pesoT: 29.6, anulado: false, notaNumero: "131", notaSerie: "1", tanqueId: null, chegouEm: "2026-12-16T12:20:00Z", motivoCorrecao: null, densidade20: 1010.5 };
 const entrega = (id: string, extra: Partial<EntregaVista> = {}): EntregaVista => ({
   id, previstaT: 30, criadaEm: "2026-12-10T10:00:00Z", canceladaEm: null, canceladaMotivo: null, situacao: "a_caminho", recebimento: null, ...extra,
 });
@@ -58,10 +59,26 @@ describe("painel: botões por papel", () => {
     expect(botao("Confirmar chegada")).not.toBeNull();
   });
 
+  it("o gestor abre conta sem pedido, escolhendo usina e ligante", () => {
+    render(<PainelLigantes contas={contas} opcoesPedido={opcoesPedido} opcoesChegada={[]} podeReceber />);
+    fireEvent.click(botao("Abrir conta sem pedido")!);
+    expect((screen.getByLabelText("Usina") as HTMLSelectElement).value).toBe("u1");
+    expect(within(screen.getByLabelText("Ligante")).getByText("CAP 50/70")).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toHaveTextContent("registre a primeira medição do tanque");
+  });
+
+  it("falha ao ler as opções: a frase aparece no lugar dos botões", () => {
+    render(<PainelLigantes contas={contas} opcoesPedido="falha" opcoesChegada={[]} podeReceber />);
+    expect(botao("Novo pedido")).toBeNull();
+    expect(botao("Abrir conta sem pedido")).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent("Não foi possível ler as opções de novo pedido. Atualize a página.");
+  });
+
   it("o fiscal confirma chegada, mas não faz pedido", () => {
     render(<PainelLigantes contas={contas} opcoesPedido={null} opcoesChegada={opcoesDeChegada(contas)} podeReceber />);
     expect(botao("Confirmar chegada")).not.toBeNull();
     expect(botao("Novo pedido")).toBeNull();
+    expect(botao("Abrir conta sem pedido")).toBeNull();
   });
 
   it("o visualizador só lê: nenhum botão de ação", () => {
@@ -104,7 +121,7 @@ describe("confirmar chegada", () => {
     expect(radios[0].closest("label")).toHaveTextContent("Pedido 12, CAP 50/70");
     expect(radios[0].closest("label")).toHaveTextContent("30 t a caminho");
     expect(radios[1].closest("label")).toHaveTextContent("Aberto, sem caminhão marcado");
-    for (const nome of ["Peso na balança (t)", "Número da nota", "Tanque (opcional)", "Chegou em", "Densidade a 20 °C (kg/m³, opcional)"]) {
+    for (const nome of ["Peso na balança (t)", "Número da nota", "Série da nota", "Tanque (opcional)", "Chegou em", "Densidade a 20 °C (kg/m³, opcional)"]) {
       const campo = screen.getByLabelText(nome);
       expect(campo.className, nome).toMatch(/min-h-14/);
       expect(campo.className, nome).toMatch(/text-base/);
@@ -193,6 +210,15 @@ describe("conta: botões por papel", () => {
     expect((screen.getByLabelText("Peso na balança (t)") as HTMLInputElement).value).toBe("");
     expect((screen.getByLabelText("Densidade a 20 °C (kg/m³, opcional)") as HTMLInputElement).value).toBe("1010,5");
     expect((screen.getByLabelText("Número da nota") as HTMLInputElement).value).toBe("131");
+    expect((screen.getByLabelText("Série da nota") as HTMLInputElement).value).toBe("1");
+  });
+
+  it("a coluna Nota mostra a série; nota antiga, sem série, diz não informada", () => {
+    const antiga = entrega("e4", { situacao: "recebida", recebimento: { ...recebimento, notaNumero: "77", notaSerie: null } });
+    ver(LEITOR, conta([pedido(12, { entregas: [entrega("e1", { situacao: "recebida", recebimento }), antiga, entrega("e2")] })]));
+    expect(screen.getByText("131, série 1")).toBeInTheDocument();
+    expect(screen.getByText("77, série não informada")).toBeInTheDocument();
+    expect(screen.getByText("Sem nota")).toBeInTheDocument();
   });
 
   it("corrigir mantém o tanque que saiu da lista (desativado ou de outra obra)", () => {
