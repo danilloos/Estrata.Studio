@@ -63,6 +63,8 @@ test("A densidade máxima validada chega à ficha da mesma mistura; a troca pede
 
   // O laboratório mede (três determinações: 1.500 / (1.500 + 7.500 − 8.390) = 2,459) e o gestor valida.
   const rice = await abrirFichaDaMistura(lab, campo.ids.obra, "FE34", campo.ids.dosagem_a);
+  // Este caso é o da densidade: a ficha entra como as anteriores à 0254, sem amostra obrigatória (a amostra é o caso 34).
+  await consultarBanco(`begin; set local session_replication_role = replica; update ficha_en_saio set exige_amostra = false where id = '${rice}'; commit`);
   await abrirFicha(lab, rice);
   for (const det of ["det1", "det2", "det3"]) {
     for (const [linha, valor] of [["A", "1500"], ["B", "7500"], ["C", "8390"]]) {

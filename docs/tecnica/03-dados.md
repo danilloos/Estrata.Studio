@@ -18,7 +18,7 @@ O banco usa três níveis. O cliente é a tabela `tenant`. A concessão é a tab
 
 Fonte: `db/migrations/0001_base.sql` (tabelas e tipo `user_role`) e `db/migrations/0226_papel_laboratorio.sql`.
 
-Quase toda tabela de negócio tem a coluna `tenant_id`. Só 22 das 160 tabelas não têm. São tabelas globais, de plataforma ou de controle interno. Exemplos: `tenant`, `platform_admin`, `projeto_membership`, `ligante`, `material_petreo_padrao`. As 160 tabelas têm segurança por linha ligada (`enable row level security`).
+Quase toda tabela de negócio tem a coluna `tenant_id`. Só 22 das 163 tabelas não têm. São tabelas globais, de plataforma ou de controle interno. Exemplos: `tenant`, `platform_admin`, `projeto_membership`, `ligante`, `material_petreo_padrao`. As 163 tabelas têm segurança por linha ligada (`enable row level security`).
 
 ## Esquemas e extensões
 
@@ -154,7 +154,7 @@ A não conformidade é uma tarefa com dados extras em `tarefa_nc`. As tabelas `t
 
 ## Dicionário de tabelas
 
-O dicionário lista as 160 tabelas de `public` que existem no fim da sequência. A coluna Migration traz o número do arquivo que criou a tabela. O texto "Para que serve" vem dos nomes de coluna e dos comentários das migrations.
+O dicionário lista as 163 tabelas de `public` que existem no fim da sequência. A coluna Migration traz o número do arquivo que criou a tabela. O texto "Para que serve" vem dos nomes de coluna e dos comentários das migrations.
 
 > **Revisão do responsável:** confirmar o texto "Para que serve" das tabelas de cadastro rodoviário (`eixo*`, `malha*`, `superficie*`), porque a regra de negócio não consta em comentário do banco.
 
@@ -270,6 +270,9 @@ O dicionário lista as 160 tabelas de `public` que existem no fim da sequência.
 | `plano_qualidade_meta` | Fichas, laboratório e equipamentos | Meta mensal de fichas por tipo. | 0001 |
 | `recalculo_job` | Fichas, laboratório e equipamentos | Tarefa de recálculo em lote, com situação e contagens. | 0001 |
 | `amostra` | Jazida, sondagem e testemunho | Amostra de material coletada numa camada de ponto de coleta, com lacre e destino. | 0001 |
+| `amostra_campo` | Fichas, laboratório e equipamentos | Amostra colhida no campo ou na usina para ensaio, com código, destino e ensaios pedidos. | 0254 |
+| `amostra_envio` | Fichas, laboratório e equipamentos | Guia que leva amostras da obra ao laboratório. | 0254 |
+| `amostra_recebimento` | Fichas, laboratório e equipamentos | Chegada da amostra ao laboratório, com foto e decisão do gestor. | 0254 |
 | `jazida` | Jazida, sondagem e testemunho | Jazida cadastrada, com local e tipo. | 0001 |
 | `jazida_analise` | Jazida, sondagem e testemunho | Análise técnica de uma jazida, por revisão. | 0001 |
 | `jazida_etapa` | Jazida, sondagem e testemunho | Etapa de estudo de uma jazida, por revisão. | 0001 |
@@ -342,6 +345,10 @@ O aplicativo chama 115 funções distintas por `rpc`. A tabela abaixo mostra as 
 | `ligante_contas` | função | Devolve as contas de ligante com saldo | 0250 |
 | `rotinas_situacao` | função | Devolve a situação das rotinas automáticas | 0243 |
 | `health_ping` | função | Teste de saúde da rota `/api/health` | 0001 |
+| `amostra_registrar`, `amostra_corrigir`, `amostra_cancelar` | função | Registram, corrigem e cancelam a amostra | 0254 |
+| `amostra_envio_despachar`, `amostra_envio_cancelar` | função | Despacham e cancelam o envio de amostras | 0254 |
+| `amostra_receber`, `amostra_decidir` | função | Registram a chegada da amostra e a decisão do gestor | 0254 |
+| `vw_amostra_situacao` | view | Amostra com a situação calculada | 0254 |
 | `vw_laboratorio_*` (10 views) | view | Leituras do papel laboratório (lote, obra, peça, equipamento, limites) | 0227 a 0247 |
 | `vw_kpi_*` (6 views) | view | Indicadores de qualidade (CEP, cumprimento, taxa de não conformidade) | 0001 e 0180 |
 | `vw_estoque_*_saldo` (4 views) | view | Saldo de estoque de ligante, tanque, pilha e material fresado | 0001 |
@@ -349,11 +356,11 @@ O aplicativo chama 115 funções distintas por `rpc`. A tabela abaixo mostra as 
 | `vw_nota_fiscal_usina` | view | Notas fiscais por usina | 0248 |
 | `vw_minhas_tarefas`, `vw_tarefas_obra` | view | Tarefas do usuário e da obra | 0001 |
 
-Fonte dos nomes e das migrations: `db/migrations/*.sql`. As views são 27 no total. Cinco não aparecem em código do aplicativo fora de testes: `vw_estoque_pilha_saldo`, `vw_estoque_tanque_saldo`, `vw_kpi_repeticoes`, `vw_kpi_tempo_medio` e `vw_laboratorio_peca_foto`.
+Fonte dos nomes e das migrations: `db/migrations/*.sql`. As views são 28 no total. Cinco não aparecem em código do aplicativo fora de testes: `vw_estoque_pilha_saldo`, `vw_estoque_tanque_saldo`, `vw_kpi_repeticoes`, `vw_kpi_tempo_medio` e `vw_laboratorio_peca_foto`.
 
 ## Como as migrations funcionam
 
-A pasta `db/migrations/` tem 79 arquivos. O arquivo `0001_base.sql` cria a base inteira (109 tabelas). Os arquivos de 0176 a 0253 vêm em sequência sem lacuna. A faixa de 0002 a 0175 fica reservada.
+A pasta `db/migrations/` tem 80 arquivos. O arquivo `0001_base.sql` cria a base inteira (109 tabelas). Os arquivos de 0176 a 0254 vêm em sequência sem lacuna. A faixa de 0002 a 0175 fica reservada.
 
 O script `db/tools/migrate.sh` aplica primeiro o shim de plataforma e depois as migrations pendentes. Ele registra cada uma em `supabase_migrations.schema_migrations`. O registro mantém o nome do esquema por herança.
 
