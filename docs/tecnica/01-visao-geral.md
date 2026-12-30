@@ -160,7 +160,7 @@ Outras rotas ficam fora desses três grupos:
 O material segue da fonte até a pista e o ensaio. Cada etapa deixa um registro ligado ao anterior.
 
 ```mermaid
-flowchart LR
+flowchart TD
   J["Jazida ou pedreira"] -->|"é origem do componente"| T["Traço"]
   T -->|"define a mistura"| U["Usina (lote de usinagem)"]
   F["Fresagem na pista"] -->|"gera RAP"| P["Pilha de RAP"]
