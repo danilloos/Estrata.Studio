@@ -222,6 +222,7 @@ Cada regra mora no banco, em `lib/domain/` ou nos dois. O banco repete as travas
 ### 4. Conta de ligante
 
 - O gestor abre a conta com a primeira medição do tanque (`db/migrations/0250_ligante_saldo_extrato.sql`).
+- Quem mede informa volume e temperatura. O banco calcula as toneladas, com o volume corrigido para 20 °C (`db/migrations/0253_ligante_correcao_temperatura.sql`). As fontes estão na [parte 8](08-fontes-dos-calculos.md).
 - O saldo é a abertura, mais as chegadas confirmadas, menos o ligante das massas produzidas (peso da carga vezes o teor da receita), menos as saídas diretas, mais ou menos os ajustes decididos (`fn_ligante_movimentos`).
 - Carga retida e lote bloqueado contam como massa produzida. Carga cancelada não conta.
 - O consumo do ensaio de laboratório aparece ao lado e não muda o saldo.

@@ -109,7 +109,7 @@ Login e recuperação de senha são públicos por desenho e têm limite de tenta
 - `app/app/(operacao)/rap/actions.ts` (4)
 - `app/app/(operacao)/rap/transferencias/actions.ts` (1)
 - `app/app/(operacao)/usinas/actions.ts` (3)
-- `app/app/(operacao)/usinas/[id]/actions.ts` (3)
+- `app/app/(operacao)/usinas/[id]/actions.ts` (4)
 - `app/lib/caminhao/actions.ts` (3)
 - `app/lib/carga/actions.ts` (5)
 - `app/lib/descarga/actions.ts` (10)
@@ -123,7 +123,7 @@ Cada arquivo usa uma função própria: `podeGerirUsina`, `podeAbrirLote`, `pode
 
 1 arquivo, 12 funções exportadas.
 
-- `app/app/(operacao)/ligantes/actions.ts` (12)
+- `app/app/(operacao)/ligantes/actions.ts` (13)
 
 Funções `podeGerirLigante`, `podeReceberLigante` e `podeMarcarLigante`, com `requireUser`.
 

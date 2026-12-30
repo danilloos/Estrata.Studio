@@ -16,6 +16,7 @@ const h = vi.hoisted(() => ({
     cancelarEntrega: vi.fn(),
     definirMinimo: vi.fn(),
     medirTanque: vi.fn(),
+    calcularMedicao: vi.fn(),
     registrarSaidaDireta: vi.fn(),
     anularSaidaDireta: vi.fn(),
     decidirMedicao: vi.fn(),
@@ -35,6 +36,7 @@ vi.mock("next/cache", () => ({ revalidatePath: h.revalidate }));
 import {
   anularMedicaoAction,
   anularSaidaDiretaAction,
+  calcularMedicaoAction,
   cancelarEntregaAction,
   confirmarChegadaAction,
   corrigirChegadaAction,
@@ -137,7 +139,7 @@ describe("validação e resposta", () => {
 
   it("os valores chegam ao banco já convertidos", async () => {
     await confirmarChegadaAction(chegada);
-    expect(h.q.confirmarChegada).toHaveBeenCalledWith({ alvo: "entrega", id: ID, peso: 29.6, notaNumero: "131", tanqueId: null, chegouEm: "2026-12-16T09:20:00-03:00" });
+    expect(h.q.confirmarChegada).toHaveBeenCalledWith({ alvo: "entrega", id: ID, peso: 29.6, notaNumero: "131", tanqueId: null, chegouEm: "2026-12-16T09:20:00-03:00", densidade20: null });
     await definirMinimoAction({ contaId: ID, toneladas: "" });
     expect(h.q.definirMinimo).toHaveBeenCalledWith({ contaId: ID, toneladas: null });
   });
@@ -146,5 +148,25 @@ describe("validação e resposta", () => {
     h.q.encerrarPedido.mockResolvedValue({ ok: false, error: "Este pedido já foi encerrado." });
     expect(await encerrarPedidoAction({ pedidoId: ID, motivo: "x" })).toEqual({ ok: false, error: "Este pedido já foi encerrado." });
     expect(h.revalidate).not.toHaveBeenCalled();
+  });
+});
+
+describe("calcularMedicaoAction: prévia, sem gravar", () => {
+  const entrada = { contaId: ID, medidoEm: "2026-12-16T07:30", tanques: [{ tanqueId: ID, volume: "40", temperatura: "160" }] };
+
+  it("devolve a conta do banco e não atualiza as telas", async () => {
+    h.q.calcularMedicao.mockResolvedValue({ ok: true, tanques: [] });
+    expect(await calcularMedicaoAction(entrada)).toEqual({ ok: true, tanques: [] });
+    expect(h.q.calcularMedicao).toHaveBeenCalledWith({ contaId: ID, medidoEm: "2026-12-16T07:30:00-03:00", tanques: [{ tanqueId: ID, volume: 40, temperatura: 160 }] });
+    expect(h.revalidate).not.toHaveBeenCalled();
+  });
+
+  it("sem sessão, sem papel ou com dado inválido não chega ao banco", async () => {
+    h.podeReceber.mockResolvedValue(false);
+    expect((await calcularMedicaoAction(entrada)).ok).toBe(false);
+    expect(await calcularMedicaoAction({ ...entrada, medidoEm: "" })).toEqual({ ok: false, error: "Informe a data e a hora da medição." });
+    h.requireUser.mockRejectedValue(new Error("sem sessão"));
+    await expect(calcularMedicaoAction(entrada)).rejects.toThrow("sem sessão");
+    expect(h.q.calcularMedicao).not.toHaveBeenCalled();
   });
 });

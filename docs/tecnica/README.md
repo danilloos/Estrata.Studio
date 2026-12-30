@@ -11,6 +11,7 @@ Esta pasta descreve o sistema como o código está hoje. Ela serve a quem audita
 | [5. Acesso e privacidade](05-acesso-e-privacidade.md) | Quem pode ver e fazer o quê, e como os dados pessoais são tratados |
 | [6. Operação](06-operacao.md) | Como verificar, publicar, copiar e diagnosticar |
 | [7. Limites e dívida técnica](07-limites-e-divida.md) | O que falta, o que é frágil e o que medir |
+| [8. Fontes dos cálculos](08-fontes-dos-calculos.md) | De onde saiu cada tabela externa usada num cálculo |
 
 ## Como ler
 

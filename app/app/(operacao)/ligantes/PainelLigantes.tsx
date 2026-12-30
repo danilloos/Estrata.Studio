@@ -39,7 +39,7 @@ const COLUNAS: DataTableColumn<ContaVista>[] = [
   {
     key: "medicao",
     header: "Última medição",
-    accessor: (c) => (c.saldo?.ultima ? `${diaMes(c.saldo.ultima.em)}, ${textoT(c.saldo.ultima.t)}` : "Nenhuma"),
+    accessor: (c) => (c.saldo?.ultima ? `${diaMes(c.saldo.ultima.em)}, ${c.saldo.ultima.t === null ? "sem toneladas" : textoT(c.saldo.ultima.t)}` : "Nenhuma"),
   },
   {
     key: "situacao",

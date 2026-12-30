@@ -10,7 +10,7 @@ const pedido = (numero: number, extra: Partial<PedidoVista> = {}): PedidoVista =
   criadoEm: "2026-12-02T10:00:00Z", encerradoEm: null, encerradoMotivo: null, situacao: "pedido", recebidoT: 0, aCaminhoT: 0, faltaT: 120, entregas: [], ...extra,
 });
 const conta = (pedidos: PedidoVista[]): ContaVista => ({
-  id: "c1", usinaId: "u1", usinaNome: "Usina Exemplo", liganteId: "l1", liganteNome: "CAP 50/70", minimoT: null, aCaminhoT: 0, tanques: [{ id: "t1", codigo: "T1" }], pedidos, saldo: null,
+  id: "c1", usinaId: "u1", usinaNome: "Usina Exemplo", liganteId: "l1", liganteNome: "CAP 50/70", digitaToneladas: false, minimoT: null, aCaminhoT: 0, tanques: [{ id: "t1", codigo: "T1" }], pedidos, saldo: null,
 });
 
 describe("rótulos", () => {
@@ -54,13 +54,13 @@ describe("opcoesDeChegada", () => {
         situacao: "recebido_em_parte",
         entregas: [
           entrega("c", { situacao: "cancelada", canceladaEm: "2026-12-06T10:00:00Z" }),
-          entrega("r", { situacao: "recebida", recebimento: { numero: 1, pesoT: 30, anulado: false, notaNumero: "9", tanqueId: null, chegouEm: "2026-12-08T10:00:00Z", motivoCorrecao: null } }),
+          entrega("r", { situacao: "recebida", recebimento: { numero: 1, pesoT: 30, anulado: false, notaNumero: "9", tanqueId: null, chegouEm: "2026-12-08T10:00:00Z", motivoCorrecao: null, densidade20: null } }),
         ],
       }),
       // chegada anulada conta como a caminho no banco: não dá para receber direto do pedido, e só o gestor corrige
       pedido(3, {
         situacao: "a_caminho",
-        entregas: [entrega("a", { situacao: "a_caminho", recebimento: { numero: 2, pesoT: 0, anulado: true, notaNumero: "9", tanqueId: null, chegouEm: "2026-12-08T10:00:00Z", motivoCorrecao: "x" } })],
+        entregas: [entrega("a", { situacao: "a_caminho", recebimento: { numero: 2, pesoT: 0, anulado: true, notaNumero: "9", tanqueId: null, chegouEm: "2026-12-08T10:00:00Z", motivoCorrecao: "x", densidade20: null } })],
       }),
     ]);
     expect(opcoesDeChegada([c]).map((x) => [x.alvo, x.id])).toEqual([["pedido", "p2"]]);

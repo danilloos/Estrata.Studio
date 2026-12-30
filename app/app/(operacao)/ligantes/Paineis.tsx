@@ -23,6 +23,26 @@ import { SaldoAoVivo } from "./PaineisSaldo";
 export const TEXTO_SEM_PEDIDO =
   "Nenhum pedido espera chegada aqui. Fale com o gestor da obra: ele cria o pedido, marca o caminhão a mais ou corrige a chegada anulada.";
 
+/** Densidade a 20 °C da carga: entra na conta das toneladas de cada medição do tanque. */
+function CampoDensidade({ id, erro, valor }: { id: string; erro?: string; valor?: number | null }) {
+  return (
+    <Campo id={id} label="Densidade a 20 °C (kg/m³, opcional)" erro={erro}>
+      <input
+        id={id}
+        name="densidade20"
+        inputMode="decimal"
+        autoComplete="off"
+        defaultValue={valor == null ? "" : formatNumeroPtBr(valor)}
+        aria-describedby={`${id}-ajuda`}
+        className={campoCls(erro)}
+      />
+      <p id={`${id}-ajuda`} className="mt-1 text-app-label text-lichen">
+        Está no certificado da carga. O sistema usa este valor para calcular as toneladas do tanque.
+      </p>
+    </Campo>
+  );
+}
+
 /** `liganteId`: de dentro de uma conta, o ligante já vem escolhido. Usina única também. */
 export function NovoPedidoPanel({ opcoes, liganteId = "", ctaVariant = "fill" }: { opcoes: OpcoesPedido; liganteId?: string; ctaVariant?: "fill" | "outline" }) {
   const [usinaId, setUsinaId] = useState(opcoes.usinas.length === 1 ? opcoes.usinas[0].id : "");
@@ -123,6 +143,7 @@ function FormChegada({ opcoes, erros }: { opcoes: OpcaoDeChegada[]; erros: Recor
       <Campo id="chegada-hora" label="Chegou em" erro={erros.chegouEm}>
         <input id="chegada-hora" name="chegouEm" type="datetime-local" defaultValue={agora} className={campoCls(erros.chegouEm)} />
       </Campo>
+      <CampoDensidade id="chegada-densidade" erro={erros.densidade20} />
       {sel && sel.saldoT !== null && <SaldoAoVivo saldoT={sel.saldoT} rotulo="Chegada" digitado={peso} sinal={1} />}
       <ul className="list-disc space-y-1 pl-5 text-app-label text-lichen">
         <li>Vale o peso da balança, não o da nota.</li>
@@ -222,6 +243,7 @@ export function CorrigirChegadaPanel({ conta, entrega, rotulo }: { conta: Pick<C
           <Campo id={`corrigir-hora-${entrega.id}`} label="Chegou em" erro={erros.chegouEm}>
             <input id={`corrigir-hora-${entrega.id}`} name="chegouEm" type="datetime-local" defaultValue={paraCampoLocal(r.chegouEm)} className={campoCls(erros.chegouEm)} />
           </Campo>
+          <CampoDensidade id={`corrigir-densidade-${entrega.id}`} erro={erros.densidade20} valor={r.densidade20} />
           <CampoMotivo id={`corrigir-motivo-${entrega.id}`} label="Motivo da correção" erro={erros.motivo} />
         </>
       )}

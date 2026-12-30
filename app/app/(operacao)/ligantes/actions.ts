@@ -8,6 +8,7 @@ import {
   anularChegada,
   anularMedicao,
   anularSaidaDireta,
+  calcularMedicao,
   cancelarEntrega,
   confirmarChegada,
   corrigirChegada,
@@ -25,6 +26,7 @@ import {
   ANULAR_MEDICAO_SCHEMA,
   ANULAR_SAIDA_SCHEMA,
   A_CAMINHO_SCHEMA,
+  CALCULO_SCHEMA,
   CANCELAMENTO_SCHEMA,
   CHEGADA_SCHEMA,
   CORRECAO_SCHEMA,
@@ -34,10 +36,11 @@ import {
   MINIMO_SCHEMA,
   PEDIDO_SCHEMA,
   SAIDA_DIRETA_SCHEMA,
+  type TanqueCalculado,
 } from "@/lib/ligante_conta/schema";
 
 /**
- * Conta de ligante (0249 a 0251). Cada ação: sessão, validação, usina do alvo, papel na usina (a mesma função do botão), gravar.
+ * Conta de ligante (0249 a 0253). Cada ação: sessão, validação, usina do alvo, papel na usina (a mesma função do botão), gravar.
  * O banco confere tudo de novo; aqui a frase de papel sai antes de ir ao banco.
  */
 
@@ -118,6 +121,17 @@ export async function definirMinimoAction(entrada: Entrada): Promise<AcaoLigante
 export async function registrarMedicaoAction(entrada: Entrada): Promise<AcaoLigante> {
   await requireUser();
   return executar(entrada, MEDICAO_SCHEMA, (v) => usinaDoAlvo({ contaId: v.contaId }), (u) => podeReceberLigante(u), SO_CONSULTA_LIGANTE, medirTanque);
+}
+
+/** Prévia das toneladas enquanto a pessoa preenche; não grava nada. */
+export async function calcularMedicaoAction(entrada: Entrada): Promise<{ ok: true; tanques: TanqueCalculado[] } | { ok: false; error: string }> {
+  await requireUser();
+  const parsed = CALCULO_SCHEMA.safeParse(entrada);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
+  const usinaId = await usinaDoAlvo({ contaId: parsed.data.contaId });
+  if (!usinaId) return { ok: false, error: NAO_ENCONTRADO };
+  if (!(await podeReceberLigante(usinaId))) return { ok: false, error: SO_CONSULTA_LIGANTE };
+  return calcularMedicao(parsed.data);
 }
 
 export async function registrarSaidaDiretaAction(entrada: Entrada): Promise<AcaoLigante> {

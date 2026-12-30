@@ -41,7 +41,7 @@ export function TanqueFormPanel({ usinaId, ligantes }: TanqueFormPanelProps) {
           ligante_id: liganteId,
           codigo,
           capacidade_m3: Number(capacidade),
-          densidade_estoque_kgm3: densidade ? Number(densidade) : undefined,
+          densidade_estoque_kgm3: densidade,
           observacao,
         });
         setState(result);
@@ -140,14 +140,12 @@ export function TanqueFormPanel({ usinaId, ligantes }: TanqueFormPanelProps) {
               htmlFor="tanque-densidade"
               className="block font-sans font-semibold text-lichen text-[13px] mb-1.5"
             >
-              Densidade (kg/m³)
+              Densidade a 20 °C (kg/m³)
             </label>
             <input
               id="tanque-densidade"
-              type="number"
-              step="0.01"
-              min={0}
               inputMode="decimal"
+              autoComplete="off"
               placeholder="Opcional"
               value={densidade}
               onChange={(e) => setDensidade(e.target.value)}

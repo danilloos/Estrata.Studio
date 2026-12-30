@@ -59,7 +59,16 @@ describe("CHEGADA_SCHEMA", () => {
       notaNumero: "131",
       tanqueId: ID2,
       chegouEm: "2026-12-16T09:20:00-03:00",
+      densidade20: null,
     });
+  });
+
+  it("a densidade a 20 °C é opcional, aceita kg/m³ ou g/cm³ e tem limite", () => {
+    expect(CHEGADA_SCHEMA.parse({ ...base, densidade20: "" }).densidade20).toBeNull();
+    expect(CHEGADA_SCHEMA.parse({ ...base, densidade20: "1.010" }).densidade20).toBe(1010);
+    expect(CHEGADA_SCHEMA.parse({ ...base, densidade20: "1010,5" }).densidade20).toBe(1010.5);
+    expect(CHEGADA_SCHEMA.parse({ ...base, densidade20: "1,0105" }).densidade20).toBe(1010.5);
+    for (const ruim of ["850", "1200", "abc"]) expect(msg(CHEGADA_SCHEMA.safeParse({ ...base, densidade20: ruim })), ruim).toBe("Informe a densidade a 20 °C em kg/m³, entre 900 e 1.100.");
   });
 
   it("o tanque é opcional", () => {

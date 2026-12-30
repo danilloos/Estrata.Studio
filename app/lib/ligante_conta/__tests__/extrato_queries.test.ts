@@ -17,7 +17,7 @@ vi.mock("@/lib/supabase-server", () => ({
   }),
 }));
 
-import { anularMedicao, anularSaidaDireta, decidirMedicao, lerConsumoObra, lerContas, lerExtrato, medirTanque, obrasDaUsina, registrarSaidaDireta, usinaDoAlvo } from "../queries";
+import { anularMedicao, anularSaidaDireta, calcularMedicao, decidirMedicao, lerConsumoObra, lerContas, lerExtrato, medirTanque, obrasDaUsina, registrarSaidaDireta, usinaDoAlvo } from "../queries";
 
 const ID = "00000000-0000-4000-8000-000000000001";
 const T1 = "00000000-0000-4000-8000-0000000000a1";
@@ -35,6 +35,8 @@ describe("gravar", () => {
     expect(h.rpc).toHaveBeenLastCalledWith("ligante_medir", {
       p_conta: ID, p_medido_em: HORA, p_tanques: [{ tanque_id: T1, volume_m3: 70.5, temperatura_c: 150, t: 68.2 }], p_total: null, p_obs: null,
     });
+    await medirTanque({ contaId: ID, medidoEm: HORA, tanques: [{ tanqueId: T1, volume: 40, temperatura: 160, toneladas: null }], total: null, observacao: null });
+    expect(h.rpc).toHaveBeenLastCalledWith("ligante_medir", { p_conta: ID, p_medido_em: HORA, p_tanques: [{ tanque_id: T1, volume_m3: 40, temperatura_c: 160, t: null }], p_total: null, p_obs: null });
     await medirTanque({ contaId: ID, medidoEm: HORA, tanques: [], total: 12, observacao: "régua" });
     expect(h.rpc).toHaveBeenLastCalledWith("ligante_medir", { p_conta: ID, p_medido_em: HORA, p_tanques: [], p_total: 12, p_obs: "régua" });
   });
@@ -148,5 +150,34 @@ describe("extrato e consumo", () => {
       error: null,
     };
     expect(await obrasDaUsina("u1")).toEqual([{ id: "o1", nome: "Obra Norte" }, { id: "o2", nome: "Obra Sul" }]);
+  });
+});
+
+describe("calcularMedicao: a prévia vem do banco", () => {
+  const v = { contaId: ID, medidoEm: HORA, tanques: [{ tanqueId: T1, volume: 40, temperatura: 160 }] };
+
+  it("devolve a conta de cada tanque, sem as toneladas quando falta a densidade", async () => {
+    h.rpc.mockResolvedValue({
+      data: [
+        { tanque_id: T1, codigo: "T1", volume_m3: 40, temperatura_c: 160, t: 36.97, fator: 0.9151, volume_20_m3: 36.604, densidade_20: 1010, densidade_origem: "certificado", recebimento_id: ID, tabela: "anp", motivo_sem_t: null },
+        { tanque_id: "t2", codigo: "T2", volume_m3: 10, temperatura_c: 160, t: null, fator: null, volume_20_m3: null, densidade_20: null, densidade_origem: null, recebimento_id: null, tabela: "anp", motivo_sem_t: "sem_densidade" },
+        { tanque_id: "t3", codigo: "T3", volume_m3: 0, temperatura_c: null, t: 0 },
+      ],
+      error: null,
+    });
+    expect(await calcularMedicao(v)).toEqual({
+      ok: true,
+      tanques: [
+        { tanqueId: T1, t: 36.97, fator: 0.9151, volume20M3: 36.604, densidade20: 1010, origem: "certificado", tabela: "anp", motivoSemT: null },
+        { tanqueId: "t2", t: null, fator: null, volume20M3: null, densidade20: null, origem: null, tabela: "anp", motivoSemT: "sem_densidade" },
+        { tanqueId: "t3", t: 0, fator: null, volume20M3: null, densidade20: null, origem: null, tabela: null, motivoSemT: null },
+      ],
+    });
+    expect(h.rpc).toHaveBeenLastCalledWith("ligante_medicao_calcular", { p_conta: ID, p_medido_em: HORA, p_tanques: [{ tanque_id: T1, volume_m3: 40, temperatura_c: 160 }] });
+  });
+
+  it("erro vira recusa, nunca lista vazia", async () => {
+    h.rpc.mockResolvedValue({ data: null, error: { code: "P0002", message: "Conta não encontrada." } });
+    expect(await calcularMedicao(v)).toEqual({ ok: false, error: "Conta não encontrada." });
   });
 });

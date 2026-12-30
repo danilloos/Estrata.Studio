@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
   criarAjusteRapAction,
   criarTanqueLiganteAction,
+  definirDensidadeTanqueAction,
   desativarTanqueLiganteAction,
 } from "../actions";
 
@@ -24,9 +25,11 @@ vi.mock("@/lib/usina/queries", () => ({
 
 const createTanqueLiganteMock = vi.fn();
 const desativarTanqueLiganteMock = vi.fn();
+const definirDensidadeTanqueMock = vi.fn();
 vi.mock("@/lib/tanque_ligante/queries", () => ({
   createTanqueLigante: (...args: unknown[]) => createTanqueLiganteMock(...args),
   desativarTanqueLigante: (...args: unknown[]) => desativarTanqueLiganteMock(...args),
+  definirDensidadeTanque: (...args: unknown[]) => definirDensidadeTanqueMock(...args),
 }));
 
 const revalidatePathMock = vi.fn();
@@ -54,6 +57,7 @@ beforeEach(() => {
   createAjusteRapMock.mockResolvedValue({ id: "rae-1" });
   createTanqueLiganteMock.mockResolvedValue({ id: "tanque-1" });
   desativarTanqueLiganteMock.mockResolvedValue({ ok: true });
+  definirDensidadeTanqueMock.mockResolvedValue({ ok: true });
 });
 
 describe("criarAjusteRapAction", () => {
@@ -150,5 +154,22 @@ describe("desativarTanqueLiganteAction (T-104)", () => {
     const result = await desativarTanqueLiganteAction(USINA_ID, "tanque-1");
     expect(result.ok).toBe(false);
     expect(result.error).toBe("Acesso negado.");
+  });
+});
+
+describe("definirDensidadeTanqueAction", () => {
+  it("grava em kg/m³ no tanque desta usina; vazio apaga", async () => {
+    expect(await definirDensidadeTanqueAction(USINA_ID, "tanque-1", { densidade20: "1,012" })).toEqual({ ok: true });
+    expect(definirDensidadeTanqueMock).toHaveBeenLastCalledWith(USINA_ID, "tanque-1", 1012);
+    expect(revalidatePathMock).toHaveBeenCalledWith(`/usinas/${USINA_ID}`);
+    await definirDensidadeTanqueAction(USINA_ID, "tanque-1", { densidade20: "" });
+    expect(definirDensidadeTanqueMock).toHaveBeenLastCalledWith(USINA_ID, "tanque-1", null);
+  });
+
+  it("valor fora da faixa e usina de outra obra não gravam", async () => {
+    expect(await definirDensidadeTanqueAction(USINA_ID, "tanque-1", { densidade20: "850" })).toMatchObject({ ok: false, fieldErrors: { densidade20: "Informe a densidade a 20 °C em kg/m³, entre 900 e 1.100." } });
+    getUsinaByIdMock.mockResolvedValue(null);
+    expect((await definirDensidadeTanqueAction(USINA_ID, "tanque-1", { densidade20: "1012" })).ok).toBe(false);
+    expect(definirDensidadeTanqueMock).not.toHaveBeenCalled();
   });
 });
