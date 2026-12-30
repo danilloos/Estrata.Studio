@@ -153,6 +153,8 @@ export const NAV_ITEMS: NavItem[] = [
   // O concreto moldado (0234) vive em /fichas?categoria=concreto; `/concreto/<id>` (a moldagem) marca este item.
   { href: "/fichas", label: "Fichas de ensaio", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor", PAPEL_LABORATORIO], relatorio: true, fichas: true, tambem: ["/concreto"] },
   { href: "/recebimento", label: "Recebimento de testemunhos", group: "laboratorio", papeis: [...GESTAO, "operador", PAPEL_LABORATORIO] },
+  // Amostra colhida (0254): quem está no campo registra e envia; o laboratório recebe; o leitor consulta.
+  { href: "/amostras", label: "Amostras", group: "laboratorio", papeis: [...GESTAO, "operador", "fiscal_usina", "apontador", "leitor", PAPEL_LABORATORIO] },
   { href: "/ensaios", label: "Ensaios", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor"] },
   { href: "/estudos", label: "Estudos e dosagem", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor"] },
   { href: "/dimensionamento", label: "Dimensionamento", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor"] },
@@ -282,7 +284,7 @@ export function acessoAdminDoMenu(args: {
 }
 
 /** Até quantos destinos o menu pode ter para o celular usar a barra inferior (T-275 M4). */
-export const MAX_DESTINOS_BARRA_INFERIOR = 4;
+export const MAX_DESTINOS_BARRA_INFERIOR = 5;
 
 /** Barra inferior no celular só para menus curtos (hoje: apontador e fiscal da usina). */
 export function usaBarraInferior(grupos: NavGroup[]): boolean {

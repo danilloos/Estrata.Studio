@@ -46,6 +46,7 @@ import { getGateEfetivo } from "@/lib/gate/queries";
 import { calcularParaGravar } from "@/lib/ficha/calculo";
 import { recalcularFichasDaGmm } from "@/lib/ficha/recalculo_gmm";
 import { conferirTraco } from "@/lib/ficha/traco";
+import { fraseDaAmostra, recusaDaAmostra } from "@/lib/amostra_campo/recusa";
 
 /**
  * Queries server-only para Ficha de Ensaio (T-40.0).
@@ -533,6 +534,7 @@ export async function createFicha(
       nfe_id: payload.nfe_id,
       criado_por: user.id,
       ...(payload.repete_nc_id ? { repete_nc_id: payload.repete_nc_id } : {}),
+      ...(payload.amostra_campo_id ? { amostra_campo_id: payload.amostra_campo_id } : {}),
       // status não enviado — DB default 'rascunho'
     })
     .select("id, unique_id")
@@ -540,7 +542,7 @@ export async function createFicha(
 
   if (error || !data?.id) {
     logger.warn({ err: error }, "[ficha.createFicha]");
-    return { error: mensagemErroBanco(error, MSG_ERRO) };
+    return { error: fraseDaAmostra(error) ?? mensagemErroBanco(error, MSG_ERRO) };
   }
 
   return { id: data.id as string, unique_id: data.unique_id as string | null };
@@ -624,6 +626,25 @@ export async function updateFichaLote(
   }
   if (!gravada) return { error: "A ficha mudou de status; recarregue a página." };
   return { anterior: (ficha.lote_usinagem_id as string | null) ?? null };
+}
+
+/** Liga a ficha à amostra colhida (0254) ou solta (`null`). Obra, material e quem pode são conferidos no banco. */
+export async function updateFichaAmostra(fichaId: string, obraId: string, amostraId: string | null): Promise<{ error?: string }> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase
+    .from("ficha_en_saio")
+    .update({ amostra_campo_id: amostraId })
+    .eq("id", fichaId)
+    .eq("obra_id", obraId)
+    .is("excluido_em", null)
+    .not("status", "in", `(${FICHA_STATUS_TERMINAIS.join(",")})`)
+    .select("id")
+    .maybeSingle();
+  if (error) {
+    logger.warn({ err: error }, "[ficha.updateFichaAmostra]");
+    return { error: recusaDaAmostra(error) };
+  }
+  return data ? {} : { error: "A ficha foi finalizada ou não está nesta obra. Recarregue a página." };
 }
 
 /** Cálculo a gravar; falha de cálculo não impede criar/mudar status (fica no log). */
@@ -824,7 +845,7 @@ export async function updateFichaStatus(
 
   if (updateErr) {
     logger.warn({ err: updateErr }, "[ficha.updateFichaStatus]");
-    return { error: mensagemErroBanco(updateErr, MSG_ERRO) };
+    return { error: fraseDaAmostra(updateErr) ?? mensagemErroBanco(updateErr, MSG_ERRO) };
   }
   if (!gravada) {
     return { error: "A ficha mudou de status ou de dados enquanto você trabalhava. Recarregue a página e tente de novo." };

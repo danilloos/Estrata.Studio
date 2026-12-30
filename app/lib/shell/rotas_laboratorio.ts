@@ -18,7 +18,7 @@ export function rotaDeConcreto(pathname: string): boolean {
   return /^\/concreto(\/[^/]+)?\/?$/.test(pathname);
 }
 
-/** Fichas, concreto moldado (só lista e moldagem), recebimento de testemunhos (0245) e perfil. Qualquer outra rota de `(operacao)` volta para `/fichas`. */
+/** Fichas, concreto moldado (só lista e moldagem), recebimento de testemunhos (0245), amostras (0254) e perfil. Qualquer outra rota de `(operacao)` volta para `/fichas`. */
 export function rotaPermitidaAoLaboratorio(pathname: string): boolean {
-  return rotaDeFichas(pathname) || rotaDeConcreto(pathname) || dentro(pathname, "/recebimento") || dentro(pathname, "/perfil");
+  return rotaDeFichas(pathname) || rotaDeConcreto(pathname) || dentro(pathname, "/recebimento") || dentro(pathname, "/amostras") || dentro(pathname, "/perfil");
 }

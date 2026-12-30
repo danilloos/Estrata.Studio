@@ -12,6 +12,7 @@ vi.mock("@/lib/supabase-server", () => ({
     rpc: async () => ({ data: true, error: null }),
   }),
 }));
+vi.mock("@/lib/amostra_campo/queries", () => ({ amostraDaFicha: async () => ({ material: null, exige: false, amostra: null }) }));
 vi.mock("@/lib/ficha/queries", () => ({
   getFichaById: async () => ({ id: "f1", fe_code: "FE17", codigo_exibicao: "F-1", status: "validado" }),
 }));

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireUser, requireObraDaFicha, podePreencherFicha, podeLigarEquipamentoLote, SO_CONSULTA } from "@/lib/auth";
 import { z } from "@/lib/zod";
-import { getFichaById, updateFichaBody, updateFichaLote } from "@/lib/ficha/queries";
+import { getFichaById, updateFichaAmostra, updateFichaBody, updateFichaLote } from "@/lib/ficha/queries";
 import { validarChavesFicha, validarFaixasFicha } from "@/lib/ficha/validar_faixas";
 import { brutoDeProjetoDaFicha, valoresDeProjetoDaFicha } from "@/lib/ficha/valores_projeto";
 import { calcularFicha } from "@/lib/ficha/calculo";
@@ -83,6 +83,30 @@ export async function updateFichaLoteAction(
   for (const id of new Set([loteId, r.anterior])) {
     if (id) revalidatePath(`/lotes/${id}`);
   }
+  return { ok: true };
+}
+
+/** Liga a ficha à amostra ensaiada (0254) ou solta (`null`). O laboratório, só na ficha que ele abriu, como no lote. */
+export async function updateFichaAmostraAction(
+  fichaId: string,
+  amostraId: string | null
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const user = await requireUser();
+  const obraId = await requireObraDaFicha(fichaId);
+  if (!(await podePreencherFicha(obraId))) return { ok: false, error: SO_CONSULTA };
+  const uuid = z.string().guid();
+  if (!uuid.safeParse(fichaId).success || (amostraId !== null && !uuid.safeParse(amostraId).success)) {
+    return { ok: false, error: "Ficha ou amostra inválida." };
+  }
+  const alvo = await getFichaById(fichaId, obraId);
+  if (!alvo || !(await podeLigarEquipamentoLote(obraId, alvo, user.id))) {
+    return { ok: false, error: "O laboratório escolhe a amostra só na ficha que ele abriu." };
+  }
+  const r = await updateFichaAmostra(fichaId, obraId, amostraId);
+  if (r.error) return { ok: false, error: r.error };
+  revalidatePath("/fichas");
+  revalidatePath(`/fichas/${fichaId}`);
+  revalidatePath("/amostras", "layout");
   return { ok: true };
 }
 

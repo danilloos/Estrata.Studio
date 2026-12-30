@@ -284,6 +284,8 @@ export interface FichaInsertPayload {
   criado_por: string | null;
   /** 0241: NC que pediu este ensaio de novo. Ausente na ficha comum. */
   repete_nc_id?: string;
+  /** 0254: amostra colhida que será ensaiada. */
+  amostra_campo_id?: string;
 }
 
 /**
@@ -417,6 +419,8 @@ export interface FichaListRow {
  * IDs das vinculações (ensaio/projeto_dosagem/lote) + responsáveis.
  */
 export interface FichaDetalheRow {
+  /** 0254: amostra ensaiada, já em texto. Só a rota do laudo preenche. */
+  amostra_laudo?: string;
   id: string;
   unique_id: string | null;
   /** T-92: código de exibição sequencial "PCS-000042" — texto principal na UI. */

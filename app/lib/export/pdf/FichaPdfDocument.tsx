@@ -473,6 +473,7 @@ export function FichaPdfDocument({
           <ItemRow label="Contrato" value={ficha.contrato} />
           {ficha.pista && <ItemRow label="Pista" value={rotuloPista(ficha.pista)} />}
           {ficha.faixa && <ItemRow label="Faixa" value={rotuloFaixa(ficha.faixa)} />}
+          {ficha.amostra_laudo && <ItemRow label="Amostra" value={ficha.amostra_laudo} />}
           {fe02RefCodigo && <ItemRow label="FE02 de referência" value={fe02RefCodigo} />}
           {origemGmm && <ItemRow label="Origem da densidade máxima" value={origemGmm} />}
           {ficha.registro_num && (

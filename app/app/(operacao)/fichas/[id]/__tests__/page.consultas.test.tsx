@@ -216,7 +216,7 @@ describe("página da ficha — idas ao banco", () => {
     expect(p.gmmOpcoes).toEqual([]);
     expect(p.tracosOpcoes).toEqual([]);
     expect(Object.keys(p.limitesConfig as object).length).toBeGreaterThan(0);
-    expect(idas.length).toBeLessThanOrEqual(26); // antes: 41; 23 + densidade máxima (ensaios, obra e traços)
+    expect(idas.length).toBeLessThanOrEqual(28); // antes: 41; 23 + densidade máxima (ensaios, obra e traços) + amostra (a da ficha e as da obra)
     expect(profundidade).toBeLessThanOrEqual(6); // antes: 16
   });
 
@@ -231,7 +231,7 @@ describe("página da ficha — idas ao banco", () => {
     expect(p.loteEditavel).toBe(true);
     expect(p.exportDisponivel).toBe(true);
     expect(p.destinosPermitidos).toEqual(["em_coleta", "em_ensaio", "descartado"]);
-    expect(idas.length).toBeLessThanOrEqual(23); // antes: 53; 21 + densidade máxima (ensaios e traços)
+    expect(idas.length).toBeLessThanOrEqual(25); // antes: 53; 21 + densidade máxima (ensaios e traços) + amostra (a da ficha e as da obra)
     expect(profundidade).toBeLessThanOrEqual(5); // antes: 25
   });
 

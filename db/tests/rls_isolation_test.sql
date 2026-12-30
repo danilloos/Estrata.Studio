@@ -17466,6 +17466,8 @@ values
    'FE17', 'ligantes', 'MPa', 'Obra A1', '735+100', 'CTR-735', '2031-02-10', '2031-02-15', 'rascunho'),
   ('00000000-0000-0000-0000-0000000d3c03'::uuid, '00000000-0000-0000-0000-0000000000b2'::uuid, '00000000-0000-0000-0000-00000000b200'::uuid,
    'FE17', 'ligantes', 'MPa', 'Obra B1', '735+200', 'CTR-735', '2031-02-10', '2031-02-15', 'rascunho');
+-- D1 é ficha aberta antes da regra da amostra (0254).
+update public.ficha_en_saio set exige_amostra = false where id = '00000000-0000-0000-0000-0000000d3c01';
 
 -- Executa `p_sql` como o usuário dado (RLS ligada, no papel já ativo); devolve 'ok' ou o SQLSTATE.
 create function pg_temp.hd_exec(p_user uuid, p_tenant uuid, p_sql text) returns text language plpgsql as $$
@@ -34694,6 +34696,198 @@ begin
     and publico = 'ligante_medicao_calcular,ligante_medicao_decidir,ligante_medir,ligante_receber,ligante_receber_do_pedido,ligante_recebimento_corrigir';
   perform pg_temp.tp_res('C1580_0253_a_previa_e_o_que_fica_gravado', coalesce(ok, false), format('papel=%s · igual=%s · recusas=%s · internas=%s · públicas=%s', papel, igual, ruim, interno, publico));
 exception when others then perform pg_temp.tp_res('C1580_0253_a_previa_e_o_que_fica_gravado', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- ----------------------------------------------------------------------------
+-- 0254: amostra que viaja. Casos C1581 a C1590. Papéis e ajudantes da 0249 (`lg_*`); laboratório L = a0226, ligado ao 2440a1; o outro é o 2450a1 (a0229).
+-- ----------------------------------------------------------------------------
+create function pg_temp.am_dados(p_extra jsonb default '{}') returns text language sql as $$
+  select (jsonb_build_object('material', 'mistura', 'origem', 'usina_caminhao', 'local', ' Caminhão 12 ', 'massa_kg', 8.5, 'colhida_em', now() - interval '2 hours',
+    'laboratorio_id', '00000000-0000-0000-0000-0000002440a1', 'ensaios', jsonb_build_array('FE34', 'FE20', 'FE20')) || p_extra)::text $$;
+create function pg_temp.am_reg(p_extra jsonb default '{}', p_obra text default '00000000-0000-0000-0000-00000000a100') returns text language sql as $$
+  select format('select public.amostra_registrar(%L, %L)::text', p_obra, pg_temp.am_dados(p_extra)) $$;
+create function pg_temp.am_env(p_ids text, p_lab text default '00000000-0000-0000-0000-0000002440a1') returns text language sql as $$
+  select format('select public.amostra_envio_despachar(''00000000-0000-0000-0000-000000000a10'', %L, (now() at time zone ''America/Sao_Paulo'')::date, '' Motorista '', '''', %L::uuid[])::text', p_lab, p_ids) $$;
+create function pg_temp.am_foto(p_id text) returns text language sql as $$ select '00000000-0000-0000-0000-0000000000a1/' || p_id || '/chegada-x.jpg' $$;
+create function pg_temp.am_rec(p_id text, p_sit text, p_foto text default null, p_motivo text default null, p_outra text default null) returns text language sql as $$
+  select format('select public.amostra_receber(%L, %L, %L, true, '' nota '', %L, %L)::text', p_id, p_sit, p_outra, p_foto, p_motivo) $$;
+create function pg_temp.am_dec(p_rec text, p_dec text, p_motivo text default 'motivo') returns text language sql as $$
+  select format('select public.amostra_decidir(%L, %L, %L)::text', p_rec, p_dec, p_motivo) $$;
+create function pg_temp.am_sit(p_id text) returns text language sql as $$ select situacao from public.vw_amostra_situacao where id = p_id::uuid $$;
+create function pg_temp.am_ficha(p_id text, p_fe text, p_fam text, p_autor text, p_amostra text default null, p_status text default 'em_ensaio') returns text language sql as $$
+  select format('with x as (insert into public.ficha_en_saio (id, tenant_id, obra_id, fe_code, familia, unidade, obra, estaca_km, contrato, data_coleta, data_ensaio, criado_por, amostra_campo_id, status) '
+    'values (%L, ''00000000-0000-0000-0000-0000000000a1'', ''00000000-0000-0000-0000-00000000a100'', %L, %L, ''U'', ''O'', ''1+000'', ''C'', current_date, current_date, %L, %L, %L) returning 1) select ''ok'' from x',
+    p_id, p_fe, p_fam, pg_temp.lg_u(p_autor), p_amostra, p_status) $$;
+create function pg_temp.am_muda(p_id text, p_set text) returns text language sql as $$
+  select format('with x as (update public.ficha_en_saio set %s where id = %L returning 1) select ''ok'' from x', p_set, p_id) $$;
+
+-- C1581 — registra quem trabalha na obra (gestor, operador, administrador, fiscal da usina, apontador) e o laboratório; leitor e outro cliente não; código em sequência por cliente.
+-- O laboratório registra só para ele, marcado, mesmo pedindo outro.
+do $$
+declare papeis text; codigos text; lab text; dados text; ok boolean;
+begin
+  papeis := concat_ws(' ', pg_temp.lg_save('am_g', 'G', pg_temp.am_reg()), pg_temp.lg_save('am_o', 'O', pg_temp.am_reg()), pg_temp.lg_save('am_f', 'F', pg_temp.am_reg()),
+    pg_temp.lg_save('am_p', 'P', pg_temp.am_reg()), pg_temp.lg_multi('R B', pg_temp.am_reg()),
+    pg_temp.lg_save('am_l', 'L', pg_temp.am_reg('{"laboratorio_id":"00000000-0000-0000-0000-0000002450a1"}')));
+  select string_agg(codigo, ' ' order by codigo) into codigos from public.amostra_campo where tenant_id = '00000000-0000-0000-0000-0000000000a1';
+  select concat_ws('/', right(laboratorio_id::text, 6), registrada_pelo_laboratorio, right(criado_por::text, 5)) into lab from public.amostra_campo where id = pg_temp.lg_k('am_l')::uuid;
+  select concat_ws('/', local, array_to_string(ensaios, '+'), registrada_pelo_laboratorio) into dados from public.amostra_campo where id = pg_temp.lg_k('am_g')::uuid;
+  ok := papeis = 'ok ok ok ok E:42501 E:P0002 ok' and codigos = 'AM-000001 AM-000002 AM-000003 AM-000004 AM-000005' and lab = '2440a1/t/a0226' and dados = 'Caminhão 12/FE20+FE34/f';
+  perform pg_temp.tp_res('C1581_0254_quem_registra_a_amostra', coalesce(ok, false), format('papéis=%s · códigos=%s · laboratório=%s · dados=%s', papeis, codigos, lab, dados));
+exception when others then perform pg_temp.tp_res('C1581_0254_quem_registra_a_amostra', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1582 — recusas do registro: material e origem que não combinam, local vazio, quantidade zero, coleta futura, ensaio de outro material, sem ensaio, laboratório de fora. Obra alheia não existe.
+do $$
+declare r text; obra text; n1 int; n2 int; ok boolean;
+begin
+  select count(*) into n1 from public.amostra_campo;
+  r := concat_ws(' ', pg_temp.lg_r('G', pg_temp.am_reg('{"origem":"pilha"}')), pg_temp.lg_r('G', pg_temp.am_reg('{"material":null}')), pg_temp.lg_r('G', pg_temp.am_reg('{"local":"  "}')),
+    pg_temp.lg_r('G', pg_temp.am_reg('{"massa_kg":0}')), pg_temp.lg_r('G', pg_temp.am_reg(jsonb_build_object('colhida_em', now() + interval '1 day'))),
+    pg_temp.lg_r('G', pg_temp.am_reg('{"ensaios":["FE17"]}')), pg_temp.lg_r('G', pg_temp.am_reg('{"ensaios":[]}')), pg_temp.lg_r('G', pg_temp.am_reg('{"ensaios":["FE33"]}')),
+    pg_temp.lg_r('G', pg_temp.am_reg('{"laboratorio_id":"00000000-0000-0000-0000-0000002440ff"}')));
+  obra := pg_temp.lg_r('G', pg_temp.am_reg('{}', '00000000-0000-0000-0000-00000000b200'));
+  select count(*) into n2 from public.amostra_campo;
+  ok := r = 'E:23514 E:23514 E:23514 E:23514 E:23514 E:23514 E:23514 E:23514 E:23503' and obra = 'E:P0002' and n1 = n2;
+  perform pg_temp.tp_res('C1582_0254_recusas_do_registro', coalesce(ok, false), format('recusas=%s · obra alheia=%s · linhas %s=%s', r, obra, n1, n2));
+exception when others then perform pg_temp.tp_res('C1582_0254_recusas_do_registro', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1583 — quem vê: a concessão inteira; o laboratório só as destinadas a ele; outro cliente nada. Ninguém escreve direto nas tabelas, nem chama as funções internas.
+do $$
+declare v text; outro text; direto text; t text; interno int; anon int; ok boolean;
+begin
+  perform pg_temp.lg_save('am_outra', 'G', pg_temp.am_reg('{"laboratorio_id":"00000000-0000-0000-0000-0000002450a1"}'));
+  v := pg_temp.lg_multi('G A O F R P L B', 'select count(*)::text from public.amostra_campo');
+  outro := pg_temp.rs_val('00000000-0000-0000-0000-0000000a0229', '00000000-0000-0000-0000-0000000000a1', 'select string_agg(codigo, '' '') from public.vw_amostra_situacao');
+  foreach t in array array['amostra_campo', 'amostra_envio', 'amostra_recebimento'] loop
+    direto := concat_ws(' ', direto, pg_temp.lg_r('G', format('insert into public.%I default values', t)), pg_temp.lg_r('G', format('update public.%I set id = id', t)), pg_temp.lg_r('G', format('delete from public.%I', t)));
+  end loop;
+  select count(*) into interno from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('fn_amostra_confere', 'fn_amostra_abre', 'fn_amostra_recebimento_guarda', 'fn_ficha_amostra')
+    and has_function_privilege('authenticated', p.oid, 'execute');
+  select count(*) into anon from pg_proc p where p.pronamespace = 'public'::regnamespace and (p.proname like 'amostra\_%' or p.proname like 'laboratorio\_amostra%' or p.proname like 'fn\_amostra%')
+    and has_function_privilege('anon', p.oid, 'execute');
+  ok := v = '6 6 6 6 6 6 5 0' and outro = 'AM-000006' and direto = 'E:42501 E:42501 E:42501 E:42501 E:42501 E:42501 E:42501 E:42501 E:42501' and interno = 0 and anon = 0;
+  perform pg_temp.tp_res('C1583_0254_quem_ve_e_ninguem_escreve_direto', coalesce(ok, false), format('vê=%s · outro laboratório=%s · direto=%s · internas=%s · anônimo=%s', v, outro, direto, interno, anon));
+exception when others then perform pg_temp.tp_res('C1583_0254_quem_ve_e_ninguem_escreve_direto', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1584 — envio: leva só amostra do mesmo laboratório, uma vez; guia com número e códigos; cancelar é do gestor, com motivo, solta as amostras e mantém os códigos na guia.
+do $$
+declare g text := pg_temp.lg_k('am_g'); o text := pg_temp.lg_k('am_o'); ruim text; env text; guia text; sit text; canc text; depois text; ok boolean;
+begin
+  ruim := concat_ws(' ', pg_temp.lg_r('R', pg_temp.am_env(format('{%s}', g))), pg_temp.lg_r('L', pg_temp.am_env(format('{%s}', g))), pg_temp.lg_r('G', pg_temp.am_env('{}')),
+    pg_temp.lg_r('G', pg_temp.am_env(format('{%s,%s}', g, g))), pg_temp.lg_r('G', pg_temp.am_env(format('{%s,%s}', g, pg_temp.lg_k('am_outra')))));
+  env := concat_ws(' ', pg_temp.lg_save('am_e1', 'P', pg_temp.am_env(format('{%s,%s}', o, g))), pg_temp.lg_r('G', pg_temp.am_env(format('{%s}', g))));
+  select concat_ws('/', codigo, array_to_string(amostras, '+'), transportado_por, coalesce(observacao, 'sem')) into guia from public.amostra_envio where id = pg_temp.lg_k('am_e1')::uuid;
+  sit := pg_temp.am_sit(g);
+  canc := concat_ws(' ', pg_temp.lg_r('O', format('select public.amostra_envio_cancelar(%L, ''x'')::text', pg_temp.lg_k('am_e1'))), pg_temp.lg_r('G', format('select public.amostra_envio_cancelar(%L, '' '')::text', pg_temp.lg_k('am_e1'))),
+    pg_temp.lg_r('G', format('select public.amostra_envio_cancelar(%L, ''x'')::text', pg_temp.lg_k('am_e1'))), pg_temp.lg_r('G', format('select public.amostra_envio_cancelar(%L, ''x'')::text', pg_temp.lg_k('am_e1'))));
+  depois := concat_ws('/', pg_temp.am_sit(g), (select cardinality(amostras) from public.amostra_envio where id = pg_temp.lg_k('am_e1')::uuid));
+  ok := ruim = 'E:42501 E:P0002 E:23514 E:23514 E:23514' and env = 'ok E:23505' and guia = 'GA-0001/AM-000001+AM-000002/Motorista/sem' and sit = 'enviada'
+    and canc = 'E:42501 E:23514 ok E:23505' and depois = 'registrada/2';
+  perform pg_temp.tp_res('C1584_0254_envio_e_cancelamento', coalesce(ok, false), format('recusas=%s · envio=%s · guia=%s · situação=%s · cancelar=%s · depois=%s', ruim, env, guia, sit, canc, depois));
+exception when others then perform pg_temp.tp_res('C1584_0254_envio_e_cancelamento', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1585 — corrigir os dados: só antes de sair, por quem registrou ou pelo escritório; cancelar a amostra é do gestor, e o motivo é obrigatório.
+do $$
+declare p text := pg_temp.lg_k('am_p'); f text := pg_temp.lg_k('am_f'); corr text; valor text; enviada text; canc text; sit text; ok boolean;
+begin
+  corr := concat_ws(' ', pg_temp.lg_r('F', format('select public.amostra_corrigir(%L, %L)::text', p, pg_temp.am_dados('{"massa_kg":3}'))),
+    pg_temp.lg_r('P', format('select public.amostra_corrigir(%L, %L)::text', p, pg_temp.am_dados('{"massa_kg":3}'))),
+    pg_temp.lg_r('O', format('select public.amostra_corrigir(%L, %L)::text', p, pg_temp.am_dados('{"massa_kg":4}'))),
+    pg_temp.lg_r('B', format('select public.amostra_corrigir(%L, %L)::text', p, pg_temp.am_dados())));
+  select trim_scale(massa_kg)::text into valor from public.amostra_campo where id = p::uuid;
+  perform pg_temp.lg_save('am_e2', 'G', pg_temp.am_env(format('{%s,%s}', p, pg_temp.lg_k('am_g'))));
+  enviada := pg_temp.lg_r('O', format('select public.amostra_corrigir(%L, %L)::text', p, pg_temp.am_dados()));
+  canc := concat_ws(' ', pg_temp.lg_r('F', format('select public.amostra_cancelar(%L, ''x'')::text', f)), pg_temp.lg_r('G', format('select public.amostra_cancelar(%L, '' '')::text', f)),
+    pg_temp.lg_r('G', format('select public.amostra_cancelar(%L, ''perdida'')::text', f)), pg_temp.lg_r('G', format('select public.amostra_cancelar(%L, ''x'')::text', f)), pg_temp.lg_r('L', pg_temp.am_rec(f, 'em_ordem')));
+  sit := pg_temp.am_sit(f);
+  ok := corr = 'E:42501 ok ok E:P0002' and valor = '4' and enviada = 'E:23514' and canc = 'E:42501 E:23514 ok E:23505 E:23514' and sit = 'cancelada';
+  perform pg_temp.tp_res('C1585_0254_corrigir_e_cancelar_a_amostra', coalesce(ok, false), format('corrigir=%s · valor=%s · enviada=%s · cancelar=%s · situação=%s', corr, valor, enviada, canc, sit));
+exception when others then perform pg_temp.tp_res('C1585_0254_corrigir_e_cancelar_a_amostra', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1586 — chegada: recebe o laboratório de destino e o escritório; fora de ordem exige foto da própria amostra; repetir exige motivo; com chegada, o envio não se cancela mais.
+do $$
+declare g text := pg_temp.lg_k('am_g'); p text := pg_temp.lg_k('am_p'); ruim text; bom text; sit text; corr text; canc text; guarda text; ok boolean;
+begin
+  ruim := concat_ws(' ', pg_temp.lg_r('R', pg_temp.am_rec(g, 'em_ordem')), pg_temp.lg_r('F', pg_temp.am_rec(g, 'em_ordem')), pg_temp.lg_r('L', pg_temp.am_rec(pg_temp.lg_k('am_outra'), 'em_ordem')),
+    pg_temp.lg_r('L', pg_temp.am_rec(g, 'boa')), pg_temp.lg_r('L', pg_temp.am_rec(g, 'contaminada')), pg_temp.lg_r('L', pg_temp.am_rec(g, 'contaminada', pg_temp.am_foto(p))),
+    pg_temp.lg_r('L', pg_temp.am_rec(g, 'contaminada', pg_temp.am_foto(g || '/../x'))), pg_temp.lg_r('L', pg_temp.am_rec(g, 'outra', pg_temp.am_foto(g))));
+  bom := concat_ws(' ', pg_temp.lg_save('am_r1', 'L', pg_temp.am_rec(g, 'em_ordem')), pg_temp.lg_r('L', pg_temp.am_rec(g, 'contaminada', pg_temp.am_foto(g))), pg_temp.lg_save('am_rp', 'O', pg_temp.am_rec(p, 'outra', pg_temp.am_foto(p), null, ' lacre rompido ')));
+  sit := concat_ws(' ', pg_temp.am_sit(g), pg_temp.am_sit(p));
+  corr := concat_ws('/', pg_temp.lg_save('am_r2', 'L', pg_temp.am_rec(g, 'contaminada', pg_temp.am_foto(g), 'vi depois')), pg_temp.am_sit(g));
+  select corr || '/' || count(*) into corr from public.amostra_recebimento where amostra_id = g::uuid;
+  canc := pg_temp.lg_r('G', format('select public.amostra_envio_cancelar(%L, ''x'')::text', pg_temp.lg_k('am_e2')));
+  guarda := concat_ws(' ', pg_temp.tp_try(format('update public.amostra_recebimento set situacao = ''em_ordem'' where id = %L', pg_temp.lg_k('am_r2'))), pg_temp.tp_try(format('delete from public.amostra_recebimento where id = %L', pg_temp.lg_k('am_r2'))));
+  ok := ruim = 'E:42501 E:42501 E:P0002 E:23514 E:23514 E:23514 E:23514 E:23514' and bom = 'ok E:23505 ok' and sit = 'recebida aguarda_decisao' and corr = 'ok/aguarda_decisao/2' and canc = 'E:23514'
+    and guarda = '23514 23514';
+  perform pg_temp.tp_res('C1586_0254_chegada_no_laboratorio', coalesce(ok, false), format('recusas=%s · recebe=%s · situação=%s · correção=%s · cancelar envio=%s · guarda=%s', ruim, bom, sit, corr, canc, guarda));
+exception when others then perform pg_temp.tp_res('C1586_0254_chegada_no_laboratorio', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1587 — decisão: só gestor ou administrador, com motivo, no registro que vale e fora de ordem; pode mudar de ideia; chegada corrigida pede decisão de novo.
+do $$
+declare g text := pg_temp.lg_k('am_g'); p text := pg_temp.lg_k('am_p'); r2 text := pg_temp.lg_k('am_r2'); ruim text; bom text; sit text; de_novo text; ok boolean;
+begin
+  ruim := concat_ws(' ', pg_temp.lg_multi('O F R L B', pg_temp.am_dec(r2, 'ensaiar')), pg_temp.lg_r('G', pg_temp.am_dec(r2, 'talvez')), pg_temp.lg_r('G', pg_temp.am_dec(r2, 'ensaiar', ' ')), pg_temp.lg_r('G', pg_temp.am_dec(pg_temp.lg_k('am_r1'), 'ensaiar')));
+  bom := concat_ws(' ', pg_temp.lg_r('G', pg_temp.am_dec(r2, 'nova_amostra')), pg_temp.am_sit(g), pg_temp.lg_r('G', pg_temp.am_dec(r2, 'nova_amostra')), pg_temp.lg_r('A', pg_temp.am_dec(r2, 'ensaiar')), pg_temp.am_sit(g));
+  de_novo := concat_ws(' ', pg_temp.lg_save('am_r3', 'L', pg_temp.am_rec(g, 'embalagem_aberta', null, 'era a embalagem')), pg_temp.am_sit(g));
+  select de_novo || ' ' || right(foto_key, 5) into de_novo from public.amostra_recebimento where id = pg_temp.lg_k('am_r3')::uuid;
+  sit := concat_ws(' ', pg_temp.lg_r('G', pg_temp.am_dec(pg_temp.lg_k('am_rp'), 'nova_amostra')), pg_temp.am_sit(p));
+  ok := ruim = 'E:42501 E:42501 E:42501 E:P0002 E:P0002 E:23514 E:23514 E:23514' and bom = 'ok nova_amostra E:23505 ok recebida' and de_novo = 'ok aguarda_decisao x.jpg' and sit = 'ok nova_amostra';
+  perform pg_temp.tp_res('C1587_0254_decisao_do_gestor', coalesce(ok, false), format('recusas=%s · decide=%s · corrigida=%s · outra=%s', ruim, bom, de_novo, sit));
+exception when others then perform pg_temp.tp_res('C1587_0254_decisao_do_gestor', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1588 — ficha nova só valida com amostra liberada; umidade, testemunho, pista e concreto não exigem; ninguém desliga a exigência; a ficha anterior à regra (dono do banco) segue como era.
+do $$
+declare g text := pg_temp.lg_k('am_g'); f1 constant text := '00000000-0000-0000-0000-0000002540f1'; exige text; passos text; desliga text; antiga text; ja text; trava text; ok boolean;
+begin
+  perform pg_temp.lg_r('G', pg_temp.am_ficha('00000000-0000-0000-0000-0000002540' || x.n, x.fe, x.fam, 'G')) from (values ('f1', 'FE20', 'misturas_asfalticas'), ('f2', 'FE36', 'solos_agregados'), ('f3', 'FE22', 'misturas_asfalticas'),
+    ('f4', 'FE33', 'misturas_asfalticas'), ('f5', 'FE08', 'concreto_portland'), ('f6', 'FE17', 'ligantes')) x(n, fe, fam);
+  select string_agg(fe_code || case when exige_amostra then '+' else '-' end, ' ' order by fe_code) into exige from public.ficha_en_saio where id::text like '00000000-0000-0000-0000-0000002540f%';
+  passos := concat_ws(' ', pg_temp.lg_r('G', pg_temp.am_muda(f1, 'status = ''validado''')), pg_temp.lg_r('G', pg_temp.am_muda(f1, format('amostra_campo_id = %L', g))), pg_temp.lg_r('G', pg_temp.am_muda(f1, 'status = ''validado''')),
+    pg_temp.lg_r('G', pg_temp.am_dec(pg_temp.lg_k('am_r3'), 'ensaiar')), pg_temp.lg_r('G', format('select public.amostra_cancelar(%L, ''x'')::text', g)), pg_temp.lg_r('G', pg_temp.am_muda(f1, 'status = ''validado''')));
+  trava := concat_ws(' ', pg_temp.lg_r('L', pg_temp.am_rec(g, 'em_ordem', null, 'tarde')), pg_temp.lg_r('G', pg_temp.am_dec(pg_temp.lg_k('am_r3'), 'nova_amostra')));
+  desliga := concat_ws(' ', pg_temp.lg_r('G', pg_temp.am_muda('00000000-0000-0000-0000-0000002540f6', 'exige_amostra = false')), (select exige_amostra from public.ficha_en_saio where id = '00000000-0000-0000-0000-0000002540f6'),
+    pg_temp.lg_r('G', pg_temp.am_ficha('00000000-0000-0000-0000-0000002540e1', 'FE17', 'ligantes', 'G', null, 'validado')));
+  update public.ficha_en_saio set exige_amostra = false where id = '00000000-0000-0000-0000-0000002540f6';
+  antiga := concat_ws(' ', pg_temp.lg_r('G', pg_temp.am_muda('00000000-0000-0000-0000-0000002540f6', 'status = ''validado''')), pg_temp.lg_r('G', pg_temp.am_muda('00000000-0000-0000-0000-0000002540f2', 'status = ''validado''')));
+  ok := exige = 'FE08- FE17+ FE20+ FE22- FE33- FE36-' and passos = 'E:23514 ok E:23514 ok E:23514 ok' and trava = 'E:23514 E:23514' and desliga = 'ok t E:23514' and antiga = 'ok ok';
+  perform pg_temp.tp_res('C1588_0254_ficha_so_valida_com_amostra', coalesce(ok, false), format('exige=%s · passos=%s · trava=%s · desliga=%s · antiga e umidade=%s', exige, passos, trava, desliga, antiga));
+exception when others then perform pg_temp.tp_res('C1588_0254_ficha_so_valida_com_amostra', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1589 — ligação ficha e amostra: mesmo material, mesma obra, não cancelada; o laboratório só na ficha que ele abriu e só amostra que ele vê; uma amostra serve a várias fichas.
+do $$
+declare l text := pg_temp.lg_k('am_l'); r text; lab text; n int; ok boolean;
+begin
+  perform pg_temp.lg_save('am_a2', 'G', pg_temp.am_reg('{}', '00000000-0000-0000-0000-00000000a200'));
+  r := concat_ws(' ', pg_temp.lg_r('G', pg_temp.am_ficha('00000000-0000-0000-0000-0000002540d1', 'FE17', 'ligantes', 'G', l)), pg_temp.lg_r('G', pg_temp.am_ficha('00000000-0000-0000-0000-0000002540d2', 'FE33', 'misturas_asfalticas', 'G', l)),
+    pg_temp.lg_r('G', pg_temp.am_ficha('00000000-0000-0000-0000-0000002540d3', 'FE20', 'misturas_asfalticas', 'G', pg_temp.lg_k('am_f'))),
+    pg_temp.lg_r('G', pg_temp.am_ficha('00000000-0000-0000-0000-0000002540d4', 'FE20', 'misturas_asfalticas', 'G', pg_temp.lg_k('am_a2'))),
+    pg_temp.lg_r('G', pg_temp.am_ficha('00000000-0000-0000-0000-0000002540d5', 'FE20', 'misturas_asfalticas', 'G', l)));
+  lab := concat_ws(' ', pg_temp.lg_r('L', pg_temp.am_ficha('00000000-0000-0000-0000-0000002540d6', 'FE34', 'misturas_asfalticas', 'L', l)),
+    pg_temp.lg_r('L', pg_temp.am_ficha('00000000-0000-0000-0000-0000002540d7', 'FE34', 'misturas_asfalticas', 'L', pg_temp.lg_k('am_outra'))),
+    pg_temp.lg_r('L', pg_temp.am_muda('00000000-0000-0000-0000-0000002540d5', 'amostra_campo_id = null')));
+  select count(*) into n from public.ficha_en_saio where amostra_campo_id = l::uuid;
+  ok := r = 'E:23514 E:23514 E:23514 E:P0002 ok' and lab in ('ok E:P0002 E:42501', 'ok E:P0002 nulo') and n = 2;
+  perform pg_temp.tp_res('C1589_0254_ligacao_da_ficha_com_a_amostra', coalesce(ok, false), format('escritório=%s · laboratório=%s · fichas da amostra=%s', r, lab, n));
+exception when others then perform pg_temp.tp_res('C1589_0254_ligacao_da_ficha_com_a_amostra', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1590 — a trilha guarda registro, envio, chegada e decisão, com o autor.
+do $$
+declare v text; ok boolean;
+begin
+  select string_agg(distinct entidade_tipo || ':' || acao, ' ' order by entidade_tipo || ':' || acao) into v from public.auditoria
+   where entidade_tipo in ('amostra_campo', 'amostra_envio', 'amostra_recebimento') and user_id is not null;
+  ok := v = 'amostra_campo:INSERT amostra_campo:UPDATE amostra_envio:INSERT amostra_envio:UPDATE amostra_recebimento:INSERT amostra_recebimento:UPDATE';
+  perform pg_temp.tp_res('C1590_0254_trilha_da_amostra', coalesce(ok, false), v);
+exception when others then perform pg_temp.tp_res('C1590_0254_trilha_da_amostra', false, 'erro: ' || sqlerrm);
 end $$;
 
 -- ----------------------------------------------------------------------------

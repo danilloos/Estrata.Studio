@@ -101,6 +101,7 @@ O menu tem 11 grupos e 48 itens (`app/lib/nav.ts`, `NAV_GROUP_ORDER` e `NAV_ITEM
 | Estudos e dosagem | Guarda estudos de traço asfáltico, de solo e de concreto. | `/estudos`, `/estudos/dosagem`, `/estudos/dosagem/novo`, `/estudos/dosagem/[id]`, `/estudos/solo/novo`, `/estudos/solo/[id]`, `/estudos/concreto/novo`, `/estudos/concreto/[id]` | `projeto_dosagem/`, `estudo_solo/`, `estudo_concreto/` |
 | Dimensionamento | Guarda o número N e as camadas por trecho. | `/dimensionamento`, `/dimensionamento/novo`, `/dimensionamento/[id]` | `pavimento/` |
 | Recebimento de testemunhos | O laboratório confere as peças de cada envio. | `/recebimento` | `testemunho/` |
+| Amostras | Registra a amostra na coleta, envia com guia e registra a chegada no laboratório. | `/amostras`, `/amostras/nova`, `/amostras/[id]`, `/amostras/envios/nova`, `/amostras/envios/[id]` | `amostra_campo/`, `domain/amostra/` |
 | Laboratórios | Cadastro de laboratórios. | `/laboratorios`, `/laboratorios/novo`, `/laboratorios/[id]` | `laboratorio/` |
 | Equipamentos | Cadastro de equipamentos e calibração. | `/equipamentos`, `/equipamentos/novo`, `/equipamentos/[id]` | `equipamento/` |
 
@@ -152,7 +153,7 @@ Outras rotas ficam fora desses três grupos:
 - `(auth)`: `/login`, `/convite`, `/recuperar-senha`, `/recuperar-senha/nova`, `/restaurar-conta`, `/restaurar-conta/nova`.
 - `(obras)`: `/obras` (escolha de obra com mapa), `/painel` (painel do cliente) e `/clientes` (escolha de cliente do Master Admin).
 - Públicas: `/c` e `/c/[codigo]` (ticket digital da carga), `/termos`, `/privacidade`, `/privacidade/[slug]`. A rota `/aceite` pede o aceite dos Termos.
-- Impressão: `/etiquetas/testemunho`, `/etiquetas/concreto` e `/guias/testemunho`.
+- Impressão: `/etiquetas/testemunho`, `/etiquetas/concreto`, `/etiquetas/amostra`, `/guias/testemunho` e `/guias/amostra`.
 - API: 18 route handlers em `app/app/api/`, entre eles `/api/sync` (fila offline), `/api/health` e `/api/fichas/[id]/export`.
 
 ## Caminho do material
@@ -238,6 +239,14 @@ Cada regra mora no banco, em `lib/domain/` ou nos dois. O banco repete as travas
 - A última peça não se retira. Quem quer tirá-la cancela o envio (`db/migrations/0244_testemunho_envio_laboratorio.sql`).
 - Quando o laboratório começa a receber, o envio não se cancela mais. Só sai a peça que não chegou (`FRASES_MUDANCA` em `app/lib/testemunho/envio.ts`).
 - O laboratório confere cada peça como íntegra, trincada, quebrada, desagregada ou não chegou. Peça danificada exige foto (`app/lib/domain/testemunho/recebimento.ts`).
+
+### 6. Amostra da coleta ao laudo
+
+- Campo, usina e laboratório registram a amostra. Cada uma recebe um código por cliente, como AM-000001, que serve a vários ensaios (`db/migrations/0254_amostra_campo.sql`).
+- A obra envia as amostras com guia numerada por concessão, como GA-0001. O laboratório registra como cada uma chegou.
+- Amostra que não chega em ordem exige foto. O gestor decide entre ensaiar assim mesmo e pedir nova amostra, com motivo.
+- A ficha dos ensaios de mistura, ligante, solo e agregado só é validada com uma amostra recebida. A umidade (FE36) aceita amostra, mas não exige. Ficha aberta antes da `0254` não exige (`app/lib/domain/amostra/amostra.ts`, `exigeAmostra`).
+- Amostra registrada depois de aberta a ficha sai marcada no laudo.
 
 ## Glossário
 

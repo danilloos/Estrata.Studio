@@ -158,6 +158,7 @@ export async function buildExcelGenerico(feCode: string, ficha: FichaDetalheRow)
     ["Data da coleta", ficha.data_coleta], ["Data do ensaio", ficha.data_ensaio], ["Hora do ensaio", ficha.hora_ensaio],
     ["Status", FICHA_STATUS_LABEL[ficha.status] ?? ficha.status], ["Versão", ficha.versao],
   ];
+  if (ficha.amostra_laudo) cab.push(["Amostra", ficha.amostra_laudo]);
   if (ficha.validado_por) cab.push(["Validado por", ficha.validado_por]);
   if (ficha.validado_em) cab.push(["Validado em", dataHoraDaDecisao(ficha.validado_em)]);
   const variante = ficha.variante ? spec.variantes?.find((v) => v.code === ficha.variante) : undefined;

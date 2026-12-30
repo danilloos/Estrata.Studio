@@ -409,7 +409,14 @@ describe("/admin/permissoes — papel Laboratório (0226, SEC-5 regra 6)", () =>
     expect(marcadosDa(/escolher a mistura \(traço de projeto\) da ficha/i)).toEqual([...PAPEIS_PREENCHER_FICHA].sort());
   });
 
-  it("laboratório só tem as linhas de recebimento de testemunho e de ficha: nenhuma outra ação aparece marcada para ele", () => {
+  it("amostra colhida (0254): o campo e o laboratório registram; decidir e cancelar é só do gestor e do administrador", () => {
+    render(<AdminPermissoesPage />);
+    expect(marcadosDa(/registrar amostra colhida/i)).toEqual(["admin", "apontador", "fiscal_usina", "gestor", "laboratorio", "operador", "owner"]);
+    expect(marcadosDa(/decidir sobre amostra/i)).toEqual(["admin", "gestor", "owner"]);
+    expect(marcadosDa(/cancelar amostra ou envio/i)).toEqual(["admin", "gestor", "owner"]);
+  });
+
+  it("laboratório só tem as linhas de testemunho, de amostra e de ficha: nenhuma outra ação aparece marcada para ele", () => {
     render(<AdminPermissoesPage />);
     const cab = cabecalho();
     const col = cab.indexOf("Laboratório");
@@ -418,6 +425,6 @@ describe("/admin/permissoes — papel Laboratório (0226, SEC-5 regra 6)", () =>
       .filter((l) => marca(within(l).getAllByRole("cell")[col + 1]) === "✓")
       .map((l) => within(l).getAllByRole("cell")[0].textContent ?? "");
     expect(comMarca.length).toBeGreaterThan(0);
-    for (const acao of comMarca) expect(acao).toMatch(/ficha|receber envio de testemunhos|conferência de um testemunho/i);
+    for (const acao of comMarca) expect(acao).toMatch(/ficha|receber envio de testemunhos|conferência de um testemunho|registrar amostra colhida|dados da amostra|chegada da amostra/i);
   });
 });

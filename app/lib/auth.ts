@@ -621,6 +621,15 @@ export async function podePreencherFicha(obraId?: string | null): Promise<boolea
   return podePorRpc("pode_preencher_ficha", obraId);
 }
 
+/**
+ * Amostra colhida (0254): registrar amostra na obra e despachar o envio dela. Quem escreve na obra, o apontador, o fiscal da
+ * usina e o laboratório ligado à concessão. Espelha `pode_registrar_amostra`. Receber é `podeReceberRemessa`; cancelar e
+ * decidir, `podeCancelarRemessa`.
+ */
+export async function podeRegistrarAmostra(obraId: string): Promise<boolean> {
+  return podePorRpc("pode_registrar_amostra", obraId);
+}
+
 /** Laboratório (0226): ver as fichas da obra. Quem vê relatórios ou o laboratório da concessão. Espelha `pode_ver_fichas`. */
 export async function podeVerFichas(obraId?: string | null): Promise<boolean> {
   return podePorRpc("pode_ver_fichas", obraId);

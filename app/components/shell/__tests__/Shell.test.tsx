@@ -139,14 +139,14 @@ describe("Shell — barra inferior (T-275 M4)", () => {
     expect(screen.getByRole("complementary").className).toContain("max-lg:hidden");
   });
 
-  it("fiscal da usina (4 destinos): barra inferior com 4 links", () => {
+  it("fiscal da usina (5 destinos): barra inferior com 5 links", () => {
     render(
       <Shell sidebar={{ ...SIDEBAR, papel: "fiscal_usina" }} topbar={TOPBAR}>
         <p>conteúdo</p>
       </Shell>
     );
     const nav = screen.getByRole("navigation", { name: "Navegação principal" });
-    expect(nav.querySelectorAll("a")).toHaveLength(4);
+    expect(nav.querySelectorAll("a")).toHaveLength(5);
   });
 
   it("operador e gestor: sem barra, com hambúrguer", () => {

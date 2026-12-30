@@ -15,6 +15,7 @@ import {
 import { getObraNc } from "@/lib/mapas/queries";
 import { countTarefasAtivasUsuario } from "@/lib/tarefa/queries";
 import { contar } from "@/lib/domain/testemunho/envio";
+import { avisosDeAmostra } from "@/lib/amostra_campo/queries";
 import { avisosDeRecebimento } from "@/lib/testemunho/recebimento";
 import { fichasComGmmMudada } from "@/lib/ficha/gmm_leitura";
 import { contasComAviso } from "@/lib/ligante_conta/aviso";
@@ -57,10 +58,11 @@ export default async function HomePage({
   const lerObra = async () => {
     const { data } = await supabase.from("obra").select("nome, projeto_id").eq("id", activeObraId).maybeSingle();
     const projetoId = data?.projeto_id;
-    const avisos = projetoId ? await avisosDeRecebimento(projetoId) : 0;
-    return { nome: data?.nome ?? null, avisosTestemunho: avisos > 0 && (await podeCancelarRemessa(projetoId)) ? avisos : 0 };
+    const [testemunhos, amostras] = projetoId ? await Promise.all([avisosDeRecebimento(projetoId), avisosDeAmostra(projetoId)]) : [0, 0];
+    const decide = testemunhos + amostras > 0 && (await podeCancelarRemessa(projetoId));
+    return { nome: data?.nome ?? null, avisosTestemunho: decide ? testemunhos : 0, avisosAmostra: decide ? amostras : 0 };
   };
-  const [{ nome: obraNome, avisosTestemunho }, tarefasAtivas, kpis, cadeia, alertas, trechos, obraNc, acessos, gmmMudada, avisoLigante] = await Promise.all([
+  const [{ nome: obraNome, avisosTestemunho, avisosAmostra }, tarefasAtivas, kpis, cadeia, alertas, trechos, obraNc, acessos, gmmMudada, avisoLigante] = await Promise.all([
     lerObra(),
     countTarefasAtivasUsuario(),
     getHomeKpis(activeObraId, verRelatorios),
@@ -86,7 +88,7 @@ export default async function HomePage({
 
   return (
     <>
-      {(temAcessos || avisosTestemunho > 0 || gmmMudada.length > 0 || avisoLigante || avisoSemRelatorios || avisoSemAcessoTela) && (
+      {(temAcessos || avisosTestemunho > 0 || avisosAmostra > 0 || gmmMudada.length > 0 || avisoLigante || avisoSemRelatorios || avisoSemAcessoTela) && (
         <div className="flex flex-col gap-3 px-4 pt-5 lg:px-8 lg:pt-7 max-w-[1600px] mx-auto">
           {avisoSemRelatorios && (
             <aside role="status" data-aviso-sem-relatorios className="rounded-card bg-section-overview px-4 py-3 text-forest-ink">
@@ -102,6 +104,13 @@ export default async function HomePage({
             <aside role="status" className="rounded-card bg-section-overview px-4 py-1 text-forest-ink">
               <Link href="/sondagens/testemunho/envios" className="inline-flex min-h-[44px] items-center text-app-body underline underline-offset-2">
                 {contar(avisosTestemunho, "testemunho chegou danificado ou não chegou", "testemunhos chegaram danificados ou não chegaram")} ao laboratório. Ver envios
+              </Link>
+            </aside>
+          )}
+          {avisosAmostra > 0 && (
+            <aside role="status" className="rounded-card bg-section-overview px-4 py-1 text-forest-ink">
+              <Link href="/amostras" className="inline-flex min-h-[44px] items-center text-app-body underline underline-offset-2">
+                {contar(avisosAmostra, "amostra chegou com problema ao laboratório e espera", "amostras chegaram com problema ao laboratório e esperam")} sua decisão. Ver amostras
               </Link>
             </aside>
           )}

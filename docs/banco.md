@@ -473,6 +473,28 @@ Exige aplicar no banco antes do aplicativo novo. Nenhuma linha existente é alte
 
 Casos C1573 a C1580 na suíte de acesso.
 
+## Amostra que viaja da coleta ao laudo (`0254`)
+
+Exige aplicar no banco antes do aplicativo novo. As fichas que já existem ficam com `exige_amostra = false` e são validadas como antes. **Não confundir com `amostra` (`0001`), que é da jazida, nem com o testemunho, que tem envio próprio (`0244`).**
+
+- **Amostra.** `amostra_campo`, com código `AM-000001` por cliente. Os dados mudam só antes do envio, da chegada e da primeira ficha.
+- **Envio.** `amostra_envio`, com guia `GA-0001` por concessão. A amostra está em um envio de cada vez.
+- **Chegada.** `amostra_recebimento` só acrescenta; vale o registro de maior número. Fora de "em ordem", a foto é obrigatória e a amostra espera a decisão do gestor. Corrigir a chegada pede nova decisão.
+- **Situação.** `vw_amostra_situacao` calcula: registrada, enviada, espera decisão, recebida, nova amostra pedida ou cancelada.
+- **Trava na ficha.** O gatilho `fn_ficha_amostra` recusa validar sem amostra recebida nas fichas FE02, FE06, FE09, FE12, FE14, FE15, FE17, FE19, FE20 e FE34. A FE36 aceita amostra e não exige. Vale também para quem usa o aplicativo anterior: publique o novo logo depois do banco.
+- **Depois da validação.** A chegada e a decisão não mudam mais.
+
+| Função | Quem | O que faz |
+|---|---|---|
+| `amostra_registrar(obra, dados)` | gestor, operador, fiscal da usina, apontador, laboratório | Registra e gera o código. O laboratório registra só para o laboratório dele |
+| `amostra_corrigir(amostra, dados)` | quem registrou ou o escritório da obra | Corrige os dados da coleta |
+| `amostra_cancelar(amostra, motivo)` | gestor | Cancela, com motivo |
+| `amostra_envio_despachar(...)`, `amostra_envio_cancelar(envio, motivo)` | despachar, quem registra nas obras das amostras; cancelar, só o gestor | Despacha e cancela a guia |
+| `amostra_receber(...)` | laboratório de destino ou quem escreve na concessão | Registra ou corrige a chegada |
+| `amostra_decidir(...)` | gestor | Ensaiar assim mesmo ou pedir nova amostra, com motivo |
+
+Casos C1581 a C1590 na suíte de acesso.
+
 ## Papel Laboratório (`0226`)
 
 Novo valor `laboratorio` em `public.user_role`, dado por vínculo de concessão como os outros papéis (tela de usuários e convite oferecem a opção sozinhos, pela lista `USER_ROLES`). Só o banco, a matriz de permissões, o menu e as funções de `app/lib/auth.ts`; **nenhuma tela de remessa ou de recebimento**. Exige aplicar no banco. Esta fatia é de banco e permissão; as telas do laboratório (remessa, recebimento, ficha) vêm depois.
@@ -642,7 +664,7 @@ O administrador do cliente lê essas linhas; o Master as lê dentro do cliente, 
 
 ## Suíte de acesso (RLS)
 
-`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1391 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
+`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1401 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
 
 Em Windows e macOS (Docker Desktop):
 
