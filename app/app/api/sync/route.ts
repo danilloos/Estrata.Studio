@@ -31,6 +31,8 @@ import { recusarOrigemInvalida } from "@/lib/http/origem";
 import { lerJsonLimitado } from "@/lib/malha/corpo";
 import { createServerClient } from "@/lib/supabase-server";
 import { ACTIVE_OBRA_COOKIE } from "@/lib/auth";
+import { getGateEfetivo } from "@/lib/gate/queries";
+import { BLOQUEIO_SO_GESTOR, podeBloquearLote } from "@/lib/lote/bloqueio";
 import { isLoteStatus } from "@/lib/lote/status";
 import { isPeriodoMedicaoStatus } from "@/lib/trecho/status";
 import { ENSAIO_CAMPO_FORM_SCHEMA, buildCorposProvaInsert } from "@/lib/ensaio_campo/schema";
@@ -228,9 +230,9 @@ export async function POST(req: NextRequest) {
     case "aplicacao_create":
       return handleAplicacaoCreate(supabase, obraId, body);
     case "lote_status_update":
-      return handleStatusUpdate(supabase, body, "lote");
+      return handleStatusUpdate(supabase, user.id, body, "lote");
     case "periodo_status_update":
-      return handleStatusUpdate(supabase, body, "periodo");
+      return handleStatusUpdate(supabase, user.id, body, "periodo");
     case "ponto_coleta_create":
       return handlePontoColetaCreate(supabase, body);
     case "saida_create": {
@@ -414,6 +416,7 @@ async function handleAplicacaoCreate(
 
 async function handleStatusUpdate(
   supabase: Awaited<ReturnType<typeof createServerClient>>,
+  userId: string,
   body: Body,
   entity: "lote" | "periodo"
 ): Promise<NextResponse> {
@@ -437,6 +440,24 @@ async function handleStatusUpdate(
       return err(400, "validation", "Justificativa obrigatória para esta transição (mínimo 10 caracteres).", {
         fieldErrors: { justificativa: "Descreva o motivo técnico (mínimo 10 caracteres)." },
       });
+    }
+  }
+
+  // Bloquear lote: mesma regra do botão, lida da obra do lote (a obra ativa do aparelho pode ser outra).
+  if (entity === "lote" && novoStatus === "bloqueado") {
+    const { data: lote, error: erroLote } = await supabase
+      .from("lote_usinagem")
+      .select("obra_id")
+      .eq("id", targetId)
+      .maybeSingle();
+    if (erroLote) {
+      logger.warn({ err: erroLote, opId: id }, "[sync.lote_status_update.obra]");
+      return err(500, "server_error", "Não foi possível conferir o lote. O envio será tentado de novo.");
+    }
+    if (!lote) return err(404, "not_found", "Lote não encontrado nesta obra.");
+    const gate = await getGateEfetivo(lote.obra_id, "bloquear_lote");
+    if (!(await podeBloquearLote(supabase, userId, lote.obra_id, gate))) {
+      return err(403, "forbidden", BLOQUEIO_SO_GESTOR);
     }
   }
 
