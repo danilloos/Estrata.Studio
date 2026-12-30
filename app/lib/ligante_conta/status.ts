@@ -79,6 +79,7 @@ export function descricaoMovimento(m: MovimentoVista): { titulo: string; detalhe
     case "saida_direta":
       return { titulo: "Saída direta para a pista", detalhe: m.detalhe };
     case "medicao": {
+      if (!m.decisao && m.medidoT === null) return { titulo: "Medição do tanque", detalhe: "Sem toneladas: faltou a densidade a 20 °C ou a medida ficou fora da tabela." };
       const valores = m.medidoT === null || m.teoricoT === null ? null : `Medido ${textoT(m.medidoT)}, teórico ${textoT(m.teoricoT)}`;
       if (!m.decisao) return { titulo: "Medição do tanque", detalhe: valores };
       return { titulo: m.decisao === "ajustar" ? "Ajuste por medição" : "Medição mantida sem ajuste", detalhe: [valores, m.detalhe].filter(Boolean).join(". ") || null };

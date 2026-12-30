@@ -6,7 +6,7 @@ import { entrarNaObra } from "../lib/usuarios";
 // Saldo e extrato da conta de ligante (0250 e 0251): o gestor abre a conta com a primeira medição, o operador registra uma saída direta para a
 // pista, o fiscal da usina mede e o sistema mostra a diferença, o gestor ajusta o saldo, anula a saída e anula a medição, com motivo.
 // No fim, o mínimo da conta: a página inicial avisa o gestor do saldo baixo e não avisa o operador; a página da usina mostra o mesmo saldo.
-// Dados fictícios.
+// O tanque tem densidade de 1.000 kg/m³ e é medido a 20 °C: o fator é 1 e as toneladas são iguais ao volume (0253). Dados fictícios.
 
 const ontem = () => {
   const d = new Date(Date.now() - 27 * 3_600_000);
@@ -18,8 +18,8 @@ test("Da primeira medição à diferença: gestor, operador e fiscal da usina", 
   const { ligante } = await semearLigante(campo);
   const [conta] = await consultarBanco(`insert into ligante_conta (tenant_id, usina_id, ligante_id)
     select u.tenant_id, u.id, l.id from usina u, ligante l where u.id = '${campo.ids.usina}' and l.nome = '${ligante}' returning id`);
-  await consultarBanco(`insert into tanque_ligante (tenant_id, obra_id, usina_id, ligante_id, codigo, capacidade_m3)
-    select tenant_id, '${campo.ids.obra}', usina_id, ligante_id, 'T1', 120 from ligante_conta where id = '${conta}'`);
+  await consultarBanco(`insert into tanque_ligante (tenant_id, obra_id, usina_id, ligante_id, codigo, capacidade_m3, densidade_estoque_kgm3)
+    select tenant_id, '${campo.ids.obra}', usina_id, ligante_id, 'T1', 120, 1000 from ligante_conta where id = '${conta}'`);
 
   const abrirConta = async (email: string): Promise<Page> => {
     const { page } = await entrar(browser, email);
@@ -36,16 +36,19 @@ test("Da primeira medição à diferença: gestor, operador e fiscal da usina", 
     );
     return painel;
   };
-  const medir = async (page: Page, volume: string, toneladas: string, quando?: string) => {
+  const medir = async (page: Page, volume: string, quando?: string) => {
     const painel = await abrirPainel(page, "Registrar medição");
     if (quando) await painel.getByLabel("Medido em").fill(quando);
     const tanque = painel.getByRole("group", { name: "Tanque T1" });
     await tanque.getByLabel("Volume (m³)").fill(volume);
-    await tanque.getByLabel("Toneladas").fill(toneladas);
+    await expect(tanque.getByLabel("Toneladas")).toHaveCount(0);
     // Sem temperatura o sistema não grava e diz o que falta, no campo.
     await painel.getByRole("button", { name: "Gravar medição" }).click();
     await expect(tanque.getByText("Informe a temperatura do tanque.")).toBeVisible();
-    await tanque.getByLabel("Temperatura (°C)").fill("150");
+    await tanque.getByLabel("Temperatura (°C)").fill("20");
+    // O sistema calcula e mostra a conta antes de gravar.
+    await expect(tanque.getByText(`${volume} t`, { exact: true })).toBeVisible();
+    await expect(tanque.getByText(`${volume} m³ × 1 = ${volume} m³ a 20 °C. Densidade de 1.000 kg/m³, do cadastro do tanque. Tabela pública do Mississippi (EUA), passada de 60 °F para 20 °C. Não é norma brasileira.`)).toBeVisible();
     await painel.getByRole("button", { name: "Gravar medição" }).click();
     await expect(painel).toHaveCount(0);
   };
@@ -57,7 +60,7 @@ test("Da primeira medição à diferença: gestor, operador e fiscal da usina", 
 
   // Gestor: abre a conta com 100 t.
   const g = await abrirConta(campo.gestor!.email);
-  await medir(g, "105", "100", ontem());
+  await medir(g, "100", ontem());
   await expect(g.getByTestId("numeros-da-conta")).toContainText("100 t");
   await expect(g.getByText("Abertura por medição")).toBeVisible();
 
@@ -76,7 +79,7 @@ test("Da primeira medição à diferença: gestor, operador e fiscal da usina", 
   // Fiscal: mede 94 t onde deveria haver 95 t. A medição só mostra a diferença; o saldo não muda.
   await irPara(f, `/ligantes/${conta}`);
   await paginaInterativa(f);
-  await medir(f, "99", "94");
+  await medir(f, "94");
   await expect(f.getByTestId("numeros-da-conta")).toContainText("−1 t");
   await expect(f.getByTestId("numeros-da-conta")).toContainText("95 t");
 
@@ -140,7 +143,7 @@ test("Da primeira medição à diferença: gestor, operador e fiscal da usina", 
   await expect(g.getByTestId(`usina-estoque-${campo.ids.usina}`)).toContainText("Ligante: Saldo baixo");
   await irPara(g, `/usinas/${campo.ids.usina}`);
   await expect(g.getByTestId("usina-ligantes")).toContainText("100 t");
-  await expect(g.getByTestId("tanque-data-table")).toContainText("105 m³ de 120 m³ (88%)");
+  await expect(g.getByTestId("tanque-data-table")).toContainText("100 m³ de 120 m³ (83%)");
   await irPara(f, `/usinas/${campo.ids.usina}`);
   await expect(f.getByTestId("tanque-data-table")).toHaveCount(0);
   await f.getByTestId("usina-ligantes").getByRole("link", { name: ligante }).click();

@@ -10,8 +10,10 @@ import { useRouter } from "next/navigation";
 import { usePodeEscrever } from "@/lib/hooks/usePodeEscrever";
 import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
 import { nivelPct, type TanqueLiganteRow } from "@/lib/tanque_ligante/schema";
-import { desativarTanqueLiganteAction } from "./actions";
+import { AcaoPanel, Campo, campoCls } from "@/app/(operacao)/ligantes/AcaoPanel";
+import { definirDensidadeTanqueAction, desativarTanqueLiganteAction } from "./actions";
 import { formatDecimalAte } from "@/lib/domain/format";
+import { formatNumeroPtBr } from "@/lib/form/parse-form-value";
 import { diaMes } from "@/lib/ligante_conta/status";
 
 export interface TanqueListagemProps {
@@ -65,6 +67,18 @@ export function TanqueListagem({ usinaId, rows }: TanqueListagemProps) {
       accessor: (r) => `${r.ligante_codigo} · ${r.ligante_nome}`,
     },
     {
+      key: "densidade",
+      header: "Densidade a 20 °C",
+      render: (r) => (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className={r.densidade20 === null ? "text-lichen" : "tnum text-forest-ink"}>
+            {r.densidade20 === null ? "Não informada" : `${formatDecimalAte(r.densidade20, 1)} kg/m³`}
+          </span>
+          {podeEscrever && r.ativo && <DensidadePanel usinaId={usinaId} tanque={r} />}
+        </div>
+      ),
+    },
+    {
       key: "medicao",
       header: "Última medição",
       width: "280px",
@@ -105,6 +119,32 @@ export function TanqueListagem({ usinaId, rows }: TanqueListagemProps) {
         testId="tanque-data-table"
       />
     </div>
+  );
+}
+
+function DensidadePanel({ usinaId, tanque }: { usinaId: string; tanque: TanqueLiganteRow }) {
+  const id = `tanque-densidade-${tanque.tanque_id}`;
+  return (
+    <AcaoPanel
+      title={`Densidade do tanque ${tanque.codigo}`}
+      subtitle="O sistema usa este valor quando a última carga chegou sem a densidade do certificado. Deixe vazio para apagar."
+      ctaLabel="Editar densidade"
+      enviarLabel="Gravar densidade"
+      executar={(v) => definirDensidadeTanqueAction(usinaId, tanque.tanque_id, v)}
+    >
+      {(erros) => (
+        <Campo id={id} label="Densidade a 20 °C (kg/m³)" erro={erros.densidade20}>
+          <input
+            id={id}
+            name="densidade20"
+            inputMode="decimal"
+            autoComplete="off"
+            defaultValue={tanque.densidade20 === null ? "" : formatNumeroPtBr(tanque.densidade20)}
+            className={campoCls(erros.densidade20)}
+          />
+        </Campo>
+      )}
+    </AcaoPanel>
   );
 }
 

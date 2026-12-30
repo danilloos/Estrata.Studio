@@ -1,15 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { TanqueLiganteRow } from "@/lib/tanque_ligante/schema";
 
-vi.mock("../actions", () => ({ desativarTanqueLiganteAction: vi.fn() }));
+vi.mock("../actions", () => ({ desativarTanqueLiganteAction: vi.fn(), definirDensidadeTanqueAction: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/lib/hooks/usePodeEscrever", () => ({ usePodeEscrever: () => true }));
 
+import { definirDensidadeTanqueAction } from "../actions";
 import { TanqueListagem } from "../TanqueListagem";
 
 const linha = (tanque_id: string, medicao: TanqueLiganteRow["medicao"]): TanqueLiganteRow => ({
-  tanque_id, codigo: tanque_id, ligante_nome: "CAP 50/70", ligante_codigo: "CAP-50-70", capacidade_m3: 50, ativo: true, medicao,
+  tanque_id, codigo: tanque_id, ligante_nome: "CAP 50/70", ligante_codigo: "CAP-50-70", capacidade_m3: 50, ativo: true, densidade20: null, medicao,
 });
 
 describe("TanqueListagem: última medição", () => {
@@ -18,5 +19,22 @@ describe("TanqueListagem: última medição", () => {
     expect(screen.getByTestId("tanque-medicao-t1")).toHaveTextContent("25,5 m³ de 50 m³ (51%), em 20/12");
     expect(screen.getByTestId("tanque-medicao-t2")).toHaveTextContent("Sem medição");
     expect(screen.getByTestId("tanque-medicao-t3")).toHaveTextContent("Não disponível");
+  });
+});
+
+describe("TanqueListagem: densidade a 20 °C", () => {
+  it("mostra a densidade ou diz que falta, e grava a nova", async () => {
+    vi.mocked(definirDensidadeTanqueAction).mockResolvedValue({ ok: true });
+    render(<TanqueListagem usinaId="u1" rows={[{ ...linha("t1", null), densidade20: 1010.5 }, { ...linha("t2", null), ativo: false }]} />);
+    expect(screen.getByText("1.010,5 kg/m³")).toBeInTheDocument();
+    expect(screen.getByText("Não informada")).toBeInTheDocument();
+    // Tanque inativo não entra em medição: não há o que editar.
+    expect(screen.getAllByRole("button", { name: "Editar densidade" })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Editar densidade" }));
+    const campo = screen.getByLabelText("Densidade a 20 °C (kg/m³)") as HTMLInputElement;
+    expect(campo.value).toBe("1010,5");
+    fireEvent.change(campo, { target: { value: "1012" } });
+    fireEvent.submit(campo.closest("form")!);
+    await waitFor(() => expect(definirDensidadeTanqueAction).toHaveBeenCalledWith("u1", "t1", { densidade20: "1012" }));
   });
 });

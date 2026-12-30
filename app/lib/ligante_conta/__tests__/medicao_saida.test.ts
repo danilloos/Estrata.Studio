@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ANULAR_MEDICAO_SCHEMA, ANULAR_SAIDA_SCHEMA, DECIDIR_MEDICAO_SCHEMA, MEDICAO_SCHEMA, SAIDA_DIRETA_SCHEMA, type MovimentoVista } from "../schema";
+import { ANULAR_MEDICAO_SCHEMA, ANULAR_SAIDA_SCHEMA, CALCULO_SCHEMA, DECIDIR_MEDICAO_SCHEMA, MEDICAO_SCHEMA, SAIDA_DIRETA_SCHEMA, type MovimentoVista } from "../schema";
 import { descricaoMovimento, diaHora, mudouDepoisDoAjuste, textoT, textoTComSinal } from "../status";
 
 const ID = "00000000-0000-4000-8000-000000000001";
@@ -7,6 +7,16 @@ const T1 = "00000000-0000-4000-8000-0000000000a1";
 const T2 = "00000000-0000-4000-8000-0000000000a2";
 const erros = (r: { success: boolean; error?: { issues: { path: PropertyKey[]; message: string }[] } }) =>
   Object.fromEntries((r.error?.issues ?? []).map((i) => [i.path.join("."), i.message]));
+
+describe("CALCULO_SCHEMA: prévia da medição", () => {
+  it("leva só volume e temperatura; tanque vazio não pede temperatura", () => {
+    const tanques = [{ tanqueId: T1, volume: "40", temperatura: "160" }, { tanqueId: T2, volume: "0", temperatura: "" }];
+    expect(CALCULO_SCHEMA.parse({ contaId: ID, medidoEm: "2026-12-10T07:30", tanques })).toEqual({
+      contaId: ID, medidoEm: "2026-12-10T07:30:00-03:00", tanques: [{ tanqueId: T1, volume: 40, temperatura: 160 }, { tanqueId: T2, volume: 0, temperatura: null }],
+    });
+    expect(CALCULO_SCHEMA.safeParse({ contaId: ID, medidoEm: "2026-12-10T07:30", tanques: [{ ...tanques[0], temperatura: "" }] }).success).toBe(false);
+  });
+});
 
 describe("MEDICAO_SCHEMA", () => {
   const base = {
@@ -42,7 +52,12 @@ describe("MEDICAO_SCHEMA", () => {
     expect(com({ volume: "0" })).toEqual({ "tanques.0.toneladas": "O volume é zero: as toneladas também devem ser zero." });
     expect(com({ volume: "-1" })).toHaveProperty(["tanques.0.volume"]);
     expect(com({ volume: "100000" })).toHaveProperty(["tanques.0.volume"]);
-    expect(com({ toneladas: "" })).toHaveProperty(["tanques.0.toneladas"]);
+  });
+
+  it("sem toneladas digitadas, quem calcula é o banco", () => {
+    const { toneladas: _fora, ...tanque } = base.tanques[0];
+    expect(MEDICAO_SCHEMA.parse({ ...base, tanques: [tanque] }).tanques[0].toneladas).toBeNull();
+    expect(MEDICAO_SCHEMA.parse({ ...base, tanques: [{ ...tanque, toneladas: "" }] }).tanques[0].toneladas).toBeNull();
   });
 
   it("usina sem tanque cadastrado: vale só o total, que pode ser zero", () => {
@@ -128,6 +143,7 @@ describe("descricaoMovimento", () => {
     [{ tipo: "medicao", decisao: "ajustar", detalhe: "evaporação" }, "Ajuste por medição", "evaporação"],
     [{ tipo: "medicao", decisao: "manter", detalhe: "erro de régua" }, "Medição mantida sem ajuste", "erro de régua"],
     [{ tipo: "medicao", decisao: "manter", medidoT: 108, teoricoT: 110.1, detalhe: "erro de régua" }, "Medição mantida sem ajuste", "Medido 108\u00a0t, teórico 110,1\u00a0t. erro de régua"],
+    [{ tipo: "medicao", teoricoT: 110.1 }, "Medição do tanque", "Sem toneladas: faltou a densidade a 20 °C ou a medida ficou fora da tabela."],
     [{ tipo: "medicao", medidoT: 108, teoricoT: 110.1 }, "Medição do tanque", "Medido 108\u00a0t, teórico 110,1\u00a0t"],
   ] as [Partial<MovimentoVista>, string, string | null][])("%o", (extra, titulo, detalhe) => {
     expect(descricaoMovimento(m(extra))).toEqual({ titulo, detalhe });

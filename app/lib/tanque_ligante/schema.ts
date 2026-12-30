@@ -1,4 +1,5 @@
 import { z, msgTipo } from "@/lib/zod";
+import { densidade20 } from "@/lib/ligante_conta/schema";
 
 /**
  * Schema Zod do Tanque de Ligante (T-104).
@@ -16,10 +17,8 @@ export const TANQUE_LIGANTE_FORM_SCHEMA = z.object({
   capacidade_m3: z
     .number({ error: msgTipo("Capacidade deve ser numérica") })
     .positive("Capacidade deve ser maior que 0"),
-  densidade_estoque_kgm3: z
-    .number({ error: msgTipo("Densidade deve ser numérica") })
-    .positive("Densidade deve ser maior que 0")
-    .optional(),
+  /** A 20 °C: reserva para a carga que chegou sem a densidade do certificado (0253). */
+  densidade_estoque_kgm3: densidade20,
   observacao: z
     .string()
     .trim()
@@ -27,6 +26,8 @@ export const TANQUE_LIGANTE_FORM_SCHEMA = z.object({
     .optional()
     .or(z.literal("").transform(() => undefined)),
 });
+
+export const DENSIDADE_TANQUE_SCHEMA = z.object({ densidade20 });
 
 export type TanqueLiganteFormValues = z.infer<typeof TANQUE_LIGANTE_FORM_SCHEMA>;
 
@@ -51,7 +52,7 @@ export function buildTanqueLiganteInsert(
     ligante_id: values.ligante_id,
     codigo: values.codigo,
     capacidade_m3: values.capacidade_m3,
-    densidade_estoque_kgm3: values.densidade_estoque_kgm3 ?? null,
+    densidade_estoque_kgm3: values.densidade_estoque_kgm3,
     observacao: values.observacao ?? null,
   };
 }
@@ -64,6 +65,8 @@ export interface TanqueLiganteRow {
   ligante_codigo: string;
   capacidade_m3: number;
   ativo: boolean;
+  /** Densidade a 20 °C do cadastro, em kg/m³. */
+  densidade20: number | null;
   /** Nulo = este tanque não está na última medição. */
   medicao: { volumeM3: number; em: string } | "indisponivel" | null;
 }

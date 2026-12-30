@@ -1,9 +1,10 @@
 /**
- * Conta de ligante: pedido e chegada (migration 0249), saldo, extrato, medição e saída direta (0250), decisão da diferença (0251). Esquemas dos formulários e tipos que a tela recebe.
+ * Conta de ligante: pedido e chegada (migration 0249), saldo, extrato, medição e saída direta (0250), decisão da diferença (0251), correção pela temperatura (0253). Esquemas dos formulários e tipos que a tela recebe.
  * Toneladas e hora vêm como texto da tela (vírgula decimal, horário de Brasília) e saem como número e instante.
  */
 import { z } from "@/lib/zod";
 import { isIsoDate } from "@/lib/domain/format";
+import { densidadeKgm3 } from "@/lib/domain/ligante/densidade";
 import { erroInstante, instanteDeBrasilia } from "@/lib/domain/testemunho/extracao";
 import { parseNumeroPtBr } from "@/lib/form/parse-form-value";
 import type { SituacaoEntrega, SituacaoPedido } from "@/lib/domain/ligante/pedido";
@@ -71,7 +72,22 @@ const tanque = z
   .transform((s) => s || null)
   .pipe(z.string().guid("Tanque não identificado.").nullable());
 
-const dadosDaChegada = { peso: toneladas(MSG_PESO), notaNumero, tanqueId: tanque, chegouEm: hora("Informe a data e a hora da chegada.") };
+/** Densidade a 20 °C digitada, em kg/m³ ou g/cm³ → kg/m³. Vazio: não informada. */
+export const densidade20 = z
+  .string()
+  .default("")
+  .transform((s, ctx) => {
+    const n = parseNumeroPtBr(s);
+    if (n === null) return null;
+    const kgm3 = densidadeKgm3(n);
+    if (kgm3 === null) {
+      ctx.addIssue({ code: "custom", message: "Informe a densidade a 20 °C em kg/m³, entre 900 e 1.100." });
+      return z.NEVER;
+    }
+    return kgm3;
+  });
+
+const dadosDaChegada = { peso: toneladas(MSG_PESO), notaNumero, tanqueId: tanque, chegouEm: hora("Informe a data e a hora da chegada."), densidade20 };
 
 export const PEDIDO_SCHEMA = z.object({
   usinaId: id("Escolha a usina."),
@@ -137,15 +153,38 @@ const temperatura = z
     return n;
   });
 
+const VOLUME_E_TEMPERATURA = {
+  tanqueId: id("Tanque não identificado."),
+  volume: quantidadeNoTanque("Informe o volume em m³. Tanque vazio: zero."),
+  temperatura,
+};
+const pedeTemperatura = (t: { volume: number; temperatura: number | null }, ctx: z.RefinementCtx) => {
+  if (t.volume > 0 && t.temperatura === null) ctx.addIssue({ code: "custom", path: ["temperatura"], message: "Informe a temperatura do tanque." });
+};
+const MSG_HORA_MEDICAO = "Informe a data e a hora da medição.";
+
+/** Prévia da medição: só os tanques já preenchidos. */
+export const CALCULO_SCHEMA = z.object({
+  contaId: id("Conta não identificada."),
+  medidoEm: hora(MSG_HORA_MEDICAO),
+  tanques: z.array(z.object(VOLUME_E_TEMPERATURA).superRefine(pedeTemperatura)),
+});
+export type CalculoValores = z.infer<typeof CALCULO_SCHEMA>;
+
 const TANQUE_MEDIDO = z
   .object({
-    tanqueId: id("Tanque não identificado."),
-    volume: quantidadeNoTanque("Informe o volume em m³. Tanque vazio: zero."),
-    temperatura,
-    toneladas: quantidadeNoTanque("Informe as toneladas do tanque. Tanque vazio: zero."),
+    ...VOLUME_E_TEMPERATURA,
+    /** Digitadas só no asfalto diluído, que não tem tabela. Nulo: o banco calcula. */
+    toneladas: z
+      .string()
+      .trim()
+      .default("")
+      .transform((s) => s || null)
+      .pipe(quantidadeNoTanque("Informe as toneladas do tanque. Tanque vazio: zero.").nullable()),
   })
   .superRefine((t, ctx) => {
-    if (t.volume > 0 && t.temperatura === null) ctx.addIssue({ code: "custom", path: ["temperatura"], message: "Informe a temperatura do tanque." });
+    pedeTemperatura(t, ctx);
+    if (t.toneladas === null) return;
     if (t.volume > 0 && t.toneladas === 0) ctx.addIssue({ code: "custom", path: ["toneladas"], message: "Há volume neste tanque: informe as toneladas." });
     if (t.volume === 0 && t.toneladas > 0) ctx.addIssue({ code: "custom", path: ["toneladas"], message: "O volume é zero: as toneladas também devem ser zero." });
   });
@@ -156,7 +195,7 @@ const MSG_TOTAL = "Informe o total medido, em toneladas.";
 export const MEDICAO_SCHEMA = z
   .object({
     contaId: id("Conta não identificada."),
-    medidoEm: hora("Informe a data e a hora da medição."),
+    medidoEm: hora(MSG_HORA_MEDICAO),
     tanques: z.array(TANQUE_MEDIDO),
     total: z
       .string()
@@ -198,6 +237,8 @@ export interface RecebimentoVista {
   tanqueId: string | null;
   chegouEm: string;
   motivoCorrecao: string | null;
+  /** Do certificado da carga, em kg/m³. */
+  densidade20: number | null;
 }
 
 export interface EntregaVista {
@@ -250,10 +291,23 @@ export type DecisaoMedicao = "ajustar" | "manter";
 export interface SaldoVista {
   abertaEm: string;
   saldoT: number;
-  /** Teórico e diferença são nulos na medição que abriu a conta. */
-  ultima: { id: string; em: string; t: number; teoricoT: number | null; diferencaT: number | null; decisao: DecisaoMedicao | null; decididoEm: string | null } | null;
+  /** Teórico e diferença são nulos na medição que abriu a conta. `t` nulo: faltou a densidade ou a medida ficou fora da tabela. */
+  ultima: { id: string; em: string; t: number | null; teoricoT: number | null; diferencaT: number | null; decisao: DecisaoMedicao | null; decididoEm: string | null } | null;
   /** Massa produzida com receita sem ligante: não descontou do saldo. */
   massaSemDescontoT: number;
+}
+
+/** Conta das toneladas de um tanque, feita pelo banco. Tanque vazio: zero, sem fator. */
+export interface TanqueCalculado {
+  tanqueId: string;
+  /** Nulo quando `motivoSemT` diz o que faltou. */
+  t: number | null;
+  fator: number | null;
+  volume20M3: number | null;
+  densidade20: number | null;
+  origem: "certificado" | "tanque" | null;
+  tabela: "anp" | "mississippi" | null;
+  motivoSemT: "sem_densidade" | "fora_da_tabela" | null;
 }
 
 export type TipoMovimento = "abertura" | "chegada" | "consumo" | "saida_direta" | "medicao";
@@ -304,6 +358,8 @@ export interface ContaVista {
   usinaNome: string;
   liganteId: string;
   liganteNome: string;
+  /** Asfalto diluído: sem tabela de correção, as toneladas do tanque são digitadas. */
+  digitaToneladas: boolean;
   minimoT: number | null;
   aCaminhoT: number;
   tanques: { id: string; codigo: string }[];

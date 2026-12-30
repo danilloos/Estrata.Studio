@@ -131,6 +131,7 @@ function diferenca(conta: ContaVista): { valor: string; apoio: string } {
   const u = conta.saldo?.ultima;
   if (!u) return { valor: "Sem medição", apoio: "O gestor abre a conta com a primeira medição" };
   const em = diaMes(u.em);
+  if (u.t === null) return { valor: "Sem toneladas", apoio: `Medida em ${em}, sem densidade ou fora da tabela` };
   if (u.diferencaT === null) return { valor: "Sem diferença", apoio: `Conta aberta em ${em}` };
   const pct = diferencaPct(u.diferencaT, u.teoricoT);
   const quando = u.decisao && u.decididoEm ? `${u.decisao === "ajustar" ? "ajustada" : "mantida"} em ${diaMes(u.decididoEm)}` : `medida em ${em}`;
@@ -158,7 +159,7 @@ function Numeros({ conta }: { conta: ContaVista }) {
 /** Última medição que ainda espera a decisão do gestor; sem diferença não há o que decidir. */
 function aDecidir(conta: ContaVista): MedicaoComDiferenca | null {
   const u = conta.saldo?.ultima;
-  return u && !u.decisao && u.teoricoT !== null && u.diferencaT ? { ...u, teoricoT: u.teoricoT, diferencaT: u.diferencaT } : null;
+  return u && !u.decisao && u.t !== null && u.teoricoT !== null && u.diferencaT ? { ...u, t: u.t, teoricoT: u.teoricoT, diferencaT: u.diferencaT } : null;
 }
 
 /** Uma conta: três números, as ações que a sessão pode e as abas Extrato e Pedidos. */

@@ -6,6 +6,7 @@ import { logger } from "@/lib/logger";
 import { createServerClient } from "@/lib/supabase-server";
 import {
   EXTRATO_POR_PAGINA,
+  type CalculoValores,
   type ChegadaValores,
   type ConsumoObraVista,
   type ContaVista,
@@ -21,10 +22,11 @@ import {
   type RecebimentoVista,
   type SaidaDiretaValores,
   type SaldoVista,
+  type TanqueCalculado,
 } from "./schema";
 
 /**
- * Conta de ligante: pedido e chegada (migration 0249), saldo, extrato, medição e saída direta (0250), decisão da diferença (0251). Pedido e chegada
+ * Conta de ligante: pedido e chegada (migration 0249), saldo, extrato, medição e saída direta (0250), decisão da diferença (0251), correção pela temperatura (0253). Pedido e chegada
  * se leem por SELECT (a RLS recorta pelo alcance da sessão); saldo e extrato, pelas funções do banco, que recortam igual;
  * gravar é só pelas funções do banco, que conferem papel, travam a conta e escrevem a frase da recusa.
  */
@@ -44,7 +46,7 @@ const MSG_GRAVAR: MensagensErroBanco = {
 const MSG_NAO_ACHADO = "Registro não encontrado. Atualize a página.";
 
 /**
- * Frases que as funções da 0249, da 0250 e da 0251 escrevem (já em português, para a tela). Só estas passam como estão, e só com um
+ * Frases que as funções da 0249, da 0250, da 0251 e da 0253 escrevem (já em português, para a tela). Só estas passam como estão, e só com um
  * SQLSTATE do contrato; texto de outro erro nunca chega à tela. Paridade com a migration em `__tests__/queries.test.ts`.
  */
 export const FRASES_DO_BANCO: readonly string[] = [
@@ -111,9 +113,13 @@ export const FRASES_DO_BANCO: readonly string[] = [
   "Esta medição abriu a conta: não há diferença a decidir.",
   "A diferença mudou desde que a tela abriu. Atualize a página e confira.",
   "Só o gestor ou o administrador anula a medição.",
+  "A densidade a 20 °C deve ficar entre 900 e 1.100 kg/m³.",
+  "Cadastre o tanque deste ligante na usina: o sistema calcula as toneladas pelo volume e pela temperatura.",
+  "A medição que abre a conta precisa das toneladas. Confira a densidade a 20 °C e a temperatura do tanque.",
+  "Esta medição ficou sem toneladas: não há diferença a decidir.",
 ];
 
-/** SQLSTATE que as funções da 0249, da 0250 e da 0251 usam para escrever a própria frase. */
+/** SQLSTATE que as funções da 0249, da 0250, da 0251 e da 0253 usam para escrever a própria frase. */
 const CODIGOS_DO_CONTRATO = new Set(["23514", "23503", "23505", "42501", "P0002"]);
 
 type Recusa = { ok: false; error: string };
@@ -147,7 +153,7 @@ export const cancelarEntrega = (v: { entregaId: string; motivo: string }) => cha
 export const definirMinimo = (v: { contaId: string; toneladas: number | null }) => chamar("ligante_conta_minimo", { p_conta: v.contaId, p_t: v.toneladas });
 
 export function confirmarChegada(v: ChegadaValores): Promise<Resultado> {
-  const dados = { p_peso: v.peso, p_nota_numero: v.notaNumero, p_nota_id: null, p_tanque: v.tanqueId, p_chegou_em: v.chegouEm };
+  const dados = { p_peso: v.peso, p_nota_numero: v.notaNumero, p_nota_id: null, p_tanque: v.tanqueId, p_chegou_em: v.chegouEm, p_densidade: v.densidade20 };
   return v.alvo === "entrega"
     ? chamar("ligante_receber", { p_entrega: v.id, ...dados })
     : chamar("ligante_receber_do_pedido", { p_pedido: v.id, ...dados });
@@ -155,7 +161,7 @@ export function confirmarChegada(v: ChegadaValores): Promise<Resultado> {
 
 export function corrigirChegada(v: CorrecaoValores): Promise<Resultado> {
   return chamar("ligante_recebimento_corrigir", {
-    p_entrega: v.entregaId, p_peso: v.peso, p_nota_numero: v.notaNumero, p_nota_id: null, p_tanque: v.tanqueId, p_chegou_em: v.chegouEm, p_anular: false, p_motivo: v.motivo,
+    p_entrega: v.entregaId, p_peso: v.peso, p_nota_numero: v.notaNumero, p_nota_id: null, p_tanque: v.tanqueId, p_chegou_em: v.chegouEm, p_anular: false, p_motivo: v.motivo, p_densidade: v.densidade20,
   });
 }
 
@@ -172,6 +178,44 @@ export function medirTanque(v: MedicaoValores): Promise<Resultado> {
     p_total: v.total,
     p_obs: v.observacao,
   });
+}
+
+interface ItemCalculado {
+  tanque_id: string;
+  t: number | null;
+  fator?: number | null;
+  volume_20_m3?: number | null;
+  densidade_20?: number | null;
+  densidade_origem?: TanqueCalculado["origem"];
+  tabela?: TanqueCalculado["tabela"];
+  motivo_sem_t?: TanqueCalculado["motivoSemT"];
+}
+
+/** Prévia da medição: a mesma conta que o banco faz ao gravar, sem gravar. */
+export async function calcularMedicao(v: CalculoValores): Promise<{ ok: true; tanques: TanqueCalculado[] } | Recusa> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("ligante_medicao_calcular", {
+    p_conta: v.contaId,
+    p_medido_em: v.medidoEm,
+    p_tanques: v.tanques.map((t) => ({ tanque_id: t.tanqueId, volume_m3: t.volume, temperatura_c: t.temperatura })),
+  });
+  if (error) {
+    logger.warn({ err: error }, "[ligante_conta.calcularMedicao]");
+    return recusa(error);
+  }
+  return {
+    ok: true,
+    tanques: ((data ?? []) as ItemCalculado[]).map((i) => ({
+      tanqueId: i.tanque_id,
+      t: i.t,
+      fator: i.fator ?? null,
+      volume20M3: i.volume_20_m3 ?? null,
+      densidade20: i.densidade_20 ?? null,
+      origem: i.densidade_origem ?? null,
+      tabela: i.tabela ?? null,
+      motivoSemT: i.motivo_sem_t ?? null,
+    })),
+  };
 }
 
 export const registrarSaidaDireta = (v: SaidaDiretaValores) =>
@@ -212,7 +256,7 @@ interface LinhaConta {
   ligante_id: string;
   minimo_t: string | number | null;
   usina: { nome: string } | null;
-  ligante: { nome: string; codigo: string | null } | null;
+  ligante: { nome: string; codigo: string | null; categoria: string } | null;
 }
 interface LinhaRecebimento {
   numero: number;
@@ -222,6 +266,7 @@ interface LinhaRecebimento {
   tanque_id: string | null;
   chegou_em: string;
   motivo_correcao: string | null;
+  densidade_20_kgm3: string | number | null;
 }
 interface LinhaEntrega {
   id: string;
@@ -285,7 +330,7 @@ function saldoVisto(s: LinhaSaldo | undefined): SaldoVista | null {
         ? {
             id: s.ultima_medicao_id,
             em: s.ultima_medicao_em,
-            t: Number(s.ultima_medicao_t),
+            t: num(s.ultima_medicao_t),
             teoricoT: num(s.teorico_na_medicao_t),
             diferencaT: num(s.diferenca_t),
             decisao: s.decisao,
@@ -307,6 +352,7 @@ function entregaVista(e: LinhaEntrega): EntregaVista {
     tanqueId: ultima.tanque_id,
     chegouEm: ultima.chegou_em,
     motivoCorrecao: ultima.motivo_correcao,
+    densidade20: num(ultima.densidade_20_kgm3),
   };
   const entrada: EntregaEntrada = { previstaT: Number(e.prevista_t), cancelada: e.cancelada_em !== null, recebimento: recebimento && { pesoT: recebimento.pesoT, anulado: recebimento.anulado } };
   return {
@@ -395,7 +441,7 @@ export async function lerContas(contaId?: string): Promise<LeituraContas> {
   };
 
   const contas = await lerPaginado<LinhaConta>(() => {
-    const q = supabase.from("ligante_conta").select("id, usina_id, ligante_id, minimo_t, usina:usina(nome), ligante:ligante(nome, codigo)");
+    const q = supabase.from("ligante_conta").select("id, usina_id, ligante_id, minimo_t, usina:usina(nome), ligante:ligante(nome, codigo, categoria)");
     return (contaId ? q.eq("id", contaId) : q) as unknown as ConsultaPaginavel;
   }, ["id"]);
   if (!contas.ok) return falha(contas.error);
@@ -408,7 +454,7 @@ export async function lerContas(contaId?: string): Promise<LeituraContas> {
     const q = supabase
       .from("ligante_pedido")
       .select(
-        "id, numero, conta_id, obra_id, quantidade_t, previsto_para, observacao, criado_em, encerrado_em, encerrado_motivo, obra:obra(nome), fornecedor:fornecedor(nome), entregas:ligante_entrega(id, prevista_t, criado_em, cancelada_em, cancelada_motivo, recebimentos:ligante_recebimento(numero, peso_t, anulado, nota_numero, tanque_id, chegou_em, motivo_correcao))"
+        "id, numero, conta_id, obra_id, quantidade_t, previsto_para, observacao, criado_em, encerrado_em, encerrado_motivo, obra:obra(nome), fornecedor:fornecedor(nome), entregas:ligante_entrega(id, prevista_t, criado_em, cancelada_em, cancelada_motivo, recebimentos:ligante_recebimento(numero, peso_t, anulado, nota_numero, tanque_id, chegou_em, motivo_correcao, densidade_20_kgm3))"
       );
     return (contaId ? q.eq("conta_id", contaId) : q) as unknown as ConsultaPaginavel;
   }, ["numero"]);
@@ -429,6 +475,7 @@ export async function lerContas(contaId?: string): Promise<LeituraContas> {
         usinaNome: c.usina?.nome ?? "Usina excluída",
         liganteId: c.ligante_id,
         liganteNome: c.ligante?.nome ?? "",
+        digitaToneladas: c.ligante?.categoria === "asfalto_diluido",
         minimoT: c.minimo_t === null ? null : Number(c.minimo_t),
         aCaminhoT: somaACaminho(meusPedidos.flatMap((p) => p.entregas.map(paraEntrada))),
         tanques: tanques.rows.filter((t) => t.usina_id === c.usina_id && t.ligante_id === c.ligante_id).map((t) => ({ id: t.id, codigo: t.codigo })),

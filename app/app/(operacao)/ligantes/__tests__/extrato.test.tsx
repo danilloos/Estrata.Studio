@@ -13,13 +13,14 @@ vi.mock("../actions", () => ({
   cancelarEntregaAction: vi.fn(),
   definirMinimoAction: vi.fn(),
   registrarMedicaoAction: vi.fn(),
+  calcularMedicaoAction: vi.fn(),
   registrarSaidaDiretaAction: vi.fn(),
   anularSaidaDiretaAction: vi.fn(),
   decidirMedicaoAction: vi.fn(),
   anularMedicaoAction: vi.fn(),
 }));
 
-import { anularMedicaoAction, decidirMedicaoAction, registrarMedicaoAction, registrarSaidaDiretaAction } from "../actions";
+import { anularMedicaoAction, calcularMedicaoAction, decidirMedicaoAction, registrarMedicaoAction, registrarSaidaDiretaAction } from "../actions";
 import type { ContaVista, MovimentoVista, PodeLigante, SaldoVista } from "@/lib/ligante_conta/schema";
 import { opcoesDeChegada } from "@/lib/ligante_conta/status";
 import { ContaDetalhe, type ContaDetalheProps } from "../ContaDetalhe";
@@ -31,7 +32,7 @@ const saldo = (extra: Partial<SaldoVista> = {}): SaldoVista => ({
   ultima: { id: "m2", em: "2026-12-10T10:00:00Z", t: 108, teoricoT: 110.1, diferencaT: -2.1, decisao: null, decididoEm: null }, ...extra,
 });
 const conta = (extra: Partial<ContaVista> = {}): ContaVista => ({
-  id: "c1", usinaId: "u1", usinaNome: "Usina Exemplo", liganteId: "l1", liganteNome: "CAP 50/70", minimoT: 40, aCaminhoT: 30,
+  id: "c1", usinaId: "u1", usinaNome: "Usina Exemplo", liganteId: "l1", liganteNome: "CAP 50/70", digitaToneladas: false, minimoT: 40, aCaminhoT: 30,
   tanques: [{ id: "t1", codigo: "T1" }, { id: "t2", codigo: "T2" }], saldo: saldo(),
   pedidos: [{
     id: "p12", numero: 12, obraId: "o1", obraNome: "Obra Norte", fornecedorNome: "Fornecedor Exemplo", quantidadeT: 120, previstoPara: null, observacao: null,
@@ -68,7 +69,7 @@ const ver = (pode: PodeLigante, props: Partial<ContaDetalheProps> = {}) => {
 const botao = (nome: string | RegExp) => screen.queryByRole("button", { name: nome });
 const linha = (texto: string) => screen.getByText(texto).closest("tr")!;
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => vi.resetAllMocks());
 
 describe("painel com saldo", () => {
   const painel = (c: ContaVista) => render(<PainelLigantes contas={[c]} opcoesPedido={null} opcoesChegada={[]} podeReceber={false} />);
@@ -104,6 +105,16 @@ describe("conta aberta: números e botões", () => {
   it("só a medição que abriu: ainda não há diferença", () => {
     ver(LEITOR, { conta: conta({ saldo: saldo({ ultima: { id: "m1", em: "2026-12-01T10:00:00Z", t: 120, teoricoT: null, diferencaT: null, decisao: null, decididoEm: null } }) }) });
     expect(screen.getByTestId("numeros-da-conta")).toHaveTextContent("Diferença na última mediçãoSem diferençaConta aberta em 01/12");
+  });
+
+  it("medição sem toneladas: não vira zero, não pede decisão e aparece no painel", () => {
+    const semT = conta({ saldo: saldo({ ultima: { id: "m2", em: "2026-12-10T10:00:00Z", t: null, teoricoT: 110.1, diferencaT: null, decisao: null, decididoEm: null } }) });
+    const { unmount } = ver(GESTOR, { conta: semT });
+    expect(screen.getByTestId("numeros-da-conta")).toHaveTextContent("Diferença na última mediçãoSem toneladasMedida em 10/12, sem densidade ou fora da tabela");
+    expect(botao("Decidir a diferença")).toBeNull();
+    unmount();
+    render(<PainelLigantes contas={[semT]} opcoesPedido={null} opcoesChegada={[]} podeReceber={false} />);
+    expect(screen.getByText("10/12, sem toneladas")).toBeInTheDocument();
   });
 
   it("o fiscal mede, registra saída direta e confirma chegada; não anula saída", () => {
@@ -258,31 +269,90 @@ describe("decidir a diferença da medição", () => {
 describe("registrar medição", () => {
   const enviar = () => fireEvent.submit(screen.getByRole("dialog").querySelector("form")!);
 
-  it("um grupo por tanque, total ao vivo, envio agrupado e erro no campo do tanque", async () => {
+  const CALC = { fator: 0.9151, volume20M3: 36.604, densidade20: 1010, origem: "certificado", tabela: "anp", motivoSemT: null } as const;
+  const SEM = { t: null, fator: null, volume20M3: null, densidade20: null, origem: null, tabela: "anp", motivoSemT: "sem_densidade" } as const;
+  const grupo = (t: string) => within(screen.getByRole("group", { name: `Tanque ${t}` }));
+  const digitar = (t: string, volume: string, temperatura: string) => {
+    fireEvent.change(grupo(t).getByLabelText("Volume (m³)"), { target: { value: volume } });
+    fireEvent.change(grupo(t).getByLabelText("Temperatura (°C)"), { target: { value: temperatura } });
+  };
+
+  it("o sistema calcula as toneladas e mostra a conta; o campo não existe; o erro cai no campo do tanque", async () => {
+    vi.mocked(calcularMedicaoAction).mockResolvedValue({ ok: true, tanques: [{ tanqueId: "t1", t: 36.97, ...CALC }, { tanqueId: "t2", t: 20, ...CALC, origem: "tanque" }] });
     vi.mocked(registrarMedicaoAction).mockResolvedValueOnce({ ok: false, error: "Verifique os campos.", fieldErrors: { "tanques.1.temperatura": "Informe a temperatura do tanque." } });
     ver(FISCAL);
     fireEvent.click(botao("Registrar medição")!);
-    const t1 = within(screen.getByRole("group", { name: "Tanque T1" }));
-    const t2 = within(screen.getByRole("group", { name: "Tanque T2" }));
-    fireEvent.change(t1.getByLabelText("Volume (m³)"), { target: { value: "62" } });
-    fireEvent.change(t1.getByLabelText("Temperatura (°C)"), { target: { value: "155" } });
-    fireEvent.change(t1.getByLabelText("Toneladas"), { target: { value: "58,3" } });
-    fireEvent.change(t2.getByLabelText("Volume (m³)"), { target: { value: "38,5" } });
-    fireEvent.change(t2.getByLabelText("Toneladas"), { target: { value: "36,3" } });
-    expect(screen.getByRole("dialog")).toHaveTextContent("Total medido94,6 t");
-    expect(within(screen.getByRole("dialog")).queryByText(/96,2/)).toBeNull();
+    expect(screen.queryByLabelText("Toneladas")).toBeNull();
+    const d = screen.getByRole("dialog");
+    expect(d).toHaveTextContent("Total medidoA calcular");
+    digitar("T1", "40", "160");
+    digitar("T2", "22", "150");
+    await waitFor(() => expect(d).toHaveTextContent("Total medido56,97 t"));
+    expect(grupo("T1").getByText("36,97 t")).toBeInTheDocument();
+    expect(grupo("T1").getByText(/40 m³ × 0,9151 = 36,604 m³ a 20 °C/)).toHaveTextContent("Densidade de 1.010 kg/m³, do certificado da última carga. Tabela da ANP, Resolução 894/2022.");
+    expect(grupo("T2").getByText(/Densidade de/)).toHaveTextContent("do cadastro do tanque");
+    expect(calcularMedicaoAction).toHaveBeenLastCalledWith({
+      contaId: "c1", medidoEm: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
+      tanques: [{ tanqueId: "t1", volume: "40", temperatura: "160" }, { tanqueId: "t2", volume: "22", temperatura: "150" }],
+    });
+    expect(within(d).queryByText(/96,2/)).toBeNull();
     enviar();
-    await waitFor(() => expect(t2.getByText("Informe a temperatura do tanque.")).toBeInTheDocument());
+    await waitFor(() => expect(grupo("T2").getByText("Informe a temperatura do tanque.")).toBeInTheDocument());
     expect(registrarMedicaoAction).toHaveBeenCalledWith({
       contaId: "c1", medidoEm: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/), total: "", observacao: "",
-      tanques: [{ tanqueId: "t1", volume: "62", temperatura: "155", toneladas: "58,3" }, { tanqueId: "t2", volume: "38,5", temperatura: "", toneladas: "36,3" }],
+      tanques: [{ tanqueId: "t1", volume: "40", temperatura: "160", toneladas: "" }, { tanqueId: "t2", volume: "22", temperatura: "150", toneladas: "" }],
     });
+  });
+
+  it("sem densidade: diz o que falta e não inventa total; a emulsão avisa que a tabela é de fora", async () => {
+    vi.mocked(calcularMedicaoAction).mockResolvedValue({ ok: true, tanques: [{ tanqueId: "t1", ...SEM }, { tanqueId: "t2", t: 20, ...CALC, tabela: "mississippi" }] });
+    ver(FISCAL);
+    fireEvent.click(botao("Registrar medição")!);
+    digitar("T1", "40", "160");
+    digitar("T2", "22", "60");
+    await waitFor(() => expect(grupo("T1").getByText("Falta a densidade a 20 °C. Registre-a na chegada da carga ou no cadastro do tanque.")).toBeInTheDocument());
+    expect(grupo("T1").getByText("Sem toneladas")).toBeInTheDocument();
+    expect(grupo("T2").getByText(/Mississippi/)).toHaveTextContent("Não é norma brasileira.");
+    expect(screen.getByRole("dialog")).toHaveTextContent("Total medidoSem toneladas");
+  });
+
+  it("resposta de uma conta antiga não aparece depois que o volume mudou", async () => {
+    let soltar: (v: Awaited<ReturnType<typeof calcularMedicaoAction>>) => void = () => {};
+    vi.mocked(calcularMedicaoAction).mockImplementationOnce(() => new Promise((r) => { soltar = r; }));
+    vi.mocked(calcularMedicaoAction).mockResolvedValue({ ok: true, tanques: [{ tanqueId: "t1", t: 18.5, ...CALC }] });
+    ver(FISCAL, { conta: conta({ tanques: [{ id: "t1", codigo: "T1" }] }) });
+    fireEvent.click(botao("Registrar medição")!);
+    digitar("T1", "40", "160");
+    await waitFor(() => expect(calcularMedicaoAction).toHaveBeenCalledTimes(1));
+    digitar("T1", "20", "160");
+    soltar({ ok: true, tanques: [{ tanqueId: "t1", t: 36.97, ...CALC }] });
+    await waitFor(() => expect(grupo("T1").getByText("18,5 t")).toBeInTheDocument());
+    expect(screen.queryByText("36,97 t")).toBeNull();
+  });
+
+  it("cálculo recusado ou sem rede: mostra a frase e não trava a gravação", async () => {
+    vi.mocked(calcularMedicaoAction).mockRejectedValue(new TypeError("Failed to fetch"));
+    ver(FISCAL, { conta: conta({ tanques: [{ id: "t1", codigo: "T1" }] }) });
+    fireEvent.click(botao("Registrar medição")!);
+    digitar("T1", "40", "160");
+    await waitFor(() => expect(screen.getByText("Não foi possível calcular agora. O sistema calcula de novo ao gravar.")).toBeInTheDocument());
+    expect(botao("Gravar medição")).toBeEnabled();
+  });
+
+  it("asfalto diluído não tem tabela: as toneladas são digitadas e somadas", () => {
+    ver(FISCAL, { conta: conta({ digitaToneladas: true }) });
+    fireEvent.click(botao("Registrar medição")!);
+    fireEvent.change(grupo("T1").getByLabelText("Toneladas"), { target: { value: "58,3" } });
+    fireEvent.change(grupo("T2").getByLabelText("Toneladas"), { target: { value: "36,3" } });
+    expect(screen.getByRole("dialog")).toHaveTextContent("Total medido94,6 t");
+    expect(calcularMedicaoAction).not.toHaveBeenCalled();
   });
 
   it("usina sem tanque cadastrado mede só o total", async () => {
     vi.mocked(registrarMedicaoAction).mockResolvedValueOnce({ ok: true });
     ver(FISCAL, { conta: conta({ tanques: [] }) });
     fireEvent.click(botao("Registrar medição")!);
+    expect(screen.getByText("Sem tanque cadastrado, só vale zero. Cadastre o tanque na página da usina para o sistema calcular as toneladas.")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Total medido (t)"), { target: { value: "94,6" } });
     enviar();
     await waitFor(() => expect(registrarMedicaoAction).toHaveBeenCalledWith(expect.objectContaining({ total: "94,6", tanques: [] })));

@@ -34096,10 +34096,13 @@ insert into public.usina_obra (tenant_id, usina_id, obra_id) values
   ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000025000a', '00000000-0000-0000-0000-00000000a100'),
   ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000025000a', '00000000-0000-0000-0000-00000000a200'),
   ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000025000c', '00000000-0000-0000-0000-00000000a100');
-insert into public.tanque_ligante (id, tenant_id, obra_id, usina_id, ligante_id, codigo, capacidade_m3, ativo) values
-  ('00000000-0000-0000-0000-0000002502a1', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-00000025000c', '00000000-0000-0000-0000-0000001710aa', 'TQ-250-1', 80, true),
-  ('00000000-0000-0000-0000-0000002502a2', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-00000025000c', '00000000-0000-0000-0000-0000001710aa', 'TQ-250-2', 80, true),
-  ('00000000-0000-0000-0000-0000002502a3', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-00000025000c', '00000000-0000-0000-0000-0000001710aa', 'TQ-250-3', 80, false);
+-- Densidade de 1.000 kg/m³ em todos: com 20 °C, o fator é 1 e as toneladas são iguais ao volume (0253).
+insert into public.tanque_ligante (id, tenant_id, obra_id, usina_id, ligante_id, codigo, capacidade_m3, ativo, densidade_estoque_kgm3) values
+  ('00000000-0000-0000-0000-0000002502b1', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-00000025000a', '00000000-0000-0000-0000-0000001710aa', 'TQ-250-C', 200, true, 1000),
+  ('00000000-0000-0000-0000-0000002502b2', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-00000025000a', '00000000-0000-0000-0000-0000002490aa', 'TQ-250-E', 80, true, 1000),
+  ('00000000-0000-0000-0000-0000002502a1', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-00000025000c', '00000000-0000-0000-0000-0000001710aa', 'TQ-250-1', 80, true, 1000),
+  ('00000000-0000-0000-0000-0000002502a2', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-00000025000c', '00000000-0000-0000-0000-0000001710aa', 'TQ-250-2', 80, true, 1000),
+  ('00000000-0000-0000-0000-0000002502a3', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-00000025000c', '00000000-0000-0000-0000-0000001710aa', 'TQ-250-3', 80, false, 1000);
 insert into public.projeto_dosagem (id, tenant_id, project_id, numero, tipo_ligante, teor_ligante_alvo, ligante_id) values
   ('00000000-0000-0000-0000-0000002503a1', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', 'T250-R1', 'CAP 50/70', 0, null),
   ('00000000-0000-0000-0000-0000002503a2', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', 'T250-R2', 'CAP 50/70', 0, null),
@@ -34135,8 +34138,11 @@ begin
           '00000000-0000-0000-0000-0000002505e1', 'T250-TK-' || n, p_obra::uuid, 'BR-T250', 1, 'norte', 'faixa_1',
           'T252-' || translate(lpad(n::text, 4, '0'), '0123456789', 'ABCDEFGHJK'), p_status, case when p_status = 'cancelada' then now() end, true);
 end $$;
+-- Nas duas contas da usina 250a, de um tanque só, '[]' com total vira esse tanque com o total em m³ a 20 °C.
 create function pg_temp.q_med(p_conta text, p_em timestamptz, p_tanques text, p_total numeric) returns text language sql as $$
-  select format('select public.ligante_medir(%L, %L, %L::jsonb, %L, null)::text', p_conta, p_em, p_tanques, p_total) $$;
+  select format('select public.ligante_medir(%L, %L, %L::jsonb, %L, null)::text', p_conta, p_em,
+    case when p_tanques = '[]' and p_total is not null and p_conta in (pg_temp.lg_k('sc_cap'), pg_temp.lg_k('sc_emu')) then jsonb_build_array(jsonb_build_object(
+      'tanque_id', '00000000-0000-0000-0000-0000002502b' || case p_conta when pg_temp.lg_k('sc_cap') then 1 else 2 end, 'volume_m3', p_total, 'temperatura_c', 20))::text else p_tanques end, p_total) $$;
 create function pg_temp.q_sd(p_conta text, p_obra text, p_t numeric, p_em timestamptz) returns text language sql as $$
   select format('select public.ligante_saida_direta_registrar(%L, %L, %L, %L, ''T250 pintura'')::text', p_conta, p_obra, p_t, p_em) $$;
 create function pg_temp.sd_saldo(p_letra text, p_k text) returns text language sql as $$
@@ -34214,12 +34220,12 @@ begin
     pg_temp.lg_r('G', pg_temp.q_med(c, pg_temp.sd_em(4, '07:00'), '[]', 50)),
     pg_temp.lg_r('G', pg_temp.q_med(c, pg_temp.sd_em(4, '07:00'), null, 50)),
     pg_temp.lg_r('G', pg_temp.q_med(c, pg_temp.sd_em(4, '07:00'), '[' || replace(t1, '"temperatura_c":150', '"temperatura_c":null') || ',' || t2 || ']', null)),
-    pg_temp.lg_r('G', pg_temp.q_med(c, pg_temp.sd_em(4, '07:00'), '[' || replace(t1, '"t":38.2', '"t":-1') || ',' || t2 || ']', null)),
+    pg_temp.lg_r('G', pg_temp.q_med(c, pg_temp.sd_em(4, '07:00'), '[' || replace(t1, '"volume_m3":40', '"volume_m3":-1') || ',' || t2 || ']', null)),
     pg_temp.lg_r('G', pg_temp.q_med(pg_temp.lg_k('sc_cap'), pg_temp.sd_em(9, '07:00'), '[]', null)));
   select string_agg(coalesce(trim_scale(m.teorico_t)::text, 'nulo') || '/' || trim_scale(m.medido_t)::text, ' ' order by m.medido_em) into gravado from public.ligante_medicao m where m.conta_id = c::uuid;
   select m.tanques -> 0 ->> 'codigo' || ' ' || (m.tanques -> 0 ->> 'volume_m3') || ' ' || (m.tanques -> 0 ->> 'temperatura_c') into teorico from public.ligante_medicao m where m.conta_id = c::uuid order by m.medido_em limit 1;
   ok := primeira = 'E:42501 E:42501 E:42501 E:P0002 E:P0002 E:P0002 ok' and papel = 'ok ok E:42501 E:P0002 E:P0002 E:P0002'
-    and dados = 'E:23514 E:23514 E:23514 E:23514 E:23514 E:23514 E:23514 E:23514 E:23514 E:23514 E:23514' and gravado = 'nulo/38.2 38.2/38.2 38.2/38.2' and teorico = 'TQ-250-1 40 150';
+    and dados = 'E:23514 E:23514 E:23514 E:23514 E:23514 E:23514 E:23514 E:23514 E:23514 E:23514 E:23514' and gravado = 'nulo/36.832 36.832/36.832 36.832/36.832' and teorico = 'TQ-250-1 40 150';
   perform pg_temp.tp_res('C1557_0250_medicao_papel_e_dados', ok, format('primeira=%s · depois=%s · dados ruins=%s · gravado=%s · tanque=%s', primeira, papel, dados, gravado, teorico));
 exception when others then perform pg_temp.tp_res('C1557_0250_medicao_papel_e_dados', false, 'erro: ' || sqlerrm);
 end $$;
@@ -34427,9 +34433,9 @@ do $$
 declare c text := pg_temp.lg_k('sc_tq'); mede text; decide text; depois text; ok boolean;
 begin
   mede := pg_temp.lg_r('F', pg_temp.q_med(c, pg_temp.sd_em(12, '07:00'), '[{"tanque_id":"00000000-0000-0000-0000-0000002502a1","volume_m3":31,"temperatura_c":150,"t":30},{"tanque_id":"00000000-0000-0000-0000-0000002502a2","volume_m3":0,"temperatura_c":null,"t":0}]', null));
-  decide := pg_temp.lg_r('A', pg_temp.q_dec(pg_temp.md_id('sc_tq', 1), 'manter', 'régua com defeito', -8.2));
+  decide := pg_temp.lg_r('A', pg_temp.q_dec(pg_temp.md_id('sc_tq', 1), 'manter', 'régua com defeito', -8.287));
   depois := concat_ws(' ', pg_temp.sd_saldo('G', 'sc_tq'), pg_temp.md_vista('sc_tq'), pg_temp.md_linha('sc_tq', pg_temp.md_id('sc_tq', 1)));
-  ok := mede = 'ok' and decide = 'ok' and depois = '38.2 30/38.2/-8.2/manter 0/38.2/30/38.2/manter/régua com defeito';
+  ok := mede = 'ok' and decide = 'ok' and depois = '36.832 28.545/36.832/-8.287/manter 0/36.832/28.545/36.832/manter/régua com defeito';
   perform pg_temp.tp_res('C1568_0251_manter_nao_muda_o_saldo', coalesce(ok, false), format('medir=%s · decidir=%s · depois=%s', mede, decide, depois));
 exception when others then perform pg_temp.tp_res('C1568_0251_manter_nao_muda_o_saldo', false, 'erro: ' || sqlerrm);
 end $$;
@@ -34502,6 +34508,192 @@ begin
   ok := v_id is not null and ve = '1 1 0' and insere = 'E:42501 E:42501 E:42501 E:42501 E:42501' and muda = insere and apaga = insere and restaura = 'E:42501 E:P0002';
   perform pg_temp.tp_res('C1572_0252_ajuste_antigo_so_leitura', coalesce(ok, false), format('vê=%s · insere=%s · muda=%s · apaga=%s · restaura=%s', ve, insere, muda, apaga, restaura));
 exception when others then perform pg_temp.tp_res('C1572_0252_ajuste_antigo_so_leitura', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- ----------------------------------------------------------------------------
+-- 0253: toneladas calculadas pelo sistema, com o volume corrigido para 20 °C. Casos C1573 a C1580. Ajudantes da 0249, da 0250 e da 0251.
+-- Cenário (números fictícios): usina 253a com dois tanques de CAP (um com densidade 1.010, outro sem), um de emulsão e um de asfalto diluído; usina 253b sem tanque.
+-- ----------------------------------------------------------------------------
+reset role;
+insert into public.ligante (id, categoria, codigo, nome) values ('00000000-0000-0000-0000-0000002530d1', 'asfalto_diluido', 'LIG-T253', 'Asfalto diluído T253');
+insert into public.usina (id, tenant_id, nome) values
+  ('00000000-0000-0000-0000-00000025300a', '00000000-0000-0000-0000-0000000000a1', 'Usina 253'),
+  ('00000000-0000-0000-0000-00000025300b', '00000000-0000-0000-0000-0000000000a1', 'Usina 253 sem tanque');
+insert into public.usina_obra (tenant_id, usina_id, obra_id) values
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000025300a', '00000000-0000-0000-0000-00000000a100'),
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000025300b', '00000000-0000-0000-0000-00000000a100');
+insert into public.tanque_ligante (id, tenant_id, obra_id, usina_id, ligante_id, codigo, capacidade_m3, ativo, densidade_estoque_kgm3) values
+  ('00000000-0000-0000-0000-0000002532a1', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-00000025300a', '00000000-0000-0000-0000-0000001710aa', 'TQ-253-1', 80, true, 1010),
+  ('00000000-0000-0000-0000-0000002532a2', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-00000025300a', '00000000-0000-0000-0000-0000001710aa', 'TQ-253-2', 80, true, null),
+  ('00000000-0000-0000-0000-0000002532e1', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-00000025300a', '00000000-0000-0000-0000-0000002490aa', 'TQ-253-E', 80, true, 1000),
+  ('00000000-0000-0000-0000-0000002532d1', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-00000025300a', '00000000-0000-0000-0000-0000002530d1', 'TQ-253-D', 80, true, 950);
+do $$
+declare o1 constant text := '00000000-0000-0000-0000-00000000a100'; f1 constant text := '00000000-0000-0000-0000-0000002491f1';
+  cap constant text := '00000000-0000-0000-0000-0000001710aa'; ua constant text := '00000000-0000-0000-0000-00000025300a'; ub constant text := '00000000-0000-0000-0000-00000025300b';
+begin
+  perform pg_temp.lg_save('vp1', 'G', pg_temp.q_criar(ua, cap, o1, f1, 60, 'T253 CAP'));
+  perform pg_temp.lg_save('vp2', 'G', pg_temp.q_criar(ua, '00000000-0000-0000-0000-0000002490aa', o1, f1, 60, 'T253 emulsão'));
+  perform pg_temp.lg_save('vp3', 'G', pg_temp.q_criar(ua, '00000000-0000-0000-0000-0000002530d1', o1, f1, 60, 'T253 diluído'));
+  perform pg_temp.lg_save('vp4', 'G', pg_temp.q_criar(ub, cap, o1, f1, 60, 'T253 sem tanque'));
+  insert into _lg select 'vc_cap', id::text from public.ligante_conta where usina_id = ua::uuid and ligante_id = cap::uuid;
+  insert into _lg select 'vc_emu', id::text from public.ligante_conta where usina_id = ua::uuid and ligante_id = '00000000-0000-0000-0000-0000002490aa';
+  insert into _lg select 'vc_dil', id::text from public.ligante_conta where usina_id = ua::uuid and ligante_id = '00000000-0000-0000-0000-0000002530d1';
+  insert into _lg select 'vc_sem', id::text from public.ligante_conta where usina_id = ub::uuid;
+end $$;
+-- Um tanque da usina 253a no formato que a tela manda. As toneladas digitadas são falsas de propósito.
+create function pg_temp.vc_t(p_fim text, p_vol numeric, p_temp numeric, p_t numeric default 999) returns jsonb language sql as $$
+  select jsonb_build_object('tanque_id', '00000000-0000-0000-0000-0000002532' || p_fim, 'volume_m3', p_vol, 'temperatura_c', p_temp, 't', p_t) $$;
+-- Chegada pelo pedido, com a densidade do certificado (ou nula).
+create function pg_temp.vc_chega(p_k text, p_dia int, p_tq text, p_dens numeric) returns text language sql as $$
+  select pg_temp.lg_save(p_k, 'G', format('select public.ligante_receber_do_pedido(%L, 10, %L, null, %L, %L, %L)::text', pg_temp.lg_k('vp1'), 'T253-' || p_k,
+    '00000000-0000-0000-0000-0000002532' || p_tq, pg_temp.sd_em(p_dia, '08:00'), p_dens)) $$;
+-- Densidade usada, de onde veio e fator de um tanque com 10 m³ a 150 °C, medido ao meio-dia do dia n.
+create function pg_temp.vc_dens(p_fim text, p_dia int) returns text language sql as $$
+  select pg_temp.lg_val('G', format($q$select concat_ws('/', x ->> 'densidade_origem', trim_scale((x ->> 'densidade_20')::numeric), x ->> 'fator', x ->> 'motivo_sem_t')
+    from jsonb_array_elements(public.ligante_medicao_calcular(%L, %L, %L)) x$q$, pg_temp.lg_k('vc_cap'), pg_temp.sd_em(p_dia, '12:00'), jsonb_build_array(pg_temp.vc_t(p_fim, 10, 150)))) $$;
+
+-- C1573 — fator do CAP: diferença de no máximo 0,0001 para os valores impressos na Tabela II da Resolução ANP 894/2022, em densidades e temperaturas que a migration
+-- não guarda. Fora da tabela não há fator; em 150 °C cravados, a densidade abaixo de 1.000 ainda tem.
+do $$
+declare v_n int; v_pior numeric; v_fora text; ok boolean;
+begin
+  select count(*), max(abs(coalesce(public.fn_ligante_fator_anp(d, t), 9) - f)) into v_n, v_pior from (values
+    (990, 75, 0.9648), (990, 125, 0.9345), (990, 140, 0.9258), (990, 150, 0.9201), (996, 140, 0.9265), (998, 100, 0.9499), (980, 140, 0.9247), (980, 145, 0.9218),
+    (1000, 20, 1.0000), (1000, 60, 0.9745), (1000, 160, 0.9152), (1000, 162.5, 0.9138), (1010, 25, 0.9968), (1010, 50, 0.9809), (1010, 75, 0.9654), (1010, 100, 0.9502),
+    (1010, 125, 0.9353), (1010, 150, 0.9207), (1010, 160, 0.9150), (1010, 170, 0.9093), (1010, 175, 0.9065), (1010, 200, 0.8925), (1020, 160, 0.9148), (1020, 170, 0.9090),
+    (1030, 75, 0.9659), (1030, 100, 0.9507), (1030, 150, 0.9206), (1030, 160, 0.9146), (1030, 175, 0.9057), (1040, 180, 0.9024), (1040, 187.5, 0.8978), (1040, 190, 0.8963),
+    (1050, 175, 0.9050), (1050, 190, 0.8958), (1050, 200, 0.8896), (1078, 75, 0.9671), (1080, 135, 0.9298)) as x(d, t, f);
+  select string_agg(coalesce(public.fn_ligante_fator_anp(d, t)::text, 'nulo'), ' ' order by n) into v_fora from (values
+    (1, 979.9, 100), (2, 1098.1, 100), (3, 1010, -0.1), (4, 1010, 200.1), (5, 990, 150.1), (6, null, 100), (7, 1010, null), (8, 990, 150), (9, 1098, 200)) as x(n, d, t);
+  ok := v_n = 37 and v_pior <= 0.0001 and v_fora = 'nulo nulo nulo nulo nulo nulo nulo 0.9201 0.8864';
+  perform pg_temp.tp_res('C1573_0253_fator_do_cap_igual_a_tabela', coalesce(ok, false), format('valores=%s · pior diferença=%s · limites=%s', v_n, v_pior, v_fora));
+exception when others then perform pg_temp.tp_res('C1573_0253_fator_do_cap_igual_a_tabela', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1574 — fator da emulsão: 1 a 20 °C, cai com a temperatura e só existe de 50 a 175 °F.
+do $$
+declare v text; ok boolean;
+begin
+  select string_agg(coalesce(public.fn_ligante_fator_emulsao(t)::text, 'nulo'), ' ' order by n) into v
+    from (values (1, 20), (2, 50), (3, 60), (4, 10), (5, 79.4), (6, 9.9), (7, 79.5), (8, null)) as x(n, t);
+  ok := v = '1.0000 0.9865 0.9820 1.0045 0.9732 nulo nulo nulo';
+  perform pg_temp.tp_res('C1574_0253_fator_da_emulsao', coalesce(ok, false), v);
+exception when others then perform pg_temp.tp_res('C1574_0253_fator_da_emulsao', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1575 — a chegada guarda a densidade do certificado: de 900 a 1.100 kg/m³ e opcional; corrigir troca ou apaga; anular repete a que estava.
+do $$
+declare p text := pg_temp.lg_k('vp4'); faixa text; e text; grav text; ok boolean;
+begin
+  faixa := concat_ws(' ', pg_temp.lg_r('O', format('select public.ligante_receber_do_pedido(%L, 10, ''T253-X'', null, null, %L, 899.9)::text', p, pg_temp.sd_em(2, '08:00'))),
+                          pg_temp.lg_r('O', format('select public.ligante_receber_do_pedido(%L, 10, ''T253-X'', null, null, %L, 1100.1)::text', p, pg_temp.sd_em(2, '08:00'))));
+  perform pg_temp.lg_save('ve0', 'O', format('select public.ligante_receber_do_pedido(%L, 10, ''T253-D'', null, null, %L, 1012.5)::text', p, pg_temp.sd_em(2, '08:00')));
+  e := pg_temp.lg_k('ve0');
+  perform pg_temp.lg_val('G', format('select public.ligante_recebimento_corrigir(%L, 10, ''T253-D'', null, null, %L, false, ''certificado certo'', 1021)::text', e, pg_temp.sd_em(2, '08:00')));
+  perform pg_temp.lg_val('G', format('select public.ligante_recebimento_corrigir(%L, 10, ''T253-D'', null, null, %L, false, ''sem certificado'')::text', e, pg_temp.sd_em(2, '08:00')));
+  perform pg_temp.lg_val('G', format('select public.ligante_recebimento_corrigir(%L, 10, ''T253-D'', null, null, %L, false, ''achado'', 1030)::text', e, pg_temp.sd_em(2, '08:00')));
+  perform pg_temp.lg_val('G', format('select public.ligante_recebimento_corrigir(%L, null, null, null, null, null, true, ''carga devolvida'')::text', e));
+  select string_agg(coalesce(trim_scale(r.densidade_20_kgm3)::text, 'nula') || case when r.anulado then ' anulada' else '' end, '/' order by r.numero) into grav
+    from public.ligante_recebimento r where r.entrega_id::text = e;
+  ok := faixa = 'E:23514 E:23514' and grav = '1012.5/1021/nula/1030/1030 anulada';
+  perform pg_temp.tp_res('C1575_0253_densidade_na_chegada', coalesce(ok, false), format('fora da faixa=%s · gravado=%s', faixa, grav));
+exception when others then perform pg_temp.tp_res('C1575_0253_densidade_na_chegada', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1576 — o sistema calcula: 40 m³ a 160 °C com 1.010 kg/m³ dão 36,97 t, seja qual for a tonelada ou o total que a chamada mandar. Sem densidade, a conta não abre.
+do $$
+declare c text := pg_temp.lg_k('vc_cap'); sem text; abre text; grav text; emu text; ok boolean;
+begin
+  sem := pg_temp.lg_r('G', pg_temp.q_med(c, pg_temp.sd_em(1, '07:00'), jsonb_build_array(pg_temp.vc_t('a1', 40, 160), pg_temp.vc_t('a2', 10, 160))::text, 999));
+  abre := pg_temp.lg_r('G', pg_temp.q_med(c, pg_temp.sd_em(1, '07:00'), jsonb_build_array(pg_temp.vc_t('a2', 0, null), pg_temp.vc_t('a1', 40, 160))::text, 999));
+  select concat_ws(' ', trim_scale(m.medido_t), x ->> 'codigo', x ->> 'fator', trim_scale((x ->> 'volume_20_m3')::numeric), trim_scale((x ->> 'densidade_20')::numeric), x ->> 'densidade_origem',
+                   x ->> 'tabela', trim_scale((x ->> 't')::numeric), m.tanques -> 1 ->> 'codigo', m.tanques -> 1 ->> 't') into grav
+    from public.ligante_medicao m, lateral (select m.tanques -> 0) y(x) where m.conta_id = c::uuid;
+  perform pg_temp.lg_val('G', pg_temp.q_med(pg_temp.lg_k('vc_emu'), pg_temp.sd_em(1, '07:00'), jsonb_build_array(pg_temp.vc_t('e1', 20, 60))::text, null));
+  select concat_ws(' ', trim_scale(m.medido_t), x ->> 'fator', x ->> 'tabela') into emu
+    from public.ligante_medicao m, lateral (select m.tanques -> 0) y(x) where m.conta_id = pg_temp.lg_k('vc_emu')::uuid;
+  ok := sem = 'E:23514' and abre = 'ok' and grav = '36.97 TQ-253-1 0.9151 36.604 1010 tanque anp 36.97 TQ-253-2 0' and emu = '19.64 0.9820 mississippi';
+  perform pg_temp.tp_res('C1576_0253_o_sistema_calcula_a_tonelada', coalesce(ok, false), format('sem densidade=%s · abrir=%s · gravado=%s · emulsão=%s', sem, abre, grav, emu));
+exception when others then perform pg_temp.tp_res('C1576_0253_o_sistema_calcula_a_tonelada', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1577 — densidade usada: a do certificado da última carga até a hora da medição, naquele tanque ou sem tanque informado; última carga sem densidade cai no cadastro do
+-- tanque; carga posterior e carga anulada não valem.
+do $$
+declare chegadas text; antes text; depois text; ok boolean;
+begin
+  chegadas := concat_ws(' ', pg_temp.vc_chega('ve1', 3, 'a1', 1030), pg_temp.vc_chega('ve2', 5, 'a1', null), pg_temp.vc_chega('ve3', 7, 'a2', 1050),
+    pg_temp.lg_save('ve4', 'G', format('select public.ligante_receber_do_pedido(%L, 10, ''T253-ve4'', null, null, %L, 1020)::text', pg_temp.lg_k('vp1'), pg_temp.sd_em(8, '08:00'))));
+  antes := concat_ws(' ', pg_temp.vc_dens('a1', 2), pg_temp.vc_dens('a1', 4), pg_temp.vc_dens('a1', 6), pg_temp.vc_dens('a2', 6), pg_temp.vc_dens('a2', 7), pg_temp.vc_dens('a1', 9), pg_temp.vc_dens('a2', 9));
+  perform pg_temp.lg_val('G', format('select public.ligante_recebimento_corrigir(%L, null, null, null, null, null, true, ''não chegou'')::text', pg_temp.lg_k('ve4')));
+  depois := concat_ws(' ', pg_temp.vc_dens('a1', 9), pg_temp.vc_dens('a2', 9));
+  ok := chegadas = 'ok ok ok ok'
+    and antes = 'tanque/1010/0.9208 certificado/1030/0.9206 tanque/1010/0.9208 sem_densidade certificado/1050/0.9205 certificado/1020/0.9207 certificado/1020/0.9207'
+    and depois = 'tanque/1010/0.9208 certificado/1050/0.9205';
+  perform pg_temp.tp_res('C1577_0253_de_onde_vem_a_densidade', coalesce(ok, false), format('chegadas=%s · antes=%s · depois de anular=%s', chegadas, antes, depois));
+exception when others then perform pg_temp.tp_res('C1577_0253_de_onde_vem_a_densidade', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1578 — medição sem densidade ou fora da tabela fica registrada sem toneladas: o saldo não muda, não há diferença a decidir, e a medição seguinte volta ao normal.
+do $$
+declare c text := pg_temp.lg_k('vc_cap'); antes text; mede text; m1 text; vista text; linha text; decide text; fora text; volta text; ok boolean;
+begin
+  antes := pg_temp.sd_saldo('G', 'vc_cap');
+  mede := pg_temp.lg_r('O', pg_temp.q_med(c, pg_temp.sd_em(6, '12:00'), jsonb_build_array(pg_temp.vc_t('a1', 10, 150), pg_temp.vc_t('a2', 10, 150))::text, 999));
+  m1 := pg_temp.md_id('vc_cap', 1);
+  select concat_ws('/', coalesce(m.medido_t::text, 'nulo'), m.tanques -> 0 ->> 't', m.tanques -> 1 ->> 'motivo_sem_t') into linha from public.ligante_medicao m where m.id = m1::uuid;
+  vista := pg_temp.lg_val('G', format('select concat_ws(''/'', coalesce(ultima_medicao_t::text, ''nula''), coalesce(diferenca_t::text, ''sem diferença'')) from public.ligante_contas() where conta_id = %L', c));
+  decide := concat_ws(' ', pg_temp.lg_r('G', pg_temp.q_dec(m1, 'ajustar', 'motivo', null)), pg_temp.lg_r('G', pg_temp.q_dec(m1, 'manter', 'motivo', 0)), pg_temp.sd_saldo('G', 'vc_cap') = antes);
+  update public.tanque_ligante set densidade_estoque_kgm3 = 990 where id = '00000000-0000-0000-0000-0000002532a1';
+  fora := pg_temp.lg_val('G', format('select concat_ws(''/'', x ->> ''motivo_sem_t'', x ->> ''t'', trim_scale((x ->> ''densidade_20'')::numeric)) from jsonb_array_elements(public.ligante_medicao_calcular(%L, %L, %L)) x',
+    c, pg_temp.sd_em(9, '12:00'), jsonb_build_array(pg_temp.vc_t('a1', 10, 160))));
+  update public.tanque_ligante set densidade_estoque_kgm3 = 1010 where id = '00000000-0000-0000-0000-0000002532a1';
+  volta := concat_ws(' ', pg_temp.lg_r('O', pg_temp.q_med(c, pg_temp.sd_em(10, '12:00'), jsonb_build_array(pg_temp.vc_t('a1', 40, 160), pg_temp.vc_t('a2', 0, null))::text, null)), pg_temp.md_vista('vc_cap'));
+  ok := antes = '66.97' and mede = 'ok' and linha = 'nulo/9.300/sem_densidade' and vista = 'nula/sem diferença' and decide = 'E:23514 E:23514 t' and fora = 'fora_da_tabela/990'
+    and volta = 'ok 36.97/66.97/-30';
+  perform pg_temp.tp_res('C1578_0253_medicao_sem_toneladas', coalesce(ok, false), format('antes=%s · medir=%s · gravado=%s · tela=%s · decidir=%s · fora da tabela=%s · seguinte=%s', antes, mede, linha, vista, decide, fora, volta));
+exception when others then perform pg_temp.tp_res('C1578_0253_medicao_sem_toneladas', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1579 — asfalto diluído continua com a tonelada digitada, e ela é conferida; usina de CAP sem tanque só abre a conta com zero.
+do $$
+declare d text := pg_temp.lg_k('vc_dil'); s text := pg_temp.lg_k('vc_sem'); ruim text; bom text; grav text; sem text; ok boolean;
+begin
+  ruim := concat_ws(' ', pg_temp.lg_r('G', pg_temp.q_med(d, pg_temp.sd_em(1, '07:00'), jsonb_build_array(pg_temp.vc_t('d1', 10, 60, null))::text, null)),
+    pg_temp.lg_r('G', pg_temp.q_med(d, pg_temp.sd_em(1, '07:00'), jsonb_build_array(pg_temp.vc_t('d1', 10, 60, 0))::text, null)),
+    pg_temp.lg_r('G', pg_temp.q_med(d, pg_temp.sd_em(1, '07:00'), jsonb_build_array(pg_temp.vc_t('d1', 10, 60, -1))::text, null)));
+  bom := pg_temp.lg_r('G', pg_temp.q_med(d, pg_temp.sd_em(1, '07:00'), jsonb_build_array(pg_temp.vc_t('d1', 10, 60, 9.4))::text, null));
+  select concat_ws('/', trim_scale(m.medido_t), m.tanques -> 0 ? 'fator') into grav from public.ligante_medicao m where m.conta_id = d::uuid;
+  sem := concat_ws(' ', pg_temp.lg_r('G', pg_temp.q_med(s, pg_temp.sd_em(1, '07:00'), '[]', 5)), pg_temp.lg_r('G', pg_temp.q_med(s, pg_temp.sd_em(1, '07:00'), '[]', 0)));
+  ok := ruim = 'E:23514 E:23514 E:23514' and bom = 'ok' and grav = '9.4/f' and sem = 'E:23514 ok';
+  perform pg_temp.tp_res('C1579_0253_diluido_digitado_e_usina_sem_tanque', coalesce(ok, false), format('recusas=%s · diluído=%s · gravado=%s · sem tanque=%s', ruim, bom, grav, sem));
+exception when others then perform pg_temp.tp_res('C1579_0253_diluido_digitado_e_usina_sem_tanque', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1580 — a conta que a tela mostra antes é a que fica gravada; calcula quem pode medir, com um tanque de cada vez, e só com tanque ativo da conta; o cálculo não grava nada.
+-- As três funções internas não valem para quem entrou.
+do $$
+declare c text := pg_temp.lg_k('vc_cap'); q text; papel text; igual boolean; ruim text; n1 int; n2 int; interno text; publico text; ok boolean;
+begin
+  select count(*) into n1 from public.ligante_medicao;
+  q := format('select x ->> ''t'' from jsonb_array_elements(public.ligante_medicao_calcular(%L, %L, %L)) x', c, pg_temp.sd_em(10, '12:00'), jsonb_build_array(pg_temp.vc_t('a1', 40, 160)));
+  papel := pg_temp.lg_multi('G A O F R P L B', q);
+  select m.tanques::text = pg_temp.lg_val('G', format('select public.ligante_medicao_calcular(%L, %L, %L)::text', c, m.medido_em, jsonb_build_array(pg_temp.vc_t('a1', 40, 160), pg_temp.vc_t('a2', 0, null)))) into igual
+    from public.ligante_medicao m where m.id = pg_temp.md_id('vc_cap', 1)::uuid;
+  ruim := concat_ws(' ', pg_temp.lg_r('G', replace(q, '2532a1', '2532e1')), pg_temp.lg_r('G', replace(q, '2532a1', '2502a1')),
+    pg_temp.lg_r('G', format('select public.ligante_medicao_calcular(%L, now(), null)::text', c)), pg_temp.lg_r('G', format('select public.ligante_medicao_calcular(%L, null, ''[]'')::text', c)));
+  select count(*) into n2 from public.ligante_medicao;
+  select string_agg(p.proname, ',' order by p.proname) into interno from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.proname in ('fn_ligante_fator_anp', 'fn_ligante_fator_emulsao', 'fn_ligante_calcular_tanques', 'fn_ligante_recebimento_grava')
+     and not has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute');
+  select string_agg(p.proname, ',' order by p.proname) into publico from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.proname in ('ligante_medicao_calcular', 'ligante_receber', 'ligante_receber_do_pedido', 'ligante_recebimento_corrigir', 'ligante_medir', 'ligante_medicao_decidir')
+     and has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute') and p.prosecdef;
+  ok := papel = '36.970 36.970 36.970 36.970 E:42501 E:P0002 E:P0002 E:P0002' and igual and ruim = 'E:23514 E:23514 E:23514 E:23514' and n1 = n2
+    and interno = 'fn_ligante_calcular_tanques,fn_ligante_fator_anp,fn_ligante_fator_emulsao,fn_ligante_recebimento_grava'
+    and publico = 'ligante_medicao_calcular,ligante_medicao_decidir,ligante_medir,ligante_receber,ligante_receber_do_pedido,ligante_recebimento_corrigir';
+  perform pg_temp.tp_res('C1580_0253_a_previa_e_o_que_fica_gravado', coalesce(ok, false), format('papel=%s · igual=%s · recusas=%s · internas=%s · públicas=%s', papel, igual, ruim, interno, publico));
+exception when others then perform pg_temp.tp_res('C1580_0253_a_previa_e_o_que_fica_gravado', false, 'erro: ' || sqlerrm);
 end $$;
 
 -- ----------------------------------------------------------------------------

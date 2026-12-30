@@ -12,6 +12,7 @@ vi.mock("../actions", () => ({
   cancelarEntregaAction: vi.fn(),
   definirMinimoAction: vi.fn(),
   registrarMedicaoAction: vi.fn(),
+  calcularMedicaoAction: vi.fn(),
   registrarSaidaDiretaAction: vi.fn(),
   anularSaidaDiretaAction: vi.fn(),
   decidirMedicaoAction: vi.fn(),
@@ -24,7 +25,7 @@ import { opcoesDeChegada } from "@/lib/ligante_conta/status";
 import { ContaDetalhe } from "../ContaDetalhe";
 import { PainelLigantes } from "../PainelLigantes";
 
-const recebimento = { numero: 1, pesoT: 29.6, anulado: false, notaNumero: "131", tanqueId: null, chegouEm: "2026-12-16T12:20:00Z", motivoCorrecao: null };
+const recebimento = { numero: 1, pesoT: 29.6, anulado: false, notaNumero: "131", tanqueId: null, chegouEm: "2026-12-16T12:20:00Z", motivoCorrecao: null, densidade20: 1010.5 };
 const entrega = (id: string, extra: Partial<EntregaVista> = {}): EntregaVista => ({
   id, previstaT: 30, criadaEm: "2026-12-10T10:00:00Z", canceladaEm: null, canceladaMotivo: null, situacao: "a_caminho", recebimento: null, ...extra,
 });
@@ -34,7 +35,7 @@ const pedido = (numero: number, extra: Partial<PedidoVista> = {}): PedidoVista =
   entregas: [entrega("e1", { situacao: "recebida", recebimento }), entrega("e2")], ...extra,
 });
 const conta = (pedidos: PedidoVista[] = [pedido(12)]): ContaVista => ({
-  id: "c1", usinaId: "u1", usinaNome: "Usina Exemplo", liganteId: "l1", liganteNome: "CAP 50/70", minimoT: 40, aCaminhoT: 30, tanques: [{ id: "t1", codigo: "T1" }], pedidos, saldo: null,
+  id: "c1", usinaId: "u1", usinaNome: "Usina Exemplo", liganteId: "l1", liganteNome: "CAP 50/70", digitaToneladas: false, minimoT: 40, aCaminhoT: 30, tanques: [{ id: "t1", codigo: "T1" }], pedidos, saldo: null,
 });
 const opcoesPedido: OpcoesPedido = {
   usinas: [{ id: "u1", nome: "Usina Exemplo", obras: [{ id: "o1", nome: "Obra Norte" }] }],
@@ -103,7 +104,7 @@ describe("confirmar chegada", () => {
     expect(radios[0].closest("label")).toHaveTextContent("Pedido 12, CAP 50/70");
     expect(radios[0].closest("label")).toHaveTextContent("30 t a caminho");
     expect(radios[1].closest("label")).toHaveTextContent("Aberto, sem caminhão marcado");
-    for (const nome of ["Peso na balança (t)", "Número da nota", "Tanque (opcional)", "Chegou em"]) {
+    for (const nome of ["Peso na balança (t)", "Número da nota", "Tanque (opcional)", "Chegou em", "Densidade a 20 °C (kg/m³, opcional)"]) {
       const campo = screen.getByLabelText(nome);
       expect(campo.className, nome).toMatch(/min-h-14/);
       expect(campo.className, nome).toMatch(/text-base/);
@@ -190,6 +191,7 @@ describe("conta: botões por papel", () => {
     expect(botao("Anular chegada")).toBeNull();
     fireEvent.click(botao("Corrigir chegada")!);
     expect((screen.getByLabelText("Peso na balança (t)") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("Densidade a 20 °C (kg/m³, opcional)") as HTMLInputElement).value).toBe("1010,5");
     expect((screen.getByLabelText("Número da nota") as HTMLInputElement).value).toBe("131");
   });
 

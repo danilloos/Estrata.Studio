@@ -410,7 +410,7 @@ Casos C1548 a C1555 na suíte de acesso.
 Exige aplicar no banco antes do aplicativo novo. Nenhuma linha existente é alterada. **Saldo teórico = medição que abriu a conta + chegadas confirmadas − ligante das massas (peso da carga × teor da receita) − saídas diretas ± ajustes decididos.** Não há tabela de saldo: a regra mora só em `fn_ligante_movimentos`, interna. Saldo baixo ou negativo só avisa, não bloqueia (caso C1571). O gestor vê o aviso no painel de ligantes e na página inicial, só das usinas que ele gere.
 
 - **Abertura.** A primeira medição válida abre a conta e é só do gestor ou do administrador. O que aconteceu antes dela não conta.
-- **Medição.** Um item por tanque ativo daquele ligante na usina, com volume, temperatura e toneladas; usina sem tanque cadastrado mede só o total. As toneladas são digitadas: a tabela de correção pela temperatura ainda não existe. Não grava no futuro, nem antes da última medição. Sozinha, a medição não muda o saldo: quem decide a diferença é o gestor (`0251`).
+- **Medição.** Um item por tanque ativo daquele ligante na usina, com volume e temperatura; o banco calcula as toneladas (`0253`). Não grava no futuro, nem antes da última medição. Sozinha, a medição não muda o saldo: quem decide a diferença é o gestor (`0251`).
 - **Saída direta.** `ligante_saida_direta`: ligante que sai do tanque para a pista sem virar massa. Precisa ser depois da medição que abriu a conta. Só acrescenta; o gestor anula uma vez, com motivo.
 - **Laboratório.** O consumo pelo teor medido aparece ao lado e não muda o saldo. Só vê esse número quem vê os ensaios da obra; para as outras, a linha volta `restrito`. O fiscal da usina não vê.
 - **Outra concessão.** O extrato mostra o gasto de todas as obras da usina, com o nome, mesmo as que a sessão não acompanha (coluna `outra_concessao`). Por isso as leituras são `security definer` e conferem antes `ligante_conta_ids()`.
@@ -454,6 +454,24 @@ Exige aplicar no banco. Nenhuma linha é apagada nem alterada. A conta de ligant
 - **Visões antigas.** `vw_estoque_ligante_saldo` e `vw_estoque_tanque_saldo` ficam até o aplicativo que as lê sair do ar; saem em outra migration.
 
 Casos C64 a C68 e C1572 na suíte de acesso.
+
+## Toneladas do tanque calculadas pela temperatura (`0253`)
+
+Exige aplicar no banco antes do aplicativo novo. Nenhuma linha existente é alterada. **Toneladas = volume × fator × densidade a 20 °C ÷ 1.000.** O ligante quente ocupa mais espaço; o fator leva o volume para 20 °C. As fontes estão em [`docs/tecnica/08-fontes-dos-calculos.md`](tecnica/08-fontes-dos-calculos.md).
+
+- **Fator.** CAP pela Tabela II da Resolução ANP 894/2022; emulsão pela tabela pública do Mississippi, passada de 60 °F para 20 °C. Asfalto diluído não tem tabela: as toneladas continuam digitadas.
+- **Densidade a 20 °C.** `ligante_recebimento.densidade_20_kgm3`, do certificado da última carga que chegou antes da medição, naquele tanque ou sem tanque informado. Se ela veio sem densidade, vale `tanque_ligante.densidade_estoque_kgm3`.
+- **Sem densidade ou fora da tabela.** A medição grava com `medido_t` nulo: não muda o saldo e não recebe decisão. A que abre a conta é recusada, porque precisa das toneladas.
+- **Usina sem tanque cadastrado.** No CAP e na emulsão só aceita total zero: sem volume e temperatura não há o que calcular.
+- **Registro.** Cada item de `ligante_medicao.tanques` guarda fator, volume a 20 °C, densidade, origem dela, chegada usada e tabela.
+- **Aplicativo anterior.** Continua funcionando: a tonelada que ele manda é ignorada. Publique o novo logo depois do banco: até lá, corrigir uma chegada apaga a densidade dela, e medição sem toneladas aparece como 0 t.
+
+| Função | Quem | O que faz |
+|---|---|---|
+| `ligante_medicao_calcular(conta, medido_em, tanques)` | operador, fiscal, gestor | A mesma conta, sem gravar, para a tela mostrar antes |
+| `ligante_receber`, `ligante_receber_do_pedido`, `ligante_recebimento_corrigir` | como na `0249` | Ganham `p_densidade`, opcional |
+
+Casos C1573 a C1580 na suíte de acesso.
 
 ## Papel Laboratório (`0226`)
 
@@ -624,7 +642,7 @@ O administrador do cliente lê essas linhas; o Master as lê dentro do cliente, 
 
 ## Suíte de acesso (RLS)
 
-`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1383 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
+`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1391 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
 
 Em Windows e macOS (Docker Desktop):
 

@@ -111,6 +111,7 @@ const EQUIVALENTE: Record<string, Record<string, { funcao: string; motivo: strin
     cancelarEntregaAction: { funcao: "podeGerirLigante", motivo: "0249: cancelar entrega é só do gestor e do administrador, com motivo" },
     definirMinimoAction: { funcao: "podeGerirLigante", motivo: "0249: o mínimo da conta é só do gestor e do administrador" },
     registrarMedicaoAction: { funcao: "podeReceberLigante", motivo: "0250: o fiscal da usina mede o tanque, mas não escreve na obra; a primeira medição o banco só aceita da gestão" },
+    calcularMedicaoAction: { funcao: "podeReceberLigante", motivo: "0253: prévia das toneladas, não grava; é de quem mede, inclusive o fiscal da usina" },
     registrarSaidaDiretaAction: { funcao: "podeReceberLigante", motivo: "0250: o fiscal da usina registra a saída direta, mas não escreve na obra" },
     anularSaidaDiretaAction: { funcao: "podeGerirLigante", motivo: "0250: anular saída direta é só do gestor e do administrador, com motivo" },
     decidirMedicaoAction: { funcao: "podeGerirLigante", motivo: "0251: decidir a diferença da medição é só do gestor e do administrador, com motivo" },
