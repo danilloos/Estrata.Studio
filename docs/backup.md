@@ -416,8 +416,93 @@ Você precisa do arquivo `.dump.age` e da chave privada do age. Precisa também 
 
 ### O que a cópia automática não cobre
 
-- **Arquivos enviados pelos usuários** (fotos, anexos, relatórios). Eles ficam no armazenamento de objetos do aplicativo, fora do banco. A cópia guarda só o caminho deles. Faça a cópia desse armazenamento pelos recursos do provedor (versionamento ou replicação do bucket).
+- **Arquivos enviados pelos usuários** (fotos, anexos, relatórios). Eles ficam no armazenamento de objetos do aplicativo, fora do banco. A cópia guarda só o caminho deles. A seção 7 traz a cópia diária deles.
 - **Segredos do aplicativo**: `CONTA_EMAIL_PEPPER` e `BETTER_AUTH_SECRET` não estão no banco. Guarde-os à parte (seção 1).
 - Restauração a um ponto no tempo (PITR). A cópia é uma foto por dia: o que mudou depois dela se perde.
 - O banco de teste de restauração prova que a cópia abre e tem dados nas tabelas-chave. Ele não roda a suíte de acesso entre clientes nem abre o aplicativo.
 - Papéis (usuários) do banco de produção: a cópia leva as permissões, mas o servidor de destino precisa ter os papéis (passo 4 acima).
+
+## 7. Cópia diária das fotos e anexos (armazenamento gerenciado)
+
+Esta seção vale para quem guarda os arquivos num armazenamento gerenciado compatível com S3 (por exemplo, o Cloudflare R2) e tem um servidor próprio com espaço. Quem usa a pilha de servidor próprio já tem os arquivos na seção 5.
+
+O script `db/tools/copia-arquivos.sh` roda uma vez por dia nesse servidor. Ele **só lê** o armazenamento e:
+
+- cifra o conteúdo e o nome de cada arquivo antes de gravar;
+- copia só o que mudou;
+- guarda por 14 dias o que foi apagado ou trocado na origem, e depois apaga. Com o dia de espera até a cópia, nenhum arquivo apagado passa dos 15 dias que os Termos prometem;
+- recusa a cópia se a origem está vazia ou tem menos da metade dos arquivos da cópia. Isso protege contra bucket errado e apagamento em massa;
+- confere o tamanho de todos os arquivos e compara 20 deles, por sorteio, byte a byte;
+- não mostra nome de arquivo nem de cliente.
+
+### O que ela não cobre
+
+- Arquivos de cliente que guarda as fotos no próprio SharePoint (`STORAGE_SHAREPOINT_TENANTS`). A cópia desses é do cliente.
+- A pasta `estrata/db-backups/`, que é a cópia do banco (seção 6).
+
+### Preparar
+
+1. Instale o `rclone` (versão 1.60 ou mais nova): `sudo apt-get install -y rclone`.
+2. No painel do armazenamento, crie uma chave **só de leitura**, limitada ao bucket do aplicativo. No Cloudflare: R2, Manage API Tokens, permissão "Object Read only", só esse bucket.
+3. Crie a pasta da cópia. **Ela não pode estar em pasta compartilhada nem dentro de outra cópia de segurança do servidor**: uma cópia da cópia guardaria os arquivos por mais de 15 dias.
+
+   ```bash
+   mkdir -p /srv/copias/arquivos && chmod 700 /srv/copias/arquivos
+   ```
+
+4. Crie a configuração, com modo 600, em outro disco se for possível. O comando pergunta os valores, então nenhuma chave fica no histórico do terminal:
+
+   ```bash
+   umask 077
+   mkdir -p "$HOME/.config/copia-arquivos"
+   export RCLONE_CONFIG="$HOME/.config/copia-arquivos/rclone.conf"
+   rclone config
+   ```
+
+   Crie dois remotos:
+
+   | Nome | Tipo | Respostas |
+   |---|---|---|
+   | `origem` | `s3` | provedor (`Cloudflare`), a chave só de leitura, o endereço S3. Deixe o resto no padrão. |
+   | `cofre` | `crypt` | remoto: `/srv/copias/arquivos`; nomes de arquivo e de pasta: cifrados (padrão); senha: deixe o rclone gerar uma de 256 bits; segunda senha: em branco. |
+
+5. **Guarde a senha do `cofre` no seu gerenciador de senhas.** Sem ela, a cópia não abre.
+6. Rode uma vez à mão, com o nome do seu bucket:
+
+   ```bash
+   COPIA_ARQUIVOS_ORIGEM=origem:nome-do-bucket COPIA_ARQUIVOS_DESTINO=cofre: db/tools/copia-arquivos.sh
+   ```
+
+   A última linha começa com `copia-arquivos: ok`.
+
+### Agendar
+
+```cron
+40 3 * * * PATH=/usr/local/bin:/usr/bin:/bin RCLONE_CONFIG=/home/usuario/.config/copia-arquivos/rclone.conf COPIA_ARQUIVOS_ORIGEM=origem:nome-do-bucket COPIA_ARQUIVOS_DESTINO=cofre: COPIA_ARQUIVOS_REPO=dono/repositorio /caminho/do/clone/db/tools/copia-arquivos.sh >> /home/usuario/.config/copia-arquivos/copia.log 2>&1
+```
+
+`COPIA_ARQUIVOS_REPO` é opcional e precisa do `gh` com acesso ao repositório. Com ela, a cópia grava a data na variável `COPIA_ARQUIVOS_ULTIMA` quando termina bem. O fluxo "Vigia das rotinas" confere essa data todo dia e abre uma ocorrência se passarem 36 horas. Assim o aviso chega também quando o servidor está desligado.
+
+### Quando a cópia falha
+
+| Mensagem | O que fazer |
+|---|---|
+| `a origem tem menos da metade dos arquivos da cópia` | Confira o nome do bucket e se alguém apagou arquivos. Se a queda é esperada, rode uma vez à mão com `--aceitar-queda`. |
+| `a origem está vazia` | Confira o nome do bucket e a chave. |
+| `falhou: listar a origem` | A chave venceu ou o endereço está errado. |
+| `falhou: copiar` | Falta espaço no disco ou a rede caiu. A próxima execução continua de onde parou. |
+| `falhou: conferir a amostra` | Um arquivo da cópia não abre ou está diferente. Rode de novo; se repetir, trate o disco como suspeito. |
+
+### Restaurar
+
+Os comandos usam a mesma configuração. Um arquivo, para uma pasta local:
+
+```bash
+export RCLONE_CONFIG="$HOME/.config/copia-arquivos/rclone.conf"
+rclone lsf -R cofre:atual/campo-fotos | head
+rclone copy "cofre:atual/campo-fotos/caminho/da/foto.jpg" /tmp/restaurado
+```
+
+Arquivo apagado há menos de 15 dias: procure em `cofre:anteriores/`, na pasta com a data da cópia seguinte ao apagamento.
+
+Tudo, para um bucket novo: crie no `rclone config` um terceiro remoto, com uma chave que possa gravar, e rode `rclone copy cofre:atual novo:nome-do-bucket`. Depois aponte o aplicativo para o bucket novo e abra uma foto antiga pela tela. Apague esse remoto da configuração ao terminar.

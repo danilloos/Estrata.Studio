@@ -142,14 +142,14 @@ Para a suíte, o repositório tem 1249 arquivos `.test` ou `.spec`, sendo 1163 e
 |---|---|---|
 | Limite de taxa por usuário é em memória | vale por instância; com mais de uma instância o limite se divide | `app/lib/rate-limit.ts` |
 | Espera de login libera a tentativa se o banco falhar | a proteção cai junto com o banco | `app/lib/neon/espera-login.ts` |
-| Cópia diária não cobre arquivos enviados | fotos e anexos sem cópia automática | `docs/backup.md` |
+| Cópia das fotos e anexos depende de um servidor à parte | sem a chave de leitura e o agendamento, não há cópia | `docs/backup.md`, seção 7 |
 | Cópia não guarda segredos | perder `CONTA_EMAIL_PEPPER` ou `BETTER_AUTH_SECRET` invalida contas | `docs/backup.md` |
 | Plano `free` no `render.yaml` | a hospedagem pode pausar o serviço | `render.yaml` |
 | Migração sem passo de reversão | desfazer exige ponto de restauração | `docs/atualizacao.md` |
 
 | Item | Prioridade | Recomendação |
 |---|---|---|
-| Arquivos enviados sem cópia | P1 | Definir cópia ou replicação do bucket e registrar em `docs/backup.md`. |
+| Cópia das fotos e anexos ainda não ligada | P1 | Criar a chave só de leitura, agendar `db/tools/copia-arquivos.sh` e testar uma restauração (`docs/backup.md`, seção 7). |
 | Limite em memória | P2 | Mover para o contador do banco se houver mais de uma instância. |
 | Plano `free` em produção | P2 | Trocar de plano antes de operar com cliente pagante. |
 

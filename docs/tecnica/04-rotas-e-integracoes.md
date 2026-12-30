@@ -203,7 +203,7 @@ Os fluxos de `.github/workflows/` são seis:
 | `banco-producao.yml` | Só à mão, no ambiente `producao` | Confere ou aplica migrations, com ponto de restauração antes |
 | `copia-diaria.yml` | Todo dia às 04h23 UTC | Cópia cifrada do banco, só de leitura. Fica desligada até os segredos existirem |
 | `espelhar-imagens.yml` | Dia 1 de cada mês, 05h17 UTC | Espelha imagens de base para o registro do GitHub, com `.github/scripts/imagem-espelho.sh` |
-| `vigia-rotinas.yml` | Todo dia às 13h41 UTC | Lê `/api/rotinas` e abre ou fecha uma issue. Fica desligado até a variável `VIGIA_URL` existir |
+| `vigia-rotinas.yml` | Todo dia às 13h41 UTC | Lê `/api/rotinas` e abre ou fecha uma issue. Fica desligado até a variável `VIGIA_URL` existir. Com a variável `COPIA_ARQUIVOS_ULTIMA`, confere também a cópia das fotos |
 
 O arquivo `render.yaml` define `/api/health` como teste de saúde do serviço web.
 
