@@ -25,6 +25,15 @@ vi.mock("../tentativas", () => ({
   tentativaBloqueada: m.bloqueada,
   ipDoCliente: async () => "200.1.1.1",
 }));
+// A espera crescente por e-mail (0188) tem teste próprio (auth-actions.espera.test.ts); aqui fica fora para não
+// somar chamadas ao banco simulado que estes testes contam.
+vi.mock("../espera-login", () => ({
+  esperaLoginRestanteS: async () => 0,
+  registrarFalhaDeSenha: async () => 0,
+  registrarSucessoDeLogin: async () => undefined,
+  zerarEsperaDaConta: async () => undefined,
+  fraseDeEspera: () => "",
+}));
 vi.mock("../usuarios", () => ({
   RECUPERACAO_TTL_HORAS: 1,
   buscarUsuarioPorEmail: m.buscarUsuario,
@@ -186,6 +195,26 @@ describe("definirSenhaComTokenAction — aviso de senha alterada", () => {
     const r = await definirSenhaComTokenAction("tok", "nova-senha-123", { politica: true, maior18: true });
     expect(r.ok).toBe(false);
     expect(m.resetPassword).not.toHaveBeenCalled();
+  });
+
+  it("F7: senha longa demais diz o limite (e não 'link expirou'), sem gastar o token", async () => {
+    m.sqlRows = [{ id: "u1", email: "ana@x.com", tinha_senha: true }];
+    const r = await definirSenhaComTokenAction("tok", "a".repeat(5000));
+    expect(r).toEqual({ ok: false, error: "Use no máximo 128 caracteres." });
+    expect(m.resetPassword).not.toHaveBeenCalled();
+  });
+
+  it("F7: se o provedor recusar por tamanho (PASSWORD_TOO_LONG), a mensagem também é a do limite", async () => {
+    m.sqlRows = [{ id: "u1", email: "ana@x.com", tinha_senha: true }];
+    m.resetPassword.mockResolvedValueOnce({ ok: false, code: "PASSWORD_TOO_LONG", status: 400 });
+    const r = await definirSenhaComTokenAction("tok", "a".repeat(100));
+    expect(r).toEqual({ ok: false, error: "Use no máximo 128 caracteres." });
+  });
+
+  it("F7: trocar senha com senha longa demais diz o limite", async () => {
+    const r = await trocarSenhaAction("atual-123", "a".repeat(5000));
+    expect(r).toEqual({ ok: false, error: "Use no máximo 128 caracteres." });
+    expect(m.changePassword).not.toHaveBeenCalled();
   });
 
   it("T-259: recuperação (já tinha senha) não pede nem grava aceite", async () => {

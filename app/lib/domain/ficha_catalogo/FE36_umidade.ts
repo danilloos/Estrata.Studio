@@ -14,6 +14,7 @@
  * política cita a DNIT 456/2025-ME para agregados (texto da norma fora do repositório).
  */
 import type { FichaSpec } from "./_types";
+import { comFaixas } from "./_faixas_campos";
 
 export const FE36_TIPOS_MATERIAL = ["solo", "agregado_graudo", "agregado_miudo"] as const;
 const TIPO_MATERIAL_ROTULO: Record<(typeof FE36_TIPOS_MATERIAL)[number], string> = {
@@ -22,7 +23,7 @@ const TIPO_MATERIAL_ROTULO: Record<(typeof FE36_TIPOS_MATERIAL)[number], string>
   agregado_miudo: "Agregado miúdo",
 };
 
-export const FE36_UMIDADE: FichaSpec = {
+export const FE36_UMIDADE: FichaSpec = comFaixas({
   fe_code: "FE36",
   familia: "solos_agregados",
   titulo: "Ensaio de Umidade (solo e agregados)",
@@ -51,7 +52,7 @@ export const FE36_UMIDADE: FichaSpec = {
       name: "determinacoes",
       label: "Determinações de umidade (1 linha por cápsula)",
       tipo: "table_log_rows",
-      required: false,
+      required: true, // validar exige ao menos 1 registro preenchido (rascunho segue livre)
       logRowsConfig: {
         maxLinhas: 40,
         colunas: [
@@ -90,9 +91,14 @@ export const FE36_UMIDADE: FichaSpec = {
             label: "Umidade — status (limite configurado)",
             tipo: "number",
             decimals: 0,
+            // Limite ausente, nulo ou o "sem limite" de 100 % → status nulo (a tela mostra "Limite não configurado").
             formula_expr:
-              'tipo_material == "agregado_graudo" ? (umidade_pct <= lim_umid_agr_graudo_max_pct ? 1 : 0) : ' +
-              '(tipo_material == "agregado_miudo" ? (umidade_pct <= lim_umid_agr_miudo_max_pct ? 1 : 0) : 0 / 0)',
+              'tipo_material == "agregado_graudo" ? (lim_umid_agr_graudo_max_pct < 100 ? (umidade_pct <= lim_umid_agr_graudo_max_pct ? 1 : 0) : 0 / 0) : ' +
+              '(tipo_material == "agregado_miudo" ? (lim_umid_agr_miudo_max_pct < 100 ? (umidade_pct <= lim_umid_agr_miudo_max_pct ? 1 : 0) : 0 / 0) : 0 / 0)',
+            limite_expr:
+              // `|| 0`: material sem tipo vira "na" (a comparação com variável ausente daria null).
+              '((tipo_material == "agregado_graudo") || 0) ? lim_umid_agr_graudo_max_pct : ' +
+              '(((tipo_material == "agregado_miudo") || 0) ? lim_umid_agr_miudo_max_pct : "na")',
             norma: "política do cliente, asfalto 04 (graúdo ≤ 3 %, miúdo ≤ 4 %); DNIT 456/2025-ME",
             tooltip:
               "1 = umidade dentro do limite configurado do agregado (graúdo ou miúdo); 0 = acima. Solo não tem status.",
@@ -102,4 +108,4 @@ export const FE36_UMIDADE: FichaSpec = {
     },
   ],
   formulas: [],
-};
+});

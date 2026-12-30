@@ -13,6 +13,7 @@ import {
   validar,
   buildZodSchema,
   camposObrigatoriosVazios,
+  mensagemCompletude,
   buildFieldSchema,
   getSpec,
   isCampoTravado,
@@ -718,5 +719,31 @@ describe("validarMaxLinhasLog", () => {
   });
   it("sem o campo, sem erro", () => {
     expect(validarMaxLinhasLog(spec, {})).toBeNull();
+  });
+});
+
+describe("mensagemCompletude (concordância e frases próprias)", () => {
+  const campo = (label: string, tipo: "number" | "table_log_rows" = "number") => ({ name: label, label, tipo });
+  const base = { ...specComFormula };
+
+  it("um campo: singular; vários: plural", () => {
+    expect(mensagemCompletude(base, [campo("Massa A")])).toBe("Falta 1 campo obrigatório para validar: Massa A.");
+    expect(mensagemCompletude(base, [campo("Massa A"), campo("Massa B")])).toBe(
+      "Faltam 2 campos obrigatórios para validar: Massa A, Massa B."
+    );
+  });
+
+  it("ficha só de registros: pede ao menos uma linha na tabela", () => {
+    expect(mensagemCompletude(base, [campo("Furos (1 linha por furo)", "table_log_rows")])).toBe(
+      "Para validar, lance ao menos uma linha em Furos (1 linha por furo)."
+    );
+  });
+
+  it("índice de forma: frase própria", () => {
+    const fe12 = getSpec("FE12")!;
+    const vazios = camposObrigatoriosVazios(fe12, {});
+    expect(mensagemCompletude(fe12, vazios)).toBe(
+      "Para validar, preencha ao menos uma fração: % retido e as medidas dos grãos."
+    );
   });
 });

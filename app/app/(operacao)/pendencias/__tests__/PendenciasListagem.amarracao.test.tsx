@@ -21,6 +21,7 @@ const COUNTS_WITH_AMARRACAO: PendenciaCounts = {
   ensaio: 0,
   amarracao: 3,
   amostragem: 0,
+  aplicacao: 0,
   total: 5,
 };
 

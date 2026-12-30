@@ -6,7 +6,7 @@ import { render, screen } from "@testing-library/react";
  * de obra que o usuário não alcança, o Shell abre sem obra e sem escrita; o aceite dos Termos
  * continua valendo.
  */
-const h = vi.hoisted(() => ({ cookie: vi.fn(), montar: vi.fn(), redirect: vi.fn(), portal: vi.fn() }));
+const h = vi.hoisted(() => ({ soLab: vi.fn(), cookie: vi.fn(), montar: vi.fn(), redirect: vi.fn(), portal: vi.fn() }));
 
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
@@ -17,6 +17,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/auth", () => ({
   requireUser: async () => ({ id: "u1", email: "u@x.com" }),
   getActiveObraId: () => h.cookie(),
+  ehSoLaboratorio: () => h.soLab(),
 }));
 vi.mock("@/lib/shell/contexto", () => ({ montarContextoShell: (...a: unknown[]) => h.montar(...a) }));
 vi.mock("@/components/shell/Shell", () => ({ Shell: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
@@ -40,11 +41,12 @@ vi.mock("@/lib/hooks/usePodeEscrever", async (orig) => {
 
 import ConcessaoLayout from "../layout";
 
-const CTX = { precisaAceitar: false, escreve: true, obraAcessivel: true, accentVars: {}, sidebar: {}, topbar: {} };
+const CTX = { precisaAceitar: false, escreve: true, obraAcessivel: true, sidebar: {}, topbar: {} };
 
 beforeEach(() => {
   for (const f of Object.values(h)) f.mockReset();
   h.montar.mockResolvedValue(CTX);
+  h.soLab.mockResolvedValue(false);
 });
 
 describe("layout (concessao)", () => {
@@ -69,6 +71,15 @@ describe("layout (concessao)", () => {
     h.cookie.mockResolvedValue("o-velha");
     h.montar.mockResolvedValue({ ...CTX, obraAcessivel: false });
     render(await ConcessaoLayout({ children: <p>filho</p> }));
+    expect(screen.getByTestId("provider").dataset.escreve).toBe("false");
+    expect(h.portal).toHaveBeenCalledWith(undefined);
+  });
+
+  it("quem é só laboratório vê a moldura do papel dele, sem obra, mesmo com cookie antigo de obra", async () => {
+    h.soLab.mockResolvedValue(true);
+    h.cookie.mockResolvedValue("o1");
+    render(await ConcessaoLayout({ children: <p>filho</p> }));
+    expect(h.montar).toHaveBeenCalledWith({ id: "u1", email: "u@x.com" }, null, "laboratorio");
     expect(screen.getByTestId("provider").dataset.escreve).toBe("false");
     expect(h.portal).toHaveBeenCalledWith(undefined);
   });

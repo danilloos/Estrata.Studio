@@ -9,10 +9,20 @@ import { QrScanner } from "@/components/ui/QrScanner";
 import { Modal } from "@/components/ui/Modal";
 import { computeCalibracaoStatus } from "@/lib/equipamento/status";
 import {
+  CATEGORIAS,
+  CATEGORIA_LABEL,
+  SUBGRUPOS_ASFALTO,
+  SUBGRUPO_LABEL,
+  categoriaDaFamilia,
+  subgrupoDeAsfalto,
+} from "@/lib/ficha/categorias";
+import {
   consultarEquipamentoAction,
   abrirFichaAction,
   type EquipamentoResumo,
 } from "./actions";
+import { feLigaTraco } from "@/lib/ficha/status";
+import type { TracoOpcao } from "@/lib/ficha/traco";
 
 /**
  * NovaFichaWizard (funil Control S2, 2026-08-24) — entrada única do menu
@@ -49,22 +59,8 @@ export interface FeOption {
   familia: string;
 }
 
-interface ClasseOption {
-  value: string;
-  label: string;
-  familias: readonly string[];
-}
-
-/**
- * 3 classes pedidas pelo usuário — o catálogo tem 5 famílias; Ligantes
- * entra dentro de Asfalto (nenhuma FE usa familia="geral" hoje, conferido
- * no catálogo — nada fica órfão desta classificação).
- */
-const CLASSES: readonly ClasseOption[] = [
-  { value: "solos", label: "Solos", familias: ["solos_agregados"] },
-  { value: "asfalto", label: "Asfalto", familias: ["misturas_asfalticas", "ligantes"] },
-  { value: "concreto", label: "Concreto", familias: ["concreto_portland"] },
-];
+/** As classes são as categorias da lista de fichas (mesma ordem e rótulos, `lib/ficha/categorias.ts`). */
+const CLASSES = CATEGORIAS.map((c) => ({ value: c, label: CATEGORIA_LABEL[c] }));
 
 const STEPS = ["Equipamento", "Segmento e etapa", "Classe", "Ensaio", "Revisar"] as const;
 
@@ -92,7 +88,7 @@ const btnVoltar =
 const btnCancelar =
   "min-h-[44px] px-4 rounded-sm text-[15px] font-medium text-lichen hover:bg-parchment hover:text-forest-ink focus:outline-hidden focus-visible:ring-2 focus-visible:ring-accent-500/60 transition-colors";
 const btnAvancar =
-  "flex-1 min-h-[56px] rounded-sm bg-forest-ink text-parchment text-[15px] font-bold disabled:opacity-60 hover:bg-forest-ink-hover transition-colors";
+  "flex-1 min-h-[56px] rounded-sm bg-accent-700 text-paper text-[15px] font-bold disabled:opacity-60 hover:bg-accent-900 transition-colors";
 
 export function NovaFichaWizard({
   equipamentoInicial,
@@ -101,6 +97,7 @@ export function NovaFichaWizard({
   trechos,
   etapas,
   feCodes,
+  tracos = [],
   obraSelecionada,
   podeConfigurarEtapas = false,
 }: {
@@ -110,6 +107,8 @@ export function NovaFichaWizard({
   trechos: readonly TrechoOption[];
   etapas: readonly EtapaOption[];
   feCodes: readonly FeOption[];
+  /** Misturas da concessão da obra; aparecem só no ensaio de mistura asfáltica. */
+  tracos?: readonly TracoOpcao[];
   obraSelecionada: string;
   /** Admin pode cadastrar etapa em /admin/obras/[id] — habilita o link do aviso "Obra sem etapa". */
   podeConfigurarEtapas?: boolean;
@@ -131,6 +130,7 @@ export function NovaFichaWizard({
   const [comentarioEtapa, setComentarioEtapa] = useState("");
   const [classe, setClasse] = useState("");
   const [feCode, setFeCode] = useState("");
+  const [tracoId, setTracoId] = useState("");
 
   const [pending, setPending] = useState(false);
   const [erroAbrir, setErroAbrir] = useState<string | null>(null);
@@ -172,6 +172,7 @@ export function NovaFichaWizard({
     setObraId(novaObra);
     setTrechoId("");
     setEtapaObraId("");
+    setTracoId("");
     const params = new URLSearchParams();
     if (equipamento) params.set("equipamento", equipamento.id);
     else if (codigo.trim()) params.set("codigo", codigo.trim());
@@ -181,10 +182,10 @@ export function NovaFichaWizard({
 
   function aoEscolherClasse(novaClasse: string) {
     setClasse(novaClasse);
-    const opcao = CLASSES.find((c) => c.value === novaClasse);
     const feAtual = feCodes.find((f) => f.code === feCode);
-    if (opcao && feAtual && !opcao.familias.includes(feAtual.familia)) {
+    if (feAtual && categoriaDaFamilia(feAtual.familia) !== novaClasse) {
       setFeCode("");
+      setTracoId("");
     }
   }
 
@@ -200,6 +201,7 @@ export function NovaFichaWizard({
         comentarioEtapa: comentarioEtapa.trim() || undefined,
         feCode,
         equipamentoId: equipamento?.id,
+        tracoId: tracoId || undefined,
       });
       if (!result.ok) {
         setErroAbrir(result.error);
@@ -230,8 +232,13 @@ export function NovaFichaWizard({
 
   const classeOpcao = CLASSES.find((c) => c.value === classe);
   const feCodesFiltrados = classeOpcao
-    ? feCodes.filter((f) => classeOpcao.familias.includes(f.familia))
+    ? feCodes.filter((f) => categoriaDaFamilia(f.familia) === classeOpcao.value)
     : feCodes;
+  const opcaoFe = (f: FeOption) => (
+    <option key={f.code} value={f.code}>
+      {f.code} — {f.label}
+    </option>
+  );
 
   const trechoLabel = trechos.find((t) => t.id === trechoId)?.label ?? trechoId;
   const etapaLabel = etapas.find((e) => e.id === etapaObraId)?.nome ?? etapaObraId;
@@ -296,7 +303,7 @@ export function NovaFichaWizard({
               type="submit"
               disabled={buscando}
               data-testid="nova-ficha-btn-consultar"
-              className="min-h-[56px] px-5 rounded-sm bg-forest-ink text-parchment text-[15px] font-bold disabled:opacity-60 hover:bg-forest-ink-hover transition-colors whitespace-nowrap"
+              className="min-h-[56px] px-5 rounded-sm bg-accent-700 text-paper text-[15px] font-bold disabled:opacity-60 hover:bg-accent-900 transition-colors whitespace-nowrap"
             >
               {buscando ? "Consultando…" : "Consultar"}
             </button>
@@ -344,7 +351,7 @@ export function NovaFichaWizard({
         >
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-app-label font-sans font-semibold text-lichen uppercase tracking-wide">
+              <p className="text-app-label font-sans font-semibold text-lichen">
                 Equipamento
               </p>
               <p className="text-[18px] font-bold text-forest-ink leading-tight">
@@ -554,18 +561,48 @@ export function NovaFichaWizard({
             <select
               id="nova-ficha-fe"
               value={feCode}
-              onChange={(e) => setFeCode(e.target.value)}
+              onChange={(e) => {
+                setFeCode(e.target.value);
+                if (!feLigaTraco(e.target.value)) setTracoId("");
+              }}
               data-testid="nova-ficha-select-fe"
               className={selectCls}
             >
               <option value="">Selecione a ficha de ensaio…</option>
-              {feCodesFiltrados.map((f) => (
-                <option key={f.code} value={f.code}>
-                  {f.code} — {f.label}
-                </option>
-              ))}
+              {classe === "asfalto"
+                ? SUBGRUPOS_ASFALTO.map((s) => {
+                    const doSubgrupo = feCodesFiltrados.filter((f) => subgrupoDeAsfalto(f.familia, f.code) === s);
+                    return doSubgrupo.length > 0 ? (
+                      <optgroup key={s} label={SUBGRUPO_LABEL[s]}>
+                        {doSubgrupo.map(opcaoFe)}
+                      </optgroup>
+                    ) : null;
+                  })
+                : feCodesFiltrados.map(opcaoFe)}
             </select>
           </div>
+
+          {feLigaTraco(feCode) && tracos.length > 0 && (
+            <div>
+              <label htmlFor="nova-ficha-traco" className={labelCls}>
+                Mistura (traço de projeto), opcional
+              </label>
+              <select
+                id="nova-ficha-traco"
+                value={tracoId}
+                onChange={(e) => setTracoId(e.target.value)}
+                data-testid="nova-ficha-select-traco"
+                className={selectCls}
+              >
+                <option value="">Não informar agora</option>
+                {tracos.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.rotulo}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div className="flex gap-2 pt-1">
             <button type="button" onClick={() => setStep(3)} className={btnVoltar}>
@@ -626,6 +663,12 @@ export function NovaFichaWizard({
                 {feCode} — {feLabel}
               </dd>
             </div>
+            {tracoId && (
+              <div>
+                <dt className="text-app-label text-lichen">Mistura</dt>
+                <dd className="font-semibold text-forest-ink">{tracos.find((t) => t.id === tracoId)?.rotulo ?? tracoId}</dd>
+              </div>
+            )}
           </dl>
           <p className="text-app-label text-mist">
             A ficha abre em status <strong>rascunho</strong> — os dados do

@@ -418,6 +418,11 @@ export async function attachPontoFoto(params: {
   pontoColetaId: string;
   jazidaId: string;
   file: File;
+  /**
+   * Identificador do envio (gerado no aparelho; mesmo mecanismo de `attachFoto`, sem migration). Vira o `id` da linha
+   * (chave primária) e entra no caminho do arquivo: o segundo envio igual devolve a mesma foto, sem arquivo nem linha nova.
+   */
+  envioId?: string;
 }): Promise<{ id?: string; error?: string }> {
   const supabase = await createServerClient();
   const user = await requireUser();
@@ -429,7 +434,22 @@ export async function attachPontoFoto(params: {
     };
   }
 
-  const nome = `${Date.now()}-${params.file.name.replace(/[^\w.\-]/g, "_")}`;
+  const { envioId } = params;
+  const jaGravado = async (): Promise<string | null> => {
+    const { data: ja } = await supabase
+      .from("ponto_coleta_foto")
+      .select("id")
+      .eq("id", envioId)
+      .eq("ponto_coleta_id", params.pontoColetaId)
+      .maybeSingle();
+    return (ja?.id as string | undefined) ?? null;
+  };
+  if (envioId) {
+    const ja = await jaGravado();
+    if (ja) return { id: ja };
+  }
+
+  const nome = `${envioId ?? Date.now()}-${params.file.name.replace(/[^\w.\-]/g, "_")}`;
   const path = `${tenantId}/${params.jazidaId}/${params.pontoColetaId}/${nome}`;
 
   const { error: upErr } = await supabase.storage.from("campo-fotos").upload(path, params.file, {
@@ -437,7 +457,10 @@ export async function attachPontoFoto(params: {
     upsert: false,
     contentType: params.file.type || "image/jpeg",
   });
-  if (upErr) {
+  // Com identificador, "o arquivo já existe" = envio anterior subiu e morreu antes de gravar a linha: segue e grava.
+  const arquivoJaEstava =
+    !!envioId && !!upErr && (/already exists|duplicate/i.test(upErr.message) || String((upErr as { statusCode?: unknown }).statusCode) === "409");
+  if (upErr && !arquivoJaEstava) {
     logger.warn({ err: upErr }, "[jazida.attachPontoFoto] upload");
     return { error: "Falha no upload da foto." };
   }
@@ -445,6 +468,7 @@ export async function attachPontoFoto(params: {
   const { data, error: dbErr } = await supabase
     .from("ponto_coleta_foto")
     .insert({
+      ...(envioId ? { id: envioId } : {}),
       tenant_id: tenantId,
       ponto_coleta_id: params.pontoColetaId,
       storage_key: path,
@@ -455,6 +479,14 @@ export async function attachPontoFoto(params: {
     })
     .select("id")
     .single();
+  if (dbErr && envioId && (dbErr as { code?: string }).code === "23505") {
+    // Dois envios iguais ao mesmo tempo: o outro gravou primeiro (mesmo arquivo, fica). Se o id é de outro registro, apaga o arquivo.
+    const ja = await jaGravado();
+    if (ja) return { id: ja };
+    const { error: rmErr } = await supabase.storage.from("campo-fotos").remove([path]);
+    if (rmErr) logger.warn({ err: rmErr }, "[jazida.attachPontoFoto] storage (objeto órfão)");
+    return { error: "Não deu para confirmar este envio. Selecione a foto e tente enviar de novo." };
+  }
   if (dbErr) {
     logger.warn({ err: dbErr }, "[jazida.attachPontoFoto] registro");
     return { error: "Foto enviada, mas falhou ao registrar." };

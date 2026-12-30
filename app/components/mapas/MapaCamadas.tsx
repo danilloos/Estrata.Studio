@@ -76,7 +76,7 @@ const LAYER_PREFIX = "camada-layer-";
 const LAYER_SONDAGENS = LAYER_PREFIX + "sondagens";
 
 /**
- * T-159 fatia 4 — os chips das 13 camadas entram escalonados (entidades e
+ * T-159 fatia 4 — os chips das camadas entram escalonados (entidades e
  * depois analíticas, numa sequência só), em vez de aparecerem todos juntos.
  *
  * A alternativa de fazer a própria layer WebGL surgir com fade foi descartada:
@@ -128,12 +128,19 @@ function toFeatureCollectionCalor(
   };
 }
 
+/** As três situações de NC saem do mesmo ponto (a obra): deslocadas para os lados, uma não cobre a outra. */
+const DESLOCAMENTO_BOLHA: Partial<Record<CamadaAnaliticaId, [number, number]>> = {
+  ncs_canceladas: [-18, 0],
+  ncs_encerradas: [18, 0],
+};
+
 /** Bolha: raio ∝ sqrt(valor) (achata outliers; stops calibrados numa faixa
  * Brasil-típica por período — ajustar se dados reais destoarem muito). */
 function makeBolhaLayer(
   layerId: string,
   sourceId: string,
-  cor: string
+  cor: string,
+  deslocamento: [number, number] = [0, 0]
 ): maplibregl.CircleLayerSpecification {
   return {
     id: layerId,
@@ -151,6 +158,7 @@ function makeBolhaLayer(
         71, 34, // sqrt(5000)
       ],
       "circle-opacity": 0.55,
+      "circle-translate": deslocamento,
       "circle-stroke-color": "#ffffff",
       "circle-stroke-width": 1.5,
     },
@@ -196,7 +204,7 @@ function todasAtivas(): Record<CamadaEntidadeId, boolean> {
 
 /**
  * Defaults das analíticas: produção de usinas ligada (status quo T-155), as
- * 6 novas desligadas — ligar tudo de início poluiria o mapa de gestão.
+ * outras desligadas — ligar tudo de início poluiria o mapa de gestão.
  */
 function analiticasDefaults(): Record<CamadaAnaliticaId, boolean> {
   return Object.fromEntries(
@@ -206,7 +214,9 @@ function analiticasDefaults(): Record<CamadaAnaliticaId, boolean> {
 
 const ANALITICAS_VAZIAS: CamadasAnaliticasData = {
   producao_usinas: [],
-  ncs_obra: [],
+  ncs_tratamento: [],
+  ncs_encerradas: [],
+  ncs_canceladas: [],
   rap_patios: [],
   aplicacao_massa: [],
   nfe_usinas: [],
@@ -216,7 +226,7 @@ const ANALITICAS_VAZIAS: CamadasAnaliticasData = {
 
 export interface MapaCamadasProps {
   camadas: CamadasEntidadeData;
-  /** Eventos brutos das 7 camadas analíticas (1 evento = 1 registro) —
+  /** Eventos brutos das 9 camadas analíticas (1 evento = 1 registro) —
    * carregados de uma vez (`loadCamadasAnaliticas`) e agregados no client. */
   analiticas?: CamadasAnaliticasData;
   /**
@@ -289,13 +299,15 @@ export function MapaCamadas({
     router.push(qs ? `/mapas?${qs}` : "/mapas", { scroll: false });
   };
 
-  // Agregação das 5 bolhas — roda a cada mudança de filtro/dados, em memória.
-  // Record completo sobre os 7 ids: camadas de calor entram com [] (sem
+  // Agregação das 7 bolhas — roda a cada mudança de filtro/dados, em memória.
+  // Record completo sobre os 9 ids: camadas de calor entram com [] (sem
   // bolha), o que deixa o index por meta.id type-safe sem casts.
   const bolhas = useMemo<Record<CamadaAnaliticaId, readonly PontoBolha[]>>(
     () => ({
       producao_usinas: agregarProducaoPorUsina(analiticas.producao_usinas, filtroTemporal),
-      ncs_obra: agregarNcsPorObra(analiticas.ncs_obra, filtroTemporal),
+      ncs_tratamento: agregarNcsPorObra(analiticas.ncs_tratamento, filtroTemporal, "ncs_tratamento"),
+      ncs_encerradas: agregarNcsPorObra(analiticas.ncs_encerradas, filtroTemporal, "ncs_encerradas"),
+      ncs_canceladas: agregarNcsPorObra(analiticas.ncs_canceladas, filtroTemporal, "ncs_canceladas"),
       rap_patios: agregarRapPorPatio(analiticas.rap_patios, filtroTemporal),
       aplicacao_massa: [],
       nfe_usinas: agregarNfePorUsina(analiticas.nfe_usinas, filtroTemporal),
@@ -313,7 +325,9 @@ export function MapaCamadas({
   const calores = useMemo<Record<CamadaAnaliticaId, readonly PontoCalor[]>>(
     () => ({
       producao_usinas: [],
-      ncs_obra: [],
+      ncs_tratamento: [],
+      ncs_encerradas: [],
+      ncs_canceladas: [],
       rap_patios: [],
       aplicacao_massa: agregarAplicacaoCalor(analiticas.aplicacao_massa, filtroTemporal),
       nfe_usinas: [],
@@ -413,7 +427,7 @@ export function MapaCamadas({
           map.addSource(sourceId, { type: "geojson", data });
         }
         if (!map.getLayer(layerId)) {
-          map.addLayer(makeBolhaLayer(layerId, sourceId, meta.cor));
+          map.addLayer(makeBolhaLayer(layerId, sourceId, meta.cor, DESLOCAMENTO_BOLHA[meta.id]));
           map.setLayoutProperty(
             layerId,
             "visibility",

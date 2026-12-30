@@ -4,6 +4,9 @@ import { useRef, type KeyboardEvent } from "react";
 import clsx from "clsx";
 import type { Campo } from "@/lib/domain/ficha_catalogo/_types";
 import { NumeroInput } from "@/components/fichas/NumeroInput";
+import { limitesDe } from "@/lib/domain/ficha_catalogo/_faixas";
+import { avaliarDataColeta } from "@/lib/domain/ficha_catalogo/_data_coleta";
+import { hojeLocal } from "@/lib/domain/format";
 import {
   inputCls,
   tipoToInputType,
@@ -150,7 +153,7 @@ export function GradeCell({
 
   // T-197: número é texto pt-BR com rascunho (`NumeroInput`), não
   // `type="number"` — o navegador em pt-BR gravava "1.234,5" como 1,2345.
-  // Faixa (min/max) e casas decimais seguem validadas no servidor.
+  // O bloqueio e o aviso de faixa aparecem no campo (`limites`); o servidor recusa só o bloqueio.
   if (campo.tipo === "number") {
     return (
       <NumeroInput
@@ -161,6 +164,7 @@ export function GradeCell({
         tabIndex={tabIndex}
         disabled={isLocked}
         placeholder={campo.placeholder}
+        limites={limitesDe(campo)}
         value={typeof value === "number" ? value : null}
         casas={isLocked ? campo.decimals : undefined}
         readOnly={isCurrent && !isEditing}
@@ -175,7 +179,11 @@ export function GradeCell({
   // text/date/time/datetime/multiselect (multiselect não suportado aqui).
   const inputType = tipoToInputType(campo.tipo);
 
-  return (
+  // Data da coleta: depois de hoje é erro (o servidor recusa); mais de 60 dias é só alerta (grava).
+  const dataColeta =
+    campo.tipo === "date" && campo.name === "data_coleta" ? avaliarDataColeta(value, hojeLocal()) : null;
+
+  const entrada = (
     <input
       ref={inputRef as React.RefObject<HTMLInputElement>}
       id={`grade-cell-${campo.name}`}
@@ -190,7 +198,24 @@ export function GradeCell({
       onChange={(e) => onChange(parseInputValue(e.target.value, campo.tipo))}
       onFocus={onStartEdit}
       onKeyDown={onKeyDown}
-      className={inputCls(severidade, isCurrent, isReadOnly, isTravado)}
+      className={inputCls(dataColeta?.estado === "bloqueio" ? "erro" : dataColeta?.estado === "aviso" ? "alerta" : severidade, isCurrent, isReadOnly, isTravado)}
     />
+  );
+
+  if (!dataColeta || dataColeta.estado === "ok") return entrada;
+  return (
+    <>
+      {entrada}
+      <p
+        data-testid="data-coleta-aviso"
+        role={dataColeta.estado === "bloqueio" ? "alert" : "status"}
+        className={clsx(
+          "mt-1 text-[12px]",
+          dataColeta.estado === "bloqueio" ? "text-status-block-text" : "text-status-warn-text"
+        )}
+      >
+        {dataColeta.mensagem}
+      </p>
+    </>
   );
 }

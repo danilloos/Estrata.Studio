@@ -1,3 +1,5 @@
+import { SetaIcon } from "@/components/icons/sinais";
+import type { ElementType } from "react";
 import Link from "next/link";
 import clsx from "clsx";
 import { BackLink } from "@/components/ui/BackLink";
@@ -70,6 +72,8 @@ export interface PilhaDetalheProps {
     prev: AnexoUploadState,
     formData: FormData
   ) => Promise<AnexoUploadState>;
+  /** `podeVerLotes()`: sem ele (apontador) o ticket aparece sem link para `/lotes`. */
+  podeVerLote?: boolean;
 }
 
 export function PilhaDetalhe({
@@ -80,6 +84,7 @@ export function PilhaDetalhe({
   anexarFotoAction,
   criarLevantamentoAction,
   anexarLevantamentoFotoAction,
+  podeVerLote = true,
 }: PilhaDetalheProps) {
   return (
     <div
@@ -96,7 +101,7 @@ export function PilhaDetalhe({
         className="flex items-center gap-3 flex-wrap"
         data-testid="pilha-detalhe-header"
       >
-        <h1 className="font-sans font-bold text-forest-ink text-2xl">
+        <h1 className="font-display text-app-h1 text-forest-ink">
           {pilha.nome}
         </h1>
         <StatusBadge
@@ -124,7 +129,7 @@ export function PilhaDetalhe({
           levantamentos={levantamentos}
           criadoEm={pilha.criado_em}
         />
-        <LotesReutilizaram lotes={lotes} />
+        <LotesReutilizaram lotes={lotes} podeVerLote={podeVerLote} />
       </div>
 
       {/* Fotos de campo (T-110) — anexo polimórfico, padrão FotosCampoPanel (T-66) */}
@@ -190,7 +195,7 @@ function MetricasPilha({ pilha }: MetricasPilhaProps) {
         className="bg-paper border border-subtle rounded-[10px] px-[18px] py-4"
         data-testid="pilha-metrica-localizacao"
       >
-        <div className="font-sans font-semibold text-lichen text-[10.5px] uppercase tracking-[0.04em] mb-2">
+        <div className="font-sans font-semibold text-lichen text-[13px] mb-2">
           Localização
         </div>
         <div className="font-sans font-bold text-forest-ink text-[15px] leading-[1.3]">
@@ -218,7 +223,7 @@ function MetricasPilha({ pilha }: MetricasPilhaProps) {
         className="bg-paper border border-subtle rounded-[10px] px-[18px] py-4"
         data-testid="pilha-metrica-volume"
       >
-        <div className="font-sans font-semibold text-lichen text-[10.5px] uppercase tracking-[0.04em] mb-2">
+        <div className="font-sans font-semibold text-lichen text-[13px] mb-2">
           Volume estimado
         </div>
         <div className="font-sans font-bold text-forest-ink text-xl leading-none">
@@ -236,7 +241,7 @@ function MetricasPilha({ pilha }: MetricasPilhaProps) {
         className="bg-paper border border-subtle rounded-[10px] px-[18px] py-4"
         data-testid="pilha-metrica-massa"
       >
-        <div className="font-sans font-semibold text-lichen text-[10.5px] uppercase tracking-[0.04em] mb-2">
+        <div className="font-sans font-semibold text-lichen text-[13px] mb-2">
           Massa (vol.↔massa)
         </div>
         <div className="font-sans font-bold text-forest-ink text-xl leading-none">
@@ -318,7 +323,7 @@ function QualidadePilha({ pilha }: { pilha: PilhaDetail }) {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {campos.map((c) => (
           <div key={c.key} data-testid={`pilha-qualidade-${c.key}`}>
-            <div className="font-sans font-semibold text-lichen text-[10.5px] uppercase tracking-[0.04em] mb-1.5">
+            <div className="font-sans font-semibold text-lichen text-[13px] mb-1.5">
               {c.label}
             </div>
             <div className="font-sans font-bold text-forest-ink text-xl leading-none">
@@ -416,9 +421,11 @@ function HistoricoLevantamentos({
 
 interface LotesReutilizaramProps {
   lotes: LoteReutilizouRap[];
+  podeVerLote: boolean;
 }
 
-function LotesReutilizaram({ lotes }: LotesReutilizaramProps) {
+function LotesReutilizaram({ lotes, podeVerLote }: LotesReutilizaramProps) {
+  const Linha: ElementType = podeVerLote ? Link : "div";
   return (
     <section
       className="bg-paper border border-subtle rounded-lg p-5"
@@ -448,15 +455,14 @@ function LotesReutilizaram({ lotes }: LotesReutilizaramProps) {
         >
           {lotes.map((lote) => (
             <li key={lote.id}>
-              <Link
-                href={`/lotes/${lote.id}`}
+              <Linha
+                {...(podeVerLote ? { href: `/lotes/${lote.id}` } : {})}
                 className={clsx(
                   "flex items-center justify-between gap-3 px-3.5 py-3",
                   "border border-subtle rounded-lg",
-                  "hover:border-accent-500 hover:bg-status-ok-bg",
-                  "transition-colors"
+                  podeVerLote && "hover:border-accent-500 hover:bg-status-ok-bg transition-colors"
                 )}
-                data-testid={`pilha-lote-link-${lote.id}`}
+                data-testid={podeVerLote ? `pilha-lote-link-${lote.id}` : `pilha-lote-${lote.id}`}
                 data-lote-id={lote.id}
                 data-lote-status={lote.status}
               >
@@ -477,9 +483,9 @@ function LotesReutilizaram({ lotes }: LotesReutilizaramProps) {
                     </span>
                   )}
                   <StatusBadge status={lote.status} />
-                  <span className="text-lichen font-bold">›</span>
+                  {podeVerLote && <SetaIcon className="flex-none text-lichen" />}
                 </span>
-              </Link>
+              </Linha>
             </li>
           ))}
         </ul>

@@ -1,4 +1,6 @@
+import { ConfereIcon } from "@/components/icons/sinais";
 import Link from "next/link";
+import { BaixarIcon, ExportarPlanilhaIcon } from "@/components/icons/acao";
 import { z } from "@/lib/zod";
 import { listProjetosOptions } from "@/lib/admin/queries";
 import {
@@ -85,8 +87,7 @@ export default async function ImplantacaoPage({
   return (
     <div>
       <header>
-        <div className="pill-category inline-block">Implantação</div>
-        <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">Configuração da concessão</h1>
+        <h1 className="font-display text-app-h1 text-forest-ink">Configuração da concessão</h1>
         <p className="mt-1 text-app-body text-lichen max-w-2xl">
           Cadastre a malha rodoviária completa da concessão e depois divida-a em lotes, obras e
           segmentos. Cada etapa grava na hora — dá para parar e voltar depois.
@@ -161,8 +162,8 @@ function Stepper({
             e.chave === exibida
               ? "bg-forest-ink text-parchment"
               : disponivel
-                ? "bg-paper elev-lattice text-forest-ink hover:bg-[rgba(0,31,31,0.04)]"
-                : "bg-[rgba(0,31,31,0.03)] text-mist"
+                ? "bg-paper elev-lattice text-forest-ink hover:bg-forest-ink/4"
+                : "bg-forest-ink/3 text-mist"
           }`;
           return (
             <li key={e.chave}>
@@ -176,7 +177,7 @@ function Stepper({
                   aria-current={e.chave === exibida ? "step" : undefined}
                 >
                   {rotulo}
-                  {concluida && <span aria-label="concluída">✓</span>}
+                  {concluida && <ConfereIcon role="img" aria-hidden={undefined} aria-label="concluída" />}
                 </Link>
               ) : (
                 <span className={classe}>{rotulo}</span>
@@ -221,7 +222,7 @@ function EtapaConcessao({
                 className={`block rounded-card px-4 py-3 text-app-card ${
                   c.id === escolhidaId
                     ? "bg-forest-ink text-parchment"
-                    : "bg-paper elev-lattice text-forest-ink hover:bg-[rgba(0,31,31,0.04)]"
+                    : "bg-paper elev-lattice text-forest-ink hover:bg-forest-ink/4"
                 }`}
                 aria-current={c.id === escolhidaId ? "true" : undefined}
               >
@@ -259,7 +260,8 @@ function EtapaMalha({
             <Link href="/admin/implantacao/ajuda-kmz" className="underline text-forest-ink">
               Como montar o KMZ
             </Link>
-            <a href="/modelos/modelo-malha.kml" download className="underline text-forest-ink">
+            <a href="/modelos/modelo-malha.kml" download className="inline-flex items-center gap-1.5 underline text-forest-ink">
+              <BaixarIcon width={16} height={16} />
               Baixar modelo .kml
             </a>
           </div>
@@ -271,10 +273,10 @@ function EtapaMalha({
           <div className="mt-4 rounded-card bg-paper elev-lattice overflow-hidden">
             <table className="w-full border-collapse" data-testid="malha-resumo">
               <thead>
-                <tr className="bg-forest-ink text-parchment text-left">
-                  <th className="px-4 py-2.5 text-app-eyebrow font-mono uppercase tracking-[0.06em]">Rodovia</th>
-                  <th className="px-4 py-2.5 text-app-eyebrow font-mono uppercase tracking-[0.06em]">Extensão (km)</th>
-                  <th className="px-4 py-2.5 text-app-eyebrow font-mono uppercase tracking-[0.06em] text-right">Marcos</th>
+                <tr className="bg-cabecalho text-forest-ink text-left">
+                  <th className="px-4 py-2.5 text-app-eyebrow font-mono">Rodovia</th>
+                  <th className="px-4 py-2.5 text-app-eyebrow font-mono">Extensão (km)</th>
+                  <th className="px-4 py-2.5 text-app-eyebrow font-mono text-right">Marcos</th>
                 </tr>
               </thead>
               <tbody>
@@ -309,8 +311,9 @@ function EtapaMalha({
           <a
             href={`/api/malha/${concessao.id}/export`}
             download
-            className="btn btn-sm mt-3 inline-block"
+            className="btn btn-sm mt-3 inline-flex items-center gap-2"
           >
+            <ExportarPlanilhaIcon width={20} height={20} />
             Exportar planilha (.xlsx)
           </a>
           <ReimportarPlanilha projetoId={concessao.id} />

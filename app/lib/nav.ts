@@ -29,7 +29,7 @@
  *
  * **T-98 item 4 (2026-08-30):** "Estoque de Ligante" saiu do menu — os saldos
  * e ajustes (ligante + RAP) viraram drill-down de `/usinas/[id]`; a rota
- * `/estoque-ligante` redireciona (308) pra `/usinas`, mesmo padrão de
+ * `/estoque-ligante` redireciona (308) pra `/ligantes`, mesmo padrão de
  * `/patios-fresado`→`/rap` (T-97). `/estudos` segue pendente do cluster
  * (T-98 item 5).
  *
@@ -48,7 +48,7 @@
  * ("administra" = admin do cliente ou Master, mesma regra do `requireAdmin`;
  * "plataforma" = só Master), passado a `menuDoPapel`.
  */
-import { USER_ROLES, papelVeRelatorios, type UserRole } from "@/lib/admin/schema";
+import { PAPEL_LABORATORIO, USER_ROLES, papelVeFichas, papelVeRelatorios, type UserRole } from "@/lib/admin/schema";
 
 export type NavGroupKey =
   | "plataforma"
@@ -79,11 +79,18 @@ export interface NavItem {
   acesso?: keyof NavAcesso;
   /** Só a rota exata marca o item ativo (`/admin` não pode marcar `/admin/...`). */
   exato?: boolean;
+  /** Outras rotas que também marcam este item ativo (telas que vivem dentro dele, mas não são sub-rota). */
+  tambem?: readonly string[];
   /**
    * P-04: tela de relatório ("Ver relatórios" da matriz). Só aparece para papel que vê relatórios
    * (`papelVeRelatorios`, a mesma regra de `podeVerRelatorios` na página e do banco).
    */
   relatorio?: true;
+  /**
+   * 0227: o item de relatório que o laboratório também abre (`papelVeFichas` = vê relatórios ou é laboratório).
+   * Vale só junto de `relatorio`; Indicadores e Não conformidades não levam.
+   */
+  fichas?: true;
 }
 
 export const NAV_GROUP_ORDER: NavGroupKey[] = [
@@ -131,6 +138,8 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/lotes", label: "Usinagem", group: "usina", papeis: [...GESTAO, "operador", "fiscal_usina"] },
   // T-250: saída de carga da usina (celular do fiscal da usina).
   { href: "/saidas", label: "Saídas de carga", group: "usina", papeis: [...GESTAO, "operador", "fiscal_usina"] },
+  // Conta de ligante (0249): pedido e chegada; o leitor consulta.
+  { href: "/ligantes", label: "Ligantes", group: "usina", papeis: [...GESTAO, "operador", "fiscal_usina", "leitor"] },
   { href: "/rap", label: "Pilhas de RAP", group: "usina", papeis: [...GESTAO, "operador"] },
   // Pista.
   { href: "/fresagem", label: "Fresagem", group: "pista", papeis: [...GESTAO, "operador"] },
@@ -140,13 +149,21 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/producao", label: "Produção", group: "pista", papeis: [...GESTAO, "operador"] },
   // Laboratório. "Controle Tecnológico" (/fichas/nova) sai do menu: vira o
   // botão "Nova ficha" em passo seguinte.
-  { href: "/fichas", label: "Fichas de ensaio", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor"], relatorio: true },
+  // O laboratório abre só esta tela (0227), com todas as fichas da concessão dele, e a de recebimento de testemunhos (0245).
+  // O concreto moldado (0234) vive em /fichas?categoria=concreto; `/concreto/<id>` (a moldagem) marca este item.
+  { href: "/fichas", label: "Fichas de ensaio", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor", PAPEL_LABORATORIO], relatorio: true, fichas: true, tambem: ["/concreto"] },
+  { href: "/recebimento", label: "Recebimento de testemunhos", group: "laboratorio", papeis: [...GESTAO, "operador", PAPEL_LABORATORIO] },
+  // Amostra colhida (0254): quem está no campo registra e envia; o laboratório recebe; o leitor consulta.
+  { href: "/amostras", label: "Amostras", group: "laboratorio", papeis: [...GESTAO, "operador", "fiscal_usina", "apontador", "leitor", PAPEL_LABORATORIO] },
   { href: "/ensaios", label: "Ensaios", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor"] },
   { href: "/estudos", label: "Estudos e dosagem", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor"] },
   { href: "/dimensionamento", label: "Dimensionamento", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor"] },
   // Acervo.
   { href: "/jazidas", label: "Jazidas e pedreiras", group: "acervo", papeis: [...GESTAO, "operador", "leitor"] },
   { href: "/sondagens", label: "Sondagens", group: "acervo", papeis: [...GESTAO, "operador", "leitor"] },
+  { href: "/cadastro", label: "Cadastro rodoviário", group: "acervo", papeis: [...GESTAO, "operador", "leitor"] },
+  // Mesma tela da aba "Perfil da rodovia" do Cadastro Rodoviário: todos veem, só o administrador edita (na tela e no banco).
+  { href: "/cadastro/perfil", label: "Perfil da rodovia", group: "acervo", papeis: [...GESTAO, "operador", "leitor"] },
   // Cadastros.
   { href: "/usinas", label: "Usinas", group: "cadastros", papeis: GESTAO },
   { href: "/empreiteiras", label: "Empreiteiras", group: "cadastros", papeis: GESTAO },
@@ -160,6 +177,8 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/admin/insumos", label: "Insumos padrão", group: "plataforma", papeis: [], acesso: "plataforma" },
   // Administração — mesmas rotas do antigo menu de `(admin)/layout.tsx`.
   { href: "/admin", label: "Visão geral da administração", group: "implantacao", papeis: [], acesso: "administra", exato: true },
+  // Cadastro, logos, cor e prazo automático da NC da empresa de quem entrou.
+  { href: "/admin/minha-empresa", label: "Minha empresa", group: "implantacao", papeis: [], acesso: "administra" },
   { href: "/admin/implantacao", label: "Implantação", group: "implantacao", papeis: [], acesso: "administra" },
   { href: "/admin/projetos", label: "Projetos", group: "implantacao", papeis: [], acesso: "administra" },
   // T-166: ordem da hierarquia — Concessão › Lote › Obra.
@@ -167,6 +186,8 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/admin/obras", label: "Obras", group: "implantacao", papeis: [], acesso: "administra" },
   // T-281: revisão dos trechos homogêneos, da divisão das obras e dos acessos.
   { href: "/admin/trechos", label: "Trechos homogêneos", group: "implantacao", papeis: [], acesso: "administra" },
+  // Superfície topográfica inteira (migrations 0215 a 0221): só leitura — superfícies, arquivos, pontos e uso do teto.
+  { href: "/admin/superficies", label: "Superfícies topográficas", group: "implantacao", papeis: [], acesso: "administra" },
   { href: "/admin/usuarios", label: "Usuários", group: "pessoas", papeis: [], acesso: "administra" },
   { href: "/admin/permissoes", label: "Permissões", group: "pessoas", papeis: [], acesso: "administra" },
   // T-269: política de privacidade do cliente (controlador).
@@ -202,7 +223,7 @@ export function menuDoPapel(
       (item) =>
         item.group === key &&
         (item.acesso ? acesso[item.acesso] : item.papeis.includes(efetivo)) &&
-        (!item.relatorio || papelVeRelatorios(efetivo))
+        (!item.relatorio || papelVeRelatorios(efetivo) || (item.fichas === true && papelVeFichas(efetivo)))
     ),
   })).filter((group) => group.items.length > 0);
 }
@@ -215,15 +236,18 @@ export function menuDoPapel(
  */
 export function getActiveNavItem(pathname: string): NavItem | null {
   let best: NavItem | null = null;
+  let bestLen = -1;
   for (const item of NAV_ITEMS) {
-    const prefix = item.href;
-    if (
-      pathname === prefix ||
-      (!item.exato && pathname.startsWith(`${prefix}/`))
-    ) {
-      // Mantém o de prefixo mais longo (mais específico).
-      if (!best || prefix.length > best.href.length) {
-        best = item;
+    for (const prefix of [item.href, ...(item.tambem ?? [])]) {
+      if (
+        pathname === prefix ||
+        (!item.exato && pathname.startsWith(`${prefix}/`))
+      ) {
+        // Mantém o de prefixo mais longo (mais específico).
+        if (prefix.length > bestLen) {
+          best = item;
+          bestLen = prefix.length;
+        }
       }
     }
   }
@@ -260,7 +284,7 @@ export function acessoAdminDoMenu(args: {
 }
 
 /** Até quantos destinos o menu pode ter para o celular usar a barra inferior (T-275 M4). */
-export const MAX_DESTINOS_BARRA_INFERIOR = 3;
+export const MAX_DESTINOS_BARRA_INFERIOR = 5;
 
 /** Barra inferior no celular só para menus curtos (hoje: apontador e fiscal da usina). */
 export function usaBarraInferior(grupos: NavGroup[]): boolean {

@@ -34,7 +34,16 @@ vi.mock("@/lib/neon/tentativas", () => ({ tentativaBloqueada: vi.fn(), ipDoClien
 vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ id: "user-1" }) }));
 vi.mock("@/lib/tenant", () => ({ resolveTenantId: tenantDe }));
 
-import { cancelarDescarga, consultarCarga, fecharAplicacao, ligarDescargaCarga, registrarDescarga, resolverConferenciaDescarga } from "../queries";
+import {
+  cancelarDescarga,
+  consultarCarga,
+  fecharAplicacao,
+  ligarDescargaCarga,
+  reabrirAplicacao,
+  registrarDescarga,
+  resolverAplicacaoPendente,
+  resolverConferenciaDescarga,
+} from "../queries";
 
 const VALORES = {
   descarga_id: "11111111-1111-4111-8111-111111111111",
@@ -158,6 +167,33 @@ describe("6b: fecharAplicacao / ligarDescargaCarga", () => {
   });
 });
 
+describe("0204: reabrir aplicação e decidir cadastro manual pendente", () => {
+  it("reabrir chama reabrir_aplicacao com a justificativa; 42501, 23514 e PM001 viram frases próprias", async () => {
+    rpcResposta = { data: null, error: null };
+    expect(await reabrirAplicacao("a-1", "Área errada")).toEqual({ ok: true });
+    expect(rpcChamadas[0]).toEqual({ nome: "reabrir_aplicacao", args: { p_aplicacao: "a-1", p_justificativa: "Área errada" } });
+    rpcResposta = { data: null, error: { code: "42501", message: "x" } };
+    expect(await reabrirAplicacao("a-1", "x")).toEqual({ ok: false, error: expect.stringMatching(/gestor/i) });
+    rpcResposta = { data: null, error: { code: "23514", message: "x" } };
+    expect(await reabrirAplicacao("a-1", "x")).toEqual({ ok: false, error: expect.stringMatching(/justificativa|fechada/i) });
+    rpcResposta = { data: null, error: { code: "23P01", message: "x" } };
+    expect(await reabrirAplicacao("a-1", "x")).toEqual({ ok: false, error: expect.stringMatching(/aberta|faixa/i) });
+    rpcResposta = { data: null, error: { code: "PM001", message: "x" } };
+    expect(await reabrirAplicacao("a-1", "x")).toEqual({ ok: false, error: expect.stringMatching(/período de medição.*não está aberto/i) });
+  });
+
+  it("resolver pendente chama resolver_aplicacao_pendente com decisão e justificativa", async () => {
+    rpcResposta = { data: null, error: null };
+    expect(await resolverAplicacaoPendente("p-1", "descartar", "Duplicada")).toEqual({ ok: true });
+    expect(rpcChamadas[0]).toEqual({
+      nome: "resolver_aplicacao_pendente",
+      args: { p_id: "p-1", p_decisao: "descartar", p_justificativa: "Duplicada" },
+    });
+    rpcResposta = { data: null, error: { code: "42501", message: "x" } };
+    expect(await resolverAplicacaoPendente("p-1", "aceitar", "x")).toEqual({ ok: false, error: expect.stringMatching(/gestor/i) });
+  });
+});
+
 describe("resolverConferenciaDescarga", () => {
   it("chama a função do banco e traduz 23514", async () => {
     rpcResposta = { data: null, error: { code: "23514", message: "x" } };
@@ -191,6 +227,17 @@ describe("T-272 F8: período de medição", () => {
     expect(rpcChamadas[1].args).toMatchObject({ p_aplicacao_periodo: null });
     await registrarDescarga({ ...VALORES, aplicacao_nova: null }, { termometro: F, descarga: F }, null);
     expect(rpcChamadas[2].args).toMatchObject({ p_aplicacao_periodo: null });
+  });
+
+  it("fatia 3: p_aplicacao_faixas = faixas da aplicação nova unidas à faixa da descarga; aplicação existente vai nula", async () => {
+    rpcResposta = LINHA_OK;
+    const nova = VALORES.aplicacao_nova;
+    await registrarDescarga({ ...VALORES, faixa: "faixa_1", aplicacao_nova: { ...nova, faixas: ["faixa_2"] } }, { termometro: F, descarga: F }, null);
+    expect(rpcChamadas[0].args).toMatchObject({ p_aplicacao_faixas: ["faixa_1", "faixa_2"] });
+    await registrarDescarga({ ...VALORES, faixa: "central", aplicacao_nova: { ...nova } }, { termometro: F, descarga: F }, null);
+    expect(rpcChamadas[1].args).toMatchObject({ p_aplicacao_faixas: ["central"] });
+    await registrarDescarga({ ...VALORES, aplicacao_nova: null }, { termometro: F, descarga: F }, null);
+    expect(rpcChamadas[2].args).toMatchObject({ p_aplicacao_faixas: null });
   });
 
   it("registrar: PM001 e PM003 viram frase própria (por SQLSTATE) e apagam as fotos", async () => {

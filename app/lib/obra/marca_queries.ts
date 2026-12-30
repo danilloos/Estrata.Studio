@@ -27,6 +27,14 @@ export async function carregarMarca(): Promise<MarcaCliente> {
   };
 }
 
+/** Cor do cadastro do cliente (RLS). Falhou a leitura: nulo, e a tela usa a paleta do Estrata. */
+export async function carregarCorDoCliente(): Promise<string | null> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.from("tenant").select("cor_acento").maybeSingle();
+  if (error) logger.warn({ err: error }, "[obra.marca] leitura da cor falhou; tela na paleta padrão");
+  return (data as { cor_acento: string } | null)?.cor_acento ?? null;
+}
+
 /** Dashboard geral: admin do cliente e Master Admin com cliente assumido (§Home-Obras §14 D2). */
 export async function podeVerPainel(): Promise<boolean> {
   return podeAdministrar(await autorizar());

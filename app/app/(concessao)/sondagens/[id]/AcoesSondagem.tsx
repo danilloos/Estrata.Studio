@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
+import { ExcluirIcon, ValidarIcon } from "@/components/icons/acao";
 import { useRouter } from "next/navigation";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { ConfirmDialog } from "@/components/ui/Dialog";
@@ -16,10 +17,13 @@ export interface AcoesSondagemProps {
   codigo: string;
   status: "rascunho" | "conferida";
   podeExcluir: boolean;
+  /** O que já se sabe que falta para conferir: o botão fica bloqueado e a lista aparece sem clicar. */
+  faltas?: string[];
 }
 
-export function AcoesSondagem({ id, codigo, status: inicial, podeExcluir }: AcoesSondagemProps) {
+export function AcoesSondagem({ id, codigo, status: inicial, podeExcluir, faltas = [] }: AcoesSondagemProps) {
   const router = useRouter();
+  const idFaltas = useId();
   const [status, setStatus] = useState(inicial);
   const [motivos, setMotivos] = useState<string[]>([]);
   const [erroExcluir, setErroExcluir] = useState<string | null>(null);
@@ -31,6 +35,9 @@ export function AcoesSondagem({ id, codigo, status: inicial, podeExcluir }: Acoe
     setUltimaProp(inicial);
     setStatus(inicial);
   }
+
+  const bloqueado = status === "rascunho" && faltas.length > 0;
+  const pendencias = bloqueado ? faltas : motivos;
 
   function conferir() {
     setMotivos([]);
@@ -59,21 +66,30 @@ export function AcoesSondagem({ id, codigo, status: inicial, podeExcluir }: Acoe
           {status === "conferida" ? <StatusBadge status="conforme" label="Conferida" /> : <StatusBadge status="rascunho" />}
         </span>
         {status === "rascunho" && (
-          <button type="button" onClick={conferir} disabled={pendente} aria-busy={pendente} className="btn btn-fill btn-sm min-h-[44px] disabled:opacity-50">
+          <button
+            type="button"
+            onClick={conferir}
+            disabled={pendente || bloqueado}
+            aria-busy={pendente}
+            aria-describedby={bloqueado ? idFaltas : undefined}
+            className="btn btn-fill btn-sm min-h-[44px] inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <ValidarIcon width={20} height={20} />
             {pendente ? "Conferindo…" : "Marcar como conferida"}
           </button>
         )}
         {podeExcluir && (
-          <button type="button" onClick={() => setConfirmando(true)} className="btn btn-outline btn-sm min-h-[44px]">
+          <button type="button" onClick={() => setConfirmando(true)} className="btn btn-outline btn-sm min-h-[44px] inline-flex items-center gap-2 whitespace-nowrap">
+            <ExcluirIcon width={20} height={20} />
             Excluir
           </button>
         )}
       </div>
-      {motivos.length > 0 && (
-        <div role="alert" className="rounded-input bg-status-block-bg px-3 py-2 text-app-body text-forest-ink max-w-md">
+      {pendencias.length > 0 && (
+        <div id={idFaltas} role={bloqueado ? undefined : "alert"} className="rounded-input bg-status-block-bg px-3 py-2 text-app-body text-forest-ink max-w-md">
           <p className="font-medium">Ainda não dá para conferir:</p>
           <ul className="mt-1 list-disc pl-5 space-y-0.5">
-            {motivos.map((m) => (
+            {pendencias.map((m) => (
               <li key={m}>{m}</li>
             ))}
           </ul>

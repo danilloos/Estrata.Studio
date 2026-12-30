@@ -2,7 +2,7 @@ import "server-only";
 
 import { createServerClient } from "@/lib/supabase-server";
 import { resolveTenantId } from "@/lib/tenant";
-import { requireUser } from "@/lib/auth";
+import { ehSoLaboratorio, requireUser } from "@/lib/auth";
 import { logger } from "@/lib/logger";
 import { listFeCodes } from "@/lib/domain/ficha_catalogo";
 import type { FeHabilitadaRow } from "./schema";
@@ -28,14 +28,37 @@ export async function listFeHabilitadas(): Promise<FeHabilitadaRow[]> {
   return data as unknown as FeHabilitadaRow[];
 }
 
+/** Laboratório (0227): habilitação só da concessão dele, pela visão mínima (o banco filtra). */
+async function listFeHabilitadasLaboratorio(): Promise<FeHabilitadaRow[]> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.from("vw_laboratorio_fe_habilitada").select("obra_id, fe_code, habilitada");
+  if (error || !data) {
+    if (error) logger.warn({ err: error }, "[fe_habilitada.listFeHabilitadasLaboratorio]");
+    return [];
+  }
+  return data as unknown as FeHabilitadaRow[];
+}
+
 /**
  * FE_CODES habilitados pra uma obra (override da obra > default do
  * tenant > habilitada, opt-out). Consumido por `/fichas/nova` pra
  * filtrar as opções do wizard.
  */
 export async function listFeCodesHabilitadas(obraId: string | null): Promise<string[]> {
-  const rows = await listFeHabilitadas();
-  return listFeCodes().filter((code) => resolverFeHabilitada(code, rows, obraId));
+  return (await listFeCodesHabilitadasPorObra([obraId]))[String(obraId)] ?? [];
+}
+
+/**
+ * Mesma regra de `listFeCodesHabilitadas`, para várias obras com uma só leitura (DECISÃO-374: a tela de nova ficha do
+ * laboratório troca de obra no navegador). Chave = id da obra.
+ */
+export async function listFeCodesHabilitadasPorObra(obraIds: readonly (string | null)[]): Promise<Record<string, string[]>> {
+  if (obraIds.length === 0) return {};
+  const rows = (await ehSoLaboratorio()) ? await listFeHabilitadasLaboratorio() : await listFeHabilitadas();
+  const codes = listFeCodes();
+  return Object.fromEntries(
+    obraIds.map((obraId) => [String(obraId), codes.filter((code) => resolverFeHabilitada(code, rows, obraId))])
+  );
 }
 
 export type FeHabilitadaWriteResult =

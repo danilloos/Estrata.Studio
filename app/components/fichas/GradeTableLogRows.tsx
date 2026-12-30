@@ -33,6 +33,11 @@ import { clsx } from "clsx";
 import { useMemo } from "react";
 import type { Campo, LogRowColuna } from "@/lib/domain/ficha_catalogo/_types";
 import { calcularLinhasLog } from "@/lib/domain/ficha_catalogo/_helpers";
+import { avaliarNumero, limitesDaColuna } from "@/lib/domain/ficha_catalogo/_faixas";
+import { LIMITE_NAO_CONFIGURADO_ROTULO } from "@/lib/domain/limite_status";
+import { ExcluirIcon } from "@/components/icons/acao";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import { MensagemFaixa } from "./NumeroInput";
 
 // ----------------------------------------------------------------------------
 // Props
@@ -75,9 +80,12 @@ return Number.isFinite(num) ? num : undefined;
 return raw;
 }
 
-function formatCellValue(value: unknown, tipo: LogRowColuna["tipo"]): string {
+function formatCellValue(value: unknown, tipo: LogRowColuna["tipo"], paraInput = false): string {
 if (value === null || value === undefined) return "";
 if (tipo === "number" && typeof value === "number") {
+// Campo `type="number"`: o navegador só mostra "63.5" ou "1e+23". O formato pt-BR ("63,5",
+// "100.000...") é invalidado pelo navegador e o campo ficava vazio. Célula calculada (texto) segue pt-BR.
+if (paraInput) return String(value);
 return value.toLocaleString("pt-BR", { maximumFractionDigits: 4 });
 }
 return String(value);
@@ -158,8 +166,18 @@ data-testid={`grade-table-log-rows-${campo.name}`}
 data-tipo="table_log_rows"
 >
 <div className="flex items-center justify-between px-3 py-2 bg-parchment/30 border-b border-subtle">
-<span className="text-[13px] font-semibold text-forest-ink">
+<span
+className="text-[13px] font-semibold text-forest-ink"
+data-testid={`grade-table-log-rows-titulo-${campo.name}`}
+>
 {campo.label}
+{campo.required !== false && (
+<>
+{" "}
+<span className="text-status-block-dot">*</span>{" "}
+<span className="text-app-label font-normal text-lichen">obrigatória para validar</span>
+</>
+)}
 </span>
 <span
 className="text-app-label text-lichen font-mono"
@@ -189,7 +207,7 @@ coluna.formula_expr && "text-lichen bg-parchment/20"
 {coluna.formula_expr && (
 <span
 aria-hidden="true"
-className="ml-1 text-accent-500 text-[10px]"
+className="ml-1 text-accent-500 text-[12px]"
 title="Calculado por fórmula"
 >
 ƒ
@@ -232,18 +250,29 @@ key={coluna.name}
 className="px-2 py-1 font-mono text-lichen bg-parchment/10 whitespace-nowrap"
 data-testid={`grade-table-log-rows-cell-${campo.name}-${rowIdx}-${coluna.name}`}
 >
-{rawValue === null || rawValue === undefined
-? "—"
-: formatCellValue(rawValue, coluna.tipo)}
+{row[`${coluna.name}__sem_limite`] === true ? (
+<StatusBadge status="nao_iniciada" label={LIMITE_NAO_CONFIGURADO_ROTULO} />
+) : rawValue === null || rawValue === undefined ? (
+"—"
+) : (
+formatCellValue(rawValue, coluna.tipo)
+)}
 </td>
 );
 }
+const faixa =
+coluna.tipo === "number"
+? avaliarNumero(rawRows[rowIdx]?.[coluna.name], limitesDaColuna(coluna))
+: ({ estado: "ok" } as const);
+const faixaId = `faixa-${campo.name}-${rowIdx}-${coluna.name}`;
 return (
 <td key={coluna.name} className="px-1 py-1">
 <input
 type={inputTypeFor(coluna.tipo)}
+aria-invalid={faixa.estado === "bloqueio" || undefined}
+aria-describedby={faixa.estado === "ok" ? undefined : faixaId}
 disabled={isReadOnly}
-value={formatCellValue(rawRows[rowIdx]?.[coluna.name], coluna.tipo)}
+value={formatCellValue(rawRows[rowIdx]?.[coluna.name], coluna.tipo, true)}
 onChange={(e) =>
 handleCellChange(
 rowIdx,
@@ -263,6 +292,7 @@ severidade === "erro"
 isReadOnly && "bg-parchment/40 text-lichen cursor-not-allowed"
 )}
 />
+{faixa.estado !== "ok" && <MensagemFaixa id={faixaId} avaliacao={faixa} />}
 </td>
 );
 })}
@@ -273,9 +303,9 @@ type="button"
 onClick={() => handleRemoveRow(rowIdx)}
 aria-label={`Remover linha ${rowIdx + 1}`}
 data-testid={`grade-table-log-rows-remove-${campo.name}-${rowIdx}`}
-className="w-6 h-6 rounded text-status-block-dot hover:bg-status-block-bg font-bold leading-none"
+className="inline-flex items-center justify-center w-6 h-6 rounded text-status-block-dot hover:bg-status-block-bg font-bold leading-none"
 >
-×
+<ExcluirIcon width={16} height={16} />
 </button>
 </td>
 )}

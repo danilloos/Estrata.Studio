@@ -1,13 +1,10 @@
 import { NavIconBase, type NavIconProps } from "./NavIconBase";
 
-/** Visão geral: Painel de quatro blocos de tamanhos diferentes. Origem: Lucide (layout-dashboard), ISC. */
+/** Visão geral. Desenho próprio. */
 export function HomeIcon(props: NavIconProps) {
   return (
-    <NavIconBase {...props}>
-      <rect width="7" height="9" x="3" y="3" rx="1" />
-      <rect width="7" height="5" x="14" y="3" rx="1" />
-      <rect width="7" height="9" x="14" y="12" rx="1" />
-      <rect width="7" height="5" x="3" y="16" rx="1" />
+    <NavIconBase cheio="M12.6 2.6h8.8v6.3h-8.8z" {...props}>
+      <path d="M3.5 3.5h7v8.5h-7zM13.5 12h7v8.5h-7zM3.5 15.5h7v5h-7z" />
     </NavIconBase>
   );
 }

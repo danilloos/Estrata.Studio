@@ -43,6 +43,27 @@ const logoPublicoHeaders = {
 };
 
 /**
+ * Mesma exceção para a logomarca dos e-mails (`/brand/pavicycle-studio-lockup.png`, ver `email-shell.ts`):
+ * webmail que busca a imagem direto no navegador a bloqueava com `same-origin`. Tudo em `public/brand/` é
+ * marca pública (lockup e ícones do app), sem dado de cliente.
+ */
+const marcaPublicaHeaders = {
+  source: "/brand/:path*",
+  headers: [{ key: "Cross-Origin-Resource-Policy", value: "cross-origin" }],
+};
+
+/**
+ * Exceção do Referrer-Policy: estas três páginas recebem um token de uso único no endereço (`?token=`). Com a
+ * política geral o navegador ainda manda o endereço completo como `Referer` nos pedidos para a própria origem
+ * (scripts, fontes, links), e o token vai parar no log do proxy. Aqui nenhum `Referer` sai. O `source` casa só o
+ * caminho; a query string não entra. Fica DEPOIS da regra geral (a última que casa vence).
+ */
+const paginasComTokenHeaders = ["/convite", "/recuperar-senha/nova", "/restaurar-conta/nova"].map((source) => ({
+  source,
+  headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
+}));
+
+/**
  * Headers específicos do PWA (T-60):
  *   - /sw.js DEVE ser revalidado sempre (SW stale = updates presos; o
  *     browser o consulta a cada navegação, mas só se não estável em cache
@@ -109,6 +130,8 @@ const nextConfig = {
     return [
       { source: "/(.*)", headers: securityHeaders },
       logoPublicoHeaders,
+      marcaPublicaHeaders,
+      ...paginasComTokenHeaders,
       ...pwaHeaders,
     ];
   },

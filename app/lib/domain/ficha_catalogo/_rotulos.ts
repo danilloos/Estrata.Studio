@@ -2,7 +2,7 @@
  * Rótulos legíveis para saídas e linhas de tabela (Excel, laudo PDF, grade). Puro.
  * Ordem: campo do catálogo (atributo ou resultado bruto) → rótulo da fórmula → nome técnico sem "_".
  */
-import type { FichaSpec, TableConfig } from "./_types";
+import type { Campo, FichaSpec, TableConfig } from "./_types";
 import { ROTULOS_SAIDAS_POR_FE } from "./_rotulos_saidas";
 
 /** Nome técnico sem underscore: último recurso quando o catálogo não tem rótulo. */
@@ -18,6 +18,11 @@ export function rotuloDaSaida(
   if (campo?.label) return campo.label;
   const formula = spec.formulas.find((x) => x.output === nome);
   return formula?.label ?? (spec.fe_code ? ROTULOS_SAIDAS_POR_FE[spec.fe_code]?.[nome] : undefined) ?? legivel(nome);
+}
+
+/** Nome da opção escolhida num campo de lista; null quando o campo não é lista ou o valor não está nela. */
+export function rotuloDaOpcao(campo: Pick<Campo, "options">, valor: unknown): string | null {
+  return campo.options?.find((o) => o.value === String(valor))?.label ?? null;
 }
 
 /** Saídas `status` com leitura própria (não são 1 = aprovado / 0 = reprovado). */

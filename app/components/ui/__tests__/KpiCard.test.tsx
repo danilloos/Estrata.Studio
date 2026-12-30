@@ -37,7 +37,7 @@ expect(document.querySelector("[data-tendencia]")).toBeNull();
 });
 
 describe("tendência — cores semânticas", () => {
-it("up → text-accent-500 (positiva default)", () => {
+it("up → text-status-ok-text (positiva default)", () => {
 const { container } = render(
 <KpiCard
 label="Massa"
@@ -46,12 +46,12 @@ tendencia={{ direcao: "up", delta: "+12%" }}
 />
 );
 const t = container.querySelector("[data-tendencia]") as HTMLElement;
-expect(t.className).toMatch(/text-accent-500/);
+expect(t.className).toMatch(/text-status-ok-text/);
 expect(t.getAttribute("data-tendencia")).toBe("up");
 expect(t.textContent).toContain("+12%");
 });
 
-it("down → text-status-block-dot (negativa default)", () => {
+it("down → text-status-block-text (negativa default)", () => {
 const { container } = render(
 <KpiCard
 label="Massa"
@@ -60,7 +60,7 @@ tendencia={{ direcao: "down", delta: "-3%" }}
 />
 );
 const t = container.querySelector("[data-tendencia]") as HTMLElement;
-expect(t.className).toMatch(/text-status-block-dot/);
+expect(t.className).toMatch(/text-status-block-text/);
 });
 
 it("flat → text-lichen (neutra)", () => {
@@ -85,7 +85,7 @@ tendencia={{ direcao: "up", delta: "+2 p.p.", positiva: false }}
 );
 const t = container.querySelector("[data-tendencia]") as HTMLElement;
 // direção up mas positiva=false → vermelho (ruim)
-expect(t.className).toMatch(/text-status-block-dot/);
+expect(t.className).toMatch(/text-status-block-text/);
 });
 
 it("comparacao default = 'vs. mês anterior'", () => {
@@ -127,20 +127,19 @@ expect(card.className).toMatch(/rounded-card/);
 expect(card.className).toMatch(/elev-lattice/);
 });
 
-it("label usa text-app-label uppercase", () => {
+it("label usa text-app-label em caixa normal (sem uppercase)", () => {
 render(<KpiCard label="Volume" value="1" />);
 const label = screen.getByText("Volume");
 expect(label.className).toMatch(/text-app-label/);
-expect(label.className).toMatch(/uppercase/);
+expect(label.className).not.toMatch(/uppercase/);
 });
 
-// font-medium, não font-bold: o Space Grotesk self-hosted (T-84) só tem
-// o corte 500 — pedir font-bold cairia num bold sintético do browser.
-it("valor usa font-display font-medium + 28px", () => {
+// A fonte variável cobre os pesos 100–900: o negrito é real, não sintético.
+it("valor usa font-display font-bold + 28px", () => {
 const { container } = render(<KpiCard label="V" value="42" />);
 const value = container.querySelector("[data-value]") as HTMLElement;
 expect(value.className).toMatch(/font-display/);
-expect(value.className).toMatch(/font-medium/);
+expect(value.className).toMatch(/font-bold/);
 expect(value.className).toMatch(/text-\[28px\]/);
 });
 });

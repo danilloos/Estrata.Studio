@@ -3,11 +3,13 @@
 import { usePodeEscrever } from "@/lib/hooks/usePodeEscrever";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { avisarSeSessaoExpirada } from "@/lib/session-timeout";
 import { ETAPA_NC_LABEL, isEtapaNc } from "@/lib/tarefa/nc/status";
 import {
   DndContext,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   closestCorners,
   useSensor,
   useSensors,
@@ -38,7 +40,7 @@ import {
 import { formatDate, hojeLocal } from "@/lib/domain/format";
 import type { MembroObraOption, TarefaMinhaRow } from "@/lib/tarefa/schema";
 import { planejarMovimento, agruparPorColuna } from "./kanban-logic";
-import type { TarefaActionState } from "./actions";
+import type { TarefaActionState } from "@/lib/tarefa/schema";
 import { TarefaModal, type OrigemPendenciaPrefill } from "./TarefaModal";
 
 /**
@@ -97,6 +99,9 @@ function KanbanCard({ tarefa, arrastando, onAbrir }: KanbanCardProps) {
       style={style}
       {...listeners}
       {...attributes}
+      // O dnd-kit marca `aria-disabled="true"` quando o ARRASTO está desligado (leitor, fiscal, tarefa de NC), mas o
+      // cartão segue clicável e abre a tarefa: leitor de tela e ferramentas não podem tratá-lo como desabilitado.
+      aria-disabled={undefined}
       onClick={() => abrir(tarefa.id)}
       role="button"
       tabIndex={0}
@@ -109,7 +114,7 @@ function KanbanCard({ tarefa, arrastando, onAbrir }: KanbanCardProps) {
         listeners?.onKeyDown?.(e);
       }}
       data-testid={`kanban-card-${tarefa.id}`}
-      className={`bg-paper rounded-card p-3 elev-lattice cursor-grab active:cursor-grabbing touch-none select-none ${
+      className={`bg-paper rounded-card p-3 elev-lattice cursor-grab active:cursor-grabbing select-none ${
         arrastando ? "opacity-40 ring-2 ring-forest-ink" : ""
       }`}
     >
@@ -168,7 +173,7 @@ function KanbanColuna({ status, cards, arrastandoId, onAbrir }: KanbanColunaProp
       }`}
     >
       <div className="flex items-center justify-between px-1">
-        <span className="text-app-label font-sans font-semibold text-lichen uppercase tracking-wide">
+        <span className="text-app-label font-sans font-semibold text-lichen">
           {TAREFA_STATUS_LABEL[status]}
         </span>
         <span
@@ -254,7 +259,9 @@ export function TarefasKanban({
   const porColuna = agruparPorColuna(efetivas, KANBAN_COLUNAS);
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    // Dedo: toque longo pega o cartão; deslizar rola a tela. Igual ao quadro de NC.
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
       keyboardCodes: { start: ["Space"], cancel: ["Escape"], end: ["Space"] },
@@ -353,9 +360,9 @@ export function TarefasKanban({
             : "Não foi possível mover a tarefa."
         );
       }
-    } catch {
+    } catch (err) {
       setOtimista(anterior);
-      setErro("Falha de rede ao mover a tarefa.");
+      if (!avisarSeSessaoExpirada(err)) setErro("Falha de rede ao mover a tarefa.");
     }
   }
 

@@ -39,7 +39,7 @@ const SMTP_TIMEOUT_MS = 10_000;
 export async function enviarPorSmtp(
   cfg: ConfigSmtp,
   from: string,
-  input: { to: string; subject: string; html: string },
+  input: { to: string; subject: string; html: string; text?: string },
   replyTo?: string
 ): Promise<boolean> {
   let transporte: ReturnType<typeof nodemailer.createTransport> | null = null;
@@ -58,6 +58,7 @@ export async function enviarPorSmtp(
       to: input.to,
       subject: input.subject,
       html: input.html,
+      ...(input.text ? { text: input.text } : {}),
       ...(replyTo ? { replyTo } : {}),
     });
     return true;

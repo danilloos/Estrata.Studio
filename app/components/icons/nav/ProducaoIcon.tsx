@@ -1,13 +1,10 @@
 import { NavIconBase, type NavIconProps } from "./NavIconBase";
 
-/** Produção: Colunas ocas de alturas crescentes sobre a linha de base: quantidade produzida por período. Origem: desenho próprio. */
+/** Produção. Desenho próprio. */
 export function ProducaoIcon(props: NavIconProps) {
   return (
-    <NavIconBase {...props}>
-      <rect x="3.5" y="14.5" width="3.5" height="6" />
-      <rect x="10.25" y="10" width="3.5" height="10.5" />
-      <rect x="17" y="5.5" width="3.5" height="15" />
-      <path d="M2.5 20.5 H21.5" />
+    <NavIconBase cheio="M6.8 15.5h2.4v3H6.8zM10.8 13.5h2.4v5h-2.4zM14.8 11.8h2.4v6.7h-2.4z" {...props}>
+      <path d="M3.5 5.5h17v15h-17zM3.5 9.5h17M8 3v4M16 3v4" />
     </NavIconBase>
   );
 }

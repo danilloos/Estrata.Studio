@@ -111,6 +111,23 @@ describe("buildAplicacaoOp", () => {
     expect(payload.entries["motivo_aplicacao"]).toBe("manutencao_corretiva");
     expect(payload.trechoId).not.toBe(payload.aplicacaoId);
   });
+
+  it("0199: com envio_id no formulário, a aplicação da fila usa esse identificador (reenvio absorvido pelo banco)", () => {
+    const ENVIO = "9b1f6c1e-3c2a-4d57-8a77-2f0c6f5a1e11";
+    const fd = new FormData();
+    fd.set("rodovia", "SP-150");
+    fd.set("envio_id", ENVIO);
+    const payload = buildAplicacaoOp(fd).payload as AplicacaoCreatePayload;
+    expect(payload.aplicacaoId).toBe(ENVIO);
+    expect(payload.trechoId).not.toBe(ENVIO);
+  });
+
+  it("0199: envio_id que não é UUID é ignorado (identificador novo)", () => {
+    const fd = new FormData();
+    fd.set("envio_id", "lixo");
+    const payload = buildAplicacaoOp(fd).payload as AplicacaoCreatePayload;
+    expect(payload.aplicacaoId).not.toBe("lixo");
+  });
 });
 
 describe("buildLoteStatusOp / buildPeriodoStatusOp", () => {

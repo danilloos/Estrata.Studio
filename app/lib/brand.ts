@@ -8,18 +8,14 @@
 export const FABRICANTE = "vdc.studio";
 
 /**
- * Fonte única do nome do produto que o cliente lê (fase 2: Estrata.Studio).
- * `NOME_PRODUTO` é o nome completo, com o ponto; `NOME_CURTO` é só a primeira
- * parte (marca neutra, mensagens curtas, wordmark). Todo texto visível lê daqui.
- * ARQUIVO ÚNICO DA MARCA: quem faz fork do produto troca a marca editando SÓ este arquivo (mais o HTML estático
+ * Fonte única do nome do produto que o cliente lê. Todo texto visível lê daqui. O nome é escrito sempre inteiro, com o ponto,
+ * com P, T e S maiúsculos: não há forma curta (DECISÃO-477).
+ * Quem faz fork do produto troca a marca neste arquivo e no desenho (`lib/marca_desenho.ts`), mais o HTML estático
  * `public/offline.html`, que não importa código, e os ícones PNG de `public/brand/`, regerados por
- * `scripts/gen-brand-icons.mjs`). Wordmark, endosso, manifesto do PWA (`app/manifest.ts`), metadados e rodapé do
+ * `scripts/gen-brand-icons.mjs`. Endosso, manifesto do PWA (`app/manifest.ts`), metadados e rodapé do
  * e-mail leem daqui. O teste `lib/__tests__/nome_produto_guard.test.ts` cobre os literais do HTML estático.
- * O nome do produto é `<NOME_CURTO>.<NOME_SUFIXO>` ("Estrata" + "Studio").
  */
-export const NOME_CURTO = "Estrata";
-export const NOME_SUFIXO = "Studio";
-export const NOME_PRODUTO = `${NOME_CURTO}.${NOME_SUFIXO}`;
+export const NOME_PRODUTO = "PaviTrack.Studio";
 export const ENDOSSO_FABRICANTE = `${NOME_PRODUTO} by ${FABRICANTE}`;
 
 /** Textos do manifesto do PWA (`app/manifest.ts`): subtítulo do nome e descrição (sem o endosso, que se soma). */

@@ -108,7 +108,7 @@ return (
 <div className="flex flex-col gap-1">
 <label
 htmlFor={id}
-className="text-label-sm uppercase tracking-[0.06em] font-semibold text-lichen"
+className="text-label-sm font-semibold text-lichen"
 >
 {label}
 </label>

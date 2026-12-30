@@ -35,7 +35,7 @@ const LINHA = {
   gps_lat: "-12.02", gps_lng: "-38", gps_precisao_m: "5.0", gps_distancia_m: "2162.7", aplicacao_id: null,
   conferencia_motivos: null, conferencia_status: null, conferencia_justificativa: null, fotos_pendentes: false,
   recusa_destino: "retorno_usina", recusa_observacao: "Voltou", recusa_encerrada_em: null, motivo_cancelamento: null,
-  obra_id: "o-1", nc_id: "nc-1", nc_localizacao_id: "nc-2",
+  anonimizada_em: "2026-12-30T12:00:00Z", obra_id: "o-1", nc_id: "nc-1", nc_localizacao_id: "nc-2",
   foto_termometro_key: "t/descarga/a/termometro.jpg", foto_descarga_key: "t/descarga/a/descarga-estampa.jpg", recusa_foto_key: "t/descarga/b/retorno.jpg",
 };
 
@@ -55,7 +55,7 @@ describe("getDescarga", () => {
     const d = await getDescarga("d-1");
     expect(d).toMatchObject({
       id: "d-1", status: "recusada_pista", km: 410.05, temperaturaC: 120, faixaChegada: { min: 145, max: 165 },
-      gps: { lat: -12.02, lng: -38, precisaoM: 5, distanciaM: 2162.7 }, ncId: "nc-1", ncLocalizacaoId: "nc-2",
+      gps: { lat: -12.02, lng: -38, precisaoM: 5, distanciaM: 2162.7 }, anonimizadaEm: "2026-12-30T12:00:00Z", ncId: "nc-1", ncLocalizacaoId: "nc-2",
       fotos: {
         termometro: "https://r2/t/descarga/a/termometro.jpg?sig",
         descarga: "https://r2/t/descarga/a/descarga-estampa.jpg?sig",

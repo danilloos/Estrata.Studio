@@ -22,6 +22,18 @@ export function translatePgError(
 }
 
 
+/** NC terminada (encerrada ou cancelada) que veio antes da NC criada agora. */
+export type NcAnterior = { id: string; numero: string | null; etapa: "encerrada" | "cancelada" };
+
 export type TarefaWriteResult =
-  | { ok: true; id: string }
+  | {
+      ok: true;
+      id: string;
+      /** Só NC: já havia uma NC aberta da origem; nada novo nasceu. */
+      reaproveitada?: boolean;
+      /** Só NC: a anterior foi cancelada e a medida não mudou; nada nasceu. `id` é a cancelada. */
+      ignorada?: boolean;
+      /** Só NC: a NC nova nasceu depois desta. */
+      anterior?: NcAnterior;
+    }
   | { ok: false; error: string; fieldErrors?: Record<string, string> };

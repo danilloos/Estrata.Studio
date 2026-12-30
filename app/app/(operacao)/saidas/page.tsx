@@ -71,7 +71,7 @@ export default async function SaidasPage({ searchParams }: { searchParams: Promi
   return (
     <div className="p-4 lg:p-6 max-w-[720px] mx-auto space-y-5" data-testid="saidas-page">
       <header>
-        <h1 className="font-sans font-bold text-forest-ink text-2xl">Saídas de carga</h1>
+        <h1 className="font-display text-app-h1 text-forest-ink">Saídas de carga</h1>
         <p className="text-app-body text-lichen mt-1">Usina → lote aberto → saída. O ticket abre em tela cheia ao gravar.</p>
       </header>
 

@@ -6,6 +6,7 @@ import {
   pilhasComGeo,
 } from "../PilhaMapPanel";
 import type { PilhaSummary } from "@/lib/pilha/schema";
+import { CHART_COLORS } from "@/lib/theme/chart-colors";
 
 // --- Mock maplibre-gl -----------------------------------------------------
 // WebGL não roda em JSDOM — mock completo para smoke tests.
@@ -56,12 +57,12 @@ function buildPilha(
 
 describe("statusToColor", () => {
   // Dot de status Lattice (CHART_COLORS.okDot) — não o verde de marca de cliente (#1DA613).
-  it('retorna #19B9B4 para "disponivel"', () => {
-    expect(statusToColor("disponivel")).toBe("#19B9B4");
+  it('retorna okDot para "disponivel"', () => {
+    expect(statusToColor("disponivel")).toBe(CHART_COLORS.okDot);
   });
 
-  it('retorna #D7A84A para "atencao"', () => {
-    expect(statusToColor("atencao")).toBe("#D7A84A");
+  it('retorna warnDot para "atencao"', () => {
+    expect(statusToColor("atencao")).toBe(CHART_COLORS.warnDot);
   });
 });
 

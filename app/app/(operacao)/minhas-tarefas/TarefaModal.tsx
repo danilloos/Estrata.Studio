@@ -4,30 +4,26 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { Modal } from "@/components/ui/Modal";
-import {
-  MentionTextarea,
-  renderizarConteudoComMencoes,
-} from "@/components/tarefa/MentionTextarea";
+import { TarefaAnexos } from "@/components/tarefa/TarefaAnexos";
+import { TarefaConversa } from "@/components/tarefa/TarefaConversa";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { usePodeEscrever } from "@/lib/hooks/usePodeEscrever";
-import type { MembroObraOption, TarefaDetalhe } from "@/lib/tarefa/schema";
+import type { MembroObraOption, TarefaActionState, TarefaDetalhe } from "@/lib/tarefa/schema";
 import {
   TAREFA_STATUS_LABEL,
   TAREFA_STATUS_TO_BADGE,
   type TarefaStatus,
 } from "@/lib/domain/tarefa";
+import { montarLinhaDoTempo } from "@/lib/tarefa/timeline";
 import { TarefaFormPanel } from "./TarefaFormPanel";
-import { TarefaAnexos } from "./TarefaAnexos";
 import type { OrigemPendenciaPrefill } from "./TarefaFormPanel";
 export type { OrigemPendenciaPrefill };
 import {
-  comentarTarefaAction,
   createTarefaAction,
   criarSubtarefaAction,
   excluirSubtarefaAction,
   toggleSubtarefaAction,
   updateTarefaAction,
-  type TarefaActionState,
 } from "./actions";
 
 /**
@@ -81,11 +77,8 @@ export function TarefaModal({
   const [novaSub, setNovaSub] = useState("");
   const [subPending, setSubPending] = useState(false);
 
-  // --- chat ---
-  const [rascunho, setRascunho] = useState("");
-  const [chatPending, setChatPending] = useState(false);
-
   const tarefa = detalhe?.tarefa ?? null;
+  const linhaDoTempo = montarLinhaDoTempo(detalhe?.timeline ?? []);
   const ehCriacao = !tarefa;
 
   function aoSalvar(id: string) {
@@ -125,22 +118,6 @@ export function TarefaModal({
     else {
       if (recarregarDetalhe) await recarregarDetalhe();
       router.refresh();
-    }
-  }
-
-  async function enviarComentario() {
-    if (!tarefa || !rascunho.trim()) return;
-    setChatPending(true);
-    try {
-      const r = await comentarTarefaAction(tarefa.id, rascunho);
-      if (!r?.ok) setErroAviso(r?.error ?? "Falha ao enviar comentário.");
-      else {
-        setRascunho("");
-        if (recarregarDetalhe) await recarregarDetalhe();
-        router.refresh();
-      }
-    } finally {
-      setChatPending(false);
     }
   }
 
@@ -235,6 +212,7 @@ export function TarefaModal({
           <TarefaFormPanel
             action={ehCriacao ? createTarefaAction : updateTarefaAction}
             membros={membros}
+            ehNc={(ehCriacao ? origem?.origem_tipo : tarefa?.origem_tipo) === "nc"}
             origem={ehCriacao ? origem : null}
             tarefaId={ehCriacao ? undefined : (tarefa?.id ?? undefined)}
             tarefaInicial={
@@ -348,6 +326,30 @@ export function TarefaModal({
           )}
 
           {tarefa && (
+            <section
+              aria-label="Linha do tempo"
+              data-testid="tarefa-timeline"
+              className="rounded-input border border-data bg-parchment p-4"
+            >
+              <h3 className="font-display text-app-body text-forest-ink mb-3">Linha do tempo</h3>
+              {linhaDoTempo.length === 0 ? (
+                <p className="text-app-label text-lichen">
+                  Sem histórico disponível para o seu perfil.
+                </p>
+              ) : (
+                <ol className="space-y-2">
+                  {linhaDoTempo.map((l, i) => (
+                    <li key={i} data-testid="tarefa-timeline-item" className="text-app-body text-forest-ink">
+                      <span className="font-mono text-app-label tnum text-lichen">{l.quando}</span>{" "}
+                      <span className="font-semibold">{l.autor}</span>: {l.texto}
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
+          )}
+
+          {tarefa && (
             <TarefaAnexos
               tarefaId={tarefa.id}
               anexos={detalhe?.anexos ?? []}
@@ -364,66 +366,16 @@ export function TarefaModal({
           data-testid="tarefa-modal-chat"
           className="space-y-3"
         >
-          {(detalhe?.comentarios.length ?? 0) === 0 && (
-            <p className="text-app-label text-lichen" data-testid="chat-vazio">
-              Nenhum comentário ainda — inicie a conversa. Use @ para mencionar
-              membros da obra (eles recebem e-mail).
-            </p>
-          )}
-          <ul className="space-y-2">
-            {detalhe?.comentarios.map((c) => (
-              <li
-                key={c.id}
-                className="rounded-input border border-data bg-parchment px-3 py-2"
-                data-testid={`chat-comentario-${c.id.slice(0, 8)}`}
-              >
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-app-label font-semibold text-forest-ink">
-                    {c.autor_nome ?? c.autor_email ?? "Usuário"}
-                  </span>
-                  <span className="text-app-label text-mist">
-                    {new Date(c.criado_em).toLocaleString("pt-BR", {
-                      day: "2-digit",
-                      month: "2-digit",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
-                  </span>
-                </div>
-                <p className="mt-1 whitespace-pre-wrap text-app-body text-forest-ink">
-                  {renderizarConteudoComMencoes(c.conteudo, membros).map((p, i) =>
-                    p.mencao ? (
-                      <strong key={i} className="font-semibold text-accent-700">
-                        {p.texto}
-                      </strong>
-                    ) : (
-                      <span key={i}>{p.texto}</span>
-                    )
-                  )}
-                </p>
-              </li>
-            ))}
-          </ul>
-          {podeEscrever && (
-          <div className="pt-1">
-            <MentionTextarea
-              value={rascunho}
-              onChange={setRascunho}
+          {tarefa && (
+            <TarefaConversa
+              tarefaId={tarefa.id}
+              comentarios={detalhe?.comentarios ?? []}
               membros={membros}
-              dataTestId="chat-textarea"
+              onMudou={async () => {
+                if (recarregarDetalhe) await recarregarDetalhe();
+                router.refresh();
+              }}
             />
-            <div className="mt-2 flex justify-end">
-              <button
-                type="button"
-                onClick={() => void enviarComentario()}
-                disabled={chatPending || !rascunho.trim()}
-                className="btn btn-fill btn-sm disabled:opacity-50"
-                data-testid="chat-btn-enviar"
-              >
-                {chatPending ? "Enviando…" : "Comentar"}
-              </button>
-            </div>
-          </div>
           )}
         </section>
       )}

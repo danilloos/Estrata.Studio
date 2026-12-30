@@ -21,6 +21,7 @@ import type { GeoCaptura } from "@/lib/hooks/useGeoCaptura";
 
 import { erroDeCampo } from "@/lib/form/field-errors";
 import { fotoComMimeReal } from "@/lib/anexo/tipo";
+import { envioIdOuNada } from "@/lib/envio";
 export interface JazidaActionState {
   ok: boolean;
   id?: string;
@@ -164,7 +165,13 @@ export async function anexarPontoFotoAction(
   const foto = await fotoComMimeReal(file);
   if (!foto.ok) return { ok: false, error: foto.error };
 
-  const result = await attachPontoFoto({ pontoColetaId, jazidaId, file: foto.file });
+  // Identificador do envio gerado no aparelho; o segundo envio igual devolve a mesma foto (sem erro).
+  const result = await attachPontoFoto({
+    pontoColetaId,
+    jazidaId,
+    file: foto.file,
+    envioId: envioIdOuNada(formData.get("envio_id")),
+  });
   if (result.error) return { ok: false, error: result.error };
 
   revalidatePath(`/jazidas/${jazidaId}`);

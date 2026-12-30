@@ -28,7 +28,7 @@ export default async function CaminhoesPage() {
     <div className="p-4 lg:p-6 max-w-[900px] mx-auto space-y-5" data-testid="caminhoes-page">
       <header className="flex items-center justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="font-sans font-bold text-forest-ink text-2xl">Caminhões</h1>
+          <h1 className="font-display text-app-h1 text-forest-ink">Caminhões</h1>
           <p className="text-app-body text-lichen mt-1">
             {rows.length} cadastrado{rows.length === 1 ? "" : "s"} · servem a qualquer usina e obra do cliente
           </p>

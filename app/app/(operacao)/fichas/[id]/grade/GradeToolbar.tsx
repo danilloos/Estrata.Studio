@@ -1,7 +1,6 @@
 "use client";
 
-import { InlineMath } from "react-katex";
-import "katex/dist/katex.min.css";
+import { FormulaTex } from "@/components/ui/FormulaTex";
 import type { Campo } from "@/lib/domain/ficha_catalogo/_types";
 import { FillModeSelector } from "@/components/fichas/FillModeSelector";
 import type { FillPattern } from "@/lib/hooks/useFillHandle";
@@ -46,7 +45,7 @@ export function Toolbar({
     >
       {/* Identificação da célula ativa */}
       <div className="flex items-center gap-2 min-w-0">
-        <span className="font-mono text-[11px] uppercase tracking-wide text-lichen">
+        <span className="font-mono text-[13px] text-lichen">
           fx
         </span>
         <span className="font-sans font-semibold text-forest-ink text-sm truncate">
@@ -66,7 +65,7 @@ export function Toolbar({
       <div className="flex-1 min-w-0 overflow-x-auto">
         {activeFormula?.formula_tex ? (
           <span className="text-accent-700">
-            <InlineMath math={activeFormula.formula_tex} />
+            <FormulaTex tex={activeFormula.formula_tex} />
           </span>
         ) : activeFormula ? (
           <code className="font-mono text-[12px] text-forest-ink">
@@ -89,7 +88,7 @@ export function Toolbar({
 */}
       {activeFormula?.norma && (
         <span
-          className="shrink-0 px-2 py-0.5 rounded-full bg-section-overview/30 text-[11px] font-sans text-forest-ink whitespace-nowrap max-w-[40%] truncate"
+          className="shrink-0 px-2 py-0.5 rounded-full bg-section-overview/30 text-[12px] font-sans text-forest-ink whitespace-nowrap max-w-[40%] truncate"
           title={
             activeFormula.nota
               ? `${activeFormula.norma}\n\n${activeFormula.nota}`
@@ -130,7 +129,7 @@ export function Toolbar({
       {/* Read-only badge */}
       {isReadOnly && (
         <span
-          className="px-2 py-0.5 rounded bg-parchment text-lichen text-app-label font-semibold uppercase tracking-wide"
+          className="px-2 py-0.5 rounded bg-parchment text-lichen text-app-label font-semibold"
           data-testid="grade-ficha-readonly-badge"
         >
           Somente leitura

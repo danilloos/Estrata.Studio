@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ExcluirIcon, SalvarIcon } from "@/components/icons/acao";
 import { useRouter } from "next/navigation";
 import { FormPanel } from "@/components/ui/FormPanel";
 import {
@@ -76,7 +77,7 @@ export function SegmentosDaObra({
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[420px] border-collapse">
             <thead>
-              <tr className="text-left text-app-eyebrow font-mono uppercase text-lichen">
+              <tr className="text-left text-app-eyebrow font-mono text-lichen">
                 <th className="py-1 pr-3">Rodovia</th>
                 <th className="py-1 pr-3">Trecho</th>
                 <th className="py-1 pr-3">Sentido</th>
@@ -91,10 +92,11 @@ export function SegmentosDaObra({
                     {formatKmRange(t.km_inicial, t.km_final ?? t.km_inicial)}
                     {segmentoForaDaObra(t, obra.faixas) && (
                       <span
-                        className="ml-2 rounded-badge bg-status-warn-bg px-2 py-0.5 font-sans text-app-label text-status-warn-text"
+                        className="ml-2 whitespace-nowrap font-sans text-app-label font-semibold text-status-warn-text"
                         data-testid={`segmento-fora-obra-${t.id}`}
                         title="Segmento fora das faixas desta obra (§6.3)"
                       >
+                        <span aria-hidden className="amostra amostra-andamento mr-1.5 align-[-1px]" />
                         fora da obra
                       </span>
                     )}
@@ -103,11 +105,12 @@ export function SegmentosDaObra({
                   <td className="py-1.5 text-right">
                     <button
                       type="button"
-                      className="text-app-label underline text-status-block-text disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 whitespace-nowrap text-app-label underline text-status-block-text disabled:opacity-50"
                       disabled={removendo === t.id}
                       onClick={() => void remover(t.id)}
                       aria-label={`Remover segmento ${t.rodovia} ${formatKmRange(t.km_inicial, t.km_final ?? t.km_inicial)} da obra ${obra.nome}`}
                     >
+                      <ExcluirIcon width={16} height={16} />
                       Remover
                     </button>
                   </td>
@@ -138,7 +141,7 @@ function NovoSegmentoPanel({
   const [kmFinal, setKmFinal] = useState("");
   const [sentido, setSentido] = useState<string>("crescente");
   const [pista, setPista] = useState<string>("principal");
-  const [faixa, setFaixa] = useState<string>("faixa_a");
+  const [faixa, setFaixa] = useState<string>("faixa_1");
   const [state, setState] = useState<AdminActionState | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -253,7 +256,8 @@ function NovoSegmentoPanel({
           </label>
         </div>
         {state && !state.ok && !state.fieldErrors && <p className={errorCls}>{state.error}</p>}
-        <button type="submit" className="btn btn-fill btn-sm" disabled={pending}>
+        <button type="submit" className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap" disabled={pending}>
+          <SalvarIcon width={20} height={20} />
           {pending ? "Gravando…" : "Gravar segmento"}
         </button>
       </form>

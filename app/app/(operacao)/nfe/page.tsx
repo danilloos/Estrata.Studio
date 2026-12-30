@@ -52,7 +52,7 @@ export default async function NfePage(
       {/* T-165 f2: gatilho do cadastro no canto superior direito. */}
       <header className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="font-sans font-bold text-forest-ink text-xl">
+          <h1 className="font-display text-app-h1 text-forest-ink">
             Recebimento de Notas Fiscais — Ligantes
           </h1>
           <p className="text-body-sm text-lichen mt-0.5">

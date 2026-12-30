@@ -1,7 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireUser, requireActiveObra, podeEscrever, SO_CONSULTA } from "@/lib/auth";
+import {
+  requireUser,
+  requireActiveObra,
+  podeEscrever,
+  podeGerirAplicacao,
+  podeAnexarFotoAplicacao,
+  SO_QUEM_REGISTROU_FOTOS,
+} from "@/lib/auth";
 import {
   APLICACAO_FORM_SCHEMA,
   buildAplicacaoInsert,
@@ -18,6 +25,7 @@ import { parseAplicacaoRaw } from "@/lib/trecho/parse";
 import { fotoComMimeReal } from "@/lib/anexo/tipo";
 import type { AnexoUploadState } from "@/components/campo/FotosCampoPanel";
 import { fieldErrorsFirstOf } from "@/lib/form/field-errors";
+import { envioIdOuNada } from "@/lib/envio";
 
 /**
  * Server Action — criar Aplicação CBUQ (T-28).
@@ -36,6 +44,8 @@ import { fieldErrorsFirstOf } from "@/lib/form/field-errors";
  *
  * `null` inicial corresponde ao estado "nunca submetido".
  */
+const SO_GESTOR_CADASTRA = "Só o gestor da obra ou o administrador cadastra a aplicação à mão. Pelo campo, a aplicação nasce da descarga.";
+
 export type CreateAplicacaoState =
   | { ok: true; aplicacaoId: string }
   | { ok: false; error?: string; fieldErrors?: Record<string, string> }
@@ -48,7 +58,8 @@ export async function createAplicacaoAction(
   // 1. Contexto server-side
   await requireUser();
   const obraId = await requireActiveObra();
-  if (!(await podeEscrever())) return { ok: false, error: SO_CONSULTA };
+  // 0204 (fatia 6): cadastro manual é só do gestor e do administrador (o banco trava o INSERT do mesmo jeito).
+  if (!(await podeGerirAplicacao())) return { ok: false, error: SO_GESTOR_CADASTRA };
 
   // 2. Extrai valores do FormData (parse compartilhado com /api/sync — T-60)
   const raw = parseAplicacaoRaw(formData);
@@ -108,7 +119,8 @@ export async function createAplicacaoAction(
   );
 
   // 5. Inserts
-  const result = await createAplicacao(obraId, trechoPayload, aplicacaoPayload);
+  // 0199: identificador do envio gerado no aparelho; o segundo envio igual devolve a mesma aplicação (sem erro).
+  const result = await createAplicacao(obraId, trechoPayload, aplicacaoPayload, envioIdOuNada(formData.get("envio_id")));
   if (result.error || !result.id) {
     return {
       ok: false,
@@ -137,11 +149,12 @@ export async function anexarFotoAction(
 ): Promise<AnexarFotoState> {
   await requireUser();
   const obraId = await requireActiveObra();
-  if (!(await podeEscrever())) return { ok: false, error: SO_CONSULTA };
 
   const aplicacaoId = String(formData.get("aplicacao_id") ?? "");
   const file = formData.get("foto");
   if (!aplicacaoId) return { ok: false, error: "Aplicação não identificada." };
+  // 0189: quem escreve na obra, ou o apontador/fiscal AUTOR do registro (mesma função do painel de fotos).
+  if (!(await podeAnexarFotoAplicacao(aplicacaoId))) return { ok: false, error: SO_QUEM_REGISTROU_FOTOS };
   if (!(file instanceof File) || file.size === 0) {
     return { ok: false, error: "Selecione uma foto." };
   }
@@ -154,7 +167,13 @@ export async function anexarFotoAction(
   const { attachAplicacaoFoto } = await import(
     "@/lib/trecho/aplicacao/queries"
   );
-  const result = await attachAplicacaoFoto({ aplicacaoId, obraId, file: foto.file });
+  // 0199: identificador do envio da foto (gerado no aparelho); o segundo envio igual devolve o mesmo anexo (sem erro).
+  const result = await attachAplicacaoFoto({
+    aplicacaoId,
+    obraId,
+    file: foto.file,
+    envioId: envioIdOuNada(formData.get("envio_id")),
+  });
   if (result.error || !result.id) {
     return { ok: false, error: result.error ?? "Falha no upload." };
   }

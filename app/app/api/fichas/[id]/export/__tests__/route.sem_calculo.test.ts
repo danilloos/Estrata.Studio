@@ -18,6 +18,7 @@ vi.mock("@/lib/supabase-server", () => ({
     rpc: async () => ({ data: true, error: null }),
   }),
 }));
+vi.mock("@/lib/amostra_campo/queries", () => ({ amostraDaFicha: async () => ({ material: null, exige: false, amostra: null }) }));
 vi.mock("@/lib/ficha/queries", () => ({ getFichaById: async () => h.ficha }));
 vi.mock("@/lib/ficha/calculo", () => ({ calcularFicha: h.calcularFicha }));
 vi.mock("@/lib/ficha/valores_projeto", () => ({
@@ -44,7 +45,7 @@ describe("GET /api/fichas/[id]/export sem resultado gravado", () => {
     h.renderPdf.mockReset().mockResolvedValue(Buffer.from("x"));
     h.calcularFicha.mockReset().mockResolvedValue(CALCULADO);
     h.ficha = {
-      id: "f1", fe_code: "FE17", variante: null, codigo_exibicao: "F-1", projeto_dosagem_id: "p1",
+      id: "f1", fe_code: "FE17", variante: null, codigo_exibicao: "F-1", projeto_dosagem_id: "p1", status: "validado",
       atributos: { a: 1 }, resultado_bruto: { r: 1 }, resultado_calc: null, limites_aplicados: null,
     };
   });

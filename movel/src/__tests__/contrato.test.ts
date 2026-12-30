@@ -1,0 +1,70 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { CAMPO_OP_SCHEMA } from "@/lib/campo/protocolo";
+import { isPermanentErrorCode } from "@/lib/offline/envelope";
+import { VERSAO } from "../versao";
+
+const lerJson = (p: string) => JSON.parse(readFileSync(path.resolve(__dirname, p), "utf8"));
+const lerGradle = () => readFileSync(path.resolve(__dirname, "../../android/app/build.gradle"), "utf8");
+
+describe("contrato com o site", () => {
+  it("valida um exemplo de janela_concluir", () => {
+    const r = CAMPO_OP_SCHEMA.safeParse({
+      kind: "janela_concluir",
+      id: "00000000-0000-0000-0000-000000000001",
+      sondagemId: "00000000-0000-0000-0000-000000000002",
+      clientUpdatedAt: "2026-12-25T10:00:00.000Z",
+    });
+    expect(r.success).toBe(true);
+  });
+
+  it("recusa operação sem id de registro", () => {
+    expect(CAMPO_OP_SCHEMA.safeParse({ kind: "janela_concluir", id: "00000000-0000-0000-0000-000000000001" }).success).toBe(false);
+  });
+
+  it("usa o envelope de resposta do site", () => {
+    expect(isPermanentErrorCode("validation")).toBe(true);
+    expect(isPermanentErrorCode("server_error")).toBe(false);
+  });
+});
+
+describe("versões", () => {
+  it("o zod de movel/package.json é o mesmo de app/package.json", () => {
+    const movel = lerJson("../../package.json").dependencies.zod;
+    const app = lerJson("../../../app/package.json").dependencies.zod;
+    expect(movel).toBe(app);
+  });
+
+  it("a versão da tela é a do package.json e a do Android", () => {
+    expect(lerJson("../../package.json").version).toBe(VERSAO);
+    expect(lerGradle()).toContain(`versionName "${VERSAO}"`);
+  });
+});
+
+describe("identificação do aplicativo", () => {
+  it("o pacote do Android é o do aplicativo de campo", () => {
+    const gradle = lerGradle();
+    expect(gradle).toContain('namespace "br.eng.vdcstudio.estrata.campo"');
+    expect(gradle).toContain('applicationId "br.eng.vdcstudio.estrata.campo"');
+  });
+
+  it("o nome na tela do aparelho é Estrata Campo e o componente registrado é o da atividade principal", () => {
+    const nomes = readFileSync(path.resolve(__dirname, "../../android/app/src/main/res/values/strings.xml"), "utf8");
+    expect(nomes).toContain('<string name="app_name">Estrata Campo</string>');
+    const app = lerJson("../../app.json");
+    expect(app.displayName).toBe("Estrata Campo");
+    const atividade = readFileSync(
+      path.resolve(__dirname, "../../android/app/src/main/java/br/eng/vdcstudio/estrata/campo/MainActivity.kt"),
+      "utf8",
+    );
+    expect(atividade).toContain(`getMainComponentName(): String = "${app.name}"`);
+  });
+});
+
+describe("permissões do Android", () => {
+  it("o manifesto principal não pede nenhuma permissão (sem rede, câmera nem localização por enquanto)", () => {
+    const manifesto = readFileSync(path.resolve(__dirname, "../../android/app/src/main/AndroidManifest.xml"), "utf8");
+    expect(manifesto).not.toContain("uses-permission");
+  });
+});

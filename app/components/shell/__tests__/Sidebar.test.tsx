@@ -38,6 +38,22 @@ describe("Sidebar", () => {
     window.localStorage.clear();
   });
 
+  describe("grafismo da marca", () => {
+    it("fica no pé da barra, fora do leitor de tela e do toque, atrás do menu e longe da logo do cliente", () => {
+      mockPathname.mockReturnValue("/home");
+      const { container } = render(<Sidebar context={CTX} />);
+      const barra = container.querySelector("[data-sidebar]")!;
+      const desenhos = barra.querySelectorAll("[data-grafismo]");
+      expect(desenhos).toHaveLength(1);
+      expect(desenhos[0]).toHaveAttribute("aria-hidden", "true");
+      expect(desenhos[0]).toHaveClass("pointer-events-none", "absolute", "bottom-0");
+      expect(barra.firstElementChild).toBe(desenhos[0]);
+      for (const seletor of ["[data-cliente-marca]", "nav", "[data-sidebar-pe]"]) {
+        expect(barra.querySelector(seletor), seletor).toHaveClass("relative");
+      }
+    });
+  });
+
   describe("teclado", () => {
     it("cada item é uma parada de Tab só (o link); o wrapper do toque não entra no Tab", () => {
       mockPathname.mockReturnValue("/home");
@@ -65,14 +81,10 @@ describe("Sidebar", () => {
 
     // T-84 (rebranding): o PNG verde saiu; o lockup agora é SVG inline, na
     // variante `reverse` (mono claro) porque o drawer é Forest Ink.
-    it("lockup Estrata.Studio reverso no topo", () => {
+    it("lockup PaviTrack.Studio reverso no pé da barra", () => {
       mockPathname.mockReturnValue("/home");
       const { container } = render(<Sidebar context={CTX} />);
-      const icon = container.querySelector('[data-brand-icon="reverse"]');
-      expect(icon).not.toBeNull();
-      expect(
-        container.querySelector('[data-brand-wordmark="full"]')?.textContent
-      ).toBe("Estrata.Studio");
+      expect(container.querySelector('[data-brand-wordmark="reverse"]')).toHaveAttribute("aria-label", "PaviTrack.Studio");
     });
 
     it("expõe data-sidebar no root", () => {
@@ -99,6 +111,33 @@ describe("Sidebar", () => {
       render(<Sidebar context={{ ...CTX, tarefasCount: 7 }} />);
       const badge = screen.getByTestId("nav-badge-tarefas");
       expect(badge).toHaveTextContent("7");
+    });
+
+    it("0204: sem pendentes (ou sem a prop) não há selo em Aplicação", () => {
+      mockPathname.mockReturnValue("/home");
+      const { container } = render(<Sidebar context={CTX} />);
+      openGroup(container, "pista");
+      expect(screen.queryByTestId("nav-badge-aplicacoes")).toBeNull();
+      render(<Sidebar context={{ ...CTX, aplicacoesPendentes: 0 }} />);
+      expect(screen.queryByTestId("nav-badge-aplicacoes")).toBeNull();
+    });
+
+    it("0204: com pendentes o selo fica no item Aplicação, com número e nome para o leitor de tela", () => {
+      mockPathname.mockReturnValue("/home");
+      const { container } = render(<Sidebar context={{ ...CTX, aplicacoesPendentes: 3 }} />);
+      openGroup(container, "pista");
+      const selo = screen.getByTestId("nav-badge-aplicacoes");
+      expect(selo).toHaveTextContent("3");
+      // (o painel animado fica `visibility: hidden` no jsdom, então confere o nome pelo atributo e pelo papel)
+      expect(selo.getAttribute("role")).toBe("img");
+      expect(selo.getAttribute("aria-label")).toBe("3 aplicações pendentes de decisão");
+      expect(selo.closest("a")?.getAttribute("data-nav-item")).toBe("/aplicacoes");
+    });
+
+    it("0204: acima de 99 mostra 99+", () => {
+      mockPathname.mockReturnValue("/home");
+      render(<Sidebar context={{ ...CTX, aplicacoesPendentes: 120 }} />);
+      expect(screen.getByTestId("nav-badge-aplicacoes")).toHaveTextContent("99+");
     });
   });
 
@@ -266,28 +305,32 @@ describe("Sidebar", () => {
   });
 
   describe("T-275: menu por papel, ícones e grupo ativo", () => {
-    it("apontador vê só Descarga", () => {
+    it("apontador vê só Descarga e Amostras", () => {
       mockPathname.mockReturnValue("/descarga");
       const { container } = render(<Sidebar context={{ ...CTX, papel: "apontador" }} />);
       const itens = [...container.querySelectorAll("[data-nav-item]")];
-      expect(itens.map((i) => i.getAttribute("data-nav-item"))).toEqual(["/descarga"]);
+      expect(itens.map((i) => i.getAttribute("data-nav-item"))).toEqual(["/descarga", "/amostras"]);
       expect(screen.getByText("Descarga")).toBeInTheDocument();
-      expect(container.querySelectorAll("[data-nav-group-toggle]")).toHaveLength(1);
+      expect(container.querySelectorAll("[data-nav-group-toggle]")).toHaveLength(2);
     });
 
     it("gestor vê os 7 títulos de grupo, só texto (sem ícone no título)", () => {
       mockPathname.mockReturnValue("/home");
       const { container } = render(<Sidebar context={CTX} />);
-      const titulos = [...container.querySelectorAll("[data-nav-group-toggle]")].map((t) => t.textContent?.replace("▶", "").trim());
+      const titulos = [...container.querySelectorAll("[data-nav-group-toggle]")].map((t) => t.textContent?.trim());
       expect(titulos).toEqual(["Acompanhar", "Fazer agora", "Usina", "Pista", "Laboratório", "Acervo", "Cadastros"]);
-      container.querySelectorAll("[data-nav-group-toggle]").forEach((t) => expect(t.querySelector("svg")).toBeNull());
+      // o título não leva ícone de menu: o único svg do botão é a seta de abrir/fechar, fora do rótulo
+      container.querySelectorAll("[data-nav-group-toggle]").forEach((t) => {
+        expect(t.querySelectorAll("svg")).toHaveLength(1);
+        expect(t.firstElementChild!.querySelector("svg")).toBeNull();
+      });
     });
 
     it("papel desconhecido recebe o menu do visualizador", () => {
       mockPathname.mockReturnValue("/home");
       const { container } = render(<Sidebar context={{ ...CTX, papel: null }} />);
       const titulos = [...container.querySelectorAll("[data-nav-group-toggle]")].map((t) => t.textContent?.replace("▶", "").trim());
-      expect(titulos).toEqual(["Acompanhar", "Laboratório", "Acervo"]);
+      expect(titulos).toEqual(["Acompanhar", "Usina", "Laboratório", "Acervo"]);
     });
 
     it("todo item do menu tem ícone mapeado; na tela o ícone é aria-hidden", () => {

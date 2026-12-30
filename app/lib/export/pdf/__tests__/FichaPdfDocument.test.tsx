@@ -162,6 +162,16 @@ describe("campo oculto e FE02 de referência no laudo (DECISÃO-58)", () => {
   });
 });
 
+describe("laudo PDF: origem da densidade máxima (DECISÃO-474)", () => {
+  it("mostra a origem quando informada; sem ela, a linha não existe", () => {
+    const ficha = makeFicha();
+    const com = JSON.stringify(FichaPdfDocument({ spec: FE22_SONDA_ROTATIVA, ficha, origemGmm: "PCS-9, validado em 31/07/2031" }));
+    expect(com).toContain("Origem da densidade máxima");
+    expect(com).toContain("PCS-9, validado em 31/07/2031");
+    expect(JSON.stringify(FichaPdfDocument({ spec: FE22_SONDA_ROTATIVA, ficha }))).not.toContain("Origem da densidade máxima");
+  });
+});
+
 describe("laudo PDF: linhas de registro e cabeçalho único (T-247)", () => {
   const specLog = {
     ...FE17_CAP_50_70,
@@ -265,6 +275,11 @@ describe("laudo PDF: linhas de registro e cabeçalho único (T-247)", () => {
 });
 
 describe("agruparPorBandaPDF", () => {
+  it("usa o título próprio do campo quando ele existe", () => {
+    const grupos = agruparPorBandaPDF([], [{ name: "cap_g", label: "Cápsula", tipo: "number", banda: "Umidade higroscópica" }]);
+    expect(grupos.map((g) => g.banda)).toEqual(["Umidade higroscópica"]);
+  });
+
   it("agrupa por prefixo; Cabeçalho primeiro", () => {
     const atributos = [
       { name: "fornecedor", label: "Fornecedor", tipo: "text" as const },

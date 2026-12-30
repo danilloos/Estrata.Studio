@@ -1,22 +1,25 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
+import { ExcluirIcon } from "@/components/icons/acao";
 import { useRouter } from "next/navigation";
 import { ConfirmDialog } from "@/components/ui/Dialog";
 import { inputCls } from "@/components/ui/inputCls";
 import { usePodeEscrever } from "@/lib/hooks/usePodeEscrever";
 import { formatBytes, formatDate } from "@/lib/domain/format";
-import { ANEXO_MAX_BYTES, ANEXO_MAX_ROTULO, TIPOS_ANEXO, type SondagemAnexoRow, type TipoAnexo } from "@/lib/sondagem/schema";
+import { ANEXO_MAX_BYTES, ANEXO_MAX_ROTULO, TIPOS_ANEXO, type SondagemAnexoRow, type TipoAnexo, type TipoAnexoBanco } from "@/lib/sondagem/schema";
 import { anexarSondagemAction, excluirAnexoSondagemAction } from "@/app/(operacao)/sondagens/anexo_actions";
 
 /** Anexos do furo — SPECS §Sondagens §3.8. Tipo do arquivo é checado pelo conteúdo no servidor. */
 
-export const TIPO_ANEXO_ROTULO: Record<TipoAnexo, string> = {
+export const TIPO_ANEXO_ROTULO: Record<TipoAnexoBanco, string> = {
   boletim_pdf: "Boletim (PDF)",
   foto: "Foto",
   planilha: "Planilha",
   croqui: "Croqui",
   outro: "Outro",
+  foto_pista_testemunho: "Foto da pista",
+  foto_tapamento: "Foto do fechamento do furo",
 };
 
 const ACEITOS = ".pdf,.png,.jpg,.jpeg,.webp,.xlsx,application/pdf,image/png,image/jpeg,image/webp";
@@ -78,7 +81,7 @@ export function AnexosPanel({ sondagemId, anexos, podeExcluir: podeExcluirProp }
           Nenhum anexo. A conferência da sondagem exige o PDF do boletim; fotos, planilha bruta e croqui entram aqui também.
         </p>
       ) : (
-        <ul className="divide-y divide-[rgba(0,31,31,.12)] border-y border-data">
+        <ul className="divide-y divide-forest-ink/12 border-y border-data">
           {anexos.map((a) => (
             <li key={a.id} className="flex items-center gap-3 py-2 min-h-[44px]">
               <div className="min-w-0 flex-1">
@@ -105,9 +108,10 @@ export function AnexosPanel({ sondagemId, anexos, podeExcluir: podeExcluirProp }
                 <button
                   type="button"
                   onClick={() => setExcluindo(a)}
-                  className="btn btn-outline btn-sm min-h-[44px] shrink-0"
+                  className="btn btn-outline btn-sm min-h-[44px] shrink-0 inline-flex items-center gap-2 whitespace-nowrap"
                   aria-label={`Excluir anexo ${a.nome_arquivo}`}
                 >
+                  <ExcluirIcon width={20} height={20} />
                   Excluir
                 </button>
               )}

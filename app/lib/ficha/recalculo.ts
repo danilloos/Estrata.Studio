@@ -3,6 +3,7 @@ import "server-only";
 import { createServerClient } from "@/lib/supabase-server";
 import { updateFichaBody } from "@/lib/ficha/queries";
 import { brutoDeProjeto, valoresDeProjeto } from "@/lib/ficha/valores_projeto";
+import { leitorGmm } from "@/lib/ficha/gmm_leitura";
 import { calcularFicha } from "@/lib/ficha/calculo";
 import { FICHA_STATUS_TERMINAIS } from "@/lib/ficha/status";
 import { getSpec } from "@/lib/domain/ficha_catalogo/_helpers";
@@ -48,6 +49,7 @@ export async function recalcularFichasAbertas(args: {
   let recalculadas = 0;
   let falhas = 0;
   let feito = 0;
+  const lerGmm = leitorGmm();
   for (const f of fichas) {
     try {
       const spec = getSpec(f.fe_code as string, (f.variante as string | null) ?? undefined);
@@ -61,6 +63,7 @@ export async function recalcularFichasAbertas(args: {
         resultadoBruto: (f.resultado_bruto ?? {}) as Record<string, unknown>,
         valoresProjeto: await valoresDeProjeto(f.fe_code as string, f.projeto_dosagem_id as string | null),
         brutoProjeto,
+        gmm: await lerGmm(f.fe_code as string, f.obra_id as string, f.projeto_dosagem_id as string | null),
       });
       const resultadoCalc = c.resultadoCalc;
       const fe02 = { invalida: c.fe02Invalida };
@@ -72,12 +75,14 @@ export async function recalcularFichasAbertas(args: {
           inconsistencias: c.inconsistencias,
           limites_aplicados: c.limites,
           // T-245: a curva do traço é a autoridade; grava o bruto só quando o traço a herda.
-          ...(Object.keys(brutoProjeto).length > 0 ? { resultado_bruto: c.resultadoBruto } : {}),
+          ...(Object.keys(brutoProjeto).length > 0 || c.gmmAplicada ? { resultado_bruto: c.resultadoBruto } : {}),
           // Grava só a ligação solta sobre os atributos lidos. Diferente da grade de propósito: o recálculo
           // nunca regrava atributos (valor de traço entra só no cálculo, como nas fichas com FE02 válida).
           ...(fe02.invalida
             ? { atributos: { ...((f.atributos ?? {}) as Record<string, unknown>), fe02_ref_id: null } }
-            : {}),
+            : c.gmmAplicada
+              ? { atributos: { ...((f.atributos ?? {}) as Record<string, unknown>), ...c.gmmAplicada.atributos } }
+              : {}),
         },
         f.versao as number
       );

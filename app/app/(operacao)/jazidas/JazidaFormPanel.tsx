@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { SalvarIcon } from "@/components/icons/acao";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { FormPanel } from "@/components/ui/FormPanel";
@@ -474,9 +475,10 @@ export function JazidaFormPanel({ fornecedores, mode, jazidaId, initial }: Jazid
         <button
           type="submit"
           disabled={pending}
-          className="btn btn-fill btn-sm disabled:opacity-60 disabled:cursor-not-allowed"
+          className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed"
           data-testid="jazida-btn-salvar"
         >
+          <SalvarIcon width={20} height={20} />
           {pending ? "Salvando…" : mode === "create" ? "Cadastrar jazida" : "Salvar alterações"}
         </button>
       </form>

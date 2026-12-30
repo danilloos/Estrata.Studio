@@ -1,8 +1,9 @@
 import { describe, it, expect } from "vitest";
+import type { z } from "@/lib/zod";
 import {
   TANQUE_LIGANTE_FORM_SCHEMA,
   buildTanqueLiganteInsert,
-  calcNivelPct,
+  nivelPct,
   type TanqueLiganteFormValues,
 } from "../schema";
 
@@ -10,7 +11,9 @@ const OBRA_ID = "11111111-1111-1111-1111-111111111111";
 const USINA_ID = "22222222-2222-2222-2222-222222222222";
 const LIGANTE_ID = "33333333-3333-3333-3333-333333333333";
 
-function baseValues(overrides: Partial<TanqueLiganteFormValues> = {}): TanqueLiganteFormValues {
+type Entrada = z.input<typeof TANQUE_LIGANTE_FORM_SCHEMA>;
+
+function baseValues(overrides: Partial<Entrada> = {}): Entrada {
   return {
     ligante_id: LIGANTE_ID,
     codigo: "TQ-01",
@@ -26,9 +29,9 @@ describe("TANQUE_LIGANTE_FORM_SCHEMA", () => {
 
   it("aceita densidade e observação opcionais", () => {
     const parsed = TANQUE_LIGANTE_FORM_SCHEMA.safeParse(
-      baseValues({ densidade_estoque_kgm3: 1020, observacao: "Tanque novo" })
+      baseValues({ densidade_estoque_kgm3: "1.020", observacao: "Tanque novo" })
     );
-    expect(parsed.success).toBe(true);
+    expect(parsed.data?.densidade_estoque_kgm3).toBe(1020);
   });
 
   it("rejeita ligante_id fora do formato UUID", () => {
@@ -46,17 +49,16 @@ describe("TANQUE_LIGANTE_FORM_SCHEMA", () => {
     expect(parsed.success).toBe(false);
   });
 
-  it("rejeita densidade <= 0 quando informada", () => {
-    const parsed = TANQUE_LIGANTE_FORM_SCHEMA.safeParse(
-      baseValues({ densidade_estoque_kgm3: -5 })
-    );
-    expect(parsed.success).toBe(false);
+  it("rejeita densidade fora da faixa quando informada", () => {
+    for (const ruim of ["-5", "899", "1101", "abc"]) expect(TANQUE_LIGANTE_FORM_SCHEMA.safeParse(baseValues({ densidade_estoque_kgm3: ruim })).success, ruim).toBe(false);
   });
 });
 
+const lidos = (overrides: Partial<Entrada> = {}): TanqueLiganteFormValues => TANQUE_LIGANTE_FORM_SCHEMA.parse(baseValues(overrides));
+
 describe("buildTanqueLiganteInsert", () => {
   it("mescla obra_id/usina_id (contexto da página) com os valores do form", () => {
-    const payload = buildTanqueLiganteInsert(baseValues(), OBRA_ID, USINA_ID);
+    const payload = buildTanqueLiganteInsert(lidos(), OBRA_ID, USINA_ID);
     expect(payload).toEqual({
       obra_id: OBRA_ID,
       usina_id: USINA_ID,
@@ -70,7 +72,7 @@ describe("buildTanqueLiganteInsert", () => {
 
   it("repassa densidade/observação quando informados", () => {
     const payload = buildTanqueLiganteInsert(
-      baseValues({ densidade_estoque_kgm3: 1020, observacao: "Tanque novo" }),
+      lidos({ densidade_estoque_kgm3: "1020", observacao: "Tanque novo" }),
       OBRA_ID,
       USINA_ID
     );
@@ -79,20 +81,10 @@ describe("buildTanqueLiganteInsert", () => {
   });
 });
 
-describe("calcNivelPct", () => {
-  it("calcula percentual quando nivel_m3 e capacidade_m3 estão presentes", () => {
-    expect(calcNivelPct({ nivel_m3: 25, capacidade_m3: 50 })).toBe(50);
+describe("nivelPct", () => {
+  it("volume medido sobre a capacidade, entre 0 e 100", () => {
+    expect(nivelPct(25, 50)).toBe(50);
+    expect(nivelPct(80, 50)).toBe(100);
   });
-
-  it("retorna null quando nivel_m3 é null (sem densidade configurada)", () => {
-    expect(calcNivelPct({ nivel_m3: null, capacidade_m3: 50 })).toBeNull();
-  });
-
-  it("clampa em 100 quando o saldo excede a capacidade (medição inconsistente não deve quebrar a UI)", () => {
-    expect(calcNivelPct({ nivel_m3: 80, capacidade_m3: 50 })).toBe(100);
-  });
-
-  it("clampa em 0 quando nivel_m3 é negativo (saldo negativo por ajuste)", () => {
-    expect(calcNivelPct({ nivel_m3: -5, capacidade_m3: 50 })).toBe(0);
-  });
+  it("capacidade zero não divide", () => expect(nivelPct(25, 0)).toBeNull());
 });

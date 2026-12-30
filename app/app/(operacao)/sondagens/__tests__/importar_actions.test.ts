@@ -219,7 +219,7 @@ describe("confirmarImportacaoAction", () => {
     const sp01 = r.resultados.find((x) => x.codigo === "SP-01")!;
     expect(sp01.resultado).toBe("falhou");
     expect(sp01.mensagem).toContain("O furo foi criado, mas");
-    expect(sp01.mensagem).toContain("Reimporte o arquivo para completar.");
+    expect(sp01.mensagem).toContain("Camadas sobrepostas no mesmo furo. Reimporte o arquivo para completar.");
     expect(r.atualizados).toBe(1);
   });
 
@@ -283,5 +283,25 @@ describe("confirmarImportacaoAction", () => {
     expect(r.ok).toBe(true);
     expect(h.garantir).toHaveBeenCalledWith("p1");
     expect(h.camadas.mock.calls[0][1][0]).toMatchObject({ unidade_id: "u-aterro" });
+  });
+});
+
+describe("planilha antiga reimportada", () => {
+  it("sem as colunas da janela, a gravação das camadas recebe o que deve manter", async () => {
+    const wb = new ExcelJS.Workbook();
+    const novas = ["material_pavimento_cod", "tipo_camada_outro", "estados_pavimento", "estado_outro_texto", "estados_visuais"];
+    const abas = { LOCA: [loca("SP-02", { tipo: "PP" })], GEOL: [{ furo: "SP-02", prof_de_m: "0", prof_ate_m: "0,2", descricao: "Base" } as Linha] };
+    for (const aba of ["LOCA", "GEOL"] as const) {
+      const ws = wb.addWorksheet(aba);
+      const cols = COLUNAS[aba].filter((c) => !novas.includes(c.chave));
+      ws.addRow(cols.map(cabecalhoDaColuna));
+      for (const l of abas[aba]) ws.addRow(cols.map((c) => l[c.chave] ?? null));
+    }
+    const arquivo = new File([Buffer.from(await wb.xlsx.writeBuffer())], "antiga.xlsx");
+    const a = await analisarImportacaoAction(form(arquivo));
+    if (!a.ok) throw new Error(a.error);
+    const r = await confirmarImportacaoAction(form(arquivo, a.hash));
+    expect(r).toMatchObject({ ok: true, falhas: 0 });
+    expect([...(h.camadas.mock.calls[0][2] as string[])].sort()).toEqual([...novas].sort());
   });
 });

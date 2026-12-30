@@ -9,6 +9,7 @@ import {
   exigeJustificativaFicha,
   exigeValidadorNaTransicao,
   ehValidadorFicha,
+  ehDevolucao,
   FICHA_STATUS_LABEL,
   isFichaParecer,
   isFichaStatus,
@@ -30,9 +31,12 @@ import type {
   FichaVersaoRow,
 } from "./schema";
 import { fichaToBadgeStatus, FICHA_STATUS_TERMINAIS } from "./status";
+import type { FichaDecisaoRow } from "./decisao";
+import type { FichaEmissaoRow } from "./emissao";
+import type { FichaLigada } from "./repeticao";
 import type { FichaFamilia } from "./schema";
 import { FICHA_CATALOG } from "@/lib/domain/ficha_catalogo";
-import { camposObrigatoriosVazios, getSpec } from "@/lib/domain/ficha_catalogo/_helpers";
+import { camposObrigatoriosVazios, getSpec, mensagemCompletude } from "@/lib/domain/ficha_catalogo/_helpers";
 
 /** Quantos rótulos de campo vazio cabem na mensagem de recusa da validação. */
 const MAX_CAMPOS_NA_MENSAGEM = 5;
@@ -40,6 +44,9 @@ import { criarNcAutomatica } from "@/lib/tarefa/nc/queries";
 import { listFeCodesHabilitadas } from "@/lib/fe_habilitada/queries";
 import { getGateEfetivo } from "@/lib/gate/queries";
 import { calcularParaGravar } from "@/lib/ficha/calculo";
+import { recalcularFichasDaGmm } from "@/lib/ficha/recalculo_gmm";
+import { conferirTraco } from "@/lib/ficha/traco";
+import { fraseDaAmostra, recusaDaAmostra } from "@/lib/amostra_campo/recusa";
 
 /**
  * Queries server-only para Ficha de Ensaio (T-40.0).
@@ -73,7 +80,8 @@ import { calcularParaGravar } from "@/lib/ficha/calculo";
  * Retorna [] em erro — nunca lança para o cliente.
  */
 export async function listFichas(
-  obraId: string,
+  /** `null` = sem filtro de obra: a lista do laboratório (0227), em que a RLS já limita à concessão dele. */
+  obraId: string | null,
   filters: FichaFilters
 ): Promise<FichaListRow[]> {
   const supabase = await createServerClient();
@@ -83,15 +91,15 @@ export async function listFichas(
     .select(
       `
       id, unique_id, codigo_exibicao, fe_code, familia, variante,
-      unidade, obra, estaca_km, contrato, rodovia,
+      unidade, obra, obra_id, estaca_km, contrato, rodovia,
       data_coleta, data_ensaio,
       status, parecer, versao, criado_em, resultado_calc
       `
     )
-    .eq("obra_id", obraId)
     .is("excluido_em", null)
     .order("data_ensaio", { ascending: false })
     .order("criado_em", { ascending: false });
+  if (obraId !== null) query = query.eq("obra_id", obraId);
 
   if (filters.familia) {
     query = query.eq("familia", filters.familia);
@@ -133,6 +141,7 @@ export async function listFichas(
       variante: (r.variante as string | null) ?? null,
       unidade: r.unidade as string,
       obra: r.obra as string,
+      obra_id: (r.obra_id as string | null | undefined) ?? undefined,
       estaca_km: r.estaca_km as string,
       contrato: r.contrato as string,
       data_coleta: r.data_coleta as string,
@@ -179,7 +188,7 @@ export async function getFichaById(
       atributos, resultado_bruto, resultado_calc, limites_aplicados, inconsistencias,
       status, parecer, versao, motivo_reprovacao,
       coletado_por, ensaiado_por, validado_por, validado_em,
-      ensaio_id, projeto_dosagem_id, lote_usinagem_id,
+      ensaio_id, projeto_dosagem_id, lote_usinagem_id, etapa_obra_id,
       nfe_id, nfe:nota_fiscal(numero),
       criado_por, criado_em, atualizado_em
       `
@@ -301,6 +310,146 @@ export async function listVersoesByFichaId(
 }
 
 // ----------------------------------------------------------------------------
+// DECISÕES — listDecisoesByFichaId (0182_ficha_decisao)
+// ----------------------------------------------------------------------------
+
+/**
+ * Histórico de decisões da ficha (cada mudança de status, com autor, instante e justificativa), do mais antigo
+ * para o mais novo, e o instante em que o registro começou (`ficha_decisao_desde()`).
+ *
+ * A RLS de `ficha_decisao` (política da ficha + `so_quem_ve_relatorios`) decide quem lê; o laboratório lê as das fichas dele
+ * (0240); fiscal da usina e apontador
+ * recebem lista vazia. O nome do autor só vem se `app_user` deixar quem lê ver aquele usuário; senão fica nulo e
+ * a tela mostra rótulo neutro (nenhum e-mail sai daqui). Falha de leitura → lista vazia, sem lançar.
+ */
+export async function listDecisoesByFichaId(
+  fichaId: string
+): Promise<{ decisoes: FichaDecisaoRow[]; desde: string | null }> {
+  const supabase = await createServerClient();
+
+  // O instante de início do registro não depende da lista: as duas leituras saem juntas.
+  const [{ data, error }, { data: desde, error: erroDesde }] = await Promise.all([
+    supabase
+      .from("ficha_decisao")
+      .select("id, de_status, para_status, justificativa, feito_por, origem, feito_em")
+      .eq("ficha_id", fichaId)
+      .order("feito_em", { ascending: true }),
+    supabase.rpc("ficha_decisao_desde"),
+  ]);
+
+  if (error) {
+    logger.warn({ err: error }, "[ficha.listDecisoesByFichaId]");
+    return { decisoes: [], desde: null };
+  }
+
+  const ids = [...new Set((data ?? []).map((r) => r.feito_por as string | null).filter((x): x is string => !!x))];
+  const nomes = new Map<string, string>();
+  if (ids.length > 0) {
+    const { data: usuarios, error: erroNomes } = await supabase.from("app_user").select("id, nome").in("id", ids);
+    if (erroNomes) logger.warn({ err: erroNomes }, "[ficha.listDecisoesByFichaId.nomes]");
+    for (const u of usuarios ?? []) if (u.nome) nomes.set(u.id as string, u.nome as string);
+  }
+
+  if (erroDesde) logger.warn({ err: erroDesde }, "[ficha.listDecisoesByFichaId.desde]");
+
+  return {
+    decisoes: (data ?? []).map((r) => ({
+      id: r.id as string,
+      de_status: r.de_status as string,
+      para_status: r.para_status as string,
+      justificativa: (r.justificativa as string | null) ?? null,
+      feito_por: (r.feito_por as string | null) ?? null,
+      feito_por_nome: nomes.get(r.feito_por as string) ?? null,
+      origem: r.origem as FichaDecisaoRow["origem"],
+      feito_em: r.feito_em as string,
+    })),
+    desde: typeof desde === "string" ? desde : null,
+  };
+}
+
+/**
+ * Registra um PDF emitido antes da validação (0228). Quem, quando, situação e versão vêm do banco (`auth.uid()`,
+ * relógio e a própria ficha). Devolve `false` se o banco recusar ou não confirmar: a rota então não entrega o arquivo.
+ */
+export async function registrarEmissaoFicha(fichaId: string): Promise<boolean> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("registrar_emissao_ficha", { p_ficha: fichaId });
+  if (error) {
+    logger.warn({ err: error }, "[ficha.registrarEmissaoFicha]");
+    return false;
+  }
+  return Boolean(data);
+}
+
+/** Nome de quem emite ou validou, para o PDF e a planilha. Sem nome ou com erro: nulo (sai o rótulo neutro). */
+export async function nomeDoUsuario(userId: string): Promise<string | null> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.from("app_user").select("nome").eq("id", userId).maybeSingle();
+  if (error) {
+    logger.warn({ err: error }, "[ficha.nomeDoUsuario]");
+    return null;
+  }
+  return (data as { nome?: string | null } | null)?.nome || null;
+}
+
+/**
+ * Emissões de PDF não validado da ficha, em ordem cronológica. A RLS decide quem lê (quem vê a ficha, inclusive o
+ * laboratório das obras dele). Nome do autor como em `listDecisoesByFichaId`. Falha → lista vazia, sem lançar.
+ */
+export async function listEmissoesByFichaId(fichaId: string): Promise<FichaEmissaoRow[]> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase
+    .from("ficha_emissao")
+    .select("id, ficha_status, ficha_versao, emitido_por, emitido_em")
+    .eq("ficha_id", fichaId)
+    .order("emitido_em", { ascending: true });
+  if (error) {
+    logger.warn({ err: error }, "[ficha.listEmissoesByFichaId]");
+    return [];
+  }
+  const ids = [...new Set((data ?? []).map((r) => r.emitido_por as string))];
+  const nomes = new Map<string, string>();
+  if (ids.length > 0) {
+    const { data: usuarios, error: erroNomes } = await supabase.from("app_user").select("id, nome").in("id", ids);
+    if (erroNomes) logger.warn({ err: erroNomes }, "[ficha.listEmissoesByFichaId.nomes]");
+    for (const u of usuarios ?? []) if (u.nome) nomes.set(u.id as string, u.nome as string);
+  }
+  return (data ?? []).map((r) => ({
+    id: r.id as string,
+    ficha_status: r.ficha_status as string,
+    ficha_versao: r.ficha_versao as number,
+    emitido_por: r.emitido_por as string,
+    emitido_por_nome: nomes.get(r.emitido_por as string) ?? null,
+    emitido_em: r.emitido_em as string,
+  }));
+}
+
+/**
+ * Ensaio repetido (0241): a ficha que esta repete e as que a repetiram, só as que a RLS mostra. Falha → sem ligação, sem lançar.
+ */
+export async function getRepeticaoDaFicha(fichaId: string): Promise<{ repete: FichaLigada | null; repetidaPor: FichaLigada[] }> {
+  const supabase = await createServerClient();
+  const colunas = "id, codigo_exibicao, status";
+  type Linha = { id: string; codigo_exibicao: string | null; status: string };
+  const ligada = (l: Linha): FichaLigada => ({ id: l.id, codigo: l.codigo_exibicao, status: l.status as FichaStatus });
+  const antiga = async () => {
+    const { data, error } = await supabase.from("ficha_en_saio").select("repete_ficha_id").eq("id", fichaId).maybeSingle();
+    const origem = (data as { repete_ficha_id?: string | null } | null)?.repete_ficha_id;
+    return error || !origem ? { data: null, error } : supabase.from("ficha_en_saio").select(colunas).eq("id", origem).maybeSingle();
+  };
+  const [repete, novas] = await Promise.all([
+    antiga(),
+    supabase.from("ficha_en_saio").select(colunas).eq("repete_ficha_id", fichaId).is("excluido_em", null).order("criado_em", { ascending: true }),
+  ]);
+  const erro = repete.error ?? novas.error;
+  if (erro) logger.warn({ err: erro }, "[ficha.getRepeticaoDaFicha]");
+  return {
+    repete: repete.data ? ligada(repete.data as unknown as Linha) : null,
+    repetidaPor: ((novas.data ?? []) as unknown as Linha[]).map(ligada),
+  };
+}
+
+// ----------------------------------------------------------------------------
 // CREATE — createFicha
 // ----------------------------------------------------------------------------
 
@@ -338,6 +487,11 @@ export async function createFicha(
     if (lote.erro) return { error: lote.erro };
   }
 
+  if (payload.projeto_dosagem_id) {
+    const traco = await conferirTraco(obraId, payload.projeto_dosagem_id);
+    if (traco.erro) return { error: traco.erro };
+  }
+
   // T-227 S4.9: a ficha já nasce com o cálculo (mesmo vazio de dados).
   const calculo = await calculoParaGravar({
     feCode: payload.fe_code,
@@ -351,7 +505,6 @@ export async function createFicha(
   const { data, error } = await supabase
     .from("ficha_en_saio")
     .insert({
-      ...calculo,
       tenant_id: tenantId,
       obra_id: obraId,
       fe_code: payload.fe_code,
@@ -371,6 +524,8 @@ export async function createFicha(
       data_ensaio: payload.data_ensaio,
       atributos: payload.atributos,
       resultado_bruto: payload.resultado_bruto,
+      // Depois do corpo: a densidade máxima do ensaio do mesmo traço já entra na ficha nova.
+      ...calculo,
       etapa_obra_id: payload.etapa_obra_id,
       comentario_etapa: payload.comentario_etapa,
       ensaio_id: payload.ensaio_id,
@@ -378,6 +533,8 @@ export async function createFicha(
       lote_usinagem_id: payload.lote_usinagem_id,
       nfe_id: payload.nfe_id,
       criado_por: user.id,
+      ...(payload.repete_nc_id ? { repete_nc_id: payload.repete_nc_id } : {}),
+      ...(payload.amostra_campo_id ? { amostra_campo_id: payload.amostra_campo_id } : {}),
       // status não enviado — DB default 'rascunho'
     })
     .select("id, unique_id")
@@ -385,7 +542,7 @@ export async function createFicha(
 
   if (error || !data?.id) {
     logger.warn({ err: error }, "[ficha.createFicha]");
-    return { error: mensagemErroBanco(error, MSG_ERRO) };
+    return { error: fraseDaAmostra(error) ?? mensagemErroBanco(error, MSG_ERRO) };
   }
 
   return { id: data.id as string, unique_id: data.unique_id as string | null };
@@ -410,7 +567,15 @@ async function loteDaObra(
     logger.warn({ err: error, loteId, obraId }, "[ficha.loteDaObra]");
     return { erro: mensagemErroBanco(error, MSG_ERRO) };
   }
-  return data ? {} : { erro: MSG_LOTE_FORA_DA_OBRA };
+  if (data) return {};
+  // 0227: o laboratório não lê `lote_usinagem`; confere na visão mínima dele (para os outros papéis a visão volta vazia).
+  const { data: visto } = await supabase
+    .from("vw_laboratorio_lote")
+    .select("id")
+    .eq("id", loteId)
+    .eq("obra_id", obraId)
+    .maybeSingle();
+  return visto ? {} : { erro: MSG_LOTE_FORA_DA_OBRA };
 }
 
 /**
@@ -463,10 +628,29 @@ export async function updateFichaLote(
   return { anterior: (ficha.lote_usinagem_id as string | null) ?? null };
 }
 
+/** Liga a ficha à amostra colhida (0254) ou solta (`null`). Obra, material e quem pode são conferidos no banco. */
+export async function updateFichaAmostra(fichaId: string, obraId: string, amostraId: string | null): Promise<{ error?: string }> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase
+    .from("ficha_en_saio")
+    .update({ amostra_campo_id: amostraId })
+    .eq("id", fichaId)
+    .eq("obra_id", obraId)
+    .is("excluido_em", null)
+    .not("status", "in", `(${FICHA_STATUS_TERMINAIS.join(",")})`)
+    .select("id")
+    .maybeSingle();
+  if (error) {
+    logger.warn({ err: error }, "[ficha.updateFichaAmostra]");
+    return { error: recusaDaAmostra(error) };
+  }
+  return data ? {} : { error: "A ficha foi finalizada ou não está nesta obra. Recarregue a página." };
+}
+
 /** Cálculo a gravar; falha de cálculo não impede criar/mudar status (fica no log). */
 async function calculoParaGravar(
   args: Parameters<typeof calcularParaGravar>[0]
-): Promise<Awaited<ReturnType<typeof calcularParaGravar>> | Record<string, never>> {
+): Promise<Partial<Awaited<ReturnType<typeof calcularParaGravar>>>> {
   try {
     return await calcularParaGravar(args);
   } catch (err) {
@@ -497,7 +681,8 @@ async function calculoParaGravar(
  * Campos opcionais:
  *   - `justificativa`  — exigida quando destino ∈ {descartado, reprovado, repetido}.
  *   - `parecer`        — preenchido quando destino é validado/reprovado/repetido.
- *   - `motivo_reprovacao` — gravado quando destino=reprovado (snapshot textual).
+ *   - `motivo_reprovacao` — guarda o texto da última decisão com justificativa; validar sem justificativa limpa.
+ *   - `devolucao`      — "Devolver para correção": só quem valida; volta a rascunho com motivo, sem NC.
  *
  * Retorna `{ id, status }` em sucesso ou `{ error }` em falha.
  */
@@ -510,6 +695,7 @@ export async function updateFichaStatus(
     parecer?: "aprovado" | "reprovado" | "repetir" | "em_analise";
     /** Só age se a ficha ainda estiver neste status (ação em lote: lista pode estar velha). */
     apenasDe?: FichaStatus;
+    devolucao?: boolean;
   }
 ): Promise<{ id?: string; status?: FichaStatus; error?: string; /** Lote da ficha (a média dele muda com o status). */ loteId?: string | null }> {
   const supabase = await createServerClient();
@@ -521,7 +707,7 @@ export async function updateFichaStatus(
   // query.
   const { data: ficha, error: fichaErr } = await supabase
     .from("ficha_en_saio")
-    .select("id, status, fe_code, variante, atributos, projeto_dosagem_id, lote_usinagem_id, resultado_bruto, unique_id, codigo_exibicao, rodovia, estaca_km, contrato, nfe_id")
+    .select("id, status, versao, fe_code, variante, atributos, projeto_dosagem_id, lote_usinagem_id, resultado_bruto, resultado_calc, unique_id, codigo_exibicao, rodovia, estaca_km, contrato, nfe_id")
     .eq("id", fichaId)
     .eq("obra_id", obraId)
     .is("excluido_em", null)
@@ -559,6 +745,15 @@ export async function updateFichaStatus(
     };
   }
 
+  // 3b. Devolver para correção: só quem valida, e sempre com motivo (é o que o laboratório lê para corrigir).
+  const devolve = ehDevolucao(statusAtual, novoStatus, ehValidadorFicha(userCtx));
+  if (opts?.devolucao && !devolve) {
+    return { error: "Só o validador (admin da organização ou gestor da obra) devolve a ficha para correção." };
+  }
+  if (devolve && (opts?.justificativa ?? "").trim().length < 20) {
+    return { error: "Informe o motivo da devolução (mínimo 20 caracteres)." };
+  }
+
   // 4. Justificativa obrigatória para destinos de gestão/qualidade.
   // P4: só o destino "validado" consulta gate_regra (gate `validar_ficha`,
   // cascata tenant→obra); os outros 3 ficam hardcoded.
@@ -573,6 +768,18 @@ export async function updateFichaStatus(
     };
   }
 
+  // T-227 S4.9: o cálculo é gravado em toda mudança de status (fecha a T-249). A densidade máxima vem do ensaio que vale
+  // agora, menos em ficha encerrada que segue encerrada (o laudo emitido não muda).
+  const calculo = await calculoParaGravar({
+    feCode: String(ficha.fe_code ?? ""),
+    variante: (ficha.variante as string | null) ?? null,
+    obraId,
+    projetoDosagemId: (ficha.projeto_dosagem_id as string | null) ?? null,
+    atributos: (ficha.atributos as Record<string, unknown> | null) ?? {},
+    resultadoBruto: (ficha.resultado_bruto as Record<string, unknown> | null) ?? {},
+    manterGmm: isFichaStatusTerminal(statusAtual) && isFichaStatusTerminal(novoStatus),
+  });
+
   // 4b. Completude (T-204): o auto-save aceita rascunho parcial, então a
   // ficha catalogada só é validada com todos os obrigatórios preenchidos.
   if (novoStatus === "validado") {
@@ -583,31 +790,16 @@ export async function updateFichaStatus(
     const vazios = spec
       ? camposObrigatoriosVazios(
           spec,
-          (ficha.resultado_bruto as Record<string, unknown> | null) ?? {}
+          calculo.resultado_bruto ?? (ficha.resultado_bruto as Record<string, unknown> | null) ?? {}
         )
       : [];
     if (vazios.length > 0) {
-      const nomes = vazios.slice(0, MAX_CAMPOS_NA_MENSAGEM).map((c) => c.label).join(", ");
-      const resto = vazios.length - MAX_CAMPOS_NA_MENSAGEM;
-      return {
-        error: `Faltam ${vazios.length} campos obrigatórios para validar: ${nomes}${resto > 0 ? ` e mais ${resto}` : ""}.`,
-      };
+      return { error: mensagemCompletude(spec!, vazios, MAX_CAMPOS_NA_MENSAGEM) };
     }
   }
 
   // 5. Monta patch.
-  // T-227 S4.9: o cálculo é gravado em toda mudança de status (fecha a T-249).
-  const patch: Record<string, unknown> = {
-    status: novoStatus,
-    ...(await calculoParaGravar({
-      feCode: String(ficha.fe_code ?? ""),
-      variante: (ficha.variante as string | null) ?? null,
-      obraId,
-      projetoDosagemId: (ficha.projeto_dosagem_id as string | null) ?? null,
-      atributos: (ficha.atributos as Record<string, unknown> | null) ?? {},
-      resultadoBruto: (ficha.resultado_bruto as Record<string, unknown> | null) ?? {},
-    })),
-  };
+  const patch: Record<string, unknown> = { status: novoStatus, ...calculo };
 
   if (opts?.parecer && isFichaParecer(opts.parecer)) {
     patch.parecer = opts.parecer;
@@ -617,6 +809,9 @@ export async function updateFichaStatus(
     // Grava justificativa como motivo_reprovacao (coluna existente no DB).
     // Para descartado/repetido, reutilizamos o campo como histórico textual.
     patch.motivo_reprovacao = opts.justificativa.trim();
+  } else if (novoStatus === "validado") {
+    // O motivo de uma devolução anterior não pode aparecer como justificativa da validação; ele segue no histórico de decisões.
+    patch.motivo_reprovacao = null;
   }
 
   // Seta validado_por/validado_em quando destino é terminal de validação.
@@ -643,27 +838,31 @@ export async function updateFichaStatus(
     .update(patch)
     .eq("id", fichaId)
     .eq("obra_id", obraId);
-  const condicional = ficha.status == null ? base.is("status", null) : base.eq("status", ficha.status);
+  let condicional = ficha.status == null ? base.is("status", null) : base.eq("status", ficha.status);
+  // A densidade máxima regrava os dados da ficha: se alguém gravou uma célula depois da leitura, a mudança é recusada.
+  if (calculo.resultado_bruto) condicional = condicional.eq("versao", ficha.versao);
   const { data: gravada, error: updateErr } = await condicional.select("id").maybeSingle();
 
   if (updateErr) {
     logger.warn({ err: updateErr }, "[ficha.updateFichaStatus]");
-    return { error: mensagemErroBanco(updateErr, MSG_ERRO) };
+    return { error: fraseDaAmostra(updateErr) ?? mensagemErroBanco(updateErr, MSG_ERRO) };
   }
   if (!gravada) {
-    return { error: "A ficha mudou de status enquanto você trabalhava. Recarregue a página e tente de novo." };
+    return { error: "A ficha mudou de status ou de dados enquanto você trabalhava. Recarregue a página e tente de novo." };
   }
 
-  // 7. Reprovação abre NC automaticamente (funil Control S3). Best-effort:
+  // 7. Reprovar, ou validar com resultado Não conforme (DECISÃO-364), abre NC automaticamente (funil Control S3). Best-effort:
   // a transição da ficha JÁ aconteceu — uma falha aqui não desfaz o status,
   // só fica registrada em log (mesmo espírito dos e-mails de notificação
   // do resto do app, que também não bloqueiam a operação principal).
-  if (novoStatus === "reprovado") {
+  const calc = (patch.resultado_calc ?? ficha.resultado_calc) as Record<string, unknown> | null | undefined;
+  const validadaNaoConforme = novoStatus === "validado" && conformidadeDoCalculo(calc) === "nao_conforme";
+  if (novoStatus === "reprovado" || validadaNaoConforme) {
     const feTitulo = FICHA_CATALOG[ficha.fe_code as string]?.titulo ?? (ficha.fe_code as string);
     const nc = await criarNcAutomatica({
       obraId,
       fichaId,
-      titulo: buildNcTitulo(ficha as NcFichaContexto),
+      titulo: buildNcTitulo(ficha as NcFichaContexto, validadaNaoConforme),
       descricao: buildNcDescricao(ficha as NcFichaContexto, feTitulo, opts?.justificativa),
       criadoPor: user.id,
     });
@@ -692,6 +891,16 @@ export async function updateFichaStatus(
     const sync = await updateNfeStatus(ficha.nfe_id as string, obraId, nfeStatus);
     if (!sync.ok) {
       logger.warn({ err: sync.error, fichaId, nfeId: ficha.nfe_id }, "[ficha.updateFichaStatus] updateNfeStatus");
+    }
+  }
+
+  // 10. Ensaio de densidade máxima que passou a valer, ou deixou de valer: as fichas abertas que o usam acompanham.
+  if (ficha.fe_code === "FE34" && (novoStatus === "validado" || statusAtual === "validado")) {
+    try {
+      const r = await recalcularFichasDaGmm({ id: fichaId, tracoId: (ficha.projeto_dosagem_id as string | null) ?? null }, obraId);
+      if (r.falhas > 0) logger.warn({ fichaId, ...r }, "[ficha.updateFichaStatus] densidade máxima: fichas não atualizadas");
+    } catch (err) {
+      logger.warn({ err, fichaId }, "[ficha.updateFichaStatus] recalcularFichasDaGmm");
     }
   }
 
@@ -826,8 +1035,9 @@ export interface NcFichaContexto {
   contrato: string;
 }
 
-export function buildNcTitulo(ficha: NcFichaContexto): string {
-  return `NC — ${ficha.codigo_exibicao ?? ficha.unique_id ?? ficha.fe_code} reprovada`;
+export function buildNcTitulo(ficha: NcFichaContexto, validadaNaoConforme = false): string {
+  const motivo = validadaNaoConforme ? "validada com resultado Não conforme" : "reprovada";
+  return `NC — ${ficha.codigo_exibicao ?? ficha.unique_id ?? ficha.fe_code} ${motivo}`;
 }
 
 export function buildNcDescricao(

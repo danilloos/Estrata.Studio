@@ -2,7 +2,32 @@ import "server-only";
 
 import { urlDaAplicacao } from "@/lib/app-url";
 import { logger } from "@/lib/logger";
-import { CONVITE_TTL_HORAS, criarUsuario, emitirTokenSenha } from "@/lib/neon/usuarios";
+import { CONVITE_TTL_HORAS, criarUsuario, emitirTokenSenha, type Conexao } from "@/lib/neon/usuarios";
+import { emailHmac } from "@/lib/conta/email_hmac";
+import { contaCanceladaPorHmac } from "@/lib/conta/identidade";
+
+/**
+ * §Conta-Cancelamento §6: e-mail de conta cancelada não ganha segunda identidade —
+ * a pessoa restaura a própria. Devolve a frase de recusa, ou `null` se o convite pode seguir.
+ * Sem pepper o convite segue (segredo ausente não trava o admin); o aviso não leva o e-mail.
+ */
+export async function recusaPorContaCancelada(email: string, origem: string): Promise<string | null> {
+  const hmac = emailHmac(email);
+  if (!hmac) {
+    logger.warn({ env: "CONTA_EMAIL_PEPPER" }, `[${origem}] segredo ausente — checagem de conta cancelada pulada`);
+    return null;
+  }
+  const cancelada = await contaCanceladaPorHmac(hmac).catch((err: { code?: string }) => {
+    // Só o código: o `detail` do Postgres pode repetir o HMAC.
+    logger.error({ code: err?.code }, `[${origem}] conta_cancelada`);
+    return undefined;
+  });
+  if (cancelada === undefined) return "Falha ao criar o convite. Tente novamente; se persistir, contate o suporte.";
+  if (cancelada) {
+    return "Este e-mail pertence a uma conta cancelada. A pessoa pode restaurá-la em 'Restaurar conta' na tela de login.";
+  }
+  return null;
+}
 
 /**
  * Passos de Auth do convite (T-168, §T-168-Convites; reescrito na M3 da
@@ -25,13 +50,19 @@ export async function criarContaConvidada({
   email,
   nome,
   tenantId,
+  isTenantAdmin,
+  db,
 }: {
   email: string;
   nome: string;
   tenantId: string;
+  /** Administrador DA EMPRESA (nunca da plataforma). */
+  isTenantAdmin?: boolean;
+  /** Transação do chamador, quando a conta nasce junto de outra escrita. */
+  db?: Conexao;
 }): Promise<ContaConvidada> {
   try {
-    const r = await criarUsuario({ email, nome, tenantId });
+    const r = await criarUsuario({ email, nome, tenantId, isTenantAdmin, db });
     if (!r.ok) return { ok: false, error: "Já existe uma conta com este e-mail.", jaExiste: true };
     return { ok: true, userId: r.userId };
   } catch (err) {

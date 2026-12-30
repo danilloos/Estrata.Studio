@@ -33,11 +33,15 @@ interface Builder {
   order: (...args: unknown[]) => Builder;
   delete: (...args: unknown[]) => Builder;
   insert: ReturnType<typeof vi.fn>;
+  maybeSingle: () => Promise<Result>;
   then: <R>(onFulfilled: (v: Result) => R | PromiseLike<R>) => Promise<R>;
 }
 
-/** Builder thenable que registra a chain; o `await` resolve para `result`. */
-function makeBuilder(result: Result, insertResult?: Result): Builder {
+/**
+ * Builder thenable que registra a chain; o `await` resolve para `result`.
+ * `maybeSingle` (0199, conferir o envio repetido) consome `seq` na ordem; sem `seq`, devolve `result`.
+ */
+function makeBuilder(result: Result, insertResult?: Result, seq: Result[] = []): Builder {
   const calls: Call[] = [];
   const record =
     (method: string) =>
@@ -56,6 +60,7 @@ function makeBuilder(result: Result, insertResult?: Result): Builder {
         single: () => Promise.resolve(insertResult ?? { data: null, error: null }),
       }),
     })),
+    maybeSingle: () => Promise.resolve(seq.length ? (seq.shift() as Result) : result),
     then: (onFulfilled) => Promise.resolve(result).then(onFulfilled),
   };
   return builder;
@@ -64,13 +69,15 @@ function makeBuilder(result: Result, insertResult?: Result): Builder {
 interface SupabaseOpts {
   anexo?: Result;
   insertResult?: Result;
+  /** Respostas de `select(...).maybeSingle()` em ordem (conferência do envio repetido). */
+  conferencias?: Result[];
   upload?: ReturnType<typeof vi.fn>;
   createSignedUrls?: ReturnType<typeof vi.fn>;
   remove?: ReturnType<typeof vi.fn>;
 }
 
 function installSupabase(opts: SupabaseOpts = {}) {
-  const anexo = makeBuilder(opts.anexo ?? { data: [], error: null }, opts.insertResult);
+  const anexo = makeBuilder(opts.anexo ?? { data: [], error: null }, opts.insertResult, opts.conferencias);
   const fromTables: string[] = [];
   const buckets: string[] = [];
   const storageApi = {
@@ -389,6 +396,95 @@ describe("attachFoto", () => {
     expect(result).toEqual({ error: "Foto enviada, mas falhou ao registrar o anexo." });
     expect(storage.upload).toHaveBeenCalledTimes(1);
     expect(h.warn).toHaveBeenCalledTimes(1);
+  });
+});
+
+// --- attachFoto: envio único (0199) ---------------------------------------
+// O identificador do envio é o `anexo.id` (chave primária). O arquivo do envio tem caminho fixo: <envio>-<nome>.
+
+describe("attachFoto — envio único", () => {
+  const FILE = new File(["fake"], "foto.jpg", { type: "image/jpeg" });
+  const ENVIO = "9b1f6c1e-3c2a-4d57-8a77-2f0c6f5a1e11";
+  const base = { entidadeTipo: "aplicacao", entidadeId: "ap-1", obraId: "obra-1", file: FILE, envioId: ENVIO };
+  const CAMINHO = `tenant-1/obra-1/ap-1/${ENVIO}-foto.jpg`;
+
+  it("primeiro envio: o caminho e o id do anexo levam o identificador do envio", async () => {
+    const { storage, anexo } = installSupabase({
+      conferencias: [{ data: null, error: null }],
+      insertResult: { data: { id: ENVIO }, error: null },
+    });
+
+    const result = await attachFoto(base);
+
+    expect(result).toEqual({ id: ENVIO });
+    expect(storage.upload).toHaveBeenCalledWith(CAMINHO, FILE, expect.objectContaining({ upsert: false }));
+    expect(anexo.insert).toHaveBeenCalledWith(expect.objectContaining({ id: ENVIO, storage_key: CAMINHO }));
+  });
+
+  it("segundo envio do mesmo identificador: devolve o mesmo anexo, sem subir arquivo nem inserir", async () => {
+    const { storage, anexo } = installSupabase({ conferencias: [{ data: { id: ENVIO }, error: null }] });
+
+    const result = await attachFoto(base);
+
+    expect(result).toEqual({ id: ENVIO });
+    expect(storage.upload).not.toHaveBeenCalled();
+    expect(anexo.insert).not.toHaveBeenCalled();
+    expect(storage.remove).not.toHaveBeenCalled();
+  });
+
+  it("o arquivo já estava lá (envio anterior morreu antes de gravar o anexo): segue e grava, sem arquivo órfão", async () => {
+    const { storage, anexo } = installSupabase({
+      conferencias: [{ data: null, error: null }],
+      upload: vi.fn().mockResolvedValue({ error: { message: "The resource already exists", statusCode: "409" } }),
+      insertResult: { data: { id: ENVIO }, error: null },
+    });
+
+    const result = await attachFoto(base);
+
+    expect(result).toEqual({ id: ENVIO });
+    expect(anexo.insert).toHaveBeenCalledTimes(1);
+    expect(storage.remove).not.toHaveBeenCalled();
+  });
+
+  it("dois envios ao mesmo tempo (o banco recusa o segundo com 23505): devolve o anexo do primeiro e NÃO apaga o arquivo", async () => {
+    const { storage } = installSupabase({
+      conferencias: [
+        { data: null, error: null },
+        { data: { id: ENVIO }, error: null },
+      ],
+      insertResult: { data: null, error: { code: "23505", message: "duplicate key" } },
+    });
+
+    const result = await attachFoto(base);
+
+    expect(result).toEqual({ id: ENVIO });
+    expect(storage.remove).not.toHaveBeenCalled();
+    expect(h.warn).not.toHaveBeenCalled();
+  });
+
+  it("identificador que pertence a outro registro (23505 e nada visível): apaga o arquivo que subiu e pede novo envio", async () => {
+    const { storage } = installSupabase({
+      conferencias: [
+        { data: null, error: null },
+        { data: null, error: null },
+      ],
+      insertResult: { data: null, error: { code: "23505", message: "duplicate key" } },
+    });
+
+    const result = await attachFoto(base);
+
+    expect(result.id).toBeUndefined();
+    expect(result.error).toMatch(/enviar de novo/i);
+    expect(storage.remove).toHaveBeenCalledWith([CAMINHO]);
+  });
+
+  it("sem identificador (pilha de RAP e telas antigas): comportamento de sempre, sem conferência", async () => {
+    const { storage, anexo } = installSupabase({ insertResult: { data: { id: "x" }, error: null } });
+
+    await attachFoto({ ...base, envioId: undefined });
+
+    expect(storage.upload).toHaveBeenCalledWith(`tenant-1/obra-1/ap-1/${NOW}-foto.jpg`, FILE, expect.any(Object));
+    expect(anexo.insert).toHaveBeenCalledWith(expect.not.objectContaining({ id: expect.anything() }));
   });
 });
 

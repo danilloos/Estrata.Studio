@@ -1,0 +1,950 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`e-mail acesso-bloqueado > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Seu acesso foi bloqueado</title>
+</head>
+<body style="margin:0;padding:0;background-color:#e9eceb;color:#262b2f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#e9eceb;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">Um administrador bloqueou o seu acesso.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e9eceb" style="width:100%;background-color:#e9eceb">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:4px">
+<tr><td bgcolor="#ffffff" style="padding:20px 28px;background-color:#ffffff;border-bottom:1px solid #c3c9cb;border-radius:4px 4px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="PaviTrack.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+</td></tr>
+<tr><td style="padding:32px 28px 16px">
+<h1 style="margin:0 0 10px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:24px;line-height:1.25;font-weight:700;color:#262b2f">Seu acesso foi bloqueado</h1>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px"><tr><td width="12" valign="middle"><img src="http://localhost:3000/brand/situacao/reprovado.png" width="12" height="12" alt="" style="display:block;border:0"></td><td valign="middle" style="padding-left:8px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;font-weight:600;line-height:1.3;color:#8e2a24">Acesso bloqueado</td></tr></table><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Um administrador bloqueou o seu acesso ao PaviTrack.Studio. Você não consegue entrar até o acesso voltar.</p><p style="margin:0 0 10px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#535b61">Se você acha que foi um engano, fale com o administrador do seu cliente.</p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este aviso porque um administrador mudou o acesso da sua conta.</p>
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">PaviTrack.Studio by vdc.studio</p>
+</td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail acesso-restaurado > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Seu acesso foi restaurado</title>
+</head>
+<body style="margin:0;padding:0;background-color:#e9eceb;color:#262b2f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#e9eceb;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">Um administrador restaurou o seu acesso.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e9eceb" style="width:100%;background-color:#e9eceb">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:4px">
+<tr><td bgcolor="#ffffff" style="padding:20px 28px;background-color:#ffffff;border-bottom:1px solid #c3c9cb;border-radius:4px 4px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="PaviTrack.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+</td></tr>
+<tr><td style="padding:32px 28px 16px">
+<h1 style="margin:0 0 10px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:24px;line-height:1.25;font-weight:700;color:#262b2f">Seu acesso foi restaurado</h1>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px"><tr><td width="12" valign="middle"><img src="http://localhost:3000/brand/situacao/provado.png" width="12" height="12" alt="" style="display:block;border:0"></td><td valign="middle" style="padding-left:8px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;font-weight:600;line-height:1.3;color:#14502f">Acesso restaurado</td></tr></table><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Um administrador restaurou o seu acesso ao PaviTrack.Studio. Você já pode entrar.</p><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td align="center" bgcolor="#0b4f86" style="border-radius:4px;background-color:#0b4f86"><a href="http://localhost:3000/login" style="display:inline-block;padding:13px 22px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:4px">Entrar</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Se o botão não abrir, copie este endereço no navegador:<br/><span style="word-break:break-all">http://localhost:3000/login</span></p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este aviso porque um administrador mudou o acesso da sua conta.</p>
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">PaviTrack.Studio by vdc.studio</p>
+</td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail atribuicao-tarefa > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Você recebeu uma tarefa</title>
+</head>
+<body style="margin:0;padding:0;background-color:#e9eceb;color:#262b2f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#e9eceb;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">Bruno Lima designou você como responsável da tarefa Revisar ficha de compactação.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e9eceb" style="width:100%;background-color:#e9eceb">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:4px">
+<tr><td bgcolor="#ffffff" style="padding:20px 28px;background-color:#ffffff;border-bottom:1px solid #c3c9cb;border-radius:4px 4px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="PaviTrack.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+</td></tr>
+<tr><td style="padding:32px 28px 16px">
+<h1 style="margin:0 0 20px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:24px;line-height:1.25;font-weight:700;color:#262b2f">Você recebeu uma tarefa</h1>
+<p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f"><strong>Bruno Lima</strong> designou você como <strong>responsável</strong> da tarefa <strong>Revisar ficha de compactação</strong>.</p><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td align="center" bgcolor="#0b4f86" style="border-radius:4px;background-color:#0b4f86"><a href="http://localhost:3000/minhas-tarefas?tarefa=t-1" style="display:inline-block;padding:13px 22px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:4px">Abrir tarefa</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Se o botão não abrir, copie este endereço no navegador:<br/><span style="word-break:break-all">http://localhost:3000/minhas-tarefas?tarefa=t-1</span></p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este aviso porque foi designado a uma tarefa.</p>
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">PaviTrack.Studio by vdc.studio</p>
+</td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail cadastro-empresa-alterado > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Cadastro da empresa alterado</title>
+</head>
+<body style="margin:0;padding:0;background-color:#e9eceb;color:#262b2f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#e9eceb;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">Um cliente mudou os dados que identificam a empresa.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e9eceb" style="width:100%;background-color:#e9eceb">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:4px">
+<tr><td bgcolor="#ffffff" style="padding:20px 28px;background-color:#ffffff;border-bottom:1px solid #c3c9cb;border-radius:4px 4px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="PaviTrack.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+</td></tr>
+<tr><td style="padding:32px 28px 16px">
+<h1 style="margin:0 0 10px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:24px;line-height:1.25;font-weight:700;color:#262b2f">Cadastro da empresa alterado</h1>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px"><tr><td width="12" valign="middle"><img src="http://localhost:3000/brand/situacao/andamento.png" width="12" height="12" alt="" style="display:block;border:0"></td><td valign="middle" style="padding-left:8px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;font-weight:600;line-height:1.3;color:#8a3c06">Confira a mudança</td></tr></table><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">O administrador do cliente <strong>Concessionária Exemplo</strong> mudou os dados que identificam a empresa.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">A mudança já vale nas telas e nos relatórios.</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:8px 0 24px;border-top:1px solid #c3c9cb"><tr><td width="34%" valign="top" style="padding:10px 16px 10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#535b61">Nome antes</td><td valign="top" style="padding:10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;font-weight:600;font-variant-numeric:tabular-nums;color:#262b2f">Concessionária Exemplo</td></tr><tr><td width="34%" valign="top" style="padding:10px 16px 10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#535b61">Nome agora</td><td valign="top" style="padding:10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;font-weight:600;font-variant-numeric:tabular-nums;color:#262b2f">Concessionária Modelo</td></tr><tr><td width="34%" valign="top" style="padding:10px 16px 10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#535b61">CNPJ antes</td><td valign="top" style="padding:10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;font-weight:600;font-variant-numeric:tabular-nums;color:#262b2f">não informado</td></tr><tr><td width="34%" valign="top" style="padding:10px 16px 10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#535b61">CNPJ agora</td><td valign="top" style="padding:10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;font-weight:600;font-variant-numeric:tabular-nums;color:#262b2f">11.222.333/0001-81</td></tr></table><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td align="center" bgcolor="#0b4f86" style="border-radius:4px;background-color:#0b4f86"><a href="http://localhost:3000/admin/clientes/c-1" style="display:inline-block;padding:13px 22px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:4px">Abrir cadastro</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Se o botão não abrir, copie este endereço no navegador:<br/><span style="word-break:break-all">http://localhost:3000/admin/clientes/c-1</span></p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este aviso porque administra a plataforma.</p>
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">PaviTrack.Studio by vdc.studio</p>
+</td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail convite > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Você recebeu um convite</title>
+</head>
+<body style="margin:0;padding:0;background-color:#e9eceb;color:#262b2f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#e9eceb;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">Cliente Teste convidou você. Defina sua senha em até 24 horas.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e9eceb" style="width:100%;background-color:#e9eceb">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:4px">
+<tr><td bgcolor="#ffffff" style="padding:20px 28px;background-color:#ffffff;border-bottom:1px solid #c3c9cb;border-radius:4px 4px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="PaviTrack.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+</td></tr>
+<tr><td style="padding:32px 28px 16px">
+<h1 style="margin:0 0 20px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:24px;line-height:1.25;font-weight:700;color:#262b2f">Você recebeu um convite</h1>
+<p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f"><strong>Cliente Teste</strong> convidou você para usar o PaviTrack.Studio.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Você terá acesso ao projeto <strong>Obra Norte</strong> como <strong>Gestor</strong>.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">O PaviTrack.Studio reúne o controle tecnológico das obras: ensaios, lotes de material, aplicações em campo e não conformidades.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">No primeiro acesso, você define sua senha, aceita a Política de Privacidade do seu cliente e declara ter 18 anos ou mais.</p><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td align="center" bgcolor="#0b4f86" style="border-radius:4px;background-color:#0b4f86"><a href="https://app.exemplo.test/x?token=abc123" style="display:inline-block;padding:13px 22px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:4px">Definir senha</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Se o botão não abrir, copie este endereço no navegador:<br/><span style="word-break:break-all">https://app.exemplo.test/x?token=abc123</span></p><p style="margin:0 0 10px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#535b61">O link vale por 24 horas e só funciona uma vez.</p><p style="margin:0 0 10px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#535b61">Se você não esperava este convite, ignore este e-mail.</p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este e-mail porque um administrador criou um convite para este endereço.</p>
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Cliente: Cliente Teste</p>
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">PaviTrack.Studio by vdc.studio</p>
+</td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail convite-sem-projeto > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Você recebeu um convite</title>
+</head>
+<body style="margin:0;padding:0;background-color:#e9eceb;color:#262b2f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#e9eceb;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">Cliente Teste convidou você. Defina sua senha em até 24 horas.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e9eceb" style="width:100%;background-color:#e9eceb">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:4px">
+<tr><td bgcolor="#ffffff" style="padding:20px 28px;background-color:#ffffff;border-bottom:1px solid #c3c9cb;border-radius:4px 4px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="PaviTrack.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+</td></tr>
+<tr><td style="padding:32px 28px 16px">
+<h1 style="margin:0 0 20px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:24px;line-height:1.25;font-weight:700;color:#262b2f">Você recebeu um convite</h1>
+<p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f"><strong>Cliente Teste</strong> convidou você para usar o PaviTrack.Studio.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">O PaviTrack.Studio reúne o controle tecnológico das obras: ensaios, lotes de material, aplicações em campo e não conformidades.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">No primeiro acesso, você define sua senha, aceita a Política de Privacidade do seu cliente e declara ter 18 anos ou mais.</p><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td align="center" bgcolor="#0b4f86" style="border-radius:4px;background-color:#0b4f86"><a href="https://app.exemplo.test/x?token=abc123" style="display:inline-block;padding:13px 22px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:4px">Definir senha</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Se o botão não abrir, copie este endereço no navegador:<br/><span style="word-break:break-all">https://app.exemplo.test/x?token=abc123</span></p><p style="margin:0 0 10px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#535b61">O link vale por 24 horas e só funciona uma vez.</p><p style="margin:0 0 10px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#535b61">Se você não esperava este convite, ignore este e-mail.</p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este e-mail porque um administrador criou um convite para este endereço.</p>
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Cliente: Cliente Teste</p>
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">PaviTrack.Studio by vdc.studio</p>
+</td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail link-senha-gerado > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Link de nova senha gerado</title>
+</head>
+<body style="margin:0;padding:0;background-color:#e9eceb;color:#262b2f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#e9eceb;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">Um administrador gerou um link para você criar uma nova senha.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e9eceb" style="width:100%;background-color:#e9eceb">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:4px">
+<tr><td bgcolor="#ffffff" style="padding:20px 28px;background-color:#ffffff;border-bottom:1px solid #c3c9cb;border-radius:4px 4px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="PaviTrack.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+</td></tr>
+<tr><td style="padding:32px 28px 16px">
+<h1 style="margin:0 0 10px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:24px;line-height:1.25;font-weight:700;color:#262b2f">Link de nova senha gerado</h1>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px"><tr><td width="12" valign="middle"><img src="http://localhost:3000/brand/situacao/andamento.png" width="12" height="12" alt="" style="display:block;border:0"></td><td valign="middle" style="padding-left:8px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;font-weight:600;line-height:1.3;color:#8a3c06">Aviso de segurança</td></tr></table><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Um administrador gerou um link para você criar uma nova senha.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Se você não pediu, fale com o administrador do seu cliente.</p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este aviso porque um administrador gerou um link de senha para esta conta.</p>
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">PaviTrack.Studio by vdc.studio</p>
+</td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail mencao-tarefa > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Você foi mencionado em uma tarefa</title>
+</head>
+<body style="margin:0;padding:0;background-color:#e9eceb;color:#262b2f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#e9eceb;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">Bruno Lima mencionou você na tarefa Revisar ficha de compactação.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e9eceb" style="width:100%;background-color:#e9eceb">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:4px">
+<tr><td bgcolor="#ffffff" style="padding:20px 28px;background-color:#ffffff;border-bottom:1px solid #c3c9cb;border-radius:4px 4px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="PaviTrack.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+</td></tr>
+<tr><td style="padding:32px 28px 16px">
+<h1 style="margin:0 0 20px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:24px;line-height:1.25;font-weight:700;color:#262b2f">Você foi mencionado em uma tarefa</h1>
+<p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f"><strong>Bruno Lima</strong> mencionou você na tarefa <strong>Revisar ficha de compactação</strong>:</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:0 0 24px"><tr><td bgcolor="#e9eceb" style="padding:14px 16px;border-radius:4px;background-color:#e9eceb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#262b2f">Ana, confira o valor da densidade.</td></tr></table><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td align="center" bgcolor="#0b4f86" style="border-radius:4px;background-color:#0b4f86"><a href="http://localhost:3000/minhas-tarefas?tarefa=t-1" style="display:inline-block;padding:13px 22px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:4px">Abrir tarefa</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Se o botão não abrir, copie este endereço no navegador:<br/><span style="word-break:break-all">http://localhost:3000/minhas-tarefas?tarefa=t-1</span></p><p style="margin:0 0 10px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#535b61">Responda direto na tarefa.</p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este aviso porque foi mencionado em um comentário.</p>
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">PaviTrack.Studio by vdc.studio</p>
+</td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail nc-aberta > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>NC-2026-0007 — Ficha reprovada</title>
+</head>
+<body style="margin:0;padding:0;background-color:#e9eceb;color:#262b2f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#e9eceb;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">NC-2026-0007: Ficha reprovada. Cadastre o tratamento na tarefa.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e9eceb" style="width:100%;background-color:#e9eceb">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:4px">
+<tr><td bgcolor="#ffffff" style="padding:20px 28px;background-color:#ffffff;border-bottom:1px solid #c3c9cb;border-radius:4px 4px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="PaviTrack.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+</td></tr>
+<tr><td style="padding:32px 28px 16px">
+<h1 style="margin:0 0 10px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:24px;line-height:1.25;font-weight:700;color:#262b2f">NC-2026-0007 — Ficha reprovada</h1>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px"><tr><td width="12" valign="middle"><img src="http://localhost:3000/brand/situacao/reprovado.png" width="12" height="12" alt="" style="display:block;border:0"></td><td valign="middle" style="padding-left:8px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;font-weight:600;line-height:1.3;color:#8e2a24">Não conformidade aberta</td></tr></table><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Uma não conformidade foi aberta automaticamente e precisa da sua atenção como gestor da obra.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Teor de ligante fora da faixa.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Cadastre as datas de tratamento, os responsáveis e o plano de ação na tarefa.</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:8px 0 24px;border-top:1px solid #c3c9cb"><tr><td width="34%" valign="top" style="padding:10px 16px 10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#535b61">Número</td><td valign="top" style="padding:10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;font-weight:600;font-variant-numeric:tabular-nums;color:#262b2f">NC-2026-0007</td></tr></table><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td align="center" bgcolor="#0b4f86" style="border-radius:4px;background-color:#0b4f86"><a href="http://localhost:3000/nc?nc=t-9" style="display:inline-block;padding:13px 22px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:4px">Abrir não conformidade</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Se o botão não abrir, copie este endereço no navegador:<br/><span style="word-break:break-all">http://localhost:3000/nc?nc=t-9</span></p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este aviso porque acompanha as não conformidades desta obra como gestor ou administrador.</p>
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">PaviTrack.Studio by vdc.studio</p>
+</td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail nc-contestacao > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>NC-2026-0007 — Ficha reprovada</title>
+</head>
+<body style="margin:0;padding:0;background-color:#e9eceb;color:#262b2f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#e9eceb;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">NC-2026-0007: Bruno Lima contestou. Responda até 04/01/2027.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e9eceb" style="width:100%;background-color:#e9eceb">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:4px">
+<tr><td bgcolor="#ffffff" style="padding:20px 28px;background-color:#ffffff;border-bottom:1px solid #c3c9cb;border-radius:4px 4px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="PaviTrack.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+</td></tr>
+<tr><td style="padding:32px 28px 16px">
+<h1 style="margin:0 0 10px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:24px;line-height:1.25;font-weight:700;color:#262b2f">NC-2026-0007 — Ficha reprovada</h1>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px"><tr><td width="12" valign="middle"><img src="http://localhost:3000/brand/situacao/andamento.png" width="12" height="12" alt="" style="display:block;border:0"></td><td valign="middle" style="padding-left:8px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;font-weight:600;line-height:1.3;color:#8a3c06">Contestação sem resposta</td></tr></table><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f"><strong>Bruno Lima</strong> contestou esta não conformidade.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">A causa não explica o resultado.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">A não conformidade continua na mesma etapa e com o mesmo prazo.</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:8px 0 24px;border-top:1px solid #c3c9cb"><tr><td width="34%" valign="top" style="padding:10px 16px 10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#535b61">Número</td><td valign="top" style="padding:10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;font-weight:600;font-variant-numeric:tabular-nums;color:#262b2f">NC-2026-0007</td></tr><tr><td width="34%" valign="top" style="padding:10px 16px 10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#535b61">Responder até</td><td valign="top" style="padding:10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;font-weight:600;font-variant-numeric:tabular-nums;color:#262b2f">04/01/2027</td></tr></table><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td align="center" bgcolor="#0b4f86" style="border-radius:4px;background-color:#0b4f86"><a href="http://localhost:3000/nc?nc=t-9" style="display:inline-block;padding:13px 22px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:4px">Responder</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Se o botão não abrir, copie este endereço no navegador:<br/><span style="word-break:break-all">http://localhost:3000/nc?nc=t-9</span></p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este aviso porque pode responder contestações desta obra como gestor ou administrador.</p>
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">PaviTrack.Studio by vdc.studio</p>
+</td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail nc-contestacao-recusada > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>NC-2026-0007 — Ficha reprovada</title>
+</head>
+<body style="margin:0;padding:0;background-color:#e9eceb;color:#262b2f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#e9eceb;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">NC-2026-0007: Bruno Lima respondeu. Resultado: recusada.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e9eceb" style="width:100%;background-color:#e9eceb">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:4px">
+<tr><td bgcolor="#ffffff" style="padding:20px 28px;background-color:#ffffff;border-bottom:1px solid #c3c9cb;border-radius:4px 4px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="PaviTrack.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+</td></tr>
+<tr><td style="padding:32px 28px 16px">
+<h1 style="margin:0 0 10px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:24px;line-height:1.25;font-weight:700;color:#262b2f">NC-2026-0007 — Ficha reprovada</h1>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px"><tr><td width="12" valign="middle"><img src="http://localhost:3000/brand/situacao/andamento.png" width="12" height="12" alt="" style="display:block;border:0"></td><td valign="middle" style="padding-left:8px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;font-weight:600;line-height:1.3;color:#8a3c06">Contestação recusada</td></tr></table><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f"><strong>Bruno Lima</strong> respondeu à sua contestação. Resultado: <strong>recusada</strong>.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">O ensaio foi conferido.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">A não conformidade continua na mesma etapa.</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:8px 0 24px;border-top:1px solid #c3c9cb"><tr><td width="34%" valign="top" style="padding:10px 16px 10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#535b61">Número</td><td valign="top" style="padding:10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;font-weight:600;font-variant-numeric:tabular-nums;color:#262b2f">NC-2026-0007</td></tr></table><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td align="center" bgcolor="#0b4f86" style="border-radius:4px;background-color:#0b4f86"><a href="http://localhost:3000/nc?nc=t-9" style="display:inline-block;padding:13px 22px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:4px">Abrir não conformidade</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Se o botão não abrir, copie este endereço no navegador:<br/><span style="word-break:break-all">http://localhost:3000/nc?nc=t-9</span></p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este aviso porque contestou esta não conformidade ou pediu a reabertura dela.</p>
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">PaviTrack.Studio by vdc.studio</p>
+</td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail nc-decisao-cancelamento > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>NC-2026-0007 — Ficha reprovada</title>
+</head>
+<body style="margin:0;padding:0;background-color:#e9eceb;color:#262b2f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#e9eceb;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">NC-2026-0007: Bruno Lima recusou o seu pedido de cancelamento.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e9eceb" style="width:100%;background-color:#e9eceb">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:4px">
+<tr><td bgcolor="#ffffff" style="padding:20px 28px;background-color:#ffffff;border-bottom:1px solid #c3c9cb;border-radius:4px 4px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="PaviTrack.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+</td></tr>
+<tr><td style="padding:32px 28px 16px">
+<h1 style="margin:0 0 10px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:24px;line-height:1.25;font-weight:700;color:#262b2f">NC-2026-0007 — Ficha reprovada</h1>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px"><tr><td width="12" valign="middle"><img src="http://localhost:3000/brand/situacao/andamento.png" width="12" height="12" alt="" style="display:block;border:0"></td><td valign="middle" style="padding-left:8px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;font-weight:600;line-height:1.3;color:#8a3c06">Pedido recusado</td></tr></table><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f"><strong>Bruno Lima</strong> recusou o seu pedido. A não conformidade continua aberta e o prazo não parou.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">A outra NC não é igual.</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:8px 0 24px;border-top:1px solid #c3c9cb"><tr><td width="34%" valign="top" style="padding:10px 16px 10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#535b61">Número</td><td valign="top" style="padding:10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;font-weight:600;font-variant-numeric:tabular-nums;color:#262b2f">NC-2026-0007</td></tr></table><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td align="center" bgcolor="#0b4f86" style="border-radius:4px;background-color:#0b4f86"><a href="http://localhost:3000/nc?nc=t-9" style="display:inline-block;padding:13px 22px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:4px">Abrir não conformidade</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Se o botão não abrir, copie este endereço no navegador:<br/><span style="word-break:break-all">http://localhost:3000/nc?nc=t-9</span></p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este aviso porque pediu o cancelamento desta não conformidade.</p>
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">PaviTrack.Studio by vdc.studio</p>
+</td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail nc-pedido-cancelamento > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>NC-2026-0007 — Ficha reprovada</title>
+</head>
+<body style="margin:0;padding:0;background-color:#e9eceb;color:#262b2f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#e9eceb;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">NC-2026-0007: Bruno Lima pediu o cancelamento. Outra pessoa precisa conferir.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e9eceb" style="width:100%;background-color:#e9eceb">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:4px">
+<tr><td bgcolor="#ffffff" style="padding:20px 28px;background-color:#ffffff;border-bottom:1px solid #c3c9cb;border-radius:4px 4px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="PaviTrack.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+</td></tr>
+<tr><td style="padding:32px 28px 16px">
+<h1 style="margin:0 0 10px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:24px;line-height:1.25;font-weight:700;color:#262b2f">NC-2026-0007 — Ficha reprovada</h1>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px"><tr><td width="12" valign="middle"><img src="http://localhost:3000/brand/situacao/andamento.png" width="12" height="12" alt="" style="display:block;border:0"></td><td valign="middle" style="padding-left:8px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;font-weight:600;line-height:1.3;color:#8a3c06">Cancelamento em conferência</td></tr></table><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f"><strong>Bruno Lima</strong> pediu o cancelamento desta não conformidade. Categoria: <strong>Duplicada</strong>.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">A não conformidade só é cancelada se outra pessoa confirmar. Confira o motivo e a evidência na tarefa.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">O prazo da não conformidade continua correndo enquanto o pedido espera.</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:8px 0 24px;border-top:1px solid #c3c9cb"><tr><td width="34%" valign="top" style="padding:10px 16px 10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#535b61">Número</td><td valign="top" style="padding:10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;font-weight:600;font-variant-numeric:tabular-nums;color:#262b2f">NC-2026-0007</td></tr></table><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td align="center" bgcolor="#0b4f86" style="border-radius:4px;background-color:#0b4f86"><a href="http://localhost:3000/nc?nc=t-9" style="display:inline-block;padding:13px 22px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:4px">Conferir pedido</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Se o botão não abrir, copie este endereço no navegador:<br/><span style="word-break:break-all">http://localhost:3000/nc?nc=t-9</span></p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este aviso porque pode conferir cancelamentos de não conformidade desta obra como gestor ou administrador.</p>
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">PaviTrack.Studio by vdc.studio</p>
+</td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail nc-prazo-vence-hoje > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>NC-2026-0007 — Ficha reprovada</title>
+</head>
+<body style="margin:0;padding:0;background-color:#e9eceb;color:#262b2f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#e9eceb;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">NC-2026-0007: Ficha reprovada. O prazo vence hoje.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e9eceb" style="width:100%;background-color:#e9eceb">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:4px">
+<tr><td bgcolor="#ffffff" style="padding:20px 28px;background-color:#ffffff;border-bottom:1px solid #c3c9cb;border-radius:4px 4px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="PaviTrack.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+</td></tr>
+<tr><td style="padding:32px 28px 16px">
+<h1 style="margin:0 0 10px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:24px;line-height:1.25;font-weight:700;color:#262b2f">NC-2026-0007 — Ficha reprovada</h1>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px"><tr><td width="12" valign="middle"><img src="http://localhost:3000/brand/situacao/andamento.png" width="12" height="12" alt="" style="display:block;border:0"></td><td valign="middle" style="padding-left:8px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;font-weight:600;line-height:1.3;color:#8a3c06">Prazo vence hoje</td></tr></table><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">O prazo desta não conformidade vence hoje, e ela continua aberta.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Abra a não conformidade e registre o que falta para encerrar.</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:8px 0 24px;border-top:1px solid #c3c9cb"><tr><td width="34%" valign="top" style="padding:10px 16px 10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#535b61">Número</td><td valign="top" style="padding:10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;font-weight:600;font-variant-numeric:tabular-nums;color:#262b2f">NC-2026-0007</td></tr><tr><td width="34%" valign="top" style="padding:10px 16px 10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#535b61">Prazo</td><td valign="top" style="padding:10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;font-weight:600;font-variant-numeric:tabular-nums;color:#262b2f">28/12/2026</td></tr></table><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td align="center" bgcolor="#0b4f86" style="border-radius:4px;background-color:#0b4f86"><a href="http://localhost:3000/nc?nc=t-9" style="display:inline-block;padding:13px 22px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:4px">Abrir não conformidade</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Se o botão não abrir, copie este endereço no navegador:<br/><span style="word-break:break-all">http://localhost:3000/nc?nc=t-9</span></p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este aviso porque é o responsável por esta não conformidade.</p>
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">PaviTrack.Studio by vdc.studio</p>
+</td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail nc-prazo-vencido-sem-responsavel > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>NC-2026-0007 — Ficha reprovada</title>
+</head>
+<body style="margin:0;padding:0;background-color:#e9eceb;color:#262b2f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#e9eceb;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">NC-2026-0007: Ficha reprovada. O prazo venceu em 28/12/2026.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e9eceb" style="width:100%;background-color:#e9eceb">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:4px">
+<tr><td bgcolor="#ffffff" style="padding:20px 28px;background-color:#ffffff;border-bottom:1px solid #c3c9cb;border-radius:4px 4px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="PaviTrack.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+</td></tr>
+<tr><td style="padding:32px 28px 16px">
+<h1 style="margin:0 0 10px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:24px;line-height:1.25;font-weight:700;color:#262b2f">NC-2026-0007 — Ficha reprovada</h1>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px"><tr><td width="12" valign="middle"><img src="http://localhost:3000/brand/situacao/andamento.png" width="12" height="12" alt="" style="display:block;border:0"></td><td valign="middle" style="padding-left:8px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;font-weight:600;line-height:1.3;color:#8a3c06">Prazo vencido</td></tr></table><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">O prazo desta não conformidade venceu em 28/12/2026. Ela continua aberta e sem responsável que receba avisos.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Abra a não conformidade e escolha um responsável.</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:8px 0 24px;border-top:1px solid #c3c9cb"><tr><td width="34%" valign="top" style="padding:10px 16px 10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#535b61">Número</td><td valign="top" style="padding:10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;font-weight:600;font-variant-numeric:tabular-nums;color:#262b2f">NC-2026-0007</td></tr><tr><td width="34%" valign="top" style="padding:10px 16px 10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#535b61">Prazo</td><td valign="top" style="padding:10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;font-weight:600;font-variant-numeric:tabular-nums;color:#262b2f">28/12/2026</td></tr></table><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td align="center" bgcolor="#0b4f86" style="border-radius:4px;background-color:#0b4f86"><a href="http://localhost:3000/nc?nc=t-9" style="display:inline-block;padding:13px 22px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:4px">Abrir não conformidade</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Se o botão não abrir, copie este endereço no navegador:<br/><span style="word-break:break-all">http://localhost:3000/nc?nc=t-9</span></p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este aviso porque acompanha as não conformidades desta obra como gestor ou administrador.</p>
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">PaviTrack.Studio by vdc.studio</p>
+</td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail nc-reabertura-aceita > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>NC-2026-0007 — Ficha reprovada</title>
+</head>
+<body style="margin:0;padding:0;background-color:#e9eceb;color:#262b2f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#e9eceb;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">NC-2026-0007: Bruno Lima respondeu. Resultado: aceito.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e9eceb" style="width:100%;background-color:#e9eceb">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:4px">
+<tr><td bgcolor="#ffffff" style="padding:20px 28px;background-color:#ffffff;border-bottom:1px solid #c3c9cb;border-radius:4px 4px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="PaviTrack.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+</td></tr>
+<tr><td style="padding:32px 28px 16px">
+<h1 style="margin:0 0 10px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:24px;line-height:1.25;font-weight:700;color:#262b2f">NC-2026-0007 — Ficha reprovada</h1>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px"><tr><td width="12" valign="middle"><img src="http://localhost:3000/brand/situacao/provado.png" width="12" height="12" alt="" style="display:block;border:0"></td><td valign="middle" style="padding-left:8px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;font-weight:600;line-height:1.3;color:#14502f">Pedido aceito</td></tr></table><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f"><strong>Bruno Lima</strong> respondeu ao seu pedido de reabertura. Resultado: <strong>aceito</strong>.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">O reparo soltou mesmo.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">O tratamento segue na não conformidade <strong>NC-2026-0012</strong>, ligada a esta.</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:8px 0 24px;border-top:1px solid #c3c9cb"><tr><td width="34%" valign="top" style="padding:10px 16px 10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#535b61">Número</td><td valign="top" style="padding:10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;font-weight:600;font-variant-numeric:tabular-nums;color:#262b2f">NC-2026-0007</td></tr></table><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td align="center" bgcolor="#0b4f86" style="border-radius:4px;background-color:#0b4f86"><a href="http://localhost:3000/nc?nc=t-10" style="display:inline-block;padding:13px 22px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:4px">Abrir a NC nova</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Se o botão não abrir, copie este endereço no navegador:<br/><span style="word-break:break-all">http://localhost:3000/nc?nc=t-10</span></p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este aviso porque contestou esta não conformidade ou pediu a reabertura dela.</p>
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">PaviTrack.Studio by vdc.studio</p>
+</td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail nc-responsavel-transferido > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>NC-2026-0007 — Ficha reprovada</title>
+</head>
+<body style="margin:0;padding:0;background-color:#e9eceb;color:#262b2f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#e9eceb;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">NC-2026-0007: Bruno Lima passou a não conformidade para você.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e9eceb" style="width:100%;background-color:#e9eceb">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:4px">
+<tr><td bgcolor="#ffffff" style="padding:20px 28px;background-color:#ffffff;border-bottom:1px solid #c3c9cb;border-radius:4px 4px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="PaviTrack.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+</td></tr>
+<tr><td style="padding:32px 28px 16px">
+<h1 style="margin:0 0 10px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:24px;line-height:1.25;font-weight:700;color:#262b2f">NC-2026-0007 — Ficha reprovada</h1>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px"><tr><td width="12" valign="middle"><img src="http://localhost:3000/brand/situacao/andamento.png" width="12" height="12" alt="" style="display:block;border:0"></td><td valign="middle" style="padding-left:8px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;font-weight:600;line-height:1.3;color:#8a3c06">Você é o responsável</td></tr></table><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f"><strong>Bruno Lima</strong> passou esta não conformidade para você.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Cadastre as datas de tratamento e o plano de ação, e leve a não conformidade até o encerramento.</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:8px 0 24px;border-top:1px solid #c3c9cb"><tr><td width="34%" valign="top" style="padding:10px 16px 10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#535b61">Número</td><td valign="top" style="padding:10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;font-weight:600;font-variant-numeric:tabular-nums;color:#262b2f">NC-2026-0007</td></tr></table><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td align="center" bgcolor="#0b4f86" style="border-radius:4px;background-color:#0b4f86"><a href="http://localhost:3000/nc?nc=t-9" style="display:inline-block;padding:13px 22px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:4px">Abrir não conformidade</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Se o botão não abrir, copie este endereço no navegador:<br/><span style="word-break:break-all">http://localhost:3000/nc?nc=t-9</span></p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este aviso porque passou a ser o responsável por esta não conformidade.</p>
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">PaviTrack.Studio by vdc.studio</p>
+</td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail nc-resumo-semanal > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Resumo semanal de não conformidades</title>
+</head>
+<body style="margin:0;padding:0;background-color:#e9eceb;color:#262b2f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#e9eceb;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">1 cancelada, 1 que voltou e 1 vencida.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e9eceb" style="width:100%;background-color:#e9eceb">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:4px">
+<tr><td bgcolor="#ffffff" style="padding:20px 28px;background-color:#ffffff;border-bottom:1px solid #c3c9cb;border-radius:4px 4px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="PaviTrack.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+</td></tr>
+<tr><td style="padding:32px 28px 16px">
+<h1 style="margin:0 0 20px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:24px;line-height:1.25;font-weight:700;color:#262b2f">Resumo semanal de não conformidades</h1>
+<p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Período: 21/12 a 27/12/2026.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">1 cancelada, 1 que voltou e 1 vencida.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Vencida é a não conformidade aberta com o prazo no passado, de qualquer semana.</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:8px 0 24px;border-top:1px solid #c3c9cb"><tr><td width="34%" valign="top" style="padding:10px 16px 10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#535b61">NC-2026-0001</td><td valign="top" style="padding:10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;font-weight:600;font-variant-numeric:tabular-nums;color:#262b2f">Cancelada. Ficha reprovada (Obra Norte). Motivo: Digitada duas vezes</td></tr><tr><td width="34%" valign="top" style="padding:10px 16px 10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#535b61">NC-2026-0009</td><td valign="top" style="padding:10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;font-weight:600;font-variant-numeric:tabular-nums;color:#262b2f">Voltou. Trinca na placa (Obra Norte). Continua a NC-2026-0004</td></tr><tr><td width="34%" valign="top" style="padding:10px 16px 10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#535b61">NC-2026-0005</td><td valign="top" style="padding:10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;font-weight:600;font-variant-numeric:tabular-nums;color:#262b2f">Vencida. Espessura menor (Obra Sul). Prazo: 20/12/2026</td></tr></table><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td align="center" bgcolor="#0b4f86" style="border-radius:4px;background-color:#0b4f86"><a href="http://localhost:3000/nc?obra=todas&amp;canceladas=1" style="display:inline-block;padding:13px 22px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:4px">Abrir não conformidades</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Se o botão não abrir, copie este endereço no navegador:<br/><span style="word-break:break-all">http://localhost:3000/nc?obra=todas&amp;canceladas=1</span></p><p style="margin:0 0 10px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#535b61">Se você não concorda com uma não conformidade, abra o painel dela e conteste por escrito.</p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este resumo porque acompanha as não conformidades destas obras.</p>
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">PaviTrack.Studio by vdc.studio</p>
+</td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail obra-atribuida > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Novo acesso concedido</title>
+</head>
+<body style="margin:0;padding:0;background-color:#e9eceb;color:#262b2f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#e9eceb;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">Novo acesso: Obra Norte, como Gestor.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e9eceb" style="width:100%;background-color:#e9eceb">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:4px">
+<tr><td bgcolor="#ffffff" style="padding:20px 28px;background-color:#ffffff;border-bottom:1px solid #c3c9cb;border-radius:4px 4px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="PaviTrack.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+</td></tr>
+<tr><td style="padding:32px 28px 16px">
+<h1 style="margin:0 0 20px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:24px;line-height:1.25;font-weight:700;color:#262b2f">Novo acesso concedido</h1>
+<p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Um administrador deu a você acesso ao projeto <strong>Obra Norte</strong> como <strong>Gestor</strong>.</p><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td align="center" bgcolor="#0b4f86" style="border-radius:4px;background-color:#0b4f86"><a href="http://localhost:3000/login" style="display:inline-block;padding:13px 22px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:4px">Entrar</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Se o botão não abrir, copie este endereço no navegador:<br/><span style="word-break:break-all">http://localhost:3000/login</span></p><p style="margin:0 0 10px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#535b61">Se você não esperava este acesso, fale com o administrador do seu cliente.</p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este aviso porque um administrador mudou os seus acessos.</p>
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">PaviTrack.Studio by vdc.studio</p>
+</td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail perfil-alterado > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Os dados da sua conta mudaram</title>
+</head>
+<body style="margin:0;padding:0;background-color:#e9eceb;color:#262b2f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#e9eceb;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">Um administrador alterou dados da sua conta.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e9eceb" style="width:100%;background-color:#e9eceb">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:4px">
+<tr><td bgcolor="#ffffff" style="padding:20px 28px;background-color:#ffffff;border-bottom:1px solid #c3c9cb;border-radius:4px 4px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="PaviTrack.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+</td></tr>
+<tr><td style="padding:32px 28px 16px">
+<h1 style="margin:0 0 20px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:24px;line-height:1.25;font-weight:700;color:#262b2f">Os dados da sua conta mudaram</h1>
+<p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Olá, Ana Souza.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Um administrador alterou estes dados da sua conta:</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:8px 0 24px;border-top:1px solid #c3c9cb"><tr><td width="34%" valign="top" style="padding:10px 16px 10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#535b61">Nome</td><td valign="top" style="padding:10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;font-weight:600;font-variant-numeric:tabular-nums;color:#262b2f">Ana S. → Ana Souza</td></tr></table><p style="margin:0 0 10px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#535b61">Se você não reconhece esta mudança, fale com o administrador do seu cliente.</p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este aviso porque os dados da sua conta mudaram.</p>
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">PaviTrack.Studio by vdc.studio</p>
+</td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail recalculo-concluido > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Recálculo concluído</title>
+</head>
+<body style="margin:0;padding:0;background-color:#e9eceb;color:#262b2f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#e9eceb;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">Recálculo concluído: Obra Norte.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e9eceb" style="width:100%;background-color:#e9eceb">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:4px">
+<tr><td bgcolor="#ffffff" style="padding:20px 28px;background-color:#ffffff;border-bottom:1px solid #c3c9cb;border-radius:4px 4px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="PaviTrack.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+</td></tr>
+<tr><td style="padding:32px 28px 16px">
+<h1 style="margin:0 0 10px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:24px;line-height:1.25;font-weight:700;color:#262b2f">Recálculo concluído</h1>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px"><tr><td width="12" valign="middle"><img src="http://localhost:3000/brand/situacao/provado.png" width="12" height="12" alt="" style="display:block;border:0"></td><td valign="middle" style="padding-left:8px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;font-weight:600;line-height:1.3;color:#14502f">Recálculo concluído</td></tr></table><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">5 fichas recalculadas, 2 com falha.</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:8px 0 24px;border-top:1px solid #c3c9cb"><tr><td width="34%" valign="top" style="padding:10px 16px 10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#535b61">Escopo</td><td valign="top" style="padding:10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;font-weight:600;font-variant-numeric:tabular-nums;color:#262b2f">Obra Norte</td></tr><tr><td width="34%" valign="top" style="padding:10px 16px 10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#535b61">Limite</td><td valign="top" style="padding:10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;font-weight:600;font-variant-numeric:tabular-nums;color:#262b2f">Meta de GC (grau de compactação)</td></tr></table><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td align="center" bgcolor="#0b4f86" style="border-radius:4px;background-color:#0b4f86"><a href="http://localhost:3000/admin/plano-controle" style="display:inline-block;padding:13px 22px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:4px">Abrir calibração</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Se o botão não abrir, copie este endereço no navegador:<br/><span style="word-break:break-all">http://localhost:3000/admin/plano-controle</span></p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este aviso porque pediu este recálculo.</p>
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">PaviTrack.Studio by vdc.studio</p>
+</td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail recalculo-falhou > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Recálculo falhou</title>
+</head>
+<body style="margin:0;padding:0;background-color:#e9eceb;color:#262b2f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#e9eceb;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">O recálculo parou antes do fim: Obra Norte.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e9eceb" style="width:100%;background-color:#e9eceb">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:4px">
+<tr><td bgcolor="#ffffff" style="padding:20px 28px;background-color:#ffffff;border-bottom:1px solid #c3c9cb;border-radius:4px 4px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="PaviTrack.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+</td></tr>
+<tr><td style="padding:32px 28px 16px">
+<h1 style="margin:0 0 10px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:24px;line-height:1.25;font-weight:700;color:#262b2f">Recálculo falhou</h1>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px"><tr><td width="12" valign="middle"><img src="http://localhost:3000/brand/situacao/reprovado.png" width="12" height="12" alt="" style="display:block;border:0"></td><td valign="middle" style="padding-left:8px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;font-weight:600;line-height:1.3;color:#8e2a24">Recálculo falhou</td></tr></table><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">O recálculo parou antes do fim: tempo esgotado.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Peça o recálculo de novo na tela de calibração.</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:8px 0 24px;border-top:1px solid #c3c9cb"><tr><td width="34%" valign="top" style="padding:10px 16px 10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#535b61">Escopo</td><td valign="top" style="padding:10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;font-weight:600;font-variant-numeric:tabular-nums;color:#262b2f">Obra Norte</td></tr><tr><td width="34%" valign="top" style="padding:10px 16px 10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#535b61">Limite</td><td valign="top" style="padding:10px 0;border-bottom:1px solid #c3c9cb;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;font-weight:600;font-variant-numeric:tabular-nums;color:#262b2f">Meta de GC (grau de compactação)</td></tr></table><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td align="center" bgcolor="#0b4f86" style="border-radius:4px;background-color:#0b4f86"><a href="http://localhost:3000/admin/plano-controle" style="display:inline-block;padding:13px 22px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:4px">Abrir calibração</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Se o botão não abrir, copie este endereço no navegador:<br/><span style="word-break:break-all">http://localhost:3000/admin/plano-controle</span></p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este aviso porque pediu este recálculo.</p>
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">PaviTrack.Studio by vdc.studio</p>
+</td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail recuperacao-senha > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Criar nova senha</title>
+</head>
+<body style="margin:0;padding:0;background-color:#e9eceb;color:#262b2f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#e9eceb;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">Use o link em até 1 hora para criar uma nova senha.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e9eceb" style="width:100%;background-color:#e9eceb">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:4px">
+<tr><td bgcolor="#ffffff" style="padding:20px 28px;background-color:#ffffff;border-bottom:1px solid #c3c9cb;border-radius:4px 4px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="PaviTrack.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+</td></tr>
+<tr><td style="padding:32px 28px 16px">
+<h1 style="margin:0 0 20px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:24px;line-height:1.25;font-weight:700;color:#262b2f">Criar nova senha</h1>
+<p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Recebemos um pedido para trocar a senha da sua conta.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Para escolher uma nova senha, use o botão abaixo.</p><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td align="center" bgcolor="#0b4f86" style="border-radius:4px;background-color:#0b4f86"><a href="https://app.exemplo.test/x?token=abc123" style="display:inline-block;padding:13px 22px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:4px">Criar nova senha</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Se o botão não abrir, copie este endereço no navegador:<br/><span style="word-break:break-all">https://app.exemplo.test/x?token=abc123</span></p><p style="margin:0 0 10px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#535b61">O link vale por 1 hora e só funciona uma vez.</p><p style="margin:0 0 10px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#535b61">Se você não pediu esta troca, ignore este e-mail. Sua senha atual continua valendo.</p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este e-mail porque alguém pediu a recuperação de senha para este endereço.</p>
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">PaviTrack.Studio by vdc.studio</p>
+</td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail restauracao-conta > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Restaurar sua conta</title>
+</head>
+<body style="margin:0;padding:0;background-color:#e9eceb;color:#262b2f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#e9eceb;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">Use o link em até 1 hora para restaurar sua conta.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e9eceb" style="width:100%;background-color:#e9eceb">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:4px">
+<tr><td bgcolor="#ffffff" style="padding:20px 28px;background-color:#ffffff;border-bottom:1px solid #c3c9cb;border-radius:4px 4px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="PaviTrack.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+</td></tr>
+<tr><td style="padding:32px 28px 16px">
+<h1 style="margin:0 0 20px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:24px;line-height:1.25;font-weight:700;color:#262b2f">Restaurar sua conta</h1>
+<p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Recebemos um pedido para restaurar a sua conta cancelada.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Pelo botão abaixo, você cria uma senha nova.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Os acessos às obras voltam quando o administrador do seu cliente os conceder de novo.</p><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td align="center" bgcolor="#0b4f86" style="border-radius:4px;background-color:#0b4f86"><a href="https://app.exemplo.test/x?token=abc123" style="display:inline-block;padding:13px 22px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:4px">Restaurar conta</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Se o botão não abrir, copie este endereço no navegador:<br/><span style="word-break:break-all">https://app.exemplo.test/x?token=abc123</span></p><p style="margin:0 0 10px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#535b61">O link vale por 1 hora e só funciona uma vez.</p><p style="margin:0 0 10px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#535b61">Se você não pediu a restauração, ignore este e-mail. Sua conta continua cancelada.</p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este e-mail porque alguém pediu a restauração de conta para este endereço.</p>
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">PaviTrack.Studio by vdc.studio</p>
+</td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`e-mail senha-alterada > retrato do HTML 1`] = `
+"<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Sua senha foi alterada</title>
+</head>
+<body style="margin:0;padding:0;background-color:#e9eceb;color:#262b2f;color-scheme:light">
+<div style="display:none;font-size:1px;color:#e9eceb;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">A senha da sua conta foi alterada. Se não foi você, aja agora.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e9eceb" style="width:100%;background-color:#e9eceb">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #c3c9cb;border-radius:4px">
+<tr><td bgcolor="#ffffff" style="padding:20px 28px;background-color:#ffffff;border-bottom:1px solid #c3c9cb;border-radius:4px 4px 0 0">
+<img src="http://localhost:3000/brand/pavicycle-studio-lockup.png" width="216" height="48" alt="PaviTrack.Studio" style="display:block;border:0;outline:none;text-decoration:none;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:20px;line-height:48px;font-weight:700;color:#262b2f">
+</td></tr>
+<tr><td style="padding:32px 28px 16px">
+<h1 style="margin:0 0 10px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:24px;line-height:1.25;font-weight:700;color:#262b2f">Sua senha foi alterada</h1>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px"><tr><td width="12" valign="middle"><img src="http://localhost:3000/brand/situacao/andamento.png" width="12" height="12" alt="" style="display:block;border:0"></td><td valign="middle" style="padding-left:8px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;font-weight:600;line-height:1.3;color:#8a3c06">Aviso de segurança</td></tr></table><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">A senha da sua conta no PaviTrack.Studio foi alterada.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Se foi você, não precisa fazer nada.</p><p style="margin:0 0 14px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#262b2f">Se você não fez esta troca, crie uma nova senha agora e avise o administrador do seu cliente.</p><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td align="center" bgcolor="#0b4f86" style="border-radius:4px;background-color:#0b4f86"><a href="http://localhost:3000/recuperar-senha" style="display:inline-block;padding:13px 22px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:4px">Criar nova senha</a></td></tr></table>
+            <p style="margin:0 0 16px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Se o botão não abrir, copie este endereço no navegador:<br/><span style="word-break:break-all">http://localhost:3000/recuperar-senha</span></p>
+</td></tr>
+<!--rodape-->
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #c3c9cb">
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Você recebeu este aviso porque a senha desta conta mudou.</p>
+<p style="margin:0 0 6px;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">Não responda a este e-mail: este endereço não recebe respostas.</p>
+<p style="margin:0;font-family:Overpass,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#535b61">PaviTrack.Studio by vdc.studio</p>
+</td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="http://localhost:3000/brand/grafismo-email.png" width="598" height="56" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"
+`;

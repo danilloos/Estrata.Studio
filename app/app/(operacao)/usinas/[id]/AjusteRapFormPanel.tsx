@@ -2,8 +2,7 @@
 
 /**
  * AjusteRapFormPanel — ajuste de estoque de RAP dentro da usina (drill-down
- * T-98 item 4). Espelha o AjusteLiganteFormPanel sem o select de material:
- * RAP não tem variantes (ledger `rap_ajuste_estoque`, migration 0058).
+ * T-98 item 4). Sem select de material: RAP não tem variantes (ledger `rap_ajuste_estoque`, migration 0058).
  */
 
 import { useState } from "react";
@@ -14,7 +13,7 @@ import {
   AJUSTE_ESTOQUE_MODOS,
   AJUSTE_ESTOQUE_MODO_LABEL,
   type AjusteEstoqueModo,
-} from "@/lib/estoque_ligante/schema";
+} from "@/lib/estoque_rap/schema";
 import { criarAjusteRapAction, type AjusteActionState } from "./actions";
 
 import { inputCls } from "@/components/ui/inputCls";
@@ -64,7 +63,7 @@ export function AjusteRapFormPanel({ usinaId }: AjusteRapFormPanelProps) {
     >
       <form onSubmit={onSubmit} className="space-y-4 pt-3 max-w-xl" data-testid="ajuste-rap-form">
         <div>
-          <label className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+          <label className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
             Tipo de ajuste *
           </label>
           <SegmentedControl
@@ -76,7 +75,7 @@ export function AjusteRapFormPanel({ usinaId }: AjusteRapFormPanelProps) {
         </div>
 
         <div>
-          <label htmlFor="ajuste-rap-quantidade" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+          <label htmlFor="ajuste-rap-quantidade" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
             Quantidade (m³) *
           </label>
           <input
@@ -96,7 +95,7 @@ export function AjusteRapFormPanel({ usinaId }: AjusteRapFormPanelProps) {
         </div>
 
         <div>
-          <label htmlFor="ajuste-rap-motivo" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+          <label htmlFor="ajuste-rap-motivo" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
             Motivo *
           </label>
           <textarea

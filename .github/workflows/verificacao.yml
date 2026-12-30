@@ -4,7 +4,7 @@
 # - Nenhum segredo é usado. A senha `testpw` abaixo é de um banco descartável que só existe durante o job.
 # - Cada job só roda em repositório público (`if: ${{ !github.event.repository.private }}`): enquanto o repositório
 #   for privado, nada executa e nada é cobrado.
-# - Ações fixadas pela tag da versão maior (@v4). Fixar pelo SHA do commit é um endurecimento posterior.
+# - Ações fixadas pela tag da versão maior. Fixar pelo SHA do commit é um endurecimento posterior.
 # - Privilégio mínimo: o token só lê o conteúdo do repositório.
 name: Verificação
 
@@ -43,6 +43,32 @@ jobs:
       - name: Testes
         run: npx vitest run --pool=forks
 
+  movel:
+    name: Aplicativo de campo (tipos e testes)
+    # Só `movel/`: instala, confere tipos e roda os testes. Não constrói o arquivo instalável (isso é feito no servidor,
+    # com a chave de assinatura que nunca entra no repositório).
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: movel
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: movel/package-lock.json
+      - name: Instalar dependências
+        run: npm ci
+      - name: Tipos
+        run: npm run tipos
+      - name: Testes
+        run: npm test
+      - name: Empacotar o JavaScript do Android
+        run: npm run empacotar
+
   build:
     name: Build
     if: ${{ !github.event.repository.private }}
@@ -72,22 +98,25 @@ jobs:
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    services:
-      postgres:
-        image: postgis/postgis:17-3.5
-        env:
-          POSTGRES_PASSWORD: testpw
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
     env:
       SERVIDOR: postgresql://postgres:testpw@127.0.0.1:5432
     steps:
       - uses: actions/checkout@v7
+      - name: Subir o banco de teste
+        # Não usa `services:` porque o contêiner de serviço não deixa tentar o espelho no GitHub e voltar ao Docker Hub.
+        # Mesma imagem, mesma senha de teste, mesma porta e mesma espera (20 tentativas de 5 s) do serviço anterior.
+        run: |
+          bash .github/scripts/imagem-espelho.sh postgis/postgis:17-3.5
+          docker run -d --name postgres -e POSTGRES_PASSWORD=testpw -p 5432:5432 \
+            --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20 \
+            postgis/postgis:17-3.5
+          for _ in $(seq 1 24); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' postgres)" = "healthy" ] && exit 0
+            sleep 5
+          done
+          docker logs postgres | tail -n 30
+          echo "::error::o banco de teste não ficou saudável"
+          exit 1
       - name: Cliente psql
         run: |
           command -v psql >/dev/null || { sudo apt-get update && sudo apt-get install -y postgresql-client; }
@@ -100,6 +129,25 @@ jobs:
         run: psql "$SERVIDOR/estrata_ci" -v ON_ERROR_STOP=1 -f db/tests/rls_isolation_test.sql
       - name: Teste do registro e das travas do migrate.sh
         run: bash db/tests/migrate_registro_test.sh "$SERVIDOR"
+      - name: Teste da troca do rótulo de altitude (0214)
+        run: bash db/tests/datum_0214_test.sh "$SERVIDOR"
+      - name: Teste das funções do raster fechadas para quem não entrou (0217)
+        run: bash db/tests/raster_0217_test.sh "$SERVIDOR"
+      - name: Guarda estática da cópia diária
+        run: bash db/tests/copia_fluxo_test.sh
+      - name: Teste da restauração e da retenção da cópia diária
+        # Roda na imagem postgis 17 (já baixada pelo passo do banco de teste, sem novo download): o executor só tem o cliente 16 e o teste faz pg_dump 17.
+        run: docker run --rm --network host -v "$PWD":/repo:ro -w /repo postgis/postgis:17-3.5 bash db/tests/copia_conferir_test.sh "$SERVIDOR"
+      - name: Teste da cópia diária das fotos e anexos
+        run: |
+          command -v rclone >/dev/null || { sudo apt-get update && sudo apt-get install -y rclone; }
+          bash db/tests/copia_arquivos_test.sh
+      - name: Guarda estática do fluxo de mudança de banco na produção
+        run: bash db/tests/banco_producao_fluxo_test.sh
+      - name: Teste dos scripts da mudança de banco na produção (com dublês)
+        run: bash db/tests/producao_scripts_test.sh
+      - name: Teste do espelho de imagens (com dublê)
+        run: bash db/tests/imagem_espelho_test.sh
 
   login:
     name: Serviço de login
@@ -141,3 +189,66 @@ jobs:
         run: |
           set +o pipefail
           npm audit --omit=dev --json | node scripts/audit-gate.ts
+
+  roteiro-tela:
+    name: Roteiro de tela (${{ matrix.parte }} de 2)
+    # Sobe a pilha de servidor próprio (compose), cria a instalação e roda o roteiro de e2e/ num Chromium, como uma pessoa
+    # usaria a tela. Substitui o teste de tela feito à mão. Um navegador por vez. O roteiro inteiro passou de 40 minutos, então
+    # roda em duas partes, cada uma com a própria pilha (os casos não dependem uns dos outros). Ainda NÃO é verificação obrigatória
+    # (isso é configuração do repositório). Só guarda artefato (relatório e capturas) quando falha.
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      # Uma parte com falha não cancela a outra: o resultado das duas é necessário para saber o que quebrou.
+      fail-fast: false
+      matrix:
+        parte: [1, 2]
+    defaults:
+      run:
+        working-directory: e2e
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - name: Instalar o Playwright
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Baixar as imagens da pilha (espelho no GitHub, senão Docker Hub)
+        # Marca cada imagem com o nome original; o compose então não vai ao Docker Hub. Se o espelho faltar, o script baixa do original.
+        run: bash ../.github/scripts/imagem-espelho.sh --lista ../.github/imagens-espelho.txt
+      - name: Subir a pilha e criar a instalação
+        run: bash scripts/pilha.sh subir
+      - name: Rodar o roteiro
+        run: |
+          set -o pipefail
+          E2E_LINK_ADMIN="$(cat .estado/link-admin.txt)" npx playwright test --shard=${{ matrix.parte }}/2 2>&1 | tee navegador.log | grep --line-buffered -v "pw:browser"
+        env:
+          CI: "1"
+          # O navegador às vezes morre inteiro no meio de um caso. O registro dele fica fora da saída e é resumido no passo seguinte.
+          DEBUG: pw:browser
+      - name: Motivo das quedas do navegador
+        if: ${{ !cancelled() }}
+        run: |
+          grep -E "did exit|FATAL|Received signal" navegador.log | sort | uniq -c | tail -n 60 || true
+          grep -B 25 "signal=SIG" navegador.log | grep "pw:browser" | cut -c1-300 | tail -n 80 || true
+          free -m
+          sudo dmesg | grep -iE "out of memory|oom-kill|segfault|traps:" | tail -n 20 || true
+      - name: Guardar relatório e capturas (só em falha)
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: roteiro-tela-falha-${{ matrix.parte }}
+          path: |
+            e2e/playwright-report
+            e2e/resultado
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Registros da pilha (só em falha)
+        if: ${{ failure() }}
+        working-directory: deploy/servidor-proprio
+        run: docker compose ps && docker compose logs --tail 80 app auth rest

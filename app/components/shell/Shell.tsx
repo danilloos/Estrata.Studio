@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/CommandPalette";
 import { menuDoPapel, usaBarraInferior, type NavGroup, type NavGroupKey } from "@/lib/nav";
 import { BottomNav } from "./BottomNav";
+import { RodapeEstrata } from "@/components/brand/RodapeEstrata";
 
 /**
  * T-159 fatia 3 — ⌘K global. A CommandPalette (T-87b) nasceu sem NENHUM
@@ -50,13 +51,6 @@ function commandItemsDoPapel(grupos: NavGroup[]): CommandItem[] {
 interface ShellProps {
   sidebar: SidebarContext;
   topbar: TopbarContext;
-  /**
-   * T-85: as 5 CSS vars `--accent-*` do tenant, resolvidas no servidor e
-   * aplicadas inline na raiz do shell. Inline de propósito — a cor chega no
-   * HTML da primeira resposta, sem flash de acento errado e sem JS no
-   * caminho crítico. Fora do shell (login) vale o default VDC do `:root`.
-   */
-  accentVars?: Record<string, string>;
   children: React.ReactNode;
 }
 
@@ -72,7 +66,7 @@ interface ShellProps {
  * comportamento desktop original). Content sem padding externo <lg — as
  * páginas controlam o próprio padding (`p-4 lg:p-6`).
  */
-export function Shell({ sidebar, topbar, accentVars, children }: ShellProps) {
+export function Shell({ sidebar, topbar, children }: ShellProps) {
   const [menuAberto, setMenuAberto] = useState(false);
   const grupos = menuDoPapel(sidebar.papel, {
     administra: Boolean(sidebar.administra),
@@ -84,7 +78,6 @@ export function Shell({ sidebar, topbar, accentVars, children }: ShellProps) {
   return (
     <div
       data-shell
-      style={accentVars as React.CSSProperties | undefined}
       className="flex min-h-screen w-full bg-parchment"
     >
       {/* Timeout de inatividade (1h). Camada de UX — a garantia é o
@@ -106,10 +99,11 @@ export function Shell({ sidebar, topbar, accentVars, children }: ShellProps) {
         {/* Com a barra inferior, o conteúdo ganha padding igual à altura dela (56 px + área segura). */}
         <div
           className={`flex-1 min-w-0 p-0 lg:p-7 ${
-            barra ? "pb-[calc(56px+env(safe-area-inset-bottom))] lg:pb-[60px]" : "pb-[60px]"
+            barra ? "pb-[calc(56px+env(safe-area-inset-bottom))] lg:pb-[60px]" : "lg:pb-[60px]"
           }`}
         >
           {children}
+          <RodapeEstrata className="lg:hidden" />
         </div>
       </div>
       {barra && <BottomNav itens={grupos.flatMap((g) => g.items)} />}

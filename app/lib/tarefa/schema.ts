@@ -111,6 +111,8 @@ export interface TarefaAtribuicaoRow {
 export interface TarefaTimelineEvent {
   ts: string;
   user_id: string | null;
+  /** Nome do autor (join com app_user, só se a RLS deixar ler). */
+  autor_nome?: string | null;
   acao: string;
   antes: Record<string, unknown> | null;
   depois: Record<string, unknown> | null;
@@ -161,12 +163,20 @@ export interface TarefaDetalhe {
   anexos?: TarefaAnexoRow[];
 }
 
+/** Retorno das actions de tarefa. */
+export type TarefaActionState =
+  | { ok: true; id: string }
+  | { ok: false; error?: string; fieldErrors?: Record<string, string> }
+  | null;
+
 /** Membro da obra p/ typeahead de responsáveis (projeto_membership join app_user). */
 export interface MembroObraOption {
   user_id: string;
   nome: string;
   email: string;
   role: string;
+  /** false = não vê relatórios na obra (fiscal da usina, apontador): não pode receber NC. Ausente = sem restrição. */
+  ve_relatorios?: boolean;
 }
 
 /** Filtros do kanban (searchParams). */

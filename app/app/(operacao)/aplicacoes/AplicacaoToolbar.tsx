@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
+import { LimparFiltrosIcon } from "@/components/icons/acao";
 import { useMemo } from "react";
 import { DateRangePicker } from "@/components/ui/DateRangePicker";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -118,7 +119,7 @@ export function AplicacaoToolbar({
         <div className="flex flex-col gap-1">
           <label
             htmlFor="filtro-usina"
-            className="text-label-sm uppercase tracking-[0.06em] font-semibold text-lichen"
+            className="text-label-sm font-semibold text-lichen"
           >
             Usina
           </label>
@@ -143,7 +144,7 @@ export function AplicacaoToolbar({
         </div>
 
         <div className="flex flex-col gap-1">
-          <span className="text-label-sm uppercase tracking-[0.06em] font-semibold text-lichen">
+          <span className="text-label-sm font-semibold text-lichen">
             Motivo
           </span>
           <SegmentedControl
@@ -172,9 +173,10 @@ export function AplicacaoToolbar({
                 motivo: null,
               })
             }
-            className="px-3 py-1.5 rounded-md text-app-label text-lichen hover:text-forest-ink hover:bg-parchment"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-md text-app-label text-lichen hover:text-forest-ink hover:bg-parchment"
             data-testid="filtro-limpar"
           >
+            <LimparFiltrosIcon width={16} height={16} />
             Limpar filtros
           </button>
         )}

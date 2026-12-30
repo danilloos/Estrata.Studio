@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { BackLink } from "@/components/ui/BackLink";
 import { CAMPOS_OBRIGATORIOS, CAMPOS_RECONHECIDOS } from "@/lib/domain/malha/campos";
 
 /**
@@ -9,11 +9,8 @@ import { CAMPOS_OBRIGATORIOS, CAMPOS_RECONHECIDOS } from "@/lib/domain/malha/cam
 export default function AjudaKmzPage() {
   return (
     <article className="max-w-3xl">
-      <Link href="/admin/implantacao?etapa=malha" className="text-app-label underline text-lichen">
-        ← Voltar à implantação
-      </Link>
-      <div className="pill-category inline-block mt-4">Ajuda</div>
-      <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">Como montar o KMZ da malha</h1>
+      <BackLink href="/admin/implantacao?etapa=malha" label="Voltar à implantação" />
+      <h1 className="font-display text-app-h1 text-forest-ink">Como montar o KMZ da malha</h1>
 
       <div className="mt-4 space-y-4 text-app-body text-forest-ink">
         <p>

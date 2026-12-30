@@ -34,8 +34,7 @@ export default async function CotaMalhaPage({ searchParams }: { searchParams: Pr
   return (
     <div>
       <header>
-        <div className="pill-category inline-block">Sondagens</div>
-        <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">Cota do terreno na malha</h1>
+        <h1 className="font-display text-app-h1 text-forest-ink">Cota do terreno na malha</h1>
         {concessao && <p className="mt-1 text-app-body text-lichen">Concessão: {concessao.nome}</p>}
       </header>
 
@@ -68,7 +67,7 @@ export default async function CotaMalhaPage({ searchParams }: { searchParams: Pr
               <div className="mt-3 overflow-x-auto">
               <table className="w-full border-collapse">
                 <thead>
-                  <tr className="text-left text-app-eyebrow font-mono uppercase text-lichen">
+                  <tr className="text-left text-app-eyebrow font-mono text-lichen">
                     <th className="py-1.5 pr-3">Rodovia</th>
                     <th className="py-1.5 pr-3 text-right">Marcos</th>
                     <th className="py-1.5 pr-3 text-right">MDT</th>

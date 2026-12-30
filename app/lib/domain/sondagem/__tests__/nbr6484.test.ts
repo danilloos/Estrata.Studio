@@ -3,6 +3,7 @@ import { CONSISTENCIAS, abasPorTipo, TIPOS_SONDAGEM, CRITERIOS_PARALISACAO } fro
 import { UNIDADES_PADRAO } from "../unidades";
 import { COTA_ORIGEM_ROTULO, KM_ORIGEM_ROTULO } from "@/lib/sondagem/status";
 import { literaisDaRestricao } from "@/lib/__tests__/base_sql";
+import { literaisMaisRecentesDaRestricao } from "@/lib/__tests__/restricao_recente";
 
 describe("NBR 6484 / catálogo", () => {
   it("abas por tipo: SPT tem spt e NA; rotativa tem manobras; pavimento não tem spt", () => {
@@ -21,7 +22,7 @@ describe("NBR 6484 / catálogo", () => {
 
 describe("enums TS == CHECKs do banco (sondagem)", () => {
   it("tipo de sondagem", () => {
-    expect([...TIPOS_SONDAGEM].sort()).toEqual(literaisDaRestricao("sondagem_tipo_check").sort());
+    expect([...TIPOS_SONDAGEM].sort()).toEqual(literaisMaisRecentesDaRestricao("sondagem_tipo_check").sort());
   });
   it("km_origem e cota_origem (rótulos cobrem o CHECK)", () => {
     expect(Object.keys(KM_ORIGEM_ROTULO).sort()).toEqual(literaisDaRestricao("sondagem_km_origem_check").sort());
@@ -41,5 +42,12 @@ describe("enums TS == CHECKs do banco (sondagem)", () => {
       expect(u.codigo).toMatch(/^[a-z0-9_]{1,40}$/);
       expect(u.cor_hex).toMatch(/^#[0-9a-fA-F]{6}$/);
     }
+  });
+});
+
+describe("aba da janela", () => {
+  it("só a janela de pavimento tem a aba, logo depois das camadas", () => {
+    expect(abasPorTipo("pavimento")).toEqual(["localizacao", "execucao", "camadas", "janela", "anexos"]);
+    for (const t of TIPOS_SONDAGEM.filter((t) => t !== "pavimento")) expect(abasPorTipo(t)).not.toContain("janela");
   });
 });

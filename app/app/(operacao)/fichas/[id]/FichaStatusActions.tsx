@@ -4,6 +4,8 @@ import { usePodeEscrever } from "@/lib/hooks/usePodeEscrever";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { StatusTransicao } from "@/components/ui/StatusTransicao";
 import {
+ROTULO_DEVOLVER,
+ehDevolucao,
 FICHA_ACAO_LABEL,
 FICHA_PARECERES,
 FICHA_PARECER_LABEL,
@@ -53,13 +55,22 @@ ficha: FichaDetalheData;
  * Sem ele (operador), validar/reprovar/repetir e qualquer saída de status final ficam ocultos.
  */
 podeValidar?: boolean;
+/** 0227: o laboratório só descarta o próprio rascunho; sem isso o botão Descartar some. */
+podeDescartar?: boolean;
+/** 0227: destinos que `podeTransitarFicha` aceita (laboratório), decididos na página. Sem a lista, vale a máquina de estados. */
+destinosPermitidos?: readonly string[];
 }
 
-export function FichaStatusActions({ ficha, podeValidar = false }: FichaStatusActionsProps) {
+export function FichaStatusActions({ ficha, podeValidar = false, podeDescartar = true, destinosPermitidos }: FichaStatusActionsProps) {
 const statusAtual: FichaStatus = ficha.status;
 const todas = FICHA_TRANSICOES[statusAtual];
 // Mesma regra do servidor (`exigeValidadorNaTransicao`): oculta, não desabilita.
-const permitted = todas.filter((t) => podeValidar || !exigeValidadorNaTransicao(statusAtual, t));
+const permitted = todas.filter(
+  (t) =>
+    (podeValidar || !exigeValidadorNaTransicao(statusAtual, t)) &&
+    (podeDescartar || t !== "descartado") &&
+    (!destinosPermitidos || destinosPermitidos.includes(t)),
+);
   const podeEscrever = usePodeEscrever();
 
 return (
@@ -94,14 +105,17 @@ Ficha descartada — estado terminal sem transições disponíveis.
 className="mt-4 flex flex-col gap-3"
 data-testid="ficha-status-acoes"
 >
-{permitted.map((target) => (
+{permitted.map((target) => {
+const devolve = ehDevolucao(statusAtual, target, podeValidar);
+return (
 <StatusTransicao
 key={target}
 target={target}
-label={FICHA_ACAO_LABEL[target]}
+label={devolve ? ROTULO_DEVOLVER : FICHA_ACAO_LABEL[target]}
 testPrefix="ficha-status"
 campos={{ fichaId: ficha.id }}
-exigeJustificativa={exigeJustificativaFicha(target)}
+exigeJustificativa={devolve || exigeJustificativaFicha(target)}
+descricao={devolve ? "A ficha volta a rascunho para quem preencheu corrigir, com o motivo escrito aqui. Não abre não conformidade." : undefined}
 executar={(fd) => updateFichaStatusAction(null, fd)}
 classeContainer={clsxForm(target)}
 classeBotao={(pending) => clsxButton(target, pending)}
@@ -109,14 +123,14 @@ dataAttrs={{
 "data-status-atual": statusAtual,
 "data-status-destino": target,
 }}
-justificativaLabel="Justificativa técnica (mínimo 20 caracteres)"
+justificativaLabel={devolve ? "O que corrigir (mínimo 20 caracteres)" : "Justificativa técnica (mínimo 20 caracteres)"}
 campoExtra={
 target === "validado" || target === "reprovado" || target === "repetido"
 ? {
 nome: "parecer",
 render: (valor, setValor) => (
 <label className="block">
-<span className="block text-[11px] uppercase tracking-wide text-lichen font-semibold mb-1">
+<span className="block text-[13px] text-lichen font-semibold mb-1">
 Parecer técnico
 </span>
 <select
@@ -138,7 +152,8 @@ data-testid={`ficha-status-parecer-${target}`}
 : undefined
 }
 />
-))}
+);
+})}
 </div>
 )}
 </section>
@@ -167,7 +182,7 @@ target === "descartado" || target === "reprovado"
 ? "bg-status-ok-dot text-parchment hover:bg-status-ok-text"
 : target === "repetido"
 ? "bg-status-warn-dot text-parchment hover:bg-status-warn-text"
-: "bg-accent-500 text-parchment hover:bg-accent-700";
+: "bg-accent-700 text-paper hover:bg-accent-900";
 return [
 "w-full sm:w-auto px-4 py-2 rounded font-sans font-semibold text-app-body",
 "transition-colors focus:outline-hidden focus:ring-2 focus:ring-offset-1 focus:ring-accent-500",

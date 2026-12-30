@@ -1,6 +1,20 @@
 import { describe, it, expect } from "vitest";
-import { badgeStatusToAlertTone, buildHomeKpiCards, calcularTendencia, HOME_KPIS_ZERO } from "../schema";
+import { atalhosDaHome, badgeStatusToAlertTone, buildHomeKpiCards, calcularTendencia, HOME_KPIS_ZERO, textoPopupNc } from "../schema";
 import type { StatusBadgeStatus } from "@/components/ui/StatusBadge";
+
+describe("atalhosDaHome", () => {
+  const hrefs = (r: boolean, l: boolean) => atalhosDaHome(r, l).map((s) => s.href);
+
+  it("quem vê relatórios e abre /lotes recebe os quatro", () => {
+    expect(hrefs(true, true)).toEqual(["/nfe", "/lotes", "/rap", "/qualidade"]);
+  });
+  it("sem relatórios (campo): só o que o menu dele tem; NF-e, RAP e indicadores saem", () => {
+    expect(hrefs(false, true)).toEqual(["/lotes"]);
+  });
+  it("sem acesso a /lotes: sem 'Novo lote'", () => {
+    expect(hrefs(false, false)).toEqual([]);
+  });
+});
 
 describe("badgeStatusToAlertTone", () => {
   it.each<[StatusBadgeStatus, "danger" | "warning"]>([
@@ -67,6 +81,15 @@ describe("buildHomeKpiCards", () => {
     expect(cards[3].tendencia).toMatchObject({ direcao: "down", positiva: true });
   });
 
+  it("campo: sem acesso a relatórios (semTaxaNc), o cartão de taxa de NC não existe, nem com os extras", () => {
+    const kpis = { ...HOME_KPIS_ZERO, semTaxaNc: true as const };
+    const extras = { trechosMonitorados: 1, alertasAtivos: 2, tarefasAtivas: 3 };
+    for (const cards of [buildHomeKpiCards(kpis), buildHomeKpiCards(kpis, extras)]) {
+      expect(cards.map((c) => c.label)).not.toContain("Taxa de não conformidade");
+      expect(cards.slice(0, 3).map((c) => c.label)).toEqual(["Volume CAP no mês", "% RAP médio na massa", "Lotes bloqueados"]);
+    }
+  });
+
   it("T-101: volume/RAP mantêm a semântica padrão do KpiCard (não invertem)", () => {
     const cards = buildHomeKpiCards({
       ...HOME_KPIS_ZERO,
@@ -76,6 +99,19 @@ describe("buildHomeKpiCards", () => {
     // Sem `positiva` explícito aqui — KpiCard resolve o default (up→true/down→false).
     expect(cards[0].tendencia).toEqual({ direcao: "up", delta: "+10%" });
     expect(cards[1].tendencia).toEqual({ direcao: "down", delta: "-5%" });
+  });
+});
+
+describe("textoPopupNc (balão do marcador da obra)", () => {
+  const base = { obraId: "o1", nome: "Obra Exemplo", latitude: 1, longitude: 2 };
+
+  it("com taxa: mostra a taxa; sem fichas avaliadas: avisa", () => {
+    expect(textoPopupNc({ ...base, taxaNcPct: 12.34 })).toBe("12.3% de não conformidade");
+    expect(textoPopupNc({ ...base, taxaNcPct: null })).toBe("Sem fichas avaliadas");
+  });
+
+  it("campo: sem acesso a relatórios (semTaxa) não há texto nenhum, nem 'Sem fichas avaliadas'", () => {
+    expect(textoPopupNc({ ...base, taxaNcPct: null, semTaxa: true })).toBeNull();
   });
 });
 

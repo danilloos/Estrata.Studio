@@ -19,6 +19,7 @@ import { TIPO_ROTULO } from "@/lib/sondagem/status";
 import type { TipoSondagem } from "@/lib/domain/sondagem/nbr6484";
 import { fimExclusivo, type JanelaResolvida } from "./janela";
 import type {
+  CamadaNcId,
   CamadasAnaliticasData,
   CamadasEntidadeData,
   PontoAplicacao,
@@ -350,7 +351,7 @@ export async function loadCamadasAnaliticas(
 
   const [
     producao_usinas,
-    ncs_obra,
+    ncs,
     rap_patios,
     aplicacao_massa,
     nfe_usinas,
@@ -368,7 +369,7 @@ export async function loadCamadasAnaliticas(
 
   return {
     producao_usinas,
-    ncs_obra,
+    ...ncs,
     rap_patios,
     aplicacao_massa,
     nfe_usinas,
@@ -377,18 +378,19 @@ export async function loadCamadasAnaliticas(
   };
 }
 
-/** NCs por obra — tarefa de origem 'nc'. Visibilidade segue a RLS de `tarefa`
+/** NCs por obra, separadas por situação numa consulta só — tarefa de origem 'nc'. Visibilidade segue a RLS de `tarefa`
  * (a mais restritiva do app: criador/admin/gestor/atribuído) — a camada
  * reflete o que o usuário já vê no resto do app. */
 async function fetchCamadaNcs(
   obraIds: string[],
   janela: JanelaResolvida
-): Promise<PontoNc[]> {
-  if (obraIds.length === 0) return [];
+): Promise<Record<CamadaNcId, PontoNc[]>> {
+  const camadas: Record<CamadaNcId, PontoNc[]> = { ncs_tratamento: [], ncs_encerradas: [], ncs_canceladas: [] };
+  if (obraIds.length === 0) return camadas;
   const supabase = await createServerClient();
   const { data, error } = await supabase
     .from("tarefa")
-    .select("id, obra_id, criado_em, obra:obra_id(nome, latitude, longitude)")
+    .select("id, obra_id, criado_em, etapa_nc, obra:obra_id(nome, latitude, longitude)")
     .in("obra_id", obraIds)
     .eq("origem_tipo", "nc")
     .gte("criado_em", janela.inicio)
@@ -397,17 +399,18 @@ async function fetchCamadaNcs(
 
   if (error) {
     logger.warn({ err: error }, "[mapas.camadas fetchCamadaNcs]");
-    return [];
+    return camadas;
   }
 
-  const pontos: PontoNc[] = [];
   for (const t of data ?? []) {
     const obra = (Array.isArray(t.obra) ? t.obra[0] : t.obra) as
       | { nome: string | null; latitude: number | null; longitude: number | null }
       | null
       | undefined;
     if (obra?.latitude == null || obra?.longitude == null) continue;
-    pontos.push({
+    const camada: CamadaNcId =
+      t.etapa_nc === "encerrada" ? "ncs_encerradas" : t.etapa_nc === "cancelada" ? "ncs_canceladas" : "ncs_tratamento";
+    camadas[camada].push({
       id: t.id as string,
       obraId: (t as { obra_id?: string }).obra_id ?? t.id,
       obraNome: obra.nome ?? "Obra",
@@ -416,7 +419,7 @@ async function fetchCamadaNcs(
       criadoEm: t.criado_em as string,
     });
   }
-  return pontos;
+  return camadas;
 }
 
 /** Volumes de RAP por pátio — fresagem_registro → patio_fresado (0038). */

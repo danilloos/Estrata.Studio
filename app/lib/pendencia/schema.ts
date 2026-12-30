@@ -39,7 +39,8 @@ export type PendenciaOrigemTipo =
   | "pilha"
   | "ensaio"
   | "amarracao"
-  | "amostragem";
+  | "amostragem"
+  | "aplicacao";
 
 /**
  * Linha consolidada exibida na DataTable da Tela 12.
@@ -81,6 +82,8 @@ export interface PendenciaCounts {
   ensaio: number;
   amarracao: number;
   amostragem: number;
+  /** Fatia 4: aplicação por descarga esquecida aberta (7ª origem). */
+  aplicacao: number;
   total: number;
 }
 
@@ -101,6 +104,7 @@ export const PENDENCIA_ORIGEM_LABEL: Record<PendenciaOrigemTipo, string> = {
   ensaio: "Ensaio",
   amarracao: "Ensaio faltante",
   amostragem: "Amostragem PCT",
+  aplicacao: "Aplicação esquecida",
 };
 
 /**
@@ -123,4 +127,5 @@ export const PENDENCIA_FILTER_OPTIONS: {
   { value: "ensaio", label: "Ensaio" },
   { value: "amarracao", label: "Ensaio faltante" },
   { value: "amostragem", label: "Amostragem PCT" },
+  { value: "aplicacao", label: "Aplicação esquecida" },
 ];

@@ -7,6 +7,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { CHART_COLORS } from "@/lib/theme/chart-colors";
 import { corNc } from "@/lib/mapas/color";
 import { comGeo } from "@/lib/mapas/schema";
+import { ROTULO_LIGANTE_USINA } from "@/lib/ligante_conta/status";
 import { useAplicarBasemap, useBasemap, type BasemapId } from "@/lib/hooks/useBasemap";
 import type {
   MapaObraNc,
@@ -17,14 +18,15 @@ import type {
 
 /**
  * MapasConsolidado (Fase 6 do plano dos 5 módulos) — 1 mapa, 4 camadas
- * (NC/produção CAP/estoque de ligante/fresagem) com toggle independente +
+ * (NC/produção CAP/conta de ligante/fresagem) com toggle independente +
  * seletor de basemap MapTiler (Ruas default / Satélite). Markers DOM
  * (mesmo padrão de JazidaMapPanel/PilhaMapPanel) — cada camada guarda seu
  * próprio Map<id, Marker> pra poder esconder/mostrar sem recriar o mapa.
  *
  * NC é só 1 ponto (a obra ativa) — as outras 3 podem ter vários (1 por
  * usina/pátio). Raio do marker escala com o valor dentro da própria
- * camada (maior produção/saldo/volume = ponto maior); NC usa cor fixa
+ * camada (maior produção/volume = ponto maior); a conta de ligante tem
+ * tamanho único, porque mostra situação e não quantidade; NC usa cor fixa
  * por faixa (conforme StatusBadge: <5% ok, 5-15% atenção, >15% bloqueado).
  */
 
@@ -50,7 +52,7 @@ type CamadaId = keyof typeof CAMADA_COR;
 const CAMADA_LABEL: Record<CamadaId, string> = {
   nc: "Não conformidade",
   producao: "Produção CAP",
-  estoque: "Estoque de ligante",
+  estoque: "Conta de ligante",
   fresagem: "Fresagem",
 };
 
@@ -93,15 +95,15 @@ function normalizarProducao(rows: MapaUsinaProducao[]): MarcadorNormalizado[] {
   }));
 }
 
-function normalizarEstoque(rows: MapaUsinaEstoque[]): MarcadorNormalizado[] {
+export function normalizarEstoque(rows: MapaUsinaEstoque[]): MarcadorNormalizado[] {
   return comGeo(rows).map((r) => ({
     id: r.usinaId,
     nome: r.nome,
     latitude: r.latitude,
     longitude: r.longitude,
-    valor: r.saldoLiganteT,
+    valor: 0,
     cor: CAMADA_COR.estoque,
-    label: `${r.nome} — ${r.saldoLiganteT.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} t em estoque`,
+    label: `${r.nome}: ${ROTULO_LIGANTE_USINA[r.ligante]}`,
   }));
 }
 
@@ -219,7 +221,7 @@ export function MapasConsolidado({
         el.dataset.camada = camada;
         el.dataset.markerId = item.id;
 
-        const marker = new maplibregl.Marker(el)
+        const marker = new maplibregl.Marker({ element: el })
           .setLngLat([item.longitude, item.latitude])
           .addTo(map);
         grupo.set(item.id, marker);

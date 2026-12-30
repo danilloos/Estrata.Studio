@@ -3,6 +3,8 @@
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { entrarAction } from "@/lib/neon/auth-actions";
+import { EsperaMarca } from "@/components/brand/MarcaEmMovimento";
+import { EntrarIcon } from "@/components/icons/acao";
 
 interface LoginFormProps {
   /** Caminho para redirecionar após login bem-sucedido (default: /home). */
@@ -11,6 +13,9 @@ interface LoginFormProps {
   /** T-209: `escolherCliente` = Master Admin, que passa por /clientes. */
   onLoggedIn: (escolherCliente: boolean) => void;
 }
+
+/** Folga somada à espera do servidor, para o primeiro clique depois dela não cair no limite por arredondamento. */
+const MARGEM_ESPERA_MS = 300;
 
 /**
  * Form de credenciais — Neon Auth via Server Action (§Migracao-Neon §3): a
@@ -35,6 +40,16 @@ export function LoginForm({ nextPath, onLoggedIn }: LoginFormProps) {
   // navegador ignora o Enter — e habilita quando o React assume o form.
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => setHydrated(true), []);
+  // Espera crescente por e-mail: o botão fica parado até o instante liberado e volta sozinho, sem recarregar.
+  const [esperaAte, setEsperaAte] = useState<number | null>(null);
+  useEffect(() => {
+    if (esperaAte === null) return;
+    const t = setTimeout(() => {
+      setEsperaAte(null);
+      setError(null);
+    }, Math.max(0, esperaAte - Date.now()));
+    return () => clearTimeout(t);
+  }, [esperaAte]);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -45,9 +60,17 @@ export function LoginForm({ nextPath, onLoggedIn }: LoginFormProps) {
       return;
     }
 
-    const r = await entrarAction(email, password);
+    let r: Awaited<ReturnType<typeof entrarAction>>;
+    try {
+      r = await entrarAction(email, password);
+    } catch {
+      // Queda do servidor no meio do envio: sem isto o botão ficava sem resposta nenhuma.
+      setError("Não foi possível entrar agora. Tente de novo em alguns segundos.");
+      return;
+    }
     if (!r.ok) {
       setError(r.error);
+      if (r.esperaS) setEsperaAte(Date.now() + r.esperaS * 1000 + MARGEM_ESPERA_MS);
       return;
     }
 
@@ -61,21 +84,17 @@ export function LoginForm({ nextPath, onLoggedIn }: LoginFormProps) {
   }
 
   return (
-    <div data-login-form>
-      <h2
-        className="text-[15px] font-bold text-forest-ink leading-tight mb-[3px]"
-        style={{ fontFamily: "var(--font-sans)" }}
-      >
-        Entrar
-      </h2>
-      <p className="text-[12.5px] text-lichen mb-5">
+    <div data-login-form className="relative">
+      {pending && <EsperaMarca texto="Abrindo o sistema" className="absolute inset-0 z-10 bg-paper" />}
+      <h1 className="text-app-h1 text-forest-ink mb-1">Entrar</h1>
+      <p className="text-[14px] text-lichen mb-6">
         Acesse com seu e-mail corporativo.
       </p>
 
       <form onSubmit={handleSubmit} className="flex flex-col" noValidate>
         <label
           htmlFor="login-email"
-          className="block text-[11.5px] font-semibold uppercase tracking-[0.04em] text-forest-ink mb-1.5"
+          className="block text-[13px] font-semibold text-forest-ink mb-1.5"
         >
           E-mail
         </label>
@@ -92,7 +111,7 @@ export function LoginForm({ nextPath, onLoggedIn }: LoginFormProps) {
 
         <label
           htmlFor="login-password"
-          className="block text-[11.5px] font-semibold uppercase tracking-[0.04em] text-forest-ink mb-1.5"
+          className="block text-[13px] font-semibold text-forest-ink mb-1.5"
         >
           Senha
         </label>
@@ -119,15 +138,16 @@ export function LoginForm({ nextPath, onLoggedIn }: LoginFormProps) {
 
         <button
           type="submit"
-          disabled={pending || !hydrated}
+          disabled={pending || !hydrated || esperaAte !== null}
           data-submit-button
-          className="w-full py-3 rounded-sm bg-forest-ink text-white text-[14px] font-bold disabled:opacity-70 hover:bg-forest-ink transition-colors"
+          className="inline-flex w-full items-center justify-center gap-2 py-3 rounded-sm bg-accent-700 text-paper text-[14px] font-bold disabled:opacity-70 hover:bg-accent-900 transition-colors"
         >
+          <EntrarIcon width={20} height={20} />
           {pending ? "Entrando…" : "Entrar"}
         </button>
       </form>
 
-      <p className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1 text-[11.5px]">
+      <p className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
         <Link
           href="/recuperar-senha"
           data-forgot-password-link

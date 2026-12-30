@@ -7,6 +7,7 @@
  * aqui no servidor e o cliente só desenha.
  */
 
+import { AlertaIcon } from "@/components/icons/sinais";
 import Link from "next/link";
 import { getActiveObraContext } from "@/lib/auth";
 import { carregarFurosPerfil } from "@/lib/sondagem/perfil_queries";
@@ -34,7 +35,7 @@ function Avisos({ itens }: { itens: string[] }) {
   );
 }
 
-/** Leitura que falhou: nível de erro (o desenho abaixo está incompleto), glifo ⬡ como no ErrorState. */
+/** Leitura que falhou: nível de erro (o desenho abaixo está incompleto), mesmo sinal que no ErrorState. */
 function ErrosDeLeitura({ itens }: { itens: string[] }) {
   if (!itens.length) return null;
   return (
@@ -43,9 +44,7 @@ function ErrosDeLeitura({ itens }: { itens: string[] }) {
       data-perfil-erro
       className="flex gap-2.5 rounded-input border border-status-block-text/30 bg-status-block-bg px-3 py-2.5 text-app-body text-status-block-text"
     >
-      <span aria-hidden className="leading-6">
-        ⬡
-      </span>
+      <AlertaIcon className="mt-0.5 flex-none" />
       <div>
         <p className="font-semibold">Perfil incompleto</p>
         <ul className="list-disc pl-4 text-app-label">
@@ -66,8 +65,7 @@ export default async function PerfilLongitudinalPage(props: { searchParams: Prom
     <header className="space-y-3">
       <BackLink href="/sondagens" label="Sondagens" />
       <div>
-        <div className="pill-category inline-block">Acervo</div>
-        <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">Perfil longitudinal</h1>
+        <h1 className="font-display text-app-h1 text-forest-ink">Perfil longitudinal</h1>
         <p className="mt-1 text-app-body text-lichen max-w-2xl">
           Seção geológica ao longo da rodovia, interpolada entre furos vizinhos por unidade geotécnica. Ajuste a
           correlação clicando nas camadas.

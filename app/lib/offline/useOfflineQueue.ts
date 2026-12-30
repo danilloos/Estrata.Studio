@@ -33,7 +33,8 @@ export interface OfflineQueueState {
   outraObraCount: number;
 }
 
-export function useOfflineQueue() {
+/** `soLeitura`: acompanha a fila sem enviar nada (o selo do alto); o envio fica com o `ConnectivityPortal`. */
+export function useOfflineQueue({ soLeitura = false }: { soLeitura?: boolean } = {}) {
   const [items, setItems] = useState<OfflineOp[] | null>(null);
   // 5b (SEC-2): estado de conexão pelo hook compartilhado; aqui só o gatilho do drain.
   const online = useOnline();
@@ -115,6 +116,7 @@ export function useOfflineQueue() {
 
     const handleQueueChanged = () => void refresh();
     const unsubscribe = onQueueChanged(handleQueueChanged);
+    if (soLeitura) return unsubscribe;
 
     const handleOnline = () => void flush();
     const handleVisible = () => {
@@ -135,7 +137,7 @@ export function useOfflineQueue() {
       document.removeEventListener("visibilitychange", handleVisible);
       window.clearInterval(interval);
     };
-  }, [flush, refresh]);
+  }, [flush, refresh, soLeitura]);
 
   // T-214 B-01: pendente de OUTRA obra não conta como "pendente de sync" —
   // o drain não a envia aqui; aparece à parte, com a dica de voltar à obra.

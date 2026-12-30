@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Modelo de KMZ/KML de malha para o Estrata.Studio (T-169).
+  Modelo de KMZ/KML de malha para o PaviTrack.Studio (T-169).
   Um Placemark = um marco quilométrico, um ponto a cada 100 m.
   Campos obrigatórios: Rodovia (com UF), UF, Km.
   Km coincidente: só em leito coincidente, com Rodovia "A+B/UF" — ver o 4º marco.

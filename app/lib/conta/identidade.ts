@@ -1,6 +1,11 @@
 import "server-only";
 
 import { adminSql } from "@/lib/supabase-admin";
+import {
+  exigirOutroAdministradorQueEntra,
+  restaAdministradorQueEntra,
+  UltimoAdminError,
+} from "@/lib/acesso/ultimo_administrador";
 
 /**
  * SQL de identidade do cancelamento e da restauração da própria conta —
@@ -41,29 +46,16 @@ export async function ehPlatformAdmin(userId: string): Promise<boolean> {
 }
 
 /**
- * Guarda do último admin (§3.2): outro admin do tenant, ativo (não cancelado
- * e identidade não banida), que não seja o próprio usuário. Checagem rápida
- * antes da senha; a definitiva roda com trava dentro de `cancelarIdentidade`.
+ * Guarda do último admin (§3.2): sobra outro administrador que CONSEGUE ENTRAR (não cancelado, não bloqueado, com senha ou
+ * sessão — a mesma regra de rebaixar e bloquear, 0195), fora o próprio usuário. Checagem rápida antes da senha; a
+ * definitiva roda com trava dentro de `cancelarIdentidade`. Dados do login ilegíveis: `LoginIndisponivelError`.
  */
 export async function outroAdminAtivo(tenantId: string, userId: string): Promise<boolean> {
-  const sql = adminSql();
-  const [r] = await sql`
-    select exists (
-      select 1 from public.app_user a
-        join neon_auth."user" u on u.id = a.id
-       where a.tenant_id = ${tenantId} and a.is_tenant_admin and a.cancelada_em is null
-         and u.banned is not true and a.id <> ${userId}
-    ) as existe`;
-  return Boolean(r?.existe);
+  return restaAdministradorQueEntra(adminSql(), tenantId, userId);
 }
 
-/** Cancelar deixaria o tenant sem admin ativo — a transação foi desfeita. */
-export class UltimoAdminError extends Error {
-  constructor() {
-    super("último admin ativo do tenant");
-    this.name = "UltimoAdminError";
-  }
-}
+/** Cancelar deixaria o tenant sem admin que entra — a transação foi desfeita. */
+export { UltimoAdminError };
 
 /**
  * Anonimiza a conta numa transação (§3.3): guarda o HMAC do e-mail, apaga os
@@ -71,22 +63,16 @@ export class UltimoAdminError extends Error {
  * desativa a identidade (e-mail placeholder, banida, sem sessão, sem
  * credencial, sem token).
  *
- * Primeiro trava (`for update`) os admins ativos do tenant e refaz a guarda do
- * último admin: dois admins cancelando ao mesmo tempo serializam aqui, e o
- * segundo vê o primeiro já cancelado → `UltimoAdminError` (rollback).
+ * Primeiro chama a regra única do banco (0195), que toma a trava por cliente e recusa
+ * se esta conta é administrador e não sobra outro que consiga entrar: dois admins
+ * cancelando ao mesmo tempo se enfileiram ali, e o segundo vê o primeiro já
+ * cancelado → `UltimoAdminError` (rollback). Dados do login ilegíveis →
+ * `LoginIndisponivelError`; conta que não é administrador não depende disso.
  */
 export async function cancelarIdentidade(userId: string, hmac: string): Promise<void> {
   const sql = adminSql();
   await sql.begin(async (tx) => {
-    const admins = await tx`
-      select a.id::text as id
-        from public.app_user a
-        join neon_auth."user" u on u.id = a.id
-       where a.tenant_id = (select tenant_id from public.app_user where id = ${userId})
-         and a.is_tenant_admin and a.cancelada_em is null and u.banned is not true
-         for update of a`;
-    const ehAdmin = admins.some((r) => r.id === userId);
-    if (ehAdmin && admins.length < 2) throw new UltimoAdminError();
+    await exigirOutroAdministradorQueEntra(tx, userId);
 
     await tx`insert into public.conta_cancelada (user_id, email_hmac) values (${userId}, ${hmac})`;
     await tx`update public.app_user

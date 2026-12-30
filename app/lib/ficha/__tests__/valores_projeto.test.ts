@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 vi.mock("server-only", () => ({}));
 const warn = vi.fn();
 vi.mock("@/lib/logger", () => ({ logger: { warn: (...a: unknown[]) => warn(...a), error: vi.fn(), info: vi.fn() } }));
+vi.mock("@/lib/auth", () => ({ ehSoLaboratorio: async () => false }));
 const erros: Record<string, unknown> = {};
 const listas: Record<string, unknown[]> = {};
 

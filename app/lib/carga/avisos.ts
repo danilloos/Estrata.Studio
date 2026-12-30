@@ -5,7 +5,8 @@ import { logger } from "@/lib/logger";
 import { notificarNcCargaRetida } from "@/lib/tarefa/nc/queries";
 import { createAdminClient } from "@/lib/supabase-admin";
 import { sendSystemEmail } from "@/lib/notifications/enviar";
-import { esc, renderEmailShell } from "@/lib/notifications/email-shell";
+import { assuntoEmail, renderEmailShell } from "@/lib/notifications/email-shell";
+import { marcaDoCliente } from "@/lib/notifications/marca";
 import { APP_URL } from "@/lib/app-url";
 import { CONFERENCIA_MOTIVO_LABEL, isConferenciaMotivo } from "./status";
 
@@ -36,19 +37,19 @@ export async function notificarPendenciaConferencia(saidaId: string): Promise<vo
   const admin = createAdminClient();
   const { data: s } = await admin
     .from("saida_carga")
-    .select("id, tenant_id, usina_id, codigo, placa, conferencia_motivos, criado_por, lote_id, obra:obra_id(projeto_id)")
+    .select("id, tenant_id, usina_id, codigo, placa, conferencia_motivos, criado_por, lote_id, obra_id")
     .eq("id", saidaId)
     .maybeSingle();
   if (!s) return;
   const saida = s as unknown as {
     tenant_id: string; usina_id: string; codigo: string; placa: string; conferencia_motivos: string[] | null;
-    criado_por: string | null; lote_id: string; obra: { projeto_id: string } | { projeto_id: string }[] | null;
+    criado_por: string | null; lote_id: string; obra_id: string;
   };
-  const obra = Array.isArray(saida.obra) ? saida.obra[0] : saida.obra;
+  const { data: obra } = await admin.from("obra").select("projeto_id").eq("id", saida.obra_id).maybeSingle();
   const { data: membros } = await admin
     .from("projeto_membership")
     .select("user_id")
-    .eq("projeto_id", obra?.projeto_id ?? "")
+    .eq("projeto_id", (obra as { projeto_id: string } | null)?.projeto_id ?? null)
     .eq("role", "gestor");
   const gestores = ((membros ?? []) as { user_id: string }[]).map((m) => m.user_id);
   const { data: usuarios } = await admin.from("app_user").select("id, nome, email, is_tenant_admin").eq("tenant_id", saida.tenant_id);
@@ -56,18 +57,29 @@ export async function notificarPendenciaConferencia(saidaId: string): Promise<vo
     .filter((u) => u.email && (u.is_tenant_admin || gestores.includes(u.id) || u.id === saida.criado_por));
   const motivos = (saida.conferencia_motivos ?? []).map((m) => (isConferenciaMotivo(m) ? CONFERENCIA_MOTIVO_LABEL[m] : m));
   const href = `${APP_URL}/saidas?usina=${saida.usina_id}&lote=${saida.lote_id}&ticket=${saidaId}`;
+  const marca = destinatarios.length > 0 ? await marcaDoCliente(saida.tenant_id) : null;
   for (const u of destinatarios) {
     sendSystemEmail({
       to: u.email,
-      subject: `Carga ${saida.codigo} — pendência de conferência`,
-      html: renderEmailShell({
-        titulo: `Carga ${saida.codigo} (${saida.placa}) — pendência de conferência`,
+      subject: assuntoEmail(`Carga ${saida.codigo} — pendência de conferência`),
+      ...renderEmailShell({
+        marca,
+        preheader: `A carga ${saida.codigo} foi aceita e precisa de conferência.`,
+        titulo: `Carga ${saida.codigo} — pendência de conferência`,
+        nome: u.nome,
+        status: { tom: "atencao", texto: "Pendência de conferência" },
         paragrafos: [
-          `Olá, ${esc(u.nome)}. A saída foi feita sem internet e chegou ao servidor com conflito. A carga foi aceita e precisa de conferência.`,
-          `Motivo(s): ${esc(motivos.join("; "))}.`,
-          "O gestor ou o administrador resolve na tela da saída: aceita com justificativa ou cancela.",
+          "A saída foi feita sem internet e chegou ao servidor com conflito.",
+          "A carga foi aceita e precisa de conferência.",
+          "Na tela da saída, aceite a carga com justificativa ou cancele-a.",
         ],
-        cta: { label: "Abrir a saída", href },
+        dados: [
+          { rotulo: "Carga", valor: saida.codigo },
+          { rotulo: "Placa", valor: saida.placa },
+          { rotulo: "Motivo", valor: motivos.join("; ") },
+        ],
+        cta: { label: "Abrir saída", href },
+        motivo: "Você recebeu este aviso porque acompanha as saídas desta obra como fiscal, gestor ou administrador.",
       }),
     }).catch((err: unknown) => logger.warn({ err, saidaId }, "[carga.notificarPendenciaConferencia] envio"));
   }

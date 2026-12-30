@@ -147,15 +147,16 @@ export function formatDate(iso: string | null): string | null {
 }
 
 /**
- * ISO datetime → "dd/mm/aaaa hh:mm" no fuso do runtime.
+ * ISO datetime → "dd/mm/aaaa hh:mm" no fuso do runtime (ou em `fuso`, ex.: `FUSO_PADRAO`, quando a tela promete Brasília).
  * null → null; inválido → devolve como está (contrato das 4 duplicatas
  * extraídas em T-62).
  */
-export function formatTimestamp(iso: string | null): string | null {
+export function formatTimestamp(iso: string | null, fuso?: string): string | null {
   if (!iso) return null;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleString("pt-BR", {
+    ...(fuso ? { timeZone: fuso } : {}),
     day: "2-digit",
     month: "2-digit",
     year: "numeric",

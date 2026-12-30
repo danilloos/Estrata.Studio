@@ -86,6 +86,7 @@ import { FE08_TRACAO_FLEXAO } from "./FE08_tracao_flexao";
 // faz trim().toUpperCase() antes do lookup.
 //
 // Adicionar nova FE: criar `FEXX_slug.ts` exportando const + registrar aqui.
+// Cada spec já sai de `comFaixas` (grupo de grandeza de cada campo numérico: bloqueio e aviso).
 
 export const FICHA_CATALOG: Readonly<Record<string, FichaSpec>> = Object.freeze({
   FE02: FE02_COMPACTACAO_ISC_CBR,

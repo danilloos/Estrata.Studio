@@ -55,6 +55,8 @@ export interface SystemEmailInput {
   to: string;
   subject: string;
   html: string;
+  /** Alternativa em texto puro (vem de `renderEmailShell`). Vai nos dois motores quando existe. */
+  text?: string;
 }
 
 export type MotorEmail = "resend" | "smtp";
@@ -74,6 +76,71 @@ export function escolherMotor(env: Record<string, string | undefined> = process.
 /** Só a presença da configuração — nunca o valor. */
 export function emailConfigurado(): boolean {
   return escolherMotor() !== null && remetente() !== null;
+}
+
+/**
+ * Motivos reconhecidos na `message` do Resend. LISTA FECHADA: o registro leva só o identificador, nunca a mensagem crua
+ * (ela pode ecoar o endereço do destinatário). Mensagem fora da lista: sem motivo.
+ */
+const MOTIVOS_RESEND: { motivo: string; padrao: RegExp }[] = [
+  { motivo: "so_envia_ao_proprio_email_em_teste", padrao: /only send testing emails|your own email address/i },
+  { motivo: "chave_restrita", padrao: /restricted to only send|restricted_api_key|api key is restricted/i },
+  { motivo: "chave_invalida", padrao: /api key is invalid|invalid api key|missing api key/i },
+  { motivo: "dominio_nao_verificado", padrao: /domain is not verified|verify your domain/i },
+];
+
+/** Indícios de que quem respondeu foi a borda/proxy, não o Resend. LISTA FECHADA; nunca o corpo. */
+const BORDA = /error code:\s*1010|just a moment|access denied/i;
+
+/** Só identificador curto entra no registro: frase e endereço não passam. */
+const IDENTIFICADOR = /^\w{1,40}$/;
+
+function cabecalho(res: Response, nome: string): string | undefined {
+  const v = res.headers?.get?.(nome);
+  if (!v) return undefined;
+  return v.replace(/[^\x20-\x7e]/g, "?").slice(0, 100);
+}
+
+/**
+ * O que dizer no registro de uma recusa do Resend, sem dado pessoal: com o JSON do Resend, `code` (o `name`) e um
+ * `motivo` da lista fechada; JSON sem `name` (não é o do Resend), `corpo: "json_sem_nome"`, os nomes dos campos e o
+ * código do erro da borda; sem JSON, `corpo: "nao_json"`. Nos dois últimos, cabeçalhos úteis para achar quem respondeu e
+ * um `indicio` da lista fechada. Nunca o corpo, nunca a mensagem, nunca endereço.
+ */
+async function diagnosticoDaRecusa(res: Response): Promise<Record<string, string>> {
+  const texto = await res.text().catch(() => "");
+  let json: Record<string, unknown> | null = null;
+  try {
+    const v: unknown = JSON.parse(texto);
+    if (v && typeof v === "object" && !Array.isArray(v)) json = v as Record<string, unknown>;
+  } catch {
+    json = null;
+  }
+  const out: Record<string, string> = {};
+  if (json) {
+    const temNome = typeof json.name === "string";
+    if (temNome) out.code = String(json.name).slice(0, 60);
+    const alvo = `${temNome ? json.name : ""} ${typeof json.message === "string" ? json.message : ""}`;
+    const achado = MOTIVOS_RESEND.find((m) => m.padrao.test(alvo));
+    if (achado) out.motivo = achado.motivo;
+    if (temNome) return out;
+    out.campos = Object.keys(json).filter((k) => IDENTIFICADOR.test(k)).slice(0, 12).join(",");
+    for (const k of ["error_code", "error_name"]) {
+      const v = String(json[k] ?? "");
+      if (IDENTIFICADOR.test(v)) out[k] = v;
+    }
+  }
+  out.corpo = json ? "json_sem_nome" : "nao_json";
+  const extras: [string, string | undefined][] = [
+    ["content_type", cabecalho(res, "content-type")],
+    ["server", cabecalho(res, "server")],
+    ["cf_ray", cabecalho(res, "cf-ray")],
+    ["cf_mitigated", cabecalho(res, "cf-mitigated")],
+  ];
+  for (const [k, v] of extras) if (v) out[k] = v;
+  if (BORDA.test(texto)) out.indicio = "bloqueio_de_borda";
+  else if (texto.trimStart().startsWith("<")) out.indicio = "pagina_html";
+  return out;
 }
 
 /** Teto da chamada ao Resend: um provedor lento não pode prender a server action. */
@@ -115,26 +182,24 @@ export async function sendSystemEmail(input: SystemEmailInput): Promise<boolean>
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
+        // Explícito e estável (só o nome do produto): sem ele o fetch do Node manda o genérico "node", e a borda do
+        // provedor pode recusar pedido assim. Nenhum dado da instalação aqui.
+        "User-Agent": NOME_PRODUTO,
       },
       body: JSON.stringify({
         from,
         to: input.to,
         subject: input.subject,
         html: input.html,
+        ...(input.text ? { text: input.text } : {}),
         ...(replyTo ? { reply_to: replyTo } : {}),
       }),
       signal: AbortSignal.timeout(RESEND_TIMEOUT_MS),
     });
 
     if (!res.ok) {
-      // Só o código do erro (`name` do JSON do Resend): a `message` pode
-      // ecoar o endereço do destinatário.
-      const code = await res
-        .text()
-        .then((t) => (JSON.parse(t) as { name?: string }).name)
-        .catch(() => undefined);
       logger.error(
-        { status: res.status, code, subject: input.subject },
+        { status: res.status, ...(await diagnosticoDaRecusa(res)), subject: input.subject },
         "[notifications] Resend recusou o envio"
       );
       return false;

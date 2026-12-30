@@ -1,5 +1,6 @@
 "use client";
 
+import { SetaIcon } from "@/components/icons/sinais";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -12,7 +13,11 @@ import {
 } from "@/lib/nav";
 import { NAV_ICON_BY_HREF } from "@/components/icons/nav";
 import { BrandLockup } from "@/components/brand/BrandMark";
+import { Logo } from "@/components/obras/MarcaCliente";
+import { NOME_PRODUTO } from "@/lib/brand";
+import { GRAFISMO_TESTEMUNHO } from "@/lib/marca_desenho";
 import { getBuildNumber } from "@/lib/build-info";
+import { seloPendentes } from "@/lib/descarga/status";
 import { routeProgressStart, useRouteProgress } from "@/lib/hooks/useRouteProgress";
 import { useTelaLarga } from "@/components/obras/useTelaLarga";
 import { useMovimento } from "./movimento";
@@ -48,16 +53,33 @@ function saveStoredOpenGroups(groups: NavGroupKey[]): void {
 export interface SidebarContext {
   /** T-63: count de tarefas abertas+em_andamento atribuídas ao user (badge do nav). */
   tarefasCount: number;
+  /** Cliente mostrado no alto da barra (DECISÃO-390); ausente = nome do produto. */
+  cliente?: { nome: string; logoUrl: string | null; logoBrancaUrl?: string | null };
   /** T-275: papel do usuário na obra; define o menu. Nulo ou desconhecido = menu do visualizador. */
   papel: string | null;
   /** T-275 M3: mostra os grupos da administração (admin do cliente ou Master). Padrão: não. */
   administra?: boolean;
   /** T-275 M3: mostra o grupo Plataforma (só Master). Padrão: não. */
   plataforma?: boolean;
+  /** 0204: cadastros manuais de aplicação esperando decisão na obra aberta (0 ou ausente = sem selo). */
+  aplicacoesPendentes?: number;
+}
+
+/** Selo (número + nome para o leitor de tela) de um item do menu; nulo = sem selo. */
+function seloDoItem(href: string, context: SidebarContext): { testId: string; texto: string; nome: string } | null {
+  if (href === "/minhas-tarefas" && context.tarefasCount > 0) {
+    return {
+      testId: "nav-badge-tarefas",
+      texto: context.tarefasCount > 99 ? "99+" : String(context.tarefasCount),
+      nome: `${context.tarefasCount} tarefas ativas`,
+    };
+  }
+  const pendentes = href === "/aplicacoes" ? seloPendentes(context.aplicacoesPendentes ?? 0) : null;
+  return pendentes && { testId: "nav-badge-aplicacoes", ...pendentes };
 }
 
 /**
- * Sidebar 246px (rework shell 2026-08-23) — SÓ marca + navegação.
+ * Sidebar 246px (rework shell 2026-08-23) — SÓ marca do cliente + navegação + assinatura.
  *
  * O bloco "Contexto" (concessão/obra/trecho) e o footer de usuário/logout
  * migraram para a Topbar (ContextSwitcher cascata + menu do usuário) —
@@ -65,10 +87,10 @@ export interface SidebarContext {
  * informações de contexto deve estar apenas na topbar".
  *
  * Blocos (de cima para baixo):
- * 1. Logo PaviCycle (BrandLockup reverse)
+ * 1. Logo branca do cliente sobre o asfalto; sem ela, a padrão em negativo (DECISÃO-491)
  * 2. Nav-items em grupos colapsáveis (T-82; 7 grupos e menu por papel, T-275), pílula ativa no acento do
  *    tenant (T-86), badge de tarefas (T-63)
- * 3. Build number
+ * 3. Assinatura do produto e build number
  *
  * T-65: abaixo de `lg` é DRAWER (abre pelo hambúrguer do Topbar).
  *
@@ -98,6 +120,8 @@ export function Sidebar({
     plataforma: Boolean(context.plataforma),
   });
   const loading = useRouteProgress();
+  const { cliente } = context;
+  const negativo = Boolean(cliente?.logoUrl && !cliente.logoBrancaUrl);
 
   // T-82: default = só o grupo do item ativo aberto. Estado persiste em
   // localStorage; troca de rota só ABRE o grupo ativo.
@@ -226,16 +250,31 @@ export function Sidebar({
         "lg:sticky lg:top-0 lg:z-auto lg:translate-x-0"
       )}
     >
-      {/* Lockup — T-84: SVG inline, variante reverse sobre Forest Ink.
-          Fase 1 do motion (§6.3, ajuste 2026-08-25): a logo — sempre visível,
-          nunca cobre a tela — pulsa durante QUALQUER navegação em curso, não
-          só troca de módulo. Discreto, sem overlay. */}
-      <div className="px-[18px] py-5 flex items-center gap-2.5 border-b border-white/10 text-parchment">
-        <BrandLockup size={17} variant="reverse" animated={loading} />
+      {/* Grafismo da marca: branco a 4%, para o texto do menu manter o contraste onde o desenho passa por baixo. */}
+      <svg
+        data-grafismo
+        aria-hidden="true"
+        viewBox="480 60 760 1005"
+        preserveAspectRatio="xMidYMin slice"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[325px] w-full fill-white"
+      >
+        {GRAFISMO_TESTEMUNHO.map((d) => (
+          <path key={d} d={d} fillOpacity={0.04} />
+        ))}
+      </svg>
+
+      <div data-cliente-marca className="relative flex min-h-[92px] flex-none items-center justify-center border-b border-white/10 px-5 py-4">
+        <Logo
+          url={cliente?.logoBrancaUrl || cliente?.logoUrl || null}
+          nome={cliente?.nome ?? NOME_PRODUTO}
+          tamanho="barra"
+          inverso
+          negativo={negativo}
+        />
       </div>
 
       {/* Nav — T-82: agrupada em 4 seções colapsáveis */}
-      <nav className="flex-1 overflow-y-auto px-2.5 py-3">
+      <nav className="relative flex-1 overflow-y-auto px-2.5 py-3">
         <div className="flex flex-col gap-1">
           {groups.map((group) => {
             const isOpen = openGroups.includes(group.key);
@@ -246,18 +285,22 @@ export function Sidebar({
                   data-nav-group-toggle={group.key}
                   data-open={isOpen ? "true" : "false"}
                   aria-expanded={isOpen}
+                  // Antes de a parte interativa carregar o toque não faz nada: o botão avisa (cursor de espera,
+                  // mais fraco, aria-disabled) em vez de aceitar em silêncio.
+                  data-pronto={montado ? "true" : "false"}
+                  aria-disabled={montado ? undefined : true}
                   onClick={() => toggleGroup(group.key)}
-                  className="flex items-center justify-between w-full min-h-11 lg:min-h-0 px-3 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-parchment/50 hover:text-parchment/75 transition-colors"
+                  className="flex items-center justify-between w-full min-h-11 lg:min-h-0 px-3 py-1.5 text-[13px] font-semibold text-menu-apoio hover:text-parchment transition-colors data-[pronto=false]:cursor-progress data-[pronto=false]:opacity-60"
                 >
                   <span>{group.label}</span>
                   <span
                     className={clsx(
-                      "text-[10px] transition-transform duration-150",
+                      "transition-transform duration-150",
                       isOpen ? "rotate-90" : "rotate-0"
                     )}
                     aria-hidden
                   >
-                    ▶
+                    <SetaIcon />
                   </span>
                 </button>
                 {/* T-275 M4: grupo abre/fecha por altura + opacidade (220 ms, ease-lattice; a
@@ -280,6 +323,7 @@ export function Sidebar({
                     {group.items.map((item) => {
                       const isActive = active?.href === item.href;
                       const Icon = NAV_ICON_BY_HREF[item.href];
+                      const selo = seloDoItem(item.href, context);
                       return (
                         // Resposta ao toque já no pointer-down (whileTap). tabIndex -1: o
                         // framer põe tabindex=0 em quem tem whileTap, o que criava uma 2ª
@@ -293,13 +337,12 @@ export function Sidebar({
                               onFecharMobile?.();
                               if (!isActive) routeProgressStart();
                             }}
-                            // T-86: item ativo = PÍLULA no acento do tenant
-                            // (DS §Shell); o contraste carrega no texto
-                            // Forest Ink sobre accent-300. T-275 M4: a pílula é um
+                            // Item ativo = cor do cliente clareada (amarelo do sistema sem cor
+                            // própria), com texto escuro. T-275 M4: a pílula é um
                             // elemento só (layoutId) que desliza entre itens.
                             className={`relative flex items-center w-full min-h-11 lg:min-h-0 px-3 py-2.5 rounded-pill cursor-pointer transition-colors ${
                               isActive
-                                ? "text-forest-ink"
+                                ? "font-bold text-[#16191b]"
                                 : "text-parchment/85 hover:bg-white/8 hover:text-parchment"
                             }`}
                           >
@@ -315,25 +358,23 @@ export function Sidebar({
                             <span className="relative z-10 flex w-full items-center gap-[11px]">
                             {/* T-275: ícone de 20 px (cor = texto); o rótulo é o nome acessível. */}
                             {Icon && <Icon width={20} height={20} className="flex-none" />}
-                            <span className="text-[12px] font-semibold">
+                            <span className={clsx("text-[14px]", isActive ? "font-bold" : "font-semibold")}>
                               {item.label}
                             </span>
-                            {item.href === "/minhas-tarefas" &&
-                              context.tarefasCount > 0 && (
-                                <span
-                                  data-testid="nav-badge-tarefas"
-                                  aria-label={`${context.tarefasCount} tarefas ativas`}
-                                  className={`ml-auto min-w-[20px] h-[20px] px-1.5 rounded-full text-[11px] font-bold flex items-center justify-center ${
-                                    isActive
-                                      ? "bg-forest-ink text-parchment"
-                                      : "bg-accent-300 text-forest-ink"
-                                  }`}
-                                >
-                                  {context.tarefasCount > 99
-                                    ? "99+"
-                                    : context.tarefasCount}
-                                </span>
-                              )}
+                            {selo && (
+                              <span
+                                data-testid={selo.testId}
+                                role="img"
+                                aria-label={selo.nome}
+                                className={`ml-auto min-w-[20px] h-[20px] px-1.5 rounded-full text-[12px] font-bold flex items-center justify-center ${
+                                  isActive
+                                    ? "bg-forest-ink text-parchment"
+                                    : "bg-accent-300 text-forest-ink"
+                                }`}
+                              >
+                                {selo.texto}
+                              </span>
+                            )}
                             </span>
                           </Link>
                         </motion.li>
@@ -347,12 +388,13 @@ export function Sidebar({
         </div>
       </nav>
 
-      <p
-        data-build-number
-        className="px-4 pb-3 pt-1 font-mono text-[9px] tracking-[0.06em] text-parchment/30 text-center"
-      >
-        Build {getBuildNumber()}
-      </p>
+      {/* A assinatura fica sempre à vista e pulsa durante qualquer navegação em curso. */}
+      <div data-sidebar-pe className="relative flex flex-none flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-white/10 px-[18px] py-3 text-menu-apoio">
+        <BrandLockup size={16} variant="reverse" animated={loading} />
+        <p data-build-number className="font-mono text-[12px] whitespace-nowrap">
+          Build {getBuildNumber()}
+        </p>
+      </div>
     </motion.aside>
     </>
   );

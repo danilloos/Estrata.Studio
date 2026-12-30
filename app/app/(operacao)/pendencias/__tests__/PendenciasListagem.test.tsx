@@ -21,6 +21,7 @@ const COUNTS_FULL: PendenciaCounts = {
   ensaio: 2,
   amarracao: 0,
   amostragem: 0,
+  aplicacao: 0,
   total: 6,
 };
 
@@ -159,7 +160,7 @@ describe("PendenciasListagem", () => {
       render(
         <PendenciasListagem
           rows={[]}
-          counts={{ nfe: 0, lote: 0, pilha: 0, ensaio: 0, amarracao: 0, amostragem: 0, total: 0 }}
+          counts={{ nfe: 0, lote: 0, pilha: 0, ensaio: 0, amarracao: 0, amostragem: 0, aplicacao: 0, total: 0 }}
         />
       );
       const cards = document.querySelectorAll("[data-kpi-card]");
@@ -321,7 +322,7 @@ describe("PendenciasListagem", () => {
       render(
         <PendenciasListagem
           rows={[]}
-          counts={{ nfe: 0, lote: 0, pilha: 0, ensaio: 0, amarracao: 0, amostragem: 0, total: 0 }}
+          counts={{ nfe: 0, lote: 0, pilha: 0, ensaio: 0, amarracao: 0, amostragem: 0, aplicacao: 0, total: 0 }}
         />
       );
       expect(
@@ -334,7 +335,7 @@ describe("PendenciasListagem", () => {
       render(
         <PendenciasListagem
           rows={[ROWS[0]]}
-          counts={{ nfe: 1, lote: 0, pilha: 0, ensaio: 0, amarracao: 0, amostragem: 0, total: 1 }}
+          counts={{ nfe: 1, lote: 0, pilha: 0, ensaio: 0, amarracao: 0, amostragem: 0, aplicacao: 0, total: 1 }}
         />
       );
       fireEvent.click(screen.getByRole("radio", { name: "Lote" }));

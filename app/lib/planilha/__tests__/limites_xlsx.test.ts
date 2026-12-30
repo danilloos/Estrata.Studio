@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import JSZip from "jszip";
@@ -9,6 +9,10 @@ import {
   verificarLimitesXlsx,
 } from "../limites_xlsx";
 import { LINHA_1048576, MESCLAGEM_GIGANTE, SHEET1, alterarEntrada } from "./_xlsx_hostil";
+
+// Os casos (e) e (e2) montam planilhas de vários megabytes para provar o teto: sozinhos levam ~1 s, mas com a
+// suíte inteira em paralelo passam dos 5 s padrão. O limite maior vale só para este arquivo; as asserções não mudam.
+vi.setConfig({ testTimeout: 30_000 });
 
 const MODELO = readFileSync(path.join(process.cwd(), "public/modelos/modelo-sondagens.xlsx"));
 const antesDeFechar = (extra: string) => (xml: string) => xml.replace("</worksheet>", `${extra}</worksheet>`);

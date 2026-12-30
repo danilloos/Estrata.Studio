@@ -1,13 +1,10 @@
 import { NavIconBase, type NavIconProps } from "./NavIconBase";
 
-/** Visão geral (admin): Controles deslizantes de configuração. Origem: Lucide (settings-2), ISC. */
+/** Visão geral (admin). Desenho próprio. */
 export function AdminHomeIcon(props: NavIconProps) {
   return (
-    <NavIconBase {...props}>
-      <path d="M14 17H5" />
-      <path d="M19 7h-9" />
-      <circle cx="17" cy="17" r="3" />
-      <circle cx="7" cy="7" r="3" />
+    <NavIconBase cheio="M11.5 4h4.2v6h-4.2zM6.8 14H11v6H6.8z" {...props}>
+      <path d="M3 7h8M16 7h5M3 17h3.5M11.5 17H21" />
     </NavIconBase>
   );
 }

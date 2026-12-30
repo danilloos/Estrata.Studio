@@ -46,8 +46,8 @@ export function BottomNav({ itens }: { itens: NavItem[] }) {
                 if (!eAtivo) routeProgressStart();
               }}
               className={clsx(
-                "relative flex min-h-[56px] w-full flex-col items-center justify-center gap-0.5 px-2 text-[11px] font-semibold",
-                eAtivo ? "text-forest-ink" : "text-parchment/85"
+                "relative flex min-h-[56px] w-full flex-col items-center justify-center gap-0.5 px-2 text-[12px] font-semibold",
+                eAtivo ? "font-bold text-[#16191b]" : "text-parchment/85"
               )}
             >
               {eAtivo && (
@@ -59,9 +59,9 @@ export function BottomNav({ itens }: { itens: NavItem[] }) {
                   className="absolute inset-x-2 inset-y-1.5 rounded-pill bg-accent-300"
                 />
               )}
-              <span className="relative z-10 flex flex-col items-center gap-0.5">
+              <span className="relative z-10 flex max-w-full flex-col items-center gap-0.5">
                 {Icon && <Icon width={22} height={22} className="flex-none" />}
-                <span className="truncate">{item.label}</span>
+                <span className="max-w-full text-center leading-tight wrap-break-word">{item.label}</span>
               </span>
             </Link>
           </motion.div>

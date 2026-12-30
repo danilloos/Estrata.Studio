@@ -6,12 +6,14 @@
  * Studio (pill + H1 + par de botões D20).
  */
 
+import { FiltrarIcon, LimparFiltrosIcon } from "@/components/icons/acao";
 import { SoEscrita } from "@/lib/hooks/usePodeEscrever";
 import Link from "next/link";
 import { getActiveObraContext } from "@/lib/auth";
 import { listSondagens, listUnidades } from "@/lib/sondagem/queries";
 import { listPontosColetaParaMapa } from "@/lib/jazida/queries";
 import { lerMarcosParaParticao } from "@/lib/malha/queries";
+import { listarCodigosLivres } from "@/lib/testemunho/queries";
 import { TIPO_ROTULO, STATUS_ROTULO, ORIGEM_DADO_ROTULO } from "@/lib/sondagem/status";
 import { ORIGENS_DADO } from "@/lib/sondagem/schema";
 import { TIPOS_SONDAGEM } from "@/lib/domain/sondagem/nbr6484";
@@ -48,14 +50,17 @@ export default async function SondagensPage(props: { searchParams: Promise<Param
   const filtrando = Object.values(filtro).some((v) => v !== undefined);
   // Sem semear unidades aqui (ruling R12): o GET não escreve. O catálogo-padrão
   // nasce no primeiro cadastro (createSondagem) e a aba Camadas explica isso.
-  const [lista, acervo, unidades, pontos, marcos] = await Promise.all([
+  const [lista, acervo, unidades, pontos, marcos, livres] = await Promise.all([
     listSondagens(projetoId, filtro),
     // Furo de origem não depende do filtro da lista: candidatos = acervo todo.
     filtrando ? listSondagens(projetoId) : null,
     listUnidades(projetoId),
     listPontosColetaParaMapa(),
     lerMarcosParaParticao(projetoId),
+    listarCodigosLivres(projetoId),
   ]);
+  // Sem a lista, o cadastro do testemunho só oferece "Gerar código pelo sistema"; o resto da tela segue.
+  const codigosReservados = livres.ok ? livres.codigos : [];
   // Leitura que falhou é estado de erro, nunca "nenhuma sondagem" (lib/db/paginar.ts).
   const sondagens = lista.ok ? lista.sondagens : [];
   const origem = acervo ?? lista;
@@ -76,19 +81,24 @@ export default async function SondagensPage(props: { searchParams: Promise<Param
     <div className="space-y-5 p-4 lg:p-6 max-w-[1400px] mx-auto">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <div className="pill-category inline-block">Acervo</div>
-          <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">Sondagens</h1>
+          <h1 className="font-display text-app-h1 text-forest-ink">Sondagens</h1>
           <p className="mt-1 text-app-body text-lichen max-w-2xl">
             Furos de SPT, trado, poço, pavimento e rotativa da concessão, no mapa e no perfil longitudinal.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Link href="/sondagens/testemunho/etiquetas" className="btn btn-outline btn-sm">
+            Etiquetas de testemunho
+          </Link>
+          <Link href="/sondagens/testemunho/envios" className="btn btn-outline btn-sm">
+            Envios ao laboratório
+          </Link>
           <SoEscrita>
           <Link href="/sondagens/importar" className="btn btn-outline btn-sm">
             Importar planilha
           </Link>
           </SoEscrita>
-          <SondagemFormPanel unidades={unidades} sondagens={opcoesOrigem} />
+          <SondagemFormPanel unidades={unidades} sondagens={opcoesOrigem} codigosReservados={codigosReservados} />
         </div>
       </header>
 
@@ -109,7 +119,7 @@ export default async function SondagensPage(props: { searchParams: Promise<Param
             descricao="Cada furo entra com posição (km da malha ou coordenada), camadas e ensaios. Com dois ou mais furos na mesma rodovia, o perfil geológico longitudinal se monta sozinho."
             acao={
               <>
-                <SondagemFormPanel unidades={unidades} sondagens={opcoesOrigem} ctaLabel="Cadastrar a primeira sondagem" />
+                <SondagemFormPanel unidades={unidades} sondagens={opcoesOrigem} codigosReservados={codigosReservados} ctaLabel="Cadastrar a primeira sondagem" />
                 <SoEscrita>
                 <Link href="/sondagens/importar" className="btn btn-outline btn-sm">
                   Importar planilha-modelo
@@ -164,9 +174,13 @@ export default async function SondagensPage(props: { searchParams: Promise<Param
             <FieldGroup label="Executora" htmlFor="f-executora">
               <input id="f-executora" name="executora" defaultValue={filtro.executora ?? ""} className={`${campo} w-40`} />
             </FieldGroup>
-            <button type="submit" className="btn btn-outline btn-sm min-h-[44px]">Filtrar</button>
+            <button type="submit" className="btn btn-outline btn-sm min-h-[44px] inline-flex items-center gap-2 whitespace-nowrap">
+              <FiltrarIcon width={20} height={20} />
+              Filtrar
+            </button>
             {filtrando && (
-              <Link href="/sondagens" className="text-app-label text-lichen underline underline-offset-2 min-h-[44px] inline-flex items-center">
+              <Link href="/sondagens" className="text-app-label text-lichen underline underline-offset-2 min-h-[44px] inline-flex items-center gap-1.5">
+                <LimparFiltrosIcon width={16} height={16} />
                 Limpar filtros
               </Link>
             )}

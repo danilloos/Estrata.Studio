@@ -80,6 +80,22 @@ begin
   end if;
 end $$;
 
+-- postgis_raster (coluna `raster` de `superficie_ladrilho`, mig 0215): mesmo dono e mesmo schema do PostGIS.
+-- Só cria quando o servidor oferece a extensão e o usuário é superusuário; a mig 0215 faz `create extension if not exists`.
+do $$
+begin
+  if not exists (select 1 from pg_extension where extname = 'postgis_raster')
+     and exists (select 1 from pg_available_extensions where name = 'postgis_raster')
+     and exists (select 1 from pg_roles where rolname = current_user and rolsuper) then
+    if not exists (select 1 from pg_roles where rolname = 'supabase_admin') then
+      create role supabase_admin nologin superuser;
+    end if;
+    set local role supabase_admin;
+    create extension postgis_raster with schema public;
+    reset role;
+  end if;
+end $$;
+
 grant usage on schema extensions, auth, storage to anon, authenticated, service_role;
 grant execute on all functions in schema extensions to anon, authenticated, service_role;
 

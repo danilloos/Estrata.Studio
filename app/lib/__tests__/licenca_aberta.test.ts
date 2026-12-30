@@ -23,7 +23,7 @@ describe("licença de código aberto", () => {
     const arq = join(RAIZ, "NOTICE");
     expect(existsSync(arq)).toBe(true);
     const t = ler(arq);
-    expect(t).toContain("Estrata.Studio");
+    expect(t).toContain("PaviTrack.Studio");
     expect(t).toContain("VDC Engenharia e Planejamento Ltda");
   });
 
@@ -40,10 +40,7 @@ describe("licença de código aberto", () => {
   });
 
   it.each([
-    ["public/fonts", "IBMPlexMono"],
-    ["public/fonts", "Inter"],
-    ["public/fonts", "SpaceGrotesk"],
-    ["scripts/assets", "SpaceGrotesk"],
+    ["public/fonts", "Overpass"],
   ])("%s tem o texto da OFL para %s", (pasta, familia) => {
     const dir = join(APP, pasta);
     expect(readdirSync(dir).some((n) => n.startsWith(familia) && /\.(woff2|ttf)$/.test(n))).toBe(true);
@@ -52,7 +49,8 @@ describe("licença de código aberto", () => {
     expect(ler(arq)).toContain("SIL OPEN FONT LICENSE Version 1.1");
   });
 
-  it("a licença dos ícones Lucide continua ao lado dos ícones", () => {
-    expect(existsSync(join(APP, "components/icons/nav/LICENSE-lucide.md"))).toBe(true);
+  it("os ícones são desenho próprio: sem biblioteca de terceiros nem licença dela", () => {
+    expect(existsSync(join(APP, "components/icons/nav/LICENSE-lucide.md"))).toBe(false);
+    expect(ler(join(APP, "..", "NOTICE"))).not.toMatch(/lucide/i);
   });
 });

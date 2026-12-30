@@ -7,8 +7,7 @@ import clsx from "clsx";
  * Tabs padronizado (T-87b) — DS §10.3 "Tabs padronizado".
  *
  * Wrapper fino sobre `@radix-ui/react-tabs` (já usado pelo FE02) — este
- * arquivo existe pra padronizar a CASCA visual (underline no acento do
- * tenant), não pra reimplementar a mecânica de tabs que o Radix já resolve.
+ * arquivo existe pra padronizar a CASCA visual (traço de 3px em tinta), não pra reimplementar a mecânica de tabs que o Radix já resolve.
  */
 export interface TabItem {
   value: string;
@@ -39,9 +38,9 @@ export function Tabs({
             key={item.value}
             value={item.value}
             className={clsx(
-              "min-h-11 lg:min-h-0 px-3.5 py-2 text-app-body font-medium -mb-px border-b-2 border-transparent",
+              "min-h-11 lg:min-h-0 px-3.5 py-2 text-app-body font-medium -mb-px border-b-[3px] border-transparent",
               "text-lichen hover:text-forest-ink transition-colors",
-              "data-[state=active]:text-forest-ink data-[state=active]:border-accent-500"
+              "data-[state=active]:text-forest-ink data-[state=active]:font-bold data-[state=active]:border-forest-ink"
             )}
           >
             {item.label}

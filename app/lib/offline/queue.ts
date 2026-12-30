@@ -25,6 +25,7 @@ import type {
 import { LOTE_STATUS_LABEL, PERIODO_STATUS_LABEL, temFotosDepois } from "./protocol";
 import type { OfflineStore } from "./db";
 import { getCorrectedNowIso } from "./clock";
+import { envioIdOuNada } from "@/lib/envio";
 import { origemOffline } from "./origem";
 import type { LoteStatus } from "@/lib/lote/status";
 import type { PeriodoMedicaoStatus } from "@/lib/trecho/status";
@@ -117,7 +118,8 @@ export function buildAplicacaoOp(formData: FormData): OfflineOp {
   const payload: AplicacaoCreatePayload = {
     entries,
     trechoId: uuid(),
-    aplicacaoId: uuid(),
+    // 0199: o identificador do envio (gerado no aparelho) é o id da aplicação; o banco absorve o reenvio.
+    aplicacaoId: envioIdOuNada(entries.envio_id) ?? uuid(),
   };
   const rodovia = entries.rodovia || "—";
   const summary = `${rodovia} ${fmtKm(entries.km_inicial)}–${fmtKm(entries.km_final)} km`;

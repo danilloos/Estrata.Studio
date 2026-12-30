@@ -1,4 +1,5 @@
 import type { StatusBadgeStatus } from "@/lib/domain/types";
+import type { MapaObraNc } from "@/lib/mapas/schema";
 import type { KpiCardProps, KpiTendencia } from "@/components/ui/KpiCard";
 import type { PendenciaOrigemTipo } from "@/lib/pendencia/schema";
 import type { SegmentoTipoPista } from "@/lib/segmento/schema";
@@ -32,6 +33,14 @@ export interface HomeKpis {
   tendenciaVolumeCap?: KpiTendencia;
   tendenciaRap?: KpiTendencia;
   tendenciaNc?: KpiTendencia;
+  /** Quem não vê relatórios (fiscal da usina, apontador): a taxa de NC nem é consultada e o cartão some. */
+  semTaxaNc?: true;
+}
+
+/** Texto do balão do marcador da obra no mapa; null = sem linha de taxa (quem não vê relatórios). */
+export function textoPopupNc(obraNc: MapaObraNc): string | null {
+  if (obraNc.semTaxa) return null;
+  return obraNc.taxaNcPct === null ? "Sem fichas avaliadas" : `${obraNc.taxaNcPct.toFixed(1)}% de não conformidade`;
 }
 
 export const HOME_KPIS_ZERO: HomeKpis = {
@@ -123,13 +132,17 @@ export function buildHomeKpiCards(
       unidade: "ativos",
       valorAnimado: kpis.lotesBloqueados,
     },
-    {
-      label: "Taxa de não conformidade",
-      value: kpis.taxaNcPct === null ? "—" : kpis.taxaNcPct.toLocaleString("pt-BR", { maximumFractionDigits: 1 }),
-      unidade: "%",
-      tendencia: inverterSemantica(kpis.tendenciaNc),
-      valorAnimado: kpis.taxaNcPct ?? undefined,
-    },
+    ...(kpis.semTaxaNc
+      ? []
+      : [
+          {
+            label: "Taxa de não conformidade",
+            value: kpis.taxaNcPct === null ? "—" : kpis.taxaNcPct.toLocaleString("pt-BR", { maximumFractionDigits: 1 }),
+            unidade: "%",
+            tendencia: inverterSemantica(kpis.tendenciaNc),
+            valorAnimado: kpis.taxaNcPct ?? undefined,
+          },
+        ]),
   ];
 
   if (!extras) return base;
@@ -252,3 +265,21 @@ export const HOME_SHORTCUTS: HomeShortcut[] = [
   { icon: "RA", label: "Nova pilha RAP", desc: "Cadastrar pilha georreferenciada", href: "/rap" },
   { icon: "BI", label: "Ver indicadores", desc: "Abrir dashboard de BI", href: "/qualidade" },
 ];
+
+/**
+ * Quem não vê relatórios (fiscal da usina, apontador) só recebe o que o menu dele tem: saem indicadores, NF-e e RAP; quem a
+ * guarda de `/lotes` barra (apontador) não recebe "Novo lote".
+ */
+export function atalhosDaHome(verRelatorios: boolean, verLotes: boolean): HomeShortcut[] {
+  return HOME_SHORTCUTS.filter(
+    (s) => s.href === "/lotes" ? verLotes : verRelatorios,
+  );
+}
+
+/** Q-04: `/home?aviso=…` depois que `exigirVerRelatorios` barra a rota; a tela inicial explica o porquê. */
+export const AVISO_SEM_RELATORIOS = "sem-relatorios";
+export const TEXTO_AVISO_SEM_RELATORIOS = "Seu perfil não tem acesso a fichas, indicadores e não conformidades.";
+
+/** Aviso irmão: tela de campo que o perfil não abre (ex.: detalhe do lote para o apontador). */
+export const AVISO_SEM_ACESSO_TELA = "sem-acesso-tela";
+export const TEXTO_AVISO_SEM_ACESSO_TELA = "Seu perfil não tem acesso a esta tela.";

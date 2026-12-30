@@ -5,6 +5,7 @@
  */
 
 import { z } from "@/lib/zod";
+import type { SyncErrorCode, SyncErrorResponse, SyncOkResponse } from "@/lib/offline/envelope";
 import { SAIDA_OFFLINE_SCHEMA, type SaidaOfflineDados, type TicketCargaDados } from "@/lib/carga/schema";
 import { DESCARGA_OFFLINE_SCHEMA, type DescargaOfflineDados } from "@/lib/descarga/schema";
 import {
@@ -337,69 +338,12 @@ export const SYNC_BODY_SCHEMA = z.object({
 
 export type SyncBody = z.infer<typeof SYNC_BODY_SCHEMA>;
 
-export type SyncErrorCode =
-  | "validation"
-  | "bad_request"
-  | "unauthorized"
-  | "forbidden"
-  | "not_found"
-  | "stale"
-  | "transition_invalid"
-  // T-214 B-01: op de outra obra/usuário (ex.: outra aba trocou a obra).
-  // NÃO permanente: a op fica pendente até a pessoa voltar ao contexto dela.
-  | "origem_divergente"
-  // T-250 6c: descarga esperando a carga chegar ao servidor (caso normal, até 24 h). NÃO permanente e NÃO
-  // para o drain: só esta op espera a próxima tentativa.
-  | "aguardando"
-  | "server_error";
-
-export interface SyncOkResponse {
-  ok: true;
-  /** creates: false quando o replay detectou operação já aplicada. */
-  inserted?: boolean;
-  /** updates: false NUNCA ocorre em ok:true (conflitos viram ok:false). */
-  applied?: boolean;
-  replay?: boolean;
-  ensaioCampoId?: string;
-  aplicacaoId?: string;
-  pontoColetaId?: string;
-  /** saida_create: id, código guardado e motivos da pendência de conferência (vazio = sem pendência). */
-  saidaId?: string;
-  codigo?: string;
-  conferencia?: string[];
-  previousStatus?: string;
-  currentStatus?: string;
-  valorAcumulado?: number | null;
-  /**
-   * T-61.1 (LWW hardening): relógio do server na resposta — o client
-   * persiste o offset e usa hora corrigida no enqueue (ver clock.ts).
-   */
-  serverNow?: string;
-}
-
-export interface SyncErrorResponse {
-  ok: false;
-  code: SyncErrorCode;
-  error: string;
-  fieldErrors?: Record<string, string>;
-  currentStatus?: string;
-  /** T-61.1: âncora de relógio também em erros (drain captura sempre). */
-  serverNow?: string;
-}
-
 export type SyncResponse = SyncOkResponse | SyncErrorResponse;
 
-/** Classificação client-side: erro permanente remove da fila? Não — marca. */
-export function isPermanentErrorCode(code: SyncErrorCode): boolean {
-  return (
-    code === "validation" ||
-    code === "bad_request" ||
-    code === "forbidden" ||
-    code === "not_found" ||
-    code === "stale" ||
-    code === "transition_invalid"
-  );
-}
+// O envelope de resposta mora em `envelope.ts` (puro, usado também pelo aplicativo de campo); estes nomes seguem
+// importáveis daqui.
+export { isPermanentErrorCode } from "@/lib/offline/envelope";
+export type { SyncErrorCode, SyncErrorResponse, SyncOkResponse } from "@/lib/offline/envelope";
 
 // ----------------------------------------------------------------------------
 // Mapas inversos de transição — from-statuses por DESTINO

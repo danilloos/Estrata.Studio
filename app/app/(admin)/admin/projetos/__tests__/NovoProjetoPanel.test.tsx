@@ -93,4 +93,17 @@ describe("NovoProjetoPanel", () => {
     expect(refreshMock).not.toHaveBeenCalled();
     expect(screen.getByText("Nome")).toBeInTheDocument();
   });
+
+  // Q-08 (r2): nome repetido aparece só no campo, não também acima dos botões.
+  it("nome repetido: a frase aparece uma vez só (no campo)", async () => {
+    const msg = "Já existe um projeto com este nome neste cliente. Escolha outro nome.";
+    criarProjetoActionMock.mockResolvedValueOnce({ ok: false, error: msg, fieldErrors: { nome: msg } });
+    render(<NovoProjetoPanel />);
+    fireEvent.click(screen.getByRole("button", { name: "+ Novo projeto" }));
+    const nomeInput = screen.getByText("Nome").parentElement!.querySelector("input")!;
+    fireEvent.change(nomeInput, { target: { value: "Projeto Alfa" } });
+    fireEvent.click(screen.getByRole("button", { name: "Criar projeto" }));
+
+    await waitFor(() => expect(screen.getAllByText(msg)).toHaveLength(1));
+  });
 });

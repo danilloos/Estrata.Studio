@@ -119,7 +119,7 @@ export function JazidaMapPanel({
       el.dataset.pontoId = p.id;
       el.title = p.codigo;
 
-      const marker = new maplibregl.Marker(el)
+      const marker = new maplibregl.Marker({ element: el })
         .setLngLat([p.longitude, p.latitude])
         .addTo(map);
 

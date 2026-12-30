@@ -14,7 +14,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { drainQueue, toSyncRequest } from "../sync";
 import { createMemoryStore } from "../db";
-import { buildEnsaioCampoOp, buildLoteStatusOp, buildPontoColetaOp, enqueueOp, listOps } from "../queue";
+import { buildEnsaioCampoOp, buildLoteStatusOp, buildPontoColetaOp, enqueueOp, listOps, onQueueChanged } from "../queue";
 import type { OfflineOp } from "../protocol";
 
 function jsonResponse(status: number, body: unknown): Response {
@@ -76,6 +76,15 @@ describe("drainQueue", () => {
     });
     expect(result.synced).toBe(1);
     expect(await listOps(store)).toHaveLength(0);
+  });
+
+  it("200 ok: avisa quem acompanha a fila depois de retirar a op", async () => {
+    const { store } = await withLoteOp();
+    const restantes: Promise<number>[] = [];
+    const parar = onQueueChanged(() => restantes.push(listOps(store).then((ops) => ops.length)));
+    await drainQueue({ store, fetchImpl: fakeFetch([jsonResponse(200, { ok: true })]), isOnline: ONLINE });
+    parar();
+    expect((await Promise.all(restantes)).at(-1)).toBe(0);
   });
 
   it("200 com inserted:false (replay) também resolve (remove)", async () => {

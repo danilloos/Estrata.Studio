@@ -5,13 +5,13 @@ import { ICONES, ICONE_CAMADAS, iconeDe } from "../icones";
 describe("ícones (T-212)", () => {
   it("todo tipo do catálogo, toda camada e o genérico têm ícone", () => {
     for (const k of [...TIPOS_OBRA.map((t) => t.chave), ...ICONE_CAMADAS, "obra"]) {
-      expect(ICONES[k]?.length, k).toBeGreaterThan(0);
-      expect(ICONES[k].length, k).toBeLessThanOrEqual(4);
+      expect(ICONES[k]?.traco, k).toBeTruthy();
+      expect(ICONES[k].cheio, k).toBeTruthy();
     }
     expect(Object.keys(ICONES)).toHaveLength(TIPOS_OBRA.length + ICONE_CAMADAS.length + 1);
   });
   it("traçados começam com M e ficam na grade 0..24", () => {
-    for (const [k, ds] of Object.entries(ICONES)) for (const d of ds) {
+    for (const [k, i] of Object.entries(ICONES)) for (const d of [i.traco, i.cheio]) {
       expect(d, k).toMatch(/^M/i);
       for (const n of d.match(/-?\d+(\.\d+)?/g) ?? []) expect(Math.abs(Number(n)), `${k}: ${d}`).toBeLessThanOrEqual(24);
     }

@@ -14,7 +14,7 @@ export function DuplicacoesSemLado({ itens }: { itens: DuplicacaoSemLado[] }) {
       {itens.length === 0 ? (
         <p className="mt-3 text-app-body text-lichen">Todas as duplicações têm o lado da pista nova informado.</p>
       ) : (
-        <ul className="mt-3 divide-y divide-[rgba(0,31,31,0.08)]">
+        <ul className="mt-3 divide-y divide-forest-ink/8">
           {itens.map((d) => (
             <li key={d.id} className="flex items-center justify-between gap-3 py-2">
               <span className="text-app-body text-forest-ink">

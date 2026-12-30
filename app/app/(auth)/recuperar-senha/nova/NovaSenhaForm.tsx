@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { restaurarContaComTokenAction } from "@/lib/conta/actions";
 import { definirSenhaComTokenAction, linkSenhaValidoAction } from "@/lib/neon/auth-actions";
@@ -51,6 +51,10 @@ export function NovaSenhaForm({
   const [sucesso, setSucesso] = useState(false);
 
   const [token, setToken] = useState<string | null>(null);
+
+  // Redirecionamento depois do sucesso: cancelado se a tela sair antes (senão arrasta o usuário para `/`).
+  const redirecionar = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(redirecionar.current), []);
 
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get("token");
@@ -108,7 +112,7 @@ export function NovaSenhaForm({
         return;
       }
       setSucesso(true);
-      setTimeout(() => router.push("/"), 1500);
+      redirecionar.current = setTimeout(() => router.push("/"), 1500);
     } finally {
       setPending(false);
     }
@@ -121,9 +125,9 @@ export function NovaSenhaForm({
   if (!sessaoValida) {
     return (
       <div data-nova-senha-link-invalido>
-        <h2 className="text-[15px] font-bold text-forest-ink leading-tight mb-2">
+        <h1 className="text-app-h1 text-forest-ink mb-2">
           Link inválido ou expirado
-        </h2>
+        </h1>
         <p className="text-[12.5px] text-lichen">
           {modo === "convite" ? (
             "Peça ao administrador do seu cliente pra reenviar o convite."
@@ -152,9 +156,9 @@ export function NovaSenhaForm({
   if (sucesso) {
     return (
       <div data-nova-senha-sucesso>
-        <h2 className="text-[15px] font-bold text-forest-ink leading-tight mb-2">
+        <h1 className="text-app-h1 text-forest-ink mb-2">
           {modo === "convite" ? "Conta ativada" : restauracao ? "Conta restaurada" : "Senha alterada"}
-        </h2>
+        </h1>
         <p className="text-[12.5px] text-lichen">
           Entrando…
         </p>
@@ -164,13 +168,13 @@ export function NovaSenhaForm({
 
   return (
     <div data-nova-senha-form>
-      <h2 className="text-[15px] font-bold text-forest-ink leading-tight mb-[3px]">
+      <h1 className="text-app-h1 text-forest-ink mb-1">
         {modo === "convite"
           ? `Bem-vindo ao ${NOME_PRODUTO}`
           : restauracao
           ? "Restaurar conta"
           : "Definir nova senha"}
-      </h2>
+      </h1>
       <p className="text-[12.5px] text-lichen mb-5">
         {modo === "convite"
           ? `Escolha uma senha com pelo menos ${SENHA_MIN} caracteres pra ativar sua conta.`
@@ -184,7 +188,7 @@ export function NovaSenhaForm({
           <>
             <label
               htmlFor="nova-senha-email"
-              className="block text-[11.5px] font-semibold uppercase tracking-[0.04em] text-forest-ink mb-1.5"
+              className="block text-[13px] font-semibold text-forest-ink mb-1.5"
             >
               E-mail
             </label>
@@ -199,7 +203,7 @@ export function NovaSenhaForm({
             />
             <label
               htmlFor="nova-senha-nome"
-              className="block text-[11.5px] font-semibold uppercase tracking-[0.04em] text-forest-ink mb-1.5"
+              className="block text-[13px] font-semibold text-forest-ink mb-1.5"
             >
               Nome
             </label>
@@ -217,7 +221,7 @@ export function NovaSenhaForm({
         )}
         <label
           htmlFor="nova-senha"
-          className="block text-[11.5px] font-semibold uppercase tracking-[0.04em] text-forest-ink mb-1.5"
+          className="block text-[13px] font-semibold text-forest-ink mb-1.5"
         >
           Nova senha
         </label>
@@ -234,7 +238,7 @@ export function NovaSenhaForm({
 
         <label
           htmlFor="nova-senha-confirmacao"
-          className="block text-[11.5px] font-semibold uppercase tracking-[0.04em] text-forest-ink mb-1.5"
+          className="block text-[13px] font-semibold text-forest-ink mb-1.5"
         >
           Confirmar senha
         </label>
@@ -261,7 +265,7 @@ export function NovaSenhaForm({
           type="submit"
           disabled={pending}
           data-submit-button
-          className="w-full py-3 rounded-sm bg-forest-ink text-white text-[14px] font-bold disabled:opacity-70 hover:bg-forest-ink transition-colors"
+          className="w-full py-3 rounded-sm bg-accent-700 text-paper text-[14px] font-bold disabled:opacity-70 hover:bg-accent-900 transition-colors"
         >
           {pending
             ? "Salvando…"

@@ -147,6 +147,14 @@ vi.mock("@/lib/ficha/calculo", () => ({
   calcularParaGravar: (...a: unknown[]) => calcularParaGravarMock(...a),
 }));
 
+const recalcularGmmMock = vi.fn(async (..._a: unknown[]) => ({ recalculadas: 0, falhas: 0 }));
+vi.mock("@/lib/ficha/recalculo_gmm", () => ({ recalcularFichasDaGmm: (...a: unknown[]) => recalcularGmmMock(...a) }));
+const conferirTracoMock = vi.fn(async (..._a: unknown[]): Promise<{ erro?: string }> => ({}));
+vi.mock("@/lib/ficha/traco", () => ({ conferirTraco: (...a: unknown[]) => conferirTracoMock(...a) }));
+
+const criarNcMock = vi.fn(async (..._a: unknown[]): Promise<{ ok: boolean; error?: string }> => ({ ok: true }));
+vi.mock("@/lib/tarefa/nc/queries", () => ({ criarNcAutomatica: (...a: unknown[]) => criarNcMock(...a) }));
+
 import {
   listFichas,
   getFichaById,
@@ -475,6 +483,32 @@ describe("listVersoesByFichaId", () => {
 // createFicha
 // ============================================================================
 
+describe("createFicha — ensaio repetido (0241)", () => {
+  it("grava a NC que a ficha repete; ficha comum não leva a chave (banco antigo não tem a coluna)", async () => {
+    const enviados: Record<string, unknown>[] = [];
+    const preparar = () => {
+      const base = buildSupabase({
+        app_user: { data: { tenant_id: "tenant-1" }, error: null },
+        ficha_en_saio: { data: { id: FICHA_ID, unique_id: "U" }, error: null },
+      });
+      const de = base.from;
+      supabaseMock.from = ((t: string) => {
+        const c = de(t) as unknown as Record<string, unknown>;
+        if (t !== "ficha_en_saio") return c;
+        const inserir = c.insert as (v: Record<string, unknown>) => unknown;
+        c.insert = (v: Record<string, unknown>) => (enviados.push(v), inserir.call(c, v));
+        return c;
+      }) as typeof supabaseMock.from;
+    };
+    preparar();
+    await createFicha(OBRA_ID, { ...validInsertPayload, repete_nc_id: "nc-1" });
+    preparar();
+    await createFicha(OBRA_ID, validInsertPayload);
+    expect(enviados[0]).toMatchObject({ repete_nc_id: "nc-1" });
+    expect(enviados[1]).not.toHaveProperty("repete_nc_id");
+  });
+});
+
 describe("createFicha", () => {
   it("S4.9: grava resultado_calc ao nascer", async () => {
     calcularParaGravarMock.mockClear();
@@ -688,6 +722,65 @@ describe("updateFichaStatus", () => {
     expect(result.status).toBeUndefined();
   });
 
+  it("FE18 sem nenhum registro não valida: mensagem em português cita Registros", async () => {
+    supabaseMock = buildSupabase(
+      {
+        ficha_en_saio: {
+          data: { id: FICHA_ID, status: "em_ensaio", fe_code: "FE18", variante: null, resultado_bruto: { registros: [] } },
+          error: null,
+        },
+      },
+      { is_tenant_admin: true, user_is_gestor_for_obra: false }
+    );
+    const result = await updateFichaStatus(FICHA_ID, OBRA_ID, "validado", {
+      justificativa: "Todos os parâmetros dentro da faixa de aceitação.",
+    });
+    expect(result.error).toBe(
+      "Para validar, lance ao menos uma linha em Registros de temperatura (1 linha por caminhão)."
+    );
+    expect(result.status).toBeUndefined();
+  });
+
+  it("FE12 vazia não valida; uma fração completa valida", async () => {
+    const ficha = (bruto: Record<string, unknown>) =>
+      buildSupabase(
+        { ficha_en_saio: { data: { id: FICHA_ID, status: "em_ensaio", fe_code: "FE12", variante: null, resultado_bruto: bruto }, error: null } },
+        { is_tenant_admin: true, user_is_gestor_for_obra: false }
+      );
+    const justificativa = "Todos os parâmetros dentro da faixa de aceitação.";
+    supabaseMock = ficha({});
+    const vazia = await updateFichaStatus(FICHA_ID, OBRA_ID, "validado", { justificativa });
+    expect(vazia.error).toBe("Para validar, preencha ao menos uma fração: % retido e as medidas dos grãos.");
+    expect(vazia.status).toBeUndefined();
+    supabaseMock = ficha({ ret_pct_75: 40, graos_75: [{ c_mm: 20, e_mm: 10 }] });
+    const ok = await updateFichaStatus(FICHA_ID, OBRA_ID, "validado", { justificativa });
+    expect(ok.error).toBeUndefined();
+    expect(ok.status).toBe("validado");
+  });
+
+  it("FE18 com 1 registro valida", async () => {
+    supabaseMock = buildSupabase(
+      {
+        ficha_en_saio: {
+          data: {
+            id: FICHA_ID,
+            status: "em_ensaio",
+            fe_code: "FE18",
+            variante: null,
+            resultado_bruto: { registros: [{ temp_mistura_1: 160 }] },
+          },
+          error: null,
+        },
+      },
+      { is_tenant_admin: true, user_is_gestor_for_obra: false }
+    );
+    const result = await updateFichaStatus(FICHA_ID, OBRA_ID, "validado", {
+      justificativa: "Todos os parâmetros dentro da faixa de aceitação.",
+    });
+    expect(result.error).toBeUndefined();
+    expect(result.status).toBe("validado");
+  });
+
   it("reprovar não exige ficha completa", async () => {
     supabaseMock = buildSupabase(
       {
@@ -863,9 +956,197 @@ describe("updateFichaStatus", () => {
   });
 });
 
+// DECISÃO-364 e 368: validar ficha com resultado Não conforme abre a NC; devolver para correção não abre.
+describe("updateFichaStatus: não conforme e devolução", () => {
+  const MOTIVO = "Conferir a massa do corpo de prova e refazer a leitura.";
+  let patch: Record<string, unknown>;
+  const montar = (ficha: Record<string, unknown>, rpcs: Record<string, unknown> = { is_tenant_admin: true }) => {
+    patch = {};
+    supabaseMock = buildSupabase(
+      { ficha_en_saio: { data: { id: FICHA_ID, status: "em_ensaio", fe_code: "FE99", codigo_exibicao: "PCS-000001", estaca_km: "1+000", contrato: "C1", ...ficha }, error: null } },
+      rpcs
+    );
+    const orig = supabaseMock.from;
+    supabaseMock.from = ((t: string) => {
+      const r = orig(t);
+      const up = r.update;
+      r.update = ((v: Record<string, unknown>) => ((patch = v), up())) as typeof r.update;
+      return r;
+    }) as typeof supabaseMock.from;
+  };
+  const calcula = (resultado_calc: Record<string, unknown>) =>
+    calcularParaGravarMock.mockResolvedValueOnce({ resultado_calc, inconsistencias: [], limites_aplicados: {} } as never);
+  beforeEach(() => {
+    criarNcMock.mockClear();
+    updateNfeStatusMock.mockResolvedValue({ ok: true });
+  });
+
+  it("validar com resultado Não conforme abre a NC e diz isso no título", async () => {
+    montar({});
+    calcula({ gc_status: 0 });
+    const r = await updateFichaStatus(FICHA_ID, OBRA_ID, "validado", { justificativa: MOTIVO });
+    expect(r.status).toBe("validado");
+    expect(criarNcMock).toHaveBeenCalledTimes(1);
+    expect(criarNcMock).toHaveBeenCalledWith(
+      expect.objectContaining({ fichaId: FICHA_ID, obraId: OBRA_ID, titulo: "NC — PCS-000001 validada com resultado Não conforme" })
+    );
+  });
+
+  it("validar sem justificativa limpa o motivo da devolução anterior (não vira justificativa da validação)", async () => {
+    montar({ motivo_reprovacao: MOTIVO });
+    const comFicha = supabaseMock.from;
+    const regra = { tenant_id: "t", obra_id: null, gate_code: "validar_ficha", exige_gestor: true, exige_justificativa: false };
+    const comRegra = buildSupabase({ gate_regra: { data: [regra], error: null } }).from;
+    supabaseMock.from = ((t: string) => (t === "gate_regra" ? comRegra(t) : comFicha(t))) as typeof supabaseMock.from;
+    const r = await updateFichaStatus(FICHA_ID, OBRA_ID, "validado");
+    expect(r.status).toBe("validado");
+    expect(patch.motivo_reprovacao).toBeNull();
+  });
+
+  it("sem cálculo novo, vale o cálculo já salvo na ficha", async () => {
+    montar({ resultado_calc: { gc_status: 0 } });
+    calcularParaGravarMock.mockRejectedValueOnce(new Error("sem cálculo"));
+    await updateFichaStatus(FICHA_ID, OBRA_ID, "validado", { justificativa: MOTIVO });
+    expect(criarNcMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([[{ gc_status: 1 }], [{ x: 1 }]])("validar conforme ou sem status não abre NC (%o)", async (calc) => {
+    montar({});
+    calcula(calc);
+    await updateFichaStatus(FICHA_ID, OBRA_ID, "validado", { justificativa: MOTIVO });
+    expect(criarNcMock).not.toHaveBeenCalled();
+  });
+
+  it("repetir o ensaio de ficha Não conforme não abre NC", async () => {
+    montar({});
+    calcula({ gc_status: 0 });
+    await updateFichaStatus(FICHA_ID, OBRA_ID, "repetido", { justificativa: MOTIVO });
+    expect(criarNcMock).not.toHaveBeenCalled();
+  });
+
+  it("devolver para correção: volta a rascunho com o motivo, sem parecer e sem NC", async () => {
+    montar({});
+    calcula({ gc_status: 0 });
+    const r = await updateFichaStatus(FICHA_ID, OBRA_ID, "rascunho", { justificativa: MOTIVO, devolucao: true });
+    expect(r.status).toBe("rascunho");
+    expect(patch.motivo_reprovacao).toBe(MOTIVO);
+    expect(patch).not.toHaveProperty("parecer");
+    expect(criarNcMock).not.toHaveBeenCalled();
+  });
+
+  it("quem valida só devolve com motivo", async () => {
+    montar({});
+    const r = await updateFichaStatus(FICHA_ID, OBRA_ID, "rascunho", { justificativa: "curto" });
+    expect(r.error).toMatch(/motivo da devolução/i);
+    expect(patch).toEqual({});
+  });
+
+  it("quem não valida não devolve ficha dos outros em lote", async () => {
+    montar({}, {});
+    const r = await updateFichaStatus(FICHA_ID, OBRA_ID, "rascunho", { justificativa: MOTIVO, devolucao: true });
+    expect(r.error).toMatch(/validador/);
+    expect(patch).toEqual({});
+  });
+
+  it("quem preenche volta a própria ficha a rascunho sem motivo, como antes", async () => {
+    montar({}, {});
+    const r = await updateFichaStatus(FICHA_ID, OBRA_ID, "rascunho");
+    expect(r.status).toBe("rascunho");
+  });
+});
+
 // ============================================================================
 // updateFichaBody
 // ============================================================================
+
+describe("densidade máxima nas gravações (DECISÃO-474)", () => {
+  const montar = (ficha: Record<string, unknown>) => {
+    const gravados: Record<string, unknown>[] = [];
+    supabaseMock = buildSupabase(
+      {
+        app_user: { data: { tenant_id: TENANT_ID }, error: null },
+        ficha_en_saio: { data: { id: FICHA_ID, unique_id: "u", estaca_km: "1+000", contrato: "C1", ...ficha }, error: null },
+      },
+      { is_tenant_admin: true }
+    );
+    const orig = supabaseMock.from;
+    supabaseMock.from = ((t: string) => {
+      const r = orig(t);
+      const [ins, up] = [r.insert, r.update];
+      r.insert = ((v: Record<string, unknown>) => (gravados.push(v), ins())) as typeof r.insert;
+      r.update = ((v: Record<string, unknown>) => (gravados.push(v), up())) as typeof r.update;
+      return r;
+    }) as typeof supabaseMock.from;
+    return gravados;
+  };
+  const comGmm = { resultado_calc: {}, inconsistencias: [], limites_aplicados: {}, atributos: { gmm_ref_origem_id: "e1" }, resultado_bruto: { rice_gmm: 2.5 } };
+  beforeEach(() => {
+    calcularParaGravarMock.mockClear();
+    recalcularGmmMock.mockClear();
+  });
+
+  it("ficha nova com traço nasce com o valor do ensaio", async () => {
+    const g = montar({});
+    calcularParaGravarMock.mockResolvedValueOnce(comGmm as never);
+    await createFicha(OBRA_ID, { ...validInsertPayload, projeto_dosagem_id: "t1" });
+    expect(g[0]).toMatchObject({ projeto_dosagem_id: "t1", resultado_bruto: { rice_gmm: 2.5 }, atributos: { gmm_ref_origem_id: "e1" } });
+  });
+  it("traço de outra concessão: não cria", async () => {
+    const g = montar({});
+    conferirTracoMock.mockResolvedValueOnce({ erro: "fora" });
+    expect((await createFicha(OBRA_ID, { ...validInsertPayload, projeto_dosagem_id: "t1" })).error).toBe("fora");
+    expect(g).toHaveLength(0);
+  });
+  it("mudar status grava o valor que passou; encerrada que segue encerrada mantém o gravado", async () => {
+    const g = montar({ status: "em_coleta", fe_code: "FE99" });
+    calcularParaGravarMock.mockResolvedValueOnce(comGmm as never);
+    await updateFichaStatus(FICHA_ID, OBRA_ID, "em_ensaio");
+    expect(g[0]).toMatchObject({ status: "em_ensaio", resultado_bruto: { rice_gmm: 2.5 } });
+    expect(calcularParaGravarMock).toHaveBeenLastCalledWith(expect.objectContaining({ manterGmm: false }));
+    montar({ status: "validado", fe_code: "FE99" });
+    await updateFichaStatus(FICHA_ID, OBRA_ID, "repetido", { justificativa: "Motivo com mais de vinte caracteres." });
+    expect(calcularParaGravarMock).toHaveBeenLastCalledWith(expect.objectContaining({ manterGmm: true }));
+  });
+  it("mudar status regrava os dados só na versão lida; sem dado a regravar, não confere a versão", async () => {
+    const filtros: unknown[][] = [];
+    const espiar = () => {
+      const orig = supabaseMock.from;
+      supabaseMock.from = ((t: string) => {
+        const r = orig(t);
+        const up = r.update;
+        r.update = (() => {
+          const elo = up() as unknown as Record<string, unknown>;
+          const eq = elo.eq as (...a: unknown[]) => unknown;
+          elo.eq = (...a: unknown[]) => (filtros.push(a), eq(...a), elo);
+          return elo;
+        }) as unknown as typeof r.update;
+        return r;
+      }) as typeof supabaseMock.from;
+    };
+    montar({ status: "em_coleta", fe_code: "FE99", versao: 7 });
+    espiar();
+    calcularParaGravarMock.mockResolvedValueOnce(comGmm as never);
+    await updateFichaStatus(FICHA_ID, OBRA_ID, "em_ensaio");
+    expect(filtros).toContainEqual(["versao", 7]);
+    filtros.length = 0;
+    montar({ status: "em_coleta", fe_code: "FE99", versao: 7 });
+    espiar();
+    await updateFichaStatus(FICHA_ID, OBRA_ID, "em_ensaio");
+    expect(filtros).toContainEqual(["status", "em_coleta"]);
+    expect(filtros.map((f) => f[0])).not.toContain("versao");
+  });
+  it("ensaio de densidade máxima que deixa de valer avisa as fichas abertas; outra ficha não", async () => {
+    montar({ status: "validado", fe_code: "FE34", projeto_dosagem_id: "t1" });
+    await updateFichaStatus(FICHA_ID, OBRA_ID, "repetido", { justificativa: "Motivo com mais de vinte caracteres." });
+    expect(recalcularGmmMock).toHaveBeenCalledWith({ id: FICHA_ID, tracoId: "t1" }, OBRA_ID);
+    recalcularGmmMock.mockClear();
+    montar({ status: "em_coleta", fe_code: "FE34" });
+    await updateFichaStatus(FICHA_ID, OBRA_ID, "em_ensaio");
+    montar({ status: "validado", fe_code: "FE22" });
+    await updateFichaStatus(FICHA_ID, OBRA_ID, "repetido", { justificativa: "Motivo com mais de vinte caracteres." });
+    expect(recalcularGmmMock).not.toHaveBeenCalled();
+  });
+});
 
 describe("updateFichaLote (T-227 S4.8)", () => {
   const LOTE_ID = "22222222-2222-2222-2222-222222222222";

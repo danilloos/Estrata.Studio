@@ -43,4 +43,13 @@ describe("/clientes (T-209)", () => {
       clientes: [{ id: "o", nome: "VDC" }],
     });
   });
+
+  it("F2: o next do login segue para a tela, saneado (externo vira undefined)", async () => {
+    ctxMock.mockResolvedValue({ isPlatformAdmin: true, origem: { id: "o", nome: "VDC" }, ultimoId: null });
+    listaMock.mockResolvedValue([]);
+    const ok = (await ClientesPage({ searchParams: Promise.resolve({ next: "/fichas/f1?aba=1" }) })) as { props: { proximo?: string } };
+    expect(ok.props.proximo).toBe("/fichas/f1?aba=1");
+    const ruim = (await ClientesPage({ searchParams: Promise.resolve({ next: "//evil.example" }) })) as { props: { proximo?: string } };
+    expect(ruim.props.proximo).toBeUndefined();
+  });
 });

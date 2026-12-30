@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import ExcelJS from "exceljs";
 import { COLUNAS, ABAS_PLANILHA, cabecalhoDaColuna } from "../lib/domain/sondagem/planilha_colunas.ts";
+import { DEFEITOS_SUPERFICIE, ESTADOS_CAMADA } from "../lib/domain/sondagem/janela_pavimento.ts";
 import { UNIDADES_PADRAO } from "../lib/domain/sondagem/unidades.ts";
 import { NOME_PRODUTO } from "../lib/brand.ts";
 
@@ -44,6 +45,16 @@ const INSTRUCOES = [
   ["• Acervo de projeto: Estaca de projeto e Referencial do estaqueamento (lote, eixo, via lateral) guardam a posição original do boletim. Km estimado por correlação = Sim marca o km como não medido. Fuso/datum inferido = Sim marca coordenada UTM cujo fuso e datum não estão no documento.", ""],
   ["• SPT: penetração de 0 a 15 cm (vazio = 15 cm); golpes inteiros, sem negativos. SPT só em furos SP e MI; manobras só em RT e MI; nível d'água não vale para sondagem de pavimento.", ""],
   ["", ""],
+  ["Janela de pavimento (furo PP)", "h"],
+  ["• Na LOCA, preencha Via, Tipo de pista, Faixa de tráfego, Sentido, Comprimento e Largura da janela (centímetros inteiros) e Defeitos da superfície. Estas colunas só valem para furo PP.", ""],
+  ["• Vários valores na mesma célula: separe por ponto e vírgula. Exemplo de defeitos: J; P", ""],
+  ["• Defeitos da superfície: escreva a sigla ou o nome, ou \"Sem defeito\" sozinho quando não houver nenhum. Siglas:", ""],
+  [`  ${DEFEITOS_SUPERFICIE.map((d) => `${d.codigo} = ${d.nome}`).join("; ")}.`, ""],
+  ["• Na GEOL, Material da lista, Estado da camada e as colunas ligadas a eles valem para furo PP e PI. Com o material \"Outro\", escreva o nome em Material do pavimento e escolha o Tipo do material Outro.", ""],
+  [`• Estado da camada: ${ESTADOS_CAMADA.map((e) => e.rotulo).join("; ")}; Outro. As opções aceitas mudam com a função e o material da camada. Com \"Outro\", preencha a Descrição do estado Outro.`, ""],
+  [`• Estado visto a olho, a confirmar: repita aqui o estado avaliado só a olho. Aceita: ${ESTADOS_CAMADA.filter((e) => e.visual).map((e) => e.rotulo).join("; ")}.`, ""],
+  ["• A janela pode entrar incompleta. O que faltar aparece na ficha, na hora de conferir. As fotos são anexadas na ficha.", ""],
+  ["", ""],
   ["Unidades geotécnicas (coluna Unidade da aba GEOL)", "h"],
   ["Informe o CÓDIGO da unidade da concessão. Código fora do catálogo gera aviso e a camada entra como \"não classificada\" (não bloqueia).", ""],
   ...UNIDADES_PADRAO.map((u) => [`• ${u.codigo} — ${u.nome}`, ""]),
@@ -54,8 +65,9 @@ const INSTRUCOES = [
   ["2. Erro em qualquer linha de um furo (LOCA ou filhas) exclui o furo INTEIRO — nunca se grava furo pela metade. Aviso não bloqueia.", ""],
   ["3. Furo com código novo é criado; furo com código já existente na concessão é ATUALIZADO (os dados da LOCA são substituídos).", ""],
   ["4. Das abas GEOL, ISPT, WSTG, CORE e DPRB, só as que trazem linhas para o furo substituem a lista existente dele; as que não trazem ficam como estão. A LAB só acrescenta: ensaio do mesmo tipo já lançado na camada é mantido.", ""],
-  ["5. Furo conferido que for atualizado volta a rascunho.", ""],
-  ["6. Limites por arquivo: 10 MB, 2000 furos e 50000 linhas de camadas e ensaios.", ""],
+  ["5. Planilha antiga, sem as colunas da janela e do material e estado da camada: o que já está gravado nelas fica como está. Se uma camada com esses dados mudar de intervalo ou sair da lista, o sistema recusa a troca das camadas do furo e avisa. Com a coluna na planilha, a célula vazia apaga o valor gravado. Mantenha juntas as colunas de material e as de estado.", ""],
+  ["6. Furo conferido que for atualizado volta a rascunho.", ""],
+  ["7. Limites por arquivo: 10 MB, 2000 furos e 50000 linhas de camadas e ensaios.", ""],
   ["", ""],
   ["Linhas de exemplo", "h"],
   ["Cada aba traz um furo de exemplo por tipo, com código iniciado por EXEMPLO-. Apague essas linhas (ou troque o código) antes de importar: o sistema as recusa de propósito.", ""],
@@ -67,7 +79,7 @@ const EXEMPLOS = {
     loca({ codigo: "EXEMPLO-SP-01", tipo: "SP", executora: "Geotécnica Exemplo Ltda", responsavel_tecnico: "Eng. Fulano de Tal", crea: "CREA-BA 000000", art: "ART 0000000", data_inicio: "03/02/2026", data_fim: "04/02/2026", prof_programada_m: "12", prof_final_m: "10,45", criterio_paralisacao: "Limite de N-SPT (NBR 6484)", martelo_kg: "65", queda_cm: "75", sistema: "manual", rodovia: "BR-116/BA", km: "56+300", lado: "LD", afastamento_m: "8", cota_boca_m: "812,3", cota_origem: "levantamento RN", observacao: "Exemplo: apague esta linha." }),
     loca({ codigo: "EXEMPLO-TR-01", tipo: "TR", prof_final_m: "3", diametro_trado_pol: "4", rodovia: "BR-116/BA", km: "57,1", lado: "LE", afastamento_m: "5" }),
     loca({ codigo: "EXEMPLO-PI-01", tipo: "PI", prof_final_m: "1,5", utm_e: "485284,0024", utm_n: "8291327,5", utm_fuso: "23", datum: "SIRGAS 2000", rodovia: "BR-116/BA", km: "58+000" }),
-    loca({ codigo: "EXEMPLO-PP-01", tipo: "PP", prof_final_m: "0,8", rodovia: "BR-116/BA", km: "59+200", lado: "eixo" }),
+    loca({ codigo: "EXEMPLO-PP-01", tipo: "PP", prof_final_m: "0,8", rodovia: "BR-116/BA", km: "59+200", lado: "LD", pav_pista: "Pista principal", pav_tipo_pista: "Pista simples", pav_faixa: "Faixa 1", pav_sentido: "Crescente", janela_comprimento_cm: "60", janela_largura_cm: "50", janela_defeitos: "J; P" }),
     loca({ codigo: "EXEMPLO-RT-01", tipo: "RT", prof_final_m: "15", lat: "-12,9714", lng: "-38,5014", rodovia: "BR-324/BA", km: "10+500" }),
     loca({ codigo: "EXEMPLO-MI-01", tipo: "MI", prof_final_m: "12", rodovia: "BR-116/BA", km: "60+000", lado: "LD", afastamento_m: "10" }),
     loca({ codigo: "EXEMPLO-DCP-01", tipo: "DCP", prof_final_m: "0,8", rodovia: "BR-116/BA", km: "291,193", km_estimado: "Sim", estaca: "824+00", estaqueamento: "Projeto DNIT Lote 04 — eixo", km_snv: "291,193", lado: "LD", origem_dado: "acervo DNIT", origem_ref: "DNIT BR-116/BA Lote 04", data_documento: "01/12/2017", documento_numero: "Vol. 3B Estudos Geotécnicos" }),
@@ -78,8 +90,8 @@ const EXEMPLOS = {
     { furo: "EXEMPLO-TR-01", prof_de_m: "0", prof_ate_m: "3", descricao: "Argila siltosa vermelha", unidade: "coluvio", cor: "Vermelha", consistencia_compacidade: "rija", origem: "transportado", umidade_pct: "18,2" },
     { furo: "EXEMPLO-PI-01", prof_de_m: "0", prof_ate_m: "0,12", descricao: "Concreto asfáltico", origem: "pavimento", funcao_pavimento: "revestimento", material_pavimento: "CA", unidade: "revestimento" },
     { furo: "EXEMPLO-PI-01", prof_de_m: "0,12", prof_ate_m: "1,5", descricao: "Brita graduada simples", origem: "pavimento", funcao_pavimento: "base", material_pavimento: "BGS", unidade: "base" },
-    { furo: "EXEMPLO-PP-01", prof_de_m: "0", prof_ate_m: "0,1", descricao: "Tratamento superficial", origem: "pavimento", funcao_pavimento: "revestimento", material_pavimento: "TSD" },
-    { furo: "EXEMPLO-PP-01", prof_de_m: "0,1", prof_ate_m: "0,8", descricao: "Solo-brita", origem: "pavimento", funcao_pavimento: "base", material_pavimento: "solo-brita" },
+    { furo: "EXEMPLO-PP-01", prof_de_m: "0", prof_ate_m: "0,1", descricao: "Tratamento superficial", origem: "pavimento", funcao_pavimento: "revestimento", material_pavimento: "TSD", material_pavimento_cod: "Tratamento superficial", estados_pavimento: "Trincada em toda a espessura" },
+    { furo: "EXEMPLO-PP-01", prof_de_m: "0,1", prof_ate_m: "0,8", descricao: "Solo-brita", origem: "pavimento", funcao_pavimento: "base", material_pavimento: "solo-brita", material_pavimento_cod: "Outro", tipo_camada_outro: "Granular", estados_pavimento: "Úmida ou saturada; Contaminada por finos", estados_visuais: "Contaminada por finos" },
     { furo: "EXEMPLO-RT-01", prof_de_m: "0", prof_ate_m: "6", descricao: "Solo residual de gnaisse", unidade: "saprolito", origem: "saprolito" },
     { furo: "EXEMPLO-RT-01", prof_de_m: "6", prof_ate_m: "15", descricao: "Gnaisse pouco alterado", unidade: "rocha_alterada", origem: "rocha alterada" },
     { furo: "EXEMPLO-MI-01", prof_de_m: "0", prof_ate_m: "5", descricao: "Areia argilosa", unidade: "aluviao", origem: "transportado" },

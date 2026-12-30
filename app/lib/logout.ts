@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { createServerClient } from "./supabase-server";
 import { clearActiveObraId } from "./auth";
 import { logger } from "./logger";
+import { proximoCaminhoSeguro } from "./domain/obra/escolha";
+import { MOTIVO_INATIVIDADE } from "./session-timeout";
 import { clearClienteAssumido, getAssuncaoId } from "./platform/cliente_cookie";
 
 /**
@@ -18,7 +20,9 @@ import { clearClienteAssumido, getAssuncaoId } from "./platform/cliente_cookie";
  * Como o middleware roda em todo request, ao chegar em /login o session
  * refresh vai perceber que não há usuário e apenas renderizar a tela de login.
  */
-export async function logoutAction(): Promise<void> {
+export async function logoutAction(voltarPara?: unknown): Promise<void> {
+  // `<form action={logoutAction}>` passa FormData; só texto conta como tela de origem.
+  const next = typeof voltarPara === "string" ? voltarPara : null;
   const supabase = await createServerClient();
   // T-262: grava o fim exato da assunção do Master ANTES de apagar o cookie e a sessão.
   const assuncaoId = await getAssuncaoId();
@@ -29,6 +33,10 @@ export async function logoutAction(): Promise<void> {
   await clearActiveObraId();
   await clearClienteAssumido();
   await supabase.auth.signOut();
+  // Por inatividade o cliente manda a tela de origem: o login volta a ela depois de entrar.
+  if (next !== null) {
+    redirect(`/login?motivo=${MOTIVO_INATIVIDADE}&next=${encodeURIComponent(proximoCaminhoSeguro(next))}`);
+  }
   redirect("/login");
 }
 

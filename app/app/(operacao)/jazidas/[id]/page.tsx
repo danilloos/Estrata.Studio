@@ -104,9 +104,8 @@ export default async function JazidaDetalhePage(
       <BackLink href="/jazidas" label="Jazidas e Pedreiras" />
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <div className="pill-category inline-block">Acervo</div>
           <h1
-            className="mt-2.5 font-display text-app-h1 text-forest-ink"
+            className="font-display text-app-h1 text-forest-ink"
             data-testid="jazida-detalhe-titulo"
           >
             {jazida.codigo}

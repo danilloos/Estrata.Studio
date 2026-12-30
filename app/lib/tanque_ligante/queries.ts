@@ -16,36 +16,52 @@ const MSG_ERRO: MensagensErroBanco = {
   padrao: "Falha ao salvar o tanque. Tente novamente; se persistir, contate o suporte.",
 };
 
-/** Tanques (+ saldo/nível calculados) de uma usina — `vw_estoque_tanque_saldo`. */
-export async function listTanquesByUsina(usinaId: string): Promise<TanqueLiganteRow[]> {
+/** Tanques de uma usina, com o volume da última medição válida da conta do ligante. Nulo = não foi possível ler. */
+export async function listTanquesByUsina(usinaId: string): Promise<TanqueLiganteRow[] | null> {
   const supabase = await createServerClient();
-  const { data, error } = await supabase
-    .from("vw_estoque_tanque_saldo")
-    .select(
-      "tanque_id, usina_id, usina_nome, codigo, ligante_id, ligante_nome, ligante_codigo, capacidade_m3, densidade_estoque_kgm3, ativo, saldo_t, nivel_m3"
-    )
-    .eq("usina_id", usinaId)
-    .order("codigo", { ascending: true });
-
-  if (error) {
-    logger.warn({ err: error }, "[tanque_ligante.listTanquesByUsina]");
-    return [];
+  const [tanques, contas] = await Promise.all([
+    supabase
+      .from("tanque_ligante")
+      .select("id, codigo, capacidade_m3, ativo, densidade_estoque_kgm3, ligante:ligante(nome, codigo)")
+      .eq("usina_id", usinaId)
+      .order("codigo", { ascending: true }),
+    supabase.from("ligante_conta").select("id").eq("usina_id", usinaId),
+  ]);
+  if (tanques.error) {
+    logger.warn({ err: tanques.error }, "[tanque_ligante.listTanquesByUsina]");
+    return null;
   }
 
-  return (data ?? []).map((row) => ({
-    tanque_id: row.tanque_id as string,
-    usina_id: row.usina_id as string,
-    usina_nome: row.usina_nome as string,
-    codigo: row.codigo as string,
-    ligante_id: row.ligante_id as string,
-    ligante_nome: row.ligante_nome as string,
-    ligante_codigo: row.ligante_codigo as string,
-    capacidade_m3: Number(row.capacidade_m3),
-    densidade_estoque_kgm3:
-      row.densidade_estoque_kgm3 === null ? null : Number(row.densidade_estoque_kgm3),
-    ativo: row.ativo as boolean,
-    saldo_t: Number(row.saldo_t),
-    nivel_m3: row.nivel_m3 === null ? null : Number(row.nivel_m3),
+  const medicoes = await Promise.all(
+    (contas.data ?? []).map((c) =>
+      supabase
+        .from("ligante_medicao")
+        .select("medido_em, tanques")
+        .eq("conta_id", c.id)
+        .is("anulada_em", null)
+        .order("medido_em", { ascending: false })
+        .limit(1)
+    )
+  );
+  const erro = contas.error ?? medicoes.find((m) => m.error)?.error;
+  if (erro) logger.warn({ err: erro }, "[tanque_ligante.listTanquesByUsina] medições");
+  const volumeDe = new Map(
+    medicoes.flatMap((m) =>
+      ((m.data ?? []) as { medido_em: string; tanques: { tanque_id: string; volume_m3: number }[] | null }[]).flatMap((x) =>
+        (x.tanques ?? []).map((q) => [q.tanque_id, { volumeM3: Number(q.volume_m3), em: x.medido_em }] as const)
+      )
+    )
+  );
+
+  return ((tanques.data ?? []) as unknown as { id: string; codigo: string; capacidade_m3: string | number; ativo: boolean; densidade_estoque_kgm3: string | number | null; ligante: { nome: string; codigo: string } | null }[]).map((q) => ({
+    tanque_id: q.id,
+    codigo: q.codigo,
+    ligante_nome: q.ligante?.nome ?? "",
+    ligante_codigo: q.ligante?.codigo ?? "",
+    capacidade_m3: Number(q.capacidade_m3),
+    ativo: q.ativo,
+    densidade20: q.densidade_estoque_kgm3 === null ? null : Number(q.densidade_estoque_kgm3),
+    medicao: erro ? "indisponivel" : (volumeDe.get(q.id) ?? null),
   }));
 }
 
@@ -103,6 +119,26 @@ export async function createTanqueLigante(
     return { error: mensagemErroBanco(error, MSG_ERRO) };
   }
   return { id: data.id as string };
+}
+
+/** Densidade a 20 °C do cadastro do tanque; nulo apaga. Nenhuma linha gravada = a RLS negou (só a gestão escreve). */
+export async function definirDensidadeTanque(
+  usinaId: string,
+  tanqueId: string,
+  densidade: number | null
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase
+    .from("tanque_ligante")
+    .update({ densidade_estoque_kgm3: densidade })
+    .eq("id", tanqueId)
+    .eq("usina_id", usinaId)
+    .select("id");
+  if (error || !data?.length) {
+    logger.warn({ err: error }, "[tanque_ligante.definirDensidadeTanque]");
+    return { ok: false, error: error ? mensagemErroBanco(error, MSG_ERRO) : MSG_ERRO.rls! };
+  }
+  return { ok: true };
 }
 
 /** Desativa um tanque (soft — histórico de NF-e/ajustes não some). */

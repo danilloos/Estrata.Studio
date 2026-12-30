@@ -1,0 +1,49 @@
+# Espelho de imagens: copia do Docker Hub para o registro do próprio GitHub (ghcr.io) as imagens que a verificação usa,
+# para o download não depender do limite do Docker Hub. Lista em .github/imagens-espelho.txt.
+#
+# - Só roda quando alguém dispara (aba Actions) e uma vez por mês (para renovar a base sem versão fixa, node:24-alpine).
+# - Nenhum segredo: o token padrão da execução escreve no pacote (packages: write).
+# - A cópia é de manifesto (docker buildx imagetools create): o resumo (digest) da imagem original é preservado.
+# - A verificação (.github/scripts/imagem-espelho.sh) volta ao Docker Hub se o espelho faltar.
+name: Espelhar imagens
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 5 1 * *"
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  espelhar:
+    name: Espelhar imagens
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Entrar no registro do GitHub
+        env:
+          TOKEN: ${{ github.token }}
+          USUARIO: ${{ github.actor }}
+        run: printf '%s' "$TOKEN" | docker login ghcr.io -u "$USUARIO" --password-stdin
+      - name: Copiar as imagens
+        env:
+          DONO: ${{ github.repository_owner }}
+        run: |
+          dono="$(printf '%s' "$DONO" | tr '[:upper:]' '[:lower:]')"
+          falhas=0
+          while IFS= read -r linha || [ -n "$linha" ]; do
+            imagem="$(printf '%s' "${linha%%#*}" | tr -d '[:space:]')"
+            [ -n "$imagem" ] || continue
+            destino="ghcr.io/$dono/estrata-espelho/${imagem##*/}"
+            if docker buildx imagetools create --tag "$destino" "$imagem"; then
+              echo "- $imagem -> $destino" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::error::falhou a cópia de $imagem"
+              falhas=$((falhas + 1))
+            fi
+          done < .github/imagens-espelho.txt
+          [ "$falhas" -eq 0 ]

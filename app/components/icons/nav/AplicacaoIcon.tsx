@@ -1,13 +1,10 @@
 import { NavIconBase, type NavIconProps } from "./NavIconBase";
 
-/** Aplicação: Pista em perspectiva com a faixa central: a massa lançada na estrada. Origem: Lucide (road), ISC. */
+/** Aplicação. Desenho próprio. */
 export function AplicacaoIcon(props: NavIconProps) {
   return (
-    <NavIconBase {...props}>
-      <path d="M12 17v4" />
-      <path d="M12 5V3" />
-      <path d="M12 9v3" />
-      <path d="M2.077 18.449A2 2 0 0 0 4 21h16a2 2 0 0 0 1.924-2.55l-4-14A2 2 0 0 0 16 3H8a2 2 0 0 0-1.924 1.45z" />
+    <NavIconBase cheio="M1 17.2h3.6v3.3H1z" {...props}>
+      <path d="M8.5 4h8M10 4v6.5M15 4v6.5M7 10.5h10v5H7zM17 14.5V9.5l4.5-2v7zM7.5 15.5h9a2.4 2.4 0 0 1 0 5h-9a2.4 2.4 0 0 1 0-5z" />
     </NavIconBase>
   );
 }

@@ -1,7 +1,9 @@
 "use client";
 
-import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
+import { useId, useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import clsx from "clsx";
+import { ExcluirIcon } from "@/components/icons/acao";
+import { CLASSE_ESPERA, esperaProps, useHidratado } from "@/lib/hooks/useHidratado";
 
 /**
  * Dropzone (T-06)
@@ -45,6 +47,8 @@ hint,
 className,
 onFiles,
 }: DropzoneProps) {
+const pronto = useHidratado();
+const id = useId();
 const inputRef = useRef<HTMLInputElement>(null);
 const [isDragging, setIsDragging] = useState(false);
 const [selected, setSelected] = useState<File[]>([]);
@@ -94,12 +98,13 @@ hint ??
 return (
 <div className={className} data-dropzone>
 <label
-htmlFor="dropzone-input"
+htmlFor={id}
 onDrop={handleDrop}
 onDragOver={handleDragOver}
 onDragLeave={handleDragLeave}
 className={clsx(
 "block cursor-pointer",
+CLASSE_ESPERA,
 "rounded-md border-2 border-dashed",
 "p-6 text-center",
 "transition-colors duration-150",
@@ -108,14 +113,17 @@ isDragging
 : "border-lichen bg-paper hover:bg-hover-row"
 )}
 data-dragging={isDragging ? "true" : "false"}
+{...esperaProps(pronto)}
 >
 <input
-id="dropzone-input"
+id={id}
 ref={inputRef}
 type="file"
 accept={accept}
 multiple={multiple}
 onChange={handleInput}
+// Antes de a tela carregar ninguém recebe o `onChange`: o arquivo escolhido se perderia em silêncio.
+disabled={!pronto}
 className="sr-only"
 />
 {selected.length > 0 ? (
@@ -138,9 +146,9 @@ className="inline-flex items-center gap-2 bg-white border border-subtle rounded-
 type="button"
 onClick={remover}
 aria-label={`Remover ${f.name}`}
-className="text-lichen hover:text-status-block-dot text-xs px-1"
+className="inline-flex items-center text-lichen hover:text-status-block-dot text-xs px-1"
 >
-×
+<ExcluirIcon width={16} height={16} />
 </button>
 </div>
 ))}

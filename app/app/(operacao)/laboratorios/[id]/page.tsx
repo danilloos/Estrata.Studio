@@ -31,7 +31,7 @@ export default async function LaboratorioDetalhePage({
       <BackLink href="/laboratorios" label="Laboratórios" />
 
       <header>
-        <h1 className="font-sans font-bold text-forest-ink text-2xl">{laboratorio.nome}</h1>
+        <h1 className="font-display text-app-h1 text-forest-ink">{laboratorio.nome}</h1>
         {laboratorio.empreiteira_nome && (
           <p className="text-app-body text-lichen mt-1">
             Empreiteira: {laboratorio.empreiteira_nome}

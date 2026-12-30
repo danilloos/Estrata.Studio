@@ -18,7 +18,7 @@ export default async function EstudoSoloDetalhePage({
   return (
     <div className="p-4 lg:p-6 max-w-[1200px] mx-auto space-y-5" data-testid="estudo-solo-detalhe-page">
       <BackLink href="/estudos" label="Estudos" />
-      <h1 className="font-sans font-bold text-forest-ink text-2xl">{estudo.numero} · {estudo.nome_fonte}</h1>
+      <h1 className="font-display text-app-h1 text-forest-ink">{estudo.numero} · {estudo.nome_fonte}</h1>
       <div className="bg-paper border border-subtle rounded-lg p-6">
         <EstudoSoloFormPanel estudo={estudo} jazidas={jazidas} />
       </div>

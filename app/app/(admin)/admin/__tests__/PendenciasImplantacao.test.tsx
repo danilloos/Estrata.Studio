@@ -14,7 +14,7 @@ describe("PendenciasImplantacao (T-168b)", () => {
     render(<PendenciasImplantacao concessoes={[]} />);
     expect(screen.getByRole("region", { name: "Pendências de configuração" })).toBeTruthy();
     expect(screen.getByText("Nenhuma concessão cadastrada.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Começar a implantação →" }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: "Começar a implantação" }).getAttribute("href")).toBe(
       "/admin/implantacao"
     );
     expect(screen.queryAllByTestId("pendencias-concessao")).toHaveLength(0);
@@ -42,7 +42,7 @@ describe("PendenciasImplantacao (T-168b)", () => {
     render(<PendenciasImplantacao concessoes={c} />);
     const bloco = blocoDe("c2");
     expect(within(bloco).getByText("Não foi possível verificar esta concessão agora.")).toBeTruthy();
-    expect(within(bloco).getByRole("link", { name: "Abrir implantação →" }).getAttribute("href")).toBe(
+    expect(within(bloco).getByRole("link", { name: "Abrir implantação" }).getAttribute("href")).toBe(
       "/admin/implantacao?concessao=c2"
     );
     expect(within(bloco).queryByText("Configuração completa.")).toBeNull();
@@ -72,7 +72,7 @@ describe("PendenciasImplantacao (T-168b)", () => {
     ]);
     expect(within(itens[0]).getByText("Malha rodoviária não importada.")).toBeTruthy();
     expect(within(itens[1]).getByText("2 lotes sem faixa de malha.")).toBeTruthy();
-    const hrefs = itens.map((li) => within(li).getByRole("link", { name: "Resolver →" }).getAttribute("href"));
+    const hrefs = itens.map((li) => within(li).getByRole("link", { name: "Resolver" }).getAttribute("href"));
     expect(hrefs).toEqual([
       "/admin/implantacao?concessao=c3&etapa=malha",
       "/admin/implantacao?concessao=c3&etapa=lotes",

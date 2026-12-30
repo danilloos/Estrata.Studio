@@ -1,12 +1,10 @@
 import { NavIconBase, type NavIconProps } from "./NavIconBase";
 
-/** Projetos: Percurso com ponto de partida e de chegada. Origem: Lucide (route), ISC. */
+/** Projetos. Desenho próprio. */
 export function ProjetosIcon(props: NavIconProps) {
   return (
-    <NavIconBase {...props}>
-      <path d="M9 5h8.5a1 1 0 010 7h-11a1 1 0 000 7H15" />
-      <circle cx="18" cy="19" r="3" />
-      <circle cx="6" cy="5" r="3" />
+    <NavIconBase cheio="M16 2h5v5h-5z" {...props}>
+      <path d="M5.5 18.5h10a3.5 3.5 0 0 0 0-7h-7a3.5 3.5 0 0 1 0-7h7M2.5 16.5h3v4h-3z" />
     </NavIconBase>
   );
 }

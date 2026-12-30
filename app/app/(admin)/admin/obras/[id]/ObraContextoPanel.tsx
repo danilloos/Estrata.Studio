@@ -29,6 +29,7 @@ import {
   type SegmentoTipoPista,
 } from "@/lib/segmento/schema";
 import { inputClsData } from "@/components/ui/inputCls";
+import { NovoIcon } from "@/components/icons/acao";
 
 export interface ObraContextoPanelProps {
   obraId: string;
@@ -119,7 +120,6 @@ function TrechosSection({ obraId, trechos }: { obraId: string; trechos: TrechoCa
     <div className="rounded-card bg-paper p-5 elev-lattice space-y-4">
       <div className="flex items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5">
-          <span className="pill-category">Contexto</span>
           <span className="font-display text-app-card text-forest-ink">Segmentos</span>
         </div>
         <FormPanel
@@ -244,7 +244,8 @@ function TrechosSection({ obraId, trechos }: { obraId: string; trechos: TrechoCa
             {state && !state.ok && <p className={errorCls}>{state.error}</p>}
 
             <div className="flex items-center gap-3">
-              <button type="submit" disabled={pending} className="btn btn-fill btn-sm">
+              <button type="submit" disabled={pending} className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap">
+                <NovoIcon width={20} height={20} />
                 {pending ? "Cadastrando…" : "Cadastrar segmento"}
               </button>
               <button type="button" onClick={() => setAberto(false)} className="btn btn-outline btn-sm">
@@ -311,7 +312,6 @@ function EtapasSection({ obraId, etapas }: { obraId: string; etapas: EtapaObraRo
     <div className="rounded-card bg-paper p-5 elev-lattice space-y-4">
       <div className="flex items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5">
-          <span className="pill-category">Contexto</span>
           <span className="font-display text-app-card text-forest-ink">Etapas</span>
         </div>
         <FormPanel
@@ -346,7 +346,8 @@ function EtapasSection({ obraId, etapas }: { obraId: string; etapas: EtapaObraRo
             {state && !state.ok && <p className={errorCls}>{state.error}</p>}
 
             <div className="flex items-center gap-3">
-              <button type="submit" disabled={pending} className="btn btn-fill btn-sm">
+              <button type="submit" disabled={pending} className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap">
+                <NovoIcon width={20} height={20} />
                 {pending ? "Cadastrando…" : "Cadastrar etapa"}
               </button>
               <button type="button" onClick={() => setAberto(false)} className="btn btn-outline btn-sm">
@@ -447,7 +448,6 @@ function SegmentosSection({
     <div className="rounded-card bg-paper p-5 elev-lattice space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5">
-          <span className="pill-category">Contexto</span>
           {/* T-166: a hierarquia exibida é Lote › Obra › Segmento ›
               Subsegmento. No banco continuam `trecho` e `segmento` — só o
               rótulo mudou, não a estrutura. */}
@@ -551,7 +551,8 @@ function SegmentosSection({
               {state && !state.ok && <p className={errorCls}>{state.error}</p>}
   
               <div className="flex items-center gap-3">
-                <button type="submit" disabled={pending} className="btn btn-fill btn-sm">
+                <button type="submit" disabled={pending} className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap">
+                  <NovoIcon width={20} height={20} />
                   {pending ? "Cadastrando…" : "Cadastrar subsegmento"}
                 </button>
                 <button type="button" onClick={() => setAberto(false)} className="btn btn-outline btn-sm">

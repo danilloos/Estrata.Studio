@@ -2,6 +2,7 @@
 
 import { useId, type Ref } from "react";
 import { formatDate } from "@/lib/domain/format";
+import { FUNCAO_PAVIMENTO_ROTULO, rotuloMaterial } from "@/lib/domain/sondagem/janela_pavimento";
 import { formatKm } from "@/lib/trecho/format";
 import { COTA_ORIGEM_ROTULO, CRITERIO_ROTULO, TIPO_ROTULO, type CriterioParalisacao } from "@/lib/sondagem/status";
 import type { SondagemDetalhe, SondagemUnidadeRow } from "@/lib/sondagem/schema";
@@ -47,16 +48,16 @@ const N_MAX = 50;
 const PEN_COMPLETA = 15;
 const NAO_CLASSIFICADA = "#d1d5db";
 
-const TINTA = "#001f1f";
-const LIQUEN = "#5c7070";
+const TINTA = "#262b2f";
+const LIQUEN = "#535b61";
 const GRADE = "#d5dbdb";
 const DADO = "#003d3d";
-const VALOR = "#a36a14";
+const VALOR = "#7d500c";
 const AGUA = "#22B8B5";
-const ALERTA = "#B3352E";
+const ALERTA = "#a32d26";
 
-const FONTE_TEXTO = "Inter, 'Helvetica Neue', Arial, sans-serif";
-const FONTE_DADO = "'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace";
+const FONTE_TEXTO = "Overpass, 'Helvetica Neue', Arial, sans-serif";
+const FONTE_DADO = FONTE_TEXTO;
 
 const W = { prof: 40, cota: 54, lito: 58, na: 46, nspt: 168, manobra: 86, pav: 96 };
 const H_CABECALHO = 62;
@@ -65,6 +66,8 @@ const H_BOCA = 16;
 const H_LINHA = 13;
 /** Distância mínima (px) entre dois rótulos de profundidade/cota. */
 const H_ROTULO_MIN = 12;
+/** Janela e testemunho têm camadas de poucos centímetros: a escala cresce até a mais fina caber em duas linhas de texto, com este teto de altura. */
+const ALTURA_RASO_MAX = 640;
 
 const ORIGEM_ROTULO: Record<string, string> = {
   aterro: "Aterro",
@@ -74,13 +77,6 @@ const ORIGEM_ROTULO: Record<string, string> = {
   rocha_alterada: "Rocha alterada",
   rocha_sa: "Rocha sã",
   pavimento: "Pavimento",
-};
-const FUNCAO_ROTULO: Record<string, string> = {
-  revestimento: "Revestimento",
-  base: "Base",
-  sub_base: "Sub-base",
-  reforco: "Reforço",
-  subleito: "Subleito",
 };
 const NA_ROTULO: Record<string, string> = { inicial: "inicial", "24h": "24 h", outro: "outro" };
 
@@ -150,13 +146,12 @@ export function PerfilIndividual({
   svgRef,
 }: PerfilIndividualProps) {
   const uid = `perfil${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
-  const ppm = compacto && pxPorMetro !== undefined ? pxPorMetro : PX_POR_METRO_MIN;
 
   const camadas = sondagem.camadas;
   const temCota = sondagem.cota_boca_m !== null;
   const cotaEstimada = sondagem.cota_origem === "mdt" || sondagem.cota_origem === "topografia_projeto";
   const temManobras = sondagem.manobras.length > 0;
-  const temPavimento = sondagem.tipo === "pavimento" || sondagem.tipo === "poco_inspecao";
+  const temPavimento = sondagem.tipo === "pavimento" || sondagem.tipo === "poco_inspecao" || sondagem.tipo === "testemunho";
   const temSpt = sondagem.spt.length > 0 || sondagem.tipo === "spt" || sondagem.tipo === "mista";
 
   // Colunas da esquerda para a direita
@@ -178,13 +173,21 @@ export function PerfilIndividual({
   const xFim = largura - MARGEM;
 
   // Extensão vertical
+  const raso = !compacto && (sondagem.tipo === "pavimento" || sondagem.tipo === "testemunho");
   const fundo = Math.max(
-    1,
+    raso ? 0.1 : 1,
     sondagem.prof_final_m || 0,
     ...camadas.map((c) => n(c.prof_ate_m) ?? 0),
     ...sondagem.spt.map((r) => (n(r.prof_m) ?? 0) + 0.45),
     ...sondagem.manobras.map((m) => n(m.prof_ate_m) ?? 0)
   );
+  const maisFina = Math.min(...camadas.map((c) => (n(c.prof_ate_m) ?? 0) - (n(c.prof_de_m) ?? 0)).filter((e) => e > 0));
+  const ppm = raso
+    ? Math.max(PX_POR_METRO_MIN, Math.min((2 * H_LINHA) / maisFina, ALTURA_RASO_MAX / fundo))
+    : compacto && pxPorMetro !== undefined
+      ? pxPorMetro
+      : PX_POR_METRO_MIN;
+  const passoRegua = raso && ppm * 0.1 >= H_ROTULO_MIN ? 0.1 : 0.5;
   const yTitulos = compacto ? MARGEM : H_CABECALHO;
   const y0 = yTitulos + H_TITULOS + H_BOCA;
   const yFundo = y0 + fundo * ppm;
@@ -331,9 +334,9 @@ export function PerfilIndividual({
 
       {/* Régua de profundidade e de cota */}
       <g fontFamily={FONTE_DADO} fontSize={9.5}>
-        {Array.from({ length: Math.floor(fundo * 2) + 1 }, (_, i) => i / 2).map((p) => {
+        {Array.from({ length: Math.floor(fundo / passoRegua + 1e-6) + 1 }, (_, i) => (passoRegua === 0.1 ? i / 10 : i / 2)).map((p) => {
           const inteiro = Number.isInteger(p);
-          const rotulado = inteiro && p % passoRotulo === 0;
+          const rotulado = passoRegua === 0.1 || (inteiro && p % passoRotulo === 0);
           return (
             <g key={p}>
               <line
@@ -346,7 +349,7 @@ export function PerfilIndividual({
               />
               {rotulado && (
                 <text x={cProf.x + cProf.w - 11} y={y(p) + 3.5} textAnchor="end" fill={TINTA}>
-                  {p}
+                  {inteiro ? p : num(p, 1)}
                 </text>
               )}
             </g>
@@ -385,8 +388,8 @@ export function PerfilIndividual({
           const origem = ORIGEM_ROTULO[s(c.origem) ?? ""];
           const maxLinhas = Math.max(1, Math.floor((h - 4) / H_LINHA));
           const linhas = cDesc ? quebrar(descricao, Math.floor((cDesc.w - 12) / 5.9), origem && maxLinhas > 1 ? maxLinhas - 1 : maxLinhas) : [];
-          const funcao = FUNCAO_ROTULO[s(c.funcao_pavimento) ?? ""];
-          const material = s(c.material_pavimento);
+          const funcao = FUNCAO_PAVIMENTO_ROTULO[s(c.funcao_pavimento) ?? ""];
+          const material = rotuloMaterial(s(c.material_pavimento_cod), s(c.material_pavimento));
           return (
             <g key={id}>
               <title>{`${num(de, 2)}–${num(ate, 2)} m · ${descricao}`}</title>

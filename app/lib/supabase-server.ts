@@ -86,7 +86,10 @@ export type DbClient = ReturnType<typeof criarDbClient>;
 export async function createServerClient(): Promise<DbClient> {
   const jar = await cookies();
   const sessionToken = jar.get(APP_SESSION_COOKIE)?.value ?? null;
-  const sessao = await jwtDaSessao(sessionToken, jar.get(APP_JWT_COOKIE)?.value);
+  const resultado = await jwtDaSessao(sessionToken, jar.get(APP_JWT_COOKIE)?.value);
+  // `{ indisponivel: true }` (serviço de login fora do ar, sem token que valha): sem token e sem usuário, ou seja,
+  // sem acesso; este caminho nunca apaga cookie.
+  const sessao = resultado && "jwt" in resultado ? resultado : null;
   const user = sessao ? await verificarJwt(sessao.jwt) : null;
   if (sessao?.renovado && user) {
     try {

@@ -1,6 +1,7 @@
 /**
  * Testes do agrupamento por bandas (T-40.B Phase 1).
  */
+import { FE09_GRANULOMETRIA_AGREGADOS } from "./FE09_granulometria_agregados";
 import { describe, it, expect } from "vitest";
 import {
   BANDA_LABELS,
@@ -17,6 +18,14 @@ function makeCampo(name: string, label?: string): Campo {
     tipo: "number",
   };
 }
+
+describe("bandas — título próprio do campo", () => {
+  it("FE09: a cápsula fica em Umidade higroscópica, não em CAP 50/70", () => {
+    const grupos = agruparPorBanda([...FE09_GRANULOMETRIA_AGREGADOS.atributos, ...FE09_GRANULOMETRIA_AGREGADOS.resultado_bruto]);
+    expect(grupos.map((g) => g.banda)).not.toContain("CAP 50/70");
+    expect(grupos.find((g) => g.banda === "Umidade higroscópica")?.campos.map((c) => c.name)).toEqual(["cap_g", "cap_umido_g", "cap_seco_g"]);
+  });
+});
 
 describe("bandas — prefixToBanda", () => {
   it("cada um dos 13 prefixos Wave 1 resolve para sua banda", () => {

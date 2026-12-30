@@ -29,14 +29,14 @@ function buildSupabase(fromResults: Record<string, QueryResult>) {
 }
 
 let supabaseMock: ReturnType<typeof buildSupabase>;
-const listEstoqueLiganteMock = vi.fn();
+const lerContasResumoMock = vi.fn();
 const listEstoqueRapMock = vi.fn();
 
 vi.mock("@/lib/supabase-server", () => ({
   createServerClient: async () => supabaseMock,
 }));
-vi.mock("@/lib/estoque_ligante/queries", () => ({
-  listEstoqueLigante: (...args: unknown[]) => listEstoqueLiganteMock(...args),
+vi.mock("@/lib/ligante_conta/resumo", () => ({
+  lerContasResumo: () => lerContasResumoMock(),
 }));
 vi.mock("@/lib/estoque_rap/queries", () => ({
   listEstoqueRap: (...args: unknown[]) => listEstoqueRapMock(...args),
@@ -100,6 +100,29 @@ describe("getObraNc", () => {
     });
     const nc = await getObraNc(OBRA_ID);
     expect(nc?.taxaNcPct).toBeNull();
+  });
+
+  it("campo: sem acesso a relatórios, a taxa nem é consultada; o marcador (nome e posição) continua", async () => {
+    eqChamados.length = 0;
+    supabaseMock = buildSupabase({
+      obra: { data: { id: OBRA_ID, nome: "Obra X", latitude: -23.5, longitude: -46.6 }, error: null },
+      vw_kpi_taxa_nc: { data: [{ nc_count: 3, avaliados: 10 }], error: null },
+    });
+    const nc = await getObraNc(OBRA_ID, false);
+    expect(eqChamados.some((c) => c.startsWith("vw_kpi_taxa_nc"))).toBe(false);
+    expect(nc).toMatchObject({ nome: "Obra X", latitude: -23.5, longitude: -46.6, taxaNcPct: null, semTaxa: true });
+  });
+
+  it("quem vê relatórios: consulta a taxa e não leva a marca semTaxa", async () => {
+    eqChamados.length = 0;
+    supabaseMock = buildSupabase({
+      obra: { data: { id: OBRA_ID, nome: "Obra X", latitude: null, longitude: null }, error: null },
+      vw_kpi_taxa_nc: { data: [{ nc_count: 1, avaliados: 10 }], error: null },
+    });
+    const nc = await getObraNc(OBRA_ID, true);
+    expect(eqChamados.some((c) => c.startsWith("vw_kpi_taxa_nc"))).toBe(true);
+    expect(nc?.semTaxa).toBeUndefined();
+    expect(nc?.taxaNcPct).toBe(10);
   });
 });
 
@@ -167,7 +190,7 @@ describe("T-250: usina do cliente entra pelo vínculo usina_obra", () => {
 
   it("listUsinasEstoque filtra pelo vínculo, não por usina.obra_id", async () => {
     eqChamados.length = 0;
-    listEstoqueLiganteMock.mockResolvedValueOnce([]);
+    lerContasResumoMock.mockResolvedValueOnce([]);
     listEstoqueRapMock.mockResolvedValueOnce([]);
     supabaseMock = buildSupabase({
       usina: { data: [{ id: "u", nome: "Do cliente", latitude: -1, longitude: -2 }], error: null },
@@ -180,10 +203,11 @@ describe("T-250: usina do cliente entra pelo vínculo usina_obra", () => {
 });
 
 describe("listUsinasEstoque", () => {
-  it("soma saldo entre ligantes da mesma usina e mescla saldo RAP (default 0)", async () => {
-    listEstoqueLiganteMock.mockResolvedValueOnce([
-      { usina_id: "usina-1", usina_nome: "Usina A", ligante_id: "l1", ligante_nome: "CAP 50/70", ligante_codigo: "L1", saldo_t: 10 },
-      { usina_id: "usina-1", usina_nome: "Usina A", ligante_id: "l2", ligante_nome: "Emulsão", ligante_codigo: "L2", saldo_t: 5 },
+  it("mostra a pior situação entre as contas de ligante da usina e mescla saldo RAP (default 0)", async () => {
+    lerContasResumoMock.mockResolvedValueOnce([
+      { id: "c1", usinaId: "usina-1", liganteNome: "CAP 50/70", saldoT: 100, situacao: "em_dia" },
+      { id: "c2", usinaId: "usina-1", liganteNome: "Emulsão", saldoT: 5, situacao: "saldo_baixo" },
+      { id: "c3", usinaId: "usina-9", liganteNome: "CAP 50/70", saldoT: -5, situacao: "divergencia" },
     ]);
     listEstoqueRapMock.mockResolvedValueOnce([]);
     supabaseMock = buildSupabase({
@@ -191,14 +215,12 @@ describe("listUsinasEstoque", () => {
     });
     const rows = await listUsinasEstoque(OBRA_ID);
     expect(rows).toEqual([
-      { usinaId: "usina-1", nome: "Usina A", latitude: -23.1, longitude: -46.1, saldoLiganteT: 15, saldoRapM3: 0 },
+      { usinaId: "usina-1", nome: "Usina A", latitude: -23.1, longitude: -46.1, ligante: "saldo_baixo", saldoRapM3: 0 },
     ]);
   });
 
   it("mescla saldo RAP por usina e mantém usina sem movimento com 0", async () => {
-    listEstoqueLiganteMock.mockResolvedValueOnce([
-      { usina_id: "usina-1", usina_nome: "Usina A", ligante_id: "l1", ligante_nome: "CAP 50/70", ligante_codigo: "L1", saldo_t: 8 },
-    ]);
+    lerContasResumoMock.mockResolvedValueOnce([{ id: "c1", usinaId: "usina-1", liganteNome: "CAP 50/70", saldoT: 8, situacao: "em_dia" }]);
     listEstoqueRapMock.mockResolvedValueOnce([
       { usina_id: "usina-1", usina_nome: "Usina A", saldo_m3: 18.5 },
     ]);
@@ -213,9 +235,16 @@ describe("listUsinasEstoque", () => {
     });
     const rows = await listUsinasEstoque(OBRA_ID);
     expect(rows).toEqual([
-      { usinaId: "usina-1", nome: "Usina A", latitude: -23.1, longitude: -46.1, saldoLiganteT: 8, saldoRapM3: 18.5 },
-      { usinaId: "usina-2", nome: "Usina B", latitude: null, longitude: null, saldoLiganteT: 0, saldoRapM3: 0 },
+      { usinaId: "usina-1", nome: "Usina A", latitude: -23.1, longitude: -46.1, ligante: "em_dia", saldoRapM3: 18.5 },
+      { usinaId: "usina-2", nome: "Usina B", latitude: null, longitude: null, ligante: "sem_conta", saldoRapM3: 0 },
     ]);
+  });
+
+  it("falha ao ler as contas não vira 'sem conta'", async () => {
+    lerContasResumoMock.mockResolvedValueOnce(null);
+    listEstoqueRapMock.mockResolvedValueOnce([]);
+    supabaseMock = buildSupabase({ usina: { data: [{ id: "usina-1", nome: "Usina A", latitude: null, longitude: null }], error: null } });
+    expect((await listUsinasEstoque(OBRA_ID))[0].ligante).toBe("indisponivel");
   });
 });
 

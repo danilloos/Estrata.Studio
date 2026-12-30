@@ -1,6 +1,7 @@
 import { isConformidade, type ConformidadeFicha } from "@/lib/ficha/conformidade";
 import { z } from "@/lib/zod";
-import { isIsoDate } from "@/lib/domain/format";
+import { hojeLocal, isIsoDate } from "@/lib/domain/format";
+import { avaliarDataColeta } from "@/lib/domain/ficha_catalogo/_data_coleta";
 import type { StatusBadgeStatus } from "@/lib/domain/types";
 import {
   FICHA_STATUSES,
@@ -188,7 +189,9 @@ export const FICHA_INSERT_SCHEMA = z.object({
     .string()
     .trim()
     .min(1, "Data de coleta é obrigatória")
-    .refine(isIsoDate, "Use o formato AAAA-MM-DD"),
+    .refine(isIsoDate, "Use o formato AAAA-MM-DD")
+    // Depois de hoje (fuso da operação) é impossível; o alerta de data antiga fica na tela.
+    .refine((v) => avaliarDataColeta(v, hojeLocal()).estado !== "bloqueio", "A data da coleta não pode ser depois de hoje."),
 
   data_ensaio: z
     .string()
@@ -279,6 +282,10 @@ export interface FichaInsertPayload {
   lote_usinagem_id: string | null;
   nfe_id: string | null;
   criado_por: string | null;
+  /** 0241: NC que pediu este ensaio de novo. Ausente na ficha comum. */
+  repete_nc_id?: string;
+  /** 0254: amostra colhida que será ensaiada. */
+  amostra_campo_id?: string;
 }
 
 /**
@@ -389,6 +396,8 @@ export interface FichaListRow {
   variante: string | null;
   unidade: string;
   obra: string;
+  /** 0227: obra da ficha (a lista do laboratório mostra o nome dela, da visão, e filtra por ela). */
+  obra_id?: string;
   estaca_km: string;
   contrato: string;
   data_coleta: string;
@@ -410,6 +419,8 @@ export interface FichaListRow {
  * IDs das vinculações (ensaio/projeto_dosagem/lote) + responsáveis.
  */
 export interface FichaDetalheRow {
+  /** 0254: amostra ensaiada, já em texto. Só a rota do laudo preenche. */
+  amostra_laudo?: string;
   id: string;
   unique_id: string | null;
   /** T-92: código de exibição sequencial "PCS-000042" — texto principal na UI. */
@@ -446,6 +457,7 @@ export interface FichaDetalheRow {
   ensaio_id: string | null;
   projeto_dosagem_id: string | null;
   lote_usinagem_id: string | null;
+  etapa_obra_id?: string | null;
   /** NF-e de origem (funil control-usina, unificação 2026-08-27) — null pra fichas fora desse funil. */
   nfe_id: string | null;
   nfe_numero: string | null;

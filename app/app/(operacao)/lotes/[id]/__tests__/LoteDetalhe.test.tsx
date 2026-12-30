@@ -108,8 +108,24 @@ const APLICACOES: LoteAplicacaoVinculada[] = [
     status: "concluida",
     data_aplicacao: "2026-07-16",
     quantidade_aplicada_t: 12.3,
+    outros_lotes: 0,
   },
 ];
+
+describe("LoteDetalhe - toneladas por lote (0197)", () => {
+  it("mostra as toneladas deste lote e avisa quando a aplicação tem outros lotes", () => {
+    const duasAplicacoes: LoteAplicacaoVinculada[] = [
+      { ...APLICACOES[0], id: "ap-2", quantidade_aplicada_t: 5, outros_lotes: 1 },
+      APLICACOES[0],
+    ];
+    render(<LoteDetalhe lote={buildLote()} aplicacoes={duasAplicacoes} sugestaoMotor={null} />);
+    const linhas = screen.getAllByTestId("lote-detalhe-aplicacao-toneladas").map((e) => e.textContent ?? "");
+    expect(linhas[0]).toMatch(/5 t neste lote/);
+    expect(linhas[0]).toMatch(/mais 1 lote/);
+    expect(linhas[1]).toMatch(/12,3 t neste lote/);
+    expect(linhas[1]).not.toMatch(/mais/);
+  });
+});
 
 describe("LoteDetalhe", () => {
   beforeEach(() => {
@@ -203,7 +219,7 @@ describe("LoteDetalhe", () => {
     render(<LoteDetalhe lote={buildLote()} aplicacoes={[]} sugestaoMotor={null} />);
     const link = screen.getByRole("link", { name: /Lotes/ });
     expect(link).toHaveAttribute("href", "/lotes");
-    expect(link.textContent).toMatch(/‹/);
+    expect(link.querySelector("svg")).not.toBeNull(); // seta de voltar (antes o caractere ‹)
   });
 
   // ------------------------------------------------------------------------
@@ -355,6 +371,19 @@ describe("LoteDetalhe", () => {
       document.querySelector('[data-testid="lote-detalhe-nfe-link"]')
     ).toBeNull();
     expect(screen.getByText("Lote sem NF-e vinculada")).toBeInTheDocument();
+  });
+
+  it("quem não abre notas (fiscal da usina) lê o número, sem link", () => {
+    render(<LoteDetalhe lote={buildLote({ nfe_id: "nf-abc", nfe_numero: "NF-2026-042" })} aplicacoes={[]} sugestaoMotor={null} semAcessoNota />);
+    expect(screen.getByText("NF-e NF-2026-042")).toBeInTheDocument();
+    expect(document.querySelector('[data-testid="lote-detalhe-nfe-link"]')).toBeNull();
+    expect(document.querySelector('[data-testid="lote-detalhe-nfe-empty"]')).toBeNull();
+  });
+
+  it("quem não abre notas nunca lê 'sem NF-e' num lote que tem nota", () => {
+    render(<LoteDetalhe lote={buildLote({ nfe_id: "nf-abc", nfe_numero: null })} aplicacoes={[]} sugestaoMotor={null} semAcessoNota />);
+    expect(screen.getByText("NF-e vinculada")).toBeInTheDocument();
+    expect(screen.queryByText("Lote sem NF-e vinculada")).toBeNull();
   });
 
   // ------------------------------------------------------------------------
@@ -520,6 +549,30 @@ describe("LoteDetalhe", () => {
       );
       const card = document.querySelector('[data-testid="lote-detalhe-fp"]');
       expect(card?.textContent).toContain("Só usinagem");
+    });
+  });
+
+  // Campo: o fiscal da usina vê só a situação do laboratório, no lugar da média.
+  describe("situação do laboratório (sem relatórios)", () => {
+    it("com situação: mostra a etiqueta e não mostra o bloco da média", () => {
+      render(<LoteDetalhe lote={buildLote()} aplicacoes={[]} sugestaoMotor={null} situacaoLaboratorio="aguardando" />);
+      expect(screen.getByTestId("lote-situacao-laboratorio")).toHaveTextContent("Aguardando laboratório");
+      expect(screen.queryByTestId("lote-media")).toBeNull();
+    });
+
+    it("sem situação (quem vê relatórios): a etiqueta não aparece", () => {
+      render(<LoteDetalhe lote={buildLote()} aplicacoes={[]} sugestaoMotor={null} />);
+      expect(screen.queryByTestId("lote-situacao-laboratorio")).toBeNull();
+    });
+
+    it("ocultarFp: o cartão de fator de pagamento não é renderizado", () => {
+      render(<LoteDetalhe lote={buildLote()} aplicacoes={[]} sugestaoMotor={null} ocultarFp />);
+      expect(screen.queryByTestId("lote-detalhe-fp")).toBeNull();
+    });
+
+    it("sem ocultarFp: o cartão continua aparecendo", () => {
+      render(<LoteDetalhe lote={buildLote()} aplicacoes={[]} sugestaoMotor={null} />);
+      expect(screen.getByTestId("lote-detalhe-fp")).toBeInTheDocument();
     });
   });
 });

@@ -4,7 +4,7 @@
  * O anel do DS (`:focus-visible` no `globals.css`, acento 2px, offset 2px) perde
  * para `focus:outline-hidden`: no Tailwind 3 o `@layer` não é camada nativa e
  * `.focus\:outline-none:focus` tem especificidade maior. Quem usa teclado fica
- * sem saber onde está. Esta guarda varre os `.tsx` e reprova cada classe com
+ * sem saber onde está. Esta guarda varre os `.tsx` e `.ts` e reprova cada classe com
  * `focus:outline-hidden` sem substituto visível (ring, borda, sombra, outline
  * ou fundo no foco). Exceções = contêineres que recebem foco por programa.
  */
@@ -21,6 +21,10 @@ const EXCECOES: Record<string, string> = {
     "contêiner do diálogo; recebe foco por programa ao abrir, o anel cercaria o modal inteiro",
   "components/ui/CommandPalette.tsx :: flex-1 bg-transparent":
     "campo sempre focado dentro da caixa da paleta, que já marca o foco",
+  "app/(admin)/admin/superficies/MedirArquivo.tsx :: font-display text-app-h2 text-forest-ink":
+    "título do resultado; não é controle, recebe foco por programa ao terminar a medição (tabIndex -1) e o anel cercaria a largura inteira do cartão",
+  "app/(admin)/admin/superficies/MedirArquivo.tsx :: text-status-block-text":
+    "alerta de recusa; não é controle, recebe foco por programa (tabIndex -1) e o anel cercaria o cartão inteiro",
 };
 
 const SUBSTITUTO = /focus(?:-visible|-within)?:(?:ring|border|shadow|outline-(?!none|hidden)|bg)/;
@@ -30,7 +34,7 @@ function tsxDe(dir: string, acc: string[] = []): string[] {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) {
       if (e.name !== "node_modules" && e.name !== "__tests__") tsxDe(p, acc);
-    } else if (e.name.endsWith(".tsx")) acc.push(p);
+    } else if (/\.tsx?$/.test(e.name)) acc.push(p);
   }
   return acc;
 }

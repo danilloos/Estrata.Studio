@@ -1,5 +1,6 @@
 "use client";
 
+import { SetaIcon } from "@/components/icons/sinais";
 import { useEffect, useRef, useState } from "react";
 import { useTrocarCliente } from "@/lib/hooks/useTrocarCliente";
 import { useMenuTeclado } from "@/lib/hooks/useMenuTeclado";
@@ -46,7 +47,7 @@ export function ClienteSwitcher({ origem, ativo, assumindo, clientes }: ClienteS
   }
 
   return (
-    <div ref={raiz} className="relative flex items-center gap-3">
+    <div ref={raiz} className="relative flex min-w-11 items-center gap-2 sm:min-w-[3.5rem] sm:gap-3">
       <button
         ref={botaoRef}
         type="button"
@@ -54,17 +55,41 @@ export function ClienteSwitcher({ origem, ativo, assumindo, clientes }: ClienteS
         aria-expanded={aberto}
         disabled={pending}
         onClick={() => setAberto((v) => !v)}
-        className="font-mono text-[11px] uppercase tracking-[0.06em] text-forest-ink border border-data rounded-sm px-2.5 py-1 hover:bg-parchment"
+        title={`Cliente: ${ativo.nome}`}
+        aria-label={`Cliente: ${ativo.nome}`}
+        className={`min-h-11 min-w-11 max-w-full truncate font-mono text-[13px] text-forest-ink border rounded-sm px-2.5 py-1 hover:bg-parchment sm:min-h-0 sm:min-w-0 ${
+          assumindo ? "border-saffron sm:border-data" : "border-data"
+        }`}
       >
-        Cliente: {ativo.nome} ▾
+        {/* Abaixo de sm cabe só a sigla (o nome inteiro está no title, no nome acessível e no menu); de sm para cima, como sempre. */}
+        <span className="hidden sm:inline">Cliente: {ativo.nome} <SetaIcon para="baixo" className="inline" /></span>
+        <span data-cliente-curto aria-hidden className="sm:hidden">
+          {ativo.nome.trim().slice(0, 2).toUpperCase()} <SetaIcon para="baixo" className="inline" />
+        </span>
       </button>
 
       {aberto && (
         <ul
           ref={menuRef}
           role="menu"
-          className="absolute left-0 top-full z-50 mt-1 min-w-[220px] list-none rounded-sm border border-data bg-paper p-1 shadow-md"
+          className="fixed inset-x-2 top-14 z-50 sm:absolute sm:inset-x-auto sm:left-0 sm:top-full sm:min-w-[220px] mt-1 list-none rounded-sm border border-data bg-paper p-1 shadow-md"
         >
+          {assumindo && (
+            <li data-voltar-celular className="px-3 py-2 sm:hidden">
+              <p className="text-app-label font-medium text-forest-ink">Você está operando no cliente {ativo.nome}</p>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => {
+                  setAberto(false);
+                  trocar(origem.id, origem.nome);
+                }}
+                className="mt-1 flex min-h-11 items-center font-mono text-[13px] text-saffron underline"
+              >
+                Voltar para {origem.nome}
+              </button>
+            </li>
+          )}
           {clientes.map((c) => (
             <li key={c.id}>
               <button
@@ -77,7 +102,7 @@ export function ClienteSwitcher({ origem, ativo, assumindo, clientes }: ClienteS
               >
                 <span>{c.nome}</span>
                 {c.id === origem.id && (
-                  <span aria-hidden className="text-[10px] uppercase tracking-[0.06em] text-lichen">
+                  <span aria-hidden className="text-[13px] text-lichen">
                     origem
                   </span>
                 )}
@@ -88,7 +113,7 @@ export function ClienteSwitcher({ origem, ativo, assumindo, clientes }: ClienteS
       )}
 
       {assumindo && (
-        <>
+        <div className="hidden items-center gap-3 sm:flex">
           <span className="text-app-label font-medium text-forest-ink">
             Você está operando no cliente {ativo.nome}
           </span>
@@ -96,11 +121,11 @@ export function ClienteSwitcher({ origem, ativo, assumindo, clientes }: ClienteS
             type="button"
             disabled={pending}
             onClick={() => trocar(origem.id, origem.nome)}
-            className="font-mono text-[11px] uppercase tracking-[0.06em] text-saffron underline"
+            className="font-mono text-[13px] text-saffron underline"
           >
             Voltar para {origem.nome}
           </button>
-        </>
+        </div>
       )}
 
       {alvo && (

@@ -1,9 +1,13 @@
+import type { LiganteUsina } from "@/lib/ligante_conta/status";
+
 export interface MapaObraNc {
   obraId: string;
   nome: string;
   latitude: number | null;
   longitude: number | null;
   taxaNcPct: number | null;
+  /** Quem não vê relatórios (fiscal da usina, apontador): a taxa não foi consultada; o marcador não mostra taxa. */
+  semTaxa?: true;
 }
 
 export interface MapaUsinaProducao {
@@ -19,7 +23,8 @@ export interface MapaUsinaEstoque {
   nome: string;
   latitude: number | null;
   longitude: number | null;
-  saldoLiganteT: number;
+  /** Pior situação entre as contas de ligante da usina. */
+  ligante: LiganteUsina;
   saldoRapM3: number;
 }
 

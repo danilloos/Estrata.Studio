@@ -387,6 +387,30 @@ describe("GradeActionBar — Exportar", () => {
   });
 });
 
+describe("GradeActionBar — PDF antes da validação (0228)", () => {
+  it.each(["rascunho", "em_coleta", "em_ensaio", "reprovado", "repetido", "descartado"] as const)(
+    "%s: o botão do PDF diz que não está validado",
+    (status) => {
+      renderBar({ status });
+      expect(screen.getByTestId("grade-action-export-pdf")).toHaveTextContent("Exportar PDF (não validado)");
+    }
+  );
+
+  it("validado: o botão é só 'Exportar PDF'", () => {
+    renderBar({ status: "validado" });
+    const t = screen.getByTestId("grade-action-export-pdf").textContent ?? "";
+    expect(t.trim()).toBe("Exportar PDF");
+  });
+
+  it("sem permissão de baixar (exportDisponivel=false) não há botão de PDF nem de Excel", () => {
+    render(
+      <GradeActionBar fichaId="f" status="em_ensaio" podeValidar={false} versoes={[]} exportDisponivel={false} />
+    );
+    expect(screen.queryByTestId("grade-action-export-pdf")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("grade-action-export-xlsx")).not.toBeInTheDocument();
+  });
+});
+
 describe("GradeActionBar — Histórico", () => {
   it("Ver histórico exibe contador de versões", () => {
     renderBar({
@@ -437,6 +461,22 @@ describe("GradeActionBar — Erro inline", () => {
 describe("GradeActionBar — avanço de status (A6)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  // 0227 (laboratório): a barra mostra só os destinos que `podeTransitarFicha` aceita.
+  it("destinosPermitidos: esconde o que a action recusaria (avanço fora da lista, Validar, Reprovar, Descartar)", () => {
+    render(
+      <GradeActionBar
+        fichaId="ficha-1"
+        status="rascunho"
+        podeValidar
+        versoes={[makeVersao(1)]}
+        destinosPermitidos={["em_coleta"]}
+      />
+    );
+    expect(screen.getByTestId("grade-action-form-em_coleta")).toBeInTheDocument();
+    expect(screen.queryByTestId("grade-action-form-em_ensaio")).toBeNull();
+    expect(screen.queryByTestId("grade-action-descartado")).toBeNull();
   });
 
   it("rascunho: mostra avanço para em_coleta e em_ensaio, sem Validar", () => {
@@ -550,4 +590,23 @@ describe("GradeActionBar — somente leitura (P-05)", () => {
       expect(screen.getByTestId("grade-action-historico")).toBeInTheDocument();
     }
   );
+});
+
+describe("GradeActionBar — Devolver para correção (DECISÃO-364/368)", () => {
+  it("quem valida devolve a ficha em ensaio com motivo obrigatório", () => {
+    renderBar({ status: "em_ensaio", podeValidar: true });
+    const botao = screen.getByTestId("grade-action-rascunho");
+    expect(botao).toHaveTextContent("Devolver para correção");
+    fireEvent.click(botao);
+    expect(screen.getByTestId("grade-action-justificativa-rascunho")).toBeRequired();
+    expect(screen.getByTestId("grade-action-submit-rascunho")).toHaveTextContent("Devolver para correção");
+  });
+  it("quem não valida não vê o botão", () => {
+    renderBar({ status: "em_ensaio", podeValidar: false });
+    expect(screen.queryByText("Devolver para correção")).toBeNull();
+  });
+  it.each(["rascunho", "em_coleta", "validado", "reprovado"] as const)("não aparece em %s", (status) => {
+    renderBar({ status, podeValidar: true });
+    expect(screen.queryByText("Devolver para correção")).toBeNull();
+  });
 });

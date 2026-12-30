@@ -12,6 +12,7 @@
  */
 
 import { useState } from "react";
+import { SalvarIcon } from "@/components/icons/acao";
 import { useRouter } from "next/navigation";
 import {
   createUsinaAction,
@@ -109,7 +110,7 @@ export function UsinaFormPanel({ usina, membros = [] }: UsinaFormPanelProps) {
       <input type="hidden" name="dados_brasilapi" value={dadosSnap} />
 
       <div>
-        <label htmlFor="nome" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+        <label htmlFor="nome" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
           Nome *
         </label>
         <input id="nome" name="nome" defaultValue={usina?.nome ?? ""} required
@@ -132,7 +133,7 @@ export function UsinaFormPanel({ usina, membros = [] }: UsinaFormPanelProps) {
       </div>
 
       <div>
-        <label htmlFor="codigo" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+        <label htmlFor="codigo" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
           Código {isEdit ? "" : "*"}
         </label>
         <input id="codigo" name="codigo" value={codigo} maxLength={6}
@@ -146,7 +147,7 @@ export function UsinaFormPanel({ usina, membros = [] }: UsinaFormPanelProps) {
       </div>
 
       <div>
-        <label htmlFor="cnpj" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+        <label htmlFor="cnpj" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
           CNPJ
         </label>
         <div className="flex gap-2">
@@ -179,46 +180,46 @@ export function UsinaFormPanel({ usina, membros = [] }: UsinaFormPanelProps) {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label htmlFor="razao_social" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">Razão social</label>
+          <label htmlFor="razao_social" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">Razão social</label>
           <input id="razao_social" name="razao_social" defaultValue={usina?.razao_social ?? ""} className={inputCls(false)} />
         </div>
         <div>
-          <label htmlFor="nome_fantasia" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">Nome fantasia</label>
+          <label htmlFor="nome_fantasia" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">Nome fantasia</label>
           <input id="nome_fantasia" name="nome_fantasia" className={inputCls(false)} />
         </div>
         <div>
-          <label htmlFor="situacao_cadastral" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">Situação cadastral</label>
+          <label htmlFor="situacao_cadastral" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">Situação cadastral</label>
           <input id="situacao_cadastral" name="situacao_cadastral" defaultValue={usina?.situacao_cadastral ?? ""} readOnly className={inputCls(false)} />
         </div>
         <div>
-          <label htmlFor="municipio" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">Município</label>
+          <label htmlFor="municipio" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">Município</label>
           <input id="municipio" name="municipio" defaultValue={usina?.municipio ?? ""} readOnly className={inputCls(false)} />
         </div>
         <div>
-          <label htmlFor="uf" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">UF</label>
+          <label htmlFor="uf" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">UF</label>
           <input id="uf" name="uf" defaultValue={usina?.uf ?? ""} readOnly className={inputCls(false)} />
         </div>
         <div>
-          <label htmlFor="cep" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">CEP</label>
+          <label htmlFor="cep" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">CEP</label>
           <input id="cep" name="cep" readOnly className={inputCls(false)} />
         </div>
         <div>
-          <label htmlFor="latitude" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">Latitude</label>
+          <label htmlFor="latitude" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">Latitude</label>
           <input id="latitude" name="latitude" readOnly className={inputCls(false)} data-testid="usina-input-latitude" />
         </div>
         <div>
-          <label htmlFor="longitude" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">Longitude</label>
+          <label htmlFor="longitude" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">Longitude</label>
           <input id="longitude" name="longitude" readOnly className={inputCls(false)} data-testid="usina-input-longitude" />
         </div>
       </div>
 
       <div>
-        <label htmlFor="cnae_descricao" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">Atividade (CNAE)</label>
+        <label htmlFor="cnae_descricao" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">Atividade (CNAE)</label>
         <input id="cnae_descricao" name="cnae_descricao" readOnly className={inputCls(false)} />
       </div>
 
       <div>
-        <label htmlFor="tecnico_responsavel_id" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+        <label htmlFor="tecnico_responsavel_id" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
           Técnico responsável
         </label>
         <select
@@ -254,8 +255,9 @@ export function UsinaFormPanel({ usina, membros = [] }: UsinaFormPanelProps) {
 
       <div className="flex gap-3 pt-2">
         <button type="submit" disabled={pending}
-          className="btn btn-fill btn-sm disabled:opacity-60 disabled:cursor-not-allowed"
+          className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed"
           data-testid="usina-btn-salvar">
+          <SalvarIcon width={20} height={20} />
           {pending ? "Salvando…" : isEdit ? "Atualizar" : "Cadastrar"}
         </button>
         <button type="button" onClick={() => router.push("/usinas")}

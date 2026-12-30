@@ -131,10 +131,9 @@ describe("StatusBadge", () => {
       const { container } = render(<StatusBadge status="valido" />);
       const dots = container.querySelectorAll("span[aria-hidden='true']");
       expect(dots).toHaveLength(1);
-      // dot tem 6px (w-1.5 h-1.5 = 0.375rem = 6px)
-      expect(dots[0].className).toMatch(/w-1\.5/);
-      expect(dots[0].className).toMatch(/h-1\.5/);
-      expect(dots[0].className).toMatch(/rounded-full/);
+      // a marca é a "amostra" (forma preenchida pelo estado), não mais um ponto redondo
+      expect(dots[0].className).toMatch(/\bamostra\b/);
+      expect(dots[0].className).toMatch(/amostra-provado/);
     });
   });
 });

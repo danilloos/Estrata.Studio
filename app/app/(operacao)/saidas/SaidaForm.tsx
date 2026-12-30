@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { SalvarIcon, TentarDeNovoIcon } from "@/components/icons/acao";
 import { useRouter } from "next/navigation";
 import { FormPanel } from "@/components/ui/FormPanel";
 import { inputCls } from "@/components/ui/inputCls";
@@ -19,7 +20,7 @@ import { formatarPlaca, normalizarPlaca, placaValida } from "@/lib/domain/placa"
 import { formatDate } from "@/lib/domain/format";
 import { parseNumeroPtBr } from "@/lib/form/parse-form-value";
 import { kmDentroDoTrecho, rodoviasDosTrechos } from "@/lib/domain/carga/destino";
-import { TRECHO_FAIXAS, TRECHO_FAIXA_LABEL, TRECHO_SENTIDOS, TRECHO_SENTIDO_LABEL } from "@/lib/trecho/status";
+import { TRECHO_FAIXAS, TRECHO_FAIXA_LABEL, TRECHO_SENTIDOS, TRECHO_SENTIDO_LABEL, rotuloFaixa } from "@/lib/trecho/status";
 import type { CaminhaoListRow, MotoristaAtual } from "@/lib/caminhao/schema";
 import type { FaixaTemperatura, ObraDestino, TermometroOpcao } from "@/lib/carga/queries";
 import { TicketOffline } from "@/components/carga/TicketOffline";
@@ -35,6 +36,9 @@ import { urlTicketCarga } from "@/lib/domain/carga/ticket";
 import { APP_URL } from "@/lib/app-url";
 import { formatarTelefone } from "@/lib/domain/telefone";
 import type { SaidaRow } from "@/lib/carga/schema";
+import { AvisoRascunho } from "@/components/rascunho/RascunhoUi";
+import { CAMPOS_SAIDA, sanearSaida } from "@/lib/rascunho/formularios";
+import { useRascunho } from "@/lib/rascunho/useRascunho";
 
 /**
  * Registro da saída de carga (T-250 fatia 4a, DECISÃO-78/79). Celular primeiro, alvo ≥ 44 px.
@@ -68,7 +72,7 @@ export interface SaidaFormProps {
   geradoEm: string;
 }
 
-const ROTULO = "block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5";
+const ROTULO = "block font-sans font-semibold text-lichen text-[13px] mb-1.5";
 const CAMPO = "min-h-[48px]";
 /** Corpo da action até 10 MB: as 2 fotos juntas ficam abaixo disto. */
 const FOTOS_MAX_BYTES = 9.5 * 1024 * 1024;
@@ -102,7 +106,8 @@ function AvisoGps({ gps, lendo, onTentar, onSemLocalizacao, pending }: {
       <p className="text-app-label">Sem localização, o ticket sai com o selo &quot;sem localização&quot; e abre NC.</p>
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={onTentar} disabled={pending}
-          className="px-4 min-h-[48px] rounded-md bg-forest-ink text-paper font-semibold disabled:opacity-50">
+          className="inline-flex items-center gap-2 px-4 min-h-[48px] rounded-md bg-accent-700 text-paper font-semibold disabled:opacity-50">
+          <TentarDeNovoIcon width={20} height={20} />
           Tentar de novo
         </button>
         <button type="button" onClick={onSemLocalizacao} disabled={pending}
@@ -151,13 +156,22 @@ function MotoristaOffline({ motorista, trocando, podeTrocar, onTrocar, onUsar, o
       <input id="saida-mot-whats" value={whats} onChange={(e) => setWhats(e.target.value)} inputMode="tel" maxLength={30} className={`${inputCls(false)} ${CAMPO}`} />
       <div className="flex gap-2">
         <button type="button" disabled={!nome.trim() || !whats.trim()} onClick={() => onUsar({ nome: nome.trim(), whatsapp: whats.trim() })}
-          className="px-4 min-h-[44px] bg-forest-ink text-paper rounded-md font-semibold disabled:opacity-50">
+          className="px-4 min-h-[44px] bg-accent-700 text-paper rounded-md font-semibold disabled:opacity-50">
           Usar este motorista
         </button>
         <button type="button" onClick={onCancelar} className="px-4 min-h-[44px] rounded-md border border-subtle">Voltar</button>
       </div>
     </div>
   );
+}
+
+/** Campos de texto e escolha que o formulário guarda no DOM (os controlados vêm do estado). */
+function coletarNaoControlados(form: HTMLFormElement): Record<string, string> {
+  const v: Record<string, string> = {};
+  for (const [k, x] of new FormData(form).entries()) {
+    if (typeof x === "string" && ["sentido", "faixa", "ticket_balanca", "temperatura_c", "termometro_id", "justificativa_empreiteira", "justificativa_peso"].includes(k)) v[k] = x;
+  }
+  return v;
 }
 
 function Erro({ msg }: { msg?: string }) {
@@ -190,6 +204,29 @@ export function SaidaForm(props: SaidaFormProps) {
   const [ticketOffline, setTicketOffline] = useState<{ opId: string; payload: SaidaCreatePayload } | null>(null);
   const [motoristaOff, setMotoristaOff] = useState<{ nome: string; whatsapp: string } | null>(null);
   const [trocandoOff, setTrocandoOff] = useState(false);
+  // Rascunho automático (só no aparelho): campos controlados vêm do estado, os demais do formulário a cada mudança.
+  // Nunca entram foto, localização, motorista, chave de envio nem código. Gravar com sucesso (ou na fila) apaga.
+  const [naoControlados, setNaoControlados] = useState<Record<string, unknown>>({});
+  const [inicial, setInicial] = useState<Record<string, string>>({});
+  const [chaveForm, setChaveForm] = useState(0);
+  const rascunho = useRascunho({
+    form: "saida", alvo: null, ativo: true, campos: CAMPOS_SAIDA,
+    valores: { ...naoControlados, placa, obra_id: obraId, rodovia, km, peso_t: peso },
+  });
+  function continuarRascunho() {
+    const g = rascunho.continuar();
+    if (!g) return;
+    const v = sanearSaida(g, { obras: obras.map((o) => o.id), termometros: termometros.map((t) => t.id) });
+    const { placa: p, obra_id: ob, rodovia: ro, km: k, peso_t: pe, ...resto } = v as Record<string, string>;
+    if (p !== undefined) setPlaca(p);
+    if (ob !== undefined) setObraId(ob);
+    if (ro !== undefined) setRodovia(ro);
+    if (k !== undefined) setKm(k);
+    if (pe !== undefined) setPeso(pe);
+    setNaoControlados(resto);
+    setInicial(resto);
+    setChaveForm((n) => n + 1);
+  }
   // 5b: a cópia pode passar de 24 h com a tela aberta: confere a cada minuto e ao voltar o foco
   // (e de novo na hora de salvar, em salvarOffline).
   useEffect(() => {
@@ -260,6 +297,7 @@ export function SaidaForm(props: SaidaFormProps) {
     if (!(await enqueueOfflineOp(op))) {
       return setErro("Sem internet e sem espaço no celular para guardar a saída. Nada foi gravado.");
     }
+    rascunho.apagar();
     setTicketOffline({ opId: op.id, payload: op.payload as SaidaCreatePayload });
   }
 
@@ -302,7 +340,7 @@ export function SaidaForm(props: SaidaFormProps) {
             rodovia,
             km: kmNum,
             sentido: rotuloDe(TRECHO_SENTIDO_LABEL, fd.get("sentido")),
-            faixa: rotuloDe(TRECHO_FAIXA_LABEL, fd.get("faixa")),
+            faixa: rotuloFaixa(String(fd.get("faixa") ?? "")),
           },
           localizacao: local ? { lat: local.lat, lng: local.lng } : null,
         }),
@@ -350,6 +388,7 @@ export function SaidaForm(props: SaidaFormProps) {
         return;
       }
       setMotoristaOff(null);
+      rascunho.apagar();
       router.push(`/saidas?usina=${usinaId}&lote=${loteId}&ticket=${r.id}`);
     } catch {
       // Rede ou estampa (canvas indisponível): nada foi gravado.
@@ -362,6 +401,7 @@ export function SaidaForm(props: SaidaFormProps) {
   return (
     <div className="space-y-4" data-testid="saida-form">
       {avisoGps}
+      {rascunho.aviso && <AvisoRascunho salvoEm={rascunho.aviso.salvoEm} aoContinuar={continuarRascunho} aoDescartar={rascunho.descartarAviso} />}
       {/* Placa, cadastro do caminhão e motorista FORA do <form> da saída: os formulários deles
           (inclusive pelo portal do painel) não podem disparar o registro da saída (4a-c).
           O caminhão vai no FormData pelo id; a placa digitada não é enviada. */}
@@ -429,7 +469,7 @@ export function SaidaForm(props: SaidaFormProps) {
             url={urlTicketCarga(APP_URL, ticketOffline.payload.ticket.codigo, ticketOffline.payload.ticket.rodovia, ticketOffline.payload.ticket.km)} />
         )}
 
-      <form ref={formRef} className="space-y-4" onSubmit={(e) => { e.preventDefault(); void salvar(e.currentTarget); }}>
+      <form key={chaveForm} ref={formRef} className="space-y-4" onChange={(e) => setNaoControlados(coletarNaoControlados(e.currentTarget))} onSubmit={(e) => { e.preventDefault(); void salvar(e.currentTarget); }}>
         <div>
           <label htmlFor="saida-obra" className={ROTULO}>Obra de destino *</label>
           <select id="saida-obra" name="obra_id" value={obraId} onChange={(e) => { setObraId(e.target.value); setRodovia(""); }}
@@ -442,7 +482,7 @@ export function SaidaForm(props: SaidaFormProps) {
             <div className="mt-2">
               <p className="text-app-body text-status-warn-text">Empreiteira do caminhão sem habilitação vigente nesta obra.</p>
               <label htmlFor="saida-just-emp" className={ROTULO}>Justificativa *</label>
-              <textarea id="saida-just-emp" name="justificativa_empreiteira" required rows={2} className={inputCls(false)} />
+              <textarea id="saida-just-emp" name="justificativa_empreiteira" defaultValue={inicial.justificativa_empreiteira} required rows={2} className={inputCls(false)} />
             </div>
           )}
         </div>
@@ -474,7 +514,7 @@ export function SaidaForm(props: SaidaFormProps) {
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label htmlFor="saida-sentido" className={ROTULO}>Sentido *</label>
-            <select id="saida-sentido" name="sentido" defaultValue={ultima?.sentido ?? ""} className={`${inputCls(!!erros.sentido)} ${CAMPO}`}>
+            <select id="saida-sentido" name="sentido" defaultValue={inicial.sentido ?? ultima?.sentido ?? ""} className={`${inputCls(!!erros.sentido)} ${CAMPO}`}>
               <option value="">Selecione…</option>
               {TRECHO_SENTIDOS.map((s) => <option key={s} value={s}>{TRECHO_SENTIDO_LABEL[s]}</option>)}
             </select>
@@ -482,7 +522,7 @@ export function SaidaForm(props: SaidaFormProps) {
           </div>
           <div>
             <label htmlFor="saida-faixa" className={ROTULO}>Faixa *</label>
-            <select id="saida-faixa" name="faixa" defaultValue={ultima?.faixa ?? ""} className={`${inputCls(!!erros.faixa)} ${CAMPO}`}>
+            <select id="saida-faixa" name="faixa" defaultValue={inicial.faixa ?? ultima?.faixa ?? ""} className={`${inputCls(!!erros.faixa)} ${CAMPO}`}>
               <option value="">Selecione…</option>
               {TRECHO_FAIXAS.map((f) => <option key={f} value={f}>{TRECHO_FAIXA_LABEL[f]}</option>)}
             </select>
@@ -499,7 +539,7 @@ export function SaidaForm(props: SaidaFormProps) {
           </div>
           <div>
             <label htmlFor="saida-ticket" className={ROTULO}>Ticket da balança / nota *</label>
-            <input id="saida-ticket" name="ticket_balanca" autoComplete="off" maxLength={60}
+            <input id="saida-ticket" name="ticket_balanca" defaultValue={inicial.ticket_balanca} autoComplete="off" maxLength={60}
               className={`${inputCls(!!erros.ticket_balanca)} ${CAMPO}`} />
             <Erro msg={erros.ticket_balanca} />
           </div>
@@ -508,19 +548,19 @@ export function SaidaForm(props: SaidaFormProps) {
           <div>
             <p className="text-app-body text-status-warn-text">Peso acima da capacidade do caminhão ({caminhao?.capacidade_t} t).</p>
             <label htmlFor="saida-just-peso" className={ROTULO}>Justificativa *</label>
-            <textarea id="saida-just-peso" name="justificativa_peso" required rows={2} className={inputCls(false)} />
+            <textarea id="saida-just-peso" name="justificativa_peso" defaultValue={inicial.justificativa_peso} required rows={2} className={inputCls(false)} />
           </div>
         )}
 
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label htmlFor="saida-temp" className={ROTULO}>Temperatura (°C) *</label>
-            <input id="saida-temp" name="temperatura_c" inputMode="decimal" className={`${inputCls(!!erros.temperatura_c)} ${CAMPO} font-mono`} />
+            <input id="saida-temp" name="temperatura_c" defaultValue={inicial.temperatura_c} inputMode="decimal" className={`${inputCls(!!erros.temperatura_c)} ${CAMPO} font-mono`} />
             <Erro msg={erros.temperatura_c} />
           </div>
           <div>
             <label htmlFor="saida-termometro" className={ROTULO}>Termômetro *</label>
-            <select id="saida-termometro" name="termometro_id" defaultValue={termoSugerido} className={`${inputCls(!!erros.termometro_id)} ${CAMPO}`}>
+            <select id="saida-termometro" name="termometro_id" defaultValue={inicial.termometro_id ?? termoSugerido} className={`${inputCls(!!erros.termometro_id)} ${CAMPO}`}>
               <option value="">Selecione…</option>
               {termometros.map((t) => (
                 <option key={t.id} value={t.id}>{t.codigo} · {t.descricao} (até {formatDate(t.validade)})</option>
@@ -551,7 +591,8 @@ export function SaidaForm(props: SaidaFormProps) {
 
         {erro && <p role="alert" className="text-app-body text-status-block-text">{erro}</p>}
         <button type="submit" disabled={pending}
-          className="w-full min-h-[56px] bg-forest-ink text-paper rounded-md font-semibold text-app-body disabled:opacity-50">
+          className="w-full min-h-[56px] inline-flex items-center justify-center gap-2 bg-accent-700 text-paper rounded-md font-semibold text-app-body disabled:opacity-50">
+          <SalvarIcon width={20} height={20} />
           {pending ? "Gravando…" : "Registrar saída e emitir ticket"}
         </button>
       </form>

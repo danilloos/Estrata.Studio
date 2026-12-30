@@ -1,11 +1,10 @@
 import { NavIconBase, type NavIconProps } from "./NavIconBase";
 
-/** Pilhas de RAP: Pilha cônica de material sobre a linha de base. Origem: desenho próprio. */
+/** Pilhas de RAP. Desenho próprio. */
 export function PilhasRapIcon(props: NavIconProps) {
   return (
-    <NavIconBase {...props}>
-      <path d="M4 20.5 L9.5 9 Q12 5.5 14.5 9 L20 20.5" />
-      <line x1="3" y1="20.5" x2="21" y2="20.5" />
+    <NavIconBase cheio="M8.3 13.6h7.4l3.6 6.9H4.7z" {...props}>
+      <path d="M2 20.5h20M4.5 20.5 12 6l7.5 14.5M8 4.5h.01M16 4.5h.01" />
     </NavIconBase>
   );
 }

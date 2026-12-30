@@ -1,39 +1,61 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, startTransition, useEffect, useOptimistic, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   DndContext,
+  DragOverlay,
+  KeyboardSensor,
   MouseSensor,
   TouchSensor,
-  KeyboardSensor,
-  closestCorners,
-  useDraggable,
-  useDroppable,
   useSensor,
   useSensors,
   type DragEndEvent,
+  type DropAnimation,
 } from "@dnd-kit/core";
+import clsx from "clsx";
+import { SetaIcon } from "@/components/icons/sinais";
+import { useMovimento } from "@/components/shell/movimento";
+import { avisarSeSessaoExpirada } from "@/lib/session-timeout";
 import { usePodeEscrever } from "@/lib/hooks/usePodeEscrever";
-import { formatDate, hojeLocal } from "@/lib/domain/format";
-import type { NcCard } from "@/lib/tarefa/nc/queries";
+import { hojeLocal } from "@/lib/domain/format";
+import type { ContagemConversaNc, NcCard } from "@/lib/tarefa/nc/queries";
 import type { OcorrenciasResultado } from "@/lib/tarefa/nc/ocorrencias";
 import {
-  ETAPAS_NC_ATIVAS,
-  ETAPA_NC_LABEL,
-  ORIGEM_NC_LABEL,
-  isEtapaNc,
-  validarMovimentoNc,
-  type EtapaNc,
-} from "@/lib/tarefa/nc/status";
+  contarIndicadores,
+  destinoDoArraste,
+  filtrarNcs,
+  montarRaias,
+  ncEmTratamento,
+  prazoEmPalavras,
+  type AgrupamentoNc,
+  type IndicadorNc,
+} from "@/lib/tarefa/nc/quadro";
+import { ETAPAS_NC_ATIVAS, isEtapaNc, validarMovimentoNc, type EtapaNc } from "@/lib/tarefa/nc/status";
+import { ENCERRAR_COM_PEDIDO_NC, type PedidoCancelamentoNc } from "@/lib/tarefa/nc/cancelamento";
+import { avisoContestacao, type ContestacaoNc, type LinhaDoTempoResultado } from "@/lib/tarefa/nc/contestacao";
+import { fraseEncerrarComRepeticao, repeticaoEmAberto, type RepeticaoNc } from "@/lib/ficha/repeticao";
 import { NcPanel, type NcCampos } from "./NcPanel";
-import type { NcActionState } from "./actions";
+import type { NcCancelamentoProps } from "./NcCancelamento";
+import type { NcContestacaoProps } from "./NcContestacao";
+import type { ConversaNcResultado, NcActionState } from "./actions";
+import {
+  animacaoDeQueda,
+  avisosDoArraste,
+  colisaoDoQuadro,
+  criarVelocimetro,
+  INSTRUCOES_DO_ARRASTE,
+  irParaColunaVizinha,
+} from "./arraste";
+import { NcCartao, NcCartaoConteudo } from "./NcCartao";
+import { LugarDoCartao, NcCabecalho, NcCelula } from "./NcColuna";
+import { NcFiltros } from "./NcFiltros";
 
 /**
- * Quadro de NC (T-218 f1): 6 colunas fixas + "Cancelada" sob filtro (D27).
- * Arrastar muda a etapa; se a etapa pede um campo que falta, abre o painel no
- * campo (D31). No celular a rolagem lateral e os botões do painel bastam; o
- * arraste só começa com toque longo, para não brigar com a rolagem (P10).
+ * Quadro de NC (T-218 f1): 6 colunas fixas + "Cancelada" sob filtro (D27), com indicadores, busca e raias
+ * (DECISÃO-463). Arrastar muda a etapa; se a etapa pede um campo que falta, abre o painel no campo (D31). No
+ * celular a rolagem lateral e os botões do painel bastam; o arraste só começa com toque longo, para não brigar
+ * com a rolagem (P10).
  *
  * Não reaproveita `TarefasKanban`: aquele ordena por `posicao` dentro de
  * colunas de `status`; aqui a coluna é `etapa_nc` e a ordem é por abertura.
@@ -41,94 +63,15 @@ import type { NcActionState } from "./actions";
 
 type Campos = NcCampos;
 
-const PRIORIDADE_DOT: Record<string, string> = {
-  baixa: "bg-lichen",
-  media: "bg-status-warn-dot",
-  alta: "bg-status-warn-dot",
-  urgente: "bg-status-block-dot",
-};
+const CHAVE_RECOLHIDAS = "nc-colunas-recolhidas";
 
-function NcCardView({ nc, arrastavel, onAbrir }: { nc: NcCard; arrastavel: boolean; onAbrir: (id: string) => void }) {
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
-    id: nc.id,
-    data: { etapa: nc.etapa_nc },
-    disabled: !arrastavel,
-  });
-  const hoje = hojeLocal();
-  const final = nc.etapa_nc === "encerrada" || nc.etapa_nc === "cancelada";
-  const atrasada = !final && nc.prazo !== null && nc.prazo < hoje;
-  const style = transform ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` } : undefined;
-
-  return (
-    <div
-      ref={setNodeRef}
-      style={style}
-      {...listeners}
-      {...attributes}
-      onClick={() => onAbrir(nc.id)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" && !isDragging) {
-          e.preventDefault();
-          onAbrir(nc.id);
-          return;
-        }
-        listeners?.onKeyDown?.(e);
-      }}
-      role="button"
-      tabIndex={0}
-      data-testid={`nc-card-${nc.id}`}
-      className={`bg-paper rounded-card p-3 elev-lattice select-none ${arrastavel ? "cursor-grab active:cursor-grabbing" : ""} ${
-        isDragging ? "opacity-40 ring-2 ring-forest-ink" : ""
-      }`}
-    >
-      <div className="flex items-start justify-between gap-2 mb-1">
-        <span className="text-app-label font-semibold text-lichen">{nc.numero ?? "sem número"}</span>
-        <span
-          aria-label={`Prioridade ${nc.prioridade}`}
-          className={`shrink-0 w-2.5 h-2.5 rounded-full mt-1 ${PRIORIDADE_DOT[nc.prioridade] ?? "bg-lichen"}`}
-        />
-      </div>
-      <p className="text-app-body font-semibold text-forest-ink leading-snug mb-2">{nc.titulo}</p>
-      <div className="flex flex-wrap items-center gap-x-2 text-app-label text-lichen">
-        <span>{ORIGEM_NC_LABEL[nc.origem_nc]}</span>
-        {nc.prazo && (
-          <>
-            <span aria-hidden>·</span>
-            <span className={atrasada ? "text-status-block-text font-semibold" : ""}>{formatDate(nc.prazo)}</span>
-          </>
-        )}
-      </div>
-      {nc.responsaveis.length > 0 && (
-        <p className="mt-1 text-app-label text-lichen truncate">{nc.responsaveis.map((r) => r.nome).join(", ")}</p>
-      )}
-      <p className="mt-1 text-app-label text-lichen" data-testid="nc-card-obra">{nc.obra_nome}</p>
-    </div>
-  );
-}
-
-function Coluna({ etapa, cards, arrastavel, onAbrir }: { etapa: EtapaNc; cards: NcCard[]; arrastavel: boolean; onAbrir: (id: string) => void }) {
-  const { setNodeRef, isOver } = useDroppable({ id: etapa });
-  return (
-    <div
-      ref={setNodeRef}
-      data-testid={`nc-coluna-${etapa}`}
-      data-count={cards.length}
-      className={`flex-1 min-w-[260px] rounded-card bg-parchment p-3 flex flex-col gap-3 ${isOver ? "ring-2 ring-forest-ink/40" : ""}`}
-    >
-      <div className="flex items-center justify-between px-1">
-        <span className="text-app-label font-sans font-semibold text-lichen uppercase tracking-wide">{ETAPA_NC_LABEL[etapa]}</span>
-        <span className="text-app-label text-lichen bg-paper rounded-full px-2 py-0.5 border border-data">{cards.length}</span>
-      </div>
-      <div className="flex flex-col gap-2 min-h-[120px]">
-        {cards.map((c) => (
-          <NcCardView key={c.id} nc={c} arrastavel={arrastavel && c.etapa_nc !== "encerrada" && c.etapa_nc !== "cancelada"} onAbrir={onAbrir} />
-        ))}
-        {cards.length === 0 && (
-          <p className="text-app-label text-lichen text-center py-6 border border-dashed border-data rounded-input">Nenhuma NC</p>
-        )}
-      </div>
-    </div>
-  );
+function lerRecolhidas(): Set<EtapaNc> {
+  try {
+    const v: unknown = JSON.parse(window.localStorage.getItem(CHAVE_RECOLHIDAS) ?? "[]");
+    return new Set(Array.isArray(v) ? v.filter(isEtapaNc) : []);
+  } catch {
+    return new Set();
+  }
 }
 
 export interface NcBoardProps {
@@ -143,9 +86,42 @@ export interface NcBoardProps {
   salvar: (tarefaId: string, campos: Campos) => Promise<NcActionState>;
   /** Ocorrências da NC no painel (DECISÃO-82). */
   ocorrencias?: (tarefaId: string) => Promise<OcorrenciasResultado>;
+  /** 0242: contestação e pedido de reabertura. Não depende de poder escrever na obra: quem contesta é o leitor. */
+  contestacao?: {
+    userId: string;
+    /** Por NC, do pedido mais novo para o mais antigo. */
+    itens: Record<string, ContestacaoNc[]>;
+    /** Obras em que a pessoa contesta. */
+    obras: string[];
+  } & Pick<NcContestacaoProps, "contestar" | "responder">;
+  linhaDoTempo?: (tarefaId: string) => Promise<LinhaDoTempoResultado>;
+  /** 0241: ensaios repetidos por NC, e a ação que abre a ficha nova. */
+  repeticoes?: Record<string, RepeticaoNc[]>;
+  repetir?: (tarefaId: string) => Promise<NcActionState>;
+  /** Comentários e anexos: a contagem de cada cartão e a leitura ao abrir o painel. */
+  conversas?: Record<string, ContagemConversaNc>;
+  conversa?: (tarefaId: string) => Promise<ConversaNcResultado>;
+  /** Agrupamento que veio no endereço (`?raia=`). */
+  agrupamentoInicial?: AgrupamentoNc;
+  /** 0230: cancelamento com segunda pessoa e troca de responsável. Sem isto o quadro funciona como antes, sem cancelar. */
+  cancelamento?: {
+    userId: string;
+    /** Por NC: pedido esperando e último recusado. */
+    pedidos: Record<string, { pendente: PedidoCancelamentoNc | null; ultimaRecusa: PedidoCancelamentoNc | null }>;
+    /** Por NC com pedido esperando: quantas pessoas, além de quem pediu, podem conferir (`null` = não se sabe). */
+    outrosDecisores: Record<string, number | null>;
+    /** Por obra: membros a quem a NC pode ser passada. */
+    membrosPorObra: Record<string, { user_id: string; nome: string }[]>;
+    pedir: NcCancelamentoAcoes["pedir"];
+    decidir: NcCancelamentoAcoes["decidir"];
+    retirar: NcCancelamentoAcoes["retirar"];
+    transferir: (tarefaId: string, novoUserId: string) => Promise<NcActionState>;
+  };
 }
 
-export function NcBoard({ ncs, mostrarCanceladas, obrasGestor, idsMovivel, ncInicialId, mover, salvar, ocorrencias }: NcBoardProps) {
+type NcCancelamentoAcoes = Pick<NcCancelamentoProps, "pedir" | "decidir" | "retirar">;
+
+export function NcBoard({ ncs, mostrarCanceladas, obrasGestor, idsMovivel, ncInicialId, mover, salvar, ocorrencias, contestacao, linhaDoTempo, repeticoes, repetir, cancelamento, conversas, conversa, agrupamentoInicial = "nenhum" }: NcBoardProps) {
   const router = useRouter();
   const podeEscrever = usePodeEscrever();
   const [erro, setErro] = useState<string | null>(null);
@@ -154,20 +130,99 @@ export function NcBoard({ ncs, mostrarCanceladas, obrasGestor, idsMovivel, ncIni
   );
 
   const colunas: EtapaNc[] = mostrarCanceladas ? [...ETAPAS_NC_ATIVAS, "cancelada"] : [...ETAPAS_NC_ATIVAS];
-  const porEtapa = (e: EtapaNc) => ncs.filter((n) => n.etapa_nc === e);
   const movivel = new Set(idsMovivel);
+  const emConferencia = new Set(
+    Object.entries(cancelamento?.pedidos ?? {})
+      .filter(([, p]) => p.pendente !== null)
+      .map(([id]) => id)
+  );
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
-    useSensor(KeyboardSensor)
+    useSensor(KeyboardSensor, {
+      coordinateGetter: irParaColunaVizinha,
+      keyboardCodes: { start: ["Space"], cancel: ["Escape"], end: ["Space"] },
+    })
   );
 
-  async function aoSoltar(ev: DragEndEvent) {
-    const nc = ncs.find((n) => n.id === ev.active.id);
-    const para = ev.over ? String(ev.over.id) : null;
-    if (!nc || !para || !isEtapaNc(para) || para === nc.etapa_nc) return;
+  // O cartão muda de coluna na hora; se o servidor recusar, a lista verdadeira volta sozinha.
+  const [lista, moverNaTela] = useOptimistic(ncs, (atual, m: { id: string; para: EtapaNc }) =>
+    atual.map((n) => (n.id === m.id ? { ...n, etapa_nc: m.para } : n))
+  );
+
+  const hoje = hojeLocal();
+  const userId = cancelamento?.userId ?? null;
+  const [indicador, setIndicador] = useState<IndicadorNc | null>(null);
+  const [texto, setTexto] = useState("");
+  const [agrupamento, setAgrupamento] = useState(agrupamentoInicial);
+  const [raiasFechadas, setRaiasFechadas] = useState<ReadonlySet<string>>(new Set());
+  const [recolhidas, setRecolhidas] = useState<ReadonlySet<EtapaNc>>(new Set());
+  // Depois de montar: o servidor não conhece a escolha guardada neste navegador.
+  useEffect(() => setRecolhidas(lerRecolhidas()), []);
+
+  const visiveis = filtrarNcs(lista, { hoje, userId, indicador, texto });
+  const filtrado = indicador !== null || texto.trim() !== "";
+  const raias = montarRaias(visiveis, agrupamento);
+  const comRaias = agrupamento !== "nenhum";
+
+  const { reduzido } = useMovimento();
+  const velocimetro = useRef(criarVelocimetro());
+  const [arrastandoId, setArrastandoId] = useState<string | null>(null);
+  const [queda, setQueda] = useState<DropAnimation | null>(null);
+  const arrastando = lista.find((n) => n.id === arrastandoId) ?? null;
+  const avisoDe = (id: string) => avisoContestacao(contestacao?.itens[id] ?? [], hoje);
+  const nomeDaNc = (id: string) => {
+    const n = lista.find((x) => x.id === id);
+    return n?.numero ?? n?.titulo ?? "Não conformidade";
+  };
+
+  function alternarColuna(etapa: EtapaNc) {
+    const nova = new Set(recolhidas);
+    if (!nova.delete(etapa)) nova.add(etapa);
+    setRecolhidas(nova);
+    try {
+      window.localStorage.setItem(CHAVE_RECOLHIDAS, JSON.stringify([...nova]));
+    } catch {
+      // Navegador sem armazenamento: a escolha vale só até recarregar.
+    }
+  }
+
+  function alternarRaia(chave: string) {
+    const nova = new Set(raiasFechadas);
+    if (!nova.delete(chave)) nova.add(chave);
+    setRaiasFechadas(nova);
+  }
+
+  function agrupar(por: AgrupamentoNc) {
+    setAgrupamento(por);
+    setRaiasFechadas(new Set());
+    const q = new URLSearchParams(window.location.search);
+    if (por === "nenhum") q.delete("raia");
+    else q.set("raia", por);
+    router.replace(`/nc${q.size > 0 ? `?${q}` : ""}`, { scroll: false });
+  }
+
+  function pousar() {
+    setQueda(animacaoDeQueda(reduzido, velocimetro.current.aoSoltar()));
+    setArrastandoId(null);
+  }
+
+  function aoSoltar(ev: DragEndEvent) {
+    pousar();
+    const nc = lista.find((n) => n.id === ev.active.id);
+    const para = ev.over ? destinoDoArraste(String(ev.over.id)) : null;
+    if (!nc || !para || para === nc.etapa_nc) return;
     setErro(null);
+    if (para === "encerrada" && emConferencia.has(nc.id)) {
+      setErro(ENCERRAR_COM_PEDIDO_NC);
+      return;
+    }
+    const semResultado = para === "encerrada" ? repeticaoEmAberto(repeticoes?.[nc.id] ?? []) : null;
+    if (semResultado) {
+      setErro(fraseEncerrarComRepeticao(semResultado));
+      return;
+    }
 
     const v = validarMovimentoNc(nc.etapa_nc, para, nc);
     if (!v.ok) {
@@ -178,26 +233,42 @@ export function NcBoard({ ncs, mostrarCanceladas, obrasGestor, idsMovivel, ncIni
       }
       return;
     }
-    try {
-      const r = await mover(nc.id, nc.etapa_nc, para, {
-        disposicao: nc.disposicao,
-        disposicao_justificativa: nc.disposicao_justificativa,
-        causa_raiz: nc.causa_raiz,
-        acao_corretiva: nc.acao_corretiva,
-        evidencia_eficacia: nc.evidencia_eficacia,
-        motivo_cancelamento: nc.motivo_cancelamento,
-      });
-      if (!r?.ok) setErro(r?.error ?? "Não foi possível mover a NC.");
-    } catch {
-      setErro("Falha de rede ao mover a NC.");
-    }
-    router.refresh();
+    startTransition(async () => {
+      moverNaTela({ id: nc.id, para });
+      try {
+        const r = await mover(nc.id, nc.etapa_nc, para, {
+          disposicao: nc.disposicao,
+          disposicao_justificativa: nc.disposicao_justificativa,
+          causa_raiz: nc.causa_raiz,
+          acao_corretiva: nc.acao_corretiva,
+          evidencia_eficacia: nc.evidencia_eficacia,
+          motivo_cancelamento: nc.motivo_cancelamento,
+        });
+        if (!r?.ok) setErro(r?.error ?? "Não foi possível mover a NC.");
+      } catch (err) {
+        if (!avisarSeSessaoExpirada(err)) setErro("Falha de rede ao mover a NC.");
+      }
+      router.refresh();
+    });
   }
 
-  const abertaNc = aberta ? ncs.find((n) => n.id === aberta.id) ?? null : null;
+  const abertaNc = aberta ? lista.find((n) => n.id === aberta.id) ?? null : null;
   const fechar = () => {
     setAberta(null);
     router.refresh();
+  };
+
+  const cabecalho = (e: EtapaNc) => {
+    const daEtapa = visiveis.filter((n) => n.etapa_nc === e);
+    return (
+      <NcCabecalho
+        etapa={e}
+        total={daEtapa.length}
+        vencidas={daEtapa.filter((n) => prazoEmPalavras(n, hoje)?.situacao === "vencido").length}
+        recolhida={recolhidas.has(e)}
+        onAlternar={alternarColuna}
+      />
+    );
   };
 
   return (
@@ -207,19 +278,100 @@ export function NcBoard({ ncs, mostrarCanceladas, obrasGestor, idsMovivel, ncIni
           {erro}
         </p>
       )}
-      <DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={(e) => void aoSoltar(e)}>
-        <div className="flex gap-4 items-stretch overflow-x-auto pb-2">
-          {colunas.map((e) => (
-            <Coluna
-              key={e}
-              etapa={e}
-              cards={porEtapa(e)}
-              arrastavel={podeEscrever && true}
-              onAbrir={(id) => setAberta({ id, alvo: null, foco: null })}
-            />
-          ))}
+      <NcFiltros
+        contagem={contarIndicadores(lista, { hoje, userId })}
+        mostrarComigo={userId !== null}
+        indicador={indicador}
+        onIndicador={setIndicador}
+        texto={texto}
+        onTexto={setTexto}
+        agrupamento={agrupamento}
+        onAgrupamento={agrupar}
+      />
+
+      <DndContext
+        sensors={sensors}
+        collisionDetection={colisaoDoQuadro}
+        accessibility={{ announcements: avisosDoArraste(nomeDaNc), screenReaderInstructions: INSTRUCOES_DO_ARRASTE }}
+        onDragStart={(e) => setArrastandoId(String(e.active.id))}
+        onDragMove={(e) => velocimetro.current.anotar(e.delta.x, e.delta.y)}
+        onDragCancel={pousar}
+        onDragEnd={aoSoltar}
+      >
+        <div
+          className={clsx("nc-quadro", arrastando && "nc-quadro-arrastando")}
+          style={{ gridTemplateColumns: colunas.map((e) => (recolhidas.has(e) ? "48px" : "minmax(var(--nc-coluna), 1fr)")).join(" ") }}
+        >
+          {comRaias && colunas.map((e) => <div key={e}>{cabecalho(e)}</div>)}
+          {raias.map((r) => {
+            const fechada = raiasFechadas.has(r.chave);
+            return (
+              <Fragment key={r.chave}>
+                {comRaias && (
+                  <h2 className="col-span-full pt-2">
+                    <button
+                      type="button"
+                      aria-expanded={!fechada}
+                      onClick={() => alternarRaia(r.chave)}
+                      className="sticky left-0 inline-flex min-h-11 items-center gap-2 rounded-[10px] px-2 text-app-body font-bold text-forest-ink hover:bg-forest-ink/5"
+                    >
+                      <SetaIcon para={fechada ? "direita" : "baixo"} className="text-lichen" />
+                      {r.titulo}
+                      <span className="tnum font-semibold text-lichen">{r.ncs.length}</span>
+                    </button>
+                  </h2>
+                )}
+                {!fechada &&
+                  colunas.map((e) => {
+                    const cartoes = r.ncs.filter((n) => n.etapa_nc === e);
+                    return (
+                      <NcCelula
+                        key={e}
+                        etapa={e}
+                        raia={r.chave}
+                        recebe={!arrastando || r.ncs.some((n) => n.id === arrastando.id)}
+                        recolhida={recolhidas.has(e)}
+                        total={cartoes.length}
+                        filtrado={filtrado}
+                        cabecalho={comRaias ? undefined : cabecalho(e)}
+                      >
+                        {cartoes.map((n) => (
+                          <LugarDoCartao key={n.id}>
+                            <NcCartao
+                              nc={n}
+                              hoje={hoje}
+                              emConferencia={emConferencia.has(n.id)}
+                              contestacao={avisoDe(n.id)}
+                              conversa={conversas?.[n.id]}
+                              arrastavel={podeEscrever && movivel.has(n.id) && ncEmTratamento(n)}
+                              onAbrir={(id) => setAberta({ id, alvo: null, foco: null })}
+                            />
+                          </LugarDoCartao>
+                        ))}
+                      </NcCelula>
+                    );
+                  })}
+              </Fragment>
+            );
+          })}
         </div>
+        <DragOverlay dropAnimation={queda}>
+          {arrastando && (
+            <div className="nc-cartao nc-cartao-na-mao">
+              <NcCartaoConteudo
+                nc={arrastando}
+                hoje={hoje}
+                emConferencia={emConferencia.has(arrastando.id)}
+                contestacao={avisoDe(arrastando.id)}
+                conversa={conversas?.[arrastando.id]}
+              />
+            </div>
+          )}
+        </DragOverlay>
       </DndContext>
+      {raias.length === 0 && (
+        <p className="py-6 text-app-body text-lichen">{filtrado ? "Nenhuma não conformidade com este filtro." : "Nenhuma não conformidade aqui."}</p>
+      )}
 
       {abertaNc && (
         <NcPanel
@@ -233,6 +385,42 @@ export function NcBoard({ ncs, mostrarCanceladas, obrasGestor, idsMovivel, ncIni
           mover={mover}
           salvar={salvar}
           carregarOcorrencias={ocorrencias}
+          carregarLinhaDoTempo={linhaDoTempo}
+          contestacao={
+            contestacao && {
+              userId: contestacao.userId,
+              hoje,
+              itens: contestacao.itens[abertaNc.id] ?? [],
+              podeContestar: contestacao.obras.includes(abertaNc.obra_id),
+              contestar: contestacao.contestar,
+              responder: contestacao.responder,
+            }
+          }
+          repeticoes={repeticoes?.[abertaNc.id]}
+          repetir={repetir}
+          onAtualizar={() => router.refresh()}
+          carregarConversa={conversa}
+          cancelamento={
+            cancelamento
+              ? {
+                  userId: cancelamento.userId,
+                  pedido: cancelamento.pedidos[abertaNc.id]?.pendente ?? null,
+                  ultimaRecusa: cancelamento.pedidos[abertaNc.id]?.ultimaRecusa ?? null,
+                  outrosDecisores: cancelamento.outrosDecisores[abertaNc.id] ?? null,
+                  candidatasDuplicada: ncs
+                    .filter((n) => n.obra_id === abertaNc.obra_id && n.id !== abertaNc.id && n.etapa_nc !== "cancelada")
+                    .map((n) => ({ id: n.id, numero: n.numero, titulo: n.titulo })),
+                  pedir: cancelamento.pedir,
+                  decidir: cancelamento.decidir,
+                  retirar: cancelamento.retirar,
+                }
+              : undefined
+          }
+          transferir={
+            cancelamento
+              ? { membros: cancelamento.membrosPorObra[abertaNc.obra_id] ?? [], acao: cancelamento.transferir }
+              : undefined
+          }
         />
       )}
     </div>

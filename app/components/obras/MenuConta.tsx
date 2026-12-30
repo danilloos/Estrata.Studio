@@ -35,7 +35,7 @@ export function MenuConta({ email, onSair }: MenuContaProps) {
       <button ref={botao} type="button" aria-haspopup="menu" aria-expanded={aberto} aria-controls={aberto ? id : undefined}
         aria-label={`Conta de ${email}`} onClick={() => setAberto((v) => !v)}
         className="grid h-11 w-11 place-items-center rounded-full transition-colors duration-state ease-lattice motion-reduce:transition-none hover:bg-accent-50">
-        <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-full border border-data font-mono text-[13px] uppercase text-forest-ink">
+        <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-full border border-data font-mono text-[13px] text-forest-ink">
           {email.charAt(0)}
         </span>
       </button>

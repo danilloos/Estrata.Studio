@@ -4,7 +4,7 @@
  * (`getDescarga`); quem não vê a descarga recebe "não encontrada". Aberta pela lista do dia em `/descarga` e
  * pela ocorrência da NC. Página comum (sem overlay).
  */
-import Link from "next/link";
+import { BackLink } from "@/components/ui/BackLink";
 import { requireUser } from "@/lib/auth";
 import { getDescarga } from "@/lib/descarga/queries";
 import {
@@ -14,7 +14,7 @@ import {
   isDescargaConferenciaMotivo,
 } from "@/lib/descarga/status";
 import { formatDecimal, FUSO_PADRAO } from "@/lib/domain/format";
-import { TRECHO_FAIXA_LABEL, type TrechoFaixa } from "@/lib/trecho/status";
+import { rotuloFaixa } from "@/lib/trecho/status";
 
 function Linha({ rotulo, valor }: { rotulo: string; valor: string }) {
   return (
@@ -47,7 +47,7 @@ export default async function DescargaDetalhePage({ params }: { params: Promise<
 
   return (
     <div className="p-4 lg:p-6 max-w-[720px] mx-auto space-y-4" data-testid="descarga-detalhe">
-      <Link href="/descarga" className="inline-flex items-center min-h-[48px] text-app-body text-forest-ink underline">← Voltar às descargas</Link>
+      <BackLink href="/descarga" label="Voltar às descargas" />
       <header>
         <p className="font-mono font-bold text-forest-ink text-3xl">{d.codigo}</p>
         <p className="text-app-body font-semibold">{DESCARGA_STATUS_LABEL[d.status]}</p>
@@ -56,7 +56,7 @@ export default async function DescargaDetalhePage({ params }: { params: Promise<
       {d.conferenciaStatus === "pendente" && <p className="rounded-md bg-status-warn-bg text-status-warn-text p-2">Pendência de conferência: {motivos}</p>}
       <dl className="text-app-body">
         <Linha rotulo="Data e hora" valor={quando} />
-        <Linha rotulo="Local" valor={`${d.rodovia} km ${formatDecimal(d.km, 3)} · ${TRECHO_FAIXA_LABEL[d.faixa as TrechoFaixa] ?? d.faixa}`} />
+        <Linha rotulo="Local" valor={`${d.rodovia} km ${formatDecimal(d.km, 3)} · ${rotuloFaixa(d.faixa)}`} />
         <Linha rotulo="Temperatura na chegada" valor={`${formatDecimal(d.temperaturaC, 1)} °C`} />
         <Linha rotulo="Faixa da chegada" valor={d.faixaChegada ? `${formatDecimal(d.faixaChegada.min, 1)}–${formatDecimal(d.faixaChegada.max, 1)} °C` : "carga não ligada"} />
         <Linha rotulo="Localização" valor={d.localizacao ? DESCARGA_LOCALIZACAO_LABEL[d.localizacao] : "—"} />
@@ -65,6 +65,9 @@ export default async function DescargaDetalhePage({ params }: { params: Promise<
             rotulo="GPS"
             valor={`${d.gps.lat.toFixed(6)}, ${d.gps.lng.toFixed(6)} · ±${Math.round(d.gps.precisaoM)} m${d.gps.distanciaM !== null ? ` · ${Math.round(d.gps.distanciaM)} m do km` : ""}`}
           />
+        )}
+        {d.anonimizadaEm && (
+          <Linha rotulo="GPS" valor={`Apagado em ${new Date(d.anonimizadaEm).toLocaleDateString("pt-BR", { timeZone: FUSO_PADRAO })} pelo prazo de guarda`} />
         )}
         {d.outraObra && <Linha rotulo="Carga de outra obra" valor={d.justificativaObra ?? "—"} />}
         {d.kmForaTrecho && <Linha rotulo="Km fora do trecho" valor={d.justificativaKm ?? "—"} />}

@@ -4,7 +4,7 @@
  * sem semear o estado, recálculo e auto-save nunca viam o default.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import type { FichaDetalheRow } from "@/lib/ficha/schema";
 
 const gradeProps: { values?: Record<string, unknown> }[] = [];
@@ -71,6 +71,21 @@ describe("GradeFichaPanel — defaults de select no estado inicial", () => {
   });
 });
 
+describe("GradeFichaPanel — motivo da decisão (DECISÃO-456)", () => {
+  it("mostra o motivo a quem abre a ficha e o status por extenso", () => {
+    const ficha = { ...fichaFE20({}), status: "reprovado", motivo_reprovacao: "Teor de ligante fora da faixa." } as FichaDetalheRow;
+    render(<GradeFichaPanel ficha={ficha} />);
+    const bloco = screen.getByTestId("grade-ficha-motivo");
+    expect(bloco).toHaveTextContent("Motivo da reprovação");
+    expect(bloco).toHaveTextContent("Teor de ligante fora da faixa.");
+    expect(screen.getByTestId("grade-ficha-panel-header")).toHaveTextContent("Reprovado");
+  });
+  it("sem motivo não mostra o bloco", () => {
+    render(<GradeFichaPanel ficha={fichaFE20({})} />);
+    expect(screen.queryByTestId("grade-ficha-motivo")).toBeNull();
+  });
+});
+
 describe("GradeFichaPanel — P-03 sessão expirada ao salvar", () => {
   afterEach(() => {
     autoSaveExtra = {};
@@ -82,9 +97,14 @@ describe("GradeFichaPanel — P-03 sessão expirada ao salvar", () => {
       lastError: "Sua sessão expirou. Entre de novo para continuar.",
       sessaoExpirada: true,
     };
+    window.history.pushState({}, "", "/fichas/f1?aba=1");
     const { getByTestId, getByRole } = render(<GradeFichaPanel ficha={fichaFE20({})} />);
     expect(getByTestId("grade-ficha-autosave-status")).toHaveTextContent(/sessão expirou/i);
-    expect(getByRole("link", { name: "Entrar" })).toHaveAttribute("href", "/login?motivo=inatividade");
+    // F5: o link volta à ficha (mesmo endereço de retorno saneado do aviso geral).
+    expect(getByRole("link", { name: "Entrar" })).toHaveAttribute(
+      "href",
+      "/login?motivo=inatividade&next=%2Ffichas%2Ff1%3Faba%3D1",
+    );
   });
 
   it("erro comum não mostra o link", () => {

@@ -1,3 +1,4 @@
+import { COR_PADRAO } from "@/lib/theme/acento";
 import type { CriarTenantValues } from "../schema";
 
 /**
@@ -10,6 +11,8 @@ export function linhaNovoTenant(v: CriarTenantValues) {
     slug: v.slug,
     cnpj: v.cnpj,
     status: "ativo",
+    // O valor padrão da coluna no banco é outra cor: cliente novo começa na paleta do Estrata.
+    cor_acento: COR_PADRAO,
     politica_qualidade_nome: v.politica_qualidade_nome ?? null,
     politica_qualidade_codigo: v.politica_qualidade_codigo ?? null,
   };

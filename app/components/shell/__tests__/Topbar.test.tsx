@@ -43,6 +43,27 @@ const CTX: TopbarContext = {
   userRole: "gestor",
 };
 
+// Q-10 (r2): a data do topo é texto renderizado no servidor (fuso do contêiner, UTC) e de novo no navegador.
+// Sem fuso fixo, das 21h à meia-noite de Brasília os dois lados diziam dias diferentes: React #418 na hidratação.
+describe("Topbar — data igual no servidor e no navegador (Q-10)", () => {
+  it("mostra o dia de Brasília mesmo quando o fuso do processo (UTC) já está no dia seguinte", () => {
+    const tzAntes = process.env.TZ;
+    process.env.TZ = "UTC";
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-15T01:30:00Z")); // 14/12 22:30 em Brasília, 15/12 em UTC
+    try {
+      const { container } = render(<Topbar context={CTX} />);
+      const texto = container.querySelector("[data-topbar-date]")?.textContent ?? "";
+      expect(texto).toMatch(/\b14\b/);
+      expect(texto).not.toMatch(/\b15\b/);
+    } finally {
+      vi.useRealTimers();
+      if (tzAntes === undefined) delete process.env.TZ;
+      else process.env.TZ = tzAntes;
+    }
+  });
+});
+
 describe("Topbar (rework shell 2026-08-23)", () => {
   it("expõe data-topbar no root com papel + borda de dado", () => {
     const { container } = render(<Topbar context={CTX} />);

@@ -2,7 +2,8 @@ import { AuthCardShell } from "../AuthCardShell";
 import { NovaSenhaForm } from "../recuperar-senha/nova/NovaSenhaForm";
 import { NOME_PRODUTO } from "@/lib/brand";
 
-export const metadata = { title: `Ativar conta — ${NOME_PRODUTO}` };
+// `?token=` no endereço: nenhum Referer sai desta página (reforço do cabeçalho em next.config.mjs).
+export const metadata = { title: `Ativar conta — ${NOME_PRODUTO}`, referrer: "no-referrer" as const };
 
 /**
  * `/convite` — destino do link de `admin.generateLink({type:'invite'})`

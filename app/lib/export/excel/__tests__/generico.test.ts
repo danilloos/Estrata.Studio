@@ -47,6 +47,20 @@ describe("T-233 — Excel genérico das 7 fichas", () => {
     expect(t).toContain(fe);
   });
 
+  it("quem validou e quando saem no cabeçalho; sem validação, as linhas não aparecem", async () => {
+    const validada = textoDe(await ler(await buildExcel("FE07", ficha("FE07", { status: "validado", validado_por: "Maria Fictícia", validado_em: "2026-12-03T15:30:00Z" }))));
+    expect(validada).toContain("Validado por\nMaria Fictícia");
+    expect(validada).toMatch(/Validado em\n03\/12\/2026 \d{2}:30/);
+    expect(textoDe(await ler(await buildExcel("FE07", ficha("FE07"))))).not.toContain("Validado por");
+  });
+
+  it("pista e faixa saem pelo nome, não pelo código", async () => {
+    const t = textoDe(await ler(await buildExcel("FE07", ficha("FE07", { pista: "principal", faixa: "faixa_1" }))));
+    expect(t).toContain("Pista principal");
+    expect(t).toContain("Faixa 1");
+    expect(t).not.toContain("faixa_1");
+  });
+
   it("FE18: linhas de registro viram linhas da planilha, com status em palavras", async () => {
     const f = ficha("FE18", {
       resultado_bruto: { registros: [{ hora: "08:00", temp_mistura_1: 150 }, { hora: "09:00", temp_mistura_1: 190 }] },
@@ -117,7 +131,7 @@ describe("T-233 follow-up — rótulos do catálogo e FE09/FE12 no Excel", () =>
     });
     const t = textoDe(await ler(await buildExcel("FE07", f)));
     expect(t).toContain("Resistência à compressão adotada (MPa)");
-    expect(t).toContain("Atende ao fck de projeto");
+    expect(t).toContain("Atende à resistência esperada na idade");
     expect(t).toContain("Carga de ruptura (kgf)");
     expect(t).not.toMatch(/fc tensao adotada mpa|carga kgf/);
   });

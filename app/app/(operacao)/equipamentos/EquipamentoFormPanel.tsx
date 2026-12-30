@@ -7,6 +7,7 @@
  */
 
 import { useState } from "react";
+import { SalvarIcon } from "@/components/icons/acao";
 import { useRouter } from "next/navigation";
 import {
   createEquipamentoAction,
@@ -83,7 +84,7 @@ export function EquipamentoFormPanel({ equipamento }: EquipamentoFormPanelProps)
       {isEdit && <input type="hidden" name="id" value={equipamento!.id} />}
 
       <div>
-        <label htmlFor="descricao" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+        <label htmlFor="descricao" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
           Descrição *
         </label>
         <input
@@ -101,7 +102,7 @@ export function EquipamentoFormPanel({ equipamento }: EquipamentoFormPanelProps)
       </div>
 
       <div>
-        <label htmlFor="tipo" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+        <label htmlFor="tipo" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
           Tipo
         </label>
         <select
@@ -120,7 +121,7 @@ export function EquipamentoFormPanel({ equipamento }: EquipamentoFormPanelProps)
       </div>
 
       <div>
-        <label htmlFor="marca" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+        <label htmlFor="marca" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
           Marca
         </label>
         <input
@@ -137,7 +138,7 @@ export function EquipamentoFormPanel({ equipamento }: EquipamentoFormPanelProps)
           Certificado de calibração
         </legend>
         <div>
-          <label htmlFor="numero_certificado" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+          <label htmlFor="numero_certificado" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
             Número do certificado
           </label>
           <input
@@ -150,7 +151,7 @@ export function EquipamentoFormPanel({ equipamento }: EquipamentoFormPanelProps)
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label htmlFor="data_calibracao" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+            <label htmlFor="data_calibracao" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               Data da calibração
             </label>
             <input
@@ -163,7 +164,7 @@ export function EquipamentoFormPanel({ equipamento }: EquipamentoFormPanelProps)
             />
           </div>
           <div>
-            <label htmlFor="data_validade" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+            <label htmlFor="data_validade" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               Validade do certificado
             </label>
             <input
@@ -184,7 +185,7 @@ export function EquipamentoFormPanel({ equipamento }: EquipamentoFormPanelProps)
         </legend>
         {Object.entries(CATALOGO_POR_FAMILIA).map(([familia, entries]) => (
           <div key={familia}>
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-lichen mb-1.5">
+            <p className="text-[13px] font-semibold text-lichen mb-1.5">
               {ENSAIO_FAMILIA_LABEL[familia as keyof typeof ENSAIO_FAMILIA_LABEL] ?? familia}
             </p>
             <div className="flex flex-wrap gap-x-4 gap-y-1.5">
@@ -208,7 +209,7 @@ export function EquipamentoFormPanel({ equipamento }: EquipamentoFormPanelProps)
       </fieldset>
 
       <div>
-        <label htmlFor="observacao" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+        <label htmlFor="observacao" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
           Observação
         </label>
         <textarea
@@ -235,9 +236,10 @@ export function EquipamentoFormPanel({ equipamento }: EquipamentoFormPanelProps)
         <button
           type="submit"
           disabled={pending}
-          className="btn btn-fill btn-sm disabled:opacity-60 disabled:cursor-not-allowed"
+          className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed"
           data-testid="equipamento-btn-salvar"
         >
+          <SalvarIcon width={20} height={20} />
           {pending ? "Salvando…" : isEdit ? "Atualizar" : "Cadastrar"}
         </button>
         <button

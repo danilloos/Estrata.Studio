@@ -37,7 +37,7 @@ vi.mock("@/lib/supabase-server", () => ({
   createServerClient: () =>
     Promise.resolve({
       auth: { getUser: () => Promise.resolve({ data: { user: { id: ADMIN_ID } } }) },
-      rpc: () => Promise.resolve({ data: false, error: null }),
+      rpc: (...a: unknown[]) => rpcMock(...a),
       from: (table: string) => ({
         select: () => {
           if (table === "app_user") return chain(() => ({ is_tenant_admin: true }));
@@ -54,6 +54,9 @@ vi.mock("@/lib/supabase-server", () => ({
 const createUserMock = vi.fn();
 const generateLinkMock = vi.fn();
 const upsertMock = vi.fn();
+const rpcMock = vi.fn();
+/** Chamadas da função atômica de vínculo (a sessão também chama outras funções de permissão). */
+const chamadasDeVinculo = () => rpcMock.mock.calls.filter(([nome]) => nome === "definir_vinculo_projeto");
 const adminFromMock = vi.fn((_table: string) => ({ upsert: upsertMock }));
 
 vi.mock("@/lib/neon/usuarios", () => ({
@@ -101,21 +104,30 @@ describe("convidarUsuarioAction — escopo do projeto (D-B)", () => {
     createUserMock.mockResolvedValue({ ok: true, userId: NOVO_ID });
     generateLinkMock.mockResolvedValue("tok-x");
     upsertMock.mockResolvedValue({ error: null });
+    // As outras funções do banco (permissões da sessão) seguem respondendo "não" como antes; só o vínculo devolve a linha.
+    rpcMock.mockImplementation(async (nome: string) =>
+      nome === "definir_vinculo_projeto"
+        ? {
+            data: [{ mudou: true, tipo: "vinculo_projeto_incluido", papel_antes: null, papel_novo: "operador", alvo_nome: "Pessoa Nova", projeto_nome: "Concessão do convite" }],
+            error: null,
+          }
+        : { data: false, error: null }
+    );
     notificarConviteMock.mockResolvedValue(true);
   });
 
-  it("grava UMA membership, só no projeto do convite", async () => {
+  // 0190: o vínculo do convite é gravado pela função atômica do banco (vínculo + evento com o autor numa transação), não
+  // mais por escrita direta com a conexão do dono do banco.
+  it("vincula UMA vez, só no projeto do convite, pela função atômica do banco", async () => {
     const result = await convidarUsuarioAction(CONVITE);
 
     expect(result.ok).toBe(true);
-    expect(adminFromMock.mock.calls.map(([t]) => t)).toEqual(["projeto_membership"]);
-    expect(upsertMock).toHaveBeenCalledTimes(1);
-    expect(upsertMock).toHaveBeenCalledWith(
-      { user_id: NOVO_ID, projeto_id: PROJETO_CONVITE, role: "operador" },
-      { onConflict: "user_id,projeto_id" }
-    );
-    const projetosGravados = upsertMock.mock.calls.map(([row]) => row.projeto_id);
-    expect(projetosGravados).not.toContain(PROJETO_OUTRO);
+    expect(chamadasDeVinculo()).toEqual([
+      ["definir_vinculo_projeto", { p_alvo: NOVO_ID, p_projeto: PROJETO_CONVITE, p_papel: "operador" }],
+    ]);
+    expect(adminFromMock).not.toHaveBeenCalled();
+    expect(upsertMock).not.toHaveBeenCalled();
+    expect(JSON.stringify(rpcMock.mock.calls)).not.toContain(PROJETO_OUTRO);
   });
 
   it("conta nasce no tenant do admin, com o nome do convite (sem senha — pendente)", async () => {
@@ -143,7 +155,7 @@ describe("convidarUsuarioAction — escopo do projeto (D-B)", () => {
       ok: false,
       error: "Usuário criado, mas falhou ao gerar o link de convite.",
     });
-    expect(upsertMock).not.toHaveBeenCalled();
+    expect(chamadasDeVinculo()).toHaveLength(0);
     expect(notificarConviteMock).not.toHaveBeenCalled();
   });
 
@@ -191,7 +203,7 @@ describe("convidarUsuarioAction — escopo do projeto (D-B)", () => {
 
     expect(result.ok).toBe(false);
     expect(createUserMock).not.toHaveBeenCalled();
-    expect(upsertMock).not.toHaveBeenCalled();
+    expect(chamadasDeVinculo()).toHaveLength(0);
   });
 
   it("papel inválido → erro de campo sem escrever nada", async () => {
@@ -199,7 +211,7 @@ describe("convidarUsuarioAction — escopo do projeto (D-B)", () => {
 
     expect(result.ok).toBe(false);
     expect(createUserMock).not.toHaveBeenCalled();
-    expect(upsertMock).not.toHaveBeenCalled();
+    expect(chamadasDeVinculo()).toHaveLength(0);
   });
 });
 

@@ -11,6 +11,7 @@ import { getTicketPublico } from "@/lib/carga/queries";
 import { urlTicketCarga } from "@/lib/domain/carga/ticket";
 import { APP_URL } from "@/lib/app-url";
 import { NOME_PRODUTO } from "@/lib/brand";
+import { RodapeEstrata } from "@/components/brand/RodapeEstrata";
 import { LinksLegais } from "@/components/legal/LinksLegais";
 import { MENSAGEM_TICKET_PUBLICO } from "../mensagens";
 
@@ -23,7 +24,7 @@ export default async function TicketPublicoPage({ params }: { params: Promise<{ 
   const r = await getTicketPublico(codigo);
 
   return (
-    <main className="min-h-screen bg-mist px-4 py-6 space-y-4" data-testid="ticket-publico">
+    <main className="min-h-screen bg-parchment px-4 py-6 space-y-4" data-testid="ticket-publico">
       {r.ok ? (
         <TicketCarga ticket={r.ticket} url={urlTicketCarga(APP_URL, r.ticket.codigo, r.ticket.rodovia, r.ticket.km)} />
       ) : (
@@ -37,6 +38,7 @@ export default async function TicketPublicoPage({ params }: { params: Promise<{ 
         </Link>
       </p>
       <LinksLegais className="text-forest-ink!" politicaHref={r.ok ? `/c/${r.ticket.codigo}/privacidade` : undefined} />
+      <RodapeEstrata />
     </main>
   );
 }

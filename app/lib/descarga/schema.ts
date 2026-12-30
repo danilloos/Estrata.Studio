@@ -4,7 +4,8 @@
  */
 import { z } from "@/lib/zod";
 import { optionalString } from "@/lib/form/optional-string";
-import { TRECHO_FAIXAS, MOTIVOS_APLICACAO } from "@/lib/trecho/status";
+import { MOTIVOS_APLICACAO, TRECHO_FAIXAS } from "@/lib/trecho/status";
+import { faixaDaLista } from "@/lib/trecho/faixa_schema";
 import {
   CODIGO_CARGA_REGEX,
   GPS_SCHEMA,
@@ -13,7 +14,7 @@ import {
   campoNumero as numero,
   campoUuid as uuid,
 } from "@/lib/carga/schema";
-import { CONFERENCIA_DECISOES, type DescargaLocalizacao, type DescargaStatus } from "./status";
+import { CONFERENCIA_DECISOES, PENDENTE_DECISOES, type DescargaLocalizacao, type DescargaStatus } from "./status";
 export const ESPESSURA_MM_MAX = 500;
 
 /**
@@ -27,7 +28,7 @@ export const REGISTRAR_DESCARGA_SCHEMA = z
     codigo: z.string().trim().regex(CODIGO_CARGA_REGEX, "Código da carga inválido"),
     rodovia: z.string().trim().min(1, "Informe a rodovia").max(40).transform((v) => v.toUpperCase()),
     km: numero("o km", 0, KM_MAX),
-    faixa: z.enum(TRECHO_FAIXAS as [string, ...string[]], { error: "Escolha a faixa" }),
+    faixa: faixaDaLista("Escolha a faixa"),
     temperatura_c: numero("a temperatura na chegada", 0, TEMPERATURA_C_MAX, true),
     termometro_id: uuid("Escolha o termômetro"),
     aplicacao_id: uuid("Escolha ou crie a aplicação do dia"),
@@ -38,6 +39,8 @@ export const REGISTRAR_DESCARGA_SCHEMA = z
         espessura_mm: numero("a espessura (mm)", 0, ESPESSURA_MM_MAX, true),
         /** T-272 F8: só quando o mês tem 2+ períodos; nulo = o banco decide (0175). */
         periodo_medicao_id: uuid("Período de medição inválido").optional(),
+        /** Fatia 3: faixas que a aplicação cobre. Ausente (fila antiga) = só a faixa da descarga; o servidor sempre une as duas. */
+        faixas: z.array(faixaDaLista("Escolha as faixas da aplicação")).max(TRECHO_FAIXAS.length).optional(),
       })
       .nullable(),
     justificativa_obra: optionalString(500),
@@ -77,6 +80,19 @@ export const AREA_M2_MAX = 1_000_000;
 export const FECHAR_APLICACAO_SCHEMA = z.object({
   aplicacao_id: uuid("Aplicação não identificada"),
   area_m2: numero("a área (m²)", 0, AREA_M2_MAX, true),
+});
+
+/** 0204 (P5): reabrir a aplicação fechada — justificativa obrigatória (o banco repete a regra e grava na trilha). */
+export const REABRIR_APLICACAO_SCHEMA = z.object({
+  aplicacao_id: uuid("Aplicação não identificada"),
+  justificativa: z.string().trim().min(1, "Informe a justificativa da reabertura").max(500),
+});
+
+/** 0204 (fatia 6): o gestor aceita ou descarta o cadastro manual que veio de quem não pode cadastrar direto. */
+export const RESOLVER_PENDENTE_SCHEMA = z.object({
+  pendente_id: uuid("Cadastro pendente não identificado"),
+  decisao: z.enum(PENDENTE_DECISOES, { error: "Escolha aceitar ou descartar" }),
+  justificativa: z.string().trim().min(1, "Informe a justificativa").max(500),
 });
 
 export const LIGAR_CARGA_SCHEMA = z.object({
@@ -133,7 +149,7 @@ export interface DescargaRow {
   recusaEncerrada: boolean;
 }
 
-/** Aplicação aberta hoje na obra (por descarga). */
+/** Aplicação por descarga ainda aberta na obra (de hoje ou de outro dia). */
 export interface AplicacaoAberta {
   id: string;
   trechoId: string;
@@ -141,8 +157,25 @@ export interface AplicacaoAberta {
   motivo: string;
   espessuraMm: number;
   quantidadeT: number;
-  /** 6c: data da aplicação (só nas abertas de dias anteriores). */
+  /** Data da aplicação (`data_aplicacao`: o dia da abertura; não muda quando outra descarga soma depois). Fatia 4: sempre vem do servidor. */
   data?: string;
+  /** Fatia 4: momento exato da abertura (`criado_em`, ISO) — base da regra de 12 horas (`lib/domain/carga/aplicacao_aberta`). */
+  abertaEm?: string;
+  /** Fatia 3: faixas que a aplicação cobre; vazio = aplicação antiga (anterior à regra), que aceita qualquer faixa. */
+  faixas?: string[];
+  /** Fatia 2: camada do pavimento, quando informada (nulo = não informada). */
+  camada?: string | null;
+  /** Fatia 2: quem abriu a aplicação (`criado_por`); a "aberta dele" é a que ele mesmo abriu. */
+  criadoPor?: string | null;
+  /** 0204 (P6): `podeFecharAplicacao` desta aplicação, decidido pela página (a mesma função da action). `false` esconde o botão; ausente = mostra. */
+  podeFechar?: boolean;
+}
+
+/** Fatia 2: o que o apontador usou na última aplicação que abriu pela descarga (sugestão ao abrir outra). */
+export interface UltimoUsoAplicacao {
+  trechoId: string;
+  motivo: string;
+  espessuraMm: number;
 }
 
 export interface TrechoOpcao {

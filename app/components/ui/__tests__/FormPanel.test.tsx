@@ -187,7 +187,9 @@ corpo
 </FormPanel>
 );
 const trigger = screen.getByRole("button", { expanded: false });
-expect(trigger).toHaveTextContent("+ Nova NF-e");
+// O "+ " virou o ícone Novo (svg); o nome acessível continua "+ Nova NF-e".
+expect(trigger).toHaveTextContent("Nova NF-e");
+expect(trigger).toHaveAccessibleName("+ Nova NF-e");
 
 fireEvent.click(trigger);
 expect(screen.getByRole("dialog")).toHaveTextContent("Cadastrar nova NF-e");
@@ -260,7 +262,7 @@ describe("FormPanel — leitor (T-214 D2)", () => {
         <FormPanel title="Nova ficha" ctaLabel="+ Nova ficha">corpo</FormPanel>
       </PodeEscreverProvider>
     );
-    expect(screen.getByText("+ Nova ficha")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "+ Nova ficha" })).toBeInTheDocument();
   });
 
   it("somenteEscrita=false mantem o painel para o leitor", () => {
@@ -270,5 +272,38 @@ describe("FormPanel — leitor (T-214 D2)", () => {
       </PodeEscreverProvider>
     );
     expect(screen.getByText("Trocar")).toBeInTheDocument();
+  });
+});
+
+describe("FormPanel — altura limitada à janela (1366x900)", () => {
+  function corpo() {
+    const { container } = render(
+      <FormPanel title="Novo equipamento" defaultOpen>
+        <form>
+          <input aria-label="campo" />
+        </form>
+      </FormPanel>
+    );
+    return container.querySelector("[data-form-panel-body]") as HTMLElement;
+  }
+
+  it("o painel nunca passa da janela e não rola por inteiro", () => {
+    const cls = corpo().className;
+    expect(cls).toMatch(/max-h-\[calc\(100dvh-/);
+    expect(cls).toContain("flex-col");
+    expect(cls).toContain("overflow-hidden");
+    expect(cls).not.toContain("overflow-auto");
+  });
+
+  it("título fora da área rolável; filhos dentro dela", () => {
+    const c = corpo();
+    const rolagem = c.querySelector("[data-form-panel-corpo]") as HTMLElement;
+    expect(rolagem).not.toBeNull();
+    expect(rolagem.className).toContain("overflow-y-auto");
+    expect(rolagem.className).toContain("min-h-0");
+    expect(rolagem.querySelector("input")).not.toBeNull();
+    const alca = c.querySelector("[data-form-panel-alca]") as HTMLElement;
+    expect(rolagem.contains(alca)).toBe(false);
+    expect(alca.className).toContain("shrink-0");
   });
 });

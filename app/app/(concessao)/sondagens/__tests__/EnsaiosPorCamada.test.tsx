@@ -1,5 +1,10 @@
-import { describe, it, expect } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { beforeEach, describe, it, expect, vi } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+
+const h = vi.hoisted(() => ({ marcar: vi.fn(), refresh: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: h.refresh }) }));
+vi.mock("@/app/(operacao)/sondagens/testemunho_actions", () => ({ marcarCamadaEnsaiarAction: h.marcar }));
+
 import { EnsaiosPorCamada } from "../[id]/EnsaiosPorCamada";
 import { NOMES_HACHURA } from "@/components/sondagem/hachuras";
 import type { EnsaioListRow } from "@/lib/ensaio/schema";
@@ -63,6 +68,68 @@ describe("EnsaiosPorCamada", () => {
   it("sem camadas orienta a lançar as camadas", () => {
     render(<EnsaiosPorCamada codigo="SP-001" camadas={[]} ensaios={{}} podeEscrever />);
     expect(screen.getByText(/Lance as camadas/)).toBeInTheDocument();
+  });
+});
+
+describe("camada que não será ensaiada (testemunho, 0246)", () => {
+  const LETRAS = CAMADAS.map((c, i) => ({ ...c, letra: "AB"[i] }));
+  const MARCA = { motivo: "Camada fina demais", por: "Ana", em: "2026-01-22T12:00:00Z" };
+  const abrir = (p: Partial<Parameters<typeof EnsaiosPorCamada>[0]> = {}) =>
+    render(<EnsaiosPorCamada codigo="CPA-0001" camadas={LETRAS} ensaios={{}} podeEscrever testemunho={{ sondagemId: "s1", marcas: {} }} {...p} />);
+  beforeEach(() => {
+    vi.clearAllMocks();
+    h.marcar.mockResolvedValue({ ok: true });
+  });
+
+  it("mostra a letra e marca com motivo", async () => {
+    abrir();
+    expect(within(screen.getByTestId("camada-ensaios-c1")).getByRole("heading")).toHaveTextContent("Camada A");
+    fireEvent.click(screen.getByRole("button", { name: "Não ensaiar a camada B" }));
+    const d = within(screen.getByRole("dialog"));
+    expect(d.getByRole("button", { name: "Confirmar" })).toBeDisabled();
+    fireEvent.change(d.getByLabelText(/Motivo/), { target: { value: " fina demais " } });
+    fireEvent.click(d.getByRole("button", { name: "Confirmar" }));
+    await waitFor(() => expect(h.refresh).toHaveBeenCalled());
+    expect(h.marcar).toHaveBeenCalledWith("s1", "c2", false, "fina demais");
+  });
+
+  it("camada marcada mostra motivo, quem e quando, e volta a ser ensaiada sem motivo obrigatório", async () => {
+    abrir({ testemunho: { sondagemId: "s1", marcas: { c2: MARCA } } });
+    const c2 = within(screen.getByTestId("camada-ensaios-c2"));
+    expect(c2.getByText(/Não será ensaiada: Camada fina demais/)).toBeInTheDocument();
+    expect(c2.getByText(/Ana/)).toBeInTheDocument();
+    fireEvent.click(c2.getByRole("button", { name: "Voltar a ensaiar a camada B" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Confirmar" }));
+    await waitFor(() => expect(h.marcar).toHaveBeenCalledWith("s1", "c2", true, ""));
+  });
+
+  it("recusa do servidor fica no diálogo; queda da conexão vira frase", async () => {
+    h.marcar.mockResolvedValueOnce({ ok: false, error: "Esta camada já tem ensaio com resultado." }).mockRejectedValueOnce(new Error("rede"));
+    abrir();
+    fireEvent.click(screen.getByRole("button", { name: "Não ensaiar a camada A" }));
+    fireEvent.change(screen.getByLabelText(/Motivo/), { target: { value: "m" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/já tem ensaio com resultado/);
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+    expect(await screen.findByText(/Sem resposta do servidor/)).toBeInTheDocument();
+    expect(h.refresh).not.toHaveBeenCalled();
+  });
+
+  it("camada com ensaio concluído não oferece a marca, e a marca antiga some; ensaio em curso não impede", () => {
+    const { unmount } = abrir({ ensaios: { c1: [ens("e1")] }, testemunho: { sondagemId: "s1", marcas: { c1: MARCA } } });
+    expect(screen.queryByRole("button", { name: /camada A/ })).toBeNull();
+    expect(screen.queryByText(/Não será ensaiada/)).toBeNull();
+    unmount();
+    abrir({ ensaios: { c1: [{ ...ens("e1"), parecer: "em_curso" }] } });
+    expect(screen.getByRole("button", { name: "Não ensaiar a camada A" })).toBeInTheDocument();
+  });
+
+  it("leitor, leitura que falhou, ou furo que não é testemunho: sem botão", () => {
+    for (const p of [{ podeEscrever: false }, { falhou: true }, { testemunho: undefined }]) {
+      const { unmount } = abrir(p);
+      expect(screen.queryByRole("button")).toBeNull();
+      unmount();
+    }
   });
 });
 

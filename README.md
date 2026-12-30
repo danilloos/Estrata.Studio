@@ -1,6 +1,6 @@
-# Estrata.Studio
+# PaviTrack.Studio
 
-Plataforma de engenharia rodoviária em código aberto (Apache-2.0). Controle tecnológico e rastreabilidade dos materiais de obras rodoviárias, num só código-base, com módulos que cada cliente liga ou desliga. Desenvolvida pela VDC Engenharia e Planejamento Ltda, com o crédito "Estrata.Studio by vdc.studio".
+Plataforma de engenharia rodoviária em código aberto (Apache-2.0). Controle tecnológico e rastreabilidade dos materiais de obras rodoviárias, num só código-base, com módulos que cada cliente liga ou desliga. Desenvolvida pela VDC Engenharia e Planejamento Ltda, com o crédito "PaviTrack.Studio by vdc.studio".
 
 ## Para quem é
 
@@ -12,7 +12,7 @@ Para quem constrói, fiscaliza e opera rodovias e precisa provar a qualidade do 
 |---|---|---|
 | Execução | **Existe** | Usina, pista, laboratório, fichas de ensaio, não conformidades, jazidas, sondagens, malha por quilômetro, aplicação e medição, com rastreabilidade dos materiais. |
 | Planejamento | **A implementar** | Estudos de pavimento, cenários, custos e logística. Só especificado. |
-| Cadastro rodoviário | **Especificado, não construído** | Descrição da rodovia em células de 20 m, com a estrutura do pavimento e a história dos serviços. A especificação está em [`docs/cadastro-rodoviario.md`](docs/cadastro-rodoviario.md). |
+| Cadastro rodoviário | **Existe em parte** | Já existem os eixos com o quilômetro, as obras de arte e o perfil da rodovia. A descrição em células de 20 m, com a história dos serviços, está só especificada em [`docs/cadastro-rodoviario.md`](docs/cadastro-rodoviario.md). |
 | Ligar e desligar módulos por cliente | **A implementar** | Hoje todos os módulos existentes ficam ligados. O desenho está em [`docs/arquitetura.md`](docs/arquitetura.md). |
 
 Telas de exemplo não estão no repositório.
@@ -30,15 +30,18 @@ Todas as variáveis de ambiente estão em [`docs/configuracao.md`](docs/configur
 
 | Camada | Tecnologia |
 |---|---|
-| Aplicativo | Next.js 15 (App Router), React 18, TypeScript 5, Tailwind 3 |
-| Validação e formulários | zod, react-hook-form |
+| Aplicativo | Next.js 16 (App Router), React 19, TypeScript 7, Tailwind 4 (tokens visuais em `app/app/globals.css`) |
+| Validação e formulários | zod 4, react-hook-form |
+| Gráficos | recharts 3 |
+| Planilhas | SheetJS 0.20.3, empacotado em `app/vendor/` (o pacote do npm parou na 0.18.5) e exceljs |
+| Navegadores | Chrome ou Edge 111, Safari 16.4, Firefox 128 ou mais novos (exigência do Tailwind 4); em navegador mais antigo o sistema mostra um aviso na tela |
 | Banco | Postgres 17 com PostGIS; isolamento entre clientes por RLS |
 | Acesso a dados | API compatível com PostgREST, com o token do usuário |
 | Login | Better Auth (cookie httpOnly, token verificado com `jose`) |
 | Arquivos | Armazenamento compatível com S3 |
 | E-mail | SMTP ou Resend |
-| Erros e logs | `pino`; Sentry opcional |
-| Testes | Vitest e a suíte SQL de acesso (`db/tests/`) |
+| Erros e logs | `pino`; Sentry 11 opcional |
+| Testes | Vitest 5 e a suíte SQL de acesso (`db/tests/`) |
 
 ## Como verificar uma mudança
 
@@ -61,7 +64,7 @@ O GitHub roda essas verificações em cada pull request (`.github/workflows/veri
 |---|---|
 | `app/` | Aplicativo Next.js: `app/` (rotas), `components/`, `lib/` (domínio, auth, banco, arquivos), `scripts/` |
 | `auth/` | Serviço de login do servidor próprio (Better Auth) |
-| `db/migrations/` | Migrations SQL; hoje só `0001_base.sql`; a próxima é `0176` |
+| `db/migrations/` | Migrations SQL, aplicadas em ordem: `0001_base.sql` cria o banco e as seguintes, a partir da `0176`, mudam o que existe. A próxima usa o número seguinte ao da última da pasta; migration já publicada não se edita |
 | `db/bootstrap/` | Chão de plataforma: papéis, esquemas `auth` e `storage`, extensões |
 | `db/tools/` | `migrate.sh`, que aplica o chão e as migrations pendentes |
 | `db/tests/` | Suíte SQL de acesso entre clientes e teste do `migrate.sh` |
@@ -84,13 +87,14 @@ O GitHub roda essas verificações em cada pull request (`.github/workflows/veri
 - [`docs/banco.md`](docs/banco.md): chão de plataforma, migration base, numeração, suíte de acesso
 - [`docs/desenvolvimento.md`](docs/desenvolvimento.md): regras de trabalho e nomes internos
 - [`docs/decisoes.md`](docs/decisoes.md): decisões vigentes que o código segue
-- [`docs/cadastro-rodoviario.md`](docs/cadastro-rodoviario.md): especificação do cadastro da rodovia (a implementar)
+- [`docs/cadastro-rodoviario.md`](docs/cadastro-rodoviario.md): especificação do cadastro da rodovia (existe em parte)
+- [`docs/tecnica/`](docs/tecnica/README.md): documentação técnica completa, em sete partes
 - [`docs/origem.md`](docs/origem.md): de onde vem a primeira árvore deste repositório
 - [`CONTRIBUTING.md`](CONTRIBUTING.md), [`SECURITY.md`](SECURITY.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md), [`CHANGELOG.md`](CHANGELOG.md)
 
 ## Licença, crédito e marca
 
-O código é livre sob a Apache-2.0 ([`LICENSE`](LICENSE)), com a VDC Engenharia e Planejamento Ltda como titular. Uso comercial e adaptação são permitidos, mantido o crédito de autoria ([`NOTICE`](NOTICE), que também lista o material de terceiros: ícones, fontes e dados públicos). O nome "Estrata.Studio", o endosso "vdc.studio" e o logotipo de quatro barras são marca da titular e ficam fora da licença do código: veja [`MARCA.md`](MARCA.md).
+O código é livre sob a Apache-2.0 ([`LICENSE`](LICENSE)), com a VDC Engenharia e Planejamento Ltda como titular. Uso comercial e adaptação são permitidos, mantido o crédito de autoria ([`NOTICE`](NOTICE), que também lista o material de terceiros: ícones, fontes e dados públicos). O nome "PaviTrack.Studio", o endosso "vdc.studio" e a logomarca de letras próprias, com o S em três camadas são marca da titular e ficam fora da licença do código: veja [`MARCA.md`](MARCA.md).
 
 ## Apoio
 

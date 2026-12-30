@@ -1,23 +1,28 @@
 "use client";
 
 import { usePodeEscrever } from "@/lib/hooks/usePodeEscrever";
-import { URL_LOGIN_INATIVIDADE } from "@/lib/session-timeout";
-import { useMemo, useState, useCallback, useRef, useEffect } from "react";
+import { urlLoginDeVolta } from "@/components/shell/AvisoSessaoExpirada";
+import { useMemo, useState, useCallback, useRef, useEffect, useTransition } from "react";
 import Link from "next/link";
 import clsx from "clsx";
 import { GradeFicha } from "./GradeFicha";
 import { GradeSidebar } from "@/components/fichas/GradeSidebar";
 import { GradeGraficoGranulometria } from "@/components/fichas/GradeGraficoGranulometria";
+import { CurvaResistencia } from "@/components/concreto/CurvaResistencia";
+import { classeCimento } from "@/lib/domain/concreto/curva_resistencia";
 import { pontosGranulometria } from "@/lib/domain/ficha_catalogo/FE09_granulometria_agregados";
 import { EquipamentosDaFicha } from "../EquipamentosDaFicha";
 import { GradeActionBar } from "@/components/fichas/GradeActionBar";
 import { useFichaAutoSave, type UseFichaAutoSaveOptions } from "@/lib/hooks/useFichaAutoSave";
-import { updateFichaBodyAction, updateFichaLoteAction } from "./actions";
+import { updateFichaBodyAction, updateFichaLoteAction, updateFichaTracoAction } from "./actions";
 import { SeletorLote, type LoteOpcao } from "@/components/fichas/SeletorLote";
+import { DensidadeMaximaRef } from "@/components/fichas/DensidadeMaximaRef";
+import { inputClsPaper } from "@/components/ui/inputCls";
 import { getSpec, calcular, validar, comDefaultsDeSelect } from "@/lib/domain/ficha_catalogo/_helpers";
-import { isFichaStatusTerminal, feLigaLote } from "@/lib/ficha/status";
+import { FICHA_STATUS_LABEL, isFichaStatusTerminal, feLigaLote, feLigaTraco, tituloDoMotivo } from "@/lib/ficha/status";
 import type { FillPattern } from "@/lib/hooks/useFillHandle";
 import type { FichaDetalheRow, FichaVersaoRow } from "@/lib/ficha/schema";
+import { aplicarGmm, CAMPO_GMM, exigeMotivoGmm, GMM_MANUAL, resolverGmm, situacaoDaOrigem, type GmmOpcao } from "@/lib/ficha/gmm_ref";
 import { aplicarFe02Ref, valoresDaOpcaoFe02, type Fe02Opcao } from "@/lib/ficha/fe02_ref";
 
 /**
@@ -92,13 +97,31 @@ readonly fe02Opcoes?: readonly Fe02Opcao[];
 readonly fe02RefInvalida?: boolean;
 /** T-227 S4.8: lotes de usinagem da obra da ficha (só FE20/FE22 mostram o seletor). */
 readonly lotesOpcoes?: readonly LoteOpcao[];
+/** DECISÃO-474: ensaios de densidade máxima validados da obra (só as fichas que usam o valor). `null` = a leitura falhou. */
+readonly gmmOpcoes?: readonly GmmOpcao[] | null;
+/** DECISÃO-474: misturas (traços) da concessão, para as fichas de mistura asfáltica. */
+readonly tracosOpcoes?: readonly { readonly id: string; readonly rotulo: string }[];
+/** 0227: botão Descartar só para quem pode (o laboratório, só no próprio rascunho). Padrão: como antes. */
+readonly podeDescartar?: boolean;
+/** 0227: destinos de status que `podeTransitarFicha` aceita (laboratório). Sem a lista, vale a máquina de estados. */
+readonly destinosPermitidos?: readonly string[];
+/** 0227 (DECISÃO-373): o laboratório escolhe o lote só na ficha que ele abriu (`podeLigarEquipamentoLote`). Padrão: como antes. */
+readonly loteEditavel?: boolean;
+/** 0227: sem baixar a ficha (o laboratório continua sem exportar). Padrão: como antes. */
+readonly exportDisponivel?: boolean;
+/** 0228: o laboratório só navega em /fichas e /perfil; o atalho da NF-e vira texto. Padrão: link como antes. */
+readonly soLaboratorio?: boolean;
 }
 
 const EMPTY_FE02: readonly Fe02Opcao[] = [];
 const EMPTY_LOTES: readonly LoteOpcao[] = [];
+const EMPTY_GMM: readonly GmmOpcao[] = [];
+const EMPTY_TRACOS: readonly { readonly id: string; readonly rotulo: string }[] = [];
 
 const EMPTY_VALORES_PROJETO: Readonly<Record<string, number>> = {};
 const EMPTY_BRUTO_PROJETO: Readonly<Record<string, unknown>> = {};
+
+const numeroOuNulo = (v: unknown) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 
 export function GradeFichaPanel({
 ficha,
@@ -112,6 +135,13 @@ brutoProjeto = EMPTY_BRUTO_PROJETO,
 fe02Opcoes = EMPTY_FE02,
 fe02RefInvalida = false,
 lotesOpcoes = EMPTY_LOTES,
+gmmOpcoes,
+tracosOpcoes = EMPTY_TRACOS,
+podeDescartar = true,
+destinosPermitidos,
+loteEditavel = true,
+exportDisponivel = true,
+soLaboratorio = false,
 }: GradeFichaPanelProps) {
 // T-214 D2: leitor ve a grade como ficha terminal (somente leitura).
 const podeEscrever = usePodeEscrever();
@@ -163,7 +193,7 @@ const valoresProjeto = useMemo(
 [valoresTraco, fe02Sel]
 );
 // S3a.4: campo herdado do traço fica travado, com a origem no tooltip.
-const spec = useMemo(() => {
+const specTravada = useMemo(() => {
 if (!specBase || (Object.keys(valoresProjeto).length === 0 && Object.keys(brutoProjeto).length === 0)) return specBase;
 return {
 ...specBase,
@@ -203,13 +233,59 @@ const [fillPattern, setFillPattern] = useState<FillPattern>("copy");
 // auto-save os vejam (SPECS §Qualidade-Formulas-R3, revisão final T-187).
 const [atributos, setAtributos] = useState<Record<string, unknown>>(
 () => ({
-...comDefaultsDeSelect(spec?.atributos ?? [], ficha.atributos ?? {}),
+...comDefaultsDeSelect(specTravada?.atributos ?? [], ficha.atributos ?? {}),
 ...valoresProjeto,
 ...(fe02RefInvalida ? { fe02_ref_id: null } : {}),
 })
 );
 const [resultadoBruto, setResultadoBruto] = useState<Record<string, unknown>>(
-() => ({ ...comDefaultsDeSelect(spec?.resultado_bruto ?? [], ficha.resultado_bruto ?? {}), ...brutoProjeto })
+() => ({ ...comDefaultsDeSelect(specTravada?.resultado_bruto ?? [], ficha.resultado_bruto ?? {}), ...brutoProjeto })
+);
+
+// DECISÃO-474: a densidade máxima do ensaio vale na conta, no que é gravado e na célula. Ficha encerrada fica com o valor dela.
+const campoGmm = gmmOpcoes === undefined ? undefined : CAMPO_GMM[ficha.fe_code];
+const gmmViva = campoGmm !== undefined && !isFichaStatusTerminal(ficha.status);
+const tracoId = ficha.projeto_dosagem_id ?? null;
+const gmmRefId = typeof atributos.gmm_ref_id === "string" && atributos.gmm_ref_id ? atributos.gmm_ref_id : null;
+const gmm = useMemo(
+() => (gmmViva ? resolverGmm(gmmRefId, tracoId, gmmOpcoes ?? EMPTY_GMM) : ({ opcao: null, modo: "livre", invalida: false } as const)),
+[gmmViva, gmmRefId, tracoId, gmmOpcoes]
+);
+const brutoComGmm = useMemo(
+() => (gmm.opcao ? { ...resultadoBruto, ...aplicarGmm(ficha.fe_code, gmm).bruto } : resultadoBruto),
+[gmm, resultadoBruto, ficha.fe_code]
+);
+// O ensaio que chegou sozinho deixou de valer e nenhum outro assumiu: avisa enquanto o valor na tela ainda é o dele.
+const gmmOrfa =
+  gmmViva && gmm.modo === "livre" && Boolean(ficha.atributos?.gmm_ref_origem_id) &&
+  numeroOuNulo(resultadoBruto[campoGmm]) === numeroOuNulo(ficha.resultado_bruto?.[campoGmm]);
+// Lista não lida: o valor que veio de um ensaio continua travado, para ninguém trocar sem ver a origem.
+const gmmTravada = gmm.opcao !== null || (gmmViva && gmmOpcoes === null && gmmRefId !== GMM_MANUAL && Boolean(ficha.atributos?.gmm_ref_origem_id));
+const spec = useMemo(() => {
+if (!specTravada || !campoGmm || !gmmTravada) return specTravada;
+return {
+...specTravada,
+resultado_bruto: specTravada.resultado_bruto.map((c) =>
+c.name === campoGmm
+? {
+...c,
+travado: true as const,
+tooltip: [c.tooltip, `Valor do ensaio ${gmm.opcao?.codigo ?? "de densidade máxima"} (travado). Para mudar, use a caixa Densidade máxima da mistura.`].filter(Boolean).join(" "),
+}
+: c
+),
+};
+}, [specTravada, campoGmm, gmmTravada, gmm]);
+const escolherGmm = useCallback(
+(refId: string | null, motivo: string | null) => {
+// Ao digitar, o campo abre com o valor que estava valendo.
+if (campoGmm && refId === GMM_MANUAL && gmm.opcao) {
+const valor = gmm.opcao.gmm;
+setResultadoBruto((prev) => ({ ...prev, [campoGmm]: valor }));
+}
+setAtributos((prev) => ({ ...prev, gmm_ref_id: refId, gmm_ref_motivo: motivo }));
+},
+[campoGmm, gmm]
 );
 
 // Auto-save com debounce.
@@ -224,7 +300,7 @@ feCode: ficha.fe_code,
 variante: ficha.variante ?? "",
 status: ficha.status,
 versaoInicial: ficha.versao,
-watchedValues: { atributos, resultado_bruto: resultadoBruto },
+watchedValues: { atributos, resultado_bruto: brutoComGmm },
 action,
 delayMs: 1500,
 });
@@ -234,8 +310,8 @@ delayMs: 1500,
 // usa o prefixo lim_*, e a ordem garante que um valor vindo da ficha nunca
 // sobrescreve o limite configurado (mesma ordem da action server-side).
 const valoresMesclados = useMemo(
-() => ({ ...atributos, ...resultadoBruto, ...limitesConfig }),
-[limitesConfig, atributos, resultadoBruto]
+() => ({ ...atributos, ...brutoComGmm, ...limitesConfig }),
+[limitesConfig, atributos, brutoComGmm]
 );
 const resultadoCalc = useMemo(
 () => (spec ? calcular(spec, valoresMesclados) : {}),
@@ -251,6 +327,34 @@ const gradeValues = useMemo(
 () => ({ ...valoresMesclados, ...resultadoCalc }),
 [valoresMesclados, resultadoCalc]
 );
+
+// DECISÃO-474: mistura (traço) da ficha. Grava antes o que está na tela, porque a troca recalcula a ficha no servidor; a
+// página remonta a grade com o traço novo (`key`), por isso ela fica parada enquanto a resposta não chega.
+const [tracoErro, setTracoErro] = useState<string | null>(null);
+const [tracoEscolhido, setTracoEscolhido] = useState<string | null>(null);
+const [tracoPendente, iniciarTroca] = useTransition();
+const { flush } = autoSave;
+const escolherTraco = (id: string) => {
+setTracoErro(null);
+setTracoEscolhido(id);
+iniciarTroca(async () => {
+try {
+if (!(await flush())) {
+setTracoErro("A ficha ainda não foi gravada. Espere a gravação terminar e escolha a mistura de novo.");
+setTracoEscolhido(null);
+return;
+}
+const r = await updateFichaTracoAction(ficha.id, id || null);
+if (!r.ok) {
+setTracoErro(r.error);
+setTracoEscolhido(null);
+}
+} catch {
+setTracoErro("Não foi possível gravar a mistura. Confira a conexão e tente de novo.");
+setTracoEscolhido(null);
+}
+});
+};
 
 const escolherFe02 = useCallback(
 (id: string) => {
@@ -322,15 +426,19 @@ data-has-sidebar={shouldShowSidebar ? "true" : undefined}
 {/* Origem — NF-e (unificação Recebimento de Carga, 2026-08-27) — mesmo
     testid/copy do FichaDetalhe fallback; fichas Wave 1 (FE17 etc.) são
     exatamente as que nascem do funil NF-e→análise do material. */}
-{ficha.nfe_id && ficha.nfe_numero && (
+{ficha.nfe_id && ficha.nfe_numero && (soLaboratorio ? (
+<span className="inline-flex items-center gap-1 text-app-label text-lichen" data-testid="ficha-detalhe-nfe-origem">
+Análise da NF-e {ficha.nfe_numero}
+</span>
+) : (
 <Link
 href={`/nfe/${ficha.nfe_id}`}
-className="inline-flex items-center gap-1 text-app-label text-lichen hover:text-forest-ink hover:underline"
+className="inline-flex items-center gap-1 text-app-label text-accent-700 underline underline-offset-2"
 data-testid="ficha-detalhe-nfe-origem"
 >
-Análise da NF-e {ficha.nfe_numero} ›
+Análise da NF-e {ficha.nfe_numero}
 </Link>
-)}
+))}
 
 {/* Equipamentos vinculados (QR, 0045) — acima da grade, visível sem scroll */}
 {equipamentos && equipamentos.length > 0 && (
@@ -344,7 +452,7 @@ data-testid="grade-ficha-panel-header"
 >
 <div className="flex items-center gap-3 flex-wrap">
 <h1
-className="font-display font-bold text-forest-ink text-2xl"
+className="font-display text-app-h1 text-forest-ink"
 title={ficha.unique_id ? `ref. interna: ${ficha.unique_id}` : undefined}
 >
 {ficha.codigo_exibicao ?? ficha.unique_id ?? `Ficha ${ficha.fe_code}`}
@@ -358,13 +466,13 @@ title={ficha.fe_code}
 </span>
 <span
 className={clsx(
-"px-2 py-0.5 rounded text-app-label font-semibold uppercase tracking-wide",
+"px-2 py-0.5 rounded text-app-label font-semibold",
 isTerminal
 ? "bg-parchment text-lichen"
 : "bg-status-ok-bg text-status-ok-text"
 )}
 >
-{ficha.status}
+{FICHA_STATUS_LABEL[ficha.status]}
 </span>
 </div>
 <div className="flex items-center gap-3">
@@ -378,6 +486,17 @@ isReadOnly={isTerminal}
 />
 </div>
 </header>
+
+{/* DECISÃO-456: quem preencheu precisa ver o que corrigir assim que abre a ficha. */}
+{ficha.motivo_reprovacao && (
+<section
+className="rounded-card border border-status-warn-dot/40 bg-status-warn-bg p-3 text-status-warn-text"
+data-testid="grade-ficha-motivo"
+>
+<h2 className="text-app-label font-semibold">{tituloDoMotivo(ficha.status)}</h2>
+<p className="mt-1 max-w-[75ch] whitespace-pre-wrap break-words text-app-body">{ficha.motivo_reprovacao}</p>
+</section>
+)}
 
 {ehFe04 && !isTerminal && fe02RefInvalida && !fe02RefId && (
 <p className="text-app-label text-status-block-text" role="alert" data-testid="fe02-ref-invalida">
@@ -407,7 +526,7 @@ onChange={(e) => escolherFe02(e.target.value)}
 <div className="space-y-1" data-testid="lote-seletor">
 <label className="flex items-center gap-2 text-app-label text-forest-ink" htmlFor="lote_usinagem_id">
 Lote de usinagem
-<SeletorLote value={loteId} onChange={(v) => void escolherLote(v)} opcoes={lotesOpcoes} disabled={isTerminal || lotePendente} />
+<SeletorLote value={loteId} onChange={(v) => void escolherLote(v)} opcoes={lotesOpcoes} disabled={isTerminal || lotePendente || !loteEditavel} />
 </label>
 {loteErro && (
 <p role="alert" className="text-app-label text-status-block-text">
@@ -415,6 +534,55 @@ Lote de usinagem
 </p>
 )}
 </div>
+)}
+
+{feLigaTraco(ficha.fe_code) && (
+<div className="max-w-[75ch] space-y-1" data-testid="traco-seletor">
+<label className="block space-y-1 text-app-body text-forest-ink">
+<span>Mistura (traço de projeto), opcional</span>
+<select
+className={clsx(inputClsPaper(tracoErro !== null), "min-h-[44px]")}
+value={tracoEscolhido ?? tracoId ?? ""}
+disabled={isTerminal || tracoPendente || !loteEditavel}
+onChange={(e) => escolherTraco(e.target.value)}
+>
+<option value="">Sem mistura</option>
+{tracosOpcoes.map((t) => (
+<option key={t.id} value={t.id}>
+{t.rotulo}
+</option>
+))}
+</select>
+</label>
+{tracoErro && (
+<p role="alert" className="text-app-label text-status-block-text">
+{tracoErro}
+</p>
+)}
+</div>
+)}
+
+{campoGmm && gmmOpcoes !== undefined && (
+<DensidadeMaximaRef
+valor={numeroOuNulo(brutoComGmm[campoGmm])}
+resolucao={gmmOrfa ? { ...gmm, invalida: true } : gmm}
+opcoes={gmmOpcoes}
+refId={gmmRefId}
+motivo={typeof atributos.gmm_ref_motivo === "string" && atributos.gmm_ref_motivo ? atributos.gmm_ref_motivo : null}
+tracoId={tracoId}
+origemId={gmmViva ? null : ((ficha.atributos?.gmm_ref_origem_id as string | null | undefined) ?? null)}
+editavel={!isTerminal && !tracoPendente}
+situacao={
+ficha.status === "validado" && gmmOpcoes
+? situacaoDaOrigem(ficha.atributos?.gmm_ref_origem_id, ficha.resultado_bruto?.[campoGmm], gmmOpcoes)
+: "em_dia"
+}
+exigeMotivo={(ref) =>
+// Contra o que está na tela e contra o que está gravado: o servidor compara com o gravado.
+[gmmRefId, ficha.atributos?.gmm_ref_id].some((salva) => exigeMotivoGmm(salva, ref, tracoId, gmmOpcoes ?? EMPTY_GMM))
+}
+onEscolher={escolherGmm}
+/>
 )}
 
 {/* Corpo: grid 1fr|320px quando sidebar visível, senão fluxo vertical */}
@@ -433,7 +601,7 @@ spec={spec}
 values={gradeValues}
 inconsistencias={inconsistencias}
 onChange={handleChange}
-isReadOnly={isTerminal}
+isReadOnly={isTerminal || tracoPendente}
 fillPattern={fillPattern}
 onFillPatternChange={setFillPattern}
 />
@@ -443,6 +611,19 @@ onFillPatternChange={setFillPattern}
 pontos={pontosGranulometria(resultadoCalc, resultadoBruto)}
 titulo={[atributos.material, atributos.procedencia].filter((x) => typeof x === "string" && x).join(" · ") || undefined}
 />
+)}
+{ficha.fe_code === "FE07" && atributos.material !== "estabilizado" && (
+<div className="mt-4">
+<CurvaResistencia
+fck={Number(atributos.fck_projeto_mpa)}
+cimento={classeCimento(atributos.classe_cimento)}
+rompimentos={
+typeof resultadoCalc.fc_tensao_adotada_mpa === "number" && Number(resultadoBruto.idade_dias) > 0
+? [{ idadeDias: Number(resultadoBruto.idade_dias), mpa: resultadoCalc.fc_tensao_adotada_mpa }]
+: []
+}
+/>
+</div>
 )}
 {/* Tooltip long-form / norma */}
 <p className="text-app-label text-lichen mt-2">
@@ -477,6 +658,9 @@ versoes={versoes ?? []}
 onSaveManual={autoSave.flush}
 autoSaveStatus={autoSave.status}
 excelDisponivel={excelDisponivel}
+podeDescartar={podeDescartar}
+destinosPermitidos={destinosPermitidos}
+exportDisponivel={exportDisponivel}
 />
 </div>
 );
@@ -550,7 +734,7 @@ data-status={status}
 >
 {label}
 {sessaoExpirada && status === "error" && (
-<a href={URL_LOGIN_INATIVIDADE} className="ml-2 underline text-forest-ink">
+<a href={urlLoginDeVolta(window.location.pathname, window.location.search)} className="ml-2 underline text-forest-ink">
 Entrar
 </a>
 )}

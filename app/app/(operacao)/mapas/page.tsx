@@ -3,17 +3,17 @@
  *
  * Bloco 1 (T-154..T-157): camadas de ENTIDADE de todos os projetos
  * acessíveis (obras, trechos ativos/inativos, jazidas, usinas, pilhas de
- * RAP, laboratórios) + 7 camadas ANALÍTICAS (bolha de produção de usinas,
- * NCs por obra, volumes de RAP, calor de aplicação de massa, NF-e por
+ * RAP, laboratórios) + 9 camadas ANALÍTICAS (bolha de produção de usinas,
+ * NCs por obra em três situações, volumes de RAP, calor de aplicação de massa, NF-e por
  * usina, calor de produção por empreiteira, ensaios por laboratório —
  * eventos brutos agregados client-side sob filtro temporal global) no
  * engine WebGL `MapaCamadas`; obra ativa vira centro/zoom inicial.
  *
  * Bloco 2 (Fase 6): 4 camadas de gestão da obra ativa (NC, produção de
- * CAP, estoque de ligante, fresagem) no `MapasConsolidado`.
+ * CAP, conta de ligante, fresagem) no `MapasConsolidado`.
  */
 
-import { getActiveObraContext } from "@/lib/auth";
+import { getActiveObraContext, podeVerRelatorios } from "@/lib/auth";
 import {
   getObraNc,
   listPatiosFresagemVolume,
@@ -50,12 +50,14 @@ export default async function MapasPage({
   });
 
   const { obraId } = await getActiveObraContext();
+  const verRelatorios = await podeVerRelatorios(obraId);
 
   const [obraNc, producao, estoque, fresagem, camadasEntidade, camadasAnaliticas] =
     await Promise.all([
       getObraNc(obraId),
       listUsinasProducao(obraId),
-      listUsinasEstoque(obraId),
+      // Quem não vê relatórios pode não ler as contas de ligante: a camada sai vazia, e não com "Sem conta" falso.
+      verRelatorios ? listUsinasEstoque(obraId) : [],
       listPatiosFresagemVolume(obraId),
       loadCamadasEntidade(),
       loadCamadasAnaliticas(janela),
@@ -68,7 +70,7 @@ export default async function MapasPage({
   return (
     <div className="space-y-8 p-4 lg:p-6 max-w-[1400px] mx-auto">
       <header>
-        <h1 className="font-sans font-bold text-forest-ink text-xl">Mapas</h1>
+        <h1 className="font-display text-app-h1 text-forest-ink">Mapas</h1>
         <p className="text-app-body text-lichen mt-0.5">
           Obras, trechos, jazidas, usinas, pilhas de RAP, laboratórios e sondagens dos projetos
           acessíveis — gestão da obra ativa abaixo.

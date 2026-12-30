@@ -13,7 +13,7 @@ import { formatKmRange } from "@/lib/trecho/format";
 import { textoCriterio, textoLocalizacao, type AcessoLinha } from "@/lib/admin/trecho/schema";
 import { ConfirmarLocalizacao } from "./ConfirmarLocalizacao";
 
-const TH = "text-left px-4 py-2.5 text-app-eyebrow font-mono uppercase tracking-[0.06em]";
+const TH = "text-left px-4 py-2.5 text-app-eyebrow font-mono";
 
 /** Seção "Acessos e obra principal" (T-281, desenho §3.2). */
 export function AcessosPrincipal({ acessos, podeEditar }: { acessos: AcessoLinha[]; podeEditar: boolean }) {
@@ -76,7 +76,7 @@ export function AcessosPrincipal({ acessos, podeEditar }: { acessos: AcessoLinha
       )}
       <table className="mt-3 w-full border-collapse" data-testid="acessos-tabela">
         <thead>
-          <tr className="bg-forest-ink text-parchment">
+          <tr className="bg-cabecalho text-forest-ink">
             <th className={TH}>Acesso</th>
             <th className={TH}>Trecho homogêneo</th>
             <th className={TH}>Obra principal</th>
@@ -95,7 +95,7 @@ export function AcessosPrincipal({ acessos, podeEditar }: { acessos: AcessoLinha
             </tr>
           ) : (
             visiveis.map((a, i) => (
-              <tr key={a.id} className={`data-border border-t-0 ${i % 2 === 1 ? "bg-[rgba(0,31,31,0.02)]" : ""}`}>
+              <tr key={a.id} className={`data-border border-t-0`}>
                 <td className="px-4 py-2.5 text-app-cell text-forest-ink">
                   <div>{a.nome}</div>
                   <div className="font-mono text-mist">

@@ -249,14 +249,15 @@ describe("LoteStatusActions", () => {
     ).toBeNull();
   });
 
-  it("renderiza sugestão 'Motor T-14' quando sugestaoMotor !== null", () => {
+  it("renderiza a sugestão pelo teor, sem código interno, quando sugestaoMotor !== null", () => {
     render(
       <LoteStatusActions
         lote={buildLote()}
         sugestaoMotor={buildDecisao()}
       />
     );
-    expect(screen.getByText("Motor T-14:")).toBeInTheDocument();
+    expect(screen.getByText("Sugestão pelo teor de ligante:")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/T-\d+/);
     expect(screen.getByTestId("lote-status-sugestao-motor")).toBeInTheDocument();
   });
 
@@ -356,7 +357,7 @@ describe("LoteStatusActions", () => {
         sugestaoTemperatura={buildDecisao({ detalhe: "Dentro da faixa: 140–170 °C." })}
       />
     );
-    expect(screen.getByText("Motor T-14 — Temperatura:")).toBeInTheDocument();
+    expect(screen.getByText("Sugestão pela temperatura:")).toBeInTheDocument();
     expect(
       screen.getByTestId("lote-status-sugestao-motor-temperatura")
     ).toBeInTheDocument();

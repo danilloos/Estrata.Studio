@@ -54,7 +54,7 @@ const baseTrecho = {
   km_final: 100.5,
   sentido: "crescente",
   pista: "principal",
-  faixa: "faixa_a",
+  faixa: "faixa_1",
   latitude: -23.5,
   longitude: -46.6,
 };
@@ -164,7 +164,7 @@ describe("APLICACAO_FORM_SCHEMA", () => {
       km_final: 100.5,
       sentido: "crescente",
       pista: "principal",
-      faixa: "faixa_a",
+      faixa: "faixa_1",
       latitude: -23.5,
       longitude: -46.6,
       data_aplicacao: "2026-07-29",
@@ -319,7 +319,7 @@ describe("buildTrechoInsert", () => {
         km_final: 100.5,
         sentido: "crescente",
         pista: "principal",
-        faixa: "faixa_a",
+        faixa: "faixa_1",
         latitude: -23.5,
         longitude: -46.6,
       },
@@ -523,7 +523,7 @@ describe("TRECHO_CADASTRO_SCHEMA", () => {
     km_final: 42.5,
     sentido: "crescente",
     pista: "principal",
-    faixa: "faixa_a",
+    faixa: "faixa_1",
   };
 
   it("aceita pontual sem km_final/sentido/pista/faixa", () => {
@@ -607,7 +607,7 @@ describe("buildTrechoCadastroInsert", () => {
       km_final: 42.5,
       sentido: "crescente",
       pista: "principal",
-      faixa: "faixa_a",
+      faixa: "faixa_1",
       latitude: -23.5,
       longitude: -46.6,
     });
@@ -615,6 +615,6 @@ describe("buildTrechoCadastroInsert", () => {
     expect(payload.km_final).toBe(42.5);
     expect(payload.sentido).toBe("crescente");
     expect(payload.pista).toBe("principal");
-    expect(payload.faixa).toBe("faixa_a");
+    expect(payload.faixa).toBe("faixa_1");
   });
 });

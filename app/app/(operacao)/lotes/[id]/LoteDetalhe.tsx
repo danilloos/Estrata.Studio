@@ -1,3 +1,4 @@
+import { SetaIcon } from "@/components/icons/sinais";
 import Link from "next/link";
 import { DetailField } from "@/components/ui/DetailField";
 import clsx from "clsx";
@@ -14,6 +15,8 @@ import type {
 import { LoteStatusActions } from "./LoteStatusActions";
 import { InlineEnsaioForm } from "./InlineEnsaioForm";
 import { MediaLote, type MediaLoteBloco } from "./MediaLote";
+import { SituacaoLaboratorio } from "./SituacaoLaboratorio";
+import type { SituacaoLaboratorio as SituacaoLaboratorioLote } from "@/lib/domain/usinagem/media_lote";
 import { NovaFichaDoLote } from "./NovaFichaDoLote";
 import { APP_URL } from "@/lib/app-url";
 import { LOTE_CICLO_LABEL } from "@/lib/lote/status";
@@ -66,6 +69,12 @@ export interface LoteDetalheProps {
   podeCriarFicha?: boolean;
   /** T-227 S4.6: a leitura das fichas da média falhou. */
   mediaLeituraFalhou?: boolean;
+  /** Quem não vê relatórios (fiscal da usina): só a situação do laboratório, no lugar da média. */
+  situacaoLaboratorio?: SituacaoLaboratorioLote;
+  /** Quem não vê relatórios: o cartão de fator de pagamento (que vem de ensaios) não é renderizado. */
+  ocultarFp?: boolean;
+  /** Quem não abre a nota fiscal (fiscal da usina): lê só o número, sem link. */
+  semAcessoNota?: boolean;
   /**
    * T-16.y — quando definido (deep-link `?action=addEnsaio&familia&etapa&tipo`
    * validado server-side), renderiza o `<InlineEnsaioForm>` entre o bloco de
@@ -83,6 +92,9 @@ export function LoteDetalhe({
   podeAbrirNc = false,
   podeCriarFicha = false,
   mediaLeituraFalhou = false,
+  situacaoLaboratorio,
+  ocultarFp = false,
+  semAcessoNota = false,
   ensaioInitialValues,
 }: LoteDetalheProps) {
   return (
@@ -101,7 +113,7 @@ export function LoteDetalhe({
         data-testid="lote-detalhe-header"
       >
         <div className="flex items-center gap-3 flex-wrap">
-          <h1 className="font-sans font-bold text-forest-ink text-2xl">
+          <h1 className="font-display text-app-h1 text-forest-ink">
             Lote {lote.codigo ?? lote.ticket}
           </h1>
           <StatusBadge status={lote.status} />
@@ -130,7 +142,7 @@ export function LoteDetalhe({
       {/* Grid principal: dados + rastreabilidade */}
       <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
         <DadosUsinagem lote={lote} />
-        <Rastreabilidade lote={lote} aplicacoes={aplicacoes} />
+        <Rastreabilidade lote={lote} aplicacoes={aplicacoes} semAcessoNota={semAcessoNota} />
       </div>
 
       {/* T-16.x — Ações de status (motor T-14 + transições permitidas) */}
@@ -145,9 +157,10 @@ export function LoteDetalhe({
 
       {/* T-227 S4 — Média do lote (teor e espessura) */}
       {mediasLote.length > 0 && <MediaLote blocos={mediasLote} loteId={lote.id} podeAbrirNc={podeAbrirNc} leituraFalhou={mediaLeituraFalhou} />}
+      {situacaoLaboratorio && <SituacaoLaboratorio situacao={situacaoLaboratorio} />}
 
       {/* T-32 — Fator de Pagamento (FP) calculado */}
-      <CardFatorPagamento lote={lote} />
+      {!ocultarFp && <CardFatorPagamento lote={lote} />}
 
       {/* T-16.y — Form inline de ensaio (deep-link addEnsaio das pendências) */}
       {ensaioInitialValues && (
@@ -297,9 +310,10 @@ function DadosUsinagem({ lote }: DadosUsinagemProps) {
 interface RastreabilidadeProps {
   lote: LoteDetalheData;
   aplicacoes: LoteAplicacaoVinculada[];
+  semAcessoNota: boolean;
 }
 
-function Rastreabilidade({ lote, aplicacoes }: RastreabilidadeProps) {
+function Rastreabilidade({ lote, aplicacoes, semAcessoNota }: RastreabilidadeProps) {
   return (
     <section
       className="bg-paper border border-subtle rounded-lg p-5"
@@ -315,10 +329,14 @@ function Rastreabilidade({ lote, aplicacoes }: RastreabilidadeProps) {
 
       {/* Upstream — NF-e de origem do ligante */}
       <div className="mb-4">
-        <h3 className="font-sans font-semibold text-forest-ink text-[11px] uppercase tracking-wide mb-2">
+        <h3 className="font-sans font-semibold text-forest-ink text-[13px] mb-2">
           Origem (NF-e)
         </h3>
-        {lote.nfe_id && lote.nfe_numero ? (
+        {lote.nfe_id && semAcessoNota ? (
+          <p className="px-3.5 py-3 border border-subtle rounded-lg font-sans font-semibold text-forest-ink text-app-body">
+            {lote.nfe_numero ? `NF-e ${lote.nfe_numero}` : "NF-e vinculada"}
+          </p>
+        ) : lote.nfe_id && lote.nfe_numero ? (
           <Link
             href={`/nfe/${lote.nfe_id}`}
             className={clsx(
@@ -333,7 +351,7 @@ function Rastreabilidade({ lote, aplicacoes }: RastreabilidadeProps) {
             <span className="font-sans font-semibold text-forest-ink text-app-body">
               NF-e {lote.nfe_numero}
             </span>
-            <span className="text-lichen font-bold">›</span>
+            <SetaIcon className="flex-none text-lichen" />
           </Link>
         ) : (
           <div
@@ -352,7 +370,7 @@ function Rastreabilidade({ lote, aplicacoes }: RastreabilidadeProps) {
 
       {/* T-21 — Reuso RAP (pilha de fresado) */}
       <div className="mb-4">
-        <h3 className="font-sans font-semibold text-forest-ink text-[11px] uppercase tracking-wide mb-2">
+        <h3 className="font-sans font-semibold text-forest-ink text-[13px] mb-2">
           Reuso RAP (pilha)
         </h3>
         {lote.pilha_id && lote.pilha_nome ? (
@@ -370,7 +388,7 @@ function Rastreabilidade({ lote, aplicacoes }: RastreabilidadeProps) {
             <span className="font-sans font-semibold text-forest-ink text-app-body">
               {lote.pilha_nome}
             </span>
-            <span className="text-lichen font-bold">›</span>
+            <SetaIcon className="flex-none text-lichen" />
           </Link>
         ) : (
           <div
@@ -389,7 +407,7 @@ function Rastreabilidade({ lote, aplicacoes }: RastreabilidadeProps) {
 
       {/* Downstream — aplicações CBUQ (placeholder T-16 → T-18) */}
       <div>
-        <h3 className="font-sans font-semibold text-forest-ink text-[11px] uppercase tracking-wide mb-2">
+        <h3 className="font-sans font-semibold text-forest-ink text-[13px] mb-2">
           Destino (aplicações)
         </h3>
         {aplicacoes.length === 0 ? (
@@ -401,8 +419,7 @@ function Rastreabilidade({ lote, aplicacoes }: RastreabilidadeProps) {
               Nenhuma aplicação registrada
             </div>
             <div className="text-app-label text-lichen">
-              Aplicações em pista serão vinculadas a este lote a partir do
-              Módulo 4 (T-18+).
+              As cargas deste lote aplicadas na pista aparecem aqui.
             </div>
           </div>
         ) : (
@@ -419,6 +436,15 @@ function Rastreabilidade({ lote, aplicacoes }: RastreabilidadeProps) {
                 >
                   <span className="font-sans font-semibold text-forest-ink text-app-body">
                     {a.ticket}
+                    <span
+                      className="block font-normal text-app-label text-lichen"
+                      data-testid="lote-detalhe-aplicacao-toneladas"
+                    >
+                      {a.quantidade_aplicada_t.toLocaleString("pt-BR", { maximumFractionDigits: 3 })} t neste lote
+                      {a.outros_lotes > 0
+                        ? ` · a aplicação tem mais ${a.outros_lotes} ${a.outros_lotes === 1 ? "lote" : "lotes"}`
+                        : ""}
+                    </span>
                   </span>
                   <StatusBadge status={a.status} />
                 </span>
@@ -503,7 +529,7 @@ function CardFatorPagamento({ lote }: { lote: LoteDetalheData }) {
           data-testid="lote-detalhe-fp-valor"
         >
           <div>
-            <p className="text-app-label text-lichen uppercase tracking-wide">
+            <p className="text-app-label text-lichen">
               FP calculado
             </p>
             <p className="font-sans font-bold text-forest-ink text-2xl font-mono">
@@ -523,7 +549,7 @@ function CardFatorPagamento({ lote }: { lote: LoteDetalheData }) {
           )}
           {limitante && (
             <div className="ml-auto text-right">
-              <p className="text-app-label text-lichen uppercase tracking-wide">
+              <p className="text-app-label text-lichen">
                 Limitante
               </p>
               <p className="font-sans font-semibold text-forest-ink text-app-body">

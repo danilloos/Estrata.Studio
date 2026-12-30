@@ -23,6 +23,7 @@ import {
   type TrechoSentido,
   type TrechoTipo,
 } from "./status";
+import { faixaNormalizada } from "./faixa_schema";
 
 /**
  * Schema Zod do Trecho — **base compartilhada** + cadastro de trecho.
@@ -110,6 +111,7 @@ export const TRECHO_BASE_FIELDS = z.object({
     .string()
     .trim()
     .min(1, "Faixa é obrigatória")
+    .transform(faixaNormalizada)
     .refine(isTrechoFaixa, "Faixa inválida"),
   latitude: z
     .number({ error: msgTipo("Latitude deve ser numérica") })
@@ -219,7 +221,7 @@ export const TRECHO_CADASTRO_SCHEMA = z
       .optional(),
     sentido: z.string().trim().optional(),
     pista: z.string().trim().optional(),
-    faixa: z.string().trim().optional(),
+    faixa: z.string().trim().transform(faixaNormalizada).optional(),
     latitude: z
       .number({ error: msgTipo("Latitude deve ser numérica") })
       .min(-90, "Latitude mínima: -90")

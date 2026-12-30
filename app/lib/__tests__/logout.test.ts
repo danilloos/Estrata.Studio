@@ -47,6 +47,18 @@ describe("logoutAction (T-209b)", () => {
     expect(ordem).toEqual(["obra", "cliente", "signOut", "redirect:/login"]);
   });
 
+  it("por inatividade, com a tela de origem: vai ao login com o motivo e o next saneado (volta à mesma tela)", async () => {
+    await expect(logoutAction("/lotes/abc?aba=2")).rejects.toThrow(
+      "REDIRECT:/login?motivo=inatividade&next=%2Flotes%2Fabc%3Faba%3D2"
+    );
+    expect(ordem).toContain("signOut");
+  });
+
+  it("next externo ou malformado vira /home, nunca sai do app", async () => {
+    await expect(logoutAction("//evil.example")).rejects.toThrow("next=%2Fhome");
+    await expect(logoutAction("https://evil.example")).rejects.toThrow("next=%2Fhome");
+  });
+
   it("T-262: com assunção aberta grava o fim 'logout' ANTES de apagar o cookie e a sessão", async () => {
     assuncaoIdMock.mockResolvedValue("a1");
     await expect(logoutAction()).rejects.toThrow("REDIRECT:/login");

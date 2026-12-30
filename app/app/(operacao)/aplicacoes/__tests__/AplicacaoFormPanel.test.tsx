@@ -144,11 +144,11 @@ describe("AplicacaoFormPanel", () => {
       expect(rg.getAttribute("data-value")).toBe("principal");
     });
 
-    it("renderiza SegmentedControl de faixa (default faixa_a)", () => {
+    it("renderiza SegmentedControl de faixa (default faixa_1)", () => {
       render(<AplicacaoFormPanel {...DEFAULT_PROPS} />);
       const rg = screen.getByRole("radiogroup", { name: "Faixa de rolamento" });
       expect(rg).toBeInTheDocument();
-      expect(rg.getAttribute("data-value")).toBe("faixa_a");
+      expect(rg.getAttribute("data-value")).toBe("faixa_1");
     });
 
     it("renderiza SegmentedControl de motivo (default manutencao_corretiva)", () => {

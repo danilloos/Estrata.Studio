@@ -1,0 +1,60 @@
+/* Movimento da cena do testemunho. Começa 0,7 s depois de entrar na tela: a logomarca já terminou. */
+.tt {
+  --at: 0.7s;
+}
+@keyframes tt-coroa{0%{transform:translate(350px,-120px)}4%{transform:translate(350px,-120px);animation-timing-function:cubic-bezier(.65,0,.35,1)}13%{transform:translate(350px,330px);animation-timing-function:linear}38%{transform:translate(350px,521.88px);animation-timing-function:cubic-bezier(.65,0,.35,1)}50%{transform:translate(350px,-120px)}100%{transform:translate(350px,-120px)}}
+@keyframes tt-gira{0%{transform:none}100%{transform:translateX(46.4px)}}
+@keyframes tt-furo{0%{opacity:0}12.9%{opacity:0}13%{opacity:1}100%{opacity:1}}
+@keyframes tt-sai{0%{transform:translate(350px,521.88px)}44%{transform:translate(350px,521.88px);animation-timing-function:cubic-bezier(.65,0,.35,1)}57%{transform:translate(350px,296px)}100%{transform:translate(350px,296px)}}
+@keyframes tt-some{0%{opacity:1}57.9%{opacity:1}58%{opacity:0}100%{opacity:0}}
+@keyframes tt-surge{0%{opacity:0}57.9%{opacity:0}58%{opacity:1}100%{opacity:1}}
+@keyframes tt-anda{0%{transform:translate(350px,296px) scale(1)}60%{transform:translate(350px,296px) scale(1);animation-timing-function:cubic-bezier(.65,0,.35,1)}68%{transform:translate(547.28px,414.51px) scale(0.5)}69%{transform:translate(547.28px,414.51px) scale(0.5);animation-timing-function:cubic-bezier(.65,0,.35,1)}81%{transform:translate(823.05px,573.72px) scale(0.5)}82%{transform:translate(823.05px,573.72px) scale(0.5);animation-timing-function:cubic-bezier(.65,0,.35,1)}90%{transform:translate(1086.81px,646.8px) scale(0.84)}100%{transform:translate(1086.81px,646.8px) scale(0.84)}}
+@keyframes tt-salta{0%{transform:none}60%{transform:none;animation-timing-function:ease-out}64%{transform:translateY(-60px);animation-timing-function:ease-in}68%{transform:none}82%{transform:none;animation-timing-function:ease-out}86%{transform:translateY(-70px);animation-timing-function:ease-in}90%{transform:none}100%{transform:none}}
+@keyframes tt-van{0%{transform:translate(212.13px,122.47px)}69%{transform:translate(212.13px,122.47px);animation-timing-function:cubic-bezier(.65,0,.35,1)}81%{transform:translate(487.9px,281.69px)}100%{transform:translate(487.9px,281.69px)}}
+@keyframes tt-camera{0%{transform:none}59%{transform:none;animation-timing-function:cubic-bezier(.65,0,.35,1)}68%{transform:translate(-130px,-75px);animation-timing-function:cubic-bezier(.65,0,.35,1)}83%{transform:translate(-692.96px,-305.08px)}100%{transform:translate(-692.96px,-305.08px)}}
+@keyframes tt-mundo{0%{opacity:0}57%{opacity:0;animation-timing-function:cubic-bezier(.2,.8,.2,1)}62%{opacity:1}100%{opacity:1}}
+@keyframes tt-nomes{0%{opacity:1}56%{opacity:1;animation-timing-function:cubic-bezier(.2,.8,.2,1)}59%{opacity:0}100%{opacity:0}}
+@keyframes tt-n0{0%{fill:#5f686e}13%{fill:#5f686e}14%{fill:#262b2f}100%{fill:#262b2f}}
+@keyframes tt-n1{0%{fill:#5f686e}16.3%{fill:#5f686e}17.3%{fill:#262b2f}100%{fill:#262b2f}}
+@keyframes tt-n2{0%{fill:#5f686e}22.57%{fill:#5f686e}23.57%{fill:#262b2f}100%{fill:#262b2f}}
+@keyframes tt-n3{0%{fill:#5f686e}29.17%{fill:#5f686e}30.17%{fill:#262b2f}100%{fill:#262b2f}}
+@keyframes tt-s0{0%{transform:none}91%{transform:none;animation-timing-function:cubic-bezier(.2,.8,.2,1)}95%{transform:translateY(-78px)}100%{transform:translateY(-78px)}}
+@keyframes tt-s1{0%{transform:none}91%{transform:none;animation-timing-function:cubic-bezier(.2,.8,.2,1)}95%{transform:translateY(-52px)}100%{transform:translateY(-52px)}}
+@keyframes tt-s2{0%{transform:none}91%{transform:none;animation-timing-function:cubic-bezier(.2,.8,.2,1)}95%{transform:translateY(-26px)}100%{transform:translateY(-26px)}}
+@keyframes tt-s3{0%{transform:none}91%{transform:none;animation-timing-function:cubic-bezier(.2,.8,.2,1)}95%{transform:translateY(0px)}100%{transform:translateY(0px)}}
+@keyframes tt-r0{0%{opacity:0}93%{opacity:0;animation-timing-function:cubic-bezier(.2,.8,.2,1)}95%{opacity:1}100%{opacity:1}}
+@keyframes tt-r1{0%{opacity:0}94.2%{opacity:0;animation-timing-function:cubic-bezier(.2,.8,.2,1)}96.2%{opacity:1}100%{opacity:1}}
+@keyframes tt-r2{0%{opacity:0}95.4%{opacity:0;animation-timing-function:cubic-bezier(.2,.8,.2,1)}97.4%{opacity:1}100%{opacity:1}}
+@keyframes tt-r3{0%{opacity:0}96.6%{opacity:0;animation-timing-function:cubic-bezier(.2,.8,.2,1)}98.6%{opacity:1}100%{opacity:1}}
+@keyframes tt-agua{0%{opacity:0;transform:scale(1)}12.9%{opacity:0;transform:scale(1)}13%{opacity:.7;transform:scale(1);animation-timing-function:ease-out}21%{opacity:0;transform:scale(1.5)}21.1%{opacity:.7;transform:scale(1);animation-timing-function:ease-out}29%{opacity:0;transform:scale(1.5)}29.1%{opacity:.7;transform:scale(1);animation-timing-function:ease-out}37%{opacity:0;transform:scale(1.5)}100%{opacity:0;transform:scale(1.5)}}
+.tt-coroa{animation:tt-coroa var(--d,9s) linear var(--at,0s) both}
+.tt-furo{animation:tt-furo var(--d,9s) linear var(--at,0s) both}
+.tt-sai{animation:tt-sai var(--d,9s) linear var(--at,0s) both}
+.tt-some{animation:tt-some var(--d,9s) linear var(--at,0s) both}
+.tt-surge{animation:tt-surge var(--d,9s) linear var(--at,0s) both}
+.tt-anda{animation:tt-anda var(--d,9s) linear var(--at,0s) both}
+.tt-salta{animation:tt-salta var(--d,9s) linear var(--at,0s) both}
+.tt-van{animation:tt-van var(--d,9s) linear var(--at,0s) both}
+.tt-camera{animation:tt-camera var(--d,9s) linear var(--at,0s) both}
+.tt-mundo{animation:tt-mundo var(--d,9s) linear var(--at,0s) both}
+.tt-nomes{animation:tt-nomes var(--d,9s) linear var(--at,0s) both}
+.tt-agua{animation:tt-agua var(--d,9s) linear var(--at,0s) both}
+.tt-n0{animation:tt-n0 var(--d,9s) linear var(--at,0s) both}
+.tt-s0{animation:tt-s0 var(--d,9s) linear var(--at,0s) both}
+.tt-r0{animation:tt-r0 var(--d,9s) linear var(--at,0s) both}
+.tt-n1{animation:tt-n1 var(--d,9s) linear var(--at,0s) both}
+.tt-s1{animation:tt-s1 var(--d,9s) linear var(--at,0s) both}
+.tt-r1{animation:tt-r1 var(--d,9s) linear var(--at,0s) both}
+.tt-n2{animation:tt-n2 var(--d,9s) linear var(--at,0s) both}
+.tt-s2{animation:tt-s2 var(--d,9s) linear var(--at,0s) both}
+.tt-r2{animation:tt-r2 var(--d,9s) linear var(--at,0s) both}
+.tt-n3{animation:tt-n3 var(--d,9s) linear var(--at,0s) both}
+.tt-s3{animation:tt-s3 var(--d,9s) linear var(--at,0s) both}
+.tt-r3{animation:tt-r3 var(--d,9s) linear var(--at,0s) both}
+.tt-gira{animation:tt-gira .5s linear infinite}
+.tt-agua{transform-box:fill-box;transform-origin:center}
+@media (prefers-reduced-motion: reduce) {
+[class^="tt-"]{animation:none}
+.tt-coroa,.tt-surge,.tt-mundo,.tt-agua{opacity:0}
+.tt-sai{transform:translate(350px,296px)}
+}

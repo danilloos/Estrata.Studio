@@ -7,6 +7,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { SalvarIcon } from "@/components/icons/acao";
 import { definirCodigoUsinaAction, sugerirCodigoUsinaAction } from "@/lib/usina/actions";
 import { codigoUsinaValido, normalizarCodigoUsina, sugerirCodigoUsina } from "@/lib/domain/usina/codigo";
 
@@ -64,10 +65,11 @@ export function DefinirCodigoUsina({ usinaId, nome }: { usinaId: string; nome: s
         </button>
         <button
           type="button"
-          className="btn btn-sm btn-fill disabled:opacity-60"
+          className="btn btn-sm btn-fill inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-60"
           disabled={pendente || !codigoUsinaValido(codigo)}
           onClick={() => void salvar()}
         >
+          <SalvarIcon width={20} height={20} />
           Salvar
         </button>
       </div>

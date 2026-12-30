@@ -13,6 +13,8 @@ import { limparMarcasCopia } from "./copia";
 import { limparCachesOffline, openOfflineStore, type OfflineStore } from "./db";
 import type { OfflineOp } from "./protocol";
 import { origemOffline } from "./origem";
+import { apagarRascunhosDoUsuario } from "@/lib/rascunho/armazenamento";
+import { contextoRascunho } from "@/lib/rascunho/contexto";
 
 export const PALAVRA_DESCARTE = "DESCARTAR";
 
@@ -93,8 +95,12 @@ export async function sairComFilaProtegida(ui: SaidaUi, store?: OfflineStore): P
   return true;
 }
 
-/** Logout manual do app: protege a fila, limpa o aparelho e encerra a sessão. */
-export async function sairManual(): Promise<void> {
+/**
+ * Logout manual do app: protege a fila, limpa o aparelho e encerra a sessão. `userId` é o usuário da sessão que
+ * está saindo, entregue pelo servidor à casca da tela (Topbar, cabeçalho de `/obras`); sem ele cai no contexto
+ * do rascunho/da fila. Sem nenhum dos dois, nenhum rascunho é apagado.
+ */
+export async function sairManual(userId?: string | null): Promise<void> {
   const ok = await sairComFilaProtegida({
     avisar: (m) => window.alert(m),
     pedirDescarte: (m) => window.prompt(m),
@@ -102,5 +108,7 @@ export async function sairManual(): Promise<void> {
     online: () => navigator.onLine,
   });
   if (!ok) return;
+  // Rascunhos do aparelho saem com a pessoa (só no "Sair"; a saída por inatividade os mantém).
+  apagarRascunhosDoUsuario(userId ?? contextoRascunho()?.userId ?? origemOffline()?.userId ?? null);
   await logoutAction();
 }

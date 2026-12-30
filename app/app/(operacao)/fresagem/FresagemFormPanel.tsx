@@ -16,6 +16,7 @@ import { criarFresagemAction, type FresagemActionState } from "./actions";
 
 import { inputCls } from "@/components/ui/inputCls";
 import { mensagemDeCampo } from "@/lib/form/field-errors";
+import { NovoIcon } from "@/components/icons/acao";
 /**
  * FresagemFormPanel (Fase 2) — espelha DimensionamentoFormPanel: RHF +
  * zodResolver + TrechoFields (origem km/intervalo+coordenada). Sem
@@ -40,7 +41,7 @@ function buildDefaults(): FresagemFormValues {
     km_final: 0,
     sentido: "crescente",
     pista: "principal",
-    faixa: "faixa_a",
+    faixa: "faixa_1",
     latitude: 0,
     longitude: 0,
     empreiteira_id: "",
@@ -161,7 +162,7 @@ export function FresagemFormPanel({ empreiteiras, equipamentos, patios, usinas }
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
-            <label htmlFor="fresagem-empreiteira" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+            <label htmlFor="fresagem-empreiteira" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               Empresa (empreiteira) *
             </label>
             <select
@@ -178,7 +179,7 @@ export function FresagemFormPanel({ empreiteiras, equipamentos, patios, usinas }
             {fieldError("empreiteira_id") && <p className="text-app-label text-status-block-text mt-1">{fieldError("empreiteira_id")}</p>}
           </div>
           <div>
-            <label htmlFor="fresagem-equipamento" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+            <label htmlFor="fresagem-equipamento" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               Equipamento (fresadora) *
             </label>
             <select
@@ -195,7 +196,7 @@ export function FresagemFormPanel({ empreiteiras, equipamentos, patios, usinas }
             {fieldError("equipamento_id") && <p className="text-app-label text-status-block-text mt-1">{fieldError("equipamento_id")}</p>}
           </div>
           <div>
-            <span className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+            <span className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               Destino *
             </span>
             <div className="flex gap-1 mb-1.5" role="radiogroup" aria-label="Tipo de destino">
@@ -258,7 +259,7 @@ export function FresagemFormPanel({ empreiteiras, equipamentos, patios, usinas }
 
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
           <div>
-            <label htmlFor="fresagem-data" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+            <label htmlFor="fresagem-data" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               Data *
             </label>
             <input
@@ -271,7 +272,7 @@ export function FresagemFormPanel({ empreiteiras, equipamentos, patios, usinas }
             {fieldError("data") && <p className="text-app-label text-status-block-text mt-1">{fieldError("data")}</p>}
           </div>
           <div>
-            <label htmlFor="fresagem-hora" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+            <label htmlFor="fresagem-hora" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               Hora *
             </label>
             <input
@@ -284,7 +285,7 @@ export function FresagemFormPanel({ empreiteiras, equipamentos, patios, usinas }
             {fieldError("hora") && <p className="text-app-label text-status-block-text mt-1">{fieldError("hora")}</p>}
           </div>
           <div>
-            <label htmlFor="fresagem-volume" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+            <label htmlFor="fresagem-volume" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               Volume (m³) *
             </label>
             <input
@@ -299,7 +300,7 @@ export function FresagemFormPanel({ empreiteiras, equipamentos, patios, usinas }
             {fieldError("volume_m3") && <p className="text-app-label text-status-block-text mt-1">{fieldError("volume_m3")}</p>}
           </div>
           <div>
-            <label htmlFor="fresagem-largura" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+            <label htmlFor="fresagem-largura" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               Largura da remoção (m) *
             </label>
             <input
@@ -316,7 +317,7 @@ export function FresagemFormPanel({ empreiteiras, equipamentos, patios, usinas }
         </div>
 
         <div>
-          <label htmlFor="fresagem-placa" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+          <label htmlFor="fresagem-placa" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
             Placa do caminhão de transporte *
           </label>
           <input
@@ -331,7 +332,7 @@ export function FresagemFormPanel({ empreiteiras, equipamentos, patios, usinas }
       </fieldset>
 
       <div>
-        <label htmlFor="fresagem-observacao" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+        <label htmlFor="fresagem-observacao" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
           Observação
         </label>
         <textarea
@@ -353,9 +354,10 @@ export function FresagemFormPanel({ empreiteiras, equipamentos, patios, usinas }
         <button
           type="submit"
           disabled={pending}
-          className="btn btn-fill btn-sm disabled:opacity-60 disabled:cursor-not-allowed"
+          className="btn btn-fill btn-sm disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center gap-2 whitespace-nowrap"
           data-testid="fresagem-btn-salvar"
         >
+          <NovoIcon width={20} height={20} />
           {pending ? "Salvando…" : "Registrar fresagem"}
         </button>
         <button

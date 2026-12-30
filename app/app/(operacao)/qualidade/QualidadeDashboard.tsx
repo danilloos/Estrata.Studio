@@ -65,7 +65,7 @@ export function QualidadeDashboard({ data }: QualidadeDashboardProps) {
         data-testid="qualidade-header"
       >
         <div>
-          <h1 className="font-sans font-bold text-forest-ink text-2xl">
+          <h1 className="font-display text-app-h1 text-forest-ink">
             Qualidade da obra
           </h1>
           <p className="text-app-body text-lichen mt-1">
@@ -201,7 +201,7 @@ function EmptyState() {
       </p>
       <Link
         href="/fichas"
-        className="inline-block mt-4 px-4 py-2 rounded-sm bg-forest-ink text-parchment text-app-body font-semibold"
+        className="inline-block mt-4 px-4 py-2 rounded-sm bg-accent-700 text-paper text-app-body font-semibold"
         data-testid="qualidade-empty-cta"
       >
         Cadastrar primeira ficha
@@ -224,19 +224,19 @@ function DetalhamentoPendencias({ data }: { data: KpiDashboardData }) {
       </h2>
       <dl className="grid grid-cols-3 gap-4">
         <div data-testid="qualidade-det-rascunho">
-          <dt className="text-label-xs uppercase text-lichen">Rascunho</dt>
+          <dt className="text-label-xs text-lichen">Rascunho</dt>
           <dd className="font-sans font-bold text-forest-ink text-lg">
             {pendencias.rascunho}
           </dd>
         </div>
         <div data-testid="qualidade-det-em-coleta">
-          <dt className="text-label-xs uppercase text-lichen">Em coleta</dt>
+          <dt className="text-label-xs text-lichen">Em coleta</dt>
           <dd className="font-sans font-bold text-forest-ink text-lg">
             {pendencias.emColeta}
           </dd>
         </div>
         <div data-testid="qualidade-det-em-ensaio">
-          <dt className="text-label-xs uppercase text-lichen">Em ensaio</dt>
+          <dt className="text-label-xs text-lichen">Em ensaio</dt>
           <dd className="font-sans font-bold text-forest-ink text-lg">
             {pendencias.emEnsaio}
           </dd>

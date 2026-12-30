@@ -34,6 +34,7 @@ import { clsx } from "clsx";
 import { useCallback } from "react";
 import type { Campo, TableConfig } from "@/lib/domain/ficha_catalogo/_types";
 import { NumeroInput } from "./NumeroInput";
+import { limitesDaCelula } from "@/lib/domain/ficha_catalogo/_faixas";
 import { rotuloDaLinha } from "@/lib/domain/ficha_catalogo/_rotulos";
 import { FE09_PENEIRAS } from "@/lib/domain/ficha_catalogo/FE09_granulometria_agregados";
 import {
@@ -282,9 +283,10 @@ isHighlighted && "bg-section-overview/30"
 )}
 data-fill-highlight={isHighlighted ? "true" : undefined}
 >
-<div className="flex items-center justify-end gap-0.5">
+<div className="flex flex-wrap items-center justify-end gap-0.5">
 <NumeroInput
 disabled={isReadOnly}
+limites={limitesDaCelula(campo, colCode, rowCode)}
 value={v ?? null}
 onValor={(n) => onChange(colCode, rowCode, n)}
 data-testid={`grade-table-replicates-input-${colCode}-${rowCode}`}

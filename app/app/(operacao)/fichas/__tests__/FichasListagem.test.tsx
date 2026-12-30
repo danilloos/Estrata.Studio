@@ -8,13 +8,13 @@
  * Cobre:
  *   - Estado vazio (sem rows) com mensagem apropriada.
  *   - Render de 3 rows com codigo_exibicao (T-92, texto principal), fe_code, obra, status.
- *   - Filtro familia (SegmentedControl) filtra rows.
+ *   - Filtro de categoria (vinda da URL) filtra rows; ver o bloco "categorias".
  *   - Filtro status (SegmentedControl) filtra rows.
  *   - Click na linha → router.push(`/fichas/[id]`).
  *   - Badge status é pré-computado (badge_status do servidor).
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import { FichasListagem } from "../FichasListagem";
 import { waitFor } from "@testing-library/react";
 
@@ -175,19 +175,17 @@ describe("FichasListagem", () => {
   // Filtros (SegmentedControl)
   // ------------------------------------------------------------------------
 
-  it("filtro por familia 'ligantes' mostra só 2 rows", () => {
-    const { container } = render(<FichasListagem rows={ROWS} />);
-    clickSegmented(container, "ligantes");
+  it("categoria Asfalto (vinda da URL) mostra só as 2 fichas de ligantes", () => {
+    render(<FichasListagem rows={ROWS} categoria="asfalto" />);
     expect(screen.getByText(/2 registros/)).toBeInTheDocument();
     expect(screen.getByText("PCS-000001")).toBeInTheDocument();
     expect(screen.getByText("PCS-000002")).toBeInTheDocument();
-    // FE02 some (solos_agregados)
+    // FE02 some (Solos e Agregados)
     expect(screen.queryByText("PCS-000003")).not.toBeInTheDocument();
   });
 
-  it("filtro por familia 'solos_agregados' mostra só 1 row", () => {
-    const { container } = render(<FichasListagem rows={ROWS} />);
-    clickSegmented(container, "solos_agregados");
+  it("categoria Solos e Agregados mostra só 1 row", () => {
+    render(<FichasListagem rows={ROWS} categoria="solos" />);
     expect(screen.getByText(/1 registro/)).toBeInTheDocument();
     expect(screen.getByText("PCS-000003")).toBeInTheDocument();
   });
@@ -199,17 +197,15 @@ describe("FichasListagem", () => {
     expect(screen.getByText("PCS-000002")).toBeInTheDocument();
   });
 
-  it("filtro combinado familia + status filtra corretamente", () => {
-    const { container } = render(<FichasListagem rows={ROWS} />);
-    clickSegmented(container, "ligantes");
+  it("filtro combinado categoria + status filtra corretamente", () => {
+    const { container } = render(<FichasListagem rows={ROWS} categoria="asfalto" />);
     clickSegmented(container, "rascunho");
     expect(screen.getByText(/1 registro/)).toBeInTheDocument();
     expect(screen.getByText("PCS-000001")).toBeInTheDocument();
   });
 
   it("mostra mensagem de empty state com filtros ativos", () => {
-    const { container } = render(<FichasListagem rows={ROWS} />);
-    clickSegmented(container, "solos_agregados");
+    const { container } = render(<FichasListagem rows={ROWS} categoria="solos" />);
     clickSegmented(container, "validado");
     expect(
       screen.getByText(/Nenhuma ficha com os filtros selecionados/i)
@@ -231,15 +227,103 @@ describe("FichasListagem", () => {
   // Filtros iniciais (URL searchParams)
   // ------------------------------------------------------------------------
 
-  it("initialFilters pré-seleciona familia no mount", () => {
-    render(
-      <FichasListagem
-        rows={ROWS}
-        initialFilters={{ familia: "ligantes", status: null }}
-      />
+  it("initialFilters pré-seleciona o status no mount", () => {
+    render(<FichasListagem rows={ROWS} initialFilters={{ status: "validado" }} />);
+    expect(screen.getByText(/1 registro/)).toBeInTheDocument();
+  });
+});
+
+// ----------------------------------------------------------------------------
+// Categorias (Asfalto, Concreto, Solos e Agregados) e subgrupos de asfalto
+// ----------------------------------------------------------------------------
+describe("FichasListagem — categorias", () => {
+  const mk = (id: string, fe_code: string, familia: FichaListRow["familia"]): FichaListRow =>
+    ({ ...ROWS[0], id, codigo_exibicao: `PCS-${id}`, fe_code, familia }) as FichaListRow;
+  const TODAS = [
+    mk("L1", "FE17", "ligantes"),
+    mk("M1", "FE20", "misturas_asfalticas"),
+    mk("P1", "FE21", "misturas_asfalticas"),
+    mk("C1", "FE07", "concreto_portland"),
+    mk("S1", "FE02", "solos_agregados"),
+  ];
+  const noGrupo = (container: HTMLElement, grupo: string, valor: string) =>
+    container.querySelector(`[aria-label="${grupo}"] [data-segmented-option="${valor}"]`) as HTMLElement;
+
+  beforeEach(() => pushMock.mockReset());
+
+  it("o filtro de categoria tem Todas, Asfalto, Concreto e Solos e Agregados, e Todas é o padrão", () => {
+    const { container } = render(<FichasListagem rows={TODAS} />);
+    const grupo = container.querySelector('[aria-label="Filtrar por categoria"]') as HTMLElement;
+    expect(Array.from(grupo.querySelectorAll("button")).map((b) => b.textContent)).toEqual([
+      "Todas",
+      "Asfalto",
+      "Concreto",
+      "Solos e Agregados",
+    ]);
+    expect(grupo.getAttribute("data-value")).toBe("todos");
+    expect(screen.getByText(/5 registros/)).toBeInTheDocument();
+    expect(container.querySelector('[aria-label="Filtrar por subgrupo"]')).toBeNull();
+  });
+
+  it("trocar a categoria atualiza a URL (a página do servidor traz os dados dela)", () => {
+    const { container } = render(<FichasListagem rows={TODAS} />);
+    fireEvent.click(noGrupo(container, "Filtrar por categoria", "concreto"));
+    expect(pushMock).toHaveBeenCalledWith("/fichas?categoria=concreto", { scroll: false });
+    fireEvent.click(noGrupo(container, "Filtrar por categoria", "todos"));
+    expect(pushMock).toHaveBeenLastCalledWith("/fichas", { scroll: false });
+  });
+
+  it("Concreto mostra só a ficha de concreto, sem filtro de subgrupo", () => {
+    const { container } = render(<FichasListagem rows={TODAS} categoria="concreto" />);
+    expect(screen.getByText("PCS-C1")).toBeInTheDocument();
+    expect(screen.getByText(/1 registro/)).toBeInTheDocument();
+    expect(container.querySelector('[aria-label="Filtrar por subgrupo"]')).toBeNull();
+  });
+
+  it("a escolha de categoria fica acima das moldagens, e as moldagens acima das fichas", () => {
+    const { container } = render(
+      <FichasListagem rows={TODAS} categoria="concreto">
+        <p data-testid="moldagens">Moldagens</p>
+      </FichasListagem>
     );
-    // Pré-filtrado: só 2 rows de ligantes aparecem
-    expect(screen.getByText(/2 registros/)).toBeInTheDocument();
+    const seletor = container.querySelector('[aria-label="Filtrar por categoria"]') as HTMLElement;
+    const moldagens = screen.getByTestId("moldagens");
+    const fichas = screen.getByRole("heading", { name: /Fichas registradas/ });
+    expect(seletor.compareDocumentPosition(moldagens) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(moldagens.compareDocumentPosition(fichas) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("Asfalto abre o filtro de subgrupo (Todos,Ligantes, Misturas, Pista) e filtra", () => {
+    const { container } = render(<FichasListagem rows={TODAS} categoria="asfalto" />);
+    const sub = container.querySelector('[aria-label="Filtrar por subgrupo"]') as HTMLElement;
+    expect(Array.from(sub.querySelectorAll("button")).map((b) => b.textContent)).toEqual(["Todos", "Ligantes", "Misturas", "Pista"]);
+    expect(screen.getByText(/3 registros/)).toBeInTheDocument();
+    fireEvent.click(noGrupo(container, "Filtrar por subgrupo", "pista"));
+    expect(screen.getByText("PCS-P1")).toBeInTheDocument();
+    expect(screen.queryByText("PCS-M1")).toBeNull();
+    fireEvent.click(noGrupo(container, "Filtrar por subgrupo", "misturas"));
+    expect(screen.getByText("PCS-M1")).toBeInTheDocument();
+    expect(screen.queryByText("PCS-P1")).toBeNull();
+    fireEvent.click(noGrupo(container, "Filtrar por subgrupo", "ligantes"));
+    expect(screen.getByText("PCS-L1")).toBeInTheDocument();
+    expect(screen.getByText(/1 registro/)).toBeInTheDocument();
+  });
+
+  it("subgrupoInicial (de ?familia=ligantes) abre já em Ligantes", () => {
+    render(<FichasListagem rows={TODAS} categoria="asfalto" subgrupoInicial="ligantes" />);
+    expect(screen.getByText("PCS-L1")).toBeInTheDocument();
+    expect(screen.getByText(/1 registro/)).toBeInTheDocument();
+  });
+
+  it("a coluna Categoria mostra a categoria e, em asfalto, o subgrupo", () => {
+    render(<FichasListagem rows={TODAS} />);
+    expect(screen.getByRole("columnheader", { name: /Categoria/ })).toBeInTheDocument();
+    const tabela = within(screen.getByTestId("ficha-data-table"));
+    expect(tabela.getByText("Asfalto · Ligantes")).toBeInTheDocument();
+    expect(tabela.getByText("Asfalto · Misturas")).toBeInTheDocument();
+    expect(tabela.getByText("Asfalto · Pista")).toBeInTheDocument();
+    expect(tabela.getByText("Concreto")).toBeInTheDocument();
+    expect(tabela.getByText("Solos e Agregados")).toBeInTheDocument();
   });
 });
 
@@ -277,6 +361,7 @@ describe("FichasListagem — devolver em lote (T-234)", () => {
   it("confirmar fica bloqueado até o motivo ter 20 caracteres", () => {
     render(<FichasListagem rows={EM_ENSAIO} podeDevolver />);
     fireEvent.click(screen.getByTestId("ficha-sel-a"));
+    expect(screen.getByTestId("ficha-devolver-abrir")).toHaveTextContent(/^Devolver para correção$/);
     fireEvent.click(screen.getByTestId("ficha-devolver-abrir"));
     const confirmar = screen.getByTestId("ficha-devolver-confirmar");
     expect(confirmar).toBeDisabled();
@@ -295,10 +380,10 @@ describe("FichasListagem — devolver em lote (T-234)", () => {
     const fd = devolverMock.mock.calls[0][1] as FormData;
     expect(fd.getAll("fichaIds")).toEqual(["a", "b"]);
     expect(fd.get("justificativa")).toBe(MOTIVO);
-    await waitFor(() => expect(screen.getByTestId("ficha-devolver-resultado")).toHaveTextContent("2 fichas reprovadas"));
+    await waitFor(() => expect(screen.getByTestId("ficha-devolver-resultado")).toHaveTextContent("2 fichas devolvidas para correção"));
   });
 
-  it("mostra as falhas quando alguma ficha não foi reprovada", async () => {
+  it("mostra as falhas quando alguma ficha não foi devolvida", async () => {
     devolverMock.mockResolvedValue({ ok: true, devolvidas: 1, falhas: [{ fichaId: "b", error: "A ficha mudou de status." }] });
     render(<FichasListagem rows={EM_ENSAIO} podeDevolver />);
     fireEvent.click(screen.getByTestId("ficha-sel-a"));
@@ -306,7 +391,7 @@ describe("FichasListagem — devolver em lote (T-234)", () => {
     fireEvent.click(screen.getByTestId("ficha-devolver-abrir"));
     fireEvent.change(screen.getByTestId("ficha-devolver-motivo"), { target: { value: MOTIVO } });
     fireEvent.click(screen.getByTestId("ficha-devolver-confirmar"));
-    await waitFor(() => expect(screen.getByTestId("ficha-devolver-resultado")).toHaveTextContent("1 não reprovada"));
+    await waitFor(() => expect(screen.getByTestId("ficha-devolver-resultado")).toHaveTextContent("1 não devolvida"));
   });
 });
 

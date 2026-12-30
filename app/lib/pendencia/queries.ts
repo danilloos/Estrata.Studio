@@ -22,6 +22,8 @@ import {
   inferFamiliaFromTipoLigante,
 } from "./catalogo_ensaio_obrigatorio";
 import { computeAmostragemPendente } from "./amostragem_pct";
+import { computeAplicacoesEsquecidas } from "./aplicacao_esquecida";
+import { listAplicacoesAbertasDaObra } from "@/lib/descarga/queries";
 import { listPlanoControleEfetivo } from "@/lib/plano_controle/queries";
 import type { PendenciaCounts, PendenciaOrigemTipo, PendenciaRow } from "./schema";
 
@@ -82,15 +84,16 @@ import type { PendenciaCounts, PendenciaOrigemTipo, PendenciaRow } from "./schem
  */
 export async function listPendencias(
   obraId: string,
-  opts?: { page?: number }
+  opts?: { page?: number; agora?: Date }
 ): Promise<{ rows: PendenciaRow[]; counts: PendenciaCounts }> {
   const page = opts?.page;
-  const [{ rows: nfes }, { rows: lotes }, pilhas, { rows: ensaios }, planos] = await Promise.all([
+  const [{ rows: nfes }, { rows: lotes }, pilhas, { rows: ensaios }, planos, abertas] = await Promise.all([
     page === undefined ? listNfes(obraId) : listNfes(obraId, { page }),
     page === undefined ? listLotes(obraId) : listLotes(obraId, { page }),
     listPilhas(obraId),
     page === undefined ? listEnsaios(obraId) : listEnsaios(obraId, { page }),
     listPlanoControleEfetivo(obraId),
+    listAplicacoesAbertasDaObra(obraId),
   ]);
 
   const rows: PendenciaRow[] = [
@@ -108,6 +111,8 @@ export async function listPendencias(
     ...computeAmarracoes(lotes, ensaios),
     // Fase 3 — 6ª fonte: amostragem devida por PCT (gatilho de frequência/quantidade fixa).
     ...computeAmostragemPendente(planos, nfes, lotes, ensaios),
+    // Fatia 4 (DECISÃO-223) — 7ª fonte: aplicação por descarga esquecida aberta (só aviso; o gestor vê no dia seguinte).
+    ...computeAplicacoesEsquecidas(abertas, opts?.agora ?? new Date()),
   ];
 
   // Mais recente primeiro. `localeCompare` é estável para ISO timestamps.
@@ -134,6 +139,7 @@ function computeCounts(rows: PendenciaRow[]): PendenciaCounts {
     ensaio: 0,
     amarracao: 0,
     amostragem: 0,
+    aplicacao: 0,
     total: rows.length,
   };
   for (const r of rows) {

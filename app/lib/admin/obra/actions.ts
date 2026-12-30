@@ -5,6 +5,7 @@ import { createServerClient } from "@/lib/supabase-server";
 import { createAdminClient } from "@/lib/supabase-admin";
 import { geometriaParam } from "@/lib/db/sql-builder";
 import { logger } from "@/lib/logger";
+import { classificarErroBanco } from "@/lib/db/erro";
 import {
   buildTrechoCadastroInsert,
   TRECHO_CADASTRO_SCHEMA,
@@ -110,6 +111,7 @@ export async function criarObraAction(input: unknown): Promise<AdminActionState>
     codigo: parsed.data.codigo,
     status: parsed.data.status,
     lote_concessao_id: parsed.data.lote_concessao_id,
+    ...(parsed.data.contrato ? { contrato: parsed.data.contrato } : {}),
   });
 
   if (error) {
@@ -202,6 +204,7 @@ export async function criarObraComFaixaAction(input: unknown): Promise<AdminActi
       codigo: dados.codigo,
       status: dados.status,
       lote_concessao_id: dados.lote_concessao_id,
+      ...(dados.contrato ? { contrato: dados.contrato } : {}),
       ...(dados.tipo_catalogo !== null ? { tipo_catalogo: dados.tipo_catalogo } : {}),
       ...(dados.tipo_cliente_id !== null ? { tipo_cliente_id: dados.tipo_cliente_id } : {}),
       ano_concessao: dados.ano_concessao,
@@ -278,6 +281,10 @@ export async function salvarObraAction(obraId: string, input: unknown): Promise<
       latitude: parsed.data.latitude,
       longitude: parsed.data.longitude,
       lote_concessao_id: parsed.data.lote_concessao_id,
+      // 0198: ausente = não toca; "" = limpa (nulo).
+      ...(parsed.data.contrato !== undefined ? { contrato: parsed.data.contrato } : {}),
+      // 0239: mesma regra; o banco refaz o nome automático.
+      ...(parsed.data.tipo_detalhe !== undefined ? { tipo_detalhe: parsed.data.tipo_detalhe } : {}),
       // T-281: só toca no lado da pista nova quando o formulário o envia (duplicação).
       ...(parsed.data.lado_pista_nova !== undefined ? { lado_pista_nova: parsed.data.lado_pista_nova } : {}),
       atualizado_em: new Date().toISOString(),
@@ -517,6 +524,51 @@ export async function criarSegmentoAction(
 // Projeto
 // ---------------------------------------------------------------------------
 
+const MSG_NOME_PROJETO_REPETIDO = "Já existe um projeto com este nome neste cliente. Escolha outro nome.";
+
+/**
+ * Corrige o nome de um projeto (concessão) do cliente do autor. A troca fica na auditoria pelo gatilho
+ * `trg_audit_projeto` (antes/depois). Mesmo schema de nome da criação; nome igual ao atual não grava.
+ */
+export async function renomearProjetoAction(projetoId: string, input: unknown): Promise<AdminActionState> {
+  const ctx = await autorizar();
+  if (!podeAdministrar(ctx)) return NEGADO;
+  if (!ctx!.tenantId) return NEGADO;
+
+  const parsed = projetoFormSchema.pick({ nome: true }).safeParse(input);
+  if (!parsed.success) return erroDeCampo<AdminActionState>(parsed.error);
+
+  // O projeto alvo tem que ser do cliente efetivo (RLS esconde o de outro cliente e o excluído).
+  const supabase = await createServerClient();
+  const { data: atual } = await supabase.from("projeto").select("id, nome").eq("id", projetoId).maybeSingle();
+  if (!atual) return NEGADO;
+  if ((atual as { nome: string }).nome === parsed.data.nome) return { ok: true };
+
+  // Grava pelo client do USUÁRIO (não pelo dono): a política `projeto_update` admite o administrador do cliente
+  // e o da plataforma no cliente assumido, e o gatilho de auditoria grava o autor (`auth.uid()`).
+  const { data: mudadas, error } = await supabase
+    .from("projeto")
+    .update({ nome: parsed.data.nome })
+    .eq("id", projetoId)
+    .eq("tenant_id", ctx!.tenantId)
+    .select("id");
+
+  if (error) {
+    logger.error({ err: error }, "[admin.renomearProjetoAction]");
+    // Só o nome muda: a única unicidade que pode estourar é a do nome (migration 0177).
+    if (classificarErroBanco(error) === "duplicado") {
+      return { ok: false, error: MSG_NOME_PROJETO_REPETIDO, fieldErrors: { nome: MSG_NOME_PROJETO_REPETIDO } };
+    }
+    return { ok: false, error: "Falha ao renomear o projeto. Tente novamente; se persistir, contate o suporte." };
+  }
+  // Zero linhas sem erro: a RLS não deixou gravar (e não houve autor para auditar).
+  if (!mudadas || mudadas.length === 0) return NEGADO;
+
+  revalidatePath("/admin/projetos");
+  revalidatePath("/obras");
+  return { ok: true };
+}
+
 /** Cria um projeto (concessão) no tenant efetivo do autor. */
 export async function criarProjetoAction(
   input: unknown
@@ -533,7 +585,21 @@ export async function criarProjetoAction(
 
   if (error) {
     logger.error({ err: error }, "[admin.criarProjetoAction]");
-    if ((error as { code?: string }).code === "23505") {
+    if (classificarErroBanco(error) === "duplicado") {
+      // Duas unicidades: (cliente, código) e (cliente, nome normalizado). O SQLSTATE é o mesmo;
+      // quem repetiu o nome se descobre comparando com os projetos ativos do cliente.
+      const { data: ativos } = await admin
+        .from("projeto")
+        .select("nome")
+        .eq("tenant_id", ctx!.tenantId)
+        .is("excluido_em", null);
+      const normalizar = (s: string) => s.trim().toLowerCase();
+      const nomeRepetido = ((ativos ?? []) as { nome: string }[]).some(
+        (p) => normalizar(p.nome) === normalizar(parsed.data.nome)
+      );
+      if (nomeRepetido) {
+        return { ok: false, error: MSG_NOME_PROJETO_REPETIDO, fieldErrors: { nome: MSG_NOME_PROJETO_REPETIDO } };
+      }
       return {
         ok: false,
         error: "Já existe um projeto com este código no tenant.",

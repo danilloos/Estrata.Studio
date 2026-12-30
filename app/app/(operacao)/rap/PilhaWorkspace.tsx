@@ -57,7 +57,7 @@ export function PilhaWorkspace({
           </p>
         </div>
         <Link href="/rap/transferencias" className="text-app-body text-forest-ink hover:underline" data-testid="pilha-link-transferencias">
-          Transferências de RAP →
+          Transferências de RAP
         </Link>
         {/* T-165 f2: gatilho do cadastro no canto superior direito. */}
         <PilhaFormPanel defaultOpen={false} onCreated={handleCreated} usinas={usinas} />

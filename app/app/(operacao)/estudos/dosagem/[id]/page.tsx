@@ -34,7 +34,7 @@ export default async function DosagemDetalhePage({
       data-testid="dosagem-detalhe-page"
     >
       <BackLink href="/estudos" label="Estudos" />
-      <h1 className="font-sans font-bold text-forest-ink text-2xl">
+      <h1 className="font-display text-app-h1 text-forest-ink">
         {dosagem.numero} {dosagem.tipo_ligante ? `· ${dosagem.tipo_ligante}` : ""}
       </h1>
 
@@ -66,7 +66,6 @@ export default async function DosagemDetalhePage({
             materiaisPetreos={materiaisPetreos}
             origens={origens}
             dosagem={dosagem}
-            defaultOpen
           />
         </div>
       )}

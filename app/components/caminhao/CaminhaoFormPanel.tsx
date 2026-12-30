@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { avisarSeSessaoExpirada } from "@/lib/session-timeout";
 import { criarCaminhaoAction, enviarFotoCaminhaoAction } from "@/lib/caminhao/actions";
 import { ANGULOS_FOTO, ANGULO_LABEL, FOTO_MAX_BYTES, type AnguloFoto } from "@/lib/caminhao/status";
 import { reduzirFoto } from "@/lib/caminhao/reduzirFoto";
 import { inputCls } from "@/components/ui/inputCls";
 import { FotoCaminhaoInput } from "./FotoCaminhaoInput";
+import { EnviarArquivoIcon, SalvarIcon } from "@/components/icons/acao";
 
 /**
  * Cadastro de caminhão do cliente (T-250 fatia 2, DECISÃO-68): placa,
@@ -32,7 +34,7 @@ export interface CaminhaoFormPanelProps {
   placaInicial?: string;
 }
 
-const ROTULO = "block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5";
+const ROTULO = "block font-sans font-semibold text-lichen text-[13px] mb-1.5";
 const CAMPO = "min-h-[56px]";
 
 export function CaminhaoFormPanel({ empreiteiras, caminhao, onSaved, placaInicial }: CaminhaoFormPanelProps) {
@@ -54,9 +56,24 @@ export function CaminhaoFormPanel({ empreiteiras, caminhao, onSaved, placaInicia
   const semEmpreiteira = !modoFotos && empreiteiras.length === 0;
 
   async function salvar(form: HTMLFormElement) {
+    // Campo obrigatório vazio mostra a mensagem junto do campo, ao lado do aviso das fotos.
+    const vazios: Record<string, string> = {};
+    if (!modoFotos && !caminhaoId) {
+      const dados = new FormData(form);
+      for (const nome of ["placa", "empreiteira_id", "motorista_nome", "motorista_whatsapp", "capacidade_t", "capacidade_m3"]) {
+        if (!String(dados.get(nome) ?? "").trim()) {
+          vazios[nome] = nome === "empreiteira_id" ? "Escolha uma das opções." : "Preencha este campo.";
+        }
+      }
+    }
+    setErros(vazios);
     const faltam = angulos.filter((a) => !fotos[a] && !enviadas.includes(a));
     if (faltam.length > 0) {
       setErro(`Faltam as fotos: ${faltam.map((a) => ANGULO_LABEL[a].toLowerCase()).join(", ")}.`);
+      return;
+    }
+    if (Object.keys(vazios).length > 0) {
+      setErro("Preencha os campos marcados.");
       return;
     }
     setPending(true);
@@ -113,8 +130,8 @@ export function CaminhaoFormPanel({ empreiteiras, caminhao, onSaved, placaInicia
       if (onSaved) onSaved(id);
       else router.push("/caminhoes");
       router.refresh();
-    } catch {
-      setErro("Falha de rede. Confira a conexão e tente de novo.");
+    } catch (err) {
+      if (!avisarSeSessaoExpirada(err)) setErro("Falha de rede. Confira a conexão e tente de novo.");
     } finally {
       setPending(false);
     }
@@ -250,8 +267,9 @@ export function CaminhaoFormPanel({ empreiteiras, caminhao, onSaved, placaInicia
         <button
           type="submit"
           disabled={pending || semEmpreiteira}
-          className="w-full min-h-[56px] bg-forest-ink text-paper rounded-md font-semibold text-app-body disabled:opacity-50"
+          className="w-full min-h-[56px] bg-accent-700 text-paper rounded-md font-semibold text-app-body disabled:opacity-50 inline-flex items-center justify-center gap-2"
         >
+          {modoFotos || caminhaoId ? <EnviarArquivoIcon width={20} height={20} /> : <SalvarIcon width={20} height={20} />}
           {pending ? "Enviando…" : rotuloBotao}
         </button>
       </form>

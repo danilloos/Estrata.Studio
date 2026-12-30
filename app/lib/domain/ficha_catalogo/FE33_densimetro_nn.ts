@@ -38,12 +38,14 @@
  */
 
 import type { FichaSpec } from "./_types";
+import { comFaixas } from "./_faixas_campos";
+import { ATRIBUTOS_GMM } from "./_gmm";
 
 // ----------------------------------------------------------------------------
 // Catálogo FE33 — const única exportada
 // ----------------------------------------------------------------------------
 
-export const FE33_DENSIMETRO_NN: FichaSpec = {
+export const FE33_DENSIMETRO_NN: FichaSpec = comFaixas({
   fe_code: "FE33",
   familia: "misturas_asfalticas",
   titulo: "Compactação por Densímetro Não-Nuclear",
@@ -143,6 +145,7 @@ export const FE33_DENSIMETRO_NN: FichaSpec = {
         "Define o conjunto de fórmulas de densidade. Fichas legadas " +
         "permanecem no método densímetro (default).",
     },
+    ...ATRIBUTOS_GMM,
   ],
   resultado_bruto: [
     {
@@ -537,4 +540,4 @@ export const FE33_DENSIMETRO_NN: FichaSpec = {
         "(calibracao_status).",
     },
   ],
-};
+});

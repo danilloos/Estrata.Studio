@@ -1,9 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import {
-  anexarArquivoTarefaAction,
-  carregarDetalheTarefaAction,
-  excluirAnexoTarefaAction,
-} from "../actions";
+import { anexarArquivoTarefaAction, excluirAnexoTarefaAction } from "@/lib/tarefa/actions";
+import { carregarDetalheTarefaAction } from "../actions";
 
 const requireUser = vi.fn();
 const getTarefaById = vi.fn();

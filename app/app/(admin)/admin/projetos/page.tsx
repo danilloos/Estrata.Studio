@@ -1,6 +1,8 @@
 import { listProjetos } from "@/lib/admin/queries";
+import { autorizar, podeAdministrar } from "@/lib/auth";
 import { formatDate } from "@/lib/domain/format";
 import { NovoProjetoPanel } from "./NovoProjetoPanel";
+import { RenomearProjetoPanel } from "./RenomearProjetoPanel";
 import { LogoUploadPanel } from "../clientes/[id]/LogoUploadPanel";
 
 const STATUS_LABEL: Record<string, string> = { ativo: "Ativo", encerrado: "Encerrado" };
@@ -10,7 +12,8 @@ const STATUS_LABEL: Record<string, string> = { ativo: "Ativo", encerrado: "Encer
  * escopa; sem seletor de tenant aqui (isso é `/admin/clientes`).
  */
 export default async function AdminProjetosPage() {
-  const projetos = await listProjetos();
+  const [projetos, ctx] = await Promise.all([listProjetos(), autorizar()]);
+  const pode = podeAdministrar(ctx);
 
   return (
     <div>
@@ -18,8 +21,7 @@ export default async function AdminProjetosPage() {
           padrão das demais telas; o painel abre flutuante. */}
       <header className="flex items-start justify-between gap-4">
         <div>
-        <div className="pill-category inline-block">Cadastros</div>
-        <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">Projetos</h1>
+        <h1 className="font-display text-app-h1 text-forest-ink">Projetos</h1>
         <p className="mt-1 text-app-body text-lichen max-w-2xl">
           Cada projeto é uma concessão rodoviária dentro do cliente — obras e
           membros ficam abaixo dele na hierarquia.
@@ -31,34 +33,37 @@ export default async function AdminProjetosPage() {
       <div className="mt-6 rounded-card bg-paper elev-lattice overflow-hidden">
         <table className="w-full border-collapse">
           <thead>
-            <tr className="bg-forest-ink text-parchment">
-              <th className="text-left px-4 py-2.5 text-app-eyebrow font-mono uppercase tracking-[0.06em]">
+            <tr className="bg-cabecalho text-forest-ink">
+              <th className="text-left px-4 py-2.5 text-app-eyebrow font-mono">
                 Nome
               </th>
-              <th className="text-left px-4 py-2.5 text-app-eyebrow font-mono uppercase tracking-[0.06em]">
+              <th className="text-left px-4 py-2.5 text-app-eyebrow font-mono">
                 Código
               </th>
-              <th className="text-left px-4 py-2.5 text-app-eyebrow font-mono uppercase tracking-[0.06em]">
+              <th className="text-left px-4 py-2.5 text-app-eyebrow font-mono">
                 Rodovias
               </th>
-              <th className="text-right px-4 py-2.5 text-app-eyebrow font-mono uppercase tracking-[0.06em]">
+              <th className="text-right px-4 py-2.5 text-app-eyebrow font-mono">
                 Membros
               </th>
-              <th className="text-right px-4 py-2.5 text-app-eyebrow font-mono uppercase tracking-[0.06em]">
+              <th className="text-right px-4 py-2.5 text-app-eyebrow font-mono">
                 Obras
               </th>
-              <th className="text-left px-4 py-2.5 text-app-eyebrow font-mono uppercase tracking-[0.06em]">
+              <th className="text-left px-4 py-2.5 text-app-eyebrow font-mono">
                 Status
               </th>
-              <th className="text-left px-4 py-2.5 text-app-eyebrow font-mono uppercase tracking-[0.06em]">
+              <th className="text-left px-4 py-2.5 text-app-eyebrow font-mono">
                 Criado
+              </th>
+              <th className="px-4 py-2.5 w-px">
+                <span className="sr-only">Ações</span>
               </th>
             </tr>
           </thead>
           <tbody>
             {projetos.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-app-body text-lichen">
+                <td colSpan={8}className="px-4 py-8 text-center text-app-body text-lichen">
                   Nenhum projeto cadastrado.
                 </td>
               </tr>
@@ -66,9 +71,7 @@ export default async function AdminProjetosPage() {
               projetos.map((p, i) => (
                 <tr
                   key={p.id}
-                  className={`data-border border-t-0 ${
-                    i % 2 === 1 ? "bg-[rgba(0,31,31,0.02)]" : ""
-                  }`}
+                  className={`data-border border-t-0`}
                 >
                   <td className="px-4 py-2.5 text-app-cell text-forest-ink">{p.nome}</td>
                   <td className="px-4 py-2.5 text-app-cell font-mono text-lichen">
@@ -92,6 +95,9 @@ export default async function AdminProjetosPage() {
                   </td>
                   <td className="px-4 py-2.5 text-app-cell font-mono text-mist">
                     {formatDate(p.criado_em)}
+                  </td>
+                  <td className="px-4 py-2.5 text-right">
+                    <RenomearProjetoPanel projetoId={p.id} nomeAtual={p.nome} pode={pode} />
                   </td>
                 </tr>
               ))

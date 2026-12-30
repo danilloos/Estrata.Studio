@@ -48,6 +48,17 @@ describe("AcoesSondagem", () => {
     expect(screen.queryByRole("button", { name: "Excluir" })).toBeNull();
   });
 
+  it("com falta conhecida, o botão fica bloqueado e a lista aparece sem clicar", () => {
+    const { rerender } = render(<AcoesSondagem id="s1" codigo="PP-01" status="rascunho" podeExcluir={false} faltas={["Anexe uma foto da janela.", "Informe a faixa."]} />);
+    const botao = screen.getByRole("button", { name: "Marcar como conferida" });
+    expect(botao).toBeDisabled();
+    expect(botao).toHaveAccessibleDescription(/Anexe uma foto da janela\. ?Informe a faixa\./);
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    rerender(<AcoesSondagem id="s1" codigo="PP-01" status="rascunho" podeExcluir={false} faltas={[]} />);
+    expect(botao).toBeEnabled();
+    expect(screen.queryByRole("listitem")).toBeNull();
+  });
+
   it("conferir aceito troca o selo para Conferida", async () => {
     h.conferir.mockResolvedValue({ ok: true, id: "s1" });
     render(<AcoesSondagem id="s1" codigo="SP-01" status="rascunho" podeExcluir />);

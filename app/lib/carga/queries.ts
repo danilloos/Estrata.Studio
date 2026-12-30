@@ -546,6 +546,8 @@ export interface SaidaDetalhe {
   fotoCaminhaoUrl: string | null;
   /** 4b: leitura do celular e distância à usina (só quem vê a saída; o ticket público não tem). */
   gps: { lat: number; lng: number; precisaoM: number; distanciaM: number | null } | null;
+  /** Localização e motorista apagados pelo prazo de guarda do cliente (0256). */
+  anonimizadaEm: string | null;
 }
 
 /** Validade das URLs de foto do detalhe da saída (10 min). */
@@ -565,7 +567,7 @@ export async function getSaida(saidaId: string): Promise<SaidaDetalhe | null> {
     .select(
       `${SAIDA_SELECT}, usina_id, usina:usina_id(nome), lote:lote_id(codigo, dosagem:projeto_dosagem(numero)),
        cliente:tenant_id(nome), saida_carga_motorista(nome, whatsapp), foto_termometro_key, retencao_foto_key,
-       foto_caminhao_key, gps_lat, gps_lng, gps_precisao_m, gps_distancia_m`
+       foto_caminhao_key, gps_lat, gps_lng, gps_precisao_m, gps_distancia_m, anonimizada_em`
     )
     .eq("id", saidaId)
     .maybeSingle();
@@ -586,6 +588,7 @@ export async function getSaida(saidaId: string): Promise<SaidaDetalhe | null> {
     gps_lng?: number | string | null;
     gps_precisao_m?: number | string | null;
     gps_distancia_m?: number | string | null;
+    anonimizada_em?: string | null;
   };
   const r = data as unknown as Extra;
   const saida = paraSaidaRow(r);
@@ -609,6 +612,7 @@ export async function getSaida(saidaId: string): Promise<SaidaDetalhe | null> {
           distanciaM: r.gps_distancia_m == null ? null : Number(r.gps_distancia_m),
         }
       : null,
+    anonimizadaEm: r.anonimizada_em ?? null,
     motorista: primeiro(r.saida_carga_motorista),
     ticket: {
       codigo: saida.codigo, status: saida.status, dataHora: saida.dataHora, placa: saida.placa, pesoT: saida.pesoT,

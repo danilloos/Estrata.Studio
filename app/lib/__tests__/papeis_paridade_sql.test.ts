@@ -4,14 +4,22 @@
  */
 import { describe, it, expect } from "vitest";
 import { USER_ROLES, ROLE_LABEL } from "@/lib/admin/schema";
-import { baseSql, literais } from "./base_sql";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { MIGRATIONS_DIR, baseSql, literais } from "./base_sql";
 
+/** Papel novo entra por `alter type ... add value` numa migration: lê o arquivo-base e todas as migrations 0002+. */
 function papeisNoBanco(): string[] {
   const sql = baseSql();
   const base = /CREATE TYPE public\.user_role AS ENUM \(([^)]*)\)/.exec(sql);
   const papeis = base ? literais(base[1]) : [];
-  for (const m of sql.matchAll(/alter type public\.user_role add value(?: if not exists)?\s+'([^']+)'/gi)) {
-    papeis.push(m[1]);
+  const extras = readdirSync(MIGRATIONS_DIR)
+    .filter((f) => /^\d{4}_.*\.sql$/.test(f) && !f.startsWith("0001_"))
+    .map((f) => readFileSync(join(MIGRATIONS_DIR, f), "utf8"));
+  for (const texto of [sql, ...extras]) {
+    for (const m of texto.matchAll(/alter type public\.user_role add value(?: if not exists)?\s+'([^']+)'/gi)) {
+      if (!papeis.includes(m[1])) papeis.push(m[1]);
+    }
   }
   return papeis;
 }
@@ -28,5 +36,11 @@ describe("papéis TypeScript × banco", () => {
   it("papéis fiscal_usina e apontador existem", () => {
     expect(USER_ROLES).toContain("fiscal_usina");
     expect(USER_ROLES).toContain("apontador");
+  });
+
+  it("papel laboratorio existe, com rótulo Laboratório (0226)", () => {
+    expect(USER_ROLES).toContain("laboratorio");
+    expect(ROLE_LABEL.laboratorio).toBe("Laboratório");
+    expect(papeisNoBanco()).toContain("laboratorio");
   });
 });

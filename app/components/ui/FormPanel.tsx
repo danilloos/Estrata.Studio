@@ -3,8 +3,9 @@
 import { useState, type ReactNode } from "react";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
-import { usePainelFlutuante } from "@/lib/hooks/usePainelFlutuante";
+import { translateDe, usePainelFlutuante } from "@/lib/hooks/usePainelFlutuante";
 import { usePodeEscrever } from "@/lib/hooks/usePodeEscrever";
+import { EditarIcon, FecharIcon, NovoIcon } from "@/components/icons/acao";
 
 /**
  * FormPanel (T-06 · flutuante desde 2026-09-07)
@@ -105,6 +106,8 @@ export function FormPanel({
   };
 
   const headerId = `formpanel-${title.toLowerCase().replace(/\s+/g, "-")}`;
+  const rotuloCta = ctaLabel ?? title;
+  const iconeCta = rotuloCta.startsWith("+ ") ? "novo" : /^Editar( |$)/.test(rotuloCta) ? "editar" : null;
 
   // T-214 D2: cadastro/edicao e escrita; o leitor nao ve o gatilho.
   if (somenteEscrita && !podeEscrever) return null;
@@ -126,9 +129,17 @@ export function FormPanel({
           <button
             type="button"
             id={`${headerId}-header`}
-            className={clsx("btn btn-sm", ctaVariant === "outline" ? "btn-outline" : "btn-fill")}
+            // O "+ " do rótulo vira o ícone Novo; `aria-label` mantém o nome acessível de antes.
+            aria-label={iconeCta === "novo" ? rotuloCta : undefined}
+            className={clsx(
+              "btn btn-sm",
+              ctaVariant === "outline" ? "btn-outline" : "btn-fill",
+              iconeCta && "inline-flex items-center gap-2 whitespace-nowrap",
+            )}
           >
-            {ctaLabel ?? title}
+            {iconeCta === "novo" && <NovoIcon width={20} height={20} />}
+            {iconeCta === "editar" && <EditarIcon width={20} height={20} />}
+            {iconeCta === "novo" ? rotuloCta.slice(2) : rotuloCta}
           </button>
         </RadixDialog.Trigger>
 
@@ -148,20 +159,20 @@ export function FormPanel({
               ref={painelRef}
               className={clsx(
                 "fixed left-1/2 top-1/2 z-91",
-                "w-[880px] max-w-[98vw] max-h-[94vh] overflow-auto",
+                "flex flex-col w-[880px] max-w-[98vw] max-h-[calc(100dvh-1rem)] overflow-hidden",
                 // T-165: `resize` nativo do CSS — o navegador desenha a alça no
                 // canto inferior direito e faz o trabalho. Depende de `overflow`
                 // diferente de `visible` (acima) e dos mínimos abaixo, senão o
                 // painel colapsa e some.
                 "resize min-w-[320px] min-h-[220px]",
                 "bg-paper rounded-card elev-lattice",
-                "px-5 py-4 animate-panel-enter"
+                "animate-panel-enter"
               )}
               style={{
                 // Tailwind 4: `-translate-x-1/2` gera a propriedade `translate`, a
                 // mesma do arraste; o inline venceria a classe e o painel perderia
                 // o centro. Por isso centro (-50%) e deslocamento saem juntos aqui.
-                translate: `calc(-50% + ${geometria.x}px) calc(-50% + ${geometria.y}px)`,
+                translate: translateDe(geometria),
                 width: geometria.w ?? undefined,
                 height: geometria.h ?? undefined,
               }}
@@ -174,7 +185,7 @@ export function FormPanel({
                 // que arrastar vire seleção de texto; `touch-none` impede o
                 // navegador de tratar o gesto como scroll e cancelar o
                 // pointermove no meio do caminho.
-                className="flex items-start justify-between gap-3 mb-3 pb-3 border-b border-subtle cursor-move select-none touch-none"
+                className="shrink-0 flex items-start justify-between gap-3 mx-5 mt-4 mb-3 pb-3 border-b border-subtle cursor-move select-none touch-none"
                 data-form-panel-alca
                 {...alcaProps}
               >
@@ -196,9 +207,9 @@ export function FormPanel({
                     aria-label="Restaurar posição e tamanho"
                     title="Restaurar posição e tamanho"
                     data-form-panel-reset
-                    className="text-lichen hover:text-forest-ink text-sm leading-none px-1 cursor-pointer"
+                    className="inline-flex min-h-11 min-w-11 items-center justify-center lg:min-h-0 lg:min-w-0 text-app-label text-accent-700 underline underline-offset-2 px-2"
                   >
-                    ⤢
+                    Restaurar
                   </button>
                 )}
                 <RadixDialog.Close asChild>
@@ -206,14 +217,20 @@ export function FormPanel({
                     type="button"
                     aria-label="Fechar"
                     data-form-panel-close
-                    className="text-lichen hover:text-forest-ink text-lg leading-none px-1"
+                    className="inline-flex min-h-11 min-w-11 items-center justify-center lg:min-h-0 lg:min-w-0 text-lichen hover:text-forest-ink leading-none px-1"
                   >
-                    ×
+                    <FecharIcon width={20} height={20} />
                   </button>
                 </RadixDialog.Close>
                 </div>
               </div>
-              {children}
+              {/* Só o corpo rola: título e alça ficam sempre à vista. */}
+              <div
+                className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 pb-4"
+                data-form-panel-corpo
+              >
+                {children}
+              </div>
             </RadixDialog.Content>
           </>
         )}

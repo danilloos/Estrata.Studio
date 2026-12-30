@@ -1,6 +1,16 @@
 import { describe, it, expect } from "vitest";
 import { baseSql, corpoDaFuncao } from "@/lib/__tests__/base_sql";
-import { ROLE_LABEL, USER_ROLES, PAPEIS_VER_RELATORIOS } from "@/lib/admin/schema";
+import {
+  ROLE_LABEL,
+  USER_ROLES,
+  PAPEIS_VER_RELATORIOS,
+  PAPEIS_PREENCHER_FICHA,
+  PAPEIS_RECEBER_REMESSA,
+  PAPEIS_VALIDAR_FICHA,
+  PAPEIS_VER_FICHAS,
+  PAPEIS_EMITIR_FICHA_NAO_VALIDADA,
+  PAPEIS_EMITIR_FICHA_REPROVADA,
+} from "@/lib/admin/schema";
 import { render, screen, within } from "@testing-library/react";
 import AdminPermissoesPage from "../page";
 
@@ -16,6 +26,11 @@ describe("/admin/permissoes — Master Admin (T-209, SEC-5 regra 6)", () => {
   });
 });
 
+/** Marca da célula: permitido = ícone com nome acessível "permitido" (equivale ao antigo ✓); negado = traço "—". */
+function marca(c: HTMLElement): string {
+  return within(c).queryByRole("img", { name: "permitido" }) ? "✓" : (c.textContent ?? "");
+}
+
 describe("/admin/permissoes — papéis da usina (T-250, SEC-5 regra 6)", () => {
   const colunas = () => screen.getAllByRole("columnheader").map((c) => c.textContent);
 
@@ -26,7 +41,11 @@ describe("/admin/permissoes — papéis da usina (T-250, SEC-5 regra 6)", () => 
 
   function marcas(acao: RegExp): string[] {
     const linha = screen.getByRole("row", { name: acao });
-    return within(linha).getAllByRole("cell").slice(1).map((c) => c.textContent ?? "");
+    // permitido = ícone com nome acessível "permitido" (equivale ao antigo ✓); negado = traço "—"
+    return within(linha)
+      .getAllByRole("cell")
+      .slice(1)
+      .map(marca);
   }
 
   it("fiscal da usina abre/fecha lote e registra saída; apontador não", () => {
@@ -49,6 +68,15 @@ describe("/admin/permissoes — papéis da usina (T-250, SEC-5 regra 6)", () => 
     expect(m[cab.indexOf("Administrador")]).toBe("✓");
     expect(m[cab.indexOf("Fiscal da usina")]).toBe("—");
     expect(m[cab.indexOf("Apontador")]).toBe("—");
+  });
+
+  it("nota fiscal (0248): preço e PDF só para quem vê relatórios; o fiscal da usina lê sem preço; apontador e laboratório nada", () => {
+    render(<AdminPermissoesPage />);
+    const cab = colunas().slice(1);
+    const permitidos = (acao: RegExp) => cab.filter((_, i) => marcas(acao)[i] === "✓").sort();
+    const veem = PAPEIS_VER_RELATORIOS.map((p) => ROLE_LABEL[p] as string);
+    expect(permitidos(/com o preço e o PDF/)).toEqual([...veem].sort());
+    expect(permitidos(/número da nota fiscal/)).toEqual([...veem, ROLE_LABEL.fiscal_usina].sort());
   });
 
   it("apontador registra descarga; fiscal não", () => {
@@ -126,12 +154,14 @@ describe("/admin/permissoes — papéis da usina (T-250, SEC-5 regra 6)", () => 
     }
   });
 
-  it("T-250.6b: fechar aplicação do dia = apontador/gestor/admin; ligar descarga à carga certa = gestor/admin", () => {
+  // ADAPTADO pela 0204 (P6): o fiscal da usina passa a fechar a aplicação que ele abriu (a linha diz "quem a abriu").
+  it("T-250.6b + 0204: fechar aplicação do dia = apontador/fiscal (a que abriram)/gestor/admin; ligar descarga à carga certa = gestor/admin", () => {
     render(<AdminPermissoesPage />);
     const cab = colunas().slice(1);
     const fechar = marcas(/fechar aplicação do dia/i);
-    for (const p of ["Apontador", "Gestor", "Administrador"]) expect(fechar[cab.indexOf(p)]).toBe("✓");
-    for (const p of ["Fiscal da usina", "Visualizador"]) expect(fechar[cab.indexOf(p)]).toBe("—");
+    for (const p of ["Apontador", "Fiscal da usina", "Gestor", "Administrador"]) expect(fechar[cab.indexOf(p)]).toBe("✓");
+    for (const p of ["Visualizador", "Operador"]) expect(fechar[cab.indexOf(p)]).toBe("—");
+    expect(screen.getByRole("row", { name: /fechar aplicação do dia/i })).toHaveTextContent(/quem a abriu/i);
     const ligar = marcas(/ligar descarga à carga certa/i);
     for (const p of ["Gestor", "Administrador"]) expect(ligar[cab.indexOf(p)]).toBe("✓");
     for (const p of ["Apontador", "Fiscal da usina", "Visualizador"]) expect(ligar[cab.indexOf(p)]).toBe("—");
@@ -156,12 +186,53 @@ describe("/admin/permissoes — papéis da usina (T-250, SEC-5 regra 6)", () => 
     for (const p of ["Gestor", "Operador", "Visualizador", "Apontador", "Fiscal da usina"]) expect(m[cab.indexOf(p)]).toBe("—");
   });
 
-  it("T-272 F4 (0162, DECISÃO-108/109): reabrir, mudar status ou apagar ficha finalizada = dono, admin e gestor; operador só lê", () => {
+  it("T-272 F4 (0162, DECISÃO-108/109): reabrir ou mudar status de ficha finalizada = dono, admin e gestor; operador só lê", () => {
     render(<AdminPermissoesPage />);
     const cab = colunas().slice(1);
-    const m = marcas(/reabrir, mudar status ou apagar ficha finalizada/i);
+    const m = marcas(/reabrir ou mudar status de ficha finalizada/i);
     for (const p of [ROLE_LABEL.owner, "Gestor", "Administrador"]) expect(m[cab.indexOf(p)]).toBe("✓");
     for (const p of ["Operador", "Visualizador", "Apontador", "Fiscal da usina"]) expect(m[cab.indexOf(p)]).toBe("—");
+  });
+
+  it("0183: apagar ficha já decidida = só o administrador do cliente (dono e administrador); gestor e operador não", () => {
+    render(<AdminPermissoesPage />);
+    const cab = colunas().slice(1);
+    const m = marcas(/apagar ficha já decidida/i);
+    for (const p of [ROLE_LABEL.owner, "Administrador"]) expect(m[cab.indexOf(p)]).toBe("✓");
+    for (const p of ["Gestor", "Operador", "Visualizador", "Apontador", "Fiscal da usina"]) expect(m[cab.indexOf(p)]).toBe("—");
+  });
+
+  it("0189: anexar foto à aplicação = quem escreve na obra em qualquer uma; apontador e fiscal só nas que registraram (dito na linha); visualizador não", () => {
+    render(<AdminPermissoesPage />);
+    const cab = colunas().slice(1);
+    const m = marcas(/anexar foto à aplicação/i);
+    for (const p of [ROLE_LABEL.owner, "Administrador", "Gestor", "Operador", "Apontador", "Fiscal da usina"]) expect(m[cab.indexOf(p)]).toBe("✓");
+    expect(m[cab.indexOf("Visualizador")]).toBe("—");
+    expect(screen.getByRole("row", { name: /anexar foto à aplicação/i })).toHaveTextContent(/só nas que registraram/i);
+  });
+
+  // ADAPTADO pela 0204 (fatia 6): o cadastro manual direto deixa de ser de operador, apontador e fiscal; eles só ENVIAM
+  // (vira pendência). A linha de 0187 ("registrar aplicação") foi desdobrada em três.
+  it("0204: cadastrar à mão = dono, administrador e gestor; apontador, fiscal e operador só enviam para o gestor decidir", () => {
+    render(<AdminPermissoesPage />);
+    const cab = colunas().slice(1);
+    const direto = marcas(/cadastrar aplicação à mão/i);
+    for (const p of [ROLE_LABEL.owner, "Administrador", "Gestor"]) expect(direto[cab.indexOf(p)]).toBe("✓");
+    for (const p of ["Operador", "Apontador", "Fiscal da usina", "Visualizador"]) expect(direto[cab.indexOf(p)]).toBe("—");
+    const envia = marcas(/enviar cadastro manual de aplicação/i);
+    for (const p of [ROLE_LABEL.owner, "Administrador", "Gestor", "Operador", "Apontador", "Fiscal da usina"]) expect(envia[cab.indexOf(p)]).toBe("✓");
+    expect(envia[cab.indexOf("Visualizador")]).toBe("—");
+    const decide = marcas(/decidir cadastro manual pendente/i);
+    for (const p of [ROLE_LABEL.owner, "Administrador", "Gestor"]) expect(decide[cab.indexOf(p)]).toBe("✓");
+    for (const p of ["Operador", "Apontador", "Fiscal da usina", "Visualizador"]) expect(decide[cab.indexOf(p)]).toBe("—");
+  });
+
+  it("0204: reabrir aplicação fechada (com justificativa) = dono, administrador e gestor; apontador e fiscal não", () => {
+    render(<AdminPermissoesPage />);
+    const cab = colunas().slice(1);
+    const m = marcas(/reabrir aplicação fechada/i);
+    for (const p of [ROLE_LABEL.owner, "Administrador", "Gestor"]) expect(m[cab.indexOf(p)]).toBe("✓");
+    for (const p of ["Operador", "Apontador", "Fiscal da usina", "Visualizador"]) expect(m[cab.indexOf(p)]).toBe("—");
   });
 
   it("T-272 F10 (0165, DECISÃO-115): vincular ou desvincular equipamento em ficha finalizada = dono, admin e gestor; operador não", () => {
@@ -189,12 +260,23 @@ describe("/admin/permissoes — papéis da usina (T-250, SEC-5 regra 6)", () => 
   });
 });
 
+describe("/admin/permissoes — superfícies topográficas", () => {
+  it("ver as superfícies e o uso do teto (tela só de leitura) é só de dono e administrador", () => {
+    render(<AdminPermissoesPage />);
+    const cab = screen.getAllByRole("columnheader").map((c) => c.textContent).slice(1);
+    const linha = screen.getByRole("row", { name: /superfícies topográficas/i });
+    const m = within(linha).getAllByRole("cell").slice(1).map(marca);
+    for (const p of [ROLE_LABEL.owner, "Administrador"]) expect(m[cab.indexOf(p)]).toBe("✓");
+    for (const p of ["Gestor", "Operador", "Visualizador", "Apontador", "Fiscal da usina"]) expect(m[cab.indexOf(p)]).toBe("—");
+  });
+});
+
 describe("/admin/permissoes — T-282", () => {
   it("a linha dos trechos homogêneos inclui confirmar a localização de um acesso; só dono e administrador", () => {
     render(<AdminPermissoesPage />);
     const cab = screen.getAllByRole("columnheader").map((c) => c.textContent).slice(1);
     const linha = screen.getByRole("row", { name: /confirmar a localização de um acesso/i });
-    const m = within(linha).getAllByRole("cell").slice(1).map((c) => c.textContent ?? "");
+    const m = within(linha).getAllByRole("cell").slice(1).map(marca);
     for (const p of [ROLE_LABEL.owner, "Administrador"]) expect(m[cab.indexOf(p)]).toBe("✓");
     for (const p of ["Gestor", "Operador", "Visualizador", "Apontador", "Fiscal da usina"]) expect(m[cab.indexOf(p)]).toBe("—");
   });
@@ -203,11 +285,55 @@ describe("/admin/permissoes — T-282", () => {
     render(<AdminPermissoesPage />);
     const cab = screen.getAllByRole("columnheader").map((c) => c.textContent).slice(1);
     const linha = screen.getByRole("row", { name: /ver relatórios \(fichas de ensaio, indicadores e não conformidades\)/i });
-    const m = within(linha).getAllByRole("cell").slice(1).map((c) => c.textContent ?? "");
+    const m = within(linha).getAllByRole("cell").slice(1).map(marca);
     const marcados = USER_ROLES.filter((r) => m[cab.indexOf(ROLE_LABEL[r])] === "✓");
     expect([...marcados].sort()).toEqual([...PAPEIS_VER_RELATORIOS].sort());
     expect(m[cab.indexOf("Fiscal da usina")]).toBe("—");
     expect(m[cab.indexOf("Apontador")]).toBe("—");
+  });
+
+  it("campo: NC só vai para quem vê relatórios; o fiscal vê só a situação do laboratório do lote", () => {
+    render(<AdminPermissoesPage />);
+    const cab = screen.getAllByRole("columnheader").map((c) => c.textContent).slice(1);
+    const marcadosDa = (nome: RegExp) => {
+      const m = within(screen.getByRole("row", { name: nome })).getAllByRole("cell").slice(1).map(marca);
+      return USER_ROLES.filter((r) => m[cab.indexOf(ROLE_LABEL[r])] === "✓").sort();
+    };
+    expect(marcadosDa(/receber uma nc como responsável ou apoio/i)).toEqual([...PAPEIS_VER_RELATORIOS].sort());
+    expect(marcadosDa(/ver só a situação do laboratório de cada lote/i)).toEqual(["fiscal_usina"]);
+  });
+
+  it("0242: só o leitor contesta a NC; quem responde é o gestor ou o administrador", () => {
+    render(<AdminPermissoesPage />);
+    const cab = screen.getAllByRole("columnheader").map((c) => c.textContent).slice(1);
+    const marcadosDa = (nome: RegExp) => {
+      const m = within(screen.getByRole("row", { name: nome })).getAllByRole("cell").slice(1).map(marca);
+      return USER_ROLES.filter((r) => m[cab.indexOf(ROLE_LABEL[r])] === "✓").sort();
+    };
+    expect(marcadosDa(/contestar nc ou pedir reabertura/i)).toEqual(["leitor"]);
+    expect(marcadosDa(/responder contestação/i)).toEqual(["admin", "gestor", "owner"]);
+  });
+
+  it("0180: o fator de pagamento do lote é de quem vê relatórios; a lista e o detalhe do lote só o apontador não abre", () => {
+    render(<AdminPermissoesPage />);
+    const cab = screen.getAllByRole("columnheader").map((c) => c.textContent).slice(1);
+    const marcadosDa = (nome: RegExp) => {
+      const m = within(screen.getByRole("row", { name: nome })).getAllByRole("cell").slice(1).map(marca);
+      return USER_ROLES.filter((r) => m[cab.indexOf(ROLE_LABEL[r])] === "✓").sort();
+    };
+    expect(marcadosDa(/ver o fator de pagamento do lote/i)).toEqual([...PAPEIS_VER_RELATORIOS].sort());
+    expect(marcadosDa(/abrir a lista e o detalhe do lote/i)).toEqual([...PAPEIS_VER_RELATORIOS, "fiscal_usina"].sort());
+  });
+
+  it("auditoria (0179): a trilha inteira é só do admin do cliente; o histórico de tarefa e de limite vale para todos os papéis que enxergam o registro", () => {
+    render(<AdminPermissoesPage />);
+    const cab = screen.getAllByRole("columnheader").map((c) => c.textContent).slice(1);
+    const marcadosDa = (nome: RegExp) => {
+      const m = within(screen.getByRole("row", { name: nome })).getAllByRole("cell").slice(1).map(marca);
+      return USER_ROLES.filter((r) => m[cab.indexOf(ROLE_LABEL[r])] === "✓").sort();
+    };
+    expect(marcadosDa(/ler a trilha de auditoria inteira/i)).toEqual(["admin", "owner"]);
+    expect(marcadosDa(/ver o histórico de uma tarefa, de um limite de aceitação ou de uma fresagem que já enxerga/i)).toEqual(USER_ROLES.filter((r) => r !== "laboratorio").sort());
   });
 
   it("em tela estreita avisa que a tabela rola para o lado, e a primeira coluna fica fixa", () => {
@@ -218,5 +344,87 @@ describe("/admin/permissoes — T-282", () => {
     expect(within(linha).getAllByRole("cell")[0].className).toContain("sticky");
     expect(within(linha).getAllByRole("cell")[0].className).toContain("left-0");
     expect(screen.getAllByRole("columnheader")[0].className).toContain("sticky");
+  });
+});
+
+describe("/admin/permissoes — papel Laboratório (0226, SEC-5 regra 6)", () => {
+  const cabecalho = () => screen.getAllByRole("columnheader").map((c) => c.textContent).slice(1);
+  const marcadosDa = (nome: RegExp) => {
+    const cab = cabecalho();
+    const m = within(screen.getByRole("row", { name: nome })).getAllByRole("cell").slice(1).map(marca);
+    return USER_ROLES.filter((r) => m[cab.indexOf(ROLE_LABEL[r])] === "✓").sort();
+  };
+
+  it("mostra a coluna Laboratório", () => {
+    render(<AdminPermissoesPage />);
+    expect(cabecalho()).toContain("Laboratório");
+  });
+
+  it("preencher ficha e receber remessa: quem escreve na obra + laboratório (PAPEIS_PREENCHER_FICHA / PAPEIS_RECEBER_REMESSA)", () => {
+    render(<AdminPermissoesPage />);
+    expect(marcadosDa(/preencher ficha de ensaio/i)).toEqual([...PAPEIS_PREENCHER_FICHA].sort());
+    expect(marcadosDa(/receber envio de testemunhos/i)).toEqual([...PAPEIS_RECEBER_REMESSA].sort());
+    expect(marcadosDa(/corrigir a conferência/i)).toEqual([...PAPEIS_RECEBER_REMESSA].sort());
+    expect(marcadosDa(/preencher ficha de ensaio/i)).toContain("laboratorio");
+  });
+
+  it("validar ficha, reabrir ficha finalizada e despachar envio: laboratório NÃO", () => {
+    render(<AdminPermissoesPage />);
+    expect(marcadosDa(/validar ficha/i)).toEqual([...PAPEIS_VALIDAR_FICHA].sort());
+    expect(marcadosDa(/reabrir ou mudar status de ficha finalizada/i)).not.toContain("laboratorio");
+    expect(marcadosDa(/despachar envio de testemunhos/i)).toEqual(["admin", "gestor", "operador", "owner"]);
+    expect(marcadosDa(/retirar testemunho de envio/i)).toEqual(["admin", "gestor", "owner"]);
+    expect(marcadosDa(/dar ciência de testemunho/i)).toEqual(["admin", "gestor", "owner"]);
+    expect(marcadosDa(/ligar o usuário do laboratório/i)).toEqual(["admin", "owner"]);
+  });
+
+  it("0232: reabrir testemunho extraído é só do administrador do cliente, administrador e gestor da concessão", () => {
+    render(<AdminPermissoesPage />);
+    expect(marcadosDa(/reabrir testemunho extraído/i)).toEqual(["admin", "gestor", "owner"]);
+  });
+
+  it("ver fichas de ensaio = PAPEIS_VER_FICHAS (relatórios + laboratório); ver relatórios continua sem laboratório", () => {
+    render(<AdminPermissoesPage />);
+    expect(marcadosDa(/ver fichas de ensaio/i)).toEqual([...PAPEIS_VER_FICHAS].sort());
+    expect(marcadosDa(/ver relatórios \(fichas de ensaio, indicadores e não conformidades\)/i)).not.toContain("laboratorio");
+  });
+
+  it("0228: PDF antes da validação = quem preenche e vê; PDF da reprovada = quem vê fichas; PDF e planilha da validada = quem vê fichas", () => {
+    render(<AdminPermissoesPage />);
+    expect(marcadosDa(/pdf da ficha ainda não validada/i)).toEqual([...PAPEIS_EMITIR_FICHA_NAO_VALIDADA].sort());
+    expect(marcadosDa(/pdf da ficha reprovada/i)).toEqual([...PAPEIS_EMITIR_FICHA_REPROVADA].sort());
+    expect(marcadosDa(/pdf e planilha da ficha já validada/i)).toEqual([...PAPEIS_VER_FICHAS].sort());
+    // leitor: só a reprovada e a validada; laboratório: as três; fiscal da usina e apontador: nenhuma
+    expect(marcadosDa(/pdf da ficha ainda não validada/i)).not.toContain("leitor");
+    expect(marcadosDa(/pdf da ficha reprovada/i)).toContain("leitor");
+    expect(marcadosDa(/pdf da ficha reprovada/i)).toContain("laboratorio");
+    for (const r of ["fiscal_usina", "apontador"]) {
+      expect(marcadosDa(/pdf da ficha reprovada/i)).not.toContain(r);
+      expect(marcadosDa(/pdf e planilha da ficha já validada/i)).not.toContain(r);
+    }
+  });
+
+  it("escolher a mistura da ficha: quem preenche ficha, com o laboratório (0247)", () => {
+    render(<AdminPermissoesPage />);
+    expect(marcadosDa(/escolher a mistura \(traço de projeto\) da ficha/i)).toEqual([...PAPEIS_PREENCHER_FICHA].sort());
+  });
+
+  it("amostra colhida (0254): o campo e o laboratório registram; decidir e cancelar é só do gestor e do administrador", () => {
+    render(<AdminPermissoesPage />);
+    expect(marcadosDa(/registrar amostra colhida/i)).toEqual(["admin", "apontador", "fiscal_usina", "gestor", "laboratorio", "operador", "owner"]);
+    expect(marcadosDa(/decidir sobre amostra/i)).toEqual(["admin", "gestor", "owner"]);
+    expect(marcadosDa(/cancelar amostra ou envio/i)).toEqual(["admin", "gestor", "owner"]);
+  });
+
+  it("laboratório só tem as linhas de testemunho, de amostra e de ficha: nenhuma outra ação aparece marcada para ele", () => {
+    render(<AdminPermissoesPage />);
+    const cab = cabecalho();
+    const col = cab.indexOf("Laboratório");
+    const linhas = screen.getAllByRole("row").slice(1);
+    const comMarca = linhas
+      .filter((l) => marca(within(l).getAllByRole("cell")[col + 1]) === "✓")
+      .map((l) => within(l).getAllByRole("cell")[0].textContent ?? "");
+    expect(comMarca.length).toBeGreaterThan(0);
+    for (const acao of comMarca) expect(acao).toMatch(/ficha|receber envio de testemunhos|conferência de um testemunho|registrar amostra colhida|dados da amostra|chegada da amostra/i);
   });
 });

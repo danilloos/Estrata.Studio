@@ -59,6 +59,12 @@ function agregarTaxaNc(rows: readonly { nc_count: number | string | null; avalia
   return totalAvaliados > 0 ? Math.round((totalNc / totalAvaliados) * 10000) / 100 : null;
 }
 
+/** Resposta vazia no lugar da consulta da taxa de NC (quem não vê relatórios). */
+const SEM_LINHAS = Promise.resolve({
+  data: [] as { nc_count: number | string | null; avaliados: number | string | null }[],
+  error: null,
+});
+
 /**
  * KPIs da Home (substitui `KPI_MOCK`).
  *
@@ -73,7 +79,7 @@ function agregarTaxaNc(rows: readonly { nc_count: number | string | null; avalia
  * fica de fora — é contagem de bloqueios ativos AGORA, não um fluxo
  * mensal (ver doc de `HomeKpis`).
  */
-export async function getHomeKpis(obraId: string): Promise<HomeKpis> {
+export async function getHomeKpis(obraId: string, verRelatorios = true): Promise<HomeKpis> {
   const supabase = await createServerClient();
   const inicioAtual = inicioDoMesCorrente();
   const inicioAnterior = inicioDoMesAnterior();
@@ -103,8 +109,13 @@ export async function getHomeKpis(obraId: string): Promise<HomeKpis> {
       .select("id", { count: "exact", head: true })
       .or(escopo)
       .eq("status", "bloqueado"),
-    supabase.from("vw_kpi_taxa_nc").select("nc_count, avaliados").eq("obra_id", obraId).eq("mes", inicioAtual),
-    supabase.from("vw_kpi_taxa_nc").select("nc_count, avaliados").eq("obra_id", obraId).eq("mes", inicioAnterior),
+    // Campo: sem acesso a relatórios (fiscal da usina, apontador) a taxa de NC nem é consultada.
+    verRelatorios
+      ? supabase.from("vw_kpi_taxa_nc").select("nc_count, avaliados").eq("obra_id", obraId).eq("mes", inicioAtual)
+      : SEM_LINHAS,
+    verRelatorios
+      ? supabase.from("vw_kpi_taxa_nc").select("nc_count, avaliados").eq("obra_id", obraId).eq("mes", inicioAnterior)
+      : SEM_LINHAS,
   ]);
 
   if (lotesErr) logger.warn({ err: lotesErr }, "[home.getHomeKpis.lotesMes]");
@@ -138,6 +149,7 @@ export async function getHomeKpis(obraId: string): Promise<HomeKpis> {
     tendenciaVolumeCap: lotesOk ? calcularTendencia(atual.volumeT, anterior.volumeT) : undefined,
     tendenciaRap: lotesOk ? calcularTendencia(atual.rapMedioPct, anterior.rapMedioPct) : undefined,
     tendenciaNc: ncOk ? calcularTendencia(taxaNcPct, taxaNcPctAnterior) : undefined,
+    ...(verRelatorios ? {} : { semTaxaNc: true as const }),
   };
 }
 
@@ -147,7 +159,7 @@ export async function getHomeKpis(obraId: string): Promise<HomeKpis> {
  * extensão de trecho por aplicação — fora do escopo da Fase 8.1; a etapa
  * Aplicação mostra contagem de lançamentos no mês em vez de km).
  */
-export async function getHomeCadeia(obraId: string): Promise<HomeCadeiaEtapa[]> {
+export async function getHomeCadeia(obraId: string, verRelatorios = true): Promise<HomeCadeiaEtapa[]> {
   const supabase = await createServerClient();
   const inicioMes = inicioDoMesCorrente();
 
@@ -157,11 +169,10 @@ export async function getHomeCadeia(obraId: string): Promise<HomeCadeiaEtapa[]> 
     { count: aplicacoesMes, error: aplicErr },
     { data: nc, error: ncErr },
   ] = await Promise.all([
-    supabase
-      .from("nota_fiscal")
-      .select("id", { count: "exact", head: true })
-      .eq("obra_id", obraId)
-      .eq("status", "valido"),
+    // 0248: sem acesso a relatórios o banco não entrega nota; a etapa sai da cadeia em vez de dizer "0 ativas".
+    verRelatorios
+      ? supabase.from("nota_fiscal").select("id", { count: "exact", head: true }).eq("obra_id", obraId).eq("status", "valido")
+      : { count: 0, error: null },
     supabase
       .from("lote_usinagem")
       .select("id, dosagem_id")
@@ -173,7 +184,8 @@ export async function getHomeCadeia(obraId: string): Promise<HomeCadeiaEtapa[]> 
       .eq("obra_id", obraId)
       .is("excluido_em", null)
       .gte("data_aplicacao", inicioMes),
-    supabase.from("vw_kpi_taxa_nc").select("nc_count, avaliados").eq("obra_id", obraId),
+    // Campo: o cartão "Ensaios" é indicador de relatório; sem acesso a relatórios nem a consulta roda.
+    verRelatorios ? supabase.from("vw_kpi_taxa_nc").select("nc_count, avaliados").eq("obra_id", obraId) : SEM_LINHAS,
   ]);
 
   if (nfeErr) logger.warn({ err: nfeErr }, "[home.getHomeCadeia.nfe]");
@@ -189,17 +201,24 @@ export async function getHomeCadeia(obraId: string): Promise<HomeCadeiaEtapa[]> 
   const pctConforme = totalAvaliados > 0 ? Math.round((1 - totalNc / totalAvaliados) * 1000) / 10 : null;
 
   return [
-    { icon: "NF", label: "NF-e Ligante", sub: `${nfesAtivas ?? 0} ativas`, bg: "var(--chart-forest)", hasArrow: true },
+    ...(verRelatorios
+      ? [{ icon: "NF", label: "NF-e Ligante", sub: `${nfesAtivas ?? 0} ativas`, bg: "var(--chart-forest)", hasArrow: true }]
+      : []),
     { icon: "PD", label: "Dosagem", sub: `${dosagensDistintas} projeto(s)`, bg: "var(--chart-teal)", hasArrow: true },
     { icon: "US", label: "Usinagem", sub: `${lotes.length} lote(s)/mês`, bg: "var(--chart-olive)", hasArrow: true },
-    { icon: "AP", label: "Aplicação", sub: `${aplicacoesMes ?? 0} lançamento(s)/mês`, bg: "var(--chart-iris)", hasArrow: true },
-    {
-      icon: "EN",
-      label: "Ensaios",
-      sub: pctConforme === null ? "sem fichas avaliadas" : `${pctConforme.toFixed(1)}% conforme`,
-      bg: "var(--chart-cyan)",
-      hasArrow: false,
-    },
+    // Sem a etapa Ensaios, a Aplicação é a última da cadeia: sem seta para uma etapa que não aparece.
+    { icon: "AP", label: "Aplicação", sub: `${aplicacoesMes ?? 0} lançamento(s)/mês`, bg: "var(--chart-iris)", hasArrow: verRelatorios },
+    ...(verRelatorios
+      ? [
+          {
+            icon: "EN",
+            label: "Ensaios",
+            sub: pctConforme === null ? "sem fichas avaliadas" : `${pctConforme.toFixed(1)}% conforme`,
+            bg: "var(--chart-cyan)",
+            hasArrow: false,
+          },
+        ]
+      : []),
   ];
 }
 

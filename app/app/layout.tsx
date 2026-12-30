@@ -4,6 +4,8 @@ import "../instrumentation-client";
 import "./globals.css";
 import { TopProgressBar } from "@/components/ui/TopProgressBar";
 import { AvisoNavegador } from "@/components/ui/AvisoNavegador";
+import { VarreduraRascunho } from "@/components/rascunho/VarreduraRascunho";
+import { AvisoVersaoNova } from "@/components/shell/AvisoVersaoNova";
 import { scriptDeConfiguracao } from "@/lib/instalacao/navegador";
 import { emDeployProducao } from "@/lib/deploy-env";
 import { ENDOSSO_FABRICANTE, NOME_PRODUTO } from "@/lib/brand";
@@ -34,7 +36,7 @@ export const metadata: Metadata = {
 // T-60: themeColor na barra do SO (Metadata API — Next 14 usa Viewport).
 // T-84: Forest Ink — a estrutura do app é a tinta, não o verde de tenant.
 export const viewport: Viewport = {
-  themeColor: "#001f1f",
+  themeColor: "#262b2f",
 };
 
 export default async function RootLayout({
@@ -68,19 +70,9 @@ export default async function RootLayout({
   return (
     <html lang="pt-BR" data-scroll-behavior="smooth">
       <head>
-        {/* T-84: as duas famílias que aparecem no primeiro paint (corpo e
-            marca/H1). IBM Plex Mono não entra — só é usada em dado, abaixo da
-            dobra na maioria das telas, e o `font-display: swap` cobre. */}
         <link
           rel="preload"
-          href="/fonts/Inter-var.woff2"
-          as="font"
-          type="font/woff2"
-          crossOrigin="anonymous"
-        />
-        <link
-          rel="preload"
-          href="/fonts/SpaceGrotesk-500.woff2"
+          href="/fonts/Overpass-var.woff2"
           as="font"
           type="font/woff2"
           crossOrigin="anonymous"
@@ -100,6 +92,8 @@ export default async function RootLayout({
           }}
         />
         <TopProgressBar />
+        <VarreduraRascunho />
+        <AvisoVersaoNova />
         {children}
       </body>
     </html>

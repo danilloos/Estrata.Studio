@@ -41,6 +41,11 @@ describe("POST /api/sync — saida_create", () => {
     expect(h.sincronizar).toHaveBeenCalledWith(expect.objectContaining({ km: 410.5, peso_t: 18, rodovia: "BR-116", codigo: "FFNA-AA2C" }));
   });
 
+  it("item da fila com faixa antiga (faixa_a) chega ao módulo como faixa_1", async () => {
+    await enviar({ id: U(9), kind: "saida_create", saida: SAIDA });
+    expect(h.sincronizar.mock.calls[0][0]).toEqual(expect.objectContaining({ faixa: "faixa_1" }));
+  });
+
   it("5b: saída feita em outra obra ativa (mesmo usuário) NÃO é recusada por origem; de outro usuário, é", async () => {
     const outraObra = "00000000-0000-0000-0000-00000000000b";
     const r = await enviar({ id: U(9), kind: "saida_create", saida: SAIDA, origemObraId: outraObra, origemUserId: "00000000-0000-0000-0000-000000000001" });

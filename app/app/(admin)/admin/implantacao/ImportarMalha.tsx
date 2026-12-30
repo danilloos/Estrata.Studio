@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { TentarDeNovoIcon } from "@/components/icons/acao";
 import { useRouter } from "next/navigation";
 import { ErroArquivoMalha, extrairPlacemarks, lerArquivoMalha } from "@/lib/domain/malha/kml";
 import { normalizarMarcos, type ResultadoNormalizacao } from "@/lib/domain/malha/marcos";
@@ -146,9 +147,10 @@ export function ImportarMalha({
           {estado.resultado && (
             <button
               type="button"
-              className="btn btn-fill btn-sm mt-2"
+              className="btn btn-fill btn-sm mt-2 inline-flex items-center gap-2 whitespace-nowrap"
               onClick={() => void gravar(estado.resultado!)}
             >
+              <TentarDeNovoIcon width={20} height={20} />
               Tentar de novo
             </button>
           )}
@@ -205,14 +207,14 @@ function Previa({
       {resultado.marcos.length > 0 && <MalhaPreviewMapa pontos={resultado.marcos} />}
 
       {itens.length > 0 && (
-        <div className="overflow-auto max-h-80 rounded-card border border-[rgba(0,31,31,0.08)]">
+        <div className="overflow-auto max-h-80 rounded-card border border-forest-ink/8">
           <table className="w-full border-collapse" data-testid="malha-previa-relatorio">
             <thead>
-              <tr className="bg-forest-ink text-parchment text-left">
-                <th className="px-3 py-2 text-app-eyebrow font-mono uppercase">Linha</th>
-                <th className="px-3 py-2 text-app-eyebrow font-mono uppercase">Marco</th>
-                <th className="px-3 py-2 text-app-eyebrow font-mono uppercase">Tipo</th>
-                <th className="px-3 py-2 text-app-eyebrow font-mono uppercase">Problema</th>
+              <tr className="bg-cabecalho text-forest-ink text-left">
+                <th className="px-3 py-2 text-app-eyebrow font-mono">Linha</th>
+                <th className="px-3 py-2 text-app-eyebrow font-mono">Marco</th>
+                <th className="px-3 py-2 text-app-eyebrow font-mono">Tipo</th>
+                <th className="px-3 py-2 text-app-eyebrow font-mono">Problema</th>
               </tr>
             </thead>
             <tbody>
@@ -263,7 +265,7 @@ function Previa({
 
 function Contador({ rotulo, valor, tom }: { rotulo: string; valor: number; tom?: "erro" }) {
   return (
-    <div className="rounded-card bg-[rgba(0,31,31,0.03)] px-3 py-2">
+    <div className="rounded-card bg-forest-ink/3 px-3 py-2">
       <dt className="text-app-label text-lichen">{rotulo}</dt>
       <dd className={`font-display text-app-h2 tnum ${tom === "erro" ? "text-status-block-text" : "text-forest-ink"}`}>
         {valor.toLocaleString("pt-BR")}

@@ -13,6 +13,7 @@ import { useRouter } from "next/navigation";
 import { MapsLinkInput } from "@/components/mapas/MapsLinkInput";
 import { definirLocalizacaoUsinaAction } from "@/lib/usina/actions";
 import { COORDENADA_USINA_SCHEMA } from "@/lib/usina/schema";
+import { SalvarIcon } from "@/components/icons/acao";
 
 const CASAS = 6;
 const CAMPO = "w-36 rounded-md border border-subtle px-2 py-1 font-mono text-app-body";
@@ -78,8 +79,9 @@ export function DefinirLocalizacaoUsina({ usinaId, latitude, longitude }: {
               <input aria-label="Longitude" value={lng} inputMode="decimal" placeholder="-38.500000"
                 onChange={(e) => setLng(e.target.value)} className={CAMPO} />
             </label>
-            <button type="button" className="btn btn-sm btn-fill disabled:opacity-60"
+            <button type="button" className="btn btn-sm btn-fill disabled:opacity-60 inline-flex items-center gap-2 whitespace-nowrap"
               disabled={pendente || !validacao.success} onClick={() => void salvar()}>
+              <SalvarIcon width={20} height={20} />
               Salvar
             </button>
             <button type="button" className="btn btn-sm btn-outline" onClick={() => { setAberto(false); setErro(null); }}>

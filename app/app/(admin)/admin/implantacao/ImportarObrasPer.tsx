@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { avisarSeSessaoExpirada } from "@/lib/session-timeout";
 import { MalhaPreviewMapa } from "./MalhaPreviewMapa";
 import { COR_UNICA, paletaDosLotes } from "./cores";
 import {
@@ -188,7 +189,8 @@ export function ImportarObrasPer({
         aviso: corpo.aviso,
       });
       router.refresh();
-    } catch {
+    } catch (err) {
+      if (avisarSeSessaoExpirada(err)) return;
       setEstado({ fase: "erro", mensagem: "Falha de rede ao importar." });
     }
   }
@@ -319,7 +321,7 @@ export function ImportarObrasPer({
             {estado.grupos.map((grupo, gi) => {
               const obras = grupo.map((i) => estado.resultado.candidatas[i]);
               return (
-                <li key={gi} className="rounded-card bg-[rgba(0,31,31,0.03)] px-3 py-2">
+                <li key={gi} className="rounded-card bg-forest-ink/3 px-3 py-2">
                   <div className="flex items-center gap-2">
                     <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: paleta[`g${gi}`] ?? COR_UNICA }} />
                     <span className="text-app-label font-medium text-forest-ink">
@@ -366,7 +368,7 @@ export function ImportarObrasPer({
           <div className="mt-3 max-h-[320px] overflow-auto rounded-card border border-data">
             <table className="w-full min-w-[560px] border-collapse" data-testid="importar-obras-tabela">
               <thead className="sticky top-0 bg-paper">
-                <tr className="text-left text-app-eyebrow font-mono uppercase text-lichen">
+                <tr className="text-left text-app-eyebrow font-mono text-lichen">
                   <th className="px-2 py-1.5">ok?</th>
                   <th className="px-2 py-1.5">Linha</th>
                   <th className="px-2 py-1.5">Nome</th>
@@ -378,7 +380,7 @@ export function ImportarObrasPer({
                 {estado.resultado.candidatas.map((c, i) => {
                   const marcada = selecionadas.has(i);
                   return (
-                    <tr key={c.linha} className={`data-border ${marcada ? "bg-[rgba(0,31,31,0.04)]" : ""}`}>
+                    <tr key={c.linha} className={`data-border ${marcada ? "bg-forest-ink/4" : ""}`}>
                       <td className="px-2 py-1.5">
                         <input
                           type="checkbox"

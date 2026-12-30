@@ -32,9 +32,9 @@ export default async function AdminObraDetalhePage(
 
   return (
     <div>
-      <div className="pill-category inline-block">Cadastros</div>
-      <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">{obra.nome}</h1>
+      <h1 className="font-display text-app-h1 text-forest-ink">{obra.nome}</h1>
       <p className="mt-1 font-mono text-app-cell text-mist">{obra.codigo ?? "sem código"}</p>
+      {obra.tipo_detalhe && <p className="mt-1 text-app-body text-lichen">{obra.tipo_detalhe}</p>}
 
       <div className="mt-6">
         <ObraFormPanel

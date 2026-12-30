@@ -36,13 +36,13 @@ vi.mock("../../DosagemStatusActions", () => ({
 
 import DosagemDetalhePage from "../page";
 
-async function renderiza() {
+async function renderiza(componente = "DosagemStatusActions") {
   const el = await DosagemDetalhePage({ params: Promise.resolve({ id: "dos-1" }) });
-  // Árvore de elementos: acha o DosagemStatusActions sem montar o DOM.
+  // Árvore de elementos: acha o componente pelo nome sem montar o DOM.
   const achar = (n: unknown): { props: Record<string, unknown> } | null => {
     if (!n || typeof n !== "object") return null;
     const node = n as { type?: unknown; props?: { children?: unknown } & Record<string, unknown> };
-    if (typeof node.type === "function" && (node.type as { name?: string }).name === "DosagemStatusActions") {
+    if (typeof node.type === "function" && (node.type as { name?: string }).name === componente) {
       return node as { props: Record<string, unknown> };
     }
     const filhos = node.props?.children;
@@ -54,6 +54,14 @@ async function renderiza() {
   };
   return achar(el);
 }
+
+describe("DosagemDetalhePage — painel de edição", () => {
+  it("abre em modo leitura: o painel de edição só abre quando a pessoa clica em editar", async () => {
+    const painel = await renderiza("DosagemFormPanel");
+    expect(painel).not.toBeNull();
+    expect(painel?.props.defaultOpen).toBeFalsy();
+  });
+});
 
 describe("DosagemDetalhePage — permissão de aprovar", () => {
   beforeEach(() => vi.clearAllMocks());

@@ -9,8 +9,10 @@
  *   npm run instalacao:criar -- --empresa "Concessionária Exemplo" --slug concessionaria-exemplo \
  *     --concessao "Concessão Exemplo" --admin-nome "Ana Exemplo" --admin-email ana@exemplo.com.br [--dry-run]
  *
+ * Poder de plataforma só é concedido quando a instalação ainda não tem administrador da plataforma ativo.
+ *
  * Opções: --dry-run (só confere e mostra), --forcar (cria outra empresa mesmo com administrador da
- * plataforma já existente), --novo-link (emite outro link para conta que ainda não definiu a senha).
+ * plataforma já existente; o administrador criado NÃO ganha poder de plataforma), --novo-link (emite outro link para conta que ainda não definiu a senha).
  */
 import { adminSql } from "@/lib/supabase-admin";
 import { criarPrimeiraInstalacao, validarArgumentos, type Plano } from "@/lib/instalacao/primeira";
@@ -34,6 +36,7 @@ const ROTULO: Record<string, string> = {
   existe: "já existe",
   promover: "promover a administrador",
   corrigir: "corrigir o papel para administrador",
+  nenhuma: "não conceder (já existe um)",
 };
 
 function descrever(p: Plano): string[] {
@@ -72,6 +75,11 @@ async function main(): Promise<number> {
     }
     console.log(r.dryRun ? "Simulação (--dry-run): nada foi gravado. O que seria feito:" : "Resultado:");
     for (const l of descrever(r.plano)) console.log(l);
+    if (r.plano.plataforma === "nenhuma") {
+      console.log(
+        `Esta instalação já tem administrador da plataforma. O usuário criado administra só a empresa ${lido.dados.empresa}.`,
+      );
+    }
     if (r.enderecoLocal) {
       console.log("Aviso: o endereço da instalação é o de desenvolvimento (http://localhost:3000). Em produção defina NEXT_PUBLIC_APP_URL e NODE_ENV=production.");
     }

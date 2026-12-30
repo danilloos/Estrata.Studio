@@ -38,10 +38,10 @@ export function BarraInferior({ tarefasAtivas, alertas, onLocalizar }: BarraInfe
         data-testid="home-card-tarefas"
         className="flex min-h-11 lg:min-h-0 items-center gap-2 shrink-0 pr-3 border-r border-subtle hover:opacity-80 transition-opacity"
       >
-        <span className="font-display font-medium text-[19px] text-forest-ink tnum leading-none">
+        <span className="font-display font-bold text-[19px] text-forest-ink tnum leading-none">
           {tarefasAtivas}
         </span>
-        <span className="text-app-label uppercase tracking-[0.06em] text-lichen leading-tight">
+        <span className="text-app-label text-lichen leading-tight">
           Minhas
           <br />
           tarefas

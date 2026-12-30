@@ -5,6 +5,9 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useEscolhaObra } from "@/lib/hooks/useEscolhaObra";
+import { FiltrarIcon } from "@/components/icons/acao";
+import { ConcessoesIcon, FichasEnsaioIcon, NaoConformidadesIcon, ObrasIcon, TarefasIcon } from "@/components/icons/nav";
+import { SetaIcon } from "@/components/icons/sinais";
 import { KpiCard } from "@/components/ui/KpiCard";
 import { EmptyState } from "@/components/ui/EmptyState";
 import {
@@ -19,7 +22,7 @@ import {
 import type { MarcaCliente as Marca } from "@/lib/obra/marca";
 import { EscolhaObraFiltros } from "./EscolhaObraFiltros";
 import { CabecalhoObras } from "./CabecalhoObras";
-import { CamadasMateriais, ObrasPorTipo, TabelaConcessoes, fmt } from "./PainelGeralSecoes";
+import { AmostraSituacao, CamadasMateriais, ObrasPorTipo, TabelaConcessoes, TituloSecao, fmt } from "./PainelGeralSecoes";
 import { usePontosMateriais } from "./usePontosMateriais";
 import { useTelaLarga } from "./useTelaLarga";
 import { RodapePavicycle } from "./RodapePavicycle";
@@ -75,6 +78,7 @@ export function PainelGeral({ marca, obras, fichas, fichasIndisponiveis, contage
   const filtradas = useMemo(() => filtrarObras(obras, filtro), [obras, filtro]);
   const linhas = useMemo(() => resumoPorConcessao(filtradas, fichas), [filtradas, fichas]);
   const t = totais(linhas);
+  const qualidade = !fichasIndisponiveis;
   const pontosFiltrados = useMemo(
     () => filtrarPontos(pontos, filtro, { ...FILTRO_PONTOS_PADRAO, camadas }), [pontos, filtro, camadas],
   );
@@ -107,7 +111,9 @@ export function PainelGeral({ marca, obras, fichas, fichasIndisponiveis, contage
   return (
     <div className="flex flex-col min-h-full lg:h-full bg-parchment">
       <CabecalhoObras titulo="Dashboard geral" marca={marca} concessaoId={filtro.concessao}>
-        <Link href="/obras" className="inline-flex items-center min-h-[44px] px-3 border border-data rounded-lg text-[13px] font-medium text-forest-ink transition-colors duration-state ease-lattice motion-reduce:transition-none hover:bg-accent-50">Escolher obra</Link>
+        <Link href="/obras" className="btn btn-outline btn-sm min-h-11!">
+          <ObrasIcon width={20} height={20} /> Escolher obra
+        </Link>
       </CabecalhoObras>
 
       <main className="flex-1 min-h-0">
@@ -146,17 +152,21 @@ export function PainelGeral({ marca, obras, fichas, fichasIndisponiveis, contage
               />
             </div>
             <div className="order-1 lg:order-2 min-w-0 lg:overflow-y-auto lg:border-l border-data bg-paper p-4 space-y-6">
-              <details open={larga || undefined} className="rounded-card border border-data p-3">
-                <summary className="min-h-[44px] flex items-center text-[13px] font-semibold text-forest-ink cursor-pointer">Filtros</summary>
+              <details open={larga || undefined} className="group rounded-card border border-data p-3">
+                <summary className="min-h-[44px] flex list-none items-center gap-2 text-app-card text-forest-ink cursor-pointer [&::-webkit-details-marker]:hidden">
+                  <FiltrarIcon width={20} height={20} className="flex-none" />
+                  Filtros
+                  <SetaIcon className="ml-auto transition-transform duration-state ease-lattice group-open:rotate-90" />
+                </summary>
                 {filtros}
               </details>
               <section aria-label="Totais" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-3">
-                <KpiCard size="sm" label="Obras ativas" value={fmt(t.porSituacao.ativo)} />
-                <KpiCard size="sm" label="Pausadas" value={fmt(t.porSituacao.pausado)} />
-                <KpiCard size="sm" label="Encerradas" value={fmt(t.porSituacao.encerrado)} />
-                <KpiCard size="sm" label="Fichas" value={fichasIndisponiveis ? "—" : fmt(t.fichas)} />
-                <KpiCard size="sm" label="Não conformidades" value={fichasIndisponiveis ? "—" : fmt(t.naoConformidades)} />
-                <KpiCard size="sm" label="Pendências" value={fichasIndisponiveis ? "—" : fmt(t.pendencias)} />
+                <KpiCard size="sm" icone={<AmostraSituacao situacao="ativo" />} label="Obras ativas" value={fmt(t.porSituacao.ativo)} />
+                <KpiCard size="sm" icone={<AmostraSituacao situacao="pausado" />} label="Pausadas" value={fmt(t.porSituacao.pausado)} />
+                <KpiCard size="sm" icone={<AmostraSituacao situacao="encerrado" />} label="Encerradas" value={fmt(t.porSituacao.encerrado)} />
+                <KpiCard size="sm" icone={<FichasEnsaioIcon width={18} height={18} className="flex-none text-forest-ink" />} label="Fichas" value={fichasIndisponiveis ? "—" : fmt(t.fichas)} />
+                <KpiCard size="sm" icone={<NaoConformidadesIcon width={18} height={18} className={`flex-none ${qualidade && t.naoConformidades > 0 ? "text-status-block-dot" : "text-forest-ink"}`} />} label="Não conformidades" value={fichasIndisponiveis ? "—" : fmt(t.naoConformidades)} />
+                <KpiCard size="sm" icone={<TarefasIcon width={18} height={18} className={`flex-none ${qualidade && t.pendencias > 0 ? "text-status-warn-dot" : "text-forest-ink"}`} />} label="Pendências" value={fichasIndisponiveis ? "—" : fmt(t.pendencias)} />
               </section>
               {fichasIndisponiveis && (
                 <p role="status" className="text-app-label text-status-warn-text">
@@ -165,7 +175,7 @@ export function PainelGeral({ marca, obras, fichas, fichasIndisponiveis, contage
               )}
               {erro && <p role="alert" className="text-app-label text-status-block-text">{erro}</p>}
               <section aria-labelledby="painel-concessoes" className="space-y-2">
-                <h2 id="painel-concessoes" className="font-display font-semibold text-[15px] text-forest-ink">Por concessão</h2>
+                <TituloSecao id="painel-concessoes" icone={<ConcessoesIcon width={20} height={20} />}>Por concessão</TituloSecao>
                 <TabelaConcessoes linhas={linhas} />
                 {difereDoPadrao(filtro) && (
                   <p role="note" className="text-app-label text-lichen">
@@ -175,7 +185,7 @@ export function PainelGeral({ marca, obras, fichas, fichasIndisponiveis, contage
               </section>
               <CamadasMateriais contagem={contagemCamadas} />
               <section aria-labelledby="painel-tipos" className="space-y-2">
-                <h2 id="painel-tipos" className="font-display font-semibold text-[15px] text-forest-ink">Obras por tipo</h2>
+                <TituloSecao id="painel-tipos" icone={<ObrasIcon width={20} height={20} />}>Obras por tipo</TituloSecao>
                 <ObrasPorTipo obras={filtradas} />
               </section>
             </div>

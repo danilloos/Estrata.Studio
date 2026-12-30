@@ -1,0 +1,109 @@
+# Vigia das rotinas do aplicativo: pergunta uma vez por dia a /api/rotinas se as rotinas de e-mail da NC (aviso
+# de prazo e resumo semanal) e a do prazo de guarda das cargas estão rodando e, se alguma não está, abre UMA ocorrência com título fixo. Volta ao normal: a ocorrência fecha sozinha.
+#
+# Estado de fábrica: DESLIGADO. Liga com a variável (não é segredo) VIGIA_URL em Settings, Secrets and variables, Actions,
+# Variables, com o endereço da instalação, sem barra no fim. Ex.: https://app.empresa.com.br
+# O segundo job vigia a cópia diária das fotos e anexos (db/tools/copia-arquivos.sh), que roda fora do GitHub: ela grava a
+# data em COPIA_ARQUIVOS_ULTIMA quando termina bem. Sem essa variável, o job não roda.
+# A rota devolve só "ok", "parada" ou "com_falha": o registro desta execução é público e não traz dado nenhum.
+name: Vigia das rotinas
+
+on:
+  schedule:
+    # 13:41 UTC = 10:41 em Brasília: depois da hora em que os avisos do dia saem (7 h).
+    - cron: "41 13 * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+concurrency:
+  group: vigia-rotinas
+  cancel-in-progress: false
+
+jobs:
+  vigiar:
+    name: Conferir as rotinas
+    if: ${{ vars.VIGIA_URL != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VIGIA_URL: ${{ vars.VIGIA_URL }}
+      TITULO: "Rotina do aplicativo parada"
+      LINK: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Perguntar à instalação e abrir, atualizar ou fechar a ocorrência
+        run: |
+          set -uo pipefail
+          SITUACAO="sem resposta"
+          # Três tentativas: a instalação pode estar reiniciando por causa de uma publicação.
+          for i in 1 2 3; do
+            CORPO=$(curl -s -m 30 "$VIGIA_URL/api/rotinas" || true)
+            # A pior das três: a primeira que não estiver "ok".
+            LIDA=$(jq -r '[.aviso_prazo_nc, .resumo_semanal_nc, .guarda_carga] | map(select(. != null)) | (map(select(. != "ok"))[0] // .[0] // empty)' <<<"$CORPO" 2>/dev/null || true)
+            case "$LIDA" in
+              ok | parada | com_falha) SITUACAO="$LIDA" ;;
+            esac
+            [ "$SITUACAO" = "ok" ] && break
+            [ "$i" = 3 ] || sleep 90
+          done
+          echo "Rotinas do aplicativo: $SITUACAO"
+          set -e
+          ABERTA=$(gh issue list --state open --limit 100 --json number,title --jq "[.[] | select(.title == env.TITULO)] | first | .number // empty")
+          if [ "$SITUACAO" = "ok" ]; then
+            if [ -n "$ABERTA" ]; then
+              gh issue comment "$ABERTA" --body "A rotina voltou ao normal. Execução: $LINK"
+              gh issue close "$ABERTA"
+            fi
+            exit 0
+          fi
+          TEXTO="Rotinas do aplicativo (e-mails da não conformidade e prazo de guarda das cargas): **$SITUACAO**. Execução: $LINK
+
+          - parada: uma rotina de e-mail não completa uma volta há mais de 3 horas, ou a do prazo de guarda há mais de 26 horas. Veja o registro do aplicativo.
+          - com_falha: há e-mail que o serviço de e-mail não aceitou. Confira a configuração do e-mail.
+          - sem resposta: a instalação não respondeu. Confira se ela está no ar.
+
+          Os avisos de e-mail que não saíram ainda são enviados se a rotina voltar em até 3 dias depois do prazo. O resumo semanal ainda sai até quarta-feira."
+          TEXTO=$(printf '%s\n' "$TEXTO" | sed 's/^          //')
+          if [ -n "$ABERTA" ]; then
+            gh issue comment "$ABERTA" --body "$TEXTO"
+          else
+            gh issue create --title "$TITULO" --body "$TEXTO"
+          fi
+          exit 1
+
+  copia_arquivos:
+    name: Conferir a cópia das fotos
+    if: ${{ vars.COPIA_ARQUIVOS_ULTIMA != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ULTIMA: ${{ vars.COPIA_ARQUIVOS_ULTIMA }}
+      TITULO: "Cópia diária das fotos parada"
+      LINK: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Conferir a data da última cópia e abrir, atualizar ou fechar a ocorrência
+        run: |
+          set -euo pipefail
+          # Data ilegível conta como parada.
+          QUANDO=$(date -u -d "$ULTIMA" +%s 2>/dev/null || echo 0)
+          ABERTA=$(gh issue list --state open --limit 100 --json number,title --jq "[.[] | select(.title == env.TITULO)] | first | .number // empty")
+          if [ $(($(date -u +%s) - QUANDO)) -le $((36 * 3600)) ]; then
+            echo "Cópia das fotos: em dia"
+            if [ -n "$ABERTA" ]; then
+              gh issue comment "$ABERTA" --body "A cópia voltou ao normal. Execução: $LINK"
+              gh issue close "$ABERTA"
+            fi
+            exit 0
+          fi
+          TEXTO="A cópia diária das fotos e anexos não termina bem há mais de 36 horas. Veja o registro no servidor que faz a cópia (docs/backup.md, seção 7). Execução: $LINK"
+          if [ -n "$ABERTA" ]; then
+            gh issue comment "$ABERTA" --body "$TEXTO"
+          else
+            gh issue create --title "$TITULO" --body "$TEXTO"
+          fi
+          exit 1

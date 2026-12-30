@@ -3,7 +3,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { FE12_INDICE_FORMA, FE12_FRACOES } from "./FE12_indice_forma";
-import { calcular, buildZodSchema, getSpec } from "./_helpers";
+import { calcular, buildZodSchema, getSpec, camposObrigatoriosVazios } from "./_helpers";
 import { FICHA_CATALOG } from "./index";
 
 const spec = FE12_INDICE_FORMA;
@@ -112,5 +112,48 @@ describe("FE12 — índice de forma (eq. 2: I = c_médio ÷ e_médio)", () => {
   it("razão c/e por grão calculada na linha", () => {
     const col = spec.resultado_bruto.find((c) => c.name === "graos_19")!.logRowsConfig!.colunas.find((x) => x.name === "razao_ce");
     expect(col?.formula_expr).toBe("c_mm / e_mm");
+  });
+});
+
+describe("FE12 — validar exige ao menos uma fração completa", () => {
+  const spec = FICHA_CATALOG.FE12;
+  const faltando = (bruto: Record<string, unknown>) => camposObrigatoriosVazios(spec, bruto);
+  const graosOk = [{ c_mm: 20, e_mm: 10 }];
+
+  it("ficha vazia não valida, com mensagem em português", () => {
+    const r = faltando({});
+    expect(r).toHaveLength(1);
+    expect(r[0].label).toBe("Ao menos uma fração completa (% retido e medidas dos grãos)");
+  });
+
+  it("só % retido, sem grãos, não valida", () => {
+    expect(faltando({ ret_pct_75: 40 })).toHaveLength(1);
+    expect(faltando({ ret_pct_75: 40, graos_75: [] })).toHaveLength(1);
+  });
+
+  it("só grãos, sem % retido, não valida", () => {
+    expect(faltando({ graos_75: graosOk })).toHaveLength(1);
+  });
+
+  it("grão sem comprimento ou sem espessura não conta como medido", () => {
+    expect(faltando({ ret_pct_75: 40, graos_75: [{ c_mm: 20 }] })).toHaveLength(1);
+    expect(faltando({ ret_pct_75: 40, graos_75: [{ e_mm: 10 }] })).toHaveLength(1);
+  });
+
+  it("retido de uma fração e grãos de OUTRA fração não valida (tem de ser a mesma)", () => {
+    expect(faltando({ ret_pct_75: 40, graos_63: graosOk })).toHaveLength(1);
+  });
+
+  it("uma fração completa valida (% retido zero também é informado)", () => {
+    expect(faltando({ ret_pct_75: 40, graos_75: graosOk })).toEqual([]);
+    expect(faltando({ ret_pct_37_5: 0, graos_37_5: graosOk })).toEqual([]);
+  });
+
+  it("duas frações, uma completa e outra só com retido, valida (regra é pelo menos uma)", () => {
+    expect(faltando({ ret_pct_75: 40, graos_75: graosOk, ret_pct_63: 30 })).toEqual([]);
+  });
+
+  it("o rascunho continua salvando vazio", () => {
+    expect(buildZodSchema(spec).partial().safeParse({}).success).toBe(true);
   });
 });

@@ -30,7 +30,10 @@ vi.mock("@/lib/neon/session", async () => {
     ...real,
     // §Migracao-Neon: a sessão é o cookie pc_session; aqui o "usuário" vem do mock.
     jwtDaSessao: async () => ({ jwt: "jwt-teste", renovado: false }),
-    verificarJwt: async () => (await getUserMock())?.data?.user ?? null,
+    verificarJwtDetalhado: async () => {
+      const u = (await getUserMock())?.data?.user ?? null;
+      return u ? { estado: "ok", user: u } : { estado: "invalido" };
+    },
   };
 });
 vi.mock("@/lib/neon/auth-client", () => ({ signOut: (...a: unknown[]) => undefined }));

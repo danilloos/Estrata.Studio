@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { NOME_CURTO } from "@/lib/brand";
+import { NOME_PRODUTO } from "@/lib/brand";
 import { useState } from "react";
 import { StatusBadge, ALL_STATUS } from "@/components/ui/StatusBadge";
 import { TipBasic } from "@/components/ui/TipBasic";
@@ -12,7 +12,6 @@ import { FormPanel } from "@/components/ui/FormPanel";
 import { Dropzone } from "@/components/ui/Dropzone";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import {
-BrandIcon,
 BrandLockup,
 BrandWordmark,
 } from "@/components/brand/BrandMark";
@@ -72,24 +71,21 @@ dark ? "text-parchment" : "text-forest-ink"
 >
 <span className="font-mono text-[9px] opacity-70">{note}</span>
 </div>
-<p className="mt-1 font-mono text-[10px] text-stone">{name}</p>
+<p className="mt-1 font-mono text-[12px] text-stone">{name}</p>
 </div>
 );
 }
 
 function SectionTitle({
-eyebrow,
 title,
 children,
 }: {
-eyebrow: string;
 title: string;
 children?: React.ReactNode;
 }) {
 return (
 <div className="mb-4">
-<div className="pill-category inline-block">{eyebrow}</div>
-<h2 className="mt-2.5 font-display text-app-h2 text-forest-ink">
+<h2 className="font-display text-app-h2 text-forest-ink">
 {title}
 </h2>
 {children && (
@@ -124,13 +120,13 @@ return (
 Swatch — fundação de design
 </h1>
 <p className="mt-1 text-app-body text-lichen max-w-2xl">
-Paleta VDC × forma Lattice. Nenhuma cor é hardcoded fora de{" "}
+Nenhuma cor é hardcoded fora de{" "}
 <code className="font-mono text-app-label text-saffron">
 globals.css
 </code>{" "}
 e{" "}
 <code className="font-mono text-app-label text-saffron">
-tailwind.config.ts
+DESIGN.md
 </code>
 .
 </p>
@@ -138,40 +134,27 @@ tailwind.config.ts
 
 {/* ---- Marca ---- */}
 <section className="mb-10">
-<SectionTitle eyebrow="Marca" title="Testemunho em estratos">
-Quatro anéis concêntricos = camadas do pavimento (revestimento, base,
-sub-base, subleito), uma cor da rampa por anel, núcleo ciano.
+<SectionTitle title="Logomarca e símbolo">
+O nome inteiro em letras próprias, com o S em três camadas. O símbolo sozinho
+sai só em etiqueta, ícone do aplicativo e espaço apertado.
 </SectionTitle>
-<div className="flex items-center gap-8 rounded-card bg-paper p-6 elev-lattice">
-<div className="flex flex-col items-center gap-2">
-<BrandIcon size={56} />
-<span className="font-mono text-[10px] text-stone">multicolor</span>
-</div>
-<div className="flex flex-col items-center gap-2">
-<div className="rounded-sm bg-forest-ink p-3">
-<BrandIcon size={56} variant="reverse" />
-</div>
-<span className="font-mono text-[10px] text-stone">reverse</span>
-</div>
-<div className="flex flex-col items-center gap-2 text-forest-ink">
-<BrandIcon size={56} variant="mono" />
-<span className="font-mono text-[10px] text-stone">mono</span>
-</div>
-<div className="flex flex-col gap-3 border-l border-data pl-8">
+<div className="flex flex-wrap items-center gap-8 rounded-card bg-paper p-6 text-forest-ink elev-lattice">
 <BrandWordmark size={28} />
-<BrandWordmark size={20} short />
+<div className="rounded-sm bg-forest-ink p-4 text-paper">
+<BrandWordmark size={28} variant="reverse" />
 </div>
+<BrandWordmark size={28} variant="mono" />
+<BrandWordmark size={16} />
 </div>
 </section>
 
 {/* ---- Paleta ---- */}
 <section className="mb-10">
-<SectionTitle eyebrow="Paleta" title="Canvas, acento, status, seção">
-O acento é a única faixa que muda por tenant. Status é FIXO — nunca
-repintado. O CTA primário é sempre Forest Ink.
+<SectionTitle title="Canvas, acento, status, seção">
+Azul no que se aciona, amarelo só no item ativo do menu. Iguais para todo cliente.
 </SectionTitle>
 
-<p className="mb-2 font-mono text-app-eyebrow uppercase text-stone">
+<p className="mb-2 text-app-eyebrow text-stone">
 Canvas &amp; estrutura
 </p>
 <div className="mb-6 grid grid-cols-4 gap-3 md:grid-cols-7">
@@ -184,8 +167,8 @@ Canvas &amp; estrutura
 <Swatch name="mist" className="bg-mist" note="metadado" dark />
 </div>
 
-<p className="mb-2 font-mono text-app-eyebrow uppercase text-stone">
-Acento do tenant · repintado em runtime
+<p className="mb-2 text-app-eyebrow text-stone">
+Azul da placa de km e amarelo da faixa (só 300, no menu)
 </p>
 <div className="mb-6 grid grid-cols-5 gap-3">
 <Swatch name="accent.50" className="bg-accent-50" />
@@ -195,45 +178,32 @@ Acento do tenant · repintado em runtime
 <Swatch name="accent.900" className="bg-accent-900" dark />
 </div>
 
-<p className="mb-2 font-mono text-app-eyebrow uppercase text-stone">
+<p className="mb-2 text-app-eyebrow text-stone">
 Marca &amp; destaque
 </p>
-<div className="mb-6 grid grid-cols-3 gap-3">
-<Swatch name="meadow" className="bg-meadow" note="só category pill" />
+<div className="mb-6 grid grid-cols-2 gap-3">
 <Swatch name="amber" className="bg-amber" note="dot/borda" />
 <Swatch name="saffron" className="bg-saffron" note="texto técnico" dark />
 </div>
 
-<p className="mb-2 font-mono text-app-eyebrow uppercase text-stone">
-Status · FIXO, nunca por tenant
+<p className="mb-2 text-app-eyebrow text-stone">
+Situação · fixa, nunca por cliente
 </p>
 <div className="mb-6 flex flex-wrap gap-2">
-<span className="inline-flex items-center gap-2 rounded-badge bg-status-ok-bg px-3 py-1.5 text-app-label text-status-ok-text">
-<span className="h-2 w-2 rounded-full bg-status-ok-dot" />
-Conforme
-</span>
-<span className="inline-flex items-center gap-2 rounded-badge bg-status-warn-bg px-3 py-1.5 text-app-label text-status-warn-text">
-<span className="h-2 w-2 rounded-full bg-status-warn-dot" />
-Atenção
-</span>
-<span className="inline-flex items-center gap-2 rounded-badge bg-status-block-bg px-3 py-1.5 text-app-label text-status-block-text">
-<span className="h-2 w-2 rounded-full bg-status-block-dot" />⬡ Não
-conforme
-</span>
-<span className="inline-flex items-center gap-2 rounded-badge bg-status-draft-bg px-3 py-1.5 text-app-label text-status-draft-text">
-<span className="h-2 w-2 rounded-full bg-status-draft-dot" />
-Rascunho
-</span>
+<StatusBadge status="conforme" />
+<StatusBadge status="em-execucao" />
+<StatusBadge status="nao-conforme" />
+<StatusBadge status="rascunho" />
 </div>
 
-<p className="mb-2 font-mono text-app-eyebrow uppercase text-stone">
+<p className="mb-2 text-app-eyebrow text-stone">
 Pastéis de seção · só em card contido
 </p>
 <div className="mb-6 grid grid-cols-5 gap-3">
-<Swatch name="section.overview" className="bg-section-overview" note="mint" />
-<Swatch name="section.chain" className="bg-section-chain" note="lime" />
-<Swatch name="section.lab" className="bg-section-lab" note="lavender" />
-<Swatch name="section.registry" className="bg-section-registry" note="blush" />
+<Swatch name="section.overview" className="bg-section-overview" />
+<Swatch name="section.chain" className="bg-section-chain" />
+<Swatch name="section.lab" className="bg-section-lab" />
+<Swatch name="section.registry" className="bg-section-registry" />
 <Swatch
 name="support.buttercream"
 className="bg-support-buttercream"
@@ -241,7 +211,7 @@ note="admin"
 />
 </div>
 
-<p className="mb-2 font-mono text-app-eyebrow uppercase text-stone">
+<p className="mb-2 text-app-eyebrow text-stone">
 Camada de dado · multicor categórico
 </p>
 <div className="grid grid-cols-4 gap-3 md:grid-cols-8">
@@ -258,14 +228,13 @@ Camada de dado · multicor categórico
 
 {/* ---- Tipografia ---- */}
 <section className="mb-10">
-<SectionTitle eyebrow="Tipografia" title="Três famílias, duas escalas">
-Space Grotesk (marca/display), Inter (UI/corpo/grade), IBM Plex Mono
-(todo dado técnico, com numeral tabular). A escala de marketing é
-exclusiva do login e de vazios grandes.
+<SectionTitle title="Uma família, duas escalas">
+Overpass em tudo. Dado técnico usa algarismos de largura fixa. A escala
+maior é exclusiva do login e de vazios grandes.
 </SectionTitle>
 <div className="grid gap-4 md:grid-cols-2">
 <div className="rounded-card bg-paper p-5 elev-lattice">
-<p className="mb-3 font-mono text-app-eyebrow uppercase text-stone">
+<p className="mb-3 text-app-eyebrow text-stone">
 Escala de aplicação
 </p>
 <p className="font-display text-app-h1 text-forest-ink">
@@ -285,11 +254,11 @@ Cell · 1.284,6 t · 4,82 %
 </p>
 </div>
 <div className="rounded-card bg-paper p-5 elev-lattice">
-<p className="mb-3 font-mono text-app-eyebrow uppercase text-stone">
+<p className="mb-3 text-app-eyebrow text-stone">
 Escala de marketing
 </p>
 <p className="font-display text-mkt-heading text-forest-ink">
-{NOME_CURTO}
+{NOME_PRODUTO}
 </p>
 <p className="mt-3 text-mkt-sub text-lichen">
 Sub · rastreabilidade de ponta a ponta
@@ -297,7 +266,7 @@ Sub · rastreabilidade de ponta a ponta
 <p className="mt-2 text-mkt-body text-lichen">
 Body · 16px, altura 1,30.
 </p>
-<p className="mt-3 font-mono text-mkt-caption uppercase text-stone">
+<p className="mt-3 text-mkt-caption text-stone">
 Caption · rótulo técnico
 </p>
 </div>
@@ -306,22 +275,20 @@ Caption · rótulo técnico
 
 {/* ---- Forma ---- */}
 <section className="mb-10">
-<SectionTitle eyebrow="Forma" title="Elevação, borda de dado, pílula">
-Card usa a pilha de sombra + anel de 1px. Tabela e grade usam borda
-REAL — ali a linha é informação, não decoração. Nenhum canto vivo em
-elemento interativo.
+<SectionTitle title="Elevação, borda de dado, pílula">
+Cartão, tabela e grade usam uma linha fina de 1px, sem sombra. Cantos de 4px.
 </SectionTitle>
 <div className="grid gap-4 md:grid-cols-3">
 <div className="rounded-card bg-paper p-5 elev-lattice">
-<p className="font-mono text-app-eyebrow uppercase text-stone">
+<p className="text-app-eyebrow text-stone">
 elev-lattice
 </p>
 <p className="mt-2 text-app-body text-lichen">
-Pilha de 4% em 5 camadas + anel. Substitui a borda.
+Linha de 1px em volta do cartão.
 </p>
 </div>
 <div className="rounded-card bg-paper p-5 data-border">
-<p className="font-mono text-app-eyebrow uppercase text-stone">
+<p className="text-app-eyebrow text-stone">
 data-border
 </p>
 <p className="mt-2 text-app-body text-lichen">
@@ -329,7 +296,7 @@ data-border
 </p>
 </div>
 <div className="flex flex-col items-start gap-3 rounded-card bg-paper p-5 elev-lattice">
-<p className="font-mono text-app-eyebrow uppercase text-stone">
+<p className="text-app-eyebrow text-stone">
 Par de botões
 </p>
 <div className="flex gap-2">
@@ -340,7 +307,7 @@ Validar ficha
 Cancelar
 </button>
 </div>
-<span className="font-mono text-[10px] text-stone">
+<span className="font-mono text-[12px] text-stone">
 preenchido = Forest Ink, nunca o acento
 </span>
 </div>
@@ -348,11 +315,9 @@ preenchido = Forest Ink, nunca o acento
 </section>
 
 <SectionTitle
-eyebrow="Componentes"
 title="Primitivos herdados"
 >
-Ainda no desenho anterior — repintados pela camada de compat, refinados
-por arquétipo em T-87/T-89.
+Peças reutilizadas em todas as telas.
 </SectionTitle>
 
 <section className="mt-6 rounded-lg border border-subtle bg-white p-5 elev-lattice">
@@ -509,7 +474,7 @@ ctaLabel="+ Nova NF-e"
 >
 <div className="grid grid-cols-2 gap-4">
 <label className="flex flex-col gap-1">
-<span className="text-app-label uppercase text-lichen">
+<span className="text-app-label text-lichen">
 Número *
 </span>
 <input
@@ -519,7 +484,7 @@ placeholder="NF-0001"
 />
 </label>
 <label className="flex flex-col gap-1">
-<span className="text-app-label uppercase text-lichen">
+<span className="text-app-label text-lichen">
 Fornecedor *
 </span>
 <input

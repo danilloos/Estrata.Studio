@@ -8,24 +8,21 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser, requireActiveObra, podeEscrever, SO_CONSULTA } from "@/lib/auth";
-import {
-  AJUSTE_ESTOQUE_FORM_SCHEMA,
-  buildAjusteEstoqueInsert,
-} from "@/lib/estoque_ligante/schema";
-import { createAjusteEstoque } from "@/lib/estoque_ligante/queries";
 import { AJUSTE_RAP_FORM_SCHEMA, buildAjusteRapInsert } from "@/lib/estoque_rap/schema";
 import { createAjusteRap } from "@/lib/estoque_rap/queries";
 import { getUsinaById } from "@/lib/usina/queries";
 import {
+  DENSIDADE_TANQUE_SCHEMA,
   TANQUE_LIGANTE_FORM_SCHEMA,
   buildTanqueLiganteInsert,
 } from "@/lib/tanque_ligante/schema";
 import {
   createTanqueLigante,
+  definirDensidadeTanque,
   desativarTanqueLigante,
 } from "@/lib/tanque_ligante/queries";
 
-import { erroDeCampo } from "@/lib/form/field-errors";
+import { erroDeCampo, fieldErrorsFrom } from "@/lib/form/field-errors";
 export interface AjusteActionState {
   ok: boolean;
   id?: string;
@@ -33,42 +30,6 @@ export interface AjusteActionState {
   fieldErrors?: Record<string, string>;
 }
 
-
-/** Item do form de ligante dentro da usina — a usina já é o contexto da página. */
-const AJUSTE_LIGANTE_ITEM_SCHEMA = AJUSTE_ESTOQUE_FORM_SCHEMA.omit({
-  usina_id: true,
-});
-
-export async function criarAjusteLiganteAction(
-  usinaId: string,
-  input: unknown
-): Promise<AjusteActionState> {
-  // T-117: autenticar ANTES de validar. Sem impacto de segurança real (a
-  // escrita adiante passa por RLS), mas valida-primeiro gasta trabalho em
-  // request não autenticado e inverte a ordem que o resto do projeto usa.
-  await requireUser();
-  const obraId = await requireActiveObra();
-  if (!(await podeEscrever())) return { ok: false, error: SO_CONSULTA };
-
-  const parsed = AJUSTE_LIGANTE_ITEM_SCHEMA.safeParse(input);
-  if (!parsed.success) return erroDeCampo<AjusteActionState>(parsed.error);
-
-  const usina = await getUsinaById(usinaId, obraId);
-  if (!usina) {
-    return { ok: false, error: "Usina não encontrada nesta obra — recarregue a página." };
-  }
-
-  const payload = buildAjusteEstoqueInsert(
-    { ...parsed.data, usina_id: usinaId },
-    obraId
-  );
-  const result = await createAjusteEstoque(payload);
-  if (result.error) return { ok: false, error: result.error };
-
-  revalidatePath(`/usinas/${usinaId}`);
-  revalidatePath("/usinas");
-  return { ok: true, id: result.id };
-}
 
 export async function criarAjusteRapAction(
   usinaId: string,
@@ -123,6 +84,29 @@ export async function criarTanqueLiganteAction(
 
   revalidatePath(`/usinas/${usinaId}`);
   return { ok: true, id: result.id };
+}
+
+/** Densidade a 20 °C do tanque: vale para a medição quando a última carga chegou sem a dela. */
+export async function definirDensidadeTanqueAction(
+  usinaId: string,
+  tanqueId: string,
+  input: unknown
+): Promise<{ ok: true } | { ok: false; error: string; fieldErrors?: Record<string, string> }> {
+  await requireUser();
+  const obraId = await requireActiveObra();
+  if (!(await podeEscrever())) return { ok: false, error: SO_CONSULTA };
+
+  const parsed = DENSIDADE_TANQUE_SCHEMA.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Verifique os campos.", fieldErrors: fieldErrorsFrom(parsed.error.issues) };
+
+  const usina = await getUsinaById(usinaId, obraId);
+  if (!usina) {
+    return { ok: false, error: "Usina não encontrada nesta obra — recarregue a página." };
+  }
+
+  const result = await definirDensidadeTanque(usinaId, tanqueId, parsed.data.densidade20);
+  if (result.ok) revalidatePath(`/usinas/${usinaId}`);
+  return result;
 }
 
 export async function desativarTanqueLiganteAction(

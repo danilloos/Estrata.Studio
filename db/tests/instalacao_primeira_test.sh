@@ -149,7 +149,18 @@ contem "  cita a empresa dona do slug" "$SAIDA" "$EMPRESA"
 cli "${PFX}a" "${OUTRA[@]}" --forcar
 espera "com --forcar: cria (saída 0)" "$RC" "0"
 espera "  duas empresas" "$(q ${PFX}a 'select count(*) from public.tenant')" "2"
-espera "  dois administradores da plataforma" "$(q ${PFX}a 'select count(*) from public.platform_admin')" "2"
+contem "  diz que o usuário administra só a empresa" "$SAIDA" "Esta instalação já tem administrador da plataforma. O usuário criado administra só a empresa Outra Concessionária Exemplo."
+espera "  P-12: continua UM só administrador da plataforma" "$(q ${PFX}a 'select count(*) from public.platform_admin')" "1"
+espera "  P-12: o administrador da empresa nova NÃO é da plataforma" "$(q ${PFX}a "select count(*) from public.platform_admin pa join neon_auth.\"user\" u on u.id=pa.id where u.email='bruno@exemplo.com.br'")" "0"
+espera "  mas é administrador da empresa nova" "$(q ${PFX}a "select count(*) from public.app_user a join public.tenant t on t.id=a.tenant_id where a.email='bruno@exemplo.com.br' and a.is_tenant_admin and t.slug='outra-exemplo'")" "1"
+ANTES=$(resumo "${PFX}a")
+cli "${PFX}a" "${OUTRA[@]}" --forcar
+espera "  repetir a 2ª empresa: saída 0, nada mudou nem concede depois" "$RC$(resumo ${PFX}a)" "0$ANTES"
+q "${PFX}a" "update neon_auth.\"user\" set banned=true where email='$EMAIL'" >/dev/null
+cli "${PFX}a" --empresa "Empresa Sem Admin Ativo" --slug sem-admin-ativo --concessao "Concessão Três" --admin-nome "Carla Exemplo" --admin-email carla@exemplo.com.br
+espera "  único administrador da plataforma bloqueado: nova empresa passa sem --forcar (saída 0)" "$RC" "0"
+espera "  e a Carla vira administradora da plataforma (instalação ficou sem ninguém ativo)" "$(q ${PFX}a "select count(*) from public.platform_admin pa join neon_auth.\"user\" u on u.id=pa.id where u.email='carla@exemplo.com.br'")" "1"
+q "${PFX}a" "update neon_auth.\"user\" set banned=false where email='$EMAIL'; delete from public.platform_admin where id=(select id from neon_auth.\"user\" where email='carla@exemplo.com.br')" >/dev/null
 cli "${PFX}a" --empresa "Terceira" --slug terceira-exemplo --concessao "Terceira" --admin-nome "Ana Exemplo" --admin-email "$EMAIL" --forcar
 espera "e-mail já usado em outra empresa: recusa" "$RC" "1"
 contem "  explica" "$SAIDA" "outra empresa"

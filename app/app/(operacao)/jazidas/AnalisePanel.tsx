@@ -29,6 +29,7 @@ import type {
 import type { CbrDerivado } from "@/lib/jazida/ponte";
 import type { JazidaAnaliseRow, JazidaEvidenciaRow } from "@/lib/jazida_ciclo/schema";
 import { criarAnaliseAction, type AnaliseActionState } from "./ciclo_actions";
+import { SalvarIcon } from "@/components/icons/acao";
 
 /**
  * AnalisePanel (T-123) — score de viabilidade + validação humana obrigatória.
@@ -394,8 +395,9 @@ function NovaAnaliseForm({
               onClick={onSalvar}
               disabled={pending || !parecer.trim()}
               data-testid="analise-salvar"
-              className="text-caption text-accent-700 underline disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap text-caption text-accent-700 underline disabled:opacity-60"
             >
+              <SalvarIcon width={16} height={16} />
               {pending ? "Salvando…" : "Salvar análise"}
             </button>
             <button
@@ -430,7 +432,7 @@ function AptidaoPorCamada({ cbrMedioPct }: { cbrMedioPct: number | null }) {
   ];
   return (
     <div className="rounded-input border border-data p-3" data-testid="aptidao-por-camada">
-      <p className="text-app-label text-lichen uppercase tracking-[0.06em] mb-1.5">
+      <p className="text-app-label text-lichen mb-1.5">
         Aptidão por camada (CBR)
       </p>
       <ul className="space-y-1 list-none p-0 m-0">

@@ -48,12 +48,14 @@
  */
 
 import type { FichaSpec } from "./_types";
+import { comFaixas } from "./_faixas_campos";
+import { ATRIBUTOS_GMM } from "./_gmm";
 
 // ----------------------------------------------------------------------------
 // Catálogo FE19 — const única exportada
 // ----------------------------------------------------------------------------
 
-export const FE19_DUI: FichaSpec = {
+export const FE19_DUI: FichaSpec = comFaixas({
   fe_code: "FE19",
   familia: "misturas_asfalticas",
   titulo: "Danos por Umidade Induzida (DUI)",
@@ -219,6 +221,7 @@ export const FE19_DUI: FichaSpec = {
       tooltip:
         "Banho a 25 ºC por 2 h a 3 h antes da ruptura (DNIT 180/2018-ME §6.5 h)).",
     },
+    ...ATRIBUTOS_GMM,
   ],
   resultado_bruto: [
     {
@@ -1587,4 +1590,4 @@ export const FE19_DUI: FichaSpec = {
     "grau_saturacao_cond_3_pct",
     "rt_desvio_status",
   ],
-};
+});

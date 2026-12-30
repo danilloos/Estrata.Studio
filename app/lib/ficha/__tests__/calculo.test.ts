@@ -6,6 +6,7 @@ const fe02Mock = vi.fn();
 const brutoMock = vi.fn();
 
 vi.mock("server-only", () => ({}));
+vi.mock("@/lib/ficha/gmm_leitura", () => ({ contextoGmm: async () => undefined }));
 vi.mock("@/lib/ficha/valores_projeto", () => ({
   valoresDeProjeto: (...a: unknown[]) => projetoMock(...a),
   resolverFe02Ref: (...a: unknown[]) => fe02Mock(...a),

@@ -4,7 +4,7 @@
  */
 import type { maplibregl } from "@/lib/maplibre";
 import { CHART_COLORS } from "@/lib/theme/chart-colors";
-import { ICONES, ICONE_CAMADAS } from "@/lib/domain/obra/icones";
+import { ICONES, ICONE_CAMADAS, type DesenhoObra } from "@/lib/domain/obra/icones";
 import { SITUACOES, type SituacaoObra } from "@/lib/domain/obra/escolha";
 import { CAMADAS, CAMADA_ICONE, type CamadaId } from "@/lib/domain/obra/pontos";
 
@@ -31,7 +31,7 @@ const TRACO = 2; // unidades da grade 24
 
 type Ctx = CanvasRenderingContext2D;
 
-function desenhar(ctx: Ctx, paths: readonly string[], cor: string, traco: string) {
+function desenhar(ctx: Ctx, icone: DesenhoObra, cor: string, traco: string) {
   ctx.clearRect(0, 0, LADO, LADO);
   ctx.beginPath();
   ctx.arc(LADO / 2, LADO / 2, RAIO_ANEL, 0, Math.PI * 2);
@@ -47,15 +47,17 @@ function desenhar(ctx: Ctx, paths: readonly string[], cor: string, traco: string
   ctx.scale(escala, escala);
   ctx.strokeStyle = traco;
   ctx.lineWidth = TRACO;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  for (const d of paths) ctx.stroke(new Path2D(d));
+  ctx.lineCap = "square";
+  ctx.lineJoin = "miter";
+  ctx.fillStyle = traco;
+  ctx.fill(new Path2D(icone.cheio), "evenodd");
+  ctx.stroke(new Path2D(icone.traco));
   ctx.restore();
 }
 
 /**
  * Pares (ícone, variante, cor do disco, cor do traço): tipo de obra × situação, e camada × cor da camada.
- * Discos de situação são claros (teal/âmbar/cinza) → traço escuro; discos de camada são escuros → traço branco.
+ * Discos de situação e de camada são escuros → traço branco (`mapContornoPonto`).
  * Assim o ícone passa de 3:1 contra o disco (WCAG 1.4.11).
  */
 function variantes(): [string, string, string, string][] {
@@ -63,7 +65,7 @@ function variantes(): [string, string, string, string][] {
   const pares: [string, string, string, string][] = [];
   for (const icone of Object.keys(ICONES)) {
     if (camadas.has(icone)) continue;
-    for (const s of SITUACOES) pares.push([icone, s, COR_SITUACAO[s], CHART_COLORS.forestInk]);
+    for (const s of SITUACOES) pares.push([icone, s, COR_SITUACAO[s], CHART_COLORS.mapContornoPonto]);
   }
   for (const c of CAMADAS) pares.push([CAMADA_ICONE[c], c, COR_CAMADA[c], CHART_COLORS.mapContornoPonto]);
   return pares;
