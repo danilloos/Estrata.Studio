@@ -88,7 +88,6 @@ describe("lerContas: saldo", () => {
     const r = await lerContas();
     expect(h.rpc).toHaveBeenCalledWith("ligante_contas");
     expect(r.ok && r.contas[0].saldo).toEqual({
-      abertaEm: "2026-12-01T10:00:00Z",
       saldoT: 96.2,
       ultima: { id: "m2", em: "2026-12-10T10:30:00Z", t: 108, teoricoT: 110.1, diferencaT: -2.1, decisao: "ajustar", decididoEm: "2026-12-10T12:00:00Z" },
       massaSemDescontoT: 0,

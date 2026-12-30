@@ -28,7 +28,7 @@ import type { ExtratoVista } from "../Extrato";
 import { PainelLigantes } from "../PainelLigantes";
 
 const saldo = (extra: Partial<SaldoVista> = {}): SaldoVista => ({
-  abertaEm: "2026-12-01T10:00:00Z", saldoT: 96.2, massaSemDescontoT: 0,
+  saldoT: 96.2, massaSemDescontoT: 0,
   ultima: { id: "m2", em: "2026-12-10T10:00:00Z", t: 108, teoricoT: 110.1, diferencaT: -2.1, decisao: null, decididoEm: null }, ...extra,
 });
 const conta = (extra: Partial<ContaVista> = {}): ContaVista => ({
@@ -37,7 +37,7 @@ const conta = (extra: Partial<ContaVista> = {}): ContaVista => ({
   pedidos: [{
     id: "p12", numero: 12, obraId: "o1", obraNome: "Obra Norte", fornecedorNome: "Fornecedor Exemplo", quantidadeT: 120, previstoPara: null, observacao: null,
     criadoEm: "2026-12-02T10:00:00Z", encerradoEm: null, encerradoMotivo: null, situacao: "a_caminho", recebidoT: 0, aCaminhoT: 30, faltaT: 90,
-    entregas: [{ id: "e2", previstaT: 30, criadaEm: "2026-12-10T10:00:00Z", canceladaEm: null, canceladaMotivo: null, situacao: "a_caminho", recebimento: null }],
+    entregas: [{ id: "e2", previstaT: 30, situacao: "a_caminho", recebimento: null }],
   }],
   ...extra,
 });

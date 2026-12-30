@@ -7,16 +7,17 @@ import { avisarSeSessaoExpirada } from "@/lib/session-timeout";
 import { FormPanel } from "@/components/ui/FormPanel";
 import { FieldGroup } from "@/components/ui/FieldGroup";
 import { inputClsPaper } from "@/components/ui/inputCls";
+import { MOTIVO_MAX } from "@/lib/ligante_conta/schema";
 import type { AcaoLigante } from "./actions";
 
 /** Campo de 56 px e fonte de 16 px: o caminhoneiro e o fiscal digitam de luva, no sol. */
-export const CAMPO = "min-h-14 text-base";
+const CAMPO = "min-h-14 text-base";
 export const campoCls = (erro?: string) => `${inputClsPaper(!!erro)} ${CAMPO}`;
 export const AREA_MOTIVO = `${campoCls()} min-h-24`;
 
 type Erros = Record<string, string>;
 
-export interface AcaoPanelProps {
+interface AcaoPanelProps {
   title: string;
   subtitle?: string;
   ctaLabel: string;
@@ -127,7 +128,30 @@ export function OpcaoRadio({ titulo, detalhe, ...input }: { titulo: string; deta
 export function CampoMotivo({ id, label, erro }: { id: string; label: string; erro?: string }) {
   return (
     <Campo id={id} label={label} erro={erro}>
-      <textarea id={id} name="motivo" rows={3} maxLength={500} className={AREA_MOTIVO} />
+      <textarea id={id} name="motivo" rows={3} maxLength={MOTIVO_MAX} className={AREA_MOTIVO} />
     </Campo>
+  );
+}
+
+/** Opções de uma lista. */
+export function Opcoes({ itens }: { itens: readonly { id: string; nome: string }[] }) {
+  return itens.map((i) => (
+    <option key={i.id} value={i.id}>
+      {i.nome}
+    </option>
+  ));
+}
+
+/** Ação que só pede o motivo: encerrar, cancelar ou anular. `campo`: nome do identificador no esquema. O botão que abre e o que grava dizem o mesmo. */
+export function PainelMotivo({ campo, valor, motivoId, rotulo, acao, ...painel }: { campo: string; valor: string; motivoId: string; rotulo: string; acao: string } & Pick<AcaoPanelProps, "title" | "subtitle" | "executar">) {
+  return (
+    <AcaoPanel {...painel} ctaLabel={acao} enviarLabel={acao}>
+      {(erros) => (
+        <>
+          <input type="hidden" name={campo} value={valor} />
+          <CampoMotivo id={motivoId} label={rotulo} erro={erros.motivo ?? erros[campo]} />
+        </>
+      )}
+    </AcaoPanel>
   );
 }

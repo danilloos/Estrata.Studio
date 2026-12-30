@@ -1,7 +1,7 @@
 import "server-only";
 import { classificarErroBanco, mensagemErroBanco, type ErroBancoEntrada, type MensagensErroBanco } from "@/lib/db/erro";
 import { lerPaginado, type ConsultaPaginavel } from "@/lib/db/paginar";
-import { resumoPedido, situacaoEntrega, somaACaminho, type EntregaEntrada } from "@/lib/domain/ligante/pedido";
+import { resumoPedido, situacaoEntrega, somaACaminho } from "@/lib/domain/ligante/pedido";
 import { logger } from "@/lib/logger";
 import { createServerClient } from "@/lib/supabase-server";
 import {
@@ -236,22 +236,25 @@ export const decidirMedicao = (v: { medicaoId: string; decisao: DecisaoMedicao; 
   chamar("ligante_medicao_decidir", { p_medicao: v.medicaoId, p_decisao: v.decisao, p_diferenca: v.diferencaT, p_motivo: v.motivo });
 export const anularMedicao = (v: { medicaoId: string; motivo: string }) => chamar("ligante_medicao_anular", { p_medicao: v.medicaoId, p_motivo: v.motivo });
 
+const TABELA_DO_ALVO = {
+  pedidoId: "ligante_pedido",
+  entregaId: "ligante_entrega",
+  saidaId: "ligante_saida_direta",
+  medicaoId: "ligante_medicao",
+  contaId: "ligante_conta",
+} as const;
+
 /** Usina do pedido, da entrega, da saída direta, da medição ou da conta, lida com a sessão (a RLS esconde o que ela não alcança). Não achou ou deu erro: null. */
 export async function usinaDoAlvo(
   alvo: { pedidoId: string } | { entregaId: string } | { saidaId: string } | { medicaoId: string } | { contaId: string }
 ): Promise<string | null> {
   const supabase = await createServerClient();
-  const consulta =
-    "pedidoId" in alvo
-      ? supabase.from("ligante_pedido").select("conta:ligante_conta(usina_id)").eq("id", alvo.pedidoId)
-      : "entregaId" in alvo
-        ? supabase.from("ligante_entrega").select("conta:ligante_conta(usina_id)").eq("id", alvo.entregaId)
-        : "saidaId" in alvo
-          ? supabase.from("ligante_saida_direta").select("conta:ligante_conta(usina_id)").eq("id", alvo.saidaId)
-          : "medicaoId" in alvo
-            ? supabase.from("ligante_medicao").select("conta:ligante_conta(usina_id)").eq("id", alvo.medicaoId)
-            : supabase.from("ligante_conta").select("usina_id").eq("id", alvo.contaId);
-  const { data, error } = await consulta.maybeSingle();
+  const [chave, id] = Object.entries(alvo)[0] as [keyof typeof TABELA_DO_ALVO, string];
+  const { data, error } = await supabase
+    .from(TABELA_DO_ALVO[chave])
+    .select(chave === "contaId" ? "usina_id" : "conta:ligante_conta(usina_id)")
+    .eq("id", id)
+    .maybeSingle();
   if (error || !data) {
     if (error) logger.warn({ err: error }, "[ligante_conta.usinaDoAlvo]");
     return null;
@@ -277,7 +280,6 @@ interface LinhaRecebimento {
   nota_serie: string | null;
   tanque_id: string | null;
   chegou_em: string;
-  motivo_correcao: string | null;
   densidade_20_kgm3: string | number | null;
 }
 interface LinhaEntrega {
@@ -285,7 +287,6 @@ interface LinhaEntrega {
   prevista_t: string | number;
   criado_em: string;
   cancelada_em: string | null;
-  cancelada_motivo: string | null;
   recebimentos: LinhaRecebimento[] | null;
 }
 interface LinhaPedido {
@@ -310,7 +311,7 @@ interface LinhaTanque {
   ligante_id: string;
 }
 
-export type LeituraContas = { ok: true; contas: ContaVista[] } | { ok: false; indisponivel: boolean; error: string };
+type LeituraContas = { ok: true; contas: ContaVista[] } | { ok: false; indisponivel: boolean; error: string };
 
 /** Tabela ou função que este banco ainda não tem. */
 export const BANCO_ANTIGO = new Set(["42P01", "PGRST205", "42883", "PGRST202"]);
@@ -335,7 +336,6 @@ interface LinhaSaldo {
 function saldoVisto(s: LinhaSaldo | undefined): SaldoVista | null {
   if (!s?.aberta_em || s.saldo_t === null) return null;
   return {
-    abertaEm: s.aberta_em,
     saldoT: Number(s.saldo_t),
     ultima:
       s.ultima_medicao_id && s.ultima_medicao_em
@@ -364,35 +364,14 @@ function entregaVista(e: LinhaEntrega): EntregaVista {
     notaSerie: ultima.nota_serie,
     tanqueId: ultima.tanque_id,
     chegouEm: ultima.chegou_em,
-    motivoCorrecao: ultima.motivo_correcao,
     densidade20: num(ultima.densidade_20_kgm3),
   };
-  const entrada: EntregaEntrada = { previstaT: Number(e.prevista_t), cancelada: e.cancelada_em !== null, recebimento: recebimento && { pesoT: recebimento.pesoT, anulado: recebimento.anulado } };
-  return {
-    id: e.id,
-    previstaT: entrada.previstaT,
-    criadaEm: e.criado_em,
-    canceladaEm: e.cancelada_em,
-    canceladaMotivo: e.cancelada_motivo,
-    situacao: situacaoEntrega(entrada),
-    recebimento,
-  };
+  return { id: e.id, previstaT: Number(e.prevista_t), situacao: situacaoEntrega({ cancelada: e.cancelada_em !== null, recebimento }), recebimento };
 }
-
-const paraEntrada = (e: EntregaVista): EntregaEntrada => ({
-  previstaT: e.previstaT,
-  cancelada: e.situacao === "cancelada",
-  recebimento: e.recebimento && { pesoT: e.recebimento.pesoT, anulado: e.recebimento.anulado },
-});
 
 function pedidoVisto(p: LinhaPedido): PedidoVista {
   const entregas = [...(p.entregas ?? [])].sort((a, b) => a.criado_em.localeCompare(b.criado_em)).map(entregaVista);
   const quantidadeT = Number(p.quantidade_t);
-  const resumo = resumoPedido({
-    quantidadeT,
-    encerrado: p.encerrado_em !== null,
-    entregas: entregas.map(paraEntrada),
-  });
   return {
     id: p.id,
     numero: p.numero,
@@ -406,7 +385,7 @@ function pedidoVisto(p: LinhaPedido): PedidoVista {
     encerradoEm: p.encerrado_em,
     encerradoMotivo: p.encerrado_motivo,
     entregas,
-    ...resumo,
+    ...resumoPedido({ quantidadeT, encerrado: p.encerrado_em !== null, entregas }),
   };
 }
 
@@ -467,7 +446,7 @@ export async function lerContas(contaId?: string): Promise<LeituraContas> {
     const q = supabase
       .from("ligante_pedido")
       .select(
-        "id, numero, conta_id, obra_id, quantidade_t, previsto_para, observacao, criado_em, encerrado_em, encerrado_motivo, obra:obra(nome), fornecedor:fornecedor(nome), entregas:ligante_entrega(id, prevista_t, criado_em, cancelada_em, cancelada_motivo, recebimentos:ligante_recebimento(numero, peso_t, anulado, nota_numero, nota_serie, tanque_id, chegou_em, motivo_correcao, densidade_20_kgm3))"
+        "id, numero, conta_id, obra_id, quantidade_t, previsto_para, observacao, criado_em, encerrado_em, encerrado_motivo, obra:obra(nome), fornecedor:fornecedor(nome), entregas:ligante_entrega(id, prevista_t, criado_em, cancelada_em, recebimentos:ligante_recebimento(numero, peso_t, anulado, nota_numero, nota_serie, tanque_id, chegou_em, densidade_20_kgm3))"
       );
     return (contaId ? q.eq("conta_id", contaId) : q) as unknown as ConsultaPaginavel;
   }, ["numero"]);
@@ -490,7 +469,7 @@ export async function lerContas(contaId?: string): Promise<LeituraContas> {
         liganteNome: c.ligante?.nome ?? "",
         digitaToneladas: c.ligante?.categoria === "asfalto_diluido",
         minimoT: c.minimo_t === null ? null : Number(c.minimo_t),
-        aCaminhoT: somaACaminho(meusPedidos.flatMap((p) => p.entregas.map(paraEntrada))),
+        aCaminhoT: somaACaminho(meusPedidos.flatMap((p) => p.entregas)),
         tanques: tanques.rows.filter((t) => t.usina_id === c.usina_id && t.ligante_id === c.ligante_id).map((t) => ({ id: t.id, codigo: t.codigo })),
         pedidos: meusPedidos,
         saldo: saldoVisto(saldoDe.get(c.id)),

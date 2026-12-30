@@ -12,25 +12,28 @@ export interface EntregaEntrada {
   recebimento: { pesoT: number; anulado: boolean } | null;
 }
 
+/** Entrega com a situação já derivada: é o que as somas leem. */
+export type EntregaSituada = Pick<EntregaEntrada, "previstaT" | "recebimento"> & { situacao: SituacaoEntrega };
+
 /** Soma com 3 casas (toneladas) para não carregar ruído de ponto flutuante. */
 const t3 = (n: number): number => Math.round(n * 1000) / 1000;
 
-export function situacaoEntrega(e: EntregaEntrada): SituacaoEntrega {
+export function situacaoEntrega(e: Pick<EntregaEntrada, "cancelada" | "recebimento">): SituacaoEntrega {
   if (e.cancelada) return "cancelada";
   return e.recebimento && !e.recebimento.anulado ? "recebida" : "a_caminho";
 }
 
-export function somaACaminho(entregas: readonly EntregaEntrada[]): number {
-  return t3(entregas.reduce((s, e) => (situacaoEntrega(e) === "a_caminho" ? s + e.previstaT : s), 0));
+export function somaACaminho(entregas: readonly EntregaSituada[]): number {
+  return t3(entregas.reduce((s, e) => (e.situacao === "a_caminho" ? s + e.previstaT : s), 0));
 }
 
-export function resumoPedido(p: { quantidadeT: number; encerrado: boolean; entregas: readonly EntregaEntrada[] }) {
-  const recebidoT = t3(p.entregas.reduce((s, e) => (situacaoEntrega(e) === "recebida" ? s + (e.recebimento?.pesoT ?? 0) : s), 0));
+export function resumoPedido(p: { quantidadeT: number; encerrado: boolean; entregas: readonly EntregaSituada[] }) {
+  const recebidoT = t3(p.entregas.reduce((s, e) => (e.situacao === "recebida" ? s + (e.recebimento?.pesoT ?? 0) : s), 0));
   const aCaminhoT = somaACaminho(p.entregas);
   const faltaT = Math.max(0, t3(p.quantidadeT - recebidoT - aCaminhoT));
   const situacao: SituacaoPedido = p.encerrado
     ? "encerrado"
-    : aCaminhoT > 0 || p.entregas.some((e) => situacaoEntrega(e) === "a_caminho")
+    : aCaminhoT > 0 || p.entregas.some((e) => e.situacao === "a_caminho")
       ? "a_caminho"
       : recebidoT >= p.quantidadeT
         ? "recebido"

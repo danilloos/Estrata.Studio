@@ -31,6 +31,7 @@ Quem atualiza uma instalação deve ler esta página antes ([`docs/atualizacao.m
 
 ### Alterado
 
+- **Termos: prazo de guarda e anonimização em uso** (só texto; versão 2.8 dos Termos; sem migration, sem dependência nova). O Anexo I passa a dizer "Em uso" na medida que a migration `0256` entregou. Ninguém precisa aceitar de novo. No código, o painel de ligantes ficou menor, sem mudança de tela.
 - **Nome de quem validou no arquivo da ficha** (só código; sem migration, sem dependência nova). O PDF da ficha mostrava o código interno da conta; agora mostra o nome cadastrado. A planilha passa a trazer quem validou e quando. Na tela do lote, os códigos internos saíram dos textos.
 - **Bloqueio de lote feito sem internet segue a regra do cliente** (só código; sem migration, sem dependência nova). Quando o cliente exige gestor para bloquear lote, o envio da fila sem internet passa a conferir essa regra, na obra do lote. Antes só a tela conferia.
 - **O selo "Sincronizado" do alto da tela passa a dizer a verdade** (só código; sem migration, sem dependência nova). Antes era um texto fixo, verde mesmo sem internet. Agora lê os registros guardados no aparelho: verde quando tudo foi enviado, amarelo com "Sem conexão" ou quantos faltam enviar, vermelho com quantos deram erro. Corrige também o aviso do canto, que não aparecia quando só havia registro feito em outra obra.

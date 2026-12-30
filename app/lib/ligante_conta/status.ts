@@ -91,8 +91,6 @@ export function descricaoMovimento(m: MovimentoVista): { titulo: string; detalhe
   }
 }
 
-export const SITUACOES_PEDIDO: readonly SituacaoPedido[] = ["pedido", "a_caminho", "recebido_em_parte", "recebido", "encerrado"];
-
 export const ROTULO_PEDIDO: Record<SituacaoPedido, string> = {
   pedido: "Pedido",
   a_caminho: "A caminho",
