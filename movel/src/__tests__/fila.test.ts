@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CampoOp } from "@/lib/campo/protocolo";
 import type { Api, Falha } from "../api";
 import { criarFila, podeEditar, situacaoDe } from "../fila";
+import { novaJanela } from "../janela";
 import type { Cofre } from "../sessao";
 
 const G = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
@@ -29,6 +30,8 @@ const nova = async () => {
   await f.abrir();
   return f;
 };
+const form = (id: string) => novaJanela(id, { id: G(7), rodovias: [] });
+const salvar = (f: ReturnType<typeof criarFila>, quem: string, ops: CampoOp[]) => f.guardar(quem, form(ops[0]!.sondagemId), ops);
 const subir = (f: Awaited<ReturnType<typeof nova>>, hora = AGORA) => f.enviar("tok", EU, () => hora);
 
 beforeEach(() => {
@@ -39,17 +42,49 @@ beforeEach(() => {
 
 describe("fila de envio", () => {
   it("o registro continua no aparelho depois de fechar o aplicativo", async () => {
-    await (await nova()).guardar(EU, [janela(1)]);
+    await salvar(await nova(), EU, [janela(1)]);
     const r = (await nova()).lista(EU);
     expect(r).toHaveLength(1);
     expect(r[0]).toMatchObject({ id: G(1), criadoEm: AGORA.toISOString() });
     expect(situacaoDe(r[0]!)).toBe("espera");
   });
 
+  it("rascunho fica guardado e não sobe; pronto, sobe", async () => {
+    const f = await nova();
+    await f.guardar(EU, { ...form(G(1)), km: "12+3" });
+    await subir(f);
+    expect(enviar).not.toHaveBeenCalled();
+    const r = (await nova()).lista(EU)[0]!;
+    expect(situacaoDe(r)).toBe("rascunho");
+    expect(r.form.km).toBe("12+3");
+    await salvar(f, EU, [janela(1)]);
+    await subir(f);
+    expect(f.lista(EU).map(situacaoDe)).toEqual(["enviado"]);
+  });
+
+  it("reabrir um registro que ainda espera o tira da fila até a pessoa terminar", async () => {
+    const f = await nova();
+    await salvar(f, EU, [janela(1)]);
+    await f.guardar(EU, form(G(1)));
+    await subir(f);
+    expect(enviar).not.toHaveBeenCalled();
+  });
+
+  it("apagar vale para o que ainda pode ser corrigido, nunca para o que já saiu", async () => {
+    const f = await nova();
+    await f.guardar(EU, form(G(1)));
+    await f.apagar(G(1));
+    expect(f.lista(EU)).toEqual([]);
+    await salvar(f, EU, [janela(2)]);
+    await subir(f);
+    await expect(f.apagar(G(2))).rejects.toThrow();
+    expect(f.lista(EU)).toHaveLength(1);
+  });
+
   it("envia na ordem em que foi feito e guarda o código definitivo", async () => {
     const f = await nova();
-    await f.guardar(EU, [janela(1), concluir(1)]);
-    await f.guardar(EU, [janela(2)]);
+    await salvar(f, EU, [janela(1), concluir(1)]);
+    await salvar(f, EU, [janela(2)]);
     expect(await subir(f)).toBeNull();
     expect(enviar.mock.calls.map(([op]) => [op.kind, op.sondagemId])).toEqual([
       ["janela_dados", G(1)],
@@ -64,8 +99,8 @@ describe("fila de envio", () => {
 
   it("sem resposta: para a rodada, prende a edição e reenvia o mesmo conteúdo depois", async () => {
     const f = await nova();
-    await f.guardar(EU, [janela(1)]);
-    await f.guardar(EU, [janela(2)]);
+    await salvar(f, EU, [janela(1)]);
+    await salvar(f, EU, [janela(2)]);
     enviar.mockResolvedValueOnce(falha("rede"));
     expect(await subir(f)).toMatchObject({ codigo: "rede" });
     expect(enviar).toHaveBeenCalledTimes(1);
@@ -73,7 +108,7 @@ describe("fila de envio", () => {
     const [um, dois] = (await nova()).lista(EU);
     expect(podeEditar(um!)).toBe(false);
     expect(podeEditar(dois!)).toBe(true);
-    await expect(f.guardar(EU, [janela(1, "2026-12-30T12:30:00.000Z")])).rejects.toThrow();
+    await expect(salvar(f, EU, [janela(1, "2026-12-30T12:30:00.000Z")])).rejects.toThrow();
 
     await subir(f);
     expect(f.lista(EU).map(situacaoDe)).toEqual(["enviado", "enviado"]);
@@ -81,7 +116,7 @@ describe("fila de envio", () => {
 
   it("a trava de edição já está gravada quando o envio sai", async () => {
     const f = await nova();
-    await f.guardar(EU, [janela(1)]);
+    await salvar(f, EU, [janela(1)]);
     enviar.mockImplementationOnce(async () => {
       expect(JSON.parse(guardado!)[0].semResposta).toBe(true);
       return { ok: true, avisos: [] };
@@ -92,8 +127,8 @@ describe("fila de envio", () => {
 
   it("correção salva no instante em que a rodada começa é a que sobe", async () => {
     const f = await nova();
-    await f.guardar(EU, [janela(1)]);
-    const correcao = f.guardar(EU, [janela(1, "2026-12-30T12:30:00.000Z")]);
+    await salvar(f, EU, [janela(1)]);
+    const correcao = salvar(f, EU, [janela(1, "2026-12-30T12:30:00.000Z")]);
     const rodada = subir(f);
     await Promise.all([correcao, rodada]);
     expect(enviar.mock.calls[0]![0]).toMatchObject({ registradoEm: "2026-12-30T12:30:00.000Z" });
@@ -101,8 +136,8 @@ describe("fila de envio", () => {
 
   it("recusa definitiva não apaga: mostra o motivo, libera a edição e não bloqueia os outros", async () => {
     const f = await nova();
-    await f.guardar(EU, [janela(1)]);
-    await f.guardar(EU, [janela(2)]);
+    await salvar(f, EU, [janela(1)]);
+    await salvar(f, EU, [janela(2)]);
     enviar.mockResolvedValueOnce(falha("validation", "Informe a rodovia"));
     expect(await subir(f)).toBeNull();
     const [um, dois] = f.lista(EU);
@@ -119,10 +154,10 @@ describe("fila de envio", () => {
 
   it("corrigir um registro recusado o devolve à fila, no mesmo lugar", async () => {
     const f = await nova();
-    await f.guardar(EU, [janela(1)]);
+    await salvar(f, EU, [janela(1)]);
     enviar.mockResolvedValueOnce(falha("validation"));
     await subir(f);
-    await f.guardar(EU, [janela(1, "2026-12-30T12:30:00.000Z")]);
+    await salvar(f, EU, [janela(1, "2026-12-30T12:30:00.000Z")]);
     expect(f.lista(EU)).toHaveLength(1);
     await subir(f);
     expect(enviar.mock.calls.at(-1)![0]).toMatchObject({ registradoEm: "2026-12-30T12:30:00.000Z" });
@@ -130,8 +165,8 @@ describe("fila de envio", () => {
 
   it("falha do servidor num registro deixa este esperando e segue com os outros", async () => {
     const f = await nova();
-    await f.guardar(EU, [janela(1)]);
-    await f.guardar(EU, [janela(2)]);
+    await salvar(f, EU, [janela(1)]);
+    await salvar(f, EU, [janela(2)]);
     enviar.mockResolvedValueOnce(falha("server_error"));
     expect(await subir(f)).toMatchObject({ codigo: "server_error" });
     expect(f.lista(EU).map(situacaoDe)).toEqual(["espera", "enviado"]);
@@ -139,8 +174,8 @@ describe("fila de envio", () => {
 
   it.each(["unauthorized", "aceite"] as const)("%s para a rodada sem recusar o registro", async (codigo) => {
     const f = await nova();
-    await f.guardar(EU, [janela(1)]);
-    await f.guardar(EU, [janela(2)]);
+    await salvar(f, EU, [janela(1)]);
+    await salvar(f, EU, [janela(2)]);
     enviar.mockResolvedValue(falha(codigo));
     expect(await subir(f)).toMatchObject({ codigo });
     expect(enviar).toHaveBeenCalledTimes(1);
@@ -149,14 +184,14 @@ describe("fila de envio", () => {
 
   it("relógio do celular adiantado: a hora do registro não passa da hora do servidor", async () => {
     const f = await nova();
-    await f.guardar(EU, [janela(1, "2026-12-30T15:00:00.000Z")]);
+    await salvar(f, EU, [janela(1, "2026-12-30T15:00:00.000Z")]);
     await subir(f, new Date("2026-12-30T12:45:00.000Z"));
     expect(enviar.mock.calls[0]![0]).toMatchObject({ registradoEm: "2026-12-30T12:45:00.000Z" });
   });
 
   it("outra pessoa no mesmo celular não vê nem envia o que não é dela", async () => {
     const f = await nova();
-    await f.guardar(OUTRO, [janela(1)]);
+    await salvar(f, OUTRO, [janela(1)]);
     expect(f.lista(EU)).toEqual([]);
     await subir(f);
     expect(enviar).not.toHaveBeenCalled();
@@ -165,13 +200,13 @@ describe("fila de envio", () => {
 
   it("duas rodadas ao mesmo tempo não enviam duas vezes, e o que entra no meio não se perde", async () => {
     const f = await nova();
-    await f.guardar(EU, [janela(1)]);
+    await salvar(f, EU, [janela(1)]);
     let soltar!: () => void;
     enviar.mockImplementationOnce(() => new Promise((ok) => (soltar = () => ok({ ok: true, avisos: [] }))));
     const a = subir(f);
     const b = subir(f);
     await vi.waitFor(() => expect(enviar).toHaveBeenCalledTimes(1));
-    await f.guardar(EU, [janela(2)]);
+    await salvar(f, EU, [janela(2)]);
     soltar();
     await Promise.all([a, b]);
     expect(f.lista(EU).map((r) => r.id)).toEqual([G(1), G(2)]);
@@ -182,25 +217,25 @@ describe("fila de envio", () => {
     guardado = "{quebrado";
     const f = criarFila(cofre, { enviar }, () => AGORA);
     await expect(f.abrir()).rejects.toThrow();
-    await expect(f.guardar(EU, [janela(1)])).rejects.toThrow();
+    await expect(salvar(f, EU, [janela(1)])).rejects.toThrow();
     expect(guardado).toBe("{quebrado");
   });
 
   it("falha ao gravar no aparelho aparece para quem salvou, e a fila segue valendo", async () => {
     const f = await nova();
     const gravar = vi.spyOn(cofre, "gravar").mockRejectedValueOnce(new Error("cheio"));
-    await expect(f.guardar(EU, [janela(1)])).rejects.toThrow("cheio");
+    await expect(salvar(f, EU, [janela(1)])).rejects.toThrow("cheio");
     expect(f.lista(EU)).toEqual([]);
-    await f.guardar(EU, [janela(1)]);
+    await salvar(f, EU, [janela(1)]);
     expect(f.lista(EU)).toHaveLength(1);
     gravar.mockRestore();
   });
 
   it("enviado some da lista depois de 7 dias; o que não foi enviado fica", async () => {
     const f = await nova();
-    await f.guardar(EU, [janela(1)]);
+    await salvar(f, EU, [janela(1)]);
     await subir(f);
-    await f.guardar(EU, [janela(2)]);
+    await salvar(f, EU, [janela(2)]);
     const depois = criarFila(cofre, { enviar }, () => new Date("2027-01-07T00:00:00.000Z"));
     await depois.abrir();
     expect(depois.lista(EU).map((r) => r.id)).toEqual([G(2)]);

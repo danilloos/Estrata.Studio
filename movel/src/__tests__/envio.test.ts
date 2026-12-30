@@ -3,6 +3,7 @@ import type { CampoOp } from "@/lib/campo/protocolo";
 import type { Api, Falha } from "../api";
 import { enviarPendentes, esperando } from "../envio";
 import { criarFila, podeEditar } from "../fila";
+import { novaJanela } from "../janela";
 import { criarSessao, telaDe, type Cofre } from "../sessao";
 
 const EU = "00000000-0000-4000-8000-0000000000aa";
@@ -19,7 +20,7 @@ async function preparar() {
   const fila = criarFila(memoria(), api);
   await fila.abrir();
   const { estado } = await sessao.entrar("a@exemplo.invalid", "x");
-  await fila.guardar(EU, [op]);
+  await fila.guardar(EU, novaJanela(op.sondagemId, { id: EU, rodovias: [] }), [op]);
   return { sessao, fila, estado };
 }
 

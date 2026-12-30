@@ -6,6 +6,7 @@ import { z } from "zod";
 import type { CampoOp } from "@/lib/campo/protocolo";
 import { isPermanentErrorCode, type SyncErrorCode } from "@/lib/offline/envelope";
 import type { Api, Falha } from "./api";
+import type { FormJanela } from "./janela";
 import type { Cofre } from "./sessao";
 
 const RegistroSchema = z.object({
@@ -13,8 +14,10 @@ const RegistroSchema = z.object({
   id: z.string(),
   usuarioId: z.string(),
   criadoEm: z.string(),
-  /** Na ordem de subida. Conferidas ao salvar; aqui só o bastante para enviar, para um aplicativo novo ler o que o antigo guardou. */
-  ops: z.array(z.custom<CampoOp>((v) => typeof v === "object" && v !== null && "kind" in v && "sondagemId" in v)).min(1),
+  /** O que a pessoa digitou: reabre a tela no mesmo ponto. */
+  form: z.custom<FormJanela>((v) => typeof v === "object" && v !== null && "tipo" in v),
+  /** Na ordem de subida; vazio enquanto a pessoa preenche. Conferidas ao salvar; aqui só o bastante para enviar, para um aplicativo novo ler o que o antigo guardou. */
+  ops: z.array(z.custom<CampoOp>((v) => typeof v === "object" && v !== null && "kind" in v && "sondagemId" in v)),
   enviadas: z.number(),
   /** Um envio começou e não se sabe se chegou: o conteúdo não pode mais mudar, porque o servidor pode já ter gravado. */
   semResposta: z.boolean(),
@@ -29,7 +32,8 @@ export type Registro = z.infer<typeof RegistroSchema>;
 /** Tempo que o enviado fica na lista, para a pessoa ver o código definitivo da peça. */
 const DIAS_ENVIADO = 7;
 
-export function situacaoDe(r: Registro): "espera" | "enviado" | "recusado" {
+export function situacaoDe(r: Registro): "rascunho" | "espera" | "enviado" | "recusado" {
+  if (r.ops.length === 0) return "rascunho";
   if (r.enviadas === r.ops.length) return "enviado";
   return r.recusa ? "recusado" : "espera";
 }
@@ -107,16 +111,17 @@ export function criarFila(cofre: Cofre, api: Pick<Api, "enviar">, agora: () => D
       registros = lidos.filter((r) => !r.enviadoEm || Date.parse(r.enviadoEm) > corte);
     },
     lista: (usuarioId: string): Registro[] => (registros ?? []).filter((r) => r.usuarioId === usuarioId),
-    /** Registro novo entra no fim; correção de um que ainda pode mudar fica no lugar dele. */
-    guardar: (usuarioId: string, ops: CampoOp[]) =>
+    /** Sem `ops`, é rascunho e não sobe. Registro novo entra no fim; o que ainda pode mudar fica no lugar dele. */
+    guardar: (usuarioId: string, form: FormJanela, ops: CampoOp[] = []) =>
       mudar((rs) => {
-        const id = ops[0]!.sondagemId;
+        const { id } = form;
         const antes = rs.find((r) => r.id === id);
         if (antes && !podeEditar(antes)) throw new Error("Registro já em envio");
         const novo: Registro = {
           id,
           usuarioId,
           criadoEm: antes?.criadoEm ?? agora().toISOString(),
+          form,
           ops,
           enviadas: 0,
           semResposta: false,
@@ -126,6 +131,12 @@ export function criarFila(cofre: Cofre, api: Pick<Api, "enviar">, agora: () => D
           enviadoEm: null,
         };
         return antes ? rs.map((r) => (r === antes ? novo : r)) : [...rs, novo];
+      }),
+    /** Só a pessoa apaga, e só o que ainda pode ser corrigido. */
+    apagar: (id: string) =>
+      mudar((rs) => {
+        if (!rs.some((r) => r.id === id && podeEditar(r))) throw new Error("Registro já em envio");
+        return rs.filter((r) => r.id !== id);
       }),
     tentarDeNovo: (id: string) => trocar(id, { recusa: null }),
     /** Uma rodada por vez. `hora` é a do servidor. Devolve a falha que deixou registro esperando, se houve. */
