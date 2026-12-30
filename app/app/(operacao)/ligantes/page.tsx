@@ -1,3 +1,4 @@
+import { cartaoCls } from "@/components/ui/cartaoCls";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { lerContas } from "@/lib/ligante_conta/queries";
 import { opcoesParaPedido } from "@/lib/ligante_conta/opcoes";
@@ -22,7 +23,7 @@ export default async function LigantesPage() {
     return (
       <div className="space-y-5 p-4 lg:p-6 max-w-[1400px] mx-auto">
         {cabecalho}
-        <div className="rounded-card bg-section-registry elev-lattice">
+        <div className={cartaoCls}>
           <ErrorState titulo={leitura.indisponivel ? "A conta de ligante ainda não está disponível" : "Não foi possível carregar as contas"} descricao={leitura.error} />
         </div>
       </div>

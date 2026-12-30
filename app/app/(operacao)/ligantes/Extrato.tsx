@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { cartaoCls } from "@/components/ui/cartaoCls";
 import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
 import { DateRangePicker } from "@/components/ui/DateRangePicker";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -28,7 +29,6 @@ export interface ExtratoProps {
   hoje: string;
 }
 
-const CARD = "rounded-card bg-section-registry elev-lattice";
 const Apoio = ({ children }: { children: React.ReactNode }) => <span className="block text-app-label text-lichen wrap-break-word">{children}</span>;
 
 function pelaReceita(m: MovimentoVista): string {
@@ -161,7 +161,7 @@ export function Extrato({ conta, extrato, podeGerir, hoje }: ExtratoProps) {
           )}
         </>
       ) : (
-        <div className={CARD}>
+        <div className={cartaoCls}>
           <ErrorState titulo="Extrato fora do ar" descricao={leitura.error} />
         </div>
       )}

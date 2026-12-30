@@ -223,7 +223,7 @@ ${clausula12}
 | Expiração das cópias de segurança em 15 dias | Em implantação |
 | Registro de início, fim e motivo do acesso do Master | Em implantação |
 | Limpeza do celular no logout | Em implantação |
-| Prazo de guarda, anonimização e mascaramento no histórico | Em implantação |
+| Prazo de guarda, anonimização e mascaramento no histórico | Em uso |
 
 ### Anexo II. Suboperadores autorizados
 

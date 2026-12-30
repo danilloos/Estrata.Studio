@@ -6,7 +6,7 @@ import { paraCampoLocal } from "@/lib/domain/testemunho/extracao";
 import { formatNumeroPtBr } from "@/lib/form/parse-form-value";
 import { NOTA_MAX, SERIE_MAX, type ContaVista, type EntregaVista, type OpcoesPedido, type PedidoVista } from "@/lib/ligante_conta/schema";
 import type { OpcaoDeChegada } from "@/lib/ligante_conta/status";
-import { AcaoPanel, AREA_MOTIVO, Campo, campoCls, CampoMotivo, OpcaoRadio } from "./AcaoPanel";
+import { AcaoPanel, AREA_MOTIVO, Campo, campoCls, CampoMotivo, Opcoes, OpcaoRadio, PainelMotivo } from "./AcaoPanel";
 import {
   abrirContaAction,
   cancelarEntregaAction,
@@ -21,7 +21,7 @@ import { SaldoAoVivo } from "./PaineisSaldo";
 
 /** Formulários flutuantes de pedido, entrega e chegada; os que mexem no saldo ficam em `PaineisSaldo`. Nome de campo = nome no esquema de `lib/ligante_conta/schema.ts`. */
 
-export const TEXTO_SEM_PEDIDO =
+const TEXTO_SEM_PEDIDO =
   "Nenhum pedido espera chegada aqui. Fale com o gestor da obra: ele cria o pedido, marca o caminhão a mais ou corrige a chegada anulada.";
 
 /** Densidade a 20 °C da carga: entra na conta das toneladas de cada medição do tanque. */
@@ -42,14 +42,6 @@ function CampoDensidade({ id, erro, valor }: { id: string; erro?: string; valor?
       </p>
     </Campo>
   );
-}
-
-function Opcoes({ itens }: { itens: readonly { id: string; nome: string }[] }) {
-  return itens.map((i) => (
-    <option key={i.id} value={i.id}>
-      {i.nome}
-    </option>
-  ));
 }
 
 /** Conta de usina que já tem ligante no tanque, sem fazer pedido. Gravada, abre a tela da conta. */
@@ -205,28 +197,32 @@ export function MarcarACaminhoPanel({ pedido }: { pedido: Pick<PedidoVista, "id"
 
 export function EncerrarPedidoPanel({ pedido }: { pedido: Pick<PedidoVista, "id" | "numero"> }) {
   return (
-    <AcaoPanel title={`Encerrar pedido ${pedido.numero}`} subtitle="O pedido deixa de receber caminhão. O histórico fica." ctaLabel="Encerrar pedido" enviarLabel="Encerrar pedido" executar={encerrarPedidoAction}>
-      {(erros) => (
-        <>
-          <input type="hidden" name="pedidoId" value={pedido.id} />
-          <CampoMotivo id={`encerrar-${pedido.id}`} label="Motivo do encerramento" erro={erros.motivo ?? erros.pedidoId} />
-        </>
-      )}
-    </AcaoPanel>
+    <PainelMotivo
+      title={`Encerrar pedido ${pedido.numero}`}
+      subtitle="O pedido deixa de receber caminhão. O histórico fica."
+      campo="pedidoId"
+      valor={pedido.id}
+      motivoId={`encerrar-${pedido.id}`}
+      rotulo="Motivo do encerramento"
+      acao="Encerrar pedido"
+      executar={encerrarPedidoAction}
+    />
   );
 }
 
 /** `rotulo`: "caminhão 2 do pedido 12". Deixa o título de cada painel único na tela. */
 export function CancelarEntregaPanel({ entrega, rotulo }: { entrega: Pick<EntregaVista, "id">; rotulo: string }) {
   return (
-    <AcaoPanel title={`Cancelar entrega do ${rotulo}`} subtitle="O caminhão deixa de contar como a caminho." ctaLabel="Cancelar entrega" enviarLabel="Cancelar entrega" executar={cancelarEntregaAction}>
-      {(erros) => (
-        <>
-          <input type="hidden" name="entregaId" value={entrega.id} />
-          <CampoMotivo id={`cancelar-${entrega.id}`} label="Motivo do cancelamento" erro={erros.motivo ?? erros.entregaId} />
-        </>
-      )}
-    </AcaoPanel>
+    <PainelMotivo
+      title={`Cancelar entrega do ${rotulo}`}
+      subtitle="O caminhão deixa de contar como a caminho."
+      campo="entregaId"
+      valor={entrega.id}
+      motivoId={`cancelar-${entrega.id}`}
+      rotulo="Motivo do cancelamento"
+      acao="Cancelar entrega"
+      executar={cancelarEntregaAction}
+    />
   );
 }
 
@@ -277,20 +273,16 @@ export function CorrigirChegadaPanel({ conta, entrega, rotulo }: { conta: Pick<C
 
 export function AnularChegadaPanel({ entrega, rotulo }: { entrega: Pick<EntregaVista, "id">; rotulo: string }) {
   return (
-    <AcaoPanel
+    <PainelMotivo
       title={`Anular chegada do ${rotulo}`}
       subtitle="A entrega volta a ficar a caminho. O registro anterior fica no histórico."
-      ctaLabel="Anular chegada"
-      enviarLabel="Anular chegada"
+      campo="entregaId"
+      valor={entrega.id}
+      motivoId={`anular-${entrega.id}`}
+      rotulo="Motivo da anulação"
+      acao="Anular chegada"
       executar={(v) => corrigirChegadaAction({ ...v, anular: true })}
-    >
-      {(erros) => (
-        <>
-          <input type="hidden" name="entregaId" value={entrega.id} />
-          <CampoMotivo id={`anular-${entrega.id}`} label="Motivo da anulação" erro={erros.motivo ?? erros.entregaId} />
-        </>
-      )}
-    </AcaoPanel>
+    />
   );
 }
 

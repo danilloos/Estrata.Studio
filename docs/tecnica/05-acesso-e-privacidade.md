@@ -294,7 +294,7 @@ O modelo de política afirma que o cliente é o controlador e o operador é o op
 
 ### Termos e aceite
 
-A versão vigente é `TERMOS_VERSAO = "2.7"`, válida desde 2026-12-29 (`app/lib/lgpd/termos.ts`). A função `exigirAceiteVigente` leva a pessoa a `/aceite` quando a versão mudou. O administrador da plataforma fica isento. Uma falha de leitura não trava o aplicativo (`app/lib/lgpd/aceite.ts`).
+A versão vigente é `TERMOS_VERSAO = "2.8"`, válida desde 2026-12-30 (`app/lib/lgpd/termos.ts`). A função `exigirAceiteVigente` leva a pessoa a `/aceite` quando a versão da política do cliente mudou; versão nova dos Termos não pede novo aceite. O administrador da plataforma fica isento. Uma falha de leitura não trava o aplicativo (`app/lib/lgpd/aceite.ts`).
 
 ### Exclusão de conta
 
@@ -330,7 +330,7 @@ Vencido o prazo, a rotina diária `anonimizar_cargas_vencidas()` (`db/migrations
 
 A rotina espera 7 dias depois de o prazo ser definido ou mudado. Retirar o prazo vale na hora. O dado apagado não volta: só existe em cópia de segurança, até ela expirar.
 
-A estampa da foto pode mostrar a posição, e a foto fica. Os Termos ainda marcam a medida como "Em implantação" (`app/lib/lgpd/textos/termos.ts`, Anexo I). Veja [`07-limites-e-divida.md`](07-limites-e-divida.md).
+A estampa da foto pode mostrar a posição, e a foto fica: decisão do responsável em 30/12/2026. Os Termos marcam a medida como "Em uso" (`app/lib/lgpd/textos/termos.ts`, Anexo I). Veja [`07-limites-e-divida.md`](07-limites-e-divida.md).
 
 ## Trilha de auditoria
 
