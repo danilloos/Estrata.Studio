@@ -1,0 +1,131 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Pacote } from "@/lib/campo/acesso";
+import type { Api, Falha } from "../api";
+import { criarSessao, telaDe, type Cofre } from "../sessao";
+
+const P1 = "00000000-0000-4000-8000-000000000001";
+const P2 = "00000000-0000-4000-8000-000000000002";
+const concessao = (id: string, podeGravar: boolean) => ({
+  id,
+  nome: `Concessão ${id.slice(-1)}`,
+  codigo: null,
+  logoUrl: null,
+  rodovias: ["BR-000"],
+  podeGravar,
+});
+const pacote = (...c: ReturnType<typeof concessao>[]): Pacote => ({
+  ok: true,
+  serverNow: "2026-12-30T12:00:00.000Z",
+  usuario: { id: "00000000-0000-4000-8000-0000000000aa", nome: "Fiscal de Teste" },
+  cliente: { nome: "Cliente Exemplo", logoUrl: null },
+  concessoes: c,
+});
+const falha = (codigo: Falha["codigo"], esperaS?: number): Falha => ({ ok: false, codigo, erro: `falha ${codigo}`, esperaS });
+
+let guardado: string | null;
+const cofre: Cofre = {
+  ler: async () => guardado,
+  gravar: async (v) => {
+    guardado = v;
+  },
+  apagar: async () => {
+    guardado = null;
+  },
+};
+const api = { entrar: vi.fn<Api["entrar"]>(), pacote: vi.fn<Api["pacote"]>(), sair: vi.fn<Api["sair"]>() };
+const nova = () => criarSessao(cofre, api, () => new Date("2026-12-30T12:00:05.000Z"));
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  guardado = null;
+  api.entrar.mockResolvedValue({ ok: true, token: "tok-1" });
+  api.pacote.mockResolvedValue({ ok: true, pacote: pacote(concessao(P1, true), concessao(P2, false)) });
+  api.sair.mockResolvedValue(undefined);
+});
+
+describe("sessão do aplicativo", () => {
+  it("entrar guarda token e pacote, nunca a senha, e já escolhe a única concessão em que a pessoa grava", async () => {
+    const r = await nova().entrar("fiscal@exemplo.invalid", "senha-inventada");
+    expect(r.aviso).toBeNull();
+    expect(r.estado).toMatchObject({ token: "tok-1", concessaoId: P1, baixadoEm: "2026-12-30T12:00:05.000Z" });
+    expect(telaDe(r.estado)).toBe("inicio");
+    expect(guardado).not.toContain("senha-inventada");
+  });
+
+  it("reabrir sem internet traz os mesmos dados", async () => {
+    await nova().entrar("fiscal@exemplo.invalid", "x");
+    api.pacote.mockResolvedValue(falha("rede"));
+    const estado = await nova().abrir();
+    expect(estado.pacote?.usuario.nome).toBe("Fiscal de Teste");
+    expect(telaDe(estado)).toBe("inicio");
+  });
+
+  it("com mais de uma concessão para gravar, a pessoa escolhe; em concessão só de consulta não escolhe", async () => {
+    api.pacote.mockResolvedValue({ ok: true, pacote: pacote(concessao(P1, true), concessao(P2, true)) });
+    const s = nova();
+    const r = await s.entrar("a@exemplo.invalid", "x");
+    expect(telaDe(r.estado)).toBe("preparar");
+    expect(telaDe(await s.escolher(P2))).toBe("inicio");
+
+    api.pacote.mockResolvedValue({ ok: true, pacote: pacote(concessao(P1, true), concessao(P2, false)) });
+    const depois = await s.atualizar();
+    expect(depois.estado.concessaoId).toBe(P1);
+    expect((await s.escolher(P2)).concessaoId).toBe(P1);
+  });
+
+  it("senha recusada não guarda nada e devolve a espera", async () => {
+    api.entrar.mockResolvedValue(falha("unauthorized", 15));
+    const r = await nova().entrar("a@exemplo.invalid", "x");
+    expect(r.aviso).toMatchObject({ erro: "falha unauthorized", esperaS: 15 });
+    expect(guardado).toBeNull();
+    expect(telaDe(r.estado)).toBe("entrar");
+  });
+
+  it("sem aceite da política fica em Preparar com o aviso, e tentar de novo termina a entrada", async () => {
+    api.pacote.mockResolvedValueOnce(falha("aceite"));
+    const s = nova();
+    const r = await s.entrar("a@exemplo.invalid", "x");
+    expect(r.aviso?.codigo).toBe("aceite");
+    expect(telaDe(r.estado)).toBe("preparar");
+    expect(telaDe((await s.atualizar()).estado)).toBe("inicio");
+  });
+
+  it("atualizar sem rede mantém os dados; sessão terminada pede a senha e mantém os dados da mesma pessoa", async () => {
+    const s = nova();
+    await s.entrar("a@exemplo.invalid", "x");
+    api.pacote.mockResolvedValue(falha("rede"));
+    expect(telaDe((await s.atualizar()).estado)).toBe("inicio");
+    api.pacote.mockResolvedValue(falha("unauthorized"));
+    const r = await s.atualizar();
+    expect(telaDe(r.estado)).toBe("entrar");
+    expect(r.estado.pacote).not.toBeNull();
+
+    api.pacote.mockResolvedValue(falha("rede"));
+    expect(telaDe((await s.entrar("A@exemplo.invalid ", "x")).estado)).toBe("inicio");
+  });
+
+  it("outra pessoa que entra nunca vê os dados da anterior", async () => {
+    const s = nova();
+    await s.entrar("a@exemplo.invalid", "x");
+    api.pacote.mockResolvedValue(falha("rede"));
+    const r = await s.entrar("b@exemplo.invalid", "x");
+    expect(r.estado.pacote).toBeNull();
+    expect(guardado).not.toContain("Fiscal de Teste");
+  });
+
+  it("sair apaga tudo do aparelho mesmo sem rede", async () => {
+    const s = nova();
+    await s.entrar("a@exemplo.invalid", "x");
+    const estado = await s.sair();
+    expect(api.sair).toHaveBeenCalledWith("tok-1");
+    expect(guardado).toBeNull();
+    expect(telaDe(estado)).toBe("entrar");
+  });
+
+  it("cofre ilegível ou de forma antiga começa do zero", async () => {
+    guardado = "{quebrado";
+    expect(telaDe(await nova().abrir())).toBe("entrar");
+    guardado = JSON.stringify({ token: 7 });
+    expect(telaDe(await nova().abrir())).toBe("entrar");
+  });
+});
