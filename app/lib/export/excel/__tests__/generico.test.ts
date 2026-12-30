@@ -47,6 +47,13 @@ describe("T-233 — Excel genérico das 7 fichas", () => {
     expect(t).toContain(fe);
   });
 
+  it("quem validou e quando saem no cabeçalho; sem validação, as linhas não aparecem", async () => {
+    const validada = textoDe(await ler(await buildExcel("FE07", ficha("FE07", { status: "validado", validado_por: "Maria Fictícia", validado_em: "2026-12-03T15:30:00Z" }))));
+    expect(validada).toContain("Validado por\nMaria Fictícia");
+    expect(validada).toMatch(/Validado em\n03\/12\/2026 \d{2}:30/);
+    expect(textoDe(await ler(await buildExcel("FE07", ficha("FE07"))))).not.toContain("Validado por");
+  });
+
   it("pista e faixa saem pelo nome, não pelo código", async () => {
     const t = textoDe(await ler(await buildExcel("FE07", ficha("FE07", { pista: "principal", faixa: "faixa_1" }))));
     expect(t).toContain("Pista principal");

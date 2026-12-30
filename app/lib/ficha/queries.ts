@@ -380,7 +380,7 @@ export async function registrarEmissaoFicha(fichaId: string): Promise<boolean> {
   return Boolean(data);
 }
 
-/** Nome do usuário da sessão para a faixa do PDF. Sem nome ou com erro: nulo (a faixa usa o rótulo neutro). */
+/** Nome de quem emite ou validou, para o PDF e a planilha. Sem nome ou com erro: nulo (sai o rótulo neutro). */
 export async function nomeDoUsuario(userId: string): Promise<string | null> {
   const supabase = await createServerClient();
   const { data, error } = await supabase.from("app_user").select("nome").eq("id", userId).maybeSingle();

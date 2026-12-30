@@ -167,6 +167,34 @@ describe("PDF antes da validação", () => {
   });
 });
 
+describe("quem validou sai pelo nome, nunca pelo código interno", () => {
+  const ID = "0f8fad5b-d9cb-469f-a165-70867728950e";
+  beforeEach(() => {
+    h.ficha = { ...fichaCom("validado"), validado_por: ID };
+  });
+
+  it("PDF e planilha recebem o nome cadastrado", async () => {
+    await pedir("pdf");
+    await pedir("xlsx");
+    expect(h.nome).toHaveBeenCalledWith(ID);
+    expect(h.renderPdf.mock.calls[0][1].validado_por).toBe("Maria Fictícia");
+    expect(h.exportar.mock.calls[0][0].validado_por).toBe("Maria Fictícia");
+  });
+
+  it("sem nome legível, sai o rótulo neutro", async () => {
+    h.nome.mockResolvedValue(null);
+    await pedir("pdf");
+    expect(h.renderPdf.mock.calls[0][1].validado_por).toBe("Usuário da obra");
+  });
+
+  it("ficha sem validador não busca nome", async () => {
+    h.ficha = { ...fichaCom("validado"), validado_por: null };
+    await pedir("pdf");
+    expect(h.nome).not.toHaveBeenCalled();
+    expect(h.renderPdf.mock.calls[0][1].validado_por).toBeNull();
+  });
+});
+
 describe("ficha reprovada: quem vê as fichas também baixa o PDF", () => {
   beforeEach(() => {
     h.ficha = fichaCom("reprovado");
