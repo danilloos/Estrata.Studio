@@ -14,7 +14,7 @@ import {
   updateLoteStatus,
 } from "@/lib/lote/detalhe/queries";
 import { getGateEfetivo } from "@/lib/gate/queries";
-import { resolveUserContext } from "@/lib/auth";
+import { BLOQUEIO_SO_GESTOR, podeBloquearLote } from "@/lib/lote/bloqueio";
 import { createServerClient } from "@/lib/supabase-server";
 import { SYNC_LIMITS } from "@/lib/offline/protocol";
 
@@ -110,15 +110,8 @@ export async function updateLoteStatusAction(
   // pra isso antes; tenant pode agora exigir gestor/admin pra bloquear).
   const gateBloquearLote =
     novoStatus === "bloqueado" ? await getGateEfetivo(obraId, "bloquear_lote") : undefined;
-  if (gateBloquearLote?.exigeGestor) {
-    const supabase = await createServerClient();
-    const userCtx = await resolveUserContext(supabase, user.id, obraId);
-    if (!userCtx.is_tenant_admin && !userCtx.is_gestor_obra) {
-      return {
-        ok: false,
-        error: "Bloquear lote exige papel de gestor da obra ou admin (configurado pelo cliente).",
-      };
-    }
+  if (gateBloquearLote && !(await podeBloquearLote(await createServerClient(), user.id, obraId, gateBloquearLote))) {
+    return { ok: false, error: BLOQUEIO_SO_GESTOR };
   }
 
   // 6b. Justificativa obrigatória para bloqueio/liberação?
