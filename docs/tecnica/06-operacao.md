@@ -45,7 +45,7 @@ O arquivo tem 250 linhas. Ele usa permissão `contents: read` e roda os jobs só
 | `auditoria` | `npm audit --omit=dev --json`, com `app/scripts/audit-gate.ts` |
 | `roteiro-tela` | Playwright em 2 partes |
 
-No job `acesso`, os testes de scripts ficam em `db/tests/`: `migrate_registro_test.sh`, `datum_0214_test.sh`, `raster_0217_test.sh`, `copia_fluxo_test.sh`, `copia_conferir_test.sh`, `banco_producao_fluxo_test.sh`, `producao_scripts_test.sh` e `imagem_espelho_test.sh`.
+No job `acesso`, os testes de scripts ficam em `db/tests/`: `migrate_registro_test.sh`, `datum_0214_test.sh`, `raster_0217_test.sh`, `copia_fluxo_test.sh`, `copia_conferir_test.sh`, `copia_arquivos_test.sh`, `banco_producao_fluxo_test.sh`, `producao_scripts_test.sh` e `imagem_espelho_test.sh`.
 
 O job `auditoria` bloqueia vulnerabilidade alta ou crítica sem exceção válida. A exceção exige pacote, GHSA, data limite (`ate`) e motivo, e vale até essa data. O arquivo é `app/audit-excecoes.json`.
 
@@ -106,7 +106,7 @@ A cópia diária roda por `.github/workflows/copia-diaria.yml` e é testada por 
 O documento avisa três limites:
 
 1. O GitHub desativa workflows agendados após 60 dias sem atividade no repositório.
-2. A cópia não cobre os arquivos enviados (fotos e anexos).
+2. A cópia do banco não cobre os arquivos enviados (fotos e anexos). Eles têm cópia própria, cifrada, feita por `db/tools/copia-arquivos.sh` num servidor à parte (seção 7 do mesmo guia). Ela só roda depois que o responsável cria a chave de leitura e agenda.
 3. A cópia não guarda os segredos `CONTA_EMAIL_PEPPER` e `BETTER_AUTH_SECRET`.
 
 > **Revisão do responsável:** guardar `CONTA_EMAIL_PEPPER` e `BETTER_AUTH_SECRET` em cofre separado. Sem eles, a restauração de contas e as sessões não funcionam.
@@ -147,6 +147,7 @@ Cada linha vem de um documento ou do código citado.
 | Mapa indisponível | chave do mapa ausente | definir a chave (`docs/instalacao.md`) |
 | Porta 443 ocupada | outro serviço usa a porta | liberar a porta (`docs/instalacao.md`) |
 | Cópia diária não roda | GitHub desligou o agendamento após 60 dias | rodar o workflow à mão (`docs/backup.md`) |
+| Issue "Cópia diária das fotos parada" | a cópia não termina bem há mais de 36 horas | ver o registro no servidor da cópia (`docs/backup.md`, seção 7) |
 | Issue "Rotina do aplicativo parada" | `/api/rotinas` devolveu `parada` | ver os logs do app (`.github/workflows/vigia-rotinas.yml`) |
 | Mensagem sobre esquema da Data API ao gerir usuário | esquema não recarregado | recarregar a Data API (`app/lib/admin/usuario/actions.ts`) |
 | Falha ao aplicar migração em produção | ver tabela de falhas | seguir a seção 4 de `docs/mudanca-banco-producao.md` |

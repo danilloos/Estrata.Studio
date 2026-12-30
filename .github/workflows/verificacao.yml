@@ -138,6 +138,10 @@ jobs:
       - name: Teste da restauração e da retenção da cópia diária
         # Roda na imagem postgis 17 (já baixada pelo passo do banco de teste, sem novo download): o executor só tem o cliente 16 e o teste faz pg_dump 17.
         run: docker run --rm --network host -v "$PWD":/repo:ro -w /repo postgis/postgis:17-3.5 bash db/tests/copia_conferir_test.sh "$SERVIDOR"
+      - name: Teste da cópia diária das fotos e anexos
+        run: |
+          command -v rclone >/dev/null || { sudo apt-get update && sudo apt-get install -y rclone; }
+          bash db/tests/copia_arquivos_test.sh
       - name: Guarda estática do fluxo de mudança de banco na produção
         run: bash db/tests/banco_producao_fluxo_test.sh
       - name: Teste dos scripts da mudança de banco na produção (com dublês)
