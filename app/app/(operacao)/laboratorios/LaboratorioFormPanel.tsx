@@ -7,6 +7,7 @@
  */
 
 import { useState } from "react";
+import { SalvarIcon } from "@/components/icons/acao";
 import { useRouter } from "next/navigation";
 import {
   createLaboratorioAction,
@@ -88,7 +89,7 @@ export function LaboratorioFormPanel({ laboratorio, empreiteiras }: LaboratorioF
       {isEdit && <input type="hidden" name="id" value={laboratorio!.id} />}
 
       <div>
-        <label htmlFor="nome" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+        <label htmlFor="nome" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
           Nome *
         </label>
         <input
@@ -106,7 +107,7 @@ export function LaboratorioFormPanel({ laboratorio, empreiteiras }: LaboratorioF
       </div>
 
       <div>
-        <label htmlFor="cnpj" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+        <label htmlFor="cnpj" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
           CNPJ
         </label>
         <input
@@ -141,7 +142,7 @@ export function LaboratorioFormPanel({ laboratorio, empreiteiras }: LaboratorioF
         </div>
         {tipoDono === "empreiteira" && (
           <div>
-            <label htmlFor="empreiteira_id" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+            <label htmlFor="empreiteira_id" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               Empreiteira
             </label>
             <select
@@ -165,20 +166,20 @@ export function LaboratorioFormPanel({ laboratorio, empreiteiras }: LaboratorioF
       <fieldset className="border border-subtle rounded-md p-4 space-y-4">
         <legend className="font-sans font-semibold text-forest-ink text-sm px-2">Localização</legend>
         <div>
-          <label htmlFor="endereco" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+          <label htmlFor="endereco" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
             Endereço
           </label>
           <input id="endereco" name="endereco" defaultValue={laboratorio?.endereco ?? ""} className={inputCls(false)} />
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label htmlFor="municipio" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+            <label htmlFor="municipio" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               Município
             </label>
             <input id="municipio" name="municipio" defaultValue={laboratorio?.municipio ?? ""} className={inputCls(false)} />
           </div>
           <div>
-            <label htmlFor="uf" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+            <label htmlFor="uf" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               UF
             </label>
             <input id="uf" name="uf" maxLength={2} defaultValue={laboratorio?.uf ?? ""} className={inputCls(false)} />
@@ -186,7 +187,7 @@ export function LaboratorioFormPanel({ laboratorio, empreiteiras }: LaboratorioF
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label htmlFor="latitude" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+            <label htmlFor="latitude" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               Latitude
             </label>
             <input
@@ -202,7 +203,7 @@ export function LaboratorioFormPanel({ laboratorio, empreiteiras }: LaboratorioF
             )}
           </div>
           <div>
-            <label htmlFor="longitude" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+            <label htmlFor="longitude" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               Longitude
             </label>
             <input
@@ -232,20 +233,20 @@ export function LaboratorioFormPanel({ laboratorio, empreiteiras }: LaboratorioF
         <legend className="font-sans font-semibold text-forest-ink text-sm px-2">Contato</legend>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label htmlFor="contato_nome" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+            <label htmlFor="contato_nome" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               Nome do contato
             </label>
             <input id="contato_nome" name="contato_nome" defaultValue={laboratorio?.contato_nome ?? ""} className={inputCls(false)} />
           </div>
           <div>
-            <label htmlFor="contato_tel" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+            <label htmlFor="contato_tel" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               Telefone
             </label>
             <input id="contato_tel" name="contato_tel" defaultValue={laboratorio?.contato_tel ?? ""} className={inputCls(false)} />
           </div>
         </div>
         <div>
-          <label htmlFor="contato_email" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+          <label htmlFor="contato_email" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
             E-mail
           </label>
           <input id="contato_email" name="contato_email" type="email" defaultValue={laboratorio?.contato_email ?? ""} className={inputCls(!!fieldError("contato_email"))} />
@@ -261,7 +262,7 @@ export function LaboratorioFormPanel({ laboratorio, empreiteiras }: LaboratorioF
         </legend>
         {Object.entries(CATALOGO_POR_FAMILIA).map(([familia, entries]) => (
           <div key={familia}>
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-lichen mb-1.5">
+            <p className="text-[13px] font-semibold text-lichen mb-1.5">
               {ENSAIO_FAMILIA_LABEL[familia as keyof typeof ENSAIO_FAMILIA_LABEL] ?? familia}
             </p>
             <div className="flex flex-wrap gap-x-4 gap-y-1.5">
@@ -296,9 +297,10 @@ export function LaboratorioFormPanel({ laboratorio, empreiteiras }: LaboratorioF
         <button
           type="submit"
           disabled={pending}
-          className="btn btn-fill btn-sm disabled:opacity-60 disabled:cursor-not-allowed"
+          className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed"
           data-testid="laboratorio-btn-salvar"
         >
+          <SalvarIcon width={20} height={20} />
           {pending ? "Salvando…" : isEdit ? "Atualizar" : "Cadastrar"}
         </button>
         <button

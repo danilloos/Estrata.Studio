@@ -14,6 +14,7 @@ interface Chain extends QueryResult {
   eq: () => Chain;
   neq: () => Chain;
   gte: () => Chain;
+  lt: () => Chain;
   lte: () => Chain;
   in: () => Chain;
   is: () => Chain;
@@ -32,6 +33,7 @@ function makeChain(result: QueryResult): Chain {
     eq: () => makeChain(result),
     neq: () => makeChain(result),
     gte: () => makeChain(result),
+    lt: () => makeChain(result),
     lte: () => makeChain(result),
     in: () => makeChain(result),
     is: () => makeChain(result),
@@ -53,6 +55,9 @@ function makeChain(result: QueryResult): Chain {
  */
 function buildSupabase(fromResults: Record<string, QueryResult>) {
   return {
+    // 0199: createAplicacao grava pela função do banco; o resultado dela vem de `fromResults.__rpc_aplicacao`.
+    // (só existe quando o teste informa o resultado: os outros testes do arquivo não tinham `rpc`)
+    ...(fromResults.__rpc_aplicacao ? { rpc: () => Promise.resolve(fromResults.__rpc_aplicacao) } : {}),
     from: (table: string) => {
       const result = fromResults[table] ?? { data: null, error: null };
       const chain = makeChain(result);
@@ -120,7 +125,7 @@ const trechoPayload = {
   km_final: 100.5,
   sentido: "crescente" as const,
   pista: "principal" as const,
-  faixa: "faixa_a" as const,
+  faixa: "faixa_1" as const,
   latitude: -23.5,
   longitude: -46.6,
   geom: { type: "Point" as const, coordinates: [-46.6, -23.5] as [number, number] },
@@ -222,7 +227,7 @@ describe("listAplicacoes", () => {
             km_final: 100.5,
             sentido: "crescente",
             pista: "principal",
-            faixa: "faixa_a",
+            faixa: "faixa_1",
             latitude: -23.5,
             longitude: -46.6,
           },
@@ -254,7 +259,7 @@ describe("listAplicacoes", () => {
     supabaseMock = buildSupabase({
       aplicacao_cbuq: { data: [{ ...base, id: APLICACAO_ID, area_m2: 1000 }, { ...base, id: "a-aberta", area_m2: null }], error: null },
       trecho: {
-        data: [{ id: TRECHO_ID, rodovia: "BR-116", km_inicial: 100, km_final: 100.5, sentido: "crescente", pista: "principal", faixa: "faixa_a", latitude: -23.5, longitude: -46.6 }],
+        data: [{ id: TRECHO_ID, rodovia: "BR-116", km_inicial: 100, km_final: 100.5, sentido: "crescente", pista: "principal", faixa: "faixa_1", latitude: -23.5, longitude: -46.6 }],
         error: null,
       },
     });
@@ -263,6 +268,35 @@ describe("listAplicacoes", () => {
     expect(result.kpis.area_total_m2).toBe(1000);
     expect(result.kpis.aplicacoes_em_aberto).toBe(1);
     expect(result.kpis.massa_total_t).toBe(50);
+  });
+
+  it("faixa numerada: trecho sem faixa fica sem faixa (não vira Faixa 1) e o valor antigo é convertido", async () => {
+    const base = {
+      motivo_aplicacao: "manutencao_corretiva", espessura_mm: 50, quantidade_t: 25, temperatura_c: null, observacao: null,
+      lote_id: null, usina_id: null, criado_em: "2026-07-29T10:00:00Z", lote_usinagem: null, usina: null,
+      data_aplicacao: "2026-07-29", area_m2: 1000,
+    };
+    const trecho = { rodovia: "BR-999", km_inicial: 100, km_final: 100.5, sentido: "crescente", pista: "principal", latitude: -23.5, longitude: -46.6 };
+    supabaseMock = buildSupabase({
+      aplicacao_cbuq: {
+        data: [
+          { ...base, id: "a-1", trecho_id: "t-sem" },
+          { ...base, id: "a-2", trecho_id: "t-antigo" },
+          { ...base, id: "a-3", trecho_id: "t-novo" },
+        ],
+        error: null,
+      },
+      trecho: {
+        data: [
+          { ...trecho, id: "t-sem", faixa: null },
+          { ...trecho, id: "t-antigo", faixa: "faixa_b" },
+          { ...trecho, id: "t-novo", faixa: "faixa_3" },
+        ],
+        error: null,
+      },
+    });
+    const result = await listAplicacoes(OBRA_ID, { dataInicio: null, dataFim: null, usinaId: null, motivo: null });
+    expect(result.rows.map((r) => r.faixa)).toEqual([null, "faixa_2", "faixa_3"]);
   });
 
   it("filtra aplicacoes cujo trecho não está no Map (defesa)", async () => {
@@ -339,7 +373,7 @@ describe("listAplicacoesGeoJson", () => {
               km_final: 100.5,
               sentido: "crescente",
               pista: "principal",
-              faixa: "faixa_a",
+              faixa: "faixa_1",
             },
           },
         ],
@@ -521,6 +555,24 @@ describe("listProducaoByPeriodo", () => {
     expect(result.kpis.total_etapas).toBe(0);
   });
 
+  it("faixa numerada: trecho sem faixa fica sem faixa; valor antigo é convertido", async () => {
+    const etapa = {
+      periodo_medicao_id: PERIODO_ID, empreiteira_id: EMPREITEIRA_ID, etapa_servico: "base_pavimentacao",
+      etapa_outro_descricao: null, quantidade: 500, unidade: "m3", valor_unitario: null, criado_em: "2026-07-15T10:00:00Z",
+      empreiteira: { id: EMPREITEIRA_ID, nome: "Construtora X" },
+    };
+    const trecho = { rodovia: "BR-999", km_inicial: 100, km_final: 100.5, sentido: "crescente", pista: "principal", latitude: -23.5, longitude: -46.6 };
+    supabaseMock = buildSupabase({
+      producao_etapa: {
+        data: [{ ...etapa, id: "pe-1", trecho_id: "t-sem" }, { ...etapa, id: "pe-2", trecho_id: "t-antigo" }],
+        error: null,
+      },
+      trecho: { data: [{ ...trecho, id: "t-sem", faixa: null }, { ...trecho, id: "t-antigo", faixa: "faixa_c" }], error: null },
+    });
+    const result = await listProducaoByPeriodo(PERIODO_ID, OBRA_ID);
+    expect(result.rows.map((r) => r.faixa)).toEqual([null, "faixa_3"]);
+  });
+
   it("faz join e agrega quantidade_total por unidade", async () => {
     supabaseMock = buildSupabase({
       producao_etapa: {
@@ -563,7 +615,7 @@ describe("listProducaoByPeriodo", () => {
             km_final: 100.5,
             sentido: "crescente",
             pista: "principal",
-            faixa: "faixa_a",
+            faixa: "faixa_1",
             latitude: -23.5,
             longitude: -46.6,
           },
@@ -619,57 +671,31 @@ describe("listEmpreiteirasForProducaoSelect", () => {
 // createAplicacao — 2 inserts sequenciais
 // ============================================================================
 
+// 0199 (DECISÃO-231): `createAplicacao` grava pela função do banco `fn_sync_aplicacao_cbuq` (trecho + aplicação numa só
+// transação, idempotente). Os testes de 2 inserts soltos e de "tenant não resolvível" mudaram de propósito: não há mais
+// insert solto nem busca de tenant no TS (o banco usa o JWT). O resto do contrato segue: devolve id ou frase em português.
 describe("createAplicacao", () => {
-  it("retorna error quando tenant não resolvível", async () => {
+  it("grava com sucesso e devolve o id da aplicação", async () => {
     supabaseMock = buildSupabase({
-      app_user: { data: null, error: { message: "any" } },
+      __rpc_aplicacao: { data: { inserted: true }, error: null },
     });
-    const result = await createAplicacao(OBRA_ID, trechoPayload, aplicacaoPayload);
-    expect(result.error).toBeTruthy();
-    expect(result.id).toBeUndefined();
-  });
-
-  it("faz 2 inserts sequenciais (trecho → aplicacao) com sucesso", async () => {
-    supabaseMock = buildSupabase({
-      app_user: { data: { tenant_id: TENANT_ID }, error: null },
-      trecho: { data: { id: TRECHO_ID }, error: null },
-      aplicacao_cbuq: { data: { id: APLICACAO_ID }, error: null },
-    });
-    const result = await createAplicacao(OBRA_ID, trechoPayload, aplicacaoPayload);
+    const result = await createAplicacao(OBRA_ID, trechoPayload, aplicacaoPayload, APLICACAO_ID);
     expect(result.id).toBe(APLICACAO_ID);
     expect(result.error).toBeUndefined();
   });
 
-  it("retorna error quando 1º insert (trecho) falha", async () => {
+  it("retorna error quando a gravação falha (a transação desfaz o trecho junto: sem trecho órfão)", async () => {
     supabaseMock = buildSupabase({
-      app_user: { data: { tenant_id: TENANT_ID }, error: null },
-      trecho: { data: null, error: { message: "RLS denied" } },
+      __rpc_aplicacao: { data: null, error: { message: "violates check constraint" } },
     });
     const result = await createAplicacao(OBRA_ID, trechoPayload, aplicacaoPayload);
     expect(result.error).toBeTruthy();
     expect(result.id).toBeUndefined();
   });
 
-  it("retorna error quando 2º insert (aplicacao) falha (trecho órfão fica)", async () => {
-    supabaseMock = buildSupabase({
-      app_user: { data: { tenant_id: TENANT_ID }, error: null },
-      trecho: { data: { id: TRECHO_ID }, error: null },
-      aplicacao_cbuq: {
-        data: null,
-        error: { message: "violates check constraint" },
-      },
-    });
-    const result = await createAplicacao(OBRA_ID, trechoPayload, aplicacaoPayload);
-    expect(result.error).toBeTruthy();
-  });
-
   it("traduz RLS violation para mensagem amigável pt-BR", async () => {
     supabaseMock = buildSupabase({
-      app_user: { data: { tenant_id: TENANT_ID }, error: null },
-      trecho: {
-        data: null,
-        error: { message: "violates row-level security policy" },
-      },
+      __rpc_aplicacao: { data: null, error: { message: "violates row-level security policy" } },
     });
     const result = await createAplicacao(OBRA_ID, trechoPayload, aplicacaoPayload);
     expect(result.error).toContain("Acesso negado");

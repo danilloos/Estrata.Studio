@@ -133,6 +133,33 @@ describe("planejar", () => {
     expect(com.tenant).toBe("criar");
   });
 
+  it("P-12: com administrador da plataforma ativo, --forcar cria a empresa mas NÃO concede poder de plataforma", () => {
+    const estado: Estado = { ...VAZIO, plataformaAdmins: 1 };
+    const p = planejar(DADOS, estado, { ...OPCOES, forcar: true });
+    expect(p.recusas).toEqual([]);
+    expect(p.tenant).toBe("criar");
+    expect(p.appUser).toBe("criar");
+    expect(p.plataforma).toBe("nenhuma");
+  });
+
+  it("P-12: sem nenhum administrador da plataforma ativo, o primeiro administrador recebe o poder", () => {
+    expect(planejar(DADOS, VAZIO, OPCOES).plataforma).toBe("criar");
+  });
+
+  it("P-12: repetir a empresa criada sem poder de plataforma não muda nada nem concede depois", () => {
+    const estado: Estado = { ...COMPLETO, plataformaAdmins: 1, ehPlataformaAdmin: false };
+    const p = planejar(DADOS, estado, { ...OPCOES, forcar: true });
+    expect(p.plataforma).toBe("nenhuma");
+    expect(p.semMudanca).toBe(true);
+  });
+
+  it("P-12: quem já é administrador da plataforma continua como está (o comando nunca revoga)", () => {
+    const estado: Estado = { ...COMPLETO, plataformaAdmins: 2, ehPlataformaAdmin: true };
+    const p = planejar(DADOS, estado, OPCOES);
+    expect(p.plataforma).toBe("existe");
+    expect(p.semMudanca).toBe(true);
+  });
+
   it("slug existente com outro nome de empresa: recusa mesmo com --forcar", () => {
     const estado: Estado = { ...VAZIO, tenant: { id: T, nome: "Outra Empresa" } };
     const p = planejar(DADOS, estado, { ...OPCOES, forcar: true });
@@ -264,5 +291,21 @@ describe("criarPrimeiraInstalacao", () => {
       expect(r.link).toBe("http://localhost:3000/convite?token=TOKEN-DE-TESTE");
       expect(r.ids.tenant).toBe(T);
     }
+  });
+
+  it("P-12: com administrador da plataforma ativo, cria empresa e administrador sem gravar em platform_admin", async () => {
+    const { sql, log } = bancoFalso([
+      [/to_regclass\('public\.tenant'\)/, [BASE_OK]],
+      [/to_regclass\('neon_auth/, [AUTH_OK]],
+      [/count\(\*\)/, [{ n: 1 }]],
+      [/insert into public\.tenant/i, [{ id: T }]],
+      [/insert into public\.projeto /i, [{ id: P }]],
+    ]);
+    const r = await criarPrimeiraInstalacao(sql, DADOS, { ...OPCOES, forcar: true });
+    expect(r.ok).toBe(true);
+    expect(log.some((l) => /insert into public\.tenant/i.test(l))).toBe(true);
+    expect(log.some((l) => /insert into public\.projeto_membership/i.test(l))).toBe(true);
+    expect(log.some((l) => /insert into public\.platform_admin/i.test(l))).toBe(false);
+    if (r.ok) expect(r.plano.plataforma).toBe("nenhuma");
   });
 });

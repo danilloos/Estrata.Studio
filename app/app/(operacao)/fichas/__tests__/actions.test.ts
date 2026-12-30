@@ -40,6 +40,8 @@ function expectFailure(state: UpdateFichaStatusState | DevolverFichasState): {
 const requireUserMock = vi.fn();
 const requireActiveObraMock = vi.fn();
 vi.mock("@/lib/auth", () => ({ podeEscrever: vi.fn().mockResolvedValue(true), SO_CONSULTA: "so consulta",
+  requireObraDaFicha: () => requireActiveObraMock(),
+  podeTransitarFicha: vi.fn().mockResolvedValue(true),
   requireUser: () => requireUserMock(),
   requireActiveObra: () => requireActiveObraMock(),
 }));
@@ -212,13 +214,13 @@ describe("devolverFichasEmLoteAction (T-234)", () => {
     updateFichaStatusMock.mockImplementation(async (id: string) => ({ id }));
   });
 
-  it("reprova cada ficha em ensaio com o mesmo motivo e parecer reprovado", async () => {
+  it("devolve cada ficha em ensaio a rascunho com o mesmo motivo, sem reprovar (DECISÃO-368)", async () => {
     const state = await devolverFichasEmLoteAction(null, fd([FICHA_ID, ID2]));
     expect(state).toEqual({ ok: true, devolvidas: 2, falhas: [] });
     expect(updateFichaStatusMock).toHaveBeenCalledTimes(2);
     expect(updateFichaStatusMock).toHaveBeenCalledWith(
-      FICHA_ID, OBRA_ID, "reprovado",
-      expect.objectContaining({ justificativa: MOTIVO, parecer: "reprovado", apenasDe: "em_ensaio" })
+      FICHA_ID, OBRA_ID, "rascunho",
+      { justificativa: MOTIVO, apenasDe: "em_ensaio", devolucao: true }
     );
   });
 

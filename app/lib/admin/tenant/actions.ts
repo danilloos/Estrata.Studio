@@ -1,14 +1,19 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createAdminClient } from "@/lib/supabase-admin";
+import { adminSql, createAdminClient } from "@/lib/supabase-admin";
+import { classificarErroBanco } from "@/lib/db/erro";
+import { CONVITE_TTL_HORAS, inserirTokenSenha } from "@/lib/neon/usuarios";
+import { notificarConvite } from "@/lib/notifications/templates";
+import { criarContaConvidada, montarLinkConvite, recusaPorContaCancelada } from "../usuario/convite";
 import { validarArquivoLogo } from "../logo";
 import { logger } from "@/lib/logger";
-import { validateAccent } from "@/lib/theme/accent";
 import { erroDeCampo } from "@/lib/form/field-errors";
-import { criarTenantSchema, tenantFormSchema } from "../schema";
-import { NEGADO, type AdminActionState } from "../_shared";
-import { autorizar, podeAdministrar } from "@/lib/auth";
+import { criarClienteSchema, tenantFormSchema } from "../schema";
+import { COR_HEX } from "@/lib/theme/acento";
+import { NEGADO, resultadoConvite, type AdminActionState, type ConviteActionState } from "../_shared";
+import { autorizar, podeAdministrar, podeAdministrarCliente } from "@/lib/auth";
+import { avisarTrocaDeIdentidade, gravarEmpresa, informarAutor, type IdentidadeEmpresa } from "./gravar";
 import { linhaNovoTenant } from "./linha";
 
 /**
@@ -25,10 +30,8 @@ import { linhaNovoTenant } from "./linha";
 /**
  * Edita uma concessão: dados cadastrais, status e acento visual.
  *
- * Admin de tenant só edita o próprio; superadmin edita qualquer um. A cor
- * passa pelo validador de contraste antes de gravar — a rampa é derivada em
- * runtime, mas uma semente que não sobrevive à calibragem é rejeitada aqui
- * para não virar uma UI inacessível depois.
+ * Admin de tenant só edita o próprio; superadmin edita qualquer um. A cor é
+ * gravada como veio: o contraste é ajustado ao pintar (`lib/theme/acento.ts`).
  */
 export async function salvarTenantAction(
   tenantId: string,
@@ -49,26 +52,25 @@ export async function salvarTenantAction(
   const parsed = tenantFormSchema.safeParse(input);
   if (!parsed.success) return erroDeCampo<AdminActionState>(parsed.error);
 
-  const acento = validateAccent(parsed.data.cor_acento);
-  if (!acento.valido) {
-    return {
-      ok: false,
-      error:
-        "Cor de acento não atinge o contraste mínimo nem depois da calibragem.",
-      fieldErrors: { cor_acento: "Escolha um tom com mais contraste." },
-    };
-  }
-
   const cadastro = {
     nome: parsed.data.nome,
     cnpj: parsed.data.cnpj,
-    cor_acento: parsed.data.cor_acento,
     endereco: parsed.data.endereco,
     municipio: parsed.data.municipio,
     uf: parsed.data.uf,
     cep: parsed.data.cep,
     politica_qualidade_nome: parsed.data.politica_qualidade_nome ?? null,
     politica_qualidade_codigo: parsed.data.politica_qualidade_codigo ?? null,
+    ...(parsed.data.cor_acento ? { cor_acento: parsed.data.cor_acento } : {}),
+    // 0230: só o administrador do cliente muda o prazo da NC automática, e só do cliente que ele administra agora (Master que
+    // assumiu o cliente A não muda o prazo do B), e só quando o envio traz o campo (banco sem a 0230 não tem a coluna).
+    ...(podeAdministrarCliente(ctx) && tenantId === ctx!.tenantId && parsed.data.prazo_nc_automatica_dias !== undefined
+      ? { prazo_nc_automatica_dias: parsed.data.prazo_nc_automatica_dias }
+      : {}),
+    // 0242: mesma regra para o prazo de resposta da contestação.
+    ...(podeAdministrarCliente(ctx) && tenantId === ctx!.tenantId && parsed.data.prazo_resposta_contestacao_dias !== undefined
+      ? { prazo_resposta_contestacao_dias: parsed.data.prazo_resposta_contestacao_dias }
+      : {}),
     atualizado_em: new Date().toISOString(),
   };
   // B-09 (DECISÃO-30): status, slug e versões só pelo Master — o admin do
@@ -81,13 +83,10 @@ export async function salvarTenantAction(
       }
     : {};
 
-  const admin = createAdminClient();
-  const { error } = await admin
-    .from("tenant")
-    .update({ ...cadastro, ...controle })
-    .eq("id", tenantId);
-
-  if (error) {
+  let antes: IdentidadeEmpresa | undefined;
+  try {
+    antes = await gravarEmpresa(ctx!.userId, tenantId, { ...cadastro, ...controle });
+  } catch (error) {
     logger.error({ err: error }, "[admin.salvarTenantAction]");
     // 23505 = unique_violation; o único índice único de `tenant` é o slug.
     if ((error as { code?: string }).code === "23505") {
@@ -100,7 +99,12 @@ export async function salvarTenantAction(
     return { ok: false, error: "Falha ao salvar a concessão. Tente novamente; se persistir, contate o suporte." };
   }
 
+  if (antes && !ctx!.isPlatformAdmin) {
+    await avisarTrocaDeIdentidade(tenantId, antes, { nome: parsed.data.nome, cnpj: parsed.data.cnpj });
+  }
+
   revalidatePath("/admin/clientes");
+  revalidatePath("/admin/minha-empresa");
   revalidatePath("/admin");
   return { ok: true };
 }
@@ -112,6 +116,9 @@ export async function salvarTenantAction(
  * Ação separada de `salvarTenantAction` de propósito: upload de arquivo
  * usa FormData, o resto do form usa objeto plano — misturar os dois exigiria
  * reescrever o form inteiro pra FormData sem necessidade.
+ *
+ * Duas versões (DECISÃO-391), as duas em PNG: `padrao`, que traz junto a cor lida da imagem, e `branca`,
+ * da barra escura. O fundo transparente é conferido na tela, onde a imagem é lida.
  */
 export async function uploadLogoAction(
   tenantId: string,
@@ -124,10 +131,13 @@ export async function uploadLogoAction(
   // T-177: o logo é servido na origem do app — só imagem raster (sem SVG).
   const arquivo = await validarArquivoLogo(formData);
   if (!arquivo.ok) return { ok: false, error: arquivo.error };
-  const { file, ext, contentType } = arquivo;
+  const { file, contentType } = arquivo;
+  if (contentType !== "image/png") return { ok: false, error: "Use um PNG com fundo transparente." };
+  const branca = formData.get("versao") === "branca";
+  const cor = formData.get("cor");
 
   const admin = createAdminClient();
-  const path = `${tenantId}/logo.${ext}`;
+  const path = `${tenantId}/${branca ? "logo-branca" : "logo"}.png`;
 
   const { error: upErr } = await admin.storage
     .from("tenant-logos")
@@ -142,44 +152,88 @@ export async function uploadLogoAction(
   // o browser mostraria o logo antigo até um hard refresh.
   const logoUrl = `${pub.publicUrl}?v=${Date.now()}`;
 
-  const { error: dbErr } = await admin.from("tenant").update({ logo_url: logoUrl }).eq("id", tenantId);
-  if (dbErr) {
-    logger.error({ err: dbErr }, "[admin.uploadLogoAction] db");
+  const mudanca = branca
+    ? { logo_branca_url: logoUrl }
+    : { logo_url: logoUrl, ...(typeof cor === "string" && COR_HEX.test(cor) ? { cor_acento: cor.toUpperCase() } : {}) };
+  try {
+    await gravarEmpresa(ctx!.userId, tenantId, mudanca);
+  } catch (err) {
+    logger.error({ err }, "[admin.uploadLogoAction] db");
     return { ok: false, error: "Logo enviado, mas falhou ao salvar a referência." };
   }
 
   revalidatePath("/admin/clientes");
   revalidatePath(`/admin/clientes/${tenantId}`);
+  revalidatePath("/admin/minha-empresa");
   return { ok: true };
 }
 
+/** Recusa que desfaz a transação de `criarTenantAction` (e vira a resposta da tela). */
+class RecusaCliente extends Error {
+  constructor(readonly estado: ConviteActionState) {
+    super("recusa");
+  }
+}
+
 /**
- * Cria uma nova concessão (tenant) — Task usuário 2026-08-22 #5, "criar
- * novos clientes (admin master)". Só platform_admin. Não cria o 1º usuário
- * admin junto — isso continua sendo o fluxo de convite já existente
- * (`convidarUsuarioAction`), que exige um projeto dentro do tenant primeiro.
- * Escopo deliberadamente mínimo (nome/slug/cnpj) — cor_acento/status/demais
- * campos ficam no default e são editáveis depois em `/admin/clientes/[id]`.
+ * Cria um cliente (tenant) e convida quem o administra — "criar novos clientes
+ * (admin master)". Só platform_admin. O administrador da empresa nasce como conta
+ * convidada com `is_tenant_admin` (nunca platform_admin) e SEM projeto: o papel de
+ * administrador do cliente não depende de `projeto_membership` (ele cria as
+ * concessões depois, em `/admin`).
+ *
+ * Empresa, conta e token de convite saem numa só transação (conexão do dono): e-mail
+ * que já tem conta, slug repetido ou falha no link desfazem tudo — nunca fica cliente
+ * sem administrador. O e-mail só sai depois do commit; sem motor de e-mail, o link
+ * volta para quem criou (`resultadoConvite`). A trilha da
+ * empresa sai com o autor (0237). status/demais campos ficam no default e
+ * são editáveis depois em `/admin/clientes/[id]`.
  */
-export async function criarTenantAction(input: unknown): Promise<AdminActionState> {
+export async function criarTenantAction(input: unknown): Promise<ConviteActionState> {
   const ctx = await autorizar();
   if (!ctx?.isPlatformAdmin) return NEGADO;
 
-  const parsed = criarTenantSchema.safeParse(input);
+  const parsed = criarClienteSchema.safeParse(input);
   if (!parsed.success) return erroDeCampo<AdminActionState>(parsed.error);
+  const { admin_nome, admin_email, ...empresa } = parsed.data;
 
-  const admin = createAdminClient();
-  const { error } = await admin.from("tenant").insert(linhaNovoTenant(parsed.data));
+  const recusa = await recusaPorContaCancelada(admin_email, "admin.criarTenantAction");
+  if (recusa) return { ok: false, error: recusa, fieldErrors: { admin_email: recusa } };
 
-  if (error) {
-    logger.error({ err: error }, "[admin.criarTenantAction]");
-    if ((error as { code?: string }).code === "23505") {
+  let link = "";
+  try {
+    await adminSql().begin(async (tx) => {
+      await informarAutor(tx, ctx.userId);
+      const [t] = await tx`insert into public.tenant ${tx(linhaNovoTenant(empresa))} returning id::text as id`;
+      const conta = await criarContaConvidada({
+        email: admin_email,
+        nome: admin_nome,
+        tenantId: t.id as string,
+        isTenantAdmin: true,
+        db: tx,
+      });
+      if (!conta.ok) {
+        throw new RecusaCliente({ ok: false, error: conta.error, fieldErrors: { admin_email: conta.error } });
+      }
+      link = montarLinkConvite(await inserirTokenSenha(tx, conta.userId, CONVITE_TTL_HORAS));
+    });
+  } catch (err) {
+    if (err instanceof RecusaCliente) return err.estado;
+    logger.error({ err }, "[admin.criarTenantAction]");
+    if (classificarErroBanco(err as { code?: string; message?: string }) === "duplicado") {
       return { ok: false, error: "Já existe uma concessão com este slug.", fieldErrors: { slug: "Slug já em uso." } };
     }
-    return { ok: false, error: "Falha ao criar a concessão. Tente novamente; se persistir, contate o suporte." };
+    return { ok: false, error: "Falha ao criar o cliente. Tente novamente; se persistir, contate o suporte." };
   }
 
+  const enviado = await notificarConvite({
+    email: admin_email,
+    tenantNome: empresa.nome,
+    actionLink: link,
+    nome: admin_nome,
+  });
+
   revalidatePath("/admin/clientes");
-  return { ok: true };
+  return resultadoConvite(enviado, link);
 }
 

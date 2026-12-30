@@ -85,7 +85,7 @@ const trechoPayload = {
   km_final: 100.5,
   sentido: "crescente" as const,
   pista: "principal" as const,
-  faixa: "faixa_a" as const,
+  faixa: "faixa_1" as const,
   latitude: -23.5,
   longitude: -46.6,
   geom: { type: "Point" as const, coordinates: [-46.6, -23.5] as [number, number] },
@@ -98,7 +98,7 @@ const dimensionamentoValues: PavimentoDimensionamentoFormValues = {
   km_final: 100.5,
   sentido: "crescente",
   pista: "principal",
-  faixa: "faixa_a",
+  faixa: "faixa_1",
   latitude: -23.5,
   longitude: -46.6,
   numero_n: 1_500_000,
@@ -204,6 +204,24 @@ describe("listDimensionamentos", () => {
     expect(await listDimensionamentos(OBRA_ID)).toEqual([]);
   });
 
+  it("faixa numerada: sem trecho ou trecho sem faixa fica sem faixa (não vira Faixa 1); valor antigo é convertido", async () => {
+    const dim = { numero_n: "1", numero_referencia: "P", projetista_nome: "Eng.", ativo: true, criado_em: "2026-08-21T00:00:00Z" };
+    const trecho = { rodovia: "BR-999", km_inicial: "1", km_final: "2", sentido: "crescente", pista: "principal" };
+    supabaseMock = buildSupabase({
+      pavimento_dimensionamento: {
+        data: [
+          { ...dim, id: "d-1", trecho: null },
+          { ...dim, id: "d-2", trecho: { ...trecho, faixa: null } },
+          { ...dim, id: "d-3", trecho: { ...trecho, faixa: "faixa_a" } },
+        ],
+        error: null,
+      },
+      pavimento_camada: { data: [], error: null },
+    });
+    const rows = await listDimensionamentos(OBRA_ID);
+    expect(rows.map((r) => r.faixa)).toEqual([null, null, "faixa_1"]);
+  });
+
   it("mapeia trecho embutido + conta camadas por dimensionamento", async () => {
     supabaseMock = buildSupabase({
       pavimento_dimensionamento: {
@@ -221,7 +239,7 @@ describe("listDimensionamentos", () => {
               km_final: "100.5",
               sentido: "crescente",
               pista: "principal",
-              faixa: "faixa_a",
+              faixa: "faixa_1",
             },
           },
         ],
@@ -267,7 +285,7 @@ describe("getDimensionamentoById", () => {
             km_final: "100.5",
             sentido: "crescente",
             pista: "principal",
-            faixa: "faixa_a",
+            faixa: "faixa_1",
             latitude: "-23.5",
             longitude: "-46.6",
           },

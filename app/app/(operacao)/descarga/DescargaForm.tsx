@@ -1,29 +1,35 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { inputCls } from "@/components/ui/inputCls";
 import { CameraCaminhao, type FotoCapturada, type TextosCamera } from "@/components/carga/CameraCaminhao";
 import { estamparFoto } from "@/components/carga/estamparFoto";
 import { consultarCargaAction, registrarDescargaAction } from "@/lib/descarga/actions";
-import { DESCARGA_OFFLINE_SCHEMA, type AplicacaoAberta, type CargaParaDescarga, type RegistrarDescargaDados, type TrechoOpcao } from "@/lib/descarga/schema";
+import { DESCARGA_OFFLINE_SCHEMA, type AplicacaoAberta, type CargaParaDescarga, type RegistrarDescargaDados, type TrechoOpcao, type UltimoUsoAplicacao } from "@/lib/descarga/schema";
 import { DESCARGA_LOCALIZACAO_LABEL, DESCARGA_STATUS_LABEL, DESCARGA_CONFERENCIA_MOTIVO_LABEL, isDescargaConferenciaMotivo } from "@/lib/descarga/status";
 import { useAvisoGps } from "@/components/legal/AvisoGpsFiscal";
 import { leituraRecente, lerLocalizacao, MSG_GPS, type LeituraGps } from "@/lib/carga/gps";
 import type { TermometroOpcao } from "@/lib/carga/queries";
 import type { LogoEstampa } from "@/lib/domain/carga/estampa";
-import { dataHoraDaDescarga, linhasEstampaDescarga, situacaoTemperatura } from "@/lib/domain/carga/descarga";
+import { dataHoraDaDescarga, horaDescargaNoFuturo, linhasEstampaDescarga, situacaoTemperatura } from "@/lib/domain/carga/descarga";
 import { kmDentroDoTrecho } from "@/lib/domain/carga/destino";
-import { formatDecimal, hojeLocal } from "@/lib/domain/format";
+import { avisosSobreposicao, candidatasPorFaixa, faixasEmComum, unirFaixas } from "@/lib/domain/carga/faixas_aplicacao";
+import { CLASSE_ESPERA, esperaProps, useHidratado } from "@/lib/hooks/useHidratado";
+import { formatDate, formatDecimal, hojeLocal } from "@/lib/domain/format";
 import { periodosCandidatos, rotuloPeriodo, type PeriodoOpcao } from "@/lib/trecho/aplicacao/schema";
 import { parseNumeroPtBr } from "@/lib/form/parse-form-value";
 import { reduzirFoto } from "@/lib/caminhao/reduzirFoto";
 import { FOTO_MAX_BYTES } from "@/lib/caminhao/status";
-import { MOTIVOS_APLICACAO, MOTIVO_APLICACAO_LABEL, TRECHO_FAIXAS, TRECHO_FAIXA_LABEL } from "@/lib/trecho/status";
+import { MOTIVOS_APLICACAO, MOTIVO_APLICACAO_LABEL, TRECHO_FAIXAS, TRECHO_FAIXA_LABEL, rotuloFaixa } from "@/lib/trecho/status";
 import { buildDescargaOp, uuid } from "@/lib/offline/queue";
 import { enqueueOfflineOp, isNetworkError, isOffline } from "@/lib/offline/submit";
 import { useOnline } from "@/lib/offline/useOnline";
+import { AvisoRascunho, ConfirmarDescarte, IndicadorRascunho } from "@/components/rascunho/RascunhoUi";
+import { CAMPOS_DESCARGA, sanearDescarga } from "@/lib/rascunho/formularios";
+import { useRascunho } from "@/lib/rascunho/useRascunho";
 import { LerCodigoCarga } from "./LerCodigoCarga";
+import { NovoIcon } from "@/components/icons/acao";
 
 /**
  * Registro da descarga pelo apontador (T-250 fatia 6, DECISÃO-90). Lê o código (QR ou digitado), confere a
@@ -34,10 +40,19 @@ import { LerCodigoCarga } from "./LerCodigoCarga";
  * Sem `<form>`: os botões são `type="button"` e os dados vão como JSON (o mesmo objeto da fila).
  */
 
-const ROTULO = "block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5";
+const ROTULO = "block font-sans font-semibold text-lichen text-[13px] mb-1.5";
 const CAMPO = "min-h-[48px]";
 const BOTAO = "min-h-[56px] px-4 rounded-md font-semibold text-app-body";
+const FOCO = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-ink";
 const NOVA = "nova";
+
+/** Aplicação que o botão "Somar" oferece: a que o apontador abriu (do servidor ou deste celular). */
+type Candidata = { id: string; trecho: string; trechoId: string; camada: string | null; faixas: string[]; data?: string };
+/** Fatia 3: "Faixa 1 e Faixa 2" (lista vazia = aplicação antiga, nada a mostrar). */
+const textoFaixas = (faixas: readonly string[]) => faixas.map((f) => rotuloFaixa(f)).join(" e ");
+const textoSomar = (c: Candidata) => `Somar à aplicação aberta (trecho ${c.trecho}${c.camada ? `, camada ${c.camada}` : ""})`;
+/** Fatia 4: a aplicação aberta em outro dia mostra a data da abertura (a de hoje não repete). */
+const dataDaAbertura = (data: string | undefined, hoje: string) => (data && data !== hoje ? formatDate(data) : null);
 
 const TEXTOS_CAMERA: TextosCamera = {
   rotulo: "Foto da descarga *",
@@ -55,6 +70,10 @@ export interface DescargaFormProps {
   marca: { logo: LogoEstampa; concessao: string };
   /** T-272 F8: períodos de medição da obra (para escolher quando o mês tem 2 ou mais). */
   periodos?: PeriodoOpcao[];
+  /** Fatia 2: quem registra; "aplicação aberta dele" = a que ele mesmo abriu (`criado_por`). */
+  usuarioId?: string;
+  /** Fatia 2: trecho, motivo e espessura da última aplicação que ele abriu (sugestão ao abrir outra). */
+  ultimoUso?: UltimoUsoAplicacao | null;
 }
 
 type Resultado = { texto: string; ok: boolean };
@@ -85,7 +104,7 @@ function textoResultado(r: { status: keyof typeof DESCARGA_STATUS_LABEL; localiz
   return partes.join(" ");
 }
 
-export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, periodos = [] }: DescargaFormProps) {
+export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, periodos = [], usuarioId, ultimoUso = null }: DescargaFormProps) {
   const router = useRouter();
   const online = useOnline();
   const [codigo, setCodigo] = useState<string | null>(null);
@@ -93,6 +112,7 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
   const [erro, setErro] = useState<string | null>(null);
   const [erros, setErros] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
+  const gravando = useRef(false);
   const [resultado, setResultado] = useState<Resultado | null>(null);
   const [gps, setGps] = useState<LeituraGps | null>(null);
   const [hora, setHora] = useState(horaAgora);
@@ -107,10 +127,21 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
   const [termometro, setTermometro] = useState("");
   const [fotoTermometro, setFotoTermometro] = useState<File | null>(null);
   const [fotoDescarga, setFotoDescarga] = useState<FotoCapturada | null>(null);
-  const [aplicacao, setAplicacao] = useState(aplicacoes.length === 1 ? aplicacoes[0].id : "");
-  const [nova, setNova] = useState({ trecho_id: trechos.length === 1 ? trechos[0].id : "", motivo: "", espessura_mm: "" });
+  // Fatia 2: com aplicação aberta dele, o apontador toca em "Somar" (nada vem marcado em silêncio); sem nenhuma, já abre uma nova.
+  const [aplicacao, setAplicacao] = useState(() => (usuarioId && aplicacoes.some((a) => a.criadoPor === usuarioId) ? "" : NOVA));
+  const [nova, setNova] = useState(() => {
+    const trechoUso = ultimoUso && trechos.some((t) => t.id === ultimoUso.trechoId) ? ultimoUso.trechoId : "";
+    return {
+      trecho_id: trechoUso || (trechos.length === 1 ? trechos[0].id : ""),
+      motivo: ultimoUso?.motivo ?? "",
+      espessura_mm: ultimoUso ? String(ultimoUso.espessuraMm).replace(".", ",") : "",
+    };
+  });
+  // Fatia 3: faixas marcadas na aplicação nova, além da faixa desta descarga (que sempre entra).
+  const [faixasNova, setFaixasNova] = useState<string[]>([]);
+  const pronto = useHidratado();
   const [periodoNova, setPeriodoNova] = useState("");
-  const [locais, setLocais] = useState<{ id: string; nova: NonNullable<RegistrarDescargaDados["aplicacao_nova"]>; rotulo: string }[]>([]);
+  const [locais, setLocais] = useState<{ id: string; nova: NonNullable<RegistrarDescargaDados["aplicacao_nova"]>; rotulo: string; trecho: string }[]>([]);
   const [justObra, setJustObra] = useState("");
   const [justKm, setJustKm] = useState("");
 
@@ -150,10 +181,83 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
 
   // T-272 F8: mês com 2+ períodos não cancelados = o apontador escolhe; com 0 ou 1 o banco decide sozinho.
   const candidatosPeriodo = useMemo(() => periodosCandidatos(periodos, hojeLocal()), [periodos]);
-  const precisaPeriodo = aplicacao === NOVA && candidatosPeriodo.length >= 2;
+
+  // Fatia 2: as abertas dele, a mais recente primeiro. A aberta neste celular sem internet (`locais`) vale igual:
+  // a descarga leva os dados de criação, a 1ª que chegar ao servidor cria. A lista do servidor pode estar velha;
+  // se a aplicação já fechou, o servidor devolve a descarga como pendência (`aplicacao_invalida`), como sempre.
+  // Fatia 3: só entra como candidata a aberta cuja lista de faixas contém a faixa da descarga (antiga, sem lista, vale sempre).
+  const abertasDele: Candidata[] = [
+    ...[...locais].reverse().filter((l) => !aplicacoes.some((a) => a.id === l.id)).map((l) => ({
+      id: l.id, trecho: l.trecho, trechoId: l.nova.trecho_id, camada: null, faixas: l.nova.faixas ?? [],
+    })),
+    ...(usuarioId ? aplicacoes.filter((a) => a.criadoPor === usuarioId) : []).reverse().map((a) => ({
+      id: a.id, trecho: a.trecho, trechoId: a.trechoId, camada: a.camada ?? null, faixas: a.faixas ?? [], data: a.data,
+    })),
+  ];
+  const candidatas = candidatasPorFaixa(abertasDele, faixa);
+  // Sem candidata na faixa: o toque em "Somar" não existe, então a aplicação nova é o único caminho (já aberta na tela).
+  const modo = aplicacao === "" && candidatas.length === 0 ? NOVA : aplicacao;
+  const precisaPeriodo = modo === NOVA && candidatosPeriodo.length >= 2;
+  const faixasDaNova = unirFaixas(faixasNova, faixa);
+  // Fatia 3: aviso (só aviso) quando OUTRO apontador tem aberta no mesmo trecho com faixa em comum com esta aplicação.
+  const escolhidaSomar = abertasDele.find((c) => c.id === modo);
+  const refSobreposicao = modo === NOVA ? { trechoId: nova.trecho_id, faixas: faixasDaNova } : escolhidaSomar ? { trechoId: escolhidaSomar.trechoId, faixas: escolhidaSomar.faixas.length > 0 ? escolhidaSomar.faixas : [faixa] } : null;
+  const sobrepostas = refSobreposicao && refSobreposicao.trechoId ? avisosSobreposicao(aplicacoes, { usuarioId, ...refSobreposicao }) : [];
+
+  /** Trocou a faixa da descarga: a aplicação "Somar" escolhida que deixou de conter a faixa sai da escolha (nada fica marcado em silêncio). */
+  function trocarFaixa(novaFaixa: string) {
+    setFaixa(novaFaixa);
+    setAplicacao((atual) => (atual && atual !== NOVA && abertasDele.some((c) => c.id === atual) && !candidatasPorFaixa(abertasDele, novaFaixa).some((c) => c.id === atual) ? "" : atual));
+  }
+
+  // Rascunho automático (só no aparelho; ≠ fila offline): o alvo é a carga lida. Só entram texto, número, hora e
+  // escolhas; fotos e localização ficam de fora. Liga quando os campos aparecem (já com o sugerido do ticket).
+  const formularioVisivel = !!codigo && !motivoBloqueio && (!!carga || !online || !!aguardandoCarga);
+  const [confirmando, setConfirmando] = useState(false);
+  const rascunho = useRascunho({
+    form: "descarga",
+    alvo: codigo,
+    ativo: true,
+    habilitado: formularioVisivel,
+    valores: {
+      ...(horaEditada ? { hora } : {}),
+      rodovia, km, faixa, temperatura_c: temp, termometro_id: termometro, aplicacao_id: aplicacao, nova,
+      periodo_medicao_id: periodoNova, justificativa_obra: justObra, justificativa_km: justKm,
+    },
+    campos: CAMPOS_DESCARGA,
+  });
+
+  function continuarRascunho() {
+    const g = rascunho.continuar();
+    if (!g) return;
+    const s = sanearDescarga(g, {
+      rodovias,
+      termometros: termometros.map((t) => t.id),
+      aplicacoes: aplicacoes.map((a) => a.id),
+      trechos: trechos.map((t) => t.id),
+      periodos: candidatosPeriodo.map((p) => p.id),
+    }) as Record<string, string | undefined> & { nova?: Partial<typeof nova> };
+    if (s.hora) {
+      setHora(s.hora);
+      setHoraEditada(true);
+    }
+    if (s.rodovia !== undefined) setRodovia(s.rodovia);
+    if (s.km !== undefined) setKm(s.km);
+    if (s.faixa !== undefined) setFaixa(s.faixa);
+    if (s.temperatura_c !== undefined) setTemp(s.temperatura_c);
+    if (s.termometro_id !== undefined) setTermometro(s.termometro_id);
+    if (s.aplicacao_id !== undefined) setAplicacao(s.aplicacao_id);
+    if (s.nova) setNova((n) => ({ ...n, ...s.nova }));
+    if (s.periodo_medicao_id !== undefined) setPeriodoNova(s.periodo_medicao_id);
+    if (s.justificativa_obra !== undefined) setJustObra(s.justificativa_obra);
+    if (s.justificativa_km !== undefined) setJustKm(s.justificativa_km);
+  }
 
   function aplicacaoEscolhida(): { id: string; nova: RegistrarDescargaDados["aplicacao_nova"] } | null {
-    if (aplicacao === NOVA) return { id: uuid(), nova: precisaPeriodo && periodoNova ? { ...nova, periodo_medicao_id: periodoNova } : nova };
+    if (modo === NOVA) {
+      const dadosNova = { ...nova, faixas: faixasDaNova };
+      return { id: uuid(), nova: precisaPeriodo && periodoNova ? { ...dadosNova, periodo_medicao_id: periodoNova } : dadosNova };
+    }
     // A que já veio do servidor vale como existente; a criada só neste celular leva os dados de criação.
     if (aplicacoes.some((a) => a.id === aplicacao)) return { id: aplicacao, nova: null };
     const local = locais.find((l) => l.id === aplicacao);
@@ -165,7 +269,11 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
     if (!codigo) return "Leia ou digite o código da carga.";
     if (!fotoTermometro) return "Tire a foto da leitura do termômetro.";
     if (!fotoDescarga) return "Tire a foto da descarga (câmera do app).";
-    if (!aplicacaoEscolhida()) return "Escolha a aplicação do dia ou crie uma.";
+    if (!aplicacaoEscolhida()) {
+      return candidatas.length > 0
+        ? "Toque em \"Somar à aplicação aberta\" ou em \"Outra aplicação\"."
+        : "Escolha a aplicação do dia ou crie uma.";
+    }
     if (precisaPeriodo && !periodoNova) return "Escolha o período de medição da nova aplicação.";
     return null;
   }
@@ -175,6 +283,15 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
     setErros({});
     const falta = validarAntes();
     if (falta) return setErro(falta);
+    // Hora à frente do relógio (folga de 5 min): recusa no aparelho, antes de gravar ou enfileirar (vale sem internet).
+    if (horaEditada && horaDescargaNoFuturo(hora, new Date())) {
+      setErros({ data_hora: "A hora da descarga está no futuro. Corrija a hora." });
+      document.getElementById("descarga-hora")?.focus();
+      return;
+    }
+    // Trava de toque duplo que não espera o próximo desenho da tela (o `pending` só vale depois dele).
+    if (gravando.current) return;
+    gravando.current = true;
     setPending(true);
     try {
       const g = semLocalizacao ? null : (leituraRecente(gps, Date.now()) ?? (await lerGps().then((x) => (setGps(x), x))));
@@ -193,7 +310,7 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
         linhasEstampaDescarga({
           capturadaEm: fotoDescarga!.capturadaEm, placa: carga?.placa ?? "", codigo: codigo!, usina: carga?.usina ?? "—",
           traco: carga?.traco ?? "—", pesoT: carga?.pesoT ?? null,
-          descarga: { rodovia, km: kmNum, faixa: TRECHO_FAIXA_LABEL[faixa as keyof typeof TRECHO_FAIXA_LABEL] ?? faixa },
+          descarga: { rodovia, km: kmNum, faixa: rotuloFaixa(faixa) },
           temperaturaC: tempNum, localizacao: local ? { lat: local.lat, lng: local.lng } : null,
         }),
         marca.logo,
@@ -206,7 +323,8 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
       const lembrarNova = () => {
         if (ap.nova) {
           const novaAp = ap.nova;
-          setLocais((l) => (l.some((x) => x.id === ap.id) ? l : [...l, { id: ap.id, nova: novaAp, rotulo: `Nova de hoje (${trechos.find((t) => t.id === novaAp.trecho_id)?.rotulo ?? "trecho"})` }]));
+          const trechoRotulo = trechos.find((t) => t.id === novaAp.trecho_id)?.rotulo ?? "trecho";
+          setLocais((l) => (l.some((x) => x.id === ap.id) ? l : [...l, { id: ap.id, nova: novaAp, rotulo: `Nova de hoje (${trechoRotulo})`, trecho: trechoRotulo }]));
         }
         setAplicacao(ap.id);
       };
@@ -237,9 +355,11 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
         return setErro(r?.error ?? "Falha ao registrar a descarga.");
       }
       lembrarNova();
+      rascunho.apagar();
       setResultado({ ok: r.status === "registrada", texto: textoResultado(r) });
       router.refresh();
     } finally {
+      gravando.current = false;
       setPending(false);
     }
   }
@@ -257,6 +377,8 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
       setErro("Sem internet e sem espaço no celular para guardar a descarga. Nada foi gravado.");
       return false;
     }
+    // Enfileirada: a fila guarda a descarga; o rascunho (ainda não enviado nem enfileirado) sai.
+    rascunho.apagar();
     setResultado({
       ok: true,
       texto: aguardandoCarga
@@ -287,14 +409,14 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
           className={`rounded-md p-3 text-app-body font-semibold ${resultado.ok ? "bg-status-ok-bg text-status-ok-text" : "bg-status-block-bg text-status-block-text"}`}>
           {resultado.texto}
         </p>
-        <button type="button" onClick={novaDescarga} className={`${BOTAO} w-full bg-forest-ink text-paper`}>Nova descarga</button>
+        <button type="button" onClick={novaDescarga} className={`${BOTAO} w-full bg-accent-700 text-paper`}>Nova descarga</button>
       </section>
     );
   }
 
   // 6c: a criada neste celular some da lista local quando o servidor já a devolve (sem opção repetida).
   const opcoesAplicacao = [
-    ...aplicacoes.map((a) => ({ id: a.id, rotulo: `${a.trecho} · ${formatDecimal(a.quantidadeT, 3)} t` })),
+    ...aplicacoes.map((a) => ({ id: a.id, rotulo: `${a.trecho} · ${formatDecimal(a.quantidadeT, 3)} t${dataDaAbertura(a.data, hojeLocal()) ? ` · aberta em ${dataDaAbertura(a.data, hojeLocal())}` : ""}` })),
     ...locais.filter((l) => !aplicacoes.some((a) => a.id === l.id)).map((l) => ({ id: l.id, rotulo: l.rotulo })),
   ];
 
@@ -330,6 +452,45 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
 
       {codigo && !motivoBloqueio && (carga || !online || aguardandoCarga) && (
         <div className="space-y-3">
+          {rascunho.aviso && <AvisoRascunho salvoEm={rascunho.aviso.salvoEm} aoContinuar={continuarRascunho} aoDescartar={rascunho.descartarAviso} />}
+          <section aria-label="Aplicação desta descarga" className="space-y-2" data-testid="descarga-somar">
+            {candidatas.length === 0 ? (
+              <p className="rounded-md bg-status-warn-bg text-status-warn-text p-3 text-app-body font-semibold">
+                {abertasDele.length > 0
+                  ? `Nenhuma aplicação sua aberta na ${rotuloFaixa(faixa)}. Abra uma aplicação para esta descarga: confira o trecho e as faixas abaixo.`
+                  : "Nenhuma aplicação aberta. Abra uma aplicação para esta descarga: confira o trecho abaixo."}
+              </p>
+            ) : (
+              <>
+                <button type="button" aria-pressed={aplicacao === candidatas[0].id} onClick={() => setAplicacao(candidatas[0].id)}
+                  className={`min-h-[64px] w-full px-4 py-2 rounded-md font-semibold text-app-body text-left border-2 border-forest-ink ${FOCO} ${aplicacao === candidatas[0].id ? "bg-accent-700 text-paper" : "bg-paper text-forest-ink"}`}>
+                  <span className="block">{textoSomar(candidatas[0])}</span>
+                  {candidatas[0].faixas.length > 0 && <span className="block text-app-label">Faixas: {textoFaixas(candidatas[0].faixas)}</span>}
+                  {dataDaAbertura(candidatas[0].data, hojeLocal()) && <span className="block text-app-label">Aberta em {dataDaAbertura(candidatas[0].data, hojeLocal())}</span>}
+                  {aplicacao === candidatas[0].id && <span className="block text-app-label">Somando a esta aplicação</span>}
+                </button>
+                {candidatas.length > 1 && (
+                  <ul aria-label="Outras aplicações abertas" className="space-y-2">
+                    {candidatas.slice(1).map((c) => (
+                      <li key={c.id}>
+                        <button type="button" aria-pressed={aplicacao === c.id} onClick={() => setAplicacao(c.id)}
+                          className={`${BOTAO} w-full text-left border-2 border-forest-ink ${FOCO} ${aplicacao === c.id ? "bg-accent-700 text-paper" : "bg-paper text-forest-ink"}`}>
+                          <span className="block">{textoSomar(c)}</span>
+                          {c.faixas.length > 0 && <span className="block text-app-label">Faixas: {textoFaixas(c.faixas)}</span>}
+                          {dataDaAbertura(c.data, hojeLocal()) && <span className="block text-app-label">Aberta em {dataDaAbertura(c.data, hojeLocal())}</span>}
+                          {aplicacao === c.id && <span className="block text-app-label">Somando a esta aplicação</span>}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <button type="button" aria-pressed={modo === NOVA} onClick={() => setAplicacao(NOVA)}
+                  className={`${BOTAO} w-full text-forest-ink ${FOCO} ${modo === NOVA ? "border-2 border-forest-ink font-bold" : "border border-subtle"}`}>
+                  Outra aplicação
+                </button>
+              </>
+            )}
+          </section>
           {carga?.outraObra && (
             <div>
               <label htmlFor="descarga-just-obra" className={ROTULO}>Justificativa (carga de outra obra) *</label>
@@ -340,6 +501,7 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
             <div>
               <label htmlFor="descarga-hora" className={ROTULO}>Hora da descarga *</label>
               <input id="descarga-hora" type="time" value={hora} onChange={(e) => { setHora(e.target.value); setHoraEditada(true); }} className={`${inputCls(!!erros.data_hora)} ${CAMPO}`} />
+              <Erro msg={erros.data_hora} />
             </div>
             <div>
               <label htmlFor="descarga-rodovia" className={ROTULO}>Rodovia *</label>
@@ -355,7 +517,7 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
             </div>
             <div>
               <label htmlFor="descarga-faixa" className={ROTULO}>Faixa *</label>
-              <select id="descarga-faixa" value={faixa} onChange={(e) => setFaixa(e.target.value)} className={`${inputCls(!!erros.faixa)} ${CAMPO}`}>
+              <select id="descarga-faixa" value={faixa} onChange={(e) => trocarFaixa(e.target.value)} className={`${inputCls(!!erros.faixa)} ${CAMPO}`}>
                 {TRECHO_FAIXAS.map((f) => <option key={f} value={f}>{TRECHO_FAIXA_LABEL[f]}</option>)}
               </select>
             </div>
@@ -400,13 +562,18 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
 
           <div>
             <label htmlFor="descarga-aplicacao" className={ROTULO}>Aplicação do dia *</label>
-            <select id="descarga-aplicacao" value={aplicacao} onChange={(e) => setAplicacao(e.target.value)} className={`${inputCls(!!erros.aplicacao_id)} ${CAMPO}`}>
+            <select id="descarga-aplicacao" value={modo} onChange={(e) => setAplicacao(e.target.value)} className={`${inputCls(!!erros.aplicacao_id)} ${CAMPO}`}>
               <option value="">—</option>
               {opcoesAplicacao.map((a) => <option key={a.id} value={a.id}>{a.rotulo}</option>)}
               <option value={NOVA}>Nova aplicação</option>
             </select>
           </div>
-          {aplicacao === NOVA && (
+          {sobrepostas.length > 0 && (
+            <p role="status" data-testid="descarga-aviso-sobreposicao" className="rounded-md bg-status-warn-bg text-status-warn-text p-3 text-app-body font-semibold">
+              Atenção: outro apontador tem aplicação aberta neste trecho na mesma faixa ({textoFaixas(faixasEmComum(sobrepostas, refSobreposicao?.faixas ?? []))}). Confira com ele para não aplicar duas vezes no mesmo lugar. Pode continuar.
+            </p>
+          )}
+          {modo === NOVA && (
             <div className="grid grid-cols-2 gap-3 rounded-md border border-subtle p-3">
               <div className="col-span-2">
                 <label htmlFor="descarga-ap-trecho" className={ROTULO}>Trecho da aplicação *</label>
@@ -436,6 +603,23 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
                   <p className="text-app-label text-lichen mt-1">Este mês tem mais de um período de medição. Escolha em qual esta aplicação será medida.</p>
                 </div>
               )}
+              <fieldset className="col-span-2" data-testid="descarga-ap-faixas">
+                <legend className={ROTULO}>Faixas desta aplicação *</legend>
+                <div className="flex flex-wrap gap-2">
+                  {TRECHO_FAIXAS.map((f) => {
+                    const daDescarga = f === faixa;
+                    return (
+                      <label key={f} {...esperaProps(pronto)}
+                        className={`inline-flex min-h-[44px] min-w-[44px] items-center gap-2 rounded-md border border-subtle px-3 text-app-body ${CLASSE_ESPERA}`}>
+                        <input type="checkbox" className="h-5 w-5" checked={daDescarga || faixasNova.includes(f)} disabled={daDescarga || !pronto}
+                          onChange={(e) => setFaixasNova((l) => (e.target.checked ? [...l, f] : l.filter((x) => x !== f)))} />
+                        {TRECHO_FAIXA_LABEL[f]}
+                      </label>
+                    );
+                  })}
+                </div>
+                <p className="mt-1 text-app-label text-lichen">Marque todas as faixas por onde a máquina passa nesta aplicação (passada larga = uma aplicação). A faixa desta descarga já vem marcada.</p>
+              </fieldset>
               <p className="col-span-2 text-app-label text-lichen">A quantidade é a soma das descargas; a área é informada ao fechar a aplicação.</p>
             </div>
           )}
@@ -449,9 +633,22 @@ export function DescargaForm({ obraId, trechos, aplicacoes, termometros, marca, 
               <button type="button" disabled={pending} onClick={() => void salvar(true)} className={`${BOTAO} flex-1 border border-subtle`}>Registrar sem localização</button>
             </div>
           )}
-          <button type="button" disabled={pending} onClick={() => void salvar()} className={`${BOTAO} w-full bg-forest-ink text-paper disabled:opacity-50`}>
+          <IndicadorRascunho salvoEm={rascunho.salvoEm} />
+          <button type="button" disabled={pending} onClick={() => void salvar()} className={`${BOTAO} w-full bg-accent-700 text-paper disabled:opacity-50 inline-flex items-center justify-center gap-2`}>
+            <NovoIcon width={20} height={20} />
             Registrar descarga
           </button>
+          <button type="button" disabled={pending} onClick={() => (rascunho.temAlgo() ? setConfirmando(true) : novaDescarga())} className={`${BOTAO} w-full border border-subtle text-forest-ink`}>
+            Cancelar
+          </button>
+          <ConfirmarDescarte
+            open={confirmando}
+            onOpenChange={setConfirmando}
+            aoDescartar={() => {
+              rascunho.apagar();
+              novaDescarga();
+            }}
+          />
         </div>
       )}
     </div>

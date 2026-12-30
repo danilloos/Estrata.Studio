@@ -32,6 +32,7 @@ const detalhe = (
     fotoDestinoUrl: saida.retencaoDestino ? "https://r2/destino.jpg?sig" : null,
     fotoCaminhaoUrl: null,
     gps: null,
+    anonimizadaEm: null,
     ticket: {
       codigo: saida.codigo, status: saida.status, dataHora: saida.dataHora, placa: saida.placa, pesoT: 18, temperaturaC: 160,
       ticketBalanca: "TK", lote: "L", usina: "U", traco: "D", cliente: "C", obra: "Obra 1", rodovia: "BR-116", km: 412.3,
@@ -64,6 +65,12 @@ describe("TicketTelaCheia — 4b", () => {
   it("sem GPS: diz 'sem localização' no detalhe", () => {
     render(<TicketTelaCheia detalhe={detalhe({ localizacao: "sem_gps" })} url={URL_T} voltar="/saidas" podeRegistrar podeEncerrar={false} />);
     expect(screen.getByTestId("saida-localizacao")).toHaveTextContent(/sem localização/i);
+  });
+
+  it("localização apagada pelo prazo de guarda: diz quando, e não que faltou o celular", () => {
+    render(<TicketTelaCheia detalhe={detalhe({}, null, { anonimizadaEm: "2026-12-30T12:00:00Z" })} url={URL_T} voltar="/saidas" podeRegistrar podeEncerrar={false} />);
+    expect(screen.getByTestId("saida-localizacao")).toHaveTextContent("Apagada em 30/12/2026 pelo prazo de guarda");
+    expect(screen.getByTestId("saida-localizacao")).not.toHaveTextContent(/sem localização/i);
   });
 });
 
@@ -117,7 +124,7 @@ describe("TicketTelaCheia", () => {
     expect(container.contains(tela)).toBe(false);
     expect(tela.parentElement).toBe(document.body);
     // Acima da faixa "Sem conexão" (ConnectivityPortal, z-[60]) — passe visual 5, D1.
-    expect(tela.className).toContain("z-[70]");
+    expect(tela.className).toContain("z-70");
   });
 
   it("retida ou cancelada: sem Compartilhar nem Enviar ao motorista (carga não liberada)", () => {

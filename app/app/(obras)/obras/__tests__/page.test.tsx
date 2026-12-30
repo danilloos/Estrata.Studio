@@ -17,6 +17,7 @@ vi.mock("@/lib/obra/escolha_queries", () => ({ carregarObrasParaEscolha: m.carre
 vi.mock("@/lib/auth", () => ({
   getActiveObraId: m.getActiveObraId,
   autorizar: m.autorizar,
+  ehSoLaboratorio: async () => false,
   podeAdministrar: (c: { isTenantAdmin: boolean; isPlatformAdmin: boolean } | null) =>
     Boolean(c && (c.isTenantAdmin || c.isPlatformAdmin)),
 }));
@@ -47,7 +48,7 @@ async function render(next?: string, vista?: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  m.getUser.mockResolvedValue({ data: { user: { email: "ana@x.com" } } });
+  m.getUser.mockResolvedValue({ data: { user: { id: "u-ana", email: "ana@x.com" } } });
   m.getActiveObraId.mockResolvedValue(null);
   m.carregar.mockResolvedValue([obra("gestor")]);
   m.niveis.mockResolvedValue({ projetos: [], lotes: [], ths: [] });
@@ -91,7 +92,7 @@ describe("(obras)/obras/page", () => {
   });
 
   it("passa e-mail da sessão e obraAtiva (id + concessão)", async () => {
-    expect(await render()).toMatchObject({ userEmail: "ana@x.com", obraAtiva: null });
+    expect(await render()).toMatchObject({ userEmail: "ana@x.com", userId: "u-ana", obraAtiva: null });
     m.getActiveObraId.mockResolvedValue("o1");
     expect((await render()).obraAtiva).toEqual({ id: "o1", projeto_id: "p1" });
   });

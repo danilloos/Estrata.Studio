@@ -13,6 +13,7 @@ import {
   type JazidaEtapaRow,
 } from "@/lib/jazida_ciclo/schema";
 import { computeChecklistEtapa, SITUACAO_LABEL } from "@/lib/jazida_ciclo/checklist";
+import { SalvarIcon } from "@/components/icons/acao";
 import {
   criarEtapaAction,
   atualizarEtapaAction,
@@ -268,8 +269,9 @@ function EtapaCard({
             <button
               type="submit"
               disabled={pending}
-              className="text-caption text-accent-700 underline disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap text-caption text-accent-700 underline disabled:opacity-60"
             >
+              <SalvarIcon width={16} height={16} />
               {pending ? "Salvando…" : "Salvar"}
             </button>
             {isAdmin && (

@@ -1,9 +1,10 @@
 import "server-only";
 import { logger } from "@/lib/logger";
-import { NOME_CURTO } from "@/lib/brand";
+import { NOME_PRODUTO } from "@/lib/brand";
 import { createServerClient } from "@/lib/supabase-server";
 import { resolveTenantId } from "@/lib/tenant";
 import { requireUser } from "@/lib/auth";
+import { papelVeRelatorios } from "@/lib/admin/schema";
 import {
   efeitoDatasParaTransicao,
   filtroJanelaKanban,
@@ -24,7 +25,12 @@ import type {
 } from "./schema";
 import { caminhoInternoOuNull } from "./schema";
 import { notificarAtribuicaoTarefa } from "@/lib/notifications/templates";
-import { translatePgError, type TarefaWriteResult } from "./_shared";
+import { classificarErroBanco } from "@/lib/db/erro";
+import { translatePgError, type NcAnterior, type TarefaWriteResult } from "./_shared";
+
+const NC_TERMINADAS = ["encerrada", "cancelada"];
+const NC_TERMINADAS_FILTRO = `(${NC_TERMINADAS.join(",")})`;
+import { atribuicaoNcRecusada } from "./nc/atribuicao";
 import { hojeLocal } from "@/lib/domain/format";
 
 /**
@@ -178,9 +184,16 @@ export async function getTarefaById(
   if (tlError) {
     logger.warn({ err: tlError }, "[tarefa.getTarefaById.timeline]");
   }
+  const tlIds = [...new Set((tl ?? []).map((e) => e.user_id as string | null).filter((x): x is string => !!x))];
+  const tlNomes = new Map<string, string>();
+  if (tlIds.length > 0) {
+    const { data: tlUsers } = await supabase.from("app_user").select("id, nome").in("id", tlIds);
+    for (const u of tlUsers ?? []) tlNomes.set(u.id as string, (u.nome as string) ?? "");
+  }
   const timeline: TarefaTimelineEvent[] = (tl ?? []).map((e) => ({
     ts: e.ts as string,
     user_id: (e.user_id as string | null) ?? null,
+    autor_nome: tlNomes.get(e.user_id as string) || null,
     acao: e.acao as string,
     antes: (e.antes as Record<string, unknown> | null) ?? null,
     depois: (e.depois as Record<string, unknown> | null) ?? null,
@@ -258,7 +271,7 @@ export async function listMembrosObra(
   if (!obra?.projeto_id) return [];
   const { data, error } = await supabase
     .from("projeto_membership")
-    .select("user_id, role, app_user!inner(nome, email)")
+    .select("user_id, role, app_user!inner(nome, email, is_tenant_admin)")
     .eq("projeto_id", obra.projeto_id as string)
     .order("nome", { foreignTable: "app_user", ascending: true });
   if (error) {
@@ -270,8 +283,8 @@ export async function listMembrosObra(
     user_id: string;
     role: string;
     app_user:
-      | { nome: string; email: string }
-      | Array<{ nome: string; email: string }>;
+      | { nome: string; email: string; is_tenant_admin?: boolean }
+      | Array<{ nome: string; email: string; is_tenant_admin?: boolean }>;
   }>;
   return rows.map((m) => {
     const u = Array.isArray(m.app_user) ? m.app_user[0] : m.app_user;
@@ -280,6 +293,8 @@ export async function listMembrosObra(
       nome: u?.nome ?? "",
       email: u?.email ?? "",
       role: m.role,
+      // Mesma regra de `podeVerRelatorios`: admin do cliente ou papel de PAPEIS_VER_RELATORIOS.
+      ve_relatorios: u?.is_tenant_admin === true || papelVeRelatorios(m.role),
     };
   });
 }
@@ -304,6 +319,13 @@ export async function createTarefa(args: {
   const tenantId = await resolveTenantId(supabase, criadoPor);
   if (!tenantId) {
     return { ok: false, error: "Não foi possível confirmar sua sessão. Atualize a página; se continuar, saia e entre novamente." };
+  }
+
+  // Campo: NC só vai para quem vê relatórios (tarefa comum não tem essa regra).
+  const uidsAtribuidos = [...values.responsaveis, ...values.apoios];
+  if (origem?.tipo === "nc" && uidsAtribuidos.length > 0) {
+    const recusa = atribuicaoNcRecusada(await listMembrosObra(obraId), uidsAtribuidos);
+    if (recusa) return { ok: false, error: recusa };
   }
 
   const payload = {
@@ -332,36 +354,77 @@ export async function createTarefa(args: {
   // — achado real no passe visual da Fase 3 (não reproduzia em teste
   // mockado, só contra Postgres de verdade).
   const temOrigem = Boolean(origem?.id);
-  if (temOrigem) {
-    const { data: existente } = await supabase
+  const ehNc = origem?.tipo === "nc" && temOrigem;
+
+  // Tarefa da origem que ainda vale: para NC, só a que não terminou (encerrada e
+  // cancelada ficam no histórico e não seguram a origem; o índice único também as ignora).
+  const buscarExistente = async () => {
+    let q = supabase
       .from("tarefa")
       .select("id")
       .eq("tenant_id", tenantId)
       .eq("obra_id", obraId)
       .eq("origem_tipo", origem!.tipo)
       .eq("origem_id", origem!.id as string)
+      .is("excluido_em", null);
+    if (ehNc) q = q.not("etapa_nc", "in", NC_TERMINADAS_FILTRO);
+    const { data: existente } = await q.maybeSingle();
+    return existente ? (existente.id as string) : null;
+  };
+
+  const reaproveitar = async (reuso: string): Promise<TarefaWriteResult> => {
+    const reusoSync = await syncAtribuicoes(supabase, reuso, tenantId, criadoPor, values);
+    if (reusoSync.erro) return { ok: false, error: reusoSync.erro };
+    if (reusoSync.novas.length > 0) {
+      await enviarEmailsAtribuicao({
+        tarefaId: reuso,
+        tarefaTitulo: payload.titulo as string,
+        obraId,
+        atribuidorId: criadoPor,
+        novas: reusoSync.novas,
+      });
+    }
+    return ehNc ? { ok: true, id: reuso, reaproveitada: true } : { ok: true, id: reuso };
+  };
+
+  if (temOrigem) {
+    const reuso = await buscarExistente();
+    if (reuso) return reaproveitar(reuso);
+  }
+
+  // NC cuja origem já teve NC terminada: a nova nasce ligada à última, salvo
+  // cancelada com as mesmas medidas na ficha (nada mudou, nada a abrir).
+  let anterior: NcAnterior | undefined;
+  if (ehNc) {
+    const { data: ultima } = await supabase
+      .from("tarefa")
+      .select("id, numero, etapa_nc, tarefa_nc:tarefa_nc!tarefa_nc_tarefa_id_fkey(ficha_medidas_hash)")
+      .eq("tenant_id", tenantId)
+      .eq("obra_id", obraId)
+      .eq("origem_tipo", "nc")
+      .eq("origem_id", origem!.id as string)
       .is("excluido_em", null)
+      .in("etapa_nc", NC_TERMINADAS)
+      .order("criado_em", { ascending: false })
+      .limit(1)
       .maybeSingle();
-    if (existente) {
-      const reuso = existente.id as string;
-      const reusoSync = await syncAtribuicoes(
-        supabase,
-        reuso,
-        tenantId,
-        criadoPor,
-        values
-      );
-      if (reusoSync.erro) return { ok: false, error: reusoSync.erro };
-      if (reusoSync.novas.length > 0) {
-        await enviarEmailsAtribuicao({
-          tarefaId: reuso,
-          tarefaTitulo: payload.titulo as string,
-          obraId,
-          atribuidorId: criadoPor,
-          novas: reusoSync.novas,
-        });
+    if (ultima) {
+      const etapa = ultima.etapa_nc as NcAnterior["etapa"];
+      const nova: NcAnterior = { id: ultima.id as string, numero: (ultima.numero as string | null) ?? null, etapa };
+      anterior = nova;
+      const ext = ultima.tarefa_nc as unknown;
+      const guardado = (Array.isArray(ext) ? ext[0] : ext) as { ficha_medidas_hash?: string | null } | null;
+      if (etapa === "cancelada" && guardado?.ficha_medidas_hash) {
+        // 0230: o banco compara com a marca certa de cada NC (a nova cobre o cabeçalho da ficha; a de antes da 0230 segue
+        // com a fórmula antiga). Erro na comparação: na dúvida abre outra NC (nada fica sem tratamento).
+        const { data: mudou, error: mudouErr } = await supabase.rpc("nc_ficha_mudou_desde_cancelamento", { p_nc: nova.id });
+        if (!mudouErr && mudou === false) return { ok: true, id: nova.id, ignorada: true, anterior: nova };
+        // Aplicativo novo antes do banco novo: a função ainda não existe, vale a comparação de antes.
+        if (mudouErr && classificarErroBanco(mudouErr) === "funcao_inexistente") {
+          const { data: atual } = await supabase.rpc("ficha_medidas_hash", { p_ficha: origem!.id as string });
+          if (atual === guardado.ficha_medidas_hash) return { ok: true, id: nova.id, ignorada: true, anterior: nova };
+        }
       }
-      return { ok: true, id: reuso };
     }
   }
 
@@ -372,6 +435,11 @@ export async function createTarefa(args: {
     .maybeSingle();
 
   if (error || !data) {
+    // Duas reprovações ao mesmo tempo: a outra abriu a NC primeiro; esta reaproveita.
+    if (ehNc && error && classificarErroBanco(error) === "duplicado") {
+      const venceu = await buscarExistente();
+      if (venceu) return reaproveitar(venceu);
+    }
     return {
       ok: false,
       error: translatePgError(error, "Falha ao criar tarefa."),
@@ -392,7 +460,7 @@ export async function createTarefa(args: {
     });
   }
 
-  return { ok: true, id: tarefaId };
+  return anterior ? { ok: true, id: tarefaId, anterior } : { ok: true, id: tarefaId };
 }
 
 
@@ -472,7 +540,7 @@ async function enviarEmailsAtribuicao(args: {
       await notificarAtribuicaoTarefa({
         email: u.email,
         nome: u.nome || u.email,
-        atribuidorNome: atribuidor?.nome || NOME_CURTO,
+        atribuidorNome: atribuidor?.nome || NOME_PRODUTO,
         tarefaTitulo: titulo,
         tarefaId: args.tarefaId,
         papel: nova.papel,
@@ -614,11 +682,19 @@ export async function updateTarefa(
 
   const { data: atual } = await supabase
     .from("tarefa")
-    .select("id, status, tenant_id, concluida_por")
+    .select("id, status, tenant_id, concluida_por, obra_id, origem_tipo")
     .eq("id", tarefaId)
     .maybeSingle();
   if (!atual) {
     return { ok: false, error: "Tarefa não encontrada ou sem permissão." };
+  }
+  // Campo: NC só vai para quem vê relatórios (tarefa comum não tem essa regra).
+  if (atual.origem_tipo === "nc") {
+    const recusa = atribuicaoNcRecusada(await listMembrosObra(atual.obra_id as string), [
+      ...values.responsaveis,
+      ...values.apoios,
+    ]);
+    if (recusa) return { ok: false, error: recusa };
   }
 
   const patch: Record<string, unknown> = {

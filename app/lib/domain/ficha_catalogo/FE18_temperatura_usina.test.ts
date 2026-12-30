@@ -11,7 +11,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { FE18_TEMPERATURA_USINA, FE18_TIPOS_AGREGADO } from "./FE18_temperatura_usina";
-import { calcularLinhasLog, getSpec, buildZodSchema } from "./_helpers";
+import { calcularLinhasLog, getSpec, buildZodSchema, camposObrigatoriosVazios } from "./_helpers";
 import { FICHA_CATALOG } from "./index";
 
 describe("FE18 — estrutura da spec", () => {
@@ -333,5 +333,34 @@ describe("FE18 — tipo de agregado e umidade basáltica (S5.1)", () => {
         .umidade_status,
     ).toBeNull();
     expect(calc({}, { tipo_agregado: "basaltico" }).umidade_status).toBeNull();
+  });
+});
+
+describe("FE18 — validar exige ao menos 1 registro (rascunho continua livre)", () => {
+  const spec = FICHA_CATALOG.FE18;
+  const faltando = (bruto: Record<string, unknown>) =>
+    camposObrigatoriosVazios(spec, bruto).map((c) => c.name);
+
+  it("sem registro (ausente, lista vazia ou só linha em branco) não valida", () => {
+    expect(faltando({})).toEqual(["registros"]);
+    expect(faltando({ registros: [] })).toEqual(["registros"]);
+    expect(faltando({ registros: [{}, { hora: "", temp_mistura_1: null }] })).toEqual(["registros"]);
+  });
+
+  it("com 1 registro preenchido valida", () => {
+    expect(faltando({ registros: [{ temp_mistura_1: 160 }] })).toEqual([]);
+    expect(faltando({ registros: [{}, { temp_ligante_tanque: 0 }] })).toEqual([]);
+  });
+
+  it("o rascunho continua salvando sem registro (esquema parcial aceita)", () => {
+    expect(buildZodSchema(spec).partial().safeParse({}).success).toBe(true);
+    expect(buildZodSchema(spec).partial().safeParse({ registros: [] }).success).toBe(true);
+  });
+
+  it("as demais fichas só de registros têm o mesmo furo fechado", () => {
+    for (const fe of ["FE04", "FE06", "FE21", "FE24", "FE36", "FE38"]) {
+      const s = FICHA_CATALOG[fe];
+      expect(camposObrigatoriosVazios(s, {}).length, fe).toBe(1);
+    }
   });
 });

@@ -5,7 +5,8 @@
  * `teor_ligante_alvo`/`teor_rap_alvo`/`ligante_id` são mantidos pelo trigger
  * `fn_dosagem_recalc_teores` — nunca escritos diretamente aqui. A atualização
  * de componentes usa a estratégia replace (delete + reinsert), que dispara o
- * recomputo no banco.
+ * recomputo no banco. Exceção: ligante e teor que não mudaram ficam na linha
+ * deles, porque depois do primeiro lote o banco não deixa trocá-los (0250).
  */
 
 import { mensagemErroBanco, type MensagensErroBanco } from "@/lib/db/erro";
@@ -16,7 +17,8 @@ import { requireUser, getActiveObraContext } from "@/lib/auth";
 import { logger } from "@/lib/logger";
 import { buildComponentesInsert } from "./schema";
 import { buildCurvaInsert, linhasParaCurva } from "./curva";
-import type { DosagemListRow, DosagemDetalhe, DosagemFormValues } from "./schema";
+import type { ComponenteInsertPayload, DosagemListRow, DosagemDetalhe, DosagemFormValues } from "./schema";
+import { MSG_DOSAGEM_TEOR_TRAVADO } from "./status";
 
 
 const DOSAGEM_MASTER_COLUMNS =
@@ -139,6 +141,53 @@ export async function createDosagem(
   return { id: data.id };
 }
 
+interface LiganteGravado {
+  id: string;
+  classe: string;
+  ligante_id: string | null;
+  percentual: number | string;
+  origem_id: string | null;
+  ordem: number;
+}
+const ehLigante = (c: { classe: string }) => c.classe === "CAP" || c.classe === "EMULSAO";
+const MSG_COMPONENTES = "Falha ao salvar os componentes da dosagem.";
+const erroComponentes = (erro: { message?: string }) => (erro.message === MSG_DOSAGEM_TEOR_TRAVADO ? MSG_DOSAGEM_TEOR_TRAVADO : MSG_COMPONENTES);
+
+/**
+ * Ligantes gravados quando ligante e teor continuam iguais (as linhas ficam); `null` quando mudaram e tudo é trocado.
+ * Mudou e a receita já tem lote: recusa antes de gravar qualquer coisa. Receita sem ligante pode receber o primeiro.
+ */
+async function ligantesMantidos(
+  supabase: Awaited<ReturnType<typeof createServerClient>>,
+  id: string,
+  novos: ComponenteInsertPayload[]
+): Promise<{ ok: true; mantidos: LiganteGravado[] | null } | { ok: false; error: string }> {
+  const { data, error } = await supabase
+    .from("projeto_dosagem_componente")
+    .select("id, classe, ligante_id, percentual, origem_id, ordem")
+    .eq("dosagem_id", id)
+    .in("classe", ["CAP", "EMULSAO"])
+    .order("ordem");
+  if (error) {
+    logger.warn({ err: error }, "[projeto_dosagem.updateDosagem.ligantes]");
+    return { ok: false, error: MSG_COMPONENTES };
+  }
+  const atuais = (data ?? []) as LiganteGravado[];
+  const iguais =
+    atuais.length === novos.length &&
+    atuais.every((a, i) => a.classe === novos[i].classe && a.ligante_id === novos[i].ligante_id && Number(a.percentual) === novos[i].percentual);
+  if (iguais) return { ok: true, mantidos: atuais };
+  if (atuais.length === 0) return { ok: true, mantidos: null };
+
+  const trava = await supabase.rpc("dosagem_teor_travado", { p_dosagem: id });
+  // Banco sem a 0250 não tem a trava.
+  if (trava.error && !["42883", "PGRST202"].includes(trava.error.code)) {
+    logger.warn({ err: trava.error }, "[projeto_dosagem.updateDosagem.trava]");
+    return { ok: false, error: MSG_COMPONENTES };
+  }
+  return trava.data === true ? { ok: false, error: MSG_DOSAGEM_TEOR_TRAVADO } : { ok: true, mantidos: null };
+}
+
 export async function updateDosagem(
   id: string,
   values: DosagemFormValues
@@ -152,6 +201,12 @@ export async function updateDosagem(
       error: "Não foi possível confirmar sua sessão. Atualize a página; se continuar, saia e entre novamente.",
     };
   }
+
+  const componentes = buildComponentesInsert(values, id, tenantId);
+  const ligantes = componentes.filter(ehLigante);
+  const plano = await ligantesMantidos(supabase, id, ligantes);
+  if (!plano.ok) return plano;
+  const { mantidos } = plano;
 
   const { error } = await supabase
     .from("projeto_dosagem")
@@ -171,7 +226,7 @@ export async function updateDosagem(
   }
 
   // Estratégia replace: apaga e reinsere — o trigger recomputa os teores.
-  const { error: delError } = await supabase
+  const apagar = supabase
     .from("projeto_dosagem_componente")
     .delete()
     .eq("dosagem_id", id)
@@ -180,19 +235,29 @@ export async function updateDosagem(
     // sem escopo próprio dependa só da policy. Barato porque `tenantId` já
     // está em mãos — é o mesmo usado no insert logo abaixo.
     .eq("tenant_id", tenantId);
+  const { error: delError } = await (mantidos ? apagar.neq("classe", "CAP").neq("classe", "EMULSAO") : apagar);
 
   if (delError) {
     logger.warn({ err: delError }, "[projeto_dosagem.updateDosagem.delete]");
-    return { ok: false, error: "Falha ao atualizar os componentes da dosagem." };
+    return { ok: false, error: erroComponentes(delError) };
   }
 
-  const { error: compsError } = await supabase
-    .from("projeto_dosagem_componente")
-    .insert(buildComponentesInsert(values, id, tenantId));
-
-  if (compsError) {
-    logger.warn({ err: compsError }, "[projeto_dosagem.updateDosagem.componentes]");
-    return { ok: false, error: "Falha ao salvar os componentes da dosagem." };
+  const inserir = mantidos ? componentes.filter((c) => !ehLigante(c)) : componentes;
+  if (inserir.length > 0) {
+    const { error: compsError } = await supabase.from("projeto_dosagem_componente").insert(inserir);
+    if (compsError) {
+      logger.warn({ err: compsError }, "[projeto_dosagem.updateDosagem.componentes]");
+      return { ok: false, error: erroComponentes(compsError) };
+    }
+  }
+  for (const [i, atual] of (mantidos ?? []).entries()) {
+    const { origem_id, ordem } = ligantes[i];
+    if (atual.origem_id === origem_id && atual.ordem === ordem) continue;
+    const { error: ligError } = await supabase.from("projeto_dosagem_componente").update({ origem_id, ordem }).eq("id", atual.id).eq("tenant_id", tenantId);
+    if (ligError) {
+      logger.warn({ err: ligError }, "[projeto_dosagem.updateDosagem.ligante]");
+      return { ok: false, error: MSG_COMPONENTES };
+    }
   }
 
   // Curva de projeto (T-245): mesma estratégia replace; curva vazia apaga a anterior.

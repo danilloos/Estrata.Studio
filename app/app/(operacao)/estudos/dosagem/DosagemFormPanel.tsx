@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ExcluirIcon, SalvarIcon } from "@/components/icons/acao";
 import { useRouter } from "next/navigation";
 import { useForm, useFieldArray } from "react-hook-form";
 import { FormPanel } from "@/components/ui/FormPanel";
@@ -31,6 +32,10 @@ import {
 } from "./actions";
 import { FieldGroup } from "@/components/ui/FieldGroup";
 import { mensagemDeCampo } from "@/lib/form/field-errors";
+import { dosagemSoLeitura } from "@/lib/projeto_dosagem/status";
+import { AvisoRascunho, ConfirmarDescarte, IndicadorRascunho } from "@/components/rascunho/RascunhoUi";
+import { CAMPOS_DOSAGEM, sanearDosagem } from "@/lib/rascunho/formularios";
+import { useRascunho } from "@/lib/rascunho/useRascunho";
 
 /**
  * DosagemFormPanel (T-98 item 5)
@@ -103,6 +108,11 @@ function defaultsFromDetalhe(d: DosagemDetalhe): DosagemFormValues {
   };
 }
 
+/** Curva de projeto como texto dos campos (vírgula decimal). */
+function curvaParaTexto(curva: DosagemFormValues["curva"]): Record<string, string> {
+  return Object.fromEntries(Object.entries(curva ?? {}).map(([k, v]) => [k, String(v).replace(".", ",")]));
+}
+
 const numOrUndefined = (v: unknown) =>
   v === "" || v == null ? undefined : Number(v);
 
@@ -132,6 +142,7 @@ export function DosagemFormPanel({
     register,
     handleSubmit,
     watch,
+    reset,
     control,
     formState: { errors },
   } = useForm<DosagemFormValues>({
@@ -145,9 +156,44 @@ export function DosagemFormPanel({
   });
 
   // Curva de projeto (T-245): fora do RHF — chaves como "200" viram índice de array no caminho do campo.
-  const [curvaTxt, setCurvaTxt] = useState<Record<string, string>>(() =>
-    Object.fromEntries(Object.entries(defaults.curva ?? {}).map(([k, v]) => [k, String(v).replace(".", ",")]))
-  );
+  const [curvaTxt, setCurvaTxt] = useState<Record<string, string>>(() => curvaParaTexto(defaults.curva));
+
+  // Rascunho automático (só no aparelho). O painel é controlado aqui para o "Cancelar" poder fechá-lo; Esc,
+  // clique fora e "X" só fecham (o rascunho fica). Dosagem aprovada/obsoleta é só leitura: sem rascunho.
+  const [abertoInterno, setAbertoInterno] = useState(defaultOpen);
+  const aberto = open ?? abertoInterno;
+  const mudarAberto = (v: boolean) => {
+    setAbertoInterno(v);
+    onOpenChange?.(v);
+  };
+  const [confirmando, setConfirmando] = useState(false);
+  const rascunho = useRascunho({
+    form: "dosagem",
+    alvo: dosagem?.id ?? null,
+    ativo: aberto,
+    habilitado: !dosagem || !dosagemSoLeitura(dosagem.status),
+    valores: { ...watch(), curva: curvaTxt },
+    campos: CAMPOS_DOSAGEM,
+  });
+
+  function continuarRascunho() {
+    const guardado = rascunho.continuar();
+    if (!guardado) return;
+    const { curva, ...resto } = sanearDosagem(guardado, {
+      ligantes: ligantes.map((l) => l.id),
+      materiais: materiaisPetreos.map((m) => m.id),
+      origens: origens.map((o) => o.id),
+    });
+    reset({ ...defaults, ...(resto as Partial<DosagemFormValues>) });
+    if (curva) setCurvaTxt(curva as Record<string, string>);
+  }
+
+  function descartarTudo() {
+    rascunho.apagar();
+    reset(defaults);
+    setCurvaTxt(curvaParaTexto(defaults.curva));
+    mudarAberto(false);
+  }
 
   const comps = watch("componentes") ?? [];
   const teores = teoresCalculados(
@@ -197,6 +243,7 @@ export function DosagemFormPanel({
           : await criarDosagemAction(null, fd);
         setState(result);
         if (result?.ok) {
+          rascunho.apagar();
           router.push(`/estudos/dosagem/${result.id}`);
           router.refresh();
         }
@@ -218,11 +265,16 @@ export function DosagemFormPanel({
 ctaLabel={isEdit ? "Editar dosagem" : "+ Nova dosagem"}
       title={isEdit ? `Editar dosagem ${dosagem.numero}` : "Cadastrar dosagem CBUQ"}
       subtitle="Campos com * são obrigatórios. Teores de ligante/RAP são recalculados pelo banco a partir dos componentes."
-      defaultOpen={defaultOpen}
-      open={open}
-      onOpenChange={onOpenChange}
+      open={aberto}
+      onOpenChange={mudarAberto}
       data-testid="dosagem-form-panel"
     >
+      {rascunho.aviso && (
+        <div className="pt-3">
+          <AvisoRascunho salvoEm={rascunho.aviso.salvoEm} aoContinuar={continuarRascunho} aoDescartar={rascunho.descartarAviso} />
+        </div>
+      )}
+      <ConfirmarDescarte open={confirmando} onOpenChange={setConfirmando} aoDescartar={descartarTudo} />
       <form onSubmit={onSubmit} noValidate className="space-y-4 pt-3">
         {serverError && (
           <div
@@ -336,7 +388,7 @@ ctaLabel={isEdit ? "Editar dosagem" : "+ Nova dosagem"}
                 type="checkbox"
                 data-testid="dosagem-input-ativo"
                 {...register("ativo")}
-                className="h-4 w-4 accent-[var(--accent)]"
+                className="h-4 w-4 accent-(--accent)"
               />
               Dosagem ativa
             </label>
@@ -440,15 +492,27 @@ ctaLabel={isEdit ? "Editar dosagem" : "+ Nova dosagem"}
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end gap-3 pt-2 border-t border-ui-border">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-ui-border">
+          <IndicadorRascunho salvoEm={rascunho.salvoEm} />
+          <div className="ml-auto flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => (rascunho.temAlgo() ? setConfirmando(true) : mudarAberto(false))}
+            className="btn btn-outline btn-sm"
+            data-testid="dosagem-btn-cancelar"
+          >
+            Cancelar
+          </button>
           <button
             type="submit"
             disabled={pending}
-            className="btn btn-fill btn-sm disabled:opacity-60"
+            className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-60"
             data-testid="dosagem-btn-salvar"
           >
+            <SalvarIcon width={20} height={20} />
             {pending ? "Salvando…" : isEdit ? "Salvar alterações" : "Salvar dosagem"}
           </button>
+          </div>
         </div>
       </form>
     </FormPanel>
@@ -505,7 +569,7 @@ function CompRow({
       data-testid={`dosagem-comp-row-${index}`}
     >
       <div className="md:col-span-1">
-        <label className="block text-app-label uppercase tracking-wide font-semibold text-lichen mb-1">
+        <label className="block text-app-label font-semibold text-lichen mb-1">
           Classe *
         </label>
         <select
@@ -523,7 +587,7 @@ function CompRow({
 
       {isLigante ? (
         <div className="md:col-span-1">
-          <label className="block text-app-label uppercase tracking-wide font-semibold text-lichen mb-1">
+          <label className="block text-app-label font-semibold text-lichen mb-1">
             Ligante *
           </label>
           <select
@@ -546,7 +610,7 @@ function CompRow({
         </div>
       ) : (
         <div className="md:col-span-1">
-          <label className="block text-app-label uppercase tracking-wide font-semibold text-lichen mb-1">
+          <label className="block text-app-label font-semibold text-lichen mb-1">
             Material pétreo *
           </label>
           <select
@@ -570,7 +634,7 @@ function CompRow({
       )}
 
       <div className="md:col-span-1">
-        <label className="block text-app-label uppercase tracking-wide font-semibold text-lichen mb-1">
+        <label className="block text-app-label font-semibold text-lichen mb-1">
           Percentual *
         </label>
         <input
@@ -591,7 +655,7 @@ function CompRow({
       </div>
 
       <div className="md:col-span-1">
-        <label className="block text-app-label uppercase tracking-wide font-semibold text-lichen mb-1">
+        <label className="block text-app-label font-semibold text-lichen mb-1">
           Origem (jazida)
         </label>
         <select
@@ -614,10 +678,11 @@ function CompRow({
             type="button"
             data-testid={`dosagem-comp-${index}-remove`}
             onClick={onRemove}
-            className="text-app-label font-semibold text-status-block-dot hover:text-status-block-text px-2 py-2"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap text-app-label font-semibold text-status-block-dot hover:text-status-block-text px-2 py-2"
             aria-label={`Remover componente ${index + 1}`}
           >
-            ✕ Remover
+            <ExcluirIcon width={16} height={16} />
+            Remover
           </button>
         )}
       </div>

@@ -9,6 +9,8 @@ import {
   FICHA_ACAO_LABEL,
   isFichaStatus,
   isFichaStatusTerminal,
+  ehDevolucao,
+  tituloDoMotivo,
   isFichaParecer,
   podeTransitarFicha,
   podeTransitarFichaComRole,
@@ -273,5 +275,22 @@ describe("ficha/status — isFichaStatusTerminal (T-40.B Phase 1)", () => {
         expect(FICHA_TRANSICOES[t].length).toBe(0);
       }
     }
+  });
+});
+
+describe("ficha/status — devolver para correção (DECISÃO-364/368)", () => {
+  it("só quem valida devolve, e só ficha em ensaio de volta a rascunho", () => {
+    expect(ehDevolucao("em_ensaio", "rascunho", true)).toBe(true);
+    expect(ehDevolucao("em_ensaio", "rascunho", false)).toBe(false);
+    expect(ehDevolucao("em_coleta", "rascunho", true)).toBe(false);
+    expect(ehDevolucao("em_ensaio", "reprovado", true)).toBe(false);
+  });
+
+  it("o título do motivo diz de qual decisão ele é", () => {
+    expect(tituloDoMotivo("reprovado")).toBe("Motivo da reprovação");
+    expect(tituloDoMotivo("descartado")).toBe("Motivo do descarte");
+    expect(tituloDoMotivo("repetido")).toBe("Motivo da repetição");
+    expect(tituloDoMotivo("validado")).toBe("Justificativa da validação");
+    for (const s of ["rascunho", "em_coleta", "em_ensaio"] as const) expect(tituloDoMotivo(s)).toBe("Motivo da última decisão");
   });
 });

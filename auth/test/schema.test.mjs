@@ -50,6 +50,13 @@ test("ids são uuid (o produto compara u.id = any($1::uuid[]))", () => {
   assert.equal(opcoesDoAuth(config, {}).advanced.database.generateId, "uuid");
 });
 
+// Texto "<n>s", nunca número: para o Better Auth um número em `expirationTime` é o instante ABSOLUTO do vencimento.
+test("o token de acesso vence em jwtValidadeS segundos (padrão 300, não os 15 min da biblioteca)", () => {
+  const jwtPlugin = (cfg) => opcoesDoAuth(cfg, {}).plugins.find((p) => p.id === "jwt");
+  assert.equal(jwtPlugin(config).options.jwt.expirationTime, "300s");
+  assert.equal(jwtPlugin({ ...config, jwtValidadeS: 600 }).options.jwt.expirationTime, "600s");
+});
+
 test("a migração só mexe no esquema neon_auth", () => {
   const criacoes = [...sql.matchAll(/create (?:table|schema|index)[^;\n]*?(?:if not exists )?([a-z_]+\.[a-z_"]+|[a-z_]+)/gi)];
   assert.ok(criacoes.length > 0);

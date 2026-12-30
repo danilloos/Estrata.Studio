@@ -49,8 +49,7 @@ export function MasterAdminsPainel({ linhas, elegiveis, euId, origemNome }: Mast
     <div>
       <header className="flex items-start justify-between gap-4">
         <div>
-          <div className="pill-category inline-block">Master Admin</div>
-          <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">Master Admins</h1>
+          <h1 className="font-display text-app-h1 text-forest-ink">Master Admins</h1>
           <p className="mt-1 max-w-2xl text-app-body text-lichen">
             Quem pode entrar em qualquer cliente da plataforma. Tudo o que fizerem fica na
             auditoria do cliente, com o autor &quot;Suporte VDC (Master Admin)&quot;.
@@ -82,7 +81,7 @@ export function MasterAdminsPainel({ linhas, elegiveis, euId, origemNome }: Mast
                         () => setAberto(false)
                       )
                     }
-                    className="rounded-sm bg-forest-ink px-3 py-1.5 text-app-label text-white disabled:opacity-60"
+                    className="rounded-sm bg-accent-700 px-3 py-1.5 text-app-label text-paper disabled:opacity-60"
                   >
                     Conceder a {u.nome}
                   </button>

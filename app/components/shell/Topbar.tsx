@@ -1,13 +1,16 @@
 "use client";
 
+import { AdminHomeIcon } from "@/components/icons/nav";
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { ContextSwitcher, type ConcessaoGrupo, type TrechoSwitcher } from "./ContextSwitcher";
 import { ClienteSwitcher, type ClienteSwitcherProps } from "./ClienteSwitcher";
+import { SeloSincronia } from "./SeloSincronia";
+import { BuscarIcon, MenuIcon } from "@/components/icons/acao";
 import { sairManual } from "@/lib/offline/logout";
-import { hojeLocal } from "@/lib/domain/format";
+import { FUSO_PADRAO, hojeLocal } from "@/lib/domain/format";
 import { ROLE_LABEL as ROLE_LABEL_PAPEL } from "@/lib/admin/schema";
 
 export interface TopbarContext {
@@ -18,10 +21,14 @@ export interface TopbarContext {
   userInitials: string;
   userNome: string;
   userRole: string;
+  /** Usuário da sessão (o servidor entrega): o "Sair" apaga só os rascunhos dele. */
+  userId?: string;
   /** T-209: só para Master Admin — seletor de cliente + aviso de cliente assumido. */
   cliente?: ClienteSwitcherProps;
   /** T-281: obras do mesmo trecho homogêneo da obra ativa (troca rápida). */
   trecho?: TrechoSwitcher;
+  /** Laboratório (DECISÃO-374): trabalha sem obra ativa; a barra mostra só o nome do cliente (sem seletor de obra nem trecho). */
+  soLaboratorio?: boolean;
 }
 
 // Rótulos de papel vêm de lib/admin/schema (fonte única); aqui só o que a barra
@@ -34,7 +41,9 @@ const ROLE_LABEL: Record<string, string> = {
 
 /** Formata data atual por extenso em pt-BR. Ex.: "9 jul 2026". */
 function formatarDataHoje(): string {
+  // Fuso fixo: servidor (UTC) e navegador têm de escrever o mesmo dia, senão a hidratação falha (#418).
   return new Date().toLocaleDateString("pt-BR", {
+    timeZone: FUSO_PADRAO,
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -48,7 +57,7 @@ function formatarDataHoje(): string {
  * logo do tenant — troca de obra pela mesma action/cookie do login) +
  * trecho (breadcrumb remanescente, nunca trunca).
  *
- * Direita: chip Sincronizado (DS §Shell, fixo) + data mono + ⚙ admin +
+ * Direita: selo de sincronia (lê a fila do aparelho) + data mono + ⚙ admin +
  * avatar do usuário (menu Perfil / Sair — migrou do footer da sidebar).
  *
  * A sidebar ficou só com brand + navegação (pedido do usuário: "sidebar
@@ -69,7 +78,7 @@ export function Topbar({
   // T-60 (ADR-002 D5): limpa fila IndexedDB + caches do SW ANTES do
   // signOut — páginas cacheadas contêm dado da obra. T-262: registro não
   // enviado BLOQUEIA o logout; só erro permanente descarta (digitando DESCARTAR).
-  const handleLogout = () => sairManual();
+  const handleLogout = () => sairManual(context.userId);
 
   return (
     <header
@@ -84,50 +93,50 @@ export function Topbar({
           onClick={onAbrirMenu}
           aria-label="Abrir menu de navegação"
           data-btn-menu
-          className="flex h-11 w-11 flex-none items-center justify-center rounded-input text-forest-ink transition-colors hover:bg-parchment lg:hidden"
+          className="flex h-11 flex-none items-center justify-center gap-1.5 rounded-input px-2 text-app-body font-medium text-forest-ink transition-colors hover:bg-parchment lg:hidden"
         >
-          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden>
-            <path
-              d="M3 5h14M3 10h14M3 15h14"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-            />
-          </svg>
+          <MenuIcon width={20} height={20} />
+          Menu
         </button>}
 
-        {/* Cascata concessão → obra + logo (contexto migrou da sidebar) */}
-        <ContextSwitcher
-          concessoes={context.concessoes}
-          logoUrl={context.logoUrl}
-          tenantNome={context.tenantNome}
-          trecho={context.trecho}
-        />
+        {context.soLaboratorio ? (
+          <span
+            className="truncate text-app-body font-semibold text-forest-ink"
+            data-testid="topbar-cliente"
+            title={context.tenantNome}
+          >
+            {context.tenantNome}
+          </span>
+        ) : (
+          <>
+            {/* Cascata concessão → obra + logo (contexto migrou da sidebar) */}
+            <ContextSwitcher
+              concessoes={context.concessoes}
+              logoUrl={context.logoUrl}
+              tenantNome={context.tenantNome}
+              trecho={context.trecho}
+            />
 
-        {context.cliente && <ClienteSwitcher {...context.cliente} />}
+            {context.cliente && <ClienteSwitcher {...context.cliente} />}
 
-        {/* Trecho — remanescente do breadcrumb antigo, nunca trunca */}
-        <span className="hidden md:inline text-mist">/</span>
-        <span
-          className="hidden md:inline whitespace-nowrap flex-none text-app-label font-bold text-forest-ink"
-          data-breadcrumb-trecho
-          title={context.trechoNome ?? ""}
-        >
-          {context.trechoNome ?? "—"}
-        </span>
+            {/* Trecho — remanescente do breadcrumb antigo, nunca trunca */}
+            <span className="hidden md:inline text-mist">/</span>
+            <span
+              className="hidden md:inline whitespace-nowrap flex-none text-app-label font-bold text-forest-ink"
+              data-breadcrumb-trecho
+              title={context.trechoNome ?? ""}
+            >
+              {context.trechoNome ?? "—"}
+            </span>
+          </>
+        )}
       </div>
 
       {/* Direita: status + data + admin + usuário */}
       <div className="flex flex-none items-center gap-2 sm:gap-3">
-        {/* DS §Shell: "chip Sincronizado" — status FIXO, nunca por tenant. */}
-        <div className="hidden xl:flex items-center gap-[7px] rounded-full bg-status-ok-bg px-3 py-1.5">
-          <span className="h-[7px] w-[7px] rounded-full bg-status-ok-dot" />
-          <span className="text-app-label font-semibold text-status-ok-text">
-            Sincronizado
-          </span>
-        </div>
+        <SeloSincronia />
 
-        <span className="hidden xl:block h-[22px] w-px bg-[var(--data-border)]" />
+        <span className="hidden xl:block h-[22px] w-px bg-(--data-border)" />
 
         <time
           className="hidden lg:block font-mono text-app-cell tnum text-lichen"
@@ -137,7 +146,7 @@ export function Topbar({
           {formatarDataHoje()}
         </time>
 
-        <span className="hidden lg:block h-[22px] w-px bg-[var(--data-border)]" />
+        <span className="hidden lg:block h-[22px] w-px bg-(--data-border)" />
 
         {/* T-159 fatia 3: ⌕ abre a CommandPalette global (⌘K no físico,
             botão no touch — mesmo destino via custom event). */}
@@ -153,22 +162,20 @@ export function Topbar({
           }
           className="flex h-11 w-11 lg:h-8 lg:w-8 items-center justify-center rounded-input text-lichen transition-colors hover:bg-parchment hover:text-forest-ink"
         >
-          <span className="text-[15px]" aria-hidden>
-            ⌕
-          </span>
+          <BuscarIcon width={20} height={20} />
         </button>
 
-        <Link
-          href="/admin"
-          title="Administração"
-          aria-label="Administração"
-          data-admin-link
-          className="flex h-11 w-11 lg:h-8 lg:w-8 items-center justify-center rounded-input text-lichen transition-colors hover:bg-parchment hover:text-forest-ink"
-        >
-          <span className="text-[15px] font-bold" aria-hidden>
-            ⚙
-          </span>
-        </Link>
+        {!context.soLaboratorio && (
+          <Link
+            href="/admin"
+            title="Administração"
+            aria-label="Administração"
+            data-admin-link
+            className="flex h-11 w-11 lg:h-8 lg:w-8 items-center justify-center rounded-input text-lichen transition-colors hover:bg-parchment hover:text-forest-ink"
+          >
+            <AdminHomeIcon width={20} height={20} />
+          </Link>
+        )}
 
         {/* Usuário — migrou do footer da sidebar */}
         <div className="relative" data-topbar-user>
@@ -182,7 +189,7 @@ export function Topbar({
           >
             <span
               aria-hidden
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-accent-300 text-app-label font-bold text-forest-ink"
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-forest-ink text-app-label font-bold text-parchment"
             >
               {context.userInitials}
             </span>

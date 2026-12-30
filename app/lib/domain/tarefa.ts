@@ -40,6 +40,7 @@ export type TarefaOrigemTipo =
   | "ensaio"
   | "amarracao"
   | "amostragem"
+  | "aplicacao"
   | "manual"
   | "nc";
 
@@ -158,6 +159,7 @@ export const TAREFA_ORIGEM_LABEL: Record<TarefaOrigemTipo, string> = {
   ensaio: "Ensaio",
   amarracao: "Ensaio faltante",
   amostragem: "Amostragem PCT",
+  aplicacao: "Aplicação esquecida",
   manual: "Manual",
   nc: "Não conformidade",
 };
@@ -258,6 +260,7 @@ export function isTarefaOrigemTipo(v: string): v is TarefaOrigemTipo {
     v === "ensaio" ||
     v === "amarracao" ||
     v === "amostragem" ||
+    v === "aplicacao" ||
     v === "manual" ||
     v === "nc"
   );

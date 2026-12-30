@@ -1,7 +1,7 @@
 
 ## Resumo
 
-- O Estrata.Studio é uma plataforma de controle tecnológico de obras rodoviárias. Só empresas clientes contratam. Só pessoas convidadas entram.
+- O PaviTrack.Studio é uma plataforma de controle tecnológico de obras rodoviárias. Só empresas clientes contratam. Só pessoas convidadas entram.
 - **Acme** é a controladora de todos os dados tratados na plataforma: os da sua conta de acesso e os que a empresa lança (cargas, fotos, GPS, motoristas).
 - A Exemplo Serviços Ltda. fornece a plataforma e é **operadora**: trata os dados só por instrução de Acme.
 - Não vendemos dados. Não usamos publicidade, analytics nem cookies de terceiros.
@@ -37,7 +37,7 @@ A controladora define a finalidade, a base legal e o prazo. Valem como referênc
 |---|---|---|---|
 | Criar sua conta e dar acesso à plataforma | Nome, e-mail, cargo, setor, senha (guardada só em hash), sessão, papel por projeto e obra, aceite desta política e da declaração de maioridade (versão e data) | Legítimo interesse (Art. 7º, IX) | Enquanto a conta existir. Ao cancelar, apagamos e-mail, cargo, setor e sessões e trocamos o nome por "Usuário excluído". |
 | Enviar e-mails do serviço (convite, aviso de conta, menção, NC, senha) | E-mail, nome, nome do projeto ou tarefa | Legítimo interesse (Art. 7º, IX) | A plataforma não guarda o destinatário em log. Os logs do provedor seguem o prazo dele. |
-| Proteger o acesso contra tentativas repetidas | E-mail digitado ou endereço IP | Legítimo interesse (Art. 7º, IX) | Cerca de 1 dia após a janela de bloqueio. |
+| Proteger o acesso contra tentativas repetidas | E-mail digitado e origem da conexão (endereço IP). Para o limite por minuto, ficam como digitados; para a espera crescente e para reconhecer de onde a conta costuma entrar, ficam só como código irreversível | Legítimo interesse (Art. 7º, IX) | Tentativas de acesso: deixam de valer em até 1 dia e são apagadas em até 2 dias após a última. Origens de onde a conta já entrou com sucesso: valem por 30 dias e são apagadas em até 31. A limpeza é diária, enquanto o serviço está em funcionamento. Ao trocar ou redefinir a senha, as esperas são apagadas. |
 | Permitir restaurar uma conta cancelada e evitar convite duplicado | Código cifrado (HMAC) do e-mail | Legítimo interesse (Art. 7º, IX) | Pelo tempo necessário a essa finalidade. |
 | Detectar e corrigir erros | Evento de erro (endereço da página sem parâmetros, passos anteriores ao erro), IP | Legítimo interesse (Art. 7º, IX) | Pelo prazo de cada fornecedor (Sentry e Render). |
 | Suporte pela equipe da Exemplo | Registro de início, fim e motivo de cada acesso ao ambiente do cliente | Legítimo interesse (Art. 7º, IX), por instrução da controladora | Pelo tempo necessário a essa finalidade. |
@@ -62,7 +62,7 @@ Usamos só cookies **estritamente necessários**, da própria plataforma:
 |---|---|
 | __Secure-neon-auth.session_token, pc_session, pc_jwt | Manter você conectado |
 | pavicycle_obra_id, pavicycle_cliente_assumido, pavicycle_last_seen | Lembrar a obra ativa, o cliente em atendimento e encerrar a sessão por inatividade |
-| Armazenamento local do navegador (IndexedDB e localStorage) | Guardar no celular, sem internet, as saídas e fotos até sincronizar, e lembrar que você já viu o aviso de localização. Ao sair (logout), limpamos o aparelho; se houver item não enviado, avisamos e só liberamos depois de sincronizar. |
+| Armazenamento local do navegador (IndexedDB e localStorage) | Guardar no celular, sem internet, as saídas e fotos até sincronizar, e lembrar que você já viu o aviso de localização. Guardar também, só no aparelho, o rascunho de um formulário que você começou e não concluiu (projeto de dosagem, não conformidade, descarga, saída de carga, aplicação, ensaio de campo, cadastro de obra e convite de usuário), até o fim do dia seguinte, para você não perder o que digitou. O rascunho não é enviado ao servidor, não inclui fotos, arquivos nem localização, e o aplicativo só o mostra a você. Ao sair (logout), limpamos o aparelho, inclusive os seus rascunhos. A saída automática por inatividade mantém o rascunho até o fim do dia seguinte ao último salvamento. Se houver item não enviado, avisamos e só liberamos depois de sincronizar. |
 | Localização do aparelho | Ler o GPS no momento em que você grava um registro (saída, descarga, campo, fresagem, jazida, RAP). O navegador pede sua permissão. |
 
 Não usamos cookies de publicidade, analytics, pixel nem gravação de sessão. Por isso não há banner de preferências.

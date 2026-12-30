@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ExcluirIcon, SalvarIcon } from "@/components/icons/acao";
 import { useForm, useFieldArray } from "react-hook-form";
 import { FormPanel } from "@/components/ui/FormPanel";
 import { TipBasic } from "@/components/ui/TipBasic";
@@ -42,6 +43,9 @@ import {
 } from "./actions";
 import { FieldGroup } from "@/components/ui/FieldGroup";
 import { mensagemDeCampo } from "@/lib/form/field-errors";
+import { AvisoRascunho } from "@/components/rascunho/RascunhoUi";
+import { CAMPOS_ENSAIO_CAMPO, sanearEnsaioCampo } from "@/lib/rascunho/formularios";
+import { useRascunho } from "@/lib/rascunho/useRascunho";
 
 /**
  * EnsaioCampoFormPanel (T-30)
@@ -73,7 +77,7 @@ const BASE_DEFAULTS: EnsaioCampoFormValues = {
   km_final: 0,
   sentido: "crescente",
   pista: "principal",
-  faixa: "faixa_a",
+  faixa: "faixa_1",
   latitude: 0,
   longitude: 0,
   tipo_ensaio: "densidade_in_situ",
@@ -110,6 +114,7 @@ export function EnsaioCampoFormPanel({
     handleSubmit,
     reset,
     watch,
+    getValues,
     setValue,
     control,
     formState: { errors },
@@ -128,6 +133,13 @@ export function EnsaioCampoFormPanel({
   const pista = watch("pista");
   const faixa = watch("faixa");
   const tipoEnsaio = watch("tipo_ensaio");
+
+  // Rascunho automático (só no aparelho; sem localização). Envio com sucesso (ou na fila) apaga.
+  const rascunho = useRascunho({ form: "ensaio_campo", alvo: null, ativo: true, valores: watch(), campos: CAMPOS_ENSAIO_CAMPO });
+  function continuarRascunho() {
+    const g = rascunho.continuar();
+    if (g) reset({ ...getValues(), ...sanearEnsaioCampo(g, { aplicacoes: aplicacoes.map((a) => a.id) }) } as unknown as EnsaioCampoFormValues);
+  }
 
   const onSubmit = handleSubmit((values) => {
     const fd = new FormData();
@@ -180,6 +192,7 @@ export function EnsaioCampoFormPanel({
           if (queued) {
             setState(null);
             setQueuedOffline(true);
+            rascunho.apagar();
             reset(BASE_DEFAULTS);
             return;
           }
@@ -191,6 +204,7 @@ export function EnsaioCampoFormPanel({
           setState(result);
           setQueuedOffline(false);
           if (result?.ok) {
+            rascunho.apagar();
             reset(BASE_DEFAULTS);
           }
         } catch (err) {
@@ -200,6 +214,7 @@ export function EnsaioCampoFormPanel({
             if (queued) {
               setState(null);
               setQueuedOffline(true);
+              rascunho.apagar();
               reset(BASE_DEFAULTS);
               return;
             }
@@ -241,6 +256,7 @@ ctaLabel="+ Novo ensaio de campo"
       data-testid="ensaio-campo-form-panel"
     >
       <form onSubmit={onSubmit} noValidate className="space-y-4 pt-3">
+        {rascunho.aviso && <AvisoRascunho salvoEm={rascunho.aviso.salvoEm} aoContinuar={continuarRascunho} aoDescartar={rascunho.descartarAviso} />}
         {serverError && (
           <div
             role="alert"
@@ -478,9 +494,10 @@ ctaLabel="+ Novo ensaio de campo"
           <button
             type="submit"
             disabled={pending}
-            className="btn btn-fill btn-sm disabled:opacity-60"
+            className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-60"
             data-testid="ensaio-campo-submit"
           >
+            <SalvarIcon width={20} height={20} />
             {pending ? "Salvando…" : "Salvar ensaio"}
           </button>
         </div>
@@ -524,12 +541,12 @@ function CpRow({ index, register, errors, fieldErrors, onRemove, metaGc }: CpRow
       data-testid={`ensaio-campo-cp-row-${index}`}
     >
       <div className="md:col-span-1">
-        <label className="block text-app-label uppercase tracking-wide font-semibold text-lichen mb-1">
+        <label className="block text-app-label font-semibold text-lichen mb-1">
           Nº CP *
         </label>
         <input
           type="text"
-          placeholder="CP-01"
+          placeholder="CPA-0001"
           data-testid={`ensaio-campo-cp-${index}-cp_numero`}
           {...register(`${baseName}.cp_numero` as never)}
           className={inputClsPaper(!!cpFieldError("cp_numero"))}
@@ -542,7 +559,7 @@ function CpRow({ index, register, errors, fieldErrors, onRemove, metaGc }: CpRow
       </div>
 
       <div className="md:col-span-1">
-        <label className="block text-app-label uppercase tracking-wide font-semibold text-lichen mb-1">
+        <label className="block text-app-label font-semibold text-lichen mb-1">
           Extração *
         </label>
         <input
@@ -554,7 +571,7 @@ function CpRow({ index, register, errors, fieldErrors, onRemove, metaGc }: CpRow
       </div>
 
       <div className="md:col-span-1">
-        <label className="block text-app-label uppercase tracking-wide font-semibold text-lichen mb-1">
+        <label className="block text-app-label font-semibold text-lichen mb-1">
           Dens. CP
         </label>
         <input
@@ -571,7 +588,7 @@ function CpRow({ index, register, errors, fieldErrors, onRemove, metaGc }: CpRow
       </div>
 
       <div className="md:col-span-1">
-        <label className="block text-app-label uppercase tracking-wide font-semibold text-lichen mb-1">
+        <label className="block text-app-label font-semibold text-lichen mb-1">
           Dens. dosagem
         </label>
         <input
@@ -588,7 +605,7 @@ function CpRow({ index, register, errors, fieldErrors, onRemove, metaGc }: CpRow
       </div>
 
       <div className="md:col-span-1">
-        <label className="block text-app-label uppercase tracking-wide font-semibold text-lichen mb-1">
+        <label className="block text-app-label font-semibold text-lichen mb-1">
           Teor aferido
         </label>
         <input
@@ -614,10 +631,11 @@ function CpRow({ index, register, errors, fieldErrors, onRemove, metaGc }: CpRow
             type="button"
             data-testid={`ensaio-campo-cp-${index}-remove`}
             onClick={onRemove}
-            className="text-app-label font-semibold text-status-block-dot hover:text-status-block-text px-2 py-2"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap text-app-label font-semibold text-status-block-dot hover:text-status-block-text px-2 py-2"
             aria-label={`Remover CP ${index + 1}`}
           >
-            ✕ Remover
+            <ExcluirIcon width={16} height={16} />
+            Remover
           </button>
         )}
       </div>
@@ -645,7 +663,7 @@ function GcPreview({
   // O preview é cosmético — mostramos a fórmula e a meta.
   return (
     <div className="text-app-label text-lichen">
-      <span className="block uppercase tracking-wide font-semibold mb-1">
+      <span className="block font-semibold mb-1">
         GC (calc)
       </span>
       <span className="text-app-body text-forest-ink">

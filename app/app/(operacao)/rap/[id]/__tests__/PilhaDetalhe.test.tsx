@@ -136,7 +136,7 @@ describe("PilhaDetalhe", () => {
           anexarLevantamentoFotoAction={vi.fn()}
         />
       );
-      const link = screen.getByText("‹ Voltar para pilhas").closest("a");
+      const link = screen.getByText("Voltar para pilhas").closest("a");
       expect(link).toHaveAttribute("href", "/rap");
     });
 
@@ -692,5 +692,34 @@ describe("T-110 — fotos de campo", () => {
       />
     );
     expect(screen.queryByTestId("fotos-grid")).toBeNull();
+  });
+});
+
+describe("PilhaDetalhe — lote só para quem pode abrir /lotes", () => {
+  function montar(podeVerLote?: boolean) {
+    render(
+      <PilhaDetalhe
+        pilha={buildPilha()}
+        levantamentos={[]}
+        lotes={[buildLote()]}
+        fotos={[]}
+        anexarFotoAction={vi.fn()}
+        criarLevantamentoAction={vi.fn()}
+        anexarLevantamentoFotoAction={vi.fn()}
+        {...(podeVerLote === undefined ? {} : { podeVerLote })}
+      />
+    );
+  }
+
+  it("apontador (podeVerLote=false): ticket sem link para /lotes", () => {
+    montar(false);
+    expect(screen.getByText("L-2026-001")).toBeInTheDocument();
+    expect(screen.queryByTestId("pilha-lote-link-lote-1")).toBeNull();
+    expect(document.querySelector('a[href^="/lotes/"]')).toBeNull();
+  });
+
+  it("padrão e podeVerLote=true: link mantido", () => {
+    montar();
+    expect(screen.getByTestId("pilha-lote-link-lote-1")).toHaveAttribute("href", "/lotes/lote-1");
   });
 });

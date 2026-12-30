@@ -1,4 +1,4 @@
-# Estrata.Studio em servidor próprio: banco, login, API de dados, arquivos e aplicativo, sem conta em fornecedor.
+# PaviTrack.Studio em servidor próprio: banco, login, API de dados, arquivos e aplicativo, sem conta em fornecedor.
 # Guia completo: README.md desta pasta e docs/instalacao.md.
 #
 #   ./scripts/gerar-env.sh                       # cria o arquivo .env com segredos aleatórios
@@ -26,7 +26,9 @@ services:
     volumes:
       - dbdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d ${POSTGRES_DB:-estrata}"]
+      # `-h 127.0.0.1` (TCP) de propósito: sem ele o teste usa o socket Unix e passa durante a fase de
+      # inicialização da imagem (servidor temporário sem TCP), antes de o banco aceitar conexão de outro contêiner.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d ${POSTGRES_DB:-estrata}"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -83,6 +85,7 @@ services:
       AUTH_JWKS_ESPERA_MS: ${AUTH_JWKS_ESPERA_MS:-500}
       AUTH_JWKS_ROTACAO_DIAS: ${AUTH_JWKS_ROTACAO_DIAS:-90}
       AUTH_JWKS_GRACA_DIAS: ${AUTH_JWKS_GRACA_DIAS:-2}
+      AUTH_JWT_VALIDADE_S: ${AUTH_JWT_VALIDADE_S:-300}
       LOG_LEVEL: ${LOG_LEVEL:-info}
     volumes:
       - jwks:/jwks
@@ -189,7 +192,9 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_SECURE: ${SMTP_SECURE:-}
-      MAPA_ESTILO_URL: ${MAPA_ESTILO_URL:-}
+      # Sem a variável no .env vale o estilo aberto liberty (OpenFreeMap). `-` (e não `:-`): variável definida e vazia fica
+      # vazia, e então vale a chave do MapTiler (NEXT_PUBLIC_MAPTILER_KEY).
+      MAPA_ESTILO_URL: ${MAPA_ESTILO_URL-https://tiles.openfreemap.org/styles/liberty}
       INSTALACAO_OPERADOR_NOME: ${INSTALACAO_OPERADOR_NOME:-}
       INSTALACAO_OPERADOR_NOME_CURTO: ${INSTALACAO_OPERADOR_NOME_CURTO:-}
       INSTALACAO_OPERADOR_CNPJ: ${INSTALACAO_OPERADOR_CNPJ:-}

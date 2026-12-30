@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { uuid } from "@/lib/offline/queue";
 import { useRouter } from "next/navigation";
 import { Dropzone } from "@/components/ui/Dropzone";
 import { useOfflineQueue } from "@/lib/offline/useOfflineQueue";
 import { usePodeEscrever } from "@/lib/hooks/usePodeEscrever";
+import { avisarSeSessaoExpirada } from "@/lib/session-timeout";
 
 /**
  * FotosCampoPanel (T-66, generalizado no T-110) — upload de fotos de campo
@@ -39,6 +41,13 @@ export interface FotosCampoPanelProps {
     prev: AnexoUploadState,
     formData: FormData
   ) => Promise<AnexoUploadState>;
+  /**
+   * Quem pode anexar a ESTA entidade (ex.: `podeAnexarFotoAplicacao`). Sem a prop vale o contexto `podeEscrever`
+   * (pilha de RAP e demais, como sempre).
+   */
+  podeAnexar?: boolean;
+  /** Frase mostrada a quem não pode anexar (só com `podeAnexar` definido). */
+  semPermissao?: string;
 }
 
 export function FotosCampoPanel({
@@ -46,44 +55,64 @@ export function FotosCampoPanel({
   fieldName,
   fotos,
   action,
+  podeAnexar,
+  semPermissao,
 }: FotosCampoPanelProps) {
   const router = useRouter();
-  const podeEscrever = usePodeEscrever();
+  const podeEscreverContexto = usePodeEscrever();
+  const podeEscrever = podeAnexar ?? podeEscreverContexto;
   const { online } = useOfflineQueue();
   const [pending, setPending] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [okMsg, setOkMsg] = useState<string | null>(null);
 
+  // 0199 (DECISÃO-231): identificador de envio por arquivo escolhido (não pelo conteúdo: duas fotos iguais escolhidas de
+  // propósito são dois envios). Reenviar o MESMO arquivo depois de falha reaproveita o identificador.
+  const enviosRef = useRef(new WeakMap<File, string>());
+  // Trava contra toque duplo no mesmo ciclo (`pending` só vale no desenho seguinte).
+  const enviandoRef = useRef(false);
+
   async function enviar(files: File[]) {
-    if (files.length === 0) return;
+    if (files.length === 0 || enviandoRef.current) return;
+    enviandoRef.current = true;
     setPending(true);
     setErro(null);
     setOkMsg(null);
     try {
+      let falhou = false;
       for (const file of files) {
         const fd = new FormData();
         fd.set(fieldName, entidadeId);
         fd.set("foto", file);
+        let envio = enviosRef.current.get(file);
+        if (!envio) {
+          envio = uuid();
+          enviosRef.current.set(file, envio);
+        }
+        fd.set("envio_id", envio);
         const result = await action(null, fd);
         if (!result?.ok) {
           setErro(result && !result.ok && result.error ? result.error : "Falha no upload.");
+          falhou = true;
           break;
         }
+        enviosRef.current.delete(file);
       }
-      if (!erro) {
+      if (!falhou) {
         setOkMsg("Foto(s) anexada(s).");
         router.refresh();
       }
-    } catch {
-      setErro("Falha de rede no upload.");
+    } catch (err) {
+      if (!avisarSeSessaoExpirada(err)) setErro("Falha de rede no upload.");
     } finally {
+      enviandoRef.current = false;
       setPending(false);
     }
   }
 
   return (
     <section
-      className="rounded-lg border border-subtle bg-paper p-4 elev-lattice space-y-3"
+      className="rounded-lg border border-subtle bg-paper p-4 elev-lattice flex flex-col gap-3"
       aria-label="Fotos de campo"
       data-testid="fotos-campo-panel"
     >
@@ -101,6 +130,12 @@ export function FotosCampoPanel({
         </p>
       )}
 
+      {podeAnexar === false && semPermissao && (
+        <p data-testid="fotos-sem-permissao" className="text-app-body text-lichen">
+          {semPermissao}
+        </p>
+      )}
+
       {podeEscrever && (
         <Dropzone
           accept="image/*"
@@ -110,7 +145,7 @@ export function FotosCampoPanel({
         />
       )}
       <p className="sr-only" aria-live="polite">
-        {pending ? "Enviando foto…" : okMsg ?? erro ?? ""}
+        {pending ? "Enviando foto…" : ""}
       </p>
       {erro && (
         <p
@@ -122,7 +157,7 @@ export function FotosCampoPanel({
         </p>
       )}
       {okMsg && !erro && (
-        <p data-testid="fotos-ok" className="text-app-label text-status-ok-text">
+        <p data-testid="fotos-ok" role="status" className="text-app-label text-status-ok-text">
           {okMsg}
         </p>
       )}

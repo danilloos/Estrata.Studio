@@ -16,6 +16,13 @@ import { formatArea } from "../format";
 import { TRECHO_BASE_FIELDS, trechoKmRefine } from "../schema";
 
 /**
+ * Ajuda da lista de lotes vazia (formulário de aplicação e assistente do celular). Descreve a regra da lista, que não
+ * mudou: só lote DESTA obra, já usinado (fora de rascunho); o lote aberto na usina, ainda sem obra, não entra.
+ */
+export const AJUDA_SEM_LOTE =
+  "Nenhum lote disponível: só aparecem lotes desta obra já usinados (fora de rascunho). Lote aberto na usina e ainda sem obra não entra aqui; registre sem vínculo ou peça ao gestor para ligar o lote.";
+
+/**
  * Schema de Aplicação CBUQ (T-28 + T-32 + T-66) — fatia 4 do T-53.
  *
  * Fecha a vertical slice do sub-domínio ao lado de `aplicacao/queries.ts`
@@ -76,15 +83,15 @@ export const APLICACAO_FORM_SCHEMA = TRECHO_BASE_FIELDS.extend({
     .min(1, "Motivo da aplicação é obrigatório")
     .refine(isMotivoAplicacao, "Motivo inválido"),
   espessura_mm: z
-    .number({ error: msgTipo("Espessura deve ser numérica") })
+    .number({ error: msgTipo("Espessura deve ser numérica", "Espessura é obrigatória") })
     .positive("Espessura deve ser > 0")
     .max(1000, "Espessura máxima: 1000 mm"),
   area_m2: z
-    .number({ error: msgTipo("Área deve ser numérica") })
+    .number({ error: msgTipo("Área deve ser numérica", "Área é obrigatória") })
     .positive("Área deve ser > 0")
     .max(1_000_000, "Área máxima: 1.000.000 m²"),
   quantidade_t: z
-    .number({ error: msgTipo("Quantidade deve ser numérica") })
+    .number({ error: msgTipo("Quantidade deve ser numérica", "Quantidade é obrigatória") })
     .positive("Quantidade deve ser > 0")
     .max(100_000, "Quantidade máxima: 100.000 t"),
   temperatura_c: z
@@ -252,7 +259,8 @@ export interface AplicacaoListRow {
   km_final: number;
   sentido: TrechoSentido;
   pista: TrechoPista;
-  faixa: TrechoFaixa;
+  /** Nulo quando o trecho não tem faixa (pontual): a consulta não inventa uma. */
+  faixa: TrechoFaixa | null;
   latitude: number;
   longitude: number;
   motivo_aplicacao: MotivoAplicacao;

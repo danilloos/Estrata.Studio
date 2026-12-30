@@ -1,3 +1,4 @@
+import { COR_HEX } from "@/lib/theme/acento";
 import { z, msgTipo } from "@/lib/zod";
 import { lerKm } from "@/lib/domain/malha/numeros";
 import { TRECHO_BASE_FIELDS } from "@/lib/trecho/schema";
@@ -28,8 +29,13 @@ export const USER_ROLES = [
   // T-250 (migration 0126): papéis da usina.
   "fiscal_usina",
   "apontador",
+  // Migration 0226: laboratório (recebe remessa de testemunho e preenche ficha; não valida).
+  "laboratorio",
 ] as const;
 export type UserRole = (typeof USER_ROLES)[number];
+
+/** O papel Laboratório. O banco o reconhece por este mesmo texto (`role::text = 'laboratorio'`, migration 0226). */
+export const PAPEL_LABORATORIO = "laboratorio" as const satisfies UserRole;
 
 export const ROLE_LABEL: Record<UserRole, string> = {
   owner: "Proprietário",
@@ -39,7 +45,59 @@ export const ROLE_LABEL: Record<UserRole, string> = {
   leitor: "Visualizador",
   fiscal_usina: "Fiscal da usina",
   apontador: "Apontador",
+  laboratorio: "Laboratório",
 };
+
+/**
+ * "Ver relatórios" da matriz (fichas de ensaio, indicadores de qualidade e quadro de NC): papéis que
+ * veem na obra. O admin do cliente vê sempre. Paridade com `pode_ver_relatorios_obra_ids()` (migration
+ * 0176) em `lib/__tests__/ver_relatorios_paridade_sql.test.ts`. A decisão por obra é `podeVerRelatorios`
+ * (lib/auth.ts); o menu e a matriz usam `papelVeRelatorios`.
+ */
+export const PAPEIS_VER_RELATORIOS = ["owner", "admin", "gestor", "operador", "leitor"] as const satisfies readonly UserRole[];
+
+/**
+ * "Registrar aplicação" (botão em /campo e action): papéis que registram na obra, além do admin do cliente.
+ * Paridade com `pode_registrar_aplicacao_obra_ids()` (migration 0187) em `lib/__tests__/registrar_aplicacao_paridade_sql.test.ts`.
+ * Desde a 0204 esses papéis enviam o cadastro para o gestor decidir; cadastrar direto é de `podeGerirAplicacao` (lib/auth.ts). Só INSERT: editar e apagar seguem de quem escreve na obra.
+ */
+export const PAPEIS_REGISTRAR_APLICACAO = ["owner", "admin", "gestor", "operador", "apontador", "fiscal_usina"] as const satisfies readonly UserRole[];
+
+export function papelVeRelatorios(papel: string | null | undefined): boolean {
+  return PAPEIS_VER_RELATORIOS.some((p) => p === papel);
+}
+
+/**
+ * Laboratório (migration 0226). "Preencher ficha" e "Receber remessa": quem escreve na obra (`pode_escrever_obra`:
+ * owner, admin, gestor, operador) mais o laboratório. Paridade em `lib/__tests__/auth_laboratorio.test.ts`. A decisão
+ * por obra é `podePreencherFicha` / `podeReceberRemessa` (lib/auth.ts).
+ */
+export const PAPEIS_PREENCHER_FICHA = ["owner", "admin", "gestor", "operador", PAPEL_LABORATORIO] as const satisfies readonly UserRole[];
+export const PAPEIS_RECEBER_REMESSA = ["owner", "admin", "gestor", "operador", PAPEL_LABORATORIO] as const satisfies readonly UserRole[];
+
+/** "Ver fichas de ensaio": quem vê relatórios mais o laboratório (`pode_ver_fichas`, 0226). Indicadores e NC seguem só de `PAPEIS_VER_RELATORIOS`. */
+export const PAPEIS_VER_FICHAS = [...PAPEIS_VER_RELATORIOS, PAPEL_LABORATORIO] as const satisfies readonly UserRole[];
+
+/**
+ * PDF da ficha ANTES da validação (marca "NÃO VALIDADO", 0228): quem preenche E vê a ficha. A planilha só sai depois de validar.
+ * Decisão por obra: `exportacoesDaFicha` (lib/auth.ts); no banco, `registrar_emissao_ficha`.
+ */
+export const PAPEIS_EMITIR_FICHA_NAO_VALIDADA = PAPEIS_PREENCHER_FICHA.filter((p) =>
+  (PAPEIS_VER_FICHAS as readonly string[]).includes(p)
+) as readonly UserRole[];
+
+/** Ficha REPROVADA: o PDF com a marca sai para todo papel que vê as fichas (leitor incluído). Fiscal da usina e apontador não. */
+export const PAPEIS_EMITIR_FICHA_REPROVADA = PAPEIS_VER_FICHAS;
+
+export function papelVeFichas(papel: string | null | undefined): boolean {
+  return PAPEIS_VER_FICHAS.some((p) => p === papel);
+}
+
+/**
+ * Validar ficha (validar, reprovar, mandar repetir, reabrir): gestor da obra e admin/owner da concessão
+ * (`user_is_gestor_for_obra`); além do administrador do cliente. O laboratório NÃO valida. Mesma regra de `ehValidadorFicha`.
+ */
+export const PAPEIS_VALIDAR_FICHA = ["owner", "admin", "gestor"] as const satisfies readonly UserRole[];
 
 // ---------------------------------------------------------------------------
 // Contexto de acesso
@@ -52,7 +110,9 @@ export interface AdminContext {
   tenantId: string | null;
   tenantNome: string | null;
   tenantSlug: string | null;
-  corAcento: string;
+  tenantLogoUrl: string | null;
+  tenantLogoBrancaUrl: string | null;
+  tenantCor: string | null;
   isTenantAdmin: boolean;
   isPlatformAdmin: boolean;
   /** Tenant "de casa" do superadmin, quando ele está impersonando outro. */
@@ -69,11 +129,14 @@ export interface TenantRow {
   slug: string;
   cnpj: string | null;
   status: "ativo" | "suspenso" | "cancelado";
-  cor_acento: string;
   /** Quantas versões históricas ficam disponíveis para restauro (default 2). */
   max_versoes_restauraveis: number;
   /** URL pública do logo (bucket tenant-logos) — null = sem logo. */
   logo_url: string | null;
+  /** Versão branca, para a barra escura (0236) — null = usa a padrão em negativo. */
+  logo_branca_url: string | null;
+  /** #RRGGBB dos botões, links e menu (DECISÃO-390); o contraste é ajustado em `lib/theme/acento.ts`. */
+  cor_acento: string;
   endereco: string | null;
   municipio: string | null;
   uf: string | null;
@@ -114,10 +177,6 @@ export const tenantFormSchema = z.object({
     .transform((v) => (v === "" ? null : v))
     .nullable(),
   status: z.enum(["ativo", "suspenso", "cancelado"]),
-  cor_acento: z
-    .string()
-    .trim()
-    .regex(/^#[0-9A-Fa-f]{6}$/, "Cor deve ser um hex #RRGGBB"),
   max_versoes_restauraveis: z
     .number({ error: msgTipo("Informe um número") })
     .int("Deve ser um número inteiro")
@@ -129,6 +188,25 @@ export const tenantFormSchema = z.object({
   cep: optionalTrimmed(9),
   politica_qualidade_nome: optionalTrimmed(200),
   politica_qualidade_codigo: optionalTrimmed(60),
+  /** Ausente = não muda. */
+  cor_acento: z.string().regex(COR_HEX, "Cor deve ser #RRGGBB").optional(),
+  /**
+   * 0230: prazo, em dias corridos, da NC aberta por ficha reprovada. Ausente = não muda (e a coluna nem entra no
+   * update). O banco repete a faixa (CHECK 1 a 90); não há norma por trás do número.
+   */
+  prazo_nc_automatica_dias: z
+    .number({ error: msgTipo("Informe um número") })
+    .int("Deve ser um número inteiro")
+    .min(1, "Mínimo 1 dia")
+    .max(90, "Máximo 90 dias")
+    .optional(),
+  /** 0242: prazo, em dias corridos, para responder contestação de NC. Mesma faixa e mesma regra de ausência. */
+  prazo_resposta_contestacao_dias: z
+    .number({ error: msgTipo("Informe um número") })
+    .int("Deve ser um número inteiro")
+    .min(1, "Mínimo 1 dia")
+    .max(90, "Máximo 90 dias")
+    .optional(),
 });
 
 /** Nova concessão (Task usuário 2026-08-22 #5) — só platform_admin cria. */
@@ -148,6 +226,11 @@ export const criarTenantSchema = z.object({
     .nullable(),
   politica_qualidade_nome: optionalTrimmed(200),
   politica_qualidade_codigo: optionalTrimmed(60),
+});
+/** Cliente novo pela tela: os dados da empresa mais quem administra só ela (recebe o convite). */
+export const criarClienteSchema = criarTenantSchema.extend({
+  admin_nome: z.string().trim().min(2, "Nome obrigatório (mín. 2 caracteres)"),
+  admin_email: z.string().trim().email("E-mail inválido"),
 });
 export type CriarTenantValues = z.infer<typeof criarTenantSchema>;
 export type TenantFormValues = z.infer<typeof tenantFormSchema>;
@@ -204,6 +287,10 @@ export interface ObraRow {
   tipo_catalogo?: string | null;
   /** T-281 (DECISÃO-129) — lado da pista nova de uma duplicação; nulo = não informado. */
   lado_pista_nova?: LadoPistaNova | null;
+  /** Mig 0198 — contrato da obra (texto curto); nulo = não cadastrado. */
+  contrato?: string | null;
+  /** Mig 0239 — tipo detalhado (texto curto); entra no nome automático no lugar do tipo. */
+  tipo_detalhe?: string | null;
   /** T-208 — só preenchido por `getObraById` (embed das faixas); o formulário decide o botão com isso. */
   tem_faixa?: boolean;
 }
@@ -236,9 +323,32 @@ const obraGeoSchema = z
     path: ["latitude"],
   });
 
+/**
+ * Contrato da obra (mig 0198): texto curto e opcional, até 120 caracteres (mesmo limite do CHECK do banco).
+ * Ausente = não mexe no que está gravado; "" ou null = sem contrato (grava nulo).
+ */
+const contratoObraSchema = z
+  .string()
+  .trim()
+  .max(120, "Contrato com no máximo 120 caracteres")
+  .transform((v) => (v === "" ? null : v))
+  .nullable()
+  .optional();
+
+/** Tipo detalhado da obra (mig 0239): mesma regra do contrato. */
+const tipoDetalheObraSchema = z
+  .string()
+  .trim()
+  .max(120, "Tipo detalhado com no máximo 120 caracteres")
+  .transform((v) => (v === "" ? null : v))
+  .nullable()
+  .optional();
+
 export const obraFormSchema = z
   .object({
+    tipo_detalhe: tipoDetalheObraSchema,
     nome: z.string().trim().min(2, "Nome obrigatório (mín. 2 caracteres)"),
+    contrato: contratoObraSchema,
     codigo: z
       .string()
       .trim()
@@ -290,7 +400,17 @@ export const etapaObraFormSchema = z.object({
 export type EtapaObraFormValues = z.infer<typeof etapaObraFormSchema>;
 
 export const projetoFormSchema = z.object({
-  nome: z.string().trim().min(2, "Nome obrigatório (mín. 2 caracteres)"),
+  // Q-08: espaços internos seguidos viram um (o índice único do banco só compara `lower(btrim(nome))`).
+  nome: z
+    .string()
+    .trim()
+    .transform((v) => v.replace(/\s+/g, " "))
+    .pipe(
+      z
+        .string()
+        .min(2, "Nome obrigatório (mín. 2 caracteres)")
+        .max(120, "Nome deve ter no máximo 120 caracteres.")
+    ),
   codigo: z
     .string()
     .trim()
@@ -398,6 +518,7 @@ const CHAVE_TIPO_OBRA = /^[a-z0-9_]{2,40}$/; // mesmo padrão de tipos_obra.ts /
 export const obraWizardFormSchema = z
   .object({
     nome: z.string().trim().min(2, "Nome obrigatório (mín. 2 caracteres)").max(200),
+    contrato: contratoObraSchema,
     codigo: z
       .string()
       .trim()
@@ -507,6 +628,8 @@ export interface UsuarioMembership {
   projeto_id: string;
   projeto_nome: string;
   role: UserRole;
+  /** Só no papel Laboratório (0245): decide quais envios de testemunho a pessoa vê. Nulo = nenhum. */
+  laboratorio_id: string | null;
 }
 
 export interface UsuarioRow {
@@ -538,6 +661,12 @@ export const membershipSchema = z.object({
 });
 export type MembershipValues = z.infer<typeof membershipSchema>;
 
+/** Laboratório da pessoa na concessão (0245); nulo desliga. */
+export const laboratorioDoUsuarioSchema = z.object({
+  projeto_id: z.string().guid("Projeto inválido"),
+  laboratorio_id: z.string().guid("Laboratório inválido").nullable(),
+});
+
 /**
  * Convite de novo usuário (T-79). Projeto+papel são obrigatórios aqui —
  * diferente de `membershipSchema` (adicionar acesso a um usuário que já
@@ -556,10 +685,126 @@ export type ConvidarUsuarioValues = z.infer<typeof convidarUsuarioSchema>;
 // Auditoria
 // ---------------------------------------------------------------------------
 
+/** `EVENTO` = evento de acesso gravado por `registrar_evento_acesso` (0181), sem diff antes/depois. */
+export type AuditoriaAcao = "INSERT" | "UPDATE" | "DELETE" | "EVENTO";
+
+/**
+ * Tipos de evento de acesso gravados por `registrar_evento_acesso_app` (0193; antes `registrar_evento_acesso`, 0181/0186) —
+ * a MESMA lista da função (teste de paridade em `lib/__tests__/evento_acesso_sql.test.ts`). Só o aplicativo grava. Os quatro
+ * primeiros têm o efeito no serviço de login e são registrados ANTES do efeito; os quatro "não concluído" são gravados quando
+ * o efeito falha DEPOIS do registro. Evento novo: tipo na função SQL, aqui e o rótulo abaixo.
+ */
+export const EVENTOS_ACESSO = [
+  "link_senha_gerado",
+  "usuario_bloqueado",
+  "usuario_desbloqueado",
+  "convite_revogado",
+  "link_senha_nao_gerado",
+  "bloqueio_nao_concluido",
+  "liberacao_nao_concluida",
+  "convite_nao_revogado",
+] as const;
+export type EventoAcessoRegistrado = (typeof EVENTOS_ACESSO)[number];
+
+/**
+ * Tipos de evento gravados DENTRO das funções atômicas do banco (0190 `definir_vinculo_projeto`, 0191
+ * `definir_administrador_cliente`, 0245 `definir_laboratorio_usuario`), na mesma transação da mudança. NÃO passam por `registrar_evento_acesso` (chamá-la com
+ * eles dá 22023). Paridade com o texto das migrations em `lib/__tests__/evento_acesso_sql.test.ts`.
+ */
+export const EVENTOS_ATOMICOS = [
+  "vinculo_projeto_incluido",
+  "vinculo_projeto_papel_alterado",
+  "vinculo_projeto_removido",
+  "administrador_promovido",
+  "administrador_rebaixado",
+  "laboratorio_do_usuario_alterado",
+] as const;
+export type EventoAtomico = (typeof EVENTOS_ATOMICOS)[number];
+
+export type EventoAcesso = EventoAcessoRegistrado | EventoAtomico;
+export const EVENTO_ACESSO_LABEL: Record<EventoAcesso, string> = {
+  link_senha_gerado: "Link de nova senha gerado",
+  usuario_bloqueado: "Acesso do usuário bloqueado",
+  usuario_desbloqueado: "Acesso do usuário liberado",
+  convite_revogado: "Convite revogado",
+  link_senha_nao_gerado: "Link de nova senha pedido, mas não gerado",
+  bloqueio_nao_concluido: "Bloqueio do usuário pedido, mas não concluído",
+  liberacao_nao_concluida: "Liberação do usuário pedida, mas não concluída",
+  convite_nao_revogado: "Revogação do convite pedida, mas não concluída",
+  vinculo_projeto_incluido: "Usuário incluído em um projeto",
+  vinculo_projeto_papel_alterado: "Papel do usuário em um projeto alterado",
+  vinculo_projeto_removido: "Usuário retirado de um projeto",
+  administrador_promovido: "Usuário tornado administrador do cliente",
+  administrador_rebaixado: "Papel de administrador do cliente retirado",
+  laboratorio_do_usuario_alterado: "Laboratório do usuário alterado",
+};
+
+/** O que a tela mostra de uma linha `EVENTO`: título legível, nome do alvo e justificativa (se houver). */
+export function descreverEvento(depois: Record<string, unknown> | null): {
+  titulo: string;
+  alvo: string | null;
+  justificativa: string | null;
+} {
+  const evento = typeof depois?.evento === "string" ? depois.evento : null;
+  const texto = (v: unknown) => (typeof v === "string" && v ? v : null);
+  return {
+    titulo: evento ? (EVENTO_ACESSO_LABEL[evento as EventoAcesso] ?? evento) : "Evento",
+    alvo: texto(depois?.alvo_nome),
+    justificativa: texto(depois?.justificativa),
+  };
+}
+
+/**
+ * Frase legível dos eventos de vínculo usuário × projeto (0190) e do laboratório do usuário (0245), com o autor da linha. `null` para os demais eventos ou
+ * quando faltam os dados. Os papéis aparecem pelo rótulo de `ROLE_LABEL`.
+ */
+export function descreverVinculo(autor: string | null, depois: Record<string, unknown> | null): string | null {
+  const texto = (v: unknown) => (typeof v === "string" && v ? v : null);
+  const papel = (v: unknown) => {
+    const t = texto(v);
+    return t ? (ROLE_LABEL[t as UserRole] ?? t) : null;
+  };
+  const evento = texto(depois?.evento);
+  const alvo = texto(depois?.alvo_nome);
+  const projeto = texto(depois?.projeto_nome);
+  if (!evento || !alvo || !projeto) return null;
+  const quem = autor ?? "Alguém";
+  const novo = papel(depois?.papel);
+  const antigo = papel(depois?.papel_antes);
+  if (evento === "vinculo_projeto_incluido" && novo) return `${quem} incluiu ${alvo} no projeto ${projeto} como ${novo}`;
+  if (evento === "vinculo_projeto_papel_alterado" && novo && antigo)
+    return `${quem} mudou o papel de ${alvo} no projeto ${projeto} de ${antigo} para ${novo}`;
+  if (evento === "vinculo_projeto_removido" && antigo)
+    return `${quem} retirou ${alvo} do projeto ${projeto} (tinha o papel ${antigo})`;
+  if (evento === "laboratorio_do_usuario_alterado") {
+    const lab = texto(depois?.laboratorio);
+    const labAntes = texto(depois?.laboratorio_antes);
+    if (lab && labAntes) return `${quem} mudou o laboratório de ${alvo} no projeto ${projeto} de ${labAntes} para ${lab}`;
+    if (lab) return `${quem} ligou ${alvo} ao laboratório ${lab} no projeto ${projeto}`;
+    if (labAntes) return `${quem} desligou ${alvo} do laboratório ${labAntes} no projeto ${projeto}`;
+  }
+  return null;
+}
+
+/**
+ * Frase legível dos eventos de administrador do cliente (0191), com o autor da linha. `null` para os demais eventos ou
+ * quando falta o nome do alvo.
+ */
+export function descreverAdministrador(autor: string | null, depois: Record<string, unknown> | null): string | null {
+  const texto = (v: unknown) => (typeof v === "string" && v ? v : null);
+  const evento = texto(depois?.evento);
+  const alvo = texto(depois?.alvo_nome);
+  if (!evento || !alvo) return null;
+  const quem = autor ?? "Alguém";
+  if (evento === "administrador_promovido") return `${quem} tornou ${alvo} administrador do cliente`;
+  if (evento === "administrador_rebaixado") return `${quem} retirou de ${alvo} o papel de administrador do cliente`;
+  return null;
+}
+
 export interface AuditoriaRow {
   id: string;
   ts: string;
-  acao: "INSERT" | "UPDATE" | "DELETE";
+  acao: AuditoriaAcao;
   entidade_tipo: string;
   entidade_id: string | null;
   user_id: string | null;
@@ -583,7 +828,6 @@ export const ENTIDADES_RESTAURAVEIS = [
   "tarefa",
   "equipamento",
   "pavimento_dimensionamento",
-  "ligante_ajuste_estoque",
   "fresagem_registro",
   "estoque_pilha",
 ] as const;
@@ -598,7 +842,7 @@ export interface AuditoriaDiff {
 
 export interface AuditoriaFiltro {
   entidade?: string;
-  acao?: "INSERT" | "UPDATE" | "DELETE";
+  acao?: AuditoriaAcao;
   userId?: string;
   desde?: string;
   ate?: string;

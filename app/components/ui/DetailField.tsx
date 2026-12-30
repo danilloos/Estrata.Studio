@@ -29,13 +29,13 @@ export function DetailField({
   const hasValue = value !== null && value !== "" && value !== undefined;
   return (
     <div data-testid={testId}>
-      <dt className="font-sans font-semibold text-lichen text-[10.5px] uppercase tracking-[0.04em] mb-1.5">
+      <dt className="font-sans font-semibold text-lichen text-[13px] mb-1.5">
         {label}
       </dt>
       <dd
         className={clsx(
           "font-sans font-semibold text-forest-ink text-app-body",
-          multiline && "whitespace-pre-wrap break-words"
+          multiline && "whitespace-pre-wrap wrap-break-word"
         )}
         title={title}
       >

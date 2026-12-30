@@ -53,7 +53,7 @@ export function TicketOffline({ opId, payload, url, onFechar }: TicketOfflinePro
 
   if (!montado) return null;
   return createPortal(
-    <div className="fixed inset-0 z-[70] overflow-y-auto bg-paper px-4 py-5 space-y-4" data-testid="ticket-offline">
+    <div className="fixed inset-0 z-70 overflow-y-auto bg-paper px-4 py-5 space-y-4" data-testid="ticket-offline">
       <p role="status" className="max-w-sm mx-auto rounded-md bg-status-warn-bg text-status-warn-text p-3 text-app-body font-semibold">
         Saída gravada no celular, sem internet. Ela sobe ao servidor quando houver sinal. O motorista pode ler o QR agora.
       </p>
@@ -61,7 +61,7 @@ export function TicketOffline({ opId, payload, url, onFechar }: TicketOfflinePro
       <div className="max-w-sm mx-auto space-y-3">
         {liberada && zap && online && (
           <a href={zap} target="_blank" rel="noopener noreferrer" onClick={() => void guardarPendente(false)}
-            className={`${BOTAO} flex items-center justify-center ${pendente ? "bg-forest-ink text-paper" : "border border-subtle text-forest-ink"}`}>
+            className={`${BOTAO} flex items-center justify-center ${pendente ? "bg-accent-700 text-paper" : "border border-subtle text-forest-ink"}`}>
             {pendente ? "Enviar agora ao motorista" : "Enviar ao motorista"}
           </a>
         )}

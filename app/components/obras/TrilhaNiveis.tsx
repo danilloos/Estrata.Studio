@@ -1,5 +1,6 @@
 "use client";
 
+import { SetaIcon } from "@/components/icons/sinais";
 import type { EstadoNivel } from "@/lib/domain/obra/hierarquia";
 import type { ItemTrilha } from "./niveis_itens";
 
@@ -22,7 +23,7 @@ export function TrilhaNiveis({ itens, onIr }: TrilhaNiveisProps) {
       <ol className="m-0 flex list-none items-center gap-0.5 whitespace-nowrap p-0">
         {itens.map((item, n) => (
           <li key={item.chave} className="flex shrink-0 items-center gap-0.5">
-            {n > 0 && <span aria-hidden="true" className="text-lichen">›</span>}
+            {n > 0 && <SetaIcon className="flex-none text-lichen" />}
             {item.ir ? (
               <button type="button" className={BOTAO} onClick={() => onIr(item.ir as EstadoNivel)}>{item.rotulo}</button>
             ) : (

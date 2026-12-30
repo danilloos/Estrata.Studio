@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { ImprimirIcon } from "@/components/icons/acao";
 import { Modal } from "@/components/ui/Modal";
 import { QrCode } from "@/components/ui/QrCode";
 import { NOME_PRODUTO } from "@/lib/brand";
@@ -31,9 +32,10 @@ export function EtiquetaEquipamento({
         type="button"
         onClick={() => setOpen(true)}
         data-testid="equipamento-btn-etiqueta"
-        className="btn btn-fill btn-sm"
+        className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap"
       >
-        🖨 Imprimir etiqueta QR
+        <ImprimirIcon width={20} height={20} />
+        Imprimir etiqueta QR
       </button>
 
       <Modal
@@ -75,8 +77,9 @@ export function EtiquetaEquipamento({
               type="button"
               onClick={() => window.print()}
               data-testid="equipamento-btn-imprimir"
-              className="btn btn-fill btn-sm"
+              className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap"
             >
+              <ImprimirIcon width={20} height={20} />
               Imprimir
             </button>
           </div>

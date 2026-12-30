@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { SalvarIcon } from "@/components/icons/acao";
 import { useForm } from "react-hook-form";
 import clsx from "clsx";
 import { FormPanel } from "@/components/ui/FormPanel";
@@ -77,7 +78,7 @@ export function ProducaoFormPanel({
       km_final: undefined,
       sentido: "crescente",
       pista: "principal",
-      faixa: "faixa_a",
+      faixa: "faixa_1",
       latitude: undefined,
       longitude: undefined,
       periodo_medicao_id: periodo.id,
@@ -417,11 +418,13 @@ export function ProducaoFormPanel({
             disabled={isLocked}
             className={clsx(
               "px-4 py-1.5 rounded-md text-app-body font-semibold",
-              "bg-forest-ink hover:bg-forest-ink-hover text-parchment",
-              "transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              "bg-accent-700 hover:bg-accent-900 text-paper",
+              "transition-colors disabled:opacity-50 disabled:cursor-not-allowed",
+              "inline-flex items-center gap-2 whitespace-nowrap"
             )}
             data-testid="producao-submit"
           >
+            <SalvarIcon width={20} height={20} />
             {pending ? "Salvando…" : "Salvar produção"}
           </button>
         </div>

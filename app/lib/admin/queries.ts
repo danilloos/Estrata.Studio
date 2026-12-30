@@ -7,7 +7,6 @@ import { estadosDeAuth as estadosDoNeonAuth } from "@/lib/neon/usuarios";
 import { requireUser } from "@/lib/auth";
 import { getPlatformContexto } from "@/lib/platform/queries";
 import { logger } from "@/lib/logger";
-import { ACCENT_PADRAO_VDC } from "@/lib/theme/accent";
 import type { TrechoCadastroRow } from "@/lib/trecho/schema";
 import {
   AUDITORIA_POR_PAGINA,
@@ -65,7 +64,7 @@ export async function getAdminContext(): Promise<AdminContext | null> {
     getPlatformContexto(),
     supabase.rpc("is_tenant_admin"),
     // RLS restringe a linha ao tenant corrente (o impersonado, se houver).
-    supabase.from("tenant").select("id, nome, slug, cor_acento").maybeSingle(),
+    supabase.from("tenant").select("id, nome, slug, logo_url, logo_branca_url, cor_acento").maybeSingle(),
   ]);
 
   const isPlatformAdmin = Boolean(pc?.isPlatformAdmin);
@@ -79,7 +78,9 @@ export async function getAdminContext(): Promise<AdminContext | null> {
     tenantId: tenantEfetivoId,
     tenantNome: (tenant?.nome as string | undefined) ?? null,
     tenantSlug: (tenant?.slug as string | undefined) ?? null,
-    corAcento: (tenant?.cor_acento as string | undefined) ?? ACCENT_PADRAO_VDC,
+    tenantLogoUrl: (tenant?.logo_url as string | null | undefined) ?? null,
+    tenantLogoBrancaUrl: (tenant?.logo_branca_url as string | null | undefined) ?? null,
+    tenantCor: (tenant?.cor_acento as string | undefined) ?? null,
     isTenantAdmin,
     isPlatformAdmin,
     impersonandoDe,
@@ -121,7 +122,7 @@ export async function listTenants(): Promise<TenantRow[]> {
     await Promise.all([
       admin
         .from("tenant")
-        .select("id, nome, slug, cnpj, status, cor_acento, max_versoes_restauraveis, logo_url, endereco, municipio, uf, cep, politica_qualidade_nome, politica_qualidade_codigo, criado_em")
+        .select("id, nome, slug, cnpj, status, max_versoes_restauraveis, logo_url, logo_branca_url, cor_acento, endereco, municipio, uf, cep, politica_qualidade_nome, politica_qualidade_codigo, criado_em")
         .order("nome"),
       // Conta cancelada não conta (SPECS-Pavicycle.studio.md §Conta-Cancelamento §4).
       admin.from("app_user").select("tenant_id").is("cancelada_em", null),
@@ -154,7 +155,7 @@ export async function getTenantById(id: string): Promise<TenantRow | null> {
   const client: QueryClient = isPlatform ? createAdminClient() : supabase;
   const { data, error } = await client
     .from("tenant")
-    .select("id, nome, slug, cnpj, status, cor_acento, max_versoes_restauraveis, logo_url, endereco, municipio, uf, cep, politica_qualidade_nome, politica_qualidade_codigo, criado_em")
+    .select("id, nome, slug, cnpj, status, max_versoes_restauraveis, logo_url, logo_branca_url, cor_acento, endereco, municipio, uf, cep, politica_qualidade_nome, politica_qualidade_codigo, criado_em")
     .eq("id", id)
     .maybeSingle();
 
@@ -164,6 +165,25 @@ export async function getTenantById(id: string): Promise<TenantRow | null> {
   }
   return { ...(data as unknown as TenantRow), usuarios: 0, projetos: 0 };
 }
+
+/**
+ * Prazo do cliente em dias corridos. Leitura à parte de `getTenantById` de propósito: se o aplicativo novo roda
+ * antes da migration, só este campo some (`undefined`) e a tela segue. Quem chama já conferiu a permissão.
+ */
+async function lerPrazoDoCliente(tenantId: string, coluna: string): Promise<number | undefined> {
+  const { data, error } = await createAdminClient().from("tenant").select(coluna).eq("id", tenantId).maybeSingle();
+  if (error || !data) {
+    if (error) logger.warn({ err: error, coluna }, "[admin.lerPrazoDoCliente]");
+    return undefined;
+  }
+  const dias = (data as unknown as Record<string, unknown>)[coluna];
+  return typeof dias === "number" ? dias : undefined;
+}
+
+/** 0230: prazo da NC aberta por ficha reprovada. */
+export const getPrazoNcAutomatica = async (tenantId: string) => lerPrazoDoCliente(tenantId, "prazo_nc_automatica_dias");
+/** 0242: prazo para responder contestação ou pedido de reabertura de NC. */
+export const getPrazoContestacao = async (tenantId: string) => lerPrazoDoCliente(tenantId, "prazo_resposta_contestacao_dias");
 
 // ---------------------------------------------------------------------------
 // Obras (Task usuário 2026-08-22 #2/#5) — escopo do tenant corrente (RLS).
@@ -182,7 +202,7 @@ export async function getTenantById(id: string): Promise<TenantRow | null> {
  * a listagem de obras em produção com os testes mocados passando verdes.
  */
 const OBRA_SELECT =
-  "id, nome, codigo, status, criado_em, projeto_id, latitude, longitude, lote_concessao_id, nome_automatico, nome_base, tipo_catalogo, lado_pista_nova, projeto:projeto_id(nome), lote:lote_concessao(codigo)";
+  "id, nome, codigo, status, criado_em, projeto_id, latitude, longitude, lote_concessao_id, nome_automatico, nome_base, tipo_catalogo, lado_pista_nova, contrato, tipo_detalhe, projeto:projeto_id(nome), lote:lote_concessao(codigo)";
 
 function mapObraRow(o: unknown): ObraRow {
   const row = o as ObraRow & {
@@ -206,6 +226,8 @@ function mapObraRow(o: unknown): ObraRow {
     nome_base: row.nome_base ?? null,
     tipo_catalogo: row.tipo_catalogo ?? null,
     lado_pista_nova: row.lado_pista_nova ?? null,
+    contrato: row.contrato ?? null,
+    tipo_detalhe: row.tipo_detalhe ?? null,
     ...(row.obra_faixa ? { tem_faixa: row.obra_faixa.length > 0 } : {}),
   };
 }
@@ -381,7 +403,7 @@ export async function listUsuarios(): Promise<UsuarioRow[]> {
   const { data, error } = await supabase
     .from("app_user")
     .select(
-      "id, nome, email, is_tenant_admin, criado_em, projeto_membership(projeto_id, role, projeto(nome))"
+      "id, nome, email, is_tenant_admin, criado_em, projeto_membership(projeto_id, role, laboratorio_id, projeto(nome))"
     )
     .is("cancelada_em", null)
     .order("nome");
@@ -403,6 +425,7 @@ export async function listUsuarios(): Promise<UsuarioRow[]> {
       projeto_membership?: {
         projeto_id: string;
         role: UserRole;
+        laboratorio_id: string | null;
         projeto: { nome: string } | { nome: string }[] | null;
       }[];
     };
@@ -423,6 +446,7 @@ export async function listUsuarios(): Promise<UsuarioRow[]> {
           projeto_id: m.projeto_id,
           projeto_nome: proj?.nome ?? "—",
           role: m.role,
+          laboratorio_id: m.laboratorio_id,
         };
       }),
     };
@@ -532,6 +556,14 @@ export async function listEntidadesAuditadas(): Promise<string[]> {
     .limit(1000);
   if (error || !data) return [];
   return [...new Set(data.map((l) => l.entidade_tipo as string))].sort();
+}
+
+/** Usuários do cliente para o filtro "usuário" da trilha (RLS limita ao tenant). */
+export async function listAutoresAuditoria(): Promise<{ id: string; nome: string }[]> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.from("app_user").select("id, nome, email").order("nome").limit(1000);
+  if (error || !data) return [];
+  return data.map((u) => ({ id: u.id as string, nome: ((u.nome as string) || (u.email as string)) ?? "(sem nome)" }));
 }
 
 export { AUDITORIA_POR_PAGINA };

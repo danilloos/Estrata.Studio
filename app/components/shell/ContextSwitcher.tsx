@@ -1,12 +1,16 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { SetaIcon, ConfereIcon } from "@/components/icons/sinais";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import clsx from "clsx";
 
+import { EsperaMarca } from "@/components/brand/MarcaEmMovimento";
 import { setActiveObraIdAction } from "@/lib/obra/actions";
 import { useMenuTeclado } from "@/lib/hooks/useMenuTeclado";
+import { CLASSE_ESPERA, esperaProps, useHidratado } from "@/lib/hooks/useHidratado";
 
 /**
  * ContextSwitcher (rework shell 2026-08-23) — seletor cascata
@@ -92,6 +96,7 @@ export function ContextSwitcher({
 }: ContextSwitcherProps) {
   const pathname = usePathname();
   const ids = useId();
+  const pronto = useHidratado();
   const [aberto, setAberto] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const botaoRef = useRef<HTMLButtonElement>(null);
@@ -99,9 +104,16 @@ export function ContextSwitcher({
   const [todasAbertas, setTodasAbertas] = useState(false);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  // Dura até a tela da outra obra aparecer; se a troca falhar, termina sozinha e o menu volta.
+  const [trocando, startTransition] = useTransition();
 
   const concessaoAtiva = concessoes.find((c) => c.ativa);
   const obraAtiva = concessaoAtiva?.obras.find((o) => o.ativa) ?? null;
+  // A barra do alto continua montada quando a troca volta para a mesma tela: sem isto o menu ficava aberto e travado.
+  useEffect(() => {
+    setAberto(false);
+    setPendingId(null);
+  }, [obraAtiva?.id]);
   // Abre sempre que há obra: com uma só, o painel mostra a obra e o link
   // "Ver obras no mapa" (T-207), que precisa estar ao alcance de todos.
   const temObras = concessoes.some((c) => c.obras.length > 0);
@@ -112,20 +124,22 @@ export function ContextSwitcher({
   const idPacote = `${ids}-pacote`;
   const idTodas = `${ids}-todas`;
 
-  async function trocar(obraId: string) {
+  function trocar(obraId: string) {
     setPendingId(obraId);
     setErro(null);
-    try {
-      // A action valida acesso (listAccessibleObras), grava o cookie e
-      // redirect(pathname) — o Next processa o redirect como navegação.
-      const r = await setActiveObraIdAction(obraId, pathname || "/home");
-      if (r && !r.ok) {
-        setErro(r.error);
-        setPendingId(null);
+    startTransition(async () => {
+      try {
+        // A action valida acesso (listAccessibleObras), grava o cookie e
+        // redirect(pathname) — o Next processa o redirect como navegação.
+        const r = await setActiveObraIdAction(obraId, pathname || "/home");
+        if (r && !r.ok) {
+          setErro(r.error);
+          setPendingId(null);
+        }
+      } catch {
+        // NEXT_REDIRECT do redirect() server-side — a navegação já ocorre.
       }
-    } catch {
-      // NEXT_REDIRECT do redirect() server-side — a navegação já ocorre.
-    }
+    });
   }
 
   const sufixo = (id: string) => (
@@ -142,7 +156,7 @@ export function ContextSwitcher({
     const obras = trecho ? c.obras.filter((o) => !o.acesso) : c.obras;
     return (
       <div key={c.projetoId} data-switcher-grupo={c.projetoId}>
-        <div className="px-3 pb-1 pt-2 text-app-label font-semibold uppercase tracking-wide text-lichen">
+        <div className="px-3 pb-1 pt-2 text-app-label font-semibold text-lichen">
           {c.projetoNome}
         </div>
         <ul>
@@ -154,17 +168,17 @@ export function ContextSwitcher({
                   type="button"
                   role="menuitem"
                   disabled={pendingId !== null}
-                  onClick={() => void trocar(o.id)}
+                  onClick={() => trocar(o.id)}
                   data-switcher-obra-option={o.id}
                   className={clsx(
                     LINHA,
                     selecionada
-                      ? "bg-accent-300/40 text-forest-ink font-semibold"
+                      ? "bg-accent-50 text-forest-ink font-semibold"
                       : "text-forest-ink hover:bg-parchment"
                   )}
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="block break-words">{o.nome}</span>
+                    <span className="block wrap-break-word">{o.nome}</span>
                     {o.acessoAvulso && <span className="block text-app-label font-normal text-lichen">Acesso</span>}
                     {o.km && (
                       <span
@@ -181,9 +195,7 @@ export function ContextSwitcher({
                     </span>
                   )}
                   {selecionada && (
-                    <span aria-hidden className="shrink-0 text-app-label">
-                      ✓
-                    </span>
+                    <ConfereIcon className="shrink-0" />
                   )}
                   {sufixo(o.id)}
                 </button>
@@ -196,7 +208,9 @@ export function ContextSwitcher({
   });
 
   return (
-    <div className="relative" data-context-switcher>
+    <div className="relative shrink min-w-16 sm:min-w-[5.5rem]" data-context-switcher>
+      {trocando &&
+        createPortal(<EsperaMarca texto="Abrindo a obra" className="fixed inset-0 z-95 bg-parchment" />, document.body)}
       <button
         ref={botaoRef}
         type="button"
@@ -204,8 +218,10 @@ export function ContextSwitcher({
         aria-expanded={aberto}
         aria-haspopup="menu"
         data-context-switcher-button
+        {...esperaProps(pronto)}
         className={clsx(
-          "flex items-center gap-2 rounded-input border border-data bg-paper px-2.5 py-1.5",
+          CLASSE_ESPERA,
+          "flex min-h-11 items-center gap-2 rounded-input border border-data bg-paper px-2.5 py-1.5 sm:min-h-0",
           "text-forest-ink hover:bg-parchment transition-colors min-w-0 max-w-full",
           podeAbrir ? "" : "cursor-default"
         )}
@@ -222,27 +238,29 @@ export function ContextSwitcher({
           <img
             src={logoUrl}
             alt=""
-            className="h-6 w-6 rounded object-contain shrink-0"
+            className="hidden h-6 w-6 rounded object-contain shrink-0 sm:block lg:hidden"
             data-context-logo
           />
         ) : (
           <span
             aria-hidden
-            className="flex h-6 w-6 items-center justify-center rounded bg-forest-ink/8 text-[10px] font-bold text-forest-ink shrink-0"
+            className="hidden h-6 w-6 items-center justify-center rounded text-[12px] font-bold text-forest-ink shrink-0 sm:flex lg:hidden"
           >
             {(tenantNome || "P").slice(0, 2).toUpperCase()}
           </span>
         )}
         <span className="flex min-w-0 flex-col items-start leading-tight">
           <span
-            className="max-w-[160px] truncate text-app-label text-lichen"
+            className="max-w-[min(160px,100%)] truncate text-app-label text-lichen"
             data-switcher-concessao
+            title={concessaoAtiva?.projetoNome ?? tenantNome}
           >
             {concessaoAtiva?.projetoNome ?? tenantNome}
           </span>
           <span
-            className="max-w-[160px] truncate text-app-label font-semibold text-forest-ink"
+            className="max-w-[min(160px,100%)] truncate text-app-label font-semibold text-forest-ink"
             data-switcher-obra
+            title={obraAtiva?.nome ?? "Nenhuma obra escolhida"}
           >
             {obraAtiva?.nome ?? "Nenhuma obra escolhida"}
           </span>
@@ -251,11 +269,11 @@ export function ContextSwitcher({
           <span
             aria-hidden
             className={clsx(
-              "ml-1 shrink-0 text-[10px] text-lichen transition-transform",
+              "ml-1 shrink-0 text-[12px] text-lichen transition-transform",
               aberto ? "rotate-180" : ""
             )}
           >
-            ▼
+            <SetaIcon para="baixo" />
           </span>
         )}
       </button>
@@ -276,7 +294,7 @@ export function ContextSwitcher({
           <div
             ref={menuRef}
             data-switcher-menu
-            className="absolute left-0 top-full z-30 mt-1 w-[260px] rounded-card bg-paper elev-lattice px-3 py-2.5"
+            className="fixed inset-x-2 top-14 z-30 mt-1 rounded-card bg-paper elev-lattice px-3 py-2.5 sm:absolute sm:inset-x-auto sm:left-0 sm:top-full sm:w-[260px]"
           >
             <Link
               href="/obras"
@@ -302,14 +320,14 @@ export function ContextSwitcher({
             role="menu"
             aria-label="Trocar concessão ou obra"
             data-switcher-menu
-            className="absolute left-0 top-full z-30 mt-1 max-h-[70vh] w-[300px] overflow-y-auto rounded-card bg-paper elev-lattice py-1.5"
+            className="fixed inset-x-2 top-14 z-30 mt-1 max-h-[70vh] overflow-y-auto rounded-card bg-paper elev-lattice py-1.5 sm:absolute sm:inset-x-auto sm:left-0 sm:top-full sm:w-[300px]"
           >
             {trecho && (
               <>
                 <div role="group" aria-labelledby={idSecaoTh} data-switcher-trecho>
                   <div
                     id={idSecaoTh}
-                    className="px-3 pb-1 pt-2 text-app-label font-semibold uppercase tracking-wide text-lichen"
+                    className="px-3 pb-1 pt-2 text-app-label font-semibold text-lichen"
                   >
                     Obras do mesmo trecho homogêneo ({trecho.codigo})
                   </div>
@@ -320,17 +338,17 @@ export function ContextSwitcher({
                           type="button"
                           role="menuitem"
                           disabled={pendingId !== null}
-                          onClick={() => void trocar(o.id)}
+                          onClick={() => trocar(o.id)}
                           data-switcher-obra-option={o.id}
                           className={clsx(
                             LINHA,
                             o.ativa
-                              ? "bg-accent-300/40 text-forest-ink font-semibold"
+                              ? "bg-accent-50 text-forest-ink font-semibold"
                               : "text-forest-ink hover:bg-parchment"
                           )}
                         >
                           <span className="min-w-0 flex-1">
-                            <span className="block break-words">{o.nome}</span>
+                            <span className="block wrap-break-word">{o.nome}</span>
                             {o.km && (
                               <span
                                 data-switcher-obra-km
@@ -341,9 +359,7 @@ export function ContextSwitcher({
                             )}
                           </span>
                           {o.ativa && (
-                            <span aria-hidden className="shrink-0 text-app-label">
-                              ✓
-                            </span>
+                            <ConfereIcon className="shrink-0" />
                           )}
                           {sufixo(o.id)}
                         </button>
@@ -355,26 +371,24 @@ export function ContextSwitcher({
                                   type="button"
                                   role="menuitem"
                                   disabled={pendingId !== null}
-                                  onClick={() => void trocar(a.id)}
+                                  onClick={() => trocar(a.id)}
                                   data-switcher-acesso-option={a.id}
                                   className={clsx(
                                     LINHA,
                                     "pl-8",
                                     a.ativa
-                                      ? "bg-accent-300/40 text-forest-ink font-semibold"
+                                      ? "bg-accent-50 text-forest-ink font-semibold"
                                       : "text-forest-ink hover:bg-parchment"
                                   )}
                                 >
                                   <span className="min-w-0 flex-1">
-                                    <span className="block break-words">{a.nome}</span>
+                                    <span className="block wrap-break-word">{a.nome}</span>
                                     <span className="block truncate text-app-label font-normal text-lichen">
                                       {linhaAcessoPacote(a)}
                                     </span>
                                   </span>
                                   {a.ativa && (
-                                    <span aria-hidden className="shrink-0 text-app-label">
-                                      ✓
-                                    </span>
+                                    <ConfereIcon className="shrink-0" />
                                   )}
                                   {sufixo(a.id)}
                                 </button>
@@ -390,7 +404,7 @@ export function ContextSwitcher({
                   <div role="group" aria-labelledby={idPacote} data-switcher-pacote>
                     <div
                       id={idPacote}
-                      className="px-3 pb-1 pt-2 text-app-label font-semibold uppercase tracking-wide text-lichen"
+                      className="px-3 pb-1 pt-2 text-app-label font-semibold text-lichen"
                     >
                       {trecho.pacote.rotulo}
                     </div>
@@ -401,25 +415,23 @@ export function ContextSwitcher({
                             type="button"
                             role="menuitem"
                             disabled={pendingId !== null}
-                            onClick={() => void trocar(a.id)}
+                            onClick={() => trocar(a.id)}
                             data-switcher-acesso-option={a.id}
                             className={clsx(
                               LINHA,
                               a.ativa
-                                ? "bg-accent-300/40 text-forest-ink font-semibold"
+                                ? "bg-accent-50 text-forest-ink font-semibold"
                                 : "text-forest-ink hover:bg-parchment"
                             )}
                           >
                             <span className="min-w-0 flex-1">
-                              <span className="block break-words">{a.nome}</span>
+                              <span className="block wrap-break-word">{a.nome}</span>
                               <span className="block truncate text-app-label font-normal text-lichen">
                                 {linhaAcessoPacote(a)}
                               </span>
                             </span>
                             {a.ativa && (
-                              <span aria-hidden className="shrink-0 text-app-label">
-                                ✓
-                              </span>
+                              <ConfereIcon className="shrink-0" />
                             )}
                             {sufixo(a.id)}
                           </button>
@@ -458,8 +470,8 @@ export function ContextSwitcher({
                     className={clsx(LINHA, "justify-between font-semibold text-forest-ink hover:bg-parchment")}
                   >
                     Todas as obras
-                    <span aria-hidden className="text-[10px] text-lichen">
-                      {todasAbertas ? "▲" : "▼"}
+                    <span aria-hidden className="text-[12px] text-lichen">
+                      <SetaIcon para={todasAbertas ? "cima" : "baixo"} />
                     </span>
                   </button>
                 </div>

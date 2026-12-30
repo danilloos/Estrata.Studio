@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { salvarRotuloLoteAction } from "@/lib/admin/lote/actions";
 import { ROTULO_LOTE_MAX } from "@/lib/admin/trecho/schema";
 import { inputClsData } from "@/components/ui/inputCls";
+import { SalvarIcon } from "@/components/icons/acao";
 
 /**
  * T-281 (DECISÃO-124) — "Como o cliente chama os lotes": a palavra que aparece
@@ -43,7 +44,8 @@ export function RotuloLoteForm({ projetoId, rotulo }: { projetoId: string; rotul
           className={`${inputClsData} max-w-xs`}
         />
       </label>
-      <button type="submit" className="btn btn-sm" disabled={pending}>
+      <button type="submit" className="btn btn-sm inline-flex items-center gap-2 whitespace-nowrap" disabled={pending}>
+        <SalvarIcon width={20} height={20} />
         {pending ? "Salvando…" : "Salvar"}
       </button>
       {retorno?.ok && <span className="text-app-label text-status-ok-text" role="status">Salvo.</span>}

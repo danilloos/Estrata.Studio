@@ -1,6 +1,7 @@
-import { requireActiveObra } from "@/lib/auth";
-import { getKpiDashboard } from "@/lib/qualidade/queries";
+import { exigirVerRelatorios } from "@/lib/auth";
+import { getKpiDashboard, getNcIndicadores } from "@/lib/qualidade/queries";
 import { QualidadeDashboard } from "./QualidadeDashboard";
+import { IndicadoresNc } from "./IndicadoresNc";
 import { CepSection } from "./CepSection";
 import { parametrosCepAtivos } from "@/lib/cep/series";
 import type { ParametroFPChave } from "@/lib/domain/ciclo_vida_pavimento/parametros_fp";
@@ -19,6 +20,7 @@ import type { ParametroFPChave } from "@/lib/domain/ciclo_vida_pavimento/paramet
  *   - Lê `ficha_en_saio` (T-40 foundation) — agregações por status + mês.
  *   - FP médio: view `vw_kpi_fp_medio` (T-32) agrega `avg(fp_calculado)` sobre
  *     `lote_usinagem`; o FP é recalculado ao salvar ensaio vinculado ao lote.
+ *   - NC: função `nc_indicadores` (0243), seis indicadores de cancelamento, volta e contestação.
  *   - CEP: view `vw_kpi_cep` (T-41) agrega μ/σ sobre `ensaio.resultado.valor`;
  *     Cpk calculado em TS com limites do catálogo PARAMETROS_FP.
  */
@@ -31,9 +33,12 @@ export default async function QualidadePage(
     searchParams?: Promise<{ cep?: string }>;
   }
 ) {
+  // P-04: indicadores são "Ver relatórios" — fiscal da usina e apontador voltam para /home.
+  const obraId = await exigirVerRelatorios();
   const searchParams = await props.searchParams;
-  const obraId = await requireActiveObra();
   const data = await getKpiDashboard(obraId);
+  const indicadoresNc = await getNcIndicadores(obraId, data.anoMes);
+  const nomeMes = new Date(Date.UTC(data.ano, data.mes - 1)).toLocaleDateString("pt-BR", { month: "long", timeZone: "UTC" });
 
   // Resolve parâmetro CEP inicial via query param (validado contra catálogo).
   const cepParam = searchParams?.cep;
@@ -45,6 +50,7 @@ export default async function QualidadePage(
   return (
     <>
       <QualidadeDashboard data={data} />
+      <IndicadoresNc data={indicadoresNc} mes={`${nomeMes}/${data.ano}`} />
       <CepSection
         kpis={data.cards.cep}
         parametroInicial={parametroInicial}

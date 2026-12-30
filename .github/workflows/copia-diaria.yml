@@ -1,0 +1,279 @@
+# Cópia diária do banco de produção (somente leitura), cifrada e guardada FORA do GitHub.
+#
+# Estado de fábrica: DESLIGADA. Enquanto o dono não cadastrar os segredos (docs/backup.md, seção
+# "Cópia diária automática"), a execução AGENDADA termina verde com o aviso "cópia desligada" e
+# nenhum outro passo roda. A execução MANUAL, nessa situação, falha com a lista dos segredos que faltam.
+# Como funciona: o job `verificar` confere só se cada segredo existe (sem mostrar valor) e devolve
+# `pronto=sim` ou `pronto=nao`; o job `copia` só roda com `pronto=sim`.
+#
+# Este repositório é PÚBLICO. Por isso:
+#   - nada de artefato de execução (qualquer pessoa com conta no GitHub pode baixá-lo);
+#   - o registro da execução é público: nenhum passo mostra segredo, endereço, nome de tabela com
+#     conteúdo ou contagem de linhas;
+#   - o arquivo cifrado vai só para o armazenamento de objetos privado do dono (segredos COPIA_S3_*),
+#     na pasta própria `estrata/db-backups/` (a cópia antiga fica em `db-backups/` e não é tocada);
+#   - o teste de restauração roda no MESMO job, num banco descartável do executor: o arquivo não
+#     passa de um job a outro nem fica em lugar nenhum além do disco temporário do executor.
+# O banco de produção só é LIDO: conexão com `default_transaction_read_only=on`, `pg_dump` e `select`.
+name: Cópia diária do banco
+
+on:
+  schedule:
+    # 04:23 UTC = 01:23 em Brasília. Minuto fora de :00 e :30 para evitar o horário de pico do GitHub.
+    - cron: "23 4 * * *"
+  workflow_dispatch:
+    inputs:
+      motivo:
+        description: "Motivo da cópia manual (opcional)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: copia-diaria
+  cancel-in-progress: false
+
+jobs:
+  verificar:
+    name: Conferir os segredos
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      pronto: ${{ steps.conferir.outputs.pronto }}
+    steps:
+      - name: Conferir os segredos da cópia (só os nomes; nenhum valor é mostrado)
+        id: conferir
+        env:
+          COPIA_BANCO_URL: ${{ secrets.COPIA_BANCO_URL }}
+          COPIA_AGE_RECIPIENT: ${{ secrets.COPIA_AGE_RECIPIENT }}
+          COPIA_S3_ENDPOINT: ${{ secrets.COPIA_S3_ENDPOINT }}
+          COPIA_S3_BUCKET: ${{ secrets.COPIA_S3_BUCKET }}
+          COPIA_S3_ACCESS_KEY_ID: ${{ secrets.COPIA_S3_ACCESS_KEY_ID }}
+          COPIA_S3_SECRET_ACCESS_KEY: ${{ secrets.COPIA_S3_SECRET_ACCESS_KEY }}
+          EVENTO: ${{ github.event_name }}
+        run: |
+          set -u
+          COPIA_FALTAM=""
+          for nome in COPIA_BANCO_URL COPIA_AGE_RECIPIENT COPIA_S3_ENDPOINT COPIA_S3_BUCKET COPIA_S3_ACCESS_KEY_ID COPIA_S3_SECRET_ACCESS_KEY; do
+            if [ -z "${!nome:-}" ]; then
+              COPIA_FALTAM="$COPIA_FALTAM $nome"
+            fi
+          done
+          if [ -z "$COPIA_FALTAM" ]; then
+            echo "pronto=sim" >> "$GITHUB_OUTPUT"
+            echo "Todos os segredos obrigatórios estão cadastrados."
+            exit 0
+          fi
+          echo "pronto=nao" >> "$GITHUB_OUTPUT"
+          if [ "$EVENTO" = "schedule" ]; then
+            echo "::warning::Cópia desligada: faltam segredos ($COPIA_FALTAM ). Nada foi copiado. Cadastre os segredos (docs/backup.md) para ligar."
+            {
+              echo "## Cópia diária desligada"
+              echo "Faltam segredos:$COPIA_FALTAM"
+              echo "Cadastre-os em Settings, Secrets and variables, Actions. Veja docs/backup.md."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "::error::Faltam segredos para a cópia:$COPIA_FALTAM . Cadastre-os em Settings, Secrets and variables, Actions (docs/backup.md, seção Cópia diária automática)."
+          exit 1
+
+  copia:
+    name: Copiar, cifrar, guardar e testar a restauração
+    needs: verificar
+    if: ${{ needs.verificar.outputs.pronto == 'sim' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      teste:
+        # Servidor descartável só para o teste de restauração. A senha é de um banco que morre com o job.
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_PASSWORD: testpw
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      SERVIDOR_TESTE: postgresql://postgres:testpw@127.0.0.1:5432
+      AWS_DEFAULT_REGION: auto
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Instalar o cliente do Postgres 17 e o age
+        run: |
+          set -euo pipefail
+          # pg_dump precisa ser da mesma versão maior do servidor ou mais nova.
+          sudo apt-get install -y -qq curl ca-certificates gnupg
+          curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+            | sudo gpg --dearmor -o /usr/share/keyrings/postgresql-keyring.gpg
+          echo "deb [signed-by=/usr/share/keyrings/postgresql-keyring.gpg] http://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17 age
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+
+      - name: Conferir o endereço do banco (conexão direta)
+        env:
+          COPIA_BANCO_URL: ${{ secrets.COPIA_BANCO_URL }}
+        run: |
+          set -euo pipefail
+          case "$COPIA_BANCO_URL" in
+            postgresql://* | postgres://*) ;;
+            *) echo "::error::COPIA_BANCO_URL não começa com postgresql://. Cole o endereço completo de conexão."; exit 1 ;;
+          esac
+          case "$COPIA_BANCO_URL" in
+            *-pooler.*) echo "::error::Use a conexão DIRETA do banco (sem -pooler): o pg_dump precisa de sessão própria."; exit 1 ;;
+          esac
+
+      - name: Dump do banco (somente leitura)
+        env:
+          COPIA_BANCO_URL: ${{ secrets.COPIA_BANCO_URL }}
+        run: |
+          set -euo pipefail
+          umask 077
+          ARQ="estrata-copia-$(date -u +%Y%m%d-%H%M%S).dump"
+          echo "ARQ=$ARQ" >> "$GITHUB_ENV"
+          # A sessão inteira fica em somente leitura: o banco de produção não recebe nenhuma escrita.
+          export PGOPTIONS="-c default_transaction_read_only=on"
+          # Registro de migrations da origem, para o teste conferir que a cópia tem pelo menos tantas.
+          MIN=$(psql "$COPIA_BANCO_URL" -X -tA -c "select count(*) from supabase_migrations.schema_migrations")
+          echo "COPIA_MIGRATIONS_MINIMAS=$MIN" >> "$GITHUB_ENV"
+          # Formato custom (comprimido). Sem --clean: a restauração vai para um banco novo e vazio.
+          # Sem --no-privileges: as permissões (GRANT) fazem parte do que se restaura.
+          pg_dump "$COPIA_BANCO_URL" --format=custom --no-owner --file="$ARQ"
+          echo "Arquivo gerado: $(du -h "$ARQ" | cut -f1)"
+
+      - name: Cifrar com age (chave pública)
+        env:
+          COPIA_AGE_RECIPIENT: ${{ secrets.COPIA_AGE_RECIPIENT }}
+        run: |
+          set -euo pipefail
+          umask 077
+          age -r "$COPIA_AGE_RECIPIENT" -o "$ARQ.age" "$ARQ"
+          echo "Arquivo cifrado: $(du -h "$ARQ.age" | cut -f1)"
+
+      - name: Enviar o arquivo cifrado ao armazenamento privado
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.COPIA_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.COPIA_S3_SECRET_ACCESS_KEY }}
+          COPIA_S3_ENDPOINT: ${{ secrets.COPIA_S3_ENDPOINT }}
+          COPIA_S3_BUCKET: ${{ secrets.COPIA_S3_BUCKET }}
+        run: |
+          set -euo pipefail
+          # Prefixo próprio e fixo (estrata/db-backups/): a cópia antiga fica em db-backups/ e nunca é tocada.
+          CHAVE="estrata/db-backups/$(date -u +%Y/%m)/$ARQ.age"
+          DEST="s3://${COPIA_S3_BUCKET}/${CHAVE}"
+          aws s3 cp "$ARQ.age" "$DEST" --endpoint-url "$COPIA_S3_ENDPOINT" --only-show-errors
+          # Prova que o objeto existe do outro lado e tem o mesmo tamanho.
+          LOCAL=$(stat -c %s "$ARQ.age")
+          REMOTO=$(aws s3api head-object --bucket "$COPIA_S3_BUCKET" --key "$CHAVE" --endpoint-url "$COPIA_S3_ENDPOINT" --query ContentLength --output text)
+          if [ "$LOCAL" != "$REMOTO" ]; then
+            echo "::error::O arquivo guardado tem tamanho diferente do enviado."
+            exit 1
+          fi
+          echo "Arquivo enviado e conferido no armazenamento privado."
+
+      - name: Testar a restauração num banco descartável
+        run: |
+          set -euo pipefail
+          bash db/tools/copia-conferir.sh "$ARQ" "$SERVIDOR_TESTE"
+
+      - name: Conferir que o arquivo cifrado abre com a chave privada (opcional)
+        env:
+          COPIA_AGE_IDENTITY: ${{ secrets.COPIA_AGE_IDENTITY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${COPIA_AGE_IDENTITY:-}" ]; then
+            echo "::notice::COPIA_AGE_IDENTITY não cadastrado: a cifra não foi reaberta neste teste. O teste de restauração usou o arquivo antes de cifrar."
+            exit 0
+          fi
+          umask 077
+          # A chave privada passa por um canal do sistema (nunca vai para um arquivo nem para o registro).
+          age -d -i <(printenv COPIA_AGE_IDENTITY) -o "$RUNNER_TEMP/aberto.dump" "$ARQ.age"
+          if cmp -s "$ARQ" "$RUNNER_TEMP/aberto.dump"; then
+            echo "O arquivo cifrado abre e é idêntico ao original."
+          else
+            echo "::error::O arquivo cifrado abriu, mas não é idêntico ao original."
+            exit 1
+          fi
+
+      - name: Retenção (apaga cópias com mais de 15 dias, só depois de a de hoje estar testada)
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.COPIA_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.COPIA_S3_SECRET_ACCESS_KEY }}
+          COPIA_S3_ENDPOINT: ${{ secrets.COPIA_S3_ENDPOINT }}
+          COPIA_S3_BUCKET: ${{ secrets.COPIA_S3_BUCKET }}
+        run: |
+          set -euo pipefail
+          # Se a chave do armazenamento não puder apagar, o aviso orienta usar a regra de expiração do próprio armazenamento.
+          if ! bash db/tools/copia-retencao.sh --apagar 15; then
+            echo "::warning::Não consegui aplicar a retenção de 15 dias (a chave pode não ter permissão de apagar). Crie a regra de expiração no armazenamento (docs/backup.md)."
+          fi
+
+      - name: Resumo
+        if: always()
+        env:
+          MOTIVO: ${{ github.event.inputs.motivo }}
+        run: |
+          {
+            echo "## Cópia diária"
+            echo "Resultado do job: ${{ job.status }}"
+            if [ -n "${MOTIVO:-}" ]; then
+              echo "Motivo informado: $MOTIVO"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Aviso público e mínimo: UMA ocorrência (issue) com título fixo. O texto é público: só data, nomes
+  # fixos dos passos e o link da execução. Nunca registro, endereço, host ou dado do banco.
+  # Execução agendada "pulada" por falta de segredos não passa por aqui (nenhum job falhou).
+  avisar:
+    name: Avisar por ocorrência
+    needs: [verificar, copia]
+    if: ${{ always() && (contains(needs.*.result, 'failure') || needs.copia.result == 'success') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITULO: "Cópia de segurança diária falhou"
+      RESULTADO_COPIA: ${{ needs.copia.result }}
+      LINK: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      RUN_ID: ${{ github.run_id }}
+    steps:
+      - name: Abrir, atualizar ou fechar a ocorrência
+        run: |
+          set -euo pipefail
+          HOJE=$(date -u +%Y-%m-%d)
+          ABERTA=$(gh issue list --state open --limit 100 --json number,title --jq "[.[] | select(.title == env.TITULO)] | first | .number // empty")
+          if [ "$RESULTADO_COPIA" = "success" ]; then
+            if [ -n "$ABERTA" ]; then
+              gh issue comment "$ABERTA" --body "Em $HOJE (UTC) a cópia diária voltou ao normal. Execução: $LINK"
+              gh issue close "$ABERTA"
+            fi
+            exit 0
+          fi
+          # Nomes dos passos que falharam: textos fixos deste fluxo, sem registro de execução.
+          PASSOS=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs" \
+            --jq '[.jobs[] | select(.conclusion == "failure") | .name + (if ([.steps[]? | select(.conclusion == "failure") | .name] | length) > 0 then " / " + ([.steps[] | select(.conclusion == "failure") | .name] | join(", ")) else "" end)] | join("; ")' || true)
+          [ -n "$PASSOS" ] || PASSOS="não identificado (veja a execução)"
+          CORPO="Data (UTC): $HOJE
+          Passo que falhou: $PASSOS
+          Execução: $LINK
+
+          Esta ocorrência não traz dados do banco nem trecho do registro. Veja o registro da execução e docs/backup.md. Quando a cópia voltar a dar certo, esta ocorrência é fechada sozinha."
+          CORPO=$(printf '%s\n' "$CORPO" | sed 's/^          //')
+          if [ -n "$ABERTA" ]; then
+            gh issue comment "$ABERTA" --body "$CORPO"
+          else
+            gh issue create --title "$TITULO" --body "$CORPO"
+          fi

@@ -243,7 +243,7 @@ Histórico de versões
 </h2>
 {hasVersoes && (
 <span
-className="text-app-label text-lichen font-mono flex-shrink-0"
+className="text-app-label text-lichen font-mono shrink-0"
 data-testid="grade-historico-count"
 >
 {sortedVersoes.length}{" "}
@@ -260,7 +260,7 @@ className={clsx(
 "p-1.5 rounded-md text-forest-ink/70",
 "hover:bg-parchment hover:text-forest-ink",
 "transition-colors duration-100",
-"focus:outline-none focus:ring-2 /40"
+"focus:outline-hidden focus:ring-2 /40"
 )}
 data-testid="grade-historico-close"
 >
@@ -308,7 +308,7 @@ data-expanded={isExpanded ? "true" : undefined}
 <div className="flex items-center justify-between gap-2 p-2.5">
 <div className="flex items-baseline gap-2 flex-wrap min-w-0">
 <span
-className="font-mono text-app-label font-semibold text-forest-ink flex-shrink-0"
+className="font-mono text-app-label font-semibold text-forest-ink shrink-0"
 data-historico-item-versao
 >
 v{v.versao}
@@ -349,7 +349,7 @@ setExpandedId(isExpanded ? null : v.id)
 }
 aria-expanded={isExpanded}
 aria-controls={`historico-diff-${v.id}`}
-className="text-app-label text-forest-ink hover:underline flex-shrink-0"
+className="text-app-label text-forest-ink hover:underline shrink-0"
 data-testid="grade-historico-toggle"
 >
 {isExpanded ? "Ocultar" : "Ver alterações"}
@@ -409,7 +409,7 @@ className={clsx(
 "px-4 py-1.5 rounded-md",
 "bg-parchment text-forest-ink font-semibold text-app-body",
 "hover:bg-parchment/80 transition-colors duration-100",
-"focus:outline-none focus:ring-2 /40"
+"focus:outline-hidden focus:ring-2 /40"
 )}
 data-testid="grade-historico-footer-close"
 >

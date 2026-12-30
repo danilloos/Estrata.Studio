@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { TarefaFormPanel } from "../TarefaFormPanel";
-import type { TarefaActionState } from "../actions";
+import type { TarefaActionState } from "@/lib/tarefa/schema";
 import type { MembroObraOption } from "@/lib/tarefa/schema";
 
 /**
@@ -178,5 +178,33 @@ describe("TarefaFormPanel", () => {
     fireEvent.click(screen.getByText("Ana Martins"));
     const chipsResp = screen.getByTestId("tarefa-chips-responsaveis");
     expect(chipsResp).toHaveTextContent("Nenhum selecionado");
+  });
+
+  // Campo: NC não vai para quem não vê relatórios; tarefa comum vai.
+  describe("lista de pessoas de NC", () => {
+    const COM_CAMPO: MembroObraOption[] = [
+      ...MEMBROS.map((m) => ({ ...m, ve_relatorios: true })),
+      { user_id: "00000000-0000-4000-8000-000000000009", nome: "Dario Fiscal", email: "dario@x.com", role: "fiscal_usina", ve_relatorios: false },
+    ];
+
+    function buscarResponsavel(texto: string) {
+      const input = Array.from(document.querySelectorAll<HTMLInputElement>("input[type=text]")).find((i) =>
+        i.getAttribute("aria-label")?.includes("responsá")
+      )!;
+      fireEvent.change(input, { target: { value: texto } });
+    }
+
+    it("NC: quem não vê relatórios não aparece como opção", () => {
+      render(<TarefaFormPanel action={actionMock} membros={COM_CAMPO} ehNc />);
+      buscarResponsavel("dar");
+      expect(screen.queryByText("Dario Fiscal", { selector: "button" })).toBeNull();
+      expect(screen.getByText("Nenhum membro encontrado.")).toBeInTheDocument();
+    });
+
+    it("tarefa comum: o fiscal aparece como opção", () => {
+      render(<TarefaFormPanel action={actionMock} membros={COM_CAMPO} />);
+      buscarResponsavel("dar");
+      expect(screen.getByText("Dario Fiscal", { selector: "button" })).toBeInTheDocument();
+    });
   });
 });

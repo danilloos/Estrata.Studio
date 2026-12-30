@@ -1,7 +1,12 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
+  EVENTO_SESSAO_EXPIRADA,
+  avisarSeSessaoExpirada,
   INACTIVITY_TIMEOUT_MS,
   LAST_SEEN_COOKIE_OPTS,
+  MSG_SESSAO_EXPIRADA,
+  URL_LOGIN_INATIVIDADE,
+  ehErroSessaoExpirada,
   sessaoExpiradaPorInatividade,
 } from "@/lib/session-timeout";
 
@@ -44,6 +49,25 @@ describe("sessaoExpiradaPorInatividade", () => {
   });
 });
 
+describe("ehErroSessaoExpirada (P-03)", () => {
+  it("reconhece o erro genérico do Next quando a action recebe o HTML do login", () => {
+    expect(
+      ehErroSessaoExpirada(new Error("An unexpected response was received from the server."))
+    ).toBe(true);
+  });
+
+  it("não confunde outros erros", () => {
+    expect(ehErroSessaoExpirada(new Error("Network failed"))).toBe(false);
+    expect(ehErroSessaoExpirada("texto")).toBe(false);
+    expect(ehErroSessaoExpirada(null)).toBe(false);
+  });
+
+  it("aponta para o login com o motivo de inatividade", () => {
+    expect(URL_LOGIN_INATIVIDADE).toBe("/login?motivo=inatividade");
+    expect(MSG_SESSAO_EXPIRADA).toMatch(/sessão expirou/i);
+  });
+});
+
 describe("LAST_SEEN_COOKIE_OPTS", () => {
   it("é httpOnly — JS da página não forja carimbo", () => {
     expect(LAST_SEEN_COOKIE_OPTS.httpOnly).toBe(true);
@@ -52,5 +76,23 @@ describe("LAST_SEEN_COOKIE_OPTS", () => {
 
   it("sobrevive à janela de inatividade — senão o carimbo velho sumiria do request e viraria 'primeiro acesso'", () => {
     expect(LAST_SEEN_COOKIE_OPTS.maxAge * 1000).toBeGreaterThan(INACTIVITY_TIMEOUT_MS);
+  });
+});
+
+describe("avisarSeSessaoExpirada (F8: formulário que trata o erro repassa o de sessão ao aviso)", () => {
+  it("erro de sessão: dispara o evento do aviso e devolve true", () => {
+    const ouvinte = vi.fn();
+    window.addEventListener(EVENTO_SESSAO_EXPIRADA, ouvinte);
+    expect(avisarSeSessaoExpirada(new Error("An unexpected response was received from the server."))).toBe(true);
+    expect(ouvinte).toHaveBeenCalledTimes(1);
+    window.removeEventListener(EVENTO_SESSAO_EXPIRADA, ouvinte);
+  });
+
+  it("outro erro: não dispara nada e devolve false", () => {
+    const ouvinte = vi.fn();
+    window.addEventListener(EVENTO_SESSAO_EXPIRADA, ouvinte);
+    expect(avisarSeSessaoExpirada(new Error("Network failed"))).toBe(false);
+    expect(ouvinte).not.toHaveBeenCalled();
+    window.removeEventListener(EVENTO_SESSAO_EXPIRADA, ouvinte);
   });
 });

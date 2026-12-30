@@ -131,6 +131,9 @@ describe("getSaida — fotos", () => {
     h.linha = LINHA;
     const d = await getSaida("s1");
     expect(d?.gps).toBeNull();
+    expect(d?.anonimizadaEm).toBeNull();
+    h.linha = { ...LINHA, anonimizada_em: "2026-12-30T12:00:00Z" };
+    expect((await getSaida("s1"))?.anonimizadaEm).toBe("2026-12-30T12:00:00Z");
     expect(d?.fotoCaminhaoUrl).toBeNull();
     expect(d?.saida.localizacao).toBeNull();
   });

@@ -17,6 +17,7 @@ import {
   type LocalizacaoLinha,
 } from "@/lib/admin/trecho/schema";
 import { TIPO_ACESSOS } from "@/lib/domain/malha/tipos_obra";
+import { SalvarIcon } from "@/components/icons/acao";
 
 export interface ObraFormPanelProps {
   obra: ObraRow;
@@ -33,6 +34,8 @@ export function ObraFormPanel({ obra, projetos, lotes, localizacao }: ObraFormPa
   // T-210: o campo edita a parte digitada; o prefixo Zona · TH vem da malha.
   const [nome, setNome] = useState(obra.nome_base ?? obra.nome);
   const [codigo, setCodigo] = useState(obra.codigo ?? "");
+  const [contrato, setContrato] = useState(obra.contrato ?? "");
+  const [tipoDetalhe, setTipoDetalhe] = useState(obra.tipo_detalhe ?? "");
   const [projetoId, setProjetoId] = useState(obra.projeto_id);
   const [status, setStatus] = useState<ObraStatus>(obra.status);
   const [loteId, setLoteId] = useState(obra.lote_concessao_id ?? "");
@@ -57,6 +60,8 @@ export function ObraFormPanel({ obra, projetos, lotes, localizacao }: ObraFormPa
         const result = await salvarObraAction(obra.id, {
           nome,
           codigo,
+          contrato,
+          tipo_detalhe: tipoDetalhe,
           projeto_id: projetoId,
           status,
           latitude: latitude === "" ? null : Number(latitude),
@@ -89,7 +94,6 @@ export function ObraFormPanel({ obra, projetos, lotes, localizacao }: ObraFormPa
   return (
     <form onSubmit={onSubmit} className="rounded-card bg-paper p-5 elev-lattice space-y-4 max-w-lg">
       <div className="flex items-center gap-2.5">
-        <span className="pill-category">Cadastro</span>
         <span className="font-display text-app-card text-forest-ink">Dados da obra</span>
       </div>
 
@@ -129,6 +133,32 @@ export function ObraFormPanel({ obra, projetos, lotes, localizacao }: ObraFormPa
           className="mt-1 w-full px-3 py-2 rounded-input border border-data font-mono text-app-cell"
         />
         {fieldError("codigo") && <p className="text-app-label text-status-block-text mt-1">{fieldError("codigo")}</p>}
+      </label>
+
+      <label className="block">
+        <span className="text-app-label font-medium text-lichen">Contrato (opcional)</span>
+        <input
+          value={contrato}
+          onChange={(e) => setContrato(e.target.value)}
+          maxLength={120}
+          placeholder="número ou referência do contrato da obra"
+          className="mt-1 w-full px-3 py-2 rounded-input border border-data text-app-body"
+        />
+        <p className="text-app-label text-mist mt-1">A ficha de ensaio aberta pelo assistente já nasce com este contrato.</p>
+        {fieldError("contrato") && <p className="text-app-label text-status-block-text mt-1">{fieldError("contrato")}</p>}
+      </label>
+
+      <label className="block">
+        <span className="text-app-label font-medium text-lichen">Tipo detalhado (opcional)</span>
+        <input
+          value={tipoDetalhe}
+          onChange={(e) => setTipoDetalhe(e.target.value)}
+          maxLength={120}
+          placeholder="ex.: Trevo completo"
+          className="mt-1 w-full px-3 py-2 rounded-input border border-data text-app-body"
+        />
+        <p className="text-app-label text-mist mt-1">Entra no nome automático no lugar do tipo da obra.</p>
+        {fieldError("tipo_detalhe") && <p className="text-app-label text-status-block-text mt-1">{fieldError("tipo_detalhe")}</p>}
       </label>
 
       <label className="block">
@@ -244,7 +274,8 @@ export function ObraFormPanel({ obra, projetos, lotes, localizacao }: ObraFormPa
       {state && !state.ok && <p className="text-app-label text-status-block-text">{state.error}</p>}
 
       <div className="flex items-center gap-3">
-        <button type="submit" disabled={pending} className="btn btn-fill btn-sm">
+        <button type="submit" disabled={pending} className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap">
+          <SalvarIcon width={20} height={20} />
           {pending ? "Salvando…" : "Salvar"}
         </button>
         {state?.ok && <span className="text-app-label text-status-ok-text">Salvo.</span>}

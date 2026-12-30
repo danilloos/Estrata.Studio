@@ -7,6 +7,7 @@
  */
 
 import { useState } from "react";
+import { ReabrirIcon } from "@/components/icons/acao";
 import { useRouter } from "next/navigation";
 import { abrirLoteAction, fecharLoteAction, reabrirLoteAction } from "@/lib/lote/ciclo/actions";
 import type { LoteCicloRow } from "@/lib/lote/ciclo/schema";
@@ -171,13 +172,14 @@ export function LotesDaUsina({ usinaId, usinaCodigo, lotes, dosagens, hoje, pode
                   {podeReabrir && l.fechado && reabrindo !== l.id && (
                     <button
                       type="button"
-                      className="btn btn-sm btn-outline min-h-[44px]"
+                      className="btn btn-sm btn-outline min-h-[44px] inline-flex items-center gap-2 whitespace-nowrap"
                       onClick={() => {
                         setReabrindo(l.id);
                         setJustificativa("");
                         setErro(null);
                       }}
                     >
+                      <ReabrirIcon width={20} height={20} />
                       Reabrir
                     </button>
                   )}

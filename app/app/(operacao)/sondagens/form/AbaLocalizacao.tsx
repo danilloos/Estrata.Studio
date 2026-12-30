@@ -2,9 +2,14 @@
 
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { COTA_ORIGEM_ROTULO } from "@/lib/sondagem/status";
-import { COTA_ORIGENS_INFORMADAS } from "@/lib/sondagem/schema";
+import { COTA_ORIGENS_INFORMADAS, PAV_FAIXAS } from "@/lib/sondagem/schema";
+import { SENTIDOS_PAV } from "@/lib/domain/sondagem/janela_pavimento";
+import { FAIXA_ROTULO, SENTIDO_ROTULO } from "@/lib/domain/testemunho/reserva";
+import type { TipoSondagem } from "@/lib/domain/sondagem/nbr6484";
+import { SEGMENTO_TIPOS_PISTA, SEGMENTO_TIPO_PISTA_LABEL } from "@/lib/segmento/schema";
+import { TRECHO_PISTAS, TRECHO_PISTA_LABEL } from "@/lib/trecho/status";
 import { Campo } from "./campos";
-import type { ModoPosicao, Posicao, Rastreio } from "./estado";
+import { ehTestemunho, temLocal, type CampoLocal, type LocalPavimento, type ModoPosicao, type Posicao, type Rastreio } from "./estado";
 
 /** §Sondagens §4 — posição por km da malha, UTM ou lat/long (D3). */
 
@@ -27,7 +32,16 @@ const DATUNS = [
 ];
 const COTA_ORIGENS = COTA_ORIGENS_INFORMADAS.map((v) => ({ valor: v, rotulo: COTA_ORIGEM_ROTULO[v] }));
 
+const VIAS = TRECHO_PISTAS.map((v) => ({ valor: v, rotulo: TRECHO_PISTA_LABEL[v] }));
+const PISTAS = SEGMENTO_TIPOS_PISTA.map((v) => ({ valor: v, rotulo: SEGMENTO_TIPO_PISTA_LABEL[v] }));
+const FAIXAS = PAV_FAIXAS.map((v) => ({ valor: v, rotulo: FAIXA_ROTULO[v] ?? v }));
+const SENTIDOS = SENTIDOS_PAV.map((v) => ({ valor: v, rotulo: SENTIDO_ROTULO[v] ?? v }));
+
 export interface AbaLocalizacaoProps {
+  /** Janela de pavimento e testemunho: mostra o local no pavimento (via, pista, faixa e sentido). */
+  tipo?: TipoSondagem;
+  local?: LocalPavimento;
+  onLocal?: (campo: CampoLocal, v: string) => void;
   posicao: Posicao;
   onPosicao: (p: Partial<Posicao>) => void;
   cota: string;
@@ -38,7 +52,7 @@ export interface AbaLocalizacaoProps {
   erro: (campo: string) => string | undefined;
 }
 
-export function AbaLocalizacao({ posicao: p, onPosicao, cota, cotaOrigem, onCota, rastreio: r, onRastreio, erro }: AbaLocalizacaoProps) {
+export function AbaLocalizacao({ tipo, local, onLocal, posicao: p, onPosicao, cota, cotaOrigem, onCota, rastreio: r, onRastreio, erro }: AbaLocalizacaoProps) {
   const kmOpcional = p.modo !== "km";
   const campoRodoviaKm = (
     <>
@@ -63,10 +77,23 @@ export function AbaLocalizacao({ posicao: p, onPosicao, cota, cotaOrigem, onCota
     </>
   );
 
+  // Por coordenada, o lado só é digitado na janela e no testemunho: no acostamento ele é obrigatório para conferir.
+  const campoLado = tipo && temLocal(tipo) && (
+    <Campo
+      id="sond-lado"
+      rotulo="Lado (opcional)"
+      valor={p.lado}
+      onChange={(v) => onPosicao({ lado: v })}
+      opcoes={LADOS}
+      erro={erro("posicao.lado")}
+      dica="Em branco: calculado pela coordenada."
+    />
+  );
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="text-label-sm uppercase tracking-[0.06em] font-semibold text-lichen">
+        <span className="text-label-sm font-semibold text-lichen">
           Posição por
         </span>
         <SegmentedControl
@@ -100,6 +127,7 @@ export function AbaLocalizacao({ posicao: p, onPosicao, cota, cotaOrigem, onCota
           <Campo id="sond-utm-fuso" rotulo="Fuso *" valor={p.utm_fuso} onChange={(v) => onPosicao({ utm_fuso: v })} placeholder="24" numerico erro={erro("posicao.utm_fuso")} />
           <Campo id="sond-datum" rotulo="Datum *" valor={p.datum} onChange={(v) => onPosicao({ datum: v })} opcoes={DATUNS} erro={erro("posicao.datum")} />
           {campoRodoviaKm}
+          {campoLado}
         </div>
       )}
 
@@ -108,6 +136,31 @@ export function AbaLocalizacao({ posicao: p, onPosicao, cota, cotaOrigem, onCota
           <Campo id="sond-lat" rotulo="Latitude *" valor={p.lat} onChange={(v) => onPosicao({ lat: v })} placeholder="-12,2500" numerico erro={erro("posicao.lat")} />
           <Campo id="sond-lng" rotulo="Longitude *" valor={p.lng} onChange={(v) => onPosicao({ lng: v })} placeholder="-41,5000" numerico erro={erro("posicao.lng")} />
           {campoRodoviaKm}
+          {campoLado}
+        </div>
+      )}
+
+      {tipo && temLocal(tipo) && local && onLocal && (
+        <div className="space-y-2 pt-4 border-t border-subtle" data-testid="local-pavimento">
+          <p className="text-label-sm font-semibold text-lichen">Local no pavimento</p>
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+            <Campo id="sond-pav-pista" rotulo="Via" valor={local.pav_pista} onChange={(v) => onLocal("pav_pista", v)} opcoes={VIAS} erro={erro("pav_pista")} />
+            <Campo id="sond-pav-tipo-pista" rotulo="Pista" valor={local.pav_tipo_pista} onChange={(v) => onLocal("pav_tipo_pista", v)} opcoes={PISTAS} erro={erro("pav_tipo_pista")} />
+            <Campo
+              id="sond-pav-faixa"
+              rotulo="Faixa"
+              valor={local.pav_faixa}
+              onChange={(v) => onLocal("pav_faixa", v)}
+              opcoes={FAIXAS}
+              erro={erro("pav_faixa")}
+              dica="A faixa 1 é a mais próxima do eixo."
+            />
+            <Campo id="sond-pav-sentido" rotulo="Sentido" valor={local.pav_sentido} onChange={(v) => onLocal("pav_sentido", v)} opcoes={SENTIDOS} erro={erro("pav_sentido")} />
+          </div>
+          <p className="text-app-label text-lichen max-w-2xl">
+            Pode salvar em rascunho sem estes campos. Para conferir {ehTestemunho(tipo) ? "o testemunho" : "a janela"}, via, pista, faixa e sentido são
+            obrigatórios; no acostamento, informe também o lado (LD ou LE) da posição.
+          </p>
         </div>
       )}
 

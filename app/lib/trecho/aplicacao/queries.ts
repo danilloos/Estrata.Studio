@@ -1,12 +1,13 @@
 import "server-only";
 import { logger } from "@/lib/logger";
+import { inicioMesSeguinte } from "@/lib/domain/mes";
 import { createServerClient } from "@/lib/supabase-server";
 import { resolveTenantId } from "@/lib/tenant";
 import { requireUser } from "@/lib/auth";
 import { listFotosPorEntidade, attachFoto } from "@/lib/anexo/queries";
 import {
   isMotivoAplicacao,
-  isTrechoFaixa,
+  faixaOuNula,
   isTrechoPista,
   isTrechoSentido,
 } from "../status";
@@ -40,9 +41,8 @@ import { fetchTrechoMap, translatePgError, type TrechoJoinRow } from "../_shared
  *   - `obra_id` reforça o escopo ativo do cookie
  *   - Retorna [] / null / {error} em falha — nunca lança para o cliente
  *
- * **2-insert flow (createAplicacao):** insert em `trecho` primeiro, depois na
- * filha com o `trecho_id` recém-criado. Sem RPC. Se o 2º falhar, o `trecho`
- * órfão é inerte (sem filhos) — GC posterior.
+ * **createAplicacao (0199):** grava pela função `fn_sync_aplicacao_cbuq` (trecho + aplicação numa transação, idempotente
+ * pelo id da aplicação), a mesma do caminho sem internet.
  */
 
 
@@ -270,7 +270,7 @@ export async function listPeriodosParaAplicacao(
     .neq("status", "cancelado");
   if (data && data.length >= 7) {
     const mes = data.slice(0, 7);
-    query = query.gte("mes_referencia", `${mes}-01`).lte("mes_referencia", `${mes}-31`);
+    query = query.gte("mes_referencia", `${mes}-01`).lt("mes_referencia", inicioMesSeguinte(mes));
   }
   const { data: rows, error } = await query
     .order("mes_referencia", { ascending: false })
@@ -291,30 +291,26 @@ function traduzirErroAplicacao(err: ErroBancoEntrada | null | undefined): string
   return frase || translatePgError(err);
 }
 
+export const MSG_ENVIO_REPETIDO_OUTRA_OBRA =
+  "Não deu para confirmar este envio. Feche o formulário, abra de novo e tente salvar mais uma vez.";
+
 /**
- * Cria aplicação CBUQ em 2 inserts sequenciais: trecho → aplicacao_cbuq.
+ * Cria aplicação CBUQ (trecho + aplicação) pela função do banco `fn_sync_aplicacao_cbuq`: a mesma do caminho sem internet.
+ * Uma transação só (sem trecho órfão) e idempotente (0199, DECISÃO-231): `envioId`, gerado no aparelho, é o id da aplicação.
+ * O segundo envio do mesmo identificador devolve a MESMA aplicação, sem erro e sem linha nova. Sem `envioId` (tela antiga),
+ * o servidor gera um (grava uma vez, sem proteção contra reenvio).
  *
- * Estratégia (decision T-28+T-29 plan): sem RPC — segue padrão existing
- * (app não usa RPCs exceto pilha_create_rpc mig 0014). Se 2º insert falha,
- * `trecho` órfão é inerte (sem filhos).
- *
- * `obraId` reforça o escopo ativo do cookie; RLS valida tenant+obra.
- * `tenant_id` é buscado via `app_user.tenant_id` (single-tenant por user).
- *
- * Retorna `{ id }` em sucesso ou `{ error }` em falha.
+ * `obraId` reforça o escopo ativo do cookie; RLS valida tenant+obra. Retorna `{ id }` em sucesso ou `{ error }` em falha.
  */
 export async function createAplicacao(
   obraId: string,
   trechoPayload: TrechoInsertPayload,
-  aplicacaoPayload: AplicacaoInsertPayload
+  aplicacaoPayload: AplicacaoInsertPayload,
+  envioId?: string
 ): Promise<{ id?: string; error?: string }> {
   const supabase = await createServerClient();
-  const user = await requireUser();
-
-  const tenantId = await resolveTenantId(supabase, user.id);
-  if (!tenantId) {
-    return { error: "Não foi possível confirmar sua sessão. Atualize a página; se continuar, saia e entre novamente." };
-  }
+  await requireUser();
+  const aplicacaoId = envioId ?? crypto.randomUUID();
 
   // 0. T-272 F8: resolve o período do mês ANTES de criar o trecho (evita trecho órfão quando o banco ia recusar).
   const periodos = await listPeriodosParaAplicacao(obraId, aplicacaoPayload.data_aplicacao);
@@ -326,12 +322,11 @@ export async function createAplicacao(
   if ("erro" in decisao) return { error: decisao.erro };
   const periodoId = decisao.periodoId ?? aplicacaoPayload.periodo_medicao_id ?? null;
 
-  // 1. Insert em trecho.
-  const { data: trechoRow, error: trechoErr } = await supabase
-    .from("trecho")
-    .insert({
-      tenant_id: tenantId,
-      obra_id: obraId,
+  // 1. Pacote da função do banco (o mesmo formato do caminho sem internet).
+  const p_payload = {
+    obra_id: obraId,
+    trecho: {
+      id: crypto.randomUUID(),
       rodovia: trechoPayload.rodovia,
       km_inicial: trechoPayload.km_inicial,
       km_final: trechoPayload.km_final,
@@ -340,45 +335,34 @@ export async function createAplicacao(
       faixa: trechoPayload.faixa,
       latitude: trechoPayload.latitude,
       longitude: trechoPayload.longitude,
-      geom: trechoPayload.geom,
-      criado_por: user.id,
-    })
-    .select("id")
-    .single();
-
-  if (trechoErr || !trechoRow?.id) {
-    logger.warn({ err: trechoErr }, "[trecho.createAplicacao.trecho]");
-    return { error: translatePgError(trechoErr) };
-  }
-
-  // 2. Insert em aplicacao_cbuq com trecho_id recém-criado.
-  const { data: aplicacaoRow, error: aplicacaoErr } = await supabase
-    .from("aplicacao_cbuq")
-    .insert({
-      tenant_id: tenantId,
-      obra_id: obraId,
-      trecho_id: trechoRow.id,
-      lote_id: aplicacaoPayload.lote_id,
-      usina_id: aplicacaoPayload.usina_id,
-      periodo_medicao_id: periodoId,
+    },
+    aplicacao: {
+      id: aplicacaoId,
+      lote_id: aplicacaoPayload.lote_id ?? "",
+      usina_id: aplicacaoPayload.usina_id ?? "",
+      periodo_medicao_id: periodoId ?? "",
       data_aplicacao: aplicacaoPayload.data_aplicacao,
       motivo_aplicacao: aplicacaoPayload.motivo_aplicacao,
       espessura_mm: aplicacaoPayload.espessura_mm,
       area_m2: aplicacaoPayload.area_m2,
       quantidade_t: aplicacaoPayload.quantidade_t,
-      temperatura_c: aplicacaoPayload.temperatura_c,
-      observacao: aplicacaoPayload.observacao,
-      criado_por: user.id,
-    })
-    .select("id")
-    .single();
+      temperatura_c: aplicacaoPayload.temperatura_c ?? "",
+      observacao: aplicacaoPayload.observacao ?? "",
+    },
+  };
 
-  if (aplicacaoErr || !aplicacaoRow?.id) {
-    logger.warn({ err: aplicacaoErr }, "[trecho.createAplicacao.aplicacao]");
-    return { error: traduzirErroAplicacao(aplicacaoErr) };
+  // 2. Grava. 23505 = outro envio do mesmo identificador ganhou a corrida (a transação do perdedor desfez tudo, trecho
+  //    junto): tenta uma vez de novo, que agora cai no "já existe" e devolve a aplicação do vencedor.
+  let { error } = await supabase.rpc("fn_sync_aplicacao_cbuq", { p_payload });
+  if (error?.code === "23505") {
+    ({ error } = await supabase.rpc("fn_sync_aplicacao_cbuq", { p_payload }));
+    if (error?.code === "23505") return { error: MSG_ENVIO_REPETIDO_OUTRA_OBRA };
   }
-
-  return { id: aplicacaoRow.id };
+  if (error) {
+    logger.warn({ err: error }, "[trecho.createAplicacao]");
+    return { error: traduzirErroAplicacao(error) };
+  }
+  return { id: aplicacaoId };
 }
 
 // ----------------------------------------------------------------------------
@@ -442,7 +426,7 @@ function normalizeAplicacaoRow(
       ? trecho.sentido
       : "crescente",
     pista: isTrechoPista(trecho.pista) ? trecho.pista : "principal",
-    faixa: isTrechoFaixa(trecho.faixa) ? trecho.faixa : "faixa_a",
+    faixa: faixaOuNula(trecho.faixa),
     latitude: trecho.latitude ?? 0,
     longitude: trecho.longitude ?? 0,
     motivo_aplicacao: motivoRaw,
@@ -523,6 +507,13 @@ export interface AplicacaoDetalheRow {
   lote: { id: string; ticket: string } | null;
   usina: { id: string; nome: string } | null;
   criado_em: string;
+  /** 0204: obra (para a permissão de reabrir), origem pela descarga, faixas, fechamento e a última reabertura. */
+  obra_id: string;
+  por_descarga: boolean;
+  faixas: string[];
+  fechada_em: string | null;
+  reaberta_em: string | null;
+  justificativa_reabertura: string | null;
 }
 
 /** Detalhe da aplicação (T-66) — 2-query client-side join (trecho/lote/usina). */
@@ -533,7 +524,7 @@ export async function getAplicacaoById(
   const { data, error } = await supabase
     .from("aplicacao_cbuq")
     .select(
-      "id, data_aplicacao, motivo_aplicacao, espessura_mm, area_m2, quantidade_t, temperatura_c, observacao, criado_em, trecho_id, lote_id, usina_id"
+      "id, data_aplicacao, motivo_aplicacao, espessura_mm, area_m2, quantidade_t, temperatura_c, observacao, criado_em, trecho_id, lote_id, usina_id, obra_id, por_descarga, faixas, fechada_em, reaberta_em, justificativa_reabertura"
     )
     .eq("id", aplicacaoId)
     .is("excluido_em", null)
@@ -587,6 +578,12 @@ export async function getAplicacaoById(
     trecho: (trechoRow.data as AplicacaoDetalheRow["trecho"]) ?? null,
     lote: (loteRow.data as AplicacaoDetalheRow["lote"]) ?? null,
     usina: (usinaRow.data as AplicacaoDetalheRow["usina"]) ?? null,
+    obra_id: data.obra_id as string,
+    por_descarga: Boolean(data.por_descarga),
+    faixas: (data.faixas as string[] | null) ?? [],
+    fechada_em: (data.fechada_em as string | null) ?? null,
+    reaberta_em: (data.reaberta_em as string | null) ?? null,
+    justificativa_reabertura: (data.justificativa_reabertura as string | null) ?? null,
   };
 }
 
@@ -627,12 +624,15 @@ export async function attachAplicacaoFoto(params: {
   aplicacaoId: string;
   obraId: string;
   file: File;
+  /** 0199: identificador do envio (gerado no aparelho). O segundo envio igual devolve o mesmo anexo. */
+  envioId?: string;
 }): Promise<{ id?: string; error?: string }> {
   return attachFoto({
     entidadeTipo: "aplicacao",
     entidadeId: params.aplicacaoId,
     obraId: params.obraId,
     file: params.file,
+    envioId: params.envioId,
     translateUploadError: translateStorageErrorCampo,
   });
 }

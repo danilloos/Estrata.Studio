@@ -176,7 +176,7 @@ describe("NfeListagem", () => {
     it("total > page size renderiza Pagination + navega ?page=2", () => {
       renderNfes({ total: 120, page: 1 });
       expect(screen.getByText("1–50 de 120")).toBeInTheDocument();
-      fireEvent.click(screen.getByText("próxima ›"));
+      fireEvent.click(screen.getByText("próxima"));
       expect(pushMock).toHaveBeenCalledWith("/nfe?page=2");
     });
   });

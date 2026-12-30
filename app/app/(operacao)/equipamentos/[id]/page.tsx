@@ -38,7 +38,7 @@ export default async function EquipamentoDetalhePage({
 
       <header className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="font-sans font-bold text-forest-ink text-2xl font-mono">{equipamento.codigo}</h1>
+          <h1 className="font-display text-app-h1 text-forest-ink font-mono">{equipamento.codigo}</h1>
           <p className="text-app-body text-lichen mt-1">{equipamento.descricao}</p>
         </div>
         <StatusBadge

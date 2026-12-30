@@ -53,6 +53,19 @@ export interface ConviteActionState extends AdminActionState {
   conviteLink?: string;
 }
 
+/** Falha de envio vira aviso + link para o admin copiar; sucesso não expõe o link. */
+export function resultadoConvite(enviado: boolean, actionLink: string): ConviteActionState {
+  return enviado ? { ok: true } : { ok: true, emailEnviado: false, conviteLink: actionLink };
+}
+
+/**
+ * Resultado de gerar o link de nova senha (0181). Com `ok`, `link` é a credencial: só a tela que o gerou a mostra,
+ * uma vez; nunca vai para log, auditoria, endereço ou texto de erro.
+ */
+export interface LinkSenhaActionState extends AdminActionState {
+  link?: string;
+}
+
 export const NEGADO: AdminActionState = {
   ok: false,
   error: "Sem permissão para esta operação.",

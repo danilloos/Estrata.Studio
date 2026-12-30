@@ -1,6 +1,7 @@
 "use client";
 
-import { type ReactNode, type KeyboardEvent } from "react";
+import { SetaIcon } from "@/components/icons/sinais";
+import { type ReactNode, type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { EmptyState } from "./EmptyState";
 
@@ -10,8 +11,8 @@ import { EmptyState } from "./EmptyState";
  * (NF-e listagem), §6 (Usinagem), §11 (Ensaios), §13 (Admin).
  *
  * Tabela com linhas clicáveis (botão inteiro): hover `#F8FBF6`
- * (bg-hover-row), coluna de seta `›` à direita quando `onRowClick`
- * está presente. Header uppercase 11px cinza-medium. Bordas sutis
+ * (bg-hover-row), coluna de seta à direita quando `onRowClick`
+ * está presente. Cabeçalho 13,5px em negrito sobre cinza. Bordas sutis
  * entre linhas.
  *
  * Genérico sobre `Row` (cada chamador tipa com seu modelo). Cell
@@ -29,7 +30,7 @@ export interface DataTableColumn<Row> {
 /** Chave única da coluna (usada em React key). */
 key: string;
 /**
-* Header visível (uppercase 11px). Aceita `ReactNode` para permitir
+* Header visível (13,5px). Aceita `ReactNode` para permitir
 * `TipBasic`/ícones inline (ex.: coluna "%RAP" com tooltip explicativo
 * na listagem de Usinagem T-15). Strings continuam funcionando.
 */
@@ -49,7 +50,7 @@ columns: DataTableColumn<Row>[];
 rows: Row[];
 /** Função estável que retorna a chave única de cada row (React key). */
 rowKey: (row: Row) => string;
-/** Se presente, linhas viram botão clicável + coluna de seta `›`. */
+/** Se presente, linhas viram botão clicável + coluna de seta. */
 onRowClick?: (row: Row) => void;
 /** Mensagem quando rows.length === 0. */
 emptyMessage?: string;
@@ -60,7 +61,12 @@ className?: string;
 * passe T-98 item 4).
 */
 testId?: string;
+/** Nome da região que rola de lado (leitor de tela). Padrão genérico; passe um nome da tela quando houver. */
+ariaLabel?: string;
 }
+
+/** Faixa que escurece a borda da área que rola, enquanto há mais colunas para aquele lado. Sem animação. */
+const SINAL = "pointer-events-none absolute inset-y-0 z-10 w-6 from-forest-ink/20 to-transparent";
 
 export function DataTable<Row>({
 columns,
@@ -70,8 +76,28 @@ onRowClick,
 emptyMessage = "Nenhum registro.",
 className,
 testId,
+ariaLabel = "Tabela com rolagem lateral",
 }: DataTableProps<Row>) {
 const clickable = Boolean(onRowClick);
+const area = useRef<HTMLDivElement>(null);
+const [mais, setMais] = useState({ esquerda: false, direita: false });
+
+// Há mais colunas para o lado? Mede ao montar, ao rolar e quando a área muda de tamanho.
+const medir = useCallback(() => {
+const el = area.current;
+if (!el) return;
+const esquerda = el.scrollLeft > 1;
+const direita = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+setMais((a) => (a.esquerda === esquerda && a.direita === direita ? a : { esquerda, direita }));
+}, []);
+useEffect(() => {
+medir();
+const el = area.current;
+if (!el || typeof ResizeObserver === "undefined") return;
+const ro = new ResizeObserver(medir);
+ro.observe(el);
+return () => ro.disconnect();
+}, [medir, rows.length, columns.length]);
 
 function handleKeyDown(e: KeyboardEvent<HTMLTableRowElement>, row: Row) {
 if (!onRowClick) return;
@@ -91,12 +117,27 @@ data-data-table
 data-testid={testId}
 >
 {/* T-65: tabela rola horizontalmente em telas estreitas — min-w mantém
-as colunas legíveis (comprimir em 375px espremeria o conteúdo). */}
-<div className="overflow-x-auto">
+as colunas legíveis (comprimir em 375px espremeria o conteúdo). Os
+sinais nas bordas avisam que há mais colunas para o lado e somem no
+fim da rolagem; a área é uma região com foco de teclado e nome. */}
+<div className="relative">
+{mais.esquerda && (
+<div aria-hidden="true" data-testid="tabela-mais-esquerda" className={clsx(SINAL, "left-0 bg-linear-to-r")} />
+)}
+{mais.direita && (
+<div aria-hidden="true" data-testid="tabela-mais-direita" className={clsx(SINAL, "right-0 bg-linear-to-l")} />
+)}
+<div
+ref={area}
+onScroll={medir}
+role="region"
+aria-label={ariaLabel}
+tabIndex={0}
+className="overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-forest-ink"
+>
 <table className="w-full min-w-[560px] border-collapse">
 <thead>
-{/* DS §Listagem densa: "cabeçalho Forest Ink, texto parchment". */}
-<tr className="bg-forest-ink">
+<tr className="bg-cabecalho">
 {columns.map((col) => (
 <th
 key={col.key}
@@ -104,7 +145,7 @@ scope="col"
 style={col.width ? { width: col.width } : undefined}
 className={clsx(
 "px-4 py-2.5",
-"text-app-label uppercase text-parchment tracking-[0.06em] font-semibold",
+"text-[13.5px] text-forest-ink font-bold",
 col.align === "right" && "text-right",
 col.align === "center" && "text-center",
 col.align !== "right" && col.align !== "center" && "text-left"
@@ -134,7 +175,7 @@ data-empty
 </td>
 </tr>
 ) : (
-rows.map((row, i) => (
+rows.map((row) => (
 <tr
 key={rowKey(row)}
 onClick={clickable ? () => onRowClick?.(row) : undefined}
@@ -146,10 +187,8 @@ role={clickable ? "button" : undefined}
 className={clsx(
 "border-b border-subtle last:border-b-0",
 "transition-colors duration-100",
-// DS §Listagem densa: zebra sutil rgba(0,31,31,.02).
-i % 2 === 1 && "bg-[rgba(0,31,31,0.02)]",
 clickable &&
-"hover:bg-hover-row cursor-pointer focus:outline-none focus:bg-hover-row"
+"hover:bg-hover-row cursor-pointer focus:outline-hidden focus:bg-hover-row"
 )}
 data-row-key={rowKey(row)}
 >
@@ -157,7 +196,7 @@ data-row-key={rowKey(row)}
 <td
 key={col.key}
 className={clsx(
-"px-4 py-3 text-app-body text-forest-ink tnum",
+"h-[46px] px-4 py-2.5 text-app-body text-forest-ink tnum",
 col.align === "right" && "text-right",
 col.align === "center" && "text-center"
 )}
@@ -171,10 +210,10 @@ col.align === "center" && "text-center"
 ))}
 {clickable && (
 <td
-className="px-2 text-right text-lichen text-lg select-none"
+className="px-2 text-lichen"
 aria-hidden="true"
 >
-›
+<SetaIcon className="ml-auto" />
 </td>
 )}
 </tr>
@@ -182,6 +221,7 @@ aria-hidden="true"
 )}
 </tbody>
 </table>
+</div>
 </div>
 </div>
 );

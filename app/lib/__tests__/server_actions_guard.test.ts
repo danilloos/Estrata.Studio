@@ -30,6 +30,7 @@ const PUBLICAS: Record<string, string> = {
   "lib/neon/auth-actions.ts :: entrarAction": "login",
   "lib/neon/auth-actions.ts :: solicitarRecuperacaoAction": "recuperação de senha, sem sessão",
   "lib/neon/auth-actions.ts :: definirSenhaComTokenAction": "token do e-mail, sem sessão",
+  "lib/neon/auth-actions.ts :: linkSenhaValidoAction": "token do e-mail, sem sessão; só lê e devolve verdadeiro ou falso",
   "lib/neon/auth-actions.ts :: trocarSenhaAction": "a própria troca valida a sessão no Better Auth",
   "lib/conta/actions.ts :: solicitarRestauracaoAction": "conta cancelada, sem sessão",
   "lib/conta/actions.ts :: restaurarContaComTokenAction": "token do e-mail, sem sessão",

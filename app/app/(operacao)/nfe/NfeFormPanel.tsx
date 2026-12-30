@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { SalvarIcon } from "@/components/icons/acao";
 import { useForm } from "react-hook-form";
 import clsx from "clsx";
 import { FormPanel } from "@/components/ui/FormPanel";
@@ -38,7 +39,7 @@ export interface NfeFormPanelProps {
   ligantes: { id: string; nome: string; codigo?: string | null }[];
   fornecedores: { id: string; nome: string; cnpj?: string | null }[];
   locais: { id: string; nome: string }[];
-  /** T-Fase1: usina de destino — opcional, alimenta o saldo de estoque de ligante. */
+  /** T-Fase1: usina de destino — opcional. */
   usinas?: { id: string; nome: string }[];
   /** T-104: tanques ativos da obra — filtrados client-side por usina+ligante escolhidos. */
   tanques?: { id: string; codigo: string; usina_id: string; ligante_id: string }[];
@@ -302,7 +303,7 @@ ctaLabel="+ Nova NF-e"
               <span className="inline-flex items-center gap-1">
                 <TipBasic
                   label="Usina de destino"
-                  text="Onde o ligante entrou fisicamente — alimenta o saldo de estoque por usina (Estoque de Ligante). Opcional: sem ela, esta NF-e não entra no cálculo de saldo."
+                  text="Onde o ligante entrou fisicamente. A nota sozinha não entra no saldo: a chegada se confirma em Ligantes."
                 />
               </span>
             }
@@ -410,7 +411,7 @@ ctaLabel="+ Nova NF-e"
           </div>
 
           <div className="md:col-span-3">
-            <label className="block text-label-sm uppercase tracking-[0.06em] font-semibold text-lichen mb-1.5">
+            <label className="block text-label-sm font-semibold text-lichen mb-1.5">
               Anexo PDF
             </label>
             <Dropzone
@@ -446,11 +447,13 @@ ctaLabel="+ Nova NF-e"
             disabled={pending}
             className={clsx(
               "px-4 py-1.5 rounded-md text-body-sm font-semibold",
-              "bg-forest-ink hover:bg-forest-ink text-white",
-              "transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              "bg-accent-700 hover:bg-accent-900 text-paper",
+              "transition-colors disabled:opacity-50 disabled:cursor-not-allowed",
+              "inline-flex items-center gap-2 whitespace-nowrap"
             )}
             data-testid="nfe-submit"
           >
+            <SalvarIcon width={20} height={20} />
             {pending ? "Salvando…" : "Salvar rascunho"}
           </button>
         </div>
@@ -467,7 +470,7 @@ function inputCls(hasError: boolean): string {
     "bg-paper border rounded-md",
     "px-3 py-2 text-body-sm text-forest-ink",
     "placeholder:text-lichen",
-    "focus:outline-none focus:ring-1 focus:ring-accent-500 focus:border-accent-500",
+    "focus:outline-hidden focus:ring-1 focus:ring-accent-500 focus:border-accent-500",
     "disabled:opacity-60",
     hasError ? "border-status-block-dot" : "border-input"
   );
@@ -488,7 +491,7 @@ function Field({
     <div>
       <label
         htmlFor={htmlFor}
-        className="block text-label-sm uppercase tracking-[0.06em] font-semibold text-lichen mb-1.5"
+        className="block text-label-sm font-semibold text-lichen mb-1.5"
       >
         {label}
       </label>

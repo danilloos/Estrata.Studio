@@ -19,10 +19,23 @@ vi.mock("@/components/shell/ClienteSwitcher", () => ({
   ClienteSwitcher: (p: { ativo: { nome: string } }) => <div data-testid="seletor">Cliente: {p.ativo.nome}</div>,
 }));
 
+const corMock = vi.fn();
+vi.mock("@/lib/obra/marca_queries", () => ({ carregarCorDoCliente: () => corMock() }));
+
 import ObrasLayout from "../layout";
 
 describe("layout (obras) — seletor de cliente do Master (T-209b)", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    corMock.mockResolvedValue(null);
+  });
+
+  it("pinta a tela com a cor do cliente", async () => {
+    ctxMock.mockResolvedValue({ isPlatformAdmin: false });
+    corMock.mockResolvedValue("#064B63");
+    const { container } = render(await ObrasLayout({ children: <p>conteúdo</p> }));
+    expect(container.querySelector("style[data-acento-cliente]")!.textContent).toContain("--accent-700:6 75 99;");
+  });
 
   it("Master Admin vê o seletor acima do conteúdo", async () => {
     ctxMock.mockResolvedValue({
@@ -71,7 +84,7 @@ describe("layout (obras) — seletor de cliente do Master (T-209b)", () => {
     render(await ObrasLayout({ children: <p>conteúdo</p> }));
     const area = screen.getByTestId("obras-conteudo");
     const tela = area.parentElement as HTMLElement;
-    expect(tela).toHaveClass("flex", "flex-col", "h-[100dvh]");
+    expect(tela).toHaveClass("flex", "flex-col", "h-dvh");
     expect(tela).toContainElement(screen.getByTestId("seletor"));
     expect(area).toHaveClass("flex-1", "min-h-0", "overflow-y-auto");
     expect(area).toContainElement(screen.getByText("conteúdo"));

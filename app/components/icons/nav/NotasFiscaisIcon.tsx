@@ -1,14 +1,10 @@
 import { NavIconBase, type NavIconProps } from "./NavIconBase";
 
-/** Notas fiscais: Folha de documento com linhas de texto. Origem: Lucide (file-text), ISC. */
+/** Notas fiscais. Desenho próprio. */
 export function NotasFiscaisIcon(props: NavIconProps) {
   return (
-    <NavIconBase {...props}>
-      <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
-      <path d="M14 2v5a1 1 0 0 0 1 1h5" />
-      <path d="M10 9H8" />
-      <path d="M16 13H8" />
-      <path d="M16 17H8" />
+    <NavIconBase cheio="M11 13h5v3.2h-5z" {...props}>
+      <path d="M5 3.5h14v17l-2.3-1.7-2.4 1.7-2.3-1.7-2.3 1.7-2.4-1.7L5 20.5zM8.5 7.5h7M8.5 10.7h4" />
     </NavIconBase>
   );
 }

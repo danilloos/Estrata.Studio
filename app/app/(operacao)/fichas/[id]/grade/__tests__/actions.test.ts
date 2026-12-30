@@ -9,22 +9,28 @@
  * O catálogo real ainda não tem nenhum campo `travado`, então a spec é
  * mockada aqui: o que está sob teste é o GATE, não o catálogo.
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { revalidatePath } from "next/cache";
 import { updateFichaBodyAction, type UpdateFichaBodyState } from "../actions";
 import type { FichaSpec } from "@/lib/domain/ficha_catalogo/_types";
 import { FE19_DUI } from "@/lib/domain/ficha_catalogo/FE19_dui";
+import { FICHA_CATALOG } from "@/lib/domain/ficha_catalogo";
 
 const requireUserMock = vi.fn();
 const requireActiveObraMock = vi.fn();
 vi.mock("@/lib/auth", () => ({ podeEscrever: vi.fn().mockResolvedValue(true), SO_CONSULTA: "so consulta",
+  podePreencherFicha: vi.fn().mockResolvedValue(true),
+  requireObraDaFicha: () => requireActiveObraMock(),
   requireUser: () => requireUserMock(),
   requireActiveObra: () => requireActiveObraMock(),
 }));
 
 const updateFichaBodyMock = vi.fn();
+// Ficha já salva (corpo anterior), lida para distinguir valor alterado de valor intocado.
+const getFichaByIdMock = vi.fn().mockResolvedValue(null);
 vi.mock("@/lib/ficha/queries", () => ({
   updateFichaBody: (...args: unknown[]) => updateFichaBodyMock(...args),
+  getFichaById: (...args: unknown[]) => getFichaByIdMock(...args),
 }));
 
 const getSpecMock = vi.fn();
@@ -36,6 +42,9 @@ vi.mock("@/lib/domain/ficha_catalogo/_helpers", async (importOriginal) => {
 });
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+const contextoGmmMock = vi.fn();
+vi.mock("@/lib/ficha/gmm_leitura", () => ({ contextoGmm: (...a: unknown[]) => contextoGmmMock(...a) }));
+vi.mock("@/lib/ficha/traco", () => ({ updateFichaTraco: vi.fn() }));
 
 // T-182: a action resolve limites pelo dispatcher por ficha (`ficha_gates`),
 // não mais direto nos leitores por ficha (apagados na T-227) — mockar o módulo que a action importa,
@@ -320,13 +329,18 @@ describe("updateFichaBodyAction — rascunho parcial salva (T-204)", () => {
 
   it("valor preenchido fora da faixa continua recusado", async () => {
     const state = await updateFichaBodyAction(null, buildFormData({ massa_a: -1 }));
-    expect(expectFailure(state)).toContain("massa_a");
+    // P-16: a mensagem traz o rótulo do campo, não o código interno.
+    const erro = expectFailure(state);
+    expect(erro).toContain("Massa A");
+    expect(erro).not.toContain("massa_a");
     expect(updateFichaBodyMock).not.toHaveBeenCalled();
   });
 
   it("texto em campo numérico continua recusado", async () => {
     const state = await updateFichaBodyAction(null, buildFormData({ massa_a: "abc" }));
-    expect(expectFailure(state)).toContain("massa_a");
+    const erro = expectFailure(state);
+    expect(erro).toContain("Massa A");
+    expect(erro).not.toContain("massa_a");
   });
 });
 
@@ -506,7 +520,11 @@ const SPEC_COM_PROJETO: FichaSpec = {
   norma_principal: "TEST",
   descricao_brief: "",
   regras_r: [],
-  atributos: [{ name: "temp_proj", label: "Temp. projeto", tipo: "number", required: false }],
+  atributos: [
+    { name: "temp_proj", label: "Temp. projeto", tipo: "number", required: false },
+    // Atributo de sistema que a grade devolve (ligação com a FE02): precisa estar declarado na spec.
+    { name: "fe02_ref_id", label: "FE02 de referência", tipo: "text", required: false, oculto: true },
+  ],
   resultado_bruto: [{ name: "temp", label: "Temp.", tipo: "number", required: false }],
   formulas: [
     {
@@ -598,7 +616,12 @@ const SPEC_FUROS: FichaSpec = {
   norma_principal: "teste",
   descricao_brief: "teste",
   regras_r: [],
-  atributos: [],
+  // Atributos que os testes abaixo enviam: o servidor só aceita chave declarada para a parte.
+  atributos: [
+    { name: "fe02_ref_id", label: "FE02 de referência", tipo: "text", required: false, oculto: true },
+    { name: "dens_seca_max_ref", label: "Densidade seca máxima", tipo: "number", required: false },
+    { name: "umidade_otima_ref", label: "Umidade ótima", tipo: "number", required: false },
+  ],
   resultado_bruto: [
     {
       name: "furos",
@@ -662,5 +685,128 @@ describe("updateFichaBodyAction — FE04 (DECISÃO-58)", () => {
     const linhas = Array.from({ length: 10 }, (_, i) => ({ estaca: `${i}` }));
     const state = await updateFichaBodyAction(null, fd({}, { furos: linhas }));
     expect(state?.ok).toBe(true);
+  });
+});
+
+describe("updateFichaBodyAction — faixas de plausibilidade (bloqueio × aviso)", () => {
+  const spec = (fe: string) => FICHA_CATALOG[fe];
+  const corpo = (fe: string, atributos: Record<string, unknown>, bruto: Record<string, unknown>) => {
+    const f = new FormData();
+    f.set("fichaId", FICHA_ID);
+    f.set("feCode", fe);
+    f.set("status", "rascunho");
+    f.set("atributos", JSON.stringify(atributos));
+    f.set("resultado_bruto", JSON.stringify(bruto));
+    return f;
+  };
+
+  beforeEach(() => {
+    requireUserMock.mockReset().mockResolvedValue({ id: "user-1" });
+    requireActiveObraMock.mockReset().mockResolvedValue("obra-1");
+    updateFichaBodyMock.mockReset().mockResolvedValue({ id: FICHA_ID, versao: 2 });
+    getFichaByIdMock.mockReset().mockResolvedValue(null);
+    getLimitesFichaFlatValuesMock.mockReset().mockResolvedValue({});
+    valoresDeProjetoDaFichaMock.mockReset().mockResolvedValue({});
+    brutoDeProjetoDaFichaMock.mockReset().mockResolvedValue({});
+    valoresDaFe02RefMock.mockReset().mockResolvedValue({ valores: {}, invalida: false });
+  });
+
+  it("atributo com massa -5 ou 1e+23 é recusado e nada é gravado", async () => {
+    getSpecMock.mockReturnValue(spec("FE04"));
+    for (const v of [-5, 1e23]) {
+      const state = await updateFichaBodyAction(null, corpo("FE04", { massa_areia_funil_g: v }, {}));
+      expect(expectFailure(state)).toContain("Valor impossível para massa");
+    }
+    expect(updateFichaBodyMock).not.toHaveBeenCalled();
+  });
+
+  it("coluna de registro com massa absurda é recusada", async () => {
+    getSpecMock.mockReturnValue(spec("FE04"));
+    const state = await updateFichaBodyAction(
+      null,
+      corpo("FE04", {}, { furos: [{ frasco_antes_g: 1e23 }] })
+    );
+    expect(expectFailure(state)).toContain("Valor impossível para massa");
+  });
+
+  it("CP de 72 mm de altura GRAVA (só avisa na tela)", async () => {
+    getSpecMock.mockReturnValue(spec("FE19"));
+    const state = await updateFichaBodyAction(null, corpo("FE19", {}, { altura_cp_1: 72 }));
+    expect(state?.ok).toBe(true);
+    expect(updateFichaBodyMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("campo de resultado enviado dentro de atributos é recusado (chamada forjada) e nada é gravado", async () => {
+    getSpecMock.mockReturnValue(spec("FE19"));
+    const state = await updateFichaBodyAction(null, corpo("FE19", { diametro_cp: 1100 }, {}));
+    expect(expectFailure(state)).toContain("Diâmetro dos corpos de prova");
+    expect(updateFichaBodyMock).not.toHaveBeenCalled();
+  });
+
+  it("chave inventada no resultado é recusada em vez de descartada em silêncio", async () => {
+    getSpecMock.mockReturnValue(spec("FE19"));
+    const state = await updateFichaBodyAction(null, corpo("FE19", {}, { inventado: 1 }));
+    expect(expectFailure(state)).toContain("inventado");
+    expect(updateFichaBodyMock).not.toHaveBeenCalled();
+  });
+
+  it("edição de ficha antiga: valor ruim que não mudou não impede salvar outro campo", async () => {
+    getSpecMock.mockReturnValue(spec("FE04"));
+    getFichaByIdMock.mockResolvedValue({
+      atributos: { massa_areia_funil_g: 1e23 },
+      resultado_bruto: {},
+    });
+    const ok = await updateFichaBodyAction(
+      null,
+      corpo("FE04", { massa_areia_funil_g: 1e23, umidade_otima_ref: 12 }, {})
+    );
+    expect(ok?.ok).toBe(true);
+    updateFichaBodyMock.mockClear();
+    const ruim = await updateFichaBodyAction(
+      null,
+      corpo("FE04", { massa_areia_funil_g: 2e23 }, {})
+    );
+    expect(expectFailure(ruim)).toContain("Valor impossível para massa");
+    expect(updateFichaBodyMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("updateFichaBodyAction: densidade máxima que vem de um ensaio (DECISÃO-474)", () => {
+  const opcoes = [{ id: "e1", codigo: "PCS-1", gmm: 2.47, validadoEm: "2031-08-10T10:00:00Z", tracoId: "T1" }];
+  const enviar = (atributos: Record<string, unknown>, bruto: Record<string, unknown>) => {
+    const fd = buildFormData(bruto);
+    fd.set("feCode", "FE22");
+    fd.set("atributos", JSON.stringify(atributos));
+    return updateFichaBodyAction(null, fd);
+  };
+  beforeEach(() => {
+    requireUserMock.mockReset().mockResolvedValue({ id: "user-1" });
+    requireActiveObraMock.mockReset().mockResolvedValue("obra-1");
+    updateFichaBodyMock.mockReset().mockResolvedValue({ id: FICHA_ID, versao: 2 });
+    getSpecMock.mockReset().mockReturnValue(FICHA_CATALOG.FE22);
+    getLimitesFichaFlatValuesMock.mockReset().mockResolvedValue({});
+    valoresDeProjetoDaFichaMock.mockReset().mockResolvedValue({});
+    brutoDeProjetoDaFichaMock.mockReset().mockResolvedValue({});
+    getFichaByIdMock.mockResolvedValue({ projeto_dosagem_id: "T1", atributos: {}, resultado_bruto: {} });
+    contextoGmmMock.mockReset().mockResolvedValue({ tracoId: "T1", opcoes });
+  });
+  afterEach(() => getFichaByIdMock.mockResolvedValue(null));
+
+  it("grava o valor do ensaio do mesmo traço, não o que a tela mandou", async () => {
+    expect(await enviar({}, { densidade_maxima_teorica_gmm: 2.3 })).toMatchObject({ ok: true });
+    expect(contextoGmmMock).toHaveBeenCalledWith("FE22", "obra-1", "T1");
+    expect(updateFichaBodyMock.mock.calls[0][2]).toMatchObject({
+      resultado_bruto: { densidade_maxima_teorica_gmm: 2.47 },
+      atributos: { gmm_ref_origem_id: "e1" },
+    });
+  });
+  it("digitar no lugar do ensaio sem motivo: recusa; com motivo: vale o digitado", async () => {
+    expect(expectFailure(await enviar({ gmm_ref_id: "manual" }, { densidade_maxima_teorica_gmm: 2.4 }))).toContain("motivo");
+    expect(updateFichaBodyMock).not.toHaveBeenCalled();
+    await enviar({ gmm_ref_id: "manual", gmm_ref_motivo: "Mistura com agregado de outra jazida." }, { densidade_maxima_teorica_gmm: 2.4 });
+    expect(updateFichaBodyMock.mock.calls[0][2]).toMatchObject({
+      resultado_bruto: { densidade_maxima_teorica_gmm: 2.4 },
+      atributos: { gmm_ref_id: "manual", gmm_ref_origem_id: null },
+    });
   });
 });

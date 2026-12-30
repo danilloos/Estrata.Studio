@@ -48,6 +48,17 @@ describe("FotosCampoPanel", () => {
     expect(screen.getByTestId("fotos-grid").children).toHaveLength(2);
   });
 
+  it("espaça os filhos com gap, não com space-y (o último filho é um sr-only)", () => {
+    render(
+      <FotosCampoPanel entidadeId="a1" fieldName="aplicacao_id" fotos={[]} action={actionMock} />
+    );
+    const secao = screen.getByTestId("fotos-campo-panel");
+    expect(secao.className).not.toMatch(/space-y/);
+    expect(secao.className).toMatch(/\bflex\b/);
+    expect(secao.className).toMatch(/\bflex-col\b/);
+    expect(secao.className).toMatch(/\bgap-3\b/);
+  });
+
   it("online: sem aviso de offline", () => {
     render(
       <FotosCampoPanel entidadeId="a1" fieldName="aplicacao_id" fotos={[]} action={actionMock} />
@@ -92,6 +103,18 @@ describe("FotosCampoPanel", () => {
       expect(screen.getByTestId("fotos-ok")).toBeInTheDocument();
     });
     expect(refreshMock).toHaveBeenCalled();
+  });
+
+  it("depois do envio, 'Foto(s) anexada(s).' aparece uma única vez na tela", async () => {
+    actionMock.mockResolvedValue({ ok: true, anexoId: "anx-1" });
+    render(
+      <FotosCampoPanel entidadeId="a1" fieldName="aplicacao_id" fotos={[]} action={actionMock} />
+    );
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+    Object.defineProperty(input!, "files", { value: [new File(["x"], "f.jpg", { type: "image/jpeg" })] });
+    fireEvent.change(input!);
+    await screen.findByTestId("fotos-ok");
+    expect(screen.getAllByText("Foto(s) anexada(s).")).toHaveLength(1);
   });
 
   it("erro da action aparece com role=alert", async () => {

@@ -18,6 +18,8 @@ export type ErroBanco =
   | "periodo_nao_aberto"
   | "periodo_com_aplicacao_aberta"
   | "periodo_a_escolher"
+  // Função do banco que ainda não existe (app novo num banco sem a migration): Postgres e serviço de dados.
+  | "funcao_inexistente"
   | "outro";
 
 /** PM001, PM002 e PM003 da migration 0174 (paridade em `lib/__tests__/aplicacao_periodo_paridade_sql.test.ts`). */
@@ -40,6 +42,8 @@ const POR_CODIGO: Readonly<Record<string, ErroBanco>> = {
   PM001: "periodo_nao_aberto",
   PM002: "periodo_com_aplicacao_aberta",
   PM003: "periodo_a_escolher",
+  "42883": "funcao_inexistente",
+  PGRST202: "funcao_inexistente",
 };
 
 export function classificarErroBanco(err: ErroBancoEntrada): ErroBanco {

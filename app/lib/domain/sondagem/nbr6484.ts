@@ -1,6 +1,6 @@
 /** Enumerações da NBR 6484:2020 usadas no boletim — SPECS §Sondagens §3. */
 /** `dcp` = penetrômetro dinâmico de cone (DCP/PDL), acervo DNIT e RFP 26-22 (T-195). */
-export const TIPOS_SONDAGEM = ["spt", "trado", "poco_inspecao", "pavimento", "rotativa", "mista", "dcp"] as const;
+export const TIPOS_SONDAGEM = ["spt", "trado", "poco_inspecao", "pavimento", "testemunho", "rotativa", "mista", "dcp"] as const;
 export type TipoSondagem = (typeof TIPOS_SONDAGEM)[number];
 export const CRITERIOS_PARALISACAO = [
   { valor: "profundidade_programada", rotulo: "Profundidade programada atingida" },
@@ -33,12 +33,13 @@ export const CONSISTENCIAS = [
   { valor: "muito_compacta", rotulo: "Muito compacta", solo: "areia", nsptMax: Infinity },
 ] as const;
 
-type Aba = "localizacao" | "execucao" | "camadas" | "spt" | "na" | "manobras" | "dcp" | "anexos";
+type Aba = "localizacao" | "execucao" | "camadas" | "spt" | "na" | "manobras" | "dcp" | "janela" | "anexos";
 const ABAS: Record<TipoSondagem, Aba[]> = {
   spt: ["localizacao", "execucao", "camadas", "spt", "na", "anexos"],
   trado: ["localizacao", "execucao", "camadas", "na", "anexos"],
   poco_inspecao: ["localizacao", "execucao", "camadas", "na", "anexos"],
-  pavimento: ["localizacao", "execucao", "camadas", "anexos"],
+  pavimento: ["localizacao", "execucao", "camadas", "janela", "anexos"],
+  testemunho: ["localizacao", "execucao", "camadas", "anexos"],
   rotativa: ["localizacao", "execucao", "camadas", "manobras", "na", "anexos"],
   mista: ["localizacao", "execucao", "camadas", "spt", "manobras", "na", "anexos"],
   dcp: ["localizacao", "execucao", "camadas", "dcp", "anexos"],

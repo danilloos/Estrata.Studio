@@ -153,7 +153,7 @@ it("renderiza breadcrumb ‹ Fichas com link /fichas", () => {
 render(<FichaDetalhe ficha={buildFicha()} versoes={[]} />);
 const link = screen.getByRole("link", { name: /Fichas/ });
 expect(link).toHaveAttribute("href", "/fichas");
-expect(link.textContent).toMatch(/‹/);
+expect(link.querySelector("svg")).not.toBeNull(); // seta de voltar (antes o caractere ‹)
 });
 
 it("versão da ficha exibida no header (#1)", () => {
@@ -370,5 +370,13 @@ expect(link.getAttribute("href")).toBe("/nfe/nf-1");
 it("ficha sem nfe_id (funil geral) não mostra o link", () => {
 render(<FichaDetalhe ficha={buildFicha()} versoes={[]} />);
 expect(screen.queryByTestId("ficha-detalhe-nfe-origem")).toBeNull();
+});
+});
+
+describe("FichaDetalhe: pista e faixa", () => {
+it("mostra o nome, não o código", () => {
+render(<FichaDetalhe ficha={buildFicha({ pista: "principal", faixa: "faixa_1" })} versoes={[]} />);
+expect(screen.getByText("Pista principal")).toBeTruthy();
+expect(screen.getByText("Faixa 1")).toBeTruthy();
 });
 });

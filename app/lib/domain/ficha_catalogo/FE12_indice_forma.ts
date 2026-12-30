@@ -17,6 +17,7 @@
  * Entrada (ruling do dono, 2026-12-03): uma linha por grão (fração, c, e), uma tabela de linhas por fração.
  */
 import type { Campo, FichaSpec, Formula } from "./_types";
+import { comFaixas } from "./_faixas_campos";
 
 /** Frações da DNIT 425/2020-ME item 4 b (abertura nominal em mm). `row` é o código usado nos nomes de campo. */
 export const FE12_FRACOES = [
@@ -132,7 +133,7 @@ const graos = (row: string, rotulo: string): Campo => ({
   },
 });
 
-export const FE12_INDICE_FORMA: FichaSpec = {
+export const FE12_INDICE_FORMA: FichaSpec = comFaixas({
   fe_code: "FE12",
   familia: "solos_agregados",
   titulo: "Índice de Forma de Agregado Graúdo — Paquímetro",
@@ -149,4 +150,10 @@ export const FE12_INDICE_FORMA: FichaSpec = {
   ],
   formulas: FORMULAS.map((fx) => (ROTULOS_SAIDAS[fx.output] ? { ...fx, label: ROTULOS_SAIDAS[fx.output] } : fx)),
   outputs_principais: ["indice_forma", "indice_forma_status", "c_medio_mm", "e_medio_mm", "graos_total_n", "contagem_ok"],
-};
+  // Para validar: ao menos uma fração com % retido E grãos medidos (a mesma fração). As demais são opcionais.
+  gruposCompletos: {
+    rotulo: "Ao menos uma fração completa (% retido e medidas dos grãos)",
+    mensagem: "Para validar, preencha ao menos uma fração: % retido e as medidas dos grãos.",
+    grupos: FE12_FRACOES.map(({ row }) => [`ret_pct_${row}`, `graos_${row}`]),
+  },
+});

@@ -102,6 +102,11 @@ describe("EnsaioCampoFormPanel", () => {
       expect(screen.getByTestId("ensaio-campo-add-cp")).toBeInTheDocument();
     });
 
+    it("o exemplo do número do CP é o código da peça extraída da pista (CPA-0001)", () => {
+      render(<EnsaioCampoFormPanel aplicacoes={APLICACOES} defaultOpen />);
+      expect(screen.getByTestId("ensaio-campo-cp-0-cp_numero")).toHaveAttribute("placeholder", "CPA-0001");
+    });
+
     it("renderiza select de aplicações com option do catálogo", () => {
       render(<EnsaioCampoFormPanel aplicacoes={APLICACOES} defaultOpen />);
       const select = screen.getByTestId("ensaio-campo-aplicacao_id");

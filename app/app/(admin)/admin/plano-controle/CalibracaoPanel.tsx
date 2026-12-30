@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { SalvarIcon } from "@/components/icons/acao";
 import { usePathname, useRouter } from "next/navigation";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
@@ -55,7 +56,7 @@ const selectCls =
   "max-w-full px-3 py-2 rounded-input border border-data text-app-body text-forest-ink";
 const inputCls = "w-full px-3 py-2 rounded-input border border-data text-app-body text-forest-ink";
 const labelCls = "block text-app-label font-medium text-lichen mb-1";
-const thCls = "px-2 py-2 text-left text-app-label font-semibold uppercase tracking-wide text-lichen";
+const thCls = "px-2 py-2 text-left text-app-label font-semibold text-lichen";
 const tdCls = "px-2 py-2 text-app-cell text-forest-ink align-top";
 
 const POLL_MS = 5000;
@@ -127,7 +128,7 @@ function EditarCampoForm({
 
   return (
     <form onSubmit={salvar} className="space-y-3" data-testid="calibracao-form">
-      <p className="text-app-label text-lichen break-words">
+      <p className="text-app-label text-lichen wrap-break-word">
         {row.ensaio} — {rotuloCampo(row.campo)}. Norma: {semTeto(row.tipo, row.campo, row.valorNorma) ? "sem teto" : `${formatDecimalVariavel(row.valorNorma)} ${row.unidade}`} ({row.norma}).
       </p>
       <div>
@@ -157,7 +158,8 @@ function EditarCampoForm({
       {state && !state.ok && state.error && (
         <p role="alert" className="text-app-body text-status-block-text">{state.error}</p>
       )}
-      <button type="submit" disabled={!podeSalvar} className="btn btn-fill btn-sm disabled:opacity-60">
+      <button type="submit" disabled={!podeSalvar} className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-60">
+        <SalvarIcon width={20} height={20} />
         Salvar
       </button>
     </form>
@@ -388,9 +390,9 @@ export function CalibracaoPanel({
 
       <RadixDialog.Root open={pergunta !== null} onOpenChange={(o) => !o && setPergunta(null)}>
         <RadixDialog.Portal>
-          <RadixDialog.Overlay className="fixed inset-0 z-[90] bg-forest-ink/40" />
+          <RadixDialog.Overlay className="fixed inset-0 z-90 bg-forest-ink/40" />
           <RadixDialog.Content
-            className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[91] w-[480px] max-w-[96vw] bg-paper rounded-card elev-lattice p-5 space-y-4"
+            className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-91 w-[480px] max-w-[96vw] bg-paper rounded-card elev-lattice p-5 space-y-4"
             aria-describedby={undefined}
           >
             <RadixDialog.Title className="font-display text-app-card text-forest-ink">

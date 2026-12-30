@@ -62,6 +62,15 @@ export function formatDecimal(
 }
 
 /**
+ * Decimal pt-BR com no máximo `casas` casas e sem zeros à direita: 59.3333 → "59,3333", 65 → "65".
+ * Resumo da ficha (tela e PDF): só exibição, o valor guardado não muda.
+ */
+export function formatDecimalAte(valor: number, casas: number = 4): string {
+  if (!Number.isFinite(valor)) return "—";
+  return fmtDecimal(0, casas).format(valor);
+}
+
+/**
  * Massa em kg com separador de milhar: 5200 → "5.200 kg".
  */
 export function formatMassa(kg: number): string {
@@ -138,15 +147,16 @@ export function formatDate(iso: string | null): string | null {
 }
 
 /**
- * ISO datetime → "dd/mm/aaaa hh:mm" no fuso do runtime.
+ * ISO datetime → "dd/mm/aaaa hh:mm" no fuso do runtime (ou em `fuso`, ex.: `FUSO_PADRAO`, quando a tela promete Brasília).
  * null → null; inválido → devolve como está (contrato das 4 duplicatas
  * extraídas em T-62).
  */
-export function formatTimestamp(iso: string | null): string | null {
+export function formatTimestamp(iso: string | null, fuso?: string): string | null {
   if (!iso) return null;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleString("pt-BR", {
+    ...(fuso ? { timeZone: fuso } : {}),
     day: "2-digit",
     month: "2-digit",
     year: "numeric",

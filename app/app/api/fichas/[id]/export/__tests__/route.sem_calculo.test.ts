@@ -14,8 +14,11 @@ vi.mock("@/lib/supabase-server", () => ({
   createServerClient: async () => ({
     auth: { getUser: async () => ({ data: { user: { id: "u1" } } }) },
     from: () => ({ select: () => ({ maybeSingle: async () => ({ data: { nome: "T", logo_url: null } }) }) }),
+    // P-04: a rota pergunta pode_ver_relatorios antes de ler a ficha; aqui o papel vê relatórios.
+    rpc: async () => ({ data: true, error: null }),
   }),
 }));
+vi.mock("@/lib/amostra_campo/queries", () => ({ amostraDaFicha: async () => ({ material: null, exige: false, amostra: null }) }));
 vi.mock("@/lib/ficha/queries", () => ({ getFichaById: async () => h.ficha }));
 vi.mock("@/lib/ficha/calculo", () => ({ calcularFicha: h.calcularFicha }));
 vi.mock("@/lib/ficha/valores_projeto", () => ({
@@ -42,7 +45,7 @@ describe("GET /api/fichas/[id]/export sem resultado gravado", () => {
     h.renderPdf.mockReset().mockResolvedValue(Buffer.from("x"));
     h.calcularFicha.mockReset().mockResolvedValue(CALCULADO);
     h.ficha = {
-      id: "f1", fe_code: "FE17", variante: null, codigo_exibicao: "F-1", projeto_dosagem_id: "p1",
+      id: "f1", fe_code: "FE17", variante: null, codigo_exibicao: "F-1", projeto_dosagem_id: "p1", status: "validado",
       atributos: { a: 1 }, resultado_bruto: { r: 1 }, resultado_calc: null, limites_aplicados: null,
     };
   });

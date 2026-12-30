@@ -18,7 +18,7 @@ function buildUsina(overrides: Partial<MapaUsinaEstoque> = {}): MapaUsinaEstoque
     nome: "Usina A",
     latitude: -23.1,
     longitude: -46.1,
-    saldoLiganteT: 15.5,
+    ligante: "em_dia",
     saldoRapM3: 18.5,
     ...overrides,
   };

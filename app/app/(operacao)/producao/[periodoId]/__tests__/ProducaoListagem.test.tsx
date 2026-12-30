@@ -25,7 +25,7 @@ const buildRow = (
   km_final: 100.5,
   sentido: "crescente",
   pista: "principal",
-  faixa: "faixa_a",
+  faixa: "faixa_1",
   latitude: -23.5,
   longitude: -46.6,
   empreiteira_id: "e-1",

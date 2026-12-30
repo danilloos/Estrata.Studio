@@ -11,6 +11,8 @@ import { formatDate, formatDecimalVariavel, formatPercentVariavel } from "@/lib/
 import { LISTAGEM_PAGE_SIZE } from "@/lib/domain/pagination";
 import { usePatchSearchParams } from "@/lib/hooks/usePatchSearchParams";
 import { LOTE_CICLO_LABEL } from "@/lib/lote/status";
+import { SituacaoLaboratorioBadge } from "./[id]/SituacaoLaboratorio";
+import type { SituacaoLaboratorio as SituacaoLab } from "@/lib/domain/usinagem/media_lote";
 import {
   LOTE_FILTER_OPTIONS,
   toBadgeStatus,
@@ -41,9 +43,14 @@ export interface LoteListagemProps {
   page: number;
   total: number;
   filtro: LoteFilterValue;
+  /**
+   * Só o fiscal da usina (sem relatórios) recebe: id do lote → situação do laboratório (só a palavra).
+   * Sem este mapa a lista não ganha a coluna.
+   */
+  situacoesLaboratorio?: Record<string, SituacaoLab>;
 }
 
-export function LoteListagem({ rows, page, total, filtro }: LoteListagemProps) {
+export function LoteListagem({ rows, page, total, filtro, situacoesLaboratorio }: LoteListagemProps) {
   const router = useRouter();
   const patchSearchParams = usePatchSearchParams();
 
@@ -142,8 +149,19 @@ export function LoteListagem({ rows, page, total, filtro }: LoteListagemProps) {
             <span className="text-lichen">—</span>
           ),
       },
+      // Campo: só o fiscal da usina recebe o mapa; mesma palavra e mesmo componente do detalhe do lote.
+      ...(situacoesLaboratorio
+        ? [
+            {
+              key: "laboratorio",
+              header: "Laboratório",
+              width: "190px",
+              render: (r: LoteListRow) => <SituacaoLaboratorioBadge situacao={situacoesLaboratorio[r.id] ?? "aguardando"} />,
+            } satisfies DataTableColumn<LoteListRow>,
+          ]
+        : []),
     ],
-    []
+    [situacoesLaboratorio]
   );
 
   return (

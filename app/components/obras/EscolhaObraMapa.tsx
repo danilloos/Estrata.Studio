@@ -321,7 +321,7 @@ export default function EscolhaObraMapa(props: EscolhaObraMapaProps) {
       )}
       {dica && (
         <div role="tooltip" style={{ left: dica.x + 12, top: dica.y + 12 }}
-          className="pointer-events-none absolute z-10 max-w-[260px] rounded-input bg-forest-ink px-2.5 py-1.5 text-app-label text-parchment shadow-sm">
+          className="pointer-events-none absolute z-10 max-w-[260px] rounded-input bg-forest-ink px-2.5 py-1.5 text-app-label text-parchment shadow-xs">
           {dica.texto}
         </div>
       )}

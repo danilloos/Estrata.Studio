@@ -134,6 +134,6 @@ describe("PilhaWorkspace — papel leitor (T-214 D2)", () => {
 
   it("quem escreve ve o gatilho de cadastrar pilha", () => {
     render(<PilhaWorkspace pilhasIniciais={PILHAS} obraLabel="L" usinas={[]} />);
-    expect(screen.getByText("+ Nova pilha")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "+ Nova pilha" })).toBeInTheDocument();
   });
 });

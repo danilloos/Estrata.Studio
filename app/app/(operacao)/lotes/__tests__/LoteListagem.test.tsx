@@ -231,14 +231,14 @@ describe("LoteListagem", () => {
 
     it("ir para próxima página navega para ?page=2", () => {
       renderLotes({ total: 120, page: 1 });
-      fireEvent.click(screen.getByText("próxima ›"));
+      fireEvent.click(screen.getByText("próxima"));
       expect(pushMock).toHaveBeenCalledWith("/lotes?page=2");
     });
 
     it("voltar para page=1 remove o param (não escreve page=1)", () => {
       currentSearch = "page=2";
       renderLotes({ total: 120, page: 2 });
-      fireEvent.click(screen.getByText("‹ anterior"));
+      fireEvent.click(screen.getByText("anterior"));
       expect(pushMock).toHaveBeenCalledWith("/lotes");
     });
   });

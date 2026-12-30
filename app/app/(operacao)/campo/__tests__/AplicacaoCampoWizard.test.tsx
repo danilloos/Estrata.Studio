@@ -23,6 +23,7 @@ vi.mock("@/lib/offline/submit", () => ({
 
 vi.mock("@/lib/offline/queue", () => ({
   buildAplicacaoOp: (fd: FormData) => ({ kind: "aplicacao", fd }),
+  uuid: () => crypto.randomUUID(), // 0199: o envio ganha identificador gerado no aparelho
 }));
 
 vi.mock("maplibre-gl", () => ({

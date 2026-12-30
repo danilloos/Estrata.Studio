@@ -9,23 +9,24 @@ vi.mock("maplibre-gl", () => ({
   },
 }));
 
-import { MapasConsolidado, corNc, raioPorValor } from "../MapasConsolidado";
+import { MapasConsolidado, corNc, normalizarEstoque, raioPorValor } from "../MapasConsolidado";
+import { CHART_COLORS } from "@/lib/theme/chart-colors";
 
 describe("corNc", () => {
   it("null → cinza (sem fichas avaliadas)", () => {
-    expect(corNc(null)).toBe("#889494");
+    expect(corNc(null)).toBe(CHART_COLORS.mist);
   });
 
   it("<5% → ok", () => {
-    expect(corNc(2)).toBe("#19B9B4");
+    expect(corNc(2)).toBe(CHART_COLORS.okDot);
   });
 
   it("entre 5% e 15% → atenção", () => {
-    expect(corNc(10)).toBe("#D7A84A");
+    expect(corNc(10)).toBe(CHART_COLORS.warnDot);
   });
 
   it(">15% → bloqueado", () => {
-    expect(corNc(20)).toBe("#B3352E");
+    expect(corNc(20)).toBe(CHART_COLORS.blockDot);
   });
 });
 
@@ -45,6 +46,19 @@ describe("raioPorValor", () => {
   it("escala por raiz quadrada — meio do domínio não é meio do raio", () => {
     // sqrt(50/100) ≈ 0.707 → 8 + 0.707*14 ≈ 17.9 → 18
     expect(raioPorValor(50, 100)).toBe(18);
+  });
+});
+
+describe("camada de ligante", () => {
+  it("todas as usinas têm o mesmo tamanho; o rótulo diz a situação da conta", () => {
+    const base = { latitude: -1, longitude: -2, saldoRapM3: 0 };
+    const pontos = normalizarEstoque([
+      { ...base, usinaId: "u1", nome: "Usina A", ligante: "saldo_baixo" },
+      { ...base, usinaId: "u2", nome: "Usina B", ligante: "sem_conta" },
+      { ...base, usinaId: "u3", nome: "Usina C", ligante: "em_dia", latitude: null },
+    ]);
+    expect(pontos.map((p) => p.label)).toEqual(["Usina A: Saldo baixo", "Usina B: Sem conta"]);
+    expect(new Set(pontos.map((p) => p.valor)).size).toBe(1);
   });
 });
 

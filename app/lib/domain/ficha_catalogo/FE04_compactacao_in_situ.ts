@@ -16,6 +16,7 @@
  */
 
 import type { FichaSpec, Formula } from "./_types";
+import { comFaixas } from "./_faixas_campos";
 
 const MAX_FUROS = 10;
 
@@ -77,7 +78,7 @@ const FORMULAS: readonly Formula[] = [
   },
 ];
 
-export const FE04_COMPACTACAO_IN_SITU: FichaSpec = {
+export const FE04_COMPACTACAO_IN_SITU: FichaSpec = comFaixas({
   fe_code: "FE04",
   familia: "solos_agregados",
   titulo: "Controle de compactação — frasco de areia",
@@ -163,7 +164,7 @@ export const FE04_COMPACTACAO_IN_SITU: FichaSpec = {
       name: "furos",
       label: "Furos (1 linha por furo)",
       tipo: "table_log_rows",
-      required: false,
+      required: true, // validar exige ao menos 1 registro preenchido (rascunho segue livre)
       tooltip: `Até ${MAX_FUROS} furos por ficha. A ficha só é aprovada se todos os furos forem aprovados.`,
       logRowsConfig: {
         maxLinhas: MAX_FUROS,
@@ -245,4 +246,4 @@ export const FE04_COMPACTACAO_IN_SITU: FichaSpec = {
   ],
   formulas: FORMULAS,
   outputs_principais: ["fe04_furos_total", "fe04_furos_aprovados", "fe04_status"],
-};
+});

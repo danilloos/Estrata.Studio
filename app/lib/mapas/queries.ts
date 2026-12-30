@@ -1,6 +1,7 @@
 import "server-only";
 import { createServerClient } from "@/lib/supabase-server";
-import { listEstoqueLigante } from "@/lib/estoque_ligante/queries";
+import { piorSituacao } from "@/lib/domain/ligante/conta";
+import { lerContasResumo } from "@/lib/ligante_conta/resumo";
 import { listEstoqueRap } from "@/lib/estoque_rap/queries";
 import { logger } from "@/lib/logger";
 import type {
@@ -21,11 +22,14 @@ function inicioDoMesCorrente(): string {
  * FEs/meses de `vw_kpi_taxa_nc` (soma de nc_count/avaliados, não média das
  * médias — evita distorcer o peso de meses/FEs com poucas fichas).
  */
-export async function getObraNc(obraId: string): Promise<MapaObraNc | null> {
+export async function getObraNc(obraId: string, verRelatorios = true): Promise<MapaObraNc | null> {
   const supabase = await createServerClient();
   const [{ data: obra, error: obraError }, { data: nc, error: ncError }] = await Promise.all([
     supabase.from("obra").select("id, nome, latitude, longitude").eq("id", obraId).maybeSingle(),
-    supabase.from("vw_kpi_taxa_nc").select("nc_count, avaliados").eq("obra_id", obraId),
+    // Campo: sem acesso a relatórios a taxa nem é consultada; o marcador da obra continua.
+    verRelatorios
+      ? supabase.from("vw_kpi_taxa_nc").select("nc_count, avaliados").eq("obra_id", obraId)
+      : Promise.resolve({ data: null, error: null }),
   ]);
 
   if (obraError || !obra) {
@@ -43,6 +47,7 @@ export async function getObraNc(obraId: string): Promise<MapaObraNc | null> {
     latitude: obra.latitude,
     longitude: obra.longitude,
     taxaNcPct: totalAvaliados > 0 ? Math.round((totalNc / totalAvaliados) * 10000) / 100 : null,
+    ...(verRelatorios ? {} : { semTaxa: true as const }),
   };
 }
 
@@ -89,14 +94,14 @@ export async function listUsinasProducao(obraId: string): Promise<MapaUsinaProdu
 }
 
 /**
- * Usinas com saldo de estoque (Mapas F6 + dashboard `/usinas`) — soma do saldo
- * de ligante entre ligantes e do RAP (m³), por usina. Latitude/longitude podem
- * ser null (usina sem georef não entra no mapa, mas entra na listagem).
+ * Usinas com a situação das contas de ligante e o saldo de RAP em m³ (Mapas F6 + dashboard `/usinas`). Toneladas de
+ * ligantes diferentes não se somam: vale a pior situação. Latitude/longitude podem ser null (usina sem georef não entra
+ * no mapa, mas entra na listagem).
  */
 export async function listUsinasEstoque(obraId: string): Promise<MapaUsinaEstoque[]> {
-  const [supabase, saldosLigante, saldosRap] = await Promise.all([
+  const [supabase, contas, saldosRap] = await Promise.all([
     createServerClient(),
-    listEstoqueLigante(obraId),
+    lerContasResumo(),
     listEstoqueRap(obraId),
   ]);
 
@@ -108,13 +113,6 @@ export async function listUsinasEstoque(obraId: string): Promise<MapaUsinaEstoqu
   if (error) logger.warn({ err: error }, "[mapas.listUsinasEstoque]");
   if (!usinas) return [];
 
-  const saldoLigantePorUsina = new Map<string, number>();
-  for (const s of saldosLigante) {
-    saldoLigantePorUsina.set(
-      s.usina_id,
-      (saldoLigantePorUsina.get(s.usina_id) ?? 0) + s.saldo_t
-    );
-  }
   const saldoRapPorUsina = new Map<string, number>();
   for (const s of saldosRap) {
     saldoRapPorUsina.set(
@@ -128,7 +126,7 @@ export async function listUsinasEstoque(obraId: string): Promise<MapaUsinaEstoqu
     nome: u.nome,
     latitude: u.latitude,
     longitude: u.longitude,
-    saldoLiganteT: saldoLigantePorUsina.get(u.id) ?? 0,
+    ligante: contas === null ? "indisponivel" : (piorSituacao(contas.filter((c) => c.usinaId === u.id).map((c) => c.situacao)) ?? "sem_conta"),
     saldoRapM3: saldoRapPorUsina.get(u.id) ?? 0,
   }));
 }

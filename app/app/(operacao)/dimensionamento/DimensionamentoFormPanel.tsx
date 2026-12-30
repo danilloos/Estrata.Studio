@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ExcluirIcon, SalvarIcon } from "@/components/icons/acao";
 import { useForm, useFieldArray } from "react-hook-form";
 import { useRouter } from "next/navigation";
 import { TrechoFields } from "@/components/trecho/TrechoFields";
@@ -47,7 +48,7 @@ function buildDefaults(
       km_final: 0,
       sentido: "crescente",
       pista: "principal",
-      faixa: "faixa_a",
+      faixa: "faixa_1",
       latitude: 0,
       longitude: 0,
       numero_n: 0,
@@ -64,7 +65,7 @@ function buildDefaults(
     km_final: d.km_final,
     sentido: d.sentido,
     pista: d.pista,
-    faixa: d.faixa,
+    faixa: d.faixa ?? "faixa_1",
     latitude: d.latitude,
     longitude: d.longitude,
     numero_n: d.numero_n,
@@ -205,7 +206,7 @@ export function DimensionamentoFormPanel({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label htmlFor="numero_n" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+            <label htmlFor="numero_n" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               Número N *
             </label>
             <input
@@ -222,7 +223,7 @@ export function DimensionamentoFormPanel({
             )}
           </div>
           <div>
-            <label htmlFor="numero_referencia" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+            <label htmlFor="numero_referencia" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               Nº da prancha / projeto de referência *
             </label>
             <input
@@ -238,7 +239,7 @@ export function DimensionamentoFormPanel({
         </div>
 
         <div>
-          <label htmlFor="projetista_nome" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+          <label htmlFor="projetista_nome" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
             Projetista *
           </label>
           <input
@@ -266,7 +267,7 @@ export function DimensionamentoFormPanel({
           {fields.map((field, i) => (
             <div key={field.id} className="flex items-end gap-2" data-testid={`dimensionamento-camada-row-${i}`}>
               <div className="flex-1">
-                <label className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+                <label className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
                   Tipo
                 </label>
                 <select
@@ -288,7 +289,7 @@ export function DimensionamentoFormPanel({
                 </select>
               </div>
               <div className="w-40">
-                <label className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+                <label className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
                   Espessura (cm)
                 </label>
                 <input
@@ -305,9 +306,10 @@ export function DimensionamentoFormPanel({
                 type="button"
                 onClick={() => remove(i)}
                 disabled={fields.length <= 1}
-                className="px-3 py-2 text-app-body text-status-block-text border border-subtle rounded-md hover:bg-status-block-bg disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                className="inline-flex items-center gap-2 px-3 py-2 text-app-body text-status-block-text border border-subtle rounded-md hover:bg-status-block-bg disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                 data-testid={`dimensionamento-camada-remover-${i}`}
               >
+                <ExcluirIcon width={16} height={16} />
                 Remover
               </button>
             </div>
@@ -324,7 +326,7 @@ export function DimensionamentoFormPanel({
       </fieldset>
 
       <div>
-        <label htmlFor="observacao" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+        <label htmlFor="observacao" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
           Observação
         </label>
         <textarea
@@ -351,9 +353,10 @@ export function DimensionamentoFormPanel({
         <button
           type="submit"
           disabled={pending}
-          className="btn btn-fill btn-sm disabled:opacity-60 disabled:cursor-not-allowed"
+          className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed"
           data-testid="dimensionamento-btn-salvar"
         >
+          <SalvarIcon width={20} height={20} />
           {pending ? "Salvando…" : isEdit ? "Atualizar" : "Cadastrar"}
         </button>
         <button

@@ -2,14 +2,14 @@ import "server-only";
 import { listAccessibleObras, podeEscrever, type ObraSummary } from "@/lib/auth";
 import { createServerClient } from "@/lib/supabase-server";
 import { countTarefasAtivasUsuario } from "@/lib/tarefa/queries";
-import { getTenantAccentVars } from "@/lib/theme/queries";
+import { contarPendentesDoMenu } from "@/lib/descarga/pendentes_menu";
 import { getPlatformContexto, listClientesAtivos, tocarAssuncaoAtual } from "@/lib/platform/queries";
 import { usuarioAceitouVigente } from "@/lib/lgpd/aceite";
 import { faixaKmTexto, kmTexto } from "@/lib/domain/obra/rotulo";
 import { irmasDoTh, nivelParaParams, selecionavel, rotuloPacote, LOTE_SEM } from "@/lib/domain/obra/hierarquia";
 import { ordenarPorKm } from "@/lib/domain/obra/ordem_km";
 import { logger } from "@/lib/logger";
-import { NOME_CURTO } from "@/lib/brand";
+import { NOME_PRODUTO } from "@/lib/brand";
 import { papelDoMenu, acessoAdminDoMenu } from "@/lib/nav";
 import type { SidebarContext } from "@/components/shell/Sidebar";
 import type { TopbarContext } from "@/components/shell/Topbar";
@@ -30,7 +30,10 @@ export interface ContextoShell {
   escreve: boolean;
   /** A obra pedida está entre as obras acessíveis do usuário (cookie velho de obra perdida = false). */
   obraAcessivel: boolean;
-  accentVars: Record<string, string>;
+  /** Cliente (tenant) efetivo: entra na chave do rascunho do aparelho. */
+  clienteId: string | null;
+  /** Cor do cadastro do cliente, para `AcentoDoCliente`. */
+  corAcento: string | null;
   sidebar: SidebarContext;
   /** `trecho` (T-281 G): o `Topbar` precisa repassá-lo ao `ContextSwitcher` (`trecho={context.trecho}`). */
   topbar: TopbarContext & { trecho?: TrechoSwitcher };
@@ -41,29 +44,38 @@ interface UsuarioShell {
   email?: string | null;
 }
 
-export async function montarContextoShell(user: UsuarioShell, obraId: string | null): Promise<ContextoShell> {
+/**
+ * `papelFixo` (0227): o laboratório não é membro da concessão e não tem obra ativa, então o papel de menu não sai do
+ * vínculo; o layout o passa direto. Sem ele, tudo como antes.
+ */
+export async function montarContextoShell(user: UsuarioShell, obraId: string | null, papelFixo?: string): Promise<ContextoShell> {
   const supabase = await createServerClient();
 
   // T-219 #17: 1ª onda — leituras que não dependem uma da outra saem juntas (eram 7 idas ao
   // banco em série em toda tela interna).
-  const [escreve, obrasAcessiveis, tenantRow, appUserRow, pc, tarefasCount, accentVars, aceitou] = await Promise.all([
+  const [escreve, obrasAcessiveis, tenantRow, appUserRow, pc, tarefasCount, aceitou, aplicacoesPendentes, vinculos, faixas] = await Promise.all([
     // T-214 D2: o leitor so le; o contexto esconde os controles de escrita.
     // Sem obra não chama o banco (`podeEscrever(null)` cairia no cookie, que aqui pode estar velho).
     obraId ? podeEscrever(obraId) : Promise.resolve(false),
     // Obras acessíveis agrupadas por concessão (projeto) — fonte única é a
     // mesma do login (listAccessibleObras, RLS resolve).
     listAccessibleObras(),
-    supabase.from("tenant").select("nome, logo_url").maybeSingle(),
+    supabase.from("tenant").select("id, nome, logo_url, logo_branca_url, cor_acento").maybeSingle(),
     supabase.from("app_user").select("nome, is_tenant_admin").eq("id", user.id).maybeSingle(),
     // T-209: a linha app_user do Master Admin some enquanto ele assume outro cliente.
     getPlatformContexto(),
     // T-63: badge do nav "Minhas Tarefas" (abertas + em_andamento atribuídas).
     countTarefasAtivasUsuario(),
-    // T-85: acento visual do tenant. Resolvido aqui (server) para o HTML já
-    // sair pintado — ver Shell.accentVars.
-    getTenantAccentVars(),
     // T-259: sem aceite da versão vigente dos Termos, a tela /aceite vem antes (Master da VDC não aceita).
     usuarioAceitouVigente(user.id),
+    // 0204: selo "Aplicação" = cadastros manuais pendentes da obra aberta, só para quem decide; falha = 0 (sem selo).
+    contarPendentesDoMenu(obraId),
+    // Papel na concessão ativa: os vínculos do próprio usuário (poucas linhas) saem na 1ª onda e a concessão ativa é
+    // escolhida abaixo, em memória, depois de lidas as obras (era uma 2ª ida em série). Sem obra não lê.
+    obraId ? supabase.from("projeto_membership").select("projeto_id, role").eq("user_id", user.id) : Promise.resolve({ data: null }),
+    // Km da 1ª faixa de cada obra: a RLS já limita as faixas às concessões do usuário (as mesmas das obras acessíveis);
+    // casa com as obras acessíveis em memória, abaixo.
+    lerFaixas(supabase),
   ]);
   const precisaAceitar = !aceitou && !pc?.isPlatformAdmin;
 
@@ -72,17 +84,15 @@ export async function montarContextoShell(user: UsuarioShell, obraId: string | n
   const obraAtiva = obraId ? obrasAcessiveis?.find((o) => o.id === obraId) : undefined;
   const projetoAtivoId = obraAtiva?.projeto_id;
 
-  // T-219 #17: 2ª onda — dependem só da 1ª e não uma da outra.
-  const [kmPorObra, membershipRes, clientes] = await Promise.all([
-    kmDaPrimeiraFaixa(supabase, obrasAcessiveis ?? []),
-    projetoAtivoId
-      ? supabase
-          .from("projeto_membership")
-          .select("role")
-          .eq("user_id", user.id)
-          .eq("projeto_id", projetoAtivoId)
-          .maybeSingle()
-      : Promise.resolve({ data: null }),
+  const kmPorObra = kmDaPrimeiraFaixa(faixas, obrasAcessiveis ?? []);
+  // Mesmo resultado da leitura filtrada por usuário e concessão: o vínculo da concessão ativa, ou nada (sem vínculo, erro
+  // de leitura ou sem concessão ativa: cai no papel da obra, abaixo).
+  const papelNaConcessao = projetoAtivoId
+    ? ((vinculos.data ?? []) as { projeto_id: string; role: string }[]).find((v) => v.projeto_id === projetoAtivoId)?.role
+    : undefined;
+
+  // T-219 #17: só o Master tem 2ª onda (seletor de clientes depende do contexto de plataforma da 1ª).
+  const [clientes] = await Promise.all([
     // T-209: seletor de cliente só para Master Admin.
     pc?.isPlatformAdmin ? listClientesAtivos() : Promise.resolve([]),
     // T-262: marca "ainda aqui" na trilha enquanto o Master assume um cliente.
@@ -127,7 +137,7 @@ export async function montarContextoShell(user: UsuarioShell, obraId: string | n
   // Nome do usuário — app_user se houver, senão email.
   const userNome = appUserRow.data?.nome ?? pc?.usuarioNome ?? user.email ?? "Usuário";
 
-  const papelCadastrado: string | null = membershipRes.data?.role ?? obraAtiva?.role ?? null;
+  const papelCadastrado: string | null = papelFixo ?? papelNaConcessao ?? obraAtiva?.role ?? null;
   // Topbar: fallback antigo, intacto.
   const userRole = papelCadastrado ?? "operador";
   // T-275: papel que define o MENU lateral (regra em `papelDoMenu`): admin do cliente e Master
@@ -138,22 +148,29 @@ export async function montarContextoShell(user: UsuarioShell, obraId: string | n
   const papelMenu = papelDoMenu({ papelCadastrado, tenantAdmin, platformAdmin });
   // T-275 M3: grupos da administração (e Plataforma, só Master) no mesmo menu.
   const acessoAdmin = acessoAdminDoMenu({ tenantAdmin, platformAdmin });
+  const tenantNome = (tenantRow.data?.nome as string | null) ?? NOME_PRODUTO;
+  const logoUrl = (tenantRow.data?.logo_url as string | null) ?? null;
+  const logoBrancaUrl = (tenantRow.data?.logo_branca_url as string | null) ?? null;
 
   return {
     precisaAceitar,
     escreve,
     obraAcessivel: obraAtiva !== undefined,
-    accentVars,
-    sidebar: { tarefasCount, papel: papelMenu, ...acessoAdmin },
+    clienteId: (tenantRow.data?.id as string | undefined) ?? null,
+    corAcento: (tenantRow.data?.cor_acento as string | null) ?? null,
+    sidebar: { tarefasCount, aplicacoesPendentes, papel: papelMenu, cliente: { nome: tenantNome, logoUrl, logoBrancaUrl }, ...acessoAdmin },
     topbar: {
       concessoes,
       ...(trecho ? { trecho } : {}),
-      logoUrl: (tenantRow.data?.logo_url as string | null) ?? null,
-      tenantNome: (tenantRow.data?.nome as string | null) ?? NOME_CURTO,
+      // Só o laboratório passa `papelFixo` (sem obra ativa): a barra mostra só o nome do cliente.
+      ...(papelFixo !== undefined ? { soLaboratorio: true } : {}),
+      logoUrl,
+      tenantNome,
       trechoNome: null,
       userInitials: initialsOf(userNome),
       userNome,
       userRole,
+      userId: user.id,
       cliente: pc?.isPlatformAdmin
         ? { origem: pc.origem, ativo: pc.ativo, assumindo: pc.assumindo, clientes }
         : undefined,
@@ -232,36 +249,39 @@ function montarTrecho(
 type FaixaKmRow = { obra_id: string; ordem: number; rodovia: string; km_inicial: number; km_final: number };
 
 /**
- * T-208: texto de km da 1ª faixa de cada obra, para o menu da topbar distinguir
- * obras de mesmo título. Uma leitura pela RLS do usuário; falhou, o menu segue sem km.
+ * T-208: faixas lidas pela RLS do usuário (`obra_faixa_select`: concessões dele, as mesmas das obras acessíveis), sem
+ * esperar a lista de obras. Falhou: `null` e o menu segue sem km.
  */
-async function kmDaPrimeiraFaixa(
-  supabase: Awaited<ReturnType<typeof createServerClient>>,
-  obras: { id: string; projeto_id: string; nome: string }[]
-): Promise<KmDasObras> {
+async function lerFaixas(supabase: Awaited<ReturnType<typeof createServerClient>>): Promise<FaixaKmRow[] | null> {
+  try {
+    const { data, error } = await supabase.from("obra_faixa").select("obra_id, ordem, rodovia, km_inicial, km_final");
+    if (error) throw error;
+    return (data ?? []) as unknown as FaixaKmRow[];
+  } catch (err) {
+    logger.warn({ err }, "[shell.contexto] km das obras indisponível; menu sem km");
+    return null;
+  }
+}
+
+/**
+ * T-208: texto de km da 1ª faixa de cada obra acessível, para o menu da topbar distinguir
+ * obras de mesmo título. Faixa de obra que não está entre as acessíveis é ignorada.
+ */
+function kmDaPrimeiraFaixa(faixas: FaixaKmRow[] | null, obras: { id: string; nome: string }[]): KmDasObras {
   const km = new Map<string, string>();
   const soKm = new Map<string, string>();
   const num = new Map<string, { km_inicial: number; km_final: number }>();
-  if (obras.length === 0) return { km, soKm, num };
-  try {
-    const { data, error } = await supabase
-      .from("obra_faixa")
-      .select("obra_id, ordem, rodovia, km_inicial, km_final")
-      .in("projeto_id", [...new Set(obras.map((o) => o.projeto_id))]);
-    if (error) throw error;
-    const primeira = new Map<string, FaixaKmRow>();
-    for (const f of (data ?? []) as unknown as FaixaKmRow[]) {
-      const atual = primeira.get(f.obra_id);
-      if (!atual || f.ordem < atual.ordem) primeira.set(f.obra_id, f);
-    }
-    const nomes = new Map(obras.map((o) => [o.id, o.nome]));
-    for (const [obraId, f] of primeira) {
-      km.set(obraId, faixaKmTexto(f, nomes.get(obraId)));
-      soKm.set(obraId, `km ${kmTexto(f.km_inicial)}${f.km_final === f.km_inicial ? "" : `–${kmTexto(f.km_final)}`}`);
-      num.set(obraId, { km_inicial: Number(f.km_inicial), km_final: Number(f.km_final) });
-    }
-  } catch (err) {
-    logger.warn({ err }, "[shell.contexto] km das obras indisponível; menu sem km");
+  const nomes = new Map(obras.map((o) => [o.id, o.nome]));
+  const primeira = new Map<string, FaixaKmRow>();
+  for (const f of faixas ?? []) {
+    if (!nomes.has(f.obra_id)) continue;
+    const atual = primeira.get(f.obra_id);
+    if (!atual || f.ordem < atual.ordem) primeira.set(f.obra_id, f);
+  }
+  for (const [obraId, f] of primeira) {
+    km.set(obraId, faixaKmTexto(f, nomes.get(obraId)));
+    soKm.set(obraId, `km ${kmTexto(f.km_inicial)}${f.km_final === f.km_inicial ? "" : `–${kmTexto(f.km_final)}`}`);
+    num.set(obraId, { km_inicial: Number(f.km_inicial), km_final: Number(f.km_final) });
   }
   return { km, soKm, num };
 }

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { getLimiteEfetivo } from "./queries";
+import { getLimiteEfetivo, lerLimitesDoUsuario } from "./queries";
 import { LIM_POR_FICHA, limsDaFicha } from "./ficha_lims";
 import { LIMITE_NORMATIVO_DEFAULTS, LIMITE_PARAMETROS, type LimiteTipo } from "./schema";
 
@@ -18,9 +18,11 @@ export async function getLimitesFichaFlatValues(
 
   const params = LIMITE_PARAMETROS.filter((p) => p.lim !== null && lims.includes(p.lim));
   const tipos = [...new Set(params.map((p) => p.tipo))];
+  // Uma leitura das linhas para todos os tipos (antes, uma por tipo).
+  const linhas = await lerLimitesDoUsuario();
   const valores = new Map<LimiteTipo, Record<string, number>>(
     await Promise.all(
-      tipos.map(async (t) => [t, (await getLimiteEfetivo(obraId, t)) as Record<string, number>] as const)
+      tipos.map(async (t) => [t, (await getLimiteEfetivo(obraId, t, linhas)) as Record<string, number>] as const)
     )
   );
 

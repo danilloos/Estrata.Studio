@@ -6,8 +6,19 @@
 
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { ProducaoAplicacaoChart } from "../ProducaoAplicacaoChart";
+import { ProducaoAplicacaoChart, formatarToneladasTooltip } from "../ProducaoAplicacaoChart";
 import type { BiMensalRow } from "@/lib/bi/schema";
+
+describe("formatarToneladasTooltip", () => {
+  it("formata em pt-BR com uma casa e sufixo t", () => {
+    expect(formatarToneladasTooltip(1234.56)).toBe("1.234,6 t");
+    expect(formatarToneladasTooltip("80")).toBe("80 t");
+    expect(formatarToneladasTooltip(0)).toBe("0 t");
+  });
+  it("sem valor (recharts 3 pode mandar undefined) mostra traço, não NaN", () => {
+    expect(formatarToneladasTooltip(undefined)).toBe("—");
+  });
+});
 
 function rowFixture(
   mes: string,

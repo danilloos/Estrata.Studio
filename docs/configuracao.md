@@ -24,6 +24,7 @@ O aplicativo fala com três serviços: o banco (conexão direta do dono, só no 
 |---|---|---|---|---|
 | `DATABASE_URL_ADMIN` | Sim | Execução | Conexão Postgres do **dono** do banco. Usada em operações privilegiadas, no `/api/health` e no comando da primeira empresa. Sem ela o health responde 503 com `"db":"unreachable"` e essas operações falham. Nunca vai ao navegador. | `postgresql://dono:SENHA@db:5432/estrata` |
 | `NEON_DATABASE_URL` | Não | Execução | Nome antigo, aceito só como alternativa quando `DATABASE_URL_ADMIN` não existe. Em instalação nova use `DATABASE_URL_ADMIN`. | (igual ao acima) |
+| `TOPOGRAFIA_DATABASE_URL` | Não | Comando | Conexão do dono do banco usada só pelos comandos de linha de comando `npm run topografia:landxml` (carga da topografia) e `npm run superficie:carga` (carga da superfície topográfica inteira). O aplicativo não lê esta variável; defina-a apenas no terminal de quem roda a carga. Sem ela, `superficie:carga` sai com código 2. | `postgresql://dono:SENHA@db:5432/estrata` |
 | `AUTH_BASE_URL` | Sim (esta ou `NEON_AUTH_BASE_URL`) | Execução | Endereço do serviço de login, com o caminho base (`/auth`). Sem ele ninguém consegue entrar (`[session] ... não configurada`). | `http://auth:3000/auth` |
 | `NEON_AUTH_BASE_URL` | Sim (esta ou `AUTH_BASE_URL`) | Execução | Mesmo papel de `AUTH_BASE_URL`, nome usado com login gerenciado. Se as duas existem, **vale `NEON_AUTH_BASE_URL`**. | `https://login.exemplo.com.br/auth` |
 | `DATA_API_URL` | Sim (esta ou `NEON_DATA_API_URL`) | Execução | Endereço da API de dados (raiz do PostgREST). Sem ele as telas não leem dados. | `http://rest:3000` |
@@ -38,6 +39,8 @@ O endereço do login, da API de dados e da origem é lido num só ponto, `app/li
 ## 3. Arquivos (armazenamento S3)
 
 Fotos, anexos e relatórios ficam num bucket compatível com S3. O navegador baixa por links assinados direto no armazenamento, então `STORAGE_S3_ENDPOINT` precisa ser alcançável **do aplicativo e do navegador**, com o mesmo nome (a assinatura depende do cabeçalho `Host`).
+
+O comando `npm run superficie:carga` (carga da superfície topográfica inteira) também lê `STORAGE_S3_ENDPOINT`, `STORAGE_S3_BUCKET`, `STORAGE_S3_ACCESS_KEY_ID`, `STORAGE_S3_SECRET_ACCESS_KEY` e, se houver, `STORAGE_S3_REGION`, do terminal de quem roda o comando. O endereço do armazenamento e o do banco (`TOPOGRAFIA_DATABASE_URL`) precisam ser alcançáveis **dessa máquina**; sem as quatro obrigatórias o comando sai com código 2.
 
 | Variável | Obrigatória | Lida em | Padrão e efeito se faltar | Exemplo |
 |---|---|---|---|---|
@@ -97,7 +100,7 @@ Observações:
 
 - Se todos os fornecedores ficam no Brasil, os textos dizem que não há transferência internacional. Se algum fica fora, os textos pedem as cláusulas-padrão da ANPD.
 - Os textos são modelos. As medidas de segurança (Anexo I) e as frases sobre fornecedores nas finalidades da política descrevem uma instalação de referência. Faça a revisão jurídica do operador antes de publicar.
-- Trocar a entidade operadora, ou os fornecedores de forma relevante, exige subir `TERMOS_VERSAO` (em `app/lib/lgpd/termos.ts`) para todos aceitarem de novo. Mudar só o contato não exige.
+- Trocar a entidade operadora, ou os fornecedores de forma relevante, exige subir `TERMOS_VERSAO` (em `app/lib/lgpd/termos.ts`), para a mudança ficar registrada nas páginas e nos próximos aceites. Isso não pede novo aceite a ninguém: o novo aceite só nasce de uma nova versão da política cadastrada pelo cliente. Mudar só o contato não exige.
 - No `.env` do servidor próprio, `INSTALACAO_SUBOPERADORES` vai entre aspas simples, porque o JSON tem aspas duplas.
 
 ## 6. Conta cancelada
@@ -110,9 +113,11 @@ Observações:
 
 O mapa mostra um aviso ("Mapa indisponível") quando não há estilo configurado nem chave do MapTiler.
 
+**Servidor próprio:** o padrão é o estilo aberto "liberty" do OpenFreeMap (`https://tiles.openfreemap.org/styles/liberty`), sem chave. O `.env.exemplo` traz esse valor; o compose também o usa quando `MAPA_ESTILO_URL` nem existe no `.env`. O navegador de cada usuário precisa de internet até `tiles.openfreemap.org` (a CSP libera esse endereço a partir da variável). Não há satélite. É serviço de terceiro, sem contrato e sem garantia de disponibilidade. A atribuição OpenStreetMap/OpenMapTiles aparece no mapa. Para usar a chave do MapTiler: deixe `MAPA_ESTILO_URL=` vazio, preencha `NEXT_PUBLIC_MAPTILER_KEY` e reconstrua a imagem. A instalação hospedada (chave do MapTiler) não muda.
+
 | Variável | Obrigatória | Lida em | Padrão e efeito se faltar | Exemplo |
 |---|---|---|---|---|
-| `MAPA_ESTILO_URL` | Não | Execução | Endereço do estilo (`style.json`) de um servidor de mapas. Vence a chave do MapTiler quando as duas existem. O servidor entrega o valor ao navegador a cada página; o host entra na CSP. Só `http` e `https`. | `https://mapas.exemplo.com.br/estilo.json` |
+| `MAPA_ESTILO_URL` | Não | Execução | Endereço do estilo (`style.json`) de um servidor de mapas. Vence a chave do MapTiler quando as duas existem. O servidor entrega o valor ao navegador a cada página; o host entra na CSP. Só `http` e `https`. O **navegador de cada usuário** busca o estilo (e as peças do mapa que ele indica) direto desse servidor: o computador do usuário precisa de acesso a ele, mesmo numa rede local. | `https://mapas.exemplo.com.br/estilo.json` |
 | `MAPA_ESTILO_HIBRIDO_URL` | Não | Execução | Estilo de satélite. Sem ele, o mapa híbrido usa o estilo base. | `https://mapas.exemplo.com.br/satelite.json` |
 | `NEXT_PUBLIC_MAPTILER_KEY` | Não | Construção | Chave do MapTiler (plano gratuito serve para começar). Sem ela e sem `MAPA_ESTILO_URL`, o mapa mostra o aviso. | `sua-chave` |
 | `NEXT_PUBLIC_MAPA_ESTILO_URL` | Não | Construção | Alternativa de construção a `MAPA_ESTILO_URL`. A imagem `app/Dockerfile.prod` **não declara** este argumento, então passá-lo ao `docker build` não tem efeito: use `MAPA_ESTILO_URL`. | `https://mapas.exemplo.com.br/estilo.json` |
@@ -143,8 +148,11 @@ Estas variáveis são do serviço de login do servidor próprio. Quem usa login 
 | `AUTH_JWKS_ESPERA_MS` | Não | Execução | Espera, em milissegundos, entre criar a chave nova e emitir o primeiro token com ela. Padrão `500` (0 a 5000). | `500` |
 | `AUTH_JWKS_ROTACAO_DIAS` | Não | Execução | Idade, em dias, em que a chave de assinatura rotaciona. Padrão `90`; `0` nunca rotaciona. | `90` |
 | `AUTH_JWKS_GRACA_DIAS` | Não | Execução | Dias em que a chave antiga continua valendo depois da rotação. Padrão `2`. | `2` |
+| `AUTH_JWT_VALIDADE_S` | Não | Execução | Segundos de vida do token de acesso. Padrão `300` (120 a 900). Depois de "Sair" ou de trocar a senha, o token que o navegador já tinha vale até vencer; o aplicativo o renova sozinho 60 s antes do fim. Abaixo de 120 a renovação ficaria quase contínua. | `300` |
 | `AUTH_MIGRACAO_URL` | Não | Execução | Usada só pelo comando `npm run migrar` do serviço: conexão do **dono** do banco. Sem ela vale `DATABASE_URL`. | `postgresql://postgres:SENHA@db:5432/estrata` |
 | `AUTH_DB_PAPEL` | Não | Execução | Papel que o `npm run migrar` autoriza no esquema `neon_auth`. Padrão `auth_servico`. | `auth_servico` |
+
+Sem variável de ambiente própria: a espera crescente nas tentativas de senha (por conta e por lugar: 0, 0, 0, 5, 15, 30, 60, 120, 300 e 900 segundos, esquecida depois de 24 horas; teto de 50 falhas por dia por conta, que liga um modo cauteloso por 24 horas, no qual os lugares desconhecidos dividem 10 tentativas por hora; lugares conhecidos por 30 dias) e a pausa de 10 segundos depois de uma renovação de token que falhou por indisponibilidade são fixas (banco, migration `0188`, e código do aplicativo). Não há parâmetro para ajustá-las. Os identificadores de conta e de lugar são hashes feitos com `CONTA_EMAIL_PEPPER` (seção 6); sem ela o aplicativo usa SHA-256 simples e avisa no log, e o IP fica fácil de adivinhar por força bruta. Trocar o segredo apenas zera as esperas em andamento.
 
 ## 10. Variáveis só da pilha de servidor próprio
 
@@ -157,15 +165,15 @@ Estas variáveis são lidas pelo `docker compose` e pelos scripts de `deploy/ser
 | `ARQUIVOS_HOST` | Sim | Nome do armazenamento no proxy (segundo nome). | `arquivos.exemplo.com.br` |
 | `PROXY_PORTA` | Não | Porta HTTPS do proxy. Padrão `443`. | `443` |
 | `PROXY_HTTP_PORTA` | Não | Porta HTTP do proxy (usada para obter certificado). Padrão `80`. | `80` |
-| `PROXY_BIND` | Não | Interface em que o proxy escuta. Padrão `0.0.0.0`; use `127.0.0.1` para ensaiar só na própria máquina. | `0.0.0.0` |
+| `PROXY_BIND` | Não | Interface em que o proxy escuta. Padrão `0.0.0.0` (toda a rede); use o IP do servidor na rede local para escutar só nele, ou `127.0.0.1` para ensaiar só na própria máquina. O firewall do sistema continua valendo: abra as portas ([`instalacao.md`](instalacao.md), "Rede local sem domínio"). | `192.0.2.10` |
 | `APP_URL` | Sim | Endereço público do aplicativo; vira `NEXT_PUBLIC_APP_URL` na construção e `AUTH_ORIGIN`. | `https://app.exemplo.com.br` |
 | `ARQUIVOS_URL` | Sim | Endereço público do armazenamento; vira `STORAGE_S3_ENDPOINT`. | `https://arquivos.exemplo.com.br` |
-| `CA_EXTRA` | Não | Certificado raiz local do proxy. Só na primeira execução em `https://localhost`; em domínio real fica vazio. | `/proxy-ca/root.crt` |
+| `CA_EXTRA` | Não | Certificado raiz da autoridade interna do proxy. **Obrigatório** quando os nomes têm certificado interno do Caddy: `localhost`, `*.localhost`, `*.internal` e `*.local` (o `gerar-env.sh` já o preenche). Sem ele o aplicativo não fala com o armazenamento de arquivos (erro UNABLE_TO_GET_ISSUER_CERT_LOCALLY no registro) e fotos e anexos falham. Em domínio público fica vazio. Não faz os navegadores confiarem: cada computador instala o `root.crt` ([`instalacao.md`](instalacao.md), "Rede local sem domínio"). | `/proxy-ca/root.crt` |
 | `POSTGRES_DB` | Não | Nome do banco. Padrão `estrata`. | `estrata` |
 | `POSTGRES_PASSWORD` | Sim | Senha do superusuário `postgres` do banco. | `48-caracteres-hexadecimais` |
 | `REST_SENHA` | Sim | Senha do papel `authenticator` da API de dados. | `48-caracteres-hexadecimais` |
 | `AUTH_DB_SENHA` | Sim | Senha do papel `auth_servico` do login. | `48-caracteres-hexadecimais` |
-| `CORREIO_PORTA` | Não | Porta (só em `127.0.0.1`) da tela do servidor de e-mail de teste. Padrão `8025`. | `8025` |
+| `CORREIO_PORTA` | Não | Porta (só em `127.0.0.1`) da tela do servidor de e-mail de teste. Padrão `8025`. Esse servidor perde as mensagens quando a pilha reinicia. | `8025` |
 
 Também vêm do `.env` e já constam nas seções anteriores: `BETTER_AUTH_SECRET`, `CONTA_EMAIL_PEPPER`, `STORAGE_S3_*`, `EMAIL_REMETENTE`, `SMTP_*`, `MAPA_ESTILO_URL`, `NEXT_PUBLIC_MAPTILER_KEY`, `INSTALACAO_*`, `AUTH_JWKS_*` e `LOG_LEVEL`.
 
@@ -180,6 +188,20 @@ No compose, o aplicativo recebe `AUTH_BASE_URL`, `DATA_API_URL`, `AUTH_ORIGIN`, 
 | `NODE_ENV` | aplicativo, comando da primeira empresa | `production` nas imagens. O comando da primeira empresa precisa dela para exigir o endereço público. |
 | `BASE`, `TELAS_EMAIL`, `SENHA_ARQUIVO`, `TELAS_OBRA`, `TELAS_FICHA` | `app/scripts/medir-largura-celular.mjs` | Endereço do aplicativo no ar, usuário de teste, arquivo com a senha dele, obra e ficha usadas na medição. |
 | `LARGURAS`, `ALTURA_REF`, `SO`, `ROTAS_JSON`, `SAIDA`, `JSON_SAIDA` | `app/scripts/medir-largura-celular.mjs` | Larguras e altura da janela, filtro de telas, lista extra de rotas, pasta das capturas e arquivo do resultado. |
+
+## 12. Segredos do GitHub da cópia diária
+
+Não são variáveis do aplicativo: ficam em **Settings, Secrets and variables, Actions** do repositório e só o fluxo `.github/workflows/copia-diaria.yml` os lê. Sem os obrigatórios, o fluxo agendado termina com o aviso "Cópia desligada" e o manual falha com a lista do que falta. Os valores de armazenamento são os mesmos da cópia antiga (`BACKUP_S3_*`), cadastrados com estes nomes novos; a cópia nova grava só na pasta `estrata/db-backups/` do bucket. Passo a passo e origem de cada valor: [`backup.md`](backup.md), seção 6.
+
+| Segredo | Obrigatório | Lido em | Efeito se faltar | Exemplo |
+|---|---|---|---|---|
+| `COPIA_BANCO_URL` | Sim | Fluxo da cópia | Sem ele a cópia não roda. Endereço de conexão direta (sem `-pooler`) de um usuário só de leitura. | `postgresql://leitor:senha@servidor:5432/estrata` |
+| `COPIA_AGE_RECIPIENT` | Sim | Fluxo da cópia | Sem ele a cópia não roda: o arquivo nunca sobe sem cifra. Chave pública do age. | `age1...` |
+| `COPIA_S3_ENDPOINT` | Sim | Fluxo da cópia | Sem ele a cópia não roda. Endereço do armazenamento privado. | `https://conta.r2.cloudflarestorage.com` |
+| `COPIA_S3_BUCKET` | Sim | Fluxo da cópia | Sem ele a cópia não roda. Nome do bucket privado. | `copias-estrata` |
+| `COPIA_S3_ACCESS_KEY_ID` | Sim | Fluxo da cópia | Sem ele a cópia não roda. | `identificador-da-chave` |
+| `COPIA_S3_SECRET_ACCESS_KEY` | Sim | Fluxo da cópia | Sem ele a cópia não roda. | `senha-da-chave` |
+| `COPIA_AGE_IDENTITY` | Não | Fluxo da cópia | Sem ele o fluxo não reabre o arquivo cifrado no teste (a restauração é testada antes de cifrar). Chave privada do age; só cadastre se aceitar guardá-la no GitHub. | `AGE-SECRET-KEY-...` |
 
 ## Divergências conhecidas entre os modelos
 

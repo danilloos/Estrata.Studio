@@ -14,16 +14,20 @@
  * interval 60s, queue-changed dos enqueues).
  */
 
+import { EnviarArquivoIcon } from "@/components/icons/acao";
 import { useEffect, useState } from "react";
 import { useOfflineQueue } from "@/lib/offline/useOfflineQueue";
 import { definirOrigemOffline } from "@/lib/offline/origem";
 import type { OrigemOffline } from "@/lib/offline/protocol";
 import { OFFLINE_KIND_LABEL } from "@/lib/offline/protocol";
+import { definirContextoRascunho } from "@/lib/rascunho/contexto";
 
-export function ConnectivityPortal({ origem }: { origem?: OrigemOffline }) {
+export function ConnectivityPortal({ origem, clienteId }: { origem?: OrigemOffline; clienteId?: string | null }) {
 // T-214 B-01: informa obra + usuário à fila (o cookie da obra é httpOnly).
 // Na renderização, antes dos efeitos que drenam a fila.
 definirOrigemOffline(origem ?? null);
+// Rascunho automático: usuário + cliente + obra. Sem um deles, o rascunho fica desligado.
+definirContextoRascunho(origem && clienteId ? { userId: origem.userId, obraId: origem.obraId, clienteId } : null);
 const { online, draining, pendingCount, errorCount, outraObraCount, items, dismiss, retry } =
 useOfflineQueue();
 const [open, setOpen] = useState(false);
@@ -66,20 +70,26 @@ registration = undefined;
 }, []);
 
 // ---------------------------------------------------------------- render
-const errorItems = items?.filter((op) => op.status === "error") ?? [];
+const resumo = [
+pendingCount > 0 && `${pendingCount} a enviar`,
+errorCount > 0 && `${errorCount} com erro`,
+outraObraCount > 0 && `${outraObraCount} de outra obra`,
+]
+.filter(Boolean)
+.join(" · ");
 
 return (
 <>
 {/* Portal canto inferior direito */}
-{(pendingCount > 0 || errorCount > 0 || !online) && (
-<div className="fixed bottom-4 right-4 z-[60] flex flex-col items-end gap-2 max-w-[380px]">
+{(resumo || !online) && (
+<div className="fixed bottom-4 right-4 z-60 flex flex-col items-end gap-2 max-w-[380px]">
 {/* Lista expansível */}
 {open && (items?.length ?? 0) > 0 && (
 <div
 data-offline-list
 className="bg-white rounded-lg border border-black/10 shadow-lg w-full max-h-[320px] overflow-y-auto"
 >
-<div className="px-3.5 py-2.5 border-b border-black/5 text-[11px] font-semibold uppercase tracking-wide text-black/50">
+<div className="px-3.5 py-2.5 border-b border-black/5 text-[13px] font-semibold text-black/50">
 Lançamentos offline
 </div>
 <ul className="list-none p-0 m-0">
@@ -103,16 +113,16 @@ aria-hidden
 <div className="text-[12.5px] font-semibold text-black/80 truncate">
 {OFFLINE_KIND_LABEL[op.kind]}
 </div>
-<div className="text-[11.5px] text-black/55 truncate">
+<div className="text-[12px] text-black/55 truncate">
 {op.summary}
 </div>
 {op.status === "error" && op.lastError && (
-<div className="text-[11px] text-status-block-text mt-1" role="alert">
+<div className="text-[12px] text-status-block-text mt-1" role="alert">
 {op.lastError}
 </div>
 )}
 {op.status !== "error" && op.attempts > 0 && (
-<div className="text-[11px] text-black/40 mt-0.5">
+<div className="text-[12px] text-black/40 mt-0.5">
 aguardando rede · {op.attempts} tentativa(s)
 </div>
 )}
@@ -122,14 +132,14 @@ aguardando rede · {op.attempts} tentativa(s)
 <button
 type="button"
 onClick={() => void retry(op.id)}
-className="inline-flex min-h-11 min-w-11 items-center justify-center px-2 text-[11px] font-semibold text-forest-ink hover:underline"
+className="inline-flex min-h-11 min-w-11 items-center justify-center px-2 text-[12px] font-semibold text-forest-ink hover:underline"
 >
 tentar de novo
 </button>
 <button
 type="button"
 onClick={() => void dismiss(op.id)}
-className="inline-flex min-h-11 min-w-11 items-center justify-center px-2 text-[11px] text-black/45 hover:underline"
+className="inline-flex min-h-11 min-w-11 items-center justify-center px-2 text-[12px] text-black/45 hover:underline"
 >
 descartar
 </button>
@@ -152,7 +162,7 @@ className="bg-status-warn-bg text-status-warn-text border border-status-warn-dot
 Sem conexão — lançamentos salvos offline
 </span>
 )}
-{(pendingCount > 0 || errorCount > 0 || outraObraCount > 0) && (
+{resumo && (
 <button
 title={outraObraCount > 0 ? "Registros feitos em outra obra: entre naquela obra para enviá-los." : undefined}
 type="button"
@@ -162,17 +172,11 @@ onClick={() => setOpen((v) => !v)}
 className={`rounded-lg px-3 py-2 text-[12px] font-semibold border transition-colors ${
 errorCount > 0
 ? "bg-status-block-dot/10 text-status-block-text border-status-block-dot hover:bg-status-block-dot/20"
-: "bg-white text-black/70 border-black/15 hover:bg-black/[0.04]"
+: "bg-white text-black/70 border-black/15 hover:bg-black/4"
 }`}
 >
-{draining && <span className="inline-block animate-pulse mr-1.5">⇅</span>}
-{pendingCount > 0
-? `${pendingCount} pendente(s) de sync`
-: errorCount > 0
-? `${errorCount} com erro`
-: "sincronizado"}
-{errorCount > 0 && ` · ${errorCount} erro(s)`}
-{outraObraCount > 0 && ` · ${outraObraCount} de outra obra`}
+{draining && <EnviarArquivoIcon width={16} height={16} className="mr-1.5 inline animate-pulse" />}
+{resumo}
 </button>
 )}
 </div>

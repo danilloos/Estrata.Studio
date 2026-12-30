@@ -23,8 +23,13 @@ describe("Next sincroniza pushState nativo com useSearchParams", () => {
   });
 
   it("o botão Voltar (popstate) leva a URL anterior ao roteador (traverse)", () => {
+    // Next 15: o listener chamava `dispatchTraverseAction(window.location.href, ...)` direto.
+    // Next 16: o listener chama `handlePopState(event.state)`, que chama `traverse(window.location.href, ...)`.
     const inicio = fonte.indexOf("const onPopState");
     expect(inicio).toBeGreaterThan(-1);
-    expect(fonte.slice(inicio, inicio + 3000)).toMatch(/dispatchTraverseAction\)?\(window\.location\.href/);
+    expect(fonte.slice(inicio, inicio + 300)).toContain("handlePopState(event.state)");
+    const funcao = fonte.indexOf("function handlePopState(");
+    expect(funcao).toBeGreaterThan(-1);
+    expect(fonte.slice(funcao, funcao + 1500)).toMatch(/traverse\)?\(window\.location\.href/);
   });
 });

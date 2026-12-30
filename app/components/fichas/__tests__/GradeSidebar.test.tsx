@@ -609,7 +609,8 @@ describe("GradeSidebar — formatValue", () => {
     const value = container.querySelector(
       '[data-output-name="isc_cbr_classificacao"] [data-output-value]'
     );
-    expect(value?.textContent).toBe("1.85");
+    // D-03c: decimal em pt-BR (vírgula).
+    expect(value?.textContent).toBe("1,85");
   });
 
   it("número inteiro mantém formato", () => {

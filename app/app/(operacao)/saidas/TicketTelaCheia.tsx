@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { avisarSeSessaoExpirada } from "@/lib/session-timeout";
 import { TicketCarga } from "@/components/carga/TicketCarga";
 import { inputCls } from "@/components/ui/inputCls";
 import {
@@ -15,7 +16,7 @@ import {
 } from "@/lib/carga/actions";
 import { CONFERENCIA_MOTIVO_LABEL, CONFERENCIA_STATUS_LABEL } from "@/lib/carga/status";
 import { reduzirFoto } from "@/lib/caminhao/reduzirFoto";
-import { formatDecimal, formatKm } from "@/lib/domain/format";
+import { formatDecimal, formatKm, FUSO_PADRAO } from "@/lib/domain/format";
 import { formatarPlaca } from "@/lib/domain/placa";
 import { linkWhatsapp } from "@/lib/domain/telefone";
 import { mensagemMotorista } from "@/lib/domain/carga/ticket";
@@ -73,11 +74,11 @@ export function TicketTelaCheia({ detalhe, url, voltar, podeRegistrar, podeEncer
 
   if (!montado) return null;
   return createPortal(
-    <div className="fixed inset-0 z-[70] overflow-y-auto bg-paper px-4 py-5 space-y-4" data-testid="ticket-tela-cheia">
+    <div className="fixed inset-0 z-70 overflow-y-auto bg-paper px-4 py-5 space-y-4" data-testid="ticket-tela-cheia">
       <TicketCarga ticket={ticket} url={url} />
       <div className="max-w-sm mx-auto space-y-3">
         {liberada && (
-          <button type="button" onClick={() => void compartilhar()} className={`${BOTAO} bg-forest-ink text-paper`}>
+          <button type="button" onClick={() => void compartilhar()} className={`${BOTAO} bg-accent-700 text-paper`}>
             Compartilhar
           </button>
         )}
@@ -147,7 +148,7 @@ export function TicketTelaCheia({ detalhe, url, voltar, podeRegistrar, podeEncer
  * Saída anterior à 4b (localização nula) não mostra nada.
  */
 function LocalizacaoDetalhe({ detalhe }: { detalhe: SaidaDetalhe }) {
-  const { saida, gps } = detalhe;
+  const { saida, gps, anonimizadaEm } = detalhe;
   if (saida.localizacao === null) return null;
   return (
     <section className="rounded-md border border-subtle p-3 text-app-body space-y-1" data-testid="saida-localizacao">
@@ -157,6 +158,8 @@ function LocalizacaoDetalhe({ detalhe }: { detalhe: SaidaDetalhe }) {
           {gps.lat.toFixed(6)}, {gps.lng.toFixed(6)} · ±{Math.round(gps.precisaoM)} m
           {gps.distanciaM !== null ? ` · ${formatDecimal(Math.round(gps.distanciaM), 0)} m da usina` : " · usina sem coordenada"}
         </p>
+      ) : anonimizadaEm ? (
+        <p>Apagada em {new Date(anonimizadaEm).toLocaleDateString("pt-BR", { timeZone: FUSO_PADRAO })} pelo prazo de guarda.</p>
       ) : (
         <p>Sem localização do celular.</p>
       )}
@@ -236,8 +239,8 @@ function AcaoComTexto(props: {
       }
       setAberto(false);
       props.onOk();
-    } catch {
-      setErro("Falha de rede. Confira a conexão e tente de novo.");
+    } catch (err) {
+      if (!avisarSeSessaoExpirada(err)) setErro("Falha de rede. Confira a conexão e tente de novo.");
     } finally {
       setPending(false);
     }
@@ -263,7 +266,7 @@ function AcaoComTexto(props: {
       <textarea id={id} name={props.campo} required={!props.opcional} rows={2} className={inputCls(false)} />
       {erro && <p role="alert" className="text-app-body text-status-block-text">{erro}</p>}
       <div className="flex gap-2">
-        <button type="submit" disabled={pending} className="px-4 min-h-[44px] bg-forest-ink text-paper rounded-md font-semibold disabled:opacity-50">
+        <button type="submit" disabled={pending} className="px-4 min-h-[44px] bg-accent-700 text-paper rounded-md font-semibold disabled:opacity-50">
           {pending ? "Enviando…" : "Confirmar"}
         </button>
         <button type="button" onClick={() => setAberto(false)} className="px-4 min-h-[44px] rounded-md border border-subtle">

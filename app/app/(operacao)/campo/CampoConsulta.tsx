@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useHidratado } from "@/lib/hooks/useHidratado";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -8,8 +9,8 @@ import { toBadgeStatus as loteToBadge } from "@/lib/lote/schema";
 import { formatDate } from "@/lib/domain/format";
 import { QrScanner } from "@/components/ui/QrScanner";
 import { parseEquipamentoIdentifier } from "@/lib/equipamento/identifier";
-import { SoEscrita } from "@/lib/hooks/usePodeEscrever";
 import { consultarTicketAction } from "./actions";
+import { NovoIcon } from "@/components/icons/acao";
 
 /**
  * CampoConsulta (T-66) — núcleo do hub de campo.
@@ -33,8 +34,15 @@ interface LoteResumo {
   dosagem: { numero: string; tipo_ligante: string } | null;
 }
 
-export function CampoConsulta() {
+/**
+ * `podeVerLote`: a guarda de `/lotes` (`podeVerLotes`) deixa o usuário abrir o lote; sem isso o botão some.
+ * `podeRegistrar`: `podeGerirAplicacao` (0204; só gestor e administrador cadastram à mão); sem isso o botão "Registrar
+ * aplicação deste lote" some.
+ */
+export function CampoConsulta({ podeVerLote = true, podeRegistrar = true }: { podeVerLote?: boolean; podeRegistrar?: boolean }) {
   const router = useRouter();
+  // Antes de carregar, o envio nativo do formulário recarregaria a página e apagaria o número digitado.
+  const pronto = useHidratado();
   const [ticket, setTicket] = useState("");
   const [buscando, setBuscando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -99,13 +107,13 @@ export function CampoConsulta() {
           placeholder="Nº do ticket (digitação manual)"
           aria-label="Número do ticket"
           data-testid="campo-input-ticket"
-          className="flex-1 min-w-0 min-h-[56px] px-3 rounded border border-input bg-paper text-[16px] text-forest-ink focus:outline-none focus:ring-2 focus:ring-accent-500/40 focus:border-accent-500"
+          className="flex-1 min-w-0 min-h-[56px] px-3 rounded border border-input bg-paper text-[16px] text-forest-ink focus:outline-hidden focus:ring-2 focus:ring-accent-500/40 focus:border-accent-500"
         />
         <button
           type="submit"
-          disabled={buscando}
+          disabled={buscando || !pronto}
           data-testid="campo-btn-consultar"
-          className="min-h-[56px] px-5 flex items-center justify-center rounded-[7px] bg-forest-ink text-parchment text-[15px] font-bold disabled:opacity-60 hover:brightness-95 transition-colors whitespace-nowrap"
+          className="min-h-[56px] px-5 flex items-center justify-center rounded-sm bg-accent-700 text-paper text-[15px] font-bold disabled:opacity-60 hover:brightness-95 transition-colors whitespace-nowrap"
         >
           {buscando ? "Consultando…" : "Consultar"}
         </button>
@@ -138,7 +146,7 @@ export function CampoConsulta() {
         >
           <div className="flex items-center justify-between gap-2">
             <div>
-              <p className="text-label-sm font-sans font-semibold text-lichen uppercase tracking-wide">
+              <p className="text-label-sm font-sans font-semibold text-lichen">
                 Lote do ticket
               </p>
               <p className="text-[20px] font-bold text-forest-ink leading-tight">
@@ -172,24 +180,27 @@ export function CampoConsulta() {
             </div>
           </dl>
           <div className="flex flex-col sm:flex-row gap-2 pt-1">
-            <SoEscrita>
+            {podeRegistrar && (
             <button
               type="button"
               data-testid="campo-btn-registrar"
               onClick={() =>
                 router.push(`/campo/aplicar?loteId=${encodeURIComponent(lote.id)}`)
               }
-              className="flex-1 min-h-[56px] flex items-center justify-center rounded-[7px] bg-forest-ink text-parchment text-[15px] font-bold hover:bg-forest-ink-hover transition-colors"
+              className="flex-1 min-h-[56px] flex items-center justify-center rounded-sm bg-accent-700 text-paper text-[15px] font-bold gap-2 hover:bg-accent-900 transition-colors"
             >
+              <NovoIcon width={20} height={20} />
               Registrar aplicação deste lote
             </button>
-            </SoEscrita>
-            <Link
-              href={`/lotes/${lote.id}`}
-              className="flex-1 min-h-[56px] flex items-center justify-center rounded-[7px] border border-subtle text-center text-[14px] font-bold text-forest-ink hover:bg-parchment transition-colors"
-            >
-              Ver lote
-            </Link>
+            )}
+            {podeVerLote && (
+              <Link
+                href={`/lotes/${lote.id}`}
+                className="flex-1 min-h-[56px] flex items-center justify-center rounded-sm border border-subtle text-center text-[14px] font-bold text-forest-ink hover:bg-parchment transition-colors"
+              >
+                Ver lote
+              </Link>
+            )}
           </div>
         </div>
       )}

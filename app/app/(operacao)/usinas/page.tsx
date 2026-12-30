@@ -4,10 +4,12 @@
  * (ligante t · RAP m³). Obra-scoped (requireActiveObra).
  */
 
+import { redirect } from "next/navigation";
 import { CadastroFlutuante } from "@/components/ui/CadastroFlutuante";
 import { UsinaFormPanel } from "./UsinaFormPanel";
 import { listMembrosObra } from "@/lib/tarefa/queries";
-import { requireUser, requireActiveObra, podeGerirUsina } from "@/lib/auth";
+import { requireUser, requireActiveObra, podeGerirUsina, podeVerRelatorios } from "@/lib/auth";
+import { AVISO_SEM_ACESSO_TELA } from "@/lib/home/schema";
 import { listUsinasCRUD, listUsinasDisponiveis } from "@/lib/usina/queries";
 import { UsinasDoClienteLigar } from "./UsinasDoClienteLigar";
 import { listUsinasEstoque } from "@/lib/mapas/queries";
@@ -22,6 +24,8 @@ import { UsinagemKpiCards } from "./UsinagemKpiCards";
 export default async function UsinasPage() {
   await requireUser();
   const obraId = await requireActiveObra();
+  // O relatório de CAP soma as notas (0248): quem não as lê veria recebido zero.
+  if (!(await podeVerRelatorios(obraId))) redirect(`/home?aviso=${AVISO_SEM_ACESSO_TELA}`);
   // T-250: mesma função das actions (SEC-5.4) — esconde o que a RLS já recusaria.
   const podeGerir = await podeGerirUsina(obraId);
   const [rows, disponiveis, estoques, biMensal, usinagemKpis, relatorioCap, membros] = await Promise.all([
@@ -38,10 +42,10 @@ export default async function UsinasPage() {
     <div className="p-4 lg:p-6 max-w-[1200px] mx-auto space-y-5" data-testid="usinas-page">
       <header className="flex items-center justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="font-sans font-bold text-forest-ink text-2xl">Usinas de Asfalto</h1>
+          <h1 className="font-display text-app-h1 text-forest-ink">Usinas de Asfalto</h1>
           <p className="text-app-body text-lichen mt-1">
-            {rows.length} cadastrada{rows.length === 1 ? "" : "s"} nesta obra · saldos de
-            ligante (t) e RAP (m³) por usina
+            {rows.length} cadastrada{rows.length === 1 ? "" : "s"} nesta obra, com a
+            situação do ligante e o saldo de RAP
           </p>
         </div>
         {/* T-165 f3: cadastro flutuante com estado na URL (?novo=1); a rota

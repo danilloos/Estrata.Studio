@@ -114,6 +114,15 @@ describe("lerPlanilhaSondagens", () => {
     expect(lerPlanilhaSondagens([loca(2, { prof_final_m: "" })]).problemas[0].codigo).toBe("obrigatorio_ausente");
   });
 
+  it("testemunho não entra pela planilha: a mensagem diz onde cadastrar e não o lista como tipo aceito", () => {
+    for (const tipo of ["testemunho", "Testemunho de pavimento"]) {
+      const p = lerPlanilhaSondagens([loca(2, { tipo })]).problemas[0];
+      expect(p.codigo).toBe("tipo_invalido");
+      expect(p.mensagem).toContain("se cadastra pela tela");
+    }
+    expect(lerPlanilhaSondagens([loca(2, { tipo: "ZZ" })]).problemas[0].mensagem).not.toContain("testemunho");
+  });
+
   it("aceita tipo por prefixo, nome ou rótulo", () => {
     for (const t of ["PI", "Poço de inspeção", "poco_inspecao"]) {
       expect(lerPlanilhaSondagens([loca(2, { tipo: t })]).furos[0].loca.tipo).toBe("poco_inspecao");
@@ -181,6 +190,18 @@ describe("lerPlanilhaSondagens", () => {
     expect(r.problemas).toEqual([expect.objectContaining({ nivel: "aviso", codigo: "km_generico" })]);
     expect(r.problemas[0].mensagem).toContain("SP-0, SP-1");
     expect(lerPlanilhaSondagens(linhas.slice(0, 5)).problemas).toEqual([]);
+  });
+
+  // P-15: data de execução fora de 1990..hoje+1 ano só avisa (não bloqueia o furo).
+  it.each(["01/01/1900", "31/12/2100"])("data de execução %s → aviso data_improvavel, furo entra", (d) => {
+    const r = lerPlanilhaSondagens([loca(2, { data_inicio: d })], { hoje: new Date("2026-12-14T12:00:00Z") });
+    expect(r.furos).toHaveLength(1);
+    expect(r.problemas).toEqual([expect.objectContaining({ nivel: "aviso", codigo: "data_improvavel" })]);
+  });
+
+  it("data de execução plausível não gera aviso", () => {
+    const r = lerPlanilhaSondagens([loca(2, { data_inicio: "03/02/2026" })], { hoje: new Date("2026-12-14T12:00:00Z") });
+    expect(r.problemas).toEqual([]);
   });
 
   it("km genérico lista só os 10 primeiros códigos e conta o resto; km diferente não agrupa", () => {
@@ -281,5 +302,104 @@ describe("lerPlanilhaSondagens (cont.)", () => {
 
   it("linhas totalmente vazias são ignoradas", () => {
     expect(lerPlanilhaSondagens([loca(2), bruta("GEOL", 2, {})]).problemas).toEqual([]);
+  });
+});
+
+describe("lerPlanilhaSondagens — janela de pavimento pela planilha", () => {
+  const janela = (p: Record<string, string> = {}) => loca(2, { codigo: "JP-01", tipo: "PP", prof_final_m: "0,5", ...p });
+  const camada = (p: Record<string, string> = {}) => geol(2, "0", "0,2", { furo: "JP-01", ...p });
+  /** Linha de uma planilha feita antes das colunas novas: o cabeçalho não as tem. */
+  const semColunas = (l: LinhaBruta, chaves: string[]): LinhaBruta => {
+    const fora = new Set(COLUNAS[l.aba].filter((c) => chaves.includes(c.chave)).map(cabecalhoDaColuna));
+    return { ...l, valores: Object.fromEntries(Object.entries(l.valores).filter(([h]) => !fora.has(h))) };
+  };
+  const NOVAS_LOCA = ["pav_pista", "pav_tipo_pista", "pav_faixa", "pav_sentido", "janela_comprimento_cm", "janela_largura_cm", "janela_defeitos"];
+  const NOVAS_GEOL = ["material_pavimento_cod", "tipo_camada_outro", "estados_pavimento", "estado_outro_texto", "estados_visuais"];
+
+  it("lê local, tamanho e vários defeitos numa célula, por código ou por nome", () => {
+    const r = lerPlanilhaSondagens([
+      janela({
+        pav_pista: "Pista principal", pav_tipo_pista: "Pista dupla", pav_faixa: "Faixa 1", pav_sentido: "Crescente",
+        janela_comprimento_cm: "60", janela_largura_cm: "50", janela_defeitos: "J; panelas ou buracos;",
+      }),
+    ]);
+    expect(r.problemas).toEqual([]);
+    expect(r.furos[0].loca).toMatchObject({
+      pav_pista: "principal", pav_tipo_pista: "dupla", pav_faixa: "faixa_1", pav_sentido: "crescente",
+      janela_comprimento_cm: 60, janela_largura_cm: 50, janela_defeitos: ["J", "P"],
+    });
+  });
+
+  it("lê o material da lista e os estados da camada, com a marca de visto a olho", () => {
+    const r = lerPlanilhaSondagens([
+      janela(),
+      camada({
+        funcao_pavimento: "base", material_pavimento: "Escória", material_pavimento_cod: "Outro", tipo_camada_outro: "Granular",
+        estados_pavimento: "Contaminada por finos; Outro", estado_outro_texto: "mancha de óleo", estados_visuais: "contaminada por finos",
+      }),
+    ]);
+    expect(r.problemas).toEqual([]);
+    expect(r.furos[0].camadas[0]).toMatchObject({
+      material_pavimento_cod: "outro", tipo_camada_outro: "granular", material_pavimento: "Escória",
+      estados_pavimento: ["contaminada_por_finos", "outro"], estado_outro_texto: "mancha de óleo", estados_visuais: ["contaminada_por_finos"],
+    });
+  });
+
+  it("todo valor das listas suspensas do modelo é aceito", () => {
+    for (const col of COLUNAS.LOCA.filter((c) => NOVAS_LOCA.includes(c.chave) && c.lista)) {
+      for (const valor of col.lista!) expect(lerPlanilhaSondagens([janela({ [col.chave]: valor })]).problemas, `${col.chave}: ${valor}`).toEqual([]);
+    }
+    for (const valor of COLUNAS.GEOL.find((c) => c.chave === "material_pavimento_cod")!.lista!) {
+      const extra: Record<string, string> = valor === "Outro" ? { material_pavimento: "Escória", tipo_camada_outro: "Solo" } : {};
+      expect(lerPlanilhaSondagens([janela(), camada({ material_pavimento_cod: valor, ...extra })]).problemas, valor).toEqual([]);
+    }
+  });
+
+  it.each([
+    ["LOCA", { janela_defeitos: "J; buraco grande" }, "Defeitos da superfície"],
+    ["LOCA", { janela_defeitos: "Sem defeito; J" }, "Defeitos da superfície"],
+    ["LOCA", { pav_faixa: "central" }, "Faixa de tráfego"],
+    ["LOCA", { janela_largura_cm: "50,5" }, "Largura da janela cm"],
+    ["GEOL", { material_pavimento_cod: "asfalto" }, "Material da lista"],
+    ["GEOL", { estados_pavimento: "Expansiva", funcao_pavimento: "base" }, "Estado da camada"],
+    ["GEOL", { estados_pavimento: "Deformada", estados_visuais: "Deformada" }, "Estado visto a olho"],
+  ])("%s %o fora da regra é recusado com a linha e o nome da coluna", (aba, p, coluna) => {
+    const r = lerPlanilhaSondagens(aba === "LOCA" ? [janela(p)] : [janela(), camada(p)]);
+    expect(r.furos).toEqual([]);
+    expect(r.problemas).toEqual([expect.objectContaining({ aba, linha: 2, furo: "JP-01", codigo: "valor_invalido" })]);
+    expect(r.problemas[0].mensagem).toContain(coluna);
+  });
+
+  it("dado de janela em furo de outro tipo é recusado com a linha", () => {
+    const naLoca = lerPlanilhaSondagens([loca(2, { janela_comprimento_cm: "60" })]);
+    expect(naLoca.problemas).toEqual([expect.objectContaining({ aba: "LOCA", linha: 2, codigo: "valor_invalido" })]);
+    const naCamada = lerPlanilhaSondagens([loca(2), geol(2, "0", "1", { estados_pavimento: "Deformada" })]);
+    expect(naCamada.problemas).toEqual([expect.objectContaining({ aba: "GEOL", linha: 2, codigo: "valor_invalido" })]);
+    expect(naCamada.furos).toEqual([]);
+  });
+
+  it("janela por coordenada mantém o lado escrito; nos outros furos nada muda", () => {
+    const utm = { utm_e: "485284,0024", utm_n: "8291327,5", utm_fuso: "23", datum: "SIRGAS 2000", lado: "LE" };
+    const latlng = { lat: "-12,9714", lng: "-38,5014", lado: "LD" };
+    const lado = (p: Record<string, string>) => lerPlanilhaSondagens([janela(p)]).furos[0].loca.posicao;
+    expect(lado(utm)).toMatchObject({ modo: "utm", lado: "LE" });
+    expect(lado(latlng)).toMatchObject({ modo: "latlng", lado: "LD" });
+    expect(lerPlanilhaSondagens([loca(2, utm)]).furos[0].loca.posicao).not.toHaveProperty("lado", "LE");
+  });
+
+  it("planilha antiga, sem as colunas novas: o furo não leva os campos e a camada diz o que manter", () => {
+    const antiga = lerPlanilhaSondagens([semColunas(janela(), NOVAS_LOCA), semColunas(camada(), NOVAS_GEOL)]);
+    expect(antiga.problemas).toEqual([]);
+    for (const chave of NOVAS_LOCA) expect(antiga.furos[0].loca).not.toHaveProperty(chave);
+    expect([...antiga.furos[0].manterCamada].sort()).toEqual([...NOVAS_GEOL].sort());
+    // Com a coluna na planilha, a célula vazia apaga o valor, como em toda coluna.
+    const nova = lerPlanilhaSondagens([janela(), camada()]);
+    for (const chave of NOVAS_LOCA) expect(nova.furos[0].loca).toHaveProperty(chave, undefined);
+    expect(nova.furos[0].manterCamada).toEqual([]);
+  });
+
+  it("sem a coluna do estado, as colunas que dependem dele também ficam como estão", () => {
+    const r = lerPlanilhaSondagens([janela(), semColunas(camada({ material_pavimento_cod: "Macadame" }), ["estados_pavimento", "estado_outro_texto"])]);
+    expect([...r.furos[0].manterCamada].sort()).toEqual(["estado_outro_texto", "estados_pavimento", "estados_visuais"]);
   });
 });

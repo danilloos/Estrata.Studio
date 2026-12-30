@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Dublê de `curl` para db/tests/producao_scripts_test.sh. Nunca chama a rede.
+# Grava as chamadas em $DUBLE_DIR/chamadas.log ("MÉTODO caminho"), os argumentos em args.log
+# e o que veio por `-K -` (onde o script passa a chave) em stdin.log.
+# Controles (arquivos em $DUBLE_DIR): ramos.json (lista de ramos), post_codigo, patch_codigo,
+# nao_persiste (o POST não grava o ramo na lista).
+set -u
+D="${DUBLE_DIR:?}"
+metodo=GET
+url=""
+saida=""
+corpo=""
+cfg=""
+quer_codigo=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -X) metodo=$2; shift ;;
+    -o) saida=$2; shift ;;
+    -K) cfg=$2; shift ;;
+    -d | --data) corpo=$2; shift ;;
+    -w) quer_codigo=1; shift ;;
+    -H | --max-time | --retry) shift ;;
+    -*) ;;
+    *) url=$1 ;;
+  esac
+  shift
+done
+if [ "$cfg" = "-" ]; then cat >>"$D/stdin.log"; fi
+caminho=${url#https://console.neon.tech/api/v2}
+echo "$metodo $caminho" >>"$D/chamadas.log"
+printf '%s\n' "$corpo" >>"$D/corpos.log"
+codigo=200
+resposta='{}'
+case "$metodo $caminho" in
+  "GET /projects/"*"/branches")
+    resposta=$(cat "$D/ramos.json")
+    ;;
+  "POST /projects/"*"/branches")
+    codigo=$(cat "$D/post_codigo" 2>/dev/null || echo 201)
+    nome=$(printf '%s' "$corpo" | jq -r '.branch.name')
+    resposta=$(jq -nc --arg n "$nome" '{branch:{id:"br-novo",name:$n},endpoints:[]}')
+    if [ "$codigo" = "201" ] && [ ! -f "$D/nao_persiste" ]; then
+      jq -c --arg n "$nome" '.branches += [{id:"br-novo",name:$n}]' "$D/ramos.json" >"$D/ramos.tmp" && mv "$D/ramos.tmp" "$D/ramos.json"
+    fi
+    ;;
+  "PATCH /projects/"*"/data-api/"*)
+    codigo=$(cat "$D/patch_codigo" 2>/dev/null || echo 200)
+    ;;
+  *)
+    codigo=404
+    ;;
+esac
+if [ -n "$saida" ]; then printf '%s' "$resposta" >"$saida"; fi
+if [ "$quer_codigo" -eq 1 ]; then printf '%s' "$codigo"; fi
+exit 0

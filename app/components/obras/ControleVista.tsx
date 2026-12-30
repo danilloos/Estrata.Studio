@@ -29,7 +29,7 @@ export function ControleVista({
       <SegmentoDeslizante<Vista> rotulo="Vista do mapa" opcoes={OPCOES_VISTA} valor={vista} onChange={onMudarVista} />
       {vista === "materiais" && (
         <div role="group" aria-label="Camadas de material" aria-busy={estado === "carregando"}
-          className="pointer-events-auto flex flex-col gap-0.5 rounded-card border border-data bg-paper/95 p-1.5 shadow-sm">
+          className="pointer-events-auto flex flex-col gap-0.5 rounded-card border border-data bg-paper/95 p-1.5 shadow-xs">
           {CAMADAS.map((c) => {
             const ativa = camadasAtivas.includes(c);
             return (

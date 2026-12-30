@@ -13,8 +13,7 @@ export default async function TiposObraPage() {
   return (
     <div>
       <header>
-        <div className="pill-category inline-block">Administração</div>
-        <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">Tipos de obra do cliente</h1>
+        <h1 className="font-display text-app-h1 text-forest-ink">Tipos de obra do cliente</h1>
       </header>
       <div className="mt-6">
         <GestaoTiposObra tipos={tipos} />

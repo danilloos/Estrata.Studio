@@ -9,6 +9,7 @@ import type { Perfil } from "@/lib/domain/sondagem/perfil";
 import type { SondagemDetalhe, SondagemUnidadeRow } from "@/lib/sondagem/schema";
 import { ajustarCamadaAction } from "../actions";
 import { metros } from "./escala";
+import { SalvarIcon } from "@/components/icons/acao";
 
 /**
  * Ajuste manual da correlação (SPECS §Sondagens §6): unidade geotécnica e
@@ -217,8 +218,9 @@ export function CamadaAjusteForm({
           onClick={salvar}
           disabled={alteradas.length === 0 || salvando}
           aria-busy={salvando}
-          className="btn btn-fill btn-sm min-h-[44px] disabled:opacity-50"
+          className="btn btn-fill btn-sm min-h-[44px] disabled:opacity-50 inline-flex items-center gap-2 whitespace-nowrap"
         >
+          <SalvarIcon width={20} height={20} />
           {salvando ? "Salvando…" : "Salvar"}
         </button>
       </div>
@@ -258,7 +260,7 @@ export function CamadaEditor({
           align="start"
           sideOffset={8}
           collisionPadding={12}
-          className="z-80 w-[min(640px,calc(100vw-24px))] rounded-card bg-paper p-4 elev-lattice focus-visible:outline-none"
+          className="w-[min(640px,calc(100vw-24px))] rounded-card bg-paper p-4 elev-lattice focus-visible:outline-hidden"
         >
           <div className="mb-2 flex items-start justify-between gap-3">
             <div>

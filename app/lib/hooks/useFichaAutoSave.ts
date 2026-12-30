@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useDebounce } from "./useDebounce";
 import { isFichaStatusTerminal } from "@/lib/ficha/status";
+import { MSG_SESSAO_EXPIRADA, ehErroSessaoExpirada } from "@/lib/session-timeout";
 
 /**
  * Hook de auto-save para Ficha (T-40.B Phase 1).
@@ -63,6 +64,8 @@ export interface UseFichaAutoSaveResult {
   readonly status: AutoSaveStatus;
   readonly lastSavedAt: Date | null;
   readonly lastError: string | null;
+  /** P-03: o save falhou porque a sessão venceu — a tela oferece o link para o login. */
+  readonly sessaoExpirada: boolean;
   readonly versao: number | null;
   /**
    * Flush manual do auto-save — bypassa o debounce e usa os valores mais
@@ -94,6 +97,7 @@ export function useFichaAutoSave(
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
   const [lastError, setLastError] = useState<string | null>(null);
   const [versao, setVersao] = useState<number | null>(null);
+  const [sessaoExpirada, setSessaoExpirada] = useState(false);
 
   // Último payload persistido — usado para skip se valores não mudaram.
   const lastSavedJson = useRef<string>("");
@@ -163,6 +167,7 @@ export function useFichaAutoSave(
         if (result.ok) {
           lastSavedJson.current = json;
           setLastSavedAt(new Date());
+          setSessaoExpirada(false);
           setAutoStatus("saved");
           if (typeof result.versao === "number") {
             versaoRef.current = result.versao;
@@ -170,6 +175,7 @@ export function useFichaAutoSave(
           }
           return true;
         } else {
+          setSessaoExpirada(false);
           setLastError(result.error ?? "Falha ao salvar.");
           if (result.conflito) emConflito.current = true;
           setAutoStatus(result.conflito ? "conflict" : "error");
@@ -177,7 +183,11 @@ export function useFichaAutoSave(
         }
       } catch (err) {
         ultimoSaveOk.current = false;
-        setLastError(err instanceof Error ? err.message : "Erro inesperado.");
+        const expirou = ehErroSessaoExpirada(err);
+        setSessaoExpirada(expirou);
+        setLastError(
+          expirou ? MSG_SESSAO_EXPIRADA : err instanceof Error ? err.message : "Erro inesperado."
+        );
         setAutoStatus("error");
         return false;
       } finally {
@@ -253,6 +263,7 @@ export function useFichaAutoSave(
     status: autoStatus,
     lastSavedAt,
     lastError,
+    sessaoExpirada,
     versao,
     flush,
   };

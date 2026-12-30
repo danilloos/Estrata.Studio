@@ -247,6 +247,45 @@ describe("useFichaAutoSave", () => {
     expect(result.current.lastError).toMatch(/Network failed/);
   });
 
+  it("P-03: resposta inesperada do servidor (sessão expirada) → mensagem em pt-BR + sessaoExpirada", async () => {
+    const action = vi.fn(async () => {
+      throw new Error("An unexpected response was received from the server.");
+    });
+    const { result, rerender } = renderHook(
+      ({ watchedValues }) =>
+        useFichaAutoSave({ ...baseOpts, watchedValues, action, delayMs: 500 }),
+      { initialProps: { watchedValues: { atributos: {}, resultado_bruto: {} } } }
+    );
+    act(() => {
+      rerender({ watchedValues: { atributos: { foo: 1 }, resultado_bruto: {} } });
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500);
+    });
+    expect(result.current.status).toBe("error");
+    expect(result.current.sessaoExpirada).toBe(true);
+    expect(result.current.lastError).toMatch(/sessão expirou/i);
+    expect(result.current.lastError).not.toMatch(/unexpected/i);
+  });
+
+  it("erro comum não marca sessaoExpirada", async () => {
+    const action = vi.fn(async () => {
+      throw new Error("Network failed");
+    });
+    const { result, rerender } = renderHook(
+      ({ watchedValues }) =>
+        useFichaAutoSave({ ...baseOpts, watchedValues, action, delayMs: 500 }),
+      { initialProps: { watchedValues: { atributos: {}, resultado_bruto: {} } } }
+    );
+    act(() => {
+      rerender({ watchedValues: { atributos: { foo: 1 }, resultado_bruto: {} } });
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500);
+    });
+    expect(result.current.sessaoExpirada).toBe(false);
+  });
+
   it("save sucesso → status saved + lastSavedAt populado + versao retornada", async () => {
     const action = makeActionMock();
     const { result, rerender } = renderHook(

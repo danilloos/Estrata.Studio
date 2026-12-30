@@ -7,7 +7,7 @@ import { PodeEscreverProvider, SoEscrita } from "@/lib/hooks/usePodeEscrever";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { VoltarComHistorico } from "@/components/ui/VoltarComHistorico";
-import { autorizar, getActiveObraId, podeAdministrar, podeEscreverConcessao } from "@/lib/auth";
+import { autorizar, getActiveObraId, podeAdministrar, podeEscreverConcessao, podeReabrirTestemunho, podeVerRelatoriosConcessao } from "@/lib/auth";
 import { createServerClient } from "@/lib/supabase-server";
 import { getSondagem, listSondagens, listUnidades } from "@/lib/sondagem/queries";
 import { assinarAnexosSondagem } from "@/lib/sondagem/anexo";
@@ -24,14 +24,27 @@ import {
 import { formatDate, formatDecimal } from "@/lib/domain/format";
 import { indiceDcp } from "@/lib/domain/sondagem/laboratorio";
 import { formatKm } from "@/lib/trecho/format";
+import { TRECHO_PISTA_LABEL } from "@/lib/trecho/status";
+import { SEGMENTO_TIPO_PISTA_LABEL } from "@/lib/segmento/schema";
+import { FAIXA_ROTULO, SENTIDO_ROTULO } from "@/lib/domain/testemunho/reserva";
+import { FUNCAO_PAVIMENTO_ROTULO, nomeDoDefeito, rotuloEstados, rotuloMaterial, SEM_DEFEITO } from "@/lib/domain/sondagem/janela_pavimento";
+import { motivosDeConferencia } from "@/lib/sondagem/conferencia";
+import { ensaioConcluido } from "@/lib/domain/testemunho/laudo";
+import { CorteJanela } from "@/components/sondagem/CorteJanela";
 import { PerfilExportavel } from "./PerfilExportavel";
 import { AcoesSondagem } from "./AcoesSondagem";
 import { AnexosPanel } from "./AnexosPanel";
+import { TestemunhoPanel } from "./TestemunhoPanel";
+import { lerDadoTestemunho } from "@/lib/testemunho/dados";
+import { lerHistorico } from "@/lib/testemunho/historico";
+import { faltasDoTestemunho } from "@/lib/testemunho/laudo";
+import { HistoricoDoTestemunho, LaudoDoTestemunho } from "./HistoricoELaudo";
 import { EnsaiosPorCamada } from "./EnsaiosPorCamada";
 import { SondagemFormPanel } from "@/app/(operacao)/sondagens/SondagemFormPanel";
 
 type Linha = Record<string, unknown>;
 
+const lista = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
 const txt = (v: unknown): string | null => (typeof v === "string" && v.trim() !== "" ? v : v == null ? null : String(v));
 const num = (v: unknown, casas = 2): string | null =>
   typeof v === "number" && Number.isFinite(v) ? (v === 0 ? "0" : formatDecimal(v, casas)) : null;
@@ -108,7 +121,7 @@ export default async function SondagemDetalhePage(props: { params: Promise<{ id:
   if (!s) notFound();
 
   // T-281 J2 (DECISÃO-128): a página vale pela concessão do furo; a obra ativa é opcional.
-  const [unidades, anexos, ctx, acervo, ensaiosCamadas, escreve, projetoAtivo] = await Promise.all([
+  const [unidades, anexos, ctx, acervo, ensaiosCamadas, escreve, projetoAtivo, dadoTestemunho, podeReabrir, historico, verLaudo] = await Promise.all([
     listUnidades(s.projeto_id),
     assinarAnexosSondagem(s.anexos),
     autorizar(),
@@ -116,7 +129,17 @@ export default async function SondagemDetalhePage(props: { params: Promise<{ id:
     listEnsaiosPorCamadas(s.camadas.map((c: Linha) => String(c.id))),
     podeEscreverConcessao(s.projeto_id),
     concessaoDaObraAtiva(),
+    s.tipo === "testemunho" ? lerDadoTestemunho(s.id) : null,
+    // 0232: o botão de reabrir usa a mesma função de permissão da action.
+    s.tipo === "testemunho" ? podeReabrirTestemunho(s.projeto_id) : false,
+    s.tipo === "testemunho" ? lerHistorico(s.id) : null,
+    // 0246: a seção do laudo usa a mesma função de permissão da rota do PDF.
+    s.tipo === "testemunho" ? podeVerRelatoriosConcessao(s.projeto_id) : false,
   ]);
+  const faltasLaudo =
+    historico?.ok && !ensaiosCamadas.falhou
+      ? faltasDoTestemunho(s.camadas.map((c: Linha) => ({ id: String(c.id), sufixo: txt(c.sufixo) })), ensaiosCamadas.porCamada, historico.historico)
+      : null;
   const obraDaConcessao = projetoAtivo === s.projeto_id;
   // Candidatos a furo de origem: o acervo todo da concessão, menos o próprio furo.
   // Falha na leitura do acervo: sem candidatos, com aviso visível (nunca "não há outros furos").
@@ -125,6 +148,27 @@ export default async function SondagemDetalhePage(props: { params: Promise<{ id:
   const nomeUnidade = new Map(unidades.map((u) => [u.id, u.nome]));
   const d = s.dados;
   const criterio = txt(d.criterio_paralisacao);
+  const ehJanela = s.tipo === "pavimento";
+  const temLocal = ehJanela || s.tipo === "testemunho";
+  const comPavimento = temLocal || s.tipo === "poco_inspecao";
+  const rotulo = (mapa: Readonly<Record<string, string>>, v: unknown) => mapa[txt(v) ?? ""] ?? null;
+  const localPavimento = [
+    rotulo(TRECHO_PISTA_LABEL, d.pav_pista),
+    rotulo(SEGMENTO_TIPO_PISTA_LABEL, d.pav_tipo_pista),
+    rotulo(FAIXA_ROTULO, d.pav_faixa),
+    rotulo(SENTIDO_ROTULO, d.pav_sentido),
+  ].filter(Boolean).join(" · ");
+  const [compCm, largCm] = [num(d.janela_comprimento_cm, 0), num(d.janela_largura_cm, 0)];
+  const defeitos = lista(d.janela_defeitos);
+  const estadosDe = (c: Linha) =>
+    rotuloEstados(
+      { estados: lista(c.estados_pavimento), outroTexto: txt(c.estado_outro_texto), visuais: lista(c.estados_visuais) },
+      (ensaiosCamadas.porCamada.get(String(c.id)) ?? []).some(ensaioConcluido),
+    );
+  // Janela e testemunho: a lista do que falta aparece antes do clique. Os outros tipos seguem com a resposta do servidor.
+  const faltas = temLocal
+    ? motivosDeConferencia({ ...d, tipo: s.tipo, prof_final_m: s.prof_final_m, rodovia: s.rodovia, km: s.km, lado: s.lado }, s.camadas, s.anexos)
+    : undefined;
 
   return (
     <PodeEscreverProvider podeEscrever={escreve}>
@@ -132,8 +176,7 @@ export default async function SondagemDetalhePage(props: { params: Promise<{ id:
       <VoltarComHistorico fallbackHref={obraDaConcessao ? "/sondagens" : MAPA_DE_FUROS} />
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <div className="pill-category inline-block">Acervo</div>
-          <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">
+          <h1 className="font-display text-app-h1 text-forest-ink">
             <span className="font-mono">{s.codigo}</span>
             <span className="font-sans font-semibold text-app-card text-lichen ml-2">{TIPO_ROTULO[s.tipo]}</span>
           </h1>
@@ -159,7 +202,7 @@ export default async function SondagemDetalhePage(props: { params: Promise<{ id:
             podeGerenciarUnidades={admin}
           />
           <SoEscrita>
-            <AcoesSondagem id={s.id} codigo={s.codigo} status={s.status} podeExcluir={admin} />
+            <AcoesSondagem id={s.id} codigo={s.codigo} status={s.status} podeExcluir={admin} faltas={faltas} />
           </SoEscrita>
         </div>
       </header>
@@ -170,14 +213,54 @@ export default async function SondagemDetalhePage(props: { params: Promise<{ id:
         </p>
       )}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,760px)_minmax(0,1fr)] items-start">
+      <div className="grid grid-cols-1 gap-6 2xl:grid-cols-[minmax(0,760px)_minmax(0,1fr)] items-start">
         <PerfilExportavel sondagem={s} unidades={unidades} />
 
         <div className="space-y-6 min-w-0">
+          {temLocal && (ehJanela || s.camadas.length > 0) && (
+            <section aria-labelledby="corte-titulo" className="space-y-3">
+              <h2 id="corte-titulo" className="font-display text-app-h2 text-forest-ink">
+                {ehJanela ? "Janela de pavimento" : "Corte do pavimento"}
+              </h2>
+              {ehJanela && (
+                <dl className="space-y-2">
+                  <Dado rotulo="Comprimento × largura" valor={compCm && largCm ? `${compCm} × ${largCm} cm` : "Não informado"} mono />
+                  <Dado
+                    rotulo="Defeitos da superfície"
+                    valor={
+                      defeitos.length === 0 ? (
+                        "Não informado"
+                      ) : (
+                        <ul>
+                          {defeitos.map((c) => (
+                            <li key={c}>{c === SEM_DEFEITO ? nomeDoDefeito(c) : `${c}: ${nomeDoDefeito(c) ?? "fora da lista"}`}</li>
+                          ))}
+                        </ul>
+                      )
+                    }
+                  />
+                </dl>
+              )}
+              <CorteJanela
+                codigo={s.codigo}
+                rascunho={s.status === "rascunho"}
+                camadas={s.camadas.map((c: Linha) => ({
+                  funcao: txt(c.funcao_pavimento),
+                  materialCod: txt(c.material_pavimento_cod),
+                  materialTexto: txt(c.material_pavimento),
+                  de: Number(c.prof_de_m),
+                  ate: Number(c.prof_ate_m),
+                  estados: estadosDe(c),
+                }))}
+              />
+            </section>
+          )}
+
           <Bloco titulo="Localização">
             <Dado rotulo="Rodovia · km" valor={s.km !== null ? `${s.rodovia ?? ""} ${formatKm(s.km)}` : "Fora da malha"} mono />
             <Dado rotulo="Origem do km" valor={KM_ORIGEM_ROTULO[txt(d.km_origem) as keyof typeof KM_ORIGEM_ROTULO]} />
             <Dado rotulo="Lado · afastamento" valor={[s.lado, num(d.afastamento_m) && `${num(d.afastamento_m)} m`].filter(Boolean).join(" · ")} mono />
+            {temLocal && <Dado rotulo="Local no pavimento" valor={localPavimento} />}
             <Dado rotulo="Distância ao eixo" valor={num(d.distancia_eixo_m, 1) && `${num(d.distancia_eixo_m, 1)} m`} mono />
             <Dado
               rotulo="Coordenada"
@@ -214,9 +297,22 @@ export default async function SondagemDetalhePage(props: { params: Promise<{ id:
             <Dado rotulo="Observação" valor={txt(d.observacao)} />
           </Bloco>
 
+          {dadoTestemunho && (
+            <TestemunhoPanel
+              sondagemId={s.id}
+              dado={dadoTestemunho.ok ? dadoTestemunho.dado : null}
+              anexos={anexos}
+              erroLeitura={dadoTestemunho.ok ? undefined : dadoTestemunho.error}
+              podeReabrir={podeReabrir}
+            />
+          )}
+          {historico && <HistoricoDoTestemunho leitura={historico.ok ? { ok: true, linha: historico.historico.linha } : historico} />}
+
           <AnexosPanel sondagemId={s.id} anexos={anexos} podeExcluir={admin} />
         </div>
       </div>
+
+      {verLaudo && <LaudoDoTestemunho sondagemId={s.id} faltas={faltasLaudo} />}
 
       <EnsaiosPorCamada
         codigo={s.codigo}
@@ -225,11 +321,14 @@ export default async function SondagemDetalhePage(props: { params: Promise<{ id:
           prof_de_m: Number(c.prof_de_m),
           prof_ate_m: Number(c.prof_ate_m),
           descricao: txt(c.descricao),
+          letra: s.tipo === "testemunho" ? txt(c.sufixo) : null,
+          estado: { estados: lista(c.estados_pavimento), outroTexto: txt(c.estado_outro_texto), visuais: lista(c.estados_visuais) },
         }))}
         ensaios={Object.fromEntries(ensaiosCamadas.porCamada)}
         falhou={ensaiosCamadas.falhou}
         semObra={!obraDaConcessao}
         podeEscrever={escreve}
+        testemunho={historico?.ok ? { sondagemId: s.id, marcas: Object.fromEntries(historico.historico.naoEnsaiar) } : undefined}
       />
 
       <section aria-labelledby="registros-titulo" className="space-y-4">
@@ -239,13 +338,16 @@ export default async function SondagemDetalhePage(props: { params: Promise<{ id:
         {s.camadas.length + s.spt.length + s.na.length + s.manobras.length + s.dcp.length === 0 && (
           <p className="text-app-body text-lichen">Nenhuma camada, cravação, leitura de NA ou DCP, nem manobra lançada.</p>
         )}
-        <div className="grid gap-6 xl:grid-cols-2">
+        <div className={`grid gap-6 ${comPavimento ? "" : "xl:grid-cols-2"}`}>
           <Tabela
             titulo="Camadas"
-            colunas={["De (m)", "Até (m)", "Unidade", "Descrição", "Origem"]}
+            colunas={["De (m)", "Até (m)", ...(comPavimento ? ["Função", "Material", "Estado"] : []), "Unidade", "Descrição", "Origem"]}
             linhas={s.camadas.map((c: Linha) => [
               mono(num(c.prof_de_m)),
               mono(num(c.prof_ate_m)),
+              ...(comPavimento
+                ? [rotulo(FUNCAO_PAVIMENTO_ROTULO, c.funcao_pavimento), rotuloMaterial(txt(c.material_pavimento_cod), txt(c.material_pavimento)), estadosDe(c).join("; ") || null]
+                : []),
               nomeUnidade.get(txt(c.unidade_id) ?? "") ?? "Não classificada",
               `${txt(c.descricao) ?? ""}${c.lente === true ? " (lente)" : ""}`,
               txt(c.origem)?.replace("_", " ") ?? null,

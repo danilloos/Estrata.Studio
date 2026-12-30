@@ -76,6 +76,23 @@ describe("CaminhaoFormPanel", () => {
     expect(h.criarCaminhaoAction).not.toHaveBeenCalled();
   });
 
+  it("F10: enviado vazio, cada campo obrigatório vazio mostra a própria mensagem, além do aviso das fotos", async () => {
+    render(<CaminhaoFormPanel empreiteiras={EMPRESAS} />);
+    fireEvent.click(screen.getByRole("button", { name: /salvar caminhão/i }));
+    expect(await screen.findByText(/faltam as fotos/i)).toBeInTheDocument();
+    expect(screen.getAllByText("Preencha este campo.")).toHaveLength(5); // placa, motorista, whatsapp, 2 capacidades
+    expect(screen.getByText("Escolha uma das opções.")).toBeInTheDocument(); // empreiteira
+    expect(h.criarCaminhaoAction).not.toHaveBeenCalled();
+  });
+
+  it("F10: campos preenchidos não mostram mensagem de campo", async () => {
+    render(<CaminhaoFormPanel empreiteiras={EMPRESAS} />);
+    preencher();
+    fireEvent.click(screen.getByRole("button", { name: /salvar caminhão/i }));
+    expect(await screen.findByText(/faltam as fotos/i)).toBeInTheDocument();
+    expect(screen.queryByText("Preencha este campo.")).not.toBeInTheDocument();
+  });
+
   it("cria o caminhão, envia as 3 fotos (uma por chamada) e fecha o cadastro", async () => {
     render(<CaminhaoFormPanel empreiteiras={EMPRESAS} />);
     preencher();

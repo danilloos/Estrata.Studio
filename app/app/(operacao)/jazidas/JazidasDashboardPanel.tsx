@@ -146,7 +146,7 @@ export function JazidasDashboardPanel({ jazidas }: JazidasDashboardPanelProps) {
         <div className="rounded-card bg-paper elev-lattice overflow-x-auto">
           <table className="w-full text-app-body">
             <thead>
-              <tr className="border-b border-subtle text-app-label text-lichen uppercase tracking-[0.06em]">
+              <tr className="border-b border-subtle text-app-label text-lichen">
                 <th className="text-left px-3 py-2">Código</th>
                 <th className="text-left px-3 py-2">Local</th>
                 <th className="text-left px-3 py-2">Etapa</th>

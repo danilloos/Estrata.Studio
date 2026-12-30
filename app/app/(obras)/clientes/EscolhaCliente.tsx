@@ -2,6 +2,7 @@
 
 import { useTrocarCliente } from "@/lib/hooks/useTrocarCliente";
 import { MotivoAssuncaoDialog } from "@/components/platform/MotivoAssuncaoDialog";
+import { EsperaMarca } from "@/components/brand/MarcaEmMovimento";
 import { Logo } from "@/components/obras/MarcaCliente";
 import type { ClienteComMarca } from "@/lib/platform/queries";
 
@@ -9,6 +10,8 @@ interface EscolhaClienteProps {
   origemId: string;
   ultimoId: string | null;
   clientes: ClienteComMarca[];
+  /** Tela de origem do login (já saneada), levada até a escolha de obra. */
+  proximo?: string;
 }
 
 /**
@@ -16,8 +19,8 @@ interface EscolhaClienteProps {
  * cada login. A origem vem primeiro; o último cliente usado ganha destaque.
  * Nada é assumido sem um clique.
  */
-export function EscolhaCliente({ origemId, ultimoId, clientes }: EscolhaClienteProps) {
-  const { trocar, pending, erro, alvo, confirmarMotivo, cancelarMotivo } = useTrocarCliente(origemId);
+export function EscolhaCliente({ origemId, ultimoId, clientes, proximo }: EscolhaClienteProps) {
+  const { trocar, pending, erro, alvo, confirmarMotivo, cancelarMotivo } = useTrocarCliente(origemId, proximo);
 
   const ordenados = [...clientes].sort((a, b) => {
     if (a.id === origemId) return -1;
@@ -57,10 +60,10 @@ export function EscolhaCliente({ origemId, ultimoId, clientes }: EscolhaClienteP
                 </span>
                 <span className="flex shrink-0 items-center gap-2">
                   {c.id === origemId && (
-                    <span className="pill-category text-[10px]">Origem</span>
+                    <span className="text-app-label text-lichen">Origem</span>
                   )}
                   {c.id === ultimoId && (
-                    <span className="pill-category text-[10px]">Último acesso</span>
+                    <span className="text-app-label text-lichen">Último acesso</span>
                   )}
                 </span>
               </button>
@@ -77,6 +80,8 @@ export function EscolhaCliente({ origemId, ultimoId, clientes }: EscolhaClienteP
             onCancelar={cancelarMotivo}
           />
         )}
+
+        {pending && !alvo && <EsperaMarca texto="Abrindo o cliente" className="fixed inset-0 z-95 bg-parchment" />}
 
         {erro && !alvo && (
           <p role="alert" className="mt-4 text-app-body text-forest-ink">

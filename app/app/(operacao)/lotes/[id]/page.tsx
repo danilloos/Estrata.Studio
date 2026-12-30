@@ -1,10 +1,12 @@
 import { notFound } from "next/navigation";
-import { podeEscrever, podeGerirNc, requireActiveObra } from "@/lib/auth";
+import { podeEscrever, podeFiscalizarUsina, podeGerirNc, podeVerRelatorios, requireActiveObra } from "@/lib/auth";
 import {
+  getFpDoLote,
   getLoteById,
   listAplicacoesByLote,
+  numeroDaNotaDaUsina,
 } from "@/lib/lote/detalhe/queries";
-import { calcularMediasLote } from "@/lib/lote/detalhe/media";
+import { calcularMediasLote, situacaoLaboratorioLote } from "@/lib/lote/detalhe/media";
 import type { MediaLoteBloco } from "./MediaLote";
 import { toleranciaTeor, toleranciaTemperatura } from "@/lib/domain/usinagem/regras";
 import { temperaturaAlvoDoTraco } from "@/lib/ficha/valores_projeto";
@@ -64,9 +66,16 @@ export default async function LoteDetalhePage(
   const obraId = await requireActiveObra();
   const { id } = params;
 
-  const [lote, aplicacoes] = await Promise.all([
+  // Quem abre o detalhe (relatórios ou fiscal da usina) é decidido uma vez só, no layout de `/lotes`: o apontador
+  // nem chega aqui. Aqui só se separa quem vê relatórios (fator e média) do fiscal (só a situação do laboratório).
+  const verRelatorios = await podeVerRelatorios(obraId);
+  const fiscalDaUsina = !verRelatorios && (await podeFiscalizarUsina(obraId));
+
+  // 0180: o fator de pagamento mora em tabela própria, fechada a quem não vê relatórios; só quem vê é consultado.
+  const [lote, aplicacoes, fp] = await Promise.all([
     getLoteById(id, obraId),
     listAplicacoesByLote(id),
+    verRelatorios ? getFpDoLote(id) : null,
   ]);
 
   // 404 real — RLS já filtrou; null significa "não existe OU não acessível".
@@ -119,15 +128,30 @@ export default async function LoteDetalhePage(
 
   // T-227 S4 (DECISÃO-64): média do lote — desvio de cada ficha FE20 (teor) e
   // FE22 (espessura) contra a tolerância da média do limite efetivo.
-  const [{ medias, leituraFalhou: mediaLeituraFalhou }, podeAbrirNc, podeCriarFicha] = await Promise.all([
-    calcularMediasLote(obraId, lote.id),
+  // P-04: as fichas são "Ver relatórios"; sem esse acesso (fiscal da usina) o banco não as entrega,
+  // então a média nem é calculada nem mostrada (seria uma média "sem fichas" enganosa).
+  const [podeAbrirNc, podeCriarFicha] = await Promise.all([
     podeGerirNc(obraId),
     podeEscrever(),
   ]);
-  const mediasLote: MediaLoteBloco[] = [
-    { chave: "teor", titulo: "Teor de ligante (FE20)", resultado: medias.teor },
-    { chave: "espessura", titulo: "Espessura (FE22)", resultado: medias.espessura },
-  ];
+  const { medias, leituraFalhou: mediaLeituraFalhou } = verRelatorios
+    ? await calcularMediasLote(obraId, lote.id)
+    : { medias: null, leituraFalhou: false };
+  // Campo: o fiscal da usina não vê a média, mas vê a situação do laboratório (só a palavra). O lote já passou
+  // pela RLS (`getLoteById` acima); a leitura das fichas, travada nesse lote e obra, é feita pelo servidor.
+  // Só o fiscal da usina recebe a etiqueta (decisão do dono, e a matriz diz "só fiscal"); o apontador já foi
+  // levado à tela inicial acima.
+  const situacaoLaboratorio = fiscalDaUsina ? await situacaoLaboratorioLote(obraId, lote.id) : undefined;
+  // Sem relatórios o fator de pagamento (que vem de ensaios) não é consultado nem chega ao componente.
+  // 0248: quem não vê relatórios não lê a nota; o número vem da visão sem preço.
+  const nfeNumero = !verRelatorios && lote.nfe_id ? await numeroDaNotaDaUsina(lote.nfe_id) : lote.nfe_numero;
+  const loteParaTela = { ...lote, ...fp, nfe_numero: nfeNumero };
+  const mediasLote: MediaLoteBloco[] = medias
+    ? [
+        { chave: "teor", titulo: "Teor de ligante (FE20)", resultado: medias.teor },
+        { chave: "espessura", titulo: "Espessura (FE22)", resultado: medias.espessura },
+      ]
+    : [];
 
   // T-16.y — parse do deep-link addEnsaio. Server-side validation autoritativa
   // via isEnsaioFamilia/isEnsaioEtapa (defense in depth); a Server Action
@@ -154,7 +178,9 @@ export default async function LoteDetalhePage(
 
   return (
     <LoteDetalhe
-      lote={lote}
+      lote={loteParaTela}
+      ocultarFp={!verRelatorios}
+      semAcessoNota={!verRelatorios}
       aplicacoes={aplicacoes}
       sugestaoMotor={sugestaoMotor}
       sugestaoTemperatura={sugestaoTemperatura}
@@ -162,6 +188,7 @@ export default async function LoteDetalhePage(
       podeAbrirNc={podeAbrirNc}
       podeCriarFicha={podeCriarFicha}
       mediaLeituraFalhou={mediaLeituraFalhou}
+      situacaoLaboratorio={situacaoLaboratorio}
       ensaioInitialValues={ensaioInitialValues}
     />
   );

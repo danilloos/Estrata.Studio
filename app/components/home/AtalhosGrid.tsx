@@ -11,6 +11,7 @@ import type { HomeShortcut } from "@/lib/home/schema";
  * Ref visual: `PaviCycle.dc.html` linhas 193-202.
  */
 export function AtalhosGrid({ items }: { items: HomeShortcut[] }) {
+if (items.length === 0) return null;
 return (
 <section data-atalhos aria-label="Atalhos">
 <h2 className="font-bold text-[15px] text-forest-ink mb-3">Atalhos</h2>
@@ -32,7 +33,7 @@ aria-hidden
 <span className="font-bold text-[13.5px] text-forest-ink">
 {s.label}
 </span>
-<span className="text-[11.5px] text-lichen">{s.desc}</span>
+<span className="text-[12px] text-lichen">{s.desc}</span>
 </Link>
 ))}
 </div>

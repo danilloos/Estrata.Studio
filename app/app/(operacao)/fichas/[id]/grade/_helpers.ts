@@ -40,7 +40,7 @@ export function inputCls(
     isTravado
       ? "grade-cell-travado cursor-not-allowed text-lichen"
       : isReadOnly && "bg-parchment/40 cursor-not-allowed text-lichen",
-    "outline-none transition-colors",
+    "outline-hidden transition-colors",
   );
 }
 

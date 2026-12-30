@@ -7,7 +7,7 @@ import { notFound } from "next/navigation";
 import { BackLink } from "@/components/ui/BackLink";
 import { requireUser, requireActiveObra } from "@/lib/auth";
 import { getDimensionamentoById, listCamadaTipos } from "@/lib/pavimento/queries";
-import { TRECHO_SENTIDO_LABEL, TRECHO_PISTA_LABEL, TRECHO_FAIXA_LABEL } from "@/lib/trecho/status";
+import { TRECHO_SENTIDO_LABEL, TRECHO_PISTA_LABEL, rotuloFaixa } from "@/lib/trecho/status";
 import { DimensionamentoFormPanel } from "../DimensionamentoFormPanel";
 
 export default async function DimensionamentoDetalhePage({
@@ -29,12 +29,12 @@ export default async function DimensionamentoDetalhePage({
       <BackLink href="/dimensionamento" label="Dimensionamento" />
 
       <header>
-        <h1 className="font-sans font-bold text-forest-ink text-2xl">
+        <h1 className="font-display text-app-h1 text-forest-ink">
           {dimensionamento.rodovia} · KM {dimensionamento.km_inicial}–{dimensionamento.km_final}
         </h1>
         <p className="text-app-body text-lichen mt-1">
           {TRECHO_SENTIDO_LABEL[dimensionamento.sentido]} · {TRECHO_PISTA_LABEL[dimensionamento.pista]} ·{" "}
-          {TRECHO_FAIXA_LABEL[dimensionamento.faixa]}
+          {rotuloFaixa(dimensionamento.faixa)}
         </p>
       </header>
 

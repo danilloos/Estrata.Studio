@@ -15,6 +15,9 @@ describe("classificarErroBanco", () => {
     ["PM001", "periodo_nao_aberto"],
     ["PM002", "periodo_com_aplicacao_aberta"],
     ["PM003", "periodo_a_escolher"],
+    // P-04: função ainda não criada (app novo num banco sem a migration) — Postgres e serviço de dados.
+    ["42883", "funcao_inexistente"],
+    ["PGRST202", "funcao_inexistente"],
   ] as const)("código %s → %s", (code, esperado) => {
     expect(classificarErroBanco({ code, message: "texto qualquer" })).toBe(esperado);
   });

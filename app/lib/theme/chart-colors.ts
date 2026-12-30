@@ -13,16 +13,18 @@
  * mesmo token, só que hex (SVG) em vez de canais (CSS var).
  */
 export const CHART_COLORS = {
-  saffron: "#a36a14", // valor/linha de média — DS §CEP "linha de média Saffron"
-  okDot: "#19B9B4", // ponto/status conforme
-  warnDot: "#D7A84A", // ponto/status de atenção
-  blockDot: "#B3352E", // ponto/linha fora de controle
-  blockDark: "#8E2A24", // contorno de ponto não conforme
-  mist: "#889494", // rótulo/eixo, texto mínimo
-  dataBorder: "#e0dcd3", // grid/eixo — aprox. opaca de rgba(0,31,31,.12) sobre parchment
-  sectionChain: "#f8fbe7", // zona de especificação (lime, DS §Paleta)
+  saffron: "#7d500c", // valor/linha de média — DS §CEP "linha de média Saffron"
+  okDot: "#1c6b43", // ponto/status conforme
+  okText: "#14502f", // texto de status conforme
+  warnDot: "#a84a08", // ponto/status de atenção
+  warnText: "#8a3c06", // texto de status de atenção
+  blockDot: "#a32d26", // ponto/linha fora de controle
+  blockDark: "#8e2a24", // contorno de ponto não conforme
+  mist: "#5f686e", // rótulo/eixo, texto mínimo
+  dataBorder: "#c3c9cb", // grid/eixo — a mesma linha das telas
+  sectionChain: "#e8ecec", // zona de especificação
   chartForest: "#2a4e1c", // camada de dado — matiz "revestimento" (mapa de calor)
-  chartTeal: "#003d3d", // camada de dado — Mapas F6, estoque de ligante
+  chartTeal: "#003d3d", // camada de dado — Mapas F6, conta de ligante
   chartOlive: "#515c0b", // camada de dado — Mapas F6, fresagem
   chartPlum: "#7a2251", // camada de dado — categórico D26 (sondagens por tipo)
   chartIris: "#652ea3", // camada de dado — categórico D26 (sondagens por tipo)
@@ -34,14 +36,16 @@ export const CHART_COLORS = {
   mapLaboratorio: "#0891b2", // camada de entidade — laboratórios
   mapSondagem: "#92400e", // camada de entidade — sondagens (T-193)
   mapProducaoBolha: "#ea580c", // camada analítica (T-155/156) — bolha de produção por usina
-  mapNcBolha: "#dc2626", // camada analítica (T-156) — bolha de NCs por obra
+  mapNcBolha: "#dc2626", // camada analítica (T-156) — bolha de NCs em tratamento, por obra
+  mapNcEncerradaBolha: "#65a30d", // camada analítica — bolha de NCs encerradas, por obra
+  mapNcCanceladaBolha: "#111827", // camada analítica — bolha de NCs canceladas, por obra
   mapRapBolha: "#9333ea", // camada analítica (T-156) — bolha de volumes de RAP por pátio
   mapNfeBolha: "#2563eb", // camada analítica (T-156) — bolha de recebimento de insumos (NF-e)
   mapEnsaioBolha: "#0d9488", // camada analítica (T-157) — bolha de ensaios por laboratório
   // ---- Escolha de obra /obras (T-207) — situação da obra ----
-  obraAtiva: "#19B9B4", // = okDot
-  obraPausada: "#D7A84A", // = warnDot
-  obraEncerrada: "#889494", // = mist
+  obraAtiva: "#1c6b43", // = okDot
+  obraPausada: "#a84a08", // = warnDot
+  obraEncerrada: "#5f686e", // = mist
   mapFundoFallback: "#EEF1F0", // fundo do mapa sem chave MapTiler (T-207)
   mapContornoPonto: "#FFFFFF", // contorno do ponto/ícone de obra (T-207/T-212)
   // ---- Camadas de material da home /obras (T-212) — ícone branco sobre o disco (contraste ≥ 3:1) ----
@@ -49,9 +53,15 @@ export const CHART_COLORS = {
   mapPedreira: "#5b6475", // pedreiras — cinza-azulado, distinto de obraEncerrada
   // ---- Estrutura Lattice (também usado por lib/export/pdf — mesma
   // restrição do Recharts: react-pdf não lê CSS var, só string literal) ----
-  forestInk: "#001f1f", // tinta/estrutura/CTA/borda — DS §Paleta
-  lichen: "#5c7070", // texto secundário
-  stone: "#6a7878", // texto silencioso
-  parchment: "#f7f6f2", // canvas — nunca branco puro no corpo
-  meadow: "#cdface", // exclusivo do Category Pill Badge
+  forestInk: "#262b2f", // tinta (asfalto)
+  lichen: "#535b61", // texto secundário
+  stone: "#5b6369", // texto silencioso
+  parchment: "#e9eceb", // fundo (concreto)
+  azulClaro: "#e0eaf3", // fundo do código da ficha no PDF (= accent-50)
 } as const;
+
+/**
+ * `itemSorter` do Tooltip do recharts 3: mantém as séries na ordem em que o gráfico as declara
+ * (o padrão novo ordena por nome). Na Legend basta `itemSorter={null}`; o tipo do Tooltip não aceita `null`.
+ */
+export const ordemDeclarada = () => 0;

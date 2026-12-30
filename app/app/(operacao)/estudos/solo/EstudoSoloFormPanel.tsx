@@ -20,6 +20,7 @@ import {
 import type { JazidaOption } from "@/lib/jazida/schema";
 
 import { inputCls } from "@/components/ui/inputCls";
+import { SalvarIcon } from "@/components/icons/acao";
 export interface EstudoSoloFormPanelProps {
   estudo?: EstudoSoloDetalheRow;
   /** Fase 5: opções do select "Jazida cadastrada" (vazio = sem vínculo). */
@@ -63,7 +64,7 @@ export function EstudoSoloFormPanel({ estudo, jazidas = [] }: EstudoSoloFormPane
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label htmlFor="numero" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+          <label htmlFor="numero" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
             Número *
           </label>
           <input id="numero" name="numero" defaultValue={estudo?.numero ?? ""} required
@@ -72,7 +73,7 @@ export function EstudoSoloFormPanel({ estudo, jazidas = [] }: EstudoSoloFormPane
           {fieldError("numero") && <p className="text-app-label text-status-block-text mt-1">{fieldError("numero")}</p>}
         </div>
         <div>
-          <label htmlFor="tipo_fonte" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+          <label htmlFor="tipo_fonte" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
             Tipo de fonte *
           </label>
           <select id="tipo_fonte" name="tipo_fonte" defaultValue={estudo?.tipo_fonte ?? "jazida"}
@@ -85,7 +86,7 @@ export function EstudoSoloFormPanel({ estudo, jazidas = [] }: EstudoSoloFormPane
       </div>
 
       <div>
-        <label htmlFor="nome_fonte" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+        <label htmlFor="nome_fonte" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
           Nome da fonte *
         </label>
         <input id="nome_fonte" name="nome_fonte" defaultValue={estudo?.nome_fonte ?? ""} required
@@ -96,7 +97,7 @@ export function EstudoSoloFormPanel({ estudo, jazidas = [] }: EstudoSoloFormPane
 
       {jazidas.length > 0 && (
         <div>
-          <label htmlFor="jazida_id" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+          <label htmlFor="jazida_id" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
             Jazida cadastrada
           </label>
           <select id="jazida_id" name="jazida_id" defaultValue={estudo?.jazida_id ?? ""}
@@ -114,7 +115,7 @@ export function EstudoSoloFormPanel({ estudo, jazidas = [] }: EstudoSoloFormPane
       )}
 
       <div>
-        <label htmlFor="material_tipo" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+        <label htmlFor="material_tipo" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
           Tipo de material
         </label>
         <input id="material_tipo" name="material_tipo" defaultValue={estudo?.material_tipo ?? ""}
@@ -125,28 +126,28 @@ export function EstudoSoloFormPanel({ estudo, jazidas = [] }: EstudoSoloFormPane
         <legend className="font-sans font-semibold text-forest-ink text-sm px-2">Valores alvo (Proctor / CBR)</legend>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label htmlFor="isc_alvo" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+            <label htmlFor="isc_alvo" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               ISC/CBR alvo (%)
             </label>
             <input id="isc_alvo" name="isc_alvo" type="text" inputMode="decimal" defaultValue={estudo?.isc_alvo ?? ""}
               className={inputCls(false)} data-testid="estudo-solo-input-isc" />
           </div>
           <div>
-            <label htmlFor="teor_umidade_otima_alvo" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+            <label htmlFor="teor_umidade_otima_alvo" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               Umidade ótima alvo (%)
             </label>
             <input id="teor_umidade_otima_alvo" name="teor_umidade_otima_alvo" type="text" inputMode="decimal"
               defaultValue={estudo?.teor_umidade_otima_alvo ?? ""} className={inputCls(false)} />
           </div>
           <div>
-            <label htmlFor="densidade_maxima_seca_alvo" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+            <label htmlFor="densidade_maxima_seca_alvo" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               Densidade máx. seca alvo (g/cm³)
             </label>
             <input id="densidade_maxima_seca_alvo" name="densidade_maxima_seca_alvo" type="text" inputMode="decimal"
               defaultValue={estudo?.densidade_maxima_seca_alvo ?? ""} className={inputCls(false)} />
           </div>
           <div>
-            <label htmlFor="expansao_max_alvo" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+            <label htmlFor="expansao_max_alvo" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               Expansão máxima admitida (%)
             </label>
             <input id="expansao_max_alvo" name="expansao_max_alvo" type="text" inputMode="decimal"
@@ -156,7 +157,7 @@ export function EstudoSoloFormPanel({ estudo, jazidas = [] }: EstudoSoloFormPane
       </fieldset>
 
       <div>
-        <label htmlFor="observacao" className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">
+        <label htmlFor="observacao" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
           Observação
         </label>
         <textarea id="observacao" name="observacao" rows={3} defaultValue={estudo?.observacao ?? ""} className={inputCls(false)} />
@@ -173,8 +174,9 @@ export function EstudoSoloFormPanel({ estudo, jazidas = [] }: EstudoSoloFormPane
 
       <div className="flex gap-3 pt-2">
         <button type="submit" disabled={pending}
-          className="btn btn-fill btn-sm disabled:opacity-60 disabled:cursor-not-allowed"
+          className="btn btn-fill btn-sm disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center gap-2 whitespace-nowrap"
           data-testid="estudo-solo-btn-salvar">
+          <SalvarIcon width={20} height={20} />
           {pending ? "Salvando…" : isEdit ? "Atualizar" : "Cadastrar"}
         </button>
         <button type="button" onClick={() => router.push("/estudos")}

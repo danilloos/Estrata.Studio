@@ -27,7 +27,7 @@ function validValues(): EnsaioCampoFormValues {
     km_final: 200,
     sentido: "crescente",
     pista: "principal",
-    faixa: "faixa_a",
+    faixa: "faixa_1",
     latitude: -23.5,
     longitude: -46.6,
     tipo_ensaio: "densidade_in_situ",

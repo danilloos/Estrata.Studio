@@ -5,7 +5,8 @@
 import { z, msgTipo } from "@/lib/zod";
 import { optionalString } from "@/lib/form/optional-string";
 import { parseNumeroPtBr } from "@/lib/form/parse-form-value";
-import { TRECHO_FAIXAS, TRECHO_SENTIDOS } from "@/lib/trecho/status";
+import { TRECHO_SENTIDOS } from "@/lib/trecho/status";
+import { faixaDaLista } from "@/lib/trecho/faixa_schema";
 import {
   CONFERENCIA_DECISOES,
   GPS_PRECISAO_ACEITA_MAX_M,
@@ -16,14 +17,20 @@ import {
   type SaidaStatus,
 } from "./status";
 
-const numero = (rotulo: string, min: number, max: number, minExclusivo = false) =>
-  z.preprocess(
+const numero = (rotulo: string, min: number, max: number, minExclusivo = false) => {
+  // `rotulo` traz o artigo ("o peso", "a temperatura"): a frase de erro vira "Peso inválido." / "Temperatura inválida."
+  const [artigo, ...resto] = rotulo.split(" ");
+  const nome = resto.join(" ");
+  const campo = nome.charAt(0).toUpperCase() + nome.slice(1);
+  const invalido = artigo === "a" ? "inválida" : "inválido";
+  return z.preprocess(
     (v) => (typeof v === "string" ? parseNumeroPtBr(v) : v),
     z
       .number({ error: msgTipo(`Informe ${rotulo}`, `Informe ${rotulo}`) })
-      .refine((n) => (minExclusivo ? n > min : n >= min), `${rotulo} inválido`)
-      .refine((n) => n <= max, `${rotulo} acima do limite`)
+      .refine((n) => (minExclusivo ? n > min : n >= min), `${campo} ${invalido}.`)
+      .refine((n) => n <= max, `${campo} acima do limite.`)
   );
+};
 
 const uuid = (msg: string) => z.string().trim().guid(msg);
 
@@ -45,7 +52,7 @@ export const REGISTRAR_SAIDA_SCHEMA = z.object({
   rodovia: z.string().trim().min(1, "Informe a rodovia").max(40).transform((v) => v.toUpperCase()),
   km: numero("o km", 0, KM_MAX),
   sentido: z.enum(TRECHO_SENTIDOS as [string, ...string[]], { error: "Escolha o sentido" }),
-  faixa: z.enum(TRECHO_FAIXAS as [string, ...string[]], { error: "Escolha a faixa" }),
+  faixa: faixaDaLista("Escolha a faixa"),
   peso_t: numero("o peso", 0, PESO_T_MAX, true),
   temperatura_c: numero("a temperatura", 0, TEMPERATURA_C_MAX, true),
   ticket_balanca: z.string().trim().min(1, "Informe o ticket da balança ou a nota").max(60),

@@ -10,6 +10,7 @@ import { TIPO_ROTULO } from "@/lib/sondagem/status";
 import type { ResumoFuro } from "@/lib/sondagem/schema";
 import { escalaCompacta } from "./escalaCompacta";
 import { PerfilIndividual } from "./PerfilIndividual";
+import { TentarDeNovoIcon } from "@/components/icons/acao";
 import { useResumoFuro } from "./useResumoFuro";
 
 /**
@@ -51,7 +52,7 @@ function textoNa(na: ResumoFuro["na"]): string {
 function Dado({ rotulo, children }: { rotulo: string; children: ReactNode }) {
   return (
     <div className="flex gap-2">
-      <dt className="w-[7.5rem] shrink-0 text-app-label text-lichen">{rotulo}</dt>
+      <dt className="w-30 shrink-0 text-app-label text-lichen">{rotulo}</dt>
       <dd className="min-w-0 text-app-label text-forest-ink">{children}</dd>
     </div>
   );
@@ -87,7 +88,8 @@ export function CartaoFuro({ id, fixado, onFechar, previa, rodape }: CartaoFuroP
       {estado === "erro" && (
         <div className="space-y-1">
           <p className="text-app-label text-forest-ink">Não foi possível carregar o perfil.</p>
-          <button type="button" className="btn btn-outline btn-sm min-h-[44px]" onClick={tentarDeNovo}>
+          <button type="button" className="btn btn-outline btn-sm min-h-[44px] inline-flex items-center gap-2 whitespace-nowrap" onClick={tentarDeNovo}>
+            <TentarDeNovoIcon width={20} height={20} />
             Tentar de novo
           </button>
         </div>

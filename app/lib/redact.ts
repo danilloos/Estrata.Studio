@@ -60,6 +60,12 @@ function walk<T>(value: T, seen: WeakSet<object>): T {
 
 const semQuery = (u: unknown): unknown => (typeof u === "string" ? u.split(/[?#]/)[0] : u);
 
+/** Cabeçalhos que levam credencial ou IP do usuário (qualquer caixa). */
+const CABECALHOS_PROIBIDOS = /^(cookie|set-cookie|authorization|proxy-authorization|x-forwarded-for|x-real-ip|forwarded|x-client-ip|cf-connecting-ip|true-client-ip)$/i;
+
+/** Campos de identidade de `event.user` que o app não envia ao monitor. */
+const CHAVES_USUARIO = ["email", "ip_address", "username"];
+
 /** Chaves de `breadcrumbs[].data` que carregam URL (fetch/xhr: `url`; navegação: `to`/`from`). */
 const CHAVES_URL_BREADCRUMB = ["url", "to", "from"];
 
@@ -70,12 +76,24 @@ const CHAVES_URL_BREADCRUMB = ["url", "to", "from"];
  */
 export function redactEventoSentry<T>(event: T): T {
   const e = redactValue(event) as {
-    request?: { url?: unknown; query_string?: unknown };
+    request?: { url?: unknown; query_string?: unknown; cookies?: unknown; data?: unknown; headers?: Record<string, unknown> };
+    user?: Record<string, unknown>;
     breadcrumbs?: { data?: Record<string, unknown> }[];
   };
   if (e.request) {
     e.request.url = semQuery(e.request.url);
     delete e.request.query_string;
+    // Segunda barreira (Sentry 11 coleta cookie e corpo por padrão): o app nunca os manda.
+    delete e.request.cookies;
+    delete e.request.data;
+    if (e.request.headers && typeof e.request.headers === "object") {
+      for (const k of Object.keys(e.request.headers)) {
+        if (CABECALHOS_PROIBIDOS.test(k)) delete e.request.headers[k];
+      }
+    }
+  }
+  if (e.user && typeof e.user === "object") {
+    for (const k of CHAVES_USUARIO) delete e.user[k];
   }
   if (Array.isArray(e.breadcrumbs)) {
     for (const b of e.breadcrumbs) {

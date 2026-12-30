@@ -6,6 +6,7 @@ import {
   isTarefaStatus,
   isTarefaPrioridade,
   isTarefaOrigemTipo,
+  TAREFA_ORIGEM_LABEL,
   KANBAN_COLUNAS,
   calcularPosicao,
   POSICAO_PASSO,
@@ -115,6 +116,11 @@ describe("lib/domain/tarefa — T-63 máquina de status", () => {
       expect(isTarefaOrigemTipo("amarracao")).toBe(true);
       expect(isTarefaOrigemTipo("manual")).toBe(true);
       expect(isTarefaOrigemTipo("obra")).toBe(false);
+    });
+
+    it("fatia 4 (0200): 'aplicacao' é origem válida (Delegar a aplicação esquecida) e tem rótulo", () => {
+      expect(isTarefaOrigemTipo("aplicacao")).toBe(true);
+      expect(TAREFA_ORIGEM_LABEL.aplicacao).toBe("Aplicação esquecida");
     });
   });
 });

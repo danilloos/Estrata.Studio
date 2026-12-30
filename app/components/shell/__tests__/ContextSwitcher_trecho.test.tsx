@@ -43,8 +43,9 @@ describe("ContextSwitcher com trecho homogêneo (T-281 G)", () => {
   it("primeira seção: 'Obras do mesmo trecho homogêneo (TH20)' com as irmãs; a ativa tem o ✓", () => {
     abrir(TRECHO);
     const secao = screen.getByRole("group", { name: "Obras do mesmo trecho homogêneo (TH20)" });
-    expect(within(secao).getByRole("menuitem", { name: /Obra 1/ })).toHaveTextContent("✓");
-    expect(within(secao).getByRole("menuitem", { name: /Obra 2/ })).not.toHaveTextContent("✓");
+    // marca de ativa = ícone de conferido (svg aria-hidden), só no item ativo
+    expect(within(secao).getByRole("menuitem", { name: /Obra 1/ }).querySelector("svg")).not.toBeNull();
+    expect(within(secao).getByRole("menuitem", { name: /Obra 2/ }).querySelector("svg")).toBeNull();
     // a seção vem antes da lista por concessão
     const menu = document.querySelector("[data-switcher-menu]")!;
     expect(menu.firstElementChild).toBe(secao);
@@ -160,8 +161,8 @@ describe("ContextSwitcher com trecho homogêneo (T-281 G)", () => {
     it("o acesso ativo tem o ✓; clicar em outro troca para ele", () => {
       abrir(PACOTE);
       const grupo = screen.getByRole("group", { name: "Acessos do TH20" });
-      expect(within(grupo).getByRole("menuitem", { name: /Acesso Oeste/ })).toHaveTextContent("✓");
-      expect(within(grupo).getByRole("menuitem", { name: /Acesso Leste/ })).not.toHaveTextContent("✓");
+      expect(within(grupo).getByRole("menuitem", { name: /Acesso Oeste/ }).querySelector("svg")).not.toBeNull();
+      expect(within(grupo).getByRole("menuitem", { name: /Acesso Leste/ }).querySelector("svg")).toBeNull();
       fireEvent.click(within(grupo).getByRole("menuitem", { name: /Acesso Leste/ }));
       expect(h.acao).toHaveBeenCalledWith("p1", "/home");
     });

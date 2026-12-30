@@ -5,7 +5,7 @@ Este documento tem dois públicos. A **Parte A** vale para a empresa cliente (co
 
 - **Exemplo**: EXEMPLO SERVIÇOS LTDA, CNPJ 00.000.000/0001-91, Cidade Exemplo/UF. Contato: privacidade@exemplo.com.br.
 - **Cliente**: a empresa que contrata a Plataforma e aceita estes Termos (ex.: concessionária de rodovia).
-- **Plataforma**: o Estrata.Studio, sistema web de controle tecnológico de obras rodoviárias.
+- **Plataforma**: o PaviTrack.Studio, sistema web de controle tecnológico de obras rodoviárias.
 - **Usuário**: pessoa convidada pelo Cliente ou pela Exemplo, com conta na Plataforma.
 - **Dados do Cliente**: dados que o Cliente e seus Usuários lançam na Plataforma, inclusive dados pessoais de terceiros (motoristas, fiscais, contatos de empresas).
 - **Master**: administrador da plataforma da Exemplo, que pode entrar no ambiente de um Cliente para suporte.
@@ -89,7 +89,7 @@ Lei brasileira.
 
 ### B5. Celular sem internet
 
-A Plataforma guarda no celular as saídas e fotos ainda não enviadas. Ao sair (logout), o aparelho é limpo. Se houver item não enviado, a Plataforma avisa e só libera a saída depois de sincronizar.
+A Plataforma guarda no aparelho as saídas e fotos ainda não enviadas. Guarda também, só no aparelho, o rascunho de um formulário que você começou e não concluiu (projeto de dosagem, não conformidade, descarga, saída de carga, aplicação, ensaio de campo, cadastro de obra e convite de usuário), até o fim do dia seguinte, para você não perder o que digitou. O rascunho não é enviado ao servidor, não inclui fotos, arquivos nem localização, e o aplicativo só o mostra a você. Ao sair (logout), o aparelho é limpo, inclusive os seus rascunhos. A saída automática por inatividade mantém o rascunho até o fim do dia seguinte ao último salvamento. Se houver item não enviado, a Plataforma avisa e só libera a saída depois de sincronizar. Em aparelho compartilhado, saia ao terminar.
 
 ### B6. Privacidade
 
@@ -204,7 +204,7 @@ Segue a Cláusula A6.
 | Expiração das cópias de segurança em 15 dias | Em implantação |
 | Registro de início, fim e motivo do acesso do Master | Em implantação |
 | Limpeza do celular no logout | Em implantação |
-| Prazo de guarda, anonimização e mascaramento no histórico | Em implantação |
+| Prazo de guarda, anonimização e mascaramento no histórico | Em uso |
 
 ### Anexo II. Suboperadores autorizados
 

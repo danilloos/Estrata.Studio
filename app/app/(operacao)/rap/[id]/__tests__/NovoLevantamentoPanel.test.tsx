@@ -174,6 +174,7 @@ describe("NovoLevantamentoPanel", () => {
     expect(fotoFd.get("levantamento_id")).toBe("levant-3");
     expect(fotoFd.get("pilha_id")).toBe("pilha-1");
     expect(fotoFd.get("foto")).toBeInstanceOf(File);
+    expect(String(fotoFd.get("envio_id"))).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
   });
 
   it("erro no criarLevantamentoAction aparece na tela e não tenta subir foto", async () => {

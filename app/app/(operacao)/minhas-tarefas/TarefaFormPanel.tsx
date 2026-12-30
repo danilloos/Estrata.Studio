@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { FecharIcon, SalvarIcon } from "@/components/icons/acao";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@/lib/rhf/zodResolver";
 import {
@@ -11,7 +12,7 @@ import {
   type TarefaFormValues,
 } from "@/lib/tarefa/schema";
 import { TAREFA_ORIGEM_LABEL, type TarefaOrigemTipo } from "@/lib/domain/tarefa";
-import type { TarefaActionState } from "./actions";
+import type { TarefaActionState } from "@/lib/tarefa/schema";
 
 /**
  * TarefaFormPanel (T-63 + rework 0043) — criação (manual e delegação de
@@ -47,18 +48,22 @@ function TypeaheadChips({
   selecionados,
   onToggle,
   testeId,
+  soQuemVeNc = false,
 }: {
   label: string;
   membros: MembroObraOption[];
   selecionados: string[];
   onToggle: (uid: string) => void;
   testeId: string;
+  /** NC: não oferece quem não vê relatórios (fiscal da usina, apontador). */
+  soQuemVeNc?: boolean;
 }) {
   const [busca, setBusca] = useState("");
   const sugeridos = useMemo(() => {
     const b = busca.trim().toLowerCase();
     return membros
       .filter((m) => !selecionados.includes(m.user_id))
+      .filter((m) => !soQuemVeNc || m.ve_relatorios !== false)
       .filter(
         (m) =>
           b === "" ||
@@ -66,7 +71,7 @@ function TypeaheadChips({
           m.email.toLowerCase().includes(b)
       )
       .slice(0, 6);
-  }, [busca, membros, selecionados]);
+  }, [busca, membros, selecionados, soQuemVeNc]);
 
   const nomeDe = (uid: string) =>
     membros.find((m) => m.user_id === uid)?.nome ?? uid;
@@ -80,10 +85,10 @@ function TypeaheadChips({
             key={uid}
             type="button"
             onClick={() => onToggle(uid)}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-forest-ink/8 text-forest-ink text-app-label font-semibold hover:brightness-95"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-forest-ink text-app-label font-semibold hover:brightness-95"
           >
             {nomeDe(uid)}
-            <span aria-hidden>×</span>
+            <FecharIcon width={14} height={14} />
           </button>
         ))}
         {selecionados.length === 0 && (
@@ -139,9 +144,12 @@ export function TarefaFormPanel({
   chipsIniciais,
   submitLabel = "Salvar tarefa",
   onSucesso,
+  ehNc = false,
 }: {
   action: (prev: TarefaActionState, formData: FormData) => Promise<TarefaActionState>;
   membros: MembroObraOption[];
+  /** A tarefa é uma NC: a lista de pessoas esconde quem não vê relatórios (a action também recusa). */
+  ehNc?: boolean;
   origem?: OrigemPendenciaPrefill | null;
   tarefaId?: string;
   tarefaInicial?: Partial<TarefaFormValues>;
@@ -368,6 +376,7 @@ export function TarefaFormPanel({
         testeId="tarefa-chips-responsaveis"
         membros={membros}
         selecionados={responsaveisSel}
+        soQuemVeNc={ehNc}
         onToggle={(uid) => toggleChip("responsaveis", "apoios", uid)}
       />
       {fieldError("responsaveis") && (
@@ -381,6 +390,7 @@ export function TarefaFormPanel({
         testeId="tarefa-chips-apoios"
         membros={membros}
         selecionados={apoiosSel}
+        soQuemVeNc={ehNc}
         onToggle={(uid) => toggleChip("apoios", "responsaveis", uid)}
       />
 
@@ -388,8 +398,9 @@ export function TarefaFormPanel({
         type="submit"
         disabled={pending}
         data-testid="tarefa-btn-salvar"
-        className="btn btn-fill btn-sm disabled:opacity-60 disabled:cursor-not-allowed"
+        className="btn btn-fill btn-sm disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center gap-2 whitespace-nowrap"
       >
+        <SalvarIcon width={20} height={20} />
         {pending ? "Salvando…" : submitLabel}
       </button>
     </form>

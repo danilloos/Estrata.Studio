@@ -11,6 +11,7 @@ import {
   calcularCpk,
   detectarPontosFora,
   limitesControle,
+  MIN_AMOSTRAS_CEP,
   type Especificacao,
   type PontoSerie,
 } from "./stats";
@@ -64,12 +65,18 @@ export interface CepPonto {
   foraControle: boolean;
   /** Índice cronológico (0-based). */
   indice: number;
+  /** Ficha de ensaio de origem (id), quando o ensaio nasceu de uma ficha. */
+  fichaId: string | null;
+  /** Código exibível da ficha de origem (reserva: código interno). */
+  fichaCodigo: string | null;
 }
 
 /** Dados completos para renderizar um gráfico Shewhart de um parâmetro. */
 export interface CepSeriesData {
   parametro: ParametroFPChave;
   label: string;
+  /** Unidade do parâmetro (ex.: "%"), para os eixos e rótulos. */
+  unidade: string;
   /** Pontos ordenados cronologicamente. */
   pontos: CepPonto[];
   /** Média do processo (linha central). */
@@ -105,13 +112,27 @@ function resolverSpec(
   if (!spec) return { lse: null, lie: null, target: null };
 
   if (parametro === "teor_betume") {
-    const t = teorAlvo ?? 0;
-    return { lse: t + 0.3, lie: t - 0.3, target: t };
+    // Sem teor alvo não há especificação: nada de limites em torno de zero.
+    if (teorAlvo == null || !Number.isFinite(teorAlvo)) return { lse: null, lie: null, target: null };
+    return { lse: teorAlvo + 0.3, lie: teorAlvo - 0.3, target: teorAlvo };
   }
 
   // GC: target = ponto médio da faixa (se ambos limites existem).
   const target = spec.lse !== null && spec.lie !== null ? (spec.lse + spec.lie) / 2 : null;
   return { lse: spec.lse, lie: spec.lie, target };
+}
+
+/**
+ * Ficha de origem do ensaio, vinda da junção `ficha:ficha_en_saio(...)` (lista de 0 ou 1, ou objeto).
+ * Código exibível primeiro; o código interno só como reserva; sem ficha: nulos.
+ */
+function fichaDeOrigem(bruto: unknown): { id: string | null; codigo: string | null } {
+  const f = (Array.isArray(bruto) ? bruto[0] : bruto) as
+    | { id?: string; codigo_exibicao?: string | null; unique_id?: string | null }
+    | null
+    | undefined;
+  if (!f || typeof f !== "object") return { id: null, codigo: null };
+  return { id: f.id ?? null, codigo: f.codigo_exibicao || f.unique_id || null };
 }
 
 /**
@@ -262,10 +283,12 @@ export async function getCepSeries(
   const tipos = spec.tipos_enSAio;
   const { data, error } = await supabase
     .from("ensaio")
-    .select("data, resultado")
+    .select("id, data, resultado, ficha:ficha_en_saio(id, codigo_exibicao, unique_id)")
     .eq("obra_id", obraId)
     .in("tipo", tipos)
-    .order("data", { ascending: true })
+    // Os 100 MAIS RECENTES (desc + limit); o id desempata datas iguais. Abaixo volta a ordem crescente.
+    .order("data", { ascending: false })
+    .order("id", { ascending: false })
     .limit(100);
 
   if (error) {
@@ -273,20 +296,30 @@ export async function getCepSeries(
     return null;
   }
 
+  // Ordem cronológica crescente, estável: data, depois id.
+  const quando = (v: unknown) => (v instanceof Date ? v.getTime() : new Date(String(v)).getTime());
+  const linhas = [...(data ?? [])].sort(
+    (a, b) => quando(a.data) - quando(b.data) || String(a.id ?? "").localeCompare(String(b.id ?? ""))
+  );
+
   // Extrai valores numéricos de resultado.valor (JSONB).
   const valores: number[] = [];
   const datas: string[] = [];
-  for (const row of data ?? []) {
+  const fichas: { id: string | null; codigo: string | null }[] = [];
+  for (const row of linhas) {
     const raw = row.resultado?.valor;
     if (raw == null) continue;
     const num = typeof raw === "number" ? raw : Number(raw);
     if (isFinite(num)) {
       valores.push(num);
-      datas.push(row.data);
+      // A API de dados devolve texto; a conexão do dono devolve Date. Aqui vira sempre texto ISO.
+      const quando: unknown = row.data;
+      datas.push(quando instanceof Date ? quando.toISOString() : String(quando));
+      fichas.push(fichaDeOrigem((row as { ficha?: unknown }).ficha));
     }
   }
 
-  if (valores.length < 2) return null; // CEP exige ≥2 pontos
+  if (valores.length < MIN_AMOSTRAS_CEP) return null;
 
   // Estatística (μ/σ) — mesmo cálculo da view, em TS para a série.
   const media = valores.reduce((a, b) => a + b, 0) / valores.length;
@@ -302,11 +335,14 @@ export async function getCepSeries(
     valor: p.valor,
     foraControle: p.foraControle,
     indice: p.indice,
+    fichaId: fichas[p.indice].id,
+    fichaCodigo: fichas[p.indice].codigo,
   }));
 
   return {
     parametro,
     label: spec.label,
+    unidade: spec.unidade,
     pontos,
     media,
     desvio,

@@ -138,7 +138,7 @@ export function JazidasMapaGerencial({ jazidas, height = 420 }: JazidasMapaGeren
         style={{ position: "absolute", inset: 0 }}
         data-testid="jazidas-mapa"
       />
-      <div className="absolute bottom-2 left-2 z-10 bg-paper/95 backdrop-blur rounded-input border border-data px-2.5 py-2 flex flex-col gap-1">
+      <div className="absolute bottom-2 left-2 z-10 bg-paper/95 backdrop-blur-sm rounded-input border border-data px-2.5 py-2 flex flex-col gap-1">
         {(Object.keys(COR_CONCLUSAO) as FiltroConclusao[]).map((k) => (
           <div key={k} className="flex items-center gap-1.5 text-app-label text-lichen">
             <span

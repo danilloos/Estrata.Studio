@@ -34,6 +34,7 @@ import { clsx } from "clsx";
 import { useCallback } from "react";
 import type { Campo, TableConfig } from "@/lib/domain/ficha_catalogo/_types";
 import { NumeroInput } from "./NumeroInput";
+import { limitesDaCelula } from "@/lib/domain/ficha_catalogo/_faixas";
 import { rotuloDaLinha } from "@/lib/domain/ficha_catalogo/_rotulos";
 import { FE09_PENEIRAS } from "@/lib/domain/ficha_catalogo/FE09_granulometria_agregados";
 import {
@@ -257,7 +258,7 @@ return (
 <tr
 key={rowCode}
 className={clsx(
-"border-b border-subtle/40 hover:bg-parchment/20",
+"border-b hover:bg-parchment/20",
 isLast && "border-b-0"
 )}
 data-testid={`grade-table-replicates-row-${rowCode}`}
@@ -282,9 +283,10 @@ isHighlighted && "bg-section-overview/30"
 )}
 data-fill-highlight={isHighlighted ? "true" : undefined}
 >
-<div className="flex items-center justify-end gap-0.5">
+<div className="flex flex-wrap items-center justify-end gap-0.5">
 <NumeroInput
 disabled={isReadOnly}
+limites={limitesDaCelula(campo, colCode, rowCode)}
 value={v ?? null}
 onValor={(n) => onChange(colCode, rowCode, n)}
 data-testid={`grade-table-replicates-input-${colCode}-${rowCode}`}
@@ -293,7 +295,7 @@ data-row={rowCode}
 className={clsx(
 // T-70: min-h-11 (44px) — mesmo alvo de toque da grade principal.
 "w-20 min-h-11 px-2 py-1 text-right rounded font-mono text-[13px]",
-"border focus:outline-none focus:ring-2 focus:ring-accent-500/30",
+"border focus:outline-hidden focus:ring-2 focus:ring-accent-500/30",
 severidade === "erro"
 ? "border-status-block-dot/60"
 : severidade === "alerta"
@@ -314,7 +316,7 @@ data-testid={`grade-table-replicates-fill-${colCode}-${rowCode}`}
 className={clsx(
 "w-2 h-3 rounded-sm cursor-crosshair",
 "bg-forest-ink/40 hover:bg-forest-ink/70",
-"flex-shrink-0"
+"shrink-0"
 )}
 />
 )}

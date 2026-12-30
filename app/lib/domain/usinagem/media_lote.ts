@@ -29,6 +29,25 @@ export interface FichaMediaLote {
 
 export type StatusMediaLote = "nao_avaliado" | "aprovado" | "reprovado";
 
+/** Situação do laboratório do lote em uma palavra (quem não vê relatórios, como o fiscal da usina, só vê esta). */
+export type SituacaoLaboratorio = "aprovado" | "reprovado" | "aguardando";
+
+export const SITUACAO_LABORATORIO_LABEL: Record<SituacaoLaboratorio, string> = {
+  aprovado: "Aprovado",
+  reprovado: "Reprovado",
+  aguardando: "Aguardando laboratório",
+};
+
+/**
+ * Junta os critérios da média do lote (teor FE20 e espessura FE22): qualquer um reprovado reprova o lote;
+ * todos aprovados aprovam; falta avaliar algum (e nenhum reprovou) = aguardando laboratório.
+ */
+export function situacaoDosCriterios(criterios: readonly StatusMediaLote[]): SituacaoLaboratorio {
+  if (criterios.includes("reprovado")) return "reprovado";
+  if (criterios.length > 0 && criterios.every((c) => c === "aprovado")) return "aprovado";
+  return "aguardando";
+}
+
 export interface CriterioMediaLoteInput {
   fichas: readonly FichaMediaLote[];
   /** Tolerância da média (valor absoluto, mesma unidade do desvio). */

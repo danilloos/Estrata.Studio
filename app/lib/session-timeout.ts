@@ -37,6 +37,32 @@ export const LAST_SEEN_COOKIE = "pavicycle_last_seen";
 /** Marca na querystring do /login que o logout veio do timeout, não do usuário. */
 export const MOTIVO_INATIVIDADE = "inatividade";
 
+/** Para onde mandar quem está com a sessão vencida (mesmo destino do middleware). */
+export const URL_LOGIN_INATIVIDADE = `/login?motivo=${MOTIVO_INATIVIDADE}`;
+
+export const MSG_SESSAO_EXPIRADA = "Sua sessão expirou. Entre de novo para continuar.";
+
+/**
+ * Server action chamada com a sessão vencida: o middleware responde com o HTML
+ * do login e o Next lança este erro genérico, em inglês. Reconhecemos pela frase.
+ */
+export function ehErroSessaoExpirada(err: unknown): boolean {
+  return err instanceof Error && /unexpected response was received from the server/i.test(err.message);
+}
+
+/** Evento de janela que o `InactivityWatchdog` escuta para mostrar o aviso de sessão expirada. */
+export const EVENTO_SESSAO_EXPIRADA = "estrata:sessao-expirada";
+
+/**
+ * Para o `catch` de formulário que trata o erro da action: se for o erro de sessão,
+ * repassa ao aviso (evento comum) e devolve true — o formulário não mostra "falha de rede".
+ */
+export function avisarSeSessaoExpirada(err: unknown): boolean {
+  if (!ehErroSessaoExpirada(err)) return false;
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(EVENTO_SESSAO_EXPIRADA));
+  return true;
+}
+
 /**
  * Opções do cookie de carimbo. `maxAge` propositalmente maior que a janela:
  * o cookie precisa SOBREVIVER ao vencimento para que o middleware consiga

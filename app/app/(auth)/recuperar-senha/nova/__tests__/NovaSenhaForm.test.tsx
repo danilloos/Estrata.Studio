@@ -7,12 +7,14 @@ import { MSG_ACEITE_OBRIGATORIO } from "@/lib/lgpd/termos";
 // submit troca token + senha numa Server Action que já abre a sessão.
 const definirSenha = vi.fn();
 const push = vi.fn();
+const linkValido = vi.fn();
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push }),
 }));
 vi.mock("@/lib/neon/auth-actions", () => ({
   definirSenhaComTokenAction: (token: string, senha: string, aceite?: unknown) => definirSenha(token, senha, aceite),
+  linkSenhaValidoAction: (token: string) => linkValido(token),
 }));
 // T-269: o convite mostra a política do cliente que convidou.
 vi.mock("@/lib/lgpd/actions", () => ({
@@ -33,6 +35,7 @@ function abrirCom(url: string, modo?: "recuperacao" | "convite" | "restauracao")
 describe("NovaSenhaForm", () => {
   beforeEach(() => {
     definirSenha.mockReset();
+    linkValido.mockReset().mockResolvedValue(true);
     restaurar.mockReset();
     push.mockReset();
     vi.useRealTimers();
@@ -42,7 +45,7 @@ describe("NovaSenhaForm", () => {
     abrirCom("/convite?token=tok-convite", "convite");
 
     expect(await screen.findByLabelText("Nova senha")).toBeInTheDocument();
-    expect(screen.getByText(/bem-vindo ao estrata/i)).toBeInTheDocument();
+    expect(screen.getByText(/bem-vindo ao pavitrack\.studio/i)).toBeInTheDocument();
     expect(window.location.search).toBe("");
   });
 
@@ -66,6 +69,15 @@ describe("NovaSenhaForm", () => {
   it("com token, recuperação mostra o form", async () => {
     abrirCom("/recuperar-senha/nova?token=tok-1");
     expect(await screen.findByLabelText("Nova senha")).toBeInTheDocument();
+  });
+
+  // P-11: o token é conferido (sem consumir) ao abrir a tela.
+  it("token já usado ou vencido: mostra o aviso e nenhum campo", async () => {
+    linkValido.mockResolvedValueOnce(false);
+    abrirCom("/convite?token=tok-usado", "convite");
+    expect(await screen.findByText(/link inválido ou expirado/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Nova senha")).toBeNull();
+    expect(linkValido).toHaveBeenCalledWith("tok-usado");
   });
 
   it("senha curta mostra erro sem chamar a action", async () => {
@@ -119,6 +131,33 @@ describe("NovaSenhaForm", () => {
 
     expect(await screen.findByText(/conta ativada/i)).toBeInTheDocument();
     expect(definirSenha).toHaveBeenCalledWith("tok-c", "senhagrande1", { politica: true, maior18: true });
+  });
+
+  // Causa do teste intermitente "modo restauração > erro da action...": o timer de 1,5 s do sucesso não era cancelado
+  // ao desmontar a tela, e o `push("/")` de um teste anterior caía dentro de outro (o `push` do mock é compartilhado).
+  // No app real é o mesmo defeito: quem saiu da tela dentro desse 1,5 s era arrastado para `/`.
+  it("sair da tela antes do redirecionamento de 1,5 s cancela a navegação", async () => {
+    definirSenha.mockResolvedValue({ ok: true });
+    const { unmount } = abrirCom("/recuperar-senha/nova?token=tok-1");
+    await screen.findByLabelText("Nova senha");
+    fireEvent.change(screen.getByLabelText("Nova senha"), { target: { value: "senhagrande1" } });
+    fireEvent.change(screen.getByLabelText("Confirmar senha"), { target: { value: "senhagrande1" } });
+    // Encurta só o timer do redirecionamento (1500 ms -> 50 ms) para o teste não esperar 1,5 s; clearTimeout segue real.
+    const original = globalThis.setTimeout;
+    const espia = vi.spyOn(globalThis, "setTimeout").mockImplementation(((fn: TimerHandler, ms?: number, ...args: unknown[]) =>
+      original(fn as () => void, ms === 1500 ? 50 : ms, ...args)) as typeof setTimeout);
+    try {
+      fireEvent.click(screen.getByRole("button", { name: /salvar nova senha/i }));
+      expect(await screen.findByText(/senha alterada/i)).toBeInTheDocument();
+      expect(espia).toHaveBeenCalledWith(expect.any(Function), 1500);
+
+      unmount();
+      await new Promise((r) => original(r, 300));
+
+      expect(push).not.toHaveBeenCalled();
+    } finally {
+      espia.mockRestore();
+    }
   });
 
   it("T-269: a caixa de aceite aponta para a política do cliente que convidou", async () => {

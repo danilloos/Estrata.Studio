@@ -23,7 +23,7 @@ export interface SegmentoDeslizanteProps<T extends string> {
 }
 
 const BOTAO =
-  "relative z-[1] flex items-center justify-center gap-1.5 rounded-full px-3 font-medium whitespace-nowrap " +
+  "relative z-1 flex items-center justify-center gap-1.5 rounded-full px-3 font-medium whitespace-nowrap " +
   "transition-colors duration-panel ease-lattice motion-reduce:transition-none active:scale-[0.97]";
 const ALTO = "min-h-[44px] text-[13px]";
 const COMPACTO = "h-7 text-[12px] before:absolute before:inset-x-0 before:-inset-y-2 before:content-['']";
@@ -48,7 +48,7 @@ export function SegmentoDeslizante<T extends string>({
 
   return (
     <div role={radio ? "radiogroup" : "group"} aria-label={rotulo} onKeyDown={aoTeclar}
-      className="pointer-events-auto relative inline-grid grid-cols-2 rounded-full border border-data bg-paper/95 p-0.5 shadow-sm">
+      className="pointer-events-auto relative inline-grid grid-cols-2 rounded-full border border-data bg-paper/95 p-0.5 shadow-xs">
       <span aria-hidden="true" data-testid="segmento-indicador"
         className={`pointer-events-none absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] rounded-full bg-forest-ink transition-transform duration-panel ease-lattice motion-reduce:transition-none ${segundoAtivo ? "translate-x-full" : "translate-x-0"}`} />
       {opcoes.map((o) => {

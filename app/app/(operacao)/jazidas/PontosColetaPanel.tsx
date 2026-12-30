@@ -1,7 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { ExcluirIcon, FecharIcon, NovoIcon, SalvarIcon } from "@/components/icons/acao";
+import { uuid } from "@/lib/offline/queue";
 import { useRouter } from "next/navigation";
+import { avisarSeSessaoExpirada } from "@/lib/session-timeout";
 import clsx from "clsx";
 import { useAvisoGps } from "@/components/legal/AvisoGpsFiscal";
 import { Dropzone } from "@/components/ui/Dropzone";
@@ -143,6 +146,8 @@ export function PontosColetaPanel({
   // --- fotos do ponto selecionado ---
   const [fotoPendente, setFotoPendente] = useState(false);
   const [fotoErro, setFotoErro] = useState<string | null>(null);
+  // Um identificador de envio por arquivo escolhido: toque duplo ou reenvio do mesmo arquivo grava uma foto só.
+  const enviosRef = useRef(new WeakMap<File, string>());
 
   async function enviarFotos(files: File[]) {
     if (!selected || files.length === 0) return;
@@ -154,6 +159,12 @@ export function PontosColetaPanel({
         fd.set("ponto_coleta_id", selected.id);
         fd.set("jazida_id", jazidaId);
         fd.set("foto", file);
+        let envio = enviosRef.current.get(file);
+        if (!envio) {
+          envio = uuid();
+          enviosRef.current.set(file, envio);
+        }
+        fd.set("envio_id", envio);
         const result: AnexarPontoFotoState = await anexarPontoFotoAction(null, fd);
         if (!result?.ok) {
           setFotoErro(result?.error ?? "Falha no upload.");
@@ -161,8 +172,8 @@ export function PontosColetaPanel({
         }
       }
       router.refresh();
-    } catch {
-      setFotoErro("Falha de rede no upload.");
+    } catch (err) {
+      if (!avisarSeSessaoExpirada(err)) setFotoErro("Falha de rede no upload.");
     } finally {
       setFotoPendente(false);
     }
@@ -376,9 +387,10 @@ export function PontosColetaPanel({
           <button
             type="submit"
             disabled={pending}
-            className="btn btn-fill btn-sm disabled:opacity-60 disabled:cursor-not-allowed"
+            className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed"
             data-testid="ponto-coleta-btn-salvar"
           >
+            <SalvarIcon width={20} height={20} />
             {pending ? "Salvando…" : "Registrar ponto"}
           </button>
         </form>
@@ -461,26 +473,27 @@ export function PontosColetaPanel({
                   )
                 }
                 data-testid="ponto-coleta-ensaio"
-                className="text-caption text-accent-700 underline"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap text-caption text-accent-700 underline"
               >
+                <NovoIcon width={16} height={16} />
                 Registrar ensaio
               </button>
               </SoEscrita>
               <button
                 type="button"
                 onClick={() => setSelectedId(null)}
-                className="text-app-label text-lichen hover:text-forest-ink"
+                className="inline-flex items-center text-app-label text-lichen hover:text-forest-ink"
                 aria-label="Fechar detalhe do ponto"
                 data-testid="ponto-coleta-fechar"
               >
-                ✕
+                <FecharIcon width={16} height={16} />
               </button>
             </div>
           </div>
 
           <CamadasSection jazidaId={jazidaId} ponto={selected} />
 
-          <div className="space-y-2">
+          <div className="flex flex-col gap-2">
             <h4 className="font-display text-app-body text-forest-ink">
               Fotos de campo
             </h4>
@@ -629,10 +642,11 @@ function CamadasSection({ jazidaId, ponto }: { jazidaId: string; ponto: PontoCol
               <button
                 type="button"
                 onClick={() => excluir(c.id)}
-                className="text-app-label text-status-block-text hover:underline shrink-0"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap text-app-label text-status-block-text hover:underline shrink-0"
                 aria-label={`Excluir camada ${c.ordem}`}
                 data-testid={`ponto-camada-excluir-${c.ordem}`}
               >
+                <ExcluirIcon width={16} height={16} />
                 excluir
               </button>
               </SoEscrita>

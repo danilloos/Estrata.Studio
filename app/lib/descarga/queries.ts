@@ -5,6 +5,7 @@ import { mensagemErroBanco, type MensagensErroBanco } from "@/lib/db/erro";
 import { createServerClient } from "@/lib/supabase-server";
 import { conferirCodigoCarga } from "@/lib/domain/carga/codigo";
 import { formatKm } from "@/lib/domain/format";
+import { unirFaixas } from "@/lib/domain/carga/faixas_aplicacao";
 import { escolherLogo, type LogoEstampa } from "@/lib/domain/carga/estampa";
 import { carregarMarca } from "@/lib/obra/marca_queries";
 import { apagarFoto, subirFoto, subirFotosEm, urlFoto, type FotoValidada } from "@/lib/carga/queries";
@@ -13,10 +14,11 @@ import {
   isDescargaLocalizacao,
   isDescargaStatus,
   type DescargaConferenciaDecisao,
+  type AplicacaoPendenteDecisao,
   type DescargaLocalizacao,
   type DescargaStatus,
 } from "./status";
-import type { AplicacaoAberta, CargaParaDescarga, DescargaRow, RegistrarDescargaValues, TrechoOpcao } from "./schema";
+import type { AplicacaoAberta, CargaParaDescarga, DescargaRow, RegistrarDescargaValues, TrechoOpcao, UltimoUsoAplicacao } from "./schema";
 
 /**
  * Descarga pela carga (T-250 fatia 6, DECISÃO-90). Toda escrita pelas funções da migration 0143, que
@@ -147,6 +149,8 @@ export function argsDescarga(v: RegistrarDescargaValues, gps: GpsSaida | null): 
     p_data_hora: v.data_hora ?? null,
     // T-272 F8 (0175): período escolhido quando o mês tem 2+; nulo = o banco decide.
     p_aplicacao_periodo: v.aplicacao_nova?.periodo_medicao_id ?? null,
+    // Fatia 3 (0202): faixas da aplicação nova = as marcadas + a da descarga; aplicação existente não manda faixas.
+    p_aplicacao_faixas: v.aplicacao_nova ? unirFaixas(v.aplicacao_nova.faixas ?? [], v.faixa) : null,
   };
 }
 
@@ -262,9 +266,27 @@ async function rpcSimples(nome: string, args: Record<string, unknown>, msgs: Men
 const MSG_FECHAR: MensagensErroBanco = {
   periodo_nao_aberto: MSG_PERIODO_NAO_ABERTO,
   checagem: "Não dá para fechar: a aplicação já está fechada, não tem descarga válida ou a área não foi informada.",
-  rls: "Você não tem permissão para fechar esta aplicação (apontador, gestor ou administrador).",
+  rls: "Você não tem permissão para fechar esta aplicação (quem a abriu, o gestor ou o administrador).",
   sessao: MSG_SESSAO,
   padrao: "Falha ao fechar a aplicação.",
+};
+/** 0204 (P5): reabrir com justificativa. 23P01 = o criador já tem outra aplicação aberta no mesmo trecho, camada e faixas. */
+const MSG_REABRIR: MensagensErroBanco = {
+  periodo_nao_aberto: MSG_PERIODO_NAO_ABERTO,
+  checagem: "Não dá para reabrir: a aplicação não está fechada, não veio da descarga ou falta a justificativa.",
+  exclusao:
+    "Não dá para reabrir: quem abriu esta aplicação já tem outra aberta no mesmo trecho e camada com as mesmas faixas. Feche a outra antes.",
+  rls: "Só o gestor ou o administrador reabre a aplicação fechada.",
+  sessao: MSG_SESSAO,
+  padrao: "Falha ao reabrir a aplicação.",
+};
+const MSG_PENDENTE: MensagensErroBanco = {
+  periodo_nao_aberto: MSG_PERIODO_NAO_ABERTO,
+  checagem: "Não dá para decidir: este cadastro já foi decidido ou falta a justificativa.",
+  duplicado: "Esta aplicação já existe. Descarte o cadastro enviado.",
+  rls: "Só o gestor ou o administrador decide o cadastro manual enviado pelo campo.",
+  sessao: MSG_SESSAO,
+  padrao: "Falha ao decidir o cadastro.",
 };
 const MSG_LIGAR: MensagensErroBanco = {
   checagem: "Não dá para ligar: a carga não é desta obra, está retida/cancelada, já foi descarregada, ou a descarga não está esperando carga.",
@@ -277,6 +299,23 @@ const MSG_LIGAR: MensagensErroBanco = {
 /** 6b (DECISÃO-91): fecha a aplicação do dia com a área; fechada não recebe descarga. */
 export async function fecharAplicacao(aplicacaoId: string, areaM2: number): Promise<Resultado> {
   return rpcSimples("fechar_aplicacao_descarga", { p_aplicacao: aplicacaoId, p_area_m2: areaM2 }, MSG_FECHAR);
+}
+
+/** 0204 (P5): o gestor ou o administrador reabre a aplicação fechada; a justificativa vai para a trilha de auditoria. */
+export async function reabrirAplicacao(aplicacaoId: string, justificativa: string): Promise<Resultado> {
+  return rpcSimples("reabrir_aplicacao", { p_aplicacao: aplicacaoId, p_justificativa: justificativa }, MSG_REABRIR);
+}
+
+/** 0204 (fatia 6): o gestor aceita ou descarta o cadastro manual enviado por quem não cadastra direto. */
+export async function resolverAplicacaoPendente(id: string, decisao: AplicacaoPendenteDecisao, justificativa: string): Promise<Resultado> {
+  return rpcSimples("resolver_aplicacao_pendente", { p_id: id, p_decisao: decisao, p_justificativa: justificativa }, MSG_PENDENTE);
+}
+
+/** Obra do cadastro pendente (para a permissão da action); nulo = não visível. */
+export async function obraDaAplicacaoPendente(id: string): Promise<string | null> {
+  const supabase = await createServerClient();
+  const { data } = await supabase.from("aplicacao_pendente").select("obra_id").eq("id", id).maybeSingle();
+  return (data as { obra_id?: string } | null)?.obra_id ?? null;
 }
 
 /** 6b: liga a descarga "carga não encontrada" à carga certa; devolve o status resultante (pode virar recusada). */
@@ -369,26 +408,25 @@ const primeiro = <T>(v: Um<T> | undefined): T | null => (Array.isArray(v) ? (v[0
  * Aplicações por descarga ainda abertas na obra: do dia (`modo = "dia"`, recebem descarga) ou de dias
  * anteriores (`"anteriores"`, 6c/DECISÃO-92: não fecham sozinhas e aparecem em destaque para fechar).
  */
-async function listAbertasPorDescarga(obraId: string, dia: string, modo: "dia" | "anteriores"): Promise<AplicacaoAberta[]> {
+async function listAbertasPorDescarga(obraId: string, dia: string, modo: "dia" | "anteriores" | "todas"): Promise<AplicacaoAberta[]> {
   const supabase = await createServerClient();
   const base = supabase
     .from("aplicacao_cbuq")
-    .select("id, data_aplicacao, trecho_id, motivo_aplicacao, espessura_mm, quantidade_t, trecho:trecho(rodovia, km_inicial, km_final)")
+    .select("id, data_aplicacao, criado_em, trecho_id, motivo_aplicacao, espessura_mm, quantidade_t, camada_pavimento, faixas, criado_por, trecho:trecho(rodovia, km_inicial, km_final)")
     .eq("obra_id", obraId)
     .eq("por_descarga", true)
     .is("fechada_em", null)
     .is("excluido_em", null)
     .in("status", ["rascunho", "em_execucao"]);
-  const { data, error } = await (modo === "dia" ? base.eq("data_aplicacao", dia) : base.lt("data_aplicacao", dia))
-    .order("data_aplicacao")
-    .order("criado_em");
+  const filtrada = modo === "todas" ? base : modo === "dia" ? base.eq("data_aplicacao", dia) : base.lt("data_aplicacao", dia);
+  const { data, error } = await filtrada.order("data_aplicacao").order("criado_em");
   if (error) {
     logger.warn({ err: error }, `[descarga.listAbertasPorDescarga:${modo}]`);
     return [];
   }
   type Bruta = {
-    id: string; data_aplicacao: string; trecho_id: string; motivo_aplicacao: string; espessura_mm: number | string;
-    quantidade_t: number | string; trecho: Um<{ rodovia: string; km_inicial: number | string; km_final: number | string | null }>;
+    id: string; data_aplicacao: string; criado_em: string; trecho_id: string; motivo_aplicacao: string; espessura_mm: number | string;
+    quantidade_t: number | string; camada_pavimento: string | null; faixas: string[] | null; criado_por: string | null; trecho: Um<{ rodovia: string; km_inicial: number | string; km_final: number | string | null }>;
   };
   return ((data ?? []) as Bruta[]).map((a) => {
     const t = primeiro(a.trecho);
@@ -399,7 +437,11 @@ async function listAbertasPorDescarga(obraId: string, dia: string, modo: "dia" |
       motivo: a.motivo_aplicacao,
       espessuraMm: Number(a.espessura_mm),
       quantidadeT: Number(a.quantidade_t),
-      ...(modo === "anteriores" ? { data: a.data_aplicacao } : {}),
+      camada: a.camada_pavimento,
+      faixas: a.faixas ?? [],
+      criadoPor: a.criado_por,
+      data: a.data_aplicacao,
+      abertaEm: a.criado_em,
     };
   });
 }
@@ -407,6 +449,31 @@ async function listAbertasPorDescarga(obraId: string, dia: string, modo: "dia" |
 /** Aplicações abertas HOJE (dia de Brasília, passado pelo chamador) na obra, abertas pela descarga. */
 export async function listAplicacoesAbertas(obraId: string, dia: string): Promise<AplicacaoAberta[]> {
   return listAbertasPorDescarga(obraId, dia, "dia");
+}
+
+/** Fatia 4 (DECISÃO-223): TODAS as abertas pela descarga na obra, de qualquer dia (aviso de aplicação esquecida do gestor). */
+export async function listAplicacoesAbertasDaObra(obraId: string): Promise<AplicacaoAberta[]> {
+  return listAbertasPorDescarga(obraId, "", "todas");
+}
+
+/** Fatia 2: trecho, motivo e espessura da última aplicação que este apontador abriu pela descarga (aberta ou não). */
+export async function ultimoUsoDoApontador(obraId: string, usuarioId: string): Promise<UltimoUsoAplicacao | null> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase
+    .from("aplicacao_cbuq")
+    .select("trecho_id, motivo_aplicacao, espessura_mm")
+    .eq("obra_id", obraId)
+    .eq("por_descarga", true)
+    .eq("criado_por", usuarioId)
+    .is("excluido_em", null)
+    .order("criado_em", { ascending: false })
+    .limit(1);
+  if (error) {
+    logger.warn({ err: error }, "[descarga.ultimoUsoDoApontador]");
+    return null;
+  }
+  const u = (data ?? [])[0] as { trecho_id: string; motivo_aplicacao: string; espessura_mm: number | string } | undefined;
+  return u ? { trechoId: u.trecho_id, motivo: u.motivo_aplicacao, espessuraMm: Number(u.espessura_mm) } : null;
 }
 
 /** 6c (DECISÃO-92): abertas pela descarga em dias ANTERIORES a `dia` e ainda não fechadas. */
@@ -481,7 +548,7 @@ export async function listPendenciasDescarga(obraId: string): Promise<DescargaRo
 }
 
 const DETALHE_SELECT = `${DESCARGA_SELECT}, temperatura_min_c, temperatura_max_c, localizacao_imprecisa, justificativa_obra,
-  justificativa_km, gps_lat, gps_lng, gps_precisao_m, gps_distancia_m, conferencia_justificativa, recusa_observacao,
+  justificativa_km, gps_lat, gps_lng, gps_precisao_m, gps_distancia_m, anonimizada_em, conferencia_justificativa, recusa_observacao,
   motivo_cancelamento, obra_id, nc_id, nc_localizacao_id, foto_termometro_key, foto_descarga_key, recusa_foto_key`;
 
 /** Detalhe da descarga (6b, DECISÃO-91): dados + fotos (termômetro, estampada, retorno). */
@@ -492,6 +559,8 @@ export interface DescargaDetalhe extends DescargaRow {
   justificativaObra: string | null;
   justificativaKm: string | null;
   gps: { lat: number; lng: number; precisaoM: number; distanciaM: number | null } | null;
+  /** Localização apagada pelo prazo de guarda do cliente (0256). */
+  anonimizadaEm: string | null;
   conferenciaJustificativa: string | null;
   recusaObservacao: string | null;
   motivoCancelamento: string | null;
@@ -503,7 +572,7 @@ export interface DescargaDetalhe extends DescargaRow {
 type DetalheBruto = DescargaBruta & {
   temperatura_min_c: number | string | null; temperatura_max_c: number | string | null; localizacao_imprecisa: boolean;
   justificativa_obra: string | null; justificativa_km: string | null; gps_lat: number | string | null; gps_lng: number | string | null;
-  gps_precisao_m: number | string | null; gps_distancia_m: number | string | null; conferencia_justificativa: string | null;
+  gps_precisao_m: number | string | null; gps_distancia_m: number | string | null; anonimizada_em: string | null; conferencia_justificativa: string | null;
   recusa_observacao: string | null; motivo_cancelamento: string | null; obra_id: string; nc_id: string | null;
   nc_localizacao_id: string | null; foto_termometro_key: string | null; foto_descarga_key: string | null; recusa_foto_key: string | null;
 };
@@ -537,6 +606,7 @@ export async function getDescarga(id: string): Promise<DescargaDetalhe | null> {
     justificativaObra: r.justificativa_obra,
     justificativaKm: r.justificativa_km,
     gps: lat === null || lng === null || prec === null ? null : { lat, lng, precisaoM: prec, distanciaM: numOuNulo(r.gps_distancia_m) },
+    anonimizadaEm: r.anonimizada_em,
     conferenciaJustificativa: r.conferencia_justificativa,
     recusaObservacao: r.recusa_observacao,
     motivoCancelamento: r.motivo_cancelamento,
@@ -544,4 +614,121 @@ export async function getDescarga(id: string): Promise<DescargaDetalhe | null> {
     ncLocalizacaoId: r.nc_localizacao_id,
     fotos: { termometro, descarga, retorno },
   };
+}
+
+// ---------------------------------------------------------------------------- 0204: cargas recusadas e cadastros pendentes
+
+/**
+ * P7 (dono): carga recusada na pista aparece na tela da aplicação SÓ para leitura, com o motivo e SEM somar tonelada.
+ * A linha da recusada não tem `aplicacao_id`, então a leitura é derivada: mesma obra, mesma rodovia, km dentro do trecho,
+ * faixa entre as da aplicação (se ela tem faixas) e chegada no dia da aplicação (dia de Brasília).
+ */
+export interface CargaRecusadaDaAplicacao {
+  id: string;
+  codigo: string;
+  dataHora: string;
+  km: number;
+  faixa: string;
+  temperaturaC: number;
+  faixaChegada: { min: number; max: number } | null;
+  observacao: string | null;
+}
+
+export async function listCargasRecusadasDaAplicacao(a: {
+  obraId: string;
+  rodovia: string;
+  kmInicial: number;
+  kmFinal: number;
+  faixas: readonly string[];
+  dia: string;
+}): Promise<CargaRecusadaDaAplicacao[]> {
+  const inicio = new Date(`${a.dia}T00:00:00-03:00`);
+  if (Number.isNaN(inicio.getTime())) return [];
+  const fim = new Date(inicio.getTime() + 24 * 3600 * 1000);
+  const supabase = await createServerClient();
+  let q = supabase
+    .from("descarga_carga")
+    .select("id, codigo, data_hora, km, faixa, temperatura_c, temperatura_min_c, temperatura_max_c, recusa_observacao")
+    .eq("obra_id", a.obraId)
+    .eq("status", "recusada_pista")
+    .eq("rodovia", a.rodovia)
+    .gte("km", a.kmInicial)
+    .lte("km", a.kmFinal)
+    .gte("data_hora", inicio.toISOString())
+    .lt("data_hora", fim.toISOString());
+  if (a.faixas.length > 0) q = q.in("faixa", [...a.faixas]);
+  const { data, error } = await q.order("data_hora");
+  if (error) {
+    logger.warn({ err: error }, "[descarga.listCargasRecusadasDaAplicacao]");
+    return [];
+  }
+  type Bruta = {
+    id: string; codigo: string; data_hora: string; km: number | string; faixa: string; temperatura_c: number | string;
+    temperatura_min_c: number | string | null; temperatura_max_c: number | string | null; recusa_observacao: string | null;
+  };
+  return ((data ?? []) as Bruta[]).map((r) => {
+    const min = numOuNulo(r.temperatura_min_c);
+    const max = numOuNulo(r.temperatura_max_c);
+    return {
+      id: r.id,
+      codigo: r.codigo,
+      dataHora: r.data_hora,
+      km: Number(r.km),
+      faixa: r.faixa,
+      temperaturaC: Number(r.temperatura_c),
+      faixaChegada: min === null || max === null ? null : { min, max },
+      observacao: r.recusa_observacao,
+    };
+  });
+}
+
+/** Fatia 6: cadastro manual enviado por quem não cadastra direto, esperando a decisão do gestor (RLS: o gestor vê todos da obra; o autor, os seus). */
+export interface AplicacaoPendente {
+  id: string;
+  criadoPor: string;
+  criadoEm: string;
+  status: "pendente" | "aceita" | "descartada";
+  justificativa: string | null;
+  rodovia: string | null;
+  kmInicial: number | null;
+  kmFinal: number | null;
+  dataAplicacao: string | null;
+  motivo: string | null;
+  espessuraMm: number | null;
+  areaM2: number | null;
+  quantidadeT: number | null;
+}
+
+type PendenteBruto = {
+  id: string; criado_por: string; criado_em: string; status: AplicacaoPendente["status"]; justificativa: string | null;
+  payload: { trecho?: Record<string, unknown>; aplicacao?: Record<string, unknown> } | null;
+};
+
+const numOuNuloAny = (v: unknown): number | null => (v === null || v === undefined || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
+const textoOuNulo = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
+
+export async function listAplicacoesPendentes(obraId: string, soAbertas: boolean): Promise<AplicacaoPendente[]> {
+  const supabase = await createServerClient();
+  let q = supabase.from("aplicacao_pendente").select("id, criado_por, criado_em, status, justificativa, payload").eq("obra_id", obraId);
+  if (soAbertas) q = q.eq("status", "pendente");
+  const { data, error } = await q.order("criado_em", { ascending: false }).limit(100);
+  if (error) {
+    logger.warn({ err: error }, "[descarga.listAplicacoesPendentes]");
+    return [];
+  }
+  return ((data ?? []) as PendenteBruto[]).map((r) => ({
+    id: r.id,
+    criadoPor: r.criado_por,
+    criadoEm: r.criado_em,
+    status: r.status,
+    justificativa: r.justificativa,
+    rodovia: textoOuNulo(r.payload?.trecho?.rodovia),
+    kmInicial: numOuNuloAny(r.payload?.trecho?.km_inicial),
+    kmFinal: numOuNuloAny(r.payload?.trecho?.km_final),
+    dataAplicacao: textoOuNulo(r.payload?.aplicacao?.data_aplicacao),
+    motivo: textoOuNulo(r.payload?.aplicacao?.motivo_aplicacao),
+    espessuraMm: numOuNuloAny(r.payload?.aplicacao?.espessura_mm),
+    areaM2: numOuNuloAny(r.payload?.aplicacao?.area_m2),
+    quantidadeT: numOuNuloAny(r.payload?.aplicacao?.quantidade_t),
+  }));
 }

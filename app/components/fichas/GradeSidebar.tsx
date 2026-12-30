@@ -32,6 +32,7 @@ Inconsistencia,
 Severidade,
 } from "@/lib/domain/ficha_catalogo/_types";
 import { ehStatusBinario, palavraDaSaida, rotuloDaSaida } from "@/lib/domain/ficha_catalogo/_rotulos";
+import { formatDecimalAte } from "@/lib/domain/format";
 import type { FichaStatus } from "@/lib/ficha/status";
 import {
 updateFichaStatusAction,
@@ -54,6 +55,8 @@ readonly name: string;
 readonly label: string;
 readonly value: unknown;
 readonly badge: StatusBadgeStatus | null;
+/** Máximo de casas decimais declarado no catálogo. */
+readonly casas?: number;
 readonly tooltip?: string;
 }
 
@@ -145,6 +148,7 @@ name,
 label: rotuloDaSaida(spec, name),
 value,
 badge: derivarBadge(name, value, inconsistencias),
+casas: formula?.decimals,
 // Proveniência para auditoria (2026-08-29): estes itens são os valores
 // CALCULADOS da ficha — o auditor via o número mas não de onde vinha.
 // Para campos de entrada segue valendo o tooltip do catálogo; para
@@ -261,13 +265,16 @@ title={item.tooltip}
 <span className="text-app-label text-forest-ink/80 truncate">
 {item.label}
 </span>
-<div className="flex items-center gap-2 flex-shrink-0">
-<span
-className="text-app-label font-mono text-forest-ink"
-data-output-value
->
-{palavraDaSaida(item.name, item.value) ?? formatValue(item.value)}
-</span>
+<div className="flex items-center gap-2 shrink-0">
+{/* O selo já diz Aprovado ou Reprovado: a palavra não se repete ao lado. */}
+{item.badge !== "aprovado" && item.badge !== "reprovado" && (
+  <span
+  className="text-app-label font-mono text-forest-ink"
+  data-output-value
+  >
+  {palavraDaSaida(item.name, item.value) ?? formatValue(item.value, item.casas)}
+  </span>
+)}
 {item.badge && <StatusBadge status={item.badge} />}
 </div>
 </li>
@@ -302,7 +309,7 @@ className="text-app-label text-status-block-text/90"
 <input type="hidden" name="fichaId" value={fichaId} />
 <input type="hidden" name="novoStatus" value="validado" />
 <label className="block mb-2">
-<span className="block text-[11px] uppercase tracking-wide text-lichen font-semibold mb-1">
+<span className="block text-[13px] text-lichen font-semibold mb-1">
 Justificativa técnica * (mínimo 20 caracteres)
 </span>
 <textarea
@@ -312,7 +319,7 @@ minLength={20}
 maxLength={2000}
 rows={2}
 placeholder="Ex.: Todos os parâmetros dentro da faixa de aceitação."
-className="w-full px-2 py-1 border border-parchment rounded text-app-body text-forest-ink resize-y focus:outline-none focus:ring-1"
+className="w-full px-2 py-1 border border-parchment rounded text-app-body text-forest-ink resize-y focus:outline-hidden focus:ring-1"
 data-validar-justificativa
 />
 </label>
@@ -322,9 +329,9 @@ disabled={!podeSubmeter || pending}
 className={clsx(
 // T-70: min-h-11 (44px) — botão de fechamento do registro na prancheta.
 "w-full min-h-11 px-4 py-2 rounded-md",
-"bg-forest-ink text-parchment font-semibold text-app-body",
+"bg-accent-700 text-paper font-bold text-app-body",
 "transition-colors duration-100",
-"hover:bg-forest-ink-hover",
+"hover:bg-accent-900",
 "disabled:opacity-50 disabled:cursor-not-allowed"
 )}
 title={
@@ -355,12 +362,12 @@ data-validar-error
  * Formata valor para exibição compacta no sidebar.
  * Números com até 4 casas; null/undefined → "—".
  */
-function formatValue(value: unknown): string {
+function formatValue(value: unknown, casas?: number): string {
 if (value === null || value === undefined || value === "") return "—";
 if (typeof value === "number") {
 if (!Number.isFinite(value)) return "—";
-// Preserva até 4 casas decimais, sem trailing zeros.
-return String(Number(value.toFixed(4)));
+// Até 4 casas (ou as do catálogo), sem zeros à direita, em pt-BR (vírgula).
+return formatDecimalAte(value, casas);
 }
 if (typeof value === "string") return value;
 if (typeof value === "boolean") return value ? "Sim" : "Não";

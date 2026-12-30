@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import clsx from "clsx";
+import { CLASSE_ESPERA, esperaProps, useHidratado } from "@/lib/hooks/useHidratado";
 import { TrechoFields, parseDecimalNumber } from "@/components/trecho/TrechoFields";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import {
@@ -12,6 +13,7 @@ import {
   type MotivoAplicacao,
 } from "@/lib/trecho/status";
 import {
+  AJUDA_SEM_LOTE,
   APLICACAO_FORM_SCHEMA,
   periodosCandidatos,
   type AplicacaoFormValues,
@@ -23,6 +25,7 @@ import { zodResolver } from "@/lib/rhf/zodResolver";
 import { useAplicacaoSubmit } from "@/lib/trecho/useAplicacaoSubmit";
 import { mensagemDeCampo } from "@/lib/form/field-errors";
 import { useAvisoGps } from "@/components/legal/AvisoGpsFiscal";
+import { SalvarIcon } from "@/components/icons/acao";
 
 /**
  * AplicacaoCampoWizard (T-30) — registro de aplicação CBUQ em passos, para
@@ -68,6 +71,7 @@ export function AplicacaoCampoWizard({
   loteIdInicial,
 }: AplicacaoCampoWizardProps) {
   const router = useRouter();
+  const pronto = useHidratado();
   const [step, setStep] = useState(0);
   const [gpsStatus, setGpsStatus] = useState<"idle" | "buscando" | "erro">("idle");
   const { pending, state, queuedOffline, submit } = useAplicacaoSubmit();
@@ -89,7 +93,7 @@ export function AplicacaoCampoWizard({
       km_final: undefined,
       sentido: "crescente",
       pista: "principal",
-      faixa: "faixa_a",
+      faixa: "faixa_1",
       latitude: undefined,
       longitude: undefined,
       lote_id: loteIdInicial ?? "",
@@ -209,7 +213,7 @@ export function AplicacaoCampoWizard({
           </div>
         ))}
       </div>
-      <p className="text-app-label font-mono uppercase tracking-wide text-lichen mb-4">
+      <p className="text-app-label font-mono text-lichen mb-4">
         Passo {step + 1} de {STEPS.length} · {STEPS[step]}
       </p>
 
@@ -261,7 +265,8 @@ export function AplicacaoCampoWizard({
               type="button"
               onClick={onUsarGpsAtual}
               disabled={gpsStatus === "buscando"}
-              className="w-full min-h-[56px] rounded-[7px] border border-forest-ink text-forest-ink font-bold text-[14px] disabled:opacity-60"
+              {...esperaProps(pronto)}
+              className={`w-full min-h-[56px] rounded-sm border border-forest-ink text-forest-ink font-bold text-[14px] disabled:opacity-60 ${CLASSE_ESPERA}`}
               data-testid="wizard-gps-button"
             >
               {gpsStatus === "buscando" ? "Obtendo localização…" : "Usar GPS atual"}
@@ -322,6 +327,11 @@ export function AplicacaoCampoWizard({
                   </option>
                 ))}
               </select>
+              {lotes.length === 0 && (
+                <p data-testid="wizard-lote-ajuda" className="mt-1 text-app-label text-lichen">
+                  {AJUDA_SEM_LOTE}
+                </p>
+              )}
             </WizardField>
 
             <WizardField label="Usina de origem" error={fieldError("usina_id")} htmlFor="w-usina_id">
@@ -406,7 +416,7 @@ export function AplicacaoCampoWizard({
         {/* Passo 4: Revisar */}
         {step === 3 && (
           <div className="space-y-4" data-testid="wizard-step-revisar">
-            <div className="rounded-[7px] border border-subtle p-3 space-y-1.5 text-[13px] text-forest-ink">
+            <div className="rounded-sm border border-subtle p-3 space-y-1.5 text-[13px] text-forest-ink">
               <RevisarLinha label="Trecho" valor={`${values.rodovia || "—"} km ${values.km_inicial ?? "—"}–${values.km_final ?? "—"}`} />
               <RevisarLinha label="GPS" valor={values.latitude && values.longitude ? `${values.latitude}, ${values.longitude}` : "não capturado"} />
               <RevisarLinha label="Data" valor={values.data_aplicacao || "—"} />
@@ -439,7 +449,7 @@ export function AplicacaoCampoWizard({
             <button
               type="button"
               onClick={onVoltar}
-              className="flex-1 min-h-[56px] rounded-[7px] border border-subtle text-forest-ink font-bold text-[14px]"
+              className="flex-1 min-h-[56px] rounded-sm border border-subtle text-forest-ink font-bold text-[14px]"
               data-testid="wizard-voltar"
             >
               Voltar
@@ -450,7 +460,8 @@ export function AplicacaoCampoWizard({
               key="avancar"
               type="button"
               onClick={onAvancar}
-              className="flex-1 min-h-[56px] rounded-[7px] bg-forest-ink text-parchment font-bold text-[14px]"
+              {...esperaProps(pronto)}
+              className={`flex-1 min-h-[56px] rounded-sm bg-accent-700 text-paper font-bold text-[14px] ${CLASSE_ESPERA}`}
               data-testid="wizard-avancar"
             >
               Avançar
@@ -460,9 +471,10 @@ export function AplicacaoCampoWizard({
               key="salvar"
               type="submit"
               disabled={pending}
-              className="flex-1 min-h-[56px] rounded-[7px] bg-forest-ink text-parchment font-bold text-[14px] disabled:opacity-60"
+              className="flex-1 min-h-[56px] rounded-sm bg-accent-700 text-paper font-bold text-[14px] disabled:opacity-60 inline-flex items-center justify-center gap-2"
               data-testid="wizard-enviar"
             >
+              <SalvarIcon width={20} height={20} />
               {pending ? "Salvando…" : "Salvar aplicação"}
             </button>
           )}
@@ -489,7 +501,7 @@ function WizardField({
 }) {
   return (
     <div>
-      <label htmlFor={htmlFor} className="block text-label-sm uppercase tracking-[0.06em] font-semibold text-lichen mb-1.5">
+      <label htmlFor={htmlFor} className="block text-label-sm font-semibold text-lichen mb-1.5">
         {label}
       </label>
       {children}
@@ -514,10 +526,10 @@ function RevisarLinha({ label, valor }: { label: string; valor: string }) {
 function wizardInputCls(hasError: boolean): string {
   return clsx(
     "block w-full min-h-[56px]",
-    "bg-white border rounded-[7px]",
+    "bg-white border rounded-sm",
     "px-3 py-2 text-[16px] text-forest-ink",
     "placeholder:text-lichen",
-    "focus:outline-none focus:ring-2 focus:ring-accent-500/30 focus:border-accent-500",
+    "focus:outline-hidden focus:ring-2 focus:ring-accent-500/30 focus:border-accent-500",
     "disabled:opacity-60",
     hasError ? "border-status-block-dot" : "border-subtle"
   );

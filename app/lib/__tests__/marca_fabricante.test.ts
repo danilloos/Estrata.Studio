@@ -22,7 +22,7 @@ function arquivos(dir: string): string[] {
 describe("marca do fabricante", () => {
   it("nome e endosso seguem a regra da marca (minúsculas, 'by', sem travessão)", () => {
     expect(FABRICANTE).toBe("vdc.studio");
-    expect(ENDOSSO_FABRICANTE).toBe("Estrata.Studio by vdc.studio");
+    expect(ENDOSSO_FABRICANTE).toBe("PaviTrack.Studio by vdc.studio");
   });
 
   it("nenhum arquivo do app cita a assinatura antiga 'VDC Engenharia'", () => {

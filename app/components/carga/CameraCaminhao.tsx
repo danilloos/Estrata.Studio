@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { dimensoesReduzidas, QUALIDADE_JPEG, reduzirFoto } from "@/lib/caminhao/reduzirFoto";
 import { NOME_PRODUTO } from "@/lib/brand";
+import { TentarDeNovoIcon } from "@/components/icons/acao";
 
 /**
  * Foto do caminhão na saída (T-250 fatia 4b, DECISÃO-81): CÂMERA AO VIVO dentro do app
@@ -167,14 +168,15 @@ export function CameraCaminhao({ foto, onCapturada, erro, textos = TEXTOS_CAMINH
 
       {montado && aberta && createPortal(
         <div role="dialog" aria-modal="true" aria-label={textos.titulo}
-          className="fixed inset-0 z-[70] bg-black flex flex-col">
+          className="fixed inset-0 z-70 bg-black flex flex-col">
           <video ref={videoRef} playsInline muted autoPlay className="flex-1 w-full object-contain" />
           <div className="p-4 space-y-3 bg-black">
             <p className="text-app-body text-white">{textos.instrucao}</p>
             {falha && <p role="alert" className="text-app-body text-status-warn-bg">{falha}</p>}
             <div className="flex gap-3">
               {falha ? (
-                <button type="button" onClick={() => void ligar()} className={`${BOTAO} flex-1 bg-white text-forest-ink`}>
+                <button type="button" onClick={() => void ligar()} className={`${BOTAO} flex-1 bg-white text-forest-ink inline-flex items-center justify-center gap-2`}>
+                  <TentarDeNovoIcon width={20} height={20} />
                   Tentar de novo
                 </button>
               ) : (

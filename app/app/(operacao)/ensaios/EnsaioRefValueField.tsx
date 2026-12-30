@@ -121,7 +121,7 @@ export function RefValueField({
   const placeholder =
     refTipo === "rodovia_km"
       ? "Ex.: BR-116 km 423+500"
-      : "Ex.: CP-001 (corpo de prova)";
+      : "Ex.: CPA-0001 ou CPC-0001-1 (corpo de prova)";
   return (
     <FieldGroup
       label={ENSAIO_REF_TIPO_LABEL[refTipo]}

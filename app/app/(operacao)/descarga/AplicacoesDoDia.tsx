@@ -1,24 +1,27 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { CLASSE_ESPERA, esperaProps, useHidratado } from "@/lib/hooks/useHidratado";
 import { inputCls } from "@/components/ui/inputCls";
 import { fecharAplicacaoAction } from "@/lib/descarga/actions";
 import type { AplicacaoAberta } from "@/lib/descarga/schema";
 import { AREA_EM_ABERTO } from "@/lib/trecho/format";
 import { areaDaAplicacao } from "@/lib/domain/carga/descarga";
+import { APLICACAO_ESQUECIDA_HORAS, aplicacaoEsquecida, horasAbertas } from "@/lib/domain/carga/aplicacao_aberta";
 import { formatDate, formatDecimal } from "@/lib/domain/format";
 import { parseNumeroPtBr } from "@/lib/form/parse-form-value";
 
 /**
  * Aplicações do dia abertas pela descarga (T-250 6b, DECISÃO-91): soma das descargas e área "em aberto";
  * "Fechar aplicação" pede a área ou comprimento × largura e fecha (fechada não recebe mais descarga). A
- * página só mostra para quem registra descarga (mesma função da action, `podeApontar`). Sem `<form>`.
+ * página só mostra para quem registra descarga; o botão segue `podeFechar` (0204, P6: quem abriu, gestor e administrador;
+ * a mesma função `podeFecharAplicacao` da action). Sem `<form>`.
  */
 
 const BOTAO = "min-h-[48px] px-3 rounded-md font-semibold text-app-body";
 
-function Item({ a }: { a: AplicacaoAberta }) {
+function Item({ a, agora }: { a: AplicacaoAberta; agora?: string }) {
   const router = useRouter();
   const [aberto, setAberto] = useState(false);
   const [area, setArea] = useState("");
@@ -26,9 +29,14 @@ function Item({ a }: { a: AplicacaoAberta }) {
   const [larg, setLarg] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const fechando = useRef(false);
+  const pronto = useHidratado();
   const calculada = areaDaAplicacao({ area: parseNumeroPtBr(area), comprimento: parseNumeroPtBr(comp), largura: parseNumeroPtBr(larg) });
 
   async function fechar() {
+    // Trava de toque duplo que não espera o próximo desenho da tela (o `pending` só vale depois dele).
+    if (fechando.current) return;
+    fechando.current = true;
     setErro(null);
     setPending(true);
     try {
@@ -42,6 +50,7 @@ function Item({ a }: { a: AplicacaoAberta }) {
       setAberto(false);
       router.refresh();
     } finally {
+      fechando.current = false;
       setPending(false);
     }
   }
@@ -49,8 +58,13 @@ function Item({ a }: { a: AplicacaoAberta }) {
   return (
     <li className="rounded-md border border-subtle bg-paper p-3 space-y-2 text-app-body">
       <p>{a.data ? `${formatDate(a.data)} · ` : ""}{a.trecho} · {formatDecimal(a.quantidadeT, 3)} t · área {AREA_EM_ABERTO}</p>
-      {!aberto ? (
-        <button type="button" onClick={() => setAberto(true)} className={`${BOTAO} w-full border border-subtle`}>Fechar aplicação</button>
+      {esquecida(a, agora) && (
+        <p className="font-semibold text-status-warn-text">Aberta há {horasAbertas(a.abertaEm!, agora!)} horas. Feche informando a área.</p>
+      )}
+      {a.podeFechar === false ? (
+        <p className="text-app-label text-lichen" data-testid="so-quem-abriu">Só quem abriu a aplicação, o gestor ou o administrador a fecha.</p>
+      ) : !aberto ? (
+        <button type="button" onClick={() => setAberto(true)} {...esperaProps(pronto)} className={`${BOTAO} w-full border border-subtle ${CLASSE_ESPERA}`}>Fechar aplicação</button>
       ) : (
         <div className="space-y-2">
           <div>
@@ -72,7 +86,7 @@ function Item({ a }: { a: AplicacaoAberta }) {
           <p className="text-app-label text-lichen">Fechada, a aplicação não recebe mais descarga.</p>
           <div className="flex gap-2">
             <button type="button" disabled={pending || calculada === null} onClick={() => void fechar()}
-              className={`${BOTAO} flex-1 bg-forest-ink text-paper disabled:opacity-50`}>Confirmar fechamento</button>
+              className={`${BOTAO} flex-1 bg-accent-700 text-paper disabled:opacity-50`}>Confirmar fechamento</button>
             <button type="button" onClick={() => setAberto(false)} className={`${BOTAO} border border-subtle`}>Voltar</button>
           </div>
         </div>
@@ -82,24 +96,34 @@ function Item({ a }: { a: AplicacaoAberta }) {
   );
 }
 
-/** 6c (DECISÃO-92): `anteriores` = abertas de dias anteriores (não fecham sozinhas), em destaque. */
-export function AplicacoesDoDia({ aplicacoes, anteriores = [] }: { aplicacoes: AplicacaoAberta[]; anteriores?: AplicacaoAberta[] }) {
-  if (aplicacoes.length === 0 && anteriores.length === 0) return null;
+const esquecida = (a: AplicacaoAberta, agora?: string) => !!agora && !!a.abertaEm && aplicacaoEsquecida(a.abertaEm, agora);
+
+/**
+ * Fatia 4 (DECISÃO-223): aberta há MAIS de 12 horas fica em destaque ("Aberta há N horas. Feche informando a área.").
+ * Só aviso: nada fecha sozinho e a esquecida continua aceitando o fechamento com a área. `aplicacoes` = as que a
+ * descarga soma (hoje, ou de outro dia do mesmo mês e do próprio apontador); `anteriores` = as que só se fecham (outro
+ * mês, ou de outro apontador em outro dia). `agora` vem do servidor (ISO); sem ele nada é destacado.
+ */
+export function AplicacoesDoDia({ aplicacoes, anteriores = [], agora }: { aplicacoes: AplicacaoAberta[]; anteriores?: AplicacaoAberta[]; agora?: string }) {
+  const todas = [...anteriores, ...aplicacoes];
+  if (todas.length === 0) return null;
+  const velhas = todas.filter((a) => esquecida(a, agora));
+  const demais = todas.filter((a) => !esquecida(a, agora));
   return (
     <div className="space-y-4">
-      {anteriores.length > 0 && (
-        <section aria-label="Abertas de dias anteriores" className="space-y-2 rounded-md border-2 border-status-warn-text bg-status-warn-bg p-3">
-          <h2 className="font-sans font-bold text-status-warn-text text-lg">Abertas de dias anteriores — feche ({anteriores.length})</h2>
+      {velhas.length > 0 && (
+        <section aria-label={`Abertas há mais de ${APLICACAO_ESQUECIDA_HORAS} horas`} className="space-y-2 rounded-md border-2 border-status-warn-text bg-status-warn-bg p-3">
+          <h2 className="font-sans font-bold text-status-warn-text text-lg">Abertas há mais de {APLICACAO_ESQUECIDA_HORAS} horas — feche ({velhas.length})</h2>
           <ul className="space-y-2">
-            {anteriores.map((a) => <Item key={a.id} a={a} />)}
+            {velhas.map((a) => <Item key={a.id} a={a} agora={agora} />)}
           </ul>
         </section>
       )}
-      {aplicacoes.length > 0 && (
-        <section aria-label="Aplicações abertas hoje" className="space-y-2">
-          <h2 className="font-sans font-bold text-forest-ink text-lg">Aplicações abertas hoje ({aplicacoes.length})</h2>
+      {demais.length > 0 && (
+        <section aria-label="Aplicações abertas" className="space-y-2">
+          <h2 className="font-sans font-bold text-forest-ink text-lg">Aplicações abertas ({demais.length})</h2>
           <ul className="space-y-2">
-            {aplicacoes.map((a) => <Item key={a.id} a={a} />)}
+            {demais.map((a) => <Item key={a.id} a={a} agora={agora} />)}
           </ul>
         </section>
       )}

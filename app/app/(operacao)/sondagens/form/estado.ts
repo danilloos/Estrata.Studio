@@ -1,4 +1,5 @@
 import { abasPorTipo, type TipoSondagem } from "@/lib/domain/sondagem/nbr6484";
+import { ESTADO_OUTRO, estadosDaCamada } from "@/lib/domain/sondagem/janela_pavimento";
 import { lerNumero } from "@/lib/domain/malha/numeros";
 import { formatKm } from "@/lib/trecho/format";
 import { COTA_ORIGENS_INFORMADAS, type SondagemDetalhe } from "@/lib/sondagem/schema";
@@ -26,6 +27,7 @@ export const ABA_ROTULO: Record<Aba, string> = {
   na: "NA",
   manobras: "Manobras",
   dcp: "DCP",
+  janela: "Janela",
   anexos: "Anexos",
 };
 
@@ -67,9 +69,21 @@ export interface CamadaLinha {
   origem: string;
   funcao_pavimento: string;
   material_pavimento: string;
+  material_pavimento_cod: string;
+  /** Tipo da camada, só quando o material é "Outro". */
+  tipo_camada_outro: string;
+  estados_pavimento: string[];
+  /** Descrição do estado, só com "Outro" marcado. */
+  estado_outro_texto: string;
+  /** Estados vistos a olho, que pedem confirmação em ensaio. */
+  estados_visuais: string[];
   unidade_id: string;
   lente: boolean;
   amostra_codigo: string;
+  /** Camada já gravada (modo edição): com o id, corrigir a profundidade mantém a camada e a letra dela. */
+  id?: string;
+  /** Letra da camada do testemunho (A, B…): só leitura, quem dá é o banco. */
+  sufixo?: string;
   /** Colunas gravadas que o formulário não edita (modo edição). */
   extras?: Record<string, unknown>;
 }
@@ -124,11 +138,25 @@ export interface Rastreio {
   datum_inferido: boolean;
 }
 
+/** Local da janela ou do testemunho no pavimento (migration 0224): via, tipo de pista, faixa e sentido. */
+export const CAMPOS_LOCAL = ["pav_pista", "pav_tipo_pista", "pav_faixa", "pav_sentido"] as const;
+export type CampoLocal = (typeof CAMPOS_LOCAL)[number];
+export type LocalPavimento = Record<CampoLocal, string>;
+
+/** Tamanho da abertura e defeitos da superfície: só da janela de pavimento. */
+export interface DadosJanela {
+  janela_comprimento_cm: string;
+  janela_largura_cm: string;
+  janela_defeitos: string[];
+}
+
 export interface EstadoSondagem {
   codigo: string;
   tipo: TipoSondagem;
   prof_final_m: string;
   execucao: Record<CampoExecucao, string>;
+  local: LocalPavimento;
+  janela: DadosJanela;
   posicao: Posicao;
   cota_boca_m: string;
   cota_origem: string;
@@ -146,6 +174,8 @@ export function estadoInicial(): EstadoSondagem {
     tipo: "spt",
     prof_final_m: "",
     execucao: Object.fromEntries(CAMPOS_EXECUCAO.map((c) => [c, ""])) as Record<CampoExecucao, string>,
+    local: { pav_pista: "", pav_tipo_pista: "", pav_faixa: "", pav_sentido: "" },
+    janela: { janela_comprimento_cm: "", janela_largura_cm: "", janela_defeitos: [] },
     posicao: {
       modo: "km", rodovia: "", km: "", lado: "", afastamento_m: "",
       utm_e: "", utm_n: "", utm_fuso: "", datum: "sirgas2000", lat: "", lng: "",
@@ -171,7 +201,20 @@ export function novaCamada(anteriores: CamadaLinha[]): CamadaLinha {
     chave: novaChave(),
     prof_de_m: ultima ? ultima.prof_ate_m : "0",
     prof_ate_m: "", descricao: "", cor: "", consistencia_compacidade: "", origem: "",
-    funcao_pavimento: "", material_pavimento: "", unidade_id: "", lente: false, amostra_codigo: "",
+    funcao_pavimento: "", material_pavimento: "", material_pavimento_cod: "", tipo_camada_outro: "",
+    estados_pavimento: [], estado_outro_texto: "", estados_visuais: [], unidade_id: "", lente: false, amostra_codigo: "",
+  };
+}
+
+/** Tira os estados que não valem para a função e o material da camada (e a marca visual e o texto que ficariam soltos). */
+export function comEstadosValidos(l: CamadaLinha): CamadaLinha {
+  const validos = new Set([...estadosDaCamada(l.funcao_pavimento, l.material_pavimento_cod, l.tipo_camada_outro).map((e) => e.codigo), ESTADO_OUTRO]);
+  const estados = l.estados_pavimento.filter((e) => validos.has(e));
+  return {
+    ...l,
+    estados_pavimento: estados,
+    estado_outro_texto: estados.includes(ESTADO_OUTRO) ? l.estado_outro_texto : "",
+    estados_visuais: l.estados_visuais.filter((e) => estados.includes(e)),
   };
 }
 
@@ -226,14 +269,16 @@ export function nsptAoVivo(l: Pick<SptLinha, "golpes_2" | "golpes_3" | "pen_2_cm
 }
 
 /** Só os campos do modo escolhido vão para o servidor (união discriminada do zod). */
-function montarPosicao(p: Posicao) {
+function montarPosicao(p: Posicao, tipo: TipoSondagem) {
+  // Por coordenada, só a janela e o testemunho levam o lado digitado; nos outros tipos ele é sempre o calculado.
+  const lado = temLocal(tipo) ? { lado: p.lado } : {};
   if (p.modo === "km") {
     return { modo: p.modo, rodovia: p.rodovia, km: p.km, lado: p.lado, afastamento_m: p.afastamento_m };
   }
   if (p.modo === "utm") {
-    return { modo: p.modo, utm_e: p.utm_e, utm_n: p.utm_n, utm_fuso: p.utm_fuso, datum: p.datum, rodovia: p.rodovia, km: p.km };
+    return { modo: p.modo, utm_e: p.utm_e, utm_n: p.utm_n, utm_fuso: p.utm_fuso, datum: p.datum, rodovia: p.rodovia, km: p.km, ...lado };
   }
-  return { modo: p.modo, lat: p.lat, lng: p.lng, rodovia: p.rodovia, km: p.km };
+  return { modo: p.modo, lat: p.lat, lng: p.lng, rodovia: p.rodovia, km: p.km, ...lado };
 }
 
 /** Equipamento de percussão (SPT/mista/rotativa) — seção de Execução que depende do tipo. */
@@ -243,7 +288,10 @@ export const CAMPOS_PERCUSSAO = [
 ] as const satisfies readonly CampoExecucao[];
 
 export const temPercussao = (tipo: TipoSondagem) => tipo === "spt" || tipo === "mista" || tipo === "rotativa";
-export const temPavimento = (tipo: TipoSondagem) => tipo === "pavimento" || tipo === "poco_inspecao";
+export const ehTestemunho = (tipo: TipoSondagem) => tipo === "testemunho";
+/** Tipos com via, pista, faixa e sentido (mesma lista da restrição do banco). */
+export const temLocal = (tipo: TipoSondagem) => tipo === "pavimento" || ehTestemunho(tipo);
+export const temPavimento = (tipo: TipoSondagem) => tipo === "pavimento" || tipo === "poco_inspecao" || ehTestemunho(tipo);
 
 /**
  * Campo escondido pelo tipo vai vazio (o servidor grava null), mas o estado
@@ -263,6 +311,8 @@ export function montarSondagem(e: EstadoSondagem) {
     tipo: e.tipo,
     prof_final_m: e.prof_final_m,
     ...execucaoDoTipo(e.tipo, e.execucao),
+    ...(temLocal(e.tipo) ? e.local : {}),
+    ...(e.tipo === "pavimento" ? { ...e.janela, janela_defeitos: e.janela.janela_defeitos.length > 0 ? e.janela.janela_defeitos : undefined } : {}),
     cota_boca_m: e.cota_boca_m,
     cota_origem: e.cota_origem,
     estaca: e.rastreio.estaca,
@@ -271,7 +321,7 @@ export function montarSondagem(e: EstadoSondagem) {
     // Vale para qualquer km informado (no modo UTM/latlng o km é opcional); sem km = falso.
     km_estimado: e.posicao.km.trim() !== "" && e.rastreio.km_estimado,
     datum_inferido: e.posicao.modo === "utm" && e.rastreio.datum_inferido,
-    posicao: montarPosicao(e.posicao),
+    posicao: montarPosicao(e.posicao, e.tipo),
   };
 }
 
@@ -282,11 +332,16 @@ export function montarSondagem(e: EstadoSondagem) {
  * quando o tipo não os mostra.
  */
 export function montarFilha(e: EstadoSondagem, filha: AbaFilha): Record<string, unknown>[] {
-  return (e[filha] as { chave: number; extras?: Record<string, unknown> }[]).map(({ chave: _c, extras, ...campos }) => {
+  return (e[filha] as { chave: number; id?: string; sufixo?: string; extras?: Record<string, unknown> }[]).map(({ chave: _c, id, sufixo: _s, extras, ...campos }) => {
     const linha: Record<string, unknown> = { ...extras, ...campos };
+    // O id da camada só viaja no testemunho (peça com letra e remessa); nos outros tipos o intervalo casa a camada.
+    if (filha === "camadas" && id && ehTestemunho(e.tipo)) linha.id = id;
+    if (filha === "camadas") for (const c of CAMPOS_ESTADO) if (!temPavimento(e.tipo) || (linha[c] as string | string[]).length === 0) delete linha[c];
     if (filha === "camadas" && !temPavimento(e.tipo)) {
       linha.funcao_pavimento = "";
       linha.material_pavimento = "";
+      linha.material_pavimento_cod = "";
+      linha.tipo_camada_outro = "";
     }
     return linha;
   });
@@ -308,8 +363,11 @@ function extrasDe(linha: Record<string, unknown>, colunas: readonly string[]): R
   return Object.fromEntries(colunas.filter((c) => linha[c] !== null && linha[c] !== undefined).map((c) => [c, linha[c]]));
 }
 
+const CAMPOS_ESTADO = ["estados_pavimento", "estado_outro_texto", "estados_visuais"] as const;
 const EXTRAS_CAMADA = ["hrb", "sucs", "mct", "umidade_pct", "observacao"] as const;
 const EXTRAS_SPT = ["amostra_codigo", "metodo_avanco"] as const;
+
+const lista = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
 
 function posicaoDe(s: SondagemDetalhe): Posicao {
   const d = s.dados;
@@ -319,7 +377,7 @@ function posicaoDe(s: SondagemDetalhe): Posicao {
   if (origem === "utm" || origem === "latlng") {
     // Km projetado pelo servidor não volta como digitado: ele reprojeta ao salvar.
     const informado = d.km_origem === "informado" || d.km_origem === "estimado";
-    const ref = { rodovia: informado ? (s.rodovia ?? "") : "", km: informado ? kmTexto : "" };
+    const ref = { rodovia: informado ? (s.rodovia ?? "") : "", km: informado ? kmTexto : "", lado: temLocal(s.tipo) ? (s.lado ?? "") : "" };
     if (origem === "utm") {
       return {
         ...vazia, modo: "utm", ...ref,
@@ -331,6 +389,18 @@ function posicaoDe(s: SondagemDetalhe): Posicao {
   return { ...vazia, modo: "km", rodovia: s.rodovia ?? "", km: kmTexto, lado: s.lado ?? "", afastamento_m: txt(d.afastamento_m) };
 }
 
+const COORDENADA = ["lat", "lng", "utm_e", "utm_n", "utm_fuso", "datum"] as const;
+
+/**
+ * Mudança na posição. O lado gravado de um furo por coordenada pode ter sido calculado: se a coordenada muda e ninguém trocou o
+ * lado, ele volta a ficar em branco, e o servidor calcula de novo.
+ */
+export function mudarPosicao(atual: Posicao, mudanca: Partial<Posicao>, gravado?: SondagemDetalhe): Posicao {
+  const porCoordenada = gravado?.dados.coord_origem === "utm" || gravado?.dados.coord_origem === "latlng";
+  const recalcula = porCoordenada && atual.lado === gravado.lado && COORDENADA.some((c) => c in mudanca);
+  return { ...atual, ...(recalcula && { lado: "" }), ...mudanca };
+}
+
 export function estadoDeDetalhe(s: SondagemDetalhe): EstadoSondagem {
   const d = s.dados;
   const cotaInformada = (COTA_ORIGENS_INFORMADAS as readonly string[]).includes(s.cota_origem ?? "");
@@ -339,6 +409,8 @@ export function estadoDeDetalhe(s: SondagemDetalhe): EstadoSondagem {
     tipo: s.tipo,
     prof_final_m: txt(s.prof_final_m),
     execucao: Object.fromEntries(CAMPOS_EXECUCAO.map((c) => [c, txt(d[c])])) as Record<CampoExecucao, string>,
+    local: Object.fromEntries(CAMPOS_LOCAL.map((c) => [c, txt(d[c])])) as LocalPavimento,
+    janela: { janela_comprimento_cm: txt(d.janela_comprimento_cm), janela_largura_cm: txt(d.janela_largura_cm), janela_defeitos: lista(d.janela_defeitos) },
     posicao: posicaoDe(s),
     // Cota estimada (MDT/topografia) fica em branco: o servidor reestima ao salvar.
     cota_boca_m: cotaInformada ? txt(s.cota_boca_m) : "",
@@ -352,9 +424,12 @@ export function estadoDeDetalhe(s: SondagemDetalhe): EstadoSondagem {
     },
     camadas: s.camadas.map((c) => ({
       chave: novaChave(),
+      id: txt(c.id) || undefined, sufixo: txt(c.sufixo) || undefined,
       prof_de_m: txt(c.prof_de_m), prof_ate_m: txt(c.prof_ate_m), descricao: txt(c.descricao), cor: txt(c.cor),
       consistencia_compacidade: txt(c.consistencia_compacidade), origem: txt(c.origem),
       funcao_pavimento: txt(c.funcao_pavimento), material_pavimento: txt(c.material_pavimento),
+      material_pavimento_cod: txt(c.material_pavimento_cod), tipo_camada_outro: txt(c.tipo_camada_outro),
+      estados_pavimento: lista(c.estados_pavimento), estado_outro_texto: txt(c.estado_outro_texto), estados_visuais: lista(c.estados_visuais),
       unidade_id: txt(c.unidade_id), lente: c.lente === true, amostra_codigo: txt(c.amostra_codigo),
       extras: extrasDe(c, EXTRAS_CAMADA),
     })),
@@ -385,7 +460,8 @@ const CAMPOS_RASTREIO: readonly string[] = ["estaca", "estaqueamento", "km_snv",
 /** Aba onde mora cada campo da sondagem — para marcar a aba do erro devolvido pela action. */
 export function abaDoCampo(campo: string): Aba | null {
   const raiz = campo.split(".")[0];
-  if (["posicao", "cota_boca_m", "cota_origem", ...CAMPOS_RASTREIO].includes(raiz)) return "localizacao";
+  if (["posicao", "cota_boca_m", "cota_origem", ...CAMPOS_RASTREIO, ...CAMPOS_LOCAL].includes(raiz)) return "localizacao";
+  if (raiz.startsWith("janela_")) return "janela";
   if ((CAMPOS_EXECUCAO as readonly string[]).includes(raiz)) return "execucao";
   if ((ABAS_FILHAS as readonly string[]).includes(raiz)) return raiz as Aba;
   return null; // código, tipo e prof. final ficam no cabeçalho, fora das abas

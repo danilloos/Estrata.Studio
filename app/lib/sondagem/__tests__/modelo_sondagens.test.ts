@@ -34,6 +34,10 @@ describe("modelo-sondagens.xlsx commitado", () => {
     const r = lerPlanilhaSondagens(semPrefixo, { unidades: UNIDADES_PADRAO.map((u) => u.codigo) });
     expect(r.problemas).toEqual([]);
     expect(r.furos.map((f) => f.loca.tipo).sort()).toEqual(["dcp", "mista", "pavimento", "poco_inspecao", "rotativa", "spt", "trado"]);
+    const janela = r.furos.find((f) => f.loca.tipo === "pavimento")!;
+    expect(janela.loca).toMatchObject({ pav_faixa: "faixa_1", janela_comprimento_cm: 60, janela_largura_cm: 50, janela_defeitos: ["J", "P"] });
+    expect(janela.camadas[1]).toMatchObject({ material_pavimento_cod: "outro", estados_visuais: ["contaminada_por_finos"] });
+    expect(janela.manterCamada).toEqual([]);
     const dcp = r.furos.find((f) => f.loca.tipo === "dcp")!;
     expect(dcp.dcp).toHaveLength(3);
     expect(dcp.lab).toHaveLength(1);

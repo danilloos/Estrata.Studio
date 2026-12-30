@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { solicitarRecuperacaoAction } from "@/lib/neon/auth-actions";
 import { NOME_PRODUTO } from "@/lib/brand";
+import { useHidratado } from "@/lib/hooks/useHidratado";
 
 /**
  * Form "esqueci minha senha" — dispara `resetPasswordForEmail`.
@@ -14,6 +15,8 @@ import { NOME_PRODUTO } from "@/lib/brand";
  * Supabase já deposita a sessão de recuperação a partir do token na URL.
  */
 export function RecuperarSenhaForm() {
+  // Antes de carregar, o envio nativo recarregaria a página com o e-mail no endereço (mesmo cuidado do LoginForm).
+  const pronto = useHidratado();
   const [email, setEmail] = useState("");
   const [pending, setPending] = useState(false);
   const [enviado, setEnviado] = useState(false);
@@ -43,15 +46,15 @@ export function RecuperarSenhaForm() {
   if (enviado) {
     return (
       <div data-recuperar-senha-sucesso>
-        <h2 className="text-[15px] font-bold text-forest-ink leading-tight mb-2">
+        <h1 className="text-app-h1 text-forest-ink mb-2">
           Verifique seu e-mail
-        </h2>
+        </h1>
         <p className="text-[12.5px] text-lichen">
           Se <strong className="text-forest-ink">{email}</strong> tiver uma
           conta no {NOME_PRODUTO}, enviamos um link pra redefinir a senha.
           O link expira em 1 hora.
         </p>
-        <p className="text-center mt-5 text-[11.5px]">
+        <p className="text-center mt-5 text-[12px]">
           <Link href="/login" className="text-accent-700 underline hover:no-underline">
             Voltar ao login
           </Link>
@@ -62,9 +65,9 @@ export function RecuperarSenhaForm() {
 
   return (
     <div data-recuperar-senha-form>
-      <h2 className="text-[15px] font-bold text-forest-ink leading-tight mb-[3px]">
+      <h1 className="text-app-h1 text-forest-ink mb-1">
         Recuperar senha
-      </h2>
+      </h1>
       <p className="text-[12.5px] text-lichen mb-5">
         Informe seu e-mail corporativo — enviamos um link pra redefinir.
       </p>
@@ -72,7 +75,7 @@ export function RecuperarSenhaForm() {
       <form onSubmit={handleSubmit} className="flex flex-col" noValidate>
         <label
           htmlFor="recuperar-email"
-          className="block text-[11.5px] font-semibold uppercase tracking-[0.04em] text-forest-ink mb-1.5"
+          className="block text-[13px] font-semibold text-forest-ink mb-1.5"
         >
           E-mail
         </label>
@@ -95,15 +98,15 @@ export function RecuperarSenhaForm() {
 
         <button
           type="submit"
-          disabled={pending}
+          disabled={pending || !pronto}
           data-submit-button
-          className="w-full py-3 rounded-[7px] bg-forest-ink text-white text-[14px] font-bold disabled:opacity-70 hover:bg-forest-ink transition-colors"
+          className="w-full py-3 rounded-sm bg-accent-700 text-paper text-[14px] font-bold disabled:opacity-70 hover:bg-accent-900 transition-colors"
         >
           {pending ? "Enviando…" : "Enviar link de recuperação"}
         </button>
       </form>
 
-      <p className="text-center mt-4 text-[11.5px]">
+      <p className="text-center mt-4 text-[12px]">
         <Link href="/login" className="text-accent-700 underline hover:no-underline">
           Voltar ao login
         </Link>

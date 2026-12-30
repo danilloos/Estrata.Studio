@@ -42,6 +42,11 @@ describe("POST /api/sync — descarga_create", () => {
     expect(h.sincronizar.mock.calls[0][0]).toEqual(expect.objectContaining({ km: 410.05, rodovia: "BR-116", codigo: "K7M2-Q9T6" }));
   });
 
+  it("item da fila com faixa antiga (faixa_a) chega ao módulo como faixa_1", async () => {
+    await enviar({ id: U(9), kind: "descarga_create", descarga: DESCARGA });
+    expect(h.sincronizar.mock.calls[0][0]).toEqual(expect.objectContaining({ faixa: "faixa_1" }));
+  });
+
   it("6b: repassa o horário da fila (clientUpdatedAt) para a regra das 24 h", async () => {
     await enviar({ id: U(9), kind: "descarga_create", descarga: DESCARGA, clientUpdatedAt: "2026-11-30T10:00:00.000Z" });
     expect(h.sincronizar).toHaveBeenCalledWith(expect.anything(), "2026-11-30T10:00:00.000Z");

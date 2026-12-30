@@ -2,6 +2,7 @@ import "server-only";
 
 import { createServerClient } from "@/lib/supabase-server";
 import { logger } from "@/lib/logger";
+import { ehSoLaboratorio } from "@/lib/auth";
 import { valoresDaOpcaoFe02, type Fe02Opcao } from "@/lib/ficha/fe02_ref";
 import { curvaParaBrutoFe20, linhasParaCurva } from "@/lib/projeto_dosagem/curva";
 
@@ -45,7 +46,7 @@ export async function brutoDeProjeto(
   if (!dosagemId || !CURVA_DE_PROJETO[feCode]) return {};
   const supabase = await createServerClient();
   const { data, error } = await supabase
-    .from("projeto_dosagem_curva")
+    .from((await ehSoLaboratorio()) ? "vw_laboratorio_projeto_dosagem_curva" : "projeto_dosagem_curva")
     .select("peneira, passante_pct")
     .eq("dosagem_id", dosagemId);
   // DECISÃO-53 d: erro de leitura não vira "traço sem curva" em silêncio.
@@ -92,7 +93,7 @@ export async function valoresDeProjeto(
   if (!dosagemId || !ATRIBUTOS_DE_PROJETO[feCode]) return {};
   const supabase = await createServerClient();
   const { data, error } = await supabase
-    .from("projeto_dosagem")
+    .from((await ehSoLaboratorio()) ? "vw_laboratorio_projeto_dosagem" : "projeto_dosagem")
     .select("temperatura_alvo")
     .eq("id", dosagemId)
     .maybeSingle();

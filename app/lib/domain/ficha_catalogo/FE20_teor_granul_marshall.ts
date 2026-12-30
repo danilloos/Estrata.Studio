@@ -102,6 +102,8 @@
  */
 
 import type { CampoOption, FichaSpec, Formula } from "./_types";
+import { comFaixas } from "./_faixas_campos";
+import { ATRIBUTOS_GMM } from "./_gmm";
 
 // ----------------------------------------------------------------------------
 // Série de peneiras, faixas e tolerâncias da DNIT 031/2024-ES (Tab. 1 e Tab. 3)
@@ -368,7 +370,7 @@ function vvDosCps(
 // Catálogo FE20 — const única exportada
 // ----------------------------------------------------------------------------
 
-export const FE20_TEOR_GRANUL_MARSHALL: FichaSpec = {
+export const FE20_TEOR_GRANUL_MARSHALL: FichaSpec = comFaixas({
   fe_code: "FE20",
   familia: "misturas_asfalticas",
   titulo: "Teor de Ligante, Granulometria e Marshall",
@@ -497,6 +499,7 @@ export const FE20_TEOR_GRANUL_MARSHALL: FichaSpec = {
         "12,5 mm 13/14/15; 19 mm 12/13/14; 25 mm 11/12/13 (interpolar Vv não " +
         "inteiro).",
     },
+    ...ATRIBUTOS_GMM,
   ],
   resultado_bruto: [
     // === Teor de Ligante (6 inputs) ===
@@ -2419,4 +2422,4 @@ export const FE20_TEOR_GRANUL_MARSHALL: FichaSpec = {
     },
   ],
   variantes: FE20_VARIANTES,
-};
+});

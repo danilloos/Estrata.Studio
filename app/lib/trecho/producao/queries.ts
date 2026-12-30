@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/auth";
 import {
   isEtapaServico,
   isProducaoUnidade,
-  isTrechoFaixa,
+  faixaOuNula,
   isTrechoPista,
   isTrechoSentido,
   type ProducaoUnidade,
@@ -217,7 +217,7 @@ function normalizeProducaoRow(
       ? trecho.sentido
       : "crescente",
     pista: isTrechoPista(trecho.pista) ? trecho.pista : "principal",
-    faixa: isTrechoFaixa(trecho.faixa) ? trecho.faixa : "faixa_a",
+    faixa: faixaOuNula(trecho.faixa),
     latitude: trecho.latitude ?? 0,
     longitude: trecho.longitude ?? 0,
     empreiteira_id: empNested.id,

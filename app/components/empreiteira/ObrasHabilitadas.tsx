@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
+import { avisarSeSessaoExpirada } from "@/lib/session-timeout";
 import {
   habilitarEmpreiteiraAction,
   atualizarHabilitacaoAction,
@@ -13,6 +14,7 @@ import type { HabilitacaoRow } from "@/lib/empreiteira/habilitacao_schema";
 import { situacaoHabilitacao, SITUACAO_HABILITACAO_LABEL, type SituacaoHabilitacao } from "@/lib/domain/habilitacao";
 import { formatDate } from "@/lib/domain/format";
 import { inputCls } from "@/components/ui/inputCls";
+import { EditarIcon, SalvarIcon } from "@/components/icons/acao";
 
 /**
  * "Obras habilitadas" no cadastro da empreiteira (T-250.2e, DECISÃO-75): o admin
@@ -31,7 +33,7 @@ export interface ObrasHabilitadasProps {
   hoje: string;
 }
 
-const ROTULO = "block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5";
+const ROTULO = "block font-sans font-semibold text-lichen text-[13px] mb-1.5";
 const CAMPO = "min-h-[48px]";
 
 const TOM: Record<SituacaoHabilitacao, string> = {
@@ -73,8 +75,8 @@ export function ObrasHabilitadas({ empreiteiraId, habilitacoes, obrasHabilitavei
       }
       const msg = r && !r.ok ? (r.error ?? "Falha ao salvar a habilitação.") : "Falha ao salvar a habilitação.";
       falha(msg, r && !r.ok ? (r.fieldErrors ?? {}) : {});
-    } catch {
-      falha("Falha de rede. Confira a conexão e tente de novo.");
+    } catch (err) {
+      if (!avisarSeSessaoExpirada(err)) falha("Falha de rede. Confira a conexão e tente de novo.");
     } finally {
       setPending(false);
     }
@@ -115,8 +117,9 @@ export function ObrasHabilitadas({ empreiteiraId, habilitacoes, obrasHabilitavei
                     <button
                       type="button"
                       onClick={() => setEditando(editando === h.id ? null : h.id)}
-                      className="px-4 min-h-[48px] rounded-md border border-subtle text-app-body font-semibold"
+                      className="px-4 min-h-[48px] rounded-md border border-subtle text-app-body font-semibold inline-flex items-center gap-2 whitespace-nowrap"
                     >
+                      <EditarIcon width={20} height={20} />
                       Editar
                     </button>
                     {(sit === "vigente" || sit === "futura") && (
@@ -160,7 +163,8 @@ export function ObrasHabilitadas({ empreiteiraId, habilitacoes, obrasHabilitavei
                     </div>
                     <div className="sm:col-span-3 space-y-2">
                       {de(h.id).erro && <p role="alert" className="text-app-body text-status-block-text">{de(h.id).erro}</p>}
-                      <button type="submit" disabled={pending} className="px-5 min-h-[48px] bg-forest-ink text-paper rounded-md font-semibold text-app-body disabled:opacity-50">
+                      <button type="submit" disabled={pending} className="px-5 min-h-[48px] bg-accent-700 text-paper rounded-md font-semibold text-app-body disabled:opacity-50 inline-flex items-center gap-2 whitespace-nowrap">
+                        <SalvarIcon width={20} height={20} />
                         Salvar vigência
                       </button>
                     </div>
@@ -209,7 +213,7 @@ export function ObrasHabilitadas({ empreiteiraId, habilitacoes, obrasHabilitavei
           </div>
           <div className="sm:col-span-2 space-y-2">
             {de(NOVO).erro && <p role="alert" className="text-app-body text-status-block-text">{de(NOVO).erro}</p>}
-            <button type="submit" disabled={pending} className="px-5 min-h-[56px] bg-forest-ink text-paper rounded-md font-semibold text-app-body disabled:opacity-50">
+            <button type="submit" disabled={pending} className="px-5 min-h-[56px] bg-accent-700 text-paper rounded-md font-semibold text-app-body disabled:opacity-50">
               Habilitar em obra
             </button>
           </div>

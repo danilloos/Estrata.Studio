@@ -134,13 +134,49 @@ describe("CampoConsulta — papel leitor (T-214 D2)", () => {
     consultarMock.mockResolvedValue({ ok: true, lote: LOTE });
     render(
       <PodeEscreverProvider podeEscrever={false}>
-        <CampoConsulta />
+        <CampoConsulta podeRegistrar={false} />
       </PodeEscreverProvider>,
     );
     fireEvent.change(screen.getByTestId("campo-input-ticket"), { target: { value: "1024" } });
     fireEvent.click(screen.getByTestId("campo-btn-consultar"));
     expect(await screen.findByTestId("campo-lote-resumo")).toBeInTheDocument();
     expect(screen.queryByTestId("campo-btn-registrar")).toBeNull();
+  });
+});
+
+describe("CampoConsulta — apontador e fiscal da usina (0187)", () => {
+  it("quem registra aplicação (podeRegistrar) vê o botão mesmo sem poder escrever em geral", async () => {
+    consultarMock.mockResolvedValue({ ok: true, lote: LOTE });
+    render(
+      <PodeEscreverProvider podeEscrever={false}>
+        <CampoConsulta podeRegistrar />
+      </PodeEscreverProvider>,
+    );
+    fireEvent.change(screen.getByTestId("campo-input-ticket"), { target: { value: "1024" } });
+    fireEvent.click(screen.getByTestId("campo-btn-consultar"));
+    expect(await screen.findByTestId("campo-lote-resumo")).toBeInTheDocument();
+    expect(screen.getByTestId("campo-btn-registrar")).toBeInTheDocument();
+  });
+});
+
+describe("CampoConsulta — botão 'Ver lote' (guarda de /lotes)", () => {
+  async function consultarLote(ui: React.ReactElement) {
+    consultarMock.mockResolvedValue({ ok: true, lote: LOTE });
+    render(ui);
+    fireEvent.change(screen.getByTestId("campo-input-ticket"), { target: { value: "1024" } });
+    fireEvent.click(screen.getByTestId("campo-btn-consultar"));
+    await screen.findByTestId("campo-lote-resumo");
+  }
+
+  it("quem abre /lotes vê o botão 'Ver lote', com o endereço do lote", async () => {
+    await consultarLote(<CampoConsulta podeVerLote />);
+    expect(screen.getByRole("link", { name: "Ver lote" })).toHaveAttribute("href", "/lotes/lote-1");
+  });
+
+  it("quem /lotes barra (apontador): sem 'Ver lote'; registrar aplicação continua", async () => {
+    await consultarLote(<CampoConsulta podeVerLote={false} />);
+    expect(screen.queryByRole("link", { name: "Ver lote" })).toBeNull();
+    expect(screen.getByTestId("campo-btn-registrar")).toBeInTheDocument();
   });
 });
 

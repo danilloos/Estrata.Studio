@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { AVISO_GPS_CHAVE } from "@/lib/lgpd/termos";
 
 // T-259: o aparelho já viu o aviso de localização (senão a janela espera o "Entendi" antes do GPS).
@@ -137,7 +137,9 @@ describe("DescargaForm", () => {
     const OUTRO = { id: "66666666-6666-4666-8666-666666666663", mes_referencia: "2000-01-01", numero: 1, status: "aberto" };
 
     it("mês com 2+ candidatos: seletor obrigatório só quando a aplicação é nova", async () => {
-      render(<DescargaForm {...PROPS} periodos={[P1, P2, OUTRO]} />);
+      // Fatia 2: sem aplicação aberta dele o formulário já nasce em "nova"; para provar "só quando nova", ele tem uma aberta.
+      const aberta = { id: "44444444-4444-4444-8444-444444444444", trechoId: PROPS.trechos[0].id, trecho: "BR-116 km 410+000", motivo: "manutencao_corretiva", espessuraMm: 50, quantidadeT: 18, criadoPor: "u-1" };
+      render(<DescargaForm {...PROPS} aplicacoes={[aberta]} usuarioId="u-1" periodos={[P1, P2, OUTRO]} />);
       await conferir();
       expect(screen.queryByLabelText(/^Período/)).toBeNull();
       fireEvent.change(screen.getByLabelText(/^Aplicação do dia/), { target: { value: "nova" } });
@@ -279,6 +281,58 @@ describe("DescargaForm", () => {
       });
       await waitFor(() => expect(h.registrar).toHaveBeenCalledTimes(2));
       expect(JSON.parse(String((h.registrar.mock.calls[1][1] as FormData).get("dados"))).data_hora).toBe("2026-12-01T23:58:00-03:00");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("hora à frente do relógio: recusa, mostra a mensagem no campo, foca a hora e não grava", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-02T16:00:00Z")); // 13:00 em Brasília
+    try {
+      h.registrar.mockResolvedValue({ ok: true, id: "d", codigo: "K7M2-Q9T6", status: "registrada", localizacao: "conforme", conferencia: [] });
+      render(<DescargaForm {...PROPS} />);
+      await conferir();
+      fireEvent.change(screen.getByLabelText(/Hora da descarga/), { target: { value: "14:30" } });
+      await preencherEFotografar();
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Registrar descarga" }));
+      });
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(screen.getByText("A hora da descarga está no futuro. Corrija a hora.")).toBeTruthy();
+      expect(document.activeElement).toBe(screen.getByLabelText(/Hora da descarga/));
+      expect(h.registrar).not.toHaveBeenCalled();
+      // hora corrigida: a mensagem some e grava
+      fireEvent.change(screen.getByLabelText(/Hora da descarga/), { target: { value: "12:30" } });
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Registrar descarga" }));
+      });
+      expect(screen.queryByText("A hora da descarga está no futuro. Corrija a hora.")).toBeNull();
+      await waitFor(() => expect(h.registrar).toHaveBeenCalledTimes(1));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("sem internet, hora no futuro também é recusada no aparelho e nada entra na fila", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-02T16:00:00Z"));
+    h.online = false;
+    h.offline = true;
+    h.enqueue.mockResolvedValue(true);
+    try {
+      render(<DescargaForm {...PROPS} />);
+      await conferir();
+      fireEvent.change(screen.getByLabelText(/^Rodovia/), { target: { value: "BR-116" } });
+      fireEvent.change(screen.getByLabelText(/^Km/), { target: { value: "410,05" } });
+      fireEvent.change(screen.getByLabelText(/Hora da descarga/), { target: { value: "14:30" } });
+      await preencherEFotografar();
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Registrar descarga" }));
+      });
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(screen.getByText("A hora da descarga está no futuro. Corrija a hora.")).toBeTruthy();
+      expect(h.enqueue).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }

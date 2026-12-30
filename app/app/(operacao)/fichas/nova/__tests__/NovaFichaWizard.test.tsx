@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({
@@ -158,6 +158,50 @@ describe("NovaFichaWizard (funil Control S2)", () => {
     expect(options).toEqual(["FE02"]);
   });
 
+  function irAoPassoClasse(props: Partial<Parameters<typeof NovaFichaWizard>[0]> = {}) {
+    renderWizard({ equipamentoInicial: EQUIPAMENTO, ...props });
+    fireEvent.change(screen.getByTestId("nova-ficha-select-trecho"), { target: { value: "trecho-1" } });
+    fireEvent.change(screen.getByTestId("nova-ficha-select-etapa"), { target: { value: "etapa-1" } });
+    fireEvent.click(screen.getByTestId("nova-ficha-btn-avancar-classe"));
+  }
+
+  it("as classes vêm de categorias.ts: Asfalto, Concreto, Solos e Agregados, nessa ordem", () => {
+    irAoPassoClasse();
+    const botoes = within(screen.getByRole("radiogroup", { name: "Classe do serviço" })).getAllByRole("radio");
+    expect(botoes.map((b) => b.textContent)).toEqual(["Asfalto", "Concreto", "Solos e Agregados"]);
+  });
+
+  it("em Asfalto o ensaio aparece agrupado por subgrupo: Ligantes, Misturas e Pista", () => {
+    irAoPassoClasse({
+      feCodes: [
+        { code: "FE02", label: "Compactação ISC/CBR", familia: "solos_agregados" },
+        { code: "FE07", label: "Compressão axial", familia: "concreto_portland" },
+        { code: "FE17", label: "CAP 50/70", familia: "ligantes" },
+        { code: "FE20", label: "Marshall", familia: "misturas_asfalticas" },
+        { code: "FE21", label: "Execução em pista", familia: "misturas_asfalticas" },
+      ],
+    });
+    fireEvent.click(screen.getByTestId("nova-ficha-classe-asfalto"));
+    fireEvent.click(screen.getByTestId("nova-ficha-btn-avancar-ensaio"));
+    const select = screen.getByTestId("nova-ficha-select-fe") as HTMLSelectElement;
+    const grupos = Array.from(select.querySelectorAll("optgroup")).map((g) => [
+      g.label,
+      Array.from(g.querySelectorAll("option")).map((o) => o.value),
+    ]);
+    expect(grupos).toEqual([
+      ["Ligantes", ["FE17"]],
+      ["Misturas", ["FE20"]],
+      ["Pista", ["FE21"]],
+    ]);
+  });
+
+  it("em Concreto e em Solos o ensaio vem sem grupos", () => {
+    irAoPassoClasse();
+    fireEvent.click(screen.getByTestId("nova-ficha-classe-solos"));
+    fireEvent.click(screen.getByTestId("nova-ficha-btn-avancar-ensaio"));
+    expect((screen.getByTestId("nova-ficha-select-fe") as HTMLSelectElement).querySelectorAll("optgroup")).toHaveLength(0);
+  });
+
   it("fluxo completo: trecho+etapa → classe → FE → revisar → abre ficha e redireciona", async () => {
     abrirFichaAction.mockResolvedValue({
       ok: true,
@@ -200,6 +244,33 @@ describe("NovaFichaWizard (funil Control S2)", () => {
       feCode: "FE02",
       equipamentoId: "eq-1",
     });
+  });
+
+  // DECISÃO-474 item 4: mistura opcional nas fichas de mistura asfáltica.
+  it("mistura: aparece no ensaio de mistura asfáltica, entra na revisão e segue para a ação", async () => {
+    abrirFichaAction.mockResolvedValue({ ok: true, fichaId: "ficha-7", uniqueId: null });
+    irAoPassoClasse({
+      feCodes: [
+        { code: "FE17", label: "CAP 50/70", familia: "ligantes" },
+        { code: "FE20", label: "Marshall", familia: "misturas_asfalticas" },
+      ],
+      tracos: [{ id: "t1", rotulo: "PD-1, faixa C" }],
+    });
+    fireEvent.click(screen.getByTestId("nova-ficha-classe-asfalto"));
+    fireEvent.click(screen.getByTestId("nova-ficha-btn-avancar-ensaio"));
+    const fe = screen.getByTestId("nova-ficha-select-fe");
+    fireEvent.change(fe, { target: { value: "FE20" } });
+    fireEvent.change(screen.getByLabelText("Mistura (traço de projeto), opcional"), { target: { value: "t1" } });
+    // Ensaio que não é de mistura: o campo some e a escolha não segue.
+    fireEvent.change(fe, { target: { value: "FE17" } });
+    expect(screen.queryByTestId("nova-ficha-select-traco")).toBeNull();
+    fireEvent.change(fe, { target: { value: "FE20" } });
+    expect((screen.getByTestId("nova-ficha-select-traco") as HTMLSelectElement).value).toBe("");
+    fireEvent.change(screen.getByTestId("nova-ficha-select-traco"), { target: { value: "t1" } });
+    fireEvent.click(screen.getByTestId("nova-ficha-btn-revisar"));
+    expect(screen.getByTestId("nova-ficha-passo-revisar").textContent).toContain("PD-1, faixa C");
+    fireEvent.click(screen.getByTestId("nova-ficha-btn-abrir"));
+    await waitFor(() => expect(abrirFichaAction).toHaveBeenCalledWith(expect.objectContaining({ feCode: "FE20", tracoId: "t1" })));
   });
 
   it("trocar obra re-renderiza via server (router.push preserva equipamento)", () => {

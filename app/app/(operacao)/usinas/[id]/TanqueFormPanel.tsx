@@ -2,8 +2,8 @@
 
 /**
  * TanqueFormPanel — cadastro de tanque de ligante dentro da usina (T-104).
- * Mesmo padrão de `AjusteLiganteFormPanel` (form simples com useState, sem
- * react-hook-form — a página já injeta a usina como contexto).
+ * Form simples com useState, sem react-hook-form — a página já injeta a usina
+ * como contexto.
  */
 
 import { useState } from "react";
@@ -12,6 +12,7 @@ import { FormPanel } from "@/components/ui/FormPanel";
 import { inputCls } from "@/components/ui/inputCls";
 import type { SelectOption } from "@/lib/nfe/queries";
 import { criarTanqueLiganteAction, type AjusteActionState } from "./actions";
+import { NovoIcon } from "@/components/icons/acao";
 
 export interface TanqueFormPanelProps {
   usinaId: string;
@@ -40,7 +41,7 @@ export function TanqueFormPanel({ usinaId, ligantes }: TanqueFormPanelProps) {
           ligante_id: liganteId,
           codigo,
           capacidade_m3: Number(capacidade),
-          densidade_estoque_kgm3: densidade ? Number(densidade) : undefined,
+          densidade_estoque_kgm3: densidade,
           observacao,
         });
         setState(result);
@@ -63,7 +64,7 @@ export function TanqueFormPanel({ usinaId, ligantes }: TanqueFormPanelProps) {
         <div>
           <label
             htmlFor="tanque-codigo"
-            className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5"
+            className="block font-sans font-semibold text-lichen text-[13px] mb-1.5"
           >
             Código *
           </label>
@@ -83,7 +84,7 @@ export function TanqueFormPanel({ usinaId, ligantes }: TanqueFormPanelProps) {
         <div>
           <label
             htmlFor="tanque-ligante"
-            className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5"
+            className="block font-sans font-semibold text-lichen text-[13px] mb-1.5"
           >
             Ligante *
           </label>
@@ -112,7 +113,7 @@ export function TanqueFormPanel({ usinaId, ligantes }: TanqueFormPanelProps) {
           <div>
             <label
               htmlFor="tanque-capacidade"
-              className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5"
+              className="block font-sans font-semibold text-lichen text-[13px] mb-1.5"
             >
               Capacidade (m³) *
             </label>
@@ -137,17 +138,15 @@ export function TanqueFormPanel({ usinaId, ligantes }: TanqueFormPanelProps) {
           <div>
             <label
               htmlFor="tanque-densidade"
-              className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5"
+              className="block font-sans font-semibold text-lichen text-[13px] mb-1.5"
             >
-              Densidade (kg/m³)
+              Densidade a 20 °C (kg/m³)
             </label>
             <input
               id="tanque-densidade"
-              type="number"
-              step="0.01"
-              min={0}
               inputMode="decimal"
-              placeholder="Opcional — habilita o nível calculado"
+              autoComplete="off"
+              placeholder="Opcional"
               value={densidade}
               onChange={(e) => setDensidade(e.target.value)}
               className={inputCls(!!fieldError("densidade_estoque_kgm3"))}
@@ -164,7 +163,7 @@ export function TanqueFormPanel({ usinaId, ligantes }: TanqueFormPanelProps) {
         <div>
           <label
             htmlFor="tanque-observacao"
-            className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5"
+            className="block font-sans font-semibold text-lichen text-[13px] mb-1.5"
           >
             Observação
           </label>
@@ -200,9 +199,10 @@ export function TanqueFormPanel({ usinaId, ligantes }: TanqueFormPanelProps) {
         <button
           type="submit"
           disabled={pending}
-          className="btn btn-fill btn-sm disabled:opacity-60 disabled:cursor-not-allowed"
+          className="btn btn-fill btn-sm disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center gap-2 whitespace-nowrap"
           data-testid="tanque-btn-salvar"
         >
+          <NovoIcon width={20} height={20} />
           {pending ? "Salvando…" : "Cadastrar tanque"}
         </button>
       </form>

@@ -132,7 +132,7 @@ describe("NfeDetalhe", () => {
     render(<NfeDetalhe nf={buildNf()} lotes={[]} anexos={[]} />);
     const link = screen.getByRole("link", { name: /Notas fiscais/ });
     expect(link).toHaveAttribute("href", "/nfe");
-    expect(link.textContent).toMatch(/‹/);
+    expect(link.querySelector("svg")).not.toBeNull(); // seta de voltar (antes o caractere ‹)
   });
 
   // ------------------------------------------------------------------------

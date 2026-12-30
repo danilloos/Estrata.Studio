@@ -6,7 +6,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { CHART_COLORS } from "@/lib/theme/chart-colors";
 import { corNc } from "@/lib/mapas/color";
 import { SEGMENTO_TIPO_PISTA_LABEL } from "@/lib/segmento/schema";
-import type { HomeAlerta, HomeSegmentoResumo, HomeTrecho } from "@/lib/home/schema";
+import { textoPopupNc, type HomeAlerta, type HomeSegmentoResumo, type HomeTrecho } from "@/lib/home/schema";
 import type { MapaObraNc } from "@/lib/mapas/schema";
 import { useAplicarBasemap, useBasemap, type BasemapId } from "@/lib/hooks/useBasemap";
 import { ChipCamada } from "@/components/mapas/ChipCamada";
@@ -39,6 +39,11 @@ const CAMADA_LABEL: Record<CamadaId, string> = {
   alertas: "Alertas",
 };
 
+/** Campo (sem relatórios): a camada que marca a obra não fala em "não conformidade". */
+export function rotuloCamada(camada: CamadaId, verRelatorios: boolean): string {
+  return camada === "nc" && !verRelatorios ? "Obra" : CAMADA_LABEL[camada];
+}
+
 export function corAlerta(tone: HomeAlerta["tone"]): string {
   return tone === "danger" ? CHART_COLORS.blockDot : CHART_COLORS.warnDot;
 }
@@ -62,9 +67,11 @@ export interface HomeMapProps {
    */
   focusTarget?: HomeMapFocusTarget | null;
   height?: number;
+  /** Quem não vê relatórios (fiscal da usina, apontador) lê "Obra" na legenda; padrão: vê. */
+  verRelatorios?: boolean;
 }
 
-export function HomeMap({ obraNc, trechos, alertas, focusTarget, height = 520 }: HomeMapProps) {
+export function HomeMap({ obraNc, trechos, alertas, focusTarget, height = 520, verRelatorios = true }: HomeMapProps) {
   // T-149: resolvido na chamada (não em escopo de módulo) — window.__MAPTILER_KEY__
   // (prod, injetado por app/layout.tsx) ou process.env (dev/test/SSR).
   const containerRef = useRef<HTMLDivElement>(null);
@@ -245,7 +252,7 @@ export function HomeMap({ obraNc, trechos, alertas, focusTarget, height = 520 }:
             testId={`home-map-toggle-${camada}`}
             sobreMapa
           >
-            {CAMADA_LABEL[camada]} ({contagem[camada]})
+            {rotuloCamada(camada, verRelatorios)} ({contagem[camada]})
           </ChipCamada>
         ))}
       </div>
@@ -282,7 +289,8 @@ interface CamadaItem {
   buildPopup: () => HTMLElement;
 }
 
-function syncCamada(params: {
+/** Exportada só para o teste do clique no marcador. */
+export function syncCamada(params: {
   map: maplibregl.Map;
   popup: maplibregl.Popup;
   grupo: Map<string, maplibregl.Marker>;
@@ -312,11 +320,13 @@ function syncCamada(params: {
     el.style.boxShadow = "0 1px 4px rgba(0,0,0,0.4)";
     el.style.cursor = "pointer";
     el.dataset.markerId = item.id;
-    el.addEventListener("click", () => {
+    el.addEventListener("click", (e) => {
+      // O clique não pode subir até o mapa: o balão tem `closeOnClick` e fecharia no mesmo instante.
+      e.stopPropagation();
       popup.setLngLat([item.longitude, item.latitude]).setDOMContent(item.buildPopup()).addTo(map);
     });
 
-    const marker = new maplibregl.Marker(el).setLngLat([item.longitude, item.latitude]).addTo(map);
+    const marker = new maplibregl.Marker({ element: el }).setLngLat([item.longitude, item.latitude]).addTo(map);
     grupo.set(item.id, marker);
   });
 }
@@ -340,10 +350,12 @@ function popupShell(): { root: HTMLDivElement; title: HTMLDivElement; body: HTML
 function buildNcPopup(obraNc: MapaObraNc): HTMLElement {
   const { root, title, body } = popupShell();
   title.textContent = obraNc.nome;
-  const linha = document.createElement("div");
-  linha.textContent =
-    obraNc.taxaNcPct === null ? "Sem fichas avaliadas" : `${obraNc.taxaNcPct.toFixed(1)}% de não conformidade`;
-  body.appendChild(linha);
+  const texto = textoPopupNc(obraNc);
+  if (texto) {
+    const linha = document.createElement("div");
+    linha.textContent = texto;
+    body.appendChild(linha);
+  }
   return root;
 }
 
@@ -357,7 +369,7 @@ function buildAlertaPopup(alerta: HomeAlerta): HTMLElement {
   const link = document.createElement("a");
   link.href = alerta.href;
   link.className = "text-forest-ink underline mt-1 inline-block";
-  link.textContent = "Ver detalhe →";
+  link.textContent = "Ver detalhe";
   body.appendChild(link);
   return root;
 }

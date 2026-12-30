@@ -218,7 +218,7 @@ export function GradeFicha({
                   "data-[state=active]:border-forest-ink data-[state=active]:text-forest-ink",
                   "data-[state=inactive]:border-transparent data-[state=inactive]:text-lichen",
                   "data-[state=inactive]:hover:text-forest-ink",
-                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/30",
+                  "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent-500/30",
                 )}
                 data-testid={`grade-ficha-tab-trigger-${aba.id}`}
                 data-state={activeTab === aba.id ? "active" : "inactive"}

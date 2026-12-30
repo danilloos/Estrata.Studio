@@ -85,10 +85,10 @@ function clsxButton(target: DosagemStatus, pending: boolean): string {
       ? "bg-status-block-dot text-parchment hover:bg-status-block-text"
       : target === "aprovado"
       ? "bg-status-ok-dot text-parchment hover:bg-status-ok-text"
-      : "bg-accent-500 text-parchment hover:bg-accent-700";
+      : "bg-accent-700 text-paper hover:bg-accent-900";
   return [
     "w-full sm:w-auto px-4 py-2 rounded font-sans font-semibold text-app-body",
-    "transition-colors focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-accent-500",
+    "transition-colors focus:outline-hidden focus:ring-2 focus:ring-offset-1 focus:ring-accent-500",
     pending ? "opacity-60 cursor-not-allowed" : "cursor-pointer",
     tone,
   ].join(" ");

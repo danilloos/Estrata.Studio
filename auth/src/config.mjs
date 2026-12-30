@@ -69,6 +69,8 @@ export function lerConfig(env) {
   const jwksEsperaMs = inteiro(env, "AUTH_JWKS_ESPERA_MS", 500, { min: 0, max: 5000 }, erros);
   const rotacaoDias = inteiro(env, "AUTH_JWKS_ROTACAO_DIAS", 90, { min: 0, max: 3650 }, erros);
   const gracaDias = inteiro(env, "AUTH_JWKS_GRACA_DIAS", 2, { min: 1, max: 3650 }, erros);
+  // Mínimo 120 s: o aplicativo renova o token 60 s antes do fim; com validade menor a renovação seria quase contínua.
+  const jwtValidadeS = inteiro(env, "AUTH_JWT_VALIDADE_S", 300, { min: 120, max: 900 }, erros);
 
   const jwksArquivo = env.AUTH_JWKS_ARQUIVO?.trim() || null;
   if (jwksArquivo && !jwksArquivo.startsWith("/")) erros.push("AUTH_JWKS_ARQUIVO deve ser um caminho absoluto.");
@@ -78,6 +80,6 @@ export function lerConfig(env) {
   if (erros.length) return { ok: false, erros };
   return {
     ok: true,
-    config: { databaseUrl, secret, baseUrl, basePath, trustedOrigins, porta, jwksArquivo, jwksIntervaloS, jwksEsperaMs, rotacaoDias, gracaDias, nivelLog },
+    config: { databaseUrl, secret, baseUrl, basePath, trustedOrigins, porta, jwksArquivo, jwksIntervaloS, jwksEsperaMs, rotacaoDias, gracaDias, jwtValidadeS, nivelLog },
   };
 }

@@ -5,7 +5,7 @@ import { z } from "@/lib/zod";
 import { requireUser, podeEscreverSondagem, SO_CONSULTA } from "@/lib/auth";
 import { createServerClient } from "@/lib/supabase-server";
 import { anexarArquivoSondagem, excluirAnexoSondagem } from "@/lib/sondagem/anexo";
-import { TIPOS_ANEXO } from "@/lib/sondagem/schema";
+import { TIPOS_ANEXO, TIPOS_FOTO_TESTEMUNHO } from "@/lib/sondagem/schema";
 
 /** Anexos da sondagem (SPECS §Sondagens §3.8). Validação de conteúdo e tamanho em `lib/sondagem/anexo.ts`. */
 
@@ -27,6 +27,24 @@ export async function anexarSondagemAction(sondagemId: string, formData: FormDat
   if (!tipo.success) return { ok: false, error: "Tipo de anexo inválido." };
   const file = formData.get("arquivo");
   if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Escolha um arquivo." };
+
+  const r = await anexarArquivoSondagem({ sondagemId, file, tipo: tipo.data });
+  if (!r.ok) return r;
+  revalidatePath(`/sondagens/${sondagemId}`);
+  return { ok: true, id: r.id };
+}
+
+const TIPO_FOTO = z.enum(TIPOS_FOTO_TESTEMUNHO);
+
+/** Foto da pista ou do fechamento do furo do testemunho: só esses dois tipos, só imagem (`anexarArquivoSondagem`). */
+export async function anexarFotoTestemunhoAction(sondagemId: string, formData: FormData): Promise<AnexoActionState> {
+  await requireUser();
+  if (!(await podeEscreverSondagem(sondagemId))) return { ok: false, error: SO_CONSULTA };
+  if (!UUID.safeParse(sondagemId).success) return { ok: false, error: "Sondagem não identificada." };
+  const tipo = TIPO_FOTO.safeParse(formData.get("tipo"));
+  if (!tipo.success) return { ok: false, error: "Tipo de foto inválido." };
+  const file = formData.get("arquivo");
+  if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Escolha uma foto." };
 
   const r = await anexarArquivoSondagem({ sondagemId, file, tipo: tipo.data });
   if (!r.ok) return r;

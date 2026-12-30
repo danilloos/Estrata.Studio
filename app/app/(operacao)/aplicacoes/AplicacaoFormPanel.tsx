@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { SalvarIcon } from "@/components/icons/acao";
 import { useForm } from "react-hook-form";
 import clsx from "clsx";
 import { FormPanel } from "@/components/ui/FormPanel";
@@ -13,6 +14,7 @@ import {
   type MotivoAplicacao,
 } from "@/lib/trecho/status";
 import {
+  AJUDA_SEM_LOTE,
   APLICACAO_FORM_SCHEMA,
   periodosCandidatos,
   type AplicacaoFormValues,
@@ -26,6 +28,9 @@ import { FieldGroup } from "@/components/ui/FieldGroup";
 
 import { inputClsPaper } from "@/components/ui/inputCls";
 import { mensagemDeCampo } from "@/lib/form/field-errors";
+import { AvisoRascunho } from "@/components/rascunho/RascunhoUi";
+import { CAMPOS_APLICACAO, sanearAplicacao } from "@/lib/rascunho/formularios";
+import { useRascunho } from "@/lib/rascunho/useRascunho";
 /**
  * AplicacaoFormPanel (T-28)
  *
@@ -67,6 +72,7 @@ export function AplicacaoFormPanel({
     handleSubmit,
     reset,
     watch,
+    getValues,
     setValue,
     setError,
     formState: { errors },
@@ -78,7 +84,7 @@ export function AplicacaoFormPanel({
       km_final: undefined,
       sentido: "crescente",
       pista: "principal",
-      faixa: "faixa_a",
+      faixa: "faixa_1",
       latitude: undefined,
       longitude: undefined,
       lote_id: loteIdInicial ?? "",
@@ -101,6 +107,13 @@ export function AplicacaoFormPanel({
   const dataAplicacao = watch("data_aplicacao") ?? "";
   const periodoEscolhido = watch("periodo_medicao_id") ?? "";
 
+  // Rascunho automático (só no aparelho; sem localização nem chave de envio). Envio com sucesso apaga.
+  const rascunho = useRascunho({ form: "aplicacao", alvo: null, ativo: true, valores: watch(), campos: CAMPOS_APLICACAO });
+  function continuarRascunho() {
+    const g = rascunho.continuar();
+    if (g) reset({ ...getValues(), ...sanearAplicacao(g, { lotes: lotes.map((l) => l.id), usinas: usinas.map((u) => u.id), periodos: periodos.map((p) => p.id) }) } as Partial<AplicacaoFormValues>);
+  }
+
   const onSubmit = handleSubmit((values) => {
     // T-272 F8: mês com 2 ou mais períodos exige a escolha (o banco também recusa; aqui evita a ida e volta).
     if (periodosCandidatos(periodos, values.data_aplicacao).length >= 2 && !values.periodo_medicao_id) {
@@ -110,6 +123,7 @@ export function AplicacaoFormPanel({
     void (async () => {
       const result = await submit(values);
       if (result.outcome === "created" || result.outcome === "queued_offline") {
+        rascunho.apagar();
         reset();
       }
     })();
@@ -145,12 +159,13 @@ ctaLabel="+ Nova aplicação"
       data-testid="aplicacao-form-panel"
     >
       <form onSubmit={onSubmit} noValidate className="space-y-4 pt-3">
+        {rascunho.aviso && <AvisoRascunho salvoEm={rascunho.aviso.salvoEm} aoContinuar={continuarRascunho} aoDescartar={rascunho.descartarAviso} />}
         {serverError && (
           <div
             ref={erroRef}
             tabIndex={-1}
             role="alert"
-            className="bg-status-block-bg text-status-block-text text-app-body rounded-md px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-status-block-dot"
+            className="bg-status-block-bg text-status-block-text text-app-body rounded-md px-3 py-2 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-status-block-dot"
             data-testid="aplicacao-form-server-error"
           >
             {serverError}
@@ -264,12 +279,12 @@ ctaLabel="+ Nova aplicação"
                   {l.ticket}
                 </option>
               ))}
-              {lotes.length === 0 && (
-                <option value="" disabled>
-                  Nenhum lote disponível
-                </option>
-              )}
             </select>
+            {lotes.length === 0 && (
+              <p data-testid="aplicacao-lote-ajuda" className="mt-1 text-app-label text-lichen">
+                {AJUDA_SEM_LOTE}
+              </p>
+            )}
           </FieldGroup>
         </div>
 
@@ -452,11 +467,13 @@ ctaLabel="+ Nova aplicação"
             disabled={pending}
             className={clsx(
               "px-4 py-1.5 rounded-md text-app-body font-semibold",
-              "bg-forest-ink hover:bg-forest-ink-hover text-parchment",
-              "transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              "bg-accent-700 hover:bg-accent-900 text-paper",
+              "transition-colors disabled:opacity-50 disabled:cursor-not-allowed",
+              "inline-flex items-center gap-2 whitespace-nowrap"
             )}
             data-testid="aplicacao-submit"
           >
+            <SalvarIcon width={20} height={20} />
             {pending ? "Salvando…" : "Salvar aplicação"}
           </button>
         </div>

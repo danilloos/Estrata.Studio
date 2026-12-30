@@ -13,6 +13,11 @@ import { RECUPERACAO_TTL_HORAS, buscarUsuarioPorEmail, emitirTokenSenha } from "
 import { notificarRestauracaoConta } from "@/lib/notifications/templates";
 import { estourouLimite } from "@/lib/rate-limit";
 import { LAST_SEEN_COOKIE } from "@/lib/session-timeout";
+import {
+  FRASE_LOGIN_INDISPONIVEL,
+  fraseUltimoAdministrador,
+  LoginIndisponivelError,
+} from "@/lib/acesso/ultimo_administrador";
 import { emailHmac, hmacIgual } from "./email_hmac";
 import {
   alvoDaRestauracao,
@@ -44,10 +49,8 @@ const JANELA_15_MIN = 15 * 60_000;
 const RESTAURACOES_POR_JANELA = 30;
 const OK: ContaActionState = { ok: true };
 const ERRO_CANCELAR: ContaActionState = { ok: false, error: "Não foi possível cancelar agora." };
-const ULTIMO_ADMIN: ContaActionState = {
-  ok: false,
-  error: "Você é o único administrador. Promova outro usuário a administrador antes de cancelar.",
-};
+const ULTIMO_ADMIN: ContaActionState = { ok: false, error: fraseUltimoAdministrador("cancelar") };
+const LOGIN_INDISPONIVEL: ContaActionState = { ok: false, error: FRASE_LOGIN_INDISPONIVEL };
 const LINK_EXPIRADO: ContaActionState = {
   ok: false,
   error: "Este link expirou ou já foi usado. Peça um novo.",
@@ -108,6 +111,7 @@ export async function cancelarContaAction(senhaAtual: string): Promise<ContaActi
   } catch (err) {
     // Guarda refeita com trava na transação: outro admin cancelou no meio.
     if (err instanceof UltimoAdminError) return ULTIMO_ADMIN;
+    if (err instanceof LoginIndisponivelError) return LOGIN_INDISPONIVEL;
     logger.error({ code: codigoDoErro(err) }, "[conta] cancelarContaAction");
     return ERRO_CANCELAR;
   }

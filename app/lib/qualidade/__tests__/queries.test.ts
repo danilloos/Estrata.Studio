@@ -2,7 +2,10 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 type Resp = { count?: number | null; data?: unknown; error?: unknown };
 
-const h = vi.hoisted(() => ({ fila: [] as Array<{ count?: number | null; data?: unknown; error?: unknown }> }));
+const h = vi.hoisted(() => ({
+  fila: [] as Array<{ count?: number | null; data?: unknown; error?: unknown }>,
+  chamadas: [] as { m: string; args: unknown[] }[],
+}));
 
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/cep/series", () => ({ getCepKpi: async () => [] }));
@@ -13,7 +16,12 @@ vi.mock("@/lib/supabase-server", () => ({
     from: () => {
       const resp = h.fila.shift() ?? {};
       const q: Record<string, unknown> = {};
-      for (const m of ["select", "eq", "is", "gte", "lte", "in"]) q[m] = () => q;
+      for (const m of ["select", "eq", "is", "gte", "lt", "lte", "in"]) {
+        q[m] = (...args: unknown[]) => {
+          h.chamadas.push({ m, args });
+          return q;
+        };
+      }
       q.maybeSingle = async () => ({ data: null, error: null, ...resp });
       q.then = (ok: (v: unknown) => unknown) => Promise.resolve({ data: null, error: null, ...resp }).then(ok);
       return q;
@@ -34,6 +42,24 @@ function fila(validados: number, reprovados: number, pend: string[], fp: Resp["d
 
 beforeEach(() => {
   h.fila = [];
+  h.chamadas = [];
+});
+
+describe("getKpiDashboard: limites do mês em data_ensaio", () => {
+  it.each([
+    [2, "2026-02-01", "2026-03-01"],
+    [4, "2026-04-01", "2026-05-01"],
+    [11, "2026-11-01", "2026-12-01"],
+    [12, "2026-12-01", "2027-01-01"],
+    [7, "2026-07-01", "2026-08-01"],
+  ])("mês %i filtra [%s, %s)", async (mes, ini, fim) => {
+    fila(0, 0, []);
+    await getKpiDashboard("obra-1", { ano: 2026, mes });
+    const col = (m: string) => h.chamadas.filter((c) => c.m === m && c.args[0] === "data_ensaio");
+    expect(col("gte").map((c) => c.args[1])).toEqual([ini, ini]);
+    expect(col("lt").map((c) => c.args[1])).toEqual([fim, fim]);
+    expect(col("lte")).toEqual([]);
+  });
 });
 
 describe("getKpiDashboard", () => {

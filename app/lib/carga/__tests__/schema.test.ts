@@ -36,6 +36,26 @@ describe("REGISTRAR_SAIDA_SCHEMA", () => {
   });
 });
 
+describe("P-08: frases por campo, com maiúscula e concordância", () => {
+  const msgs = (over: Record<string, string>) => {
+    const r = REGISTRAR_SAIDA_SCHEMA.safeParse({ ...base, ...over });
+    return r.success ? {} : r.error.flatten().fieldErrors;
+  };
+
+  it("peso zero → 'Peso inválido.'", () => {
+    expect(msgs({ peso_t: "0" }).peso_t).toEqual(["Peso inválido."]);
+  });
+  it("temperatura negativa → 'Temperatura inválida.'", () => {
+    expect(msgs({ temperatura_c: "-5" }).temperatura_c).toEqual(["Temperatura inválida."]);
+  });
+  it("peso acima do limite → 'Peso acima do limite.'", () => {
+    expect(msgs({ peso_t: "500" }).peso_t).toEqual(["Peso acima do limite."]);
+  });
+  it("km negativo → 'Km inválido.'", () => {
+    expect(msgs({ km: "-1" }).km).toEqual(["Km inválido."]);
+  });
+});
+
 describe("CANCELAR_SAIDA_SCHEMA", () => {
   it("motivo obrigatório", () => {
     expect(CANCELAR_SAIDA_SCHEMA.safeParse({ saida_id: U(1), motivo: "  " }).success).toBe(false);

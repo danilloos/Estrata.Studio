@@ -1,9 +1,13 @@
+import { cache } from "react";
 import { logger } from "@/lib/logger";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createServerClient } from "./supabase-server";
-import type { UserContext } from "./ficha/status";
+import { ehValidadorFicha, FICHA_TRANSICOES, type UserContext } from "./ficha/status";
 import { ehLocalizacaoAcesso, type LocalizacaoAcesso } from "./domain/obra/localizacao";
+import { papelVeRelatorios } from "./admin/schema";
+import { classificarErroBanco } from "./db/erro";
+import { AVISO_SEM_RELATORIOS } from "./home/schema";
 
 /**
  * Helpers de autenticação server-side + contexto de obra ativa.
@@ -55,6 +59,8 @@ export interface ObraSummary {
   tipo_catalogo?: string | null;
   /** T-282: estado da localização do acesso (nulo fora de acesso). Ausente até a migration 0171 rodar. */
   localizacao_estado?: LocalizacaoAcesso | null;
+  /** Migration 0198: contrato da obra (texto curto); nulo = não cadastrado. Ausente até a migration rodar. */
+  contrato?: string | null;
 }
 
 /**
@@ -99,6 +105,8 @@ const COLUNAS_OBRA_TH =
   "id, nome, codigo, projeto_id, trecho_homogeneo_id, obra_principal_id, tipo_catalogo, projeto(nome, codigo), trecho_homogeneo(codigo, lote_concessao_id)";
 /** T-282: a mesma leitura mais o estado da localização (migration 0171). */
 const COLUNAS_OBRA_TH_T282 = COLUNAS_OBRA_TH.replace("tipo_catalogo,", "tipo_catalogo, localizacao_estado,");
+/** Migration 0198: a mesma leitura mais o contrato da obra (a ficha do assistente nasce com ele). */
+const COLUNAS_OBRA_CONTRATO = COLUNAS_OBRA_TH_T282.replace("localizacao_estado,", "localizacao_estado, contrato,");
 
 type ThJoin = { codigo: string; lote_concessao_id: string | null };
 interface ObraRow {
@@ -111,7 +119,17 @@ interface ObraRow {
   obra_principal_id?: string | null;
   tipo_catalogo?: string | null;
   localizacao_estado?: string | null;
+  contrato?: string | null;
   trecho_homogeneo?: ThJoin | ThJoin[] | null;
+}
+
+/**
+ * Falha de leitura NÃO vira lista vazia: a tela leria "sem obras vinculadas". A exceção sobe
+ * para o `error.tsx` (ErrorState com "Tentar de novo"). `[]` = leitura ok e sem obras.
+ */
+function falhaLeituraObras(err: { message?: string }, etapa: string): Error {
+  logger.warn({ err, classe: classificarErroBanco(err) }, `[auth] listAccessibleObras (${etapa})`);
+  return new Error(`Falha ao ler as obras (${etapa})`);
 }
 
 export async function listAccessibleObras(): Promise<ObraSummary[] | null> {
@@ -123,23 +141,22 @@ export async function listAccessibleObras(): Promise<ObraSummary[] | null> {
   if (!user) return null;
 
   // Passo 1: memberships do usuário (RLS já filtra por user_id via JWT).
-  const { data: memberships, error: mErr } = await supabase
-    .from("projeto_membership")
-    .select("projeto_id, role")
-    .eq("user_id", user.id);
+  // T-11.4: checar is_tenant_admin antes de rotular role:"admin".
+  // T-209: via `is_tenant_admin()` e não pela linha `app_user`, que a RLS
+  // esconde do Master Admin enquanto ele assume outro cliente.
+  // As duas leituras não dependem uma da outra: saem juntas (uma espera só).
+  const [{ data: memberships, error: mErr }, { data: ehAdmin }] = await Promise.all([
+    supabase.from("projeto_membership").select("projeto_id, role").eq("user_id", user.id),
+    supabase.rpc("is_tenant_admin"),
+  ]);
 
   if (mErr) {
-    logger.warn({ err: mErr }, "[auth] listAccessibleObras (memberships)");
-    return [];
+    throw falhaLeituraObras(mErr, "memberships");
   }
 
   let projetoIds: string[];
   let roleByProjeto: Map<string, string>;
 
-  // T-11.4: checar is_tenant_admin antes de rotular role:"admin".
-  // T-209: via `is_tenant_admin()` e não pela linha `app_user`, que a RLS
-  // esconde do Master Admin enquanto ele assume outro cliente.
-  const { data: ehAdmin } = await supabase.rpc("is_tenant_admin");
   const isTenantAdmin = Boolean(ehAdmin);
 
   // D-B (2026-09-28): o admin do cliente vê TODAS as concessões mesmo tendo
@@ -155,8 +172,7 @@ export async function listAccessibleObras(): Promise<ObraSummary[] | null> {
       .select("id, nome, codigo");
 
     if (tErr) {
-      logger.warn({ err: tErr }, "[auth] listAccessibleObras (tenant)");
-      return [];
+      throw falhaLeituraObras(tErr, "tenant");
     }
 
     const fallbackRole = isTenantAdmin ? "admin" : "operador";
@@ -170,7 +186,9 @@ export async function listAccessibleObras(): Promise<ObraSummary[] | null> {
   // Passo 2: obras dos projetos (RLS valida via user_has_project no pai).
   const lerObras = (colunas: string) =>
     supabase.from("obra").select(colunas).in("projeto_id", projetoIds).is("excluido_em", null);
-  let { data: obrasRaw, error: oErr } = await lerObras(COLUNAS_OBRA_TH_T282);
+  let { data: obrasRaw, error: oErr } = await lerObras(COLUNAS_OBRA_CONTRATO);
+  // 0198: o app pode subir antes da migration do contrato: erro que cita a coluna -> relê sem ela.
+  if (oErr && /contrato/.test(oErr.message ?? "")) ({ data: obrasRaw, error: oErr } = await lerObras(COLUNAS_OBRA_TH_T282));
   // T-282: o app pode subir antes da migration 0171: erro que cita a coluna nova -> relê sem ela.
   if (oErr && /localizacao_estado/.test(oErr.message ?? "")) ({ data: obrasRaw, error: oErr } = await lerObras(COLUNAS_OBRA_TH));
   // T-281: o app pode subir antes da migration 0166 (coluna/tabela ausente): relê com as colunas antigas.
@@ -178,8 +196,7 @@ export async function listAccessibleObras(): Promise<ObraSummary[] | null> {
   const obras = obrasRaw as unknown as ObraRow[] | null;
 
   if (oErr) {
-    logger.warn({ err: oErr }, "[auth] listAccessibleObras (obras)");
-    return [];
+    throw falhaLeituraObras(oErr, "obras");
   }
 
   return (obras ?? []).map((o) => {
@@ -200,6 +217,7 @@ export async function listAccessibleObras(): Promise<ObraSummary[] | null> {
       projeto_nome: projeto?.nome ?? "—",
       projeto_codigo: projeto?.codigo ?? null,
       ...camposHierarquia(o),
+      ...("contrato" in o ? { contrato: o.contrato ?? null } : {}),
     };
   });
 }
@@ -252,15 +270,37 @@ export async function requireActiveObra(): Promise<string> {
     redirect("/obras");
   }
 
-  const supabase = await createServerClient();
-  const { data, error } = await supabase.rpc("user_has_obra", {
-    p_obra: obraCookie,
-  });
-  if (error || !data) {
+  if (!(await usuarioTemObra(obraCookie))) {
     redirect("/obras");
   }
 
   return obraCookie;
+}
+
+/**
+ * `user_has_obra` uma vez por pedido (`cache()` do React: vale só dentro do pedido, nunca entre pedidos nem entre
+ * usuários). O layout e a página perguntam o mesmo. Erro na RPC nega.
+ */
+const usuarioTemObra = cache(async (obra: string): Promise<boolean> => {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("user_has_obra", { p_obra: obra });
+  return !error && Boolean(data);
+});
+
+/**
+ * Começa, no topo do pedido, as perguntas que o layout e a página vão fazer logo depois sobre a obra do cookie
+ * (`user_has_obra` e, se pedido, `pode_ver_relatorios`), para elas irem junto com as outras do layout. O `cache()`
+ * guarda a resposta do pedido: `requireActiveObra` e `exigirVerRelatorios` a acham pronta. Não decide nada, não
+ * redireciona e não rejeita: sem cookie ou com falha, `requireActiveObra`/`exigirVerRelatorios` perguntam e decidem.
+ */
+export async function aquecerObraAtiva(opcoes?: { relatorios?: boolean }): Promise<void> {
+  try {
+    const obra = (await cookies()).get(ACTIVE_OBRA_COOKIE)?.value;
+    if (!obra) return;
+    await Promise.all([usuarioTemObra(obra), opcoes?.relatorios ? podeVerRelatorios(obra) : undefined]);
+  } catch {
+    // quem decide pergunta de novo
+  }
 }
 
 /**
@@ -338,6 +378,14 @@ export function podeAdministrar(ctx: Awaited<ReturnType<typeof autorizar>>): boo
 }
 
 /**
+ * Só o administrador do próprio cliente. Para o que o banco confere com `is_tenant_admin()` e recusa ao
+ * administrador da plataforma (ex.: descarte de arquivo de superfície): a tela não mostra o que o banco nega.
+ */
+export function podeAdministrarCliente(ctx: Awaited<ReturnType<typeof autorizar>>): boolean {
+  return Boolean(ctx?.isTenantAdmin);
+}
+
+/**
  * Resolve UserContext (is_tenant_admin, is_gestor_obra) para o state machine.
  *
  *   - `is_tenant_admin` via `is_tenant_admin()` RPC.
@@ -382,6 +430,11 @@ export const SO_CONSULTA = "Seu papel nesta obra é só de consulta. Peça a um 
 export async function podeEscrever(obraId?: string | null): Promise<boolean> {
   const obra = obraId ?? (await getActiveObraId());
   if (!obra) return false;
+  return lerPodeEscrever(obra);
+}
+
+/** Uma ida por obra e por pedido (`cache()` do React, nunca entre pedidos). A obra é resolvida fora, antes da chave. */
+const lerPodeEscrever = cache(async (obra: string): Promise<boolean> => {
   const supabase = await createServerClient();
   const { data, error } = await supabase.rpc("pode_escrever_obra", { p_obra: obra });
   if (error) {
@@ -389,6 +442,80 @@ export async function podeEscrever(obraId?: string | null): Promise<boolean> {
     return false;
   }
   return Boolean(data);
+});
+
+/** Frase da exportação recusada (HTTP 403) a quem não vê relatórios (P-04). */
+export const SEM_ACESSO_RELATORIOS =
+  "Seu papel nesta obra não dá acesso a relatórios (fichas de ensaio, indicadores e não conformidades).";
+
+/**
+ * P-04 (decisão do dono, 2026-12-14): "Ver relatórios" — fichas de ensaio, indicadores de qualidade e
+ * quadro de NC. Admin do cliente, ou papel de `PAPEIS_VER_RELATORIOS` na obra (fiscal da usina e
+ * apontador não). Espelha `pode_ver_relatorios` (migration 0176), que as políticas de leitura usam.
+ * Página, exportação, action e menu usam esta regra (SEC-5 item 4). Sem obra ou com erro na RPC, nega.
+ * Banco ainda sem a 0176 (o app sobe antes da migration): a mesma regra pelo papel cadastrado.
+ */
+export async function podeVerRelatorios(obraId?: string | null): Promise<boolean> {
+  const obra = obraId ?? (await getActiveObraId());
+  if (!obra) return false;
+  return lerPodeVerRelatorios(obra);
+}
+
+/**
+ * "Ver relatórios" numa concessão, para o que não tem obra (laudo do testemunho). O papel vale na concessão inteira: uma
+ * obra dela responde por todas. Sem concessão, sem obra ou com erro, nega.
+ */
+export async function podeVerRelatoriosConcessao(projetoId: string): Promise<boolean> {
+  if (!projetoId) return false;
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.from("obra").select("id").eq("projeto_id", projetoId).limit(1).maybeSingle();
+  if (error) {
+    logger.warn({ err: error }, "[auth.podeVerRelatoriosConcessao]");
+    return false;
+  }
+  const obra = (data as { id?: string } | null)?.id;
+  return obra ? podeVerRelatorios(obra) : false;
+}
+
+/** Uma resposta por obra e por pedido (`cache()` do React, nunca entre pedidos). */
+const lerPodeVerRelatorios = cache(async (obra: string): Promise<boolean> => {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("pode_ver_relatorios", { p_obra: obra });
+  if (!error) return Boolean(data);
+  if (classificarErroBanco(error) !== "funcao_inexistente") {
+    logger.warn({ err: error }, "[auth.podeVerRelatorios]");
+    return false;
+  }
+  const { data: admin } = await supabase.rpc("is_tenant_admin");
+  if (admin) return true;
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const { data: o } = await supabase.from("obra").select("projeto_id").eq("id", obra).maybeSingle();
+  const projetoId = (o as { projeto_id?: string } | null)?.projeto_id;
+  if (!user || !projetoId) return false;
+  const { data: m } = await supabase
+    .from("projeto_membership")
+    .select("role")
+    .eq("projeto_id", projetoId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  return papelVeRelatorios((m as { role?: string } | null)?.role);
+});
+
+/**
+ * Topo das páginas de relatório. Sem obra ativa válida, vai para `/obras` (`requireActiveObra`); quem não
+ * vê relatórios nela volta para `/home`, o mesmo destino do `requireAdmin` nas telas da administração.
+ * Devolve a obra ativa. As duas perguntas saem juntas (uma espera só); a de obra vale primeiro, e a de relatórios
+ * sobre uma obra que a pessoa não tem só devolve "não".
+ */
+export async function exigirVerRelatorios(): Promise<string> {
+  const obra = (await cookies()).get(ACTIVE_OBRA_COOKIE)?.value;
+  if (!obra) redirect("/obras");
+  const [temObra, ve] = await Promise.all([usuarioTemObra(obra), podeVerRelatorios(obra)]);
+  if (!temObra) redirect("/obras");
+  if (!ve) redirect(`/home?aviso=${AVISO_SEM_RELATORIOS}`);
+  return obra;
 }
 
 /**
@@ -422,6 +549,216 @@ export async function podeEscreverSondagem(sondagemId: string): Promise<boolean>
   const projetoId = (data as { projeto_id?: string } | null)?.projeto_id;
   return projetoId ? podeEscreverConcessao(projetoId) : false;
 }
+
+/**
+ * Laboratório (migration 0226): receber remessa de testemunho numa CONCESSÃO. Laboratório da concessão ou quem
+ * escreve nela (escritório). Espelha `pode_receber_remessa`. Despachar remessa NÃO passa por aqui: é `podeEscreverConcessao`.
+ * Sem concessão ou com erro na RPC, nega.
+ */
+export async function podeReceberRemessa(projetoId: string): Promise<boolean> {
+  if (!projetoId) return false;
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("pode_receber_remessa", { p_projeto: projetoId });
+  if (error) {
+    logger.warn({ err: error }, "[auth.podeReceberRemessa]");
+    return false;
+  }
+  return Boolean(data);
+}
+
+/**
+ * Reserva de códigos de testemunho (0231): anular um código reservado e não usado. Gestor ou administrador da concessão.
+ * Reservar é `podeEscreverConcessao`. Espelha `pode_anular_codigo_testemunho`. Sem concessão ou com erro na RPC, nega.
+ */
+export async function podeAnularCodigoTestemunho(projetoId: string): Promise<boolean> {
+  if (!projetoId) return false;
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("pode_anular_codigo_testemunho", { p_projeto: projetoId });
+  if (error) {
+    logger.warn({ err: error }, "[auth.podeAnularCodigoTestemunho]");
+    return false;
+  }
+  return Boolean(data);
+}
+
+/**
+ * Testemunho (0232): reabrir um testemunho extraído por engano. Gestor ou administrador da concessão (mesmos papéis de
+ * anular código). Espelha `pode_reabrir_testemunho`; o banco confere de novo dentro de `testemunho_reabrir`. Botão e
+ * action usam esta função. Sem concessão ou com erro na RPC, nega.
+ */
+export async function podeReabrirTestemunho(projetoId: string): Promise<boolean> {
+  if (!projetoId) return false;
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("pode_reabrir_testemunho", { p_projeto: projetoId });
+  if (error) {
+    logger.warn({ err: error }, "[auth.podeReabrirTestemunho]");
+    return false;
+  }
+  return Boolean(data);
+}
+
+/**
+ * Envio de testemunhos ao laboratório (0244): retirar peça ou cancelar o envio já despachado. Gestor ou administrador da
+ * concessão. Espelha `pode_cancelar_remessa`; o banco confere de novo. Botão e action usam esta função. Despachar é
+ * `podeEscreverConcessao`. Sem concessão ou com erro na RPC, nega.
+ */
+export async function podeCancelarRemessa(projetoId: string): Promise<boolean> {
+  if (!projetoId) return false;
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("pode_cancelar_remessa", { p_projeto: projetoId });
+  if (error) {
+    logger.warn({ err: error }, "[auth.podeCancelarRemessa]");
+    return false;
+  }
+  return Boolean(data);
+}
+
+/**
+ * Laboratório (0226): preencher ficha de ensaio na obra (criar e editar em rascunho, em coleta e em ensaio). Quem escreve
+ * na obra ou o laboratório da concessão da obra. Espelha `pode_preencher_ficha`. Validar é `podeValidarFicha`.
+ */
+export async function podePreencherFicha(obraId?: string | null): Promise<boolean> {
+  return podePorRpc("pode_preencher_ficha", obraId);
+}
+
+/**
+ * Amostra colhida (0254): registrar amostra na obra e despachar o envio dela. Quem escreve na obra, o apontador, o fiscal da
+ * usina e o laboratório ligado à concessão. Espelha `pode_registrar_amostra`. Receber é `podeReceberRemessa`; cancelar e
+ * decidir, `podeCancelarRemessa`.
+ */
+export async function podeRegistrarAmostra(obraId: string): Promise<boolean> {
+  return podePorRpc("pode_registrar_amostra", obraId);
+}
+
+/** Laboratório (0226): ver as fichas da obra. Quem vê relatórios ou o laboratório da concessão. Espelha `pode_ver_fichas`. */
+export async function podeVerFichas(obraId?: string | null): Promise<boolean> {
+  return podePorRpc("pode_ver_fichas", obraId);
+}
+
+/**
+ * Laboratório (0227): quem tem SÓ o vínculo de laboratório (sem papel de escritório em nenhuma concessão). Esse usuário
+ * não tem obra ativa: as telas de ficha tiram a obra da própria ficha. Espelha `eh_so_laboratorio`. Erro na RPC = não
+ * (cai no caminho dos outros papéis, que o banco já guarda).
+ */
+export const ehSoLaboratorio = cache(async (): Promise<boolean> => {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("eh_so_laboratorio");
+  if (error) {
+    logger.warn({ err: error }, "[auth.ehSoLaboratorio]");
+    return false;
+  }
+  return Boolean(data);
+});
+
+/**
+ * Obra das actions e telas de UMA ficha. Laboratório: a obra da ficha (RLS: só enxerga as da concessão dele; ficha
+ * invisível volta para a lista). Os outros papéis: a obra ativa do cookie, como sempre (`requireActiveObra`).
+ */
+export async function requireObraDaFicha(fichaId: string): Promise<string> {
+  if (!(await ehSoLaboratorio())) return requireActiveObra();
+  const obra = await obraDaFicha(fichaId);
+  if (!obra) redirect("/fichas");
+  return obra;
+}
+
+/** Obra da ficha, lida pela sessão (a RLS esconde ficha fora da concessão). Sem redirecionar: nulo se não vê ou se falhar. */
+export async function obraDaFicha(fichaId: string): Promise<string | null> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.from("ficha_en_saio").select("obra_id").eq("id", fichaId).maybeSingle();
+  if (error) {
+    logger.warn({ err: error }, "[auth.obraDaFicha]");
+    return null;
+  }
+  return (data as { obra_id?: string | null } | null)?.obra_id ?? null;
+}
+
+/**
+ * O que a pessoa baixa da ficha na obra (0228). Validada: PDF e planilha, para quem vê a ficha. Reprovada: só o PDF
+ * (com marca), para quem vê a ficha. Demais situações: só o PDF (com marca), para quem preenche E vê. Nunca planilha
+ * antes de validar. Espelha `registrar_emissao_ficha`. Botão e rota usam esta função (SEC-5 item 4). Erro = nega.
+ */
+export async function exportacoesDaFicha(
+  obraId: string,
+  status: string
+): Promise<{ pdf: boolean; xlsx: boolean }> {
+  const nada = { pdf: false, xlsx: false };
+  if (!obraId || !(await podeVerFichas(obraId))) return nada;
+  if (status === "validado") return { pdf: true, xlsx: true };
+  if (status === "reprovado") return { pdf: true, xlsx: false };
+  return { pdf: await podePreencherFicha(obraId), xlsx: false };
+}
+
+/**
+ * Descartar ficha (0227). Quem escreve na obra: como antes (a tela já limita pelo status). Laboratório (preenche, não
+ * escreve): só o PRÓPRIO rascunho, o que ele criou. Espelha a política `ficha_laboratorio_descartar` e o gatilho
+ * `fn_ficha_laboratorio_sem_decisao`. Botão e action usam esta função (SEC-5 item 4).
+ */
+export async function podeDescartarFicha(
+  obraId: string,
+  ficha: { status: string; criado_por: string | null },
+  userId: string
+): Promise<boolean> {
+  if (await podeEscrever(obraId)) return true;
+  if (!(await podePreencherFicha(obraId))) return false;
+  return ficha.status === "rascunho" && ficha.criado_por !== null && ficha.criado_por === userId;
+}
+
+/**
+ * Equipamento e lote da ficha (0227, DECISÃO-373). Quem escreve na obra: como antes. Laboratório: só na ficha que ele
+ * abriu (`criado_por` = ele). Espelha a política de `ficha_equipamento` e o gatilho `fn_ficha_laboratorio_lote`.
+ * Botão e action usam esta função (SEC-5 item 4).
+ */
+export async function podeLigarEquipamentoLote(
+  obraId: string,
+  ficha: { criado_por: string | null },
+  userId: string
+): Promise<boolean> {
+  if (await podeEscrever(obraId)) return true;
+  if (!(await podePreencherFicha(obraId))) return false;
+  return ficha.criado_por !== null && ficha.criado_por === userId;
+}
+
+const ESTADOS_PREENCHIMENTO = ["rascunho", "em_coleta", "em_ensaio"] as const;
+
+/**
+ * Mudar o status da ficha (0227). Quem escreve na obra: segue a máquina de estados da action e o banco. Laboratório
+ * (preenche, não escreve): anda entre rascunho, em coleta e em ensaio (nos dois sentidos, ficha própria ou de colega) e
+ * descarta o próprio rascunho; nunca valida, reprova, repete nem reabre. Espelha `fn_ficha_laboratorio_sem_decisao`.
+ * Botão e action usam esta função (SEC-5 item 4).
+ */
+export async function podeTransitarFicha(
+  obraId: string,
+  ficha: { status: string; criado_por: string | null },
+  destino: string,
+  userId: string
+): Promise<boolean> {
+  if (await podeEscrever(obraId)) return true;
+  if (!(await podePreencherFicha(obraId))) return false;
+  if (destino === "descartado") return podeDescartarFicha(obraId, ficha, userId);
+  const de = ficha.status as (typeof ESTADOS_PREENCHIMENTO)[number];
+  const para = destino as (typeof ESTADOS_PREENCHIMENTO)[number];
+  return (
+    ESTADOS_PREENCHIMENTO.includes(de) &&
+    ESTADOS_PREENCHIMENTO.includes(para) &&
+    (FICHA_TRANSICOES[de] as readonly string[]).includes(para)
+  );
+}
+
+/**
+ * Validar, reprovar, mandar repetir ou reabrir ficha: administrador do cliente ou gestor da obra (`ehValidadorFicha`).
+ * O laboratório nunca valida. Botão e action usam esta função (SEC-5 item 4). Sem obra, nega; erro na RPC nega.
+ */
+export async function podeValidarFicha(obraId: string): Promise<boolean> {
+  if (!obraId) return false;
+  const supabase = await createServerClient();
+  return ehValidadorFicha(await resolveUserContext(supabase, "", obraId));
+}
+
+/**
+ * Cancelar moldagem de concreto (0235): administrador do cliente ou gestor da obra, a mesma regra de validar ficha
+ * (`concreto_cancelar_moldagem` confere `is_tenant_admin() or user_is_gestor_for_obra`). Botão e action usam esta função.
+ */
+export const podeCancelarMoldagem = podeValidarFicha;
 
 /**
  * T-272 F7 (DECISÃO-109): reabrir período de medição fechado — admin do cliente ou gestor da obra.
@@ -497,6 +834,11 @@ export async function podeHabilitarEmpreiteira(obraId: string): Promise<boolean>
 async function podePorRpc(rpc: string, obraId?: string | null): Promise<boolean> {
   const obra = obraId ?? (await getActiveObraId());
   if (!obra) return false;
+  return lerPodePorRpc(rpc, obra);
+}
+
+/** Uma ida por função e obra, por pedido (`cache()` do React, nunca entre pedidos). Erro nega. */
+const lerPodePorRpc = cache(async (rpc: string, obra: string): Promise<boolean> => {
   const supabase = await createServerClient();
   const { data, error } = await supabase.rpc(rpc, { p_obra: obra });
   if (error) {
@@ -504,7 +846,7 @@ async function podePorRpc(rpc: string, obraId?: string | null): Promise<boolean>
     return false;
   }
   return Boolean(data);
-}
+});
 
 /**
  * T-250 (DECISÃO-73): fiscal da usina — abre/fecha lote, registra saída,
@@ -513,6 +855,14 @@ async function podePorRpc(rpc: string, obraId?: string | null): Promise<boolean>
  */
 export async function podeFiscalizarUsina(obraId?: string | null): Promise<boolean> {
   return podePorRpc("pode_fiscalizar_usina", obraId);
+}
+
+/**
+ * Quem abre `/lotes` (lista e detalhe): quem vê relatórios ou o fiscal da usina. O apontador fica de fora.
+ * A guarda da rota, o atalho "Novo lote" da tela inicial e o botão "Ver lote" de `/campo` usam esta função.
+ */
+export async function podeVerLotes(obraId?: string | null): Promise<boolean> {
+  return (await podeVerRelatorios(obraId)) || (await podeFiscalizarUsina(obraId));
 }
 
 async function podePorUsina(rpc: string, usinaId: string): Promise<boolean> {
@@ -557,6 +907,38 @@ export async function podeRegistrarSaida(usinaId: string): Promise<boolean> {
  */
 export async function podeEncerrarRetencao(usinaId: string): Promise<boolean> {
   return podePorUsina("pode_encerrar_retencao", usinaId);
+}
+
+/** Conta de ligante (0249): confirmar chegada — gestor, operador ou fiscal da usina. Espelha `pode_receber_ligante(usina)`. */
+export async function podeReceberLigante(usinaId: string): Promise<boolean> {
+  return podePorUsina("pode_receber_ligante", usinaId);
+}
+
+/** Conta de ligante (0249): pedido, correção, cancelamento, encerramento e mínimo — gestor ou admin. Espelha `pode_gerir_ligante(usina)`. */
+export async function podeGerirLigante(usinaId: string): Promise<boolean> {
+  return podePorUsina("pode_gerir_ligante", usinaId);
+}
+
+/**
+ * Conta de ligante (0249): marcar caminhão a caminho — o gestor da usina ou quem escreve em alguma obra
+ * atendida por ela (operador). O fiscal da usina não marca. Espelha o que `ligante_entrega_despachar` aceita.
+ */
+export async function podeMarcarLigante(usinaId: string): Promise<boolean> {
+  if (!usinaId) return false;
+  if (await podeGerirLigante(usinaId)) return true;
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.from("usina_obra").select("obra_id").eq("usina_id", usinaId);
+  if (error) {
+    logger.warn({ err: error }, "[auth.podeMarcarLigante]");
+    return false;
+  }
+  for (const o of (data ?? []) as { obra_id: string }[]) if (await lerPodeEscrever(o.obra_id)) return true;
+  return false;
+}
+
+/** Quem abre `/ligantes`: a mesma regra de `/lotes` (a leitura da conta no banco confere o resto). */
+export async function podeVerLigantes(obraId?: string | null): Promise<boolean> {
+  return podeVerLotes(obraId);
 }
 
 /**
@@ -607,6 +989,53 @@ export async function podeApontar(obraId?: string | null): Promise<boolean> {
 }
 
 /**
+ * 0204 (decisão do dono, fatias 5 e 6): gerir a aplicação — cadastrar à mão (trecho + aplicação CBUQ), reabrir aplicação
+ * fechada e decidir cadastro pendente. Só o administrador do cliente e o owner/admin/gestor da obra. Espelha
+ * `pode_gerir_aplicacao` (migration 0204, = `pode_conferir_descarga`); botão, tela e action usam esta função.
+ * Apontador, fiscal e operador não cadastram direto: o que enviam vira pendência do gestor. Erro na RPC nega.
+ */
+export async function podeGerirAplicacao(obraId?: string | null): Promise<boolean> {
+  return podePorRpc("pode_gerir_aplicacao", obraId);
+}
+
+/**
+ * 0204 (P6): fechar UMA aplicação — quem a abriu (apontador ou fiscal da usina), o gestor e o administrador do cliente.
+ * Espelha `pode_fechar_aplicacao(aplicação)`; o botão "Fechar" e `fecharAplicacaoAction` usam esta função. Sem id ou com
+ * erro na RPC, nega.
+ */
+export async function podeFecharAplicacao(aplicacaoId?: string | null): Promise<boolean> {
+  if (!aplicacaoId) return false;
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("pode_fechar_aplicacao", { p_aplicacao: aplicacaoId });
+  if (error) {
+    logger.warn({ err: error }, "[auth.podeFecharAplicacao]");
+    return false;
+  }
+  return Boolean(data);
+}
+
+/** Frase do painel de fotos (e da action) quando a pessoa não pode anexar à aplicação (0189). */
+export const SO_QUEM_REGISTROU_FOTOS =
+  "As fotos desta aplicação são anexadas por quem a registrou, pelo gestor ou pelo operador.";
+
+/**
+ * 0189 (decisão do dono): anexar foto de campo a UMA aplicação — quem escreve na obra (administrador do cliente, owner,
+ * admin, gestor, operador) em qualquer aplicação; apontador e fiscal da usina só nas que eles mesmos registraram.
+ * Espelha `pode_anexar_foto_aplicacao(aplicação)`; o painel de fotos e `anexarFotoAction` usam esta função. Só anexar:
+ * apagar e alterar foto seguem de quem escreve na obra. Sem id ou com erro na RPC, nega.
+ */
+export async function podeAnexarFotoAplicacao(aplicacaoId?: string | null): Promise<boolean> {
+  if (!aplicacaoId) return false;
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("pode_anexar_foto_aplicacao", { p_aplicacao: aplicacaoId });
+  if (error) {
+    logger.warn({ err: error }, "[auth.podeAnexarFotoAplicacao]");
+    return false;
+  }
+  return Boolean(data);
+}
+
+/**
  * T-250 fatia 6 (DECISÃO-90): conferir a descarga — encerrar a recusa na pista, resolver a pendência de
  * conferência (offline) e cancelar descarga — gestor da obra ou admin. Espelha `pode_conferir_descarga`
  * (migration 0143); botão e action usam esta função.
@@ -646,14 +1075,29 @@ export async function podeMoverNc(tarefaId: string): Promise<boolean> {
 }
 
 /**
- * T-218 f1: encerrar ou cancelar NC — só gestor da obra ou admin.
- * Espelha `pode_gerir_nc` (migration 0115).
+ * T-218 f1: encerrar NC, pedir ou confirmar cancelamento — só gestor da obra ou admin.
+ * Espelha `pode_gerir_nc` (migration 0115). Desde a 0230 o cancelamento pede segunda pessoa:
+ * quem pediu não confirma (regra em `estadoPedidoParaUsuario` e no banco).
  */
 export async function podeGerirNc(obraId: string): Promise<boolean> {
   const supabase = await createServerClient();
   const { data, error } = await supabase.rpc("pode_gerir_nc", { p_obra: obraId });
   if (error) {
     logger.warn({ err: error }, "[auth.podeGerirNc]");
+    return false;
+  }
+  return Boolean(data);
+}
+
+/**
+ * 0242: contestar NC ou pedir a reabertura — quem acompanha a obra sem escrever nela (papel leitor).
+ * Espelha `pode_contestar_nc`; quem responde é `podeGerirNc`.
+ */
+export async function podeContestarNc(obraId: string): Promise<boolean> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("pode_contestar_nc", { p_obra: obraId });
+  if (error) {
+    logger.warn({ err: error }, "[auth.podeContestarNc]");
     return false;
   }
   return Boolean(data);

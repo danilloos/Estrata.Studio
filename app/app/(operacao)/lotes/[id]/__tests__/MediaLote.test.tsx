@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { beforeEach, describe, it, expect, vi } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MediaLote, type MediaLoteBloco } from "../MediaLote";
 import { criterioMediaLote, type FichaMediaLote } from "@/lib/domain/usinagem/media_lote";
 
@@ -37,6 +37,8 @@ vi.mock("../actions_nc", () => ({ abrirNcMediaLoteAction }));
 
 describe("MediaLote — botão Abrir NC (DECISÃO-65)", () => {
   const reprovado = () => bloco("Teor de ligante", [0.5, 0.5, 0.5, 0.5]);
+  // Resposta preparada e não consumida num teste não pode vazar para o seguinte.
+  beforeEach(() => abrirNcMediaLoteAction.mockReset());
 
   it("aparece só com média reprovada e permissão", () => {
     const { rerender } = render(<MediaLote loteId="l1" blocos={[reprovado()]} podeAbrirNc />);
@@ -59,6 +61,9 @@ describe("MediaLote — botão Abrir NC (DECISÃO-65)", () => {
     fireEvent.click(screen.getByRole("button", { name: /abrir nc/i }));
     expect(abrirNcMediaLoteAction).toHaveBeenCalledWith("l1", "teor");
     expect(await screen.findByText(/NC aberta/)).toBeInTheDocument();
+    // No React 19 a mensagem pode aparecer antes de a transição terminar; com o botão ainda
+    // desabilitado o segundo clique não vale (como para uma pessoa). Espera o botão voltar.
+    await waitFor(() => expect(screen.getByRole("button", { name: /abrir nc/i })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: /abrir nc/i }));
     expect(await screen.findByText(/já existe NC aberta/i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /ir para \/nc/i })).toHaveAttribute("href", "/nc");

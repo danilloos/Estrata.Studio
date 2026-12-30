@@ -33,8 +33,7 @@ export default async function UnidadesPage({ searchParams }: { searchParams: Pro
   return (
     <div>
       <header>
-        <div className="pill-category inline-block">Sondagens</div>
-        <h1 className="mt-2.5 font-display text-app-h1 text-forest-ink">Unidades geotécnicas</h1>
+        <h1 className="font-display text-app-h1 text-forest-ink">Unidades geotécnicas</h1>
         {concessao && <p className="mt-1 text-app-body text-lichen">Concessão: {concessao.nome}</p>}
       </header>
 

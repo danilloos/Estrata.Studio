@@ -17,7 +17,7 @@ export default async function EstudoConcretoDetalhePage({
   return (
     <div className="p-4 lg:p-6 max-w-[1200px] mx-auto space-y-5" data-testid="estudo-concreto-detalhe-page">
       <BackLink href="/estudos" label="Estudos" />
-      <h1 className="font-sans font-bold text-forest-ink text-2xl">
+      <h1 className="font-display text-app-h1 text-forest-ink">
         {estudo.numero} {estudo.tipo_concreto ? `· ${estudo.tipo_concreto}` : ""}
       </h1>
       <div className="bg-paper border border-subtle rounded-lg p-6">

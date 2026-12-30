@@ -54,7 +54,7 @@ const baseTrecho = {
   km_final: 100.5,
   sentido: "crescente",
   pista: "principal",
-  faixa: "faixa_a",
+  faixa: "faixa_1",
   latitude: -23.5,
   longitude: -46.6,
 };
@@ -164,7 +164,7 @@ describe("APLICACAO_FORM_SCHEMA", () => {
       km_final: 100.5,
       sentido: "crescente",
       pista: "principal",
-      faixa: "faixa_a",
+      faixa: "faixa_1",
       latitude: -23.5,
       longitude: -46.6,
       data_aplicacao: "2026-07-29",
@@ -319,7 +319,7 @@ describe("buildTrechoInsert", () => {
         km_final: 100.5,
         sentido: "crescente",
         pista: "principal",
-        faixa: "faixa_a",
+        faixa: "faixa_1",
         latitude: -23.5,
         longitude: -46.6,
       },
@@ -523,7 +523,7 @@ describe("TRECHO_CADASTRO_SCHEMA", () => {
     km_final: 42.5,
     sentido: "crescente",
     pista: "principal",
-    faixa: "faixa_a",
+    faixa: "faixa_1",
   };
 
   it("aceita pontual sem km_final/sentido/pista/faixa", () => {
@@ -534,6 +534,19 @@ describe("TRECHO_CADASTRO_SCHEMA", () => {
   it("aceita linear completo", () => {
     const r = TRECHO_CADASTRO_SCHEMA.safeParse(linearBase);
     expect(r.success).toBe(true);
+  });
+
+  // P-14: a coluna é numeric(10,3); km absurdo caía no erro genérico do banco.
+  it.each(["km_inicial", "km_final"] as const)("rejeita %s acima do teto com frase própria", (campo) => {
+    const r = TRECHO_CADASTRO_SCHEMA.safeParse({ ...linearBase, [campo]: 1e308 });
+    expect(r.success).toBe(false);
+    if (!r.success) {
+      expect(r.error.issues.find((i) => i.path[0] === campo)?.message).toMatch(/no máximo 99\.999,999/);
+    }
+  });
+
+  it("P-14: trecho linear de 0 m segue aceito (o CHECK do banco é km_final >= km_inicial)", () => {
+    expect(TRECHO_CADASTRO_SCHEMA.safeParse({ ...linearBase, km_final: 42 }).success).toBe(true);
   });
 
   it("rejeita linear sem km_final", () => {
@@ -594,7 +607,7 @@ describe("buildTrechoCadastroInsert", () => {
       km_final: 42.5,
       sentido: "crescente",
       pista: "principal",
-      faixa: "faixa_a",
+      faixa: "faixa_1",
       latitude: -23.5,
       longitude: -46.6,
     });
@@ -602,6 +615,6 @@ describe("buildTrechoCadastroInsert", () => {
     expect(payload.km_final).toBe(42.5);
     expect(payload.sentido).toBe("crescente");
     expect(payload.pista).toBe("principal");
-    expect(payload.faixa).toBe("faixa_a");
+    expect(payload.faixa).toBe("faixa_1");
   });
 });

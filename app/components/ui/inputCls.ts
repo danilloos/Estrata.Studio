@@ -18,13 +18,13 @@ import clsx from "clsx";
  */
 
 /**
- * Estilo compacto (13 callers): sem fundo próprio, borda `border-subtle`.
+ * Estilo compacto (13 callers): sem fundo próprio. O foco é o contorno de 3px do `globals.css`.
  */
 export function inputCls(hasError: boolean): string {
   return clsx(
     "w-full px-3 py-2 border rounded-md text-app-body text-forest-ink",
-    "focus:outline-none focus:ring-1 focus:ring-accent-500 focus:border-accent-500 transition-colors",
-    hasError ? "border-status-block-dot" : "border-subtle"
+    "focus:border-accent-500 transition-colors",
+    hasError ? "border-status-block-dot" : "border-input"
   );
 }
 
@@ -38,7 +38,7 @@ export function inputClsPaper(hasError: boolean): string {
     "bg-paper border rounded-md",
     "px-3 py-2 text-app-body text-forest-ink",
     "placeholder:text-lichen",
-    "focus:outline-none focus:ring-1 focus:ring-accent-500 focus:border-accent-500",
+    "focus:border-accent-500",
     "disabled:opacity-60",
     hasError ? "border-status-block-dot" : "border-input"
   );
@@ -46,12 +46,9 @@ export function inputClsPaper(hasError: boolean): string {
 
 /**
  * T-217 achado 11 — admin (`app/(admin)/admin/**`): 10 cópias locais com a
- * MESMA string (`const inputCls = "..."`). Estilo `rounded-input`/`border-data`
- * distinto dos dois acima; consolidadas sem mudar o render. As variantes com
+ * MESMA string (`const inputCls = "..."`). Estilo `rounded-input`
+ * distinto dos dois acima. As variantes com
  * string diferente (`LimitesAceitePanel`, `NovaFichaWizard`, `TarefaFormPanel`)
  * ficam locais.
  */
-export const inputClsData = "mt-1 w-full px-3 py-2 rounded-input border border-data text-app-body focus:outline-none";
-
-/** Mesma string de `inputClsData` + anel de foco (2 cópias: sondagens admin). */
-export const inputClsDataRing = "mt-1 w-full px-3 py-2 rounded-input border border-data text-app-body focus:outline-none focus:ring-1 focus:ring-accent-500";
+export const inputClsData = "mt-1 w-full px-3 py-2 rounded-input border border-input text-app-body";

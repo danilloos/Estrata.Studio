@@ -1,6 +1,7 @@
 import { logger } from "@/lib/logger";
 import "server-only";
 import { createServerClient } from "@/lib/supabase-server";
+import { inicioMesSeguinte } from "@/lib/domain/mes";
 import { getCepKpi, type CepKpiParametro } from "@/lib/cep/series";
 
 /**
@@ -60,6 +61,37 @@ export interface KpiDashboardData {
   };
 }
 
+/** Indicadores de NC da obra (função `nc_indicadores`, 0243). Contagens; a tela faz a divisão. */
+export interface NcIndicadores {
+  /** Do mês. */
+  abertas_mes: number;
+  canceladas_mes: number;
+  /** Categoria do cancelamento → quantas no mês; `sem_categoria` para as anteriores à 0230. */
+  categorias: Record<string, number>;
+  /** Média do mês, em dias; null sem cancelada. */
+  dias_ate_cancelar: number | null;
+  /** Desde o início da obra. */
+  encerradas: number;
+  encerradas_voltaram: number;
+  canceladas: number;
+  canceladas_voltaram: number;
+  /** Só as já respondidas ou com o prazo vencido; as outras estão em `contestacoes_esperando`. */
+  contestacoes: number;
+  contestacoes_no_prazo: number;
+  contestacoes_esperando: number;
+}
+
+/** `anoMes` = "yyyy-mm". Erro devolve null: a tela avisa em vez de mostrar zero. */
+export async function getNcIndicadores(obraId: string, anoMes: string): Promise<NcIndicadores | null> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("nc_indicadores", { p_obra: obraId, p_mes: `${anoMes}-01` });
+  if (error || !data) {
+    logger.warn({ err: error }, "[qualidade.getNcIndicadores]");
+    return null;
+  }
+  return data as unknown as NcIndicadores;
+}
+
 /**
  * Lê todos os KPIs do dashboard em uma única chamada (Promise.all).
  *
@@ -86,7 +118,7 @@ export async function getKpiDashboard(
   // Filtra por ano-mês usando gte/lte em data_ensaio (mesma semântica de
   // date_trunc('month', ...) sem depender de function index).
   const inicioMes = `${anoMesStr}-01`;
-  const fimMes = `${anoMesStr}-31`; // segura até 31; meses menores rejeitam dias inexistentes
+  const fimMes = inicioMesSeguinte(anoMesStr); // limite exclusivo (.lt): 1º dia do mês seguinte
 
   // ----------------------------------------------------------------------------
   // 1 + 2 — Ensaios validados e reprovados no mês (mesmo filtro de data).
@@ -100,7 +132,7 @@ export async function getKpiDashboard(
         .eq("status", "validado")
         .is("excluido_em", null)
         .gte("data_ensaio", inicioMes)
-        .lte("data_ensaio", fimMes),
+        .lt("data_ensaio", fimMes),
       supabase
         .from("ficha_en_saio")
         .select("id", { count: "exact", head: true })
@@ -108,7 +140,7 @@ export async function getKpiDashboard(
         .eq("status", "reprovado")
         .is("excluido_em", null)
         .gte("data_ensaio", inicioMes)
-        .lte("data_ensaio", fimMes),
+        .lt("data_ensaio", fimMes),
       supabase
         .from("ficha_en_saio")
         .select("status")

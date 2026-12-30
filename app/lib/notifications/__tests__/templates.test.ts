@@ -8,6 +8,7 @@ vi.mock("../enviar", () => ({ sendSystemEmail: sendSystemEmailMock }));
 import {
   notificarAcessoCancelado,
   notificarConvite,
+  notificarLinkSenhaGerado,
   notificarMencaoTarefa,
   notificarNcAberta,
   notificarObraAtribuida,
@@ -29,6 +30,25 @@ describe("notificarRestauracaoConta (§Conta-Cancelamento §5)", () => {
     expect(call.to).toBe("volta@x.com");
     expect(call.subject).toContain("Restaurar");
     expect(call.html).toContain("https://app.test/restaurar-conta/nova?token=abc");
+  });
+});
+
+describe("notificarLinkSenhaGerado (0181)", () => {
+  it("avisa o dono da conta que um administrador gerou um link, SEM link e sem botão; devolve se o motor aceitou", async () => {
+    sendSystemEmailMock.mockClear();
+    sendSystemEmailMock.mockResolvedValueOnce(true);
+    expect(await notificarLinkSenhaGerado({ email: "a@b.com" })).toBe(true);
+    const call = sendSystemEmailMock.mock.calls[0][0];
+    expect(call.to).toBe("a@b.com");
+    expect(call.html).toContain("Um administrador gerou um link para você criar uma nova senha.");
+    expect(call.html).toContain("Se você não pediu, fale com o administrador do seu cliente.");
+    expect(call.text).toContain("Um administrador gerou um link para você criar uma nova senha.");
+    expect(call.html).not.toMatch(/token=|recuperar-senha|<a href="https?:\/\/[^"]*(senha|convite|token)/);
+  });
+
+  it("e-mail que não sai: devolve false", async () => {
+    sendSystemEmailMock.mockResolvedValueOnce(false);
+    expect(await notificarLinkSenhaGerado({ email: "a@b.com" })).toBe(false);
   });
 });
 

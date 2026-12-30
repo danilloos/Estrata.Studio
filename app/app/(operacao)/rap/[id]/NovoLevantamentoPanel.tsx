@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { uuid } from "@/lib/offline/queue";
 import { FieldGroup } from "@/components/ui/FieldGroup";
 import { useForm, type Resolver } from "react-hook-form";
 import { useRouter } from "next/navigation";
@@ -17,6 +18,7 @@ import { zodResolver } from "@/lib/rhf/zodResolver";
 import type { CriarLevantamentoState } from "../actions";
 import type { AnexoUploadState } from "@/components/campo/FotosCampoPanel";
 import { mensagemDeCampo } from "@/lib/form/field-errors";
+import { SalvarIcon } from "@/components/icons/acao";
 
 /**
  * NovoLevantamentoPanel (T-113.B) — cubagem de pilha de RAP.
@@ -60,6 +62,7 @@ export function NovoLevantamentoPanel({
   const [state, setState] = useState<CriarLevantamentoState>(null);
   const [fotos, setFotos] = useState<File[]>([]);
   const [erroFotos, setErroFotos] = useState<string | null>(null);
+  const enviosRef = useRef(new WeakMap<File, string>());
 
   const {
     register,
@@ -107,6 +110,13 @@ export function NovoLevantamentoPanel({
             fotoFd.set("levantamento_id", result.levantamentoId);
             fotoFd.set("pilha_id", pilhaId);
             fotoFd.set("foto", file);
+            // Um identificador por arquivo escolhido: reenviar o mesmo arquivo reaproveita o número (o servidor absorve).
+            let envio = enviosRef.current.get(file);
+            if (!envio) {
+              envio = uuid();
+              enviosRef.current.set(file, envio);
+            }
+            fotoFd.set("envio_id", envio);
             const fotoResult = await anexarFotoAction(null, fotoFd);
             if (!fotoResult?.ok) {
               fotoFalhou = true;
@@ -250,7 +260,7 @@ ctaLabel="+ Novo levantamento"
           </div>
 
           <div className="sm:col-span-2">
-            <span className="block text-label-sm uppercase tracking-[0.06em] font-semibold text-lichen mb-1.5">
+            <span className="block text-label-sm font-semibold text-lichen mb-1.5">
               Fotos
             </span>
             <Dropzone
@@ -278,9 +288,10 @@ ctaLabel="+ Novo levantamento"
           <button
             type="submit"
             disabled={pending}
-            className="btn btn-fill btn-sm disabled:opacity-60 disabled:cursor-not-allowed"
+            className="btn btn-fill btn-sm disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center gap-2 whitespace-nowrap"
             data-testid="novo-levantamento-salvar"
           >
+            <SalvarIcon width={20} height={20} />
             {pending ? "Salvando…" : "Salvar levantamento"}
           </button>
         </div>

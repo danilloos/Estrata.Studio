@@ -35,6 +35,7 @@ import { clsx } from "clsx";
 import { useCallback } from "react";
 import type { Campo, TableConfig } from "@/lib/domain/ficha_catalogo/_types";
 import { NumeroInput } from "./NumeroInput";
+import { limitesDaCelula } from "@/lib/domain/ficha_catalogo/_faixas";
 import {
 useFillHandle,
 cellsInRange,
@@ -216,7 +217,7 @@ return (
 <tr
 key={rowCode}
 className={clsx(
-"border-b border-subtle/40 hover:bg-parchment/20",
+"border-b hover:bg-parchment/20",
 isLast && "border-b-0",
 isHighlighted && "bg-section-overview/30"
 )}
@@ -232,9 +233,10 @@ className="sticky left-0 z-10 bg-paper px-3 py-1.5 text-left font-medium text-fo
 </th>
 {/* % Retida input + fill handle */}
 <td className="px-2 py-1 text-right relative">
-<div className="flex items-center justify-end gap-0.5">
+<div className="flex flex-wrap items-center justify-end gap-0.5">
 <NumeroInput
 disabled={isReadOnly}
+limites={limitesDaCelula(campo, null, rowCode)}
 value={retida ?? null}
 onValor={(n) => onChange(rowCode, n)}
 data-testid={`grade-table-9peneiras-input-${rowCode}`}
@@ -242,7 +244,7 @@ data-row={rowCode}
 className={clsx(
 // T-70: min-h-11 (44px) — mesmo alvo de toque da grade principal.
 "w-20 min-h-11 px-2 py-1 text-right rounded font-mono text-[13px]",
-"border focus:outline-none focus:ring-2 focus:ring-accent-500/30",
+"border focus:outline-hidden focus:ring-2 focus:ring-accent-500/30",
 severidade === "erro"
 ? "border-status-block-dot/60"
 : severidade === "alerta"
@@ -263,7 +265,7 @@ data-testid={`grade-table-9peneiras-fill-${rowCode}`}
 className={clsx(
 "w-2 h-3 rounded-sm cursor-crosshair",
 "bg-forest-ink/40 hover:bg-forest-ink/70",
-"flex-shrink-0"
+"shrink-0"
 )}
 >
 {/* sem conteúdo — visual é o quadrado colorido */}

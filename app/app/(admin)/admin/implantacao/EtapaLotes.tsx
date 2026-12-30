@@ -62,7 +62,7 @@ export function EtapaLotes({
             </span>
           </div>
           <div
-            className="mt-1.5 h-2 rounded-full bg-[rgba(0,31,31,0.08)] overflow-hidden"
+            className="mt-1.5 h-2 rounded-full bg-forest-ink/8 overflow-hidden"
             role="progressbar"
             aria-valuenow={Math.round(pct)}
             aria-valuemin={0}

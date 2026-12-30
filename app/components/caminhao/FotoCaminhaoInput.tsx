@@ -29,7 +29,7 @@ export function FotoCaminhaoInput({ angulo, file, onChange, disabled }: FotoCami
 
   const rotulo = ANGULO_LABEL[angulo];
   return (
-    <div className="space-y-2">
+    <div className="flex flex-col gap-2">
       <label
         htmlFor={`caminhao-foto-${angulo}`}
         className="flex items-center justify-center min-h-[56px] px-4 border border-dashed border-subtle rounded-md text-app-body font-semibold text-forest-ink cursor-pointer hover:bg-paper"

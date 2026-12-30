@@ -25,6 +25,13 @@ describe("TicketCarga", () => {
     expect(screen.getByText("01/12/2026, 10:05")).toBeInTheDocument();
   });
 
+  it("faixa: rótulo novo, também para o código antigo guardado no ticket da fila", () => {
+    const { rerender } = render(<TicketCarga ticket={T} url="u" />);
+    expect(screen.getByText(/· Faixa 1$/)).toBeInTheDocument();
+    rerender(<TicketCarga ticket={{ ...T, faixa: "faixa_3" }} url="u" />);
+    expect(screen.getByText(/· Faixa 3$/)).toBeInTheDocument();
+  });
+
   it("carga retida mostra o aviso e o destino", () => {
     render(<TicketCarga ticket={{ ...T, status: "retida", retencaoDestino: "retorno_usina", retencaoEncerrada: true }} url="u" />);
     expect(screen.getByRole("alert")).toHaveTextContent(/não liberada para transporte nem descarga/);

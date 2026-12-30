@@ -157,7 +157,7 @@ export function EscolhaObraFiltros({
           <ListaMarcar key={g.legenda} legenda={g.legenda} opcoes={g.opcoes} marcados={filtro.tipos}
             onChange={(t) => onChange({ ...filtro, tipos: [...filtro.tipos.filter((x) => !g.opcoes.some((o) => o.valor === x)), ...t] })} />
         ))}
-        {tipos.length > 0 && <p className="text-[11.5px] text-lichen">Tipo de obra: nenhum marcado = todos.</p>}
+        {tipos.length > 0 && <p className="text-[12px] text-lichen">Tipo de obra: nenhum marcado = todos.</p>}
       </SecaoFiltro>
 
       {children}

@@ -85,7 +85,7 @@ function preencher() {
   fireEvent.change(screen.getByLabelText(/rodovia/i), { target: { value: "BR-116" } });
   fireEvent.change(screen.getByLabelText(/km de destino/i), { target: { value: "412,3" } });
   fireEvent.change(screen.getByLabelText(/sentido/i), { target: { value: "norte" } });
-  fireEvent.change(screen.getByLabelText(/faixa/i), { target: { value: "faixa_a" } });
+  fireEvent.change(screen.getByLabelText(/faixa/i), { target: { value: "faixa_1" } });
   fireEvent.click(screen.getByRole("button", { name: /capturar caminhão/i }));
 }
 
@@ -181,7 +181,7 @@ describe("SaidaForm", () => {
     const [, linhas, logo, reserva] = h.estampar.mock.calls[0];
     expect(linhas).toEqual([
       "01/12/2026 15:24 (Brasília)", "Placa ABC1D23", "Usina Feira · Traço DOS-12 · CAP 50/70", "Peso 18,500 t",
-      "Destino BR-116 km 412+300 · Norte · Faixa A", "Local -12.970000, -38.500000",
+      "Destino BR-116 km 412+300 · Norte · Faixa 1", "Local -12.970000, -38.500000",
     ]);
     expect(logo).toEqual({ tipo: "imagem", url: "/api/arquivos/publico/tenant-logos/p.png" });
     expect(reserva).toBe("Concessão Exemplo");
@@ -354,7 +354,7 @@ describe("SaidaForm", () => {
     const ultima = {
       id: "s0", codigo: "X", status: "emitida" as const, dataHora: "2026-12-01T10:00:00Z", placa: "ABC1D23", pesoT: 10,
       temperaturaC: 160, ticketBalanca: "T", obraId: "o1", obraNome: "Obra 1", rodovia: "BR-116", km: 410.5,
-      sentido: "sul", faixa: "faixa_b", termometroId: "t1", kmForaTrecho: false, pesoAcimaCapacidade: false,
+      sentido: "sul", faixa: "faixa_2", termometroId: "t1", kmForaTrecho: false, pesoAcimaCapacidade: false,
       empreiteiraNaoHabilitada: false, temperaturaMinC: 155, temperaturaMaxC: 165, retencaoDestino: null, retencaoEncerrada: false,
       localizacao: "conforme" as const, localizacaoImprecisa: false,
       origem: "online" as const, conferenciaStatus: null, conferenciaMotivos: [], fotosPendentes: false,
@@ -362,7 +362,7 @@ describe("SaidaForm", () => {
     render(<SaidaForm {...props} ultima={ultima} />);
     expect(screen.getByLabelText(/km de destino/i)).toHaveValue("410,5");
     expect(screen.getByLabelText(/sentido/i)).toHaveValue("sul");
-    expect(screen.getByLabelText(/faixa/i)).toHaveValue("faixa_b");
+    expect(screen.getByLabelText(/faixa/i)).toHaveValue("faixa_2");
     expect(screen.getByLabelText(/^termômetro \*/i)).toHaveValue("t1");
   });
 });

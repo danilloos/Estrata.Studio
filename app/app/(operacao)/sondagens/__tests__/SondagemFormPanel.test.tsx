@@ -135,6 +135,24 @@ describe("SondagemFormPanel — camadas", () => {
   });
 });
 
+describe("SondagemFormPanel — material da camada", () => {
+  it("escolhe na lista; Outro pede o texto e o tipo", () => {
+    renderAberto();
+    fireEvent.change(screen.getByLabelText(/^Tipo/), { target: { value: "pavimento" } });
+    expect(screen.getByTestId("local-pavimento")).toHaveTextContent("Para conferir a janela");
+    abrirAba(/^Camadas/);
+    fireEvent.click(screen.getByRole("button", { name: /\+ camada/ }));
+    const material = screen.getByLabelText("Camada 1: material");
+    expect(within(material).getByRole("option", { name: "Brita graduada" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Camada 1: qual material")).not.toBeInTheDocument();
+    fireEvent.change(material, { target: { value: "outro" } });
+    fireEvent.change(screen.getByLabelText("Camada 1: qual material"), { target: { value: "Escória" } });
+    expect(screen.getByLabelText("Camada 1: tipo do material")).toBeInTheDocument();
+    fireEvent.change(material, { target: { value: "" } });
+    expect(within(material).getByRole("option", { name: "Escória (fora da lista)" })).toBeInTheDocument();
+  });
+});
+
 describe("SondagemFormPanel — localização", () => {
   it("modo UTM troca os campos do km pelos da coordenada", () => {
     renderAberto();
@@ -450,5 +468,229 @@ describe("SondagemFormPanel — aba Anexos no cadastro", () => {
     renderAberto();
     abrirAba(/^Anexos/);
     expect(screen.getByText(/detalhe da sondagem, depois de salvar/)).toHaveTextContent(/até 9,5 MB/);
+  });
+});
+
+describe("SondagemFormPanel — testemunho", () => {
+  const LIVRES = ["CP-0007", "CP-0008"];
+  const GERAR = "Gerar código pelo sistema";
+
+  function renderTestemunho() {
+    render(<SondagemFormPanel defaultOpen unidades={UNIDADES} sondagens={[]} codigosReservados={LIVRES} />);
+    fireEvent.change(screen.getByLabelText(/^Tipo/), { target: { value: "testemunho" } });
+  }
+  function preencherTestemunho() {
+    fireEvent.change(screen.getByLabelText(/^Prof\. final/), { target: { value: "0,3" } });
+    fireEvent.change(screen.getByLabelText(/^Rodovia/), { target: { value: "BR-116/BA" } });
+    fireEvent.change(screen.getByLabelText(/^Km/), { target: { value: "56+300" } });
+  }
+
+  it("tipo testemunho troca o código livre por uma escolha entre os reservados e 'Gerar código pelo sistema'", () => {
+    renderTestemunho();
+    const escolha = screen.getByLabelText(/^Código/);
+    expect(escolha.tagName).toBe("SELECT");
+    const nomes = within(escolha).getAllByRole("option").map((o) => o.textContent);
+    expect(nomes).toEqual([GERAR, "CP-0007", "CP-0008"]);
+    expect(escolha).toHaveValue("");
+  });
+
+  it("outros tipos seguem com o código digitado", () => {
+    render(<SondagemFormPanel defaultOpen unidades={UNIDADES} sondagens={[]} codigosReservados={LIVRES} />);
+    expect(screen.getByLabelText(/^Código/).tagName).toBe("INPUT");
+  });
+
+  it("escolhe o código reservado e grava o local da pista; mostra o código que o servidor devolveu", async () => {
+    h.criar.mockResolvedValue({ ok: true, id: "s-1", codigo: "CP-0007", avisos: [] });
+    renderTestemunho();
+    fireEvent.change(screen.getByLabelText(/^Código/), { target: { value: "CP-0007" } });
+    preencherTestemunho();
+    fireEvent.change(screen.getByLabelText("Via"), { target: { value: "principal" } });
+    fireEvent.change(screen.getByLabelText("Pista"), { target: { value: "dupla" } });
+    fireEvent.change(screen.getByLabelText("Faixa"), { target: { value: "faixa_1" } });
+    fireEvent.change(screen.getByLabelText("Sentido"), { target: { value: "crescente" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar sondagem" }));
+
+    await waitFor(() => expect(h.criar).toHaveBeenCalled());
+    expect(h.criar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        codigo: "CP-0007", tipo: "testemunho",
+        pav_pista: "principal", pav_tipo_pista: "dupla", pav_faixa: "faixa_1", pav_sentido: "crescente",
+      })
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent("CP-0007");
+  });
+
+  it("sem escolher código: manda vazio e mostra o código gerado pelo banco, não o digitado", async () => {
+    h.criar.mockResolvedValue({ ok: true, id: "s-1", codigo: "CP-0042", avisos: [] });
+    renderTestemunho();
+    preencherTestemunho();
+    fireEvent.click(screen.getByRole("button", { name: "Salvar sondagem" }));
+    await waitFor(() => expect(h.criar).toHaveBeenCalled());
+    expect(h.criar).toHaveBeenCalledWith(expect.objectContaining({ codigo: "" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("CP-0042");
+  });
+
+  it("os campos do local só aparecem no testemunho", () => {
+    render(<SondagemFormPanel defaultOpen unidades={UNIDADES} sondagens={[]} codigosReservados={LIVRES} />);
+    expect(screen.queryByLabelText("Faixa")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/^Tipo/), { target: { value: "testemunho" } });
+    expect(screen.getByLabelText("Faixa")).toBeInTheDocument();
+  });
+
+  it("edição: camada nova passa a ter o id gravado, e a segunda correção não a trata como outra camada", async () => {
+    const sondagem = { ...DETALHE, codigo: "CP-0007", tipo: "testemunho" as const, spt: [], na: [], camadas: [], dados: { ...DETALHE.dados, codigo: "CP-0007", tipo: "testemunho" } };
+    h.camadas.mockResolvedValue({ ok: true, id: DETALHE.id, camadaIds: ["c-9"] });
+    render(<SondagemFormPanel defaultOpen sondagem={sondagem} unidades={UNIDADES} sondagens={[]} />);
+    abrirAba(/^Camadas/);
+    fireEvent.click(screen.getByRole("button", { name: /\+ camada/ }));
+    fireEvent.change(screen.getByLabelText("Camada 1: até (m)"), { target: { value: "0,12" } });
+    fireEvent.change(screen.getByLabelText("Camada 1: descrição"), { target: { value: "CBUQ" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
+    await screen.findByRole("status");
+    expect(h.camadas.mock.calls[0][1][0]).not.toHaveProperty("id");
+
+    fireEvent.change(screen.getByLabelText("Camada 1: até (m)"), { target: { value: "0,15" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
+    await waitFor(() => expect(h.camadas).toHaveBeenCalledTimes(2));
+    expect(h.camadas.mock.calls[1][1][0]).toMatchObject({ id: "c-9", prof_ate_m: "0,15" });
+  });
+
+  it("edição de outro tipo de furo não oferece testemunho; o cadastro oferece", () => {
+    const nomes = () => within(screen.getByLabelText(/^Tipo/)).getAllByRole("option").map((o) => o.textContent);
+    render(<SondagemFormPanel defaultOpen sondagem={DETALHE} unidades={UNIDADES} sondagens={[]} />);
+    expect(nomes()).not.toContain("Testemunho de pavimento");
+    cleanup();
+    renderTestemunho();
+    expect(nomes()).toContain("Testemunho de pavimento");
+  });
+
+  it("código do testemunho é opcional: o rótulo não leva asterisco", () => {
+    renderTestemunho();
+    expect(screen.getByLabelText("Código")).toBeInTheDocument();
+  });
+
+  it("edição: o código fica só para leitura", () => {
+    const sondagem = { ...DETALHE, codigo: "CP-0007", tipo: "testemunho" as const, spt: [], na: [], dados: { ...DETALHE.dados, codigo: "CP-0007", tipo: "testemunho" } };
+    render(<SondagemFormPanel defaultOpen sondagem={sondagem} unidades={UNIDADES} sondagens={[]} codigosReservados={LIVRES} />);
+    const codigo = screen.getByLabelText(/^Código/);
+    expect(codigo.tagName).toBe("INPUT");
+    expect(codigo).toHaveValue("CP-0007");
+    expect(codigo).toHaveAttribute("readonly");
+  });
+});
+
+describe("SondagemFormPanel — janela de pavimento", () => {
+  function janela() {
+    renderAberto();
+    fireEvent.change(screen.getByLabelText(/^Tipo/), { target: { value: "pavimento" } });
+  }
+  function camada(funcao: string, material: string) {
+    abrirAba(/^Camadas/);
+    fireEvent.click(screen.getByRole("button", { name: /\+ camada/ }));
+    fireEvent.change(screen.getByLabelText("Camada 1: função no pavimento"), { target: { value: funcao } });
+    fireEvent.change(screen.getByLabelText("Camada 1: material"), { target: { value: material } });
+  }
+  const estados = () => screen.getByRole("group", { name: "Camada 1: estado" });
+  const marca = (nome: string) => within(estados()).queryByRole("checkbox", { name: nome });
+
+  it("a aba Janela só aparece na janela de pavimento", () => {
+    renderAberto();
+    expect(screen.queryByRole("tab", { name: /^Janela/ })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/^Tipo/), { target: { value: "pavimento" } });
+    expect(screen.getByRole("tab", { name: /^Janela/ })).toBeInTheDocument();
+  });
+
+  it("tamanho e defeitos vão no cadastro; Sem defeito exclui os outros, nos dois sentidos", async () => {
+    janela();
+    preencherMinimo();
+    abrirAba(/^Janela/);
+    fireEvent.change(screen.getByLabelText("Comprimento (cm)"), { target: { value: "60" } });
+    fireEvent.change(screen.getByLabelText("Largura (cm)"), { target: { value: "40" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Sem defeito" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /^P Panelas ou buracos/ }));
+    expect(screen.getByRole("checkbox", { name: "Sem defeito" })).not.toBeChecked();
+    fireEvent.click(screen.getByRole("checkbox", { name: /^FI Fissuras/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Salvar sondagem" }));
+    await waitFor(() => expect(h.criar).toHaveBeenCalledWith(expect.objectContaining({ janela_comprimento_cm: "60", janela_largura_cm: "40", janela_defeitos: ["P", "FI"] })));
+  });
+
+  it("Sem defeito limpa o que estava marcado", () => {
+    janela();
+    abrirAba(/^Janela/);
+    fireEvent.click(screen.getByRole("checkbox", { name: /^P Panelas ou buracos/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Sem defeito" }));
+    expect(screen.getByRole("checkbox", { name: /^P Panelas ou buracos/ })).not.toBeChecked();
+    expect(screen.getAllByRole("checkbox")).toHaveLength(22);
+  });
+
+  it("os estados seguem o material da camada, e trocar o material tira o que não vale", () => {
+    janela();
+    camada("revestimento", "concreto_asfaltico");
+    expect(marca("Desagregada")).toBeInTheDocument();
+    expect(marca("Mal compactada")).toBeNull();
+    fireEvent.click(marca("Desagregada")!);
+    fireEvent.change(screen.getByLabelText("Camada 1: material"), { target: { value: "brita_graduada" } });
+    expect(marca("Desagregada")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Camada 1: material"), { target: { value: "concreto_asfaltico" } });
+    expect(marca("Desagregada")).not.toBeChecked();
+  });
+
+  it("Sem alteração visível exclui os outros; Outro pede o texto; a marca visual só nos três estados", () => {
+    janela();
+    camada("revestimento", "concreto_asfaltico");
+    fireEvent.click(marca("Deformada")!);
+    expect(screen.queryByRole("checkbox", { name: /visual, a confirmar/ })).toBeNull();
+    fireEvent.click(marca("Desagregada")!);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Desagregada: visual, a confirmar" }));
+    fireEvent.click(marca("Outro")!);
+    fireEvent.change(screen.getByLabelText("Camada 1: qual estado"), { target: { value: "marca de ferramenta" } });
+    fireEvent.click(marca("Sem alteração visível")!);
+    expect(marca("Deformada")).not.toBeChecked();
+    expect(screen.queryByLabelText("Camada 1: qual estado")).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "Desagregada: visual, a confirmar" })).toBeNull();
+    fireEvent.click(marca("Deformada")!);
+    expect(marca("Sem alteração visível")).not.toBeChecked();
+  });
+
+  it("furo sem pavimento não mostra o estado da camada", () => {
+    renderAberto();
+    abrirAba(/^Camadas/);
+    fireEvent.click(screen.getByRole("button", { name: /\+ camada/ }));
+    expect(screen.queryByRole("group", { name: "Camada 1: estado" })).toBeNull();
+  });
+
+  it("a aba Janela desenha o corte com as camadas digitadas", () => {
+    janela();
+    camada("revestimento", "concreto_asfaltico");
+    fireEvent.change(screen.getByLabelText("Camada 1: até (m)"), { target: { value: "0,05" } });
+    abrirAba(/^Janela/);
+    expect(screen.getByRole("img", { name: /Espessura total: 5 cm/ })).toBeInTheDocument();
+  });
+
+  it("posição por coordenada aceita o lado na janela, e não nos outros tipos", () => {
+    renderAberto();
+    fireEvent.click(screen.getByRole("radio", { name: "UTM" }));
+    expect(screen.queryByLabelText(/^Lado/)).toBeNull();
+    fireEvent.change(screen.getByLabelText(/^Tipo/), { target: { value: "pavimento" } });
+    expect(screen.getByLabelText(/^Lado/)).toBeInTheDocument();
+  });
+
+  it("edição: corrigir a coordenada limpa o lado que veio gravado, e o lado redigitado fica", () => {
+    const sondagem = { ...DETALHE, tipo: "pavimento" as const, lado: "LD" as const, latitude: -12, longitude: -41, spt: [], na: [], dados: { ...DETALHE.dados, tipo: "pavimento", coord_origem: "latlng" } };
+    render(<SondagemFormPanel defaultOpen sondagem={sondagem} unidades={UNIDADES} sondagens={[]} />);
+    expect(screen.getByLabelText(/^Lado/)).toHaveValue("LD");
+    fireEvent.change(screen.getByLabelText(/^Rodovia/), { target: { value: "BR-999/BA" } });
+    expect(screen.getByLabelText(/^Lado/)).toHaveValue("LD");
+    fireEvent.change(screen.getByLabelText(/^Longitude/), { target: { value: "-41,001" } });
+    expect(screen.getByLabelText(/^Lado/)).toHaveValue("");
+    fireEvent.change(screen.getByLabelText(/^Lado/), { target: { value: "LE" } });
+    fireEvent.change(screen.getByLabelText(/^Longitude/), { target: { value: "-41,002" } });
+    expect(screen.getByLabelText(/^Lado/)).toHaveValue("LE");
+  });
+
+  it("a aba Anexos diz que a janela também pede foto", () => {
+    janela();
+    abrirAba(/^Anexos/);
+    expect(screen.getByText(/Sem o PDF do boletim e uma foto da janela, a sondagem não pode ser conferida/)).toBeInTheDocument();
   });
 });

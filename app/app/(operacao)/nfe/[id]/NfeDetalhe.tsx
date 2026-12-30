@@ -1,3 +1,4 @@
+import { SetaIcon } from "@/components/icons/sinais";
 import Link from "next/link";
 import clsx from "clsx";
 import { BackLink } from "@/components/ui/BackLink";
@@ -59,7 +60,7 @@ export function NfeDetalhe({ nf, lotes, anexos, anexoUrls, analiseMaterial = nul
         className="flex items-center gap-3 flex-wrap"
         data-testid="nfe-detalhe-header"
       >
-        <h1 className="font-sans font-bold text-forest-ink text-2xl">
+        <h1 className="font-display text-app-h1 text-forest-ink">
           NF-e {nf.numero}
         </h1>
         <StatusBadge status={nf.status} />
@@ -233,7 +234,7 @@ function AnaliseDoMaterial({
             className="text-body-sm font-semibold text-accent-700 hover:underline ml-auto"
             data-testid="nfe-analise-material-link"
           >
-            Ver ficha completa ›
+            Ver ficha completa
           </Link>
         </div>
       ) : (
@@ -305,7 +306,7 @@ function Rastreabilidade({ lotes }: RastreabilidadeProps) {
                 </span>
                 <span className="flex items-center gap-2.5">
                   <StatusBadge status={l.status} />
-                  <span className="text-lichen font-bold">›</span>
+                  <SetaIcon className="flex-none text-lichen" />
                 </span>
               </Link>
             </li>
@@ -373,7 +374,7 @@ function Anexos({ anexos, anexoUrls }: AnexosProps) {
                       "inline-flex items-center justify-center",
                       "w-8 h-8 rounded-md",
                       "bg-status-block-bg text-status-block-text",
-                      "font-sans font-bold text-[9px]",
+                      "font-sans font-bold text-[12px]",
                       "flex-none"
                     )}
                   >
@@ -420,13 +421,13 @@ function Field({
   const hasValue = value !== null && value !== "" && value !== undefined;
   return (
     <div data-testid={testId}>
-      <dt className="font-sans font-semibold text-lichen text-[10.5px] uppercase tracking-[0.04em] mb-1.5">
+      <dt className="font-sans font-semibold text-lichen text-[13px] mb-1.5">
         {label}
       </dt>
       <dd
         className={clsx(
           "font-sans font-semibold text-forest-ink text-body-sm",
-          multiline && "whitespace-pre-wrap break-words"
+          multiline && "whitespace-pre-wrap wrap-break-word"
         )}
       >
         {hasValue ? value : "—"}

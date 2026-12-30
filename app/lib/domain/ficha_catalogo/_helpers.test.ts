@@ -13,6 +13,7 @@ import {
   validar,
   buildZodSchema,
   camposObrigatoriosVazios,
+  mensagemCompletude,
   buildFieldSchema,
   getSpec,
   isCampoTravado,
@@ -431,6 +432,29 @@ describe("buildFieldSchema — tipos individuais", () => {
   }
 });
 
+describe("buildFieldSchema — mensagens de limite em português (D-03b)", () => {
+  const msgs = (campo: Campo, v: unknown) => {
+    const r = buildFieldSchema(campo).safeParse(v);
+    return r.success ? [] : r.error.issues.map((i) => i.message);
+  };
+  const num = (extra: Partial<Campo>): Campo => ({ name: "x", label: "X", tipo: "number", required: true, ...extra });
+
+  it("acima do máximo: 'Deve ser menor ou igual a 100'", () => {
+    expect(msgs(num({ max: 100 }), 120)).toEqual(["Deve ser menor ou igual a 100"]);
+  });
+  it("abaixo do mínimo: 'Deve ser maior ou igual a 0'", () => {
+    expect(msgs(num({ min: 0 }), -1)).toEqual(["Deve ser maior ou igual a 0"]);
+  });
+  it("limite formatado em pt-BR (milhar e vírgula)", () => {
+    expect(msgs(num({ max: 1000.5 }), 2000)).toEqual(["Deve ser menor ou igual a 1.000,5"]);
+  });
+  it("granulometria (9 peneiras) acima de 100", () => {
+    const campo: Campo = { name: "g", label: "G", tipo: "table_9peneiras", required: true };
+    expect(msgs(campo, { retida_acumulada: { "5_8": 120 } })).toEqual(["Deve ser menor ou igual a 100"]);
+    expect(msgs(campo, { retida_acumulada: { "5_8": -3 } })).toEqual(["Deve ser maior ou igual a 0"]);
+  });
+});
+
 // ----------------------------------------------------------------------------
 // getSpec — testado em FE17_cap_50_70.test.ts (Phase 3) com FICHA_CATALOG real
 // ----------------------------------------------------------------------------
@@ -695,5 +719,31 @@ describe("validarMaxLinhasLog", () => {
   });
   it("sem o campo, sem erro", () => {
     expect(validarMaxLinhasLog(spec, {})).toBeNull();
+  });
+});
+
+describe("mensagemCompletude (concordância e frases próprias)", () => {
+  const campo = (label: string, tipo: "number" | "table_log_rows" = "number") => ({ name: label, label, tipo });
+  const base = { ...specComFormula };
+
+  it("um campo: singular; vários: plural", () => {
+    expect(mensagemCompletude(base, [campo("Massa A")])).toBe("Falta 1 campo obrigatório para validar: Massa A.");
+    expect(mensagemCompletude(base, [campo("Massa A"), campo("Massa B")])).toBe(
+      "Faltam 2 campos obrigatórios para validar: Massa A, Massa B."
+    );
+  });
+
+  it("ficha só de registros: pede ao menos uma linha na tabela", () => {
+    expect(mensagemCompletude(base, [campo("Furos (1 linha por furo)", "table_log_rows")])).toBe(
+      "Para validar, lance ao menos uma linha em Furos (1 linha por furo)."
+    );
+  });
+
+  it("índice de forma: frase própria", () => {
+    const fe12 = getSpec("FE12")!;
+    const vazios = camposObrigatoriosVazios(fe12, {});
+    expect(mensagemCompletude(fe12, vazios)).toBe(
+      "Para validar, preencha ao menos uma fração: % retido e as medidas dos grãos."
+    );
   });
 });

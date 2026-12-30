@@ -25,6 +25,10 @@ vi.mock("@/lib/ensaio/queries", () => ({
 vi.mock("@/lib/plano_controle/queries", () => ({
   listPlanoControleEfetivo: vi.fn(),
 }));
+// Fatia 4 (DECISÃO-223) — 7ª fonte: aplicação por descarga esquecida aberta. Default [] nos testes das outras fontes.
+vi.mock("@/lib/descarga/queries", () => ({
+  listAplicacoesAbertasDaObra: vi.fn(),
+}));
 
 // Importação depois dos mocks — o vitest resolve com as versões mocked.
 import { listPendencias } from "../queries";
@@ -33,6 +37,7 @@ import { listLotes } from "@/lib/lote/queries";
 import { listPilhas } from "@/lib/pilha/queries";
 import { listEnsaios } from "@/lib/ensaio/queries";
 import { listPlanoControleEfetivo } from "@/lib/plano_controle/queries";
+import { listAplicacoesAbertasDaObra } from "@/lib/descarga/queries";
 import type { PlanoControleRow } from "@/lib/plano_controle/schema";
 
 const mockedListNfes = vi.mocked(listNfes);
@@ -40,6 +45,7 @@ const mockedListLotes = vi.mocked(listLotes);
 const mockedListPilhas = vi.mocked(listPilhas);
 const mockedListEnsaios = vi.mocked(listEnsaios);
 const mockedListPlanoControleEfetivo = vi.mocked(listPlanoControleEfetivo);
+const mockedListAplicacoesAbertasDaObra = vi.mocked(listAplicacoesAbertasDaObra);
 
 // --- Fixtures -------------------------------------------------------------
 
@@ -307,6 +313,7 @@ function setAllSources({
 beforeEach(() => {
   vi.clearAllMocks();
   mockedListPlanoControleEfetivo.mockResolvedValue([]);
+  mockedListAplicacoesAbertasDaObra.mockResolvedValue([]);
 });
 
 // --- Testes ---------------------------------------------------------------
@@ -336,6 +343,7 @@ describe("listPendencias", () => {
         ensaio: 2,
         amarracao: 2,
         amostragem: 0,
+        aplicacao: 0,
         total: 10,
       });
     });
@@ -393,6 +401,7 @@ describe("listPendencias", () => {
         ensaio: 0,
         amarracao: 0,
         amostragem: 0,
+        aplicacao: 0,
         total: 0,
       });
     });
@@ -407,6 +416,7 @@ describe("listPendencias", () => {
         ensaio: 0,
         amarracao: 0,
         amostragem: 0,
+        aplicacao: 0,
         total: 2,
       });
     });
@@ -428,9 +438,36 @@ describe("listPendencias", () => {
         ensaio: 0,
         amarracao: 0,
         amostragem: 0,
+        aplicacao: 0,
         total: 2,
       });
       expect(rows.every((r) => r.origem_tipo === "lote")).toBe(true);
+    });
+  });
+
+  describe("aplicação esquecida (fatia 4, DECISÃO-223)", () => {
+    const ESQUECIDA = {
+      id: "ap-esq", trechoId: "t-1", trecho: "BR-000 km 10+000", motivo: "manutencao_corretiva", espessuraMm: 50, quantidadeT: 12,
+      data: "2026-12-15", abertaEm: "2026-12-15T06:00:00-03:00", criadoPor: "u1",
+    };
+
+    it("aplicação aberta de ontem entra como 7ª origem (counts.aplicacao) no dia seguinte", async () => {
+      setAllSources({});
+      mockedListAplicacoesAbertasDaObra.mockResolvedValue([ESQUECIDA]);
+      const { rows, counts } = await listPendencias(OBRA_ID, { agora: new Date("2026-12-16T09:00:00-03:00") });
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ origem_tipo: "aplicacao", id: "ap-esq", href: "/descarga" });
+      expect(counts.aplicacao).toBe(1);
+      expect(counts.total).toBe(1);
+      expect(mockedListAplicacoesAbertasDaObra).toHaveBeenCalledWith(OBRA_ID);
+    });
+
+    it("a mesma aplicação, no mesmo dia da abertura, ainda não aparece para o gestor", async () => {
+      setAllSources({});
+      mockedListAplicacoesAbertasDaObra.mockResolvedValue([ESQUECIDA]);
+      const { rows, counts } = await listPendencias(OBRA_ID, { agora: new Date("2026-12-15T21:00:00-03:00") });
+      expect(rows).toEqual([]);
+      expect(counts.aplicacao).toBe(0);
     });
   });
 

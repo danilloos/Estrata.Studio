@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { solicitarRestauracaoAction } from "@/lib/conta/actions";
+import { useHidratado } from "@/lib/hooks/useHidratado";
 
 /**
  * Pede o link para restaurar uma conta cancelada — SPECS-Pavicycle.studio.md
@@ -12,6 +13,7 @@ import { solicitarRestauracaoAction } from "@/lib/conta/actions";
  * o e-mail, então a tela mostra SEMPRE a mesma mensagem.
  */
 export function RestaurarContaForm() {
+  const pronto = useHidratado();
   const [email, setEmail] = useState("");
   const [pending, setPending] = useState(false);
   const [enviado, setEnviado] = useState(false);
@@ -39,9 +41,9 @@ export function RestaurarContaForm() {
 
   return (
     <div data-restaurar-conta-form>
-      <h2 className="text-[15px] font-bold text-forest-ink leading-tight mb-[3px]">
+      <h1 className="text-app-h1 text-forest-ink mb-1">
         Restaurar conta cancelada
-      </h2>
+      </h1>
       <p className="text-[12.5px] text-lichen mb-5">
         Informe o e-mail da conta cancelada — enviamos um link pra restaurá-la.
       </p>
@@ -54,7 +56,7 @@ export function RestaurarContaForm() {
         <form onSubmit={handleSubmit} className="flex flex-col" noValidate>
           <label
             htmlFor="restaurar-email"
-            className="block text-[11.5px] font-semibold uppercase tracking-[0.04em] text-forest-ink mb-1.5"
+            className="block text-[13px] font-semibold text-forest-ink mb-1.5"
           >
             E-mail
           </label>
@@ -77,16 +79,16 @@ export function RestaurarContaForm() {
 
           <button
             type="submit"
-            disabled={pending}
+            disabled={pending || !pronto}
             data-submit-button
-            className="w-full py-3 rounded-[7px] bg-forest-ink text-white text-[14px] font-bold disabled:opacity-70 hover:bg-forest-ink transition-colors"
+            className="w-full py-3 rounded-sm bg-accent-700 text-paper text-[14px] font-bold disabled:opacity-70 hover:bg-accent-900 transition-colors"
           >
             {pending ? "Enviando…" : "Enviar link"}
           </button>
         </form>
       )}
 
-      <p className="text-center mt-4 text-[11.5px]">
+      <p className="text-center mt-4 text-[12px]">
         <Link href="/login" className="text-accent-700 underline hover:no-underline">
           Voltar ao login
         </Link>

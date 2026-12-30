@@ -40,10 +40,27 @@ onChange,
 ariaLabel = "Selecionar opção",
 className,
 }: SegmentedControlProps<T>) {
+const habilitadas = options.filter((o) => !o.disabled);
+const paradaDoTab = habilitadas.find((o) => o.value === value) ?? habilitadas[0];
+
+/** Teclado de grupo de opções: setas escolhem a vizinha (dá a volta), Home e End vão às pontas. */
+const aoTeclar = (e: React.KeyboardEvent<HTMLDivElement>) => {
+const passo = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+if (passo === undefined && e.key !== "Home" && e.key !== "End") return;
+const botoes = [...e.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
+const atual = botoes.indexOf(e.target as HTMLButtonElement);
+if (atual < 0) return;
+e.preventDefault();
+const alvo = passo === undefined ? (e.key === "Home" ? 0 : botoes.length - 1) : (atual + passo + botoes.length) % botoes.length;
+botoes[alvo].focus();
+onChange(habilitadas[alvo].value);
+};
+
 return (
 <div
 role="radiogroup"
 aria-label={ariaLabel}
+onKeyDown={aoTeclar}
 className={clsx(
 // T-65: flex-wrap — com muitas opções (ex.: 6 nas Pendências) o grupo
 // quebra linha em telas estreitas em vez de estourar o container.
@@ -63,9 +80,10 @@ type="button"
 role="radio"
 aria-checked={ativo}
 disabled={opt.disabled}
+tabIndex={opt === paradaDoTab ? 0 : -1}
 onClick={() => !opt.disabled && onChange(opt.value)}
 className={clsx(
-"min-h-11 lg:min-h-0 px-3 py-1.5 rounded-[6px]",
+"min-h-11 lg:min-h-0 px-3 py-1.5 rounded-input",
 "text-app-label font-semibold",
 "transition-colors duration-100",
 "cursor-pointer",

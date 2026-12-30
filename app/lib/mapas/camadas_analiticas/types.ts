@@ -191,7 +191,9 @@ export interface PontoCalor {
 
 export const CAMADA_ANALITICA_IDS = [
   "producao_usinas",
-  "ncs_obra",
+  "ncs_tratamento",
+  "ncs_encerradas",
+  "ncs_canceladas",
   "rap_patios",
   "aplicacao_massa",
   "nfe_usinas",
@@ -199,6 +201,8 @@ export const CAMADA_ANALITICA_IDS = [
   "ensaios_laboratorio",
 ] as const;
 export type CamadaAnaliticaId = (typeof CAMADA_ANALITICA_IDS)[number];
+/** NC em três camadas, uma por situação, para ligar e desligar em separado. */
+export type CamadaNcId = Extract<CamadaAnaliticaId, `ncs_${string}`>;
 
 export type CamadaAnaliticaTipo = "bolha" | "calor";
 
@@ -213,7 +217,9 @@ export interface CamadaAnaliticaMeta {
 
 export const CAMADAS_ANALITICAS_META: readonly CamadaAnaliticaMeta[] = Object.freeze([
   { id: "producao_usinas", label: "Produção de usinas", tipo: "bolha", cor: CHART_COLORS.mapProducaoBolha },
-  { id: "ncs_obra", label: "NCs por obra", tipo: "bolha", cor: CHART_COLORS.mapNcBolha },
+  { id: "ncs_tratamento", label: "NCs em tratamento", tipo: "bolha", cor: CHART_COLORS.mapNcBolha },
+  { id: "ncs_encerradas", label: "NCs encerradas", tipo: "bolha", cor: CHART_COLORS.mapNcEncerradaBolha },
+  { id: "ncs_canceladas", label: "NCs canceladas", tipo: "bolha", cor: CHART_COLORS.mapNcCanceladaBolha },
   { id: "rap_patios", label: "Volumes de RAP", tipo: "bolha", cor: CHART_COLORS.mapRapBolha },
   { id: "aplicacao_massa", label: "Aplicação de massa", tipo: "calor", cor: CHART_COLORS.chartForest },
   { id: "nfe_usinas", label: "Recebimento de insumos", tipo: "bolha", cor: CHART_COLORS.mapNfeBolha },
@@ -221,10 +227,12 @@ export const CAMADAS_ANALITICAS_META: readonly CamadaAnaliticaMeta[] = Object.fr
   { id: "ensaios_laboratorio", label: "Ensaios por laboratório", tipo: "bolha", cor: CHART_COLORS.mapEnsaioBolha },
 ]);
 
-/** Dados brutos das 7 camadas analíticas — carregados de uma vez (`loadCamadasAnaliticas`). */
+/** Dados brutos das 9 camadas analíticas — carregados de uma vez (`loadCamadasAnaliticas`). */
 export interface CamadasAnaliticasData {
   producao_usinas: readonly PontoProducaoUsina[];
-  ncs_obra: readonly PontoNc[];
+  ncs_tratamento: readonly PontoNc[];
+  ncs_encerradas: readonly PontoNc[];
+  ncs_canceladas: readonly PontoNc[];
   rap_patios: readonly PontoRap[];
   aplicacao_massa: readonly PontoAplicacao[];
   nfe_usinas: readonly PontoNfe[];

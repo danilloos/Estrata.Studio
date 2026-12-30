@@ -7,6 +7,7 @@ const getUserMock = vi.fn();
 const rpcMock = vi.fn();
 const insertMock = vi.fn();
 const adminTablesMock = vi.fn();
+const nomesExistentesMock = vi.fn<() => { nome: string }[]>(() => []);
 
 vi.mock("@/lib/supabase-server", () => ({
   createServerClient: () =>
@@ -29,7 +30,10 @@ vi.mock("@/lib/supabase-admin", () => ({
   createAdminClient: () => ({
     from: (table: string) => {
       adminTablesMock(table);
-      return { insert: insertMock };
+      return {
+        insert: insertMock,
+        select: () => ({ eq: () => ({ is: () => Promise.resolve({ data: nomesExistentesMock(), error: null }) }) }),
+      };
     },
   }),
 }));
@@ -49,6 +53,7 @@ describe("criarProjetoAction", () => {
     getUserMock.mockResolvedValue({ data: { user: { id: USER_ID } } });
     rpcMock.mockResolvedValue({ data: false, error: null });
     insertMock.mockResolvedValue({ error: null });
+    nomesExistentesMock.mockReturnValue([]);
   });
 
   it("rejeita sem usuário autenticado", async () => {
@@ -87,6 +92,17 @@ describe("criarProjetoAction", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.fieldErrors?.codigo).toMatch(/já em uso/);
+    }
+  });
+
+  it("nome repetido no cliente (sem diferença de caixa ou espaços) vira erro no campo nome", async () => {
+    insertMock.mockResolvedValue({ error: { code: "23505" } });
+    nomesExistentesMock.mockReturnValue([{ nome: "Rodovias Modelo" }]);
+    const result = await criarProjetoAction({ nome: "  rodovias modelo ", codigo: "RM-02", status: "ativo" });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.fieldErrors?.nome).toBe("Já existe um projeto com este nome neste cliente. Escolha outro nome.");
+      expect(result.fieldErrors?.codigo).toBeUndefined();
     }
   });
 

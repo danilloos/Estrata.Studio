@@ -36,7 +36,7 @@ npx vitest run --pool=forks      # 2. testes unitários e de paridade
 npm run build                    # 3. next build
 ```
 
-A verificação 4 é a **suíte de acesso entre clientes**, que roda num Postgres com PostGIS e prova o isolamento por RLS (resultado esperado: `Todos os 664 casos PASSaram.`). Na raiz do repositório, em Linux:
+A verificação 4 é a **suíte de acesso entre clientes**, que roda num Postgres com PostGIS e prova o isolamento por RLS (resultado esperado: `Todos os 1391 casos PASSaram.`). Na raiz do repositório, em Linux:
 
 ```bash
 docker run -d --name estrata_ci_pg -p 127.0.0.1:54399:5432 -e POSTGRES_PASSWORD=testpw postgis/postgis:17-3.5
@@ -50,9 +50,9 @@ docker rm -f estrata_ci_pg     # limpeza
 
 Em Windows e macOS (Docker Desktop) os scripts de `app/package.json` fazem o mesmo: `npm run db:local:up`, `npm run db:local:reset`, `npm run db:local:migrate` e `npm run test:rls:local`.
 
-Se você mexeu em `db/tools/migrate.sh`, rode também `db/tests/migrate_registro_test.sh` (instruções no cabeçalho do arquivo). Se mexeu no comando da primeira empresa, rode `db/tests/instalacao_primeira_test.sh` (cabeçalho do arquivo).
+Se você mexeu em `db/tools/migrate.sh`, rode também `db/tests/migrate_registro_test.sh` (instruções no cabeçalho do arquivo). Se mexeu no comando da primeira empresa, rode `db/tests/instalacao_primeira_test.sh` (cabeçalho do arquivo). Se mexeu na migration `0217` (funções do raster), rode `db/tests/raster_0217_test.sh` (cabeçalho do arquivo); a verificação do GitHub também o roda.
 
-Quando a mudança aparece na tela, abra-a no navegador, no celular e no computador, contra um banco de desenvolvimento. Não aponte o ambiente local para um banco de produção.
+Quando a mudança aparece na tela, abra-a no navegador, no celular e no computador, contra um banco de desenvolvimento. Não aponte o ambiente local para um banco de produção. O GitHub também roda o **roteiro automático de tela** (job "Roteiro de tela", Playwright, pasta [`e2e/`](e2e/README.md)); para rodá-lo na sua máquina, siga o `e2e/README.md`.
 
 ## Teste primeiro
 
@@ -62,7 +62,7 @@ Quando a mudança aparece na tela, abra-a no navegador, no celular e no computad
 
 ## Migrations
 
-- A base do banco é `db/migrations/0001_base.sql`. A migration nova começa em `0176` e segue **sem lacuna**: `0176`, `0177`, `0178`.
+- A base do banco é `db/migrations/0001_base.sql`. Veja o último número em `db/migrations/`: a migration nova é o seguinte e segue **sem lacuna**. O `migrate.sh` exige que a primeira depois da base seja a `0176`.
 - **Nunca** crie arquivo de `0002` a `0175` (faixa reservada) e **nunca** edite uma migration já aplicada: crie outra.
 - Tabela nova de cliente: `tenant_id`, RLS ligada, política de leitura e de escrita e casos novos em `db/tests/rls_isolation_test.sql`, no mesmo pull request.
 - Mudou papel ou regra de acesso no SQL? No mesmo PR: a função compartilhada em `app/lib/auth.ts`, a matriz da página `/admin/permissoes` e o teste de acesso.

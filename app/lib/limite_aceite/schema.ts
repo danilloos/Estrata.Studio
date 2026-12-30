@@ -112,7 +112,8 @@ export const LIMITE_TIPO_NORMA: Record<LimiteTipo, string> = Object.freeze({
   grau_compactacao:
     "DNIT 031/2024-ES §7.3.1 (97–100 % da Gmb de projeto); 92–100 % sobre Gmm é indicador interno",
   temperatura_mistura:
-    "DNIT 031/2024-ES §5.4.4/§7.2.1 e Anexo E (±5 °C da temperatura de projeto); piso de 145 °C na compactação — DNIT 031/2024-ES §7.3.1 (recomendação)",
+    // DECISÃO-497: 145 °C, 177 °C e ±5 °C ficam, mas nenhum foi conferido no texto da norma.
+    "Padrão do sistema, sem fonte confirmada",
   dui_rrt: "DNIT 031/2024-ES Tab. 4 (RRT ≥ 70 %); método DNIT 180/2018-ME",
   isc_expansao:
     "DNIT 108/2009-ES §4.1/§4.2 (aterro), DNIT 138/2010-ES §5.1 c (reforço), DNIT 139/2010-ES §5.1 c (sub-base), DNIT 141/2022-ES §5.1 (base: 60 % para N ≤ 5·10⁶, 80 % acima); política do cliente, solos 01/03/05/07/08",
@@ -239,7 +240,7 @@ export const GRAU_COMPACTACAO_NORMATIVO = {
 export const TEMPERATURA_MISTURA_NORMATIVO = {
   tol_c: 5,
   compactacao_min_c: 145,
-  // CONFERIR contra DNIT 031/2024-ES: 177 °C (limite de temperatura do ligante) veio do
+  // CONFERIR contra DNIT 031/2024-ES (a tela diz "sem fonte confirmada", DECISÃO-497): 177 °C (limite de temperatura do ligante) veio do
   // orquestrador (DECISÃO-54), não do usuário. Só vale para lote cujo traço não tem
   // temperatura de projeto; menor = mais restritivo.
   teto_sem_alvo_c: 177,

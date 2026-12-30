@@ -149,6 +149,31 @@ describe("getHomeKpis", () => {
     expect(kpis.tendenciaRap).toMatchObject({ direcao: "up" });
   });
 
+  it("campo: sem acesso a relatórios, a taxa de NC nem é consultada", async () => {
+    queue = {
+      lote_usinagem: [{ data: [{ quantidade_usinada_t: 100, teor_rap_aferido: 20 }] }, { data: [] }, { count: 1 }],
+      vw_kpi_taxa_nc: [{ data: [{ nc_count: 1, avaliados: 20 }] }, { data: [] }],
+    };
+    const kpis = await getHomeKpis(OBRA_ID, false);
+    expect(counters["vw_kpi_taxa_nc"]).toBeUndefined();
+    expect(kpis.semTaxaNc).toBe(true);
+    expect(kpis.taxaNcPct).toBeNull();
+    expect(kpis.tendenciaNc).toBeUndefined();
+    expect(kpis.volumeCapMesT).toBe(100);
+    expect(kpis.lotesBloqueados).toBe(1);
+  });
+
+  it("quem vê relatórios: a taxa de NC é consultada e não leva a marca semTaxaNc", async () => {
+    queue = {
+      lote_usinagem: [{ data: [] }, { data: [] }, { count: 0 }],
+      vw_kpi_taxa_nc: [{ data: [{ nc_count: 1, avaliados: 20 }] }, { data: [] }],
+    };
+    const kpis = await getHomeKpis(OBRA_ID, true);
+    expect(counters["vw_kpi_taxa_nc"]).toBe(2);
+    expect(kpis.semTaxaNc).toBeUndefined();
+    expect(kpis.taxaNcPct).toBe(5);
+  });
+
   it("sem lotes no mês anterior (base zero, atual > 0) → tendencia undefined, não +Infinity%", async () => {
     queue = {
       lote_usinagem: [{ data: [{ quantidade_usinada_t: 100, teor_rap_aferido: 20 }] }, { data: [] }, { count: 0 }],
@@ -192,6 +217,34 @@ describe("getHomeCadeia", () => {
     expect(cadeia[4]).toMatchObject({ label: "Ensaios", sub: "98.0% conforme" });
   });
 
+  it("campo (sem relatórios): sem as etapas de nota e de ensaio, e sem consultar nenhuma das duas", async () => {
+    queue = {
+      nota_fiscal: [{ count: 8 }],
+      lote_usinagem: [{ data: [{ id: "l1", dosagem_id: "d1" }] }],
+      aplicacao_cbuq: [{ count: 3 }],
+      vw_kpi_taxa_nc: [{ data: [{ nc_count: 2, avaliados: 100 }] }],
+    };
+    const cadeia = await getHomeCadeia(OBRA_ID, false);
+    expect(counters.vw_kpi_taxa_nc ?? 0).toBe(0);
+    expect(counters.nota_fiscal ?? 0).toBe(0);
+    expect(cadeia.map((e) => e.label)).toEqual(["Dosagem", "Usinagem", "Aplicação"]);
+    expect(JSON.stringify(cadeia)).not.toMatch(/Ensaios|conforme|fichas/);
+    // A última etapa não leva seta para uma etapa que não existe.
+    expect(cadeia[cadeia.length - 1].hasArrow).toBe(false);
+  });
+
+  it("com relatórios: segue com as 5 etapas e consulta a taxa de NC (uma vez)", async () => {
+    queue = {
+      nota_fiscal: [{ count: 0 }],
+      lote_usinagem: [{ data: [] }],
+      aplicacao_cbuq: [{ count: 0 }],
+      vw_kpi_taxa_nc: [{ data: [] }],
+    };
+    const cadeia = await getHomeCadeia(OBRA_ID, true);
+    expect(cadeia).toHaveLength(5);
+    expect(counters.vw_kpi_taxa_nc).toBe(1);
+  });
+
   it("mostra 'sem fichas avaliadas' quando não há dado de NC", async () => {
     queue = {
       nota_fiscal: [{ count: 0 }],
@@ -215,7 +268,7 @@ describe("getHomeAlertas", () => {
         { id: "p1", origem_tipo: "pilha", titulo: "Pilha 03", motivo: "contaminação", badge_status: "atencao", href: "/pendencias", criado_em: "2026-08-26" },
         { id: "l1", origem_tipo: "lote", titulo: "Lote X", motivo: "bloqueado", badge_status: "bloqueado", href: "/lotes", criado_em: "2026-08-26" },
       ],
-      counts: { nfe: 0, lote: 1, pilha: 1, ensaio: 0, amarracao: 0, amostragem: 0, total: 2 },
+      counts: { nfe: 0, lote: 1, pilha: 1, ensaio: 0, amarracao: 0, amostragem: 0, aplicacao: 0, total: 2 },
     });
     listPilhasMock.mockResolvedValue([
       { id: "p1", nome: "Pilha 03", status: "atencao", rodovia: null, km: null, municipio: null, volume_m3: null, massa_t: null, contaminacao: null, latitude: -23.5, longitude: -46.6, atualizado_em: "2026-08-26" },
@@ -237,7 +290,7 @@ describe("getHomeAlertas", () => {
       href: "/nfe",
       criado_em: "2026-08-26",
     }));
-    listPendenciasMock.mockResolvedValue({ rows, counts: { nfe: 12, lote: 0, pilha: 0, ensaio: 0, amarracao: 0, amostragem: 0, total: 12 } });
+    listPendenciasMock.mockResolvedValue({ rows, counts: { nfe: 12, lote: 0, pilha: 0, ensaio: 0, amarracao: 0, amostragem: 0, aplicacao: 0, total: 12 } });
     listPilhasMock.mockResolvedValue([]);
 
     const alertas = await getHomeAlertas(OBRA_ID);
@@ -248,7 +301,7 @@ describe("getHomeAlertas", () => {
   it("chama listPendencias com { page: 0 } (bounded fetch)", async () => {
     listPendenciasMock.mockResolvedValue({
       rows: [],
-      counts: { nfe: 0, lote: 0, pilha: 0, ensaio: 0, amarracao: 0, amostragem: 0, total: 0 },
+      counts: { nfe: 0, lote: 0, pilha: 0, ensaio: 0, amarracao: 0, amostragem: 0, aplicacao: 0, total: 0 },
     });
     listPilhasMock.mockResolvedValue([]);
 

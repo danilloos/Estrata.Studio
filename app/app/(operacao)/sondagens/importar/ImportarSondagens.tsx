@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Dropzone } from "@/components/ui/Dropzone";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { ANEXO_MAX_BYTES, MSG_IMPORTACAO_GRANDE } from "@/lib/sondagem/schema";
 import {
   analisarImportacaoAction,
   confirmarImportacaoAction,
@@ -39,6 +40,11 @@ export function ImportarSondagens() {
   const [estado, setEstado] = useState<Estado>({ fase: "inicial" });
 
   async function analisar(arquivo: File) {
+    // Acima disso o Next corta o corpo antes da action (HTTP 500): confere aqui, antes de enviar.
+    if (arquivo.size > ANEXO_MAX_BYTES) {
+      setEstado({ fase: "inicial", erro: MSG_IMPORTACAO_GRANDE });
+      return;
+    }
     setEstado({ fase: "analisando", arquivo });
     const fd = new FormData();
     fd.set("arquivo", arquivo);
@@ -114,7 +120,7 @@ export function ImportarSondagens() {
 function Contador({ rotulo, valor, tom }: { rotulo: string; valor: number; tom?: "erro" | "ok" }) {
   const cor = tom === "erro" && valor > 0 ? "text-status-block-text" : "text-forest-ink";
   return (
-    <div className="rounded-card bg-[rgba(0,31,31,0.03)] px-3 py-2">
+    <div className="rounded-card bg-forest-ink/3 px-3 py-2">
       <dt className="text-app-label text-lichen">{rotulo}</dt>
       <dd className={`font-display text-app-h2 tnum ${cor}`}>{int(valor)}</dd>
     </div>
@@ -198,12 +204,12 @@ function Relatorio({
               { value: "aviso", label: `Avisos (${int(resumo.avisos)})` },
             ]}
           />
-          <div className="max-h-[28rem] overflow-auto rounded-card border border-[rgba(0,31,31,0.08)]">
+          <div className="max-h-112 overflow-auto rounded-card border border-forest-ink/8">
             <table className="w-full border-collapse" data-testid="sondagens-import-relatorio">
               <thead className="sticky top-0">
-                <tr className="bg-forest-ink text-left text-parchment">
+                <tr className="bg-cabecalho text-left text-forest-ink">
                   {["Aba", "Linha", "Furo", "Nível", "Problema"].map((t) => (
-                    <th key={t} scope="col" className="px-3 py-2 font-mono text-app-eyebrow uppercase">
+                    <th key={t} scope="col" className="px-3 py-2 font-mono text-app-eyebrow">
                       {t}
                     </th>
                   ))}
@@ -295,12 +301,12 @@ function Concluido({ r, onOutro }: { r: Gravacao; onOutro: () => void }) {
       {falhas.length > 0 && (
         <div role="alert" className="space-y-2">
           <p className="text-app-body text-status-block-text">Estes furos não foram gravados por completo:</p>
-          <div className="overflow-auto rounded-card border border-[rgba(0,31,31,0.08)]">
+          <div className="overflow-auto rounded-card border border-forest-ink/8">
             <table className="w-full border-collapse" data-testid="sondagens-import-falhas">
               <thead>
-                <tr className="bg-forest-ink text-left text-parchment">
-                  <th scope="col" className="px-3 py-2 font-mono text-app-eyebrow uppercase">Furo</th>
-                  <th scope="col" className="px-3 py-2 font-mono text-app-eyebrow uppercase">Motivo</th>
+                <tr className="bg-cabecalho text-left text-forest-ink">
+                  <th scope="col" className="px-3 py-2 font-mono text-app-eyebrow">Furo</th>
+                  <th scope="col" className="px-3 py-2 font-mono text-app-eyebrow">Motivo</th>
                 </tr>
               </thead>
               <tbody>

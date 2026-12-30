@@ -1,9 +1,11 @@
 import { vi, describe, it, expect, beforeEach } from "vitest";
 
 const getLimiteEfetivoMock = vi.fn();
+const lerLimitesMock = vi.fn(async () => []);
 
 vi.mock("../queries", () => ({
   getLimiteEfetivo: (...args: unknown[]) => getLimiteEfetivoMock(...args),
+  lerLimitesDoUsuario: () => lerLimitesMock(),
 }));
 
 import { getLimitesFichaFlatValues, LIM_POR_FICHA } from "../ficha_gates";
@@ -13,6 +15,16 @@ import { FE19_DUI } from "@/lib/domain/ficha_catalogo/FE19_dui";
 
 beforeEach(() => {
   getLimiteEfetivoMock.mockReset();
+  lerLimitesMock.mockClear();
+});
+
+describe("leitura das linhas de limite", () => {
+  it("FE20 (10 tipos): as linhas saem do banco uma vez só e vão a todos os tipos", async () => {
+    getLimiteEfetivoMock.mockResolvedValue({});
+    await getLimitesFichaFlatValues("FE20", "obra-1");
+    expect(lerLimitesMock).toHaveBeenCalledTimes(1);
+    expect(getLimiteEfetivoMock).toHaveBeenCalledTimes(10);
+  });
 });
 
 const TOL_FT_VALORES = { tol_1: 6, tol_3_4: 6, tol_1_2: 6, tol_3_8: 6, tol_1_4: 6, tol_4: 4, tol_8: 4, tol_16: 4, tol_30: 4, tol_50: 3, tol_100: 2, tol_200: 1 };
@@ -180,7 +192,7 @@ describe("getLimitesFichaFlatValues (T-182 / T-227 S1.2)", () => {
     getLimiteEfetivoMock.mockClear();
     await getLimitesFichaFlatValues("FE02", "obra-1");
     expect(getLimiteEfetivoMock).toHaveBeenCalledTimes(1);
-    expect(getLimiteEfetivoMock).toHaveBeenCalledWith("obra-1", "isc_expansao");
+    expect(getLimiteEfetivoMock).toHaveBeenCalledWith("obra-1", "isc_expansao", []); // 3º argumento: as linhas lidas uma vez só
     getLimiteEfetivoMock.mockClear();
     await getLimitesFichaFlatValues("FE33", null);
     expect(getLimiteEfetivoMock).toHaveBeenCalledTimes(5); // S3a.8: + grau_compactacao, marshall_cp, tolerancia_densidade

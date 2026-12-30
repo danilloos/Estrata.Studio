@@ -57,7 +57,11 @@ vi.mock("@/lib/supabase-server", () => ({
     }),
 }));
 vi.mock("@/lib/supabase-admin", () => ({
-  createAdminClient: () => ({ from: () => ({ select: () => chain(linha) }) }),
+  // 0193: o registro na trilha sai pela conexão do dono do banco (antes pela sessão do usuário).
+  createAdminClient: () => ({
+    rpc: async () => ({ data: [{ alvo_nome: "Ana", alvo_email: "ana@cliente.test" }], error: null }),
+    from: () => ({ select: () => chain(linha) }),
+  }),
 }));
 vi.mock("@/lib/neon/usuarios", () => ({
   CONVITE_TTL_HORAS: 24,
@@ -114,7 +118,7 @@ describe("admin x conta cancelada (§Conta-Cancelamento)", () => {
 
   it("conta ativa (cancelada_em nulo): segue como antes", async () => {
     canceladaEm = null;
-    expect(await definirBloqueioUsuarioAction(ALVO_ID, true)).toEqual({ ok: true });
+    expect(await definirBloqueioUsuarioAction(ALVO_ID, true, "Motivo de teste")).toEqual({ ok: true });
     expect(m.definirBloqueio).toHaveBeenCalledWith(ALVO_ID, true);
   });
 });

@@ -25,7 +25,7 @@ export default async function EmpreiteiraDetalhePage({ params }: { params: Promi
   return (
     <div className="p-4 lg:p-6 max-w-[900px] mx-auto space-y-6" data-testid="empreiteira-detalhe">
       <header>
-        <h1 className="font-sans font-bold text-forest-ink text-2xl">{empreiteira.nome}</h1>
+        <h1 className="font-display text-app-h1 text-forest-ink">{empreiteira.nome}</h1>
         <p className="text-app-body text-lichen mt-1">
           {empreiteira.cnpj ? formatCnpj(empreiteira.cnpj) : "Sem CNPJ"}
           {empreiteira.razao_social && empreiteira.razao_social !== empreiteira.nome ? ` · ${empreiteira.razao_social}` : ""}

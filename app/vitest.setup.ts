@@ -18,13 +18,17 @@ globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserv
 // usuário que pediu movimento reduzido. É deliberado — motion não é
 // comportamento testável (um teste que conta quadros é flake), e assim uma
 // animação nunca disputa a asserção com o valor que o componente deve exibir.
-window.matchMedia = ((query: string) => ({
-  matches: true,
-  media: query,
-  onchange: null,
-  addEventListener: () => {},
-  removeEventListener: () => {},
-  addListener: () => {},
-  removeListener: () => {},
-  dispatchEvent: () => false,
-})) as unknown as typeof window.matchMedia;
+//
+// `typeof window`: arquivos com `@vitest-environment node` (laudo PDF) não têm `window`.
+if (typeof window !== "undefined") {
+  window.matchMedia = ((query: string) => ({
+    matches: true,
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+}

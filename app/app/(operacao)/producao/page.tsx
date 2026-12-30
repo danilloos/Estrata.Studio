@@ -28,7 +28,7 @@ export default async function ProducaoPage() {
       {/* T-165 f3: pílula de cadastro no canto superior direito. */}
       <header className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="font-sans font-bold text-forest-ink text-xl">Produção</h1>
+          <h1 className="font-display text-app-h1 text-forest-ink">Produção</h1>
           <p className="text-app-body text-lichen mt-0.5">
             Lançamento de produção por período de medição — segregado por etapa de
             serviço (base, sub-base, capa asfáltica, etc.). Clique num período

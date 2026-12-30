@@ -16,6 +16,16 @@ done
 URL="postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}"
 
 cd /repo
+echo "migrar: esperando o banco aceitar conexão"
+for tentativa in $(seq 1 30); do
+  pg_isready -q -h db -p 5432 -U postgres -d "$POSTGRES_DB" && break
+  if [ "$tentativa" -eq 30 ]; then
+    echo "migrar: ERRO: o banco não aceitou conexão em 60 s." >&2
+    exit 1
+  fi
+  sleep 2
+done
+
 echo "migrar: aplicando o shim e as migrations do produto"
 db/tools/migrate.sh "$URL"
 

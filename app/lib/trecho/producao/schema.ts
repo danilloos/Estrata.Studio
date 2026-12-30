@@ -131,7 +131,8 @@ export interface ProducaoEtapaRow {
   km_final: number;
   sentido: TrechoSentido;
   pista: TrechoPista;
-  faixa: TrechoFaixa;
+  /** Nulo quando o trecho não tem faixa (pontual): a consulta não inventa uma. */
+  faixa: TrechoFaixa | null;
   latitude: number;
   longitude: number;
   empreiteira_id: string;

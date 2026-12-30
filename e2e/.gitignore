@@ -1,0 +1,5 @@
+node_modules/
+.estado/
+resultado/
+playwright-report/
+_scratch/

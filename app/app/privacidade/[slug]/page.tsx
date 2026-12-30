@@ -53,7 +53,7 @@ export default async function PoliticaClientePage({ params }: { params: Promise<
               href={p.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center min-h-[44px] px-4 rounded-md bg-forest-ink text-paper font-semibold"
+              className="inline-flex items-center min-h-[44px] px-4 rounded-md bg-accent-700 text-paper font-semibold"
             >
               Abrir a política de {r.cliente}
             </a>

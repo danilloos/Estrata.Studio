@@ -1,5 +1,9 @@
-import { getActiveObraContext } from "@/lib/auth";
+import Link from "next/link";
+import { getActiveObraContext, podeAbrirLote, podeFiscalizarUsina, podeVerRelatorios } from "@/lib/auth";
+import { NovoIcon } from "@/components/icons/acao";
+import { listUsinas } from "@/lib/usina/queries";
 import { listLotes } from "@/lib/lote/queries";
+import { situacoesLaboratorioDosLotes } from "@/lib/lote/detalhe/media";
 import { isLoteFilterValue } from "@/lib/lote/schema";
 import { parsePageParam } from "@/lib/domain/pagination";
 import { LoteListagem } from "./LoteListagem";
@@ -44,18 +48,48 @@ export default async function LotesPage(
 
   const { rows: lotes, total } = await listLotes(obraId, { page, status });
 
+  // Campo: o fiscal da usina (sem relatórios) vê a situação do laboratório de cada lote da página, em UMA leitura
+  // para todos (só a palavra chega ao navegador). Quem vê relatórios não muda; o apontador não recebe nada.
+  const verRelatorios = await podeVerRelatorios(obraId);
+  const situacoes =
+    !verRelatorios && (await podeFiscalizarUsina(obraId))
+      ? Object.fromEntries(
+          await situacoesLaboratorioDosLotes(
+            obraId,
+            lotes.map((l) => l.id)
+          )
+        )
+      : undefined;
+
+  // DECISÃO-456: o fiscal da usina não tem Usinas no menu; o caminho para abrir o lote sai daqui.
+  const usinas = await listUsinas(obraId);
+  const abre = await Promise.all(usinas.map((u) => podeAbrirLote(u.id)));
+  const usinasParaAbrir = usinas.filter((_, i) => abre[i]);
+
   return (
     <div className="space-y-4 p-4 lg:p-6 max-w-[1400px] mx-auto">
-      <header>
-        <h1 className="font-sans font-bold text-forest-ink text-xl">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+        <h1 className="font-display text-app-h1 text-forest-ink">
           Usinagem
         </h1>
         <p className="text-app-body text-lichen mt-0.5">
           Produção de CBUQ — acompanhamento dos lotes usinados. Para um lote novo, abra o lote na tela da usina.
         </p>
+        </div>
+        {usinasParaAbrir.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {usinasParaAbrir.map((u) => (
+              <Link key={u.id} href={`/usinas/${u.id}`} className="btn btn-sm btn-fill inline-flex min-h-11 items-center gap-2">
+                <NovoIcon width={20} height={20} />
+                Abrir lote em {u.nome}
+              </Link>
+            ))}
+          </div>
+        )}
       </header>
 
-      <LoteListagem rows={lotes} page={page} total={total} filtro={filtro} />
+      <LoteListagem rows={lotes} page={page} total={total} filtro={filtro} situacoesLaboratorio={situacoes} />
     </div>
   );
 }

@@ -1,0 +1,54 @@
+import { NextResponse } from "next/server";
+import { NOME_PRODUTO } from "@/lib/brand";
+import { SIMBOLO_CORES } from "@/lib/marca_desenho";
+import { COOKIE_LOGIN_INDISPONIVEL, VALIDADE_AVISO_INDISPONIVEL_S } from "./login-indisponivel";
+
+/**
+ * Resposta 503 do middleware quando o serviço de login está fora do ar (renovação da sessão ou busca das chaves).
+ * HTML autônomo: estilo e marca embutidos, nenhum arquivo externo nem da própria aplicação (nada que exija sessão
+ * para carregar). Cores e tipografia seguem o resto do produto (fontes do sistema como no `public/offline.html`).
+ * O texto não conta a causa técnica nem expõe nada; "Sua sessão foi mantida" é verdade: cookies não são apagados.
+ */
+
+const MARCA_SVG = `<svg class="marca" viewBox="0 0 100 100" role="img" aria-label="${NOME_PRODUTO}">${SIMBOLO_CORES}</svg>`;
+
+const ESTILO =
+  ":root{color-scheme:light}*{box-sizing:border-box}" +
+  "body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;" +
+  'font-family:"Segoe UI",system-ui,-apple-system,sans-serif;background:#e9eceb;color:#262b2f}' +
+  ".card{max-width:420px;width:100%;padding:36px 32px;text-align:center;background:#fff;border-radius:4px;" +
+  "border:1px solid #c3c9cb}" +
+  ".marca{display:block;width:64px;height:64px;margin:0 auto 18px;border-radius:14px}" +
+  '.nome{margin:0 0 18px;font-size:15px;font-weight:600;letter-spacing:-.01em}' +
+  "h1{font-size:19px;margin:0 0 8px}p{font-size:14px;line-height:1.6;color:#535b61;margin:0 0 6px}" +
+  ".btn{display:inline-block;margin-top:20px;padding:11px 22px;font-size:14px;font-weight:700;color:#fff;" +
+  "background:#0b4f86;border-radius:4px;text-decoration:none}.btn:hover,.btn:focus-visible{background:#083a63}" +
+  ".btn:focus-visible{outline:2px solid #0b4f86;outline-offset:2px}";
+
+export function paginaIndisponivel(): string {
+  return (
+    '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+    `<title>Indisponível por instantes — ${NOME_PRODUTO}</title><style>${ESTILO}</style></head>` +
+    `<body><main class="card" role="main">${MARCA_SVG}<p class="nome">${NOME_PRODUTO}</p>` +
+    "<h1>Indisponível por instantes</h1>" +
+    "<p>O serviço de login está indisponível por instantes.</p>" +
+    "<p>Sua sessão foi mantida. Aguarde alguns segundos e tente de novo.</p>" +
+    '<a class="btn" href="">Tentar de novo</a></main></body></html>'
+  );
+}
+
+/** 503 com a página acima, `Retry-After`, sem cache e com o cookie que diz à tela que a causa é a queda do login. */
+export function respostaIndisponivel(): NextResponse {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  const headers = new Headers({
+    "Content-Type": "text/html; charset=utf-8",
+    "Retry-After": "5",
+    "Cache-Control": "no-store",
+  });
+  headers.append(
+    "Set-Cookie",
+    `${COOKIE_LOGIN_INDISPONIVEL}=${Date.now()}; Path=/; Max-Age=${VALIDADE_AVISO_INDISPONIVEL_S}; SameSite=Lax${secure}`
+  );
+  return new NextResponse(paginaIndisponivel(), { status: 503, headers });
+}

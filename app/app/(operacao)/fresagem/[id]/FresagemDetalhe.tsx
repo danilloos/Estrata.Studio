@@ -1,12 +1,13 @@
 "use client";
 
+import { EditarIcon, SalvarIcon } from "@/components/icons/acao";
 import { usePodeEscrever } from "@/lib/hooks/usePodeEscrever";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { HistoricoVersoes } from "@/components/auditoria/HistoricoVersoes";
 import { useGeoCaptura } from "@/lib/hooks/useGeoCaptura";
-import { formatDate, formatTimestamp } from "@/lib/domain/format";
-import { TRECHO_SENTIDO_LABEL, TRECHO_PISTA_LABEL, TRECHO_FAIXA_LABEL } from "@/lib/trecho/status";
+import { FUSO_PADRAO, formatDate, formatTimestamp } from "@/lib/domain/format";
+import { TRECHO_SENTIDO_LABEL, TRECHO_PISTA_LABEL, rotuloFaixa } from "@/lib/trecho/status";
 import type { FresagemDetail } from "@/lib/fresagem/schema";
 import type { AuditoriaRow } from "@/lib/admin/schema";
 import { atualizarFresagemAction, type FresagemActionState } from "../actions";
@@ -64,22 +65,23 @@ export function FresagemDetalhe({ fresagem, versoes, podeRestaurar }: FresagemDe
     <div className="p-6 max-w-[1000px] mx-auto space-y-5" data-testid="fresagem-detalhe" data-fresagem-id={fresagem.id}>
       <header className="flex items-center justify-between gap-3 flex-wrap">
         <div>
-          <h1 className="font-sans font-bold text-forest-ink text-2xl">
+          <h1 className="font-display text-app-h1 text-forest-ink">
             {fresagem.rodovia} · KM {fresagem.km_inicial}–{fresagem.km_final}
           </h1>
           <p className="text-app-body text-lichen mt-1">
             {TRECHO_SENTIDO_LABEL[fresagem.sentido as keyof typeof TRECHO_SENTIDO_LABEL] ?? fresagem.sentido} ·{" "}
             {TRECHO_PISTA_LABEL[fresagem.pista as keyof typeof TRECHO_PISTA_LABEL] ?? fresagem.pista} ·{" "}
-            {TRECHO_FAIXA_LABEL[fresagem.faixa as keyof typeof TRECHO_FAIXA_LABEL] ?? fresagem.faixa}
+            {rotuloFaixa(fresagem.faixa)}
           </p>
         </div>
         {!editando && podeEscrever && (
           <button
             type="button"
             onClick={() => setEditando(true)}
-            className="px-4 py-2 border border-subtle text-forest-ink rounded-md font-semibold text-app-body hover:bg-parchment/50 transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2 border border-subtle text-forest-ink rounded-md font-semibold text-app-body hover:bg-parchment/50 transition-colors"
             data-testid="fresagem-btn-editar"
           >
+            <EditarIcon width={20} height={20} />
             Editar
           </button>
         )}
@@ -97,7 +99,7 @@ export function FresagemDetalhe({ fresagem, versoes, podeRestaurar }: FresagemDe
         <form onSubmit={onSubmit} className="bg-paper border border-subtle rounded-lg p-6 space-y-4" data-testid="fresagem-edit-form">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">Volume (m³)</label>
+              <label className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">Volume (m³)</label>
               <input
                 type="number"
                 step="0.01"
@@ -109,7 +111,7 @@ export function FresagemDetalhe({ fresagem, versoes, podeRestaurar }: FresagemDe
               {fieldError("volume_m3") && <p className="text-app-label text-status-block-text mt-1">{fieldError("volume_m3")}</p>}
             </div>
             <div>
-              <label className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">Largura (m)</label>
+              <label className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">Largura (m)</label>
               <input
                 type="number"
                 step="0.01"
@@ -121,7 +123,7 @@ export function FresagemDetalhe({ fresagem, versoes, podeRestaurar }: FresagemDe
               {fieldError("largura_m") && <p className="text-app-label text-status-block-text mt-1">{fieldError("largura_m")}</p>}
             </div>
             <div>
-              <label className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">Placa</label>
+              <label className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">Placa</label>
               <input
                 value={placa}
                 onChange={(e) => setPlaca(e.target.value)}
@@ -132,7 +134,7 @@ export function FresagemDetalhe({ fresagem, versoes, podeRestaurar }: FresagemDe
             </div>
           </div>
           <div>
-            <label className="block font-sans font-semibold text-lichen text-[11px] uppercase tracking-wide mb-1.5">Observação</label>
+            <label className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">Observação</label>
             <textarea
               rows={3}
               value={observacao}
@@ -148,9 +150,10 @@ export function FresagemDetalhe({ fresagem, versoes, podeRestaurar }: FresagemDe
             <button
               type="submit"
               disabled={pending}
-              className="px-5 py-2.5 bg-forest-ink text-parchment rounded-md font-semibold text-app-body hover:bg-forest-ink-hover/90 disabled:opacity-60 transition-colors"
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-accent-700 text-paper rounded-md font-semibold text-app-body hover:bg-accent-900/90 disabled:opacity-60 transition-colors"
               data-testid="fresagem-edit-salvar"
             >
+              <SalvarIcon width={20} height={20} />
               {pending ? "Salvando…" : "Salvar"}
             </button>
             <button
@@ -180,9 +183,9 @@ export function FresagemDetalhe({ fresagem, versoes, podeRestaurar }: FresagemDe
       />
 
       <footer className="text-app-label text-lichen">
-        Cadastrado em {formatTimestamp(fresagem.criado_em)}
+        Cadastrado em {formatTimestamp(fresagem.criado_em, FUSO_PADRAO)}
         {fresagem.criado_por_nome ? ` por ${fresagem.criado_por_nome}` : ""} · atualizado em{" "}
-        {formatTimestamp(fresagem.atualizado_em)}
+        {formatTimestamp(fresagem.atualizado_em, FUSO_PADRAO)}
       </footer>
     </div>
   );
@@ -191,7 +194,7 @@ export function FresagemDetalhe({ fresagem, versoes, podeRestaurar }: FresagemDe
 function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <p className="text-[11px] uppercase tracking-wide font-semibold text-lichen">{label}</p>
+      <p className="text-[13px] font-semibold text-lichen">{label}</p>
       <p className="text-app-body text-forest-ink font-medium">{value}</p>
     </div>
   );

@@ -353,14 +353,16 @@ describe("loadCamadasEntidade — sondagens (T-193)", () => {
 });
 
 describe("loadCamadasAnaliticas", () => {
-  it("sem obras acessíveis: 7 camadas vazias sem nenhuma query", async () => {
+  it("sem obras acessíveis: 9 camadas vazias sem nenhuma query", async () => {
     listAccessibleObrasMock.mockResolvedValueOnce([]);
 
     const result = await loadCamadasAnaliticas(JANELA_TESTE);
 
     expect(result).toEqual({
       producao_usinas: [],
-      ncs_obra: [],
+      ncs_tratamento: [],
+      ncs_encerradas: [],
+      ncs_canceladas: [],
       rap_patios: [],
       aplicacao_massa: [],
       nfe_usinas: [],
@@ -370,7 +372,7 @@ describe("loadCamadasAnaliticas", () => {
     expect(tabelasChamadas).toEqual([]);
   });
 
-  it("mapeia as 7 camadas: joins desembrulvados, FKs explícitas e filtros conservadores travados", async () => {
+  it("mapeia as 9 camadas: joins desembrulvados, FKs explícitas e filtros conservadores travados", async () => {
     listAccessibleObrasMock.mockResolvedValueOnce([{ id: OBRA_A.id }]);
     supabaseMock = buildSupabase({
       lote_usinagem: {
@@ -392,8 +394,11 @@ describe("loadCamadasAnaliticas", () => {
             obra_id: "obra-1",
             criado_em: "2026-09-01T10:00:00+00:00",
             // join pode voltar como array (padrão supabase-js) — desembrulhado
+            etapa_nc: "analise_causa",
             obra: [{ nome: "Obra Alpha", latitude: -23.1, longitude: -46.1 }],
           },
+          { id: "nc-2", obra_id: "obra-1", criado_em: "2026-09-02T10:00:00+00:00", etapa_nc: "encerrada", obra: { nome: "Obra Alpha", latitude: -23.1, longitude: -46.1 } },
+          { id: "nc-3", obra_id: "obra-1", criado_em: "2026-09-03T10:00:00+00:00", etapa_nc: "cancelada", obra: { nome: "Obra Alpha", latitude: -23.1, longitude: -46.1 } },
         ],
         error: null,
       },
@@ -468,7 +473,10 @@ describe("loadCamadasAnaliticas", () => {
     });
     // FK explícita no select: sem ela o embed aliado consome a coluna no
     // PostgREST e o agrupamento por obra quebra (cada NC viraria 1 bolha).
-    expect(result.ncs_obra[0]).toMatchObject({
+    expect(result.ncs_encerradas.map((p) => p.id)).toEqual(["nc-2"]);
+    expect(result.ncs_canceladas.map((p) => p.id)).toEqual(["nc-3"]);
+    expect(result.ncs_tratamento).toHaveLength(1);
+    expect(result.ncs_tratamento[0]).toMatchObject({
       obraId: "obra-1",
       obraNome: "Obra Alpha",
       criadoEm: "2026-09-01T10:00:00+00:00",
@@ -546,7 +554,7 @@ describe("loadCamadasAnaliticas", () => {
     expect(filtrosChamados).toContain("ensaio.gte(data,2026-06-01)");
     expect(filtrosChamados).toContain("ensaio.lt(data,2026-09-14)");
 
-    // Nenhuma das 7 pode ficar de fora: 2 filtros de data por camada.
+    // Nenhuma das 7 consultas pode ficar de fora: 2 filtros de data em cada (as 3 camadas de NC saem de uma só).
     const filtrosDeData = filtrosChamados.filter((f) => /\.(gte|lte|lt)\(/.test(f));
     expect(filtrosDeData).toHaveLength(14);
   });

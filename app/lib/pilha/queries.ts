@@ -700,11 +700,14 @@ export async function attachPilhaFoto(params: {
   pilhaId: string;
   obraId: string;
   file: File;
+  /** 0203: identificador do envio (gerado no aparelho). O segundo envio igual devolve o mesmo anexo. */
+  envioId?: string;
 }): Promise<{ id?: string; error?: string }> {
   return attachFoto({
     entidadeTipo: "pilha",
     entidadeId: params.pilhaId,
     obraId: params.obraId,
     file: params.file,
+    envioId: params.envioId,
   });
 }

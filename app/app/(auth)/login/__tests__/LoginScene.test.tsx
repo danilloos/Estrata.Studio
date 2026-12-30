@@ -37,42 +37,35 @@ describe("LoginScene", () => {
   });
 
   describe("estrutura visual", () => {
-    it("root usa bg-halo (gradient verde)", () => {
+    it("root usa o fundo branco do DS", () => {
       const { container } = render(
         <LoginScene
           nextPath="/home"
         />
       );
-      const root = container.querySelector("[data-login-scene]") as HTMLElement;
-      expect(root.className).toMatch(/bg-halo/);
+      const root = container.querySelector('[data-auth-scene="login"]') as HTMLElement;
+      expect(root.className).toMatch(/bg-paper/);
     });
 
-    // T-84: card 400 → 380px (medida da DS §Login) e `bg-white` → `bg-paper`,
-    // o token — o valor é o mesmo branco, o que muda é a origem.
-    it("card 380px com shadow-modal + bg-paper", () => {
+    it("corte do pavimento só em tela larga e fora da leitura de tela", () => {
       const { container } = render(
         <LoginScene
           nextPath="/home"
         />
       );
-      const card = container.querySelector("[data-login-scene] > div.relative");
-      expect(card?.className).toMatch(/w-\[380px\]/);
-      expect(card?.className).toMatch(/bg-paper/);
-      expect(card?.className).toMatch(/shadow-modal/);
+      const corte = container.querySelector("[data-corte-pavimento]");
+      expect(corte?.getAttribute("aria-hidden")).toBe("true");
+      expect(corte?.closest(".hidden")?.className).toMatch(/hidden lg:block/);
     });
 
-    it("marca Estrata.Studio no header do card", () => {
+    it("marca PaviTrack.Studio no header do card", () => {
       const { container } = render(
         <LoginScene
           nextPath="/home"
         />
       );
-      // Marca SVG multicor + wordmark (não um PNG de logotipo).
-      const icon = container.querySelector('[data-brand-icon="multicolor"]');
-      expect(icon).not.toBeNull();
-      expect(
-        container.querySelector('[data-brand-wordmark="full"]')?.textContent
-      ).toBe("Estrata.Studio");
+      // Logomarca em SVG, não um PNG.
+      expect(container.querySelector('[data-brand-wordmark="multicolor"]')).toHaveAttribute("aria-label", "PaviTrack.Studio");
     });
 
     // Símbolo de concessionária é do cliente (tenant), não do produto: não entra no chrome (DS §10.4).
@@ -180,6 +173,16 @@ describe("LoginScene — escolha de cliente do Master Admin (T-209)", () => {
     entrar.mockResolvedValueOnce({ ok: true, escolherCliente: true });
     await logar();
     await vi.waitFor(() => expect(push).toHaveBeenCalledWith("/clientes"));
+  });
+
+  it("F2: Master Admin com tela de origem vai para /clientes levando o next (a escolha do cliente continua obrigatória)", async () => {
+    push.mockClear();
+    entrar.mockResolvedValueOnce({ ok: true, escolherCliente: true });
+    render(<LoginScene nextPath="/fichas/f1?aba=1" />);
+    fireEvent.change(screen.getByLabelText("E-mail"), { target: { value: "m@vdc.test" } });
+    fireEvent.change(screen.getByLabelText("Senha"), { target: { value: "senha123" } });
+    fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
+    await vi.waitFor(() => expect(push).toHaveBeenCalledWith("/clientes?next=%2Ffichas%2Ff1%3Faba%3D1"));
   });
 
   it("usuário comum só atualiza a rota (page.tsx redireciona)", async () => {

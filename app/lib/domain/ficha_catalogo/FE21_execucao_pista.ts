@@ -21,12 +21,13 @@
  */
 
 import type { FichaSpec } from "./_types";
+import { comFaixas } from "./_faixas_campos";
 
 // ----------------------------------------------------------------------------
 // Catálogo FE21 — const única exportada
 // ----------------------------------------------------------------------------
 
-export const FE21_EXECUCAO_PISTA: FichaSpec = {
+export const FE21_EXECUCAO_PISTA: FichaSpec = comFaixas({
   fe_code: "FE21",
   familia: "misturas_asfalticas",
   titulo: "Controle de Execução de Mistura Asfáltica — Pista",
@@ -107,7 +108,7 @@ export const FE21_EXECUCAO_PISTA: FichaSpec = {
       name: "registros",
       label: "Registros de execução (1 linha por caminhão)",
       tipo: "table_log_rows",
-      required: false,
+      required: true, // validar exige ao menos 1 registro preenchido (rascunho segue livre)
       tooltip:
         "Adicione uma linha por caminhão de mistura descarregado na pista.",
       logRowsConfig: {
@@ -258,4 +259,4 @@ export const FE21_EXECUCAO_PISTA: FichaSpec = {
   // Ficha de log repetitivo sem fórmulas — nem por linha, nem agregado.
   // A tabela não tem nenhuma coluna calculada de origem.
   formulas: [],
-};
+});

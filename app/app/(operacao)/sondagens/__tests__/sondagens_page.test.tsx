@@ -6,6 +6,8 @@ import { render, screen } from "@testing-library/react";
 const h = vi.hoisted(() => ({
   lista: { ok: true, sondagens: [] } as unknown,
   acervo: { ok: true, sondagens: [] } as unknown,
+  livres: { ok: true, codigos: [] } as unknown,
+  painelProps: [] as Record<string, unknown>[],
 }));
 
 vi.mock("@/lib/auth", () => ({ getActiveObraContext: async () => ({ projetoId: "p1" }) }));
@@ -15,7 +17,13 @@ vi.mock("@/lib/sondagem/queries", () => ({
 }));
 vi.mock("@/lib/jazida/queries", () => ({ listPontosColetaParaMapa: async () => [] }));
 vi.mock("@/lib/malha/queries", () => ({ lerMarcosParaParticao: async () => [] }));
-vi.mock("../SondagemFormPanel", () => ({ SondagemFormPanel: () => null }));
+vi.mock("@/lib/testemunho/queries", () => ({ listarCodigosLivres: async () => h.livres }));
+vi.mock("../SondagemFormPanel", () => ({
+  SondagemFormPanel: (p: Record<string, unknown>) => {
+    h.painelProps.push(p);
+    return null;
+  },
+}));
 vi.mock("../SondagensPainel", () => ({
   SondagensPainel: (p: { sondagens: { codigo: string }[] }) => <ul>{p.sondagens.map((s) => <li key={s.codigo}>{s.codigo}</li>)}</ul>,
 }));
@@ -31,6 +39,8 @@ async function renderizar(sp: Record<string, string> = {}) {
 beforeEach(() => {
   h.lista = { ok: true, sondagens: [] };
   h.acervo = { ok: true, sondagens: [] };
+  h.livres = { ok: true, codigos: [] };
+  h.painelProps = [];
 });
 
 describe("página do acervo de sondagens", () => {
@@ -46,6 +56,18 @@ describe("página do acervo de sondagens", () => {
     const { container } = await renderizar();
     expect(container.querySelector("[data-error-state]")).toBeNull();
     expect(screen.getByText(/Nenhuma sondagem no acervo ainda/)).toBeTruthy();
+  });
+
+  it("o cadastro recebe os códigos de testemunho reservados e livres da concessão", async () => {
+    h.livres = { ok: true, codigos: ["CP-0003", "CP-0004"] };
+    await renderizar();
+    expect(h.painelProps[0].codigosReservados).toEqual(["CP-0003", "CP-0004"]);
+  });
+
+  it("leitura dos códigos reservados falhando não derruba a página: o cadastro segue, sem a lista", async () => {
+    h.livres = { ok: false, error: "x" };
+    await renderizar();
+    expect(h.painelProps[0].codigosReservados).toEqual([]);
   });
 
   it("filtrando com a lista ok mas o acervo (origens) falhando: lista aparece e aviso visível", async () => {

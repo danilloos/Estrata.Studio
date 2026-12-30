@@ -1,3 +1,7 @@
+// @vitest-environment node
+// Node, não jsdom: o `pdfkit` 0.21 (do react-pdf 4.9) testa `src instanceof Uint8Array`; no jsdom o
+// `Uint8Array` global é de outro "realm" e o `Buffer` da logo não passa (cai em `readFileSync(buffer)`).
+// Este arquivo não usa DOM, e o servidor real roda em Node.
 /**
  * Testes do PDF renderer (T-40.C).
  *
@@ -85,9 +89,10 @@ describe("formatarValorPDF", () => {
 
   it("formata número com até 4 casas (sem trailing zeros)", () => {
     expect(formatarValorPDF(65)).toBe("65");
-    expect(formatarValorPDF(1.5)).toBe("1.5");
-    expect(formatarValorPDF(1.23456)).toBe("1.2346");
-    expect(formatarValorPDF(1.1)).toBe("1.1");
+    // D-03c: decimal em pt-BR (vírgula), como as células da grade.
+    expect(formatarValorPDF(1.5)).toBe("1,5");
+    expect(formatarValorPDF(1.23456)).toBe("1,2346");
+    expect(formatarValorPDF(1.1)).toBe("1,1");
   });
 
   it("retorna '—' para NaN/Infinity", () => {
@@ -154,6 +159,16 @@ describe("campo oculto e FE02 de referência no laudo (DECISÃO-58)", () => {
     const arvore = JSON.stringify(FichaPdfDocument({ spec, ficha }));
     expect(arvore).not.toContain("FE02 de referência");
     expect(arvore).not.toContain(UUID);
+  });
+});
+
+describe("laudo PDF: origem da densidade máxima (DECISÃO-474)", () => {
+  it("mostra a origem quando informada; sem ela, a linha não existe", () => {
+    const ficha = makeFicha();
+    const com = JSON.stringify(FichaPdfDocument({ spec: FE22_SONDA_ROTATIVA, ficha, origemGmm: "PCS-9, validado em 31/07/2031" }));
+    expect(com).toContain("Origem da densidade máxima");
+    expect(com).toContain("PCS-9, validado em 31/07/2031");
+    expect(JSON.stringify(FichaPdfDocument({ spec: FE22_SONDA_ROTATIVA, ficha }))).not.toContain("Origem da densidade máxima");
   });
 });
 
@@ -260,6 +275,11 @@ describe("laudo PDF: linhas de registro e cabeçalho único (T-247)", () => {
 });
 
 describe("agruparPorBandaPDF", () => {
+  it("usa o título próprio do campo quando ele existe", () => {
+    const grupos = agruparPorBandaPDF([], [{ name: "cap_g", label: "Cápsula", tipo: "number", banda: "Umidade higroscópica" }]);
+    expect(grupos.map((g) => g.banda)).toEqual(["Umidade higroscópica"]);
+  });
+
   it("agrupa por prefixo; Cabeçalho primeiro", () => {
     const atributos = [
       { name: "fornecedor", label: "Fornecedor", tipo: "text" as const },

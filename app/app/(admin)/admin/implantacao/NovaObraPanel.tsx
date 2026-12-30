@@ -9,6 +9,7 @@ import { TIPOS_OBRA, FAMILIAS_OBRA } from "@/lib/domain/malha/tipos_obra";
 import type { AdminActionState } from "@/lib/admin/_shared";
 import type { TipoObraCliente } from "@/lib/malha/queries";
 import { inputClsData } from "@/components/ui/inputCls";
+import { NovoIcon } from "@/components/icons/acao";
 
 const labelCls = "text-app-label font-medium text-lichen";
 const errorCls = "text-app-label text-status-block-text mt-1";
@@ -33,6 +34,7 @@ export function NovaObraPanel({
   const [aberto, setAberto] = useState(false);
   const [nome, setNome] = useState("");
   const [codigo, setCodigo] = useState("");
+  const [contrato, setContrato] = useState("");
   const [tipo, setTipo] = useState(""); // `catalogo:<chave>` ou `cliente:<uuid>`
   const [ano, setAno] = useState("");
   const [loteId, setLoteId] = useState("");
@@ -59,6 +61,7 @@ export function NovaObraPanel({
           projeto_id: projetoId,
           status: "ativo",
           lote_concessao_id: loteId,
+          ...(contrato.trim() ? { contrato } : {}),
           tipo_catalogo: prefixo === "catalogo" ? valor : "",
           tipo_cliente_id: prefixo === "cliente" ? valor : "",
           ano_concessao: ano,
@@ -71,6 +74,7 @@ export function NovaObraPanel({
         if (r.ok) {
           setNome("");
           setCodigo("");
+          setContrato("");
           setTipo("");
           setAno("");
           setLoteId("");
@@ -106,6 +110,18 @@ export function NovaObraPanel({
             placeholder="ex.: Duplicação km 10+000 a 20+500"
           />
           {erro("nome") && <p className={errorCls}>{erro("nome")}</p>}
+        </label>
+
+        <label className="block">
+          <span className={labelCls}>Contrato (opcional)</span>
+          <input
+            className={inputClsData}
+            value={contrato}
+            onChange={(e) => setContrato(e.target.value)}
+            maxLength={120}
+            placeholder="número ou referência do contrato da obra"
+          />
+          {erro("contrato") && <p className={errorCls}>{erro("contrato")}</p>}
         </label>
 
         <div className="grid grid-cols-2 gap-3">
@@ -221,7 +237,8 @@ export function NovaObraPanel({
         </fieldset>
 
         {state && !state.ok && !state.fieldErrors && <p className={errorCls} role="alert">{state.error}</p>}
-        <button type="submit" className="btn btn-fill btn-sm" disabled={pending}>
+        <button type="submit" className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap" disabled={pending}>
+          <NovoIcon width={20} height={20} />
           {pending ? "Criando…" : "Criar obra"}
         </button>
       </form>
@@ -300,7 +317,8 @@ export function NovoTipoPanel() {
           {erro("familia") && <p className={errorCls}>{erro("familia")}</p>}
         </label>
         {state && !state.ok && !state.fieldErrors && <p className={errorCls} role="alert">{state.error}</p>}
-        <button type="submit" className="btn btn-fill btn-sm" disabled={pending}>
+        <button type="submit" className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap" disabled={pending}>
+          <NovoIcon width={20} height={20} />
           {pending ? "Criando…" : "Criar tipo"}
         </button>
       </form>

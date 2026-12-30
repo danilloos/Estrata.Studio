@@ -38,7 +38,7 @@ export default async function TransferenciasRapPage({
       <BackLink href="/rap" label="Pilhas de RAP" />
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
-          <h1 className="font-sans font-bold text-forest-ink text-2xl">Transferências de RAP</h1>
+          <h1 className="font-display text-app-h1 text-forest-ink">Transferências de RAP</h1>
           <p className="text-app-body text-lichen mt-1">
             RAP levado de uma pilha na rodovia até a baia de uma usina — o caminho "direto da obra"
             já é registrado pela Fresagem.

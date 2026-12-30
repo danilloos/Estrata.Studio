@@ -24,12 +24,13 @@
  */
 
 import type { FichaSpec } from "./_types";
+import { comFaixas } from "./_faixas_campos";
 
 // ----------------------------------------------------------------------------
 // Catálogo FE24 — const única exportada
 // ----------------------------------------------------------------------------
 
-export const FE24_MERLIN_IRI: FichaSpec = {
+export const FE24_MERLIN_IRI: FichaSpec = comFaixas({
   fe_code: "FE24",
   familia: "misturas_asfalticas",
   titulo: "Medição da Irregularidade Longitudinal — Equipamento Merlin",
@@ -103,7 +104,7 @@ export const FE24_MERLIN_IRI: FichaSpec = {
       name: "leituras",
       label: "Leituras Merlin (1 linha por leitura)",
       tipo: "table_log_rows",
-      required: false,
+      required: true, // validar exige ao menos 1 registro preenchido (rascunho segue livre)
       tooltip:
         "Adicione uma linha por leitura do histograma de frequências.",
       logRowsConfig: {
@@ -244,4 +245,4 @@ export const FE24_MERLIN_IRI: FichaSpec = {
   // Ficha de log repetitivo — cálculo é por linha via calcularLinhasLog,
   // fora de calcular()/spec.formulas.
   formulas: [],
-};
+});

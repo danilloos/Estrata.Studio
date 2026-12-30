@@ -27,7 +27,7 @@ export const PALETA_GRUPOS: readonly string[] = [
   "#1d5bbf", "#a36a14", "#7a2251", "#2a4e1c", "#652ea3", "#0891b2", "#92400e", "#515c0b",
 ];
 /** Cinza de contexto: grupo sem lote e linhas esmaecidas. */
-export const COR_GRUPO_NEUTRA = "#889494";
+export const COR_GRUPO_NEUTRA = "#5f686e";
 
 export interface ProjetoNivel { id: string; rotulo_lote: string }
 export interface LoteNivel { id: string; codigo: string; descricao: string | null; projeto_id: string }

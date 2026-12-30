@@ -12,14 +12,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
  * redimensionar conforme a própria tela.
  *
  * `x`/`y` são deslocamento a partir do CENTRO (0,0 = centralizado), não
- * coordenada absoluta: o painel é posicionado por `-translate-x-1/2
- * -translate-y-1/2`, e o deslocamento é aplicado na propriedade `translate`
- * (CSS Transforms L2), que COMPÕE com esses utilitários em vez de
- * sobrescrevê-los — mesma razão pela qual as keyframes do T-159 animam
- * `scale`/`translate` e não `transform`.
+ * coordenada absoluta: o `FormPanel` soma `calc(-50% + x)` na propriedade
+ * `translate` (CSS Transforms L2). No Tailwind 4 `-translate-x-1/2` gera essa
+ * mesma propriedade, então o centro não pode mais vir de classe.
  */
 
-const PREFIXO_STORAGE = "pavicycle_painel_";
+/** Prefixo novo de propósito: o antigo (`pavicycle_painel_`) guardava o tamanho a cada abertura, sem ninguém ter puxado o canto. */
+const PREFIXO_STORAGE = "estrata_painel_";
 /** Quanto do painel precisa continuar alcançável na viewport. */
 const MARGEM_VISIVEL_PX = 80;
 /** Evita gravar em localStorage a cada quadro do redimensionamento. */
@@ -34,6 +33,14 @@ export interface PainelGeometria {
 }
 
 export const GEOMETRIA_PADRAO: PainelGeometria = { x: 0, y: 0, w: null, h: null };
+
+/** Centro (-50%) e deslocamento saem juntos: os dois usam a mesma propriedade `translate`. */
+export function translateDe(g: PainelGeometria): string {
+  return `calc(-50% + ${g.x}px) calc(-50% + ${g.y}px)`;
+}
+
+/** Tamanho escrito no `style` do elemento; vazio = tamanho padrão do CSS. */
+const medidaNoStyle = (v: string): number | null => (v ? parseFloat(v) : null);
 
 function carregar(chave: string): PainelGeometria | null {
   if (typeof window === "undefined") return null;
@@ -118,15 +125,27 @@ export function usePainelFlutuante(chave: string, aberto: boolean) {
     setGeometria((g) => limitarNaViewport(g, el.offsetWidth, el.offsetHeight));
   }, [aberto, geometria.w, geometria.h]);
 
-  // O redimensionamento é do CSS (`resize: both`) — não passa por React.
-  // O observer existe só para PERSISTIR o tamanho que o usuário escolheu.
+  // O redimensionamento é do CSS (`resize: both`): ao puxar o canto, o navegador escreve
+  // `width`/`height` no `style`. Abrir o painel ou o conteúdo crescer não escreve nada ali,
+  // e por isso não vira preferência. Como o painel é centrado, metade da mudança vai para a
+  // posição: o canto oposto fica parado e o canto puxado anda junto com o ponteiro.
   useEffect(() => {
     if (!aberto) return;
     const el = painelRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
 
+    let antes = { w: el.offsetWidth, h: el.offsetHeight };
     const obs = new ResizeObserver(() => {
-      persistir({ ...geometriaRef.current, w: el.offsetWidth, h: el.offsetHeight });
+      const agora = { w: el.offsetWidth, h: el.offsetHeight };
+      const { w: dw, h: dh } = { w: agora.w - antes.w, h: agora.h - antes.h };
+      antes = agora;
+      const g = geometriaRef.current;
+      if (medidaNoStyle(el.style.width) === g.w && medidaNoStyle(el.style.height) === g.h) return;
+      const nova = { x: g.x + dw / 2, y: g.y + dh / 2, w: agora.w, h: agora.h };
+      geometriaRef.current = nova;
+      el.style.translate = translateDe(nova); // já neste quadro, sem esperar o React
+      setGeometria(nova);
+      persistir(nova);
     });
     obs.observe(el);
     return () => obs.disconnect();

@@ -1,14 +1,10 @@
 import { NavIconBase, type NavIconProps } from "./NavIconBase";
 
-/** Plano de controle: Lista de verificação. Origem: Lucide (list-checks), ISC. */
+/** Plano de controle. Desenho próprio. */
 export function PlanoControleIcon(props: NavIconProps) {
   return (
-    <NavIconBase {...props}>
-      <path d="M13 5h8" />
-      <path d="M13 12h8" />
-      <path d="M13 19h8" />
-      <path d="m3 17 2 2 4-4" />
-      <path d="m3 7 2 2 4-4" />
+    <NavIconBase cheio="M2.6 2.6h5.8v5.8H2.6z" {...props}>
+      <path d="M11.5 5.5H21M11.5 12H21M11.5 18.5H21M3.5 10h4v4h-4zM3.5 16.5h4v4h-4z" />
     </NavIconBase>
   );
 }

@@ -11,8 +11,8 @@
  * 2. Validar — form `novoStatus=validado` (justificativa ≥20 chars, 2026-08-29).
  * 3. Repetir — form `novoStatus=repetido` (justificativa ≥20 chars).
  * 4. Descartar — form `novoStatus=descartado` (justificativa ≥20 chars).
- * 5. Exportar Excel — `<Link>` para `/api/fichas/[id]/export?format=xlsx`.
- * 6. Exportar PDF — `<Link>` para `/api/fichas/[id]/export?format=pdf`.
+ * 5. Exportar Excel — `<a>` comum (não `<Link>`: o prefetch executaria a rota) para `/api/fichas/[id]/export?format=xlsx`.
+ * 6. Exportar PDF — `<a>` comum para `/api/fichas/[id]/export?format=pdf`.
  * 7. Ver histórico  — toggle `<GradeHistoricoModal>`.
  *
  * **Visibilidade condicional (spec §6.5.5):**
@@ -38,9 +38,10 @@
  */
 
 import { useCallback, useState, type FormEvent } from "react";
-import Link from "next/link";
 import clsx from "clsx";
 import {
+ROTULO_DEVOLVER,
+ehDevolucao,
 FICHA_ACAO_LABEL,
 FICHA_TRANSICOES,
 exigeJustificativaFicha,
@@ -52,7 +53,19 @@ updateFichaStatusAction,
 type UpdateFichaStatusState,
 } from "@/app/(operacao)/fichas/actions";
 import type { FichaVersaoRow } from "@/lib/ficha/schema";
+import { BOTAO_PDF_NAO_VALIDADO, fichaPrecisaDeMarca } from "@/lib/ficha/emissao";
+import { usePodeEscrever } from "@/lib/hooks/usePodeEscrever";
 import { GradeHistoricoModal } from "./GradeHistoricoModal";
+import {
+DescartarRascunhoIcon,
+ExportarPdfIcon,
+ExportarPlanilhaIcon,
+ReabrirIcon,
+ReprovarIcon,
+SalvarIcon,
+TentarDeNovoIcon,
+ValidarIcon,
+} from "@/components/icons/acao";
 
 export interface GradeActionBarProps {
 readonly fichaId: string;
@@ -73,6 +86,21 @@ readonly autoSaveStatus?: "idle" | "saving" | "saved" | "error" | "conflict";
 * (`EXPORTERS`) — sem exportador o botão some, em vez de levar a um 501.
 */
 readonly excelDisponivel?: boolean;
+/**
+* 0227: o laboratório descarta só o próprio rascunho (`podeDescartarFicha`, decidido em page.tsx).
+* Padrão `true`: quem já escrevia na obra não muda.
+*/
+readonly podeDescartar?: boolean;
+/**
+* 0227: destinos que `podeTransitarFicha` aceita para esta ficha, decididos em page.tsx (laboratório). Sem a lista,
+* vale a máquina de estados de sempre.
+*/
+readonly destinosPermitidos?: readonly string[];
+/**
+ * 0228: baixar a ficha. Decidido em page.tsx por `exportacoesDaFicha` (a mesma função da rota): sem permissão, sem botão.
+ * Antes da validação o PDF diz "(não validado)". Padrão `true`.
+ */
+readonly exportDisponivel?: boolean;
 readonly className?: string;
 }
 
@@ -84,17 +112,23 @@ versoes,
 onSaveManual,
 autoSaveStatus,
 excelDisponivel = true,
+podeDescartar = true,
+destinosPermitidos,
+exportDisponivel = true,
 className,
 }: GradeActionBarProps) {
 const isTerminal = isFichaStatusTerminal(status);
+// P-05: papel de consulta não vê botão de escrita (as células usam o mesmo hook).
+const podeEscrever = usePodeEscrever();
 const [historicoOpen, setHistoricoOpen] = useState(false);
 const [saving, setSaving] = useState(false);
 
-const permitted = FICHA_TRANSICOES[status];
+const permitted = FICHA_TRANSICOES[status].filter((d) => !destinosPermitidos || destinosPermitidos.includes(d));
 
 // Validar visível quando: status permite transição para "validado" E
 // role gate ok E não terminal.
 const podeValidarVisible =
+podeEscrever &&
 !isTerminal &&
 permitted.includes("validado") &&
 podeValidar;
@@ -105,27 +139,33 @@ podeValidar;
 // automática ficava inalcançável pra quase todo o catálogo). Reusa
 // `podeValidar` como o mesmo gate de papel do Validar — `exigeValidador`
 // exige o mesmo papel (admin/gestor) pros dois destinos.
+// P-02: validado/reprovado são "terminais" só para edição; a reabertura
+// (validado → reprovado/repetido, reprovado → repetido) vem da máquina de
+// estados, então Reprovar/Repetir/Descartar seguem `permitted`, não `isTerminal`.
 const podeReprovarVisible =
-!isTerminal &&
+podeEscrever &&
 permitted.includes("reprovado") &&
 podeValidar;
 
 // Repetir visível quando: status permite transição para "repetido" E
-// role gate ok E não terminal — `exigeValidador` cobre "repetido" também,
+// role gate ok — `exigeValidador` cobre "repetido" também,
 // então sem o gate o operador via o botão e a action recusava.
 const podeRepetirVisible =
-!isTerminal && permitted.includes("repetido") && podeValidar;
+podeEscrever && permitted.includes("repetido") && podeValidar;
 
-// Descartar visível quando: status permite transição para "descartado" E
-// não terminal.
+// Devolver para correção (DECISÃO-368): quem valida manda a ficha em ensaio de volta a rascunho, com motivo; não abre NC.
+const podeDevolverVisible =
+podeEscrever && permitted.includes("rascunho") && ehDevolucao(status, "rascunho", podeValidar);
+
+// Descartar visível quando: status permite transição para "descartado".
 const podeDescartarVisible =
-!isTerminal && permitted.includes("descartado");
+podeEscrever && podeDescartar && permitted.includes("descartado");
 
 // Salvar visível quando: onSaveManual fornecido E não terminal E auto-save
 // está em estado idle/saved/error (não saving ativo do auto-save; mas
 // permitimos override para que user possa forçar flush mesmo com auto-save
 // em saving desde que our local saving flag esteja false).
-const podeSalvarVisible = !isTerminal && !!onSaveManual;
+const podeSalvarVisible = podeEscrever && !isTerminal && !!onSaveManual;
 
 // A6: avanço de status (rascunho → coleta/ensaio, coleta/repetido → ensaio).
 // Sem justificativa; gate de papel só ao reabrir ficha finalizada
@@ -135,7 +175,7 @@ const podeSalvarVisible = !isTerminal && !!onSaveManual;
 // já esconde o botão em validado/reprovado/descartado.
 // T-272 F4: a ficha finalizada (`repetido`) só reabre com validador (gestor/admin).
 const destinosAvanco = (["em_coleta", "em_ensaio"] as const).filter(
-(d) => permitted.includes(d) && (!isTerminal || podeValidar)
+(d) => podeEscrever && permitted.includes(d) && (!isTerminal || podeValidar)
 );
 
 const handleSave = useCallback(async () => {
@@ -178,7 +218,7 @@ type="button"
 onClick={handleSave}
 disabled={isSalvaDisabled}
 className={clsx(
-"px-3 py-2.5 min-h-11 rounded-md text-app-body font-semibold",
+"inline-flex items-center gap-2 px-3 py-2.5 min-h-11 rounded-md text-app-body font-semibold",
 "bg-parchment text-forest-ink hover:bg-parchment/80",
 "disabled:opacity-50 disabled:cursor-not-allowed",
 "transition-colors duration-100"
@@ -187,6 +227,7 @@ title="Forçar salvamento imediato (ignora debounce de 1500ms)"
 data-testid="grade-action-salvar"
 data-saving={saving ? "true" : undefined}
 >
+<SalvarIcon width={20} height={20} />
 {saving ? "Salvando…" : "Salvar rascunho"}
 </button>
 )}
@@ -216,6 +257,15 @@ tone="danger"
 />
 )}
 
+{podeDevolverVisible && (
+<FormTransicaoAcaoRapida
+fichaId={fichaId}
+target="rascunho"
+tone="attention"
+devolucao
+/>
+)}
+
 {podeRepetirVisible && (
 <FormTransicaoAcaoRapida
 fichaId={fichaId}
@@ -238,38 +288,42 @@ tone="danger"
 className="flex flex-wrap items-center gap-2 max-w-full"
 data-testid="grade-action-bar-export-group"
 >
-{excelDisponivel && (
-<Link
+{exportDisponivel && excelDisponivel && (
+<a
 href={`/api/fichas/${fichaId}/export?format=xlsx`}
 className={clsx(
-"px-3 py-2.5 min-h-11 rounded-md text-app-body font-semibold",
+"inline-flex items-center gap-2 px-3 py-2.5 min-h-11 rounded-md text-app-body font-semibold",
 "border border-parchment text-forest-ink",
 "hover:bg-parchment/60 transition-colors duration-100"
 )}
 data-testid="grade-action-export-xlsx"
 download
 >
+<ExportarPlanilhaIcon width={20} height={20} />
 Exportar Excel
-</Link>
+</a>
 )}
-<Link
+{exportDisponivel && (
+<a
 href={`/api/fichas/${fichaId}/export?format=pdf`}
 className={clsx(
-"px-3 py-2.5 min-h-11 rounded-md text-app-body font-semibold",
+"inline-flex items-center gap-2 px-3 py-2.5 min-h-11 rounded-md text-app-body font-semibold",
 "border border-parchment text-forest-ink",
 "hover:bg-parchment/60 transition-colors duration-100"
 )}
 data-testid="grade-action-export-pdf"
 download
 >
-Exportar PDF
-</Link>
+<ExportarPdfIcon width={20} height={20} />
+{fichaPrecisaDeMarca(status) ? BOTAO_PDF_NAO_VALIDADO : "Exportar PDF"}
+</a>
+)}
 <button
 type="button"
 onClick={() => setHistoricoOpen(true)}
 className={clsx(
 "px-3 py-2.5 min-h-11 rounded-md text-app-body font-semibold",
-"bg-forest-ink text-parchment hover:bg-forest-ink-hover",
+"bg-accent-700 text-paper hover:bg-accent-900",
 "transition-colors duration-100"
 )}
 data-testid="grade-action-historico"
@@ -306,20 +360,23 @@ interface FormTransicaoAcaoRapidaProps {
 fichaId: string;
 target: FichaStatus;
 tone: Tone;
+/** Volta a rascunho pedida por quem valida: outro rótulo e motivo obrigatório. */
+devolucao?: boolean;
 }
 
 function FormTransicaoAcaoRapida({
 fichaId,
 target,
 tone,
+devolucao = false,
 }: FormTransicaoAcaoRapidaProps) {
 // T-61.2 (padrão NfeFormPanel): pending manual — React 18 não sustenta
 // isPending de useTransition através de await.
 const [pending, setPending] = useState(false);
 const [state, setState] = useState<UpdateFichaStatusState>(null);
 const [open, setOpen] = useState(false);
-const needsJust = exigeJustificativaFicha(target);
-const label = FICHA_ACAO_LABEL[target];
+const needsJust = devolucao || exigeJustificativaFicha(target);
+const label = devolucao ? ROTULO_DEVOLVER : FICHA_ACAO_LABEL[target];
 
 const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
 e.preventDefault();
@@ -349,6 +406,7 @@ data-testid={`grade-action-${target}`}
 data-target={target}
 data-expanded={undefined}
 >
+<IconeAcaoFicha target={target} />
 {label}
 </button>
 );
@@ -377,8 +435,8 @@ data-exige-justificativa={needsJust ? "true" : "false"}
 <input type="hidden" name="novoStatus" value={target} />
 {needsJust && (
 <label className="block">
-<span className="block text-[11px] uppercase tracking-wide text-lichen font-semibold mb-1">
-Justificativa técnica * (mínimo 20 caracteres)
+<span className="block text-[13px] text-lichen font-semibold mb-1">
+{devolucao ? "O que corrigir" : "Justificativa técnica"} * (mínimo 20 caracteres)
 </span>
 <textarea
 name="justificativa"
@@ -386,8 +444,8 @@ required
 minLength={20}
 maxLength={2000}
 rows={2}
-placeholder="Ex.: Resultado fora da faixa de aceitação — reensaio necessário."
-className="w-full px-2 py-1 border border-parchment rounded text-app-body text-forest-ink resize-y focus:outline-none  focus:ring-1 "
+placeholder={devolucao ? "Ex.: Conferir a massa do corpo de prova 2 e refazer a leitura." : "Ex.: Resultado fora da faixa de aceitação — reensaio necessário."}
+className="w-full px-2 py-1 border border-parchment rounded text-app-body text-forest-ink resize-y focus:outline-hidden  focus:ring-1 "
 data-testid={`grade-action-justificativa-${target}`}
 />
 </label>
@@ -399,6 +457,7 @@ disabled={pending}
 className={clsxButton(tone, pending)}
 data-testid={`grade-action-submit-${target}`}
 >
+<IconeAcaoFicha target={target} />
 {pending ? "Salvando…" : label}
 </button>
 {needsJust && (
@@ -426,6 +485,20 @@ data-testid={`grade-action-error-${target}`}
 );
 }
 
+/** Ícone da transição; destinos sem ícone equivalente na biblioteca ficam só com o texto. */
+const ICONE_ACAO_FICHA: Partial<Record<FichaStatus, typeof SalvarIcon>> = {
+rascunho: ReabrirIcon,
+validado: ValidarIcon,
+reprovado: ReprovarIcon,
+repetido: TentarDeNovoIcon,
+descartado: DescartarRascunhoIcon,
+};
+
+function IconeAcaoFicha({ target }: { target: FichaStatus }) {
+const Icone = ICONE_ACAO_FICHA[target];
+return Icone ? <Icone width={20} height={20} /> : null;
+}
+
 function clsxButton(tone: Tone, pending: boolean): string {
 const toneCls =
 tone === "danger"
@@ -434,9 +507,9 @@ tone === "danger"
 ? "bg-status-warn-dot text-parchment hover:bg-status-warn-text"
 : tone === "success"
 ? "bg-status-ok-dot text-parchment hover:bg-status-ok-text"
-: "bg-forest-ink text-parchment hover:bg-forest-ink-hover";
+: "bg-accent-700 text-paper hover:bg-accent-900";
 return [
-"px-3 py-2.5 min-h-11 rounded-md text-app-body font-semibold",
+"inline-flex items-center gap-2 px-3 py-2.5 min-h-11 rounded-md text-app-body font-semibold",
 "transition-colors duration-100",
 "disabled:opacity-50 disabled:cursor-not-allowed",
 pending ? "cursor-not-allowed" : "cursor-pointer",

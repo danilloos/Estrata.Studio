@@ -16,7 +16,7 @@
 import type { DescargaCreatePayload, OfflineOp, OrigemOffline, SaidaCreatePayload } from "./protocol";
 import { isPermanentErrorCode, temFotosDepois } from "./protocol";
 import type { OfflineStore } from "./db";
-import { listOps, markAttempt, markError, markSyncing, marcarSaidaSincronizada } from "./queue";
+import { dismissOp, listOps, markAttempt, markError, markSyncing, marcarSaidaSincronizada } from "./queue";
 import { recordServerNow } from "./clock";
 import { pertenceAoContexto } from "./origem";
 
@@ -202,7 +202,7 @@ export async function drainQueue(deps: DrainDeps): Promise<DrainResult> {
 
       // ---------------------------------------------------------------- ok:true
       if (response.ok) {
-        await deps.store.delete(op.id);
+        await dismissOp(deps.store, op.id);
         result.synced += 1;
         continue;
       }

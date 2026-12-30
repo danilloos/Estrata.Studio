@@ -1,7 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 // Mocks das deps de IO — zod/catálogo/builders puros rodam de verdade.
 vi.mock("@/lib/auth", () => ({ podeEscrever: vi.fn().mockResolvedValue(true), SO_CONSULTA: "so consulta",
+  podePreencherFicha: vi.fn().mockResolvedValue(true),
   requireUser: vi.fn(async () => ({ id: "user-1" })),
   listAccessibleObras: vi.fn(async () => [
     // id = UUIDS.obra (literal aqui por causa do hoisting do vi.mock)
@@ -36,9 +37,15 @@ vi.mock("@/lib/supabase-server", () => ({
   })),
 }));
 
+vi.mock("@/lib/ficha/laboratorio", () => ({
+  listObrasLaboratorio: async () => [{ id: "22222222-2222-2222-2222-222222222222", nome: "Obra Alfa" }],
+  listEquipamentosLaboratorio: async () => [],
+  ligarEquipamentoFicha: vi.fn(),
+}));
+
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
-import { abrirFichaAction, consultarEquipamentoAction } from "../actions";
+import { abrirFichaAction, abrirFichaLaboratorioAction, consultarEquipamentoAction } from "../actions";
 
 const EQ_ATIVO = {
   id: "11111111-1111-1111-1111-111111111111",
@@ -162,6 +169,24 @@ describe("abrirFichaAction", () => {
     expect(createFicha).not.toHaveBeenCalled();
   });
 
+  it("mistura: segue só na ficha de mistura asfáltica; id malformado é recusado", async () => {
+    createFicha.mockResolvedValue({ id: "ficha-9", unique_id: null });
+    const base = { obraId: UUIDS.obra, trechoId: UUIDS.trecho, etapaObraId: UUIDS.etapa, tracoId: UUIDS.eq };
+    await abrirFichaAction({ ...base, feCode: "FE20" });
+    expect(createFicha.mock.calls[0][1].projeto_dosagem_id).toBe(UUIDS.eq);
+    await abrirFichaAction({ ...base, feCode: "FE02" });
+    expect(createFicha.mock.calls[1][1].projeto_dosagem_id ?? null).toBeNull();
+    const r = await abrirFichaAction({ ...base, feCode: "FE20", tracoId: "x" });
+    expect(!r.ok && r.error).toBe("Mistura inválida");
+  });
+
+  it("laboratório: a mistura escolhida segue para a ficha", async () => {
+    createFicha.mockResolvedValue({ id: "ficha-10", unique_id: null });
+    const r = await abrirFichaLaboratorioAction({ obraId: UUIDS.obra, feCode: "FE34", tracoId: UUIDS.eq });
+    expect(r.ok).toBe(true);
+    expect(createFicha.mock.calls[0][1].projeto_dosagem_id).toBe(UUIDS.eq);
+  });
+
   it("cria rascunho com header do trecho, etapa e comentário — sem equipamento", async () => {
     createFicha.mockResolvedValue({ id: "ficha-2", unique_id: "FE02-2026-000002" });
     const r = await abrirFichaAction({
@@ -180,6 +205,127 @@ describe("abrirFichaAction", () => {
     expect(payload.comentario_etapa).toBe("Base compactada ontem");
     expect(payload.familia).toBe("solos_agregados");
     expect(linkEquipamentosToFicha).not.toHaveBeenCalled();
+  });
+
+  it("ficha com atributo 'obra' (FE36) abre com o nome da obra corrente preenchido", async () => {
+    createFicha.mockResolvedValue({ id: "ficha-36", unique_id: "FE36-2026-000001" });
+    const r = await abrirFichaAction({
+      obraId: UUIDS.obra,
+      trechoId: UUIDS.trecho,
+      etapaObraId: UUIDS.etapa,
+      feCode: "FE36",
+    });
+    expect(r.ok).toBe(true);
+    const [, payload] = createFicha.mock.calls[0];
+    expect(payload.obra).toBe("Obra Alfa");
+    expect(payload.atributos.obra).toBe("Obra Alfa");
+  });
+
+  it("ficha sem atributo 'obra' (FE02) não ganha chave obra em atributos", async () => {
+    createFicha.mockResolvedValue({ id: "ficha-2b", unique_id: "FE02-2026-000003" });
+    await abrirFichaAction({
+      obraId: UUIDS.obra,
+      trechoId: UUIDS.trecho,
+      etapaObraId: UUIDS.etapa,
+      feCode: "FE02",
+    });
+    const [, payload] = createFicha.mock.calls[0];
+    expect(payload.atributos).toEqual({});
+  });
+
+  describe("data da coleta nasce com hoje no fuso da operação", () => {
+    const abrir = (feCode: string) =>
+      abrirFichaAction({
+        obraId: UUIDS.obra,
+        trechoId: UUIDS.trecho,
+        etapaObraId: UUIDS.etapa,
+        feCode,
+      });
+    const agoraEm = (iso: string) => vi.useFakeTimers({ toFake: ["Date"], now: new Date(iso) });
+    afterEach(() => vi.useRealTimers());
+
+    it("ficha com atributo 'data_coleta' (FE36) recebe a data de hoje", async () => {
+      agoraEm("2026-12-16T15:00:00Z");
+      createFicha.mockResolvedValue({ id: "f", unique_id: null });
+      await abrir("FE36");
+      const [, payload] = createFicha.mock.calls[0];
+      expect(payload.atributos.data_coleta).toBe("2026-12-16");
+      expect(payload.data_coleta).toBe("2026-12-16");
+    });
+
+    it("às 23:59 em Brasília (02:59 UTC do dia seguinte) ainda é o dia local", async () => {
+      agoraEm("2026-12-17T02:59:00Z");
+      createFicha.mockResolvedValue({ id: "f", unique_id: null });
+      await abrir("FE36");
+      const [, payload] = createFicha.mock.calls[0];
+      expect(payload.atributos.data_coleta).toBe("2026-12-16");
+    });
+
+    it("à 00:00 em Brasília (03:00 UTC) vira o dia seguinte", async () => {
+      agoraEm("2026-12-17T03:00:00Z");
+      createFicha.mockResolvedValue({ id: "f", unique_id: null });
+      await abrir("FE36");
+      const [, payload] = createFicha.mock.calls[0];
+      expect(payload.atributos.data_coleta).toBe("2026-12-17");
+    });
+
+    it("ficha sem atributo 'data_coleta' (FE02) não ganha a chave", async () => {
+      agoraEm("2026-12-16T15:00:00Z");
+      createFicha.mockResolvedValue({ id: "f", unique_id: null });
+      await abrir("FE02");
+      const [, payload] = createFicha.mock.calls[0];
+      expect(payload.atributos).toEqual({});
+    });
+  });
+
+  it("contrato: a obra não tem contrato cadastrado, então segue 'A definir' e o atributo não é inventado", async () => {
+    createFicha.mockResolvedValue({ id: "f", unique_id: null });
+    await abrirFichaAction({
+      obraId: UUIDS.obra,
+      trechoId: UUIDS.trecho,
+      etapaObraId: UUIDS.etapa,
+      feCode: "FE36",
+    });
+    const [, payload] = createFicha.mock.calls[0];
+    expect(payload.contrato).toBe("A definir");
+    expect(payload.atributos).not.toHaveProperty("contrato");
+  });
+
+  describe("contrato da obra (mig 0198)", () => {
+    const abrir = (feCode: string) =>
+      abrirFichaAction({ obraId: UUIDS.obra, trechoId: UUIDS.trecho, etapaObraId: UUIDS.etapa, feCode });
+    const obraComContrato = (contrato: string | null | undefined) => ({
+      id: UUIDS.obra, nome: "Obra Alfa", codigo: "OA", role: "operador", projeto_id: "p1", projeto_nome: "Concessão Alfa", contrato,
+    });
+    const obrasDevolve = async (contrato: string | null | undefined) => {
+      const { listAccessibleObras } = await import("@/lib/auth");
+      (listAccessibleObras as ReturnType<typeof vi.fn>).mockResolvedValueOnce([obraComContrato(contrato)]);
+    };
+
+    it("obra com contrato vazio ou só espaços conta como sem contrato", async () => {
+      await obrasDevolve("   ");
+      createFicha.mockResolvedValue({ id: "f", unique_id: null });
+      await abrir("FE36");
+      expect(createFicha.mock.calls[0][1].contrato).toBe("A definir");
+    });
+
+    it("obra COM contrato: a ficha nasce com ele na coluna e no atributo 'contrato' da spec", async () => {
+      await obrasDevolve("  CT-123/2026 ");
+      createFicha.mockResolvedValue({ id: "f", unique_id: null });
+      await abrir("FE36");
+      const [, payload] = createFicha.mock.calls[0];
+      expect(payload.contrato).toBe("CT-123/2026");
+      expect(payload.atributos.contrato).toBe("CT-123/2026");
+    });
+
+    it("ficha sem o atributo 'contrato' na spec leva o contrato só na coluna", async () => {
+      await obrasDevolve("CT-123/2026");
+      createFicha.mockResolvedValue({ id: "f", unique_id: null });
+      await abrir("FE02");
+      const [, payload] = createFicha.mock.calls[0];
+      expect(payload.contrato).toBe("CT-123/2026");
+      expect(payload.atributos).not.toHaveProperty("contrato");
+    });
   });
 
   it("cria rascunho e vincula o equipamento quando identificado", async () => {

@@ -44,6 +44,6 @@ describe("ChipCamada (T-266)", () => {
     expect(screen.getByTestId("painel").className).toContain("min-h-11");
     const sobre = screen.getByTestId("mapa").className;
     expect(sobre).not.toContain("min-h-11");
-    expect(sobre).toContain("before:-inset-y-[7px]");
+    expect(sobre).toContain("before:inset-y-[-7px]");
   });
 });
