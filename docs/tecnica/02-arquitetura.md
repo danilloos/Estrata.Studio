@@ -138,7 +138,7 @@ Versões lidas de `app/package-lock.json`, `auth/package-lock.json` e `movel/pac
 
 Imagens do servidor próprio (`deploy/servidor-proprio/docker-compose.yml`): Caddy 2.11.9, PostgREST v16.8, `postgis/postgis:17-3.5`, SeaweedFS 4.57 e Mailpit v1.35.0. O aplicativo e o login usam `node:24-alpine`.
 
-A pasta do app de campo se chama `movel/`, e o pacote se chama `estrata-campo`. Não existe pasta `campo/`.
+A pasta do app de campo se chama `movel/`, e o pacote se chama `pavitrack-campo`. Não existe pasta `campo/`.
 
 ## Sequência: entrada no sistema
 

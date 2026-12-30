@@ -1,10 +1,14 @@
-# Estrata Campo (aplicativo de campo, Android)
+# PaviTrack.Studio Campo (aplicativo de campo, Android)
 
-Aplicativo de campo do Estrata: registro de janela de pavimento e de testemunho, com envio quando há sinal. React Native puro (sem Expo) com TypeScript. Só Android, por arquivo instalável (sem loja). Não há pasta `ios/`.
+Aplicativo de campo do PaviTrack.Studio. Hoje a pessoa entra com o usuário do site e guarda os dados do turno, que abrem sem sinal. O registro de janela de pavimento e de testemunho vem nas próximas etapas. React Native puro (sem Expo) com TypeScript. Só Android, por arquivo instalável (sem loja). Não há pasta `ios/`.
 
 Esta pasta tem `package.json` e `package-lock.json` próprios. Bibliotecas só em `movel/node_modules`. O código puro compartilhado com o site vem de `app/lib` pelo apelido `@/lib/*`. A lista do que o aplicativo pode importar e a guarda que a vigia estão em `app/lib/campo/__tests__/pureza_movel.test.ts`.
 
-O nome do aplicativo na tela é "Estrata Campo" e o pacote do Android é `br.eng.vdcstudio.estrata.campo`. O aplicativo não pede nenhuma permissão. A variante de depuração pede só a internet, para falar com o servidor de desenvolvimento.
+O nome do aplicativo na tela é "PaviTrack.Studio Campo" e o pacote do Android é `br.eng.vdcstudio.pavitrack.campo`. O aplicativo pede só a internet.
+
+## O que fica no aparelho
+
+O token de sessão e os dados do turno ficam num valor só, cifrado com uma chave do Android Keystore (`CofreModule.kt`, `src/sessao.ts`). A senha nunca é guardada. Sair apaga tudo. O endereço do site fica em `src/instalacao.ts`.
 
 ## Regra: pacote de terceiro só dentro de contêiner
 
@@ -37,22 +41,22 @@ O APK de teste leva o JavaScript dentro dele e é assinado com a chave de depura
 1. Prepare a imagem do SDK do Android (uma vez; ocupa cerca de 3 GB, mais o que o Gradle baixa):
 
 ```
-docker build -t estrata-campo-android:teste - < movel/Dockerfile.android
-docker volume create estrata-campo-cache
-docker run --rm -v estrata-campo-cache:/cache alpine sh -c 'mkdir -p /cache/home /cache/gradle && chmod -R 777 /cache'
+docker build -t pavitrack-campo-android:teste - < movel/Dockerfile.android
+docker volume create pavitrack-campo-cache
+docker run --rm -v pavitrack-campo-cache:/cache alpine sh -c 'mkdir -p /cache/home /cache/gradle && chmod -R 777 /cache'
 ```
 
 2. Rode `npm ci` (acima) e compile:
 
 ```
 docker run --rm -u $(id -u):$(id -g) -e HOME=/cache/home -e GRADLE_USER_HOME=/cache/gradle \
-  -v estrata-campo-cache:/cache \
+  -v pavitrack-campo-cache:/cache \
   -v $RAIZ/movel:/w/movel -v $RAIZ/app/lib:/w/app/lib:ro \
-  -w /w/movel/android estrata-campo-android:teste \
+  -w /w/movel/android pavitrack-campo-android:teste \
   ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
 ```
 
-O volume `estrata-campo-cache` guarda o cache do Gradle e a chave de depuração. Ele fica fora do repositório. A primeira compilação baixa bastante coisa e demora; as seguintes são mais rápidas.
+O volume `pavitrack-campo-cache` guarda o cache do Gradle e a chave de depuração. Ele fica fora do repositório. A primeira compilação baixa bastante coisa e demora; as seguintes são mais rápidas.
 
 3. O APK sai em `movel/android/app/build/outputs/apk/release/app-release.apk` (pasta fora do repositório).
 
@@ -63,7 +67,7 @@ O volume `estrata-campo-cache` guarda o cache do Gradle e a chave de depuração
 1. No aparelho, ligue a depuração por USB (Opções do desenvolvedor) e conecte o cabo.
 2. No computador, com o `adb` do Android instalado: `adb install -r movel/android/app/build/outputs/apk/release/app-release.apk`.
 3. Sem `adb`: copie o APK para o aparelho, abra o arquivo e permita "instalar apps desconhecidos" para o aplicativo de arquivos.
-4. Abra "Estrata Campo". A tela mostra o nome e a versão.
+4. Abra "PaviTrack.Studio Campo". A tela de entrada mostra o nome e a versão.
 
 ## Servidor de desenvolvimento (opcional)
 

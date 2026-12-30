@@ -44,17 +44,17 @@ describe("versões", () => {
 describe("identificação do aplicativo", () => {
   it("o pacote do Android é o do aplicativo de campo", () => {
     const gradle = lerGradle();
-    expect(gradle).toContain('namespace "br.eng.vdcstudio.estrata.campo"');
-    expect(gradle).toContain('applicationId "br.eng.vdcstudio.estrata.campo"');
+    expect(gradle).toContain('namespace "br.eng.vdcstudio.pavitrack.campo"');
+    expect(gradle).toContain('applicationId "br.eng.vdcstudio.pavitrack.campo"');
   });
 
-  it("o nome na tela do aparelho é Estrata Campo e o componente registrado é o da atividade principal", () => {
+  it("o nome na tela do aparelho é PaviTrack.Studio Campo e o componente registrado é o da atividade principal", () => {
     const nomes = readFileSync(path.resolve(__dirname, "../../android/app/src/main/res/values/strings.xml"), "utf8");
-    expect(nomes).toContain('<string name="app_name">Estrata Campo</string>');
+    expect(nomes).toContain('<string name="app_name">PaviTrack.Studio Campo</string>');
     const app = lerJson("../../app.json");
-    expect(app.displayName).toBe("Estrata Campo");
+    expect(app.displayName).toBe("PaviTrack.Studio Campo");
     const atividade = readFileSync(
-      path.resolve(__dirname, "../../android/app/src/main/java/br/eng/vdcstudio/estrata/campo/MainActivity.kt"),
+      path.resolve(__dirname, "../../android/app/src/main/java/br/eng/vdcstudio/pavitrack/campo/MainActivity.kt"),
       "utf8",
     );
     expect(atividade).toContain(`getMainComponentName(): String = "${app.name}"`);
@@ -62,8 +62,10 @@ describe("identificação do aplicativo", () => {
 });
 
 describe("permissões do Android", () => {
-  it("o manifesto principal não pede nenhuma permissão (sem rede, câmera nem localização por enquanto)", () => {
+  it("o manifesto principal pede só a internet (sem câmera nem localização por enquanto)", () => {
     const manifesto = readFileSync(path.resolve(__dirname, "../../android/app/src/main/AndroidManifest.xml"), "utf8");
-    expect(manifesto).not.toContain("uses-permission");
+    expect([...manifesto.matchAll(/uses-permission[^>]*android:name="([^"]+)"/g)].map((p) => p[1])).toEqual([
+      "android.permission.INTERNET",
+    ]);
   });
 });
