@@ -71,6 +71,21 @@ const linha = (texto: string) => screen.getByText(texto).closest("tr")!;
 
 beforeEach(() => vi.resetAllMocks());
 
+describe("falha de leitura na conta", () => {
+  it("sem as obras ou sem as opções de pedido, a tela diz e não some com o botão em silêncio", () => {
+    ver(GESTOR, { obrasSaida: null, opcoesPedido: "falha" });
+    expect(botao("Saída direta")).toBeNull();
+    const avisos = screen.getAllByRole("status").map((a) => a.textContent);
+    expect(avisos).toContain("Não foi possível ler as obras que recebem saída direta. Atualize a página.");
+    expect(avisos).toContain("Não foi possível ler as opções de novo pedido. Atualize a página.");
+  });
+
+  it("quem não gere nem recebe não vê os avisos", () => {
+    ver(LEITOR, { obrasSaida: null, opcoesPedido: "falha" });
+    expect(screen.queryAllByRole("status")).toHaveLength(0);
+  });
+});
+
 describe("painel com saldo", () => {
   const painel = (c: ContaVista) => render(<PainelLigantes contas={[c]} opcoesPedido={null} opcoesChegada={[]} podeReceber={false} />);
 

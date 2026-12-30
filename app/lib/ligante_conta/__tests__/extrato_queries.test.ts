@@ -151,6 +151,11 @@ describe("extrato e consumo", () => {
     };
     expect(await obrasDaUsina("u1")).toEqual([{ id: "o1", nome: "Obra Norte" }, { id: "o2", nome: "Obra Sul" }]);
   });
+
+  it("erro ao ler as obras é nulo, não lista vazia: a tela avisa", async () => {
+    h.tabelas.usina_obra = { data: null, error: { code: "XX000" } };
+    expect(await obrasDaUsina("u1")).toBeNull();
+  });
 });
 
 describe("calcularMedicao: a prévia vem do banco", () => {

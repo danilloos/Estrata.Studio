@@ -7,12 +7,13 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { situacaoConta } from "@/lib/domain/ligante/conta";
 import type { ContaVista, OpcoesPedido } from "@/lib/ligante_conta/schema";
 import { diaMes, ROTULO_CONTA, STATUS_CONTA, textoT, type OpcaoDeChegada } from "@/lib/ligante_conta/status";
-import { ConfirmarChegadaPanel, NovoPedidoPanel } from "./Paineis";
+import { AvisoLeitura } from "./AcaoPanel";
+import { AbrirContaPanel, ConfirmarChegadaPanel, NovoPedidoPanel } from "./Paineis";
 
 export interface PainelLigantesProps {
   contas: ContaVista[];
-  /** Usinas, obras, ligantes e fornecedores que a sessão pode pedir; nulo = a sessão não pede em nenhuma usina. */
-  opcoesPedido: OpcoesPedido | null;
+  /** Usinas, obras, ligantes e fornecedores que a sessão pode pedir; nulo = a sessão não pede em nenhuma usina; `falha` = não foi possível ler. */
+  opcoesPedido: OpcoesPedido | "falha" | null;
   opcoesChegada: OpcaoDeChegada[];
   /** A sessão pode confirmar chegada em alguma das usinas do painel. */
   podeReceber: boolean;
@@ -58,12 +59,18 @@ export function PainelLigantes({ contas, opcoesPedido, opcoesChegada, podeRecebe
       {(podeReceber || opcoesPedido) && (
         <div className="flex flex-wrap items-center gap-3">
           {podeReceber && <ConfirmarChegadaPanel opcoes={opcoesChegada} />}
-          {opcoesPedido && <NovoPedidoPanel opcoes={opcoesPedido} />}
+          {opcoesPedido === "falha" && <AvisoLeitura oQue="as opções de novo pedido" />}
+          {opcoesPedido && opcoesPedido !== "falha" && (
+            <>
+              <AbrirContaPanel opcoes={opcoesPedido} />
+              <NovoPedidoPanel opcoes={opcoesPedido} />
+            </>
+          )}
         </div>
       )}
       {contas.length === 0 ? (
         <div className="rounded-card bg-section-registry elev-lattice">
-          <EmptyState titulo="Nenhuma conta de ligante ainda" descricao="A conta de uma usina e de um ligante nasce no primeiro pedido." />
+          <EmptyState titulo="Nenhuma conta de ligante ainda" descricao="A conta de uma usina e de um ligante nasce no primeiro pedido, ou quando o gestor a abre sem pedido." />
         </div>
       ) : (
         <>

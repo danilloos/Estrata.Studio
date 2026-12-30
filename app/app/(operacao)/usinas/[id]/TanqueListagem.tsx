@@ -10,7 +10,7 @@ import { useRouter } from "next/navigation";
 import { usePodeEscrever } from "@/lib/hooks/usePodeEscrever";
 import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
 import { nivelPct, type TanqueLiganteRow } from "@/lib/tanque_ligante/schema";
-import { AcaoPanel, Campo, campoCls } from "@/app/(operacao)/ligantes/AcaoPanel";
+import { AcaoPanel, AvisoLeitura, Campo, campoCls } from "@/app/(operacao)/ligantes/AcaoPanel";
 import { definirDensidadeTanqueAction, desativarTanqueLiganteAction } from "./actions";
 import { formatDecimalAte } from "@/lib/domain/format";
 import { formatNumeroPtBr } from "@/lib/form/parse-form-value";
@@ -18,7 +18,8 @@ import { diaMes } from "@/lib/ligante_conta/status";
 
 export interface TanqueListagemProps {
   usinaId: string;
-  rows: TanqueLiganteRow[];
+  /** Nulo = não foi possível ler. */
+  rows: TanqueLiganteRow[] | null;
 }
 
 export function TanqueListagem({ usinaId, rows }: TanqueListagemProps) {
@@ -27,6 +28,7 @@ export function TanqueListagem({ usinaId, rows }: TanqueListagemProps) {
   const podeEscrever = usePodeEscrever();
   const [desativando, setDesativando] = useState<string | null>(null);
 
+  if (rows === null) return <AvisoLeitura oQue="os tanques" />;
   if (rows.length === 0) {
     return (
       <div className="bg-paper border border-subtle rounded-lg p-8 text-center">

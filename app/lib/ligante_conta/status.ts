@@ -7,7 +7,7 @@ import type { SituacaoEntrega, SituacaoPedido } from "@/lib/domain/ligante/pedid
 import type { StatusBadgeStatus } from "@/lib/domain/types";
 import { formatDecimalAte } from "@/lib/domain/format";
 import { paraCampoLocal } from "@/lib/domain/testemunho/extracao";
-import type { ContaVista, MovimentoVista } from "./schema";
+import type { ContaVista, MovimentoVista, RecebimentoVista } from "./schema";
 
 /** Toneladas para a tela: vírgula decimal, sinal de menos de verdade (zero não leva sinal) e espaço que não quebra a linha. */
 export const textoT = (n: number) => `${formatDecimalAte(n || 0, 3).replace("-", "−")}\u00a0t`;
@@ -24,6 +24,10 @@ export function diaHora(instante: string): string {
   return `${diaMes(instante)}, ${Number(h)}h${min === "00" ? "" : min}`;
 }
 export const textoTComSinal = (n: number) => (n > 0 ? `+${textoT(n)}` : textoT(n));
+
+/** Nota da chegada: "131, série 1". Chegada de antes da 0255 não tem a série. */
+export const textoNota = (r: Pick<RecebimentoVista, "notaNumero" | "notaSerie"> | null) =>
+  r?.notaNumero ? `${r.notaNumero}, ${r.notaSerie ? `série ${r.notaSerie}` : "série não informada"}` : "Sem nota";
 
 export const ROTULO_CONTA: Record<SituacaoConta, string> = {
   nao_aberta: "Conta não aberta",

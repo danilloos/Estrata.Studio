@@ -117,7 +117,7 @@ export default async function HomePage({
           {avisoLigante && (
             <aside role="status" className="rounded-card bg-section-overview px-4 py-1 text-forest-ink">
               <Link href="/ligantes" className="inline-flex min-h-[44px] items-center text-app-body underline underline-offset-2">
-                {textoAvisoSaldo(avisoLigante)} Ver ligantes
+                {avisoLigante === "indisponivel" ? "Não foi possível ler o saldo das contas de ligante." : textoAvisoSaldo(avisoLigante)} Ver ligantes
               </Link>
             </aside>
           )}

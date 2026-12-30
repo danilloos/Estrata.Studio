@@ -7,6 +7,7 @@ const h = vi.hoisted(() => ({
   podeMarcar: vi.fn(),
   usinaDoAlvo: vi.fn(),
   q: {
+    abrirConta: vi.fn(),
     criarPedido: vi.fn(),
     marcarACaminho: vi.fn(),
     confirmarChegada: vi.fn(),
@@ -31,9 +32,11 @@ vi.mock("@/lib/auth", () => ({
   podeMarcarLigante: h.podeMarcar,
 }));
 vi.mock("@/lib/ligante_conta/queries", () => ({ usinaDoAlvo: h.usinaDoAlvo, ...h.q }));
+vi.mock("next/navigation", () => ({ redirect: (url: string) => { throw new Error(`REDIRECT:${url}`); } }));
 vi.mock("next/cache", () => ({ revalidatePath: h.revalidate }));
 
 import {
+  abrirContaAction,
   anularMedicaoAction,
   anularSaidaDiretaAction,
   calcularMedicaoAction,
@@ -52,8 +55,8 @@ import {
 const ID = "00000000-0000-4000-8000-000000000001";
 const USINA = "00000000-0000-4000-8000-0000000000a1";
 const pedido = { usinaId: USINA, liganteId: ID, obraId: ID, fornecedorId: ID, toneladas: "120", previstoPara: "", observacao: "" };
-const chegada = { alvo: "entrega", id: ID, peso: "29,6", notaNumero: "131", tanqueId: "", chegouEm: "2026-12-16T09:20" };
-const correcao = { entregaId: ID, peso: "29,6", notaNumero: "131", tanqueId: "", chegouEm: "2026-12-16T09:20", motivo: "peso errado" };
+const chegada = { alvo: "entrega", id: ID, peso: "29,6", notaNumero: "131", notaSerie: "1", tanqueId: "", chegouEm: "2026-12-16T09:20" };
+const correcao = { entregaId: ID, peso: "29,6", notaNumero: "131", notaSerie: "1", tanqueId: "", chegouEm: "2026-12-16T09:20", motivo: "peso errado" };
 const medicao = { contaId: ID, medidoEm: "2026-12-16T07:30", tanques: [{ tanqueId: ID, volume: "70", temperatura: "150", toneladas: "68,2" }], total: "", observacao: "" };
 const saida = { contaId: ID, obraId: ID, toneladas: "3,5", saiuEm: "2026-12-16T09:20", observacao: "" };
 
@@ -116,6 +119,28 @@ describe.each(CASOS)("%s", (_nome, agir, funcao, gravar) => {
   });
 });
 
+describe("abrir conta sem pedido", () => {
+  const conta = { usinaId: USINA, liganteId: ID };
+
+  it("o gestor da usina abre e vai para a conta, onde registra a primeira medição", async () => {
+    h.q.abrirConta.mockResolvedValue({ ok: true, id: "c9" });
+    await expect(abrirContaAction(conta)).rejects.toThrow("REDIRECT:/ligantes/c9");
+    expect(h.podeGerir).toHaveBeenCalledWith(USINA);
+    expect(h.revalidate).toHaveBeenCalledWith("/ligantes", "layout");
+  });
+
+  it("quem não gere, dado inválido e recusa do banco: a frase volta e a tela não muda", async () => {
+    h.podeGerir.mockResolvedValue(false);
+    expect((await abrirContaAction(conta)).ok).toBe(false);
+    expect(await abrirContaAction({ ...conta, liganteId: "" })).toMatchObject({ ok: false, fieldErrors: { liganteId: "Escolha o ligante." } });
+    expect(h.q.abrirConta).not.toHaveBeenCalled();
+    h.podeGerir.mockResolvedValue(true);
+    h.q.abrirConta.mockResolvedValue({ ok: false, error: "Usina não encontrada." });
+    expect(await abrirContaAction(conta)).toEqual({ ok: false, error: "Usina não encontrada." });
+    expect(h.revalidate).not.toHaveBeenCalled();
+  });
+});
+
 describe("validação e resposta", () => {
   it("dado inválido volta com o erro de campo, sem consultar papel nem gravar", async () => {
     const r = await confirmarChegadaAction({ ...chegada, notaNumero: "" });
@@ -139,7 +164,7 @@ describe("validação e resposta", () => {
 
   it("os valores chegam ao banco já convertidos", async () => {
     await confirmarChegadaAction(chegada);
-    expect(h.q.confirmarChegada).toHaveBeenCalledWith({ alvo: "entrega", id: ID, peso: 29.6, notaNumero: "131", tanqueId: null, chegouEm: "2026-12-16T09:20:00-03:00", densidade20: null });
+    expect(h.q.confirmarChegada).toHaveBeenCalledWith({ alvo: "entrega", id: ID, peso: 29.6, notaNumero: "131", notaSerie: "1", tanqueId: null, chegouEm: "2026-12-16T09:20:00-03:00", densidade20: null });
     await definirMinimoAction({ contaId: ID, toneladas: "" });
     expect(h.q.definirMinimo).toHaveBeenCalledWith({ contaId: ID, toneladas: null });
   });

@@ -81,6 +81,10 @@ describe("LIMITE_PARAMETROS", () => {
   });
 });
 
+it("temperatura da mistura: a tela diz que o valor é do sistema, sem citar norma", () => {
+  expect(LIMITE_TIPO_NORMA.temperatura_mistura).toBe("Padrão do sistema, sem fonte confirmada");
+});
+
 describe("DECISÃO-53 f: tipo_criterio coerente com CAMPO_DIRECAO", () => {
   it("espessura_fina_cm: direção min (maior = mais restritivo) → critério mínimo", () => {
     const p = LIMITE_PARAMETROS.find((x) => x.campo === "espessura_fina_cm");

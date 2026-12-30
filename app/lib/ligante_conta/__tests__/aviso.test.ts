@@ -4,12 +4,13 @@ const h = vi.hoisted(() => ({
   contas: { data: [] as unknown[] | null, error: null as unknown },
   rpc: vi.fn(),
   podeGerir: vi.fn<(usina: string) => Promise<boolean>>(),
+  podeGerirObra: vi.fn<() => Promise<boolean>>(),
   warn: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/logger", () => ({ logger: { warn: h.warn, error: vi.fn() } }));
-vi.mock("@/lib/auth", () => ({ podeGerirLigante: h.podeGerir }));
+vi.mock("@/lib/auth", () => ({ podeGerirLigante: h.podeGerir, podeGerirUsina: h.podeGerirObra }));
 vi.mock("@/lib/supabase-server", () => ({
   createServerClient: async () => ({
     rpc: h.rpc,
@@ -32,6 +33,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.contas = { data: [], error: null };
   h.podeGerir.mockResolvedValue(true);
+  h.podeGerirObra.mockResolvedValue(true);
   h.rpc.mockResolvedValue({ data: [], error: null });
 });
 
@@ -66,14 +68,15 @@ describe("contasComAviso: o que a página inicial do gestor conta", () => {
     expect(await contasComAviso()).toBeNull();
   });
 
-  it("erro de leitura não derruba a página inicial: sem aviso e com registro; banco antigo nem registra", async () => {
-    h.contas = { data: null, error: { code: "42P01" } };
-    expect(await contasComAviso()).toBeNull();
-    expect(h.warn).not.toHaveBeenCalled();
+  it("erro de leitura não derruba a página inicial: o gestor é avisado, quem não gere não vê nada", async () => {
+    h.contas = { data: null, error: { code: "XX000" } };
+    expect(await contasComAviso()).toBe("indisponivel");
     h.contas = { data: [conta("a", "u1", "40")], error: null };
     h.rpc.mockResolvedValue({ data: null, error: { code: "XX000" } });
+    expect(await contasComAviso()).toBe("indisponivel");
+    expect(h.warn).toHaveBeenCalledTimes(2);
+    h.podeGerirObra.mockResolvedValue(false);
     expect(await contasComAviso()).toBeNull();
-    expect(h.warn).toHaveBeenCalledTimes(1);
   });
 });
 

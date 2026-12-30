@@ -1,10 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import type { ZodType } from "zod";
 import { podeGerirLigante, podeMarcarLigante, podeReceberLigante, requireUser } from "@/lib/auth";
 import { fieldErrorsFrom } from "@/lib/form/field-errors";
 import {
+  abrirConta,
   anularChegada,
   anularMedicao,
   anularSaidaDireta,
@@ -22,6 +24,7 @@ import {
   usinaDoAlvo,
 } from "@/lib/ligante_conta/queries";
 import {
+  ABRIR_CONTA_SCHEMA,
   ANULACAO_SCHEMA,
   ANULAR_MEDICAO_SCHEMA,
   ANULAR_SAIDA_SCHEMA,
@@ -40,7 +43,7 @@ import {
 } from "@/lib/ligante_conta/schema";
 
 /**
- * Conta de ligante (0249 a 0253). Cada ação: sessão, validação, usina do alvo, papel na usina (a mesma função do botão), gravar.
+ * Conta de ligante (0249 a 0253, 0255). Cada ação: sessão, validação, usina do alvo, papel na usina (a mesma função do botão), gravar.
  * O banco confere tudo de novo; aqui a frase de papel sai antes de ir ao banco.
  */
 
@@ -73,6 +76,19 @@ async function executar<T>(
 export async function criarPedidoAction(entrada: Entrada): Promise<AcaoLigante> {
   await requireUser();
   return executar(entrada, PEDIDO_SCHEMA, (v) => v.usinaId, (u) => podeGerirLigante(u), SO_GESTOR, criarPedido);
+}
+
+/** Conta sem pedido. Aberta, a sessão vai para ela: é lá que o gestor registra a primeira medição do tanque. */
+export async function abrirContaAction(entrada: Entrada): Promise<AcaoLigante> {
+  await requireUser();
+  let contaId = "";
+  const r = await executar(entrada, ABRIR_CONTA_SCHEMA, (v) => v.usinaId, (u) => podeGerirLigante(u), SO_GESTOR, async (v) => {
+    const aberta = await abrirConta(v);
+    if (aberta.ok) contaId = aberta.id;
+    return aberta;
+  });
+  if (r.ok) redirect(`/ligantes/${contaId}`);
+  return r;
 }
 
 export async function marcarACaminhoAction(entrada: Entrada): Promise<AcaoLigante> {

@@ -13,7 +13,7 @@ export function LigantesDaUsina({ contas }: { contas: readonly ContaResumo[] | n
         <p className="text-app-body text-lichen">
           {contas === null
             ? "Não foi possível ler as contas de ligante. Atualize a página."
-            : "Esta usina ainda não tem conta de ligante. A conta nasce com o primeiro pedido, em Ligantes."}
+            : "Esta usina ainda não tem conta de ligante. O gestor abre a conta em Ligantes, com ou sem pedido."}
         </p>
       ) : (
         <ul className="bg-paper border border-subtle rounded-lg divide-y divide-subtle">

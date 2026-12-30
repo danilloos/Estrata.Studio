@@ -34891,6 +34891,90 @@ exception when others then perform pg_temp.tp_res('C1590_0254_trilha_da_amostra'
 end $$;
 
 -- ----------------------------------------------------------------------------
+-- 0255: série da nota e conta sem pedido. Casos C1591 a C1595. Usina 253b (sem tanque, conta aberta no C1579), com pedido próprio (`sep`).
+-- ----------------------------------------------------------------------------
+create function pg_temp.se_rec(p_l text, p_num text, p_serie text) returns text language sql as $$
+  select pg_temp.lg_val(p_l, format('select public.ligante_receber_do_pedido(%L, 10, %L, null, null, %L, 1020, %L)::text', pg_temp.lg_k('sep'), p_num, pg_temp.sd_em(2, '08:00'), p_serie)) $$;
+
+-- C1591 — mesma nota com série diferente entra; com a mesma série, escrita de outro jeito, não; sem série em uma das duas, vale só o número.
+do $$
+declare v text; ok boolean;
+begin
+  perform pg_temp.lg_save('sep', 'G', pg_temp.q_criar('00000000-0000-0000-0000-00000025300b', '00000000-0000-0000-0000-0000001710aa', '00000000-0000-0000-0000-00000000a100',
+    '00000000-0000-0000-0000-0000002491f1', 200, 'T255'));
+  v := concat_ws(' ', pg_temp.lg_ok(pg_temp.se_rec('O', 'T255-1', '1')), pg_temp.lg_ok(pg_temp.se_rec('O', 'T255-1', '2')), pg_temp.lg_ok(pg_temp.se_rec('O', 'T255-1', ' 001 ')),
+    pg_temp.lg_ok(pg_temp.se_rec('O', 'T255-1', null)), pg_temp.lg_ok(pg_temp.se_rec('O', 'T255-2', null)), pg_temp.lg_ok(pg_temp.se_rec('O', 'T255-2', '1')),
+    pg_temp.lg_ok(pg_temp.se_rec('O', 'T255-3', '000')), pg_temp.lg_ok(pg_temp.se_rec('O', 'T255-3', '0')), pg_temp.lg_ok(pg_temp.se_rec('O', 'T255-3', 'u.1')), pg_temp.lg_ok(pg_temp.se_rec('O', 'T255-3', 'U 1')));
+  ok := v = 'ok ok E:23505 E:23505 ok E:23505 ok E:23505 ok E:23505';
+  perform pg_temp.tp_res('C1591_0255_nota_repetida_pela_serie', coalesce(ok, false), v);
+exception when others then perform pg_temp.tp_res('C1591_0255_nota_repetida_pela_serie', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1592 — a série fica como foi escrita, sem espaço nas pontas; em branco é nula; até 10 caracteres; corrigir troca; anular repete a que estava.
+do $$
+declare e text; longa text; branco text; grav text; ok boolean;
+begin
+  longa := pg_temp.lg_ok(pg_temp.se_rec('O', 'T255-4', '12345678901'));
+  branco := pg_temp.se_rec('O', 'T255-5', '  ');
+  select coalesce(r.nota_serie, 'nula') into branco from public.ligante_recebimento r where r.entrega_id::text = branco;
+  perform pg_temp.lg_save('se1', 'O', format('select public.ligante_receber_do_pedido(%L, 10, ''T255-4'', null, null, %L, null, '' 003 '')::text', pg_temp.lg_k('sep'), pg_temp.sd_em(2, '08:00')));
+  e := pg_temp.lg_k('se1');
+  perform pg_temp.lg_val('G', format('select public.ligante_recebimento_corrigir(%L, 10, ''T255-4'', null, null, %L, false, ''série certa'', null, ''5'')::text', e, pg_temp.sd_em(2, '08:00')));
+  perform pg_temp.lg_val('G', format('select public.ligante_recebimento_corrigir(%L, null, null, null, null, null, true, ''carga devolvida'')::text', e));
+  select string_agg(coalesce(r.nota_serie, 'nula') || case when r.anulado then ' anulada' else '' end, '/' order by r.numero) into grav from public.ligante_recebimento r where r.entrega_id::text = e;
+  ok := longa = 'E:23514' and grav = '003/5/5 anulada' and branco = 'nula';
+  perform pg_temp.tp_res('C1592_0255_serie_gravada', coalesce(ok, false), format('longa=%s · gravado=%s · em branco=%s', longa, grav, branco));
+exception when others then perform pg_temp.tp_res('C1592_0255_serie_gravada', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1593 — o extrato mostra o número com a série, e só o número quando ela não foi informada.
+do $$
+declare v text; c text; ok boolean;
+begin
+  select conta_id::text into c from public.ligante_pedido where id = pg_temp.lg_k('sep')::uuid;
+  v := pg_temp.lg_val('G', format('select string_agg(nota_numero, ''|'' order by nota_numero) from public.ligante_extrato(%L, null, null, 1000, 0) where nota_numero like ''T255-%%''', c));
+  ok := v = 'T255-1, série 1|T255-1, série 2|T255-2|T255-3, série 000|T255-3, série u.1|T255-5';
+  perform pg_temp.tp_res('C1593_0255_extrato_com_a_serie', coalesce(ok, false), v);
+exception when others then perform pg_temp.tp_res('C1593_0255_extrato_com_a_serie', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1594 — abre a conta sem pedido só o gestor da usina ou o administrador; ligante inativo e usina de outro cliente não; repetir devolve a mesma conta; a primeira medição abre o saldo.
+do $$
+declare lg constant text := '00000000-0000-0000-0000-0000002550aa'; q text; papel text; a1 text; a2 text; inativo text; pedidos int; mede text; saldo text; ok boolean;
+begin
+  insert into public.ligante (id, codigo, nome, categoria, ativo) values (lg::uuid, 'T255-CAP', 'Ligante T255', 'cap_convencional', true);
+  q := format('select public.ligante_conta_abrir(''00000000-0000-0000-0000-00000024800a'', %L)::text', lg);
+  papel := pg_temp.lg_multi('O F R P L B', q);
+  a1 := pg_temp.lg_val('G', q);
+  a2 := pg_temp.lg_val('A', q);
+  update public.ligante set ativo = false where id = lg::uuid;
+  inativo := pg_temp.lg_r('G', q);
+  select count(*) into pedidos from public.ligante_pedido where conta_id::text = a1;
+  mede := concat_ws(' ', pg_temp.lg_r('O', pg_temp.q_med(a1, pg_temp.sd_em(1, '07:00'), '[]', 0)), pg_temp.lg_r('G', pg_temp.q_med(a1, pg_temp.sd_em(1, '07:00'), '[]', 0)));
+  saldo := pg_temp.lg_val('G', format('select trim_scale(saldo_t)::text from public.ligante_contas() where conta_id = %L', a1));
+  ok := papel = 'E:42501 E:42501 E:42501 E:42501 E:42501 E:P0002' and pg_temp.lg_ok(a1) = 'ok' and a1 = a2 and inativo = 'E:23503' and pedidos = 0 and mede = 'E:42501 ok' and saldo = '0';
+  perform pg_temp.tp_res('C1594_0255_conta_sem_pedido', coalesce(ok, false), format('papel=%s · conta=%s · mesma=%s · inativo=%s · pedidos=%s · medir=%s · saldo=%s', papel, pg_temp.lg_ok(a1), a1 = a2, inativo, pedidos, mede, saldo));
+exception when others then perform pg_temp.tp_res('C1594_0255_conta_sem_pedido', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1595 — as funções da tela valem só para quem entrou; a que compara a série e a que grava a chegada são internas; não sobrou versão antiga das funções da chegada.
+do $$
+declare publico text; interno text; quantas int; ok boolean;
+begin
+  select string_agg(p.proname, ',' order by p.proname) into publico from pg_proc p
+   where p.pronamespace = 'public'::regnamespace and p.proname in ('ligante_conta_abrir', 'ligante_receber', 'ligante_receber_do_pedido', 'ligante_recebimento_corrigir', 'ligante_extrato')
+     and has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute') and p.prosecdef;
+  select string_agg(p.proname, ',' order by p.proname) into interno from pg_proc p
+   where p.pronamespace = 'public'::regnamespace and p.proname in ('fn_ligante_serie_chave', 'fn_ligante_recebimento_grava')
+     and not has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute');
+  select count(*) into quantas from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('ligante_receber', 'ligante_receber_do_pedido', 'ligante_recebimento_corrigir', 'fn_ligante_recebimento_grava');
+  ok := publico = 'ligante_conta_abrir,ligante_extrato,ligante_receber,ligante_receber_do_pedido,ligante_recebimento_corrigir'
+    and interno = 'fn_ligante_recebimento_grava,fn_ligante_serie_chave' and quantas = 4;
+  perform pg_temp.tp_res('C1595_0255_permissao_das_funcoes', coalesce(ok, false), format('públicas=%s · internas=%s · funções da chegada=%s', publico, interno, quantas));
+exception when others then perform pg_temp.tp_res('C1595_0255_permissao_das_funcoes', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------
 \echo 'Resultados do teste de isolamento RLS:'

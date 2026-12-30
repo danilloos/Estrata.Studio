@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  ABRIR_CONTA_SCHEMA,
   ANULACAO_SCHEMA,
   A_CAMINHO_SCHEMA,
   CANCELAMENTO_SCHEMA,
@@ -49,7 +50,7 @@ describe("A_CAMINHO_SCHEMA", () => {
 });
 
 describe("CHEGADA_SCHEMA", () => {
-  const base = { alvo: "entrega", id: ID, peso: "29,6", notaNumero: " 131 ", tanqueId: ID2, chegouEm: "2026-12-16T09:20" };
+  const base = { alvo: "entrega", id: ID, peso: "29,6", notaNumero: " 131 ", notaSerie: " 1 ", tanqueId: ID2, chegouEm: "2026-12-16T09:20" };
 
   it("aceita, apara a nota e devolve a hora de Brasília como instante", () => {
     expect(CHEGADA_SCHEMA.parse(base)).toEqual({
@@ -57,6 +58,7 @@ describe("CHEGADA_SCHEMA", () => {
       id: ID,
       peso: 29.6,
       notaNumero: "131",
+      notaSerie: "1",
       tanqueId: ID2,
       chegouEm: "2026-12-16T09:20:00-03:00",
       densidade20: null,
@@ -80,6 +82,11 @@ describe("CHEGADA_SCHEMA", () => {
     expect(CHEGADA_SCHEMA.safeParse({ ...base, notaNumero: "9".repeat(61) }).success).toBe(false);
   });
 
+  it("a série da nota é obrigatória e vai até 10 caracteres", () => {
+    expect(msg(CHEGADA_SCHEMA.safeParse({ ...base, notaSerie: "  " }))).toBe("Informe a série da nota fiscal.");
+    expect(msg(CHEGADA_SCHEMA.safeParse({ ...base, notaSerie: "1".repeat(11) }))).toBe("A série da nota pode ter até 10 caracteres.");
+  });
+
   it("a chegada sempre leva data e hora, e não pode ser no futuro", () => {
     expect(msg(CHEGADA_SCHEMA.safeParse({ ...base, chegouEm: "" }))).toBe("Informe a data e a hora da chegada.");
     expect(CHEGADA_SCHEMA.safeParse({ ...base, chegouEm: "2026-12-16" }).success).toBe(false);
@@ -94,7 +101,7 @@ describe("CHEGADA_SCHEMA", () => {
 });
 
 describe("CORRECAO_SCHEMA e ANULACAO_SCHEMA", () => {
-  const dados = { entregaId: ID, peso: "29,6", notaNumero: "131", tanqueId: "", chegouEm: "2026-12-16T09:20", motivo: " digitei o peso errado " };
+  const dados = { entregaId: ID, peso: "29,6", notaNumero: "131", notaSerie: "1", tanqueId: "", chegouEm: "2026-12-16T09:20", motivo: " digitei o peso errado " };
 
   it("corrigir pede os dados da chegada e o motivo", () => {
     expect(CORRECAO_SCHEMA.parse(dados)).toMatchObject({ entregaId: ID, peso: 29.6, tanqueId: null, motivo: "digitei o peso errado" });
@@ -105,6 +112,14 @@ describe("CORRECAO_SCHEMA e ANULACAO_SCHEMA", () => {
   it("anular pede só a entrega e o motivo", () => {
     expect(ANULACAO_SCHEMA.parse({ entregaId: ID, motivo: "nota lançada por engano" })).toEqual({ entregaId: ID, motivo: "nota lançada por engano" });
     expect(ANULACAO_SCHEMA.safeParse({ entregaId: ID, motivo: "" }).success).toBe(false);
+  });
+});
+
+describe("ABRIR_CONTA_SCHEMA", () => {
+  it("pede a usina e o ligante", () => {
+    expect(ABRIR_CONTA_SCHEMA.parse({ usinaId: ID, liganteId: ID2 })).toEqual({ usinaId: ID, liganteId: ID2 });
+    expect(msg(ABRIR_CONTA_SCHEMA.safeParse({ usinaId: "", liganteId: ID2 }))).toBe("Escolha a usina.");
+    expect(msg(ABRIR_CONTA_SCHEMA.safeParse({ usinaId: ID, liganteId: "" }))).toBe("Escolha o ligante.");
   });
 });
 

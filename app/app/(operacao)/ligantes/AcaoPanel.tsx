@@ -93,6 +93,15 @@ export function AcaoPanel({ title, subtitle, ctaLabel, ctaVariant = "outline", e
   );
 }
 
+/** Uma leitura falhou e o botão que dependia dela não aparece: a tela diz, em vez de sumir com ele. */
+export function AvisoLeitura({ oQue }: { oQue: string }) {
+  return (
+    <p role="status" className="text-app-body text-forest-ink">
+      Não foi possível ler {oQue}. Atualize a página.
+    </p>
+  );
+}
+
 /** Rótulo, campo e frase de erro; `id` único por painel aberto. */
 export function Campo({ id, label, erro, children }: { id: string; label: string; erro?: string; children: ReactNode }) {
   return (
