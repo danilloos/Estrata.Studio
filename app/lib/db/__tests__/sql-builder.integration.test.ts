@@ -29,7 +29,12 @@ d("M2 sql-builder contra Postgres real", () => {
     const ponto = { type: "Point", coordinates: [-39, -9] };
     const linha = { type: "LineString", coordinates: [[-39, -9], [-39, -8]] };
     const cru = await from("m2_geo").insert({ id: 1, p: ponto });
-    expect(cru.error).not.toBeNull();
+    // Driver 3: recusado pelo servidor ('[object Object]'). Driver 4: o objeto vira JSON em texto e o PostGIS o lê.
+    // Quando aceita, a geometria gravada tem de ser a certa.
+    if (!cru.error) {
+      const [c] = await sql`select ST_AsText(p) p from m2_geo where id = 1`;
+      expect(c.p).toBe("POINT(-39 -9)");
+    }
     const ok = await from("m2_geo").insert({ id: 2, p: geometriaParam(ponto), l: geometriaParam(linha) });
     expect(ok.error).toBeNull();
     const [r] = await sql`select ST_AsText(p) p, ST_AsText(l) l, ST_SRID(p) s from m2_geo where id = 2`;
