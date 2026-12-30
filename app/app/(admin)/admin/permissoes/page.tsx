@@ -41,6 +41,12 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
   // 0245: o laboratório só vê os envios do laboratório a que o administrador o ligou.
   { acao: "Receber envio de testemunhos e conferir as peças (o laboratório, só os envios dele)", permitido: papeis(PAPEIS_RECEBER_REMESSA) },
   { acao: "Corrigir a conferência de um testemunho (com motivo; o registro anterior fica no histórico)", permitido: papeis(PAPEIS_RECEBER_REMESSA) },
+  { acao: "Registrar amostra colhida, imprimir a etiqueta e enviar ao laboratório (o laboratório só registra a que chegou sem registro)", permitido: { owner: true, admin: true, gestor: true, operador: true, fiscal_usina: true, apontador: true, laboratorio: true } },
+  { acao: "Corrigir os dados da amostra antes do envio (o campo e o laboratório, só a que registraram)", permitido: { owner: true, admin: true, gestor: true, operador: true, fiscal_usina: true, apontador: true, laboratorio: true } },
+  { acao: "Registrar ou corrigir a chegada da amostra ao laboratório (o laboratório, só as dele)", permitido: papeis(PAPEIS_RECEBER_REMESSA) },
+  { acao: "Ligar a amostra à ficha de ensaio (o laboratório, só na ficha que ele abriu)", permitido: papeis(PAPEIS_PREENCHER_FICHA) },
+  { acao: "Decidir sobre amostra que chegou com problema: ensaiar assim mesmo ou pedir nova amostra (com motivo)", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Cancelar amostra ou envio de amostras (com motivo)", permitido: { owner: true, admin: true, gestor: true } },
   { acao: "Dar ciência de testemunho danificado ou que não chegou", permitido: { owner: true, admin: true, gestor: true } },
   // 0246: a decisão vale para o registro atual do laboratório e já dá a ciência; o laudo só sai quando nada falta.
   { acao: "Decidir sobre testemunho danificado: ensaiar assim mesmo ou pedir nova extração (com motivo)", permitido: { owner: true, admin: true, gestor: true } },

@@ -19,6 +19,7 @@ import {
   listEquipamentosLaboratorio,
   listLotesLaboratorio,
 } from "@/lib/ficha/laboratorio";
+import { AmostraDaFicha } from "./AmostraDaFicha";
 import { EquipamentosLaboratorio } from "./EquipamentosLaboratorio";
 import { createServerClient } from "@/lib/supabase-server";
 import {
@@ -42,6 +43,8 @@ import { GradeFichaPanel } from "./grade/GradeFichaPanel";
 import { HistoricoDecisoes } from "./HistoricoDecisoes";
 import { RepeticaoDaFicha } from "./RepeticaoDaFicha";
 import { CilindrosLigados } from "@/components/concreto/CilindrosLigados";
+import { amostraDaFicha, amostrasParaFicha } from "@/lib/amostra_campo/queries";
+import { materialDaFicha } from "@/lib/domain/amostra/amostra";
 import { cilindrosDaFicha, divergenciasDaFicha } from "@/lib/concreto/queries";
 import { FE_CODES_CONCRETO } from "@/lib/domain/concreto/moldagem";
 
@@ -137,8 +140,8 @@ export default async function FichaDetalhePage(
     getRepeticaoDaFicha(id),
   ]);
   lateraisP.catch(() => {}); // a página pode sair por `notFound()` antes de esperá-las: sem rejeição solta
-  const [ficha, [podeVer]] = await Promise.all([fichaP, permissoesP]);
-  if (soLaboratorio && !podeVer) notFound();
+  const [ficha, permissoes] = await Promise.all([fichaP, permissoesP]);
+  if (soLaboratorio && !permissoes[0]) notFound();
 
   // 404 real — RLS já filtrou; null significa "não existe OU não acessível".
   if (!ficha) {
@@ -147,8 +150,11 @@ export default async function FichaDetalhePage(
 
   const spec = getSpec(ficha.fe_code, ficha.variante ?? undefined);
   const fichaParaPermissao = { status: ficha.status, criado_por: ficha.criado_por };
+  // 0254: só o ensaio feito com amostra colhida mostra a seção; a lista de escolha só vem com a ficha aberta.
+  const materialAmostra = materialDaFicha(ficha.fe_code);
+  const amostraAberta = permissoes[1] && ["rascunho", "em_coleta", "em_ensaio"].includes(ficha.status);
   // 2ª onda: tudo que depende da ficha. As funções de permissão já têm resposta guardada da 1ª onda.
-  const [[versoes, equipamentos, historico, emissoes, contextoValidador, equipamentosLab, repeticao], [exp, podeDescartar, podeLigar, destinosPermitidos, grade]] = await Promise.all([lateraisP, Promise.all([
+  const [[versoes, equipamentos, historico, emissoes, contextoValidador, equipamentosLab, repeticao], [exp, podeDescartar, podeLigar, destinosPermitidos, grade, amostra, amostrasOpcoes]] = await Promise.all([lateraisP, Promise.all([
     // 0228: o que esta pessoa baixa desta ficha (a mesma função da rota): PDF (com marca antes de validar) e planilha (só validada).
     exportacoesDaFicha(obraId, ficha.status),
     // Laboratório nunca valida nem devolve (DECISÃO-371); só descarta o próprio rascunho e liga equipamento.
@@ -164,6 +170,8 @@ export default async function FichaDetalhePage(
         ).then((ds) => ds.filter((d): d is FichaStatus => d !== null))
       : undefined,
     spec ? lerDadosDaGrade(ficha, obraId, soLaboratorio) : null,
+    materialAmostra ? amostraDaFicha(id) : null,
+    materialAmostra && amostraAberta ? amostrasParaFicha(obraId, materialAmostra) : [],
   ])]);
   const secaoDecisoes = <HistoricoDecisoes decisoes={historico.decisoes} desde={historico.desde} emissoes={emissoes} />;
   const podeValidar = contextoValidador ? ehValidadorFicha(contextoValidador) : false;
@@ -179,6 +187,14 @@ export default async function FichaDetalhePage(
       />
     );
   }
+
+  const secaoAmostra = !materialAmostra ? null : amostra ? (
+    <AmostraDaFicha key={amostra.amostra?.id ?? "sem-amostra"} fichaId={id} dados={amostra} opcoes={amostrasOpcoes} editavel={podeLigar && amostraAberta} />
+  ) : (
+    <p role="alert" className="px-6 max-w-[1400px] mx-auto text-app-body text-status-block-text">
+      Não foi possível carregar a amostra desta ficha. Atualize a página.
+    </p>
+  );
 
   // Só as fichas de rompimento de concreto podem ter cilindros moldados ligados.
   const secaoCilindros = (FE_CODES_CONCRETO as readonly string[]).includes(ficha.fe_code) ? (
@@ -214,6 +230,7 @@ export default async function FichaDetalhePage(
         exportDisponivel={exp.pdf}
         soLaboratorio={soLaboratorio}
       />
+      {secaoAmostra}
       {secaoCilindros}
       {secaoEquipamentosLab}
       {secaoDecisoes}
@@ -226,6 +243,7 @@ export default async function FichaDetalhePage(
     <>
       <RepeticaoDaFicha {...repeticao} />
       <FichaDetalhe ficha={ficha} versoes={versoes} equipamentos={equipamentos} podeValidar={podeValidar} podeDescartar={podeDescartar} destinosPermitidos={destinosPermitidos} soLaboratorio={soLaboratorio} />
+      {secaoAmostra}
       {secaoCilindros}
       {secaoEquipamentosLab}
       {secaoDecisoes}

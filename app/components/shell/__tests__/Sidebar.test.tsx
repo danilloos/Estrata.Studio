@@ -305,13 +305,13 @@ describe("Sidebar", () => {
   });
 
   describe("T-275: menu por papel, ícones e grupo ativo", () => {
-    it("apontador vê só Descarga", () => {
+    it("apontador vê só Descarga e Amostras", () => {
       mockPathname.mockReturnValue("/descarga");
       const { container } = render(<Sidebar context={{ ...CTX, papel: "apontador" }} />);
       const itens = [...container.querySelectorAll("[data-nav-item]")];
-      expect(itens.map((i) => i.getAttribute("data-nav-item"))).toEqual(["/descarga"]);
+      expect(itens.map((i) => i.getAttribute("data-nav-item"))).toEqual(["/descarga", "/amostras"]);
       expect(screen.getByText("Descarga")).toBeInTheDocument();
-      expect(container.querySelectorAll("[data-nav-group-toggle]")).toHaveLength(1);
+      expect(container.querySelectorAll("[data-nav-group-toggle]")).toHaveLength(2);
     });
 
     it("gestor vê os 7 títulos de grupo, só texto (sem ícone no título)", () => {

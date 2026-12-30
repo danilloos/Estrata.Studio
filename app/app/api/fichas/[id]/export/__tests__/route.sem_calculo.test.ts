@@ -18,6 +18,7 @@ vi.mock("@/lib/supabase-server", () => ({
     rpc: async () => ({ data: true, error: null }),
   }),
 }));
+vi.mock("@/lib/amostra_campo/queries", () => ({ amostraDaFicha: async () => ({ material: null, exige: false, amostra: null }) }));
 vi.mock("@/lib/ficha/queries", () => ({ getFichaById: async () => h.ficha }));
 vi.mock("@/lib/ficha/calculo", () => ({ calcularFicha: h.calcularFicha }));
 vi.mock("@/lib/ficha/valores_projeto", () => ({

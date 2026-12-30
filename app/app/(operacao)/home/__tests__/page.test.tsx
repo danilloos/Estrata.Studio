@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({
   podeVerLotes: vi.fn<(obra?: string | null) => Promise<boolean>>(),
   podeCancelar: vi.fn<(projeto: string) => Promise<boolean>>(),
   avisosRecebimento: vi.fn<(projeto: string) => Promise<number>>(),
+  avisosAmostra: vi.fn<(projeto: string) => Promise<number>>(),
   podeValidar: vi.fn<(obra: string) => Promise<boolean>>(),
   gmmMudada: vi.fn<(obra: string) => Promise<{ id: string; codigo: string }[]>>(),
   avisoLigante: vi.fn<() => Promise<{ saldoBaixo: number; divergencia: number } | null>>(),
@@ -46,6 +47,7 @@ vi.mock("@/lib/home/queries", () => ({
   getHomeTrechos: async () => [],
   getHomeAcessos: async () => h.acessos,
 }));
+vi.mock("@/lib/amostra_campo/queries", () => ({ avisosDeAmostra: (projeto: string) => h.avisosAmostra(projeto) }));
 vi.mock("@/lib/testemunho/recebimento", () => ({ avisosDeRecebimento: (projeto: string) => h.avisosRecebimento(projeto) }));
 vi.mock("@/lib/ficha/gmm_leitura", () => ({ fichasComGmmMudada: (obra: string) => h.gmmMudada(obra) }));
 vi.mock("@/lib/ligante_conta/aviso", () => ({ contasComAviso: () => h.avisoLigante() }));
@@ -76,6 +78,7 @@ beforeEach(() => {
   h.podeVerLotes.mockReset().mockImplementation(async () => h.verLotes);
   h.podeCancelar.mockReset().mockResolvedValue(true);
   h.avisosRecebimento.mockReset().mockResolvedValue(0);
+  h.avisosAmostra.mockReset().mockResolvedValue(0);
   h.podeValidar.mockReset().mockResolvedValue(true);
   h.gmmMudada.mockReset().mockResolvedValue([]);
   h.avisoLigante.mockReset().mockResolvedValue(null);
@@ -105,6 +108,18 @@ describe("/home — acessos (T-281 G)", () => {
     h.podeCancelar.mockResolvedValue(false);
     render(await HomePage({}));
     expect(screen.queryByRole("link", { name: /testemunho/ })).toBeNull();
+  });
+
+  // DECISÃO-475 item 5: só o gestor decide, então só ele é avisado.
+  it("amostra que chegou com problema avisa o gestor, com o caminho; sem ser gestor, nada", async () => {
+    h.avisosAmostra.mockResolvedValue(1);
+    const { unmount } = render(await HomePage({}));
+    expect(h.avisosAmostra).toHaveBeenCalledWith("p1");
+    expect(screen.getByRole("link", { name: /1 amostra chegou com problema/ })).toHaveAttribute("href", "/amostras");
+    unmount();
+    h.podeCancelar.mockResolvedValue(false);
+    render(await HomePage({}));
+    expect(screen.queryByRole("link", { name: /amostra/ })).toBeNull();
   });
 
   // DECISÃO-474 item 3: a ficha validada não muda; o gestor é avisado de que a origem mudou.

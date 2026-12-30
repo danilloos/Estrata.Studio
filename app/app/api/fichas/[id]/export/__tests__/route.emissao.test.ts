@@ -39,6 +39,7 @@ vi.mock("@/lib/supabase-server", () => ({
     },
   }),
 }));
+vi.mock("@/lib/amostra_campo/queries", () => ({ amostraDaFicha: async () => ({ material: null, exige: false, amostra: null }) }));
 vi.mock("@/lib/ficha/queries", () => ({
   getFichaById: h.getFichaById,
   registrarEmissaoFicha: h.registrar,

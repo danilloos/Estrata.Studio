@@ -86,6 +86,41 @@ const EQUIVALENTE: Record<string, Record<string, { funcao: string; motivo: strin
     },
   },
   // 0245: o laboratório recebe, mas não escreve na obra; a ciência do aviso é do gestor. Prova: C1532 a C1537 da suíte de acesso.
+  // 0254: amostra colhida. Quem registra e despacha é também o campo; quem recebe é também o laboratório.
+  "amostras/actions.ts": {
+    registrarAmostraAction: {
+      funcao: "podeRegistrarAmostra",
+      motivo: "0254 (DECISÃO-475): apontador, fiscal da usina e laboratório também registram; a função inclui quem escreve na obra e nega o leitor",
+    },
+    corrigirAmostraAction: {
+      funcao: "podeRegistrarAmostra",
+      motivo: "0254: quem registrou corrige antes do envio; o banco confere a autoria",
+    },
+    despacharAmostrasAction: {
+      funcao: "podeRegistrarAmostra",
+      motivo: "0254: o campo despacha o que colheu; o banco nega o laboratório e o leitor",
+    },
+    cancelarAmostraAction: {
+      funcao: "podeCancelarRemessa",
+      motivo: "0254: cancelar amostra é só do gestor e do administrador; `podeEscrever` deixaria o operador passar",
+    },
+    cancelarEnvioAmostraAction: {
+      funcao: "podeCancelarRemessa",
+      motivo: "0254: cancelar envio é só do gestor e do administrador; `podeEscrever` deixaria o operador passar",
+    },
+    decidirAmostraAction: {
+      funcao: "podeCancelarRemessa",
+      motivo: "0254 (DECISÃO-475): decidir sobre amostra com problema é só do gestor e do administrador",
+    },
+    receberAmostraAction: {
+      funcao: "podeReceberRemessa",
+      motivo: "0254: o laboratório registra a chegada; a função inclui quem escreve na concessão e nega o leitor",
+    },
+    abrirFichaDaAmostraAction: {
+      funcao: "podePreencherFicha",
+      motivo: "0254: o laboratório abre a ficha da amostra, como em /fichas; a função nega o leitor",
+    },
+  },
   "recebimento/actions.ts": {
     registrarRecebimentoAction: {
       funcao: "podeReceberRemessa",
@@ -143,6 +178,7 @@ const EQUIVALENTE: Record<string, Record<string, { funcao: string; motivo: strin
   "fichas/[id]/grade/actions.ts": {
     updateFichaLoteAction: { funcao: "podePreencherFicha", motivo: "0227: laboratório liga a ficha ao lote do material; leitor segue negado" },
     updateFichaTracoAction: { funcao: "podePreencherFicha", motivo: "0247: laboratório escolhe a mistura na ficha que abriu; leitor segue negado" },
+    updateFichaAmostraAction: { funcao: "podePreencherFicha", motivo: "0254: laboratório liga a amostra na ficha que abriu; leitor segue negado" },
     updateFichaBodyAction: { funcao: "podePreencherFicha", motivo: "0227: laboratório preenche a ficha (rascunho, em coleta, em ensaio); leitor segue negado" },
   },
 };

@@ -45,6 +45,8 @@ import {
   podeVerFichas,
   SEM_ACESSO_RELATORIOS,
 } from "@/lib/auth";
+import { amostraDaFicha } from "@/lib/amostra_campo/queries";
+import { textoDoLaudo } from "@/lib/domain/amostra/amostra";
 import { estourouLimite, respostaRateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -156,9 +158,16 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
   }
 
   // No arquivo, quem validou sai pelo nome: o banco guarda só o id da conta.
-  const ficha = fichaCalculada.validado_por
-    ? { ...fichaCalculada, validado_por: nomeOuNeutro(await nomeDoUsuario(fichaCalculada.validado_por)) }
-    : fichaCalculada;
+  // 0254: o laudo diz de qual amostra saiu o resultado. Sem conseguir ler, o arquivo não sai incompleto.
+  const daFicha = await amostraDaFicha(fichaId);
+  if (!daFicha) {
+    return NextResponse.json({ error: "Não foi possível ler a amostra desta ficha. Tente novamente." }, { status: 500, headers: { "Cache-Control": "no-store" } });
+  }
+  const ficha: FichaDetalheRow = {
+    ...fichaCalculada,
+    ...(fichaCalculada.validado_por ? { validado_por: nomeOuNeutro(await nomeDoUsuario(fichaCalculada.validado_por)) } : {}),
+    ...(daFicha.amostra ? { amostra_laudo: textoDoLaudo(daFicha.amostra) } : {}),
+  };
 
   // --------------------------------------------------------------------------
   // 4. Dispacha por format.

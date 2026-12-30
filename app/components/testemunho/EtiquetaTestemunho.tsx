@@ -78,7 +78,7 @@ export function TarjaEtiqueta({ codigo, tipo, cheia = false }: { codigo: string;
 }
 
 /** Rótulo e valor; `null` vira linha para escrever à mão. */
-function Campo({ rotulo, valor, id, grande = false }: { rotulo: string; valor: string | null; id: string; grande?: boolean }) {
+export function Campo({ rotulo, valor, id, grande = false }: { rotulo: string; valor: string | null; id: string; grande?: boolean }) {
   return (
     <div className="etq-linha">
       <span className="etq-rotulo">{rotulo}</span>
