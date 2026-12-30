@@ -7,7 +7,7 @@ import { parseNumeroPtBr } from "@/lib/form/parse-form-value";
 import type { ContaVista, DecisaoMedicao, SaldoVista, TanqueCalculado } from "@/lib/ligante_conta/schema";
 import { diaHora, textoPct, textoT } from "@/lib/ligante_conta/status";
 import { diferencaPct } from "@/lib/domain/ligante/conta";
-import { AcaoPanel, AREA_MOTIVO, Campo, campoCls, CampoMotivo, OpcaoRadio } from "./AcaoPanel";
+import { AcaoPanel, AREA_MOTIVO, Campo, campoCls, CampoMotivo, Opcoes, OpcaoRadio, PainelMotivo } from "./AcaoPanel";
 import { anularMedicaoAction, anularSaidaDiretaAction, calcularMedicaoAction, decidirMedicaoAction, registrarMedicaoAction, registrarSaidaDiretaAction } from "./actions";
 
 /** Formulários que mexem no saldo (0250 e 0251): medição do tanque, decisão da diferença, saída direta para a pista e anulações. */
@@ -237,11 +237,7 @@ function FormSaida({ conta, saldoT, obras, erros }: { conta: Pick<ContaVista, "i
       <Campo id="saida-obra" label="Obra que recebeu" erro={erros.obraId}>
         <select id="saida-obra" name="obraId" defaultValue={obras.length === 1 ? obras[0].id : ""} className={campoCls(erros.obraId)}>
           <option value="">Escolha a obra</option>
-          {obras.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.nome}
-            </option>
-          ))}
+          <Opcoes itens={obras} />
         </select>
       </Campo>
       <Campo id="saida-toneladas" label="Toneladas" erro={erros.toneladas}>
@@ -323,36 +319,34 @@ export function DecidirDiferencaPanel({ conta, saldoT, medicao }: { conta: Pick<
 
 export function AnularMedicaoPanel({ medicao }: { medicao: Ultima }) {
   return (
-    <AcaoPanel
+    <PainelMotivo
       title={`Anular medição de ${diaHora(medicao.em)}`}
       subtitle={
         medicao.teoricoT === null
           ? "A conta volta a ficar sem saldo até o gestor medir de novo. O registro fica no histórico."
           : "A medição sai do extrato, com o ajuste dela, se houver, e a anterior volta a ser a última. O registro fica no histórico."
       }
-      ctaLabel="Anular medição"
-      enviarLabel="Anular medição"
+      campo="medicaoId"
+      valor={medicao.id}
+      motivoId="anular-medicao"
+      rotulo="Motivo da anulação"
+      acao="Anular medição"
       executar={anularMedicaoAction}
-    >
-      {(erros) => (
-        <>
-          <input type="hidden" name="medicaoId" value={medicao.id} />
-          <CampoMotivo id="anular-medicao" label="Motivo da anulação" erro={erros.motivo ?? erros.medicaoId} />
-        </>
-      )}
-    </AcaoPanel>
+    />
   );
 }
 
 export function AnularSaidaPanel({ saidaId, rotulo }: { saidaId: string; rotulo: string }) {
   return (
-    <AcaoPanel title={`Anular saída direta de ${rotulo}`} subtitle="As toneladas voltam para o saldo. O registro fica no histórico." ctaLabel="Anular saída" enviarLabel="Anular saída" executar={anularSaidaDiretaAction}>
-      {(erros) => (
-        <>
-          <input type="hidden" name="saidaId" value={saidaId} />
-          <CampoMotivo id={`anular-saida-${saidaId}`} label="Motivo da anulação" erro={erros.motivo ?? erros.saidaId} />
-        </>
-      )}
-    </AcaoPanel>
+    <PainelMotivo
+      title={`Anular saída direta de ${rotulo}`}
+      subtitle="As toneladas voltam para o saldo. O registro fica no histórico."
+      campo="saidaId"
+      valor={saidaId}
+      motivoId={`anular-saida-${saidaId}`}
+      rotulo="Motivo da anulação"
+      acao="Anular saída"
+      executar={anularSaidaDiretaAction}
+    />
   );
 }

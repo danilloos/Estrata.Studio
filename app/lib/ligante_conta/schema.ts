@@ -248,7 +248,6 @@ export interface RecebimentoVista {
   notaSerie: string | null;
   tanqueId: string | null;
   chegouEm: string;
-  motivoCorrecao: string | null;
   /** Do certificado da carga, em kg/m³. */
   densidade20: number | null;
 }
@@ -256,9 +255,6 @@ export interface RecebimentoVista {
 export interface EntregaVista {
   id: string;
   previstaT: number;
-  criadaEm: string;
-  canceladaEm: string | null;
-  canceladaMotivo: string | null;
   situacao: SituacaoEntrega;
   /** Chegada válida: a de maior número (pode ser anulada). */
   recebimento: RecebimentoVista | null;
@@ -301,7 +297,6 @@ export type DecisaoMedicao = "ajustar" | "manter";
 
 /** Saldo teórico da conta aberta: chegadas menos consumo pela receita e saídas diretas, a partir da medição que abriu. */
 export interface SaldoVista {
-  abertaEm: string;
   saldoT: number;
   /** Teórico e diferença são nulos na medição que abriu a conta. `t` nulo: faltou a densidade ou a medida ficou fora da tabela. */
   ultima: { id: string; em: string; t: number | null; teoricoT: number | null; diferencaT: number | null; decisao: DecisaoMedicao | null; decididoEm: string | null } | null;

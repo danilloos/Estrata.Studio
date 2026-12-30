@@ -119,10 +119,10 @@ describe("texto legal do rascunho automático", () => {
     expect(MODELO).not.toContain("janela de bloqueio");
   });
 
-  it("subir a versão registra que o texto mudou (2.7: nome novo do produto); a vigência é 29/12/2026", () => {
-    expect(TERMOS_VERSAO).toBe("2.7");
-    expect(TERMOS_VIGENTE_DESDE).toBe("2026-12-29");
-    expect(TERMOS_VIGENTE_DESDE_TEXTO).toBe("29/12/2026");
+  it("subir a versão registra que o texto mudou (2.8: a anonimização por prazo está em uso); a vigência é 30/12/2026", () => {
+    expect(TERMOS_VERSAO).toBe("2.8");
+    expect(TERMOS_VIGENTE_DESDE).toBe("2026-12-30");
+    expect(TERMOS_VIGENTE_DESDE_TEXTO).toBe("30/12/2026");
   });
 
   it("subir TERMOS_VERSAO NÃO obriga ninguém a aceitar de novo: a trava do banco só compara a versão da política do CLIENTE", () => {

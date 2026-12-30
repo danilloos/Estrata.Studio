@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { cartaoCls } from "@/components/ui/cartaoCls";
 import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -53,7 +54,7 @@ export interface ContaDetalheProps {
 
 /** Instante do banco → dia em Brasília (à noite, o dia em UTC já é o seguinte). */
 const dia = (instante: string) => formatDate(paraCampoLocal(instante));
-const card = "rounded-card bg-section-registry elev-lattice p-4 lg:p-5";
+const card = `${cartaoCls} p-4 lg:p-5`;
 
 function situacaoDaEntrega(e: EntregaVista) {
   if (e.recebimento?.anulado && e.situacao === "a_caminho") return <StatusBadge status="atencao" label="Chegada anulada" />;

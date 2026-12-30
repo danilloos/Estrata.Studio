@@ -233,7 +233,7 @@ describe("lerContas", () => {
     const [p] = c.pedidos;
     expect(p).toMatchObject({ id: "p1", numero: 12, obraNome: "Obra Norte", fornecedorNome: "Fornecedor Exemplo", quantidadeT: 120, situacao: "a_caminho", recebidoT: 60.1, aCaminhoT: 30, faltaT: 29.9 });
     expect(p.entregas.map((e) => [e.id, e.situacao])).toEqual([["e1", "recebida"], ["e2", "recebida"], ["e3", "a_caminho"], ["e4", "cancelada"]]);
-    expect(p.entregas[1].recebimento).toMatchObject({ numero: 7, notaSerie: "2", pesoT: 29.6, motivoCorrecao: "peso", densidade20: 1010.5 });
+    expect(p.entregas[1].recebimento).toMatchObject({ numero: 7, notaSerie: "2", pesoT: 29.6, densidade20: 1010.5 });
   });
 
   it("uma conta só: filtra por ela nas duas leituras", async () => {

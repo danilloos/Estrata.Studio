@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { BackLink } from "@/components/ui/BackLink";
+import { cartaoCls } from "@/components/ui/cartaoCls";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { z } from "@/lib/zod";
 import { isIsoDate } from "@/lib/domain/format";
@@ -36,7 +37,7 @@ export default async function ContaLigantePage(props: { params: Promise<{ conta:
     return (
       <div className="space-y-5 p-4 lg:p-6 max-w-[1400px] mx-auto">
         <BackLink href="/ligantes" label="Ligantes" />
-        <div className="rounded-card bg-section-registry elev-lattice">
+        <div className={cartaoCls}>
           <ErrorState titulo={leitura.indisponivel ? "A conta de ligante ainda não está disponível" : "Não foi possível carregar a conta"} descricao={leitura.error} />
         </div>
       </div>

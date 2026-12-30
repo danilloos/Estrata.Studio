@@ -155,12 +155,10 @@ Para a suíte, o repositório tem 1249 arquivos `.test` ou `.spec`, sendo 1163 e
 
 ## Conformidade de privacidade
 
-O texto de privacidade diz que os dados de motorista e de localização são anonimizados depois do prazo definido pelo cliente (`app/lib/lgpd/textos/privacidade.ts`). A migration `0256` faz isso com as cargas: posição do celular e contato do motorista (veja [`05-acesso-e-privacidade.md`](05-acesso-e-privacidade.md)). Os Termos ainda marcam a medida como "Em implantação" (`app/lib/lgpd/textos/termos.ts`, Anexo I).
+O texto de privacidade diz que os dados de motorista e de localização são anonimizados depois do prazo definido pelo cliente (`app/lib/lgpd/textos/privacidade.ts`). A migration `0256` faz isso com as cargas: posição do celular e contato do motorista (veja [`05-acesso-e-privacidade.md`](05-acesso-e-privacidade.md)). Os Termos marcam a medida como "Em uso" (`app/lib/lgpd/textos/termos.ts`, Anexo I). A foto carimbada fica depois do prazo e pode mostrar a posição: decisão do responsável em 30/12/2026.
 
 | Item | Prioridade | Recomendação |
 |---|---|---|
-| Texto dos Termos diz "Em implantação" | P2 | Atualizar o Anexo I depois da aprovação do responsável. |
-| A foto carimbada fica depois do prazo e pode mostrar a posição | P2 | Decidir se a foto também sai no fim do prazo. |
 | Cópia de segurança guarda o dado apagado até expirar | P2 | Definir por quanto tempo a cópia fica e dizer isso na política. |
 
 > **Revisão do responsável:** definir quais prazos valem por finalidade.

@@ -5,8 +5,9 @@ const caminho = (previstaT: number): EntregaEntrada => ({ previstaT, cancelada: 
 const chegou = (previstaT: number, pesoT: number): EntregaEntrada => ({ previstaT, cancelada: false, recebimento: { pesoT, anulado: false } });
 const anulada = (previstaT: number): EntregaEntrada => ({ previstaT, cancelada: false, recebimento: { pesoT: 0, anulado: true } });
 const cancelada = (previstaT: number): EntregaEntrada => ({ previstaT, cancelada: true, recebimento: null });
+const situadas = (entregas: EntregaEntrada[]) => entregas.map((e) => ({ ...e, situacao: situacaoEntrega(e) }));
 const pedido = (entregas: EntregaEntrada[], extra: { quantidadeT?: number; encerrado?: boolean } = {}) =>
-  resumoPedido({ quantidadeT: 120, encerrado: false, entregas, ...extra });
+  resumoPedido({ quantidadeT: 120, encerrado: false, entregas: situadas(entregas), ...extra });
 
 describe("situacaoEntrega", () => {
   it("sem chegada válida e não cancelada está a caminho", () => {
@@ -23,13 +24,13 @@ describe("situacaoEntrega", () => {
 
   it("cancelada vence, mesmo com chegada anulada", () => {
     expect(situacaoEntrega(cancelada(30))).toBe("cancelada");
-    expect(situacaoEntrega({ previstaT: 30, cancelada: true, recebimento: { pesoT: 0, anulado: true } })).toBe("cancelada");
+    expect(situacaoEntrega({ cancelada: true, recebimento: { pesoT: 0, anulado: true } })).toBe("cancelada");
   });
 });
 
 describe("somaACaminho", () => {
   it("soma só o que está a caminho, com a quantidade prevista", () => {
-    expect(somaACaminho([chegou(30.5, 30.5), caminho(30), cancelada(10), caminho(0.1), caminho(0.2)])).toBe(30.3);
+    expect(somaACaminho(situadas([chegou(30.5, 30.5), caminho(30), cancelada(10), caminho(0.1), caminho(0.2)]))).toBe(30.3);
   });
 
   it("vazio é zero", () => {

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { ROTULO_PEDIDO, SITUACOES_PEDIDO, STATUS_ENTREGA, STATUS_PEDIDO, opcoesDeChegada } from "../status";
+import { ROTULO_PEDIDO, STATUS_ENTREGA, STATUS_PEDIDO, opcoesDeChegada } from "../status";
 import type { ContaVista, EntregaVista, PedidoVista } from "../schema";
 
 const entrega = (id: string, extra: Partial<EntregaVista> = {}): EntregaVista => ({
-  id, previstaT: 30, criadaEm: "2026-12-10T10:00:00Z", canceladaEm: null, canceladaMotivo: null, situacao: "a_caminho", recebimento: null, ...extra,
+  id, previstaT: 30, situacao: "a_caminho", recebimento: null, ...extra,
 });
 const pedido = (numero: number, extra: Partial<PedidoVista> = {}): PedidoVista => ({
   id: `p${numero}`, numero, obraId: "o1", obraNome: "Obra Norte", fornecedorNome: "Fornecedor Exemplo", quantidadeT: 120, previstoPara: null, observacao: null,
@@ -15,11 +15,9 @@ const conta = (pedidos: PedidoVista[]): ContaVista => ({
 
 describe("rótulos", () => {
   it("toda situação do pedido tem rótulo e amostra; a lista tem as cinco", () => {
-    expect(SITUACOES_PEDIDO).toEqual(["pedido", "a_caminho", "recebido_em_parte", "recebido", "encerrado"]);
-    for (const s of SITUACOES_PEDIDO) {
-      expect(ROTULO_PEDIDO[s]).toBeTruthy();
-      expect(STATUS_PEDIDO[s]).toBeTruthy();
-    }
+    const cinco = ["pedido", "a_caminho", "recebido_em_parte", "recebido", "encerrado"];
+    expect(Object.keys(ROTULO_PEDIDO)).toEqual(cinco);
+    expect(Object.keys(STATUS_PEDIDO)).toEqual(cinco);
     expect(Object.keys(STATUS_ENTREGA).sort()).toEqual(["a_caminho", "cancelada", "recebida"]);
   });
 });
@@ -37,7 +35,7 @@ describe("opcoesDeChegada", () => {
   });
 
   it("leva o saldo da conta, para mostrar antes e depois; conta não aberta leva nulo", () => {
-    const aberta = { ...conta([pedido(15)]), saldo: { abertaEm: "2026-12-01T10:00:00Z", saldoT: 96.2, ultima: null, massaSemDescontoT: 0 } };
+    const aberta = { ...conta([pedido(15)]), saldo: { saldoT: 96.2, ultima: null, massaSemDescontoT: 0 } };
     expect(opcoesDeChegada([aberta])[0].saldoT).toBe(96.2);
     expect(opcoesDeChegada([conta([pedido(15)])])[0].saldoT).toBeNull();
   });
@@ -53,14 +51,14 @@ describe("opcoesDeChegada", () => {
       pedido(2, {
         situacao: "recebido_em_parte",
         entregas: [
-          entrega("c", { situacao: "cancelada", canceladaEm: "2026-12-06T10:00:00Z" }),
-          entrega("r", { situacao: "recebida", recebimento: { numero: 1, pesoT: 30, anulado: false, notaNumero: "9", notaSerie: "1", tanqueId: null, chegouEm: "2026-12-08T10:00:00Z", motivoCorrecao: null, densidade20: null } }),
+          entrega("c", { situacao: "cancelada" }),
+          entrega("r", { situacao: "recebida", recebimento: { numero: 1, pesoT: 30, anulado: false, notaNumero: "9", notaSerie: "1", tanqueId: null, chegouEm: "2026-12-08T10:00:00Z", densidade20: null } }),
         ],
       }),
       // chegada anulada conta como a caminho no banco: não dá para receber direto do pedido, e só o gestor corrige
       pedido(3, {
         situacao: "a_caminho",
-        entregas: [entrega("a", { situacao: "a_caminho", recebimento: { numero: 2, pesoT: 0, anulado: true, notaNumero: "9", notaSerie: "1", tanqueId: null, chegouEm: "2026-12-08T10:00:00Z", motivoCorrecao: "x", densidade20: null } })],
+        entregas: [entrega("a", { situacao: "a_caminho", recebimento: { numero: 2, pesoT: 0, anulado: true, notaNumero: "9", notaSerie: "1", tanqueId: null, chegouEm: "2026-12-08T10:00:00Z", densidade20: null } })],
       }),
     ]);
     expect(opcoesDeChegada([c]).map((x) => [x.alvo, x.id])).toEqual([["pedido", "p2"]]);

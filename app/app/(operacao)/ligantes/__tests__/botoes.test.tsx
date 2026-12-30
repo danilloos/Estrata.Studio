@@ -26,9 +26,9 @@ import { opcoesDeChegada } from "@/lib/ligante_conta/status";
 import { ContaDetalhe } from "../ContaDetalhe";
 import { PainelLigantes } from "../PainelLigantes";
 
-const recebimento = { numero: 1, pesoT: 29.6, anulado: false, notaNumero: "131", notaSerie: "1", tanqueId: null, chegouEm: "2026-12-16T12:20:00Z", motivoCorrecao: null, densidade20: 1010.5 };
+const recebimento = { numero: 1, pesoT: 29.6, anulado: false, notaNumero: "131", notaSerie: "1", tanqueId: null, chegouEm: "2026-12-16T12:20:00Z", densidade20: 1010.5 };
 const entrega = (id: string, extra: Partial<EntregaVista> = {}): EntregaVista => ({
-  id, previstaT: 30, criadaEm: "2026-12-10T10:00:00Z", canceladaEm: null, canceladaMotivo: null, situacao: "a_caminho", recebimento: null, ...extra,
+  id, previstaT: 30, situacao: "a_caminho", recebimento: null, ...extra,
 });
 const pedido = (numero: number, extra: Partial<PedidoVista> = {}): PedidoVista => ({
   id: `p${numero}`, numero, obraId: "o1", obraNome: "Obra Norte", fornecedorNome: "Fornecedor Exemplo", quantidadeT: 120, previstoPara: null, observacao: null,
@@ -201,7 +201,7 @@ describe("conta: botões por papel", () => {
   });
 
   it("chegada anulada: o gestor corrige (sem peso preenchido) ou cancela a entrega; não anula de novo", () => {
-    const anulada = entrega("e3", { recebimento: { ...recebimento, numero: 2, pesoT: 0, anulado: true, motivoCorrecao: "engano" } });
+    const anulada = entrega("e3", { recebimento: { ...recebimento, numero: 2, pesoT: 0, anulado: true } });
     ver(GESTOR, conta([pedido(9, { entregas: [anulada] })]));
     expect(screen.getByText("Chegada anulada")).toBeInTheDocument();
     expect(botao("Cancelar entrega")).not.toBeNull();

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { cartaoCls } from "@/components/ui/cartaoCls";
 import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -69,7 +70,7 @@ export function PainelLigantes({ contas, opcoesPedido, opcoesChegada, podeRecebe
         </div>
       )}
       {contas.length === 0 ? (
-        <div className="rounded-card bg-section-registry elev-lattice">
+        <div className={cartaoCls}>
           <EmptyState titulo="Nenhuma conta de ligante ainda" descricao="A conta de uma usina e de um ligante nasce no primeiro pedido, ou quando o gestor a abre sem pedido." />
         </div>
       ) : (
