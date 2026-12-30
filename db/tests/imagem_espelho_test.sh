@@ -107,10 +107,10 @@ grep -qE 'docker (login|logout)' "$V" && falha "verificacao.yml faz login" || ok
 for n in 'Tipos e testes' 'Build' 'Suíte de acesso entre clientes' 'Serviço de login' 'Auditoria de dependências'; do
   grep -qE "^    name: $n\$" "$V" && ok "job '$n' mantido" || falha "job '$n' sumiu"
 done
-# O roteiro de tela roda em duas partes: nome, lista de partes e divisão têm de concordar, senão metade dos casos some calada.
-grep -qxF '    name: Roteiro de tela (${{ matrix.parte }} de 2)' "$V" && ok "job 'Roteiro de tela' mantido, em 2 partes" || falha "job 'Roteiro de tela' sumiu"
-grep -qxF '        parte: [1, 2]' "$V" && ok "roteiro: partes 1 e 2" || falha "roteiro: lista de partes mudou"
-grep -qF -- '--shard=${{ matrix.parte }}/2 ' "$V" && ok "roteiro: divisão em 2" || falha "roteiro: divisão não casa com as partes"
+# O roteiro de tela roda em três partes: nome, lista de partes e divisão têm de concordar, senão parte dos casos some calada.
+grep -qxF '    name: Roteiro de tela (${{ matrix.parte }} de 3)' "$V" && ok "job 'Roteiro de tela' mantido, em 3 partes" || falha "job 'Roteiro de tela' sumiu"
+grep -qxF '        parte: [1, 2, 3]' "$V" && ok "roteiro: partes 1, 2 e 3" || falha "roteiro: lista de partes mudou"
+grep -qF -- '--shard=${{ matrix.parte }}/3 ' "$V" && ok "roteiro: divisão em 3" || falha "roteiro: divisão não casa com as partes"
 
 echo
 if [ "$FALHAS" -eq 0 ]; then echo "imagem_espelho_test: tudo certo."; else echo "imagem_espelho_test: $FALHAS falha(s)."; fi
