@@ -70,12 +70,18 @@ registration = undefined;
 }, []);
 
 // ---------------------------------------------------------------- render
-const errorItems = items?.filter((op) => op.status === "error") ?? [];
+const resumo = [
+pendingCount > 0 && `${pendingCount} a enviar`,
+errorCount > 0 && `${errorCount} com erro`,
+outraObraCount > 0 && `${outraObraCount} de outra obra`,
+]
+.filter(Boolean)
+.join(" · ");
 
 return (
 <>
 {/* Portal canto inferior direito */}
-{(pendingCount > 0 || errorCount > 0 || !online) && (
+{(resumo || !online) && (
 <div className="fixed bottom-4 right-4 z-60 flex flex-col items-end gap-2 max-w-[380px]">
 {/* Lista expansível */}
 {open && (items?.length ?? 0) > 0 && (
@@ -156,7 +162,7 @@ className="bg-status-warn-bg text-status-warn-text border border-status-warn-dot
 Sem conexão — lançamentos salvos offline
 </span>
 )}
-{(pendingCount > 0 || errorCount > 0 || outraObraCount > 0) && (
+{resumo && (
 <button
 title={outraObraCount > 0 ? "Registros feitos em outra obra: entre naquela obra para enviá-los." : undefined}
 type="button"
@@ -170,13 +176,7 @@ errorCount > 0
 }`}
 >
 {draining && <EnviarArquivoIcon width={16} height={16} className="mr-1.5 inline animate-pulse" />}
-{pendingCount > 0
-? `${pendingCount} pendente(s) de sync`
-: errorCount > 0
-? `${errorCount} com erro`
-: "sincronizado"}
-{errorCount > 0 && ` · ${errorCount} erro(s)`}
-{outraObraCount > 0 && ` · ${outraObraCount} de outra obra`}
+{resumo}
 </button>
 )}
 </div>

@@ -30,12 +30,12 @@ describe("Topbar — laboratório (sem obra ativa)", () => {
     expect(screen.getByTestId("topbar-cliente").textContent).toContain("Cliente Exemplo");
   });
 
-  it("mantém sincronia, data, busca e usuário", () => {
+  it("mantém sincronia, data, busca e usuário", async () => {
     const { container } = render(<Topbar context={{ ...CTX, soLaboratorio: true }} />);
     expect(container.querySelector("[data-topbar-date]")).not.toBeNull();
     expect(container.querySelector("[data-command-palette-trigger]")).not.toBeNull();
     expect(container.querySelector("[data-user-button]")).not.toBeNull();
-    expect(screen.getByText("Sincronizado")).toBeInTheDocument();
+    expect(await screen.findByText("Sincronizado")).toBeInTheDocument();
   });
 
   it("sem o botão de administração (⚙) para o laboratório; outros papéis o mantêm", () => {
