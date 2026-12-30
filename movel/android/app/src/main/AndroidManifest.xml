@@ -1,7 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Entrar e baixar os dados do turno. É a única permissão por enquanto. -->
+    <!-- Entrar, baixar os dados do turno e enviar os registros. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Posição da janela, só quando a pessoa toca em Ler a posição. O Android 12 ou mais novo exige pedir as duas. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
     <application
       android:name=".MainApplication"

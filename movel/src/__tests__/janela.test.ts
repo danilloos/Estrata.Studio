@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { alternar, codigoProvisorio, comCamada, novaCamada, novaJanela, paraJanela, type FormJanela } from "../janela";
+import { alternar, codigoProvisorio, comCamada, novaCamada, novaJanela, paraJanela, subir, type FormJanela } from "../janela";
 
 const G = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 const HORA = new Date("2026-12-30T12:00:00.000Z");
 
 function cheia(): FormJanela {
   return {
-    ...novaJanela(G(1), { id: G(5), rodovias: ["BR-000/BA"] }),
+    ...novaJanela(G(1), { id: G(5), rodovias: ["BR-000/BA"] }, HORA),
     km: "12+300",
     pavSentido: "crescente",
     pavFaixa: "faixa_1",
@@ -22,13 +22,13 @@ function cheia(): FormJanela {
   };
 }
 const erros = (f: FormJanela) => {
-  const r = paraJanela(f, HORA);
+  const r = paraJanela(f);
   return r.ok ? {} : r.erros;
 };
 
 describe("formulário da janela", () => {
   it("cheio vira a operação do servidor, com camadas em ordem de cima para baixo", () => {
-    const r = paraJanela(cheia(), HORA);
+    const r = paraJanela(cheia());
     if (!r.ok) throw new Error(JSON.stringify(r.erros));
     expect(r.op).toMatchObject({
       kind: "janela_dados",
@@ -49,8 +49,14 @@ describe("formulário da janela", () => {
     expect(r.op.camadas[0]).toMatchObject({ estados: ["desagregada", "deformada"], estadosVisuais: ["desagregada"] });
   });
 
+  it("corrigir depois não muda a hora em que a janela foi aberta", () => {
+    const guardada = JSON.parse(JSON.stringify(cheia())) as FormJanela;
+    const r = paraJanela({ ...guardada, observacao: "corrigida no dia seguinte" });
+    expect(r.ok && r.op).toMatchObject({ registradoEm: HORA.toISOString() });
+  });
+
   it("vazio diz em português o que falta, campo por campo", () => {
-    const e = erros(novaJanela(G(1), { id: G(5), rodovias: ["BR-000/BA", "BR-111/BA"] }));
+    const e = erros(novaJanela(G(1), { id: G(5), rodovias: ["BR-000/BA", "BR-111/BA"] }, HORA));
     expect(Object.keys(e).sort()).toEqual(
       ["camadas", "comprimentoCm", "defeitos", "km", "larguraCm", "pavFaixa", "pavPista", "pavSentido", "pavTipoPista", "rodovia"].sort(),
     );
@@ -74,7 +80,7 @@ describe("formulário da janela", () => {
   });
 
   it("faixa que não é acostamento não leva lado marcado antes", () => {
-    const r = paraJanela({ ...cheia(), lado: "LE" }, HORA);
+    const r = paraJanela({ ...cheia(), lado: "LE" });
     expect(r.ok && r.op).not.toHaveProperty("lado", "LE");
   });
 
@@ -90,6 +96,11 @@ describe("formulário da janela", () => {
     expect(alternar(["FI", "D"], "sem_defeito", "sem_defeito")).toEqual(["sem_defeito"]);
     expect(alternar(["sem_defeito"], "FI", "sem_defeito")).toEqual(["FI"]);
     expect(alternar(["FI", "D"], "FI", "sem_defeito")).toEqual(["D"]);
+  });
+
+  it("camada sobe uma posição sem perder as outras", () => {
+    expect(subir(["a", "b", "c", "d"], 2)).toEqual(["a", "c", "b", "d"]);
+    expect(subir(["a", "b"], 1)).toEqual(["b", "a"]);
   });
 
   it("código provisório sai do id: curto, sem letra que se confunde à mão", () => {

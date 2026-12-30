@@ -20,7 +20,7 @@ async function preparar() {
   const fila = criarFila(memoria(), api);
   await fila.abrir();
   const { estado } = await sessao.entrar("a@exemplo.invalid", "x");
-  await fila.guardar(EU, novaJanela(op.sondagemId, { id: EU, rodovias: [] }), [op]);
+  await fila.guardar(EU, novaJanela(op.sondagemId, { id: EU, rodovias: [] }, new Date(0)), [op]);
   return { sessao, fila, estado };
 }
 

@@ -19,6 +19,11 @@ export const LISTA_PERMITIDA = [
   "lib/campo/protocolo.ts",
   "lib/campo/acesso.ts",
   "lib/domain/sondagem/janela_pavimento.ts",
+  "lib/domain/malha/numeros.ts",
+  "lib/domain/testemunho/reserva.ts",
+  "lib/segmento/schema.ts",
+  "lib/theme/chart-colors.ts",
+  "lib/trecho/status.ts",
 ] as const;
 
 /** Pacotes de fora aceitos no caminho. Qualquer outro pacote alcançado falha. */

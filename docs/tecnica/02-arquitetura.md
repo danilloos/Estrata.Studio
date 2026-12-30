@@ -26,7 +26,7 @@ A versão mínima de Node é 24 (campo `engines` em `app/package.json`). A licen
 ```mermaid
 flowchart LR
     U["Usuário (navegador PWA)"] -->|usa| S["PaviTrack.Studio"]
-    C["App de campo (movel/), ainda sem telas"] -->|"vai enviar"| S
+    C["App de campo (movel/)"] -->|"envia janela"| S
     S -->|lê e grava| B[("Postgres + PostGIS")]
     S -->|autentica em| L["Login (Better Auth)"]
     S -->|guarda fotos em| A["Armazenamento S3"]
@@ -39,7 +39,7 @@ Notas sobre o desenho:
 
 - A BrasilAPI é opcional. O cliente fica em `app/lib/brasilapi/client.ts`.
 - O Sentry é opcional. A configuração fica em `app/sentry.server.config.ts` e `app/lib/sentry.ts`.
-- O app de campo existe como protocolo puro em `app/lib/campo/protocolo.ts`. A pasta `movel/` tem só a casca (`movel/App.tsx`).
+- O app de campo fica em `movel/` e usa o protocolo puro de `app/lib/campo/protocolo.ts`. Hoje ele tem entrada, preparo do turno e registro da janela de pavimento.
 
 ## Contêineres: serviço gerenciado
 
@@ -93,7 +93,7 @@ O arquivo `deploy/servidor-proprio/docker-compose.yml` define os serviços. Trê
 | `app/lib/notifications` | E-mail: moldura, envio, SMTP | `enviar.ts`, `smtp.ts` |
 | `db/migrations` | Esquema, funções e políticas RLS | `0001_base.sql` |
 | `auth/` | Serviço de login do servidor próprio | `auth/Dockerfile` |
-| `movel/` | App de campo (só a casca) | `movel/App.tsx` |
+| `movel/` | App de campo para Android | `movel/App.tsx` |
 | `deploy/` | Instalação em servidor próprio e hospedagem | `servidor-proprio/` |
 
 A regra de dependência é a de [`../arquitetura.md`](../arquitetura.md): `app/` importa `components/`, e `components/` importa `lib/`. O código segue essa direção nos arquivos consultados. Não achei teste automático dessa direção.

@@ -31,6 +31,8 @@ export interface Ponto {
 export interface FormJanela {
   tipo: "janela";
   id: string;
+  /** Hora do servidor em que a pessoa começou. Corrigir depois não muda a data do levantamento. */
+  iniciadaEm: string;
   projetoId: string;
   rodovia: string;
   km: string;
@@ -49,10 +51,11 @@ export interface FormJanela {
   observacao: string;
 }
 
-export function novaJanela(id: string, concessao: { id: string; rodovias: string[] }): FormJanela {
+export function novaJanela(id: string, concessao: { id: string; rodovias: string[] }, hora: Date): FormJanela {
   return {
     tipo: "janela",
     id,
+    iniciadaEm: hora.toISOString(),
     projetoId: concessao.id,
     rodovia: concessao.rodovias.length === 1 ? concessao.rodovias[0]! : "",
     km: "",
@@ -73,6 +76,9 @@ export function novaJanela(id: string, concessao: { id: string; rodovias: string
 export function novaCamada(id: string): FormCamada {
   return { id, funcao: "", materialCod: "", materialTexto: "", tipoCamadaOutro: "", espessuraCm: "", descricao: "", estados: [], estadoOutroTexto: "" };
 }
+
+/** Troca de lugar com a camada de cima. */
+export const subir = <T>(lista: readonly T[], i: number): T[] => [...lista.slice(0, i - 1), lista[i]!, lista[i - 1]!, ...lista.slice(i + 1)];
 
 /** Marca ou desmarca. O código exclusivo ("sem defeito") nunca fica junto com outro. */
 export function alternar(lista: readonly string[], codigo: string, exclusivo: string): string[] {
@@ -106,7 +112,7 @@ export function codigoProvisorio(tipo: "janela" | "testemunho", id: string): str
 
 /** Frase de cada campo que falta. As regras que cruzam campos já vêm escritas do protocolo. */
 const FALTA: Record<string, string> = {
-  rodovia: "Escolha a rodovia.",
+  rodovia: "Informe a rodovia.",
   km: "Informe o km, por exemplo 12+300.",
   pavSentido: "Escolha o sentido.",
   pavFaixa: "Escolha a faixa.",
@@ -125,12 +131,12 @@ const ou = <T>(v: T | null | "") => (v === null || v === "" ? undefined : v);
 
 export type JanelaPronta = { ok: true; op: CampoOp } | { ok: false; erros: Record<string, string> };
 
-/** `hora` é a do servidor. Os erros vêm por campo: `km`, `camadas.1.espessuraCm`. */
-export function paraJanela(f: FormJanela, hora: Date): JanelaPronta {
+/** Os erros vêm por campo: `km`, `camadas.1.espessuraCm`. */
+export function paraJanela(f: FormJanela): JanelaPronta {
   const r = CAMPO_OP_SCHEMA.safeParse({
     kind: "janela_dados",
     sondagemId: f.id,
-    registradoEm: hora.toISOString(),
+    registradoEm: f.iniciadaEm,
     codigoProvisorio: codigoProvisorio("janela", f.id),
     projetoId: f.projetoId,
     rodovia: f.rodovia,

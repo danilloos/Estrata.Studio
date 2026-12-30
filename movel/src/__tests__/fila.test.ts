@@ -30,7 +30,7 @@ const nova = async () => {
   await f.abrir();
   return f;
 };
-const form = (id: string) => novaJanela(id, { id: G(7), rodovias: [] });
+const form = (id: string) => novaJanela(id, { id: G(7), rodovias: [] }, new Date(0));
 const salvar = (f: ReturnType<typeof criarFila>, quem: string, ops: CampoOp[]) => f.guardar(quem, form(ops[0]!.sondagemId), ops);
 const subir = (f: Awaited<ReturnType<typeof nova>>, hora = AGORA) => f.enviar("tok", EU, () => hora);
 

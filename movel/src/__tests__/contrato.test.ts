@@ -62,10 +62,12 @@ describe("identificação do aplicativo", () => {
 });
 
 describe("permissões do Android", () => {
-  it("o manifesto principal pede só a internet (sem câmera nem localização por enquanto)", () => {
+  it("o manifesto principal pede só a internet e a localização (sem câmera por enquanto)", () => {
     const manifesto = readFileSync(path.resolve(__dirname, "../../android/app/src/main/AndroidManifest.xml"), "utf8");
     expect([...manifesto.matchAll(/uses-permission[^>]*android:name="([^"]+)"/g)].map((p) => p[1])).toEqual([
       "android.permission.INTERNET",
+      "android.permission.ACCESS_COARSE_LOCATION",
+      "android.permission.ACCESS_FINE_LOCATION",
     ]);
   });
 });
