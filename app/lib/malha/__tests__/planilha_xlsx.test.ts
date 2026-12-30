@@ -43,7 +43,7 @@ describe("T-169 f4 gerarPlanilhaMalha / lerPlanilhaMalha", () => {
   it("fase 2: o autor da planilha é o nome novo do produto", async () => {
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load((await gerarPlanilhaMalha(marcos)) as unknown as ArrayBuffer);
-    expect(wb.creator).toBe("Stratto.studio");
+    expect(wb.creator).toBe("PaviTrack.Studio");
   });
 
   it("aba de instruções acompanha a planilha e o cabeçalho fica congelado", async () => {

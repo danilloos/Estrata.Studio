@@ -47,7 +47,7 @@ describe("buildOrigensDestinosXlsx", () => {
   it("fase 2: o autor da planilha é o nome novo do produto", async () => {
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load((await buildOrigensDestinosXlsx([makeRow()])) as unknown as Parameters<typeof wb.xlsx.load>[0]);
-    expect(wb.creator).toBe("Stratto.studio");
+    expect(wb.creator).toBe("PaviTrack.Studio");
   });
 
   it("gera xlsx com aba e colunas na ordem canônica", async () => {

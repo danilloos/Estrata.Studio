@@ -1,5 +1,5 @@
 /* ============================================================================
- * Stratto.studio — tokens de design, direção "Testemunho" (DECISÃO-387).
+ * PaviTrack.Studio — tokens de design, direção "Testemunho" (DECISÃO-387).
  * Guia: `DESIGN.md`.
  *
  * Os NOMES dos tokens são herdados (parchment, forest-ink, lichen…) e foram
@@ -472,6 +472,39 @@ button:not(.btn, :disabled):active {
   transform-origin: 22px 22px;
 }
 
+/* ---- Marca em movimento e zebrado (o risco do T da logomarca). A textura é máscara: a cor vem de fora. */
+@keyframes pt-pinta { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes pt-aparece { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pt-risca { from { opacity: 0; transform: translate(-12px, 10px); } to { opacity: 1; transform: none; } }
+@keyframes pt-pulsa { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+@keyframes zebrado-anda { to { transform: translateX(calc(var(--zebrado-h) * 0.788)); } }
+.pt-pinta { stroke-dasharray: 1 1.02; animation: pt-pinta 450ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.pt-pinta.pt-dois { animation-delay: 70ms; }
+.pt-nome { animation: pt-aparece 240ms cubic-bezier(0.2, 0.8, 0.2, 1) 160ms both; }
+.pt-risco { animation: pt-risca 160ms cubic-bezier(0.2, 0.8, 0.2, 1) calc(300ms + var(--i) * 45ms) both; }
+.pt-corre { stroke-dasharray: 0.4 0.6; animation: pt-pinta 1.4s linear infinite; }
+.pt-corre.pt-dois { animation-delay: -220ms; }
+/* Espera curta não pisca: só aparece depois de 0,4 s. */
+.pt-espera { animation: pt-aparece 150ms cubic-bezier(0.2, 0.8, 0.2, 1) 400ms both; }
+
+@layer components {
+.zebrado {
+  --zebrado-h: 12px;
+  position: relative;
+  height: var(--zebrado-h);
+  overflow: hidden;
+}
+/* Começa um passo antes da borda, para o deslocamento nunca abrir vão. */
+.zebrado::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 calc(var(--zebrado-h) * -0.788);
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 464 18.4'%3E%3Cg id='a5'%3E%3Cg id='a4'%3E%3Cg id='a3'%3E%3Cg id='a2'%3E%3Cg id='a1'%3E%3Cpath id='a0' d='M0 18.4Q3.35 15.07 8.05 11.71Q16.19 5.89 20.65 0H29.69Q25.95 4.12 20.11 8.29Q13.07 13.32 8.78 18.4Z'/%3E%3Cuse href='%23a0' x='14.5'/%3E%3C/g%3E%3Cuse href='%23a1' x='29'/%3E%3C/g%3E%3Cuse href='%23a2' x='58'/%3E%3C/g%3E%3Cuse href='%23a3' x='116'/%3E%3C/g%3E%3Cuse href='%23a4' x='232'/%3E%3C/g%3E%3Cuse href='%23a0' x='-14.5'/%3E%3Cuse href='%23a0' x='-29'/%3E%3C/svg%3E") 0 0 / auto 100% repeat-x;
+}
+.zebrado-anda::before { animation: zebrado-anda 900ms linear infinite; }
+}
+
 .animate-page-enter {
   /* ---- T-159 (2026-09-22): entradas de página/painel/overlay (§4.3 D-motion).
      Mesma curva lattice do resto do motion, sem mola. Durações embutidas na
@@ -758,6 +791,13 @@ button:not(.btn, :disabled):active {
   .brand-loader-ring,
   .animate-spin {
     animation: brand-loader-ring 1.6s ease-in-out infinite !important;
+  }
+  .pt-corre {
+    stroke-dasharray: none;
+  }
+  .pt-corre,
+  .zebrado-anda::before {
+    animation: pt-pulsa 1.6s ease-in-out infinite !important;
   }
 }
 

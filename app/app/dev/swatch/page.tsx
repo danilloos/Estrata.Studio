@@ -15,7 +15,6 @@ import {
 BrandLockup,
 BrandWordmark,
 } from "@/components/brand/BrandMark";
-import { MarcaS } from "@/components/brand/MarcaS";
 import {
 teorReal,
 toleranciaTeor,
@@ -145,7 +144,7 @@ sai só em etiqueta, ícone do aplicativo e espaço apertado.
 <BrandWordmark size={28} variant="reverse" />
 </div>
 <BrandWordmark size={28} variant="mono" />
-<MarcaS className="size-14" />
+<BrandWordmark size={16} />
 </div>
 </section>
 

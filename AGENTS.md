@@ -1,6 +1,6 @@
 # Instruções para assistentes de IA e para quem chega agora
 
-Este repositório é o Stratto.studio (nome sempre inteiro; endosso "Stratto.studio by vdc.studio"), plataforma de engenharia rodoviária de um só código-base, em código aberto (Apache-2.0). Leia [`CONTRIBUTING.md`](CONTRIBUTING.md) e [`docs/desenvolvimento.md`](docs/desenvolvimento.md) antes de editar. São a fonte das regras de código, teste e verificação.
+Este repositório é o PaviTrack.Studio (nome sempre inteiro; endosso "PaviTrack.Studio by vdc.studio"), plataforma de engenharia rodoviária de um só código-base, em código aberto (Apache-2.0). Leia [`CONTRIBUTING.md`](CONTRIBUTING.md) e [`docs/desenvolvimento.md`](docs/desenvolvimento.md) antes de editar. São a fonte das regras de código, teste e verificação.
 
 ## Onde está cada coisa
 

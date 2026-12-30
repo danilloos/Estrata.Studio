@@ -1,7 +1,7 @@
 
 ## Resumo
 
-- A **EXEMPLO SERVIÇOS LTDA** (CNPJ 00.000.000/0001-91, Cidade Exemplo/UF) fornece a plataforma Stratto.studio.
+- A **EXEMPLO SERVIÇOS LTDA** (CNPJ 00.000.000/0001-91, Cidade Exemplo/UF) fornece a plataforma PaviTrack.Studio.
 - A Exemplo é **operadora** dos dados pessoais tratados na plataforma, inclusive os da sua conta e do seu uso. Ela trata esses dados só por instrução da empresa que contratou a plataforma.
 - A **controladora** é a empresa contratante (o seu cliente). A política de privacidade que vale para você é a dela. O Encarregado e o canal para pedidos de titular também são dela.
 

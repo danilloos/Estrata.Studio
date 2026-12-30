@@ -18,7 +18,7 @@ const ESTILO =
   'font-family:"Segoe UI",system-ui,-apple-system,sans-serif;background:#e9eceb;color:#262b2f}' +
   ".card{max-width:420px;width:100%;padding:36px 32px;text-align:center;background:#fff;border-radius:4px;" +
   "border:1px solid #c3c9cb}" +
-  ".marca{display:block;width:64px;height:64px;margin:0 auto 18px}" +
+  ".marca{display:block;width:64px;height:64px;margin:0 auto 18px;border-radius:14px}" +
   '.nome{margin:0 0 18px;font-size:15px;font-weight:600;letter-spacing:-.01em}' +
   "h1{font-size:19px;margin:0 0 8px}p{font-size:14px;line-height:1.6;color:#535b61;margin:0 0 6px}" +
   ".btn{display:inline-block;margin-top:20px;padding:11px 22px;font-size:14px;font-weight:700;color:#fff;" +

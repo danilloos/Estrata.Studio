@@ -2,6 +2,7 @@
 
 import { useTrocarCliente } from "@/lib/hooks/useTrocarCliente";
 import { MotivoAssuncaoDialog } from "@/components/platform/MotivoAssuncaoDialog";
+import { EsperaMarca } from "@/components/brand/MarcaEmMovimento";
 import { Logo } from "@/components/obras/MarcaCliente";
 import type { ClienteComMarca } from "@/lib/platform/queries";
 
@@ -79,6 +80,8 @@ export function EscolhaCliente({ origemId, ultimoId, clientes, proximo }: Escolh
             onCancelar={cancelarMotivo}
           />
         )}
+
+        {pending && !alvo && <EsperaMarca texto="Abrindo o cliente" className="fixed inset-0 z-95 bg-parchment" />}
 
         {erro && !alvo && (
           <p role="alert" className="mt-4 text-app-body text-forest-ink">

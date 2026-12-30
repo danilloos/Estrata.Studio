@@ -1,11 +1,13 @@
 "use client";
 
 import { SetaIcon, ConfereIcon } from "@/components/icons/sinais";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import clsx from "clsx";
 
+import { EsperaMarca } from "@/components/brand/MarcaEmMovimento";
 import { setActiveObraIdAction } from "@/lib/obra/actions";
 import { useMenuTeclado } from "@/lib/hooks/useMenuTeclado";
 import { CLASSE_ESPERA, esperaProps, useHidratado } from "@/lib/hooks/useHidratado";
@@ -102,9 +104,16 @@ export function ContextSwitcher({
   const [todasAbertas, setTodasAbertas] = useState(false);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  // Dura até a tela da outra obra aparecer; se a troca falhar, termina sozinha e o menu volta.
+  const [trocando, startTransition] = useTransition();
 
   const concessaoAtiva = concessoes.find((c) => c.ativa);
   const obraAtiva = concessaoAtiva?.obras.find((o) => o.ativa) ?? null;
+  // A barra do alto continua montada quando a troca volta para a mesma tela: sem isto o menu ficava aberto e travado.
+  useEffect(() => {
+    setAberto(false);
+    setPendingId(null);
+  }, [obraAtiva?.id]);
   // Abre sempre que há obra: com uma só, o painel mostra a obra e o link
   // "Ver obras no mapa" (T-207), que precisa estar ao alcance de todos.
   const temObras = concessoes.some((c) => c.obras.length > 0);
@@ -115,20 +124,22 @@ export function ContextSwitcher({
   const idPacote = `${ids}-pacote`;
   const idTodas = `${ids}-todas`;
 
-  async function trocar(obraId: string) {
+  function trocar(obraId: string) {
     setPendingId(obraId);
     setErro(null);
-    try {
-      // A action valida acesso (listAccessibleObras), grava o cookie e
-      // redirect(pathname) — o Next processa o redirect como navegação.
-      const r = await setActiveObraIdAction(obraId, pathname || "/home");
-      if (r && !r.ok) {
-        setErro(r.error);
-        setPendingId(null);
+    startTransition(async () => {
+      try {
+        // A action valida acesso (listAccessibleObras), grava o cookie e
+        // redirect(pathname) — o Next processa o redirect como navegação.
+        const r = await setActiveObraIdAction(obraId, pathname || "/home");
+        if (r && !r.ok) {
+          setErro(r.error);
+          setPendingId(null);
+        }
+      } catch {
+        // NEXT_REDIRECT do redirect() server-side — a navegação já ocorre.
       }
-    } catch {
-      // NEXT_REDIRECT do redirect() server-side — a navegação já ocorre.
-    }
+    });
   }
 
   const sufixo = (id: string) => (
@@ -157,7 +168,7 @@ export function ContextSwitcher({
                   type="button"
                   role="menuitem"
                   disabled={pendingId !== null}
-                  onClick={() => void trocar(o.id)}
+                  onClick={() => trocar(o.id)}
                   data-switcher-obra-option={o.id}
                   className={clsx(
                     LINHA,
@@ -198,6 +209,8 @@ export function ContextSwitcher({
 
   return (
     <div className="relative shrink min-w-16 sm:min-w-[5.5rem]" data-context-switcher>
+      {trocando &&
+        createPortal(<EsperaMarca texto="Abrindo a obra" className="fixed inset-0 z-95 bg-parchment" />, document.body)}
       <button
         ref={botaoRef}
         type="button"
@@ -325,7 +338,7 @@ export function ContextSwitcher({
                           type="button"
                           role="menuitem"
                           disabled={pendingId !== null}
-                          onClick={() => void trocar(o.id)}
+                          onClick={() => trocar(o.id)}
                           data-switcher-obra-option={o.id}
                           className={clsx(
                             LINHA,
@@ -358,7 +371,7 @@ export function ContextSwitcher({
                                   type="button"
                                   role="menuitem"
                                   disabled={pendingId !== null}
-                                  onClick={() => void trocar(a.id)}
+                                  onClick={() => trocar(a.id)}
                                   data-switcher-acesso-option={a.id}
                                   className={clsx(
                                     LINHA,
@@ -402,7 +415,7 @@ export function ContextSwitcher({
                             type="button"
                             role="menuitem"
                             disabled={pendingId !== null}
-                            onClick={() => void trocar(a.id)}
+                            onClick={() => trocar(a.id)}
                             data-switcher-acesso-option={a.id}
                             className={clsx(
                               LINHA,

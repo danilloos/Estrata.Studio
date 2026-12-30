@@ -1,4 +1,4 @@
-# Stratto.studio em servidor próprio
+# PaviTrack.Studio em servidor próprio
 
 Tudo num servidor da empresa, sem conta em fornecedor: banco, login, API de dados, arquivos, e-mail e proxy com TLS. O guia completo, com requisitos, domínio real, problemas comuns e como saber que deu certo, está em [`docs/instalacao.md`](../../docs/instalacao.md) (caminho A). Atualização e rotação de segredos: [`docs/atualizacao.md`](../../docs/atualizacao.md). Backup e restauração: [`docs/backup.md`](../../docs/backup.md). Variáveis: [`docs/configuracao.md`](../../docs/configuracao.md). Esta página é a sequência curta da primeira execução.
 

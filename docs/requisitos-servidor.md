@@ -1,6 +1,6 @@
 # Requisitos do servidor
 
-Esta página é para a equipe de TI de quem vai instalar o Stratto.studio em servidor próprio ([`instalacao.md`](instalacao.md), caminho A). Ela lista o que providenciar **antes** de começar. A instalação em si está em [`instalacao.md`](instalacao.md).
+Esta página é para a equipe de TI de quem vai instalar o PaviTrack.Studio em servidor próprio ([`instalacao.md`](instalacao.md), caminho A). Ela lista o que providenciar **antes** de começar. A instalação em si está em [`instalacao.md`](instalacao.md).
 
 Convenções desta página:
 

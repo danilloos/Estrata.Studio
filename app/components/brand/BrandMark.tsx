@@ -1,12 +1,12 @@
 /**
- * Stratto.studio — marca nas telas.
+ * PaviTrack.Studio — marca nas telas.
  *
- * A logomarca é o nome inteiro em letras próprias; o S em três camadas é o símbolo, por isso o nome nunca aparece ao lado de
- * outro S. Desenho em `lib/marca_desenho.ts`. As letras seguem a cor do texto em volta; o destaque (camada do meio do S,
- * traço dos dois "t" e ponto) muda com o fundo: `multicolor` no claro, `reverse` no escuro, `mono` em uma cor só.
+ * A logomarca é o símbolo (o P em duas faixas de pista) e o nome inteiro em letras próprias, em linha. Desenho em
+ * `lib/marca_desenho.ts`. As letras seguem a cor do texto em volta; o destaque (faixa de dentro e ponto) muda com o fundo:
+ * `multicolor` no claro, `reverse` no escuro, `mono` em uma cor só.
  */
 import { FABRICANTE, NOME_PRODUTO } from "@/lib/brand";
-import { LOGO_DESTAQUE, LOGO_LETRAS, LOGO_VIEWBOX, MARCA_AZUL, MARCA_AZUL_CLARO } from "@/lib/marca_desenho";
+import { LOGO_GRANDE, LOGO_PEQUENA, MARCA_AZUL, MARCA_AZUL_CLARO } from "@/lib/marca_desenho";
 
 const CYAN_CORE = "#22B8B5";
 
@@ -14,7 +14,11 @@ export type BrandVariant = "multicolor" | "reverse" | "mono";
 
 const DESTAQUE: Record<BrandVariant, string> = { multicolor: MARCA_AZUL, reverse: MARCA_AZUL_CLARO, mono: "currentColor" };
 
-/** `size` é a altura em px; a largura sai da proporção (7,6 vezes a altura). */
+/** Largura mínima, em px, para os cortes da letra continuarem abertos. */
+const LARGURA_COM_CORTES = 200;
+const PROPORCAO = 1094.5 / 120;
+
+/** `size` é a altura em px; a largura sai da proporção (9,1 vezes a altura) e escolhe o desenho com ou sem cortes. */
 export function BrandWordmark({
   size = 20,
   variant = "multicolor",
@@ -27,17 +31,18 @@ export function BrandWordmark({
   animated?: boolean;
   className?: string;
 }) {
+  const desenho = size * PROPORCAO >= LARGURA_COM_CORTES ? LOGO_GRANDE : LOGO_PEQUENA;
   return (
     <svg
-      viewBox={LOGO_VIEWBOX}
+      viewBox={desenho.viewBox}
       height={size}
       className={`block w-auto flex-none ${className ?? ""}`}
       role="img"
       aria-label={NOME_PRODUTO}
       data-brand-wordmark={variant}
     >
-      <path fill="currentColor" d={LOGO_LETRAS} />
-      <path fill={DESTAQUE[variant]} d={LOGO_DESTAQUE} className={animated ? "brand-loader-ring" : undefined} />
+      <path fill="currentColor" d={desenho.letras} />
+      <path fill={DESTAQUE[variant]} d={desenho.destaque} className={animated ? "brand-loader-ring" : undefined} />
     </svg>
   );
 }

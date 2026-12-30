@@ -1,6 +1,5 @@
-import { MarcaS } from "@/components/brand/MarcaS";
+import { BrandWordmark } from "@/components/brand/BrandMark";
 import { QrCode } from "@/components/ui/QrCode";
-import { NOME_PRODUTO } from "@/lib/brand";
 import type { EtiquetaDados } from "@/lib/testemunho/etiqueta";
 
 /**
@@ -30,8 +29,7 @@ export const CSS_ETIQUETA = `
 .etq-cod-longo { font-size: 4.3mm; }
 .etq-tipo-marca { display: flex; flex-direction: column; align-items: flex-end; gap: 0.3mm; }
 .etq-tipo { font-size: 2.6mm; font-weight: 700; line-height: 1; }
-.etq-marca { display: flex; align-items: center; gap: 0.7mm; font-size: 2.1mm; font-weight: 600; line-height: 1; }
-.etq-marca svg { flex: none; display: block; width: 2.9mm; height: 2.9mm; }
+.etq-marca svg { display: block; width: auto; height: 2.5mm; }
 .etq-meio { flex: 1; min-height: 0; display: flex; }
 .etq-meio figure { flex: none; margin: ${QR_MARGEM_MM}mm !important; padding: 0 !important; }
 .etq-meio figure svg { flex: none; display: block; width: ${QR_MM}mm; height: ${QR_MM}mm; }
@@ -72,8 +70,7 @@ export function TarjaEtiqueta({ codigo, tipo, cheia = false }: { codigo: string;
           {tipo}
         </span>
         <span className="etq-marca" data-testid="etiqueta-marca">
-          <MarcaS />
-          {NOME_PRODUTO}
+          <BrandWordmark size={10} variant="mono" />
         </span>
       </div>
     </div>

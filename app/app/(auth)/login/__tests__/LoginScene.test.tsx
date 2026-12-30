@@ -55,17 +55,17 @@ describe("LoginScene", () => {
       );
       const corte = container.querySelector("[data-corte-pavimento]");
       expect(corte?.getAttribute("aria-hidden")).toBe("true");
-      expect(corte?.parentElement?.className).toMatch(/hidden lg:block/);
+      expect(corte?.closest(".hidden")?.className).toMatch(/hidden lg:block/);
     });
 
-    it("marca Stratto.studio no header do card", () => {
+    it("marca PaviTrack.Studio no header do card", () => {
       const { container } = render(
         <LoginScene
           nextPath="/home"
         />
       );
       // Logomarca em SVG, não um PNG.
-      expect(container.querySelector('[data-brand-wordmark="multicolor"]')).toHaveAttribute("aria-label", "Stratto.studio");
+      expect(container.querySelector('[data-brand-wordmark="multicolor"]')).toHaveAttribute("aria-label", "PaviTrack.Studio");
     });
 
     // Símbolo de concessionária é do cliente (tenant), não do produto: não entra no chrome (DS §10.4).

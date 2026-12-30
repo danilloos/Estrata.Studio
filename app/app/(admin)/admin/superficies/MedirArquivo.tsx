@@ -138,9 +138,13 @@ export function MedirArquivo({
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={pct}
-            className="mt-2 h-2 w-full overflow-hidden rounded-full bg-forest-ink/10"
+            className="relative mt-2 h-3 w-full overflow-hidden rounded-[2px] bg-forest-ink/10"
           >
-            <div className="h-full bg-forest-ink" style={{ width: `${pct}%` }} />
+            {/* Azul cheio é o que já foi lido; o zebrado é a frente de serviço. */}
+            <div className="absolute inset-0 flex text-accent-700" style={{ transform: `translateX(${pct - 100}%)` }}>
+              <div className="min-w-0 flex-1 bg-current" />
+              <div className="zebrado zebrado-anda w-16" />
+            </div>
           </div>
           <p className="mt-1 text-app-label text-lichen">{pct}% de {bytesPtBr(estado.total)}. Nada é gravado nem enviado.</p>
           <p role="status" className="sr-only">Lendo o arquivo: {Math.floor(pct / 10) * 10}%</p>

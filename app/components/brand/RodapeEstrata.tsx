@@ -5,7 +5,7 @@ import { BrandLockup } from "./BrandMark";
 export function RodapeEstrata({ className }: { className?: string }) {
   return (
     <footer data-rodape-estrata className={clsx("flex h-[60px] items-center justify-center text-lichen print:hidden", className)}>
-      <BrandLockup size={13} />
+      <BrandLockup size={16} />
     </footer>
   );
 }

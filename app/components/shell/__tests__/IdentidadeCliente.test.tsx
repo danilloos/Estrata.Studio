@@ -35,7 +35,7 @@ describe("identidade do cliente na barra esquerda", () => {
     expect(alto.querySelector("filter#logo-negativo")).not.toBeNull();
     expect(alto.querySelector("[data-brand-wordmark]")).toBeNull();
     const pe = container.querySelector<HTMLElement>("[data-sidebar-pe]")!;
-    expect(within(pe).getByRole("img", { name: "Stratto.studio" })).toBeInTheDocument();
+    expect(within(pe).getByRole("img", { name: "PaviTrack.Studio" })).toBeInTheDocument();
     expect(alto.compareDocumentPosition(pe) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -50,7 +50,7 @@ describe("identidade do cliente na barra esquerda", () => {
   it("no celular a administração assina no fim da página", () => {
     const { container } = render(<AdminShell sidebar={base}>conteúdo</AdminShell>);
     const rodape = container.querySelector("footer[data-rodape-estrata]")!;
-    expect(within(rodape as HTMLElement).getByRole("img", { name: "Stratto.studio" })).toBeInTheDocument();
+    expect(within(rodape as HTMLElement).getByRole("img", { name: "PaviTrack.Studio" })).toBeInTheDocument();
     expect(rodape.className).toContain("lg:hidden");
   });
 });

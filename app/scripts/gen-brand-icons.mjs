@@ -1,5 +1,5 @@
 /**
- * Gera os PNGs de marca do Stratto.studio: favicon, apple-touch, ícones PWA (192, 512, maskable 512), a logomarca do
+ * Gera os PNGs de marca do PaviTrack.Studio: favicon, apple-touch, ícones PWA (192, 512, maskable 512), a logomarca do
  * cabeçalho dos e-mails, o grafismo do pé deles e as quatro amostras de situação que eles usam. Fundo sempre transparente, menos no
  * apple-touch e no maskable, que são o quadrado azul inteiro (o celular pinta de preto o transparente). O desenho vem de `lib/marca_desenho.ts`, o mesmo das telas; o `sharp` já é dependência do Next.
  *
@@ -11,14 +11,14 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { CHART_COLORS } from "../lib/theme/chart-colors.ts";
-import { GRAFISMO_TRECHOS, LOGO_DESTAQUE, LOGO_LETRAS, MARCA_AZUL, SIMBOLO_CORES } from "../lib/marca_desenho.ts";
+import { GRAFISMO_TRECHOS, LOGO_GRANDE, MARCA_AZUL, SIMBOLO_CORES } from "../lib/marca_desenho.ts";
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ICONS = join(APP, "public/brand/icons");
 
 const SITUACAO = join(APP, "public/brand/situacao");
 
-/** Quadrado azul com o S. `raio` em % do lado; `escala` < 1 encolhe o S e o azul completa o quadrado (zona segura do maskable). */
+/** Quadrado azul com o símbolo. `raio` em % do lado; `escala` aumenta o símbolo (ícone pequeno) ou o encolhe, e o azul completa o quadrado (zona segura do maskable). */
 function icone(lado, { raio = 0, escala = 1 } = {}) {
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${lado}" height="${lado}" viewBox="0 0 100 100">` +
@@ -29,13 +29,13 @@ function icone(lado, { raio = 0, escala = 1 } = {}) {
 }
 
 /**
- * 900 x 200, fundo transparente, logomarca de 100 de altura à esquerda (o e-mail já dá a margem). O contorno branco
+ * 900 x 200, fundo transparente, logomarca de 875 de largura à esquerda (o e-mail já dá a margem). O contorno branco
  * não aparece sobre o branco do e-mail; se o leitor forçar tema escuro, é ele que mantém as letras legíveis.
  */
 const emailSvg =
-  `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="200"><g transform="translate(5 50)">` +
-  `<path fill="none" stroke="#fff" stroke-width="10" stroke-linejoin="round" d="${LOGO_LETRAS}${LOGO_DESTAQUE}"/>` +
-  `<path fill="${CHART_COLORS.forestInk}" d="${LOGO_LETRAS}"/><path fill="${MARCA_AZUL}" d="${LOGO_DESTAQUE}"/></g></svg>`;
+  `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="200"><g transform="translate(6 60) scale(.8)">` +
+  `<path fill="none" stroke="#fff" stroke-width="12" stroke-linejoin="round" d="${LOGO_GRANDE.letras}${LOGO_GRANDE.destaque}"/>` +
+  `<path fill="${CHART_COLORS.forestInk}" d="${LOGO_GRANDE.letras}"/><path fill="${MARCA_AZUL}" d="${LOGO_GRANDE.destaque}"/></g></svg>`;
 
 /** Pé do e-mail: 598 x 56 mostrados, o dobro no arquivo. Neutro, para servir a qualquer cor de cliente; duas vezes o desenho a
  * meio tamanho, para os trechos se encontrarem numa faixa tão baixa. */
@@ -67,11 +67,11 @@ async function png(svg, destino) {
 
 mkdirSync(ICONS, { recursive: true });
 mkdirSync(SITUACAO, { recursive: true });
-await png(icone(32, { raio: 12 }), join(ICONS, "favicon-32.png"));
+await png(icone(32, { raio: 22, escala: 1.2 }), join(ICONS, "favicon-32.png"));
 await png(icone(180), join(ICONS, "apple-touch-icon.png"));
-await png(icone(192, { raio: 12 }), join(ICONS, "icon-192.png"));
-await png(icone(512, { raio: 12 }), join(ICONS, "icon-512.png"));
-await png(icone(512, { escala: 0.62 }), join(ICONS, "icon-maskable-512.png"));
+await png(icone(192, { raio: 22 }), join(ICONS, "icon-192.png"));
+await png(icone(512, { raio: 22 }), join(ICONS, "icon-512.png"));
+await png(icone(512, { escala: 0.88 }), join(ICONS, "icon-maskable-512.png"));
 await png(emailSvg, join(APP, "public/brand/pavicycle-studio-lockup.png"));
 await png(grafismoEmailSvg, join(APP, "public/brand/grafismo-email.png"));
 for (const [nome, svg] of Object.entries(AMOSTRAS)) await png(svg, join(SITUACAO, `${nome}.png`));

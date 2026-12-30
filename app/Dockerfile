@@ -1,4 +1,4 @@
-# Stratto.studio — Dockerfile DEV (next dev + HMR via polling p/ Docker Desktop Windows)
+# PaviTrack.Studio — Dockerfile DEV (next dev + HMR via polling p/ Docker Desktop Windows)
 # Single-stage — mount do código como volume (HMR reflete mudanças instantaneamente)
 # T-214 C-20: Node 20 saiu de suporte; mesma major do Dockerfile.prod.
 FROM node:24-alpine

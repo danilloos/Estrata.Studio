@@ -44,7 +44,7 @@ describe("EtiquetaConcreto", () => {
     const tarja = screen.getByTestId("etiqueta-tarja");
     expect(tarja).toHaveClass("etq-tarja-vazada");
     expect(tarja).not.toHaveClass("etq-tarja-cheia");
-    expect(within(tarja).getByTestId("etiqueta-marca")).toHaveTextContent(NOME_PRODUTO);
+    expect(within(within(tarja).getByTestId("etiqueta-marca")).getByRole("img", { name: NOME_PRODUTO })).toBeInTheDocument();
   });
 
   it("a data de romper vem com o rótulo inteiro, em destaque", () => {

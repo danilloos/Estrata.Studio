@@ -1,6 +1,6 @@
-# Stratto.studio
+# PaviTrack.Studio
 
-Plataforma de engenharia rodoviária em código aberto (Apache-2.0). Controle tecnológico e rastreabilidade dos materiais de obras rodoviárias, num só código-base, com módulos que cada cliente liga ou desliga. Desenvolvida pela VDC Engenharia e Planejamento Ltda, com o crédito "Stratto.studio by vdc.studio".
+Plataforma de engenharia rodoviária em código aberto (Apache-2.0). Controle tecnológico e rastreabilidade dos materiais de obras rodoviárias, num só código-base, com módulos que cada cliente liga ou desliga. Desenvolvida pela VDC Engenharia e Planejamento Ltda, com o crédito "PaviTrack.Studio by vdc.studio".
 
 ## Para quem é
 
@@ -93,7 +93,7 @@ O GitHub roda essas verificações em cada pull request (`.github/workflows/veri
 
 ## Licença, crédito e marca
 
-O código é livre sob a Apache-2.0 ([`LICENSE`](LICENSE)), com a VDC Engenharia e Planejamento Ltda como titular. Uso comercial e adaptação são permitidos, mantido o crédito de autoria ([`NOTICE`](NOTICE), que também lista o material de terceiros: ícones, fontes e dados públicos). O nome "Stratto.studio", o endosso "vdc.studio" e a logomarca de letras próprias, com o S em três camadas são marca da titular e ficam fora da licença do código: veja [`MARCA.md`](MARCA.md).
+O código é livre sob a Apache-2.0 ([`LICENSE`](LICENSE)), com a VDC Engenharia e Planejamento Ltda como titular. Uso comercial e adaptação são permitidos, mantido o crédito de autoria ([`NOTICE`](NOTICE), que também lista o material de terceiros: ícones, fontes e dados públicos). O nome "PaviTrack.Studio", o endosso "vdc.studio" e a logomarca de letras próprias, com o S em três camadas são marca da titular e ficam fora da licença do código: veja [`MARCA.md`](MARCA.md).
 
 ## Apoio
 

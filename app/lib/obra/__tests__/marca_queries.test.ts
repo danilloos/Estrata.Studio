@@ -41,7 +41,7 @@ describe("T-210 carregarMarca", () => {
   it("falha de leitura: marca neutra e aviso no log", async () => {
     h.tenant.mockResolvedValue({ data: null, error: { message: "x" } });
     h.projetos.mockResolvedValue({ data: null, error: { message: "y" } });
-    expect(await carregarMarca()).toEqual({ tenantNome: "Stratto.studio", tenantLogoUrl: null, concessoes: [] });
+    expect(await carregarMarca()).toEqual({ tenantNome: "PaviTrack.Studio", tenantLogoUrl: null, concessoes: [] });
     expect(h.warn).toHaveBeenCalled();
   });
 });

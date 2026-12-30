@@ -1,4 +1,4 @@
-# Stratto.studio — Dockerfile PRODUÇÃO
+# PaviTrack.Studio — Dockerfile PRODUÇÃO
 # Multi-stage: deps → builder → runner. Usa `output: "standalone"` do Next.js
 # (next.config.mjs) para gerar `.next/standalone/` com node_modules mínimo +
 # server.js próprio — runner não precisa de `next start`, apenas `node server.js`.

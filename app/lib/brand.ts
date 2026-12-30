@@ -9,13 +9,13 @@ export const FABRICANTE = "vdc.studio";
 
 /**
  * Fonte única do nome do produto que o cliente lê. Todo texto visível lê daqui. O nome é escrito sempre inteiro, com o ponto,
- * e só o primeiro S é maiúsculo: não há forma curta (DECISÃO-404/406).
+ * com P, T e S maiúsculos: não há forma curta (DECISÃO-477).
  * Quem faz fork do produto troca a marca neste arquivo e no desenho (`lib/marca_desenho.ts`), mais o HTML estático
  * `public/offline.html`, que não importa código, e os ícones PNG de `public/brand/`, regerados por
  * `scripts/gen-brand-icons.mjs`. Endosso, manifesto do PWA (`app/manifest.ts`), metadados e rodapé do
  * e-mail leem daqui. O teste `lib/__tests__/nome_produto_guard.test.ts` cobre os literais do HTML estático.
  */
-export const NOME_PRODUTO = "Stratto.studio";
+export const NOME_PRODUTO = "PaviTrack.Studio";
 export const ENDOSSO_FABRICANTE = `${NOME_PRODUTO} by ${FABRICANTE}`;
 
 /** Textos do manifesto do PWA (`app/manifest.ts`): subtítulo do nome e descrição (sem o endosso, que se soma). */

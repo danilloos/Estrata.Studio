@@ -5,9 +5,9 @@ import { ENDOSSO_FABRICANTE, NOME_PRODUTO } from "@/lib/brand";
 import manifest from "@/app/manifest";
 
 /**
- * Troca de nome: o nome que o cliente lê é "Stratto.studio".
+ * Troca de nome: o nome que o cliente lê é "PaviTrack.Studio".
  * Este guarda varre o código-fonte de `app/` e falha quando uma linha que NÃO é
- * comentário ainda escreve um nome antigo, PaviCycle ou Estrata (título, `metadata`, `aria-label`, `alt`,
+ * comentário ainda escreve um nome antigo, PaviCycle, Estrata ou Stratto (título, `metadata`, `aria-label`, `alt`,
  * texto de JSX, modelo de e-mail, nome do remetente, propriedade de planilha...).
  * Comentário de código fica fora do escopo (limpeza por módulo, decidida à parte).
  * Identificador interno NÃO muda (cookie, chave de armazenamento, cache, banco,
@@ -62,16 +62,16 @@ function restos(): string[] {
       }
       let resto = linha.replace(/\s\/\/\s.*$/, "");
       for (const [padrao] of IDENTIFICADORES_INTERNOS) resto = resto.replace(padrao, "");
-      if (/pavicycle|estrata/i.test(resto)) achados.push(`${rel}:${i + 1}: ${linha.trim().slice(0, 100)}`);
+      if (/pavicycle|estrata|stratto/i.test(resto)) achados.push(`${rel}:${i + 1}: ${linha.trim().slice(0, 100)}`);
     });
   }
   return achados;
 }
 
 describe("nome do produto (fonte única e guarda)", () => {
-  it("a fonte única do nome é Stratto.studio", () => {
-    expect(NOME_PRODUTO).toBe("Stratto.studio");
-    expect(ENDOSSO_FABRICANTE).toBe("Stratto.studio by vdc.studio");
+  it("a fonte única do nome é PaviTrack.Studio", () => {
+    expect(NOME_PRODUTO).toBe("PaviTrack.Studio");
+    expect(ENDOSSO_FABRICANTE).toBe("PaviTrack.Studio by vdc.studio");
   });
 
   it("nenhum texto visível ao cliente escreve o nome antigo", () => {

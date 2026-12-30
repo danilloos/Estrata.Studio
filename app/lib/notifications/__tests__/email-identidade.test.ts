@@ -301,7 +301,8 @@ describe("rodapé", () => {
 
   it("sem rastreio: nenhum pixel, nenhum link de redirecionamento", () => {
     const { html } = render();
-    expect(html).not.toMatch(/utm_|track|pixel|\/r\/|click\./i);
+    // O nome do produto tem "Track"; o que não pode haver é endereço de rastreio.
+    expect(html.replaceAll(NOME_PRODUTO, "")).not.toMatch(/utm_|track|pixel|\/r\/|click\./i);
   });
 });
 
