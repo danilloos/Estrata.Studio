@@ -55,6 +55,7 @@ export const s = StyleSheet.create({
   fundo: { flex: 1, backgroundColor: COR.fundo },
   tela: { flexGrow: 1, gap: 20, paddingHorizontal: 20, paddingVertical: 24 },
   titulo: { fontSize: 28, lineHeight: 34, fontWeight: "700", color: COR.texto },
+  subtitulo: { fontSize: 20, lineHeight: 27, fontWeight: "600", color: COR.texto },
   texto: { fontSize: 17, lineHeight: 25, color: COR.texto },
   apoio: { fontSize: 15, lineHeight: 22, color: COR.apoio },
   campo: {

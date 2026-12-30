@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Pacote } from "@/lib/campo/acesso";
 import type { Api, Falha } from "../api";
-import { criarSessao, telaDe, type Cofre } from "../sessao";
+import { criarSessao, horaDoServidor, telaDe, type Cofre } from "../sessao";
 
 const P1 = "00000000-0000-4000-8000-000000000001";
 const P2 = "00000000-0000-4000-8000-000000000002";
@@ -32,7 +32,7 @@ const cofre: Cofre = {
     guardado = null;
   },
 };
-const api = { entrar: vi.fn<Api["entrar"]>(), pacote: vi.fn<Api["pacote"]>(), sair: vi.fn<Api["sair"]>() };
+const api = { entrar: vi.fn<Api["entrar"]>(), pacote: vi.fn<Api["pacote"]>(), enviar: vi.fn<Api["enviar"]>(), sair: vi.fn<Api["sair"]>() };
 const nova = () => criarSessao(cofre, api, () => new Date("2026-12-30T12:00:05.000Z"));
 
 beforeEach(() => {
@@ -50,6 +50,12 @@ describe("sessão do aplicativo", () => {
     expect(r.estado).toMatchObject({ token: "tok-1", concessaoId: P1, baixadoEm: "2026-12-30T12:00:05.000Z" });
     expect(telaDe(r.estado)).toBe("inicio");
     expect(guardado).not.toContain("senha-inventada");
+  });
+
+  it("a hora do servidor sai do último pacote, mesmo com o relógio do celular errado", async () => {
+    // Pacote das 12h00min00s recebido quando o celular marcava 12h00min05s: ele está 5 s adiantado.
+    const { estado } = await nova().entrar("fiscal@exemplo.invalid", "x");
+    expect(horaDoServidor(estado, new Date("2026-12-30T14:00:05.000Z")).toISOString()).toBe("2026-12-30T14:00:00.000Z");
   });
 
   it("reabrir sem internet traz os mesmos dados", async () => {

@@ -52,6 +52,20 @@ describe("chamadas ao site", () => {
     expect(await api.pacote("tok")).toMatchObject({ ok: false, codigo: "server_error" });
   });
 
+  it("enviar manda o registro com o token e devolve o código e os avisos", async () => {
+    const op = { kind: "testemunho_concluir", sondagemId: "x", extraidoEm: "2026-12-30T12:00:00.000Z" } as const;
+    buscar.mockResolvedValueOnce(json({ ok: true, sondagemId: "x", codigo: "AM-000007", avisos: ["fora da faixa"], serverNow: "2026-12-30T12:00:00.000Z" }));
+    expect(await api.enviar(op, "tok")).toEqual({ ok: true, codigo: "AM-000007", avisos: ["fora da faixa"] });
+    const [url, init] = buscar.mock.calls[0]!;
+    expect(url).toBe("https://site.exemplo.invalid/api/movel/sync");
+    expect(JSON.parse(String(init?.body))).toEqual(op);
+
+    buscar.mockResolvedValueOnce(json({ ok: true, applied: true }));
+    expect(await api.enviar(op, "tok")).toEqual({ ok: true, avisos: [] });
+    buscar.mockResolvedValueOnce(json({ ok: false, code: "aguardando", error: "Falta a foto." }, 409));
+    expect(await api.enviar(op, "tok")).toMatchObject({ ok: false, codigo: "aguardando", erro: "Falta a foto." });
+  });
+
   it("pacote manda o token no cabeçalho; sair nunca falha", async () => {
     buscar.mockRejectedValue(new Error("x"));
     await api.pacote("tok");

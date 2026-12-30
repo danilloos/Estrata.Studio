@@ -22,24 +22,24 @@ class CofreModule(contexto: ReactApplicationContext) : NativeCofreSpec(contexto)
 
   override fun getName() = NAME
 
-  override fun ler(chave: String, promise: Promise) {
-    val guardado = guarda.getString(chave, null)
-    // Chave do aparelho perdida ou valor corrompido: não há o que recuperar, a pessoa entra de novo.
-    promise.resolve(guardado?.let { runCatching { decifrar(it) }.getOrNull() })
+  // Valor que não se decifra é falha, nunca "vazio": quem lê não pode gravar por cima de registros que ainda existem.
+  override fun ler(chave: String, promise: Promise) = responder(promise) {
+    guarda.getString(chave, null)?.let(::decifrar)
   }
 
   override fun gravar(chave: String, valor: String, promise: Promise) = responder(promise) {
     check(guarda.edit().putString(chave, cifrar(valor)).commit()) { "Gravação recusada pelo aparelho" }
+    null
   }
 
   override fun apagar(chave: String, promise: Promise) = responder(promise) {
     check(guarda.edit().remove(chave).commit()) { "Gravação recusada pelo aparelho" }
+    null
   }
 
-  private fun responder(promise: Promise, fazer: () -> Unit) {
+  private fun responder(promise: Promise, fazer: () -> String?) {
     try {
-      fazer()
-      promise.resolve(null)
+      promise.resolve(fazer())
     } catch (e: Exception) {
       promise.reject("COFRE", e)
     }
