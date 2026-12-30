@@ -26,9 +26,9 @@ const local = {
 
 const janelaDados = {
   kind: "janela_dados",
-  id: GUID(1),
   sondagemId: GUID(3),
-  clientUpdatedAt: "2026-12-25T10:00:00.000Z",
+  registradoEm: "2026-12-25T10:00:00.000Z",
+  codigoProvisorio: "J-7K2M-01",
   ...local,
   comprimentoCm: 40,
   larguraCm: 40,
@@ -37,8 +37,29 @@ const janelaDados = {
 };
 
 describe("protocolo do aplicativo de campo", () => {
-  it("lista os quatro tipos de operação", () => {
-    expect([...CAMPO_OP_KINDS]).toEqual(["janela_dados", "janela_concluir", "testemunho_dados", "testemunho_concluir"]);
+  it("lista os três tipos de operação: a janela não tem conclusão", () => {
+    expect([...CAMPO_OP_KINDS]).toEqual(["janela_dados", "testemunho_dados", "testemunho_concluir"]);
+  });
+
+  it("exige o código do aparelho e a hora do registro; espessura em centímetro inteiro, a partir de 1", () => {
+    const { codigoProvisorio: _c, ...semCodigo } = janelaDados;
+    expect(CAMPO_OP_SCHEMA.safeParse(semCodigo).success).toBe(false);
+    expect(CAMPO_OP_SCHEMA.safeParse({ ...janelaDados, registradoEm: "ontem" }).success).toBe(false);
+    for (const espessuraCm of [0, 4.5]) {
+      expect(CAMPO_OP_SCHEMA.safeParse({ ...janelaDados, camadas: [{ ...camada, espessuraCm }] }).success).toBe(false);
+    }
+  });
+
+  it("recusa dia que não existe na data da camada", () => {
+    const { comprimentoCm: _a, larguraCm: _b, defeitos: _d, ...resto } = janelaDados;
+    const t = { ...resto, kind: "testemunho_dados" };
+    expect(CAMPO_OP_SCHEMA.safeParse({ ...t, dataCamada: "2026-02-28" }).success).toBe(true);
+    expect(CAMPO_OP_SCHEMA.safeParse({ ...t, dataCamada: "2026-02-31" }).success).toBe(false);
+  });
+
+  it("coordenada vem inteira ou não vem", () => {
+    expect(CAMPO_OP_SCHEMA.safeParse({ ...janelaDados, latitude: -8.1 }).success).toBe(false);
+    expect(CAMPO_OP_SCHEMA.safeParse({ ...janelaDados, latitude: -8.1, longitude: -39.1 }).success).toBe(true);
   });
 
   it("aceita janela_dados válida", () => {
@@ -74,9 +95,10 @@ describe("protocolo do aplicativo de campo", () => {
   it("aceita testemunho_dados e recusa mais de 26 camadas", () => {
     const t = {
       kind: "testemunho_dados",
-      id: GUID(4),
       sondagemId: GUID(5),
-      clientUpdatedAt: "2026-12-25T10:00:00.000Z",
+      registradoEm: "2026-12-25T10:00:00.000Z",
+      codigoProvisorio: "T-7K2M-01",
+      codigoReservado: "CPA-0012",
       ...local,
       camadas: [camada],
     };
@@ -85,12 +107,8 @@ describe("protocolo do aplicativo de campo", () => {
     expect(CAMPO_OP_SCHEMA.safeParse({ ...t, camadas: muitas }).success).toBe(false);
   });
 
-  it("concluir: janela só leva o id; testemunho exige data de extração e tapamento completo", () => {
-    expect(
-      CAMPO_OP_SCHEMA.safeParse({ kind: "janela_concluir", id: GUID(6), sondagemId: GUID(3), clientUpdatedAt: "2026-12-25T11:00:00.000Z" })
-        .success
-    ).toBe(true);
-    const base = { kind: "testemunho_concluir", id: GUID(7), sondagemId: GUID(5), clientUpdatedAt: "2026-12-25T11:00:00.000Z" };
+  it("concluir o testemunho exige data de extração e tapamento completo", () => {
+    const base = { kind: "testemunho_concluir", sondagemId: GUID(5) };
     expect(CAMPO_OP_SCHEMA.safeParse(base).success).toBe(false);
     expect(CAMPO_OP_SCHEMA.safeParse({ ...base, extraidoEm: "2026-12-25T10:30:00.000Z" }).success).toBe(true);
     expect(

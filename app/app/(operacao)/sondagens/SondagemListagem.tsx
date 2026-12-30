@@ -54,7 +54,16 @@ export function SondagemListagem({ rows, selecionados, onAlternar, onDestacar }:
     {
       key: "codigo",
       header: "Código",
-      render: (r) => <span className="font-mono font-semibold text-forest-ink">{r.codigo}</span>,
+      render: (r) => (
+        <>
+          <span className="font-mono font-semibold text-forest-ink">{r.codigo}</span>
+          {r.codigo_provisorio && r.codigo_provisorio !== r.codigo ? (
+            <span className="block text-xs text-lichen">
+              Em campo: <span className="font-mono">{r.codigo_provisorio}</span>
+            </span>
+          ) : null}
+        </>
+      ),
     },
     {
       key: "tipo",
