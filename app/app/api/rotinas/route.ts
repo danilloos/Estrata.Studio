@@ -1,6 +1,6 @@
 /**
  * `GET /api/rotinas`: situação das rotinas que o próprio aplicativo roda de hora em hora (hoje, o aviso de prazo da NC,
- * migration 0238, e o resumo semanal, 0243). Existe para um vigia de fora dar o alarme: rotina parada não avisa que parou.
+ * migration 0238, o resumo semanal, 0243, e o prazo de guarda das cargas, 0256). Existe para um vigia de fora dar o alarme: rotina parada não avisa que parou.
  *
  * Anônima, como `/api/health`: devolve só `ok`, `parada` ou `com_falha`, sem contagem nem identificador. Separada do
  * health de propósito: rotina parada não pode tirar o site do ar. Cache de 60 s para a rota aberta não virar carga no banco.

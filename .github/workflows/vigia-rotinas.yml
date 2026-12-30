@@ -1,5 +1,5 @@
 # Vigia das rotinas do aplicativo: pergunta uma vez por dia a /api/rotinas se as rotinas de e-mail da NC (aviso
-# de prazo e resumo semanal) estão rodando e, se alguma não está, abre UMA ocorrência com título fixo. Volta ao normal: a ocorrência fecha sozinha.
+# de prazo e resumo semanal) e a do prazo de guarda das cargas estão rodando e, se alguma não está, abre UMA ocorrência com título fixo. Volta ao normal: a ocorrência fecha sozinha.
 #
 # Estado de fábrica: DESLIGADO. Liga com a variável (não é segredo) VIGIA_URL em Settings, Secrets and variables, Actions,
 # Variables, com o endereço da instalação, sem barra no fim. Ex.: https://app.empresa.com.br
@@ -39,15 +39,15 @@ jobs:
           # Três tentativas: a instalação pode estar reiniciando por causa de uma publicação.
           for i in 1 2 3; do
             CORPO=$(curl -s -m 30 "$VIGIA_URL/api/rotinas" || true)
-            # A pior das duas: a primeira que não estiver "ok".
-            LIDA=$(jq -r '[.aviso_prazo_nc, .resumo_semanal_nc] | map(select(. != null)) | (map(select(. != "ok"))[0] // .[0] // empty)' <<<"$CORPO" 2>/dev/null || true)
+            # A pior das três: a primeira que não estiver "ok".
+            LIDA=$(jq -r '[.aviso_prazo_nc, .resumo_semanal_nc, .guarda_carga] | map(select(. != null)) | (map(select(. != "ok"))[0] // .[0] // empty)' <<<"$CORPO" 2>/dev/null || true)
             case "$LIDA" in
               ok | parada | com_falha) SITUACAO="$LIDA" ;;
             esac
             [ "$SITUACAO" = "ok" ] && break
             [ "$i" = 3 ] || sleep 90
           done
-          echo "Rotinas de e-mail da não conformidade: $SITUACAO"
+          echo "Rotinas do aplicativo: $SITUACAO"
           set -e
           ABERTA=$(gh issue list --state open --limit 100 --json number,title --jq "[.[] | select(.title == env.TITULO)] | first | .number // empty")
           if [ "$SITUACAO" = "ok" ]; then
@@ -57,13 +57,13 @@ jobs:
             fi
             exit 0
           fi
-          TEXTO="Rotinas de e-mail da não conformidade: **$SITUACAO**. Execução: $LINK
+          TEXTO="Rotinas do aplicativo (e-mails da não conformidade e prazo de guarda das cargas): **$SITUACAO**. Execução: $LINK
 
-          - parada: a rotina não completa uma volta há mais de 3 horas. Veja o registro do aplicativo.
+          - parada: uma rotina de e-mail não completa uma volta há mais de 3 horas, ou a do prazo de guarda há mais de 26 horas. Veja o registro do aplicativo.
           - com_falha: há e-mail que o serviço de e-mail não aceitou. Confira a configuração do e-mail.
           - sem resposta: a instalação não respondeu. Confira se ela está no ar.
 
-          Os avisos que não saíram ainda são enviados se a rotina voltar em até 3 dias depois do prazo. O resumo semanal ainda sai até quarta-feira."
+          Os avisos de e-mail que não saíram ainda são enviados se a rotina voltar em até 3 dias depois do prazo. O resumo semanal ainda sai até quarta-feira."
           TEXTO=$(printf '%s\n' "$TEXTO" | sed 's/^          //')
           if [ -n "$ABERTA" ]; then
             gh issue comment "$ABERTA" --body "$TEXTO"

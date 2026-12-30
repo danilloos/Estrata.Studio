@@ -16,7 +16,7 @@ import {
 } from "@/lib/carga/actions";
 import { CONFERENCIA_MOTIVO_LABEL, CONFERENCIA_STATUS_LABEL } from "@/lib/carga/status";
 import { reduzirFoto } from "@/lib/caminhao/reduzirFoto";
-import { formatDecimal, formatKm } from "@/lib/domain/format";
+import { formatDecimal, formatKm, FUSO_PADRAO } from "@/lib/domain/format";
 import { formatarPlaca } from "@/lib/domain/placa";
 import { linkWhatsapp } from "@/lib/domain/telefone";
 import { mensagemMotorista } from "@/lib/domain/carga/ticket";
@@ -148,7 +148,7 @@ export function TicketTelaCheia({ detalhe, url, voltar, podeRegistrar, podeEncer
  * Saída anterior à 4b (localização nula) não mostra nada.
  */
 function LocalizacaoDetalhe({ detalhe }: { detalhe: SaidaDetalhe }) {
-  const { saida, gps } = detalhe;
+  const { saida, gps, anonimizadaEm } = detalhe;
   if (saida.localizacao === null) return null;
   return (
     <section className="rounded-md border border-subtle p-3 text-app-body space-y-1" data-testid="saida-localizacao">
@@ -158,6 +158,8 @@ function LocalizacaoDetalhe({ detalhe }: { detalhe: SaidaDetalhe }) {
           {gps.lat.toFixed(6)}, {gps.lng.toFixed(6)} · ±{Math.round(gps.precisaoM)} m
           {gps.distanciaM !== null ? ` · ${formatDecimal(Math.round(gps.distanciaM), 0)} m da usina` : " · usina sem coordenada"}
         </p>
+      ) : anonimizadaEm ? (
+        <p>Apagada em {new Date(anonimizadaEm).toLocaleDateString("pt-BR", { timeZone: FUSO_PADRAO })} pelo prazo de guarda.</p>
       ) : (
         <p>Sem localização do celular.</p>
       )}

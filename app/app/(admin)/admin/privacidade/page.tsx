@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/admin/queries";
 import { getClienteDoUsuario, listVersoesPolitica } from "@/lib/lgpd/politica_queries";
+import { contarSaidasVencidas, getGuardaCarga } from "@/lib/lgpd/guarda_carga_queries";
 import { rotaPoliticaCliente } from "@/lib/lgpd/termos";
+import { GuardaCargaSecao } from "./GuardaCargaSecao";
 import { PoliticaFormPanel } from "./PoliticaFormPanel";
 
 export const metadata = { title: "Privacidade — Administração" };
@@ -15,7 +17,8 @@ const dataBr = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { time
  */
 export default async function AdminPrivacidadePage() {
   await requireAdmin();
-  const [cliente, versoes] = await Promise.all([getClienteDoUsuario(), listVersoesPolitica()]);
+  const [cliente, versoes, guarda] = await Promise.all([getClienteDoUsuario(), listVersoesPolitica(), getGuardaCarga()]);
+  const vencidas = guarda?.anos ? await contarSaidasVencidas(guarda.anos) : null;
   const vigente = versoes[0] ?? null;
   const href = cliente ? rotaPoliticaCliente(cliente.slug) : null;
 
@@ -88,6 +91,8 @@ export default async function AdminPrivacidadePage() {
           </tbody>
         </table>
       </section>
+
+      <GuardaCargaSecao guarda={guarda} vencidas={vencidas} />
     </div>
   );
 }

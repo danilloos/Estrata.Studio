@@ -95,7 +95,7 @@ As migrações não têm passo de reversão (`docs/atualizacao.md`). Para desfaz
 
 ## Banco em produção
 
-A produção usa Postgres no Neon, com RLS e Data API. As migrações ficam em `db/migrations/` (81 arquivos: `0001` e de `0176` a `0255`). O script `db/tools/migrate.sh` aplica as pendentes e registra cada uma em `supabase_migrations`.
+A produção usa Postgres no Neon, com RLS e Data API. As migrações ficam em `db/migrations/` (82 arquivos: `0001` e de `0176` a `0256`). O script `db/tools/migrate.sh` aplica as pendentes e registra cada uma em `supabase_migrations`.
 
 Este documento não repete o procedimento. Veja [docs/mudanca-banco-producao.md](../mudanca-banco-producao.md): ele traz a seção 4, com a tabela de falhas, e diz que a restauração é decisão do dono.
 
@@ -127,7 +127,7 @@ O componente `app/components/shell/AvisoVersaoNova.tsx` mostra "Há uma versão 
 
 O Sentry só liga no servidor em produção: `MONITORAMENTO_ATIVO=1` ou `true`, ou `RENDER=true` se a primeira não existir (`app/lib/sentry.ts`). Os logs usam pino com máscara (`app/lib/logger.ts`). Veja o que é mascarado em `05-acesso-e-privacidade.md`.
 
-As rotinas dentro do processo são: limpeza de proteção de acesso, purga de fotos, aviso de prazo de NC e resumo semanal de NC (`app/instrumentation.ts`).
+As rotinas dentro do processo são: limpeza de proteção de acesso, purga de fotos, prazo de guarda das cargas, aviso de prazo de NC e resumo semanal de NC (`app/instrumentation.ts`).
 
 ## Problemas comuns
 

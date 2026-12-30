@@ -24,6 +24,14 @@ export async function register(): Promise<void> {
     } catch {
       // sem a limpeza o servidor sobe do mesmo jeito; a próxima subida tenta de novo
     }
+    // Prazo de guarda das cargas de cada cliente (migration 0256): agora e a cada hora; o banco faz uma volta por dia.
+    try {
+      const { deveRodarLimpeza } = await import("./lib/neon/limpeza-protecao");
+      const { iniciarGuardaCarga } = await import("./lib/lgpd/guarda_carga_rotina");
+      if (deveRodarLimpeza(process.env)) iniciarGuardaCarga();
+    } catch {
+      // o servidor sobe do mesmo jeito; `/api/rotinas` passa a responder "parada"
+    }
     // Aviso por e-mail no dia do prazo da NC (migration 0238): agora e a cada hora. O alarme é `/api/rotinas`.
     try {
       const { deveRodarAvisoPrazo, iniciarAvisoPrazo } = await import("./lib/tarefa/nc/aviso_prazo");

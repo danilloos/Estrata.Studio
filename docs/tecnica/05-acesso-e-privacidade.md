@@ -314,7 +314,23 @@ A restauração pede o token e o mesmo e-mail. Ela não devolve os vínculos com
 
 A rotina `app/lib/lgpd/purga_fotos.ts` apaga as fotos originais listadas na fila `foto_original_purga`. Na partida do servidor, ela tenta a cada 5 minutos por até 2 horas (`app/instrumentation.ts`).
 
-A anonimização por prazo dos dados de motorista e de localização ainda não existe no código. Os Termos a marcam como "Em implantação" (`app/lib/lgpd/textos/termos.ts`, Anexo I). Veja [`07-limites-e-divida.md`](07-limites-e-divida.md).
+### Prazo de guarda das cargas
+
+O administrador do cliente define o prazo, de 1 a 60 anos contados da data da carga, em `/admin/privacidade` (`app/lib/lgpd/guarda_carga_actions.ts`). Não há prazo padrão. Sem prazo, nada é apagado e `/admin` mostra um aviso.
+
+Vencido o prazo, a rotina diária `anonimizar_cargas_vencidas()` (`db/migrations/0256_guarda_carga_anonimizacao.sql`) age assim:
+
+| Dado | Destino |
+|---|---|
+| Posição do celular na saída e na descarga (latitude, longitude, precisão, distância, hora da leitura) | apagada |
+| Nome e telefone do motorista copiados na saída | apagados |
+| Cadastro do motorista de caminhão sem saída dentro do prazo | apagado |
+| Os mesmos campos na trilha de auditoria | mascarados; a linha fica |
+| Placa, peso, temperaturas, destino, resultado da conferência e fotos carimbadas | ficam |
+
+A rotina espera 7 dias depois de o prazo ser definido ou mudado. Retirar o prazo vale na hora. O dado apagado não volta: só existe em cópia de segurança, até ela expirar.
+
+A estampa da foto pode mostrar a posição, e a foto fica. Os Termos ainda marcam a medida como "Em implantação" (`app/lib/lgpd/textos/termos.ts`, Anexo I). Veja [`07-limites-e-divida.md`](07-limites-e-divida.md).
 
 ## Trilha de auditoria
 

@@ -326,7 +326,7 @@ O dicionário lista as 163 tabelas de `public` que existem no fim da sequência.
 
 ## Views e funções principais
 
-O aplicativo chama 115 funções distintas por `rpc`. A tabela abaixo mostra as principais. A lista completa está em `app/` (busca por `.rpc("`).
+O aplicativo chama 119 funções distintas por `rpc`. A tabela abaixo mostra as principais. A lista completa está em `app/` (busca por `.rpc("`).
 
 | Nome | Tipo | Para que serve | Migration |
 |---|---|---|---|
@@ -344,7 +344,9 @@ O aplicativo chama 115 funções distintas por `rpc`. A tabela abaixo mostra as 
 | `restaurar_versao` | função | Restaura uma versão anterior de um registro | 0252 |
 | `ligante_conta_abrir` | função | Abre a conta de ligante de uma usina, sem pedido | 0255 |
 | `ligante_contas` | função | Devolve as contas de ligante com saldo | 0250 |
-| `rotinas_situacao` | função | Devolve a situação das rotinas automáticas | 0243 |
+| `guarda_carga_definir` | função | Define ou retira o prazo de guarda das cargas do cliente | 0256 |
+| `anonimizar_cargas_vencidas` | função | Rotina diária: apaga localização e motorista das cargas vencidas. Só a conexão do dono do banco executa | 0256 |
+| `rotinas_situacao` | função | Devolve a situação das rotinas automáticas | 0256 |
 | `health_ping` | função | Teste de saúde da rota `/api/health` | 0001 |
 | `amostra_registrar`, `amostra_corrigir`, `amostra_cancelar` | função | Registram, corrigem e cancelam a amostra | 0254 |
 | `amostra_envio_despachar`, `amostra_envio_cancelar` | função | Despacham e cancelam o envio de amostras | 0254 |
@@ -361,7 +363,7 @@ Fonte dos nomes e das migrations: `db/migrations/*.sql`. As views são 28 no tot
 
 ## Como as migrations funcionam
 
-A pasta `db/migrations/` tem 81 arquivos. O arquivo `0001_base.sql` cria a base inteira (109 tabelas). Os arquivos de 0176 a 0255 vêm em sequência sem lacuna. A faixa de 0002 a 0175 fica reservada.
+A pasta `db/migrations/` tem 82 arquivos. O arquivo `0001_base.sql` cria a base inteira (109 tabelas). Os arquivos de 0176 a 0256 vêm em sequência sem lacuna. A faixa de 0002 a 0175 fica reservada.
 
 O script `db/tools/migrate.sh` aplica primeiro o shim de plataforma e depois as migrations pendentes. Ele registra cada uma em `supabase_migrations.schema_migrations`. O registro mantém o nome do esquema por herança.
 

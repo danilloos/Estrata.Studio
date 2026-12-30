@@ -505,6 +505,19 @@ Exige aplicar no banco antes do aplicativo novo. O aplicativo anterior continua 
 
 Casos C1591 a C1595 na suíte de acesso.
 
+## Prazo de guarda das cargas (`0256`)
+
+Exige aplicar no banco antes do aplicativo novo. O aplicativo anterior continua funcionando com este banco.
+
+- **Prazo por cliente.** `tenant.guarda_carga_anos` (1 a 60) e `guarda_carga_desde`. Só `guarda_carga_definir(anos)` grava, e só o administrador do cliente a chama. Nulo retira o prazo. Sem prazo, nada é apagado.
+- **Rotina.** `anonimizar_cargas_vencidas()` roda uma vez por dia, disparada pelo aplicativo. Apaga a posição lida pelo celular e o contato do motorista, e mascara os mesmos campos em `auditoria`. Nenhuma linha de carga ou de histórico é apagada. Devolve só contagens.
+- **Espera.** A rotina só age 7 dias depois de o prazo ser definido ou mudado.
+- **Marca.** `saida_carga.anonimizada_em` e `descarga_carga.anonimizada_em` dizem quando o dado foi apagado. A tela mostra a data.
+- **Alarme.** `rotinas_situacao()` ganha `guarda_carga`: "parada" depois de 26 horas sem uma volta.
+- **Sem volta.** O dado apagado só existe em cópia de segurança. Quem restaura uma cópia antiga recebe o dado de novo; a rotina apaga outra vez na volta seguinte.
+
+Casos C1596 a C1601 na suíte de acesso.
+
 ## Papel Laboratório (`0226`)
 
 Novo valor `laboratorio` em `public.user_role`, dado por vínculo de concessão como os outros papéis (tela de usuários e convite oferecem a opção sozinhos, pela lista `USER_ROLES`). Só o banco, a matriz de permissões, o menu e as funções de `app/lib/auth.ts`; **nenhuma tela de remessa ou de recebimento**. Exige aplicar no banco. Esta fatia é de banco e permissão; as telas do laboratório (remessa, recebimento, ficha) vêm depois.
@@ -674,7 +687,7 @@ O administrador do cliente lê essas linhas; o Master as lê dentro do cliente, 
 
 ## Suíte de acesso (RLS)
 
-`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1406 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
+`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1412 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
 
 Em Windows e macOS (Docker Desktop):
 
