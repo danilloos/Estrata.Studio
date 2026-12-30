@@ -1,6 +1,6 @@
 /** Peças das telas de campo: alvo de toque de 56 px e texto que cresce com o ajuste de fonte do aparelho. */
 import type { ReactNode } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { COR } from "./tema";
 
 export function Tela({ titulo, children }: { titulo: string; children: ReactNode }) {
@@ -53,7 +53,7 @@ export function Dado({ rotulo, valor }: { rotulo: string; valor: string }) {
 
 export const s = StyleSheet.create({
   fundo: { flex: 1, backgroundColor: COR.fundo },
-  tela: { flexGrow: 1, gap: 20, paddingHorizontal: 20, paddingTop: (StatusBar.currentHeight ?? 24) + 24, paddingBottom: 72 },
+  tela: { flexGrow: 1, gap: 20, paddingHorizontal: 20, paddingVertical: 24 },
   titulo: { fontSize: 28, lineHeight: 34, fontWeight: "700", color: COR.texto },
   texto: { fontSize: 17, lineHeight: 25, color: COR.texto },
   apoio: { fontSize: 15, lineHeight: 22, color: COR.apoio },
