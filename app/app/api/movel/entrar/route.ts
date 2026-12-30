@@ -3,7 +3,7 @@
  * sem cookie. Limites, espera e frases são os do site (`conferirLogin`).
  */
 import { conferirLogin } from "@/lib/neon/entrar";
-import { recusarOrigemInvalida } from "@/lib/http/origem";
+import { origemPermitida } from "@/lib/http/origem";
 import { lerJsonLimitado } from "@/lib/malha/corpo";
 import { erroMovel, responderMovel } from "@/lib/campo/sessao_movel";
 
@@ -21,8 +21,7 @@ const CODIGO = {
 } as const;
 
 export async function POST(req: Request): Promise<Response> {
-  const origemInvalida = recusarOrigemInvalida(req);
-  if (origemInvalida) return origemInvalida;
+  if (!origemPermitida(req)) return erroMovel(403, "forbidden", "Requisição recusada.");
   const lido = await lerJsonLimitado(req, MAX_BYTES);
   if (!lido.ok) return erroMovel(lido.status, "bad_request", lido.erro);
   const { email, senha } = (lido.corpo ?? {}) as { email?: unknown; senha?: unknown };

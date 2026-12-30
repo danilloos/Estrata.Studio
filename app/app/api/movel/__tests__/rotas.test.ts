@@ -91,6 +91,7 @@ beforeEach(() => {
   m.restante.mockResolvedValue(0);
   m.falha.mockResolvedValue(0);
   m.limite.mockReturnValue(false);
+  m.signOut.mockResolvedValue(true);
   m.signInEmail.mockResolvedValue({ ok: true, sessionToken: TOKEN, user: { id: USUARIO.id, email: USUARIO.email } });
   m.jwtDaSessao.mockResolvedValue({ jwt: "jwt-novo", renovado: true });
   m.verificar.mockResolvedValue({ estado: "ok", user: USUARIO });
@@ -217,9 +218,29 @@ describe("GET /api/movel/pacote", () => {
     expect((await pedirPacote()).status).toBe(503);
   });
 
-  it("acima do limite: 429", async () => {
-    m.limite.mockReturnValue(true);
+  it("acima do limite: 429; o do endereço vale antes de chamar o serviço de login", async () => {
+    m.limite.mockImplementation((chave: string) => chave.startsWith("movel:"));
     expect((await pedirPacote()).status).toBe(429);
+    m.jwtDaSessao.mockClear();
+    m.limite.mockImplementation((chave: string) => chave === "movel-ip:200.1.1.1");
+    expect((await pedirPacote()).status).toBe(429);
+    expect(m.jwtDaSessao).not.toHaveBeenCalled();
+  });
+
+  it("dois pedidos ao mesmo tempo leem cada um com o próprio token", async () => {
+    m.jwtDaSessao.mockImplementation(async (t: string) => ({ jwt: `jwt-${t.slice(-1)}`, renovado: true }));
+    const usados: string[] = [];
+    m.rpc.mockImplementation(async (nome: string) => {
+      await new Promise((r) => setTimeout(r, 1));
+      usados.push(nome);
+      return { data: true, error: null };
+    });
+    const [a, b] = await Promise.all(
+      ["A", "B"].map((x) => pedirPacote({ Authorization: `Bearer token-de-sessao-${x}` })),
+    );
+    expect([a!.status, b!.status]).toEqual([200, 200]);
+    // Um cliente de dados por pedido: nenhum foi criado pelo caminho do cookie nem reaproveitado do outro.
+    expect(m.autorizacoes.sort()).toEqual(["Bearer jwt-A", "Bearer jwt-B"]);
   });
 });
 
@@ -228,6 +249,11 @@ describe("POST /api/movel/sair", () => {
     const r = await sair(post("sair", undefined, { Authorization: `Bearer ${TOKEN}` }));
     expect(r.status).toBe(200);
     expect(m.signOut).toHaveBeenCalledWith(TOKEN);
+  });
+
+  it("serviço de login não confirma: 503, para o aplicativo saber que a sessão continua", async () => {
+    m.signOut.mockResolvedValue(false);
+    expect((await sair(post("sair", undefined, { Authorization: `Bearer ${TOKEN}` }))).status).toBe(503);
   });
 
   it("sem token: 401 e nada é chamado; de outro site: 403", async () => {
