@@ -66,7 +66,7 @@ const PREFIXOS_REGRA_DO_BANCO = [
   "Só entra na remessa a peça",
 ];
 
-function translatePgError(
+export function translatePgError(
   err: { message?: string; code?: string; constraint_name?: string },
   duplicado = "Já existe uma sondagem com este código nesta concessão."
 ): string {
@@ -141,7 +141,7 @@ function paraListRow(row: Record<string, unknown>): SondagemListRow {
 }
 
 const COLUNAS_LISTA =
-  "id, codigo, tipo, status, executora, data_fim, rodovia, km, lado, prof_final_m, cota_boca_m, cota_origem, origem_dado, geom";
+  "id, codigo, codigo_provisorio, tipo, status, executora, data_fim, rodovia, km, lado, prof_final_m, cota_boca_m, cota_origem, origem_dado, geom";
 
 /** Leitura do acervo: falha é estado próprio (a tela mostra erro), nunca "nenhuma sondagem". */
 export type ListaSondagens = { ok: true; sondagens: SondagemListRow[] } | { ok: false; error: string };
@@ -232,7 +232,8 @@ async function pontoPorKm(
   rodovia: string,
   km: number,
   lado: string | null,
-  afastamento: number | null
+  afastamento: number | null,
+  aoFalhar?: () => void
 ): Promise<unknown> {
   const { data, error } = await supabase.rpc("sondagem_ponto_por_km", {
     p_projeto: projetoId,
@@ -241,7 +242,10 @@ async function pontoPorKm(
     p_lado: lado,
     p_afastamento: afastamento,
   });
-  if (error) logger.warn({ err: error }, "[sondagem.pontoPorKm]");
+  if (error) {
+    logger.warn({ err: error }, "[sondagem.pontoPorKm]");
+    aoFalhar?.();
+  }
   return data ?? null;
 }
 
@@ -263,11 +267,15 @@ async function completarPorCoordenada(
   projetoId: string,
   geom: string,
   geoJson: unknown,
-  informado: { rodovia?: string; km?: number; lado?: string }
+  informado: { rodovia?: string; km?: number; lado?: string },
+  aoFalhar?: () => void
 ): Promise<PosicaoResolvida> {
   const avisos: string[] = [];
   const { data, error } = await supabase.rpc("sondagem_km_por_ponto", { p_projeto: projetoId, p_ponto: geom });
-  if (error) logger.warn({ err: error }, "[sondagem.kmPorPonto]");
+  if (error) {
+    logger.warn({ err: error }, "[sondagem.kmPorPonto]");
+    aoFalhar?.();
+  }
   const linha = (Array.isArray(data) ? data[0] : null) as
     | { rodovia: string; km: number | string; distancia_eixo_m: number | string; lado?: string | null }
     | null;
@@ -283,7 +291,7 @@ async function completarPorCoordenada(
   }
 
   if (informado.rodovia && informado.km !== undefined) {
-    const eixo = await pontoPorKm(supabase, projetoId, informado.rodovia, informado.km, null, null);
+    const eixo = await pontoPorKm(supabase, projetoId, informado.rodovia, informado.km, null, null, aoFalhar);
     if (!ewktDeGeoJson(eixo)) {
       // Sem malha no km digitado: não grava km/rodovia (o furo não entra no perfil).
       avisos.push(AVISO_KM_SEM_MALHA);
@@ -301,13 +309,14 @@ async function completarPorCoordenada(
   return { ok: true, geom, rodovia: linha.rodovia, km: Number(linha.km), km_origem: "projetado", distancia_eixo_m: distancia, lado_projetado, avisos };
 }
 
-export async function resolverPosicao(projetoId: string, p: Posicao): Promise<PosicaoResolvida> {
+/** `aoFalhar`: avisa que o banco não respondeu. Sem isso, "não achei a malha" e "não consegui ler a malha" são iguais para quem chama. */
+export async function resolverPosicao(projetoId: string, p: Posicao, aoFalhar?: () => void): Promise<PosicaoResolvida> {
   const supabase = await createServerClient();
 
   if (p.modo === "km") {
     const lado = p.lado ?? null;
     const afastamento = p.afastamento_m ?? null;
-    const ponto = await pontoPorKm(supabase, projetoId, p.rodovia, p.km, lado, afastamento);
+    const ponto = await pontoPorKm(supabase, projetoId, p.rodovia, p.km, lado, afastamento, aoFalhar);
     const geom = ewktDeGeoJson(ponto);
     if (!geom) return { ok: false, campo: "posicao.km", erro: KM_SEM_MALHA };
 
@@ -346,7 +355,7 @@ export async function resolverPosicao(projetoId: string, p: Posicao): Promise<Po
   }
 
   const geoJson = { type: "Point", coordinates: [p.lng, p.lat] };
-  return completarPorCoordenada(supabase, projetoId, ewktPonto(p.lng, p.lat), geoJson, p);
+  return completarPorCoordenada(supabase, projetoId, ewktPonto(p.lng, p.lat), geoJson, p, aoFalhar);
 }
 
 export async function cotaEstimada(
@@ -429,7 +438,7 @@ function filhasInalteradas(tabela: TabelaFilha, atuais: Record<string, unknown>[
 // Escrita da sondagem
 // ---------------------------------------------------------------------------
 
-async function montarPayload(projetoId: string, form: SondagemForm, pos: Extract<PosicaoResolvida, { ok: true }>) {
+export async function montarPayload(projetoId: string, form: SondagemForm, pos: Extract<PosicaoResolvida, { ok: true }>) {
   const { posicao, cota_boca_m, cota_origem, km_estimado, datum_inferido, ...resto } = form;
   let cota: { cota_boca_m: number | null; cota_origem: string | null } = {
     cota_boca_m: cota_boca_m ?? null,

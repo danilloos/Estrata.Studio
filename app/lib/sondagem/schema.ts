@@ -422,6 +422,8 @@ export interface FiltroSondagem {
 export interface SondagemListRow {
   id: string;
   codigo: string;
+  /** Código que o aparelho deu em campo e que pode estar escrito na peça (migration 0257). */
+  codigo_provisorio?: string | null;
   tipo: TipoSondagem;
   status: "rascunho" | "conferida";
   executora: string | null;

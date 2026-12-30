@@ -347,6 +347,7 @@ O aplicativo chama 119 funções distintas por `rpc`. A tabela abaixo mostra as 
 | `guarda_carga_definir` | função | Define ou retira o prazo de guarda das cargas do cliente | 0256 |
 | `anonimizar_cargas_vencidas` | função | Rotina diária: apaga localização e motorista das cargas vencidas. Só a conexão do dono do banco executa | 0256 |
 | `rotinas_situacao` | função | Devolve a situação das rotinas automáticas | 0256 |
+| `fn_sync_sondagem_campo` | função | Grava num passo a janela ou o testemunho enviado pelo aplicativo de campo; repetir não duplica | 0257 |
 | `health_ping` | função | Teste de saúde da rota `/api/health` | 0001 |
 | `amostra_registrar`, `amostra_corrigir`, `amostra_cancelar` | função | Registram, corrigem e cancelam a amostra | 0254 |
 | `amostra_envio_despachar`, `amostra_envio_cancelar` | função | Despacham e cancelam o envio de amostras | 0254 |
@@ -363,7 +364,7 @@ Fonte dos nomes e das migrations: `db/migrations/*.sql`. As views são 28 no tot
 
 ## Como as migrations funcionam
 
-A pasta `db/migrations/` tem 82 arquivos. O arquivo `0001_base.sql` cria a base inteira (109 tabelas). Os arquivos de 0176 a 0256 vêm em sequência sem lacuna. A faixa de 0002 a 0175 fica reservada.
+A pasta `db/migrations/` tem 83 arquivos. O arquivo `0001_base.sql` cria a base inteira (109 tabelas). Os arquivos de 0176 a 0257 vêm em sequência sem lacuna. A faixa de 0002 a 0175 fica reservada.
 
 O script `db/tools/migrate.sh` aplica primeiro o shim de plataforma e depois as migrations pendentes. Ele registra cada uma em `supabase_migrations.schema_migrations`. O registro mantém o nome do esquema por herança.
 

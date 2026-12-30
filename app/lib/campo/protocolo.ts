@@ -5,9 +5,10 @@
  * `lib/campo/__tests__/pureza_movel.test.ts` falha se este arquivo, ou algo que ele importa, alcançar código de
  * servidor ou de tela. A resposta do servidor usa o envelope de `lib/offline/envelope.ts`.
  *
- * Campos e listas = migrations 0224 (janela, camada) e 0225 (testemunho). Os ids nascem no aparelho (repetição
- * segura). Cada registro sobe em três tempos: `*_dados` (registro e camadas), fotos (rota própria, fora deste
- * módulo) e `*_concluir` (o banco só deixa marcar "extraído" ou conferir com a foto já anexada).
+ * Campos e listas = migrations 0224 (janela, camada) e 0225 (testemunho). Os ids nascem no aparelho, e o id do registro
+ * é a chave da repetição: reenviar devolve o que já foi gravado (migration 0257). A ordem de subida é `*_dados`
+ * (registro e camadas), fotos (`FOTO_CAMPO_SCHEMA`, rota própria) e, só no testemunho, `testemunho_concluir`: o banco
+ * só marca "extraído" com a foto da pista já anexada. A janela entra em rascunho; quem confere é o escritório.
  */
 
 import { z } from "@/lib/zod";
@@ -24,7 +25,7 @@ import {
 } from "@/lib/domain/sondagem/janela_pavimento";
 import { LADOS, PAV_FAIXAS, PAV_PISTAS, PAV_TIPOS_PISTA } from "@/lib/sondagem/schema";
 
-export const CAMPO_OP_KINDS = ["janela_dados", "janela_concluir", "testemunho_dados", "testemunho_concluir"] as const;
+export const CAMPO_OP_KINDS = ["janela_dados", "testemunho_dados", "testemunho_concluir"] as const;
 export type CampoOpKind = (typeof CAMPO_OP_KINDS)[number];
 
 /** Tetos de tamanho do corpo: barreira de volume, mais frouxa que a regra de negócio. */
@@ -51,7 +52,8 @@ const camadaSchema = z
     materialTexto: z.string().trim().max(60).optional(),
     /** Tipo da camada; só com `materialCod = "outro"`. */
     tipoCamadaOutro: lista(TIPOS_CAMADA).optional(),
-    espessuraCm: z.number().min(0).max(1000),
+    /** O banco guarda a profundidade com 1 cm de resolução. */
+    espessuraCm: z.number().int().min(1).max(1000),
     descricao: z.string().trim().min(1, "Descreva a camada").max(500),
     estados: z.array(lista(ESTADOS_CAMADA_CODIGOS)).max(ESTADOS_CAMADA_CODIGOS.length).default([]),
     estadoOutroTexto: z.string().trim().max(200).optional(),
@@ -104,20 +106,25 @@ const localObjeto = {
   observacao: z.string().trim().max(CAMPO_LIMITES.textoLongo).optional(),
 };
 
-type ComLocal = { pavFaixa: string; lado?: string | undefined };
+type ComLocal = { pavFaixa: string; lado?: string | undefined; latitude?: number | undefined; longitude?: number | undefined };
 function conferirLocal(v: ComLocal, ctx: z.RefinementCtx) {
   if (v.pavFaixa === "acostamento" && v.lado !== "LD" && v.lado !== "LE") {
     ctx.addIssue({ code: "custom", path: ["lado"], message: "Informe o lado do acostamento (LD ou LE)." });
   }
+  if ((v.latitude === undefined) !== (v.longitude === undefined)) {
+    ctx.addIssue({ code: "custom", path: ["latitude"], message: "Informe latitude e longitude." });
+  }
 }
 
-const base = {
-  /** Id da operação (= id de idempotência no servidor). */
-  id: guid(),
-  /** Id do registro; nasce no aparelho. */
+/** O que abre os dois registros. */
+const registro = {
+  /** Nasce no aparelho: é a chave que impede o registro repetido. */
   sondagemId: guid(),
-  /** Hora do aparelho ao gravar (ISO). */
-  clientUpdatedAt: instante(),
+  /** Quando a pessoa fez o registro, pela hora do aparelho. */
+  registradoEm: instante(),
+  /** Código dado pelo aparelho. Na janela é o código do registro; no testemunho, o definitivo nasce no servidor. */
+  codigoProvisorio: z.string().trim().min(1).max(40),
+  ...localObjeto,
 };
 
 const camadas = () => z.array(camadaSchema).min(1, "Informe ao menos uma camada").max(CAMPO_LIMITES.camadas);
@@ -125,10 +132,7 @@ const camadas = () => z.array(camadaSchema).min(1, "Informe ao menos uma camada"
 const janelaDados = z
   .object({
     kind: z.literal("janela_dados"),
-    ...base,
-    ...localObjeto,
-    /** Código provisório do aparelho; o definitivo nasce no servidor. */
-    codigoProvisorio: z.string().trim().min(1).max(40).optional(),
+    ...registro,
     comprimentoCm: z.number().int().min(1).max(1000),
     larguraCm: z.number().int().min(1).max(1000),
     /** Códigos DNIT 005/2003-TER ou só `sem_defeito`. */
@@ -144,26 +148,21 @@ const janelaDados = z
 const testemunhoDados = z
   .object({
     kind: z.literal("testemunho_dados"),
-    ...base,
-    ...localObjeto,
-    codigoProvisorio: z.string().trim().min(1).max(40).optional(),
+    ...registro,
+    /** Código da etiqueta reservada no escritório (migration 0231), já colada na peça. */
+    codigoReservado: z.string().trim().min(1).max(40).optional(),
     /** Dados de produção da camada, opcionais (migration 0225). */
-    dataCamada: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida").optional(),
+    dataCamada: z.iso.date("Data inválida").optional(),
     cargaNotaFiscal: z.string().trim().max(CAMPO_LIMITES.textoCurto).optional(),
     tracoDosagem: z.string().trim().max(CAMPO_LIMITES.textoCurto).optional(),
     camadas: camadas(),
   })
   .superRefine(conferirLocal);
 
-const janelaConcluir = z.object({
-  kind: z.literal("janela_concluir"),
-  ...base,
-});
-
 const testemunhoConcluir = z
   .object({
     kind: z.literal("testemunho_concluir"),
-    ...base,
+    sondagemId: guid(),
     /** Quando o testemunho foi extraído (o banco exige a foto na pista já anexada). */
     extraidoEm: instante(),
     tapadoEm: instante().optional(),
@@ -178,5 +177,13 @@ const testemunhoConcluir = z
     }
   });
 
-export const CAMPO_OP_SCHEMA = z.discriminatedUnion("kind", [janelaDados, janelaConcluir, testemunhoDados, testemunhoConcluir]);
+export const CAMPO_OP_SCHEMA = z.discriminatedUnion("kind", [janelaDados, testemunhoDados, testemunhoConcluir]);
 export type CampoOp = z.infer<typeof CAMPO_OP_SCHEMA>;
+
+/** Campos de `POST /api/movel/foto` (multipart), ao lado do arquivo `foto`. O id nasce no aparelho: reenviar não duplica. */
+export const FOTO_CAMPO_SCHEMA = z.object({
+  id: guid(),
+  sondagemId: guid(),
+  tipo: z.enum(["foto", "foto_pista_testemunho", "foto_tapamento"]),
+});
+export type FotoCampo = z.infer<typeof FOTO_CAMPO_SCHEMA>;
