@@ -34975,6 +34975,156 @@ exception when others then perform pg_temp.tp_res('C1595_0255_permissao_das_func
 end $$;
 
 -- ----------------------------------------------------------------------------
+-- 0256: prazo de guarda das cargas. Casos C1596 a C1601. Usina 250a e caminhão 2505c1; cargas de 2 anos atrás e de hoje.
+-- ----------------------------------------------------------------------------
+create temporary table _gc (k text primary key, id uuid);
+-- Carga com posição e motorista, na data dada.
+create function pg_temp.gc_carga(p_k text, p_em timestamptz) returns void language plpgsql as $$
+declare v uuid; d uuid := gen_random_uuid();
+begin
+  perform pg_temp.sd_carga('00000000-0000-0000-0000-0000002504a1', '00000000-0000-0000-0000-00000000a100', 10, 2, '08:00');
+  select id into v from public.saida_carga where ticket_balanca = 'T250-TK-' || currval('_sd_seq');
+  update public.saida_carga set data_hora = p_em, gps_lat = -8.5, gps_lng = -39.3, gps_precisao_m = 12, gps_distancia_m = 40, gps_lido_em = p_em, localizacao = 'conforme' where id = v;
+  insert into public.saida_carga_motorista (saida_id, tenant_id, obra_id, usina_id, nome, whatsapp)
+    select id, tenant_id, obra_id, usina_id, 'Motorista T256', '5587999990000' from public.saida_carga where id = v;
+  insert into public.descarga_carga (id, tenant_id, saida_id, lote_id, usina_id, obra_id, codigo, data_hora, rodovia, km, faixa,
+      temperatura_c, temperatura_min_c, temperatura_max_c, termometro_id, fotos_pendentes, localizacao, gps_lat, gps_lng, gps_precisao_m, gps_distancia_m, gps_lido_em)
+    select d, tenant_id, id, lote_id, usina_id, obra_id, codigo, p_em, 'BR-T250', 1, 'faixa_1', 150, 145, 165, termometro_id, true, 'fora', -8.6, -39.4, 9, 900, p_em
+      from public.saida_carga where id = v;
+  insert into _gc values ('s_' || p_k, v), ('d_' || p_k, d);
+end $$;
+-- Situação da carga: quantos campos de posição restam, o resultado da conferência, se está marcada, e quantas linhas do histórico ainda mostram a posição.
+create function pg_temp.gc_ver(p_k text) returns text language sql as $$
+  select concat_ws(' ', num_nonnulls(s.gps_lat, s.gps_lng, s.gps_precisao_m, s.gps_distancia_m, s.gps_lido_em) || '/' || num_nonnulls(d.gps_lat, d.gps_lng, d.gps_precisao_m, d.gps_distancia_m, d.gps_lido_em),
+    s.localizacao || '/' || d.localizacao, 'marca=' || num_nonnulls(s.anonimizada_em, d.anonimizada_em),
+    'mot=' || (select count(*) from public.saida_carga_motorista m where m.saida_id = s.id),
+    'hist=' || (select count(*) from public.auditoria a where a.entidade_id in (s.id, d.id)
+                  and (num_nonnulls(a.antes->>'gps_lat', a.antes->>'gps_lng', a.antes->>'gps_precisao_m', a.antes->>'gps_distancia_m', a.antes->>'gps_lido_em',
+                                    a.depois->>'gps_lat', a.depois->>'gps_lng', a.depois->>'gps_precisao_m', a.depois->>'gps_distancia_m', a.depois->>'gps_lido_em') > 0)))
+    from public.saida_carga s, public.descarga_carga d
+   where s.id = (select id from _gc where k = 's_' || p_k) and d.id = (select id from _gc where k = 'd_' || p_k) $$;
+create function pg_temp.gc_roda(p_lote int default 5000) returns jsonb language plpgsql as $$
+begin
+  update public.limpeza_controle set ultima_em = now() - interval '24 hours' where nome = 'guarda_carga';
+  return public.anonimizar_cargas_vencidas(p_lote);
+end $$;
+
+-- C1596 — só o administrador do próprio cliente define; vale de 1 a 60; o mesmo valor não recomeça a espera; nulo retira; ninguém grava a coluna direto.
+do $$
+declare papel text; fora text; um text; desde timestamptz; igual boolean; outro text; direto text; tira text; trilha int; ok boolean;
+begin
+  papel := pg_temp.lg_multi('G O F P R L', 'select public.guarda_carga_definir(5)::text');
+  fora := pg_temp.lg_multi('A', 'select public.guarda_carga_definir(0)::text') || ' ' || pg_temp.lg_multi('A', 'select public.guarda_carga_definir(61)::text');
+  um := pg_temp.lg_r('A', 'select public.guarda_carga_definir(5)::text');
+  update public.tenant set guarda_carga_desde = now() - interval '3 days' where id = '00000000-0000-0000-0000-0000000000a1';
+  perform pg_temp.lg_r('A', 'select public.guarda_carga_definir(5)::text');
+  select guarda_carga_desde = now() - interval '3 days' into igual from public.tenant where id = '00000000-0000-0000-0000-0000000000a1';
+  select coalesce(max(guarda_carga_anos)::text, 'nulo') into outro from public.tenant where id <> '00000000-0000-0000-0000-0000000000a1';
+  direto := pg_temp.lg_r('A', 'update public.tenant set guarda_carga_anos = 1 where id = ''00000000-0000-0000-0000-0000000000a1'' returning id::text');
+  perform pg_temp.lg_r('A', 'select public.guarda_carga_definir(null)::text');
+  select coalesce(guarda_carga_anos::text, 'nulo') || '/' || coalesce(guarda_carga_desde::text, 'nulo') into tira from public.tenant where id = '00000000-0000-0000-0000-0000000000a1';
+  select count(*) into trilha from public.auditoria where entidade_tipo = 'tenant' and entidade_id = '00000000-0000-0000-0000-0000000000a1' and user_id = pg_temp.lg_u('A')::uuid
+    and antes->>'guarda_carga_anos' is distinct from depois->>'guarda_carga_anos';
+  ok := papel = 'E:42501 E:42501 E:42501 E:42501 E:42501 E:42501' and fora = 'E:22023 E:22023' and um = 'ok' and igual and outro = 'nulo' and direto = 'E:42501' and tira = 'nulo/nulo' and trilha = 2;
+  perform pg_temp.tp_res('C1596_0256_prazo_so_o_administrador', coalesce(ok, false),
+    format('papéis=%s · fora=%s · define=%s · espera mantida=%s · outro cliente=%s · direto=%s · retirado=%s · histórico=%s', papel, fora, um, igual, outro, direto, tira, trilha));
+exception when others then perform pg_temp.tp_res('C1596_0256_prazo_so_o_administrador', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1597 — sem prazo nada muda; prazo definido há menos de 7 dias também não.
+do $$
+declare sem text; novo text; r1 jsonb; r2 jsonb; ok boolean;
+begin
+  perform pg_temp.gc_carga('velha', now() - interval '2 years 1 day');
+  perform pg_temp.gc_carga('nova', now() - interval '1 year 11 months');
+  r1 := pg_temp.gc_roda();
+  sem := pg_temp.gc_ver('velha');
+  update public.tenant set guarda_carga_anos = 2, guarda_carga_desde = now() - interval '6 days' where id = '00000000-0000-0000-0000-0000000000a1';
+  r2 := pg_temp.gc_roda();
+  novo := pg_temp.gc_ver('velha');
+  ok := sem like '5/5 conforme/fora marca=0 mot=1 hist=%' and sem = novo and sem not like '% hist=0' and r1 = r2 and (r1->>'saidas')::int = 0;
+  perform pg_temp.tp_res('C1597_0256_sem_prazo_nada_muda', coalesce(ok, false), format('sem prazo=[%s] · 6 dias=[%s] · %s · %s', sem, novo, r1, r2));
+exception when others then perform pg_temp.tp_res('C1597_0256_sem_prazo_nada_muda', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1598 — vencido o prazo: posição e motorista somem da carga e do histórico; o resultado da conferência fica; a carga dentro do prazo não muda; a aplicação não é marcada como alterada; nenhuma linha some.
+do $$
+declare velha text; nova text; r jsonb; linhas_a int; linhas_d int; ap uuid; ap_em timestamptz; intacta boolean; ok boolean;
+begin
+  update public.tenant set guarda_carga_desde = now() - interval '7 days' where id = '00000000-0000-0000-0000-0000000000a1';
+  select id into ap from public.aplicacao_cbuq where tenant_id = '00000000-0000-0000-0000-0000000000a1' limit 1;
+  alter table public.descarga_carga disable trigger trg_descarga_atualiza_aplicacao;
+  update public.descarga_carga set aplicacao_id = ap where id = (select id from _gc where k = 'd_velha');
+  alter table public.descarga_carga enable trigger trg_descarga_atualiza_aplicacao;
+  update public.aplicacao_cbuq set atualizado_em = now() - interval '1 year' where id = ap;
+  select atualizado_em into ap_em from public.aplicacao_cbuq where id = ap;
+  select count(*) into linhas_a from public.auditoria where entidade_id in (select id from _gc where k like '%velha');
+  r := pg_temp.gc_roda();
+  select count(*) into linhas_d from public.auditoria where entidade_id in (select id from _gc where k like '%velha');
+  select atualizado_em = ap_em into intacta from public.aplicacao_cbuq where id = ap;
+  velha := pg_temp.gc_ver('velha'); nova := pg_temp.gc_ver('nova');
+  ok := velha = '0/0 conforme/fora marca=2 mot=0 hist=0' and nova like '5/5 conforme/fora marca=0 mot=1 hist=%' and nova not like '% hist=0'
+    and linhas_d = linhas_a + 2 and intacta and ap is not null and (r->>'saidas')::int >= 1 and (r->>'descargas')::int >= 1 and (r->>'motoristas')::int >= 1;
+  perform pg_temp.tp_res('C1598_0256_vencida_perde_posicao_e_motorista', coalesce(ok, false),
+    format('vencida=[%s] · no prazo=[%s] · histórico %s→%s · aplicação intacta=%s · %s', velha, nova, linhas_a, linhas_d, intacta, r));
+exception when others then perform pg_temp.tp_res('C1598_0256_vencida_perde_posicao_e_motorista', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1599 — cadastro do motorista do caminhão: sai se está parado há mais tempo que o prazo e o caminhão não carregou no prazo.
+do $$
+declare usado text; parado text; recente text; ok boolean;
+begin
+  insert into public.caminhao (id, tenant_id, empreiteira_id, placa, capacidade_t, capacidade_m3) values
+    ('00000000-0000-0000-0000-0000002560c1', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000002505a1', 'TDD2F56', 80, 60),
+    ('00000000-0000-0000-0000-0000002560c2', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000002505a1', 'TDD2F57', 80, 60);
+  insert into public.caminhao_motorista (caminhao_id, tenant_id, nome, whatsapp, atualizado_em) values
+    ('00000000-0000-0000-0000-0000002505c1', '00000000-0000-0000-0000-0000000000a1', 'Usado', '5587999990001', now() - interval '3 years'),
+    ('00000000-0000-0000-0000-0000002560c1', '00000000-0000-0000-0000-0000000000a1', 'Parado', '5587999990002', now() - interval '3 years'),
+    ('00000000-0000-0000-0000-0000002560c2', '00000000-0000-0000-0000-0000000000a1', 'Recente', '5587999990003', now() - interval '1 year')
+    on conflict (caminhao_id) do update set nome = excluded.nome, atualizado_em = excluded.atualizado_em;
+  perform pg_temp.gc_roda();
+  select string_agg(nome, ',' order by nome) into usado from public.caminhao_motorista where nome in ('Usado', 'Parado', 'Recente');
+  ok := usado = 'Recente,Usado';
+  perform pg_temp.tp_res('C1599_0256_cadastro_do_motorista_parado', coalesce(ok, false), format('ficaram=%s', usado));
+exception when others then perform pg_temp.tp_res('C1599_0256_cadastro_do_motorista_parado', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1600 — uma volta a cada 23 horas; lote cheio libera a chamada seguinte; a carga já tratada não volta ao lote.
+do $$
+declare cedo jsonb; a jsonb; b jsonb; c jsonb; d jsonb; ok boolean;
+begin
+  cedo := public.anonimizar_cargas_vencidas();
+  perform pg_temp.gc_carga('v2', now() - interval '5 years');
+  perform pg_temp.gc_carga('v3', now() - interval '6 years');
+  a := pg_temp.gc_roda(1);
+  b := public.anonimizar_cargas_vencidas(1);
+  c := public.anonimizar_cargas_vencidas(1);
+  d := public.anonimizar_cargas_vencidas(1);
+  ok := cedo is null and a->>'saidas' = '1' and b->>'saidas' = '1' and c->>'saidas' = '0' and c->>'descargas' = '0' and d is null
+    and pg_temp.gc_ver('v2') = '0/0 conforme/fora marca=2 mot=0 hist=0' and pg_temp.gc_ver('v3') = '0/0 conforme/fora marca=2 mot=0 hist=0';
+  perform pg_temp.tp_res('C1600_0256_uma_volta_por_dia_em_lotes', coalesce(ok, false), format('cedo=%s · %s · %s · %s · %s', coalesce(cedo::text, 'nulo'), a, b, c, coalesce(d::text, 'nulo')));
+exception when others then perform pg_temp.tp_res('C1600_0256_uma_volta_por_dia_em_lotes', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1601 — a rotina é só do dono do banco; o alarme acusa a que não roda há mais de 26 horas.
+do $$
+declare papel text; anonimo boolean; em_dia text; parada text; nunca text; ok boolean;
+begin
+  papel := pg_temp.lg_multi('A G R', 'select public.anonimizar_cargas_vencidas()::text');
+  select bool_or(has_function_privilege('anon', p.oid, 'execute')) into anonimo from pg_proc p
+   where p.pronamespace = 'public'::regnamespace and p.proname in ('anonimizar_cargas_vencidas', 'guarda_carga_definir');
+  update public.limpeza_controle set ultima_em = now() - interval '25 hours' where nome = 'guarda_carga';
+  em_dia := public.rotinas_situacao()->>'guarda_carga';
+  update public.limpeza_controle set ultima_em = now() - interval '27 hours' where nome = 'guarda_carga';
+  parada := public.rotinas_situacao()->>'guarda_carga';
+  delete from public.limpeza_controle where nome = 'guarda_carga';
+  nunca := public.rotinas_situacao()->>'guarda_carga';
+  ok := papel = 'E:42501 E:42501 E:42501' and not anonimo and em_dia = 'ok' and parada = 'parada' and nunca = 'parada';
+  perform pg_temp.tp_res('C1601_0256_rotina_e_alarme', coalesce(ok, false), format('papéis=%s · anônimo=%s · 25 h=%s · 27 h=%s · nunca=%s', papel, anonimo, em_dia, parada, nunca));
+exception when others then perform pg_temp.tp_res('C1601_0256_rotina_e_alarme', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------
 \echo 'Resultados do teste de isolamento RLS:'

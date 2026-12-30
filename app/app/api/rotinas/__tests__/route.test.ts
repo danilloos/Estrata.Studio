@@ -33,8 +33,8 @@ it.each(["parada", "com_falha"])("rotina %s: 503 com o motivo", async (situacao)
 });
 
 it("uma rotina em dia e outra parada: 503", async () => {
-  m.resposta = { aviso_prazo_nc: "ok", resumo_semanal_nc: "parada" };
-  expect(await chamar()).toMatchObject({ status: 503, corpo: { ok: false, aviso_prazo_nc: "ok", resumo_semanal_nc: "parada" } });
+  m.resposta = { aviso_prazo_nc: "ok", resumo_semanal_nc: "ok", guarda_carga: "parada" };
+  expect(await chamar()).toMatchObject({ status: 503, corpo: { ok: false, aviso_prazo_nc: "ok", resumo_semanal_nc: "ok", guarda_carga: "parada" } });
 });
 
 it("banco fora: 503 sem detalhe do erro", async () => {

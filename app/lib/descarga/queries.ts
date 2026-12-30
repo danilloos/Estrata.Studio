@@ -548,7 +548,7 @@ export async function listPendenciasDescarga(obraId: string): Promise<DescargaRo
 }
 
 const DETALHE_SELECT = `${DESCARGA_SELECT}, temperatura_min_c, temperatura_max_c, localizacao_imprecisa, justificativa_obra,
-  justificativa_km, gps_lat, gps_lng, gps_precisao_m, gps_distancia_m, conferencia_justificativa, recusa_observacao,
+  justificativa_km, gps_lat, gps_lng, gps_precisao_m, gps_distancia_m, anonimizada_em, conferencia_justificativa, recusa_observacao,
   motivo_cancelamento, obra_id, nc_id, nc_localizacao_id, foto_termometro_key, foto_descarga_key, recusa_foto_key`;
 
 /** Detalhe da descarga (6b, DECISÃO-91): dados + fotos (termômetro, estampada, retorno). */
@@ -559,6 +559,8 @@ export interface DescargaDetalhe extends DescargaRow {
   justificativaObra: string | null;
   justificativaKm: string | null;
   gps: { lat: number; lng: number; precisaoM: number; distanciaM: number | null } | null;
+  /** Localização apagada pelo prazo de guarda do cliente (0256). */
+  anonimizadaEm: string | null;
   conferenciaJustificativa: string | null;
   recusaObservacao: string | null;
   motivoCancelamento: string | null;
@@ -570,7 +572,7 @@ export interface DescargaDetalhe extends DescargaRow {
 type DetalheBruto = DescargaBruta & {
   temperatura_min_c: number | string | null; temperatura_max_c: number | string | null; localizacao_imprecisa: boolean;
   justificativa_obra: string | null; justificativa_km: string | null; gps_lat: number | string | null; gps_lng: number | string | null;
-  gps_precisao_m: number | string | null; gps_distancia_m: number | string | null; conferencia_justificativa: string | null;
+  gps_precisao_m: number | string | null; gps_distancia_m: number | string | null; anonimizada_em: string | null; conferencia_justificativa: string | null;
   recusa_observacao: string | null; motivo_cancelamento: string | null; obra_id: string; nc_id: string | null;
   nc_localizacao_id: string | null; foto_termometro_key: string | null; foto_descarga_key: string | null; recusa_foto_key: string | null;
 };
@@ -604,6 +606,7 @@ export async function getDescarga(id: string): Promise<DescargaDetalhe | null> {
     justificativaObra: r.justificativa_obra,
     justificativaKm: r.justificativa_km,
     gps: lat === null || lng === null || prec === null ? null : { lat, lng, precisaoM: prec, distanciaM: numOuNulo(r.gps_distancia_m) },
+    anonimizadaEm: r.anonimizada_em,
     conferenciaJustificativa: r.conferencia_justificativa,
     recusaObservacao: r.recusa_observacao,
     motivoCancelamento: r.motivo_cancelamento,

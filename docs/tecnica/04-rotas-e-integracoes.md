@@ -182,12 +182,13 @@ Usam `podeGerirNc`, `podeMoverNc`, `podeContestarNc` e `podeEscrever`, com `requ
 
 ## Tarefas automáticas
 
-O arquivo `app/instrumentation.ts` inicia quatro rotinas quando o servidor sobe em Node. A purga de fotos corre só na partida: tenta a cada 5 minutos, por até 2 horas. As outras três correm na partida e a cada hora.
+O arquivo `app/instrumentation.ts` inicia cinco rotinas quando o servidor sobe em Node. A purga de fotos corre só na partida: tenta a cada 5 minutos, por até 2 horas. As outras quatro correm na partida e a cada hora.
 
 | Rotina | O que faz | Arquivo |
 |---|---|---|
 | Purga de fotos originais | Apaga do armazenamento as fotos originais da fila de purga | `app/lib/lgpd/purga_fotos.ts` |
 | Limpeza da proteção de acesso | Limpa as tabelas de espera de login. O banco garante no máximo uma execução a cada 23 horas | `app/lib/neon/limpeza-protecao.ts` |
+| Prazo de guarda das cargas | Apaga localização e contato do motorista das cargas que passaram do prazo do cliente. O banco garante no máximo uma volta a cada 23 horas | `app/lib/lgpd/guarda_carga_rotina.ts` |
 | Aviso de prazo de não conformidade | Envia e-mail de prazo | `app/lib/tarefa/nc/aviso_prazo.ts` |
 | Resumo semanal de não conformidades | Envia e-mail semanal | `app/lib/tarefa/nc/resumo_semanal.ts` |
 

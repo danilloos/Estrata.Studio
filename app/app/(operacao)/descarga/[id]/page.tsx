@@ -66,6 +66,9 @@ export default async function DescargaDetalhePage({ params }: { params: Promise<
             valor={`${d.gps.lat.toFixed(6)}, ${d.gps.lng.toFixed(6)} · ±${Math.round(d.gps.precisaoM)} m${d.gps.distanciaM !== null ? ` · ${Math.round(d.gps.distanciaM)} m do km` : ""}`}
           />
         )}
+        {d.anonimizadaEm && (
+          <Linha rotulo="GPS" valor={`Apagado em ${new Date(d.anonimizadaEm).toLocaleDateString("pt-BR", { timeZone: FUSO_PADRAO })} pelo prazo de guarda`} />
+        )}
         {d.outraObra && <Linha rotulo="Carga de outra obra" valor={d.justificativaObra ?? "—"} />}
         {d.kmForaTrecho && <Linha rotulo="Km fora do trecho" valor={d.justificativaKm ?? "—"} />}
         {d.recusaObservacao && <Linha rotulo="Retorno à usina" valor={`${d.recusaObservacao}${d.recusaEncerrada ? " · recusa encerrada" : ""}`} />}

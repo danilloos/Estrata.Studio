@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getAdminContext, listProjetos, listUsuarios } from "@/lib/admin/queries";
 import { getBuildNumber } from "@/lib/build-info";
+import { getGuardaCarga } from "@/lib/lgpd/guarda_carga_queries";
 import { pendenciasDeImplantacao } from "@/lib/malha/queries";
 import { PendenciasImplantacao } from "./PendenciasImplantacao";
 
@@ -8,11 +9,12 @@ import { PendenciasImplantacao } from "./PendenciasImplantacao";
  * `/admin` — visão geral (T-88 / T-76). Substitui o placeholder desde T-08.
  */
 export default async function AdminIndexPage() {
-  const [ctx, projetos, usuarios, pendencias] = await Promise.all([
+  const [ctx, projetos, usuarios, pendencias, guarda] = await Promise.all([
     getAdminContext(),
     listProjetos(),
     listUsuarios(),
     pendenciasDeImplantacao(),
+    getGuardaCarga(),
   ]);
 
   const admins = usuarios.filter((u) => u.is_tenant_admin).length;
@@ -29,6 +31,19 @@ export default async function AdminIndexPage() {
       </p>
 
       <PendenciasImplantacao concessoes={pendencias} />
+
+      {guarda?.anos === null && (
+        <section data-testid="aviso-guarda-carga" className="mt-6 rounded-card bg-paper p-5 elev-lattice">
+          <h2 className="font-display text-app-h2 text-forest-ink">Prazo de guarda das cargas</h2>
+          <p className="mt-2 max-w-2xl text-app-body text-status-warn-text">
+            Este cliente não tem prazo definido. Nada é anonimizado: a localização das cargas e o contato dos motoristas ficam
+            guardados sem data para sair.
+          </p>
+          <Link href="/admin/privacidade" className="inline-flex min-h-11 items-center lg:min-h-0 text-app-label text-forest-ink underline hover:text-lichen">
+            Definir prazo
+          </Link>
+        </section>
+      )}
 
       <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-4">
         <Kpi label="Projetos" value={projetos.length} href="/admin/projetos" />

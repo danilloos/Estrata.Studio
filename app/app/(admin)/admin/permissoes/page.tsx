@@ -174,6 +174,8 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
   { acao: "Gerir usuários", permitido: { owner: true, admin: true } },
   // T-269 (migration 0148): política de privacidade do cliente = admin do cliente (policy tpp_insert, is_tenant_admin).
   { acao: "Cadastrar política de privacidade do cliente", permitido: { owner: true, admin: true } },
+  // 0256: guarda_carga_definir (is_tenant_admin).
+  { acao: "Definir o prazo de guarda das cargas", permitido: { owner: true, admin: true } },
   // P-04 (0176): podeVerRelatorios nas telas e na exportação; pode_ver_relatorios nas políticas de leitura.
   {
     acao: "Ver relatórios (fichas de ensaio, indicadores e não conformidades)",
