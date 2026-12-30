@@ -139,8 +139,9 @@ export async function renovarJwt(sessionToken: string): Promise<RenovacaoJwt> {
   }
 }
 
-export async function signOut(sessionToken: string): Promise<void> {
-  await post("/sign-out", {}, sessionToken).catch(() => undefined);
+/** `false`: o serviço de login não confirmou o encerramento. */
+export async function signOut(sessionToken: string): Promise<boolean> {
+  return post("/sign-out", {}, sessionToken).then((r) => r.ok, () => false);
 }
 
 export async function resetPassword(token: string, newPassword: string): Promise<{ ok: true } | AuthFailure> {

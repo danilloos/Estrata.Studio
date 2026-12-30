@@ -13,11 +13,13 @@ const RAIZ_API = path.resolve(__dirname, "..");
 const PUBLICAS: Record<string, string> = {
   "health/route.ts": "sonda de saúde do Render, sem dado de negócio",
   "rotinas/route.ts": "situação das rotinas para um vigia de fora; devolve só ok, parada ou com_falha, sem contagem nem identificador",
+  "movel/entrar/route.ts": "login do aplicativo de campo, com os limites do site; a origem é conferida (teste da própria rota)",
+  "movel/sair/route.ts": "encerra a sessão do token recebido; sem token responde 401 (teste da própria rota)",
   "versao/route.ts": "número de build do servidor (carimbo de data/hora do build); a tela aberta compara com o dela, inclusive na tela de login",
   "arquivos/publico/[...path]/route.ts": "logo do cliente no laudo/cabeçalho; só imagem raster do prefixo tenant-logos",
 };
 
-const CHECAGENS = [/auth\.getUser\(/, /resolveUserContext\(/, /autorizar\(/];
+const CHECAGENS = [/auth\.getUser\(/, /resolveUserContext\(/, /autorizar\(/, /comSessaoMovel\(/];
 
 function listarRotas(dir: string): string[] {
   const achados: string[] = [];

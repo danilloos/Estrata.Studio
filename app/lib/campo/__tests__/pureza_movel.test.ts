@@ -17,6 +17,7 @@ const APP = path.resolve(__dirname, "../../..");
 export const LISTA_PERMITIDA = [
   "lib/offline/envelope.ts",
   "lib/campo/protocolo.ts",
+  "lib/campo/acesso.ts",
   "lib/domain/sondagem/janela_pavimento.ts",
 ] as const;
 
