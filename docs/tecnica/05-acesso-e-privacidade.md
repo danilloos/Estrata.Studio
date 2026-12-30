@@ -1,0 +1,357 @@
+# Acesso e privacidade
+
+Este documento descreve como o PaviTrack.Studio controla quem entra, o que cada pessoa vê e quais dados pessoais ficam guardados. Cada afirmação cita o arquivo que a prova.
+
+## Login e sessão
+
+O login usa o serviço de autenticação do banco (Better Auth). O aplicativo guarda dois cookies: `pc_session` (sessão) e `pc_jwt` (token curto). O código está em `app/lib/neon/session.ts`.
+
+| Item | Valor | Arquivo |
+|---|---|---|
+| Duração do cookie de sessão | 7 dias | `app/lib/neon/session.ts` |
+| Renovação do token | quando faltam menos de 60 s | `app/middleware.ts` |
+| Algoritmos aceitos no token | EdDSA, ES256, RS256 | `app/lib/neon/session.ts` |
+| Inatividade | 1 hora | `app/lib/session-timeout.ts` |
+| Senha | mínimo 8, máximo 128 caracteres | `app/lib/neon/auth-actions.ts` |
+
+O emissor e a audiência do token são opcionais e vêm de variáveis de ambiente (`app/lib/neon/session.ts`).
+
+### Fluxo de cada requisição
+
+```mermaid
+flowchart TD
+  A["Navegador"] -->|envia pedido| B["middleware.ts"]
+  B -->|confere rota pública| C{"Rota pública?"}
+  C -->|sim| D["Página aberta"]
+  C -->|não| E["Confere inatividade"]
+  E -->|expirou| F["Vai para /login"]
+  E -->|vigente| G["Confere token"]
+  G -->|renova se falta pouco| H["Página protegida"]
+  G -->|sessão morta| I["Limpa cookies"]
+  I -->|redireciona| F
+```
+
+O arquivo `app/middleware.ts` mantém uma lista de rotas públicas: `/login`, `/recuperar-senha`, `/convite`, `/restaurar-conta`, `/privacidade`, `/termos` e o ticket público `/c/<código>`. Toda outra rota exige sessão.
+
+### Tempo de inatividade
+
+O cookie `pavicycle_last_seen` guarda o último uso. Ele é `httpOnly`, `sameSite lax` e `secure` em produção (`app/lib/session-timeout.ts`). Passada 1 hora sem uso, o usuário vai para `/login?motivo=inatividade`. Um carimbo ausente, ilegível ou no futuro não expira a sessão.
+
+As rotas `/api` recebem o mesmo controle, com resposta 401, sem consultar o usuário (`app/middleware.ts`).
+
+### Limite de tentativas
+
+O limite usa um contador no banco (função `registrar_tentativa`, definida em `db/migrations/0001_base.sql`). Se o banco falhar, o aplicativo usa um limite em memória (`app/lib/neon/tentativas.ts`).
+
+| Ação | Limite | Janela |
+|---|---|---|
+| Login por e-mail | 10 | 1 minuto |
+| Login por IP | 30 | 1 minuto |
+| Recuperar senha por e-mail | 3 | 15 minutos |
+| Recuperar senha por IP | 10 | 1 hora |
+| Trocar senha por IP | 10 | 15 minutos |
+
+Fonte: `app/lib/neon/auth-actions.ts`. O limite global (300 logins por minuto, 100 recuperações por hora) só gera alarme e não bloqueia.
+
+Além do limite, existe uma espera crescente por par (conta, lugar), sem bloquear a conta (`app/lib/neon/espera-login.ts` e `db/migrations/0188_espera_crescente_login.sql`).
+
+| Falha seguida | Espera |
+|---|---|
+| 1 a 3 | nenhuma |
+| 4 | 5 s |
+| 5 | 15 s |
+| 6 | 30 s |
+| 7 | 60 s |
+| 8 | 120 s |
+| 9 | 300 s |
+| 10 ou mais | 900 s |
+
+Um par sem falha por 24 horas recomeça do zero. O "lugar" é o IPv4 ou o prefixo /64 do IPv6. Com 50 falhas em 24 horas, o sistema entra em modo cauteloso: um lugar desconhecido espera 900 s por falha. Os lugares desconhecidos juntos ganham 10 tentativas por hora.
+
+O banco recebe só hashes HMAC da conta e do lugar. A chave é `CONTA_EMAIL_PEPPER`. Se o banco falhar, a espera deixa a tentativa passar. As respostas são iguais para e-mail existente e inexistente (`app/lib/neon/auth-actions.ts`).
+
+### Limite por usuário nas rotas de API
+
+O arquivo `app/lib/rate-limit.ts` aplica um limite por `user.id`, em memória, válido para uma instância. As rotas de `/api` usam esse limite com valores entre 6 e 120 pedidos por minuto. A resposta 429 traz `Retry-After: 60`.
+
+O arquivo `app/lib/http/origem.ts` confere `Origin` e `Sec-Fetch-Site` nos POST de sincronização, importação de malha e mapas.
+
+As rotas anônimas por desenho são `health`, `versao`, `rotinas` e `arquivos/publico/[...path]` (`app/app/api/`). A última serve só o bucket `tenant-logos`, apenas imagens raster, com `nosniff` e CSP `sandbox`.
+
+### Limpeza diária
+
+A função `limpar_protecao_acesso()` apaga registros antigos de proteção de acesso. O banco impede mais de uma execução a cada 23 horas (`app/lib/neon/limpeza-protecao.ts`). O arquivo `app/instrumentation.ts` dispara a limpeza na partida do servidor.
+
+## Papéis e permissões
+
+A hierarquia de dados é `tenant` (cliente), `projeto` (concessão) e `obra`. O papel de cada pessoa vale por projeto. Os papéis estão em `USER_ROLES` (`app/lib/admin/schema.ts`):
+
+| Papel no código | Nome na tela |
+|---|---|
+| `owner` | Proprietário |
+| `admin` | Administrador |
+| `gestor` | Gestor |
+| `operador` | Operador |
+| `leitor` | Visualizador |
+| `fiscal_usina` | Fiscal da usina |
+| `apontador` | Apontador |
+| `laboratorio` | Laboratório |
+
+O administrador da plataforma fica fora da matriz. Ele age como administrador do cliente que assume.
+
+### Matriz por assunto
+
+A tela `/admin/permissoes` (`app/app/(admin)/admin/permissoes/page.tsx`) mantém uma lista escrita à mão com 83 ações e 8 papéis. O teste `app/app/(admin)/admin/permissoes/__tests__/page.test.tsx` compara essa lista com o corpo das funções SQL. Proprietário e Administrador têm permissões idênticas em todas as linhas, então a tabela os junta.
+
+Siglas dos papéis: PA (Proprietário e Administrador), G (Gestor), O (Operador), V (Visualizador), F (Fiscal da usina), Ap (Apontador), Lab (Laboratório).
+
+Fichas de ensaio:
+
+| Ação | Papéis |
+|---|---|
+| Validar ficha | PA, G |
+| Reabrir ou mudar status de ficha finalizada | PA, G |
+| Vincular equipamento em ficha finalizada | PA, G |
+| Apagar ficha decidida | PA |
+| Preencher ficha, escolher mistura, ligar cilindro à ficha | PA, G, O, Lab |
+| PDF de ficha não validada, com marca | PA, G, O, Lab |
+| Ver fichas e decisões | PA, G, O, V, Lab |
+| PDF de ficha reprovada, PDF e planilha de ficha validada | PA, G, O, V, Lab |
+
+Testemunhos e concreto:
+
+| Ação | Papéis |
+|---|---|
+| Receber envio, conferir peças, corrigir conferência | PA, G, O, Lab |
+| Marcar camada para não ensaiar, despachar envio | PA, G, O |
+| Reservar códigos, cadastrar e corrigir moldagem | PA, G, O |
+| Ciência e decisão sobre testemunho danificado | PA, G |
+| Retirar peça, cancelar envio, anular código | PA, G |
+| Cancelar moldagem, reabrir testemunho extraído por engano | PA, G |
+| Ligar usuário a laboratório | PA |
+
+Qualidade:
+
+| Ação | Papéis |
+|---|---|
+| Lançar ensaio | PA, G, O |
+| Bloquear lote | PA, G |
+| Encerrar NC, pedir ou confirmar cancelamento de NC | PA, G |
+| Responder contestação, mover NC de etapa | PA, G |
+| Contestar NC | V |
+| Receber NC como responsável | PA, G, O, V |
+
+Usina e lotes:
+
+| Ação | Papéis |
+|---|---|
+| Cadastrar usina, reabrir lote, reabrir período | PA, G |
+| Encerrar retenção, resolver conferência da saída | PA, G |
+| Abrir e fechar lote, registrar e cancelar saída | PA, G, F |
+| Destino da carga retida, enviar saída offline | PA, G, F |
+
+Ligante:
+
+| Ação | Papéis |
+|---|---|
+| Ver conta | PA, G, O, V, F |
+| Confirmar chegada, registrar medição do tanque e saída direta | PA, G, O, F |
+| Marcar a caminho | PA, G, O |
+| Pedir ligante, abrir conta, anular saída direta | PA, G |
+| Decidir diferença da medição | PA, G |
+
+Caminhão e empreiteira:
+
+| Ação | Papéis |
+|---|---|
+| Ver motorista | PA, G, O, F |
+| Trocar motorista, cadastrar caminhão | PA, G, F |
+| Habilitar empreiteira | PA, G |
+| Cadastrar empreiteira | PA |
+
+Aplicação e descarga:
+
+| Ação | Papéis |
+|---|---|
+| Cadastrar aplicação à mão, decidir cadastro pendente | PA, G |
+| Reabrir aplicação, encerrar recusa, conferir descarga | PA, G |
+| Ligar descarga à carga | PA, G |
+| Enviar cadastro manual, anexar foto | PA, G, O, F, Ap |
+| Registrar descarga, enviar descarga offline | PA, G, Ap |
+| Informar retorno da carga recusada | PA, G, Ap |
+| Fechar aplicação do dia | PA, G, F, Ap |
+
+Para a foto, o fiscal e o apontador só atuam nos registros que eles mesmos fizeram.
+
+Cadastros e administração:
+
+| Ação | Papéis |
+|---|---|
+| Editar dosagem aprovada ou obsoleta | ninguém |
+| Aprovar dosagem, recalcular trechos homogêneos | PA |
+| Ver superfícies topográficas | PA |
+| Mudar cadastro da empresa, gerir usuários | PA |
+| Cadastrar política de privacidade | PA |
+
+Leitura e auditoria:
+
+| Ação | Papéis |
+|---|---|
+| Ver relatórios, fator de pagamento do lote | PA, G, O, V |
+| Nota fiscal com preço e PDF | PA, G, O, V |
+| Número da nota sem preço, lista e detalhe do lote | PA, G, O, V, F |
+| Situação do laboratório | F |
+| Trilha de auditoria inteira | PA |
+| Histórico de tarefa, limite ou fresagem que já enxerga | PA, G, O, V, F, Ap |
+
+A tela afirma que a matriz é documental. A regra real mora nas funções SQL e em `app/lib/auth.ts`.
+
+## As duas barreiras
+
+Toda ação passa por duas conferências independentes.
+
+```mermaid
+flowchart LR
+  A["Tela ou API"] -->|chama| B["Server Action"]
+  B -->|confere papel| C["Função de app/lib/auth.ts"]
+  C -->|consulta| D["RPC no banco"]
+  B -->|lê ou grava| E["Tabela com RLS"]
+  E -->|filtra por tenant e papel| F["Dados permitidos"]
+  C -->|nega| G["Ação recusada"]
+```
+
+1. Barreira do aplicativo. As funções de `app/lib/auth.ts` decidem se a ação segue. Entre elas estão `requireUser`, `requireActiveObra`, `autorizar`, `podeAdministrar`, `podeAdministrarCliente` e `resolveUserContext`. A última nega por padrão. As funções `pode*` (por exemplo `podeEscrever`, `podeVerRelatorios`, `podeValidarFicha`, `podeGerirAplicacao`) chamam RPCs do banco.
+2. Barreira do banco. O RLS filtra cada consulta por cliente, projeto, obra e papel. Ela vale mesmo se o aplicativo tiver um erro.
+
+As listas de papéis por ação estão em `app/lib/admin/schema.ts` (constantes `PAPEIS_*`).
+
+O teste `app/lib/__tests__/server_actions_guard.test.ts` falha se uma Server Action exportada não chamar uma conferência. As exceções públicas ficam listadas no teste: login, recuperação de senha, restauração de conta, `clienteDoConviteAction`, saída e `validateUpload`.
+
+Existem 28 arquivos de teste em `app/lib/__tests__/` com `paridade` ou `_sql.test` no nome. Eles comparam constantes do TypeScript com o SQL das migrações.
+
+### Prova de isolamento no banco
+
+O arquivo `db/tests/rls_isolation_test.sql` tem 34526 linhas. Ele roda dentro de uma transação e termina com `ROLLBACK`. Cada caso grava o resultado na tabela temporária `_test_results`. A última linha emite `Todos os % casos PASSaram.`.
+
+Em 29/12/2026 a verificação automática rodou 1383 casos, e todos passaram. O número sobe a cada caso novo.
+
+Regra para tabela nova: sem a política `laboratorio_sem_leitura`, o caso C1339 falha (`docs/banco.md`).
+
+## Política de segurança do navegador
+
+O arquivo `app/lib/csp.ts` monta a CSP por requisição, com um `nonce` novo. O `app/middleware.ts` só a aplica com `NODE_ENV=production`.
+
+| Diretiva | Valor |
+|---|---|
+| `default-src` | `'self'` |
+| `script-src` | `'self'`, `nonce`, `'strict-dynamic'` |
+| `style-src` | `'self'`, `'unsafe-inline'` |
+| `img-src` | `'self'`, `data:`, `blob:`, `https:` |
+| `connect-src` | origem própria, estilo de mapa, Sentry, armazenamento |
+| `worker-src` | `'self'`, `blob:` |
+| `frame-ancestors`, `object-src` | `'none'` |
+| `base-uri`, `form-action` | `'self'` |
+
+Cabeçalhos fixos em `app/next.config.mjs`:
+
+| Cabeçalho | Valor |
+|---|---|
+| `X-Frame-Options` | `DENY` |
+| `X-Content-Type-Options` | `nosniff` |
+| `Strict-Transport-Security` | `max-age=63072000; includeSubDomains; preload` |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` |
+| `Permissions-Policy` | câmera e GPS só do próprio site; microfone, pagamento e USB desligados |
+| `Cross-Origin-Opener-Policy` | `same-origin` |
+
+As 3 páginas que recebem `?token=` usam `Referrer-Policy: no-referrer`. Alguns caminhos usam `Cache-Control: no-store`.
+
+## Dados pessoais
+
+Esta seção descreve só o que o código mostra. Ela não é um registro oficial de tratamento.
+
+| Dado | Onde fica | Arquivo |
+|---|---|---|
+| Nome, e-mail, cargo, setor | tabela `app_user` e serviço de autenticação | `app/lib/conta/actions.ts` |
+| Papel por projeto | tabela `projeto_membership` | `app/lib/conta/actions.ts` |
+| Aceite dos termos e declaração de 18 anos | tabela `aceite_termos` | `app/lib/lgpd/aceite.ts` |
+| Fotos de campo | bucket `campo-fotos` | `app/lib/lgpd/purga_fotos.ts` |
+| Local do registro (latitude e longitude) | colunas de auditoria e de registros de campo | `db/migrations/0001_base.sql` |
+| Rascunhos offline | IndexedDB e localStorage do navegador | `app/lib/lgpd/textos/privacidade.ts` |
+
+O GPS é lido só no momento do registro (texto de `app/lib/lgpd/textos/privacidade.ts`).
+
+### Cookies
+
+O texto de privacidade lista estes cookies: `__Secure-neon-auth.session_token`, `pc_session`, `pc_jwt`, `pavicycle_obra_id`, `pavicycle_cliente_assumido` e `pavicycle_last_seen`.
+
+### Para onde os dados vão
+
+O armazenamento de arquivos usa um serviço compatível com S3. O e-mail usa Resend ou SMTP. Erros vão ao Sentry, com coleta mínima (próxima seção). Os subprocessadores listados na política vêm das variáveis `INSTALACAO_*` (`app/lib/lgpd/textos/privacidade.ts`).
+
+O modelo de política afirma que o cliente é o controlador e o operador é o operador de dados. Ele cita backup de 15 dias, links assinados de até 7 dias e aviso de incidente ao cliente em até 24 horas.
+
+> **Revisão do responsável:** a base legal, os prazos de retenção por finalidade e o prazo de 24 horas são texto contratual. O código não os prova.
+
+### Termos e aceite
+
+A versão vigente é `TERMOS_VERSAO = "2.7"`, válida desde 2026-12-29 (`app/lib/lgpd/termos.ts`). A função `exigirAceiteVigente` leva a pessoa a `/aceite` quando a versão mudou. O administrador da plataforma fica isento. Uma falha de leitura não trava o aplicativo (`app/lib/lgpd/aceite.ts`).
+
+### Exclusão de conta
+
+A ação `cancelarContaAction` (`app/lib/conta/actions.ts`) pede a senha de novo. Ela recusa o administrador da plataforma e o último administrador do cliente. Em uma transação, ela faz isto:
+
+1. Grava `conta_cancelada` com `user_id` e `email_hmac`.
+2. Troca em `app_user` o nome por "Usuário excluído", zera e-mail, cargo e setor e marca `cancelada_em`.
+3. Apaga `projeto_membership` e `spot_check_acesso`.
+4. Troca o e-mail em `neon_auth.user` por `cancelada+<id>@contas.invalid` e bane a conta.
+5. Apaga sessão, conta e verificação do serviço de autenticação.
+
+O HMAC é `HMAC-SHA256(CONTA_EMAIL_PEPPER, lower(trim(email)))` (`app/lib/conta/email_hmac.ts`). Nunca rotacione `CONTA_EMAIL_PEPPER`: a restauração e a espera de login deixam de reconhecer as contas.
+
+A restauração pede o token e o mesmo e-mail. Ela não devolve os vínculos com projetos (`app/lib/conta/actions.ts`). As respostas não revelam se o e-mail existe.
+
+### Purga de fotos
+
+A rotina `app/lib/lgpd/purga_fotos.ts` apaga as fotos originais listadas na fila `foto_original_purga`. Na partida do servidor, ela tenta a cada 5 minutos por até 2 horas (`app/instrumentation.ts`).
+
+A anonimização por prazo dos dados de motorista e de localização ainda não existe no código. Os Termos a marcam como "Em implantação" (`app/lib/lgpd/textos/termos.ts`, Anexo I). Veja [`07-limites-e-divida.md`](07-limites-e-divida.md).
+
+## Trilha de auditoria
+
+A função `fn_auditoria()` (`db/migrations/0001_base.sql`, `SECURITY DEFINER`) grava na tabela `auditoria`: cliente, projeto, obra, `user_id`, ação, tipo e id da entidade, valores `antes` e `depois` e a posição capturada. A contagem de comandos `execute function public.fn_auditoria` nas migrações é 93, incluindo recriações.
+
+| Quem lê | O que lê |
+|---|---|
+| Administrador do cliente e da plataforma | trilha inteira |
+| Demais papéis | só o histórico de `tarefa`, `limite_aceite` e `fresagem` |
+
+Fonte: `db/migrations/0179_auditoria_leitura.sql`. A migração `db/migrations/0181_evento_acesso.sql` cria `registrar_evento_acesso`, com lista fixa de eventos (hoje `link_senha_gerado`), rotulada em `EVENTO_ACESSO_LABEL` (`app/lib/admin/schema.ts`).
+
+As versões restauráveis seguem `tenant.max_versoes_restauraveis`, padrão 2 (`app/lib/auditoria/queries.ts`). Linhas gravadas pela conexão do dono do banco não têm autor.
+
+### O que é mascarado
+
+O arquivo `app/lib/redact.ts` troca por `[REDACTED]` as chaves `password`, `senha`, `token`, `authorization`, `cookie`, `email`, `cpf`, `cnpj`, `service_role_key`, `access_token` e `refresh_token`. A regra vale na raiz e um nível abaixo. O `app/lib/logger.ts` (pino) usa os mesmos caminhos.
+
+Para o Sentry, `redactEventoSentry` remove query string e hash das URLs, cookies e corpo da requisição, cabeçalhos proibidos e os campos `email`, `ip_address` e `username` do usuário. A configuração `COLETA_MINIMA` em `app/lib/sentry.ts` desliga dados de usuário, cookies, cabeçalhos, corpos e parâmetros de consulta. Com `tracesSampleRate: 0`, não há rastreamento de desempenho. Sem DSN, o Sentry não faz nada.
+
+## Uso de IA no desenvolvimento
+
+O repositório orienta assistentes de IA em `AGENTS.md`. As regras são: escrever o teste primeiro, respeitar o RLS, seguir o padrão das migrações, nunca ler arquivos `.env*`, nunca usar dados reais de cliente e perguntar à mantenedora na dúvida.
+
+Controles que existem:
+
+| Controle | Onde |
+|---|---|
+| Tipos, testes e build a cada pedido de mudança | `.github/workflows/verificacao.yml` |
+| Suíte RLS em banco PostGIS limpo | `.github/workflows/verificacao.yml` |
+| Testes-guarda de referências e licenças | `CONTRIBUTING.md` |
+| Lista de conferência do pedido de mudança | `.github/pull_request_template.md` |
+| Atualização mensal de dependências | `.github/dependabot.yml` |
+| Merge feito pela mantenedora | `CONTRIBUTING.md` |
+
+Os testes-guarda são `referencias_cliente_ausentes`, `referencias_terceiros_ausentes`, `ativos_terceiros_ausentes`, `licenca_aberta`, `marca_fabricante`, `nome_produto_guard`, `documentos_publicos`, `server_actions_guard` e `foco_visivel_guard`.
+
+A `main` é protegida na configuração do GitHub. Cinco verificações são obrigatórias: tipos e testes, build, suíte de acesso entre clientes, serviço de login e auditoria de dependências. O roteiro de tela roda, mas não é obrigatório. O repositório não tem arquivo `CODEOWNERS`.
+
+Para o processo completo de contribuição, veja [CONTRIBUTING.md](../../CONTRIBUTING.md) e [SECURITY.md](../../SECURITY.md).

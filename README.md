@@ -87,7 +87,8 @@ O GitHub roda essas verificações em cada pull request (`.github/workflows/veri
 - [`docs/banco.md`](docs/banco.md): chão de plataforma, migration base, numeração, suíte de acesso
 - [`docs/desenvolvimento.md`](docs/desenvolvimento.md): regras de trabalho e nomes internos
 - [`docs/decisoes.md`](docs/decisoes.md): decisões vigentes que o código segue
-- [`docs/cadastro-rodoviario.md`](docs/cadastro-rodoviario.md): especificação do cadastro da rodovia (a implementar)
+- [`docs/cadastro-rodoviario.md`](docs/cadastro-rodoviario.md): especificação do cadastro da rodovia (existe em parte)
+- [`docs/tecnica/`](docs/tecnica/README.md): documentação técnica completa, em sete partes
 - [`docs/origem.md`](docs/origem.md): de onde vem a primeira árvore deste repositório
 - [`CONTRIBUTING.md`](CONTRIBUTING.md), [`SECURITY.md`](SECURITY.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md), [`CHANGELOG.md`](CHANGELOG.md)
 
