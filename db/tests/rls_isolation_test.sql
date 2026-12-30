@@ -35125,6 +35125,75 @@ exception when others then perform pg_temp.tp_res('C1601_0256_rotina_e_alarme', 
 end $$;
 
 -- ----------------------------------------------------------------------------
+-- 0257: envio do aplicativo de campo. Casos C1602 a C1604. Ids 2570NN; concessão a10.
+-- ----------------------------------------------------------------------------
+create function pg_temp.cp_id(p_n int) returns text language sql as $$ select '00000000-0000-0000-0000-0000002570' || lpad(p_n::text, 2, '0') $$;
+create function pg_temp.cp_sql(p_n int, p_tipo text, p_extra jsonb default '{}', p_dado jsonb default null, p_camadas jsonb default null) returns text language sql as $$
+  select format('select public.fn_sync_sondagem_campo(%L, %L, %L)::text',
+    jsonb_build_object('id', pg_temp.cp_id(p_n), 'projeto_id', '00000000-0000-0000-0000-000000000a10', 'tipo', p_tipo, 'codigo_provisorio', 'P-' || p_n,
+      'codigo', case when p_tipo = 'pavimento' then 'J-' || p_n end, 'prof_final_m', 0.25, 'data_inicio', '2026-12-30', 'data_fim', '2026-12-30',
+      'geom', 'SRID=4326;POINT(-39.1 -8.1)', 'coord_origem', 'latlng', 'origem_dado', 'concessao', 'pav_pista', 'principal',
+      'tenant_id', '00000000-0000-0000-0000-0000000000b2', 'criado_por', pg_temp.lg_u('B'), 'status', 'conferida') || p_extra,
+    coalesce(p_camadas, jsonb_build_array(
+      jsonb_build_object('id', pg_temp.cp_id(p_n + 50), 'prof_de_m', 0, 'prof_ate_m', 0.05, 'descricao', 'Capa', 'funcao_pavimento', 'revestimento', 'estados_pavimento', jsonb_build_array('sem_alteracao_visivel')),
+      jsonb_build_object('id', gen_random_uuid(), 'prof_de_m', 0.05, 'prof_ate_m', 0.25, 'descricao', 'Base', 'funcao_pavimento', 'base'))), p_dado) $$;
+
+-- C1602 — operador envia janela e testemunho num passo só; cliente, autor e situação vêm da sessão; só leitura, laboratório e outro cliente não enviam.
+do $$
+declare janela jsonb; peca jsonb; papel text; anonimo boolean; lin text; letras text; dado text; ok boolean;
+begin
+  janela := pg_temp.lg_val('O', pg_temp.cp_sql(1, 'pavimento', '{"janela_defeitos":["sem_defeito"],"janela_comprimento_cm":40,"janela_largura_cm":40}'))::jsonb;
+  peca := pg_temp.lg_val('O', pg_temp.cp_sql(2, 'testemunho', '{}', '{"traco_dosagem":"T-1","data_camada":"2026-12-01"}'))::jsonb;
+  papel := pg_temp.lg_multi('R L B', pg_temp.cp_sql(3, 'pavimento'));
+  select has_function_privilege('anon', 'public.fn_sync_sondagem_campo(jsonb, jsonb, jsonb)', 'execute') into anonimo;
+  select string_agg((tenant_id = '00000000-0000-0000-0000-0000000000a1' and criado_por = pg_temp.lg_u('O')::uuid and status = 'rascunho')::text || '/' || codigo_provisorio, ' ' order by id)
+    into lin from public.sondagem where id in (pg_temp.cp_id(1)::uuid, pg_temp.cp_id(2)::uuid);
+  select string_agg(coalesce(sufixo, '-') || descricao, ' ' order by sondagem_id, prof_de_m) into letras from public.sondagem_camada where sondagem_id in (pg_temp.cp_id(1)::uuid, pg_temp.cp_id(2)::uuid);
+  select concat_ws('/', traco_dosagem, data_camada, coalesce(extraido_em::text, 'nulo')) into dado from public.testemunho_dado where sondagem_id = pg_temp.cp_id(2)::uuid;
+  ok := janela->>'codigo' = 'J-1' and janela->>'inserted' = 'true' and peca->>'codigo' = pg_temp.rs_cod(pg_temp.rs_ult()) and papel = 'E:42501 E:42501 E:42501' and not anonimo
+    and lin = 'true/P-1 true/P-2' and letras = '-Capa -Base ACapa BBase' and dado = 'T-1/2026-12-01/nulo';
+  perform pg_temp.tp_res('C1602_0257_envio_de_campo_num_passo', coalesce(ok, false),
+    format('janela=%s · peça=%s · papéis=%s · anônimo=%s · linhas=%s · camadas=%s · dado=%s', janela, peca, papel, anonimo, lin, letras, dado));
+exception when others then perform pg_temp.tp_res('C1602_0257_envio_de_campo_num_passo', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1603 — repetir devolve o já gravado, sem regravar nem gastar número; mesmo id com outro tipo e código repetido são recusados; camada ruim não deixa nada.
+do $$
+declare u int; repete jsonb; cod text; tipo text; igual text; prov text; ruim text; sobra int; texto text; ok boolean;
+begin
+  u := pg_temp.rs_ult();
+  select codigo into cod from public.sondagem where id = pg_temp.cp_id(2)::uuid;
+  repete := pg_temp.lg_val('O', pg_temp.cp_sql(2, 'testemunho', '{"observacao":"outra"}'))::jsonb;
+  tipo := pg_temp.lg_val('O', pg_temp.cp_sql(2, 'pavimento'));
+  igual := pg_temp.lg_val('O', pg_temp.cp_sql(4, 'pavimento', '{"codigo":"J-1"}'));
+  prov := pg_temp.lg_val('O', pg_temp.cp_sql(4, 'pavimento', '{"codigo_provisorio":"P-1"}'));
+  ruim := pg_temp.lg_val('O', pg_temp.cp_sql(4, 'pavimento', '{}', null, '[{"id":"00000000-0000-0000-0000-000000257099","prof_de_m":0,"prof_ate_m":0.1,"descricao":"x","material_pavimento_cod":"inventado"}]'))
+    || ' ' || pg_temp.lg_val('O', pg_temp.cp_sql(4, 'pavimento', '{}', null, '[]')) || ' ' || pg_temp.lg_val('O', pg_temp.cp_sql(4, 'spt'));
+  select count(*) into sobra from public.sondagem where id = pg_temp.cp_id(4)::uuid;
+  select coalesce(observacao, 'nulo') into texto from public.sondagem where id = pg_temp.cp_id(2)::uuid;
+  ok := repete->>'inserted' = 'false' and repete->>'codigo' = cod and pg_temp.rs_ult() = u and tipo = 'E:23505' and igual = 'E:23505' and prov = 'E:23505'
+    and ruim = 'E:23514 E:23514 E:23514' and sobra = 0 and texto = 'nulo';
+  perform pg_temp.tp_res('C1603_0257_repetir_nao_duplica', coalesce(ok, false),
+    format('repete=%s · contador %s→%s · outro tipo=%s · código=%s · provisório=%s · ruim=%s · sobra=%s · texto=%s', repete, u, pg_temp.rs_ult(), tipo, igual, prov, ruim, sobra, texto));
+exception when others then perform pg_temp.tp_res('C1603_0257_repetir_nao_duplica', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1604 — a etiqueta reservada fica com a peça; código que não é de reserva, ou já usado, é recusado em vez de trocado.
+do $$
+declare cod text; usa jsonb; dona boolean; inventado text; usado text; sobra int; ok boolean;
+begin
+  cod := pg_temp.lg_val('O', 'select codigo from public.testemunho_reservar_codigos(''00000000-0000-0000-0000-000000000a10'', 1)');
+  usa := pg_temp.lg_val('O', pg_temp.cp_sql(5, 'testemunho', jsonb_build_object('codigo', cod)))::jsonb;
+  select sondagem_id = pg_temp.cp_id(5)::uuid into dona from public.testemunho_codigo_reserva where projeto_id = '00000000-0000-0000-0000-000000000a10' and codigo = cod;
+  inventado := pg_temp.lg_val('O', pg_temp.cp_sql(6, 'testemunho', '{"codigo":"CPA-99998"}'));
+  usado := pg_temp.lg_val('O', pg_temp.cp_sql(6, 'testemunho', jsonb_build_object('codigo', cod)));
+  select count(*) into sobra from public.sondagem where id = pg_temp.cp_id(6)::uuid;
+  ok := usa->>'codigo' = cod and dona and inventado = 'E:23514' and usado = 'E:23514' and sobra = 0;
+  perform pg_temp.tp_res('C1604_0257_etiqueta_reservada', coalesce(ok, false), format('reserva=%s · envio=%s · dona=%s · inventado=%s · usado=%s · sobra=%s', cod, usa, dona, inventado, usado, sobra));
+exception when others then perform pg_temp.tp_res('C1604_0257_etiqueta_reservada', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------
 \echo 'Resultados do teste de isolamento RLS:'

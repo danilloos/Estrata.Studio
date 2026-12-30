@@ -191,19 +191,19 @@ jobs:
           npm audit --omit=dev --json | node scripts/audit-gate.ts
 
   roteiro-tela:
-    name: Roteiro de tela (${{ matrix.parte }} de 2)
+    name: Roteiro de tela (${{ matrix.parte }} de 3)
     # Sobe a pilha de servidor próprio (compose), cria a instalação e roda o roteiro de e2e/ num Chromium, como uma pessoa
     # usaria a tela. Substitui o teste de tela feito à mão. Um navegador por vez. O roteiro inteiro passou de 40 minutos, então
-    # roda em duas partes, cada uma com a própria pilha (os casos não dependem uns dos outros). Ainda NÃO é verificação obrigatória
+    # roda em três partes, cada uma com a própria pilha (os casos não dependem uns dos outros). Ainda NÃO é verificação obrigatória
     # (isso é configuração do repositório). Só guarda artefato (relatório e capturas) quando falha.
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
-      # Uma parte com falha não cancela a outra: o resultado das duas é necessário para saber o que quebrou.
+      # Uma parte com falha não cancela a outra: o resultado de todas é necessário para saber o que quebrou.
       fail-fast: false
       matrix:
-        parte: [1, 2]
+        parte: [1, 2, 3]
     defaults:
       run:
         working-directory: e2e
@@ -226,7 +226,7 @@ jobs:
       - name: Rodar o roteiro
         run: |
           set -o pipefail
-          E2E_LINK_ADMIN="$(cat .estado/link-admin.txt)" npx playwright test --shard=${{ matrix.parte }}/2 2>&1 | tee navegador.log | grep --line-buffered -v "pw:browser"
+          E2E_LINK_ADMIN="$(cat .estado/link-admin.txt)" npx playwright test --shard=${{ matrix.parte }}/3 2>&1 | tee navegador.log | grep --line-buffered -v "pw:browser"
         env:
           CI: "1"
           # O navegador às vezes morre inteiro no meio de um caso. O registro dele fica fora da saída e é resumido no passo seguinte.

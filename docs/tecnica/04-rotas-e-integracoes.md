@@ -30,6 +30,8 @@ Mecanismos comuns, citados na tabela:
 | POST `/api/movel/entrar` | Qualquer pessoa, com a checagem de origem e os limites do login do site. Devolve o token de sessão no corpo, sem cookie | `app/app/api/movel/entrar/route.ts` |
 | POST `/api/movel/sair` | Quem manda o token em `Authorization: Bearer`. Encerra essa sessão | `app/app/api/movel/sair/route.ts` |
 | GET `/api/movel/pacote` | Usuário com o token em `Authorization: Bearer` e política aceita. Leitura sob RLS. Limite de 120 por minuto | `app/app/api/movel/pacote/route.ts` |
+| POST `/api/movel/sync` | Token e política aceita, como o pacote. Grava uma janela, um testemunho ou a conclusão de um testemunho, sob a RLS do usuário. Corpo de até 128 KB | `app/app/api/movel/sync/route.ts` |
+| POST `/api/movel/foto` | Token e política aceita, como o pacote. Guarda uma foto de um registro que a pessoa pode gravar. Só imagem, com o limite de tamanho dos anexos do site | `app/app/api/movel/foto/route.ts` |
 | GET `/api/rotinas` | Qualquer pessoa. Devolve só ok, parada ou com_falha. Cache de 60 s | `app/app/api/rotinas/route.ts` |
 | GET `/api/sondagens/[id]/laudo` | Usuário com sessão e `podeVerRelatoriosConcessao`. Limite de 10 por minuto | `app/app/api/sondagens/[id]/laudo/route.ts` |
 | GET `/api/sondagens/[id]/resumo` | Usuário com sessão. Leitura sob RLS. Limite de 120 por minuto | `app/app/api/sondagens/[id]/resumo/route.ts` |
@@ -41,6 +43,8 @@ Mecanismos comuns, citados na tabela:
 `autorizarConcessao` (`app/lib/malha/_autorizacao.ts`) chama `autorizar` e `podeAdministrar`. Depois confere que a concessão é do mesmo cliente.
 
 As rotas `/api/movel/*` atendem o aplicativo de campo e não usam cookie. `app/lib/campo/sessao_movel.ts` confere o token e entrega o cliente de dados desse usuário a `createServerClient()`, só dentro do pedido. Assim as políticas de RLS e as funções de permissão do site valem sem mudança.
+
+O envio do campo pode ser repetido: o id do registro e o da foto nascem no aparelho, e reenviar devolve o que já foi gravado. A ordem é registro, fotos e, no testemunho, conclusão. Recusa definitiva volta com 400, 403 ou 409 `stale`. Com 401, 409 `aguardando` (falta chegar o registro ou a foto da pista), 429 ou 503, o aplicativo guarda o registro e tenta depois.
 
 A rota `/api/sync` grava por funções SQL com `security invoker`. Assim as políticas de RLS valem para a operação. As operações de saída e de descarga chamam `podeRegistrarSaida` e `podeApontar`.
 
@@ -224,7 +228,7 @@ O app guarda operações de campo no navegador quando não há rede e as envia d
 - Saída e descarga têm um segundo passo, com as fotos, em `/api/sync/saida-fotos` e `/api/sync/descarga-fotos`.
 - O service worker `app/public/sw.js` guarda arquivos estáticos e navegações. Sem rede, mostra `app/public/offline.html`. Ele nunca intercepta `/api/*` nem POST.
 
-O app Android em `movel/` é só um esqueleto. O `movel/App.tsx` mostra a versão e não faz chamada de rede. O protocolo de campo puro está em `app/lib/campo/protocolo.ts`.
+O app Android fica em `movel/`. O protocolo de envio está em `app/lib/campo/protocolo.ts`, e a gravação no servidor em `app/lib/campo/envio.ts`. O aplicativo ainda não envia registros.
 
 ## Integrações externas
 

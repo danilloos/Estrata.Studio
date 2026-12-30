@@ -9,18 +9,17 @@ const lerJson = (p: string) => JSON.parse(readFileSync(path.resolve(__dirname, p
 const lerGradle = () => readFileSync(path.resolve(__dirname, "../../android/app/build.gradle"), "utf8");
 
 describe("contrato com o site", () => {
-  it("valida um exemplo de janela_concluir", () => {
+  it("valida um exemplo de testemunho_concluir", () => {
     const r = CAMPO_OP_SCHEMA.safeParse({
-      kind: "janela_concluir",
-      id: "00000000-0000-0000-0000-000000000001",
+      kind: "testemunho_concluir",
       sondagemId: "00000000-0000-0000-0000-000000000002",
-      clientUpdatedAt: "2026-12-25T10:00:00.000Z",
+      extraidoEm: "2026-12-25T10:00:00.000Z",
     });
     expect(r.success).toBe(true);
   });
 
   it("recusa operação sem id de registro", () => {
-    expect(CAMPO_OP_SCHEMA.safeParse({ kind: "janela_concluir", id: "00000000-0000-0000-0000-000000000001" }).success).toBe(false);
+    expect(CAMPO_OP_SCHEMA.safeParse({ kind: "testemunho_concluir", extraidoEm: "2026-12-25T10:00:00.000Z" }).success).toBe(false);
   });
 
   it("usa o envelope de resposta do site", () => {

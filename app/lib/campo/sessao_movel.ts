@@ -1,9 +1,10 @@
 import "server-only";
 
 import { jwtDaSessao, verificarJwtDetalhado, type AppUser } from "@/lib/neon/session";
+import { usuarioAceitouVigente } from "@/lib/lgpd/aceite";
 import { ipDoCliente } from "@/lib/neon/tentativas";
 import { estourouLimite } from "@/lib/rate-limit";
-import { comClienteDeDados, criarDbClient } from "@/lib/supabase-server";
+import { comClienteDeDados, createServerClient, criarDbClient } from "@/lib/supabase-server";
 import type { CodigoErroMovel, ErroMovel } from "./acesso";
 
 /**
@@ -26,6 +27,13 @@ export function responderMovel(corpo: object, status = 200): Response {
 export function erroMovel(status: number, code: CodigoErroMovel, error: string, esperaS?: number): Response {
   const corpo: ErroMovel = { ok: false, code, error, ...(esperaS ? { esperaS } : {}) };
   return responderMovel(corpo, status);
+}
+
+/** Mesma regra das telas (`exigirAceiteVigente`): o Master da plataforma não aceita política de cliente. Null = pode seguir. */
+export async function faltaAceite(user: AppUser): Promise<Response | null> {
+  if (await usuarioAceitouVigente(user.id)) return null;
+  if ((await (await createServerClient()).rpc("is_platform_admin")).data) return null;
+  return erroMovel(403, "aceite", "Entre no site pelo navegador e aceite a política de privacidade. Depois volte ao aplicativo.");
 }
 
 const LIMITE_POR_MINUTO = 120;

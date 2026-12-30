@@ -191,6 +191,11 @@ export default async function SondagemDetalhePage(props: { params: Promise<{ id:
             )}
             {s.executora ? ` — ${s.executora}` : ""}
           </p>
+          {s.codigo_provisorio && s.codigo_provisorio !== s.codigo ? (
+            <p className="mt-1 text-app-body text-lichen">
+              Código dado em campo: <span className="font-mono">{s.codigo_provisorio}</span>
+            </p>
+          ) : null}
         </div>
         <div className="flex flex-wrap items-start justify-end gap-2">
           <SondagemFormPanel

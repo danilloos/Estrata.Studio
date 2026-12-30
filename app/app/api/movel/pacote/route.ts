@@ -4,8 +4,7 @@
  */
 import { podeEscreverConcessao } from "@/lib/auth";
 import type { Pacote } from "@/lib/campo/acesso";
-import { comSessaoMovel, erroMovel, responderMovel } from "@/lib/campo/sessao_movel";
-import { usuarioAceitouVigente } from "@/lib/lgpd/aceite";
+import { comSessaoMovel, erroMovel, faltaAceite, responderMovel } from "@/lib/campo/sessao_movel";
 import { logger } from "@/lib/logger";
 import { createServerClient } from "@/lib/supabase-server";
 
@@ -22,11 +21,9 @@ interface LinhaProjeto {
 
 export async function GET(req: Request): Promise<Response> {
   return comSessaoMovel(req, async (user) => {
+    const recusa = await faltaAceite(user);
+    if (recusa) return recusa;
     const db = await createServerClient();
-    // Mesma regra das telas (`exigirAceiteVigente`): o Master da plataforma não aceita política de cliente.
-    if (!(await usuarioAceitouVigente(user.id)) && !(await db.rpc("is_platform_admin")).data) {
-      return erroMovel(403, "aceite", "Entre no site pelo navegador e aceite a política de privacidade. Depois volte ao aplicativo.");
-    }
     const [usuario, cliente, projetos] = await Promise.all([
       db.from("app_user").select("nome").eq("id", user.id).maybeSingle(),
       db.from("tenant").select("nome, logo_url").maybeSingle(),

@@ -518,6 +518,18 @@ Exige aplicar no banco antes do aplicativo novo. O aplicativo anterior continua 
 
 Casos C1596 a C1601 na suíte de acesso.
 
+## Envio do aplicativo de campo (`0257`)
+
+Exige aplicar no banco antes do aplicativo novo. O aplicativo anterior continua funcionando com este banco.
+
+- **Código provisório.** `sondagem.codigo_provisorio` guarda o código que o aparelho deu em campo. Não se repete entre os registros ativos da concessão.
+- **Um passo só.** `fn_sync_sondagem_campo(p_sondagem, p_camadas, p_dado)` grava a sondagem, as camadas e, no testemunho, os dados de produção. Se uma parte falha, nada fica. Roda com a permissão de quem chama: a RLS decide.
+- **Repetição.** O id nasce no aparelho. Enviar de novo devolve o código já gravado e não muda nada. O mesmo id com outro tipo ou outra concessão é recusado.
+- **Sempre rascunho.** Cliente, autor e situação vêm da sessão, nunca do que foi enviado.
+- **Etiqueta reservada.** O código reservado fica com a peça. Código que não é de reserva, ou já usado, é recusado; o banco não troca por outro.
+
+Casos C1602 a C1604 na suíte de acesso.
+
 ## Papel Laboratório (`0226`)
 
 Novo valor `laboratorio` em `public.user_role`, dado por vínculo de concessão como os outros papéis (tela de usuários e convite oferecem a opção sozinhos, pela lista `USER_ROLES`). Só o banco, a matriz de permissões, o menu e as funções de `app/lib/auth.ts`; **nenhuma tela de remessa ou de recebimento**. Exige aplicar no banco. Esta fatia é de banco e permissão; as telas do laboratório (remessa, recebimento, ficha) vêm depois.
@@ -687,7 +699,7 @@ O administrador do cliente lê essas linhas; o Master as lê dentro do cliente, 
 
 ## Suíte de acesso (RLS)
 
-`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1412 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
+`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1415 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
 
 Em Windows e macOS (Docker Desktop):
 
