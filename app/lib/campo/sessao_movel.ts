@@ -1,0 +1,49 @@
+import "server-only";
+
+import { jwtDaSessao, verificarJwtDetalhado, type AppUser } from "@/lib/neon/session";
+import { estourouLimite } from "@/lib/rate-limit";
+import { comClienteDeDados, criarDbClient } from "@/lib/supabase-server";
+import type { CodigoErroMovel, ErroMovel } from "./acesso";
+
+/**
+ * Sessão do aplicativo de campo: o token do serviço de login vem em `Authorization: Bearer`, sem cookie. Dentro de
+ * `comSessaoMovel`, `createServerClient()` devolve o cliente de dados desse usuário, então as leituras e as funções de
+ * permissão do site valem aqui sem mudança. Não há obra ativa nem cliente assumido: o que depende de obra vem no corpo.
+ */
+
+// O token vai num cabeçalho `Cookie` para o serviço de login: só os caracteres dele passam (nada de `;`, vírgula ou espaço).
+const BEARER = /^Bearer ([\w.%+/=~-]{16,1024})$/;
+
+export function tokenMovel(req: Request): string | null {
+  return BEARER.exec(req.headers.get("authorization") ?? "")?.[1] ?? null;
+}
+
+export function responderMovel(corpo: object, status = 200): Response {
+  return Response.json({ ...corpo, serverNow: new Date().toISOString() }, { status, headers: { "Cache-Control": "no-store" } });
+}
+
+export function erroMovel(status: number, code: CodigoErroMovel, error: string, esperaS?: number): Response {
+  const corpo: ErroMovel = { ok: false, code, error, ...(esperaS ? { esperaS } : {}) };
+  return responderMovel(corpo, status);
+}
+
+const LIMITE_POR_MINUTO = 120;
+
+export async function comSessaoMovel(req: Request, fazer: (user: AppUser) => Promise<Response>): Promise<Response> {
+  const semSessao = () => erroMovel(401, "unauthorized", "Sua sessão terminou. Entre de novo.");
+  // Serviço de login fora do ar não diz nada sobre a sessão: o aplicativo guarda o token e tenta depois.
+  const indisponivel = () => erroMovel(503, "server_error", "O serviço de login está indisponível por instantes. Tente de novo.");
+
+  const token = tokenMovel(req);
+  if (!token) return semSessao();
+  const sessao = await jwtDaSessao(token, null);
+  if (!sessao) return semSessao();
+  if ("indisponivel" in sessao) return indisponivel();
+  const v = await verificarJwtDetalhado(sessao.jwt);
+  if (v.estado === "indisponivel") return indisponivel();
+  if (v.estado !== "ok") return semSessao();
+  if (estourouLimite(`movel:${v.user.id}`, LIMITE_POR_MINUTO, 60_000)) {
+    return erroMovel(429, "server_error", "Muitas requisições. Tente de novo em instantes.");
+  }
+  return comClienteDeDados(criarDbClient(sessao.jwt, v.user, token), () => fazer(v.user));
+}

@@ -4,7 +4,7 @@ Este documento lista as rotas de servidor, as Server Actions por assunto, as tar
 
 ## Rotas de servidor
 
-O projeto tem 20 arquivos `route.ts` em `app/app/`. O middleware (`app/middleware.ts`) não exige sessão em `/api/*`. Ele só bloqueia a sessão expirada por inatividade. Por isso cada rota confere o usuário no próprio código.
+O projeto tem 23 arquivos `route.ts` em `app/app/`. O middleware (`app/middleware.ts`) não exige sessão em `/api/*`. Ele só bloqueia a sessão expirada por inatividade. Por isso cada rota confere o usuário no próprio código.
 
 Mecanismos comuns, citados na tabela:
 
@@ -27,6 +27,9 @@ Mecanismos comuns, citados na tabela:
 | POST `/api/malha/[projetoId]/importar-obras` | Usuário com `autorizarConcessao` e checagem de origem | `app/app/api/malha/[projetoId]/importar-obras/route.ts` |
 | POST `/api/malha/[projetoId]/reimport` | Usuário com `autorizarConcessao` e checagem de origem | `app/app/api/malha/[projetoId]/reimport/route.ts` |
 | POST `/api/mapas/resolver-coordenadas` | Usuário com sessão, checagem de origem, limite de 20 por minuto | `app/app/api/mapas/resolver-coordenadas/route.ts` |
+| POST `/api/movel/entrar` | Qualquer pessoa, com a checagem de origem e os limites do login do site. Devolve o token de sessão no corpo, sem cookie | `app/app/api/movel/entrar/route.ts` |
+| POST `/api/movel/sair` | Quem manda o token em `Authorization: Bearer`. Encerra essa sessão | `app/app/api/movel/sair/route.ts` |
+| GET `/api/movel/pacote` | Usuário com o token em `Authorization: Bearer` e política aceita. Leitura sob RLS. Limite de 120 por minuto | `app/app/api/movel/pacote/route.ts` |
 | GET `/api/rotinas` | Qualquer pessoa. Devolve só ok, parada ou com_falha. Cache de 60 s | `app/app/api/rotinas/route.ts` |
 | GET `/api/sondagens/[id]/laudo` | Usuário com sessão e `podeVerRelatoriosConcessao`. Limite de 10 por minuto | `app/app/api/sondagens/[id]/laudo/route.ts` |
 | GET `/api/sondagens/[id]/resumo` | Usuário com sessão. Leitura sob RLS. Limite de 120 por minuto | `app/app/api/sondagens/[id]/resumo/route.ts` |
@@ -36,6 +39,8 @@ Mecanismos comuns, citados na tabela:
 | GET `/api/versao` | Qualquer pessoa. Não usa o banco. Devolve o número da versão | `app/app/api/versao/route.ts` |
 
 `autorizarConcessao` (`app/lib/malha/_autorizacao.ts`) chama `autorizar` e `podeAdministrar`. Depois confere que a concessão é do mesmo cliente.
+
+As rotas `/api/movel/*` atendem o aplicativo de campo e não usam cookie. `app/lib/campo/sessao_movel.ts` confere o token e entrega o cliente de dados desse usuário a `createServerClient()`, só dentro do pedido. Assim as políticas de RLS e as funções de permissão do site valem sem mudança.
 
 A rota `/api/sync` grava por funções SQL com `security invoker`. Assim as políticas de RLS valem para a operação. As operações de saída e de descarga chamam `podeRegistrarSaida` e `podeApontar`.
 

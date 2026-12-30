@@ -18,13 +18,8 @@ import {
   signInEmail,
 } from "./auth-client";
 import { gravarSessao } from "./gravar-sessao";
-import {
-  esperaLoginRestanteS,
-  fraseDeEspera,
-  registrarFalhaDeSenha,
-  registrarSucessoDeLogin,
-  zerarEsperaDaConta,
-} from "./espera-login";
+import { conferirLogin } from "./entrar";
+import { zerarEsperaDaConta } from "./espera-login";
 import { ipDoCliente, tentativaBloqueada, type RegraTentativa } from "./tentativas";
 import { APP_SESSION_COOKIE } from "./session";
 import {
@@ -48,35 +43,20 @@ export type EntrarState =
   /** `esperaS`: segundos até a próxima tentativa valer (espera crescente por e-mail); a tela segura o botão. */
   | { ok: false; error: string; esperaS?: number };
 
-const MSG_LOGIN_INDISPONIVEL = "O serviço de login está indisponível por instantes. Tente de novo em alguns segundos.";
-
 const SENHA_MIN = 8;
 /** Limite do Neon Auth (Better Auth: 128 por padrão). O provedor recusa acima disso com `PASSWORD_TOO_LONG`. */
 const SENHA_MAX = 128;
 const MSG_SENHA_LONGA = `Use no máximo ${SENHA_MAX} caracteres.`;
 
-// T-214 C-01/C-03 (DECISÃO-30): limites por e-mail, por IP e global, no banco.
+// T-214 C-01/C-03 (DECISÃO-30): limites por e-mail, por IP e global, no banco (os do login estão em `./entrar`).
 // T-273 (DECISÃO-107): o global só alarma (`soAlarme`); bloqueiam e-mail e IP.
-const UM_MINUTO_S = 60;
 const QUINZE_MINUTOS_S = 15 * 60;
 const UMA_HORA_S = 60 * 60;
-const LOGIN_POR_EMAIL = 10;
-const LOGIN_POR_IP = 30;
-const LOGIN_GLOBAL = 300;
 const RECUPERAR_POR_EMAIL = 3;
 const RECUPERAR_POR_IP = 10;
 const RECUPERAR_GLOBAL = 100;
 // T-224 F3: trocar senha é palpite da senha atual por quem roubou a sessão.
 const TROCAR_SENHA_POR_IP = 10;
-
-async function regrasLogin(email: string): Promise<RegraTentativa[]> {
-  const ip = await ipDoCliente();
-  return [
-    { chave: `login:${email}`, limite: LOGIN_POR_EMAIL, janelaS: UM_MINUTO_S },
-    { chave: `login-ip:${ip}`, limite: LOGIN_POR_IP, janelaS: UM_MINUTO_S, ip },
-    { chave: "login-global", limite: LOGIN_GLOBAL, janelaS: UM_MINUTO_S, soAlarme: true },
-  ];
-}
 
 async function regrasRecuperacao(email: string): Promise<RegraTentativa[]> {
   const ip = await ipDoCliente();
@@ -86,53 +66,11 @@ async function regrasRecuperacao(email: string): Promise<RegraTentativa[]> {
     { chave: "recuperar-global", limite: RECUPERAR_GLOBAL, janelaS: UMA_HORA_S, soAlarme: true },
   ];
 }
-const credenciais = z.object({ email: z.string().trim().email(), password: z.string().min(1) });
 
 export async function entrarAction(email: string, password: string): Promise<EntrarState> {
-  const parsed = credenciais.safeParse({ email, password });
-  if (!parsed.success) return { ok: false, error: "Preencha e-mail e senha." };
-
-  // Por e-mail (força bruta contra uma conta), por IP (varredura de senha entre
-  // contas) e global. O IP vem do Cloudflare (lib/neon/tentativas).
-  const emailChave = parsed.data.email.toLowerCase();
-  if (await tentativaBloqueada(await regrasLogin(emailChave))) {
-    return { ok: false, error: "Muitas tentativas. Aguarde um minuto e tente de novo." };
-  }
-
-  // Espera crescente por conta e lugar (0188): o lugar é o IP de quem chama. Durante a espera a senha NÃO é conferida:
-  // o serviço de login nem é chamado e a espera não cresce. Mesma resposta para e-mail cadastrado e inexistente (o
-  // contador não consulta usuário) e para qualquer estado interno da conta: a frase é sempre a mesma.
-  const ip = await ipDoCliente();
-  const espera = await esperaLoginRestanteS(emailChave, ip);
-  if (espera > 0) {
-    return { ok: false, error: `Muitas tentativas. ${fraseDeEspera(espera)}`, esperaS: espera };
-  }
-
-  // Serviço de login fora do ar (exceção de rede ou 5xx) não é senha errada: não soma falha à espera.
-  let r: Awaited<ReturnType<typeof signInEmail>>;
-  try {
-    r = await signInEmail(parsed.data.email, parsed.data.password);
-  } catch (err) {
-    logger.warn({ err }, "[auth] entrarAction: serviço de login indisponível");
-    return { ok: false, error: MSG_LOGIN_INDISPONIVEL };
-  }
-  if (!r.ok) {
-    if (r.status === 403) return { ok: false, error: "Seu acesso está bloqueado. Fale com o administrador." };
-    if (r.status === 401 || r.status === 400) {
-      const proxima = await registrarFalhaDeSenha(emailChave, ip);
-      return proxima > 0
-        ? { ok: false, error: `E-mail ou senha incorretos. ${fraseDeEspera(proxima)}`, esperaS: proxima }
-        : { ok: false, error: "E-mail ou senha incorretos." };
-    }
-    if (r.status >= 500) {
-      logger.warn({ code: r.code, status: r.status }, "[auth] entrarAction: serviço de login indisponível");
-      return { ok: false, error: MSG_LOGIN_INDISPONIVEL };
-    }
-    logger.error({ code: r.code, status: r.status }, "[auth] entrarAction");
-    return { ok: false, error: "Não foi possível entrar agora. Tente novamente." };
-  }
+  const r = await conferirLogin(email, password);
+  if (!r.ok) return { ok: false, error: r.error, ...(r.esperaS ? { esperaS: r.esperaS } : {}) };
   await gravarSessao(r.sessionToken);
-  await registrarSucessoDeLogin(emailChave, ip);
 
   // T-209 (D2, §12): todo login do Master Admin começa pela escolha de cliente.
   // O cliente assumido vive num cookie POR NAVEGADOR (`pavicycle_cliente_assumido`),
@@ -150,7 +88,7 @@ export async function entrarAction(email: string, password: string): Promise<Ent
   }
   let escolherCliente = false;
   try {
-    const uid = r.user?.id;
+    const uid = r.userId;
     if (!uid) {
       logger.warn("[auth] entrarAction: sign-in sem usuário, escolha de cliente não verificada");
     } else {

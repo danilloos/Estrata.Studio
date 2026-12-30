@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { cookies } from "next/headers";
 import { NeonPostgrestClient } from "@neondatabase/postgrest-js";
 import { CLIENTE_ASSUMIDO_COOKIE } from "@/lib/auth-cookie";
@@ -83,7 +84,17 @@ export function criarDbClient(
 
 export type DbClient = ReturnType<typeof criarDbClient>;
 
+/** Cliente de dados posto por quem não usa cookie (aplicativo de campo). Vale só dentro da chamada, nunca entre pedidos. */
+const clienteEmUso = new AsyncLocalStorage<DbClient>();
+
+/** Roda `fazer` com `createServerClient()` devolvendo `db`. O chamador já conferiu a sessão (`lib/campo/sessao_movel`). */
+export function comClienteDeDados<T>(db: DbClient, fazer: () => Promise<T>): Promise<T> {
+  return clienteEmUso.run(db, fazer);
+}
+
 export async function createServerClient(): Promise<DbClient> {
+  const emUso = clienteEmUso.getStore();
+  if (emUso) return emUso;
   const jar = await cookies();
   const sessionToken = jar.get(APP_SESSION_COOKIE)?.value ?? null;
   const resultado = await jwtDaSessao(sessionToken, jar.get(APP_JWT_COOKIE)?.value);
