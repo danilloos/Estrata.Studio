@@ -419,8 +419,7 @@ function Rastreabilidade({ lote, aplicacoes, semAcessoNota }: RastreabilidadePro
               Nenhuma aplicação registrada
             </div>
             <div className="text-app-label text-lichen">
-              Aplicações em pista serão vinculadas a este lote a partir do
-              Módulo 4 (T-18+).
+              As cargas deste lote aplicadas na pista aparecem aqui.
             </div>
           </div>
         ) : (

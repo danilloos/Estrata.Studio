@@ -33,14 +33,14 @@ import type { LoteDetalhe as LoteDetalheData } from "@/lib/lote/schema";
  *
  * T-105: `sugestaoTemperatura` é uma SEGUNDA decisão independente (faixa de
  * temperatura de usinagem, `toleranciaTemperatura`) — renderizada como seu
- * próprio bloco "Motor T-14". O destaque do botão combina as duas: pega a
+ * próprio bloco. O destaque do botão combina as duas: pega a
  * mais severa (bloqueado > atencao > valido) entre as decisões presentes —
  * se qualquer uma pedir bloqueio, o botão "Bloquear lote" é destacado.
  *
  * Layout:
  *   ┌─ Status do lote ──────────────────────────────────────┐
  *   │ Status atual: [Valido]                                │
- *   │ Motor T-14: [Bloquear] Δ=0,42 p.p. > 0,3 p.p.  ƒ      │
+ *   │ Sugestão pelo teor de ligante: [Bloquear] Δ=0,42 p.p. > 0,3 p.p.  ƒ      │
  *   │ (quando motor sugere diferente do atual)              │
  *   │                                                       │
  *   │ [Marcar como válido]   [Bloquear lote ▲]              │
@@ -136,7 +136,7 @@ export function LoteStatusActions({
       )}
       {sugestaoTemperatura && (
         <SugestaoMotor
-          titulo="Motor T-14 — Temperatura:"
+          titulo="Sugestão pela temperatura:"
           testIdSuffix="-temperatura"
           decisao={sugestaoTemperatura}
           destaque={destacaSecao(sugestaoTemperatura)}
@@ -203,7 +203,7 @@ export function LoteStatusActions({
 function SugestaoMotor({
   decisao,
   destaque,
-  titulo = "Motor T-14:",
+  titulo = "Sugestão pelo teor de ligante:",
   testIdSuffix = "",
 }: {
   decisao: DecisaoRegra;

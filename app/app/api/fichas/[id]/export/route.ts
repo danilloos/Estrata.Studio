@@ -27,7 +27,7 @@ import { cookies } from "next/headers";
 import { logger } from "@/lib/logger";
 import { createServerClient } from "@/lib/supabase-server";
 import { getFichaById, nomeDoUsuario, registrarEmissaoFicha } from "@/lib/ficha/queries";
-import { fichaPrecisaDeMarca, montarMarcaNaoValidado } from "@/lib/ficha/emissao";
+import { fichaPrecisaDeMarca, montarMarcaNaoValidado, nomeOuNeutro } from "@/lib/ficha/emissao";
 import type { FichaStatus } from "@/lib/ficha/status";
 import { brutoDeProjeto, resolverFe02Ref, valoresDeProjeto } from "@/lib/ficha/valores_projeto";
 import { calcularFicha } from "@/lib/ficha/calculo";
@@ -147,13 +147,18 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
   // 3. Busca ficha — RLS filtra acesso.
   // --------------------------------------------------------------------------
   const fichaLida = await getFichaById(fichaId, obraId);
-  const ficha = fichaLida ? await comCalculo(fichaLida, obraId) : null;
-  if (!ficha) {
+  const fichaCalculada = fichaLida ? await comCalculo(fichaLida, obraId) : null;
+  if (!fichaCalculada) {
     return NextResponse.json(
       { error: "Ficha não encontrada" },
       { status: 404, headers: { "Cache-Control": "no-store" } }
     );
   }
+
+  // No arquivo, quem validou sai pelo nome: o banco guarda só o id da conta.
+  const ficha = fichaCalculada.validado_por
+    ? { ...fichaCalculada, validado_por: nomeOuNeutro(await nomeDoUsuario(fichaCalculada.validado_por)) }
+    : fichaCalculada;
 
   // --------------------------------------------------------------------------
   // 4. Dispacha por format.

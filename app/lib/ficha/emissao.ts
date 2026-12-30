@@ -34,7 +34,7 @@ export function fichaPrecisaDeMarca(status: string): boolean {
 }
 
 /** Nome para a faixa ou o histórico: o nome cadastrado, ou o rótulo neutro (nunca e-mail nem id). */
-function nomeOuNeutro(nome: string | null | undefined): string {
+export function nomeOuNeutro(nome: string | null | undefined): string {
   return nome?.trim() || AUTOR_DECISAO_NEUTRO;
 }
 
