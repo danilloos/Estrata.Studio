@@ -29234,7 +29234,7 @@ select 'C1336_laboratorio_peca_so_o_necessario_e_foto',
              and (select v from _tp where k = 'a_view_foto_ok') = '1' and (select v from _tp where k = 'a_view_foto_boletim') = '0'
              and (select v from _tp where k = 'a_st_foto') = '1' and (select v from _tp where k = 'a_st_boletim') = '0' and (select v from _tp where k = 'a_st_campo') = '0'
              and (select v from _tp where k = 'a_st_ins') = '42501'
-             and (select v from _tp where k = 'a_colunas_peca') = 'caixa,camada_id,codigo_peca,codigo_testemunho,faixa,funcao_pavimento,item_id,km,material_pavimento,material_pavimento_cod,prof_ate_m,prof_de_m,projeto_id,remessa_codigo,remessa_id,sentido,sondagem_id,sufixo' then 'PASS' else 'FAIL' end,
+             and (select v from _tp where k = 'a_colunas_peca') = 'caixa,camada_id,codigo_peca,codigo_provisorio,codigo_testemunho,faixa,funcao_pavimento,item_id,km,material_pavimento,material_pavimento_cod,prof_ate_m,prof_de_m,projeto_id,remessa_codigo,remessa_id,sentido,sondagem_id,sufixo' then 'PASS' else 'FAIL' end,
        (select string_agg(k || '=' || v, ' · ' order by k) from _tp where k in ('a_view_peca', 'a_view_peca_a2', 'a_view_foto_ok', 'a_view_foto_boletim', 'a_view_foto_total', 'a_st_foto', 'a_st_boletim', 'a_st_campo', 'a_st_ins', 'a_colunas_peca'));
 
 -- C1337 — isolamento: o laboratório da concessão A2 vê só a remessa e a ficha da A2; o do cliente B vê só o que é do B e não escreve em A; o misto (laboratório em A1, operador em A2) enxerga as sondagens só de A2 e escreve só onde é operador.
@@ -35191,6 +35191,19 @@ begin
   ok := usa->>'codigo' = cod and dona and inventado = 'E:23514' and usado = 'E:23514' and sobra = 0;
   perform pg_temp.tp_res('C1604_0257_etiqueta_reservada', coalesce(ok, false), format('reserva=%s · envio=%s · dona=%s · inventado=%s · usado=%s · sobra=%s', cod, usa, dona, inventado, usado, sobra));
 exception when others then perform pg_temp.tp_res('C1604_0257_etiqueta_reservada', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1605 — a view da peça entrega ao laboratório o código do celular, o mesmo da sondagem, e continua fechada a quem não recebe o envio.
+do $$
+declare v_def text; barreira boolean; ultima text; ok boolean;
+begin
+  v_def := pg_get_viewdef('public.vw_laboratorio_peca'::regclass);
+  select 'security_barrier=true' = any (reloptions) into barreira from pg_class where oid = 'public.vw_laboratorio_peca'::regclass;
+  select column_name into ultima from information_schema.columns where table_schema = 'public' and table_name = 'vw_laboratorio_peca' order by ordinal_position desc limit 1;
+  ok := v_def like '%s.codigo_provisorio%' and v_def like '%remessa_recebivel_ids%' and barreira and ultima = 'codigo_provisorio'
+    and not has_table_privilege('anon', 'public.vw_laboratorio_peca', 'select') and not has_table_privilege('authenticated', 'public.vw_laboratorio_peca', 'update');
+  perform pg_temp.tp_res('C1605_0258_peca_com_codigo_do_celular', coalesce(ok, false), format('barreira=%s · última=%s', barreira, ultima));
+exception when others then perform pg_temp.tp_res('C1605_0258_peca_com_codigo_do_celular', false, 'erro: ' || sqlerrm);
 end $$;
 
 -- ----------------------------------------------------------------------------

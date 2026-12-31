@@ -22,6 +22,8 @@ A foto é tirada pela câmera do próprio celular, por isso o aplicativo não pe
 
 A janela é uma página só (`src/telaJanela.tsx`). O testemunho tem cinco passos (`src/telaTestemunho.tsx`). O que os dois têm em comum fica em `src/registro.ts` e `src/formulario.tsx`. O código da etiqueta reservada é lido do QR ou digitado. A leitura usa uma foto tirada pela câmera do celular, sem sinal, e a foto é apagada em seguida (`lerQr`, em `FotoModule.kt`, com a biblioteca ZXing). Só vale o QR da etiqueta de testemunho (`codigoDoQr`, em `src/testemunho.ts`). Foto muito de lado ou fora de foco não é lida.
 
+A etiqueta do testemunho sai na impressora térmica portátil de 58 mm por Bluetooth, sem sinal (`src/telaEtiqueta.tsx`, `src/etiqueta.ts`). A pessoa pareia a impressora nos ajustes do Android; o aplicativo só lista o que já está pareado, por isso não pede a permissão de procurar aparelhos. O desenho é o da etiqueta do site, de 60 × 40 mm, a 8 pontos por milímetro (`DesenhoEtiqueta.kt`). Ela sai deitada, como imagem, nos comandos ESC/POS (`EscPos.kt`). Impressora que não entende ESC/POS não serve.
+
 O endereço do site fica em `src/instalacao.ts`.
 
 ## Regra: pacote de terceiro só dentro de contêiner

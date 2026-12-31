@@ -52,8 +52,11 @@ export function situacaoDoEnvio(cancelado: boolean, c: ContagemRecebimento): Sit
   return c.conferidos === 0 ? "nao_chegou" : "recebido_com_falta";
 }
 
-/** O QR da etiqueta traz o código do testemunho. Só vale o código inteiro de uma peça deste envio. */
-export function pecaDoQr<T extends { codigo: string }>(texto: string, pecas: readonly T[]): T | null {
+/**
+ * O QR da etiqueta traz o código do testemunho ou, na etiqueta impressa em campo sem sinal, o código do celular. Só vale o código
+ * inteiro de uma peça deste envio. O definitivo vence: um provisório digitado igual a ele não desvia a leitura.
+ */
+export function pecaDoQr<T extends { codigo: string; codigoProvisorio: string | null }>(texto: string, pecas: readonly T[]): T | null {
   const lido = texto.trim().toUpperCase();
-  return pecas.find((p) => p.codigo.toUpperCase() === lido) ?? null;
+  return pecas.find((p) => p.codigo.toUpperCase() === lido) ?? pecas.find((p) => p.codigoProvisorio?.toUpperCase() === lido) ?? null;
 }

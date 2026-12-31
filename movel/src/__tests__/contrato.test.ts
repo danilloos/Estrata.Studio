@@ -62,12 +62,14 @@ describe("identificação do aplicativo", () => {
 });
 
 describe("permissões do Android", () => {
-  it("o manifesto principal pede só a internet e a localização: a foto é tirada pela câmera do próprio celular", () => {
+  it("o manifesto principal pede só a internet, a localização e o Bluetooth de aparelho pareado: a foto é tirada pela câmera do próprio celular", () => {
     const manifesto = readFileSync(path.resolve(__dirname, "../../android/app/src/main/AndroidManifest.xml"), "utf8");
     expect([...manifesto.matchAll(/uses-permission[^>]*android:name="([^"]+)"/g)].map((p) => p[1])).toEqual([
       "android.permission.INTERNET",
       "android.permission.ACCESS_COARSE_LOCATION",
       "android.permission.ACCESS_FINE_LOCATION",
+      "android.permission.BLUETOOTH",
+      "android.permission.BLUETOOTH_CONNECT",
     ]);
   });
 });

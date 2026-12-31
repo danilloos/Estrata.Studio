@@ -1,14 +1,17 @@
 /** Telas da entrada: Entrar, Preparar turno e Início. A lógica fica em `sessao.ts`; aqui só o que se vê. */
-import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import type { Falha } from "./api";
 import { esperando } from "./envio";
+import { etiquetaDeTeste, etiquetaDoTestemunho } from "./etiqueta";
 import { exportar } from "./exportar";
 import { frase, podeEditar, situacaoDe, type Fila, type Registro } from "./fila";
 import { Aviso, Botao, Dado, s, Tela } from "./pecas";
 import { codigoEmCampo } from "./foto";
 import type { TipoRegistro } from "./registro";
+import type { EtiquetaImpressa } from "./nativo/NativeImpressora";
 import type { Estado, Resultado, Sessao } from "./sessao";
+import { TelaEtiqueta } from "./telaEtiqueta";
 import { COR, dataHora } from "./tema";
 import { VERSAO } from "./versao";
 
@@ -196,8 +199,8 @@ export function PrepararTurno(props: Props) {
   );
 }
 
-function Registros(p: { registros: Registro[]; ocupado: boolean; reenviar?: (id: string) => void; abrir: (r: Registro) => void }) {
-  const { registros, ocupado, reenviar } = p;
+function Registros(p: { registros: Registro[]; ocupado: boolean; reenviar?: (id: string) => void; abrir: (r: Registro) => void; etiqueta?: (r: Registro) => void }) {
+  const { registros, ocupado, reenviar, etiqueta } = p;
   if (registros.length === 0) return null;
   return (
     <View>
@@ -219,10 +222,13 @@ function Registros(p: { registros: Registro[]; ocupado: boolean; reenviar?: (id:
                 {a}
               </Text>
             ))}
-            {podeEditar(r) ? (
-              <Botao secundario texto={situacaoDe(r) === "rascunho" ? "Continuar" : "Corrigir"} desligado={ocupado} aoTocar={() => p.abrir(r)} />
-            ) : null}
-            {r.recusa && reenviar ? <Botao secundario texto="Enviar de novo" desligado={ocupado} aoTocar={() => reenviar(r.id)} /> : null}
+            <View style={s.grupo}>
+              {podeEditar(r) ? (
+                <Botao secundario texto={situacaoDe(r) === "rascunho" ? "Continuar" : "Corrigir"} desligado={ocupado} aoTocar={() => p.abrir(r)} />
+              ) : null}
+              {r.form.tipo === "testemunho" && etiqueta ? <Botao secundario texto="Etiqueta" desligado={ocupado} aoTocar={() => etiqueta(r)} /> : null}
+              {r.recusa && reenviar ? <Botao secundario texto="Enviar de novo" desligado={ocupado} aoTocar={() => reenviar(r.id)} /> : null}
+            </View>
           </View>
         );
       })}
@@ -236,6 +242,9 @@ export function Inicio(props: Props) {
   const pacote = estado.pacote!;
   const concessao = pacote.concessoes.find((c) => c.id === estado.concessaoId)!;
   const espera = esperando(fila, estado);
+  const [etiqueta, setEtiqueta] = useState<{ titulo: string; etiqueta: EtiquetaImpressa } | null>(null);
+  const fecharEtiqueta = useCallback(() => setEtiqueta(null), []);
+  if (etiqueta) return <TelaEtiqueta {...etiqueta} fechar={fecharEtiqueta} />;
 
   return (
     <Tela titulo={concessao.nome}>
@@ -252,6 +261,9 @@ export function Inicio(props: Props) {
       <Registros
         abrir={abrir}
         registros={fila.lista(pacote.usuario.id)}
+        etiqueta={({ form, codigo }) =>
+          form.tipo === "testemunho" && setEtiqueta({ titulo: "Etiqueta da peça", etiqueta: etiquetaDoTestemunho(form, codigo, pacote.cliente.nome) })
+        }
         ocupado={ocupado}
         reenviar={(id) => void rodar(() => fila.tentarDeNovo(id).then(enviar))}
       />
@@ -273,6 +285,12 @@ export function Inicio(props: Props) {
       {pacote.concessoes.filter((c) => c.podeGravar).length > 1 ? (
         <Botao secundario texto="Trocar concessão" desligado={ocupado} aoTocar={() => void rodar(() => sessao.escolher(null))} />
       ) : null}
+      <Botao
+        secundario
+        texto="Impressora de etiquetas"
+        desligado={ocupado}
+        aoTocar={() => setEtiqueta({ titulo: "Impressora de etiquetas", etiqueta: etiquetaDeTeste(pacote.cliente.nome) })}
+      />
       <Arquivo {...props} />
       <Botao secundario texto="Sair" desligado={ocupado} aoTocar={() => void rodar(sessao.sair)} />
       <Text style={s.apoio}>

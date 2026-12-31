@@ -95,7 +95,7 @@ As migrações não têm passo de reversão (`docs/atualizacao.md`). Para desfaz
 
 ## Banco em produção
 
-A produção usa Postgres no Neon, com RLS e Data API. As migrações ficam em `db/migrations/` (83 arquivos: `0001` e de `0176` a `0257`). O script `db/tools/migrate.sh` aplica as pendentes e registra cada uma em `supabase_migrations`.
+A produção usa Postgres no Neon, com RLS e Data API. As migrações ficam em `db/migrations/` (84 arquivos: `0001` e de `0176` a `0258`). O script `db/tools/migrate.sh` aplica as pendentes e registra cada uma em `supabase_migrations`.
 
 Este documento não repete o procedimento. Veja [docs/mudanca-banco-producao.md](../mudanca-banco-producao.md): ele traz a seção 4, com a tabela de falhas, e diz que a restauração é decisão do dono.
 

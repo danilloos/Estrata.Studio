@@ -120,7 +120,7 @@ describe("registrarRecebimento", () => {
 
 describe("lerRecebimento", () => {
   const REMESSA = { id: ENVIO, projeto_id: "p1", codigo: "G-0001", data_envio: "2026-01-20", transportado_por: "João", observacao: null, cancelada_em: null };
-  const item = (sufixo: string) => ({ item_id: `i${sufixo}`, sondagem_id: PECA, camada_id: `c${sufixo}`, codigo_testemunho: "CPA-0001", sufixo, caixa: "Caixa 1", km: 410.05, sentido: "crescente", faixa: "faixa_1" });
+  const item = (sufixo: string) => ({ item_id: `i${sufixo}`, sondagem_id: PECA, camada_id: `c${sufixo}`, codigo_testemunho: "CPA-0001", codigo_provisorio: "T-7K2M9Q", sufixo, caixa: "Caixa 1", km: 410.05, sentido: "crescente", faixa: "faixa_1" });
   const registro = (numero: number, extra = {}) => ({
     id: `r${numero}`, numero, sondagem_id: PECA, situacao: "integra", por_qr: true, observacao: null, foto_key: null, motivo_correcao: null,
     registrado_por: "u1", registrado_em: "2026-01-21T12:00:00Z", visto_por: null, visto_em: null, ...extra,
@@ -142,7 +142,7 @@ describe("lerRecebimento", () => {
         projetoId: "p1",
         cancelado: false,
         pecas: [{
-          sondagemId: PECA, codigo: "CPA-0001", caixa: "Caixa 1", letras: ["A", "B"], local: "km 410+050, crescente, faixa 1",
+          sondagemId: PECA, codigo: "CPA-0001", codigoProvisorio: "T-7K2M9Q", caixa: "Caixa 1", letras: ["A", "B"], local: "km 410+050, crescente, faixa 1",
           registros: [
             { id: "r2", situacao: "quebrada", fotoUrl: "https://foto/t1/x/recebimento-1.jpg", motivoCorrecao: "marquei errado", por: "Ana" },
             { id: "r1", situacao: "integra", fotoUrl: null },
