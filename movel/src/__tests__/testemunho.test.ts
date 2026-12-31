@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { codigoProvisorio, novaCamada } from "../registro";
-import { codigoDaPeca, comBarras, letraDaCamada, novoTestemunho, paraTestemunho, passoDoErro, primeiroPassoComErro, type FormTestemunho } from "../testemunho";
+import { codigoDaPeca, codigoDoQr, comBarras, letraDaCamada, novoTestemunho, paraTestemunho, passoDoErro, primeiroPassoComErro, type FormTestemunho } from "../testemunho";
 
 const G = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 const INICIO = new Date("2026-12-30T12:00:00.000Z");
@@ -29,6 +29,18 @@ const erros = (f: FormTestemunho) => {
   const r = paraTestemunho(f);
   return r.ok ? {} : r.erros;
 };
+
+describe("QR da etiqueta reservada", () => {
+  it("aceita o código da etiqueta, nova ou anterior à troca do prefixo", () => {
+    expect(codigoDoQr("CPA-0007")).toBe("CPA-0007");
+    expect(codigoDoQr(" cp-0003\n")).toBe("CP-0003");
+    expect(codigoDoQr("CPA-12345")).toBe("CPA-12345");
+  });
+
+  it("recusa QR de outra coisa, inclusive o de uma camada já serrada", () => {
+    for (const texto of ["", "https://example.com/CPA-0007", "CPA-0007-A", "CPA-007", "CP-0003 CP-0004"]) expect(codigoDoQr(texto)).toBeNull();
+  });
+});
 
 describe("formulário do testemunho", () => {
   it("cheio vira duas operações: os dados e, depois das fotos, a conclusão", () => {

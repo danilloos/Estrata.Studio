@@ -62,6 +62,15 @@ export const letraDaCamada = (i: number) => String.fromCharCode(65 + i);
 
 const codigoReservado = (f: FormTestemunho) => (f.etiqueta === "reservada" ? f.codigoReservado.trim().toUpperCase() : "");
 
+/**
+ * O texto do QR, se for o de uma etiqueta reservada (`valorQr`, no site). As anteriores à migration 0233 são CP-0001. O QR da
+ * peça já serrada termina com a letra da camada e não serve aqui: o registro é da peça inteira.
+ */
+export function codigoDoQr(texto: string): string | null {
+  const lido = texto.trim().toUpperCase();
+  return /^CPA?-\d{4,}$/.test(lido) ? lido : null;
+}
+
 /** O código que está na peça agora. */
 export const codigoDaPeca = (f: FormTestemunho) => codigoReservado(f) || codigoProvisorio("testemunho", f.id);
 
