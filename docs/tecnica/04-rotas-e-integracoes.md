@@ -29,8 +29,8 @@ Mecanismos comuns, citados na tabela:
 | POST `/api/mapas/resolver-coordenadas` | Usuário com sessão, checagem de origem, limite de 20 por minuto | `app/app/api/mapas/resolver-coordenadas/route.ts` |
 | POST `/api/movel/entrar` | Qualquer pessoa, com a checagem de origem e os limites do login do site. Devolve o token de sessão no corpo, sem cookie | `app/app/api/movel/entrar/route.ts` |
 | POST `/api/movel/sair` | Quem manda o token em `Authorization: Bearer`. Encerra essa sessão | `app/app/api/movel/sair/route.ts` |
-| GET `/api/movel/pacote` | Usuário com o token em `Authorization: Bearer` e política aceita. Leitura sob RLS. Limite de 120 por minuto | `app/app/api/movel/pacote/route.ts` |
-| POST `/api/movel/sync` | Token e política aceita, como o pacote. Grava uma janela, um testemunho ou a conclusão de um testemunho, sob a RLS do usuário. Corpo de até 128 KB | `app/app/api/movel/sync/route.ts` |
+| GET `/api/movel/pacote` | Usuário com o token em `Authorization: Bearer` e política aceita. Leitura sob RLS. Traz também as obras em que a pessoa preenche ficha de ensaio, com limites, traços e equipamentos. Limite de 120 por minuto | `app/app/api/movel/pacote/route.ts` |
+| POST `/api/movel/sync` | Token e política aceita, como o pacote. Grava uma janela, um testemunho, a conclusão de um testemunho ou uma ficha de ensaio, sob a RLS do usuário. Corpo de até 128 KB | `app/app/api/movel/sync/route.ts` |
 | POST `/api/movel/foto` | Token e política aceita, como o pacote. Guarda uma foto de um registro que a pessoa pode gravar. Só imagem, com o limite de tamanho dos anexos do site | `app/app/api/movel/foto/route.ts` |
 | GET `/api/rotinas` | Qualquer pessoa. Devolve só ok, parada ou com_falha. Cache de 60 s | `app/app/api/rotinas/route.ts` |
 | GET `/api/sondagens/[id]/laudo` | Usuário com sessão e `podeVerRelatoriosConcessao`. Limite de 10 por minuto | `app/app/api/sondagens/[id]/laudo/route.ts` |

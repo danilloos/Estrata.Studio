@@ -1,6 +1,6 @@
 # PaviTrack.Studio Campo (aplicativo de campo, Android)
 
-Aplicativo de campo do PaviTrack.Studio. Hoje a pessoa entra com o usuário do site, guarda os dados do turno e registra a janela de pavimento e o testemunho, com fotos, sem sinal. React Native puro (sem Expo) com TypeScript. Só Android, por arquivo instalável (sem loja). Não há pasta `ios/`.
+Aplicativo de campo do PaviTrack.Studio. Hoje a pessoa entra com o usuário do site, guarda os dados do turno e registra, sem sinal, a janela de pavimento e o testemunho, com fotos, e quatro fichas de ensaio. React Native puro (sem Expo) com TypeScript. Só Android, por arquivo instalável (sem loja). Não há pasta `ios/`.
 
 Esta pasta tem `package.json` e `package-lock.json` próprios. Bibliotecas só em `movel/node_modules`. O código puro compartilhado com o site vem de `app/lib` pelo apelido `@/lib/*`. A lista do que o aplicativo pode importar e a guarda que a vigia estão em `app/lib/campo/__tests__/pureza_movel.test.ts`.
 
@@ -23,6 +23,8 @@ A foto é tirada pela câmera do próprio celular, por isso o aplicativo não pe
 A janela é uma página só (`src/telaJanela.tsx`). O testemunho tem cinco passos (`src/telaTestemunho.tsx`). O que os dois têm em comum fica em `src/registro.ts` e `src/formulario.tsx`. O código da etiqueta reservada é lido do QR ou digitado. A leitura usa uma foto tirada pela câmera do celular, sem sinal, e a foto é apagada em seguida (`lerQr`, em `FotoModule.kt`, com a biblioteca ZXing). Só vale o QR da etiqueta de testemunho (`codigoDoQr`, em `src/testemunho.ts`). Foto muito de lado ou fora de foco não é lida.
 
 A etiqueta do testemunho sai na impressora térmica portátil de 58 mm por Bluetooth, sem sinal (`src/telaEtiqueta.tsx`, `src/etiqueta.ts`). A pessoa pareia a impressora nos ajustes do Android; o aplicativo só lista o que já está pareado, por isso não pede a permissão de procurar aparelhos. O desenho é o da etiqueta do site, de 60 × 40 mm, a 8 pontos por milímetro (`DesenhoEtiqueta.kt`). Ela sai deitada, como imagem, nos comandos ESC/POS (`EscPos.kt`). Impressora que não entende ESC/POS não serve.
+
+As fichas de ensaio são quatro: frasco de areia (FE04), densímetro não nuclear (FE33), execução do asfalto na pista (FE21) e textura (FE38). As telas ficam em `src/telaFicha.tsx` e as regras em `src/ficha.ts`. O cálculo e os limites são os do site, lidos do catálogo em `app/lib/domain/ficha_catalogo`; o servidor refaz a conta quando a ficha chega. A ficha entra no site como rascunho. Depois do envio, a correção é só no site. O frasco de areia pode ir sem a umidade. As fichas ainda não levam foto.
 
 O endereço do site fica em `src/instalacao.ts`.
 

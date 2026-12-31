@@ -4,6 +4,7 @@
  */
 import { podeEscreverConcessao } from "@/lib/auth";
 import type { Pacote } from "@/lib/campo/acesso";
+import { fichasDoPacote } from "@/lib/campo/pacote_fichas";
 import { comSessaoMovel, erroMovel, faltaAceite, responderMovel } from "@/lib/campo/sessao_movel";
 import { logger } from "@/lib/logger";
 import { createServerClient } from "@/lib/supabase-server";
@@ -24,13 +25,14 @@ export async function GET(req: Request): Promise<Response> {
     const recusa = await faltaAceite(user);
     if (recusa) return recusa;
     const db = await createServerClient();
-    const [usuario, cliente, projetos] = await Promise.all([
+    const [usuario, cliente, projetos, fichas] = await Promise.all([
       db.from("app_user").select("nome").eq("id", user.id).maybeSingle(),
       db.from("tenant").select("nome, logo_url").maybeSingle(),
       db.from("projeto").select("id, nome, codigo, rodovias, logo_url").is("excluido_em", null).order("nome"),
+      fichasDoPacote(db),
     ]);
     const falha = usuario.error ?? cliente.error ?? projetos.error;
-    if (falha || !cliente.data) {
+    if (falha || !cliente.data || !fichas) {
       logger.warn({ err: falha }, "[movel.pacote] leitura falhou");
       return erroMovel(503, "server_error", "Não foi possível montar os dados do turno. Tente de novo.");
     }
@@ -49,6 +51,7 @@ export async function GET(req: Request): Promise<Response> {
         rodovias: p.rodovias ?? [],
         podeGravar: podeGravar[i],
       })),
+      ...fichas,
     };
     return responderMovel(corpo);
   });

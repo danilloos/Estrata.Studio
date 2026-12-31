@@ -52,6 +52,12 @@ export function Campo(p: {
   mudou: (v: string) => void;
   erro?: string;
   numero?: boolean;
+  /** Número com vírgula. */
+  decimal?: boolean;
+  /** O teclado mostra também o sinal de menos. */
+  sinal?: boolean;
+  /** Observação que não impede salvar. */
+  nota?: string;
   /** Teclado de telefone: tem os números e o "+" do km. */
   telefone?: boolean;
   maiusculas?: boolean;
@@ -66,13 +72,13 @@ export function Campo(p: {
         style={[s.campo, p.longo ? s.campoLongo : null, p.erro ? { borderColor: COR.erro, borderWidth: 2 } : null]}
         value={p.valor}
         onChangeText={p.mudou}
-        keyboardType={p.numero ? "number-pad" : p.telefone ? "phone-pad" : "default"}
+        keyboardType={p.sinal ? "numeric" : p.decimal ? "decimal-pad" : p.numero ? "number-pad" : p.telefone ? "phone-pad" : "default"}
         autoCapitalize={p.maiusculas ? "characters" : "sentences"}
         autoCorrect={!p.maiusculas}
         multiline={p.longo}
-        maxLength={p.maximo ?? (p.numero ? 4 : undefined)}
+        maxLength={p.maximo ?? (p.numero ? 4 : p.decimal ? 12 : undefined)}
       />
-      {p.erro ? <Text style={s.aviso}>{p.erro}</Text> : null}
+      {p.erro ? <Text style={s.aviso}>{p.erro}</Text> : p.nota ? <Text style={s.apoio}>{p.nota}</Text> : null}
     </View>
   );
 }
@@ -120,6 +126,21 @@ export function Dado({ rotulo, valor }: { rotulo: string; valor: string }) {
     <View style={s.dado} accessible>
       <Text style={s.rotulo}>{rotulo}</Text>
       <Text style={s.valor}>{valor}</Text>
+    </View>
+  );
+}
+
+/** Resultado do ensaio na hora. A frase diz a situação por extenso: não depende só da cor. */
+export function Resultado({ texto, ruim, dados }: { texto: string; ruim: boolean; dados: [string, string][] }) {
+  return (
+    <View style={[s.cartao, { gap: 4, backgroundColor: COR.papel }, ruim ? { borderWidth: 2, borderColor: COR.erro } : null]} accessibilityLiveRegion="polite">
+      <Text style={[s.valor, { fontWeight: "700" }, ruim ? { color: COR.erro } : null]}>{texto.replaceAll(" %", "\u00a0%")}</Text>
+      {dados.map(([nome, valor]) => (
+        <View key={nome} style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", columnGap: 12 }} accessible>
+          <Text style={s.apoio}>{nome}</Text>
+          <Text style={[s.apoio, { color: COR.texto }]}>{valor}</Text>
+        </View>
+      ))}
     </View>
   );
 }

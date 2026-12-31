@@ -26,7 +26,7 @@ Cada cliente só vê os próprios dados. O isolamento é feito pelo banco, com a
 - Não calcula o dimensionamento do pavimento. A tela guarda o número N e as camadas por cadastro manual (`app/app/(operacao)/dimensionamento/page.tsx`).
 - Não bloqueia a usina por saldo de ligante baixo. O saldo baixo só avisa (`app/lib/domain/ligante/conta.ts`).
 - Não usa Realtime, funções de borda nem funções do provedor de banco (`docs/decisoes.md`, seção "Arquitetura").
-- O aplicativo de campo para Android (`movel/`) registra a janela de pavimento e o testemunho, com fotos, sem sinal. Ele ainda não é distribuído. Os outros registros de campo funcionam no navegador, como PWA.
+- O aplicativo de campo para Android (`movel/`) registra, sem sinal, a janela de pavimento e o testemunho, com fotos, e quatro fichas de ensaio (frasco de areia, densímetro não nuclear, execução do asfalto e textura). Ele ainda não é distribuído. Os outros registros de campo funcionam no navegador, como PWA.
 
 ## Quem usa o sistema
 

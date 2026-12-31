@@ -14,7 +14,7 @@ import { FAIXA_ROTULO, SENTIDO_ROTULO } from "@/lib/domain/testemunho/reserva";
 import { SEGMENTO_TIPO_PISTA_LABEL } from "@/lib/segmento/schema";
 import { TRECHO_PISTA_LABEL } from "@/lib/trecho/status";
 import type { Envio } from "./api";
-import { fotosDe, linhasDaEstampa, type FormRegistro, type Marca } from "./foto";
+import { fotosDe, linhasDaEstampa, type Foto, type FormRegistro, type Marca } from "./foto";
 import NativeAparelho from "./nativo/NativeAparelho";
 import NativeFoto from "./nativo/NativeFoto";
 import { Aviso, Botao, Campo, Escolha, s, type Opcao } from "./pecas";
@@ -82,7 +82,7 @@ export function useFormulario<F extends FormRegistro>(
   const erros: Erros = pronta.ok ? {} : pronta.erros;
 
   /** Devolve `false` quando falta preencher: a tela leva a pessoa até o que falta. */
-  const salvar = (): boolean => {
+  const salvar = (depois: () => void = fechar): boolean => {
     if (!pronta.ok) {
       setTentou(true);
       return false;
@@ -91,9 +91,12 @@ export function useFormulario<F extends FormRegistro>(
       setOcupado(true);
       const ops: Envio[] = [pronta.op];
       try {
-        for (const { foto, tipo } of fotosDe(form)) {
-          const uri = await NativeFoto.estampar(foto.id, linhasDaEstampa(form, foto, responsavel), marca.nome, marca.logo, form.ponto);
-          ops.push({ kind: "foto", id: foto.id, sondagemId: form.id, tipo, uri });
+        const f: FormRegistro = form;
+        if (f.tipo !== "ficha") {
+          for (const { foto, tipo } of fotosDe(f)) {
+            const uri = await NativeFoto.estampar(foto.id, linhasDaEstampa(f, foto, responsavel), marca.nome, marca.logo, f.ponto);
+            ops.push({ kind: "foto", id: foto.id, sondagemId: f.id, tipo, uri });
+          }
         }
       } catch {
         setFalha(NAO_ESTAMPOU);
@@ -104,7 +107,7 @@ export function useFormulario<F extends FormRegistro>(
       pendente.current = null;
       try {
         await guardar(form, ops);
-        fechar();
+        depois();
       } catch {
         pendente.current = form;
         setFalha(NAO_GUARDOU);
@@ -129,7 +132,7 @@ export function useFormulario<F extends FormRegistro>(
   return {
     form,
     mudar: (m: Partial<F>) => setForm((f) => ({ ...f, ...m })),
-    mudarCamadas: (fazer: (c: FormCamada[]) => FormCamada[]) => setForm((f) => ({ ...f, camadas: fazer(f.camadas) })),
+    mudarCamadas: (fazer: (c: FormCamada[]) => FormCamada[]) => setForm((f) => ("camadas" in f ? { ...f, camadas: fazer(f.camadas) } : f)),
     erros,
     /** A frase só aparece depois da primeira tentativa de salvar. */
     erro: (campo: string) => (tentou ? erros[campo] : undefined),
@@ -139,7 +142,10 @@ export function useFormulario<F extends FormRegistro>(
     salvar,
     voltar,
     confirmarApagar,
-    linhas: (f: Parameters<typeof linhasDaEstampa>[1]) => linhasDaEstampa(form, f, responsavel),
+    linhas: (foto: Foto) => {
+      const f: FormRegistro = form;
+      return f.tipo === "ficha" ? [] : linhasDaEstampa(f, foto, responsavel);
+    },
   };
 }
 

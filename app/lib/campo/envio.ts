@@ -5,28 +5,22 @@ import { classificarErroBanco, type ErroBancoEntrada } from "@/lib/db/erro";
 import { formatKm } from "@/lib/domain/format";
 import { erroFechamento, erroInstante, paraCampoLocal } from "@/lib/domain/testemunho/extracao";
 import { logger } from "@/lib/logger";
-import type { SyncErrorCode, SyncErrorResponse, SyncOkResponse } from "@/lib/offline/envelope";
 import { BUCKET_SONDAGEM_ANEXOS, validarArquivoAnexo } from "@/lib/sondagem/anexo";
 import { garantirUnidadesPadrao, montarPayload, resolverPosicao, translatePgError } from "@/lib/sondagem/queries";
 import { SONDAGEM_FORM_SCHEMA } from "@/lib/sondagem/schema";
 import { createServerClient } from "@/lib/supabase-server";
+import { gravarFicha } from "./ficha";
 import type { CampoOp, FotoCampo } from "./protocolo";
+import { aceito, FALHOU, recusa, type RespostaCampo } from "./resposta";
 
 /**
- * Gravação do que o aplicativo de campo registrou sem sinal: janela de pavimento, testemunho e fotos. Tudo pelo cliente
+ * Gravação do que o aplicativo de campo registrou sem sinal: janela de pavimento, testemunho e fotos (a ficha de ensaio está em `ficha.ts`). Tudo pelo cliente
  * com RLS, e tudo repetível: o aparelho reenvia quando não soube se a resposta chegou. Recusa definitiva volta com código
  * permanente (`isPermanentErrorCode`); falha passageira volta 503, e o aparelho tenta de novo sem perder o registro.
  */
 
-export type RespostaCampo = { status: number; corpo: SyncOkResponse | SyncErrorResponse };
-
-const STATUS = { validation: 400, forbidden: 403, stale: 409, aguardando: 409, server_error: 503 } as const;
-const recusa = (code: keyof typeof STATUS & SyncErrorCode, error: string): RespostaCampo => ({ status: STATUS[code], corpo: { ok: false, code, error } });
-const aceito = (corpo: Omit<SyncOkResponse, "ok">): RespostaCampo => ({ status: 200, corpo: { ok: true, ...corpo } });
-
 const SEM_PERMISSAO = "Seu papel nesta concessão não permite gravar este registro.";
 const SEM_REGISTRO = "O registro ainda não chegou ao servidor.";
-const FALHOU = "O servidor não conseguiu gravar agora. O registro continua no aparelho.";
 
 function recusaDoBanco(err: ErroBancoEntrada, onde: string): RespostaCampo {
   logger.warn({ err }, `[campo.${onde}]`);
@@ -147,7 +141,14 @@ async function concluirTestemunho(op: Extract<CampoOp, { kind: "testemunho_concl
 }
 
 export function aplicarOpCampo(op: CampoOp): Promise<RespostaCampo> {
-  return op.kind === "testemunho_concluir" ? concluirTestemunho(op) : gravarDados(op);
+  switch (op.kind) {
+    case "ficha_dados":
+      return gravarFicha(op);
+    case "testemunho_concluir":
+      return concluirTestemunho(op);
+    default:
+      return gravarDados(op);
+  }
 }
 
 /** Foto já estampada pelo aparelho. O caminho sai do id: reenviar grava por cima do mesmo arquivo, sem deixar sobra. */

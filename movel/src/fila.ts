@@ -9,7 +9,7 @@ import { fotosGuardadas, type FormRegistro } from "./foto";
 import type { Cofre } from "./sessao";
 
 const RegistroSchema = z.object({
-  /** O mesmo `sondagemId` das operações: é a chave que impede o registro repetido no servidor. */
+  /** O mesmo `sondagemId` ou `fichaId` das operações: é a chave que impede o registro repetido no servidor. */
   id: z.string(),
   usuarioId: z.string(),
   usuarioNome: z.string().default(""),
@@ -17,7 +17,7 @@ const RegistroSchema = z.object({
   /** O que a pessoa digitou: reabre a tela no mesmo ponto. */
   form: z.custom<FormRegistro>((v) => typeof v === "object" && v !== null && "tipo" in v),
   /** Na ordem de subida; vazio enquanto a pessoa preenche. Conferidas ao salvar; aqui só o bastante para enviar, para um aplicativo novo ler o que o antigo guardou. */
-  ops: z.array(z.custom<Envio>((v) => typeof v === "object" && v !== null && "kind" in v && "sondagemId" in v)),
+  ops: z.array(z.custom<Envio>((v) => typeof v === "object" && v !== null && "kind" in v && ("sondagemId" in v || "fichaId" in v))),
   enviadas: z.number(),
   /** Um envio começou e não se sabe se chegou: o conteúdo não pode mais mudar, porque o servidor pode já ter gravado. */
   semResposta: z.boolean(),
@@ -44,7 +44,7 @@ export function frase(r: Registro): string {
     case "rascunho":
       return "Rascunho. Falta salvar para enviar.";
     case "enviado":
-      return "Enviado";
+      return r.form.tipo === "ficha" ? "Enviado. Para corrigir, use o site." : "Enviado";
     case "recusado":
       return `O sistema não aceitou: ${r.recusa}`;
     default:

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Envio } from "../api";
 import { montarArquivo } from "../arquivo";
+import { novaFicha } from "../ficha";
 import type { Registro } from "../fila";
 import type { FormRegistro } from "../foto";
 import { novaJanela } from "../janela";
@@ -108,6 +109,16 @@ describe("arquivo com os registros que não chegaram ao sistema", () => {
     expect(nomes).toHaveLength(2);
     expect(new Set(nomes).size).toBe(2);
     expect(nomes.join()).not.toContain("/");
+  });
+
+  it("ficha de ensaio sai por extenso, com os furos numerados e sem foto", () => {
+    const obra = { id: G(6), nome: "Obra Norte", concessaoId: null, ensaios: ["FE04" as const], limites: {}, tracos: [], fe02: [] };
+    const f = novaFicha(G(1), obra, "FE04", HORA, {});
+    const form = { ...f, atributos: { camada: "base" }, linhas: [{ id: G(2), valores: { estaca: "10+00", umidade_pct: "" } }] };
+    const { texto, fotos } = montarArquivo([registro(form)], HORA);
+    for (const parte of ["Frasco de areia F-", "Começou em: 30/12/2026 14:05 (Brasília)", "Obra: Obra Norte", "Furo 1. ", "10+00"]) expect(texto).toContain(parte);
+    expect(texto).not.toMatch(/undefined|null|Camadas, de cima/);
+    expect(fotos).toEqual([]);
   });
 
   it("leva os dados completos em JSON, para recuperar sem redigitar", () => {

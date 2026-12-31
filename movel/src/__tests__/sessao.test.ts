@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Pacote } from "@/lib/campo/acesso";
+import type { ObraPacote, Pacote } from "@/lib/campo/acesso";
 import type { Api, Falha } from "../api";
-import { criarSessao, horaDoServidor, telaDe, venceu, type Cofre } from "../sessao";
+import { criarSessao, horaDoServidor, obrasDoTurno, telaDe, venceu, type Cofre } from "../sessao";
 
 const P1 = "00000000-0000-4000-8000-000000000001";
 const P2 = "00000000-0000-4000-8000-000000000002";
@@ -19,6 +19,17 @@ const pacote = (...c: ReturnType<typeof concessao>[]): Pacote => ({
   usuario: { id: "00000000-0000-4000-8000-0000000000aa", nome: "Fiscal de Teste" },
   cliente: { nome: "Cliente Exemplo", logoUrl: null },
   concessoes: c,
+  obras: [],
+  equipamentos: [],
+});
+const obra = (id: string, concessaoId: string | null, ensaios: ObraPacote["ensaios"] = ["FE04"]): ObraPacote => ({
+  id,
+  nome: `Obra ${id}`,
+  concessaoId,
+  ensaios,
+  limites: {},
+  tracos: [],
+  fe02: [],
 });
 const falha = (codigo: Falha["codigo"], esperaS?: number): Falha => ({ ok: false, codigo, erro: `falha ${codigo}`, esperaS });
 
@@ -56,6 +67,20 @@ describe("sessão do aplicativo", () => {
     // Pacote das 12h00min00s recebido quando o celular marcava 12h00min05s: ele está 5 s adiantado.
     const { estado } = await nova().entrar("fiscal@exemplo.invalid", "x");
     expect(horaDoServidor(estado, new Date("2026-12-30T14:00:05.000Z")).toISOString()).toBe("2026-12-30T14:00:00.000Z");
+  });
+
+  it("mostra as obras da concessão do turno e as que não têm concessão; sem ensaio liberado, a obra não aparece", async () => {
+    const obras = [obra("a", P1), obra("b", P2), obra("c", null), obra("d", P1, [])];
+    api.pacote.mockResolvedValue({ ok: true, pacote: { ...pacote(concessao(P1, true)), obras } });
+    const { estado } = await nova().entrar("a@exemplo.invalid", "x");
+    expect(obrasDoTurno(estado).map((o) => o.id)).toEqual(["a", "c"]);
+  });
+
+  it("quem só faz ficha de ensaio entra direto, sem concessão a escolher; sem nada liberado, continua na preparação", async () => {
+    api.pacote.mockResolvedValue({ ok: true, pacote: { ...pacote(concessao(P1, false)), obras: [obra("a", P1)] } });
+    expect(telaDe((await nova().entrar("a@exemplo.invalid", "x")).estado)).toBe("inicio");
+    api.pacote.mockResolvedValue({ ok: true, pacote: pacote(concessao(P1, false)) });
+    expect(telaDe((await nova().entrar("a@exemplo.invalid", "x")).estado)).toBe("preparar");
   });
 
   it("reabrir sem internet traz os mesmos dados", async () => {

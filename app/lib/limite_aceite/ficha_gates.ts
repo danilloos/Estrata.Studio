@@ -2,7 +2,7 @@ import "server-only";
 
 import { getLimiteEfetivo, lerLimitesDoUsuario } from "./queries";
 import { LIM_POR_FICHA, limsDaFicha } from "./ficha_lims";
-import { LIMITE_NORMATIVO_DEFAULTS, LIMITE_PARAMETROS, type LimiteTipo } from "./schema";
+import { LIMITE_NORMATIVO_DEFAULTS, LIMITE_PARAMETROS, type LimiteAceiteRow, type LimiteTipo } from "./schema";
 
 export { LIM_POR_FICHA };
 
@@ -11,7 +11,9 @@ export { LIM_POR_FICHA };
 export async function getLimitesFichaFlatValues(
   feCode: string,
   obraId: string | null,
-  variante?: string | null
+  variante?: string | null,
+  /** Linhas já lidas por `lerLimitesDoUsuario` (quem pede várias fichas ou obras lê uma vez só). */
+  lidas?: LimiteAceiteRow[]
 ): Promise<Record<string, number>> {
   const lims = limsDaFicha(feCode, variante);
   if (lims.length === 0) return {};
@@ -19,7 +21,7 @@ export async function getLimitesFichaFlatValues(
   const params = LIMITE_PARAMETROS.filter((p) => p.lim !== null && lims.includes(p.lim));
   const tipos = [...new Set(params.map((p) => p.tipo))];
   // Uma leitura das linhas para todos os tipos (antes, uma por tipo).
-  const linhas = await lerLimitesDoUsuario();
+  const linhas = lidas ?? (await lerLimitesDoUsuario());
   const valores = new Map<LimiteTipo, Record<string, number>>(
     await Promise.all(
       tipos.map(async (t) => [t, (await getLimiteEfetivo(obraId, t, linhas)) as Record<string, number>] as const)
