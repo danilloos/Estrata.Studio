@@ -30,6 +30,12 @@ export function telaDe(e: Estado): "entrar" | "preparar" | "inicio" {
   return e.pacote && e.concessaoId ? "inicio" : "preparar";
 }
 
+/** Hora certa, mesmo com o relógio do celular errado: a diferença foi medida quando o último pacote chegou. */
+export function horaDoServidor({ pacote, baixadoEm }: Estado, agora = new Date()): Date {
+  if (!pacote || !baixadoEm) return agora;
+  return new Date(agora.getTime() + Date.parse(pacote.serverNow) - Date.parse(baixadoEm));
+}
+
 /** Mantém a escolha se ainda vale; senão, a única concessão em que a pessoa grava; senão, ela escolhe. */
 function concessaoValida(pacote: Pacote, atual: string | null): string | null {
   const gravaveis = pacote.concessoes.filter((c) => c.podeGravar);

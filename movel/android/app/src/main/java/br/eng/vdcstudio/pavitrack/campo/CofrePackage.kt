@@ -9,19 +9,22 @@ import com.facebook.react.module.model.ReactModuleInfoProvider
 class CofrePackage : BaseReactPackage() {
 
   override fun getModule(name: String, reactContext: ReactApplicationContext): NativeModule? =
-    if (name == CofreModule.NAME) CofreModule(reactContext) else null
+    when (name) {
+      CofreModule.NAME -> CofreModule(reactContext)
+      AparelhoModule.NAME -> AparelhoModule(reactContext)
+      else -> null
+    }
 
   override fun getReactModuleInfoProvider() = ReactModuleInfoProvider {
-    mapOf(
-      CofreModule.NAME to
-        ReactModuleInfo(
-          name = CofreModule.NAME,
-          className = CofreModule.NAME,
-          canOverrideExistingModule = false,
-          needsEagerInit = false,
-          isCxxModule = false,
-          isTurboModule = true,
-        )
-    )
+    listOf(CofreModule.NAME, AparelhoModule.NAME).associateWith {
+      ReactModuleInfo(
+        name = it,
+        className = it,
+        canOverrideExistingModule = false,
+        needsEagerInit = false,
+        isCxxModule = false,
+        isTurboModule = true,
+      )
+    }
   }
 }

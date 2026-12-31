@@ -2,7 +2,7 @@
 import { TurboModuleRegistry, type TurboModule } from "react-native";
 
 export interface Spec extends TurboModule {
-  /** `null` quando não há valor ou quando ele não pode mais ser decifrado. */
+  /** `null` quando não há valor. Falha quando há e ele não pode ser decifrado. */
   ler(chave: string): Promise<string | null>;
   gravar(chave: string, valor: string): Promise<void>;
   apagar(chave: string): Promise<void>;

@@ -2,14 +2,21 @@
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import type { Falha } from "./api";
+import { esperando } from "./envio";
+import { podeEditar, situacaoDe, type Fila, type Registro } from "./fila";
 import { Aviso, Botao, Dado, s, Tela } from "./pecas";
+import { codigoProvisorio } from "./janela";
 import type { Estado, Resultado, Sessao } from "./sessao";
 import { COR, dataHora } from "./tema";
 import { VERSAO } from "./versao";
 
 interface Props {
   sessao: Sessao;
+  fila: Fila;
+  enviar: () => Promise<Resultado>;
   estado: Estado;
+  /** Abre o formulário: um registro da lista, ou uma janela nova. */
+  abrir: (r?: Registro) => void;
   /** Falha da última ação. Mora no `App`: a tela pode trocar junto com ela. */
   aviso: Falha | null;
   mudou: (r: Resultado) => void;
@@ -152,11 +159,59 @@ export function PrepararTurno(props: Props) {
   );
 }
 
+function frase(r: Registro): string {
+  switch (situacaoDe(r)) {
+    case "rascunho":
+      return "Rascunho. Falta salvar para enviar.";
+    case "enviado":
+      return "Enviado";
+    case "recusado":
+      return `O sistema não aceitou: ${r.recusa}`;
+    default:
+      return r.semResposta ? "Enviado sem confirmação. O aplicativo confere sozinho quando houver sinal." : "Guardado neste celular";
+  }
+}
+
+function Registros(p: { registros: Registro[]; ocupado: boolean; reenviar: (id: string) => void; abrir: (r: Registro) => void }) {
+  const { registros, ocupado, reenviar } = p;
+  if (registros.length === 0) return null;
+  return (
+    <View>
+      <Text style={s.subtitulo} accessibilityRole="header">
+        Registros
+      </Text>
+      {[...registros].reverse().map((r) => {
+        const provisorio = codigoProvisorio("janela", r.id);
+        return (
+          <View key={r.id} style={s.dado}>
+            <Text style={s.valor}>
+              Janela {r.codigo ?? provisorio}
+            </Text>
+            {r.codigo && r.codigo !== provisorio ? <Text style={s.rotulo}>Em campo: {provisorio}</Text> : null}
+            <Text style={s.rotulo}>{dataHora(r.criadoEm)}</Text>
+            <Text style={[s.apoio, r.recusa ? { color: COR.erro } : null]}>{frase(r)}</Text>
+            {r.avisos.map((a) => (
+              <Text key={a} style={s.apoio}>
+                {a}
+              </Text>
+            ))}
+            {podeEditar(r) ? (
+              <Botao secundario texto={situacaoDe(r) === "rascunho" ? "Continuar" : "Corrigir"} desligado={ocupado} aoTocar={() => p.abrir(r)} />
+            ) : null}
+            {r.recusa ? <Botao secundario texto="Enviar de novo" desligado={ocupado} aoTocar={() => reenviar(r.id)} /> : null}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 export function Inicio(props: Props) {
-  const { sessao, estado, aviso } = props;
+  const { sessao, fila, enviar, abrir, estado, aviso } = props;
   const { ocupado, rodar } = useAcao(props);
   const pacote = estado.pacote!;
   const concessao = pacote.concessoes.find((c) => c.id === estado.concessaoId)!;
+  const espera = esperando(fila, estado);
 
   return (
     <Tela titulo={concessao.nome}>
@@ -166,14 +221,37 @@ export function Inicio(props: Props) {
         <Dado rotulo="Cliente" valor={pacote.cliente.nome} />
         <Dado rotulo="Dados baixados em" valor={estado.baixadoEm ? dataHora(estado.baixadoEm) : "Sem data"} />
       </View>
-      <Text style={s.texto}>Estes dados abrem sem sinal. O registro de janela e de testemunho entra na próxima versão.</Text>
+      <Text style={s.texto}>Estes dados abrem sem sinal. A foto e o registro de testemunho entram na próxima versão.</Text>
       <Aviso texto={aviso?.erro ?? null} />
-      <Botao texto={ocupado ? "Baixando" : "Atualizar dados"} ocupado={ocupado} aoTocar={() => void rodar(sessao.atualizar)} />
+      <Botao texto="Nova janela" desligado={ocupado} aoTocar={() => abrir()} />
+      <Registros
+        abrir={abrir}
+        registros={fila.lista(pacote.usuario.id)}
+        ocupado={ocupado}
+        reenviar={(id) => void rodar(() => fila.tentarDeNovo(id).then(enviar))}
+      />
+      {espera ? (
+        <Botao
+          secundario
+          texto={ocupado ? "Enviando" : espera === 1 ? "Enviar 1 registro" : `Enviar ${espera} registros`}
+          ocupado={ocupado}
+          aoTocar={() => void rodar(enviar)}
+        />
+      ) : null}
+      <Botao
+        secundario
+        texto={ocupado && !espera ? "Baixando" : "Atualizar dados"}
+        ocupado={ocupado && !espera}
+        desligado={ocupado && espera > 0}
+        aoTocar={() => void rodar(sessao.atualizar)}
+      />
       {pacote.concessoes.filter((c) => c.podeGravar).length > 1 ? (
         <Botao secundario texto="Trocar concessão" desligado={ocupado} aoTocar={() => void rodar(() => sessao.escolher(null))} />
       ) : null}
       <Botao secundario texto="Sair" desligado={ocupado} aoTocar={() => void rodar(sessao.sair)} />
-      <Text style={s.apoio}>Versão {VERSAO}.</Text>
+      <Text style={s.apoio}>
+        {espera ? "Se você sair, os registros que faltam enviar ficam guardados até você entrar de novo neste celular. " : ""}Versão {VERSAO}.
+      </Text>
     </Tela>
   );
 }

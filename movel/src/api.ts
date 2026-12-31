@@ -1,4 +1,6 @@
 /** Chamadas ao site. Toda falha volta como valor, com a frase que a tela mostra. */
+import { z } from "zod";
+import type { CampoOp } from "@/lib/campo/protocolo";
 import { EntrarSchema, ErroMovelSchema, PacoteSchema, type CodigoErroMovel, type Pacote } from "@/lib/campo/acesso";
 
 /** `rede`: não houve resposta (sem sinal ou demora). Os outros vêm do site. */
@@ -7,8 +9,13 @@ export type Falha = { ok: false; codigo: CodigoErroMovel | "rede"; erro: string;
 export interface Api {
   entrar(email: string, senha: string): Promise<{ ok: true; token: string } | Falha>;
   pacote(token: string): Promise<{ ok: true; pacote: Pacote } | Falha>;
+  enviar(op: CampoOp, token: string): Promise<Aceito | Falha>;
   sair(token: string): Promise<void>;
 }
+
+/** O registro está no servidor. `codigo` é o definitivo, quando a operação cria o registro. */
+const AceitoSchema = z.object({ ok: z.literal(true), codigo: z.string().optional(), avisos: z.array(z.string()).default([]) });
+export type Aceito = z.infer<typeof AceitoSchema>;
 
 const ESPERA_MS = 30_000;
 const SEM_REDE: Falha = { ok: false, codigo: "rede", erro: "Sem resposta do sistema. Confira o sinal e tente de novo." };
@@ -60,6 +67,11 @@ export function criarApi(endereco: string, buscar: typeof fetch = fetch): Api {
       const corpo = await chamar("pacote", { method: "GET" }, token);
       const r = PacoteSchema.safeParse(corpo);
       return r.success ? { ok: true, pacote: r.data } : falhaDe(corpo);
+    },
+    async enviar(op, token) {
+      const corpo = await chamar("sync", { method: "POST", body: JSON.stringify(op) }, token);
+      const r = AceitoSchema.safeParse(corpo);
+      return r.success ? r.data : falhaDe(corpo);
     },
     async sair(token) {
       await chamar("sair", { method: "POST" }, token);
