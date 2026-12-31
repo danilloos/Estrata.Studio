@@ -101,7 +101,7 @@ O administrador da plataforma fica fora da matriz. Ele age como administrador do
 
 ### Matriz por assunto
 
-A tela `/admin/permissoes` (`app/app/(admin)/admin/permissoes/page.tsx`) mantém uma lista escrita à mão com 83 ações e 8 papéis. O teste `app/app/(admin)/admin/permissoes/__tests__/page.test.tsx` compara essa lista com o corpo das funções SQL. Proprietário e Administrador têm permissões idênticas em todas as linhas, então a tabela os junta.
+A tela `/admin/permissoes` (`app/app/(admin)/admin/permissoes/page.tsx`) mantém uma lista escrita à mão com 93 ações e 8 papéis. O teste `app/app/(admin)/admin/permissoes/__tests__/page.test.tsx` compara essa lista com o corpo das funções SQL. Proprietário e Administrador têm permissões idênticas em todas as linhas, então a tabela os junta.
 
 Siglas dos papéis: PA (Proprietário e Administrador), G (Gestor), O (Operador), V (Visualizador), F (Fiscal da usina), Ap (Apontador), Lab (Laboratório).
 
@@ -109,12 +109,14 @@ Fichas de ensaio:
 
 | Ação | Papéis |
 |---|---|
-| Validar ficha | PA, G |
+| Validar ou reprovar ficha, depois de assinada | PA, G |
+| Assinar o laudo (só o responsável marcado no cadastro do laboratório) | O, Lab |
+| Marcar o laboratorista responsável | PA |
 | Reabrir ou mudar status de ficha finalizada | PA, G |
 | Vincular equipamento em ficha finalizada | PA, G |
 | Apagar ficha decidida | PA |
 | Preencher ficha, escolher mistura, ligar cilindro à ficha | PA, G, O, Lab |
-| PDF de ficha não validada, com marca | PA, G, O, Lab |
+| PDF de ficha assinada e não validada, com marca | PA, G, O, Lab |
 | Ver fichas e decisões | PA, G, O, V, Lab |
 | PDF de ficha reprovada, PDF e planilha de ficha validada | PA, G, O, V, Lab |
 

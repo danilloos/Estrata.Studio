@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { consultarBanco, entrarNoCelular, semearCampo } from "../lib/semente";
+import { assinarFicha, consultarBanco, entrarNoCelular, prepararAssinatura, semearCampo } from "../lib/semente";
 import { clicarAte, entrar, irPara, paginaInterativa } from "../lib/sessao";
 
 // A densidade máxima medida na FE34 chega sozinha à ficha da mesma mistura, com a origem à vista; trocar pede motivo; e, quando o
@@ -82,6 +82,8 @@ test("A densidade máxima validada chega à ficha da mesma mistura; a troca pede
     .toBe("2.459");
   await mudarStatus(lab, rice, "em_coleta");
   await mudarStatus(lab, rice, "em_ensaio");
+  await prepararAssinatura(campo);
+  await assinarFicha(lab, rice);
   const gestor = (await entrarNoCelular(browser, campo.gestor!, campo, "/fichas", { largura: 1280 })).page;
   await mudarStatus(gestor, rice, "validado", "Três determinações conferidas com o caderno.");
 

@@ -381,7 +381,7 @@ export function FichaPdfDocument({
 }: FichaPdfDocumentProps) {
   const tinta = tintaDoCliente(corAcento);
   const blocoAssinatura = assinatura && (
-    <View style={styles.section} wrap={false}>
+    <View style={[styles.section, { marginTop: 10 }]} wrap={false}>
       <Text style={[styles.sectionTitle, tinta.texto, tinta.regua]}>Assinatura eletrônica</Text>
       {linhasImpressas(assinatura.pares.map((p) => par(p.rotulo, p.valor)))}
       <Text style={styles.subtitle}>{assinatura.nota}</Text>

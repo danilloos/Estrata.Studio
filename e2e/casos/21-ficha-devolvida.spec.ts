@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { consultarBanco, entrarNoCelular, semearCampo } from "../lib/semente";
+import { assinarFicha, consultarBanco, entrarNoCelular, prepararAssinatura, semearCampo } from "../lib/semente";
 import { clicarAte, entrar, irPara, paginaInterativa } from "../lib/sessao";
 
 // Caminho de ida e volta da ficha entre o laboratório e o gestor, com dados fictícios: devolver para correção (com motivo e sem
@@ -99,6 +99,9 @@ test("Ficha devolvida volta ao laboratório com o motivo; validada com resultado
   await lab.setViewportSize({ width: 1280, height: 900 });
   await mudarStatus(lab, ficha, "em_coleta");
   await mudarStatus(lab, ficha, "em_ensaio");
+
+  await prepararAssinatura(campo);
+  await assinarFicha(lab, ficha);
 
   // O gestor valida o resultado Não conforme: a não conformidade nasce sozinha.
   await mudarStatus(gestor, ficha, "validado", "Resultado conferido com a prensa e com o caderno.");
