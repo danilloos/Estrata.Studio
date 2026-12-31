@@ -47,22 +47,23 @@ export async function GET(_req: NextRequest, props: { params: Promise<{ id: stri
       listEnsaiosPorCamadas(camadas.map((c) => c.id)),
       supabase.from("tenant").select("nome, logo_url, cor_acento").maybeSingle(),
     ]);
-    // Leitura incompleta não vira laudo: faltaria ensaio ou decisão sem ninguém notar.
-    if (!historico.ok || ensaios.falhou || tenant.error) {
+    const cliente = tenant.data as { nome: string | null; logo_url: string | null; cor_acento: string | null } | null;
+    const tenantNome = cliente?.nome?.trim();
+    // Leitura incompleta não vira laudo: faltaria ensaio, decisão ou o nome da concessionária sem ninguém notar.
+    if (!historico.ok || ensaios.falhou || !tenantNome) {
       logger.error({ err: tenant.error, historico: historico.ok, ensaios: !ensaios.falhou }, "[api.sondagens.laudo] leitura incompleta");
       return recusar(500, "Não foi possível gerar o laudo. Tente de novo.");
     }
     const faltas = faltasDoTestemunho(camadas, ensaios.porCamada, historico.historico);
     if (faltas.length > 0) return recusar(409, "O laudo ainda não pode sair.", faltas);
 
-    const cliente = tenant.data as { nome: string | null; logo_url: string | null; cor_acento: string | null } | null;
     const pdf = await renderLaudoTestemunho(
       {
         sondagem: s,
         historico: historico.historico,
         ensaios: ensaios.porCamada,
         geradoEm: new Date().toISOString(),
-        tenantNome: cliente?.nome ?? undefined,
+        tenantNome,
         corAcento: cliente?.cor_acento,
       },
       cliente?.logo_url,

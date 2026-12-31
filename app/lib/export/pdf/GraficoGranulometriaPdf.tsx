@@ -10,15 +10,19 @@ import {
   BASE, DIR, ESQ, MM_NO_EIXO, PCT_NO_EIXO, TOPO, contornoDaFaixa, fmtMm, limiteFurado, linhaDaAmostra, textoForaDaFaixa, x, y,
 } from "@/lib/ficha/grafico_granulometria";
 import { CHART_COLORS } from "@/lib/theme/chart-colors";
+import { FONTE_LAUDO } from "./fontes";
 
 const estilos = StyleSheet.create({
   legenda: { flexDirection: "row", gap: 14, marginBottom: 3, color: CHART_COLORS.stone, fontSize: 8 },
   item: { flexDirection: "row", alignItems: "center", gap: 4 },
   fora: { color: CHART_COLORS.blockDark, fontSize: 8, marginBottom: 3 },
-  foraTitulo: { fontFamily: "Helvetica-Bold" },
+  foraTitulo: { fontWeight: 700 },
+  foraLista: { flexDirection: "row", flexWrap: "wrap" },
+  foraItem: { width: "33%" },
   desenho: { alignSelf: "center" },
-  eixo: { fontSize: 10 },
-  peneira: { fontSize: 10, fontFamily: "Helvetica-Bold" },
+  // Texto dentro do desenho não herda a fonte da página.
+  eixo: { fontFamily: FONTE_LAUDO, fontSize: 10 },
+  peneira: { fontFamily: FONTE_LAUDO, fontSize: 10, fontWeight: 700 },
 });
 
 /** Menor que a largura útil da folha (531 pt) para caber abaixo dos resultados, na primeira página; proporção 640 × 350. */
@@ -52,9 +56,11 @@ export function GraficoGranulometriaPdf({ pontos }: { readonly pontos: readonly 
       {fora.length > 0 && (
         <View style={estilos.fora}>
           <Text style={estilos.foraTitulo}>Fora da faixa de trabalho</Text>
-          {fora.map((p) => (
-            <Text key={p.mm}>{textoForaDaFaixa(p)}</Text>
-          ))}
+          <View style={estilos.foraLista}>
+            {fora.map((p) => (
+              <Text key={p.mm} style={estilos.foraItem}>{textoForaDaFaixa(p)}</Text>
+            ))}
+          </View>
         </View>
       )}
       <Svg viewBox="0 0 640 350" width={LARGURA} height={ALTURA} style={estilos.desenho}>

@@ -74,7 +74,6 @@ const ASSINANTES = ["Fiscal da usina", "Motorista", "Apontador (recebimento na p
 function linhasDados(t: TicketImpressao): string[] {
   return [
     `Data ${dataHoraBrasilia(new Date(t.dataHora))}`,
-    `Cliente ${t.cliente}`,
     `Obra ${t.obra}`,
     `Usina ${t.usina}`,
     `Lote ${t.lote}`,
@@ -83,11 +82,15 @@ function linhasDados(t: TicketImpressao): string[] {
     `Temperatura ${Math.round(t.temperaturaC)} C`,
     `Balanca ${t.ticketBalanca}`,
     `Destino ${t.rodovia} - ${t.sentido} - ${t.faixa}`,
-  ].flatMap((l) => quebrar(l));
+  ].flatMap((l) => {
+    // Continuação recuada: o olho acha o começo de cada dado.
+    const [primeira] = quebrar(l);
+    return [primeira, ...quebrar(ascii(l).split(/\s+/).filter(Boolean).join(" ").slice(primeira.length), COLUNAS_58MM - 2).map((r) => `  ${r}`)];
+  });
 }
 
 function linhasAssinatura(): string[] {
-  return ASSINANTES.flatMap((quem) => ["", "", ASSINATURA, ...quebrar(quem)]);
+  return ASSINANTES.flatMap((quem) => ["", "", "", ASSINATURA, ...quebrar(quem)]);
 }
 
 /** Corpo do ticket (fonte normal): dados da carga e as 3 assinaturas, já quebrado em 32 colunas. */

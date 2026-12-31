@@ -43,7 +43,7 @@ describe("FichaPdfDocument: status em palavra", () => {
     expect(status.length).toBeGreaterThan(0);
     const calc: Record<string, unknown> = {};
     status.forEach((o, i) => (calc[o] = i % 2 === 0 ? 0 : 1));
-    const linhas = pares(FichaPdfDocument({ spec, ficha: ficha(calc) }));
+    const linhas = pares(FichaPdfDocument({ tenantNome: "Concessionária Exemplo", spec, ficha: ficha(calc) }));
     status.forEach((o, i) => {
       const achada = linhas.find(([r]) => r === rotuloDaSaida(spec, o));
       expect(achada, o).toBeDefined();
@@ -53,10 +53,9 @@ describe("FichaPdfDocument: status em palavra", () => {
 
   it("identificação: pista e faixa saem pelo nome, não pelo código", () => {
     const f = { ...ficha({}), pista: "principal", faixa: "faixa_1" } as FichaDetalheRow;
-    // As linhas da identificação são o componente ItemRow: rótulo e valor estão nas props.
-    const doc = JSON.stringify(FichaPdfDocument({ spec: getSpec("FE17")!, ficha: f }));
-    expect(doc).toContain('"label":"Pista","value":"Pista principal"');
-    expect(doc).toContain('"label":"Faixa","value":"Faixa 1"');
+    const linhas = pares(FichaPdfDocument({ tenantNome: "Concessionária Exemplo", spec: getSpec("FE17")!, ficha: f }));
+    expect(linhas).toContainEqual(["Pista", "Pista principal"]);
+    expect(linhas).toContainEqual(["Faixa", "Faixa 1"]);
   });
 
   it("FE07: pergunta sim/não 0 sai 'Não'", () => {
@@ -64,7 +63,7 @@ describe("FichaPdfDocument: status em palavra", () => {
     const sn = (spec.outputs_principais ?? []).filter((o) => palavraDaSaida(o, 0) !== null);
     expect(sn.length).toBeGreaterThan(0);
     const calc = Object.fromEntries(sn.map((o) => [o, 0]));
-    const linhas = pares(FichaPdfDocument({ spec, ficha: { ...ficha(calc), fe_code: "FE07" } as FichaDetalheRow }));
+    const linhas = pares(FichaPdfDocument({ tenantNome: "Concessionária Exemplo", spec, ficha: { ...ficha(calc), fe_code: "FE07" } as FichaDetalheRow }));
     for (const o of sn) {
       const v = linhas.find(([r]) => r === rotuloDaSaida(spec, o))?.[1];
       expect(v, o).not.toBe("0");

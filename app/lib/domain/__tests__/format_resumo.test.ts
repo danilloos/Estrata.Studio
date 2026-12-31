@@ -18,6 +18,9 @@ describe("formatDecimalAte", () => {
 
   it("casas configuráveis e não finito vira travessão", () => {
     expect(formatDecimalAte(1.23456, 2)).toBe("1,23");
+    expect(formatDecimalAte(-0.00001)).toBe("0");
+    expect(formatDecimalAte(-0.004, 2)).toBe("0");
+    expect(formatDecimalAte(-0.05, 2)).toBe("-0,05");
     expect(formatDecimalAte(Number.NaN)).toBe("—");
     expect(formatDecimalAte(Number.POSITIVE_INFINITY)).toBe("—");
   });

@@ -67,7 +67,7 @@ describe("PDF com marca: toda página leva a faixa e a marca", () => {
   const spec = getSpec("FE17")!;
 
   it("a página de retrato tem faixa fixa com NÃO VALIDADO, situação, nome e data", () => {
-    const doc = FichaPdfDocument({ spec, ficha: ficha(), marca }) as ReactElement;
+    const doc = FichaPdfDocument({ tenantNome: "Concessionária Exemplo", spec, ficha: ficha(), marca }) as ReactElement;
     const pgs = paginas(doc);
     expect(pgs.length).toBeGreaterThan(0);
     for (const p of pgs) {
@@ -81,7 +81,7 @@ describe("PDF com marca: toda página leva a faixa e a marca", () => {
 
   it("páginas em paisagem também levam a faixa e a marca", () => {
     const { spec: s, ficha: f } = specComLog();
-    const pgs = paginas(FichaPdfDocument({ spec: s, ficha: f, marca }) as ReactElement);
+    const pgs = paginas(FichaPdfDocument({ tenantNome: "Concessionária Exemplo", spec: s, ficha: f, marca }) as ReactElement);
     const paisagem = pgs.filter((p) => p.props?.orientation === "landscape");
     expect(paisagem.length).toBeGreaterThan(0);
     expect(pgs.length).toBeGreaterThan(paisagem.length);
@@ -92,7 +92,7 @@ describe("PDF com marca: toda página leva a faixa e a marca", () => {
 
   it("marca diagonal clara: fixa, girada, em texto claro, e desenhada antes do conteúdo (fica atrás)", () => {
     const { spec: s, ficha: f } = specComLog();
-    for (const p of paginas(FichaPdfDocument({ spec: s, ficha: f, marca }) as ReactElement)) {
+    for (const p of paginas(FichaPdfDocument({ tenantNome: "Concessionária Exemplo", spec: s, ficha: f, marca }) as ReactElement)) {
       const todos = filhos(p) as No[];
       const idx = todos.findIndex((n) => n.props?.fixed === true && marcaDiagonal(n));
       expect(idx, "marca diagonal").toBeGreaterThanOrEqual(0);
@@ -103,15 +103,15 @@ describe("PDF com marca: toda página leva a faixa e a marca", () => {
   });
 
   it("a página abre espaço no alto para a faixa (o conteúdo não fica sob ela)", () => {
-    const sem = paginas(FichaPdfDocument({ spec, ficha: ficha() }) as ReactElement)[0];
-    const com = paginas(FichaPdfDocument({ spec, ficha: ficha(), marca }) as ReactElement)[0];
+    const sem = paginas(FichaPdfDocument({ tenantNome: "Concessionária Exemplo", spec, ficha: ficha() }) as ReactElement)[0];
+    const com = paginas(FichaPdfDocument({ tenantNome: "Concessionária Exemplo", spec, ficha: ficha(), marca }) as ReactElement)[0];
     const topo = (p: No) => Number(estilo(p).paddingTop ?? estilo(p).padding ?? 0);
     expect(topo(com)).toBeGreaterThan(topo(sem));
   });
 
   it("o cabeçalho da tabela de log continua e a faixa é a primeira coisa de cada página", () => {
     const { spec: s, ficha: f } = specComLog();
-    for (const p of paginas(FichaPdfDocument({ spec: s, ficha: f, marca }) as ReactElement)) {
+    for (const p of paginas(FichaPdfDocument({ tenantNome: "Concessionária Exemplo", spec: s, ficha: f, marca }) as ReactElement)) {
       const faixa = fixos(p).find((n) => textoDe(n).includes(MARCA_NAO_VALIDADO) && textoDe(n).includes("Maria"));
       expect(faixa).toBeDefined();
       expect(estilo(faixa!).position).toBe("absolute");
@@ -136,8 +136,8 @@ describe("PDF sem marca (ficha validada): idêntico ao de sempre", () => {
 
   it("nenhum texto de marca em lugar nenhum e a mesma árvore", () => {
     const f = ficha({ status: "validado" });
-    const a = FichaPdfDocument({ spec, ficha: f }) as ReactElement;
-    const b = FichaPdfDocument({ spec, ficha: f, marca: undefined }) as ReactElement;
+    const a = FichaPdfDocument({ tenantNome: "Concessionária Exemplo", spec, ficha: f }) as ReactElement;
+    const b = FichaPdfDocument({ tenantNome: "Concessionária Exemplo", spec, ficha: f, marca: undefined }) as ReactElement;
     expect(textoDe(a)).not.toContain(MARCA_NAO_VALIDADO);
     expect(JSON.stringify(a)).toEqual(JSON.stringify(b));
     expect(fixos(paginas(a)[0]).length).toBe(1); // só o rodapé

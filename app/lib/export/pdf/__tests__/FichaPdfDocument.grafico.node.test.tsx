@@ -1,10 +1,10 @@
 // @vitest-environment node
 /** Laudo PDF da FE09 com o gráfico da tela: mesmas peneiras, mesma faixa e o ponto fora da faixa escrito. */
 import { describe, it, expect } from "vitest";
-import { inflateSync } from "node:zlib";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { renderPdf } from "../render";
+import { lerPaginas } from "./_ler_pdf";
 import { calcular, getSpec } from "@/lib/domain/ficha_catalogo/_helpers";
 import { FE09_PENEIRAS } from "@/lib/domain/ficha_catalogo/FE09_granulometria_agregados";
 import type { FichaDetalheRow } from "@/lib/ficha/schema";
@@ -30,29 +30,10 @@ const gerar = async (nome: string, fe: string, valores: Record<string, unknown>)
     mkdirSync(process.env.PDF_OUT, { recursive: true });
     writeFileSync(join(process.env.PDF_OUT, `${nome}.pdf`), pdf);
   }
-  return textos(pdf);
+  return lerPaginas(pdf).flat().map((p) => p.texto);
 };
 
-/** Textos escritos no PDF, um por linha de texto. */
-function textos(pdf: Buffer): string[] {
-  const cru = pdf.toString("latin1");
-  const saida: string[] = [];
-  for (const m of cru.matchAll(/stream\r?\n/g)) {
-    const ini = m.index + m[0].length;
-    try {
-      const fluxo = inflateSync(Buffer.from(cru.slice(ini, cru.indexOf("endstream", ini)), "latin1")).toString("latin1");
-      for (const linha of fluxo.split("\n")) {
-        if (!/T[jJ]$/.test(linha)) continue;
-        saida.push([...linha.matchAll(/<([0-9a-fA-F]*)>/g)].map((h) => Buffer.from(h[1], "hex").toString("latin1")).join(""));
-      }
-    } catch {
-      // Fonte ou imagem: não é texto da página.
-    }
-  }
-  return saida;
-}
-
-const TITULO = "DISTRIBUIÇÃO GRANULOMÉTRICA";
+const TITULO = "Distribuição granulométrica";
 
 describe("gráfico de granulometria no laudo PDF", () => {
   it("FE09 com leitura: desenha o gráfico uma vez, com todas as peneiras e as aberturas finas inteiras", async () => {

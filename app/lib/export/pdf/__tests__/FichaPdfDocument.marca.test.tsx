@@ -40,7 +40,7 @@ function ficha(): FichaDetalheRow {
 }
 
 describe("FichaPdfDocument: nome do produto (fase 2)", () => {
-  const arvore = FichaPdfDocument({ spec: getSpec("FE17")!, ficha: ficha() });
+  const arvore = FichaPdfDocument({ tenantNome: "Concessionária Exemplo", spec: getSpec("FE17")!, ficha: ficha() });
 
   it("metadado do autor e rodapé trazem o nome novo", () => {
     expect((arvore as { props: { author: string } }).props.author).toBe(NOME_PRODUTO);

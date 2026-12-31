@@ -67,7 +67,8 @@ export function formatDecimal(
  */
 export function formatDecimalAte(valor: number, casas: number = 4): string {
   if (!Number.isFinite(valor)) return "—";
-  return fmtDecimal(0, casas).format(valor);
+  // Negativo que arredonda para zero não sai "-0".
+  return fmtDecimal(0, casas).format(valor).replace(/^-(?=[0,]+$)/, "");
 }
 
 /**

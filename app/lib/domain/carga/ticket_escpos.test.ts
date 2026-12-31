@@ -73,7 +73,7 @@ describe("ticket impresso ESC/POS 58 mm (T-250 fatia 8, SPECS L5/L40)", () => {
     const b = montarTicketEscpos(BASE);
     expect(Array.from(b).every((c) => c < 0x80)).toBe(true);
     for (const l of linhasTicketImpresso(BASE)) expect(l.length).toBeLessThanOrEqual(COLUNAS_58MM);
-    expect(ascii(b)).toContain("Concessao Exemplo");
+    expect(ascii(b)).toContain("Duplicacao");
   });
 
   it("data e hora em Brasília; peso, temperatura e balança", () => {
@@ -88,5 +88,7 @@ describe("ticket impresso ESC/POS 58 mm (T-250 fatia 8, SPECS L5/L40)", () => {
     const linhas = linhasTicketImpresso({ ...BASE, obra: "Z07 · TH25 · Duplicação da BR-116 entre Feira e Serrinha km 370 a 380" });
     expect(linhas.every((l) => l.length <= COLUNAS_58MM)).toBe(true);
     expect(linhas.join(" ")).toContain("Serrinha");
+    const obra = linhas.findIndex((l) => l.startsWith("Obra "));
+    expect(linhas[obra + 1]).toMatch(/^ {2}\S/);
   });
 });

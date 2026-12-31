@@ -12,7 +12,8 @@ Material de terceiros distribuído neste repositório
 ------------------------------------------------------------------------
 
 1. Fontes (SIL Open Font License, Version 1.1)
-   - Overpass (app/public/fonts/Overpass-var.woff2)
+   - Overpass (app/public/fonts/Overpass-var-2.woff2, Overpass-Regular.ttf e Overpass-Bold.ttf;
+     os dois últimos saem de app/scripts/assets/gerar_fonte_laudo.py)
      Copyright 2021 The Overpass Project Authors (https://github.com/RedHatOfficial/Overpass)
      Texto: app/public/fonts/OFL-Overpass.txt
 

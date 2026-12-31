@@ -12,7 +12,7 @@ import { nomeDaConcessionaria } from "@/lib/testemunho/queries";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { QrCode } from "@/components/ui/QrCode";
 import { BarraGuia } from "../testemunho/BarraGuia";
-import { CSS_GUIA } from "../testemunho/css";
+import { cssGuia } from "../testemunho/css";
 
 export const dynamic = "force-dynamic";
 
@@ -45,16 +45,17 @@ export default async function GuiaAmostraPage(props: { searchParams: Promise<Rec
   const e = r.envio;
   const detalhe = `/amostras/envios/${e.id}`;
   if (e.cancelado) return <Aviso titulo="Envio cancelado" descricao="Envio cancelado não imprime guia. Abra o envio para ver o motivo." voltar={detalhe} />;
+  if (!concessionaria) return <Aviso titulo="Não foi possível abrir a guia" descricao="O nome da concessionária não foi lido. Tente de novo." voltar={detalhe} />;
   const lab = e.laboratorio;
 
   return (
     <main className="p-4">
-      <style>{CSS_GUIA}</style>
+      <style>{cssGuia(`${concessionaria} · Guia ${e.codigo}`)}</style>
       <BarraGuia voltar={detalhe} />
       <article className="guia" data-testid="guia-amostra">
         <header className="guia-topo">
           <div>
-            {concessionaria && <p className="guia-conc">{concessionaria}</p>}
+            <p className="guia-conc">{concessionaria}</p>
             <h1>Guia de envio de amostras {e.codigo}</h1>
             <dl>
               <dt>Destino</dt>
@@ -87,7 +88,7 @@ export default async function GuiaAmostraPage(props: { searchParams: Promise<Rec
               <th scope="col">Amostra</th>
               <th scope="col">Material e local</th>
               <th scope="col">Ensaios pedidos</th>
-              <th scope="col">Kg</th>
+              <th scope="col" className="guia-num">Kg</th>
               <th scope="col">Conferida</th>
             </tr>
           </thead>
@@ -102,7 +103,7 @@ export default async function GuiaAmostraPage(props: { searchParams: Promise<Rec
                   </span>
                 </td>
                 <td>{a.ensaios.map((fe) => ENSAIO_ROTULO[fe] ?? fe).join("; ")}</td>
-                <td>{formatDecimalAte(a.massaKg, 3)}</td>
+                <td className="guia-num">{formatDecimalAte(a.massaKg, 3)}</td>
                 <td>
                   <span className="guia-quadro" aria-hidden="true" />
                 </td>

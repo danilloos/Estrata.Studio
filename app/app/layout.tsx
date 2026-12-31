@@ -72,7 +72,7 @@ export default async function RootLayout({
       <head>
         <link
           rel="preload"
-          href="/fonts/Overpass-var.woff2"
+          href="/fonts/Overpass-var-2.woff2"
           as="font"
           type="font/woff2"
           crossOrigin="anonymous"

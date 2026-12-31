@@ -2,34 +2,13 @@
 /** Laudo do testemunho (0246): lê o texto do PDF gerado de verdade. `PDF_OUT` grava os arquivos para olhar. */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { inflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import type { EnsaioListRow } from "@/lib/ensaio/schema";
 import type { LaudoTestemunhoProps } from "../LaudoTestemunhoPdf";
 import { renderLaudoTestemunho } from "../render";
+import { lerPaginas } from "./_ler_pdf";
 
 const T = 60000;
-
-/** Texto de cada página, um pedaço por linha desenhada. */
-function paginas(pdf: Buffer): string[] {
-  const bruto = pdf.toString("latin1");
-  const saida: string[] = [];
-  for (const m of bruto.matchAll(/stream\r?\n/g)) {
-    const ini = m.index + m[0].length;
-    const fim = bruto.indexOf("endstream", ini);
-    if (fim < 0) continue;
-    let conteudo: string;
-    try {
-      conteudo = inflateSync(Buffer.from(bruto.slice(ini, fim), "latin1")).toString("latin1");
-    } catch {
-      continue; // fluxo que não é conteúdo de página
-    }
-    if (!/\bT[jJ]\b/.test(conteudo)) continue;
-    const linhas = conteudo.split("\n").filter((l) => /\bT[jJ]\b/.test(l));
-    saida.push(linhas.map((l) => [...l.matchAll(/<([0-9a-fA-F]*)>/g)].map((h) => Buffer.from(h[1], "hex").toString("latin1")).join("")).join(" "));
-  }
-  return saida;
-}
 
 const ensaio = (id: string, extra: Partial<EnsaioListRow> = {}): EnsaioListRow => ({
   id, data: "2026-12-20", familia: "asfalto", etapa: "caracterizacao", ref_tipo: "sondagem_camada", ref_id: "c1", ref_label: null,
@@ -73,7 +52,7 @@ const gerar = async (nome: string, p: LaudoTestemunhoProps) => {
     mkdirSync(process.env.PDF_OUT, { recursive: true });
     writeFileSync(join(process.env.PDF_OUT, `${nome}.pdf`), pdf);
   }
-  return paginas(pdf);
+  return lerPaginas(pdf).map((p) => p.map((t) => t.texto).join(" "));
 };
 /** Sem espaços: a quebra de linha do PDF não pode decidir o teste. */
 const junto = (t: string) => t.replace(/\s+/g, "");
@@ -112,5 +91,10 @@ describe("laudo do testemunho em PDF", () => {
     const texto = junto(p.join(" "));
     for (let i = 0; i < 26; i++) for (const t of [`Tipo ${i} um`, `Tipo ${i} dois`]) expect(texto).toContain(junto(t));
     p.forEach((pagina, i) => expect(junto(pagina)).toContain(`${i + 1}/${p.length}`));
+    // Folha que continua a tabela repete o cabeçalho dela; toda folha diz de quem é o laudo.
+    for (const pagina of p) {
+      expect(junto(pagina)).toContain("ClienteExemplo");
+      if (/Tipo \d+ (um|dois)/.test(pagina)) expect(pagina).toContain("Parecer");
+    }
   });
 });
