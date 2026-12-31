@@ -30,7 +30,7 @@ export function useBloqueio(temDados: boolean | null) {
     saida.current = null;
     setTrancado(false);
   }, []);
-  return { seguro, barrado: !seguro || trancado, liberar };
+  return { seguro, barrado: !seguro || (trancado && !!temDados), liberar };
 }
 
 export function TelaBloqueio({ seguro, liberar }: { seguro: boolean; liberar: () => void }) {

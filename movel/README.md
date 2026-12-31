@@ -89,4 +89,4 @@ Para ver mudanças de código na hora, compile a variante de depuração (`./gra
 
 ## Chave de assinatura
 
-A chave de assinatura do arquivo instalável NUNCA entra no repositório (nem `.jks`, nem `.keystore`, nem senha). Ela fica guardada no servidor, fora do repositório e da conversa. O projeto não traz nenhuma chave: o APK de teste usa a chave de depuração criada na máquina de quem compila.
+A chave de assinatura do arquivo instalável NUNCA entra no repositório (nem `.jks`, nem `.keystore`, nem senha). Ela fica guardada no servidor, fora do repositório. O instalável de verdade é este mesmo APK, alinhado e assinado de novo com `zipalign` e `apksigner`, num contêiner sem rede. Trocar a chave obriga a desinstalar o aplicativo, e isso apaga os registros que faltam enviar. O projeto não traz nenhuma chave: o APK de teste usa a chave de depuração criada na máquina de quem compila.
