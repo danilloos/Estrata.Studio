@@ -4,10 +4,11 @@ import { StyleSheet, Text, View } from "react-native";
 import { Corte } from "./desenho";
 import { Camadas, Local, useFormulario, useVoltar, type PropsFormulario } from "./formulario";
 import { Fotos } from "./fotos";
+import NativeFoto from "./nativo/NativeFoto";
 import { Aviso, Botao, Campo, Escolha, s, Tela, type Opcao, type Rolagem } from "./pecas";
 import { codigoProvisorio } from "./registro";
 import { COR, diaHoraBrasilia } from "./tema";
-import { codigoDaPeca, comBarras, letraDaCamada, paraTestemunho, PASSOS, primeiroPassoComErro, type FormTestemunho } from "./testemunho";
+import { codigoDaPeca, codigoDoQr, comBarras, letraDaCamada, paraTestemunho, PASSOS, primeiroPassoComErro, type FormTestemunho } from "./testemunho";
 
 const ETIQUETAS: Opcao[] = [
   { valor: "reservada", rotulo: "Etiqueta do escritório" },
@@ -26,6 +27,35 @@ function Hora(p: { rotulo: string; marcar: string; valor: string; hora: () => Da
       {p.valor ? <Text style={s.valor}>{diaHoraBrasilia(p.valor)} (Brasília)</Text> : null}
       <Botao secundario texto={p.valor ? "Marcar a hora de novo" : p.marcar} aoTocar={() => p.mudar(p.hora().toISOString())} />
       {p.erro ? <Text style={s.aviso}>{p.erro}</Text> : null}
+    </View>
+  );
+}
+
+/** Lê o código da etiqueta por uma foto. Digitar continua valendo: etiqueta suja ou rasgada não para o registro. */
+function Etiqueta(p: { codigo: string; mudar: (codigo: string) => void; erro?: string }) {
+  const [lendo, setLendo] = useState(false);
+  const [falha, setFalha] = useState<string | null>(null);
+  const ler = async () => {
+    setLendo(true);
+    setFalha(null);
+    try {
+      const texto = await NativeFoto.lerQr();
+      if (texto === null) return;
+      const codigo = codigoDoQr(texto);
+      if (codigo) p.mudar(codigo);
+      else if (texto) setFalha("Este QR não é de uma etiqueta de testemunho do escritório. Leia a etiqueta da peça ou digite o código.");
+      else setFalha("Não achei o QR na foto. Tire outra mais de perto, de frente para a etiqueta e em foco, ou digite o código.");
+    } catch {
+      setFalha("Não foi possível ler a etiqueta com a câmera deste celular. Digite o código.");
+    } finally {
+      setLendo(false);
+    }
+  };
+  return (
+    <View style={s.grupo}>
+      <Botao secundario texto={p.codigo ? "Ler o QR de novo" : "Ler o QR da etiqueta"} ocupado={lendo} aoTocar={() => void ler()} />
+      <Aviso texto={falha} />
+      <Campo rotulo="Código da etiqueta, por exemplo CPA-0001" maiusculas valor={p.codigo} mudou={p.mudar} maximo={40} erro={p.erro} />
     </View>
   );
 }
@@ -92,14 +122,7 @@ export function TelaTestemunho(props: PropsFormulario<FormTestemunho>) {
               erro={erro("etiqueta")}
             />
             {form.etiqueta === "reservada" ? (
-              <Campo
-                rotulo="Código da etiqueta, por exemplo CPA-0001"
-                maiusculas
-                valor={form.codigoReservado}
-                mudou={(codigoReservado) => mudar({ codigoReservado })}
-                maximo={40}
-                erro={erro("codigoReservado")}
-              />
+              <Etiqueta codigo={form.codigoReservado} mudar={(codigoReservado) => mudar({ codigoReservado })} erro={erro("codigoReservado")} />
             ) : null}
             {form.etiqueta === "mao" ? (
               <View style={s.grupo}>
