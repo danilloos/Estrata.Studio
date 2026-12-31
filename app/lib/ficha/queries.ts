@@ -1,6 +1,6 @@
 import { conformidadeDoCalculo } from "@/lib/ficha/conformidade";
 import { logger } from "@/lib/logger";
-import { mensagemErroBanco, type MensagensErroBanco } from "@/lib/db/erro";
+import { classificarErroBanco, mensagemErroBanco, type ErroBanco, type MensagensErroBanco } from "@/lib/db/erro";
 import "server-only";
 import { createServerClient } from "@/lib/supabase-server";
 import { resolveTenantId } from "@/lib/tenant";
@@ -466,13 +466,19 @@ export async function getRepeticaoDaFicha(fichaId: string): Promise<{ repete: Fi
 export async function createFicha(
   obraId: string,
   payload: FichaInsertPayload
-): Promise<{ id?: string; unique_id?: string | null; error?: string }> {
+): Promise<{
+  id?: string;
+  unique_id?: string | null;
+  error?: string;
+  /** Classe da falha, para quem reenvia sozinho. Ausente em `error` = regra da ficha: repetir não adianta. */
+  falha?: ErroBanco;
+}> {
   const supabase = await createServerClient();
   const user = await requireUser();
 
   const tenantId = await resolveTenantId(supabase, user.id);
   if (!tenantId) {
-    return { error: "Não foi possível confirmar sua sessão. Atualize a página; se continuar, saia e entre novamente." };
+    return { error: "Não foi possível confirmar sua sessão. Atualize a página; se continuar, saia e entre novamente.", falha: "sessao" };
   }
 
   // P3 — defense in depth: a UI de /fichas/nova já esconde FEs desabilitadas
@@ -489,7 +495,7 @@ export async function createFicha(
 
   if (payload.projeto_dosagem_id) {
     const traco = await conferirTraco(obraId, payload.projeto_dosagem_id);
-    if (traco.erro) return { error: traco.erro };
+    if (traco.erro) return { error: traco.erro, ...(traco.naoLido ? { falha: "outro" as const } : {}) };
   }
 
   // T-227 S4.9: a ficha já nasce com o cálculo (mesmo vazio de dados).
@@ -533,6 +539,7 @@ export async function createFicha(
       lote_usinagem_id: payload.lote_usinagem_id,
       nfe_id: payload.nfe_id,
       criado_por: user.id,
+      ...(payload.id ? { id: payload.id } : {}),
       ...(payload.repete_nc_id ? { repete_nc_id: payload.repete_nc_id } : {}),
       ...(payload.amostra_campo_id ? { amostra_campo_id: payload.amostra_campo_id } : {}),
       // status não enviado — DB default 'rascunho'
@@ -542,7 +549,7 @@ export async function createFicha(
 
   if (error || !data?.id) {
     logger.warn({ err: error }, "[ficha.createFicha]");
-    return { error: fraseDaAmostra(error) ?? mensagemErroBanco(error, MSG_ERRO) };
+    return { error: fraseDaAmostra(error) ?? mensagemErroBanco(error, MSG_ERRO), falha: error ? classificarErroBanco(error) : "outro" };
   }
 
   return { id: data.id as string, unique_id: data.unique_id as string | null };

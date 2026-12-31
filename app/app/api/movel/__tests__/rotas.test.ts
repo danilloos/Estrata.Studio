@@ -20,6 +20,7 @@ const m = vi.hoisted(() => ({
   rpc: vi.fn(),
   tabelas: {} as Record<string, { data: unknown; error: unknown }>,
   autorizacoes: [] as string[],
+  tabelasLidas: [] as string[],
 }));
 
 vi.mock("server-only", () => ({}));
@@ -59,7 +60,8 @@ vi.mock("@neondatabase/postgrest-js", () => ({
       const elo: Record<string, unknown> = {
         then: (ok: (v: unknown) => unknown, nao: (e: unknown) => unknown) => Promise.resolve(r).then(ok, nao),
       };
-      for (const k of ["select", "is", "eq", "order", "maybeSingle"]) elo[k] = () => elo;
+      for (const k of ["select", "is", "eq", "in", "order", "limit", "range", "maybeSingle"]) elo[k] = () => elo;
+      m.tabelasLidas.push(tabela);
       return elo;
     }
   },
@@ -85,7 +87,7 @@ const USUARIO = { id: "00000000-0000-4000-8000-0000000000aa", email: "fiscal@exe
 
 beforeEach(() => {
   vi.clearAllMocks();
-  m.autorizacoes.length = 0;
+  m.autorizacoes.length = m.tabelasLidas.length = 0;
   m.cookies.mockRejectedValue(new Error("rota do aplicativo não pode ler nem gravar cookie"));
   m.bloqueada.mockResolvedValue(false);
   m.restante.mockResolvedValue(0);
@@ -180,6 +182,8 @@ describe("GET /api/movel/pacote", () => {
         { id: P1, nome: "Concessão Um", codigo: "C1", logoUrl: null, rodovias: ["BR-000"], podeGravar: true },
         { id: P2, nome: "Concessão Dois", codigo: null, logoUrl: null, rodovias: [], podeGravar: false },
       ],
+      obras: [],
+      equipamentos: [],
     });
     expect(m.jwtDaSessao).toHaveBeenCalledWith(TOKEN, null);
     expect(new Set(m.autorizacoes)).toEqual(new Set(["Bearer jwt-novo"]));
@@ -211,6 +215,50 @@ describe("GET /api/movel/pacote", () => {
     const r = await pedirPacote();
     expect(r.status).toBe(403);
     expect(await r.json()).toEqual({ ok: false, code: "aceite", error: expect.any(String), serverNow: expect.any(String) });
+  });
+
+  it("fichas: obras em que a pessoa preenche, com ensaios, limites, mistura e referência; o laboratório lê as visões dele", async () => {
+    const O1 = "00000000-0000-4000-8000-000000000011";
+    const O2 = "00000000-0000-4000-8000-000000000012";
+    const T1 = "00000000-0000-4000-8000-000000000021";
+    let lab = false;
+    m.rpc.mockImplementation(async (nome: string, args: { p_obra?: string }) => ({
+      data: nome === "usuario_aceitou_politica_vigente" || (nome === "pode_preencher_ficha" && args.p_obra === O1) || (nome === "eh_so_laboratorio" && lab),
+      error: null,
+    }));
+    const traco = { id: T1, numero: "CBUQ-01", faixa: "C", teor_ligante_alvo: null, ativo: true, status: "aprovado", temperatura_alvo: "165" };
+    const linhas = (projeto: object) => ({ data: [{ id: O1, nome: "Obra Um", ...projeto }, { id: O2, nome: "Só consulta", ...projeto }], error: null });
+    Object.assign(m.tabelas, {
+      ficha_en_saio: { data: [], error: null },
+      obra: linhas({ projeto_id: P1 }),
+      equipamento: { data: [{ id: O2, codigo: "EQ-000001", descricao: "Densímetro", data_validade: "2027-01-31" }], error: null },
+      projeto_dosagem: { data: [traco, { ...traco, id: O2, status: "obsoleto" }], error: null },
+      fe_habilitada: { data: [{ obra_id: O1, fe_code: "FE38", habilitada: false }], error: null },
+    });
+    // A obra é lida em lista e, no traço, pela linha: a mesma resposta serve às duas.
+    (m.tabelas.obra!.data as { projeto_id?: string }).projeto_id = P1;
+    const r = await pedirPacote();
+    const corpo = PacoteSchema.parse(await r.json());
+    expect(corpo.obras).toEqual([
+      {
+        id: O1, nome: "Obra Um", concessaoId: P1, ensaios: ["FE04", "FE33", "FE21"], limites: expect.any(Object), fe02: [],
+        tracos: [{ id: T1, rotulo: "CBUQ-01, faixa C", temperaturaAlvo: 165, gmm: null }],
+      },
+    ]);
+    expect(corpo.obras[0]!.limites.FE21).toMatchObject({ lim_temp_mistura_min_c: 145 });
+    expect(corpo.equipamentos).toEqual([{ id: O2, codigo: "EQ-000001", descricao: "Densímetro", validade: "2027-01-31" }]);
+
+    lab = true;
+    m.tabelasLidas.length = 0;
+    Object.assign(m.tabelas, { vw_laboratorio_obra: linhas({}), vw_laboratorio_traco_obra: { data: [traco], error: null } });
+    const doLab = PacoteSchema.parse(await (await pedirPacote()).json());
+    expect(doLab.obras).toMatchObject([{ id: O1, concessaoId: null }]);
+    for (const fechada of ["obra", "equipamento", "projeto_dosagem", "fe_habilitada", "limite_aceite"]) expect(m.tabelasLidas).not.toContain(fechada);
+  });
+
+  it("falha ao ler o que a ficha usa também é 503", async () => {
+    m.tabelas.equipamento = { data: null, error: { message: "x" } };
+    expect((await pedirPacote()).status).toBe(503);
   });
 
   it("falha de leitura é 503, nunca lista vazia", async () => {

@@ -37,8 +37,20 @@ const janelaDados = {
 };
 
 describe("protocolo do aplicativo de campo", () => {
-  it("lista os três tipos de operação: a janela não tem conclusão", () => {
-    expect([...CAMPO_OP_KINDS]).toEqual(["janela_dados", "testemunho_dados", "testemunho_concluir"]);
+  it("lista os tipos de operação: a janela e a ficha não têm conclusão", () => {
+    expect([...CAMPO_OP_KINDS]).toEqual(["janela_dados", "testemunho_dados", "testemunho_concluir", "ficha_dados"]);
+  });
+
+  it("ficha: aceita valores, linhas e leituras; barra ficha fora da lista e volume fora do teto", () => {
+    const id = "00000000-0000-4000-8000-000000000001";
+    const base = { kind: "ficha_dados", fichaId: id, registradoEm: "2026-12-26T12:00:00.000Z", codigoProvisorio: "F-ABCDEF", obraId: id, feCode: "FE21", atributos: { camada: "Capa" }, resultadoBruto: { registros: [{ caminhao_placa: "AAA0A00", temp_caminhao: 160 }] } };
+    const passa = (extra: object) => CAMPO_OP_SCHEMA.safeParse({ ...base, ...extra }).success;
+    expect(passa({})).toBe(true);
+    expect(passa({ feCode: "FE33", resultadoBruto: { leituras_tabela: { values: { ponto: { l1: 2.3 } } } } })).toBe(true);
+    expect(passa({ feCode: "FE02" })).toBe(false);
+    expect(passa({ resultadoBruto: { registros: Array.from({ length: 61 }, () => ({})) } })).toBe(false);
+    expect(passa({ atributos: Object.fromEntries(Array.from({ length: 41 }, (_, i) => [`c${i}`, 1])) })).toBe(false);
+    expect(passa({ atributos: { camada: "x".repeat(201) } })).toBe(false);
   });
 
   it("exige o código do aparelho e a hora do registro; espessura em centímetro inteiro, a partir de 1", () => {

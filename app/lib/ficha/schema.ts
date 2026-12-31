@@ -282,6 +282,8 @@ export interface FichaInsertPayload {
   lote_usinagem_id: string | null;
   nfe_id: string | null;
   criado_por: string | null;
+  /** Aplicativo de campo: a ficha nasce com o id do aparelho. Ausente nas do site. */
+  id?: string;
   /** 0241: NC que pediu este ensaio de novo. Ausente na ficha comum. */
   repete_nc_id?: string;
   /** 0254: amostra colhida que será ensaiada. */

@@ -1,5 +1,5 @@
 /**
- * Protocolo do aplicativo de campo (`movel/`): operações de janela de pavimento e de testemunho.
+ * Protocolo do aplicativo de campo (`movel/`): operações de janela de pavimento, de testemunho e de ficha de ensaio.
  *
  * Módulo PURO (sem I/O, sem `server-only`, sem `next/*`), importável pelo site e pelo aplicativo. A guarda
  * `lib/campo/__tests__/pureza_movel.test.ts` falha se este arquivo, ou algo que ele importa, alcançar código de
@@ -9,6 +9,9 @@
  * é a chave da repetição: reenviar devolve o que já foi gravado (migration 0257). A ordem de subida é `*_dados`
  * (registro e camadas), fotos (`FOTO_CAMPO_SCHEMA`, rota própria) e, só no testemunho, `testemunho_concluir`: o banco
  * só marca "extraído" com a foto da pista já anexada. A janela entra em rascunho; quem confere é o escritório.
+ *
+ * A ficha de ensaio (`ficha_dados`) sobe inteira, uma vez, e entra em rascunho: o servidor confere os campos pelo catálogo
+ * de fichas e refaz o cálculo. Depois de enviada, corrige-se no site.
  */
 
 import { z } from "@/lib/zod";
@@ -25,8 +28,12 @@ import {
 } from "@/lib/domain/sondagem/janela_pavimento";
 import { LADOS, PAV_FAIXAS, PAV_PISTAS, PAV_TIPOS_PISTA } from "@/lib/sondagem/schema";
 
-export const CAMPO_OP_KINDS = ["janela_dados", "testemunho_dados", "testemunho_concluir"] as const;
+export const CAMPO_OP_KINDS = ["janela_dados", "testemunho_dados", "testemunho_concluir", "ficha_dados"] as const;
 export type CampoOpKind = (typeof CAMPO_OP_KINDS)[number];
+
+/** Fichas que o aplicativo preenche: frasco de areia, densímetro não nuclear, execução do asfalto na pista e textura. */
+export const FICHAS_CAMPO = ["FE04", "FE33", "FE21", "FE38"] as const;
+export type FichaCampo = (typeof FICHAS_CAMPO)[number];
 
 /** Tetos de tamanho do corpo: barreira de volume, mais frouxa que a regra de negócio. */
 export const CAMPO_LIMITES = {
@@ -35,6 +42,10 @@ export const CAMPO_LIMITES = {
   defeitos: 22,
   textoCurto: 200,
   textoLongo: 2_000,
+  /** Linhas de uma tabela da ficha: a maior tem 60 (caminhões, pontos de textura). */
+  linhas: 60,
+  /** Campos em um grupo da ficha. */
+  campos: 40,
 } as const;
 
 const guid = () => z.string().guid();
@@ -177,7 +188,34 @@ const testemunhoConcluir = z
     }
   });
 
-export const CAMPO_OP_SCHEMA = z.discriminatedUnion("kind", [janelaDados, testemunhoDados, testemunhoConcluir]);
+/** Só tamanho e forma. Nome de campo, faixa de valor e obrigatoriedade são do catálogo de fichas (`lib/domain/ficha_catalogo`). */
+const grupo = <T extends z.ZodType>(valor: T) =>
+  z.record(z.string().max(60), valor).refine((v) => Object.keys(v).length <= CAMPO_LIMITES.campos, "Campos demais");
+const valorSimples = z.union([z.string().max(CAMPO_LIMITES.textoCurto), z.number()]);
+
+const fichaDados = z.object({
+  kind: z.literal("ficha_dados"),
+  /** Nasce no aparelho e vira o id da ficha: é a chave que impede a ficha repetida. */
+  fichaId: guid(),
+  registradoEm: instante(),
+  /** Código do aparelho; fica no número de registro. O definitivo nasce no servidor. */
+  codigoProvisorio: z.string().trim().min(1).max(40),
+  obraId: guid(),
+  feCode: z.enum(FICHAS_CAMPO),
+  projetoDosagemId: guid().optional(),
+  equipamentoId: guid().optional(),
+  atributos: grupo(valorSimples),
+  /** Valor, linhas de registro (furos, caminhões, pontos) ou tabela fixa de leituras. */
+  resultadoBruto: grupo(
+    z.union([
+      valorSimples,
+      z.array(grupo(valorSimples)).max(CAMPO_LIMITES.linhas),
+      z.object({ values: grupo(grupo(z.number())) }).strict(),
+    ]),
+  ),
+});
+
+export const CAMPO_OP_SCHEMA = z.discriminatedUnion("kind", [janelaDados, testemunhoDados, testemunhoConcluir, fichaDados]);
 export type CampoOp = z.infer<typeof CAMPO_OP_SCHEMA>;
 
 /** Campos de `POST /api/movel/foto` (multipart), ao lado do arquivo `foto`. O id nasce no aparelho: reenviar não duplica. */

@@ -37,7 +37,7 @@ export function rotuloDoTraco(t: Pick<Linha, "numero" | "faixa" | "teor_ligante_
 }
 
 /** Traços da concessão da obra; `null` = a leitura falhou. */
-async function lerTracos(obraId: string): Promise<Linha[] | null> {
+export async function lerTracos(obraId: string): Promise<Linha[] | null> {
   const supabase = await createServerClient();
   let consulta;
   if (await ehSoLaboratorio()) {
@@ -67,10 +67,10 @@ export async function listTracosParaFicha(obraId: string, atualId?: string | nul
     .map((t) => ({ id: t.id, rotulo: rotuloDoTraco(t) }));
 }
 
-/** Confere o traço na concessão da obra (o banco confere de novo). */
-export async function conferirTraco(obraId: string, tracoId: string): Promise<{ erro?: string }> {
+/** Confere o traço na concessão da obra (o banco confere de novo). `naoLido`: a leitura falhou, vale tentar de novo. */
+export async function conferirTraco(obraId: string, tracoId: string): Promise<{ erro?: string; naoLido?: true }> {
   const tracos = await lerTracos(obraId);
-  if (!tracos) return { erro: MSG_ERRO.padrao };
+  if (!tracos) return { erro: MSG_ERRO.padrao, naoLido: true };
   return tracos.some((t) => t.id === tracoId) ? {} : { erro: MSG_FORA_DA_OBRA };
 }
 

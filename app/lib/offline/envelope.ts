@@ -32,6 +32,8 @@ export interface SyncOkResponse {
   pontoColetaId?: string;
   /** Aplicativo de campo: id do registro; `codigo` traz o definitivo e `avisos` o que a pessoa precisa saber. */
   sondagemId?: string;
+  /** Aplicativo de campo: id da ficha de ensaio. */
+  fichaId?: string;
   avisos?: string[];
   /** saida_create: id, código guardado e motivos da pendência de conferência (vazio = sem pendência). */
   saidaId?: string;
