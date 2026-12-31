@@ -5,7 +5,7 @@
 import { z } from "zod";
 import { isPermanentErrorCode, type SyncErrorCode } from "@/lib/offline/envelope";
 import type { Api, Envio, Falha } from "./api";
-import type { FormJanela } from "./janela";
+import { fotosGuardadas, type FormRegistro } from "./foto";
 import type { Cofre } from "./sessao";
 
 const RegistroSchema = z.object({
@@ -14,7 +14,7 @@ const RegistroSchema = z.object({
   usuarioId: z.string(),
   criadoEm: z.string(),
   /** O que a pessoa digitou: reabre a tela no mesmo ponto. */
-  form: z.custom<FormJanela>((v) => typeof v === "object" && v !== null && "tipo" in v),
+  form: z.custom<FormRegistro>((v) => typeof v === "object" && v !== null && "tipo" in v),
   /** Na ordem de subida; vazio enquanto a pessoa preenche. Conferidas ao salvar; aqui só o bastante para enviar, para um aplicativo novo ler o que o antigo guardou. */
   ops: z.array(z.custom<Envio>((v) => typeof v === "object" && v !== null && "kind" in v && "sondagemId" in v)),
   enviadas: z.number(),
@@ -41,8 +41,10 @@ export const podeEditar = (r: Registro) => r.enviadas === 0 && !r.semResposta;
 
 /** Hora do registro nunca à frente da hora do servidor: relógio de celular adiantado faria o servidor recusar. */
 function semFuturo(op: Envio, limite: Date): Envio {
-  if (op.kind === "foto" || op.kind === "testemunho_concluir" || Date.parse(op.registradoEm) <= limite.getTime()) return op;
-  return { ...op, registradoEm: limite.toISOString() };
+  const teto = (iso: string) => (Date.parse(iso) > limite.getTime() ? limite.toISOString() : iso);
+  if (op.kind === "foto") return op;
+  if (op.kind === "testemunho_concluir") return { ...op, extraidoEm: teto(op.extraidoEm), ...(op.tapadoEm ? { tapadoEm: teto(op.tapadoEm) } : {}) };
+  return { ...op, registradoEm: teto(op.registradoEm) };
 }
 
 export function criarFila(cofre: Cofre, api: Pick<Api, "enviar">, agora: () => Date = () => new Date()) {
@@ -112,9 +114,9 @@ export function criarFila(cofre: Cofre, api: Pick<Api, "enviar">, agora: () => D
     lista: (usuarioId: string): Registro[] => (registros ?? []).filter((r) => r.usuarioId === usuarioId),
     /** Fotos que o aparelho ainda precisa guardar, de todas as pessoas. `null` até ler o cofre: aí nenhuma pode ser apagada. */
     fotosEmUso: (): string[] | null =>
-      registros && registros.filter((r) => situacaoDe(r) !== "enviado").flatMap((r) => r.form.fotos.map((f) => f.id)),
+      registros && registros.filter((r) => situacaoDe(r) !== "enviado").flatMap((r) => fotosGuardadas(r.form).map((f) => f.id)),
     /** Sem `ops`, é rascunho e não sobe. Registro novo entra no fim; o que ainda pode mudar fica no lugar dele. */
-    guardar: (usuarioId: string, form: FormJanela, ops: Envio[] = []) =>
+    guardar: (usuarioId: string, form: FormRegistro, ops: Envio[] = []) =>
       mudar((rs) => {
         const { id } = form;
         const antes = rs.find((r) => r.id === id);

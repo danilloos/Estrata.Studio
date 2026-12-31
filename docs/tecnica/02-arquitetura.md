@@ -26,7 +26,7 @@ A versão mínima de Node é 24 (campo `engines` em `app/package.json`). A licen
 ```mermaid
 flowchart LR
     U["Usuário (navegador PWA)"] -->|usa| S["PaviTrack.Studio"]
-    C["App de campo (movel/)"] -->|"envia janela e fotos"| S
+    C["App de campo (movel/)"] -->|"envia janela, testemunho e fotos"| S
     S -->|lê e grava| B[("Postgres + PostGIS")]
     S -->|autentica em| L["Login (Better Auth)"]
     S -->|guarda fotos em| A["Armazenamento S3"]
@@ -39,7 +39,7 @@ Notas sobre o desenho:
 
 - A BrasilAPI é opcional. O cliente fica em `app/lib/brasilapi/client.ts`.
 - O Sentry é opcional. A configuração fica em `app/sentry.server.config.ts` e `app/lib/sentry.ts`.
-- O app de campo fica em `movel/` e usa o protocolo puro de `app/lib/campo/protocolo.ts`. Hoje ele tem entrada, preparo do turno e registro da janela de pavimento com fotos.
+- O app de campo fica em `movel/` e usa o protocolo puro de `app/lib/campo/protocolo.ts`. Hoje ele tem entrada, preparo do turno e registro da janela de pavimento e do testemunho, com fotos.
 
 ## Contêineres: serviço gerenciado
 

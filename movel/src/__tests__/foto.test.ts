@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { linhasDaEstampa, marcaDaEstampa } from "../foto";
-import { codigoProvisorio, novaJanela, type FormJanela } from "../janela";
+import { fotosDe, linhasDaEstampa, marcaDaEstampa } from "../foto";
+import { novaJanela, type FormJanela } from "../janela";
+import { codigoProvisorio } from "../registro";
+import { novoTestemunho } from "../testemunho";
 
 const ID = "00000000-0000-4000-8000-000000000001";
 const FOTO = { id: "00000000-0000-4000-8000-000000000002", tiradaEm: "2027-01-01T01:07:00.000Z" };
@@ -22,6 +24,25 @@ describe("estampa da foto", () => {
     const linhas = linhasDaEstampa({ ...form, km: "" }, FOTO, "Fiscal");
     expect(linhas[1]).toBe("BR-000/BA km por informar");
     expect(linhas[2]).toBe("Sem localização");
+  });
+});
+
+describe("fotos do testemunho", () => {
+  const FURO = { ...FOTO, id: "00000000-0000-4000-8000-000000000003" };
+  const testemunho = { ...novoTestemunho(ID, { id: ID, rodovias: ["BR-000/BA"] }, new Date(0)), fotos: [FOTO], fotosFuro: [FURO] };
+
+  it("a estampa leva o código que está na peça", () => {
+    expect(linhasDaEstampa(testemunho, FOTO, "Fiscal")[3]).toBe(`Testemunho ${codigoProvisorio("testemunho", ID)}`);
+    expect(linhasDaEstampa({ ...testemunho, etiqueta: "reservada", codigoReservado: "cpa-0007" }, FOTO, "Fiscal")[3]).toBe("Testemunho CPA-0007");
+  });
+
+  it("cada foto sobe com o lugar dela; a do furo só vale com o furo fechado", () => {
+    expect(fotosDe({ ...testemunho, furo: "fechado" }).map((f) => [f.foto.id, f.tipo])).toEqual([
+      [FOTO.id, "foto_pista_testemunho"],
+      [FURO.id, "foto_tapamento"],
+    ]);
+    expect(fotosDe({ ...testemunho, furo: "aberto" }).map((f) => f.tipo)).toEqual(["foto_pista_testemunho"]);
+    expect(fotosDe({ ...form, fotos: [FOTO] }).map((f) => f.tipo)).toEqual(["foto"]);
   });
 });
 

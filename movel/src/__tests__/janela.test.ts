@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { alternar, codigoProvisorio, comCamada, novaCamada, novaJanela, paraJanela, subir, type FormJanela } from "../janela";
+import { novaJanela, paraJanela, type FormJanela } from "../janela";
+import { alternar, codigoProvisorio, comCamada, novaCamada, subir } from "../registro";
 
 const G = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 const HORA = new Date("2026-12-30T12:00:00.000Z");

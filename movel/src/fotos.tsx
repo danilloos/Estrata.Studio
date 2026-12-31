@@ -6,7 +6,7 @@ import NativeAparelho from "./nativo/NativeAparelho";
 import NativeFoto from "./nativo/NativeFoto";
 import { Aviso, Botao, s } from "./pecas";
 
-export function Fotos(p: { fotos: Foto[]; linhas: (f: Foto) => string[]; hora: () => Date; mudar: (fotos: Foto[]) => void }) {
+export function Fotos(p: { fotos: Foto[]; vazio: string; linhas: (f: Foto) => string[]; hora: () => Date; mudar: (fotos: Foto[]) => void }) {
   const [abrindo, setAbrindo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const tirar = async () => {
@@ -32,7 +32,7 @@ export function Fotos(p: { fotos: Foto[]; linhas: (f: Foto) => string[]; hora: (
       <Text style={s.apoio}>
         {p.fotos.length > 0
           ? "A foto é enviada com a logo e o texto abaixo dela. O texto acompanha o que você corrigir aqui."
-          : "Sem foto, o escritório não consegue conferir a janela."}
+          : p.vazio}
       </Text>
       {p.fotos.map((f, i) => (
         <View key={f.id} style={s.grupo}>

@@ -1,6 +1,6 @@
 # PaviTrack.Studio Campo (aplicativo de campo, Android)
 
-Aplicativo de campo do PaviTrack.Studio. Hoje a pessoa entra com o usuário do site, guarda os dados do turno e registra a janela de pavimento com fotos, sem sinal. O testemunho vem na próxima etapa. React Native puro (sem Expo) com TypeScript. Só Android, por arquivo instalável (sem loja). Não há pasta `ios/`.
+Aplicativo de campo do PaviTrack.Studio. Hoje a pessoa entra com o usuário do site, guarda os dados do turno e registra a janela de pavimento e o testemunho, com fotos, sem sinal. React Native puro (sem Expo) com TypeScript. Só Android, por arquivo instalável (sem loja). Não há pasta `ios/`.
 
 Esta pasta tem `package.json` e `package-lock.json` próprios. Bibliotecas só em `movel/node_modules`. O código puro compartilhado com o site vem de `app/lib` pelo apelido `@/lib/*`. A lista do que o aplicativo pode importar e a guarda que a vigia estão em `app/lib/campo/__tests__/pureza_movel.test.ts`.
 
@@ -13,6 +13,8 @@ O token de sessão e os dados do turno ficam num valor só, cifrado com uma chav
 Os registros ficam em outro valor cifrado (`src/fila.ts`), separados por pessoa. Sair não apaga o que falta enviar. O envio acontece só com o aplicativo aberto: a cada minuto e ao voltar para a tela. O registro enviado sai da lista depois de 7 dias.
 
 A foto é tirada pela câmera do próprio celular, por isso o aplicativo não pede a permissão de câmera (`FotoModule.kt`, `src/foto.ts`). A original fica na pasta privada do aplicativo. A estampa é desenhada ao salvar, para levar o km e a posição já corrigidos. Quando o servidor recebe o registro inteiro, as duas são apagadas do aparelho. Alguns fabricantes podem guardar uma cópia na galeria; isso depende da câmera deles. A logo da concessão é baixada ao preparar o turno. Sem ela, a estampa leva o nome da concessão.
+
+A janela é uma página só (`src/telaJanela.tsx`). O testemunho tem cinco passos (`src/telaTestemunho.tsx`). O que os dois têm em comum fica em `src/registro.ts` e `src/formulario.tsx`. O código da etiqueta reservada é digitado; o aplicativo ainda não lê o QR.
 
 O endereço do site fica em `src/instalacao.ts`.
 

@@ -3,16 +3,19 @@ import { AppState, StatusBar, View } from "react-native";
 import { criarApi, type Envio } from "./src/api";
 import { enviarPendentes, esperando } from "./src/envio";
 import { criarFila, type Registro } from "./src/fila";
-import { marcaDaEstampa } from "./src/foto";
+import { marcaDaEstampa, type FormRegistro } from "./src/foto";
 import { ENDERECO } from "./src/instalacao";
-import { novaJanela, type FormJanela } from "./src/janela";
+import { novaJanela } from "./src/janela";
 import NativeAparelho from "./src/nativo/NativeAparelho";
 import NativeCofre from "./src/nativo/NativeCofre";
 import NativeFoto from "./src/nativo/NativeFoto";
 import { s } from "./src/pecas";
+import type { TipoRegistro } from "./src/registro";
 import { criarSessao, horaDoServidor, telaDe, type Cofre, type Resultado } from "./src/sessao";
 import { TelaJanela } from "./src/telaJanela";
 import { Entrar, Inicio, PrepararTurno } from "./src/telas";
+import { TelaTestemunho } from "./src/telaTestemunho";
+import { novoTestemunho } from "./src/testemunho";
 
 const cofre = (chave: string): Cofre => ({
   ler: () => NativeCofre.ler(chave),
@@ -54,15 +57,16 @@ export default function App() {
     })();
   }, [sessao, fila]);
 
-  const [aberto, setAberto] = useState<{ form: FormJanela; motivo: string | null } | null>(null);
+  const [aberto, setAberto] = useState<{ form: FormRegistro; motivo: string | null } | null>(null);
   const usuarioId = r?.estado.pacote?.usuario.id ?? "";
-  const guardar = useCallback((form: FormJanela, ops?: Envio[]) => fila.guardar(usuarioId, form, ops), [fila, usuarioId]);
+  const guardar = useCallback((form: FormRegistro, ops?: Envio[]) => fila.guardar(usuarioId, form, ops), [fila, usuarioId]);
   const fechar = useCallback(() => setAberto(null), []);
-  const abrir = async (registro?: Registro) => {
+  const abrir = async (registro: Registro | TipoRegistro) => {
     const { estado } = r!;
-    if (!registro) {
+    if (typeof registro === "string") {
       const concessao = estado.pacote!.concessoes.find((c) => c.id === estado.concessaoId)!;
-      setAberto({ form: novaJanela(NativeAparelho.novoId(), concessao, horaDoServidor(estado)), motivo: null });
+      const novo = registro === "janela" ? novaJanela : novoTestemunho;
+      setAberto({ form: novo(NativeAparelho.novoId(), concessao, horaDoServidor(estado)), motivo: null });
       return;
     }
     try {
@@ -104,24 +108,27 @@ export default function App() {
     if (logo) void NativeFoto.guardarLogo(logo).catch(() => undefined);
   }, [logo, baixadoEm]);
 
+  const formulario = aberto && marca && {
+    motivo: aberto.motivo,
+    rodovias: concessao.rodovias,
+    marca,
+    responsavel: pacote!.usuario.nome,
+    hora: () => horaDoServidor(r!.estado),
+    guardar,
+    apagar: fila.apagar,
+    fechar,
+  };
   const tela = r && telaDe(r.estado);
   const Tela = tela && TELAS[tela];
   return (
     <View style={s.fundo}>
       <StatusBar barStyle="dark-content" />
-      {aberto && marca && tela === "inicio" ? (
-        <TelaJanela
-          key={aberto.form.id}
-          inicial={aberto.form}
-          motivo={aberto.motivo}
-          rodovias={concessao.rodovias}
-          marca={marca}
-          responsavel={pacote!.usuario.nome}
-          hora={() => horaDoServidor(r!.estado)}
-          guardar={guardar}
-          apagar={fila.apagar}
-          fechar={fechar}
-        />
+      {formulario && tela === "inicio" ? (
+        aberto.form.tipo === "janela" ? (
+          <TelaJanela key={aberto.form.id} inicial={aberto.form} {...formulario} />
+        ) : (
+          <TelaTestemunho key={aberto.form.id} inicial={aberto.form} {...formulario} />
+        )
       ) : Tela ? (
         <Tela sessao={sessao} fila={fila} enviar={enviar} abrir={(x) => void abrir(x)} estado={r.estado} aviso={r.aviso} mudou={setR} />
       ) : null}
