@@ -18,7 +18,6 @@ import { Dropzone } from "../Dropzone";
 import { AvisoConviteSemEmail } from "@/app/(admin)/admin/usuarios/AvisoConviteSemEmail";
 import { ReabrirAplicacao } from "@/app/(operacao)/aplicacoes/[id]/ReabrirAplicacao";
 import { DefinirCodigoUsina } from "@/app/(operacao)/usinas/DefinirCodigoUsina";
-import { EtiquetaEquipamento } from "@/app/(operacao)/equipamentos/[id]/EtiquetaEquipamento";
 import { FormPanel } from "../FormPanel";
 import { NovaFichaLink } from "@/app/(operacao)/fichas/NovaFichaLink";
 
@@ -69,14 +68,6 @@ describe("ícones de ação nas telas", () => {
   it("DefinirCodigoUsina: 'Salvar' leva o ícone de salvar", () => {
     render(<DefinirCodigoUsina usinaId="u1" nome="Usina Exemplo" />);
     temIcone(screen.getByRole("button", { name: "Salvar" }));
-  });
-
-  it("EtiquetaEquipamento: 'Imprimir etiqueta QR' troca o emoji pelo ícone de imprimir", () => {
-    render(<EtiquetaEquipamento qrValue="q" codigo="EQ-1" descricao="d" marca={null} />);
-    const botao = screen.getByTestId("equipamento-btn-etiqueta");
-    temIcone(botao);
-    expect(botao).not.toHaveTextContent("🖨");
-    expect(botao).toHaveTextContent("Imprimir etiqueta QR");
   });
 
   it("NovaFichaLink: '+ Nova ficha' troca o '+' pelo ícone de novo", () => {

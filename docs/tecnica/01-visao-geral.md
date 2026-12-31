@@ -54,7 +54,7 @@ O menu esconde itens por papel, mas isso não é controle de acesso. A RLS e a c
 
 ## Mapa dos módulos
 
-O menu tem 11 grupos e 48 itens (`app/lib/nav.ts`, `NAV_GROUP_ORDER` e `NAV_ITEMS`). As rotas ficam em quatro grupos de pastas em `app/app/`: `(operacao)` com 80 páginas, `(concessao)` com 6, `(admin)` com 24 e `(obras)` com 3. Todas as rotas de `(operacao)`, `(concessao)` e `(admin)` aparecem abaixo. A coluna "Rota" usa `[id]` para o identificador do registro.
+O menu tem 11 grupos e 50 itens (`app/lib/nav.ts`, `NAV_GROUP_ORDER` e `NAV_ITEMS`). As rotas ficam em quatro grupos de pastas em `app/app/`: `(operacao)` com 83 páginas, `(concessao)` com 9, `(admin)` com 24 e `(obras)` com 3. Todas as rotas de `(operacao)`, `(concessao)` e `(admin)` aparecem abaixo. A coluna "Rota" usa `[id]` para o identificador do registro.
 
 ### Operação: acompanhamento e tarefas
 
@@ -102,6 +102,7 @@ O menu tem 11 grupos e 48 itens (`app/lib/nav.ts`, `NAV_GROUP_ORDER` e `NAV_ITEM
 | Dimensionamento | Guarda o número N e as camadas por trecho. | `/dimensionamento`, `/dimensionamento/novo`, `/dimensionamento/[id]` | `pavimento/` |
 | Recebimento de testemunhos | O laboratório confere as peças de cada envio. | `/recebimento` | `testemunho/` |
 | Amostras | Registra a amostra na coleta, envia com guia e registra a chegada no laboratório. | `/amostras`, `/amostras/nova`, `/amostras/[id]`, `/amostras/envios/nova`, `/amostras/envios/[id]` | `amostra_campo/`, `domain/amostra/` |
+| Etiquetas | Mostra o catálogo das cinco etiquetas de 60 × 40 mm e imprime uma de teste. | `/etiquetas` | `etiquetas/` |
 | Laboratórios | Cadastro de laboratórios. | `/laboratorios`, `/laboratorios/novo`, `/laboratorios/[id]` | `laboratorio/` |
 | Equipamentos | Cadastro de equipamentos e calibração. | `/equipamentos`, `/equipamentos/novo`, `/equipamentos/[id]` | `equipamento/` |
 
@@ -153,7 +154,7 @@ Outras rotas ficam fora desses três grupos:
 - `(auth)`: `/login`, `/convite`, `/recuperar-senha`, `/recuperar-senha/nova`, `/restaurar-conta`, `/restaurar-conta/nova`.
 - `(obras)`: `/obras` (escolha de obra com mapa), `/painel` (painel do cliente) e `/clientes` (escolha de cliente do Master Admin).
 - Públicas: `/c` e `/c/[codigo]` (ticket digital da carga), `/termos`, `/privacidade`, `/privacidade/[slug]`. A rota `/aceite` pede o aceite dos Termos.
-- Impressão: `/etiquetas/testemunho`, `/etiquetas/concreto`, `/etiquetas/amostra`, `/guias/testemunho` e `/guias/amostra`.
+- Impressão: `/etiquetas/testemunho`, `/etiquetas/concreto`, `/etiquetas/amostra`, `/etiquetas/equipamento`, `/etiquetas/jazida`, `/etiquetas/teste`, `/etiquetas/catalogo`, `/guias/testemunho` e `/guias/amostra`.
 - API: 18 route handlers em `app/app/api/`, entre eles `/api/sync` (fila offline), `/api/health` e `/api/fichas/[id]/export`.
 
 ## Caminho do material

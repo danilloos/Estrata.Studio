@@ -28,6 +28,11 @@ describe("logomarca", () => {
     expect(cores(container)).toEqual(["currentColor", destaque]);
   });
 
+  it("a letra encosta na borda do quadro: o desenho não corta o último \"o\" quando a largura cai em fração de ponto", () => {
+    const { container } = render(<BrandWordmark size={10} variant="mono" />);
+    expect(container.querySelector("svg")).toHaveClass("overflow-visible");
+  });
+
   it("só o destaque pulsa, e só quando pedido", () => {
     expect(render(<BrandLockup />).container.querySelectorAll(".brand-loader-ring")).toHaveLength(0);
     const { container } = render(<BrandLockup animated />);

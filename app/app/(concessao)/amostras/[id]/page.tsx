@@ -1,7 +1,7 @@
 /** Tela — Uma amostra (migration 0254): dados da coleta, chegada ao laboratório, decisão do gestor e fichas de ensaio. */
 
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import {
   ehSoLaboratorio,
   getActiveObraId,
@@ -18,6 +18,7 @@ import { ENSAIO_ROTULO, exigeFoto, MATERIAL_ROTULO, rotuloOrigem } from "@/lib/d
 import { formatDecimalAte } from "@/lib/domain/format";
 import { dataHora, paraCampoLocal } from "@/lib/domain/testemunho/extracao";
 import { FICHA_STATUS_LABEL, type FichaStatus } from "@/lib/ficha/status";
+import { lerAmostraDeJazida } from "@/lib/jazida_amostragem/queries";
 import { listLaboratorios } from "@/lib/laboratorio/queries";
 import { HistoricoChegada } from "@/components/amostra/HistoricoChegada";
 import { SeloAmostra } from "@/components/amostra/SeloAmostra";
@@ -42,7 +43,12 @@ export default async function AmostraPage(props: { params: Promise<{ id: string 
   const [{ id }, { qr }] = await Promise.all([props.params, props.searchParams]);
   if (!UUID.test(id)) notFound();
   const [r, historico] = await Promise.all([lerAmostra(id), lerHistorico(id)]);
-  if (r.ok && !r.amostra) notFound();
+  if (r.ok && !r.amostra) {
+    // O QR da etiqueta de amostra de jazida também aponta para cá.
+    const deJazida = await lerAmostraDeJazida(id);
+    if (deJazida) redirect(`/jazidas/${deJazida.jazidaId}`);
+    notFound();
+  }
   if (!r.ok || !r.amostra || !historico) {
     return (
       <div className="p-4 lg:p-6 max-w-[1400px] mx-auto">
