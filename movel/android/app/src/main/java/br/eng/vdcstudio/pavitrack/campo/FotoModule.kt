@@ -13,6 +13,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.media.ExifInterface
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import com.facebook.react.bridge.BaseActivityEventListener
@@ -23,6 +24,8 @@ import com.facebook.react.bridge.ReadableMap
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlin.concurrent.thread
 import kotlin.math.abs
 import kotlin.math.max
@@ -41,10 +44,14 @@ class FotoModule(private val contexto: ReactApplicationContext) : NativeFotoSpec
   /** A câmera aberta agora: quem espera e o arquivo que ela vai preencher. */
   private var esperando: Pair<Promise, File>? = null
 
+  /** A escolha de onde salvar, aberta agora: quem espera e o que escrever no arquivo. */
+  private var salvando: Pair<Promise, (ZipOutputStream) -> Int>? = null
+
   init {
     contexto.addActivityEventListener(
         object : BaseActivityEventListener() {
           override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
+            if (requestCode == PEDIDO_SALVAR) return salvar(if (resultCode == Activity.RESULT_OK) data?.data else null)
             if (requestCode != PEDIDO) return
             val (promise, arquivo) = esperando ?: return
             esperando = null
@@ -119,6 +126,52 @@ class FotoModule(private val contexto: ReactApplicationContext) : NativeFotoSpec
     val ficam = List(emUso.size()) { emUso.getString(it) }.toSet()
     fotos.listFiles()?.filter { it.name.substringBefore('.') !in ficam }?.forEach { it.delete() }
     promise.resolve(null)
+  }
+
+  override fun exportar(nome: String, texto: String, dados: String, fotos: ReadableArray, promise: Promise) {
+    if (salvando != null) return promise.reject("SALVAR", "Já há um arquivo sendo salvo")
+    try {
+      val tela = checkNotNull(contexto.currentActivity) { "Aplicativo sem tela" }
+      val lista = List(fotos.size()) { fotos.getMap(it)!!.let { f -> File(this.fotos, "${f.getString("id")}.jpg") to f.getString("nome")!! } }
+      salvando = promise to { zip ->
+        for ((entrada, conteudo) in listOf("registros.txt" to texto, "registros.json" to dados)) {
+          zip.putNextEntry(ZipEntry(entrada))
+          zip.write(conteudo.toByteArray())
+        }
+        val prontas = lista.filter { (arquivo) -> arquivo.exists() }
+        for ((arquivo, entrada) in prontas) {
+          zip.putNextEntry(ZipEntry("fotos/$entrada"))
+          arquivo.inputStream().use { it.copyTo(zip) }
+        }
+        prontas.size
+      }
+      tela.startActivityForResult(
+          Intent(Intent.ACTION_CREATE_DOCUMENT)
+              .addCategory(Intent.CATEGORY_OPENABLE)
+              .setType("application/zip")
+              .putExtra(Intent.EXTRA_TITLE, nome),
+          PEDIDO_SALVAR,
+      )
+    } catch (e: Exception) {
+      salvando = null
+      promise.reject("SALVAR", e)
+    }
+  }
+
+  private fun salvar(destino: Uri?) {
+    val (promise, escrever) = salvando ?: return
+    salvando = null
+    if (destino == null) return promise.resolve(-1)
+    thread {
+      try {
+        val saida = checkNotNull(contexto.contentResolver.openOutputStream(destino)) { "Destino não abriu" }
+        promise.resolve(ZipOutputStream(saida.buffered()).use(escrever))
+      } catch (e: Throwable) {
+        // Arquivo pela metade parece bom e não é: some.
+        runCatching { DocumentsContract.deleteDocument(contexto.contentResolver, destino) }
+        promise.reject("SALVAR", e)
+      }
+    }
   }
 
   private fun arquivoOriginal(id: String) = File(fotos, "$id.original.jpg")
@@ -235,6 +288,7 @@ class FotoModule(private val contexto: ReactApplicationContext) : NativeFotoSpec
   companion object {
     const val NAME = "Foto"
     private const val PEDIDO = 4101
+    private const val PEDIDO_SALVAR = 4103
     private const val ESPERA_MS = 20_000
     private const val LADO_MAIOR = 2000
     private const val QUALIDADE = 85

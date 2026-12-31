@@ -14,12 +14,11 @@ import { FAIXA_ROTULO, SENTIDO_ROTULO } from "@/lib/domain/testemunho/reserva";
 import { SEGMENTO_TIPO_PISTA_LABEL } from "@/lib/segmento/schema";
 import { TRECHO_PISTA_LABEL } from "@/lib/trecho/status";
 import type { Envio } from "./api";
-import { nomeDaCamada } from "./desenho";
 import { fotosDe, linhasDaEstampa, type FormRegistro, type Marca } from "./foto";
 import NativeAparelho from "./nativo/NativeAparelho";
 import NativeFoto from "./nativo/NativeFoto";
 import { Aviso, Botao, Campo, Escolha, s, type Opcao } from "./pecas";
-import { alternar, comCamada, novaCamada, subir, type Erros, type FormCamada, type FormComum, type Pronto } from "./registro";
+import { alternar, comCamada, nomeDaCamada, novaCamada, subir, type Erros, type FormCamada, type FormComum, type Pronto } from "./registro";
 
 /** Pausa na digitação que grava o rascunho. */
 const ESPERA_MS = 400;

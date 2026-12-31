@@ -82,8 +82,8 @@ android {
         applicationId "br.eng.vdcstudio.pavitrack.campo"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 5
-        versionName "0.5.0"
+        versionCode 6
+        versionName "0.6.0"
     }
     // Nenhuma chave de assinatura mora neste repositório. `signingConfigs.debug` é a chave de depuração que o
     // Android Gradle Plugin cria sozinho em ~/.android/debug.keystore (por máquina). Serve só para o APK de teste.

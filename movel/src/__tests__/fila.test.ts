@@ -118,11 +118,13 @@ describe("fila de envio", () => {
     const com = (n: number, f: number) => ({ ...form(G(n)), fotos: [{ id: G(f), tiradaEm: AGORA.toISOString() }] });
     const f = await nova();
     await f.guardar(EU, com(1, 4), [janela(1), foto(1, 4)]);
-    await f.guardar(EU, com(2, 5));
+    await f.guardar(EU, com(2, 5), [], "Fiscal");
     await f.guardar(OUTRO, com(3, 6));
     expect(f.fotosEmUso()).toEqual([G(4), G(5), G(6)]);
+    expect(f.naoEnviados().map((r) => r.usuarioNome)).toEqual(["", "Fiscal", ""]);
     await subir(f);
     expect(f.fotosEmUso()).toEqual([G(5), G(6)]);
+    expect(f.naoEnviados().map((r) => r.id)).toEqual([G(2), G(3)]);
     expect(criarFila(cofre, { enviar }).fotosEmUso()).toBeNull();
   });
 

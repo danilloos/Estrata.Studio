@@ -10,7 +10,13 @@ O nome do aplicativo na tela é "PaviTrack.Studio Campo" e o pacote do Android �
 
 O token de sessão e os dados do turno ficam num valor só, cifrado com uma chave do Android Keystore (`CofreModule.kt`, `src/sessao.ts`). A senha nunca é guardada. Sair apaga esse valor.
 
+Depois de 12 horas sem resposta do servidor, a sessão vence no aparelho (`venceu`, em `src/sessao.ts`). A pessoa entra com a senha para criar registro e enviar. O registro aberto e os rascunhos podem ser terminados antes disso. Com sinal, o aplicativo fala com o servidor pelo menos uma vez por hora enquanto está aberto. O relógio do celular atrasado mais de 12 horas também vence a sessão.
+
+Com dados guardados, o aplicativo pede o bloqueio do próprio celular (digital, rosto ou PIN) ao abrir e ao voltar depois de 5 minutos fora (`src/bloqueio.tsx`). Celular sem bloqueio de tela é recusado.
+
 Os registros ficam em outro valor cifrado (`src/fila.ts`), separados por pessoa. Sair não apaga o que falta enviar. O envio acontece só com o aplicativo aberto: a cada minuto e ao voltar para a tela. O registro enviado sai da lista depois de 7 dias.
+
+Quem perdeu o acesso ao sistema salva num `.zip` o que falta enviar (`src/arquivo.ts`, `src/exportar.ts`): `registros.txt` para ler, `registros.json` com os dados completos e a pasta `fotos`. O arquivo leva os registros de todas as pessoas que usaram o celular. A pessoa escolhe onde salvar, e o arquivo sai da proteção do aplicativo. O site não importa esse arquivo.
 
 A foto é tirada pela câmera do próprio celular, por isso o aplicativo não pede a permissão de câmera (`FotoModule.kt`, `src/foto.ts`). A original fica na pasta privada do aplicativo. A estampa é desenhada ao salvar, para levar o km e a posição já corrigidos. Quando o servidor recebe o registro inteiro, as duas são apagadas do aparelho. Alguns fabricantes podem guardar uma cópia na galeria; isso depende da câmera deles. A logo da concessão é baixada ao preparar o turno. Sem ela, a estampa leva o nome da concessão.
 

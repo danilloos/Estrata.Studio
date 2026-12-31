@@ -1,9 +1,9 @@
 /** Corte do pavimento: barra proporcional à espessura e a lista das camadas, de cima para baixo. Cores iguais às do site. */
 import { StyleSheet, Text, View } from "react-native";
-import { espessuraTotalCm, FUNCAO_PAVIMENTO_ROTULO, rotuloMaterial } from "@/lib/domain/sondagem/janela_pavimento";
+import { espessuraTotalCm } from "@/lib/domain/sondagem/janela_pavimento";
 import { lerNumero } from "@/lib/domain/malha/numeros";
 import { CHART_COLORS } from "@/lib/theme/chart-colors";
-import type { FormCamada } from "./registro";
+import { nomeDaCamada, type FormCamada } from "./registro";
 import { COR } from "./tema";
 
 /** Mesma escolha de `app/components/sondagem/materiais.tsx`. Macadame usa o ciano da marca (`--chart-cyan`). */
@@ -21,11 +21,6 @@ const corDe = (c: FormCamada) => (c.funcao === "subleito" ? CHART_COLORS.lichen 
 
 /** Quantas linhas cabem na lista sem empurrar o formulário para fora da tela. */
 const LINHAS = 5;
-
-export function nomeDaCamada(c: FormCamada): string {
-  const material = rotuloMaterial(c.materialCod, c.materialTexto);
-  return [FUNCAO_PAVIMENTO_ROTULO[c.funcao] ?? "Camada", material].filter(Boolean).join(": ");
-}
 
 export function Corte({ camadas }: { camadas: FormCamada[] }) {
   const medidas = camadas.map((c) => ({ c, cm: lerNumero(c.espessuraCm) ?? 0 }));
