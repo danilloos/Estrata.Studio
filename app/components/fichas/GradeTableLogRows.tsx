@@ -160,8 +160,9 @@ onChange(rawRows.filter((_, i) => i !== rowIdx));
 };
 
 return (
+// `contain-inline-size`: sem ele, a soma das colunas alarga a grade de fora e o cabeçalho da ficha sai da tela.
 <div
-className="my-2 rounded border border-subtle bg-paper overflow-hidden"
+className="my-2 rounded border border-subtle bg-paper overflow-hidden contain-inline-size"
 data-testid={`grade-table-log-rows-${campo.name}`}
 data-tipo="table_log_rows"
 >

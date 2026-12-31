@@ -41,6 +41,15 @@ function buildCampo(overrides: Partial<Campo> = {}): Campo {
 }
 
 describe("GradeTableLogRows — render", () => {
+  it("a largura das colunas não alarga a grade de fora: o cabeçalho da ficha continua na tela", () => {
+    render(
+      <GradeTableLogRows campo={buildCampo()} value={[{}]} severidade={null} isReadOnly={false} atributosContext={{}} onChange={() => {}} />
+    );
+    const caixa = screen.getByTestId("grade-table-log-rows-registros");
+    expect(caixa.className).toContain("contain-inline-size");
+    expect(caixa.querySelector("table")!.parentElement!.className).toContain("overflow-x-auto");
+  });
+
   it("estado vazio mostra mensagem 'Nenhum registro ainda'", () => {
     render(
       <GradeTableLogRows
