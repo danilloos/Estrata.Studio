@@ -18,6 +18,8 @@ export const LISTA_PERMITIDA = [
   "lib/offline/envelope.ts",
   "lib/campo/protocolo.ts",
   "lib/campo/acesso.ts",
+  "lib/domain/carga/estampa.ts",
+  "lib/domain/format.ts",
   "lib/domain/sondagem/janela_pavimento.ts",
   "lib/domain/malha/numeros.ts",
   "lib/domain/testemunho/reserva.ts",

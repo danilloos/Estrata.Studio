@@ -62,7 +62,7 @@ describe("identificação do aplicativo", () => {
 });
 
 describe("permissões do Android", () => {
-  it("o manifesto principal pede só a internet e a localização (sem câmera por enquanto)", () => {
+  it("o manifesto principal pede só a internet e a localização: a foto é tirada pela câmera do próprio celular", () => {
     const manifesto = readFileSync(path.resolve(__dirname, "../../android/app/src/main/AndroidManifest.xml"), "utf8");
     expect([...manifesto.matchAll(/uses-permission[^>]*android:name="([^"]+)"/g)].map((p) => p[1])).toEqual([
       "android.permission.INTERNET",

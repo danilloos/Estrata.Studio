@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A única pasta em que a câmera do celular pode gravar, e só no arquivo que o aplicativo indicar. -->
+<paths>
+    <files-path name="fotos" path="fotos/" />
+</paths>

@@ -66,6 +66,32 @@ describe("chamadas ao site", () => {
     expect(await api.enviar(op, "tok")).toMatchObject({ ok: false, codigo: "aguardando", erro: "Falta a foto." });
   });
 
+  it("a foto vai como arquivo, com mais tempo de espera e sem dizer que é JSON", async () => {
+    vi.useFakeTimers();
+    const foto = { kind: "foto", id: "f", sondagemId: "x", tipo: "foto", uri: "file:///fotos/f.jpg" } as const;
+    buscar.mockResolvedValueOnce(json({ ok: true, sondagemId: "x", inserted: true }));
+    expect(await api.enviar(foto, "tok")).toEqual({ ok: true, avisos: [] });
+    const [url, init] = buscar.mock.calls[0]!;
+    expect(url).toBe("https://site.exemplo.invalid/api/movel/foto");
+    // Aqui é o FormData do Node; o tipo do React Native não tem leitura.
+    const corpo = init?.body as unknown as { get(k: string): unknown; has(k: string): boolean };
+    expect(["id", "sondagemId", "tipo"].map((k) => corpo.get(k))).toEqual(["f", "x", "foto"]);
+    expect(corpo.has("foto")).toBe(true);
+    const cabecalho = new Headers(init?.headers);
+    expect(cabecalho.has("content-type")).toBe(false);
+    expect(cabecalho.get("authorization")).toBe("Bearer tok");
+
+    buscar.mockImplementation(
+      (_u, i) => new Promise((_ok, nao) => i?.signal?.addEventListener("abort", () => nao(new Error("abortado")))),
+    );
+    let fim: unknown = null;
+    void api.enviar(foto, "tok").then((r) => (fim = r));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(fim).toBeNull();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(fim).toMatchObject({ codigo: "rede" });
+  });
+
   it("pacote manda o token no cabeçalho; sair nunca falha", async () => {
     buscar.mockRejectedValue(new Error("x"));
     await api.pacote("tok");

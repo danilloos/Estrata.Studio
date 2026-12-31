@@ -14,6 +14,12 @@ export const COR = {
 
 const dois = (n: number) => String(n).padStart(2, "0");
 
+/** "30/12/2026 14:05" em Brasília (sem horário de verão desde 2019), seja qual for o fuso do aparelho. */
+export function diaHoraBrasilia(iso: string): string {
+  const d = new Date(Date.parse(iso) - 3 * 3_600_000);
+  return `${dois(d.getUTCDate())}/${dois(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${dois(d.getUTCHours())}:${dois(d.getUTCMinutes())}`;
+}
+
 /** "30/12 às 14h05", na hora do aparelho. */
 export function dataHora(iso: string): string {
   const d = new Date(iso);

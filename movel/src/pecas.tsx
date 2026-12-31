@@ -171,6 +171,7 @@ export const s = StyleSheet.create({
   botaoSecundario: { borderWidth: 1, borderColor: COR.acao, backgroundColor: COR.papel },
   botaoTexto: { fontSize: 18, fontWeight: "600", textAlign: "center" },
   desligado: { opacity: 0.55 },
+  foto: { width: "100%", aspectRatio: 4 / 3, borderRadius: 4, backgroundColor: COR.linha },
   aviso: { fontSize: 17, lineHeight: 25, color: COR.erro },
   opcao: {
     minHeight: 64,

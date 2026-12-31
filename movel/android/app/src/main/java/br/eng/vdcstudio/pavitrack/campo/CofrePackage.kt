@@ -12,11 +12,12 @@ class CofrePackage : BaseReactPackage() {
     when (name) {
       CofreModule.NAME -> CofreModule(reactContext)
       AparelhoModule.NAME -> AparelhoModule(reactContext)
+      FotoModule.NAME -> FotoModule(reactContext)
       else -> null
     }
 
   override fun getReactModuleInfoProvider() = ReactModuleInfoProvider {
-    listOf(CofreModule.NAME, AparelhoModule.NAME).associateWith {
+    listOf(CofreModule.NAME, AparelhoModule.NAME, FotoModule.NAME).associateWith {
       ReactModuleInfo(
         name = it,
         className = it,
