@@ -18,12 +18,14 @@ const EstadoSchema = z.object({
   pacote: PacoteSchema.nullable(),
   /** Hora do aparelho em que o pacote chegou. */
   baixadoEm: z.string().nullable(),
+  /** Última vez que o servidor respondeu a esta pessoa, na hora do aparelho. */
+  contatoEm: z.string().nullable().default(null),
   concessaoId: z.string().nullable(),
 });
 export type Estado = z.infer<typeof EstadoSchema>;
 export type Resultado = { estado: Estado; aviso: Falha | null };
 
-const VAZIO: Estado = { email: "", token: null, pacote: null, baixadoEm: null, concessaoId: null };
+const VAZIO: Estado = { email: "", token: null, pacote: null, baixadoEm: null, contatoEm: null, concessaoId: null };
 
 export function telaDe(e: Estado): "entrar" | "preparar" | "inicio" {
   if (!e.token) return "entrar";
@@ -35,6 +37,25 @@ export function horaDoServidor({ pacote, baixadoEm }: Estado, agora = new Date()
   if (!pacote || !baixadoEm) return agora;
   return new Date(agora.getTime() + Date.parse(pacote.serverNow) - Date.parse(baixadoEm));
 }
+
+const HORA_MS = 3_600_000;
+const VENCEU: Falha = {
+  ok: false,
+  codigo: "unauthorized",
+  erro: "Este celular ficou mais de 12 horas sem falar com o sistema. Entre com a senha para fazer registros novos e enviar os que faltam.",
+};
+
+/**
+ * Relógio atrasado além do limite também vence. Quem acerta o relógio aos poucos ganha tempo no aparelho, mas não acesso:
+ * é o servidor que aceita ou recusa cada envio.
+ */
+export function semContato({ contatoEm, baixadoEm }: Estado, horas: number, agora = new Date()): boolean {
+  const ultimo = contatoEm ?? baixadoEm;
+  return ultimo !== null && Math.abs(agora.getTime() - Date.parse(ultimo)) > horas * HORA_MS;
+}
+
+/** Turno inteiro sem sinal é o limite (DECISÃO-367): depois dele, só a senha libera registro novo e envio. */
+export const venceu = (estado: Estado, agora?: Date) => semContato(estado, 12, agora);
 
 /** Mantém a escolha se ainda vale; senão, a única concessão em que a pessoa grava; senão, ela escolhe. */
 function concessaoValida(pacote: Pacote, atual: string | null): string | null {
@@ -54,10 +75,15 @@ export function criarSessao(cofre: Cofre, api: Api, agora: () => Date = () => ne
 
   async function atualizar(): Promise<Resultado> {
     if (!estado.token) return { estado, aviso: null };
+    if (venceu(estado, agora())) {
+      await guardar({ ...estado, token: null });
+      return { estado, aviso: VENCEU };
+    }
     const r = await api.pacote(estado.token);
     if (r.ok) {
       const concessaoId = concessaoValida(r.pacote, estado.concessaoId);
-      return { estado: await guardar({ ...estado, pacote: r.pacote, baixadoEm: agora().toISOString(), concessaoId }), aviso: null };
+      const agoraIso = agora().toISOString();
+      return { estado: await guardar({ ...estado, pacote: r.pacote, baixadoEm: agoraIso, contatoEm: agoraIso, concessaoId }), aviso: null };
     }
     // Sessão terminada: pede a senha de novo e mantém os dados desta pessoa.
     if (r.codigo === "unauthorized") await guardar({ ...estado, token: null });
@@ -78,7 +104,7 @@ export function criarSessao(cofre: Cofre, api: Api, agora: () => Date = () => ne
       const email = emailDigitado.trim().toLowerCase();
       const r = await api.entrar(email, senha);
       if (!r.ok) return { estado, aviso: r };
-      await guardar({ ...(email === estado.email ? estado : VAZIO), email, token: r.token });
+      await guardar({ ...(email === estado.email ? estado : VAZIO), email, token: r.token, contatoEm: agora().toISOString() });
       return atualizar();
     },
     atualizar,

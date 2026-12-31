@@ -12,6 +12,7 @@ const RegistroSchema = z.object({
   /** O mesmo `sondagemId` das operações: é a chave que impede o registro repetido no servidor. */
   id: z.string(),
   usuarioId: z.string(),
+  usuarioNome: z.string().default(""),
   criadoEm: z.string(),
   /** O que a pessoa digitou: reabre a tela no mesmo ponto. */
   form: z.custom<FormRegistro>((v) => typeof v === "object" && v !== null && "tipo" in v),
@@ -35,6 +36,21 @@ export function situacaoDe(r: Registro): "rascunho" | "espera" | "enviado" | "re
   if (r.ops.length === 0) return "rascunho";
   if (r.enviadas === r.ops.length) return "enviado";
   return r.recusa ? "recusado" : "espera";
+}
+
+/** A situação, como a pessoa lê na lista e no arquivo. */
+export function frase(r: Registro): string {
+  switch (situacaoDe(r)) {
+    case "rascunho":
+      return "Rascunho. Falta salvar para enviar.";
+    case "enviado":
+      return "Enviado";
+    case "recusado":
+      return `O sistema não aceitou: ${r.recusa}`;
+    default:
+      if (r.enviadas > 0) return `Dados enviados. Falta enviar ${r.form.tipo === "janela" ? "a foto" : "a foto ou a extração"}.`;
+      return r.semResposta ? "Enviado sem confirmação. O aplicativo confere sozinho quando houver sinal." : "Guardado neste celular";
+  }
 }
 
 export const podeEditar = (r: Registro) => r.enviadas === 0 && !r.semResposta;
@@ -112,11 +128,13 @@ export function criarFila(cofre: Cofre, api: Pick<Api, "enviar">, agora: () => D
       registros = lidos.filter((r) => !r.enviadoEm || Date.parse(r.enviadoEm) > corte);
     },
     lista: (usuarioId: string): Registro[] => (registros ?? []).filter((r) => r.usuarioId === usuarioId),
+    /** O que ainda não chegou inteiro ao servidor, de todas as pessoas que usaram este celular. */
+    naoEnviados: (): Registro[] => (registros ?? []).filter((r) => situacaoDe(r) !== "enviado"),
     /** Fotos que o aparelho ainda precisa guardar, de todas as pessoas. `null` até ler o cofre: aí nenhuma pode ser apagada. */
     fotosEmUso: (): string[] | null =>
       registros && registros.filter((r) => situacaoDe(r) !== "enviado").flatMap((r) => fotosGuardadas(r.form).map((f) => f.id)),
     /** Sem `ops`, é rascunho e não sobe. Registro novo entra no fim; o que ainda pode mudar fica no lugar dele. */
-    guardar: (usuarioId: string, form: FormRegistro, ops: Envio[] = []) =>
+    guardar: (usuarioId: string, form: FormRegistro, ops: Envio[] = [], usuarioNome = "") =>
       mudar((rs) => {
         const { id } = form;
         const antes = rs.find((r) => r.id === id);
@@ -124,6 +142,7 @@ export function criarFila(cofre: Cofre, api: Pick<Api, "enviar">, agora: () => D
         const novo: Registro = {
           id,
           usuarioId,
+          usuarioNome,
           criadoEm: antes?.criadoEm ?? agora().toISOString(),
           form,
           ops,

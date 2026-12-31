@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Pacote } from "@/lib/campo/acesso";
 import type { Api, Falha } from "../api";
-import { criarSessao, horaDoServidor, telaDe, type Cofre } from "../sessao";
+import { criarSessao, horaDoServidor, telaDe, venceu, type Cofre } from "../sessao";
 
 const P1 = "00000000-0000-4000-8000-000000000001";
 const P2 = "00000000-0000-4000-8000-000000000002";
@@ -33,7 +33,7 @@ const cofre: Cofre = {
   },
 };
 const api = { entrar: vi.fn<Api["entrar"]>(), pacote: vi.fn<Api["pacote"]>(), enviar: vi.fn<Api["enviar"]>(), sair: vi.fn<Api["sair"]>() };
-const nova = () => criarSessao(cofre, api, () => new Date("2026-12-30T12:00:05.000Z"));
+const nova = (agora = "2026-12-30T12:00:05.000Z") => criarSessao(cofre, api, () => new Date(agora));
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -126,6 +126,38 @@ describe("sessão do aplicativo", () => {
     expect(api.sair).toHaveBeenCalledWith("tok-1");
     expect(guardado).toBeNull();
     expect(telaDe(estado)).toBe("entrar");
+  });
+
+  it("vence depois de 12 horas sem falar com o servidor, ou com o relógio atrasado de propósito", async () => {
+    const { estado } = await nova().entrar("a@exemplo.invalid", "x");
+    expect(venceu(estado, new Date("2026-12-31T00:00:00.000Z"))).toBe(false);
+    expect(venceu(estado, new Date("2026-12-31T00:00:06.000Z"))).toBe(true);
+    expect(venceu(estado, new Date("2026-12-29T23:00:00.000Z"))).toBe(true);
+  });
+
+  it("vencida, nem o sinal de volta destrava sem a senha; os dados continuam no aparelho", async () => {
+    await nova().entrar("a@exemplo.invalid", "x");
+    api.pacote.mockClear();
+    const s = nova("2026-12-31T06:00:00.000Z");
+    await s.abrir();
+    const r = await s.atualizar();
+    expect(api.pacote).not.toHaveBeenCalled();
+    expect(telaDe(r.estado)).toBe("entrar");
+    expect(r.aviso?.erro).toMatch(/12 horas/);
+    expect(r.estado.pacote).not.toBeNull();
+
+    // A senha conferida pelo servidor recomeça a contagem, mesmo se os dados não baixarem logo depois.
+    api.pacote.mockResolvedValue(falha("rede"));
+    expect(telaDe((await s.entrar("a@exemplo.invalid", "x")).estado)).toBe("inicio");
+    expect(telaDe((await s.atualizar()).estado)).toBe("inicio");
+  });
+
+  it("dados guardados pela versão anterior contam a partir da última vez que foram baixados", async () => {
+    await nova().entrar("a@exemplo.invalid", "x");
+    const antigo = JSON.parse(guardado!);
+    delete antigo.contatoEm;
+    guardado = JSON.stringify(antigo);
+    expect(venceu(await nova().abrir(), new Date("2026-12-31T06:00:00.000Z"))).toBe(true);
   });
 
   it("cofre ilegível ou de forma antiga começa do zero", async () => {

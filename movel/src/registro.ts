@@ -72,6 +72,11 @@ export function novaCamada(id: string): FormCamada {
   return { id, funcao: "", materialCod: "", materialTexto: "", tipoCamadaOutro: "", espessuraCm: "", descricao: "", estados: [], estadoOutroTexto: "" };
 }
 
+export function nomeDaCamada(c: FormCamada): string {
+  const material = rotuloMaterial(c.materialCod, c.materialTexto);
+  return [FUNCAO_PAVIMENTO_ROTULO[c.funcao] ?? "Camada", material].filter(Boolean).join(": ");
+}
+
 /** Troca de lugar com a camada de cima. */
 export const subir = <T>(lista: readonly T[], i: number): T[] => [...lista.slice(0, i - 1), lista[i]!, lista[i - 1]!, ...lista.slice(i + 1)];
 

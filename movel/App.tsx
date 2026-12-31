@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppState, StatusBar, View } from "react-native";
 import { criarApi, type Envio } from "./src/api";
+import { TelaBloqueio, useBloqueio } from "./src/bloqueio";
 import { enviarPendentes, esperando } from "./src/envio";
 import { criarFila, type Registro } from "./src/fila";
 import { marcaDaEstampa, type FormRegistro } from "./src/foto";
@@ -11,7 +12,7 @@ import NativeCofre from "./src/nativo/NativeCofre";
 import NativeFoto from "./src/nativo/NativeFoto";
 import { s } from "./src/pecas";
 import type { TipoRegistro } from "./src/registro";
-import { criarSessao, horaDoServidor, telaDe, type Cofre, type Resultado } from "./src/sessao";
+import { criarSessao, horaDoServidor, semContato, telaDe, venceu, type Cofre, type Resultado } from "./src/sessao";
 import { TelaJanela } from "./src/telaJanela";
 import { Entrar, Inicio, PrepararTurno } from "./src/telas";
 import { TelaTestemunho } from "./src/telaTestemunho";
@@ -22,7 +23,7 @@ const cofre = (chave: string): Cofre => ({
   gravar: (valor) => NativeCofre.gravar(chave, valor),
   apagar: () => NativeCofre.apagar(chave),
 });
-/** Com registro esperando e o aplicativo aberto, tenta de novo a cada minuto. */
+/** Com o aplicativo aberto, confere a cada minuto se há o que enviar ou se o servidor ficou tempo demais sem responder. */
 const INTERVALO_MS = 60_000;
 const TELAS = { entrar: Entrar, preparar: PrepararTurno, inicio: Inicio };
 
@@ -58,12 +59,13 @@ export default function App() {
   }, [sessao, fila]);
 
   const [aberto, setAberto] = useState<{ form: FormRegistro; motivo: string | null } | null>(null);
-  const usuarioId = r?.estado.pacote?.usuario.id ?? "";
-  const guardar = useCallback((form: FormRegistro, ops?: Envio[]) => fila.guardar(usuarioId, form, ops), [fila, usuarioId]);
+  const { id: usuarioId, nome: usuarioNome } = r?.estado.pacote?.usuario ?? { id: "", nome: "" };
+  const guardar = useCallback((form: FormRegistro, ops?: Envio[]) => fila.guardar(usuarioId, form, ops, usuarioNome), [fila, usuarioId, usuarioNome]);
   const fechar = useCallback(() => setAberto(null), []);
   const abrir = async (registro: Registro | TipoRegistro) => {
     const { estado } = r!;
     if (typeof registro === "string") {
+      if (venceu(estado)) return setR(await sessao.atualizar());
       const concessao = estado.pacote!.concessoes.find((c) => c.id === estado.concessaoId)!;
       const novo = registro === "janela" ? novaJanela : novoTestemunho;
       setAberto({ form: novo(NativeAparelho.novoId(), concessao, horaDoServidor(estado)), motivo: null });
@@ -79,18 +81,21 @@ export default function App() {
   };
 
   const enviar = useCallback(() => enviarPendentes(sessao, fila), [sessao, fila]);
-  const haEspera = !!r?.estado.token && esperando(fila, r.estado) > 0;
+  // Com formulário aberto, nada disto roda: quem passou das 12 horas termina o registro antes de entrar de novo.
   useEffect(() => {
-    if (!haEspera || aberto) return;
+    if (!r?.estado.token || aberto) return;
     // Rodada automática: falha de rede é o normal na pista e não vira aviso.
-    const rodar = () => void enviar().then((n) => setR(n.aviso?.codigo === "rede" ? { ...n, aviso: null } : n));
+    const rodar = () => {
+      if (esperando(fila, r.estado) > 0 || semContato(r.estado, 1)) void enviar().then((n) => setR(n.aviso?.codigo === "rede" ? { ...n, aviso: null } : n));
+    };
+    if (venceu(r.estado)) rodar();
     const relogio = setInterval(() => AppState.currentState === "active" && rodar(), INTERVALO_MS);
     const volta = AppState.addEventListener("change", (s) => s === "active" && rodar());
     return () => {
       clearInterval(relogio);
       volta.remove();
     };
-  }, [haEspera, aberto, enviar]);
+  }, [r, aberto, enviar, fila]);
 
   // A cada mudança e sem formulário aberto: some a original do que já chegou ao servidor e a sobra do que foi apagado.
   useEffect(() => {
@@ -118,20 +123,24 @@ export default function App() {
     apagar: fila.apagar,
     fechar,
   };
-  const tela = r && telaDe(r.estado);
-  const Tela = tela && TELAS[tela];
+  const Tela = r && TELAS[telaDe(r.estado)];
+  const { seguro, barrado, liberar } = useBloqueio(r && (!!r.estado.pacote || fila.naoEnviados().length > 0));
   return (
     <View style={s.fundo}>
       <StatusBar barStyle="dark-content" />
-      {formulario && tela === "inicio" ? (
-        aberto.form.tipo === "janela" ? (
-          <TelaJanela key={aberto.form.id} inicial={aberto.form} {...formulario} />
-        ) : (
-          <TelaTestemunho key={aberto.form.id} inicial={aberto.form} {...formulario} />
-        )
-      ) : Tela ? (
-        <Tela sessao={sessao} fila={fila} enviar={enviar} abrir={(x) => void abrir(x)} estado={r.estado} aviso={r.aviso} mudou={setR} />
-      ) : null}
+      {/* Escondido, e não desmontado: o formulário volta no mesmo ponto. */}
+      <View style={barrado ? { display: "none" } : s.fundo}>
+        {formulario ? (
+          aberto.form.tipo === "janela" ? (
+            <TelaJanela key={aberto.form.id} inicial={aberto.form} {...formulario} />
+          ) : (
+            <TelaTestemunho key={aberto.form.id} inicial={aberto.form} {...formulario} />
+          )
+        ) : Tela ? (
+          <Tela sessao={sessao} fila={fila} enviar={enviar} abrir={(x) => void abrir(x)} estado={r.estado} aviso={r.aviso} mudou={setR} />
+        ) : null}
+      </View>
+      {r && barrado ? <TelaBloqueio seguro={seguro} liberar={liberar} /> : null}
     </View>
   );
 }

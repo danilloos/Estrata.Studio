@@ -3,7 +3,8 @@ import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import type { Falha } from "./api";
 import { esperando } from "./envio";
-import { podeEditar, situacaoDe, type Fila, type Registro } from "./fila";
+import { exportar } from "./exportar";
+import { frase, podeEditar, situacaoDe, type Fila, type Registro } from "./fila";
 import { Aviso, Botao, Dado, s, Tela } from "./pecas";
 import { codigoEmCampo } from "./foto";
 import type { TipoRegistro } from "./registro";
@@ -44,8 +45,40 @@ function useAcao({ estado, mudou }: Props) {
   return { ocupado, rodar };
 }
 
+/** Saída para quem perdeu o acesso: o que falta enviar vira um arquivo. Não apaga nem envia nada. */
+function Arquivo({ fila, estado }: Props) {
+  const [ocupado, setOcupado] = useState(false);
+  const [fim, setFim] = useState<{ erro: boolean; texto: string } | null>(null);
+  const registros = fila.naoEnviados();
+  if (registros.length === 0) return null;
+  const gerar = async () => {
+    setOcupado(true);
+    setFim(null);
+    try {
+      const fora = await exportar(registros, estado);
+      if (fora !== null)
+        setFim({
+          erro: fora > 0,
+          texto: `Arquivo salvo. Entregue ao escritório. Os registros continuam neste celular.${fora ? ` Fotos que não puderam entrar: ${fora}.` : ""}`,
+        });
+    } catch {
+      setFim({ erro: true, texto: "Não foi possível salvar o arquivo. Confira se há espaço livre e tente de novo." });
+    } finally {
+      setOcupado(false);
+    }
+  };
+  return (
+    <View style={s.grupo}>
+      <Botao secundario texto={ocupado ? "Gerando o arquivo" : "Salvar em arquivo o que falta enviar"} ocupado={ocupado} aoTocar={() => void gerar()} />
+      <Text accessibilityLiveRegion="polite" style={fim?.erro ? s.aviso : s.apoio}>
+        {fim?.texto ?? "Use só se este usuário perdeu o acesso ao sistema."}
+      </Text>
+    </View>
+  );
+}
+
 export function Entrar(props: Props) {
-  const { sessao, estado, aviso } = props;
+  const { sessao, fila, estado, aviso } = props;
   const [email, setEmail] = useState(estado.email);
   const [senha, setSenha] = useState("");
   const [mostrar, setMostrar] = useState(false);
@@ -111,6 +144,8 @@ export function Entrar(props: Props) {
         ocupado={ocupado}
         desligado={!pronto}
       />
+      <Registros abrir={props.abrir} registros={fila.lista(estado.pacote?.usuario.id ?? "").filter((r) => situacaoDe(r) !== "enviado")} ocupado={ocupado} />
+      <Arquivo {...props} />
       <Text style={s.apoio}>Esqueceu a senha? Peça uma nova no site, na tela de entrada. Versão {VERSAO}.</Text>
     </Tela>
   );
@@ -155,26 +190,13 @@ export function PrepararTurno(props: Props) {
         ocupado={ocupado}
         aoTocar={() => void rodar(sessao.atualizar)}
       />
+      <Arquivo {...props} />
       <Botao secundario texto="Sair" desligado={ocupado} aoTocar={() => void rodar(sessao.sair)} />
     </Tela>
   );
 }
 
-function frase(r: Registro): string {
-  switch (situacaoDe(r)) {
-    case "rascunho":
-      return "Rascunho. Falta salvar para enviar.";
-    case "enviado":
-      return "Enviado";
-    case "recusado":
-      return `O sistema não aceitou: ${r.recusa}`;
-    default:
-      if (r.enviadas > 0) return `Dados enviados. Falta enviar ${r.form.tipo === "janela" ? "a foto" : "a foto ou a extração"}.`;
-      return r.semResposta ? "Enviado sem confirmação. O aplicativo confere sozinho quando houver sinal." : "Guardado neste celular";
-  }
-}
-
-function Registros(p: { registros: Registro[]; ocupado: boolean; reenviar: (id: string) => void; abrir: (r: Registro) => void }) {
+function Registros(p: { registros: Registro[]; ocupado: boolean; reenviar?: (id: string) => void; abrir: (r: Registro) => void }) {
   const { registros, ocupado, reenviar } = p;
   if (registros.length === 0) return null;
   return (
@@ -200,7 +222,7 @@ function Registros(p: { registros: Registro[]; ocupado: boolean; reenviar: (id: 
             {podeEditar(r) ? (
               <Botao secundario texto={situacaoDe(r) === "rascunho" ? "Continuar" : "Corrigir"} desligado={ocupado} aoTocar={() => p.abrir(r)} />
             ) : null}
-            {r.recusa ? <Botao secundario texto="Enviar de novo" desligado={ocupado} aoTocar={() => reenviar(r.id)} /> : null}
+            {r.recusa && reenviar ? <Botao secundario texto="Enviar de novo" desligado={ocupado} aoTocar={() => reenviar(r.id)} /> : null}
           </View>
         );
       })}
@@ -251,6 +273,7 @@ export function Inicio(props: Props) {
       {pacote.concessoes.filter((c) => c.podeGravar).length > 1 ? (
         <Botao secundario texto="Trocar concessão" desligado={ocupado} aoTocar={() => void rodar(() => sessao.escolher(null))} />
       ) : null}
+      <Arquivo {...props} />
       <Botao secundario texto="Sair" desligado={ocupado} aoTocar={() => void rodar(sessao.sair)} />
       <Text style={s.apoio}>
         {espera ? "Se você sair, os registros que faltam enviar ficam guardados até você entrar de novo neste celular. " : ""}Versão {VERSAO}.

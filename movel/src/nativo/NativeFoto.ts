@@ -19,6 +19,11 @@ export interface Spec extends TurboModule {
   ): Promise<string>;
   /** Baixa a logo uma vez, para a estampa funcionar sem sinal. */
   guardarLogo(url: string): Promise<void>;
+  /**
+   * Salva um .zip com o texto, os dados e as fotos estampadas, onde a pessoa escolher. Devolve quantas fotos entraram, ou
+   * -1 se ela desistiu.
+   */
+  exportar(nome: string, texto: string, dados: string, fotos: ReadonlyArray<{ id: string; nome: string }>): Promise<number>;
   /** Apaga as fotos que não estão na lista. */
   limpar(emUso: ReadonlyArray<string>): Promise<void>;
 }
