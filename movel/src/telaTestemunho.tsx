@@ -2,17 +2,19 @@
 import { useCallback, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Corte } from "./desenho";
+import { etiquetaDoTestemunho } from "./etiqueta";
 import { Camadas, Local, useFormulario, useVoltar, type PropsFormulario } from "./formulario";
 import { Fotos } from "./fotos";
 import NativeFoto from "./nativo/NativeFoto";
 import { Aviso, Botao, Campo, Escolha, s, Tela, type Opcao, type Rolagem } from "./pecas";
 import { codigoProvisorio } from "./registro";
+import { TelaEtiqueta } from "./telaEtiqueta";
 import { COR, diaHoraBrasilia } from "./tema";
 import { codigoDaPeca, codigoDoQr, comBarras, letraDaCamada, paraTestemunho, PASSOS, primeiroPassoComErro, type FormTestemunho } from "./testemunho";
 
 const ETIQUETAS: Opcao[] = [
   { valor: "reservada", rotulo: "Etiqueta do escritório" },
-  { valor: "mao", rotulo: "Escrito à mão" },
+  { valor: "mao", rotulo: "Código do celular" },
 ];
 const FUROS: Opcao[] = [
   { valor: "fechado", rotulo: "Já fechei" },
@@ -60,8 +62,10 @@ function Etiqueta(p: { codigo: string; mudar: (codigo: string) => void; erro?: s
   );
 }
 
-export function TelaTestemunho(props: PropsFormulario<FormTestemunho>) {
+export function TelaTestemunho(props: PropsFormulario<FormTestemunho> & { concessionaria: string }) {
   const { rodovias, hora, motivo } = props;
+  const [imprimindo, setImprimindo] = useState(false);
+  const fecharEtiqueta = useCallback(() => setImprimindo(false), []);
   const f = useFormulario(props, paraTestemunho);
   const { form, mudar, erro } = f;
   // Volta aonde a pessoa parou. O que o sistema recusou começa do início, com o motivo à vista.
@@ -80,6 +84,9 @@ export function TelaTestemunho(props: PropsFormulario<FormTestemunho>) {
     }
   };
 
+  if (imprimindo) {
+    return <TelaEtiqueta titulo="Etiqueta da peça" etiqueta={etiquetaDoTestemunho(form, null, props.concessionaria)} fechar={fecharEtiqueta} />;
+  }
   return (
     <View style={s.fundo}>
       {passo === 2 && form.camadas.length > 0 ? <Corte camadas={form.camadas} /> : null}
@@ -126,11 +133,12 @@ export function TelaTestemunho(props: PropsFormulario<FormTestemunho>) {
             ) : null}
             {form.etiqueta === "mao" ? (
               <View style={s.grupo}>
-                <Text style={s.texto}>Escreva este código na peça:</Text>
+                <Text style={s.texto}>Imprima a etiqueta ou escreva este código na peça:</Text>
                 <Text style={t.codigo} selectable>
                   {codigoProvisorio("testemunho", form.id)}
                 </Text>
-                <Text style={s.apoio}>O código definitivo nasce quando o registro chega ao sistema. A etiqueta mostra os dois.</Text>
+                <Botao secundario texto="Imprimir a etiqueta" aoTocar={() => setImprimindo(true)} />
+                <Text style={s.apoio}>O código definitivo nasce quando o registro chega ao sistema. O laboratório aceita os dois.</Text>
               </View>
             ) : null}
           </>

@@ -181,6 +181,11 @@ export function ConferirPecas({ envioId, pecas }: { envioId: string; pecas: Peca
                 <li key={p.sondagemId} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3">
                   <div className="min-w-0 flex-1 basis-56 space-y-1">
                     <p className="text-app-body font-semibold text-forest-ink tnum">{p.codigo}</p>
+                    {p.codigoProvisorio && (
+                      <p className="text-app-body text-lichen">
+                        Código dado em campo: <span className="font-mono">{p.codigoProvisorio}</span>
+                      </p>
+                    )}
                     <p className="text-app-label text-lichen">
                       {p.local}. Camadas: {listaDeLetras(p.letras)}
                     </p>

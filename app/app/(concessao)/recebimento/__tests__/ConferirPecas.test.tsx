@@ -11,7 +11,7 @@ import type { RegistroPeca } from "@/lib/testemunho/recebimento";
 const registro = (extra: Partial<RegistroPeca> = {}): RegistroPeca => ({
   id: "r1", situacao: "integra", porQr: true, observacao: null, fotoUrl: null, motivoCorrecao: null, por: null, em: "2026-01-21T12:00:00Z", visto: null, decisao: null, ...extra,
 });
-const peca = (n: number, registros: RegistroPeca[] = []) => ({ sondagemId: `s${n}`, codigo: `CPA-000${n}`, caixa: "Caixa 1", local: "km 410+050", letras: ["A"], registros, naoEnsaiar: [] as { letra: string; motivo: string }[] });
+const peca = (n: number, registros: RegistroPeca[] = []) => ({ sondagemId: `s${n}`, codigo: `CPA-000${n}`, codigoProvisorio: null as string | null, caixa: "Caixa 1", local: "km 410+050", letras: ["A"], registros, naoEnsaiar: [] as { letra: string; motivo: string }[] });
 const abrir = (pecas = [peca(1), peca(2)]) => render(<ConferirPecas envioId="e1" pecas={pecas} />);
 const dialogo = () => within(screen.getByRole("dialog"));
 

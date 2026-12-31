@@ -134,7 +134,7 @@ export default function App() {
           aberto.form.tipo === "janela" ? (
             <TelaJanela key={aberto.form.id} inicial={aberto.form} {...formulario} />
           ) : (
-            <TelaTestemunho key={aberto.form.id} inicial={aberto.form} {...formulario} />
+            <TelaTestemunho key={aberto.form.id} inicial={aberto.form} {...formulario} concessionaria={pacote!.cliente.nome} />
           )
         ) : Tela ? (
           <Tela sessao={sessao} fila={fila} enviar={enviar} abrir={(x) => void abrir(x)} estado={r.estado} aviso={r.aviso} mudou={setR} />

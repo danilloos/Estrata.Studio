@@ -225,6 +225,8 @@ export async function registrosDoEnvio(supabase: Cliente, envioId: string): Prom
 export interface PecaRecebimento {
   sondagemId: string;
   codigo: string;
+  /** Código dado pelo celular, que pode ser o da etiqueta colada na peça. Nulo quando não há ou é igual ao definitivo. */
+  codigoProvisorio: string | null;
   caixa: string;
   letras: string[];
   local: string;
@@ -244,7 +246,7 @@ export interface EnvioRecebimento {
   pecas: PecaRecebimento[];
 }
 
-type PecaBanco = { sondagem_id: string; camada_id: string; codigo_testemunho: string; sufixo: string; caixa: string; km: number | string | null; sentido: string | null; faixa: string | null };
+type PecaBanco = { sondagem_id: string; camada_id: string; codigo_testemunho: string; codigo_provisorio: string | null; sufixo: string; caixa: string; km: number | string | null; sentido: string | null; faixa: string | null };
 
 /** Um envio para conferir. Envio que a sessão não vê: `envio: null`. */
 export async function lerRecebimento(envioId: string): Promise<{ ok: true; envio: EnvioRecebimento | null } | { ok: false; error: string }> {
@@ -267,7 +269,7 @@ export async function lerRecebimento(envioId: string): Promise<{ ok: true; envio
       () =>
         supabase
           .from("vw_laboratorio_peca")
-          .select("item_id, sondagem_id, camada_id, codigo_testemunho, sufixo, caixa, km, sentido, faixa")
+          .select("item_id, sondagem_id, camada_id, codigo_testemunho, codigo_provisorio, sufixo, caixa, km, sentido, faixa")
           .eq("remessa_id", envioId) as unknown as ConsultaPaginavel,
       ["item_id"],
     ),
@@ -285,6 +287,7 @@ export async function lerRecebimento(envioId: string): Promise<{ ok: true; envio
     const p = pecas.get(i.sondagem_id) ?? {
       sondagemId: i.sondagem_id,
       codigo: i.codigo_testemunho,
+      codigoProvisorio: i.codigo_provisorio === i.codigo_testemunho ? null : i.codigo_provisorio,
       caixa: i.caixa,
       letras: [],
       local: localDoTestemunho({ rodovia: null, km: i.km === null ? null : Number(i.km), sentido: i.sentido, faixa: i.faixa }),

@@ -34,9 +34,14 @@ describe("situacaoDoEnvio", () => {
 });
 
 describe("pecaDoQr", () => {
-  const pecas = [{ codigo: "CPA-0001" }, { codigo: "CPA-0002" }];
+  const pecas = [{ codigo: "CPA-0001", codigoProvisorio: null }, { codigo: "CPA-0002", codigoProvisorio: "T-7K2M9Q" }];
   it("acha pelo código da etiqueta, com espaço ou minúscula", () => {
     expect(pecaDoQr(" cpa-0002 ", pecas)).toBe(pecas[1]);
+  });
+  it("acha pelo código do celular, e o definitivo de outra peça vence", () => {
+    expect(pecaDoQr("t-7k2m9q", pecas)).toBe(pecas[1]);
+    const trocado = [{ codigo: "CPA-0001", codigoProvisorio: "CPA-0002" }, pecas[1]];
+    expect(pecaDoQr("CPA-0002", trocado)).toBe(pecas[1]);
   });
   it("código de fora do envio não casa, nem por pedaço", () => {
     expect(pecaDoQr("CPA-0003", pecas)).toBeNull();

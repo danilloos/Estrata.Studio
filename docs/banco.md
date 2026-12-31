@@ -530,6 +530,15 @@ Exige aplicar no banco antes do aplicativo novo. O aplicativo anterior continua 
 
 Casos C1602 a C1604 na suíte de acesso.
 
+## Código do celular no recebimento (`0258`)
+
+Exige aplicar no banco antes do aplicativo novo. O aplicativo anterior continua funcionando com este banco.
+
+- **Uma coluna a mais.** `vw_laboratorio_peca` ganha `codigo_provisorio`, o código que o aparelho deu em campo. A etiqueta impressa sem sinal leva esse código no QR, e o laboratório acha a peça por ele.
+- **Mesmo acesso.** As linhas que cada pessoa vê não mudam.
+
+Caso C1605 na suíte de acesso.
+
 ## Papel Laboratório (`0226`)
 
 Novo valor `laboratorio` em `public.user_role`, dado por vínculo de concessão como os outros papéis (tela de usuários e convite oferecem a opção sozinhos, pela lista `USER_ROLES`). Só o banco, a matriz de permissões, o menu e as funções de `app/lib/auth.ts`; **nenhuma tela de remessa ou de recebimento**. Exige aplicar no banco. Esta fatia é de banco e permissão; as telas do laboratório (remessa, recebimento, ficha) vêm depois.
@@ -540,7 +549,7 @@ Novo valor `laboratorio` em `public.user_role`, dado por vínculo de concessão 
 |---|---|
 | Remessas de testemunho e peças (itens) da concessão dele | lê; atualiza só as colunas do recebimento (hoje nenhuma: só o carimbo `atualizado_em`) |
 | Criar, apagar remessa ou peça; mudar caixa ou observação | não (42501) |
-| Da peça | só código, km, sentido, faixa, camadas e fotos (`vw_laboratorio_peca`, `vw_laboratorio_peca_foto`) |
+| Da peça | só código (o definitivo e o do celular), km, sentido, faixa, camadas e fotos (`vw_laboratorio_peca`, `vw_laboratorio_peca_foto`) |
 | Fichas de ensaio das obras da concessão | lê todas; cria e edita em rascunho, em coleta e em ensaio |
 | Validar, reprovar, mandar repetir, descartar; reabrir ficha decidida; apagar ficha | não |
 | Obra, concessão, sondagem, cadastros, mapa, tarefa, NC, ensaio, indicadores, auditoria, administração | não (leitura devolve zero linha) |

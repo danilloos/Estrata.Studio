@@ -109,4 +109,10 @@ describe("um desenho só", () => {
     expect(html).toContain(SIMBOLO_FORA);
     expect(html).toContain(SIMBOLO_DENTRO);
   });
+
+  it("a etiqueta impressa pelo aplicativo de campo repete o mesmo símbolo", () => {
+    const xml = readFileSync(join(APP, "../movel/android/app/src/main/res/drawable/simbolo.xml"), "utf8");
+    expect(xml).toContain(`"${SIMBOLO_FORA}"`);
+    expect(xml).toContain(`"${SIMBOLO_DENTRO}"`);
+  });
 });

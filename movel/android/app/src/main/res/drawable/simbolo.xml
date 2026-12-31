@@ -1,0 +1,15 @@
+<!-- Símbolo do sistema em uma cor, para a etiqueta. Repete SIMBOLO_FORA e SIMBOLO_DENTRO de app/lib/marca_desenho.ts (teste em brand_assets.test.ts). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="212dp"
+    android:height="240dp"
+    android:viewportWidth="212"
+    android:viewportHeight="240">
+  <group android:translateX="-22" android:translateY="-8">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M22 248V96A88 88 0 0 1 110 8H140A94 94 0 0 1 140 196H120V162H140A60 60 0 0 0 140 42H110A54 54 0 0 0 56 96V248Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M71 248V96A39 39 0 0 1 110 57H140A45 45 0 0 1 140 147H120V113H140A11 11 0 0 0 140 91H110A5 5 0 0 0 105 96V248Z" />
+  </group>
+</vector>
