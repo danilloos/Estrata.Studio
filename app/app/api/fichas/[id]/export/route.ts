@@ -234,10 +234,19 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
     }
     // Nome, logo e cor do cliente no cabeçalho do laudo (T-100) — RLS já limita
     // `tenant` ao tenant efetivo do caller, então `maybeSingle()` devolve o certo.
-    const { data: tenant } = await supabase
+    const { data: tenant, error: erroTenant } = await supabase
       .from("tenant")
       .select("nome, logo_url, cor_acento")
       .maybeSingle();
+    const tenantNome = (tenant?.nome as string | null | undefined)?.trim();
+    // Documento sem o nome da concessionária não sai (DECISÃO-516).
+    if (!tenantNome) {
+      logger.error({ err: erroTenant, fichaId }, "[api/fichas/export] nome da concessionária não lido");
+      return NextResponse.json(
+        { error: "Não foi possível ler o nome da concessionária. O PDF não foi gerado. Tente novamente." },
+        { status: 500, headers: { "Cache-Control": "no-store" } }
+      );
+    }
     // FE04: o laudo mostra o código da FE02 de referência, nunca o UUID (DECISÃO-58).
     // Mesmas regras de validade da grade: FE02 inválida não imprime referência.
     const fe02Ref = await resolverFe02Ref(ficha.fe_code, ficha.atributos?.fe02_ref_id, obraId);
@@ -245,7 +254,7 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
     const argsPdf = [
       spec,
       ficha,
-      (tenant?.nome as string | undefined) ?? undefined,
+      tenantNome,
       (tenant?.logo_url as string | null) ?? null,
       fe02Ref.invalida ? undefined : fe02Ref.codigo,
     ] as const;

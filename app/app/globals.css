@@ -572,7 +572,7 @@ button:not(.btn, :disabled):active {
     font-style: normal;
     font-weight: 100 900;
     font-display: swap;
-    src: url('/fonts/Overpass-var.woff2') format('woff2');
+    src: url('/fonts/Overpass-var-2.woff2') format('woff2');
   }
 
   /* ----------------------------------------------------------------------------

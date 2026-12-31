@@ -28,8 +28,8 @@ function dataHoraBrasilia(iso: string): string {
 function Linha({ rotulo, valor }: { rotulo: string; valor: string }) {
   return (
     <div className="flex justify-between gap-3 py-1 border-b border-subtle last:border-b-0">
-      <dt className="text-lichen">{rotulo}</dt>
-      <dd className="font-semibold text-forest-ink text-right">{valor}</dd>
+      <dt className="shrink-0 text-lichen">{rotulo}</dt>
+      <dd className="min-w-0 break-words font-semibold text-forest-ink text-right">{valor}</dd>
     </div>
   );
 }
@@ -44,7 +44,8 @@ export function TicketCarga({ ticket: t, url }: TicketCargaProps) {
   return (
     <article className="max-w-sm mx-auto bg-paper border border-subtle rounded-lg p-5 space-y-4" data-testid="ticket-carga">
       <header className="text-center space-y-1">
-        <p className="text-app-label text-lichen">Carga</p>
+        <p className="text-app-body font-semibold text-forest-ink" data-testid="ticket-concessionaria">{t.cliente || "Concessionária não informada"}</p>
+        <p className="text-app-label text-lichen">Ticket de carga</p>
         <p className="font-mono font-bold text-forest-ink text-4xl" data-testid="ticket-codigo">{t.codigo}</p>
         <p
           className={clsx(
@@ -103,7 +104,6 @@ export function TicketCarga({ ticket: t, url }: TicketCargaProps) {
       </div>
 
       <dl className="text-app-body">
-        <Linha rotulo="Cliente" valor={t.cliente || "—"} />
         <Linha rotulo="Obra de destino" valor={t.obra} />
         <Linha rotulo="Usina" valor={t.usina} />
         <Linha rotulo="Lote" valor={t.lote} />

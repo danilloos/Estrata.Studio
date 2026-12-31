@@ -19,6 +19,7 @@ const h = vi.hoisted(() => ({
   nome: vi.fn(),
   getFichaById: vi.fn(),
   origemGmm: vi.fn(),
+  tenant: "Cliente Exemplo" as string | null,
 }));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/rate-limit", () => ({ estourouLimite: () => false, respostaRateLimit: vi.fn() }));
@@ -30,7 +31,7 @@ vi.mock("@/lib/supabase-server", () => ({
     from: (t: string) =>
       t === "ficha_en_saio"
         ? { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: h.obraDaFicha ? { obra_id: h.obraDaFicha } : null, error: null }) }) }) }
-        : { select: () => ({ maybeSingle: async () => ({ data: { nome: "Cliente Exemplo", logo_url: null, cor_acento: "#064B63" } }) }) },
+        : { select: () => ({ maybeSingle: async () => ({ data: { nome: h.tenant, logo_url: null, cor_acento: "#064B63" } }) }) },
     rpc: async (fn: string) => {
       if (fn === "eh_so_laboratorio") return { data: h.soLab, error: null };
       if (fn === "pode_ver_fichas") return { data: h.ver, error: null };
@@ -71,6 +72,7 @@ beforeEach(() => {
   h.preencher = true;
   h.soLab = false;
   h.cookie = "obra-1";
+  h.tenant = "Cliente Exemplo";
   h.obraDaFicha = "obra-1";
   h.ordem = [];
   h.ficha = fichaCom("em_ensaio");
@@ -142,6 +144,14 @@ describe("PDF antes da validação", () => {
     const res = await pedir("pdf");
     expect(res.status).toBe(500);
     expect(JSON.stringify(await res.json())).not.toMatch(/conexão/);
+  });
+
+  it.each([null, "  "])("sem o nome da concessionária (%j) o PDF não sai: 500, nada gerado nem registrado", async (nome) => {
+    h.tenant = nome;
+    const res = await pedir("pdf");
+    expect(res.status).toBe(500);
+    expect((await res.json()).error).toContain("nome da concessionária");
+    expect(h.ordem).toEqual([]);
   });
 
   it("se a geração falha, nada é registrado", async () => {

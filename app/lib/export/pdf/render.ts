@@ -59,7 +59,7 @@ export async function resolveLogoDataUri(
 export async function renderPdf(
   spec: FichaSpec,
   ficha: FichaDetalheRow,
-  tenantNome?: string,
+  tenantNome: string,
   tenantLogoUrl?: string | null,
   fe02RefCodigo?: string,
   marca?: MarcaNaoValidado,

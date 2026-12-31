@@ -16,7 +16,7 @@ import { formatResultado, type EnsaioListRow } from "@/lib/ensaio/schema";
 import { ENSAIO_PARECER_LABEL } from "@/lib/ensaio/status";
 import type { SondagemDetalhe } from "@/lib/sondagem/schema";
 import type { HistoricoTestemunho } from "@/lib/testemunho/historico";
-import { styles, tintaDoCliente } from "./FichaPdfDocument";
+import { linhasImpressas, par, styles, tintaDoCliente } from "./FichaPdfDocument";
 
 export interface LaudoTestemunhoProps {
   sondagem: Pick<SondagemDetalhe, "codigo" | "status" | "rodovia" | "km" | "executora" | "dados" | "camadas">;
@@ -24,7 +24,8 @@ export interface LaudoTestemunhoProps {
   ensaios: ReadonlyMap<string, readonly EnsaioListRow[]>;
   /** Instante ISO da geração. */
   geradoEm: string;
-  tenantNome?: string;
+  /** Obrigatório: sem o nome da concessionária o laudo não sai (DECISÃO-516). */
+  tenantNome: string;
   /** Sempre data URI: ver `resolveLogoDataUri`. */
   tenantLogoUrl?: string;
   corAcento?: string | null;
@@ -60,7 +61,7 @@ type Coluna = (typeof COLUNAS_CAMADA)[number];
 
 function Cabecalho({ colunas }: { colunas: readonly Coluna[] }) {
   return (
-    <View style={styles.tabelaCabecalho} wrap={false} minPresenceAhead={24}>
+    <View style={styles.tabelaCabecalho} wrap={false} fixed>
       {colunas.map((c) => (
         <Text key={c.titulo} style={[styles.tabelaTh, { flex: c.flex }]}>
           {c.titulo}
@@ -82,15 +83,6 @@ function Linha({ colunas, valores, reprovado = false }: { colunas: readonly Colu
   );
 }
 
-function Campo({ rotulo, valor }: { rotulo: string; valor: string | null }) {
-  return (
-    <View style={styles.row} wrap={false}>
-      <Text style={styles.label}>{rotulo}</Text>
-      <Text style={[styles.value, { flex: 2 }]}>{valor ?? VAZIO}</Text>
-    </View>
-  );
-}
-
 const comNome = (em: string, por: string | null) => `${dataHora(em)}${por ? `, por ${por}` : ""}`;
 
 export function LaudoTestemunhoPdf({ sondagem: s, historico: h, ensaios, geradoEm, tenantNome, tenantLogoUrl, corAcento }: LaudoTestemunhoProps) {
@@ -108,11 +100,11 @@ export function LaudoTestemunhoPdf({ sondagem: s, historico: h, ensaios, geradoE
 
   return (
     <Document title={`Laudo do testemunho ${s.codigo}`}>
-      <Page size="A4" style={[styles.page, { paddingBottom: 48 }]}>
+      <Page size="A4" style={styles.page}>
         <View style={[styles.headerRow, tinta.regua]}>
           <View style={styles.headerLeft}>
             {tenantLogoUrl && <Image src={tenantLogoUrl} style={styles.logo} />}
-            {tenantNome && <Text style={[styles.brand, tinta.texto]}>{tenantNome}</Text>}
+            <Text style={[styles.brand, tinta.texto]}>{tenantNome}</Text>
             <Text style={styles.subtitle}>{ENDOSSO_FABRICANTE}</Text>
           </View>
           <View style={styles.headerRight}>
@@ -127,25 +119,26 @@ export function LaudoTestemunhoPdf({ sondagem: s, historico: h, ensaios, geradoE
         </Text>
 
         <Titulo>Identificação e extração</Titulo>
-        <Campo rotulo="Local" valor={localDoTestemunho({ rodovia: s.rodovia, km: s.km, sentido: txt(s.dados.pav_sentido), faixa: txt(s.dados.pav_faixa) })} />
-        <Campo rotulo="Executora" valor={s.executora} />
-        <Campo rotulo="Extraído em" valor={extracao && comNome(extracao.em, extracao.por)} />
-        <Campo rotulo="Furo fechado em" valor={extracao?.fechadoEm ? `${dataHora(extracao.fechadoEm)}${extracao.material ? `, com ${extracao.material}` : ""}` : "Sem registro de fechamento"} />
+        {linhasImpressas([
+          par("Local", localDoTestemunho({ rodovia: s.rodovia, km: s.km, sentido: txt(s.dados.pav_sentido), faixa: txt(s.dados.pav_faixa) }) ?? VAZIO),
+          par("Executora", s.executora ?? VAZIO),
+          par("Extraído em", extracao ? comNome(extracao.em, extracao.por) : VAZIO),
+          par("Furo fechado em", extracao?.fechadoEm ? `${dataHora(extracao.fechadoEm)}${extracao.material ? `, com ${extracao.material}` : ""}` : "Sem registro de fechamento"),
+        ])}
 
         <Titulo>Envio e recebimento</Titulo>
-        <Campo rotulo="Envio" valor={envio && `${envio.codigo}, em ${formatDate(envio.dataEnvio)}, levado por ${envio.transportadoPor}`} />
-        <Campo rotulo="Laboratório" valor={lab ? [lab.nome, lab.endereco, [lab.municipio, lab.uf].filter(Boolean).join("/")].filter(Boolean).join(", ") : null} />
-        <Campo rotulo="Recebido em" valor={recebimento && comNome(recebimento.em, recebimento.por)} />
-        <Campo rotulo="Estado da peça" valor={recebimento && [SITUACAO_PECA_ROTULO[recebimento.situacao], recebimento.observacao].filter(Boolean).join(". ")} />
-        {recebimento?.decisao && (
-          <>
-            <Campo rotulo="Decisão do gestor" valor={DECISAO_PECA_ROTULO[recebimento.decisao.tipo]} />
-            <Campo rotulo="Motivo da decisão" valor={recebimento.decisao.motivo} />
-            <Campo rotulo="Decidido em" valor={comNome(recebimento.decisao.em, recebimento.decisao.por)} />
-          </>
-        )}
+        {linhasImpressas([
+          par("Envio", envio ? `${envio.codigo}, em ${formatDate(envio.dataEnvio)}, levado por ${envio.transportadoPor}` : VAZIO),
+          par("Laboratório", lab ? [lab.nome, lab.endereco, [lab.municipio, lab.uf].filter(Boolean).join("/")].filter(Boolean).join(", ") : VAZIO),
+          par("Recebido em", recebimento ? comNome(recebimento.em, recebimento.por) : VAZIO),
+          par("Estado da peça", recebimento ? [SITUACAO_PECA_ROTULO[recebimento.situacao], recebimento.observacao].filter(Boolean).join(". ") : VAZIO),
+          recebimento?.decisao && par("Decisão do gestor", DECISAO_PECA_ROTULO[recebimento.decisao.tipo]),
+          recebimento?.decisao && par("Motivo da decisão", recebimento.decisao.motivo),
+          recebimento?.decisao && par("Decidido em", comNome(recebimento.decisao.em, recebimento.decisao.por)),
+        ])}
 
         <Titulo>Camadas</Titulo>
+        <View>
         <Cabecalho colunas={COLUNAS_CAMADA} />
         {camadas.map(({ id, codigo, c }) => (
           <Linha
@@ -161,8 +154,10 @@ export function LaudoTestemunhoPdf({ sondagem: s, historico: h, ensaios, geradoE
             ]}
           />
         ))}
+        </View>
 
         <Titulo>Ensaios</Titulo>
+        <View>
         <Cabecalho colunas={COLUNAS_ENSAIO} />
         {camadas.flatMap(({ id, codigo }) => {
           const doLab = ensaios.get(id) ?? [];
@@ -194,17 +189,18 @@ export function LaudoTestemunhoPdf({ sondagem: s, historico: h, ensaios, geradoE
             </View>,
           ];
         })}
+        </View>
 
         {correcoes.length > 0 && <Titulo>Correções de profundidade depois do envio</Titulo>}
-        {correcoes.map((e) => (
-          <Campo
-            key={e.id}
-            rotulo={`Camada ${e.sufixo}, ${comNome(e.em, e.por)}`}
-            valor={e.antes && e.depois && `De ${intervaloM(e.antes.de, e.antes.ate)} para ${intervaloM(e.depois.de, e.depois.ate)}`}
-          />
-        ))}
+        {linhasImpressas(
+          correcoes.map((e) => ({
+            chave: e.id,
+            rotulo: `Camada ${e.sufixo}, ${comNome(e.em, e.por)}`,
+            valor: e.antes && e.depois ? `De ${intervaloM(e.antes.de, e.antes.ate)} para ${intervaloM(e.depois.de, e.depois.ate)}` : VAZIO,
+          }))
+        )}
 
-        <View style={{ marginTop: 48, flexDirection: "row", gap: 24 }} wrap={false}>
+        <View style={{ marginTop: 72, flexDirection: "row", gap: 24 }} wrap={false}>
           {["Responsável técnico", "Registro profissional", "Data"].map((r, i) => (
             <View key={r} style={{ flex: i === 0 ? 2 : 1, borderTopWidth: 0.5, paddingTop: 4 }}>
               <Text style={styles.subtitle}>{r}</Text>
@@ -213,8 +209,8 @@ export function LaudoTestemunhoPdf({ sondagem: s, historico: h, ensaios, geradoE
         </View>
 
         <View style={styles.footer} fixed>
-          <Text>
-            {NOME_PRODUTO}, laudo do testemunho {s.codigo}
+          <Text style={styles.footerTexto}>
+            {tenantNome} · {NOME_PRODUTO} · laudo do testemunho {s.codigo}
           </Text>
           <Text render={({ pageNumber, totalPages }) => `${pageNumber} / ${totalPages}`} />
         </View>

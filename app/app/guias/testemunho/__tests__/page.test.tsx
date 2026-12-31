@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 
-const h = vi.hoisted(() => ({ ler: vi.fn(), soLab: vi.fn() }));
+const h = vi.hoisted(() => ({ ler: vi.fn(), soLab: vi.fn(), nome: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ requireUser: vi.fn().mockResolvedValue({ id: "u1" }), ehSoLaboratorio: h.soLab }));
 vi.mock("@/lib/testemunho/envio", () => ({ lerEnvio: h.ler }));
-vi.mock("@/lib/testemunho/queries", () => ({ nomeDaConcessionaria: async () => "Concessionária Fictícia" }));
+vi.mock("@/lib/testemunho/queries", () => ({ nomeDaConcessionaria: h.nome }));
 
 import GuiaTestemunhoPage from "../page";
 
@@ -29,6 +29,7 @@ describe("guia de envio de testemunhos", () => {
   beforeEach(() => {
     h.ler.mockReset();
     h.soLab.mockResolvedValue(false);
+    h.nome.mockResolvedValue("Concessionária Fictícia");
   });
 
   it("quem só é laboratório não abre a guia", async () => {
@@ -47,6 +48,14 @@ describe("guia de envio de testemunhos", () => {
     }
     expect(screen.getByTestId("qr-code").getAttribute("data-qr-value")).toMatch(new RegExp(`/sondagens/testemunho/envios/${ID}$`));
     expect(guia).toHaveTextContent("2 testemunhos, 3 peças, 2 caixas");
+  });
+
+  it("sem o nome da concessionária a guia não sai", async () => {
+    h.ler.mockResolvedValue({ ok: true, envio: ENVIO });
+    h.nome.mockResolvedValue(null);
+    await abrir();
+    expect(screen.getByText(/nome da concessionária não foi lido/)).toBeInTheDocument();
+    expect(screen.queryByTestId("guia-testemunho")).toBeNull();
   });
 
   it("envio cancelado, inexistente ou com id inválido não imprime; leitura com erro diz que falhou", async () => {

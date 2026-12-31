@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { getSpec } from "./_helpers";
-import { ehSimNao, ehStatusBinario, palavraDoStatus, rotuloDaSaida } from "./_rotulos";
+import { listFeCodes } from "@/lib/domain/ficha_catalogo";
+import { ehSimNao, ehStatusBinario, legivel, palavraDoStatus, rotuloDaSaida } from "./_rotulos";
 
 /**
  * T-233 (follow-up): as saídas principais destas fichas têm rótulo legível (Excel e laudo PDF mostram o rótulo,
@@ -38,6 +39,16 @@ describe("rótulos das saídas principais", () => {
         }
       }
     }
+  });
+
+  it("nenhuma ficha do catálogo mostra o nome técnico de uma saída", () => {
+    const semRotulo = listFeCodes().flatMap((fe) => {
+      const base = getSpec(fe)!;
+      return [base, ...(base.variantes ?? []).map((v) => getSpec(fe, v.code)!)].flatMap((spec) =>
+        spec.formulas.filter((f) => rotuloDaSaida(spec, f.output) === legivel(f.output)).map((f) => `${fe}.${f.output}`)
+      );
+    });
+    expect(semRotulo).toEqual([]);
   });
 
   it("status: mesma palavra na grade e no Excel; status com leitura própria", () => {

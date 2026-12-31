@@ -21,7 +21,9 @@ describe("TicketCarga", () => {
     expect(destino).toHaveTextContent("BR-116 km 412+300");
     expect(placa.compareDocumentPosition(qr) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(qr.compareDocumentPosition(destino) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByText("Cliente X")).toBeInTheDocument();
+    const concessionaria = screen.getByTestId("ticket-concessionaria");
+    expect(concessionaria).toHaveTextContent("Cliente X");
+    expect(concessionaria.compareDocumentPosition(screen.getByTestId("ticket-codigo")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText("01/12/2026, 10:05")).toBeInTheDocument();
   });
 

@@ -1,10 +1,10 @@
 // @vitest-environment node
 /** Acabamento do laudo PDF: título de seção junto do conteúdo, palavra no lugar do código e valores na margem direita. */
 import { describe, it, expect } from "vitest";
-import { inflateSync } from "node:zlib";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { renderPdf } from "../render";
+import { lerPaginas, type Peca } from "./_ler_pdf";
 import { listFeCodes } from "@/lib/domain/ficha_catalogo";
 import { getSpec } from "@/lib/domain/ficha_catalogo/_helpers";
 import type { FichaDetalheRow } from "@/lib/ficha/schema";
@@ -21,46 +21,6 @@ const fichaDe = (fe: string, o: Record<string, unknown> = {}) =>
     inconsistencias: null, status: "validado", parecer: "aprovado", versao: 3, motivo_reprovacao: null, ...o,
   }) as unknown as FichaDetalheRow;
 
-interface Peca { readonly texto: string; readonly x: number; readonly y: number }
-
-/** Textos de cada página, com a posição (origem no canto inferior esquerdo da folha A4). */
-function paginas(pdf: Buffer): Peca[][] {
-  const bruto = pdf.toString("latin1");
-  const saida: Peca[][] = [];
-  for (const m of bruto.matchAll(/stream\r?\n/g)) {
-    const ini = m.index + m[0].length;
-    const fim = bruto.indexOf("endstream", ini);
-    let fluxo: string;
-    try {
-      fluxo = inflateSync(Buffer.from(bruto.slice(ini, fim), "latin1")).toString("latin1");
-    } catch {
-      continue;
-    }
-    if (!/\bT[jJ]\b/.test(fluxo)) continue;
-    const pecas: Peca[] = [];
-    const pilha: number[][] = [];
-    let ctm = [1, 0, 0, 1, 0, 0];
-    let tm = [1, 0, 0, 1, 0, 0];
-    const vezes = (a: number[], b: number[]) => [
-      a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3],
-      a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5],
-    ];
-    for (const linha of fluxo.split("\n")) {
-      if (linha === "q") pilha.push(ctm);
-      else if (linha === "Q") ctm = pilha.pop() ?? ctm;
-      else if (/ cm$/.test(linha)) ctm = vezes(linha.split(" ").slice(0, 6).map(Number), ctm);
-      else if (/ Tm$/.test(linha)) tm = linha.split(" ").slice(0, 6).map(Number);
-      else if (/T[jJ]$/.test(linha)) {
-        const texto = [...linha.matchAll(/<([0-9a-fA-F]*)>/g)].map((h) => Buffer.from(h[1], "hex").toString("latin1")).join("");
-        const p = vezes(tm, ctm);
-        pecas.push({ texto, x: p[4], y: p[5] });
-      }
-    }
-    saida.push(pecas);
-  }
-  return saida;
-}
-
 const gerar = async (fe: string, ficha = fichaDe(fe)) => {
   const spec = getSpec(fe)!;
   const pdf = await renderPdf(spec, ficha, "Concessionária Exemplo S.A.", null);
@@ -68,13 +28,13 @@ const gerar = async (fe: string, ficha = fichaDe(fe)) => {
     mkdirSync(process.env.PDF_OUT, { recursive: true });
     writeFileSync(join(process.env.PDF_OUT, `acabamento-${fe}.pdf`), pdf);
   }
-  return { spec, pags: paginas(pdf) };
+  return { spec, pags: lerPaginas(pdf) };
 };
 
 describe("acabamento do laudo PDF", () => {
   it.each(listFeCodes())("%s: título com conteúdo abaixo e nenhum campo fora da folha", async (fe) => {
     const { pags } = await gerar(fe);
-    const titulo = pags.flatMap((p) => p.filter((t) => t.texto === "DETALHES DO ENSAIO").map((t) => ({ t, p })));
+    const titulo = pags.flatMap((p) => p.filter((t) => t.texto === "Detalhes do ensaio").map((t) => ({ t, p })));
     expect(titulo).toHaveLength(1);
     const { t, p } = titulo[0];
     // Rodapé fica abaixo da margem; conteúdo é o que está entre o título e ela.
@@ -90,11 +50,11 @@ describe("acabamento do laudo PDF", () => {
     expect(tudo).toContain(campo.options![0].label.split(" ")[0]);
   }, T);
 
-  it("FE17: resultados principais sem valor alinham na mesma margem direita dos detalhes", async () => {
+  it("FE17: resultados principais sem valor alinham na margem direita da sua coluna", async () => {
     const { pags } = await gerar("FE17");
-    // Travessão (0x97 em WinAnsi) = campo sem valor; todos têm a mesma largura, então o x tem de ser um só.
-    const xs = new Set(pags.flat().filter((p) => p.texto === "\x97").map((p) => Math.round(p.x)));
-    expect(xs.size).toBe(1);
+    // Travessão = campo sem valor; todos têm a mesma largura, então há um x por coluna de campos.
+    const xs = new Set(pags.flat().filter((p) => p.texto === "—").map((p) => Math.round(p.x)));
+    expect(xs.size).toBe(2);
   }, T);
 
   /** Preenche cada célula das tabelas internas com um número próprio de três algarismos (mesma largura na folha). */

@@ -12,6 +12,8 @@ import { formatDate, formatDecimal, formatDecimalVariavel } from "@/lib/domain/f
 export interface TabelaLogPdf {
   colunas: string[];
   linhas: string[][];
+  /** Coluna de número (alinha à direita); status é palavra. */
+  numericas: boolean[];
 }
 
 const VAZIO = "—";
@@ -54,6 +56,7 @@ export function montarTabelaLogPdf(
   const calculadas = calcularLinhasLog(colunas, contexto, preenchidas, limites);
   return {
     colunas: colunas.map((c) => c.label),
+    numericas: colunas.map((c) => c.tipo === "number" && !ehStatus(c)),
     linhas: calculadas.map((linha) => colunas.map((c) => celula(c, linha[c.name]))),
   };
 }

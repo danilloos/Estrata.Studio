@@ -89,11 +89,14 @@ describe("GET /api/sondagens/[id]/laudo", () => {
     expect((await chamar()).status).toBe(500);
     h.tenant = { data: null, error: { message: "SEGREDO" } };
     expect((await chamar()).status).toBe(500);
+    h.tenant = { data: { nome: " ", logo_url: null, cor_acento: null }, error: null };
+    expect((await chamar()).status).toBe(500);
     expect(h.render).not.toHaveBeenCalled();
-    h.tenant = { data: null, error: null };
+    h.tenant = { data: { nome: "Cliente", logo_url: null, cor_acento: null }, error: null };
     h.render.mockRejectedValue(new Error("SEGREDO"));
     const r = await chamar();
     expect(r.status).toBe(500);
     expect(await r.text()).not.toContain("SEGREDO");
+    expect(h.render).toHaveBeenCalledOnce();
   });
 });

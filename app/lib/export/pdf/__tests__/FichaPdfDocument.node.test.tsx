@@ -5,7 +5,7 @@
  * No jsdom o `Buffer` da imagem não passa pelo `pdfkit` 0.21 ("without null bytes"),
  * então o teste de logo do `FichaPdfDocument.test.tsx` não pode embutir imagem ali.
  * Aqui, em Node puro, o caminho real do servidor roda: logo PNG e JPEG viram objeto
- * `/Subtype /Image` no PDF, e as páginas do laudo (retrato + paisagem com 60 linhas) existem.
+ * `/Subtype /Image` no PDF, e as páginas do laudo (retrato + paisagem) existem.
  *
  * Com `PDF_OUT=<pasta>` os PDFs são gravados lá (para abrir e comparar antes/depois).
  */
@@ -19,6 +19,7 @@ vi.mock("@/lib/neon/storage", async (orig) => ({
   lerPublico: lerPublicoMock,
 }));
 import { renderPdf } from "../render";
+import { lerPaginas } from "./_ler_pdf";
 import { FE17_CAP_50_70 } from "@/lib/domain/ficha_catalogo/FE17_cap_50_70";
 import type { FichaDetalheRow } from "@/lib/ficha/schema";
 
@@ -93,7 +94,7 @@ const specLog = {
   ],
 };
 
-const sessentaLinhas = Array.from({ length: 60 }, (_, i) => ({ furo: `F${i + 1}`, massa: i % 2 === 0 ? 10 : 20 }));
+const linhas = (n: number) => Array.from({ length: n }, (_, i) => ({ furo: `F${i + 1}`, massa: i % 2 === 0 ? 10 : 20 }));
 
 /** Páginas = objetos `/Type /Page` (o `\b` deixa `/Type /Pages` de fora). */
 function contarPaginas(pdf: Buffer): number {
@@ -172,19 +173,37 @@ describe("laudo PDF em Node (fora do jsdom)", () => {
     expect(temImagem(pdf)).toBe(true);
   }, T);
 
-  it("paisagem com 60 linhas e logo PNG: retrato + várias páginas em paisagem, imagem presente", async () => {
+  it("paisagem com 200 linhas e logo PNG: retrato + várias páginas em paisagem, imagem presente", async () => {
     stubLogo(PNG_1X1_BASE64, "image/png");
     const pdf = await renderPdf(
       specLog,
-      makeFicha({ resultado_bruto: { furos: sessentaLinhas } as never }),
+      makeFicha({ resultado_bruto: { furos: linhas(200) } as never }),
       "Concessionária Teste S.A.",
       LOGO_URL
     );
-    gravar("ficha-60-linhas-logo-png", pdf);
+    gravar("ficha-200-linhas-logo-png", pdf);
     expect(pdf.subarray(0, 5).toString("latin1")).toBe("%PDF-");
-    expect(contarPaginas(pdf)).toBe(4);
+    expect(contarPaginas(pdf)).toBeGreaterThan(3);
     expect(temImagem(pdf)).toBe(true);
     expect(pdf.toString("latin1")).toContain("/MediaBox [0 0 841.89");
+  }, T);
+
+  it("toda folha tem concessionária, código e número no pé; a tabela estreita vai lado a lado sem perder linha nem encostar", async () => {
+    const pdf = await renderPdf(specLog, makeFicha({ resultado_bruto: { furos: linhas(200) } as never }), "Concessionária Teste S.A.", null);
+    const paginas = lerPaginas(pdf);
+    paginas.forEach((pecas, i) => {
+      const pe = pecas.filter((p) => p.y < 40).map((p) => p.texto).join(" ");
+      expect(pe).toContain("Concessionária Teste S.A.");
+      expect(pe).toContain("PCS-000001");
+      expect(pe).toContain(`${i + 1} / ${paginas.length}`);
+    });
+    const deitadas = paginas.slice(-2);
+    for (const pecas of deitadas) {
+      expect(pecas.filter((p) => p.y > 500).map((p) => p.texto).join(" ")).toContain("Concessionária Teste S.A.");
+      expect(pecas.filter((p) => p.texto.trim() === "Furo").length).toBe(3);
+    }
+    const furos = paginas.flat().map((p) => p.texto.trim()).filter((x) => /^F\d+$/.test(x));
+    expect(furos.sort()).toEqual(linhas(200).map((l) => l.furo).sort());
   }, T);
 });
 
@@ -203,7 +222,7 @@ describe("laudo PDF não validado (0228), renderizado de verdade", () => {
   }, T);
 
   it("paisagem com 60 linhas: todas as páginas ganham texto da faixa e da marca", async () => {
-    const f = emEnsaio({ resultado_bruto: { furos: sessentaLinhas } as never });
+    const f = emEnsaio({ resultado_bruto: { furos: linhas(60) } as never });
     const sem = await renderPdf(specLog, f, "Concessionária Exemplo S.A.", null);
     const com = await renderPdf(specLog, f, "Concessionária Exemplo S.A.", null, undefined, marca);
     gravar("amostra-nao-validado-com-paisagem", com);

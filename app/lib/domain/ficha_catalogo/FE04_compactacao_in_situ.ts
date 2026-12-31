@@ -48,6 +48,7 @@ const FORMULAS: readonly Formula[] = [
   {
     id: "FE04_furos_total",
     output: "fe04_furos_total",
+    label: "Furos lançados (quantidade)",
     formula_expr: "furos_n",
     vars: [{ campo: "furos_n", descricao: "Quantidade de furos lançados" }],
     norma: "DNIT 458/2025-ME",
@@ -55,6 +56,7 @@ const FORMULAS: readonly Formula[] = [
   {
     id: "FE04_furos_aprovados",
     output: "fe04_furos_aprovados",
+    label: "Furos aprovados (quantidade)",
     formula_expr: `sum(${STATUS_FUROS.join(", ")})`,
     vars: [{ campo: "furos_<n>_furo_status", descricao: "Status de cada furo (1 aprovado, 0 reprovado)" }],
     norma: "DNIT 458/2025-ME",
@@ -62,6 +64,7 @@ const FORMULAS: readonly Formula[] = [
   {
     id: "FE04_status",
     output: "fe04_status",
+    label: "Compactação dos furos (situação)",
     formula_expr:
       `(furos_n > 0 && sum(${STATUS_FUROS.map((s) => `${s} * 0 + 1`).join(", ")}) == furos_n) ` +
       // ponytail: o avaliador não tem literal `null` (vira NaN); `0 / 0` devolve

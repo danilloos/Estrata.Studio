@@ -14,7 +14,7 @@ import { nomeDaConcessionaria } from "@/lib/testemunho/queries";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { QrCode } from "@/components/ui/QrCode";
 import { BarraGuia } from "./BarraGuia";
-import { CSS_GUIA } from "./css";
+import { cssGuia } from "./css";
 
 export const dynamic = "force-dynamic";
 
@@ -51,16 +51,17 @@ export default async function GuiaTestemunhoPage(props: { searchParams: Promise<
 
   const caixas = agruparPorCaixa(e.testemunhos);
   const pecas = e.testemunhos.reduce((n, t) => n + t.letras.length, 0);
+  if (!concessionaria) return <Aviso titulo="Não foi possível abrir a guia" descricao="O nome da concessionária não foi lido. Tente de novo." voltar={detalhe} />;
   const lab = e.laboratorio;
 
   return (
     <main className="p-4">
-      <style>{CSS_GUIA}</style>
+      <style>{cssGuia(`${concessionaria} · Guia ${e.codigo}`)}</style>
       <BarraGuia voltar={detalhe} />
       <article className="guia" data-testid="guia-testemunho">
         <header className="guia-topo">
           <div>
-            {concessionaria && <p className="guia-conc">{concessionaria}</p>}
+            <p className="guia-conc">{concessionaria}</p>
             <h1>Guia de envio de testemunhos {e.codigo}</h1>
             <dl>
               <dt>Destino</dt>
@@ -91,31 +92,33 @@ export default async function GuiaTestemunhoPage(props: { searchParams: Promise<
         </p>
 
         {caixas.map((c) => (
-          <table key={c.caixa}>
-            <caption>
-              {c.caixa} ({contar(c.itens.length, "testemunho", "testemunhos")})
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col">Testemunho</th>
-                <th scope="col">Local</th>
-                <th scope="col">Camadas</th>
-                <th scope="col">Conferido</th>
-              </tr>
-            </thead>
-            <tbody>
-              {c.itens.map((t) => (
-                <tr key={t.sondagemId}>
-                  <td className="guia-cod">{t.codigo}</td>
-                  <td>{t.local}</td>
-                  <td>{listaDeLetras(t.letras)}</td>
-                  <td>
-                    <span className="guia-quadro" aria-hidden="true" />
-                  </td>
+          <div key={c.caixa} className="guia-caixa">
+            <table>
+              <caption>
+                {c.caixa} ({contar(c.itens.length, "testemunho", "testemunhos")})
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Testemunho</th>
+                  <th scope="col">Local</th>
+                  <th scope="col">Camadas</th>
+                  <th scope="col">Conferido</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {c.itens.map((t) => (
+                  <tr key={t.sondagemId}>
+                    <td className="guia-cod">{t.codigo}</td>
+                    <td>{t.local}</td>
+                    <td>{listaDeLetras(t.letras)}</td>
+                    <td>
+                      <span className="guia-quadro" aria-hidden="true" />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ))}
 
         <section className="guia-assinaturas" aria-label="Assinaturas">

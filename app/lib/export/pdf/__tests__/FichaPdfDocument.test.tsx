@@ -18,6 +18,8 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderPdf } from "../render";
+import { fontesDoPdf, lerPaginas } from "./_ler_pdf";
+import { getSpec } from "@/lib/domain/ficha_catalogo/_helpers";
 import {
   formatarValorPDF,
   formatarData,
@@ -148,7 +150,7 @@ describe("campo oculto e FE02 de referência no laudo (DECISÃO-58)", () => {
 
   it("o laudo mostra o código da FE02 de referência e nunca o UUID", () => {
     const ficha = makeFicha({ atributos: { fe02_ref_id: UUID } as never });
-    const arvore = JSON.stringify(FichaPdfDocument({ spec, ficha, fe02RefCodigo: "PCS-000007" }));
+    const arvore = JSON.stringify(FichaPdfDocument({ tenantNome: "Concessionária Exemplo", spec, ficha, fe02RefCodigo: "PCS-000007" }));
     expect(arvore).toContain("FE02 de referência");
     expect(arvore).toContain("PCS-000007");
     expect(arvore).not.toContain(UUID);
@@ -156,7 +158,7 @@ describe("campo oculto e FE02 de referência no laudo (DECISÃO-58)", () => {
 
   it("sem código resolvido, não há linha da FE02 de referência", () => {
     const ficha = makeFicha({ atributos: { fe02_ref_id: UUID } as never });
-    const arvore = JSON.stringify(FichaPdfDocument({ spec, ficha }));
+    const arvore = JSON.stringify(FichaPdfDocument({ tenantNome: "Concessionária Exemplo", spec, ficha }));
     expect(arvore).not.toContain("FE02 de referência");
     expect(arvore).not.toContain(UUID);
   });
@@ -165,10 +167,10 @@ describe("campo oculto e FE02 de referência no laudo (DECISÃO-58)", () => {
 describe("laudo PDF: origem da densidade máxima (DECISÃO-474)", () => {
   it("mostra a origem quando informada; sem ela, a linha não existe", () => {
     const ficha = makeFicha();
-    const com = JSON.stringify(FichaPdfDocument({ spec: FE22_SONDA_ROTATIVA, ficha, origemGmm: "PCS-9, validado em 31/07/2031" }));
+    const com = JSON.stringify(FichaPdfDocument({ tenantNome: "Concessionária Exemplo", spec: FE22_SONDA_ROTATIVA, ficha, origemGmm: "PCS-9, validado em 31/07/2031" }));
     expect(com).toContain("Origem da densidade máxima");
     expect(com).toContain("PCS-9, validado em 31/07/2031");
-    expect(JSON.stringify(FichaPdfDocument({ spec: FE22_SONDA_ROTATIVA, ficha }))).not.toContain("Origem da densidade máxima");
+    expect(JSON.stringify(FichaPdfDocument({ tenantNome: "Concessionária Exemplo", spec: FE22_SONDA_ROTATIVA, ficha }))).not.toContain("Origem da densidade máxima");
   });
 });
 
@@ -197,32 +199,32 @@ describe("laudo PDF: linhas de registro e cabeçalho único (T-247)", () => {
   });
 
   it("não despeja o array de linhas como JSON cru", () => {
-    const arvore = JSON.stringify(FichaPdfDocument({ spec: specLog, ficha: comLinhas }));
+    const arvore = JSON.stringify(FichaPdfDocument({ tenantNome: "Concessionária Exemplo", spec: specLog, ficha: comLinhas }));
     // o JSON cru das linhas apareceria como texto escapado dentro da árvore
     expect(arvore).not.toContain('\\"furo\\":\\"F1\\"');
     expect(arvore).not.toContain('\\"massa\\":10');
   });
 
   it("imprime uma tabela com as colunas calculadas e o status em palavras", () => {
-    const arvore = JSON.stringify(FichaPdfDocument({ spec: specLog, ficha: comLinhas }));
+    const arvore = JSON.stringify(FichaPdfDocument({ tenantNome: "Concessionária Exemplo", spec: specLog, ficha: comLinhas }));
     expect(arvore).toContain("Massa (g)");
     expect(arvore).toContain("Aprovado");
     expect(arvore).toContain("Reprovado");
   });
 
   it("a tabela vai numa página em paisagem", () => {
-    const arvore = JSON.stringify(FichaPdfDocument({ spec: specLog, ficha: comLinhas }));
+    const arvore = JSON.stringify(FichaPdfDocument({ tenantNome: "Concessionária Exemplo", spec: specLog, ficha: comLinhas }));
     expect(arvore).toContain('"orientation":"landscape"');
   });
 
   it(
-    "renderiza de verdade: 60 linhas viram várias páginas em paisagem e o PDF é válido",
+    "renderiza de verdade: 200 linhas viram várias páginas em paisagem e o PDF é válido",
     async () => {
-      const muitas = Array.from({ length: 60 }, (_, i) => ({ furo: `F${i + 1}`, massa: i % 2 === 0 ? 10 : 20 }));
-      const buf = await renderPdf(specLog, makeFicha({ resultado_bruto: { furos: muitas } as never }));
+      const muitas = Array.from({ length: 200 }, (_, i) => ({ furo: `F${i + 1}`, massa: i % 2 === 0 ? 10 : 20 }));
+      const buf = await renderPdf(specLog, makeFicha({ resultado_bruto: { furos: muitas } as never }), "Concessionária Exemplo");
       expect(buf.slice(0, 5).toString("latin1")).toBe("%PDF-");
       const paginas = (buf.toString("latin1").match(/\/Type \/Page\b/g) ?? []).length;
-      const semTabela = await renderPdf(specLog, makeFicha());
+      const semTabela = await renderPdf(specLog, makeFicha(), "Concessionária Exemplo");
       const paginasSem = (semTabela.toString("latin1").match(/\/Type \/Page\b/g) ?? []).length;
       expect(paginas).toBeGreaterThan(paginasSem + 1);
     },
@@ -230,7 +232,7 @@ describe("laudo PDF: linhas de registro e cabeçalho único (T-247)", () => {
   );
 
   it("sem linha preenchida, não cria página de tabela", () => {
-    const arvore = JSON.stringify(FichaPdfDocument({ spec: specLog, ficha: makeFicha() }));
+    const arvore = JSON.stringify(FichaPdfDocument({ tenantNome: "Concessionária Exemplo", spec: specLog, ficha: makeFicha() }));
     expect(arvore).not.toContain('"orientation":"landscape"');
   });
 
@@ -250,7 +252,7 @@ describe("laudo PDF: linhas de registro e cabeçalho único (T-247)", () => {
       data_coleta: "2026-08-04",
       atributos: { obra: "Obra Teste", contrato: "Contrato XYZ", data_coleta: "2026-08-04" } as never,
     });
-    const arvore = JSON.stringify(FichaPdfDocument({ spec, ficha }));
+    const arvore = JSON.stringify(FichaPdfDocument({ tenantNome: "Concessionária Exemplo", spec, ficha }));
     expect(arvore.split("Contrato XYZ").length - 1).toBe(1);
     expect(arvore.split("Obra Teste").length - 1).toBe(1);
     expect(arvore).not.toContain("2026-08-04");
@@ -262,7 +264,7 @@ describe("laudo PDF: linhas de registro e cabeçalho único (T-247)", () => {
       atributos: [{ name: "obra", label: "Obra", tipo: "text" as const, required: false }, ...FE17_CAP_50_70.atributos],
     };
     const ficha = makeFicha({ obra: "Obra A", atributos: { obra: "Obra B" } as never });
-    const arvore = JSON.stringify(FichaPdfDocument({ spec, ficha }));
+    const arvore = JSON.stringify(FichaPdfDocument({ tenantNome: "Concessionária Exemplo", spec, ficha }));
     expect(arvore).toContain("Obra A");
     expect(arvore).toContain("Obra B");
   });
@@ -344,7 +346,7 @@ describe("renderPdf — smoke test por FE Wave 1", () => {
         resultado_bruto: {},
         resultado_calc: {},
       });
-      const buf = await renderPdf(spec, ficha);
+      const buf = await renderPdf(spec, ficha, "Concessionária Exemplo");
       expect(Buffer.isBuffer(buf)).toBe(true);
       // Magic bytes de PDF — sempre começa com "%PDF-".
       expect(buf.slice(0, 5).toString("latin1")).toBe("%PDF-");
@@ -365,7 +367,7 @@ describe("renderPdf — smoke test por FE Wave 1", () => {
       resultado_bruto: {},
       resultado_calc: {},
     });
-    const buf = await renderPdf(FE20_TEOR_GRANUL_MARSHALL, ficha);
+    const buf = await renderPdf(FE20_TEOR_GRANUL_MARSHALL, ficha, "Concessionária Exemplo");
     expect(buf.slice(0, 5).toString("latin1")).toBe("%PDF-");
     },
     READER_TIMEOUT
@@ -378,7 +380,7 @@ describe("renderPdf — smoke test por FE Wave 1", () => {
       fe_code: "FE17",
       resultado_calc: null,
     });
-    const buf = await renderPdf(FE17_CAP_50_70, ficha);
+    const buf = await renderPdf(FE17_CAP_50_70, ficha, "Concessionária Exemplo");
     expect(buf.slice(0, 5).toString("latin1")).toBe("%PDF-");
     },
     READER_TIMEOUT
@@ -395,7 +397,7 @@ describe("renderPdf — smoke test por FE Wave 1", () => {
         penetracao_index_PI: 0,
       },
     });
-    const buf = await renderPdf(FE17_CAP_50_70, ficha);
+    const buf = await renderPdf(FE17_CAP_50_70, ficha, "Concessionária Exemplo");
     expect(buf.slice(0, 5).toString("latin1")).toBe("%PDF-");
     // PDF textual search não é trivial — confia no smoke (se falhasse em
     // undefined, renderToBuffer lançaria exceção).
@@ -429,11 +431,16 @@ describe("FichaPdfDocument — cabeçalho por tenant", () => {
   );
 
   it(
-    "sem tenantNome, omite a linha em vez de chutar um cliente",
+    "o nome sai em toda folha, também na tabela em paisagem (DECISÃO-516), e o arquivo leva a fonte da marca",
     async () => {
-      const ficha = makeFicha({ fe_code: "FE17" });
-      const buf = await renderPdf(FE17_CAP_50_70, ficha);
-      expect(buf.slice(0, 5).toString("latin1")).toBe("%PDF-");
+      const spec = getSpec("FE04")!;
+      const log = spec.resultado_bruto.find((c) => c.tipo === "table_log_rows")!;
+      const linhas = Array.from({ length: 60 }, (_, i) => ({ [log.logRowsConfig!.colunas[0].name]: `F${i + 1}` }));
+      const pdf = await renderPdf(spec, makeFicha({ fe_code: "FE04", resultado_bruto: { [log.name]: linhas } as never }), "Concessionária Teste S.A.");
+      const folhas = lerPaginas(pdf);
+      expect(folhas.length).toBeGreaterThan(3);
+      for (const f of folhas) expect(f.some((p) => p.texto.startsWith("Concessionária Teste S.A."))).toBe(true);
+      expect(fontesDoPdf(pdf).filter((n) => !n.startsWith("Overpass"))).toEqual([]);
     },
     READER_TIMEOUT
   );
