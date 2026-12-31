@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { abrirFichaUmidade, dataEmBrasilia, preencherLinha, salvarRascunho } from "../lib/ficha";
-import { consultarBanco, entrarNoCelular, semearCampo } from "../lib/semente";
+import { assinarFicha, consultarBanco, entrarNoCelular, prepararAssinatura, semearCampo } from "../lib/semente";
+import { irPara, paginaInterativa } from "../lib/sessao";
 
 /** Cliente novo com obra, contrato, trecho e etapa; a laboratorista (papel Operador) abre a ficha de umidade pelo assistente. */
 async function comFichaAberta(browser: Parameters<typeof semearCampo>[0]) {
@@ -93,15 +94,27 @@ test("Massa fora do usual alerta e grava", async ({ browser }) => {
     .toBe("15000");
 });
 
-test("Exportar PDF devolve um PDF não vazio", async ({ browser }) => {
-  const { page, fichaId } = await comFichaAberta(browser);
+test("Exportar PDF da ficha assinada pelo operador responsável devolve um PDF não vazio", async ({ browser }) => {
+  const { campo, page, fichaId } = await comFichaAberta(browser);
   await page.locator("#grade-cell-tipo_material").selectOption("agregado_graudo");
   await page.locator("#grade-cell-executor").fill("Laboratorista Exemplo");
   await preencherLinha(page, ["20", "120", "100"]);
   await salvarRascunho(page);
   await expect(page.getByText(/^Salvo às /)).toBeVisible();
 
-  const link = page.getByRole("link", { name: "Exportar PDF" });
+  // O PDF só sai depois da assinatura, que só existe com a ficha Em ensaio.
+  await prepararAssinatura(campo);
+  for (const destino of ["em_coleta", "em_ensaio"]) {
+    await irPara(page, `/fichas/${fichaId}`);
+    await paginaInterativa(page);
+    await page.getByTestId(`grade-action-submit-${destino}`).click();
+    await expect
+      .poll(async () => (await consultarBanco(`select status from ficha_en_saio where id = '${fichaId}'`))[0], { message: `Esperava a ficha em ${destino}.`, timeout: 45_000 })
+      .toBe(destino);
+  }
+  await assinarFicha(page, fichaId);
+
+  const link = page.getByRole("link", { name: /^Exportar PDF/ });
   await expect(link, "Esperava o link Exportar PDF na barra da ficha.").toHaveAttribute("href", `/api/fichas/${fichaId}/export?format=pdf`);
   const resposta = await page.request.get((await link.getAttribute("href"))!);
   expect(resposta.status(), "Esperava resposta 200 da exportação.").toBe(200);

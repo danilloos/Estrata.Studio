@@ -101,16 +101,17 @@ export async function semearCampo(browser: Browser, opcoes: OpcoesCampo): Promis
   return { admin, obra, contrato, apontador, apontador2, gestor, operador, laboratorio, fiscal, ids };
 }
 
-/** Deixa a obra pronta para o laudo ser assinado: laboratório ligado a ela e a pessoa do laboratório marcada como responsável (o cadastro pela tela é o caso 37). */
+/** Deixa a obra pronta para o laudo ser assinado: laboratório ligado a ela e um responsável marcado, a pessoa do laboratório ou, sem ela, o operador (o cadastro pela tela é o caso 37). */
 export async function prepararAssinatura(campo: Campo, laboratorio?: string): Promise<void> {
   const obra = campo.ids.obra;
+  const email = (campo.laboratorio ?? campo.operador)!.email;
   const lab =
     laboratorio ??
     (await consultarBanco(`insert into laboratorio (tenant_id, nome, municipio, uf) select tenant_id, 'Laboratório Exemplo', 'Cidade Exemplo', 'BA' from obra where id = '${obra}' returning id`))[0];
   await consultarBanco(`begin;
     insert into obra_laboratorio (tenant_id, obra_id, laboratorio_id, ativa) select tenant_id, id, '${lab}', true from obra where id = '${obra}';
-    update projeto_membership set laboratorio_id = '${lab}' where user_id = (select id from app_user where email = '${campo.laboratorio!.email}');
-    insert into laboratorio_responsavel (tenant_id, laboratorio_id, user_id) select tenant_id, '${lab}', id from app_user where email = '${campo.laboratorio!.email}'; commit;`);
+    update projeto_membership set laboratorio_id = '${lab}' where role = 'laboratorio' and user_id = (select id from app_user where email = '${email}');
+    insert into laboratorio_responsavel (tenant_id, laboratorio_id, user_id) select tenant_id, '${lab}', id from app_user where email = '${email}'; commit;`);
 }
 
 /** O responsável assina o laudo pela ficha. */
