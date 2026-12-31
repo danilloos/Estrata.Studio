@@ -20,6 +20,7 @@ import {
   listLotesLaboratorio,
 } from "@/lib/ficha/laboratorio";
 import { AmostraDaFicha } from "./AmostraDaFicha";
+import { AssinaturaDoLaudo } from "./AssinaturaDoLaudo";
 import { EquipamentosLaboratorio } from "./EquipamentosLaboratorio";
 import { createServerClient } from "@/lib/supabase-server";
 import {
@@ -30,6 +31,8 @@ import {
   listEmissoesByFichaId,
   getRepeticaoDaFicha,
 } from "@/lib/ficha/queries";
+import { pdfLiberado } from "@/lib/ficha/assinatura";
+import { listAssinaturasByFichaId, situacaoDaAssinatura } from "@/lib/ficha/assinatura_leitura";
 import { listarGmmValidadas } from "@/lib/ficha/gmm_leitura";
 import { CAMPO_GMM } from "@/lib/ficha/gmm_ref";
 import { listTracosParaFicha } from "@/lib/ficha/traco";
@@ -138,6 +141,8 @@ export default async function FichaDetalhePage(
     soLaboratorio ? null : resolveUserContext(supabase, user.id, obraId),
     soLaboratorio ? Promise.all([listEquipamentosDaFichaLaboratorio(id), listEquipamentosLaboratorio()]) : null,
     getRepeticaoDaFicha(id),
+    situacaoDaAssinatura(id),
+    listAssinaturasByFichaId(id),
   ]);
   lateraisP.catch(() => {}); // a página pode sair por `notFound()` antes de esperá-las: sem rejeição solta
   const [ficha, permissoes] = await Promise.all([fichaP, permissoesP]);
@@ -154,7 +159,7 @@ export default async function FichaDetalhePage(
   const materialAmostra = materialDaFicha(ficha.fe_code);
   const amostraAberta = permissoes[1] && ["rascunho", "em_coleta", "em_ensaio"].includes(ficha.status);
   // 2ª onda: tudo que depende da ficha. As funções de permissão já têm resposta guardada da 1ª onda.
-  const [[versoes, equipamentos, historico, emissoes, contextoValidador, equipamentosLab, repeticao], [exp, podeDescartar, podeLigar, destinosPermitidos, grade, amostra, amostrasOpcoes]] = await Promise.all([lateraisP, Promise.all([
+  const [[versoes, equipamentos, historico, emissoes, contextoValidador, equipamentosLab, repeticao, assinatura, assinaturas], [exp, podeDescartar, podeLigar, destinosDoLaboratorio, grade, amostra, amostrasOpcoes]] = await Promise.all([lateraisP, Promise.all([
     // 0228: o que esta pessoa baixa desta ficha (a mesma função da rota): PDF (com marca antes de validar) e planilha (só validada).
     exportacoesDaFicha(obraId, ficha.status),
     // Laboratório nunca valida nem devolve (DECISÃO-371); só descarta o próprio rascunho e liga equipamento.
@@ -173,8 +178,18 @@ export default async function FichaDetalhePage(
     materialAmostra ? amostraDaFicha(id) : null,
     materialAmostra && amostraAberta ? amostrasParaFicha(obraId, materialAmostra) : [],
   ])]);
-  const secaoDecisoes = <HistoricoDecisoes decisoes={historico.decisoes} desde={historico.desde} emissoes={emissoes} />;
+  const secaoDecisoes = <HistoricoDecisoes decisoes={historico.decisoes} desde={historico.desde} emissoes={emissoes} assinaturas={assinaturas} />;
   const podeValidar = contextoValidador ? ehValidadorFicha(contextoValidador) : false;
+  // 0259: em ensaio, só se valida ou reprova depois da assinatura; sem ela os dois botões não aparecem.
+  const destinosPermitidos =
+    destinosDoLaboratorio ??
+    (ficha.status === "em_ensaio" && !assinatura?.assinatura
+      ? FICHA_TRANSICOES[ficha.status].filter((d) => d !== "validado" && d !== "reprovado")
+      : undefined);
+  // Laboratório, administrador e gestor ligam à obra; o responsável, só o administrador marca (DECISÃO-520).
+  const podeResolverAssinatura = Boolean(
+    contextoValidador && (assinatura?.falta === "sem_laboratorio" ? ehValidadorFicha(contextoValidador) : contextoValidador.is_tenant_admin)
+  );
   let secaoEquipamentosLab: React.ReactNode = null;
   if (equipamentosLab) {
     const [ligados, todos] = equipamentosLab;
@@ -227,8 +242,9 @@ export default async function FichaDetalhePage(
         podeDescartar={podeDescartar}
         destinosPermitidos={destinosPermitidos}
         loteEditavel={podeLigar}
-        exportDisponivel={exp.pdf}
+        exportDisponivel={exp.pdf && pdfLiberado(ficha.status, assinatura)}
         soLaboratorio={soLaboratorio}
+        assinatura={{ situacao: assinatura, podeResolver: podeResolverAssinatura }}
       />
       {secaoAmostra}
       {secaoCilindros}
@@ -243,6 +259,9 @@ export default async function FichaDetalhePage(
     <>
       <RepeticaoDaFicha {...repeticao} />
       <FichaDetalhe ficha={ficha} versoes={versoes} equipamentos={equipamentos} podeValidar={podeValidar} podeDescartar={podeDescartar} destinosPermitidos={destinosPermitidos} soLaboratorio={soLaboratorio} />
+      <div className="px-6 max-w-[1400px] mx-auto">
+        <AssinaturaDoLaudo fichaId={id} status={ficha.status} versao={ficha.versao} situacao={assinatura} podeResolver={podeResolverAssinatura} />
+      </div>
       {secaoAmostra}
       {secaoCilindros}
       {secaoEquipamentosLab}

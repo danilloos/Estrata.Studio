@@ -50,7 +50,29 @@ export type Pendencia =
   | { tipo: "obra_sem_lote"; etapa: "obras"; obras: string[] } // nomes, ordem de entrada
   | { tipo: "faixa_fora_do_lote"; etapa: "obras"; faixas: number }
   | { tipo: "obra_sem_segmento"; etapa: "segmentos"; obras: string[] } // nomes
-  | { tipo: "segmento_fora_da_obra"; etapa: "segmentos"; segmentos: number };
+  | { tipo: "segmento_fora_da_obra"; etapa: "segmentos"; segmentos: number }
+  // 0259: sem laboratório ou sem responsável marcado, a ficha não valida. Resolve-se em Laboratórios, não no wizard.
+  | { tipo: "obra_sem_laboratorio"; etapa: null; quantidade: number }
+  | { tipo: "laboratorio_sem_responsavel"; etapa: null; laboratorios: { id: string; nome: string }[] };
+
+/** Linha de `assinatura_pendencias` (0259), uma por concessão. */
+export interface AssinaturaPendencias {
+  projeto_id: string;
+  obras_sem_laboratorio: number;
+  laboratorios_sem_responsavel: { id: string; nome: string }[];
+}
+
+/** O que falta para o laudo poder ser assinado nesta concessão. */
+export function pendenciasDaAssinatura(l: AssinaturaPendencias | undefined): Pendencia[] {
+  const pendencias: Pendencia[] = [];
+  if (l && l.obras_sem_laboratorio > 0) {
+    pendencias.push({ tipo: "obra_sem_laboratorio", etapa: null, quantidade: l.obras_sem_laboratorio });
+  }
+  if (l && l.laboratorios_sem_responsavel.length > 0) {
+    pendencias.push({ tipo: "laboratorio_sem_responsavel", etapa: null, laboratorios: l.laboratorios_sem_responsavel });
+  }
+  return pendencias;
+}
 
 /**
  * Faixas de obra fora das fatias do lote da própria obra (§6.3). Obra sem lote
@@ -145,6 +167,18 @@ export function descreverPendencia(p: Pendencia): string {
       const n = p.obras.length;
       return plural(n, "1 obra sem segmento.", `${n} obras sem segmento.`);
     }
+    case "obra_sem_laboratorio":
+      return plural(
+        p.quantidade,
+        "1 obra sem laboratório ligado: as fichas dela não podem ser assinadas nem validadas.",
+        `${p.quantidade} obras sem laboratório ligado: as fichas delas não podem ser assinadas nem validadas.`
+      );
+    case "laboratorio_sem_responsavel":
+      return plural(
+        p.laboratorios.length,
+        "1 laboratório sem laboratorista responsável marcado: ninguém assina os laudos dele.",
+        `${p.laboratorios.length} laboratórios sem laboratorista responsável marcado: ninguém assina os laudos deles.`
+      );
     case "segmento_fora_da_obra":
       return plural(
         p.segmentos,

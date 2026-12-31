@@ -18,6 +18,9 @@ vi.mock("@/lib/supabase-server", () => ({
     rpc: h.rpc,
   }),
 }));
+vi.mock("@/lib/ficha/assinatura_leitura", () => ({
+  situacaoDaAssinatura: async () => ({ assinatura: { nome: "Pessoa Exemplo", funcao: "Laboratorista", laboratorio: "Lab", em: "2031-08-02T15:30:00Z" }, anulada: false }),
+}));
 vi.mock("@/lib/amostra_campo/queries", () => ({ amostraDaFicha: async () => ({ material: null, exige: false, amostra: null }) }));
 vi.mock("@/lib/ficha/queries", () => ({ getFichaById: h.getFichaById }));
 vi.mock("@/lib/export/excel", () => ({ EXPORTERS: { FE17: async () => Buffer.from("PK-planilha") } }));

@@ -84,6 +84,30 @@ describe("PendenciasImplantacao (T-168b)", () => {
     expect(within(itens[0]).queryByText(/,/)).toBeNull();
   });
 
+  it("0259: o que falta para assinar o laudo leva a Laboratórios, e cada laboratório ao próprio cadastro", () => {
+    const laboratorios = Array.from({ length: 6 }, (_, i) => ({ id: `l${i}`, nome: `Lab ${i}` }));
+    const c: PendenciasConcessao[] = [
+      {
+        id: "c5",
+        nome: "Épsilon",
+        verificado: true,
+        pendencias: [
+          { tipo: "obra_sem_laboratorio", etapa: null, quantidade: 3 },
+          { tipo: "laboratorio_sem_responsavel", etapa: null, laboratorios },
+        ],
+      },
+    ];
+    render(<PendenciasImplantacao concessoes={c} />);
+    const bloco = within(blocoDe("c5"));
+    expect(bloco.getByText(/^3 obras sem laboratório ligado/)).toBeTruthy();
+    expect(bloco.getByText(/^6 laboratórios sem laboratorista responsável/)).toBeTruthy();
+    expect(bloco.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+      ["Resolver", "/laboratorios"],
+      ...laboratorios.slice(0, 5).map((l) => [`Marcar em ${l.nome}`, `/laboratorios/${l.id}`]),
+      ["Ver mais 1", "/laboratorios"],
+    ]);
+  });
+
   it("lista no máximo 5 nomes e resume o resto", () => {
     const c: PendenciasConcessao[] = [
       {

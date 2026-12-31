@@ -378,6 +378,12 @@ describe("/admin/permissoes — papel Laboratório (0226, SEC-5 regra 6)", () =>
     expect(marcadosDa(/ligar o usuário do laboratório/i)).toEqual(["admin", "owner"]);
   });
 
+  it("0259: assina o laudo só operador ou laboratório; quem marca o responsável é o administrador", () => {
+    render(<AdminPermissoesPage />);
+    expect(marcadosDa(/assinar o laudo da ficha/i)).toEqual(["laboratorio", "operador"]);
+    expect(marcadosDa(/marcar o laboratorista responsável no cadastro/i)).toEqual(["admin", "owner"]);
+  });
+
   it("0232: reabrir testemunho extraído é só do administrador do cliente, administrador e gestor da concessão", () => {
     render(<AdminPermissoesPage />);
     expect(marcadosDa(/reabrir testemunho extraído/i)).toEqual(["admin", "gestor", "owner"]);

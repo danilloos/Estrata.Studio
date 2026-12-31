@@ -6,11 +6,12 @@
 import { SoEscrita } from "@/lib/hooks/usePodeEscrever";
 import { notFound } from "next/navigation";
 import { BackLink } from "@/components/ui/BackLink";
-import { requireUser } from "@/lib/auth";
-import { getLaboratorioById, listObrasParaHabilitacao } from "@/lib/laboratorio/queries";
+import { autorizar, podeAdministrarCliente, requireUser } from "@/lib/auth";
+import { getLaboratorioById, listObrasParaHabilitacao, listResponsaveis } from "@/lib/laboratorio/queries";
 import { listEmpreiteirasCRUD } from "@/lib/empreiteira/queries";
 import { LaboratorioFormPanel } from "../LaboratorioFormPanel";
 import { ObraHabilitacaoPanel } from "./ObraHabilitacaoPanel";
+import { ResponsaveisPanel } from "./ResponsaveisPanel";
 
 export default async function LaboratorioDetalhePage({
   params,
@@ -19,10 +20,12 @@ export default async function LaboratorioDetalhePage({
 }) {
   await requireUser();
   const { id } = await params;
-  const [laboratorio, empreiteiras, obras] = await Promise.all([
+  const [laboratorio, empreiteiras, obras, responsaveis, ctx] = await Promise.all([
     getLaboratorioById(id),
     listEmpreiteirasCRUD(),
     listObrasParaHabilitacao(),
+    listResponsaveis(id),
+    autorizar(),
   ]);
   if (!laboratorio) notFound();
 
@@ -51,6 +54,11 @@ export default async function LaboratorioDetalhePage({
             ativa: o.ativa,
           }))}
         />
+      </div>
+
+      <div className="bg-paper border border-subtle rounded-lg p-6" data-testid="laboratorio-responsaveis">
+        <h2 className="font-sans font-bold text-forest-ink text-lg mb-4">Laboratorista responsável</h2>
+        <ResponsaveisPanel laboratorioId={laboratorio.id} pessoas={responsaveis} podeMarcar={podeAdministrarCliente(ctx)} />
       </div>
 
       <SoEscrita>

@@ -1,6 +1,7 @@
 "use server";
 
-import { podeEscrever, SO_CONSULTA } from "@/lib/auth";
+import { autorizar, podeAdministrarCliente, podeEscrever, SO_CONSULTA } from "@/lib/auth";
+import { z } from "@/lib/zod";
 import { revalidatePath } from "next/cache";
 import { LABORATORIO_FORM_SCHEMA } from "@/lib/laboratorio/schema";
 import { fieldErrorsOf } from "@/lib/form/field-errors";
@@ -9,6 +10,7 @@ import {
   createLaboratorio,
   updateLaboratorio,
   setObraLaboratorio,
+  setResponsavel,
 } from "@/lib/laboratorio/queries";
 
 export type LaboratorioActionState =
@@ -72,6 +74,35 @@ export async function updateLaboratorioAction(
   revalidatePath("/laboratorios");
   revalidatePath(`/laboratorios/${id}`);
   return { ok: true, id };
+}
+
+type ResponsavelState = { ok: true } | { ok: false; error: string };
+
+const RESPONSAVEL_SCHEMA = z.object({
+  laboratorio: z.guid("Laboratório inválido."),
+  usuario: z.guid("Escolha a pessoa."),
+  funcao: z.string().trim().min(2, "Escreva a função, com 2 letras ou mais.").max(80, "A função vai até 80 letras.").nullable(),
+});
+
+/** 0259 (DECISÃO-520): só o administrador do cliente marca ou desmarca quem assina o laudo. */
+async function gravarResponsavel(laboratorio: string, usuario: string, funcao: string | null): Promise<ResponsavelState> {
+  if (!(await podeEscrever()) || !podeAdministrarCliente(await autorizar())) {
+    return { ok: false, error: "Só o administrador marca o laboratorista responsável." };
+  }
+  const dados = RESPONSAVEL_SCHEMA.safeParse({ laboratorio, usuario, funcao });
+  if (!dados.success) return { ok: false, error: dados.error.issues[0]!.message };
+  const r = await setResponsavel(dados.data.laboratorio, dados.data.usuario, dados.data.funcao);
+  if (r.error) return { ok: false, error: r.error };
+  revalidatePath(`/laboratorios/${laboratorio}`);
+  return { ok: true };
+}
+
+export async function marcarResponsavelAction(laboratorioId: string, usuarioId: string, funcao: string): Promise<ResponsavelState> {
+  return gravarResponsavel(laboratorioId, usuarioId, funcao);
+}
+
+export async function desmarcarResponsavelAction(laboratorioId: string, usuarioId: string): Promise<ResponsavelState> {
+  return gravarResponsavel(laboratorioId, usuarioId, null);
 }
 
 export async function toggleObraLaboratorioAction(

@@ -86,6 +86,8 @@ export interface UseFichaAutoSaveResult {
    * **T-40.B Phase 2c (2026-08-05).**
    */
   readonly flush: () => Promise<boolean>;
+  /** Versão que o servidor conhece agora (não espera o render): quem assina logo depois do `flush` precisa dela. */
+  readonly versaoAtual: () => number | undefined;
 }
 
 export function useFichaAutoSave(
@@ -246,6 +248,8 @@ export function useFichaAutoSave(
     return doSave(latestValuesRef.current);
   }, [doSave]);
 
+  const versaoAtual = useCallback(() => versaoRef.current, []);
+
   useEffect(() => {
     // Pula o fire inicial (mount com valores originais da ficha — não há
     // mudança para salvar).
@@ -266,5 +270,6 @@ export function useFichaAutoSave(
     sessaoExpirada,
     versao,
     flush,
+    versaoAtual,
   };
 }

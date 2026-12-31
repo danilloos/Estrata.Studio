@@ -47,6 +47,7 @@ import { calcularParaGravar } from "@/lib/ficha/calculo";
 import { recalcularFichasDaGmm } from "@/lib/ficha/recalculo_gmm";
 import { conferirTraco } from "@/lib/ficha/traco";
 import { fraseDaAmostra, recusaDaAmostra } from "@/lib/amostra_campo/recusa";
+import { MSG_MUDOU_DEPOIS_DE_ASSINADA, RECUSA_MUDOU_DEPOIS, RECUSA_SEM_ASSINATURA, recusaDaAssinatura } from "@/lib/ficha/assinatura";
 
 /**
  * Queries server-only para Ficha de Ensaio (T-40.0).
@@ -852,6 +853,22 @@ export async function updateFichaStatus(
 
   if (updateErr) {
     logger.warn({ err: updateErr }, "[ficha.updateFichaStatus]");
+    // 0259: assinado foi um resultado, e o que vale agora é outro. Grava só o cálculo (o banco anula a assinatura), para o
+    // laboratorista ver o resultado novo e assinar de novo.
+    if (updateErr.message === RECUSA_MUDOU_DEPOIS) {
+      const { error: erroCalculo } = await supabase
+        .from("ficha_en_saio")
+        .update(calculo)
+        .eq("id", fichaId)
+        .eq("obra_id", obraId)
+        .eq("status", statusAtual)
+        .eq("versao", ficha.versao);
+      if (erroCalculo) logger.warn({ err: erroCalculo, fichaId }, "[ficha.updateFichaStatus] cálculo depois da assinatura");
+      return { error: MSG_MUDOU_DEPOIS_DE_ASSINADA };
+    }
+    if (updateErr.message === RECUSA_SEM_ASSINATURA) {
+      return { error: "Falta a assinatura do laboratorista responsável. Veja a seção Assinatura do laudo, nesta ficha." };
+    }
     return { error: fraseDaAmostra(updateErr) ?? mensagemErroBanco(updateErr, MSG_ERRO) };
   }
   if (!gravada) {
@@ -912,6 +929,73 @@ export async function updateFichaStatus(
   }
 
   return { id: fichaId, status: novoStatus, loteId: (ficha.lote_usinagem_id as string | null) ?? null };
+}
+
+// ----------------------------------------------------------------------------
+// ASSINATURA DO LAUDO — assinarFicha (0259)
+// ----------------------------------------------------------------------------
+
+/**
+ * Assina o laudo da ficha em ensaio. Antes de assinar grava o cálculo com os limites de agora: é ele que a validação vai
+ * conferir contra o que foi assinado. Quem pode assinar é decidido no banco (`assinar_ficha`).
+ */
+export async function assinarFicha(fichaId: string, obraId: string, versao: number): Promise<{ error?: string }> {
+  const supabase = await createServerClient();
+  const { data: ficha, error } = await supabase
+    .from("ficha_en_saio")
+    .select("id, status, versao, fe_code, variante, atributos, projeto_dosagem_id, resultado_bruto")
+    .eq("id", fichaId)
+    .eq("obra_id", obraId)
+    .is("excluido_em", null)
+    .maybeSingle();
+  if (error || !ficha) {
+    if (error) logger.warn({ err: error }, "[ficha.assinarFicha]");
+    return { error: "Ficha não encontrada nesta obra ou acesso negado." };
+  }
+  if (ficha.versao !== versao) return { error: recusaDaAssinatura({ code: "40001" }) };
+  if (ficha.status !== "em_ensaio") return { error: "A ficha só se assina quando está Em ensaio." };
+
+  const calculo = await calculoParaGravar({
+    feCode: String(ficha.fe_code ?? ""),
+    variante: (ficha.variante as string | null) ?? null,
+    obraId,
+    projetoDosagemId: (ficha.projeto_dosagem_id as string | null) ?? null,
+    atributos: (ficha.atributos as Record<string, unknown> | null) ?? {},
+    resultadoBruto: (ficha.resultado_bruto as Record<string, unknown> | null) ?? {},
+    manterGmm: false,
+  });
+  const spec = getSpec(String(ficha.fe_code ?? ""), (ficha.variante as string | null) ?? undefined);
+  const vazios = spec
+    ? camposObrigatoriosVazios(spec, calculo.resultado_bruto ?? (ficha.resultado_bruto as Record<string, unknown> | null) ?? {})
+    : [];
+  if (vazios.length > 0) return { error: mensagemCompletude(spec!, vazios, MAX_CAMPOS_NA_MENSAGEM) };
+
+  // A densidade máxima pode regravar os dados, e a versão sobe: assina-se a versão que ficou gravada.
+  let versaoGravada = versao;
+  if (Object.keys(calculo).length > 0) {
+    const { data: gravada, error: erroCalculo } = await supabase
+      .from("ficha_en_saio")
+      .update(calculo)
+      .eq("id", fichaId)
+      .eq("obra_id", obraId)
+      .eq("status", "em_ensaio")
+      .eq("versao", versao)
+      .select("versao")
+      .maybeSingle();
+    if (erroCalculo) {
+      logger.warn({ err: erroCalculo }, "[ficha.assinarFicha] cálculo");
+      return { error: mensagemErroBanco(erroCalculo, MSG_ERRO) };
+    }
+    if (!gravada) return { error: recusaDaAssinatura({ code: "40001" }) };
+    versaoGravada = gravada.versao as number;
+  }
+
+  const { error: recusa } = await supabase.rpc("assinar_ficha", { p_ficha: fichaId, p_versao: versaoGravada });
+  if (recusa) {
+    logger.warn({ err: recusa }, "[ficha.assinarFicha] assinar_ficha");
+    return { error: recusaDaAssinatura(recusa) };
+  }
+  return {};
 }
 
 // ----------------------------------------------------------------------------

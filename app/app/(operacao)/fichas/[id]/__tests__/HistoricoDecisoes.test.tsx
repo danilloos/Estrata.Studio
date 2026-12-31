@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { HistoricoDecisoes } from "../HistoricoDecisoes";
 import type { FichaDecisaoRow } from "@/lib/ficha/decisao";
+import type { FichaAssinaturaRow } from "@/lib/ficha/assinatura";
 import { EVENTO_EMISSAO, type FichaEmissaoRow } from "@/lib/ficha/emissao";
 
 function decisao(over: Partial<FichaDecisaoRow>): FichaDecisaoRow {
@@ -105,6 +106,22 @@ describe("HistoricoDecisoes", () => {
       render(<HistoricoDecisoes decisoes={[]} desde={null} emissoes={[]} />);
       expect(screen.getByText("Nenhuma decisão registrada ainda.")).toBeTruthy();
     });
+  });
+
+  it("0259: assinatura e anulação entram na ordem das datas, com nome, função e laboratório", () => {
+    const a = {
+      id: "a1",
+      assinado_em: "2031-01-06T10:00:00Z",
+      assinado_nome: "Laboratorista Fictício",
+      funcao: "Laboratorista responsável",
+      laboratorio_nome: "Laboratório Fictício",
+      anulada_em: "2031-01-08T10:00:00Z",
+    } as FichaAssinaturaRow;
+    render(<HistoricoDecisoes decisoes={[decisao({ id: "d1", feito_em: "2031-01-07T10:00:00Z" })]} desde={null} assinaturas={[a]} />);
+    const itens = screen.getAllByTestId(/^ficha-(decisao|assinatura|anulacao)-/);
+    expect(itens.map((i) => i.getAttribute("data-testid"))).toEqual(["ficha-assinatura-a1", "ficha-decisao-d1", "ficha-anulacao-a1"]);
+    expect(itens[0]!.textContent).toContain("Laboratorista Fictício, Laboratorista responsável, Laboratório Fictício");
+    expect(itens[2]!.textContent).toContain("Assinatura anulada por correção da ficha");
   });
 
   it("texto livre sem espaço quebra a palavra (justificativa e nome do autor), sem rolagem horizontal", () => {

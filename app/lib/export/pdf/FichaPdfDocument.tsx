@@ -49,6 +49,7 @@ import { CHART_COLORS } from "@/lib/theme/chart-colors";
 import { ENDOSSO_FABRICANTE, NOME_PRODUTO } from "@/lib/brand";
 import { blocosDaTabela, linhasDeCampos, linhasInteiras, pesosDasColunas, type CampoImpresso } from "./diagramacao";
 import { FONTE_LAUDO } from "./fontes";
+import type { BlocoAssinatura } from "@/lib/ficha/assinatura";
 import { MARCA_NAO_VALIDADO, textoDaFaixa, type MarcaNaoValidado } from "@/lib/ficha/emissao";
 import { montarTabelaLogPdf, type TabelaLogPdf } from "./tabela_log";
 import { montarTabelaGradePdf, type TabelaGradePdf } from "./tabela_grade";
@@ -363,6 +364,8 @@ export interface FichaPdfDocumentProps {
   readonly marca?: MarcaNaoValidado;
   /** `tenant.cor_acento`. O contraste é ajustado aqui; situação e marca NÃO VALIDADO não mudam de cor. */
   readonly corAcento?: string | null;
+  /** Quem assinou o laudo, ou a nota da ficha decidida antes da assinatura (0259). Última coisa do documento. */
+  readonly assinatura?: BlocoAssinatura;
 }
 
 export function FichaPdfDocument({
@@ -374,8 +377,16 @@ export function FichaPdfDocument({
   origemGmm,
   marca,
   corAcento,
+  assinatura,
 }: FichaPdfDocumentProps) {
   const tinta = tintaDoCliente(corAcento);
+  const blocoAssinatura = assinatura && (
+    <View style={styles.section} wrap={false}>
+      <Text style={[styles.sectionTitle, tinta.texto, tinta.regua]}>Assinatura eletrônica</Text>
+      {linhasImpressas(assinatura.pares.map((p) => par(p.rotulo, p.valor)))}
+      <Text style={styles.subtitle}>{assinatura.nota}</Text>
+    </View>
+  );
   const atributos = spec.atributos;
   const resultadoBruto = spec.resultado_bruto;
   const resultadoCalc = ficha.resultado_calc ?? {};
@@ -534,6 +545,8 @@ export function FichaPdfDocument({
           );
         })}
 
+        {tabelasLog.length === 0 && blocoAssinatura}
+
         {/* Footer */}
         {rodape(ficha, tenantNome)}
       </Page>
@@ -549,6 +562,7 @@ export function FichaPdfDocument({
             <Text style={styles.uniqueId}>{ficha.codigo_exibicao ?? ficha.unique_id ?? ficha.fe_code}</Text>
           </View>
           {tabelasLog.map(({ campo, tabela }) => tabelaLog(campo, tabela, tinta))}
+          {blocoAssinatura}
           {rodape(ficha, tenantNome)}
         </Page>
       )}

@@ -15,6 +15,7 @@ import type { FichaDetalheRow } from "@/lib/ficha/schema";
 import { logger } from "@/lib/logger";
 import { alvoDoLogo } from "@/lib/logo_publica";
 import { IMAGEM_PUBLICA_EXT, lerPublico } from "@/lib/neon/storage";
+import type { BlocoAssinatura } from "@/lib/ficha/assinatura";
 import type { MarcaNaoValidado } from "@/lib/ficha/emissao";
 import { FichaPdfDocument } from "./FichaPdfDocument";
 import { LaudoTestemunhoPdf, type LaudoTestemunhoProps } from "./LaudoTestemunhoPdf";
@@ -64,7 +65,8 @@ export async function renderPdf(
   fe02RefCodigo?: string,
   marca?: MarcaNaoValidado,
   corAcento?: string | null,
-  origemGmm?: string
+  origemGmm?: string,
+  assinatura?: BlocoAssinatura
 ): Promise<Buffer> {
   const logoDataUri = await resolveLogoDataUri(tenantLogoUrl);
   // `renderToBuffer` espera `ReactElement<DocumentProps>` (o elemento `<Document>`
@@ -80,6 +82,7 @@ export async function renderPdf(
     marca,
     corAcento,
     origemGmm,
+    assinatura,
   }) as unknown as React.ReactElement<DocumentProps>;
   const buffer = await renderToBuffer(element);
   return Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer);
