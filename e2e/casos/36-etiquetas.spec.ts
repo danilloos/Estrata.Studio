@@ -44,6 +44,8 @@ test("Catálogo, etiqueta de teste, folha A4, equipamento e amostra de jazida", 
   await expect(g.getByRole("button", { name: "Imprimir catálogo" })).toBeVisible();
   await conferirEtiquetas(g, 5, concessionaria);
   await cabeNaTela(g, "Catálogo em A4");
+  const folha = await g.pdf({ path: "test-results/catalogo-a4.pdf", preferCSSPageSize: true });
+  expect(folha.toString("latin1").match(/\/Type\s*\/Page\b/g), "O catálogo impresso ocupa uma folha A4.").toHaveLength(1);
 
   // Equipamento: a validade da calibração sai impressa (DECISÃO-515).
   const [equipamento] = await consultarBanco(`insert into equipamento (tenant_id, descricao, numero_certificado, data_calibracao, data_validade) select tenant_id, 'Prensa de ensaio fictícia', 'CERT-0001', '2026-03-10', '2027-03-10' from obra where id = '${obra}' returning id`);
