@@ -6,6 +6,7 @@ import type { FotoCampo } from "@/lib/campo/protocolo";
 import { escolherLogo, linhaLocal } from "@/lib/domain/carga/estampa";
 import { formatKm } from "@/lib/domain/format";
 import { lerKm } from "@/lib/domain/malha/numeros";
+import { TITULO_FICHA, type FormFicha } from "./ficha";
 import type { FormJanela } from "./janela";
 import { codigoProvisorio } from "./registro";
 import { diaHoraBrasilia } from "./tema";
@@ -17,16 +18,20 @@ export interface Foto {
   tiradaEm: string;
 }
 
-export type FormRegistro = FormJanela | FormTestemunho;
+/** Os que têm local, camadas e foto. A ficha de ensaio ainda não leva foto. */
+export type FormSondagem = FormJanela | FormTestemunho;
+export type FormRegistro = FormSondagem | FormFicha;
+
+export const nomeDoRegistro = (f: FormRegistro) => (f.tipo === "ficha" ? TITULO_FICHA[f.fe] : f.tipo === "janela" ? "Janela" : "Testemunho");
 
 /** O código que a pessoa vê e escreve em campo, antes de o servidor responder. */
-export const codigoEmCampo = (f: FormRegistro) => (f.tipo === "janela" ? codigoProvisorio("janela", f.id) : codigoDaPeca(f));
+export const codigoEmCampo = (f: FormRegistro) => (f.tipo === "testemunho" ? codigoDaPeca(f) : codigoProvisorio(f.tipo, f.id));
 
 /** Todas as que o aparelho guarda, mesmo as que não vão subir. */
-export const fotosGuardadas = (f: FormRegistro): Foto[] => (f.tipo === "janela" ? f.fotos : [...f.fotos, ...f.fotosFuro]);
+export const fotosGuardadas = (f: FormRegistro): Foto[] => (f.tipo === "ficha" ? [] : f.tipo === "janela" ? f.fotos : [...f.fotos, ...f.fotosFuro]);
 
 /** As que sobem, na ordem, com o lugar de cada uma no servidor. A do furo só vale com o furo fechado. */
-export function fotosDe(f: FormRegistro): { foto: Foto; tipo: FotoCampo["tipo"] }[] {
+export function fotosDe(f: FormSondagem): { foto: Foto; tipo: FotoCampo["tipo"] }[] {
   if (f.tipo === "janela") return f.fotos.map((foto) => ({ foto, tipo: "foto" }));
   return [
     ...f.fotos.map((foto) => ({ foto, tipo: "foto_pista_testemunho" as const })),
@@ -34,7 +39,7 @@ export function fotosDe(f: FormRegistro): { foto: Foto; tipo: FotoCampo["tipo"] 
   ];
 }
 
-export function linhasDaEstampa(f: FormRegistro, foto: Foto, responsavel: string): string[] {
+export function linhasDaEstampa(f: FormSondagem, foto: Foto, responsavel: string): string[] {
   const km = lerKm(f.km);
   return [
     `${diaHoraBrasilia(foto.tiradaEm)} (Brasília)`,

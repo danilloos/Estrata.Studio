@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CampoOp } from "@/lib/campo/protocolo";
 import type { Api, Envio, Falha } from "../api";
-import { criarFila, podeEditar, situacaoDe } from "../fila";
+import { novaFicha } from "../ficha";
+import { criarFila, frase, podeEditar, situacaoDe } from "../fila";
 import { novaJanela } from "../janela";
 import type { Cofre } from "../sessao";
 
@@ -31,8 +32,9 @@ const nova = async () => {
   await f.abrir();
   return f;
 };
+const idDe = (op: Envio) => ("fichaId" in op ? op.fichaId : op.sondagemId);
 const form = (id: string) => novaJanela(id, { id: G(7), rodovias: [] }, new Date(0));
-const salvar = (f: ReturnType<typeof criarFila>, quem: string, ops: Envio[]) => f.guardar(quem, form(ops[0]!.sondagemId), ops);
+const salvar = (f: ReturnType<typeof criarFila>, quem: string, ops: Envio[]) => f.guardar(quem, form(idDe(ops[0]!)), ops);
 const subir = (f: Awaited<ReturnType<typeof nova>>, hora = AGORA) => f.enviar("tok", EU, () => hora);
 
 beforeEach(() => {
@@ -57,10 +59,24 @@ describe("fila de envio", () => {
     expect(enviar).not.toHaveBeenCalled();
     const r = (await nova()).lista(EU)[0]!;
     expect(situacaoDe(r)).toBe("rascunho");
-    expect(r.form.km).toBe("12+3");
+    expect(r.form).toMatchObject({ km: "12+3" });
     await salvar(f, EU, [janela(1)]);
     await subir(f);
     expect(f.lista(EU).map(situacaoDe)).toEqual(["enviado"]);
+  });
+
+  it("ficha de ensaio sobe, sobrevive ao aplicativo fechado e, enviada, manda corrigir no site", async () => {
+    const f = await nova();
+    const obra = { id: G(6), nome: "Obra", concessaoId: null, ensaios: ["FE04" as const], limites: {}, tracos: [], fe02: [] };
+    const ficha = { kind: "ficha_dados", fichaId: G(1), registradoEm: "2026-12-30T12:00:00.000Z", codigoProvisorio: "F-222222" } as unknown as CampoOp;
+    await f.guardar(EU, novaFicha(G(1), obra, "FE04", new Date(0), {}), [ficha]);
+    const depois = await nova();
+    expect(depois.lista(EU)).toHaveLength(1);
+    await subir(depois);
+    expect(enviar).toHaveBeenCalledTimes(1);
+    const r = depois.lista(EU)[0]!;
+    expect(podeEditar(r)).toBe(false);
+    expect(frase(r)).toBe("Enviado. Para corrigir, use o site.");
   });
 
   it("reabrir um registro que ainda espera o tira da fila até a pessoa terminar", async () => {
@@ -87,7 +103,7 @@ describe("fila de envio", () => {
     await salvar(f, EU, [janela(1), concluir(1)]);
     await salvar(f, EU, [janela(2)]);
     expect(await subir(f)).toBeNull();
-    expect(enviar.mock.calls.map(([op]) => [op.kind, op.sondagemId])).toEqual([
+    expect(enviar.mock.calls.map(([op]) => [op.kind, idDe(op)])).toEqual([
       ["janela_dados", G(1)],
       ["testemunho_concluir", G(1)],
       ["janela_dados", G(2)],

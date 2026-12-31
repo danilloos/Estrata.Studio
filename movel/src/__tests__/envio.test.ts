@@ -7,7 +7,8 @@ import { novaJanela } from "../janela";
 import { criarSessao, telaDe, type Cofre } from "../sessao";
 
 const EU = "00000000-0000-4000-8000-0000000000aa";
-const op = { kind: "janela_dados", sondagemId: "00000000-0000-4000-8000-000000000001", registradoEm: "2026-12-30T12:00:00.000Z" } as unknown as CampoOp;
+const ID = "00000000-0000-4000-8000-000000000001";
+const op = { kind: "janela_dados", sondagemId: ID, registradoEm: "2026-12-30T12:00:00.000Z" } as unknown as CampoOp;
 const falha = (codigo: Falha["codigo"]): Falha => ({ ok: false, codigo, erro: `falha ${codigo}` });
 const memoria = (): Cofre => {
   let v: string | null = null;
@@ -20,7 +21,7 @@ async function preparar() {
   const fila = criarFila(memoria(), api);
   await fila.abrir();
   const { estado } = await sessao.entrar("a@exemplo.invalid", "x");
-  await fila.guardar(EU, novaJanela(op.sondagemId, { id: EU, rodovias: [] }, new Date(0)), [op]);
+  await fila.guardar(EU, novaJanela(ID, { id: EU, rodovias: [] }, new Date(0)), [op]);
   return { sessao, fila, estado };
 }
 
@@ -31,7 +32,7 @@ beforeEach(() => {
   api.sair.mockResolvedValue(undefined);
   api.pacote.mockResolvedValue({
     ok: true,
-    pacote: { ok: true, serverNow: new Date().toISOString(), usuario: { id: EU, nome: "Fiscal" }, cliente: { nome: "Cliente", logoUrl: null }, concessoes: [] },
+    pacote: { ok: true, serverNow: new Date().toISOString(), usuario: { id: EU, nome: "Fiscal" }, cliente: { nome: "Cliente", logoUrl: null }, concessoes: [], obras: [], equipamentos: [] },
   });
 });
 

@@ -3,7 +3,7 @@
  * aparelho. A senha nunca é guardada.
  */
 import { z } from "zod";
-import { PacoteSchema, type Pacote } from "@/lib/campo/acesso";
+import { PacoteSchema, type ObraPacote, type Pacote } from "@/lib/campo/acesso";
 import type { Api, Falha } from "./api";
 
 export interface Cofre {
@@ -29,8 +29,14 @@ const VAZIO: Estado = { email: "", token: null, pacote: null, baixadoEm: null, c
 
 export function telaDe(e: Estado): "entrar" | "preparar" | "inicio" {
   if (!e.token) return "entrar";
-  return e.pacote && e.concessaoId ? "inicio" : "preparar";
+  // Quem só grava ficha de ensaio não tem concessão a escolher.
+  const soFichas = !e.pacote?.concessoes.some((c) => c.podeGravar) && obrasDoTurno(e).length > 0;
+  return e.pacote && (e.concessaoId || soFichas) ? "inicio" : "preparar";
 }
+
+/** Obras em que a pessoa faz ficha de ensaio: as da concessão do turno e as que não têm concessão. */
+export const obrasDoTurno = ({ pacote, concessaoId }: Estado): ObraPacote[] =>
+  (pacote?.obras ?? []).filter((o) => o.ensaios.length > 0 && (!concessaoId || !o.concessaoId || o.concessaoId === concessaoId));
 
 /** Hora certa, mesmo com o relógio do celular errado: a diferença foi medida quando o último pacote chegou. */
 export function horaDoServidor({ pacote, baixadoEm }: Estado, agora = new Date()): Date {

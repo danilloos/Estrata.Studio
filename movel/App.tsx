@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, StatusBar, View } from "react-native";
 import { criarApi, type Envio } from "./src/api";
 import { TelaBloqueio, useBloqueio } from "./src/bloqueio";
 import { enviarPendentes, esperando } from "./src/envio";
+import { lembrar, novaFicha, novoPonto, type FormFicha, type Lembrado, type NovaFicha } from "./src/ficha";
 import { criarFila, type Registro } from "./src/fila";
 import { marcaDaEstampa, type FormRegistro } from "./src/foto";
 import { ENDERECO } from "./src/instalacao";
@@ -13,6 +14,7 @@ import NativeFoto from "./src/nativo/NativeFoto";
 import { s } from "./src/pecas";
 import type { TipoRegistro } from "./src/registro";
 import { criarSessao, horaDoServidor, semContato, telaDe, venceu, type Cofre, type Resultado } from "./src/sessao";
+import { TelaFicha } from "./src/telaFicha";
 import { TelaJanela } from "./src/telaJanela";
 import { Entrar, Inicio, PrepararTurno } from "./src/telas";
 import { TelaTestemunho } from "./src/telaTestemunho";
@@ -23,6 +25,8 @@ const cofre = (chave: string): Cofre => ({
   gravar: (valor) => NativeCofre.gravar(chave, valor),
   apagar: () => NativeCofre.apagar(chave),
 });
+/** O que a próxima ficha repete da anterior. Perder isto só custa digitar de novo. */
+const cofreFichas = cofre("fichas");
 /** Com o aplicativo aberto, confere a cada minuto se há o que enviar ou se o servidor ficou tempo demais sem responder. */
 const INTERVALO_MS = 60_000;
 const TELAS = { entrar: Entrar, preparar: PrepararTurno, inicio: Inicio };
@@ -44,11 +48,17 @@ export default function App() {
     const api = criarApi(ENDERECO);
     return { sessao: criarSessao(cofre("sessao"), api), fila: criarFila(cofre("registros"), api) };
   }, []);
+  const lembrado = useRef<Lembrado>({});
   // `null`: lendo o cofre, por uma fração de segundo; só o fundo aparece.
   const [r, setR] = useState<Resultado | null>(null);
   useEffect(() => {
     void (async () => {
       const estado = await sessao.abrir();
+      try {
+        lembrado.current = (JSON.parse((await cofreFichas.ler()) ?? "{}") as Lembrado | null) ?? {};
+      } catch {
+        // Sem o que lembrar: a ficha começa em branco.
+      }
       try {
         await fila.abrir();
         setR({ estado, aviso: null });
@@ -60,12 +70,26 @@ export default function App() {
 
   const [aberto, setAberto] = useState<{ form: FormRegistro; motivo: string | null } | null>(null);
   const { id: usuarioId, nome: usuarioNome } = r?.estado.pacote?.usuario ?? { id: "", nome: "" };
-  const guardar = useCallback((form: FormRegistro, ops?: Envio[]) => fila.guardar(usuarioId, form, ops, usuarioNome), [fila, usuarioId, usuarioNome]);
+  const guardar = useCallback(
+    async (form: FormRegistro, ops?: Envio[]) => {
+      await fila.guardar(usuarioId, form, ops, usuarioNome);
+      if (form.tipo !== "ficha" || !ops?.length) return;
+      lembrado.current = lembrar(lembrado.current, form);
+      void cofreFichas.gravar(JSON.stringify(lembrado.current)).catch(() => undefined);
+    },
+    [fila, usuarioId, usuarioNome],
+  );
   const fechar = useCallback(() => setAberto(null), []);
-  const abrir = async (registro: Registro | TipoRegistro) => {
+  const abrir = async (registro: Registro | Exclude<TipoRegistro, "ficha"> | NovaFicha) => {
     const { estado } = r!;
-    if (typeof registro === "string") {
+    if (typeof registro === "string" || "obraId" in registro) {
       if (venceu(estado)) return setR(await sessao.atualizar());
+      if (typeof registro !== "string") {
+        const { obras, equipamentos } = estado.pacote!;
+        const daObra = obras.find((o) => o.id === registro.obraId)!;
+        setAberto({ form: novaFicha(NativeAparelho.novoId(), daObra, registro.fe, horaDoServidor(estado), lembrado.current, equipamentos), motivo: null });
+        return;
+      }
       const concessao = estado.pacote!.concessoes.find((c) => c.id === estado.concessaoId)!;
       const novo = registro === "janela" ? novaJanela : novoTestemunho;
       setAberto({ form: novo(NativeAparelho.novoId(), concessao, horaDoServidor(estado)), motivo: null });
@@ -113,16 +137,20 @@ export default function App() {
     if (logo) void NativeFoto.guardarLogo(logo).catch(() => undefined);
   }, [logo, baixadoEm]);
 
-  const formulario = aberto && marca && {
+  const formulario = aberto && (marca || aberto.form.tipo === "ficha") && {
     motivo: aberto.motivo,
-    rodovias: concessao.rodovias,
-    marca,
+    rodovias: concessao?.rodovias ?? [],
+    marca: marca ?? { nome: pacote!.cliente.nome, logo: null },
     responsavel: pacote!.usuario.nome,
     hora: () => horaDoServidor(r!.estado),
     guardar,
     apagar: fila.apagar,
     fechar,
   };
+  /** Obra que saiu do acesso depois do rascunho: a ficha abre sem os limites, e quem decide é o servidor. */
+  const obraDe = (f: FormFicha) =>
+    pacote!.obras.find((o) => o.id === f.obraId) ?? { id: f.obraId, nome: f.obraNome, concessaoId: null, ensaios: [], limites: {}, tracos: [], fe02: [] };
+  const outroPonto = (f: FormFicha) => (venceu(r!.estado) ? fechar() : setAberto({ form: novoPonto(f, NativeAparelho.novoId(), horaDoServidor(r!.estado)), motivo: null }));
   const Tela = r && TELAS[telaDe(r.estado)];
   const { seguro, barrado, liberar } = useBloqueio(r && (!!r.estado.pacote || fila.naoEnviados().length > 0));
   return (
@@ -133,11 +161,13 @@ export default function App() {
         {formulario ? (
           aberto.form.tipo === "janela" ? (
             <TelaJanela key={aberto.form.id} inicial={aberto.form} {...formulario} />
+          ) : aberto.form.tipo === "ficha" ? (
+            <TelaFicha key={aberto.form.id} inicial={aberto.form} {...formulario} obra={obraDe(aberto.form)} equipamentos={pacote!.equipamentos} outra={outroPonto} />
           ) : (
             <TelaTestemunho key={aberto.form.id} inicial={aberto.form} {...formulario} concessionaria={pacote!.cliente.nome} />
           )
         ) : Tela ? (
-          <Tela sessao={sessao} fila={fila} enviar={enviar} abrir={(x) => void abrir(x)} estado={r.estado} aviso={r.aviso} mudou={setR} />
+          <Tela sessao={sessao} fila={fila} enviar={enviar} abrir={(x) => void abrir(x)} ultimaObra={lembrado.current.obraId} estado={r.estado} aviso={r.aviso} mudou={setR} />
         ) : null}
       </View>
       {r && barrado ? <TelaBloqueio seguro={seguro} liberar={liberar} /> : null}

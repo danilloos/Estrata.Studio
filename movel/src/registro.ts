@@ -99,7 +99,8 @@ export function comCamada(antes: FormCamada, muda: Partial<FormCamada>): FormCam
 /** Sem 0, 1, I e O: escrito à mão na peça, não se confunde. */
 const LETRAS = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 
-export type TipoRegistro = "janela" | "testemunho";
+export type TipoRegistro = "janela" | "testemunho" | "ficha";
+const LETRA: Record<TipoRegistro, string> = { janela: "J", testemunho: "T", ficha: "F" };
 
 /** Código que a pessoa lê e escreve em campo. Sai do id do registro: não depende de contador, que se perde ao reinstalar. */
 export function codigoProvisorio(tipo: TipoRegistro, id: string): string {
@@ -109,7 +110,7 @@ export function codigoProvisorio(tipo: TipoRegistro, id: string): string {
     texto += LETRAS[bits % 32];
     bits = Math.floor(bits / 32);
   }
-  return `${tipo === "janela" ? "J" : "T"}-${texto}`;
+  return `${LETRA[tipo]}-${texto}`;
 }
 
 /** Campo em branco não vai para a operação. */

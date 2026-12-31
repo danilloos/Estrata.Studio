@@ -79,7 +79,7 @@ export const comBarras = (texto: string) =>
   texto.replace(/\D/g, "").slice(0, 8).replace(/^(\d{2})(\d)/, "$1/$2").replace(/^(\d{2}\/\d{2})(\d)/, "$1/$2");
 
 /** "12/03/2026" vira "2026-03-12". O que não é data segue como está errado, para o protocolo recusar. */
-function dataIso(texto: string): string {
+export function dataIso(texto: string): string {
   const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(texto.trim());
   if (m) return `${m[3]}-${m[2]!.padStart(2, "0")}-${m[1]!.padStart(2, "0")}`;
   return texto.trim() && "não é data";

@@ -8,8 +8,9 @@ import { ESTADOS_VISUAIS, nomeDoDefeito, rotuloEstados } from "@/lib/domain/sond
 import { FAIXA_ROTULO, SENTIDO_ROTULO } from "@/lib/domain/testemunho/reserva";
 import { SEGMENTO_TIPO_PISTA_LABEL } from "@/lib/segmento/schema";
 import { TRECHO_PISTA_LABEL } from "@/lib/trecho/status";
+import { fichaPorExtenso } from "./ficha";
 import { frase, type Registro } from "./fila";
-import { codigoEmCampo, fotosGuardadas, linhasDaEstampa, type FormRegistro } from "./foto";
+import { codigoEmCampo, fotosGuardadas, linhasDaEstampa, nomeDoRegistro, type FormSondagem } from "./foto";
 import { nomeDaCamada, type Ponto } from "./registro";
 import { diaHoraBrasilia } from "./tema";
 import { letraDaCamada } from "./testemunho";
@@ -24,7 +25,7 @@ export interface FotoDoArquivo {
 const hora = (iso: string) => iso && `${diaHoraBrasilia(iso)} (Brasília)`;
 const rotulo = (rotulos: Readonly<Record<string, string>>, valor: string) => rotulos[valor] ?? valor;
 
-function camposDe(f: FormRegistro): [string, string][] {
+function camposDe(f: FormSondagem): [string, string][] {
   const km = lerKm(f.km);
   const p = f.ponto;
   return [
@@ -56,7 +57,7 @@ function camposDe(f: FormRegistro): [string, string][] {
   ];
 }
 
-function camadasDe(f: FormRegistro): string[] {
+function camadasDe(f: FormSondagem): string[] {
   return f.camadas.map((c, i) => {
     const estados = rotuloEstados({ estados: c.estados, outroTexto: c.estadoOutroTexto, visuais: ESTADOS_VISUAIS }, false);
     return [
@@ -68,15 +69,17 @@ function camadasDe(f: FormRegistro): string[] {
 }
 
 function fotosDoRegistro(r: Registro, ordem: number): FotoDoArquivo[] {
+  const f = r.form;
+  if (f.tipo === "ficha") return [];
   // A ordem no arquivo separa dois registros com a mesma etiqueta: nome repetido derrubaria o .zip inteiro.
-  const codigo = `${ordem} ${codigoEmCampo(r.form).replace(/[\\/]/g, "-")}`;
+  const codigo = `${ordem} ${codigoEmCampo(f).replace(/[\\/]/g, "-")}`;
   const sobem = r.ops.flatMap((op) => (op.kind === "foto" ? [op.id] : []));
-  return fotosGuardadas(r.form)
+  return fotosGuardadas(f)
     .filter((foto) => r.ops.length === 0 || sobem.includes(foto.id))
     .map((foto, i) => ({
       id: foto.id,
       nome: `${codigo} foto ${i + 1}.jpg`,
-      estampar: r.ops.length === 0 ? { linhas: linhasDaEstampa(r.form, foto, r.usuarioNome), ponto: r.form.ponto, projetoId: r.form.projetoId } : null,
+      estampar: r.ops.length === 0 ? { linhas: linhasDaEstampa(f, foto, r.usuarioNome), ponto: f.ponto, projetoId: f.projetoId } : null,
     }));
 }
 
@@ -84,18 +87,21 @@ export function montarArquivo(registros: Registro[], agora: Date): { nome: strin
   const quando = diaHoraBrasilia(agora.toISOString());
   const [dia, mes, ano, h, m] = quando.split(/\D/);
   const blocos = registros.map((r, i) => {
-    const camadas = camadasDe(r.form);
+    const f = r.form;
+    const ficha = f.tipo === "ficha" ? fichaPorExtenso(f) : null;
+    const campos: [string, string][] = f.tipo === "ficha" ? [["Começou em", hora(f.iniciadaEm)], ...ficha!.campos] : camposDe(f);
+    const partes = f.tipo === "ficha" ? ficha!.linhas : camadasDe(f).map((c, n) => (n === 0 ? `Camadas, de cima para baixo:\r\n${c}` : c));
     const fotos = fotosDoRegistro(r, i + 1);
-    const linhas = [["Situação", frase(r)], ["Preenchido por", r.usuarioNome], ["Código no sistema", r.codigo ?? ""], ...camposDe(r.form)]
+    const linhas = [["Situação", frase(r)], ["Preenchido por", r.usuarioNome], ["Código no sistema", r.codigo ?? ""], ...campos]
       .filter(([, valor]) => valor!.trim() !== "")
       .map(([nome, valor]) => `${nome}: ${valor}`);
     return {
       fotos,
       texto: [
-        `${r.form.tipo === "janela" ? "Janela" : "Testemunho"} ${codigoEmCampo(r.form)}`,
+        `${nomeDoRegistro(f)} ${codigoEmCampo(f)}`,
         ...linhas,
-        ...(camadas.length ? ["Camadas, de cima para baixo:", ...camadas] : []),
-        ...(fotos.length ? [`Fotos: ${fotos.map((f) => f.nome).join("; ")}`] : []),
+        ...partes,
+        ...(fotos.length ? [`Fotos: ${fotos.map((x) => x.nome).join("; ")}`] : []),
       ].join("\r\n"),
     };
   });

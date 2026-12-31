@@ -5,13 +5,15 @@ import type { Falha } from "./api";
 import { esperando } from "./envio";
 import { etiquetaDeTeste, etiquetaDoTestemunho } from "./etiqueta";
 import { exportar } from "./exportar";
+import { resumoDaFicha, type NovaFicha } from "./ficha";
 import { frase, podeEditar, situacaoDe, type Fila, type Registro } from "./fila";
 import { Aviso, Botao, Dado, s, Tela } from "./pecas";
-import { codigoEmCampo } from "./foto";
+import { codigoEmCampo, nomeDoRegistro } from "./foto";
 import type { TipoRegistro } from "./registro";
 import type { EtiquetaImpressa } from "./nativo/NativeImpressora";
-import type { Estado, Resultado, Sessao } from "./sessao";
+import { obrasDoTurno, type Estado, type Resultado, type Sessao } from "./sessao";
 import { TelaEtiqueta } from "./telaEtiqueta";
+import { NovaFichaTela } from "./telaFicha";
 import { COR, dataHora } from "./tema";
 import { VERSAO } from "./versao";
 
@@ -21,7 +23,9 @@ interface Props {
   enviar: () => Promise<Resultado>;
   estado: Estado;
   /** Abre o formulário: um registro da lista, ou um novo. */
-  abrir: (r: Registro | TipoRegistro) => void;
+  abrir: (r: Registro | Exclude<TipoRegistro, "ficha"> | NovaFicha) => void;
+  /** Obra da última ficha feita neste celular. */
+  ultimaObra?: string;
   /** Falha da última ação. Mora no `App`: a tela pode trocar junto com ela. */
   aviso: Falha | null;
   mudou: (r: Resultado) => void;
@@ -212,9 +216,10 @@ function Registros(p: { registros: Registro[]; ocupado: boolean; reenviar?: (id:
         return (
           <View key={r.id} style={s.dado}>
             <Text style={s.valor}>
-              {r.form.tipo === "janela" ? "Janela" : "Testemunho"} {r.codigo ?? emCampo}
+              {nomeDoRegistro(r.form)} {r.codigo ?? emCampo}
             </Text>
             {r.codigo && r.codigo !== emCampo ? <Text style={s.rotulo}>Em campo: {emCampo}</Text> : null}
+            {r.form.tipo === "ficha" ? <Text style={s.rotulo}>{resumoDaFicha(r.form)}</Text> : null}
             <Text style={s.rotulo}>{dataHora(r.criadoEm)}</Text>
             <Text style={[s.apoio, r.recusa ? { color: COR.erro } : null]}>{frase(r)}</Text>
             {r.avisos.map((a) => (
@@ -240,24 +245,33 @@ export function Inicio(props: Props) {
   const { sessao, fila, enviar, abrir, estado, aviso } = props;
   const { ocupado, rodar } = useAcao(props);
   const pacote = estado.pacote!;
-  const concessao = pacote.concessoes.find((c) => c.id === estado.concessaoId)!;
+  const concessao = pacote.concessoes.find((c) => c.id === estado.concessaoId);
+  const obras = obrasDoTurno(estado);
   const espera = esperando(fila, estado);
   const [etiqueta, setEtiqueta] = useState<{ titulo: string; etiqueta: EtiquetaImpressa } | null>(null);
   const fecharEtiqueta = useCallback(() => setEtiqueta(null), []);
+  const [novaFicha, setNovaFicha] = useState(false);
+  const fecharNova = useCallback(() => setNovaFicha(false), []);
   if (etiqueta) return <TelaEtiqueta {...etiqueta} fechar={fecharEtiqueta} />;
+  if (novaFicha) return <NovaFichaTela obras={obras} ultimaObra={props.ultimaObra} abrir={abrir} fechar={fecharNova} />;
 
   return (
-    <Tela titulo={concessao.nome}>
+    <Tela titulo={concessao?.nome ?? pacote.cliente.nome}>
       <View>
-        <Dado rotulo="Rodovias" valor={concessao.rodovias.join(", ") || "Sem rodovia no cadastro"} />
+        {concessao ? <Dado rotulo="Rodovias" valor={concessao.rodovias.join(", ") || "Sem rodovia no cadastro"} /> : null}
         <Dado rotulo="Usuário" valor={pacote.usuario.nome} />
         <Dado rotulo="Cliente" valor={pacote.cliente.nome} />
         <Dado rotulo="Dados baixados em" valor={estado.baixadoEm ? dataHora(estado.baixadoEm) : "Sem data"} />
       </View>
       <Text style={s.texto}>Estes dados abrem sem sinal, e os registros também.</Text>
       <Aviso texto={aviso?.erro ?? null} />
-      <Botao texto="Nova janela" desligado={ocupado} aoTocar={() => abrir("janela")} />
-      <Botao texto="Novo testemunho" desligado={ocupado} aoTocar={() => abrir("testemunho")} />
+      {obras.length > 0 ? <Botao texto="Nova ficha de ensaio" desligado={ocupado} aoTocar={() => setNovaFicha(true)} /> : null}
+      {concessao ? (
+        <>
+          <Botao texto="Nova janela" desligado={ocupado} aoTocar={() => abrir("janela")} />
+          <Botao texto="Novo testemunho" desligado={ocupado} aoTocar={() => abrir("testemunho")} />
+        </>
+      ) : null}
       <Registros
         abrir={abrir}
         registros={fila.lista(pacote.usuario.id)}
