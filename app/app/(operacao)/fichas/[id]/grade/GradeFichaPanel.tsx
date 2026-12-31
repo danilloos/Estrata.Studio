@@ -12,6 +12,7 @@ import { CurvaResistencia } from "@/components/concreto/CurvaResistencia";
 import { classeCimento } from "@/lib/domain/concreto/curva_resistencia";
 import { pontosGranulometria } from "@/lib/domain/ficha_catalogo/FE09_granulometria_agregados";
 import { EquipamentosDaFicha } from "../EquipamentosDaFicha";
+import { AssinaturaDoLaudo, type AssinaturaDoLaudoProps } from "../AssinaturaDoLaudo";
 import { GradeActionBar } from "@/components/fichas/GradeActionBar";
 import { useFichaAutoSave, type UseFichaAutoSaveOptions } from "@/lib/hooks/useFichaAutoSave";
 import { updateFichaBodyAction, updateFichaLoteAction, updateFichaTracoAction } from "./actions";
@@ -111,6 +112,8 @@ readonly loteEditavel?: boolean;
 readonly exportDisponivel?: boolean;
 /** 0228: o laboratório só navega em /fichas e /perfil; o atalho da NF-e vira texto. Padrão: link como antes. */
 readonly soLaboratorio?: boolean;
+/** 0259: situação da assinatura do laudo. */
+readonly assinatura?: Pick<AssinaturaDoLaudoProps, "situacao" | "podeResolver">;
 }
 
 const EMPTY_FE02: readonly Fe02Opcao[] = [];
@@ -142,6 +145,7 @@ destinosPermitidos,
 loteEditavel = true,
 exportDisponivel = true,
 soLaboratorio = false,
+assinatura,
 }: GradeFichaPanelProps) {
 // T-214 D2: leitor ve a grade como ficha terminal (somente leitura).
 const podeEscrever = usePodeEscrever();
@@ -642,12 +646,22 @@ spec={spec}
 resultadoCalc={resultadoCalc}
 inconsistencias={inconsistencias}
 status={ficha.status}
-podeValidar={podeValidar}
+podeValidar={podeValidar && (!destinosPermitidos || destinosPermitidos.includes("validado"))}
 fichaId={ficha.id}
 />
 </aside>
 )}
 </div>
+
+{assinatura && (
+<AssinaturaDoLaudo
+{...assinatura}
+fichaId={ficha.id}
+status={ficha.status}
+versao={ficha.versao}
+gravacao={{ flush: autoSave.flush, versaoAtual: autoSave.versaoAtual, versao: autoSave.versao }}
+/>
+)}
 
 {/* Action bar inferior (T-40.B Phase 2c — spec §6.5.5) */}
 <GradeActionBar

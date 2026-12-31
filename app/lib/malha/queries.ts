@@ -2,7 +2,7 @@ import "server-only";
 import { createServerClient } from "@/lib/supabase-server";
 import { logger } from "@/lib/logger";
 import type { MarcoPlanilha } from "@/lib/domain/malha/planilha";
-import { pendenciasDaConcessao, type Pendencia } from "@/lib/domain/malha/pendencias";
+import { pendenciasDaAssinatura, pendenciasDaConcessao, type AssinaturaPendencias, type Pendencia } from "@/lib/domain/malha/pendencias";
 
 /**
  * Leituras da malha para o wizard de implantação (T-169 f3). Tudo pelo client
@@ -400,6 +400,10 @@ export async function pendenciasDeImplantacao(): Promise<PendenciasConcessao[] |
   const concessoes = (data as unknown as { id: string; nome: string; status: string; excluido_em: string | null }[]).filter(
     (c) => c.status !== "encerrado" && c.excluido_em === null
   );
+  // 0259: uma leitura só para todas as concessões. Se ela falha, nenhuma sai como "completa".
+  const assinatura = await supabase.rpc("assinatura_pendencias");
+  if (assinatura.error) logger.warn({ err: assinatura.error }, "[malha.pendenciasDeImplantacao] assinatura");
+  const daAssinatura = assinatura.error ? null : ((assinatura.data ?? []) as unknown as AssinaturaPendencias[]);
   return Promise.all(
     concessoes.map(async ({ id, nome }): Promise<PendenciasConcessao> => {
       try {
@@ -408,11 +412,15 @@ export async function pendenciasDeImplantacao(): Promise<PendenciasConcessao[] |
           lerLotesComFaixas(id),
           lerObrasComFaixas(id),
         ]);
-        if (!marcos || !lotes || !obras) {
+        if (!marcos || !lotes || !obras || !daAssinatura) {
           logger.warn({ projetoId: id }, "[malha.pendenciasDeImplantacao] leitura falhou");
           return { id, nome, verificado: false };
         }
-        return { id, nome, verificado: true, pendencias: pendenciasDaConcessao({ marcos, lotes, obras }) };
+        const pendencias = [
+          ...pendenciasDaConcessao({ marcos, lotes, obras }),
+          ...pendenciasDaAssinatura(daAssinatura.find((l) => l.projeto_id === id)),
+        ];
+        return { id, nome, verificado: true, pendencias };
       } catch (err) {
         // Uma concessão que explode não derruba as demais: fica "não verificada".
         logger.error({ err, projetoId: id }, "[malha.pendenciasDeImplantacao] exceção");

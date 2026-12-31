@@ -10,6 +10,8 @@ let respostas: Record<string, Record<string, Resposta>> = {};
 let projetos: unknown[] = [];
 // Leitura de `projeto` falha (T-192a): a função devolve null, não lista vazia.
 let falhaProjetos = false;
+// Linhas de `assinatura_pendencias` (0259).
+let assinatura: Resposta = { data: [], error: null };
 // Tabela cuja leitura lança exceção para o projeto indicado (simula falha inesperada).
 let lanca: { tabela: string; projetoId: string } | null = null;
 const VAZIO: Resposta = { data: [], error: null };
@@ -17,6 +19,7 @@ const FALHA: Resposta = { data: null, error: { message: "boom" } };
 
 vi.mock("@/lib/supabase-server", () => ({
   createServerClient: async () => ({
+    rpc: async () => assinatura,
     from: (tabela: string) => {
       let projetoId = "";
       const resposta = (): Resposta => {
@@ -58,6 +61,7 @@ beforeEach(() => {
   respostas = {};
   projetos = [];
   falhaProjetos = false;
+  assinatura = { data: [], error: null };
   lanca = null;
   vi.mocked(logger.warn).mockClear();
   vi.mocked(logger.error).mockClear();
@@ -116,6 +120,29 @@ describe("T-168b pendenciasDeImplantacao — erro não é vazio (§4)", () => {
       ["p1", false],
       ["p2", true],
     ]);
+  });
+
+  it("0259: obra sem laboratório e laboratório sem responsável entram só na concessão deles", async () => {
+    projetos = [proj("p1", "Alfa"), proj("p2", "Beta")];
+    assinatura = {
+      data: [
+        { projeto_id: "p1", obras_sem_laboratorio: 2, laboratorios_sem_responsavel: [{ id: "lab1", nome: "Lab Exemplo" }] },
+        { projeto_id: "p2", obras_sem_laboratorio: 0, laboratorios_sem_responsavel: [] },
+      ],
+      error: null,
+    };
+    const [a, b] = (await pendenciasDeImplantacao())!;
+    expect(a.verificado && a.pendencias.slice(-2)).toEqual([
+      { tipo: "obra_sem_laboratorio", etapa: null, quantidade: 2 },
+      { tipo: "laboratorio_sem_responsavel", etapa: null, laboratorios: [{ id: "lab1", nome: "Lab Exemplo" }] },
+    ]);
+    expect(b.verificado && b.pendencias.map((p) => p.tipo)).toEqual(["sem_malha"]);
+  });
+
+  it("0259: falha na leitura da assinatura não vira 'configuração completa'", async () => {
+    projetos = [proj("p1", "Alfa")];
+    assinatura = FALHA;
+    expect(await pendenciasDeImplantacao()).toEqual([{ id: "p1", nome: "Alfa", verificado: false }]);
   });
 
   it("concessão encerrada não aparece", async () => {

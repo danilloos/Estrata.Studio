@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { consultarBanco, entrarNoCelular, fotoPequena, semearCampo } from "../lib/semente";
+import { assinarFicha, consultarBanco, entrarNoCelular, fotoPequena, prepararAssinatura, semearCampo } from "../lib/semente";
 import { clicarAte, entrar, irPara, paginaInterativa } from "../lib/sessao";
 
 // Amostra que viaja da coleta ao laudo (0254): o campo registra e imprime a etiqueta, a obra envia com a guia, o laboratório lê o QR
@@ -14,7 +14,7 @@ const cabeNaTela = async (page: Page, tela: string) => {
 };
 const statusDa = async (ficha: string) => (await consultarBanco(`select status from ficha_en_saio where id = '${ficha}'`))[0];
 
-test("Da coleta ao laudo: etiqueta, guia, chegada com problema, decisão do gestor e ficha validada só com a amostra", async ({ browser }) => {
+test("Da coleta ao laudo: etiqueta, guia, chegada com problema, decisão do gestor e ficha assinada só com a amostra", async ({ browser }) => {
   test.setTimeout(480_000);
   const campo = await semearCampo(browser, { cargas: 0, previas: 0, gestor: true, laboratorio: true });
   const obra = campo.ids.obra;
@@ -145,7 +145,7 @@ test("Da coleta ao laudo: etiqueta, guia, chegada com problema, decisão do gest
   await expect(l).toHaveURL(/\/fichas\/[0-9a-f-]{36}/, { timeout: 60_000 });
   await expect(l.getByTestId("ficha-amostra").getByRole("link", { name: "AM-000001" })).toBeVisible();
 
-  // A ficha aberta sem amostra não é validada; ligada à amostra, é.
+  // A ficha aberta sem amostra não é assinada, e sem assinatura não é validada; ligada à amostra, é.
   await irPara(l, "/fichas/nova");
   await paginaInterativa(l);
   await clicarAte(
@@ -184,9 +184,13 @@ test("Da coleta ao laudo: etiqueta, guia, chegada com problema, decisão do gest
     await g.getByTestId("grade-action-justificativa-validado").fill("Três determinações conferidas.");
     await g.getByTestId("grade-action-submit-validado").click();
   };
-  await validar();
-  await expect(g.getByText("Ligue a ficha à amostra ensaiada antes de validar.").first()).toBeVisible({ timeout: 45_000 });
-  expect(await statusDa(ficha)).toBe("em_ensaio");
+  await prepararAssinatura(campo, laboratorio);
+  await irPara(l, `/fichas/${ficha}`);
+  await paginaInterativa(l);
+  await clicarAte(
+    () => l.getByTestId("ficha-assinar").click(),
+    () => expect(l.getByTestId("ficha-assinatura-erro")).toHaveText("Ligue a ficha à amostra ensaiada antes de assinar.", { timeout: 20_000 }),
+  );
 
   await irPara(l, `/fichas/${ficha}`);
   await paginaInterativa(l);
@@ -195,6 +199,7 @@ test("Da coleta ao laudo: etiqueta, guia, chegada com problema, decisão do gest
   await caixa.getByRole("button", { name: "Salvar amostra" }).click();
   await expect(caixa.getByRole("link", { name: "AM-000001" })).toBeVisible({ timeout: 45_000 });
   await cabeNaTela(l, "Ficha com amostra");
+  await assinarFicha(l, ficha);
   await validar();
   await expect.poll(() => statusDa(ficha), { message: "Esperava a ficha validada com a amostra ligada.", timeout: 45_000 }).toBe("validado");
 

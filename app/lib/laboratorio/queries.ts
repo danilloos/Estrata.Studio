@@ -14,6 +14,7 @@ import type {
   LaboratorioListRow,
   LaboratorioDetalheRow,
   LaboratorioFormValues,
+  ResponsavelLaboratorio,
 } from "./schema";
 
 
@@ -229,6 +230,38 @@ export async function setObraLaboratorio(
     return { ok: false, error: mensagemErroBanco(error, MSG_ERRO) };
   }
   return { ok: true };
+}
+
+/** Laboratoristas responsáveis e, para o administrador, quem mais pode ser marcado. `null` = não deu para ler. */
+export async function listResponsaveis(laboratorioId: string): Promise<ResponsavelLaboratorio[] | null> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("laboratorio_responsaveis", { p_laboratorio: laboratorioId });
+  if (error) {
+    logger.warn({ err: error }, "[laboratorio.listResponsaveis]");
+    return null;
+  }
+  return (data ?? []) as unknown as ResponsavelLaboratorio[];
+}
+
+const MSG_RESPONSAVEL: MensagensErroBanco = {
+  rls: "Só o administrador marca o laboratorista responsável.",
+  referencia: "Esta pessoa não pode ser marcada. Escolha quem tem o papel Laboratório e está ligado a este laboratório, ou o operador de uma obra ligada a ele.",
+  padrao: "Não foi possível salvar o responsável. Atualize a página e tente de novo.",
+};
+
+/** Marca (com a função) ou, com `funcao` nula, desmarca. O banco confere quem pode marcar e quem pode ser marcado. */
+export async function setResponsavel(laboratorioId: string, usuarioId: string, funcao: string | null): Promise<{ error?: string }> {
+  const supabase = await createServerClient();
+  const alvo = { p_laboratorio: laboratorioId, p_usuario: usuarioId };
+  const { error } =
+    funcao === null
+      ? await supabase.rpc("desmarcar_responsavel_laboratorio", alvo)
+      : await supabase.rpc("marcar_responsavel_laboratorio", { ...alvo, p_funcao: funcao });
+  if (error) {
+    logger.warn({ err: error }, "[laboratorio.setResponsavel]");
+    return { error: mensagemErroBanco(error, MSG_RESPONSAVEL) };
+  }
+  return {};
 }
 
 const MSG_ERRO: MensagensErroBanco = {

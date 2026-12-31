@@ -23,6 +23,7 @@ const h = vi.hoisted(() => ({
   papel: "operador" as "operador" | "laboratorio",
   fichaStatus: "rascunho",
   fichaNula: false,
+  assinada: false,
   podeVerFichas: true,
   semCookie: false,
   caminho: "/fichas/f1" as string | null,
@@ -94,6 +95,8 @@ function rpcResposta(nome: string): unknown {
     case "pode_escrever_obra": return !lab;
     case "is_tenant_admin": return false;
     case "user_is_gestor_for_obra": return !lab;
+    case "ficha_assinatura_situacao":
+      return { assinatura: h.assinada ? { nome: "Fulano", funcao: "Laboratorista responsável", laboratorio: "Lab", em: "2031-08-02T00:00:00Z" } : null, anulada: false, pode_assinar: false, falta: null, laboratorios: [], responsaveis: ["Fulano"], resolvem: [] };
     case "ficha_decisao_desde": return "2031-01-01T00:00:00Z";
     default: return null;
   }
@@ -192,6 +195,7 @@ beforeEach(() => {
   h.papel = "operador";
   h.fichaStatus = "rascunho";
   h.fichaNula = false;
+  h.assinada = false;
   h.podeVerFichas = true;
   h.semCookie = false;
   h.caminho = "/fichas/f1";
@@ -210,13 +214,13 @@ describe("página da ficha — idas ao banco", () => {
     expect(p.podeValidar).toBe(true);
     expect(p.podeDescartar).toBe(true);
     expect(p.loteEditavel).toBe(true);
-    expect(p.exportDisponivel).toBe(true);
+    expect(p.exportDisponivel).toBe(false); // 0259: o PDF só sai assinado
     expect(p.destinosPermitidos).toBeUndefined();
     expect(p.lotesOpcoes).toEqual([]);
     expect(p.gmmOpcoes).toEqual([]);
     expect(p.tracosOpcoes).toEqual([]);
     expect(Object.keys(p.limitesConfig as object).length).toBeGreaterThan(0);
-    expect(idas.length).toBeLessThanOrEqual(28); // antes: 41; 23 + densidade máxima (ensaios, obra e traços) + amostra (a da ficha e as da obra)
+    expect(idas.length).toBeLessThanOrEqual(30); // antes: 41; 23 + densidade máxima (ensaios, obra e traços) + amostra (a da ficha e as da obra) + assinatura (situação e lista)
     expect(profundidade).toBeLessThanOrEqual(6); // antes: 16
   });
 
@@ -229,10 +233,26 @@ describe("página da ficha — idas ao banco", () => {
     expect(p.podeValidar).toBe(false);
     expect(p.podeDescartar).toBe(true);
     expect(p.loteEditavel).toBe(true);
-    expect(p.exportDisponivel).toBe(true);
+    expect(p.exportDisponivel).toBe(false);
     expect(p.destinosPermitidos).toEqual(["em_coleta", "em_ensaio", "descartado"]);
-    expect(idas.length).toBeLessThanOrEqual(25); // antes: 53; 21 + densidade máxima (ensaios e traços) + amostra (a da ficha e as da obra)
+    expect(idas.length).toBeLessThanOrEqual(27); // antes: 53; 21 + densidade máxima (ensaios e traços) + amostra (a da ficha e as da obra) + assinatura (situação e lista)
     expect(profundidade).toBeLessThanOrEqual(5); // antes: 25
+  });
+
+  it("em ensaio: validar, reprovar e PDF só depois da assinatura (0259); leitura que falhou não libera", async () => {
+    h.fichaStatus = "em_ensaio";
+    const sem = propsDoPainel((await abrir()).arvore);
+    expect(sem.destinosPermitidos).not.toContain("validado");
+    expect(sem.destinosPermitidos).not.toContain("reprovado");
+    expect(sem.destinosPermitidos).toContain("rascunho");
+    h.assinada = true;
+    const com = propsDoPainel((await abrir()).arvore);
+    expect(com.destinosPermitidos).toBeUndefined();
+    expect(com.exportDisponivel).toBe(true);
+    h.rpcComErro = "ficha_assinatura_situacao";
+    const falhou = propsDoPainel((await abrir()).arvore);
+    expect(falhou.destinosPermitidos).not.toContain("validado");
+    expect(falhou.exportDisponivel).toBe(false);
   });
 
   it("laboratório sem permissão para ver fichas: notFound, nada vai para a tela", async () => {

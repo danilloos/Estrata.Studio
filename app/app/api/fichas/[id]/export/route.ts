@@ -28,6 +28,8 @@ import { logger } from "@/lib/logger";
 import { createServerClient } from "@/lib/supabase-server";
 import { getFichaById, nomeDoUsuario, registrarEmissaoFicha } from "@/lib/ficha/queries";
 import { fichaPrecisaDeMarca, montarMarcaNaoValidado, nomeOuNeutro } from "@/lib/ficha/emissao";
+import { blocoDaAssinatura, PDF_SEM_ASSINATURA, pdfLiberado, SEM_LEITURA_ASSINATURA, type BlocoAssinatura } from "@/lib/ficha/assinatura";
+import { situacaoDaAssinatura } from "@/lib/ficha/assinatura_leitura";
 import type { FichaStatus } from "@/lib/ficha/status";
 import { brutoDeProjeto, resolverFe02Ref, valoresDeProjeto } from "@/lib/ficha/valores_projeto";
 import { calcularFicha } from "@/lib/ficha/calculo";
@@ -198,6 +200,18 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
       { status: 403, headers: { "Cache-Control": "no-store" } }
     );
   }
+  // 0259: o PDF só sai assinado (menos o da ficha decidida antes da assinatura existir). A planilha não muda.
+  let assinatura: BlocoAssinatura | undefined;
+  if (format === "pdf") {
+    const situacao = await situacaoDaAssinatura(fichaId);
+    if (!situacao) {
+      return NextResponse.json({ error: SEM_LEITURA_ASSINATURA }, { status: 500, headers: { "Cache-Control": "no-store" } });
+    }
+    if (!pdfLiberado(ficha.status, situacao)) {
+      return NextResponse.json({ error: PDF_SEM_ASSINATURA }, { status: 403, headers: { "Cache-Control": "no-store" } });
+    }
+    assinatura = blocoDaAssinatura(ficha.status, situacao) ?? undefined;
+  }
 
   try {
     if (format === "xlsx") {
@@ -263,7 +277,7 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
     let buf: Buffer;
     if (fichaPrecisaDeMarca(ficha.status)) {
       const nome = await nomeDoUsuario(user.id);
-      buf = await renderPdf(...argsPdf, montarMarcaNaoValidado(ficha.status as FichaStatus, nome, new Date()), corAcento, origemGmm);
+      buf = await renderPdf(...argsPdf, montarMarcaNaoValidado(ficha.status as FichaStatus, nome, new Date()), corAcento, origemGmm, assinatura);
       // Gerar, registrar, entregar: se o registro falha, o arquivo não sai.
       let registrado = false;
       try {
@@ -278,7 +292,7 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
         );
       }
     } else {
-      buf = await renderPdf(...argsPdf, undefined, corAcento, origemGmm);
+      buf = await renderPdf(...argsPdf, undefined, corAcento, origemGmm, assinatura);
     }
     return new Response(new Uint8Array(buf), {
       status: 200,

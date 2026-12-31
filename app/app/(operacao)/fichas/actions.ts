@@ -16,7 +16,7 @@ import { z } from "@/lib/zod";
 import { listEquipamentosLaboratorio, ligarEquipamentoFicha, soltarEquipamentoFicha } from "@/lib/ficha/laboratorio";
 import { FICHA_STATUS_UPDATE_SCHEMA } from "@/lib/ficha/schema";
 import { isFichaStatus, type FichaStatus } from "@/lib/ficha/status";
-import { updateFichaStatus } from "@/lib/ficha/queries";
+import { assinarFicha, updateFichaStatus } from "@/lib/ficha/queries";
 import { fieldErrorsFirstOf } from "@/lib/form/field-errors";
 
 /**
@@ -176,6 +176,21 @@ export async function soltarEquipamentoFichaAction(fichaId: string, equipamentoI
   return { ok: true };
 }
 
+/**
+ * Assinatura do laudo (0259). Quem é laboratorista responsável o banco confere (`assinar_ficha`); aqui só passa quem preenche
+ * ficha. `versao` é a que a pessoa está vendo.
+ */
+export async function assinarFichaAction(fichaId: string, versao: number): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireUser();
+  if (!GUID.safeParse(fichaId).success || !Number.isInteger(versao)) return { ok: false, error: "Ficha inválida." };
+  const obraId = await requireObraDaFicha(fichaId);
+  if (!(await podePreencherFicha(obraId))) return { ok: false, error: SO_CONSULTA };
+  const r = await assinarFicha(fichaId, obraId, versao);
+  // Mesmo recusada, a ficha pode ter mudado (cálculo gravado): a tela lê de novo.
+  revalidatePath("/fichas");
+  revalidatePath(`/fichas/${fichaId}`);
+  return r.error ? { ok: false, error: r.error } : { ok: true };
+}
 
 // ----------------------------------------------------------------------------
 // devolverFichasEmLoteAction — T-234: devolve em lote as fichas em ensaio

@@ -68,6 +68,15 @@ export const LABORATORIO_FORM_SCHEMA = z.object({
 
 export type LaboratorioFormValues = z.infer<typeof LABORATORIO_FORM_SCHEMA>;
 
+/** Linha de `laboratorio_responsaveis` (0259). `vale` falso: marcado que perdeu o papel ou a ligação. */
+export interface ResponsavelLaboratorio {
+  user_id: string;
+  nome: string;
+  marcado: boolean;
+  funcao: string | null;
+  vale: boolean;
+}
+
 export interface LaboratorioListRow {
   id: string;
   nome: string;

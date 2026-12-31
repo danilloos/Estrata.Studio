@@ -5,11 +5,13 @@ import {
   rotuloDaSituacao,
   type FichaDecisaoRow,
 } from "@/lib/ficha/decisao";
+import type { FichaAssinaturaRow } from "@/lib/ficha/assinatura";
 import { autorDaEmissao, EVENTO_EMISSAO, type FichaEmissaoRow } from "@/lib/ficha/emissao";
 
 type Evento =
   | { tipo: "decisao"; em: string; d: FichaDecisaoRow }
-  | { tipo: "emissao"; em: string; e: FichaEmissaoRow };
+  | { tipo: "emissao"; em: string; e: FichaEmissaoRow }
+  | { tipo: "assinatura" | "anulacao"; em: string; a: FichaAssinaturaRow };
 
 /**
  * Histórico de decisões da ficha (0182_ficha_decisao): cada mudança de status, em ordem cronológica, com data e hora
@@ -17,20 +19,26 @@ type Evento =
  * diz isso em vez de fingir que nunca houve decisão antes.
  *
  * 0228: junto das decisões, em ordem de data, vêm os PDFs emitidos antes da validação ("PDF não validado emitido"),
- * com quem e quando. O laboratório lê as emissões e, desde a 0240, as decisões das fichas dele.
+ * com quem e quando. 0259: e cada assinatura do laudo, com a correção que a anulou. O laboratório lê as emissões e, desde a 0240, as decisões das fichas dele.
  */
 export function HistoricoDecisoes({
   decisoes,
   desde,
   emissoes = [],
+  assinaturas = [],
 }: {
   decisoes: readonly FichaDecisaoRow[];
   desde: string | null;
   emissoes?: readonly FichaEmissaoRow[];
+  assinaturas?: readonly FichaAssinaturaRow[];
 }) {
   const eventos: Evento[] = [
     ...decisoes.map((d): Evento => ({ tipo: "decisao", em: d.feito_em, d })),
     ...emissoes.map((e): Evento => ({ tipo: "emissao", em: e.emitido_em, e })),
+    ...assinaturas.flatMap((a): Evento[] => [
+      { tipo: "assinatura", em: a.assinado_em, a },
+      ...(a.anulada_em ? [{ tipo: "anulacao" as const, em: a.anulada_em, a }] : []),
+    ]),
   ].sort((a, b) => new Date(a.em).getTime() - new Date(b.em).getTime());
 
   return (
@@ -64,6 +72,16 @@ export function HistoricoDecisoes({
                   {ev.d.justificativa && (
                     <p className="text-app-label text-lichen mt-1 break-words">Justificativa: {ev.d.justificativa}</p>
                   )}
+                </li>
+              ) : "a" in ev ? (
+                <li key={`${ev.tipo}-${ev.a.id}`} className="border-l-2 border-subtle pl-3 min-w-0" data-testid={`ficha-${ev.tipo}-${ev.a.id}`}>
+                  <p className="text-app-label text-lichen mb-1">{dataHoraDaDecisao(ev.em)}</p>
+                  <p className="text-app-body text-forest-ink font-semibold">
+                    {ev.tipo === "assinatura" ? "Laudo assinado" : "Assinatura anulada por correção da ficha"}
+                  </p>
+                  <p className="text-app-label text-lichen mt-1 break-words">
+                    {ev.a.assinado_nome}, {ev.a.funcao}, {ev.a.laboratorio_nome}
+                  </p>
                 </li>
               ) : (
                 <li key={`e-${ev.e.id}`} className="border-l-2 border-subtle pl-3 min-w-0" data-testid={`ficha-emissao-${ev.e.id}`}>

@@ -17480,6 +17480,12 @@ exception when others then
   return sqlstate;
 end $$;
 grant execute on function pg_temp.hd_exec(uuid, uuid, text) to authenticated, anon;
+-- 0259: põe a ficha assinada, para os casos que só querem chegar à decisão. A assinatura em si é dos casos C1606 em diante.
+create function pg_temp.assina(p_ficha uuid) returns text language sql security definer as $$
+  insert into public.ficha_assinatura (tenant_id, obra_id, ficha_id, ficha_codigo, ficha_fe_code, ficha_versao, laboratorio_id, laboratorio_nome, assinado_por, assinado_nome, funcao)
+  select tenant_id, obra_id, id, 'x', fe_code, versao, gen_random_uuid(), 'x', gen_random_uuid(), 'x', 'x' from public.ficha_en_saio where id = p_ficha;
+  select null::text $$;
+grant execute on function pg_temp.assina(uuid) to authenticated;
 
 -- C735 — cada mudança de status grava um evento com o autor certo (quem chamou), de/para e a justificativa que o
 -- UPDATE gravou em motivo_reprovacao; transição sem justificativa nova não herda a anterior.
@@ -17492,9 +17498,11 @@ declare caso constant text := 'C735_decisao_um_evento_por_transicao_com_autor';
 begin
   set local role authenticated;
   r := r || pg_temp.hd_exec('00000000-0000-0000-0000-0000000a0f04', a, format($q$update public.ficha_en_saio set status = 'em_ensaio' where id = %L$q$, d1));
+  perform pg_temp.assina(d1);
   r := r || pg_temp.hd_exec('00000000-0000-0000-0000-0000000a0f03', a, format($q$update public.ficha_en_saio set status = 'reprovado', motivo_reprovacao = 'reprovado por falta de amostra' where id = %L$q$, d1));
   r := r || pg_temp.hd_exec('00000000-0000-0000-0000-0000000a0f03', a, format($q$update public.ficha_en_saio set status = 'repetido', motivo_reprovacao = 'repetir a coleta amanha cedo' where id = %L$q$, d1));
   r := r || pg_temp.hd_exec('00000000-0000-0000-0000-0000000a0f03', a, format($q$update public.ficha_en_saio set status = 'em_ensaio' where id = %L$q$, d1));
+  perform pg_temp.assina(d1);
   r := r || pg_temp.hd_exec('00000000-0000-0000-0000-0000000a0100', a, format($q$update public.ficha_en_saio set status = 'validado', motivo_reprovacao = 'validado apos a repeticao ok' where id = %L$q$, d1));
   reset role;
   select string_agg(format('%s>%s/%s/%s/%s', de_status, para_status, right(feito_por::text, 4), coalesce(justificativa, '-'), origem),
@@ -29187,7 +29195,7 @@ select 'C1332_laboratorio_varredura_so_enxerga_o_que_e_dele',
               select 1 from unnest(string_to_array(btrim((select v from _tp where k = 'a_ve_tudo')), ' ')) t
                where t <> '' and t <> all (array['testemunho_remessa', 'testemunho_remessa_item', 'ficha_en_saio', 'vw_laboratorio_peca', 'vw_laboratorio_peca_foto',
                                                  -- 0227: vínculo de equipamento das fichas dele e as três visões mínimas (obra, equipamento, lote)
-                                                 'ficha_equipamento', 'ficha_decisao', 'vw_laboratorio_obra', 'vw_laboratorio_equipamento', 'vw_laboratorio_lote',
+                                                 'ficha_equipamento', 'ficha_decisao', 'ficha_assinatura', 'vw_laboratorio_obra', 'vw_laboratorio_equipamento', 'vw_laboratorio_lote',
                                                  -- 0227 (revisão): leitura mínima do que o cálculo da ficha usa (limites, ensaios habilitados, traço, curva)
                                                  'vw_laboratorio_limite_aceite', 'vw_laboratorio_fe_habilitada', 'vw_laboratorio_projeto_dosagem', 'vw_laboratorio_projeto_dosagem_curva',
                                                  -- 0247: nome, faixa e teor de projeto das misturas da concessão dele
@@ -34850,12 +34858,12 @@ begin
     ('f4', 'FE33', 'misturas_asfalticas'), ('f5', 'FE08', 'concreto_portland'), ('f6', 'FE17', 'ligantes')) x(n, fe, fam);
   select string_agg(fe_code || case when exige_amostra then '+' else '-' end, ' ' order by fe_code) into exige from public.ficha_en_saio where id::text like '00000000-0000-0000-0000-0000002540f%';
   passos := concat_ws(' ', pg_temp.lg_r('G', pg_temp.am_muda(f1, 'status = ''validado''')), pg_temp.lg_r('G', pg_temp.am_muda(f1, format('amostra_campo_id = %L', g))), pg_temp.lg_r('G', pg_temp.am_muda(f1, 'status = ''validado''')),
-    pg_temp.lg_r('G', pg_temp.am_dec(pg_temp.lg_k('am_r3'), 'ensaiar')), pg_temp.lg_r('G', format('select public.amostra_cancelar(%L, ''x'')::text', g)), pg_temp.lg_r('G', pg_temp.am_muda(f1, 'status = ''validado''')));
+    pg_temp.lg_r('G', pg_temp.am_dec(pg_temp.lg_k('am_r3'), 'ensaiar')), pg_temp.lg_r('G', format('select public.amostra_cancelar(%L, ''x'')::text', g)), pg_temp.assina(f1::uuid), pg_temp.lg_r('G', pg_temp.am_muda(f1, 'status = ''validado''')));
   trava := concat_ws(' ', pg_temp.lg_r('L', pg_temp.am_rec(g, 'em_ordem', null, 'tarde')), pg_temp.lg_r('G', pg_temp.am_dec(pg_temp.lg_k('am_r3'), 'nova_amostra')));
   desliga := concat_ws(' ', pg_temp.lg_r('G', pg_temp.am_muda('00000000-0000-0000-0000-0000002540f6', 'exige_amostra = false')), (select exige_amostra from public.ficha_en_saio where id = '00000000-0000-0000-0000-0000002540f6'),
     pg_temp.lg_r('G', pg_temp.am_ficha('00000000-0000-0000-0000-0000002540e1', 'FE17', 'ligantes', 'G', null, 'validado')));
   update public.ficha_en_saio set exige_amostra = false where id = '00000000-0000-0000-0000-0000002540f6';
-  antiga := concat_ws(' ', pg_temp.lg_r('G', pg_temp.am_muda('00000000-0000-0000-0000-0000002540f6', 'status = ''validado''')), pg_temp.lg_r('G', pg_temp.am_muda('00000000-0000-0000-0000-0000002540f2', 'status = ''validado''')));
+  antiga := concat_ws(' ', pg_temp.assina('00000000-0000-0000-0000-0000002540f6'), pg_temp.assina('00000000-0000-0000-0000-0000002540f2'), pg_temp.lg_r('G', pg_temp.am_muda('00000000-0000-0000-0000-0000002540f6', 'status = ''validado''')), pg_temp.lg_r('G', pg_temp.am_muda('00000000-0000-0000-0000-0000002540f2', 'status = ''validado''')));
   ok := exige = 'FE08- FE17+ FE20+ FE22- FE33- FE36-' and passos = 'E:23514 ok E:23514 ok E:23514 ok' and trava = 'E:23514 E:23514' and desliga = 'ok t E:23514' and antiga = 'ok ok';
   perform pg_temp.tp_res('C1588_0254_ficha_so_valida_com_amostra', coalesce(ok, false), format('exige=%s · passos=%s · trava=%s · desliga=%s · antiga e umidade=%s', exige, passos, trava, desliga, antiga));
 exception when others then perform pg_temp.tp_res('C1588_0254_ficha_so_valida_com_amostra', false, 'erro: ' || sqlerrm);
@@ -35204,6 +35212,134 @@ begin
     and not has_table_privilege('anon', 'public.vw_laboratorio_peca', 'select') and not has_table_privilege('authenticated', 'public.vw_laboratorio_peca', 'update');
   perform pg_temp.tp_res('C1605_0258_peca_com_codigo_do_celular', coalesce(ok, false), format('barreira=%s · última=%s', barreira, ultima));
 exception when others then perform pg_temp.tp_res('C1605_0258_peca_com_codigo_do_celular', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- ----------------------------------------------------------------------------
+-- 0259: assinatura do laudo. Casos C1606 a C1612. Ids 2590NN; obra a100 da concessão a10. L = a0226 (laboratório 2440a1), O = a0300, G = a0401.
+-- ----------------------------------------------------------------------------
+create function pg_temp.as_f(p_n int) returns text language sql as $$ select '00000000-0000-0000-0000-0000002590' || lpad(p_n::text, 2, '0') $$;
+create function pg_temp.as_marca(p_u text, p_lab text default '00000000-0000-0000-0000-0000002440a1', p_funcao text default null) returns text language sql as $$
+  select format('select public.marcar_responsavel_laboratorio(%L, %L, %L)::text', p_lab, pg_temp.lg_u(p_u), p_funcao) $$;
+create function pg_temp.as_assina(p_n int, p_versao int default 1) returns text language sql as $$ select format('select public.assinar_ficha(%L, %L)::text', pg_temp.as_f(p_n), p_versao) $$;
+create function pg_temp.as_sit(p_l text, p_n int, p_chave text) returns text language sql as $$
+  select pg_temp.lg_val(p_l, format('select public.ficha_assinatura_situacao(%L)->>%L', pg_temp.as_f(p_n), p_chave)) $$;
+create function pg_temp.as_viva(p_n int) returns text language sql as $$
+  select count(*) filter (where anulada_em is null) || '/' || count(*) from public.ficha_assinatura where ficha_id = pg_temp.as_f(p_n)::uuid $$;
+update public.obra_laboratorio set ativa = false where obra_id in (select id from public.obra where projeto_id = '00000000-0000-0000-0000-000000000a10');
+update public.projeto_membership set laboratorio_id = '00000000-0000-0000-0000-0000002440a1' where user_id = pg_temp.lg_u('L')::uuid and role::text = 'laboratorio';
+insert into public.ficha_en_saio (id, tenant_id, obra_id, fe_code, familia, unidade, obra, estaca_km, contrato, data_coleta, data_ensaio, status)
+select pg_temp.as_f(n)::uuid, '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'FE33', 'misturas_asfalticas', '%', 'Obra A1', '1+000', 'CTR', '2026-12-31', '2026-12-31', 'em_ensaio'
+  from generate_series(1, 9) n;
+
+-- C1606 — só o administrador marca e desmarca; só entra quem tem o papel Laboratório ligado ao laboratório ou o operador de concessão com obra ligada a ele.
+do $$
+declare quem text; alvo text; antes text; depois text; lista text; tira text; ok boolean;
+begin
+  quem := pg_temp.lg_multi('G O L R F B', pg_temp.as_marca('L'));
+  antes := pg_temp.lg_multi('A', pg_temp.as_marca('O'));
+  alvo := concat_ws(' ', pg_temp.lg_r('A', pg_temp.as_marca('G')), pg_temp.lg_r('A', pg_temp.as_marca('A')), pg_temp.lg_r('A', pg_temp.as_marca('R')), pg_temp.lg_r('A', pg_temp.as_marca('L', '00000000-0000-0000-0000-0000002450a1')),
+    pg_temp.lg_r('A', pg_temp.as_marca('L', gen_random_uuid()::text)));
+  insert into public.obra_laboratorio (tenant_id, obra_id, laboratorio_id) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-0000002440a1');
+  depois := concat_ws(' ', pg_temp.lg_r('A', pg_temp.as_marca('O', p_funcao => 'Técnico de solos')), pg_temp.lg_r('A', pg_temp.as_marca('L')), pg_temp.lg_r('A', pg_temp.as_marca('L')));
+  lista := concat_ws(' ', pg_temp.lg_multi('A G L B', $q$select count(*) filter (where marcado and vale) || '/' || count(*) filter (where not marcado) from public.laboratorio_responsaveis('00000000-0000-0000-0000-0000002440a1')$q$));
+  tira := pg_temp.lg_multi('G L A A', format('select public.desmarcar_responsavel_laboratorio(%L, %L)::text', '00000000-0000-0000-0000-0000002440a1', pg_temp.lg_u('O')));
+  ok := quem = 'E:42501 E:42501 E:42501 E:42501 E:42501 E:P0002' and antes = 'E:23503' and alvo = 'E:23503 E:23503 E:23503 E:23503 E:P0002' and depois = 'ok ok ok'
+    and lista ~ '^2/[0-9]+ 2/0 0/0 0/0$' and tira = 'E:42501 E:42501 true false';
+  perform pg_temp.tp_res('C1606_0259_marcar_responsavel', coalesce(ok, false), format('quem=%s · antes=%s · alvo=%s · depois=%s · lista=%s · tira=%s', quem, antes, alvo, depois, lista, tira));
+exception when others then perform pg_temp.tp_res('C1606_0259_marcar_responsavel', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1607 — a tela sabe o que falta e quem resolve: sem laboratório, sem responsável e nada.
+do $$
+declare s1 text; s2 text; s3 text; q1 int; q2 int; fora text; ok boolean;
+begin
+  update public.obra_laboratorio set ativa = false where obra_id = '00000000-0000-0000-0000-00000000a100';
+  s1 := concat_ws(' ', pg_temp.as_sit('O', 1, 'falta'), pg_temp.as_sit('L', 1, 'pode_assinar')); q1 := jsonb_array_length(pg_temp.as_sit('O', 1, 'resolvem')::jsonb);
+  update public.obra_laboratorio set ativa = true where obra_id = '00000000-0000-0000-0000-00000000a100' and laboratorio_id = '00000000-0000-0000-0000-0000002440a1' and excluido_em is null;
+  delete from public.laboratorio_responsavel;
+  s2 := concat_ws(' ', pg_temp.as_sit('O', 1, 'falta'), pg_temp.as_sit('L', 1, 'pode_assinar')); q2 := jsonb_array_length(pg_temp.as_sit('O', 1, 'resolvem')::jsonb);
+  perform pg_temp.lg_r('A', pg_temp.as_marca('L'));
+  s3 := concat_ws(' ', coalesce(pg_temp.as_sit('O', 1, 'falta'), 'nada'), pg_temp.as_sit('L', 1, 'pode_assinar'), pg_temp.as_sit('O', 1, 'pode_assinar'), pg_temp.as_sit('G', 1, 'pode_assinar'), pg_temp.as_sit('O', 1, 'resolvem'));
+  fora := concat_ws(' ', coalesce(pg_temp.as_sit('F', 1, 'pode_assinar'), 'nulo'), coalesce(pg_temp.as_sit('B', 1, 'pode_assinar'), 'nulo'));
+  ok := s1 = 'sem_laboratorio false' and s2 = 'sem_responsavel false' and q1 > q2 and q2 >= 1 and s3 = 'nada true false false []' and fora = 'nulo nulo';
+  perform pg_temp.tp_res('C1607_0259_o_que_falta_e_quem_resolve', coalesce(ok, false), format('%s (%s) · %s (%s) · %s · fora=%s', s1, q1, s2, q2, s3, fora));
+exception when others then perform pg_temp.tp_res('C1607_0259_o_que_falta_e_quem_resolve', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1608 — só o responsável assina, uma vez, a versão que ele leu, com a ficha Em ensaio; nome, função e laboratório vêm do cadastro.
+do $$
+declare quem text; outro text; dados text; ok boolean;
+begin
+  quem := pg_temp.lg_multi('G A O R F B', pg_temp.as_assina(1));
+  update public.ficha_en_saio set status = 'em_coleta' where id = pg_temp.as_f(2)::uuid;
+  update public.ficha_en_saio set exige_amostra = true where id = pg_temp.as_f(3)::uuid;
+  outro := concat_ws(' ', pg_temp.lg_r('L', pg_temp.as_assina(1, 7)), pg_temp.lg_r('L', pg_temp.as_assina(2)), pg_temp.lg_r('L', pg_temp.as_assina(3)), pg_temp.lg_r('L', pg_temp.as_assina(1)), pg_temp.lg_r('L', pg_temp.as_assina(1)));
+  select concat_ws('/', a.assinado_nome = coalesce(nullif(btrim(u.nome), ''), u.email), a.funcao, a.laboratorio_nome, right(a.assinado_por::text, 5), a.ficha_versao) into dados
+    from public.ficha_assinatura a join public.app_user u on u.id = a.assinado_por where a.ficha_id = pg_temp.as_f(1)::uuid;
+  ok := quem = 'E:42501 E:42501 E:42501 E:42501 E:P0002 E:P0002' and outro = 'E:40001 E:23514 E:23514 ok E:23505' and dados = 't/Laboratorista responsável/Laboratório do envio/a0226/1';
+  perform pg_temp.tp_res('C1608_0259_so_o_responsavel_assina', coalesce(ok, false), format('quem=%s · outro=%s · dados=%s', quem, outro, dados));
+exception when others then perform pg_temp.tp_res('C1608_0259_so_o_responsavel_assina', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1609 — validar e reprovar exigem assinatura sobre o mesmo conteúdo; trocar a decisão não pede outra; repetir e devolver não pedem; ficha não nasce decidida.
+do $$
+declare sem text; com text; junto text; nasce text; ok boolean;
+begin
+  sem := concat_ws(' ', pg_temp.lg_r('G', pg_temp.am_muda(pg_temp.as_f(4), 'status = ''validado''')), pg_temp.lg_r('A', pg_temp.am_muda(pg_temp.as_f(4), 'status = ''reprovado''')), pg_temp.lg_r('L', pg_temp.am_muda(pg_temp.as_f(4), 'status = ''validado''')),
+    pg_temp.lg_r('G', pg_temp.am_muda(pg_temp.as_f(4), 'status = ''repetido''')), pg_temp.lg_r('G', pg_temp.am_muda(pg_temp.as_f(4), 'status = ''validado''')), pg_temp.lg_r('G', pg_temp.am_muda(pg_temp.as_f(4), 'status = ''rascunho''')));
+  junto := concat_ws(' ', pg_temp.lg_r('L', pg_temp.as_assina(5)), pg_temp.lg_r('G', pg_temp.am_muda(pg_temp.as_f(5), 'status = ''validado'', resultado_calc = ''{"x": 1}''')), pg_temp.as_viva(5), pg_temp.lg_r('G', pg_temp.am_muda(pg_temp.as_f(5), 'status = ''reprovado''')));
+  com := concat_ws(' ', pg_temp.lg_r('G', pg_temp.am_muda(pg_temp.as_f(1), 'status = ''validado'', parecer = ''aprovado'', validado_em = now()')), pg_temp.lg_r('G', pg_temp.am_muda(pg_temp.as_f(1), 'status = ''reprovado'', resultado_calc = ''{"x": 1}''')), pg_temp.as_viva(1));
+  nasce := pg_temp.lg_r('G', pg_temp.am_ficha(pg_temp.as_f(20), 'FE33', 'misturas_asfalticas', 'G', null, 'validado'));
+  ok := sem = 'E:23514 E:23514 E:42501 ok E:23514 ok' and junto = 'ok E:23514 1/1 ok' and com = 'ok ok 1/1' and nasce = 'E:23514';
+  perform pg_temp.tp_res('C1609_0259_decidir_exige_assinatura', coalesce(ok, false), format('sem=%s · junto=%s · com=%s · nasce=%s', sem, junto, com, nasce));
+exception when others then perform pg_temp.tp_res('C1609_0259_decidir_exige_assinatura', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1610 — mudar dado, cabeçalho ou resultado derruba a assinatura; regravar igual não; devolver derruba; assinar de novo vale; na ficha decidida, só o recálculo não derruba.
+do $$
+declare igual text; dado text; de_novo text; cab text; volta text; quem text; decidida text; ok boolean;
+begin
+  perform pg_temp.lg_r('L', pg_temp.as_assina(n)) from unnest(array[6, 7, 8]) n;
+  igual := concat_ws(' ', pg_temp.lg_r('O', pg_temp.am_muda(pg_temp.as_f(6), 'resultado_calc = resultado_calc, atualizado_por = ' || quote_literal(pg_temp.lg_u('O')))), pg_temp.as_viva(6));
+  dado := concat_ws(' ', pg_temp.lg_r('O', pg_temp.am_muda(pg_temp.as_f(6), 'resultado_bruto = ''{"a": 2}''')), pg_temp.as_viva(6), pg_temp.as_sit('G', 6, 'anulada'), coalesce(pg_temp.as_sit('G', 6, 'assinatura'), 'nenhuma'));
+  select right(anulada_por::text, 5) into quem from public.ficha_assinatura where ficha_id = pg_temp.as_f(6)::uuid;
+  de_novo := concat_ws(' ', pg_temp.lg_r('L', pg_temp.as_assina(6, 2)), pg_temp.as_viva(6), pg_temp.lg_r('G', pg_temp.am_muda(pg_temp.as_f(6), 'status = ''validado''')));
+  cab := concat_ws(' ', pg_temp.lg_r('O', pg_temp.am_muda(pg_temp.as_f(7), 'estaca_km = ''2+000''')), pg_temp.as_viva(7));
+  volta := concat_ws(' ', pg_temp.lg_r('G', pg_temp.am_muda(pg_temp.as_f(8), 'status = ''rascunho''')), pg_temp.as_viva(8));
+  decidida := concat_ws(' ', pg_temp.lg_r('G', pg_temp.am_muda(pg_temp.as_f(6), 'resultado_calc = ''{"y": 3}''')), pg_temp.as_viva(6), pg_temp.lg_r('G', pg_temp.am_muda(pg_temp.as_f(6), 'atributos = ''{"y": 3}''')), pg_temp.as_viva(6));
+  ok := igual = 'ok 1/1' and dado = 'ok 0/1 true nenhuma' and quem = 'a0300' and de_novo = 'ok 1/2 ok' and cab = 'ok 0/1' and volta = 'ok 0/1' and decidida = 'ok 1/2 ok 0/2';
+  perform pg_temp.tp_res('C1610_0259_mudar_a_ficha_anula', coalesce(ok, false), format('igual=%s · dado=%s por %s · de novo=%s · cabeçalho=%s · volta=%s · decidida=%s', igual, dado, quem, de_novo, cab, volta, decidida));
+exception when others then perform pg_temp.tp_res('C1610_0259_mudar_a_ficha_anula', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1611 — quem vê a ficha lê a assinatura; ninguém escreve pela API; a lista de responsáveis não se lê direto.
+do $$
+declare ler text; escreve text; direto text; ok boolean;
+begin
+  ler := pg_temp.lg_multi('G O A R L F B', format('select count(*)::text from public.ficha_assinatura where ficha_id = %L', pg_temp.as_f(1)));
+  escreve := concat_ws(' ', pg_temp.lg_multi('A L', 'with x as (update public.ficha_assinatura set assinado_nome = ''outro'' returning 1) select count(*)::text from x'), pg_temp.lg_multi('A L', 'with x as (delete from public.ficha_assinatura returning 1) select count(*)::text from x'),
+    pg_temp.lg_r('L', format('with x as (insert into public.laboratorio_responsavel (tenant_id, laboratorio_id, user_id) values (%L, %L, %L) returning 1) select count(*)::text from x', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000002450a1', pg_temp.lg_u('L'))));
+  direto := pg_temp.lg_multi('A L', 'select count(*)::text from public.laboratorio_responsavel');
+  ok := ler = '1 1 1 1 1 0 0' and escreve = 'E:42501 E:42501 E:42501 E:42501 E:42501' and direto = 'E:42501 E:42501'
+    and not has_function_privilege('anon', 'public.assinar_ficha(uuid, integer)', 'execute') and not has_function_privilege('authenticated', 'public.fn_responsavel_vale(uuid, uuid, uuid)', 'execute');
+  perform pg_temp.tp_res('C1611_0259_leitura_e_escrita', coalesce(ok, false), format('ler=%s · escreve=%s · direto=%s', ler, escreve, direto));
+exception when others then perform pg_temp.tp_res('C1611_0259_leitura_e_escrita', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1612 — quem perde a ligação ao laboratório para de assinar na hora, a marca aparece como sem efeito, e o painel do administrador mostra a falta.
+do $$
+declare antes text; depois text; assina text; lista text; outros text; ok boolean;
+begin
+  antes := pg_temp.lg_val('A', $q$select jsonb_array_length(laboratorios_sem_responsavel)::text from public.assinatura_pendencias() where projeto_id = '00000000-0000-0000-0000-000000000a10'$q$);
+  update public.projeto_membership set laboratorio_id = null where user_id = pg_temp.lg_u('L')::uuid;
+  assina := pg_temp.lg_r('L', pg_temp.as_assina(9));
+  lista := pg_temp.lg_val('A', format('select marcado || ''/'' || vale from public.laboratorio_responsaveis(''00000000-0000-0000-0000-0000002440a1'') where user_id = %L', pg_temp.lg_u('L')));
+  depois := pg_temp.lg_val('A', $q$select (obras_sem_laboratorio = (select count(*) from public.obra o where o.projeto_id = p.projeto_id and o.excluido_em is null and o.status = 'ativo') - 1) || '/' || (laboratorios_sem_responsavel->0->>'nome')
+    from public.assinatura_pendencias() p where projeto_id = '00000000-0000-0000-0000-000000000a10'$q$);
+  outros := pg_temp.lg_multi('G O L B', 'select count(*)::text from public.assinatura_pendencias() where projeto_id = ''00000000-0000-0000-0000-000000000a10''');
+  ok := antes = '0' and assina = 'E:42501' and lista = 'true/false' and depois = 'true/Laboratório do envio' and outros = '0 0 0 0';
+  perform pg_temp.tp_res('C1612_0259_perdeu_o_papel_e_painel', coalesce(ok, false), format('antes=%s · assina=%s · lista=%s · depois=%s · outros=%s', antes, assina, lista, depois, outros));
+exception when others then perform pg_temp.tp_res('C1612_0259_perdeu_o_papel_e_painel', false, 'erro: ' || sqlerrm);
 end $$;
 
 -- ----------------------------------------------------------------------------

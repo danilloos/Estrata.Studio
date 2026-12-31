@@ -1,5 +1,6 @@
 import { ConfereIcon } from "@/components/icons/sinais";
 import {
+  PAPEIS_ASSINAR_LAUDO,
   PAPEIS_EMITIR_FICHA_NAO_VALIDADA,
   PAPEIS_EMITIR_FICHA_REPROVADA,
   PAPEIS_PREENCHER_FICHA,
@@ -23,7 +24,10 @@ const papeis = (lista: readonly (typeof USER_ROLES)[number][]) => Object.fromEnt
  * (`public.user_role`), sem permissão granular por ação no banco.
  */
 const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[number], boolean>> }[] = [
-  { acao: "Validar ficha", permitido: papeis(PAPEIS_VALIDAR_FICHA) },
+  { acao: "Validar ficha (validar ou reprovar, depois de assinada)", permitido: papeis(PAPEIS_VALIDAR_FICHA) },
+  // 0259: assina só quem o administrador marcou no cadastro do laboratório; o papel sozinho não basta.
+  { acao: "Assinar o laudo da ficha (só o laboratorista responsável marcado no cadastro do laboratório)", permitido: papeis(PAPEIS_ASSINAR_LAUDO) },
+  { acao: "Marcar o laboratorista responsável no cadastro do laboratório (só o administrador do cliente)", permitido: { owner: true, admin: true } },
   // 0226: o laboratório preenche ficha (rascunho, em coleta e em ensaio), vê as fichas e recebe remessa de testemunho,
   // e só isso. 0227: nas fichas ele também escolhe o equipamento e o lote e descarta o próprio rascunho (as linhas
   // abaixo já o cobrem); só vê o nome da obra. Não valida, não reprova, não manda repetir, não despacha remessa, não vê obra, cadastro, mapa nem NC.
@@ -34,10 +38,11 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
   // 0240: o laboratório lê as decisões só das fichas dele, com o motivo.
   { acao: "Ver as decisões da ficha e o motivo de cada uma", permitido: papeis(PAPEIS_VER_FICHAS) },
   // 0228: PDF sai antes da validação só com faixa NÃO VALIDADO e marca d'água, e cada emissão fica no histórico da ficha.
+  // 0259: e só depois da assinatura (a ficha decidida antes de a assinatura existir sai com uma nota).
   // Planilha só depois da validação. Ficha reprovada: o PDF (com a mesma marca) sai para todo papel que vê fichas.
-  { acao: "Baixar PDF da ficha ainda não validada, com marca (rascunho, em coleta, em ensaio, repetida, descartada)", permitido: papeis(PAPEIS_EMITIR_FICHA_NAO_VALIDADA) },
-  { acao: "Baixar PDF da ficha reprovada, com marca", permitido: papeis(PAPEIS_EMITIR_FICHA_REPROVADA) },
-  { acao: "Baixar PDF e planilha da ficha já validada", permitido: papeis(PAPEIS_VER_FICHAS) },
+  { acao: "Baixar PDF da ficha ainda não validada, com marca, depois de assinada", permitido: papeis(PAPEIS_EMITIR_FICHA_NAO_VALIDADA) },
+  { acao: "Baixar PDF da ficha reprovada, com marca, depois de assinada", permitido: papeis(PAPEIS_EMITIR_FICHA_REPROVADA) },
+  { acao: "Baixar PDF e planilha da ficha já validada (o PDF, depois de assinada)", permitido: papeis(PAPEIS_VER_FICHAS) },
   // 0245: o laboratório só vê os envios do laboratório a que o administrador o ligou.
   { acao: "Receber envio de testemunhos e conferir as peças (o laboratório, só os envios dele)", permitido: papeis(PAPEIS_RECEBER_REMESSA) },
   { acao: "Corrigir a conferência de um testemunho (com motivo; o registro anterior fica no histórico)", permitido: papeis(PAPEIS_RECEBER_REMESSA) },

@@ -249,6 +249,7 @@ Cada regra mora no banco, em `lib/domain/` ou nos dois. O banco repete as travas
 - Amostra que não chega em ordem exige foto. O gestor decide entre ensaiar assim mesmo e pedir nova amostra, com motivo.
 - A ficha dos ensaios de mistura, ligante, solo e agregado só é validada com uma amostra recebida. A umidade (FE36) aceita amostra, mas não exige. Ficha aberta antes da `0254` não exige (`app/lib/domain/amostra/amostra.ts`, `exigeAmostra`).
 - Amostra registrada depois de aberta a ficha sai marcada no laudo.
+- O laboratorista responsável, marcado no cadastro do laboratório, assina a ficha antes de o gestor validar ou reprovar. O PDF só sai assinado, e corrigir a ficha anula a assinatura (`db/migrations/0259_ficha_assinatura.sql`).
 
 ## Glossário
 

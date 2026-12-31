@@ -99,6 +99,9 @@ export function papelVeFichas(papel: string | null | undefined): boolean {
  */
 export const PAPEIS_VALIDAR_FICHA = ["owner", "admin", "gestor"] as const satisfies readonly UserRole[];
 
+/** Quem pode ser marcado laboratorista responsável e assinar o laudo (0259): gestor e administrador ficam fora. */
+export const PAPEIS_ASSINAR_LAUDO = ["operador", PAPEL_LABORATORIO] as const satisfies readonly UserRole[];
+
 // ---------------------------------------------------------------------------
 // Contexto de acesso
 // ---------------------------------------------------------------------------

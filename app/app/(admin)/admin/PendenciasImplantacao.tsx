@@ -65,14 +65,41 @@ function BlocoConcessao({ concessao }: { concessao: PendenciasConcessao }) {
             <li key={p.tipo} data-pendencia={p.tipo}>
               <p className="text-app-body text-status-warn-text">{descreverPendencia(p)}</p>
               <ListaDeNomes pendencia={p} />
-              <Link href={`/admin/implantacao?concessao=${id}&etapa=${p.etapa}`} className={LINK_CLS}>
-                Resolver
-              </Link>
+              {p.tipo === "laboratorio_sem_responsavel" ? (
+                <LaboratoriosSemResponsavel laboratorios={p.laboratorios} />
+              ) : (
+                <Link href={p.etapa === null ? "/laboratorios" : `/admin/implantacao?concessao=${id}&etapa=${p.etapa}`} className={LINK_CLS}>
+                  Resolver
+                </Link>
+              )}
             </li>
           ))}
         </ul>
       )}
     </div>
+  );
+}
+
+/** Cada laboratório leva ao próprio cadastro, onde o responsável é marcado. */
+function LaboratoriosSemResponsavel({ laboratorios }: { laboratorios: { id: string; nome: string }[] }) {
+  const resto = laboratorios.length - MAX_NOMES;
+  return (
+    <ul className="flex flex-wrap gap-x-4">
+      {laboratorios.slice(0, MAX_NOMES).map((l) => (
+        <li key={l.id}>
+          <Link href={`/laboratorios/${l.id}`} className={LINK_CLS}>
+            Marcar em {l.nome}
+          </Link>
+        </li>
+      ))}
+      {resto > 0 && (
+        <li>
+          <Link href="/laboratorios" className={LINK_CLS}>
+            Ver mais {resto}
+          </Link>
+        </li>
+      )}
+    </ul>
   );
 }
 

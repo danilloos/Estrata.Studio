@@ -19,7 +19,7 @@ Mecanismos comuns, citados na tabela:
 | GET `/api/arquivos/publico/[...path]` | Qualquer pessoa. Serve só o prefixo `tenant-logos` e só imagem raster | `app/app/api/arquivos/publico/[...path]/route.ts` |
 | GET `/api/brasilapi/cep/[cep]` | Usuário com sessão (401 sem sessão). Limite de 30 por minuto | `app/app/api/brasilapi/cep/[cep]/route.ts` |
 | GET `/api/brasilapi/cnpj/[cnpj]` | Usuário com sessão (401 sem sessão) | `app/app/api/brasilapi/cnpj/[cnpj]/route.ts` |
-| GET `/api/fichas/[id]/export` | Usuário com sessão, obra ativa ou perfil só de laboratório, `podeVerFichas`. Limite de 10 por minuto | `app/app/api/fichas/[id]/export/route.ts` |
+| GET `/api/fichas/[id]/export` | Usuário com sessão, obra ativa ou perfil só de laboratório, `podeVerFichas`. O PDF pede o laudo assinado. Limite de 10 por minuto | `app/app/api/fichas/[id]/export/route.ts` |
 | GET `/api/health` | Qualquer pessoa. Cache de 15 s. Chama `health_ping()` | `app/app/api/health/route.ts` |
 | GET `/api/jazidas/export` | Usuário com sessão. Leitura sob RLS. Limite de 10 por minuto | `app/app/api/jazidas/export/route.ts` |
 | GET `/api/malha/[projetoId]/export` | Usuário com sessão. Leitura sob RLS. Limite de 10 por minuto | `app/app/api/malha/[projetoId]/export/route.ts` |
@@ -138,7 +138,7 @@ Funções `podeGerirLigante`, `podeReceberLigante` e `podeMarcarLigante`, com `r
 
 ### Fichas, ensaios, laboratório, estudos e plano de controle
 
-17 arquivos, 50 funções exportadas.
+17 arquivos, 53 funções exportadas.
 
 - `app/app/(admin)/admin/plano-controle/actions.ts` (11)
 - `app/app/(operacao)/dimensionamento/actions.ts` (2)
@@ -148,10 +148,10 @@ Funções `podeGerirLigante`, `podeReceberLigante` e `podeMarcarLigante`, com `r
 - `app/app/(operacao)/estudos/concreto/actions.ts` (2)
 - `app/app/(operacao)/estudos/dosagem/actions.ts` (4)
 - `app/app/(operacao)/estudos/solo/actions.ts` (2)
-- `app/app/(operacao)/fichas/actions.ts` (4)
+- `app/app/(operacao)/fichas/actions.ts` (5)
 - `app/app/(operacao)/fichas/[id]/grade/actions.ts` (3)
 - `app/app/(operacao)/fichas/nova/actions.ts` (3)
-- `app/app/(operacao)/laboratorios/actions.ts` (3)
+- `app/app/(operacao)/laboratorios/actions.ts` (5)
 - `app/app/(operacao)/usina-ensaios/actions.ts` (1)
 - `app/lib/auditoria/actions.ts` (1)
 - `app/lib/concreto/actions.ts` (6)

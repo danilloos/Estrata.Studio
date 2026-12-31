@@ -31,6 +31,9 @@ vi.mock("@/lib/supabase-server", () => ({
     from: () => ({ select: () => ({ maybeSingle: async () => ({ data: { nome: "T", logo_url: null } }) }) }),
   }),
 }));
+vi.mock("@/lib/ficha/assinatura_leitura", () => ({
+  situacaoDaAssinatura: async () => ({ assinatura: { nome: "Pessoa Exemplo", funcao: "Laboratorista", laboratorio: "Lab", em: "2031-08-02T15:30:00Z" }, anulada: false }),
+}));
 vi.mock("@/lib/amostra_campo/queries", () => ({ amostraDaFicha: async () => ({ material: null, exige: false, amostra: null }) }));
 vi.mock("@/lib/ficha/queries", () => ({
   getFichaById: async () => ({

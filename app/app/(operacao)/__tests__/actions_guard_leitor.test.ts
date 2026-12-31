@@ -170,6 +170,7 @@ const EQUIVALENTE: Record<string, Record<string, { funcao: string; motivo: strin
   // 0227 (DECISÃO-371): o laboratório preenche a ficha, mas não escreve na obra. `podePreencherFicha` inclui quem
   // escreve e nega o leitor; `podeEscrever` barraria o laboratório. O banco guarda igual (política da 0227).
   "fichas/actions.ts": {
+    assinarFichaAction: { funcao: "podePreencherFicha", motivo: "0259: o laboratorista responsável assina o laudo; o banco confere quem é; leitor segue negado" },
     ligarEquipamentoFichaAction: { funcao: "podePreencherFicha", motivo: "0227: laboratório liga equipamento na ficha em preenchimento; leitor segue negado" },
     soltarEquipamentoFichaAction: { funcao: "podePreencherFicha", motivo: "0227: laboratório solta equipamento na ficha em preenchimento; leitor segue negado" },
   },

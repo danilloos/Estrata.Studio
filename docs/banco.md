@@ -539,6 +539,26 @@ Exige aplicar no banco antes do aplicativo novo. O aplicativo anterior continua 
 
 Caso C1605 na suíte de acesso.
 
+## Assinatura do laudo de ensaio (`0259`)
+
+Exige aplicar no banco antes do aplicativo novo. **Muda o que o aplicativo anterior consegue fazer:** a partir daqui, ficha sem assinatura não é validada nem reprovada, e o aplicativo anterior não tem o botão de assinar. Publique o novo logo depois do banco.
+
+- **Responsável.** `laboratorio_responsavel` guarda quem assina pelo laboratório e a função que sai no laudo. Só o administrador do cliente marca e desmarca. Pode ser marcada a pessoa com papel Laboratório ligada àquele laboratório, ou o operador de uma obra ligada a ele. Quem perde o papel deixa de valer, sem apagar a marca.
+- **Assinatura.** `ficha_assinatura` guarda nome, função, laboratório, data e hora, e o conteúdo assinado. Quem chama não informa nenhum desses dados: o banco lê da sessão e do cadastro. Uma assinatura válida por ficha.
+- **Trava na decisão.** Validar e reprovar pedem assinatura válida. Devolver, repetir e descartar não pedem. Trocar validada por reprovada, ou o contrário, não pede nova assinatura.
+- **Correção anula.** Mudar o conteúdo da ficha assinada anula a assinatura, que continua no histórico.
+- **Fichas anteriores.** As decididas antes da `0259` ficam como estão, e o PDF diz que são de antes da assinatura eletrônica.
+
+| Função | Quem | O que faz |
+|---|---|---|
+| `marcar_responsavel_laboratorio(laboratorio, usuario, funcao)`, `desmarcar_responsavel_laboratorio(laboratorio, usuario)` | administrador do cliente | Marca e desmarca o responsável |
+| `laboratorio_responsaveis(laboratorio)` | quem vê o laboratório | Lista marcados e candidatos |
+| `assinar_ficha(ficha, versao)` | responsável marcado, com a ficha em ensaio | Assina a versão que está na tela |
+| `ficha_assinatura_situacao(ficha)` | quem vê a ficha | Diz quem assina, o que falta e quem resolve |
+| `assinatura_pendencias()` | administrador | Conta, por concessão, obra sem laboratório e laboratório sem responsável |
+
+Casos C1606 a C1612 na suíte de acesso.
+
 ## Papel Laboratório (`0226`)
 
 Novo valor `laboratorio` em `public.user_role`, dado por vínculo de concessão como os outros papéis (tela de usuários e convite oferecem a opção sozinhos, pela lista `USER_ROLES`). Só o banco, a matriz de permissões, o menu e as funções de `app/lib/auth.ts`; **nenhuma tela de remessa ou de recebimento**. Exige aplicar no banco. Esta fatia é de banco e permissão; as telas do laboratório (remessa, recebimento, ficha) vêm depois.
@@ -708,7 +728,7 @@ O administrador do cliente lê essas linhas; o Master as lê dentro do cliente, 
 
 ## Suíte de acesso (RLS)
 
-`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1415 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
+`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1423 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
 
 Em Windows e macOS (Docker Desktop):
 
