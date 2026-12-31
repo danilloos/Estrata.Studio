@@ -21,6 +21,12 @@ import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.ReadableMap
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.DecodeHintType
+import com.google.zxing.RGBLuminanceSource
+import com.google.zxing.ReaderException
+import com.google.zxing.common.HybridBinarizer
+import com.google.zxing.qrcode.QRCodeReader
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -52,12 +58,12 @@ class FotoModule(private val contexto: ReactApplicationContext) : NativeFotoSpec
         object : BaseActivityEventListener() {
           override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
             if (requestCode == PEDIDO_SALVAR) return salvar(if (resultCode == Activity.RESULT_OK) data?.data else null)
-            if (requestCode != PEDIDO) return
+            if (requestCode != PEDIDO && requestCode != PEDIDO_QR) return
             val (promise, arquivo) = esperando ?: return
             esperando = null
             val tirou = resultCode == Activity.RESULT_OK && arquivo.length() > 0
             if (!tirou) arquivo.delete()
-            promise.resolve(tirou)
+            if (requestCode == PEDIDO) promise.resolve(tirou) else if (tirou) decifrar(arquivo, promise) else promise.resolve(null)
           }
         }
     )
@@ -65,25 +71,53 @@ class FotoModule(private val contexto: ReactApplicationContext) : NativeFotoSpec
 
   override fun getName() = NAME
 
-  override fun fotografar(id: String, promise: Promise) {
+  override fun fotografar(id: String, promise: Promise) = abrirCamera(arquivoOriginal(id), PEDIDO, promise)
+
+  override fun lerQr(promise: Promise) = abrirCamera(File(fotos, "etiqueta.jpg"), PEDIDO_QR, promise)
+
+  private fun abrirCamera(arquivo: File, pedido: Int, promise: Promise) {
     try {
       val tela = checkNotNull(contexto.currentActivity) { "Aplicativo sem tela" }
       check(esperando == null) { "A câmera já está aberta" }
       fotos.mkdirs()
-      val arquivo = arquivoOriginal(id)
       val destino = FileProvider.getUriForFile(contexto, "${contexto.packageName}.fotos", arquivo)
       esperando = promise to arquivo
       tela.startActivityForResult(
           Intent(MediaStore.ACTION_IMAGE_CAPTURE)
               .putExtra(MediaStore.EXTRA_OUTPUT, destino)
               .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION),
-          PEDIDO,
+          pedido,
       )
     } catch (e: ActivityNotFoundException) {
       esperando = null
       promise.reject("SEM_CAMERA", e)
     } catch (e: Exception) {
       promise.reject("CAMERA", e)
+    }
+  }
+
+  /** Tenta com a foto em `LADO_MAIOR` e depois pela metade, que perdoa a etiqueta um pouco fora de foco. */
+  private fun decifrar(arquivo: File, promise: Promise) {
+    thread {
+      try {
+        val foto = abrirReduzida(arquivo)
+        promise.resolve(qrDe(foto) ?: qrDe(Bitmap.createScaledBitmap(foto, foto.width / 2, foto.height / 2, true)) ?: "")
+      } catch (e: Throwable) {
+        promise.reject("QR", e)
+      } finally {
+        arquivo.delete()
+      }
+    }
+  }
+
+  private fun qrDe(foto: Bitmap): String? {
+    val pontos = IntArray(foto.width * foto.height)
+    foto.getPixels(pontos, 0, foto.width, 0, 0, foto.width, foto.height)
+    val imagem = BinaryBitmap(HybridBinarizer(RGBLuminanceSource(foto.width, foto.height, pontos)))
+    return try {
+      QRCodeReader().decode(imagem, mapOf(DecodeHintType.TRY_HARDER to true)).text
+    } catch (e: ReaderException) {
+      null
     }
   }
 
@@ -289,6 +323,7 @@ class FotoModule(private val contexto: ReactApplicationContext) : NativeFotoSpec
     const val NAME = "Foto"
     private const val PEDIDO = 4101
     private const val PEDIDO_SALVAR = 4103
+    private const val PEDIDO_QR = 4104
     private const val ESPERA_MS = 20_000
     private const val LADO_MAIOR = 2000
     private const val QUALIDADE = 85

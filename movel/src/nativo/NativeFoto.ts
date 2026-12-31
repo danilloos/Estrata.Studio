@@ -4,6 +4,11 @@ import { TurboModuleRegistry, type TurboModule } from "react-native";
 export interface Spec extends TurboModule {
   /** Abre a câmera do celular e guarda a foto original com este id. `false`: a pessoa desistiu. */
   fotografar(id: string): Promise<boolean>;
+  /**
+   * Abre a câmera do celular para a etiqueta e devolve o texto do QR. Vazio: não havia QR legível na foto. `null`: a pessoa
+   * desistiu. A foto da etiqueta não é guardada.
+   */
+  lerQr(): Promise<string | null>;
   /** Endereço da foto original, para mostrar na tela. */
   original(id: string): string;
   /**

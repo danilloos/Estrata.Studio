@@ -20,7 +20,7 @@ Quem perdeu o acesso ao sistema salva num `.zip` o que falta enviar (`src/arquiv
 
 A foto é tirada pela câmera do próprio celular, por isso o aplicativo não pede a permissão de câmera (`FotoModule.kt`, `src/foto.ts`). A original fica na pasta privada do aplicativo. A estampa é desenhada ao salvar, para levar o km e a posição já corrigidos. Quando o servidor recebe o registro inteiro, as duas são apagadas do aparelho. Alguns fabricantes podem guardar uma cópia na galeria; isso depende da câmera deles. A logo da concessão é baixada ao preparar o turno. Sem ela, a estampa leva o nome da concessão.
 
-A janela é uma página só (`src/telaJanela.tsx`). O testemunho tem cinco passos (`src/telaTestemunho.tsx`). O que os dois têm em comum fica em `src/registro.ts` e `src/formulario.tsx`. O código da etiqueta reservada é digitado; o aplicativo ainda não lê o QR.
+A janela é uma página só (`src/telaJanela.tsx`). O testemunho tem cinco passos (`src/telaTestemunho.tsx`). O que os dois têm em comum fica em `src/registro.ts` e `src/formulario.tsx`. O código da etiqueta reservada é lido do QR ou digitado. A leitura usa uma foto tirada pela câmera do celular, sem sinal, e a foto é apagada em seguida (`lerQr`, em `FotoModule.kt`, com a biblioteca ZXing). Só vale o QR da etiqueta de testemunho (`codigoDoQr`, em `src/testemunho.ts`). Foto muito de lado ou fora de foco não é lida.
 
 O endereço do site fica em `src/instalacao.ts`.
 

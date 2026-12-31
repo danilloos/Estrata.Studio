@@ -135,6 +135,7 @@ Versões lidas de `app/package-lock.json`, `auth/package-lock.json` e `movel/pac
 | Login (`auth/`) | pg | 8.23.1 |
 | Campo (`movel/`) | react-native | 0.88.2 |
 | Campo (`movel/`) | react | 19.3.0 |
+| Campo (`movel/`) | com.google.zxing:core (leitura do QR, em `movel/android/app/build.gradle`) | 3.5.4 |
 
 Imagens do servidor próprio (`deploy/servidor-proprio/docker-compose.yml`): Caddy 2.11.9, PostgREST v16.8, `postgis/postgis:17-3.5`, SeaweedFS 4.57 e Mailpit v1.35.0. O aplicativo e o login usam `node:24-alpine`.
 

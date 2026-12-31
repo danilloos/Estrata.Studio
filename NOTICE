@@ -47,3 +47,10 @@ Material de terceiros distribuído neste repositório
      (https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz) e guardado sem alteração em
      app/vendor/xlsx-0.20.3.tgz (a instalação não depende do site do fabricante): o pacote "xlsx" do registro npm parou na
      versão 0.18.5, que tem vulnerabilidades conhecidas. Usado só no servidor, para ler o .xlsx enviado.
+
+5. Leitura do QR no aplicativo de campo (movel/android/app/build.gradle)
+   - ZXing core 3.5.4 (licença Apache-2.0), https://github.com/zxing/zxing
+     Não é copiada para o repositório: a compilação a baixa do Maven Central e ela segue dentro do arquivo instalável do
+     aplicativo.
+     Do NOTICE dela, partes do Barcode4J: Copyright 2002-2010 Jeremias Märki, Copyright 2005-2006 Dietmar Bürkle
+     (http://barcode4j.sourceforge.net/contributors.html).
