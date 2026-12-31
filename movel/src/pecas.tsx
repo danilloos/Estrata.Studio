@@ -134,7 +134,7 @@ export function Dado({ rotulo, valor }: { rotulo: string; valor: string }) {
 export function Resultado({ texto, ruim, dados }: { texto: string; ruim: boolean; dados: [string, string][] }) {
   return (
     <View style={[s.cartao, { gap: 4, backgroundColor: COR.papel }, ruim ? { borderWidth: 2, borderColor: COR.erro } : null]} accessibilityLiveRegion="polite">
-      <Text style={[s.valor, { fontWeight: "700" }, ruim ? { color: COR.erro } : null]}>{texto}</Text>
+      <Text style={[s.valor, { fontWeight: "700" }, ruim ? { color: COR.erro } : null]}>{texto.replaceAll(" %", "\u00a0%")}</Text>
       {dados.map(([nome, valor]) => (
         <View key={nome} style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", columnGap: 12 }} accessible>
           <Text style={s.apoio}>{nome}</Text>

@@ -307,7 +307,7 @@ export function TelaFicha(
           ) : null}
           {form.atributos.fe02_ref_id ? (
             <Text style={s.texto}>
-              Densidade máxima {form.atributos.dens_seca_max_ref} g/cm³. Umidade ótima {form.atributos.umidade_otima_ref} %.
+              Densidade máxima {form.atributos.dens_seca_max_ref} g/cm³. Umidade ótima {`${form.atributos.umidade_otima_ref}\u00a0%`}.
             </Text>
           ) : (
             [campo("atributos", "dens_seca_max_ref", NUMERO), campo("atributos", "umidade_otima_ref", NUMERO)]
@@ -381,8 +381,8 @@ export function TelaFicha(
           {campo("atributos", "espessura_camada_cm", NUMERO)}
           {traco?.temperaturaAlvo != null ? (
             <Text style={s.texto}>
-              Temperatura de projeto {form.atributos.temp_projeto_c} °C
-              {obra.limites.FE21?.lim_temp_mistura_tol_c ? `, tolerância de ${String(obra.limites.FE21.lim_temp_mistura_tol_c).replace(".", ",")} °C` : ""}.
+              Temperatura de projeto {`${form.atributos.temp_projeto_c}\u00a0°C`}
+              {obra.limites.FE21?.lim_temp_mistura_tol_c ? `, tolerância de ${String(obra.limites.FE21.lim_temp_mistura_tol_c).replace(".", ",")}\u00a0°C` : ""}.
             </Text>
           ) : (
             campo("atributos", "temp_projeto_c", NUMERO)
