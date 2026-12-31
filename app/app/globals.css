@@ -831,26 +831,12 @@ button:not(.btn, :disabled):active {
 }
 
 /* ----------------------------------------------------------------------------
- * Impressão de etiqueta (QR de equipamento, 2026-08-24): só a .print-area
- * sai na folha — o resto da tela fica invisível (layout preservado, sem
- * saltos de reflow antes do print). Botões do modal ficam fora (print:hidden).
+ * Impressão: tela comum não sai no papel. As páginas de impressão (etiquetas e
+ * guias) reexibem a própria folha no CSS delas.
  * ---------------------------------------------------------------------------- */
 @media print {
   body * {
     visibility: hidden;
-  }
-  .print-area,
-  .print-area * {
-    visibility: visible;
-  }
-  .print-area {
-    position: fixed;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    background: white;
   }
 }
 

@@ -15,6 +15,7 @@ import { AplicacaoIcon } from "./AplicacaoIcon";
 import { ProducaoIcon } from "./ProducaoIcon";
 import { FichasEnsaioIcon } from "./FichasEnsaioIcon";
 import { AmostrasIcon } from "./AmostrasIcon";
+import { EtiquetasIcon } from "./EtiquetasIcon";
 import { RecebimentoIcon } from "./RecebimentoIcon";
 import { EnsaiosIcon } from "./EnsaiosIcon";
 import { ConcretoMoldadoIcon } from "./ConcretoMoldadoIcon";
@@ -69,6 +70,7 @@ export {
   FichasEnsaioIcon,
   RecebimentoIcon,
   AmostrasIcon,
+  EtiquetasIcon,
   EnsaiosIcon,
   ConcretoMoldadoIcon,
   EstudosIcon,
@@ -123,6 +125,7 @@ export const NAV_ICON_BY_HREF: Record<string, ComponentType<SVGProps<SVGSVGEleme
   "/fichas": FichasEnsaioIcon,
   "/recebimento": RecebimentoIcon,
   "/amostras": AmostrasIcon,
+  "/etiquetas": EtiquetasIcon,
   "/ensaios": EnsaiosIcon,
   "/concreto": ConcretoMoldadoIcon,
   "/estudos": EstudosIcon,

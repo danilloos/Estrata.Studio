@@ -155,6 +155,8 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/recebimento", label: "Recebimento de testemunhos", group: "laboratorio", papeis: [...GESTAO, "operador", PAPEL_LABORATORIO] },
   // Amostra colhida (0254): quem está no campo registra e envia; o laboratório recebe; o leitor consulta.
   { href: "/amostras", label: "Amostras", group: "laboratorio", papeis: [...GESTAO, "operador", "fiscal_usina", "apontador", "leitor", PAPEL_LABORATORIO] },
+  // Catálogo das cinco etiquetas de 60 × 40 mm: qual usar, onde colar e de que tela imprimir.
+  { href: "/etiquetas", label: "Etiquetas", group: "laboratorio", papeis: [...GESTAO, "operador"] },
   { href: "/ensaios", label: "Ensaios", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor"] },
   { href: "/estudos", label: "Estudos e dosagem", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor"] },
   { href: "/dimensionamento", label: "Dimensionamento", group: "laboratorio", papeis: [...GESTAO, "operador", "leitor"] },

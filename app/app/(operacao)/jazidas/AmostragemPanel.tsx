@@ -2,9 +2,8 @@
 
 import { usePodeEscrever } from "@/lib/hooks/usePodeEscrever";
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Modal } from "@/components/ui/Modal";
-import { QrCode } from "@/components/ui/QrCode";
 import {
   AMOSTRA_FINALIDADES,
   AMOSTRA_FINALIDADE_LABEL,
@@ -18,16 +17,13 @@ import {
   descartarAmostraAction,
   type AmostraActionState,
 } from "./amostragem_actions";
-import { APP_URL } from "@/lib/app-url";
-import { NOME_PRODUTO } from "@/lib/brand";
 import { hojeLocal } from "@/lib/domain/format";
-import { NovoIcon, SalvarIcon } from "@/components/icons/acao";
+import { ImprimirIcon, NovoIcon, SalvarIcon } from "@/components/icons/acao";
 
 /**
  * AmostragemPanel (T-126) — amostras por horizonte aproveitável (3/camada,
- * ≥60kg, lacre — IN §Etapa 2). Etiqueta QR reusa `QrCode.tsx` (mesmo
- * componente genérico do `EtiquetaEquipamento.tsx`, T-69) — campos e
- * layout próprios da amostra, não o componente de equipamento em si.
+ * ≥60kg, lacre — IN §Etapa 2). O código abre a impressão da etiqueta de
+ * 60 × 40 mm (`/etiquetas/jazida`).
  */
 export interface CamadaAproveitavel {
   id: string;
@@ -93,7 +89,6 @@ function AmostrasDaCamada({
   const [finalidade, setFinalidade] = useState<AmostraFinalidade>("contraprova");
   const [pending, setPending] = useState(false);
   const [state, setState] = useState<AmostraActionState | null>(null);
-  const [etiquetaAberta, setEtiquetaAberta] = useState<AmostraRow | null>(null);
   const [descartando, setDescartando] = useState<string | null>(null);
   const [motivoDescarte, setMotivoDescarte] = useState("");
 
@@ -153,13 +148,14 @@ function AmostrasDaCamada({
               className="flex items-center justify-between gap-2 rounded-input border border-data px-2.5 py-2 text-app-label"
             >
               <div>
-                <button
-                  type="button"
-                  onClick={() => setEtiquetaAberta(a)}
-                  className="font-mono font-semibold text-forest-ink underline-offset-2 hover:underline"
+                <Link
+                  href={`/etiquetas/jazida?amostra=${a.id}`}
+                  aria-label={`Imprimir etiqueta da amostra ${a.codigo}`}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 font-mono font-semibold text-forest-ink underline underline-offset-2"
                 >
                   {a.codigo}
-                </button>
+                  <ImprimirIcon width={16} height={16} />
+                </Link>
                 <span className="text-lichen ml-2">
                   {AMOSTRA_FINALIDADE_LABEL[a.finalidade]} · {AMOSTRA_STATUS_LABEL[a.status]}
                 </span>
@@ -289,54 +285,6 @@ function AmostrasDaCamada({
           + Nova amostra
         </button>
       )}
-
-      {etiquetaAberta && (
-        <EtiquetaAmostra amostra={etiquetaAberta} onClose={() => setEtiquetaAberta(null)} />
-      )}
     </div>
-  );
-}
-
-function EtiquetaAmostra({ amostra, onClose }: { amostra: AmostraRow; onClose: () => void }) {
-  const qrValue = `${APP_URL}/amostras/${amostra.id}`;
-  return (
-    <Modal
-      open
-      onOpenChange={(open) => !open && onClose()}
-      titulo="Etiqueta da amostra"
-      descricao="Imprima e cole no saco da amostra."
-      maxW="lg"
-    >
-      <div className="space-y-4">
-        <div
-          className="print-area bg-paper border border-subtle rounded-lg p-6 flex flex-col items-center gap-3 text-center"
-          data-testid="amostra-etiqueta"
-        >
-          <QrCode value={qrValue} label={amostra.codigo} size={200} ariaLabel={`QR Code da amostra ${amostra.codigo}`} />
-          <p className="font-mono text-2xl font-bold text-forest-ink">{amostra.codigo}</p>
-          <p className="text-app-body text-forest-ink">
-            {AMOSTRA_FINALIDADE_LABEL[amostra.finalidade]}
-            {amostra.numero_lacre ? ` — Lacre ${amostra.numero_lacre}` : ""}
-          </p>
-          {amostra.massa_kg !== null && (
-            <p className="text-app-label text-lichen">Massa: {amostra.massa_kg} kg</p>
-          )}
-          <p className="text-app-label text-mist">{NOME_PRODUTO} — Frente CLJ</p>
-        </div>
-        <div className="flex justify-end gap-2 print:hidden">
-          <button type="button" onClick={onClose} className="btn btn-outline btn-sm">
-            Fechar
-          </button>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            data-testid="amostra-btn-imprimir"
-            className="btn btn-fill btn-sm"
-          >
-            Imprimir
-          </button>
-        </div>
-      </div>
-    </Modal>
   );
 }

@@ -6,7 +6,8 @@ import type { EtiquetaCilindroDados } from "@/lib/domain/concreto/moldagem";
  * Etiqueta do cilindro de concreto moldado, 60 × 40 mm, uma por cilindro. Usa a tarja e a base de CSS da etiqueta de testemunho
  * (`CSS_ETIQUETA`, que deve ir antes na mesma página), com a tarja só contornada; aqui só entra o que é do concreto. A data de
  * romper é o dado que o laboratório procura primeiro: sai em destaque. Só obra, peça concretada e nota fiscal cortam com
- * reticências; código, datas, idade e fck sempre saem inteiros.
+ * reticências; código, datas, idade e fck sempre saem inteiros. As etiquetas de equipamento e de amostra de jazida reusam este
+ * CSS: o QR delas também leva um endereço.
  */
 /** O QR leva o endereço do cilindro (versão 6, 41 módulos), mais denso que o da pista: é maior, e 4 módulos de margem são 1,9 mm. */
 export const QR_CONCRETO_MM = 19.5;
@@ -19,6 +20,7 @@ export const CSS_ETIQUETA_CONCRETO = `
 .etq-rompe { border-top: 0.3mm solid #000; border-bottom: 0.3mm solid #000; padding: 0.8mm 0 0.5mm; white-space: nowrap; }
 .etq-rompe > span { display: block; }
 .etq-rompe > strong { display: block; font-size: 4.6mm; font-weight: 800; line-height: 1.05; }
+.etq-rompe > strong[data-vazio] { height: 4.8mm; }
 .etq-c-valor { font-weight: 700; white-space: nowrap; }
 .etq-c-fim { margin-left: auto; }
 .etq-c-idade { gap: 0.7mm; font-size: 2.5mm; }
@@ -32,7 +34,7 @@ export const CSS_ETIQUETA_CONCRETO = `
 export function EtiquetaConcreto({ etiqueta }: { etiqueta: EtiquetaCilindroDados }) {
   return (
     <article className="etq etq-c" data-testid="etiqueta-concreto">
-      <TarjaEtiqueta codigo={etiqueta.codigo} tipo="Concreto moldado" />
+      <TarjaEtiqueta codigo={etiqueta.codigo} tipo={"Concreto\nmoldado"} />
       <div className="etq-meio">
         <QrCode value={etiqueta.qr} size={72} className="p-0!" ariaLabel={`QR Code do cilindro ${etiqueta.codigo}`} />
         <div className="etq-dir">

@@ -36,7 +36,7 @@ export function BrandWordmark({
     <svg
       viewBox={desenho.viewBox}
       height={size}
-      className={`block w-auto flex-none ${className ?? ""}`}
+      className={`block w-auto flex-none overflow-visible ${className ?? ""}`}
       role="img"
       aria-label={NOME_PRODUTO}
       data-brand-wordmark={variant}
