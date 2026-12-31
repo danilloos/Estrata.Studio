@@ -11,6 +11,7 @@ import {
 } from "../EtiquetaTestemunho";
 import { etiquetaCadastrada, etiquetaReservada } from "@/lib/testemunho/etiqueta";
 import { NOME_PRODUTO } from "@/lib/brand";
+import { SIMBOLO_DENTRO, SIMBOLO_FORA } from "@/lib/marca_desenho";
 
 const ORIGEM = { concessionaria: "Concessionária Exemplo", rodovias: ["BR-101/ES", "BR-262/ES"] };
 
@@ -56,13 +57,22 @@ describe("EtiquetaTestemunho", () => {
     expect(screen.getByTestId("etiqueta-tipo")).toHaveTextContent("Testemunho de pista");
   });
 
-  it("tarja cheia, que a impressora não descarta, com a marca do sistema em uma cor só", () => {
+  it("tarja cheia, que a impressora não descarta, com o símbolo do sistema em uma cor só, sem o nome", () => {
     render(<EtiquetaTestemunho etiqueta={etiquetaReservada("CPA-0012", ORIGEM)} />);
     const tarja = screen.getByTestId("etiqueta-tarja");
     expect(tarja).toHaveClass("etq-tarja-cheia");
     expect(CSS_ETIQUETA).toMatch(/\.etq-tarja-cheia\s*\{[^}]*print-color-adjust:\s*exact/);
     const marca = within(tarja).getByTestId("etiqueta-marca");
-    expect(within(marca).getByRole("img", { name: NOME_PRODUTO })).toHaveAttribute("data-brand-wordmark", "mono");
+    const simbolo = within(marca).getByRole("img", { name: NOME_PRODUTO });
+    expect([...simbolo.querySelectorAll("path")].map((p) => p.getAttribute("d"))).toEqual([SIMBOLO_FORA, SIMBOLO_DENTRO]);
+    expect(simbolo).toHaveAttribute("fill", "currentColor");
+    expect(CSS_ETIQUETA).toMatch(/\.etq-marca svg \{[^}]*height: 5mm/);
+  });
+
+  it("o código sai sempre com 5 mm, mesmo o mais longo", () => {
+    render(<EtiquetaTestemunho etiqueta={etiquetaReservada("CPA-12345-A", ORIGEM)} />);
+    expect(screen.getByTestId("etiqueta-codigo").className).toBe("etq-cod");
+    expect(CSS_ETIQUETA).toMatch(/\.etq-cod \{[^}]*font-size: 5mm/);
   });
 
   it("pior caso: 4 rodovias para marcar e código CPA-12345-A saem inteiros na etiqueta", () => {

@@ -4,11 +4,12 @@
  */
 
 import { SoEscrita } from "@/lib/hooks/usePodeEscrever";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getEquipamentoById } from "@/lib/equipamento/queries";
 import { EquipamentoFormPanel } from "../EquipamentoFormPanel";
-import { EtiquetaEquipamento } from "./EtiquetaEquipamento";
+import { ImprimirIcon } from "@/components/icons/acao";
 import { BackLink } from "@/components/ui/BackLink";
 import { QrCode } from "@/components/ui/QrCode";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -75,16 +76,18 @@ export default async function EquipamentoDetalhePage({
         />
         <div className="space-y-3">
           <p className="text-app-label text-lichen max-w-sm">
-            Imprima e cole este QR no equipamento — a leitura pelo app mobile
-            (menu Campo → scanner) abre a ficha de ensaio com ele já
-            identificado.
+            Cole a etiqueta no equipamento. A leitura do QR no celular mostra se
+            a calibração está em dia. A etiqueta traz a validade: a cada
+            calibração, imprima outra.
           </p>
-          <EtiquetaEquipamento
-            qrValue={qrValue}
-            codigo={equipamento.codigo}
-            descricao={equipamento.descricao}
-            marca={equipamento.marca ?? null}
-          />
+          <Link
+            href={`/etiquetas/equipamento?equipamento=${equipamento.id}`}
+            data-testid="equipamento-btn-etiqueta"
+            className="btn btn-fill btn-sm inline-flex items-center gap-2 whitespace-nowrap min-h-[44px]"
+          >
+            <ImprimirIcon aria-hidden="true" />
+            Imprimir etiqueta
+          </Link>
         </div>
       </div>
 

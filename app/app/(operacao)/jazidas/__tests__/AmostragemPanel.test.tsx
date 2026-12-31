@@ -55,6 +55,7 @@ describe("T-126 AmostragemPanel", () => {
     );
     expect(screen.getByText("AM-000001")).toBeInTheDocument();
     expect(screen.getByText(/Guardada/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Imprimir etiqueta da amostra AM-000001" })).toHaveAttribute("href", "/etiquetas/jazida?amostra=a-1");
   });
 
   it("cria nova amostra chamando criarAmostraAction", async () => {

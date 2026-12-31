@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { lerAmostra } from "@/lib/amostra_campo/queries";
+import { nomeDaConcessionaria } from "@/lib/testemunho/queries";
 import { EtiquetaAmostra } from "@/components/amostra/EtiquetaAmostra";
 import { CSS_ETIQUETA } from "@/components/testemunho/EtiquetaTestemunho";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -37,7 +38,7 @@ export default async function EtiquetaAmostraPage(props: { searchParams: Promise
       <style>{CSS_ETIQUETA}</style>
       <BarraImpressao total={1} voltar={`/amostras/${a.id}`} />
       <div className="etq-folha">
-        <EtiquetaAmostra amostra={a} />
+        <EtiquetaAmostra amostra={a} concessionaria={await nomeDaConcessionaria()} />
       </div>
     </main>
   );

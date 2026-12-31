@@ -214,6 +214,31 @@ export async function createAmostra(
   return { id: row.id, codigo: row.codigo };
 }
 
+export interface AmostraDeJazida extends Pick<AmostraRow, "id" | "codigo" | "massa_kg" | "numero_lacre" | "finalidade" | "data_coleta"> {
+  jazidaId: string;
+  jazida: string;
+  ponto: string;
+}
+
+/** Uma amostra com a jazida e o ponto de onde saiu: etiqueta e QR. Alheia, excluída, inexistente ou erro de leitura: `null`. */
+export async function lerAmostraDeJazida(id: string): Promise<AmostraDeJazida | null> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase
+    .from("amostra")
+    .select("id, codigo, massa_kg, numero_lacre, finalidade, data_coleta, ponto_coleta_camada(ponto_coleta(codigo, jazida_id, jazida(nome_curto)))")
+    .eq("id", id)
+    .is("excluido_em", null)
+    .maybeSingle();
+  if (error) logger.warn({ err: error }, "[jazida_amostragem.lerAmostraDeJazida]");
+  if (!data) return null;
+  const { ponto_coleta_camada, ...amostra } = data as unknown as Omit<AmostraDeJazida, "jazidaId" | "jazida" | "ponto"> & {
+    ponto_coleta_camada: { ponto_coleta: { codigo: string; jazida_id: string; jazida: { nome_curto: string } | null } | null } | null;
+  };
+  const ponto = ponto_coleta_camada?.ponto_coleta;
+  if (!ponto) return null;
+  return { ...amostra, jazidaId: ponto.jazida_id, jazida: ponto.jazida?.nome_curto ?? "Jazida", ponto: ponto.codigo };
+}
+
 export interface AmostraSelectOption {
   id: string;
   nome: string;
