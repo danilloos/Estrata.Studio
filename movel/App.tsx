@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppState, StatusBar, View } from "react-native";
-import type { CampoOp } from "@/lib/campo/protocolo";
-import { criarApi } from "./src/api";
+import { criarApi, type Envio } from "./src/api";
 import { enviarPendentes, esperando } from "./src/envio";
 import { criarFila, type Registro } from "./src/fila";
+import { marcaDaEstampa } from "./src/foto";
 import { ENDERECO } from "./src/instalacao";
 import { novaJanela, type FormJanela } from "./src/janela";
 import NativeAparelho from "./src/nativo/NativeAparelho";
 import NativeCofre from "./src/nativo/NativeCofre";
+import NativeFoto from "./src/nativo/NativeFoto";
 import { s } from "./src/pecas";
 import { criarSessao, horaDoServidor, telaDe, type Cofre, type Resultado } from "./src/sessao";
 import { TelaJanela } from "./src/telaJanela";
@@ -55,7 +56,7 @@ export default function App() {
 
   const [aberto, setAberto] = useState<{ form: FormJanela; motivo: string | null } | null>(null);
   const usuarioId = r?.estado.pacote?.usuario.id ?? "";
-  const guardar = useCallback((form: FormJanela, ops?: CampoOp[]) => fila.guardar(usuarioId, form, ops), [fila, usuarioId]);
+  const guardar = useCallback((form: FormJanela, ops?: Envio[]) => fila.guardar(usuarioId, form, ops), [fila, usuarioId]);
   const fechar = useCallback(() => setAberto(null), []);
   const abrir = async (registro?: Registro) => {
     const { estado } = r!;
@@ -87,17 +88,36 @@ export default function App() {
     };
   }, [haEspera, aberto, enviar]);
 
+  // A cada mudança e sem formulário aberto: some a original do que já chegou ao servidor e a sobra do que foi apagado.
+  useEffect(() => {
+    const emUso = aberto ? null : fila.fotosEmUso();
+    if (emUso) void NativeFoto.limpar(emUso);
+  }, [r, aberto, fila]);
+
+  // Baixada ao preparar o turno; sem ela, a estampa leva o nome da concessão.
+  const pacote = r?.estado.pacote;
+  const concessao = pacote?.concessoes.find((c) => c.id === (aberto?.form.projetoId ?? r!.estado.concessaoId));
+  const marca = concessao && marcaDaEstampa(concessao, pacote!.cliente.logoUrl, ENDERECO);
+  const logo = marca?.logo;
+  const baixadoEm = r?.estado.baixadoEm;
+  useEffect(() => {
+    if (logo) void NativeFoto.guardarLogo(logo).catch(() => undefined);
+  }, [logo, baixadoEm]);
+
   const tela = r && telaDe(r.estado);
   const Tela = tela && TELAS[tela];
   return (
     <View style={s.fundo}>
       <StatusBar barStyle="dark-content" />
-      {aberto && tela === "inicio" ? (
+      {aberto && marca && tela === "inicio" ? (
         <TelaJanela
           key={aberto.form.id}
           inicial={aberto.form}
           motivo={aberto.motivo}
-          rodovias={r!.estado.pacote!.concessoes.find((c) => c.id === aberto.form.projetoId)?.rodovias ?? []}
+          rodovias={concessao.rodovias}
+          marca={marca}
+          responsavel={pacote!.usuario.nome}
+          hora={() => horaDoServidor(r!.estado)}
           guardar={guardar}
           apagar={fila.apagar}
           fechar={fechar}

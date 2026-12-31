@@ -9,6 +9,7 @@ import {
   MATERIAL_OUTRO,
   rotuloMaterial,
 } from "@/lib/domain/sondagem/janela_pavimento";
+import type { Foto } from "./foto";
 
 export interface FormCamada {
   id: string;
@@ -48,6 +49,7 @@ export interface FormJanela {
   defeitos: string[];
   /** De cima para baixo. */
   camadas: FormCamada[];
+  fotos: Foto[];
   observacao: string;
 }
 
@@ -69,6 +71,7 @@ export function novaJanela(id: string, concessao: { id: string; rodovias: string
     larguraCm: "",
     defeitos: [],
     camadas: [],
+    fotos: [],
     observacao: "",
   };
 }

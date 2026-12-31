@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CampoOp } from "@/lib/campo/protocolo";
-import type { Api, Falha } from "../api";
+import type { Api, Envio, Falha } from "../api";
 import { criarFila, podeEditar, situacaoDe } from "../fila";
 import { novaJanela } from "../janela";
 import type { Cofre } from "../sessao";
@@ -11,6 +11,7 @@ const OUTRO = G(9);
 const janela = (n: number, registradoEm = "2026-12-30T12:00:00.000Z") =>
   ({ kind: "janela_dados", sondagemId: G(n), registradoEm, codigoProvisorio: `J-AB12-${n}` }) as unknown as CampoOp;
 const concluir = (n: number): CampoOp => ({ kind: "testemunho_concluir", sondagemId: G(n), extraidoEm: "2026-12-30T12:10:00.000Z" });
+const foto = (n: number, f: number): Envio => ({ kind: "foto", id: G(f), sondagemId: G(n), tipo: "foto", uri: `file:///fotos/${f}.jpg` });
 const falha = (codigo: Falha["codigo"], erro = `falha ${codigo}`): Falha => ({ ok: false, codigo, erro });
 
 let guardado: string | null;
@@ -31,7 +32,7 @@ const nova = async () => {
   return f;
 };
 const form = (id: string) => novaJanela(id, { id: G(7), rodovias: [] }, new Date(0));
-const salvar = (f: ReturnType<typeof criarFila>, quem: string, ops: CampoOp[]) => f.guardar(quem, form(ops[0]!.sondagemId), ops);
+const salvar = (f: ReturnType<typeof criarFila>, quem: string, ops: Envio[]) => f.guardar(quem, form(ops[0]!.sondagemId), ops);
 const subir = (f: Awaited<ReturnType<typeof nova>>, hora = AGORA) => f.enviar("tok", EU, () => hora);
 
 beforeEach(() => {
@@ -95,6 +96,34 @@ describe("fila de envio", () => {
     expect(f.lista(EU)[0]!.codigo).toBe("AM-000007");
     await subir(f);
     expect(enviar).toHaveBeenCalledTimes(3);
+  });
+
+  it("a foto sobe depois do registro; se cair no meio, só ela sobe de novo", async () => {
+    const f = await nova();
+    await salvar(f, EU, [janela(1), foto(1, 4), foto(1, 5)]);
+    enviar.mockResolvedValueOnce({ ok: true, codigo: "AM-000007", avisos: [] }).mockResolvedValueOnce(falha("rede"));
+    expect(await subir(f)).toMatchObject({ codigo: "rede" });
+    expect(situacaoDe(f.lista(EU)[0]!)).toBe("espera");
+
+    // A resposta da foto não traz código: o do registro continua.
+    enviar.mockResolvedValue({ ok: true, avisos: [] });
+    const depois = await nova();
+    await subir(depois);
+    expect(enviar.mock.calls.map(([op]) => (op.kind === "foto" ? op.id : op.kind))).toEqual(["janela_dados", G(4), G(4), G(5)]);
+    expect(depois.lista(EU)[0]).toMatchObject({ codigo: "AM-000007" });
+    expect(situacaoDe(depois.lista(EU)[0]!)).toBe("enviado");
+  });
+
+  it("diz quais fotos ainda são precisas no aparelho, de todas as pessoas, e nada antes de ler o cofre", async () => {
+    const com = (n: number, f: number) => ({ ...form(G(n)), fotos: [{ id: G(f), tiradaEm: AGORA.toISOString() }] });
+    const f = await nova();
+    await f.guardar(EU, com(1, 4), [janela(1), foto(1, 4)]);
+    await f.guardar(EU, com(2, 5));
+    await f.guardar(OUTRO, com(3, 6));
+    expect(f.fotosEmUso()).toEqual([G(4), G(5), G(6)]);
+    await subir(f);
+    expect(f.fotosEmUso()).toEqual([G(5), G(6)]);
+    expect(criarFila(cofre, { enviar }).fotosEmUso()).toBeNull();
   });
 
   it("sem resposta: para a rodada, prende a edição e reenvia o mesmo conteúdo depois", async () => {

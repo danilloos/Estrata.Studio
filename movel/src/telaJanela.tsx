@@ -17,10 +17,13 @@ import {
 import { FAIXA_ROTULO, SENTIDO_ROTULO } from "@/lib/domain/testemunho/reserva";
 import { SEGMENTO_TIPO_PISTA_LABEL } from "@/lib/segmento/schema";
 import { TRECHO_PISTA_LABEL } from "@/lib/trecho/status";
-import type { CampoOp } from "@/lib/campo/protocolo";
+import type { Envio } from "./api";
 import { Corte, nomeDaCamada } from "./desenho";
+import { linhasDaEstampa, type Marca } from "./foto";
+import { Fotos } from "./fotos";
 import { alternar, codigoProvisorio, comCamada, novaCamada, paraJanela, subir, type FormCamada, type FormJanela } from "./janela";
 import NativeAparelho from "./nativo/NativeAparelho";
+import NativeFoto from "./nativo/NativeFoto";
 import { Aviso, Botao, Campo, Escolha, s, Tela, type Opcao, type Rolagem } from "./pecas";
 
 const opcoes = (rotulos: Readonly<Record<string, string>>): Opcao[] => Object.entries(rotulos).map(([valor, rotulo]) => ({ valor, rotulo }));
@@ -41,6 +44,7 @@ const GRUPOS: { grupo: GrupoDefeito; titulo: string }[] = [
 ];
 /** Pausa na digitação que grava o rascunho. */
 const ESPERA_MS = 400;
+const NAO_ESTAMPOU = "Não foi possível preparar as fotos. Confira se há espaço livre no celular e tente salvar de novo.";
 const NAO_GUARDOU = "Não foi possível guardar neste celular. Não feche esta tela; tente salvar de novo.";
 
 const grau = (n: number) => n.toFixed(6).replace(".", ",");
@@ -48,9 +52,12 @@ const grau = (n: number) => n.toFixed(6).replace(".", ",");
 interface Props {
   inicial: FormJanela;
   rodovias: string[];
+  marca: Marca;
+  responsavel: string;
+  hora: () => Date;
   /** Por que o sistema recusou o registro, quando ele voltou para correção. */
   motivo: string | null;
-  guardar: (form: FormJanela, ops?: CampoOp[]) => Promise<void>;
+  guardar: (form: FormJanela, ops?: Envio[]) => Promise<void>;
   apagar: (id: string) => Promise<void>;
   fechar: () => void;
 }
@@ -192,7 +199,7 @@ function Camada(p: {
   );
 }
 
-export function TelaJanela({ inicial, rodovias, motivo, guardar, apagar, fechar }: Props) {
+export function TelaJanela({ inicial, rodovias, marca, responsavel, hora, motivo, guardar, apagar, fechar }: Props) {
   const [form, setForm] = useState(inicial);
   const [camadaAberta, setCamadaAberta] = useState<string | null>(null);
   const [tentou, setTentou] = useState(false);
@@ -254,9 +261,20 @@ export function TelaJanela({ inicial, rodovias, motivo, guardar, apagar, fechar 
       return;
     }
     setOcupado(true);
+    const ops: Envio[] = [pronta.op];
+    try {
+      for (const f of form.fotos) {
+        const uri = await NativeFoto.estampar(f.id, linhasDaEstampa(form, f, responsavel), marca.nome, marca.logo, form.ponto);
+        ops.push({ kind: "foto", id: f.id, sondagemId: form.id, tipo: "foto", uri });
+      }
+    } catch {
+      setFalha(NAO_ESTAMPOU);
+      setOcupado(false);
+      return;
+    }
     pendente.current = null;
     try {
-      await guardar(form, [pronta.op]);
+      await guardar(form, ops);
       fechar();
     } catch {
       pendente.current = form;
@@ -361,6 +379,11 @@ export function TelaJanela({ inicial, rodovias, motivo, guardar, apagar, fechar 
           />
         ))}
         <Botao secundario texto="Adicionar camada" aoTocar={adicionar} />
+
+        <Text style={s.subtitulo} accessibilityRole="header">
+          Fotos
+        </Text>
+        <Fotos fotos={form.fotos} linhas={(f) => linhasDaEstampa(form, f, responsavel)} hora={hora} mudar={(fotos) => mudar({ fotos })} />
 
         <Campo rotulo="Observação (opcional)" longo valor={form.observacao} mudou={(observacao) => mudar({ observacao })} maximo={2000} />
 

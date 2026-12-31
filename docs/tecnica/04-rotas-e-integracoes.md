@@ -228,7 +228,7 @@ O app guarda operações de campo no navegador quando não há rede e as envia d
 - Saída e descarga têm um segundo passo, com as fotos, em `/api/sync/saida-fotos` e `/api/sync/descarga-fotos`.
 - O service worker `app/public/sw.js` guarda arquivos estáticos e navegações. Sem rede, mostra `app/public/offline.html`. Ele nunca intercepta `/api/*` nem POST.
 
-O app Android fica em `movel/`. O protocolo de envio está em `app/lib/campo/protocolo.ts`, e a gravação no servidor em `app/lib/campo/envio.ts`. O aplicativo guarda os registros no aparelho e os envia em ordem, com `movel/src/fila.ts`. Hoje ele envia a janela de pavimento, sem foto.
+O app Android fica em `movel/`. O protocolo de envio está em `app/lib/campo/protocolo.ts`, e a gravação no servidor em `app/lib/campo/envio.ts`. O aplicativo guarda os registros no aparelho e os envia em ordem, com `movel/src/fila.ts`. Hoje ele envia a janela de pavimento e as fotos dela, já com a estampa.
 
 ## Integrações externas
 

@@ -168,6 +168,7 @@ function frase(r: Registro): string {
     case "recusado":
       return `O sistema não aceitou: ${r.recusa}`;
     default:
+      if (r.enviadas > 0) return "Registro enviado. Falta enviar foto.";
       return r.semResposta ? "Enviado sem confirmação. O aplicativo confere sozinho quando houver sinal." : "Guardado neste celular";
   }
 }
@@ -221,7 +222,7 @@ export function Inicio(props: Props) {
         <Dado rotulo="Cliente" valor={pacote.cliente.nome} />
         <Dado rotulo="Dados baixados em" valor={estado.baixadoEm ? dataHora(estado.baixadoEm) : "Sem data"} />
       </View>
-      <Text style={s.texto}>Estes dados abrem sem sinal. A foto e o registro de testemunho entram na próxima versão.</Text>
+      <Text style={s.texto}>Estes dados abrem sem sinal. O registro de testemunho entra na próxima versão.</Text>
       <Aviso texto={aviso?.erro ?? null} />
       <Botao texto="Nova janela" desligado={ocupado} aoTocar={() => abrir()} />
       <Registros

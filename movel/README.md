@@ -1,6 +1,6 @@
 # PaviTrack.Studio Campo (aplicativo de campo, Android)
 
-Aplicativo de campo do PaviTrack.Studio. Hoje a pessoa entra com o usuário do site, guarda os dados do turno e registra a janela de pavimento sem sinal. A foto e o testemunho vêm nas próximas etapas. React Native puro (sem Expo) com TypeScript. Só Android, por arquivo instalável (sem loja). Não há pasta `ios/`.
+Aplicativo de campo do PaviTrack.Studio. Hoje a pessoa entra com o usuário do site, guarda os dados do turno e registra a janela de pavimento com fotos, sem sinal. O testemunho vem na próxima etapa. React Native puro (sem Expo) com TypeScript. Só Android, por arquivo instalável (sem loja). Não há pasta `ios/`.
 
 Esta pasta tem `package.json` e `package-lock.json` próprios. Bibliotecas só em `movel/node_modules`. O código puro compartilhado com o site vem de `app/lib` pelo apelido `@/lib/*`. A lista do que o aplicativo pode importar e a guarda que a vigia estão em `app/lib/campo/__tests__/pureza_movel.test.ts`.
 
@@ -11,7 +11,10 @@ O nome do aplicativo na tela é "PaviTrack.Studio Campo" e o pacote do Android �
 O token de sessão e os dados do turno ficam num valor só, cifrado com uma chave do Android Keystore (`CofreModule.kt`, `src/sessao.ts`). A senha nunca é guardada. Sair apaga esse valor.
 
 Os registros ficam em outro valor cifrado (`src/fila.ts`), separados por pessoa. Sair não apaga o que falta enviar. O envio acontece só com o aplicativo aberto: a cada minuto e ao voltar para a tela. O registro enviado sai da lista depois de 7 dias.
- O endereço do site fica em `src/instalacao.ts`.
+
+A foto é tirada pela câmera do próprio celular, por isso o aplicativo não pede a permissão de câmera (`FotoModule.kt`, `src/foto.ts`). A original fica na pasta privada do aplicativo. A estampa é desenhada ao salvar, para levar o km e a posição já corrigidos. Quando o servidor recebe o registro inteiro, as duas são apagadas do aparelho. Alguns fabricantes podem guardar uma cópia na galeria; isso depende da câmera deles. A logo da concessão é baixada ao preparar o turno. Sem ela, a estampa leva o nome da concessão.
+
+O endereço do site fica em `src/instalacao.ts`.
 
 ## Regra: pacote de terceiro só dentro de contêiner
 
