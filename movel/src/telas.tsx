@@ -5,7 +5,8 @@ import type { Falha } from "./api";
 import { esperando } from "./envio";
 import { podeEditar, situacaoDe, type Fila, type Registro } from "./fila";
 import { Aviso, Botao, Dado, s, Tela } from "./pecas";
-import { codigoProvisorio } from "./janela";
+import { codigoEmCampo } from "./foto";
+import type { TipoRegistro } from "./registro";
 import type { Estado, Resultado, Sessao } from "./sessao";
 import { COR, dataHora } from "./tema";
 import { VERSAO } from "./versao";
@@ -15,8 +16,8 @@ interface Props {
   fila: Fila;
   enviar: () => Promise<Resultado>;
   estado: Estado;
-  /** Abre o formulário: um registro da lista, ou uma janela nova. */
-  abrir: (r?: Registro) => void;
+  /** Abre o formulário: um registro da lista, ou um novo. */
+  abrir: (r: Registro | TipoRegistro) => void;
   /** Falha da última ação. Mora no `App`: a tela pode trocar junto com ela. */
   aviso: Falha | null;
   mudou: (r: Resultado) => void;
@@ -168,7 +169,7 @@ function frase(r: Registro): string {
     case "recusado":
       return `O sistema não aceitou: ${r.recusa}`;
     default:
-      if (r.enviadas > 0) return "Registro enviado. Falta enviar foto.";
+      if (r.enviadas > 0) return `Dados enviados. Falta enviar ${r.form.tipo === "janela" ? "a foto" : "a foto ou a extração"}.`;
       return r.semResposta ? "Enviado sem confirmação. O aplicativo confere sozinho quando houver sinal." : "Guardado neste celular";
   }
 }
@@ -182,13 +183,13 @@ function Registros(p: { registros: Registro[]; ocupado: boolean; reenviar: (id: 
         Registros
       </Text>
       {[...registros].reverse().map((r) => {
-        const provisorio = codigoProvisorio("janela", r.id);
+        const emCampo = codigoEmCampo(r.form);
         return (
           <View key={r.id} style={s.dado}>
             <Text style={s.valor}>
-              Janela {r.codigo ?? provisorio}
+              {r.form.tipo === "janela" ? "Janela" : "Testemunho"} {r.codigo ?? emCampo}
             </Text>
-            {r.codigo && r.codigo !== provisorio ? <Text style={s.rotulo}>Em campo: {provisorio}</Text> : null}
+            {r.codigo && r.codigo !== emCampo ? <Text style={s.rotulo}>Em campo: {emCampo}</Text> : null}
             <Text style={s.rotulo}>{dataHora(r.criadoEm)}</Text>
             <Text style={[s.apoio, r.recusa ? { color: COR.erro } : null]}>{frase(r)}</Text>
             {r.avisos.map((a) => (
@@ -222,9 +223,10 @@ export function Inicio(props: Props) {
         <Dado rotulo="Cliente" valor={pacote.cliente.nome} />
         <Dado rotulo="Dados baixados em" valor={estado.baixadoEm ? dataHora(estado.baixadoEm) : "Sem data"} />
       </View>
-      <Text style={s.texto}>Estes dados abrem sem sinal. O registro de testemunho entra na próxima versão.</Text>
+      <Text style={s.texto}>Estes dados abrem sem sinal, e os registros também.</Text>
       <Aviso texto={aviso?.erro ?? null} />
-      <Botao texto="Nova janela" desligado={ocupado} aoTocar={() => abrir()} />
+      <Botao texto="Nova janela" desligado={ocupado} aoTocar={() => abrir("janela")} />
+      <Botao texto="Novo testemunho" desligado={ocupado} aoTocar={() => abrir("testemunho")} />
       <Registros
         abrir={abrir}
         registros={fila.lista(pacote.usuario.id)}

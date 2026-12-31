@@ -218,6 +218,13 @@ describe("fila de envio", () => {
     expect(enviar.mock.calls[0]![0]).toMatchObject({ registradoEm: "2026-12-30T12:45:00.000Z" });
   });
 
+  it("relógio adiantado: a extração e o fechamento do furo também não passam da hora do servidor", async () => {
+    const f = await nova();
+    await salvar(f, EU, [{ kind: "testemunho_concluir", sondagemId: G(1), extraidoEm: "2026-12-30T12:10:00.000Z", tapadoEm: "2026-12-30T15:00:00.000Z", tapamentoMaterial: "x" }]);
+    await subir(f, new Date("2026-12-30T12:45:00.000Z"));
+    expect(enviar.mock.calls[0]![0]).toMatchObject({ extraidoEm: "2026-12-30T12:10:00.000Z", tapadoEm: "2026-12-30T12:45:00.000Z" });
+  });
+
   it("outra pessoa no mesmo celular não vê nem envia o que não é dela", async () => {
     const f = await nova();
     await salvar(f, OUTRO, [janela(1)]);

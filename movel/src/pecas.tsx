@@ -54,6 +54,7 @@ export function Campo(p: {
   numero?: boolean;
   /** Teclado de telefone: tem os números e o "+" do km. */
   telefone?: boolean;
+  maiusculas?: boolean;
   longo?: boolean;
   maximo?: number;
 }) {
@@ -66,6 +67,8 @@ export function Campo(p: {
         value={p.valor}
         onChangeText={p.mudou}
         keyboardType={p.numero ? "number-pad" : p.telefone ? "phone-pad" : "default"}
+        autoCapitalize={p.maiusculas ? "characters" : "sentences"}
+        autoCorrect={!p.maiusculas}
         multiline={p.longo}
         maxLength={p.maximo ?? (p.numero ? 4 : undefined)}
       />

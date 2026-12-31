@@ -1,9 +1,9 @@
-/** Corte da janela: barra proporcional à espessura e a lista das camadas, de cima para baixo. Cores iguais às do site. */
+/** Corte do pavimento: barra proporcional à espessura e a lista das camadas, de cima para baixo. Cores iguais às do site. */
 import { StyleSheet, Text, View } from "react-native";
 import { espessuraTotalCm, FUNCAO_PAVIMENTO_ROTULO, rotuloMaterial } from "@/lib/domain/sondagem/janela_pavimento";
 import { lerNumero } from "@/lib/domain/malha/numeros";
 import { CHART_COLORS } from "@/lib/theme/chart-colors";
-import type { FormCamada } from "./janela";
+import type { FormCamada } from "./registro";
 import { COR } from "./tema";
 
 /** Mesma escolha de `app/components/sondagem/materiais.tsx`. Macadame usa o ciano da marca (`--chart-cyan`). */
@@ -31,7 +31,7 @@ export function Corte({ camadas }: { camadas: FormCamada[] }) {
   const medidas = camadas.map((c) => ({ c, cm: lerNumero(c.espessuraCm) ?? 0 }));
   const total = espessuraTotalCm(medidas.map(({ c, cm }) => ({ funcao: c.funcao, espessuraCm: cm })));
   return (
-    <View style={d.corte} accessible accessibilityLabel={`Corte da janela, ${camadas.length} camadas, pavimento com ${total} centímetros`}>
+    <View style={d.corte} accessible accessibilityLabel={`Corte do pavimento, ${camadas.length} camadas, pavimento com ${total} centímetros`}>
       <View style={d.barra}>
         {medidas.map(({ c, cm }) => (
           <View key={c.id} style={{ flexGrow: cm, flexBasis: 6, backgroundColor: corDe(c), borderBottomWidth: 1, borderColor: COR.papel }} />
