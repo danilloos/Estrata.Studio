@@ -136,7 +136,7 @@ describe("listPilhas", () => {
     expect(result).toEqual([]);
   });
 
-  it("join client-side com levantamento — computa massa_t e status", async () => {
+  it("join client-side com levantamento — massa da visão e status", async () => {
     // T-113: a view já devolve 1 linha por pilha (DISTINCT ON server-side) —
     // o fixture não precisa mais simular múltiplos registros por pilha.
     supabaseMock = buildSupabase({
@@ -147,12 +147,18 @@ describe("listPilhas", () => {
             pilha_id: PILHA_ID_A,
             volume_m3: 100,
             densidade: 1.5,
+            massa_t: 150,
+            densidade_usada: 1.5,
+            densidade_origem: "levantamento",
             contaminacao: "limpo",
           },
           {
             pilha_id: PILHA_ID_B,
             volume_m3: 50,
-            densidade: 1.2,
+            densidade: null,
+            massa_t: 60,
+            densidade_usada: 1.2,
+            densidade_origem: "campo",
             contaminacao: "organica",
           },
         ],
@@ -170,7 +176,7 @@ describe("listPilhas", () => {
 
     const pilhaB = result.find((p) => p.id === PILHA_ID_B)!;
     expect(pilhaB.volume_m3).toBe(50);
-    expect(pilhaB.massa_t).toBeCloseTo(60, 3); // 50 * 1.2
+    expect(pilhaB.massa_t).toBe(60);
     expect(pilhaB.status).toBe("atencao"); // organica
   });
 
@@ -292,19 +298,20 @@ describe("getPilha", () => {
     expect(result).toBeNull();
   });
 
-  it("happy path — mescla pilha + último levantamento, computa massa_t", async () => {
+  it("happy path — mescla pilha + último levantamento, com a massa da visão", async () => {
     supabaseMock = buildSupabase({
       estoque_pilha: { data: pilhaRowFixture, error: null },
-      levantamento_rap: {
-        data: [
-          {
-            pilha_id: PILHA_ID_A,
-            volume_m3: 100,
-            densidade: 1.5,
-            contaminacao: "limpo",
-            data: "2026-07-16",
-          },
-        ],
+      vw_pilha_ultimo_levantamento: {
+        data: {
+          pilha_id: PILHA_ID_A,
+          volume_m3: 100,
+          densidade: null,
+          massa_t: 150,
+          densidade_usada: 1.5,
+          densidade_origem: "literatura",
+          contaminacao: "limpo",
+          data: "2026-07-16",
+        },
         error: null,
       },
     });
@@ -315,6 +322,7 @@ describe("getPilha", () => {
     expect(result!.volume_m3).toBe(100);
     expect(result!.densidade).toBe(1.5);
     expect(result!.massa_t).toBe(150);
+    expect(result!.densidade_origem).toBe("literatura");
     expect(result!.contaminacao).toBe("limpo");
     expect(result!.status).toBe("disponivel");
     expect(result!.sentido).toBe("crescente");
@@ -330,7 +338,7 @@ describe("getPilha", () => {
         data: { ...pilhaRowFixture, usina_id: "usina-1", criado_por: "user-1" },
         error: null,
       },
-      levantamento_rap: { data: [], error: null },
+      vw_pilha_ultimo_levantamento: { data: null, error: null },
       usina: { data: { nome: "Usina Central" }, error: null },
       app_user: { data: { nome: "João Operador" }, error: null },
     });
@@ -343,7 +351,7 @@ describe("getPilha", () => {
   it("sem levantamento — volume/massa/densidade null, status disponivel", async () => {
     supabaseMock = buildSupabase({
       estoque_pilha: { data: pilhaRowFixture, error: null },
-      levantamento_rap: { data: [], error: null },
+      vw_pilha_ultimo_levantamento: { data: null, error: null },
     });
     const result = await getPilha(PILHA_ID_A, OBRA_ID);
     expect(result).not.toBeNull();
@@ -359,38 +367,28 @@ describe("getPilha", () => {
         data: { ...pilhaRowFixture, contaminacao: "organica" },
         error: null,
       },
-      levantamento_rap: { data: [], error: null },
+      vw_pilha_ultimo_levantamento: { data: null, error: null },
     });
     const result = await getPilha(PILHA_ID_A, OBRA_ID);
     expect(result!.status).toBe("atencao");
     expect(result!.contaminacao).toBe("organica");
   });
 
-  it("T-106: contaminação do levantamento é IGNORADA (tabela sem escrita)", async () => {
-    // Fonte da verdade é o cadastro. Antes do T-106 era o levantamento —
-    // que nunca recebeu nenhum insert em lugar nenhum do sistema.
+  it("0265: a contaminação do último levantamento vale mais que a do cadastro; volta quando um levantamento limpo chega", async () => {
+    // O T-106 lia só o cadastro porque o levantamento não era gravado; desde o T-117 é, e a pilha contaminada não mudava.
     supabaseMock = buildSupabase({
       estoque_pilha: {
         data: { ...pilhaRowFixture, contaminacao: "limpo" },
         error: null,
       },
-      levantamento_rap: {
-        data: [
-          {
-            pilha_id: PILHA_ID_A,
-            volume_m3: 80,
-            densidade: 1.4,
-            contaminacao: "organica",
-            data: "2026-07-14",
-          },
-        ],
+      vw_pilha_ultimo_levantamento: {
+        data: { pilha_id: PILHA_ID_A, volume_m3: 80, densidade: 1.4, massa_t: 112, densidade_usada: 1.4, densidade_origem: "levantamento", contaminacao: "organica", data: "2026-07-14" },
         error: null,
       },
     });
     const result = await getPilha(PILHA_ID_A, OBRA_ID);
-    expect(result!.contaminacao).toBe("limpo");
-    expect(result!.status).toBe("disponivel");
-    // volume/massa seguem vindo do levantamento — só a contaminação mudou.
+    expect(result!.contaminacao).toBe("organica");
+    expect(result!.status).toBe("atencao");
     expect(result!.volume_m3).toBe(80);
   });
 
@@ -405,7 +403,7 @@ describe("getPilha", () => {
         },
         error: null,
       },
-      levantamento_rap: { data: [], error: null },
+      vw_pilha_ultimo_levantamento: { data: null, error: null },
     });
     const result = await getPilha(PILHA_ID_A, OBRA_ID);
     expect(result!.teor_cap_residual_percent).toBe(4.5);

@@ -79,6 +79,10 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
   // rascunho, em coleta e em ensaio sem decisão final seguem apagáveis por quem edita a ficha.
   { acao: "Cadastrar e editar equipamento e laboratório, e habilitar laboratório na obra", permitido: { admin: true, gestor: true } },
   { acao: "Cadastrar tanque de ligante e ajustar o saldo de RAP da usina", permitido: { admin: true, gestor: true } },
+  // 0265 (DECISÃO-525 item 15, DECISÃO-527 item 16): densidade de campo e cancelamento com motivo; espelham `densidade_obra_insert` e `cancelar_registro`.
+  { acao: "Confirmar densidade medida em campo", permitido: { admin: true, gestor: true } },
+  { acao: "Cancelar fresagem, transferência de RAP, pilha ou densidade (com motivo; o operador cancela só o que ele mesmo lançou)", permitido: { admin: true, gestor: true, operador: true } },
+  { acao: "Cancelar jazida (com motivo; só o admin do cliente)", permitido: {}, soAdminCliente: true },
   { acao: "Cadastrar e editar jazida, registrar análise e liberar etapa (só o admin do cliente)", permitido: {}, soAdminCliente: true },
   { acao: "Apagar ficha já decidida (só o admin do cliente)", permitido: {}, soAdminCliente: true },
   // T-272 F10 (DECISÃO-115, 0165): vínculo ficha-equipamento trava igual à ficha finalizada.

@@ -37,7 +37,7 @@ export async function listMateriaisPetreos(): Promise<MaterialPetreoRow[]> {
   const { data, error } = await supabase
     .from("material_petreo_padrao")
     .select(
-      "id, codigo, nome, categoria, densidade_solta_t_m3, densidade_compactada_t_m3, densidade_real_t_m3, descricao_padrao, norma_referencia, url_referencia, ativo, criado_em"
+      "id, codigo, nome, categoria, descricao_padrao, norma_referencia, url_referencia, ativo, criado_em"
     )
     .order("categoria", { ascending: true })
     .order("nome", { ascending: true });
@@ -84,18 +84,6 @@ function normalizeMaterialPetreo(row: unknown): MaterialPetreoRow {
     codigo: r.codigo as string,
     nome: r.nome as string,
     categoria,
-    densidade_solta_t_m3:
-      r.densidade_solta_t_m3 !== null && r.densidade_solta_t_m3 !== undefined
-        ? Number(r.densidade_solta_t_m3)
-        : null,
-    densidade_compactada_t_m3:
-      r.densidade_compactada_t_m3 !== null && r.densidade_compactada_t_m3 !== undefined
-        ? Number(r.densidade_compactada_t_m3)
-        : null,
-    densidade_real_t_m3:
-      r.densidade_real_t_m3 !== null && r.densidade_real_t_m3 !== undefined
-        ? Number(r.densidade_real_t_m3)
-        : null,
     descricao_padrao: (r.descricao_padrao as string | null) ?? null,
     norma_referencia: (r.norma_referencia as string | null) ?? null,
     url_referencia: (r.url_referencia as string | null) ?? null,

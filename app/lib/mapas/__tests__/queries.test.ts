@@ -215,14 +215,14 @@ describe("listUsinasEstoque", () => {
     });
     const rows = await listUsinasEstoque(OBRA_ID);
     expect(rows).toEqual([
-      { usinaId: "usina-1", nome: "Usina A", latitude: -23.1, longitude: -46.1, ligante: "saldo_baixo", saldoRapM3: 0 },
+      { usinaId: "usina-1", nome: "Usina A", latitude: -23.1, longitude: -46.1, ligante: "saldo_baixo", saldoRapT: 0, saldoRapEstimado: false },
     ]);
   });
 
   it("mescla saldo RAP por usina e mantém usina sem movimento com 0", async () => {
     lerContasResumoMock.mockResolvedValueOnce([{ id: "c1", usinaId: "usina-1", liganteNome: "CAP 50/70", saldoT: 8, situacao: "em_dia" }]);
     listEstoqueRapMock.mockResolvedValueOnce([
-      { usina_id: "usina-1", usina_nome: "Usina A", saldo_m3: 18.5 },
+      { usina_id: "usina-1", usina_nome: "Usina A", saldo_t: 18.5, estimado: true },
     ]);
     supabaseMock = buildSupabase({
       usina: {
@@ -235,8 +235,8 @@ describe("listUsinasEstoque", () => {
     });
     const rows = await listUsinasEstoque(OBRA_ID);
     expect(rows).toEqual([
-      { usinaId: "usina-1", nome: "Usina A", latitude: -23.1, longitude: -46.1, ligante: "em_dia", saldoRapM3: 18.5 },
-      { usinaId: "usina-2", nome: "Usina B", latitude: null, longitude: null, ligante: "sem_conta", saldoRapM3: 0 },
+      { usinaId: "usina-1", nome: "Usina A", latitude: -23.1, longitude: -46.1, ligante: "em_dia", saldoRapT: 18.5, saldoRapEstimado: true },
+      { usinaId: "usina-2", nome: "Usina B", latitude: null, longitude: null, ligante: "sem_conta", saldoRapT: 0, saldoRapEstimado: false },
     ]);
   });
 
@@ -249,23 +249,23 @@ describe("listUsinasEstoque", () => {
 });
 
 describe("listPatiosFresagemVolume", () => {
-  it("soma volume_m3 por pátio", async () => {
+  it("soma as toneladas por pátio, da visão que já tira as canceladas", async () => {
     supabaseMock = buildSupabase({
       estoque_pilha: {
         data: [{ id: "patio-1", nome: "Pátio A", latitude: -23.3, longitude: -46.3 }],
         error: null,
       },
-      fresagem_registro: {
+      vw_rap_massa: {
         data: [
-          { patio_id: "patio-1", volume_m3: 20 },
-          { patio_id: "patio-1", volume_m3: 15 },
+          { pilha_id: "patio-1", massa_t: 20 },
+          { pilha_id: "patio-1", massa_t: 15 },
         ],
         error: null,
       },
     });
     const rows = await listPatiosFresagemVolume(OBRA_ID);
     expect(rows).toEqual([
-      { patioId: "patio-1", nome: "Pátio A", latitude: -23.3, longitude: -46.3, volumeM3: 35 },
+      { patioId: "patio-1", nome: "Pátio A", latitude: -23.3, longitude: -46.3, massaT: 35 },
     ]);
   });
 });

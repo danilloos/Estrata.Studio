@@ -89,28 +89,15 @@ describe("MATERIAL_PETREO_FORM_SCHEMA", () => {
     expect(result.success).toBe(true);
   });
 
-  it("aceita densidades numéricas positivas", () => {
-    const result = MATERIAL_PETREO_FORM_SCHEMA.safeParse({
+  it("densidade não é do cadastro do material: mora em /densidades, com fonte (0265)", () => {
+    const result = MATERIAL_PETREO_FORM_SCHEMA.parse({
       codigo: "PETREO-BRITA0",
       nome: "Brita 0",
       categoria: "petreo",
       densidade_solta_t_m3: 1.45,
-      densidade_compactada_t_m3: 1.55,
-      densidade_real_t_m3: 2.68,
       ativo: true,
     });
-    expect(result.success).toBe(true);
-  });
-
-  it("rejeita densidade negativa", () => {
-    const result = MATERIAL_PETREO_FORM_SCHEMA.safeParse({
-      codigo: "PETREO-BRITA0",
-      nome: "Brita 0",
-      categoria: "petreo",
-      densidade_solta_t_m3: -1,
-      ativo: true,
-    });
-    expect(result.success).toBe(false);
+    expect(result).not.toHaveProperty("densidade_solta_t_m3");
   });
 });
 

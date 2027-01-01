@@ -15,7 +15,8 @@ function baseValues(overrides: Partial<TransferenciaRapFormValues> = {}): Transf
     usina_destino_id: USINA_ID,
     data: "2026-08-30",
     hora: "10:00",
-    volume_m3: 12,
+    medida: "volume_solto",
+    quantidade: 12,
     placa_caminhao: "ABC1234",
     observacao: undefined,
     ...overrides,
@@ -47,8 +48,8 @@ describe("TRANSFERENCIA_RAP_FORM_SCHEMA", () => {
     if (parsed.success) expect(parsed.data.placa_caminhao).toBe("ABC1234");
   });
 
-  it("rejeita volume_m3 <= 0", () => {
-    expect(TRANSFERENCIA_RAP_FORM_SCHEMA.safeParse(baseValues({ volume_m3: 0 })).success).toBe(false);
+  it("rejeita quantidade <= 0", () => {
+    expect(TRANSFERENCIA_RAP_FORM_SCHEMA.safeParse(baseValues({ quantidade: 0 })).success).toBe(false);
   });
 
   it("rejeita pilha_origem_id fora do formato UUID", () => {
@@ -80,11 +81,17 @@ describe("buildTransferenciaRapInsert", () => {
       usina_destino_id: USINA_ID,
       data: "2026-08-30",
       hora: "10:00",
+      medida: "volume_solto",
+      massa_t: null,
       volume_m3: 12,
       placa_caminhao: "ABC1234",
       observacao: null,
       obra_id: OBRA_ID,
     });
+  });
+
+  it("volume cortado não existe na transferência: o fresado já saiu da pista", () => {
+    expect(TRANSFERENCIA_RAP_FORM_SCHEMA.safeParse({ ...baseValues(), medida: "volume_cortado" }).success).toBe(false);
   });
 
   it("propaga observacao quando presente", () => {

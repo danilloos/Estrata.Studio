@@ -402,18 +402,18 @@ describe("loadCamadasAnaliticas", () => {
         ],
         error: null,
       },
-      fresagem_registro: {
+      vw_rap_massa: {
         data: [
           {
             id: "rap-1",
-            patio_id: "patio-1",
+            pilha_id: "patio-1",
             data: "2026-08-20",
-            volume_m3: 42.5,
-            patio: { nome: null, latitude: -23.2, longitude: -46.2 },
+            massa_t: 42.5,
           },
         ],
         error: null,
       },
+      estoque_pilha: { data: [{ id: "patio-1", nome: null, latitude: -23.2, longitude: -46.2 }], error: null },
       aplicacao_cbuq: {
         data: [
           {
@@ -484,7 +484,7 @@ describe("loadCamadasAnaliticas", () => {
     expect(result.rap_patios[0]).toMatchObject({
       patioId: "patio-1",
       patioNome: "Pátio",
-      volumeM3: 42.5,
+      massaT: 42.5,
       data: "2026-08-20",
     });
     expect(result.aplicacao_massa[0]).toMatchObject({
@@ -513,7 +513,8 @@ describe("loadCamadasAnaliticas", () => {
     expect(filtrosChamados).toContain("aplicacao_cbuq.in(status,em_execucao|liberada)");
     expect(filtrosChamados).toContain("nota_fiscal.neq(status,rascunho)");
     expect(filtrosChamados).toContain("nota_fiscal.not(usina_id,is,null)");
-    expect(filtrosChamados).toContain("fresagem_registro.is(excluido_em,null)");
+    // A visão já deixa de fora a fresagem excluída e a cancelada.
+    expect(filtrosChamados).toContain("vw_rap_massa.eq(tipo,fresagem)");
     expect(filtrosChamados).toContain("producao_etapa.is(excluido_em,null)");
     expect(filtrosChamados).toContain("ensaio.not(laboratorio_id,is,null)");
 
@@ -536,8 +537,8 @@ describe("loadCamadasAnaliticas", () => {
     // Colunas `date` — inclusive nas duas pontas.
     expect(filtrosChamados).toContain("lote_usinagem.gte(data_usinagem,2026-06-01)");
     expect(filtrosChamados).toContain("lote_usinagem.lte(data_usinagem,2026-09-13)");
-    expect(filtrosChamados).toContain("fresagem_registro.gte(data,2026-06-01)");
-    expect(filtrosChamados).toContain("fresagem_registro.lte(data,2026-09-13)");
+    expect(filtrosChamados).toContain("vw_rap_massa.gte(data,2026-06-01)");
+    expect(filtrosChamados).toContain("vw_rap_massa.lte(data,2026-09-13)");
     expect(filtrosChamados).toContain("aplicacao_cbuq.gte(data_aplicacao,2026-06-01)");
     expect(filtrosChamados).toContain("aplicacao_cbuq.lte(data_aplicacao,2026-09-13)");
     expect(filtrosChamados).toContain("nota_fiscal.gte(data_nf,2026-06-01)");

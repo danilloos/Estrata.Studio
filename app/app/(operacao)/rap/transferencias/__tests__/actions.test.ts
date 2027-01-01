@@ -28,7 +28,8 @@ function validFormData(overrides: Record<string, string> = {}): FormData {
     usina_destino_id: USINA_ID,
     data: "2026-08-30",
     hora: "10:00",
-    volume_m3: "12",
+    medida: "volume_solto",
+    quantidade: "12",
     placa_caminhao: "ABC1234",
     ...overrides,
   };
@@ -55,7 +56,7 @@ describe("criarTransferenciaRapAction", () => {
     const result = await criarTransferenciaRapAction(null, validFormData());
     expect(result).toEqual({ ok: true, id: "transf-1" });
     expect(createTransferenciaRapMock).toHaveBeenCalledWith(
-      expect.objectContaining({ pilha_origem_id: PILHA_ID, usina_destino_id: USINA_ID, volume_m3: 12, obra_id: OBRA_ID }),
+      expect.objectContaining({ pilha_origem_id: PILHA_ID, usina_destino_id: USINA_ID, medida: "volume_solto", massa_t: null, volume_m3: 12, obra_id: OBRA_ID }),
       { lat: null, lng: null }
     );
     expect(revalidatePathMock).toHaveBeenCalledWith("/rap/transferencias");

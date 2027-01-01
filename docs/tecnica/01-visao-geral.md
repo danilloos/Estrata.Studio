@@ -76,6 +76,7 @@ O menu tem 11 grupos e 50 itens (`app/lib/nav.ts`, `NAV_GROUP_ORDER` e `NAV_ITEM
 | Saídas de carga | Emite a saída e o ticket da carga. Retém a carga fora da faixa de temperatura. | `/saidas`, `/saidas/impressora` | `carga/` |
 | Ligantes | Mostra a conta de ligante de cada usina. | `/ligantes`, `/ligantes/[conta]`, `/estoque-ligante` (redireciona) | `ligante_conta/`, `tanque_ligante/` |
 | Pilhas de RAP | Controla pilhas de fresado e transferências para a usina. | `/rap`, `/rap/[id]`, `/rap/transferencias`, `/rap/transferencias/novo`, `/patios-fresado` (redireciona) | `estoque_rap/`, `transferencia_rap/`, `pilha/`, `levantamento_rap/` |
+| Densidades | Mostra a densidade de cada material por estado: a média da literatura, com a fonte, ou a medida na obra. | `/densidades` | `densidade/` |
 | Usinas | Cadastro de usinas e dos saldos de ligante e RAP. | `/usinas`, `/usinas/novo`, `/usinas/[id]` | `usina/` |
 | Caminhões | Cadastro de caminhões com placa, capacidade e três fotos. | `/caminhoes` | `caminhao/` |
 
@@ -83,7 +84,7 @@ O menu tem 11 grupos e 50 itens (`app/lib/nav.ts`, `NAV_GROUP_ORDER` e `NAV_ITEM
 
 | Módulo | Para que serve | Rota | Pasta em `app/lib` |
 |---|---|---|---|
-| Fresagem | Registra a fresagem do pavimento. | `/fresagem`, `/fresagem/novo`, `/fresagem/[id]` | `fresagem/` |
+| Fresagem | Registra a fresagem do pavimento em peso, volume solto ou volume cortado. | `/fresagem`, `/fresagem/novo`, `/fresagem/[id]` | `fresagem/`, `fresado/` |
 | Descarga | Registra a descarga lendo o QR do ticket. | `/descarga`, `/descarga/[id]` | `descarga/` |
 | Aplicação | Registra a aplicação da massa e mostra o mapa de calor. | `/aplicacoes`, `/aplicacoes/[id]` | `trecho/aplicacao/` |
 | Campo | Hub de celular para consultar o ticket e registrar a aplicação. | `/campo`, `/campo/aplicar` | `trecho/aplicacao/` |

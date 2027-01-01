@@ -22,7 +22,7 @@ const M_ROTAS = [
   "/admin/permissoes", "/admin/privacidade", "/admin/auditoria",
   "/admin/plano-controle", "/admin/pavimento-camadas",
   "/admin/sondagens/unidades", "/admin/sondagens/cota-malha",
-  "/admin/minha-empresa", "/ligantes",
+  "/admin/minha-empresa", "/ligantes", "/densidades",
 ];
 const pad = (n: number) => String(n).padStart(2, "0");
 const M_IDS = M_ROTAS.map((_, i) => `M${pad(i + 1)}`);
@@ -39,8 +39,8 @@ const todos: Array<[string, Icone]> = [
 ];
 
 describe("biblioteca de ícones", () => {
-  it("o inventário tem 47 M, 27 A e 8 F", () => {
-    expect(M_IDS).toHaveLength(47);
+  it("o inventário tem 48 M, 27 A e 8 F", () => {
+    expect(M_IDS).toHaveLength(48);
     expect(A_IDS).toHaveLength(27);
     expect(F_IDS).toHaveLength(8);
   });

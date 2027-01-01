@@ -25,7 +25,8 @@ function baseValues(overrides: Partial<FresagemFormValues> = {}): FresagemFormVa
     usina_id: "",
     data: "2026-08-21",
     hora: "14:30",
-    volume_m3: 50,
+    medida: "volume_solto",
+    quantidade: 50,
     largura_m: 3.5,
     placa_caminhao: "ABC1234",
     observacao: undefined,
@@ -50,7 +51,7 @@ describe("FRESAGEM_FORM_SCHEMA", () => {
     const parsed = FRESAGEM_FORM_SCHEMA.safeParse(baseValues({ placa_caminhao: "abc-1234" }));
     expect(parsed.success).toBe(true);
     if (parsed.success) expect(parsed.data.placa_caminhao).toBe("ABC1234");
-    const upd = FRESAGEM_UPDATE_SCHEMA.safeParse({ volume_m3: 10, largura_m: 3, placa_caminhao: "abc 1d23" });
+    const upd = FRESAGEM_UPDATE_SCHEMA.safeParse({ medida: "peso", quantidade: 10, largura_m: 3, placa_caminhao: "abc 1d23" });
     expect(upd.success && upd.data.placa_caminhao).toBe("ABC1D23");
   });
 
@@ -60,8 +61,8 @@ describe("FRESAGEM_FORM_SCHEMA", () => {
     if (parsed.success) expect(parsed.data.placa_caminhao).toBe("ABC1234");
   });
 
-  it("rejeita volume_m3 <= 0", () => {
-    expect(FRESAGEM_FORM_SCHEMA.safeParse(baseValues({ volume_m3: 0 })).success).toBe(false);
+  it("rejeita quantidade <= 0", () => {
+    expect(FRESAGEM_FORM_SCHEMA.safeParse(baseValues({ quantidade: 0 })).success).toBe(false);
   });
 
   it("rejeita largura_m <= 0", () => {
@@ -104,13 +105,13 @@ describe("FRESAGEM_FORM_SCHEMA", () => {
 describe("FRESAGEM_UPDATE_SCHEMA", () => {
   it("aceita payload válido", () => {
     expect(
-      FRESAGEM_UPDATE_SCHEMA.safeParse({ volume_m3: 10, largura_m: 3, placa_caminhao: "ABC1234" }).success
+      FRESAGEM_UPDATE_SCHEMA.safeParse({ medida: "peso", quantidade: 10, largura_m: 3, placa_caminhao: "ABC1234" }).success
     ).toBe(true);
   });
 
   it("rejeita placa inválida", () => {
     expect(
-      FRESAGEM_UPDATE_SCHEMA.safeParse({ volume_m3: 10, largura_m: 3, placa_caminhao: "xx" }).success
+      FRESAGEM_UPDATE_SCHEMA.safeParse({ medida: "peso", quantidade: 10, largura_m: 3, placa_caminhao: "xx" }).success
     ).toBe(false);
   });
 });
@@ -126,12 +127,19 @@ describe("buildFresagemInsert", () => {
       usina_id: null,
       data: "2026-08-21",
       hora: "14:30",
+      medida: "volume_solto",
+      massa_t: null,
       volume_m3: 50,
       largura_m: 3.5,
       placa_caminhao: "ABC1234",
       observacao: null,
       obra_id: OBRA_ID,
     });
+  });
+
+  it("peso da balança grava só a massa; volume cortado grava só o volume", () => {
+    expect(buildFresagemInsert(baseValues({ medida: "peso", quantidade: 18.4 }), TRECHO_ID, OBRA_ID)).toMatchObject({ medida: "peso", massa_t: 18.4, volume_m3: null });
+    expect(buildFresagemInsert(baseValues({ medida: "volume_cortado", quantidade: 7 }), TRECHO_ID, OBRA_ID)).toMatchObject({ medida: "volume_cortado", massa_t: null, volume_m3: 7 });
   });
 
   it("propaga observacao quando presente", () => {

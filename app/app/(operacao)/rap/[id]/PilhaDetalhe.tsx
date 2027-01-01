@@ -7,8 +7,10 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { CalcPopover } from "@/components/ui/CalcPopover";
 import { TipBasic } from "@/components/ui/TipBasic";
 import { FotosCampoPanel, type AnexoUploadState } from "@/components/campo/FotosCampoPanel";
+import { AvisoCancelado } from "@/components/cancelamento/AvisoCancelado";
+import { CancelarRegistro } from "@/components/cancelamento/CancelarRegistro";
 import { NovoLevantamentoPanel } from "./NovoLevantamentoPanel";
-import { formatDate } from "@/lib/domain/format";
+import { formatDate, formatDecimal } from "@/lib/domain/format";
 import type { PilhaFotoRow } from "@/lib/pilha/queries";
 import type { CriarLevantamentoState } from "../actions";
 import {
@@ -16,6 +18,7 @@ import {
   PILHA_STATUS_LABEL,
   CONTAMINACAO_LABEL,
   CONTAMINACAO_TIP,
+  ORIGEM_DENSIDADE_PILHA_LABEL,
   type PilhaDetail,
   type LevantamentoHistorico,
   type LoteReutilizouRap,
@@ -74,6 +77,8 @@ export interface PilhaDetalheProps {
   ) => Promise<AnexoUploadState>;
   /** `podeVerLotes()`: sem ele (apontador) o ticket aparece sem link para `/lotes`. */
   podeVerLote?: boolean;
+  /** `quemCancela`, decidido na página. */
+  podeCancelar?: boolean;
 }
 
 export function PilhaDetalhe({
@@ -85,6 +90,7 @@ export function PilhaDetalhe({
   criarLevantamentoAction,
   anexarLevantamentoFotoAction,
   podeVerLote = true,
+  podeCancelar = false,
 }: PilhaDetalheProps) {
   return (
     <div
@@ -104,11 +110,26 @@ export function PilhaDetalhe({
         <h1 className="font-display text-app-h1 text-forest-ink">
           {pilha.nome}
         </h1>
-        <StatusBadge
-          status={PILHA_STATUS_TO_BADGE[pilha.status]}
-          label={PILHA_STATUS_LABEL[pilha.status]}
-        />
+        {!pilha.cancelado_em && (
+          <StatusBadge
+            status={PILHA_STATUS_TO_BADGE[pilha.status]}
+            label={PILHA_STATUS_LABEL[pilha.status]}
+          />
+        )}
+        {podeCancelar && (
+          <div className="ml-auto">
+            <CancelarRegistro
+              tabela="estoque_pilha"
+              id={pilha.id}
+              rotulo="Cancelar pilha"
+              titulo={`Cancelar a pilha ${pilha.nome}`}
+              efeito="A pilha sai das listas e não recebe mais fresagem, transferência nem levantamento. Pilha com fresagem, transferência ou lote ligado não pode ser cancelada."
+            />
+          </div>
+        )}
       </header>
+
+      <AvisoCancelado registro={pilha} />
 
       {/* Métricas — grid 4 colunas */}
       <MetricasPilha pilha={pilha} />
@@ -117,11 +138,13 @@ export function PilhaDetalhe({
       <QualidadePilha pilha={pilha} />
 
       {/* Novo levantamento de volume — cubagem (T-113.B) */}
-      <NovoLevantamentoPanel
-        pilhaId={pilha.id}
-        criarLevantamentoAction={criarLevantamentoAction}
-        anexarFotoAction={anexarLevantamentoFotoAction}
-      />
+      {!pilha.cancelado_em && (
+        <NovoLevantamentoPanel
+          pilhaId={pilha.id}
+          criarLevantamentoAction={criarLevantamentoAction}
+          anexarFotoAction={anexarLevantamentoFotoAction}
+        />
+      )}
 
       {/* Grid principal: timeline + lotes */}
       <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
@@ -133,12 +156,14 @@ export function PilhaDetalhe({
       </div>
 
       {/* Fotos de campo (T-110) — anexo polimórfico, padrão FotosCampoPanel (T-66) */}
-      <FotosCampoPanel
-        entidadeId={pilha.id}
-        fieldName="pilha_id"
-        fotos={fotos}
-        action={anexarFotoAction}
-      />
+      {!pilha.cancelado_em && (
+        <FotosCampoPanel
+          entidadeId={pilha.id}
+          fieldName="pilha_id"
+          fotos={fotos}
+          action={anexarFotoAction}
+        />
+      )}
 
       {/* Observação (se houver) — span completo */}
       {pilha.observacao && (
@@ -261,7 +286,7 @@ function MetricasPilha({ pilha }: MetricasPilhaProps) {
                   label: "Densidade",
                   value:
                     pilha.densidade !== null
-                      ? `${formatNumber(pilha.densidade)} t/m³`
+                      ? `${formatDecimal(pilha.densidade, 3)} t/m³${pilha.densidade_origem ? ` (${ORIGEM_DENSIDADE_PILHA_LABEL[pilha.densidade_origem]})` : ""}`
                       : "—",
                 },
               ]}
@@ -270,6 +295,12 @@ function MetricasPilha({ pilha }: MetricasPilhaProps) {
             "—"
           )}
         </div>
+        {pilha.densidade_origem === "literatura" && (
+          <div className="font-sans text-lichen text-xs mt-1">
+            Estimada pela densidade da literatura.{" "}
+            <Link href="/densidades" className="text-forest-ink underline">Informar a da obra</Link>
+          </div>
+        )}
       </div>
 
       {/* Contaminação (TipBasic) */}
@@ -380,6 +411,7 @@ function HistoricoLevantamentos({
               </div>
               <div className="font-sans text-lichen text-app-label mt-0.5">
                 {formatDate(lev.data)} · Volume {formatNumber(lev.volume_m3)} m³
+                {lev.densidade !== null && ` · Densidade ${formatDecimal(lev.densidade, 3)} t/m³`}
                 {lev.contaminacao &&
                   ` · Contaminação ${CONTAMINACAO_LABEL[lev.contaminacao] ?? lev.contaminacao}`}
               </div>

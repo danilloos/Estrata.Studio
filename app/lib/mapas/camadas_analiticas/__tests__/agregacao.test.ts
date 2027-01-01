@@ -164,27 +164,27 @@ function rap(over: Partial<PontoRap>): PontoRap {
     patioNome: "Pátio Alpha",
     latitude: -23.5,
     longitude: -46.6,
-    volumeM3: 100,
+    massaT: 100,
     data: "2026-09-01",
     ...over,
   };
 }
 
 describe("agregarRapPorPatio", () => {
-  it("soma volume_m3 por pátio com contagem de registros no detalhe", () => {
+  it("soma as toneladas por pátio com contagem de registros no detalhe", () => {
     const bolhas = agregarRapPorPatio(
-      [rap({ id: "r1", volumeM3: 120.5 }), rap({ id: "r2", volumeM3: 30 })],
+      [rap({ id: "r1", massaT: 120.5 }), rap({ id: "r2", massaT: 30 })],
       SEM_FILTRO
     );
 
     expect(bolhas).toHaveLength(1);
     expect(bolhas[0].valor).toBe(150.5);
-    expect(bolhas[0].detalhe).toMatch(/150,5 m³ · 2 registros/);
+    expect(bolhas[0].detalhe).toMatch(/150,5 t · 2 registros/);
   });
 
   it("filtro temporal exclui registros fora do range", () => {
     const bolhas = agregarRapPorPatio(
-      [rap({ id: "r1", data: "2026-08-01", volumeM3: 100 }), rap({ id: "r2", data: "2026-09-02", volumeM3: 50 })],
+      [rap({ id: "r1", data: "2026-08-01", massaT: 100 }), rap({ id: "r2", data: "2026-09-02", massaT: 50 })],
       { inicio: "2026-09-01", fim: null }
     );
 

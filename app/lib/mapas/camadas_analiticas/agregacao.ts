@@ -135,7 +135,7 @@ export function agregarNcsPorObra(
   }));
 }
 
-/** Bolha de volume de RAP fresado por pátio — `valor` = Σ volume_m3. */
+/** Bolha de RAP fresado por pátio — `valor` = Σ toneladas. */
 export function agregarRapPorPatio(
   pontos: readonly PontoRap[],
   filtro: FiltroTemporal
@@ -145,14 +145,14 @@ export function agregarRapPorPatio(
     if (!dentroDoFiltro(p.data, filtro)) continue;
     const atual = porPatio.get(p.patioId);
     if (atual) {
-      atual.total += p.volumeM3;
+      atual.total += p.massaT;
       atual.eventos += 1;
     } else {
       porPatio.set(p.patioId, {
         label: p.patioNome,
         latitude: p.latitude,
         longitude: p.longitude,
-        total: p.volumeM3,
+        total: p.massaT,
         eventos: 1,
       });
     }
@@ -160,7 +160,7 @@ export function agregarRapPorPatio(
   return Array.from(porPatio.entries()).map(([patioId, agg]) => ({
     id: patioId,
     label: agg.label,
-    detalhe: `${formatDecimal(agg.total, 1)} m³ · ${plural(agg.eventos, "registro", "registros")}`,
+    detalhe: `${formatDecimal(agg.total, 1)} t · ${plural(agg.eventos, "registro", "registros")}`,
     latitude: agg.latitude,
     longitude: agg.longitude,
     valor: agg.total,

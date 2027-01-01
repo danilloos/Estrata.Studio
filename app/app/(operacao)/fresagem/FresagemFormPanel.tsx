@@ -14,6 +14,8 @@ import type { UsinaOption } from "@/lib/usina/schema";
 import type { PilhaOption } from "@/lib/pilha/schema";
 import { criarFresagemAction, type FresagemActionState } from "./actions";
 
+import { QuantidadeFresado } from "@/components/fresado/QuantidadeFresado";
+import { MEDIDAS_FRESAGEM } from "@/lib/fresado/medida";
 import { inputCls } from "@/components/ui/inputCls";
 import { mensagemDeCampo } from "@/lib/form/field-errors";
 import { NovoIcon } from "@/components/icons/acao";
@@ -51,7 +53,8 @@ function buildDefaults(): FresagemFormValues {
     usina_id: "",
     data: "",
     hora: "",
-    volume_m3: 0,
+    medida: "volume_solto",
+    quantidade: 0,
     largura_m: 0,
     placa_caminhao: "",
     observacao: undefined,
@@ -79,6 +82,7 @@ export function FresagemFormPanel({ empreiteiras, equipamentos, patios, usinas }
   const pista = watch("pista");
   const faixa = watch("faixa");
   const destinoTipo = watch("destino_tipo");
+  const medida = watch("medida");
 
   const registerAdapter = (
     name: string,
@@ -106,7 +110,8 @@ export function FresagemFormPanel({ empreiteiras, equipamentos, patios, usinas }
     if (values.destino_tipo === "usina") fd.append("usina_id", values.usina_id ?? "");
     fd.append("data", values.data);
     fd.append("hora", values.hora);
-    fd.append("volume_m3", String(values.volume_m3));
+    fd.append("medida", values.medida);
+    fd.append("quantidade", String(values.quantidade));
     fd.append("largura_m", String(values.largura_m));
     fd.append("placa_caminhao", values.placa_caminhao);
     if (values.observacao) fd.append("observacao", values.observacao);
@@ -257,7 +262,7 @@ export function FresagemFormPanel({ empreiteiras, equipamentos, patios, usinas }
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <label htmlFor="fresagem-data" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               Data *
@@ -285,21 +290,6 @@ export function FresagemFormPanel({ empreiteiras, equipamentos, patios, usinas }
             {fieldError("hora") && <p className="text-app-label text-status-block-text mt-1">{fieldError("hora")}</p>}
           </div>
           <div>
-            <label htmlFor="fresagem-volume" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
-              Volume (m³) *
-            </label>
-            <input
-              id="fresagem-volume"
-              type="number"
-              step="0.01"
-              inputMode="decimal"
-              className={inputCls(!!fieldError("volume_m3"))}
-              data-testid="fresagem-input-volume"
-              {...register("volume_m3", { valueAsNumber: true })}
-            />
-            {fieldError("volume_m3") && <p className="text-app-label text-status-block-text mt-1">{fieldError("volume_m3")}</p>}
-          </div>
-          <div>
             <label htmlFor="fresagem-largura" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               Largura da remoção (m) *
             </label>
@@ -315,6 +305,15 @@ export function FresagemFormPanel({ empreiteiras, equipamentos, patios, usinas }
             {fieldError("largura_m") && <p className="text-app-label text-status-block-text mt-1">{fieldError("largura_m")}</p>}
           </div>
         </div>
+
+        <QuantidadeFresado
+          id="fresagem"
+          medidas={MEDIDAS_FRESAGEM}
+          medida={medida}
+          onMedida={(m) => setValue("medida", m)}
+          input={register("quantidade", { valueAsNumber: true })}
+          erro={fieldError("quantidade") ?? fieldError("medida")}
+        />
 
         <div>
           <label htmlFor="fresagem-placa" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">

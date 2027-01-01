@@ -45,16 +45,6 @@ export function MateriaisPetreoPanel({ rows }: { rows: MaterialPetreoRow[] }) {
       accessor: (r) => MATERIAL_PETREO_CATEGORIA_LABEL[r.categoria],
     },
     {
-      key: "densidades",
-      header: "Densidade (t/m³) solta · comp. · real",
-      align: "right",
-      render: (r) => (
-        <span className="font-mono text-app-cell tnum">
-          {fmt(r.densidade_solta_t_m3)} · {fmt(r.densidade_compactada_t_m3)} · {fmt(r.densidade_real_t_m3)}
-        </span>
-      ),
-    },
-    {
       key: "ativo",
       header: "Status",
       width: "100px",
@@ -116,9 +106,6 @@ function MaterialPetreoFormPanel({
   const [categoria, setCategoria] = useState<MaterialPetreoCategoria>(
     registro?.categoria ?? "petreo"
   );
-  const [solta, setSolta] = useState(registro?.densidade_solta_t_m3?.toString() ?? "");
-  const [compactada, setCompactada] = useState(registro?.densidade_compactada_t_m3?.toString() ?? "");
-  const [real, setReal] = useState(registro?.densidade_real_t_m3?.toString() ?? "");
   const [descricao, setDescricao] = useState(registro?.descricao_padrao ?? "");
   const [norma, setNorma] = useState(registro?.norma_referencia ?? "");
   const [url, setUrl] = useState(registro?.url_referencia ?? "");
@@ -139,9 +126,6 @@ function MaterialPetreoFormPanel({
           codigo,
           nome,
           categoria,
-          densidade_solta_t_m3: solta ? Number(solta) : undefined,
-          densidade_compactada_t_m3: compactada ? Number(compactada) : undefined,
-          densidade_real_t_m3: real ? Number(real) : undefined,
           descricao_padrao: descricao,
           norma_referencia: norma,
           url_referencia: url,
@@ -204,21 +188,6 @@ function MaterialPetreoFormPanel({
         {fieldError("nome") && <p className="text-app-label text-status-block-text mt-1">{fieldError("nome")}</p>}
       </label>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <label className="block">
-          <span className={labelCls}>Densidade solta (t/m³)</span>
-          <input value={solta} onChange={(e) => setSolta(e.target.value)} inputMode="decimal" className={clsx(inputClsData, "font-mono text-app-cell")} />
-        </label>
-        <label className="block">
-          <span className={labelCls}>Densidade compactada (t/m³)</span>
-          <input value={compactada} onChange={(e) => setCompactada(e.target.value)} inputMode="decimal" className={clsx(inputClsData, "font-mono text-app-cell")} />
-        </label>
-        <label className="block">
-          <span className={labelCls}>Densidade real (t/m³)</span>
-          <input value={real} onChange={(e) => setReal(e.target.value)} inputMode="decimal" className={clsx(inputClsData, "font-mono text-app-cell")} />
-        </label>
-      </div>
-
       <label className="block">
         <span className={labelCls}>Descrição (tooltip)</span>
         <textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={2} className={inputClsData} />
@@ -260,8 +229,4 @@ function MaterialPetreoFormPanel({
       </div>
     </form>
   );
-}
-
-function fmt(v: number | null): string {
-  return v === null ? "—" : v.toLocaleString("pt-BR", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 }

@@ -18,7 +18,7 @@ O banco usa três níveis. O cliente é a tabela `tenant`. A concessão é a tab
 
 Fonte: `db/migrations/0001_base.sql` (tabelas e tipo `user_role`) e `db/migrations/0226_papel_laboratorio.sql`.
 
-Quase toda tabela de negócio tem a coluna `tenant_id`. Só 22 das 164 tabelas não têm. São tabelas globais, de plataforma ou de controle interno. Exemplos: `tenant`, `platform_admin`, `projeto_membership`, `ligante`, `material_petreo_padrao`. As 164 tabelas têm segurança por linha ligada (`enable row level security`).
+Quase toda tabela de negócio tem a coluna `tenant_id`. Só 23 das 166 tabelas não têm. São tabelas globais, de plataforma ou de controle interno. Exemplos: `tenant`, `platform_admin`, `projeto_membership`, `ligante`, `material_petreo_padrao`. As 166 tabelas têm segurança por linha ligada (`enable row level security`).
 
 ## Esquemas e extensões
 
@@ -154,7 +154,7 @@ A não conformidade é uma tarefa com dados extras em `tarefa_nc`. As tabelas `t
 
 ## Dicionário de tabelas
 
-O dicionário lista as 164 tabelas de `public` que existem no fim da sequência. A coluna Migration traz o número do arquivo que criou a tabela. O texto "Para que serve" vem dos nomes de coluna e dos comentários das migrations.
+O dicionário lista as 166 tabelas de `public` que existem no fim da sequência. A coluna Migration traz o número do arquivo que criou a tabela. O texto "Para que serve" vem dos nomes de coluna e dos comentários das migrations.
 
 > **Revisão do responsável:** confirmar o texto "Para que serve" das tabelas de cadastro rodoviário (`eixo*`, `malha*`, `superficie*`), porque a regra de negócio não consta em comentário do banco.
 
@@ -222,10 +222,12 @@ O dicionário lista as 164 tabelas de `public` que existem no fim da sequência.
 | `caminhao` | Usina, lote, carga, descarga e aplicação | Caminhão da empreiteira, com placa e capacidade. | 0001 |
 | `caminhao_foto` | Usina, lote, carga, descarga e aplicação | Foto do caminhão por ângulo. | 0001 |
 | `caminhao_motorista` | Usina, lote, carga, descarga e aplicação | Motorista cadastrado de um caminhão. | 0001 |
+| `densidade_obra` | Usina, lote, carga, descarga e aplicação | Densidade medida na obra por material e estado, com data e método. Cancelada, fica guardada com o motivo. | 0265 |
+| `densidade_referencia` | Usina, lote, carga, descarga e aplicação | Densidade média da literatura por material e estado, com a fonte. Só migration grava. | 0265 |
 | `descarga_carga` | Usina, lote, carga, descarga e aplicação | Descarga de uma carga na frente de serviço, ligada à saída e à aplicação. | 0001 |
 | `empreiteira` | Usina, lote, carga, descarga e aplicação | Empresa executora, com CNPJ e contato. | 0001 |
 | `estoque_pilha` | Usina, lote, carga, descarga e aplicação | Pilha de estoque de material, com local e tipo. | 0001 |
-| `fresagem_registro` | Usina, lote, carga, descarga e aplicação | Registro de fresagem num trecho, com volume e equipamento. | 0001 |
+| `fresagem_registro` | Usina, lote, carga, descarga e aplicação | Registro de fresagem num trecho, em peso, volume solto ou volume cortado, com o equipamento. | 0001 |
 | `lancamento_atrasado` | Usina, lote, carga, descarga e aplicação | Marca do registro feito no aparelho antes de a obra parar e recebido depois, com os três momentos. | 0263 |
 | `levantamento_rap` | Usina, lote, carga, descarga e aplicação | Levantamento de volume de uma pilha de material fresado. | 0001 |
 | `lote_usinagem` | Usina, lote, carga, descarga e aplicação | Lote de usinagem, com dosagem, quantidade e temperaturas. | 0001 |
@@ -356,17 +358,18 @@ O aplicativo chama 120 funções distintas por `rpc`. A tabela abaixo mostra as 
 | `vw_amostra_situacao` | view | Amostra com a situação calculada | 0254 |
 | `vw_laboratorio_*` (10 views) | view | Leituras do papel laboratório (lote, obra, peça, equipamento, limites) | 0227 a 0247 |
 | `vw_kpi_*` (6 views) | view | Indicadores de qualidade (CEP, cumprimento, taxa de não conformidade) | 0001 e 0180 |
-| `vw_estoque_*_saldo` (4 views) | view | Saldo de estoque de ligante, tanque, pilha e material fresado | 0001 |
+| `vw_estoque_*_saldo` (4 views) | view | Saldo de estoque de ligante, tanque, pilha e material fresado; o fresado sai em toneladas | 0001 e 0265 |
 | `vw_aplicacao_lote` | view | Aplicações por lote | 0197 |
+| `vw_rap_massa` | view | Fresagem e transferência em vigor, em toneladas, com a densidade usada e a origem dela | 0265 |
 | `vw_lote_massa` | view | Massa produzida, aplicada e devolvida por lote | 0263 |
 | `vw_nota_fiscal_usina` | view | Notas fiscais por usina | 0248 |
 | `vw_minhas_tarefas`, `vw_tarefas_obra` | view | Tarefas do usuário e da obra | 0001 |
 
-Fonte dos nomes e das migrations: `db/migrations/*.sql`. As views são 29 no total. Cinco não aparecem em código do aplicativo fora de testes: `vw_estoque_pilha_saldo`, `vw_estoque_tanque_saldo`, `vw_kpi_repeticoes`, `vw_kpi_tempo_medio` e `vw_laboratorio_peca_foto`.
+Fonte dos nomes e das migrations: `db/migrations/*.sql`. As views são 30 no total. Cinco não aparecem em código do aplicativo fora de testes: `vw_estoque_pilha_saldo`, `vw_estoque_tanque_saldo`, `vw_kpi_repeticoes`, `vw_kpi_tempo_medio` e `vw_laboratorio_peca_foto`.
 
 ## Como as migrations funcionam
 
-A pasta `db/migrations/` tem 90 arquivos. O arquivo `0001_base.sql` cria a base inteira (109 tabelas). Os arquivos de 0176 a 0264 vêm em sequência sem lacuna. A faixa de 0002 a 0175 fica reservada.
+A pasta `db/migrations/` tem 92 arquivos. O arquivo `0001_base.sql` cria a base inteira (109 tabelas). Os arquivos de 0176 a 0266 vêm em sequência sem lacuna. A faixa de 0002 a 0175 fica reservada.
 
 O script `db/tools/migrate.sh` aplica primeiro o shim de plataforma e depois as migrations pendentes. Ele registra cada uma em `supabase_migrations.schema_migrations`. O registro mantém o nome do esquema por herança.
 

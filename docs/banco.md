@@ -539,6 +539,18 @@ Exige aplicar no banco antes do aplicativo novo. O aplicativo anterior continua 
 
 Caso C1605 na suíte de acesso.
 
+## Densidades e fresado em toneladas (`0265`, `0266`)
+
+Exige aplicar no banco antes do aplicativo novo. Enquanto o aplicativo anterior estiver no ar com este banco, o saldo de fresado não aparece nele; registrar fresagem e transferência continua funcionando.
+
+- **Densidade por material e estado.** `densidade_referencia` guarda a média da literatura, com a fonte, para quatro estados: natural, solto, compactado e grãos. Só migration grava nela. Valor sem fonte conferida fica com `fonte` nula. `densidade_obra` guarda o que a obra mediu, com data e método. `densidade_em_vigor` devolve a medida da obra; sem ela, a da literatura.
+- **Quantidade em peso ou volume.** `fresagem_registro.medida` aceita `peso`, `volume_solto` e `volume_cortado`; `transferencia_rap.medida` aceita as duas primeiras. Registro antigo vale como volume solto. O volume cortado usa a densidade do estado natural, que é a da camada antes da fresagem.
+- **Saldo em toneladas.** `vw_rap_massa` calcula a massa de cada lançamento, e as visões de saldo trocam `saldo_m3` por `saldo_t`. A massa não fica gravada: quando a obra mede a densidade, o que já foi lançado acompanha. `estimado` diz se alguma parte usa a literatura.
+- **Cancelar com motivo.** `cancelar_registro` atende fresagem, transferência, pilha, jazida e densidade da obra. Cancelam o administrador, o gestor da obra e quem lançou, se escreve na obra; a jazida, só o administrador do cliente. O registro cancelado fica guardado, sai do saldo e não muda mais. Pilha com fresagem, transferência ou lote ligado é recusada.
+- **Levantamento da pilha.** `vw_pilha_ultimo_levantamento` traz a massa, a densidade usada e de onde ela veio.
+
+Casos C1626 a C1634 na suíte de acesso.
+
 ## Usina e obra (`0263`, `0264`)
 
 Exige aplicar no banco antes do aplicativo novo. O aplicativo anterior continua funcionando, mas mostra um erro genérico nas recusas novas.
@@ -764,7 +776,7 @@ O administrador do cliente lê essas linhas; o Master as lê dentro do cliente, 
 
 ## Suíte de acesso (RLS)
 
-`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1436 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
+`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1445 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
 
 Em Windows e macOS (Docker Desktop):
 

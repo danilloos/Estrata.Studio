@@ -12,6 +12,8 @@ import { usePatchSearchParams } from "@/lib/hooks/usePatchSearchParams";
 import { LISTAGEM_PAGE_SIZE } from "@/lib/domain/pagination";
 import type { FresagemRow } from "@/lib/fresagem/schema";
 import { formatDate } from "@/lib/domain/format";
+import { MassaDoFresado } from "@/components/fresado/MassaDoFresado";
+import { textoQuantidade } from "@/lib/fresado/medida";
 
 export interface FresagemListagemProps {
   rows: FresagemRow[];
@@ -53,11 +55,16 @@ export function FresagemListagem({ rows, page = 1, total }: FresagemListagemProp
     { key: "equipamento", header: "Equipamento", accessor: (r) => r.equipamento_codigo },
     { key: "destino", header: "Destino", accessor: (r) => r.destino_nome },
     {
-      key: "volume",
-      header: "Volume (m³)",
+      key: "quantidade",
+      header: "Medido",
       align: "right",
-      width: "120px",
-      render: (r) => <span className="text-forest-ink">{r.volume_m3.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}</span>,
+      accessor: (r) => textoQuantidade(r),
+    },
+    {
+      key: "massa",
+      header: "Massa",
+      align: "right",
+      render: (r) => <MassaDoFresado registro={r} />,
     },
     { key: "placa", header: "Placa", width: "100px", accessor: (r) => r.placa_caminhao },
     {

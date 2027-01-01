@@ -141,6 +141,8 @@ export const NAV_ITEMS: NavItem[] = [
   // Conta de ligante (0249): pedido e chegada; o leitor consulta.
   { href: "/ligantes", label: "Ligantes", group: "usina", papeis: [...GESTAO, "operador", "fiscal_usina", "leitor"] },
   { href: "/rap", label: "Pilhas de RAP", group: "usina", papeis: [...GESTAO, "operador"] },
+  // Densidade por material e estado (0265): valor da literatura até a obra confirmar o medido em campo.
+  { href: "/densidades", label: "Densidades", group: "usina", papeis: [...GESTAO, "operador"] },
   // Pista.
   { href: "/fresagem", label: "Fresagem", group: "pista", papeis: [...GESTAO, "operador"] },
   // T-250: descarga pela carga (celular do apontador). O operador registra pela tela do lote.

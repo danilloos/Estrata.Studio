@@ -33,7 +33,7 @@ vi.mock("@/lib/usina/queries", () => ({
 }));
 vi.mock("@/lib/tarefa/queries", () => ({ listMembrosObra: async () => [] }));
 vi.mock("@/lib/mapas/queries", () => ({ listUsinasEstoque: async () => [] }));
-vi.mock("@/lib/estoque_rap/queries", () => ({ listEstoqueRap: async () => [{ usina_id: "u1", usina_nome: "Usina Exemplo", saldo_m3: 12 }] }));
+vi.mock("@/lib/estoque_rap/queries", () => ({ listEstoqueRap: async () => [{ usina_id: "u1", usina_nome: "Usina Exemplo", saldo_t: 12, estimado: false }] }));
 vi.mock("@/lib/bi/queries", () => ({ getProducaoAplicacaoMensal: async () => [], getRelatorioCapMensal: async () => [] }));
 vi.mock("@/lib/lote/queries", () => ({ getUsinagemKpis: async () => ({}) }));
 vi.mock("@/lib/lote/ciclo/queries", () => ({ listLotesDaUsina: async () => [], listDosagensDaUsina: async () => [] }));

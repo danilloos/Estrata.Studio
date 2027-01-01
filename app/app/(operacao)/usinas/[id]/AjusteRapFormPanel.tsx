@@ -40,7 +40,7 @@ export function AjusteRapFormPanel({ usinaId }: AjusteRapFormPanelProps) {
       try {
         const result = await criarAjusteRapAction(usinaId, {
           modo,
-          quantidade_m3: Number(quantidade),
+          quantidade_t: Number(quantidade),
           motivo,
         });
         setState(result);
@@ -76,7 +76,7 @@ export function AjusteRapFormPanel({ usinaId }: AjusteRapFormPanelProps) {
 
         <div>
           <label htmlFor="ajuste-rap-quantidade" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
-            Quantidade (m³) *
+            Quantidade (t) *
           </label>
           <input
             id="ajuste-rap-quantidade"
@@ -86,11 +86,11 @@ export function AjusteRapFormPanel({ usinaId }: AjusteRapFormPanelProps) {
             inputMode="decimal"
             value={quantidade}
             onChange={(e) => setQuantidade(e.target.value)}
-            className={inputCls(!!fieldError("quantidade_m3"))}
+            className={inputCls(!!fieldError("quantidade_t"))}
             data-testid="ajuste-rap-quantidade"
           />
-          {fieldError("quantidade_m3") && (
-            <p className="text-app-label text-status-block-text mt-1">{fieldError("quantidade_m3")}</p>
+          {fieldError("quantidade_t") && (
+            <p className="text-app-label text-status-block-text mt-1">{fieldError("quantidade_t")}</p>
           )}
         </div>
 

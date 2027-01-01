@@ -5,7 +5,7 @@ import { InsumosPanel } from "./InsumosPanel";
 
 /**
  * `/admin/insumos` (T-91) — catálogos canônicos de insumo: ligantes/emulsões
- * (nomenclatura ANP) + materiais pétreos (densidades padrão). Só
+ * (nomenclatura ANP) + materiais pétreos (a densidade fica em `/densidades`). Só
  * platform_admin — mesmo guard de `/admin/clientes`.
  */
 export default async function AdminInsumosPage() {
@@ -25,8 +25,8 @@ export default async function AdminInsumosPage() {
       <p className="mt-1 text-app-body text-lichen max-w-2xl">
         Nome padronizado evita grafia divergente que atrapalha filtro e
         consolidação de dados (ex.: cálculo de estoque). Ligantes/emulsões
-        seguem a nomenclatura oficial ANP; materiais pétreos, densidades
-        padrão de literatura técnica.
+        seguem a nomenclatura oficial ANP. A densidade dos materiais pétreos
+        fica na tela Densidades de cada obra.
       </p>
 
       <div className="mt-6">

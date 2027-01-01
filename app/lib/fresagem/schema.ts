@@ -1,5 +1,6 @@
 import { z, msgTipo } from "@/lib/zod";
 import { isIsoDate } from "@/lib/domain/format";
+import { colunasDaMedida, MEDIDAS_FRESAGEM, QUANTIDADE_FIELD, type QuantidadeRegistrada } from "@/lib/fresado/medida";
 import { PLACA_REGEX, PLACA_MENSAGEM, normalizarPlaca } from "@/lib/domain/placa";
 import {
   TRECHO_BASE_FIELDS,
@@ -43,10 +44,8 @@ export const FRESAGEM_FORM_SCHEMA = TRECHO_BASE_FIELDS.extend({
     .trim()
     .min(1, "Hora é obrigatória")
     .regex(/^\d{2}:\d{2}$/, "Use o formato HH:MM"),
-  volume_m3: z
-    .number({ error: msgTipo("Volume deve ser numérico") })
-    .positive("Volume deve ser > 0")
-    .max(100_000, "Volume máximo: 100.000 m³"),
+  medida: z.enum(MEDIDAS_FRESAGEM, { error: "Escolha como a quantidade foi medida" }),
+  quantidade: QUANTIDADE_FIELD,
   largura_m: z
     .number({ error: msgTipo("Largura deve ser numérica") })
     .positive("Largura deve ser > 0")
@@ -77,7 +76,7 @@ export const FRESAGEM_FORM_SCHEMA = TRECHO_BASE_FIELDS.extend({
 
 export type FresagemFormValues = z.infer<typeof FRESAGEM_FORM_SCHEMA>;
 
-export interface FresagemInsertPayload {
+export interface FresagemInsertPayload extends ReturnType<typeof colunasDaMedida> {
   trecho_id: string;
   empreiteira_id: string;
   equipamento_id: string;
@@ -85,7 +84,6 @@ export interface FresagemInsertPayload {
   usina_id: string | null;
   data: string;
   hora: string;
-  volume_m3: number;
   largura_m: number;
   placa_caminhao: string;
   observacao: string | null;
@@ -93,16 +91,14 @@ export interface FresagemInsertPayload {
 }
 
 /**
- * Schema de edição — só os campos operacionais (volume/largura/placa/
+ * Schema de edição — só os campos operacionais (quantidade/largura/placa/
  * observação). Origem/empreiteira/equipamento/pátio são estruturais e não
  * editáveis por este form (mudar de trecho/pátio é um registro novo, não
  * uma correção do mesmo evento).
  */
 export const FRESAGEM_UPDATE_SCHEMA = z.object({
-  volume_m3: z
-    .number({ error: msgTipo("Volume deve ser numérico") })
-    .positive("Volume deve ser > 0")
-    .max(100_000, "Volume máximo: 100.000 m³"),
+  medida: z.enum(MEDIDAS_FRESAGEM, { error: "Escolha como a quantidade foi medida" }),
+  quantidade: QUANTIDADE_FIELD,
   largura_m: z
     .number({ error: msgTipo("Largura deve ser numérica") })
     .positive("Largura deve ser > 0")
@@ -133,7 +129,7 @@ export function buildFresagemInsert(
     usina_id: values.destino_tipo === "usina" ? values.usina_id || null : null,
     data: values.data,
     hora: values.hora,
-    volume_m3: values.volume_m3,
+    ...colunasDaMedida(values.medida, values.quantidade),
     largura_m: values.largura_m,
     placa_caminhao: values.placa_caminhao,
     observacao: values.observacao ?? null,
@@ -145,7 +141,7 @@ export type { TrechoInsertPayload };
 export { buildTrechoInsert };
 
 /** Row da listagem — junta `fresagem_registro` + trecho + empreiteira/equipamento/destino (pátio OU usina). */
-export interface FresagemRow {
+export interface FresagemRow extends QuantidadeRegistrada {
   id: string;
   data: string;
   hora: string | null;
@@ -155,7 +151,6 @@ export interface FresagemRow {
   empreiteira_nome: string;
   equipamento_codigo: string;
   destino_nome: string;
-  volume_m3: number;
   largura_m: number;
   placa_caminhao: string;
   criado_em: string;
@@ -169,6 +164,8 @@ export interface FresagemDetail extends FresagemRow {
   patio_id: string | null;
   usina_id: string | null;
   observacao: string | null;
+  cancelamento_motivo: string | null;
+  criado_por: string | null;
   sentido: string;
   pista: string;
   faixa: string;

@@ -18,6 +18,7 @@ import type { LevantamentoInsertPayload } from "./schema";
 
 const MSG_ERRO: MensagensErroBanco = {
   rls: "Acesso negado: você não tem permissão nesta obra.",
+  checagem: "O banco recusou o levantamento: a pilha pode ter sido cancelada. Atualize a página.",
   padrao: "Falha ao salvar o levantamento. Tente novamente; se persistir, contate o suporte.",
 };
 
@@ -39,6 +40,7 @@ export async function createLevantamento(
       pilha_id: payload.pilha_id,
       data: payload.data,
       volume_m3: payload.volume_m3,
+      densidade: payload.densidade,
       forma_levantamento: payload.forma_levantamento,
       contaminacao: payload.contaminacao,
       observacao: payload.observacao,

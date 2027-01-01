@@ -103,7 +103,7 @@ Login e recuperação de senha são públicos por desenho e têm limite de tenta
 
 ### Usina, lote, carga, descarga e aplicação
 
-20 arquivos, 54 funções exportadas.
+22 arquivos, 56 funções exportadas.
 
 - `app/app/(operacao)/aplicacoes/actions.ts` (2)
 - `app/app/(operacao)/campo/actions.ts` (1)
@@ -119,7 +119,9 @@ Login e recuperação de senha são públicos por desenho e têm limite de tenta
 - `app/app/(operacao)/rap/transferencias/actions.ts` (1)
 - `app/app/(operacao)/usinas/actions.ts` (3)
 - `app/app/(operacao)/usinas/[id]/actions.ts` (4)
+- `app/lib/cancelamento/actions.ts` (1)
 - `app/lib/caminhao/actions.ts` (3)
+- `app/lib/densidade/actions.ts` (1)
 - `app/lib/carga/actions.ts` (5)
 - `app/lib/descarga/actions.ts` (10)
 - `app/lib/empreiteira/habilitacao_actions.ts` (3)

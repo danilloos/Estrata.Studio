@@ -22,7 +22,10 @@ function buildRow(overrides: Partial<FresagemRow> = {}): FresagemRow {
     empreiteira_nome: "Empreiteira X",
     equipamento_codigo: "EQ-001",
     destino_nome: "Pátio Norte",
-    volume_m3: 50,
+    medida: "volume_cortado",
+    quantidade: 50,
+    massa: { massa_t: 120, densidade: 2.4, origem: "campo" },
+    cancelado_em: null,
     largura_m: 3.5,
     placa_caminhao: "ABC1234",
     criado_em: "2026-08-21T00:00:00Z",
@@ -41,6 +44,8 @@ describe("FresagemListagem", () => {
     expect(screen.getByText("Empreiteira X")).toBeInTheDocument();
     expect(screen.getByText("EQ-001")).toBeInTheDocument();
     expect(screen.getByText("Pátio Norte")).toBeInTheDocument();
+    expect(screen.getByText("50 m³ cortados")).toBeInTheDocument();
+    expect(screen.getByText("120,0 t")).not.toHaveTextContent("estimada");
     expect(screen.getByText("ABC1234")).toBeInTheDocument();
   });
 

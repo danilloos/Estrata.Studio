@@ -79,9 +79,6 @@ export interface MaterialPetreoRow {
   codigo: string;
   nome: string;
   categoria: MaterialPetreoCategoria;
-  densidade_solta_t_m3: number | null;
-  densidade_compactada_t_m3: number | null;
-  densidade_real_t_m3: number | null;
   descricao_padrao: string | null;
   norma_referencia: string | null;
   url_referencia: string | null;
@@ -126,9 +123,6 @@ export const MATERIAL_PETREO_FORM_SCHEMA = z.object({
     MATERIAL_PETREO_CATEGORIAS as [MaterialPetreoCategoria, ...MaterialPetreoCategoria[]],
     { error: "Selecione a categoria" }
   ),
-  densidade_solta_t_m3: z.number().positive().max(9.999).optional(),
-  densidade_compactada_t_m3: z.number().positive().max(9.999).optional(),
-  densidade_real_t_m3: z.number().positive().max(9.999).optional(),
   descricao_padrao: z.string().trim().max(500).optional().or(z.literal("").transform(() => undefined)),
   norma_referencia: z.string().trim().max(200).optional().or(z.literal("").transform(() => undefined)),
   url_referencia: URL_REFERENCIA,

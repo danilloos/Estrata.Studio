@@ -56,6 +56,15 @@ export const LEVANTAMENTO_FORM_SCHEMA = z
       .number({ error: msgTipo("Informe o volume") })
       .positive("Volume deve ser maior que zero")
       .max(999_999_999, "Volume acima do limite da coluna"),
+    // Campo vazio chega como NaN (valueAsNumber) ou null (parseFormNumber): sem medição, vale a densidade da obra ou da literatura.
+    densidade: z.preprocess(
+      (v) => (v === null || Number.isNaN(v) ? undefined : v),
+      z
+        .number({ error: msgTipo("Densidade deve ser numérica") })
+        .positive("Densidade deve ser maior que zero")
+        .max(5, "Densidade máxima: 5 t/m³")
+        .optional()
+    ),
     forma_levantamento: z.enum(FORMA_LEVANTAMENTO_VALUES, {
       error: "Selecione a forma de levantamento",
     }),
@@ -84,6 +93,7 @@ export interface LevantamentoInsertPayload {
   obra_id: string;
   data: string;
   volume_m3: number;
+  densidade: number | null;
   forma_levantamento: FormaLevantamento;
   contaminacao: Contaminacao;
   observacao: string | null;
@@ -99,6 +109,7 @@ export function buildLevantamentoInsert(
     obra_id: obraId,
     data: values.data,
     volume_m3: values.volume_m3,
+    densidade: values.densidade ?? null,
     forma_levantamento: values.forma_levantamento,
     contaminacao: values.contaminacao,
     observacao: values.observacao ?? null,

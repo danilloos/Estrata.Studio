@@ -78,7 +78,7 @@ export async function getJazidaById(id: string): Promise<JazidaDetalheRow | null
       `id, codigo, nome_curto, variacoes, tipo, municipio, uf, rodovia, km_ref, sentido,
        latitude, longitude, confianca_localizacao, fonte_coordenada,
        proprietario_id, fornecedor(nome), licenca_ambiental_numero, licenca_ambiental_validade,
-       volume_aproveitavel_m3, distancia_referencia_km, uso_previsto, ativo, criado_em`
+       volume_aproveitavel_m3, distancia_referencia_km, uso_previsto, ativo, criado_em, cancelado_em, cancelamento_motivo`
     )
     .eq("id", id)
     .maybeSingle();

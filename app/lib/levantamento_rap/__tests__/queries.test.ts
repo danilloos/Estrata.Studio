@@ -75,6 +75,7 @@ function buildPayload(overrides: Record<string, unknown> = {}) {
     obra_id: OBRA_ID,
     data: "2026-09-07",
     volume_m3: 850,
+    densidade: null,
     forma_levantamento: "topografia" as const,
     contaminacao: "limpo" as const,
     observacao: null,

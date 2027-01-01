@@ -7,7 +7,8 @@ export function parseTransferenciaRapRaw(formData: FormData): Record<string, unk
     usina_destino_id: String(formData.get("usina_destino_id") ?? "").trim(),
     data: String(formData.get("data") ?? "").trim(),
     hora: String(formData.get("hora") ?? "").trim(),
-    volume_m3: parseFormNumber(formData.get("volume_m3")),
+    medida: String(formData.get("medida") ?? "").trim(),
+    quantidade: parseFormNumber(formData.get("quantidade")),
     placa_caminhao: String(formData.get("placa_caminhao") ?? "").trim(),
     observacao: String(formData.get("observacao") ?? "").trim() || undefined,
   };

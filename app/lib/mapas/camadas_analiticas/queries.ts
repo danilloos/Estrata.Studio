@@ -422,7 +422,7 @@ async function fetchCamadaNcs(
   return camadas;
 }
 
-/** Volumes de RAP por pátio — fresagem_registro → patio_fresado (0038). */
+/** Fresado por pátio, em toneladas: `vw_rap_massa` (0265) + localização da pilha. A visão não tem chave para embutir a pilha. */
 async function fetchCamadaRap(
   obraIds: string[],
   janela: JanelaResolvida
@@ -430,32 +430,36 @@ async function fetchCamadaRap(
   if (obraIds.length === 0) return [];
   const supabase = await createServerClient();
   const { data, error } = await supabase
-    .from("fresagem_registro")
-    .select("id, patio_id, data, volume_m3, patio:patio_id(nome, latitude, longitude)")
+    .from("vw_rap_massa")
+    .select("id, pilha_id, data, massa_t")
+    .eq("tipo", "fresagem")
     .in("obra_id", obraIds)
+    .not("pilha_id", "is", null)
     .gte("data", janela.inicio)
-    .lte("data", janela.fim)
-    .is("excluido_em", null);
+    .lte("data", janela.fim);
 
   if (error) {
     logger.warn({ err: error }, "[mapas.camadas fetchCamadaRap]");
     return [];
   }
 
+  const pilhaIds = [...new Set((data ?? []).map((r) => r.pilha_id as string))];
+  if (pilhaIds.length === 0) return [];
+  const { data: pilhas, error: erroPilhas } = await supabase.from("estoque_pilha").select("id, nome, latitude, longitude").in("id", pilhaIds);
+  if (erroPilhas) logger.warn({ err: erroPilhas }, "[mapas.camadas fetchCamadaRap.pilhas]");
+  const porId = new Map((pilhas ?? []).map((p) => [p.id as string, p]));
+
   const pontos: PontoRap[] = [];
   for (const r of data ?? []) {
-    const patio = (Array.isArray(r.patio) ? r.patio[0] : r.patio) as
-      | { nome: string | null; latitude: number | null; longitude: number | null }
-      | null
-      | undefined;
+    const patio = porId.get(r.pilha_id as string);
     if (patio?.latitude == null || patio?.longitude == null) continue;
     pontos.push({
       id: r.id as string,
-      patioId: (r as { patio_id?: string }).patio_id ?? r.id,
+      patioId: r.pilha_id as string,
       patioNome: patio.nome ?? "Pátio",
       latitude: patio.latitude,
       longitude: patio.longitude,
-      volumeM3: r.volume_m3 as number,
+      massaT: Number(r.massa_t ?? 0),
       data: r.data as string,
     });
   }

@@ -94,7 +94,7 @@ export async function listUsinasProducao(obraId: string): Promise<MapaUsinaProdu
 }
 
 /**
- * Usinas com a situação das contas de ligante e o saldo de RAP em m³ (Mapas F6 + dashboard `/usinas`). Toneladas de
+ * Usinas com a situação das contas de ligante e o saldo de RAP em toneladas (Mapas F6 + dashboard `/usinas`). Toneladas de
  * ligantes diferentes não se somam: vale a pior situação. Latitude/longitude podem ser null (usina sem georef não entra
  * no mapa, mas entra na listagem).
  */
@@ -113,13 +113,7 @@ export async function listUsinasEstoque(obraId: string): Promise<MapaUsinaEstoqu
   if (error) logger.warn({ err: error }, "[mapas.listUsinasEstoque]");
   if (!usinas) return [];
 
-  const saldoRapPorUsina = new Map<string, number>();
-  for (const s of saldosRap) {
-    saldoRapPorUsina.set(
-      s.usina_id,
-      (saldoRapPorUsina.get(s.usina_id) ?? 0) + s.saldo_m3
-    );
-  }
+  const saldoRapPorUsina = new Map(saldosRap.map((s) => [s.usina_id, s]));
 
   return usinas.map((u) => ({
     usinaId: u.id,
@@ -127,11 +121,12 @@ export async function listUsinasEstoque(obraId: string): Promise<MapaUsinaEstoqu
     latitude: u.latitude,
     longitude: u.longitude,
     ligante: contas === null ? "indisponivel" : (piorSituacao(contas.filter((c) => c.usinaId === u.id).map((c) => c.situacao)) ?? "sem_conta"),
-    saldoRapM3: saldoRapPorUsina.get(u.id) ?? 0,
+    saldoRapT: saldoRapPorUsina.get(u.id)?.saldo_t ?? 0,
+    saldoRapEstimado: saldoRapPorUsina.get(u.id)?.estimado ?? false,
   }));
 }
 
-/** Marker de fresagem (Mapas F6) — soma de `fresagem_registro.volume_m3` por pilha, mês corrente. */
+/** Marker de fresagem (Mapas F6): toneladas fresadas por pilha no mês corrente (`vw_rap_massa`, sem as canceladas). */
 export async function listPatiosFresagemVolume(obraId: string): Promise<MapaPatioFresagem[]> {
   const supabase = await createServerClient();
   const [{ data: patios, error: patioError }, { data: registros, error: regError }] =
@@ -143,10 +138,10 @@ export async function listPatiosFresagemVolume(obraId: string): Promise<MapaPati
         .eq("ativo", true)
         .not("latitude", "is", null),
       supabase
-        .from("fresagem_registro")
-        .select("patio_id, volume_m3")
+        .from("vw_rap_massa")
+        .select("pilha_id, massa_t")
         .eq("obra_id", obraId)
-        .is("excluido_em", null)
+        .eq("tipo", "fresagem")
         .gte("data", inicioDoMesCorrente()),
     ]);
 
@@ -154,10 +149,9 @@ export async function listPatiosFresagemVolume(obraId: string): Promise<MapaPati
   if (regError) logger.warn({ err: regError }, "[mapas.listPatiosFresagemVolume]");
   if (!patios) return [];
 
-  const volumePorPatio = new Map<string, number>();
+  const massaPorPatio = new Map<string, number>();
   for (const r of registros ?? []) {
-    const atual = volumePorPatio.get(r.patio_id) ?? 0;
-    volumePorPatio.set(r.patio_id, atual + Number(r.volume_m3 ?? 0));
+    massaPorPatio.set(r.pilha_id, (massaPorPatio.get(r.pilha_id) ?? 0) + Number(r.massa_t ?? 0));
   }
 
   return patios
@@ -169,6 +163,6 @@ export async function listPatiosFresagemVolume(obraId: string): Promise<MapaPati
       nome: p.nome,
       latitude: p.latitude,
       longitude: p.longitude,
-      volumeM3: volumePorPatio.get(p.id) ?? 0,
+      massaT: massaPorPatio.get(p.id) ?? 0,
     }));
 }

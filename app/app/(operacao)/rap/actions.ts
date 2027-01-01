@@ -180,6 +180,7 @@ export async function criarLevantamentoAction(
   const raw = {
     data: String(formData.get("data") ?? "").trim(),
     volume_m3: parseFormNumber(formData.get("volume_m3")),
+    densidade: parseFormNumber(formData.get("densidade")),
     forma_levantamento: String(formData.get("forma_levantamento") ?? "").trim(),
     contaminacao: String(formData.get("contaminacao") ?? "").trim(),
     observacao: String(formData.get("observacao") ?? "").trim(),

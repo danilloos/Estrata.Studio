@@ -20,12 +20,14 @@ export const AJUSTE_ESTOQUE_MODO_LABEL: Record<AjusteEstoqueModo, string> = {
 export interface EstoqueRapRow {
   usina_id: string;
   usina_nome: string;
-  saldo_m3: number;
+  saldo_t: number;
+  /** Alguma parcela do saldo ainda usa a densidade da literatura. */
+  estimado: boolean;
 }
 
 export const AJUSTE_RAP_FORM_SCHEMA = z.object({
   modo: z.enum(AJUSTE_ESTOQUE_MODOS),
-  quantidade_m3: z
+  quantidade_t: z
     .number({ error: msgTipo("Quantidade deve ser numérica") })
     .positive("Quantidade deve ser maior que 0"),
   motivo: z.string().trim().min(1, "Informe o motivo do ajuste").max(500),
@@ -36,7 +38,7 @@ export type AjusteRapFormValues = z.infer<typeof AJUSTE_RAP_FORM_SCHEMA>;
 export interface AjusteRapInsertPayload {
   obra_id: string;
   usina_id: string;
-  quantidade_m3: number;
+  quantidade_t: number;
   motivo: string;
 }
 
@@ -49,10 +51,7 @@ export function buildAjusteRapInsert(
   return {
     obra_id: obraId,
     usina_id: usinaId,
-    quantidade_m3:
-      values.modo === "saida"
-        ? -Math.abs(values.quantidade_m3)
-        : Math.abs(values.quantidade_m3),
+    quantidade_t: values.modo === "saida" ? -Math.abs(values.quantidade_t) : Math.abs(values.quantidade_t),
     motivo: values.motivo,
   };
 }
