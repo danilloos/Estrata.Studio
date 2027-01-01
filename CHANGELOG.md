@@ -94,6 +94,7 @@ Quem atualiza uma instalação deve ler esta página antes ([`docs/atualizacao.m
 
 ### Corrigido
 
+- **Indicadores de qualidade no fim do mês** (só código). No último dia do mês, das 21 h à meia-noite, a tela já mostrava o mês seguinte, vazio. Agora ela segue o calendário de Brasília.
 - **Cabeçalho da ficha de ensaio volta a aparecer quando a tabela é larga** (só código; sem migration, sem dependência nova). No frasco de areia, na execução do asfalto, na textura e nas outras fichas com linhas de registro, a tabela alargava a página da ficha e os campos do cabeçalho só apareciam rolando para o lado. Agora só a tabela rola.
 - **Motivo da recusa de e-mail no registro do servidor** (só código; sem migration, sem dependência nova). Quando a recusa vinha em um formato diferente do usado pelo Resend, o registro dizia só o número do erro. Agora diz também o código, quem respondeu e se há sinal de bloqueio na borda. A mensagem e o endereço do destinatário continuam fora do registro.
 - **Três e-mails que não saíam como prometido** (só código; sem migration, sem dependência nova). O aviso de contestação ou pedido de reabertura não chegava ao gestor nem ao administrador, embora o pedido ficasse gravado e visível no quadro. O aviso de carga com pendência de conferência não chegava a ninguém. E os e-mails que descobrem o cliente pelo endereço de quem recebe saíam com a marca do sistema, sem a logo e a cor do cliente. Avisos antigos não são reenviados: confira no quadro as contestações sem resposta e, na tela de saídas, as cargas com pendência.

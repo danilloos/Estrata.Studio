@@ -95,3 +95,12 @@ describe("getKpiDashboard", () => {
     expect(sem.cards.fpMedio).toEqual({ valor: null, pendente: true });
   });
 });
+
+it("sem mês pedido, vale o mês do calendário de Brasília: 31/12 às 23h ainda é dezembro", async () => {
+  vi.useFakeTimers({ now: new Date("2027-01-01T02:00:00Z"), toFake: ["Date"] });
+  try {
+    expect((await getKpiDashboard("obra-1")).anoMes).toBe("2026-12");
+  } finally {
+    vi.useRealTimers();
+  }
+});

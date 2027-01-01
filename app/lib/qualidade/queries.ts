@@ -1,6 +1,7 @@
 import { logger } from "@/lib/logger";
 import "server-only";
 import { createServerClient } from "@/lib/supabase-server";
+import { hojeLocal } from "@/lib/domain/format";
 import { inicioMesSeguinte } from "@/lib/domain/mes";
 import { getCepKpi, type CepKpiParametro } from "@/lib/cep/series";
 
@@ -102,15 +103,15 @@ export async function getNcIndicadores(obraId: string, anoMes: string): Promise<
  *
  * Usa 3 queries em paralelo. Alternativa: view SQL `vw_kpi_cumprimento`.
  *
- * `anoMes` default = mês atual em server-time (UTC). O caller pode override.
+ * `anoMes` default = mês atual no calendário de Brasília. O caller pode override.
  */
 export async function getKpiDashboard(
   obraId: string,
   anoMes?: { ano: number; mes: number }
 ): Promise<KpiDashboardData> {
-  const now = new Date();
-  const ano = anoMes?.ano ?? now.getUTCFullYear();
-  const mes = anoMes?.mes ?? now.getUTCMonth() + 1; // JS months are 0-indexed
+  const [anoHoje, mesHoje] = hojeLocal().split("-").map(Number);
+  const ano = anoMes?.ano ?? anoHoje;
+  const mes = anoMes?.mes ?? mesHoje;
   const anoMesStr = `${ano}-${String(mes).padStart(2, "0")}`;
 
   const supabase = await createServerClient();
