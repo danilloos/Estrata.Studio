@@ -20,8 +20,16 @@
 --
 -- Aba: cada leitura traz o nome da aba da planilha (obrigatório, até 100 caracteres). A linha repetida só conta dentro da mesma aba.
 --
+-- Texto e km: rodovia e faixa são gravadas em maiúsculas, sem espaço nas pontas e com os espaços internos repetidos reduzidos a um
+-- (" br-116 " e "BR-116" são a mesma rodovia; "f1" e "F1", a mesma faixa). A busca na referência de km compara a rodovia já normalizada com
+-- a da referência, também normalizada. O km escrito vai de 0 a 9999,999; fora disso a linha é recusada com a aba e o número dela.
+--
+-- Autoria: `criado_por` e `criado_em` da campanha não mudam por UPDATE de quem escreve na concessão (42501); apagar o usuário continua
+-- zerando `criado_por` pela chave estrangeira.
+--
 -- Sobreposição, sempre com o mesmo parâmetro, rodovia, UF, sentido, pista e faixa. Dentro da mesma carga vale o km ESCRITO: segmentos
--- que só se tocam na ponta não se sobrepõem, e pontos no mesmo km são aceitos (o FWD repete o ponto). Contra as outras cargas não
+-- que só se tocam na ponta não se sobrepõem, pontos no mesmo km são aceitos (o FWD repete o ponto) e ponto na ponta de um segmento
+-- (início ou fim) entra, mas ponto estritamente dentro dele é recusado. Contra as outras cargas não
 -- canceladas da campanha vale o km PER, com folga: dois segmentos só conflitam se o trecho comum passar do menor valor entre 0,05 km e
 -- a metade da menor extensão; ponto colide com ponto no mesmo km e com segmento só se cair a mais de 0,05 km das pontas dele.
 --
@@ -257,15 +265,18 @@ create policy leitor_sem_escrita_del on public.limite_pavimento as restrictive f
 -- ---------------------------------------------------------------------------
 -- 6. Gatilhos
 -- ---------------------------------------------------------------------------
--- A campanha não muda de cliente nem de concessão por quem é `authenticated`. Invoker de propósito: `fn_chamador_privilegiado` precisa ver quem chama.
+-- A campanha não muda de cliente, de concessão, de autor nem de data de criação por quem é `authenticated`. Invoker de propósito:
+-- `fn_chamador_privilegiado` precisa ver quem chama. A chave estrangeira `criado_por ... on delete set null` roda como dono da tabela,
+-- que é privilegiado: apagar o usuário continua zerando o autor sem esbarrar aqui.
 create function public.fn_campanha_pavimento_imutavel() returns trigger
     language plpgsql
     set search_path to ''
     as $$
 begin
-  if (new.tenant_id is distinct from old.tenant_id or new.projeto_id is distinct from old.projeto_id)
+  if (new.tenant_id is distinct from old.tenant_id or new.projeto_id is distinct from old.projeto_id
+      or new.criado_por is distinct from old.criado_por or new.criado_em is distinct from old.criado_em)
      and not public.fn_chamador_privilegiado(tg_relid) then
-    raise exception 'A campanha não muda de concessão.' using errcode = '42501';
+    raise exception 'A campanha não muda de cliente, de concessão, de autor nem de data de criação.' using errcode = '42501';
   end if;
   return new;
 end $$;
@@ -322,6 +333,7 @@ declare
   v_n int;
   v_linha text;
   v_msg text;
+  v_rod_ref text;
   g record;
   c_int constant text := '^[0-9]{1,9}$';
   c_num constant text := '^-?[0-9]+(\.[0-9]+)?$';
@@ -382,7 +394,8 @@ begin
     select e.n::int,
            btrim(x.aba),
            case when x.linha ~ c_int then x.linha::int end,
-           btrim(x.rodovia), upper(btrim(x.uf)), lower(btrim(x.sentido)), lower(btrim(x.pista)), btrim(x.faixa),
+           upper(btrim(regexp_replace(x.rodovia, '\s+', ' ', 'g'))), upper(btrim(x.uf)), lower(btrim(x.sentido)), lower(btrim(x.pista)),
+           upper(btrim(regexp_replace(x.faixa, '\s+', ' ', 'g'))),
            case when x.km_ini ~ c_num then x.km_ini::numeric end,
            case when x.km_fim ~ c_num then x.km_fim::numeric end,
            case when x.lat ~ c_num then x.lat::float8 end,
@@ -400,8 +413,10 @@ begin
              case when x.sentido is null or lower(btrim(x.sentido)) not in ('crescente', 'decrescente') then 'sentido inválido (use crescente ou decrescente)' end,
              case when x.pista is null or lower(btrim(x.pista)) not in ('principal', 'marginal') then 'pista inválida (use principal ou marginal)' end,
              case when coalesce(btrim(x.faixa), '') = '' then 'faixa ausente' end,
-             case when x.km_ini is null or x.km_ini !~ c_num then 'km inicial ausente ou inválido' end,
-             case when x.km_fim is null or x.km_fim !~ c_num then 'km final ausente ou inválido' end,
+             case when x.km_ini is null or x.km_ini !~ c_num then 'km inicial ausente ou inválido'
+                  when x.km_ini::numeric not between 0 and 9999.999 then 'km inicial fora da faixa (0 a 9999,999)' end,
+             case when x.km_fim is null or x.km_fim !~ c_num then 'km final ausente ou inválido'
+                  when x.km_fim::numeric not between 0 and 9999.999 then 'km final fora da faixa (0 a 9999,999)' end,
              case when x.lat is not null and x.lat !~ c_num then 'latitude inválida' end,
              case when x.lon is not null and x.lon !~ c_num then 'longitude inválida' end,
              case when x.parametro is null or upper(btrim(x.parametro)) not in ('IRI', 'ATR', 'D0', 'TRINCAS', 'BURACOS', 'IFI', 'ICP', 'DESNIVEL')
@@ -425,12 +440,17 @@ begin
     raise exception '%: %.', v_linha, v_msg using errcode = '22023';
   end if;
 
-  -- Conversão do km, uma vez por rodovia e UF.
+  -- Conversão do km, uma vez por rodovia e UF. A rodovia da carga já vem normalizada (maiúsculas, espaços acertados); a referência guarda o
+  -- nome como foi cadastrado (só sem espaço nas pontas), então a busca compara os dois normalizados e passa à conversão o nome da referência.
   for g in select distinct t.rodovia, t.uf from pav_carga_tmp t loop
+    v_rod_ref := coalesce((select r.rodovia from public.km_referencia r
+                            where r.projeto_id = v_camp.projeto_id and r.uf = g.uf
+                              and upper(btrim(regexp_replace(r.rodovia, '\s+', ' ', 'g'))) = g.rodovia
+                            order by (r.rodovia = g.rodovia) desc, r.rodovia limit 1), g.rodovia);
     update pav_carga_tmp t
        set trecho_snv = c.trecho_snv, km_snv_ini = c.km_snv_ini, km_snv_fim = c.km_snv_fim,
            km_per_ini = c.km_per_ini, km_per_fim = c.km_per_fim, afastamento_m = c.afastamento_m, metodo = c.metodo
-      from public.pavimento_converter(v_camp.projeto_id, g.rodovia, g.uf, v_ref, (
+      from public.pavimento_converter(v_camp.projeto_id, v_rod_ref, g.uf, v_ref, (
              select jsonb_agg(jsonb_build_object('n', q.n, 'km_ini', q.km_ini, 'km_fim', q.km_fim, 'lat', q.lat, 'lon', q.lon))
                from pav_carga_tmp q where q.rodovia = g.rodovia and q.uf = g.uf)) c
      where t.n = c.n;
@@ -443,12 +463,13 @@ begin
 
   -- Sobreposição dentro da carga, pelo km ESCRITO: o começo do segmento vem do GPS, então vizinhos se sobrepõem por alguns metros no km PER,
   -- mas no arquivo eles se encostam. Em cada grupo, ordenado pelo começo, uma leitura que começa antes do maior fim já visto se sobrepõe.
-  -- Segmento que começa onde outro termina não se sobrepõe; pontos no mesmo km não contam entre si.
+  -- Segmento que começa onde outro termina não se sobrepõe; pontos no mesmo km não contam entre si. Ponto na ponta de um segmento (início ou
+  -- fim) entra: no empate do começo o ponto vem antes do segmento, então só o ponto estritamente dentro encontra um fim maior que o seu km.
   select x.n, 'Aba ' || x.aba || ', linha ' || x.linha into v_n, v_linha
     from (select t.n, t.aba, t.linha, least(t.km_ini, t.km_fim) as ini,
                  max(greatest(t.km_ini, t.km_fim)) over (
                    partition by t.parametro, t.rodovia, t.uf, t.sentido, t.pista, t.faixa
-                   order by least(t.km_ini, t.km_fim), greatest(t.km_ini, t.km_fim) desc, t.n
+                   order by least(t.km_ini, t.km_fim), (t.km_ini = t.km_fim) desc, greatest(t.km_ini, t.km_fim) desc, t.n
                    rows between unbounded preceding and 1 preceding) as maior_fim
             from pav_carga_tmp t) x
    where x.maior_fim > x.ini

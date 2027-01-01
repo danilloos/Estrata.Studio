@@ -35989,6 +35989,9 @@ create function pg_temp.pv_lat(p_km numeric) returns float8 language sql as $$
   select ST_Y(ST_LineInterpolatePoint(geom, p_km / 10.0)) from public.km_referencia where rodovia = 'BR-999' and trecho_snv = 'T-A' $$;
 create function pg_temp.pv_lon(p_km numeric) returns float8 language sql as $$
   select ST_X(ST_LineInterpolatePoint(geom, p_km / 10.0)) from public.km_referencia where rodovia = 'BR-999' and trecho_snv = 'T-A' $$;
+-- Troca a rodovia de uma leitura do lote (para testar a normalização do texto).
+create function pg_temp.pv_rod(p_leit jsonb, p_rodovia text) returns jsonb language sql as $$
+  select jsonb_set(p_leit, '{rodovia}', to_jsonb(p_rodovia)) $$;
 create function pg_temp.pv_gravar(p_l text, p_camp text, p_arq text, p_sha int, p_leit jsonb) returns text language sql as $$
   select pg_temp.pv_msg(p_l, format('select public.gravar_carga_pavimento(%L, %L::jsonb, %L::jsonb)::text', p_camp,
     jsonb_build_object('arquivo_nome', p_arq, 'sha256', lpad(p_sha::text, 64, '0'), 'formato', 'padrao', 'referencia_km', 'PER')::text, p_leit::text)) $$;
@@ -36078,18 +36081,28 @@ end $$;
 
 -- C1646:uma linha sem correspondência de km desfaz a carga inteira (22023 com o número da linha, nada gravado); lista vazia e parâmetro inválido também.
 do $$
-declare r text; vazia text; param text; cargas int; leituras int; ok boolean;
+declare r text; vazia text; param text; cargas int; leituras int; neg text; gde text; fim text; limite text; ok boolean;
 begin
   perform pg_temp.pv_camp(5, 'Carga recusada');
   r := pg_temp.pv_gravar('G', pg_temp.pv_id(5), 'c1646.csv', 5, jsonb_build_array(
     pg_temp.pv_l(2, 1.0, 1.2, 1), pg_temp.pv_l(3, 1.2, 1.4, 1), pg_temp.pv_l(4, 50.0, 50.2, 1)));
   vazia := pg_temp.pv_gravar('G', pg_temp.pv_id(5), 'c1646b.csv', 6, '[]'::jsonb);
   param := pg_temp.pv_gravar('G', pg_temp.pv_id(5), 'c1646c.csv', 7, jsonb_build_array(pg_temp.pv_l(2, 1.0, 1.2, 1), pg_temp.pv_l(3, 1.2, 1.4, 1, 'XYZ')));
+  -- Km com formato certo e fora da faixa (0 a 9999,999): a mensagem traz a aba, a linha e o campo; o limite de cima ainda passa pela validação.
+  neg := pg_temp.pv_gravar('G', pg_temp.pv_id(5), 'c1646d.csv', 8, jsonb_build_array(pg_temp.pv_l(2, 1.0, 1.2, 1), pg_temp.pv_l(3, -0.5, 0.2, 1)));
+  gde := pg_temp.pv_gravar('G', pg_temp.pv_id(5), 'c1646e.csv', 9, jsonb_build_array(pg_temp.pv_l(2, 99999999999, 99999999999.2, 1)));
+  fim := pg_temp.pv_gravar('G', pg_temp.pv_id(5), 'c1646f.csv', 10, jsonb_build_array(pg_temp.pv_l(2, 1.0, 1.2, 1), pg_temp.pv_l(3, 1.2, 10000, 1)));
+  limite := pg_temp.pv_gravar('G', pg_temp.pv_id(5), 'c1646g.csv', 11, jsonb_build_array(pg_temp.pv_l(2, 9999.999, 9999.999, 1)));
   select count(*) into cargas from public.carga_pavimento where campanha_id = pg_temp.pv_id(5)::uuid;
   select count(*) into leituras from public.leitura_pavimento where campanha_id = pg_temp.pv_id(5)::uuid;
-  ok := r like 'E:22023:%Aba A1, linha 4%' and vazia like 'E:22023:%' and param like 'E:22023:%Aba A1, linha 3%' and cargas = 0 and leituras = 0;
+  ok := r like 'E:22023:%Aba A1, linha 4%' and vazia like 'E:22023:%' and param like 'E:22023:%Aba A1, linha 3%' and cargas = 0 and leituras = 0
+    and neg like 'E:22023:Aba A1, linha 3: km inicial fora da faixa (0 a 9999,999)%'
+    and gde like 'E:22023:Aba A1, linha 2: km inicial fora da faixa (0 a 9999,999); km final fora da faixa (0 a 9999,999)%'
+    and fim like 'E:22023:Aba A1, linha 3: km final fora da faixa (0 a 9999,999)%'
+    and limite like 'E:22023:Aba A1, linha 2: sem correspondência%';
   perform pg_temp.tp_res('C1646_0268_carga_inteira_ou_nada', coalesce(ok, false),
-    format('sem correspondência=%s · vazia=%s · parâmetro=%s · cargas=%s · leituras=%s', left(r, 90), left(vazia, 60), left(param, 60), cargas, leituras));
+    format('sem correspondência=%s · vazia=%s · parâmetro=%s · cargas=%s · leituras=%s · km negativo=%s · km enorme=%s · km final 10000=%s · km 9999,999=%s',
+      left(r, 90), left(vazia, 60), left(param, 60), cargas, leituras, left(neg, 90), left(gde, 140), left(fim, 90), left(limite, 60)));
 exception when others then perform pg_temp.tp_res('C1646_0268_carga_inteira_ou_nada', false, 'erro: ' || sqlerrm);
 end $$;
 
@@ -36097,6 +36110,7 @@ end $$;
 -- e ponto em outro km entram); dentro da carga a sobreposição é 22023 e o ponto repetido no mesmo km (FWD) entra; depois de cancelar a primeira carga o segundo arquivo entra.
 do $$
 declare ca text := pg_temp.pv_id(6); a text; b text; c text; d text; e text; f text; g text; h text; canc text; c2 text; a2 text; ok boolean;
+  pt_ok text; pt_dentro text; n1 text; n2 text; n3 text; n4 text; rod text;
 begin
   perform pg_temp.pv_camp(6, 'Sobreposição');
   a := pg_temp.pv_gravar('G', ca, 'a.csv', 10, jsonb_build_array(pg_temp.pv_l(2, 1.0, 1.2, 1), pg_temp.pv_l(3, 1.2, 1.4, 1)));
@@ -36110,11 +36124,27 @@ begin
   canc := pg_temp.pv_cancelar('G', pg_temp.pv_cid(ca, 'a.csv'), 'Arquivo errado');
   c2 := pg_temp.pv_gravar('G', ca, 'c.csv', 11, jsonb_build_array(pg_temp.pv_l(2, 1.1, 1.3, 1)));
   a2 := pg_temp.pv_gravar('G', ca, 'a2.csv', 10, jsonb_build_array(pg_temp.pv_l(2, 3.0, 3.2, 1)));
+  -- Na mesma carga, ponto na ponta do segmento (início ou fim) entra, segmentos que só se tocam entram e pontos no mesmo km entram;
+  -- ponto estritamente dentro do segmento é 22023.
+  pt_ok := pg_temp.pv_gravar('G', ca, 'i.csv', 17, jsonb_build_array(
+    pg_temp.pv_l(2, 12.0, 12.2, 1), pg_temp.pv_l(3, 12.0, 12.0, 1), pg_temp.pv_l(4, 12.2, 12.2, 1),
+    pg_temp.pv_l(5, 12.2, 12.4, 1), pg_temp.pv_l(6, 12.2, 12.2, 2)));
+  pt_dentro := pg_temp.pv_gravar('G', ca, 'j.csv', 18, jsonb_build_array(pg_temp.pv_l(2, 13.0, 13.2, 1), pg_temp.pv_l(3, 13.1, 13.1, 1)));
+  -- Rodovia e faixa são normalizadas (maiúsculas, pontas sem espaço, espaços internos repetidos viram um): " br-999 " e "f1" são a mesma rodovia e a mesma faixa.
+  n1 := pg_temp.pv_gravar('G', ca, 'm.csv', 19, jsonb_build_array(pg_temp.pv_l(2, 14.0, 14.2, 1)));
+  n2 := pg_temp.pv_gravar('G', ca, 'n.csv', 20, jsonb_build_array(pg_temp.pv_rod(pg_temp.pv_l(2, 14.0, 14.2, 1, 'IRI', '2027-01-15', ' f1 '), ' br-999 ')));
+  n3 := pg_temp.pv_gravar('G', ca, 'o.csv', 21, jsonb_build_array(
+    pg_temp.pv_l(2, 15.0, 15.2, 1, 'IRI', '2027-01-15', 'Faixa  A'), pg_temp.pv_rod(pg_temp.pv_l(3, 15.1, 15.3, 1, 'IRI', '2027-01-15', ' faixa a'), ' Br-999')));
+  n4 := pg_temp.pv_gravar('G', ca, 'p.csv', 22, jsonb_build_array(pg_temp.pv_rod(pg_temp.pv_l(2, 16.0, 16.2, 1, 'IRI', '2027-01-15', ' f1 '), ' br-999 ')));
+  select rodovia || '/' || faixa into rod from public.leitura_pavimento where carga_id = pg_temp.pv_cid(ca, 'p.csv')::uuid;
   ok := pg_temp.pv_ok(a) and b like 'E:23505:%' and c like 'E:23505:%' and pg_temp.pv_ok(d) and pg_temp.pv_ok(e) and f like 'E:22023:%Aba A1, linha 3%'
-    and pg_temp.pv_ok(g) and h like 'E:23505:%' and canc = '' and pg_temp.pv_ok(c2) and pg_temp.pv_ok(a2);
+    and pg_temp.pv_ok(g) and h like 'E:23505:%' and canc = '' and pg_temp.pv_ok(c2) and pg_temp.pv_ok(a2)
+    and pg_temp.pv_ok(pt_ok) and pt_dentro like 'E:22023:%Aba A1, linha 3%'
+    and pg_temp.pv_ok(n1) and n2 like 'E:23505:%' and n3 like 'E:22023:%Aba A1, linha 3%' and pg_temp.pv_ok(n4) and rod = 'BR-999/F1';
   perform pg_temp.tp_res('C1647_0268_duplicidade_e_sobreposicao', coalesce(ok, false),
-    format('a=%s · mesmo sha=%s · sobreposta=%s · encosta=%s · outra faixa=%s · na carga=%s · ponto repetido=%s · ponto de outra carga=%s · cancelou=%s · depois entra=%s · sha liberado=%s',
-      left(a, 8), left(b, 8), left(c, 8), left(d, 8), left(e, 8), left(f, 60), left(g, 8), left(h, 8), canc, left(c2, 8), left(a2, 8)));
+    format('a=%s · mesmo sha=%s · sobreposta=%s · encosta=%s · outra faixa=%s · na carga=%s · ponto repetido=%s · ponto de outra carga=%s · cancelou=%s · depois entra=%s · sha liberado=%s · pontos nas pontas=%s · ponto dentro=%s · rodovia/faixa normalizadas (outra carga)=%s · (mesma carga)=%s · gravada como=%s',
+      left(a, 8), left(b, 8), left(c, 8), left(d, 8), left(e, 8), left(f, 60), left(g, 8), left(h, 8), canc, left(c2, 8), left(a2, 8),
+      left(pt_ok, 60), left(pt_dentro, 60), left(n2, 40), left(n3, 60), rod));
 exception when others then perform pg_temp.tp_res('C1647_0268_duplicidade_e_sobreposicao', false, 'erro: ' || sqlerrm);
 end $$;
 
@@ -36208,6 +36238,7 @@ end $$;
 -- não troca de concessão (42501 do gatilho) e sem carga é apagada; renomear entra.
 do $$
 declare cid text; r text; carga text; canc text; n_camp int; n_ins int; n_upd int; sem_proj int; apagar text; trocar text; renomear text; livre text; ok boolean;
+  au1 text; au2 text; au3 text; au4 text; autor text; efem uuid := '00000000-0000-0000-0000-0000000a2681'; cefem uuid := '00000000-0000-0000-0000-000000268c91'; apagou boolean; criado text;
 begin
   cid := pg_temp.pv_msg('G', $q$insert into public.campanha_pavimento (tenant_id, projeto_id, nome) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c950', 'Campanha auditada') returning id::text$q$);
   r := pg_temp.pv_gravar('G', cid, 'c1651.csv', 40, jsonb_build_array(pg_temp.pv_l(2, 1.0, 1.2, 1)));
@@ -36227,18 +36258,34 @@ begin
   renomear := pg_temp.pv_msg('G', format($q$with u as (update public.campanha_pavimento set nome = 'Campanha renomeada' where id = %L returning 1) select count(*)::text from u$q$, cid));
   perform pg_temp.pv_camp(10, 'Sem carga');
   livre := pg_temp.pv_msg('G', format($q$with d as (delete from public.campanha_pavimento where id = %L returning 1) select count(*)::text from d$q$, pg_temp.pv_id(10)));
+  -- O autor e a data de criação não mudam por quem escreve na concessão (nem para outra pessoa, nem para o próprio, nem para nulo).
+  au1 := pg_temp.pv_msg('G', format($q$update public.campanha_pavimento set criado_por = %L where id = %L returning id::text$q$, pg_temp.pv_u('A'), cid));
+  au2 := pg_temp.pv_msg('A', format($q$update public.campanha_pavimento set criado_por = %L where id = %L returning id::text$q$, pg_temp.pv_u('A'), cid));
+  au3 := pg_temp.pv_msg('G', format($q$update public.campanha_pavimento set criado_por = null where id = %L returning id::text$q$, cid));
+  au4 := pg_temp.pv_msg('G', format($q$update public.campanha_pavimento set criado_em = now() - interval '1 day' where id = %L returning id::text$q$, cid));
+  select criado_por::text into autor from public.campanha_pavimento where id = cid::uuid;
+  -- Apagar o usuário continua funcionando: a chave estrangeira zera o autor (`on delete set null`) sem esbarrar no gatilho.
+  insert into public.app_user (id, tenant_id, nome, email, is_tenant_admin, criado_em)
+  values (efem, '00000000-0000-0000-0000-0000000000a1', 'Efêmero 0268', 'x2681@pavicycle.test', false, '2022-02-01');
+  insert into public.campanha_pavimento (id, tenant_id, projeto_id, nome, criado_por)
+  values (cefem, '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c950', 'Autor apagado', efem);
+  delete from public.app_user where id = efem;
+  select (count(*) = 1 and bool_and(criado_por is null)) into apagou from public.campanha_pavimento where id = cefem;
+  criado := pg_temp.pv_msg('G', format($q$with u as (update public.campanha_pavimento set observacao = 'ok' where id = %L returning 1) select count(*)::text from u$q$, cefem));
   ok := pg_temp.pv_ok(cid) and pg_temp.pv_ok(r) and canc = '' and n_camp = 1 and n_ins = 1 and n_upd = 1 and sem_proj = 0
-    and apagar like 'E:23503:%' and trocar like 'E:42501:%concess%' and renomear = '1' and livre = '1';
+    and apagar like 'E:23503:%' and trocar like 'E:42501:%concess%' and renomear = '1' and livre = '1'
+    and au1 like 'E:42501:%' and au2 like 'E:42501:%' and au3 like 'E:42501:%' and au4 like 'E:42501:%' and autor = pg_temp.pv_u('G')
+    and coalesce(apagou, false) and criado = '1';
   perform pg_temp.tp_res('C1651_0268_auditoria_e_campanha_protegida', coalesce(ok, false),
-    format('auditoria campanha/carga/cancelamento=%s/%s/%s · sem concessão=%s · apagar com carga=%s · trocar de concessão=%s · renomear=%s · apagar sem carga=%s',
-      n_camp, n_ins, n_upd, sem_proj, left(apagar, 8), left(trocar, 60), renomear, livre));
+    format('auditoria campanha/carga/cancelamento=%s/%s/%s · sem concessão=%s · apagar com carga=%s · trocar de concessão=%s · renomear=%s · apagar sem carga=%s · trocar autor=%s · tomar autoria=%s · zerar autor=%s · trocar data=%s · autor final=%s · autor apagado vira nulo=%s · campanha segue editável=%s',
+      n_camp, n_ins, n_upd, sem_proj, left(apagar, 8), left(trocar, 60), renomear, livre, left(au1, 8), left(au2, 8), left(au3, 8), left(au4, 8), autor, apagou, criado));
 exception when others then perform pg_temp.tp_res('C1651_0268_auditoria_e_campanha_protegida', false, 'erro: ' || sqlerrm);
 end $$;
 
 -- C1652: o começo do segmento vem do GPS, então vizinhos se sobrepõem por poucos metros no km PER. Na mesma carga a comparação é pelo km escrito (ponta com ponta entra);
 -- em outra carga a folga é o menor entre 0,05 km e metade da menor extensão: 5 m de folga entra, metade do segmento é 23505.
 do $$
-declare ca text := pg_temp.pv_id(11); a text; b text; c text; sobrepoe boolean; n_coord int; ok boolean;
+declare ca text := pg_temp.pv_id(11); a text; b text; c text; sobrepoe boolean; n_coord int; ok boolean; seg text; p_ini_ok text; p_ini_no text; p_fim_ok text; p_fim_no text;
 begin
   perform pg_temp.pv_camp(11, 'Folga do GPS');
   a := pg_temp.pv_gravar('G', ca, 'a.csv', 60, jsonb_build_array(
@@ -36252,17 +36299,33 @@ begin
     from public.leitura_pavimento x join public.leitura_pavimento y on y.carga_id = x.carga_id and y.linha = 3 and x.linha = 2
    where x.campanha_id = ca::uuid;
   select count(*) into n_coord from public.leitura_pavimento where campanha_id = ca::uuid and metodo_km = 'coordenada';
-  ok := pg_temp.pv_ok(a) and pg_temp.pv_ok(b) and c like 'E:23505:%' and sobrepoe and n_coord = 3;
+  -- Ponto contra segmento de outra carga: a 0,04 km para dentro da ponta (início ou fim) entra; a 0,06 km é 23505.
+  seg := pg_temp.pv_gravar('G', ca, 'seg.csv', 63, jsonb_build_array(pg_temp.pv_l(2, 6.0, 6.5, 1)));
+  p_ini_ok := pg_temp.pv_gravar('G', ca, 'p1.csv', 64, jsonb_build_array(pg_temp.pv_l(2, 6.04, 6.04, 1)));
+  p_ini_no := pg_temp.pv_gravar('G', ca, 'p2.csv', 65, jsonb_build_array(pg_temp.pv_l(2, 6.06, 6.06, 1)));
+  p_fim_ok := pg_temp.pv_gravar('G', ca, 'p3.csv', 66, jsonb_build_array(pg_temp.pv_l(2, 6.46, 6.46, 1)));
+  p_fim_no := pg_temp.pv_gravar('G', ca, 'p4.csv', 67, jsonb_build_array(pg_temp.pv_l(2, 6.44, 6.44, 1)));
+  ok := pg_temp.pv_ok(a) and pg_temp.pv_ok(b) and c like 'E:23505:%' and sobrepoe and n_coord = 3
+    and pg_temp.pv_ok(seg) and pg_temp.pv_ok(p_ini_ok) and p_ini_no like 'E:23505:%' and pg_temp.pv_ok(p_fim_ok) and p_fim_no like 'E:23505:%';
   perform pg_temp.tp_res('C1652_0268_folga_do_gps_na_sobreposicao', coalesce(ok, false),
-    format('vizinhas na carga=%s · vizinha de outra carga=%s · metade do segmento=%s · sobreposição no PER=%s · por coordenada=%s', left(a, 8), left(b, 8), left(c, 60), sobrepoe, n_coord));
+    format('vizinhas na carga=%s · vizinha de outra carga=%s · metade do segmento=%s · sobreposição no PER=%s · por coordenada=%s · ponto a 0,04 do início=%s · a 0,06=%s · a 0,04 do fim=%s · a 0,06=%s',
+      left(a, 8), left(b, 8), left(c, 60), sobrepoe, n_coord, left(p_ini_ok, 8), left(p_ini_no, 8), left(p_fim_ok, 8), left(p_fim_no, 8)));
 exception when others then perform pg_temp.tp_res('C1652_0268_folga_do_gps_na_sobreposicao', false, 'erro: ' || sqlerrm);
 end $$;
 
 -- C1653: a linha se repete entre abas do mesmo arquivo (entra); a mesma aba com a mesma linha duas vezes dá 22023 com o nome da aba; o resumo separa principal e marginal.
 do $$
-declare ca text := pg_temp.pv_id(12); abas text; rep text; linhas text; pistas text; ok boolean;
+declare ca text := pg_temp.pv_id(12); abas text; rep text; linhas text; pistas text; ok boolean; refmista text; rod_mista text;
 begin
   perform pg_temp.pv_camp(12, 'Abas');
+  -- Referência guardada com maiúsculas e minúsculas misturadas: a normalização da rodovia da carga não pode quebrar a busca por ela.
+  insert into public.km_referencia (tenant_id, projeto_id, rodovia, uf, versao_snv, trecho_snv, km_snv_ini, km_snv_fim, km_per_ini, km_per_fim, geom, fonte)
+  values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c950', 'Br-998', 'BA', '202607A', 'T-M', 0, 10, 0, 10,
+          ST_SetSRID(ST_GeomFromText('LINESTRING(-40 0, -39.9 0)'), 4326), 'teste');
+  perform pg_temp.pv_camp(13, 'Referência com caixa mista');
+  refmista := pg_temp.pv_gravar('G', pg_temp.pv_id(13), 'mista.xlsx', 72, jsonb_build_array(
+    pg_temp.pv_rod(pg_temp.pv_l(2, 1.0, 1.2, 1, 'IRI', '2027-01-15', 'F1', 'principal', 'Norte'), '  br-998 ')));
+  select string_agg(rodovia, ',') into rod_mista from public.leitura_pavimento where campanha_id = pg_temp.pv_id(13)::uuid;
   abas := pg_temp.pv_gravar('G', ca, 'abas.xlsx', 70, jsonb_build_array(
     pg_temp.pv_l(7, 1.0, 1.2, 1, 'IRI', '2027-01-15', 'F1', 'principal', 'Norte'),
     pg_temp.pv_l(7, 1.0, 1.2, 1, 'IRI', '2027-01-15', 'F1', 'marginal', 'Sul')));
@@ -36271,9 +36334,10 @@ begin
     pg_temp.pv_l(7, 4.0, 4.2, 1, 'IRI', '2027-01-15', 'F1', 'principal', 'Norte')));
   select string_agg(aba || ':' || linha, ',' order by aba) into linhas from public.leitura_pavimento where campanha_id = ca::uuid;
   select string_agg(pista, ',' order by pista desc) into pistas from public.vw_campanha_pavimento_resumo where campanha_id = ca::uuid;
-  ok := pg_temp.pv_ok(abas) and rep like 'E:22023:%Aba Norte, linha 7%' and linhas = 'Norte:7,Sul:7' and pistas = 'principal,marginal';
+  ok := pg_temp.pv_ok(abas) and rep like 'E:22023:%Aba Norte, linha 7%' and linhas = 'Norte:7,Sul:7' and pistas = 'principal,marginal'
+    and pg_temp.pv_ok(refmista) and rod_mista = 'BR-998';
   perform pg_temp.tp_res('C1653_0268_linha_repetida_entre_abas', coalesce(ok, false),
-    format('duas abas=%s · mesma aba=%s · gravadas=%s · resumo por pista=%s', left(abas, 8), left(rep, 70), linhas, pistas));
+    format('duas abas=%s · mesma aba=%s · gravadas=%s · resumo por pista=%s · referência com caixa mista=%s · gravada como=%s', left(abas, 8), left(rep, 70), linhas, pistas, left(refmista, 70), rod_mista));
 exception when others then perform pg_temp.tp_res('C1653_0268_linha_repetida_entre_abas', false, 'erro: ' || sqlerrm);
 end $$;
 
