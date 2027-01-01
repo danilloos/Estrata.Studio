@@ -34,6 +34,8 @@ vi.mock("../AplicacoesDoDia", () => ({
   ),
 }));
 
+vi.mock("@/lib/cadastro/pendentes", () => ({ cadastrosPendentes: async () => [] }));
+
 import DescargaPage from "../page";
 
 beforeEach(() => {

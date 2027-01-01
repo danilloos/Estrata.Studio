@@ -7,9 +7,11 @@
  */
 
 import { CadastroFlutuante } from "@/components/ui/CadastroFlutuante";
+import { CadastrosPendentes } from "@/components/cadastro/CadastrosPendentes";
 import { CaminhaoFormPanel } from "@/components/caminhao/CaminhaoFormPanel";
 import { requireUser, getActiveObraId, podeCadastrarCaminhao, podeVerMotorista } from "@/lib/auth";
 import { listCaminhoes, listEmpreiteirasHabilitadas } from "@/lib/caminhao/queries";
+import { cadastrosPendentes } from "@/lib/cadastro/pendentes";
 import { CaminhaoListagem } from "./CaminhaoListagem";
 
 export default async function CaminhoesPage() {
@@ -23,6 +25,7 @@ export default async function CaminhoesPage() {
     podeCadastrarCaminhao(),
     podeVerMotorista(),
   ]);
+  const cadastros = obraId && podeCadastrar && opcoes.length === 0 ? await cadastrosPendentes(obraId) : [];
 
   return (
     <div className="p-4 lg:p-6 max-w-[900px] mx-auto space-y-5" data-testid="caminhoes-page">
@@ -46,6 +49,7 @@ export default async function CaminhoesPage() {
         )}
       </header>
 
+      <CadastrosPendentes pendencias={cadastros} obraId={obraId} tipos={["sem_empreiteira"]} />
       <CaminhaoListagem rows={rows} empreiteiras={opcoes} podeCadastrar={podeCadastrar} verMotorista={verMotorista} />
     </div>
   );

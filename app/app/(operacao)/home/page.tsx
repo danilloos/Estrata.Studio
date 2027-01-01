@@ -1,4 +1,5 @@
 import { HomeMapFirst } from "@/components/home/HomeMapFirst";
+import { CadastrosPendentes } from "@/components/cadastro/CadastrosPendentes";
 import { AcessosDaObra, AvisoAcesso, AvisoPacote } from "@/components/home/AcessosDaObra";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -12,6 +13,7 @@ import {
   TEXTO_AVISO_SEM_ACESSO_TELA,
   TEXTO_AVISO_SEM_RELATORIOS,
 } from "@/lib/home/schema";
+import { cadastrosPendentes } from "@/lib/cadastro/pendentes";
 import { getObraNc } from "@/lib/mapas/queries";
 import { countTarefasAtivasUsuario } from "@/lib/tarefa/queries";
 import { contar } from "@/lib/domain/testemunho/envio";
@@ -62,7 +64,7 @@ export default async function HomePage({
     const decide = testemunhos + amostras > 0 && (await podeCancelarRemessa(projetoId));
     return { nome: data?.nome ?? null, avisosTestemunho: decide ? testemunhos : 0, avisosAmostra: decide ? amostras : 0 };
   };
-  const [{ nome: obraNome, avisosTestemunho, avisosAmostra }, tarefasAtivas, kpis, cadeia, alertas, trechos, obraNc, acessos, gmmMudada, avisoLigante] = await Promise.all([
+  const [{ nome: obraNome, avisosTestemunho, avisosAmostra }, tarefasAtivas, kpis, cadeia, alertas, trechos, obraNc, acessos, gmmMudada, avisoLigante, cadastros] = await Promise.all([
     lerObra(),
     countTarefasAtivasUsuario(),
     getHomeKpis(activeObraId, verRelatorios),
@@ -77,6 +79,8 @@ export default async function HomePage({
     podeValidarFicha(activeObraId).then((pode) => (pode ? fichasComGmmMudada(activeObraId) : [])),
     // Saldo de ligante baixo ou negativo nas usinas que a sessão gere: só avisa, nunca bloqueia (DECISÃO-481).
     contasComAviso(),
+    // Cadastro que trava o trabalho de quem está na sessão, com o atalho ou o nome de quem resolve (DECISÃO-524).
+    cadastrosPendentes(activeObraId),
   ]);
   const { pacote } = acessos;
   const temAcessos = acessos.acessos.length > 0 || acessos.principal !== null || !!pacote;
@@ -88,7 +92,7 @@ export default async function HomePage({
 
   return (
     <>
-      {(temAcessos || avisosTestemunho > 0 || avisosAmostra > 0 || gmmMudada.length > 0 || avisoLigante || avisoSemRelatorios || avisoSemAcessoTela) && (
+      {(temAcessos || avisosTestemunho > 0 || avisosAmostra > 0 || gmmMudada.length > 0 || avisoLigante || avisoSemRelatorios || avisoSemAcessoTela || cadastros?.length !== 0) && (
         <div className="flex flex-col gap-3 px-4 pt-5 lg:px-8 lg:pt-7 max-w-[1600px] mx-auto">
           {avisoSemRelatorios && (
             <aside role="status" data-aviso-sem-relatorios className="rounded-card bg-section-overview px-4 py-3 text-forest-ink">
@@ -100,6 +104,7 @@ export default async function HomePage({
               <p className="text-app-body">{TEXTO_AVISO_SEM_ACESSO_TELA}</p>
             </aside>
           )}
+          <CadastrosPendentes pendencias={cadastros} obraId={activeObraId} titulo="Cadastros que faltam" />
           {avisosTestemunho > 0 && (
             <aside role="status" className="rounded-card bg-section-overview px-4 py-1 text-forest-ink">
               <Link href="/sondagens/testemunho/envios" className="inline-flex min-h-[44px] items-center text-app-body underline underline-offset-2">

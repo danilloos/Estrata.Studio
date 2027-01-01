@@ -7,6 +7,10 @@ vi.mock("@/lib/auth", () => ({ requireUser: vi.fn().mockResolvedValue({ id: "u1"
 vi.mock("@/lib/testemunho/envio", () => ({ listarEnvios: h.listar }));
 vi.mock("@/lib/testemunho/recebimento", () => ({ laboratorioLigado: h.ligado }));
 
+vi.mock("@/lib/cadastro/pendentes", () => ({
+  cadastrosPendentes: async () => [{ tipo: "pessoa_sem_laboratorio", itens: [], posso_resolver: false, resolvem: ["Ana"] }],
+}));
+
 import RecebimentoPage from "../page";
 
 const envio = (extra = {}) => ({
@@ -42,6 +46,7 @@ describe("/recebimento", () => {
     h.ligado.mockResolvedValue(false);
     await abrir();
     expect(screen.getByText(/administrador/i)).toBeInTheDocument();
+    expect(screen.getByText("Quem resolve: Ana.")).toBeInTheDocument();
   });
 
   it("ligado e sem envio: vazio normal; leitura que falha é erro", async () => {

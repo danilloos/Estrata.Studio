@@ -7,6 +7,8 @@ import clsx from "clsx";
 
 import { QrScanner } from "@/components/ui/QrScanner";
 import { Modal } from "@/components/ui/Modal";
+import { CadastrosPendentes } from "@/components/cadastro/CadastrosPendentes";
+import type { CadastroPendente } from "@/lib/domain/cadastro_pendente";
 import { computeCalibracaoStatus } from "@/lib/equipamento/status";
 import {
   CATEGORIAS,
@@ -99,7 +101,7 @@ export function NovaFichaWizard({
   feCodes,
   tracos = [],
   obraSelecionada,
-  podeConfigurarEtapas = false,
+  cadastros = [],
 }: {
   equipamentoInicial: EquipamentoResumo | null;
   codigoInicial: string | null;
@@ -110,8 +112,8 @@ export function NovaFichaWizard({
   /** Misturas da concessão da obra; aparecem só no ensaio de mistura asfáltica. */
   tracos?: readonly TracoOpcao[];
   obraSelecionada: string;
-  /** Admin pode cadastrar etapa em /admin/obras/[id] — habilita o link do aviso "Obra sem etapa". */
-  podeConfigurarEtapas?: boolean;
+  /** Cadastros que faltam na obra escolhida; `null` = a leitura falhou. */
+  cadastros?: CadastroPendente[] | null;
 }) {
   const router = useRouter();
   const [step, setStep] = useState(equipamentoInicial ? 2 : 1);
@@ -429,12 +431,6 @@ export function NovaFichaWizard({
                     </option>
                   ))}
                 </select>
-                {trechos.length === 0 && (
-                  <p className="text-app-label text-lichen mt-1">
-                    Peça ao Admin Cliente/Master para cadastrar um trecho em
-                    Administração → Obras.
-                  </p>
-                )}
               </div>
 
               <div>
@@ -458,23 +454,9 @@ export function NovaFichaWizard({
                     </option>
                   ))}
                 </select>
-                {etapas.length === 0 && (
-                  <div role="alert" className="mt-1 text-app-label text-status-warn-text">
-                    <p className="font-semibold">Obra sem etapa</p>
-                    <p>
-                      A ficha precisa de uma etapa da obra, e esta obra ainda não tem nenhuma.
-                      {podeConfigurarEtapas
-                        ? " Cadastre a etapa e volte para criar a ficha."
-                        : " Peça ao administrador do cliente para cadastrar a etapa."}
-                    </p>
-                    {podeConfigurarEtapas && (
-                      <Link href={`/admin/obras/${obraId}`} className="underline font-medium">
-                        Cadastrar etapas da obra
-                      </Link>
-                    )}
-                  </div>
-                )}
               </div>
+
+              <CadastrosPendentes pendencias={cadastros} obraId={obraId} tipos={["sem_trecho", "sem_etapa"]} />
 
               <div>
                 <label htmlFor="nova-ficha-comentario" className={labelCls}>

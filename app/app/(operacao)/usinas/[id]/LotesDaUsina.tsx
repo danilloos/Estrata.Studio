@@ -7,6 +7,8 @@
  */
 
 import { useState } from "react";
+import { CadastrosPendentes, QuemResolveCadastro } from "@/components/cadastro/CadastrosPendentes";
+import type { CadastroPendente } from "@/lib/domain/cadastro_pendente";
 import { ReabrirIcon } from "@/components/icons/acao";
 import { useRouter } from "next/navigation";
 import { abrirLoteAction, fecharLoteAction, reabrirLoteAction } from "@/lib/lote/ciclo/actions";
@@ -15,6 +17,9 @@ import { formatDate, hojeLocal } from "@/lib/domain/format";
 import { inputCls } from "@/components/ui/inputCls";
 
 export interface LotesDaUsinaProps {
+  obraId: string;
+  /** Cadastros que faltam para abrir lote; `null` = a leitura falhou. */
+  cadastros: CadastroPendente[] | null;
   usinaId: string;
   usinaCodigo: string | null;
   lotes: LoteCicloRow[];
@@ -27,7 +32,7 @@ export interface LotesDaUsinaProps {
 
 const FALHA = "Falha ao concluir. Tente de novo.";
 
-export function LotesDaUsina({ usinaId, usinaCodigo, lotes, dosagens, hoje, podeAbrir, podeReabrir }: LotesDaUsinaProps) {
+export function LotesDaUsina({ obraId, cadastros, usinaId, usinaCodigo, lotes, dosagens, hoje, podeAbrir, podeReabrir }: LotesDaUsinaProps) {
   const router = useRouter();
   const [dosagemId, setDosagemId] = useState("");
   const [data, setData] = useState(hoje);
@@ -82,8 +87,13 @@ export function LotesDaUsina({ usinaId, usinaCodigo, lotes, dosagens, hoje, pode
       <h2 className="font-sans font-semibold text-forest-ink text-sm">Lotes</h2>
 
       {podeAbrir && !usinaCodigo && (
-        <p className="text-app-label text-status-warn-text">Defina o código da usina para abrir lotes.</p>
+        <div>
+          <p className="text-app-body text-status-warn-text">Defina o código da usina para abrir lotes.</p>
+          <QuemResolveCadastro pendencias={cadastros} obraId={obraId} tipo="usina_sem_codigo" />
+        </div>
       )}
+
+      {podeAbrir && <CadastrosPendentes pendencias={cadastros} obraId={obraId} tipos={["sem_mistura"]} />}
 
       {podeAbrir && usinaCodigo && (
         <div className="flex flex-wrap items-end gap-3">

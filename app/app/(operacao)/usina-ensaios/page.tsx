@@ -1,4 +1,6 @@
 import { listAccessibleObras, podeEscrever, requireActiveObra, SO_CONSULTA } from "@/lib/auth";
+import { CadastrosPendentes } from "@/components/cadastro/CadastrosPendentes";
+import { cadastrosPendentes } from "@/lib/cadastro/pendentes";
 import { listUsinasCRUD } from "@/lib/usina/queries";
 import { listNfesPendentesEnsaio, getNfeById } from "@/lib/nfe/queries";
 import { listFeCodes, FICHA_CATALOG } from "@/lib/domain/ficha_catalogo";
@@ -77,6 +79,8 @@ export default async function UsinaEnsaiosPage(
     }
   }
 
+  const cadastros = usinas.length === 0 && !nfeFixa ? await cadastrosPendentes(obraId) : [];
+
   let nfes: NfeOption[] = [];
   if (usinaParam && !nfeFixa) {
     const rows = await listNfesPendentesEnsaio(obraId, usinaParam);
@@ -107,6 +111,7 @@ export default async function UsinaEnsaiosPage(
         </p>
       </header>
 
+      <CadastrosPendentes pendencias={cadastros} obraId={obraId} tipos={["sem_usina"]} />
       <UsinaEnsaiosWizard
         obraId={obraId}
         usinas={usinas}

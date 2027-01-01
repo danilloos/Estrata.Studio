@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { hojeLocal } from "@/lib/domain/format";
 import { AVISO_GPS_CHAVE } from "@/lib/lgpd/termos";
 
 // T-259: o aparelho já viu o aviso de localização (senão a janela espera o "Entendi" antes do GPS).
@@ -131,7 +132,8 @@ describe("DescargaForm", () => {
   });
 
   describe("T-272 F8: período de medição da aplicação nova", () => {
-    const mes = new Date().toISOString().slice(0, 7);
+    // Mês de Brasília, como no formulário: em UTC o teste falha na última noite do mês.
+    const mes = hojeLocal().slice(0, 7);
     const P1 = { id: "66666666-6666-4666-8666-666666666661", mes_referencia: `${mes}-01`, numero: 1, status: "aberto" };
     const P2 = { id: "66666666-6666-4666-8666-666666666662", mes_referencia: `${mes}-01`, numero: 2, status: "aberto" };
     const OUTRO = { id: "66666666-6666-4666-8666-666666666663", mes_referencia: "2000-01-01", numero: 1, status: "aberto" };

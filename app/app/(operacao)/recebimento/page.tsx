@@ -6,6 +6,8 @@
  */
 
 import Link from "next/link";
+import { QuemResolveCadastro } from "@/components/cadastro/CadastrosPendentes";
+import { cadastrosPendentes } from "@/lib/cadastro/pendentes";
 import { ehSoLaboratorio, getActiveObraContext, requireUser } from "@/lib/auth";
 import { formatDate } from "@/lib/domain/format";
 import type { SituacaoDoEnvio } from "@/lib/domain/testemunho/recebimento";
@@ -73,6 +75,7 @@ export default async function RecebimentoPage() {
 
   const lista = await listarEnvios(projetoId);
   const semLaboratorio = soLaboratorio && lista.ok && lista.envios.length === 0 && !(await laboratorioLigado(user.id));
+  const cadastros = semLaboratorio ? await cadastrosPendentes(null) : [];
 
   return (
     <div className="space-y-5 p-4 lg:p-6 max-w-[1400px] mx-auto">
@@ -90,6 +93,7 @@ export default async function RecebimentoPage() {
           <EmptyState
             titulo="Seu usuário ainda não tem laboratório"
             descricao="Peça ao administrador para escolher o seu laboratório no cadastro de usuários. Depois disso, os envios destinados a ele aparecem aqui."
+            acao={<QuemResolveCadastro pendencias={cadastros} obraId={null} tipo="pessoa_sem_laboratorio" />}
           />
         </div>
       ) : lista.envios.length === 0 ? (

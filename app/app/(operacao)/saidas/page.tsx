@@ -5,7 +5,9 @@
  * Botões e actions usam as mesmas funções de permissão (SEC-5 item 4).
  */
 import Link from "next/link";
+import { CadastrosPendentes } from "@/components/cadastro/CadastrosPendentes";
 import {
+  getActiveObraId,
   podeCadastrarCaminhao,
   podeEncerrarRetencao,
   podeRegistrarSaida,
@@ -25,6 +27,8 @@ import {
   listUsinasComCodigo,
 } from "@/lib/carga/queries";
 import { listCaminhoes, listEmpreiteirasHabilitadas } from "@/lib/caminhao/queries";
+import { cadastrosPendentes } from "@/lib/cadastro/pendentes";
+import type { TipoCadastro } from "@/lib/domain/cadastro_pendente";
 import { formatDecimal } from "@/lib/domain/format";
 import { APP_URL } from "@/lib/app-url";
 import { urlTicketCarga } from "@/lib/domain/carga/ticket";
@@ -76,9 +80,12 @@ export default async function SaidasPage({ searchParams }: { searchParams: Promi
       </header>
 
       {usinas.length === 0 && (
-        <p className="text-app-body text-lichen" data-testid="saidas-sem-usina">
-          Você não registra saída em nenhuma usina (fiscal da usina, gestor ou administrador).
-        </p>
+        <>
+          <p className="text-app-body text-lichen" data-testid="saidas-sem-usina">
+            Você não registra saída em nenhuma usina (fiscal da usina, gestor ou administrador).
+          </p>
+          <CadastroDaSaida tipos={["sem_usina", "usina_sem_codigo"]} />
+        </>
       )}
 
       {!usinaAtual && usinas.length > 0 && (
@@ -97,6 +104,12 @@ export default async function SaidasPage({ searchParams }: { searchParams: Promi
       {usinaAtual && <LotesOuSaida usinaId={usinaAtual.id} usinaNome={usinaAtual.nome} loteId={lote} variasUsinas={usinas.length > 1} />}
     </div>
   );
+}
+
+/** O cadastro que falta na obra ativa e impede a saída (DECISÃO-524). */
+async function CadastroDaSaida({ tipos }: { tipos: TipoCadastro[] }) {
+  const obraId = tipos.length > 0 ? await getActiveObraId() : null;
+  return obraId && <CadastrosPendentes pendencias={await cadastrosPendentes(obraId)} obraId={obraId} tipos={tipos} />;
 }
 
 /** Saídas da usina com pendência de conferência (DECISÃO-83): aviso para fiscal e gestor; toque abre a saída. */
@@ -135,7 +148,10 @@ async function LotesOuSaida({ usinaId, usinaNome, loteId, variasUsinas }: { usin
           {variasUsinas && <Link href="/saidas" className="min-h-[44px] inline-flex items-center underline">Trocar usina</Link>}
         </div>
         {lotes.length === 0 ? (
-          <p className="text-app-body text-lichen">Nenhum lote aberto. Abra o lote na tela da usina.</p>
+          <>
+            <p className="text-app-body text-lichen">Nenhum lote aberto. Abra o lote na tela da usina.</p>
+            <CadastroDaSaida tipos={["sem_mistura"]} />
+          </>
         ) : (
           <ul className="space-y-2" data-testid="saidas-lotes">
             {lotes.map((l) => (
@@ -178,6 +194,9 @@ async function LotesOuSaida({ usinaId, usinaNome, loteId, variasUsinas }: { usin
         </div>
         <Link href={`/saidas?usina=${usinaId}`} className="min-h-[44px] inline-flex items-center underline">Outro lote</Link>
       </div>
+      <CadastroDaSaida
+        tipos={[...(termometros.length === 0 ? (["sem_termometro"] as const) : []), ...(empreiteiras.length === 0 ? (["sem_empreiteira"] as const) : [])]}
+      />
       <SaidaForm
         usinaId={usinaId}
         loteId={loteAtual.id}

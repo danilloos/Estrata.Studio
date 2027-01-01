@@ -37,6 +37,7 @@ vi.mock("@/lib/bi/queries", () => ({ getProducaoAplicacaoMensal: async () => [],
 vi.mock("@/lib/lote/queries", () => ({ getUsinagemKpis: async () => ({}) }));
 vi.mock("@/lib/lote/ciclo/queries", () => ({ listLotesDaUsina: async () => [], listDosagensDaUsina: async () => [] }));
 vi.mock("@/lib/ligante_conta/resumo", () => ({ lerContasResumo: h.lerContasResumo }));
+vi.mock("@/lib/cadastro/pendentes", () => ({ cadastrosPendentes: async () => [] }));
 vi.mock("@/lib/nfe/queries", () => ({ listLigantes: async () => [] }));
 vi.mock("@/lib/tanque_ligante/queries", () => ({ listTanquesByUsina: h.listTanquesByUsina }));
 vi.mock("../UsinaFormPanel", () => ({ UsinaFormPanel: () => null }));
