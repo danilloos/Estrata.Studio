@@ -6,6 +6,12 @@ import { irPara, paginaInterativa } from "../lib/sessao";
 // (mesmo período de medição); a aplicação aberta há mais de 12 horas aparece em destaque ("Aberta há N horas. Feche informando
 // a área."), nunca fecha sozinha e fecha com a área. Os dados nascem dentro do caso (nada muda na semente compartilhada).
 
+// No dia 1º não existe dia anterior no mesmo mês, e aplicação com data futura não aparece na tela: o cenário só existe a partir do dia 2.
+test.skip(
+  new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "numeric" }).format() === "1",
+  "No dia 1º do mês não há outro dia do mesmo mês em que a aplicação pudesse ter sido aberta.",
+);
+
 /** Digita o código da carga e confere (o QR é só um atalho para o mesmo campo). */
 async function conferirCarga(page: Page, codigo: string): Promise<void> {
   await page.locator("#descarga-codigo").fill(codigo);
@@ -14,14 +20,11 @@ async function conferirCarga(page: Page, codigo: string): Promise<void> {
 }
 
 /**
- * Faz a aplicação semeada parecer aberta há 13 horas, em OUTRO dia do mês atual: dia 1 do mês (ou dia 2, se hoje for dia 1; a regra
- * vale nos dois sentidos, então o caso não depende da data da execução). Devolve a data no formato da tela (dd/mm/aaaa).
+ * Faz a aplicação semeada parecer aberta há 13 horas, em OUTRO dia do mês atual: o dia 1º. Devolve a data no formato da tela (dd/mm/aaaa).
  */
 async function envelhecerAplicacao(aplicacao: string): Promise<string> {
-  const hoje = "(now() at time zone 'America/Sao_Paulo')::date";
-  const primeiro = "date_trunc('month', now() at time zone 'America/Sao_Paulo')::date";
   const linhas = await consultarBanco(
-    `update aplicacao_cbuq set data_aplicacao = case when ${hoje} > ${primeiro} then ${primeiro} else ${primeiro} + 1 end, criado_em = now() - interval '13 hours'
+    `update aplicacao_cbuq set data_aplicacao = date_trunc('month', now() at time zone 'America/Sao_Paulo')::date, criado_em = now() - interval '13 hours'
       where id = '${aplicacao}' returning to_char(data_aplicacao, 'DD/MM/YYYY')`,
   );
   return linhas[0];
@@ -78,8 +81,7 @@ test("Aplicação aberta há menos de 12 horas em outro dia NÃO é destacada, m
   const campo = await semearCampo(browser, { cargas: 2, previas: 1 });
   const dataAbertura = (
     await consultarBanco(
-      `update aplicacao_cbuq set data_aplicacao = case when (now() at time zone 'America/Sao_Paulo')::date > date_trunc('month', now() at time zone 'America/Sao_Paulo')::date
-          then date_trunc('month', now() at time zone 'America/Sao_Paulo')::date else date_trunc('month', now() at time zone 'America/Sao_Paulo')::date + 1 end,
+      `update aplicacao_cbuq set data_aplicacao = date_trunc('month', now() at time zone 'America/Sao_Paulo')::date,
           criado_em = now() - interval '2 hours' where id = '${campo.ids.aplicacao}' returning to_char(data_aplicacao, 'DD/MM/YYYY')`,
     )
   )[0];
