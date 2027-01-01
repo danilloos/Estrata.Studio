@@ -35826,6 +35826,123 @@ exception when others then perform pg_temp.tp_res('C1634_0265_massa_da_pilha', f
 end $$;
 
 -- ----------------------------------------------------------------------------
+-- 0267: referência de km SNV/PER e conversão. Casos C1635 a C1641.
+-- Cenário (fictício): BR-999/BA na concessão c950 do cliente A, dois trechos retos de 10 km perto do equador.
+-- Trecho T-A: km PER 0 a 10, km SNV 0,300 a 10,300. Trecho T-B: km PER 10 a 20, km SNV 30,000 a 20,000 (decrescente).
+-- ----------------------------------------------------------------------------
+reset role;
+set request.jwt.claims to '{}';
+insert into public.km_referencia (tenant_id, projeto_id, rodovia, uf, versao_snv, trecho_snv, km_snv_ini, km_snv_fim, km_per_ini, km_per_fim, geom, fonte)
+select '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c950', 'BR-999', 'BA', '202607A', v.trecho, v.sa, v.sb, v.pa, v.pb,
+       ST_SetSRID(ST_MakeLine(ST_Project(o::geography, v.de, radians(90))::geometry, ST_Project(o::geography, v.ate, radians(90))::geometry), 4326), 'teste'
+  from (select ST_SetSRID(ST_MakePoint(-41, 0), 4326) as o) base,
+       (values ('T-A', 0.300, 10.300, 0.000, 10.000, 0, 10000), ('T-B', 30.000, 20.000, 10.000, 20.000, 10000, 20000)) v(trecho, sa, sb, pa, pb, de, ate);
+-- Eixo e trecho SNV de BR-997 para a cópia (C1641).
+insert into public.eixo (id, tenant_id, projeto_id, codigo, rodovia, uf, tipo) values
+  ('00000000-0000-0000-0000-000000267e01', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c950', 'BR997BA-PS', 'BR-997', 'BA', 'PS');
+insert into public.eixo_snv (tenant_id, projeto_id, eixo_id, ordem, trecho_snv, km_snv_ini, km_snv_fim, km_conc_ini, km_conc_fim, geom)
+values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c950', '00000000-0000-0000-0000-000000267e01', 1, 'T-C', 5, 6, 1, 2,
+        ST_SetSRID(ST_GeomFromText('LINESTRINGM(-42 0 5, -41.99 0 6)'), 4326));
+
+-- Ponto sobre o traçado de um trecho (fração de 0 a 1) ou antes do começo dele (p_antes_m > 0), como objeto do lote.
+create function pg_temp.km_pt(p_trecho text, p_frac float8, p_km_ini numeric, p_km_fim numeric, p_antes_m float8 default 0, p_sem_coord boolean default false) returns jsonb language sql as $$
+  select jsonb_build_object('n', 1, 'km_ini', p_km_ini, 'km_fim', p_km_fim) || case when p_sem_coord then '{}'::jsonb else
+    jsonb_build_object('lat', ST_Y(q.pt), 'lon', ST_X(q.pt)) end
+    from (select case when p_antes_m > 0 then ST_Project(ST_StartPoint(geom)::geography, p_antes_m, radians(270))::geometry else ST_LineInterpolatePoint(geom, p_frac) end as pt
+            from public.km_referencia where rodovia = 'BR-999' and trecho_snv = p_trecho) q $$;
+-- Converte um ponto como o papel indicado; devolve trecho|snv_ini|snv_fim|per_ini|per_fim|afastamento|método (ou E:<SQLSTATE>).
+create function pg_temp.km_conv(p_l text, p_ref text, p_ponto jsonb) returns text[] language sql as $$
+  select string_to_array(pg_temp.lg_val(p_l, format($q$select format('%%s|%%s|%%s|%%s|%%s|%%s|%%s', trecho_snv, km_snv_ini, km_snv_fim, km_per_ini, km_per_fim, afastamento_m, metodo)
+    from public.pavimento_converter('00000000-0000-0000-0000-00000000c950', 'BR-999', 'BA', %L, %L::jsonb)$q$, p_ref, jsonb_build_array(p_ponto)::text)), '|') $$;
+-- Confere os quatro km (tolerância de 2 m) contra o esperado: snv_ini, snv_fim, per_ini, per_fim.
+create function pg_temp.km_confere(p_r text[], p_esp numeric[]) returns boolean language sql as $$
+  select coalesce(bool_and(abs(p_r[1 + i]::numeric - p_esp[i]) <= 0.002), false) from generate_series(1, 4) i $$;
+
+-- C1635 — com coordenada sobre o eixo, o km SNV e o km PER vêm dela, não do km escrito.
+do $$
+declare r text[]; ok boolean;
+begin
+  r := pg_temp.km_conv('A', 'SNV', pg_temp.km_pt('T-A', 0.5, 5.3, 5.5));
+  ok := pg_temp.km_confere(r, array[5.3, 5.5, 5.0, 5.2]) and r[1] = 'T-A' and r[7] = 'coordenada';
+  perform pg_temp.tp_res('C1635_0267_converte_por_coordenada', coalesce(ok, false), format('resultado=%s', r));
+exception when others then perform pg_temp.tp_res('C1635_0267_converte_por_coordenada', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1636 — sem coordenada, os km vêm do km escrito, a linha fica marcada e não há afastamento.
+do $$
+declare r text[]; ok boolean;
+begin
+  r := pg_temp.km_conv('A', 'SNV', pg_temp.km_pt('T-A', 0.5, 5.3, 5.5, 0, true));
+  ok := pg_temp.km_confere(r, array[5.3, 5.5, 5.0, 5.2]) and r[7] = 'km_escrito' and r[6] = '';
+  perform pg_temp.tp_res('C1636_0267_converte_por_km_escrito', coalesce(ok, false), format('resultado=%s', r));
+exception when others then perform pg_temp.tp_res('C1636_0267_converte_por_km_escrito', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1637 — coordenada a 323 m do começo do eixo (além de 100 m): vale o km escrito e o afastamento aparece.
+do $$
+declare r text[]; ok boolean;
+begin
+  r := pg_temp.km_conv('A', 'SNV', pg_temp.km_pt('T-A', 0, 5.3, 5.5, 323));
+  ok := pg_temp.km_confere(r, array[5.3, 5.5, 5.0, 5.2]) and r[7] = 'km_escrito' and r[6]::numeric between 320 and 326;
+  perform pg_temp.tp_res('C1637_0267_coordenada_longe_usa_km_escrito', coalesce(ok, false), format('resultado=%s', r));
+exception when others then perform pg_temp.tp_res('C1637_0267_coordenada_longe_usa_km_escrito', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1638 — trecho com km SNV decrescente: o segmento anda no mesmo sentido físico nas duas medidas (PER sobe, SNV desce).
+do $$
+declare r text[]; r2 text[]; ok boolean;
+begin
+  r := pg_temp.km_conv('A', 'PER', pg_temp.km_pt('T-B', 0.5, 15.0, 15.2));
+  r2 := pg_temp.km_conv('A', 'SNV', pg_temp.km_pt('T-B', 0.5, 25.0, 24.8, 0, true));
+  ok := pg_temp.km_confere(r, array[25.0, 24.8, 15.0, 15.2]) and r[7] = 'coordenada'
+    and pg_temp.km_confere(r2, array[25.0, 24.8, 15.0, 15.2]) and r2[7] = 'km_escrito';
+  perform pg_temp.tp_res('C1638_0267_trecho_decrescente', coalesce(ok, false), format('por PER=%s · por SNV sem coordenada=%s', r, r2));
+exception when others then perform pg_temp.tp_res('C1638_0267_trecho_decrescente', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1639 — km escrito fora de toda referência e sem coordenada: sem correspondência, trecho e km nulos.
+do $$
+declare r text[]; ok boolean;
+begin
+  r := pg_temp.km_conv('A', 'SNV', pg_temp.km_pt('T-A', 0.5, 15.0, 15.2, 0, true));
+  ok := r[7] = 'sem_correspondencia' and r[1] = '' and r[2] = '' and r[3] = '' and r[4] = '' and r[5] = '' and r[6] = '';
+  perform pg_temp.tp_res('C1639_0267_sem_correspondencia', coalesce(ok, false), format('resultado=%s', r));
+exception when others then perform pg_temp.tp_res('C1639_0267_sem_correspondencia', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1640 — outro cliente não lê a referência e a conversão dele volta sem correspondência; o cliente dono lê as duas linhas.
+do $$
+declare lidas_b text; lidas_a text; r text[]; ok boolean;
+begin
+  lidas_b := pg_temp.lg_val('B', 'select count(*)::text from public.km_referencia');
+  lidas_a := pg_temp.lg_val('A', 'select count(*)::text from public.km_referencia where rodovia = ''BR-999''');
+  r := pg_temp.km_conv('B', 'SNV', pg_temp.km_pt('T-A', 0.5, 5.3, 5.5));
+  ok := lidas_b = '0' and lidas_a = '2' and r[7] = 'sem_correspondencia';
+  perform pg_temp.tp_res('C1640_0267_isolamento_entre_clientes', coalesce(ok, false), format('outro cliente lê=%s · dono lê=%s · conversão do outro=%s', lidas_b, lidas_a, r));
+exception when others then perform pg_temp.tp_res('C1640_0267_isolamento_entre_clientes', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1641 — só o administrador do cliente copia (gestor leva 42501) e a cópia troca a anterior; ninguém grava direto na tabela.
+do $$
+declare gestor text; admin1 text; admin2 text; total text; direto_adm text; direto_gestor text; ok boolean;
+  copia constant text := $q$select public.km_referencia_copiar('00000000-0000-0000-0000-000000267e01', 'BR-997', 'BA', 'teste')::text$q$;
+  ins constant text := $q$with x as (insert into public.km_referencia (tenant_id, projeto_id, rodovia, uf, versao_snv, trecho_snv, km_snv_ini, km_snv_fim, km_per_ini, km_per_fim, geom)
+    values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c950', 'BR-996', 'BA', '202607A', 'T-X', 0, 1, 0, 1,
+            ST_SetSRID(ST_MakeLine(ST_MakePoint(-43, 0), ST_MakePoint(-42.99, 0)), 4326)) returning 1) select count(*)::text from x$q$;
+begin
+  gestor := pg_temp.rs_val('00000000-0000-0000-0000-0000000a0f03', '00000000-0000-0000-0000-0000000000a1', copia);
+  admin1 := pg_temp.lg_val('A', copia);
+  admin2 := pg_temp.lg_val('A', copia);
+  total := pg_temp.lg_val('A', 'select count(*)::text from public.km_referencia where rodovia = ''BR-997''');
+  direto_adm := pg_temp.lg_val('A', ins);
+  direto_gestor := pg_temp.rs_val('00000000-0000-0000-0000-0000000a0f03', '00000000-0000-0000-0000-0000000000a1', ins);
+  ok := gestor = 'E:42501' and admin1 = '1' and admin2 = '1' and total = '1' and direto_adm = 'E:42501' and direto_gestor = 'E:42501';
+  perform pg_temp.tp_res('C1641_0267_so_administrador_copia', coalesce(ok, false),
+    format('gestor=%s · administrador=%s e %s · linhas após repetir=%s · inserção direta (administrador/gestor)=%s %s', gestor, admin1, admin2, total, direto_adm, direto_gestor));
+exception when others then perform pg_temp.tp_res('C1641_0267_so_administrador_copia', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------
 \echo 'Resultados do teste de isolamento RLS:'
