@@ -8,7 +8,7 @@ const excluirPontoColetaCamadaMock = vi.fn();
 const attachPontoFotoMock = vi.fn();
 const revalidatePathMock = vi.fn();
 
-vi.mock("@/lib/auth", () => ({ podeEscrever: vi.fn().mockResolvedValue(true), SO_CONSULTA: "so consulta",
+vi.mock("@/lib/auth", () => ({ podeEscrever: vi.fn().mockResolvedValue(true), podeGerirJazida: vi.fn().mockResolvedValue(true), SO_CONSULTA: "so consulta",
   requireUser: async () => ({ id: "user-1" }),
 }));
 vi.mock("@/lib/jazida/queries", () => ({

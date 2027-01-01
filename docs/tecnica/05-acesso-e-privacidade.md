@@ -101,9 +101,11 @@ O administrador da plataforma fica fora da matriz. Ele age como administrador do
 
 ### Matriz por assunto
 
-A tela `/admin/permissoes` (`app/app/(admin)/admin/permissoes/page.tsx`) mantém uma lista escrita à mão com 93 ações e 8 papéis. O teste `app/app/(admin)/admin/permissoes/__tests__/page.test.tsx` compara essa lista com o corpo das funções SQL. Proprietário e Administrador têm permissões idênticas em todas as linhas, então a tabela os junta.
+A tela `/admin/permissoes` (`app/app/(admin)/admin/permissoes/page.tsx`) mantém uma lista escrita à mão com 96 ações, os 8 papéis e a coluna Administrador do cliente. O teste `app/app/(admin)/admin/permissoes/__tests__/page.test.tsx` compara essa lista com o corpo das funções SQL. Proprietário e Administrador têm permissões idênticas em todas as linhas, então a tabela os junta.
 
-Siglas dos papéis: PA (Proprietário e Administrador), G (Gestor), O (Operador), V (Visualizador), F (Fiscal da usina), Ap (Apontador), Lab (Laboratório).
+O administrador do cliente (`app_user.is_tenant_admin`) é uma marca da pessoa, não um papel da concessão. Ele faz tudo o que PA faz. Algumas ações são só dele: nelas, o papel Administrador da concessão não basta.
+
+Siglas: AC (Administrador do cliente, só ele), PA (Proprietário e Administrador), G (Gestor), O (Operador), V (Visualizador), F (Fiscal da usina), Ap (Apontador), Lab (Laboratório).
 
 Fichas de ensaio:
 
@@ -111,10 +113,11 @@ Fichas de ensaio:
 |---|---|
 | Validar ou reprovar ficha, depois de assinada | PA, G |
 | Assinar o laudo (só o responsável marcado no cadastro do laboratório) | O, Lab |
-| Marcar o laboratorista responsável | PA |
+| Marcar o laboratorista responsável | AC |
+| Cadastrar e editar equipamento e laboratório, habilitar laboratório na obra | PA, G |
 | Reabrir ou mudar status de ficha finalizada | PA, G |
 | Vincular equipamento em ficha finalizada | PA, G |
-| Apagar ficha decidida | PA |
+| Apagar ficha decidida | AC |
 | Preencher ficha, escolher mistura, ligar cilindro à ficha | PA, G, O, Lab |
 | PDF de ficha assinada e não validada, com marca | PA, G, O, Lab |
 | Ver fichas e decisões | PA, G, O, V, Lab |
@@ -130,18 +133,18 @@ Testemunhos e concreto:
 | Ciência e decisão sobre testemunho danificado | PA, G |
 | Retirar peça, cancelar envio, anular código | PA, G |
 | Cancelar moldagem, reabrir testemunho extraído por engano | PA, G |
-| Ligar usuário a laboratório | PA |
+| Ligar usuário a laboratório | AC |
 
 Qualidade:
 
 | Ação | Papéis |
 |---|---|
 | Lançar ensaio | PA, G, O |
-| Bloquear lote | PA, G |
+| Bloquear lote, com justificativa (o cliente pode exigir gestor no plano de controle) | PA, G, O |
 | Encerrar NC, pedir ou confirmar cancelamento de NC | PA, G |
 | Responder contestação, mover NC de etapa | PA, G |
 | Contestar NC | V |
-| Receber NC como responsável | PA, G, O, V |
+| Receber NC como responsável | PA, G, O |
 
 Usina e lotes:
 
@@ -169,7 +172,9 @@ Caminhão e empreiteira:
 | Ver motorista | PA, G, O, F |
 | Trocar motorista, cadastrar caminhão | PA, G, F |
 | Habilitar empreiteira | PA, G |
-| Cadastrar empreiteira | PA |
+| Cadastrar empreiteira | AC |
+| Cadastrar tanque de ligante, ajustar saldo de RAP | PA, G |
+| Cadastrar jazida, registrar análise, liberar etapa | AC |
 
 Aplicação e descarga:
 
@@ -190,10 +195,10 @@ Cadastros e administração:
 | Ação | Papéis |
 |---|---|
 | Editar dosagem aprovada ou obsoleta | ninguém |
-| Aprovar dosagem, recalcular trechos homogêneos | PA |
-| Ver superfícies topográficas | PA |
-| Mudar cadastro da empresa, gerir usuários | PA |
-| Cadastrar política de privacidade | PA |
+| Aprovar dosagem, recalcular trechos homogêneos | AC |
+| Ver superfícies topográficas | AC |
+| Mudar cadastro da empresa, gerir usuários | AC |
+| Cadastrar política de privacidade | AC |
 
 Leitura e auditoria:
 
@@ -203,7 +208,7 @@ Leitura e auditoria:
 | Nota fiscal com preço e PDF | PA, G, O, V |
 | Número da nota sem preço, lista e detalhe do lote | PA, G, O, V, F |
 | Situação do laboratório | F |
-| Trilha de auditoria inteira | PA |
+| Trilha de auditoria inteira | AC |
 | Histórico de tarefa, limite ou fresagem que já enxerga | PA, G, O, V, F, Ap |
 
 A tela afirma que a matriz é documental. A regra real mora nas funções SQL e em `app/lib/auth.ts`.

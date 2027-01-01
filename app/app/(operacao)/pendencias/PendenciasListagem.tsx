@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { usePodeEscrever } from "@/lib/hooks/usePodeEscrever";
 import { KpiCard } from "@/components/ui/KpiCard";
 import {
   PENDENCIA_FILTER_OPTIONS,
@@ -39,6 +40,7 @@ export interface PendenciasListagemProps {
 
 export function PendenciasListagem({ rows, counts }: PendenciasListagemProps) {
   const router = useRouter();
+  const podeEscrever = usePodeEscrever();
   const [filtro, setFiltro] = useState<PendenciaFilterValue>("todas");
 
   const filtered = useMemo(() => {
@@ -70,7 +72,7 @@ export function PendenciasListagem({ rows, counts }: PendenciasListagemProps) {
         width: "140px",
         render: (r) => <StatusBadge status={r.badge_status} />,
       },
-      {
+      ...(podeEscrever ? [{
         key: "delegar",
         header: "",
         width: "110px",
@@ -93,14 +95,14 @@ export function PendenciasListagem({ rows, counts }: PendenciasListagemProps) {
               });
               router.push(`/minhas-tarefas?${params.toString()}`);
             }}
-            className="px-3 py-1.5 rounded-sm border border-subtle text-caption font-semibold text-forest-ink hover:bg-parchment transition-colors whitespace-nowrap"
+            className="min-h-[44px] px-3 py-1.5 rounded-sm border border-subtle text-caption font-semibold text-forest-ink hover:bg-parchment transition-colors whitespace-nowrap"
           >
             Delegar
           </button>
         ),
-      },
+      } satisfies DataTableColumn<PendenciaRow>] : []),
     ],
-    [router]
+    [router, podeEscrever]
   );
 
   return (

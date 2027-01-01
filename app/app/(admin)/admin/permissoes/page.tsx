@@ -23,11 +23,12 @@ const papeis = (lista: readonly (typeof USER_ROLES)[number][]) => Object.fromEnt
  * um editor de papel customizado — o produto tem 8 papéis fixos
  * (`public.user_role`), sem permissão granular por ação no banco.
  */
-const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[number], boolean>> }[] = [
+/** `soAdminCliente`: o banco pede `is_tenant_admin`, marca do usuário; nenhum papel da concessão basta sozinho. */
+const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[number], boolean>>; soAdminCliente?: true }[] = [
   { acao: "Validar ficha (validar ou reprovar, depois de assinada)", permitido: papeis(PAPEIS_VALIDAR_FICHA) },
   // 0259: assina só quem o administrador marcou no cadastro do laboratório; o papel sozinho não basta.
   { acao: "Assinar o laudo da ficha (só o laboratorista responsável marcado no cadastro do laboratório)", permitido: papeis(PAPEIS_ASSINAR_LAUDO) },
-  { acao: "Marcar o laboratorista responsável no cadastro do laboratório (só o administrador do cliente)", permitido: { owner: true, admin: true } },
+  { acao: "Marcar o laboratorista responsável no cadastro do laboratório (só o administrador do cliente)", permitido: {}, soAdminCliente: true },
   // 0226: o laboratório preenche ficha (rascunho, em coleta e em ensaio), vê as fichas e recebe remessa de testemunho,
   // e só isso. 0227: nas fichas ele também escolhe o equipamento e o lote e descarta o próprio rascunho (as linhas
   // abaixo já o cobrem); só vê o nome da obra. Não valida, não reprova, não manda repetir, não despacha remessa, não vê obra, cadastro, mapa nem NC.
@@ -56,7 +57,7 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
   // 0246: a decisão vale para o registro atual do laboratório e já dá a ciência; o laudo só sai quando nada falta.
   { acao: "Decidir sobre testemunho danificado: ensaiar assim mesmo ou pedir nova extração (com motivo)", permitido: { owner: true, admin: true, gestor: true } },
   { acao: "Marcar camada de testemunho para não ensaiar, com motivo, ou desfazer a marca", permitido: { owner: true, admin: true, gestor: true, operador: true } },
-  { acao: "Ligar o usuário do laboratório a um laboratório do cadastro", permitido: { owner: true, admin: true } },
+  { acao: "Ligar o usuário do laboratório a um laboratório do cadastro", permitido: {}, soAdminCliente: true },
   // 0244: a guia sai com número automático; o que foi despachado só muda pelo gestor ou administrador, com motivo.
   { acao: "Despachar envio de testemunhos ao laboratório", permitido: { owner: true, admin: true, gestor: true, operador: true } },
   { acao: "Retirar testemunho de envio despachado ou cancelar o envio (com motivo; depois que uma peça chega, só sai a que não chegou)", permitido: { owner: true, admin: true, gestor: true } },
@@ -76,14 +77,18 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
   { acao: "Reabrir ou mudar status de ficha finalizada", permitido: { owner: true, admin: true, gestor: true } },
   // 0183: ficha já decidida (status final, ou que já teve decisão final registrada) só o administrador do cliente apaga;
   // rascunho, em coleta e em ensaio sem decisão final seguem apagáveis por quem edita a ficha.
-  { acao: "Apagar ficha já decidida (só o admin do cliente)", permitido: { owner: true, admin: true } },
+  { acao: "Cadastrar e editar equipamento e laboratório, e habilitar laboratório na obra", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Cadastrar tanque de ligante e ajustar o saldo de RAP da usina", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Cadastrar e editar jazida, registrar análise e liberar etapa (só o admin do cliente)", permitido: {}, soAdminCliente: true },
+  { acao: "Apagar ficha já decidida (só o admin do cliente)", permitido: {}, soAdminCliente: true },
   // T-272 F10 (DECISÃO-115, 0165): vínculo ficha-equipamento trava igual à ficha finalizada.
   { acao: "Vincular ou desvincular equipamento em ficha finalizada", permitido: { owner: true, admin: true, gestor: true } },
   {
     acao: "Lançar ensaio",
     permitido: { owner: true, admin: true, gestor: true, operador: true },
   },
-  { acao: "Bloquear lote", permitido: { owner: true, admin: true, gestor: true } },
+  // GATE_DEFAULTS.bloquear_lote: sem regra do cliente, quem escreve na obra bloqueia.
+  { acao: "Bloquear lote, com justificativa (o cliente pode exigir gestor no plano de controle)", permitido: { owner: true, admin: true, gestor: true, operador: true } },
   { acao: "Encerrar NC", permitido: { owner: true, admin: true, gestor: true } },
   // 0230: cancelar NC pede segunda pessoa. Quem pediu não confirma; outro gestor da obra ou o administrador confirma.
   { acao: "Pedir ou confirmar cancelamento de NC (quem confirma é outra pessoa, nunca quem pediu)", permitido: { owner: true, admin: true, gestor: true } },
@@ -132,7 +137,7 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
   // empreiteira habilitada e vigente (empreiteira_habilitada_para_mim, migration 0133).
   { acao: "Habilitar empreiteira na obra (vínculo com vigência)", permitido: { owner: true, admin: true, gestor: true } },
   // P-01: cadastrar a empreiteira em si é só do admin do cliente (policy empreiteira_write, is_tenant_admin).
-  { acao: "Cadastrar empreiteira (só o admin do cliente)", permitido: { owner: true, admin: true } },
+  { acao: "Cadastrar empreiteira (só o admin do cliente)", permitido: {}, soAdminCliente: true },
   // 0204 (fatia 6): o cadastro manual de aplicação (trecho + aplicação) é só do gestor e do administrador, travado no
   // banco (`pode_gerir_aplicacao`, `podeGerirAplicacao`). O que apontador, fiscal e operador cadastram (inclusive sem
   // internet) fica em pendência até o gestor aceitar ou descartar (`resolver_aplicacao_pendente`).
@@ -167,20 +172,20 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
   { acao: "Editar dosagem aprovada ou obsoleta (crie nova revisão)", permitido: {} },
   // T-272 F3 (migration 0161, DECISÃO-112): pode_aprovar_dosagem = admin do cliente (o gestor prepara e pede);
   // aprovado só sai para obsoleto. O interruptor do gate aprovar_dosagem não vale mais.
-  { acao: "Aprovar projeto de dosagem (só o admin do cliente)", permitido: { owner: true, admin: true } },
+  { acao: "Aprovar projeto de dosagem (só o admin do cliente)", permitido: {}, soAdminCliente: true },
   // T-281 (0166/0168/0170): trechos homogêneos, divisão de obra e obra principal do acesso = admin do cliente
   // (podeAdministrar na tela e nas actions; policy obra_update / projeto_update no banco).
   // T-282 (0171): confirmar a localização de um acesso = mesma escrita de obra (policy obra_update, is_tenant_admin).
-  { acao: "Recalcular trechos homogêneos, dividir obra por trecho, corrigir a obra principal de um acesso e confirmar a localização de um acesso", permitido: { owner: true, admin: true } },
+  { acao: "Recalcular trechos homogêneos, dividir obra por trecho, corrigir a obra principal de um acesso e confirmar a localização de um acesso", permitido: {}, soAdminCliente: true },
   // Superfícies topográficas (0215 a 0221): a tela é só de leitura e usa podeAdministrar; o banco só mostra o arquivo em carga ao admin do cliente.
-  { acao: "Ver as superfícies topográficas, os arquivos carregados e o uso do teto de pontos", permitido: { owner: true, admin: true } },
+  { acao: "Ver as superfícies topográficas, os arquivos carregados e o uso do teto de pontos", permitido: {}, soAdminCliente: true },
   // DECISÃO-414: /admin/minha-empresa. salvarTenantAction e uploadLogoAction só aceitam o cliente de quem entrou.
-  { acao: "Mudar o cadastro, as logos, a cor e o prazo automático das NC da empresa", permitido: { owner: true, admin: true } },
-  { acao: "Gerir usuários", permitido: { owner: true, admin: true } },
+  { acao: "Mudar o cadastro, as logos, a cor e o prazo automático das NC da empresa", permitido: {}, soAdminCliente: true },
+  { acao: "Gerir usuários", permitido: {}, soAdminCliente: true },
   // T-269 (migration 0148): política de privacidade do cliente = admin do cliente (policy tpp_insert, is_tenant_admin).
-  { acao: "Cadastrar política de privacidade do cliente", permitido: { owner: true, admin: true } },
+  { acao: "Cadastrar política de privacidade do cliente", permitido: {}, soAdminCliente: true },
   // 0256: guarda_carga_definir (is_tenant_admin).
-  { acao: "Definir o prazo de guarda das cargas", permitido: { owner: true, admin: true } },
+  { acao: "Definir o prazo de guarda das cargas", permitido: {}, soAdminCliente: true },
   // P-04 (0176): podeVerRelatorios nas telas e na exportação; pode_ver_relatorios nas políticas de leitura.
   {
     acao: "Ver relatórios (fichas de ensaio, indicadores e não conformidades)",
@@ -206,7 +211,7 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
   // 0179: a trilha `auditoria` guarda a linha inteira de cada mudança. Policy so_admin_ou_historico_visivel:
   // a trilha inteira (/admin/auditoria) é do admin do cliente e do da plataforma; os demais papéis leem só o
   // histórico de uma tarefa, de um limite de aceitação e de uma fresagem que a RLS da própria tabela já deixa ver.
-  { acao: "Ler a trilha de auditoria inteira (só o admin do cliente)", permitido: { owner: true, admin: true } },
+  { acao: "Ler a trilha de auditoria inteira (só o admin do cliente)", permitido: {}, soAdminCliente: true },
   {
     acao: "Ver o histórico de uma tarefa, de um limite de aceitação ou de uma fresagem que já enxerga",
     // O laboratório não lê tarefa, limite nem fresagem (0226): fica de fora.
@@ -215,9 +220,17 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
   // Campo: NC só vai para quem vê relatórios (lista de pessoas e action recusam fiscal da usina e apontador).
   {
     acao: "Receber uma NC como responsável ou apoio",
-    permitido: Object.fromEntries(PAPEIS_VER_RELATORIOS.map((r) => [r, true])),
+    permitido: papeis(PAPEIS_VER_RELATORIOS.filter((r) => r !== "leitor")),
   },
 ];
+
+function Marca({ pode }: { pode?: boolean }) {
+  return pode ? (
+    <ConfereIcon role="img" aria-hidden={undefined} aria-label="permitido" className="inline text-status-ok-text" />
+  ) : (
+    <span className="text-mist">—</span>
+  );
+}
 
 export default function AdminPermissoesPage() {
   return (
@@ -226,23 +239,21 @@ export default function AdminPermissoesPage() {
         Matriz por papel
       </h1>
       <p className="mt-1 text-app-body text-lichen max-w-2xl">
-        Documental — reflete as policies de RLS já em vigor. Papéis vêm de{" "}
-        <code className="font-mono text-app-label text-saffron">
-          public.user_role
-        </code>
-        ; não há edição granular por ação.
+        Esta tabela mostra o que cada papel faz hoje. Ela não muda permissão: o papel de cada pessoa se escolhe em Usuários.
+        Administrador do cliente é uma marca da pessoa e vale em todas as concessões; os outros papéis valem em cada concessão.
       </p>
 
       <p className="mt-6 text-app-label text-lichen xl:hidden">Role a tabela para o lado para ver todos os papéis.</p>
       <div className="mt-2 xl:mt-6 rounded-card bg-paper elev-lattice overflow-hidden">
         {/* Rola na horizontal dentro do cartão (mesmo padrão do DataTable); a página não estoura. A coluna Ação fica fixa. */}
         <div className="overflow-x-auto">
-        <table className="w-full min-w-[820px] border-collapse">
+        <table className="w-full min-w-[920px] border-collapse">
           <thead>
             <tr className="bg-cabecalho text-forest-ink">
               <th className="sticky left-0 z-10 bg-cabecalho text-left px-4 py-2.5 text-app-eyebrow font-mono">
                 Ação
               </th>
+              <th className="text-center px-3 py-2.5 text-app-eyebrow font-mono">Administrador do cliente</th>
               {USER_ROLES.map((r) => (
                 <th
                   key={r}
@@ -262,13 +273,12 @@ export default function AdminPermissoesPage() {
                 <td className="sticky left-0 z-10 bg-paper px-4 py-2.5 text-app-cell text-forest-ink">
                   {linha.acao}
                 </td>
+                <td className="text-center px-3 py-2.5">
+                  <Marca pode={linha.soAdminCliente || linha.permitido.owner} />
+                </td>
                 {USER_ROLES.map((r) => (
                   <td key={r} className="text-center px-3 py-2.5">
-                    {linha.permitido[r] ? (
-                      <ConfereIcon role="img" aria-hidden={undefined} aria-label="permitido" className="inline text-status-ok-text" />
-                    ) : (
-                      <span className="text-mist">—</span>
-                    )}
+                    <Marca pode={linha.permitido[r]} />
                   </td>
                 ))}
               </tr>
@@ -282,7 +292,7 @@ export default function AdminPermissoesPage() {
       <p data-testid="nota-master-admin" className="mt-4 text-app-body text-lichen max-w-2xl">
         <strong className="text-forest-ink">Master Admin</strong> (equipe da plataforma) fica
         fora desta matriz: dentro do cliente que assumiu, age como administrador desse
-        cliente — mesmas ações da coluna Administrador, só nesse cliente. Quem tem o perfil é
+        cliente — mesmas ações da coluna Administrador do cliente, só nesse cliente. Quem tem o perfil é
         gerido em{" "}
         <a href="/admin/master-admins" className="underline">
           Master Admins

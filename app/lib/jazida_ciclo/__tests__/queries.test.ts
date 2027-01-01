@@ -66,7 +66,6 @@ import {
   getAnaliseAtiva,
   createAnalise,
   listJazidasDashboard,
-  isTenantAdmin,
   createEtapa,
   updateEtapa,
   liberarEtapa,
@@ -124,26 +123,6 @@ describe("T-122a jazida_ciclo/queries", () => {
 
       // Assert
       expect(result).toEqual([{ item_key: "coordenadas", status: "ok" }]);
-    });
-  });
-
-  describe("isTenantAdmin", () => {
-    it("deny by default em erro do RPC", async () => {
-      // Arrange
-      supabaseMock = buildSupabase({
-        "rpc:is_tenant_admin": { data: null, error: { message: "boom" } },
-      });
-
-      // Act / Assert
-      await expect(isTenantAdmin()).resolves.toBe(false);
-    });
-
-    it("retorna true quando o RPC confirma", async () => {
-      // Arrange
-      supabaseMock = buildSupabase({ "rpc:is_tenant_admin": { data: true, error: null } });
-
-      // Act / Assert
-      await expect(isTenantAdmin()).resolves.toBe(true);
     });
   });
 

@@ -268,12 +268,15 @@ export const HOME_SHORTCUTS: HomeShortcut[] = [
 
 /**
  * Quem não vê relatórios (fiscal da usina, apontador) só recebe o que o menu dele tem: saem indicadores, NF-e e RAP; quem a
- * guarda de `/lotes` barra (apontador) não recebe "Novo lote".
+ * guarda de `/lotes` barra (apontador) não recebe "Novo lote". Quem vê relatórios e não escreve na obra (visualizador) fica só
+ * com os indicadores: os outros atalhos abrem cadastro.
  */
-export function atalhosDaHome(verRelatorios: boolean, verLotes: boolean): HomeShortcut[] {
-  return HOME_SHORTCUTS.filter(
-    (s) => s.href === "/lotes" ? verLotes : verRelatorios,
-  );
+export function atalhosDaHome(verRelatorios: boolean, verLotes: boolean, escreve: boolean): HomeShortcut[] {
+  return HOME_SHORTCUTS.filter((s) => {
+    if (s.href === "/qualidade") return verRelatorios;
+    if (s.href === "/lotes") return verLotes && (escreve || !verRelatorios);
+    return verRelatorios && escreve;
+  });
 }
 
 /** Q-04: `/home?aviso=…` depois que `exigirVerRelatorios` barra a rota; a tela inicial explica o porquê. */

@@ -6,21 +6,22 @@
  */
 
 import { useState } from "react";
-import { usePodeEscrever } from "@/lib/hooks/usePodeEscrever";
 import { toggleObraLaboratorioAction } from "../actions";
 
 export interface ObraHabilitacaoPanelProps {
   laboratorioId: string;
   obras: { id: string; nome: string }[];
   habilitadas: { obra_id: string; ativa: boolean }[];
+  /** Obras em que a pessoa habilita laboratório (administrador do cliente ou gestor da obra). */
+  podeMudar: readonly string[];
 }
 
 export function ObraHabilitacaoPanel({
   laboratorioId,
   obras,
   habilitadas,
+  podeMudar,
 }: ObraHabilitacaoPanelProps) {
-  const podeEscrever = usePodeEscrever();
   const habilitadasMap = new Map(habilitadas.map((h) => [h.obra_id, h.ativa]));
   const [estado, setEstado] = useState<Map<string, boolean>>(habilitadasMap);
   // React 18.3.1 — NUNCA startTransition(async ...): isPending não sustenta
@@ -65,7 +66,7 @@ export function ObraHabilitacaoPanel({
             <li key={obra.id} className="flex items-center justify-between py-2">
               <span className="text-app-body text-forest-ink">{obra.nome}</span>
               <label className="flex items-center gap-2 cursor-pointer">
-                {podeEscrever && (
+                {podeMudar.includes(obra.id) && (
                   <input
                     type="checkbox"
                     checked={ativa}

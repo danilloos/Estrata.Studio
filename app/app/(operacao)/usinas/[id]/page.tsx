@@ -123,13 +123,13 @@ export default async function UsinaDetalhePage({
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
         <SaldoRap valor={saldoRapM3} />
-        <AjusteRapFormPanel usinaId={id} />
+        {podeGerir && <AjusteRapFormPanel usinaId={id} />}
       </div>
 
       {verRelatorios && (
         <>
-          <TanqueFormPanel usinaId={id} ligantes={ligantes} />
-          <TanqueListagem usinaId={id} rows={tanques} />
+          {podeGerir && <TanqueFormPanel usinaId={id} ligantes={ligantes} />}
+          <TanqueListagem usinaId={id} rows={tanques} podeGerir={podeGerir} />
         </>
       )}
     </div>

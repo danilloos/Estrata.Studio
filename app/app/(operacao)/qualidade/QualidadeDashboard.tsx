@@ -1,5 +1,6 @@
 "use client";
 
+import { SoEscrita } from "@/lib/hooks/usePodeEscrever";
 import Link from "next/link";
 import { KpiCardFicha } from "./KpiCardFicha";
 import type { KpiDashboardData } from "@/lib/qualidade/queries";
@@ -199,13 +200,15 @@ function EmptyState() {
       <p className="text-app-body text-lichen">
         Os indicadores aparecem aqui assim que a primeira ficha for cadastrada.
       </p>
-      <Link
-        href="/fichas"
-        className="inline-block mt-4 px-4 py-2 rounded-sm bg-accent-700 text-paper text-app-body font-semibold"
-        data-testid="qualidade-empty-cta"
-      >
-        Cadastrar primeira ficha
-      </Link>
+      <SoEscrita>
+        <Link
+          href="/fichas"
+          className="inline-block mt-4 px-4 py-2 rounded-sm bg-accent-700 text-paper text-app-body font-semibold"
+          data-testid="qualidade-empty-cta"
+        >
+          Cadastrar primeira ficha
+        </Link>
+      </SoEscrita>
     </div>
   );
 }

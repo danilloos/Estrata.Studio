@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireUser, podeEscrever, SO_CONSULTA } from "@/lib/auth";
+import { requireUser, podeEscrever, podeGerirJazida, SO_CONSULTA } from "@/lib/auth";
 import {
   JAZIDA_FORM_SCHEMA,
   PONTO_COLETA_FORM_SCHEMA,
@@ -22,6 +22,8 @@ import type { GeoCaptura } from "@/lib/hooks/useGeoCaptura";
 import { erroDeCampo } from "@/lib/form/field-errors";
 import { fotoComMimeReal } from "@/lib/anexo/tipo";
 import { envioIdOuNada } from "@/lib/envio";
+
+const SO_ADMIN = "Só o administrador do cliente cadastra e edita jazida.";
 export interface JazidaActionState {
   ok: boolean;
   id?: string;
@@ -34,7 +36,7 @@ export async function criarJazidaAction(
   input: unknown,
   geo: GeoCaptura | null
 ): Promise<JazidaActionState> {
-  if (!(await podeEscrever())) return { ok: false, error: SO_CONSULTA };
+  if (!(await podeGerirJazida())) return { ok: false, error: SO_ADMIN };
   const parsed = JAZIDA_FORM_SCHEMA.safeParse(input);
   if (!parsed.success) return erroDeCampo<JazidaActionState>(parsed.error);
 
@@ -52,7 +54,7 @@ export async function salvarJazidaAction(
   input: unknown,
   geo: GeoCaptura | null
 ): Promise<JazidaActionState> {
-  if (!(await podeEscrever())) return { ok: false, error: SO_CONSULTA };
+  if (!(await podeGerirJazida())) return { ok: false, error: SO_ADMIN };
   const parsed = JAZIDA_FORM_SCHEMA.safeParse(input);
   if (!parsed.success) return erroDeCampo<JazidaActionState>(parsed.error);
 

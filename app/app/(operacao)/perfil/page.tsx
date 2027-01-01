@@ -14,7 +14,7 @@ export default async function PerfilPage() {
   };
 
   return (
-    <div>
+    <div className="p-4 lg:p-6 max-w-[1200px] mx-auto">
       <h1 className="font-display text-app-h1 text-forest-ink">
         {dados.nome ?? user.email}
       </h1>

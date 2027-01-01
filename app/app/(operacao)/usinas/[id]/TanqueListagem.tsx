@@ -5,9 +5,8 @@
  * medição registrada na conta de ligante.
  */
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { usePodeEscrever } from "@/lib/hooks/usePodeEscrever";
 import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
 import { nivelPct, type TanqueLiganteRow } from "@/lib/tanque_ligante/schema";
 import { AcaoPanel, AvisoLeitura, Campo, campoCls } from "@/app/(operacao)/ligantes/AcaoPanel";
@@ -20,13 +19,14 @@ export interface TanqueListagemProps {
   usinaId: string;
   /** Nulo = não foi possível ler. */
   rows: TanqueLiganteRow[] | null;
+  /** Administrador do cliente ou gestor da obra: quem o banco deixa mudar tanque. */
+  podeGerir: boolean;
 }
 
-export function TanqueListagem({ usinaId, rows }: TanqueListagemProps) {
+export function TanqueListagem({ usinaId, rows, podeGerir }: TanqueListagemProps) {
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const podeEscrever = usePodeEscrever();
   const [desativando, setDesativando] = useState<string | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
 
   if (rows === null) return <AvisoLeitura oQue="os tanques" />;
   if (rows.length === 0) {
@@ -42,14 +42,18 @@ export function TanqueListagem({ usinaId, rows }: TanqueListagemProps) {
     );
   }
 
-  function onDesativar(tanqueId: string) {
+  async function onDesativar(tanqueId: string) {
+    setErro(null);
     setDesativando(tanqueId);
-    startTransition(() => {
-      void desativarTanqueLiganteAction(usinaId, tanqueId).finally(() => {
-        setDesativando(null);
-        router.refresh();
-      });
-    });
+    try {
+      const r = await desativarTanqueLiganteAction(usinaId, tanqueId);
+      if (r.ok) router.refresh();
+      else setErro(r.error ?? "Não foi possível desativar o tanque.");
+    } catch {
+      setErro("Não foi possível desativar o tanque. Tente de novo.");
+    } finally {
+      setDesativando(null);
+    }
   }
 
   const columns: DataTableColumn<TanqueLiganteRow>[] = [
@@ -76,7 +80,7 @@ export function TanqueListagem({ usinaId, rows }: TanqueListagemProps) {
           <span className={r.densidade20 === null ? "text-lichen" : "tnum text-forest-ink"}>
             {r.densidade20 === null ? "Não informada" : `${formatDecimalAte(r.densidade20, 1)} kg/m³`}
           </span>
-          {podeEscrever && r.ativo && <DensidadePanel usinaId={usinaId} tanque={r} />}
+          {podeGerir && r.ativo && <DensidadePanel usinaId={usinaId} tanque={r} />}
         </div>
       ),
     },
@@ -91,12 +95,12 @@ export function TanqueListagem({ usinaId, rows }: TanqueListagemProps) {
       header: "",
       width: "90px",
       render: (r) =>
-        podeEscrever && r.ativo ? (
+        podeGerir && r.ativo ? (
           <button
             type="button"
             onClick={() => onDesativar(r.tanque_id)}
-            disabled={pending}
-            className="text-caption font-semibold text-lichen hover:text-status-block-text disabled:opacity-50"
+            disabled={desativando !== null}
+            className="min-h-[44px] text-caption font-semibold text-lichen hover:text-status-block-text disabled:opacity-50"
             data-testid={`tanque-desativar-${r.tanque_id}`}
           >
             {desativando === r.tanque_id ? "Desativando…" : "Desativar"}
@@ -113,6 +117,7 @@ export function TanqueListagem({ usinaId, rows }: TanqueListagemProps) {
           ({rows.length} {rows.length === 1 ? "tanque" : "tanques"})
         </span>
       </h2>
+      {erro && <p role="alert" className="text-app-label text-status-block-text">{erro}</p>}
       <DataTable
         columns={columns}
         rows={rows}

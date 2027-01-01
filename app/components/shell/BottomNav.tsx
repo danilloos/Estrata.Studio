@@ -46,7 +46,7 @@ export function BottomNav({ itens }: { itens: NavItem[] }) {
                 if (!eAtivo) routeProgressStart();
               }}
               className={clsx(
-                "relative flex min-h-[56px] w-full flex-col items-center justify-center gap-0.5 px-2 text-[12px] font-semibold",
+                "relative flex min-h-[56px] w-full flex-col items-center justify-center gap-0.5 px-0.5 text-[12px] font-semibold",
                 eAtivo ? "font-bold text-[#16191b]" : "text-parchment/85"
               )}
             >
@@ -61,7 +61,7 @@ export function BottomNav({ itens }: { itens: NavItem[] }) {
               )}
               <span className="relative z-10 flex max-w-full flex-col items-center gap-0.5">
                 {Icon && <Icon width={22} height={22} className="flex-none" />}
-                <span className="max-w-full text-center leading-tight wrap-break-word">{item.label}</span>
+                <span className="max-w-full text-center leading-tight">{item.label}</span>
               </span>
             </Link>
           </motion.div>

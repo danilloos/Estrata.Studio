@@ -41,6 +41,7 @@ describe("T-123 AnalisePanel", () => {
   it("mostra estado vazio quando não há análise ativa", () => {
     render(
       <AnalisePanel
+        podeAnalisar
         jazidaId={JAZIDA_ID}
         analiseAtiva={null}
         evidencias={[]}
@@ -48,6 +49,12 @@ describe("T-123 AnalisePanel", () => {
       />
     );
     expect(screen.getByText(/Nenhuma análise registrada/i)).toBeInTheDocument();
+  });
+
+  it("quem não é administrador do cliente lê a análise e não recebe o formulário", () => {
+    render(<AnalisePanel podeAnalisar={false} jazidaId={JAZIDA_ID} analiseAtiva={null} evidencias={[]} contexto={{ etapaAtual: 1, origem: "jazida" }} />);
+    expect(screen.getByText("Só o administrador do cliente registra análise.")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("mostra a nota e o parecer da análise ativa", () => {
@@ -70,6 +77,7 @@ describe("T-123 AnalisePanel", () => {
     };
     render(
       <AnalisePanel
+        podeAnalisar
         jazidaId={JAZIDA_ID}
         analiseAtiva={analise}
         evidencias={[]}
@@ -84,6 +92,7 @@ describe("T-123 AnalisePanel", () => {
     // Arrange
     render(
       <AnalisePanel
+        podeAnalisar
         jazidaId={JAZIDA_ID}
         analiseAtiva={null}
         evidencias={[evidenciaOk("isc_cbr")]}
@@ -105,6 +114,7 @@ describe("T-123 AnalisePanel", () => {
     // testável esvaziando o campo manualmente.
     render(
       <AnalisePanel
+        podeAnalisar
         jazidaId={JAZIDA_ID}
         analiseAtiva={null}
         evidencias={[]}
@@ -126,6 +136,7 @@ describe("T-123 AnalisePanel", () => {
     // Arrange
     render(
       <AnalisePanel
+        podeAnalisar
         jazidaId={JAZIDA_ID}
         analiseAtiva={null}
         evidencias={[evidenciaOk("isc_cbr")]}
@@ -155,6 +166,7 @@ describe("T-123 AnalisePanel", () => {
     // Arrange / Act
     render(
       <AnalisePanel
+        podeAnalisar
         jazidaId={JAZIDA_ID}
         analiseAtiva={null}
         evidencias={[]}
@@ -173,6 +185,7 @@ describe("T-123 AnalisePanel", () => {
   it("T-127: sem ensaios vinculados os inputs de CBR abrem vazios e sem nota", () => {
     render(
       <AnalisePanel
+        podeAnalisar
         jazidaId={JAZIDA_ID}
         analiseAtiva={null}
         evidencias={[]}

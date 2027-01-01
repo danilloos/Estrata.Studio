@@ -3,14 +3,17 @@
  * QR code (para colar no equipamento) + status de calibração + form de edição.
  */
 
-import { SoEscrita } from "@/lib/hooks/usePodeEscrever";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireUser } from "@/lib/auth";
+import { podeGerirEquipamento, requireUser } from "@/lib/auth";
+import { findEntryByTipo } from "@/lib/domain/ensaio_catalogo";
+import { formatDate } from "@/lib/domain/format";
+import { EQUIPAMENTO_TIPO_LABEL } from "@/lib/equipamento/schema";
 import { getEquipamentoById } from "@/lib/equipamento/queries";
 import { EquipamentoFormPanel } from "../EquipamentoFormPanel";
 import { ImprimirIcon } from "@/components/icons/acao";
 import { BackLink } from "@/components/ui/BackLink";
+import { CadastroLeitura } from "@/components/ui/CadastroLeitura";
 import { QrCode } from "@/components/ui/QrCode";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import {
@@ -27,7 +30,7 @@ export default async function EquipamentoDetalhePage({
 }) {
   await requireUser();
   const { id } = await params;
-  const equipamento = await getEquipamentoById(id);
+  const [equipamento, podeGerir] = await Promise.all([getEquipamentoById(id), podeGerirEquipamento()]);
   if (!equipamento) notFound();
 
   const status = computeCalibracaoStatus(equipamento.data_validade);
@@ -91,12 +94,25 @@ export default async function EquipamentoDetalhePage({
         </div>
       </div>
 
-      <SoEscrita>
       <div className="bg-paper border border-subtle rounded-lg p-6">
-        <h2 className="font-sans font-bold text-forest-ink text-lg mb-4">Editar cadastro</h2>
-        <EquipamentoFormPanel equipamento={equipamento} />
+        <h2 className="font-sans font-bold text-forest-ink text-lg mb-4">{podeGerir ? "Editar cadastro" : "Cadastro"}</h2>
+        {podeGerir ? (
+          <EquipamentoFormPanel equipamento={equipamento} />
+        ) : (
+          <CadastroLeitura
+            quemEdita="Só o administrador ou o gestor edita este cadastro."
+            campos={[
+              ["Tipo", equipamento.tipo && EQUIPAMENTO_TIPO_LABEL[equipamento.tipo]],
+              ["Marca", equipamento.marca],
+              ["Certificado", equipamento.numero_certificado],
+              ["Calibração em", equipamento.data_calibracao && formatDate(equipamento.data_calibracao)],
+              ["Validade", equipamento.data_validade && formatDate(equipamento.data_validade)],
+              ["Ensaios", equipamento.tipos_ensaio.map((t) => findEntryByTipo(t)?.label ?? t).join(", ")],
+              ["Observação", equipamento.observacao],
+            ]}
+          />
+        )}
       </div>
-      </SoEscrita>
     </div>
   );
 }

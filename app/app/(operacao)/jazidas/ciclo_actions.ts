@@ -1,6 +1,6 @@
 "use server";
 
-import { podeEscrever, SO_CONSULTA } from "@/lib/auth";
+import { podeEscrever, podeGerirJazida, SO_CONSULTA } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import {
   ETAPA_FORM_SCHEMA,
@@ -71,7 +71,7 @@ export async function liberarEtapaAction(
   id: string,
   jazidaId: string
 ): Promise<EtapaActionState> {
-  if (!(await podeEscrever())) return { ok: false, error: SO_CONSULTA };
+  if (!(await podeGerirJazida())) return { ok: false, error: "Só o administrador do cliente libera etapa." };
   const result = await liberarEtapa(id);
   if (!result.ok) return { ok: false, error: result.error };
 
@@ -154,7 +154,7 @@ export async function criarAnaliseAction(
   notaDetalhe: NotaDetalhe | null,
   sugestaoAutomatica: SugestaoAutomatica | null
 ): Promise<AnaliseActionState> {
-  if (!(await podeEscrever())) return { ok: false, error: SO_CONSULTA };
+  if (!(await podeGerirJazida())) return { ok: false, error: "Só o administrador do cliente registra análise." };
   const parsed = ANALISE_FORM_SCHEMA.safeParse(input);
   if (!parsed.success) return erroDeCampo<AnaliseActionState>(parsed.error);
 

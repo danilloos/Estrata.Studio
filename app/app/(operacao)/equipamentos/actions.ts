@@ -1,11 +1,13 @@
 "use server";
 
-import { podeEscrever, SO_CONSULTA } from "@/lib/auth";
+import { podeGerirEquipamento } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { EQUIPAMENTO_FORM_SCHEMA } from "@/lib/equipamento/schema";
 import { createEquipamento, updateEquipamento } from "@/lib/equipamento/queries";
 
 import { fieldErrorsOf } from "@/lib/form/field-errors";
+
+const SO_GESTOR = "Só o administrador ou o gestor cadastra e edita equipamento.";
 export type EquipamentoActionState =
   | { ok: true; id: string }
   | { ok: false; error?: string; fieldErrors?: Record<string, string> }
@@ -30,14 +32,17 @@ export async function createEquipamentoAction(
   _prev: EquipamentoActionState,
   formData: FormData
 ): Promise<EquipamentoActionState> {
-  if (!(await podeEscrever())) return { ok: false, error: SO_CONSULTA };
+  if (!(await podeGerirEquipamento())) return { ok: false, error: SO_GESTOR };
   const parsed = EQUIPAMENTO_FORM_SCHEMA.safeParse(parseRaw(formData));
   if (!parsed.success) {
     return { ok: false, error: "Verifique os campos.", fieldErrors: fieldErrorsOf(parsed.error) };
   }
 
   const result = await createEquipamento(parsed.data);
-  if (result.error) return { ok: false, error: result.error };
+  if (result.error) {
+    if (result.id) revalidatePath("/equipamentos");
+    return { ok: false, error: result.error };
+  }
 
   revalidatePath("/equipamentos");
   return { ok: true, id: result.id! };
@@ -47,7 +52,7 @@ export async function updateEquipamentoAction(
   _prev: EquipamentoActionState,
   formData: FormData
 ): Promise<EquipamentoActionState> {
-  if (!(await podeEscrever())) return { ok: false, error: SO_CONSULTA };
+  if (!(await podeGerirEquipamento())) return { ok: false, error: SO_GESTOR };
   const id = String(formData.get("id") ?? "").trim();
   if (!id) return { ok: false, error: "ID do equipamento ausente." };
 
