@@ -89,7 +89,7 @@ function dataIso(v: ValorXlsx | undefined): string | null {
 /** Linha sem km só pode ser pulada se também não tiver valor nem coordenada (observação solta não conta). */
 const semDados = (...celulas: (ValorXlsx | undefined)[]): boolean => celulas.every(vazio);
 
-const semAcento =(s: string): string => s.normalize("NFD").replace(/\p{M}/gu, "");
+const semAcento = (s: string): string => s.normalize("NFD").replace(/\p{M}/gu, "");
 
 // ---------------------------------------------------------------------------
 // Campos de identificação
@@ -191,11 +191,20 @@ const CAMPOS_OBRIGATORIOS_PADRAO = ["rodovia", "uf", "sentido", "faixa", "km_ini
 
 const titulo = (aba: AbaXlsx, linha: number): string => semAcento(texto(cel(aba.porNumero.get(linha), 0)) ?? "").toUpperCase();
 
-/** Nome do campo (minúsculo) → coluna, na linha 1 da aba. */
+/** Campos de detalhe do modelo padrão; a chave é a mesma dos formatos iri, atr e fwd. */
+const CAMPOS_DETALHE_PADRAO = ["esquerda", "direita", "carga_kn", "d20", "d30", "d45", "d60", "d90", "d120", "temp_ar", "temp_pav"];
+
+/** Código do campo no cabeçalho: o que está entre parênteses no fim ("Km inicial (km_ini)") ou o texto todo ("km_ini"). */
+function codigoDaColuna(v: ValorXlsx | undefined): string | null {
+  const t = texto(v)?.toLowerCase();
+  return t ? (/\(([a-z0-9_]+)\)\s*$/.exec(t)?.[1] ?? t) : null;
+}
+
+/** Código do campo (minúsculo) → coluna, na linha 1 da aba. O rótulo pode mudar; o código, não. */
 function colunasDoPadrao(aba: AbaXlsx): Map<string, number> {
   const cols = new Map<string, number>();
   for (const [c, v] of aba.porNumero.get(1)?.celulas ?? []) {
-    const nome = texto(v)?.toLowerCase();
+    const nome = codigoDaColuna(v);
     if (nome && !cols.has(nome)) cols.set(nome, c - 1);
   }
   return cols;
@@ -339,7 +348,7 @@ function lerFwd(aba: AbaXlsx, leituras: LeituraLida[], problemas: ProblemaLinha[
   }
 }
 
-/** Modelo padrão: linha 1 com os nomes dos campos, dados a partir da linha 2. As colunas `aba`, `linha` e `detalhe` não são lidas. */
+/** Modelo padrão: linha 1 com o código de cada campo (com ou sem rótulo antes), dados a partir da linha 2. Colunas de detalhe opcionais. */
 function lerPadrao(aba: AbaXlsx, leituras: LeituraLida[], problemas: ProblemaLinha[]): void {
   const cols = colunasDoPadrao(aba);
   for (const l of aba.linhas) {
@@ -366,7 +375,7 @@ function lerPadrao(aba: AbaXlsx, leituras: LeituraLida[], problemas: ProblemaLin
       leituras.push(
         montar(aba.nome.trim(), l.numero, {
           rodovia, uf, sentido, pista, faixa, kmIni: ler("km_ini"), kmFim: ler("km_fim"), lat: ler("lat"), lon: ler("lon"),
-          parametro, valor: ler("valor"), detalhe: {}, medidoEm: dataIso(ler("medido_em")), observacao: ler("observacao"),
+          parametro, valor: ler("valor"), detalhe: Object.fromEntries(CAMPOS_DETALHE_PADRAO.map((n) => [n, ler(n)])), medidoEm: dataIso(ler("medido_em")), observacao: ler("observacao"),
         }),
       );
     } catch (e) {

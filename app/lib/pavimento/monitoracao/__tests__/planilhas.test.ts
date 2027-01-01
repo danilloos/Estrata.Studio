@@ -257,6 +257,39 @@ describe("lerLeituras: padrão", () => {
   });
 });
 
+describe("lerLeituras: padrão com rótulo e código", () => {
+  const cabecalho = (nomes: string[]) => Object.fromEntries(nomes.map((n, i) => [i, n]));
+  const dados: Cols = { 0: "BR-999", 1: "BA", 2: "crescente", 3: "1", 4: "10+500", 5: 11, 6: "IRI", 7: 2.5, 8: "10/03/2026", 9: 2.4, 10: 2.6, 11: 50, 12: 31 };
+
+  it("o código entre parênteses vale; o rótulo pode mudar e o nome sozinho também", () => {
+    const rotulos = [
+      "Rodovia (rodovia)", "UF (uf)", "Sentido (sentido)", "Faixa (faixa)", "Quilômetro do início (km_ini)", "km_fim",
+      "Parâmetro medido (parametro)", "Valor (valor)", "Data (medido_em)", "Trilha esquerda (esquerda)", "direita", "Carga (carga_kn)", "Deflexão a 20 cm (d20)",
+    ];
+    const a = aba("Leituras", { 1: cabecalho(rotulos), 2: dados });
+    expect(reconhecerFormato([a])).toBe("padrao");
+    const { leituras, problemas } = lerLeituras([a], "padrao");
+    expect(problemas).toEqual([]);
+    expect(leituras).toHaveLength(1);
+    expect(leituras[0]).toMatchObject({ rodovia: "BR-999", km_ini: 10.5, km_fim: 11, parametro: "IRI", valor: 2.5, medido_em: "2026-03-10" });
+  });
+
+  it("colunas de detalhe chegam em detalhe, com a mesma chave dos outros formatos", () => {
+    const nomes = ["rodovia", "uf", "sentido", "faixa", "km_ini", "km_fim", "parametro", "valor", "medido_em", "Esquerda (esquerda)", "direita", "carga_kn", "D20 (d20)"];
+    const { leituras } = lerLeituras([aba("Leituras", { 1: cabecalho(nomes), 2: dados })], "padrao");
+    expect(leituras[0].detalhe).toEqual({ esquerda: 2.4, direita: 2.6, carga_kn: 50, d20: 31 });
+  });
+
+  it("detalhe ilegível é problema; #N/A e traço no valor são valor inválido", () => {
+    const nomes = ["rodovia", "uf", "sentido", "faixa", "km_ini", "km_fim", "parametro", "valor", "medido_em", "esquerda"];
+    const um = (cols: Cols) => lerLeituras([aba("Leituras", { 1: cabecalho(nomes), 2: { ...dados, ...cols } })], "padrao");
+    expect(um({ 9: "x" }).problemas.map((p) => p.mensagem)).toEqual(["esquerda inválido"]);
+    expect(um({ 7: "#N/A" }).problemas.map((p) => p.mensagem)).toEqual(["valor inválido"]);
+    expect(um({ 7: "-" }).problemas.map((p) => p.mensagem)).toEqual(["valor inválido"]);
+    expect(um({ 7: { error: "#N/A" } }).problemas.map((p) => p.mensagem)).toEqual(["valor inválido"]);
+  });
+});
+
 describe("lerLeituras: rodada 3", () => {
   const sem = (r: ReturnType<typeof lerLeituras>) => [r.leituras.length, r.problemas.map((p) => p.mensagem)];
 
