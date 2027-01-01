@@ -5,6 +5,7 @@ import {
   SENTIDOS,
   type Formato,
   type LeituraLida,
+  type LeituraPlanilha,
   type Parametro,
   type Pista,
   type ProblemaLinha,
@@ -56,6 +57,12 @@ function numero(v: ValorXlsx | undefined): number | null {
   return NaN;
 }
 
+/** Km de rodovia: número, ou "56+300" (km + 3 dígitos de metros) = 56,3. Outra coisa → NaN. */
+function numeroKm(v: ValorXlsx | undefined): number | null {
+  const estaca = typeof v === "string" ? /^(\d+)\s*\+\s*(\d{3})$/.exec(v.trim()) : null;
+  return estaca ? Number(estaca[1]) + Number(estaca[2]) / 1000 : numero(v);
+}
+
 const arredonda = (n: number, casas: number): number => {
   const f = 10 ** casas;
   return Math.round(n * f) / f;
@@ -79,7 +86,10 @@ function dataIso(v: ValorXlsx | undefined): string | null {
   return iso === m.join("-") ? iso : null;
 }
 
-const semAcento = (s: string): string => s.normalize("NFD").replace(/\p{M}/gu, "");
+/** Linha sem km só pode ser pulada se também não tiver valor nem coordenada (observação solta não conta). */
+const semDados = (...celulas: (ValorXlsx | undefined)[]): boolean => celulas.every(vazio);
+
+const semAcento =(s: string): string => s.normalize("NFD").replace(/\p{M}/gu, "");
 
 // ---------------------------------------------------------------------------
 // Campos de identificação
@@ -124,8 +134,8 @@ interface Campos {
 }
 
 function montar(aba: string, linha: number, c: Campos): LeituraLida {
-  const kmIni = numero(c.kmIni);
-  const kmFim = numero(c.kmFim);
+  const kmIni = numeroKm(c.kmIni);
+  const kmFim = numeroKm(c.kmFim);
   if (kmIni === null || Number.isNaN(kmIni)) throw new Falha("km inicial ausente ou inválido");
   if (kmFim === null || Number.isNaN(kmFim)) throw new Falha("km final ausente ou inválido");
   const ini = arredonda(kmIni, 3);
@@ -279,7 +289,7 @@ function lerSegmentos(aba: AbaXlsx, lay: LayoutSegmento, leituras: LeituraLida[]
     if (l.numero < lay.primeiraLinha) continue;
     const kmIni = cel(l, lay.colKmIni);
     const kmFim = cel(l, lay.colKmFim);
-    if (vazio(kmIni) && vazio(kmFim)) continue;
+    if (vazio(kmIni) && vazio(kmFim) && semDados(cel(l, lay.colValor), cel(l, lay.colLat), cel(l, lay.colLon))) continue;
     try {
       leituras.push(
         montar(aba.nome.trim(), l.numero, {
@@ -300,8 +310,10 @@ function lerSegmentos(aba: AbaXlsx, lay: LayoutSegmento, leituras: LeituraLida[]
 /** FWD: um ponto por linha (extensão zero); D0 é o valor e as demais deflexões, a carga e as temperaturas ficam no detalhe. */
 function lerFwd(aba: AbaXlsx, leituras: LeituraLida[], problemas: ProblemaLinha[]): void {
   for (const l of aba.linhas) {
-    if (l.numero < 4 || vazio(cel(l, 5))) continue;
+    if (l.numero < 4) continue;
+    if (vazio(cel(l, 5)) && semDados(cel(l, 10), cel(l, 22), cel(l, 23))) continue;
     try {
+      if (vazio(cel(l, 5))) throw new Falha("km inicial ausente ou inválido");
       const ru = rodoviaEUf(cel(l, 0));
       if (!ru) throw new Falha("rodovia e UF ilegíveis (esperado BR-999/BA)");
       const sentido = sentidoDe(cel(l, 3));
@@ -333,8 +345,10 @@ function lerPadrao(aba: AbaXlsx, leituras: LeituraLida[], problemas: ProblemaLin
   for (const l of aba.linhas) {
     if (l.numero < 2) continue;
     const ler = (nome: string) => (cols.has(nome) ? cel(l, cols.get(nome)!) : undefined);
-    if (vazio(ler("km_ini")) && vazio(ler("km_fim"))) continue;
+    const semKm = vazio(ler("km_ini")) && vazio(ler("km_fim"));
+    if (semKm && semDados(ler("valor"), ler("lat"), ler("lon"))) continue;
     try {
+      if (semKm) throw new Falha("km inicial ausente ou inválido");
       const rodovia = texto(ler("rodovia"))?.replace(/\s+/g, "").toUpperCase();
       if (!rodovia) throw new Falha("rodovia ausente");
       const uf = texto(ler("uf"))?.toUpperCase();
@@ -362,15 +376,19 @@ function lerPadrao(aba: AbaXlsx, leituras: LeituraLida[], problemas: ProblemaLin
   }
 }
 
-/** Lê as abas de dados do `formato`; as demais abas (gráficos, análises, outros formatos) são puladas. */
-export function lerLeituras(abas: readonly AbaXlsx[], formato: Formato): { leituras: LeituraLida[]; problemas: ProblemaLinha[] } {
+/** Lê as abas de dados do `formato`; as demais (gráficos, análises, outros formatos) são puladas e listadas em `abasPuladas`. */
+export function lerLeituras(abas: readonly AbaXlsx[], formato: Formato): LeituraPlanilha {
   const leituras: LeituraLida[] = [];
   const problemas: ProblemaLinha[] = [];
+  const abasPuladas: string[] = [];
   for (const aba of abas) {
-    if (formatoDaAba(aba) !== formato) continue;
+    if (formatoDaAba(aba) !== formato) {
+      abasPuladas.push(aba.nome.trim());
+      continue;
+    }
     if (formato === "iri" || formato === "atr") lerSegmentos(aba, LAYOUTS[formato], leituras, problemas);
     else if (formato === "fwd") lerFwd(aba, leituras, problemas);
     else lerPadrao(aba, leituras, problemas);
   }
-  return { leituras, problemas };
+  return { leituras, problemas, abasPuladas };
 }

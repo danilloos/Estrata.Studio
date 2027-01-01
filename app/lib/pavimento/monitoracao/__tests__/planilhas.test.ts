@@ -257,6 +257,82 @@ describe("lerLeituras: padrão", () => {
   });
 });
 
+describe("lerLeituras: rodada 3", () => {
+  const sem = (r: ReturnType<typeof lerLeituras>) => [r.leituras.length, r.problemas.map((p) => p.mensagem)];
+
+  it("linha com valor ou coordenada e sem km vira problema; só observação continua pulada", () => {
+    const comValor = lerLeituras([iri({ 7: { 10: 2.3 } })], "iri");
+    expect(sem(comValor)).toEqual([0, ["km inicial ausente ou inválido"]]);
+    const comCoord = lerLeituras([iri({ 7: { 2: -12.3, 3: -41.5 } })], "iri");
+    expect(comCoord.problemas).toHaveLength(1);
+    const atrVal = lerLeituras([atr({ 9: { 6: 3.2 } })], "atr");
+    expect(atrVal.problemas).toHaveLength(1);
+    const fwdD0 = lerLeituras([fwd({ 4: { ...L_FWD, 5: "" } })], "fwd");
+    expect(sem(fwdD0)).toEqual([0, ["km inicial ausente ou inválido"]]);
+    const fwdCoord = lerLeituras([fwd({ 4: { 0: "BR-999/BA", 22: -12.3, 23: -41.5 } })], "fwd");
+    expect(fwdCoord.problemas).toHaveLength(1);
+    const pad = lerLeituras([padrao({ 2: { 0: "BR-999", 8: 75 } })], "padrao");
+    expect(pad.problemas).toHaveLength(1);
+    const soObs = lerLeituras([iri({ 7: { 15: "nota" } }), fwd({ 4: { 0: "BR-999/BA", 5: "" } })], "iri");
+    expect(soObs.problemas).toEqual([]);
+    expect(lerLeituras([padrao({ 2: { 10: "nota" } })], "padrao").problemas).toEqual([]);
+  });
+
+  it("devolve os nomes das abas não lidas, na ordem do arquivo", () => {
+    const abas = [aba("Unifilar", { 1: { 0: "x" } }), iri({ 7: L_IRI }), aba(" Análise ", { 1: { 0: "y" } }), atr({})];
+    expect(lerLeituras(abas, "iri").abasPuladas).toEqual(["Unifilar", "Análise", "CF1"]);
+    expect(lerLeituras([iri({ 7: L_IRI })], "iri").abasPuladas).toEqual([]);
+  });
+
+  it("km no formato de rodovia 56+300 vale 56,3", () => {
+    const { leituras } = lerLeituras([iri({ 7: { ...L_IRI, 0: "56+300", 1: "56+500" } })], "iri");
+    expect([leituras[0].km_ini, leituras[0].km_fim]).toEqual([56.3, 56.5]);
+    for (const ruim of ["56+3000", "56+"]) {
+      const r = lerLeituras([iri({ 7: { ...L_IRI, 0: ruim, 1: 57 } })], "iri");
+      expect(r.leituras).toEqual([]);
+      expect(r.problemas).toHaveLength(1);
+    }
+    const vr = lerLeituras([iri({ 7: { ...L_IRI, 10: "1+200" } })], "iri");
+    expect(vr.problemas).toHaveLength(1);
+  });
+
+  it("entradas ruins de número", () => {
+    const um = (cols: Cols) => lerLeituras([iri({ 7: { ...L_IRI, ...cols } })], "iri");
+    expect(um({ 10: "1.234,5" }).problemas).toHaveLength(1);
+    expect(um({ 10: " 2,35 " }).leituras[0].valor).toBe(2.35);
+    expect(um({ 0: { error: "#N/A" } }).problemas).toHaveLength(1);
+    expect(um({ 10: { error: "#N/A" } }).problemas).toHaveLength(1);
+  });
+
+  it("data impossível é problema", () => {
+    const um = (d: string) => lerLeituras([padrao({ 2: { 0: "BR-999", 1: "BA", 2: "crescente", 4: "1", 5: 1, 6: 2, 7: "IRI", 9: d } })], "padrao");
+    expect(um("31/02/2026").problemas).toHaveLength(1);
+    expect(um("02/13/2026").problemas).toHaveLength(1);
+    expect(um("28/02/2026").leituras[0].medido_em).toBe("2026-02-28");
+  });
+
+  it("fwd com sentido inválido ou faixa vazia, cada um um problema", () => {
+    expect(lerLeituras([fwd({ 4: { ...L_FWD, 3: "Norte" } })], "fwd").problemas).toHaveLength(1);
+    const r = lerLeituras([fwd({ 4: { ...L_FWD, 4: "" } })], "fwd");
+    expect(r.leituras).toEqual([]);
+    expect(r.problemas).toHaveLength(1);
+  });
+
+  it("padrão: pista marginal vale, lateral e UF por extenso são problema", () => {
+    const um = (cols: Cols) => lerLeituras([padrao({ 2: { 0: "BR-999", 1: "BA", 2: "crescente", 4: "1", 5: 1, 6: 2, 7: "IRI", 9: "2026-03-10", ...cols } })], "padrao");
+    expect(um({ 3: "marginal" }).leituras[0].pista).toBe("marginal");
+    expect(um({ 3: "lateral" }).problemas).toHaveLength(1);
+    expect(um({ 1: "Bahia" }).problemas).toHaveLength(1);
+  });
+
+  it("cabeçalho do ATR sem data: um problema e nenhuma leitura", () => {
+    const r = lerLeituras([atr({ 5: { 1: 24.8 }, 9: { 0: 24.8, 1: 25, 6: 3.2 }, 10: { 0: 25, 1: 25.2, 6: 3.1 } })], "atr");
+    expect(r.leituras).toEqual([]);
+    expect(r.problemas).toHaveLength(1);
+    expect(r.problemas[0].linha).toBe(5);
+  });
+});
+
 describe("reconhecerFormato", () => {
   it("reconhece cada formato pelo cabeçalho, mesmo com abas que não são dados", () => {
     const extra = aba("Unifilar", { 1: { 0: "qualquer coisa" } });

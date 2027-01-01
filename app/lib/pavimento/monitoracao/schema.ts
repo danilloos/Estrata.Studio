@@ -47,3 +47,10 @@ export interface ProblemaLinha {
   linha: number;
   mensagem: string;
 }
+
+/** Resultado da leitura de um arquivo; `abasPuladas` são as abas que não foram lidas como dados, na ordem do arquivo. */
+export interface LeituraPlanilha {
+  leituras: LeituraLida[];
+  problemas: ProblemaLinha[];
+  abasPuladas: string[];
+}
