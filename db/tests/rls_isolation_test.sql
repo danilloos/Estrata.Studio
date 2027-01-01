@@ -7274,7 +7274,7 @@ insert into public.projeto_membership (user_id, projeto_id, role)
 values
   ('00000000-0000-0000-0000-0000000a0234'::uuid, '00000000-0000-0000-0000-000000000a10'::uuid, 'leitor'),
   ('00000000-0000-0000-0000-0000000a0238'::uuid, '00000000-0000-0000-0000-000000000a10'::uuid, 'operador'),
-  ('00000000-0000-0000-0000-0000000a0239'::uuid, '00000000-0000-0000-0000-000000000a10'::uuid, 'owner')
+  ('00000000-0000-0000-0000-0000000a0239'::uuid, '00000000-0000-0000-0000-000000000a10'::uuid, 'admin')
 on conflict (user_id, projeto_id) do update set role = excluded.role;
 insert into public.trecho (id, tenant_id, obra_id, rodovia, km_inicial, km_final,
                            sentido, pista, faixa, latitude, longitude, geom)
@@ -16509,7 +16509,7 @@ select ('00000000-0000-0000-0000-0000000a0f0' || n)::uuid, '00000000-0000-0000-0
 on conflict (id) do nothing;
 insert into public.projeto_membership (user_id, projeto_id, role)
 values
-  ('00000000-0000-0000-0000-0000000a0f01'::uuid, '00000000-0000-0000-0000-000000000a10'::uuid, 'owner'),
+  ('00000000-0000-0000-0000-0000000a0f01'::uuid, '00000000-0000-0000-0000-000000000a10'::uuid, 'admin'),
   ('00000000-0000-0000-0000-0000000a0f02'::uuid, '00000000-0000-0000-0000-000000000a10'::uuid, 'admin'),
   ('00000000-0000-0000-0000-0000000a0f03'::uuid, '00000000-0000-0000-0000-000000000a10'::uuid, 'gestor'),
   ('00000000-0000-0000-0000-0000000a0f04'::uuid, '00000000-0000-0000-0000-000000000a10'::uuid, 'operador'),
@@ -35439,6 +35439,19 @@ begin
   ok := n = 1 and operador = 'E:42501' and antes like '%sem_usina+%' and pg_temp.lg_ok(criada) = 'ok' and depois not like '%sem_usina%';
   perform pg_temp.tp_res('C1617_0261_gestor_cadastra_a_primeira_usina', coalesce(ok, false), format('n=%s · operador=%s · antes=%s · criada=%s · depois=%s', n, operador, antes, criada, depois));
 exception when others then perform pg_temp.tp_res('C1617_0261_gestor_cadastra_a_primeira_usina', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1618 — 0262: o papel Proprietário não existe mais. O administrador do cliente não consegue dar esse papel, e ninguém o tem.
+do $$
+declare dono text; adm text; n int; ok boolean;
+  q constant text := $q$select papel_novo from public.definir_vinculo_projeto('00000000-0000-0000-0000-0000000a0f05', '00000000-0000-0000-0000-000000000a10', '%s')$q$;
+begin
+  dono := pg_temp.lg_val('A', format(q, 'owner'));
+  adm := pg_temp.lg_val('A', format(q, 'admin'));
+  select count(*) into n from public.projeto_membership where role = 'owner';
+  ok := dono = 'E:23514' and adm = 'admin' and n = 0;
+  perform pg_temp.tp_res('C1618_0262_papel_proprietario_fora_de_uso', coalesce(ok, false), format('owner=%s · admin=%s · com owner=%s', dono, adm, n));
+exception when others then perform pg_temp.tp_res('C1618_0262_papel_proprietario_fora_de_uso', false, 'erro: ' || sqlerrm);
 end $$;
 
 -- ----------------------------------------------------------------------------

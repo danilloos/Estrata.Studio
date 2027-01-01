@@ -100,6 +100,28 @@ describe("sw.js — cache de páginas autenticadas (C-10)", () => {
     vi.unstubAllGlobals();
   });
 
+  it.each([
+    [["/saidas"], "https://app.test/saidas"],
+    [["/descarga", "/home"], "https://app.test/home"],
+    [[], "offline"],
+  ])("abrir o aplicativo (/) sem sinal com %j guardado leva a %s", async (guardadas, destino) => {
+    const handlers: Record<string, Handler> = {};
+    const nav = { put: vi.fn(), match: vi.fn(async (r: unknown) => (guardadas.includes(r as never) ? "pagina" : undefined)) };
+    const src = readFileSync(join(process.cwd(), "public", "sw.js"), "utf8");
+    new Function("self", "caches", "fetch", "Response", src)(
+      { addEventListener: (t: string, f: Handler) => { handlers[t] = f; }, skipWaiting: vi.fn(), clients: { claim: vi.fn() }, location: { origin: "https://app.test" } },
+      { open: async () => nav, match: async () => "offline", keys: async () => [], delete: async () => true },
+      async () => { throw new Error("sem rede"); },
+      { redirect: (u: URL | string) => String(u) },
+    );
+    let resp: Promise<unknown> = Promise.resolve();
+    handlers.fetch({
+      request: { method: "GET", url: "https://app.test/", mode: "navigate", headers: { get: () => null } },
+      respondWith: (p: Promise<unknown>) => { resp = p; },
+    });
+    expect(await resp).toBe(destino);
+  });
+
   it("T-250.5: GUARDAR_PAGINAS atualiza a cópia local das telas de saída (só /saidas, só 200 sem redirect)", async () => {
     const nav = { put: vi.fn(), match: vi.fn(async () => undefined) };
     const handlers2: Record<string, Handler> = {};

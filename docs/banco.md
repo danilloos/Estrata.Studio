@@ -85,7 +85,7 @@ Com uma migration pendente (por exemplo `0177_x.sql`), aparece também `→ 0177
 
 ## Aplicação: quem fecha, reabertura e cadastro manual (`0204`)
 
-- `pode_gerir_aplicacao(obra)` e `pode_gerir_aplicacao_obra_ids()`: administrador do cliente, `owner`, `admin` ou `gestor` da obra (mesma regra de `pode_conferir_descarga`). Apontador, fiscal da usina, operador e leitor não. `pode_fechar_aplicacao(aplicacao)`: quem a abriu (se registra na obra), o gestor e o administrador. Todas `security definer`, `search_path = public`, `execute` só para `authenticated`.
+- `pode_gerir_aplicacao(obra)` e `pode_gerir_aplicacao_obra_ids()`: administrador do cliente, `admin` ou `gestor` da obra (mesma regra de `pode_conferir_descarga`). Apontador, fiscal da usina, operador e leitor não. `pode_fechar_aplicacao(aplicacao)`: quem a abriu (se registra na obra), o gestor e o administrador. Todas `security definer`, `search_path = public`, `execute` só para `authenticated`.
 - Cadastro manual de aplicação: o `insert` em `aplicacao_cbuq` (e em `trecho`) é só de quem gere a aplicação, travado na política restritiva do leitor. `fn_sync_aplicacao_cbuq` (`security invoker`, mesma assinatura) manda o cadastro de quem não gere para `aplicacao_pendente` e devolve `pendente: true`; o `id` do envio é o `id` da pendência (reenvio não duplica).
 - `aplicacao_pendente`: `tenant_id`, `obra_id`, `payload`, `status` (`pendente`, `aceita`, `descartada`), quem e quando decidiu e a justificativa. RLS: o autor lê as próprias, o gestor lê as da obra; insere só quem registra aplicação na obra, sempre `pendente`; ninguém altera ou apaga direto. Com trilha de auditoria.
 - `resolver_aplicacao_pendente(id, decisao, justificativa)` (`security definer`): só quem gere a aplicação; `aceitar` ou `descartar`, justificativa obrigatória, uma decisão por pendência. Aceitar cria trecho e aplicação com o autor original e confere o período de medição (`PM001`).
@@ -539,6 +539,16 @@ Exige aplicar no banco antes do aplicativo novo. O aplicativo anterior continua 
 
 Caso C1605 na suíte de acesso.
 
+## Papel único de administrador da concessão (`0262`)
+
+Exige aplicar no banco antes do aplicativo novo. Com este banco, o aplicativo anterior continua igual, salvo que escolher Proprietário ao convidar ou editar uma pessoa dá erro.
+
+- **Quem era Proprietário vira Administrador da concessão.** Os dois papéis tinham as mesmas permissões em todas as ações: ninguém ganha nem perde acesso. A troca fica na trilha de auditoria.
+- **O valor `owner` continua no tipo `user_role`** e nas funções antigas que o citam, porque o Postgres não remove valor de enum. A restrição `projeto_membership_sem_owner` impede que volte a ser usado.
+- Desfazer: `alter table public.projeto_membership drop constraint projeto_membership_sem_owner`. Quem foi convertido continua administrador.
+
+Caso C1618 na suíte de acesso.
+
 ## Cadastros que faltam (`0260`, `0261`)
 
 Exige aplicar no banco antes do aplicativo novo. O aplicativo anterior não usa a função e continua igual.
@@ -742,7 +752,7 @@ O administrador do cliente lê essas linhas; o Master as lê dentro do cliente, 
 
 ## Suíte de acesso (RLS)
 
-`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1428 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
+`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1429 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
 
 Em Windows e macOS (Docker Desktop):
 

@@ -83,7 +83,7 @@ describe("ícones e lockup gerados", () => {
       description:
         "Rastreabilidade e controle tecnológico de pavimento asfáltico. Ensaios de campo e laboratório, lotes de CBUQ e qualidade, com operação offline em campo. PaviTrack.Studio by vdc.studio.",
       id: "/",
-      start_url: "/home",
+      start_url: "/",
       scope: "/",
       display: "standalone",
       orientation: "any",

@@ -81,6 +81,20 @@ describe("setActiveObraIdAction — T-44", () => {
     expect(redirectMock).toHaveBeenCalledWith("/home");
   });
 
+  it.each([
+    ["apontador", "/home", "/descarga"],
+    ["fiscal_usina", "/home", "/saidas"],
+    ["admin", "/home", "/home"],
+    ["apontador", "/amostras", "/amostras"],
+  ])("%s que pede %s entra em %s", async (role, pedido, destino) => {
+    listAccessibleObrasMock.mockResolvedValue([{ ...OBRA_B, role: "gestor" }, { ...OBRA_A, role }]);
+    setActiveObraIdMock.mockResolvedValue(undefined);
+
+    await setActiveObraIdAction(OBRA_A.id, pedido);
+
+    expect(redirectMock).toHaveBeenCalledWith(destino);
+  });
+
   it("nextPath com tab (open redirect) → redireciona para /home", async () => {
     listAccessibleObrasMock.mockResolvedValue([OBRA_A]);
     setActiveObraIdMock.mockResolvedValue(undefined);

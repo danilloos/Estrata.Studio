@@ -41,7 +41,7 @@ describe("rebrand por lib/brand.ts", () => {
       "/brand/icons/icon-512.png",
       "/brand/icons/icon-maskable-512.png",
     ]);
-    expect(m.start_url).toBe("/home");
+    expect(m.start_url).toBe("/");
   });
 
   it("rodapé do e-mail leva o endosso da marca", () => {

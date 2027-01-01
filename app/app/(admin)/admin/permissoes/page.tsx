@@ -20,7 +20,7 @@ const papeis = (lista: readonly (typeof USER_ROLES)[number][]) => Object.fromEnt
  * `/admin/permissoes` — matriz por papel, READ-ONLY (T-88).
  *
  * Documental: reflete o RBAC real que as policies de RLS já aplicam, não é
- * um editor de papel customizado — o produto tem 8 papéis fixos
+ * um editor de papel customizado — o produto tem 7 papéis fixos
  * (`public.user_role`), sem permissão granular por ação no banco.
  */
 /** `soAdminCliente`: o banco pede `is_tenant_admin`, marca do usuário; nenhum papel da concessão basta sozinho. */
@@ -47,126 +47,126 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
   // 0245: o laboratório só vê os envios do laboratório a que o administrador o ligou.
   { acao: "Receber envio de testemunhos e conferir as peças (o laboratório, só os envios dele)", permitido: papeis(PAPEIS_RECEBER_REMESSA) },
   { acao: "Corrigir a conferência de um testemunho (com motivo; o registro anterior fica no histórico)", permitido: papeis(PAPEIS_RECEBER_REMESSA) },
-  { acao: "Registrar amostra colhida, imprimir a etiqueta e enviar ao laboratório (o laboratório só registra a que chegou sem registro)", permitido: { owner: true, admin: true, gestor: true, operador: true, fiscal_usina: true, apontador: true, laboratorio: true } },
-  { acao: "Corrigir os dados da amostra antes do envio (o campo e o laboratório, só a que registraram)", permitido: { owner: true, admin: true, gestor: true, operador: true, fiscal_usina: true, apontador: true, laboratorio: true } },
+  { acao: "Registrar amostra colhida, imprimir a etiqueta e enviar ao laboratório (o laboratório só registra a que chegou sem registro)", permitido: { admin: true, gestor: true, operador: true, fiscal_usina: true, apontador: true, laboratorio: true } },
+  { acao: "Corrigir os dados da amostra antes do envio (o campo e o laboratório, só a que registraram)", permitido: { admin: true, gestor: true, operador: true, fiscal_usina: true, apontador: true, laboratorio: true } },
   { acao: "Registrar ou corrigir a chegada da amostra ao laboratório (o laboratório, só as dele)", permitido: papeis(PAPEIS_RECEBER_REMESSA) },
   { acao: "Ligar a amostra à ficha de ensaio (o laboratório, só na ficha que ele abriu)", permitido: papeis(PAPEIS_PREENCHER_FICHA) },
-  { acao: "Decidir sobre amostra que chegou com problema: ensaiar assim mesmo ou pedir nova amostra (com motivo)", permitido: { owner: true, admin: true, gestor: true } },
-  { acao: "Cancelar amostra ou envio de amostras (com motivo)", permitido: { owner: true, admin: true, gestor: true } },
-  { acao: "Dar ciência de testemunho danificado ou que não chegou", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Decidir sobre amostra que chegou com problema: ensaiar assim mesmo ou pedir nova amostra (com motivo)", permitido: { admin: true, gestor: true } },
+  { acao: "Cancelar amostra ou envio de amostras (com motivo)", permitido: { admin: true, gestor: true } },
+  { acao: "Dar ciência de testemunho danificado ou que não chegou", permitido: { admin: true, gestor: true } },
   // 0246: a decisão vale para o registro atual do laboratório e já dá a ciência; o laudo só sai quando nada falta.
-  { acao: "Decidir sobre testemunho danificado: ensaiar assim mesmo ou pedir nova extração (com motivo)", permitido: { owner: true, admin: true, gestor: true } },
-  { acao: "Marcar camada de testemunho para não ensaiar, com motivo, ou desfazer a marca", permitido: { owner: true, admin: true, gestor: true, operador: true } },
+  { acao: "Decidir sobre testemunho danificado: ensaiar assim mesmo ou pedir nova extração (com motivo)", permitido: { admin: true, gestor: true } },
+  { acao: "Marcar camada de testemunho para não ensaiar, com motivo, ou desfazer a marca", permitido: { admin: true, gestor: true, operador: true } },
   { acao: "Ligar o usuário do laboratório a um laboratório do cadastro", permitido: {}, soAdminCliente: true },
   // 0244: a guia sai com número automático; o que foi despachado só muda pelo gestor ou administrador, com motivo.
-  { acao: "Despachar envio de testemunhos ao laboratório", permitido: { owner: true, admin: true, gestor: true, operador: true } },
-  { acao: "Retirar testemunho de envio despachado ou cancelar o envio (com motivo; depois que uma peça chega, só sai a que não chegou)", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Despachar envio de testemunhos ao laboratório", permitido: { admin: true, gestor: true, operador: true } },
+  { acao: "Retirar testemunho de envio despachado ou cancelar o envio (com motivo; depois que uma peça chega, só sai a que não chegou)", permitido: { admin: true, gestor: true } },
   // 0231 (DECISÃO-365): reservar códigos de testemunho e imprimir etiquetas = escrever na concessão; anular = gestor ou administrador.
-  { acao: "Reservar códigos de testemunho e imprimir etiquetas (até 50 por vez)", permitido: { owner: true, admin: true, gestor: true, operador: true } },
-  { acao: "Anular código de testemunho reservado e sem uso (com motivo)", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Reservar códigos de testemunho e imprimir etiquetas (até 50 por vez)", permitido: { admin: true, gestor: true, operador: true } },
+  { acao: "Anular código de testemunho reservado e sem uso (com motivo)", permitido: { admin: true, gestor: true } },
   // 0234 (DECISÃO-385): moldagem de concreto (CPC-0001) e cilindros. Cadastrar = escrever na concessão; o laboratório lê e liga o
   // cilindro à ficha que pode preencher, mas não cria nem edita moldagem.
-  { acao: "Cadastrar moldagem de concreto e seus cilindros (código CPC)", permitido: { owner: true, admin: true, gestor: true, operador: true } },
+  { acao: "Cadastrar moldagem de concreto e seus cilindros (código CPC)", permitido: { admin: true, gestor: true, operador: true } },
   { acao: "Ligar cilindro de concreto à ficha de rompimento (FE07 e FE08)", permitido: papeis(PAPEIS_PREENCHER_FICHA) },
   // 0235: corrigir o cadastro da moldagem (com motivo, mesmo com cilindro ligado) = quem cadastra; cancelar = gestor ou administrador.
-  { acao: "Corrigir cadastro de moldagem de concreto (com motivo; a ficha ligada não muda)", permitido: { owner: true, admin: true, gestor: true, operador: true } },
-  { acao: "Cancelar moldagem de concreto registrada por engano (com motivo; sem cilindro ligado a ficha)", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Corrigir cadastro de moldagem de concreto (com motivo; a ficha ligada não muda)", permitido: { admin: true, gestor: true, operador: true } },
+  { acao: "Cancelar moldagem de concreto registrada por engano (com motivo; sem cilindro ligado a ficha)", permitido: { admin: true, gestor: true } },
   // 0232 (DECISÃO-383/384): reabrir testemunho extraído por engano = gestor ou administrador, com motivo; recusado com peça em remessa.
-  { acao: "Reabrir testemunho extraído por engano (com motivo; recusado se está em envio ao laboratório)", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Reabrir testemunho extraído por engano (com motivo; recusado se está em envio ao laboratório)", permitido: { admin: true, gestor: true } },
   // T-272 F4 (DECISÃO-108/109, 0162): ficha validada/reprovada/repetida/descartada só muda com validador.
-  { acao: "Reabrir ou mudar status de ficha finalizada", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Reabrir ou mudar status de ficha finalizada", permitido: { admin: true, gestor: true } },
   // 0183: ficha já decidida (status final, ou que já teve decisão final registrada) só o administrador do cliente apaga;
   // rascunho, em coleta e em ensaio sem decisão final seguem apagáveis por quem edita a ficha.
-  { acao: "Cadastrar e editar equipamento e laboratório, e habilitar laboratório na obra", permitido: { owner: true, admin: true, gestor: true } },
-  { acao: "Cadastrar tanque de ligante e ajustar o saldo de RAP da usina", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Cadastrar e editar equipamento e laboratório, e habilitar laboratório na obra", permitido: { admin: true, gestor: true } },
+  { acao: "Cadastrar tanque de ligante e ajustar o saldo de RAP da usina", permitido: { admin: true, gestor: true } },
   { acao: "Cadastrar e editar jazida, registrar análise e liberar etapa (só o admin do cliente)", permitido: {}, soAdminCliente: true },
   { acao: "Apagar ficha já decidida (só o admin do cliente)", permitido: {}, soAdminCliente: true },
   // T-272 F10 (DECISÃO-115, 0165): vínculo ficha-equipamento trava igual à ficha finalizada.
-  { acao: "Vincular ou desvincular equipamento em ficha finalizada", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Vincular ou desvincular equipamento em ficha finalizada", permitido: { admin: true, gestor: true } },
   {
     acao: "Lançar ensaio",
-    permitido: { owner: true, admin: true, gestor: true, operador: true },
+    permitido: { admin: true, gestor: true, operador: true },
   },
   // GATE_DEFAULTS.bloquear_lote: sem regra do cliente, quem escreve na obra bloqueia.
-  { acao: "Bloquear lote, com justificativa (o cliente pode exigir gestor no plano de controle)", permitido: { owner: true, admin: true, gestor: true, operador: true } },
-  { acao: "Encerrar NC", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Bloquear lote, com justificativa (o cliente pode exigir gestor no plano de controle)", permitido: { admin: true, gestor: true, operador: true } },
+  { acao: "Encerrar NC", permitido: { admin: true, gestor: true } },
   // 0230: cancelar NC pede segunda pessoa. Quem pediu não confirma; outro gestor da obra ou o administrador confirma.
-  { acao: "Pedir ou confirmar cancelamento de NC (quem confirma é outra pessoa, nunca quem pediu)", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Pedir ou confirmar cancelamento de NC (quem confirma é outra pessoa, nunca quem pediu)", permitido: { admin: true, gestor: true } },
   // 0242: quem só acompanha a obra contesta por escrito; a etapa não muda. Espelha pode_contestar_nc.
   { acao: "Contestar NC ou pedir reabertura (só quem acompanha a obra sem lançar dados nela)", permitido: { leitor: true } },
-  { acao: "Responder contestação ou pedido de reabertura de NC (nunca o próprio)", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Responder contestação ou pedido de reabertura de NC (nunca o próprio)", permitido: { admin: true, gestor: true } },
   {
     acao: "Mover NC de etapa (operador só se for o responsável da NC; voltar de etapa exige motivo escrito) e repetir o ensaio que abriu a NC",
-    permitido: { owner: true, admin: true, gestor: true },
+    permitido: { admin: true, gestor: true },
   },
   // T-250 (DECISÃO-73): papéis da usina. Espelham pode_fiscalizar_usina / pode_apontar (0127).
-  { acao: "Cadastrar usina e ligar a obra", permitido: { owner: true, admin: true, gestor: true } },
-  { acao: "Abrir e fechar lote na usina", permitido: { owner: true, admin: true, gestor: true, fiscal_usina: true } },
+  { acao: "Cadastrar usina e ligar a obra", permitido: { admin: true, gestor: true } },
+  { acao: "Abrir e fechar lote na usina", permitido: { admin: true, gestor: true, fiscal_usina: true } },
   // DECISÃO-73: reabrir lote fechado (com justificativa) é do admin/gestor; espelha pode_reabrir_lote (0136).
-  { acao: "Reabrir lote fechado (com justificativa)", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Reabrir lote fechado (com justificativa)", permitido: { admin: true, gestor: true } },
   // T-272 F7 (DECISÃO-109, 0163): reabrir período fechado, com justificativa gravada; espelha `podeReabrirPeriodo`.
-  { acao: "Reabrir período de medição fechado (com justificativa)", permitido: { owner: true, admin: true, gestor: true } },
-  { acao: "Registrar saída do lote", permitido: { owner: true, admin: true, gestor: true, fiscal_usina: true } },
+  { acao: "Reabrir período de medição fechado (com justificativa)", permitido: { admin: true, gestor: true } },
+  { acao: "Registrar saída do lote", permitido: { admin: true, gestor: true, fiscal_usina: true } },
   // T-250 fatia 4a (DECISÃO-78, migration 0138): pode_registrar_saida (cancelar e destino da retida) e
   // pode_encerrar_retencao (gestor/admin).
-  { acao: "Cancelar saída (com motivo, sem descarga)", permitido: { owner: true, admin: true, gestor: true, fiscal_usina: true } },
-  { acao: "Informar destino da carga retida (retorno à usina)", permitido: { owner: true, admin: true, gestor: true, fiscal_usina: true } },
-  { acao: "Encerrar retenção de carga", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Cancelar saída (com motivo, sem descarga)", permitido: { admin: true, gestor: true, fiscal_usina: true } },
+  { acao: "Informar destino da carga retida (retorno à usina)", permitido: { admin: true, gestor: true, fiscal_usina: true } },
+  { acao: "Encerrar retenção de carga", permitido: { admin: true, gestor: true } },
   // T-250.5 (0141): fn_sync_saida usa pode_registrar_saida; resolver_conferencia_saida usa
   // pode_resolver_conferencia (= pode_reabrir_lote: gestor/admin).
-  { acao: "Enviar saída feita sem internet (fila do celular)", permitido: { owner: true, admin: true, gestor: true, fiscal_usina: true } },
-  { acao: "Resolver pendência de conferência da saída (aceitar ou cancelar)", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Enviar saída feita sem internet (fila do celular)", permitido: { admin: true, gestor: true, fiscal_usina: true } },
+  { acao: "Resolver pendência de conferência da saída (aceitar ou cancelar)", permitido: { admin: true, gestor: true } },
   // 0249: conta de ligante. pode_gerir_ligante (= pode_reabrir_lote) é do gestor e do administrador; pode_receber_ligante
   // inclui o fiscal da usina; marcar a caminho é do gestor e de quem escreve na obra (operador), não do fiscal.
-  { acao: "Ver a conta de ligante: pedidos, entregas e chegadas", permitido: { owner: true, admin: true, gestor: true, operador: true, fiscal_usina: true, leitor: true } },
-  { acao: "Pedir ligante, encerrar pedido, cancelar entrega, corrigir ou anular chegada e definir o mínimo da conta", permitido: { owner: true, admin: true, gestor: true } },
-  { acao: "Marcar caminhão de ligante a caminho", permitido: { owner: true, admin: true, gestor: true, operador: true } },
-  { acao: "Confirmar a chegada do ligante (peso da balança, número e série da nota)", permitido: { owner: true, admin: true, gestor: true, operador: true, fiscal_usina: true } },
+  { acao: "Ver a conta de ligante: pedidos, entregas e chegadas", permitido: { admin: true, gestor: true, operador: true, fiscal_usina: true, leitor: true } },
+  { acao: "Pedir ligante, encerrar pedido, cancelar entrega, corrigir ou anular chegada e definir o mínimo da conta", permitido: { admin: true, gestor: true } },
+  { acao: "Marcar caminhão de ligante a caminho", permitido: { admin: true, gestor: true, operador: true } },
+  { acao: "Confirmar a chegada do ligante (peso da balança, número e série da nota)", permitido: { admin: true, gestor: true, operador: true, fiscal_usina: true } },
   // 0250: medir e registrar saída direta usam pode_receber_ligante; a medição que abre a conta e a anulação, pode_gerir_ligante.
   // 0255: criar a conta sem pedido (ligante_conta_abrir) também é de pode_gerir_ligante.
-  { acao: "Registrar medição do tanque de ligante e saída direta para a pista", permitido: { owner: true, admin: true, gestor: true, operador: true, fiscal_usina: true } },
-  { acao: "Abrir a conta de ligante (com ou sem pedido, e a primeira medição do tanque) e anular saída direta", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Registrar medição do tanque de ligante e saída direta para a pista", permitido: { admin: true, gestor: true, operador: true, fiscal_usina: true } },
+  { acao: "Abrir a conta de ligante (com ou sem pedido, e a primeira medição do tanque) e anular saída direta", permitido: { admin: true, gestor: true } },
   // 0251: ligante_medicao_decidir e ligante_medicao_anular usam pode_gerir_ligante.
-  { acao: "Decidir a diferença da medição do tanque de ligante (ajustar ou manter o saldo) e anular medição", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Decidir a diferença da medição do tanque de ligante (ajustar ou manter o saldo) e anular medição", permitido: { admin: true, gestor: true } },
   // DECISÃO-79 (LGPD): pode_ver_motorista / trocar_motorista_caminhao (0138); leitor e apontador não veem.
-  { acao: "Ver motorista do caminhão (nome e WhatsApp)", permitido: { owner: true, admin: true, gestor: true, fiscal_usina: true, operador: true } },
-  { acao: "Trocar motorista do caminhão", permitido: { owner: true, admin: true, gestor: true, fiscal_usina: true } },
-  { acao: "Cadastrar caminhão", permitido: { owner: true, admin: true, gestor: true, fiscal_usina: true } },
+  { acao: "Ver motorista do caminhão (nome e WhatsApp)", permitido: { admin: true, gestor: true, fiscal_usina: true, operador: true } },
+  { acao: "Trocar motorista do caminhão", permitido: { admin: true, gestor: true, fiscal_usina: true } },
+  { acao: "Cadastrar caminhão", permitido: { admin: true, gestor: true, fiscal_usina: true } },
   // DECISÃO-75: o fiscal não cadastra empreiteira. A habilitação (obra_empreiteira, com vigência) é
   // do admin do cliente e do gestor da obra (policy oe_manage, migration 0012); o caminhão só aceita
   // empreiteira habilitada e vigente (empreiteira_habilitada_para_mim, migration 0133).
-  { acao: "Habilitar empreiteira na obra (vínculo com vigência)", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Habilitar empreiteira na obra (vínculo com vigência)", permitido: { admin: true, gestor: true } },
   // P-01: cadastrar a empreiteira em si é só do admin do cliente (policy empreiteira_write, is_tenant_admin).
   { acao: "Cadastrar empreiteira (só o admin do cliente)", permitido: {}, soAdminCliente: true },
   // 0204 (fatia 6): o cadastro manual de aplicação (trecho + aplicação) é só do gestor e do administrador, travado no
   // banco (`pode_gerir_aplicacao`, `podeGerirAplicacao`). O que apontador, fiscal e operador cadastram (inclusive sem
   // internet) fica em pendência até o gestor aceitar ou descartar (`resolver_aplicacao_pendente`).
-  { acao: "Cadastrar aplicação à mão (só gestor e administrador)", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Cadastrar aplicação à mão (só gestor e administrador)", permitido: { admin: true, gestor: true } },
   {
     acao: "Enviar cadastro manual de aplicação para o gestor decidir (apontador, fiscal e operador)",
     permitido: Object.fromEntries(PAPEIS_REGISTRAR_APLICACAO.map((r) => [r, true])),
   },
-  { acao: "Decidir cadastro manual pendente (aceitar ou descartar, com justificativa)", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Decidir cadastro manual pendente (aceitar ou descartar, com justificativa)", permitido: { admin: true, gestor: true } },
   // 0204 (fatia 5): depois de fechada, a aplicação só se corrige reabrindo; reabrir é do gestor e do administrador, com
   // justificativa gravada na trilha; o apontador corrige e fecha de novo.
-  { acao: "Reabrir aplicação fechada (com justificativa)", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Reabrir aplicação fechada (com justificativa)", permitido: { admin: true, gestor: true } },
   // 0189: foto de campo da aplicação (pode_anexar_foto_aplicacao). Quem escreve na obra anexa em qualquer aplicação;
   // apontador e fiscal da usina só nas que registraram. Apagar foto segue de quem escreve na obra.
   {
     acao: "Anexar foto à aplicação (apontador e fiscal da usina só nas que registraram)",
     permitido: Object.fromEntries(PAPEIS_REGISTRAR_APLICACAO.map((r) => [r, true])),
   },
-  { acao: "Registrar descarga", permitido: { owner: true, admin: true, gestor: true, apontador: true } },
+  { acao: "Registrar descarga", permitido: { admin: true, gestor: true, apontador: true } },
   // T-250 fatia 6 (DECISÃO-90): pode_apontar (0127) registra, envia sem internet e informa o retorno da
   // carga recusada na pista; pode_conferir_descarga (0143) = gestor da obra ou admin.
-  { acao: "Enviar descarga feita sem internet (fila do celular)", permitido: { owner: true, admin: true, gestor: true, apontador: true } },
-  { acao: "Informar retorno à usina da carga recusada na pista", permitido: { owner: true, admin: true, gestor: true, apontador: true } },
-  { acao: "Encerrar recusa na pista", permitido: { owner: true, admin: true, gestor: true } },
-  { acao: "Conferir descarga (pendência sem internet, cancelar descarga)", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Enviar descarga feita sem internet (fila do celular)", permitido: { admin: true, gestor: true, apontador: true } },
+  { acao: "Informar retorno à usina da carga recusada na pista", permitido: { admin: true, gestor: true, apontador: true } },
+  { acao: "Encerrar recusa na pista", permitido: { admin: true, gestor: true } },
+  { acao: "Conferir descarga (pendência sem internet, cancelar descarga)", permitido: { admin: true, gestor: true } },
   // T-250 6b (DECISÃO-91): ligar_descarga_carga = pode_conferir_descarga. 0204 (P6): fechar_aplicacao_descarga =
   // pode_fechar_aplicacao: quem abriu a aplicação (apontador ou fiscal da usina), o gestor e o administrador.
-  { acao: "Fechar aplicação do dia (área) na descarga (quem a abriu; gestor e administrador qualquer uma)", permitido: { owner: true, admin: true, gestor: true, apontador: true, fiscal_usina: true } },
-  { acao: "Ligar descarga à carga certa (carga não encontrada)", permitido: { owner: true, admin: true, gestor: true } },
+  { acao: "Fechar aplicação do dia (área) na descarga (quem a abriu; gestor e administrador qualquer uma)", permitido: { admin: true, gestor: true, apontador: true, fiscal_usina: true } },
+  { acao: "Ligar descarga à carga certa (carga não encontrada)", permitido: { admin: true, gestor: true } },
   // T-255 (migration 0142): dosagem aprovada ou obsoleta é só leitura para todos os papéis;
   // mudar exige nova revisão.
   { acao: "Editar dosagem aprovada ou obsoleta (crie nova revisão)", permitido: {} },
@@ -274,7 +274,7 @@ export default function AdminPermissoesPage() {
                   {linha.acao}
                 </td>
                 <td className="text-center px-3 py-2.5">
-                  <Marca pode={linha.soAdminCliente || linha.permitido.owner} />
+                  <Marca pode={linha.soAdminCliente || linha.permitido.admin} />
                 </td>
                 {USER_ROLES.map((r) => (
                   <td key={r} className="text-center px-3 py-2.5">

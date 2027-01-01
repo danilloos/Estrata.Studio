@@ -111,10 +111,10 @@ describe("obraDaFicha", () => {
 });
 
 describe("papéis que emitem antes da validação (matriz)", () => {
-  it("é quem preenche E vê: owner, admin, gestor, operador e laboratório; leitor, fiscal da usina e apontador ficam fora", () => {
+  it("é quem preenche E vê: admin, gestor, operador e laboratório; leitor, fiscal da usina e apontador ficam fora", () => {
     const esperado = PAPEIS_PREENCHER_FICHA.filter((p) => (PAPEIS_VER_FICHAS as readonly string[]).includes(p));
     expect([...PAPEIS_EMITIR_FICHA_NAO_VALIDADA].sort()).toEqual([...esperado].sort());
-    expect([...PAPEIS_EMITIR_FICHA_NAO_VALIDADA].sort()).toEqual(["admin", "gestor", "laboratorio", "operador", "owner"]);
+    expect([...PAPEIS_EMITIR_FICHA_NAO_VALIDADA].sort()).toEqual(["admin", "gestor", "laboratorio", "operador"]);
     for (const fora of ["leitor", "fiscal_usina", "apontador"]) {
       expect(PAPEIS_EMITIR_FICHA_NAO_VALIDADA as readonly string[], fora).not.toContain(fora);
     }

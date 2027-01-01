@@ -122,7 +122,7 @@ export const NAV_GROUP_LABEL: Record<NavGroupKey, string> = {
 };
 
 /** Quem administra vê o menu inteiro da operação. */
-const GESTAO = ["owner", "admin", "gestor"] as const;
+const GESTAO = ["admin", "gestor"] as const;
 
 export const NAV_ITEMS: NavItem[] = [
   // Acompanhar — visão consolidada e indicadores.
@@ -132,19 +132,19 @@ export const NAV_ITEMS: NavItem[] = [
   // Fazer agora — filas de trabalho. "Pendências" vira aba de Tarefas (passo
   // seguinte do T-275); a rota /pendencias segue valendo por endereço.
   { href: "/minhas-tarefas", label: "Tarefas", group: "fazer_agora", papeis: [...GESTAO, "operador"] },
-  { href: "/nc", label: "Não conformidades", group: "fazer_agora", papeis: [...GESTAO, "operador"], relatorio: true },
+  { href: "/nc", label: "Não conformidades", group: "fazer_agora", papeis: [...GESTAO, "operador", "leitor"], relatorio: true },
   // Usina.
   { href: "/nfe", label: "Notas fiscais", group: "usina", papeis: [...GESTAO, "operador"] },
   { href: "/lotes", label: "Usinagem", group: "usina", papeis: [...GESTAO, "operador", "fiscal_usina"] },
-  // T-250: saída de carga da usina (celular do fiscal da usina).
-  { href: "/saidas", label: "Saídas de carga", group: "usina", papeis: [...GESTAO, "operador", "fiscal_usina"] },
+  // T-250: saída de carga da usina (celular do fiscal da usina). O operador registra pela tela do lote.
+  { href: "/saidas", label: "Saídas de carga", group: "usina", papeis: [...GESTAO, "fiscal_usina"] },
   // Conta de ligante (0249): pedido e chegada; o leitor consulta.
   { href: "/ligantes", label: "Ligantes", group: "usina", papeis: [...GESTAO, "operador", "fiscal_usina", "leitor"] },
   { href: "/rap", label: "Pilhas de RAP", group: "usina", papeis: [...GESTAO, "operador"] },
   // Pista.
   { href: "/fresagem", label: "Fresagem", group: "pista", papeis: [...GESTAO, "operador"] },
-  // T-250: descarga pela carga (celular do apontador).
-  { href: "/descarga", label: "Descarga", group: "pista", papeis: [...GESTAO, "operador", "apontador"] },
+  // T-250: descarga pela carga (celular do apontador). O operador registra pela tela do lote.
+  { href: "/descarga", label: "Descarga", group: "pista", papeis: [...GESTAO, "apontador"] },
   { href: "/aplicacoes", label: "Aplicação", group: "pista", papeis: [...GESTAO, "operador"] },
   { href: "/producao", label: "Produção", group: "pista", papeis: [...GESTAO, "operador"] },
   // Laboratório. "Controle Tecnológico" (/fichas/nova) sai do menu: vira o
@@ -254,6 +254,16 @@ export function getActiveNavItem(pathname: string): NavItem | null {
     }
   }
   return best;
+}
+
+/**
+ * Tela em que a pessoa cai ao entrar numa obra ou abrir o aplicativo. Só na entrada: `/home` continua abrindo
+ * para todos, porque mostra os cadastros que faltam e os avisos de acesso.
+ */
+export function telaDeEntrada(papel: string | null | undefined): string {
+  if (papel === "apontador") return "/descarga";
+  if (papel === "fiscal_usina") return "/saidas";
+  return "/home";
 }
 
 /**

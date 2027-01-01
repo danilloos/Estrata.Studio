@@ -50,7 +50,7 @@ describe("podeGerirAplicacao por papel (o banco simulado responde pela lista da 
 
   beforeEach(() => vi.clearAllMocks());
 
-  for (const papel of ["owner", "admin", "gestor"]) {
+  for (const papel of ["admin", "gestor"]) {
     it(`${papel}: sim`, async () => {
       expect(USER_ROLES).toContain(papel);
       banco(papel);

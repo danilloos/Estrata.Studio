@@ -1,16 +1,15 @@
 import { redirect } from "next/navigation";
+import { getActiveObraId, listAccessibleObras } from "@/lib/auth";
+import { telaDeEntrada } from "@/lib/nav";
 
 /**
- * Página raiz — redirect defensivo para /home.
+ * Página raiz: nunca mostra nada, só leva à tela de entrada do papel na obra ativa.
+ * O middleware já mandou quem não entrou para /login e quem não tem obra ativa para /obras.
+ * Leitura que falha cai em /home, que trata sessão e obra por conta própria.
  *
- * **T-40.B (2026-08-03):** antes era a "swatch page" com tokens + componentes
- * primitivos, acessível sem login (era o comportamento de T-01..T-07). O
- * middleware agora redireciona `/` baseado em auth state (logado→/home,
- * deslogado→/login). Este redirect server-side é defesa em depth: se o
- * matcher falhar ou acontecer bypass, caímos em /home que exige sessão.
- *
- * Swatch page preservada em `/dev/swatch` para validação visual de devs.
+ * A antiga swatch page vive em `/dev/swatch`, para validação visual de devs.
  */
-export default function RootPage() {
-  redirect("/home");
+export default async function RootPage() {
+  const [obras, ativa] = await Promise.all([listAccessibleObras(), getActiveObraId()]).catch(() => [null, null] as const);
+  redirect(telaDeEntrada(obras?.find((o) => o.id === ativa)?.role));
 }

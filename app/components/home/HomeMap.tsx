@@ -118,6 +118,8 @@ export function HomeMap({ obraNc, trechos, alertas, focusTarget, height = 520, v
       zoom: 10,
     });
     map.addControl(new maplibregl.NavigationControl(), "top-right");
+    // Criado antes de a caixa ter largura, o mapa nasce com 400 px, e o maplibre ignora o primeiro aviso de tamanho.
+    map.once("load", () => map.resize());
     mapRef.current = map;
     popupRef.current = new maplibregl.Popup({ closeOnClick: true, maxWidth: "280px" });
 

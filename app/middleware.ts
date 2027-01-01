@@ -36,11 +36,11 @@ import { maptilerStyleUrl } from "@/lib/maptiler";
  *
  * `/` (raiz) NÃO é pública — middleware redireciona baseado em auth state:
  *   - deslogado → /login
- *   - logado com obra ativa → /home
+ *   - logado com obra ativa → passa; `app/page.tsx` leva à tela de entrada do papel
  *   - logado sem obra → /obras (escolha de obra, T-207)
  *
  * Usuário logado nunca renderiza /login (T-207): com obra ativa e sem
- * `?stage=picker` → /home; senão → /obras, levando `?next=` se houver.
+ * `?stage=picker` → /; senão → /obras, levando `?next=` se houver.
  * Logado sem obra em /home → /obras. `/obras` NÃO é pública: exige sessão
  * (deslogado → /login?next=/obras) e, ao contrário de `(operacao)`, não exige
  * obra ativa. Demais rotas sem obra ativa seguem como antes (o layout
@@ -232,22 +232,11 @@ export async function middleware(req: NextRequest) {
     return r;
   };
 
-  // Raiz nunca renderiza — redireciona baseado em auth state.
-  // Middleware é a primeira linha; app/page.tsx tem redirect("/home")
-  // defensivo para o caso de bypass (e.g., matcher desabilitado).
-  if (pathname === "/") {
+  // Raiz sem sessão ou sem obra ativa. Com as duas, `app/page.tsx` lê o papel e leva à tela de entrada.
+  if (pathname === "/" && !(user && req.cookies.get(ACTIVE_OBRA_COOKIE)?.value)) {
     const dest = req.nextUrl.clone();
     dest.search = "";
-    if (user) {
-      const activeObra = req.cookies.get(ACTIVE_OBRA_COOKIE)?.value;
-      if (activeObra) {
-        dest.pathname = "/home";
-      } else {
-        dest.pathname = "/obras";
-      }
-    } else {
-      dest.pathname = "/login";
-    }
+    dest.pathname = user ? "/obras" : "/login";
     return carimbarAtividade(NextResponse.redirect(dest));
   }
 
@@ -270,7 +259,7 @@ export async function middleware(req: NextRequest) {
       dest.search = "";
       if (next) dest.searchParams.set("next", next);
     } else {
-      dest.pathname = "/home";
+      dest.pathname = "/";
       dest.search = "";
     }
     return carimbarAtividade(NextResponse.redirect(dest));

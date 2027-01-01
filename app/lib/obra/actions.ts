@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { listAccessibleObras, requireUser, setActiveObraId } from "@/lib/auth";
 import { proximoCaminhoSeguro } from "@/lib/domain/obra/escolha";
+import { telaDeEntrada } from "@/lib/nav";
 import { carregarPontosMateriais } from "./pontos_queries";
 import type { PontoMaterial } from "@/lib/domain/obra/pontos";
 
@@ -32,6 +33,7 @@ export async function setActiveObraIdAction(
     return { ok: false, error: "ID da obra inválido." };
   }
 
+  let papel: string;
   try {
     // Autorização: só grava obra que o usuário realmente acessa
     // (membership no projeto pai ou tenant admin — RLS já filtra a lista).
@@ -39,9 +41,11 @@ export async function setActiveObraIdAction(
     if (!obras) {
       return { ok: false, error: "Sessão expirada. Faça login novamente." };
     }
-    if (!obras.some((o) => o.id === obraId)) {
+    const obra = obras.find((o) => o.id === obraId);
+    if (!obra) {
       return { ok: false, error: "Você não tem acesso a esta obra." };
     }
+    papel = obra.role;
 
     await setActiveObraId(obraId);
   } catch (err) {
@@ -54,5 +58,6 @@ export async function setActiveObraIdAction(
   // Redirect joga um erro especial para o catch no Next.js 14.2 — precisamos
   // chamar fora do try/catch, senão capturamos o redirect como erro.
   // Defesa em profundidade: nextPath vem do cliente (open redirect); /obras e /login viram /home.
-  redirect(proximoCaminhoSeguro(nextPath));
+  const destino = proximoCaminhoSeguro(nextPath);
+  redirect(destino === "/home" ? telaDeEntrada(papel) : destino);
 }

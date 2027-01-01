@@ -34,8 +34,7 @@ Cada pessoa pertence a um só cliente (`docs/decisoes.md`). O papel por concess�
 
 | Papel | Nome na tela | O que faz | Referência |
 |---|---|---|---|
-| `owner` | Proprietário | Gere a concessão. Valida ficha e encerra retenção de carga. | `app/lib/admin/schema.ts` (`PAPEIS_VALIDAR_FICHA`) |
-| `admin` | Administrador | Mesmo alcance do proprietário na operação. | `app/lib/nav.ts` (`GESTAO`) |
+| `admin` | Administrador da concessão | Gere a concessão. Valida ficha e encerra retenção de carga. | `app/lib/admin/schema.ts` (`PAPEIS_VALIDAR_FICHA`) |
 | `gestor` | Gestor | Vê o menu inteiro da operação. Valida ficha, confere cancelamento de NC e trata pendência de conferência. | `app/lib/nav.ts`, `app/lib/auth.ts` (`podeValidarFicha`) |
 | `operador` | Operador | Escreve na obra: notas fiscais, lotes, fresagem, aplicação, ensaios. Preenche ficha, mas não valida. | `db/migrations/0001_base.sql` (`pode_escrever_obra`) |
 | `leitor` | Visualizador | Só consulta. Vê relatórios, fichas, mapas, ligantes e acervo. | `app/lib/admin/schema.ts` (`PAPEIS_VER_RELATORIOS`) |
