@@ -8,6 +8,9 @@ import {
   ABA_LEITURAS,
   COLUNAS_MONITORACAO,
   ERROS_COMUNS,
+  FRASE_CAMPO_INVALIDO,
+  TEXTO_COORDENADA,
+  TEXTO_UM_PROBLEMA_POR_LINHA,
   UNIDADES_PARAMETRO,
   VERSAO_MANUAL,
   cabecalhoDaColuna,
@@ -131,10 +134,93 @@ describe("colunas.ts", () => {
     const fonte = readFileSync(LEITOR, "utf-8").replace("${EXTENSAO_MAXIMA_KM}", "1.1");
     expect(ERROS_COMUNS.length).toBeGreaterThan(8);
     for (const e of ERROS_COMUNS) {
-      expect(fonte.includes(`"${e.frase}"`) || fonte.includes(`\`${e.frase}\``), e.frase).toBe(true);
+      // "<campo> inválido" é montada com o nome da coluna de detalhe: no código aparece como `${chave} inválido`.
+      const noCodigo = e.frase === FRASE_CAMPO_INVALIDO ? "${chave} inválido" : e.frase;
+      expect(fonte.includes(`"${noCodigo}"`) || fonte.includes(`\`${noCodigo}\``), e.frase).toBe(true);
       expect(e.significado.length).toBeGreaterThan(0);
       expect(e.correcao.length).toBeGreaterThan(0);
     }
+  });
+});
+
+/** Trecho do código-fonte do leitor entre `inicio` e a próxima `}` em coluna zero. */
+function trechoDoLeitor(inicio: string): string {
+  const fonte = readFileSync(LEITOR, "utf-8");
+  const de = fonte.indexOf(inicio);
+  expect(de, inicio).toBeGreaterThanOrEqual(0);
+  return fonte.slice(de, fonte.indexOf("\n}\n", de));
+}
+
+describe("manual x leitor do formato padrão", () => {
+  it("toda frase de erro que o leitor padrão pode emitir está no manual, ou casa com `<campo> inválido`", () => {
+    const fonte = (trechoDoLeitor("function montar(") + trechoDoLeitor("function lerPadrao(")).replaceAll("${EXTENSAO_MAXIMA_KM}", "1.1");
+    const frases = [...fonte.matchAll(/new Falha\((["`])(.*?)\1\)/g)].map((m) => m[2]);
+    expect(frases.length).toBeGreaterThan(10);
+    const doManual = new Set(ERROS_COMUNS.map((e) => e.frase));
+    for (const f of frases) {
+      const campoInvalido = /^\$\{\w+\} inválido$/.test(f);
+      expect(campoInvalido || doManual.has(f), f).toBe(true);
+    }
+    expect(doManual.has(FRASE_CAMPO_INVALIDO)).toBe(true);
+  });
+
+  it("uma linha mostra um problema por vez: corrigir um pode revelar outro", () => {
+    const abas = lerXlsx(readFileSync(XLSX));
+    const cab = abaPorNome(abas, ABA_LEITURAS).porNumero.get(1)!;
+    const exemplo = abaPorNome(abas, "Exemplo").linhas.find((l) => l.numero === 3)!;
+    const col = (campo: string) => COLUNAS_MONITORACAO.findIndex((c) => c.campo === campo) + 1;
+    const celulas = new Map(exemplo.celulas);
+    celulas.set(col("uf"), "Bahia");
+    celulas.set(col("valor"), "abc");
+    const linha: LinhaXlsx = { numero: 2, celulas };
+    const linhas = [cab, linha];
+    const aba: AbaXlsx = { nome: ABA_LEITURAS, linhas, porNumero: new Map(linhas.map((l) => [l.numero, l])) };
+    const r = lerLeituras([aba], "padrao");
+    expect(r.problemas).toHaveLength(1);
+    expect(r.problemas[0].mensagem).toBe("UF inválida");
+  });
+
+  it("data: o leitor aceita dia e mês com dois algarismos e ano com quatro, e recusa o resto; o manual diz isso", () => {
+    const abas = lerXlsx(readFileSync(XLSX));
+    const cab = abaPorNome(abas, ABA_LEITURAS).porNumero.get(1)!;
+    const exemplo = abaPorNome(abas, "Exemplo").linhas.find((l) => l.numero === 3)!;
+    const col = COLUNAS_MONITORACAO.findIndex((c) => c.campo === "medido_em") + 1;
+    const mensagem = (data: string) => {
+      const linha: LinhaXlsx = { numero: 2, celulas: new Map(exemplo.celulas).set(col, data) };
+      const linhas = [cab, linha];
+      const aba: AbaXlsx = { nome: ABA_LEITURAS, linhas, porNumero: new Map(linhas.map((l) => [l.numero, l])) };
+      return lerLeituras([aba], "padrao").problemas[0]?.mensagem ?? null;
+    };
+    expect(mensagem("10/03/2026")).toBeNull();
+    expect(mensagem("2026-03-10")).toBeNull();
+    expect(mensagem("1/3/2026")).toBe("data da medição ausente ou inválida");
+    expect(mensagem("10/03/26")).toBe("data da medição ausente ou inválida");
+    const explicacao = COLUNAS_MONITORACAO.find((c) => c.campo === "medido_em")!.explicacao;
+    expect(explicacao).toMatch(/dois algarismos/);
+    expect(explicacao).toMatch(/quatro/);
+  });
+
+  it("as colunas de detalhe marcadas em colunas.ts são as que o leitor guarda em `detalhe`", () => {
+    const marcadas = COLUNAS_MONITORACAO.filter((c) => c.detalhe).map((c) => c.campo);
+    expect(marcadas).toHaveLength(11);
+    const abas = lerXlsx(readFileSync(XLSX));
+    const cab = abaPorNome(abas, ABA_LEITURAS).porNumero.get(1)!;
+    const exemplo = abaPorNome(abas, "Exemplo").linhas.find((l) => l.numero === 3)!;
+    const celulas = new Map(exemplo.celulas);
+    for (const campo of marcadas) celulas.set(COLUNAS_MONITORACAO.findIndex((c) => c.campo === campo) + 1, 1);
+    const linhas = [cab, { numero: 2, celulas }];
+    const aba: AbaXlsx = { nome: ABA_LEITURAS, linhas, porNumero: new Map(linhas.map((l) => [l.numero, l])) };
+    const r = lerLeituras([aba], "padrao");
+    expect(r.problemas).toEqual([]);
+    expect(Object.keys(r.leituras[0].detalhe).sort()).toEqual([...marcadas].sort());
+  });
+
+  it("o manual explica a coordenada pelo que o sistema cumpre", () => {
+    expect(TEXTO_COORDENADA).toMatch(/100 m/);
+    expect(TEXTO_COORDENADA).toMatch(/km escrito/);
+    expect(TEXTO_COORDENADA).toMatch(/marcada/);
+    expect(TEXTO_COORDENADA).not.toMatch(/permite conferir/);
+    expect(TEXTO_UM_PROBLEMA_POR_LINHA).toMatch(/um problema por vez/);
   });
 });
 

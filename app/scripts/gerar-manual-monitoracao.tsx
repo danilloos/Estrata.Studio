@@ -19,6 +19,8 @@ import {
   COLUNAS_MONITORACAO,
   DATA_MANUAL,
   ERROS_COMUNS,
+  TEXTO_COORDENADA,
+  TEXTO_UM_PROBLEMA_POR_LINHA,
   UNIDADES_PARAMETRO,
   VERSAO_MANUAL,
   cabecalhoDaColuna,
@@ -130,8 +132,8 @@ const COLS_COLUNAS: Col[] = [
   { titulo: "Exemplo", flex: 1.4 },
   { titulo: "Explicação", flex: 3.6 },
 ];
-const principais = COLUNAS_MONITORACAO.filter((c) => c.campo !== "esquerda" && !["direita", "carga_kn", "d20", "d30", "d45", "d60", "d90", "d120", "temp_ar", "temp_pav"].includes(c.campo));
-const detalhe = COLUNAS_MONITORACAO.filter((c) => !principais.includes(c));
+const principais = COLUNAS_MONITORACAO.filter((c) => !c.detalhe);
+const detalhe = COLUNAS_MONITORACAO.filter((c) => c.detalhe);
 
 const CONFERENCIA = [
   "O cabeçalho da aba Leituras está intacto: nenhum código entre parênteses foi apagado ou trocado.",
@@ -241,7 +243,7 @@ function Manual() {
         <View style={s.aviso}>
           <Text><B>Use um só tipo por arquivo.</B> Não misture SNV e PER. Avise a concessionária qual tipo você usou.</Text>
         </View>
-        <P>Os dois tipos podem não coincidir no mesmo ponto da rodovia. Por isso o sistema pede a coordenada: ela mostra o ponto real e permite conferir o km. Preencha latitude e longitude juntas.</P>
+        <P>Os dois tipos podem não coincidir no mesmo ponto da rodovia. Por isso o sistema aceita a coordenada. {TEXTO_COORDENADA}</P>
 
         <Titulo>8. Segmento sem medição</Titulo>
         <P>Se não houve medição, deixe a coluna Valor vazia. Escreva o motivo na coluna Observação. Exemplo: pista interditada.</P>
@@ -252,6 +254,7 @@ function Manual() {
 
         <Titulo quebra>9. Erros comuns</Titulo>
         <P>Na importação, o sistema mostra a frase do erro e o número da linha. A tabela traz cada frase exatamente como ela aparece.</P>
+        <P>{TEXTO_UM_PROBLEMA_POR_LINHA}</P>
         <Tabela
           colunas={[
             { titulo: "Frase do sistema", flex: 3.3 },

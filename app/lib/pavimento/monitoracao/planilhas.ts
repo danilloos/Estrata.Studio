@@ -1,4 +1,5 @@
 import { serialParaData, type AbaXlsx, type LinhaXlsx, type ValorXlsx } from "@/lib/planilha/ler_xlsx";
+import { COLUNAS_MONITORACAO } from "./colunas";
 import {
   PARAMETROS,
   PISTAS,
@@ -192,7 +193,7 @@ const CAMPOS_OBRIGATORIOS_PADRAO = ["rodovia", "uf", "sentido", "faixa", "km_ini
 const titulo = (aba: AbaXlsx, linha: number): string => semAcento(texto(cel(aba.porNumero.get(linha), 0)) ?? "").toUpperCase();
 
 /** Campos de detalhe do modelo padrão; a chave é a mesma dos formatos iri, atr e fwd. */
-const CAMPOS_DETALHE_PADRAO = ["esquerda", "direita", "carga_kn", "d20", "d30", "d45", "d60", "d90", "d120", "temp_ar", "temp_pav"];
+const CAMPOS_DETALHE_PADRAO = COLUNAS_MONITORACAO.filter((c) => c.detalhe).map((c) => c.campo);
 
 /** Código do campo no cabeçalho: o que está entre parênteses no fim ("Km inicial (km_ini)") ou o texto todo ("km_ini"). */
 function codigoDaColuna(v: ValorXlsx | undefined): string | null {
