@@ -3233,7 +3233,7 @@ exception
 end $$;
 
 -- ----------------------------------------------------------------------------
--- CASO 99 — Funil Control (0048): mesmo numero (NC-2026-0001) NO MESMO tenant
+-- CASO 99 — Funil Control (0048): mesmo numero (o que o banco deu no caso 98, com o ano corrente) NO MESMO tenant
 --   e obra é rejeitado pelo índice único (2ª NC de um round de reprovação
 --   simultânea colidiria — a app re-tenta; aqui só provamos a barreira).
 --   T-272 F1 (0153): a API não escolhe mais o número, então a barreira do índice só
@@ -3243,10 +3243,8 @@ set local role postgres;
 do $$
 begin
   insert into public.tarefa (tenant_id, obra_id, titulo, origem_tipo, origem_id, numero, criado_por)
-  values ('00000000-0000-0000-0000-0000000000a1'::uuid,
-          '00000000-0000-0000-0000-0000000a1100'::uuid,
-          'NC duplicada C99', 'nc', 'ficha-c99',
-          'NC-2026-0001', '00000000-0000-0000-0000-0000000a0100'::uuid);
+  select tenant_id, obra_id, 'NC duplicada C99', 'nc', 'ficha-c99', numero, criado_por
+    from public.tarefa where origem_id = 'ficha-c98' and numero is not null;
 
   insert into _test_results values ('C99_tarefa_numero_unico_por_obra', 'FAIL', 'numero duplicado foi aceito')
     on conflict (caso) do update set status='FAIL', detalhe=excluded.detalhe;
