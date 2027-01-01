@@ -161,12 +161,11 @@ describe("createTanqueLigante", () => {
 });
 
 describe("desativarTanqueLigante", () => {
-  it("retorna ok quando o update funciona", async () => {
-    supabaseMock = buildSupabase({
-      tanque_ligante: { data: null, error: null },
-    });
-    const result = await desativarTanqueLigante("tanque-1");
-    expect(result.ok).toBe(true);
+  it("retorna ok quando o update funciona; sem linha mudada, recusa", async () => {
+    supabaseMock = buildSupabase({ tanque_ligante: { data: [{ id: "tanque-1" }], error: null } });
+    expect(await desativarTanqueLigante("tanque-1")).toEqual({ ok: true });
+    supabaseMock = buildSupabase({ tanque_ligante: { data: [], error: null } });
+    expect(await desativarTanqueLigante("tanque-1")).toEqual({ ok: false, error: expect.stringContaining("Acesso negado") });
   });
 
   it("retorna erro traduzido quando o update falha", async () => {

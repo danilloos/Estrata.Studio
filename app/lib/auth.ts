@@ -831,6 +831,12 @@ export async function podeHabilitarEmpreiteira(obraId: string): Promise<boolean>
   return adminOuGestorDaObra(obraId);
 }
 
+/** Habilitar laboratório na obra: espelha a política `ol_manage` de `obra_laboratorio`. */
+export async function podeHabilitarLaboratorio(obraId: string): Promise<boolean> {
+  if (!obraId) return false;
+  return adminOuGestorDaObra(obraId);
+}
+
 async function podePorRpc(rpc: string, obraId?: string | null): Promise<boolean> {
   const obra = obraId ?? (await getActiveObraId());
   if (!obra) return false;
@@ -947,10 +953,30 @@ export async function podeVerLigantes(obraId?: string | null): Promise<boolean> 
  * da RLS da dosagem); botão e action usam esta função. Erro na RPC nega.
  */
 export async function podeAprovarDosagem(): Promise<boolean> {
+  return podeNoCliente("pode_aprovar_dosagem");
+}
+
+/** Cadastrar e editar equipamento: a função da política `equipamento_write` (administrador do cliente ou gestor de alguma concessão). */
+export async function podeGerirEquipamento(): Promise<boolean> {
+  return podeNoCliente("fn_equipamento_gestor");
+}
+
+/** Cadastrar e editar laboratório: a função da política `laboratorio_write` (administrador do cliente ou gestor de alguma concessão). */
+export async function podeGerirLaboratorio(): Promise<boolean> {
+  return podeNoCliente("fn_laboratorio_gestor");
+}
+
+/** Cadastrar e editar jazida, liberar etapa e registrar análise: só o administrador do cliente (`jazida_write`, `jazida_analise_write`). */
+export async function podeGerirJazida(): Promise<boolean> {
+  return podeNoCliente("is_tenant_admin");
+}
+
+/** Regra que vale no cliente inteiro, sem obra. Erro na leitura nega. */
+async function podeNoCliente(rpc: string): Promise<boolean> {
   const supabase = await createServerClient();
-  const { data, error } = await supabase.rpc("pode_aprovar_dosagem");
+  const { data, error } = await supabase.rpc(rpc);
   if (error) {
-    logger.warn({ err: error }, "[auth.podeAprovarDosagem]");
+    logger.warn({ err: error }, `[auth.${rpc}]`);
     return false;
   }
   return Boolean(data);
@@ -971,13 +997,7 @@ export async function podeResolverConferencia(usinaId: string): Promise<boolean>
  * (migration 0138); a RLS de `caminhao_motorista` aplica a mesma regra.
  */
 export async function podeVerMotorista(): Promise<boolean> {
-  const supabase = await createServerClient();
-  const { data, error } = await supabase.rpc("pode_ver_motorista");
-  if (error) {
-    logger.warn({ err: error }, "[auth.podeVerMotorista]");
-    return false;
-  }
-  return Boolean(data);
+  return podeNoCliente("pode_ver_motorista");
 }
 
 /**

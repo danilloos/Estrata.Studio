@@ -3,13 +3,19 @@ import { atalhosDaHome, badgeStatusToAlertTone, buildHomeKpiCards, calcularTende
 import type { StatusBadgeStatus } from "@/components/ui/StatusBadge";
 
 describe("atalhosDaHome", () => {
-  const hrefs = (r: boolean, l: boolean) => atalhosDaHome(r, l).map((s) => s.href);
+  const hrefs = (r: boolean, l: boolean, e = true) => atalhosDaHome(r, l, e).map((s) => s.href);
 
   it("quem vê relatórios e abre /lotes recebe os quatro", () => {
     expect(hrefs(true, true)).toEqual(["/nfe", "/lotes", "/rap", "/qualidade"]);
   });
   it("sem relatórios (campo): só o que o menu dele tem; NF-e, RAP e indicadores saem", () => {
     expect(hrefs(false, true)).toEqual(["/lotes"]);
+  });
+  it("só consulta (visualizador): fica só o atalho de indicadores; os outros abrem cadastro", () => {
+    expect(hrefs(true, true, false)).toEqual(["/qualidade"]);
+  });
+  it("fiscal da usina não escreve na obra, mas abre lote: o atalho fica", () => {
+    expect(hrefs(false, true, false)).toEqual(["/lotes"]);
   });
   it("sem acesso a /lotes: sem 'Novo lote'", () => {
     expect(hrefs(false, false)).toEqual([]);

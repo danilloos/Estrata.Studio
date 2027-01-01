@@ -1,6 +1,6 @@
 "use server";
 
-import { autorizar, podeAdministrarCliente, podeEscrever, SO_CONSULTA } from "@/lib/auth";
+import { autorizar, podeAdministrarCliente, podeEscrever, podeGerirLaboratorio, podeHabilitarLaboratorio } from "@/lib/auth";
 import { z } from "@/lib/zod";
 import { revalidatePath } from "next/cache";
 import { LABORATORIO_FORM_SCHEMA } from "@/lib/laboratorio/schema";
@@ -12,6 +12,8 @@ import {
   setObraLaboratorio,
   setResponsavel,
 } from "@/lib/laboratorio/queries";
+
+const SO_GESTOR = "Só o administrador ou o gestor cadastra e edita laboratório.";
 
 export type LaboratorioActionState =
   | { ok: true; id: string }
@@ -42,14 +44,17 @@ export async function createLaboratorioAction(
   _prev: LaboratorioActionState,
   formData: FormData
 ): Promise<LaboratorioActionState> {
-  if (!(await podeEscrever())) return { ok: false, error: SO_CONSULTA };
+  if (!(await podeGerirLaboratorio())) return { ok: false, error: SO_GESTOR };
   const parsed = LABORATORIO_FORM_SCHEMA.safeParse(parseRaw(formData));
   if (!parsed.success) {
     return { ok: false, error: "Verifique os campos.", fieldErrors: fieldErrorsOf(parsed.error) };
   }
 
   const result = await createLaboratorio(parsed.data);
-  if (result.error) return { ok: false, error: result.error };
+  if (result.error) {
+    if (result.id) revalidatePath("/laboratorios");
+    return { ok: false, error: result.error };
+  }
 
   revalidatePath("/laboratorios");
   return { ok: true, id: result.id! };
@@ -59,7 +64,7 @@ export async function updateLaboratorioAction(
   _prev: LaboratorioActionState,
   formData: FormData
 ): Promise<LaboratorioActionState> {
-  if (!(await podeEscrever())) return { ok: false, error: SO_CONSULTA };
+  if (!(await podeGerirLaboratorio())) return { ok: false, error: SO_GESTOR };
   const id = String(formData.get("id") ?? "").trim();
   if (!id) return { ok: false, error: "ID do laboratório ausente." };
 
@@ -110,7 +115,7 @@ export async function toggleObraLaboratorioAction(
   obraId: string,
   ativa: boolean
 ): Promise<{ ok: boolean; error?: string }> {
-  if (!(await podeEscrever(obraId))) return { ok: false, error: SO_CONSULTA };
+  if (!(await podeHabilitarLaboratorio(obraId))) return { ok: false, error: "Só o administrador ou o gestor da obra habilita laboratório." };
   const result = await setObraLaboratorio(obraId, laboratorioId, ativa);
   revalidatePath(`/laboratorios/${laboratorioId}`);
   if (!result.ok) return { ok: false, error: result.error };

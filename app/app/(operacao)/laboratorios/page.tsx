@@ -5,13 +5,13 @@
 import { CadastroFlutuante } from "@/components/ui/CadastroFlutuante";
 import { LaboratorioFormPanel } from "./LaboratorioFormPanel";
 import { listEmpreiteirasCRUD } from "@/lib/empreiteira/queries";
-import { requireUser } from "@/lib/auth";
+import { podeGerirLaboratorio, requireUser } from "@/lib/auth";
 import { listLaboratorios } from "@/lib/laboratorio/queries";
 import { LaboratorioListagem } from "./LaboratorioListagem";
 
 export default async function LaboratoriosPage() {
   await requireUser();
-  const [rows, empreiteiras] = await Promise.all([listLaboratorios(), listEmpreiteirasCRUD()]);
+  const [rows, empreiteiras, podeCadastrar] = await Promise.all([listLaboratorios(), listEmpreiteirasCRUD(), podeGerirLaboratorio()]);
 
   return (
     <div className="p-4 lg:p-6 max-w-[1200px] mx-auto space-y-5" data-testid="laboratorios-page">
@@ -24,13 +24,15 @@ export default async function LaboratoriosPage() {
         </div>
         {/* T-165 f3: cadastro flutuante com estado na URL (?novo=1); a rota
             /laboratorios/novo virou redirect para cá. */}
-        <CadastroFlutuante
-          title="Novo laboratório"
-          ctaLabel="+ Novo laboratório"
-          testId="laboratorios-cadastro"
-        >
-          <LaboratorioFormPanel empreiteiras={empreiteiras} />
-        </CadastroFlutuante>
+        {podeCadastrar && (
+          <CadastroFlutuante
+            title="Novo laboratório"
+            ctaLabel="+ Novo laboratório"
+            testId="laboratorios-cadastro"
+          >
+            <LaboratorioFormPanel empreiteiras={empreiteiras} />
+          </CadastroFlutuante>
+        )}
       </header>
       <LaboratorioListagem rows={rows} />
     </div>

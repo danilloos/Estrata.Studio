@@ -146,14 +146,16 @@ export async function desativarTanqueLigante(
   tanqueId: string
 ): Promise<{ ok: boolean; error?: string }> {
   const supabase = await createServerClient();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("tanque_ligante")
     .update({ ativo: false })
-    .eq("id", tanqueId);
+    .eq("id", tanqueId)
+    .select("id");
 
-  if (error) {
+  // Sem acesso, o banco não muda a linha e também não devolve erro.
+  if (error || !data?.length) {
     logger.warn({ err: error }, "[tanque_ligante.desativarTanqueLigante]");
-    return { ok: false, error: mensagemErroBanco(error, MSG_ERRO) };
+    return { ok: false, error: error ? mensagemErroBanco(error, MSG_ERRO) : MSG_ERRO.rls! };
   }
   return { ok: true };
 }

@@ -31,7 +31,8 @@ export default async function AdminProjetosPage() {
       </header>
 
       <div className="mt-6 rounded-card bg-paper elev-lattice overflow-hidden">
-        <table className="w-full border-collapse">
+        <div className="overflow-x-auto">
+        <table className="w-full min-w-[720px] border-collapse">
           <thead>
             <tr className="bg-cabecalho text-forest-ink">
               <th className="text-left px-4 py-2.5 text-app-eyebrow font-mono">
@@ -104,6 +105,7 @@ export default async function AdminProjetosPage() {
             )}
           </tbody>
         </table>
+        </div>
       </div>
 
       {/* T-210: logo de cada concessão — aparece no topo de /obras e /painel. */}

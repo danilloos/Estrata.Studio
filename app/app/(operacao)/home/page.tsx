@@ -3,7 +3,7 @@ import { CadastrosPendentes } from "@/components/cadastro/CadastrosPendentes";
 import { AcessosDaObra, AvisoAcesso, AvisoPacote } from "@/components/home/AcessosDaObra";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ehSoLaboratorio, getActiveObraId, podeCancelarRemessa, podeValidarFicha, podeVerLotes, podeVerRelatorios } from "@/lib/auth";
+import { ehSoLaboratorio, getActiveObraId, podeCancelarRemessa, podeEscrever, podeValidarFicha, podeVerLotes, podeVerRelatorios } from "@/lib/auth";
 import { createServerClient } from "@/lib/supabase-server";
 import { getHomeAcessos, getHomeAlertas, getHomeCadeia, getHomeKpis, getHomeTrechos } from "@/lib/home/queries";
 import {
@@ -55,7 +55,7 @@ export default async function HomePage({
   // Campo: a taxa de NC é indicador de relatório; fiscal da usina e apontador não a recebem (nem a consulta roda).
   const verRelatorios = await podeVerRelatorios(activeObraId);
   // O atalho "Novo lote" leva a /lotes: some para quem a guarda dessa rota barra.
-  const verLotes = await podeVerLotes(activeObraId);
+  const [verLotes, escreve] = await Promise.all([podeVerLotes(activeObraId), podeEscrever(activeObraId)]);
   // Junto com as outras leituras: a obra, e o aviso de testemunho danificado ou ausente (0245), só para quem dá ciência.
   const lerObra = async () => {
     const { data } = await supabase.from("obra").select("nome, projeto_id").eq("id", activeObraId).maybeSingle();
@@ -167,7 +167,7 @@ export default async function HomePage({
         alertas={alertas}
         trechos={trechos}
         obraNc={obraNc}
-        atalhos={atalhosDaHome(verRelatorios, verLotes)}
+        atalhos={atalhosDaHome(verRelatorios, verLotes, escreve)}
         verRelatorios={verRelatorios}
       />
     </>

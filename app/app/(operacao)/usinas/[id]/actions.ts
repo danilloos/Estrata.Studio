@@ -7,7 +7,7 @@
  */
 
 import { revalidatePath } from "next/cache";
-import { requireUser, requireActiveObra, podeEscrever, SO_CONSULTA } from "@/lib/auth";
+import { requireUser, requireActiveObra, podeGerirUsina } from "@/lib/auth";
 import { AJUSTE_RAP_FORM_SCHEMA, buildAjusteRapInsert } from "@/lib/estoque_rap/schema";
 import { createAjusteRap } from "@/lib/estoque_rap/queries";
 import { getUsinaById } from "@/lib/usina/queries";
@@ -23,6 +23,8 @@ import {
 } from "@/lib/tanque_ligante/queries";
 
 import { erroDeCampo, fieldErrorsFrom } from "@/lib/form/field-errors";
+
+const SO_GESTOR = "Só o administrador ou o gestor da obra muda os tanques e o saldo de RAP da usina.";
 export interface AjusteActionState {
   ok: boolean;
   id?: string;
@@ -40,7 +42,7 @@ export async function criarAjusteRapAction(
   // request não autenticado e inverte a ordem que o resto do projeto usa.
   await requireUser();
   const obraId = await requireActiveObra();
-  if (!(await podeEscrever())) return { ok: false, error: SO_CONSULTA };
+  if (!(await podeGerirUsina(obraId))) return { ok: false, error: SO_GESTOR };
 
   const parsed = AJUSTE_RAP_FORM_SCHEMA.safeParse(input);
   if (!parsed.success) return erroDeCampo<AjusteActionState>(parsed.error);
@@ -68,7 +70,7 @@ export async function criarTanqueLiganteAction(
   // request não autenticado e inverte a ordem que o resto do projeto usa.
   await requireUser();
   const obraId = await requireActiveObra();
-  if (!(await podeEscrever())) return { ok: false, error: SO_CONSULTA };
+  if (!(await podeGerirUsina(obraId))) return { ok: false, error: SO_GESTOR };
 
   const parsed = TANQUE_LIGANTE_FORM_SCHEMA.safeParse(input);
   if (!parsed.success) return erroDeCampo<AjusteActionState>(parsed.error);
@@ -94,7 +96,7 @@ export async function definirDensidadeTanqueAction(
 ): Promise<{ ok: true } | { ok: false; error: string; fieldErrors?: Record<string, string> }> {
   await requireUser();
   const obraId = await requireActiveObra();
-  if (!(await podeEscrever())) return { ok: false, error: SO_CONSULTA };
+  if (!(await podeGerirUsina(obraId))) return { ok: false, error: SO_GESTOR };
 
   const parsed = DENSIDADE_TANQUE_SCHEMA.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Verifique os campos.", fieldErrors: fieldErrorsFrom(parsed.error.issues) };
@@ -115,7 +117,7 @@ export async function desativarTanqueLiganteAction(
 ): Promise<AjusteActionState> {
   await requireUser();
   const obraId = await requireActiveObra();
-  if (!(await podeEscrever())) return { ok: false, error: SO_CONSULTA };
+  if (!(await podeGerirUsina(obraId))) return { ok: false, error: SO_GESTOR };
 
   const usina = await getUsinaById(usinaId, obraId);
   if (!usina) {

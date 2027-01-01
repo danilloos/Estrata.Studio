@@ -51,7 +51,7 @@ export function PilhaWorkspace({
     <div className="space-y-4" data-testid="pilha-workspace">
       <header className="flex items-start justify-between gap-3 flex-wrap">
         <div>
-          <h2 className="text-h3 font-bold text-forest-ink">Pilhas de RAP</h2>
+          <h1 className="font-display text-app-h1 text-forest-ink">Pilhas de RAP</h1>
           <p className="text-app-body text-lichen mt-0.5">
             Obra ativa: <span className="font-semibold">{obraLabel}</span>
           </p>

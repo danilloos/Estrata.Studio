@@ -4,13 +4,13 @@
 
 import { CadastroFlutuante } from "@/components/ui/CadastroFlutuante";
 import { EquipamentoFormPanel } from "./EquipamentoFormPanel";
-import { requireUser } from "@/lib/auth";
+import { podeGerirEquipamento, requireUser } from "@/lib/auth";
 import { listEquipamentos } from "@/lib/equipamento/queries";
 import { EquipamentoListagem } from "./EquipamentoListagem";
 
 export default async function EquipamentosPage() {
   await requireUser();
-  const rows = await listEquipamentos();
+  const [rows, podeCadastrar] = await Promise.all([listEquipamentos(), podeGerirEquipamento()]);
 
   return (
     <div className="p-4 lg:p-6 max-w-[1200px] mx-auto space-y-5" data-testid="equipamentos-page">
@@ -23,14 +23,16 @@ export default async function EquipamentosPage() {
         </div>
         {/* T-165 f3: cadastro flutuante com estado na URL (?novo=1); a rota
             /equipamentos/novo virou redirect para cá. */}
-        <CadastroFlutuante
-          title="Novo equipamento"
-          subtitle="O código de cadastro (usado no QR de conferência) é gerado automaticamente ao salvar."
-          ctaLabel="+ Novo equipamento"
-          testId="equipamentos-cadastro"
-        >
-          <EquipamentoFormPanel />
-        </CadastroFlutuante>
+        {podeCadastrar && (
+          <CadastroFlutuante
+            title="Novo equipamento"
+            subtitle="O código de cadastro (usado no QR de conferência) é gerado automaticamente ao salvar."
+            ctaLabel="+ Novo equipamento"
+            testId="equipamentos-cadastro"
+          >
+            <EquipamentoFormPanel />
+          </CadastroFlutuante>
+        )}
       </header>
       <EquipamentoListagem rows={rows} />
     </div>

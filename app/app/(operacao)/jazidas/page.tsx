@@ -6,6 +6,7 @@
  */
 
 import { ExportarPlanilhaIcon } from "@/components/icons/acao";
+import { podeGerirJazida } from "@/lib/auth";
 import { listJazidas } from "@/lib/jazida/queries";
 import { listFornecedores } from "@/lib/fornecedor/queries";
 import { listJazidasDashboard } from "@/lib/jazida_ciclo/queries";
@@ -14,10 +15,11 @@ import { JazidaFormPanel } from "./JazidaFormPanel";
 import { JazidasPageTabs } from "./JazidasPageTabs";
 
 export default async function JazidasPage() {
-  const [jazidas, fornecedores, dashboardRows] = await Promise.all([
+  const [jazidas, fornecedores, dashboardRows, podeCadastrar] = await Promise.all([
     listJazidas(),
     listFornecedores(),
     listJazidasDashboard(),
+    podeGerirJazida(),
   ]);
 
   return (
@@ -43,7 +45,7 @@ export default async function JazidasPage() {
         {/* T-165 f2: o cadastro sobe da aba "catálogo" para o header da
             página — a pílula fica no mesmo canto em todo o sistema, e não
             só quando a aba certa está ativa. */}
-        <JazidaFormPanel fornecedores={fornecedores} mode="create" />
+        {podeCadastrar && <JazidaFormPanel fornecedores={fornecedores} mode="create" />}
       </header>
 
       <JazidasPageTabs

@@ -79,24 +79,6 @@ export async function listEvidenciaStatusByJazida(
   return data as unknown as EvidenciaStatusRow[];
 }
 
-/**
- * Gate de liberação: só admin do tenant pode congelar uma etapa como oficial
- * (RLS da mig 0063 barra o resto com 42501). A UI usa isto para ESCONDER o
- * botão — defesa em profundidade, não substituto da RLS.
- *
- * Falha silenciosa = false (deny by default), mesmo critério de
- * `ficha.resolveUserContext`.
- */
-export async function isTenantAdmin(): Promise<boolean> {
-  const supabase = await createServerClient();
-  const { data, error } = await supabase.rpc("is_tenant_admin");
-  if (error) {
-    logger.warn({ err: error }, "[jazida_ciclo.isTenantAdmin]");
-    return false;
-  }
-  return Boolean(data);
-}
-
 export async function createEtapa(
   payload: EtapaInsertPayload
 ): Promise<{ id?: string; error?: string }> {

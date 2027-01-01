@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 
 const h = vi.hoisted(() => ({
+  podeGerirUsina: vi.fn<(obra?: string | null) => Promise<boolean>>(),
   podeVerRelatorios: vi.fn<(obra?: string | null) => Promise<boolean>>(),
   listUsinasCRUD: vi.fn(async () => []),
   podeVerLigantes: vi.fn<(obra?: string | null) => Promise<boolean>>(),
@@ -19,7 +20,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/auth", () => ({
   requireUser: async () => ({}),
   requireActiveObra: async () => "obra-1",
-  podeGerirUsina: async () => false,
+  podeGerirUsina: h.podeGerirUsina,
   podeAbrirLote: async () => true,
   podeReabrirLote: async () => false,
   podeVerRelatorios: h.podeVerRelatorios,
@@ -68,6 +69,7 @@ const abrirDetalhe = async () => render(await UsinaDetalhePage({ params: Promise
 describe("usinas e as contas de ligante", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    h.podeGerirUsina.mockResolvedValue(true);
     h.podeVerLigantes.mockResolvedValue(true);
     h.lerContasResumo.mockResolvedValue(CONTAS);
   });
@@ -80,6 +82,7 @@ describe("usinas e as contas de ligante", () => {
 
   it("lista: quem vê relatórios entra", async () => {
     h.podeVerRelatorios.mockResolvedValue(true);
+    h.podeGerirUsina.mockResolvedValue(false);
     render(await UsinasPage());
     expect(screen.getByTestId("usinas-page")).toBeInTheDocument();
   });
@@ -102,6 +105,16 @@ describe("usinas e as contas de ligante", () => {
     expect(within(bloco).getAllByRole("listitem").map((li) => li.textContent?.replace(/\u00a0/g, " "))).toEqual(["CAP 50/7096,2 tEm dia", "RR-2CSem saldoConta não aberta"]);
     for (const texto of DE_TANQUE) expect(screen.getByText(texto)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Usinas/ })).toHaveAttribute("href", "/usinas");
+  });
+
+  it("detalhe de quem vê relatórios e não gere a usina: lê os tanques, sem cadastrar tanque nem ajustar RAP", async () => {
+    h.podeVerRelatorios.mockResolvedValue(true);
+    h.podeGerirUsina.mockResolvedValue(false);
+    await abrirDetalhe();
+    expect(screen.getByText("tanques")).toBeInTheDocument();
+    expect(screen.getByTestId("usina-saldo-rap-card")).toBeInTheDocument();
+    expect(screen.queryByText("novo tanque")).toBeNull();
+    expect(screen.queryByText("ajuste de RAP")).toBeNull();
   });
 
   it("detalhe sem conta, e detalhe com falha de leitura: frases diferentes", async () => {

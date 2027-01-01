@@ -31,9 +31,10 @@ export default async function DescargaPage() {
   const [apontador, conferente] = await Promise.all([podeApontar(obraId), podeConferirDescarga(obraId)]);
   if (!apontador && !conferente) {
     return (
-      <p className="p-4 text-app-body text-lichen" data-testid="descarga-sem-permissao">
-        Você não registra descarga nesta obra (apontador, gestor ou administrador).
-      </p>
+      <div className="p-4 lg:p-6 max-w-[720px] mx-auto space-y-2" data-testid="descarga-sem-permissao">
+        <h1 className="font-display text-app-h1 text-forest-ink">Descarga de carga</h1>
+        <p className="text-app-body text-lichen">Você não registra descarga nesta obra. Quem registra é o apontador, o gestor ou o administrador.</p>
+      </div>
     );
   }
   const hoje = hojeLocal();

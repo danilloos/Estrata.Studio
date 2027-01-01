@@ -54,6 +54,8 @@ export interface AnalisePanelProps {
   /** T-127: CBR médio/mínimo derivado dos ensaios FE02 vinculados —
    * pré-preenchimento editável, não valor travado. */
   cbrDerivado?: CbrDerivado | null;
+  /** Só o administrador do cliente grava análise (`jazida_analise_write`). */
+  podeAnalisar: boolean;
 }
 
 const CONCLUSAO_TONE: Readonly<Record<ConclusaoViabilidade, StatusBadgeStatus>> = Object.freeze({
@@ -69,6 +71,7 @@ export function AnalisePanel({
   evidencias,
   contexto,
   cbrDerivado,
+  podeAnalisar,
 }: AnalisePanelProps) {
   return (
     <section className="space-y-4" aria-label="Análise técnica" data-testid="analise-panel">
@@ -80,13 +83,17 @@ export function AnalisePanel({
           <p className="text-app-body text-lichen">Nenhuma análise registrada.</p>
         </div>
       )}
-      <NovaAnaliseForm
-        jazidaId={jazidaId}
-        evidencias={evidencias}
-        contexto={contexto}
-        analiseAtiva={analiseAtiva}
-        cbrDerivado={cbrDerivado}
-      />
+      {podeAnalisar ? (
+        <NovaAnaliseForm
+          jazidaId={jazidaId}
+          evidencias={evidencias}
+          contexto={contexto}
+          analiseAtiva={analiseAtiva}
+          cbrDerivado={cbrDerivado}
+        />
+      ) : (
+        <p className="text-app-body text-lichen">Só o administrador do cliente registra análise.</p>
+      )}
     </section>
   );
 }

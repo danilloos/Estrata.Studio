@@ -6,12 +6,16 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { BackLink } from "@/components/ui/BackLink";
+import { CadastroLeitura } from "@/components/ui/CadastroLeitura";
 import {
   getJazidaById,
   listPontosByJazida,
   listEstudosByJazida,
   listEnsaiosByJazidaRef,
 } from "@/lib/jazida/queries";
+import { podeGerirJazida } from "@/lib/auth";
+import { formatDate } from "@/lib/domain/format";
+import { JAZIDA_CONFIANCA_LABEL, JAZIDA_TIPO_LABEL } from "@/lib/jazida/schema";
 import { derivarPonte } from "@/lib/jazida/ponte";
 import { listFornecedores } from "@/lib/fornecedor/queries";
 import {
@@ -20,7 +24,6 @@ import {
   listEvidenciasByJazida,
   listNcsByJazida,
   getAnaliseAtiva,
-  isTenantAdmin,
 } from "@/lib/jazida_ciclo/queries";
 import { etapaParaNumero } from "@/lib/jazida_ciclo/schema";
 import type { ContextoAplicabilidade, OrigemJazida } from "@/lib/domain/jazida_catalogo";
@@ -66,7 +69,7 @@ export default async function JazidaDetalhePage(
     listEvidenciasByJazida(params.id),
     listNcsByJazida(params.id),
     getAnaliseAtiva(params.id),
-    isTenantAdmin(),
+    podeGerirJazida(),
     listMalhasByJazida(params.id),
     listAmostrasByJazida(params.id),
     listEnsaiosByJazidaRef(params.id),
@@ -125,18 +128,34 @@ export default async function JazidaDetalhePage(
           className="btn btn-outline btn-sm shrink-0"
           data-testid="jazida-link-ficha-campo"
         >
-          📱 Ficha de campo (Etapa 1)
+          Ficha de campo (Etapa 1)
         </Link>
       </header>
 
       <JazidaDetalheTabs
         cadastro={
-          <JazidaFormPanel
-            fornecedores={fornecedores}
-            mode="edit"
-            jazidaId={jazida.id}
-            initial={jazida}
-          />
+          isAdmin ? (
+            <JazidaFormPanel
+              fornecedores={fornecedores}
+              mode="edit"
+              jazidaId={jazida.id}
+              initial={jazida}
+            />
+          ) : (
+            <CadastroLeitura
+              quemEdita="Só o administrador do cliente edita este cadastro."
+              campos={[
+                ["Tipo", JAZIDA_TIPO_LABEL[jazida.tipo]],
+                ["Confiança da localização", JAZIDA_CONFIANCA_LABEL[jazida.confianca_localizacao]],
+                ["Rodovia", [jazida.rodovia, jazida.sentido].filter(Boolean).join(" · ")],
+                ["Latitude e longitude", [jazida.latitude, jazida.longitude].filter((v) => v !== null).join(" · ")],
+                ["Proprietário", jazida.proprietario_nome],
+                ["Licença ambiental", jazida.licenca_ambiental_numero],
+                ["Validade da licença", jazida.licenca_ambiental_validade && formatDate(jazida.licenca_ambiental_validade)],
+                ["Uso previsto", jazida.uso_previsto],
+              ]}
+            />
+          )
         }
         cicloVida={{ jazidaId: jazida.id, etapas, evidencias: evidenciasStatus, isAdmin }}
         matrizEvidencias={{
@@ -152,6 +171,7 @@ export default async function JazidaDetalhePage(
           evidencias,
           contexto,
           cbrDerivado: ponte.cbr,
+          podeAnalisar: isAdmin,
         }}
         pontos={
           <div className="space-y-6">

@@ -46,6 +46,23 @@ const LEITURA: Record<string, Record<string, string>> = {
  * (action) e `lib/__tests__/auth_pode_gerir_aplicacao.test.ts` (função) e os casos C1001 a C1003 da suíte de acesso do banco.
  */
 const EQUIVALENTE: Record<string, Record<string, { funcao: string; motivo: string }>> = {
+  "equipamentos/actions.ts": {
+    createEquipamentoAction: { funcao: "podeGerirEquipamento", motivo: "mais estrita que podeEscrever: mesma função da política equipamento_write" },
+    updateEquipamentoAction: { funcao: "podeGerirEquipamento", motivo: "mais estrita que podeEscrever: mesma função da política equipamento_write" },
+  },
+  "laboratorios/actions.ts": {
+    createLaboratorioAction: { funcao: "podeGerirLaboratorio", motivo: "mais estrita que podeEscrever: mesma função da política laboratorio_write" },
+    updateLaboratorioAction: { funcao: "podeGerirLaboratorio", motivo: "mais estrita que podeEscrever: mesma função da política laboratorio_write" },
+    toggleObraLaboratorioAction: { funcao: "podeHabilitarLaboratorio", motivo: "espelha a política ol_manage: administrador do cliente ou gestor da obra" },
+  },
+  "jazidas/actions.ts": {
+    criarJazidaAction: { funcao: "podeGerirJazida", motivo: "espelha a política jazida_write: administrador do cliente" },
+    salvarJazidaAction: { funcao: "podeGerirJazida", motivo: "espelha a política jazida_write: administrador do cliente" },
+  },
+  "jazidas/ciclo_actions.ts": {
+    liberarEtapaAction: { funcao: "podeGerirJazida", motivo: "espelha a política jazida_etapa_write na liberação: administrador do cliente" },
+    criarAnaliseAction: { funcao: "podeGerirJazida", motivo: "espelha a política jazida_analise_write: administrador do cliente" },
+  },
   "aplicacoes/actions.ts": {
     createAplicacaoAction: {
       funcao: "podeGerirAplicacao",

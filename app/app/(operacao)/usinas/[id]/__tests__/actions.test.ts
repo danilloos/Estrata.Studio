@@ -8,7 +8,9 @@ import {
 
 const requireUserMock = vi.fn();
 const requireActiveObraMock = vi.fn();
-vi.mock("@/lib/auth", () => ({ podeEscrever: vi.fn().mockResolvedValue(true), SO_CONSULTA: "so consulta",
+const podeGerirUsinaMock = vi.fn();
+vi.mock("@/lib/auth", () => ({
+  podeGerirUsina: (obra: string) => podeGerirUsinaMock(obra),
   requireUser: () => requireUserMock(),
   requireActiveObra: () => requireActiveObraMock(),
 }));
@@ -53,6 +55,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   requireUserMock.mockResolvedValue({ id: "user-1" });
   requireActiveObraMock.mockResolvedValue(OBRA_ID);
+  podeGerirUsinaMock.mockResolvedValue(true);
   getUsinaByIdMock.mockResolvedValue({ id: USINA_ID, nome: "Usina Central" });
   createAjusteRapMock.mockResolvedValue({ id: "rae-1" });
   createTanqueLiganteMock.mockResolvedValue({ id: "tanque-1" });
@@ -171,5 +174,18 @@ describe("definirDensidadeTanqueAction", () => {
     getUsinaByIdMock.mockResolvedValue(null);
     expect((await definirDensidadeTanqueAction(USINA_ID, "tanque-1", { densidade20: "1012" })).ok).toBe(false);
     expect(definirDensidadeTanqueMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("quem não gere a usina (operador)", () => {
+  it("as quatro ações recusam com frase clara e nada é gravado", async () => {
+    podeGerirUsinaMock.mockResolvedValue(false);
+    const erro = { ok: false, error: "Só o administrador ou o gestor da obra muda os tanques e o saldo de RAP da usina." };
+    expect(await criarAjusteRapAction(USINA_ID, validRap())).toEqual(erro);
+    expect(await criarTanqueLiganteAction(USINA_ID, validTanque())).toEqual(erro);
+    expect(await definirDensidadeTanqueAction(USINA_ID, "t1", { densidade20: "1010" })).toEqual(erro);
+    expect(await desativarTanqueLiganteAction(USINA_ID, "t1")).toEqual(erro);
+    expect(podeGerirUsinaMock).toHaveBeenCalledWith(OBRA_ID);
+    for (const gravar of [createAjusteRapMock, createTanqueLiganteMock, definirDensidadeTanqueMock, desativarTanqueLiganteMock]) expect(gravar).not.toHaveBeenCalled();
   });
 });

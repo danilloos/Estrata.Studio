@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
+import { PodeEscreverProvider } from "@/lib/hooks/usePodeEscrever";
 import { PendenciasListagem } from "../PendenciasListagem";
 import type {
   PendenciaCounts,
@@ -97,6 +98,12 @@ beforeEach(() => {
 // --- Testes ---------------------------------------------------------------
 
 describe("PendenciasListagem", () => {
+  it("só consulta não recebe Delegar (a tela de tarefas não abre para ele)", () => {
+    render(<PodeEscreverProvider podeEscrever={false}><PendenciasListagem rows={ROWS} counts={COUNTS_FULL} /></PodeEscreverProvider>);
+    expect(screen.getByTestId("pendencias-data-table")).toBeInTheDocument();
+    expect(screen.queryByText("Delegar")).toBeNull();
+  });
+
   describe("renderização básica", () => {
     it("mostra header com contagem de registros", () => {
       render(<PendenciasListagem rows={ROWS} counts={COUNTS_FULL} />);

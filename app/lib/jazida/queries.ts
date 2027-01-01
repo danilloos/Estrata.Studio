@@ -135,14 +135,16 @@ export async function updateJazida(
   const supabase = await createServerClient();
   await requireUser();
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("jazida")
     .update({ ...payload, ...buildGeoAuditPayload(geo) })
-    .eq("id", id);
+    .eq("id", id)
+    .select("id");
 
-  if (error) {
+  // Sem acesso, o banco não muda a linha e também não devolve erro.
+  if (error || !data?.length) {
     logger.warn({ err: error }, "[jazida.updateJazida]");
-    return { ok: false, error: mensagemErroBanco(error, MSG_ERRO) };
+    return { ok: false, error: error ? mensagemErroBanco(error, MSG_ERRO) : MSG_ERRO.rls! };
   }
   return { ok: true };
 }

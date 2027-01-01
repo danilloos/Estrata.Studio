@@ -8,7 +8,7 @@ import "server-only";
 import { createServerClient } from "@/lib/supabase-server";
 import { resolveTenantId } from "@/lib/tenant";
 import { requireUser } from "@/lib/auth";
-import { replaceTiposEnsaio } from "@/lib/ensaio/tipos_vinculo";
+import { MSG_TIPOS_NAO_GRAVADOS, replaceTiposEnsaio } from "@/lib/ensaio/tipos_vinculo";
 import { logger } from "@/lib/logger";
 import { parseEquipamentoIdentifier } from "./identifier";
 import type {
@@ -96,7 +96,8 @@ export async function createEquipamento(
   }
 
   if (values.tipos_ensaio.length > 0) {
-    await replaceTiposEnsaio(supabase, "equipamento_tipo_ensaio", "equipamento_id", tenantId, data.id as string, values.tipos_ensaio);
+    const gravou = await replaceTiposEnsaio(supabase, "equipamento_tipo_ensaio", "equipamento_id", tenantId, data.id as string, values.tipos_ensaio);
+    if (!gravou) return { id: data.id, error: MSG_TIPOS_NAO_GRAVADOS };
   }
 
   return { id: data.id };
@@ -113,7 +114,7 @@ export async function updateEquipamento(
     return { ok: false, error: "Não foi possível confirmar sua sessão. Atualize a página; se continuar, saia e entre novamente." };
   }
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("equipamento")
     .update({
       descricao: values.descricao,
@@ -125,16 +126,17 @@ export async function updateEquipamento(
       observacao: values.observacao ?? null,
       ativo: values.ativo,
     })
-    .eq("id", id);
+    .eq("id", id)
+    .select("id");
 
-  if (error) {
+  // Sem acesso, o banco não muda a linha e também não devolve erro.
+  if (error || !data?.length) {
     logger.warn({ err: error }, "[equipamento.updateEquipamento]");
-    return { ok: false, error: mensagemErroBanco(error, MSG_ERRO) };
+    return { ok: false, error: error ? mensagemErroBanco(error, MSG_ERRO) : MSG_ERRO.rls! };
   }
 
-  await replaceTiposEnsaio(supabase, "equipamento_tipo_ensaio", "equipamento_id", tenantId, id, values.tipos_ensaio);
-
-  return { ok: true };
+  const gravou = await replaceTiposEnsaio(supabase, "equipamento_tipo_ensaio", "equipamento_id", tenantId, id, values.tipos_ensaio);
+  return gravou ? { ok: true } : { ok: false, error: MSG_TIPOS_NAO_GRAVADOS };
 }
 
 export interface EquipamentoComTipos {
