@@ -84,6 +84,7 @@ insert into public.projeto_dosagem (id, tenant_id, project_id, numero, tipo_liga
 values
   ('00000000-0000-0000-0000-0000000d05a1'::uuid, '00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-000000000a10'::uuid, 'DOS-RLS-TEST', 'CAP 50/70', 5.2)
 on conflict (id) do nothing;
+update public.projeto_dosagem set status = 'aprovado' where id in ('00000000-0000-0000-0000-0000000d05a1'); -- 0263: só receita aprovada abre lote
 
 insert into public.lote_usinagem (id, tenant_id, obra_id, dosagem_id, ticket, quantidade_usinada_t, data_usinagem, status, cenario_contratual)
 values
@@ -9723,6 +9724,7 @@ insert into public.projeto_dosagem (id, tenant_id, project_id, numero, tipo_liga
 values ('00000000-0000-0000-0000-00000010d002', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', 'DOS-LOTE-2', 'CAP 50/70', 5.0),
        ('00000000-0000-0000-0000-00000010d0b1', '00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-000000000b20', 'DOS-LOTE-B', 'CAP 50/70', 5.0),
        ('00000000-0000-0000-0000-00000010d0a2', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a20', 'DOS-LOTE-A2', 'CAP 50/70', 5.0);
+update public.projeto_dosagem set status = 'aprovado' where id in ('00000000-0000-0000-0000-00000010d002', '00000000-0000-0000-0000-00000010d0b1', '00000000-0000-0000-0000-00000010d0a2'); -- 0263: só receita aprovada abre lote
 insert into public.projeto_dosagem (id, tenant_id, project_id, numero, tipo_ligante, teor_ligante_alvo, ativo)
 values ('00000000-0000-0000-0000-00000010d0a3', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', 'DOS-LOTE-INATIVA', 'CAP 50/70', 5.0, false);
 set local role authenticated;
@@ -10156,6 +10158,7 @@ values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000002
 insert into public.projeto_dosagem (id, tenant_id, project_id, numero, tipo_ligante, teor_ligante_alvo, temperatura_alvo)
 values ('00000000-0000-0000-0000-00000020d001', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', 'DOS-SAIDA-1', 'CAP 50/70', 5.0, 160),
        ('00000000-0000-0000-0000-00000020d002', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', 'DOS-SAIDA-2', 'CAP 50/70', 5.0, 160);
+update public.projeto_dosagem set status = 'aprovado' where id in ('00000000-0000-0000-0000-00000020d001', '00000000-0000-0000-0000-00000020d002'); -- 0263: só receita aprovada abre lote
 insert into public.equipamento (id, tenant_id, codigo, descricao, data_calibracao, data_validade, tipo)
 values ('00000000-0000-0000-0000-00000020e001', '00000000-0000-0000-0000-0000000000a1', 'EQ-SAI-01', 'Termômetro vigente',
         (now() at time zone 'America/Sao_Paulo')::date - 10, (now() at time zone 'America/Sao_Paulo')::date + 100, 'termometro'),
@@ -10753,6 +10756,7 @@ insert into public.usina_obra (tenant_id, usina_id, obra_id)
 values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000020a002', '00000000-0000-0000-0000-00000000a100');
 insert into public.projeto_dosagem (id, tenant_id, project_id, numero, tipo_ligante, teor_ligante_alvo, temperatura_alvo)
 values ('00000000-0000-0000-0000-00000020d003', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', 'DOS-SAIDA-3', 'CAP 50/70', 5.0, 160);
+update public.projeto_dosagem set status = 'aprovado' where id in ('00000000-0000-0000-0000-00000020d003'); -- 0263: só receita aprovada abre lote
 set local role authenticated;
 
 -- Registro com GPS e fotos (chamada curta para os casos abaixo; roda com a sessão corrente).
@@ -11087,6 +11091,7 @@ set local role postgres;
 insert into public.projeto_dosagem (id, tenant_id, project_id, numero, tipo_ligante, teor_ligante_alvo, temperatura_alvo)
 values ('00000000-0000-0000-0000-00000020d004', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', 'DOS-OFF-4', 'CAP 50/70', 5.0, 160),
        ('00000000-0000-0000-0000-00000020d005', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', 'DOS-OFF-5', 'CAP 50/70', 5.0, 160);
+update public.projeto_dosagem set status = 'aprovado' where id in ('00000000-0000-0000-0000-00000020d004', '00000000-0000-0000-0000-00000020d005'); -- 0263: só receita aprovada abre lote
 set local role authenticated;
 
 create function pg_temp.sync_off(p_id uuid, p_lote uuid, p_ticket text, p_codigo text,
@@ -11433,6 +11438,7 @@ insert into public.usina_obra (tenant_id, usina_id, obra_id)
 values ('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-00000020b001', '00000000-0000-0000-0000-00000000b200');
 insert into public.projeto_dosagem (id, tenant_id, project_id, numero, tipo_ligante, teor_ligante_alvo, temperatura_alvo)
 values ('00000000-0000-0000-0000-00000020bd01', '00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-000000000b20', 'DOS-B-OFF', 'CAP 50/70', 5.0, 160);
+update public.projeto_dosagem set status = 'aprovado' where id in ('00000000-0000-0000-0000-00000020bd01'); -- 0263: só receita aprovada abre lote
 insert into public.equipamento (id, tenant_id, codigo, descricao, data_calibracao, data_validade, tipo)
 values ('00000000-0000-0000-0000-00000020be01', '00000000-0000-0000-0000-0000000000b2', 'EQ-B-01', 'Termômetro B',
         (now() at time zone 'America/Sao_Paulo')::date - 10, (now() at time zone 'America/Sao_Paulo')::date + 100, 'termometro');
@@ -19935,6 +19941,7 @@ reset role;
 set local role postgres;
 insert into public.projeto_dosagem (id, tenant_id, project_id, numero, tipo_ligante, teor_ligante_alvo, temperatura_alvo)
 values ('00000000-0000-0000-0000-00000020d006', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000a10', 'DOS-OFF-6', 'CAP 50/70', 5.0, 160);
+update public.projeto_dosagem set status = 'aprovado' where id in ('00000000-0000-0000-0000-00000020d006'); -- 0263: só receita aprovada abre lote
 set local role authenticated;
 do $$
 declare
@@ -34488,7 +34495,7 @@ declare
   tenant constant text := '00000000-0000-0000-0000-0000000000a1'; minimo text; negativo text; lote text; carga text; depois text; ok boolean;
 begin
   update public.usina set codigo = 'S250N' where id = '00000000-0000-0000-0000-00000025000a';
-  update public.projeto_dosagem set temperatura_alvo = 160 where id = '00000000-0000-0000-0000-0000002503a1';
+  update public.projeto_dosagem set temperatura_alvo = 160, status = 'aprovado' where id = '00000000-0000-0000-0000-0000002503a1';
   minimo := pg_temp.lg_r('G', pg_temp.q_min(c, 40));
   negativo := concat_ws(' ', pg_temp.lg_r('O', pg_temp.q_sd(c, a100, 150, pg_temp.sd_em(11, '08:00'))), pg_temp.sd_saldo('G', 'sc_cap'));
   lote := pg_temp.lg_val('F', $q$select lote_id::text from public.abrir_lote('00000000-0000-0000-0000-00000025000a', '00000000-0000-0000-0000-0000002503a1')$q$);
@@ -35382,7 +35389,7 @@ begin
   insert into public.equipamento (tenant_id, descricao, tipo, data_calibracao, data_validade) values ('00000000-0000-0000-0000-0000000000a1', 'Termômetro 260', 'termometro', current_date - 2, current_date + 200);
   p3 := pg_temp.cp('P');
   update public.usina set codigo = 'U260' where id = '00000000-0000-0000-0000-000000260200';
-  insert into public.projeto_dosagem (tenant_id, project_id, numero, tipo_ligante) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000260010', 'T260', 'CAP 50/70');
+  insert into public.projeto_dosagem (tenant_id, project_id, numero, tipo_ligante, status) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000260010', 'T260', 'CAP 50/70', 'aprovado');
   insert into public.obra_empreiteira (tenant_id, obra_id, empreiteira_id)
   select tenant_id, '00000000-0000-0000-0000-000000260100', id from public.empreiteira where tenant_id = '00000000-0000-0000-0000-0000000000a1' and excluido_em is null limit 1;
   p4 := pg_temp.cp('F');
@@ -35452,6 +35459,147 @@ begin
   ok := dono = 'E:23514' and adm = 'admin' and n = 0;
   perform pg_temp.tp_res('C1618_0262_papel_proprietario_fora_de_uso', coalesce(ok, false), format('owner=%s · admin=%s · com owner=%s', dono, adm, n));
 exception when others then perform pg_temp.tp_res('C1618_0262_papel_proprietario_fora_de_uso', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- ----------------------------------------------------------------------------
+-- 0263 e 0264: usina e obra (DECISÃO-525). Casos C1619 a C1624.
+-- ----------------------------------------------------------------------------
+-- O que acontece ao gravar só cliente e obra: 'OB001' = a obra parada recusou; outro código = passou pela trava e parou nas regras da tabela.
+create function pg_temp.op_ins(p_tabela text, p_obra uuid, p_extra text default '', p_valores text default '') returns text language plpgsql as $$
+begin
+  execute format('insert into public.%I (id, tenant_id, obra_id%s) values (gen_random_uuid(), %L, %L%s)', p_tabela, p_extra, (select tenant_id from public.obra where id = p_obra), p_obra, p_valores);
+  return 'gravou';
+exception when others then return sqlstate;
+end $$;
+
+-- C1619 — só receita aprovada abre lote: a válida é recusada com código próprio, o fiscal não a aprova, e depois do administrador o lote abre.
+do $$
+declare antes text; fiscal text; gestor text; adm text; depois text; ok boolean;
+  abrir constant text := $q$select lote_codigo from public.abrir_lote('00000000-0000-0000-0000-000000260200', '00000000-0000-0000-0000-00000026d001')$q$;
+  aprovar constant text := $q$with x as (update public.projeto_dosagem set status = 'aprovado' where id = '00000000-0000-0000-0000-00000026d001' returning 1) select count(*)::text from x$q$;
+begin
+  insert into public.projeto_dosagem (id, tenant_id, project_id, numero, tipo_ligante, status)
+  values ('00000000-0000-0000-0000-00000026d001', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000260010', 'T263', 'CAP 50/70', 'valido');
+  antes := pg_temp.lg_val('F', abrir);
+  fiscal := pg_temp.lg_val('F', aprovar);
+  gestor := pg_temp.lg_val('G', aprovar);
+  adm := pg_temp.lg_val('A', aprovar);
+  depois := pg_temp.lg_val('F', abrir);
+  ok := antes = 'E:RC001' and fiscal <> '1' and gestor = 'E:42501' and adm = '1' and depois like 'U260-%-001';
+  perform pg_temp.tp_res('C1619_0263_so_receita_aprovada_abre_lote', coalesce(ok, false), format('antes=%s · fiscal=%s · gestor=%s · admin=%s · depois=%s', antes, fiscal, gestor, adm, depois));
+exception when others then perform pg_temp.tp_res('C1619_0263_so_receita_aprovada_abre_lote', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1620 — obra pausada ou encerrada recusa todo lançamento novo; obra ativa não muda; a usina sem obra ativa não abre lote.
+do $$
+declare t text; ativa text[] := '{}'; pausada text[] := '{}'; encerrada text[] := '{}'; lote text; msg text; ok boolean;
+  o constant uuid := '00000000-0000-0000-0000-000000260100';
+  tabelas constant text[] := array['aplicacao_cbuq', 'aplicacao_pendente', 'saida_carga', 'ensaio', 'ensaio_campo', 'ficha_en_saio', 'fresagem_registro', 'transferencia_rap', 'levantamento_rap',
+    'rap_ajuste_estoque', 'estoque_pilha', 'nota_fiscal', 'producao_etapa', 'amostra_campo', 'concreto_moldagem', 'ligante_pedido', 'ligante_saida_direta', 'ligante_ajuste_estoque', 'lote_usinagem'];
+begin
+  foreach t in array tabelas loop
+    if pg_temp.op_ins(t, o) = 'OB001' then ativa := ativa || t; end if;
+  end loop;
+  update public.obra set status = 'pausado' where id = o;
+  foreach t in array tabelas loop
+    if pg_temp.op_ins(t, o) <> 'OB001' then pausada := pausada || t; end if;
+  end loop;
+  lote := pg_temp.lg_val('F', $q$select lote_codigo from public.abrir_lote('00000000-0000-0000-0000-000000260200', '00000000-0000-0000-0000-00000026d001', current_date + 1)$q$);
+  msg := pg_temp.tp_msg(format('insert into public.ensaio (tenant_id, obra_id) values (%L, %L)', '00000000-0000-0000-0000-0000000000a1', o));
+  update public.obra set status = 'encerrado' where id = o;
+  foreach t in array tabelas loop
+    if pg_temp.op_ins(t, o) <> 'OB001' then encerrada := encerrada || t; end if;
+  end loop;
+  update public.obra set status = 'ativo' where id = o;
+  ok := ativa = '{}' and pausada = '{}' and encerrada = '{}' and lote = 'E:OB001' and msg like 'OB001:%pausada%';
+  perform pg_temp.tp_res('C1620_0263_obra_parada_recusa_lancamento', coalesce(ok, false), format('ativa recusou=%s · pausada aceitou=%s · encerrada aceitou=%s · lote=%s · %s', ativa, pausada, encerrada, lote, msg));
+exception when others then perform pg_temp.tp_res('C1620_0263_obra_parada_recusa_lancamento', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1621 — o que já começou termina na obra parada: ensaio repetido da NC, ficha de amostra colhida, rompimento do concreto moldado, aplicação da carga que já saiu e reenvio do que já chegou.
+do $$
+declare livres text[] := '{}'; presas text[] := '{}'; v_obra uuid; v_saida uuid; n int; reenvio text; r text; ok boolean;
+begin
+  select s.obra_id into v_obra from public.saida_carga s
+   where s.status = 'emitida' and not exists (select 1 from public.descarga_carga d where d.saida_id = s.id) limit 1;
+  select count(*) into n from public.saida_carga where obra_id = v_obra;
+  update public.obra set status = 'encerrado' where id = v_obra;
+  select x.id into v_saida from public.saida_carga x where x.obra_id = v_obra limit 1;
+  livres := array[
+    pg_temp.op_ins('ficha_en_saio', v_obra, ', repete_nc_id', ', gen_random_uuid()'),
+    pg_temp.op_ins('ficha_en_saio', v_obra, ', amostra_campo_id', ', gen_random_uuid()'),
+    pg_temp.op_ins('aplicacao_cbuq', v_obra, ', por_descarga', ', true'),
+    pg_temp.op_ins('descarga_carga', v_obra)];
+  presas := array[pg_temp.op_ins('aplicacao_cbuq', v_obra, ', por_descarga', ', false'), pg_temp.op_ins('ficha_en_saio', v_obra), pg_temp.op_ins('ficha_en_saio', v_obra, ', fe_code', ', ''FE33''')];
+  begin
+    insert into public.saida_carga select * from public.saida_carga where id = v_saida;
+    reenvio := 'gravou';
+  exception when others then reenvio := sqlstate;
+  end;
+  r := (select string_agg(x, ' ') from unnest(livres) x where x = 'OB001');
+  update public.obra set status = 'ativo' where id = v_obra;
+  ok := v_obra is not null and r is null and presas = array['OB001', 'OB001', 'OB001'] and reenvio = '23505';
+  perform pg_temp.tp_res('C1621_0263_o_que_comecou_termina', coalesce(ok, false), format('obra=%s (%s saídas) · livres=%s · presas=%s · reenvio=%s', v_obra, n, livres, presas, reenvio));
+exception when others then perform pg_temp.tp_res('C1621_0263_o_que_comecou_termina', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1622 — a NC da carga só encerra depois de encerrada a retenção ou a recusa; a NC de outra origem encerra como antes.
+do $$
+declare v_saida record; v_desc record; s1 text; s2 text; d1 text; d2 text; outra text; ok boolean;
+  adm constant text := '00000000-0000-0000-0000-0000000a0100';
+  fecha constant text := $q$update public.tarefa set etapa_nc = 'encerrada' where id = '00000000-0000-0000-0000-000a2630%s'$q$;
+begin
+  select id, obra_id into v_saida from public.saida_carga where status = 'retida' and tenant_id = '00000000-0000-0000-0000-0000000000a1' order by (retencao_encerrada_em is null) desc limit 1;
+  select id, obra_id into v_desc from public.descarga_carga where status = 'recusada_pista' and tenant_id = '00000000-0000-0000-0000-0000000000a1' order by (recusa_encerrada_em is null) desc limit 1;
+  update public.saida_carga set retencao_encerrada_em = null, retencao_encerrada_por = null, retencao_encerrada_obs = null where id = v_saida.id;
+  update public.descarga_carga set recusa_encerrada_em = null, recusa_encerrada_por = null, recusa_encerrada_obs = null where id = v_desc.id;
+  -- A NC que a carga abriu sozinha sai do caminho: só uma por origem e obra.
+  perform set_config('session_replication_role', 'replica', true);
+  update public.tarefa set origem_id = origem_id || ':0263' where origem_id in (v_saida.id::text, 'descarga:' || v_desc.id);
+  perform set_config('session_replication_role', 'origin', true);
+  perform pg_temp.nc229_nova('00000000-0000-0000-0000-000a26300001', v_saida.obra_id::text, '00000000-0000-0000-0000-0000000000a1', v_saida.id::text, adm);
+  perform pg_temp.nc229_nova('00000000-0000-0000-0000-000a26300002', v_desc.obra_id::text, '00000000-0000-0000-0000-0000000000a1', 'descarga:' || v_desc.id, adm);
+  perform pg_temp.nc229_nova('00000000-0000-0000-0000-000a26300003', v_desc.obra_id::text, '00000000-0000-0000-0000-0000000000a1', 'origem-263', adm);
+  perform pg_temp.nc230_ate(('00000000-0000-0000-0000-000a2630000' || n)::uuid, 'verificacao_eficacia') from generate_series(1, 3) n;
+  s1 := pg_temp.nc230_roda(adm, format(fecha, '0001')); d1 := pg_temp.nc230_roda(adm, format(fecha, '0002')); outra := pg_temp.nc230_roda(adm, format(fecha, '0003'));
+  update public.saida_carga set retencao_destino = 'retorno_usina', retencao_encerrada_em = now(), retencao_encerrada_por = adm::uuid where id = v_saida.id;
+  update public.descarga_carga set recusa_destino = 'retorno_usina', recusa_encerrada_em = now(), recusa_encerrada_por = adm::uuid where id = v_desc.id;
+  s2 := pg_temp.nc230_roda(adm, format(fecha, '0001')); d2 := pg_temp.nc230_roda(adm, format(fecha, '0002'));
+  ok := s1 = '23514' and d1 = '23514' and outra = 'ok' and s2 = 'ok' and d2 = 'ok';
+  perform pg_temp.tp_res('C1622_0263_nc_espera_retencao_e_recusa', coalesce(ok, false), format('retida=%s/%s · recusada=%s/%s · outra=%s', s1, s2, d1, d2, outra));
+exception when others then perform pg_temp.tp_res('C1622_0263_nc_espera_retencao_e_recusa', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1623 — massa do lote: o aplicado é a soma das aplicações, a carga recusada na pista só aparece como devolvida, e outro cliente não lê.
+do $$
+declare v_lote uuid; v_peso numeric; aplicada text; devolvida text; esperado text; fora text; ok boolean;
+begin
+  select d.lote_id, sum(s.peso_t) into v_lote, v_peso from public.descarga_carga d join public.saida_carga s on s.id = d.saida_id
+   where d.status = 'recusada_pista' and coalesce(d.conferencia_status, 'aceita') = 'aceita' and d.tenant_id = '00000000-0000-0000-0000-0000000000a1' group by d.lote_id limit 1;
+  aplicada := pg_temp.lg_val('A', format('select sum(aplicada_t)::numeric(12,3)::text from public.vw_lote_massa where lote_id = %L', v_lote));
+  devolvida := pg_temp.lg_val('A', format('select sum(devolvida_t)::numeric(12,3)::text from public.vw_lote_massa where lote_id = %L', v_lote));
+  esperado := pg_temp.lg_val('A', format('select coalesce(sum(quantidade_t), 0)::numeric(12,3)::text from public.vw_aplicacao_lote where lote_id = %L', v_lote));
+  fora := pg_temp.lg_val('B', format('select count(*)::text from public.vw_lote_massa where lote_id = %L', v_lote));
+  ok := v_lote is not null and v_peso > 0 and devolvida = v_peso::numeric(12,3)::text and aplicada = esperado and fora = '0' and not has_table_privilege('anon', 'public.vw_lote_massa', 'select');
+  perform pg_temp.tp_res('C1623_0263_aplicado_e_devolvido_separados', coalesce(ok, false), format('aplicada=%s (esp %s) · devolvida=%s (esp %s) · outro cliente=%s', aplicada, esperado, devolvida, v_peso, fora));
+exception when others then perform pg_temp.tp_res('C1623_0263_aplicado_e_devolvido_separados', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1624 — cadastro que falta: sem receita aprovada o fiscal é avisado; havendo receita a aprovar, só o administrador resolve; sem receita nenhuma, também o gestor e o operador.
+do $$
+declare a_aprovar int; nenhuma int; visto text; pronto text; ok boolean;
+  proj constant uuid := '00000000-0000-0000-0000-000000260010';
+begin
+  update public.usina set ativo = true where id = '00000000-0000-0000-0000-000000260200';
+  update public.projeto_dosagem set status = 'valido' where project_id = proj;
+  visto := pg_temp.cp('F'); a_aprovar := pg_temp.cp_nomes('F', 'sem_mistura');
+  update public.projeto_dosagem set ativo = false where project_id = proj;
+  nenhuma := pg_temp.cp_nomes('F', 'sem_mistura');
+  update public.projeto_dosagem set ativo = true, status = 'aprovado' where project_id = proj;
+  pronto := pg_temp.cp('F');
+  ok := visto like '%sem_mistura-%' and a_aprovar >= 1 and nenhuma = a_aprovar + 2 and pronto not like '%sem_mistura%';
+  perform pg_temp.tp_res('C1624_0264_falta_receita_aprovada', coalesce(ok, false), format('visto=%s · a aprovar=%s · nenhuma=%s · pronto=%s', visto, a_aprovar, nenhuma, pronto));
+exception when others then perform pg_temp.tp_res('C1624_0264_falta_receita_aprovada', false, 'erro: ' || sqlerrm);
 end $$;
 
 -- ----------------------------------------------------------------------------
