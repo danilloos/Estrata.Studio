@@ -27,6 +27,9 @@ export function useGeoCaptura() {
         resolve({ lat: null, lng: null });
         return;
       }
+      // O `timeout` do navegador só conta depois da permissão dada. Sem este
+      // relógio, pedido de permissão sem resposta prende o botão em "Salvando…".
+      setTimeout(() => resolve({ lat: null, lng: null }), TIMEOUT_MS + 1000);
       navigator.geolocation.getCurrentPosition(
         (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
         () => resolve({ lat: null, lng: null }),

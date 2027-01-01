@@ -38,6 +38,22 @@ describe("useGeoCaptura", () => {
     expect(geo).toEqual({ lat: null, lng: null });
   });
 
+  it("não espera para sempre o pedido de permissão que a pessoa não respondeu", async () => {
+    vi.useFakeTimers();
+    try {
+      Object.defineProperty(navigator, "geolocation", {
+        configurable: true,
+        value: { getCurrentPosition: () => {} },
+      });
+      const fim = vi.fn();
+      void useGeoCaptura()().then(fim);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(fim).toHaveBeenCalledWith({ lat: null, lng: null });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("resolve null/null quando navigator.geolocation está ausente", async () => {
     Object.defineProperty(navigator, "geolocation", { configurable: true, value: undefined });
     const capturarGeo = useGeoCaptura();
